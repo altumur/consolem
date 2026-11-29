@@ -1285,7 +1285,7 @@
       assert.eq((await props(env, wnet, { neuralNet: { standard: "vehicle" } })).status, 200, "стандартная нейросеть на сервере Windows — можно");
       assert.eq(await failedOf(env, det(camU, "Нейрофильтр Windows", { detectorKind: "other", analyticsKind: "tracker", serverId: windows.uid, neuralFilter: { enabled: true, file: both.path } })), [["NOT_SUPPORTED", "/properties/neuralFilter/file"]], "и при создании");
     }
-  }, { needs: ["createUnits", "patchUnit", "runUnitAction", "kind:det", "kind:server", "prop:det.neuralNet", "prop:det.neuralFilter"], layer: "profile:vms.detector/1", since: "1.9" });
+  }, { needs: ["createUnits", "patchUnit", "runUnitAction", "kind:det", "prop:det.analyticsKind", "kind:server", "prop:det.neuralNet", "prop:det.neuralFilter"], layer: "profile:vms.detector/1", since: "1.9" });
 
   test("Поддетектор 0.15.0: stripe — линия или ломаная; свой objectSize; диапазон multi; lostObjectType; свои extraZones; direction у a2a", async () => {
     const env = await makeEnv();
@@ -1896,7 +1896,7 @@
     assert.eq(r.body.params.reason, "noDevice", "reason noDevice");
     assert.eq((await props(env, other, { decoder: "auto" })).status, 200, "auto — всегда");
     assert.eq(await failedOf(env, det(camU, "Нейросеть без устройства", { detectorKind: "other", analyticsKind: "neural", serverId: noNpu.uid, processor: "npu" })), [["VALIDATION_FAILED", P("processor")]], "и при создании");
-  }, { needs: ["createUnits", "patchUnit", "getUnitSchema", "kind:det", "kind:server", "prop:det.levelingRods", "prop:det.processor"], layer: "profile:vms.detector/1", since: "1.10" });
+  }, { needs: ["createUnits", "patchUnit", "getUnitSchema", "kind:det", "prop:det.analyticsKind", "kind:server", "prop:det.levelingRods", "prop:det.processor"], layer: "profile:vms.detector/1", since: "1.10" });
 
   // С профиля vms.server/1 1.5 (пробел C9): computeDevices — только чтение
   test("Вычислительные устройства сервера (1.5): computeDevices — id, вид, имя; только чтение", async () => {
@@ -1935,7 +1935,7 @@
     // x-hidden по семейству
     const sf = await env.ok("GET", U(face.uid) + "/schema"), sp = await env.ok("GET", U(plate.uid) + "/schema");
     assert.eq([!!sf.properties.liveness["x-hidden"], !!sf.properties.countries["x-hidden"], !!sp.properties.countries["x-hidden"], !!sp.properties.liveness["x-hidden"]], [false, true, false, true], "поля видны только своему семейству");
-  }, { needs: ["createUnits", "patchUnit", "getUnitSchema", "kind:det", "prop:det.liveness", "prop:det.countries"], layer: "profile:vms.detector/1", since: "1.10" });
+  }, { needs: ["createUnits", "patchUnit", "getUnitSchema", "kind:det", "prop:det.analyticsKind", "prop:det.liveness", "prop:det.countries"], layer: "profile:vms.detector/1", since: "1.10" });
 
   // С профиля vms.detector/1 1.10 (пробел C25): маскирование по людям — значение detectorKind privacy и поле камеры maskPeople
   test("Маскирование по людям (1.10): detectorKind privacy, maskParts; у камеры maskPeople; maskParts у другого вида — 422", async () => {
@@ -1957,7 +1957,7 @@
     const done = await env.ok("PATCH", U(c.uid), { properties: { maskPeople: true } }, v(c));
     assert.eq([done.properties.maskPeople, done.properties.privacyMasks], [true, c.properties.privacyMasks], "maskPeople сохранён, области не тронуты");
     field(await props(env, done, { maskPeople: "да" }), "VALIDATION_FAILED", P("maskPeople"), "maskPeople — логическое");
-  }, { needs: ["createUnits", "patchUnit", "getUnitSchema", "kind:det", "kind:camera", "prop:det.maskParts", "prop:camera.maskPeople"], layer: "profile:vms.detector/1", since: "1.10" });
+  }, { needs: ["createUnits", "patchUnit", "getUnitSchema", "kind:det", "prop:det.recordMask", "kind:camera", "prop:det.maskParts", "prop:camera.maskPeople"], layer: "profile:vms.detector/1", since: "1.10" });
 
   // С профиля vms.detector/1 1.10 (пробел C15): команда defaults вида det
   test("Сброс детектора (1.10): defaults — all, visual, config; отдаёт записанные поля как null, ничего не меняет; применяется правкой", async () => {
@@ -1979,7 +1979,7 @@
     const back = await env.ok("PATCH", U(d.uid), { properties: vis.properties }, v(await get(env, d.uid)));
     assert.eq([back.properties.zone, back.properties.objectSize, back.properties.minDurationSec], [undefined, undefined, 3], "правка null сняла рисунки, настройки остались");
     assert.eq(Object.keys((await keys({ mode: "visual" })).properties), [], "после сброса visual пуст");
-  }, { needs: ["createUnits", "patchUnit", "runUnitAction", "kind:det"], layer: "profile:vms.detector/1", since: "1.10" });
+  }, { needs: ["createUnits", "patchUnit", "runUnitAction", "kind:det", "prop:det.objectSize", "prop:det.minDurationSec", "prop:det.showTracks"], layer: "profile:vms.detector/1", since: "1.10" });
 
   // С профиля vms.detector/1 1.10 (пробел C22): событие det.triggered вида det и история сработок детектора в журнале
   test("События детектора (1.10): det.triggered с концом; сервер пишет его в журнал с deviceId детектора; история — GET /journal с deviceMatch=exact", async () => {
@@ -2020,7 +2020,7 @@
     const ev = (eventId) => env.call("POST", "/test/events", { type: "unit.event", deviceId: nt.uid, eventId, match: {} });
     assert.status(await ev("object.attributes"), 200, null, "object.attributes у нейротрекера");
     field(await ev("audio.noise"), "VALIDATION_FAILED", "eventId", "шум у нейротрекера");
-  }, { needs: ["createUnits", "testEvent", "kind:det", "kind:camera"], layer: "profile:vms.detector/1", since: "1.10" });
+  }, { needs: ["createUnits", "testEvent", "kind:det", "prop:det.analyticsKind", "kind:camera"], layer: "profile:vms.detector/1", since: "1.10" });
 
   // С профиля vms.subdetector/1 1.4 (пробел D3): события стандартных поддетекторов
   test("Поддетектор: события стандартных поддетекторов (1.4) — вид subdet объявляет 18 событий, парные с ends; subdet.triggered остаётся", async () => {

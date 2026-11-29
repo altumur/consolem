@@ -1343,8 +1343,8 @@
   test("Поля событий face.list и plate.list (camera 1.8): age, gender, temperature, liveness; vehicleMake, vehicleColor, vehicleType; правило ловит по ним", async () => {
     const env = await makeEnv();
     const ev = (await env.ok("GET", "/kinds/camera")).events, fl = ev.find((e) => e.id === "face.list").params.properties, pl = ev.find((e) => e.id === "plate.list").params.properties;
-    assert.eq([fl.age.type, fl.gender.enum, fl.temperature.type, fl.liveness.type, !!fl.listId, !!fl.presence], ["integer", [1, 2], "number", "boolean", true, true], "face.list: новые поля, прежние на месте");
-    assert.eq([pl.vehicleMake.type, pl.vehicleColor.type, pl.vehicleType.enum, !!pl.listId], ["string", "string", ["car", "truck", "bus", "motorcycle"], true], "plate.list: признаки автомобиля");
+    assert.eq([fl.age.type, fl.gender.enum, fl.temperature.type, fl.liveness.type, !!fl.presence], ["integer", [1, 2], "number", "boolean", true], "face.list: новые поля, прежние на месте (listId — у систем со списками, тест C17)");
+    assert.eq([pl.vehicleMake.type, pl.vehicleColor.type, pl.vehicleType.enum], ["string", "string", ["car", "truck", "bus", "motorcycle"]], "plate.list: признаки автомобиля");
     const young = await env.ok("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id, { age: 25, gender: 2 })] }));
     const real = await env.ok("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id, { liveness: false })] }));
     const suv = await env.ok("POST", "/rules", onEvent({ triggers: [trig("plate.list", camA.id, { vehicleColor: "black", vehicleType: "car" })] }));
