@@ -1,7 +1,7 @@
 <!-- Собрано tools/build_api.py из api/profiles/vms.detector.json — руками не править -->
 # `vms.detector/1` — Детектор
 
-Версия 1.8 · ведёт: mockup · смотрят правку: w2c
+Версия 1.9 · ведёт: mockup · смотрят правку: w2c
 
 Использует: `vms.camera/1` с 1.0, `vms.live/1` с 1.0, `vms.subdetector/1` с 1.0
 
@@ -67,6 +67,8 @@
 | `longTimeIdleSec` | integer | «Максимальное время покоя»: С профиля 1.6. Трекер объектов (analyticsKind: tracker), при longTimeUnattended: сколько секунд предмет лежит без движения, чтобы трекер счёл его надолго оставленным. Нет поля — 60 Нет значения — у сервера нет такой возможности: особый экран поле не показывает (`absent`). | 1.6 |
 | `longTimeUnattended` | boolean | «Надолго оставленные предметы»: С профиля 1.6. Трекер объектов (analyticsKind: tracker): трекер ищет предметы, которые лежат без движения дольше longTimeIdleSec; действует, когда поиск оставленных предметов идёт (detectUnattendedObjects). Нет поля — false, как раньше Нет значения — у сервера нет такой возможности: особый экран поле не показывает (`absent`). | 1.6 |
 | `zoneTo` | object | «Область 2»: С профиля 1.8. Счётчик посетителей (analyticsKind: visitorsCounter): второй сектор, многоугольник; зона `zone` (rect или polygon) — область 1. Из области 1 в область 2 — «Выход» (visitor.out), из области 2 в область 1 — «Вход» (visitor.in). Области — два отдельных многоугольника: сервер не проверяет, что они касаются и не пересекаются. Поменять секторы местами — поменять точки `zone` и `zoneTo`. У другого семейства — 422 VALIDATION_FAILED, field /properties/zoneTo, params.reason: notCounter; `zone` линией — field /properties/zone, params.reason: shape. Запрос без `zoneTo` его не судит: смена семейства хранимое значение не трогает Нет значения — у сервера нет такой возможности: особый экран поле не показывает (`absent`). | 1.8 |
+| `neuralNet` | object | «Нейросеть»: С профиля 1.9. Нейросетевой трекер (analyticsKind: neural): `standard` (person, personTop, vehicle, personVehicle; нет поля — person), `file` (свой файл *.ann на сервере детектора; null или нет поля — стандартная нейросеть; только на сервере Linux — на сервере Windows поля нет в схеме объекта, запись — 422 NOT_SUPPORTED), `processor` (cpu, gpu, npu; нет поля — cpu). Файл, который не работает на процессоре, — 422 VALIDATION_FAILED, field /properties/neuralNet/processor, params.processors — процессоры файла. Файлы и проверку пути даёт сервер: команды вида server neural.listModels и neural.checkModel. Нет поля — детектор работает как раньше Нет значения — у сервера нет такой возможности: особый экран поле не показывает (`absent`). | 1.9 |
+| `neuralFilter` | object | «Нейрофильтр»: С профиля 1.9. Трекер объектов (analyticsKind: tracker): `enabled`, `file` (свой файл *.ann: стандартного файла у нейрофильтра нет; только на сервере Linux), `processor` (как у neuralNet). Включённый нейрофильтр без файла — 422 VALIDATION_FAILED, field /properties/neuralFilter/file; файл и процессор, как у neuralNet, — field /properties/neuralFilter/processor. Нет поля — нейрофильтра нет Нет значения — у сервера нет такой возможности: особый экран поле не показывает (`absent`). | 1.9 |
 
 ## Состояние (`status.observed`)
 
@@ -76,6 +78,7 @@
 
 | Версия | Что |
 |---|---|
+| 1.9 | Пробел CX2 отчёта против Axxon One: `neuralNet` (`standard`, `file`, `processor`) у нейросетевого трекера и `neuralFilter` (`enabled`, `file`, `processor`) у трекера объектов. Отказы сервера: нейрофильтр включён без файла, файл не работает на процессоре, свой файл на сервере Windows. Файлы и проверка пути — команды вида `server` `neural.listModels`, `neural.checkModel` (профиль `vms.server/1` 1.4) |
 | 1.8 | Пункт отчёта о пробелах F121 «Счётчик посетителей»: значение analyticsKind visitorsCounter с событиями камеры visitor.in, visitor.out, indoor.over (x-events); необязательные zoneTo (область 2; zone — область 1), indoorCount, indoorMax, indoorStart. Сервер принимает их только у счётчика посетителей и проверяет, что zone — не линия. Нет поля — как раньше. Сброс счёта при правке настроек — к indoorStart, а не к 0, как пишет документация Axxon One (lexiro 569925): начальное число — то, от которого счёт идёт. Контракт не меняется |
 | 1.7 | Пункт отчёта о пробелах F122: новое значение analyticsKind humanTracker с подписью «Трекер людей» (в Axxon One — Human tracker VL), x-events humanTracker: [] — только other. Поля и типы не менялись |
 | 1.6 | Замечания полной проверки det-760 и det-761 (трекер для поддетектора «Оставленный предмет», прототип 110): необязательные autoSensitivity, longTimeUnattended, longTimeIdleSec — авточувствительность, надолго оставленные предметы и максимальное время покоя 15–1800 с. Нет поля — как раньше. Контракт не меняется |

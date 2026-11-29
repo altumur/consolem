@@ -41,7 +41,7 @@ UiCheck(async ({ ok, until }) => {
   // Эталонный набор объявляет события цепочки правила сам; чтобы проверить, как шаблон зависит от описания, они снимаются, а в конце возвращаются
   const CHAIN = ["device.lost", "device.restored", "device.auth", "device.enabled", "device.disabled", "tamper", "fire", "smoke", "face.list", "plate.list", "alarm.raised", "alarm.taken", "alarm.closed",
     "alarm.confirmed", "alarm.suspicious", "alarm.false", "alarm.missed", "rec.started", "rec.stopped", "rec.lost", "rec.back", "arm.on", "arm.private", "arm.off", "ptz.moved", "ptz.manual", "ptz.failed",
-    "output.on", "server.down", "server.up", "license.lost", "load.high", "sched.edge", "volume.error", "volume.ok"];
+    "output.on", "server.down", "server.up", "license.lost", "license.ok", "load.high", "sched.edge", "volume.error", "volume.ok"];
   const allKinds = [...KINDS.values()], fullEvents = allKinds.map((k) => k.events);
   allKinds.forEach((k) => { if (k.events) k.events = k.events.filter((e) => !CHAIN.includes(e.id)); });
   ruleCatFromKinds();

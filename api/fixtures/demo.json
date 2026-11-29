@@ -187,7 +187,7 @@
       },
       "type": "object",
       "additionalProperties": false,
-      "description": "Веб-сервер и RTSP-сервер (vms.webserver/1). Поля нет — умолчание",
+      "description": "Веб-сервер, RTSP-сервер и ONVIF-сервер (vms.webserver/1). Поля нет — умолчание. Правка onvifPort перезапускает ONVIF-сервер: приходит entity.changed с новой версией объекта",
       "properties": {
        "enabled": {
         "x-label": {
@@ -270,8 +270,286 @@
         "minimum": 1,
         "maximum": 65535,
         "default": 8554
+       },
+       "onvifPort": {
+        "x-label": {
+         "key": "field.webServer.onvifPort",
+         "text": "Порт ONVIF-сервера",
+         "lang": "ru"
+        },
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 65535,
+        "default": 8081,
+        "description": "Порт встроенного ONVIF-сервера: другие VMS берут по нему видео этого сервера. Проверка — как у остальных портов webServer: порт не повторяет другой порт и не входит в порты видео (webReservedPorts), иначе 422 PORT_TAKEN, field /properties/webServer/onvifPort. Правка перезапускает ONVIF-сервер"
+       },
+       "onvifEnabled": {
+        "x-label": {
+         "key": "field.webServer.onvifEnabled",
+         "text": "ONVIF-сервер работает",
+         "lang": "ru"
+        },
+        "type": "boolean",
+        "readOnly": true,
+        "default": true,
+        "description": "Работает ли ONVIF-сервер сейчас. Только чтение: в Axxon One 3.0 ONVIF-сервер включает переменная на компьютере сервера, консоль его не переключает"
        }
       }
+     },
+     "os": {
+      "x-label": {
+       "key": "field.os",
+       "text": "Операционная система",
+       "lang": "ru"
+      },
+      "type": "string",
+      "enum": [
+       "linux",
+       "windows"
+      ],
+      "readOnly": true,
+      "x-enum-labels": {
+       "linux": {
+        "key": "enum.os.linux",
+        "text": "Linux",
+        "lang": "ru"
+       },
+       "windows": {
+        "key": "enum.os.windows",
+        "text": "Windows",
+        "lang": "ru"
+       }
+      },
+      "description": "Система компьютера сервера. Свой файл нейросети детектор может использовать только на сервере Linux: у детектора на сервере Windows в схеме объекта нет поля file. Нет поля — система не сообщает, консоль считает сервер Linux"
+     },
+     "version": {
+      "x-label": {
+       "key": "field.version",
+       "text": "Версия сервера",
+       "lang": "ru"
+      },
+      "type": "string",
+      "readOnly": true,
+      "description": "Версия программы сервера, например 3.0.1.4710. Только чтение: её меняет бэкенд, когда сервер обновили. Нет поля — бэкенд версию не знает"
+     },
+     "clientVersion": {
+      "x-label": {
+       "key": "field.clientVersion",
+       "text": "Версия клиента",
+       "lang": "ru"
+      },
+      "type": "string",
+      "readOnly": true,
+      "description": "Версия клиента Axxon One, установленного на компьютере сервера. Консоль сравнивает её с version. Нет поля — клиента нет или версия не известна"
+     },
+     "driversPackVersion": {
+      "x-label": {
+       "key": "field.driversPackVersion",
+       "text": "Версия Drivers Pack",
+       "lang": "ru"
+      },
+      "type": "string",
+      "readOnly": true,
+      "description": "Версия Drivers Pack на сервере. Нет поля — бэкенд версию не знает"
+     },
+     "detectorPackVersion": {
+      "x-label": {
+       "key": "field.detectorPackVersion",
+       "text": "Версия DetectorPack",
+       "lang": "ru"
+      },
+      "type": "string",
+      "readOnly": true,
+      "description": "Версия DetectorPack на сервере. Нет поля — бэкенд версию не знает"
+     },
+     "hostname": {
+      "x-label": {
+       "key": "field.hostname",
+       "text": "Имя компьютера",
+       "lang": "ru"
+      },
+      "type": "string",
+      "readOnly": true,
+      "description": "Имя компьютера, на котором работает сервер"
+     },
+     "state": {
+      "x-label": {
+       "key": "field.server.state",
+       "text": "Состояние сервера",
+       "lang": "ru"
+      },
+      "type": "string",
+      "enum": [
+       "active",
+       "starting",
+       "stopped",
+       "noLink"
+      ],
+      "readOnly": true,
+      "x-enum-labels": {
+       "active": {
+        "key": "enum.serverState.active",
+        "text": "Работает",
+        "lang": "ru"
+       },
+       "starting": {
+        "key": "enum.serverState.starting",
+        "text": "Запускается",
+        "lang": "ru"
+       },
+       "stopped": {
+        "key": "enum.serverState.stopped",
+        "text": "Остановлен",
+        "lang": "ru"
+       },
+       "noLink": {
+        "key": "enum.serverState.noLink",
+        "text": "Нет связи",
+        "lang": "ru"
+       }
+      },
+      "description": "Состояние сервера. Уточняет status.link: при link offline по state видно, остановлен сервер или пропала сеть. Нет поля — бэкенд состояние не знает, консоль показывает только связь"
+     },
+     "stateText": {
+      "x-label": {
+       "key": "field.stateText",
+       "text": "Состояние словами",
+       "lang": "ru"
+      },
+      "type": "string",
+      "readOnly": true,
+      "description": "Текст состояния сервера для показа, на языке бэкенда"
+     },
+     "logLevel": {
+      "x-label": {
+       "key": "field.logLevel",
+       "text": "Уровень журнала сейчас",
+       "lang": "ru"
+      },
+      "type": "string",
+      "enum": [
+       "TRACE",
+       "DEBUG",
+       "INFO",
+       "WARN",
+       "ERROR"
+      ],
+      "readOnly": true,
+      "description": "Уровень журнала сервера сейчас. Только чтение: его меняет команда setLogLevel, значение живёт до перезапуска сервера. Нет поля — бэкенд уровень не знает"
+     },
+     "logLevelBase": {
+      "x-label": {
+       "key": "field.logLevelBase",
+       "text": "Уровень журнала после перезапуска",
+       "lang": "ru"
+      },
+      "type": "string",
+      "enum": [
+       "TRACE",
+       "DEBUG",
+       "INFO",
+       "WARN",
+       "ERROR"
+      ],
+      "readOnly": true,
+      "description": "Уровень журнала, с которым сервер встаёт после перезапуска"
+     },
+     "logFiles": {
+      "x-label": {
+       "key": "field.logFiles",
+       "text": "Файлов журнала",
+       "lang": "ru"
+      },
+      "type": "integer",
+      "readOnly": true,
+      "minimum": 0,
+      "description": "Сколько файлов журнала на сервере"
+     },
+     "logBytes": {
+      "x-label": {
+       "key": "field.logBytes",
+       "text": "Размер журнала",
+       "lang": "ru"
+      },
+      "type": "integer",
+      "readOnly": true,
+      "minimum": 0,
+      "description": "Сколько байт занимают файлы журнала"
+     },
+     "logOldestAt": {
+      "x-label": {
+       "key": "field.logOldestAt",
+       "text": "Старейшая запись журнала",
+       "lang": "ru"
+      },
+      "type": [
+       "string",
+       "null"
+      ],
+      "readOnly": true,
+      "format": "date-time",
+      "description": "Время самой старой записи в файлах журнала. null — файлов нет"
+     },
+     "networkInterfaces": {
+      "x-label": {
+       "key": "field.networkInterfaces",
+       "text": "Сетевые интерфейсы",
+       "lang": "ru"
+      },
+      "type": "array",
+      "readOnly": true,
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "name"
+       ],
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "ip": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "Сетевые интерфейсы компьютера сервера: из них выбирают networkInterface"
+     },
+     "networkInterface": {
+      "x-label": {
+       "key": "field.networkInterface",
+       "text": "Сетевой интерфейс",
+       "lang": "ru"
+      },
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "name интерфейса из networkInterfaces, по которому сервер говорит с доменом. null или нет поля — сервер слушает все интерфейсы. Правка перезапускает сервер"
+     },
+     "portRangeSize": {
+      "x-label": {
+       "key": "field.portRangeSize",
+       "text": "Размер диапазона портов",
+       "lang": "ru"
+      },
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000,
+      "default": 10,
+      "description": "Сколько портов подряд занимает сервер: от port до port + portRangeSize − 1. Диапазоны разных серверов с одним внешним адресом не должны пересекаться: это проверяет консоль. Правка перезапускает сервер"
+     },
+     "publicIp": {
+      "x-label": {
+       "key": "field.publicIp",
+       "text": "Публичный IP",
+       "lang": "ru"
+      },
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Внешний адрес сервера за NAT: по нему другие серверы домена и клиенты находят сервер. null или нет поля — у сервера нет отдельного внешнего адреса. Правка перезапускает сервер"
      }
     }
    },
@@ -610,6 +888,279 @@
      "right": {
       "level": "admin"
      }
+    },
+    {
+     "id": "setLogLevel",
+     "label": {
+      "key": "action.server.setLogLevel",
+      "text": "Задать уровень журнала",
+      "lang": "ru"
+     },
+     "execution": "instant",
+     "scope": [
+      "unit"
+     ],
+     "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "level"
+      ],
+      "properties": {
+       "level": {
+        "type": "string",
+        "enum": [
+         "TRACE",
+         "DEBUG",
+         "INFO",
+         "WARN",
+         "ERROR"
+        ],
+        "x-label": {
+         "key": "field.server.setLogLevel.level",
+         "text": "Уровень",
+         "lang": "ru"
+        }
+       }
+      }
+     },
+     "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "level"
+      ],
+      "properties": {
+       "level": {
+        "type": "string",
+        "enum": [
+         "TRACE",
+         "DEBUG",
+         "INFO",
+         "WARN",
+         "ERROR"
+        ]
+       }
+      }
+     },
+     "right": {
+      "level": "admin"
+     }
+    },
+    {
+     "id": "clearLogs",
+     "label": {
+      "key": "action.server.clearLogs",
+      "text": "Очистить журналы сервера",
+      "lang": "ru"
+     },
+     "execution": "instant",
+     "scope": [
+      "unit"
+     ],
+     "confirm": {
+      "typeCount": true,
+      "text": {
+       "key": "action.server.clearLogs.confirm",
+       "text": "Файлы журнала на сервере будут удалены. Вернуть их нельзя",
+       "lang": "ru"
+      }
+     },
+     "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+     },
+     "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "removed",
+       "freedBytes"
+      ],
+      "properties": {
+       "removed": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Сколько файлов удалено"
+       },
+       "freedBytes": {
+        "type": "integer",
+        "minimum": 0
+       }
+      }
+     },
+     "right": {
+      "level": "admin"
+     }
+    },
+    {
+     "id": "neural.listModels",
+     "label": {
+      "key": "action.server.neural.listModels",
+      "text": "Файлы нейросетей в папке моделей",
+      "lang": "ru"
+     },
+     "execution": "instant",
+     "scope": [
+      "unit"
+     ],
+     "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+     },
+     "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "items"
+      ],
+      "properties": {
+       "items": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "path",
+          "name",
+          "size",
+          "modifiedAt"
+         ],
+         "properties": {
+          "path": {
+           "type": "string",
+           "description": "Полный путь файла на сервере"
+          },
+          "name": {
+           "type": "string"
+          },
+          "size": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "modifiedAt": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "processors": {
+           "type": "array",
+           "items": {
+            "type": "string",
+            "enum": [
+             "cpu",
+             "gpu",
+             "npu"
+            ]
+           },
+           "description": "Процессоры, на которых работает файл. Нет поля — сервер не смог прочитать их из файла"
+          },
+          "classes": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "description": "Что ищет нейросеть. Нет поля — сервер не смог прочитать"
+          },
+          "input": {
+           "type": "string",
+           "description": "Вход нейросети, например 640x640. Нет поля — сервер не смог прочитать"
+          }
+         }
+        },
+        "description": "Файлы *.ann в папке моделей сервера, по имени. На сервере Windows своих файлов нет: 422 NOT_SUPPORTED, params.reason os"
+       }
+      }
+     },
+     "right": {
+      "level": "edit"
+     }
+    },
+    {
+     "id": "neural.checkModel",
+     "label": {
+      "key": "action.server.neural.checkModel",
+      "text": "Проверить файл нейросети",
+      "lang": "ru"
+     },
+     "execution": "instant",
+     "scope": [
+      "unit"
+     ],
+     "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "path"
+      ],
+      "properties": {
+       "path": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1000,
+        "x-label": {
+         "key": "field.server.neural.checkModel.path",
+         "text": "Путь к файлу",
+         "lang": "ru"
+        },
+        "description": "Путь к файлу *.ann на сервере. Нет файла — 422 VALIDATION_FAILED, field /params/path, params.reason notFound; не формат *.ann — reason badFormat. На сервере Windows — 422 NOT_SUPPORTED"
+       }
+      }
+     },
+     "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "path",
+       "name",
+       "size",
+       "modifiedAt"
+      ],
+      "properties": {
+       "path": {
+        "type": "string",
+        "description": "Полный путь файла на сервере"
+       },
+       "name": {
+        "type": "string"
+       },
+       "size": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "modifiedAt": {
+        "type": "string",
+        "format": "date-time"
+       },
+       "processors": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "cpu",
+          "gpu",
+          "npu"
+         ]
+        },
+        "description": "Процессоры, на которых работает файл. Нет поля — сервер не смог прочитать их из файла"
+       },
+       "classes": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "Что ищет нейросеть. Нет поля — сервер не смог прочитать"
+       },
+       "input": {
+        "type": "string",
+        "description": "Вход нейросети, например 640x640. Нет поля — сервер не смог прочитать"
+       }
+      }
+     },
+     "right": {
+      "level": "edit"
+     }
     }
    ],
    "events": [
@@ -640,6 +1191,17 @@
      "label": {
       "key": "event.license.lost",
       "text": "Лицензия: нет связи с сервером лицензий",
+      "lang": "ru"
+     },
+     "right": {
+      "level": "view"
+     }
+    },
+    {
+     "id": "license.ok",
+     "label": {
+      "key": "event.license.ok",
+      "text": "Лицензия: связь с сервером лицензий восстановлена",
       "lang": "ru"
      },
      "right": {
@@ -803,6 +1365,15 @@
           "lang": "ru"
          }
         }
+       },
+       "scheduleId": {
+        "type": "string",
+        "x-label": {
+         "key": "field.event.sched.edge.scheduleId",
+         "text": "Расписание",
+         "lang": "ru"
+        },
+        "description": "uid расписания (GET /schedules). Нет поля в правиле — любое расписание. Правило с match.scheduleId слышит событие только с таким же значением"
        }
       }
      },
@@ -11454,6 +12025,138 @@
       "minimum": 0,
       "maximum": 100000,
       "description": "С профиля vms.detector/1 1.8. Счётчик посетителей, при indoorCount: число людей в помещении в момент настройки, от него идёт счёт. Любая правка настроек детектора сбрасывает счёт к этому числу. Нет поля — 0"
+     },
+     "neuralNet": {
+      "x-label": {
+       "key": "field.neuralNet",
+       "text": "Нейросеть",
+       "lang": "ru"
+      },
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "standard": {
+        "type": "string",
+        "enum": [
+         "person",
+         "personTop",
+         "vehicle",
+         "personVehicle"
+        ],
+        "default": "person",
+        "x-enum-labels": {
+         "person": {
+          "key": "enum.neuralStandard.person",
+          "text": "Человек",
+          "lang": "ru"
+         },
+         "personTop": {
+          "key": "enum.neuralStandard.personTop",
+          "text": "Человек сверху",
+          "lang": "ru"
+         },
+         "vehicle": {
+          "key": "enum.neuralStandard.vehicle",
+          "text": "Машина",
+          "lang": "ru"
+         },
+         "personVehicle": {
+          "key": "enum.neuralStandard.personVehicle",
+          "text": "Человек и машина",
+          "lang": "ru"
+         }
+        },
+        "description": "Что ищет стандартная нейросеть. Файл сервер подбирает по процессору. Действует, когда file не задан"
+       },
+       "file": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "maxLength": 1000,
+        "description": "Путь к своему файлу *.ann на сервере детектора: файл из neural.listModels или путь вручную после neural.checkModel. null или нет поля — стандартная нейросеть. Только на сервере Linux: на сервере Windows поля нет в схеме объекта (GET /units/{uid}/schema), запись — 422 NOT_SUPPORTED"
+       },
+       "processor": {
+        "type": "string",
+        "enum": [
+         "cpu",
+         "gpu",
+         "npu"
+        ],
+        "default": "cpu",
+        "x-enum-labels": {
+         "cpu": {
+          "key": "enum.neuralProcessor.cpu",
+          "text": "CPU",
+          "lang": "ru"
+         },
+         "gpu": {
+          "key": "enum.neuralProcessor.gpu",
+          "text": "GPU NVIDIA",
+          "lang": "ru"
+         },
+         "npu": {
+          "key": "enum.neuralProcessor.npu",
+          "text": "NPU Intel",
+          "lang": "ru"
+         }
+        },
+        "description": "Процессор нейросети. Файл, который на нём не работает, — 422 VALIDATION_FAILED, field /properties/neuralNet/processor, params.processors — процессоры файла"
+       }
+      },
+      "description": "С профиля vms.detector/1 1.9. Нейросетевой трекер (analyticsKind: neural): какую нейросеть использовать — стандартную (standard) или свой файл (file) — и на каком процессоре. Нет поля — детектор работает как раньше"
+     },
+     "neuralFilter": {
+      "x-label": {
+       "key": "field.neuralFilter",
+       "text": "Нейрофильтр",
+       "lang": "ru"
+      },
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "enabled": {
+        "type": "boolean",
+        "default": false,
+        "description": "Включён ли нейрофильтр. Включённый без file — 422 VALIDATION_FAILED, field /properties/neuralFilter/file"
+       },
+       "file": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "maxLength": 1000,
+        "description": "Путь к файлу нейрофильтра *.ann на сервере детектора. Стандартного файла у нейрофильтра нет. Только на сервере Linux, как neuralNet.file"
+       },
+       "processor": {
+        "type": "string",
+        "enum": [
+         "cpu",
+         "gpu",
+         "npu"
+        ],
+        "default": "cpu",
+        "x-enum-labels": {
+         "cpu": {
+          "key": "enum.neuralProcessor.cpu",
+          "text": "CPU",
+          "lang": "ru"
+         },
+         "gpu": {
+          "key": "enum.neuralProcessor.gpu",
+          "text": "GPU NVIDIA",
+          "lang": "ru"
+         },
+         "npu": {
+          "key": "enum.neuralProcessor.npu",
+          "text": "NPU Intel",
+          "lang": "ru"
+         }
+        },
+        "description": "Процессор нейрофильтра. Файл, который на нём не работает, — 422 VALIDATION_FAILED, field /properties/neuralFilter/processor, params.processors — процессоры файла"
+       }
+      },
+      "description": "С профиля vms.detector/1 1.9. Трекер объектов (analyticsKind: tracker): нейрофильтр отсеивает ложные объекты по нейросети. Нет поля — нейрофильтра нет"
      }
     },
     "allOf": [
@@ -11977,6 +12680,24 @@
          "text": "Строка настроек детектора",
          "lang": "ru"
         }
+       },
+       "neuralNet": {
+        "x-ui-group": {
+         "key": "group.det.neural",
+         "text": "Нейросеть",
+         "lang": "ru"
+        },
+        "x-ui-order": 960,
+        "description": "Какую нейросеть использует детектор и на каком процессоре."
+       },
+       "neuralFilter": {
+        "x-ui-group": {
+         "key": "group.det.neural",
+         "text": "Нейросеть",
+         "lang": "ru"
+        },
+        "x-ui-order": 961,
+        "description": "Нейрофильтр отсеивает ложные объекты. Ему нужен свой файл нейросети."
        }
       }
      },
@@ -12093,6 +12814,12 @@
          "x-hidden": true
         },
         "indoorStart": {
+         "x-hidden": true
+        },
+        "neuralNet": {
+         "x-hidden": true
+        },
+        "neuralFilter": {
          "x-hidden": true
         }
        }
@@ -12230,6 +12957,12 @@
         },
         "indoorStart": {
          "x-hidden": true
+        },
+        "neuralNet": {
+         "x-hidden": true
+        },
+        "neuralFilter": {
+         "x-hidden": true
         }
        }
       }
@@ -12366,6 +13099,12 @@
         },
         "plateWidth": {
          "x-ui-manual": true
+        },
+        "neuralNet": {
+         "x-hidden": true
+        },
+        "neuralFilter": {
+         "x-hidden": true
         }
        }
       }
@@ -12508,6 +13247,12 @@
         },
         "humanSize": {
          "x-ui-manual": true
+        },
+        "neuralNet": {
+         "x-hidden": true
+        },
+        "neuralFilter": {
+         "x-hidden": true
         }
        }
       }
@@ -12646,6 +13391,12 @@
          "x-hidden": true
         },
         "indoorStart": {
+         "x-hidden": true
+        },
+        "neuralNet": {
+         "x-hidden": true
+        },
+        "neuralFilter": {
          "x-hidden": true
         }
        }
@@ -12786,6 +13537,12 @@
         },
         "indoorStart": {
          "x-hidden": true
+        },
+        "neuralNet": {
+         "x-hidden": true
+        },
+        "neuralFilter": {
+         "x-hidden": true
         }
        }
       }
@@ -12893,6 +13650,9 @@
         },
         "cameraPosition": {
          "x-ui-manual": true
+        },
+        "neuralNet": {
+         "x-hidden": true
         }
        }
       }
@@ -13002,6 +13762,9 @@
          "x-hidden": true
         },
         "indoorStart": {
+         "x-hidden": true
+        },
+        "neuralFilter": {
          "x-hidden": true
         }
        }
@@ -13137,6 +13900,12 @@
         },
         "metaQueries": {
          "x-ui-manual": true
+        },
+        "neuralNet": {
+         "x-hidden": true
+        },
+        "neuralFilter": {
+         "x-hidden": true
         }
        }
       }
@@ -13280,6 +14049,12 @@
          "x-hidden": true
         },
         "indoorStart": {
+         "x-hidden": true
+        },
+        "neuralNet": {
+         "x-hidden": true
+        },
+        "neuralFilter": {
          "x-hidden": true
         }
        }
@@ -13433,6 +14208,12 @@
         },
         "indoorStart": {
          "x-hidden": true
+        },
+        "neuralNet": {
+         "x-hidden": true
+        },
+        "neuralFilter": {
+         "x-hidden": true
         }
        }
       }
@@ -13573,6 +14354,12 @@
         },
         "zoneTo": {
          "x-ui-manual": true
+        },
+        "neuralNet": {
+         "x-hidden": true
+        },
+        "neuralFilter": {
+         "x-hidden": true
         }
        }
       }
@@ -18245,7 +19032,7 @@
     "text": "Детектор",
     "lang": "ru"
    },
-   "version": "1.8",
+   "version": "1.9",
    "uses": [
     {
      "id": "vms.camera/1",
@@ -18316,7 +19103,9 @@
     "autoSensitivity",
     "longTimeIdleSec",
     "longTimeUnattended",
-    "zoneTo"
+    "zoneTo",
+    "neuralNet",
+    "neuralFilter"
    ]
   },
   {
@@ -18495,7 +19284,7 @@
     "text": "Сервер",
     "lang": "ru"
    },
-   "version": "1.3",
+   "version": "1.4",
    "uses": [
     {
      "id": "vms.archive/1",
@@ -18518,7 +19307,24 @@
     "labels",
     "netmask",
     "port",
-    "role"
+    "role",
+    "os",
+    "version",
+    "clientVersion",
+    "driversPackVersion",
+    "detectorPackVersion",
+    "hostname",
+    "state",
+    "stateText",
+    "logLevel",
+    "logLevelBase",
+    "logFiles",
+    "logBytes",
+    "logOldestAt",
+    "networkInterfaces",
+    "networkInterface",
+    "portRangeSize",
+    "publicIp"
    ],
    "status": [
     "class",
@@ -18689,7 +19495,7 @@
     "text": "Веб-сервер и RTSP-сервер",
     "lang": "ru"
    },
-   "version": "1.0",
+   "version": "1.1",
    "properties": [
     "webServer"
    ],
@@ -19318,7 +20124,8 @@
     "port": 20111,
     "role": "node",
     "allocated": true,
-    "labels": []
+    "labels": [],
+    "state": "stopped"
    },
    "status": {
     "link": "offline",
@@ -19373,7 +20180,9 @@
     "port": 20111,
     "role": "node",
     "allocated": true,
-    "labels": []
+    "labels": [],
+    "driversPackVersion": "3.74.1",
+    "clientVersion": "3.0.0.4602"
    },
    "status": {
     "link": "online",
@@ -19654,7 +20463,8 @@
     "port": 20111,
     "role": "node",
     "allocated": true,
-    "labels": []
+    "labels": [],
+    "os": "windows"
    },
    "status": {
     "link": "online",

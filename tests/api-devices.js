@@ -40,6 +40,7 @@
     ["Списки лиц и номеров у детектора", "profile:vms.detector/1"],
     ["Записи списков лиц и номеров", "mechanism"],
     ["Счётчик посетителей", "profile:vms.detector/1"],
+    ["Файл нейросети", "profile:vms.detector/1"],
     ["Источник:", "profile:vms.pos/1"],
     ["Правило: событие text", "profile:vms.pos/1"],
     ["Единица СКУД", "profile:vms.acs/1"],
@@ -1214,6 +1215,77 @@
     for (const id of ["visitor.in", "visitor.out", "indoor.over", "other"]) assert.status(await env.call("POST", "/test/events", { type: "unit.event", deviceId: vc2.uid, eventId: id, match: {} }), 200, null, id);
     assert.status(await env.call("POST", "/test/events", { type: "unit.event", deviceId: vc2.uid, eventId: "fire", match: {} }), 422, "VALIDATION_FAILED", "fire у счётчика — отказ");
   }, { needs: ["createUnits", "patchUnit", "kind:det", "kind:camera", "prop:det.zoneTo", "testEvent"], layer: "profile:vms.detector/1", since: "1.8" });
+
+  // С профиля vms.detector/1 1.9 (пробел CX2): файл нейросети. neuralNet — у нейросетевого трекера, neuralFilter — у трекера объектов.
+  // Файлы и проверка пути — команды вида server neural.listModels и neural.checkModel (профиль vms.server/1 1.4)
+  test("Файл нейросети (1.9): neuralNet и neuralFilter; список и проверка файлов — команды сервера; отказы — нейрофильтр без файла, файл и процессор, сервер Windows", async () => {
+    const env = await makeEnv();
+    const kind = await env.ok("GET", "/kinds/det");
+    const nn = kind.schema.properties.neuralNet.properties, nf = kind.schema.properties.neuralFilter.properties;
+    assert.eq([nn.standard.enum, nn.processor.enum, nf.enabled.type], [["person", "personTop", "vehicle", "personVehicle"], ["cpu", "gpu", "npu"], "boolean"], "схема вида");
+    const servers = await env.list("/units?kind=server");
+    const linux = servers.find((s) => s.status.link === "online" && s.properties.os !== "windows" && s.properties.allocated !== false);
+    const windows = servers.find((s) => s.properties.os === "windows" && s.status.link === "online");
+    const call = (u, a, params) => env.call("POST", `/units/${u.uid}/actions/${a}`, { params: params || {} });
+    // Перечень и проверка пути
+    const list = await call(linux, "neural.listModels");
+    assert.status(list, 200, null, "neural.listModels");
+    const files = list.body.result.items;
+    assert.ok(files.length >= 3 && files.every((f) => f.path && f.name && f.size > 0 && f.modifiedAt), "файлы с путём, именем, размером и датой");
+    assert.eq(files.map((f) => f.name), files.map((f) => f.name).sort((a, b) => a.localeCompare(b)), "по имени");
+    const both = files.find((f) => f.processors && f.processors.includes("cpu") && f.processors.includes("gpu"));
+    const gpuOnly = files.find((f) => f.processors && !f.processors.includes("cpu"));
+    assert.ok(both && gpuOnly, "в перечне есть файл на CPU и GPU и файл без CPU");
+    const check = await call(linux, "neural.checkModel", { path: gpuOnly.path });
+    assert.status(check, 200, null, "neural.checkModel");
+    assert.eq(check.body.result, gpuOnly, "то же описание файла, что в перечне");
+    let bad = await call(linux, "neural.checkModel", { path: "/models/missing.ann" });
+    field(bad, "VALIDATION_FAILED", "/params/path", "файла нет");
+    assert.eq(bad.body.params.reason, "notFound", "reason notFound");
+    bad = await call(linux, "neural.checkModel", { path: "/models/model.onnx" });
+    field(bad, "VALIDATION_FAILED", "/params/path", "не *.ann");
+    assert.eq(bad.body.params.reason, "badFormat", "reason badFormat");
+    // Нейросетевой трекер: стандартная нейросеть, свой файл, процессор
+    const net = await addDet(env, camU, "Нейросеть", { detectorKind: "other", analyticsKind: "neural", neuralNet: { standard: "personTop", processor: "gpu" } });
+    assert.eq(net.properties.neuralNet, { standard: "personTop", processor: "gpu" }, "создан со стандартной нейросетью");
+    let r = await props(env, net, { neuralNet: { file: gpuOnly.path } });
+    assert.status(r, 200, null, "свой файл на GPU");
+    assert.eq(r.body.properties.neuralNet, { standard: "personTop", processor: "gpu", file: gpuOnly.path }, "слияние по полям: standard и processor остались");
+    // Файл не работает на выбранном процессоре
+    r = await props(env, r.body, { neuralNet: { processor: "cpu" } });
+    field(r, "VALIDATION_FAILED", "/properties/neuralNet/processor", "файл без CPU на CPU");
+    assert.eq([r.body.params.reason, r.body.params.processors], ["processor", gpuOnly.processors], "params.processors — процессоры файла");
+    r = await props(env, await env.ok("GET", U(net.uid)), { neuralNet: { file: null } });
+    assert.status(r, 200, null, "file: null — снова стандартная нейросеть");
+    assert.eq(r.body.properties.neuralNet.file ?? null, null, "файла нет");
+    assert.eq((await props(env, r.body, { neuralNet: { file: both.path, processor: "cpu" } })).status, 200, "файл на CPU и GPU — на CPU работает");
+    // Нейрофильтр у трекера объектов
+    const trk = await addDet(env, camU, "Трекер с нейрофильтром", { detectorKind: "other", analyticsKind: "tracker" });
+    field(await props(env, trk, { neuralFilter: { enabled: true } }), "VALIDATION_FAILED", "/properties/neuralFilter/file", "включён без файла");
+    assert.eq((await props(env, trk, { neuralFilter: { enabled: false } })).status, 200, "выключенному файл не нужен");
+    r = await props(env, await env.ok("GET", U(trk.uid)), { neuralFilter: { enabled: true, file: both.path, processor: "cpu" } });
+    assert.status(r, 200, null, "включён с файлом");
+    r = await props(env, r.body, { neuralFilter: { processor: "cpu", file: gpuOnly.path } });
+    field(r, "VALIDATION_FAILED", "/properties/neuralFilter/processor", "файл нейрофильтра не работает на процессоре");
+    assert.eq(r.body.params.processors, gpuOnly.processors, "params.processors");
+    assert.eq(await failedOf(env, det(camU, "Нейрофильтр без файла", { detectorKind: "other", analyticsKind: "tracker", neuralFilter: { enabled: true } })), [["VALIDATION_FAILED", "/properties/neuralFilter/file"]], "и при создании");
+    // Сервер Windows: списка и проверки нет, в схеме объекта нет поля file, запись file — 422 NOT_SUPPORTED
+    if (windows) {
+      for (const a of ["neural.listModels", "neural.checkModel"]) {
+        const res = await call(windows, a, a === "neural.checkModel" ? { path: both.path } : {});
+        field(res, "NOT_SUPPORTED", "/action", `${a} на сервере Windows`);
+        assert.eq(res.body.params.reason, "os", "reason os");
+      }
+      const wnet = await addDet(env, camU, "Нейросеть Windows", { detectorKind: "other", analyticsKind: "neural", serverId: windows.uid });
+      const wsch = await env.ok("GET", `/units/${wnet.uid}/schema`), lsch = await env.ok("GET", `/units/${net.uid}/schema`);
+      assert.ok(!("file" in wsch.properties.neuralNet.properties), "у детектора на сервере Windows поля file нет в схеме объекта");
+      assert.ok("standard" in wsch.properties.neuralNet.properties && "file" in lsch.properties.neuralNet.properties, "остальные поля на месте, на сервере Linux file есть");
+      const w = await props(env, wnet, { neuralNet: { file: both.path } });
+      field(w, "NOT_SUPPORTED", "/properties/neuralNet/file", "запись file на сервере Windows");
+      assert.eq((await props(env, wnet, { neuralNet: { standard: "vehicle" } })).status, 200, "стандартная нейросеть на сервере Windows — можно");
+      assert.eq(await failedOf(env, det(camU, "Нейрофильтр Windows", { detectorKind: "other", analyticsKind: "tracker", serverId: windows.uid, neuralFilter: { enabled: true, file: both.path } })), [["NOT_SUPPORTED", "/properties/neuralFilter/file"]], "и при создании");
+    }
+  }, { needs: ["createUnits", "patchUnit", "runUnitAction", "kind:det", "kind:server", "prop:det.neuralNet", "prop:det.neuralFilter"], layer: "profile:vms.detector/1", since: "1.9" });
 
   test("Поддетектор 0.15.0: stripe — линия или ломаная; свой objectSize; диапазон multi; lostObjectType; свои extraZones; direction у a2a", async () => {
     const env = await makeEnv();

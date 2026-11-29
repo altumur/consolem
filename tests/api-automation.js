@@ -905,6 +905,34 @@
     assert.eq((await n(plain)) - got[0] <= 1, true, "дальше — не чаще интервала");
   }, { needs: ["kind:camera", "clock"] });
 
+  // Профиль vms.server/1 1.4 (пробелы D5, D8, F257, F262): событие license.ok — пара к license.lost; sched.edge называет расписание
+  test("События сервера (1.4): license.ok — пара license.lost; sched.edge с scheduleId — правило слышит только своё расписание", async () => {
+    const env = await makeEnv();
+    const server = (await env.list("/units?kind=server")).find((s) => s.status && s.status.link === "online");
+    const desc = await env.ok("GET", "/kinds/server");
+    const ids = desc.events.map((e) => e.id);
+    assert.ok(ids.includes("license.ok") && ids.indexOf("license.ok") === ids.indexOf("license.lost") + 1, "license.ok стоит после license.lost");
+    const edge = desc.events.find((e) => e.id === "sched.edge");
+    assert.eq(Object.keys(edge.params.properties).sort(), ["edge", "scheduleId"], "у sched.edge — момент и расписание");
+    const scheds = await env.list("/schedules");
+    assert.ok(scheds.length >= 2, "в системе два расписания и больше");
+    const [a, b] = scheds;
+    const strig = (event, match) => ({ source: "unit", kinds: ["server"], event, target: dev(server.uid), match: match || {} });
+    const okRule = await env.ok("POST", "/rules", onEvent({ triggers: [strig("license.ok")] }));
+    const edgeA = await env.ok("POST", "/rules", onEvent({ triggers: [strig("sched.edge", { scheduleId: a.id, edge: "start" })] }));
+    const edgeAny = await env.ok("POST", "/rules", onEvent({ triggers: [strig("sched.edge", { edge: "start" })] }));
+    const n = async (r) => (await fireList(env, r.id)).length;
+    const was = [await n(okRule), await n(edgeA), await n(edgeAny)];
+    assert.status(await unitEvent(env, server.uid, "license.ok"), 200, null, "license.ok принято");
+    assert.eq(await n(okRule), was[0] + 1, "правило на license.ok запущено");
+    assert.status(await unitEvent(env, server.uid, "sched.edge", { edge: "start", scheduleId: b.id }), 200, null, "начало другого расписания");
+    assert.eq([await n(edgeA), await n(edgeAny)], [was[1], was[2] + 1], "правило на своё расписание не слышит чужое; правило без расписания слышит любое");
+    assert.status(await unitEvent(env, server.uid, "sched.edge", { edge: "end", scheduleId: a.id }), 200, null, "конец своего расписания");
+    assert.eq(await n(edgeA), was[1], "конец — не начало");
+    assert.status(await unitEvent(env, server.uid, "sched.edge", { edge: "start", scheduleId: a.id }), 200, null, "начало своего расписания");
+    assert.eq([await n(edgeA), await n(edgeAny)], [was[1] + 1, was[2] + 2], "правило на своё расписание запущено");
+  }, { needs: ["kind:server", "testEvent", "createRule", "listRules"], layer: "profile:vms.server/1", since: "1.4" });
+
   test("Новые события видов: объявлены в описаниях, принимаются /test/events, запускают правило; уточнение presence — строго", async () => {
     const env = await makeEnv();
     const camera = await env.ok("GET", "/kinds/camera");
@@ -924,7 +952,7 @@
     assert.eq(await n(), was + 1, "есть в списке — запуск");
     assert.status(await unitEvent(env, camA.id, "tamper"), 200, null, "tamper принят");
     // События других видов: объявлены и принимаются, пока в наборе есть объект такого вида
-    const byKind = { relay: ["output.on"], server: ["server.down", "server.up", "license.lost", "load.high", "sched.edge"], volume: ["volume.error", "volume.ok"] };
+    const byKind = { relay: ["output.on"], server: ["server.down", "server.up", "license.lost", "license.ok", "load.high", "sched.edge"], volume: ["volume.error", "volume.ok"] };
     for (const [kind, list] of Object.entries(byKind)) {
       const u = (FX.units || []).find((x) => x.kind === kind);
       const desc = await env.call("GET", `/kinds/${kind}`);

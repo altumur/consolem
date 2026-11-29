@@ -1,6 +1,6 @@
 {
  "id": "vms.detector/1",
- "version": "1.8",
+ "version": "1.9",
  "label": "Детектор",
  "owner": "mockup",
  "reviewers": [
@@ -793,9 +793,77 @@
    "meaning": "«Область 2»: С профиля 1.8. Счётчик посетителей (analyticsKind: visitorsCounter): второй сектор, многоугольник; зона `zone` (rect или polygon) — область 1. Из области 1 в область 2 — «Выход» (visitor.out), из области 2 в область 1 — «Вход» (visitor.in). Области — два отдельных многоугольника: сервер не проверяет, что они касаются и не пересекаются. Поменять секторы местами — поменять точки `zone` и `zoneTo`. У другого семейства — 422 VALIDATION_FAILED, field /properties/zoneTo, params.reason: notCounter; `zone` линией — field /properties/zone, params.reason: shape. Запрос без `zoneTo` его не судит: смена семейства хранимое значение не трогает",
    "since": "1.8",
    "absent": "unsupported"
+  },
+  "neuralNet": {
+   "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "standard": {
+      "type": "string",
+      "enum": [
+       "person",
+       "personTop",
+       "vehicle",
+       "personVehicle"
+      ]
+     },
+     "file": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 1000
+     },
+     "processor": {
+      "type": "string",
+      "enum": [
+       "cpu",
+       "gpu",
+       "npu"
+      ]
+     }
+    }
+   },
+   "meaning": "«Нейросеть»: С профиля 1.9. Нейросетевой трекер (analyticsKind: neural): `standard` (person, personTop, vehicle, personVehicle; нет поля — person), `file` (свой файл *.ann на сервере детектора; null или нет поля — стандартная нейросеть; только на сервере Linux — на сервере Windows поля нет в схеме объекта, запись — 422 NOT_SUPPORTED), `processor` (cpu, gpu, npu; нет поля — cpu). Файл, который не работает на процессоре, — 422 VALIDATION_FAILED, field /properties/neuralNet/processor, params.processors — процессоры файла. Файлы и проверку пути даёт сервер: команды вида server neural.listModels и neural.checkModel. Нет поля — детектор работает как раньше",
+   "since": "1.9",
+   "absent": "unsupported"
+  },
+  "neuralFilter": {
+   "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "enabled": {
+      "type": "boolean"
+     },
+     "file": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 1000
+     },
+     "processor": {
+      "type": "string",
+      "enum": [
+       "cpu",
+       "gpu",
+       "npu"
+      ]
+     }
+    }
+   },
+   "meaning": "«Нейрофильтр»: С профиля 1.9. Трекер объектов (analyticsKind: tracker): `enabled`, `file` (свой файл *.ann: стандартного файла у нейрофильтра нет; только на сервере Linux), `processor` (как у neuralNet). Включённый нейрофильтр без файла — 422 VALIDATION_FAILED, field /properties/neuralFilter/file; файл и процессор, как у neuralNet, — field /properties/neuralFilter/processor. Нет поля — нейрофильтра нет",
+   "since": "1.9",
+   "absent": "unsupported"
   }
  },
  "changes": [
+  {
+   "version": "1.9",
+   "what": "Пробел CX2 отчёта против Axxon One: `neuralNet` (`standard`, `file`, `processor`) у нейросетевого трекера и `neuralFilter` (`enabled`, `file`, `processor`) у трекера объектов. Отказы сервера: нейрофильтр включён без файла, файл не работает на процессоре, свой файл на сервере Windows. Файлы и проверка пути — команды вида `server` `neural.listModels`, `neural.checkModel` (профиль `vms.server/1` 1.4)"
+  },
   {
    "version": "1.8",
    "what": "Пункт отчёта о пробелах F121 «Счётчик посетителей»: значение analyticsKind visitorsCounter с событиями камеры visitor.in, visitor.out, indoor.over (x-events); необязательные zoneTo (область 2; zone — область 1), indoorCount, indoorMax, indoorStart. Сервер принимает их только у счётчика посетителей и проверяет, что zone — не линия. Нет поля — как раньше. Сброс счёта при правке настроек — к indoorStart, а не к 0, как пишет документация Axxon One (lexiro 569925): начальное число — то, от которого счёт идёт. Контракт не меняется"

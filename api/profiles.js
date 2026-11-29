@@ -14,6 +14,8 @@
    - afterSet(unit, before, ctx) — после правки (before — обратная правка) и после создания (before — null);
    - dependents(unit, ctx) → {remove, detach} — что ещё затрагивает удаление: проверка занятости групповой операцией;
    - executor(unit, ctx) → uid сервера, который применяет изменение: сервер без связи — шаг операции SERVER_OFFLINE;
+   - unitSchema(unit, schema, ctx) → schema — схема объекта (GET /units/{uid}/schema) у вида со schemaPerUnit после того, как условия
+     решены по свойствам объекта: хук убирает или меняет то, что зависит от других объектов (у детектора — от системы сервера);
    - actions[id](unit, params, ctx) → {result} | {operation: {until}} | Problem — команда с поведением; operation — долгая:
      идёт до момента until по часам сервера.
    Сверх интерфейса плана:
@@ -232,8 +234,46 @@
     const left = Math.floor(d.sizeBytes * (d.system ? 0.5 : 0.9)) - vols.reduce((n, v) => n + (v.sizeBytes || 0), 0);
     return Math.max(0, left);
   }
+  // Версии, имя компьютера, состояние, журнал и сеть сервера (профиль 1.4, пробелы A22–A25): встроенный сервер отдаёт то, что не
+  // записано в самом объекте, — одно и то же при каждом запуске (от uid). Записанное в объекте старше: набор задаёт версии,
+  // состояние, систему; команды setLogLevel и clearLogs пишут уровень и размер журнала
+  const SERVER_DEFAULT = { os: "linux", version: "3.0.1.4710", clientVersion: "3.0.1.4710", driversPackVersion: "3.75.3", detectorPackVersion: "3.4.2", logLevel: "INFO", logLevelBase: "INFO", portRangeSize: 10 };
+  const SERVER_STATE = { active: "Работает", starting: "Запускается", stopped: "Остановлен", noLink: "Нет связи" };
+  const uidNum = (uid) => [...String(uid)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 0);
+  // Журнал, который сервер набрал сам: от 8 до 27 файлов по 48 МБ, самый старый — столько же суток назад
+  const logOf = (p, uid, ctx) => {
+    if (p.logFiles !== undefined) return { logFiles: p.logFiles, logBytes: p.logBytes || 0, logOldestAt: p.logOldestAt === undefined ? null : p.logOldestAt };
+    const n = 8 + (uidNum(uid) % 20);
+    return { logFiles: n, logBytes: n * 48 * 1024 * 1024, logOldestAt: ctx.iso(ctx.now() - n * 86400000) };
+  };
+  const serverFacts = (out, ctx) => {
+    const p = Object.assign({}, out.properties), link = (out.status || {}).link;
+    Object.entries(SERVER_DEFAULT).forEach(([k, v]) => p[k] === undefined && (p[k] = v));
+    if (p.hostname === undefined) p.hostname = `SRV-${String(out.uid).slice(1, 8)}`;
+    if (p.state === undefined) p.state = link === "offline" ? "noLink" : "active";
+    if (p.stateText === undefined) p.stateText = SERVER_STATE[p.state];
+    Object.assign(p, logOf(p, out.uid, ctx));
+    if (p.networkInterfaces === undefined) p.networkInterfaces = [{ name: "eth0", ip: p.ip }, { name: "eth1" }];
+    out.properties = p;
+  };
+  // Файлы нейросетей в папке моделей сервера (db.stand.neuralModels — другой перечень): путь, имя, размер, дата и то, что сервер
+  // прочитал из файла (процессоры, классы, вход). Встроенный сервер файлов не читает: перечень один на все серверы Linux
+  const MODELS = "/opt/AxxonSoft/AxxonOne/Models";
+  const NEURAL_MODELS = [
+    { name: "person_v3.ann", size: 25165824, modifiedAt: "2026-05-12T09:00:00Z", processors: ["cpu", "gpu"], classes: ["person"], input: "640x640" },
+    { name: "person_vehicle_v4.ann", size: 48234496, modifiedAt: "2026-07-03T12:30:00Z", processors: ["cpu", "gpu", "npu"], classes: ["person", "car", "truck", "bus"], input: "640x640" },
+    { name: "vehicle_v2.ann", size: 33554432, modifiedAt: "2026-03-21T08:15:00Z", processors: ["gpu", "npu"], classes: ["car", "truck", "bus", "motorcycle"], input: "960x544" },
+    { name: "neurofilter_lite.ann", size: 8388608, modifiedAt: "2026-08-30T17:45:00Z", processors: ["cpu"], classes: ["person", "car"], input: "320x320" },
+  ].map((m) => Object.assign({ path: `${MODELS}/${m.name}` }, m));
+  const modelsOf = (ctx) => (ctx.db.stand && ctx.db.stand.neuralModels) || NEURAL_MODELS;
+  const modelAt = (path, ctx) => modelsOf(ctx).find((m) => m.path === path) || null;
+  // Свой файл нейросети — только у сервера Linux: на сервере Windows списка и проверки нет. Нет поля os — Linux
+  const isWindows = (s) => !!s && s.os === "windows";
+  const modelsRefusal = (u, ctx) => (isWindows(props(u)) ? ctx.problem(422, "NOT_SUPPORTED", "Свои файлы нейросетей есть только на сервере Linux", { field: "/action", params: { reason: "os" } }) : null);
+  const LOG_LEVELS = ["TRACE", "DEBUG", "INFO", "WARN", "ERROR"];
   const server = {
     view(out, ctx) {
+      serverFacts(out, ctx);
       const disks = out.status && out.status.observed && out.status.observed.disks;
       if (!Array.isArray(disks)) return out;
       out.status = Object.assign({}, out.status);
@@ -248,6 +288,33 @@
     executor: (u) => u.uid,
     actions: {
       probe: (u, params, ctx) => probe(params.targets || [], ctx),
+      // Уровень журнала сейчас: до перезапуска сервера, logLevelBase не меняется. Меняется только то, что сервер отдаёт
+      setLogLevel(u, params, ctx) {
+        if (!LOG_LEVELS.includes(params.level)) return ctx.problem(422, "VALIDATION_FAILED", "Нет такого уровня журнала", { field: "level" });
+        props(u).logLevel = params.level;
+        ctx.bump(u);
+        ctx.send("entity.changed", { kind: u.kind, entityId: u.uid, version: u.version });
+        return { result: { level: params.level } };
+      },
+      // Сервер удаляет файлы журнала: после очистки их нет. Запись в журнале аудита — как у любой команды (POST /units/{uid}/actions/…)
+      clearLogs(u, params, ctx) {
+        const was = logOf(props(u), u.uid, ctx);
+        Object.assign(props(u), { logFiles: 0, logBytes: 0, logOldestAt: null });
+        ctx.bump(u);
+        ctx.send("entity.changed", { kind: u.kind, entityId: u.uid, version: u.version });
+        return { result: { removed: was.logFiles, freedBytes: was.logBytes } };
+      },
+      "neural.listModels"(u, params, ctx) {
+        return modelsRefusal(u, ctx) || { result: { items: modelsOf(ctx).map(clone).sort((a, b) => a.name.localeCompare(b.name)) } };
+      },
+      "neural.checkModel"(u, params, ctx) {
+        const bad = modelsRefusal(u, ctx);
+        if (bad) return bad;
+        const m = modelAt(params.path, ctx);
+        if (m) return { result: clone(m) };
+        const reason = /\.ann$/i.test(params.path) ? "notFound" : "badFormat";
+        return ctx.problem(422, "VALIDATION_FAILED", reason === "notFound" ? "Файла нет" : "Файл не формата *.ann", { field: "path", params: { reason } });
+      },
     },
     beforeMove(u, parentId, params, ctx) {
       // Приём меняет состав домена: судит администратор домена, а не право на кластер
@@ -1535,6 +1602,31 @@
     const shape = (whole.zone || {}).shape;
     return shape === "line" || shape === "polyline" ? { field: "/properties/zone", params: { reason: "shape" } } : null;
   };
+  // С профиля 1.9 (пробел CX2): neuralNet у нейросетевого трекера (analyticsKind: neural) и neuralFilter у трекера объектов (tracker).
+  // Судим только то, что задаёт запрос (и смену вида аналитики): хранимые значения не трогаем. Три отказа:
+  // - включённый нейрофильтр без файла: 422 VALIDATION_FAILED, /properties/neuralFilter/file;
+  // - файл не работает на процессоре: 422 VALIDATION_FAILED, /properties/<блок>/processor, params.processors — процессоры файла
+  //   (файл из перечня сервера: neural.listModels; о файле вне перечня сервер ничего не знает и не судит);
+  // - свой файл на сервере Windows: 422 NOT_SUPPORTED, /properties/<блок>/file, params.reason os.
+  // Сервер детектора — свой serverId или сервер камеры. {code, field, params, text} или null
+  const NEURAL_BLOCKS = [["neuralNet", "neural"], ["neuralFilter", "tracker"]];
+  const neuralServer = (spec, cam, fresh, ctx) => {
+    const sid = detServerId(Object.assign({}, spec, { serverId: spec.serverId || (fresh && (fresh.properties || {}).serverId) || undefined }), cam, ctx);
+    return sid ? ctx.byId("servers", sid) : null;
+  };
+  const neuralErr = (whole, set, srv, ctx) => {
+    for (const [name, ak] of NEURAL_BLOCKS) {
+      const blk = whole[name], asked = set[name] && typeof set[name] === "object" ? set[name] : null;
+      if (!blk || typeof blk !== "object") continue;
+      const at = `/properties/${name}`;
+      if (asked && typeof asked.file === "string" && asked.file && srv && srv.os === "windows") return { code: "NOT_SUPPORTED", field: `${at}/file`, params: { reason: "os" }, text: "Свой файл нейросети есть только у сервера Linux" };
+      if (whole.detectorKind !== "other" || whole.builtin || whole.analyticsKind !== ak || !(asked || set.analyticsKind != null)) continue;
+      if (name === "neuralFilter" && blk.enabled === true && !blk.file) return { code: "VALIDATION_FAILED", field: `${at}/file`, params: { reason: "required" }, text: "Включённому нейрофильтру нужен файл" };
+      const m = blk.file ? modelAt(blk.file, ctx) : null;
+      if (m && m.processors && !m.processors.includes(blk.processor || "cpu")) return { code: "VALIDATION_FAILED", field: `${at}/processor`, params: { reason: "processor", processors: m.processors.slice() }, text: "Файл не работает на этом процессоре" };
+    }
+    return null;
+  };
   const settingsErr = (whole, set, ctx) => {
     if (!whole) return null;
     // Списки судим, только когда запрос их задаёт: смена семейства (старый клиент шлёт detectorKind и analyticsKind: null) хранимые lists не трогает
@@ -1572,6 +1664,8 @@
     if (zoneProblem(spec.zone, ctx)) return { code: "VALIDATION_FAILED", field: "zone" };
     const ne = settingsErr(spec, spec, ctx);
     if (ne) return Object.assign({ code: "VALIDATION_FAILED" }, ne);
+    const nn = neuralErr(spec, spec, neuralServer(spec, cam, fresh, ctx), ctx);
+    if (nn) return nn;
     const fam = spec.enabled !== false ? freshClash(spec, cam, fresh, ctx) : [];
     if (fam.length) return { code: "BUSY", field: "analyticsKind", params: akParams(fam) };
     if (!spec.builtin || !cam) return null;
@@ -1606,7 +1700,7 @@
     beforeCreate(u, parent, ctx) {
       const s = specOf(u);
       const bad = detCreateProblem(s, parent && !parent.fresh ? recOf(parent, ctx) : null, ctx, parent && parent.fresh ? parent : null);
-      const text = bad && bad.field === "analyticsKind" ? "На сервере уже работает детектор несовместимого вида" : "Детектор этой камеры так не заводится";
+      const text = bad && bad.text ? bad.text : bad && bad.field === "analyticsKind" ? "На сервере уже работает детектор несовместимого вида" : "Детектор этой камеры так не заводится";
       if (bad) return ctx.problem(bad.code === "BUSY" ? 409 : 422, bad.code, text, bad.params ? { field: bad.field, params: bad.params } : { field: bad.field });
       // Серверный детектор без меток считает на сервере с GPU
       if (!s.builtin && !("labels" in props(u))) props(u).labels = ["gpu"];
@@ -1614,7 +1708,17 @@
     },
     beforeSet(u, patch, whole, ctx) {
       const rec = recOf(u, ctx), set = flat(patch);
-      return detProblem(rec, set, ctx) || settingsProblem(whole, set, ctx) || clashProblem(rec, set, ctx, whole);
+      const nn = whole ? neuralErr(whole, set, neuralServer({ serverId: "serverId" in set ? set.serverId : rec.serverId, parentId: rec.parentId }, null, null, ctx), ctx) : null;
+      return detProblem(rec, set, ctx) || settingsProblem(whole, set, ctx) || (nn ? ctx.problem(422, nn.code, nn.text, { field: nn.field, params: nn.params }) : null) || clashProblem(rec, set, ctx, whole);
+    },
+    // С профиля 1.9: схема объекта (GET /units/{uid}/schema) у детектора на сервере Windows без поля file у neuralNet и neuralFilter:
+    // свой файл нейросети — только у сервера Linux
+    unitSchema(u, schema, ctx) {
+      const srv = neuralServer({ serverId: props(u).serverId, parentId: u.parentId }, null, null, ctx);
+      if (!srv || srv.os !== "windows") return schema;
+      const out = clone(schema);
+      NEURAL_BLOCKS.forEach(([name]) => out.properties && out.properties[name] && out.properties[name].properties && delete out.properties[name].properties.file);
+      return out;
     },
     // Поддетекторы (с 0.12.0) уходят с детектором — как строки незнакомых видов под камерой; тоже без отката, как удаление детектора
     dependents: (u, ctx) => ({ remove: cameraRows(u, ctx), detach: [] }),
@@ -2500,17 +2604,21 @@
   /* ===== vms.webserver/1 — веб-сервер и RTSP-сервер сервера ===== */
 
   // Умолчания свойства webServer: поля нет — значение отсюда, как в Axxon One 3.0 «Свойства веб-сервера»
-  const WEB_DEFAULT = { enabled: true, httpPort: 80, httpsPort: 443, urlPrefix: "/", cors: false, recompress: false, rtspPort: 554, rtspHttpPort: 8554 };
-  const WEB_PORTS = ["httpPort", "httpsPort", "rtspPort", "rtspHttpPort"];
+  // С профиля 1.1 — и ONVIF-сервер: onvifPort (нет поля — 8081) и onvifEnabled (только чтение: встроенный сервер ONVIF держит всегда)
+  const WEB_DEFAULT = { enabled: true, httpPort: 80, httpsPort: 443, urlPrefix: "/", cors: false, recompress: false, rtspPort: 554, rtspHttpPort: 8554, onvifPort: 8081, onvifEnabled: true };
+  const WEB_PORTS = ["httpPort", "httpsPort", "rtspPort", "rtspHttpPort", "onvifPort"];
   // Порты видео для браузера: 9001 и по одному на ядро. У встроенного сервера — 8 ядер у каждого сервера
   const WEB_CORES = 8;
   const webOf = (p) => Object.assign({}, WEB_DEFAULT, (p && p.webServer) || {});
   const webReserved = () => ({ from: 9001, to: 9001 + WEB_CORES });
   // Ключ лежит в секретах сервера (как пароли): в объекте и в ответах его нет
   const WEB_KEY = "webPrivateKey";
-  function webPortsProblem(w, ctx) {
+  // onvifPort (с 1.1) сверяется, только когда он записан в объекте: умолчание 8081 порт не занимает, иначе прежний запрос
+  // (httpPort: 8081 у сервера без onvifPort) получил бы новый отказ — это ломающая правка
+  function webPortsProblem(w, ctx, stored) {
     const res = webReserved(), seen = new Map();
     for (const k of WEB_PORTS) {
+      if (k === "onvifPort" && !(stored && stored.onvifPort != null)) continue;
       const p = w[k], at = `/properties/webServer/${k}`;
       if (p >= res.from && p <= res.to) return ctx.problem(422, "PORT_TAKEN", `Порты ${res.from}–${res.to} веб-сервер занимает под видео`, { field: at, params: { port: p, other: "webReservedPorts" } });
       if (seen.has(p)) return ctx.problem(422, "PORT_TAKEN", `Порт ${p} уже занимает ${seen.get(p)}`, { field: at, params: { port: p, other: seen.get(p) } });
@@ -2572,7 +2680,7 @@
       if (!patch.properties || !("webServer" in patch.properties)) return null;
       const merge = (a, b) => (b === null ? null : Object.entries(b || {}).reduce((o, [k, x]) => (x === null ? delete o[k] : (o[k] = x), o), Object.assign({}, a || {})));
       const next = (ctx.planSteps || []).slice(1).filter((p) => "webServer" in p).reduce((w, p) => merge(w, p.webServer), whole.webServer);
-      return webPortsProblem(webOf({ webServer: next }), ctx);
+      return webPortsProblem(webOf({ webServer: next }), ctx, next);
     },
     actions: {
       // Сертификат и ключ HTTPS: check — только проверка и сведения. Ключ — в секреты сервера; в журнал и ответы он не идёт

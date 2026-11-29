@@ -4760,7 +4760,9 @@
         if (!u) return notFound("Объект");
         const k = kinds.get(u.kind);
         if (!k || !k.schemaPerUnit) return problem(422, "NOT_SUPPORTED", "Схема своя только у объектов вида со schemaPerUnit: у остальных — схема вида, GET /kinds/{kind}");
-        return { status: 200, body: kinds.unitSchema(u.kind, u.properties), headers: { ETag: `"${u.version}"` } };
+        // Схема, которая зависит от других объектов (у детектора — система сервера), — у хука профиля вида (unitSchema)
+        const schema = hooksOf(u.kind).reduce((acc, h) => (h.unitSchema ? h.unitSchema(u, acc, pctx) || acc : acc), kinds.unitSchema(u.kind, u.properties));
+        return { status: 200, body: schema, headers: { ETag: `"${u.version}"` } };
       }],
       ["POST", "/units/{uid}/setup-ui", (p, q, body, headers) => {
         const u = store.get(p.uid);

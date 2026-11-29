@@ -567,5 +567,90 @@
     }
   }, { needs: ["listLicenseKeys", "createLicenseKey", "getLicenseKey", "patchLicenseKey", "deleteLicenseKey", "listLicenses", "listUnits"] });
 
+  // Профиль vms.server/1 1.4 (пробелы A22–A25): версии и состояние сервера, журнал, сеть. Серверы берутся из системы, а не номерами набора
+  const serverList = (env) => env.list("/units?kind=server");
+  const liveServer = async (env) => (await serverList(env)).find((s) => s.status && s.status.link === "online" && (s.properties || {}).allocated !== false);
+  const runCmd = (env, u, action, params) => env.call("POST", `${U(u.uid)}/actions/${action}`, { params: params || {} });
+
+  test("Версии и состояние сервера (1.4): только чтение, состояние уточняет связь, свойства нельзя править", async () => {
+    const env = await makeEnv();
+    const list = await serverList(env);
+    const props = ["version", "clientVersion", "driversPackVersion", "detectorPackVersion", "hostname", "state", "stateText"];
+    const sch = (await env.ok("GET", "/kinds/server")).schema.properties;
+    props.forEach((n) => assert.ok(sch[n] && sch[n].readOnly === true, `${n} — только чтение`));
+    assert.eq(sch.state.enum, ["active", "starting", "stopped", "noLink"], "состояния");
+    for (const s of list) {
+      const p = s.properties;
+      props.forEach((n) => assert.eq(typeof p[n], "string", `${s.name}: ${n} — строка`));
+      assert.ok(sch.state.enum.includes(p.state), `${s.name}: состояние ${p.state} — из перечня`);
+      if (s.status.link === "online") assert.ok(["active", "starting"].includes(p.state), `${s.name}: на связи — не noLink и не stopped`);
+      else assert.ok(["noLink", "stopped"].includes(p.state), `${s.name}: без связи — noLink или stopped`);
+    }
+    assert.ok(new Set(list.map((s) => s.properties.hostname)).size > 1, "имя компьютера у каждого своё");
+    const s = await liveServer(env);
+    const res = await env.call("PATCH", U(s.uid), { properties: { version: "9.9.9" } }, v(s));
+    assert.status(res, 422, "VALIDATION_FAILED", "версию правит только бэкенд");
+    assert.eq(res.body.field, "/properties/version", "поле отказа");
+    assert.status(await env.call("PATCH", U(s.uid), { properties: { state: "stopped" } }, v(s)), 422, "VALIDATION_FAILED", "состояние — только чтение");
+  }, { needs: ["listUnits", "patchUnit", "prop:server.version", "prop:server.state"], layer: "profile:vms.server/1", since: "1.4" });
+
+  test("Уровень журнала сервера (1.4): setLogLevel меняет уровень сейчас, не меняя уровень после перезапуска; clearLogs — удаление с вводом числа, запись в аудите", async () => {
+    const env = await makeEnv();
+    const kind = await env.ok("GET", "/kinds/server");
+    const set = kind.actions.find((a) => a.id === "setLogLevel"), clear = kind.actions.find((a) => a.id === "clearLogs");
+    assert.eq(set.params.properties.level.enum, ["TRACE", "DEBUG", "INFO", "WARN", "ERROR"], "setLogLevel: уровни");
+    assert.eq([clear.confirm.typeCount, clear.execution], [true, "instant"], "clearLogs: подтверждение вводом числа файлов, итог сразу");
+    ["logLevel", "logLevelBase", "logFiles", "logBytes", "logOldestAt"].forEach((n) => assert.ok(kind.schema.properties[n].readOnly === true, `${n} — только чтение`));
+    const s0 = await liveServer(env);
+    assert.ok(s0.properties.logFiles > 0 && s0.properties.logBytes > 0 && Date.parse(s0.properties.logOldestAt) < env.now, "у сервера есть журналы");
+    assert.eq(s0.properties.logLevel, s0.properties.logLevelBase, "до команды уровень сейчас — базовый");
+    let res = await runCmd(env, s0, "setLogLevel", { level: "DEBUG" });
+    assert.status(res, 200, null, "setLogLevel");
+    assert.eq(res.body.result, { level: "DEBUG" }, "result");
+    const s1 = await env.ok("GET", U(s0.uid));
+    assert.eq([s1.properties.logLevel, s1.properties.logLevelBase, s1.version !== s0.version], ["DEBUG", s0.properties.logLevelBase, true], "уровень сейчас сменился, после перезапуска — прежний; версия новая");
+    res = await runCmd(env, s1, "setLogLevel", { level: "LOUD" });
+    assert.status(res, 422, "VALIDATION_FAILED", "уровня LOUD нет");
+    assert.eq(res.body.field, "/params/level", "поле отказа");
+    assert.status(await env.call("PATCH", U(s1.uid), { properties: { logLevel: "ERROR" } }, v(s1)), 422, "VALIDATION_FAILED", "свойством уровень не меняют");
+    // Очистка: сервер удаляет файлы; итог — сколько удалено
+    res = await runCmd(env, s1, "clearLogs");
+    assert.status(res, 200, null, "clearLogs");
+    assert.eq([res.body.result.removed, res.body.result.freedBytes], [s0.properties.logFiles, s0.properties.logBytes], "result: сколько файлов и байт удалено");
+    const s2 = await env.ok("GET", U(s0.uid));
+    assert.eq([s2.properties.logFiles, s2.properties.logBytes, s2.properties.logOldestAt], [0, 0, null], "журналов нет");
+    assert.eq(s2.properties.logLevel, "DEBUG", "очистка уровень не трогает");
+    assert.eq((await runCmd(env, s2, "clearLogs")).body.result, { removed: 0, freedBytes: 0 }, "повторная очистка — 0");
+    // Запись в журнале аудита (возможность journalAudit)
+    if ((ApiTest.caps().features || []).includes("journalAudit")) {
+      const audit = await env.list("/journal?limit=1000&category=audit");
+      assert.ok(audit.some((j) => j.deviceId === s0.uid && j.fields && /\/actions\/clearLogs$/.test(j.fields.path)), "журнал аудита: очистка журналов сервера");
+    }
+    const off = (await serverList(env)).find((s) => s.status.link === "offline" && s.properties.allocated !== false);
+    if (off) assert.status(await runCmd(env, off, "clearLogs"), 409, "DEVICE_OFFLINE", "сервер без связи: команда не дойдёт");
+  }, { needs: ["listUnits", "patchUnit", "runUnitAction", "prop:server.logLevel"], layer: "profile:vms.server/1", since: "1.4" });
+
+  test("Сеть сервера (1.4): интерфейс, размер диапазона портов, публичный IP — правка, null снимает, пределы", async () => {
+    const env = await makeEnv();
+    const s = await liveServer(env);
+    const sch = (await env.ok("GET", "/kinds/server")).schema.properties;
+    assert.eq([sch.portRangeSize.minimum, sch.portRangeSize.maximum, sch.portRangeSize.default, sch.networkInterfaces.readOnly], [1, 1000, 10, true], "схема: размер диапазона 1–1000, перечень интерфейсов — только чтение");
+    assert.ok(s.properties.networkInterfaces.length > 0 && s.properties.networkInterfaces.every((n) => typeof n.name === "string"), "перечень интерфейсов компьютера");
+    assert.eq(s.properties.portRangeSize, 10, "нет поля — 10");
+    const nic = s.properties.networkInterfaces[s.properties.networkInterfaces.length - 1].name;
+    const res = await env.call("PATCH", U(s.uid), { properties: { networkInterface: nic, portRangeSize: 25, publicIp: "203.0.113.7" } }, v(s));
+    assert.status(res, 200, null, "PATCH сети");
+    assert.eq([res.body.properties.networkInterface, res.body.properties.portRangeSize, res.body.properties.publicIp, res.body.properties.port], [nic, 25, "203.0.113.7", s.properties.port], "поля записаны, базовый порт — прежний");
+    const cleared = await env.call("PATCH", U(s.uid), { properties: { networkInterface: null, publicIp: null, portRangeSize: null } }, v(res.body));
+    assert.status(cleared, 200, null, "null снимает");
+    assert.eq([cleared.body.properties.networkInterface ?? null, cleared.body.properties.publicIp ?? null, cleared.body.properties.portRangeSize], [null, null, 10], "интерфейс и IP сняты, диапазон — снова 10");
+    for (const n of [0, 1001]) {
+      const bad = await env.call("PATCH", U(s.uid), { properties: { portRangeSize: n } }, v(cleared.body));
+      assert.status(bad, 422, "VALIDATION_FAILED", `размер диапазона ${n}`);
+      assert.eq(bad.body.field, "/properties/portRangeSize", "поле отказа");
+    }
+    assert.status(await env.call("PATCH", U(s.uid), { properties: { networkInterfaces: [] } }, v(cleared.body)), 422, "VALIDATION_FAILED", "перечень интерфейсов — только чтение");
+  }, { needs: ["listUnits", "patchUnit", "prop:server.portRangeSize"], layer: "profile:vms.server/1", since: "1.4" });
+
   ApiTest.loaded("api-domains.js");
 })();

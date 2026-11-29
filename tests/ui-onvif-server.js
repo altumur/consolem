@@ -61,7 +61,7 @@ UiCheck(async ({ ok, until }) => {
   ok(await until(() => bq && bq.finished) && bq.fail === 0, "применено без отказов");
   closeBulkModal();
   ok(ONVIF_SRV.get(S)?.onvif === 8090, "после «Применить» порт 8090 остался в странице");
-  ok(!("onvifPort" in ((await API.get(`/units/${S}`)).properties.webServer || {})), "на сервер порт не ушёл");
+  ok(((await API.get(`/units/${S}`)).properties.webServer || {}).onvifPort !== 8090, "на сервер порт не ушёл");
   pick(S, { force: true });
   goTab("web");
   ok(await until(() => document.getElementById("web-onvif")?.value === "8090"), "поле после «Применить» — 8090");
