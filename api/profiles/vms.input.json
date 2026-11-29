@@ -1,0 +1,78 @@
+{
+ "id": "vms.input/1",
+ "version": "1.0",
+ "label": "Пульт CCTV",
+ "owner": "mockup",
+ "reviewers": [
+  "w2c"
+ ],
+ "uses": [],
+ "properties": {
+  "model": {
+   "schema": {
+    "type": "string",
+    "enum": [
+     "axis",
+     "dahua",
+     "pelco",
+     "videotec",
+     "hik1005",
+     "hik1100",
+     "hik1200",
+     "hik1600",
+     "unv",
+     "ch"
+    ]
+   },
+   "meaning": "«Модель» пульта из списка Axxon One. Способы подключения и признак «кнопки не переназначаются» — в описании поля. После создания не меняется",
+   "since": "1.0"
+  },
+  "port": {
+   "schema": {
+    "type": "string"
+   },
+   "meaning": "Порт сервера, к которому подключён пульт: `USB` или COM-порт",
+   "since": "1.0"
+  },
+  "enabled": {
+   "schema": {
+    "type": "boolean"
+   },
+   "meaning": "«Включено»",
+   "since": "1.0"
+  },
+  "joystickSensitivity": {
+   "schema": {
+    "type": "integer",
+    "minimum": 5,
+    "maximum": 100
+   },
+   "meaning": "Чувствительность джойстика пульта, 5–100 %. Нет поля — значение опций домена (`ptz.joystickSensitivity`)",
+   "since": "1.0"
+  },
+  "bindings": {
+   "schema": {
+    "type": "object",
+    "additionalProperties": {
+     "type": "string"
+    }
+   },
+   "meaning": "Назначения кнопок `{действие: кнопка}`: действие — `id` из `actionCatalog`, кнопка — из набора модели (схема объекта, `GET /units/{uid}/schema`). Проверки сервера: кнопка из функции `global` не стоит в другой функции; в одной функции одна кнопка у одного действия; у модели с признаком «кнопки не переназначаются» назначения не меняются. Нарушение — `422 VALIDATION_FAILED`, `field` `/properties/bindings/<действие>`, `params.reason` `globalButton`, `duplicate`, `unknownAction` или `fixed`",
+   "since": "1.0"
+  },
+  "actionCatalog": {
+   "schema": {
+    "type": "array",
+    "readOnly": true
+   },
+   "meaning": "Каталог действий: `id`, `function` (`global`, `live`, `archive`, `alarms`), подпись, `defaultKey`, `fixed`. Лежит в схеме вида (`default`), у объекта значения нет",
+   "since": "1.0"
+  }
+ },
+ "changes": [
+  {
+   "version": "1.0",
+   "what": "Новый профиль, пробелы A17 и F18 отчёта против Axxon One (ответ владельца 2026-11-17, пп. 1–4): вид `input.keyboard` («Пульт») — дочерний к серверу; `model`, `port`, `enabled`, `joystickSensitivity`, `bindings`, `actionCatalog`; связь — `status.link`. Назначения проверяет сервер. Пульты USB рабочего места и клавиатура компьютера в контракт не входят (п. 3 и п. 5 ответа)"
+  }
+ ]
+}

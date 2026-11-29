@@ -4013,6 +4013,8 @@
       u.parentId = parentId == null ? null : parentId;
       store.reindex(u.uid);
       unitChanged(u, true);
+      // Смысл переноса у вида (хук afterMove): микрофон уносит запись звука у камеры (пункт A15)
+      hooksOf(u.kind).forEach((h) => h.afterMove && h.afterMove(u, was, pctx));
       return was;
     }
 

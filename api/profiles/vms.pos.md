@@ -1,7 +1,7 @@
 <!-- Собрано tools/build_api.py из api/profiles/vms.pos.json — руками не править -->
 # `vms.pos/1` — Источник событий (касса)
 
-Версия 1.2 · ведёт: mockup · смотрят правку: w2c
+Версия 1.3 · ведёт: mockup · смотрят правку: w2c
 
 Использует: `vms.camera/1` с 1.0, `vms.live/1` с 1.0
 
@@ -46,6 +46,8 @@
 | `short` | string | «Короткое имя»: Номер для показа в дереве («3.3.1») | 1.1 |
 | `vendor` | string | «Производитель» | 1.1 |
 | `serverId` | string — uid (server) | Сервер: к которому подключены камера и регистратор (выводится из хранилища записи), сервер расчёта детектора, сервер службы. У eventsrc — запись: без него сервер выбирает система и предупреждает в faultText, переноса при падении нет | 1.1 |
+| `breakUnusedConnections` | boolean | «Прервать неиспользуемое соединение»: сервер рвёт соединение с кассой, когда по нему нет данных. Нет поля — `false`. Так же названо поле у камеры и IP-сервера. В Axxon One — «Разрывать неиспользуемые соединения» | 1.3 |
+| `streamsMode` | string: `device`, `console` | «Использовать настройки устройства»: `device` — консоль показывает то, что сообщило устройство; `console` — консоль передаёт значения в устройство. Нет поля — `device`. Так же названо поле у камеры (`vms.camera/1` 1.4) | 1.3 |
 
 ## Состояние (`status.observed`)
 
@@ -55,6 +57,7 @@
 
 | Версия | Что |
 |---|---|
+| 1.3 | Пробелы C33 и C34 отчёта против Axxon One: поля `breakUnusedConnections` и `streamsMode`; вид `eventsrc` со `schemaPerUnit`: схема объекта (`GET /units/{uid}/schema`) даёт у `terminalType` список типов терминала драйвера (`examples`, `allOf` по `vendor`: POSLegacy — 64 типа с «None», PosXml — XML PROTOCOL). Значение вне списка сервер принимает, как раньше. Прежние поля и типы не менялись |
 | 1.2 | Запрос 154325Z, ответ w2c, п. 3 и 3.1: `absent: unsupported` у полей, которых у w2c нет: overlays, overlayFont, overlayFontSize, overlayColor, overlayBg, overlayBgTransparency, receiptStartWords, receiptEndWords, receiptSplit, ignoreCase, billsOnly, eraseOnEnd, protocol, comPort, baudRate, parity, udpMaxPacket, encoding, terminalType, parserFile, processing, timeoutMs, timeOffsetMs, retalix. Нет значения — у сервера нет такой возможности: особый экран прячет поле, если его нельзя править. Поля и типы не менялись |
 | 1.1 | Профиль по особому экрану: добавлены enabled, ip, model, port, serverId, short, vendor — карточка кассы их показывает. Отчёт: docs/contract-layers/2026-11-19-profili-po-ekranam.md. |
 | 1.0 | Профиль перенесён в файл из api/fixtures/demo.json и api/BACKEND.md, контракт 0.25.0. Поля до переноса — с 1.0; когда какое поле появилось в контракте — api/README.md, «Что добавлено в …» |

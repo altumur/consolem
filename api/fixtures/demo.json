@@ -58,7 +58,9 @@
     "archive.cloud",
     "archive.backup",
     "archive.edge",
-    "archive.incidents"
+    "archive.incidents",
+    "spk",
+    "input.keyboard"
    ],
    "implements": [
     "vms.server/1",
@@ -10068,6 +10070,18 @@
       },
       "x-hidden": true,
       "description": "Чьи настройки у регистратора и его камер: device — консоль показывает то, что сообщил регистратор; console — консоль передаёт значения в регистратор. Камеры регистратора получают то же значение своим streamsMode. Нет поля — device. Axxon One: blockingConfiguration IP-сервера"
+     },
+     "pollPeriodMs": {
+      "type": "integer",
+      "x-hidden": true
+     },
+     "reportAllSensors": {
+      "type": "boolean",
+      "x-hidden": true
+     },
+     "channelRanges": {
+      "type": "array",
+      "x-hidden": true
      }
     },
     "allOf": [
@@ -10432,6 +10446,191 @@
         }
        }
       }
+     },
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "enum": [
+          "Tibbo",
+          "AGRG"
+         ]
+        }
+       },
+       "required": [
+        "vendor"
+       ]
+      },
+      "then": {
+       "properties": {
+        "pollPeriodMs": {
+         "x-label": {
+          "key": "field.ipsrv.io.pollPeriodMs",
+          "text": "Период опроса",
+          "lang": "ru"
+         },
+         "type": "integer",
+         "minimum": 100,
+         "maximum": 3600000,
+         "x-ui-unit": "мс",
+         "x-ui-tab": {
+          "key": "tab.ipsrv.io",
+          "text": "Плата ввода-вывода",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.ipsrv.io",
+          "text": "Опрос и диапазоны",
+          "lang": "ru"
+         },
+         "x-ui-order": 1,
+         "x-hidden": false,
+         "description": "Как часто сервер опрашивает плату, мс (100–3 600 000). Нет поля — период драйвера. Только у платы ввода-вывода (vendor Tibbo или AGRG); у другого устройства — 422 VALIDATION_FAILED, params.reason notIoBoard. Axxon One: период проверки платы Tibbo"
+        },
+        "reportAllSensors": {
+         "x-label": {
+          "key": "field.ipsrv.io.reportAllSensors",
+          "text": "Сообщать состояние всех датчиков",
+          "lang": "ru"
+         },
+         "type": "boolean",
+         "default": false,
+         "x-ui-tab": {
+          "key": "tab.ipsrv.io",
+          "text": "Плата ввода-вывода",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.ipsrv.io",
+          "text": "Опрос и диапазоны",
+          "lang": "ru"
+         },
+         "x-ui-order": 2,
+         "x-hidden": false,
+         "description": "true — каждый период опроса сервер пишет в журнал и показания в допуске (Axxon One: Always report other sensors status). Только у платы ввода-вывода"
+        },
+        "channelRanges": {
+         "x-label": {
+          "key": "field.ipsrv.io.channelRanges",
+          "text": "Допуски каналов",
+          "lang": "ru"
+         },
+         "type": "array",
+         "maxItems": 64,
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "channel"
+          ],
+          "properties": {
+           "channel": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Номер канала платы: channel объекта вида channel"
+           },
+           "temperature": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+             "min",
+             "max"
+            ],
+            "properties": {
+             "min": {
+              "type": "number",
+              "minimum": -100,
+              "maximum": 200
+             },
+             "max": {
+              "type": "number",
+              "minimum": -100,
+              "maximum": 200
+             }
+            },
+            "description": "Допустимая температура, °C. Показание вне диапазона — событие io.input у входа канала"
+           },
+           "humidity": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+             "min",
+             "max"
+            ],
+            "properties": {
+             "min": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+             },
+             "max": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+             }
+            },
+            "description": "Допустимая влажность, %. Показание вне диапазона — событие io.input у входа канала"
+           }
+          }
+         },
+         "x-ui-tab": {
+          "key": "tab.ipsrv.io",
+          "text": "Плата ввода-вывода",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.ipsrv.io",
+          "text": "Опрос и диапазоны",
+          "lang": "ru"
+         },
+         "x-ui-order": 3,
+         "x-hidden": false,
+         "description": "Допустимые температура (°C) и влажность (%) по каналам платы. Список заменяется целиком (JSON Merge Patch); канал в списке один раз, min ≤ max, иначе 422 VALIDATION_FAILED, field /properties/channelRanges. Только у платы ввода-вывода"
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "const": "Tibbo"
+        }
+       },
+       "required": [
+        "vendor"
+       ]
+      },
+      "then": {
+       "properties": {
+        "model": {
+         "examples": [
+          "Fine TCP-TB041"
+         ]
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "const": "AGRG"
+        }
+       },
+       "required": [
+        "vendor"
+       ]
+      },
+      "then": {
+       "properties": {
+        "model": {
+         "examples": [
+          "AGRG-IO-16/8-WD-DS"
+         ]
+        }
+       }
+      }
      }
     ]
    },
@@ -10493,6 +10692,107 @@
        }
       },
       "additionalProperties": false
+     }
+    },
+    {
+     "id": "replace",
+     "label": {
+      "key": "action.ipsrv.replace",
+      "text": "Заменить устройство",
+      "lang": "ru"
+     },
+     "execution": "instant",
+     "scope": [
+      "unit"
+     ],
+     "direct": true,
+     "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "ip": {
+        "type": "string",
+        "x-label": {
+         "key": "field.ipsrv.replace.ip",
+         "text": "Новый адрес",
+         "lang": "ru"
+        }
+       },
+       "port": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 65535,
+        "x-label": {
+         "key": "field.ipsrv.replace.port",
+         "text": "Новый порт",
+         "lang": "ru"
+        }
+       },
+       "vendor": {
+        "type": "string",
+        "x-label": {
+         "key": "field.ipsrv.replace.vendor",
+         "text": "Новый производитель",
+         "lang": "ru"
+        }
+       },
+       "model": {
+        "type": "string",
+        "x-label": {
+         "key": "field.ipsrv.replace.model",
+         "text": "Новая модель",
+         "lang": "ru"
+        }
+       },
+       "identifier": {
+        "type": "string",
+        "x-label": {
+         "key": "field.ipsrv.replace.identifier",
+         "text": "Новый номер",
+         "lang": "ru"
+        }
+       },
+       "login": {
+        "type": "string",
+        "x-label": {
+         "key": "field.ipsrv.replace.login",
+         "text": "Имя пользователя",
+         "lang": "ru"
+        }
+       },
+       "password": {
+        "type": "string",
+        "writeOnly": true,
+        "x-label": {
+         "key": "field.ipsrv.replace.password",
+         "text": "Пароль",
+         "lang": "ru"
+        }
+       }
+      },
+      "description": "Замена IP-сервера (NVR) с сохранением каналов и архива: меняет ip, port, vendor, model, identifier (x-immutable при обычной правке). Объект остаётся тем же (uid, дочерние камеры, каналы, входы и архив не меняются). Нужно хотя бы одно поле. Адрес 0.0.0.0 и :: — 422 VALIDATION_FAILED; номер занят другим устройством — 409 IDENTIFIER_TAKEN"
+     },
+     "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "replaced",
+       "children"
+      ],
+      "properties": {
+       "replaced": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "Поля, которые изменились"
+       },
+       "children": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Сколько дочерних объектов (камеры, каналы, входы) остались у объекта"
+       }
+      }
      }
     }
    ],
@@ -10590,7 +10890,8 @@
    "capabilities": [
     "rename",
     "enable",
-    "bulkSet"
+    "bulkSet",
+    "move"
    ],
    "access": {
     "class": "mic",
@@ -10651,7 +10952,8 @@
    "icon": "spk",
    "parents": [
     "camera",
-    "ipsrv"
+    "ipsrv",
+    "server"
    ],
    "implements": [
     "vms.talk/1"
@@ -10659,7 +10961,9 @@
    "capabilities": [
     "rename",
     "enable",
-    "bulkSet"
+    "bulkSet",
+    "move",
+    "create"
    ],
    "access": {
     "class": "spk",
@@ -10705,6 +11009,135 @@
       "description": "Номер для показа в дереве («3.3.1»)",
       "readOnly": true,
       "x-search": true
+     },
+     "audioFiles": {
+      "x-label": {
+       "key": "field.spk.audioFiles",
+       "text": "Аудиофайлы",
+       "lang": "ru"
+      },
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "path"
+       ],
+       "properties": {
+        "path": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 1024,
+         "description": "Путь к файлу на сервере"
+        },
+        "name": {
+         "type": "string",
+         "maxLength": 255,
+         "description": "Имя файла для показа; нет — берётся из пути"
+        },
+        "sizeBytes": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "extension": {
+         "type": "string",
+         "maxLength": 16
+        }
+       }
+      },
+      "description": "Звуковые файлы динамика: их выбирает действие правила play (параметр file — path файла из списка). Список заменяется целиком (JSON Merge Patch). Axxon One: «Аудиофайлы» (коллекция файлов)"
+     },
+     "playbackMode": {
+      "x-label": {
+       "key": "field.spk.playbackMode",
+       "text": "Режим воспроизведения",
+       "lang": "ru"
+      },
+      "type": "string",
+      "enum": [
+       "disabled",
+       "server",
+       "client"
+      ],
+      "x-enum-labels": {
+       "disabled": {
+        "key": "enum.spk.playbackMode.disabled",
+        "text": "Отключён",
+        "lang": "ru"
+       },
+       "server": {
+        "key": "enum.spk.playbackMode.server",
+        "text": "На сервере",
+        "lang": "ru"
+       },
+       "client": {
+        "key": "enum.spk.playbackMode.client",
+        "text": "На клиенте",
+        "lang": "ru"
+       }
+      },
+      "description": "Где звучит файл: server — динамик на стороне сервера, client — у оператора. Нет поля — disabled"
+     },
+     "volume": {
+      "x-label": {
+       "key": "field.spk.volume",
+       "text": "Громкость",
+       "lang": "ru"
+      },
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "x-ui-unit": "%",
+      "description": "Громкость, 0–100 %. Нет поля — 100"
+     },
+     "audioCodec": {
+      "x-label": {
+       "key": "field.spk.audioCodec",
+       "text": "Аудиокодек",
+       "lang": "ru"
+      },
+      "type": "string",
+      "examples": [
+       "g711_with_bitrate"
+      ],
+      "description": "Кодек динамика IP-устройства. У динамика сервера кодека нет"
+     },
+     "bitrate": {
+      "x-label": {
+       "key": "field.spk.bitrate",
+       "text": "Битрейт",
+       "lang": "ru"
+      },
+      "type": "integer",
+      "minimum": 0,
+      "x-ui-unit": "бит/с",
+      "description": "Битрейт кодека, бит/с. Только у динамика IP-устройства (родитель — камера или IP-сервер)"
+     },
+     "compression": {
+      "x-label": {
+       "key": "field.spk.compression",
+       "text": "Алгоритм сжатия",
+       "lang": "ru"
+      },
+      "type": "string",
+      "enum": [
+       "ulaw",
+       "alaw"
+      ],
+      "x-enum-labels": {
+       "ulaw": {
+        "key": "enum.spk.compression.ulaw",
+        "text": "μ-law",
+        "lang": "ru"
+       },
+       "alaw": {
+        "key": "enum.spk.compression.alaw",
+        "text": "A-law",
+        "lang": "ru"
+       }
+      },
+      "description": "Алгоритм сжатия G.711. Только у динамика IP-устройства"
      }
     }
    },
@@ -10739,7 +11172,43 @@
      "right": {
       "level": "PLAY"
      }
+    },
+    {
+     "id": "check",
+     "label": {
+      "key": "action.spk.check",
+      "text": "Проверить звук",
+      "lang": "ru"
+     },
+     "execution": "instant",
+     "scope": [
+      "unit"
+     ],
+     "description": "Проверка звука: сервер проигрывает первый файл из audioFiles в режиме playbackMode. Нет файла, режим disabled или объект выключен — 409 DEVICE_REFUSED, params.reason noAudio, noMode или disabled",
+     "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "file": {
+        "type": "string",
+        "description": "Путь проигранного файла"
+       },
+       "mode": {
+        "type": "string",
+        "enum": [
+         "server",
+         "client"
+        ]
+       }
+      }
+     },
+     "right": {
+      "level": "PLAY"
+     }
     }
+   ],
+   "createParents": [
+    "server"
    ]
   },
   {
@@ -10759,7 +11228,9 @@
    "capabilities": [
     "rename",
     "enable",
-    "bulkSet"
+    "bulkSet",
+    "move",
+    "create"
    ],
    "access": {
     "class": "sens",
@@ -10831,6 +11302,18 @@
       "description": "Номер для показа в дереве («3.3.1»)",
       "readOnly": true,
       "x-search": true
+     },
+     "alarmResetSec": {
+      "x-label": {
+       "key": "field.sensor.alarmResetSec",
+       "text": "Время сброса тревоги",
+       "lang": "ru"
+      },
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "x-ui-unit": "с",
+      "description": "Через сколько секунд после тревоги вход сам возвращается в норму, 0–100 с. 0 и нет поля — вход не сбрасывается по времени. Axxon One: виртуальный вход HttpListener («Время сброса тревоги»). Номер входа channel выдаёт сервер: следующий после самого большого у родителя"
      }
     }
    },
@@ -10859,6 +11342,9 @@
       "level": "MANAGE"
      }
     }
+   ],
+   "createParents": [
+    "ipsrv"
    ]
   },
   {
@@ -10890,7 +11376,8 @@
     "rename",
     "enable",
     "delete",
-    "bulkSet"
+    "bulkSet",
+    "move"
    ],
    "access": {
     "class": "relay",
@@ -17161,7 +17648,7 @@
      "terminalType": {
       "type": "string",
       "maxLength": 64,
-      "description": "Тип терминала из списка драйвера (POSLegacy): XML PROTOCOL, SUPERMAG UKM, ALOHA… Список зависит от vendor; на стенде значение хранится без проверки по списку драйвера"
+      "description": "Тип терминала из списка драйвера (POSLegacy): XML PROTOCOL, SUPERMAG UKM, ALOHA… Список зависит от vendor; на стенде значение хранится без проверки по списку драйвера. Список типов своего драйвера — examples в схеме объекта (GET /units/{uid}/schema, allOf по vendor): у POSLegacy 65 типа, у PosXml XML PROTOCOL; значение вне списка сервер принимает, как раньше"
      },
      "timeOffsetMs": {
       "type": "integer",
@@ -17230,6 +17717,42 @@
        "additionalProperties": false
       },
       "description": "Слова источника событий (POS) и их цвета"
+     },
+     "breakUnusedConnections": {
+      "x-label": {
+       "key": "field.eventsrc.breakUnusedConnections",
+       "text": "Прервать неиспользуемое соединение",
+       "lang": "ru"
+      },
+      "type": "boolean",
+      "default": false,
+      "description": "true — сервер рвёт соединение с кассой, когда по нему нет данных. Как у камеры и IP-сервера. Axxon One: «Разрывать неиспользуемые соединения» (по умолчанию «Нет»)"
+     },
+     "streamsMode": {
+      "x-label": {
+       "key": "field.streamsMode",
+       "text": "Режим настроек устройства",
+       "lang": "ru"
+      },
+      "type": "string",
+      "enum": [
+       "device",
+       "console"
+      ],
+      "default": "device",
+      "x-enum-labels": {
+       "device": {
+        "key": "enum.streamsMode.device",
+        "text": "Использовать настройки устройства",
+        "lang": "ru"
+       },
+       "console": {
+        "key": "enum.streamsMode.console",
+        "text": "Отправлять настройки устройству",
+        "lang": "ru"
+       }
+      },
+      "description": "Чьи настройки у источника: device — «Использовать настройки устройства», консоль показывает то, что сообщило устройство; console — консоль передаёт значения в устройство. Нет поля — device. Как у камеры (vms.camera/1 1.4)"
      }
     },
     "if": {
@@ -17247,7 +17770,115 @@
       "comPort",
       "baudRate"
      ]
-    }
+    },
+    "allOf": [
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "const": "POSLegacy"
+        }
+       },
+       "required": [
+        "vendor"
+       ]
+      },
+      "then": {
+       "properties": {
+        "terminalType": {
+         "examples": [
+          "None",
+          "DOS TO WIN",
+          "LATVIAN",
+          "WINCOR LATVIAN",
+          "RUSSIAN SIEMENS",
+          "SUPERMAG UKM",
+          "POSITOUCH",
+          "FIT",
+          "Marketer ISM 3000",
+          "G2",
+          "XML PROTOCOL",
+          "ASTOR",
+          "POS CASIO CHINESE",
+          "IBM LAN",
+          "VECTRON",
+          "POSWARE",
+          "HRK",
+          "POWERTILL",
+          "ALOHA",
+          "CASIOHQT2100",
+          "SHARP",
+          "WINCOR SPANISH",
+          "CRS 3000",
+          "NCR USA",
+          "SMARTFUEL",
+          "OBI ONE",
+          "OBI TWO",
+          "HRK PRINTER",
+          "VESY 01",
+          "ALPHA_AB",
+          "SHARP 02",
+          "MICROS SUBWAY",
+          "INTEC TPV SQL",
+          "Samsung SAM4S 7000 Series",
+          "IBM Spanish",
+          "WINCOR SPANISH M",
+          "WINCOR SPANISH M1",
+          "KKM",
+          "CRYSTAL UKM 323",
+          "MICROS XML",
+          "POS E-LECLERC",
+          "EPSON",
+          "TEC 1595",
+          "TruckScale1",
+          "TruckScale2",
+          "WINCOR SPANISH M2",
+          "MAXISHOP10",
+          "IBMMAC",
+          "DEBUG POS",
+          "D STORE",
+          "SPSRX Express",
+          "BC4000",
+          "MICROS 9700",
+          "WINCOR BA63",
+          "WINCOR_CASHCARRY",
+          "ARCH SOFTWARE",
+          "IKEA POLAND",
+          "GLORY_USFS1",
+          "COOEC",
+          "PRECIA MOLEN",
+          "SYMBOL_FZ_LS3408_BARCODE_SCANNER",
+          "HONEYWELL_HYPERION_1300U",
+          "WINCOR_NIXDORF_BEETLE_M2_POSPROM_SUITE",
+          "ANDROID_BARCODE_SCANNER",
+          "BOUNDARY"
+         ]
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "const": "PosXml"
+        }
+       },
+       "required": [
+        "vendor"
+       ]
+      },
+      "then": {
+       "properties": {
+        "terminalType": {
+         "examples": [
+          "XML PROTOCOL"
+         ]
+        }
+       }
+      }
+     }
+    ]
    },
    "events": [
     {
@@ -17276,7 +17907,8 @@
      "group": "integ",
      "view": "cam"
     }
-   ]
+   ],
+   "schemaPerUnit": true
   },
   {
    "kind": "acfa",
@@ -17304,7 +17936,9 @@
     "acfa",
     "acfa_sensor",
     "acfa_lock",
-    "acfa_fence"
+    "acfa_fence",
+    "acfa_zone",
+    "acfa_zonegroup"
    ],
    "dynamicCreate": true,
    "implements": [
@@ -20559,6 +21193,1261 @@
      }
     }
    }
+  },
+  {
+   "kind": "acfa_zone",
+   "label": {
+    "key": "kind.acfa_zone",
+    "text": "Зона СКУД",
+    "lang": "ru"
+   },
+   "labelPlural": {
+    "key": "kind.acfa_zone.plural",
+    "text": "Зоны СКУД",
+    "lang": "ru"
+   },
+   "icon": "acfa",
+   "parents": [
+    "acfa"
+   ],
+   "createParents": [
+    "acfa"
+   ],
+   "implements": [
+    "vms.acs/1"
+   ],
+   "capabilities": [
+    "create",
+    "rename",
+    "enable",
+    "delete"
+   ],
+   "access": {
+    "class": "acfa",
+    "label": {
+     "key": "access.acfa",
+     "text": "СКУД",
+     "lang": "ru"
+    },
+    "levels": [
+     "FORBID",
+     "VIEW",
+     "MANAGE",
+     "CONF"
+    ]
+   },
+   "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "enabled": {
+      "x-label": {
+       "key": "field.enabled",
+       "text": "Включено",
+       "lang": "ru"
+      },
+      "type": "boolean"
+     },
+     "readers": {
+      "x-label": {
+       "key": "field.acfa_zone.readers",
+       "text": "Считыватели",
+       "lang": "ru"
+      },
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+       "type": "string",
+       "format": "uuid",
+       "x-ref": {
+        "kinds": [
+         "acfa_sensor"
+        ]
+       }
+      },
+      "description": "Считыватели зоны: объекты вида acfa_sensor с шаблоном tmpl.reader из той же системы СКУД. Считыватель в списке один раз; другой вид, чужая система или неизвестный uid — 422 VALIDATION_FAILED, field /properties/readers. Объект удалили — uid уходит из списка. Axxon One: вид «Зона» (Area)"
+     }
+    }
+   }
+  },
+  {
+   "kind": "acfa_zonegroup",
+   "label": {
+    "key": "kind.acfa_zonegroup",
+    "text": "Группа зон СКУД",
+    "lang": "ru"
+   },
+   "labelPlural": {
+    "key": "kind.acfa_zonegroup.plural",
+    "text": "Группы зон СКУД",
+    "lang": "ru"
+   },
+   "icon": "acfa",
+   "parents": [
+    "acfa"
+   ],
+   "createParents": [
+    "acfa"
+   ],
+   "implements": [
+    "vms.acs/1"
+   ],
+   "capabilities": [
+    "create",
+    "rename",
+    "enable",
+    "delete"
+   ],
+   "access": {
+    "class": "acfa",
+    "label": {
+     "key": "access.acfa",
+     "text": "СКУД",
+     "lang": "ru"
+    },
+    "levels": [
+     "FORBID",
+     "VIEW",
+     "MANAGE",
+     "CONF"
+    ]
+   },
+   "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "enabled": {
+      "x-label": {
+       "key": "field.enabled",
+       "text": "Включено",
+       "lang": "ru"
+      },
+      "type": "boolean"
+     },
+     "zones": {
+      "x-label": {
+       "key": "field.acfa_zonegroup.zones",
+       "text": "Зоны",
+       "lang": "ru"
+      },
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+       "type": "string",
+       "format": "uuid",
+       "x-ref": {
+        "kinds": [
+         "acfa_zone"
+        ]
+       }
+      },
+      "description": "Зоны группы: объекты вида acfa_zone той же системы СКУД. Зона в списке один раз; другой вид, чужая система или неизвестный uid — 422 VALIDATION_FAILED, field /properties/zones. Объект удалили — uid уходит из списка. Axxon One: вид «Группа зон» (Group area)"
+     }
+    }
+   }
+  },
+  {
+   "kind": "input.keyboard",
+   "label": {
+    "key": "kind.input.keyboard",
+    "text": "Пульт",
+    "lang": "ru"
+   },
+   "labelPlural": {
+    "key": "kind.input.keyboard.plural",
+    "text": "Пульты",
+    "lang": "ru"
+   },
+   "icon": "keyboard",
+   "parents": [
+    "server"
+   ],
+   "createParents": [
+    "server"
+   ],
+   "implements": [
+    "vms.input/1"
+   ],
+   "capabilities": [
+    "create",
+    "rename",
+    "enable",
+    "delete"
+   ],
+   "schemaPerUnit": true,
+   "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "model"
+    ],
+    "properties": {
+     "model": {
+      "x-label": {
+       "key": "field.input.model",
+       "text": "Модель",
+       "lang": "ru"
+      },
+      "type": "string",
+      "enum": [
+       "axis",
+       "dahua",
+       "pelco",
+       "videotec",
+       "hik1005",
+       "hik1100",
+       "hik1200",
+       "hik1600",
+       "unv",
+       "ch"
+      ],
+      "x-enum-labels": {
+       "axis": {
+        "key": "enum.input.model.axis",
+        "text": "Axis T8310 (T8311, T8312, T8313)",
+        "lang": "ru"
+       },
+       "dahua": {
+        "key": "enum.input.model.dahua",
+        "text": "Dahua DH-NKB1000",
+        "lang": "ru"
+       },
+       "pelco": {
+        "key": "enum.input.model.pelco",
+        "text": "Pelco KBD5000",
+        "lang": "ru"
+       },
+       "videotec": {
+        "key": "enum.input.model.videotec",
+        "text": "Videotec DCZ",
+        "lang": "ru"
+       },
+       "hik1005": {
+        "key": "enum.input.model.hik1005",
+        "text": "Hikvision DS-1005KI",
+        "lang": "ru"
+       },
+       "hik1100": {
+        "key": "enum.input.model.hik1100",
+        "text": "Hikvision DS-1100KI",
+        "lang": "ru"
+       },
+       "hik1200": {
+        "key": "enum.input.model.hik1200",
+        "text": "Hikvision DS-1200KI",
+        "lang": "ru"
+       },
+       "hik1600": {
+        "key": "enum.input.model.hik1600",
+        "text": "Hikvision DS-1600KI",
+        "lang": "ru"
+       },
+       "unv": {
+        "key": "enum.input.model.unv",
+        "text": "UNIVIEW KB-1100",
+        "lang": "ru"
+       },
+       "ch": {
+        "key": "enum.input.model.ch",
+        "text": "CH VM-Desktop",
+        "lang": "ru"
+       }
+      },
+      "x-immutable": true,
+      "description": "Модель пульта из списка Axxon One. Способы подключения и признак «кнопки не переназначаются»: axis — Axis T8310 (T8311, T8312, T8313): подключение — USB компьютера оператора (HID) и драйвер Axxon One на сервере; dahua — Dahua DH-NKB1000: подключение — USB компьютера оператора (HID) и драйвер Axxon One на сервере; pelco — Pelco KBD5000: подключение — USB компьютера оператора (HID) и драйвер Axxon One на сервере; videotec — Videotec DCZ: подключение — USB компьютера оператора (HID) и драйвер Axxon One на сервере; hik1005 — Hikvision DS-1005KI: подключение — USB компьютера оператора (HID) и драйвер Axxon One на сервере; hik1100 — Hikvision DS-1100KI: подключение — драйвер Axxon One на сервере; hik1200 — Hikvision DS-1200KI: подключение — драйвер Axxon One на сервере; hik1600 — Hikvision DS-1600KI: подключение — драйвер Axxon One на сервере; unv — UNIVIEW KB-1100: подключение — драйвер Axxon One на сервере; ch — CH VM-Desktop: подключение — USB компьютера оператора (HID); кнопки не переназначаются. Модель после создания не меняется: другую модель — новым пультом"
+     },
+     "port": {
+      "x-label": {
+       "key": "field.input.port",
+       "text": "Порт",
+       "lang": "ru"
+      },
+      "type": "string",
+      "maxLength": 32,
+      "examples": [
+       "USB",
+       "COM1"
+      ],
+      "description": "Порт сервера, к которому подключён пульт: USB или COM-порт"
+     },
+     "enabled": {
+      "x-label": {
+       "key": "field.enabled",
+       "text": "Включено",
+       "lang": "ru"
+      },
+      "type": "boolean"
+     },
+     "joystickSensitivity": {
+      "x-label": {
+       "key": "field.input.joystickSensitivity",
+       "text": "Чувствительность джойстика",
+       "lang": "ru"
+      },
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 100,
+      "x-ui-unit": "%",
+      "description": "Чувствительность джойстика пульта, 5–100 %. Нет поля — как в опциях домена (ptz.joystickSensitivity). Закрывает часть джойстика пункта F56"
+     },
+     "bindings": {
+      "x-label": {
+       "key": "field.input.bindings",
+       "text": "Назначения кнопок",
+       "lang": "ru"
+      },
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      },
+      "x-hidden": true,
+      "description": "{действие: кнопка}. Действие — id из actionCatalog, кнопка — из набора модели (схема объекта, allOf по model). Кнопка из функции global не стоит в другой функции; в одной функции одна кнопка у одного действия; у модели с признаком «кнопки не переназначаются» назначения не меняются. Нарушение — 422 VALIDATION_FAILED, field /properties/bindings/<действие>, params.reason globalButton, duplicate, unknownAction или fixed. Нет поля при создании — назначения по умолчанию модели (default в схеме объекта). null у действия — действие без кнопки; Merge Patch: bindings: null — сброс к умолчанию"
+     },
+     "actionCatalog": {
+      "x-label": {
+       "key": "field.input.actionCatalog",
+       "text": "Каталог действий",
+       "lang": "ru"
+      },
+      "type": "array",
+      "readOnly": true,
+      "default": [
+       {
+        "id": "cams",
+        "function": "global",
+        "label": "Открыть панель камер",
+        "defaultKey": "F4"
+       },
+       {
+        "id": "lays",
+        "function": "global",
+        "label": "Открыть панель раскладок",
+        "defaultKey": "F2"
+       },
+       {
+        "id": "wall",
+        "function": "global",
+        "label": "Открыть панель видеостены",
+        "defaultKey": "F3"
+       },
+       {
+        "id": "cfg",
+        "function": "global",
+        "label": "Открыть панель настроек",
+        "defaultKey": "F5"
+       },
+       {
+        "id": "alarms",
+        "function": "global",
+        "label": "Открыть панель тревог",
+        "defaultKey": "F6"
+       },
+       {
+        "id": "laymenu",
+        "function": "global",
+        "label": "Открыть меню раскладки",
+        "defaultKey": "F1"
+       },
+       {
+        "id": "devs",
+        "function": "global",
+        "label": "Открыть список устройств",
+        "defaultKey": "F7"
+       },
+       {
+        "id": "lock",
+        "function": "global",
+        "label": "Заблокировать консоль",
+        "defaultKey": "Ctrl+Alt+L"
+       },
+       {
+        "id": "esc",
+        "function": "global",
+        "label": "Закрыть меню, отменить",
+        "defaultKey": "Esc",
+        "fixed": true
+       },
+       {
+        "id": "ok",
+        "function": "global",
+        "label": "Выбрать, подтвердить",
+        "defaultKey": "Enter",
+        "fixed": true
+       },
+       {
+        "id": "nav",
+        "function": "global",
+        "label": "Перейти по меню",
+        "defaultKey": "Стрелки",
+        "fixed": true
+       },
+       {
+        "id": "camno",
+        "function": "global",
+        "label": "Выбрать камеру по номеру",
+        "defaultKey": "Ctrl+N"
+       },
+       {
+        "id": "laynext",
+        "function": "global",
+        "label": "Следующая раскладка",
+        "defaultKey": "Shift+→"
+       },
+       {
+        "id": "layprev",
+        "function": "global",
+        "label": "Предыдущая раскладка",
+        "defaultKey": "Shift+←"
+       },
+       {
+        "id": "cellup",
+        "function": "global",
+        "label": "Увеличить ячейку",
+        "defaultKey": "Ctrl+Num+"
+       },
+       {
+        "id": "celldn",
+        "function": "global",
+        "label": "Уменьшить ячейку",
+        "defaultKey": "Ctrl+Num−"
+       },
+       {
+        "id": "layno",
+        "function": "global",
+        "label": "Выбрать раскладку по номеру",
+        "defaultKey": "Alt+N"
+       },
+       {
+        "id": "monno",
+        "function": "global",
+        "label": "Выбрать монитор по номеру",
+        "defaultKey": "Shift+N"
+       },
+       {
+        "id": "camL",
+        "function": "global",
+        "label": "Камера слева",
+        "defaultKey": "Alt+←"
+       },
+       {
+        "id": "camR",
+        "function": "global",
+        "label": "Камера справа",
+        "defaultKey": "Alt+→"
+       },
+       {
+        "id": "camU",
+        "function": "global",
+        "label": "Камера выше",
+        "defaultKey": "Alt+↑"
+       },
+       {
+        "id": "camD",
+        "function": "global",
+        "label": "Камера ниже",
+        "defaultKey": "Alt+↓"
+       },
+       {
+        "id": "laydel",
+        "function": "global",
+        "label": "Убрать раскладку с монитора",
+        "defaultKey": "Alt+D"
+       },
+       {
+        "id": "pL",
+        "function": "live",
+        "label": "Повернуть влево",
+        "defaultKey": "Num4"
+       },
+       {
+        "id": "pR",
+        "function": "live",
+        "label": "Повернуть вправо",
+        "defaultKey": "Num6"
+       },
+       {
+        "id": "pU",
+        "function": "live",
+        "label": "Повернуть вверх",
+        "defaultKey": "Num8"
+       },
+       {
+        "id": "pD",
+        "function": "live",
+        "label": "Повернуть вниз",
+        "defaultKey": "Num2"
+       },
+       {
+        "id": "zin",
+        "function": "live",
+        "label": "Приблизить",
+        "defaultKey": "Num9"
+       },
+       {
+        "id": "zout",
+        "function": "live",
+        "label": "Отдалить",
+        "defaultKey": "Num3"
+       },
+       {
+        "id": "fnear",
+        "function": "live",
+        "label": "Фокус ближе",
+        "defaultKey": "Home"
+       },
+       {
+        "id": "ffar",
+        "function": "live",
+        "label": "Фокус дальше",
+        "defaultKey": "End"
+       },
+       {
+        "id": "iron",
+        "function": "live",
+        "label": "Открыть диафрагму",
+        "defaultKey": "PgUp"
+       },
+       {
+        "id": "iroff",
+        "function": "live",
+        "label": "Закрыть диафрагму",
+        "defaultKey": "PgDn"
+       },
+       {
+        "id": "patrol",
+        "function": "live",
+        "label": "Начать патрулирование",
+        "defaultKey": "Num*"
+       },
+       {
+        "id": "preset",
+        "function": "live",
+        "label": "Выбрать пресет по номеру",
+        "defaultKey": ""
+       },
+       {
+        "id": "mark",
+        "function": "live",
+        "label": "Поставить отметку",
+        "defaultKey": "Ctrl+B"
+       },
+       {
+        "id": "arm",
+        "function": "live",
+        "label": "Поставить камеру на охрану",
+        "defaultKey": "Ctrl+A"
+       },
+       {
+        "id": "disarm",
+        "function": "live",
+        "label": "Снять камеру с охраны",
+        "defaultKey": "Ctrl+D"
+       },
+       {
+        "id": "shot",
+        "function": "live",
+        "label": "Кадр в буфер обмена",
+        "defaultKey": "Ctrl+S"
+       },
+       {
+        "id": "toarch",
+        "function": "live",
+        "label": "Перейти в архив",
+        "defaultKey": "Ctrl+Tab"
+       },
+       {
+        "id": "play",
+        "function": "archive",
+        "label": "Пуск и пауза",
+        "defaultKey": "Space"
+       },
+       {
+        "id": "frprev",
+        "function": "archive",
+        "label": "Кадр назад",
+        "defaultKey": "←"
+       },
+       {
+        "id": "frnext",
+        "function": "archive",
+        "label": "Кадр вперёд",
+        "defaultKey": "→"
+       },
+       {
+        "id": "slow",
+        "function": "archive",
+        "label": "Медленнее",
+        "defaultKey": "Num−"
+       },
+       {
+        "id": "fast",
+        "function": "archive",
+        "label": "Быстрее",
+        "defaultKey": "Num+"
+       },
+       {
+        "id": "cal",
+        "function": "archive",
+        "label": "Открыть календарь",
+        "defaultKey": "Ctrl+K"
+       },
+       {
+        "id": "tolive",
+        "function": "archive",
+        "label": "Вернуться к живому видео",
+        "defaultKey": "Ctrl+Tab"
+       },
+       {
+        "id": "afalse",
+        "function": "alarms",
+        "label": "Ложная тревога",
+        "defaultKey": "Ctrl+1"
+       },
+       {
+        "id": "asusp",
+        "function": "alarms",
+        "label": "Подозрительная ситуация",
+        "defaultKey": "Ctrl+2"
+       },
+       {
+        "id": "aconf",
+        "function": "alarms",
+        "label": "Тревога подтверждена",
+        "defaultKey": "Ctrl+3"
+       },
+       {
+        "id": "araise",
+        "function": "alarms",
+        "label": "Поднять тревогу на камере",
+        "defaultKey": "Ctrl+M"
+       }
+      ],
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "id",
+        "function",
+        "label"
+       ],
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "function": {
+         "type": "string",
+         "enum": [
+          "global",
+          "live",
+          "archive",
+          "alarms"
+         ]
+        },
+        "label": {
+         "type": "string"
+        },
+        "defaultKey": {
+         "type": "string",
+         "description": "Клавиша на клавиатуре компьютера по умолчанию"
+        },
+        "fixed": {
+         "type": "boolean",
+         "description": "true — клавиатура рабочего места не переназначает действие"
+        }
+       }
+      },
+      "description": "Каталог действий пульта: id, функция (global — общие, live — живое видео и PTZ, archive — архив, alarms — тревоги), подпись, клавиша по умолчанию, признак fixed. Один на все пульты, в схеме вида (default); значения объекта нет. Вместо reference.inputActions: Reference закрыта для полей подсистем"
+     }
+    },
+    "allOf": [
+     {
+      "if": {
+       "properties": {
+        "model": {
+         "const": "axis"
+        }
+       },
+       "required": [
+        "model"
+       ]
+      },
+      "then": {
+       "properties": {
+        "bindings": {
+         "x-label": {
+          "key": "field.input.bindings",
+          "text": "Назначения кнопок",
+          "lang": "ru"
+         },
+         "type": "object",
+         "additionalProperties": {
+          "type": "string",
+          "enum": [
+           "K1",
+           "K2",
+           "K3",
+           "K4",
+           "K5",
+           "K6",
+           "1",
+           "2",
+           "3",
+           "4",
+           "5",
+           "6",
+           "7",
+           "8",
+           "9",
+           "0",
+           "ALT",
+           "Jog ←",
+           "Jog →"
+          ]
+         },
+         "default": {
+          "laynext": "K2",
+          "layprev": "K1",
+          "toarch": "K3",
+          "tolive": "K3",
+          "play": "K4",
+          "slow": "Jog ←",
+          "fast": "Jog →",
+          "afalse": "K5",
+          "aconf": "K6",
+          "camno": "ALT"
+         },
+         "x-hidden": false
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "model": {
+         "const": "dahua"
+        }
+       },
+       "required": [
+        "model"
+       ]
+      },
+      "then": {
+       "properties": {
+        "bindings": {
+         "x-label": {
+          "key": "field.input.bindings",
+          "text": "Назначения кнопок",
+          "lang": "ru"
+         },
+         "type": "object",
+         "additionalProperties": {
+          "type": "string",
+          "enum": [
+           "F1",
+           "F2",
+           "F3",
+           "F4",
+           "F5",
+           "F6",
+           "1",
+           "2",
+           "3",
+           "4",
+           "5",
+           "6",
+           "7",
+           "8",
+           "9",
+           "0",
+           "Enter",
+           "Esc"
+          ]
+         },
+         "default": {
+          "laynext": "F2",
+          "layprev": "F1",
+          "toarch": "F3",
+          "tolive": "F3",
+          "play": "F4",
+          "afalse": "F5",
+          "aconf": "F6"
+         },
+         "x-hidden": false
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "model": {
+         "const": "pelco"
+        }
+       },
+       "required": [
+        "model"
+       ]
+      },
+      "then": {
+       "properties": {
+        "bindings": {
+         "x-label": {
+          "key": "field.input.bindings",
+          "text": "Назначения кнопок",
+          "lang": "ru"
+         },
+         "type": "object",
+         "additionalProperties": {
+          "type": "string",
+          "enum": [
+           "F1",
+           "F2",
+           "F3",
+           "F4",
+           "F5",
+           "F6",
+           "F7",
+           "F8",
+           "1",
+           "2",
+           "3",
+           "4",
+           "5",
+           "6",
+           "7",
+           "8",
+           "9",
+           "0",
+           "Cam",
+           "Mon"
+          ]
+         },
+         "default": {
+          "laynext": "F2",
+          "layprev": "F1",
+          "toarch": "F3",
+          "tolive": "F3",
+          "play": "F4",
+          "afalse": "F5",
+          "aconf": "F6"
+         },
+         "x-hidden": false
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "model": {
+         "const": "videotec"
+        }
+       },
+       "required": [
+        "model"
+       ]
+      },
+      "then": {
+       "properties": {
+        "bindings": {
+         "x-label": {
+          "key": "field.input.bindings",
+          "text": "Назначения кнопок",
+          "lang": "ru"
+         },
+         "type": "object",
+         "additionalProperties": {
+          "type": "string",
+          "enum": [
+           "F1",
+           "F2",
+           "F3",
+           "F4",
+           "F5",
+           "F6",
+           "1",
+           "2",
+           "3",
+           "4",
+           "5",
+           "6",
+           "7",
+           "8",
+           "9",
+           "0"
+          ]
+         },
+         "default": {
+          "laynext": "F2",
+          "layprev": "F1",
+          "toarch": "F3",
+          "tolive": "F3",
+          "play": "F4",
+          "afalse": "F5",
+          "aconf": "F6"
+         },
+         "x-hidden": false
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "model": {
+         "const": "hik1005"
+        }
+       },
+       "required": [
+        "model"
+       ]
+      },
+      "then": {
+       "properties": {
+        "bindings": {
+         "x-label": {
+          "key": "field.input.bindings",
+          "text": "Назначения кнопок",
+          "lang": "ru"
+         },
+         "type": "object",
+         "additionalProperties": {
+          "type": "string",
+          "enum": [
+           "F1",
+           "F2",
+           "F3",
+           "F4",
+           "1",
+           "2",
+           "3",
+           "4",
+           "5",
+           "6",
+           "7",
+           "8",
+           "9",
+           "0",
+           "Win",
+           "Ch"
+          ]
+         },
+         "default": {
+          "laynext": "F2",
+          "layprev": "F1",
+          "toarch": "F3",
+          "tolive": "F3",
+          "play": "F4",
+          "afalse": "Win",
+          "aconf": "Ch"
+         },
+         "x-hidden": false
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "model": {
+         "const": "hik1100"
+        }
+       },
+       "required": [
+        "model"
+       ]
+      },
+      "then": {
+       "properties": {
+        "bindings": {
+         "x-label": {
+          "key": "field.input.bindings",
+          "text": "Назначения кнопок",
+          "lang": "ru"
+         },
+         "type": "object",
+         "additionalProperties": {
+          "type": "string",
+          "enum": [
+           "F1",
+           "F2",
+           "F3",
+           "F4",
+           "F5",
+           "F6",
+           "1",
+           "2",
+           "3",
+           "4",
+           "5",
+           "6",
+           "7",
+           "8",
+           "9",
+           "0",
+           "Win",
+           "Ch"
+          ]
+         },
+         "default": {
+          "laynext": "F2",
+          "layprev": "F1",
+          "toarch": "F3",
+          "tolive": "F3",
+          "play": "F4",
+          "afalse": "F5",
+          "aconf": "F6"
+         },
+         "x-hidden": false
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "model": {
+         "const": "hik1200"
+        }
+       },
+       "required": [
+        "model"
+       ]
+      },
+      "then": {
+       "properties": {
+        "bindings": {
+         "x-label": {
+          "key": "field.input.bindings",
+          "text": "Назначения кнопок",
+          "lang": "ru"
+         },
+         "type": "object",
+         "additionalProperties": {
+          "type": "string",
+          "enum": [
+           "F1",
+           "F2",
+           "F3",
+           "F4",
+           "F5",
+           "F6",
+           "1",
+           "2",
+           "3",
+           "4",
+           "5",
+           "6",
+           "7",
+           "8",
+           "9",
+           "0",
+           "Win",
+           "Ch"
+          ]
+         },
+         "default": {
+          "laynext": "F2",
+          "layprev": "F1",
+          "toarch": "F3",
+          "tolive": "F3",
+          "play": "F4",
+          "afalse": "F5",
+          "aconf": "F6"
+         },
+         "x-hidden": false
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "model": {
+         "const": "hik1600"
+        }
+       },
+       "required": [
+        "model"
+       ]
+      },
+      "then": {
+       "properties": {
+        "bindings": {
+         "x-label": {
+          "key": "field.input.bindings",
+          "text": "Назначения кнопок",
+          "lang": "ru"
+         },
+         "type": "object",
+         "additionalProperties": {
+          "type": "string",
+          "enum": [
+           "F1",
+           "F2",
+           "F3",
+           "F4",
+           "F5",
+           "F6",
+           "1",
+           "2",
+           "3",
+           "4",
+           "5",
+           "6",
+           "7",
+           "8",
+           "9",
+           "0",
+           "Win",
+           "Ch"
+          ]
+         },
+         "default": {
+          "laynext": "F2",
+          "layprev": "F1",
+          "toarch": "F3",
+          "tolive": "F3",
+          "play": "F4",
+          "afalse": "F5",
+          "aconf": "F6"
+         },
+         "x-hidden": false
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "model": {
+         "const": "unv"
+        }
+       },
+       "required": [
+        "model"
+       ]
+      },
+      "then": {
+       "properties": {
+        "bindings": {
+         "x-label": {
+          "key": "field.input.bindings",
+          "text": "Назначения кнопок",
+          "lang": "ru"
+         },
+         "type": "object",
+         "additionalProperties": {
+          "type": "string",
+          "enum": [
+           "F1",
+           "F2",
+           "F3",
+           "F4",
+           "1",
+           "2",
+           "3",
+           "4",
+           "5",
+           "6",
+           "7",
+           "8",
+           "9",
+           "0"
+          ]
+         },
+         "default": {
+          "laynext": "F2",
+          "layprev": "F1",
+          "toarch": "F3",
+          "tolive": "F3",
+          "play": "F4"
+         },
+         "x-hidden": false
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "model": {
+         "const": "ch"
+        }
+       },
+       "required": [
+        "model"
+       ]
+      },
+      "then": {
+       "properties": {
+        "bindings": {
+         "x-label": {
+          "key": "field.input.bindings",
+          "text": "Назначения кнопок",
+          "lang": "ru"
+         },
+         "type": "object",
+         "additionalProperties": {
+          "type": "string",
+          "enum": [
+           "C1",
+           "C2",
+           "C3",
+           "C4",
+           "C5",
+           "C6",
+           "C7",
+           "C8",
+           "C9",
+           "C10",
+           "C11",
+           "C12",
+           "C13",
+           "B1",
+           "B2",
+           "1",
+           "2",
+           "3",
+           "4",
+           "5",
+           "6",
+           "7",
+           "8",
+           "9",
+           "0",
+           "*",
+           "#"
+          ]
+         },
+         "default": {
+          "afalse": "C1",
+          "asusp": "C2",
+          "aconf": "C3",
+          "araise": "C4",
+          "cellup": "C5",
+          "celldn": "C6",
+          "layprev": "C7",
+          "laynext": "C8",
+          "cal": "C9",
+          "slow": "C11",
+          "play": "C12",
+          "fast": "C13",
+          "tolive": "B2",
+          "toarch": "B2",
+          "patrol": "1",
+          "fnear": "2",
+          "ffar": "3"
+         },
+         "readOnly": true,
+         "x-hidden": false
+        }
+       }
+      }
+     }
+    ]
+   }
   }
  ],
  "profiles": [
@@ -20589,7 +22478,7 @@
     "text": "Единица СКУД с командами",
     "lang": "ru"
    },
-   "version": "1.1",
+   "version": "1.2",
    "properties": [
     "enabled",
     "identifier",
@@ -20600,7 +22489,9 @@
     "properties",
     "short",
     "unitOptions",
-    "vendor"
+    "vendor",
+    "readers",
+    "zones"
    ],
    "status": [
     "fault"
@@ -20889,6 +22780,23 @@
    ]
   },
   {
+   "id": "vms.input/1",
+   "label": {
+    "key": "profile.vms.input/1",
+    "text": "Пульт CCTV",
+    "lang": "ru"
+   },
+   "version": "1.0",
+   "properties": [
+    "model",
+    "port",
+    "enabled",
+    "joystickSensitivity",
+    "bindings",
+    "actionCatalog"
+   ]
+  },
+  {
    "id": "vms.live/1",
    "label": {
     "key": "profile.vms.live/1",
@@ -20908,7 +22816,7 @@
     "text": "Источник событий (касса)",
     "lang": "ru"
    },
-   "version": "1.2",
+   "version": "1.3",
    "uses": [
     {
      "id": "vms.camera/1",
@@ -20954,7 +22862,9 @@
     "port",
     "short",
     "vendor",
-    "serverId"
+    "serverId",
+    "breakUnusedConnections",
+    "streamsMode"
    ],
    "apis": [
     "pos/raw"
@@ -21147,11 +23057,17 @@
     "text": "Разговор",
     "lang": "ru"
    },
-   "version": "1.1",
+   "version": "1.2",
    "properties": [
     "channel",
     "enabled",
-    "short"
+    "short",
+    "audioFiles",
+    "playbackMode",
+    "volume",
+    "audioCodec",
+    "bitrate",
+    "compression"
    ],
    "apis": [
     "talk"

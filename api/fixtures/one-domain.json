@@ -8966,6 +8966,18 @@
       "description": "Номер для показа в дереве («3.3.1»)",
       "readOnly": true,
       "x-search": true
+     },
+     "alarmResetSec": {
+      "x-label": {
+       "key": "field.sensor.alarmResetSec",
+       "text": "Время сброса тревоги",
+       "lang": "ru"
+      },
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "x-ui-unit": "с",
+      "description": "Через сколько секунд после тревоги вход сам возвращается в норму, 0–100 с. 0 и нет поля — вход не сбрасывается по времени. Axxon One: виртуальный вход HttpListener («Время сброса тревоги»). Номер входа channel выдаёт сервер: следующий после самого большого у родителя"
      }
     }
    },
@@ -10932,7 +10944,7 @@
      "terminalType": {
       "type": "string",
       "maxLength": 64,
-      "description": "Тип терминала из списка драйвера (POSLegacy): XML PROTOCOL, SUPERMAG UKM, ALOHA… Список зависит от vendor; на стенде значение хранится без проверки по списку драйвера"
+      "description": "Тип терминала из списка драйвера (POSLegacy): XML PROTOCOL, SUPERMAG UKM, ALOHA… Список зависит от vendor; на стенде значение хранится без проверки по списку драйвера. Список типов своего драйвера — examples в схеме объекта (GET /units/{uid}/schema, allOf по vendor): у POSLegacy 65 типа, у PosXml XML PROTOCOL; значение вне списка сервер принимает, как раньше"
      },
      "timeOffsetMs": {
       "type": "integer",
@@ -11001,6 +11013,42 @@
        "additionalProperties": false
       },
       "description": "Слова источника событий (POS) и их цвета"
+     },
+     "breakUnusedConnections": {
+      "x-label": {
+       "key": "field.eventsrc.breakUnusedConnections",
+       "text": "Прервать неиспользуемое соединение",
+       "lang": "ru"
+      },
+      "type": "boolean",
+      "default": false,
+      "description": "true — сервер рвёт соединение с кассой, когда по нему нет данных. Как у камеры и IP-сервера. Axxon One: «Разрывать неиспользуемые соединения» (по умолчанию «Нет»)"
+     },
+     "streamsMode": {
+      "x-label": {
+       "key": "field.streamsMode",
+       "text": "Режим настроек устройства",
+       "lang": "ru"
+      },
+      "type": "string",
+      "enum": [
+       "device",
+       "console"
+      ],
+      "default": "device",
+      "x-enum-labels": {
+       "device": {
+        "key": "enum.streamsMode.device",
+        "text": "Использовать настройки устройства",
+        "lang": "ru"
+       },
+       "console": {
+        "key": "enum.streamsMode.console",
+        "text": "Отправлять настройки устройству",
+        "lang": "ru"
+       }
+      },
+      "description": "Чьи настройки у источника: device — «Использовать настройки устройства», консоль показывает то, что сообщило устройство; console — консоль передаёт значения в устройство. Нет поля — device. Как у камеры (vms.camera/1 1.4)"
      }
     },
     "if": {
@@ -11018,7 +11066,115 @@
       "comPort",
       "baudRate"
      ]
-    }
+    },
+    "allOf": [
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "const": "POSLegacy"
+        }
+       },
+       "required": [
+        "vendor"
+       ]
+      },
+      "then": {
+       "properties": {
+        "terminalType": {
+         "examples": [
+          "None",
+          "DOS TO WIN",
+          "LATVIAN",
+          "WINCOR LATVIAN",
+          "RUSSIAN SIEMENS",
+          "SUPERMAG UKM",
+          "POSITOUCH",
+          "FIT",
+          "Marketer ISM 3000",
+          "G2",
+          "XML PROTOCOL",
+          "ASTOR",
+          "POS CASIO CHINESE",
+          "IBM LAN",
+          "VECTRON",
+          "POSWARE",
+          "HRK",
+          "POWERTILL",
+          "ALOHA",
+          "CASIOHQT2100",
+          "SHARP",
+          "WINCOR SPANISH",
+          "CRS 3000",
+          "NCR USA",
+          "SMARTFUEL",
+          "OBI ONE",
+          "OBI TWO",
+          "HRK PRINTER",
+          "VESY 01",
+          "ALPHA_AB",
+          "SHARP 02",
+          "MICROS SUBWAY",
+          "INTEC TPV SQL",
+          "Samsung SAM4S 7000 Series",
+          "IBM Spanish",
+          "WINCOR SPANISH M",
+          "WINCOR SPANISH M1",
+          "KKM",
+          "CRYSTAL UKM 323",
+          "MICROS XML",
+          "POS E-LECLERC",
+          "EPSON",
+          "TEC 1595",
+          "TruckScale1",
+          "TruckScale2",
+          "WINCOR SPANISH M2",
+          "MAXISHOP10",
+          "IBMMAC",
+          "DEBUG POS",
+          "D STORE",
+          "SPSRX Express",
+          "BC4000",
+          "MICROS 9700",
+          "WINCOR BA63",
+          "WINCOR_CASHCARRY",
+          "ARCH SOFTWARE",
+          "IKEA POLAND",
+          "GLORY_USFS1",
+          "COOEC",
+          "PRECIA MOLEN",
+          "SYMBOL_FZ_LS3408_BARCODE_SCANNER",
+          "HONEYWELL_HYPERION_1300U",
+          "WINCOR_NIXDORF_BEETLE_M2_POSPROM_SUITE",
+          "ANDROID_BARCODE_SCANNER",
+          "BOUNDARY"
+         ]
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "const": "PosXml"
+        }
+       },
+       "required": [
+        "vendor"
+       ]
+      },
+      "then": {
+       "properties": {
+        "terminalType": {
+         "examples": [
+          "XML PROTOCOL"
+         ]
+        }
+       }
+      }
+     }
+    ]
    },
    "events": [
     {
@@ -11041,7 +11197,8 @@
       "level": "FULL"
      }
     }
-   ]
+   ],
+   "schemaPerUnit": true
   },
   {
    "kind": "acfa",
@@ -12161,7 +12318,7 @@
     "text": "Единица СКУД с командами",
     "lang": "ru"
    },
-   "version": "1.1",
+   "version": "1.2",
    "properties": [
     "enabled",
     "identifier",
@@ -12412,6 +12569,23 @@
    ]
   },
   {
+   "id": "vms.input/1",
+   "label": {
+    "key": "profile.vms.input/1",
+    "text": "Пульт CCTV",
+    "lang": "ru"
+   },
+   "version": "1.0",
+   "properties": [
+    "model",
+    "port",
+    "enabled",
+    "joystickSensitivity",
+    "bindings",
+    "actionCatalog"
+   ]
+  },
+  {
    "id": "vms.live/1",
    "label": {
     "key": "profile.vms.live/1",
@@ -12431,7 +12605,7 @@
     "text": "Источник событий (касса)",
     "lang": "ru"
    },
-   "version": "1.2",
+   "version": "1.3",
    "uses": [
     {
      "id": "vms.camera/1",
@@ -12477,7 +12651,9 @@
     "port",
     "short",
     "vendor",
-    "serverId"
+    "serverId",
+    "breakUnusedConnections",
+    "streamsMode"
    ],
    "apis": [
     "pos/raw"
@@ -12638,11 +12814,17 @@
     "text": "Разговор",
     "lang": "ru"
    },
-   "version": "1.1",
+   "version": "1.2",
    "properties": [
     "channel",
     "enabled",
-    "short"
+    "short",
+    "audioFiles",
+    "playbackMode",
+    "volume",
+    "audioCodec",
+    "bitrate",
+    "compression"
    ],
    "apis": [
     "talk"

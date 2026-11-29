@@ -21,6 +21,7 @@
    Сверх интерфейса плана:
    - beforeDelete(unit, params, ctx) → Problem|null, remove(unit, params, ctx) → {record} — своё удаление вместо каскада ядра
      (params.moveTo — у домена). record: true — в стопке отката шаг, который назад не вернуть (как у DELETE старых путей);
+   - afterMove(unit, was, ctx) — после переноса ядром: вид доводит связанные объекты (микрофон уносит запись звука камеры);
    - beforeMove(unit, parentId, params, ctx) → Problem|null, move(unit, parentId, params, ctx) → unit — свой перенос: сервер
      принимают в домен (parentId — домен) и исключают (null, params.domainId — в другой домен); ответ — объект после переноса
      (камера w2c — новая запись); moveBack(unit, ctx) → {parentId, params} — как вернуть объект туда, где он сейчас: откат переноса;
@@ -980,6 +981,47 @@
     return out;
   }
 
+  // Плата ввода-вывода (пункт A16): настройки есть только у ipsrv с vendor Tibbo или AGRG. Отказ — 422 VALIDATION_FAILED,
+  // field — первое поле, params.reason: notIoBoard (другое устройство), duplicateChannel (канал в списке дважды), minAboveMax (min больше max).
+  // Судим только то, что задаёт запрос; null снимает поле
+  const IO_VENDORS = ["Tibbo", "AGRG"];
+  const IO_FIELDS = ["pollPeriodMs", "reportAllSensors", "channelRanges"];
+  function ioProblem(type, vendor, set, ctx) {
+    const asked = IO_FIELDS.filter((k) => set[k] != null);
+    if (!asked.length) return null;
+    const bad = (field, reason, text, params) => ctx.problem(422, "VALIDATION_FAILED", text, { field, params: Object.assign({ reason }, params || {}) });
+    if (type !== "ipsrv" || !IO_VENDORS.includes(vendor)) return bad(asked[0], "notIoBoard", "Настройки платы ввода-вывода есть только у платы Tibbo или AGRG");
+    const rows = Array.isArray(set.channelRanges) ? set.channelRanges : [];
+    const dup = rows.find((x, i) => rows.findIndex((y) => y.channel === x.channel) !== i);
+    if (dup) return bad("channelRanges", "duplicateChannel", "Канал платы в списке один раз", { channel: dup.channel });
+    const inv = rows.find((x) => ["temperature", "humidity"].some((k) => x[k] && x[k].min > x[k].max));
+    return inv ? bad("channelRanges", "minAboveMax", "Нижняя граница больше верхней", { channel: inv.channel }) : null;
+  }
+  // Номер входа у нового входа (пункт A5): сервер выдаёт следующий после самого большого у родителя
+  const nextInput = (parent, ctx) => 1 + Math.max(0, ...ctx.units.byParent(parent.uid).filter((x) => x.kind === "sensor").map((x) => Number(props(x).channel) || 0));
+  // Замена IP-сервера с сохранением каналов и архива (пункт A9): объект тот же, меняются неизменяемые при обычной правке поля
+  const REPLACE_FIELDS = ["ip", "port", "vendor", "model", "identifier"];
+  function replaceDevice(u, params, ctx) {
+    const p = props(u);
+    const asked = REPLACE_FIELDS.filter((k) => params[k] != null && String(params[k]) !== String(p[k]));
+    const login = params.login != null && params.login !== p.login, pass = params.password != null;
+    if (!asked.length && !login && !pass) return ctx.problem(422, "VALIDATION_FAILED", "Нечего менять: укажите новый адрес, порт, производителя, модель, номер или вход", { field: "/params", params: { reason: "nothingToReplace" } });
+    if (params.ip != null && wildIp(params.ip)) return ctx.problem(422, "VALIDATION_FAILED", "Нужен адрес устройства", { field: "ip" });
+    if (asked.includes("identifier")) {
+      const taken = identifierProblem({ type: u.kind, identifier: params.identifier }, ctx);
+      if (taken) return taken;
+    }
+    asked.forEach((k) => { p[k] = params[k]; });
+    if (login) p.login = params.login;
+    if (pass) ctx.secret(u.uid, "password", params.password);
+    // Новый производитель — не плата ввода-вывода: её настройки снимаются
+    if (asked.includes("vendor") && !IO_VENDORS.includes(p.vendor)) IO_FIELDS.forEach((k) => delete p[k]);
+    ctx.bump(u);
+    ctx.units.reindex(u.uid);
+    ctx.send("entity.changed", { kind: u.kind, entityId: u.uid, version: u.version });
+    return { result: { replaced: asked.concat(login ? ["login"] : [], pass ? ["password"] : []), children: ctx.units.byParent(u.uid).length } };
+  }
+
   const device = {
     // Помощники моста server.js: единица СКУД, запись в папки, связь, номер, что уходит с устройством, отложенные правки
     isUnit, folderable, offline, numberOf, goneWith, keptTick,
@@ -1000,8 +1042,9 @@
       const s = specOf(u), p = props(u);
       if (u.folders && u.folders.length && !folderable(Object.assign({ parentId: u.parentId || (parent ? "new" : null) }, s), ctx)) return ctx.problem(422, "NOT_SUPPORTED", "Эта запись в папки не входит", { field: "folders" });
       const par = parent && !parent.fresh ? recOf(parent, ctx) : parent && parent.fresh ? { type: parent.kind, fresh: true } : null;
-      const bad = refsProblem(s, ctx) || posProblem(u.kind, s, ctx) || (u.kind === "relay" ? acsCreateProblem(s, par, ctx) : null) || identifierProblem(s, ctx);
+      const bad = refsProblem(s, ctx) || posProblem(u.kind, s, ctx) || ioProblem(u.kind, s.vendor, s, ctx) || (u.kind === "relay" ? acsCreateProblem(s, par, ctx) : null) || identifierProblem(s, ctx);
       if (bad) return bad;
+      if (u.kind === "sensor" && p.channel == null && parent && !parent.fresh) p.channel = nextInput(parent, ctx);
       if (["camera", "eventsrc", "acfa"].includes(u.kind) && !rowOf(u).candidateId) delete p.mac;
       if (!parent && NUMBERED.has(u.kind) && (p.identifier == null || p.identifier === "")) p.identifier = nextIdentifier(ctx);
       if (!("enabled" in p)) p.enabled = true;
@@ -1019,7 +1062,7 @@
     },
     beforeSet(u, patch, whole, ctx) {
       const rec = recOf(u, ctx), set = flat(patch);
-      return silentProblem(rec, ctx) || fieldProblem(rec, set, ctx) || posProblem(rec.type, set, ctx) || refsProblem(set, ctx) || (rec.type === "storage" ? cardProblem(rec, set, ctx) : null);
+      return silentProblem(rec, ctx) || fieldProblem(rec, set, ctx) || posProblem(rec.type, set, ctx) || ioProblem(rec.type, rec.vendor, set, ctx) || refsProblem(set, ctx) || (rec.type === "storage" ? cardProblem(rec, set, ctx) : null);
     },
     // Перед тем как правка применится (PATCH и шаг операции, не /units/validate): камера за NAT применяет её сама — правка
     // отложена, 409 SERVER_OFFLINE с kept; шаг операции не включает устройство с превышенной лицензией
@@ -1053,6 +1096,27 @@
       probe: (u, params, ctx) => ({ result: probeModel(params, ctx) }),
       // Реле: замкнуть, разомкнуть, импульс (бывший POST /devices/{id}/operations/output)
       output: commandAction,
+      // IP-сервер: заменить устройство с сохранением каналов и архива (пункт A9)
+      replace: replaceDevice,
+    },
+    // Микрофон переехал к другой камере (пункт A15): запись звука идёт за ним. Если прежняя камера писала этот микрофон
+    // (audioDeviceId), она его больше не пишет (null — первый микрофон), а новая пишет его, пока сама не выбрала другой.
+    // Откат переноса зовёт этот же код: возвращает всё как было. Историю аудио хранит сам микрофон (его uid не меняется)
+    afterMove(u, was, ctx) {
+      if (u.kind !== "mic") return;
+      const from = was ? ctx.units.get(was) : null, to = u.parentId ? ctx.units.get(u.parentId) : null;
+      if (!from || from.kind !== "camera" || props(from).audioDeviceId !== u.uid) return;
+      const touch = (c) => {
+        ctx.bump(c);
+        ctx.units.reindex(c.uid);
+        ctx.send("entity.changed", { kind: c.kind, entityId: c.uid, version: c.version });
+      };
+      props(from).audioDeviceId = null;
+      touch(from);
+      if (to && to.kind === "camera" && props(to).audioDeviceId == null) {
+        props(to).audioDeviceId = u.uid;
+        touch(to);
+      }
     },
   };
 
@@ -1892,10 +1956,38 @@
     return null;
   }
 
+  // Зона и группа зон СКУД (профиль 1.2, пункт C35): зона собирает считыватели, группа — зоны, и всё из одной системы СКУД
+  // (корень — объект acfa без родителя). Считыватель — acfa_sensor с шаблоном tmpl.reader. Отказ — 422 VALIDATION_FAILED,
+  // field /properties/<readers|zones>, params.reason: duplicate, unknown (объекта нет), notReader (не считыватель), notZone (не зона), otherSystem (из другой системы), params.uid
+  const ZONE_REFS = { acfa_zone: "readers", acfa_zonegroup: "zones" };
+  const acsRoot = (x, ctx) => {
+    for (let i = 0; x && i < 32; i++, x = x.parentId ? ctx.units.get(x.parentId) : null) if (x.kind === "acfa" && !x.parentId) return x.uid;
+    return null;
+  };
+  function acsZoneProblem(kind, parent, list, ctx) {
+    const field = ZONE_REFS[kind];
+    if (!field || !Array.isArray(list)) return null;
+    const bad = (reason, uid, text) => ctx.problem(422, "VALIDATION_FAILED", text, { field: `/properties/${field}`, params: { reason, uid } });
+    const root = parent ? acsRoot(parent, ctx) : null;
+    for (const [i, id] of list.entries()) {
+      const x = ctx.units.get(id);
+      if (list.indexOf(id) !== i) return bad("duplicate", id, "Объект в списке один раз");
+      if (!x) return bad("unknown", id, "Объекта нет");
+      if (kind === "acfa_zone" && props(x).model !== "tmpl.reader") return bad("notReader", id, "В зону входят только считыватели");
+      if (kind === "acfa_zonegroup" && x.kind !== "acfa_zone") return bad("notZone", id, "В группу входят только зоны");
+      if (acsRoot(x, ctx) !== root) return bad("otherSystem", id, "Объект из другой системы СКУД");
+    }
+    return null;
+  }
   const acs = {
     unitOptionsFor, createProblem: acsCreateProblem,
     beforeCreate(u, parent, ctx) {
-      return acsCreateProblem(specOf(u), parent && !parent.fresh ? recOf(parent, ctx) : parent ? { type: parent.kind, fresh: true } : null, ctx);
+      return acsCreateProblem(specOf(u), parent && !parent.fresh ? recOf(parent, ctx) : parent ? { type: parent.kind, fresh: true } : null, ctx)
+        || acsZoneProblem(u.kind, parent && !parent.fresh ? parent : null, props(u)[ZONE_REFS[u.kind]], ctx);
+    },
+    beforeSet(u, patch, whole, ctx) {
+      const f = ZONE_REFS[u.kind];
+      return f && patch.properties && f in patch.properties ? acsZoneProblem(u.kind, u.parentId ? ctx.units.get(u.parentId) : null, whole[f], ctx) : null;
     },
     // Команды единицы — из её operations (шаблон unitOptions): нет у единицы — 409 DEVICE_REFUSED
     actions: { "*": commandAction },
@@ -1946,7 +2038,34 @@
 
   /* ===== vms.talk/1 — разговор через динамик ===== */
 
+  // Динамик (профиль 1.2, пункт A14). Динамик самого сервера — вид spk с родителем server: он один у сервера и без кодека
+  // (кодек, битрейт и сжатие — у динамика IP-устройства). Отказ — 422 VALIDATION_FAILED, params.reason: onlyOne (у сервера уже есть
+  // динамик; field /parentId), serverSpeaker (field — поле кодека)
+  const CODEC_FIELDS = ["audioCodec", "bitrate", "compression"];
+  function speakerProblem(u, parent, set, ctx) {
+    if (!parent || parent.kind !== "server") return null;
+    if (ctx.units.byParent(parent.uid).some((x) => x.kind === "spk" && x.uid !== u.uid)) return ctx.problem(422, "VALIDATION_FAILED", "У сервера один динамик", { field: "/parentId", params: { reason: "onlyOne" } });
+    const f = CODEC_FIELDS.find((k) => set[k] != null);
+    return f ? ctx.problem(422, "VALIDATION_FAILED", "У динамика сервера нет кодека, битрейта и сжатия", { field: f, params: { reason: "serverSpeaker" } }) : null;
+  }
   const talk = {
+    beforeCreate: (u, parent, ctx) => speakerProblem(u, parent && !parent.fresh ? parent : null, props(u), ctx),
+    beforeSet: (u, patch, whole, ctx) => speakerProblem(u, u.parentId ? ctx.units.get(u.parentId) : null, flat(patch), ctx),
+    beforeMove: (u, parentId, params, ctx) => speakerProblem(u, parentId ? ctx.units.get(parentId) : null, props(u), ctx),
+    // Проверка звука: сервер проигрывает первый файл списка в режиме динамика. Итог — как у любой команды, в status.observed.check
+    actions: {
+      check(u, params, ctx) {
+        const p = props(u), mode = p.playbackMode || "disabled", files = p.audioFiles || [];
+        const no = (reason) => ctx.problem(409, "DEVICE_REFUSED", "Звук проверить нельзя", { params: { reason } });
+        if (p.enabled === false) return no("disabled");
+        if (mode === "disabled") return no("noMode");
+        if (!files.length) return no("noAudio");
+        const result = { file: files[0].path, mode };
+        observedOf(u).check = { at: ctx.iso(ctx.now()), result };
+        ctx.send("entity.changed", { kind: u.kind, entityId: u.uid, version: u.version, payload: { status: true } });
+        return { result: clone(result) };
+      },
+    },
     start(rec, ctx) {
       const owner = rec.parentId || rec.id;
       const far = otherCluster(rec, owner, ctx);
@@ -2777,12 +2896,67 @@
   // /scenarios, /relays зовут обработчики области в server.js (AREA_API); хуков записи объекта у этих профилей нет
   const discovery = {}, scenarios = {}, relays = {};
 
+  /* ===== vms.input/1 — пульт CCTV (пункты A17 и F18) ===== */
+
+  // Каталог действий и наборы кнопок моделей лежат в схеме вида (actionCatalog.default, allOf по model): один источник для клиента и сервера.
+  // Назначения bindings {действие: кнопка} судим внутри одного пульта. Отказ — 422 VALIDATION_FAILED, field /properties/bindings/<действие>,
+  // params.reason: unknownAction (действия нет в каталоге), unknownButton (кнопки нет у модели), globalButton (кнопка из функции global
+  // стоит и в другой функции; params.other — действие global), duplicate (в одной функции одна кнопка у двух действий; params.other —
+  // первое), fixed (у модели кнопки не переназначаются; field /properties/bindings). Список кнопок в params.button
+  const inputKind = (ctx) => (ctx.kinds.get("input.keyboard") || {}).schema || {};
+  const inputCatalog = (ctx) => (((inputKind(ctx).properties || {}).actionCatalog || {}).default || []);
+  const inputModel = (model, ctx) => {
+    const x = (inputKind(ctx).allOf || []).find((a) => ((((a.if || {}).properties || {}).model) || {}).const === model);
+    return x ? x.then.properties.bindings : null;
+  };
+  function bindingsProblem(model, bindings, ctx) {
+    const blk = inputModel(model, ctx), cat = new Map(inputCatalog(ctx).map((a, i) => [a.id, Object.assign({ at: i }, a)]));
+    const bad = (action, reason, text, params) => ctx.problem(422, "VALIDATION_FAILED", text, { field: `/properties/bindings/${action}`, params: Object.assign({ reason }, params || {}) });
+    const rows = Object.entries(bindings || {}).filter(([, b]) => b != null);
+    for (const [a, b] of rows) {
+      if (!cat.has(a)) return bad(a, "unknownAction", "Такого действия нет в каталоге", { button: b });
+      if (blk && !blk.additionalProperties.enum.includes(b)) return bad(a, "unknownButton", "У модели нет такой кнопки", { button: b });
+    }
+    const sorted = rows.sort((x, y) => cat.get(x[0]).at - cat.get(y[0]).at);
+    for (const [i, [a, b]] of sorted.entries()) {
+      const fn = cat.get(a).function;
+      const g = fn === "global" ? null : sorted.find(([c, d]) => d === b && cat.get(c).function === "global");
+      if (g) return bad(a, "globalButton", "Кнопка общей функции не назначается в другой", { button: b, other: g[0] });
+      const same = sorted.slice(0, i).find(([c, d]) => d === b && cat.get(c).function === fn);
+      if (same) return bad(a, "duplicate", "В одной функции одна кнопка — одно действие", { button: b, other: same[0] });
+    }
+    return null;
+  }
+  const input = {
+    // Новый пульт: назначения модели по умолчанию, на связи, включён. Свои назначения проверяет bindingsProblem
+    beforeCreate(u, parent, ctx) {
+      const p = props(u), blk = inputModel(p.model, ctx);
+      if (!blk) return null;
+      if (p.bindings == null) p.bindings = clone(blk.default || {});
+      else if (blk.readOnly) return ctx.problem(422, "VALIDATION_FAILED", "У модели кнопки не переназначаются", { field: "/properties/bindings", params: { reason: "fixed" } });
+      if (!("enabled" in p)) p.enabled = true;
+      statusOf(u).link = "online";
+      return bindingsProblem(p.model, p.bindings, ctx);
+    },
+    // Правка bindings: у модели с неизменяемыми кнопками — отказ (в том числе null); null у остальных — назначения по умолчанию
+    beforeSet(u, patch, whole, ctx) {
+      if (!patch.properties || !("bindings" in patch.properties)) return null;
+      const blk = inputModel(props(u).model, ctx);
+      if (blk && blk.readOnly) return ctx.problem(422, "VALIDATION_FAILED", "У модели кнопки не переназначаются", { field: "/properties/bindings", params: { reason: "fixed" } });
+      // Сброс: старые действия снимаются (null в Merge Patch), назначения модели ставятся
+      const reset = patch.properties.bindings === null;
+      const next = reset ? clone((blk && blk.default) || {}) : whole.bindings;
+      if (reset) patch.properties.bindings = Object.assign(Object.fromEntries(Object.keys(props(u).bindings || {}).map((k) => [k, null])), next);
+      return bindingsProblem(props(u).model, next, ctx);
+    },
+  };
+
   const HOOKS = {
     "vms.discovery/1": discovery, "vms.scenarios/1": scenarios, "vms.relays/1": relays,
     "core.domain/1": domain, "vms.server/1": server, "core.folder/1": folder, "vms.archive/1": archive, "vms.volume/1": volume,
     "vms.camera/1": camera, "vms.stream/1": stream, "vms.detector/1": detector, "vms.subdetector/1": subdetector, "vms.acs/1": acs,
     "vms.live/1": live, "vms.ptz/1": ptz, "vms.talk/1": talk, "vms.timeline/1": timeline, "vms.pos/1": pos, "vms.edge/1": edge,
-    "vms.webserver/1": webserver,
+    "vms.webserver/1": webserver, "vms.input/1": input,
   };
 
   // Действия правил без объекта из мира VMS (клиент консоли: раскладка, звук, голос, вид, программа) — движку правил

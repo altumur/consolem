@@ -59,7 +59,9 @@ DEVICE_TYPES = ["camera", "det"]
 # Операции контракта, которых в профиле нет: второй домен, тома сверх первого, лицензии, поиск в сети.
 # Завести и удалить объект вида — UnitKind.capabilities: второго домена и второго тома в профиле нет, у видов домена и тома
 # сняты create и delete. Первый том хранилища заводит само хранилище — вместе с ним строкой tom, отдельно том не создаётся
-KIND_MISSING = {"domain": ["create", "delete"], "volume": ["create", "delete"]}
+KIND_MISSING = {"domain": ["create", "delete"], "volume": ["create", "delete"],
+                # Перенос микрофона, динамика, входа и выхода к другой камере (пункт A15) и динамик сервера (пункт A14): в профиле «один домен» их нет
+                "mic": ["move"], "spk": ["move", "create"], "sensor": ["move"], "relay": ["move"]}
 KIND_ONLY_WITH_PARENT = ["volume"]
 # Виды плагинов и тестовые виды: в профиле «один домен» их нет — система объявляет только свои (тесты с needs "kind:…" пропускаются)
 PLUGIN_KINDS = ["security_controller/CONTROLLER", "security_controller/SENSOR", "security_controller/KEYPAD", "test.unknown", "test.perunit", "w2c.example/rows", "domain.shared"]
@@ -69,6 +71,8 @@ PLUGIN_KINDS += ["subdet"]
 # Контракт 0.41.0: списки лиц и номеров (облако, пункт C17) — у профиля «один домен» их нет, у событий списка нет listId и entryId
 PLUGIN_KINDS += ["facelist", "platelist"]
 LIST_EVENT_PARAMS = ["listId", "entryId"]
+# Профили vms.input/1 (пульты CCTV, пункты A17 и F18) и vms.acs/1 1.2 (зона и группа зон СКУД, пункт C35): этих видов у профиля «один домен» нет
+PLUGIN_KINDS += ["input.keyboard", "acfa_zone", "acfa_zonegroup"]
 DROP_PROPS = {"det": ["analyticsKind", "extraZones", "direction", "objectSize", "classes", "confidence", "minDurationSec", "plateWidth", "crowdMin", "crowdHoldSec", "stillSec",
   # Контракт 0.13.0: запись и показ маски и треков — в профиле «один домен» их тоже нет
   "recordMask", "recordTracks", "showMask", "showTracks", "showTrackLifespan",
@@ -336,6 +340,9 @@ def build(demo):
         for p in fx["profiles"]:
             if p["id"] == "vms.detector/1":
                 p["properties"] = [n for n in p["properties"] if n not in DROP_PROPS["det"]]
+            # vms.acs/1 1.2: списки считывателей и зон — у видов acfa_zone и acfa_zonegroup, которых у профиля нет (PLUGIN_KINDS)
+            if p["id"] == "vms.acs/1":
+                p["properties"] = [n for n in p["properties"] if n not in ("readers", "zones")]
         # Зависимости — только от профилей, которые остались в наборе
         ids = {p["id"] for p in fx["profiles"]}
         for p in fx["profiles"]:

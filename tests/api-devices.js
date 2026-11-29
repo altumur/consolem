@@ -2033,5 +2033,257 @@
     assert.ok(["subdet.line", "subdet.enter", "subdet.a2a"].every((id) => !ev.get(id).ends), "одиночные — без ends");
   }, { needs: ["kind:subdet"], layer: "profile:vms.subdetector/1", since: "1.4" });
 
+  /* ===== Пачка 3 пробелов против Axxon One: входы, платы ввода-вывода, замена IP-сервера, динамик, перенос, пульты, POS, зоны СКУД ===== */
+
+  const server1 = FX.servers.find((s) => s.domainId === d1.id && s.allocated && s.online);
+  const act = (env, u, id, params) => env.call("POST", `${U(u.uid)}/actions/${id}`, { params: params || {} });
+  const sameDomainCams = () => FX.devices.filter((x) => x.type === "camera" && x.domainId === d1.id);
+  // Несколько объектов — по одному запросу: следующий видит номера предыдущего
+  const madeEach = async (env, items) => {
+    const out = [];
+    for (const it of items) out.push((await made(env, it))[0]);
+    return out;
+  };
+
+  // Пробел A5: виртуальные входы. Вид sensor можно создать у IP-сервера; «Время сброса тревоги» 0–100 с; номер входа выдаёт сервер
+  test("Вход (A5): создаётся у IP-сервера, номер выдаёт сервер, alarmResetSec 0–100; у камеры — 422 NOT_SUPPORTED", async () => {
+    const env = await makeEnv();
+    const kind = await env.ok("GET", "/kinds/sensor");
+    assert.ok(kind.capabilities.includes("create") && kind.createParents.join() === "ipsrv", "create у sensor, родитель — ipsrv");
+    const [box] = await made(env, { kind: "ipsrv", name: "Виртуальные входы", domainId: d1.id, properties: { subtype: "io", vendor: "HttpListener", ip: "10.0.0.9", port: 8080 } });
+    const four = await madeEach(env, [1, 2, 3, 4].map((n) => ({ kind: "sensor", name: `Вход ${n}`, parentId: box.uid, properties: n === 2 ? { alarmResetSec: 30 } : {} })));
+    assert.eq(four.map((x) => x.properties.channel), [1, 2, 3, 4], "номера входов — по порядку");
+    assert.eq(four.map((x) => x.properties.alarmResetSec), [undefined, 30, undefined, undefined], "время сброса хранится как записано");
+    const s = await env.ok("PATCH", U(four[0].uid), { properties: { alarmResetSec: 100 } }, v(four[0]));
+    assert.eq(s.properties.alarmResetSec, 100, "правка");
+    for (const bad of [101, -1, 1.5]) field(await props(env, s, { alarmResetSec: bad }), "VALIDATION_FAILED", P("alarmResetSec"), `alarmResetSec = ${bad}`);
+    const cam1 = await ofKind(env, "camera");
+    assert.eq(await failedOf(env, { kind: "sensor", name: "Вход у камеры", parentId: cam1.uid, properties: {} }), [["NOT_SUPPORTED", "/kind"]], "у камеры входы находит сервер");
+  }, { needs: ["createUnits", "patchUnit", "kind:sensor", "prop:sensor.alarmResetSec", "cap:sensor:create"], layer: "mechanism" });
+
+  // Пробел A16: платы ввода-вывода Tibbo и AGRG. Настройки — у ipsrv с vendor Tibbo или AGRG; модели — allOf в описании вида
+  test("Плата ввода-вывода (A16): модели Tibbo и AGRG в описании вида, период опроса и допуски каналов только у платы", async () => {
+    const env = await makeEnv();
+    const kind = await env.ok("GET", "/kinds/ipsrv");
+    const models = (name) => ((kind.schema.allOf || []).find((x) => x.if && x.if.properties.vendor && x.if.properties.vendor.const === name && x.then.properties.model) || { then: { properties: { model: {} } } }).then.properties.model.examples || [];
+    assert.eq([models("Tibbo").includes("Fine TCP-TB041"), models("AGRG").includes("AGRG-IO-16/8-WD-DS")], [true, true], "модели Tibbo и AGRG");
+    const probed = (await env.ok("POST", "/kinds/ipsrv/actions/probe", { params: { ip: "10.0.0.5", port: 80, vendor: "Tibbo" } })).result;
+    assert.eq(probed.model, "Fine TCP-TB041", "определить модель платы — по списку вида");
+    const ranges = [{ channel: 1, temperature: { min: 15, max: 30 }, humidity: { min: 20, max: 60 } }, { channel: 2, temperature: { min: 10, max: 40 } }];
+    const [board] = await made(env, { kind: "ipsrv", name: "Плата Tibbo", domainId: d1.id, properties: { subtype: "io", vendor: "Tibbo", model: "Fine TCP-TB041", ip: "10.0.0.6", port: 80, pollPeriodMs: 1000, reportAllSensors: true, channelRanges: ranges } });
+    assert.eq([board.properties.pollPeriodMs, board.properties.reportAllSensors, board.properties.channelRanges], [1000, true, ranges], "хранится как записано");
+    const upd = await env.ok("PATCH", U(board.uid), { properties: { pollPeriodMs: 250 } }, v(board));
+    assert.eq(upd.properties.pollPeriodMs, 250, "период опроса правится");
+    field(await props(env, upd, { pollPeriodMs: 99 }), "VALIDATION_FAILED", P("pollPeriodMs"), "период меньше 100 мс");
+    field(await props(env, upd, { channelRanges: [{ channel: 1, humidity: { min: 0, max: 101 } }] }), "VALIDATION_FAILED", `${P("channelRanges")}/0/humidity/max`, "влажность больше 100 %");
+    field(await props(env, upd, { channelRanges: [{ channel: 0 }] }), "VALIDATION_FAILED", `${P("channelRanges")}/0/channel`, "канал 0");
+    const dup = await props(env, upd, { channelRanges: [{ channel: 1 }, { channel: 1 }] });
+    field(dup, "VALIDATION_FAILED", P("channelRanges"), "канал дважды");
+    assert.eq(dup.body.params.reason, "duplicateChannel", "причина — канал дважды");
+    const inv = await props(env, upd, { channelRanges: [{ channel: 1, temperature: { min: 30, max: 20 } }] });
+    assert.eq([inv.status, inv.body.params.reason], [422, "minAboveMax"], "нижняя граница выше верхней");
+    const nvr = await ofKind(env, "ipsrv", (u) => !obs(u).derived && u.properties.subtype === "nvr");
+    const no = await props(env, nvr, { pollPeriodMs: 500 });
+    field(no, "VALIDATION_FAILED", P("pollPeriodMs"), "у регистратора");
+    assert.eq(no.body.params.reason, "notIoBoard", "причина — не плата");
+    assert.eq(await failedOf(env, { kind: "ipsrv", name: "Не плата", domainId: d1.id, properties: { subtype: "io", vendor: "Dahua", ip: "10.0.0.8", port: 80, channelRanges: [] } }), [["VALIDATION_FAILED", P("channelRanges")]], "при создании то же");
+  }, { needs: ["createUnits", "patchUnit", "getKind", "runKindAction", "kind:ipsrv", "prop:ipsrv.pollPeriodMs"], layer: "mechanism" });
+
+  // Пробел A9: замена IP-сервера. Поля ip, port, vendor, model, identifier — x-immutable при обычной правке; команда replace меняет их, объект тот же
+  test("IP-сервер (A9): команда replace меняет адрес, модель и номер, камеры остаются; отказы — адрес 0.0.0.0, пустой запрос, занятый номер", async () => {
+    const env = await makeEnv();
+    const nvr = await ofKind(env, "ipsrv", (u) => !obs(u).derived && u.properties.subtype === "nvr");
+    const kids = await env.list(`/units?parentId=${nvr.uid}`);
+    assert.ok(kids.length > 0, "у регистратора есть дочерние объекты");
+    const desc = (await env.ok("GET", "/kinds/ipsrv")).actions.find((a) => a.id === "replace");
+    assert.ok(desc && desc.direct === true && desc.scope.join() === "unit", "команда replace в описании вида: direct, у объекта");
+    field(await props(env, nvr, { ip: "10.9.9.9" }), "VALIDATION_FAILED", P("ip"), "обычная правка адреса по-прежнему отказ");
+    const other = (await env.list("/units?kind=ipsrv")).find((u) => u.uid !== nvr.uid && u.properties.identifier);
+    const taken = await act(env, nvr, "replace", { identifier: other.properties.identifier });
+    assert.eq([taken.status, taken.body.code], [409, "IDENTIFIER_TAKEN"], "номер занят");
+    assert.status(await act(env, nvr, "replace", {}), 422, "VALIDATION_FAILED", "пустой запрос");
+    field(await act(env, nvr, "replace", { ip: "0.0.0.0" }), "VALIDATION_FAILED", "/params/ip", "адрес 0.0.0.0");
+    assert.status(await act(env, nvr, "replace", { port: 70000 }), 422, "VALIDATION_FAILED", "порт");
+    const res = await act(env, nvr, "replace", { ip: "10.8.8.8", port: 8000, model: "NVR5232", identifier: "7771", login: "root", password: "новый" });
+    assert.status(res, 200);
+    assert.eq(res.body.result.replaced, ["ip", "port", "model", "identifier", "login", "password"], "что изменилось");
+    assert.eq(res.body.result.children, kids.length, "дочерние объекты остались");
+    const after = await get(env, nvr.uid);
+    assert.eq([after.uid, after.properties.ip, after.properties.port, after.properties.model, after.properties.identifier, after.properties.login], [nvr.uid, "10.8.8.8", 8000, "NVR5232", "7771", "root"], "объект тот же, поля новые");
+    assert.ok(after.version !== nvr.version && after.secrets && after.secrets.password === true && !JSON.stringify(after).includes("новый"), "версия выросла, пароль скрыт");
+    assert.eq((await env.list(`/units?parentId=${nvr.uid}`)).map((x) => x.uid).sort(), kids.map((x) => x.uid).sort(), "те же дочерние объекты у того же регистратора");
+    assert.status(await act(env, after, "replace", { ip: "10.8.8.8" }), 422, "VALIDATION_FAILED", "то же значение — нечего менять");
+  }, { needs: ["createUnits", "patchUnit", "getKind", "runUnitAction", "kind:ipsrv", "action:ipsrv/replace"], layer: "mechanism" });
+
+  // Пробел A14: динамик. Профиль vms.talk/1 1.2
+  test("Динамик (A14, 1.2): аудиофайлы, режим, громкость, кодек, проверка звука; динамик сервера — один и без кодека", async () => {
+    const env = await makeEnv();
+    const files = [{ path: "C:\\audio\\alarm.wav", name: "alarm.wav", sizeBytes: 1024, extension: "wav" }, { path: "C:\\audio\\gong.mp3" }];
+    const [own] = await made(env, { kind: "spk", name: "Динамик сервера", parentId: server1.id, properties: { audioFiles: files, playbackMode: "server", volume: 80 } });
+    assert.eq([own.parentId, own.properties.audioFiles, own.properties.playbackMode, own.properties.volume], [server1.id, files, "server", 80], "динамик сервера создан");
+    const second = await create(env, { kind: "spk", name: "Второй", parentId: server1.id, properties: {} });
+    assert.eq(second.failed.map((x) => [x.code, x.field]), [["VALIDATION_FAILED", "/parentId"]], "у сервера один динамик");
+    const codec = await props(env, own, { audioCodec: "g711_with_bitrate" });
+    field(codec, "VALIDATION_FAILED", P("audioCodec"), "кодек у динамика сервера");
+    assert.eq(codec.body.params.reason, "serverSpeaker", "причина");
+    field(await props(env, own, { volume: 101 }), "VALIDATION_FAILED", P("volume"), "громкость 101");
+    field(await props(env, own, { volume: -1 }), "VALIDATION_FAILED", P("volume"), "громкость −1");
+    field(await props(env, own, { playbackMode: "both" }), "VALIDATION_FAILED", P("playbackMode"), "режим");
+    field(await props(env, own, { audioFiles: [{ name: "без пути" }] }), "VALIDATION_FAILED", `${P("audioFiles")}/0/path`, "файл без пути");
+    const ok = await act(env, own, "check", {});
+    assert.status(ok, 200);
+    assert.eq(ok.body.result, { file: "C:\\audio\\alarm.wav", mode: "server" }, "проигран первый файл");
+    assert.eq(obs(ok.body.unit).check.result.file, "C:\\audio\\alarm.wav", "итог — в status.observed.check");
+    const off = await env.ok("PATCH", U(own.uid), { properties: { playbackMode: "disabled" } }, v(ok.body.unit));
+    const refused = await act(env, off, "check", {});
+    assert.eq([refused.status, refused.body.code, refused.body.params.reason], [409, "DEVICE_REFUSED", "noMode"], "режим отключён");
+    const clean = await env.ok("PATCH", U(own.uid), { properties: { playbackMode: "client", audioFiles: [] } }, v(off));
+    assert.eq((await act(env, clean, "check", {})).body.params.reason, "noAudio", "нет файлов");
+    const spk = await ofKind(env, "spk", (u) => u.uid !== own.uid && u.parentId !== server1.id);
+    const ip = await env.ok("PATCH", U(spk.uid), { properties: { audioCodec: "g711_with_bitrate", bitrate: 64000, compression: "ulaw" } }, v(spk));
+    assert.eq([ip.properties.audioCodec, ip.properties.bitrate, ip.properties.compression], ["g711_with_bitrate", 64000, "ulaw"], "кодек динамика камеры");
+    field(await props(env, ip, { compression: "gsm" }), "VALIDATION_FAILED", P("compression"), "сжатие");
+    const mv = await env.call("POST", `${U(spk.uid)}/move`, { parentId: server1.id }, v(ip));
+    assert.eq([mv.status, mv.body.code], [422, "VALIDATION_FAILED"], "под сервер, где динамик уже есть, не перенести");
+  }, { needs: ["createUnits", "patchUnit", "moveUnit", "runUnitAction", "kind:spk", "prop:spk.playbackMode"], layer: "profile:vms.talk/1", since: "1.2" });
+
+  // Пробел A15: перенос микрофона, динамика, входа и выхода к другой камере
+  test("Перенос (A15): mic, spk, sensor, relay — к другой камере через POST /units/{uid}/move; микрофон уносит запись звука", async () => {
+    const env = await makeEnv();
+    const cams = sameDomainCams();
+    for (const kindName of ["mic", "spk", "sensor", "relay"]) {
+      assert.ok(((await env.ok("GET", `/kinds/${kindName}`)).capabilities || []).includes("move"), `${kindName}: возможность move`);
+      const u = (await env.list(`/units?kind=${kindName}`)).find((x) => cams.some((c) => c.id === x.parentId));
+      assert.ok(u, `${kindName} у камеры есть в наборе`);
+      const to = cams.find((c) => c.id !== u.parentId);
+      assert.status(await env.call("POST", `${U(u.uid)}/move`, { parentId: to.id }), 428, "PRECONDITION_REQUIRED", `${kindName}: без If-Match`);
+      const res = await env.call("POST", `${U(u.uid)}/move`, { parentId: to.id }, v(u));
+      assert.status(res, 200);
+      assert.eq([res.body.parentId, res.body.uid], [to.id, u.uid], `${kindName}: у другой камеры, тот же объект`);
+      assert.status(await env.call("POST", `${U(u.uid)}/move`, { parentId: u.uid }, v(res.body)), 422, "PARENT_MISMATCH", `${kindName}: под самого себя`);
+      assert.status(await env.call("POST", `${U(u.uid)}/move`, { parentId: u.parentId }, v(res.body)), 200, null, `${kindName}: назад`);
+    }
+    // Запись звука: камера писала этот микрофон — после переноса её пишет другая камера; обратный перенос возвращает всё как было
+    const mic = (await env.list("/units?kind=mic")).find((m) => cams.some((c) => c.id === m.parentId) && (cams.find((c) => c.id === m.parentId) || {}).audioDeviceId === m.uid);
+    assert.ok(mic, "в наборе есть микрофон, который камера пишет в архив");
+    const from = await get(env, mic.parentId);
+    const to = await get(env, cams.find((c) => c.id !== from.uid && !(c.audioDeviceId)).id);
+    const moved = await env.call("POST", `${U(mic.uid)}/move`, { parentId: to.uid }, v(mic));
+    assert.status(moved, 200);
+    assert.eq([(await get(env, from.uid)).properties.audioDeviceId, (await get(env, to.uid)).properties.audioDeviceId], [null, mic.uid], "запись звука ушла вместе с микрофоном");
+    assert.status(await env.call("POST", `${U(mic.uid)}/move`, { parentId: from.uid }, v(moved.body)), 200, null, "микрофон вернулся");
+    assert.eq([(await get(env, from.uid)).properties.audioDeviceId, (await get(env, to.uid)).properties.audioDeviceId], [mic.uid, null], "запись звука вернулась");
+  }, { needs: ["moveUnit", "kind:mic", "kind:spk", "kind:sensor", "kind:relay", "cap:mic:move"], layer: "mechanism" });
+
+  // Пробелы A17 и F18: пульт CCTV. Профиль vms.input/1: вид input.keyboard при сервере, назначения кнопок проверяет сервер
+  const keyboard = (env, over) => made(env, { kind: "input.keyboard", name: "Пульт поста", parentId: server1.id, properties: Object.assign({ model: "axis", port: "USB" }, over) }).then((x) => x[0]);
+  test("Пульт (A17, F18): вид input.keyboard — модели с описанием, каталог действий и кнопки по модели в схеме; создание под сервером", async () => {
+    const env = await makeEnv();
+    const kind = await env.ok("GET", "/kinds/input.keyboard");
+    assert.eq(kind.parents, ["server"], "дочерний к серверу");
+    assert.ok(kind.implements.includes("vms.input/1") && (await env.ok("GET", "/kinds")).profiles.some((p) => p.id === "vms.input/1"), "профиль vms.input/1");
+    const model = kind.schema.properties.model;
+    assert.eq(model.enum.length, 10, "десять моделей Axxon One");
+    assert.ok(model.enum.every((m) => model["x-enum-labels"][m].text), "у каждой модели подпись");
+    assert.ok(/ch — CH VM-Desktop: подключение — USB[^;]*; кнопки не переназначаются/.test(model.description), "способы подключения и «кнопки не переназначаются» — в описании модели");
+    const cat = kind.schema.properties.actionCatalog.default;
+    assert.eq([cat.length, [...new Set(cat.map((a) => a.function))]], [51, ["global", "live", "archive", "alarms"]], "каталог: 51 действие в четырёх функциях");
+    assert.ok(cat.find((a) => a.id === "cams").defaultKey === "F4" && cat.find((a) => a.id === "esc").fixed === true, "клавиша по умолчанию и признак fixed");
+    const u = await keyboard(env, {});
+    assert.eq([u.parentId, u.properties.enabled, (u.status || {}).link, u.properties.bindings.play, u.properties.bindings.afalse], [server1.id, true, "online", "K4", "K5"], "создан: включён, на связи, назначения Axis по умолчанию");
+    const sch = await env.ok("GET", `${U(u.uid)}/schema`);
+    assert.ok(sch.properties.bindings.additionalProperties.enum.includes("Jog ←") && !sch.properties.bindings.readOnly, "схема объекта: кнопки Axis");
+    const hik = await keyboard(env, { model: "hik1100", port: "COM3" });
+    assert.eq(hik.properties.bindings.layprev, "F1", "кнопки по умолчанию переведены на модель (K1 → F1)");
+    assert.ok((await env.ok("GET", `${U(hik.uid)}/schema`)).properties.bindings.additionalProperties.enum.includes("Win"), "схема объекта: кнопки Hikvision");
+    assert.eq(await failedOf(env, { kind: "input.keyboard", name: "Без модели", parentId: server1.id, properties: {} }), [["VALIDATION_FAILED", P("model")]], "модель обязательна");
+    assert.eq(await failedOf(env, { kind: "input.keyboard", name: "Не из списка", parentId: server1.id, properties: { model: "nope" } }), [["VALIDATION_FAILED", P("model")]], "модель из списка");
+    field(await props(env, u, { model: "dahua" }), "VALIDATION_FAILED", P("model"), "модель после создания не меняется");
+    const cam1 = await ofKind(env, "camera");
+    assert.ok((await failedOf(env, { kind: "input.keyboard", name: "У камеры", parentId: cam1.uid, properties: { model: "axis" } })).length === 1, "у камеры пульта нет");
+  }, { needs: ["createUnits", "patchUnit", "getKind", "getUnitSchema", "kind:input.keyboard"], layer: "profile:vms.input/1" });
+
+  test("Пульт (A17): назначения bindings — кнопки модели, общая функция, одна кнопка на действие; сброс; чувствительность джойстика", async () => {
+    const env = await makeEnv();
+    const u = await keyboard(env, {});
+    const ref = async (patch) => env.call("PATCH", U(u.uid), { properties: patch }, v(await get(env, u.uid)));
+    const bad = async (patch, reason, where, msg) => {
+      const r = await ref(patch);
+      field(r, "VALIDATION_FAILED", `${P("bindings")}/${where}`, msg);
+      assert.eq(r.body.params.reason, reason, `${msg}: причина`);
+    };
+    const ok = await ref({ bindings: { pL: "1", pR: "2" } });
+    assert.status(ok, 200);
+    assert.eq([ok.body.properties.bindings.pL, ok.body.properties.bindings.pR, ok.body.properties.bindings.play], ["1", "2", "K4"], "назначения слиты с прежними");
+    await bad({ bindings: { foo: "K1" } }, "unknownAction", "foo", "действия нет в каталоге");
+    await bad({ bindings: { pU: "K1" } }, "globalButton", "pU", "K1 занята в «Общих» (layprev)");
+    await bad({ bindings: { pD: "1" } }, "duplicate", "pD", "1 уже у «Повернуть влево» в той же функции");
+    field(await ref({ bindings: { pU: "Z9" } }), "VALIDATION_FAILED", `${P("bindings")}/pU`, "кнопки нет у модели");
+    const good = await ref({ bindings: { afalse: "9", asusp: null } });
+    assert.status(good, 200);
+    assert.eq([good.body.properties.bindings.afalse, "asusp" in good.body.properties.bindings], ["9", false], "null снимает кнопку у действия");
+    const reset = await ref({ bindings: null });
+    assert.status(reset, 200);
+    assert.eq([reset.body.properties.bindings.pL, reset.body.properties.bindings.afalse, reset.body.properties.bindings.play], [undefined, "K5", "K4"], "bindings: null — назначения по умолчанию");
+    for (const x of [4, 101]) field(await ref({ joystickSensitivity: x }), "VALIDATION_FAILED", P("joystickSensitivity"), `чувствительность ${x}`);
+    assert.eq((await ref({ joystickSensitivity: 50 })).body.properties.joystickSensitivity, 50, "чувствительность 5–100");
+    assert.eq((await create(env, { kind: "input.keyboard", name: "Дубль", parentId: server1.id, properties: { model: "axis", bindings: { pL: "1", pR: "1" } } })).failed.map((x) => [x.code, x.field]), [["VALIDATION_FAILED", `${P("bindings")}/pR`]], "при создании то же");
+  }, { needs: ["createUnits", "patchUnit", "kind:input.keyboard"], layer: "profile:vms.input/1" });
+
+  test("Пульт (A17): модель с неизменяемыми кнопками (CH VM-Desktop) — назначения по умолчанию, правка и сброс — 422 fixed", async () => {
+    const env = await makeEnv();
+    const u = await keyboard(env, { model: "ch" });
+    assert.eq([u.properties.bindings.afalse, u.properties.bindings.tolive], ["C1", "B2"], "назначения модели");
+    assert.ok((await env.ok("GET", `${U(u.uid)}/schema`)).properties.bindings.readOnly === true, "схема объекта: bindings только для чтения");
+    for (const patch of [{ bindings: { afalse: "C2" } }, { bindings: null }]) {
+      const r = await env.call("PATCH", U(u.uid), { properties: patch }, v(u));
+      field(r, "VALIDATION_FAILED", P("bindings"), JSON.stringify(patch));
+    }
+    assert.eq((await create(env, { kind: "input.keyboard", name: "CH со своими", parentId: server1.id, properties: { model: "ch", bindings: { afalse: "C2" } } })).failed.map((x) => x.field), [P("bindings")], "при создании со своими назначениями — отказ");
+    assert.status(await env.call("PATCH", U(u.uid), { properties: { port: "USB2", joystickSensitivity: 70 } }, v(u)), 200, null, "порт и джойстик у такой модели правятся");
+  }, { needs: ["createUnits", "patchUnit", "getUnitSchema", "kind:input.keyboard"], layer: "profile:vms.input/1" });
+
+  // Пробелы C33 и C34: источник событий — типы терминала по драйверу, «Использовать настройки устройства», «Разрывать неиспользуемые соединения»
+  test("Источник событий (C33, C34, 1.3): типы терминала по драйверу в схеме объекта; streamsMode и breakUnusedConnections", async () => {
+    const env = await makeEnv();
+    assert.ok((await env.ok("GET", "/kinds/eventsrc")).schemaPerUnit === true, "схема eventsrc — на объект");
+    const [legacy] = await made(env, { kind: "eventsrc", name: "POS — POSLegacy", domainId: d1.id, properties: { vendor: "POSLegacy", model: "POSLegacy Device", ip: "10.1.2.3", port: 2555 } });
+    const sch = await env.ok("GET", `${U(legacy.uid)}/schema`);
+    const types = sch.properties.terminalType.examples;
+    assert.ok(types.length >= 60 && ["SUPERMAG UKM", "XML PROTOCOL", "BOUNDARY", "None"].every((x) => types.includes(x)), "у POSLegacy около 60 типов");
+    const [xml] = await made(env, pos({}));
+    assert.eq((await env.ok("GET", `${U(xml.uid)}/schema`)).properties.terminalType.examples, ["XML PROTOCOL"], "у PosXml — один тип");
+    const upd = await env.ok("PATCH", U(legacy.uid), { properties: { terminalType: "СВОЙ ТИП", breakUnusedConnections: true, streamsMode: "console" } }, v(legacy));
+    assert.eq([upd.properties.terminalType, upd.properties.breakUnusedConnections, upd.properties.streamsMode], ["СВОЙ ТИП", true, "console"], "значение вне списка принимается, как раньше; флажки хранятся");
+    field(await props(env, upd, { streamsMode: "both" }), "VALIDATION_FAILED", P("streamsMode"), "streamsMode");
+    field(await props(env, upd, { breakUnusedConnections: "yes" }), "VALIDATION_FAILED", P("breakUnusedConnections"), "breakUnusedConnections");
+  }, { needs: ["createUnits", "patchUnit", "getKind", "getUnitSchema", "kind:eventsrc", "prop:eventsrc.streamsMode"], layer: "profile:vms.pos/1", since: "1.3" });
+
+  // Пробел C35: виды СКУД «Зона» и «Группа зон»
+  test("СКУД (C35, 1.2): зона собирает считыватели, группа — зоны; повтор и чужой вид — 422; удалённая зона уходит из группы", async () => {
+    const env = await makeEnv();
+    const root = await ofKind(env, "acfa", (u) => !u.parentId);
+    const readers = await env.list(`/units?parentId=${root.uid}&kind=acfa_sensor`);
+    assert.ok(readers.length >= 2, "у системы СКУД есть считыватели");
+    const kids = (await env.ok("GET", "/kinds/acfa")).children;
+    assert.ok(kids.includes("acfa_zone") && kids.includes("acfa_zonegroup"), "виды зоны и группы — дочерние к системе СКУД");
+    const [zone] = await made(env, { kind: "acfa_zone", name: "Серверная зона", parentId: root.uid, properties: { readers: [readers[0].uid, readers[1].uid] } });
+    assert.eq([zone.parentId, zone.properties.readers], [root.uid, [readers[0].uid, readers[1].uid]], "зона создана со считывателями");
+    const dup = await props(env, zone, { readers: [readers[0].uid, readers[0].uid] });
+    field(dup, "VALIDATION_FAILED", P("readers"), "считыватель дважды");
+    assert.eq(dup.body.params.reason, "duplicate", "причина");
+    const lock = await ofKind(env, "acfa_lock");
+    field(await props(env, zone, { readers: [lock.uid] }), "VALIDATION_FAILED", P("readers"), "замок — не считыватель");
+    field(await props(env, zone, { readers: ["30009999-0000-4000-8000-000000000000"] }), "VALIDATION_FAILED", P("readers"), "неизвестный uid");
+    const [group] = await made(env, { kind: "acfa_zonegroup", name: "Группа этажа", parentId: root.uid, properties: { zones: [zone.uid] } });
+    assert.eq(group.properties.zones, [zone.uid], "группа собрана из зон");
+    field(await props(env, group, { zones: [readers[0].uid] }), "VALIDATION_FAILED", P("zones"), "в группу входят зоны");
+    assert.status(await env.call("DELETE", U(zone.uid), undefined, v(zone)), 204);
+    assert.eq((await get(env, group.uid)).properties.zones, [], "удалённая зона ушла из группы");
+    const left = await env.ok("PATCH", U(readers[0].uid), { name: "Считыватель 0" }, v(readers[0]));
+    assert.eq(left.name, "Считыватель 0", "считыватель остался");
+  }, { needs: ["createUnits", "patchUnit", "deleteUnit", "kind:acfa_zone", "kind:acfa_zonegroup"], layer: "profile:vms.acs/1", since: "1.2" });
+
+
   ApiTest.loaded("api-devices.js");
 })();
