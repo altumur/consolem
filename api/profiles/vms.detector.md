@@ -1,7 +1,7 @@
 <!-- Собрано tools/build_api.py из api/profiles/vms.detector.json — руками не править -->
 # `vms.detector/1` — Детектор
 
-Версия 1.10 · ведёт: mockup · смотрят правку: w2c
+Версия 1.11 · ведёт: mockup · смотрят правку: w2c
 
 Использует: `vms.camera/1` с 1.0, `vms.live/1` с 1.0, `vms.subdetector/1` с 1.0
 
@@ -88,6 +88,7 @@
 
 | Версия | Что |
 |---|---|
+| 1.11 | Пробел D11 (контракт 0.45.0). Команды вида `det` (не поля профиля): `disable` — выключить детектор, `minutes` необязательно, нет поля или 0 — без срока; `enable` — включить. Только для шага правила. Прежние поля и типы не менялись |
 | 1.10 | Пробелы C7, C9, C18, C25, C15, C22, D3, F230, D4 отчёта против Axxon One: калибровка перспективы (`objectCalibration`, `levelingRods`); `decoder` и `processor` (устройства сервера — `computeDevices` у `vms.server/1` 1.5, enum у `processor` в схеме объекта); поля детекторов лиц и номеров по семейству (`liveness`, `faceAttributes`, `countries`, `vehicleAttributes`, `repeatFilter`); значение `detectorKind` `privacy` и `maskParts` (маскирование по людям; у камеры — `maskPeople`, `vms.camera/1` 1.8); команда `defaults` вида `det` (режимы all, visual, config); событие `det.triggered` вида `det` (история — `GET /journal` с `deviceId` детектора и `deviceMatch=exact`); `x-events` у neural, meta, faceTV, faceVA, faceVL, pose, ppe, audio. Отказы сервера: рейки (`fewRods`, `collinear`, `notCalibration`), декодер (`noDevice`), устройство (`unknownDevice`), чужое семейство (`notFace`, `notPlate`, `notRepeat`, `notPrivacy`). Нет поля — как раньше |
 | 1.9 | Пробел CX2 отчёта против Axxon One: `neuralNet` (`standard`, `file`, `processor`) у нейросетевого трекера и `neuralFilter` (`enabled`, `file`, `processor`) у трекера объектов. Отказы сервера: нейрофильтр включён без файла, файл не работает на процессоре, свой файл на сервере Windows. Файлы и проверка пути — команды вида `server` `neural.listModels`, `neural.checkModel` (профиль `vms.server/1` 1.4) |
 | 1.8 | Пункт отчёта о пробелах F121 «Счётчик посетителей»: значение analyticsKind visitorsCounter с событиями камеры visitor.in, visitor.out, indoor.over (x-events); необязательные zoneTo (область 2; zone — область 1), indoorCount, indoorMax, indoorStart. Сервер принимает их только у счётчика посетителей и проверяет, что zone — не линия. Нет поля — как раньше. Сброс счёта при правке настроек — к indoorStart, а не к 0, как пишет документация Axxon One (lexiro 569925): начальное число — то, от которого счёт идёт. Контракт не меняется |

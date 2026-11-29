@@ -1557,6 +1557,38 @@
     assert.eq(none.body.properties.tours, [], "пустой список — туров нет");
   }, { needs: ["patchUnit", "implements:vms.ptz/1"], layer: "profile:vms.ptz/1", since: "1.3" });
 
+  // Пункт A10 (профиль vms.ptz/1 1.4): слежение Tag&Track Pro — обзорные камеры и точки калибровки
+  test("Tag&Track Pro (tagTrack): сохранить обзорную камеру с 6 точками; меньше 6 точек, точки на одной линии, сама камера, PTZ-камера и неизвестная камера — 422 с field", async () => {
+    const env = await makeEnv();
+    const c = await ptzCam(env);
+    const all = await env.pages("/units?kind=camera&limit=1000");
+    const ov = all.find((u) => !u.properties.ptz && u.uid !== c.uid);
+    const pt = (x, y, pan, tilt, zoom) => ({ x, y, pan, tilt, zoom });
+    const good = [pt(0.15, 0.2, -0.8, -0.1, 0.1), pt(0.5, 0.15, -0.3, -0.05, 0.2), pt(0.85, 0.2, 0.2, -0.1, 0.1), pt(0.2, 0.7, -0.7, 0.3, 0.3), pt(0.55, 0.8, -0.1, 0.4, 0.4), pt(0.9, 0.65, 0.5, 0.25, 0.3)];
+    const tt = (overviews, over) => Object.assign({ mode: "auto", objectTimeSec: 20, overviews }, over || {});
+    const set = async (value) => patch(env, await get(env, c.uid), { properties: { tagTrack: value } });
+    const saved = await set(tt([{ uid: ov.uid, points: good, checkedAt: "2026-11-20T09:30:00Z" }]));
+    assert.status(saved, 200);
+    assert.eq([saved.body.properties.tagTrack.mode, saved.body.properties.tagTrack.objectTimeSec, saved.body.properties.tagTrack.overviews[0].points.length], ["auto", 20, 6], "настройки сохранены");
+    const bad = async (value, at, reason, msg) => {
+      const res = await set(value);
+      field(res, "VALIDATION_FAILED", P(`tagTrack/overviews/0/${at}`), msg);
+      if (reason) assert.eq(res.body.params && res.body.params.reason, reason, `${msg}: причина`);
+    };
+    await bad(tt([{ uid: ov.uid, points: good.slice(0, 5) }]), "points", null, "пять точек");
+    await bad(tt([{ uid: ov.uid, points: good.concat([pt(0.3, 0.3, 0, 0, 0)]).concat(good.slice(0, 4)) }]), "points", null, "больше десяти точек");
+    await bad(tt([{ uid: ov.uid, points: good.map((p, i) => pt(0.1 * (i + 1), 0.1 * (i + 1), p.pan, p.tilt, p.zoom)) }]), "points", "collinear", "точки в кадре на одной линии");
+    await bad(tt([{ uid: ov.uid, points: good.map((p, i) => pt(p.x, p.y, -0.5 + 0.2 * i, 0.1 + 0.1 * i, p.zoom)) }]), "points", "collinear", "положения PTZ на одной линии");
+    await bad(tt([{ uid: c.uid, points: good }]), "uid", "self", "обзорная камера — сама камера");
+    const other = all.find((u) => u.properties.ptz && u.uid !== c.uid);
+    if (other) await bad(tt([{ uid: other.uid, points: good }]), "uid", "ptz", "обзорная камера — PTZ");
+    await bad(tt([{ uid: "9a9a9a9a-0000-4000-8000-000000000000", points: good }]), "uid", null, "камеры нет");
+    assert.eq((await get(env, c.uid)).properties.tagTrack.overviews[0].uid, ov.uid, "отказ ничего не менял");
+    assert.status(await set({ mode: "bogus" }), 422, "VALIDATION_FAILED", "порядок слежения вне перечня");
+    const off = await set({ mode: "off" });
+    assert.status(off, 200, null, "слежение выключено, обзорных камер нет");
+  }, { needs: ["patchUnit", "implements:vms.ptz/1", "prop:camera.tagTrack"], layer: "profile:vms.ptz/1", since: "1.4" });
+
   /* ===== Источник событий ===== */
 
   const pos = (over) => ({ kind: "eventsrc", name: "Касса", domainId: d1.id, properties: Object.assign({ vendor: "PosXml", model: "PosXml Device", ip: "10.3.3.3", port: 2600 }, over) });

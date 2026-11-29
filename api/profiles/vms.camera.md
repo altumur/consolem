@@ -1,7 +1,7 @@
 <!-- Собрано tools/build_api.py из api/profiles/vms.camera.json — руками не править -->
 # `vms.camera/1` — Камера
 
-Версия 1.9 · ведёт: mockup · смотрят правку: w2c
+Версия 1.10 · ведёт: mockup · смотрят правку: w2c
 
 Использует: `vms.archive/1` с 1.0, `vms.detector/1` с 1.0, `vms.edge/1` с 1.0, `vms.live/1` с 1.0, `vms.ptz/1` с 1.0, `vms.stream/1` с 1.0, `vms.talk/1` с 1.0, `vms.timeline/1` с 1.0
 
@@ -82,6 +82,7 @@
 
 | Версия | Что |
 |---|---|
+| 1.10 | Пробелы D10, DX2, D11, D16 (контракт 0.45.0). Команды вида `camera` (не поля профиля): `export` — `exportAgent`, `archive`, `until` (`time`, `schedule`, `endEvent`), `scheduleId`, `endEvents`, `offsetSec`, `fileName`, `comment`, `tracks`, `mask`, `bookmarks`; новая `export.stop`; новая `enable`; у `disable` поле `minutes` необязательно, нет поля или 0 — без срока (запрос с `minutes` работает как раньше); у `alarm` — `randomCamera` и `recordToArchive`. `until: schedule` без существующего расписания и `until: endEvent` без `endEvents` — правило с ошибкой (`action.field`). Прежние поля и значения работают как раньше. |
 | 1.9 | Пункты B1 и B11 (контракт 0.44.0). `alarmArchiveId` — архив тревог оператора. Команда `record` вида `camera` (не поле профиля): `duration` — новые значения `endEvent` и `minOrEvent`, параметр `endEvents` (фильтр событий конца); `min` и `event` работают как раньше |
 | 1.8 | Пробелы C25, D3, F230, D4 отчёта против Axxon One: поле `maskPeople` (закрывать людей маской, детектор `privacy` профиля `vms.detector/1` 1.10); 33 события детекторов из каталога Axxon One в `events` вида `camera` (парные — `ends: true`, в том числе `object.attributes` «Распознаны атрибуты»); у `face.list` — `age`, `gender`, `temperature`, `liveness`, у `plate.list` — `vehicleMake`, `vehicleColor`, `vehicleType` (сравнение на равенство). Прежние поля и типы не меняются |
 | 1.7 | Пробел F39: у пресета `presets[]` необязательные `savedOnDevice`, `pan`, `tilt`, `zoom` — как в `vms.ptz/1` 1.2. Прежние поля не меняются. Контракт 0.37.0 |

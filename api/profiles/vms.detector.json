@@ -1,6 +1,6 @@
 {
  "id": "vms.detector/1",
- "version": "1.10",
+ "version": "1.11",
  "label": "Детектор",
  "owner": "mockup",
  "reviewers": [
@@ -1046,6 +1046,10 @@
   }
  },
  "changes": [
+  {
+   "version": "1.11",
+   "what": "Пробел D11 (контракт 0.45.0). Команды вида `det` (не поля профиля): `disable` — выключить детектор, `minutes` необязательно, нет поля или 0 — без срока; `enable` — включить. Только для шага правила. Прежние поля и типы не менялись"
+  },
   {
    "version": "1.10",
    "what": "Пробелы C7, C9, C18, C25, C15, C22, D3, F230, D4 отчёта против Axxon One: калибровка перспективы (`objectCalibration`, `levelingRods`); `decoder` и `processor` (устройства сервера — `computeDevices` у `vms.server/1` 1.5, enum у `processor` в схеме объекта); поля детекторов лиц и номеров по семейству (`liveness`, `faceAttributes`, `countries`, `vehicleAttributes`, `repeatFilter`); значение `detectorKind` `privacy` и `maskParts` (маскирование по людям; у камеры — `maskPeople`, `vms.camera/1` 1.8); команда `defaults` вида `det` (режимы all, visual, config); событие `det.triggered` вида `det` (история — `GET /journal` с `deviceId` детектора и `deviceMatch=exact`); `x-events` у neural, meta, faceTV, faceVA, faceVL, pose, ppe, audio. Отказы сервера: рейки (`fewRods`, `collinear`, `notCalibration`), декодер (`noDevice`), устройство (`unknownDevice`), чужое семейство (`notFace`, `notPlate`, `notRepeat`, `notPrivacy`). Нет поля — как раньше"

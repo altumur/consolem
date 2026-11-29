@@ -145,7 +145,7 @@ ok(any("Reference.recordModes" in p and "B3" in p for p in border_problems(s)), 
 s = dup(spec); s["components"]["schemas"]["Reference"]["properties"]["limits"]["properties"]["ipScanMax"] = {"type": "integer"}
 ok(any("Reference.limits.ipScanMax" in p and "B4" in p for p in border_problems(s)), "B4: Reference.limits.ipScanMax")
 ok(REFERENCE_KEYS == ("ruleActions", "ruleConditions", "ruleChecks", "ruleControls", "ruleFeatures", "ruleStarts", "ruleTargets",
-                      "ruleCrossDomainActions", "access", "limits", "capabilities"), "B3: ключи Reference механизма")
+                      "ruleCrossDomainActions", "templateVars", "access", "limits", "capabilities"), "B3: ключи Reference механизма")
 ok(LIMIT_KEYS == ("pageMax", "idsMax", "selectMax", "watchMax", "scanPartsMax", "fileMaxBytes", "filesPerTurnMax", "fileTypes"), "B4: ключи Reference.limits механизма")
 
 got = border_problems(spec)

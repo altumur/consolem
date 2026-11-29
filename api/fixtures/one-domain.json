@@ -5539,6 +5539,117 @@
       },
       "type": "boolean",
       "description": "С профиля vms.camera/1 1.8. Сервер закрывает маской людей, которых нашёл детектор маскирования по людям (detectorKind: privacy) этой камеры, в живом видео и в архиве для тех, у кого нет права ALLOW_SHOW_PRIVACY_VIDEO_IN_ARCHIVE. Это не области privacyMasks: они закрывают место на кадре, а это — людей, где бы они ни шли. Без такого детектора поле ничего не закрывает. Нет поля — false"
+     },
+     "tagTrack": {
+      "x-label": {
+       "key": "field.tagTrack",
+       "text": "Слежение Tag&Track Pro",
+       "lang": "ru"
+      },
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "mode": {
+        "type": "string",
+        "enum": [
+         "off",
+         "manual",
+         "auto",
+         "userPriority",
+         "ptzPriority"
+        ],
+        "default": "off",
+        "description": "Порядок слежения (в Axxon One — «Приоритет»): off — выключено, manual — оператор выбирает объект, auto — камера выбирает сама, userPriority — приоритет оператора, ptzPriority — приоритет слежения"
+       },
+       "objectTimeSec": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 600,
+        "description": "Время на одном объекте, с (в Axxon One — «Частота переключения»)"
+       },
+       "overviews": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "uid",
+          "points"
+         ],
+         "properties": {
+          "uid": {
+           "type": "string",
+           "format": "uuid",
+           "x-ref": {
+            "implements": [
+             "vms.camera/1"
+            ]
+           },
+           "description": "Обзорная камера: не PTZ и не сама камера, иначе 422 VALIDATION_FAILED, field /properties/tagTrack/overviews/<i>/uid"
+          },
+          "points": {
+           "type": "array",
+           "minItems": 6,
+           "maxItems": 10,
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+             "x",
+             "y",
+             "pan",
+             "tilt",
+             "zoom"
+            ],
+            "properties": {
+             "x": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Место в кадре обзорной камеры, доля ширины"
+             },
+             "y": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Место в кадре обзорной камеры, доля высоты"
+             },
+             "pan": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1,
+              "description": "Поворот PTZ в этой точке"
+             },
+             "tilt": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1,
+              "description": "Наклон PTZ в этой точке"
+             },
+             "zoom": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Зум PTZ в этой точке"
+             }
+            }
+           },
+           "description": "Точки калибровки, от 6 до 10: место в кадре обзорной камеры и положение PTZ. Меньше или больше — 422 VALIDATION_FAILED (minItems, maxItems). Точки на одной линии в кадре или в положениях PTZ — 422 VALIDATION_FAILED, reason collinear"
+          },
+          "checkedAt": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "date-time",
+           "description": "Когда оператор проверил калибровку. Нет значения — не проверена"
+          }
+         }
+        },
+        "description": "Обзорные камеры слежения с калибровкой"
+       }
+      },
+      "description": "Профиль vms.ptz/1 1.4 (пункт A10, запрос tag-track-pro, пп. 1–2): настройки слежения Tag&Track Pro PTZ-камеры. Нет поля — слежения нет. Сервер проверяет обзорные камеры при записи: каждая — существующая камера с профилем vms.camera/1, не PTZ и не сама эта камера (field /properties/tagTrack/overviews/<i>/uid), точки не лежат на одной линии (field /properties/tagTrack/overviews/<i>/points). Положение PTZ и поворот в точку обзорного кадра ждут API видео"
      }
     },
     "allOf": [
@@ -7947,12 +8058,35 @@
       "properties": {
        "minutes": {
         "type": "integer",
-        "minimum": 0
+        "minimum": 0,
+        "x-label": {
+         "key": "field.camera.disable.minutes",
+         "text": "Минут",
+         "lang": "ru"
+        },
+        "description": "Пункт D11 (профиль vms.camera/1 1.10): на сколько минут выключить. Нет поля или 0 — без срока: камеру включит другое правило или администратор"
        }
-      },
-      "required": [
-       "minutes"
-      ]
+      }
+     },
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "enable",
+     "label": {
+      "key": "action.camera.enable",
+      "text": "Включить",
+      "lang": "ru"
+     },
+     "execution": "instant",
+     "ruleAction": true,
+     "ruleOnly": true,
+     "description": "Пункт D11 (профиль vms.camera/1 1.10): включить камеру, которую выключило правило (disable) или администратор",
+     "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
      },
      "right": {
       "level": "FULL"
@@ -8131,6 +8265,24 @@
          "text": "Комментарий оператора",
          "lang": "ru"
         }
+       },
+       "randomCamera": {
+        "type": "boolean",
+        "x-label": {
+         "key": "field.camera.alarm.randomCamera",
+         "text": "Случайная камера",
+         "lang": "ru"
+        },
+        "description": "Пункт D16 (профиль vms.camera/1 1.10): тревогу поднимает не камера цели, а случайная камера из её группы. Нет поля — false"
+       },
+       "recordToArchive": {
+        "type": "boolean",
+        "x-label": {
+         "key": "field.camera.alarm.recordToArchive",
+         "text": "Записывать в архив",
+         "lang": "ru"
+        },
+        "description": "Пункт D16 (профиль vms.camera/1 1.10): на время тревоги камера пишет в архив тревог (alarmArchiveId). Нет поля — false"
        }
       }
      },
@@ -8193,8 +8345,204 @@
          "text": "Секунд после события",
          "lang": "ru"
         }
+       },
+       "exportAgent": {
+        "type": "string",
+        "format": "uuid",
+        "x-label": {
+         "key": "field.camera.export.exportAgent",
+         "text": "Агент экспорта",
+         "lang": "ru"
+        },
+        "description": "Пункт D10 (профиль vms.camera/1 1.10): объект вида export, который готовит файл. Нет поля — первый агент экспорта сервера"
+       },
+       "archive": {
+        "type": "string",
+        "x-label": {
+         "key": "field.camera.export.archive",
+         "text": "Архив",
+         "lang": "ru"
+        },
+        "description": "Пункт D10: архив, из которого берётся видео. Нет поля — архив камеры по умолчанию"
+       },
+       "until": {
+        "type": "string",
+        "enum": [
+         "time",
+         "schedule",
+         "endEvent"
+        ],
+        "default": "time",
+        "x-label": {
+         "key": "field.camera.export.until",
+         "text": "До какого момента",
+         "lang": "ru"
+        },
+        "x-enum-labels": {
+         "time": {
+          "key": "field.camera.export.until.time",
+          "text": "по времени до и после",
+          "lang": "ru"
+         },
+         "schedule": {
+          "key": "field.camera.export.until.schedule",
+          "text": "по расписанию",
+          "lang": "ru"
+         },
+         "endEvent": {
+          "key": "field.camera.export.until.endEvent",
+          "text": "закончить после события",
+          "lang": "ru"
+         }
+        },
+        "description": "Пункт D10: time — как раньше, beforeSec и afterSec вокруг события; schedule — по расписанию scheduleId (интервалы расписания за последние 24 часа, со сдвигом offsetSec — за offsetSec секунд назад); endEvent — от события-триггера до первого события из endEvents. schedule без существующего расписания и endEvent без endEvents — правило не годится (action.field)"
+       },
+       "scheduleId": {
+        "type": "string",
+        "format": "uuid",
+        "x-label": {
+         "key": "field.camera.export.scheduleId",
+         "text": "Расписание",
+         "lang": "ru"
+        },
+        "description": "Пункт D10: расписание из библиотеки «Расписания» при until schedule"
+       },
+       "endEvents": {
+        "type": "array",
+        "maxItems": 8,
+        "x-label": {
+         "key": "field.camera.export.endEvents",
+         "text": "События конца",
+         "lang": "ru"
+        },
+        "items": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "event"
+         ],
+         "properties": {
+          "event": {
+           "type": "string",
+           "description": "Код события вида (UnitKind.events)"
+          },
+          "deviceId": {
+           "type": "string",
+           "format": "uuid",
+           "description": "Объект, чьё событие кончает запись. Нет поля — сама камера записи"
+          }
+         }
+        },
+        "description": "Пункт D10: фильтр событий конца экспорта при until endEvent, как endEvents у record"
+       },
+       "offsetSec": {
+        "type": "integer",
+        "minimum": 0,
+        "x-label": {
+         "key": "field.camera.export.offsetSec",
+         "text": "Сдвиг назад, с",
+         "lang": "ru"
+        },
+        "description": "Пункт D10: на сколько секунд назад сдвинут начало видео от момента запуска. Нет поля — 0"
+       },
+       "fileName": {
+        "type": "string",
+        "x-template": true,
+        "x-label": {
+         "key": "field.camera.export.fileName",
+         "text": "Имя файла",
+         "lang": "ru"
+        },
+        "description": "Пункт D10: имя экспортируемого файла. Шаблон: {startTime}, {finishTime}, {startEvent}, {finishEvent} и переменные Reference.templateVars. Нет поля — имя даёт агент экспорта"
+       },
+       "comment": {
+        "type": "string",
+        "x-template": true,
+        "x-label": {
+         "key": "field.camera.export.comment",
+         "text": "Комментарий",
+         "lang": "ru"
+        },
+        "description": "Пункт D10: комментарий, который агент накладывает на видео титрами. Тот же шаблон, что у fileName"
+       },
+       "tracks": {
+        "type": "string",
+        "format": "uuid",
+        "x-ref": {
+         "implements": [
+          "vms.detector/1"
+         ]
+        },
+        "x-ui-widget": "ref",
+        "x-label": {
+         "key": "field.camera.export.tracks",
+         "text": "Треки детектора",
+         "lang": "ru"
+        },
+        "description": "Пункт D10: детектор (vms.detector/1), чьи треки объектов добавляют в экспорт. Нет поля — без треков"
+       },
+       "mask": {
+        "type": "string",
+        "enum": [
+         "none",
+         "hide",
+         "invert"
+        ],
+        "default": "none",
+        "x-label": {
+         "key": "field.camera.export.mask",
+         "text": "Скрыть объекты",
+         "lang": "ru"
+        },
+        "x-enum-labels": {
+         "none": {
+          "key": "field.camera.export.mask.none",
+          "text": "не скрывать",
+          "lang": "ru"
+         },
+         "hide": {
+          "key": "field.camera.export.mask.hide",
+          "text": "скрыть",
+          "lang": "ru"
+         },
+         "invert": {
+          "key": "field.camera.export.mask.invert",
+          "text": "скрыть всё вокруг объектов",
+          "lang": "ru"
+         }
+        },
+        "description": "Пункт D10: скрывать ли в файле маскированные области: none — нет, hide — закрыть объекты, invert — закрыть область вокруг объектов"
+       },
+       "bookmarks": {
+        "type": "boolean",
+        "x-label": {
+         "key": "field.camera.export.bookmarks",
+         "text": "Добавить отметки",
+         "lang": "ru"
+        },
+        "description": "Пункт D10: добавить в файл маркеры закладок. Нет поля — false"
        }
       }
+     },
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "export.stop",
+     "label": {
+      "key": "action.camera.export.stop",
+      "text": "Остановить экспорт",
+      "lang": "ru"
+     },
+     "execution": "instant",
+     "ruleAction": true,
+     "ruleOnly": true,
+     "description": "Пункт DX2 (профиль vms.camera/1 1.10): остановить экспорт, который запустило правило (export) для этой камеры. Идущего экспорта нет — шаг ничего не делает",
+     "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
      },
      "right": {
       "level": "FULL"
@@ -9693,6 +10041,59 @@
      "MANAGE"
     ]
    },
+   "actions": [
+    {
+     "id": "disable",
+     "label": {
+      "key": "action.sensor.disable",
+      "text": "Выключить вход",
+      "lang": "ru"
+     },
+     "execution": "instant",
+     "ruleAction": true,
+     "ruleOnly": true,
+     "description": "Пункт D11: выключить вход. Нет minutes или 0 — без срока",
+     "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "minutes": {
+        "type": "integer",
+        "minimum": 0,
+        "x-label": {
+         "key": "field.sensor.disable.minutes",
+         "text": "Минут",
+         "lang": "ru"
+        },
+        "description": "На сколько минут выключить. Нет поля или 0 — без срока"
+       }
+      }
+     },
+     "right": {
+      "level": "MANAGE"
+     }
+    },
+    {
+     "id": "enable",
+     "label": {
+      "key": "action.sensor.enable",
+      "text": "Включить вход",
+      "lang": "ru"
+     },
+     "execution": "instant",
+     "ruleAction": true,
+     "ruleOnly": true,
+     "description": "Пункт D11: включить выключенный вход",
+     "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+     },
+     "right": {
+      "level": "MANAGE"
+     }
+    }
+   ],
    "schema": {
     "type": "object",
     "additionalProperties": false,
@@ -11344,6 +11745,57 @@
         "description": "Поля, которые записаны у детектора и вернутся к умолчанию: имя поля — null. Команда ничего не меняет: интерфейс применяет значения правкой PATCH /units/{uid}, null снимает значение (нет поля — умолчание детектора). Вид, сервер, поток, включение, метки, тревожные виды и чувствительность не сбрасываются"
        }
       }
+     }
+    },
+    {
+     "id": "disable",
+     "label": {
+      "key": "action.det.disable",
+      "text": "Выключить детектор",
+      "lang": "ru"
+     },
+     "execution": "instant",
+     "ruleAction": true,
+     "ruleOnly": true,
+     "description": "Пункт D11 (профиль vms.detector/1 1.11): выключить детектор. Нет minutes или 0 — без срока",
+     "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "minutes": {
+        "type": "integer",
+        "minimum": 0,
+        "x-label": {
+         "key": "field.det.disable.minutes",
+         "text": "Минут",
+         "lang": "ru"
+        },
+        "description": "На сколько минут выключить. Нет поля или 0 — без срока"
+       }
+      }
+     },
+     "right": {
+      "level": "edit"
+     }
+    },
+    {
+     "id": "enable",
+     "label": {
+      "key": "action.det.enable",
+      "text": "Включить детектор",
+      "lang": "ru"
+     },
+     "execution": "instant",
+     "ruleAction": true,
+     "ruleOnly": true,
+     "description": "Пункт D11 (профиль vms.detector/1 1.11): включить выключенный детектор",
+     "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+     },
+     "right": {
+      "level": "edit"
      }
     }
    ]
@@ -13161,7 +13613,7 @@
     "text": "Камера",
     "lang": "ru"
    },
-   "version": "1.9",
+   "version": "1.10",
    "uses": [
     {
      "id": "vms.archive/1",
@@ -13273,7 +13725,7 @@
     "text": "Детектор",
     "lang": "ru"
    },
-   "version": "1.10",
+   "version": "1.11",
    "uses": [
     {
      "id": "vms.camera/1",
@@ -13451,7 +13903,13 @@
     "text": "PTZ",
     "lang": "ru"
    },
-   "version": "1.3",
+   "version": "1.4",
+   "uses": [
+    {
+     "id": "vms.camera/1",
+     "version": "1.0"
+    }
+   ],
    "properties": [
     "ptz",
     "presets",
@@ -13463,7 +13921,8 @@
     "ptzAddress",
     "tours",
     "tourMax",
-    "tourStepsMax"
+    "tourStepsMax",
+    "tagTrack"
    ],
    "apis": [
     "ptz",
@@ -13599,7 +14058,7 @@
     "text": "Разговор",
     "lang": "ru"
    },
-   "version": "1.2",
+   "version": "1.3",
    "properties": [
     "channel",
     "enabled",
@@ -16468,7 +16927,61 @@
       "onManual": "pause",
       "resumeSec": 15
      }
-    ]
+    ],
+    "tagTrack": {
+     "mode": "manual",
+     "objectTimeSec": 10,
+     "overviews": [
+      {
+       "uid": "30000038-0000-4000-8000-000000000000",
+       "points": [
+        {
+         "x": 0.15,
+         "y": 0.2,
+         "pan": -0.8,
+         "tilt": -0.1,
+         "zoom": 0.1
+        },
+        {
+         "x": 0.5,
+         "y": 0.15,
+         "pan": -0.3,
+         "tilt": -0.05,
+         "zoom": 0.2
+        },
+        {
+         "x": 0.85,
+         "y": 0.2,
+         "pan": 0.2,
+         "tilt": -0.1,
+         "zoom": 0.1
+        },
+        {
+         "x": 0.2,
+         "y": 0.7,
+         "pan": -0.7,
+         "tilt": 0.3,
+         "zoom": 0.3
+        },
+        {
+         "x": 0.55,
+         "y": 0.8,
+         "pan": -0.1,
+         "tilt": 0.4,
+         "zoom": 0.4
+        },
+        {
+         "x": 0.9,
+         "y": 0.65,
+         "pan": 0.5,
+         "tilt": 0.25,
+         "zoom": 0.3
+        }
+       ],
+       "checkedAt": "2026-11-20T09:30:00Z"
+      }
+     ]
+    }
    },
    "status": {
     "link": "online",
@@ -33660,7 +34173,441 @@
     "folder": "folders",
     "server": "servers"
    }
-  }
+  },
+  "templateVars": [
+   {
+    "name": "камера",
+    "label": {
+     "key": "templateVar.камера",
+     "text": "Имя камеры события",
+     "lang": "ru"
+    }
+   },
+   {
+    "name": "устройство",
+    "label": {
+     "key": "templateVar.устройство",
+     "text": "Идентификатор объекта события",
+     "lang": "ru"
+    }
+   },
+   {
+    "name": "событие",
+    "label": {
+     "key": "templateVar.событие",
+     "text": "Код события",
+     "lang": "ru"
+    }
+   },
+   {
+    "name": "время",
+    "label": {
+     "key": "templateVar.время",
+     "text": "Время запуска правила",
+     "lang": "ru"
+    }
+   },
+   {
+    "name": "правило",
+    "label": {
+     "key": "templateVar.правило",
+     "text": "Название правила",
+     "lang": "ru"
+    }
+   },
+   {
+    "name": "cameraNode",
+    "label": {
+     "key": "templateVar.cameraNode",
+     "text": "Сервер камеры события",
+     "lang": "ru"
+    },
+    "kinds": [
+     "camera"
+    ],
+    "source": "axxonone"
+   },
+   {
+    "name": "eventNode",
+    "label": {
+     "key": "templateVar.eventNode",
+     "text": "Сервер источника события, если у источника нет камеры",
+     "lang": "ru"
+    },
+    "kinds": [
+     "sensor",
+     "relay",
+     "server"
+    ],
+    "source": "axxonone"
+   },
+   {
+    "name": "cameraName",
+    "label": {
+     "key": "templateVar.cameraName",
+     "text": "Имя и короткое имя камеры",
+     "lang": "ru"
+    },
+    "kinds": [
+     "camera"
+    ],
+    "source": "axxonone"
+   },
+   {
+    "name": "cameraLabel",
+    "label": {
+     "key": "templateVar.cameraLabel",
+     "text": "Имя камеры без короткого имени",
+     "lang": "ru"
+    },
+    "kinds": [
+     "camera"
+    ],
+    "source": "axxonone"
+   },
+   {
+    "name": "cameraIpAddress",
+    "label": {
+     "key": "templateVar.cameraIpAddress",
+     "text": "IP-адрес камеры",
+     "lang": "ru"
+    },
+    "kinds": [
+     "camera"
+    ],
+    "source": "axxonone"
+   },
+   {
+    "name": "cameraId",
+    "label": {
+     "key": "templateVar.cameraId",
+     "text": "Идентификатор камеры",
+     "lang": "ru"
+    },
+    "kinds": [
+     "camera"
+    ],
+    "source": "axxonone"
+   },
+   {
+    "name": "cameraRef",
+    "label": {
+     "key": "templateVar.cameraRef",
+     "text": "Идентификатор VIDEOSOURCEID камеры",
+     "lang": "ru"
+    },
+    "kinds": [
+     "camera"
+    ],
+    "source": "axxonone"
+   },
+   {
+    "name": "dateTime",
+    "label": {
+     "key": "templateVar.dateTime",
+     "text": "Время запуска правила, ISO, UTC",
+     "lang": "ru"
+    },
+    "format": true,
+    "source": "axxonone"
+   },
+   {
+    "name": "serverDateTime",
+    "label": {
+     "key": "templateVar.serverDateTime",
+     "text": "Время запуска правила, ISO, пояс сервера",
+     "lang": "ru"
+    },
+    "format": true,
+    "source": "axxonone"
+   },
+   {
+    "name": "plate",
+    "label": {
+     "key": "templateVar.plate",
+     "text": "Распознанный номер автомобиля",
+     "lang": "ru"
+    },
+    "events": [
+     "plate.list",
+     "plate.recognized"
+    ],
+    "source": "axxonone"
+   },
+   {
+    "name": "plateDirection",
+    "label": {
+     "key": "templateVar.plateDirection",
+     "text": "Направление движения автомобиля: 1 — сверху вниз, 2 — снизу вверх",
+     "lang": "ru"
+    },
+    "events": [
+     "plate.list",
+     "plate.recognized"
+    ],
+    "source": "axxonone"
+   },
+   {
+    "name": "name",
+    "label": {
+     "key": "templateVar.name",
+     "text": "Имя распознанного человека из списка лиц",
+     "lang": "ru"
+    },
+    "events": [
+     "face.list",
+     "face.detected",
+     "face.mask"
+    ],
+    "source": "axxonone"
+   },
+   {
+    "name": "list",
+    "label": {
+     "key": "templateVar.list",
+     "text": "Название списка лиц или номеров",
+     "lang": "ru"
+    },
+    "events": [
+     "face.list",
+     "face.detected",
+     "face.mask",
+     "plate.list",
+     "plate.recognized"
+    ],
+    "source": "axxonone"
+   },
+   {
+    "name": "age",
+    "label": {
+     "key": "templateVar.age",
+     "text": "Возраст распознанного человека",
+     "lang": "ru"
+    },
+    "events": [
+     "face.list",
+     "face.detected",
+     "face.mask"
+    ],
+    "source": "axxonone"
+   },
+   {
+    "name": "gender",
+    "label": {
+     "key": "templateVar.gender",
+     "text": "Пол распознанного человека",
+     "lang": "ru"
+    },
+    "events": [
+     "face.list",
+     "face.detected",
+     "face.mask"
+    ],
+    "source": "axxonone"
+   },
+   {
+    "name": "appearedTime",
+    "label": {
+     "key": "templateVar.appearedTime",
+     "text": "Время обнаружения объекта, UTC",
+     "lang": "ru"
+    },
+    "events": [
+     "face.list",
+     "face.detected",
+     "face.mask",
+     "plate.list",
+     "plate.recognized",
+     "motion",
+     "linecross",
+     "abandoned",
+     "disappeared",
+     "crowd"
+    ],
+    "format": true,
+    "source": "axxonone"
+   },
+   {
+    "name": "serverAppearedTime",
+    "label": {
+     "key": "templateVar.serverAppearedTime",
+     "text": "Время обнаружения объекта, пояс сервера",
+     "lang": "ru"
+    },
+    "events": [
+     "face.list",
+     "face.detected",
+     "face.mask",
+     "plate.list",
+     "plate.recognized",
+     "motion",
+     "linecross",
+     "abandoned",
+     "disappeared",
+     "crowd"
+    ],
+    "format": true,
+    "source": "axxonone"
+   },
+   {
+    "name": "rectangles",
+    "label": {
+     "key": "templateVar.rectangles",
+     "text": "Координаты и размер объекта, который вызвал событие детектора",
+     "lang": "ru"
+    },
+    "events": [
+     "motion",
+     "linecross",
+     "abandoned",
+     "disappeared",
+     "crowd",
+     "lpr",
+     "face.detected"
+    ],
+    "source": "axxonone"
+   },
+   {
+    "name": "comment",
+    "label": {
+     "key": "templateVar.comment",
+     "text": "Комментарий пользователя",
+     "lang": "ru"
+    },
+    "events": [
+     "alarm.closed",
+     "alarm.confirmed",
+     "alarm.suspicious",
+     "alarm.false"
+    ],
+    "source": "axxonone"
+   },
+   {
+    "name": "startTime",
+    "label": {
+     "key": "templateVar.startTime",
+     "text": "Начало интервала экспорта",
+     "lang": "ru"
+    },
+    "kinds": [
+     "camera"
+    ],
+    "format": true,
+    "source": "axxonone"
+   },
+   {
+    "name": "finishTime",
+    "label": {
+     "key": "templateVar.finishTime",
+     "text": "Конец интервала экспорта",
+     "lang": "ru"
+    },
+    "kinds": [
+     "camera"
+    ],
+    "format": true,
+    "source": "axxonone"
+   },
+   {
+    "name": "startEvent",
+    "label": {
+     "key": "templateVar.startEvent",
+     "text": "Событие, с которого начался экспорт",
+     "lang": "ru"
+    },
+    "kinds": [
+     "camera"
+    ],
+    "source": "axxonone"
+   },
+   {
+    "name": "finishEvent",
+    "label": {
+     "key": "templateVar.finishEvent",
+     "text": "Событие, которое остановило экспорт",
+     "lang": "ru"
+    },
+    "kinds": [
+     "camera"
+    ],
+    "source": "axxonone"
+   },
+   {
+    "name": "cpuUsage",
+    "label": {
+     "key": "templateVar.cpuUsage",
+     "text": "Загрузка процессора сервера",
+     "lang": "ru"
+    },
+    "events": [
+     "load.high"
+    ],
+    "kinds": [
+     "server"
+    ],
+    "source": "axxonone"
+   },
+   {
+    "name": "netUsage",
+    "label": {
+     "key": "templateVar.netUsage",
+     "text": "Загрузка сети сервера",
+     "lang": "ru"
+    },
+    "events": [
+     "load.high"
+    ],
+    "kinds": [
+     "server"
+    ],
+    "source": "axxonone"
+   },
+   {
+    "name": "memoryUsage",
+    "label": {
+     "key": "templateVar.memoryUsage",
+     "text": "Загрузка памяти сервера",
+     "lang": "ru"
+    },
+    "events": [
+     "load.high"
+    ],
+    "kinds": [
+     "server"
+    ],
+    "source": "axxonone"
+   },
+   {
+    "name": "diskUsage",
+    "label": {
+     "key": "templateVar.diskUsage",
+     "text": "Загрузка диска",
+     "lang": "ru"
+    },
+    "events": [
+     "load.high"
+    ],
+    "kinds": [
+     "server"
+    ],
+    "source": "axxonone"
+   },
+   {
+    "name": "archiveUsage",
+    "label": {
+     "key": "templateVar.archiveUsage",
+     "text": "Заполнение архива",
+     "lang": "ru"
+    },
+    "events": [
+     "load.high"
+    ],
+    "kinds": [
+     "server"
+    ],
+    "source": "axxonone"
+   }
+  ]
  },
  "streamAccounts": [
   {

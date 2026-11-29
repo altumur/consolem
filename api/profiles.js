@@ -2263,10 +2263,37 @@
     return null;
   }
 
+  // Профиль 1.4 (пункт A10): tagTrack по записи целиком. Число точек (minItems, maxItems) и поля судит схема. Здесь: обзорная камера —
+  // существующий объект профиля vms.camera/1, не PTZ и не сама камера (field /properties/tagTrack/overviews/<i>/uid); точки не на
+  // одной линии — ни в кадре обзорной камеры (x, y), ни в положениях PTZ (pan, tilt): field …/points, params.reason collinear
+  const collinear = (pts) => {
+    let a = pts[0], b = pts[0], far = 0;
+    pts.forEach((p) => pts.forEach((q) => {
+      const dist = Math.hypot(p[0] - q[0], p[1] - q[1]);
+      if (dist > far) { far = dist; a = p; b = q; }
+    }));
+    return far < 1e-9 || pts.every((p) => Math.abs((b[0] - a[0]) * (a[1] - p[1]) - (a[0] - p[0]) * (b[1] - a[1])) / far < 1e-3);
+  };
+  function tagTrackProblem(set, self, whole, ctx) {
+    if (!whole || !("tagTrack" in set) || !whole.tagTrack || !Array.isArray(whole.tagTrack.overviews)) return null;
+    const bad = (i, at, text, reason, params) => ctx.problem(422, "VALIDATION_FAILED", text, { field: `/properties/tagTrack/overviews/${i}/${at}`, params: Object.assign({ reason }, params) });
+    const list = whole.tagTrack.overviews;
+    for (let i = 0; i < list.length; i++) {
+      const o = list[i], cam = ctx.units.get(o.uid);
+      if (o.uid === self.uid) return bad(i, "uid", "Обзорная камера — не сама камера", "self", { uid: o.uid });
+      if (!cam || !ctx.kinds.profileOf(cam.kind, "vms.camera/1")) return bad(i, "uid", `Обзорной камеры ${o.uid} нет`, "unknown", { uid: o.uid });
+      if ((cam.properties || {}).ptz) return bad(i, "uid", `«${cam.name}» — PTZ-камера: обзорной она быть не может`, "ptz", { uid: o.uid });
+      const pts = o.points || [];
+      if (collinear(pts.map((p) => [p.x, p.y]))) return bad(i, "points", "Точки в кадре обзорной камеры лежат на одной линии", "collinear", { space: "frame" });
+      if (collinear(pts.map((p) => [p.pan, p.tilt]))) return bad(i, "points", "Положения PTZ лежат на одной линии", "collinear", { space: "ptz" });
+    }
+    return null;
+  }
+
   const ptz = {
     problem: ptzProblem,
     beforeSet(u, patch, whole, ctx) {
-      return toursProblem(flat(patch), whole, ctx);
+      return toursProblem(flat(patch), whole, ctx) || tagTrackProblem(flat(patch), u, whole, ctx);
     },
     // PUT presets/{n}: Problem | {same} — записи менять не надо | {presets} — новый состав (применяет сервер)
     put(rec, n, body, ctx) {
@@ -3106,6 +3133,8 @@
     { source: "client", action: "layout", fields: ["layoutId", "roleId"] },
     { source: "client", action: "sound", fields: ["file", "roleId"] },
     { source: "client", action: "voice", fields: ["roleId"] },
+    { source: "client", action: "sound.stop", fields: ["roleId"] },
+    { source: "client", action: "voice.stop", fields: ["roleId"] },
     { source: "client", action: "view", fields: ["view", "roleId"] },
     { source: "client", action: "program", fields: ["path", "roleId"] },
   ];

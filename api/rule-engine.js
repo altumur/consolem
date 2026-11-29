@@ -519,7 +519,13 @@
       walk(r.steps, []);
       return out;
     }
-    const tplUnknown = (s) => [...String(s || "").matchAll(/\{([^{}]+)\}/g)].map((m) => m[1]).filter((k) => !TPL_VARS.includes(k));
+    // Переменные шаблона — каталог системы reference.templateVars (с 0.45.0, пункт DX1); нет каталога — пять переменных движка.
+    // У даты формат в имени: {dateTime@%Y-%m-%d@} — имя до «@»
+    const tplKnown = () => new Set(TPL_VARS.concat((((world.reference() || {}).templateVars) || []).map((v) => v.name)));
+    const tplUnknown = (s) => {
+      const known = tplKnown();
+      return [...String(s || "").matchAll(/\{([^{}]+)\}/g)].map((m) => m[1]).filter((k) => !known.has(k.split("@")[0]));
+    };
     // Действие на объекте сверяется с описанием его вида: у объекта цели — его вид, иначе — первый вид, где действие есть
     function descOf(a) {
       const one = single(a.target);
@@ -583,6 +589,11 @@
         // что наступит раньше: таймер или событие конца (endEvents, без них — конец триггера). Таймеру нужны minutes
         if (a.action === "record" && !["event", "endEvent"].includes(p.duration) && !(p.minutes > 0)) return msg("action.field", { action: a.action, field: "minutes" });
         if (a.action === "record" && p.duration === "endEvent" && !(p.endEvents || []).length) return msg("action.field", { action: a.action, field: "endEvents" });
+        // Экспорт (пункт D10): until schedule — нужно существующее расписание scheduleId, endEvent — события конца endEvents, как у записи.
+        // Звук на устройстве (пункты D14, DX2): until time — нужны seconds, endEvent — endEvents. Без until — как раньше
+        if (unit && a.action === "export" && p.until === "schedule" && !schById(p.scheduleId)) return msg("action.field", { action: a.action, field: "scheduleId" });
+        if (unit && ["export", "play"].includes(a.action) && p.until === "endEvent" && !(p.endEvents || []).length) return msg("action.field", { action: a.action, field: "endEvents" });
+        if (unit && a.action === "play" && p.until === "time" && !(p.seconds > 0)) return msg("action.field", { action: a.action, field: "seconds" });
         if (a.action === "scan" && (p.beforeSec ?? 60) === 0 && (p.afterSec ?? 60) === 0) return msg("action.scanWindow");
         if (unit) {
           const why = paramIssue(a, d);
@@ -593,7 +604,7 @@
         }
         if (unit && isGroup(a.target) && !broken(a.target) && !nodes(a.target, kinds).length) return msg("action.areaEmpty", { action: a.action });
         if (unit && a.target.fromEvent && !srcOk(r, kinds)) return msg("action.noEventDevice", { action: a.action });
-        if (!unit && (sysAction(a) || {}).via && !notifier(sysAction(a).via)) return msg("action.noNotifier", { action: a.action });
+        if (!unit && (sysAction(a) || {}).via && !notifier(sysAction(a).via, a.notifier)) return msg("action.noNotifier", { action: a.action });
         if (a.action === "record" && p.duration === "event" && !hasEnds(r)) return msg("action.recordNoEnd");
         if (a.action === "runrule") {
           if (a.ruleId === r.id) return msg("chain.self");
@@ -644,8 +655,12 @@
       if (c.stop === "reset" && !hasEnds(r)) return msg("escalate.resetNoEnd");
       return null;
     }
-    // Исполнитель уведомлений: первый объект вида via
-    const notifier = (via) => recOf(store().byKind(via || "email")[0]);
+    // Исполнитель уведомлений: первый объект вида via; с 0.45.0 (пункт D17) шаг может назвать его сам (a.notifier) — объект этого вида
+    const notifier = (via, id) => {
+      if (!id) return recOf(store().byKind(via || "email")[0]);
+      const u = store().get(id);
+      return u && u.kind === (via || "email") ? recOf(u) : null;
+    };
 
     /* ===== Каталог: что объявила система ===== */
 
@@ -786,7 +801,7 @@
       const any = r.whenLogic === "any" && r.triggers.length > 1;
       const fits = (tk, e) => e.source === tk.source && e.event === tk.event && covers(tk.target, e.deviceId, trigKinds(tk)) &&
         // Поля нет в событии — не совпало (RuleTrigger.match), как в запуске правил (server.js, fits)
-        Object.entries(tk.match || {}).every(([m, v]) => v === "" || v == null || (e.match || {})[m] === v);
+        Object.entries(tk.match || {}).every(([m, v]) => v === "" || v == null || (isRange(v) ? same(v, (e.match || {})[m]) : (e.match || {})[m] === v));
       // any: каждое событие примеряется ко всем событиям правила; подошло любое — проверка пройдена, прочие события не лишние
       if (any) {
         const done = [];
@@ -873,7 +888,7 @@
       return { label: msg("ctl.escalate", { roleIds: L.map((l) => l.roleId) }), note: msg("escalate.until", { stop: c.stop === "reset" ? "reset" : "ack" }), subs };
     }
     function stepDevices(a, src) {
-      if (!isUnitAction(a)) return (sysAction(a) || {}).via ? [notifier(sysAction(a).via)].filter(Boolean) : [];
+      if (!isUnitAction(a)) return (sysAction(a) || {}).via ? [notifier(sysAction(a).via, a.notifier)].filter(Boolean) : [];
       const ok = actKinds(a);
       if (a.target && a.target.fromEvent) return (src || []).map(devById).filter((n) => n && ok.includes(n.type));
       if (isGroup(a.target)) return nodes(a.target, ok);
@@ -905,7 +920,7 @@
           return;
         }
         if (o.only && !o.only.has(key)) return;
-        const unit = isUnitAction(a), via = unit ? null : (sysAction(a) || {}).via, devs = stepDevices(a, o.src), keep = a.action === "disable", p = paramsOf(a);
+        const unit = isUnitAction(a), via = unit ? null : (sysAction(a) || {}).via, devs = stepDevices(a, o.src), keep = a.action === "disable" || a.action === "enable", p = paramsOf(a);
         let note = null;
         if (a.action === "record" && p.duration === "event" && o.via === "event") {
           const ev = r.triggers.find(ends);
@@ -989,6 +1004,10 @@
       const v = { камера: n ? n.name : "", устройство: n ? n.id : "", событие: ev ? ev.event : "", время: stamp(wall(Date.parse(f.at))), правило: r.name };
       return String(text || "").replace(/\{([^{}]+)\}/g, (m, k) => (k in v ? v[k] : m));
     }
+    // Уточнение события match (RuleTrigger.match): значение — равенство по типу или диапазон {min, max} (с 0.45.0, пункт D4):
+    // граница включена, любая необязательна; диапазон сравнивают только с числом
+    const isRange = (v) => !!v && typeof v === "object" && !Array.isArray(v) && ("min" in v || "max" in v) && Object.keys(v).every((k) => k === "min" || k === "max");
+    const same = (want, have) => (isRange(want) ? typeof have === "number" && (want.min == null || have >= want.min) && (want.max == null || have <= want.max) : JSON.stringify(have) === JSON.stringify(want));
     // Событие подходит правилу: код события и объект
     const hears = (t, event, id) => t.source === "unit" && t.event === event && covers(t.target, id, trigKinds(t));
 
@@ -996,7 +1015,7 @@
     const retryable = (s) => s.state === "fail" && !s.control && s.action && s.action.action !== "runrule";
     function retry(r, f, at) {
       const steps = f.steps.filter(retryable).map((s) => {
-        const n = s.deviceId ? devById(s.deviceId) : null, keep = s.action.action === "disable", via = isUnitAction(s.action) ? null : (sysAction(s.action) || {}).via;
+        const n = s.deviceId ? devById(s.deviceId) : null, keep = s.action.action === "disable" || s.action.action === "enable", via = isUnitAction(s.action) ? null : (sysAction(s.action) || {}).via;
         const why = n ? devDown(n, keep, undefined, undefined, !!via) : !isUnitAction(s.action) && !s.deviceId && !(s.reason && /^target\./.test(s.reason.code)) ? null
           : s.reason && /^target\.(gone|areaGone)$/.test(s.reason.code) ? s.reason : msg("target.deviceGone");
         return Object.assign({}, s, { state: why ? "fail" : "ok", reason: why, depth: 0 });
@@ -1033,7 +1052,7 @@
       return unchecked.length ? { state: "unchecked", reason: [...new Set(unchecked)].join("; ") } : { state: "watching", reason: "" };
     }
 
-    return { fire, retry, retryable, outcome, fillText, hears, issue, undeclared, status, forbidden, domainsOf, crossDomain, eventChecks, rightOf, roleAllows: (id, uid, right) => { const n = devById(uid); return !!n && roleAllows(id, n, right); }, schActive: (id, ms) => schActive(id, wall(ms)), modeNow, modeNext, modeById, modeOffs, stamp: (ms) => stamp(wall(ms)), clock: (ms) => clock(wall(ms)), wall, fromWall };
+    return { fire, retry, retryable, outcome, fillText, hears, isRange, same, issue, undeclared, status, forbidden, domainsOf, crossDomain, eventChecks, rightOf, roleAllows: (id, uid, right) => { const n = devById(uid); return !!n && roleAllows(id, n, right); }, schActive: (id, ms) => schActive(id, wall(ms)), modeNow, modeNext, modeById, modeOffs, stamp: (ms) => stamp(wall(ms)), clock: (ms) => clock(wall(ms)), wall, fromWall };
   }
 
   // world поверх данных в виде набора (api/fixtures/demo.json): db() отдаёт их текущее состояние. Склад объектов

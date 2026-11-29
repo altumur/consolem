@@ -671,5 +671,21 @@
     }
   }, { needs: ["listLicenses", "getUnit", "kind:det"] });
 
+  // Пункт A10 (профиль vms.ptz/1 1.4): строка лицензии Tag&Track Pro — занимают PTZ-камеры со включённым слежением
+  test("Лицензия Tag&Track Pro (A10): строка tagTrackPro с подписью; с domainId владельцы — PTZ-камеры со слежением в домене", async () => {
+    const env = await makeEnv();
+    const row = (await env.list("/licenses")).find((l) => l.kind === "tagTrackPro");
+    if (!row) return "система не объявила лицензию tagTrackPro";
+    assert.ok(row.label && row.label.text && Number.isInteger(row.used), "подпись и счётчик");
+    for (const dom of (await units(env, "kind=domain")).map((u) => u.uid)) {
+      const l = (await env.list(`/licenses?domainId=${dom}`)).find((x) => x.kind === "tagTrackPro");
+      if (!l) continue;
+      for (const uid of l.owners) {
+        const u = await env.ok("GET", U(uid));
+        assert.ok(u.domainId === dom && u.properties.ptz && u.properties.tagTrack && u.properties.tagTrack.mode !== "off", "владелец — PTZ-камера домена со включённым слежением");
+      }
+    }
+  }, { needs: ["listLicenses", "getUnit", "kind:camera"], layer: "profile:vms.ptz/1", since: "1.4" });
+
   ApiTest.loaded("api-domains.js");
 })();

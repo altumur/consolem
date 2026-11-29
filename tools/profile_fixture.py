@@ -103,7 +103,7 @@ FEATURES += ["journalAudit"]
 # Команды видов (UnitKind.actions, ruleOnly), которых в профиле нет; действия системы (reference.ruleActions) — ACTIONS_OFF: к ним
 # добавлены ntf.push и client.*, которых у профиля нет, но команды видов с теми же кодами (program сервера) остаются
 KIND_ACTIONS_OFF = ["alarmclose", "layout", "wall", "email", "tg", "http"]
-ACTIONS_OFF = KIND_ACTIONS_OFF + ["push", "sound", "voice", "view", "program"]
+ACTIONS_OFF = KIND_ACTIONS_OFF + ["push", "sound", "voice", "view", "program", "sound.stop", "voice.stop"]
 # Правило, сохранённое раньше и теперь вне каталога: остаётся выключенным, форма его показывает
 OUT_OF_CATALOG = "Вход на видеостене по движению"
 

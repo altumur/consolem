@@ -676,5 +676,20 @@
     assert.status(bad, 422, "VALIDATION_FAILED", "fps меньше 1");
   }, { needs: ["patchUnit", "getUnit", "prop:export.zipPassword"] });
 
+  // Пункт D21: учётные данные SMTP у оповещателя (вид email)
+  test("Email-оповещатель (D21): логин, путь к SSL-сертификату хранятся; пароль SMTP — только на запись, в ответе признак secrets.password", async () => {
+    const env = await makeEnv();
+    const mail = (FX.units || []).find((u) => u.kind === "email");
+    const cur = await env.ok("GET", U(mail.uid));
+    const res = await env.ok("PATCH", U(mail.uid), { properties: { mode: "smtp", ssl: true, login: "robot@object.local", certificatePath: "C:\\certs\\smtp.pem", password: "smtp-secret" } }, at(cur.version));
+    assert.eq([res.properties.login, res.properties.certificatePath, res.properties.ssl], ["robot@object.local", "C:\\certs\\smtp.pem", true], "логин и сертификат хранятся");
+    assert.eq(["password" in res.properties, (res.secrets || {}).password], [false, true], "пароль — только признак");
+    assert.ok(!JSON.stringify(res).includes("smtp-secret"), "значения пароля в ответе нет");
+    const read = await env.ok("GET", U(mail.uid));
+    assert.eq([(read.secrets || {}).password, "password" in read.properties], [true, false], "и при чтении");
+    const cleared = await env.ok("PATCH", U(mail.uid), { properties: { password: null } }, at(read.version));
+    assert.ok(!(cleared.secrets || {}).password, "пароль снят");
+  }, { needs: ["patchUnit", "getUnit", "prop:email.certificatePath"] });
+
   ApiTest.loaded("api-hardware.js");
 })();

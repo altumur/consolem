@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Конфигуратор — API",
-    "version": "0.44.0",
+    "version": "0.45.0",
     "description": "Контракт конфигуратора: всё, что интерфейс читает и меняет. Источник истины: встроенный сервер прототипа (api/server.js) и бэкенд отвечают по нему. Договорённости — api/README.md: версии записей (ETag / If-Match, 428, 412), ошибки application/problem+json с машинным code, групповые операции с частичным успехом и idempotencyKey, поток событий SSE. Система может поддерживать не весь контракт: что она умеет — GET /reference → capabilities; остальные операции отвечают 404 NO_ROUTE, неподдержанные виды устройств и настройки — 422 NOT_SUPPORTED. Операции с тегом test-support есть только на тестовом стенде. Форма работает с одним адресом входа, другой — только если этот недоступен. Список операций, откат и память idempotencyKey у каждого адреса свои: после 5xx и смены адреса запись сперва перечитывается. Версия одной записи на разных адресах может отличаться: 412 и перечитывание. У изменений чужого кластера at — время, когда их увидели.",
     "license": {
       "name": "Внутренний документ",
@@ -8531,7 +8531,7 @@
               }
             },
             "additionalProperties": true,
-            "description": "Уточнение события: объект «поле события → значение», поля — EventDescriptor.params; ключи не только перечисленные: {\"pass\": 3}. Сравнение строгое, по типу значения: \"1\" не равно 1. Поля нет в событии — не совпало"
+            "description": "Уточнение события: объект «поле события → значение», поля — EventDescriptor.params; ключи не только перечисленные: {\"pass\": 3}. Сравнение строгое, по типу значения: \"1\" не равно 1. Поля нет в событии — не совпало. С 0.45.0 значение числового поля — число (равенство) или диапазон {min, max}: граница включена, любая из границ необязательна, min не больше max, пустой объект {} диапазоном не считается. Диапазон сравнивается только с числом в поле события: поле события не объявлено числом (integer, number) в EventDescriptor.params события, границы не числа или min больше max — 422 VALIDATION_FAILED, field: match.<поле>, params.reason: range. Поле события не число, а диапазон — не совпало"
           }
         },
         "additionalProperties": false,
@@ -8617,7 +8617,7 @@
               },
               "text": {
                 "type": "string",
-                "description": "tg: шаблон: {камера}, {устройство}, {событие}, {время}, {правило}"
+                "description": "tg: шаблон. Имена подстановок — {имя} в тексте, каталог — Reference.templateVars: {камера}, {устройство}, {событие}, {время}, {правило} и переменные Axxon One ({cameraName}, {age}, {cpuUsage}…). Имени нет в каталоге — у включённого правила 422 RULE_INVALID, action.unknownVar. Каталога нет (система его не объявила) — действуют пять переменных {камера}, {устройство}, {событие}, {время}, {правило}"
               },
               "layoutId": {
                 "type": "string",
@@ -8697,13 +8697,78 @@
                   "archive",
                   "mark",
                   "slideshow",
-                  "restore"
+                  "restore",
+                  "stopSlideshow",
+                  "search"
                 ],
-                "description": "client.view: что сделать с экраном оператора — выбрать камеру, показать карту, открыть архив, пометить камеру, начать слайд-шоу, вернуть раскладку"
+                "description": "client.view: что сделать с экраном оператора — выбрать камеру, показать карту, открыть архив, пометить камеру, начать слайд-шоу, вернуть раскладку; с 0.45.0 ещё stopSlideshow — остановить слайд-шоу, search — показать результаты поиска. Поля map: mapId, monitorNo, lat, lon, zoom"
               },
               "path": {
                 "type": "string",
                 "description": "client.program: путь к программе на компьютере оператора"
+              },
+              "mapId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "С 0.45.0. client.view, view map: карта, которую показать. Нет поля — карту выбирает оператор"
+              },
+              "monitorNo": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "С 0.45.0. client.view: номер монитора рабочего места оператора. Нет поля — монитор оператора по умолчанию"
+              },
+              "lat": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90,
+                "description": "С 0.45.0. client.view, view map: широта центра геокарты. Только вместе с lon"
+              },
+              "lon": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180,
+                "description": "С 0.45.0. client.view, view map: долгота центра геокарты. Только вместе с lat"
+              },
+              "zoom": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 24,
+                "description": "С 0.45.0. client.view, view map: масштаб геокарты"
+              },
+              "notifier": {
+                "type": "string",
+                "format": "uuid",
+                "description": "С 0.45.0. email: объект вида email (оповещатель), через который уходит письмо. Нет поля — первый объект вида email. Объекта нет или он другого вида — у включённого правила 422 RULE_INVALID, action.noNotifier"
+              },
+              "exportAgent": {
+                "type": "string",
+                "format": "uuid",
+                "description": "С 0.45.0. email: объект вида export (агент экспорта), который готовит вложение. Нет поля — вложение готовит сервер"
+              },
+              "attachCameraId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "С 0.45.0. email: камера вложения. Нет поля — камера события"
+              },
+              "attachArchive": {
+                "type": "string",
+                "description": "С 0.45.0. email: архив, из которого берётся видео вложения. Нет поля — архив камеры по умолчанию"
+              },
+              "videoSec": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 3600,
+                "description": "С 0.45.0. email, attach video: длина видео вложения, с"
+              },
+              "videoOffsetSec": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3600,
+                "description": "С 0.45.0. email, attach video: на сколько секунд назад от события сдвинуто начало видео"
+              },
+              "oneLetter": {
+                "type": "boolean",
+                "description": "С 0.45.0. email: всё в одном письме — вложения всех камер и событий запуска идут одним письмом. Нет поля — false"
               }
             }
           }
@@ -10694,6 +10759,50 @@
                 "depth": {
                   "type": "boolean",
                   "description": "Шагу с этой проверкой нужна глубина RuleCheck.depthSec (1…86400; у включённого правила без неё — 422 RULE_INVALID, control.depth). Нет поля — глубины у проверки нет"
+                }
+              }
+            }
+          },
+          "templateVars": {
+            "type": "array",
+            "description": "С 0.45.0. Каталог переменных шаблона — подстановок {имя} в текстах действий: RuleAction.text, subject, body, url, text вопроса и поля x-template у команд видов. Имя вне каталога у включённого правила — 422 RULE_INVALID, action.unknownVar. Нет поля — система объявила пять переменных: камера, устройство, событие, время, правило. Список открыт: незнакомую переменную клиент показывает именем",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "label"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Имя в фигурных скобках: камера → {камера}"
+                },
+                "label": {
+                  "$ref": "#/components/schemas/Text",
+                  "description": "Подпись: что подставляется"
+                },
+                "events": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Коды событий (UnitKind.events), у которых переменная есть. Нет поля и нет kinds — у любого события"
+                },
+                "kinds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Виды объектов, у которых переменная есть (UnitKind.kind). Нет поля и нет events — у любого вида"
+                },
+                "format": {
+                  "type": "boolean",
+                  "description": "Переменную можно писать с форматом: {dateTime@%Y-%m-%d %H:%M:%S@}. Нет поля — false"
+                },
+                "source": {
+                  "type": "string",
+                  "description": "Откуда имя: axxonone — переменная Axxon One (lexiro, doc_id 292523). Нет поля — переменная этой системы"
                 }
               }
             }

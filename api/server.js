@@ -1664,9 +1664,29 @@
       if (!hit) walk(c.steps);
       return hit;
     }
+    // С 0.45.0 (пункт D4): значение match — число или диапазон {min, max}. Диапазон — только у поля, которое событие объявило числом
+    // (EventDescriptor.params, integer или number); границы — числа, min не больше max. Иначе 422 VALIDATION_FAILED, field match.<поле>
+    function rangeProblem(c) {
+      const numeric = (t, k) => kinds.list().some((kd) => (!(t.kinds || []).length || t.kinds.includes(kd.kind)) && (kd.events || []).some((e) => e.id === t.event &&
+        [].concat((((e.params || {}).properties || {})[k] || {}).type || []).some((x) => x === "integer" || x === "number")));
+      const check = (t) => {
+        for (const [k, v] of Object.entries((t && t.match) || {})) {
+          if (!engine.isRange(v)) continue;
+          const num = (x) => x == null || (typeof x === "number" && Number.isFinite(x));
+          if (!numeric(t, k) || !num(v.min) || !num(v.max) || (v.min != null && v.max != null && v.min > v.max))
+            return problem(422, "VALIDATION_FAILED", `Диапазон {min, max} у поля ${k}: нужно числовое поле события и min не больше max`, { field: `match.${k}`, params: { reason: "range", param: k } });
+        }
+        return null;
+      };
+      let hit = null;
+      (c.triggers || []).some((t) => (hit = check(t)));
+      const walk = (l) => (l || []).some((a) => (a.event && (hit = check(a.event))) || walk(a.yes) || walk(a.no));
+      if (!hit) walk(c.steps);
+      return hit;
+    }
     function ruleProblem(c) {
       if (!String(c.name || "").trim()) return problem(422, "NAME_REQUIRED", "Укажите название правила", { field: "name" });
-      const det = detectorProblem(c) || listProblem(c);
+      const det = detectorProblem(c) || listProblem(c) || rangeProblem(c);
       if (det) return det;
       if (c.runAsRoleId && !db.access.roles.some((x) => x.id === c.runAsRoleId)) return problem(422, "VALIDATION_FAILED", `Роли ${c.runAsRoleId} нет`, { field: "runAsRoleId" });
       const typed = stepTypeProblem(c);
@@ -1838,7 +1858,7 @@
       try {
         for (let n = 0; evQueue.length && n < EV_DRAIN_MAX; n++) {
           const { u, eventId, occurred, chain } = evQueue.shift();
-          const fits = (t) => Object.entries(t.match || {}).every(([k, v]) => k in occurred.match && JSON.stringify(occurred.match[k]) === JSON.stringify(v));
+          const fits = (t) => Object.entries(t.match || {}).every(([k, v]) => k in occurred.match && engine.same(v, occurred.match[k]));
           db.rules.filter((r) => !(chain && r.allowChain === false) && ruleHears(r, (t) => engine.hears(t, eventId, u.uid) && fits(t)))
             .forEach((r) => fireDo(ruleStart(r, { via: "event", events: [occurred], src: [u.uid] })));
         }
@@ -3064,6 +3084,8 @@
       lpr: detOf(["lpr"]),
       videoAnalytics: detOf(["linecross", "abandoned", "disappeared", "crowd"]),
       privacyMasking: detOf(["privacy"]),
+      // Профиль vms.ptz/1 1.4 (пункт A10): занимает PTZ-камера, у которой слежение включено
+      tagTrackPro: (u) => kinds.profileOf(u.kind, "vms.ptz/1") && !!(u.properties || {}).tagTrack && (u.properties.tagTrack.mode || "off") !== "off",
     };
     const OWNERS_MAX = 100;
     function licensesList(q) {
@@ -6063,7 +6085,7 @@
               send("journal.event", { entityId: u.uid, payload: clone(j) });
             }
             const ev = { source: "unit", event: eventId, match, deviceId: u.uid, at: iso(now()) };
-            const fits = (t) => Object.entries(t.match || {}).every(([k, v]) => k in match && JSON.stringify(match[k]) === JSON.stringify(v));
+            const fits = (t) => Object.entries(t.match || {}).every(([k, v]) => k in match && engine.same(v, match[k]));
             db.rules.filter((r) => ruleHears(r, (t) => engine.hears(t, eventId, u.uid) && fits(t)))
               .forEach((r) => fireDo(ruleStart(r, { via: "event", events: [ev], src: [u.uid] })));
             return { status: 200, body: { applied: true } };
