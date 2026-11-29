@@ -28,7 +28,8 @@
     "vms.domain.ptz/1",
     "vms.domain.time/1",
     "vms.domain.maps/1",
-    "vms.domain.export/1"
+    "vms.domain.export/1",
+    "vms.domain.video/1"
    ],
    "capabilities": [
     "create",
@@ -821,6 +822,38 @@
        }
       },
       "description": "Шаблон PDF выгрузки домена. Профиль vms.domain.export/1 1.0 (пункт B20)"
+     },
+     "privacyMask": {
+      "x-label": {
+       "key": "field.domain.privacyMask",
+       "text": "Маска приватности",
+       "lang": "ru"
+      },
+      "x-ui-group": {
+       "key": "group.domain.video",
+       "text": "Видео",
+       "lang": "ru"
+      },
+      "x-ui-order": 1,
+      "type": "string",
+      "enum": [
+       "mosaic",
+       "black"
+      ],
+      "default": "mosaic",
+      "x-enum-labels": {
+       "mosaic": {
+        "key": "enum.domain.privacyMask.mosaic",
+        "text": "Мозаика",
+        "lang": "ru"
+       },
+       "black": {
+        "key": "enum.domain.privacyMask.black",
+        "text": "Чёрная заливка",
+        "lang": "ru"
+       }
+      },
+      "description": "Вид маски приватности в видео домена. Перенесено из AccessPolicy.privacyMask (устарело в 0.47.0). Профиль vms.domain.video/1 1.0"
      }
     }
    }
@@ -25456,6 +25489,18 @@
    "version": "1.0",
    "properties": [
     "ntp"
+   ]
+  },
+  {
+   "id": "vms.domain.video/1",
+   "label": {
+    "key": "profile.vms.domain.video/1",
+    "text": "Опции домена: видео",
+    "lang": "ru"
+   },
+   "version": "1.0",
+   "properties": [
+    "privacyMask"
    ]
   },
   {

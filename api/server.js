@@ -34,11 +34,13 @@
   const MOMENT = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/;
 
   // Набор снят в capturedAt: каждая дата и каждый момент сдвигаются на «сейчас − capturedAt», даты — на
-  // целые сутки. Так «вошёл вчера» и «истекает через неделю» остаются правдой в любой день
+  // целые сутки. Так «вошёл вчера» и «истекает через неделю» остаются правдой в любой день. Момент года 9999 — «без срока»
+  // (AccessUser.lockedUntil): его не сдвигают
   function shiftTimes(node, ms) {
     const days = Math.round(ms / DAY);
     const walk = (v) => {
       if (typeof v === "string") {
+        if (MOMENT.test(v) && v.startsWith("9999-")) return v;
         if (MOMENT.test(v)) return new Date(Date.parse(v) + ms).toISOString().replace(/\.\d{3}Z$/, "Z");
         if (DATE.test(v)) return new Date(Date.parse(v + "T00:00:00Z") + days * DAY).toISOString().slice(0, 10);
         return v;
@@ -573,13 +575,23 @@
       nextReplication: (cam) => nextReplication(cam),
       // Коды событий видов, которые могут быть тревогой (как у alarms.domain в /settings): опции домена vms.domain.alarms/1
       eventCodes: () => eventCodes(),
-      // Загруженный файл (POST /files) того, кто делает запрос: {id, name, type, size, expired} или null; claim — сервер
+      // Загруженный файл (POST /files) того, кто делает запрос, или файл, который сервер уже забрал себе (его видит любой
+      // администратор: другой администратор шлёт тот же шаблон экспорта): {id, name, type, size, expired} или null; claim — сервер
       // забирает файл себе, срок больше не действует (шаблон экспорта домена, vms.domain.export/1)
       fileOf: (id) => {
         const x = files.get(id);
-        return x && x.owner === me ? { id: x.id, name: x.name, type: x.type, size: x.size, expired: !x.claimed && x.expiresAt <= now() } : null;
+        return x && (x.claimed || x.owner === me) ? { id: x.id, name: x.name, type: x.type, size: x.size, expired: !x.claimed && x.expiresAt <= now() } : null;
       },
       fileClaim: (id) => { const x = files.get(id); if (x) x.claimed = true; },
+      // Вид маски приватности (vms.domain.video/1): пока AccessPolicy.privacyMask работает (устарело в 0.47.0), значение одно
+      privacyMask: () => accessPolicy().privacyMask,
+      privacyMaskSet: (value) => {
+        const P = accessPolicy();
+        if (P.privacyMask === value) return;
+        P.privacyMask = value;
+        bump(P);
+        send("entity.changed", { kind: "accessPolicy", version: P.version });
+      },
     };
     // Хуки вида — по его профилям (implements), только те, что сервер знает. У устройств (таблица devices) первыми — общие
     // хуки устройства (DEVICE: система, папки, ссылки, сервер-исполнитель, удаление), затем — профилей
@@ -2539,8 +2551,9 @@
     const stepProps = (x) => ((x.req.patch || {}).properties) || {};
     const holds = (x, id) => x.targetId === id || (x.req.folders || []).includes(id) || ((x.req.patch || {}).folders || []).includes(id) || stepProps(x).archiveId === id || (stepProps(x).extraArchives || []).some((e) => e.archiveId === id);
     const held = (id) => pending((x) => holds(x, id));
-    // То же для шага, который выполняется сейчас: сам он ждёт в своей операции, но объект не держит
-    const heldBy = (self) => (id) => pending((x) => x !== self && holds(x, id));
+    // То же для шага, который выполняется сейчас: сам он ждёт в своей операции, но объект не держит. Шаг своей операции, который
+    // ждёт этого шага (postponed: том ждёт шага хранилища), — тоже
+    const heldBy = (self, op) => (id) => pending((x) => x !== self && !(x.postponed && op && op.items.includes(x)) && holds(x, id));
 
     function startOperation(requests, extra) {
       // Новая правка очищает повтор; откат и повтор сами стопку не трогают
@@ -2563,6 +2576,8 @@
       return op;
     }
 
+    // Следующий шаг: по порядку, а шаг, который ждёт другого шага (postponed), — когда остальные выполнены
+    const nextStep = (op) => op.items.find((x) => x.state === "wait" && !x.postponed) || op.items.find((x) => x.state === "wait") || null;
     // Шаг, который назад не вернуть (откат удаления, команды, секрета), — отказ NOT_SUPPORTED с причиной; остальное — шаг по uid
     function runItem(op, item) {
       if (item.req.undoable === false) return Object.assign(item, { state: "fail", code: "NOT_SUPPORTED" }, item.req.why ? { params: { reason: item.req.why } } : {});
@@ -2624,12 +2639,14 @@
       });
       ops.forEach((op) => {
         while (op.state === "running" && op.nextAt <= now()) {
-          const item = op.items.find((x) => x.state === "wait");
+          const item = nextStep(op);
           if (!item) {
             finish(op, fired);
             break;
           }
           runItem(op, item);
+          // Шаг ждёт другого шага этой операции (том — шага своего хранилища): без события и без срока
+          if (item.state === "wait") continue;
           const v = opView(op);
           send("operation.progress", { kind: "operation", entityId: op.id, payload: { item: v.items[item.index], done: v.done, total: v.total } });
           op.nextAt += stepMs(item.index + 1);
@@ -4223,7 +4240,7 @@
     // перенос, команды, сервер-исполнитель). Отказ — по строке, params.field — указатель. Внутри шага занятость «кроме этой
     // операции» видят и хуки (heldNow)
     function runUnitItem(op, item) {
-      heldNow = heldBy(item);
+      heldNow = heldBy(item, op);
       coreMode = true;
       // План объекта: правки этого и следующих шагов по тому же uid, слитые (камера сверяет запись целиком)
       const later = item.req.patch ? op.items.slice(op.items.indexOf(item)).filter((x) => x.req.uid === item.req.uid && x.req.patch && x.req.patch.properties) : [];
@@ -4254,7 +4271,7 @@
         const made = store.get(r.unitRemove);
         if (!made) return fail("NOT_FOUND");
         const sub = unitSubtree(made).map((x) => x.uid);
-        if (made.version !== r.expect || lockedProblem(sub, heldBy(item))) return fail("NOT_SUPPORTED");
+        if (made.version !== r.expect || lockedProblem(sub, heldBy(item, op))) return fail("NOT_SUPPORTED");
         // На созданное уже ссылаются (камера пишет в созданное хранилище): снять его — снять и чужую настройку
         if (sub.some((id) => store.byRef(id).some((x) => !sub.includes(x.uid)))) return fail("NOT_SUPPORTED");
         const rem = hookOf(made.kind, "remove");
@@ -4264,6 +4281,8 @@
         return ok();
       }
       const u = store.get(r.uid);
+      // Том, чей шаг ждал шага хранилища (postponed), ушёл вместе с хранилищем: шаг выполнен, назад его не вернуть
+      if (!u && item.postponed && r.delete) return Object.assign(ok(), { before: { deleted: true } });
       if (!u) return fail("NOT_FOUND");
       // Шаг createUnit меняет не цель, а создаёт под ней: судит вид создаваемого (хозяин строки может быть камерой)
       const kindBad = r.createUnit || (r.folders && membersOnly(u, { folders: r.folders })) ? [] : kindErrs(u.kind);
@@ -4323,13 +4342,19 @@
         // Параметры удаления (0.44.0) — в params шага, проверка — как у DELETE /units/{uid}
         const opt = deleteOptionsOf(u.kind, r.params, false, "/params/");
         if (opt.errs.length) return failErr(opt.errs[0]);
-        // Хранилище, которое удаляет другой шаг этой операции, — не «последний том» у его томов
-        deletingNow = new Set(op.items.filter((x) => x !== item && x.req.delete && (x.state === "wait" || x.state === "run")).map((x) => x.req.uid));
-        let errs;
-        try {
-          errs = unitDeleteErrs(u, opt.options);
-        } finally {
-          deletingNow = null;
+        const errs = unitDeleteErrs(u, opt.options);
+        // Хранилище, которое удаляет следующий шаг этой операции, — не «последний том» у его томов, но только если шаг его правда
+        // удалит: шаг тома ждёт (postponed) и выполняется после шагов без ожидания. Хранилище удалено (том ушёл с ним) — шаг тома
+        // выполнен; не удалено или шаг отменили — LAST_VOLUME
+        if (errs.length && errs[0].code === "LAST_VOLUME" && !item.postponed) {
+          deletingNow = new Set(op.items.filter((x) => x !== item && x.req.delete && x.state === "wait").map((x) => x.req.uid));
+          let later;
+          try {
+            later = unitDeleteErrs(u, opt.options);
+          } finally {
+            deletingNow = null;
+          }
+          if (!later.length) return Object.assign(item, { postponed: true });
         }
         if (errs.length) return failErr(errs[0]);
         const version = u.version;
@@ -4341,7 +4366,7 @@
           return ok(version);
         }
         // Потомок, над которым идёт другая операция (или другой шаг этой), — как у DELETE /units/{uid}: отказ BUSY
-        const locked = lockedProblem(unitSubtree(u).map((x) => x.uid), heldBy(item));
+        const locked = lockedProblem(unitSubtree(u).map((x) => x.uid), heldBy(item, op));
         if (locked) return fail("BUSY", locked.body.params);
         item.before = { restore: unitRemoveTree(u) };
         return ok(version);
@@ -5172,13 +5197,15 @@
           const done = [];
           const failed = [];
           const steps = [];
-          // Хранилище в этом же запросе — не «последний том» у его томов (0.44.0, LAST_VOLUME)
-          deletingNow = new Set(body.items.map((x) => x.id));
-          try {
-          body.items.forEach((x) => {
+          // Хранилище в этом же запросе — не «последний том» у его томов (0.44.0, LAST_VOLUME), но только если его правда удалили:
+          // такой том ждёт конца прохода. Хранилище удалено (том ушёл с ним) — том удалён; не удалено — LAST_VOLUME
+          const asked = new Set(body.items.map((x) => x.id));
+          const deferred = [];
+          const one = (x, last) => {
             // Объект склада — по uid, как DELETE /units/{uid}: вид со своим удалением (хук remove) — по хуку, в стопке шаг, который
             // назад не вернуть; остальные — каскадом ядра, откат возвращает их. Серверы и домены так не удаляют — NOT_FOUND
             const u = store.get(x.id);
+            if (!u && last) return done.push(x.id);
             if (u && (kinds.profileOf(u.kind, "vms.server/1") || isArea(u.kind))) return failed.push({ id: x.id, code: "NOT_FOUND" });
             if (u) {
               if (u.version !== x.version) return failed.push({ id: x.id, code: "VERSION_MISMATCH" });
@@ -5186,6 +5213,16 @@
               const opt = deleteOptionsOf(u.kind, x.options, false, "/options/");
               if (opt.errs.length) return failed.push({ id: x.id, code: "VALIDATION_FAILED" });
               const errs = unitDeleteErrs(u, opt.options);
+              if (!last && errs.length && errs[0].code === "LAST_VOLUME") {
+                deletingNow = asked;
+                let later;
+                try {
+                  later = unitDeleteErrs(u, opt.options);
+                } finally {
+                  deletingNow = null;
+                }
+                if (!later.length) return deferred.push(x);
+              }
               if (errs.length) return failed.push({ id: x.id, code: ["BUSY", "LAST_VOLUME"].includes(errs[0].code) ? errs[0].code : "NOT_SUPPORTED" });
               const rem = hookOf(u.kind, "remove");
               if (rem) {
@@ -5206,10 +5243,9 @@
             if (lockedProblem(touchedBy("rules", rule), held)) return failed.push({ id: x.id, code: "BUSY" });
             removeRule(rule);
             done.push(x.id);
-          });
-          } finally {
-            deletingNow = null;
-          }
+          };
+          body.items.forEach((x) => one(x, false));
+          deferred.forEach((x) => one(x, true));
           wasRemoved.clear();
           recordSingle(steps);
           return { status: 200, body: { done, failed } };
@@ -5245,6 +5281,13 @@
           Object.assign(s.values, clone(body.values));
           bump(s);
           send("entity.changed", { kind: "settings", version: s.version });
+          // Пока /settings устарел, но работает, срок пароля один: sec.pwdage — это AccessPolicy.pwdage (0.47.0)
+          const age = body.values["sec.pwdage"];
+          if (db.accessPolicy && Number.isInteger(age) && age >= 0 && db.accessPolicy.pwdage !== age) {
+            db.accessPolicy.pwdage = age;
+            bump(db.accessPolicy);
+            send("entity.changed", { kind: "accessPolicy", version: db.accessPolicy.version });
+          }
           return one(clone(s));
         },
       ],
@@ -5341,9 +5384,23 @@
           const loginWas = JSON.stringify([P.loginMinLength, P.loginMinDigits, P.loginNotRoleName]);
           Object.assign(P, clone(body));
           bump(P);
-          // Справочник показывает длину и сложность пароля из политики
-          if ("pwdMinLength" in body || "pwdComplexity" in body)
-            db.reference.access.passwordPolicy = { minLength: P.pwdMinLength, letter: P.pwdComplexity !== "none", digit: P.pwdComplexity !== "none", notLogin: P.pwdComplexity === "userAndPassword" };
+          // Справочник показывает длину и сложность пароля из политики: меняется только то, что есть в теле
+          const ref = db.reference.access.passwordPolicy || (db.reference.access.passwordPolicy = {});
+          if ("pwdMinLength" in body) ref.minLength = P.pwdMinLength;
+          if ("pwdComplexity" in body) Object.assign(ref, { letter: P.pwdComplexity !== "none", digit: P.pwdComplexity !== "none", notLogin: P.pwdComplexity === "userAndPassword" });
+          // Вид маски приватности один на политику и домены (vms.domain.video/1, 0.47.0): правка политики — во все домены
+          if ("privacyMask" in body)
+            [...store.all()].filter((u) => kinds.profileOf(u.kind, "vms.domain.video/1") && ((u.properties || {}).privacyMask || "mosaic") !== P.privacyMask).forEach((u) => {
+              (u.properties || (u.properties = {})).privacyMask = P.privacyMask;
+              unitChanged(u, false);
+            });
+          // Срок пароля один на политику и устаревший /settings (sec.pwdage): опции — новой версии (0.47.0)
+          const S = db.settings;
+          if ("pwdage" in body && S && S.values && S.values["sec.pwdage"] !== P.pwdage) {
+            S.values["sec.pwdage"] = P.pwdage;
+            bump(S);
+            send("entity.changed", { kind: "settings", version: S.version });
+          }
           // Признак loginInvalid у пользователей каталога зависит от требований к логину: снимок прав — новой версии
           if (JSON.stringify([P.loginMinLength, P.loginMinDigits, P.loginNotRoleName]) !== loginWas) {
             bump(db.access);
@@ -5362,7 +5419,12 @@
           if (!u) return notFound("Пользователь");
           if (!holdsAdmin(a, me) && !managesUsers(a, me)) return problem(403, "PERMISSION_DENIED", "Нет права менять права");
           if (holdsAdmin(a, u.id) && !holdsAdmin(a, me)) return problem(403, "PERMISSION_DENIED", "Менять администратора может только администратор");
-          if (u.lockedUntil) {
+          // Заблокирован — срок в будущем; момент в прошлом — не заблокирован: 200 без изменений. Блокировка без срока
+          // (lockMinutes 0, год 9999) — только администратору
+          const until = Date.parse(u.lockedUntil || "");
+          const locked = Number.isFinite(until) && until > now();
+          if (locked && new Date(until).getUTCFullYear() >= 9999 && !holdsAdmin(a, me)) return problem(403, "PERMISSION_DENIED", "Блокировку без срока снимает только администратор");
+          if (locked) {
             u.lockedUntil = null;
             a.history.unshift({ id: uuid("history"), at: iso(now()), actor: myLogin(), text: `снята блокировка пользователя ${u.login}`, userId: u.id });
             bump(a);
@@ -5933,11 +5995,12 @@
           const op = startOperation(body.items.map(clone), commands ? { noUndo: true } : undefined);
           // wait и все шаги мгновенные: шаги — сразу, ответ — законченная операция (200), опрашивать нечего
           if (body.wait && body.items.every(unitStepInstant)) {
-            op.items.forEach((item) => {
+            for (let item = nextStep(op); item; item = nextStep(op)) {
               runItem(op, item);
+              if (item.state === "wait") continue;
               const v = opView(op);
               send("operation.progress", { kind: "operation", entityId: op.id, payload: { item: v.items[item.index], done: v.done, total: v.total } });
-            });
+            }
             finish(op);
             return { status: 200, body: opView(op) };
           }

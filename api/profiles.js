@@ -760,6 +760,7 @@
     }
     ctx.db.volumes = ctx.db.volumes.filter((x) => x !== v);
     ctx.formatting.delete(v.id);
+    volumeWant(ctx).delete(v.id);
     ctx.send("entity.deleted", { kind: "volume", entityId: v.id });
     return { record: true };
   }
@@ -784,8 +785,10 @@
   // Шифрование тома (профиль vms.volume/1 1.6, пункт B3): только том объектного хранения у вида хранилища с шифрованием
   // (x-archive.encryption); шифруются записи после ключа, старые остаются как были. Ключ — 32 байта в hex (encryptionKey,
   // только запись: в ответе — secrets.encryptionKey). Включить без ключа — 422. Том с keyRequired (перенесённый диск) ждёт свой ключ:
-  // другой — 422 keyMismatch. Ожидаемый ключ — volumeWant (адрес тома → ключ)
+  // другой — 422 keyMismatch. Ожидаемый ключ — volumeWant (uid тома → ключ; удалили том — ключа нет). У нового тома uid ещё нет:
+  // ключ ждёт в volumeWantNew (строка тома → ключ), afterSet создания переносит его к uid
   const volumeWant = (ctx) => ctx.state.volumeWant || (ctx.state.volumeWant = new Map());
+  const volumeWantNew = (ctx) => ctx.state.volumeWantNew || (ctx.state.volumeWantNew = new WeakMap());
   function volumeCryptProblem(a, rec, set, hasKey, ctx) {
     const no = (field, reason, msg) => ctx.problem(422, "VALIDATION_FAILED", msg, { field, params: { reason } });
     if (set.encrypted === true) {
@@ -793,7 +796,7 @@
       if (!a || !archSpec(a.kind, ctx).encryption || storage !== "object") return ctx.problem(422, "NOT_SUPPORTED", "Шифруется только том объектного хранилища с шифрованием", { field: "encrypted" });
       if (set.encryptionKey == null && !hasKey) return no("encryptionKey", "keyRequired", "Для шифрования нужен ключ: введите свой или сгенерируйте");
     }
-    const want = rec ? volumeWant(ctx).get(addrKey(rec)) : null;
+    const want = rec ? volumeWant(ctx).get(rec.id) : null;
     if (set.encryptionKey != null && want && String(set.encryptionKey).toLowerCase() !== want.toLowerCase()) return no("encryptionKey", "keyMismatch", "Ключ шифрования не подходит к тому");
     return null;
   }
@@ -847,7 +850,7 @@
           props(u).encrypted = true;
           if (at.locked && at.want) {
             observedOf(u).keyRequired = true;
-            volumeWant(ctx).set(addrKey(props(u)), at.want);
+            volumeWantNew(ctx).set(u, at.want);
           }
         }
         observedOf(u).usedPercent = 64;
@@ -864,13 +867,14 @@
       const bad = volumePatchProblem(rec, set, ctx) || volumeCryptProblem(a && { kind: ctx.units.get(a.id) ? ctx.units.get(a.id).kind : `archive.${a.kind}`, storage: a.storage }, rec, set, !!ctx.secretOf(u.uid, "encryptionKey"), ctx);
       if (bad) return bad;
       // Верный ключ перенесённого тома: записи снова читаются
-      ctx.state.volumeOpen = set.encryptionKey != null && volumeWant(ctx).has(addrKey(rec)) ? u.uid : null;
+      ctx.state.volumeOpen = set.encryptionKey != null && volumeWant(ctx).has(u.uid) ? u.uid : null;
       return null;
     },
     afterSet(u, before, ctx) {
+      if (!before && volumeWantNew(ctx).has(u)) volumeWant(ctx).set(u.uid, volumeWantNew(ctx).get(u));
       if (ctx.state.volumeOpen === u.uid) {
         ctx.state.volumeOpen = null;
-        volumeWant(ctx).delete(addrKey(ctx.legacy.view(u)));
+        volumeWant(ctx).delete(u.uid);
         delete observedOf(u).keyRequired;
       }
       if (!before || !before.properties) return;
@@ -1558,6 +1562,9 @@
           if (st) edgeChanged(st, ctx);
         }
         moveDepth(d, was);
+        // Архив тревог (профиль 1.9): правка сняла архив с камеры — значение снимается и с записи: архив, который вернули
+        // позже, архивом тревог сам не станет
+        if (props(u).alarmArchiveId != null && !alarmArchives(d).includes(props(u).alarmArchiveId)) delete props(u).alarmArchiveId;
         // Стенд: правку параметра драйвера сервер передал камере — дальше камера сообщает на readConfig новое значение
         const told = ((ctx.db.stand || {}).deviceConfig || {})[u.uid];
         if (told) Object.keys(was).forEach((k) => delete told[k]);
@@ -2292,6 +2299,8 @@
 
   const ptz = {
     problem: ptzProblem,
+    // Новая камера (POST /units): tagTrack — те же проверки, что у правки
+    beforeCreate: (u, parent, ctx) => tagTrackProblem(props(u), u, props(u), ctx),
     beforeSet(u, patch, whole, ctx) {
       return toursProblem(flat(patch), whole, ctx) || tagTrackProblem(flat(patch), u, whole, ctx);
     },
@@ -3178,8 +3187,23 @@
     },
   };
 
+  // vms.domain.video/1: вид маски приватности. Пока AccessPolicy.privacyMask (устарело в 0.47.0) работает, значение одно:
+  // правка домена меняет политику (ctx.privacyMaskSet), новый домен без значения берёт значение политики. Правку политики
+  // сервер переносит во все домены сам
+  const domainVideo = {
+    afterSet(u, before, ctx) {
+      const p = props(u);
+      if (!before) {
+        if (p.privacyMask != null) ctx.privacyMaskSet(p.privacyMask);
+        else if (ctx.privacyMask() !== "mosaic") p.privacyMask = ctx.privacyMask();
+        return;
+      }
+      if (before.properties && "privacyMask" in before.properties) ctx.privacyMaskSet(p.privacyMask == null ? "mosaic" : p.privacyMask);
+    },
+  };
+
   const HOOKS = {
-    "vms.domain.storage/1": {}, "vms.domain.ptz/1": {}, "vms.domain.time/1": {},
+    "vms.domain.storage/1": {}, "vms.domain.ptz/1": {}, "vms.domain.time/1": {}, "vms.domain.video/1": domainVideo,
     "vms.domain.alarms/1": domainAlarms, "vms.domain.maps/1": domainMaps, "vms.domain.export/1": domainExport,
     "vms.discovery/1": discovery, "vms.scenarios/1": scenarios, "vms.relays/1": relays,
     "core.domain/1": domain, "vms.server/1": server, "core.folder/1": folder, "vms.archive/1": archive, "vms.volume/1": volume,

@@ -427,6 +427,30 @@
     assert.eq((await leftOf(env, w.name)).length, 1, "шаг оставил файлы, как DELETE");
   }, { needs: [...DEL_NEEDS, "deleteObjects", "createOperation"], since: "1.2" });
 
+  test("Хранилище: последний том и хранилище одной группой, хранилище не удалено — том не удалён, 422 LAST_VOLUME; удалено — удалён и том (POST /objects/delete и шаги операции)", async () => {
+    const env = await makeEnv();
+    const alive = async (u) => (await env.call("GET", U(u.uid))).status;
+    // Группа: том первым, у хранилища старая версия — хранилище не удалено, его последний том на месте
+    const [a, av] = await made(env, local({}, vol(freeDisks[0], { name: "Stale A" }, { dir: `${freeDisks[0]}\\Stale\\A` }), { name: "Stale" }));
+    const stale = await env.ok("POST", "/objects/delete", { idempotencyKey: key(), items: [{ id: av.uid, version: av.version }, { id: a.uid, version: a.version + "x" }] });
+    assert.eq([stale.done, stale.failed.slice().sort((x, y) => (x.id < y.id ? -1 : 1))], [[], [{ id: av.uid, code: "LAST_VOLUME" }, { id: a.uid, code: "VERSION_MISMATCH" }].sort((x, y) => (x.id < y.id ? -1 : 1))], "хранилище не удалено — отказ на последнем томе");
+    assert.eq([await alive(a), await alive(av)], [200, 200], "хранилище и том на месте");
+    // Та же группа с верной версией — удалены оба
+    const fine = await env.ok("POST", "/objects/delete", { idempotencyKey: key(), items: [av, a].map((u) => ({ id: u.uid, version: u.version })) });
+    assert.eq([fine.done.slice().sort(), fine.failed], [[a.uid, av.uid].sort(), []], "хранилище удалено — том удалён с ним");
+    assert.eq([await alive(a), await alive(av)], [404, 404], "обоих нет");
+    // Операция: шаг тома первым, шаг хранилища не выполнен (незнакомый параметр) — шаг тома 422 LAST_VOLUME, том на месте
+    const [b, bv] = await made(env, local({}, vol(freeDisks[0], { name: "StepFail A" }, { dir: `${freeDisks[0]}\\StepFail\\A` }), { name: "StepFail" }));
+    const bad = await env.runOperation({ idempotencyKey: key(), items: [{ uid: bv.uid, delete: true }, { uid: b.uid, delete: true, params: { wipe: true } }], expectedVersions: { [b.uid]: b.version, [bv.uid]: bv.version } });
+    assert.eq(bad.items.map((s) => [s.index, s.state, s.code]), [[0, "fail", "LAST_VOLUME"], [1, "fail", "VALIDATION_FAILED"]], "шаг хранилища не выполнен — отказ на последнем томе");
+    assert.eq([await alive(b), await alive(bv)], [200, 200], "хранилище и том на месте после операции");
+    // Операция: шаги обоих томов первыми, шаг хранилища выполнен — все шаги выполнены
+    const [c, ca, cb] = await made(env, two("StepOk"));
+    const good = await env.runOperation({ idempotencyKey: key(), items: [ca, cb, c].map((u) => ({ uid: u.uid, delete: true })), expectedVersions: Object.fromEntries([ca, cb, c].map((u) => [u.uid, u.version])) });
+    assert.eq(good.items.map((s) => [s.index, s.state, s.code]), [[0, "ok", null], [1, "ok", null], [2, "ok", null]], "все шаги выполнены");
+    assert.eq([await alive(c), await alive(ca), await alive(cb)], [404, 404, 404], "хранилища и томов нет");
+  }, { needs: [...DEL_NEEDS, "deleteObjects", "createOperation"], since: "1.2" });
+
   test("Том: шифрование (профиль 1.6) — generateKey, свой ключ только на запись; блочный том — 422 NOT_SUPPORTED, без ключа — 422; перенесённый диск — keyRequired, чужой ключ — 422, свой — том читается", async () => {
     const env = await makeEnv();
     const gen = async () => (await env.ok("POST", "/kinds/volume/actions/generateKey", { params: {} })).result.key;
@@ -457,6 +481,22 @@
     assert.eq((mis.body.params || {}).reason, "keyMismatch", "причина — keyMismatch");
     assert.status(await env.call("PATCH", U(m.uid), { properties: { encryptionKey: KEY } }, v(m)), 200, null, "свой ключ");
     assert.ok(!("keyRequired" in ((await env.ok("GET", U(m.uid))).status.observed || {})), "ключ введён — том читается");
+  }, { needs: [...DEL_NEEDS, "patchUnit", "action:volume/generateKey", "prop:volume.encryptionKey"], since: "1.6" });
+
+  test("Том: шифрование (профиль 1.6) — ключ, которого ждёт перенесённый том, — у этого тома: том удалён — новый том по тому же адресу свой ключ меняет без keyMismatch", async () => {
+    const env = await makeEnv();
+    const gen = async () => (await env.ok("POST", "/kinds/volume/actions/generateKey", { params: {} })).result.key;
+    const KEY = await gen();
+    const [arch, a] = await made(env, two("WantGone", { encrypted: true, encryptionKey: KEY }));
+    assert.status(await env.call("DELETE", `${U(a.uid)}?keepFiles=true`, undefined, v(a)), 204, null, "зашифрованный том удалён с keepFiles");
+    const f = (await leftOf(env, arch.name))[0];
+    const [moveArch, moved] = await made(env, local({}, { kind: "volume", name: f.disk, properties: { disk: f.disk, sizeBytes: GB, mode: f.mode, dir: f.dir, attachExisting: true } }, { name: "Перенос и снятие" }));
+    assert.eq((await env.ok("GET", U(moved.uid))).status.observed.keyRequired, true, "перенесённый том ждёт ключ");
+    // Хранилище с перенесённым томом удалено без файлов: ключа больше никто не ждёт
+    assert.status(await env.call("DELETE", U(moveArch.uid), undefined, v(moveArch)), 204, null, "хранилище удалено");
+    const [, fresh] = await made(env, local({}, vol(f.disk, { name: "Новый по тому же адресу" }, { dir: f.dir, encrypted: true, encryptionKey: await gen() }), { name: "Новое", properties: { storage: "object", encrypted: true, retentionDays: 14, provider: null } }));
+    const cur = await env.ok("GET", U(fresh.uid));
+    assert.status(await env.call("PATCH", U(fresh.uid), { properties: { encryptionKey: await gen() } }, v(cur)), 200, null, "новый том меняет свой ключ");
   }, { needs: [...DEL_NEEDS, "patchUnit", "action:volume/generateKey", "prop:volume.encryptionKey"], since: "1.6" });
 
   test("Хранилище: replicateFrom (профиль 1.2) — «архив → архив» по запросу: replication.started и replication.done в журнале цели; нет источника, то же хранилище, вид без replicaSource, чужая камера, конец раньше начала — 422; сервер источника без связи — replication.failed", async () => {

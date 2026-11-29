@@ -700,6 +700,24 @@
     if (reason) assert.eq(res.body.params.reason, reason, "причина");
   };
 
+  test("Опции домена: маска приватности (профиль vms.domain.video/1 1.0) — privacyMask домена, по умолчанию mosaic; правка домена меняет устаревшее AccessPolicy.privacyMask, правка политики — privacyMask всех доменов; вне перечня — 422", async () => {
+    const env = await makeEnv();
+    const prop = (await env.ok("GET", "/kinds")).items.find((k) => k.kind === "domain").schema.properties.privacyMask;
+    assert.eq([prop.enum, prop.default], [["mosaic", "black"], "mosaic"], "перечень и умолчание");
+    const res = await domPatch(env, { privacyMask: "black" });
+    assert.status(res, 200);
+    assert.eq(res.body.properties.privacyMask, "black", "записано у домена");
+    const P = await env.ok("GET", "/access/policy");
+    assert.eq(P.privacyMask, "black", "политика — значение домена");
+    const back = await env.call("PATCH", "/access/policy", { privacyMask: "mosaic" }, { "If-Match": `"${P.version}"` });
+    assert.status(back, 200, undefined, "PATCH /access/policy");
+    for (const d of FX.domains) assert.eq((await env.ok("GET", U(d.id))).properties.privacyMask || "mosaic", "mosaic", `домен ${d.name} — значение политики`);
+    const black = await env.call("PATCH", "/access/policy", { privacyMask: "black" }, { "If-Match": `"${back.body.version}"` });
+    assert.status(black, 200, undefined, "политика — black");
+    for (const d of FX.domains) assert.eq((await env.ok("GET", U(d.id))).properties.privacyMask, "black", `домен ${d.name} — black`);
+    assert.status(await domPatch(env, { privacyMask: "blur" }), 422, "VALIDATION_FAILED", "вид вне перечня");
+  }, { needs: ["getUnit", "patchUnit", "getAccessPolicy", "patchAccessPolicy"], layer: "profile:vms.domain.video/1", since: "1.0" });
+
   test("Опции домена: хранение данных (B16) — сроки, сетевая папка метаданных; пароль папки только на запись — secrets.keepMetaPassword; пределы — 422", async () => {
     const env = await makeEnv();
     const groups = (await env.ok("GET", "/kinds")).items.find((k) => k.kind === "domain").schema.properties;

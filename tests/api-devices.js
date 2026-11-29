@@ -1589,6 +1589,18 @@
     assert.status(off, 200, null, "слежение выключено, обзорных камер нет");
   }, { needs: ["patchUnit", "implements:vms.ptz/1", "prop:camera.tagTrack"], layer: "profile:vms.ptz/1", since: "1.4" });
 
+  test("Tag&Track Pro (tagTrack): новая камера (POST /units) — те же проверки, что у правки: неизвестная обзорная камера — 422, reason unknown; известная — камера создана", async () => {
+    const env = await makeEnv();
+    const ov = (await env.pages("/units?kind=camera&limit=1000")).find((u) => !u.properties.ptz);
+    const pt = (x, y, pan, tilt, zoom) => ({ x, y, pan, tilt, zoom });
+    const good = [pt(0.15, 0.2, -0.8, -0.1, 0.1), pt(0.5, 0.15, -0.3, -0.05, 0.2), pt(0.85, 0.2, 0.2, -0.1, 0.1), pt(0.2, 0.7, -0.7, 0.3, 0.3), pt(0.55, 0.8, -0.1, 0.4, 0.4), pt(0.9, 0.65, 0.5, 0.25, 0.3)];
+    const tt = (uid) => ({ mode: "auto", objectTimeSec: 20, overviews: [{ uid, points: good }] });
+    const res = await create(env, newCam({ tagTrack: tt("9a9a9a9a-0000-4000-8000-000000000000") }, { name: "Слежение — нет обзорной" }));
+    assert.eq(res.failed.map((x) => [x.code, x.field, (x.params || {}).reason]), [["VALIDATION_FAILED", P("tagTrack/overviews/0/uid"), "unknown"]], "обзорной камеры нет");
+    const [c] = await made(env, newCam({ tagTrack: tt(ov.uid) }, { name: "Слежение — есть обзорная" }));
+    assert.eq(c.properties.tagTrack.overviews[0].uid, ov.uid, "камера создана с обзорной камерой");
+  }, { needs: ["createUnits", "implements:vms.ptz/1", "prop:camera.tagTrack"], layer: "profile:vms.ptz/1", since: "1.4" });
+
   /* ===== Источник событий ===== */
 
   const pos = (over) => ({ kind: "eventsrc", name: "Касса", domainId: d1.id, properties: Object.assign({ vendor: "PosXml", model: "PosXml Device", ip: "10.3.3.3", port: 2600 }, over) });

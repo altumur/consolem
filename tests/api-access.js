@@ -631,6 +631,28 @@
     assert.status(await apply(env, d, { base: a }), 200, undefined, "сложность none: без цифры");
   }, { needs: ["getAccessPolicy", "patchAccessPolicy"] });
 
+  test("Политика паролей (0.47.0): срок пароля один у политики и у устаревших опций sec.pwdage — правка одного меняет другое, версия и событие; длина без сложности не переписывает сложность справочника", async () => {
+    const env = await makeEnv({ fixturePatch: { reference: { access: { passwordPolicy: { minLength: 8, letter: true, digit: false, notLogin: false } } } } });
+    const P = await env.ok("GET", "/access/policy");
+    const S = await env.ok("GET", "/settings");
+    // Опции → политика
+    const age1 = (P.pwdage || 0) + 7;
+    assert.status(await env.call("PATCH", "/settings", { values: { "sec.pwdage": age1 } }, { "If-Match": `"${S.version}"` }), 200, undefined, "PATCH /settings");
+    const P1 = await env.ok("GET", "/access/policy");
+    assert.eq(P1.pwdage, age1, "политика — срок из опций");
+    assert.ok(P1.version !== P.version, "политика — новой версии");
+    // Политика → опции
+    const age2 = age1 + 5;
+    const S1 = await env.ok("GET", "/settings");
+    assert.status(await policyPatch(env, { pwdage: age2 }), 200, undefined, "PATCH /access/policy");
+    const S2 = await env.ok("GET", "/settings");
+    assert.eq(S2.values["sec.pwdage"], age2, "опции — срок из политики");
+    assert.ok(S2.version !== S1.version, "опции — новой версии");
+    // Только длина: сложность справочника (буква без цифры) остаётся
+    assert.status(await policyPatch(env, { pwdMinLength: 10 }), 200, undefined, "только длина");
+    assert.eq((await env.ok("GET", "/reference")).access.passwordPolicy, { minLength: 10, letter: true, digit: false, notLogin: false }, "справочник: длина новая, сложность прежняя");
+  }, { needs: ["getAccessPolicy", "patchAccessPolicy", "getSettings", "patchSettings"] });
+
   test("Политика паролей: повтор пароля — по умолчанию разрешён; pwdHistory N — один из N последних — 422 PASSWORD_POLICY, reason history", async () => {
     const env = await makeEnv();
     const setPwd = async (password) => {
@@ -727,6 +749,36 @@
     const menv = await makeEnv({ actAs: man.login, fixturePatch: { access: { roles, users } } });
     assert.status(await menv.call("POST", `/access/users/${admin2.id}/unlock`), 403, "PERMISSION_DENIED", "администратора — только администратор");
     assert.status(await menv.call("POST", `/access/users/${target.id}/unlock`), 200, undefined, "управляющий снимает с обычного пользователя");
+  }, { needs: ["unlockAccessUser", "kind:camera"] });
+
+  test("Блокировка (0.47.0, D23): срок в прошлом — не заблокирован, unlock — 200 без изменений; блокировку без срока (9999-12-31T23:59:59Z) управляющий не снимает — 403, администратор снимает", async () => {
+    const past = new Date(Date.parse(FX.capturedAt) - 3600000).toISOString().replace(/\.\d{3}Z$/, "Z");
+    const NO_END = "9999-12-31T23:59:59Z";
+    const adm = A.roles.find((r) => r.global.unr);
+    const plain = A.users.filter((u) => u.enabled && u.id !== meId && !u.catalogId && !u.roleIds.includes(adm.id) && !A.groups.some((g) => g.memberIds.includes(u.id) && g.roleIds.includes(adm.id)));
+    const roles = JSON.parse(JSON.stringify(A.roles));
+    const mgr = roles.find((r) => !r.global.unr && r.global.feat.includes("WEB_UI_LOGIN"));
+    mgr.global.feat.push("USERS_RIGHTS_SETUP");
+    mgr.global.ur = "ALL";
+    const man = plain.find((u) => u.roleIds.includes(mgr.id));
+    const [old, ever] = plain.filter((u) => u.id !== man.id);
+    const users = A.users.map((u) => (u.id === old.id ? Object.assign({}, u, { lockedUntil: past }) : u.id === ever.id ? Object.assign({}, u, { lockedUntil: NO_END }) : u));
+    // Без срока: управляющий — 403, блокировка на месте
+    const menv = await makeEnv({ actAs: man.login, fixturePatch: { access: { roles, users } } });
+    assert.status(await menv.call("POST", `/access/users/${ever.id}/unlock`), 403, "PERMISSION_DENIED", "без срока — только администратор");
+    assert.eq((await menv.pages("/access/users")).find((u) => u.id === ever.id).lockedUntil, NO_END, "блокировка на месте");
+    const env = await makeEnv({ fixturePatch: { access: { roles, users } } });
+    // Срок прошёл: снимать нечего — версия снимка и история прежние
+    const was = (await env.ok("GET", "/access")).version;
+    const top = (await env.pages("/access/history"))[0];
+    const res = await env.call("POST", `/access/users/${old.id}/unlock`);
+    assert.status(res, 200, undefined, "срок в прошлом");
+    assert.eq((await env.ok("GET", "/access")).version, was, "без изменений версия та же");
+    assert.eq(((await env.pages("/access/history"))[0] || {}).id, (top || {}).id, "записи истории нет");
+    // Без срока: администратор снимает
+    const off = await env.call("POST", `/access/users/${ever.id}/unlock`);
+    assert.status(off, 200, undefined, "администратор снимает");
+    assert.eq(off.body.lockedUntil, null, "блокировки нет");
   }, { needs: ["unlockAccessUser", "kind:camera"] });
 
   ApiTest.loaded("api-access.js");

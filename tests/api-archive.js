@@ -618,5 +618,17 @@
     assert.ok(!("alarmArchiveId" in (await get(env, d.id)).properties), "архив сняли с камеры — архива тревог нет, тревоги в основной");
   }, { needs: ["patchUnit", "prop:camera.alarmArchiveId"], since: "1.9" });
 
+  test("Архив тревог alarmArchiveId (профиль 1.9): архив сняли с камеры и вернули — архивом тревог он сам не становится", async () => {
+    const env = await makeEnv();
+    const d = FX.devices.find((x) => x.type === "camera" && x.archiveId && (x.extraArchives || []).length);
+    const extra = d.extraArchives[0].archiveId;
+    const all = JSON.parse(JSON.stringify(d.extraArchives));
+    let c = await env.ok("PATCH", U(d.id), { properties: { alarmArchiveId: extra } }, v(await get(env, d.id)));
+    c = await env.ok("PATCH", U(d.id), { properties: { extraArchives: all.filter((x) => x.archiveId !== extra) } }, v(c));
+    c = await env.ok("PATCH", U(d.id), { properties: { extraArchives: all } }, v(c));
+    assert.ok((c.properties.extraArchives || []).some((x) => x.archiveId === extra), "архив снова у камеры");
+    assert.ok(!("alarmArchiveId" in (await get(env, d.id)).properties), "архива тревог нет, тревоги в основной");
+  }, { needs: ["patchUnit", "prop:camera.alarmArchiveId"], since: "1.9" });
+
   ApiTest.loaded("api-archive.js");
 })();
