@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Конфигуратор — API",
-    "version": "0.45.0",
+    "version": "0.46.0",
     "description": "Контракт конфигуратора: всё, что интерфейс читает и меняет. Источник истины: встроенный сервер прототипа (api/server.js) и бэкенд отвечают по нему. Договорённости — api/README.md: версии записей (ETag / If-Match, 428, 412), ошибки application/problem+json с машинным code, групповые операции с частичным успехом и idempotencyKey, поток событий SSE. Система может поддерживать не весь контракт: что она умеет — GET /reference → capabilities; остальные операции отвечают 404 NO_ROUTE, неподдержанные виды устройств и настройки — 422 NOT_SUPPORTED. Операции с тегом test-support есть только на тестовом стенде. Форма работает с одним адресом входа, другой — только если этот недоступен. Список операций, откат и память idempotencyKey у каждого адреса свои: после 5xx и смены адреса запись сперва перечитывается. Версия одной записи на разных адресах может отличаться: 412 и перечитывание. У изменений чужого кластера at — время, когда их увидели.",
     "license": {
       "name": "Внутренний документ",
@@ -2407,7 +2407,9 @@
           "default": {
             "$ref": "#/components/responses/Problem"
           }
-        }
+        },
+        "deprecated": true,
+        "description": "Устарело в 0.46.0, работает как раньше. Опции переходят в свойства объекта domain (PATCH /units/{uid} домена; группы — x-ui-group схемы вида) и в политику паролей и входа (GET/PATCH /access/policy). Значения двух мест сервер не сводит. Путь снимут вместе с разделом «Опции» интерфейса, который читает его сейчас"
       },
       "patch": {
         "operationId": "patchSettings",
@@ -2467,7 +2469,9 @@
           "default": {
             "$ref": "#/components/responses/Problem"
           }
-        }
+        },
+        "deprecated": true,
+        "description": "Устарело в 0.46.0, работает как раньше. Опции переходят в свойства объекта domain (PATCH /units/{uid} домена; группы — x-ui-group схемы вида) и в политику паролей и входа (GET/PATCH /access/policy). Значения двух мест сервер не сводит. Путь снимут вместе с разделом «Опции» интерфейса, который читает его сейчас"
       }
     },
     "/licenses": {
@@ -8344,6 +8348,153 @@
           }
         }
       }
+    },
+    "/access/policy": {
+      "get": {
+        "operationId": "getAccessPolicy",
+        "tags": [
+          "access"
+        ],
+        "summary": "Политика паролей и входа",
+        "description": "Одна на систему (с 0.46.0). Система без операции — политики нет: действует reference.access.passwordPolicy",
+        "responses": {
+          "200": {
+            "description": "Готово",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessPolicy"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "patchAccessPolicy",
+        "tags": [
+          "access"
+        ],
+        "summary": "Изменить политику паролей и входа",
+        "description": "Меняет администратор или человек с USERS_RIGHTS_SETUP, иначе 403 PERMISSION_DENIED. Изменение — запись в журнале аудита. Новые требования к паролю и логину действуют на следующие правки POST /access/apply: заданные раньше пароли и логины сервер не перепроверяет. Смена требований к логину меняет и версию снимка прав (loginInvalid у пользователей каталога)",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "description": "Версия записи из ETag как есть: \"v3k\". Нет — 428, не совпала — 412",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessPolicyPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Готово",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessPolicy"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "412": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "428": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/access/users/{userId}/unlock": {
+      "post": {
+        "operationId": "unlockAccessUser",
+        "tags": [
+          "access"
+        ],
+        "summary": "Снять блокировку пользователя",
+        "description": "С 0.46.0. lockedUntil становится null, версия снимка прав меняется, в истории прав и в журнале аудита — запись. Пользователь не заблокирован — 200 без изменений. Снимает администратор или человек с USERS_RIGHTS_SETUP; блокировку «Администратора» — только администратор; иначе 403 PERMISSION_DENIED",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Готово",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessUser"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -9728,6 +9879,18 @@
           "passwordByAdmin": {
             "type": "boolean",
             "description": "Последний пароль задал сам пользователь или администратор. false — задал другой человек: назначить такому пользователю «Администратора» нельзя, пока администратор не сменит пароль (409 PASSWORD_NOT_ADMIN). Нет поля — неизвестно, интерфейс не предупреждает"
+          },
+          "lockedUntil": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "До какого момента пользователь заблокирован после неверных паролей (AccessPolicy.lockAfterFails). null, нет поля или момент в прошлом — не заблокирован. Блокировка без срока (AccessPolicy.lockMinutes 0) — 9999-12-31T23:59:59Z: её снимает только администратор. Снять — POST /access/users/{userId}/unlock"
+          },
+          "loginInvalid": {
+            "type": "boolean",
+            "description": "true — логин пользователя из каталога не отвечает требованиям AccessPolicy (loginMinLength, loginMinDigits, loginNotRoleName). Отказа нет: консоль не выбирает имя пользователя каталога. Нет поля — логин отвечает требованиям или пользователь не из каталога"
           }
         },
         "additionalProperties": false,
@@ -10160,7 +10323,8 @@
           "version",
           "values"
         ],
-        "description": "Параметры кластера (раздел «Опции»)"
+        "description": "Параметры кластера (раздел «Опции»). Устарело в 0.46.0, работает как раньше. Опции переходят в свойства объекта domain (PATCH /units/{uid} домена; группы — x-ui-group схемы вида) и в политику паролей и входа (GET/PATCH /access/policy). Значения двух мест сервер не сводит. Путь снимут вместе с разделом «Опции» интерфейса, который читает его сейчас",
+        "deprecated": true
       },
       "License": {
         "type": "object",
@@ -10517,7 +10681,8 @@
                   "letter",
                   "digit",
                   "notLogin"
-                ]
+                ],
+                "description": "Только показывает часть политики паролей (GET /access/policy, с 0.46.0): minLength — pwdMinLength; letter и digit — pwdComplexity не none; notLogin — pwdComplexity userAndPassword. Меняют политику, а не справочник"
               },
               "joins": {
                 "type": "array",
@@ -12022,7 +12187,7 @@
         "required": [
           "values"
         ],
-        "description": "Изменить часть параметров: переданные значения заменяются, остальные остаются",
+        "description": "Изменить часть параметров: переданные значения заменяются, остальные остаются. Устарело в 0.46.0, работает как раньше. Опции переходят в свойства объекта domain (PATCH /units/{uid} домена; группы — x-ui-group схемы вида) и в политику паролей и входа (GET/PATCH /access/policy). Значения двух мест сервер не сводит. Путь снимут вместе с разделом «Опции» интерфейса, который читает его сейчас",
         "properties": {
           "values": {
             "type": "object",
@@ -12070,7 +12235,8 @@
               }
             }
           }
-        }
+        },
+        "deprecated": true
       },
       "AccessCellEntry": {
         "type": "object",
@@ -15375,7 +15541,8 @@
             "format": "uuid"
           },
           "login": {
-            "type": "string"
+            "type": "string",
+            "description": "У нового пользователя не из каталога — по требованиям AccessPolicy (loginMinLength, loginMinDigits, loginNotRoleName): нарушение — 422 VALIDATION_FAILED, field: login, params.id — пользователь, params.reason: length, digits или roleName. По умолчанию требований нет. Прежнего пользователя и пользователя из каталога сервер по ним не проверяет"
           },
           "name": {
             "type": "string"
@@ -15455,7 +15622,19 @@
             "type": "string",
             "minLength": 1,
             "writeOnly": true,
-            "description": "Новый пароль: у нового пользователя и при смене. Только на запись, в ответах его нет. Проверяется по reference.access.passwordPolicy, отказ — 422 PASSWORD_POLICY, field: password, params.id — пользователь. У пользователя из каталога — 422 VALIDATION_FAILED"
+            "description": "Новый пароль: у нового пользователя и при смене. Только на запись, в ответах его нет. Проверяется по reference.access.passwordPolicy, отказ — 422 PASSWORD_POLICY, field: password, params.id — пользователь. У пользователя из каталога — 422 VALIDATION_FAILED. С 0.46.0 политика — GET /access/policy (reference.access.passwordPolicy её показывает); повтор одного из pwdHistory последних паролей — 422 PASSWORD_POLICY, params.reason: history"
+          },
+          "lockedUntil": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "До какого момента пользователь заблокирован после неверных паролей (AccessPolicy.lockAfterFails). null, нет поля или момент в прошлом — не заблокирован. Блокировка без срока (AccessPolicy.lockMinutes 0) — 9999-12-31T23:59:59Z: её снимает только администратор. Снять — POST /access/users/{userId}/unlock"
+          },
+          "loginInvalid": {
+            "type": "boolean",
+            "description": "true — логин пользователя из каталога не отвечает требованиям AccessPolicy (loginMinLength, loginMinDigits, loginNotRoleName). Отказа нет: консоль не выбирает имя пользователя каталога. Нет поля — логин отвечает требованиям или пользователь не из каталога"
           }
         },
         "additionalProperties": false,
@@ -15473,7 +15652,7 @@
           "mobileSessions",
           "catalogId"
         ],
-        "description": "Пользователь в черновике. hasPassword и passwordByAdmin ведёт сервер, присланное не берётся"
+        "description": "Пользователь в черновике. hasPassword, passwordByAdmin, lockedUntil и loginInvalid ведёт сервер, присланное не берётся"
       },
       "StreamGrant": {
         "type": "object",
@@ -20702,6 +20881,230 @@
             "description": "Есть — читать дальше. Нет — конец"
           }
         }
+      },
+      "AccessIpRange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "address",
+          "prefix"
+        ],
+        "properties": {
+          "address": {
+            "type": "string",
+            "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$",
+            "description": "Адрес IPv4"
+          },
+          "prefix": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32,
+            "description": "Длина префикса: 32 — один адрес"
+          }
+        },
+        "description": "Диапазон адресов клиентов: адрес и префикс (CIDR)"
+      },
+      "AccessPolicy": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "pwdMinLength",
+          "pwdComplexity",
+          "pwdHistory",
+          "pwdage",
+          "lockAfterFails",
+          "lockMinutes",
+          "singleLogon",
+          "rememberMe",
+          "clientIpAllow",
+          "privacyMask",
+          "loginMinLength",
+          "loginMinDigits",
+          "loginNotRoleName"
+        ],
+        "properties": {
+          "version": {
+            "type": "string",
+            "pattern": "^[!#-~]+$",
+            "description": "Версия записи — непрозрачная метка: клиент сравнивает её только на равенство и возвращает в If-Match, не разбирая и не упорядочивая. Уходит в ETag (в кавычках). Сервер обязан: менять её при любом изменении того, что видно в записи (в том числе любой из частей, из которых запись собрана); никогда не возвращать прежнее значение той же записи; не менять её без изменений (чтение, связь, нагрузка). Символы — печатные ASCII без пробела и кавычек"
+          },
+          "pwdMinLength": {
+            "type": "integer",
+            "minimum": 8,
+            "maximum": 20,
+            "description": "Наименьшая длина пароля. Её показывает reference.access.passwordPolicy.minLength",
+            "default": 8
+          },
+          "pwdComplexity": {
+            "type": "string",
+            "enum": [
+              "none",
+              "password",
+              "userAndPassword"
+            ],
+            "description": "Сложность пароля: none — только длина; password — в пароле есть буква и цифра; userAndPassword — ещё и пароль не содержит логина. Её показывает reference.access.passwordPolicy (letter, digit, notLogin)",
+            "default": "userAndPassword"
+          },
+          "pwdHistory": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 24,
+            "description": "Сколько последних паролей пользователя нельзя задать снова; 0 — не проверять. Повтор — 422 PASSWORD_POLICY, field: password, params.reason: history",
+            "default": 0
+          },
+          "pwdage": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Срок действия пароля, дней; 0 — без срока. Перенесено из /settings (sec.pwdage): значения двух мест сервер не сводит",
+            "default": 0
+          },
+          "lockAfterFails": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 999,
+            "description": "После скольких неверных паролей подряд сервер блокирует пользователя; 0 — не блокировать (в Axxon One по умолчанию 5)",
+            "default": 0
+          },
+          "lockMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 99999,
+            "description": "Срок блокировки, минут; 0 — блокировку снимает только администратор (POST /access/users/{userId}/unlock). Срок пишется в AccessUser.lockedUntil",
+            "default": 30
+          },
+          "singleLogon": {
+            "type": "boolean",
+            "description": "Один вход пользователя одновременно: новый вход закрывает прежний сеанс",
+            "default": false
+          },
+          "rememberMe": {
+            "type": "boolean",
+            "description": "Клиент может запомнить вход («Запомнить меня»)",
+            "default": true
+          },
+          "clientIpAllow": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccessIpRange"
+            },
+            "description": "С каких адресов клиенты входят в систему. Пустой список — без ограничения. Повтор диапазона — 422 VALIDATION_FAILED, field: clientIpAllow/<i>, params.reason: duplicate",
+            "default": []
+          },
+          "privacyMask": {
+            "type": "string",
+            "enum": [
+              "mosaic",
+              "black"
+            ],
+            "description": "Вид маски приватности: мозаика или чёрная заливка",
+            "default": "mosaic"
+          },
+          "loginMinLength": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Наименьшая длина логина нового пользователя; 0 — не проверять",
+            "default": 0
+          },
+          "loginMinDigits": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Сколько цифр должно быть в логине нового пользователя; 0 — не проверять",
+            "default": 0
+          },
+          "loginNotRoleName": {
+            "type": "boolean",
+            "description": "Логин нового пользователя не совпадает с именем роли (без учёта регистра)",
+            "default": false
+          }
+        },
+        "description": "Политика паролей и входа (с 0.46.0): одна на систему, как пользователи в Access. Пароли, блокировка, вход, адреса клиентов, маска приватности и требования к логину. reference.access.passwordPolicy только показывает её часть (длину и сложность пароля). Умолчания (default) сохраняют прежнее поведение: требований к логину нет, повтор пароля не проверяется. Проверку при входе (блокировку, адреса, один вход) ведёт бэкенд; встроенный сервер входа не моделирует и значения только хранит"
+      },
+      "AccessPolicyPatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "pwdMinLength": {
+            "type": "integer",
+            "minimum": 8,
+            "maximum": 20,
+            "description": "Наименьшая длина пароля. Её показывает reference.access.passwordPolicy.minLength"
+          },
+          "pwdComplexity": {
+            "type": "string",
+            "enum": [
+              "none",
+              "password",
+              "userAndPassword"
+            ],
+            "description": "Сложность пароля: none — только длина; password — в пароле есть буква и цифра; userAndPassword — ещё и пароль не содержит логина. Её показывает reference.access.passwordPolicy (letter, digit, notLogin)"
+          },
+          "pwdHistory": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 24,
+            "description": "Сколько последних паролей пользователя нельзя задать снова; 0 — не проверять. Повтор — 422 PASSWORD_POLICY, field: password, params.reason: history"
+          },
+          "pwdage": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Срок действия пароля, дней; 0 — без срока. Перенесено из /settings (sec.pwdage): значения двух мест сервер не сводит"
+          },
+          "lockAfterFails": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 999,
+            "description": "После скольких неверных паролей подряд сервер блокирует пользователя; 0 — не блокировать (в Axxon One по умолчанию 5)"
+          },
+          "lockMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 99999,
+            "description": "Срок блокировки, минут; 0 — блокировку снимает только администратор (POST /access/users/{userId}/unlock). Срок пишется в AccessUser.lockedUntil"
+          },
+          "singleLogon": {
+            "type": "boolean",
+            "description": "Один вход пользователя одновременно: новый вход закрывает прежний сеанс"
+          },
+          "rememberMe": {
+            "type": "boolean",
+            "description": "Клиент может запомнить вход («Запомнить меня»)"
+          },
+          "clientIpAllow": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccessIpRange"
+            },
+            "description": "С каких адресов клиенты входят в систему. Пустой список — без ограничения. Повтор диапазона — 422 VALIDATION_FAILED, field: clientIpAllow/<i>, params.reason: duplicate"
+          },
+          "privacyMask": {
+            "type": "string",
+            "enum": [
+              "mosaic",
+              "black"
+            ],
+            "description": "Вид маски приватности: мозаика или чёрная заливка"
+          },
+          "loginMinLength": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Наименьшая длина логина нового пользователя; 0 — не проверять"
+          },
+          "loginMinDigits": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Сколько цифр должно быть в логине нового пользователя; 0 — не проверять"
+          },
+          "loginNotRoleName": {
+            "type": "boolean",
+            "description": "Логин нового пользователя не совпадает с именем роли (без учёта регистра)"
+          }
+        },
+        "description": "Изменить часть политики: переданные поля заменяются, остальные остаются. Список clientIpAllow заменяется целиком"
       }
     }
   }

@@ -1,0 +1,46 @@
+{
+ "id": "vms.domain.time/1",
+ "version": "1.0",
+ "label": "Опции домена: время",
+ "owner": "mockup",
+ "reviewers": [
+  "w2c"
+ ],
+ "uses": [],
+ "properties": {
+  "ntp": {
+   "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "enabled": {
+      "type": "boolean",
+      "default": false
+     },
+     "server": {
+      "type": "string",
+      "maxLength": 255
+     },
+     "intervalMin": {
+      "type": "integer",
+      "minimum": 15,
+      "maximum": 10080,
+      "default": 1440
+     },
+     "devices": {
+      "type": "boolean",
+      "default": false
+     }
+    }
+   },
+   "meaning": "Синхронизация времени: `enabled` (нет), `server` (перенесено из `ntp.server` в `/settings`), `intervalMin` (15–10 080 мин, 1440), `devices` (нет) — также на IP-устройствах ONVIF",
+   "since": "1.0"
+  }
+ },
+ "changes": [
+  {
+   "version": "1.0",
+   "what": "Новый профиль, пробелы F352 и F383 (ответ владельца 2026-11-16, п. 1): группа «Время» — `ntp`. Сервер только хранит значения"
+  }
+ ]
+}

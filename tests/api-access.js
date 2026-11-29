@@ -595,5 +595,139 @@
     assert.ok(!plain.body.notApplied, "сама роль пишется одной записью");
   }, { needs: ["kind:camera"] });
 
+  /* Политика паролей и входа (0.46.0, пункты D23, D24, F306, F334): GET/PATCH /access/policy, блокировка пользователя.
+     Умолчания — прежнее поведение: тесты выше идут без правки политики */
+  const policyPatch = async (env, body, headers) => env.call("PATCH", "/access/policy", body, headers || { "If-Match": await env.etag("/access/policy") });
+  const newUser = (id, login, roleId, extra) => Object.assign({ id, login, name: login, email: "", enabled: true, roleIds: [roleId], roleUntil: {}, lastLoginDate: null, expiresDate: null, webSessions: 0, mobileSessions: 0, catalogId: null }, extra || {});
+  const plainRole = (a) => a.roles.find((r) => !r.global.unr);
+
+  test("Политика паролей (0.46.0): умолчания — как прежний справочник; PATCH с If-Match меняет политику, справочник её показывает, пароль проверяется по ней; 428, 412, повтор диапазона — 422", async () => {
+    const env = await makeEnv();
+    const P = await env.ok("GET", "/access/policy");
+    const ref = FX.reference.access.passwordPolicy;
+    const complexity = ref.letter && ref.digit && ref.notLogin ? "userAndPassword" : ref.letter && ref.digit ? "password" : "none";
+    assert.eq([P.pwdMinLength, P.pwdComplexity], [ref.minLength, complexity], "длина и сложность — как справочник");
+    assert.eq([P.pwdHistory, P.loginMinLength, P.loginMinDigits, P.loginNotRoleName, P.clientIpAllow], [0, 0, 0, false, []], "умолчания не дают новых отказов");
+    assert.status(await policyPatch(env, { pwdMinLength: 12 }, {}), 428, "PRECONDITION_REQUIRED", "без версии");
+    const range = { address: "10.0.0.0", prefix: 8 };
+    const res = await policyPatch(env, { pwdMinLength: 12, pwdComplexity: "none", clientIpAllow: [range], privacyMask: "black", lockMinutes: 0 });
+    assert.status(res, 200);
+    assert.ok(res.body.version !== P.version && res.headers.etag === `"${res.body.version}"`, "новая версия в ETag");
+    assert.eq([res.body.pwdMinLength, res.body.pwdComplexity, res.body.clientIpAllow, res.body.privacyMask, res.body.lockMinutes, res.body.rememberMe], [12, "none", [range], "black", 0, P.rememberMe], "заменены только присланные поля");
+    assert.eq((await env.ok("GET", "/reference")).access.passwordPolicy, { minLength: 12, letter: false, digit: false, notLogin: false }, "справочник показывает политику");
+    assert.status(await policyPatch(env, { singleLogon: true }, { "If-Match": `"${P.version}"` }), 412, "VERSION_MISMATCH", "старая версия");
+    const dup = await policyPatch(env, { clientIpAllow: [range, Object.assign({}, range)] });
+    assert.status(dup, 422, "VALIDATION_FAILED", "повтор диапазона");
+    assert.eq([dup.body.field, dup.body.params.reason], ["clientIpAllow/1", "duplicate"], "поле и причина");
+    assert.status(await policyPatch(env, { clientIpAllow: [{ address: "300.1.1.1", prefix: 8 }] }), 422, "VALIDATION_FAILED", "не IPv4");
+    assert.status(await policyPatch(env, { clientIpAllow: [{ address: "10.0.0.1", prefix: 33 }] }), 422, "VALIDATION_FAILED", "префикс больше 32");
+    // Пароль — по новой политике: 12 знаков без цифры проходят, 11 — нет
+    const a = await env.access();
+    const d = JSON.parse(JSON.stringify(a));
+    d.users.push(newUser(NEW_ID, "policy.user", plainRole(d).id, { password: "abcdefghijk" }));
+    const short = await apply(env, d, { base: a });
+    assert.status(short, 422, "PASSWORD_POLICY", "короче pwdMinLength");
+    d.users.find((u) => u.id === NEW_ID).password = "abcdefghijkl";
+    assert.status(await apply(env, d, { base: a }), 200, undefined, "сложность none: без цифры");
+  }, { needs: ["getAccessPolicy", "patchAccessPolicy"] });
+
+  test("Политика паролей: повтор пароля — по умолчанию разрешён; pwdHistory N — один из N последних — 422 PASSWORD_POLICY, reason history", async () => {
+    const env = await makeEnv();
+    const setPwd = async (password) => {
+      const a = await env.access();
+      const d = JSON.parse(JSON.stringify(a));
+      const u = d.users.find((x) => x.id === NEW_ID);
+      if (u) u.password = password;
+      else d.users.push(newUser(NEW_ID, "history.user", plainRole(d).id, { password }));
+      return apply(env, d, { base: a });
+    };
+    assert.status(await setPwd("Abcdef12"), 200);
+    assert.status(await setPwd("Abcdef12"), 200, undefined, "по умолчанию тот же пароль снова");
+    assert.status(await policyPatch(env, { pwdHistory: 2 }), 200);
+    assert.status(await setPwd("Zyxwvu98"), 200);
+    for (const old of ["Zyxwvu98", "Abcdef12"]) {
+      const again = await setPwd(old);
+      assert.status(again, 422, "PASSWORD_POLICY", `повтор ${old}`);
+      assert.eq([again.body.field, again.body.params.reason, again.body.params.id], ["password", "history", NEW_ID], "поле, причина, пользователь");
+    }
+    assert.status(await setPwd("Qwerty77"), 200, undefined, "новый пароль");
+  }, { needs: ["getAccessPolicy", "patchAccessPolicy"] });
+
+  test("Требования к логину (0.46.0, D24): по умолчанию любой логин; length, digits, roleName — 422 у нового пользователя; прежний не проверяется; у пользователя каталога — loginInvalid", async () => {
+    const env = await makeEnv();
+    const add = async (id, login) => {
+      const a = await env.access();
+      const d = JSON.parse(JSON.stringify(a));
+      d.users.push(newUser(id, login, plainRole(d).id));
+      return apply(env, d, { base: a });
+    };
+    const SHORT_ID = "9fff0001-0000-4000-8000-000000000002";
+    assert.status(await add(SHORT_ID, "a"), 200, undefined, "по умолчанию — и логин из одной буквы");
+    const before = (await env.ok("GET", "/access")).version;
+    assert.status(await policyPatch(env, { loginMinLength: 6, loginMinDigits: 2 }), 200);
+    assert.ok((await env.ok("GET", "/access")).version !== before, "признак каталога зависит от требований: версия снимка новая");
+    const cases = [["abc12", "length"], ["abcdef1", "digits"]];
+    for (const [login, reason] of cases) {
+      const res = await add(NEW_ID, login);
+      assert.status(res, 422, "VALIDATION_FAILED", login);
+      assert.eq([res.body.field, res.body.params.reason, res.body.params.id], ["login", reason, NEW_ID], `${login}: поле и причина`);
+    }
+    assert.status(await add(NEW_ID, "abcd12"), 200, undefined, "6 знаков и 2 цифры");
+    // Прежний пользователь требованиям не отвечает, но его правка проходит
+    const a = await env.access();
+    const d = JSON.parse(JSON.stringify(a));
+    d.users.find((u) => u.id === SHORT_ID).name = "Прежний";
+    assert.status(await apply(env, d, { base: a }), 200, undefined, "прежний пользователь");
+    assert.ok(!(await env.pages("/access/users")).find((u) => u.id === SHORT_ID).loginInvalid, "у своего пользователя признака нет");
+    assert.status(await policyPatch(env, { loginMinLength: 0, loginMinDigits: 0, loginNotRoleName: true }), 200);
+    const role = plainRole(a);
+    const clash = await add("9fff0001-0000-4000-8000-000000000003", role.name.toUpperCase());
+    assert.status(clash, 422, "VALIDATION_FAILED", "имя роли");
+    assert.eq(clash.body.params.reason, "roleName", "причина");
+    const cat = FX.access.users.find((u) => u.catalogId);
+    if (!cat) return;
+    assert.status(await policyPatch(env, { loginMinLength: 100 }), 200);
+    const users = await env.pages("/access/users");
+    assert.eq(users.find((u) => u.id === cat.id).loginInvalid, true, "пользователь каталога — признак, не отказ");
+    assert.ok(!users.find((u) => u.id === meId).loginInvalid, "у пользователя не из каталога признака нет");
+  }, { needs: ["getAccessPolicy", "patchAccessPolicy", "kind:camera"] });
+
+  test("Блокировка (0.46.0, D23): lockedUntil у заблокированного; unlock — null, новая версия снимка, история и аудит; повтор — 200 без изменений; 404; управляющий с «Администратора» не снимает — 403", async () => {
+    const until = new Date(Date.parse(FX.capturedAt) + 3600000).toISOString().replace(/\.\d{3}Z$/, "Z");
+    const adm = A.roles.find((r) => r.global.unr);
+    const target = A.users.find((u) => u.enabled && u.id !== meId && !u.catalogId && !u.roleIds.includes(adm.id) && !A.groups.some((g) => g.memberIds.includes(u.id) && g.roleIds.includes(adm.id)));
+    const admin2 = A.users.find((u) => u.enabled && u.id !== meId && u.roleIds.includes(adm.id));
+    const users = A.users.map((u) => (u.id === target.id || u.id === admin2.id ? Object.assign({}, u, { lockedUntil: until }) : u));
+    const env = await makeEnv({ fixturePatch: { access: { users } } });
+    const locked = (await env.pages("/access/users")).find((u) => u.id === target.id);
+    assert.ok(locked.lockedUntil && Date.parse(locked.lockedUntil) > env.now, "заблокирован до срока");
+    const was = (await env.ok("GET", "/access")).version;
+    const res = await env.call("POST", `/access/users/${target.id}/unlock`);
+    assert.status(res, 200);
+    assert.eq([res.body.id, res.body.lockedUntil], [target.id, null], "блокировки нет");
+    const now = (await env.ok("GET", "/access")).version;
+    assert.ok(now !== was && res.headers.etag === `"${now}"`, "новая версия снимка в ETag");
+    assert.eq((await env.pages("/access/users")).find((u) => u.id === target.id).lockedUntil, null, "в перечне — null");
+    const h = (await env.pages("/access/history"))[0];
+    assert.ok(h.userId === target.id && h.text.includes(target.login), "запись истории прав");
+    if (FX.reference.capabilities.features.includes("journalAudit") && FX.reference.capabilities.operations.includes("listJournal")) {
+      const j = await env.ok("GET", "/journal?kind=api.unlockAccessUser&limit=5");
+      assert.ok(j.items.some((x) => x.fields && x.fields.path === `/access/users/${target.id}/unlock`), "запись аудита");
+    }
+    const again = await env.call("POST", `/access/users/${target.id}/unlock`);
+    assert.status(again, 200, undefined, "повтор");
+    assert.eq((await env.ok("GET", "/access")).version, now, "без изменений версия та же");
+    assert.status(await env.call("POST", "/access/users/9fff9999-0000-4000-8000-000000000000/unlock"), 404, "NOT_FOUND");
+    // Управляющий: роль с USERS_RIGHTS_SETUP, человек не администратор
+    const roles = JSON.parse(JSON.stringify(A.roles));
+    const mgr = roles.find((r) => !r.global.unr && r.global.feat.includes("WEB_UI_LOGIN"));
+    mgr.global.feat.push("USERS_RIGHTS_SETUP");
+    mgr.global.ur = "ALL";
+    const man = A.users.find((u) => u.enabled && u.id !== meId && u.roleIds.includes(mgr.id) && !u.roleIds.includes(adm.id) && !u.catalogId);
+    const menv = await makeEnv({ actAs: man.login, fixturePatch: { access: { roles, users } } });
+    assert.status(await menv.call("POST", `/access/users/${admin2.id}/unlock`), 403, "PERMISSION_DENIED", "администратора — только администратор");
+    assert.status(await menv.call("POST", `/access/users/${target.id}/unlock`), 200, undefined, "управляющий снимает с обычного пользователя");
+  }, { needs: ["unlockAccessUser", "kind:camera"] });
+
   ApiTest.loaded("api-access.js");
 })();

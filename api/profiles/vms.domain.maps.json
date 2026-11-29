@@ -1,0 +1,83 @@
+{
+ "id": "vms.domain.maps/1",
+ "version": "1.0",
+ "label": "Опции домена: карты",
+ "owner": "mockup",
+ "reviewers": [
+  "w2c"
+ ],
+ "uses": [],
+ "properties": {
+  "map": {
+   "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "provider": {
+      "type": "string",
+      "enum": [
+       "osm",
+       "google",
+       "yandex",
+       "2gis",
+       "image"
+      ],
+      "default": "osm"
+     },
+     "zoomMin": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 19
+     },
+     "zoomMax": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 19
+     },
+     "zoomDefault": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 19
+     },
+     "center": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "lat",
+       "lon"
+      ],
+      "properties": {
+       "lat": {
+        "type": "number",
+        "minimum": -90,
+        "maximum": 90
+       },
+       "lon": {
+        "type": "number",
+        "minimum": -180,
+        "maximum": 180
+       }
+      }
+     }
+    }
+   },
+   "meaning": "Карты: `provider` (`osm`, `google`, `yandex`, `2gis`, `image`; `osm`), `zoomMin`, `zoomMax`, `zoomDefault` (0–19; порядок проверяет сервер, `422 VALIDATION_FAILED`, `params.reason` `zoomOrder`), `center` `{lat, lon}`",
+   "since": "1.0"
+  },
+  "mapApiKey": {
+   "schema": {
+    "type": "string",
+    "writeOnly": true,
+    "maxLength": 500
+   },
+   "meaning": "Ключ API поставщика карт: только на запись, в ответе — `secrets.mapApiKey`",
+   "since": "1.0"
+  }
+ },
+ "changes": [
+  {
+   "version": "1.0",
+   "what": "Новый профиль, запрос об опциях домена (ответ владельца 2026-11-16, п. 1): группа «Карты» — `map` и `mapApiKey`"
+  }
+ ]
+}

@@ -310,6 +310,7 @@ BRIDGE_CLOSED = {
     "listAccessUsers": _ACCESS, "listAccessGroups": _ACCESS, "listAccessHistory": _ACCESS, "listAccessCellHistory": _ACCESS,
     "listRoleObjects": _ACCESS, "listStreamAccounts": _ACCESS, "createStreamAccount": _ACCESS, "patchStreamAccount": _ACCESS,
     "deleteStreamAccount": _ACCESS, "resetStreamAccountPassword": _ACCESS,
+    "getAccessPolicy": _ACCESS, "patchAccessPolicy": _ACCESS, "unlockAccessUser": _ACCESS,
     "revertOperation": _REDO, "redoOperation": _REDO, "retryFailedOperation": _REDO,
     "pauseOperation": _OLD, "resumeOperation": _OLD,
     "listMaintenanceWindows": _OLD, "createMaintenanceWindow": _OLD, "getMaintenanceWindow": _OLD,

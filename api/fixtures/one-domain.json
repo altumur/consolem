@@ -19,7 +19,13 @@
    "implements": [
     "core.domain/1",
     "vms.scenarios/1",
-    "vms.relays/1"
+    "vms.relays/1",
+    "vms.domain.storage/1",
+    "vms.domain.alarms/1",
+    "vms.domain.ptz/1",
+    "vms.domain.time/1",
+    "vms.domain.maps/1",
+    "vms.domain.export/1"
    ],
    "capabilities": [
     "rename"
@@ -30,7 +36,788 @@
    "schema": {
     "type": "object",
     "additionalProperties": false,
-    "properties": {}
+    "properties": {
+     "keep": {
+      "x-label": {
+       "key": "field.domain.keep",
+       "text": "Хранение данных",
+       "lang": "ru"
+      },
+      "x-ui-group": {
+       "key": "group.domain.storage",
+       "text": "Хранение данных",
+       "lang": "ru"
+      },
+      "x-ui-order": 1,
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "sysLogDays": {
+        "x-label": {
+         "key": "field.domain.keep.sysLogDays",
+         "text": "Системный журнал: срок хранения",
+         "lang": "ru"
+        },
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000,
+        "default": 30,
+        "x-ui-unit": "сут",
+        "description": "Сколько суток хранить записи системного журнала"
+       },
+       "sysLogCleanHours": {
+        "x-label": {
+         "key": "field.domain.keep.sysLogCleanHours",
+         "text": "Системный журнал: очистка каждые",
+         "lang": "ru"
+        },
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000,
+        "default": 720,
+        "x-ui-unit": "ч",
+        "description": "Как часто сервер удаляет старые записи системного журнала, часы"
+       },
+       "metaDays": {
+        "x-label": {
+         "key": "field.domain.keep.metaDays",
+         "text": "Метаданные детекторов: срок хранения",
+         "lang": "ru"
+        },
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1000,
+        "default": 30,
+        "x-ui-unit": "сут",
+        "description": "Сколько суток хранить метаданные детекторов; 0 — без срока"
+       },
+       "metaPath": {
+        "x-label": {
+         "key": "field.domain.keep.metaPath",
+         "text": "Метаданные: сетевая папка",
+         "lang": "ru"
+        },
+        "type": "string",
+        "maxLength": 260,
+        "default": "",
+        "description": "Сетевая папка для метаданных (`\\\\сервер\\папка`). Пустая строка — диск сервера"
+       },
+       "metaUser": {
+        "x-label": {
+         "key": "field.domain.keep.metaUser",
+         "text": "Метаданные: пользователь папки",
+         "lang": "ru"
+        },
+        "type": "string",
+        "maxLength": 100,
+        "default": "",
+        "description": "Учётная запись сетевой папки метаданных. Пароль — свойство `keepMetaPassword`"
+       },
+       "eventsDays": {
+        "x-label": {
+         "key": "field.domain.keep.eventsDays",
+         "text": "События: срок хранения",
+         "lang": "ru"
+        },
+        "type": "integer",
+        "minimum": 0,
+        "x-ui-unit": "сут",
+        "description": "Сколько суток хранить события. Перенесено из `/settings` (`events.retentionDays`): значения двух мест сервер не сводит"
+       },
+       "alarmsDays": {
+        "x-label": {
+         "key": "field.domain.keep.alarmsDays",
+         "text": "Тревоги: срок хранения",
+         "lang": "ru"
+        },
+        "type": "integer",
+        "minimum": 0,
+        "x-ui-unit": "сут",
+        "description": "Сколько суток хранить тревоги. Перенесено из `/settings` (`alarms.retentionDays`): значения двух мест сервер не сводит"
+       }
+      },
+      "description": "Сроки хранения журналов, событий, тревог и метаданных домена. Профиль vms.domain.storage/1 1.0 (пункты B16, F348; запрос об опциях домена, п. 1)"
+     },
+     "keepMetaPassword": {
+      "x-label": {
+       "key": "field.domain.keepMetaPassword",
+       "text": "Метаданные: пароль папки",
+       "lang": "ru"
+      },
+      "x-ui-group": {
+       "key": "group.domain.storage",
+       "text": "Хранение данных",
+       "lang": "ru"
+      },
+      "x-ui-order": 2,
+      "type": "string",
+      "writeOnly": true,
+      "maxLength": 200,
+      "description": "Пароль сетевой папки метаданных (`keep.metaUser`). Только на запись: в ответах его нет, вместо него `secrets.keepMetaPassword`"
+     },
+     "alarm": {
+      "x-label": {
+       "key": "field.domain.alarm",
+       "text": "Обработка тревог",
+       "lang": "ru"
+      },
+      "x-ui-group": {
+       "key": "group.domain.alarms",
+       "text": "Обработка тревог",
+       "lang": "ru"
+      },
+      "x-ui-order": 1,
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "reactMin": {
+        "x-label": {
+         "key": "field.domain.alarm.reactMin",
+         "text": "Время на реакцию",
+         "lang": "ru"
+        },
+        "type": [
+         "integer",
+         "null"
+        ],
+        "minimum": 2,
+        "maximum": 5760,
+        "default": 5,
+        "x-ui-unit": "мин",
+        "description": "Сколько минут оператор может не брать тревогу в работу, от 2 минут до 96 часов. `null` — не задано: срока нет"
+       },
+       "onLayoutMin": {
+        "x-label": {
+         "key": "field.domain.alarm.onLayoutMin",
+         "text": "Камера на тревожной раскладке",
+         "lang": "ru"
+        },
+        "type": [
+         "integer",
+         "null"
+        ],
+        "minimum": 0,
+        "maximum": 5760,
+        "default": 3,
+        "x-ui-unit": "мин",
+        "description": "Сколько минут камера тревоги остаётся на тревожной раскладке, от 0 минут до 96 часов. `null` — не задано: камера остаётся, пока тревогу не обработают"
+       },
+       "commentRequired": {
+        "x-label": {
+         "key": "field.domain.alarm.commentRequired",
+         "text": "Комментарий обязателен",
+         "lang": "ru"
+        },
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "confirmed",
+          "suspicious",
+          "false"
+         ],
+         "x-enum-labels": {
+          "confirmed": {
+           "key": "enum.alarmVerdict.confirmed",
+           "text": "Тревога",
+           "lang": "ru"
+          },
+          "suspicious": {
+           "key": "enum.alarmVerdict.suspicious",
+           "text": "Подозрительно",
+           "lang": "ru"
+          },
+          "false": {
+           "key": "enum.alarmVerdict.false",
+           "text": "Ложная тревога",
+           "lang": "ru"
+          }
+         }
+        },
+        "default": [
+         "suspicious"
+        ],
+        "description": "При каких оценках тревоги оператор обязан написать комментарий"
+       },
+       "domainEvents": {
+        "x-label": {
+         "key": "field.domain.alarm.domainEvents",
+         "text": "Тревога на весь домен",
+         "lang": "ru"
+        },
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "default": [],
+        "description": "Какие события считать тревогой на весь домен: коды из `UnitKind.events`. Другое значение — `422 VALIDATION_FAILED`, `field` `/properties/alarm/domainEvents`. Перенесено из `/settings` (`alarms.domain`): значения двух мест сервер не сводит"
+       }
+      },
+      "description": "Обработка тревог в домене. Профиль vms.domain.alarms/1 1.0 (пункт D53; запрос об опциях домена, п. 1)"
+     },
+     "ptz": {
+      "x-label": {
+       "key": "field.domain.ptz",
+       "text": "Управление PTZ",
+       "lang": "ru"
+      },
+      "x-ui-group": {
+       "key": "group.domain.ptz",
+       "text": "Управление PTZ",
+       "lang": "ru"
+      },
+      "x-ui-order": 1,
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "idleSec": {
+        "x-label": {
+         "key": "field.domain.ptz.idleSec",
+         "text": "Отдать управление через",
+         "lang": "ru"
+        },
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 345600,
+        "default": 30,
+        "x-ui-unit": "с",
+        "description": "Через сколько секунд бездействия оператор теряет управление PTZ-камерой, от 1 секунды до 96 часов"
+       },
+       "showOwner": {
+        "x-label": {
+         "key": "field.domain.ptz.showOwner",
+         "text": "Показывать, кто управляет",
+         "lang": "ru"
+        },
+        "type": "boolean",
+        "default": true,
+        "description": "Показывать оператору имя того, кто сейчас управляет PTZ-камерой с более высоким приоритетом"
+       }
+      },
+      "description": "Управление PTZ-камерами домена. Профиль vms.domain.ptz/1 1.0 (пункт F56). Чувствительность джойстика — у пульта (`input.keyboard`, `joystickSensitivity`)"
+     },
+     "ntp": {
+      "x-label": {
+       "key": "field.domain.ntp",
+       "text": "Синхронизация времени",
+       "lang": "ru"
+      },
+      "x-ui-group": {
+       "key": "group.domain.time",
+       "text": "Время",
+       "lang": "ru"
+      },
+      "x-ui-order": 1,
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "enabled": {
+        "x-label": {
+         "key": "field.domain.ntp.enabled",
+         "text": "Синхронизировать время серверов",
+         "lang": "ru"
+        },
+        "type": "boolean",
+        "default": false,
+        "description": "Серверы домена берут время у сервера `server`"
+       },
+       "server": {
+        "x-label": {
+         "key": "field.domain.ntp.server",
+         "text": "Сервер времени",
+         "lang": "ru"
+        },
+        "type": "string",
+        "maxLength": 255,
+        "description": "Адрес NTP-сервера. Перенесено из `/settings` (`ntp.server`): значения двух мест сервер не сводит"
+       },
+       "intervalMin": {
+        "x-label": {
+         "key": "field.domain.ntp.intervalMin",
+         "text": "Синхронизировать каждые",
+         "lang": "ru"
+        },
+        "type": "integer",
+        "minimum": 15,
+        "maximum": 10080,
+        "default": 1440,
+        "x-ui-unit": "мин",
+        "description": "Период синхронизации, минуты"
+       },
+       "devices": {
+        "x-label": {
+         "key": "field.domain.ntp.devices",
+         "text": "Также на IP-устройствах",
+         "lang": "ru"
+        },
+        "type": "boolean",
+        "default": false,
+        "description": "Сервер передаёт время и IP-устройствам ONVIF домена"
+       }
+      },
+      "description": "Синхронизация времени серверов домена (NTP). Профиль vms.domain.time/1 1.0 (пункты F352, F383)"
+     },
+     "map": {
+      "x-label": {
+       "key": "field.domain.map",
+       "text": "Карты",
+       "lang": "ru"
+      },
+      "x-ui-group": {
+       "key": "group.domain.maps",
+       "text": "Карты",
+       "lang": "ru"
+      },
+      "x-ui-order": 1,
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "provider": {
+        "x-label": {
+         "key": "field.domain.map.provider",
+         "text": "Поставщик карт",
+         "lang": "ru"
+        },
+        "type": "string",
+        "enum": [
+         "osm",
+         "google",
+         "yandex",
+         "2gis",
+         "image"
+        ],
+        "default": "osm",
+        "x-enum-labels": {
+         "osm": {
+          "key": "enum.mapProvider.osm",
+          "text": "OpenStreetMap",
+          "lang": "ru"
+         },
+         "google": {
+          "key": "enum.mapProvider.google",
+          "text": "Google",
+          "lang": "ru"
+         },
+         "yandex": {
+          "key": "enum.mapProvider.yandex",
+          "text": "Яндекс",
+          "lang": "ru"
+         },
+         "2gis": {
+          "key": "enum.mapProvider.2gis",
+          "text": "2ГИС",
+          "lang": "ru"
+         },
+         "image": {
+          "key": "enum.mapProvider.image",
+          "text": "Растровое или векторное изображение",
+          "lang": "ru"
+         }
+        },
+        "description": "Чьи карты показывает клиент. Ключ API — свойство `mapApiKey`"
+       },
+       "zoomMin": {
+        "x-label": {
+         "key": "field.domain.map.zoomMin",
+         "text": "Наименьший масштаб",
+         "lang": "ru"
+        },
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 19,
+        "description": "0–19"
+       },
+       "zoomMax": {
+        "x-label": {
+         "key": "field.domain.map.zoomMax",
+         "text": "Наибольший масштаб",
+         "lang": "ru"
+        },
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 19,
+        "description": "0–19"
+       },
+       "zoomDefault": {
+        "x-label": {
+         "key": "field.domain.map.zoomDefault",
+         "text": "Масштаб при открытии",
+         "lang": "ru"
+        },
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 19,
+        "description": "0–19. Сервер проверяет порядок `zoomMin` ≤ `zoomDefault` ≤ `zoomMax` у заданных полей: нарушение — `422 VALIDATION_FAILED`, `field` `/properties/map`, `params.reason` `zoomOrder`"
+       },
+       "center": {
+        "x-label": {
+         "key": "field.domain.map.center",
+         "text": "Центр карты",
+         "lang": "ru"
+        },
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "lat",
+         "lon"
+        ],
+        "properties": {
+         "lat": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+         },
+         "lon": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+         }
+        },
+        "description": "Где открывается карта: широта и долгота"
+       }
+      },
+      "description": "Карты домена. Профиль vms.domain.maps/1 1.0"
+     },
+     "mapApiKey": {
+      "x-label": {
+       "key": "field.domain.mapApiKey",
+       "text": "Ключ API карт",
+       "lang": "ru"
+      },
+      "x-ui-group": {
+       "key": "group.domain.maps",
+       "text": "Карты",
+       "lang": "ru"
+      },
+      "x-ui-order": 2,
+      "type": "string",
+      "writeOnly": true,
+      "maxLength": 500,
+      "description": "Ключ API поставщика карт. Только на запись: в ответах его нет, вместо него `secrets.mapApiKey`"
+     },
+     "export": {
+      "x-label": {
+       "key": "field.domain.export",
+       "text": "Шаблон экспорта",
+       "lang": "ru"
+      },
+      "x-ui-group": {
+       "key": "group.domain.export",
+       "text": "Шаблон экспорта",
+       "lang": "ru"
+      },
+      "x-ui-order": 1,
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "orientation": {
+        "x-label": {
+         "key": "field.domain.export.orientation",
+         "text": "Ориентация страницы",
+         "lang": "ru"
+        },
+        "type": "string",
+        "enum": [
+         "portrait",
+         "landscape"
+        ],
+        "default": "portrait",
+        "x-enum-labels": {
+         "portrait": {
+          "key": "enum.orientation.portrait",
+          "text": "Книжная",
+          "lang": "ru"
+         },
+         "landscape": {
+          "key": "enum.orientation.landscape",
+          "text": "Альбомная",
+          "lang": "ru"
+         }
+        },
+        "description": "Ориентация страницы PDF"
+       },
+       "font": {
+        "x-label": {
+         "key": "field.domain.export.font",
+         "text": "Шрифт",
+         "lang": "ru"
+        },
+        "type": "string",
+        "maxLength": 100,
+        "description": "Название шрифта текста PDF"
+       },
+       "fontSize": {
+        "x-label": {
+         "key": "field.domain.export.fontSize",
+         "text": "Размер шрифта",
+         "lang": "ru"
+        },
+        "type": "integer",
+        "minimum": 6,
+        "maximum": 36,
+        "default": 8,
+        "x-ui-unit": "пт",
+        "description": "Размер шрифта, пункты"
+       },
+       "color": {
+        "x-label": {
+         "key": "field.domain.export.color",
+         "text": "Цвет текста",
+         "lang": "ru"
+        },
+        "type": "string",
+        "pattern": "^#[0-9A-Fa-f]{6}$",
+        "default": "#000000",
+        "description": "Цвет текста PDF: `#RRGGBB`"
+       },
+       "fontStyle": {
+        "x-label": {
+         "key": "field.domain.export.fontStyle",
+         "text": "Начертание шрифта",
+         "lang": "ru"
+        },
+        "type": "string",
+        "enum": [
+         "regular",
+         "bold",
+         "italic",
+         "boldItalic"
+        ],
+        "default": "regular",
+        "x-enum-labels": {
+         "regular": {
+          "key": "enum.fontStyle.regular",
+          "text": "Обычный",
+          "lang": "ru"
+         },
+         "bold": {
+          "key": "enum.fontStyle.bold",
+          "text": "Полужирный",
+          "lang": "ru"
+         },
+         "italic": {
+          "key": "enum.fontStyle.italic",
+          "text": "Курсив",
+          "lang": "ru"
+         },
+         "boldItalic": {
+          "key": "enum.fontStyle.boldItalic",
+          "text": "Полужирный курсив",
+          "lang": "ru"
+         }
+        },
+        "description": "Начертание шрифта текста PDF"
+       },
+       "backgroundFileId": {
+        "x-label": {
+         "key": "field.domain.export.backgroundFileId",
+         "text": "Фон страницы",
+         "lang": "ru"
+        },
+        "type": [
+         "string",
+         "null"
+        ],
+        "maxLength": 100,
+        "description": "Файл фона страницы: `id` из `POST /files`, PNG до 1 МБ. `null` — без фона. Сервер проверяет файл: нет такого файла или он чужой — `422 VALIDATION_FAILED`, `field` `/properties/export/backgroundFileId`; не PNG — то же, `params.reason` `fileType`; больше 1 МБ — `params.reason` `fileSize`; срок файла вышел — `410 FILE_EXPIRED`. После записи сервер забирает файл себе"
+       },
+       "watermarkFileId": {
+        "x-label": {
+         "key": "field.domain.export.watermarkFileId",
+         "text": "Файл водяного знака",
+         "lang": "ru"
+        },
+        "type": [
+         "string",
+         "null"
+        ],
+        "maxLength": 100,
+        "description": "Файл водяного знака: `id` из `POST /files`, PNG, JPEG или BMP до 1 МБ (какие типы принимает загрузка — `reference.limits.fileTypes`). `null` — без знака. Проверки — как у `backgroundFileId`"
+       },
+       "watermarkOpacity": {
+        "x-label": {
+         "key": "field.domain.export.watermarkOpacity",
+         "text": "Непрозрачность водяного знака",
+         "lang": "ru"
+        },
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100,
+        "default": 0,
+        "x-ui-unit": "%",
+        "description": "0–100 %"
+       },
+       "watermarkArea": {
+        "x-label": {
+         "key": "field.domain.export.watermarkArea",
+         "text": "Область водяного знака",
+         "lang": "ru"
+        },
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "left",
+         "top",
+         "right",
+         "bottom"
+        ],
+        "properties": {
+         "left": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+         },
+         "top": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+         },
+         "right": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+         },
+         "bottom": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+         }
+        },
+        "default": {
+         "left": 0,
+         "top": 0,
+         "right": 100,
+         "bottom": 100
+        },
+        "description": "Границы области на странице, % от ширины и высоты. Сервер ставит знак в центр области. `left` не меньше `right` или `top` не меньше `bottom` — `422 VALIDATION_FAILED`, `field` `/properties/export/watermarkArea`, `params.reason` `area`"
+       },
+       "blocks": {
+        "x-label": {
+         "key": "field.domain.export.blocks",
+         "text": "Места блоков на странице",
+         "lang": "ru"
+        },
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "comment": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "left",
+           "top",
+           "right",
+           "bottom"
+          ],
+          "x-label": {
+           "key": "field.domain.export.blocks.comment",
+           "text": "Комментарий",
+           "lang": "ru"
+          },
+          "properties": {
+           "left": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+           },
+           "top": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+           },
+           "right": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+           },
+           "bottom": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+           }
+          }
+         },
+         "frame": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "left",
+           "top",
+           "right",
+           "bottom"
+          ],
+          "x-label": {
+           "key": "field.domain.export.blocks.frame",
+           "text": "Кадр",
+           "lang": "ru"
+          },
+          "properties": {
+           "left": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+           },
+           "top": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+           },
+           "right": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+           },
+           "bottom": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+           }
+          }
+         },
+         "time": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "left",
+           "top",
+           "right",
+           "bottom"
+          ],
+          "x-label": {
+           "key": "field.domain.export.blocks.time",
+           "text": "Дата и время кадра",
+           "lang": "ru"
+          },
+          "properties": {
+           "left": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+           },
+           "top": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+           },
+           "right": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+           },
+           "bottom": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+           }
+          }
+         }
+        },
+        "description": "Размеры и места трёх блоков PDF, границы в % от ширины и высоты страницы: `comment` — комментарий экспорта, `frame` — кадр, `time` — дата и время кадра. Нет блока — сервер ставит его на место по умолчанию. `left` не меньше `right` или `top` не меньше `bottom` — `422 VALIDATION_FAILED`, `field` `/properties/export/blocks/<блок>`, `params.reason` `area`"
+       }
+      },
+      "description": "Шаблон PDF выгрузки домена. Профиль vms.domain.export/1 1.0 (пункт B20)"
+     }
+    }
    }
   },
   {
@@ -13776,6 +14563,80 @@
    ]
   },
   {
+   "id": "vms.domain.alarms/1",
+   "label": {
+    "key": "profile.vms.domain.alarms/1",
+    "text": "Опции домена: обработка тревог",
+    "lang": "ru"
+   },
+   "version": "1.0",
+   "properties": [
+    "alarm"
+   ]
+  },
+  {
+   "id": "vms.domain.export/1",
+   "label": {
+    "key": "profile.vms.domain.export/1",
+    "text": "Опции домена: шаблон экспорта",
+    "lang": "ru"
+   },
+   "version": "1.0",
+   "properties": [
+    "export"
+   ]
+  },
+  {
+   "id": "vms.domain.maps/1",
+   "label": {
+    "key": "profile.vms.domain.maps/1",
+    "text": "Опции домена: карты",
+    "lang": "ru"
+   },
+   "version": "1.0",
+   "properties": [
+    "map",
+    "mapApiKey"
+   ]
+  },
+  {
+   "id": "vms.domain.ptz/1",
+   "label": {
+    "key": "profile.vms.domain.ptz/1",
+    "text": "Опции домена: управление PTZ",
+    "lang": "ru"
+   },
+   "version": "1.0",
+   "properties": [
+    "ptz"
+   ]
+  },
+  {
+   "id": "vms.domain.storage/1",
+   "label": {
+    "key": "profile.vms.domain.storage/1",
+    "text": "Опции домена: хранение данных",
+    "lang": "ru"
+   },
+   "version": "1.0",
+   "properties": [
+    "keep",
+    "keepMetaPassword"
+   ]
+  },
+  {
+   "id": "vms.domain.time/1",
+   "label": {
+    "key": "profile.vms.domain.time/1",
+    "text": "Опции домена: время",
+    "lang": "ru"
+   },
+   "version": "1.0",
+   "properties": [
+    "ntp"
+   ]
+  },
+  {
    "id": "vms.edge/1",
    "label": {
     "key": "profile.vms.edge/1",
@@ -14385,7 +15246,15 @@
    "domainId": null,
    "name": "Домен 1",
    "version": "1",
-   "properties": {},
+   "properties": {
+    "keep": {
+     "eventsDays": 90,
+     "alarmsDays": 365
+    },
+    "ntp": {
+     "server": "pool.ntp.org"
+    }
+   },
    "status": {
     "link": "online"
    }
@@ -26234,7 +27103,8 @@
     "mobileSessions": 0,
     "catalogId": null,
     "hasPassword": true,
-    "passwordByAdmin": true
+    "passwordByAdmin": true,
+    "lockedUntil": "2026-10-29T09:25:00Z"
    },
    {
     "id": "90000019-0000-4000-8000-000000000000",
@@ -34115,7 +34985,10 @@
     "getCreatable",
     "getUnitSchema",
     "openUnitSetupUi",
-    "validateUnits"
+    "validateUnits",
+    "getAccessPolicy",
+    "patchAccessPolicy",
+    "unlockAccessUser"
    ],
    "features": [
     "exportVideo",

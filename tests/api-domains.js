@@ -687,5 +687,107 @@
     }
   }, { needs: ["listLicenses", "getUnit", "kind:camera"], layer: "profile:vms.ptz/1", since: "1.4" });
 
+  /* Опции домена — свойства вида domain (0.46.0; профили vms.domain.storage/1 … vms.domain.export/1 1.0): PATCH /units/{uid} домена, группы x-ui-group.
+     Пункты B16, B20, D53, F56, F352, F383 отчёта против Axxon One */
+  const domPatch = async (env, properties) => {
+    const u = await env.ok("GET", U(d1.id));
+    return env.call("PATCH", U(d1.id), { properties }, v(u));
+  };
+  const optField = async (env, properties, field, reason) => {
+    const res = await domPatch(env, properties);
+    assert.status(res, 422, "VALIDATION_FAILED", JSON.stringify(properties));
+    assert.eq(res.body.field, field, "поле");
+    if (reason) assert.eq(res.body.params.reason, reason, "причина");
+  };
+
+  test("Опции домена: хранение данных (B16) — сроки, сетевая папка метаданных; пароль папки только на запись — secrets.keepMetaPassword; пределы — 422", async () => {
+    const env = await makeEnv();
+    const groups = (await env.ok("GET", "/kinds")).items.find((k) => k.kind === "domain").schema.properties;
+    assert.eq(groups.keep["x-ui-group"].text, "Хранение данных", "группа раздела «Опции»");
+    const res = await domPatch(env, { keep: { metaDays: 0, metaPath: "\\\\nas\\meta", metaUser: "svc", sysLogDays: 1000 }, keepMetaPassword: "Secret12" });
+    assert.status(res, 200);
+    assert.eq([res.body.properties.keep.metaDays, res.body.properties.keep.metaPath, res.body.properties.keep.metaUser, res.body.properties.keep.sysLogDays], [0, "\\\\nas\\meta", "svc", 1000], "значения записаны");
+    assert.eq(["keepMetaPassword" in res.body.properties, (res.body.secrets || {}).keepMetaPassword], [false, true], "пароль — только признак");
+    assert.eq(res.body.properties.keep.sysLogCleanHours, (await env.ok("GET", U(d1.id))).properties.keep.sysLogCleanHours, "правка сливается с прежним");
+    for (const keep of [{ sysLogDays: 0 }, { metaDays: 1001 }, { sysLogCleanHours: 1001 }]) await optField(env, { keep }, `/properties/keep/${Object.keys(keep)[0]}`);
+  }, { needs: ["getUnit", "patchUnit"], layer: "profile:vms.domain.storage/1", since: "1.0" });
+
+  test("Опции домена: обработка тревог (D53) — время на реакцию и на раскладке до 96 ч или «не задано» (null); тревога на весь домен — коды UnitKind.events, иначе 422", async () => {
+    const env = await makeEnv();
+    assert.status(await domPatch(env, { alarm: { reactMin: 5760, onLayoutMin: 0 } }), 200, undefined, "96 часов и 0");
+    const none = await domPatch(env, { alarm: { reactMin: null, onLayoutMin: null } });
+    assert.status(none, 200, undefined, "не задано");
+    assert.eq([none.body.properties.alarm.reactMin, none.body.properties.alarm.onLayoutMin].map((x) => x == null), [true, true], "значения сняты");
+    await optField(env, { alarm: { reactMin: 5761 } }, "/properties/alarm/reactMin");
+    await optField(env, { alarm: { reactMin: 1 } }, "/properties/alarm/reactMin");
+    await optField(env, { alarm: { onLayoutMin: 5761 } }, "/properties/alarm/onLayoutMin");
+    const code = (await env.ok("GET", "/kinds")).items.flatMap((k) => (k.events || []).filter((e) => e.alarm !== false).map((e) => e.id))[0];
+    const ok = await domPatch(env, { alarm: { domainEvents: [code], commentRequired: ["confirmed", "false"] } });
+    assert.status(ok, 200);
+    assert.eq([ok.body.properties.alarm.domainEvents, ok.body.properties.alarm.commentRequired], [[code], ["confirmed", "false"]], "записано");
+    await optField(env, { alarm: { domainEvents: ["нет такого"] } }, "/properties/alarm/domainEvents");
+    assert.status(await domPatch(env, { alarm: { commentRequired: ["maybe"] } }), 422, "VALIDATION_FAILED", "оценка вне списка");
+  }, { needs: ["getUnit", "patchUnit", "listKinds"], layer: "profile:vms.domain.alarms/1", since: "1.0" });
+
+  test("Опции домена: PTZ (F56) и время (F352, F383) — бездействие 1 с–96 ч, кто управляет; NTP: включение, период 15–10 080 мин, IP-устройства; пределы — 422", async () => {
+    const env = await makeEnv();
+    const res = await domPatch(env, { ptz: { idleSec: 345600, showOwner: false }, ntp: { enabled: true, server: "time.local", intervalMin: 15, devices: true } });
+    assert.status(res, 200);
+    const { ptz, ntp } = res.body.properties;
+    assert.eq([ptz.idleSec, ptz.showOwner, ntp.enabled, ntp.server, ntp.intervalMin, ntp.devices], [345600, false, true, "time.local", 15, true], "записано");
+    assert.status(await domPatch(env, { ptz: { idleSec: 1 } }), 200, undefined, "одна секунда");
+    await optField(env, { ptz: { idleSec: 0 } }, "/properties/ptz/idleSec");
+    await optField(env, { ptz: { idleSec: 345601 } }, "/properties/ptz/idleSec");
+    await optField(env, { ntp: { intervalMin: 14 } }, "/properties/ntp/intervalMin");
+    await optField(env, { ntp: { intervalMin: 10081 } }, "/properties/ntp/intervalMin");
+  }, { needs: ["getUnit", "patchUnit", "profile:vms.domain.time/1"], layer: "profile:vms.domain.ptz/1", since: "1.0" });
+
+  test("Опции домена: карты — поставщик, масштабы по порядку (иначе 422 zoomOrder), центр; ключ API только на запись — secrets.mapApiKey", async () => {
+    const env = await makeEnv();
+    const res = await domPatch(env, { map: { provider: "2gis", zoomMin: 2, zoomDefault: 10, zoomMax: 18, center: { lat: 55.75, lon: 37.62 } }, mapApiKey: "KEY-1" });
+    assert.status(res, 200);
+    assert.eq([res.body.properties.map.provider, res.body.properties.map.center, "mapApiKey" in res.body.properties, (res.body.secrets || {}).mapApiKey], ["2gis", { lat: 55.75, lon: 37.62 }, false, true], "записано, ключ скрыт");
+    await optField(env, { map: { zoomDefault: 1 } }, "/properties/map", "zoomOrder");
+    await optField(env, { map: { zoomMax: 20 } }, "/properties/map/zoomMax");
+    assert.status(await domPatch(env, { map: { provider: "bing" } }), 422, "VALIDATION_FAILED", "поставщик вне списка");
+    const renamed = await env.call("PATCH", U(d1.id), { name: "Домен с картой" }, v(await env.ok("GET", U(d1.id))));
+    assert.status(renamed, 200, undefined, "правка имени группу не проверяет");
+  }, { needs: ["getUnit", "patchUnit"], layer: "profile:vms.domain.maps/1", since: "1.0" });
+
+  test("Опции домена: шаблон экспорта (B20) — ориентация, шрифт, цвет, водяной знак; область — 422 area; файлы фона и знака — id из POST /files, тип и наличие проверяются", async () => {
+    const env = await makeEnv();
+    const res = await domPatch(env, { export: { orientation: "landscape", font: "Arial", fontSize: 36, color: "#1A2B3C", watermarkOpacity: 40, watermarkArea: { left: 10, top: 10, right: 90, bottom: 60 } } });
+    assert.status(res, 200);
+    assert.eq([res.body.properties.export.orientation, res.body.properties.export.fontSize, res.body.properties.export.color, res.body.properties.export.watermarkArea], ["landscape", 36, "#1A2B3C", { left: 10, top: 10, right: 90, bottom: 60 }], "записано");
+    await optField(env, { export: { watermarkArea: { left: 50, top: 0, right: 50, bottom: 100 } } }, "/properties/export/watermarkArea", "area");
+    await optField(env, { export: { fontSize: 5 } }, "/properties/export/fontSize");
+    await optField(env, { export: { color: "red" } }, "/properties/export/color");
+    await optField(env, { export: { backgroundFileId: "нет-такого" } }, "/properties/export/backgroundFileId");
+    if (!ApiTest.can("uploadFile")) return;
+    const png = await env.ok("POST", "/files?name=fon.png", new Blob(["PNG"], { type: "image/png" }), { "Content-Type": "image/png" });
+    const txt = await env.ok("POST", "/files?name=fon.txt", new Blob(["TXT"], { type: "text/plain" }), { "Content-Type": "text/plain" });
+    await optField(env, { export: { backgroundFileId: txt.id } }, "/properties/export/backgroundFileId", "fileType");
+    const set = await domPatch(env, { export: { backgroundFileId: png.id, watermarkFileId: png.id } });
+    assert.status(set, 200, undefined, "файлы PNG");
+    assert.eq([set.body.properties.export.backgroundFileId, set.body.properties.export.watermarkFileId], [png.id, png.id], "домен называет файл");
+    if (env.frozen) {
+      await env.advance(Math.ceil((Date.parse(png.expiresAt) - env.now) / 1000) + 60);
+      assert.status(await domPatch(env, { export: { backgroundFileId: png.id } }), 200, undefined, "срок прошёл, но сервер забрал файл себе");
+      assert.status(await domPatch(env, { export: { watermarkFileId: txt.id } }), 410, "FILE_EXPIRED", "срок файла, который никто не забрал, вышел");
+    }
+  }, { needs: ["getUnit", "patchUnit"], layer: "profile:vms.domain.export/1", since: "1.0" });
+
+  test("Опции домена: шаблон экспорта (B20) — начертание шрифта и места трёх блоков PDF (комментарий, кадр, дата и время); блок с левой границей не меньше правой — 422 area", async () => {
+    const env = await makeEnv();
+    const blocks = { comment: { left: 0, top: 0, right: 100, bottom: 10 }, frame: { left: 0, top: 10, right: 100, bottom: 90 }, time: { left: 70, top: 90, right: 100, bottom: 100 } };
+    const res = await domPatch(env, { export: { fontStyle: "boldItalic", blocks } });
+    assert.status(res, 200);
+    assert.eq([res.body.properties.export.fontStyle, res.body.properties.export.blocks.frame, res.body.properties.export.blocks.time], ["boldItalic", blocks.frame, blocks.time], "записано");
+    await optField(env, { export: { blocks: { time: { left: 90, top: 90, right: 80, bottom: 100 } } } }, "/properties/export/blocks/time", "area");
+    await optField(env, { export: { blocks: { frame: { left: 0, top: 0, right: 101, bottom: 50 } } } }, "/properties/export/blocks/frame/right");
+    assert.status(await domPatch(env, { export: { blocks: { title: blocks.frame } } }), 422, "VALIDATION_FAILED", "блока «title» нет");
+    assert.status(await domPatch(env, { export: { fontStyle: "underline" } }), 422, "VALIDATION_FAILED", "начертание вне списка");
+  }, { needs: ["getUnit", "patchUnit"], layer: "profile:vms.domain.export/1", since: "1.0" });
+
   ApiTest.loaded("api-domains.js");
 })();

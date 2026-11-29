@@ -3119,7 +3119,68 @@
     },
   };
 
+  /* ===== Опции домена — свойства вида domain (пункты B16, B20, D53, F56, F352, F383; ответ владельца 2026-11-16) ===== */
+
+  // Профили по группам опций: vms.domain.storage/1 (keep), vms.domain.ptz/1 (ptz), vms.domain.time/1 (ntp) сервер только
+  // хранит. Проверки — только когда правка трогает группу: прежние правки домена (имя) они не задевают.
+  // Отказ — 422 VALIDATION_FAILED, field — JSON Pointer поля, params.reason — почему
+  const optBad = (ctx, field, text, params) => ctx.problem(422, "VALIDATION_FAILED", text, { field, params: params || {} });
+  const optTouched = (patch, name) => !!(patch && patch.properties && patch.properties[name] !== undefined);
+  // vms.domain.alarms/1: тревога на весь домен — коды событий видов, как alarms.domain в /settings
+  function domainAlarmsProblem(p, ctx) {
+    const list = ((p || {}).alarm || {}).domainEvents;
+    if (!Array.isArray(list)) return null;
+    const known = ctx.eventCodes(), bad = list.find((k) => !known.has(k));
+    return bad === undefined ? null : optBad(ctx, "/properties/alarm/domainEvents", "Такого вида события нет", { value: bad });
+  }
+  const domainAlarms = {
+    beforeCreate: (u, parent, ctx) => domainAlarmsProblem(props(u), ctx),
+    beforeSet: (u, patch, whole, ctx) => (optTouched(patch, "alarm") ? domainAlarmsProblem(whole, ctx) : null),
+  };
+  // vms.domain.maps/1: zoomMin ≤ zoomDefault ≤ zoomMax у заданных полей
+  function domainMapProblem(p, ctx) {
+    const m = (p || {}).map || {};
+    const z = [m.zoomMin, m.zoomDefault, m.zoomMax].filter((x) => Number.isInteger(x));
+    return z.every((x, i) => !i || z[i - 1] <= x) ? null : optBad(ctx, "/properties/map", "Масштабы карты не по порядку: наименьший, при открытии, наибольший", { reason: "zoomOrder" });
+  }
+  const domainMaps = {
+    beforeCreate: (u, parent, ctx) => domainMapProblem(props(u), ctx),
+    beforeSet: (u, patch, whole, ctx) => (optTouched(patch, "map") ? domainMapProblem(whole, ctx) : null),
+  };
+  // vms.domain.export/1: область водяного знака и файлы шаблона (POST /files). Файл после записи сервер забирает себе
+  const EXPORT_FILES = { backgroundFileId: ["image/png"], watermarkFileId: ["image/png", "image/jpeg", "image/bmp"] };
+  const EXPORT_FILE_MAX = 1024 * 1024;
+  function domainExportProblem(given, p, ctx) {
+    const x = (p || {}).export || {};
+    const areaBad = (a) => !!a && (a.left >= a.right || a.top >= a.bottom);
+    if (areaBad(x.watermarkArea)) return optBad(ctx, "/properties/export/watermarkArea", "Левая и верхняя границы области — меньше правой и нижней", { reason: "area" });
+    // Места блоков PDF (комментарий, кадр, дата и время): те же границы, что у области знака
+    const block = Object.keys(x.blocks || {}).find((k) => areaBad(x.blocks[k]));
+    if (block) return optBad(ctx, `/properties/export/blocks/${block}`, "Левая и верхняя границы блока — меньше правой и нижней", { reason: "area" });
+    for (const [name, types] of Object.entries(EXPORT_FILES)) {
+      const id = (given || {})[name];
+      if (id == null) continue;
+      const field = `/properties/export/${name}`, f = ctx.fileOf(id);
+      if (!f) return optBad(ctx, field, "Такого файла нет", { id });
+      if (f.expired) return ctx.problem(410, "FILE_EXPIRED", "Срок файла вышел: загрузить файл заново", { field, params: { id } });
+      if (!types.includes(f.type)) return optBad(ctx, field, "Файл не того типа", { reason: "fileType", id, types: types.slice() });
+      if (f.size > EXPORT_FILE_MAX) return optBad(ctx, field, "Файл больше 1 МБ", { reason: "fileSize", id, limit: EXPORT_FILE_MAX });
+    }
+    return null;
+  }
+  const domainExport = {
+    beforeCreate: (u, parent, ctx) => domainExportProblem(props(u).export, props(u), ctx),
+    // Проверяются только присланные файлы: файл, который сервер уже забрал, правка других полей не трогает
+    beforeSet: (u, patch, whole, ctx) => (optTouched(patch, "export") ? domainExportProblem(patch.properties.export, whole, ctx) : null),
+    afterSet(u, before, ctx) {
+      const x = props(u).export || {};
+      Object.keys(EXPORT_FILES).forEach((name) => { if (x[name] != null) ctx.fileClaim(x[name]); });
+    },
+  };
+
   const HOOKS = {
+    "vms.domain.storage/1": {}, "vms.domain.ptz/1": {}, "vms.domain.time/1": {},
+    "vms.domain.alarms/1": domainAlarms, "vms.domain.maps/1": domainMaps, "vms.domain.export/1": domainExport,
     "vms.discovery/1": discovery, "vms.scenarios/1": scenarios, "vms.relays/1": relays,
     "core.domain/1": domain, "vms.server/1": server, "core.folder/1": folder, "vms.archive/1": archive, "vms.volume/1": volume,
     "vms.camera/1": camera, "vms.stream/1": stream, "vms.detector/1": detector, "vms.subdetector/1": subdetector, "vms.acs/1": acs,

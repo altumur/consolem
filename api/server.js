@@ -571,6 +571,15 @@
       unitEvent: (u, eventId, match, fields) => unitEvent(u, eventId, match, fields),
       // Ближайший запуск правила по расписанию с командой replicate на эту камеру (ISO) или null
       nextReplication: (cam) => nextReplication(cam),
+      // Коды событий видов, которые могут быть тревогой (как у alarms.domain в /settings): опции домена vms.domain.alarms/1
+      eventCodes: () => eventCodes(),
+      // Загруженный файл (POST /files) того, кто делает запрос: {id, name, type, size, expired} или null; claim — сервер
+      // забирает файл себе, срок больше не действует (шаблон экспорта домена, vms.domain.export/1)
+      fileOf: (id) => {
+        const x = files.get(id);
+        return x && x.owner === me ? { id: x.id, name: x.name, type: x.type, size: x.size, expired: !x.claimed && x.expiresAt <= now() } : null;
+      },
+      fileClaim: (id) => { const x = files.get(id); if (x) x.claimed = true; },
     };
     // Хуки вида — по его профилям (implements), только те, что сервер знает. У устройств (таблица devices) первыми — общие
     // хуки устройства (DEVICE: система, папки, ссылки, сервер-исполнитель, удаление), затем — профилей
@@ -615,6 +624,7 @@
       ruleRuns = [];
       prompts = [];
       secrets = new Map();
+      pwdUsed = new Map();
       files = new Map();
       ops = new Map();
       redoStack = [];
@@ -2175,7 +2185,8 @@
       if (!u) return false;
       return u.roleIds.some((r) => has(r) && live(u.roleUntil[r])) || a.groups.some((g) => g.memberIds.includes(id) && live(g.rolesUntil) && g.roleIds.some(has));
     }
-    const SERVER_USER = ["hasPassword", "passwordByAdmin"];
+    // lockedUntil (0.46.0) — блокировку ведёт сервер, снимает POST /access/users/{id}/unlock; loginInvalid сервер считает при чтении
+    const SERVER_USER = ["hasPassword", "passwordByAdmin", "lockedUntil", "loginInvalid"];
     const bare = (u) => { const c = clone(u); SERVER_USER.forEach((k) => delete c[k]); return c; };
     // Кто применяет: администратор — всё; управляющий — всё, кроме администратора, отказ на весь пакет.
     // Судится разница: строки, которых пакет не меняет, не проверяются
@@ -2212,10 +2223,37 @@
       const bad = pwd.length < P.minLength || (P.letter && !/\p{L}/u.test(pwd)) || (P.digit && !/\d/.test(pwd)) || (P.notLogin && pwd.toLowerCase().includes(u.login.toLowerCase()));
       return bad ? problem(422, "PASSWORD_POLICY", "Пароль не подходит по политике", { field: "password", params: { id: u.id } }) : null;
     }
-    // Почту видят администратор и управляющий, остальные — только свою
+    /* Политика паролей и входа (0.46.0, GET/PATCH /access/policy): одна на систему, как пользователи. Набора с ней нет —
+       она собирается из reference.access.passwordPolicy и sec.pwdage опций, прочее — умолчания контракта: прежнее поведение.
+       Справочник её только показывает: правка политики переписывает reference.access.passwordPolicy, проверка пароля читает его.
+       Вход стенд не моделирует: блокировку, адреса клиентов, один вход и «Запомнить меня» он только хранит */
+    const POLICY_DEFAULTS = { pwdHistory: 0, pwdage: 0, lockAfterFails: 0, lockMinutes: 30, singleLogon: false, rememberMe: true, clientIpAllow: [], privacyMask: "mosaic",
+      loginMinLength: 0, loginMinDigits: 0, loginNotRoleName: false };
+    function accessPolicy() {
+      if (db.accessPolicy) return db.accessPolicy;
+      const P = db.reference.access.passwordPolicy || {};
+      const age = ((db.settings || {}).values || {})["sec.pwdage"];
+      const complexity = P.letter && P.digit && P.notLogin ? "userAndPassword" : P.letter && P.digit ? "password" : "none";
+      db.accessPolicy = Object.assign({ version: newVersion() }, clone(POLICY_DEFAULTS), { pwdMinLength: P.minLength == null ? 8 : P.minLength, pwdComplexity: complexity },
+        Number.isInteger(age) && age >= 0 ? { pwdage: age } : {});
+      return db.accessPolicy;
+    }
+    // Пароли пользователей для проверки повтора (pwdHistory): только в памяти стенда, новые первыми. Бэкенд хранит хеши
+    let pwdUsed = new Map();
+    // Логин нового пользователя против требований политики: причина отказа или null. По умолчанию требований нет
+    function loginReason(login, roles) {
+      const P = accessPolicy(), s = String(login || "");
+      if (P.loginMinLength && s.length < P.loginMinLength) return "length";
+      if (P.loginMinDigits && (s.match(/\d/g) || []).length < P.loginMinDigits) return "digits";
+      if (P.loginNotRoleName && roles.some((r) => lower(r.name) === lower(s))) return "roleName";
+      return null;
+    }
+    // Почту видят администратор и управляющий, остальные — только свою. Логин пользователя каталога, который не отвечает
+    // требованиям политики, — признак loginInvalid, а не отказ: консоль этот логин не выбирает
     function accessView() {
       const a = clone(db.access);
       if (!holdsAdmin(a, me) && !managesUsers(a, me)) a.users.forEach((u) => { if (u.id !== me) u.email = ""; });
+      a.users.forEach((u) => { if (u.catalogId && loginReason(u.login, a.roles)) u.loginInvalid = true; });
       return a;
     }
     // Снимок: версия, роли без списка объектов, каталоги. Люди, группы, история и объекты роли — своими перечнями
@@ -5246,12 +5284,20 @@
           });
           const why = accessProblem(next);
           if (why) return why;
+          // Требования политики к логину (0.46.0, пункт D24) — только у нового пользователя не из каталога; по умолчанию их нет
+          for (const u of next.users) {
+            if (u.catalogId || a.users.some((x) => x.id === u.id)) continue;
+            const reason = loginReason(u.login, next.roles);
+            if (reason) return problem(422, "VALIDATION_FAILED", "Логин не подходит по политике", { field: "login", params: { id: u.id, reason } });
+          }
+          const keep = accessPolicy().pwdHistory;
           for (const [id, pwd] of passwords) {
             const u = next.users.find((x) => x.id === id);
             if (!u) continue;
             if (u.catalogId) return problem(422, "VALIDATION_FAILED", "Пароль хранится в каталоге", { field: "password", params: { id } });
             const weak = policyProblem(u, pwd);
             if (weak) return weak;
+            if (keep && (pwdUsed.get(id) || []).slice(0, keep).includes(pwd)) return problem(422, "PASSWORD_POLICY", "Этот пароль уже был недавно", { field: "password", params: { id, reason: "history" } });
           }
           if (body.dryRun) return { status: 200, body: { applied: false, access: null }, headers: { ETag: etag(a) } };
           // Повтор на кластеры без изменений записей: версия снимка не меняется, меняется расхождение
@@ -5263,6 +5309,7 @@
             if (!passwords.has(u.id)) return;
             u.hasPassword = true;
             u.passwordByAdmin = admin || u.id === me;
+            pwdUsed.set(u.id, [passwords.get(u.id)].concat(pwdUsed.get(u.id) || []).slice(0, 24));
           });
           const actor = (a.users.find((u) => u.id === me) || {}).login || "";
           const at = iso(now());
@@ -5275,6 +5322,53 @@
           bump(a);
           send("entity.changed", { kind: "access", version: a.version });
           return { status: 200, body: Object.assign({ applied: true, access: accessSnapshot(), clusters: clusterNames().length }, spread.length ? { notApplied: spread } : {}), headers: { ETag: etag(a) } };
+        },
+      ],
+      [
+        "PATCH",
+        "/access/policy",
+        (p, q, body, headers) => {
+          const P = accessPolicy();
+          const bad = precondition(P, headers);
+          if (bad) return bad;
+          if (!holdsAdmin(db.access, me) && !managesUsers(db.access, me)) return problem(403, "PERMISSION_DENIED", "Нет права менять политику паролей и входа");
+          const seen = new Set();
+          for (const [i, r] of (body.clientIpAllow || []).entries()) {
+            const k = `${r.address}/${r.prefix}`;
+            if (seen.has(k)) return problem(422, "VALIDATION_FAILED", `Диапазон ${k} повторяется`, { field: `clientIpAllow/${i}`, params: { reason: "duplicate" } });
+            seen.add(k);
+          }
+          const loginWas = JSON.stringify([P.loginMinLength, P.loginMinDigits, P.loginNotRoleName]);
+          Object.assign(P, clone(body));
+          bump(P);
+          // Справочник показывает длину и сложность пароля из политики
+          if ("pwdMinLength" in body || "pwdComplexity" in body)
+            db.reference.access.passwordPolicy = { minLength: P.pwdMinLength, letter: P.pwdComplexity !== "none", digit: P.pwdComplexity !== "none", notLogin: P.pwdComplexity === "userAndPassword" };
+          // Признак loginInvalid у пользователей каталога зависит от требований к логину: снимок прав — новой версии
+          if (JSON.stringify([P.loginMinLength, P.loginMinDigits, P.loginNotRoleName]) !== loginWas) {
+            bump(db.access);
+            send("entity.changed", { kind: "access", version: db.access.version });
+          }
+          send("entity.changed", { kind: "accessPolicy", version: P.version });
+          return one(clone(P));
+        },
+      ],
+      [
+        "POST",
+        "/access/users/{id}/unlock",
+        (p) => {
+          const a = db.access;
+          const u = a.users.find((x) => x.id === p.id);
+          if (!u) return notFound("Пользователь");
+          if (!holdsAdmin(a, me) && !managesUsers(a, me)) return problem(403, "PERMISSION_DENIED", "Нет права менять права");
+          if (holdsAdmin(a, u.id) && !holdsAdmin(a, me)) return problem(403, "PERMISSION_DENIED", "Менять администратора может только администратор");
+          if (u.lockedUntil) {
+            u.lockedUntil = null;
+            a.history.unshift({ id: uuid("history"), at: iso(now()), actor: myLogin(), text: `снята блокировка пользователя ${u.login}`, userId: u.id });
+            bump(a);
+            send("entity.changed", { kind: "access", version: a.version });
+          }
+          return { status: 200, body: accessView().users.find((x) => x.id === u.id), headers: { ETag: etag(a) } };
         },
       ],
       [
@@ -5642,6 +5736,7 @@
         },
       ],
       ["GET", "/access", () => one(accessSnapshot())],
+      ["GET", "/access/policy", () => one(clone(accessPolicy()))],
       ["GET", "/access/users", (p, q) => {
         const hit = (u) => !q.q || textHit(q.q, u.login, u.name, u.email);
         return pageList(q, "access/users", accessView().users.filter(hit), (u) => u.id, (u) => u);

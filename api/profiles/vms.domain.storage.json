@@ -1,0 +1,73 @@
+{
+ "id": "vms.domain.storage/1",
+ "version": "1.0",
+ "label": "Опции домена: хранение данных",
+ "owner": "mockup",
+ "reviewers": [
+  "w2c"
+ ],
+ "uses": [],
+ "properties": {
+  "keep": {
+   "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "sysLogDays": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000,
+      "default": 30
+     },
+     "sysLogCleanHours": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000,
+      "default": 720
+     },
+     "metaDays": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000,
+      "default": 30
+     },
+     "metaPath": {
+      "type": "string",
+      "maxLength": 260,
+      "default": ""
+     },
+     "metaUser": {
+      "type": "string",
+      "maxLength": 100,
+      "default": ""
+     },
+     "eventsDays": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "alarmsDays": {
+      "type": "integer",
+      "minimum": 0
+     }
+    }
+   },
+   "meaning": "Сроки хранения: `sysLogDays` (1–1000 сут, 30), `sysLogCleanHours` (1–1000 ч, 720), `metaDays` (0–1000 сут, 30; 0 — без срока), `metaPath` (пусто — диск сервера), `metaUser`; `eventsDays` и `alarmsDays` перенесены из `/settings` (`events.retentionDays`, `alarms.retentionDays`). Поля нет — умолчание схемы",
+   "since": "1.0"
+  },
+  "keepMetaPassword": {
+   "schema": {
+    "type": "string",
+    "writeOnly": true,
+    "maxLength": 200
+   },
+   "meaning": "Пароль сетевой папки метаданных: только на запись, в ответе — `secrets.keepMetaPassword`",
+   "since": "1.0"
+  }
+ },
+ "changes": [
+  {
+   "version": "1.0",
+   "what": "Новый профиль, пробел B16 и запрос об опциях домена (ответ владельца 2026-11-16, п. 1): группа «Хранение данных» опций домена — `keep` и `keepMetaPassword`. Сервер только хранит значения"
+  }
+ ]
+}

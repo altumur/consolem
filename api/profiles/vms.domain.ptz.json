@@ -1,0 +1,38 @@
+{
+ "id": "vms.domain.ptz/1",
+ "version": "1.0",
+ "label": "Опции домена: управление PTZ",
+ "owner": "mockup",
+ "reviewers": [
+  "w2c"
+ ],
+ "uses": [],
+ "properties": {
+  "ptz": {
+   "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "idleSec": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 345600,
+      "default": 30
+     },
+     "showOwner": {
+      "type": "boolean",
+      "default": true
+     }
+    }
+   },
+   "meaning": "Управление PTZ: `idleSec` (1–345 600 с, 30) — отдать управление после бездействия оператора, `showOwner` (да) — показывать, кто управляет",
+   "since": "1.0"
+  }
+ },
+ "changes": [
+  {
+   "version": "1.0",
+   "what": "Новый профиль, пробел F56 (ответ владельца 2026-11-16, п. 1.4): группа «Управление PTZ» — `ptz`. Чувствительность джойстика — у пульта (`vms.input/1`, `joystickSensitivity`). Сервер только хранит значения"
+  }
+ ]
+}
