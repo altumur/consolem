@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Конфигуратор — API",
-    "version": "0.43.0",
+    "version": "0.44.0",
     "description": "Контракт конфигуратора: всё, что интерфейс читает и меняет. Источник истины: встроенный сервер прототипа (api/server.js) и бэкенд отвечают по нему. Договорённости — api/README.md: версии записей (ETag / If-Match, 428, 412), ошибки application/problem+json с машинным code, групповые операции с частичным успехом и idempotencyKey, поток событий SSE. Система может поддерживать не весь контракт: что она умеет — GET /reference → capabilities; остальные операции отвечают 404 NO_ROUTE, неподдержанные виды устройств и настройки — 422 NOT_SUPPORTED. Операции с тегом test-support есть только на тестовом стенде. Форма работает с одним адресом входа, другой — только если этот недоступен. Список операций, откат и память idempotencyKey у каждого адреса свои: после 5xx и смены адреса запись сперва перечитывается. Версия одной записи на разных адресах может отличаться: 412 и перечитывание. У изменений чужого кластера at — время, когда их увидели.",
     "license": {
       "name": "Внутренний документ",
@@ -6245,7 +6245,7 @@
           "units"
         ],
         "summary": "Удалить объект",
-        "description": "С дочерними по описаниям видов и смыслу профиля; откат — стопкой операций. moveTo — перенос содержимого (область системы, домен)",
+        "description": "С дочерними по описаниям видов и смыслу профиля; откат — стопкой операций. moveTo — перенос содержимого (область системы, домен). С 0.44.0 — параметры удаления по UnitKind.deleteOptions вида: в строке запроса (options), незнакомый параметр или значение не по схеме — 422 VALIDATION_FAILED, field — имя параметра",
         "parameters": [
           {
             "name": "uid",
@@ -6273,6 +6273,23 @@
               "type": "string"
             },
             "description": "Куда перенести содержимое перед удалением: uid объекта того же вида. Смысл задаёт профиль (у core.domain/1 — обязателен, если область системы (домен) не пуста: 422 DOMAIN_NOT_EMPTY)"
+          },
+          {
+            "name": "options",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "string",
+                  "boolean"
+                ]
+              }
+            },
+            "description": "С 0.44.0: параметры удаления по UnitKind.deleteOptions вида, каждый — своим параметром строки запроса: ?keepFiles=true. boolean — true или false, string и enum — значение как есть. Сервер проверяет их по deleteOptions: незнакомый параметр (у вида без deleteOptions — любой, кроме moveTo) или значение не по схеме — 422 VALIDATION_FAILED, field — имя параметра. Не передан — default из схемы; нет default — как раньше. moveTo — отдельный параметр, в options не входит"
           }
         ],
         "responses": {
@@ -11234,7 +11251,7 @@
             "type": "object",
             "properties": {},
             "additionalProperties": true,
-            "description": "Параметры команды (action) или переноса (move)"
+            "description": "Параметры команды (action), переноса (move) или удаления (delete). У delete — параметры удаления по UnitKind.deleteOptions вида (с 0.44.0, {\"keepFiles\": true}): проверка — как у DELETE /units/{uid}, ошибка — field /params/<имя>"
           },
           "delete": {
             "type": "boolean",
@@ -11499,6 +11516,7 @@
           "TEST_SUPPORT_OFF",
           "ADDRESS_TAKEN",
           "DOMAIN_NOT_EMPTY",
+          "LAST_VOLUME",
           "DISK_TAKEN",
           "CONNECTION_FAILED",
           "PARENT_MISMATCH",
@@ -11555,6 +11573,7 @@
           "TEST_SUPPORT_OFF": "Служебные операции тестового стенда выключены (404)",
           "ADDRESS_TAKEN": "Сервер с таким адресом и портом уже есть (409)",
           "DOMAIN_NOT_EMPTY": "В домене есть серверы, папки или устройства, а куда их перенести, не указано (422)",
+          "LAST_VOLUME": "С 0.44.0: последний том хранилища удалить нельзя — хранилище без томов не пишет; удаляют хранилище целиком (422), field: /uid. Удаление хранилища вместе с томами запрет не задевает (профиль vms.volume/1)",
           "DISK_TAKEN": "Диск уже занят: раздел другого хранилища или том этого хранилища (409)",
           "CONNECTION_FAILED": "Не удалось подключиться к NAS или бакету: адрес, учётная запись, бакет",
           "PARENT_MISMATCH": "Родитель — в другом домене или такого вида дочерних у него не бывает (422)",
@@ -11591,7 +11610,7 @@
           "idempotencyKey",
           "items"
         ],
-        "description": "Удалить выбранное одним запросом: объекты склада по uid (с потомками, как DELETE /units/{uid}) и правила по id. Интерфейс удаляет объекты через DELETE /units/{uid}, этот путь — для правил и выбора смешанных. items — до selectMax, сверх предела 422 VALIDATION_FAILED",
+        "description": "Удалить выбранное одним запросом: объекты склада по uid (с потомками, как DELETE /units/{uid}) и правила по id. Интерфейс удаляет объекты через DELETE /units/{uid}, этот путь — для правил и выбора смешанных. items — до selectMax, сверх предела 422 VALIDATION_FAILED. С 0.44.0 у строки — необязательные options (параметры удаления вида)",
         "properties": {
           "idempotencyKey": {
             "type": "string",
@@ -11616,6 +11635,12 @@
                   "type": "string",
                   "pattern": "^[!#-~]+$",
                   "description": "Версия как есть: Unit.version объекта, Rule.version правила"
+                },
+                "options": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "properties": {},
+                  "description": "С 0.44.0, необязательно: параметры удаления объекта склада по UnitKind.deleteOptions его вида ({\"keepFiles\": true}), проверка — как у DELETE /units/{uid}: незнакомый параметр или значение не по схеме — строка в failed с кодом VALIDATION_FAILED. У правила параметров удаления нет: options у правила — VALIDATION_FAILED"
                 }
               }
             }
@@ -18728,6 +18753,10 @@
             "items": {
               "$ref": "#/components/schemas/EventDescriptor"
             }
+          },
+          "deleteOptions": {
+            "$ref": "#/components/schemas/JsonSchema",
+            "description": "Необязательно (с 0.44.0): параметры удаления объекта вида — JSON Schema объекта с плоскими свойствами (boolean, string, enum), у свойства — x-label и default. Клиент шлёт их в DELETE /units/{uid} (строка запроса: ?keepFiles=true), в POST /objects/delete (items[].options) и в шаге delete POST /operations (params). Сервер проверяет значения по этой схеме: незнакомый параметр или значение не по схеме — 422 VALIDATION_FAILED, field — имя параметра (в шаге операции — /params/<имя>). Параметр не передан — действует default; нет default — сервер ведёт себя как раньше. Нет поля — у вида нет параметров удаления: любой параметр, кроме moveTo, — 422 VALIDATION_FAILED. Смысл параметров задаёт профиль вида"
           },
           "setupUi": {
             "type": "object",

@@ -1,6 +1,6 @@
 {
  "id": "vms.camera/1",
- "version": "1.8",
+ "version": "1.9",
  "label": "Камера",
  "owner": "mockup",
  "reviewers": [
@@ -41,6 +41,22 @@
   }
  ],
  "properties": {
+  "alarmArchiveId": {
+   "schema": {
+    "type": [
+     "string",
+     "null"
+    ],
+    "format": "uuid",
+    "x-ref": {
+     "implements": [
+      "vms.archive/1"
+     ]
+    }
+   },
+   "meaning": "«Архив тревог» (в Axxon One — «архив по умолчанию»): куда пишется видео тревоги, которую поднял оператор. Один из архивов записи камеры (`archiveId` или строка `extraArchives`), иначе `422 VALIDATION_FAILED`, `field: alarmArchiveId`. Нет значения — основной архив. Правка архивов, которая снимает этот архив, проходит, значения после неё нет. Таблица «Архивы по умолчанию» сервера — это поле у камер сервера",
+   "since": "1.9"
+  },
   "alarmKinds": {
    "schema": {
     "type": "array",
@@ -371,6 +387,14 @@
    },
    "meaning": "MAC. У камеры, источника событий и СКУД — только из поиска: при создании с candidateId, иначе принимается и не хранится; PATCH — 422 NOT_SUPPORTED. У ipsrv с записью устройства правится (не меняется после создания)",
    "since": "1.0",
+   "absent": "unsupported"
+  },
+  "maskPeople": {
+   "schema": {
+    "type": "boolean"
+   },
+   "meaning": "«Закрывать людей маской»: С профиля 1.8. Сервер закрывает людей, которых нашёл детектор маскирования по людям (vms.detector/1, detectorKind privacy), в живом видео и в архиве для тех, у кого нет права `ALLOW_SHOW_PRIVACY_VIDEO_IN_ARCHIVE`. Не заменяет `privacyMasks` (области на кадре). Без детектора поле ничего не закрывает. Нет поля — false",
+   "since": "1.8",
    "absent": "unsupported"
   },
   "minDepthDays": {
@@ -842,14 +866,6 @@
    },
    "meaning": "Видеоканал камеры регистратора, с 1",
    "since": "1.0"
-  },
-  "maskPeople": {
-   "schema": {
-    "type": "boolean"
-   },
-   "meaning": "«Закрывать людей маской»: С профиля 1.8. Сервер закрывает людей, которых нашёл детектор маскирования по людям (vms.detector/1, detectorKind privacy), в живом видео и в архиве для тех, у кого нет права `ALLOW_SHOW_PRIVACY_VIDEO_IN_ARCHIVE`. Не заменяет `privacyMasks` (области на кадре). Без детектора поле ничего не закрывает. Нет поля — false",
-   "since": "1.8",
-   "absent": "unsupported"
   }
  },
  "status": {
@@ -980,6 +996,10 @@
   "recording-days"
  ],
  "changes": [
+  {
+   "version": "1.9",
+   "what": "Пункты B1 и B11 (контракт 0.44.0). `alarmArchiveId` — архив тревог оператора. Команда `record` вида `camera` (не поле профиля): `duration` — новые значения `endEvent` и `minOrEvent`, параметр `endEvents` (фильтр событий конца); `min` и `event` работают как раньше"
+  },
   {
    "version": "1.8",
    "what": "Пробелы C25, D3, F230, D4 отчёта против Axxon One: поле `maskPeople` (закрывать людей маской, детектор `privacy` профиля `vms.detector/1` 1.10); 33 события детекторов из каталога Axxon One в `events` вида `camera` (парные — `ends: true`, в том числе `object.attributes` «Распознаны атрибуты»); у `face.list` — `age`, `gender`, `temperature`, `liveness`, у `plate.list` — `vehicleMake`, `vehicleColor`, `vehicleType` (сравнение на равенство). Прежние поля и типы не меняются"

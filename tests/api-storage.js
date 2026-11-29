@@ -358,5 +358,140 @@
     assert.eq((await disks()).find((d) => d.disk === disk).freeBytes, was - size, "свободно меньше на объём тома");
   }, { needs: ["createUnits", "implements:vms.server/1", "implements:vms.volume/1"], layer: "profile:vms.server/1", since: "1.3" });
 
+  /* ----- Пункты B5, B3, B13, BX2 (контракт 0.44.0; профили vms.archive/1 1.2, vms.volume/1 1.6) ----- */
+  // Тома с записями на дисках сервера srv; оставленные файлы хранилища — строки с его именем
+  const found = async (env) => (await env.ok("POST", "/kinds/archive.local/actions/findVolumes", { params: { serverId: srv.id } })).result.items;
+  const leftOf = async (env, name) => (await found(env)).filter((f) => f.archiveName === name);
+  // Хранилище с двумя томами на двух свободных дисках: тома в своих папках, папки по имени хранилища
+  const two = (name, propsA) => local({}, null, { name, children: [
+    vol(freeDisks[0], { name: `${name} A` }, Object.assign({ dir: `${freeDisks[0]}\\${name}\\A` }, propsA)),
+    vol(freeDisks[1], { name: `${name} B` }, { dir: `${freeDisks[1]}\\${name}\\B` })] });
+  const DEL_NEEDS = ["createUnits", "deleteUnit", "runKindAction", "kind:archive.local", "action:archive.local/findVolumes", "cap:volume:delete"];
+
+  test("Том: удалить с keepFiles (профиль 1.6) — файлы остаются и видны в findVolumes, их подключает новое хранилище; без параметра — удалены, как раньше; последний том — 422 LAST_VOLUME; чужой параметр и не boolean — 422", async () => {
+    const env = await makeEnv();
+    const [arch, a, b] = await made(env, two("Keep"));
+    const bad = async (query, name, msg) => {
+      const res = await env.call("DELETE", `${U(a.uid)}?${query}`, undefined, v(a));
+      assert.status(res, 422, "VALIDATION_FAILED", msg);
+      assert.eq(res.body.field, name, `${msg}: поле — имя параметра`);
+    };
+    await bad("keepFiles=yes", "keepFiles", "значение не true и не false");
+    await bad("wipe=true", "wipe", "незнакомый параметр");
+    assert.status(await env.call("DELETE", `${U(a.uid)}?keepFiles=true`, undefined, v(a)), 204, null, "том с keepFiles удалён");
+    const left = await leftOf(env, arch.name);
+    assert.eq(left.map((f) => [f.disk, f.mode, f.dir, f.storage, f.sizeBytes]), [[freeDisks[0], "dir", a.properties.dir, "object", GB]], "файлы тома видны в findVolumes");
+    // Последний том хранилища удалить нельзя: удаляют хранилище целиком
+    const last = await env.call("DELETE", `${U(b.uid)}?keepFiles=true`, undefined, v(b));
+    assert.status(last, 422, "LAST_VOLUME", "последний том");
+    assert.eq(last.body.field, "/uid", "LAST_VOLUME: поле");
+    assert.status(await env.call("GET", U(b.uid)), 200, null, "последний том на месте");
+    // Новое хранилище подключает оставленные файлы, и в списке их больше нет
+    const f = left[0];
+    const [, attached] = await made(env, local({}, { kind: "volume", name: f.disk, properties: { disk: f.disk, sizeBytes: GB, mode: f.mode, dir: f.dir, attachExisting: true } }, { name: "Подключил" }));
+    assert.eq(attached.properties.state, "ready", "подключён без форматирования");
+    assert.eq(await leftOf(env, arch.name), [], "подключённые файлы больше не найдены");
+    // Без параметра — как раньше: файлы удалены, в findVolumes их нет
+    const [plain, p] = await made(env, two("Plain"));
+    assert.status(await env.call("DELETE", U(p.uid), undefined, v(p)), 204, null, "том без параметра удалён");
+    assert.eq(await leftOf(env, plain.name), [], "без keepFiles файлов нет");
+  }, { needs: DEL_NEEDS, since: "1.6" });
+
+  test("Хранилище: удалить с keepFiles (профиль 1.2) — признак действует на каждый том; хранилище с томами одной группой — без LAST_VOLUME; все тома без хранилища — отказ на последнем; options и шаг delete — как DELETE", async () => {
+    const env = await makeEnv();
+    const [x] = await made(env, two("WholeKeep"));
+    assert.status(await env.call("DELETE", `${U(x.uid)}?keepFiles=true`, undefined, v(x)), 204, null, "хранилище с keepFiles удалено");
+    assert.eq((await leftOf(env, x.name)).length, 2, "файлы обоих томов видны");
+    const [y] = await made(env, two("WholeDrop"));
+    assert.status(await env.call("DELETE", U(y.uid), undefined, v(y)), 204, null, "хранилище без параметра удалено");
+    assert.eq(await leftOf(env, y.name), [], "без keepFiles файлов томов нет");
+    // Группой: тома первыми, хранилище тем же запросом — запрет на последний том не действует
+    const [g, ga, gb] = await made(env, two("Group"));
+    const group = await env.ok("POST", "/objects/delete", { idempotencyKey: key(), items: [ga, gb, g].map((u) => ({ id: u.uid, version: u.version, options: { keepFiles: false } })) });
+    assert.eq([group.done.slice().sort(), group.failed], [[g.uid, ga.uid, gb.uid].sort(), []], "хранилище с томами одной группой");
+    // Все тома без хранилища — отказ на последнем, по общим правилам группового удаления
+    const [z, za, zb] = await made(env, two("Vols"));
+    const vols = await env.ok("POST", "/objects/delete", { idempotencyKey: key(), items: [za, zb].map((u) => ({ id: u.uid, version: u.version, options: { keepFiles: true } })) });
+    assert.eq([vols.done, vols.failed], [[za.uid], [{ id: zb.uid, code: "LAST_VOLUME" }]], "отказ на последнем томе");
+    assert.eq((await leftOf(env, z.name)).length, 1, "options.keepFiles в группе — файлы первого тома видны");
+    const zb2 = await env.ok("GET", U(zb.uid));
+    const odd = await env.ok("POST", "/objects/delete", { idempotencyKey: key(), items: [{ id: z.uid, version: z.version, options: { keepFiles: "yes" } }] });
+    assert.eq(odd.failed.map((f) => f.code), ["VALIDATION_FAILED"], "options не по схеме");
+    assert.status(await env.call("GET", U(zb2.uid)), 200, null, "ничего не удалено");
+    // Шаг delete операции: параметры удаления — в params
+    const [w, wa] = await made(env, two("Step"));
+    const wrong = await env.runOperation({ idempotencyKey: key(), items: [{ uid: wa.uid, delete: true, params: { wipe: true } }], expectedVersions: { [wa.uid]: wa.version } });
+    assert.eq(wrong.items.map((s) => [s.state, s.code]), [["fail", "VALIDATION_FAILED"]], "шаг с незнакомым параметром");
+    const step = await env.runOperation({ idempotencyKey: key(), items: [{ uid: wa.uid, delete: true, params: { keepFiles: true } }], expectedVersions: { [wa.uid]: wa.version } });
+    assert.eq(step.items.map((s) => [s.state, s.code]), [["ok", null]], "шаг delete с params.keepFiles");
+    assert.eq((await leftOf(env, w.name)).length, 1, "шаг оставил файлы, как DELETE");
+  }, { needs: [...DEL_NEEDS, "deleteObjects", "createOperation"], since: "1.2" });
+
+  test("Том: шифрование (профиль 1.6) — generateKey, свой ключ только на запись; блочный том — 422 NOT_SUPPORTED, без ключа — 422; перенесённый диск — keyRequired, чужой ключ — 422, свой — том читается", async () => {
+    const env = await makeEnv();
+    const gen = async () => (await env.ok("POST", "/kinds/volume/actions/generateKey", { params: {} })).result.key;
+    const KEY = await gen();
+    assert.ok(/^[0-9a-f]{64}$/.test(KEY), "ключ — 32 байта, 64 знака hex");
+    assert.ok(KEY !== (await gen()), "каждый раз новый ключ");
+    const WRONG = KEY.replace(/^./, (c) => (c === "0" ? "1" : "0"));
+    const withVol = (props, archProps) => local(archProps, vol(freeDisks[0], {}, Object.assign({ dir: `${freeDisks[0]}\\Crypt\\X` }, props)));
+    assert.eq(await refused(env, withVol({ encrypted: true, encryptionKey: KEY }, { storage: "block" })), [["NOT_SUPPORTED", "/children/0/properties/encrypted"]], "блочный том не шифруется");
+    assert.eq(await refused(env, withVol({ encrypted: true })), [["VALIDATION_FAILED", "/children/0/properties/encryptionKey"]], "включить без ключа");
+    const [arch, a, b] = await made(env, two("Crypt", { encrypted: true, encryptionKey: KEY }));
+    const got = await env.ok("GET", U(a.uid));
+    assert.eq([got.properties.encrypted, (got.secrets || {}).encryptionKey, "encryptionKey" in got.properties], [true, true, false], "зашифрован, ключ только на запись");
+    const off = await env.call("PATCH", U(b.uid), { properties: { encrypted: true } }, v(b));
+    assert.status(off, 422, "VALIDATION_FAILED", "второй том без ключа");
+    assert.eq([off.body.field, (off.body.params || {}).reason], ["/properties/encryptionKey", "keyRequired"], "поле и причина");
+    // Перенесённый диск: том удалён с файлами, новое хранилище его подключает
+    assert.status(await env.call("DELETE", `${U(a.uid)}?keepFiles=true`, undefined, v(got)), 204, null, "зашифрованный том удалён с keepFiles");
+    const f = (await leftOf(env, arch.name))[0];
+    assert.eq(f.encrypted, true, "findVolumes: том зашифрован");
+    const move = (props) => local({}, { kind: "volume", name: f.disk, properties: Object.assign({ disk: f.disk, sizeBytes: GB, mode: f.mode, dir: f.dir, attachExisting: true }, props) }, { name: "Перенос" });
+    assert.eq(await refused(env, move({ encryptionKey: WRONG })), [["VALIDATION_FAILED", "/children/0/properties/encryptionKey"]], "чужой ключ при подключении");
+    const [, moved] = await made(env, move({}));
+    const m = await env.ok("GET", U(moved.uid));
+    assert.eq([m.properties.state, m.properties.encrypted, m.status.observed.keyRequired], ["ready", true, true], "подключён без ключа: записи не читаются");
+    const mis = await env.call("PATCH", U(m.uid), { properties: { encryptionKey: WRONG } }, v(m));
+    assert.status(mis, 422, "VALIDATION_FAILED", "чужой ключ");
+    assert.eq((mis.body.params || {}).reason, "keyMismatch", "причина — keyMismatch");
+    assert.status(await env.call("PATCH", U(m.uid), { properties: { encryptionKey: KEY } }, v(m)), 200, null, "свой ключ");
+    assert.ok(!("keyRequired" in ((await env.ok("GET", U(m.uid))).status.observed || {})), "ключ введён — том читается");
+  }, { needs: [...DEL_NEEDS, "patchUnit", "action:volume/generateKey", "prop:volume.encryptionKey"], since: "1.6" });
+
+  test("Хранилище: replicateFrom (профиль 1.2) — «архив → архив» по запросу: replication.started и replication.done в журнале цели; нет источника, то же хранилище, вид без replicaSource, чужая камера, конец раньше начала — 422; сервер источника без связи — replication.failed", async () => {
+    const env = await makeEnv();
+    const ARCH = ["local", "network", "cloud"];
+    const writesTo = (aid) => FX.devices.filter((d) => d.archiveId === aid || (d.extraArchives || []).some((x) => x.archiveId === aid));
+    const online = (a) => !a.serverId || !!(FX.servers.find((s) => s.id === a.serverId) || {}).online;
+    const src = FX.archives.find((a) => ARCH.includes(a.kind) && online(a) && writesTo(a.id).length);
+    const dst = FX.archives.find((a) => ARCH.includes(a.kind) && online(a) && a.id !== src.id);
+    const run = (params) => env.call("POST", `${U(dst.id)}/actions/replicateFrom`, { params });
+    const no = async (params, code, name, reason, msg) => {
+      const res = await run(params);
+      assert.status(res, 422, code, msg);
+      assert.eq([res.body.field, reason ? (res.body.params || {}).reason : undefined], [name, reason || undefined], `${msg}: поле и причина`);
+    };
+    await no({ sourceId: "50009999-0000-4000-8000-000000000000" }, "VALIDATION_FAILED", "/params/sourceId", "notFound", "нет источника");
+    await no({ sourceId: dst.id }, "VALIDATION_FAILED", "/params/sourceId", "same", "то же хранилище");
+    const noSource = FX.archives.find((a) => a.kind === "backup" || a.kind === "incidents");
+    if (noSource) await no({ sourceId: noSource.id }, "NOT_SUPPORTED", "/params/sourceId", null, "вид без replicaSource");
+    const stranger = FX.devices.find((d) => d.type === "camera" && !writesTo(src.id).includes(d));
+    if (stranger) await no({ sourceId: src.id, cameraIds: [stranger.id] }, "VALIDATION_FAILED", "/params/cameraIds", "notInSource", "камера не пишет в источник");
+    await no({ sourceId: src.id, from: "2026-11-02T00:00:00Z", to: "2026-11-01T00:00:00Z" }, "VALIDATION_FAILED", "/params/to", "order", "конец раньше начала");
+    const res = await run({ sourceId: src.id, from: "2026-11-01T00:00:00Z" });
+    assert.status(res, 200, null, "забор запущен");
+    assert.eq([res.body.result.state, res.body.result.cameras], ["done", writesTo(src.id).length], "забраны все камеры источника");
+    const j = (await env.list(`/journal?deviceId=${dst.id}&limit=200`)).filter((e) => e.kind && e.kind.startsWith("replication."));
+    assert.ok(["replication.started", "replication.done"].every((k) => j.some((e) => e.kind === k && e.fields && e.fields.sourceId === src.id)), "в журнале цели — начало и конец, источник назван");
+    const down = FX.archives.find((a) => ARCH.includes(a.kind) && !online(a) && a.id !== dst.id);
+    if (down) {
+      const fail = await run({ sourceId: down.id });
+      assert.eq([fail.body.result.state, fail.body.result.reason], ["failed", "no_link"], "сервер источника без связи");
+      const jf = (await env.list(`/journal?deviceId=${dst.id}&limit=200`)).filter((e) => e.kind === "replication.failed");
+      assert.ok(jf.some((e) => e.fields && e.fields.reason === "no_link" && e.fields.sourceId === down.id), "в журнале — replication.failed с причиной");
+    }
+  }, { needs: ["runUnitAction", "listJournal", "action:archive.local/replicateFrom", "kind:archive.local"], since: "1.2" });
+
   ApiTest.loaded("api-storage.js");
 })();

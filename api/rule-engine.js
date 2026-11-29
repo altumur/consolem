@@ -579,7 +579,10 @@
         }
         const unit = isUnitAction(a), kinds = actKinds(a), d = unit ? descOf(a) : null, p = paramsOf(a);
         if (unit && !a.target) return msg("action.noTarget", { action: a.action });
-        if (a.action === "record" && p.duration !== "event" && !(p.minutes > 0)) return msg("action.field", { action: a.action, field: "minutes" });
+        // Конец записи (пункт B11): min — таймер, event — конец события-триггера, endEvent — событие из endEvents, minOrEvent —
+        // что наступит раньше: таймер или событие конца (endEvents, без них — конец триггера). Таймеру нужны minutes
+        if (a.action === "record" && !["event", "endEvent"].includes(p.duration) && !(p.minutes > 0)) return msg("action.field", { action: a.action, field: "minutes" });
+        if (a.action === "record" && p.duration === "endEvent" && !(p.endEvents || []).length) return msg("action.field", { action: a.action, field: "endEvents" });
         if (a.action === "scan" && (p.beforeSec ?? 60) === 0 && (p.afterSec ?? 60) === 0) return msg("action.scanWindow");
         if (unit) {
           const why = paramIssue(a, d);

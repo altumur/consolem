@@ -598,5 +598,25 @@
     field(await put({ serverId: server.id, copies: [] }, FX.devices.find((x) => x.type === "det").id), "NOT_SUPPORTED", "/kind", "не камера");
   }, { needs: ["putUnitRecordingTarget"] });
 
+  // Пункт B1 (профиль 1.9): архив тревог оператора — один из архивов записи камеры
+  test("Архив тревог alarmArchiveId (профиль 1.9): один из архивов записи камеры, другой — 422; правка архивов, которая снимает его, проходит, и значения нет; без поля — как раньше", async () => {
+    const env = await makeEnv();
+    const d = FX.devices.find((x) => x.type === "camera" && x.archiveId && (x.extraArchives || []).length);
+    let c = await get(env, d.id);
+    assert.ok(!("alarmArchiveId" in c.properties), "без поля — тревоги в основной архив");
+    const extra = d.extraArchives[0].archiveId;
+    const other = FX.archives.find((a) => a.id !== d.archiveId && !d.extraArchives.some((x) => x.archiveId === a.id)).id;
+    const no = await env.call("PATCH", U(d.id), { properties: { alarmArchiveId: other } }, v(c));
+    field(no, "VALIDATION_FAILED", P("alarmArchiveId"), "архив, куда камера не пишет");
+    c = await env.ok("PATCH", U(d.id), { properties: { alarmArchiveId: extra } }, v(c));
+    assert.eq(c.properties.alarmArchiveId, extra, "архив тревог — дополнительный архив камеры");
+    c = await env.ok("PATCH", U(d.id), { properties: { alarmArchiveId: d.archiveId } }, v(c));
+    assert.eq(c.properties.alarmArchiveId, d.archiveId, "или основной");
+    c = await env.ok("PATCH", U(d.id), { properties: { alarmArchiveId: extra } }, v(c));
+    const rows = d.extraArchives.filter((x) => x.archiveId !== extra).map((x) => JSON.parse(JSON.stringify(x)));
+    c = await env.ok("PATCH", U(d.id), { properties: { extraArchives: rows } }, v(c));
+    assert.ok(!("alarmArchiveId" in (await get(env, d.id)).properties), "архив сняли с камеры — архива тревог нет, тревоги в основной");
+  }, { needs: ["patchUnit", "prop:camera.alarmArchiveId"], since: "1.9" });
+
   ApiTest.loaded("api-archive.js");
 })();

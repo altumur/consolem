@@ -1,7 +1,7 @@
 <!-- Собрано tools/build_api.py из api/profiles/vms.volume.json — руками не править -->
 # `vms.volume/1` — Том
 
-Версия 1.5 · ведёт: mockup · смотрят правку: w2c
+Версия 1.6 · ведёт: mockup · смотрят правку: w2c
 
 Использует: `vms.archive/1` с 1.0, `vms.server/1` с 1.0
 
@@ -18,6 +18,8 @@
 | `dir` | string | «Папка» | 1.0 |
 | `disk` | string | «Диск» | 1.0 |
 | `enabled` | boolean | «Включено»: false — том выключен, состояние off. Поля нет — включён | 1.0 |
+| `encrypted` | boolean | «Шифрование тома»: true — сервер шифрует записи тома (AES-256-GCM) ключом `encryptionKey`; шифруются записи после ключа, старые остаются. Только том объектного хранения у вида хранилища с шифрованием (`x-archive.encryption`), иначе `422 NOT_SUPPORTED`; без ключа — `422 VALIDATION_FAILED`, `field: encryptionKey`, `params.reason: keyRequired`. Нет поля — не шифруется | 1.6 |
+| `encryptionKey` | string (секрет) | «Ключ шифрования»: 32 байта, 64 знака hex; сгенерировать — команда вида `generateKey` (`direct`). Секрет (`writeOnly`): в ответе — `secrets.encryptionKey`. Том с `keyRequired` ждёт прежний ключ: другой — `422 VALIDATION_FAILED`, `params.reason: keyMismatch` | 1.6 |
 | `endpoint` | string | «Адрес» | 1.0 |
 | `file` | string | «Файл» | 1.0 |
 | `host` | string | «Сервер» | 1.0 |
@@ -43,6 +45,7 @@
 |---|---|---|---|
 | `incidentsAtRisk` | массив string | том `incidents`: метки удержаний под угрозой перезаписи | 1.0 |
 | `incidentsLost` | object | том `incidents`: удержанное и потом перезаписанное кольцом | 1.0 |
+| `keyRequired` | boolean | том зашифрован, а ключа у сервера нет (диск перенесли): записи не читаются, пока человек не введёт ключ (`PATCH` `encryptionKey`). Нет поля — ключ есть или том не зашифрован | 1.6 |
 | `shrinkPendingBytes` | integer | объявленная меньшая квота, которую ещё не подтвердили (`confirmShrinkBytes`) | 1.0 |
 | `usedPercent` | integer | заполненность тома, % Нет значения — у сервера нет такой возможности: особый экран поле не показывает (`absent`). | 1.0 |
 
@@ -50,6 +53,7 @@
 
 | Версия | Что |
 |---|---|
+| 1.6 | Пункты B3 и B5 (контракт 0.44.0). B3: `encrypted`, `encryptionKey` (секрет), `status.observed.keyRequired`; команда вида `generateKey` (`direct`); в строках `findVolumes` — `encrypted`: зашифрованный том подключают с ключом или без него (тогда `keyRequired`). B5: `deleteOptions` вида `volume` — `keepFiles` (boolean, default false, «Оставить файлы записей»): true — сервер снимает том, файлы записей остаются, и том виден в `findVolumes`; последний том хранилища удалить нельзя — `422 LAST_VOLUME`, `field: /uid` (удаление хранилища вместе с томами запрет не задевает) |
 | 1.5 | Пробел F94: команда `listFolders` вида archive.network — подпапки папки NAS по учётной записи (`disk`, `login`, `password`, необязательный `serverId`). Только имя сервера (`\\nas01`) — общие папки NAS. Пункт ответа: `name`, `path` и `archiveId` — хранилище, чей том уже лежит в папке. Неверная запись пути — 422 VALIDATION_FAILED, field: /params/disk, params.reason format. Прежние команды и поля не менялись |
 | 1.4 | Пробел F92, перенос прототипа 102: команда `findVolumes` вида archive.local принимает необязательный параметр `path` — папку на диске сервера, которую назвал человек. Сервер ищет тома только в ней и в её подпапках. Нет параметра — как раньше |
 | 1.3 | Отчёт о пробелах, пункт B4, запрос 144153Z и ответ владельца 2026-11-17: `attachExisting` (x-transient) — подключить том с записями без форматирования; `recordsFrom`, `recordsTo` — период записей тома. Тома с записями называет команда `findVolumes` видов archive.local и archive.network |

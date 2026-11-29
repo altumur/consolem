@@ -503,7 +503,8 @@
       ctx.bump(d);
       ctx.changed("device", d);
     });
-    db.volumes.filter((v) => v.archiveId === a.id).forEach((v) => volumeRemove(ctx.legacy.unitOf(v), {}, ctx));
+    // Параметр удаления keepFiles (0.44.0) хранилище передаёт каждому своему тому
+    db.volumes.filter((v) => v.archiveId === a.id).forEach((v) => volumeRemove(ctx.legacy.unitOf(v), { keepFiles: !!(params || {}).keepFiles }, ctx));
     db.archives = db.archives.filter((x) => x !== a);
     // Вид — самого хранилища (archive.local, archive.network…), как у остальных событий ядра: объект уже снят со склада
     ctx.send("entity.deleted", { kind: ctx.evKind("archive", u), entityId: a.id });
@@ -535,11 +536,21 @@
   const sameAddr = (x, f) => x.disk === f.disk && (x.mode || "file") === (f.mode || "file") && (x.dir || "") === (f.dir || "") && (x.file || "") === (f.file || "");
   // Тома хранилищ одного адреса: на дисках сервера sid (address disk) или в NAS (address nas)
   const volumesAt = (address, sid, ctx) => ctx.db.volumes.filter((x) => ctx.db.archives.some((y) => y.id === x.archiveId && ctx.specOf(y).address === address && (address !== "disk" || y.serverId === sid)));
+  // Файлы удалённых с keepFiles томов (0.44.0, профиль vms.volume/1 1.6): {address, serverId, item} — item как строка findVolumes.
+  // Ключ шифрования такого тома — отдельно (leftKeys, по адресу): в ответ findVolumes он не идёт
+  const leftOf = (ctx) => ctx.state.leftFiles || (ctx.state.leftFiles = []);
+  const leftKeys = (ctx) => ctx.state.leftKeys || (ctx.state.leftKeys = new Map());
+  const addrKey = (x) => [x.disk, x.mode || "file", x.dir || "", x.file || ""].join("|").toLowerCase();
+  // Оставленные файлы этого адреса хранилищ: свои строки вперёд, синтетические того же адреса — без повтора
+  function withLeft(list, address, test, ctx) {
+    const left = leftOf(ctx).filter((x) => x.address === address && test(x)).map((x) => clone(x.item));
+    return left.concat(list.filter((f) => !left.some((x) => sameAddr(x, f))));
+  }
   function foundOnServer(sid, ctx) {
     const s = ctx.byId("servers", sid);
     if (!s) return null;
     const vols = volumesAt("disk", sid, ctx);
-    return (s.disks || []).flatMap((d, i) => {
+    const found = (s.disks || []).flatMap((d, i) => {
       const on = vols.filter((x) => x.disk === d.disk);
       if (on.some((x) => x.mode === "part")) return [];
       const [from, to] = FOUND_PERIODS[i % FOUND_PERIODS.length], [from2, to2] = FOUND_PERIODS[(i + 1) % FOUND_PERIODS.length];
@@ -550,18 +561,22 @@
         Object.assign({ disk: d.disk, mode: "file", dir: `${d.disk}\\Axxon`, file: "Архив 2024.afs", sizeBytes: Math.min(800 * GBY, d.sizeBytes), storage: "block" }, foundAt(from2, to2), { archiveName: "Архив 2024", serverName: srvOf(1) }),
         Object.assign({ disk: d.disk, mode: "dir", dir: `${d.disk}\\AxxonArchive\\Объектный`, sizeBytes: Math.min(TBY, d.sizeBytes), storage: "object" }, foundAt(from, to), { archiveName: "Объектный", serverName: srvOf(2) }),
       ].filter((f) => !on.some((x) => sameAddr(x, f)));
-    }).map((f) => Object.assign(f, { recordsVisible: f.serverName === s.name }));
+    });
+    // Оставленные файлы на дисках сервера: том по тому же адресу их уже подключил, раздел занял диск — их нет
+    const busy = (x) => vols.some((y) => sameAddr(y, x.item) || (y.disk === x.item.disk && y.mode === "part"));
+    return withLeft(found, "disk", (x) => x.serverId === sid && !busy(x), ctx).map((f) => Object.assign(f, { recordsVisible: f.serverName === s.name }));
   }
   // В папке NAS: два файла .afs (блочное) и папка объектного хранилища; один файл записал другой сервер
   function foundOnNas(path, sid, ctx) {
     path = trimmed(path);
     if (!path) return [];
     const vols = volumesAt("nas", null, ctx), s = sid ? ctx.byId("servers", sid) : null;
-    return [
+    const here = (x) => nasKey(x.item.disk) === nasKey(path) && !vols.some((y) => sameAddr(y, x.item));
+    return withLeft([
       Object.assign({ disk: path, mode: "file", file: "vol1.afs", sizeBytes: 2 * TBY, storage: "block" }, foundAt("2026-01-05", "2026-11-11"), { archiveName: "Сетевое NAS", serverName: s ? s.name : "SRV-NAS" }),
       Object.assign({ disk: path, mode: "file", file: "Архив 2024.afs", sizeBytes: TBY, storage: "block" }, foundAt("2024-03-01", "2024-12-30"), { archiveName: "Архив 2024", serverName: "SRV-OLD" }),
       Object.assign({ disk: path, mode: "dir", dir: `${path}\\Объектный`, sizeBytes: 2 * TBY, storage: "object" }, foundAt("2025-10-01", "2026-11-11"), { archiveName: "Объектный NAS", serverName: s ? s.name : "SRV-NAS" }),
-    ].filter((f) => !vols.some((x) => sameAddr(x, f))).map((f) => (s ? Object.assign(f, { recordsVisible: f.serverName === s.name }) : f));
+    ].filter((f) => !vols.some((x) => sameAddr(x, f))), "nas", here, ctx).map((f) => (s ? Object.assign(f, { recordsVisible: f.serverName === s.name }) : f));
   }
   // Команда вида findVolumes: хранилища ещё нет, у локального — диски сервера, у сетевого — папка NAS
   function archiveFind(kind, params, ctx) {
@@ -616,7 +631,39 @@
     const no = (reason, msg) => ctx.problem(422, "VALIDATION_FAILED", msg, { field: "attachExisting", params: { reason } });
     if (!f) return { bad: no("notFound", "По этому адресу нет тома с записями") };
     if (f.storage !== (storage || "block")) return { bad: no("storageMismatch", f.storage === "object" ? "Это том объектного хранилища: блочное хранилище не может его подключить" : "Это том блочного хранилища: объектное хранилище не может его подключить") };
+    // Зашифрованный том на перенесённом диске (профиль vms.volume/1 1.6): ключ тот же — том читается; ключа нет — том
+    // подключён, но записи не читаются (keyRequired), пока человек не введёт ключ; ключ другой — 422
+    if (f.encrypted) {
+      const want = leftKeys(ctx).get(`${address}|${address === "disk" ? a.parentId : null}|${addrKey(f)}`) || null;
+      if (v.encryptionKey != null && want && v.encryptionKey.toLowerCase() !== want.toLowerCase()) return { bad: ctx.problem(422, "VALIDATION_FAILED", "Ключ шифрования не подходит к тому", { field: "encryptionKey", params: { reason: "keyMismatch" } }) };
+      return { found: f, want, locked: v.encryptionKey == null };
+    }
     return { found: f };
+  }
+
+  // Репликация «архив → архив» по запросу (профиль vms.archive/1 1.2, пункты B13 и BX2): команда replicateFrom хранилища-цели —
+  // прямым вызовом или шагом правила. Источник — другое хранилище с replicaSource; камеры — те, что пишут в источник (cameraIds
+  // сужает список). Стенд записи не копирует: replication.started, затем сразу replication.done; сервер источника или цели без
+  // связи — replication.failed, reason no_link. Постоянная репликация («Всегда») — строка записи камеры с replicaFrom, как раньше
+  function archiveReplicate(u, params, ctx) {
+    const no = (field, reason, msg) => ctx.problem(422, "VALIDATION_FAILED", msg, { field, params: { reason } });
+    const src = ctx.units.get(params.sourceId);
+    if (!src || !ctx.kinds.profileOf(src.kind, "vms.archive/1")) return no("sourceId", "notFound", "Такого хранилища нет");
+    if (src.uid === u.uid) return no("sourceId", "same", "Источник и цель — одно хранилище");
+    if (!archSpec(src.kind, ctx).replicaSource) return ctx.problem(422, "NOT_SUPPORTED", `С хранилища вида ${src.kind} записи не забирают`, { field: "sourceId" });
+    if (params.from && params.to && Date.parse(params.from) >= Date.parse(params.to)) return no("to", "order", "Конец периода — позже начала");
+    const cams = ctx.db.devices.filter((d) => writes(d, src.uid)).map((d) => d.id);
+    const bad = (params.cameraIds || []).find((id) => !cams.includes(id));
+    if (bad) return no("cameraIds", "notInSource", "Камера не пишет в хранилище-источник");
+    const fields = Object.assign({ sourceId: src.uid }, params.from ? { from: params.from } : {}, params.to ? { to: params.to } : {});
+    ctx.unitEvent(u, "replication.started", fields, fields);
+    const down = [src, u].some((x) => { const s = x.parentId ? ctx.byId("servers", x.parentId) : null; return !!s && s.online === false; });
+    if (down) {
+      ctx.unitEvent(u, "replication.failed", Object.assign({ reason: "no_link" }, fields), Object.assign({ reason: "no_link" }, fields));
+      return { result: { state: "failed", reason: "no_link", cameras: (params.cameraIds || cams).length } };
+    }
+    ctx.unitEvent(u, "replication.done", fields, fields);
+    return { result: { state: "done", cameras: (params.cameraIds || cams).length } };
   }
 
   const archive = {
@@ -648,6 +695,7 @@
       check: (u, params, ctx) => archiveCheck(u.kind, params.volume, ctx),
       findVolumes: (u, params, ctx) => archiveFind(u.kind, params, ctx),
       listFolders: (u, params, ctx) => archiveFolders(u.kind, params, ctx),
+      replicateFrom: archiveReplicate,
     },
   };
 
@@ -690,8 +738,26 @@
     delete out.confirmShrinkBytes;
     return out;
   }
+  // Удаление тома (0.44.0, профиль vms.volume/1 1.6): keepFiles — сервер снимает том из конфигурации, а файлы записей (раздел
+  // SolidStore, файл .afs, папку NAS, объекты бакета) оставляет. Стенд запоминает их: новое хранилище находит их в findVolumes.
+  // Без keepFiles — файлы удалены, как раньше: и прежние оставленные файлы этого адреса тоже
   function volumeRemove(u, params, ctx) {
     const v = ctx.legacy.view(u);
+    const a = ctx.db.archives.find((x) => x.id === v.archiveId) || null;
+    const address = a ? ctx.specOf(a).address : null, sid = a ? a.serverId || null : null;
+    const same = (x) => x.address === address && (address !== "disk" || x.serverId === sid) && addrKey(x.item) === addrKey(v);
+    ctx.state.leftFiles = leftOf(ctx).filter((x) => !same(x));
+    const keyAt = (x) => `${address}|${address === "disk" ? sid : null}|${addrKey(x)}`;
+    leftKeys(ctx).delete(keyAt(v));
+    if ((params || {}).keepFiles && a && (address === "disk" || address === "nas")) {
+      const srv = sid ? ctx.byId("servers", sid) : null, at = ctx.iso(ctx.now());
+      const item = Object.assign({ disk: v.disk, mode: v.mode || "file" }, v.dir ? { dir: v.dir } : {}, v.file ? { file: v.file } : {},
+        { sizeBytes: v.sizeBytes || 0, storage: a.storage || "block", recordsFrom: v.recordsFrom || ctx.iso(ctx.now() - (a.retentionDays || 30) * 86400000), recordsTo: at,
+          archiveName: a.name, serverName: srv ? srv.name : "SRV-NAS" }, v.encrypted ? { encrypted: true } : {});
+      leftOf(ctx).push({ address, serverId: sid, item });
+      const key = v.encrypted ? ctx.secretOf(v.id, "encryptionKey") : null;
+      if (key) leftKeys(ctx).set(keyAt(item), key);
+    }
     ctx.db.volumes = ctx.db.volumes.filter((x) => x !== v);
     ctx.formatting.delete(v.id);
     ctx.send("entity.deleted", { kind: "volume", entityId: v.id });
@@ -714,6 +780,29 @@
     ctx.formatting.set(v.id, until);
     ctx.changed("volume", v);
     return { operation: { until, free: true } };
+  }
+  // Шифрование тома (профиль vms.volume/1 1.6, пункт B3): только том объектного хранения у вида хранилища с шифрованием
+  // (x-archive.encryption); шифруются записи после ключа, старые остаются как были. Ключ — 32 байта в hex (encryptionKey,
+  // только запись: в ответе — secrets.encryptionKey). Включить без ключа — 422. Том с keyRequired (перенесённый диск) ждёт свой ключ:
+  // другой — 422 keyMismatch. Ожидаемый ключ — volumeWant (адрес тома → ключ)
+  const volumeWant = (ctx) => ctx.state.volumeWant || (ctx.state.volumeWant = new Map());
+  function volumeCryptProblem(a, rec, set, hasKey, ctx) {
+    const no = (field, reason, msg) => ctx.problem(422, "VALIDATION_FAILED", msg, { field, params: { reason } });
+    if (set.encrypted === true) {
+      const storage = a ? (a.storage || (a.properties || {}).storage) : null;
+      if (!a || !archSpec(a.kind, ctx).encryption || storage !== "object") return ctx.problem(422, "NOT_SUPPORTED", "Шифруется только том объектного хранилища с шифрованием", { field: "encrypted" });
+      if (set.encryptionKey == null && !hasKey) return no("encryptionKey", "keyRequired", "Для шифрования нужен ключ: введите свой или сгенерируйте");
+    }
+    const want = rec ? volumeWant(ctx).get(addrKey(rec)) : null;
+    if (set.encryptionKey != null && want && String(set.encryptionKey).toLowerCase() !== want.toLowerCase()) return no("encryptionKey", "keyMismatch", "Ключ шифрования не подходит к тому");
+    return null;
+  }
+  // Команда вида generateKey: новый ключ 32 байта (64 знака hex). Сервер его не хранит: ключ уходит в encryptionKey тома
+  function volumeKey() {
+    const b = new Uint8Array(32);
+    if (globalThis.crypto && globalThis.crypto.getRandomValues) globalThis.crypto.getRandomValues(b);
+    else b.forEach((x, i) => (b[i] = Math.floor(Math.random() * 256)));
+    return [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
   }
   // Адрес и объём тома откат не возвращает: записи на нём уже стёрты или лежат по новому адресу
   const VOLUME_FIXED = ["sizeBytes", "disk", "mode", "dir", "file", "bucket", "region", "path", "host", "port", "proto", "endpoint", "style", "account"];
@@ -742,11 +831,25 @@
       const bad = volumeProblem(a, props(u), ctx, parent && parent.fresh ? (parent.rows || []).filter((x) => x.kind === u.kind) : []);
       if (bad) return bad;
       if (u.name === undefined) u.name = props(u).disk;
+      const attach = ((u.spec || {}).properties || {}).attachExisting === true;
+      const arch = parent ? { kind: parent.kind, storage: (parent.properties || {}).storage } : null;
+      // Секрет (encryptionKey) сервер уже снял со свойств: он — в строке запроса (spec)
+      const asked = Object.assign({}, props(u), ((u.spec || {}).properties || {}).encryptionKey != null ? { encryptionKey: u.spec.properties.encryptionKey } : {});
+      const crypt = attach ? null : volumeCryptProblem(arch, null, asked, false, ctx);
+      if (crypt) return crypt;
       // Том с записями (attachExisting, профиль 1.3): сервер не форматирует его — «Готов», объём и период записей — тома
-      if (((u.spec || {}).properties || {}).attachExisting === true) {
-        const at = volumeAttachProblem(a, props(u), (parent.properties || {}).storage, ctx);
+      if (attach) {
+        const at = volumeAttachProblem(a, asked, (parent.properties || {}).storage, ctx);
         if (at.bad) return at.bad;
         Object.assign(props(u), { state: "ready", sizeBytes: at.found.sizeBytes, recordsFrom: at.found.recordsFrom, recordsTo: at.found.recordsTo });
+        // Зашифрованный том с перенесённого диска (1.6): без ключа — keyRequired, ключ ждёт volumeWant
+        if (at.found.encrypted) {
+          props(u).encrypted = true;
+          if (at.locked && at.want) {
+            observedOf(u).keyRequired = true;
+            volumeWant(ctx).set(addrKey(props(u)), at.want);
+          }
+        }
         observedOf(u).usedPercent = 64;
         statusOf(u).link = "online";
         return null;
@@ -756,8 +859,20 @@
       statusOf(u).link = "online";
       return null;
     },
-    beforeSet: (u, patch, whole, ctx) => volumePatchProblem(ctx.legacy.view(u), flat(patch), ctx),
+    beforeSet(u, patch, whole, ctx) {
+      const rec = ctx.legacy.view(u), set = flat(patch), a = ctx.db.archives.find((x) => x.id === rec.archiveId) || null;
+      const bad = volumePatchProblem(rec, set, ctx) || volumeCryptProblem(a && { kind: ctx.units.get(a.id) ? ctx.units.get(a.id).kind : `archive.${a.kind}`, storage: a.storage }, rec, set, !!ctx.secretOf(u.uid, "encryptionKey"), ctx);
+      if (bad) return bad;
+      // Верный ключ перенесённого тома: записи снова читаются
+      ctx.state.volumeOpen = set.encryptionKey != null && volumeWant(ctx).has(addrKey(rec)) ? u.uid : null;
+      return null;
+    },
     afterSet(u, before, ctx) {
+      if (ctx.state.volumeOpen === u.uid) {
+        ctx.state.volumeOpen = null;
+        volumeWant(ctx).delete(addrKey(ctx.legacy.view(u)));
+        delete observedOf(u).keyRequired;
+      }
       if (!before || !before.properties) return;
       const rec = ctx.legacy.view(u);
       const set = Object.fromEntries(Object.keys(before.properties).map((k) => [k, rec[k]]));
@@ -770,10 +885,18 @@
       const a = ctx.units.get(u.parentId);
       return (a && a.parentId) || null;
     },
-    beforeDelete: () => null,
+    // Последний том хранилища (0.44.0, 422 LAST_VOLUME): хранилище без томов не пишет — его удаляют целиком. Хранилище, которое
+    // удаляет тот же запрос (ctx.deleting), запрет снимает
+    beforeDelete(u, params, ctx) {
+      const v = ctx.legacy.view(u);
+      if (ctx.deleting && ctx.deleting.has(v.archiveId)) return null;
+      if (ctx.db.volumes.filter((x) => x.archiveId === v.archiveId).length > 1) return null;
+      return ctx.problem(422, "LAST_VOLUME", "Последний том хранилища удалить нельзя: удалите хранилище целиком", { field: "/uid" });
+    },
     remove: volumeRemove,
     actions: {
       format: (u, params, ctx) => volumeFormat(u, ctx),
+      generateKey: () => ({ result: { key: volumeKey() } }),
     },
   };
 
@@ -1376,6 +1499,15 @@
     return undefined;
   }
 
+  // Архив тревог оператора (профиль 1.9, пункт B1, в Axxon One — «архив по умолчанию»): один из архивов записи камеры —
+  // основной (archiveId) или строка extraArchives. Нет значения — основной. Проверка — только когда правка называет поле:
+  // правка архивов, которая снимает архив тревог, проходит, и значения больше нет (view)
+  const alarmArchives = (rec) => [rec.archiveId].concat((rec.extraArchives || []).map((x) => x.archiveId)).filter(Boolean);
+  function alarmArchiveProblem(rec, set, ctx) {
+    if (set.alarmArchiveId == null) return null;
+    const next = Object.assign({}, rec, "archiveId" in set ? { archiveId: set.archiveId } : {}, "extraArchives" in set ? { extraArchives: set.extraArchives } : {});
+    return alarmArchives(next).includes(set.alarmArchiveId) ? null : ctx.problem(422, "VALIDATION_FAILED", "Архив тревог — один из архивов записи камеры", { field: "alarmArchiveId" });
+  }
   const camera = {
     ruleCondition: cameraRuleCondition, ruleCheck: cameraRuleCheck,
     RECORD_FIELDS, SOURCE_GONE, recordingProblem, cardProblem, serverWideRows, serverWideChanged, replicaView, detKindsOf, hasBuiltIn,
@@ -1395,6 +1527,8 @@
         if (k in o) obs[k] = o[k];
         else delete obs[k];
       });
+      // Архив тревог (профиль 1.9): архива уже нет среди архивов записи камеры — значения нет, тревоги идут в основной
+      if (out.properties.alarmArchiveId != null && !alarmArchives(recOf(u, ctx)).includes(out.properties.alarmArchiveId)) delete out.properties.alarmArchiveId;
       out.status = Object.assign({}, out.status, { observed: obs });
       return out;
     },
@@ -1406,7 +1540,7 @@
     beforeCreate(u, parent, ctx) {
       const s = specOf(u);
       if (!parent && !hasAddress(s)) return ctx.problem(422, "VALIDATION_FAILED", "Нужен адрес камеры или производитель и модель", { field: "rtspUrl" });
-      const bad = recordingProblem({ type: "camera" }, s, ctx);
+      const bad = recordingProblem({ type: "camera" }, s, ctx) || alarmArchiveProblem({}, s, ctx);
       if (bad) return bad;
       const prof = profileProblem(Object.assign({}, s, rowProps(u)), ctx);
       return prof ? ctx.problem(422, prof.code, "Профиль при добавлении не подходит", { field: prof.field }) : null;
@@ -1436,7 +1570,7 @@
     // камеры (ctx.plan — правки этого и следующих шагов): режим и источник в разных шагах — одна запись
     beforeSet(u, patch, whole, ctx) {
       const rec = recOf(u, ctx), set = flat(patch);
-      const bad = addressProblem(rec, set, ctx) || videoProblem(rec, set, ctx) || recordingProblem(rec, ctx.plan ? flat(ctx.plan) : set, ctx) || moveClash(rec, set, ctx);
+      const bad = addressProblem(rec, set, ctx) || videoProblem(rec, set, ctx) || recordingProblem(rec, ctx.plan ? flat(ctx.plan) : set, ctx) || moveClash(rec, set, ctx) || alarmArchiveProblem(rec, ctx.plan ? flat(ctx.plan) : set, ctx);
       // Правка приводится к виду записи (patch — копия зовущего): поля сервера в строках записи остаются
       if (!bad && patch.properties && patch.properties.extraArchives) patch.properties.extraArchives = keepRows(rec, { extraArchives: patch.properties.extraArchives }).extraArchives;
       return bad;
@@ -2451,7 +2585,9 @@
     const arcs = new Set(active.map((c) => props(c).archiveId || null));
     const first = active[0] || cams[0];
     const archiveId = all && arcs.size === 1 ? [...arcs][0] : st.archiveId != null ? st.archiveId : first ? props(first).archiveId || null : null;
-    return { mode: all ? "all" : "off", archiveId, speedLimitMbps: st.speedLimitMbps || 0, excludedCameras: excluded };
+    // frameSkip (профиль 1.3, пункт B12): прореживание всего, что сервер забирает с хранилища; нет значения — все кадры (none),
+    // и в ответе поля нет, как до 1.3
+    return Object.assign({ mode: all ? "all" : "off", archiveId, speedLimitMbps: st.speedLimitMbps || 0 }, st.frameSkip ? { frameSkip: st.frameSkip } : {}, { excludedCameras: excluded });
   }
   // Сколько живёт запись на устройстве: объём / (около 43 ГБ в сутки на камеру); без объёма устройство не стирает (null)
   function edgeKeepMs(u, ctx) {
@@ -2731,6 +2867,9 @@
       if ("mode" in set && set.mode == null) set.mode = "off";   // mode: null — как replication: null, выключено
       if ("excludedCameras" in set && set.excludedCameras == null) set.excludedCameras = [];
       if ("speedLimitMbps" in set && set.speedLimitMbps == null) set.speedLimitMbps = 0;
+      if ("frameSkip" in set && set.frameSkip == null) set.frameSkip = "none";
+      // Смена прореживания (профиль 1.3) — тоже replication.changed, хотя камер она не трогает
+      ctx.state.edgeSkip = "frameSkip" in set && set.frameSkip !== (edgeRepOf(u, ctx).frameSkip || "none") ? u.uid : null;
       const bad = edgeProblem(u, set, ctx);
       if (bad) return bad;
       const cur = edgeRepOf(u, ctx);
@@ -2742,8 +2881,10 @@
       return null;
     },
     afterSet(u, before, ctx) {
-      const it = ctx.state.edgeIntent;
+      const it = ctx.state.edgeIntent, skip = ctx.state.edgeSkip;
       ctx.state.edgeIntent = null;
+      ctx.state.edgeSkip = null;
+      if (before && skip === u.uid && (!it || it.uid !== u.uid)) return edgeChanged(u, ctx);
       if (!before || !it || it.uid !== u.uid) return;
       edgeSync(u, ctx, it);
       edgeKick(u, ctx);

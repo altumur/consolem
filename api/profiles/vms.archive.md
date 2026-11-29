@@ -1,7 +1,7 @@
 <!-- Собрано tools/build_api.py из api/profiles/vms.archive.json — руками не править -->
 # `vms.archive/1` — Хранилище
 
-Версия 1.1 · ведёт: mockup · смотрят правку: w2c
+Версия 1.2 · ведёт: mockup · смотрят правку: w2c
 
 Использует: `vms.camera/1` с 1.0, `vms.edge/1` с 1.0, `vms.server/1` с 1.0, `vms.volume/1` с 1.0
 
@@ -26,5 +26,6 @@
 
 | Версия | Что |
 |---|---|
+| 1.2 | Пункты B5, B13, BX2 (контракт 0.44.0). `deleteOptions` видов `archive.*`: `keepFiles` (boolean, default false, «Оставить файлы записей») — true: сервер снимает хранилище, а файлы записей его томов оставляет; признак действует на каждый том хранилища. Команда `replicateFrom` видов `archive.local`, `archive.network`, `archive.cloud` (параметры `sourceId`, `cameraIds`, `from`, `to`; шаг правила) — репликация «архив → архив» по запросу; события этих видов `replication.started`, `replication.done`, `replication.failed`. Свойства и типы не менялись |
 | 1.1 | Запрос 154325Z, ответ w2c, п. 3.1: `retentionDays` 0 сервер может отвергнуть. Поля и типы не менялись |
 | 1.0 | Профиль перенесён в файл из api/fixtures/demo.json и api/BACKEND.md, контракт 0.25.0. Поля до переноса — с 1.0; когда какое поле появилось в контракте — api/README.md, «Что добавлено в …» |

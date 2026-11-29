@@ -1,6 +1,6 @@
 {
  "id": "vms.volume/1",
- "version": "1.5",
+ "version": "1.6",
  "label": "Том",
  "owner": "mockup",
  "reviewers": [
@@ -68,6 +68,22 @@
    },
    "meaning": "«Включено»: false — том выключен, состояние off. Поля нет — включён",
    "since": "1.0"
+  },
+  "encrypted": {
+   "schema": {
+    "type": "boolean"
+   },
+   "meaning": "«Шифрование тома»: true — сервер шифрует записи тома (AES-256-GCM) ключом `encryptionKey`; шифруются записи после ключа, старые остаются. Только том объектного хранения у вида хранилища с шифрованием (`x-archive.encryption`), иначе `422 NOT_SUPPORTED`; без ключа — `422 VALIDATION_FAILED`, `field: encryptionKey`, `params.reason: keyRequired`. Нет поля — не шифруется",
+   "since": "1.6"
+  },
+  "encryptionKey": {
+   "schema": {
+    "type": "string",
+    "pattern": "^[0-9A-Fa-f]{64}$",
+    "writeOnly": true
+   },
+   "meaning": "«Ключ шифрования»: 32 байта, 64 знака hex; сгенерировать — команда вида `generateKey` (`direct`). Секрет (`writeOnly`): в ответе — `secrets.encryptionKey`. Том с `keyRequired` ждёт прежний ключ: другой — `422 VALIDATION_FAILED`, `params.reason: keyMismatch`",
+   "since": "1.6"
   },
   "endpoint": {
    "schema": {
@@ -247,6 +263,13 @@
    "meaning": "том `incidents`: удержанное и потом перезаписанное кольцом",
    "since": "1.0"
   },
+  "keyRequired": {
+   "schema": {
+    "type": "boolean"
+   },
+   "meaning": "том зашифрован, а ключа у сервера нет (диск перенесли): записи не читаются, пока человек не введёт ключ (`PATCH` `encryptionKey`). Нет поля — ключ есть или том не зашифрован",
+   "since": "1.6"
+  },
   "shrinkPendingBytes": {
    "schema": {
     "type": "integer"
@@ -264,6 +287,10 @@
   }
  },
  "changes": [
+  {
+   "version": "1.6",
+   "what": "Пункты B3 и B5 (контракт 0.44.0). B3: `encrypted`, `encryptionKey` (секрет), `status.observed.keyRequired`; команда вида `generateKey` (`direct`); в строках `findVolumes` — `encrypted`: зашифрованный том подключают с ключом или без него (тогда `keyRequired`). B5: `deleteOptions` вида `volume` — `keepFiles` (boolean, default false, «Оставить файлы записей»): true — сервер снимает том, файлы записей остаются, и том виден в `findVolumes`; последний том хранилища удалить нельзя — `422 LAST_VOLUME`, `field: /uid` (удаление хранилища вместе с томами запрет не задевает)"
+  },
   {
    "version": "1.5",
    "what": "Пробел F94: команда `listFolders` вида archive.network — подпапки папки NAS по учётной записи (`disk`, `login`, `password`, необязательный `serverId`). Только имя сервера (`\\\\nas01`) — общие папки NAS. Пункт ответа: `name`, `path` и `archiveId` — хранилище, чей том уже лежит в папке. Неверная запись пути — 422 VALIDATION_FAILED, field: /params/disk, params.reason format. Прежние команды и поля не менялись"

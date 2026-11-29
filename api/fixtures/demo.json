@@ -1688,6 +1688,10 @@
           "recordsVisible": {
            "type": "boolean",
            "description": "Записи будут видны: имя сервера записи — то же, что у сервера serverId. Поля нет — сервер не знает (serverId не задан)"
+          },
+          "encrypted": {
+           "type": "boolean",
+           "description": "Профиль vms.volume/1 1.6: том зашифрован. Подключить его можно и без ключа: записи не читаются, пока человек не введёт ключ (status.observed.keyRequired). Нет поля — том не зашифрован"
           }
          }
         },
@@ -1695,8 +1699,305 @@
        }
       }
      }
+    },
+    {
+     "id": "replicateFrom",
+     "label": {
+      "key": "action.archive.replicateFrom",
+      "text": "Забрать записи из другого хранилища",
+      "lang": "ru"
+     },
+     "execution": "instant",
+     "ruleAction": true,
+     "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "sourceId"
+      ],
+      "properties": {
+       "sourceId": {
+        "type": "string",
+        "format": "uuid",
+        "x-label": {
+         "key": "field.archive.replicateFrom.sourceId",
+         "text": "Откуда забрать",
+         "lang": "ru"
+        },
+        "x-ref": {
+         "implements": [
+          "vms.archive/1"
+         ]
+        },
+        "description": "Хранилище-источник: другое хранилище, вид с replicaSource (x-archive). Нет такого — 422 VALIDATION_FAILED, field: /params/sourceId, params.reason notFound; то же хранилище — same; вид без replicaSource — 422 NOT_SUPPORTED"
+       },
+       "cameraIds": {
+        "type": "array",
+        "maxItems": 64,
+        "items": {
+         "type": "string",
+         "format": "uuid",
+         "x-ref": {
+          "implements": [
+           "vms.camera/1"
+          ]
+         }
+        },
+        "x-label": {
+         "key": "field.archive.replicateFrom.cameraIds",
+         "text": "Камеры",
+         "lang": "ru"
+        },
+        "description": "Камеры, чьи записи забрать. Нет поля — все камеры, которые пишут в источник. Камера, которая в источник не пишет, — 422 VALIDATION_FAILED, field: /params/cameraIds, params.reason notInSource"
+       },
+       "from": {
+        "type": "string",
+        "format": "date-time",
+        "x-label": {
+         "key": "field.archive.replicateFrom.from",
+         "text": "С",
+         "lang": "ru"
+        },
+        "description": "Начало периода. Нет поля — с того, что ещё не забрано"
+       },
+       "to": {
+        "type": "string",
+        "format": "date-time",
+        "x-label": {
+         "key": "field.archive.replicateFrom.to",
+         "text": "По",
+         "lang": "ru"
+        },
+        "description": "Конец периода, позже from (иначе 422 VALIDATION_FAILED, field: /params/to). Нет поля — до сих пор"
+       }
+      }
+     },
+     "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "state"
+      ],
+      "properties": {
+       "state": {
+        "type": "string",
+        "enum": [
+         "done",
+         "failed"
+        ]
+       },
+       "reason": {
+        "type": "string",
+        "enum": [
+         "no_link",
+         "space"
+        ]
+       },
+       "cameras": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Сколько камер забирает команда"
+       }
+      }
+     },
+     "description": "Профиль vms.archive/1 1.2 (пункт B13): репликация «архив → архив» по запросу — сервер забирает записи из хранилища sourceId в это хранилище. Команда — прямым вызовом или шагом правила. События — replication.started, replication.done, replication.failed этого хранилища. Постоянная репликация — строка записи камеры с recordMode replica и replicaFrom, как раньше"
     }
-   ]
+   ],
+   "events": [
+    {
+     "id": "replication.started",
+     "label": {
+      "key": "event.archive.replication.started",
+      "text": "Репликация: сервер начал забирать записи",
+      "lang": "ru"
+     },
+     "severity": "info",
+     "alarm": false,
+     "params": {
+      "type": "object",
+      "properties": {
+       "sourceId": {
+        "type": "string",
+        "format": "uuid",
+        "x-label": {
+         "key": "field.archive.replication.sourceId",
+         "text": "Откуда",
+         "lang": "ru"
+        },
+        "x-ref": {
+         "implements": [
+          "vms.archive/1"
+         ]
+        }
+       },
+       "from": {
+        "type": "string",
+        "format": "date-time",
+        "x-label": {
+         "key": "field.archive.replication.from",
+         "text": "С",
+         "lang": "ru"
+        }
+       },
+       "to": {
+        "type": "string",
+        "format": "date-time",
+        "x-label": {
+         "key": "field.archive.replication.to",
+         "text": "По",
+         "lang": "ru"
+        }
+       }
+      }
+     },
+     "right": {
+      "class": "arch",
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "replication.done",
+     "label": {
+      "key": "event.archive.replication.done",
+      "text": "Репликация: сервер забрал записи",
+      "lang": "ru"
+     },
+     "severity": "info",
+     "alarm": false,
+     "params": {
+      "type": "object",
+      "properties": {
+       "sourceId": {
+        "type": "string",
+        "format": "uuid",
+        "x-label": {
+         "key": "field.archive.replication.sourceId",
+         "text": "Откуда",
+         "lang": "ru"
+        },
+        "x-ref": {
+         "implements": [
+          "vms.archive/1"
+         ]
+        }
+       },
+       "from": {
+        "type": "string",
+        "format": "date-time",
+        "x-label": {
+         "key": "field.archive.replication.from",
+         "text": "С",
+         "lang": "ru"
+        }
+       },
+       "to": {
+        "type": "string",
+        "format": "date-time",
+        "x-label": {
+         "key": "field.archive.replication.to",
+         "text": "По",
+         "lang": "ru"
+        }
+       }
+      }
+     },
+     "right": {
+      "class": "arch",
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "replication.failed",
+     "label": {
+      "key": "event.archive.replication.failed",
+      "text": "Репликация: сервер не смог забрать записи",
+      "lang": "ru"
+     },
+     "severity": "error",
+     "alarm": false,
+     "params": {
+      "type": "object",
+      "properties": {
+       "sourceId": {
+        "type": "string",
+        "format": "uuid",
+        "x-label": {
+         "key": "field.archive.replication.sourceId",
+         "text": "Откуда",
+         "lang": "ru"
+        },
+        "x-ref": {
+         "implements": [
+          "vms.archive/1"
+         ]
+        }
+       },
+       "from": {
+        "type": "string",
+        "format": "date-time",
+        "x-label": {
+         "key": "field.archive.replication.from",
+         "text": "С",
+         "lang": "ru"
+        }
+       },
+       "to": {
+        "type": "string",
+        "format": "date-time",
+        "x-label": {
+         "key": "field.archive.replication.to",
+         "text": "По",
+         "lang": "ru"
+        }
+       },
+       "reason": {
+        "type": "string",
+        "enum": [
+         "no_link",
+         "space"
+        ],
+        "x-label": {
+         "key": "field.archive.replication.reason",
+         "text": "Причина",
+         "lang": "ru"
+        },
+        "x-enum-labels": {
+         "no_link": {
+          "key": "field.archive.replication.reason.no_link",
+          "text": "нет связи с сервером источника или цели",
+          "lang": "ru"
+         },
+         "space": {
+          "key": "field.archive.replication.reason.space",
+          "text": "в хранилище нет места",
+          "lang": "ru"
+         }
+        }
+       }
+      }
+     },
+     "right": {
+      "class": "arch",
+      "level": "FULL"
+     }
+    }
+   ],
+   "deleteOptions": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "keepFiles": {
+      "type": "boolean",
+      "default": false,
+      "x-label": {
+       "key": "field.keepFiles",
+       "text": "Оставить файлы записей",
+       "lang": "ru"
+      },
+      "description": "true — сервер снимает хранилище из конфигурации, а файлы записей его томов (раздел SolidStore, файл .afs, папку NAS, объекты бакета) оставляет: новое хранилище подключает их (findVolumes, attachExisting). Признак действует на каждый том хранилища. false — файлы удалены вместе с хранилищем, как раньше"
+     }
+    }
+   }
   },
   {
    "kind": "archive.network",
@@ -1797,6 +2098,22 @@
       "description": "Принимает ли архив записи камер. false — новые привязки не принимаются, камера выбрать его не может"
      }
     }
+   },
+   "x-archive": {
+    "serverRequired": false,
+    "encryption": true,
+    "check": true,
+    "recordModes": [
+     "always",
+     "motion",
+     "sched",
+     "replica"
+    ],
+    "replicaSource": true,
+    "serverWide": false,
+    "archiveModes": [],
+    "admits": true,
+    "address": "nas"
    },
    "actions": [
     {
@@ -2089,6 +2406,10 @@
           "recordsVisible": {
            "type": "boolean",
            "description": "Записи будут видны: имя сервера записи — то же, что у сервера serverId. Поля нет — сервер не знает (serverId не задан)"
+          },
+          "encrypted": {
+           "type": "boolean",
+           "description": "Профиль vms.volume/1 1.6: том зашифрован. Подключить его можно и без ключа: записи не читаются, пока человек не введёт ключ (status.observed.keyRequired). Нет поля — том не зашифрован"
           }
          }
         },
@@ -2170,23 +2491,304 @@
        }
       }
      }
+    },
+    {
+     "id": "replicateFrom",
+     "label": {
+      "key": "action.archive.replicateFrom",
+      "text": "Забрать записи из другого хранилища",
+      "lang": "ru"
+     },
+     "execution": "instant",
+     "ruleAction": true,
+     "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "sourceId"
+      ],
+      "properties": {
+       "sourceId": {
+        "type": "string",
+        "format": "uuid",
+        "x-label": {
+         "key": "field.archive.replicateFrom.sourceId",
+         "text": "Откуда забрать",
+         "lang": "ru"
+        },
+        "x-ref": {
+         "implements": [
+          "vms.archive/1"
+         ]
+        },
+        "description": "Хранилище-источник: другое хранилище, вид с replicaSource (x-archive). Нет такого — 422 VALIDATION_FAILED, field: /params/sourceId, params.reason notFound; то же хранилище — same; вид без replicaSource — 422 NOT_SUPPORTED"
+       },
+       "cameraIds": {
+        "type": "array",
+        "maxItems": 64,
+        "items": {
+         "type": "string",
+         "format": "uuid",
+         "x-ref": {
+          "implements": [
+           "vms.camera/1"
+          ]
+         }
+        },
+        "x-label": {
+         "key": "field.archive.replicateFrom.cameraIds",
+         "text": "Камеры",
+         "lang": "ru"
+        },
+        "description": "Камеры, чьи записи забрать. Нет поля — все камеры, которые пишут в источник. Камера, которая в источник не пишет, — 422 VALIDATION_FAILED, field: /params/cameraIds, params.reason notInSource"
+       },
+       "from": {
+        "type": "string",
+        "format": "date-time",
+        "x-label": {
+         "key": "field.archive.replicateFrom.from",
+         "text": "С",
+         "lang": "ru"
+        },
+        "description": "Начало периода. Нет поля — с того, что ещё не забрано"
+       },
+       "to": {
+        "type": "string",
+        "format": "date-time",
+        "x-label": {
+         "key": "field.archive.replicateFrom.to",
+         "text": "По",
+         "lang": "ru"
+        },
+        "description": "Конец периода, позже from (иначе 422 VALIDATION_FAILED, field: /params/to). Нет поля — до сих пор"
+       }
+      }
+     },
+     "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "state"
+      ],
+      "properties": {
+       "state": {
+        "type": "string",
+        "enum": [
+         "done",
+         "failed"
+        ]
+       },
+       "reason": {
+        "type": "string",
+        "enum": [
+         "no_link",
+         "space"
+        ]
+       },
+       "cameras": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Сколько камер забирает команда"
+       }
+      }
+     },
+     "description": "Профиль vms.archive/1 1.2 (пункт B13): репликация «архив → архив» по запросу — сервер забирает записи из хранилища sourceId в это хранилище. Команда — прямым вызовом или шагом правила. События — replication.started, replication.done, replication.failed этого хранилища. Постоянная репликация — строка записи камеры с recordMode replica и replicaFrom, как раньше"
     }
    ],
-   "x-archive": {
-    "serverRequired": false,
-    "encryption": true,
-    "check": true,
-    "recordModes": [
-     "always",
-     "motion",
-     "sched",
-     "replica"
-    ],
-    "replicaSource": true,
-    "serverWide": false,
-    "archiveModes": [],
-    "admits": true,
-    "address": "nas"
+   "events": [
+    {
+     "id": "replication.started",
+     "label": {
+      "key": "event.archive.replication.started",
+      "text": "Репликация: сервер начал забирать записи",
+      "lang": "ru"
+     },
+     "severity": "info",
+     "alarm": false,
+     "params": {
+      "type": "object",
+      "properties": {
+       "sourceId": {
+        "type": "string",
+        "format": "uuid",
+        "x-label": {
+         "key": "field.archive.replication.sourceId",
+         "text": "Откуда",
+         "lang": "ru"
+        },
+        "x-ref": {
+         "implements": [
+          "vms.archive/1"
+         ]
+        }
+       },
+       "from": {
+        "type": "string",
+        "format": "date-time",
+        "x-label": {
+         "key": "field.archive.replication.from",
+         "text": "С",
+         "lang": "ru"
+        }
+       },
+       "to": {
+        "type": "string",
+        "format": "date-time",
+        "x-label": {
+         "key": "field.archive.replication.to",
+         "text": "По",
+         "lang": "ru"
+        }
+       }
+      }
+     },
+     "right": {
+      "class": "arch",
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "replication.done",
+     "label": {
+      "key": "event.archive.replication.done",
+      "text": "Репликация: сервер забрал записи",
+      "lang": "ru"
+     },
+     "severity": "info",
+     "alarm": false,
+     "params": {
+      "type": "object",
+      "properties": {
+       "sourceId": {
+        "type": "string",
+        "format": "uuid",
+        "x-label": {
+         "key": "field.archive.replication.sourceId",
+         "text": "Откуда",
+         "lang": "ru"
+        },
+        "x-ref": {
+         "implements": [
+          "vms.archive/1"
+         ]
+        }
+       },
+       "from": {
+        "type": "string",
+        "format": "date-time",
+        "x-label": {
+         "key": "field.archive.replication.from",
+         "text": "С",
+         "lang": "ru"
+        }
+       },
+       "to": {
+        "type": "string",
+        "format": "date-time",
+        "x-label": {
+         "key": "field.archive.replication.to",
+         "text": "По",
+         "lang": "ru"
+        }
+       }
+      }
+     },
+     "right": {
+      "class": "arch",
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "replication.failed",
+     "label": {
+      "key": "event.archive.replication.failed",
+      "text": "Репликация: сервер не смог забрать записи",
+      "lang": "ru"
+     },
+     "severity": "error",
+     "alarm": false,
+     "params": {
+      "type": "object",
+      "properties": {
+       "sourceId": {
+        "type": "string",
+        "format": "uuid",
+        "x-label": {
+         "key": "field.archive.replication.sourceId",
+         "text": "Откуда",
+         "lang": "ru"
+        },
+        "x-ref": {
+         "implements": [
+          "vms.archive/1"
+         ]
+        }
+       },
+       "from": {
+        "type": "string",
+        "format": "date-time",
+        "x-label": {
+         "key": "field.archive.replication.from",
+         "text": "С",
+         "lang": "ru"
+        }
+       },
+       "to": {
+        "type": "string",
+        "format": "date-time",
+        "x-label": {
+         "key": "field.archive.replication.to",
+         "text": "По",
+         "lang": "ru"
+        }
+       },
+       "reason": {
+        "type": "string",
+        "enum": [
+         "no_link",
+         "space"
+        ],
+        "x-label": {
+         "key": "field.archive.replication.reason",
+         "text": "Причина",
+         "lang": "ru"
+        },
+        "x-enum-labels": {
+         "no_link": {
+          "key": "field.archive.replication.reason.no_link",
+          "text": "нет связи с сервером источника или цели",
+          "lang": "ru"
+         },
+         "space": {
+          "key": "field.archive.replication.reason.space",
+          "text": "в хранилище нет места",
+          "lang": "ru"
+         }
+        }
+       }
+      }
+     },
+     "right": {
+      "class": "arch",
+      "level": "FULL"
+     }
+    }
+   ],
+   "deleteOptions": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "keepFiles": {
+      "type": "boolean",
+      "default": false,
+      "x-label": {
+       "key": "field.keepFiles",
+       "text": "Оставить файлы записей",
+       "lang": "ru"
+      },
+      "description": "true — сервер снимает хранилище из конфигурации, а файлы записей его томов (раздел SolidStore, файл .afs, папку NAS, объекты бакета) оставляет: новое хранилище подключает их (findVolumes, attachExisting). Признак действует на каждый том хранилища. false — файлы удалены вместе с хранилищем, как раньше"
+     }
+    }
    }
   },
   {
@@ -2301,6 +2903,22 @@
       "description": "Принимает ли архив записи камер. false — новые привязки не принимаются, камера выбрать его не может"
      }
     }
+   },
+   "x-archive": {
+    "serverRequired": false,
+    "encryption": true,
+    "check": true,
+    "recordModes": [
+     "always",
+     "motion",
+     "sched",
+     "replica"
+    ],
+    "replicaSource": true,
+    "serverWide": false,
+    "archiveModes": [],
+    "admits": true,
+    "address": "bucket"
    },
    "actions": [
     {
@@ -2483,23 +3101,304 @@
       },
       "additionalProperties": false
      }
+    },
+    {
+     "id": "replicateFrom",
+     "label": {
+      "key": "action.archive.replicateFrom",
+      "text": "Забрать записи из другого хранилища",
+      "lang": "ru"
+     },
+     "execution": "instant",
+     "ruleAction": true,
+     "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "sourceId"
+      ],
+      "properties": {
+       "sourceId": {
+        "type": "string",
+        "format": "uuid",
+        "x-label": {
+         "key": "field.archive.replicateFrom.sourceId",
+         "text": "Откуда забрать",
+         "lang": "ru"
+        },
+        "x-ref": {
+         "implements": [
+          "vms.archive/1"
+         ]
+        },
+        "description": "Хранилище-источник: другое хранилище, вид с replicaSource (x-archive). Нет такого — 422 VALIDATION_FAILED, field: /params/sourceId, params.reason notFound; то же хранилище — same; вид без replicaSource — 422 NOT_SUPPORTED"
+       },
+       "cameraIds": {
+        "type": "array",
+        "maxItems": 64,
+        "items": {
+         "type": "string",
+         "format": "uuid",
+         "x-ref": {
+          "implements": [
+           "vms.camera/1"
+          ]
+         }
+        },
+        "x-label": {
+         "key": "field.archive.replicateFrom.cameraIds",
+         "text": "Камеры",
+         "lang": "ru"
+        },
+        "description": "Камеры, чьи записи забрать. Нет поля — все камеры, которые пишут в источник. Камера, которая в источник не пишет, — 422 VALIDATION_FAILED, field: /params/cameraIds, params.reason notInSource"
+       },
+       "from": {
+        "type": "string",
+        "format": "date-time",
+        "x-label": {
+         "key": "field.archive.replicateFrom.from",
+         "text": "С",
+         "lang": "ru"
+        },
+        "description": "Начало периода. Нет поля — с того, что ещё не забрано"
+       },
+       "to": {
+        "type": "string",
+        "format": "date-time",
+        "x-label": {
+         "key": "field.archive.replicateFrom.to",
+         "text": "По",
+         "lang": "ru"
+        },
+        "description": "Конец периода, позже from (иначе 422 VALIDATION_FAILED, field: /params/to). Нет поля — до сих пор"
+       }
+      }
+     },
+     "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "state"
+      ],
+      "properties": {
+       "state": {
+        "type": "string",
+        "enum": [
+         "done",
+         "failed"
+        ]
+       },
+       "reason": {
+        "type": "string",
+        "enum": [
+         "no_link",
+         "space"
+        ]
+       },
+       "cameras": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Сколько камер забирает команда"
+       }
+      }
+     },
+     "description": "Профиль vms.archive/1 1.2 (пункт B13): репликация «архив → архив» по запросу — сервер забирает записи из хранилища sourceId в это хранилище. Команда — прямым вызовом или шагом правила. События — replication.started, replication.done, replication.failed этого хранилища. Постоянная репликация — строка записи камеры с recordMode replica и replicaFrom, как раньше"
     }
    ],
-   "x-archive": {
-    "serverRequired": false,
-    "encryption": true,
-    "check": true,
-    "recordModes": [
-     "always",
-     "motion",
-     "sched",
-     "replica"
-    ],
-    "replicaSource": true,
-    "serverWide": false,
-    "archiveModes": [],
-    "admits": true,
-    "address": "bucket"
+   "events": [
+    {
+     "id": "replication.started",
+     "label": {
+      "key": "event.archive.replication.started",
+      "text": "Репликация: сервер начал забирать записи",
+      "lang": "ru"
+     },
+     "severity": "info",
+     "alarm": false,
+     "params": {
+      "type": "object",
+      "properties": {
+       "sourceId": {
+        "type": "string",
+        "format": "uuid",
+        "x-label": {
+         "key": "field.archive.replication.sourceId",
+         "text": "Откуда",
+         "lang": "ru"
+        },
+        "x-ref": {
+         "implements": [
+          "vms.archive/1"
+         ]
+        }
+       },
+       "from": {
+        "type": "string",
+        "format": "date-time",
+        "x-label": {
+         "key": "field.archive.replication.from",
+         "text": "С",
+         "lang": "ru"
+        }
+       },
+       "to": {
+        "type": "string",
+        "format": "date-time",
+        "x-label": {
+         "key": "field.archive.replication.to",
+         "text": "По",
+         "lang": "ru"
+        }
+       }
+      }
+     },
+     "right": {
+      "class": "arch",
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "replication.done",
+     "label": {
+      "key": "event.archive.replication.done",
+      "text": "Репликация: сервер забрал записи",
+      "lang": "ru"
+     },
+     "severity": "info",
+     "alarm": false,
+     "params": {
+      "type": "object",
+      "properties": {
+       "sourceId": {
+        "type": "string",
+        "format": "uuid",
+        "x-label": {
+         "key": "field.archive.replication.sourceId",
+         "text": "Откуда",
+         "lang": "ru"
+        },
+        "x-ref": {
+         "implements": [
+          "vms.archive/1"
+         ]
+        }
+       },
+       "from": {
+        "type": "string",
+        "format": "date-time",
+        "x-label": {
+         "key": "field.archive.replication.from",
+         "text": "С",
+         "lang": "ru"
+        }
+       },
+       "to": {
+        "type": "string",
+        "format": "date-time",
+        "x-label": {
+         "key": "field.archive.replication.to",
+         "text": "По",
+         "lang": "ru"
+        }
+       }
+      }
+     },
+     "right": {
+      "class": "arch",
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "replication.failed",
+     "label": {
+      "key": "event.archive.replication.failed",
+      "text": "Репликация: сервер не смог забрать записи",
+      "lang": "ru"
+     },
+     "severity": "error",
+     "alarm": false,
+     "params": {
+      "type": "object",
+      "properties": {
+       "sourceId": {
+        "type": "string",
+        "format": "uuid",
+        "x-label": {
+         "key": "field.archive.replication.sourceId",
+         "text": "Откуда",
+         "lang": "ru"
+        },
+        "x-ref": {
+         "implements": [
+          "vms.archive/1"
+         ]
+        }
+       },
+       "from": {
+        "type": "string",
+        "format": "date-time",
+        "x-label": {
+         "key": "field.archive.replication.from",
+         "text": "С",
+         "lang": "ru"
+        }
+       },
+       "to": {
+        "type": "string",
+        "format": "date-time",
+        "x-label": {
+         "key": "field.archive.replication.to",
+         "text": "По",
+         "lang": "ru"
+        }
+       },
+       "reason": {
+        "type": "string",
+        "enum": [
+         "no_link",
+         "space"
+        ],
+        "x-label": {
+         "key": "field.archive.replication.reason",
+         "text": "Причина",
+         "lang": "ru"
+        },
+        "x-enum-labels": {
+         "no_link": {
+          "key": "field.archive.replication.reason.no_link",
+          "text": "нет связи с сервером источника или цели",
+          "lang": "ru"
+         },
+         "space": {
+          "key": "field.archive.replication.reason.space",
+          "text": "в хранилище нет места",
+          "lang": "ru"
+         }
+        }
+       }
+      }
+     },
+     "right": {
+      "class": "arch",
+      "level": "FULL"
+     }
+    }
+   ],
+   "deleteOptions": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "keepFiles": {
+      "type": "boolean",
+      "default": false,
+      "x-label": {
+       "key": "field.keepFiles",
+       "text": "Оставить файлы записей",
+       "lang": "ru"
+      },
+      "description": "true — сервер снимает хранилище из конфигурации, а файлы записей его томов (раздел SolidStore, файл .afs, папку NAS, объекты бакета) оставляет: новое хранилище подключает их (findVolumes, attachExisting). Признак действует на каждый том хранилища. false — файлы удалены вместе с хранилищем, как раньше"
+     }
+    }
    }
   },
   {
@@ -2613,6 +3512,22 @@
     "archiveModes": [],
     "admits": true,
     "address": "disk"
+   },
+   "deleteOptions": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "keepFiles": {
+      "type": "boolean",
+      "default": false,
+      "x-label": {
+       "key": "field.keepFiles",
+       "text": "Оставить файлы записей",
+       "lang": "ru"
+      },
+      "description": "true — сервер снимает хранилище из конфигурации, а файлы записей его томов (раздел SolidStore, файл .afs, папку NAS, объекты бакета) оставляет: новое хранилище подключает их (findVolumes, attachExisting). Признак действует на каждый том хранилища. false — файлы удалены вместе с хранилищем, как раньше"
+     }
+    }
    }
   },
   {
@@ -2754,6 +3669,22 @@
     "admits": true,
     "address": "disk",
     "archiveModeDefault": "backup"
+   },
+   "deleteOptions": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "keepFiles": {
+      "type": "boolean",
+      "default": false,
+      "x-label": {
+       "key": "field.keepFiles",
+       "text": "Оставить файлы записей",
+       "lang": "ru"
+      },
+      "description": "true — сервер снимает хранилище из конфигурации, а файлы записей его томов (раздел SolidStore, файл .afs, папку NAS, объекты бакета) оставляет: новое хранилище подключает их (findVolumes, attachExisting). Признак действует на каждый том хранилища. false — файлы удалены вместе с хранилищем, как раньше"
+     }
+    }
    }
   },
   {
@@ -2866,6 +3797,22 @@
     "archiveModes": [],
     "admits": false,
     "address": "disk"
+   },
+   "deleteOptions": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "keepFiles": {
+      "type": "boolean",
+      "default": false,
+      "x-label": {
+       "key": "field.keepFiles",
+       "text": "Оставить файлы записей",
+       "lang": "ru"
+      },
+      "description": "true — сервер снимает хранилище из конфигурации, а файлы записей его томов (раздел SolidStore, файл .afs, папку NAS, объекты бакета) оставляет: новое хранилище подключает их (findVolumes, attachExisting). Признак действует на каждый том хранилища. false — файлы удалены вместе с хранилищем, как раньше"
+     }
+    }
    }
   },
   {
@@ -3183,6 +4130,42 @@
       "type": "boolean",
       "x-transient": true,
       "description": "Только в POST /units: true — на томе уже есть записи (раздел SolidStore, файл .afs, папка объектного хранилища), сервер подключает его как есть, без форматирования; том получает state ready, а не unfmt, и recordsFrom, recordsTo. Адрес тома — из ответа команды findVolumes вида хранилища. По адресу нет тома с записями — 422 VALIDATION_FAILED, field: attachExisting, params.reason notFound; тип хранения тома не тот, что у хранилища, — reason storageMismatch. Поля нет или false — прежнее поведение. Не хранится"
+     },
+     "encrypted": {
+      "x-label": {
+       "key": "field.volume.encrypted",
+       "text": "Шифрование тома",
+       "lang": "ru"
+      },
+      "type": "boolean",
+      "default": false,
+      "description": "Профиль vms.volume/1 1.6: true — сервер шифрует записи тома (AES-256-GCM) ключом encryptionKey; шифруются записи после ключа, старые остаются как были. Только том объектного хранения у вида хранилища с шифрованием (x-archive.encryption), иначе 422 NOT_SUPPORTED, field: encrypted. Включить без ключа — 422 VALIDATION_FAILED, field: encryptionKey, params.reason keyRequired. Интерфейс называет такой том «Зашифрован»"
+     },
+     "encryptionKey": {
+      "x-label": {
+       "key": "field.volume.encryptionKey",
+       "text": "Ключ шифрования",
+       "lang": "ru"
+      },
+      "type": "string",
+      "pattern": "^[0-9A-Fa-f]{64}$",
+      "writeOnly": true,
+      "x-ui-widget": "password",
+      "description": "Профиль vms.volume/1 1.6: свой ключ шифрования тома — 32 байта, 64 знака hex; сгенерировать — команда вида generateKey. Только запись: в ответе — secrets.encryptionKey. Том с перенесённого диска (status.observed.keyRequired) ждёт прежний ключ: другой — 422 VALIDATION_FAILED, field: encryptionKey, params.reason keyMismatch. Ключ теряется вместе с конфигурацией: интерфейс просит сохранить его отдельно"
+     }
+    }
+   },
+   "statusSchema": {
+    "type": "object",
+    "properties": {
+     "keyRequired": {
+      "type": "boolean",
+      "x-label": {
+       "key": "field.volume.keyRequired",
+       "text": "Нужен ключ",
+       "lang": "ru"
+      },
+      "description": "Профиль vms.volume/1 1.6: том зашифрован, а ключа у сервера нет (диск перенесли с другого сервера): записи тома не читаются, пока человек не введёт ключ (PATCH encryptionKey). Нет поля — ключ есть или том не зашифрован"
      }
     }
    },
@@ -3202,6 +4185,40 @@
        "lang": "ru"
       }
      }
+    },
+    {
+     "id": "generateKey",
+     "label": {
+      "key": "action.volume.generateKey",
+      "text": "Сгенерировать ключ",
+      "lang": "ru"
+     },
+     "execution": "instant",
+     "scope": [
+      "kind"
+     ],
+     "direct": true,
+     "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+     },
+     "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "key"
+      ],
+      "properties": {
+       "key": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$",
+        "writeOnly": true,
+        "description": "Новый ключ шифрования: 32 байта, 64 знака hex. Сервер его не хранит: ключ уходит в encryptionKey тома"
+       }
+      }
+     },
+     "description": "Профиль vms.volume/1 1.6: новый ключ шифрования тома. Ключ — секрет, поэтому команда только прямым вызовом (direct)"
     }
    ],
    "events": [
@@ -3227,7 +4244,23 @@
       "level": "view"
      }
     }
-   ]
+   ],
+   "deleteOptions": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "keepFiles": {
+      "type": "boolean",
+      "default": false,
+      "x-label": {
+       "key": "field.keepFiles",
+       "text": "Оставить файлы записей",
+       "lang": "ru"
+      },
+      "description": "true — сервер снимает том из конфигурации, а файлы записей (раздел SolidStore, файл .afs, папку NAS, объекты бакета) оставляет: новое хранилище подключает их (findVolumes, attachExisting). false — файлы удалены вместе с томом, как раньше. Последний том хранилища удалить нельзя: 422 LAST_VOLUME"
+     }
+    }
+   }
   },
   {
    "kind": "camera",
@@ -3312,6 +4345,25 @@
     "type": "object",
     "additionalProperties": false,
     "properties": {
+     "alarmArchiveId": {
+      "x-label": {
+       "key": "field.alarmArchiveId",
+       "text": "Архив тревог",
+       "lang": "ru"
+      },
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid",
+      "x-ref": {
+       "implements": [
+        "vms.archive/1"
+       ]
+      },
+      "x-ui-widget": "ref",
+      "description": "Профиль vms.camera/1 1.9 (пункт B1, в Axxon One — «архив по умолчанию»): куда пишется видео тревоги, которую поднял оператор. Один из архивов записи камеры: archiveId или строка extraArchives, иначе 422 VALIDATION_FAILED, field: alarmArchiveId. Нет значения — основной архив (archiveId). Правка архивов камеры, которая снимает этот архив, проходит; значения после неё нет. Таблица «Архивы по умолчанию» сервера — это поле у камер сервера"
+     },
      "alarmKinds": {
       "x-label": {
        "key": "field.alarmKinds",
@@ -7473,12 +8525,43 @@
         "type": "string",
         "enum": [
          "min",
-         "event"
-        ]
+         "event",
+         "endEvent",
+         "minOrEvent"
+        ],
+        "description": "Когда закончить запись: min — через minutes минут; event — когда кончится событие-триггер; endEvent — по событию из endEvents (пункт B11); minOrEvent — что наступит раньше: minutes минут или событие конца (endEvents, без них — конец триггера). min и minOrEvent без minutes > 0 — правило не годится (action.field minutes); endEvent без endEvents — тоже (action.field endEvents)"
        },
        "minutes": {
         "type": "integer",
         "minimum": 0
+       },
+       "endEvents": {
+        "type": "array",
+        "maxItems": 8,
+        "x-label": {
+         "key": "field.camera.record.endEvents",
+         "text": "События конца",
+         "lang": "ru"
+        },
+        "items": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "event"
+         ],
+         "properties": {
+          "event": {
+           "type": "string",
+           "description": "Код события вида (UnitKind.events)"
+          },
+          "deviceId": {
+           "type": "string",
+           "format": "uuid",
+           "description": "Объект, чьё событие кончает запись. Нет поля — сама камера записи"
+          }
+         }
+        },
+        "description": "Пункт B11: фильтр событий конца записи для duration endEvent и minOrEvent. Запись кончается на первом подходящем событии, затем идёт afterSec"
        },
        "afterSec": {
         "type": "integer",
@@ -11764,7 +12847,63 @@
          "text": "Предел скорости, Мбит/с",
          "lang": "ru"
         },
-        "description": "Предел скорости забора; 0 — без предела"
+        "description": "Предел скорости забора; 0 — без предела. Действует на все способы забора с этого хранилища: постоянную репликацию, правила с командой replicate и ручной забор archive-fetch с edgeOnly: true — предел бережёт канал до камеры или регистратора. Стенд предел не применяет"
+       },
+       "frameSkip": {
+        "type": "string",
+        "enum": [
+         "none",
+         "keyframes",
+         "20",
+         "30",
+         "60",
+         "120",
+         "240"
+        ],
+        "default": "none",
+        "x-label": {
+         "key": "field.replication.frameSkip",
+         "text": "Прореживание кадров",
+         "lang": "ru"
+        },
+        "x-enum-labels": {
+         "none": {
+          "key": "enum.replication.frameSkip.none",
+          "text": "Все кадры",
+          "lang": "ru"
+         },
+         "keyframes": {
+          "key": "enum.replication.frameSkip.keyframes",
+          "text": "Только опорные кадры",
+          "lang": "ru"
+         },
+         "20": {
+          "key": "enum.replication.frameSkip.20",
+          "text": "1 кадр в 20 с",
+          "lang": "ru"
+         },
+         "30": {
+          "key": "enum.replication.frameSkip.30",
+          "text": "1 кадр в 30 с",
+          "lang": "ru"
+         },
+         "60": {
+          "key": "enum.replication.frameSkip.60",
+          "text": "1 кадр в 60 с",
+          "lang": "ru"
+         },
+         "120": {
+          "key": "enum.replication.frameSkip.120",
+          "text": "1 кадр в 120 с",
+          "lang": "ru"
+         },
+         "240": {
+          "key": "enum.replication.frameSkip.240",
+          "text": "1 кадр в 240 с",
+          "lang": "ru"
+         }
+        },
+        "description": "Профиль vms.edge/1 1.3 (пункт B12): какие кадры сервер забирает с хранилища. none — все кадры; keyframes — только опорные; 20, 30, 60, 120, 240 — 1 опорный кадр в N секунд. Действует на все способы забора с этого хранилища: постоянную репликацию (mode all), правила с командой replicate и ручной забор archive-fetch с edgeOnly: true. Живой поток в архив сервер не прореживает. Записи, которые сервер уже забрал, смена значения не меняет. Смена приходит в replication.changed. Нет значения — none"
        },
        "excludedCameras": {
         "type": "array",
@@ -18814,6 +19953,35 @@
     "type": "object",
     "additionalProperties": false,
     "properties": {
+     "codec": {
+      "x-label": {
+       "key": "field.export.codec",
+       "text": "Кодек",
+       "lang": "ru"
+      },
+      "type": "string",
+      "examples": [
+       "source",
+       "h264",
+       "h265",
+       "mjpeg"
+      ],
+      "description": "Пункт B17: как ExportCreate.quality.codec; source — как в архиве, без перекодирования"
+     },
+     "compression": {
+      "x-label": {
+       "key": "field.export.compression",
+       "text": "Сжатие",
+       "lang": "ru"
+      },
+      "type": "string",
+      "examples": [
+       "low",
+       "medium",
+       "high"
+      ],
+      "description": "Пункт B17: ступень сжатия, как ExportCreate.quality.compression"
+     },
      "enabled": {
       "x-label": {
        "key": "field.enabled",
@@ -18821,6 +19989,25 @@
        "lang": "ru"
       },
       "type": "boolean"
+     },
+     "font": {
+      "x-label": {
+       "key": "field.export.font",
+       "text": "Шрифт титров",
+       "lang": "ru"
+      },
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "family": {
+        "type": "string"
+       },
+       "size": {
+        "type": "integer",
+        "minimum": 6
+       }
+      },
+      "description": "Пункт B17: как ExportCreate.titles.font"
      },
      "format": {
       "x-label": {
@@ -18830,6 +20017,46 @@
       },
       "type": "string"
      },
+     "framesPath": {
+      "x-label": {
+       "key": "field.export.framesPath",
+       "text": "Папка кадров",
+       "lang": "ru"
+      },
+      "type": "string",
+      "description": "Пункт B17: куда агент кладёт кадры (JPEG, PDF). Нет значения — папка path"
+     },
+     "login": {
+      "x-label": {
+       "key": "field.export.login",
+       "text": "Учётная запись",
+       "lang": "ru"
+      },
+      "type": "string",
+      "description": "Пункт B17: учётная запись сетевой папки path и framesPath"
+     },
+     "maxFps": {
+      "x-label": {
+       "key": "field.export.maxFps",
+       "text": "Кадров в секунду",
+       "lang": "ru"
+      },
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 120,
+      "description": "Пункт B17: как ExportCreate.quality.maxFps. Нет значения — как в архиве"
+     },
+     "password": {
+      "x-label": {
+       "key": "field.password",
+       "text": "Пароль",
+       "lang": "ru"
+      },
+      "type": "string",
+      "writeOnly": true,
+      "x-ui-widget": "password",
+      "description": "Пункт B17: пароль учётной записи сетевой папки; в ответах его нет — secrets.password"
+     },
      "path": {
       "x-label": {
        "key": "field.path",
@@ -18838,6 +20065,21 @@
       },
       "type": "string",
       "description": "Папка агента экспорта; адрес единицы СКУД в системе СКУД"
+     },
+     "resolution": {
+      "x-label": {
+       "key": "field.export.resolution",
+       "text": "Размер кадра",
+       "lang": "ru"
+      },
+      "type": "string",
+      "examples": [
+       "source",
+       "1920x1080",
+       "1280x720",
+       "640x360"
+      ],
+      "description": "Пункт B17: как ExportCreate.quality.resolution; source — как у камеры"
      },
      "serverId": {
       "x-label": {
@@ -18864,6 +20106,39 @@
       "type": "string",
       "description": "Номер для показа в дереве («3.3.1»)",
       "x-search": true
+     },
+     "titleFields": {
+      "x-label": {
+       "key": "field.export.titleFields",
+       "text": "Титры",
+       "lang": "ru"
+      },
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Пункт B17: поля титров, как ExportCreate.titles.fields (GET /exports/reference → titleFields). Пусто — без титров"
+     },
+     "watermark": {
+      "x-label": {
+       "key": "field.export.watermark",
+       "text": "Водяной знак",
+       "lang": "ru"
+      },
+      "type": "string",
+      "maxLength": 200,
+      "description": "Пункт B17: текст водяного знака на кадре. Пусто — без водяного знака"
+     },
+     "zipPassword": {
+      "x-label": {
+       "key": "field.export.zipPassword",
+       "text": "Пароль ZIP",
+       "lang": "ru"
+      },
+      "type": "string",
+      "writeOnly": true,
+      "x-ui-widget": "password",
+      "description": "Пункт B17: пароль архива ZIP (AES-256), у PDF — пароль PDF, как ExportCreate.password. В ответах его нет — secrets.zipPassword. Нет значения — без пароля"
      }
     }
    },
@@ -22504,7 +23779,7 @@
     "text": "Хранилище",
     "lang": "ru"
    },
-   "version": "1.1",
+   "version": "1.2",
    "uses": [
     {
      "id": "vms.camera/1",
@@ -22539,7 +23814,7 @@
     "text": "Камера",
     "lang": "ru"
    },
-   "version": "1.8",
+   "version": "1.9",
    "uses": [
     {
      "id": "vms.archive/1",
@@ -22575,6 +23850,7 @@
     }
    ],
    "properties": [
+    "alarmArchiveId",
     "alarmKinds",
     "archiveId",
     "audioDeviceId",
@@ -22594,6 +23870,7 @@
     "login",
     "lon",
     "mac",
+    "maskPeople",
     "minDepthDays",
     "model",
     "overlayTexts",
@@ -22619,8 +23896,7 @@
     "templateId",
     "unitOptions",
     "vendor",
-    "videoChannel",
-    "maskPeople"
+    "videoChannel"
    ],
    "status": [
     "archiveJobs",
@@ -22756,7 +24032,7 @@
     "text": "Встроенное хранилище устройства",
     "lang": "ru"
    },
-   "version": "1.2",
+   "version": "1.3",
    "uses": [
     {
      "id": "vms.archive/1",
@@ -23097,7 +24373,7 @@
     "text": "Том",
     "lang": "ru"
    },
-   "version": "1.5",
+   "version": "1.6",
    "uses": [
     {
      "id": "vms.archive/1",
@@ -23116,6 +24392,8 @@
     "dir",
     "disk",
     "enabled",
+    "encrypted",
+    "encryptionKey",
     "endpoint",
     "file",
     "host",
@@ -23138,6 +24416,7 @@
    "status": [
     "incidentsAtRisk",
     "incidentsLost",
+    "keyRequired",
     "shrinkPendingBytes",
     "usedPercent"
    ]
@@ -26098,7 +27377,8 @@
    "status": {
     "link": "online",
     "observed": {
-     "usedPercent": 17
+     "usedPercent": 17,
+     "keyRequired": false
     }
    }
   },
@@ -64876,6 +66156,36 @@
    "kind": "acfa",
    "used": 3,
    "total": 10
+  },
+  {
+   "kind": "lpr",
+   "label": {
+    "key": "license.lpr",
+    "text": "Распознавание номеров",
+    "lang": "ru"
+   },
+   "used": 1,
+   "total": 4
+  },
+  {
+   "kind": "videoAnalytics",
+   "label": {
+    "key": "license.videoAnalytics",
+    "text": "Видеоаналитика",
+    "lang": "ru"
+   },
+   "used": 10,
+   "total": 16
+  },
+  {
+   "kind": "privacyMasking",
+   "label": {
+    "key": "license.privacyMasking",
+    "text": "Маскирование по людям",
+    "lang": "ru"
+   },
+   "used": 0,
+   "total": 2
   }
  ],
  "licenseKeys": [
@@ -64928,6 +66238,72 @@
        "domainId": "10000002-0000-4000-8000-000000000000",
        "used": 0,
        "limit": 2
+      }
+     ]
+    },
+    {
+     "code": "lpr",
+     "label": {
+      "key": "license.lpr",
+      "text": "Распознавание номеров",
+      "lang": "ru"
+     },
+     "used": 1,
+     "total": 4,
+     "domains": [
+      {
+       "domainId": "10000001-0000-4000-8000-000000000000",
+       "used": 1,
+       "limit": null
+      },
+      {
+       "domainId": "10000002-0000-4000-8000-000000000000",
+       "used": 0,
+       "limit": null
+      }
+     ]
+    },
+    {
+     "code": "videoAnalytics",
+     "label": {
+      "key": "license.videoAnalytics",
+      "text": "Видеоаналитика",
+      "lang": "ru"
+     },
+     "used": 10,
+     "total": 16,
+     "domains": [
+      {
+       "domainId": "10000001-0000-4000-8000-000000000000",
+       "used": 10,
+       "limit": null
+      },
+      {
+       "domainId": "10000002-0000-4000-8000-000000000000",
+       "used": 0,
+       "limit": null
+      }
+     ]
+    },
+    {
+     "code": "privacyMasking",
+     "label": {
+      "key": "license.privacyMasking",
+      "text": "Маскирование по людям",
+      "lang": "ru"
+     },
+     "used": 0,
+     "total": 2,
+     "domains": [
+      {
+       "domainId": "10000001-0000-4000-8000-000000000000",
+       "used": 0,
+       "limit": null
+      },
+      {
+       "domainId": "10000002-0000-4000-8000-000000000000",
+       "used": 0,
+       "limit": null
       }
      ]
     }

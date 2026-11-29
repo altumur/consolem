@@ -662,5 +662,19 @@
     }
   }, { needs: ["runUnitAction", "patchUnit", "kind:camera", "kind:stream", "action:camera/defaults", "action:camera/readConfig", "getUnitSchema"], since: "1.6" });
 
+  // Пункт B17: поля агента экспорта (вид export). Имена — как у заказа выгрузки (ExportCreate): codec, compression, maxFps, resolution
+  test("Агент экспорта (B17): папка кадров, учётная запись, кодек, сжатие, fps, размер, титры, шрифт, водяной знак хранятся; пароли — только на запись", async () => {
+    const env = await makeEnv();
+    const agent = (FX.units || []).find((u) => u.kind === "export");
+    const cur = await env.ok("GET", U(agent.uid));
+    const set = { framesPath: "D:\\Export\\frames", login: "svc", codec: "h264", compression: "medium", maxFps: 12, resolution: "1280x720",
+      titleFields: ["camera", "time"], font: { family: "Arial", size: 14 }, watermark: "Для служебного пользования" };
+    const res = await env.ok("PATCH", U(agent.uid), { properties: Object.assign({ password: "net-secret", zipPassword: "zip-secret" }, set) }, at(cur.version));
+    assert.eq(Object.fromEntries(Object.keys(set).map((k) => [k, res.properties[k]])), set, "поля хранятся");
+    assert.eq(["password" in res.properties, "zipPassword" in res.properties, (res.secrets || {}).password, (res.secrets || {}).zipPassword], [false, false, true, true], "пароли — только признак");
+    const bad = await env.call("PATCH", U(agent.uid), { properties: { maxFps: 0 } }, at(res.version));
+    assert.status(bad, 422, "VALIDATION_FAILED", "fps меньше 1");
+  }, { needs: ["patchUnit", "getUnit", "prop:export.zipPassword"] });
+
   ApiTest.loaded("api-hardware.js");
 })();

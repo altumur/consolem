@@ -1232,5 +1232,21 @@
     assert.status(await env.call("POST", `/units/${agent.uid}/actions/check`, { params: {} }), 200);
   }, { needs: ["listKinds", "getTreeChildren", "runUnitAction", "kind:agent.agent", "layout:folders"], layer: "mechanism" });
 
+  // Параметры удаления (0.44.0): UnitKind.deleteOptions. Вид без него отказывает на любой параметр, кроме moveTo, на всех трёх путях
+  test("Параметры удаления (0.44.0): вид без deleteOptions — DELETE с параметром 422, field — имя параметра; options в /objects/delete и params шага delete — VALIDATION_FAILED; без параметров — как раньше", async () => {
+    const env = await makeEnv();
+    const [t1, t2] = ofKind("test.unknown");
+    assert.ok(!(kindOf("test.unknown") || {}).deleteOptions, "у вида нет deleteOptions");
+    const one = await env.call("DELETE", `/units/${t1.uid}?keepFiles=true`, undefined, { "If-Match": await env.etag(`/units/${t1.uid}`) });
+    assert.status(one, 422, "VALIDATION_FAILED", "DELETE с параметром");
+    assert.eq(one.body.field, "keepFiles", "field — имя параметра");
+    assert.status(await env.call("GET", `/units/${t1.uid}`), 200, null, "объект на месте");
+    const group = await env.ok("POST", "/objects/delete", { idempotencyKey: ApiTest.key(), items: [{ id: t1.uid, version: t1.version, options: { keepFiles: true } }] });
+    assert.eq([group.done, group.failed], [[], [{ id: t1.uid, code: "VALIDATION_FAILED" }]], "/objects/delete с options");
+    const op = await env.runOperation({ idempotencyKey: ApiTest.key(), items: [{ uid: t2.uid, delete: true, params: { keepFiles: true } }], expectedVersions: { [t2.uid]: t2.version } });
+    assert.eq(op.items.map((x) => [x.state, x.code]), [["fail", "VALIDATION_FAILED"]], "шаг delete с params");
+    assert.status(await env.call("DELETE", `/units/${t1.uid}`, undefined, { "If-Match": await env.etag(`/units/${t1.uid}`) }), 204, null, "без параметров — удалён, как раньше");
+  }, { needs: ["deleteUnit", "deleteObjects", "createOperation", "getUnit"] });
+
   ApiTest.loaded("api-units.js");
 })();

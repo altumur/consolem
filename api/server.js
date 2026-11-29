@@ -549,6 +549,10 @@
       dropStreamGrants: (fn) => dropStreamGrants(fn),
       // Секрет объекта, которого нет в его свойствах (закрытый ключ веб-сервера): хранится с паролями, в ответах его нет; null — снять
       secret: (uid, name, value) => (value == null ? secrets.delete(secretKey(uid, name)) : secrets.set(secretKey(uid, name), value)),
+      // Значение секрета объекта (ключ шифрования тома, профиль vms.volume/1 1.6): хук сверяет его, в ответы оно не идёт
+      secretOf: (uid, name) => secrets.get(secretKey(uid, name)),
+      // Что ещё удаляет тот же запрос (POST /objects/delete, шаги delete операции): uid. Хранилище с томами — не «последний том»
+      get deleting() { return deletingNow; },
       // Устройства (DEVICE, vms.camera/1…): то, что старые пути делают с записью устройства
       applyPatch: (rec, patch) => applyPatch(rec, patch),
       withChildren: (id) => withChildren(id),
@@ -591,6 +595,7 @@
     let planSteps = null;
     const hookOf = (kind, name) => hooksOf(kind).find((h) => h[name]) || null;
     let heldNow = null;
+    let deletingNow = null;
     // Пароли — отдельно от записей: в ответах их нет, только hasPassword
     let secrets = new Map();
     const seq = {};
@@ -3051,9 +3056,14 @@
     const keyChanged = (k, reason) => send("license.changed", Object.assign({ kind: "licenseKey", entityId: k.id }, reason === "removed" ? {} : { version: k.version }, { payload: { reason } }));
     // Кто занимает функцию в домене: камеры — объекты с профилем vms.camera/1, СКУД — виды класса доступа acfa. Стенд
     // берёт первых по uid, сколько занято в домене (used): настоящая система знает владельцев сама
+    // Семейства детекторов (пункт C19): детекторы профиля vms.detector/1 по detectorKind
+    const detOf = (list) => (u) => kinds.profileOf(u.kind, "vms.detector/1") && list.includes((u.properties || {}).detectorKind);
     const LIC_OWNERS = {
       cameras: (u) => kinds.profileOf(u.kind, "vms.camera/1"),
       acfa: (u) => kinds.accessClass(u.kind) === "acfa",
+      lpr: detOf(["lpr"]),
+      videoAnalytics: detOf(["linecross", "abandoned", "disappeared", "crowd"]),
+      privacyMasking: detOf(["privacy"]),
     };
     const OWNERS_MAX = 100;
     function licensesList(q) {
@@ -3955,6 +3965,26 @@
       refsRestore(snap[0].refs);
       return null;
     }
+    // Параметры удаления (0.44.0): по UnitKind.deleteOptions вида — плоская схема (boolean, string, enum). Из строки запроса
+    // boolean приходит строкой true / false. Незнакомый параметр (у вида без deleteOptions — любой) или значение не по схеме —
+    // 422 VALIDATION_FAILED, field — base + имя. Не передан — default схемы; нет default — параметра нет, как раньше
+    function deleteOptionsOf(kind, raw, fromQuery, base) {
+      const props = (((kinds.get(kind) || {}).deleteOptions) || {}).properties || {};
+      const out = {};
+      for (const [name, given] of Object.entries(raw || {})) {
+        const p = props[name];
+        const bad = (keyword) => ({ errs: [err("VALIDATION_FAILED", `${base}${esc(name)}`, { keyword })] });
+        if (!p) return bad("additionalProperties");
+        const v = fromQuery && p.type === "boolean" ? (given === "true" ? true : given === "false" ? false : given) : given;
+        if (p.type && typeof v !== p.type) return bad("type");
+        if (p.enum && !p.enum.includes(v)) return bad("enum");
+        out[name] = v;
+      }
+      Object.entries(props).forEach(([name, p]) => {
+        if (!(name in out) && p.default !== undefined) out[name] = clone(p.default);
+      });
+      return { options: out, errs: [] };
+    }
     // Удаление: возможность delete; объект и его потомки не заняты операцией (общее правило всех видов: том под format,
     // камера под шагом — 409 BUSY на любом пути удаления: DELETE, /objects/delete, шаг delete); у вида со своим удалением
     // (хук remove) — проверки хука (beforeDelete: последний домен, непустой без moveTo, занятость затронутого), без них —
@@ -4230,13 +4260,23 @@
         } else runAction(u, desc, r.params || {});
         item.before = {};
       } else if (r.delete) {
-        const errs = unitDeleteErrs(u, {});
+        // Параметры удаления (0.44.0) — в params шага, проверка — как у DELETE /units/{uid}
+        const opt = deleteOptionsOf(u.kind, r.params, false, "/params/");
+        if (opt.errs.length) return failErr(opt.errs[0]);
+        // Хранилище, которое удаляет другой шаг этой операции, — не «последний том» у его томов
+        deletingNow = new Set(op.items.filter((x) => x !== item && x.req.delete && (x.state === "wait" || x.state === "run")).map((x) => x.req.uid));
+        let errs;
+        try {
+          errs = unitDeleteErrs(u, opt.options);
+        } finally {
+          deletingNow = null;
+        }
         if (errs.length) return failErr(errs[0]);
         const version = u.version;
         const rem = hookOf(u.kind, "remove");
         if (rem) {
           // Своё удаление (каскад профиля): откат его не возвращает, как удаление старых путей
-          hookRemove(rem, u, {});
+          hookRemove(rem, u, opt.options);
           item.before = { deleted: true };
           return ok(version);
         }
@@ -4289,12 +4329,12 @@
       if (r.move !== undefined) return { uid, move: r.expectParent, expectParent: r.move };
       return { uid, undoable: false };
     }
-    // Шаг по uid в POST /operations: ровно одно действие; params — только у action и move. Цель — объект склада
+    // Шаг по uid в POST /operations: ровно одно действие; params — только у action, move и (с 0.44.0) delete. Цель — объект склада
     const UNIT_STEP = ["patch", "action", "delete", "folders", "createUnit", "move"];
     function unitStepProblem(r, i) {
       const at = `/items/${i}`;
       if (UNIT_STEP.filter((k) => r[k] !== undefined).length !== 1) return problem(422, "VALIDATION_FAILED", `У шага ровно одно из ${UNIT_STEP.join(", ")}`, { field: at });
-      if (r.params !== undefined && r.action === undefined && r.move === undefined) return problem(422, "VALIDATION_FAILED", "params — только у action и move", { field: `${at}/params` });
+      if (r.params !== undefined && r.action === undefined && r.move === undefined && !r.delete) return problem(422, "VALIDATION_FAILED", "params — только у action, move и delete", { field: `${at}/params` });
       // Объекта шага нет — как состав папки базы (/folders/{id}/devices): 422 на всю операцию, указатель — uid шага
       if (!store.get(r.uid)) return problem(422, "VALIDATION_FAILED", `Объекта ${r.uid} нет: операция не запущена, ничего не изменено`, { field: `${at}/uid`, params: { keyword: "x-ref", targetId: r.uid } });
       // Команда с секретом в params (ActionDescriptor.direct) — не шаг: операцию сервер хранит и отдаёт в GET /operations
@@ -4822,8 +4862,12 @@
         if (!u) return notFound("Объект");
         const bad = unitPrecondition(u, headers) || kindProblem(u.kind);
         if (bad) return bad;
-        // Параметры удаления — в запросе: moveTo у домена (куда перенести содержимое)
-        const params = q.moveTo !== undefined ? { moveTo: q.moveTo } : {};
+        // Параметры удаления — в запросе: moveTo у домена (куда перенести содержимое), остальные — по deleteOptions вида (0.44.0)
+        const raw = Object.assign({}, q);
+        delete raw.moveTo;
+        const opt = deleteOptionsOf(u.kind, raw, true, "");
+        if (opt.errs.length) return errsProblem(opt.errs, "Параметр удаления не подходит");
+        const params = Object.assign(opt.options, q.moveTo !== undefined ? { moveTo: q.moveTo } : {});
         const errs = unitDeleteErrs(u, params);
         if (errs.length) return errsProblem(errs, "Удалить нельзя");
         const version = u.version;
@@ -5068,6 +5112,9 @@
           const done = [];
           const failed = [];
           const steps = [];
+          // Хранилище в этом же запросе — не «последний том» у его томов (0.44.0, LAST_VOLUME)
+          deletingNow = new Set(body.items.map((x) => x.id));
+          try {
           body.items.forEach((x) => {
             // Объект склада — по uid, как DELETE /units/{uid}: вид со своим удалением (хук remove) — по хуку, в стопке шаг, который
             // назад не вернуть; остальные — каскадом ядра, откат возвращает их. Серверы и домены так не удаляют — NOT_FOUND
@@ -5075,11 +5122,14 @@
             if (u && (kinds.profileOf(u.kind, "vms.server/1") || isArea(u.kind))) return failed.push({ id: x.id, code: "NOT_FOUND" });
             if (u) {
               if (u.version !== x.version) return failed.push({ id: x.id, code: "VERSION_MISMATCH" });
-              const errs = unitDeleteErrs(u);
-              if (errs.length) return failed.push({ id: x.id, code: errs[0].code === "BUSY" ? "BUSY" : "NOT_SUPPORTED" });
+              // Параметры удаления строки (0.44.0) — по deleteOptions вида, как у DELETE /units/{uid}
+              const opt = deleteOptionsOf(u.kind, x.options, false, "/options/");
+              if (opt.errs.length) return failed.push({ id: x.id, code: "VALIDATION_FAILED" });
+              const errs = unitDeleteErrs(u, opt.options);
+              if (errs.length) return failed.push({ id: x.id, code: ["BUSY", "LAST_VOLUME"].includes(errs[0].code) ? errs[0].code : "NOT_SUPPORTED" });
               const rem = hookOf(u.kind, "remove");
               if (rem) {
-                if (hookRemove(rem, u, {}).record) steps.push({ targetId: u.uid, version: u.version, before: { deleted: true }, req: { uid: u.uid, delete: true } });
+                if (hookRemove(rem, u, opt.options).record) steps.push({ targetId: u.uid, version: u.version, before: { deleted: true }, req: { uid: u.uid, delete: true } });
                 return done.push(x.id);
               }
               if (lockedProblem(unitSubtree(u).map((y) => y.uid), held)) return failed.push({ id: x.id, code: "BUSY" });
@@ -5088,14 +5138,18 @@
               done.push(x.id);
               return steps.push({ targetId: u.uid, version: u.version, before: { restore: snap }, req: { uid: u.uid, delete: true } });
             }
-            // Правило — по id. Уже удалён вместе с родителем из этого же запроса — тоже удалён
+            // Правило — по id. Уже удалён вместе с родителем из этого же запроса — тоже удалён. Параметров удаления у правила нет
             const rule = byId("rules", x.id);
+            if (rule && x.options && Object.keys(x.options).length) return failed.push({ id: x.id, code: "VALIDATION_FAILED" });
             if (!rule) return done.includes(x.id) || wasRemoved.has(x.id) ? done.push(x.id) : failed.push({ id: x.id, code: "NOT_FOUND" });
             if (rule.version !== x.version) return failed.push({ id: x.id, code: "VERSION_MISMATCH" });
             if (lockedProblem(touchedBy("rules", rule), held)) return failed.push({ id: x.id, code: "BUSY" });
             removeRule(rule);
             done.push(x.id);
           });
+          } finally {
+            deletingNow = null;
+          }
           wasRemoved.clear();
           recordSingle(steps);
           return { status: 200, body: { done, failed } };

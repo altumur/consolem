@@ -1421,5 +1421,26 @@
     assert.eq([o.match, o.target.gone], [{ listId: l2.uid }, []], "правило другого списка не задето");
   }, { needs: ["kind:camera", "kind:facelist", "deleteUnit"], layer: "profile:vms.detector/1", since: "1.5" });
 
+  // Пункт B11 (профиль vms.camera/1 1.9): конец записи — таймер, событие из фильтра или что раньше; min и event — как раньше
+  test("Запись record (профиль vms.camera/1 1.9): duration endEvent по фильтру endEvents, minOrEvent — таймер или событие; без minutes и без endEvents — правило не годится", async () => {
+    const env = await makeEnv();
+    // Система, у которой конец записи — только таймер (набор «один домен»), новых значений не объявляет
+    const rec = (await env.ok("GET", "/kinds/camera")).actions.find((a) => a.id === "record");
+    if (!((rec.params.properties.duration || {}).enum || []).includes("endEvent")) return "система не объявила duration endEvent";
+    const ev = [{ event: "motion" }];
+    const made = async (params, msg) => assert.status(await env.call("POST", "/rules", blank({ steps: [act("record", dev(cam.id), params)] })), 201, null, msg);
+    await made({ duration: "endEvent", endEvents: ev }, "по событию конца");
+    await made({ duration: "minOrEvent", minutes: 10, endEvents: ev, afterSec: 5 }, "таймер или событие");
+    await made({ duration: "minOrEvent", minutes: 10 }, "таймер или конец триггера");
+    await made({ duration: "min", minutes: 5 }, "таймер — как раньше");
+    const bad = async (params, field, msg) => {
+      const res = await env.call("POST", "/rules", blank({ steps: [act("record", dev(cam.id), params)] }));
+      assert.ok(res.status === 422, `${msg}: 422, а не ${res.status}`);
+      assert.eq([issue(res), res.body.params.issue.params.field], ["action.field", field], msg);
+    };
+    await bad({ duration: "endEvent" }, "endEvents", "endEvent без фильтра");
+    await bad({ duration: "minOrEvent", endEvents: ev }, "minutes", "minOrEvent без минут");
+  }, { needs: ["createRule", "kind:camera"], layer: "profile:vms.camera/1", since: "1.9" });
+
   ApiTest.loaded("api-automation.js");
 })();

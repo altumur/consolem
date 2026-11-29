@@ -652,5 +652,24 @@
     assert.status(await env.call("PATCH", U(s.uid), { properties: { networkInterfaces: [] } }, v(cleared.body)), 422, "VALIDATION_FAILED", "перечень интерфейсов — только чтение");
   }, { needs: ["listUnits", "patchUnit", "prop:server.portRangeSize"], layer: "profile:vms.server/1", since: "1.4" });
 
+  // Пункт C19: счётчики лицензий по семействам детекторов — строки License с подписью, владельцы — детекторы семейства
+  test("Лицензии детекторов (C19): семейства детекторов — свои строки с подписью; с domainId владельцы — детекторы этого семейства в домене", async () => {
+    const env = await makeEnv();
+    const FAM = { lpr: ["lpr"], videoAnalytics: ["linecross", "abandoned", "disappeared", "crowd"], privacyMasking: ["privacy"] };
+    const sys = (await env.list("/licenses")).filter((l) => l.kind in FAM);
+    if (ApiTest.fixtureName === "demo") assert.eq(sys.map((l) => l.kind).sort(), Object.keys(FAM).sort(), "в наборе demo — три семейства");
+    assert.ok(sys.every((l) => l.label && l.label.text && Number.isInteger(l.used)), "у строки — подпись и счётчик");
+    const doms = (await units(env, "kind=domain")).map((u) => u.uid);
+    for (const dom of doms) {
+      for (const l of (await env.list(`/licenses?domainId=${dom}`)).filter((x) => x.kind in FAM)) {
+        assert.ok(l.owners.length <= l.ownersTotal, `${l.kind}: owners не больше ownersTotal`);
+        for (const uid of l.owners) {
+          const u = await env.ok("GET", U(uid));
+          assert.ok(u.domainId === dom && FAM[l.kind].includes(u.properties.detectorKind), `${l.kind}: владелец — детектор семейства в домене`);
+        }
+      }
+    }
+  }, { needs: ["listLicenses", "getUnit", "kind:det"] });
+
   ApiTest.loaded("api-domains.js");
 })();

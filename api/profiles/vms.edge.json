@@ -1,6 +1,6 @@
 {
  "id": "vms.edge/1",
- "version": "1.2",
+ "version": "1.3",
  "label": "Встроенное хранилище устройства",
  "owner": "mockup",
  "reviewers": [
@@ -45,6 +45,18 @@
       "minimum": 0,
       "maximum": 1000
      },
+     "frameSkip": {
+      "type": "string",
+      "enum": [
+       "none",
+       "keyframes",
+       "20",
+       "30",
+       "60",
+       "120",
+       "240"
+      ]
+     },
      "excludedCameras": {
       "type": "array",
       "maxItems": 64,
@@ -61,7 +73,7 @@
     },
     "additionalProperties": false
    },
-   "meaning": "Настройка репликации в архив сервера. `mode`: `off` — сервер сам не забирает (правила с `replicate` и ручной забор работают), `all` — забирает все записи и не держит живой поток. `archiveId` — хранилище сервера (вид с `replica` в `recordModes`); для `all` нужно, нет значения — хранилище записи камеры, нет и его — `422 VALIDATION_FAILED`, `/properties/replication`. `speedLimitMbps` — 0…1000, 0 без предела. `excludedCameras` — только у регистратора, камеры этого регистратора. Правка частичная",
+   "meaning": "Настройка репликации в архив сервера. `mode`: `off` — сервер сам не забирает (правила с `replicate` и ручной забор работают), `all` — забирает все записи и не держит живой поток. `archiveId` — хранилище сервера (вид с `replica` в `recordModes`); для `all` нужно, нет значения — хранилище записи камеры, нет и его — `422 VALIDATION_FAILED`, `/properties/replication`. `speedLimitMbps` — 0…1000, 0 без предела; предел действует на все способы забора с этого хранилища (постоянная репликация, правила с `replicate`, `archive-fetch` с `edgeOnly: true`). `frameSkip` (с 1.3) — прореживание: `none` (все кадры, по умолчанию), `keyframes` (только опорные), `20`, `30`, `60`, `120`, `240` (1 опорный кадр в N секунд); действует на те же способы забора, живой поток не прореживается, уже забранные записи не меняет, смена приходит в `replication.changed`. `excludedCameras` — только у регистратора, камеры этого регистратора. Правка частичная",
    "since": "1.0",
    "absent": "unsupported"
   },
@@ -220,6 +232,10 @@
   }
  },
  "changes": [
+  {
+   "version": "1.3",
+   "what": "Пункт B12, запрос 112713Z: `frameSkip` в `replication` (none, keyframes, 20, 30, 60, 120, 240; default none). Смысл `speedLimitMbps` уточнён: предел действует на все способы забора с хранилища. Тип поля `replication` не менялся (объект), добавлено необязательное внутреннее поле"
+  },
   {
    "version": "1.2",
    "what": "Запрос 154325Z, ответ w2c, п. 3 и 3.1: `absent: unsupported` у полей, которых у w2c нет: replication, short, replicationStatus, mediaOk, profileG. Нет значения — у сервера нет такой возможности: особый экран прячет поле, если его нельзя править. Поля и типы не менялись. У `mediaOk` и `profileG` нет значения больше не значит true"

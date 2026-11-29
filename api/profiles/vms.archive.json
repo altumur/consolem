@@ -1,6 +1,6 @@
 {
  "id": "vms.archive/1",
- "version": "1.1",
+ "version": "1.2",
  "label": "Хранилище",
  "owner": "mockup",
  "reviewers": [
@@ -82,6 +82,10 @@
   }
  },
  "changes": [
+  {
+   "version": "1.2",
+   "what": "Пункты B5, B13, BX2 (контракт 0.44.0). `deleteOptions` видов `archive.*`: `keepFiles` (boolean, default false, «Оставить файлы записей») — true: сервер снимает хранилище, а файлы записей его томов оставляет; признак действует на каждый том хранилища. Команда `replicateFrom` видов `archive.local`, `archive.network`, `archive.cloud` (параметры `sourceId`, `cameraIds`, `from`, `to`; шаг правила) — репликация «архив → архив» по запросу; события этих видов `replication.started`, `replication.done`, `replication.failed`. Свойства и типы не менялись"
+  },
   {
    "version": "1.1",
    "what": "Запрос 154325Z, ответ w2c, п. 3.1: `retentionDays` 0 сервер может отвергнуть. Поля и типы не менялись"
