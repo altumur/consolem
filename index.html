@@ -8848,7 +8848,8 @@ function autoRef(ref,kinds){
   Object.assign(RULE_REF,{starts:ref.ruleStarts||null,actions:ref.ruleActions||null,conds:ref.ruleConditions||null,ctls:ref.ruleControls||null,targets:ref.ruleTargets||null,features:ref.ruleFeatures||[]});
   (ref.ruleActions||[]).forEach(a=>{
     const k=actionKind({sub:a.source,action:a.action});
-    if(k.stray){k.devTypes=a.deviceTypes;k.fields=a.fields.map(f=>({id:f.id==="target"?"ref":ACT_IN[f.id]||f.id,label:f.id==="target"?"Устройство":f.id,...(f.optional?{req:false}:{}),...(refFieldOpts(f).length?{opts:refFieldOpts(f)}:{})}))}
+    // Действие системы без объекта: deviceTypes в справочнике нет, объект берёт только поле target
+    if(k.stray){const fs=a.fields||[];k.devTypes=fs.some(f=>f.id==="target")?RULE_DEV_ANY:[];k.fields=fs.map(f=>({id:f.id==="target"?"ref":ACT_IN[f.id]||f.id,label:f.id==="target"?"Устройство":f.id,...(f.optional?{req:false}:{}),...(refFieldOpts(f).length?{opts:refFieldOpts(f)}:{})}))}
   });
   autoRefLists(ref,kinds);
 }
@@ -13917,8 +13918,11 @@ function canTreeCtx(n){
   if(!n)return false;
   if(handOf(n,"det"))return true;
   if(handOf(n,"domain")||handOf(n,"server")||n.type==="unalloc"||handOf(n,"folder")||n.type==="archive"||n.type==="vol")return true;
-  return treeKind(n)===tview;
+  return inTreeView(n);
 }
+// Объект вида дерева: вид tview или служба (email, SMS, агент экспорта) в срезе, который её показывает («Все», «Серверы»).
+// Щелчок в дереве tview не меняет (меняет только openNode), поэтому служба в срезе сверяется по срезу
+function inTreeView(n){const k=treeKind(n);return k===tview||(k==="sys"&&inSlice(n))}
 function canTreeCtxAdd(n){
   if(handOf(n,"domain"))return true;
   if(handOf(n,"folder"))return true;
@@ -14041,7 +14045,7 @@ function ctxRename(id,field){
   treeRenameId=id;treeRenameField=field==="short"?"short":"name";treeRenameDraft=null;if(sel!==id)tab=tabOpen(find(id)?.n);sel=id;setD(false);expandTo(id);renderTree();gear();
 }
 function canRenameShort(n){
-  return n&&!handOf(n,"domain")&&!handOf(n,"server")&&n.type!=="unalloc"&&!handOf(n,"det")&&!handOf(n,"folder")&&treeKind(n)===tview;
+  return n&&!handOf(n,"domain")&&!handOf(n,"server")&&n.type!=="unalloc"&&!handOf(n,"det")&&!handOf(n,"folder")&&inTreeView(n);
 }
 // Правая кнопка по строке: метка data-rc, обработчик один — у #tree (data-on-contextmenu → treeRowCtx), а не onEv в каждой
 // строке. Порядок тот же: перехват onEv на документе доходит до #tree сразу за строкой, раньше rcOnContext
@@ -14136,7 +14140,7 @@ function openTreeCtx(n,xy){
       const did=unallocDomainOf(id);
       if(did)edit.push(tctxItem(i18n("Добавить в домен"),act("addToDomain",id,did)));
     }else if(n.type!=="unalloc"){
-      const canRename=handOf(n,"domain")||handOf(n,"server")||handOf(n,"folder")||n.type==="archive"||(!handOf(n,"det")&&treeKind(n)===tview);
+      const canRename=handOf(n,"domain")||handOf(n,"server")||handOf(n,"folder")||n.type==="archive"||(!handOf(n,"det")&&inTreeView(n));
       if(canRename)edit.push(tctxItem(i18n("Переименовать"),act("ctxRename",id)));
       if(canRenameShort(n))edit.push(tctxItem(i18n("Изменить короткое имя"),act("ctxRename",id,"short")));
     }
