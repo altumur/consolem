@@ -1,6 +1,6 @@
 {
  "id": "vms.subdetector/1",
- "version": "1.3",
+ "version": "1.4",
  "label": "Поддетектор",
  "owner": "mockup",
  "reviewers": [
@@ -399,6 +399,10 @@
   }
  },
  "changes": [
+  {
+   "version": "1.4",
+   "what": "Пункт D3 отчёта о пробелах против Axxon One: 18 событий стандартных поддетекторов Axxon One в `events` вида `subdet` (`subdet.line`, `subdet.loiter`, `subdet.stop`, `subdet.move`, `subdet.enter`, `subdet.exit`, `subdet.multi`, `subdet.a2a` и их варианты «группа» и «время»); парные — `ends: true`. `subdet.triggered` остаётся. Поля и типы не менялись"
+  },
   {
    "version": "1.3",
    "what": "Пункт отчёта о пробелах F122: поддетекторы принимает и трекер людей (analyticsKind: humanTracker, vms.detector/1 1.7) — все виды, кроме abandoned. Поля и типы не менялись"

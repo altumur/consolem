@@ -1851,5 +1851,187 @@
     field(await props(env, x, { recordState: "ok" }), "VALIDATION_FAILED", P("recordState"), "состояние — status.observed, не свойство");
   }, { needs: ["patchUnit", "kind:camera", "testEvent"] });
 
+  // С профиля vms.detector/1 1.10 (пробелы C7, C9): калибровка перспективы нивелирными рейками; декодер и процессор из устройств сервера
+  test("Рейки, декодер и процессор (1.10): levelingRods — три рейки не на одной прямой, не трекер — 422; processor — из устройств сервера, enum в схеме объекта; decoder gpu и npu — только с устройством", async () => {
+    const env = await makeEnv();
+    const kind = await env.ok("GET", "/kinds/det"), lr = kind.schema.properties.levelingRods;
+    assert.eq([lr.maxItems, lr.items.required, kind.schema.properties.decoder.enum], [32, ["points", "heightM"], ["auto", "cpu", "gpu", "npu"]], "схема вида");
+    const rod = (x0, y0, x1, y1, h) => ({ points: [[x0, y0], [x1, y1]], heightM: h || 1.7 });
+    const good = [rod(0.2, 0.9, 0.2, 0.7), rod(0.8, 0.8, 0.8, 0.6), rod(0.5, 0.4, 0.5, 0.3, 1.8)];
+    const trk = await addDet(env, camU, "Трекер с рейками", { detectorKind: "other", analyticsKind: "tracker", objectCalibration: true, levelingRods: good });
+    assert.eq([trk.properties.objectCalibration, trk.properties.levelingRods], [true, good], "создан с тремя рейками");
+    let r = await props(env, trk, { levelingRods: good.slice(0, 2) });
+    field(r, "VALIDATION_FAILED", P("levelingRods"), "две рейки");
+    assert.eq(r.body.params.reason, "fewRods", "reason fewRods");
+    r = await props(env, trk, { levelingRods: [rod(0.1, 0.9, 0.1, 0.7), rod(0.5, 0.9, 0.5, 0.7), rod(0.9, 0.9, 0.9, 0.7)] });
+    field(r, "VALIDATION_FAILED", P("levelingRods"), "основания на одной прямой");
+    assert.eq(r.body.params.reason, "collinear", "reason collinear");
+    field(await props(env, trk, { levelingRods: [rod(0.2, 0.9, 0.2, 0.7, 11), good[1], good[2]] }), "VALIDATION_FAILED", P("levelingRods/0/heightM"), "высота рейки выше 10 м");
+    field(await props(env, trk, { levelingRods: [{ points: [[0.2, 0.9]], heightM: 1.7 }, good[1], good[2]] }), "VALIDATION_FAILED", P("levelingRods/0/points"), "у рейки одна точка");
+    assert.eq((await props(env, trk, { levelingRods: [] })).status, 200, "пустой список снимает рейки");
+    const mo = await addDet(env, camU, "Движение без реек", { detectorKind: "motion", sensitivity: 10 });
+    r = await props(env, mo, { levelingRods: good });
+    field(r, "VALIDATION_FAILED", P("levelingRods"), "рейки у детектора движения");
+    assert.eq(r.body.params.reason, "notCalibration", "reason notCalibration");
+    field(await props(env, mo, { objectCalibration: true }), "VALIDATION_FAILED", P("objectCalibration"), "калибровка у детектора движения");
+    // Семейство: у движения поле скрыто, у трекера — нет
+    const sm = await env.ok("GET", U(mo.uid) + "/schema"), st = await env.ok("GET", U(trk.uid) + "/schema");
+    assert.eq([!!sm.properties.levelingRods["x-hidden"], !!st.properties.levelingRods["x-hidden"], st.properties.levelingRods["x-ui-group"].text], [true, false, "Калибровка"], "x-hidden по семейству");
+    // Устройства сервера: processor — id из computeDevices, decoder gpu и npu — только если такое устройство есть
+    const servers = (await env.list("/units?kind=server")).filter((x) => x.status.link === "online" && x.properties.allocated !== false);
+    const dev = (x) => x.properties.computeDevices || [];
+    const withGpu = servers.find((x) => dev(x).some((d) => d.kind === "gpu")), noNpu = servers.find((x) => !dev(x).some((d) => d.kind === "npu"));
+    assert.ok(servers.every((x) => dev(x).some((d) => d.id === "cpu")), "у каждого сервера есть cpu");
+    assert.ok(withGpu && noNpu, "в наборе есть сервер с видеокартой и сервер без нейропроцессора");
+    const on = await addDet(env, camU, "Нейросеть на сервере", { detectorKind: "other", analyticsKind: "neural", serverId: withGpu.uid, processor: "gpu0", decoder: "gpu" });
+    assert.eq([on.properties.processor, on.properties.decoder], ["gpu0", "gpu"], "gpu0 и декодер gpu на сервере с видеокартой");
+    const sc = await env.ok("GET", U(on.uid) + "/schema");
+    assert.eq(sc.properties.processor.enum, dev(withGpu).map((d) => d.id), "enum у processor — id устройств сервера детектора");
+    r = await props(env, on, { processor: "tpu9" });
+    field(r, "VALIDATION_FAILED", P("processor"), "нет такого устройства");
+    assert.eq([r.body.params.reason, r.body.params.devices], ["unknownDevice", dev(withGpu).map((d) => d.id)], "reason и devices");
+    const other = await addDet(env, camU, "Нейросеть на другом сервере", { detectorKind: "other", analyticsKind: "neural", serverId: noNpu.uid, decoder: "cpu" });
+    r = await props(env, other, { decoder: "npu" });
+    field(r, "VALIDATION_FAILED", P("decoder"), "декодер npu без нейропроцессора");
+    assert.eq(r.body.params.reason, "noDevice", "reason noDevice");
+    assert.eq((await props(env, other, { decoder: "auto" })).status, 200, "auto — всегда");
+    assert.eq(await failedOf(env, det(camU, "Нейросеть без устройства", { detectorKind: "other", analyticsKind: "neural", serverId: noNpu.uid, processor: "npu" })), [["VALIDATION_FAILED", P("processor")]], "и при создании");
+  }, { needs: ["createUnits", "patchUnit", "getUnitSchema", "kind:det", "kind:server", "prop:det.levelingRods", "prop:det.processor"], layer: "profile:vms.detector/1", since: "1.10" });
+
+  // С профиля vms.server/1 1.5 (пробел C9): computeDevices — только чтение
+  test("Вычислительные устройства сервера (1.5): computeDevices — id, вид, имя; только чтение", async () => {
+    const env = await makeEnv();
+    const kind = await env.ok("GET", "/kinds/server");
+    assert.eq([kind.schema.properties.computeDevices.readOnly, kind.schema.properties.computeDevices.items.properties.kind.enum], [true, ["cpu", "gpu", "intel", "npu"]], "схема вида");
+    const servers = await env.list("/units?kind=server");
+    const s = servers.find((x) => x.status.link === "online" && (x.properties.computeDevices || []).length > 1);
+    assert.ok(s, "есть сервер с несколькими устройствами");
+    assert.ok(s.properties.computeDevices.every((d) => d.id && d.kind && d.name), "у устройства id, вид и имя");
+    assert.eq(s.properties.computeDevices[0], { id: "cpu", kind: "cpu", name: "CPU" }, "первым — процессор");
+    assert.status(await env.call("PATCH", U(s.uid), { properties: { computeDevices: [] } }, v(s)), 422, "VALIDATION_FAILED", "только чтение");
+  }, { needs: ["patchUnit", "kind:server", "prop:server.computeDevices"], layer: "profile:vms.server/1", since: "1.5" });
+
+  // С профиля vms.detector/1 1.10 (пробел C18): поля детекторов лиц и номеров по семейству
+  test("Детекторы лиц и номеров (1.10): liveness, faceAttributes, repeatFilter, countries, vehicleAttributes — по семейству; чужое семейство — 422", async () => {
+    const env = await makeEnv();
+    const live = { algorithm: "photo2", threshold: 40 }, attrs = { ageGender: true, algorithm: "fast" }, rep = { enabled: true, similarity: 90, periodSec: 300 };
+    const face = await addDet(env, camU, "Лица", { detectorKind: "other", analyticsKind: "faceVA", liveness: live, faceAttributes: attrs, repeatFilter: rep });
+    assert.eq([face.properties.liveness, face.properties.faceAttributes, face.properties.repeatFilter], [live, attrs, rep], "детектор лиц создан");
+    const plate = await addDet(env, camU, "Номера", { detectorKind: "lpr", sensitivity: 10, countries: ["RU", "BY"], vehicleAttributes: true, repeatFilter: { enabled: true, periodSec: 60 } });
+    assert.eq([plate.properties.countries, plate.properties.vehicleAttributes], [["RU", "BY"], true], "детектор номеров создан");
+    // Чужое семейство
+    const cases = [[plate, { liveness: live }, "notFace"], [plate, { faceAttributes: attrs }, "notFace"], [face, { countries: ["RU"] }, "notPlate"], [face, { vehicleAttributes: true }, "notPlate"]];
+    for (const [d, set, reason] of cases) {
+      const r = await props(env, d, set);
+      field(r, "VALIDATION_FAILED", P(Object.keys(set)[0]), `${Object.keys(set)[0]} не у своего семейства`);
+      assert.eq(r.body.params.reason, reason, `reason ${reason}`);
+    }
+    const mo = await addDet(env, camU, "Движение без повторов", { detectorKind: "motion", sensitivity: 10 });
+    assert.eq((await props(env, mo, { repeatFilter: rep })).body.params.reason, "notRepeat", "repeatFilter у движения");
+    // Пределы схемы
+    field(await props(env, plate, { countries: ["ru"] }), "VALIDATION_FAILED", P("countries/0"), "код страны — две заглавные буквы");
+    field(await props(env, face, { liveness: { threshold: 0 } }), "VALIDATION_FAILED", P("liveness/threshold"), "порог живости 1–100");
+    field(await props(env, face, { repeatFilter: { periodSec: 0 } }), "VALIDATION_FAILED", P("repeatFilter/periodSec"), "период повторов от 1 с");
+    // x-hidden по семейству
+    const sf = await env.ok("GET", U(face.uid) + "/schema"), sp = await env.ok("GET", U(plate.uid) + "/schema");
+    assert.eq([!!sf.properties.liveness["x-hidden"], !!sf.properties.countries["x-hidden"], !!sp.properties.countries["x-hidden"], !!sp.properties.liveness["x-hidden"]], [false, true, false, true], "поля видны только своему семейству");
+  }, { needs: ["createUnits", "patchUnit", "getUnitSchema", "kind:det", "prop:det.liveness", "prop:det.countries"], layer: "profile:vms.detector/1", since: "1.10" });
+
+  // С профиля vms.detector/1 1.10 (пробел C25): маскирование по людям — значение detectorKind privacy и поле камеры maskPeople
+  test("Маскирование по людям (1.10): detectorKind privacy, maskParts; у камеры maskPeople; maskParts у другого вида — 422", async () => {
+    const env = await makeEnv();
+    const kind = await env.ok("GET", "/kinds/det");
+    assert.ok(kind.schema.properties.detectorKind.enum.includes("privacy") && kind.schema.properties.detectorKind["x-enum-labels"].privacy.text, "privacy — значение detectorKind с подписью");
+    const pm = await addDet(env, camU, "Маска по людям", { detectorKind: "privacy", maskParts: ["head", "hands"], recordMask: true });
+    assert.eq([pm.properties.detectorKind, pm.properties.maskParts, pm.properties.recordMask], ["privacy", ["head", "hands"], true], "детектор создан");
+    field(await props(env, pm, { maskParts: ["head", "wings"] }), "VALIDATION_FAILED", P("maskParts/1"), "часть тела вне перечня");
+    const mo = await addDet(env, camU, "Движение без маски", { detectorKind: "motion", sensitivity: 10 });
+    const r = await props(env, mo, { maskParts: ["head"] });
+    field(r, "VALIDATION_FAILED", P("maskParts"), "maskParts у движения");
+    assert.eq(r.body.params.reason, "notPrivacy", "reason notPrivacy");
+    const sp = await env.ok("GET", U(pm.uid) + "/schema");
+    assert.eq([!!sp.properties.maskParts["x-hidden"], !!sp.properties.zoneTo["x-hidden"], !!sp.properties.sensitivity["x-hidden"]], [false, true, true], "у маскирования видны свои поля");
+    // Камера: поле отдельное от областей privacyMasks
+    const c = await get(env, camU.uid);
+    assert.ok((await env.ok("GET", "/kinds/camera")).schema.properties.privacyMasks, "privacyMasks камеры на месте");
+    const done = await env.ok("PATCH", U(c.uid), { properties: { maskPeople: true } }, v(c));
+    assert.eq([done.properties.maskPeople, done.properties.privacyMasks], [true, c.properties.privacyMasks], "maskPeople сохранён, области не тронуты");
+    field(await props(env, done, { maskPeople: "да" }), "VALIDATION_FAILED", P("maskPeople"), "maskPeople — логическое");
+  }, { needs: ["createUnits", "patchUnit", "getUnitSchema", "kind:det", "kind:camera", "prop:det.maskParts", "prop:camera.maskPeople"], layer: "profile:vms.detector/1", since: "1.10" });
+
+  // С профиля vms.detector/1 1.10 (пробел C15): команда defaults вида det
+  test("Сброс детектора (1.10): defaults — all, visual, config; отдаёт записанные поля как null, ничего не меняет; применяется правкой", async () => {
+    const env = await makeEnv();
+    const act = (await env.ok("GET", "/kinds/det")).actions.find((a) => a.id === "defaults");
+    assert.eq([act.execution, act.scope, act.params.properties.mode.enum, !!act.group], ["instant", ["unit"], ["all", "visual", "config"], true], "описание команды");
+    const d = await addDet(env, camU, "Для сброса", { detectorKind: "motion", sensitivity: 17, minDurationSec: 3, zone: { shape: "rect", points: [[0.1, 0.1], [0.9, 0.9]] }, objectSize: { min: [0.02, 0.04], max: [0.5, 0.6] }, showTracks: true });
+    const run = (params) => env.call("POST", `/units/${d.uid}/actions/defaults`, { params });
+    const keys = async (params) => { const r = await run(params); assert.status(r, 200, null, `defaults ${JSON.stringify(params)}`); return r.body.result; };
+    const all = await keys({}), vis = await keys({ mode: "visual" }), cfg = await keys({ mode: "config" });
+    assert.eq(all.mode, "all", "нет mode — all");
+    assert.eq(Object.keys(vis.properties).sort(), ["objectSize", "zone"], "visual — то, что рисуют на кадре");
+    assert.eq(Object.keys(cfg.properties).sort(), ["minDurationSec", "showTracks"], "config — остальное записанное; чувствительность, вид и поток не сбрасываются");
+    assert.eq(Object.keys(all.properties).sort(), ["minDurationSec", "objectSize", "showTracks", "zone"], "all — оба набора");
+    assert.ok(Object.values(all.properties).every((x) => x === null), "значения — null");
+    assert.eq((await get(env, d.uid)).properties.minDurationSec, 3, "команда ничего не меняет");
+    field(await run({ mode: "everything" }), "VALIDATION_FAILED", "/params/mode", "незнакомый режим");
+    // Интерфейс применяет результат правкой: null снимает значение
+    const back = await env.ok("PATCH", U(d.uid), { properties: vis.properties }, v(await get(env, d.uid)));
+    assert.eq([back.properties.zone, back.properties.objectSize, back.properties.minDurationSec], [undefined, undefined, 3], "правка null сняла рисунки, настройки остались");
+    assert.eq(Object.keys((await keys({ mode: "visual" })).properties), [], "после сброса visual пуст");
+  }, { needs: ["createUnits", "patchUnit", "runUnitAction", "kind:det"], layer: "profile:vms.detector/1", since: "1.10" });
+
+  // С профиля vms.detector/1 1.10 (пробел C22): событие det.triggered вида det и история сработок детектора в журнале
+  test("События детектора (1.10): det.triggered с концом; сервер пишет его в журнал с deviceId детектора; история — GET /journal с deviceMatch=exact", async () => {
+    const env = await makeEnv();
+    const ev = (await env.ok("GET", "/kinds/det")).events.find((e) => e.id === "det.triggered");
+    assert.ok(ev && ev.ends === true && ev.label.text, "у вида det есть событие det.triggered с концом");
+    assert.ok((await env.ok("GET", "/journal/kinds")).items.some((k) => k.id === "det.triggered"), "вид записи есть в /journal/kinds");
+    const a = await addDet(env, camU, "Детектор А", { detectorKind: "motion", sensitivity: 10 }), b = await addDet(env, camU, "Детектор Б", { detectorKind: "motion", sensitivity: 10 });
+    const fire = (u, match) => env.call("POST", "/test/events", { type: "unit.event", deviceId: u.uid, eventId: "det.triggered", match: match || {} });
+    assert.status(await fire(a, { event: "motion" }), 200, null, "событие детектора А");
+    assert.status(await fire(a), 200, null, "второе");
+    assert.status(await fire(b), 200, null, "событие детектора Б");
+    field(await env.call("POST", "/test/events", { type: "unit.event", deviceId: a.uid, eventId: "det.nope", match: {} }), "VALIDATION_FAILED", "eventId", "чужое событие — отказ");
+    const q = (u) => env.ok("GET", `/journal?deviceId=${u.uid}&deviceMatch=exact&kind=det.triggered&limit=50`);
+    const ja = await q(a), jb = await q(b);
+    assert.eq([ja.items.length, jb.items.length], [2, 1], "у каждого детектора — свои сработки");
+    assert.ok(ja.items.every((e) => e.deviceId === a.uid && e.kind === "det.triggered" && e.source === "det" && e.cameraId === camU.uid), "запись: deviceId детектора, вид, источник, камера");
+    assert.eq(ja.items.map((e) => (e.fields || {}).event || null).sort(), ["motion", null], "match события — в fields");
+    const cam = await env.ok("GET", `/journal?deviceId=${camU.uid}&kind=det.triggered&limit=50`);
+    assert.ok(cam.items.length >= 3, "в журнале камеры (related) сработки её детекторов видны");
+  }, { needs: ["createUnits", "testEvent", "listJournal", "listJournalKinds", "feature:journalSearch", "kind:det", "kind:camera"], layer: "profile:vms.detector/1", since: "1.10" });
+
+  // С профиля vms.detector/1 1.10 (пробелы D3, F230): каталог событий детекторов; x-events у семейств
+  test("Каталог событий детекторов (1.10): события камеры из каталога Axxon One, парные — ends; object.attributes у нейротрекера; x-events по семействам", async () => {
+    const env = await makeEnv();
+    const camEv = new Map((await env.ok("GET", "/kinds/camera")).events.map((e) => [e.id, e]));
+    for (const id of ["neural.triggered", "neural.similar", "object.attributes", "meta.match", "face.detected", "face.mask", "plate.recognized", "plate.unknown", "vehicle.recognized", "audio.lost", "audio.noise", "audio.signal", "audio.aggression", "audio.gunshot", "ppe.head", "ppe.legs", "person.sitting", "person.down", "hands.up", "shooter", "handrail", "people.close", "light.changed", "object.presence"])
+      assert.ok(camEv.has(id) && camEv.get(id).label.text, `${id} — событие камеры`);
+    const paired = ["object.presence", "meta.match", "face.mask", "audio.lost", "audio.noise", "audio.signal", "person.sitting", "person.down", "hands.up", "shooter", "handrail", "people.close"];
+    assert.eq(paired.filter((id) => camEv.get(id).ends !== true), [], "парные события — ends: true");
+    assert.ok(["neural.triggered", "object.attributes", "audio.gunshot"].every((id) => !camEv.get(id).ends), "одиночные — без ends");
+    const ak = (await env.ok("GET", "/kinds/det")).schema.properties.analyticsKind["x-events"];
+    assert.ok(ak.neural.includes("object.attributes") && ak.faceVA.includes("face.mask") && ak.pose.includes("person.down") && ak.audio.includes("audio.noise"), "x-events называет новые события");
+    const ids = (await env.ok("GET", "/kinds/camera")).events.map((e) => e.id);
+    assert.eq(ids.length, new Set(ids).size, "коды событий камеры не повторяются");
+    // Нейротрекер поднимает «Распознаны атрибуты»; события чужого семейства — отказ
+    const nt = await addDet(env, camU, "Нейротрекер", { detectorKind: "other", analyticsKind: "neural" });
+    const ev = (eventId) => env.call("POST", "/test/events", { type: "unit.event", deviceId: nt.uid, eventId, match: {} });
+    assert.status(await ev("object.attributes"), 200, null, "object.attributes у нейротрекера");
+    field(await ev("audio.noise"), "VALIDATION_FAILED", "eventId", "шум у нейротрекера");
+  }, { needs: ["createUnits", "testEvent", "kind:det", "kind:camera"], layer: "profile:vms.detector/1", since: "1.10" });
+
+  // С профиля vms.subdetector/1 1.4 (пробел D3): события стандартных поддетекторов
+  test("Поддетектор: события стандартных поддетекторов (1.4) — вид subdet объявляет 18 событий, парные с ends; subdet.triggered остаётся", async () => {
+    const env = await makeEnv();
+    const ev = new Map((await env.ok("GET", "/kinds/subdet")).events.map((e) => [e.id, e]));
+    const ids = ["line", "loiter", "loiter.group", "loiter.short", "loiter.short.group", "loiter.long", "loiter.long.group", "stop", "stop.group", "abandoned", "move", "move.group", "enter", "enter.group", "exit", "exit.group", "multi", "a2a"].map((i) => "subdet." + i);
+    assert.eq(ids.filter((id) => !ev.has(id) || !ev.get(id).label.text), [], "все 18 событий объявлены");
+    assert.ok(ev.has("subdet.triggered"), "subdet.triggered остаётся");
+    assert.eq(["subdet.loiter.group", "subdet.move", "subdet.multi"].filter((id) => ev.get(id).ends !== true), [], "парные — ends: true");
+    assert.ok(["subdet.line", "subdet.enter", "subdet.a2a"].every((id) => !ev.get(id).ends), "одиночные — без ends");
+  }, { needs: ["kind:subdet"], layer: "profile:vms.subdetector/1", since: "1.4" });
+
   ApiTest.loaded("api-devices.js");
 })();

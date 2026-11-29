@@ -1,6 +1,6 @@
 {
  "id": "vms.detector/1",
- "version": "1.9",
+ "version": "1.10",
  "label": "Детектор",
  "owner": "mockup",
  "reviewers": [
@@ -89,7 +89,7 @@
      "visitorsCounter"
     ]
    },
-   "meaning": "С 0.12.0. Вид детектора вне перечня `detectorKind`; действует только при `detectorKind: other`. С 0.17.0: `meta` — мета-детектор, `faceVA`, `faceVL`, `faceTV` — детекторы лиц из пакетов распознавания лиц; `faceTV` — старый DetectorPack, с 3.11.1 его заменил детектор лиц VA. С 0.30.0 (версия профиля 1.1): несовместимые на одном сервере значения — расширение `x-conflicts {значение: [значения]}` у этого свойства в схеме вида; связь двусторонняя, достаточно строки у одного из значений. Клиент, который не знает `x-conflicts`, его пропускает. Прежнее место — `reference.analyticsConflicts` — снято в 0.32.0: несовместимые значения есть только в `x-conflicts` у `analyticsKind`. С 0.40.0: серверные семейства Axxon One — neuralCounter, pose, ppe, fight, fireSmoke, audio, queue, waterLevel, barcode, heatmap, sceneChange, unattendedMoney, floatingObjects, operatorControl. Какие события камеры поднимает детектор этого вида сверх other — расширение `x-events {значение: [коды событий камеры]}` у этого свойства; значения нет в x-events — только other. operatorControl принимает поддетекторы dwell, enter, line (vms.subdetector/1). С профиля 1.7: humanTracker — трекер людей (в Axxon One — Human tracker VL): ведёт только людей и принимает поддетекторы (vms.subdetector/1 1.3); событий сверх other не поднимает. С профиля 1.8: visitorsCounter — счётчик посетителей (секторы zone и zoneTo, события visitor.in, visitor.out, indoor.over)",
+   "meaning": "С 0.12.0. Вид детектора вне перечня `detectorKind`; действует только при `detectorKind: other`. С 0.17.0: `meta` — мета-детектор, `faceVA`, `faceVL`, `faceTV` — детекторы лиц из пакетов распознавания лиц; `faceTV` — старый DetectorPack, с 3.11.1 его заменил детектор лиц VA. С 0.30.0 (версия профиля 1.1): несовместимые на одном сервере значения — расширение `x-conflicts {значение: [значения]}` у этого свойства в схеме вида; связь двусторонняя, достаточно строки у одного из значений. Клиент, который не знает `x-conflicts`, его пропускает. Прежнее место — `reference.analyticsConflicts` — снято в 0.32.0: несовместимые значения есть только в `x-conflicts` у `analyticsKind`. С 0.40.0: серверные семейства Axxon One — neuralCounter, pose, ppe, fight, fireSmoke, audio, queue, waterLevel, barcode, heatmap, sceneChange, unattendedMoney, floatingObjects, operatorControl. Какие события камеры поднимает детектор этого вида сверх other — расширение `x-events {значение: [коды событий камеры]}` у этого свойства; значения нет в x-events — только other. operatorControl принимает поддетекторы dwell, enter, line (vms.subdetector/1). С профиля 1.7: humanTracker — трекер людей (в Axxon One — Human tracker VL): ведёт только людей и принимает поддетекторы (vms.subdetector/1 1.3); событий сверх other не поднимает. С профиля 1.8: visitorsCounter — счётчик посетителей (секторы zone и zoneTo, события visitor.in, visitor.out, indoor.over) С профиля 1.10 x-events у neural, meta, faceTV, faceVA, faceVL, pose, ppe, audio получили события из каталога Axxon One.",
    "since": "1.0",
    "absent": "unsupported"
   },
@@ -177,10 +177,11 @@
      "disappeared",
      "crowd",
      "lpr",
+     "privacy",
      "other"
     ]
    },
-   "meaning": "Вид детектора. other — вид вне перечня, подпись — name из detectorOptions по template",
+   "meaning": "Вид детектора. other — вид вне перечня, подпись — name из detectorOptions по template С профиля 1.10 — значение privacy: маскирование по людям (maskParts, recordMask); событий не поднимает.",
    "since": "1.0"
   },
   "detectUnattendedObjects": {
@@ -530,7 +531,7 @@
    "schema": {
     "type": "boolean"
    },
-   "meaning": "С 0.13.0. Движение: писать маску движения в архив: клиент показывает её на кадре архива; поиск в архиве ищет по трекам, не по маске. Нет поля — `true`",
+   "meaning": "С 0.13.0. Движение: писать маску движения в архив: клиент показывает её на кадре архива; поиск в архиве ищет по трекам, не по маске. Нет поля — `true` С профиля 1.10 поле действует и у маскирования по людям (detectorKind: privacy): маска попадает в архив.",
    "since": "1.0",
    "absent": "unsupported"
   },
@@ -857,9 +858,198 @@
    "meaning": "«Нейрофильтр»: С профиля 1.9. Трекер объектов (analyticsKind: tracker): `enabled`, `file` (свой файл *.ann: стандартного файла у нейрофильтра нет; только на сервере Linux), `processor` (как у neuralNet). Включённый нейрофильтр без файла — 422 VALIDATION_FAILED, field /properties/neuralFilter/file; файл и процессор, как у neuralNet, — field /properties/neuralFilter/processor. Нет поля — нейрофильтра нет",
    "since": "1.9",
    "absent": "unsupported"
+  },
+  "objectCalibration": {
+   "schema": {
+    "type": "boolean"
+   },
+   "meaning": "«Калибровать объекты»: С профиля 1.10. Размеры объектов считать по нивелирным рейкам levelingRods, а не по рамкам objectSize. Нужны не меньше трёх реек, иначе детектор не работает (в Axxon One он не ведёт треки). Нет поля — false",
+   "since": "1.10",
+   "absent": "unsupported"
+  },
+  "levelingRods": {
+   "schema": {
+    "type": "array",
+    "maxItems": 32,
+    "items": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "points",
+      "heightM"
+     ],
+     "properties": {
+      "points": {
+       "type": "array",
+       "minItems": 2,
+       "maxItems": 2,
+       "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1
+        }
+       }
+      },
+      "heightM": {
+       "type": "number",
+       "minimum": 0.1,
+       "maximum": 10
+      }
+     }
+    }
+   },
+   "meaning": "«Нивелирные рейки»: С профиля 1.10. Калибровка перспективы: рейка — две точки на кадре [x, y] в долях кадра (первая — основание, вторая — верх) и настоящая высота объекта heightM в метрах, от 0,1 до 10. До 32 реек. Одна или две рейки — 422 VALIDATION_FAILED, field /properties/levelingRods, params.reason: fewRods; основания всех реек на одной прямой — params.reason: collinear. Поле у детектора вне трекеров — 422 VALIDATION_FAILED, params.reason: notCalibration. Нет поля или пустой список — реек нет",
+   "since": "1.10",
+   "absent": "unsupported"
+  },
+  "decoder": {
+   "schema": {
+    "type": "string",
+    "enum": [
+     "auto",
+     "cpu",
+     "gpu",
+     "npu"
+    ]
+   },
+   "meaning": "«Декодер видео»: С профиля 1.10. Чем сервер разжимает видео для детектора: auto — сервер выбирает сам (видеокарта в приоритете), cpu, gpu, npu. gpu или npu, когда у сервера детектора нет такого устройства (computeDevices у vms.server/1), — 422 VALIDATION_FAILED, field /properties/decoder, params.reason: noDevice. Нет поля — auto",
+   "since": "1.10",
+   "absent": "unsupported"
+  },
+  "processor": {
+   "schema": {
+    "type": "string",
+    "maxLength": 32
+   },
+   "meaning": "«Процессор нейросети»: С профиля 1.10. Устройство сервера, на котором работает нейросеть детектора: id из computeDevices сервера детектора (cpu, gpu0, gpu1, intel, npu). Список по серверу — в схеме объекта (GET /units/{uid}/schema): enum у processor. Устройства нет у сервера — 422 VALIDATION_FAILED, field /properties/processor, params.reason: unknownDevice, params.devices — id устройств сервера. Нет поля — cpu",
+   "since": "1.10",
+   "absent": "unsupported"
+  },
+  "liveness": {
+   "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "algorithm": {
+      "type": "string",
+      "enum": [
+       "none",
+       "photo1",
+       "photo2",
+       "photo3",
+       "complex"
+      ]
+     },
+     "threshold": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+     }
+    }
+   },
+   "meaning": "«Живость лица»: С профиля 1.10. Детектор лиц: algorithm — как сервер отличает живое лицо от фотографии, маски или экрана (none — не отличает; photo1 «Фото I», photo2 «Фото I, текстуры I», photo3 «Фото II, текстуры II», complex «Комплексный»), threshold — порог живости в процентах, от 1 до 100 (нет поля — 30): лицо с оценкой не выше порога — неживое. Событие face.list несёт liveness, только когда algorithm не none. У другого семейства — 422 VALIDATION_FAILED, params.reason: notFace. Нет поля — алгоритма нет",
+   "since": "1.10",
+   "absent": "unsupported"
+  },
+  "faceAttributes": {
+   "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "ageGender": {
+      "type": "boolean"
+     },
+     "algorithm": {
+      "type": "string",
+      "enum": [
+       "none",
+       "fast",
+       "accurate"
+      ]
+     }
+    }
+   },
+   "meaning": "«Атрибуты лица»: С профиля 1.10. Детектор лиц: ageGender — сохранять возраст и пол каждого лица (средняя ошибка возраста около 5 лет); algorithm — распознавание атрибутов лица: none, fast «Быстрое», accurate «Точное». Событие face.list несёт age и gender, только когда включён ageGender или algorithm не none. У другого семейства — 422 VALIDATION_FAILED, params.reason: notFace. Нет поля — атрибутов нет",
+   "since": "1.10",
+   "absent": "unsupported"
+  },
+  "countries": {
+   "schema": {
+    "type": "array",
+    "maxItems": 250,
+    "items": {
+     "type": "string",
+     "pattern": "^[A-Z]{2}$"
+    }
+   },
+   "meaning": "«Страны номеров»: С профиля 1.10. Детектор номеров: страны, номера которых сервер ищет, — двухбуквенные коды ISO 3166-1 (RU, BY, KZ). Пустой список или нет поля — все страны. У другого семейства — 422 VALIDATION_FAILED, params.reason: notPlate",
+   "since": "1.10",
+   "absent": "unsupported"
+  },
+  "vehicleAttributes": {
+   "schema": {
+    "type": "boolean"
+   },
+   "meaning": "«Признаки автомобиля»: С профиля 1.10. Детектор номеров: сервер определяет марку, цвет и тип автомобиля. Событие plate.list несёт vehicleMake, vehicleColor и vehicleType, только когда поле true. У другого семейства — 422 VALIDATION_FAILED, params.reason: notPlate. Нет поля — false",
+   "since": "1.10",
+   "absent": "unsupported"
+  },
+  "repeatFilter": {
+   "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "enabled": {
+      "type": "boolean"
+     },
+     "similarity": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+     },
+     "periodSec": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3600
+     }
+    }
+   },
+   "meaning": "«Фильтр повторов»: С профиля 1.10. Детекторы лиц и номеров: не повторять событие для того же лица или номера. enabled — фильтр включён; similarity — насколько лицо должно совпасть с прежним, чтобы считаться повтором, в процентах (только лица, нет поля — 85); periodSec — сколько секунд сервер помнит прежние (нет поля — 120). У другого семейства — 422 VALIDATION_FAILED, params.reason: notRepeat. Нет поля — фильтра нет",
+   "since": "1.10",
+   "absent": "unsupported"
+  },
+  "maskParts": {
+   "schema": {
+    "type": "array",
+    "maxItems": 8,
+    "items": {
+     "type": "string",
+     "enum": [
+      "body",
+      "feet",
+      "forearms",
+      "hands",
+      "head",
+      "hips",
+      "shins",
+      "shoulders"
+     ]
+    }
+   },
+   "meaning": "«Что закрывать маской»: С профиля 1.10. Маскирование по людям (detectorKind: privacy): какие части тела закрывать, когда сервер нашёл человека. Нет поля — только голова. Запись recordMask — писать ли маску в архив. У другого вида детектора — 422 VALIDATION_FAILED, params.reason: notPrivacy",
+   "since": "1.10",
+   "absent": "unsupported"
   }
  },
  "changes": [
+  {
+   "version": "1.10",
+   "what": "Пробелы C7, C9, C18, C25, C15, C22, D3, F230, D4 отчёта против Axxon One: калибровка перспективы (`objectCalibration`, `levelingRods`); `decoder` и `processor` (устройства сервера — `computeDevices` у `vms.server/1` 1.5, enum у `processor` в схеме объекта); поля детекторов лиц и номеров по семейству (`liveness`, `faceAttributes`, `countries`, `vehicleAttributes`, `repeatFilter`); значение `detectorKind` `privacy` и `maskParts` (маскирование по людям; у камеры — `maskPeople`, `vms.camera/1` 1.8); команда `defaults` вида `det` (режимы all, visual, config); событие `det.triggered` вида `det` (история — `GET /journal` с `deviceId` детектора и `deviceMatch=exact`); `x-events` у neural, meta, faceTV, faceVA, faceVL, pose, ppe, audio. Отказы сервера: рейки (`fewRods`, `collinear`, `notCalibration`), декодер (`noDevice`), устройство (`unknownDevice`), чужое семейство (`notFace`, `notPlate`, `notRepeat`, `notPrivacy`). Нет поля — как раньше"
+  },
   {
    "version": "1.9",
    "what": "Пробел CX2 отчёта против Axxon One: `neuralNet` (`standard`, `file`, `processor`) у нейросетевого трекера и `neuralFilter` (`enabled`, `file`, `processor`) у трекера объектов. Отказы сервера: нейрофильтр включён без файла, файл не работает на процессоре, свой файл на сервере Windows. Файлы и проверка пути — команды вида `server` `neural.listModels`, `neural.checkModel` (профиль `vms.server/1` 1.4)"

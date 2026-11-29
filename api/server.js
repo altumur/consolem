@@ -5994,7 +5994,18 @@
               if (eventId === "other" && props(u).template && !("template" in match)) match.template = props(u).template;
               u = cam;
             }
-            if (!((kinds.get(u.kind) || {}).events || []).some((e) => e.id === eventId)) return problem(422, "VALIDATION_FAILED", `У вида ${u.kind} нет события ${eventId}`, { field: "eventId" });
+            const evDecl = ((kinds.get(u.kind) || {}).events || []).find((e) => e.id === eventId);
+            if (!evDecl) return problem(422, "VALIDATION_FAILED", `У вида ${u.kind} нет события ${eventId}`, { field: "eventId" });
+            // С профиля vms.detector/1 1.10 (пробел C22): событие, которое объявил сам вид детектора (det.triggered), сервер пишет
+            // в журнал с deviceId детектора: история сработок — GET /journal?deviceId=<uid>&deviceMatch=exact&kind=det.triggered
+            if (kinds.profileOf(u.kind, "vms.detector/1")) {
+              const at = iso(now()), cam = u.parentId ? store.get(u.parentId) : null;
+              const j = { id: uuid("journal"), at, occurredAt: at, category: "info", level: jLevelOfSeverity(evDecl.severity), text: `${(evDecl.label || {}).text || eventId}: ${u.name}`, deviceId: u.uid, source: u.kind, kind: eventId };
+              if (cam) j.cameraId = cam.uid;
+              if (Object.keys(match).length) j.fields = clone(match);
+              journalAdd(j);
+              send("journal.event", { entityId: u.uid, payload: clone(j) });
+            }
             const ev = { source: "unit", event: eventId, match, deviceId: u.uid, at: iso(now()) };
             const fits = (t) => Object.entries(t.match || {}).every(([k, v]) => k in match && JSON.stringify(match[k]) === JSON.stringify(v));
             db.rules.filter((r) => ruleHears(r, (t) => engine.hears(t, eventId, u.uid) && fits(t)))

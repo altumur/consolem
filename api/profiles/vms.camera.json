@@ -1,6 +1,6 @@
 {
  "id": "vms.camera/1",
- "version": "1.7",
+ "version": "1.8",
  "label": "Камера",
  "owner": "mockup",
  "reviewers": [
@@ -842,6 +842,14 @@
    },
    "meaning": "Видеоканал камеры регистратора, с 1",
    "since": "1.0"
+  },
+  "maskPeople": {
+   "schema": {
+    "type": "boolean"
+   },
+   "meaning": "«Закрывать людей маской»: С профиля 1.8. Сервер закрывает людей, которых нашёл детектор маскирования по людям (vms.detector/1, detectorKind privacy), в живом видео и в архиве для тех, у кого нет права `ALLOW_SHOW_PRIVACY_VIDEO_IN_ARCHIVE`. Не заменяет `privacyMasks` (области на кадре). Без детектора поле ничего не закрывает. Нет поля — false",
+   "since": "1.8",
+   "absent": "unsupported"
   }
  },
  "status": {
@@ -972,6 +980,10 @@
   "recording-days"
  ],
  "changes": [
+  {
+   "version": "1.8",
+   "what": "Пробелы C25, D3, F230, D4 отчёта против Axxon One: поле `maskPeople` (закрывать людей маской, детектор `privacy` профиля `vms.detector/1` 1.10); 33 события детекторов из каталога Axxon One в `events` вида `camera` (парные — `ends: true`, в том числе `object.attributes` «Распознаны атрибуты»); у `face.list` — `age`, `gender`, `temperature`, `liveness`, у `plate.list` — `vehicleMake`, `vehicleColor`, `vehicleType` (сравнение на равенство). Прежние поля и типы не меняются"
+  },
   {
    "version": "1.7",
    "what": "Пробел F39: у пресета `presets[]` необязательные `savedOnDevice`, `pan`, `tilt`, `zoom` — как в `vms.ptz/1` 1.2. Прежние поля не меняются. Контракт 0.37.0"

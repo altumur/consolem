@@ -544,6 +544,47 @@
        "null"
       ],
       "description": "Внешний адрес сервера за NAT: по нему другие серверы домена и клиенты находят сервер. null или нет поля — у сервера нет отдельного внешнего адреса. Правка перезапускает сервер"
+     },
+     "computeDevices": {
+      "x-label": {
+       "key": "field.computeDevices",
+       "text": "Вычислительные устройства",
+       "lang": "ru"
+      },
+      "type": "array",
+      "readOnly": true,
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "id",
+        "kind",
+        "name"
+       ],
+       "properties": {
+        "id": {
+         "type": "string",
+         "description": "Код устройства: cpu, gpu0, gpu1, intel, npu. Его указывают в processor детектора"
+        },
+        "kind": {
+         "type": "string",
+         "enum": [
+          "cpu",
+          "gpu",
+          "intel",
+          "npu"
+         ]
+        },
+        "name": {
+         "type": "string"
+        },
+        "memoryBytes": {
+         "type": "integer",
+         "minimum": 0
+        }
+       }
+      },
+      "description": "С профиля vms.server/1 1.5. Устройства компьютера сервера, на которых могут работать детекторы: процессор, видеокарты Nvidia, графика Intel, нейропроцессор. Только чтение. Из них выбирают processor детектора; у детектора на этом сервере enum у processor в схеме объекта — те же id. Нет поля — сервер не сообщает, консоль считает, что есть только cpu"
      }
     }
    },
@@ -4734,6 +4775,15 @@
       "description": "Только чтение: предел числа точек в туре. Нет поля — предел не задан. Профиль vms.ptz/1 1.3",
       "minimum": 1,
       "readOnly": true
+     },
+     "maskPeople": {
+      "x-label": {
+       "key": "field.maskPeople",
+       "text": "Закрывать людей маской",
+       "lang": "ru"
+      },
+      "type": "boolean",
+      "description": "С профиля vms.camera/1 1.8. Сервер закрывает маской людей, которых нашёл детектор маскирования по людям (detectorKind: privacy) этой камеры, в живом видео и в архиве для тех, у кого нет права ALLOW_SHOW_PRIVACY_VIDEO_IN_ARCHIVE. Это не области privacyMasks: они закрывают место на кадре, а это — людей, где бы они ни шли. Без такого детектора поле ничего не закрывает. Нет поля — false"
      }
     },
     "allOf": [
@@ -7953,6 +8003,62 @@
           "lang": "ru"
          }
         }
+       },
+       "age": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 150,
+        "x-label": {
+         "key": "field.event.face.list.age",
+         "text": "Возраст",
+         "lang": "ru"
+        },
+        "description": "С профиля vms.camera/1 1.8. Возраст человека в годах. Есть, когда у детектора лиц включены возраст и пол или атрибуты лица (faceAttributes). Правило сравнивает на равенство; диапазон — позже"
+       },
+       "gender": {
+        "type": "integer",
+        "enum": [
+         1,
+         2
+        ],
+        "x-label": {
+         "key": "field.event.face.list.gender",
+         "text": "Пол",
+         "lang": "ru"
+        },
+        "x-enum-labels": {
+         "1": {
+          "key": "field.event.face.list.gender.1",
+          "text": "женский",
+          "lang": "ru"
+         },
+         "2": {
+          "key": "field.event.face.list.gender.2",
+          "text": "мужской",
+          "lang": "ru"
+         }
+        },
+        "description": "С профиля vms.camera/1 1.8. Пол человека: 1 — женский, 2 — мужской, как в Axxon One. Есть, когда у детектора лиц включены возраст и пол или атрибуты лица"
+       },
+       "temperature": {
+        "type": "number",
+        "minimum": 20,
+        "maximum": 50,
+        "x-label": {
+         "key": "field.event.face.list.temperature",
+         "text": "Температура",
+         "lang": "ru"
+        },
+        "description": "С профиля vms.camera/1 1.8. Температура человека в градусах Цельсия. Есть у детектора лиц с контролем температуры"
+       },
+       "liveness": {
+        "type": "boolean",
+        "x-label": {
+         "key": "field.event.face.list.liveness",
+         "text": "Живое лицо",
+         "lang": "ru"
+        },
+        "description": "С профиля vms.camera/1 1.8. true — настоящее лицо, false — подмена (фото, маска, экран). Есть, когда у детектора лиц выбран алгоритм живости (liveness.algorithm не none)"
        }
       }
      },
@@ -7993,6 +8099,63 @@
           "lang": "ru"
          }
         }
+       },
+       "vehicleMake": {
+        "type": "string",
+        "maxLength": 64,
+        "x-label": {
+         "key": "field.event.plate.list.vehicleMake",
+         "text": "Марка автомобиля",
+         "lang": "ru"
+        },
+        "description": "С профиля vms.camera/1 1.8. Марка автомобиля. Есть, когда у детектора номеров включено vehicleAttributes"
+       },
+       "vehicleColor": {
+        "type": "string",
+        "maxLength": 32,
+        "x-label": {
+         "key": "field.event.plate.list.vehicleColor",
+         "text": "Цвет автомобиля",
+         "lang": "ru"
+        },
+        "description": "С профиля vms.camera/1 1.8. Цвет автомобиля. Есть, когда у детектора номеров включено vehicleAttributes"
+       },
+       "vehicleType": {
+        "type": "string",
+        "enum": [
+         "car",
+         "truck",
+         "bus",
+         "motorcycle"
+        ],
+        "x-label": {
+         "key": "field.event.plate.list.vehicleType",
+         "text": "Тип автомобиля",
+         "lang": "ru"
+        },
+        "x-enum-labels": {
+         "car": {
+          "key": "field.event.plate.list.vehicleType.car",
+          "text": "легковой",
+          "lang": "ru"
+         },
+         "truck": {
+          "key": "field.event.plate.list.vehicleType.truck",
+          "text": "грузовой",
+          "lang": "ru"
+         },
+         "bus": {
+          "key": "field.event.plate.list.vehicleType.bus",
+          "text": "автобус",
+          "lang": "ru"
+         },
+         "motorcycle": {
+          "key": "field.event.plate.list.vehicleType.motorcycle",
+          "text": "мотоцикл",
+          "lang": "ru"
+         }
+        },
+        "description": "С профиля vms.camera/1 1.8. Тип автомобиля. Есть, когда у детектора номеров включено vehicleAttributes"
        }
       }
      },
@@ -8327,6 +8490,381 @@
      "label": {
       "key": "event.ptz.failed",
       "text": "Поворотная камера: не пришла в пресет",
+      "lang": "ru"
+     },
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "neural.triggered",
+     "label": {
+      "key": "event.neural.triggered",
+      "text": "Нейротрекер: срабатывание",
+      "lang": "ru"
+     },
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "neural.similar",
+     "label": {
+      "key": "event.neural.similar",
+      "text": "Нейротрекер: поиск похожих",
+      "lang": "ru"
+     },
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "object.attributes",
+     "label": {
+      "key": "event.object.attributes",
+      "text": "Нейротрекер: распознаны атрибуты объекта",
+      "lang": "ru"
+     },
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "object.presence",
+     "label": {
+      "key": "event.object.presence",
+      "text": "Нейроклассификатор: объект в кадре",
+      "lang": "ru"
+     },
+     "ends": true,
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "meta.match",
+     "label": {
+      "key": "event.meta.match",
+      "text": "Мета-детектор: совпадение с запросом",
+      "lang": "ru"
+     },
+     "ends": true,
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "face.detected",
+     "label": {
+      "key": "event.face.detected",
+      "text": "Лицо обнаружено",
+      "lang": "ru"
+     },
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "face.mask",
+     "label": {
+      "key": "event.face.mask",
+      "text": "Лицо закрыто: попытка обойти распознавание",
+      "lang": "ru"
+     },
+     "ends": true,
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "plate.recognized",
+     "label": {
+      "key": "event.plate.recognized",
+      "text": "Номер распознан",
+      "lang": "ru"
+     },
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "plate.unknown",
+     "label": {
+      "key": "event.plate.unknown",
+      "text": "Номер не распознан",
+      "lang": "ru"
+     },
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "vehicle.recognized",
+     "label": {
+      "key": "event.vehicle.recognized",
+      "text": "Автомобиль распознан",
+      "lang": "ru"
+     },
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "audio.lost",
+     "label": {
+      "key": "event.audio.lost",
+      "text": "Звук пропал",
+      "lang": "ru"
+     },
+     "ends": true,
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "audio.noise",
+     "label": {
+      "key": "event.audio.noise",
+      "text": "Шум",
+      "lang": "ru"
+     },
+     "ends": true,
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "audio.signal",
+     "label": {
+      "key": "event.audio.signal",
+      "text": "Звуковой сигнал",
+      "lang": "ru"
+     },
+     "ends": true,
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "audio.aggression",
+     "label": {
+      "key": "event.audio.aggression",
+      "text": "Звук: агрессия",
+      "lang": "ru"
+     },
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "audio.babyCry",
+     "label": {
+      "key": "event.audio.babyCry",
+      "text": "Звук: плач ребёнка",
+      "lang": "ru"
+     },
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "audio.dogBark",
+     "label": {
+      "key": "event.audio.dogBark",
+      "text": "Звук: лай собаки",
+      "lang": "ru"
+     },
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "audio.glassBreak",
+     "label": {
+      "key": "event.audio.glassBreak",
+      "text": "Звук: бьётся стекло",
+      "lang": "ru"
+     },
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "audio.gunshot",
+     "label": {
+      "key": "event.audio.gunshot",
+      "text": "Звук: выстрел",
+      "lang": "ru"
+     },
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "audio.siren",
+     "label": {
+      "key": "event.audio.siren",
+      "text": "Звук: сирена",
+      "lang": "ru"
+     },
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "audio.smokeAlarm",
+     "label": {
+      "key": "event.audio.smokeAlarm",
+      "text": "Звук: пожарная сигнализация",
+      "lang": "ru"
+     },
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "ppe.body",
+     "label": {
+      "key": "event.ppe.body",
+      "text": "СИЗ: нет защиты тела",
+      "lang": "ru"
+     },
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "ppe.feet",
+     "label": {
+      "key": "event.ppe.feet",
+      "text": "СИЗ: нет защиты ног",
+      "lang": "ru"
+     },
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "ppe.hands",
+     "label": {
+      "key": "event.ppe.hands",
+      "text": "СИЗ: нет защиты рук",
+      "lang": "ru"
+     },
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "ppe.head",
+     "label": {
+      "key": "event.ppe.head",
+      "text": "СИЗ: нет защиты головы",
+      "lang": "ru"
+     },
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "ppe.legs",
+     "label": {
+      "key": "event.ppe.legs",
+      "text": "СИЗ: нет защиты голеней",
+      "lang": "ru"
+     },
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "ppe.other",
+     "label": {
+      "key": "event.ppe.other",
+      "text": "СИЗ: нет другой защиты",
+      "lang": "ru"
+     },
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "person.sitting",
+     "label": {
+      "key": "event.person.sitting",
+      "text": "Сидящий человек",
+      "lang": "ru"
+     },
+     "ends": true,
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "person.down",
+     "label": {
+      "key": "event.person.down",
+      "text": "Упавший человек",
+      "lang": "ru"
+     },
+     "ends": true,
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "hands.up",
+     "label": {
+      "key": "event.hands.up",
+      "text": "Поднятые руки",
+      "lang": "ru"
+     },
+     "ends": true,
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "shooter",
+     "label": {
+      "key": "event.shooter",
+      "text": "Стрелок",
+      "lang": "ru"
+     },
+     "ends": true,
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "handrail",
+     "label": {
+      "key": "event.handrail",
+      "text": "Нарушение: нет опоры за поручень",
+      "lang": "ru"
+     },
+     "ends": true,
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "people.close",
+     "label": {
+      "key": "event.people.close",
+      "text": "Люди стоят близко",
+      "lang": "ru"
+     },
+     "ends": true,
+     "right": {
+      "level": "FULL"
+     }
+    },
+    {
+     "id": "light.changed",
+     "label": {
+      "key": "event.light.changed",
+      "text": "Источник света: состояние изменилось",
       "lang": "ru"
      },
      "right": {
@@ -8742,9 +9280,10 @@
        "disappeared",
        "crowd",
        "lpr",
+       "privacy",
        "other"
       ],
-      "description": "Вид детектора. other — вид вне перечня, подпись — name из detectorOptions по template",
+      "description": "Вид детектора. other — вид вне перечня, подпись — name из detectorOptions по template. С профиля vms.detector/1 1.10: privacy — маскирование по людям (в Axxon One — Person-based privacy masking): сервер находит людей и закрывает маской части тела maskParts в живом видео и в архиве для тех, у кого нет права ALLOW_SHOW_PRIVACY_VIDEO_IN_ARCHIVE. Событий не поднимает. Области маски на кадре камеры — поле privacyMasks вида camera: это другое",
       "x-enum-labels": {
        "motion": {
         "key": "enum.detectorKind.motion",
@@ -8779,6 +9318,11 @@
        "other": {
         "key": "enum.detectorKind.other",
         "text": "Другой",
+        "lang": "ru"
+       },
+       "privacy": {
+        "key": "enum.detectorKind.privacy",
+        "text": "Маскирование по людям",
         "lang": "ru"
        }
       }
@@ -9076,6 +9620,265 @@
        }
       },
       "description": "С профиля vms.detector/1 1.9. Трекер объектов (analyticsKind: tracker): нейрофильтр отсеивает ложные объекты по нейросети. Нет поля — нейрофильтра нет"
+     },
+     "objectCalibration": {
+      "x-label": {
+       "key": "field.objectCalibration",
+       "text": "Калибровать объекты",
+       "lang": "ru"
+      },
+      "type": "boolean",
+      "description": "С профиля vms.detector/1 1.10. Размеры объектов считать по нивелирным рейкам levelingRods, а не по рамкам objectSize. Нужны не меньше трёх реек, иначе детектор не работает (в Axxon One он не ведёт треки). Нет поля — false"
+     },
+     "levelingRods": {
+      "x-label": {
+       "key": "field.levelingRods",
+       "text": "Нивелирные рейки",
+       "lang": "ru"
+      },
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "points",
+        "heightM"
+       ],
+       "properties": {
+        "points": {
+         "type": "array",
+         "minItems": 2,
+         "maxItems": 2,
+         "items": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+           "type": "number",
+           "minimum": 0,
+           "maximum": 1
+          }
+         }
+        },
+        "heightM": {
+         "type": "number",
+         "minimum": 0.1,
+         "maximum": 10
+        }
+       }
+      },
+      "description": "С профиля vms.detector/1 1.10. Калибровка перспективы: рейка — две точки на кадре [x, y] в долях кадра (первая — основание, вторая — верх) и настоящая высота объекта heightM в метрах, от 0,1 до 10. До 32 реек. Одна или две рейки — 422 VALIDATION_FAILED, field /properties/levelingRods, params.reason: fewRods; основания всех реек на одной прямой — params.reason: collinear. Поле у детектора вне трекеров — 422 VALIDATION_FAILED, params.reason: notCalibration. Нет поля или пустой список — реек нет"
+     },
+     "decoder": {
+      "x-label": {
+       "key": "field.decoder",
+       "text": "Декодер видео",
+       "lang": "ru"
+      },
+      "type": "string",
+      "enum": [
+       "auto",
+       "cpu",
+       "gpu",
+       "npu"
+      ],
+      "x-enum-labels": {
+       "auto": {
+        "key": "enum.decoder.auto",
+        "text": "Автоматически",
+        "lang": "ru"
+       },
+       "cpu": {
+        "key": "enum.decoder.cpu",
+        "text": "Процессор (CPU)",
+        "lang": "ru"
+       },
+       "gpu": {
+        "key": "enum.decoder.gpu",
+        "text": "Видеокарта (GPU)",
+        "lang": "ru"
+       },
+       "npu": {
+        "key": "enum.decoder.npu",
+        "text": "Нейропроцессор (NPU)",
+        "lang": "ru"
+       }
+      },
+      "description": "С профиля vms.detector/1 1.10. Чем сервер разжимает видео для детектора: auto — сервер выбирает сам (видеокарта в приоритете), cpu, gpu, npu. gpu или npu, когда у сервера детектора нет такого устройства (computeDevices у vms.server/1), — 422 VALIDATION_FAILED, field /properties/decoder, params.reason: noDevice. Нет поля — auto"
+     },
+     "processor": {
+      "x-label": {
+       "key": "field.processor",
+       "text": "Процессор нейросети",
+       "lang": "ru"
+      },
+      "type": "string",
+      "maxLength": 32,
+      "description": "С профиля vms.detector/1 1.10. Устройство сервера, на котором работает нейросеть детектора: id из computeDevices сервера детектора (cpu, gpu0, gpu1, intel, npu). Список по серверу — в схеме объекта (GET /units/{uid}/schema): enum у processor. Устройства нет у сервера — 422 VALIDATION_FAILED, field /properties/processor, params.reason: unknownDevice, params.devices — id устройств сервера. Нет поля — cpu"
+     },
+     "liveness": {
+      "x-label": {
+       "key": "field.liveness",
+       "text": "Живость лица",
+       "lang": "ru"
+      },
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "algorithm": {
+        "type": "string",
+        "enum": [
+         "none",
+         "photo1",
+         "photo2",
+         "photo3",
+         "complex"
+        ]
+       },
+       "threshold": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+       }
+      },
+      "description": "С профиля vms.detector/1 1.10. Детектор лиц: algorithm — как сервер отличает живое лицо от фотографии, маски или экрана (none — не отличает; photo1 «Фото I», photo2 «Фото I, текстуры I», photo3 «Фото II, текстуры II», complex «Комплексный»), threshold — порог живости в процентах, от 1 до 100 (нет поля — 30): лицо с оценкой не выше порога — неживое. Событие face.list несёт liveness, только когда algorithm не none. У другого семейства — 422 VALIDATION_FAILED, params.reason: notFace. Нет поля — алгоритма нет"
+     },
+     "faceAttributes": {
+      "x-label": {
+       "key": "field.faceAttributes",
+       "text": "Атрибуты лица",
+       "lang": "ru"
+      },
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "ageGender": {
+        "type": "boolean"
+       },
+       "algorithm": {
+        "type": "string",
+        "enum": [
+         "none",
+         "fast",
+         "accurate"
+        ]
+       }
+      },
+      "description": "С профиля vms.detector/1 1.10. Детектор лиц: ageGender — сохранять возраст и пол каждого лица (средняя ошибка возраста около 5 лет); algorithm — распознавание атрибутов лица: none, fast «Быстрое», accurate «Точное». Событие face.list несёт age и gender, только когда включён ageGender или algorithm не none. У другого семейства — 422 VALIDATION_FAILED, params.reason: notFace. Нет поля — атрибутов нет"
+     },
+     "countries": {
+      "x-label": {
+       "key": "field.countries",
+       "text": "Страны номеров",
+       "lang": "ru"
+      },
+      "type": "array",
+      "maxItems": 250,
+      "items": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}$"
+      },
+      "description": "С профиля vms.detector/1 1.10. Детектор номеров: страны, номера которых сервер ищет, — двухбуквенные коды ISO 3166-1 (RU, BY, KZ). Пустой список или нет поля — все страны. У другого семейства — 422 VALIDATION_FAILED, params.reason: notPlate"
+     },
+     "vehicleAttributes": {
+      "x-label": {
+       "key": "field.vehicleAttributes",
+       "text": "Признаки автомобиля",
+       "lang": "ru"
+      },
+      "type": "boolean",
+      "description": "С профиля vms.detector/1 1.10. Детектор номеров: сервер определяет марку, цвет и тип автомобиля. Событие plate.list несёт vehicleMake, vehicleColor и vehicleType, только когда поле true. У другого семейства — 422 VALIDATION_FAILED, params.reason: notPlate. Нет поля — false"
+     },
+     "repeatFilter": {
+      "x-label": {
+       "key": "field.repeatFilter",
+       "text": "Фильтр повторов",
+       "lang": "ru"
+      },
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "enabled": {
+        "type": "boolean"
+       },
+       "similarity": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+       },
+       "periodSec": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 3600
+       }
+      },
+      "description": "С профиля vms.detector/1 1.10. Детекторы лиц и номеров: не повторять событие для того же лица или номера. enabled — фильтр включён; similarity — насколько лицо должно совпасть с прежним, чтобы считаться повтором, в процентах (только лица, нет поля — 85); periodSec — сколько секунд сервер помнит прежние (нет поля — 120). У другого семейства — 422 VALIDATION_FAILED, params.reason: notRepeat. Нет поля — фильтра нет"
+     },
+     "maskParts": {
+      "x-label": {
+       "key": "field.maskParts",
+       "text": "Что закрывать маской",
+       "lang": "ru"
+      },
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+       "type": "string",
+       "enum": [
+        "body",
+        "feet",
+        "forearms",
+        "hands",
+        "head",
+        "hips",
+        "shins",
+        "shoulders"
+       ],
+       "x-enum-labels": {
+        "body": {
+         "key": "enum.maskParts.body",
+         "text": "Туловище",
+         "lang": "ru"
+        },
+        "feet": {
+         "key": "enum.maskParts.feet",
+         "text": "Ступни",
+         "lang": "ru"
+        },
+        "forearms": {
+         "key": "enum.maskParts.forearms",
+         "text": "Предплечья",
+         "lang": "ru"
+        },
+        "hands": {
+         "key": "enum.maskParts.hands",
+         "text": "Кисти",
+         "lang": "ru"
+        },
+        "head": {
+         "key": "enum.maskParts.head",
+         "text": "Голова",
+         "lang": "ru"
+        },
+        "hips": {
+         "key": "enum.maskParts.hips",
+         "text": "Бёдра",
+         "lang": "ru"
+        },
+        "shins": {
+         "key": "enum.maskParts.shins",
+         "text": "Голени",
+         "lang": "ru"
+        },
+        "shoulders": {
+         "key": "enum.maskParts.shoulders",
+         "text": "Плечи",
+         "lang": "ru"
+        }
+       }
+      },
+      "description": "С профиля vms.detector/1 1.10. Маскирование по людям (detectorKind: privacy): какие части тела закрывать, когда сервер нашёл человека. Нет поля — только голова. Запись recordMask — писать ли маску в архив. У другого вида детектора — 422 VALIDATION_FAILED, params.reason: notPrivacy"
      }
     },
     "allOf": [
@@ -9212,6 +10015,96 @@
         },
         "x-ui-order": 961,
         "description": "Нейрофильтр отсеивает ложные объекты. Ему нужен свой файл нейросети."
+       },
+       "objectCalibration": {
+        "x-ui-group": {
+         "key": "group.det.calib",
+         "text": "Калибровка",
+         "lang": "ru"
+        },
+        "x-ui-order": 548,
+        "description": "Считать размеры объектов по нивелирным рейкам вместо рамок."
+       },
+       "levelingRods": {
+        "x-ui-group": {
+         "key": "group.det.calib",
+         "text": "Калибровка",
+         "lang": "ru"
+        },
+        "x-ui-order": 549,
+        "description": "Рейка показывает, какой высоты объект в этой части кадра. Нужно не меньше трёх реек."
+       },
+       "decoder": {
+        "x-ui-group": {
+         "key": "group.det.frame",
+         "text": "Обработка кадра",
+         "lang": "ru"
+        },
+        "x-ui-order": 445,
+        "description": "Чем сервер разжимает видео для детектора."
+       },
+       "processor": {
+        "x-ui-group": {
+         "key": "group.det.frame",
+         "text": "Обработка кадра",
+         "lang": "ru"
+        },
+        "x-ui-order": 446,
+        "description": "Устройство сервера, на котором считает нейросеть."
+       },
+       "liveness": {
+        "x-ui-group": {
+         "key": "group.det.face",
+         "text": "Лица",
+         "lang": "ru"
+        },
+        "x-ui-order": 1060,
+        "description": "Как сервер отличает живое лицо от фотографии."
+       },
+       "faceAttributes": {
+        "x-ui-group": {
+         "key": "group.det.face",
+         "text": "Лица",
+         "lang": "ru"
+        },
+        "x-ui-order": 1061,
+        "description": "Возраст, пол и другие признаки лица."
+       },
+       "countries": {
+        "x-ui-group": {
+         "key": "group.det.plate",
+         "text": "Номера",
+         "lang": "ru"
+        },
+        "x-ui-order": 1070,
+        "description": "Номера каких стран искать."
+       },
+       "vehicleAttributes": {
+        "x-ui-group": {
+         "key": "group.det.plate",
+         "text": "Номера",
+         "lang": "ru"
+        },
+        "x-ui-order": 1071,
+        "description": "Определять марку, цвет и тип автомобиля."
+       },
+       "repeatFilter": {
+        "x-ui-group": {
+         "key": "group.det.repeat",
+         "text": "Повторы",
+         "lang": "ru"
+        },
+        "x-ui-order": 1080,
+        "description": "Не повторять событие для того же лица или номера."
+       },
+       "maskParts": {
+        "x-ui-group": {
+         "key": "group.det.mask",
+         "text": "Маска",
+         "lang": "ru"
+        },
+        "x-ui-order": 1090,
+        "description": "Какие части тела закрывать."
        }
       }
      },
@@ -9232,6 +10125,33 @@
          "x-hidden": true
         },
         "neuralFilter": {
+         "x-hidden": true
+        },
+        "objectCalibration": {
+         "x-hidden": true
+        },
+        "levelingRods": {
+         "x-hidden": true
+        },
+        "processor": {
+         "x-hidden": true
+        },
+        "liveness": {
+         "x-hidden": true
+        },
+        "faceAttributes": {
+         "x-hidden": true
+        },
+        "countries": {
+         "x-hidden": true
+        },
+        "vehicleAttributes": {
+         "x-hidden": true
+        },
+        "repeatFilter": {
+         "x-hidden": true
+        },
+        "maskParts": {
          "x-hidden": true
         }
        }
@@ -9258,6 +10178,33 @@
         },
         "neuralFilter": {
          "x-hidden": true
+        },
+        "objectCalibration": {
+         "x-hidden": true
+        },
+        "levelingRods": {
+         "x-hidden": true
+        },
+        "processor": {
+         "x-hidden": true
+        },
+        "liveness": {
+         "x-hidden": true
+        },
+        "faceAttributes": {
+         "x-hidden": true
+        },
+        "countries": {
+         "x-hidden": true
+        },
+        "vehicleAttributes": {
+         "x-hidden": true
+        },
+        "repeatFilter": {
+         "x-hidden": true
+        },
+        "maskParts": {
+         "x-hidden": true
         }
        }
       }
@@ -9282,6 +10229,21 @@
          "x-hidden": true
         },
         "neuralFilter": {
+         "x-hidden": true
+        },
+        "objectCalibration": {
+         "x-hidden": true
+        },
+        "levelingRods": {
+         "x-hidden": true
+        },
+        "liveness": {
+         "x-hidden": true
+        },
+        "faceAttributes": {
+         "x-hidden": true
+        },
+        "maskParts": {
          "x-hidden": true
         }
        }
@@ -9308,6 +10270,33 @@
         },
         "neuralFilter": {
          "x-hidden": true
+        },
+        "objectCalibration": {
+         "x-hidden": true
+        },
+        "levelingRods": {
+         "x-hidden": true
+        },
+        "processor": {
+         "x-hidden": true
+        },
+        "liveness": {
+         "x-hidden": true
+        },
+        "faceAttributes": {
+         "x-hidden": true
+        },
+        "countries": {
+         "x-hidden": true
+        },
+        "vehicleAttributes": {
+         "x-hidden": true
+        },
+        "repeatFilter": {
+         "x-hidden": true
+        },
+        "maskParts": {
+         "x-hidden": true
         }
        }
       }
@@ -9329,6 +10318,33 @@
          "x-hidden": true
         },
         "neuralFilter": {
+         "x-hidden": true
+        },
+        "objectCalibration": {
+         "x-hidden": true
+        },
+        "levelingRods": {
+         "x-hidden": true
+        },
+        "processor": {
+         "x-hidden": true
+        },
+        "liveness": {
+         "x-hidden": true
+        },
+        "faceAttributes": {
+         "x-hidden": true
+        },
+        "countries": {
+         "x-hidden": true
+        },
+        "vehicleAttributes": {
+         "x-hidden": true
+        },
+        "repeatFilter": {
+         "x-hidden": true
+        },
+        "maskParts": {
          "x-hidden": true
         }
        }
@@ -9352,12 +10368,189 @@
         },
         "neuralFilter": {
          "x-hidden": true
+        },
+        "objectCalibration": {
+         "x-hidden": true
+        },
+        "levelingRods": {
+         "x-hidden": true
+        },
+        "processor": {
+         "x-hidden": true
+        },
+        "liveness": {
+         "x-hidden": true
+        },
+        "faceAttributes": {
+         "x-hidden": true
+        },
+        "countries": {
+         "x-hidden": true
+        },
+        "vehicleAttributes": {
+         "x-hidden": true
+        },
+        "repeatFilter": {
+         "x-hidden": true
+        },
+        "maskParts": {
+         "x-hidden": true
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "detectorKind": {
+         "const": "privacy"
+        }
+       },
+       "required": [
+        "detectorKind"
+       ]
+      },
+      "then": {
+       "properties": {
+        "alarmKinds": {
+         "x-hidden": true
+        },
+        "sensitivity": {
+         "x-hidden": true
+        },
+        "neuralNet": {
+         "x-hidden": true
+        },
+        "neuralFilter": {
+         "x-hidden": true
+        },
+        "objectCalibration": {
+         "x-hidden": true
+        },
+        "levelingRods": {
+         "x-hidden": true
+        },
+        "liveness": {
+         "x-hidden": true
+        },
+        "faceAttributes": {
+         "x-hidden": true
+        },
+        "countries": {
+         "x-hidden": true
+        },
+        "vehicleAttributes": {
+         "x-hidden": true
+        },
+        "repeatFilter": {
+         "x-hidden": true
         }
        }
       }
      }
     ]
-   }
+   },
+   "events": [
+    {
+     "id": "det.triggered",
+     "label": {
+      "key": "event.det.triggered",
+      "text": "Детектор сработал",
+      "lang": "ru"
+     },
+     "ends": true,
+     "alarm": false,
+     "params": {
+      "type": "object",
+      "properties": {
+       "event": {
+        "type": "string",
+        "x-label": {
+         "key": "field.event.det.triggered.event",
+         "text": "Событие камеры",
+         "lang": "ru"
+        },
+        "description": "С профиля vms.detector/1 1.10. Код события камеры, которое поднял детектор (motion, fire, face.list…). Нет поля — детектор не назвал"
+       }
+      }
+     },
+     "right": {
+      "class": "cam",
+      "level": "FULL"
+     }
+    }
+   ],
+   "actions": [
+    {
+     "id": "defaults",
+     "label": {
+      "key": "action.det.defaults",
+      "text": "Сбросить настройки к умолчаниям",
+      "lang": "ru"
+     },
+     "execution": "instant",
+     "scope": [
+      "unit"
+     ],
+     "group": true,
+     "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "mode": {
+        "type": "string",
+        "enum": [
+         "all",
+         "visual",
+         "config"
+        ],
+        "default": "all",
+        "x-enum-labels": {
+         "all": {
+          "key": "enum.det.defaults.mode.all",
+          "text": "Всё",
+          "lang": "ru"
+         },
+         "visual": {
+          "key": "enum.det.defaults.mode.visual",
+          "text": "Только визуальные элементы",
+          "lang": "ru"
+         },
+         "config": {
+          "key": "enum.det.defaults.mode.config",
+          "text": "Только конфигурация",
+          "lang": "ru"
+         }
+        },
+        "description": "all — всё; visual — только то, что рисуют на кадре (зоны, рамки размеров, нивелирные рейки, область калибровки скорости, окно сканирования); config — остальные настройки. Нет поля — all"
+       }
+      }
+     },
+     "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "mode",
+       "properties"
+      ],
+      "properties": {
+       "mode": {
+        "type": "string",
+        "enum": [
+         "all",
+         "visual",
+         "config"
+        ]
+       },
+       "properties": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "Поля, которые записаны у детектора и вернутся к умолчанию: имя поля — null. Команда ничего не меняет: интерфейс применяет значения правкой PATCH /units/{uid}, null снимает значение (нет поля — умолчание детектора). Вид, сервер, поток, включение, метки, тревожные виды и чувствительность не сбрасываются"
+       }
+      }
+     }
+    }
+   ]
   },
   {
    "kind": "eventsrc",
@@ -11027,7 +12220,7 @@
     "text": "Камера",
     "lang": "ru"
    },
-   "version": "1.7",
+   "version": "1.8",
    "uses": [
     {
      "id": "vms.archive/1",
@@ -11107,7 +12300,8 @@
     "templateId",
     "unitOptions",
     "vendor",
-    "videoChannel"
+    "videoChannel",
+    "maskPeople"
    ],
    "status": [
     "archiveJobs",
@@ -11137,7 +12331,7 @@
     "text": "Детектор",
     "lang": "ru"
    },
-   "version": "1.9",
+   "version": "1.10",
    "uses": [
     {
      "id": "vms.camera/1",
@@ -11161,7 +12355,17 @@
     "template",
     "zone",
     "neuralNet",
-    "neuralFilter"
+    "neuralFilter",
+    "objectCalibration",
+    "levelingRods",
+    "decoder",
+    "processor",
+    "liveness",
+    "faceAttributes",
+    "countries",
+    "vehicleAttributes",
+    "repeatFilter",
+    "maskParts"
    ]
   },
   {
@@ -11340,7 +12544,7 @@
     "text": "Сервер",
     "lang": "ru"
    },
-   "version": "1.4",
+   "version": "1.5",
    "uses": [
     {
      "id": "vms.archive/1",
@@ -11380,7 +12584,8 @@
     "networkInterfaces",
     "networkInterface",
     "portRangeSize",
-    "publicIp"
+    "publicIp",
+    "computeDevices"
    ],
    "status": [
     "class",

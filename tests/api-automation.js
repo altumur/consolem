@@ -1339,6 +1339,29 @@
     assert.eq(r.triggers[0].match, { listId: l1.uid, entryId: e0 }, "правило хранит listId и entryId как есть");
   }, { needs: ["kind:camera", "kind:facelist"], layer: "profile:vms.detector/1", since: "1.5" });
 
+  // С профиля vms.camera/1 1.8 (пробел D4, поля событий): возраст, пол, температура, живость и признаки автомобиля. Сравнение — на равенство
+  test("Поля событий face.list и plate.list (camera 1.8): age, gender, temperature, liveness; vehicleMake, vehicleColor, vehicleType; правило ловит по ним", async () => {
+    const env = await makeEnv();
+    const ev = (await env.ok("GET", "/kinds/camera")).events, fl = ev.find((e) => e.id === "face.list").params.properties, pl = ev.find((e) => e.id === "plate.list").params.properties;
+    assert.eq([fl.age.type, fl.gender.enum, fl.temperature.type, fl.liveness.type, !!fl.listId, !!fl.presence], ["integer", [1, 2], "number", "boolean", true, true], "face.list: новые поля, прежние на месте");
+    assert.eq([pl.vehicleMake.type, pl.vehicleColor.type, pl.vehicleType.enum, !!pl.listId], ["string", "string", ["car", "truck", "bus", "motorcycle"], true], "plate.list: признаки автомобиля");
+    const young = await env.ok("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id, { age: 25, gender: 2 })] }));
+    const real = await env.ok("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id, { liveness: false })] }));
+    const suv = await env.ok("POST", "/rules", onEvent({ triggers: [trig("plate.list", camA.id, { vehicleColor: "black", vehicleType: "car" })] }));
+    const ids = [young, real, suv].map((r) => r.id);
+    const count = async () => Promise.all(ids.map(async (id) => (await fireList(env, id)).length));
+    const step = async (event, match, want, what) => {
+      const was = await count();
+      assert.status(await unitEvent(env, camA.id, event, match), 200, null, what);
+      assert.eq((await count()).map((n, i) => n - was[i]), want, what);
+    };
+    await step("face.list", { presence: "yes", age: 25, gender: 2, liveness: true }, [1, 0, 0], "мужчина 25 лет, живое лицо: правило по возрасту и полу");
+    await step("face.list", { presence: "yes", age: 26, gender: 2, liveness: false }, [0, 1, 0], "подмена лица: правило по живости");
+    await step("plate.list", { presence: "yes", vehicleColor: "black", vehicleType: "car", vehicleMake: "Lada" }, [0, 0, 1], "чёрный легковой: правило по признакам автомобиля");
+    await step("plate.list", { presence: "yes", vehicleColor: "white", vehicleType: "car" }, [0, 0, 0], "белый легковой: правило молчит");
+    assert.eq((await env.ok("GET", `/rules/${young.id}`)).triggers[0].match, { age: 25, gender: 2 }, "правило хранит поля как есть");
+  }, { needs: ["kind:camera"], layer: "profile:vms.camera/1", since: "1.8" });
+
   test("Списки номеров в правиле (с 0.41.0): plate.list ловит свой список номеров; список лиц в plate.list — 422", async () => {
     const env = await makeEnv();
     const ev = (await env.ok("GET", "/kinds/camera")).events.find((e) => e.id === "plate.list");

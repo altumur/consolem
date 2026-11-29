@@ -246,8 +246,19 @@
     const n = 8 + (uidNum(uid) % 20);
     return { logFiles: n, logBytes: n * 48 * 1024 * 1024, logOldestAt: ctx.iso(ctx.now() - n * 86400000) };
   };
+  // Вычислительные устройства сервера (профиль 1.5, пробел C9). Записанное в объекте старше; иначе встроенный сервер отдаёт процессор,
+  // видеокарту из status.observed.gpu, графику Intel у каждого второго сервера и нейропроцессор у каждого пятого — по uid, как версии выше
+  const computeOf = (p, observed, uid) => {
+    if (Array.isArray(p.computeDevices)) return p.computeDevices;
+    const list = [{ id: "cpu", kind: "cpu", name: "CPU" }], g = observed && observed.gpu, n = uidNum(uid);
+    if (g) list.push(Object.assign({ id: "gpu0", kind: "gpu", name: g.model || "GPU" }, g.memoryBytes ? { memoryBytes: g.memoryBytes } : {}));
+    if (n % 2 === 0) list.push({ id: "intel", kind: "intel", name: "Intel UHD Graphics" });
+    if (n % 5 === 0) list.push({ id: "npu", kind: "npu", name: "NPU" });
+    return list;
+  };
   const serverFacts = (out, ctx) => {
     const p = Object.assign({}, out.properties), link = (out.status || {}).link;
+    if (p.computeDevices === undefined) p.computeDevices = computeOf(p, (out.status || {}).observed, out.uid);
     Object.entries(SERVER_DEFAULT).forEach(([k, v]) => p[k] === undefined && (p[k] = v));
     if (p.hostname === undefined) p.hostname = `SRV-${String(out.uid).slice(1, 8)}`;
     if (p.state === undefined) p.state = link === "offline" ? "noLink" : "active";
@@ -1627,6 +1638,43 @@
     }
     return null;
   };
+  // С профиля 1.10 (пробелы C7, C9, C18, C25): поля, которые судим, только когда их задаёт запрос (смена семейства хранимые не трогает).
+  // Все отказы — 422 VALIDATION_FAILED, field /properties/<поле>, params.reason:
+  // - levelingRods: fewRods (одна или две рейки), collinear (основания всех реек на одной прямой), notCalibration (не трекер);
+  // - decoder: noDevice (gpu, npu — у сервера детектора нет такого устройства); processor: unknownDevice (params.devices — id устройств);
+  // - liveness, faceAttributes: notFace; countries, vehicleAttributes: notPlate; repeatFilter: notRepeat; maskParts: notPrivacy.
+  // Устройства — computeDevices сервера детектора; сервер не известен — устройства не судим. {code, field, params, text} или null
+  const CALIB_KINDS = ["tracker", "neural", "humanTracker", "pose"];
+  const isFaceDet = (p) => p.detectorKind === "other" && FACE_KINDS.includes(p.analyticsKind);
+  const calibOk = (p) => p.detectorKind === "other" && !p.builtin && CALIB_KINDS.includes(p.analyticsKind);
+  const B2_TEXT = {
+    fewRods: "Нужно не меньше трёх нивелирных реек", collinear: "Основания реек лежат на одной прямой", notCalibration: "Калибровка перспективы есть только у трекеров и детекторов поз",
+    noDevice: "У сервера детектора нет такого устройства для декодера", unknownDevice: "У сервера детектора нет такого устройства",
+    notFace: "Это поле есть только у детектора лиц", notPlate: "Это поле есть только у детектора номеров", notRepeat: "Фильтр повторов есть только у детекторов лиц и номеров",
+    notPrivacy: "Это поле есть только у маскирования по людям" };
+  const b2 = (name, reason, params) => ({ code: "VALIDATION_FAILED", field: `/properties/${name}`, params: Object.assign({ reason }, params || {}), text: B2_TEXT[reason] });
+  const computeServerDevices = (srv, ctx) => {
+    const su = srv && ctx.units.get(srv.id);
+    return su ? computeOf(props(su), (su.status || {}).observed, su.uid) : null;
+  };
+  const sameLine = (pts) => pts.every((q) => Math.abs((pts[1][0] - pts[0][0]) * (q[1] - pts[0][1]) - (pts[1][1] - pts[0][1]) * (q[0] - pts[0][0])) < 1e-9);
+  const detB2Err = (whole, set, srv, ctx) => {
+    const asked = (k) => set[k] != null;
+    if (asked("levelingRods") || asked("objectCalibration")) {
+      if (!calibOk(whole)) return b2(asked("levelingRods") ? "levelingRods" : "objectCalibration", "notCalibration");
+      const rods = Array.isArray(set.levelingRods) ? set.levelingRods : [];
+      if (rods.length && rods.length < 3) return b2("levelingRods", "fewRods");
+      if (rods.length >= 3 && sameLine(rods.map((r) => r.points[0]))) return b2("levelingRods", "collinear");
+    }
+    const devs = computeServerDevices(srv, ctx);
+    if (devs && asked("decoder") && (set.decoder === "gpu" || set.decoder === "npu") && !devs.some((d) => d.kind === set.decoder)) return b2("decoder", "noDevice", { decoder: set.decoder });
+    if (devs && asked("processor") && !devs.some((d) => d.id === set.processor)) return b2("processor", "unknownDevice", { devices: devs.map((d) => d.id) });
+    for (const k of ["liveness", "faceAttributes"]) if (asked(k) && !isFaceDet(whole)) return b2(k, "notFace");
+    for (const k of ["countries", "vehicleAttributes"]) if (asked(k) && whole.detectorKind !== "lpr") return b2(k, "notPlate");
+    if (asked("repeatFilter") && !isFaceDet(whole) && whole.detectorKind !== "lpr") return b2("repeatFilter", "notRepeat");
+    if (asked("maskParts") && whole.detectorKind !== "privacy") return b2("maskParts", "notPrivacy");
+    return null;
+  };
   const settingsErr = (whole, set, ctx) => {
     if (!whole) return null;
     // Списки судим, только когда запрос их задаёт: смена семейства (старый клиент шлёт detectorKind и analyticsKind: null) хранимые lists не трогает
@@ -1664,7 +1712,8 @@
     if (zoneProblem(spec.zone, ctx)) return { code: "VALIDATION_FAILED", field: "zone" };
     const ne = settingsErr(spec, spec, ctx);
     if (ne) return Object.assign({ code: "VALIDATION_FAILED" }, ne);
-    const nn = neuralErr(spec, spec, neuralServer(spec, cam, fresh, ctx), ctx);
+    const srv = neuralServer(spec, cam, fresh, ctx);
+    const nn = neuralErr(spec, spec, srv, ctx) || detB2Err(spec, spec, srv, ctx);
     if (nn) return nn;
     const fam = spec.enabled !== false ? freshClash(spec, cam, fresh, ctx) : [];
     if (fam.length) return { code: "BUSY", field: "analyticsKind", params: akParams(fam) };
@@ -1694,6 +1743,8 @@
     const p = props(u), ak = (((ctx.kinds.get(u.kind) || {}).schema || {}).properties || {}).analyticsKind || {};
     return (p.detectorKind === "other" && !p.builtin && p.analyticsKind && (ak["x-events"] || {})[p.analyticsKind]) || [];
   };
+  const DET_VISUAL = ["zone", "extraZones", "zoneTo", "objectSize", "plateWidth", "humanSize", "speedCalibArea", "scanWindow", "levelingRods"];
+  const DET_KEEP = ["detectorKind", "analyticsKind", "builtin", "template", "serverId", "stream", "enabled", "labels", "alarmKinds", "sensitivity"];
   const detector = {
     eventsOf: (u, ctx) => akEvents(u, ctx).slice(),
     detOption, zoneProblem, sensProblem, conflictWith, conflictParams, akClash, akParams, detProblem, clashProblem, createProblem: detCreateProblem,
@@ -1708,17 +1759,34 @@
     },
     beforeSet(u, patch, whole, ctx) {
       const rec = recOf(u, ctx), set = flat(patch);
-      const nn = whole ? neuralErr(whole, set, neuralServer({ serverId: "serverId" in set ? set.serverId : rec.serverId, parentId: rec.parentId }, null, null, ctx), ctx) : null;
+      const srv = whole ? neuralServer({ serverId: "serverId" in set ? set.serverId : rec.serverId, parentId: rec.parentId }, null, null, ctx) : null;
+      const nn = whole ? neuralErr(whole, set, srv, ctx) || detB2Err(whole, set, srv, ctx) : null;
       return detProblem(rec, set, ctx) || settingsProblem(whole, set, ctx) || (nn ? ctx.problem(422, nn.code, nn.text, { field: nn.field, params: nn.params }) : null) || clashProblem(rec, set, ctx, whole);
     },
     // С профиля 1.9: схема объекта (GET /units/{uid}/schema) у детектора на сервере Windows без поля file у neuralNet и neuralFilter:
     // свой файл нейросети — только у сервера Linux
+    // С профиля 1.10: processor — enum из устройств сервера детектора (computeDevices у vms.server/1 1.5)
     unitSchema(u, schema, ctx) {
-      const srv = neuralServer({ serverId: props(u).serverId, parentId: u.parentId }, null, null, ctx);
-      if (!srv || srv.os !== "windows") return schema;
+      const srv = neuralServer({ serverId: props(u).serverId, parentId: u.parentId }, null, null, ctx), devs = computeServerDevices(srv, ctx);
+      const win = !!srv && srv.os === "windows", pr = schema.properties && schema.properties.processor;
+      if (!win && !(devs && pr)) return schema;
       const out = clone(schema);
-      NEURAL_BLOCKS.forEach(([name]) => out.properties && out.properties[name] && out.properties[name].properties && delete out.properties[name].properties.file);
+      if (devs && pr) out.properties.processor.enum = devs.map((d) => d.id);
+      if (win) NEURAL_BLOCKS.forEach(([name]) => out.properties && out.properties[name] && out.properties[name].properties && delete out.properties[name].properties.file);
       return out;
+    },
+    // С профиля 1.10 (пробел C15): сброс настроек детектора к умолчаниям. Как camera defaults, команда ничего не меняет: отдаёт поля,
+    // записанные у детектора, и null — значение, к которому они вернутся (нет поля — умолчание детектора). Интерфейс применяет их
+    // правкой PATCH /units/{uid}. Режимы: visual — то, что рисуют на кадре; config — остальное; all — всё. Не сбрасываются вид, сервер, поток, включение, метки, тревожные виды, чувствительность
+    actions: {
+      defaults(u, params, ctx) {
+        const mode = params.mode || "all", keep = new Set(DET_KEEP), out = {};
+        Object.entries(props(u)).forEach(([k, v]) => {
+          if (v === undefined || keep.has(k)) return;
+          if (mode === "all" || (mode === "visual") === DET_VISUAL.includes(k)) out[k] = null;
+        });
+        return { result: { mode, properties: out } };
+      },
     },
     // Поддетекторы (с 0.12.0) уходят с детектором — как строки незнакомых видов под камерой; тоже без отката, как удаление детектора
     dependents: (u, ctx) => ({ remove: cameraRows(u, ctx), detach: [] }),

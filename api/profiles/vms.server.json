@@ -1,6 +1,6 @@
 {
  "id": "vms.server/1",
- "version": "1.4",
+ "version": "1.5",
  "label": "Сервер",
  "owner": "mockup",
  "reviewers": [
@@ -294,6 +294,45 @@
    "meaning": "«Публичный IP»: внешний адрес сервера за NAT. null или нет поля — внешнего адреса нет. Правка перезапускает сервер",
    "since": "1.4",
    "absent": "unsupported"
+  },
+  "computeDevices": {
+   "schema": {
+    "type": "array",
+    "readOnly": true,
+    "items": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "kind",
+      "name"
+     ],
+     "properties": {
+      "id": {
+       "type": "string"
+      },
+      "kind": {
+       "type": "string",
+       "enum": [
+        "cpu",
+        "gpu",
+        "intel",
+        "npu"
+       ]
+      },
+      "name": {
+       "type": "string"
+      },
+      "memoryBytes": {
+       "type": "integer",
+       "minimum": 0
+      }
+     }
+    }
+   },
+   "meaning": "«Вычислительные устройства»: [{id, kind, name, memoryBytes?}] компьютера сервера, только чтение: процессор, видеокарты, графика Intel, нейропроцессор. Из них выбирают `processor` детектора (`vms.detector/1` 1.10): у детектора на этом сервере `enum` у `processor` в схеме объекта — те же `id`. Нет поля — сервер не сообщает, консоль считает, что есть только `cpu`",
+   "since": "1.5",
+   "absent": "unsupported"
   }
  },
  "status": {
@@ -428,6 +467,10 @@
   }
  },
  "changes": [
+  {
+   "version": "1.5",
+   "what": "Пробел C9 отчёта против Axxon One: `computeDevices` — вычислительные устройства сервера (cpu, gpu0, intel, npu), только чтение; из них выбирают `processor` детектора (`vms.detector/1` 1.10). Прежние поля и типы не менялись"
+  },
   {
    "version": "1.4",
    "what": "Пробелы A22–A25 отчёта против Axxon One: версии и состояние сервера (`version`, `clientVersion`, `driversPackVersion`, `detectorPackVersion`, `hostname`, `state`, `stateText`, `os` — только чтение); уровень и размер журналов (`logLevel`, `logLevelBase`, `logFiles`, `logBytes`, `logOldestAt` — только чтение; команды вида `setLogLevel`, `clearLogs`); сеть (`networkInterfaces`, `networkInterface`, `portRangeSize`, `publicIp`); события `license.ok` и `sched.edge` с `scheduleId`; команды `neural.listModels`, `neural.checkModel`"
