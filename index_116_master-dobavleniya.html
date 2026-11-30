@@ -41081,11 +41081,11 @@ function dropOver(el,on){el.classList.toggle("over",on)}
 const CSV_STATUS_LABELS={ok:"Готово",manual:"Поправить в плане",bad:"Ошибка или пропуск"};
 function csvRowKind(r){return r.skipImport||r.errors.length?"bad":r.warns?.length?"manual":"ok"}
 function csvVisibleRows(){
-  const q=(wizd.csvFilter||"").trim().toLowerCase(),only=wizd.csvSelOnly&&csvPickedRows().length>0;
+  const q=(wizd.csvFilter||"").trim().toLowerCase(),ws=q?queryWords(q):[],only=wizd.csvSelOnly&&csvPickedRows().length>0;
   return wizd.csvRows.filter(r=>{
     if(!wizd.csvStatuses[csvRowKind(r)])return false;
     if(only&&!wizd.csvSel.has(r.id))return false;
-    return!q||deviceFilterMatch(r,q)||[r.identifier,r.short,r.rtspUrl].some(v=>String(v||"").toLowerCase().includes(q));
+    return!q||deviceFilterMatch(r,ws)||[r.identifier,r.short,r.rtspUrl].some(v=>String(v||"").toLowerCase().includes(q));
   });
 }
 // В план уходят отмеченные, в том числе скрытые поиском: кнопка считает именно их
