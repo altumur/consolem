@@ -1860,9 +1860,13 @@ fieldset.rl-tags{border:0;padding:0;min-width:0;margin-top:6px}.rl-tags>legend{d
 .plan-bulk-go .btn{white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
 .plan-bulk-go .btn[aria-expanded="true"]{background:var(--p);border-color:var(--bl)}
 .plan-bulk{flex:none;margin:8px 12px 4px;padding:10px 12px;border:1px solid var(--bl);border-radius:var(--one-radius-window);background:var(--p);display:flex;flex-direction:column;gap:8px}
+.plan-bulk{max-height:min(60vh,520px);overflow:auto}
 .plan-bulk-hd{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .plan-bulk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 10px}
 .plan-bulk-grid .dev-field{margin-top:0}
+.plan-bulk-g{display:flex;flex-direction:column;gap:4px}
+.plan-bulk-gh{font-size:12px;font-weight:600;color:var(--tx)}
+.plan-bulk .dev-field .sub{margin:2px 0 0;font-size:11px}
 .plan-bulk-note{margin:0}
 .plan-bulk-ft{display:flex;justify-content:flex-end;gap:8px}
 .plan-row-hd{display:flex;align-items:flex-start;gap:6px;padding:6px 6px 6px 8px}
@@ -42070,7 +42074,7 @@ function planRender(){
 // Логин и пароль, архив, режим записи, папку часто задают сразу многим камерам. Администратор отмечает строки плана
 // и задаёт значения один раз. Пустое поле — «не менять». Строки из сети, по адресу и из файла правятся одинаково:
 // к этому шагу все они уже строки плана. Контракт не нужен: значения уходят тем же запросом, что и правка строки
-const PB_EMPTY={user:"",pass:"",vendor:"",model:"",name:"",arch:"",record:"",sched:"",group:""};
+const PB_EMPTY={user:"",pass:"",vendor:"",model:"",name:"",arch:"",record:"",sched:"",group:"",ip:"",server:"",id:"",lat:"",lon:"",azimuth:""};
 addPlan.sel=new Set();addPlan.bulk=null;addPlan.hit=null;
 function planSelRows(){return addPlan.rows.filter(x=>addPlan.sel.has(x.pid))}
 function planSelPrune(){
@@ -42128,15 +42132,33 @@ function planBulkSet(key,value){
   if(key==="vendor")b.model="";
   if(key==="arch"&&value==="__none__"){b.record="";b.sched=""}
   if(key==="vendor"||key==="arch"){planRender();return}
-  const btn=document.getElementById("planBulkApply");if(btn)btn.disabled=!planBulkAny();
+  const btn=document.getElementById("planBulkApply");if(btn)btn.disabled=!planBulkAny()||planBulkInvalid();
 }
 function planBulkApply(){
   const b=addPlan.bulk,rows=planSelRows();
   if(!b||!rows.length||addPlan.applying)return;
   if(!planBulkAny()){toast("Указать минимум один параметр");return}
-  let skip=0,gskip=0;
+  if(planBulkInvalid())return;
+  let skip=0,gskip=0,askip=0,nosrv=0,nogeo=0;
+  const ids=b.id&&b.id!=="__auto__"?planBulkIds(rows,b.id):null;
+  // Адреса по порядку плана — только строкам «По адресу» и из файла; RTSP и GB/T адреса IP не имеют
+  let ipN=b.ip?ipv4Num(b.ip):null;
   rows.forEach(row=>{
     const r=row.r;
+    if(b.server){
+      if(row.source==="manual"&&handOf(r,"acfa"))nosrv++;
+      else if(row.serverId!==b.server)planBulkMoveServer(row,b.server);
+    }
+    if(b.id==="__auto__")planSetField(row,"identifier","");
+    else if(ids)planSetField(row,"identifier",ids.get(row));
+    if(b.ip){
+      if(!planShowsAddr(row.source))askip++;
+      else if(!planIsRtsp(r)&&!isGbtVendor(r.vendor)&&!handOf(r,"acfa")&&ipN!=null&&ipv4Str(ipN)){planSetField(row,"ip",ipv4Str(ipN));ipN++}
+    }
+    if(GEO_KEYS.some(k=>b[k])){
+      if(!planHasGeo(row))nogeo++;
+      else GEO_KEYS.forEach(k=>{if(b[k])planSetField(row,k,geoStr(b[k]))});
+    }
     if(b.vendor){planSetField(row,"vendor",b.vendor);if(b.model)planSetField(row,"model",b.model)}
     else if(b.model)planSetField(row,"model",b.model);
     if(b.user)planSetField(row,"user",b.user);
@@ -42164,34 +42186,71 @@ function planBulkApply(){
   planRender();
   addPlan.hit=null;   // вспышка — один раз: следующая перерисовка её не повторит
   setTimeout(()=>{addPlan.hit=null;document.querySelectorAll("#planPanel .plan-hit").forEach(e=>e.classList.remove("plan-hit"))},1600);
-  const notes=[skip?`${i18n("Архив недоступен серверу строки. Таких строк")}: ${skip}`:"",gskip?`${i18n("Папка находится в другом домене. Таких строк")}: ${gskip}`:""].filter(Boolean).join(". ");
+  const notes=[askip?`${i18n("Адрес найденного устройства консоль не меняет. Таких строк")}: ${askip}`:"",nosrv?`${i18n("У ACFA нет сервера. Таких строк")}: ${nosrv}`:"",nogeo?`${i18n("У ACFA и источников событий нет геопозиции. Таких строк")}: ${nogeo}`:"",skip?`${i18n("Архив недоступен серверу строки. Таких строк")}: ${skip}`:"",gskip?`${i18n("Папка находится в другом домене. Таких строк")}: ${gskip}`:""].filter(Boolean).join(". ");
   toast(`${i18n("Консоль задала значения отмеченным строкам плана")}: ${n}${notes?`. ${notes}`:""}`);
 }
 function planBulkRecOptions(v){
   return[["","— не менять —"],["none","Нет"],["always","Всегда"],["motion","По движению"],["sched","По расписанию"]].map(([k,l])=>`<option value="${k}" ${v===k?"selected":""}>${i18n(l)}</option>`).join("");
 }
+// Первый ID: число в конце растёт на 1 по порядку плана; занятые ID и ID других строк плана пропускаются, ширина нуля сохраняется
+function planBulkIdErr(v){return v&&v!=="__auto__"&&!/\d$/.test(String(v).trim())?i18n("ID должен заканчиваться цифрой, например cam_1."):""}
+function planBulkIpErr(v){return v&&ipv4Num(v)==null?i18n("Ввести IPv4-адрес, например 192.168.1.10."):""}
+function planBulkInvalid(){
+  const b=addPlan.bulk;if(!b)return false;
+  return!!planBulkIdErr(b.id)||!!planBulkIpErr(b.ip)||GEO_KEYS.some(k=>geoBad(k,b[k]));
+}
+function planBulkIds(rows,first){
+  const m=/^(.*?)(\d+)$/.exec(String(first).trim());if(!m)return null;
+  const w=m[2].length,pad=m[2].startsWith("0")&&w>1,sel=new Set(rows);
+  const used=new Set(addPlan.rows.filter(x=>!sel.has(x)&&!isAutoIdentifier(x.r.identifier)).map(x=>String(x.r.identifier).trim()));
+  const out=new Map();let n=+m[2];
+  rows.forEach(row=>{let id;do{id=m[1]+(pad?String(n).padStart(w,"0"):String(n));n++}while(used.has(id)||planIdTaken(id));used.add(id);out.set(row,id)});
+  return out;
+}
+// Поле «Первый ID» и «Первый IP-адрес»: ввод не перерисовывает панель, ошибка — после ухода из поля
+function planBulkBlur(el){
+  const k=el.dataset.pbv,e=k==="id"?planBulkIdErr(el.value):planBulkIpErr(el.value);
+  el.classList.toggle("dev-id-bad",!!e);el.setAttribute("aria-invalid",e?"true":"false");
+  const p=el.parentElement?.querySelector(".dev-err");if(p)p.textContent=e;
+}
+function planBulkIdAuto(){const b=addPlan.bulk;if(!b)return;b.id=b.id==="__auto__"?"":"__auto__";planRender()}
+function planBulkMoveServer(row,sid){
+  row.serverId=sid;
+  if(row.source==="manual"&&handOf(row.r,"eventsrc"))row.r.server=sid;
+  planFixArch(row);planTouch();
+}
 function planBulkHtml(){
-  const b=addPlan.bulk,rows=planSelRows(),n=rows.length,cams=rows.filter(planIsCam).length;
+  const b=addPlan.bulk,rows=planSelRows(),n=rows.length,cams=rows.filter(planIsCam).length,geos=rows.filter(planHasGeo).length;
   const keep=[["",i18n("— не менять —")]];
   const pairs=[...new Map(rows.map(x=>[`${x.serverId}|${x.domainId}`,[x.serverId,x.domainId]])).values()];
   const dids=[...new Set(rows.filter(planIsCam).map(x=>x.domainId))],fDid=dids.length===1?dids[0]:wizd?.domain;
   const f=(label,html,cls="")=>`<div class="dev-field ${cls}"><label>${i18n(label)}</label>${html}</div>`;
   const inp=(k,label)=>f(label,`<input class="dev-inline-input" data-pf="pb-${k}" value="${escHtml(b[k])}" placeholder="${escHtml(i18n("Не менять"))}" autocomplete="off" ${onEv("input",["planBulkSet",k,onEv.value])}>`);
+  const grp=(t,html)=>`<div class="plan-bulk-g"><div class="plan-bulk-gh">${i18n(t)}</div><div class="plan-bulk-grid">${html}</div></div>`;
   const camOnly=cams?"":`<p class="sub plan-bulk-note">${i18n("Среди отмеченных нет камер: архив, режим записи и папку задают только камерам.")}</p>`;
+  // Сервер — серверы домена отмеченных строк; строки разных доменов одним сервером не задать
+  const rdids=[...new Set(rows.map(x=>x.domainId))],oneDom=rdids.length===1;
+  const srvList=oneDom?planServerList(rdids[0]):[];
+  const srv=oneDom?f("Сервер",`<select class="dev-inline-select" data-pf="pb-server" ${onEv("change",["planBulkSet","server",onEv.value])}><option value="">${i18n("Не менять")}</option>${srvList.map(s=>`<option value="${s.id}" ${b.server===s.id?"selected":""} ${s.online===false?"disabled":""}>${escHtml(locName(s))}${s.online===false?` (${i18n("нет связи")})`:""}</option>`).join("")}</select>`)
+    :f("Сервер",`<select class="dev-inline-select" disabled><option>${i18n("Не менять")}</option></select><p class="sub">${i18n("Отмеченные строки находятся в разных доменах. Отметить строки одного домена.")}</p>`);
+  const idErr=planBulkIdErr(b.id),ipErr=planBulkIpErr(b.ip);
+  const idF=f("Первый ID",`<input class="dev-inline-input${idErr?" dev-id-bad":""}" data-pf="pb-id" data-pbv="id" value="${escHtml(b.id==="__auto__"?i18n("Авто"):b.id)}" placeholder="${escHtml(i18n("Не менять"))}" aria-invalid="${idErr?"true":"false"}" autocomplete="off" ${b.id==="__auto__"?"readonly":""} ${onEv("input",["planBulkSet","id",onEv.value])} ${onEv("blur",["planBulkBlur",onEv.el])}><p class="dev-err" aria-live="polite">${escHtml(idErr)}</p><p class="sub">${i18n("Консоль даст строкам ID по порядку: 20, 21, 22… Занятые ID консоль пропустит.")} <button type="button" class="lk lk-act" ${onEv("click",["planBulkIdAuto"])}>${i18n(b.id==="__auto__"?"Не менять":"Авто")}</button></p>`);
+  const ipF=f("Первый IP-адрес",`<input class="dev-inline-input${ipErr?" dev-id-bad":""}" data-pf="pb-ip" data-pbv="ip" value="${escHtml(b.ip)}" placeholder="${escHtml(i18n("Не менять"))}" aria-invalid="${ipErr?"true":"false"}" spellcheck="false" autocomplete="off" ${onEv("input",["planBulkSet","ip",onEv.value])} ${onEv("blur",["planBulkBlur",onEv.el])}><p class="dev-err" aria-live="polite">${escHtml(ipErr)}</p><p class="sub">${i18n("Консоль даст строкам «По адресу» адреса по порядку. Адрес найденного устройства консоль не меняет.")}</p>`);
   return`<div class="plan-bulk" id="planBulk" role="group" aria-label="${escHtml(i18n("Задать для отмеченных"))}">
     <div class="plan-bulk-hd"><b>${i18n("Задать для отмеченных")}: ${n}</b><span class="sub">${i18n("Пустое поле не меняет значение в строках.")}</span></div>
-    <div class="plan-bulk-grid">
-      ${inp("user","Имя пользователя")}
+    ${grp("Подключение",`${inp("user","Имя пользователя")}
       ${f("Пароль",devPassFieldHtml(b.pass,false,["planBulkSet","pass",onEv.value],i18n("Пароль"),"pb-pass"))}
       ${f("Производитель",comboVendorHtml(b.vendor,["planBulkSet","vendor"],{head:keep,pf:"pb-vendor",ph:i18n("Не менять")}))}
       ${f("Модель",b.vendor?comboModelHtml(b.vendor,b.model,["planBulkSet","model"],{head:keep,pf:"pb-model"}):`<select class="dev-inline-select" disabled><option>${i18n("Сначала производитель")}</option></select>`)}
-      ${f("Название",`<select class="dev-inline-select" data-pf="pb-name" ${onEv("change",["planBulkSet","name",onEv.value])}>${BULK_NAME_TEMPLATES.map(([v,l])=>`<option value="${v}" ${b.name===v?"selected":""}>${escHtml(i18n(l))}</option>`).join("")}</select>`)}
-      ${cams?`${f("Архив",comboHtml({src:"arch",value:b.arch,on:["planBulkSet","arch"],head:[...keep,["__none__",i18n("Не задано")]],ctx:{pairs},pf:"pb-arch",ph:i18n("Не менять")}))}
+      ${ipF}${srv}`)}
+    ${grp("Название и ID",`${f("Название",`<select class="dev-inline-select" data-pf="pb-name" ${onEv("change",["planBulkSet","name",onEv.value])}>${BULK_NAME_TEMPLATES.map(([v,l])=>`<option value="${v}" ${b.name===v?"selected":""}>${escHtml(i18n(l))}</option>`).join("")}</select>`)}${idF}`)}
+    ${cams?grp("Запись",`${f("Архив",comboHtml({src:"arch",value:b.arch,on:["planBulkSet","arch"],head:[...keep,["__none__",i18n("Не задано")]],ctx:{pairs},pf:"pb-arch",ph:i18n("Не менять")}))}
       ${f("Режим записи",`<select class="dev-inline-select" data-pf="pb-record" ${b.arch==="__none__"?"disabled":""} ${onEv("change",["planBulkSet","record",onEv.value])}>${planBulkRecOptions(b.record)}</select>`)}
       ${f("Расписание",recSchedules().length?`<select class="dev-inline-select" data-pf="pb-sched" ${b.arch==="__none__"?"disabled":""} ${onEv("change",["planBulkSet","sched",onEv.value])}><option value="">${i18n("Не менять")}</option>${recSchedules().map(s=>`<option value="${escHtml(s.id)}" ${b.sched===s.id?"selected":""}>${escHtml(s.name)}</option>`).join("")}</select>`:recSchedFieldHtml("",[]))}
-      ${f("Папка",comboFolderHtml(b.group,["planBulkSet","group"],{head:[...keep,["__none__",i18n("По умолчанию")]],ctx:{did:fDid},pf:"pb-group",ph:i18n("Не менять")}))}`:""}
-    </div>${camOnly}
-    <div class="plan-bulk-ft"><button type="button" class="btn s" ${onEv("click",["planBulkClose"])}>${i18n("Отмена")}</button><button type="button" class="btn s pri" id="planBulkApply" ${planBulkAny()?"":"disabled"} ${onEv("click",["planBulkApply"])}>${i18n("Задать")} ${n} ${planPlural(n,"строке|строкам|строкам")}</button></div>
+      ${f("Папка",comboFolderHtml(b.group,["planBulkSet","group"],{head:[...keep,["__none__",i18n("По умолчанию")]],ctx:{did:fDid},pf:"pb-group",ph:i18n("Не менять")}))}`):""}
+    ${geos?grp("Геопозиция",GEO_KEYS.map(k=>f(GEO_LABEL[k],geoInputHtml(k,b[k],["planBulkSet",k],{pf:`pb-${k}`}))).join("")):""}
+    ${camOnly}
+    <div class="plan-bulk-ft"><button type="button" class="btn s" ${onEv("click",["planBulkClose"])}>${i18n("Отмена")}</button><button type="button" class="btn s pri" id="planBulkApply" ${planBulkAny()&&!planBulkInvalid()?"":"disabled"} ${onEv("click",["planBulkApply"])}>${i18n("Задать")} ${n} ${planPlural(n,"строке|строкам|строкам")}</button></div>
   </div>`;
 }
 // Полоса над строками: отметить все, быстрый выбор по нехватке, «Задать для отмеченных»

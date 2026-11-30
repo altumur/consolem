@@ -1,5 +1,15 @@
 // Английский прототипа 116 (docs/TEXTS.md, «Как менять текст безопасно»): подключён после assets/i18n-en.js
 Object.assign(window.I18N_EN,{
+"Название и ID":"Name and ID",
+"Геопозиция":"Geoposition",
+"Первый ID":"First ID",
+"ID должен заканчиваться цифрой, например cam_1.":"The ID must end with a digit, for example cam_1.",
+"Консоль даст строкам ID по порядку: 20, 21, 22… Занятые ID консоль пропустит.":"The console gives the rows IDs in order: 20, 21, 22… The console skips IDs that are in use.",
+"Консоль даст строкам «По адресу» адреса по порядку. Адрес найденного устройства консоль не меняет.":"The console gives the By address rows addresses in order. The console does not change the address of a found device.",
+"Отмеченные строки находятся в разных доменах. Отметить строки одного домена.":"The selected rows are in different domains. Select rows of one domain.",
+"Адрес найденного устройства консоль не меняет. Таких строк":"The console does not change the address of a found device. Such rows",
+"У ACFA нет сервера. Таких строк":"ACFA has no server. Such rows",
+"У ACFA и источников событий нет геопозиции. Таких строк":"ACFA and event sources have no geoposition. Such rows",
 "поддержка":"support",
 "производители":"vendors",
 "IP-адреса":"IP addresses",
