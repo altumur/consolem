@@ -1649,7 +1649,9 @@ select:not([multiple]){white-space:nowrap;overflow:hidden}:root select:not([mult
 .dev-result-main>input[type="checkbox"],.dev-result-main>.dev-dot{margin-top:14px}
 .dev-result{position:relative;overflow:visible}
 .dev-card-wrap{min-width:0;overflow:hidden}
-.dev-card{display:grid;grid-template-columns:minmax(0,max-content) repeat(4,minmax(0,1fr));gap:3px 6px;align-items:start;min-width:0;width:100%}
+/* Столбец «Расписания» есть всегда, но без режима «По расписанию» он шириной 0 (и его промежуток 6 px спрятан шириной карточки):
+   выбор режима плавно сужает списки этой карточки, пустого места справа нет */
+.dev-card{display:grid;grid-template-columns:minmax(0,max-content) repeat(4,minmax(0,1fr)) minmax(0,0fr);gap:3px 6px;align-items:start;min-width:0;width:calc(100% + 6px);transition:grid-template-columns .26s cubic-bezier(.2,.7,.2,1),width .26s cubic-bezier(.2,.7,.2,1)}
 .dev-card>.dev-net-group{width:max-content;min-width:108px}
 .dev-card-1row{grid-template-rows:auto}
 .dev-card-2row{grid-template-rows:auto auto}
@@ -1664,7 +1666,8 @@ select:not([multiple]){white-space:nowrap;overflow:hidden}:root select:not([mult
 .dev-gc3r1{grid-column:3;grid-row:1}.dev-gc3r2{grid-column:3;grid-row:2}.dev-gc3r3{grid-column:3;grid-row:3}
 .dev-gc4r1{grid-column:4;grid-row:1}.dev-gc4r2{grid-column:4;grid-row:2}.dev-gc4r3{grid-column:4;grid-row:3}
 .dev-gc5r1{grid-column:5;grid-row:1}.dev-gc5r2{grid-column:5;grid-row:2}.dev-gc5r3{grid-column:5;grid-row:3}
-.dev-card.dev-card-sched{grid-template-columns:minmax(0,max-content) repeat(5,minmax(0,1fr))}
+.dev-card.dev-card-sched{grid-template-columns:minmax(0,max-content) repeat(4,minmax(0,1fr)) minmax(0,1fr);width:100%}
+.dev-card .dev-gc6r2 label{white-space:nowrap}
 .dev-gc6r2{grid-column:6;grid-row:2}
 .dev-card .dev-field .sub,.plan-edit .dev-field .sub{margin:2px 0 0;font-size:11px}
 .dev-footer-manual.dev-foot-col{flex-direction:column;align-items:flex-end;gap:4px}
@@ -1904,7 +1907,7 @@ fieldset.rl-tags{border:0;padding:0;min-width:0;margin-top:6px}.rl-tags>legend{d
   .device-wizard .dev-grid{gap:8px 12px}
   .device-wizard .plan-bulk-body{gap:8px 16px}
 }
-@media(prefers-reduced-motion:reduce){.dev-appear,.dev-filt-side.dfs-in{animation:none}.dev-filt-side{transition:none}}
+@media(prefers-reduced-motion:reduce){.dev-appear,.dev-filt-side.dfs-in{animation:none}.dev-filt-side,.dev-card{transition:none}}
 .plan-bulk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 10px}
 .plan-bulk-grid .dev-field{margin-top:0}
 .plan-bulk-g{display:flex;flex-direction:column;gap:4px}
@@ -38046,9 +38049,19 @@ function foundConnectionError(r){
 }
 function updateFoundDevice(id,key,value){
   const r=wizd.devResults.find(x=>x.id===id);if(!r)return;
+  const was=recShowsSched(r);
   r[key]=value;
-  if(key==="arch"){if(!hasLinkedArchive(value))r.record="none";foundFieldsRepaint()}
-  if(key==="record"){wizd.appear=value==="sched"?`sched:${id}`:"";foundFieldsRepaint();wizd.appear=""}
+  if(key==="arch"&&!hasLinkedArchive(value))r.record="none";
+  if(key==="arch"||key==="record"){
+    const now=recShowsSched(r);
+    wizd.appear=now&&!was?`sched:${id}`:"";wizd.schedFlip=now!==was?id:null;
+    foundFieldsRepaint();wizd.appear="";wizd.schedFlip=null;devSchedFlip();
+  }
+}
+// Столбец «Расписания» карточки: после перерисовки в прежнем состоянии — новое, с переходом ширины столбцов
+function devSchedFlip(){
+  const c=document.querySelector(".dev-card[data-sched-flip]");if(!c)return;
+  c.removeAttribute("data-sched-flip");void c.offsetWidth;c.classList.toggle("dev-card-sched");
 }
 function foundVendorField(r){
   if(r.status==="bad")return `<select class="dev-inline-select" disabled ${onEv("click",onEv.stop)}><option>не определено</option></select>`;
@@ -40359,7 +40372,7 @@ function deviceResultCard(r){
     parts.push(`<div class="dev-field dev-gc4r2">${devCardFieldHtml(r,lock,"group")}</div>`);
     parts.push(`<div class="dev-field dev-gc5r1">${devCardFieldHtml(r,lock,"arch")}</div>`);
     parts.push(`<div class="dev-field dev-gc5r2">${devCardFieldHtml(r,lock,"record")}</div>`);
-    // Место поля «Расписание» занято всегда: выбор «По расписанию» не меняет ширину столбцов, поле только проявляется
+    // Столбец «Расписания» шириной 0, пока режим не «По расписанию»: выбор режима плавно открывает столбец (devSchedFlip)
     parts.push(recShowsSched(r)?`<div class="dev-field dev-gc6r2 dev-slot${wizd.appear===`sched:${r.id}`?" dev-appear":""}"><label>${i18n("Расписание")}</label>${recSchedFieldHtml(r.recordScheduleId,["updateFoundDevice",`${r.id}`,"recordScheduleId"],{lock,stop:true,hint:false})}</div>`:`<div class="dev-field dev-gc6r2 dev-slot off" aria-hidden="true"></div>`);
     if(mode==="extended"){
       parts.push(`<div class="dev-field dev-gc2r3">${devCardFieldHtml(r,lock,"id")}</div>`);
@@ -40370,9 +40383,11 @@ function deviceResultCard(r){
       }
     }
   }
-  const rowCls=(rows===1?"dev-card-1row":rows===2?"dev-card-2row":"dev-card-3row")+(mode!=="compact"?" dev-card-sched":"");
+  // Смена режима записи: карточку рисуют в прежнем состоянии столбца, devSchedFlip меняет его плавно
+  const flip=mode!=="compact"&&wizd.schedFlip===r.id,sched=mode!=="compact"&&recShowsSched(r)!==flip;
+  const rowCls=(rows===1?"dev-card-1row":rows===2?"dev-card-2row":"dev-card-3row")+(sched?" dev-card-sched":"");
   const conflictHtml=conflict?`<div class="dev-conflict" style="grid-column:1/-1;grid-row:${rows+1}">Другое устройство уже использует этот IP-адрес и порт, но у него другой MAC-адрес.</div>`:"";
-  return `<div class="dev-card-wrap"><div class="dev-card ${rowCls}">${parts.join("")}${conflictHtml}</div></div>`;
+  return `<div class="dev-card-wrap"><div class="dev-card ${rowCls}"${flip?" data-sched-flip":""}>${parts.join("")}${conflictHtml}</div></div>`;
 }
 function deviceFocusIconSvg(){
   return lu("crosshair",16);
