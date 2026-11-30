@@ -1940,7 +1940,7 @@ fieldset.rl-tags{border:0;padding:0;min-width:0;margin-top:6px}.rl-tags>legend{d
 .dev-action-btns .plan-tag{white-space:nowrap}
 /* Раскладка карточки найденного — по ширине списка, а не экрана: колонка фильтра и узкое окно сужают список */
 .plan-left .dev-results{container:devres/inline-size}
-@container devres (max-width:900px){.plan-left .dev-card{grid-template-columns:repeat(3,minmax(120px,1fr));width:100%}.plan-left [class*="dev-gc"]{grid-column:auto!important;grid-row:auto!important}.plan-left .dev-slot.off{display:none}}
+@container devres (max-width:900px){.plan-left .dev-card{grid-template-columns:repeat(3,minmax(120px,1fr));width:100%}.plan-left [class*="dev-gc"]{grid-column:auto!important;grid-row:auto!important}.plan-left .dev-slot{order:99}}
 @media(max-width:1100px){
   .dr.device-wizard .db{overflow:auto}
   .plan-split{flex:none;flex-direction:column;min-height:auto}
@@ -11241,8 +11241,10 @@ const ESC_LAYERS=[
   {is:()=>document.getElementById("confirm")?.classList.contains("open"),off:closeConfirm},
   {is:()=>typeof schCopyLayer==="function"&&!!schCopyLayer(),off(){const e=schCopyLayer();e.copy=null;schRepaint(e.k)}},
   {is:()=>typeof schDlgIsOpen==="function"&&schDlgIsOpen(),off:()=>schDlgCancel()},
-  {is:()=>wizOpen()&&wizd?.mode==="device-add"&&(wizd.devFiltPop||wizd.csvFiltPop||wizd.modePop||wizd.devFieldsPop),
-   off(){wizd.devFiltPop=wizd.csvFiltPop=wizd.modePop=wizd.devFieldsPop=false;wizd.tplFilter="";renderDeviceWizard()}},
+  {is:()=>wizOpen()&&wizd?.mode==="device-add"&&(wizd.csvFiltPop||wizd.modePop||wizd.devFieldsPop),
+   off(){wizd.csvFiltPop=wizd.modePop=wizd.devFieldsPop=false;wizd.tplFilter="";renderDeviceWizard()}},
+  // Колонка фильтра «В сети» — после меню: Esc закрывает её плавно, как воронка
+  {is:()=>wizOpen()&&wizd?.mode==="device-add"&&wizd.devFiltPop&&!wizd.devFiltClosing,off:()=>toggleDeviceFiltPop()},
   {is:wizOpen,off(){}},   // окно создания долго заполнять: случайный Escape его не закрывает
   {is:()=>document.getElementById("jump")?.classList.contains("open"),off:closeJump},
   {is:()=>document.getElementById("tctx")?.classList.contains("open"),off:closeTreeCtx},
@@ -16180,6 +16182,7 @@ function lanWizard(n){
     const did=lanDomainOf(n);
     wizd=initDeviceWizard({node:lanIsFolder(n)?n:null,domain:domainById(did),server:null,parent:null,view:"cam"});
     wizd.lanOwner=n.id;wizd.foundDomain=null;wizd.devState="done";
+    wizd.devViewMode="standard";   // переключателя вида в таблице нет: компактный вид по высоте экрана — только в мастере
     wizd.folder=lanIsFolder(n)?n.id:(domainFolders(did)[0]?.id||flatFolders()[0]?.id||null);
   }
   wizd.devResults=lan.net;          // список пересобирается — ссылку держим свежей
@@ -37687,7 +37690,7 @@ function setDeviceViewMode(mode){
 function toggleDeviceFieldsPop(e){
   e.stopPropagation();
   wizd.devFieldsPop=!wizd.devFieldsPop;
-  if(wizd.devFieldsPop){wizd.devFiltPop=false;wizd.modePop=false;wizd.tplFilter=""}
+  if(wizd.devFieldsPop){wizd.modePop=false;wizd.tplFilter=""}
   renderDeviceWizard();
 }
 function configuredDevices(){
@@ -37797,15 +37800,17 @@ function pruneSelectionToVisible(){
 }
 function setDeviceFilter(v){wizd.devFilter=v;typeLater("wdev",late=>wizFiltPaint("devFilter",late),!String(v||"").trim())}
 function toggleDeviceFiltPop(e){
-  e.stopPropagation();
-  // Колонка фильтра выезжает и уезжает плавно; список рядом сужается вместе с ней
+  e?.stopPropagation?.();
+  // Колонка фильтра выезжает и уезжает плавно; список рядом сужается вместе с ней.
+  // Пока колонка уезжает (devFiltClosing), перерисовка рисует её уезжающей, а новый клик оставляет её открытой
   const side=document.getElementById("devFiltSide");
+  if(wizd.devFiltClosing){wizd.devFiltClosing=false;side?.classList.remove("dfs-out");return}
   if(wizd.devFiltPop&&side&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
-    if(side.classList.contains("dfs-out"))return;
-    side.classList.add("dfs-out");
-    setTimeout(()=>{wizd.devFiltPop=false;renderDeviceWizard()},260);
+    const w=wizd;w.devFiltClosing=true;side.classList.add("dfs-out");
+    setTimeout(()=>{if(wizd!==w||!w.devFiltClosing)return;w.devFiltClosing=false;w.devFiltPop=false;if(document.getElementById("devFiltSide"))renderDeviceWizard()},260);
     return;
   }
+  wizd.devFiltClosing=false;
   wizd.devFiltPop=!wizd.devFiltPop;
   if(wizd.devFiltPop){wizd.modePop=false;wizd.devFieldsPop=false;wizd.tplFilter="";wizd.appear="filt"}
   renderDeviceWizard();
@@ -37842,7 +37847,7 @@ function toggleDeviceModePop(e){
   e.stopPropagation();
   wizd.modePop=!wizd.modePop;
   if(!wizd.modePop)wizd.tplFilter="";
-  if(wizd.modePop){wizd.tplPop=false;wizd.devFiltPop=false;wizd.devFieldsPop=false}
+  if(wizd.modePop){wizd.tplPop=false;wizd.devFieldsPop=false}
   renderDeviceWizard();
 }
 function setDeviceTplFilter(v){wizd.tplFilter=v;typeLater("wtpl",late=>wizFiltPaint("devTplFilter",late),!String(v||"").trim())}
@@ -39929,7 +39934,7 @@ function recSchedFieldHtml(val,on,o={}){
 }
 function streamsSwHtml(on,toggle,o={}){
   const t=i18n("Отправлять настройки устройству");
-  return`<span class="cs-send" ${onEv("click",toggle)}><span class="sw ${on?"on":""}${o.lock?" dis":""}" role="switch" tabindex="0" aria-checked="${on}" aria-label="${escHtml(o.aria||t)}" ${onEv("keydown",["devSendKey",onEv.event,...toggle])}></span><b>${t}</b></span>`;
+  return`<span class="cs-send" ${onEv("click",toggle)}><span class="sw ${on?"on":""}${o.lock?" dis":""}" role="switch" tabindex="0"${o.key?` data-send-key="${escHtml(o.key)}"`:""} aria-checked="${on}" aria-label="${escHtml(o.aria||t)}" ${onEv("keydown",["devSendKey",onEv.event,...toggle])}></span><b>${t}</b></span>`;
 }
 function streamsHintHtml(on){return`<p class="sub dev-send-hint">${i18n(on?"Включено: консоль передаёт камере свои настройки. Если кто-то изменит настройки в веб-интерфейсе камеры, консоль заменит их своими.":"Выключено: консоль показывает настройки камеры и не меняет их.")}</p>`}
 function devSendKey(e,fn,...args){if(e.key===" "||e.key==="Enter"){e.preventDefault();window[fn](...args)}}
@@ -39947,10 +39952,14 @@ function planSetMode(pid,v){
   const row=planByPid(pid);if(!row||addPlan.applying)return;
   row.devMode=v;planTouch();planRender();
 }
-function wizSendToggle(){wizd.streamsMode=wizd.streamsMode==="console"?"device":"console";renderDeviceWizard()}
+// Перерисовка заменяет переключатель: фокус клавиатуры возвращается на новый
+function devSendFocused(){return!!document.activeElement?.closest?.(".cs-send")}
+function devSendRefocus(key,was){if(was)document.querySelector(`[data-send-key="${CSS.escape(key)}"]`)?.focus()}
+function wizSendToggle(){const f=devSendFocused();wizd.streamsMode=wizd.streamsMode==="console"?"device":"console";renderDeviceWizard();devSendRefocus("wiz",f)}
 function planSendToggle(pid){
   const row=planByPid(pid);if(!row||addPlan.applying)return;
-  planSetField(row,"streamsMode",row.r.streamsMode==="console"?"device":"console");planRender();
+  const f=devSendFocused();
+  planSetField(row,"streamsMode",row.r.streamsMode==="console"?"device":"console");planRender();devSendRefocus(`p${pid}`,f);
 }
 function planHasStreams(row){return!planIsRtsp(row.r)&&!handOf(row.r,"acfa")&&(row.source!=="csv"||planIsCam(row))}
 function devSelectedCount(){return selectableDeviceResults().filter(r=>wizd.devSelected.has(r.id)).length}
@@ -40450,7 +40459,7 @@ function deviceSearchHtml(){
     ${statusHtml}
   </div>
   </div>
-  <div class="dev-list-area">${wizd.devFiltPop?`<aside class="dev-filt-side${wizd.appear==="filt"?" dfs-in":""}" id="devFiltSide" aria-label="${escHtml(i18n("Фильтр списка"))}">${devFilterBlockHtml()}</aside>`:""}<div class="dev-results-scroll"><div class="dev-results">${resultsHtml}</div></div></div>`;
+  <div class="dev-list-area">${wizd.devFiltPop?`<aside class="dev-filt-side${wizd.appear==="filt"?" dfs-in":""}${wizd.devFiltClosing?" dfs-out":""}" id="devFiltSide" aria-label="${escHtml(i18n("Фильтр списка"))}">${devFilterBlockHtml()}</aside>`:""}<div class="dev-results-scroll"><div class="dev-results">${resultsHtml}</div></div></div>`;
 }
 function manualModels(vendor){return Object.hasOwn(DEVICE_MODELS,vendor||"")?DEVICE_MODELS[vendor]:[]}
 // Камеру с производителем RTSP подключают по адресу потока: вместо IP и порта — одно поле RTSP
@@ -40651,8 +40660,15 @@ function updateManual(key,value){
   }
 }
 function changeManualType(type){
-  wizd.manual.type=type;wizd.manualAddedId=null;wizd.manualShow=new Set();wizd.manualStrict=false;renderDeviceWizard();
+  const m=wizd.manual,pos=posDrivers();
+  m.type=type;wizd.manualAddedId=null;wizd.manualShow=new Set();wizd.manualStrict=false;
+  // Источник событий: производитель — драйвер кассы из вида eventsrc; у другого типа драйвер кассы не остаётся
+  const v=handOf(m,"eventsrc")?(pos.includes(m.vendor)?"":pos[0]||""):(pos.includes(m.vendor)?Object.keys(DEVICE_MODELS)[0]||"":"");
+  if(v){m.vendor=v;m.model=manualModels(v)[0]||"";m.channels=1}
+  renderDeviceWizard();
 }
+// Список драйверов кассы — 4 пункта, обычный список без поиска
+function posVendorSelectHtml(v){return`<select aria-label="${escHtml(i18n("Производитель"))}" ${onEv("change",["changeManualVendor",onEv.value])}>${posDrivers().map(d=>`<option value="${escHtml(d)}" ${d===v?"selected":""}>${escHtml(d)}</option>`).join("")}</select>`}
 function changeManualVendor(vendor){
   vendor=vendorNorm(vendor);
   const m=wizd.manual,was=isGbtVendor(m.vendor);
@@ -40877,7 +40893,7 @@ function deviceManualHtml(){
         ${canAdd("eventsrc")?`<option value="eventsrc" ${handOf(m,"eventsrc")?"selected":""}>Источник событий</option>`:""}
         ${canAdd("acfa")?`<option value="acfa" ${handOf(m,"acfa")?"selected":""}>Устройство ACFA</option>`:""}
       </select></div>
-      <div><label>Производитель</label>${comboVendorHtml(m.vendor,["changeManualVendor"],{inline:false})}</div>
+      <div><label>Производитель</label>${handOf(m,"eventsrc")&&posDrivers().length?posVendorSelectHtml(m.vendor):comboVendorHtml(m.vendor,["changeManualVendor"],{inline:false})}</div>
       <div class="dev-span2"><label>Модель</label><div class="inline-field">${comboModelHtml(m.vendor,m.model,["updateManual","model"],{inline:false,ph:rtsp?i18n("Необязательно"):""})}${rtsp||gbt||handOf(m,"acfa")?"":`<button type="button" class="btn s" data-tip="Определить модель по данным подключения" ${onEv("click",["detectManualModel"])}>${ic("search")} Определить</button>`}</div></div>
       ${rtsp?`<div><label>${i18n("Каналы")}</label><input type="number" min="1" max="${RTSP_CH_MAX}" value="${chN}" data-tip="${i18n("Ввести число каналов регистратора. Один канал — одна камера.")}" ${onEv("change",["changeManualChannels",onEv.value])}></div>
       <div class="full"><label>${chN>1?i18n("Шаблон адреса RTSP"):"RTSP"}</label><input id="devManIp" value="${escHtml(m.rtsp||"")}" placeholder="${chN>1?"rtsp://адрес:554/ch{канал}":"rtsp://адрес:554/поток"}" ${onEv("input",["updateManual","rtsp",onEv.value])}>${chN>1?`<p class="rtsp-ch-hint">${i18n("Вместо {канал} консоль подставит номер канала: 1, 2, 3…")}</p>`:cvSrvOk("rtspUrl")?`<p class="rtsp-ch-hint" id="devRtspUrls" aria-live="polite">${rtspUrlsHintHtml(m.rtsp)}</p>`:""}</div>
@@ -41185,7 +41201,7 @@ function devFootHtml(){
   const search=wizd.deviceTab==="search",m=wizd.manual;
   if(!search&&wizd.manualAddedId)return`<div class="plan-left-ft dev-footer-manual"><div class="dev-action-btns dev-action-btns-inline">${devAddedActionsHtml(wizd.manualAddedId)}</div></div>`;
   const hasSw=search||!(manualIsRtsp(m)||handOf(m,"acfa")),on=wizd.streamsMode==="console";
-  return`<div class="plan-left-ft dev-footer-manual dev-foot-col"><div class="dev-foot-row">${search?deviceFoundProfileHtml():deviceAddParamsHtml()}${hasSw?streamsSwHtml(on,["wizSendToggle"]):""}${search?devFoundToPlanBtnHtml():manualToPlanBtnHtml("manualToPlan")}</div>${hasSw?streamsHintHtml(on):""}</div>`;
+  return`<div class="plan-left-ft dev-footer-manual dev-foot-col"><div class="dev-foot-row">${search?deviceFoundProfileHtml():deviceAddParamsHtml()}${hasSw?streamsSwHtml(on,["wizSendToggle"],{key:"wiz"}):""}${search?devFoundToPlanBtnHtml():manualToPlanBtnHtml("manualToPlan")}</div>${hasSw?streamsHintHtml(on):""}</div>`;
 }
 // Список прокручивается сам, а строка управления над ним остаётся на месте; форма и пустая вкладка файла прокручиваются целиком
 function devWrapCls(){return wizd.deviceTab==="search"||(wizd.deviceTab==="csv"&&wizd.csvRows.length)?"":" dev-wrap-scroll"}
@@ -41954,12 +41970,12 @@ function planApply(retry){
   const warned=rows.filter(x=>planRowIssues(x).some(i=>!i.err));
   if(!warned.length&&!bad.length){go();return}
   const per=new Map();rows.forEach(x=>{const k=planRowServer(x)||"";per.set(k,(per.get(k)||0)+1)});
-  const where=[...per].map(([sid,k])=>`${sid?locName(find(sid)?.n||{name:"—"}):i18n("сервер выберет система")}: ${k}`).join(", ");
+  const where=[...per].map(([sid,k])=>`${sid?locName(find(sid)?.n||{name:"—"}):i18n("сервер выберет система")} — ${k}`).join(", ");
   const off=rows.filter(x=>missingDeviceCredentials(x.r)).length,noArch=rows.filter(x=>planIsCam(x)&&!x.r.arch).length;
   // Строки с ошибками остаются в плане: окно называет, сколько их и по какой причине
-  const why=new Map();bad.forEach(x=>planRowIssues(x).filter(i=>i.err).slice(0,1).forEach(i=>why.set(i.text,(why.get(i.text)||0)+1)));
-  const skip=bad.length?` ${escHtml(i18n("Консоль пропустит строки с ошибками"))}: ${bad.length}. ${escHtml(i18n("Они останутся в плане."))}${[...why].map(([t,k])=>`<br>${escHtml(t)}: ${k}`).join("")}`:"";
-  const msg=escHtml(`${i18n("Будет добавлено")}: ${rows.length} ${planPlural(rows.length,"устройство|устройства|устройств")} — ${where}.`
+  const why=new Map();bad.forEach(x=>planRowIssues(x).filter(i=>i.err).slice(0,1).forEach(i=>{const t=i.text.replace(/\s*«[^»]*»/g,"");why.set(t,(why.get(t)||0)+1)}));   // «ID «cam_1» уже используется» → вид ошибки без ID
+  const skip=bad.length?` ${escHtml(i18n("Консоль пропустит строки с ошибками"))}: ${bad.length}. ${escHtml(i18n("Они останутся в плане."))}${[...why].map(([t,k])=>`<br>• ${escHtml(t)} — ${k}`).join("")}`:"";
+  const msg=escHtml(`${i18n("Консоль добавит")} ${rows.length} ${planPlural(rows.length,"устройство|устройства|устройств")}: ${where}.`
     +(off?` ${i18n("Нет логина или пароля. Консоль добавит устройства выключенными")}: ${off}.`:"")+(noArch?` ${i18n("Без архива, запись не будет работать")}: ${noArch}.`:""))+skip;
   askConfirm("Применить план",msg,"",`${i18n("Добавить")} ${rows.length}`,go,{html:true});
 }
@@ -42066,7 +42082,7 @@ function planRowHtml(row){
       <div class="plan-two">${inp("user","Имя пользователя",r.user,i18n("Авто"))}
       <div class="dev-field"><label>${i18n("Пароль")}</label>${devPassFieldHtml(r.pass||"",lock,`planEdit('${row.pid}','pass',this.value)`,`${i18n("Пароль")} · ${who}`,"pass")}</div></div>
       ${planHasProfile(row)?`<div class="dev-field"><label>${i18n("Профиль при добавлении")}</label><select class="dev-inline-select" data-pf="devMode" aria-label="${al("Профиль при добавлении")}" ${dis} ${onEv("change",["planSetMode",row.pid,onEv.value])}>${deviceAddModes().filter(m=>m.id!=="template"||row.devMode==="template").map(m=>`<option value="${m.id}" ${m.id===(row.devMode||"current")?"selected":""}>${escHtml(i18n(m.label))}</option>`).join("")}</select></div>`:""}
-      ${planHasStreams(row)?`<div class="plan-send">${streamsSwHtml(r.streamsMode==="console",["planSendToggle",row.pid],{lock,aria:al("Отправлять настройки устройству")})}${streamsHintHtml(r.streamsMode==="console")}</div>`:""}
+      ${planHasStreams(row)?`<div class="plan-send">${streamsSwHtml(r.streamsMode==="console",["planSendToggle",row.pid],{key:`p${row.pid}`,lock,aria:al("Отправлять настройки устройству")})}${streamsHintHtml(r.streamsMode==="console")}</div>`:""}
       ${planIsCam(row)?`<div class="dev-field"><label>${i18n("Архив")}</label>${comboArchHtml(r.arch,["planEdit",row.pid,"arch"],{ctx:{sid:row.serverId,did:row.domainId},lock,pf:"arch",aria:al("Архив")})}</div>
       ${r.arch?`<div class="dev-field"><label>${i18n("Режим записи")}</label><select class="dev-inline-select" data-pf="record" aria-label="${al("Режим записи")}" ${dis} ${onEv("change",["planEdit",row.pid,"record",onEv.value])}>${foundRecordOptions(r)}</select></div>
       ${recShowsSched(r)?`<div class="dev-field"><label>${i18n("Расписание")}</label>${recSchedFieldHtml(r.recordScheduleId,["planEdit",row.pid,"recordScheduleId"],{lock,pf:"recordScheduleId",aria:al("Расписание")})}</div>`:""}`:""}
@@ -42167,7 +42183,7 @@ function planPickBy(k){
 // а не при каждой перерисовке плана
 function planBulkMotion(){return!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches}
 function planBulkAnim(el,open){
-  const h=el.scrollHeight,cs=getComputedStyle(el),full={height:h+"px",opacity:1,marginTop:cs.marginTop,marginBottom:cs.marginBottom,paddingTop:cs.paddingTop,paddingBottom:cs.paddingBottom},zero={height:"0px",opacity:0,marginTop:"0px",marginBottom:"0px",paddingTop:"0px",paddingBottom:"0px"};
+  const h=el.scrollHeight,cs=getComputedStyle(el),full={height:h+"px",minHeight:cs.minHeight,opacity:1,marginTop:cs.marginTop,marginBottom:cs.marginBottom,paddingTop:cs.paddingTop,paddingBottom:cs.paddingBottom},zero={height:"0px",minHeight:"0px",opacity:0,marginTop:"0px",marginBottom:"0px",paddingTop:"0px",paddingBottom:"0px"};
   el.style.overflow="hidden";
   const a=el.animate(open?[zero,full]:[full,zero],{duration:open?220:180,easing:open?"cubic-bezier(.2,.7,.3,1)":"ease-in",fill:open?"none":"forwards"});
   a.onfinish=()=>{if(open)el.style.overflow=""};
@@ -42203,8 +42219,15 @@ function planBulkSet(key,value){
   if(key==="vendor"||key==="arch"){planRender();return}
   const btn=document.getElementById("planBulkApply");if(btn)btn.disabled=!planBulkAny()||planBulkInvalid();
 }
+// Строки плана видны по серверам, внутри сервера — по порядку плана; «Первый ID» и «Первый IP-адрес» нумеруют так же.
+// Перенос на один сервер (b.server) оставляет порядок плана
+function planBulkOrder(rows,toServer){
+  if(toServer)return rows;
+  const grp=[];addPlan.rows.forEach(x=>{const k=planRowServer(x)||"";if(!grp.includes(k))grp.push(k)});
+  return rows.slice().sort((a,c)=>grp.indexOf(planRowServer(a)||"")-grp.indexOf(planRowServer(c)||""));
+}
 function planBulkApply(){
-  const b=addPlan.bulk,rows=planSelRows();
+  const b=addPlan.bulk,rows=planBulkOrder(planSelRows(),b?.server);
   if(!b||!rows.length||addPlan.applying)return;
   if(!planBulkAny()){toast("Указать минимум один параметр");return}
   if(planBulkInvalid())return;

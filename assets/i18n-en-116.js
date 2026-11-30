@@ -42,5 +42,6 @@ Object.assign(window.I18N_EN,{
 "Азимут: ввести число от 0 до 360":"Azimuth: enter a number from 0 to 360",
 "Консоль пропустит строки с ошибками":"The console will skip rows with errors",
 "Они останутся в плане.":"They stay in the plan.",
-"В плане нет новых устройств. Исправить ошибки в строках.":"The plan has no new devices. Fix the errors in the rows."
+"В плане нет новых устройств. Исправить ошибки в строках.":"The plan has no new devices. Fix the errors in the rows.",
+"Консоль добавит":"The console will add"
 });
