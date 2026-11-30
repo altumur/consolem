@@ -7128,6 +7128,109 @@
        }
       },
       "description": "Профиль vms.ptz/1 1.4 (пункт A10, запрос tag-track-pro, пп. 1–2): настройки слежения Tag&Track Pro PTZ-камеры. Нет поля — слежения нет. Сервер проверяет обзорные камеры при записи: каждая — существующая камера с профилем vms.camera/1, не PTZ и не сама эта камера (field /properties/tagTrack/overviews/<i>/uid), точки не лежат на одной линии (field /properties/tagTrack/overviews/<i>/points). Положение PTZ и поворот в точку обзорного кадра ждут API видео"
+     },
+     "ffmpegOptions": {
+      "type": "string",
+      "x-hidden": true
+     },
+     "captureFormat": {
+      "type": "string",
+      "enum": [
+       "MJPEG",
+       "YUV422",
+       "H.264",
+       "MPEG4"
+      ],
+      "x-hidden": true,
+      "x-enum-labels": {
+       "MJPEG": {
+        "key": "enum.camera.model.mjpeg",
+        "text": "MJPEG",
+        "lang": "ru"
+       },
+       "YUV422": {
+        "key": "enum.camera.model.yuv422",
+        "text": "YUV422",
+        "lang": "ru"
+       },
+       "H.264": {
+        "key": "enum.camera.model.h264",
+        "text": "H.264",
+        "lang": "ru"
+       },
+       "MPEG4": {
+        "key": "enum.camera.model.mpeg4",
+        "text": "MPEG4",
+        "lang": "ru"
+       }
+      },
+      "default": "MJPEG"
+     },
+     "sdpPath": {
+      "type": "string",
+      "x-hidden": true
+     },
+     "videoFolder": {
+      "type": "string",
+      "x-hidden": true
+     },
+     "playOnce": {
+      "type": "boolean",
+      "default": false,
+      "x-hidden": true
+     },
+     "channels": {
+      "type": "integer",
+      "x-hidden": true,
+      "x-transient": true
+     },
+     "liveFromLocalServer": {
+      "type": "boolean",
+      "x-hidden": true
+     },
+     "maxPlaybackSpeed": {
+      "type": "integer",
+      "enum": [
+       1,
+       2,
+       4,
+       8,
+       16,
+       32
+      ],
+      "x-hidden": true,
+      "x-enum-labels": {
+       "1": {
+        "key": "enum.camera.model.speed1",
+        "text": "1×",
+        "lang": "ru"
+       },
+       "2": {
+        "key": "enum.camera.model.speed2",
+        "text": "2×",
+        "lang": "ru"
+       },
+       "4": {
+        "key": "enum.camera.model.speed4",
+        "text": "4×",
+        "lang": "ru"
+       },
+       "8": {
+        "key": "enum.camera.model.speed8",
+        "text": "8×",
+        "lang": "ru"
+       },
+       "16": {
+        "key": "enum.camera.model.speed16",
+        "text": "16×",
+        "lang": "ru"
+       },
+       "32": {
+        "key": "enum.camera.model.speed32",
+        "text": "32×",
+        "lang": "ru"
+       }
+      }
      }
     },
     "allOf": [
@@ -7150,7 +7253,8 @@
           "P3245-LV",
           "M3067-P",
           "A1001",
-          "Q1656"
+          "Q1656",
+          "General Device"
          ]
         }
        }
@@ -7173,7 +7277,9 @@
          "examples": [
           "NBN-73023",
           "FLEXIDOME IP 3000i",
-          "AUTODOME IP 5000i"
+          "AUTODOME IP 5000i",
+          "generic",
+          "General Device"
          ]
         }
        }
@@ -7398,6 +7504,54 @@
           "TestDevice",
           "generic"
          ]
+        },
+        "videoFolder": {
+         "x-label": {
+          "key": "field.camera.model.videoFolder",
+          "text": "Папка с видео",
+          "lang": "ru"
+         },
+         "x-ui-tab": {
+          "key": "tab.camera.gen",
+          "text": "Подключение",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.model.virtual",
+          "text": "Виртуальная камера",
+          "lang": "ru"
+         },
+         "x-ui-order": 50,
+         "x-hidden": false,
+         "examples": [
+          "/opt/video/test"
+         ],
+         "description": "Ввести путь к папке на сервере. Камера показывает видеофайлы из этой папки."
+        },
+        "playOnce": {
+         "x-label": {
+          "key": "field.camera.model.playOnce",
+          "text": "Проиграть файл один раз",
+          "lang": "ru"
+         },
+         "x-ui-tab": {
+          "key": "tab.camera.gen",
+          "text": "Подключение",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.model.virtual",
+          "text": "Виртуальная камера",
+          "lang": "ru"
+         },
+         "x-ui-order": 51,
+         "x-hidden": false,
+         "default": false,
+         "description": "Проиграть видео из папки один раз или повторять его.",
+         "x-enum-descriptions": {
+          "true": "Включено: камера проиграет видео один раз и остановится.",
+          "false": "Выключено: камера проигрывает видео снова и снова."
+         }
         }
        }
       }
@@ -9089,6 +9243,796 @@
            },
            "camMotionDelay": {
             "readOnly": true
+           }
+          }
+         }
+        }
+       ]
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "model": {
+         "enum": [
+          "generic",
+          "General Device"
+         ]
+        }
+       },
+       "required": [
+        "model"
+       ]
+      },
+      "then": {
+       "properties": {
+        "model": {
+         "description": "Общий драйвер. Сервер добавит устройство, только если оно отвечает."
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "const": "Axis"
+        },
+        "model": {
+         "const": "General Device"
+        }
+       },
+       "required": [
+        "vendor",
+        "model"
+       ]
+      },
+      "then": {
+       "properties": {
+        "model": {
+         "description": "Общий драйвер. Сервер добавит устройство, только если оно отвечает. Если у устройства Axis не заводской логин или пароль, поиск находит его как общее устройство с одним каналом. Ввести логин и пароль устройства и выбрать модель."
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "const": "FFMPEG"
+        }
+       },
+       "required": [
+        "vendor"
+       ]
+      },
+      "then": {
+       "properties": {
+        "model": {
+         "examples": [
+          "1 channel device",
+          "Dshow device (USB camera)",
+          "Desktop capturer",
+          "Window capturer"
+         ]
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "const": "FFMPEG"
+        },
+        "model": {
+         "const": "1 channel device"
+        }
+       },
+       "required": [
+        "vendor",
+        "model"
+       ]
+      },
+      "then": {
+       "properties": {
+        "ip": {
+         "x-label": {
+          "key": "field.camera.model.ip",
+          "text": "Адрес источника",
+          "lang": "ru"
+         },
+         "examples": [
+          "rtmp://192.168.1.50:1935/live/cam1",
+          "rtsp://192.168.1.50:554/stream1"
+         ],
+         "description": "Ввести адрес потока rtsp:// или rtmp://. Логин и пароль можно ввести в адрес. Порт по умолчанию 554 для RTSP и 1935 для RTMP."
+        },
+        "port": {
+         "default": 554
+        },
+        "ffmpegOptions": {
+         "x-label": {
+          "key": "field.camera.model.ffmpegOptions",
+          "text": "Дополнительные параметры",
+          "lang": "ru"
+         },
+         "x-ui-tab": {
+          "key": "tab.camera.gen",
+          "text": "Подключение",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.model.ffmpeg",
+          "text": "FFmpeg",
+          "lang": "ru"
+         },
+         "x-ui-order": 50,
+         "x-hidden": false,
+         "description": "Строка параметров для FFmpeg, например -pixel_format yuv420p -video_size 1280x960."
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "const": "FFMPEG"
+        },
+        "model": {
+         "const": "Dshow device (USB camera)"
+        }
+       },
+       "required": [
+        "vendor",
+        "model"
+       ]
+      },
+      "then": {
+       "properties": {
+        "ip": {
+         "x-label": {
+          "key": "field.camera.model.ip",
+          "text": "Адрес USB-камеры",
+          "lang": "ru"
+         },
+         "examples": [
+          "dshow://Integrated Camera"
+         ],
+         "description": "Ввести dshow:// и имя камеры в Windows. Если у двух камер одно имя, для второй ввести dshow1://имя."
+        },
+        "port": {
+         "x-hidden": true
+        },
+        "login": {
+         "x-hidden": true
+        },
+        "password": {
+         "x-hidden": true
+        },
+        "ffmpegOptions": {
+         "x-label": {
+          "key": "field.camera.model.ffmpegOptions",
+          "text": "Дополнительные параметры",
+          "lang": "ru"
+         },
+         "x-ui-tab": {
+          "key": "tab.camera.gen",
+          "text": "Подключение",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.model.ffmpeg",
+          "text": "FFmpeg",
+          "lang": "ru"
+         },
+         "x-ui-order": 50,
+         "x-hidden": false,
+         "description": "Строка параметров для FFmpeg, например -pixel_format yuv420p -video_size 1280x960."
+        },
+        "captureFormat": {
+         "x-label": {
+          "key": "field.camera.model.captureFormat",
+          "text": "Формат видео",
+          "lang": "ru"
+         },
+         "x-ui-tab": {
+          "key": "tab.camera.vid",
+          "text": "Видео",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.model.ffmpeg",
+          "text": "FFmpeg",
+          "lang": "ru"
+         },
+         "x-ui-order": 51,
+         "x-hidden": false,
+         "enum": [
+          "MJPEG",
+          "YUV422"
+         ],
+         "x-enum-labels": {
+          "MJPEG": {
+           "key": "enum.camera.model.mjpeg",
+           "text": "MJPEG",
+           "lang": "ru"
+          },
+          "YUV422": {
+           "key": "enum.camera.model.yuv422",
+           "text": "YUV422",
+           "lang": "ru"
+          }
+         },
+         "default": "MJPEG",
+         "description": "MJPEG подходит для просмотра и записи. Для детекторов выбрать YUV422."
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "const": "FFMPEG"
+        },
+        "model": {
+         "const": "Desktop capturer"
+        }
+       },
+       "required": [
+        "vendor",
+        "model"
+       ]
+      },
+      "then": {
+       "properties": {
+        "ip": {
+         "x-label": {
+          "key": "field.camera.model.ip",
+          "text": "Адрес источника",
+          "lang": "ru"
+         },
+         "examples": [
+          "gdigrab://desktop"
+         ],
+         "description": "Ввести gdigrab://desktop. Сервер передаст изображение своего экрана."
+        },
+        "port": {
+         "x-hidden": true
+        },
+        "login": {
+         "x-hidden": true
+        },
+        "password": {
+         "x-hidden": true
+        },
+        "ffmpegOptions": {
+         "x-label": {
+          "key": "field.camera.model.ffmpegOptions",
+          "text": "Дополнительные параметры",
+          "lang": "ru"
+         },
+         "x-ui-tab": {
+          "key": "tab.camera.gen",
+          "text": "Подключение",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.model.ffmpeg",
+          "text": "FFmpeg",
+          "lang": "ru"
+         },
+         "x-ui-order": 50,
+         "x-hidden": false,
+         "description": "Строка параметров для FFmpeg, например -pixel_format yuv420p -video_size 1280x960."
+        },
+        "captureFormat": {
+         "x-label": {
+          "key": "field.camera.model.captureFormat",
+          "text": "Формат видео",
+          "lang": "ru"
+         },
+         "x-ui-tab": {
+          "key": "tab.camera.vid",
+          "text": "Видео",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.model.ffmpeg",
+          "text": "FFmpeg",
+          "lang": "ru"
+         },
+         "x-ui-order": 51,
+         "x-hidden": false,
+         "enum": [
+          "MJPEG",
+          "YUV422",
+          "H.264"
+         ],
+         "x-enum-labels": {
+          "MJPEG": {
+           "key": "enum.camera.model.mjpeg",
+           "text": "MJPEG",
+           "lang": "ru"
+          },
+          "YUV422": {
+           "key": "enum.camera.model.yuv422",
+           "text": "YUV422",
+           "lang": "ru"
+          },
+          "H.264": {
+           "key": "enum.camera.model.h264",
+           "text": "H.264",
+           "lang": "ru"
+          }
+         },
+         "default": "MJPEG",
+         "description": "MJPEG подходит для просмотра и записи. Для детекторов выбрать YUV422."
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "const": "FFMPEG"
+        },
+        "model": {
+         "const": "Window capturer"
+        }
+       },
+       "required": [
+        "vendor",
+        "model"
+       ]
+      },
+      "then": {
+       "properties": {
+        "ip": {
+         "x-label": {
+          "key": "field.camera.model.ip",
+          "text": "Адрес источника",
+          "lang": "ru"
+         },
+         "examples": [
+          "gdigrab://\"Блокнот\""
+         ],
+         "description": "Ввести gdigrab:// и заголовок окна в кавычках, например gdigrab://\"Блокнот\". Звука у окна нет."
+        },
+        "port": {
+         "x-hidden": true
+        },
+        "login": {
+         "x-hidden": true
+        },
+        "password": {
+         "x-hidden": true
+        },
+        "ffmpegOptions": {
+         "x-label": {
+          "key": "field.camera.model.ffmpegOptions",
+          "text": "Дополнительные параметры",
+          "lang": "ru"
+         },
+         "x-ui-tab": {
+          "key": "tab.camera.gen",
+          "text": "Подключение",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.model.ffmpeg",
+          "text": "FFmpeg",
+          "lang": "ru"
+         },
+         "x-ui-order": 50,
+         "x-hidden": false,
+         "description": "Строка параметров для FFmpeg, например -pixel_format yuv420p -video_size 1280x960."
+        },
+        "captureFormat": {
+         "x-label": {
+          "key": "field.camera.model.captureFormat",
+          "text": "Формат видео",
+          "lang": "ru"
+         },
+         "x-ui-tab": {
+          "key": "tab.camera.vid",
+          "text": "Видео",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.model.ffmpeg",
+          "text": "FFmpeg",
+          "lang": "ru"
+         },
+         "x-ui-order": 51,
+         "x-hidden": false,
+         "enum": [
+          "MJPEG",
+          "YUV422",
+          "H.264",
+          "MPEG4"
+         ],
+         "x-enum-labels": {
+          "MJPEG": {
+           "key": "enum.camera.model.mjpeg",
+           "text": "MJPEG",
+           "lang": "ru"
+          },
+          "YUV422": {
+           "key": "enum.camera.model.yuv422",
+           "text": "YUV422",
+           "lang": "ru"
+          },
+          "H.264": {
+           "key": "enum.camera.model.h264",
+           "text": "H.264",
+           "lang": "ru"
+          },
+          "MPEG4": {
+           "key": "enum.camera.model.mpeg4",
+           "text": "MPEG4",
+           "lang": "ru"
+          }
+         },
+         "default": "MJPEG",
+         "description": "MJPEG подходит для просмотра и записи. Для детекторов выбрать YUV422."
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "const": "RTP stream device"
+        }
+       },
+       "required": [
+        "vendor"
+       ]
+      },
+      "then": {
+       "properties": {
+        "model": {
+         "examples": [
+          "RTP stream"
+         ]
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "const": "RTP stream device"
+        },
+        "model": {
+         "const": "RTP stream"
+        }
+       },
+       "required": [
+        "vendor",
+        "model"
+       ]
+      },
+      "then": {
+       "properties": {
+        "ip": {
+         "x-label": {
+          "key": "field.camera.model.ip",
+          "text": "Адрес потока",
+          "lang": "ru"
+         },
+         "examples": [
+          "rtp://239.0.0.1:5000/192.168.1.20"
+         ],
+         "description": "Ввести адрес в формате rtp://группа:порт/IP-адрес. Несколько адресов разделить знаком «;». На сервере Linux поставить «/» в конце адреса."
+        },
+        "port": {
+         "x-hidden": true
+        },
+        "login": {
+         "x-hidden": true
+        },
+        "password": {
+         "x-hidden": true
+        },
+        "sdpPath": {
+         "x-label": {
+          "key": "field.camera.model.sdpPath",
+          "text": "Путь к SDP-файлу",
+          "lang": "ru"
+         },
+         "x-ui-tab": {
+          "key": "tab.camera.gen",
+          "text": "Подключение",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.model.rtp",
+          "text": "Источник RTP",
+          "lang": "ru"
+         },
+         "x-ui-order": 50,
+         "x-hidden": false,
+         "examples": [
+          "/opt/sdp/camera1.sdp"
+         ],
+         "description": "Полный путь к файлу .sdp на сервере. Пользователь ngp должен иметь право читать файл."
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "const": "Virtual"
+        },
+        "model": {
+         "const": "Virtual IP server"
+        }
+       },
+       "required": [
+        "vendor",
+        "model"
+       ]
+      },
+      "then": {
+       "properties": {
+        "channels": {
+         "x-label": {
+          "key": "field.camera.model.channels",
+          "text": "Каналы",
+          "lang": "ru"
+         },
+         "x-ui-tab": {
+          "key": "tab.camera.gen",
+          "text": "Подключение",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.model.channels",
+          "text": "Каналы",
+          "lang": "ru"
+         },
+         "x-ui-order": 60,
+         "x-hidden": false,
+         "minimum": 1,
+         "maximum": 64,
+         "default": 4,
+         "description": "Папку и флажок получит каждая камера."
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "enum": [
+          "Axis",
+          "Bosch"
+         ]
+        },
+        "model": {
+         "const": "General Device"
+        }
+       },
+       "required": [
+        "vendor",
+        "model"
+       ]
+      },
+      "then": {
+       "properties": {
+        "channels": {
+         "x-label": {
+          "key": "field.camera.model.channels",
+          "text": "Каналы",
+          "lang": "ru"
+         },
+         "x-ui-tab": {
+          "key": "tab.camera.gen",
+          "text": "Подключение",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.model.channels",
+          "text": "Каналы",
+          "lang": "ru"
+         },
+         "x-ui-order": 60,
+         "x-hidden": false,
+         "minimum": 1,
+         "maximum": 64,
+         "default": 1
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "const": "RTSP"
+        }
+       },
+       "required": [
+        "vendor"
+       ]
+      },
+      "then": {
+       "properties": {
+        "channels": {
+         "x-label": {
+          "key": "field.camera.model.channels",
+          "text": "Каналы",
+          "lang": "ru"
+         },
+         "x-ui-tab": {
+          "key": "tab.camera.gen",
+          "text": "Подключение",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.model.channels",
+          "text": "Каналы",
+          "lang": "ru"
+         },
+         "x-ui-order": 60,
+         "x-hidden": false,
+         "minimum": 1,
+         "maximum": 64,
+         "default": 1
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "const": "Interop"
+        }
+       },
+       "required": [
+        "vendor"
+       ]
+      },
+      "then": {
+       "properties": {
+        "model": {
+         "examples": [
+          "generic"
+         ]
+        },
+        "ip": {
+         "x-label": {
+          "key": "field.camera.model.ip",
+          "text": "Адрес камеры",
+          "lang": "ru"
+         },
+         "examples": [
+          "192.168.10.5:Server1:3"
+         ],
+         "description": "Ввести IP-адрес локального сервера, имя сервера в домене Axxon и ID камеры через «:». Имя сервера учитывает регистр."
+        },
+        "port": {
+         "default": 554,
+         "description": "TCP: порт RTSP локального сервера, по умолчанию 554. HTTP и HTTPS: порт веб-сервера, по умолчанию 80."
+        },
+        "transport": {
+         "x-label": {
+          "key": "field.camera.model.transport",
+          "text": "Протокол передачи",
+          "lang": "ru"
+         },
+         "x-ui-tab": {
+          "key": "tab.camera.gen",
+          "text": "Подключение",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.model.interop",
+          "text": "Interop",
+          "lang": "ru"
+         },
+         "x-ui-order": 50,
+         "x-hidden": false,
+         "enum": [
+          "tcp",
+          "http",
+          "https"
+         ],
+         "default": "tcp",
+         "x-enum-labels": {
+          "tcp": {
+           "key": "enum.camera.drv.tcp",
+           "text": "TCP",
+           "lang": "ru"
+          },
+          "http": {
+           "key": "enum.camera.drv.http",
+           "text": "Туннелирование RTSP через HTTP",
+           "lang": "ru"
+          },
+          "https": {
+           "key": "enum.camera.model.https",
+           "text": "Туннелирование RTSP через HTTPS",
+           "lang": "ru"
+          }
+         }
+        },
+        "maxPlaybackSpeed": {
+         "x-label": {
+          "key": "field.camera.model.maxPlaybackSpeed",
+          "text": "Наибольшая скорость воспроизведения",
+          "lang": "ru"
+         },
+         "x-ui-tab": {
+          "key": "tab.camera.gen",
+          "text": "Подключение",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.model.interop",
+          "text": "Interop",
+          "lang": "ru"
+         },
+         "x-ui-order": 51,
+         "x-hidden": false,
+         "x-ui-empty": "Как на локальном сервере"
+        },
+        "liveFromLocalServer": {
+         "x-label": {
+          "key": "field.camera.model.liveFromLocalServer",
+          "text": "Живое видео с локального сервера",
+          "lang": "ru"
+         },
+         "x-ui-tab": {
+          "key": "tab.camera.gen",
+          "text": "Подключение",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.model.interop",
+          "text": "Interop",
+          "lang": "ru"
+         },
+         "x-ui-order": 52,
+         "x-hidden": false,
+         "default": false,
+         "description": "Показывать живое видео с локального сервера или с центрального.",
+         "x-enum-descriptions": {
+          "true": "Включено: консоль показывает живое видео с локального сервера, когда он доступен.",
+          "false": "Выключено: консоль берёт живое видео с центрального сервера."
+         }
+        }
+       },
+       "allOf": [
+        {
+         "if": {
+          "properties": {
+           "transport": {
+            "enum": [
+             "http",
+             "https"
+            ]
+           }
+          },
+          "required": [
+           "transport"
+          ]
+         },
+         "then": {
+          "properties": {
+           "port": {
+            "default": 80
            }
           }
          }
@@ -12355,7 +13299,8 @@
           "P3245-LV",
           "M3067-P",
           "A1001",
-          "Q1656"
+          "Q1656",
+          "General Device"
          ]
         }
        }
@@ -12378,7 +13323,9 @@
          "examples": [
           "NBN-73023",
           "FLEXIDOME IP 3000i",
-          "AUTODOME IP 5000i"
+          "AUTODOME IP 5000i",
+          "generic",
+          "General Device"
          ]
         }
        }
@@ -12879,6 +13826,51 @@
          "examples": [
           "AGRG-IO-16/8-WD-DS"
          ]
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "model": {
+         "enum": [
+          "generic",
+          "General Device"
+         ]
+        }
+       },
+       "required": [
+        "model"
+       ]
+      },
+      "then": {
+       "properties": {
+        "model": {
+         "description": "Общий драйвер. Сервер добавит устройство, только если оно отвечает."
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "const": "Axis"
+        },
+        "model": {
+         "const": "General Device"
+        }
+       },
+       "required": [
+        "vendor",
+        "model"
+       ]
+      },
+      "then": {
+       "properties": {
+        "model": {
+         "description": "Общий драйвер. Сервер добавит устройство, только если оно отвечает. Если у устройства Axis не заводской логин или пароль, поиск находит его как общее устройство с одним каналом. Ввести логин и пароль устройства и выбрать модель."
         }
        }
       }
@@ -20657,7 +21649,52 @@
       "type": "string",
       "x-search": true
      }
-    }
+    },
+    "allOf": [
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "const": "Parsec"
+        }
+       },
+       "required": [
+        "vendor"
+       ]
+      },
+      "then": {
+       "properties": {
+        "model": {
+         "examples": [
+          "NC-8000",
+          "NC-2000"
+         ]
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "const": "ACFA"
+        }
+       },
+       "required": [
+        "vendor"
+       ]
+      },
+      "then": {
+       "properties": {
+        "model": {
+         "examples": [
+          "Emulator"
+         ]
+        }
+       }
+      }
+     }
+    ]
    },
    "x-ui-category": [
     {
@@ -59588,6 +60625,27 @@
    "support": "ok",
    "login": "",
    "password": ""
+  },
+  {
+   "id": "f0000013-0000-4000-8000-000000000000",
+   "domainIds": [
+    "10000002-0000-4000-8000-000000000000",
+    "10000003-0000-4000-8000-000000000000"
+   ],
+   "serverIds": [
+    "20000003-0000-4000-8000-000000000000",
+    "20000011-0000-4000-8000-000000000000"
+   ],
+   "type": "camera",
+   "name": "Камера — Двор 2",
+   "ip": "10.44.2.22",
+   "port": 80,
+   "mac": "00:40:8C:AA:10:03",
+   "vendor": "Axis",
+   "model": "General Device",
+   "support": "manual",
+   "login": "",
+   "password": ""
   }
  ],
  "discovery": [
@@ -59612,7 +60670,8 @@
    "candidateIds": [
     "f0000006-0000-4000-8000-000000000000",
     "f0000007-0000-4000-8000-000000000000",
-    "f0000008-0000-4000-8000-000000000000"
+    "f0000008-0000-4000-8000-000000000000",
+    "f0000013-0000-4000-8000-000000000000"
    ]
   },
   {

@@ -1876,6 +1876,21 @@ fieldset.rl-tags{border:0;padding:0;min-width:0;margin-top:6px}.rl-tags>legend{d
 @container devman (min-width:880px){.dev-grid.dev-grid-man{grid-template-columns:repeat(4,minmax(0,1fr))}.dev-grid-man .dev-range{grid-column:span 2}}
 .dev-grid-man .dev-span2{grid-column:span 2}
 .dev-grid-man .dev-c1{grid-column:1}
+/* Прототип 117: адрес со своей подписью и подсказками, блок «Параметры модели», значок предупреждения общего драйвера */
+.dev-grid-man .dev-addr3{grid-column:1/-1}
+@container devman (min-width:880px){.dev-grid-man .dev-addr3{grid-column:span 3}}
+.dev-addr-hints{display:flex;flex-direction:column;gap:2px;margin:-4px 0 0}
+.dev-addr-hints .rtsp-ch-hint{margin:0}
+.dev-addr-warn{color:var(--warn,#b26a00)}.dev-addr-warn:empty{display:none}
+.dev-model{grid-column:1/-1;display:grid;grid-template-columns:subgrid}
+.dev-model>.full{grid-column:1/-1}
+.dev-model-hd{padding-top:8px;margin-top:2px;border-top:1px solid var(--ln)}
+.dev-model-hd b{font-size:13px}
+.dev-model-sw{display:flex;flex-direction:column;gap:2px}
+.dev-model-sw .dev-send-hint{margin:0}
+.dev-model-note{margin:-4px 0 0}
+.dev-warn-ic{flex:none;display:inline-flex;align-items:center;align-self:center;color:var(--warn,#b26a00);cursor:help;border-radius:4px}
+.dev-warn-ic:focus-visible{outline:2px solid var(--one-focus-ring);outline-offset:2px}
 .dev-slot.off{visibility:hidden}
 .dev-grid-man .dev-slot.off{min-height:72px}
 .dev-appear{animation:devAppear .2s ease-out}
@@ -3992,6 +4007,7 @@ body:has(.ttu) #tst:not(.in-fs){bottom:144px}
 <!-- ONE PSIM: мост по ONE.PSIM.PrototypeKit, подключён после стилей прототипа -->
 <link rel="stylesheet" href="assets/one-psim/bridge.css">
 <script src="assets/i18n-en.js"></script>
+<script src="assets/i18n-en-117.js"></script>
 <!-- API: контракт, эталонный набор, встроенный сервер и клиент (api/README.md) -->
 <script src="api/openapi.js"></script>
 <script src="api/fixture.js"></script>
@@ -4533,6 +4549,8 @@ const WIZ={
 };
 // Производители и модели — из описаний видов (autoRefLists): список от сервера, может быть пуст и бывает на тысячи строк
 const DEVICE_MODELS={};
+// Тот же каталог по виду (прототип 117, F21): у «IP-устройства» свои производители, у ACFA и кассы — свои. Ключ — код вида
+const DEVICE_CATALOG={};
 const DEVICE_STATUS_LABELS={ok:"Полностью поддерживается",manual:"Требует ручной настройки",bad:"Работа не гарантируется"};
 const DEV_VIEW_MODES=[
   ["compact","Компактный вид","Производитель, Модель, Логин, Пароль"],
@@ -5688,7 +5706,7 @@ function canDeleteKind(kind){return can("deleteUnit")&&(!KINDS.size||kindsLike(k
 const SF_WIDGETS=new Set(["text","textarea","switch","select","multiselect","number","password","ref","schedule","file","polygon","line","point","mask"]);
 // Поля — геометрия и прочие массивы чисел: правятся текстом JSON
 const SF_JSON=new Set(["polygon","line","point"]);
-const SF_ATTR={card:"sf",xcard:"sf",wiz:"sw",act:"ap",rule:"rp",drv:"sd"};
+const SF_ATTR={card:"sf",xcard:"sf",wiz:"sw",act:"ap",rule:"rp",drv:"sd",mdl:"sm"};
 const SF_MAIN="Основные",SF_GROUP="Параметры";
 // Ошибки проверки по объектам: uid → {поле: текст}; снимаются правкой поля
 const schemaErrs=new Map();
@@ -5793,7 +5811,7 @@ function sfFieldHtml(scope,owner,f,p,v,o={}){
   if(w==="switch")return`<div class="ln ln-sw"><div>${escHtml(propLabel(p,f))}${hint}</div><div class="sw ${v?"on":""}" role="switch" tabindex="0" aria-checked="${v?"true":"false"}" ${at}="${escHtml(f)}" ${onEv("click",["sfToggle",scope,owner,f])}></div></div>`;
   if(w==="select"||(w==="ref"&&t!=="array")||w==="schedule"){
     const opts=w==="ref"?sfRefOpts(p,v,SF_OWNER_SCOPES.has(scope)?find(owner)?.n:null):w==="schedule"?SCHEDS.map(s=>[s.id,s.name]):(p.enum||[]).map(x=>[x,sfEnumText(p,x)]);
-    const none=w!=="select"||sfNullable(p)||v==null?`<option value="" ${v==null||v===""?"selected":""}>—</option>`:"";
+    const none=w!=="select"||sfNullable(p)||v==null?`<option value="" ${v==null||v===""?"selected":""}>${o.emptyLabel?escHtml(i18n(o.emptyLabel)):"—"}</option>`:"";
     return`<div>${lab}<select ${at}="${escHtml(f)}"${bad} ${ev("change")}>${none}${opts.map(([x,l])=>`<option value="${escHtml(x)}" ${x===v?"selected":""}>${escHtml(l)}</option>`).join("")}</select>${hint}</div>`;
   }
   if(w==="ref"){
@@ -5812,7 +5830,7 @@ function sfFieldHtml(scope,owner,f,p,v,o={}){
     return`<div>${lab}<input type="number" step="${t==="integer"?1:"any"}" ${lim} ${at}="${escHtml(f)}"${bad} value="${escHtml(v??"")}" ${ev("input")}>${hint}</div>`;
   }
   if(SF_JSON.has(w)||t==="array"||t==="object")return`<div>${lab}<input type="text" ${at}="${escHtml(f)}"${bad} value="${escHtml(v==null?"":JSON.stringify(v))}" ${ev("input")}>${hint}</div>`;
-  return`<div>${lab}<input type="text" ${at}="${escHtml(f)}"${bad} value="${escHtml(v??"")}" ${p.maxLength?`maxlength="${p.maxLength}"`:""} ${ev("input")}>${hint}</div>`;
+  return`<div>${lab}<input type="text" ${at}="${escHtml(f)}"${bad} value="${escHtml(v??"")}"${o.ph?` placeholder="${escHtml(o.ph)}"`:""} ${p.maxLength?`maxlength="${p.maxLength}"`:""} ${ev("input")}>${hint}</div>`;
 }
 // Значение из поля формы по схеме; бросает, если текст JSON не разобрать
 function sfParse(p,el){
@@ -5832,6 +5850,12 @@ function sfTarget(scope,owner){
   if(scope==="xcard"){const n=find(owner)?.n;return n?{schema:KINDS.get(nodeKind(n))?.schema,vals:xpropsVals(n)}:null}
   if(scope==="drv")return drvTarget(owner);
   if(scope==="wiz")return swd?{schema:swdSchema(),vals:swd.props}:null;
+  // Поля модели в форме «По адресу»: значения — m.kp, пока поле не тронули, переключатель берёт умолчание схемы
+  if(scope==="mdl"){
+    const m=wizd?.manual;if(!m)return null;
+    const ps=modelSchema(m),kp=m.kp||(m.kp={});
+    return{schema:{properties:ps},vals:new Proxy(kp,{get:(t,f)=>t[f]??(typeof f==="string"?ps[f]?.default:undefined)})};
+  }
   if(scope==="act")return actd?{schema:actd.desc.params,vals:actd.params}:null;
   if(scope==="rule"){const a=curRule()&&ruleThenAt(curRule(),owner),k=a&&actionKind(a);return k?.params?{schema:k.params,vals:a.args||{}}:null}
   return null;
@@ -5842,6 +5866,7 @@ function sfChanged(scope,owner,f){
     setD(true);cancelAnimationFrame(cardFootRaf);cardFootRefresh();
   }else if(scope==="drv")drvChanged(owner,f);
   else if(scope==="wiz")delete swd.errs[f];
+  else if(scope==="mdl")modelChanged(f);
   else if(scope==="act")delete actd.errs[f];
 }
 function sfInput(scope,owner,f,el){
@@ -6800,9 +6825,11 @@ function hwRemoveDevice(id){
 function nodeCreate(n){
   const out={type:n.type};
   Object.entries(n).forEach(([k,v])=>{
-    if(["id","type","devices","online","_f","err","ruleOff","licenseExceeded"].includes(k)||v===undefined||v==="")return;
+    if(["id","type","devices","online","_f","err","ruleOff","licenseExceeded","kp"].includes(k)||v===undefined||v==="")return;
     const one=keyToApi(n,k,v);if(one)Object.entries(one).forEach(([x,y])=>{if(y!==null&&y!=="")out[x]=y});
   });
+  // Поля ветки модели (n.kp, прототип 117): имена свойств вида как есть, их нет среди правок устройства
+  Object.entries(n.kp||{}).forEach(([k,v])=>{if(v!==undefined&&v!==null&&v!=="")out[k]=v});
   Object.entries(n._f||{}).forEach(([l,v])=>{const k=DEV_FLD_API[l];if(k&&v!=="")out[k]=apiVal(k,v)});
   if(n.enabled!==false)delete out.enabled;
   if(n.template)out.template=n.template;
@@ -8930,14 +8957,21 @@ function autoRefLists(ref,kinds){
   const ks=[...kinds.values()],im=(k,id)=>(k.implements||[]).includes(id),props=k=>k.schema?.properties||{};
   // Производители и модели: examples у vendor, модели — allOf {if: {vendor: {const}}, then: {model: {examples}}}
   const models={};
+  Object.keys(DEVICE_CATALOG).forEach(k=>delete DEVICE_CATALOG[k]);
+  modelMemo.clear();
   ks.forEach(k=>{
-    (props(k).vendor?.examples||[]).forEach(v=>{models[v]??=[]});
+    const own=DEVICE_CATALOG[k.kind]={};
+    const add=(v,list)=>{models[v]??=[];own[v]??=[];(list||[]).forEach(y=>{if(!models[v].includes(y))models[v].push(y);if(!own[v].includes(y))own[v].push(y)})};
+    (props(k).vendor?.examples||[]).forEach(v=>add(v));
     (k.schema?.allOf||[]).forEach(x=>{
       const v=x.if?.properties?.vendor?.const,m=x.then?.properties?.model?.examples;
       if(v==null||!Array.isArray(m))return;
-      models[v]??=[];m.forEach(y=>{if(!models[v].includes(y))models[v].push(y)});
+      add(v,m);
     });
   });
+  // Драйверы кассы и ACFA показывает только их тип: в vendor.examples видов camera и ipsrv они пока перечислены (профиль vms.camera/1, данные не трогаем)
+  const own=new Set(["eventsrc","acfa"].flatMap(k=>Object.keys(DEVICE_CATALOG[k]||{})));
+  ["camera","ipsrv"].forEach(k=>{if(DEVICE_CATALOG[k])own.forEach(v=>{delete DEVICE_CATALOG[k][v]})});
   Object.keys(DEVICE_MODELS).forEach(k=>delete DEVICE_MODELS[k]);
   Object.assign(DEVICE_MODELS,models);
   // Режимы записи камеры: enum recordMode видов vms.camera/1
@@ -11375,13 +11409,15 @@ function credentialsWarnHtml(bulk){
   return `<p>Вы не указали имя пользователя и пароль.</p><p>Консоль добавит устройство выключенным. Так устройство не заблокирует вход после неверной аутентификации.</p>${tail}${opt}`;
 }
 function missingDeviceCredentials(r){
-  // GB/T28181: логин и пароль драйвер не берёт — устройство включено сразу
+  // GB/T28181: логин и пароль драйвер не берёт — устройство включено сразу; так же модель, у которой ветка схемы скрыла логин и пароль
   if((r.type||"camera")==="camera"&&isGbtVendor(r.vendor))return false;
+  if(modelNoCreds(r))return false;
   return!r.user||r.user==="Авто"||!r.pass;
 }
 function missingManualCredentials(m){
-  // GB/T28181: логин и пароль драйвер не берёт — устройство включено сразу
+  // GB/T28181: логин и пароль драйвер не берёт — устройство включено сразу; так же модель, у которой ветка схемы скрыла логин и пароль
   if((m.type||"camera")==="camera"&&isGbtVendor(m.vendor))return false;
+  if(modelNoCreds(m))return false;
   return!m.user||m.user==="Авто"||!m.pass;
 }
 function askAddWithoutCredentials(onContinue,bulk=false){
@@ -16908,8 +16944,8 @@ function camConnVal(n,l,v){return cardFldVal(l,cardFldOrig(l,v))}
 function camConnHtml(n){
   const vendor=camConnVal(n,"Производитель",n.vendor||""),model=camConnVal(n,"Модель",n.model||""),rtsp=isRtspVendor(vendor);
   return `<div class="g cam-conn">
-    <div><label>${i18n("Производитель")}</label>${comboVendorHtml(vendor,["camConnSet",`${n.id}`,"Производитель"],{inline:false})}</div>
-    <div><label>${i18n("Модель")}</label><div class="inline-field">${comboModelHtml(vendor,model,["camConnSet",`${n.id}`,"Модель"],{inline:false,ph:rtsp?i18n("Необязательно"):""})}${rtsp?"":`<button type="button" class="btn s" data-tip="${i18n("Определить модель по данным подключения")}" ${onEv("click",["camConnDetect",`${n.id}`])}>${ic("search")} ${i18n("Определить")}</button>`}</div></div>
+    <div><label>${i18n("Производитель")}</label>${comboVendorHtml(vendor,["camConnSet",`${n.id}`,"Производитель"],{inline:false,kind:nodeKind(n)})}</div>
+    <div><label>${i18n("Модель")}</label><div class="inline-field">${comboModelHtml(vendor,model,["camConnSet",`${n.id}`,"Модель"],{inline:false,kind:nodeKind(n),ph:rtsp?i18n("Необязательно"):""})}${rtsp?"":`<button type="button" class="btn s" data-tip="${i18n("Определить модель по данным подключения")}" ${onEv("click",["camConnDetect",`${n.id}`])}>${ic("search")} ${i18n("Определить")}</button>`}</div></div>
     ${rtsp?`<div class="cam-conn-full">${fldLbl("RTSP","RTSP",cardFldOrig("RTSP",""),"rtsp://адрес:554/поток")}</div>`
       :`${fldLbl("IP","IP-адрес",n.ip||"","192.168.1.100")}${fldLbl("Порт","Порт",n.port||80,"","number")}`}
     ${fldLbl("Имя пользователя","Имя пользователя",n.user||"","Авто")}
@@ -16925,7 +16961,7 @@ function camConnSet(id,l,v){
   setD(true);if(!cardDraft)return;
   if(String(v)===String(orig))delete cardDraft.fields[l];else cardDraft.fields[l]={from:orig,to:v};
   // Новый производитель — модель из его списка, как в окне добавления
-  if(l==="Производитель"){const ms=manualModels(v),cur=camConnVal(n,"Модель",n.model||"");
+  if(l==="Производитель"){const ms=catalogModels(nodeKind(n),v),cur=camConnVal(n,"Модель",n.model||"");
     if(!ms.includes(cur)){const m=ms[0]||"";if(m===(n.model||""))delete cardDraft.fields["Модель"];else cardDraft.fields["Модель"]={from:n.model||"",to:m}}}
   gear();
 }
@@ -38064,15 +38100,15 @@ function devSchedFlip(){
 }
 function foundVendorField(r){
   if(r.status==="bad")return `<select class="dev-inline-select" disabled ${onEv("click",onEv.stop)}><option>не определено</option></select>`;
-  return comboVendorHtml(r.vendor,["changeFoundVendor",`${r.id}`],{lock:r.added||r.planned});
+  return comboVendorHtml(r.vendor,["changeFoundVendor",`${r.id}`],{lock:r.added||r.planned,kind:rowKind(r)});
 }
 function foundModelField(r){
   if(r.status==="bad")return `<select class="dev-inline-select" disabled ${onEv("click",onEv.stop)}><option>не определено</option></select>`;
-  return comboModelHtml(r.vendor,r.model,["updateFoundDevice",`${r.id}`,"model"],{lock:r.added||r.planned});
+  return`<div class="inline-field">${comboModelHtml(r.vendor,r.model,["updateFoundDevice",`${r.id}`,"model"],{lock:r.added||r.planned,kind:rowKind(r)})}${modelWarnHtml(r)}</div>`;
 }
 function changeFoundVendor(id,vendor){
   const r=wizd.devResults.find(x=>x.id===id);if(!r)return;
-  vendor=vendorNorm(vendor);r.vendor=vendor;r.model=manualModels(vendor)[0]||r.model||"";renderDeviceWizard();
+  vendor=vendorNorm(vendor);r.vendor=vendor;r.model=catalogModels(rowKind(r),vendor)[0]||r.model||"";renderDeviceWizard();
 }
 function hasLinkedArchive(arch){return!!arch}
 // Нового устройства на сервере ещё нет, поэтому выбор архива — среди хранилищ
@@ -40476,13 +40512,160 @@ function deviceSearchHtml(){
   <div class="dev-list-area">${wizd.devFiltPop?`<aside class="dev-filt-side${wizd.appear==="filt"?" dfs-in":""}${wizd.devFiltClosing?" dfs-out":""}" id="devFiltSide" aria-label="${escHtml(i18n("Фильтр списка"))}">${devFilterBlockHtml()}</aside>`:""}<div class="dev-results-scroll"><div class="dev-results">${resultsHtml}</div></div></div>`;
 }
 function manualModels(vendor){return Object.hasOwn(DEVICE_MODELS,vendor||"")?DEVICE_MODELS[vendor]:[]}
+// ── Каталог по виду и ветка модели (прототип 117: F21, A2, A3, A4, F16, F17, F20, F26) ──
+// Производители и модели берутся из описания вида строки: «IP-устройство» — camera, «с хранилищем» — ipsrv, источник событий — eventsrc,
+// ACFA — acfa. Поля модели лежат в части allOf схемы вида: if {vendor, model} then {properties}. Консоль решает ветку тем же drvSolve,
+// что и карточка объекта: подпись, пример и подсказку адреса, умолчание порта, скрытые поля (x-hidden) и свои поля модели.
+// В HTML нет ни одного особого случая по имени производителя или модели
+function rowKind(r){return({storage:"ipsrv",ipsrv:"ipsrv",eventsrc:"eventsrc",acfa:"acfa"})[r?.type]||"camera"}
+function catalogOf(kind){return DEVICE_CATALOG[kind]||DEVICE_MODELS}
+function catalogVendors(kind){return Object.keys(catalogOf(kind))}
+function catalogHas(kind,vendor){return Object.hasOwn(catalogOf(kind),vendor||"")}
+function catalogModels(kind,vendor){const c=catalogOf(kind);return Object.hasOwn(c,vendor||"")?c[vendor]:[]}
+// Поля формы, которые образуют ядро строки: их ветка модели не рисует блоком, а меняет (подпись, пример, скрытие)
+const MODEL_CORE=new Set(["ip","port","login","password","vendor","model"]);
+const modelMemo=new Map(),modelCondMemo=new Map();
+// Поля, от которых зависят ветки вида (в условиях if, и во вложенных): только их значения влияют на решение схемы
+function modelConds(kind){
+  if(modelCondMemo.has(kind))return modelCondMemo.get(kind);
+  const out=new Set(),walk=x=>{if(!x)return;(x.allOf||[]).forEach(walk);if(x.if){Object.keys(x.if.properties||{}).forEach(f=>out.add(f));walk(x.then);walk(x.else)}};
+  walk(KINDS.get(kind)?.schema);modelCondMemo.set(kind,out);return out;
+}
+function modelSolveProps(kind,vals){
+  const k=kind+"|"+JSON.stringify(vals),hit=modelMemo.get(k);
+  if(hit)return hit;
+  const p=drvSolve(KINDS.get(kind)?.schema,vals).properties||{};
+  modelMemo.set(k,p);return p;
+}
+// Схема строки, решённая по производителю, модели и значениям, от которых зависят ветки (kp — значения полей модели)
+function modelSchema(r){
+  const kind=rowKind(r),vals={},cf=modelConds(kind);
+  if(r?.vendor)vals.vendor=r.vendor;
+  if(r?.model)vals.model=r.model;
+  Object.entries(r?.kp||{}).forEach(([f,v])=>{if(cf.has(f))vals[f]=v});
+  return modelSolveProps(kind,vals);
+}
+function modelBase(kind){return modelSolveProps(kind,{})}
+function modelHidden(r,f){return!!modelSchema(r)[f]?.["x-hidden"]}
+// Свой адрес модели: ветка задала ip с примером (экран, окно, USB, RTP, Interop). У него нет проверки IPv4, диапазона и «Определить»
+function modelAddr(r){const p=r?.vendor&&r?.model?modelSchema(r).ip:null;return p?.examples?.length?p:null}
+function modelNoCreds(r){return!!r?.vendor&&modelHidden(r,"login")&&modelHidden(r,"password")}
+function modelChannelsOn(r){const p=r?.vendor?modelSchema(r).channels:null;return!!p&&!p["x-hidden"]}
+// Поля модели: открыты веткой (в схеме вида скрыты), кроме ядра. «Каналы» у RTSP стоят на своём месте, а не в блоке
+function modelFields(m){
+  if(!m?.vendor)return[];
+  const base=modelBase(rowKind(m)),rtsp=manualIsRtsp(m);
+  return sfEntries({properties:modelSchema(m)}).filter(([f,p])=>!MODEL_CORE.has(f)&&base[f]?.["x-hidden"]&&(!p["x-transient"]||f==="channels"&&!rtsp));
+}
+// Значения полей модели для запроса: заданные в форме, иначе умолчание схемы
+function modelNodeProps(m){
+  const out={};
+  modelFields(m).forEach(([f,p])=>{
+    if(f==="channels")return;
+    const v=m.kp?.[f]??p.default;
+    if(v!==undefined&&v!==null&&v!=="")out[f]=v;
+  });
+  return out;
+}
+// Сменили производителя или модель: поля модели и порт — как у новой ветки. Порт, который человек не правил, берёт умолчание ветки
+function modelPortSync(m){
+  if(m.portTyped)return;
+  const d=modelSchema(m).port?.default;
+  if(d!=null){m.port=d;m.portSynced=true}
+  else if(m.portSynced){m.port=80;m.portSynced=false}
+}
+function modelReset(m,keepChannels){
+  m.kp={};
+  if(!keepChannels){const c=modelSchema(m).channels;m.channels=c&&!c["x-hidden"]?(c.default??1):1}
+  modelPortSync(m);
+}
+// Схема адреса: «dshow://…» — dshow, «192.168.10.5:Server1:3» — без схемы, три части через «:». Пример модели — образец вида адреса
+function addrScheme(s){const x=/^([a-z]+)\d*:\/\//i.exec(String(s||"").trim());return x?x[1].toLowerCase():""}
+// Мягкая проверка: не блокирует «В план», только предупреждает под полем
+function modelAddrWarn(m){
+  const ma=modelAddr(m),v=String(m.ip||"").trim();
+  if(!ma||!v)return"";
+  const ok=ma.examples.some(e=>{const a=addrScheme(e);return a?addrScheme(v)===a:!addrScheme(v)&&v.split(":").length===String(e).split(":").length});
+  return ok?"":`${i18n("Адрес не похож на пример модели")}: ${ma.examples[0]}. ${i18n("Проверить адрес.")}`;
+}
+// Предупреждение модели (F26): description ветки, который отличается от описания поля в самом виде
+function modelWarnText(r){
+  if(!r?.vendor||!r?.model)return"";
+  const t=modelSchema(r).model?.description;
+  return t&&t!==modelBase(rowKind(r)).model?.description?t:"";
+}
+function modelWarnHtml(r){
+  const t=modelWarnText(r);
+  return t?`<span class="dev-warn-ic" role="img" tabindex="0" aria-label="${escHtml(i18n("Ограничения общего драйвера"))}" data-tip="${escHtml(i18n(t))}">${lu("triangle-alert",16)}</span>`:"";
+}
+// Название IP-сервера из каналов модели: «Axis General Device»; модель, что уже начинается с производителя, — как есть
+function modelServerName(m){
+  const v=String(m.vendor||"").trim(),t=String(m.model||"").trim();
+  return t.toLowerCase().startsWith(v.toLowerCase())?t:`${v} ${t}`.trim();
+}
+// Камеры каналов модели «N каналов» (не RTSP): «Канал 1…N», videoChannel 1…N, производитель и поля модели — у каждой
+function modelChannelCams(parentId,n,o){
+  return Array.from({length:n},(_,k)=>{
+    const id=parentId+"c"+(k+1),pre=o.short!=null&&o.short!==""?String(o.short):"";
+    const c={id,type:"camera",name:`${i18n("Канал")} ${k+1}`,short:pre?`${pre}.${k+1}`:String(k+1),online:true,arch:o.arch||null,rec:o.rec||"none",devices:[],vendor:o.vendor,vch:k+1};
+    if(Object.keys(o.kp||{}).length)c.kp={...o.kp};
+    if(c.rec==="sched"&&schOk(o.sched))c.recordScheduleId=o.sched;
+    if(c.rec==="motion"&&o.arch)c.devices.push({id:id+"det",type:"det",name:"Детектор движения",kind:DET_KIND_RU.motion,online:true});
+    return c;
+  });
+}
+function modelChannelsNote(m,n){
+  const d=modelSchema(m).channels?.description||"";
+  if(n<2)return i18n("Консоль добавит одну камеру.");
+  return`${i18n("Консоль добавит IP-сервер и")} ${n} ${i18n(plural(n,"камеру|камеры|камер"))}: ${i18n("от")} «${i18n("Канал")} 1» ${i18n("до")} «${i18n("Канал")} ${n}».${d?" "+i18n(d):""}`;
+}
+// Подсказки под адресом: описание адреса и порта из ветки и мягкое предупреждение
+function modelAddrHintsHtml(m){
+  const ma=modelAddr(m),lines=[ma?.description,!modelHidden(m,"port")&&modelSchema(m).port?.description].filter(Boolean);
+  const w=wizd.manualShow?.has("ip")?modelAddrWarn(m):"";
+  return`<div class="full dev-addr-hints">${lines.map(t=>`<p class="rtsp-ch-hint">${escHtml(i18n(t))}</p>`).join("")}<p class="rtsp-ch-hint dev-addr-warn" id="devAddrWarn" aria-live="polite">${escHtml(w)}</p></div>`;
+}
+// Блок «Параметры модели» внизу формы: поля — из схемы по sfFieldHtml (область mdl), значения — m.kp
+function modelSwitchHtml(f,p,v){
+  const on=!!v,t=escHtml(propLabel(p,f)),tx=p["x-enum-descriptions"]?.[String(on)]||p.description||"";
+  return`<div class="full dev-model-sw"><span class="cs-send" ${onEv("click",["sfToggle","mdl","m",f])}><span class="sw ${on?"on":""}" role="switch" tabindex="0" data-sm="${escHtml(f)}" aria-checked="${on}" aria-label="${t}" ${onEv("keydown",["devSendKey",onEv.event,"sfToggle","mdl","m",f])}></span><b>${t}</b></span><p class="sub dev-send-hint" data-sm-hint="${escHtml(f)}">${escHtml(i18n(tx))}</p></div>`;
+}
+function modelChannelsFieldHtml(m,p){
+  const n=Math.max(1,Math.min(RTSP_CH_MAX,parseInt(m.channels,10)||1));
+  return`<div><label>${escHtml(propLabel(p,"channels"))}</label><input type="number" min="${p.minimum??1}" max="${p.maximum??RTSP_CH_MAX}" value="${n}" data-tip="${i18n("Ввести число каналов регистратора. Один канал — одна камера.")}" ${onEv("change",["changeManualChannels",onEv.value])}></div>
+  <p class="full rtsp-ch-hint dev-model-note" aria-live="polite">${escHtml(modelChannelsNote(m,n))}</p>`;
+}
+function modelBlockHtml(m,appear){
+  const fs=modelFields(m);
+  wizd.mSig=JSON.stringify(fs.map(([f])=>f));
+  if(!fs.length)return"";
+  const cls=appear==="model"?" dev-appear":"";
+  const body=fs.map(([f,p])=>{
+    if(f==="channels")return modelChannelsFieldHtml(m,p);
+    const v=m.kp?.[f]??p.default;
+    if(sfWidget(p)==="switch")return modelSwitchHtml(f,p,v);
+    return sfFieldHtml("mdl","m",f,p,v,{desc:true,ph:p.examples?.[0],emptyLabel:p["x-ui-empty"]});
+  }).join("");
+  return`<div class="dev-model${cls}"><div class="full dev-model-hd"><b>${i18n("Параметры модели")}: ${escHtml(m.model)}</b></div>${body}</div>`;
+}
+// Поле модели изменили: поля блока, что зависят от него, и порт — как у новой ветки; блок целиком — только если его состав изменился
+function modelChanged(f){
+  const m=wizd?.manual;if(!m)return;
+  const was=m.port,hint=document.querySelector(`[data-sm-hint="${CSS.escape(f)}"]`);
+  if(hint){const p=modelSchema(m)[f];hint.textContent=i18n(p?.["x-enum-descriptions"]?.[String(!!(m.kp?.[f]??p?.default))]||p?.description||"")}
+  modelPortSync(m);
+  const sig=JSON.stringify(modelFields(m).map(([x])=>x));
+  if(sig!==wizd.mSig){wizd.appear="model";renderDeviceWizard();return}
+  if(m.port!==was){const el=document.getElementById("devManPort");if(el)el.value=m.port}
+}
 // Камеру с производителем RTSP подключают по адресу потока: вместо IP и порта — одно поле RTSP
 function isRtspVendor(v){return /^rtsp$/i.test(String(v||"").trim())}
 function manualIsRtsp(m){return m.type==="camera"&&isRtspVendor(m.vendor)}
 // RTSP-регистратор на N каналов. В Axxon One это модель N_channel_device производителя RTSP:
 // сервер создаёт IP-сервер и N камер. Адрес канала — шаблон с {канал}, его можно поправить у каждого канала
 const RTSP_CH_MAX=64;
-function rtspChannelsOf(m){const n=parseInt(m?.channels,10);return manualIsRtsp(m)&&n>1?Math.min(n,RTSP_CH_MAX):1}
+// Число каналов задаёт поле channels ветки модели (RTSP, General Device, Virtual IP server): нет такого поля у модели — один канал
+function rtspChannelsOf(m){const n=parseInt(m?.channels,10);return m?.type==="camera"&&modelChannelsOn(m)&&n>1?Math.min(n,RTSP_CH_MAX):1}
 function rtspChannelModel(n){return`${n}_channel_device`}
 function rtspModelChannels(model){const x=/^(\d+)_channel_device$/i.exec(String(model||"").trim());return x?Math.min(+x[1],RTSP_CH_MAX):0}
 const RTSP_CH_RE=/\{(канал|ch|n)\}/gi;
@@ -40503,7 +40686,7 @@ function rtspChannelCams(parentId,urls,o={}){
 function changeManualChannels(v){
   const m=wizd.manual,n=Math.max(1,Math.min(RTSP_CH_MAX,parseInt(v,10)||1));
   m.channels=n;
-  if(n>1)m.model=rtspChannelModel(n);else if(rtspModelChannels(m.model))m.model="";
+  if(manualIsRtsp(m)){if(n>1)m.model=rtspChannelModel(n);else if(rtspModelChannels(m.model))m.model=""}
   wizd.manualAddedId=null;renderDeviceWizard();
 }
 // Шаблон и правки каналов меняют только подсказки в списке: перерисовка окна сбросила бы фокус поля
@@ -40660,10 +40843,14 @@ function gbtUseRef(){
   document.getElementById("devManIp")?.focus();
 }
 function updateManual(key,value){
+  const was=wizd.manual[key];
   wizd.manual[key]=value;
+  if(key==="port")wizd.manual.portTyped=true;
   if(key==="rtsp"){rtspChPreview();const h=document.getElementById("devRtspUrls");if(h)h.innerHTML=rtspUrlsHintHtml(value)}
   // Модель N_channel_device, набранную руками, консоль понимает так же, как выбор в поле «Каналы»
   if(key==="model"&&manualIsRtsp(wizd.manual)){const n=rtspModelChannels(value);if(n&&n!==rtspChannelsOf(wizd.manual)){changeManualChannels(n);return}}
+  // Другая модель — другая ветка схемы: поля модели, адрес и порт меняются, блок «Параметры модели» проявляется без сдвига соседей
+  if(key==="model"&&value!==was){modelReset(wizd.manual,manualIsRtsp(wizd.manual));wizd.appear="model";wizd.manualAddedId=null;renderDeviceWizard();return}
   if((key==="ip"||key==="port")&&manualIsGbt(wizd.manual))gbtNotePaint();
   if(key==="arch"&&!hasLinkedArchive(value))wizd.manual.record="none";
   if(key==="record")wizd.appear=value==="sched"?"sched":"";
@@ -40676,9 +40863,12 @@ function updateManual(key,value){
 function changeManualType(type){
   const m=wizd.manual,pos=posDrivers();
   m.type=type;wizd.manualAddedId=null;wizd.manualShow=new Set();wizd.manualStrict=false;
-  // Источник событий: производитель — драйвер кассы из вида eventsrc; у другого типа драйвер кассы не остаётся
-  const v=handOf(m,"eventsrc")?(pos.includes(m.vendor)?"":pos[0]||""):(pos.includes(m.vendor)?Object.keys(DEVICE_MODELS)[0]||"":"");
-  if(v){m.vendor=v;m.model=manualModels(v)[0]||"";m.channels=1}
+  // У каждого типа свой каталог (F21). Источник событий: производитель — драйвер кассы из вида eventsrc.
+  // Производителя, которого нет в каталоге нового типа, консоль очищает вместе с моделью
+  if(handOf(m,"eventsrc")){const v=pos.includes(m.vendor)?"":pos[0]||"";if(v){m.vendor=v;m.model=catalogModels("eventsrc",v)[0]||"";m.channels=1}}
+  else if(!catalogHas(rowKind(m),m.vendor)){m.vendor="";m.model="";m.channels=1}
+  modelReset(m);
+  wizd.appear="model";
   renderDeviceWizard();
 }
 // Список драйверов кассы — 4 пункта, обычный список без поиска
@@ -40686,8 +40876,8 @@ function posVendorSelectHtml(v){return`<select aria-label="${escHtml(i18n("Пр�
 function changeManualVendor(vendor){
   vendor=vendorNorm(vendor);
   const m=wizd.manual,was=isGbtVendor(m.vendor);
-  if(!isRtspVendor(vendor))m.channels=1;
-  m.vendor=vendor;m.model=manualModels(vendor)[0]||"";
+  m.vendor=vendor;m.model=catalogModels(rowKind(m),vendor)[0]||"";
+  modelReset(m);wizd.appear="model";
   // GB/T: в поле «Порт» — SIP-порт сервера, по умолчанию 5060; при уходе с GB/T — прежний порт по умолчанию
   if(isGbtVendor(vendor)&&!was){if(!+m.port||+m.port===80)m.port=GBT_PORT;gbtPeersLoad()}
   else if(was&&!isGbtVendor(vendor)&&+m.port===GBT_PORT)m.port=80;
@@ -40695,7 +40885,7 @@ function changeManualVendor(vendor){
 }
 function detectManualModel(){
   const m=wizd.manual;
-  if(handOf(m,"acfa"))return;   // у ACFA адреса нет: модель выбирают вручную
+  if(handOf(m,"acfa")||modelAddr(m))return;   // у ACFA адреса нет: модель выбирают вручную; у модели со своим адресом модель уже названа
   if(!m.ip||!m.port||!m.vendor){toast("Указать IP, порт и производителя");return}
   const fe=manualFieldErrors(m),feKey=["ip","ipTo","port",...GEO_KEYS].find(k=>fe[k]);
   if(feKey){manualShowAll();manualCheckPaint();toast(fe[feKey]);return}
@@ -40732,7 +40922,10 @@ function manualNode(m,s,disabled,prof){
   const autoName=handOf(m,"eventsrc")||isDefaultDeviceName(m.name.trim())?(LB[m.type]||"Камера"):m.name.trim();
   const configMode=prof?prof.devMode:(wizd.devMode||"current");
   const template=configMode==="template"?(prof?find(prof.templateId)?.n:deviceTemplates().find(x=>x.id===wizd.templateId)):null;
-  const common={id:"obj"+Date.now()+Math.floor(Math.random()*1000),name:autoName,identifier,short:m.short??"",ip:handOf(m,"acfa")?"":m.ip,port:handOf(m,"acfa")?80:+m.port||gbtDefPort(m.vendor,m.type),vendor:m.vendor,model:m.model,user:m.user&&m.user!=="Авто"&&!manualIsGbt(m)?m.user:"",pass:manualIsGbt(m)?"":m.pass||"",online:true,devices:[],configMode};
+  // Модель может скрыть порт, логин и пароль (экран, окно, USB, RTP): в запрос они не идут
+  const noPort=modelHidden(m,"port"),noUser=modelHidden(m,"login")||manualIsGbt(m),noPass=modelHidden(m,"password")||manualIsGbt(m);
+  const common={id:"obj"+Date.now()+Math.floor(Math.random()*1000),name:autoName,identifier,short:m.short??"",ip:handOf(m,"acfa")?"":m.ip,port:noPort?undefined:handOf(m,"acfa")?80:+m.port||gbtDefPort(m.vendor,m.type),vendor:m.vendor,model:m.model,user:m.user&&m.user!=="Авто"&&!noUser?m.user:"",pass:noPass?"":m.pass||"",online:true,devices:[],configMode};
+  const kp=modelNodeProps(m);if(Object.keys(kp).length)common.kp=kp;
   if(m.rtsp)common._f={RTSP:m.rtsp};
   if(disabled)common.enabled=false;
   if(configMode==="template"&&template){
@@ -40742,9 +40935,14 @@ function manualNode(m,s,disabled,prof){
   const chN=rtspChannelsOf(m);
   if(chN>1){
     delete common._f;
-    node={...common,type:"ipsrv",subtype:"nvr",model:rtspChannelModel(chN),name:isDefaultDeviceName(m.name.trim())?i18n("RTSP-регистратор"):common.name};
+    const rtsp=manualIsRtsp(m);
+    // RTSP-регистратор — модель N_channel_device, адрес у каждого канала свой. Другая модель с каналами (General Device, Virtual IP server) —
+    // IP-сервер своей модели и камеры «Канал 1…N»: поля модели получает каждая камера, у самого сервера их нет
+    node={...common,type:"ipsrv",subtype:"nvr",...(rtsp?{model:rtspChannelModel(chN)}:{}),name:isDefaultDeviceName(m.name.trim())?(rtsp?i18n("RTSP-регистратор"):modelServerName(m)):common.name};
+    if(!rtsp)delete node.kp;
     geoApply(node,m);
-    node.devices=rtspChannelCams(node.id,rtspChannelUrls(m,chN),{short:m.short,arch:m.arch,rec:recKey(m),sched:m.recordScheduleId});
+    node.devices=rtsp?rtspChannelCams(node.id,rtspChannelUrls(m,chN),{short:m.short,arch:m.arch,rec:recKey(m),sched:m.recordScheduleId})
+      :modelChannelCams(node.id,chN,{vendor:m.vendor,kp,short:m.short,arch:m.arch,rec:recKey(m),sched:m.recordScheduleId});
     if(handOf(s,"server"))setDevServer(node,s.id);else bindArchServer(node);
     return node;
   }
@@ -40785,11 +40983,12 @@ function ipv4Str(n){return intToIp(n)}
 // Адрес и порт в строке плана — в одном виде: «192.168.1.010» и «192.168.1.10», «080» и «80» — один адрес
 function manualNormIp(s){const n=ipv4Num(s);return n==null?String(s||"").trim():ipv4Str(n)}
 function manualNormPort(p){const t=String(p??"").trim();return/^\d+$/.test(t)?String(+t):t}
-function manualRangeAllowed(m){return!manualIsRtsp(m)&&!manualIsGbt(m)&&(m.type==="camera"||handOf(m,"storage"))}
+function manualRangeAllowed(m){return!manualIsRtsp(m)&&!manualIsGbt(m)&&!modelAddr(m)&&(m.type==="camera"||handOf(m,"storage"))}
 function manualIsRange(m){return m.ipMode==="range"&&manualRangeAllowed(m)}
 function manualHostOk(v){return!/^[\d.\s-]+$/.test(v)&&!/(^|\.)[\d-]+$/.test(v)&&/^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/i.test(v)}
 // Поля адреса и порта проверяет форма; у RTSP и GB/T28181 — свои поля и проверки, у ACFA полей нет
-function manualAddrChecked(m){return!manualIsRtsp(m)&&!manualIsGbt(m)&&!handOf(m,"acfa")}
+// Свой адрес модели (modelAddr) — не IPv4: его формат описывает ветка, консоль только предупреждает
+function manualAddrChecked(m){return!manualIsRtsp(m)&&!manualIsGbt(m)&&!handOf(m,"acfa")&&!modelAddr(m)}
 // Все ошибки полей формы: пустое поле — не ошибка, о нём скажет «В план». Что из них видно — manualShownErrors
 // strict — для «В план» и строки плана: пустой порт тоже ошибка (в форме пустое поле не красим, пока не нажали «В план»)
 function manualFieldErrors(m,strict){
@@ -40799,7 +40998,7 @@ function manualFieldErrors(m,strict){
   const ev=handOf(m,"eventsrc"),addrCheck=manualAddrChecked(m);
   const ipT=String(m.ip||"").trim(),toT=String(m.ipTo||"").trim(),portT=String(m.port??"").trim();
   if(addrCheck&&ipT&&ipv4Num(ipT)==null&&!(ev&&manualHostOk(ipT)))e.ip=i18n(ev?"Ввести адрес IPv4 или имя хоста":"Ввести адрес IPv4, например 192.168.1.100");
-  if((portT||strict)&&!(/^\d+$/.test(portT)&&+portT>=1&&+portT<=65535))e.port=i18n("Ввести порт от 1 до 65535");
+  if((portT||strict)&&!modelHidden(m,"port")&&!(/^\d+$/.test(portT)&&+portT>=1&&+portT<=65535))e.port=i18n("Ввести порт от 1 до 65535");
   if(manualIsRange(m)){
     const a=ipv4Num(ipT),b=ipv4Num(toT);
     if(toT&&b==null)e.ipTo=i18n("Ввести адрес IPv4, например 192.168.1.150");
@@ -40823,7 +41022,7 @@ function manualFieldKey(e){
   e.preventDefault();
   const m=wizd.manual;
   manualShowAll();manualCheckPaint();
-  if(Object.keys(manualFieldErrors(m)).length||manualIsRange(m)||!String(m.ip||"").trim())return;
+  if(Object.keys(manualFieldErrors(m)).length||manualIsRange(m)||modelAddr(m)||!String(m.ip||"").trim())return;
   detectManualModel();
 }
 // Вставили «первый-последний» в поле адреса (любое из двух) — консоль включает «Несколько устройств» и раскладывает адреса
@@ -40864,6 +41063,7 @@ function manualCheckPaint(){
     if(msg)msg.textContent=e[k]||"";
   });
   const sum=document.getElementById("devRangeSum");if(sum)sum.innerHTML=manualRangeSumHtml(m);
+  const aw=document.getElementById("devAddrWarn");if(aw)aw.textContent=wizd.manualShow?.has("ip")?modelAddrWarn(m):"";
   const st=manualToPlanState();
   document.querySelectorAll(".manual-to-plan").forEach(b=>{b.disabled=st.disabled;b.textContent=st.label});
 }
@@ -40897,6 +41097,7 @@ function deviceManualHtml(){
   const idLocked=!!wizd.manualAddedId;
   const idVal=idLocked?deviceIdentifierValue(cam(wizd.manualAddedId))||"—":m.identifier;
   const range=manualIsRange(m),acfa=handOf(m,"acfa"),fe=manualShownErrors(m),bad=k=>fe[k]?` class="dev-bad" aria-invalid="true"`:"";
+  const ma=modelAddr(m),kind=rowKind(m);
   const appear=wizd.appear;wizd.appear="";
   return `${deviceArchiveWarning()}<div class="dev-manual">
     <div class="dev-grid dev-grid-man">
@@ -40907,8 +41108,8 @@ function deviceManualHtml(){
         ${canAdd("eventsrc")?`<option value="eventsrc" ${handOf(m,"eventsrc")?"selected":""}>Источник событий</option>`:""}
         ${canAdd("acfa")?`<option value="acfa" ${handOf(m,"acfa")?"selected":""}>Устройство ACFA</option>`:""}
       </select></div>
-      <div><label>Производитель</label>${handOf(m,"eventsrc")&&posDrivers().length?posVendorSelectHtml(m.vendor):comboVendorHtml(m.vendor,["changeManualVendor"],{inline:false})}</div>
-      <div class="dev-span2"><label>Модель</label><div class="inline-field">${comboModelHtml(m.vendor,m.model,["updateManual","model"],{inline:false,ph:rtsp?i18n("Необязательно"):""})}${rtsp||gbt||handOf(m,"acfa")?"":`<button type="button" class="btn s" data-tip="Определить модель по данным подключения" ${onEv("click",["detectManualModel"])}>${ic("search")} Определить</button>`}</div></div>
+      <div><label>Производитель</label>${handOf(m,"eventsrc")&&posDrivers().length?posVendorSelectHtml(m.vendor):comboVendorHtml(m.vendor,["changeManualVendor"],{inline:false,kind})}</div>
+      <div class="dev-span2"><label>Модель</label><div class="inline-field">${comboModelHtml(m.vendor,m.model,["updateManual","model"],{inline:false,kind,ph:rtsp?i18n("Необязательно"):""})}${modelWarnHtml(m)}${rtsp||gbt||ma||handOf(m,"acfa")?"":`<button type="button" class="btn s" data-tip="Определить модель по данным подключения" ${onEv("click",["detectManualModel"])}>${ic("search")} Определить</button>`}</div></div>
       ${rtsp?`<div><label>${i18n("Каналы")}</label><input type="number" min="1" max="${RTSP_CH_MAX}" value="${chN}" data-tip="${i18n("Ввести число каналов регистратора. Один канал — одна камера.")}" ${onEv("change",["changeManualChannels",onEv.value])}></div>
       <div class="full"><label>${chN>1?i18n("Шаблон адреса RTSP"):"RTSP"}</label><input id="devManIp" value="${escHtml(m.rtsp||"")}" placeholder="${chN>1?"rtsp://адрес:554/ch{канал}":"rtsp://адрес:554/поток"}" ${onEv("input",["updateManual","rtsp",onEv.value])}>${chN>1?`<p class="rtsp-ch-hint">${i18n("Вместо {канал} консоль подставит номер канала: 1, 2, 3…")}</p>`:cvSrvOk("rtspUrl")?`<p class="rtsp-ch-hint" id="devRtspUrls" aria-live="polite">${rtspUrlsHintHtml(m.rtsp)}</p>`:""}</div>
       ${chN>1?rtspChannelsHtml(m,chN):""}`
@@ -40922,13 +41123,14 @@ function deviceManualHtml(){
       <div><label>Порт</label><input id="devManPort" type="number" min="1" max="65535"${bad("port")} aria-describedby="devManPortErr" value="${m.port}" ${onEv("input",["updateManual","port",onEv.value])} ${onEv("blur",["manualFieldBlur","port",onEv.el])} ${onEv("keydown",["manualFieldKey",onEv.event])}>${manualErrHtml("devManPort",fe.port)}</div>`
       :acfa?`<div><label>IP-адрес</label><input id="devManIp" disabled placeholder="${escHtml(i18n("Не нужен для ACFA"))}" data-tip="${escHtml(i18n("Устройство ACFA подключается без IP-адреса и порта"))}"></div>
       <div><label>Порт</label><input id="devManPort" disabled placeholder="${escHtml(i18n("Не нужен для ACFA"))}"></div>`
-      :`<div><label>${handOf(m,"eventsrc")?"Адрес кассы или сервера":"IP-адрес"}</label><input id="devManIp"${bad("ip")} aria-describedby="devManIpErr" value="${escHtml(m.ip)}" placeholder="192.168.1.100" spellcheck="false" autocomplete="off" ${onEv("input",["updateManual","ip",onEv.value])} ${onEv("blur",["manualFieldBlur","ip",onEv.el])} ${onEv("paste",["manualRangePaste",onEv.event])} ${onEv("keydown",["manualFieldKey",onEv.event])}>${manualErrHtml("devManIp",fe.ip)}</div>
+      :`<div${ma?` class="${modelHidden(m,"port")?"full":"dev-addr3"}"`:""}><label>${ma?escHtml(textOf(ma["x-label"])):handOf(m,"eventsrc")?"Адрес кассы или сервера":"IP-адрес"}</label><input id="devManIp"${bad("ip")} aria-describedby="devManIpErr" value="${escHtml(m.ip)}" placeholder="${escHtml(ma?ma.examples[0]:"192.168.1.100")}" spellcheck="false" autocomplete="off" ${onEv("input",["updateManual","ip",onEv.value])} ${onEv("blur",["manualFieldBlur","ip",onEv.el])} ${onEv("paste",["manualRangePaste",onEv.event])} ${onEv("keydown",["manualFieldKey",onEv.event])}>${manualErrHtml("devManIp",fe.ip)}</div>
       ${handOf(m,"eventsrc")?`<div><label>Сервер</label><select ${onEv("change",["updateManual","server",onEv.value])}><option value="">Выберет система</option>${allocatedServers(wizd.domain).map(x=>`<option value="${x.id}" ${x.id===m.server?"selected":""}>${escHtml(locName(x))}</option>`).join("")}</select></div>`:""}
-      <div><label>Порт</label><input id="devManPort" type="number" min="1" max="65535"${bad("port")} aria-describedby="devManPortErr" value="${m.port}" ${onEv("input",["updateManual","port",onEv.value])} ${onEv("blur",["manualFieldBlur","port",onEv.el])} ${onEv("keydown",["manualFieldKey",onEv.event])}>${manualErrHtml("devManPort",fe.port)}</div>`}
+      ${modelHidden(m,"port")?"":`<div><label>Порт</label><input id="devManPort" type="number" min="1" max="65535"${bad("port")} aria-describedby="devManPortErr" value="${m.port}" ${onEv("input",["updateManual","port",onEv.value])} ${onEv("blur",["manualFieldBlur","port",onEv.el])} ${onEv("keydown",["manualFieldKey",onEv.event])}>${manualErrHtml("devManPort",fe.port)}</div>`}
+      ${ma?modelAddrHintsHtml(m):""}`}
       ${gbt?`<div><label>Имя пользователя</label><input disabled placeholder="${escHtml(i18n("Не нужно для GB/T"))}"></div>
       <div><label>Пароль</label><input disabled placeholder="${escHtml(i18n("Не нужно для GB/T"))}"></div>`
-      :`<div><label>Имя пользователя</label><input value="${escHtml(m.user)}" placeholder="Авто" ${onEv("input",["updateManual","user",onEv.value])}></div>
-      <div><label>Пароль</label>${devPassFieldHtml(m.pass,false,"updateManual('pass',this.value)")}</div>`}
+      :`${modelHidden(m,"login")?"":`<div><label>Имя пользователя</label><input value="${escHtml(m.user)}" placeholder="Авто" ${onEv("input",["updateManual","user",onEv.value])}></div>`}
+      ${modelHidden(m,"password")?"":`<div><label>Пароль</label>${devPassFieldHtml(m.pass,false,"updateManual('pass',this.value)")}</div>`}`}
       ${(()=>{const t=idLocked||range?"":manualIdTaken(),nt=devIdNoteText(t,false);return`<div class="dev-field"><label class="${nt.err?"dev-id-bad-lb":""}">ID</label><input id="devManId" class="${nt.err?"dev-id-bad":""}" aria-invalid="${nt.err?"true":"false"}" value="${escHtml(range?"":idVal)}" placeholder="Авто" ${devIdAttrs(range?i18n("Консоль назначит ID каждому устройству диапазона"):"")} ${idLocked||range?"readonly disabled":""} ${onEv("input",["manualIdInput",onEv.el])}><p class="dev-id-note${nt.err?" err":""}" aria-live="polite">${escHtml(nt.text)}</p></div>`})()}
       <div><label>Короткое имя</label><input value="${escHtml(m.short)}" placeholder="Авто" ${onEv("input",["updateManual","short",onEv.value])}></div>
       ${handOf(m,"eventsrc")?`<div><label>Название</label><input disabled placeholder="${escHtml(i18n("Авто"))}" data-tip="${escHtml(i18n(EVENTSRC_NAME_HINT))}" aria-describedby="devManNameNote"><p class="dev-id-note" id="devManNameNote">${i18n(EVENTSRC_NAME_HINT)}</p></div>`
@@ -40939,6 +41141,7 @@ function deviceManualHtml(){
       ${recShowsSched(m)?`<div class="dev-slot${appear==="sched"?" dev-appear":""}"><label>${i18n("Расписание")}</label>${recSchedFieldHtml(m.recordScheduleId,["updateManual","recordScheduleId"])}</div>`:`<div class="dev-slot off" aria-hidden="true"></div>`}
       ${[["lat","devManLat"],["lon","devManLon"],["azimuth","devManAz"]].map(([k,id])=>`<div${k==="lat"?` class="dev-c1"`:""}><label>${i18n(GEO_LABEL[k])}</label><input id="${id}"${bad(k)} aria-describedby="${id}Err" value="${escHtml(m[k])}" placeholder="${escHtml(i18n("Не задано"))}" inputmode="decimal" autocomplete="off" data-tip="${escHtml(i18n("Ввести градусы. Дробную часть можно отделить точкой или запятой."))}" ${onEv("input",["updateManual",k,onEv.value])} ${onEv("blur",["manualFieldBlur",k,onEv.el])}>${manualErrHtml(id,fe[k])}</div>`).join("")}
       ${m.record==="motion"?`<p class="motion-note">${i18n(camRecRuleOk()?"Консоль создаст детектор движения на сервере и правило записи. Камера будет писать, пока детектор видит движение, и ещё 10 секунд после. Предзапись — 3 секунды. Встроенный детектор можно выбрать в карточке камеры, когда устройство ответит.":"Консоль создаст детектор движения на сервере. Создать правило записи в «Автоматизации», иначе запись не начнётся.")}</p>`:""}`:""}
+      ${modelBlockHtml(m,appear)}
     </div>
   </div>${wizd.manualAddedId?`<div class="nt ok">Устройство добавлено в конфигурацию</div>`:""}`;
 }
@@ -41278,8 +41481,8 @@ function comboOptions(spec){
   }else if(spec.src==="arch"){
     const all=c.pairs?[...new Map(c.pairs.flatMap(([s,d])=>planAllowedArchives(s,d)).map(a=>[a.id,a])).values()]:c.sid?planAllowedArchives(c.sid,c.did):c.lan?lanTargets(find(c.lan)?.n):wizArchList();
     list=(all||[]).map(a=>({v:a.id,l:locName(a),sub:comboArchNote(a)}));
-  }else if(spec.src==="vendor")list=Object.keys(DEVICE_MODELS).sort((a,b)=>a.localeCompare(b)).map(v=>({v,l:v}));
-  else if(spec.src==="model")list=manualModels(c.vendor).map(v=>({v,l:v}));
+  }else if(spec.src==="vendor")list=catalogVendors(c.kind).sort((a,b)=>a.localeCompare(b)).map(v=>({v,l:v}));
+  else if(spec.src==="model")list=catalogModels(c.kind,c.vendor).map(v=>({v,l:v}));
   else if(spec.src==="lstent"){const u=lstById(c.listId);list=u&&!lstEntPath()?lstComboRows(u,u.properties?.entries):[]}
   return[...(spec.head||[]).map(([v,l])=>({v,l})),...list];
 }
@@ -41313,8 +41516,8 @@ function comboGroupHtml(value,on,{defFolder,...o}={}){
   return comboFolderHtml(value,on,{head:[["",def?`${i18n("По умолчанию")} — ${folderPathName(def.id)}`:i18n(wizd?.mode==="device-add"?"Без папки":"Папка мастера")]],ctx,...o});
 }
 function comboArchHtml(value,on,o={}){return comboHtml({src:"arch",value,on,head:[["",i18n("Не задано")]],...o})}
-function comboVendorHtml(value,on,o={}){return comboHtml({src:"vendor",value,on,free:true,...o})}
-function comboModelHtml(vendor,value,on,o={}){return comboHtml({src:"model",ctx:{vendor},value,on,free:true,...o})}
+function comboVendorHtml(value,on,o={}){return comboHtml({src:"vendor",value,on,free:true,...o,ctx:{kind:o.kind||"camera"}})}
+function comboModelHtml(vendor,value,on,o={}){return comboHtml({src:"model",value,on,free:true,...o,ctx:{vendor,kind:o.kind||"camera"}})}
 function comboPop(){
   let p=document.getElementById("comboPop");
   if(!p){
@@ -41676,8 +41879,8 @@ function planAddManual(){
   if(acfa&&(!m.vendor||!m.model)){toast(i18n("Заполните производителя и модель"));return}
   if(m.type!=="camera"&&!acfa&&(!m.ip||!m.vendor||!m.model)){toast(i18n("Заполните IP, производителя и модель"));return}
   // Уходит только адрес, который виден в форме: набранный раньше другой адрес в строку не попадает
-  const addrNorm=!rtsp&&!manualIsGbt(m)&&!handOf(m,"eventsrc");
-  const r={...m,ip:rtsp||acfa?"":addrNorm?manualNormIp(m.ip):m.ip,port:rtsp||acfa?80:manualNormPort(m.port),rtsp:rtsp?(urls[0]||m.rtsp):"",rtspUrl:rtsp?(urls[0]||m.rtsp):"",rtspMore:urls.slice(1),channels:chN,chUrls:chN>1?{...(m.chUrls||{})}:{},status:"ok",...(manualIsGbt(m)?{user:"",pass:""}:{})};
+  const addrNorm=!rtsp&&!manualIsGbt(m)&&!handOf(m,"eventsrc")&&!modelAddr(m);
+  const r={...m,ip:rtsp||acfa?"":addrNorm?manualNormIp(m.ip):m.ip,port:rtsp||acfa?80:manualNormPort(m.port),rtsp:rtsp?(urls[0]||m.rtsp):"",rtspUrl:rtsp?(urls[0]||m.rtsp):"",rtspMore:urls.slice(1),channels:chN,chUrls:chN>1?{...(m.chUrls||{})}:{},kp:{...(m.kp||{})},status:"ok",...(manualIsGbt(m)?{user:"",pass:""}:{})};
   const sid=planServerId();
   if(manualIsRange(m)){planAddManualRange(m,r,sid);return}
   if(planAddrKey(r,"")!=="|:80"&&planFindByAddr(r,SERVER_DOMAIN[sid]||wizd.domain)){planDone(0,1);return}
@@ -41772,7 +41975,7 @@ function planEdit(pid,key,value){
   const row=planByPid(pid);if(!row||addPlan.applying)return;
   planSetField(row,key,value);
   if(key==="channels"||key==="model"&&isRtspVendor(row.r.vendor)&&rtspModelChannels(value)){planChannelsSync(row);return}
-  if(key==="arch"||key==="record"||key==="vendor"){planRender();return}
+  if(key==="arch"||key==="record"||key==="vendor"||key==="model"){planRender();return}
   planSyncRow(row);
 }
 // Правка одного поля строки без перерисовки: её зовут и поле строки, и групповая правка отмеченных
@@ -41780,6 +41983,9 @@ function planSetField(row,key,value){
   if(key==="vendor")value=vendorNorm(value);
   const was=row.r[key];
   row.r[key]=value;
+  if(key==="port")row.r.portTyped=true;
+  // Другая модель — другая ветка схемы: поля модели сбрасываются, порт берёт умолчание ветки, если его не правили
+  if((key==="vendor"||key==="model")&&value!==was&&planShowsAddr(row.source)&&(row.r.type||"camera")==="camera"){row.r.kp={};modelPortSync(row.r)}
   if(key==="vendor"){
     // Адрес следует за производителем, модель другого производителя теряет смысл
     if(planShowsAddr(row.source)&&(row.r.type||"camera")==="camera"){
@@ -41789,7 +41995,7 @@ function planSetField(row,key,value){
       if(isGbtVendor(value)&&!isGbtVendor(was)&&(!+row.r.port||+row.r.port===80))row.r.port=GBT_PORT;
       else if(isGbtVendor(was)&&!isGbtVendor(value)&&+row.r.port===GBT_PORT)row.r.port=80;
     }
-    if(value!==was&&manualModels(value).length&&!manualModels(value).includes(row.r.model))row.r.model=manualModels(value)[0];
+    if(value!==was&&catalogModels(rowKind(row.r),value).length&&!catalogModels(rowKind(row.r),value).includes(row.r.model))row.r.model=catalogModels(rowKind(row.r),value)[0];
   }
   if(key==="arch"){if(!value)row.r.record="none";row.archWas=null}
   if(key==="rtspUrl"){
@@ -41804,7 +42010,7 @@ function planSetField(row,key,value){
     const n=key==="channels"?Math.max(1,Math.min(RTSP_CH_MAX,parseInt(value,10)||1)):rtspModelChannels(value);
     row.r.channels=n;
     if(n>1)row.r.rtspMore=[];
-    if(n>1)row.r.model=rtspChannelModel(n);else if(key==="channels"&&rtspModelChannels(row.r.model))row.r.model="";
+    if(isRtspVendor(row.r.vendor)){if(n>1)row.r.model=rtspChannelModel(n);else if(key==="channels"&&rtspModelChannels(row.r.model))row.r.model=""}
   }
   if(key==="arch")row.archSkip=null;
   if(key==="group")row.groupSkip=null;
@@ -41920,8 +42126,8 @@ function planRowIssues(row){
   const conn=planConnError(row);if(conn)err(conn);
   // Производитель решает, какой драйвер возьмёт устройство: не из списка — поправить здесь же, в строке
   const typed=planIsCam(row)&&!planIsRtsp(r);
-  const keys=Object.keys(DEVICE_MODELS).length;
-  if(!conn&&typed&&keys&&!Object.hasOwn(DEVICE_MODELS,r.vendor))err("Этого производителя нет в списке драйверов. Выбрать производителя из списка");
+  const keys=catalogVendors(rowKind(r)).length;
+  if(!conn&&typed&&keys&&!catalogHas(rowKind(r),r.vendor))err("Этого производителя нет в списке драйверов. Выбрать производителя из списка");
   const sid=planRowServer(row);
   if(sid){const s=find(sid)?.n;if(!s)err("Сервер не найден");else if(s.online===false)err("Сервер не отвечает")}
   if(planHasGeo(row)){const g=geoRowErr(r);if(g)err(g)}
@@ -41943,7 +42149,7 @@ function planRowIssues(row){
       const noUser=!r.user||r.user==="Авто",noPass=!r.pass;
       warn(`${i18n(noUser&&noPass?"Нет логина и пароля":noPass?"Нет пароля":"Нет логина")} — ${i18n("добавится выключенным")}`);
     }
-    if(typed&&keys&&manualModels(r.vendor).length&&!manualModels(r.vendor).includes(r.model))warn("Модели нет в справочнике. Проверить, что драйвер поддерживает эту модель");
+    if(typed&&keys&&catalogModels(rowKind(r),r.vendor).length&&!catalogModels(rowKind(r),r.vendor).includes(r.model))warn("Модели нет в справочнике. Проверить, что драйвер поддерживает эту модель");
     if(planIsCam(row)&&!r.arch)warn("Без архива. Запись не будет работать");
     if(row.archSkip)warn(`${i18n("Архив")} «${row.archSkip}» ${i18n("недоступен серверу этой строки.")} ${i18n(r.arch?"Строка оставила прежний архив":"Архив строки не задан")}`);
     if(row.groupSkip)warn(`${i18n("Папка")} «${row.groupSkip}» ${i18n("находится в другом домене. Строка оставила прежнюю папку")}`);
@@ -41981,7 +42187,9 @@ function planApply(retry){
   const bad=pool.filter(x=>planRowIssues(x).some(i=>i.err));
   const go=()=>{if(!retry&&addPlan.links.length)planLinksApply().catch(e=>toast(problemText(e)));planSend(rows,retry)};
   if(!rows.length){if(retry)toast(i18n("Исправьте ошибки в строках"));else go();return}
-  const warned=rows.filter(x=>planRowIssues(x).some(i=>!i.err));
+  // Модель с общим драйвером (F26): окно открывается и из-за неё, и называет число таких строк
+  const generic=rows.filter(x=>modelWarnText(x.r)).length;
+  const warned=rows.filter(x=>planRowIssues(x).some(i=>!i.err)||modelWarnText(x.r));
   if(!warned.length&&!bad.length){go();return}
   const per=new Map();rows.forEach(x=>{const k=planRowServer(x)||"";per.set(k,(per.get(k)||0)+1)});
   const where=[...per].map(([sid,k])=>`${sid?locName(find(sid)?.n||{name:"—"}):i18n("сервер выберет система")} — ${k}`).join(", ");
@@ -41990,7 +42198,7 @@ function planApply(retry){
   const why=new Map();bad.forEach(x=>planRowIssues(x).filter(i=>i.err).slice(0,1).forEach(i=>{const t=i.text.replace(/\s*«[^»]*»/g,"");why.set(t,(why.get(t)||0)+1)}));   // «ID «cam_1» уже используется» → вид ошибки без ID
   const skip=bad.length?` ${escHtml(i18n("Консоль пропустит строки с ошибками"))}: ${bad.length}. ${escHtml(i18n("Они останутся в плане."))}${[...why].map(([t,k])=>`<br>• ${escHtml(t)} — ${k}`).join("")}`:"";
   const msg=escHtml(`${i18n("Консоль добавит")} ${rows.length} ${planPlural(rows.length,"устройство|устройства|устройств")}: ${where}.`
-    +(off?` ${i18n("Нет логина или пароля. Консоль добавит устройства выключенными")}: ${off}.`:"")+(noArch?` ${i18n("Без архива, запись не будет работать")}: ${noArch}.`:""))+skip;
+    +(off?` ${i18n("Нет логина или пароля. Консоль добавит устройства выключенными")}: ${off}.`:"")+(noArch?` ${i18n("Без архива, запись не будет работать")}: ${noArch}.`:"")+(generic?` ${i18n("Устройства с общим драйвером")}: ${generic}. ${i18n("Сервер добавит их, только если они отвечают.")}`:""))+skip;
   askConfirm("Применить план",msg,"",`${i18n("Добавить")} ${rows.length}`,go,{html:true});
 }
 function planRetry(){planApply(true)}
@@ -42088,10 +42296,10 @@ function planRowHtml(row){
   if(row.open){
     body=`<div class="plan-edit"><div class="plan-issues">${planIssuesHtml(row)}</div>
       ${row.source==="manual"&&handOf(r,"eventsrc")?`<div class="dev-field"><label>${i18n("Название")}</label><input class="dev-inline-input" aria-label="${al("Название")}" disabled placeholder="${escHtml(i18n("Авто"))}" data-tip="${escHtml(i18n(EVENTSRC_NAME_HINT))}"><p class="dev-id-note">${i18n(EVENTSRC_NAME_HINT)}</p></div>`:inp("name","Название",isDefaultDeviceName(r.name)?"":r.name,i18n("По умолчанию"))}
-      <div class="plan-two"><div class="dev-field"><label>${i18n("Производитель")}</label>${comboVendorHtml(r.vendor,["planEdit",row.pid,"vendor"],{lock,pf:"vendor",aria:al("Производитель")})}</div>
-      <div class="dev-field"><label>${i18n("Модель")}</label>${comboModelHtml(r.vendor,r.model,["planEdit",row.pid,"model"],{lock,pf:"model",aria:al("Модель")})}</div></div>
-      ${row.source==="manual"&&rtsp?inp("channels","Каналы",r.channels||1,"1"):""}
-      ${planShowsAddr(row.source)?`${rtsp?inp("rtspUrl",chN>1?"Шаблон адреса RTSP":"RTSP",r.rtspUrl||r.rtsp,chN>1?"rtsp://адрес:554/ch{канал}":"rtsp://адрес:554/поток"):""}${!rtsp||r.ip?`<div class="plan-two">${inp("ip","IP-адрес",r.ip)}${inp("port","Порт",r.port)}</div>`:""}`:""}
+      <div class="plan-two"><div class="dev-field"><label>${i18n("Производитель")}</label>${comboVendorHtml(r.vendor,["planEdit",row.pid,"vendor"],{lock,pf:"vendor",aria:al("Производитель"),kind:rowKind(r)})}</div>
+      <div class="dev-field"><label>${i18n("Модель")}</label><div class="inline-field">${comboModelHtml(r.vendor,r.model,["planEdit",row.pid,"model"],{lock,pf:"model",aria:al("Модель"),kind:rowKind(r)})}${modelWarnHtml(r)}</div></div></div>
+      ${row.source==="manual"&&(rtsp||modelChannelsOn(r))?inp("channels","Каналы",r.channels||1,"1"):""}
+      ${planShowsAddr(row.source)?`${rtsp?inp("rtspUrl",chN>1?"Шаблон адреса RTSP":"RTSP",r.rtspUrl||r.rtsp,chN>1?"rtsp://адрес:554/ch{канал}":"rtsp://адрес:554/поток"):""}${!rtsp||r.ip?(()=>{const ma=modelAddr(r);return`<div class="plan-two">${inp("ip",ma?textOf(ma["x-label"]):"IP-адрес",r.ip,ma?.examples[0])}${modelHidden(r,"port")?"":inp("port","Порт",r.port)}</div>`})():""}`:""}
       ${(()=>{const bad=planIdBad(row);return`<div class="dev-field"><label class="${bad?"dev-id-bad-lb":""}">${i18n("ID")}</label><input class="dev-inline-input${bad?" dev-id-bad":""}" data-pf="identifier" aria-label="${al("ID")}" aria-invalid="${bad?"true":"false"}" value="${escHtml(isAutoIdentifier(r.identifier)?"":r.identifier??"")}" placeholder="${escHtml(i18n("Авто"))}" ${devIdAttrs()} ${dis} ${onEv("input",["planIdInput",row.pid,onEv.el])}><p class="dev-id-note" aria-live="polite"></p></div>`})()}
       <div class="plan-two">${inp("user","Имя пользователя",r.user,i18n("Авто"))}
       <div class="dev-field"><label>${i18n("Пароль")}</label>${devPassFieldHtml(r.pass||"",lock,`planEdit('${row.pid}','pass',this.value)`,`${i18n("Пароль")} · ${who}`,"pass")}</div></div>
@@ -42176,6 +42384,8 @@ function planRender(){
 const PB_EMPTY={user:"",pass:"",vendor:"",model:"",name:"",arch:"",record:"",sched:"",group:"",ip:"",server:"",id:"",lat:"",lon:"",azimuth:""};
 addPlan.sel=new Set();addPlan.bulk=null;addPlan.hit=null;
 function planSelRows(){return addPlan.rows.filter(x=>addPlan.sel.has(x.pid))}
+// Вид каталога для групповой правки: общий вид отмеченных строк; строки разных видов — камеры
+function planSelKind(){const ks=new Set(planSelRows().map(x=>rowKind(x.r)));return ks.size===1?[...ks][0]:"camera"}
 function planSelPrune(){
   // С одной строкой полосы нет: отметки и открытая панель не должны вернуться со следующей строкой
   if(addPlan.rows.length<2){addPlan.sel.clear();addPlan.bulk=null;addPlan.bulkClosing=false;return}
@@ -42347,8 +42557,8 @@ function planBulkHtml(){
     <div class="plan-bulk-body">
     ${grp("Подключение",`${inp("user","Имя пользователя")}
       ${f("Пароль",devPassFieldHtml(b.pass,false,["planBulkSet","pass",onEv.value],i18n("Пароль"),"pb-pass"))}
-      ${f("Производитель",comboVendorHtml(b.vendor,["planBulkSet","vendor"],{head:keep,pf:"pb-vendor",ph:i18n("Не менять")}))}
-      ${f("Модель",b.vendor?comboModelHtml(b.vendor,b.model,["planBulkSet","model"],{head:keep,pf:"pb-model"}):`<select class="dev-inline-select" disabled><option>${i18n("Сначала производитель")}</option></select>`)}
+      ${f("Производитель",comboVendorHtml(b.vendor,["planBulkSet","vendor"],{head:keep,pf:"pb-vendor",ph:i18n("Не менять"),kind:planSelKind()}))}
+      ${f("Модель",b.vendor?comboModelHtml(b.vendor,b.model,["planBulkSet","model"],{head:keep,pf:"pb-model",kind:planSelKind()}):`<select class="dev-inline-select" disabled><option>${i18n("Сначала производитель")}</option></select>`)}
       ${ipF}${srv}`)}
     ${grp("Название и ID",`${f("Название",`<select class="dev-inline-select" data-pf="pb-name" ${onEv("change",["planBulkSet","name",onEv.value])}>${BULK_NAME_TEMPLATES.map(([v,l])=>`<option value="${v}" ${b.name===v?"selected":""}>${escHtml(i18n(l))}</option>`).join("")}</select>`)}${idF}`)}
     ${cams?grp("Запись",`${f("Архив",comboHtml({src:"arch",value:b.arch,on:["planBulkSet","arch"],head:[...keep,["__none__",i18n("Не задано")]],ctx:{pairs},pf:"pb-arch",ph:i18n("Не менять")}))}
