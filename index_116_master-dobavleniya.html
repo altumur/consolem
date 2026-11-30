@@ -40246,7 +40246,7 @@ function geoKindOk(type){return kindHasProp(type||"camera","lat")}
 // Рамка и текст под полем — после ухода из поля (geoBlur); верное значение снимает ошибку сразу
 function geoInputHtml(k,val,on,o={}){
   const err=geoErr(k,val);
-  return`<input class="dev-inline-input${err?" dev-id-bad":""}" data-geo="${k}"${o.pf?` data-pf="${o.pf}"`:""} value="${escHtml(val??"")}" placeholder="${escHtml(i18n("Не задано"))}" inputmode="decimal" autocomplete="off" aria-invalid="${err?"true":"false"}"${o.aria?` aria-label="${escHtml(o.aria)}"`:""} data-tip="${escHtml(i18n("Ввести градусы. Дробную часть можно отделить точкой или запятой."))}" ${o.lock?"disabled":""} ${o.stop?onEv("click",onEv.stop):""} ${onEv("input",[...on,onEv.value])} ${onEv("blur",["geoBlur",onEv.el])}><p class="dev-err" aria-live="polite">${escHtml(err)}</p>`;
+  return`<input class="dev-inline-input${err?" dev-id-bad":""}" data-geo="${k}"${o.pf?` data-pf="${o.pf}"`:""} value="${escHtml(val??"")}" placeholder="${escHtml(i18n(o.ph||"Не задано"))}" inputmode="decimal" autocomplete="off" aria-invalid="${err?"true":"false"}"${o.aria?` aria-label="${escHtml(o.aria)}"`:""} data-tip="${escHtml(i18n("Ввести градусы. Дробную часть можно отделить точкой или запятой."))}" ${o.lock?"disabled":""} ${o.stop?onEv("click",onEv.stop):""} ${onEv("input",[...on,onEv.value])} ${onEv("blur",["geoBlur",onEv.el])}><p class="dev-err" aria-live="polite">${escHtml(err)}</p>`;
 }
 function geoMark(el,show){
   const err=show?geoErr(el.dataset.geo,el.value):"";
@@ -42260,7 +42260,7 @@ function planBulkHtml(){
       ${f("Режим записи",`<select class="dev-inline-select" data-pf="pb-record" ${b.arch==="__none__"?"disabled":""} ${onEv("change",["planBulkSet","record",onEv.value])}>${planBulkRecOptions(b.record)}</select>`)}
       ${f("Расписание",recSchedules().length?`<select class="dev-inline-select" data-pf="pb-sched" ${b.arch==="__none__"?"disabled":""} ${onEv("change",["planBulkSet","sched",onEv.value])}><option value="">${i18n("Не менять")}</option>${recSchedules().map(s=>`<option value="${escHtml(s.id)}" ${b.sched===s.id?"selected":""}>${escHtml(s.name)}</option>`).join("")}</select>`:recSchedFieldHtml("",[]))}
       ${f("Папка",comboFolderHtml(b.group,["planBulkSet","group"],{head:[...keep,["__none__",i18n("По умолчанию")]],ctx:{did:fDid},pf:"pb-group",ph:i18n("Не менять")}))}`):""}
-    ${geos?grp("Геопозиция",GEO_KEYS.map(k=>f(GEO_LABEL[k],geoInputHtml(k,b[k],["planBulkSet",k],{pf:`pb-${k}`}))).join("")):""}
+    ${geos?grp("Геопозиция",GEO_KEYS.map(k=>f(GEO_LABEL[k],geoInputHtml(k,b[k],["planBulkSet",k],{pf:`pb-${k}`,ph:"Не менять"}))).join("")):""}
     ${camOnly}
     <div class="plan-bulk-ft"><button type="button" class="btn s" ${onEv("click",["planBulkClose"])}>${i18n("Отмена")}</button><button type="button" class="btn s pri" id="planBulkApply" ${planBulkAny()&&!planBulkInvalid()?"":"disabled"} ${onEv("click",["planBulkApply"])}>${i18n("Задать")} ${n} ${planPlural(n,"строке|строкам|строкам")}</button></div>
   </div>`;
