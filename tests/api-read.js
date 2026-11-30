@@ -127,8 +127,8 @@
       const pr = k.schema.properties;
       const vendors = (pr.vendor && pr.vendor.examples) || [];
       assert.ok(vendors.length > 0, `${k.kind}: vendor.examples — производители`);
-      // Часть каталога — условие только по vendor и model в then. Ветка модели (условие vendor и model, поля модели,
-      // прототип 117) и ветка, что model не называет (каналы у RTSP), каталога не задают
+      // Часть каталога — условие только по vendor и model в then. Ветка модели (условие vendor и model, поля модели)
+      // и ветка, что model не называет (каналы у RTSP), каталога не задают
       for (const part of (k.schema.allOf || []).filter((x) => x.if && x.if.properties && x.if.properties.vendor && !x.if.properties.model && x.then && x.then.properties && x.then.properties.model)) {
         const v = part.if.properties.vendor.const, m = part.then.properties.model;
         assert.ok(vendors.includes(v), `${k.kind}: модели ${v} — производитель из examples`);

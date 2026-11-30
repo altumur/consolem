@@ -833,7 +833,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   comboClose();
   ok(![...document.querySelectorAll("#wbd .dev-manual select option")].some((o) => flatFolders().some((f) => f.id === o.value) || arch.some((a) => a.id === o.value)), "форма: обычных списков папок и архивов нет");
   DEVICE_MODELS["Длинный список"] = Array.from({ length: 300 }, (_, i) => "M-" + i);
-  // Прототип 117: модели камеры берутся из справочника вида, а не из общего объединения
+  // Модели камеры берутся из справочника вида, а не из общего объединения
   if (typeof DEVICE_CATALOG !== "undefined" && DEVICE_CATALOG.camera) DEVICE_CATALOG.camera["Длинный список"] = DEVICE_MODELS["Длинный список"];
   s3Cam("10.8.0.5", { vendor: "Длинный список", model: "M-1" });
   const s3M = s3Cb("updateManual|model");
