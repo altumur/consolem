@@ -39,5 +39,8 @@ Object.assign(window.I18N_EN,{
 "Ввести число от 0 до 360.":"Enter a number from 0 to 360.",
 "Широта: ввести число от −90 до 90":"Latitude: enter a number from −90 to 90",
 "Долгота: ввести число от −180 до 180":"Longitude: enter a number from −180 to 180",
-"Азимут: ввести число от 0 до 360":"Azimuth: enter a number from 0 to 360"
+"Азимут: ввести число от 0 до 360":"Azimuth: enter a number from 0 to 360",
+"Консоль пропустит строки с ошибками":"The console will skip rows with errors",
+"Они останутся в плане.":"They stay in the plan.",
+"В плане нет новых устройств. Исправить ошибки в строках.":"The plan has no new devices. Fix the errors in the rows."
 });

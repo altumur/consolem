@@ -26001,7 +26001,8 @@ function colorFull(c){return/^#[0-9a-f]{3}$/i.test(c||"")?"#"+[...c.slice(1)].ma
 const POS_AREA0={x:.02,y:.04,w:.52,h:.74};
 const POS_PRESETS=[["tl","Слева вверху",{x:.02,y:.04,w:.52,h:.74}],["tr","Справа вверху",{x:.46,y:.04,w:.52,h:.74}],
   ["bl","Слева внизу",{x:.02,y:.22,w:.52,h:.74}],["br","Справа внизу",{x:.46,y:.22,w:.52,h:.74}],["bottom","Полосой внизу",{x:.03,y:.72,w:.94,h:.25}]];
-const POS_DRIVERS=["PosXml","POSLegacy","Commax Complex Server","Live Eye"];
+// Драйверы кассы — из вида eventsrc: kinds[eventsrc].schema.properties.vendor.examples
+function posDrivers(){return kindProps("eventsrc").vendor?.examples||[]}
 const POS_TERMINALS=["XML PROTOCOL","DOS TO WIN","RUSSIAN SIEMENS","SUPERMAG UKM","CRYSTAL UKM 323","KKM","ALOHA","MICROS XML","MICROS 9700","NCR USA","IBM LAN","EPSON","SHARP","CASIOHQT2100","WINCOR SPANISH","WINCOR BA63","POSITOUCH","VECTRON","DEBUG POS"];
 const POS_FONTS=["Courier New","Consolas","Lucida Console","Arial","Segoe UI"];
 const POS_RAW_LIMIT=50;
@@ -26326,7 +26327,7 @@ const posAdvOpen=new Set();
 function posAdvTog(id,el){if(el.parentElement.open)posAdvOpen.delete(id);else posAdvOpen.add(id)}
 function posConnHtml(n){
   const drv=cardFldVal("Производитель",cardFldOrig("Производитель",n.vendor))||"PosXml",legacy=drv==="POSLegacy",proto=posVal(n,"protocol")||"tcp";
-  const drvSel=`<div><label>${i18n("Драйвер")}</label><select data-df="Производитель" data-orig="${escHtml(cardFldOrig("Производитель",n.vendor)||"")}" ${onEv("change",["posDriverSet",onEv.el])}>${(POS_DRIVERS.includes(drv)?POS_DRIVERS:[drv,...POS_DRIVERS]).map(d=>`<option value="${escHtml(d)}" ${d===drv?"selected":""}>${escHtml(d)}${d==="PosXml"?` · ${i18n("рекомендуем")}`:""}</option>`).join("")}</select></div>`;
+  const drvSel=`<div><label>${i18n("Драйвер")}</label><select data-df="Производитель" data-orig="${escHtml(cardFldOrig("Производитель",n.vendor)||"")}" ${onEv("change",["posDriverSet",onEv.el])}>${(posDrivers().includes(drv)?posDrivers():[drv,...posDrivers()]).map(d=>`<option value="${escHtml(d)}" ${d===drv?"selected":""}>${escHtml(d)}${d==="PosXml"?` · ${i18n("рекомендуем")}`:""}</option>`).join("")}</select></div>`;
   const com=proto==="rs232"?`${posSel(n.id,"comPort","COM-порт",[...new Set([n.comPort||"COM1","COM1","COM2","COM3","COM4"])],n.comPort||"COM1")}${posSel(n.id,"baudRate","Скорость, бит/с",nodeProps(n).baudRate?.enum||[9600],posVal(n,"baudRate"))}${posSel(n.id,"parity","Чётность",["none","even","odd"].map(k=>[k,POS_ENUM_RU.parity[k]]),posVal(n,"parity"))}`:"";
   const udp=proto==="udp"?posNum(n.id,n,"udpMaxPacket","Наибольший пакет, байт"):"";
   const enc=posSel(n.id,"encoding","Кодировка",["auto","dos2win","utf8"].map(k=>[k,POS_ENUM_RU.encoding[k]]),posVal(n,"encoding"));
@@ -37999,7 +38000,7 @@ function foundModelField(r){
 }
 function changeFoundVendor(id,vendor){
   const r=wizd.devResults.find(x=>x.id===id);if(!r)return;
-  r.vendor=vendor;r.model=manualModels(vendor)[0]||r.model||"";renderDeviceWizard();
+  vendor=vendorNorm(vendor);r.vendor=vendor;r.model=manualModels(vendor)[0]||r.model||"";renderDeviceWizard();
 }
 function hasLinkedArchive(arch){return!!arch}
 // Нового устройства на сервере ещё нет, поэтому выбор архива — среди хранилищ
@@ -40597,6 +40598,7 @@ function changeManualType(type){
   wizd.manual.type=type;wizd.manualAddedId=null;wizd.manualShow=new Set();wizd.manualStrict=false;renderDeviceWizard();
 }
 function changeManualVendor(vendor){
+  vendor=vendorNorm(vendor);
   const m=wizd.manual,was=isGbtVendor(m.vendor);
   if(!isRtspVendor(vendor))m.channels=1;
   m.vendor=vendor;m.model=manualModels(vendor)[0]||"";
@@ -40873,7 +40875,10 @@ function decodeCsvBuffer(buf){
   }
   return new TextDecoder("utf-8").decode(b).replace(/^\uFEFF/,"");
 }
-function vendorKnownName(v){const k=String(v||"").trim().toLowerCase();return k?Object.keys(DEVICE_MODELS).find(x=>x.toLowerCase()===k)||"":""}
+// Производитель без учёта регистра и пробелов: «hik vision» — «Hikvision». Так сверяют производителя из любого источника
+function vendorKey(v){return String(v||"").replace(/\s+/g,"").toLowerCase()}
+function vendorKnownName(v){const k=vendorKey(v);return k?Object.keys(DEVICE_MODELS).find(x=>vendorKey(x)===k)||"":""}
+function vendorNorm(v){return vendorKnownName(v)||v}
 function csvColMapFromHeader(headerCols){
   const map={};
   headerCols.forEach((h,i)=>{const key=CSV_HEADER_TO_KEY[String(h||"").trim().toLowerCase()];if(key!=null&&map[key]==null)map[key]=i});
@@ -41491,6 +41496,7 @@ function planPush(source,r0,x={}){
   const did=x.domainId||SERVER_DOMAIN[sid]||wizd.domain;
   wizardFolder();
   const r={...r0};delete r.planned;delete r.errors;delete r.warns;
+  if(r.vendor)r.vendor=vendorNorm(r.vendor);   // производитель любого источника — по написанию из списка драйверов
   // У производителя RTSP адрес — только поток: IP и порта в строке нет, значит, и в запросе им быть незачем
   if(planShowsAddr(source)&&(r.type||"camera")==="camera"&&isRtspVendor(r.vendor)){r.ip="";r.port=80}
   r.streamsMode=planStreamsDefault(source,r);
@@ -41684,6 +41690,7 @@ function planEdit(pid,key,value){
 }
 // Правка одного поля строки без перерисовки: её зовут и поле строки, и групповая правка отмеченных
 function planSetField(row,key,value){
+  if(key==="vendor")value=vendorNorm(value);
   const was=row.r[key];
   row.r[key]=value;
   if(key==="vendor"){
@@ -41882,17 +41889,22 @@ function planPlural(n,forms){return i18n(plural(n,forms))}
 function planApply(retry){
   if(addPlan.applying)return;
   retry=retry===true;
-  const rows=retry?planFailRows().filter(x=>!planRowIssues(x).some(i=>i.err)):planOkRows();
+  const pool=retry?planFailRows():addPlan.rows.filter(x=>x.state==="plan");
+  const rows=pool.filter(x=>!planRowIssues(x).some(i=>i.err));
+  const bad=pool.filter(x=>planRowIssues(x).some(i=>i.err));
   const go=()=>{if(!retry&&addPlan.links.length)planLinksApply().catch(e=>toast(problemText(e)));planSend(rows,retry)};
   if(!rows.length){if(retry)toast(i18n("Исправьте ошибки в строках"));else go();return}
   const warned=rows.filter(x=>planRowIssues(x).some(i=>!i.err));
-  if(!warned.length){go();return}
+  if(!warned.length&&!bad.length){go();return}
   const per=new Map();rows.forEach(x=>{const k=planRowServer(x)||"";per.set(k,(per.get(k)||0)+1)});
   const where=[...per].map(([sid,k])=>`${sid?locName(find(sid)?.n||{name:"—"}):i18n("сервер выберет система")}: ${k}`).join(", ");
   const off=rows.filter(x=>missingDeviceCredentials(x.r)).length,noArch=rows.filter(x=>planIsCam(x)&&!x.r.arch).length;
-  const msg=`${i18n("Будет добавлено")}: ${rows.length} ${planPlural(rows.length,"устройство|устройства|устройств")} — ${where}.`
-    +(off?` ${i18n("Нет логина или пароля. Консоль добавит устройства выключенными")}: ${off}.`:"")+(noArch?` ${i18n("Без архива, запись не будет работать")}: ${noArch}.`:"");
-  askConfirm("Применить план",msg,"",`${i18n("Добавить")} ${rows.length}`,go,{rawMsg:true});
+  // Строки с ошибками остаются в плане: окно называет, сколько их и по какой причине
+  const why=new Map();bad.forEach(x=>planRowIssues(x).filter(i=>i.err).slice(0,1).forEach(i=>why.set(i.text,(why.get(i.text)||0)+1)));
+  const skip=bad.length?` ${escHtml(i18n("Консоль пропустит строки с ошибками"))}: ${bad.length}. ${escHtml(i18n("Они останутся в плане."))}${[...why].map(([t,k])=>`<br>${escHtml(t)}: ${k}`).join("")}`:"";
+  const msg=escHtml(`${i18n("Будет добавлено")}: ${rows.length} ${planPlural(rows.length,"устройство|устройства|устройств")} — ${where}.`
+    +(off?` ${i18n("Нет логина или пароля. Консоль добавит устройства выключенными")}: ${off}.`:"")+(noArch?` ${i18n("Без архива, запись не будет работать")}: ${noArch}.`:""))+skip;
+  askConfirm("Применить план",msg,"",`${i18n("Добавить")} ${rows.length}`,go,{html:true});
 }
 function planRetry(){planApply(true)}
 function planSend(rows,retry){
@@ -42015,7 +42027,7 @@ function planFootHtml(){
   if(addPlan.added.length&&!addPlan.rows.length&&!addPlan.links.length&&!planFailRows().length)return`<button type="button" class="btn pri" ${onEv("click",["closeWizard"])}>${i18n("Готово")}</button>`;
   const ok=planOkRows().length+addPlan.links.length;
   const failN=planFailRows().length,busy=addPlan.applying;
-  const why=busy?i18n("Идёт применение плана"):!addPlan.rows.length&&!addPlan.links.length?i18n("План пуст"):!ok?i18n("Нет строк без ошибок"):"";
+  const why=busy?i18n("Идёт применение плана"):!addPlan.rows.length&&!addPlan.links.length?i18n("План пуст"):!ok?i18n("В плане нет новых устройств. Исправить ошибки в строках."):"";
   return`${failN?`<button type="button" class="btn" id="planRetryBtn" ${busy?`data-loading aria-busy="true" aria-disabled="true" data-tip="${i18n("Идёт применение плана")}"`:""} ${onEv("click",["planRetry"])}>${i18n("Повторить неудачные")} (${failN})</button>`:""}
     <button type="button" class="btn pri" id="planApplyBtn" data-fk="plan-apply" ${busy?`data-loading aria-busy="true" aria-disabled="true"`:ok?"":"disabled"} ${why?`data-tip="${escHtml(why)}"`:""} ${onEv("click",["planApply"])}>${i18n("Добавить")} ${ok} ${planPlural(ok,"устройство|устройства|устройств")}</button>`;
 }

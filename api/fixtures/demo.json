@@ -20181,7 +20181,13 @@
        "lang": "ru"
       },
       "type": "string",
-      "x-search": true
+      "x-search": true,
+      "examples": [
+       "Commax Complex Server",
+       "Live Eye",
+       "POSLegacy",
+       "PosXml"
+      ]
      },
      "words": {
       "type": "array",
@@ -25570,7 +25576,7 @@
     "text": "Источник событий (касса)",
     "lang": "ru"
    },
-   "version": "1.3",
+   "version": "1.4",
    "uses": [
     {
      "id": "vms.camera/1",

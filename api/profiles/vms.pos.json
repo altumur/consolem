@@ -1,6 +1,6 @@
 {
  "id": "vms.pos/1",
- "version": "1.3",
+ "version": "1.4",
  "label": "Источник событий (касса)",
  "owner": "mockup",
  "reviewers": [
@@ -474,6 +474,10 @@
   "pos/raw"
  ],
  "changes": [
+  {
+   "version": "1.4",
+   "what": "Пробел F22 отчёта против Axxon One: у вида `eventsrc` в схеме поля `vendor` список `examples` — драйверы кассы из документации Axxon One: Commax Complex Server, Live Eye, POSLegacy, PosXml. Значение вне списка сервер принимает, как раньше. Поля и типы не менялись"
+  },
   {
    "version": "1.3",
    "what": "Пробелы C33 и C34 отчёта против Axxon One: поля `breakUnusedConnections` и `streamsMode`; вид `eventsrc` со `schemaPerUnit`: схема объекта (`GET /units/{uid}/schema`) даёт у `terminalType` список типов терминала драйвера (`examples`, `allOf` по `vendor`: POSLegacy — 64 типа с «None», PosXml — XML PROTOCOL). Значение вне списка сервер принимает, как раньше. Прежние поля и типы не менялись"
