@@ -1865,6 +1865,7 @@ fieldset.rl-tags{border:0;padding:0;min-width:0;margin-top:6px}.rl-tags>legend{d
 .plan-edit{display:flex;flex-direction:column;gap:6px;padding:2px 8px 8px 8px;border-top:1px solid var(--ln)}
 .plan-edit .dev-field{margin-top:0}
 .plan-two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.plan-three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-items:start}
 .plan-err{color:var(--one-danger-text)}
 .plan-warn{color:var(--one-warning-text);font-size:12px}
 .plan-ok{color:var(--one-success-text)}
@@ -3926,6 +3927,7 @@ body:has(.ttu) #tst:not(.in-fs){bottom:144px}
 <!-- ONE PSIM: мост по ONE.PSIM.PrototypeKit, подключён после стилей прототипа -->
 <link rel="stylesheet" href="assets/one-psim/bridge.css">
 <script src="assets/i18n-en.js"></script>
+<script src="assets/i18n-en-116.js"></script>
 <!-- API: контракт, эталонный набор, встроенный сервер и клиент (api/README.md) -->
 <script src="api/openapi.js"></script>
 <script src="api/fixture.js"></script>
@@ -14435,7 +14437,7 @@ function seedFound(disc){
     found[d.domainId]=d.candidates.map(c=>({id:c.id,name:c.name,ip:c.ip,port:c.port,mac:c.mac,vendor:c.vendor,model:c.model,
       status:c.support,user:c.login||"",pass:c.password||"",type:c.type})).map(x=>Object.assign({
       ...x,added:false,addedId:null,user:"",pass:"",name:"",short:"",identifier:"",
-      arch:arch.find(a=>archDomainId(a)===d.domainId)?.id||"",group:"",record:"motion",lat:"0",lon:"0",azimuth:"0",discoveredName:x.name},
+      arch:arch.find(a=>archDomainId(a)===d.domainId)?.id||"",group:"",record:"motion",lat:"",lon:"",azimuth:"",discoveredName:x.name},
       was.has(x.id)?Object.fromEntries(FOUND_KEEP.map(k=>[k,was.get(x.id)[k]])):{}));
   });
   // Найденное раскрыто сразу: это то, с чего начинают в пустой системе, и
@@ -37539,7 +37541,7 @@ function initDeviceWizard(c){
     devMode:"current",templateId:"",devResults:[],devFieldsPop:false,devViewMode:defaultDevViewMode(),devSelected:new Set(),
     tplPop:false,modePop:false,tplFilter:"",
     bulkUser:"",bulkPass:"",
-    manual:{type:"camera",ip:"",port:80,vendor:Object.keys(DEVICE_MODELS)[0]||"",model:Object.values(DEVICE_MODELS)[0]?.[0]||"",rtsp:"",user:"",pass:"",name:"",short:"",identifier:"",arch:"",group:"",record:"motion",lat:"0",lon:"0",azimuth:"0",ipMode:"one",ipTo:""},
+    manual:{type:"camera",ip:"",port:80,vendor:Object.keys(DEVICE_MODELS)[0]||"",model:Object.values(DEVICE_MODELS)[0]?.[0]||"",rtsp:"",user:"",pass:"",name:"",short:"",identifier:"",arch:"",group:"",record:"motion",lat:"",lon:"",azimuth:"",ipMode:"one",ipTo:""},
     csvRows:[],csvName:"",csvError:"",csvSel:new Set(),csvFilter:"",csvFiltPop:false,csvSelOnly:false,csvStatuses:{ok:true,manual:true,bad:true}
   };
   // Архив по умолчанию — первый из доступных в этом мастере (домен, сервер),
@@ -37914,7 +37916,7 @@ function devSearchEta(){
 // Найденное устройство → строка мастера с полями формы добавления
 function wizFoundRow(c){
   const x=candRow(c);
-  return{...x,added:false,addedId:null,user:"",pass:"",name:"",short:"",identifier:"",arch:devFoundArch(x),group:"",record:"motion",lat:"0",lon:"0",azimuth:"0",discoveredName:x.name};
+  return{...x,added:false,addedId:null,user:"",pass:"",name:"",short:"",identifier:"",arch:devFoundArch(x),group:"",record:"motion",lat:"",lon:"",azimuth:"",discoveredName:x.name};
 }
 function applyFoundAuth(r){
   if(!r.user&&wizd.bulkUser)r.user=wizd.bulkUser;
@@ -37925,6 +37927,7 @@ function foundConnectionError(r){
   if(!r.port)return"Укажите порт";
   if(r.status==="bad"||!r.vendor||!r.model)return"Указать производителя и модель";
   if(!isAutoIdentifier(r.identifier)&&identifierTaken(deviceTarget(),r.identifier))return"ID уже используется";
+  if(geoKindOk(r.type))return geoRowErr(r);
   return"";
 }
 function updateFoundDevice(id,key,value){
@@ -39870,9 +39873,7 @@ function deviceIpsrvNodeFromCsvRow(r,server){
   const autoName=isDefaultDeviceName(r.name)?(r.model||"IP-сервер"):r.name;
   const identifier=isAutoIdentifier(r.identifier)?"":String(r.identifier).trim();
   const node={id,type:"ipsrv",subtype:kind.subtype||"nvr",name:autoName,identifier,short:r.short??"",ip:r.ip,port:+r.port||80,vendor:r.vendor||"",model:r.model||"",online:true,user:r.user&&r.user!=="Авто"?r.user:"",pass:r.pass||"",devices:[],configMode:"current"};
-  if(r.lat!=""&&r.lat!=null)node.lat=r.lat;
-  if(r.lon!=""&&r.lon!=null)node.lon=r.lon;
-  if(r.azimuth)node.azimuth=r.azimuth;
+  geoApply(node,r);
   return node;
 }
 function isAutoIdentifier(value){
@@ -40029,9 +40030,7 @@ function deviceNodeFromData(r,server,opts={}){
   if(handOf(s,"server")&&(node.type==="camera"||handOf(node,"ipsrv")))node.srvId=s.id;
   else bindArchServer(node);
   node.rec=r.arch&&r.record==="always"?"always":r.arch&&r.record==="motion"?"motion":"none";
-  if(r.lat!=""&&r.lat!=null)node.lat=r.lat;else node.lat="0";
-  if(r.lon!=""&&r.lon!=null)node.lon=r.lon;else node.lon="0";
-  if(r.azimuth)node.azimuth=r.azimuth;
+  geoApply(node,r);
   if(node.rec==="motion")node.devices.push({id:id+"det",type:"det",name:"Детектор движения",kind:DET_KIND_RU.motion,online:true});
   if(opts.disabled)node.enabled=false;
   return node;
@@ -40121,6 +40120,39 @@ function finishBulkDevices(list,disableWithoutCreds=false){
     paint();renderDeviceWizard();toast(`Добавлено устройств: ${count}`);
   });
 }
+// ── Геопозиция: проверка широты, долготы и азимута (F25) ──
+// Число с точкой или запятой; широта −90…90, долгота −180…180, азимут 0…360. Пустое поле — «не задано»: в запрос оно не идёт.
+// Проверяет только консоль: пределов в контракте нет
+const GEO_LIM={lat:[-90,90,"Ввести число от −90 до 90."],lon:[-180,180,"Ввести число от −180 до 180."],azimuth:[0,360,"Ввести число от 0 до 360."]};
+const GEO_ROW_ERR={lat:"Широта: ввести число от −90 до 90",lon:"Долгота: ввести число от −180 до 180",azimuth:"Азимут: ввести число от 0 до 360"};
+const GEO_LABEL={lat:"Широта",lon:"Долгота",azimuth:"Азимут"};
+const GEO_KEYS=["lat","lon","azimuth"];
+function geoStr(v){return String(v??"").trim().replace("−","-").replace(",",".")}
+function geoBad(k,v){
+  const s=geoStr(v);if(s==="")return false;
+  if(!/^[+-]?\d+(\.\d+)?$/.test(s))return true;
+  const x=+s,l=GEO_LIM[k];return x<l[0]||x>l[1];
+}
+function geoErr(k,v){return geoBad(k,v)?i18n(GEO_LIM[k][2]):""}
+// Первая ошибка геопозиции записи (строка мастера, строка плана); пусто — всё верно
+function geoRowErr(r){const k=GEO_KEYS.find(x=>geoBad(x,r[x]));return k?GEO_ROW_ERR[k]:""}
+// Записывает в узел только заданное: запятая уже стала точкой, пустое поле узел не получает
+function geoApply(node,r){GEO_KEYS.forEach(k=>{const v=geoStr(r[k]);if(v!=="")node[k]=v})}
+// Есть ли у вида поля геопозиции: у ACFA и источника событий их нет, поле скрыто
+function geoKindOk(type){return kindHasProp(type||"camera","lat")}
+// Поле геопозиции в карточке найденного, в строке плана и в групповой правке; в форме «По адресу» — свои поля (manualFieldErrors)
+// Рамка и текст под полем — после ухода из поля (geoBlur); верное значение снимает ошибку сразу
+function geoInputHtml(k,val,on,o={}){
+  const err=geoErr(k,val);
+  return`<input class="dev-inline-input${err?" dev-id-bad":""}" data-geo="${k}"${o.pf?` data-pf="${o.pf}"`:""} value="${escHtml(val??"")}" placeholder="${escHtml(i18n("Не задано"))}" inputmode="decimal" autocomplete="off" aria-invalid="${err?"true":"false"}"${o.aria?` aria-label="${escHtml(o.aria)}"`:""} data-tip="${escHtml(i18n("Ввести градусы. Дробную часть можно отделить точкой или запятой."))}" ${o.lock?"disabled":""} ${o.stop?onEv("click",onEv.stop):""} ${onEv("input",[...on,onEv.value])} ${onEv("blur",["geoBlur",onEv.el])}><p class="dev-err" aria-live="polite">${escHtml(err)}</p>`;
+}
+function geoMark(el,show){
+  const err=show?geoErr(el.dataset.geo,el.value):"";
+  el.classList.toggle("dev-id-bad",!!err);el.setAttribute("aria-invalid",err?"true":"false");
+  const p=el.parentElement?.querySelector(".dev-err");if(p)p.textContent=err;
+}
+function geoBlur(el){if(el&&el.isConnected)geoMark(el,true)}
+document.addEventListener("input",e=>{const el=e.target;if(el?.dataset?.geo&&el.classList.contains("dev-id-bad")&&!geoBad(el.dataset.geo,el.value))geoMark(el,false)});
 function devCardFieldHtml(r,lock,type){
   const id=lock?`<div class="dev-ro">${escHtml(deviceIdentifierPreview(r)||"—")}</div>`:`${(()=>{const t=foundIdTaken(r),nt=devIdNoteText(t,false);return`<input class="dev-inline-input${nt.err?" dev-id-bad":""}" data-found-id="${escHtml(r.id)}" aria-invalid="${nt.err?"true":"false"}" value="${escHtml(r.identifier||"")}" placeholder="Авто" ${devIdAttrs()} ${onEv("click",onEv.stop)} ${onEv("input",["foundIdInput",`${r.id}`,onEv.el])}><p class="dev-id-note${nt.err?" err":""}" aria-live="polite">${escHtml(nt.text)}</p>`})()}`;
   switch(type){
@@ -40133,9 +40165,7 @@ function devCardFieldHtml(r,lock,type){
     }
     case"record":return foundRecordFieldHtml(r,lock);
     case"id":return `<label class="${!lock&&foundIdTaken(r)?"dev-id-bad-lb":""}">ID</label>${id}`;
-    case"lat":return `<label>Широта</label><input class="dev-inline-input" value="${escHtml(r.lat??"0")}" ${lock?"disabled":""} ${onEv("click",onEv.stop)} ${onEv("input",["updateFoundDevice",`${r.id}`,"lat",onEv.value])}>`;
-    case"lon":return `<label>Долгота</label><input class="dev-inline-input" value="${escHtml(r.lon??"0")}" ${lock?"disabled":""} ${onEv("click",onEv.stop)} ${onEv("input",["updateFoundDevice",`${r.id}`,"lon",onEv.value])}>`;
-    case"azimuth":return `<label>Азимут</label><input class="dev-inline-input" value="${escHtml(r.azimuth||"0")}" ${lock?"disabled":""} ${onEv("click",onEv.stop)} ${onEv("input",["updateFoundDevice",`${r.id}`,"azimuth",onEv.value])}>`;
+    case"lat":case"lon":case"azimuth":return `<label>${i18n(GEO_LABEL[type])}</label>${geoInputHtml(type,r[type],["updateFoundDevice",`${r.id}`,type],{lock,stop:true})}`;
     default:return"";
   }
 }
@@ -40164,9 +40194,11 @@ function deviceResultCard(r){
     parts.push(`<div class="dev-field dev-gc5r2">${devCardFieldHtml(r,lock,"record")}</div>`);
     if(mode==="extended"){
       parts.push(`<div class="dev-field dev-gc2r3">${devCardFieldHtml(r,lock,"id")}</div>`);
-      parts.push(`<div class="dev-field dev-geo dev-gc3r3">${devCardFieldHtml(r,lock,"lat")}</div>`);
-      parts.push(`<div class="dev-field dev-geo dev-gc4r3">${devCardFieldHtml(r,lock,"lon")}</div>`);
-      parts.push(`<div class="dev-field dev-geo dev-gc5r3">${devCardFieldHtml(r,lock,"azimuth")}</div>`);
+      if(geoKindOk(r.type)){
+        parts.push(`<div class="dev-field dev-geo dev-gc3r3">${devCardFieldHtml(r,lock,"lat")}</div>`);
+        parts.push(`<div class="dev-field dev-geo dev-gc4r3">${devCardFieldHtml(r,lock,"lon")}</div>`);
+        parts.push(`<div class="dev-field dev-geo dev-gc5r3">${devCardFieldHtml(r,lock,"azimuth")}</div>`);
+      }
     }
   }
   const rowCls=rows===1?"dev-card-1row":rows===2?"dev-card-2row":"dev-card-3row";
@@ -40456,7 +40488,7 @@ function updateManual(key,value){
   if((key==="ip"||key==="port")&&manualIsGbt(wizd.manual))gbtNotePaint();
   if(key==="arch"&&!hasLinkedArchive(value))wizd.manual.record="none";
   if(key==="arch"||key==="record")renderDeviceWizard();
-  else if(key==="ip"||key==="ipTo"||key==="port"){
+  else if(key==="ip"||key==="ipTo"||key==="port"||GEO_KEYS.includes(key)){
     if(!manualFieldErrors(wizd.manual)[key])wizd.manualShow?.delete(key);   // верное значение сразу снимает ошибку
     manualCheckPaint();
   }
@@ -40477,7 +40509,7 @@ function detectManualModel(){
   const m=wizd.manual;
   if(handOf(m,"acfa"))return;   // у ACFA адреса нет: модель выбирают вручную
   if(!m.ip||!m.port||!m.vendor){toast("Указать IP, порт и производителя");return}
-  const fe=manualFieldErrors(m),feKey=["ip","ipTo","port"].find(k=>fe[k]);
+  const fe=manualFieldErrors(m),feKey=["ip","ipTo","port",...GEO_KEYS].find(k=>fe[k]);
   if(feKey){manualShowAll();manualCheckPaint();toast(fe[feKey]);return}
   if(manualIsRange(m)){toast(i18n("Консоль определяет модель только по одному адресу. Ввести один адрес"));return}
   // Модель сообщает само устройство: спрашиваем через сервер. Определить модель может только драйвер: вместе с адресом
@@ -40499,7 +40531,7 @@ function addManualDevice(){
   if(m.type==="camera"&&!m.rtsp&&(!m.vendor||!m.model)){toast("Указать производителя и модель или адрес RTSP");return}
   if(m.type!=="camera"&&!handOf(m,"acfa")&&(!m.ip||!m.vendor||!m.model)){toast("Заполните IP, производителя и модель");return}
   if(handOf(m,"acfa")&&(!m.vendor||!m.model)){toast("Заполните производителя и модель");return}
-  const fe=manualFieldErrors(m,true),feKey=["ip","ipTo","port"].find(k=>fe[k]);
+  const fe=manualFieldErrors(m,true),feKey=["ip","ipTo","port",...GEO_KEYS].find(k=>fe[k]);
   if(feKey){manualShowAll();manualCheckPaint();toast(fe[feKey]);return}
   if(manualIsRange(m)){toast(i18n("Ввести один адрес"));return}
   if(missingManualCredentials(m)){askAddWithoutCredentials(()=>commitManualDevice(true));return}
@@ -40523,9 +40555,7 @@ function manualNode(m,s,disabled,prof){
   if(chN>1){
     delete common._f;
     node={...common,type:"ipsrv",subtype:"nvr",model:rtspChannelModel(chN),name:isDefaultDeviceName(m.name.trim())?i18n("RTSP-регистратор"):common.name};
-    if(m.lat)node.lat=m.lat;
-    if(m.lon)node.lon=m.lon;
-    if(m.azimuth)node.azimuth=m.azimuth;
+    geoApply(node,m);
     node.devices=rtspChannelCams(node.id,rtspChannelUrls(m,chN),{short:m.short,arch:m.arch,rec:m.record==="always"?"always":m.record==="motion"?"motion":"none"});
     if(handOf(s,"server"))setDevServer(node,s.id);else bindArchServer(node);
     return node;
@@ -40533,7 +40563,8 @@ function manualNode(m,s,disabled,prof){
   if(handOf(m,"storage"))node={...common,type:"ipsrv",subtype:"nvr",devices:[{id:common.id+"storage",type:"storage",name:"Встроенное хранилище",online:true,devices:[]}]};
   else if(handOf(m,"eventsrc"))node={...common,type:"eventsrc",...(m.server?{srvId:m.server}:{})};
   else if(handOf(m,"acfa"))node={...common,type:"acfa"};
-  else node={...common,type:"camera",arch:m.arch||null,rec:m.record==="always"?"always":m.record==="motion"?"motion":"none",lat:m.lat,lon:m.lon,azimuth:m.azimuth};
+  else node={...common,type:"camera",arch:m.arch||null,rec:m.record==="always"?"always":m.record==="motion"?"motion":"none"};
+  if(node.type==="camera")geoApply(node,m);
   if(node.type==="camera"&&m.record==="motion")node.devices.push({id:node.id+"det",type:"det",name:"Детектор движения",kind:DET_KIND_RU.motion,online:true});
   if(handOf(s,"server"))setDevServer(node,s.id);else bindArchServer(node);
   return node;
@@ -40574,6 +40605,7 @@ function manualAddrChecked(m){return!manualIsRtsp(m)&&!manualIsGbt(m)&&!handOf(m
 // strict — для «В план» и строки плана: пустой порт тоже ошибка (в форме пустое поле не красим, пока не нажали «В план»)
 function manualFieldErrors(m,strict){
   const e={};
+  if(m.type==="camera")GEO_KEYS.forEach(k=>{const t=geoErr(k,m[k]);if(t)e[k]=t});
   if(manualIsRtsp(m)||handOf(m,"acfa"))return e;
   const ev=handOf(m,"eventsrc"),addrCheck=manualAddrChecked(m);
   const ipT=String(m.ip||"").trim(),toT=String(m.ipTo||"").trim(),portT=String(m.port??"").trim();
@@ -40593,7 +40625,7 @@ function manualShownErrors(m){
   Object.keys(e).forEach(k=>{if(sh.has(k))out[k]=e[k]});
   return out;
 }
-function manualShowAll(strict){wizd.manualShow=new Set(["ip","ipTo","port"]);if(strict)wizd.manualStrict=true}
+function manualShowAll(strict){wizd.manualShow=new Set(["ip","ipTo","port",...GEO_KEYS]);if(strict)wizd.manualStrict=true}
 // Перерисовка мастера убирает поле с фокусом, и браузер шлёт ему blur: такой уход из поля не считается
 function manualFieldBlur(k,el){if(manualRendering||el&&!el.isConnected)return;(wizd.manualShow||(wizd.manualShow=new Set())).add(k);manualCheckPaint()}
 // Enter в поле адреса или порта: показать ошибки; один верный адрес — «Определить», как в Axxon One
@@ -40636,7 +40668,7 @@ function manualPlanBlocked(m){return Object.keys(manualShownErrors(m)).length>0|
 function manualCheckPaint(){
   const m=wizd?.manual;if(!m)return;
   const e=manualShownErrors(m);
-  [["ip","devManIp"],["ipTo","devManIpTo"],["port","devManPort"]].forEach(([k,id])=>{
+  [["ip","devManIp"],["ipTo","devManIpTo"],["port","devManPort"],["lat","devManLat"],["lon","devManLon"],["azimuth","devManAz"]].forEach(([k,id])=>{
     if(k==="ip"&&manualIsGbt(m))return;   // у адреса GB/T своя проверка и своя рамка (gbtBlock, gbt-bad)
     const inp=document.getElementById(id),msg=document.getElementById(id+"Err");
     if(inp){inp.classList.toggle("dev-bad",!!e[k]);inp.setAttribute("aria-invalid",e[k]?"true":"false")}
@@ -40714,9 +40746,7 @@ function deviceManualHtml(){
       ${camera?`<div><label>Архив</label>${comboArchHtml(m.arch,["updateManual","arch"],{inline:false})}</div>
       <div>${hasLinkedArchive(m.arch)?`<label>Запись</label><select class="dev-inline-select" ${onEv("change",["updateManual","record",onEv.value])}><option value="none" ${(!m.record||m.record==="none")?"selected":""}>Нет</option><option value="always" ${m.record==="always"?"selected":""}>Всегда</option><option value="motion" ${m.record==="motion"?"selected":""}>По движению</option></select>`:devDisabledFieldHtml("Запись")}</div>
       <div><label>Папка</label>${comboGroupHtml(m.group,["updateManual","group"],{inline:false})}</div>
-      <div><label>Широта</label><input value="${escHtml(m.lat)}" ${onEv("input",["updateManual","lat",onEv.value])}></div>
-      <div><label>Долгота</label><input value="${escHtml(m.lon)}" ${onEv("input",["updateManual","lon",onEv.value])}></div>
-      <div><label>Азимут</label><input type="number" value="${escHtml(m.azimuth)}" ${onEv("input",["updateManual","azimuth",onEv.value])}></div>
+      ${[["lat","devManLat"],["lon","devManLon"],["azimuth","devManAz"]].map(([k,id])=>`<div><label>${i18n(GEO_LABEL[k])}</label><input id="${id}"${bad(k)} aria-describedby="${id}Err" value="${escHtml(m[k])}" placeholder="${escHtml(i18n("Не задано"))}" inputmode="decimal" autocomplete="off" data-tip="${escHtml(i18n("Ввести градусы. Дробную часть можно отделить точкой или запятой."))}" ${onEv("input",["updateManual",k,onEv.value])} ${onEv("blur",["manualFieldBlur",k,onEv.el])}>${manualErrHtml(id,fe[k])}</div>`).join("")}
       ${m.record==="motion"?`<p class="motion-note">${i18n(camRecRuleOk()?"Консоль создаст детектор движения на сервере и правило записи. Камера будет писать, пока детектор видит движение, и ещё 10 секунд после. Предзапись — 3 секунды. Встроенный детектор можно выбрать в карточке камеры, когда устройство ответит.":"Консоль создаст детектор движения на сервере. Создать правило записи в «Автоматизации», иначе запись не начнётся.")}</p>`:""}`:""}
     </div>
   </div>${wizd.manualAddedId?`<div class="nt ok">Устройство добавлено в конфигурацию</div>`:""}`;
@@ -41433,8 +41463,8 @@ function planAddManual(){
   if(urls.length>RTSP_URLS_MAX){toast(i18n("Ввести не больше трёх адресов RTSP через «;»"));document.getElementById("devManIp")?.focus();return}
   const gbtErr=gbtBlock(m);
   if(gbtErr){toast(i18n(gbtErr));document.getElementById("devManIp")?.focus();return}
-  const fe=manualFieldErrors(m,true),feKey=["ip","ipTo","port"].find(k=>fe[k]);
-  if(feKey){manualShowAll(true);manualCheckPaint();toast(fe[feKey]);document.getElementById({ip:"devManIp",ipTo:"devManIpTo",port:"devManPort"}[feKey])?.focus();return}
+  const fe=manualFieldErrors(m,true),feKey=["ip","ipTo","port",...GEO_KEYS].find(k=>fe[k]);
+  if(feKey){manualShowAll(true);manualCheckPaint();toast(fe[feKey]);document.getElementById({ip:"devManIp",ipTo:"devManIpTo",port:"devManPort",lat:"devManLat",lon:"devManLon",azimuth:"devManAz"}[feKey])?.focus();return}
   const acfa=handOf(m,"acfa");
   if(m.type==="camera"&&!rtsp&&!m.ip){toast(i18n("Укажите IP-адрес"));return}
   if(m.type==="camera"&&!rtsp&&(!m.vendor||!m.model)){toast(i18n("Заполните производителя и модель"));return}
@@ -41668,6 +41698,8 @@ function planRtspStreams(rows,done){
 function planIsRtsp(r){return!!(r.rtspUrl||r.rtsp)||((r.type||"camera")==="camera"&&isRtspVendor(r.vendor))}
 // Сколько каналов у строки плана: у строки формы — поле «Каналы», у строки файла — модель N_channel_device
 function planRowChannels(row){return row.source==="csv"?(inferCsvDeviceKind(row.r).channels||1):rtspChannelsOf(row.r)}
+// Геопозиция есть у камеры и регистратора; у ACFA, источника событий и устройства с хранилищем её нет
+function planHasGeo(row){return(row.r.type||"camera")==="camera"&&geoKindOk(row.r.type)}
 function planIsCam(row){return(row.r.type||"camera")==="camera"&&!(row.source==="csv"&&handOf(inferCsvDeviceKind(row.r),"ipsrv"))}
 // Сервер, который уйдёт в запросе: у источника событий — выбранный в форме (или «выберет система»), у СКУД — никакой
 function planRowServer(row){
@@ -41686,6 +41718,7 @@ function planRowIssues(row){
   if(!conn&&typed&&keys&&!Object.hasOwn(DEVICE_MODELS,r.vendor))err("Этого производителя нет в списке драйверов. Выбрать производителя из списка");
   const sid=planRowServer(row);
   if(sid){const s=find(sid)?.n;if(!s)err("Сервер не найден");else if(s.online===false)err("Сервер не отвечает")}
+  if(planHasGeo(row)){const g=geoRowErr(r);if(g)err(g)}
   const id=isAutoIdentifier(r.identifier)?"":String(r.identifier).trim();
   if(id){
     if(addPlan.rows.some(x=>x!==row&&!isAutoIdentifier(x.r.identifier)&&String(x.r.identifier).trim()===id))err(`ID «${id}» ${i18n("указан в плане несколько раз")}`);
@@ -41853,6 +41886,7 @@ function planRowHtml(row){
       ${planIsCam(row)?`<div class="dev-field"><label>${i18n("Архив")}</label>${comboArchHtml(r.arch,["planEdit",row.pid,"arch"],{ctx:{sid:row.serverId,did:row.domainId},lock,pf:"arch",aria:al("Архив")})}</div>
       ${r.arch?`<div class="dev-field"><label>${i18n("Режим записи")}</label><select class="dev-inline-select" data-pf="record" aria-label="${al("Режим записи")}" ${dis} ${onEv("change",["planEdit",row.pid,"record",onEv.value])}>${foundRecordOptions(r)}</select></div>`:""}
       <div class="dev-field"><label>${i18n("Папка")}</label>${comboGroupHtml(r.group,["planEdit",row.pid,"group"],{lock,pf:"group",aria:al("Папка"),defFolder:row.folderId,ctx:{did:row.domainId}})}</div>`:""}
+      ${planHasGeo(row)?`<div class="plan-three">${GEO_KEYS.map(k=>`<div class="dev-field"><label>${i18n(GEO_LABEL[k])}</label>${geoInputHtml(k,r[k],["planEdit",row.pid,k],{lock,pf:k,aria:al(GEO_LABEL[k])})}</div>`).join("")}</div>`:""}
     </div>`;
   }
   return`<div class="plan-row ${row.state==="fail"?"fail":""} ${row.open?"open":""} ${addPlan.sel.has(row.pid)?"picked":""} ${addPlan.hit?.has(row.pid)?"plan-hit":""}" data-pid="${row.pid}"><div class="plan-row-hd">${planRowHeadHtml(row)}</div>${body}</div>`;
