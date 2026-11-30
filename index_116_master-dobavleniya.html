@@ -1573,6 +1573,11 @@ select:not([multiple]){white-space:nowrap;overflow:hidden}:root select:not([mult
 .dev-sq-wrap .sq{width:100%}
 .dev-filt-pop{display:none;position:absolute;top:calc(100% + 6px);right:0;z-index:8;min-width:240px;padding:10px 12px;background:var(--p);border:1px solid var(--ln);border-radius:var(--one-radius-container);box-shadow:var(--one-shadow)}
 .dev-filt-pop.open{display:block}
+.dev-scope .bk-facet-l{width:96px}
+.dev-scope .dev-ip-range{display:inline-flex;align-items:flex-start;gap:8px;flex-wrap:wrap}
+.dev-scope .dev-ip-f{display:flex;flex-direction:column;width:152px}
+.dev-scope .dev-ip-range>span[aria-hidden]{line-height:24px;color:var(--mu)}
+.dev-scope .dev-err{margin:2px 0 0;max-width:260px}
 .dev-filt-pop .dev-statuses{display:flex;flex-direction:column;align-items:flex-start;gap:8px;font-size:12px;color:var(--tx)}
 .dev-toolbar-actions{display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:nowrap;flex-shrink:0}
 .dev-statuses{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;color:var(--mu);font-size:11px}
@@ -37545,7 +37550,7 @@ function initDeviceWizard(c){
     mode:"device-add",deviceTab:can("startDiscovery")?"search":"manual",deviceStep:1,domain:c.domain?.id||(handOf(c.node,"folder")?folderDomain(c.node.id):c.node?.type==="archive"?archDomainId(c.node):c.node?.type==="found"?c.node.domainId:null)||domains[0]?.id,
     server:c.server?.id||null,folder:(handOf(c.node,"folder")?c.node.id:selFolder)||null,folderCtx:handOf(c.node,"folder")?c.node.id:null,noFolder:!handOf(c.node,"folder"),serverOnly:false,view:c.view,
     devState:"idle",devSearchProgress:0,devFilter:"",
-    searchServer:c.server?.id||"",searchCat:"ip",devStartedAt:null,devFinishedAt:null,devEndState:"",devErr:"",devFiltPop:false,devSelectedOnly:false,devStatuses:{ok:true,manual:true,bad:true},
+    searchServer:c.server?.id||"",searchCat:"ip",devStartedAt:null,devFinishedAt:null,devEndState:"",devErr:"",devFiltPop:false,devSelectedOnly:false,devFacet:{},devFacetMore:new Set(),devIpFrom:"",devIpTo:"",
     devMode:"current",templateId:"",devResults:[],devFieldsPop:false,devViewMode:defaultDevViewMode(),devSelected:new Set(),
     tplPop:false,modePop:false,tplFilter:"",
     bulkUser:"",bulkPass:"",
@@ -37650,19 +37655,59 @@ function deviceTemplates(){
   walk(n=>{if(handCam(n)&&n.model&&(!m||(n.vendor===m.vendor&&n.model===m.model)))out.push(n)},s.devices||[],s);
   return out;
 }
-function deviceFilterMatch(r,q){
-  if([r.ip,r.vendor,r.model,r.name,r.mac].some(v=>String(v||"").toLowerCase().includes(q)))return true;
-  if(!r.mac)return false;
-  const mq=q.replace(/[^a-f0-9]/gi,"");
-  if(mq.length<2)return false;
-  return String(r.mac).toLowerCase().replace(/[^a-f0-9]/g,"").includes(mq);
+// ── Фильтр найденных: поддержка, производители, модели, диапазон IP, слова, профиль (F10) ──
+// Воронка открывает блок «Показать» (закрытый блок места не занимает): чипы по образцу, диапазон IP в одну строку, итог
+// «Показано N из M». Чипы и итог считают поиск; значения чипов — из найденного списка, констант нет
+const DEV_DIMS=[["support","поддержка",r=>r.status,k=>DEVICE_STATUS_LABELS[k]||k],["vendor","производители",r=>r.vendor],["model","модели",r=>r.model]];
+const DEV_SCOPE="#wbd .bk-scope,#foundPanel .bk-scope";
+function devRowsBase(){return(wizd.devResults||[]).filter(r=>r.added||!exactDeviceDuplicate(r))}
+// Слова через пробел: каждое слово ищется в IP-адресе, производителе, модели, названии и MAC-адресе (с разделителями и без)
+function devRowsSearched(){
+  const base=devRowsBase(),q=(wizd.devFilter||"").trim();
+  if(!q)return base;
+  const ws=queryWords(q);
+  return base.filter(r=>deviceFilterMatch(r,ws));
+}
+// Диапазон IP: «от» и «до» по числу; пустой край не ограничивает; неверный адрес или «от» больше «до» диапазон не применяет
+function devIpErrors(){
+  const a=String(wizd.devIpFrom||"").trim(),b=String(wizd.devIpTo||"").trim(),e={};
+  if(a&&ipv4Num(a)==null)e.from=i18n("Ввести IPv4-адрес, например 192.168.1.10.");
+  if(b&&ipv4Num(b)==null)e.to=i18n("Ввести IPv4-адрес, например 192.168.1.10.");
+  if(!e.from&&!e.to&&a&&b&&ipv4Num(a)>ipv4Num(b))e.to=i18n("Первый адрес больше последнего. Поменять адреса местами.");
+  return e;
+}
+function devRowsInRange(rows){
+  const a=String(wizd.devIpFrom||"").trim(),b=String(wizd.devIpTo||"").trim();
+  if(!a&&!b||Object.keys(devIpErrors()).length)return rows;
+  const lo=a?ipv4Num(a):-Infinity,hi=b?ipv4Num(b):Infinity;
+  return rows.filter(r=>{const n=ipv4Num(r.ip);return n!=null&&n>=lo&&n<=hi});
+}
+function devFacetOn(){const f=wizd.devFacet||{};return Object.values(f).some(Boolean)}
+function devFilterHot(){return devFacetOn()||!!String(wizd.devIpFrom||"").trim()||!!String(wizd.devIpTo||"").trim()}
+function devFacetPaint(){const snap=bulkScopeSnap(DEV_SCOPE);renderDeviceWizard();bulkScopeFlip(snap,DEV_SCOPE)}
+function devFacet(d,v){const f=wizd.devFacet||(wizd.devFacet={});if(f[d]===v)delete f[d];else f[d]=v;pruneSelectionToVisible();devFacetPaint()}
+function devFacetMore(d){(wizd.devFacetMore||(wizd.devFacetMore=new Set())).add(d);devFacetPaint()}
+function devFacetClear(){wizd.devFacet={};wizd.devIpFrom=wizd.devIpTo="";pruneSelectionToVisible();devFacetPaint()}
+function setDevIp(k,v){
+  wizd[k]=v;
+  const id=k==="devIpFrom"?"devIpFrom":"devIpTo";
+  typeLater("wdevip",late=>{pruneSelectionToVisible();wizFiltPaint(id,late)},!String(v||"").trim());
+}
+function devFilterBlockHtml(){
+  const items=devRowsInRange(devRowsSearched()),f=wizd.devFacet||{},shown=visibleDeviceResults(),all=devRowsSearched().length,on=devFilterHot();
+  const facets=facetRowsHtml(DEV_DIMS,items,f,"devFacet",wizd.devFacetMore||new Set(),"devFacetMore");
+  const er=devIpErrors();
+  const ip=(k,id,ph,label,val)=>`<span class="dev-ip-f"><input id="${id}" class="dev-inline-input${er[k]?" dev-id-bad":""}" value="${escHtml(val||"")}" placeholder="${escHtml(i18n(ph))}" aria-label="${escHtml(i18n(label))}" aria-invalid="${er[k]?"true":"false"}" spellcheck="false" autocomplete="off" ${onEv("input",["setDevIp",id==="devIpFrom"?"devIpFrom":"devIpTo",onEv.value])}><span class="dev-err" aria-live="polite">${escHtml(er[k]||"")}</span></span>`;
+  const said=[...DEV_DIMS.filter(([d])=>f[d]).map(([d,,,lab])=>lab?lab(f[d]):f[d]),...(String(wizd.devIpFrom||"").trim()||String(wizd.devIpTo||"").trim()?[`${String(wizd.devIpFrom||"").trim()||"…"} — ${String(wizd.devIpTo||"").trim()||"…"}`]:[])].join(" · ");
+  return`<div class="bk-sum bk-scope dev-scope"><div class="bk-scope-h"><span class="bk-scope-l">${i18n("Показать")}</span><button type="button" data-fk="all" class="stchip ${on?"":"on"}" ${onEv("click",["devFacetClear"])}><span class="stchip-lab">${i18n("все")}</span><span class="stchip-cnt">${all}</span></button>${facets?`<span class="sub bk-scope-or" data-fk="or">${i18n("или уточните")}:</span>`:""}</div>${facets}<div class="bk-sum-row bk-facet"><span class="bk-facet-l" data-fk="row:ip">${i18n("IP-адреса")}</span><span class="dev-ip-range">${ip("from","devIpFrom","от","Первый IP-адрес диапазона",wizd.devIpFrom)}<span aria-hidden="true">—</span>${ip("to","devIpTo","до","Последний IP-адрес диапазона",wizd.devIpTo)}</span></div><div class="bk-scope-sum${on?" on":""}" data-fk="sum">${i18n("Показано")} <b>${shown.length} ${i18n("из")} ${all}</b>${on&&said?`: ${escHtml(said)}`:""}</div></div>`;
+}
+function deviceFilterMatch(r,ws){
+  const mac=String(r.mac||"");
+  return ws.some(words=>matchWords(words,[r.ip,r.vendor,r.model,r.name,mac,mac.replace(/[^a-f0-9]/gi,"")]));
 }
 function visibleDeviceResults(){
-  const q=(wizd.devFilter||"").trim().toLowerCase();
-  return wizd.devResults.filter(r=>{
-    if((!r.added&&exactDeviceDuplicate(r))||!wizd.devStatuses[r.status])return false;
-    return!q||deviceFilterMatch(r,q);
-  });
+  const f=wizd.devFacet||{};
+  return devRowsInRange(devRowsSearched()).filter(r=>facetHit(DEV_DIMS,r,f));
 }
 function deviceSelectedOnlyActive(){
   return!!wizd.devSelectedOnly&&wizd.devSelected.size>0;
@@ -37700,9 +37745,6 @@ function pruneSelectionToVisible(){
   if(!wizd.devSelected.size)wizd.devSelectedOnly=false;
 }
 function setDeviceFilter(v){wizd.devFilter=v;typeLater("wdev",late=>wizFiltPaint("devFilter",late),!String(v||"").trim())}
-function hasDeviceStatusFilter(){
-  const s=wizd.devStatuses;return !s.ok||!s.manual||!s.bad;
-}
 function toggleDeviceFiltPop(e){
   e.stopPropagation();
   wizd.devFiltPop=!wizd.devFiltPop;
@@ -37712,13 +37754,11 @@ function toggleDeviceFiltPop(e){
 function onDeviceFiltOutside(e){
   const filt=document.getElementById("devFiltWrap"),mode=document.getElementById("devModeWrap"),fields=document.getElementById("devFieldsWrap");
   let changed=false;
-  if(wizd.devFiltPop&&!(filt&&filt.contains(e.target))){wizd.devFiltPop=false;changed=true}
   if(wizd.csvFiltPop&&!document.getElementById("csvFiltWrap")?.contains(e.target)){wizd.csvFiltPop=false;changed=true}
   if(wizd.modePop&&!(mode&&mode.contains(e.target))){wizd.modePop=false;wizd.tplFilter="";changed=true}
   if(wizd.devFieldsPop&&!(fields&&fields.contains(e.target))){wizd.devFieldsPop=false;changed=true}
   if(changed)renderDeviceWizard();
 }
-function setDeviceStatus(k,v){wizd.devStatuses[k]=v;renderDeviceWizard()}
 function deviceAddModes(){
   return[
     {id:"current",label:"Как на устройстве",hint:"Консоль ничего не изменяет на камере. Камера сохраняет свои настройки."},
@@ -39833,6 +39873,20 @@ function streamsSwHtml(on,toggle,o={}){
 }
 function streamsHintHtml(on){return`<p class="sub dev-send-hint">${i18n(on?"Включено: консоль передаёт камере свои настройки. Если кто-то изменит настройки в веб-интерфейсе камеры, консоль заменит их своими.":"Выключено: консоль показывает настройки камеры и не меняет их.")}</p>`}
 function devSendKey(e,fn,...args){if(e.key===" "||e.key==="Enter"){e.preventDefault();window[fn](...args)}}
+// Профиль найденных: «Как на устройстве» или «По умолчанию» (в Axxon One — UseConfigByWeb). «С другой камеры» найденным не нужен.
+// Строка плана запоминает профиль (row.devMode), planNode берёт его из строки
+function devFoundMode(){return wizd.foundMode==="default"?"default":"current"}
+function setFoundMode(v){wizd.foundMode=v==="default"?"default":"current";renderDeviceWizard()}
+function deviceFoundProfileHtml(){
+  const modes=deviceAddModes().filter(m=>m.id!=="template"),cur=devFoundMode();
+  const tip=`<p>${i18n("Это не поля в таблице ниже (IP, логин, архив). Это профиль при добавлении: настройки потоков и блока «Прочее».")}</p>${modes.map(m=>`<p><b>${escHtml(i18n(m.label))}.</b> ${escHtml(i18n(m.hint))}</p>`).join("")}`;
+  return`<div class="dev-footer-params"><div class="dev-mode-field"><span class="dev-mode-label">${i18n("Профиль при добавлении")}:</span><span class="dev-mode-help"><button type="button" class="dev-mode-help-btn" aria-label="${escHtml(i18n("Пояснение профиля при добавлении"))}">?</button><span class="dev-mode-tip" role="tooltip">${tip}</span></span><select class="dev-inline-select" aria-label="${escHtml(i18n("Профиль при добавлении"))}" ${onEv("change",["setFoundMode",onEv.value])}>${modes.map(m=>`<option value="${m.id}" ${m.id===cur?"selected":""}>${escHtml(i18n(m.label))}</option>`).join("")}</select></div></div>`;
+}
+function planHasProfile(row){return(row.r.type||"camera")==="camera"&&planIsCam(row)&&planRowChannels(row)<2}
+function planSetMode(pid,v){
+  const row=planByPid(pid);if(!row||addPlan.applying)return;
+  row.devMode=v;planTouch();planRender();
+}
 function wizSendToggle(){wizd.streamsMode=wizd.streamsMode==="console"?"device":"console";renderDeviceWizard()}
 function planSendToggle(pid){
   const row=planByPid(pid);if(!row||addPlan.applying)return;
@@ -40266,23 +40320,19 @@ function deviceFieldsBtnHtml(){
     </div>
   </div>`;
 }
-function deviceStatusFiltersHtml(){
-  return `<div class="dev-statuses">${Object.entries(DEVICE_STATUS_LABELS).map(([k,n])=>`<label><input type="checkbox" ${wizd.devStatuses[k]?"checked":""} ${onEv("change",["setDeviceStatus",`${k}`,onEv.checked])}><span class="dev-dot ${k}"></span>${n}</label>`).join("")}</div>`;
-}
 function deviceFilterFieldHtml(selectedCount){
-  const open=!!wizd.devFiltPop,hot=hasDeviceStatusFilter(),q=wizd.devFilter||"";
+  const open=!!wizd.devFiltPop,hot=devFilterHot(),q=wizd.devFilter||"";
   const focusOn=deviceSelectedOnlyActive();
   const focusHidden=!selectedCount;
   const focusBtn=`<span class="sq-focus-wrap ${focusHidden?"is-reserved":""}"><button type="button" class="sq-focus ${focusOn?"on":""}" data-tip="${focusOn?"Показать все найденные":`Показать только выбранные (${selectedCount||0})`}" aria-pressed="${focusOn?"true":"false"}" aria-label="${focusOn?"Показать все найденные":`Показать только выбранные (${selectedCount||0})`}" ${onEv("click",["toggleDeviceSelectedOnly"])} ${focusHidden?"disabled tabindex=\"-1\"":""}>${deviceFocusIconSvg()}</button></span>`;
   return `<div class="dev-sq-wrap" id="devFiltWrap">
     <div class="sq">
       <span class="sq-lead" aria-hidden="true">${lu("search")}</span>
-      <input id="devFilter" value="${escHtml(q)}" placeholder="Поиск в найденном" ${onEv("input",["setDeviceFilter",onEv.value])} autocomplete="off">
+      <input id="devFilter" value="${escHtml(q)}" placeholder="Поиск в найденном" data-tip="${escHtml(i18n("Ввести слова через пробел. Консоль ищет каждое слово в IP-адресе, производителе, модели, названии и MAC-адресе."))}" ${onEv("input",["setDeviceFilter",onEv.value])} autocomplete="off">
       <button type="button" class="sq-clear ${q.trim()?"":"hide"}" data-tip="Очистить" ${onEv("click",["setDeviceFilter",""])}>${lu("x")}</button>
       ${focusBtn}
-      <span class="sq-focus-wrap sq-filt-wrap"><button type="button" class="sq-focus ${open?"on":""} ${hot?"hot":""}" id="devFiltBtn" data-tip="Фильтры поиска${hot?" — применены":""}" aria-pressed="${open?"true":"false"}" ${onEv("click",["toggleDeviceFiltPop",onEv.event])}>${lu("funnel")}</button></span>
+      <span class="sq-focus-wrap sq-filt-wrap"><button type="button" class="sq-focus ${open?"on":""} ${hot?"hot":""}" id="devFiltBtn" data-tip="${i18n(hot?"Фильтр списка применён":"Фильтр списка")}" aria-label="${i18n(hot?"Фильтр списка применён":"Фильтр списка")}" aria-pressed="${open?"true":"false"}" ${onEv("click",["toggleDeviceFiltPop",onEv.event])}>${lu("funnel")}</button></span>
     </div>
-    <div class="dev-filt-pop ${open?"open":""}" id="devFiltPop" ${onEv("click",onEv.stop)}>${deviceStatusFiltersHtml()}</div>
   </div>`;
 }
 function deviceSearchRefreshBtn(searching){
@@ -40336,6 +40386,7 @@ function deviceSearchHtml(){
       ${deviceFilterFieldHtml(selectedCount)}
       <div class="dev-toolbar-actions">${deviceSearchRefreshBtn(searching)}${deviceHeadActionsHtml(selectedCount,!!(rows.length||foundTotal))}</div>
     </div>
+    ${wizd.devFiltPop?devFilterBlockHtml():""}
     ${statusHtml}
   </div>
   </div>
@@ -41068,7 +41119,7 @@ function devFootHtml(){
   const search=wizd.deviceTab==="search",m=wizd.manual;
   if(!search&&wizd.manualAddedId)return`<div class="plan-left-ft dev-footer-manual"><div class="dev-action-btns dev-action-btns-inline">${devAddedActionsHtml(wizd.manualAddedId)}</div></div>`;
   const hasSw=search||!(manualIsRtsp(m)||handOf(m,"acfa")),on=wizd.streamsMode==="console";
-  return`<div class="plan-left-ft dev-footer-manual dev-foot-col"><div class="dev-foot-row">${search?"":deviceAddParamsHtml()}${hasSw?streamsSwHtml(on,["wizSendToggle"]):""}${search?devFoundToPlanBtnHtml():manualToPlanBtnHtml("manualToPlan")}</div>${hasSw?streamsHintHtml(on):""}</div>`;
+  return`<div class="plan-left-ft dev-footer-manual dev-foot-col"><div class="dev-foot-row">${search?deviceFoundProfileHtml():deviceAddParamsHtml()}${hasSw?streamsSwHtml(on,["wizSendToggle"]):""}${search?devFoundToPlanBtnHtml():manualToPlanBtnHtml("manualToPlan")}</div>${hasSw?streamsHintHtml(on):""}</div>`;
 }
 // Список прокручивается сам, а строка управления над ним остаётся на месте; форма и пустая вкладка файла прокручиваются целиком
 function devWrapCls(){return wizd.deviceTab==="search"||(wizd.deviceTab==="csv"&&wizd.csvRows.length)?"":" dev-wrap-scroll"}
@@ -41479,7 +41530,8 @@ function planAddFound(list,source="found"){
     if(r.planned||r.added)return;
     applyFoundAuth(r);
     if(addPlan.rows.some(x=>x.candidateId===r.id)){dup++;return}
-    if(planPush(source,r,{src:r,candidateId:r.id,serverId:devFoundServer(r)}))n++;
+    const row=planPush(source,r,{src:r,candidateId:r.id,serverId:devFoundServer(r)});
+    if(row){row.devMode=devFoundMode();n++}
     wizd.devSelected.delete(r.id);
   });
   planDone(n,dup);
@@ -41817,9 +41869,9 @@ function planNode(row,ctx){
       while(ctx.used.has(String(ctx.next)))ctx.next++;
       r1={...r,identifier:String(ctx.next)};
     }
-    return csvDeviceNode(r1,s,off,"current");
+    return csvDeviceNode(r1,s,off,row.devMode||"current");
   }
-  return deviceNodeFromData(r,s,{configMode:"current",disabled:off});
+  return deviceNodeFromData(r,s,{configMode:row.devMode||"current",disabled:off});
 }
 function planPlural(n,forms){return i18n(plural(n,forms))}
 // Повтор неудачных — то же, что применение: то же предупреждение, то же окно
@@ -41940,6 +41992,7 @@ function planRowHtml(row){
       ${(()=>{const bad=planIdBad(row);return`<div class="dev-field"><label class="${bad?"dev-id-bad-lb":""}">${i18n("ID")}</label><input class="dev-inline-input${bad?" dev-id-bad":""}" data-pf="identifier" aria-label="${al("ID")}" aria-invalid="${bad?"true":"false"}" value="${escHtml(isAutoIdentifier(r.identifier)?"":r.identifier??"")}" placeholder="${escHtml(i18n("Авто"))}" ${devIdAttrs()} ${dis} ${onEv("input",["planIdInput",row.pid,onEv.el])}><p class="dev-id-note" aria-live="polite"></p></div>`})()}
       <div class="plan-two">${inp("user","Имя пользователя",r.user,i18n("Авто"))}
       <div class="dev-field"><label>${i18n("Пароль")}</label>${devPassFieldHtml(r.pass||"",lock,`planEdit('${row.pid}','pass',this.value)`,`${i18n("Пароль")} · ${who}`,"pass")}</div></div>
+      ${planHasProfile(row)?`<div class="dev-field"><label>${i18n("Профиль при добавлении")}</label><select class="dev-inline-select" data-pf="devMode" aria-label="${al("Профиль при добавлении")}" ${dis} ${onEv("change",["planSetMode",row.pid,onEv.value])}>${deviceAddModes().filter(m=>m.id!=="template"||row.devMode==="template").map(m=>`<option value="${m.id}" ${m.id===(row.devMode||"current")?"selected":""}>${escHtml(i18n(m.label))}</option>`).join("")}</select></div>`:""}
       ${planHasStreams(row)?`<div class="plan-send">${streamsSwHtml(r.streamsMode==="console",["planSendToggle",row.pid],{lock,aria:al("Отправлять настройки устройству")})}${streamsHintHtml(r.streamsMode==="console")}</div>`:""}
       ${planIsCam(row)?`<div class="dev-field"><label>${i18n("Архив")}</label>${comboArchHtml(r.arch,["planEdit",row.pid,"arch"],{ctx:{sid:row.serverId,did:row.domainId},lock,pf:"arch",aria:al("Архив")})}</div>
       ${r.arch?`<div class="dev-field"><label>${i18n("Режим записи")}</label><select class="dev-inline-select" data-pf="record" aria-label="${al("Режим записи")}" ${dis} ${onEv("change",["planEdit",row.pid,"record",onEv.value])}>${foundRecordOptions(r)}</select></div>
