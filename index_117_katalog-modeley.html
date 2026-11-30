@@ -39978,7 +39978,8 @@ function recSchedFieldHtml(val,on,o={}){
   const list=recSchedules();
   if(!list.length)return`<p class="sub rec-sched-none">${i18n("Создать расписание в разделе «Расписания».")}</p>`;
   const cur=schOk(val)?val:"";
-  return`<select class="dev-inline-select"${o.pf?` data-pf="${o.pf}"`:""}${o.aria?` aria-label="${escHtml(o.aria)}"`:""} data-tip="${escHtml(schById(cur)?.name||"")}" ${o.lock?"disabled":""} ${o.stop?onEv("click",onEv.stop):""} ${onEv("change",[...on,onEv.value])}>${cur?"":`<option value="" selected disabled>${i18n("Выбрать расписание…")}</option>`}${list.map(s=>`<option value="${escHtml(s.id)}" ${s.id===cur?"selected":""}>${escHtml(s.name)}</option>`).join("")}</select>${o.hint===false?"":`<p class="sub">${i18n("Камера пишет в часы расписания.")}</p>`}`;
+  const cls=o.cls??"dev-inline-select";
+  return`<select${cls?` class="${cls}"`:""}${o.pf?` data-pf="${o.pf}"`:""}${o.aria?` aria-label="${escHtml(o.aria)}"`:""} data-tip="${escHtml(schById(cur)?.name||"")}" ${o.lock?"disabled":""} ${o.stop?onEv("click",onEv.stop):""} ${onEv("change",[...on,onEv.value])}>${cur?"":`<option value="" selected disabled>${i18n("Выбрать расписание…")}</option>`}${list.map(s=>`<option value="${escHtml(s.id)}" ${s.id===cur?"selected":""}>${escHtml(s.name)}</option>`).join("")}</select>${o.hint===false?"":`<p class="sub">${i18n("Камера пишет в часы расписания.")}</p>`}`;
 }
 function streamsSwHtml(on,toggle,o={}){
   const t=i18n("Отправлять настройки устройству");
@@ -40014,8 +40015,9 @@ function devSelectedCount(){return selectableDeviceResults().filter(r=>wizd.devS
 function foundRecordOptions(r){
   return `<option value="none" ${(!r.record||r.record==="none")?"selected":""}>Нет</option><option value="always" ${r.record==="always"?"selected":""}>Всегда</option><option value="motion" ${r.record==="motion"?"selected":""}>По движению</option><option value="sched" ${r.record==="sched"?"selected":""}>По расписанию</option>`;
 }
-function devDisabledFieldHtml(label){
-  return `<label>${label}</label><select class="dev-inline-select" disabled tabindex="-1" ${onEv("click",onEv.stop)}><option>—</option></select>`;
+// cls: в форме «По адресу» — "" (обычное поле со стрелкой и высотой соседей), в карточках — малое поле
+function devDisabledFieldHtml(label,cls="dev-inline-select"){
+  return `<label>${label}</label><select${cls?` class="${cls}"`:""} disabled tabindex="-1" ${onEv("click",onEv.stop)}><option>—</option></select>`;
 }
 function foundRecordFieldHtml(r,lock){
   if(!hasLinkedArchive(r.arch))return devDisabledFieldHtml("Режим записи");
@@ -41137,8 +41139,8 @@ function deviceManualHtml(){
       :`<div><label>Название</label><input value="${escHtml(m.name)}" placeholder="По умолчанию" ${onEv("input",["updateManual","name",onEv.value])}></div>`}
       ${camera?`<div><label>Папка</label>${comboGroupHtml(m.group,["updateManual","group"],{inline:false})}</div>
       <div class="dev-c1"><label>Архив</label>${comboArchHtml(m.arch,["updateManual","arch"],{inline:false})}</div>
-      <div>${hasLinkedArchive(m.arch)?`<label>Запись</label><select class="dev-inline-select" ${onEv("change",["updateManual","record",onEv.value])}><option value="none" ${(!m.record||m.record==="none")?"selected":""}>Нет</option><option value="always" ${m.record==="always"?"selected":""}>Всегда</option><option value="motion" ${m.record==="motion"?"selected":""}>По движению</option><option value="sched" ${m.record==="sched"?"selected":""}>По расписанию</option></select>`:devDisabledFieldHtml("Запись")}</div>
-      ${recShowsSched(m)?`<div class="dev-slot${appear==="sched"?" dev-appear":""}"><label>${i18n("Расписание")}</label>${recSchedFieldHtml(m.recordScheduleId,["updateManual","recordScheduleId"])}</div>`:`<div class="dev-slot off" aria-hidden="true"></div>`}
+      <div>${hasLinkedArchive(m.arch)?`<label>Запись</label><select ${onEv("change",["updateManual","record",onEv.value])}><option value="none" ${(!m.record||m.record==="none")?"selected":""}>Нет</option><option value="always" ${m.record==="always"?"selected":""}>Всегда</option><option value="motion" ${m.record==="motion"?"selected":""}>По движению</option><option value="sched" ${m.record==="sched"?"selected":""}>По расписанию</option></select>`:devDisabledFieldHtml("Запись","")}</div>
+      ${recShowsSched(m)?`<div class="dev-slot${appear==="sched"?" dev-appear":""}"><label>${i18n("Расписание")}</label>${recSchedFieldHtml(m.recordScheduleId,["updateManual","recordScheduleId"],{cls:""})}</div>`:`<div class="dev-slot off" aria-hidden="true"></div>`}
       ${[["lat","devManLat"],["lon","devManLon"],["azimuth","devManAz"]].map(([k,id])=>`<div${k==="lat"?` class="dev-c1"`:""}><label>${i18n(GEO_LABEL[k])}</label><input id="${id}"${bad(k)} aria-describedby="${id}Err" value="${escHtml(m[k])}" placeholder="${escHtml(i18n("Не задано"))}" inputmode="decimal" autocomplete="off" data-tip="${escHtml(i18n("Ввести градусы. Дробную часть можно отделить точкой или запятой."))}" ${onEv("input",["updateManual",k,onEv.value])} ${onEv("blur",["manualFieldBlur",k,onEv.el])}>${manualErrHtml(id,fe[k])}</div>`).join("")}
       ${m.record==="motion"?`<p class="motion-note">${i18n(camRecRuleOk()?"Консоль создаст детектор движения на сервере и правило записи. Камера будет писать, пока детектор видит движение, и ещё 10 секунд после. Предзапись — 3 секунды. Встроенный детектор можно выбрать в карточке камеры, когда устройство ответит.":"Консоль создаст детектор движения на сервере. Создать правило записи в «Автоматизации», иначе запись не начнётся.")}</p>`:""}`:""}
       ${modelBlockHtml(m,appear)}
