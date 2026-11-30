@@ -1573,6 +1573,11 @@ select:not([multiple]){white-space:nowrap;overflow:hidden}:root select:not([mult
 .dev-sq-wrap .sq{width:100%}
 .dev-filt-pop{display:none;position:absolute;top:calc(100% + 6px);right:0;z-index:8;min-width:240px;padding:10px 12px;background:var(--p);border:1px solid var(--ln);border-radius:var(--one-radius-container);box-shadow:var(--one-shadow)}
 .dev-filt-pop.open{display:block}
+.dev-scope .bk-facet-l{width:96px}
+.dev-scope .dev-ip-range{display:inline-flex;align-items:flex-start;gap:8px;flex-wrap:wrap}
+.dev-scope .dev-ip-f{display:flex;flex-direction:column;width:152px}
+.dev-scope .dev-ip-range>span[aria-hidden]{line-height:24px;color:var(--mu)}
+.dev-scope .dev-err{margin:2px 0 0;max-width:260px}
 .dev-filt-pop .dev-statuses{display:flex;flex-direction:column;align-items:flex-start;gap:8px;font-size:12px;color:var(--tx)}
 .dev-toolbar-actions{display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:nowrap;flex-shrink:0}
 .dev-statuses{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;color:var(--mu);font-size:11px}
@@ -1644,7 +1649,9 @@ select:not([multiple]){white-space:nowrap;overflow:hidden}:root select:not([mult
 .dev-result-main>input[type="checkbox"],.dev-result-main>.dev-dot{margin-top:14px}
 .dev-result{position:relative;overflow:visible}
 .dev-card-wrap{min-width:0;overflow:hidden}
-.dev-card{display:grid;grid-template-columns:minmax(0,max-content) repeat(4,minmax(0,1fr));gap:3px 6px;align-items:start;min-width:0;width:100%}
+/* Столбец «Расписания» есть всегда, но без режима «По расписанию» он шириной 0 (и его промежуток 6 px спрятан шириной карточки):
+   выбор режима плавно сужает списки этой карточки, пустого места справа нет */
+.dev-card{display:grid;grid-template-columns:minmax(0,max-content) repeat(4,minmax(0,1fr)) minmax(0,0fr);gap:3px 6px;align-items:start;min-width:0;width:calc(100% + 6px);transition:grid-template-columns .26s cubic-bezier(.2,.7,.2,1),width .26s cubic-bezier(.2,.7,.2,1)}
 .dev-card>.dev-net-group{width:max-content;min-width:108px}
 .dev-card-1row{grid-template-rows:auto}
 .dev-card-2row{grid-template-rows:auto auto}
@@ -1659,6 +1666,15 @@ select:not([multiple]){white-space:nowrap;overflow:hidden}:root select:not([mult
 .dev-gc3r1{grid-column:3;grid-row:1}.dev-gc3r2{grid-column:3;grid-row:2}.dev-gc3r3{grid-column:3;grid-row:3}
 .dev-gc4r1{grid-column:4;grid-row:1}.dev-gc4r2{grid-column:4;grid-row:2}.dev-gc4r3{grid-column:4;grid-row:3}
 .dev-gc5r1{grid-column:5;grid-row:1}.dev-gc5r2{grid-column:5;grid-row:2}.dev-gc5r3{grid-column:5;grid-row:3}
+.dev-card.dev-card-sched{grid-template-columns:minmax(0,max-content) repeat(4,minmax(0,1fr)) minmax(0,1fr);width:100%}
+.dev-card .dev-gc6r2 label{white-space:nowrap}
+.dev-gc6r2{grid-column:6;grid-row:2}
+.dev-card .dev-field .sub,.plan-edit .dev-field .sub{margin:2px 0 0;font-size:11px}
+.dev-footer-manual.dev-foot-col{flex-direction:column;align-items:flex-end;gap:4px}
+.dev-foot-row{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;min-width:0}
+.dev-send-hint{margin:0;text-align:left}
+.dev-foot-col .dev-send-hint{text-align:right;max-width:560px}
+.plan-send{display:flex;flex-direction:column;gap:2px}
 .dev-card .dev-field label{margin:0 0 1px}
 .dev-card .dev-ro{min-height:22px;padding:1px 0;line-height:16px}
 .dev-card .dev-inline-input,.dev-card .dev-inline-select{height:24px}
@@ -1846,12 +1862,59 @@ fieldset.rl-tags{border:0;padding:0;min-width:0;margin-top:6px}.rl-tags>legend{d
 .plan-bulk-bar .sub{margin:0;font-size:12px}.plan-bulk-all .plan-chk{margin:0}
 .plan-bulk-go .btn{white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
 .plan-bulk-go .btn[aria-expanded="true"]{background:var(--p);border-color:var(--bl)}
-.plan-bulk{flex:none;margin:8px 12px 4px;padding:10px 12px;border:1px solid var(--bl);border-radius:var(--one-radius-window);background:var(--p);display:flex;flex-direction:column;gap:8px}
+.plan-bulk{flex:0 1 auto;min-height:168px;margin:8px 12px 4px;border:1px solid var(--bl);border-radius:var(--one-radius-window);background:var(--p);display:flex;flex-direction:column;overflow:hidden}
+/* Тело панели прокручивается само; заголовок и «Применить» всегда видны */
+.plan-bulk-hd{flex:none;padding:10px 12px 8px}
+.plan-bulk-body{flex:1 1 auto;min-height:0;overflow:auto;scrollbar-gutter:stable;padding:0 12px 8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(400px,1fr));gap:12px 16px;align-content:start}
+.plan-bulk-body>.plan-bulk-note{grid-column:1/-1}
+/* Пока открыта групповая правка, место — ей: строкам плана 88 px, остальное, если есть */
+.wz-plan:has(.plan-bulk) .plan-rows{flex:1 0 88px;min-height:88px}
 .plan-bulk-hd{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+/* Форма «По адресу»: столбцов столько, сколько помещается (4 на широком окне, 2 на узком); место поля «Расписание» занято заранее */
+.dev-manual{container:devman/inline-size}
+.dev-grid.dev-grid-man{grid-template-columns:repeat(2,minmax(0,1fr))}
+@container devman (min-width:880px){.dev-grid.dev-grid-man{grid-template-columns:repeat(4,minmax(0,1fr))}.dev-grid-man .dev-range{grid-column:span 2}}
+.dev-grid-man .dev-span2{grid-column:span 2}
+.dev-grid-man .dev-c1{grid-column:1}
+.dev-slot.off{visibility:hidden}
+.dev-grid-man .dev-slot.off{min-height:72px}
+.dev-appear{animation:devAppear .2s ease-out}
+@keyframes devAppear{from{opacity:0}to{opacity:1}}
+/* «В сети»: фильтр — колонка слева от списка, список не уходит вниз */
+.dev-list-area{flex:1;min-height:0;display:flex;gap:12px}
+.dev-list-area>.dev-results-scroll{flex:1;min-width:0}
+.dev-filt-side{flex:none;width:288px;min-height:0;overflow:auto;scrollbar-gutter:stable;padding:8px 10px;border:1px solid var(--ln);border-radius:var(--one-radius-window);background:var(--p2);transition:width .26s cubic-bezier(.2,.7,.2,1),opacity .2s,padding .26s cubic-bezier(.2,.7,.2,1)}
+.dev-filt-side.dfs-in{animation:dfsIn .26s cubic-bezier(.2,.7,.2,1)}
+.dev-filt-side.dfs-out{width:0;opacity:0;padding-left:0;padding-right:0;border-width:0}
+@keyframes dfsIn{from{width:0;opacity:0;padding-left:0;padding-right:0}to{width:288px;opacity:1}}
+.dev-filt-side>.bk-sum{margin:0;min-width:266px}
+.dev-filt-side .bk-facet{padding-left:0}
+.dev-filt-side .bk-facet-l,.dev-filt-side .dev-scope .bk-facet-l{width:100%}
+.dev-filt-side .dev-ip-f{width:116px}
+/* Два режима окна мастера: на низком экране (ноутбук) отступы меньше, окно выше */
+@media(max-height:800px){
+  .mask.wz-mask.open:has(.device-wizard){padding-top:8px}
+  .dr.wz-win.device-wizard{max-height:calc(100vh - 16px)}
+  .dr.wz-win.device-wizard.wz-tall{height:calc(100vh - 16px)}
+  .dr.wz-win.device-wizard .dh{padding:8px 16px}
+  .dr.wz-win.device-wizard .wz-bar{padding:6px 16px 0}
+  .dr.wz-win.device-wizard .db{padding:8px 16px}
+  .dr.wz-win.device-wizard .df{padding:8px 16px}
+  .device-wizard .dev-wrap{gap:8px}
+  .device-wizard .plan-left{gap:6px}
+  .device-wizard .plan-left-ft{padding-top:6px}
+  .device-wizard .dev-manual{padding:8px 12px}
+  .device-wizard .dev-grid{gap:8px 12px}
+  .device-wizard .plan-bulk-body{gap:8px 16px}
+}
+@media(prefers-reduced-motion:reduce){.dev-appear,.dev-filt-side.dfs-in{animation:none}.dev-filt-side,.dev-card{transition:none}}
 .plan-bulk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 10px}
 .plan-bulk-grid .dev-field{margin-top:0}
+.plan-bulk-g{display:flex;flex-direction:column;gap:4px}
+.plan-bulk-gh{font-size:12px;font-weight:600;color:var(--tx)}
+.plan-bulk .dev-field .sub{margin:2px 0 0;font-size:11px}
 .plan-bulk-note{margin:0}
-.plan-bulk-ft{display:flex;justify-content:flex-end;gap:8px}
+.plan-bulk-ft{flex:none;display:flex;justify-content:flex-end;gap:8px;padding:8px 12px 10px;border-top:1px solid var(--ln)}
 .plan-row-hd{display:flex;align-items:flex-start;gap:6px;padding:6px 6px 6px 8px}
 .plan-row-hd>.plan-ic,.plan-row-hd>.dev-spin{margin-top:2px;flex:none}
 .plan-ic{display:inline-flex}
@@ -1865,6 +1928,7 @@ fieldset.rl-tags{border:0;padding:0;min-width:0;margin-top:6px}.rl-tags>legend{d
 .plan-edit{display:flex;flex-direction:column;gap:6px;padding:2px 8px 8px 8px;border-top:1px solid var(--ln)}
 .plan-edit .dev-field{margin-top:0}
 .plan-two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.plan-three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-items:start}
 .plan-err{color:var(--one-danger-text)}
 .plan-warn{color:var(--one-warning-text);font-size:12px}
 .plan-ok{color:var(--one-success-text)}
@@ -1877,7 +1941,9 @@ fieldset.rl-tags{border:0;padding:0;min-width:0;margin-top:6px}.rl-tags>legend{d
 .dev-result.planned{border-style:dashed}
 .plan-tag{color:var(--x-link);border:1px solid var(--one-selected-indicator);font-size:11px;padding:1px 6px}
 .dev-action-btns .plan-tag{white-space:nowrap}
-@media(max-width:1400px){.plan-left .dev-card{grid-template-columns:repeat(3,minmax(120px,1fr));width:100%}.plan-left [class*="dev-gc"]{grid-column:auto!important;grid-row:auto!important}}
+/* Раскладка карточки найденного — по ширине списка, а не экрана: колонка фильтра и узкое окно сужают список */
+.plan-left .dev-results{container:devres/inline-size}
+@container devres (max-width:900px){.plan-left .dev-card{grid-template-columns:repeat(3,minmax(120px,1fr));width:100%}.plan-left [class*="dev-gc"]{grid-column:auto!important;grid-row:auto!important}.plan-left .dev-slot{order:99}}
 @media(max-width:1100px){
   .dr.device-wizard .db{overflow:auto}
   .plan-split{flex:none;flex-direction:column;min-height:auto}
@@ -4484,7 +4550,8 @@ const BULK_NAME_TEMPLATES=[
   ["model-ip","{Модель} {IP-адрес}"]
 ];
 function isDefaultDeviceName(v){return!v||v==="Авто"||v==="По умолчанию"}
-function defaultDevViewMode(){return"standard"}
+// Низкий экран (ноутбук) — компактный вид списка найденных, высокий — стандартный; выбор человека важнее
+function defaultDevViewMode(){return innerHeight<=800?"compact":"standard"}
 let deviceSearchTimer=null,deviceSearchInterval=null;
 let app="hw",_lastApp=null,sel="d1",tab="gen",dirty=false,rule="overview",ruleTab="cfg",role="adm",sys="ntp",tview="cam";
 const APPS_LIST=[{id:"hw",label:"Оборудование",ic:"sec_hw"},{id:"rules",label:"Автоматизация",ic:"sec_rules"},
@@ -11176,8 +11243,10 @@ const ESC_LAYERS=[
   {is:()=>document.getElementById("confirm")?.classList.contains("open"),off:closeConfirm},
   {is:()=>typeof schCopyLayer==="function"&&!!schCopyLayer(),off(){const e=schCopyLayer();e.copy=null;schRepaint(e.k)}},
   {is:()=>typeof schDlgIsOpen==="function"&&schDlgIsOpen(),off:()=>schDlgCancel()},
-  {is:()=>wizOpen()&&wizd?.mode==="device-add"&&(wizd.devFiltPop||wizd.csvFiltPop||wizd.modePop||wizd.devFieldsPop),
-   off(){wizd.devFiltPop=wizd.csvFiltPop=wizd.modePop=wizd.devFieldsPop=false;wizd.tplFilter="";renderDeviceWizard()}},
+  {is:()=>wizOpen()&&wizd?.mode==="device-add"&&(wizd.csvFiltPop||wizd.modePop||wizd.devFieldsPop),
+   off(){wizd.csvFiltPop=wizd.modePop=wizd.devFieldsPop=false;wizd.tplFilter="";renderDeviceWizard()}},
+  // Колонка фильтра «В сети» — после меню: Esc закрывает её плавно, как воронка
+  {is:()=>wizOpen()&&wizd?.mode==="device-add"&&wizd.devFiltPop&&!wizd.devFiltClosing,off:()=>toggleDeviceFiltPop()},
   {is:wizOpen,off(){}},   // окно создания долго заполнять: случайный Escape его не закрывает
   {is:()=>document.getElementById("jump")?.classList.contains("open"),off:closeJump},
   {is:()=>document.getElementById("tctx")?.classList.contains("open"),off:closeTreeCtx},
@@ -14435,7 +14504,7 @@ function seedFound(disc){
     found[d.domainId]=d.candidates.map(c=>({id:c.id,name:c.name,ip:c.ip,port:c.port,mac:c.mac,vendor:c.vendor,model:c.model,
       status:c.support,user:c.login||"",pass:c.password||"",type:c.type})).map(x=>Object.assign({
       ...x,added:false,addedId:null,user:"",pass:"",name:"",short:"",identifier:"",
-      arch:arch.find(a=>archDomainId(a)===d.domainId)?.id||"",group:"",record:"motion",lat:"0",lon:"0",azimuth:"0",discoveredName:x.name},
+      arch:arch.find(a=>archDomainId(a)===d.domainId)?.id||"",group:"",record:"motion",lat:"",lon:"",azimuth:"",discoveredName:x.name},
       was.has(x.id)?Object.fromEntries(FOUND_KEEP.map(k=>[k,was.get(x.id)[k]])):{}));
   });
   // Найденное раскрыто сразу: это то, с чего начинают в пустой системе, и
@@ -16115,6 +16184,7 @@ function lanWizard(n){
     const did=lanDomainOf(n);
     wizd=initDeviceWizard({node:lanIsFolder(n)?n:null,domain:domainById(did),server:null,parent:null,view:"cam"});
     wizd.lanOwner=n.id;wizd.foundDomain=null;wizd.devState="done";
+    wizd.devViewMode="standard";   // переключателя вида в таблице нет: компактный вид по высоте экрана — только в мастере
     wizd.folder=lanIsFolder(n)?n.id:(domainFolders(did)[0]?.id||flatFolders()[0]?.id||null);
   }
   wizd.devResults=lan.net;          // список пересобирается — ссылку держим свежей
@@ -25982,7 +26052,8 @@ function colorFull(c){return/^#[0-9a-f]{3}$/i.test(c||"")?"#"+[...c.slice(1)].ma
 const POS_AREA0={x:.02,y:.04,w:.52,h:.74};
 const POS_PRESETS=[["tl","Слева вверху",{x:.02,y:.04,w:.52,h:.74}],["tr","Справа вверху",{x:.46,y:.04,w:.52,h:.74}],
   ["bl","Слева внизу",{x:.02,y:.22,w:.52,h:.74}],["br","Справа внизу",{x:.46,y:.22,w:.52,h:.74}],["bottom","Полосой внизу",{x:.03,y:.72,w:.94,h:.25}]];
-const POS_DRIVERS=["PosXml","POSLegacy","Commax Complex Server","Live Eye"];
+// Драйверы кассы — из вида eventsrc: kinds[eventsrc].schema.properties.vendor.examples
+function posDrivers(){return kindProps("eventsrc").vendor?.examples||[]}
 const POS_TERMINALS=["XML PROTOCOL","DOS TO WIN","RUSSIAN SIEMENS","SUPERMAG UKM","CRYSTAL UKM 323","KKM","ALOHA","MICROS XML","MICROS 9700","NCR USA","IBM LAN","EPSON","SHARP","CASIOHQT2100","WINCOR SPANISH","WINCOR BA63","POSITOUCH","VECTRON","DEBUG POS"];
 const POS_FONTS=["Courier New","Consolas","Lucida Console","Arial","Segoe UI"];
 const POS_RAW_LIMIT=50;
@@ -26307,7 +26378,7 @@ const posAdvOpen=new Set();
 function posAdvTog(id,el){if(el.parentElement.open)posAdvOpen.delete(id);else posAdvOpen.add(id)}
 function posConnHtml(n){
   const drv=cardFldVal("Производитель",cardFldOrig("Производитель",n.vendor))||"PosXml",legacy=drv==="POSLegacy",proto=posVal(n,"protocol")||"tcp";
-  const drvSel=`<div><label>${i18n("Драйвер")}</label><select data-df="Производитель" data-orig="${escHtml(cardFldOrig("Производитель",n.vendor)||"")}" ${onEv("change",["posDriverSet",onEv.el])}>${(POS_DRIVERS.includes(drv)?POS_DRIVERS:[drv,...POS_DRIVERS]).map(d=>`<option value="${escHtml(d)}" ${d===drv?"selected":""}>${escHtml(d)}${d==="PosXml"?` · ${i18n("рекомендуем")}`:""}</option>`).join("")}</select></div>`;
+  const drvSel=`<div><label>${i18n("Драйвер")}</label><select data-df="Производитель" data-orig="${escHtml(cardFldOrig("Производитель",n.vendor)||"")}" ${onEv("change",["posDriverSet",onEv.el])}>${(posDrivers().includes(drv)?posDrivers():[drv,...posDrivers()]).map(d=>`<option value="${escHtml(d)}" ${d===drv?"selected":""}>${escHtml(d)}${d==="PosXml"?` · ${i18n("рекомендуем")}`:""}</option>`).join("")}</select></div>`;
   const com=proto==="rs232"?`${posSel(n.id,"comPort","COM-порт",[...new Set([n.comPort||"COM1","COM1","COM2","COM3","COM4"])],n.comPort||"COM1")}${posSel(n.id,"baudRate","Скорость, бит/с",nodeProps(n).baudRate?.enum||[9600],posVal(n,"baudRate"))}${posSel(n.id,"parity","Чётность",["none","even","odd"].map(k=>[k,POS_ENUM_RU.parity[k]]),posVal(n,"parity"))}`:"";
   const udp=proto==="udp"?posNum(n.id,n,"udpMaxPacket","Наибольший пакет, байт"):"";
   const enc=posSel(n.id,"encoding","Кодировка",["auto","dos2win","utf8"].map(k=>[k,POS_ENUM_RU.encoding[k]]),posVal(n,"encoding"));
@@ -37535,11 +37606,11 @@ function initDeviceWizard(c){
     mode:"device-add",deviceTab:can("startDiscovery")?"search":"manual",deviceStep:1,domain:c.domain?.id||(handOf(c.node,"folder")?folderDomain(c.node.id):c.node?.type==="archive"?archDomainId(c.node):c.node?.type==="found"?c.node.domainId:null)||domains[0]?.id,
     server:c.server?.id||null,folder:(handOf(c.node,"folder")?c.node.id:selFolder)||null,folderCtx:handOf(c.node,"folder")?c.node.id:null,noFolder:!handOf(c.node,"folder"),serverOnly:false,view:c.view,
     devState:"idle",devSearchProgress:0,devFilter:"",
-    searchServer:c.server?.id||"",searchCat:"ip",devStartedAt:null,devFinishedAt:null,devEndState:"",devErr:"",devFiltPop:false,devSelectedOnly:false,devStatuses:{ok:true,manual:true,bad:true},
+    searchServer:c.server?.id||"",searchCat:"ip",devStartedAt:null,devFinishedAt:null,devEndState:"",devErr:"",devFiltPop:false,devSelectedOnly:false,devFacet:{},devFacetMore:new Set(),devIpFrom:"",devIpTo:"",
     devMode:"current",templateId:"",devResults:[],devFieldsPop:false,devViewMode:defaultDevViewMode(),devSelected:new Set(),
     tplPop:false,modePop:false,tplFilter:"",
     bulkUser:"",bulkPass:"",
-    manual:{type:"camera",ip:"",port:80,vendor:Object.keys(DEVICE_MODELS)[0]||"",model:Object.values(DEVICE_MODELS)[0]?.[0]||"",rtsp:"",user:"",pass:"",name:"",short:"",identifier:"",arch:"",group:"",record:"motion",lat:"0",lon:"0",azimuth:"0",ipMode:"one",ipTo:""},
+    manual:{type:"camera",ip:"",port:80,vendor:Object.keys(DEVICE_MODELS)[0]||"",model:Object.values(DEVICE_MODELS)[0]?.[0]||"",rtsp:"",user:"",pass:"",name:"",short:"",identifier:"",arch:"",group:"",record:"motion",lat:"",lon:"",azimuth:"",ipMode:"one",ipTo:""},
     csvRows:[],csvName:"",csvError:"",csvSel:new Set(),csvFilter:"",csvFiltPop:false,csvSelOnly:false,csvStatuses:{ok:true,manual:true,bad:true}
   };
   // Архив по умолчанию — первый из доступных в этом мастере (домен, сервер),
@@ -37621,7 +37692,7 @@ function setDeviceViewMode(mode){
 function toggleDeviceFieldsPop(e){
   e.stopPropagation();
   wizd.devFieldsPop=!wizd.devFieldsPop;
-  if(wizd.devFieldsPop){wizd.devFiltPop=false;wizd.modePop=false;wizd.tplFilter=""}
+  if(wizd.devFieldsPop){wizd.modePop=false;wizd.tplFilter=""}
   renderDeviceWizard();
 }
 function configuredDevices(){
@@ -37640,19 +37711,59 @@ function deviceTemplates(){
   walk(n=>{if(handCam(n)&&n.model&&(!m||(n.vendor===m.vendor&&n.model===m.model)))out.push(n)},s.devices||[],s);
   return out;
 }
-function deviceFilterMatch(r,q){
-  if([r.ip,r.vendor,r.model,r.name,r.mac].some(v=>String(v||"").toLowerCase().includes(q)))return true;
-  if(!r.mac)return false;
-  const mq=q.replace(/[^a-f0-9]/gi,"");
-  if(mq.length<2)return false;
-  return String(r.mac).toLowerCase().replace(/[^a-f0-9]/g,"").includes(mq);
+// ── Фильтр найденных: поддержка, производители, модели, диапазон IP, слова, профиль (F10) ──
+// Воронка открывает блок «Показать» (закрытый блок места не занимает): чипы по образцу, диапазон IP в одну строку, итог
+// «Показано N из M». Чипы и итог считают поиск; значения чипов — из найденного списка, констант нет
+const DEV_DIMS=[["support","поддержка",r=>r.status,k=>DEVICE_STATUS_LABELS[k]||k],["vendor","производители",r=>r.vendor],["model","модели",r=>r.model]];
+const DEV_SCOPE="#wbd .bk-scope,#foundPanel .bk-scope";
+function devRowsBase(){return(wizd.devResults||[]).filter(r=>r.added||!exactDeviceDuplicate(r))}
+// Слова через пробел: каждое слово ищется в IP-адресе, производителе, модели, названии и MAC-адресе (с разделителями и без)
+function devRowsSearched(){
+  const base=devRowsBase(),q=(wizd.devFilter||"").trim();
+  if(!q)return base;
+  const ws=queryWords(q);
+  return base.filter(r=>deviceFilterMatch(r,ws));
+}
+// Диапазон IP: «от» и «до» по числу; пустой край не ограничивает; неверный адрес или «от» больше «до» диапазон не применяет
+function devIpErrors(){
+  const a=String(wizd.devIpFrom||"").trim(),b=String(wizd.devIpTo||"").trim(),e={};
+  if(a&&ipv4Num(a)==null)e.from=i18n("Ввести IPv4-адрес, например 192.168.1.10.");
+  if(b&&ipv4Num(b)==null)e.to=i18n("Ввести IPv4-адрес, например 192.168.1.10.");
+  if(!e.from&&!e.to&&a&&b&&ipv4Num(a)>ipv4Num(b))e.to=i18n("Первый адрес больше последнего. Поменять адреса местами.");
+  return e;
+}
+function devRowsInRange(rows){
+  const a=String(wizd.devIpFrom||"").trim(),b=String(wizd.devIpTo||"").trim();
+  if(!a&&!b||Object.keys(devIpErrors()).length)return rows;
+  const lo=a?ipv4Num(a):-Infinity,hi=b?ipv4Num(b):Infinity;
+  return rows.filter(r=>{const n=ipv4Num(r.ip);return n!=null&&n>=lo&&n<=hi});
+}
+function devFacetOn(){const f=wizd.devFacet||{};return Object.values(f).some(Boolean)}
+function devFilterHot(){return devFacetOn()||!!String(wizd.devIpFrom||"").trim()||!!String(wizd.devIpTo||"").trim()}
+function devFacetPaint(){const snap=bulkScopeSnap(DEV_SCOPE);renderDeviceWizard();bulkScopeFlip(snap,DEV_SCOPE)}
+function devFacet(d,v){const f=wizd.devFacet||(wizd.devFacet={});if(f[d]===v)delete f[d];else f[d]=v;pruneSelectionToVisible();devFacetPaint()}
+function devFacetMore(d){(wizd.devFacetMore||(wizd.devFacetMore=new Set())).add(d);devFacetPaint()}
+function devFacetClear(){wizd.devFacet={};wizd.devIpFrom=wizd.devIpTo="";pruneSelectionToVisible();devFacetPaint()}
+function setDevIp(k,v){
+  wizd[k]=v;
+  const id=k==="devIpFrom"?"devIpFrom":"devIpTo";
+  typeLater("wdevip",late=>{pruneSelectionToVisible();wizFiltPaint(id,late)},!String(v||"").trim());
+}
+function devFilterBlockHtml(){
+  const items=devRowsInRange(devRowsSearched()),f=wizd.devFacet||{},shown=visibleDeviceResults(),all=devRowsSearched().length,on=devFilterHot();
+  const facets=facetRowsHtml(DEV_DIMS,items,f,"devFacet",wizd.devFacetMore||new Set(),"devFacetMore");
+  const er=devIpErrors();
+  const ip=(k,id,ph,label,val)=>`<span class="dev-ip-f"><input id="${id}" class="dev-inline-input${er[k]?" dev-id-bad":""}" value="${escHtml(val||"")}" placeholder="${escHtml(i18n(ph))}" aria-label="${escHtml(i18n(label))}" aria-invalid="${er[k]?"true":"false"}" spellcheck="false" autocomplete="off" ${onEv("input",["setDevIp",id==="devIpFrom"?"devIpFrom":"devIpTo",onEv.value])}><span class="dev-err" aria-live="polite">${escHtml(er[k]||"")}</span></span>`;
+  const said=[...DEV_DIMS.filter(([d])=>f[d]).map(([d,,,lab])=>lab?lab(f[d]):f[d]),...(String(wizd.devIpFrom||"").trim()||String(wizd.devIpTo||"").trim()?[`${String(wizd.devIpFrom||"").trim()||"…"} — ${String(wizd.devIpTo||"").trim()||"…"}`]:[])].join(" · ");
+  return`<div class="bk-sum bk-scope dev-scope"><div class="bk-scope-h"><span class="bk-scope-l">${i18n("Показать")}</span><button type="button" data-fk="all" class="stchip ${on?"":"on"}" ${onEv("click",["devFacetClear"])}><span class="stchip-lab">${i18n("все")}</span><span class="stchip-cnt">${all}</span></button>${facets?`<span class="sub bk-scope-or" data-fk="or">${i18n("или уточните")}:</span>`:""}</div>${facets}<div class="bk-sum-row bk-facet"><span class="bk-facet-l" data-fk="row:ip">${i18n("IP-адреса")}</span><span class="dev-ip-range">${ip("from","devIpFrom","от","Первый IP-адрес диапазона",wizd.devIpFrom)}<span aria-hidden="true">—</span>${ip("to","devIpTo","до","Последний IP-адрес диапазона",wizd.devIpTo)}</span></div><div class="bk-scope-sum${on?" on":""}" data-fk="sum">${i18n("Показано")} <b>${shown.length} ${i18n("из")} ${all}</b>${on&&said?`: ${escHtml(said)}`:""}</div></div>`;
+}
+function deviceFilterMatch(r,ws){
+  const mac=String(r.mac||"");
+  return ws.some(words=>matchWords(words,[r.ip,r.vendor,r.model,r.name,mac,mac.replace(/[^a-f0-9]/gi,"")]));
 }
 function visibleDeviceResults(){
-  const q=(wizd.devFilter||"").trim().toLowerCase();
-  return wizd.devResults.filter(r=>{
-    if((!r.added&&exactDeviceDuplicate(r))||!wizd.devStatuses[r.status])return false;
-    return!q||deviceFilterMatch(r,q);
-  });
+  const f=wizd.devFacet||{};
+  return devRowsInRange(devRowsSearched()).filter(r=>facetHit(DEV_DIMS,r,f));
 }
 function deviceSelectedOnlyActive(){
   return!!wizd.devSelectedOnly&&wizd.devSelected.size>0;
@@ -37690,25 +37801,31 @@ function pruneSelectionToVisible(){
   if(!wizd.devSelected.size)wizd.devSelectedOnly=false;
 }
 function setDeviceFilter(v){wizd.devFilter=v;typeLater("wdev",late=>wizFiltPaint("devFilter",late),!String(v||"").trim())}
-function hasDeviceStatusFilter(){
-  const s=wizd.devStatuses;return !s.ok||!s.manual||!s.bad;
-}
 function toggleDeviceFiltPop(e){
-  e.stopPropagation();
+  e?.stopPropagation?.();
+  // Колонка фильтра выезжает и уезжает плавно; список рядом сужается вместе с ней.
+  // Пока колонка уезжает (devFiltClosing), перерисовка рисует её уезжающей, а новый клик оставляет её открытой
+  const side=document.getElementById("devFiltSide");
+  if(wizd.devFiltClosing){wizd.devFiltClosing=false;side?.classList.remove("dfs-out");return}
+  if(wizd.devFiltPop&&side&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
+    const w=wizd;w.devFiltClosing=true;side.classList.add("dfs-out");
+    setTimeout(()=>{if(wizd!==w||!w.devFiltClosing)return;w.devFiltClosing=false;w.devFiltPop=false;if(document.getElementById("devFiltSide"))renderDeviceWizard()},260);
+    return;
+  }
+  wizd.devFiltClosing=false;
   wizd.devFiltPop=!wizd.devFiltPop;
-  if(wizd.devFiltPop){wizd.modePop=false;wizd.devFieldsPop=false;wizd.tplFilter=""}
+  if(wizd.devFiltPop){wizd.modePop=false;wizd.devFieldsPop=false;wizd.tplFilter="";wizd.appear="filt"}
   renderDeviceWizard();
+  if(wizd.appear==="filt")wizd.appear="";
 }
 function onDeviceFiltOutside(e){
   const filt=document.getElementById("devFiltWrap"),mode=document.getElementById("devModeWrap"),fields=document.getElementById("devFieldsWrap");
   let changed=false;
-  if(wizd.devFiltPop&&!(filt&&filt.contains(e.target))){wizd.devFiltPop=false;changed=true}
   if(wizd.csvFiltPop&&!document.getElementById("csvFiltWrap")?.contains(e.target)){wizd.csvFiltPop=false;changed=true}
   if(wizd.modePop&&!(mode&&mode.contains(e.target))){wizd.modePop=false;wizd.tplFilter="";changed=true}
   if(wizd.devFieldsPop&&!(fields&&fields.contains(e.target))){wizd.devFieldsPop=false;changed=true}
   if(changed)renderDeviceWizard();
 }
-function setDeviceStatus(k,v){wizd.devStatuses[k]=v;renderDeviceWizard()}
 function deviceAddModes(){
   return[
     {id:"current",label:"Как на устройстве",hint:"Консоль ничего не изменяет на камере. Камера сохраняет свои настройки."},
@@ -37732,7 +37849,7 @@ function toggleDeviceModePop(e){
   e.stopPropagation();
   wizd.modePop=!wizd.modePop;
   if(!wizd.modePop)wizd.tplFilter="";
-  if(wizd.modePop){wizd.tplPop=false;wizd.devFiltPop=false;wizd.devFieldsPop=false}
+  if(wizd.modePop){wizd.tplPop=false;wizd.devFieldsPop=false}
   renderDeviceWizard();
 }
 function setDeviceTplFilter(v){wizd.tplFilter=v;typeLater("wtpl",late=>wizFiltPaint("devTplFilter",late),!String(v||"").trim())}
@@ -37914,7 +38031,7 @@ function devSearchEta(){
 // Найденное устройство → строка мастера с полями формы добавления
 function wizFoundRow(c){
   const x=candRow(c);
-  return{...x,added:false,addedId:null,user:"",pass:"",name:"",short:"",identifier:"",arch:devFoundArch(x),group:"",record:"motion",lat:"0",lon:"0",azimuth:"0",discoveredName:x.name};
+  return{...x,added:false,addedId:null,user:"",pass:"",name:"",short:"",identifier:"",arch:devFoundArch(x),group:"",record:"motion",lat:"",lon:"",azimuth:"",discoveredName:x.name};
 }
 function applyFoundAuth(r){
   if(!r.user&&wizd.bulkUser)r.user=wizd.bulkUser;
@@ -37925,12 +38042,25 @@ function foundConnectionError(r){
   if(!r.port)return"Укажите порт";
   if(r.status==="bad"||!r.vendor||!r.model)return"Указать производителя и модель";
   if(!isAutoIdentifier(r.identifier)&&identifierTaken(deviceTarget(),r.identifier))return"ID уже используется";
+  if(recShowsSched(r)&&!schOk(r.recordScheduleId))return"Выбрать расписание записи";
+  if(geoKindOk(r.type))return geoRowErr(r);
   return"";
 }
 function updateFoundDevice(id,key,value){
   const r=wizd.devResults.find(x=>x.id===id);if(!r)return;
+  const was=recShowsSched(r);
   r[key]=value;
-  if(key==="arch"){if(!hasLinkedArchive(value))r.record="none";foundFieldsRepaint()}
+  if(key==="arch"&&!hasLinkedArchive(value))r.record="none";
+  if(key==="arch"||key==="record"){
+    const now=recShowsSched(r);
+    wizd.appear=now&&!was?`sched:${id}`:"";wizd.schedFlip=now!==was?id:null;
+    foundFieldsRepaint();wizd.appear="";wizd.schedFlip=null;devSchedFlip();
+  }
+}
+// Столбец «Расписания» карточки: после перерисовки в прежнем состоянии — новое, с переходом ширины столбцов
+function devSchedFlip(){
+  const c=document.querySelector(".dev-card[data-sched-flip]");if(!c)return;
+  c.removeAttribute("data-sched-flip");void c.offsetWidth;c.classList.toggle("dev-card-sched");
 }
 function foundVendorField(r){
   if(r.status==="bad")return `<select class="dev-inline-select" disabled ${onEv("click",onEv.stop)}><option>не определено</option></select>`;
@@ -37942,7 +38072,7 @@ function foundModelField(r){
 }
 function changeFoundVendor(id,vendor){
   const r=wizd.devResults.find(x=>x.id===id);if(!r)return;
-  r.vendor=vendor;r.model=manualModels(vendor)[0]||r.model||"";renderDeviceWizard();
+  vendor=vendorNorm(vendor);r.vendor=vendor;r.model=manualModels(vendor)[0]||r.model||"";renderDeviceWizard();
 }
 function hasLinkedArchive(arch){return!!arch}
 // Нового устройства на сервере ещё нет, поэтому выбор архива — среди хранилищ
@@ -39794,8 +39924,59 @@ function setCamArch(id,v){
   bindArchServer(f.n);
   treeMatchCache.clear();searchMatchCache.clear();setD(true);paint();
 }
+// ── Запись по расписанию и «Отправлять настройки устройству» при добавлении (F14) ──
+// Режим «По расписанию» — в найденных, в форме «По адресу», в строке плана и в групповой правке; рядом — расписание из списка
+// расписаний домена (recSchedules). Без расписания строка плана не применится. Нового расписания мастер не создаёт:
+// окно расписания поверх окна мастера — четвёртый вид окна. Признак streamsMode — свойство строки; по умолчанию выключен ("device")
+function schOk(id){return!!id&&recSchedules().some(s=>s.id===id)}
+function recKey(r){return r.arch&&["always","motion","sched"].includes(r.record)?r.record:"none"}
+// Режим записи и расписание — в узел; без расписания узел несёт только режим
+function recApply(node,r){
+  node.rec=recKey(r);
+  if(node.rec==="sched"&&schOk(r.recordScheduleId))node.recordScheduleId=r.recordScheduleId;
+}
+// «Отправлять настройки устройству» уходит в запрос только включённым; у RTSP и ACFA признака нет
+function streamsApply(node,r){if(r.streamsMode==="console"&&!planIsRtsp(r)&&!handOf(r,"acfa"))node.streamsMode="console"}
+function planStreamsDefault(source,r){return source!=="csv"&&wizd?.streamsMode==="console"&&!planIsRtsp(r)&&!handOf(r,"acfa")?"console":"device"}
+function recSchedFieldHtml(val,on,o={}){
+  const list=recSchedules();
+  if(!list.length)return`<p class="sub rec-sched-none">${i18n("Создать расписание в разделе «Расписания».")}</p>`;
+  const cur=schOk(val)?val:"";
+  return`<select class="dev-inline-select"${o.pf?` data-pf="${o.pf}"`:""}${o.aria?` aria-label="${escHtml(o.aria)}"`:""} data-tip="${escHtml(schById(cur)?.name||"")}" ${o.lock?"disabled":""} ${o.stop?onEv("click",onEv.stop):""} ${onEv("change",[...on,onEv.value])}>${cur?"":`<option value="" selected disabled>${i18n("Выбрать расписание…")}</option>`}${list.map(s=>`<option value="${escHtml(s.id)}" ${s.id===cur?"selected":""}>${escHtml(s.name)}</option>`).join("")}</select>${o.hint===false?"":`<p class="sub">${i18n("Камера пишет в часы расписания.")}</p>`}`;
+}
+function streamsSwHtml(on,toggle,o={}){
+  const t=i18n("Отправлять настройки устройству");
+  return`<span class="cs-send" ${onEv("click",toggle)}><span class="sw ${on?"on":""}${o.lock?" dis":""}" role="switch" tabindex="0"${o.key?` data-send-key="${escHtml(o.key)}"`:""} aria-checked="${on}" aria-label="${escHtml(o.aria||t)}" ${onEv("keydown",["devSendKey",onEv.event,...toggle])}></span><b>${t}</b></span>`;
+}
+function streamsHintHtml(on){return`<p class="sub dev-send-hint">${i18n(on?"Включено: консоль передаёт камере свои настройки. Если кто-то изменит настройки в веб-интерфейсе камеры, консоль заменит их своими.":"Выключено: консоль показывает настройки камеры и не меняет их.")}</p>`}
+function devSendKey(e,fn,...args){if(e.key===" "||e.key==="Enter"){e.preventDefault();window[fn](...args)}}
+// Профиль найденных: «Как на устройстве» или «По умолчанию» (в Axxon One — UseConfigByWeb). «С другой камеры» найденным не нужен.
+// Строка плана запоминает профиль (row.devMode), planNode берёт его из строки
+function devFoundMode(){return wizd.foundMode==="default"?"default":"current"}
+function setFoundMode(v){wizd.foundMode=v==="default"?"default":"current";renderDeviceWizard()}
+function deviceFoundProfileHtml(){
+  const modes=deviceAddModes().filter(m=>m.id!=="template"),cur=devFoundMode();
+  const tip=`<p>${i18n("Это не поля в таблице ниже (IP, логин, архив). Это профиль при добавлении: настройки потоков и блока «Прочее».")}</p>${modes.map(m=>`<p><b>${escHtml(i18n(m.label))}.</b> ${escHtml(i18n(m.hint))}</p>`).join("")}`;
+  return`<div class="dev-footer-params"><div class="dev-mode-field"><span class="dev-mode-label">${i18n("Профиль при добавлении")}:</span><span class="dev-mode-help"><button type="button" class="dev-mode-help-btn" aria-label="${escHtml(i18n("Пояснение профиля при добавлении"))}">?</button><span class="dev-mode-tip" role="tooltip">${tip}</span></span><select class="dev-inline-select" aria-label="${escHtml(i18n("Профиль при добавлении"))}" ${onEv("change",["setFoundMode",onEv.value])}>${modes.map(m=>`<option value="${m.id}" ${m.id===cur?"selected":""}>${escHtml(i18n(m.label))}</option>`).join("")}</select></div></div>`;
+}
+function planHasProfile(row){return(row.r.type||"camera")==="camera"&&planIsCam(row)&&planRowChannels(row)<2}
+function planSetMode(pid,v){
+  const row=planByPid(pid);if(!row||addPlan.applying)return;
+  row.devMode=v;planTouch();planRender();
+}
+// Перерисовка заменяет переключатель: фокус клавиатуры возвращается на новый
+function devSendFocused(){return!!document.activeElement?.closest?.(".cs-send")}
+function devSendRefocus(key,was){if(was)document.querySelector(`[data-send-key="${CSS.escape(key)}"]`)?.focus()}
+function wizSendToggle(){const f=devSendFocused();wizd.streamsMode=wizd.streamsMode==="console"?"device":"console";renderDeviceWizard();devSendRefocus("wiz",f)}
+function planSendToggle(pid){
+  const row=planByPid(pid);if(!row||addPlan.applying)return;
+  const f=devSendFocused();
+  planSetField(row,"streamsMode",row.r.streamsMode==="console"?"device":"console");planRender();devSendRefocus(`p${pid}`,f);
+}
+function planHasStreams(row){return!planIsRtsp(row.r)&&!handOf(row.r,"acfa")&&(row.source!=="csv"||planIsCam(row))}
+function devSelectedCount(){return selectableDeviceResults().filter(r=>wizd.devSelected.has(r.id)).length}
 function foundRecordOptions(r){
-  return `<option value="none" ${(!r.record||r.record==="none")?"selected":""}>Нет</option><option value="always" ${r.record==="always"?"selected":""}>Всегда</option><option value="motion" ${r.record==="motion"?"selected":""}>По движению</option>`;
+  return `<option value="none" ${(!r.record||r.record==="none")?"selected":""}>Нет</option><option value="always" ${r.record==="always"?"selected":""}>Всегда</option><option value="motion" ${r.record==="motion"?"selected":""}>По движению</option><option value="sched" ${r.record==="sched"?"selected":""}>По расписанию</option>`;
 }
 function devDisabledFieldHtml(label){
   return `<label>${label}</label><select class="dev-inline-select" disabled tabindex="-1" ${onEv("click",onEv.stop)}><option>—</option></select>`;
@@ -39870,9 +40051,7 @@ function deviceIpsrvNodeFromCsvRow(r,server){
   const autoName=isDefaultDeviceName(r.name)?(r.model||"IP-сервер"):r.name;
   const identifier=isAutoIdentifier(r.identifier)?"":String(r.identifier).trim();
   const node={id,type:"ipsrv",subtype:kind.subtype||"nvr",name:autoName,identifier,short:r.short??"",ip:r.ip,port:+r.port||80,vendor:r.vendor||"",model:r.model||"",online:true,user:r.user&&r.user!=="Авто"?r.user:"",pass:r.pass||"",devices:[],configMode:"current"};
-  if(r.lat!=""&&r.lat!=null)node.lat=r.lat;
-  if(r.lon!=""&&r.lon!=null)node.lon=r.lon;
-  if(r.azimuth)node.azimuth=r.azimuth;
+  geoApply(node,r);
   return node;
 }
 function isAutoIdentifier(value){
@@ -40028,10 +40207,8 @@ function deviceNodeFromData(r,server,opts={}){
   if(r.rtspUrl)node._f={RTSP:r.rtspUrl};
   if(handOf(s,"server")&&(node.type==="camera"||handOf(node,"ipsrv")))node.srvId=s.id;
   else bindArchServer(node);
-  node.rec=r.arch&&r.record==="always"?"always":r.arch&&r.record==="motion"?"motion":"none";
-  if(r.lat!=""&&r.lat!=null)node.lat=r.lat;else node.lat="0";
-  if(r.lon!=""&&r.lon!=null)node.lon=r.lon;else node.lon="0";
-  if(r.azimuth)node.azimuth=r.azimuth;
+  recApply(node,r);streamsApply(node,r);
+  geoApply(node,r);
   if(node.rec==="motion")node.devices.push({id:id+"det",type:"det",name:"Детектор движения",kind:DET_KIND_RU.motion,online:true});
   if(opts.disabled)node.enabled=false;
   return node;
@@ -40121,6 +40298,39 @@ function finishBulkDevices(list,disableWithoutCreds=false){
     paint();renderDeviceWizard();toast(`Добавлено устройств: ${count}`);
   });
 }
+// ── Геопозиция: проверка широты, долготы и азимута (F25) ──
+// Число с точкой или запятой; широта −90…90, долгота −180…180, азимут 0…360. Пустое поле — «не задано»: в запрос оно не идёт.
+// Проверяет только консоль: пределов в контракте нет
+const GEO_LIM={lat:[-90,90,"Ввести число от −90 до 90."],lon:[-180,180,"Ввести число от −180 до 180."],azimuth:[0,360,"Ввести число от 0 до 360."]};
+const GEO_ROW_ERR={lat:"Широта: ввести число от −90 до 90",lon:"Долгота: ввести число от −180 до 180",azimuth:"Азимут: ввести число от 0 до 360"};
+const GEO_LABEL={lat:"Широта",lon:"Долгота",azimuth:"Азимут"};
+const GEO_KEYS=["lat","lon","azimuth"];
+function geoStr(v){return String(v??"").trim().replace("−","-").replace(",",".")}
+function geoBad(k,v){
+  const s=geoStr(v);if(s==="")return false;
+  if(!/^[+-]?\d+(\.\d+)?$/.test(s))return true;
+  const x=+s,l=GEO_LIM[k];return x<l[0]||x>l[1];
+}
+function geoErr(k,v){return geoBad(k,v)?i18n(GEO_LIM[k][2]):""}
+// Первая ошибка геопозиции записи (строка мастера, строка плана); пусто — всё верно
+function geoRowErr(r){const k=GEO_KEYS.find(x=>geoBad(x,r[x]));return k?GEO_ROW_ERR[k]:""}
+// Записывает в узел только заданное: запятая уже стала точкой, пустое поле узел не получает
+function geoApply(node,r){GEO_KEYS.forEach(k=>{const v=geoStr(r[k]);if(v!=="")node[k]=v})}
+// Есть ли у вида поля геопозиции: у ACFA и источника событий их нет, поле скрыто
+function geoKindOk(type){return kindHasProp(type||"camera","lat")}
+// Поле геопозиции в карточке найденного, в строке плана и в групповой правке; в форме «По адресу» — свои поля (manualFieldErrors)
+// Рамка и текст под полем — после ухода из поля (geoBlur); верное значение снимает ошибку сразу
+function geoInputHtml(k,val,on,o={}){
+  const err=geoErr(k,val);
+  return`<input class="dev-inline-input${err?" dev-id-bad":""}" data-geo="${k}"${o.pf?` data-pf="${o.pf}"`:""} value="${escHtml(val??"")}" placeholder="${escHtml(i18n(o.ph||"Не задано"))}" inputmode="decimal" autocomplete="off" aria-invalid="${err?"true":"false"}"${o.aria?` aria-label="${escHtml(o.aria)}"`:""} data-tip="${escHtml(i18n("Ввести градусы. Дробную часть можно отделить точкой или запятой."))}" ${o.lock?"disabled":""} ${o.stop?onEv("click",onEv.stop):""} ${onEv("input",[...on,onEv.value])} ${onEv("blur",["geoBlur",onEv.el])}><p class="dev-err" aria-live="polite">${escHtml(err)}</p>`;
+}
+function geoMark(el,show){
+  const err=show?geoErr(el.dataset.geo,el.value):"";
+  el.classList.toggle("dev-id-bad",!!err);el.setAttribute("aria-invalid",err?"true":"false");
+  const p=el.parentElement?.querySelector(".dev-err");if(p)p.textContent=err;
+}
+function geoBlur(el){if(el&&el.isConnected)geoMark(el,true)}
+document.addEventListener("input",e=>{const el=e.target;if(el?.dataset?.geo&&el.classList.contains("dev-id-bad")&&!geoBad(el.dataset.geo,el.value))geoMark(el,false)});
 function devCardFieldHtml(r,lock,type){
   const id=lock?`<div class="dev-ro">${escHtml(deviceIdentifierPreview(r)||"—")}</div>`:`${(()=>{const t=foundIdTaken(r),nt=devIdNoteText(t,false);return`<input class="dev-inline-input${nt.err?" dev-id-bad":""}" data-found-id="${escHtml(r.id)}" aria-invalid="${nt.err?"true":"false"}" value="${escHtml(r.identifier||"")}" placeholder="Авто" ${devIdAttrs()} ${onEv("click",onEv.stop)} ${onEv("input",["foundIdInput",`${r.id}`,onEv.el])}><p class="dev-id-note${nt.err?" err":""}" aria-live="polite">${escHtml(nt.text)}</p>`})()}`;
   switch(type){
@@ -40133,12 +40343,11 @@ function devCardFieldHtml(r,lock,type){
     }
     case"record":return foundRecordFieldHtml(r,lock);
     case"id":return `<label class="${!lock&&foundIdTaken(r)?"dev-id-bad-lb":""}">ID</label>${id}`;
-    case"lat":return `<label>Широта</label><input class="dev-inline-input" value="${escHtml(r.lat??"0")}" ${lock?"disabled":""} ${onEv("click",onEv.stop)} ${onEv("input",["updateFoundDevice",`${r.id}`,"lat",onEv.value])}>`;
-    case"lon":return `<label>Долгота</label><input class="dev-inline-input" value="${escHtml(r.lon??"0")}" ${lock?"disabled":""} ${onEv("click",onEv.stop)} ${onEv("input",["updateFoundDevice",`${r.id}`,"lon",onEv.value])}>`;
-    case"azimuth":return `<label>Азимут</label><input class="dev-inline-input" value="${escHtml(r.azimuth||"0")}" ${lock?"disabled":""} ${onEv("click",onEv.stop)} ${onEv("input",["updateFoundDevice",`${r.id}`,"azimuth",onEv.value])}>`;
+    case"lat":case"lon":case"azimuth":return `<label>${i18n(GEO_LABEL[type])}</label>${geoInputHtml(type,r[type],["updateFoundDevice",`${r.id}`,type],{lock,stop:true})}`;
     default:return"";
   }
 }
+function recShowsSched(r){return hasLinkedArchive(r.arch)&&r.record==="sched"}
 function deviceResultCard(r){
   const conflict=addressDeviceDuplicate(r),lock=r.added||r.planned||r.status==="bad";
   const mode=deviceViewMode();
@@ -40162,16 +40371,22 @@ function deviceResultCard(r){
     parts.push(`<div class="dev-field dev-gc4r2">${devCardFieldHtml(r,lock,"group")}</div>`);
     parts.push(`<div class="dev-field dev-gc5r1">${devCardFieldHtml(r,lock,"arch")}</div>`);
     parts.push(`<div class="dev-field dev-gc5r2">${devCardFieldHtml(r,lock,"record")}</div>`);
+    // Столбец «Расписания» шириной 0, пока режим не «По расписанию»: выбор режима плавно открывает столбец (devSchedFlip)
+    parts.push(recShowsSched(r)?`<div class="dev-field dev-gc6r2 dev-slot${wizd.appear===`sched:${r.id}`?" dev-appear":""}"><label>${i18n("Расписание")}</label>${recSchedFieldHtml(r.recordScheduleId,["updateFoundDevice",`${r.id}`,"recordScheduleId"],{lock,stop:true,hint:false})}</div>`:`<div class="dev-field dev-gc6r2 dev-slot off" aria-hidden="true"></div>`);
     if(mode==="extended"){
       parts.push(`<div class="dev-field dev-gc2r3">${devCardFieldHtml(r,lock,"id")}</div>`);
-      parts.push(`<div class="dev-field dev-geo dev-gc3r3">${devCardFieldHtml(r,lock,"lat")}</div>`);
-      parts.push(`<div class="dev-field dev-geo dev-gc4r3">${devCardFieldHtml(r,lock,"lon")}</div>`);
-      parts.push(`<div class="dev-field dev-geo dev-gc5r3">${devCardFieldHtml(r,lock,"azimuth")}</div>`);
+      if(geoKindOk(r.type)){
+        parts.push(`<div class="dev-field dev-geo dev-gc3r3">${devCardFieldHtml(r,lock,"lat")}</div>`);
+        parts.push(`<div class="dev-field dev-geo dev-gc4r3">${devCardFieldHtml(r,lock,"lon")}</div>`);
+        parts.push(`<div class="dev-field dev-geo dev-gc5r3">${devCardFieldHtml(r,lock,"azimuth")}</div>`);
+      }
     }
   }
-  const rowCls=rows===1?"dev-card-1row":rows===2?"dev-card-2row":"dev-card-3row";
+  // Смена режима записи: карточку рисуют в прежнем состоянии столбца, devSchedFlip меняет его плавно
+  const flip=mode!=="compact"&&wizd.schedFlip===r.id,sched=mode!=="compact"&&recShowsSched(r)!==flip;
+  const rowCls=(rows===1?"dev-card-1row":rows===2?"dev-card-2row":"dev-card-3row")+(sched?" dev-card-sched":"");
   const conflictHtml=conflict?`<div class="dev-conflict" style="grid-column:1/-1;grid-row:${rows+1}">Другое устройство уже использует этот IP-адрес и порт, но у него другой MAC-адрес.</div>`:"";
-  return `<div class="dev-card-wrap"><div class="dev-card ${rowCls}">${parts.join("")}${conflictHtml}</div></div>`;
+  return `<div class="dev-card-wrap"><div class="dev-card ${rowCls}"${flip?" data-sched-flip":""}>${parts.join("")}${conflictHtml}</div></div>`;
 }
 function deviceFocusIconSvg(){
   return lu("crosshair",16);
@@ -40189,23 +40404,19 @@ function deviceFieldsBtnHtml(){
     </div>
   </div>`;
 }
-function deviceStatusFiltersHtml(){
-  return `<div class="dev-statuses">${Object.entries(DEVICE_STATUS_LABELS).map(([k,n])=>`<label><input type="checkbox" ${wizd.devStatuses[k]?"checked":""} ${onEv("change",["setDeviceStatus",`${k}`,onEv.checked])}><span class="dev-dot ${k}"></span>${n}</label>`).join("")}</div>`;
-}
 function deviceFilterFieldHtml(selectedCount){
-  const open=!!wizd.devFiltPop,hot=hasDeviceStatusFilter(),q=wizd.devFilter||"";
+  const open=!!wizd.devFiltPop,hot=devFilterHot(),q=wizd.devFilter||"";
   const focusOn=deviceSelectedOnlyActive();
   const focusHidden=!selectedCount;
   const focusBtn=`<span class="sq-focus-wrap ${focusHidden?"is-reserved":""}"><button type="button" class="sq-focus ${focusOn?"on":""}" data-tip="${focusOn?"Показать все найденные":`Показать только выбранные (${selectedCount||0})`}" aria-pressed="${focusOn?"true":"false"}" aria-label="${focusOn?"Показать все найденные":`Показать только выбранные (${selectedCount||0})`}" ${onEv("click",["toggleDeviceSelectedOnly"])} ${focusHidden?"disabled tabindex=\"-1\"":""}>${deviceFocusIconSvg()}</button></span>`;
   return `<div class="dev-sq-wrap" id="devFiltWrap">
     <div class="sq">
       <span class="sq-lead" aria-hidden="true">${lu("search")}</span>
-      <input id="devFilter" value="${escHtml(q)}" placeholder="Поиск в найденном" ${onEv("input",["setDeviceFilter",onEv.value])} autocomplete="off">
+      <input id="devFilter" value="${escHtml(q)}" placeholder="Поиск в найденном" data-tip="${escHtml(i18n("Ввести слова через пробел. Консоль ищет каждое слово в IP-адресе, производителе, модели, названии и MAC-адресе."))}" ${onEv("input",["setDeviceFilter",onEv.value])} autocomplete="off">
       <button type="button" class="sq-clear ${q.trim()?"":"hide"}" data-tip="Очистить" ${onEv("click",["setDeviceFilter",""])}>${lu("x")}</button>
       ${focusBtn}
-      <span class="sq-focus-wrap sq-filt-wrap"><button type="button" class="sq-focus ${open?"on":""} ${hot?"hot":""}" id="devFiltBtn" data-tip="Фильтры поиска${hot?" — применены":""}" aria-pressed="${open?"true":"false"}" ${onEv("click",["toggleDeviceFiltPop",onEv.event])}>${lu("funnel")}</button></span>
+      <span class="sq-focus-wrap sq-filt-wrap"><button type="button" class="sq-focus ${open?"on":""} ${hot?"hot":""}" id="devFiltBtn" data-tip="${i18n(hot?"Фильтр списка применён":"Фильтр списка")}" aria-label="${i18n(hot?"Фильтр списка применён":"Фильтр списка")}" aria-pressed="${open?"true":"false"}" ${onEv("click",["toggleDeviceFiltPop",onEv.event])}>${lu("funnel")}</button></span>
     </div>
-    <div class="dev-filt-pop ${open?"open":""}" id="devFiltPop" ${onEv("click",onEv.stop)}>${deviceStatusFiltersHtml()}</div>
   </div>`;
 }
 function deviceSearchRefreshBtn(searching){
@@ -40257,13 +40468,12 @@ function deviceSearchHtml(){
       <input type="checkbox" id="devSelectAll" aria-label="Выбрать все найденные устройства" ${allSelected?"checked":""} ${available&&!selectedOnly?"":"disabled"} data-tip="${selectedOnly?"Чтобы изменить выбор, снять «Показать только выбранные»":""}" ${onEv("change",["toggleSelectAllVisible",onEv.checked])}>
       <span class="dev-list-head-spacer" aria-hidden="true"></span>
       ${deviceFilterFieldHtml(selectedCount)}
-      <div class="dev-toolbar-actions">${deviceSearchRefreshBtn(searching)}${deviceHeadActionsHtml(selectedCount,!!(rows.length||foundTotal))}
-        <button type="button" class="btn pri s" ${onEv("click",["planAddFound"])} ${selectedCount?"":`disabled data-tip="Отметить устройства в списке"`}>В план (${selectedCount})</button></div>
+      <div class="dev-toolbar-actions">${deviceSearchRefreshBtn(searching)}${deviceHeadActionsHtml(selectedCount,!!(rows.length||foundTotal))}</div>
     </div>
     ${statusHtml}
   </div>
   </div>
-  <div class="dev-results-scroll"><div class="dev-results">${resultsHtml}</div></div>`;
+  <div class="dev-list-area">${wizd.devFiltPop?`<aside class="dev-filt-side${wizd.appear==="filt"?" dfs-in":""}${wizd.devFiltClosing?" dfs-out":""}" id="devFiltSide" aria-label="${escHtml(i18n("Фильтр списка"))}">${devFilterBlockHtml()}</aside>`:""}<div class="dev-results-scroll"><div class="dev-results">${resultsHtml}</div></div></div>`;
 }
 function manualModels(vendor){return Object.hasOwn(DEVICE_MODELS,vendor||"")?DEVICE_MODELS[vendor]:[]}
 // Камеру с производителем RTSP подключают по адресу потока: вместо IP и порта — одно поле RTSP
@@ -40284,6 +40494,7 @@ function rtspChannelCams(parentId,urls,o={}){
   return urls.map((url,k)=>{
     const id=parentId+"c"+(k+1);
     const c={id,type:"camera",name:`${i18n("Канал")} ${k+1}`,short:pre?`${pre}.${k+1}`:String(k+1),online:true,arch:o.arch||null,rec:o.rec||"none",devices:[]};
+    if(c.rec==="sched"&&schOk(o.sched))c.recordScheduleId=o.sched;
     if(url)c._f={RTSP:url};
     if(c.rec==="motion"&&o.arch)c.devices.push({id:id+"det",type:"det",name:"Детектор движения",kind:DET_KIND_RU.motion,online:true});
     return c;
@@ -40455,16 +40666,25 @@ function updateManual(key,value){
   if(key==="model"&&manualIsRtsp(wizd.manual)){const n=rtspModelChannels(value);if(n&&n!==rtspChannelsOf(wizd.manual)){changeManualChannels(n);return}}
   if((key==="ip"||key==="port")&&manualIsGbt(wizd.manual))gbtNotePaint();
   if(key==="arch"&&!hasLinkedArchive(value))wizd.manual.record="none";
+  if(key==="record")wizd.appear=value==="sched"?"sched":"";
   if(key==="arch"||key==="record")renderDeviceWizard();
-  else if(key==="ip"||key==="ipTo"||key==="port"){
+  else if(key==="ip"||key==="ipTo"||key==="port"||GEO_KEYS.includes(key)){
     if(!manualFieldErrors(wizd.manual)[key])wizd.manualShow?.delete(key);   // верное значение сразу снимает ошибку
     manualCheckPaint();
   }
 }
 function changeManualType(type){
-  wizd.manual.type=type;wizd.manualAddedId=null;wizd.manualShow=new Set();wizd.manualStrict=false;renderDeviceWizard();
+  const m=wizd.manual,pos=posDrivers();
+  m.type=type;wizd.manualAddedId=null;wizd.manualShow=new Set();wizd.manualStrict=false;
+  // Источник событий: производитель — драйвер кассы из вида eventsrc; у другого типа драйвер кассы не остаётся
+  const v=handOf(m,"eventsrc")?(pos.includes(m.vendor)?"":pos[0]||""):(pos.includes(m.vendor)?Object.keys(DEVICE_MODELS)[0]||"":"");
+  if(v){m.vendor=v;m.model=manualModels(v)[0]||"";m.channels=1}
+  renderDeviceWizard();
 }
+// Список драйверов кассы — 4 пункта, обычный список без поиска
+function posVendorSelectHtml(v){return`<select aria-label="${escHtml(i18n("Производитель"))}" ${onEv("change",["changeManualVendor",onEv.value])}>${posDrivers().map(d=>`<option value="${escHtml(d)}" ${d===v?"selected":""}>${escHtml(d)}</option>`).join("")}</select>`}
 function changeManualVendor(vendor){
+  vendor=vendorNorm(vendor);
   const m=wizd.manual,was=isGbtVendor(m.vendor);
   if(!isRtspVendor(vendor))m.channels=1;
   m.vendor=vendor;m.model=manualModels(vendor)[0]||"";
@@ -40477,7 +40697,7 @@ function detectManualModel(){
   const m=wizd.manual;
   if(handOf(m,"acfa"))return;   // у ACFA адреса нет: модель выбирают вручную
   if(!m.ip||!m.port||!m.vendor){toast("Указать IP, порт и производителя");return}
-  const fe=manualFieldErrors(m),feKey=["ip","ipTo","port"].find(k=>fe[k]);
+  const fe=manualFieldErrors(m),feKey=["ip","ipTo","port",...GEO_KEYS].find(k=>fe[k]);
   if(feKey){manualShowAll();manualCheckPaint();toast(fe[feKey]);return}
   if(manualIsRange(m)){toast(i18n("Консоль определяет модель только по одному адресу. Ввести один адрес"));return}
   // Модель сообщает само устройство: спрашиваем через сервер. Определить модель может только драйвер: вместе с адресом
@@ -40499,7 +40719,7 @@ function addManualDevice(){
   if(m.type==="camera"&&!m.rtsp&&(!m.vendor||!m.model)){toast("Указать производителя и модель или адрес RTSP");return}
   if(m.type!=="camera"&&!handOf(m,"acfa")&&(!m.ip||!m.vendor||!m.model)){toast("Заполните IP, производителя и модель");return}
   if(handOf(m,"acfa")&&(!m.vendor||!m.model)){toast("Заполните производителя и модель");return}
-  const fe=manualFieldErrors(m,true),feKey=["ip","ipTo","port"].find(k=>fe[k]);
+  const fe=manualFieldErrors(m,true),feKey=["ip","ipTo","port",...GEO_KEYS].find(k=>fe[k]);
   if(feKey){manualShowAll();manualCheckPaint();toast(fe[feKey]);return}
   if(manualIsRange(m)){toast(i18n("Ввести один адрес"));return}
   if(missingManualCredentials(m)){askAddWithoutCredentials(()=>commitManualDevice(true));return}
@@ -40523,18 +40743,18 @@ function manualNode(m,s,disabled,prof){
   if(chN>1){
     delete common._f;
     node={...common,type:"ipsrv",subtype:"nvr",model:rtspChannelModel(chN),name:isDefaultDeviceName(m.name.trim())?i18n("RTSP-регистратор"):common.name};
-    if(m.lat)node.lat=m.lat;
-    if(m.lon)node.lon=m.lon;
-    if(m.azimuth)node.azimuth=m.azimuth;
-    node.devices=rtspChannelCams(node.id,rtspChannelUrls(m,chN),{short:m.short,arch:m.arch,rec:m.record==="always"?"always":m.record==="motion"?"motion":"none"});
+    geoApply(node,m);
+    node.devices=rtspChannelCams(node.id,rtspChannelUrls(m,chN),{short:m.short,arch:m.arch,rec:recKey(m),sched:m.recordScheduleId});
     if(handOf(s,"server"))setDevServer(node,s.id);else bindArchServer(node);
     return node;
   }
   if(handOf(m,"storage"))node={...common,type:"ipsrv",subtype:"nvr",devices:[{id:common.id+"storage",type:"storage",name:"Встроенное хранилище",online:true,devices:[]}]};
   else if(handOf(m,"eventsrc"))node={...common,type:"eventsrc",...(m.server?{srvId:m.server}:{})};
   else if(handOf(m,"acfa"))node={...common,type:"acfa"};
-  else node={...common,type:"camera",arch:m.arch||null,rec:m.record==="always"?"always":m.record==="motion"?"motion":"none",lat:m.lat,lon:m.lon,azimuth:m.azimuth};
+  else node={...common,type:"camera",arch:m.arch||null};
+  if(node.type==="camera"){recApply(node,m);geoApply(node,m)}
   if(node.type==="camera"&&m.record==="motion")node.devices.push({id:node.id+"det",type:"det",name:"Детектор движения",kind:DET_KIND_RU.motion,online:true});
+  streamsApply(node,m);
   if(handOf(s,"server"))setDevServer(node,s.id);else bindArchServer(node);
   return node;
 }
@@ -40574,6 +40794,7 @@ function manualAddrChecked(m){return!manualIsRtsp(m)&&!manualIsGbt(m)&&!handOf(m
 // strict — для «В план» и строки плана: пустой порт тоже ошибка (в форме пустое поле не красим, пока не нажали «В план»)
 function manualFieldErrors(m,strict){
   const e={};
+  if(m.type==="camera")GEO_KEYS.forEach(k=>{const t=geoErr(k,m[k]);if(t)e[k]=t});
   if(manualIsRtsp(m)||handOf(m,"acfa"))return e;
   const ev=handOf(m,"eventsrc"),addrCheck=manualAddrChecked(m);
   const ipT=String(m.ip||"").trim(),toT=String(m.ipTo||"").trim(),portT=String(m.port??"").trim();
@@ -40593,7 +40814,7 @@ function manualShownErrors(m){
   Object.keys(e).forEach(k=>{if(sh.has(k))out[k]=e[k]});
   return out;
 }
-function manualShowAll(strict){wizd.manualShow=new Set(["ip","ipTo","port"]);if(strict)wizd.manualStrict=true}
+function manualShowAll(strict){wizd.manualShow=new Set(["ip","ipTo","port",...GEO_KEYS]);if(strict)wizd.manualStrict=true}
 // Перерисовка мастера убирает поле с фокусом, и браузер шлёт ему blur: такой уход из поля не считается
 function manualFieldBlur(k,el){if(manualRendering||el&&!el.isConnected)return;(wizd.manualShow||(wizd.manualShow=new Set())).add(k);manualCheckPaint()}
 // Enter в поле адреса или порта: показать ошибки; один верный адрес — «Определить», как в Axxon One
@@ -40636,7 +40857,7 @@ function manualPlanBlocked(m){return Object.keys(manualShownErrors(m)).length>0|
 function manualCheckPaint(){
   const m=wizd?.manual;if(!m)return;
   const e=manualShownErrors(m);
-  [["ip","devManIp"],["ipTo","devManIpTo"],["port","devManPort"]].forEach(([k,id])=>{
+  [["ip","devManIp"],["ipTo","devManIpTo"],["port","devManPort"],["lat","devManLat"],["lon","devManLon"],["azimuth","devManAz"]].forEach(([k,id])=>{
     if(k==="ip"&&manualIsGbt(m))return;   // у адреса GB/T своя проверка и своя рамка (gbtBlock, gbt-bad)
     const inp=document.getElementById(id),msg=document.getElementById(id+"Err");
     if(inp){inp.classList.toggle("dev-bad",!!e[k]);inp.setAttribute("aria-invalid",e[k]?"true":"false")}
@@ -40676,17 +40897,18 @@ function deviceManualHtml(){
   const idLocked=!!wizd.manualAddedId;
   const idVal=idLocked?deviceIdentifierValue(cam(wizd.manualAddedId))||"—":m.identifier;
   const range=manualIsRange(m),acfa=handOf(m,"acfa"),fe=manualShownErrors(m),bad=k=>fe[k]?` class="dev-bad" aria-invalid="true"`:"";
+  const appear=wizd.appear;wizd.appear="";
   return `${deviceArchiveWarning()}<div class="dev-manual">
-    <div class="dev-grid">
+    <div class="dev-grid dev-grid-man">
       ${manualIpModeHtml(m)}
-      <div class="full"><label>Тип устройства</label><select ${onEv("change",["changeManualType",onEv.value])}>
+      <div class="dev-man-type"><label>Тип устройства</label><select ${onEv("change",["changeManualType",onEv.value])}>
         <option value="camera" ${m.type==="camera"?"selected":""}>IP-устройство</option>
         ${canAdd("storage")?`<option value="storage" ${handOf(m,"storage")?"selected":""}>IP-устройство с хранилищем</option>`:""}
         ${canAdd("eventsrc")?`<option value="eventsrc" ${handOf(m,"eventsrc")?"selected":""}>Источник событий</option>`:""}
         ${canAdd("acfa")?`<option value="acfa" ${handOf(m,"acfa")?"selected":""}>Устройство ACFA</option>`:""}
       </select></div>
-      <div><label>Производитель</label>${comboVendorHtml(m.vendor,["changeManualVendor"],{inline:false})}</div>
-      <div><label>Модель</label><div class="inline-field">${comboModelHtml(m.vendor,m.model,["updateManual","model"],{inline:false,ph:rtsp?i18n("Необязательно"):""})}${rtsp||gbt||handOf(m,"acfa")?"":`<button type="button" class="btn s" data-tip="Определить модель по данным подключения" ${onEv("click",["detectManualModel"])}>${ic("search")} Определить</button>`}</div></div>
+      <div><label>Производитель</label>${handOf(m,"eventsrc")&&posDrivers().length?posVendorSelectHtml(m.vendor):comboVendorHtml(m.vendor,["changeManualVendor"],{inline:false})}</div>
+      <div class="dev-span2"><label>Модель</label><div class="inline-field">${comboModelHtml(m.vendor,m.model,["updateManual","model"],{inline:false,ph:rtsp?i18n("Необязательно"):""})}${rtsp||gbt||handOf(m,"acfa")?"":`<button type="button" class="btn s" data-tip="Определить модель по данным подключения" ${onEv("click",["detectManualModel"])}>${ic("search")} Определить</button>`}</div></div>
       ${rtsp?`<div><label>${i18n("Каналы")}</label><input type="number" min="1" max="${RTSP_CH_MAX}" value="${chN}" data-tip="${i18n("Ввести число каналов регистратора. Один канал — одна камера.")}" ${onEv("change",["changeManualChannels",onEv.value])}></div>
       <div class="full"><label>${chN>1?i18n("Шаблон адреса RTSP"):"RTSP"}</label><input id="devManIp" value="${escHtml(m.rtsp||"")}" placeholder="${chN>1?"rtsp://адрес:554/ch{канал}":"rtsp://адрес:554/поток"}" ${onEv("input",["updateManual","rtsp",onEv.value])}>${chN>1?`<p class="rtsp-ch-hint">${i18n("Вместо {канал} консоль подставит номер канала: 1, 2, 3…")}</p>`:cvSrvOk("rtspUrl")?`<p class="rtsp-ch-hint" id="devRtspUrls" aria-live="polite">${rtspUrlsHintHtml(m.rtsp)}</p>`:""}</div>
       ${chN>1?rtspChannelsHtml(m,chN):""}`
@@ -40711,12 +40933,11 @@ function deviceManualHtml(){
       <div><label>Короткое имя</label><input value="${escHtml(m.short)}" placeholder="Авто" ${onEv("input",["updateManual","short",onEv.value])}></div>
       ${handOf(m,"eventsrc")?`<div><label>Название</label><input disabled placeholder="${escHtml(i18n("Авто"))}" data-tip="${escHtml(i18n(EVENTSRC_NAME_HINT))}" aria-describedby="devManNameNote"><p class="dev-id-note" id="devManNameNote">${i18n(EVENTSRC_NAME_HINT)}</p></div>`
       :`<div><label>Название</label><input value="${escHtml(m.name)}" placeholder="По умолчанию" ${onEv("input",["updateManual","name",onEv.value])}></div>`}
-      ${camera?`<div><label>Архив</label>${comboArchHtml(m.arch,["updateManual","arch"],{inline:false})}</div>
-      <div>${hasLinkedArchive(m.arch)?`<label>Запись</label><select class="dev-inline-select" ${onEv("change",["updateManual","record",onEv.value])}><option value="none" ${(!m.record||m.record==="none")?"selected":""}>Нет</option><option value="always" ${m.record==="always"?"selected":""}>Всегда</option><option value="motion" ${m.record==="motion"?"selected":""}>По движению</option></select>`:devDisabledFieldHtml("Запись")}</div>
-      <div><label>Папка</label>${comboGroupHtml(m.group,["updateManual","group"],{inline:false})}</div>
-      <div><label>Широта</label><input value="${escHtml(m.lat)}" ${onEv("input",["updateManual","lat",onEv.value])}></div>
-      <div><label>Долгота</label><input value="${escHtml(m.lon)}" ${onEv("input",["updateManual","lon",onEv.value])}></div>
-      <div><label>Азимут</label><input type="number" value="${escHtml(m.azimuth)}" ${onEv("input",["updateManual","azimuth",onEv.value])}></div>
+      ${camera?`<div><label>Папка</label>${comboGroupHtml(m.group,["updateManual","group"],{inline:false})}</div>
+      <div class="dev-c1"><label>Архив</label>${comboArchHtml(m.arch,["updateManual","arch"],{inline:false})}</div>
+      <div>${hasLinkedArchive(m.arch)?`<label>Запись</label><select class="dev-inline-select" ${onEv("change",["updateManual","record",onEv.value])}><option value="none" ${(!m.record||m.record==="none")?"selected":""}>Нет</option><option value="always" ${m.record==="always"?"selected":""}>Всегда</option><option value="motion" ${m.record==="motion"?"selected":""}>По движению</option><option value="sched" ${m.record==="sched"?"selected":""}>По расписанию</option></select>`:devDisabledFieldHtml("Запись")}</div>
+      ${recShowsSched(m)?`<div class="dev-slot${appear==="sched"?" dev-appear":""}"><label>${i18n("Расписание")}</label>${recSchedFieldHtml(m.recordScheduleId,["updateManual","recordScheduleId"])}</div>`:`<div class="dev-slot off" aria-hidden="true"></div>`}
+      ${[["lat","devManLat"],["lon","devManLon"],["azimuth","devManAz"]].map(([k,id])=>`<div${k==="lat"?` class="dev-c1"`:""}><label>${i18n(GEO_LABEL[k])}</label><input id="${id}"${bad(k)} aria-describedby="${id}Err" value="${escHtml(m[k])}" placeholder="${escHtml(i18n("Не задано"))}" inputmode="decimal" autocomplete="off" data-tip="${escHtml(i18n("Ввести градусы. Дробную часть можно отделить точкой или запятой."))}" ${onEv("input",["updateManual",k,onEv.value])} ${onEv("blur",["manualFieldBlur",k,onEv.el])}>${manualErrHtml(id,fe[k])}</div>`).join("")}
       ${m.record==="motion"?`<p class="motion-note">${i18n(camRecRuleOk()?"Консоль создаст детектор движения на сервере и правило записи. Камера будет писать, пока детектор видит движение, и ещё 10 секунд после. Предзапись — 3 секунды. Встроенный детектор можно выбрать в карточке камеры, когда устройство ответит.":"Консоль создаст детектор движения на сервере. Создать правило записи в «Автоматизации», иначе запись не начнётся.")}</p>`:""}`:""}
     </div>
   </div>${wizd.manualAddedId?`<div class="nt ok">Устройство добавлено в конфигурацию</div>`:""}`;
@@ -40741,7 +40962,10 @@ function decodeCsvBuffer(buf){
   }
   return new TextDecoder("utf-8").decode(b).replace(/^\uFEFF/,"");
 }
-function vendorKnownName(v){const k=String(v||"").trim().toLowerCase();return k?Object.keys(DEVICE_MODELS).find(x=>x.toLowerCase()===k)||"":""}
+// Производитель без учёта регистра и пробелов: «hik vision» — «Hikvision». Так сверяют производителя из любого источника
+function vendorKey(v){return String(v||"").replace(/\s+/g,"").toLowerCase()}
+function vendorKnownName(v){const k=vendorKey(v);return k?Object.keys(DEVICE_MODELS).find(x=>vendorKey(x)===k)||"":""}
+function vendorNorm(v){return vendorKnownName(v)||v}
 function csvColMapFromHeader(headerCols){
   const map={};
   headerCols.forEach((h,i)=>{const key=CSV_HEADER_TO_KEY[String(h||"").trim().toLowerCase()];if(key!=null&&map[key]==null)map[key]=i});
@@ -40858,7 +41082,7 @@ function csvDeviceNode(r,s,disabled,mode){
     n=deviceIpsrvNodeFromCsvRow(r,s);
     if(kind.channels){
       n.model=rtspChannelModel(kind.channels);   // консоль берёт не больше 64 каналов: модель называет то же число
-      n.devices=rtspChannelCams(n.id,rtspChannelUrls({rtsp:r.rtspUrl},kind.channels),{short:r.short,arch:r.arch,rec:r.arch?r.record:"none"});
+      n.devices=rtspChannelCams(n.id,rtspChannelUrls({rtsp:r.rtspUrl},kind.channels),{short:r.short,arch:r.arch,rec:recKey(r),sched:r.recordScheduleId});
     }
     else autopopulateIpsrvChildren(n);
   }else n=deviceNodeFromData({...r,type:"camera"},s,{...(mode?{configMode:mode}:{}),...(disabled?{disabled:true}:{})});
@@ -40887,11 +41111,11 @@ function dropOver(el,on){el.classList.toggle("over",on)}
 const CSV_STATUS_LABELS={ok:"Готово",manual:"Поправить в плане",bad:"Ошибка или пропуск"};
 function csvRowKind(r){return r.skipImport||r.errors.length?"bad":r.warns?.length?"manual":"ok"}
 function csvVisibleRows(){
-  const q=(wizd.csvFilter||"").trim().toLowerCase(),only=wizd.csvSelOnly&&csvPickedRows().length>0;
+  const q=(wizd.csvFilter||"").trim().toLowerCase(),ws=q?queryWords(q):[],only=wizd.csvSelOnly&&csvPickedRows().length>0;
   return wizd.csvRows.filter(r=>{
     if(!wizd.csvStatuses[csvRowKind(r)])return false;
     if(only&&!wizd.csvSel.has(r.id))return false;
-    return!q||deviceFilterMatch(r,q)||[r.identifier,r.short,r.rtspUrl].some(v=>String(v||"").toLowerCase().includes(q));
+    return!q||deviceFilterMatch(r,ws)||[r.identifier,r.short,r.rtspUrl].some(v=>String(v||"").toLowerCase().includes(q));
   });
 }
 // В план уходят отмеченные, в том числе скрытые поиском: кнопка считает именно их
@@ -40981,9 +41205,17 @@ function renderDeviceWizardFooter(){
   wn.style.display=step?"none":"";wn.textContent=i18n("Далее");wn.disabled=!n&&!addPlan.added.length;
   fr.innerHTML=step?`<span id="planFoot" class="wz-plan-ft">${planFootHtml()}</span>`:"";
 }
-// «В план» формы «По адресу» — под самой формой: она прокручивается, кнопка видна всегда
-function planManualFootHtml(){
-  return`<div class="plan-left-ft dev-footer-manual">${wizd.manualAddedId?`<div class="dev-action-btns dev-action-btns-inline">${devAddedActionsHtml(wizd.manualAddedId)}</div>`:`${deviceAddParamsHtml()}${manualToPlanBtnHtml("manualToPlan")}`}</div>`;
+// Нижняя строка вкладок «В сети» и «По адресу»: признак «Отправлять настройки устройству» и «В план». Форма «По адресу»
+// прокручивается, а строка под ней остаётся на месте: кнопка видна всегда. У RTSP и ACFA признака нет
+function devFoundToPlanBtnHtml(){
+  const n=devSelectedCount();
+  return`<button type="button" class="btn pri" id="foundToPlan" ${onEv("click",["planAddFound"])} ${n?"":`disabled data-tip="${i18n("Отметить устройства в списке")}"`}>${i18n("В план")} (${n})</button>`;
+}
+function devFootHtml(){
+  const search=wizd.deviceTab==="search",m=wizd.manual;
+  if(!search&&wizd.manualAddedId)return`<div class="plan-left-ft dev-footer-manual"><div class="dev-action-btns dev-action-btns-inline">${devAddedActionsHtml(wizd.manualAddedId)}</div></div>`;
+  const hasSw=search||!(manualIsRtsp(m)||handOf(m,"acfa")),on=wizd.streamsMode==="console";
+  return`<div class="plan-left-ft dev-footer-manual dev-foot-col"><div class="dev-foot-row">${search?deviceFoundProfileHtml():deviceAddParamsHtml()}${hasSw?streamsSwHtml(on,["wizSendToggle"],{key:"wiz"}):""}${search?devFoundToPlanBtnHtml():manualToPlanBtnHtml("manualToPlan")}</div>${hasSw?streamsHintHtml(on):""}</div>`;
 }
 // Список прокручивается сам, а строка управления над ним остаётся на месте; форма и пустая вкладка файла прокручиваются целиком
 function devWrapCls(){return wizd.deviceTab==="search"||(wizd.deviceTab==="csv"&&wizd.csvRows.length)?"":" dev-wrap-scroll"}
@@ -41023,8 +41255,8 @@ function foundFootHtml(){
     return`${devTabBackHtml()}
       <span style="flex:1"></span>
       ${wizd.deviceTab==="manual"?`${wizd.manualAddedId?devAddedActionsHtml(wizd.manualAddedId):manualToPlanBtnHtml("")}`:""}`;
-  // Всё управление списком — в его же строке, подвалу здесь делать нечего.
-  return"";
+  // Управление списком — в его же строке; внизу — признак и «В план», как в ящике мастера
+  return devFootHtml();
 }
 // ── Поле с автокомплитом ─────────────────────────────────────────────────────
 // Длинный список — папки, архивы, производители, модели: вводят часть имени, выбирают из общего всплывающего
@@ -41351,8 +41583,10 @@ function planPush(source,r0,x={}){
   const did=x.domainId||SERVER_DOMAIN[sid]||wizd.domain;
   wizardFolder();
   const r={...r0};delete r.planned;delete r.errors;delete r.warns;
+  if(r.vendor)r.vendor=vendorNorm(r.vendor);   // производитель любого источника — по написанию из списка драйверов
   // У производителя RTSP адрес — только поток: IP и порта в строке нет, значит, и в запросе им быть незачем
   if(planShowsAddr(source)&&(r.type||"camera")==="camera"&&isRtspVendor(r.vendor)){r.ip="";r.port=80}
+  r.streamsMode=planStreamsDefault(source,r);
   const folder=x.folderId!==undefined?x.folderId:(!wizd.noFolder&&wizd.folder&&folderDomain(wizd.folder)===did?wizd.folder:null);
   const row={pid:"pl"+(++planSeq),source,r,serverId:sid,domainId:did,folderId:folder,state:"plan",src:x.src||null,candidateId:x.candidateId||null};
   planFixArch(row);
@@ -41393,7 +41627,8 @@ function planAddFound(list,source="found"){
     if(r.planned||r.added)return;
     applyFoundAuth(r);
     if(addPlan.rows.some(x=>x.candidateId===r.id)){dup++;return}
-    if(planPush(source,r,{src:r,candidateId:r.id,serverId:devFoundServer(r)}))n++;
+    const row=planPush(source,r,{src:r,candidateId:r.id,serverId:devFoundServer(r)});
+    if(row){row.devMode=devFoundMode();n++}
     wizd.devSelected.delete(r.id);
   });
   planDone(n,dup);
@@ -41433,8 +41668,8 @@ function planAddManual(){
   if(urls.length>RTSP_URLS_MAX){toast(i18n("Ввести не больше трёх адресов RTSP через «;»"));document.getElementById("devManIp")?.focus();return}
   const gbtErr=gbtBlock(m);
   if(gbtErr){toast(i18n(gbtErr));document.getElementById("devManIp")?.focus();return}
-  const fe=manualFieldErrors(m,true),feKey=["ip","ipTo","port"].find(k=>fe[k]);
-  if(feKey){manualShowAll(true);manualCheckPaint();toast(fe[feKey]);document.getElementById({ip:"devManIp",ipTo:"devManIpTo",port:"devManPort"}[feKey])?.focus();return}
+  const fe=manualFieldErrors(m,true),feKey=["ip","ipTo","port",...GEO_KEYS].find(k=>fe[k]);
+  if(feKey){manualShowAll(true);manualCheckPaint();toast(fe[feKey]);document.getElementById({ip:"devManIp",ipTo:"devManIpTo",port:"devManPort",lat:"devManLat",lon:"devManLon",azimuth:"devManAz"}[feKey])?.focus();return}
   const acfa=handOf(m,"acfa");
   if(m.type==="camera"&&!rtsp&&!m.ip){toast(i18n("Укажите IP-адрес"));return}
   if(m.type==="camera"&&!rtsp&&(!m.vendor||!m.model)){toast(i18n("Заполните производителя и модель"));return}
@@ -41542,6 +41777,7 @@ function planEdit(pid,key,value){
 }
 // Правка одного поля строки без перерисовки: её зовут и поле строки, и групповая правка отмеченных
 function planSetField(row,key,value){
+  if(key==="vendor")value=vendorNorm(value);
   const was=row.r[key];
   row.r[key]=value;
   if(key==="vendor"){
@@ -41668,6 +41904,8 @@ function planRtspStreams(rows,done){
 function planIsRtsp(r){return!!(r.rtspUrl||r.rtsp)||((r.type||"camera")==="camera"&&isRtspVendor(r.vendor))}
 // Сколько каналов у строки плана: у строки формы — поле «Каналы», у строки файла — модель N_channel_device
 function planRowChannels(row){return row.source==="csv"?(inferCsvDeviceKind(row.r).channels||1):rtspChannelsOf(row.r)}
+// Геопозиция есть у камеры и регистратора; у ACFA, источника событий и устройства с хранилищем её нет
+function planHasGeo(row){return(row.r.type||"camera")==="camera"&&geoKindOk(row.r.type)}
 function planIsCam(row){return(row.r.type||"camera")==="camera"&&!(row.source==="csv"&&handOf(inferCsvDeviceKind(row.r),"ipsrv"))}
 // Сервер, который уйдёт в запросе: у источника событий — выбранный в форме (или «выберет система»), у СКУД — никакой
 function planRowServer(row){
@@ -41686,6 +41924,8 @@ function planRowIssues(row){
   if(!conn&&typed&&keys&&!Object.hasOwn(DEVICE_MODELS,r.vendor))err("Этого производителя нет в списке драйверов. Выбрать производителя из списка");
   const sid=planRowServer(row);
   if(sid){const s=find(sid)?.n;if(!s)err("Сервер не найден");else if(s.online===false)err("Сервер не отвечает")}
+  if(planHasGeo(row)){const g=geoRowErr(r);if(g)err(g)}
+  if(planIsCam(row)&&recShowsSched(r)&&!schOk(r.recordScheduleId))err("Выбрать расписание записи");
   const id=isAutoIdentifier(r.identifier)?"":String(r.identifier).trim();
   if(id){
     if(addPlan.rows.some(x=>x!==row&&!isAutoIdentifier(x.r.identifier)&&String(x.r.identifier).trim()===id))err(`ID «${id}» ${i18n("указан в плане несколько раз")}`);
@@ -41727,26 +41967,31 @@ function planNode(row,ctx){
       while(ctx.used.has(String(ctx.next)))ctx.next++;
       r1={...r,identifier:String(ctx.next)};
     }
-    return csvDeviceNode(r1,s,off,"current");
+    return csvDeviceNode(r1,s,off,row.devMode||"current");
   }
-  return deviceNodeFromData(r,s,{configMode:"current",disabled:off});
+  return deviceNodeFromData(r,s,{configMode:row.devMode||"current",disabled:off});
 }
 function planPlural(n,forms){return i18n(plural(n,forms))}
 // Повтор неудачных — то же, что применение: то же предупреждение, то же окно
 function planApply(retry){
   if(addPlan.applying)return;
   retry=retry===true;
-  const rows=retry?planFailRows().filter(x=>!planRowIssues(x).some(i=>i.err)):planOkRows();
+  const pool=retry?planFailRows():addPlan.rows.filter(x=>x.state==="plan");
+  const rows=pool.filter(x=>!planRowIssues(x).some(i=>i.err));
+  const bad=pool.filter(x=>planRowIssues(x).some(i=>i.err));
   const go=()=>{if(!retry&&addPlan.links.length)planLinksApply().catch(e=>toast(problemText(e)));planSend(rows,retry)};
   if(!rows.length){if(retry)toast(i18n("Исправьте ошибки в строках"));else go();return}
   const warned=rows.filter(x=>planRowIssues(x).some(i=>!i.err));
-  if(!warned.length){go();return}
+  if(!warned.length&&!bad.length){go();return}
   const per=new Map();rows.forEach(x=>{const k=planRowServer(x)||"";per.set(k,(per.get(k)||0)+1)});
-  const where=[...per].map(([sid,k])=>`${sid?locName(find(sid)?.n||{name:"—"}):i18n("сервер выберет система")}: ${k}`).join(", ");
+  const where=[...per].map(([sid,k])=>`${sid?locName(find(sid)?.n||{name:"—"}):i18n("сервер выберет система")} — ${k}`).join(", ");
   const off=rows.filter(x=>missingDeviceCredentials(x.r)).length,noArch=rows.filter(x=>planIsCam(x)&&!x.r.arch).length;
-  const msg=`${i18n("Будет добавлено")}: ${rows.length} ${planPlural(rows.length,"устройство|устройства|устройств")} — ${where}.`
-    +(off?` ${i18n("Нет логина или пароля. Консоль добавит устройства выключенными")}: ${off}.`:"")+(noArch?` ${i18n("Без архива, запись не будет работать")}: ${noArch}.`:"");
-  askConfirm("Применить план",msg,"",`${i18n("Добавить")} ${rows.length}`,go,{rawMsg:true});
+  // Строки с ошибками остаются в плане: окно называет, сколько их и по какой причине
+  const why=new Map();bad.forEach(x=>planRowIssues(x).filter(i=>i.err).slice(0,1).forEach(i=>{const t=i.text.replace(/\s*«[^»]*»/g,"");why.set(t,(why.get(t)||0)+1)}));   // «ID «cam_1» уже используется» → вид ошибки без ID
+  const skip=bad.length?` ${escHtml(i18n("Консоль пропустит строки с ошибками"))}: ${bad.length}. ${escHtml(i18n("Они останутся в плане."))}${[...why].map(([t,k])=>`<br>• ${escHtml(t)} — ${k}`).join("")}`:"";
+  const msg=escHtml(`${i18n("Консоль добавит")} ${rows.length} ${planPlural(rows.length,"устройство|устройства|устройств")}: ${where}.`
+    +(off?` ${i18n("Нет логина или пароля. Консоль добавит устройства выключенными")}: ${off}.`:"")+(noArch?` ${i18n("Без архива, запись не будет работать")}: ${noArch}.`:""))+skip;
+  askConfirm("Применить план",msg,"",`${i18n("Добавить")} ${rows.length}`,go,{html:true});
 }
 function planRetry(){planApply(true)}
 function planSend(rows,retry){
@@ -41850,9 +42095,13 @@ function planRowHtml(row){
       ${(()=>{const bad=planIdBad(row);return`<div class="dev-field"><label class="${bad?"dev-id-bad-lb":""}">${i18n("ID")}</label><input class="dev-inline-input${bad?" dev-id-bad":""}" data-pf="identifier" aria-label="${al("ID")}" aria-invalid="${bad?"true":"false"}" value="${escHtml(isAutoIdentifier(r.identifier)?"":r.identifier??"")}" placeholder="${escHtml(i18n("Авто"))}" ${devIdAttrs()} ${dis} ${onEv("input",["planIdInput",row.pid,onEv.el])}><p class="dev-id-note" aria-live="polite"></p></div>`})()}
       <div class="plan-two">${inp("user","Имя пользователя",r.user,i18n("Авто"))}
       <div class="dev-field"><label>${i18n("Пароль")}</label>${devPassFieldHtml(r.pass||"",lock,`planEdit('${row.pid}','pass',this.value)`,`${i18n("Пароль")} · ${who}`,"pass")}</div></div>
+      ${planHasProfile(row)?`<div class="dev-field"><label>${i18n("Профиль при добавлении")}</label><select class="dev-inline-select" data-pf="devMode" aria-label="${al("Профиль при добавлении")}" ${dis} ${onEv("change",["planSetMode",row.pid,onEv.value])}>${deviceAddModes().filter(m=>m.id!=="template"||row.devMode==="template").map(m=>`<option value="${m.id}" ${m.id===(row.devMode||"current")?"selected":""}>${escHtml(i18n(m.label))}</option>`).join("")}</select></div>`:""}
+      ${planHasStreams(row)?`<div class="plan-send">${streamsSwHtml(r.streamsMode==="console",["planSendToggle",row.pid],{key:`p${row.pid}`,lock,aria:al("Отправлять настройки устройству")})}${streamsHintHtml(r.streamsMode==="console")}</div>`:""}
       ${planIsCam(row)?`<div class="dev-field"><label>${i18n("Архив")}</label>${comboArchHtml(r.arch,["planEdit",row.pid,"arch"],{ctx:{sid:row.serverId,did:row.domainId},lock,pf:"arch",aria:al("Архив")})}</div>
-      ${r.arch?`<div class="dev-field"><label>${i18n("Режим записи")}</label><select class="dev-inline-select" data-pf="record" aria-label="${al("Режим записи")}" ${dis} ${onEv("change",["planEdit",row.pid,"record",onEv.value])}>${foundRecordOptions(r)}</select></div>`:""}
+      ${r.arch?`<div class="dev-field"><label>${i18n("Режим записи")}</label><select class="dev-inline-select" data-pf="record" aria-label="${al("Режим записи")}" ${dis} ${onEv("change",["planEdit",row.pid,"record",onEv.value])}>${foundRecordOptions(r)}</select></div>
+      ${recShowsSched(r)?`<div class="dev-field"><label>${i18n("Расписание")}</label>${recSchedFieldHtml(r.recordScheduleId,["planEdit",row.pid,"recordScheduleId"],{lock,pf:"recordScheduleId",aria:al("Расписание")})}</div>`:""}`:""}
       <div class="dev-field"><label>${i18n("Папка")}</label>${comboGroupHtml(r.group,["planEdit",row.pid,"group"],{lock,pf:"group",aria:al("Папка"),defFolder:row.folderId,ctx:{did:row.domainId}})}</div>`:""}
+      ${planHasGeo(row)?`<div class="plan-three">${GEO_KEYS.map(k=>`<div class="dev-field"><label>${i18n(GEO_LABEL[k])}</label>${geoInputHtml(k,r[k],["planEdit",row.pid,k],{lock,pf:k,aria:al(GEO_LABEL[k])})}</div>`).join("")}</div>`:""}
     </div>`;
   }
   return`<div class="plan-row ${row.state==="fail"?"fail":""} ${row.open?"open":""} ${addPlan.sel.has(row.pid)?"picked":""} ${addPlan.hit?.has(row.pid)?"plan-hit":""}" data-pid="${row.pid}"><div class="plan-row-hd">${planRowHeadHtml(row)}</div>${body}</div>`;
@@ -41865,7 +42114,7 @@ function planFootHtml(){
   if(addPlan.added.length&&!addPlan.rows.length&&!addPlan.links.length&&!planFailRows().length)return`<button type="button" class="btn pri" ${onEv("click",["closeWizard"])}>${i18n("Готово")}</button>`;
   const ok=planOkRows().length+addPlan.links.length;
   const failN=planFailRows().length,busy=addPlan.applying;
-  const why=busy?i18n("Идёт применение плана"):!addPlan.rows.length&&!addPlan.links.length?i18n("План пуст"):!ok?i18n("Нет строк без ошибок"):"";
+  const why=busy?i18n("Идёт применение плана"):!addPlan.rows.length&&!addPlan.links.length?i18n("План пуст"):!ok?i18n("В плане нет новых устройств. Исправить ошибки в строках."):"";
   return`${failN?`<button type="button" class="btn" id="planRetryBtn" ${busy?`data-loading aria-busy="true" aria-disabled="true" data-tip="${i18n("Идёт применение плана")}"`:""} ${onEv("click",["planRetry"])}>${i18n("Повторить неудачные")} (${failN})</button>`:""}
     <button type="button" class="btn pri" id="planApplyBtn" data-fk="plan-apply" ${busy?`data-loading aria-busy="true" aria-disabled="true"`:ok?"":"disabled"} ${why?`data-tip="${escHtml(why)}"`:""} ${onEv("click",["planApply"])}>${i18n("Добавить")} ${ok} ${planPlural(ok,"устройство|устройства|устройств")}</button>`;
 }
@@ -41924,7 +42173,7 @@ function planRender(){
 // Логин и пароль, архив, режим записи, папку часто задают сразу многим камерам. Администратор отмечает строки плана
 // и задаёт значения один раз. Пустое поле — «не менять». Строки из сети, по адресу и из файла правятся одинаково:
 // к этому шагу все они уже строки плана. Контракт не нужен: значения уходят тем же запросом, что и правка строки
-const PB_EMPTY={user:"",pass:"",vendor:"",model:"",name:"",arch:"",record:"",group:""};
+const PB_EMPTY={user:"",pass:"",vendor:"",model:"",name:"",arch:"",record:"",sched:"",group:"",ip:"",server:"",id:"",lat:"",lon:"",azimuth:""};
 addPlan.sel=new Set();addPlan.bulk=null;addPlan.hit=null;
 function planSelRows(){return addPlan.rows.filter(x=>addPlan.sel.has(x.pid))}
 function planSelPrune(){
@@ -41948,7 +42197,7 @@ function planPickBy(k){
 // а не при каждой перерисовке плана
 function planBulkMotion(){return!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches}
 function planBulkAnim(el,open){
-  const h=el.scrollHeight,cs=getComputedStyle(el),full={height:h+"px",opacity:1,marginTop:cs.marginTop,marginBottom:cs.marginBottom,paddingTop:cs.paddingTop,paddingBottom:cs.paddingBottom},zero={height:"0px",opacity:0,marginTop:"0px",marginBottom:"0px",paddingTop:"0px",paddingBottom:"0px"};
+  const h=el.scrollHeight,cs=getComputedStyle(el),full={height:h+"px",minHeight:cs.minHeight,opacity:1,marginTop:cs.marginTop,marginBottom:cs.marginBottom,paddingTop:cs.paddingTop,paddingBottom:cs.paddingBottom},zero={height:"0px",minHeight:"0px",opacity:0,marginTop:"0px",marginBottom:"0px",paddingTop:"0px",paddingBottom:"0px"};
   el.style.overflow="hidden";
   const a=el.animate(open?[zero,full]:[full,zero],{duration:open?220:180,easing:open?"cubic-bezier(.2,.7,.3,1)":"ease-in",fill:open?"none":"forwards"});
   a.onfinish=()=>{if(open)el.style.overflow=""};
@@ -41980,17 +42229,42 @@ function planBulkSet(key,value){
   const b=addPlan.bulk;if(!b)return;
   b[key]=value;
   if(key==="vendor")b.model="";
-  if(key==="arch"&&value==="__none__")b.record="";
+  if(key==="arch"&&value==="__none__"){b.record="";b.sched=""}
   if(key==="vendor"||key==="arch"){planRender();return}
-  const btn=document.getElementById("planBulkApply");if(btn)btn.disabled=!planBulkAny();
+  const btn=document.getElementById("planBulkApply");if(btn)btn.disabled=!planBulkAny()||planBulkInvalid();
+}
+// Строки плана видны по серверам, внутри сервера — по порядку плана; «Первый ID» и «Первый IP-адрес» нумеруют так же.
+// Перенос на один сервер (b.server) оставляет порядок плана
+function planBulkOrder(rows,toServer){
+  if(toServer)return rows;
+  const grp=[];addPlan.rows.forEach(x=>{const k=planRowServer(x)||"";if(!grp.includes(k))grp.push(k)});
+  return rows.slice().sort((a,c)=>grp.indexOf(planRowServer(a)||"")-grp.indexOf(planRowServer(c)||""));
 }
 function planBulkApply(){
-  const b=addPlan.bulk,rows=planSelRows();
+  const b=addPlan.bulk,rows=planBulkOrder(planSelRows(),b?.server);
   if(!b||!rows.length||addPlan.applying)return;
   if(!planBulkAny()){toast("Указать минимум один параметр");return}
-  let skip=0,gskip=0;
+  if(planBulkInvalid())return;
+  let skip=0,gskip=0,askip=0,nosrv=0,nogeo=0;
+  const ids=b.id&&b.id!=="__auto__"?planBulkIds(rows,b.id):null;
+  // Адреса по порядку плана — только строкам «По адресу» и из файла; RTSP и GB/T адреса IP не имеют
+  let ipN=b.ip?ipv4Num(b.ip):null;
   rows.forEach(row=>{
     const r=row.r;
+    if(b.server){
+      if(row.source==="manual"&&handOf(r,"acfa"))nosrv++;
+      else if(row.serverId!==b.server)planBulkMoveServer(row,b.server);
+    }
+    if(b.id==="__auto__")planSetField(row,"identifier","");
+    else if(ids)planSetField(row,"identifier",ids.get(row));
+    if(b.ip){
+      if(!planShowsAddr(row.source))askip++;
+      else if(!planIsRtsp(r)&&!isGbtVendor(r.vendor)&&!handOf(r,"acfa")&&ipN!=null&&ipv4Str(ipN)){planSetField(row,"ip",ipv4Str(ipN));ipN++}
+    }
+    if(GEO_KEYS.some(k=>b[k])){
+      if(!planHasGeo(row))nogeo++;
+      else GEO_KEYS.forEach(k=>{if(b[k])planSetField(row,k,geoStr(b[k]))});
+    }
     if(b.vendor){planSetField(row,"vendor",b.vendor);if(b.model)planSetField(row,"model",b.model)}
     else if(b.model)planSetField(row,"model",b.model);
     if(b.user)planSetField(row,"user",b.user);
@@ -42004,6 +42278,7 @@ function planBulkApply(){
         else{row.archSkip=archById(b.arch)?.name||"";skip++}
       }
       if(b.record&&r.arch)planSetField(row,"record",b.record);
+      if(b.sched)planSetField(row,"recordScheduleId",b.sched);
       if(b.group==="__none__")planSetField(row,"group","");
       else if(b.group){
         // Папка другого домена строке не подходит: строка оставляет прежнюю и говорит об этом
@@ -42017,33 +42292,73 @@ function planBulkApply(){
   planRender();
   addPlan.hit=null;   // вспышка — один раз: следующая перерисовка её не повторит
   setTimeout(()=>{addPlan.hit=null;document.querySelectorAll("#planPanel .plan-hit").forEach(e=>e.classList.remove("plan-hit"))},1600);
-  const notes=[skip?`${i18n("Архив недоступен серверу строки. Таких строк")}: ${skip}`:"",gskip?`${i18n("Папка находится в другом домене. Таких строк")}: ${gskip}`:""].filter(Boolean).join(". ");
+  const notes=[askip?`${i18n("Адрес найденного устройства консоль не меняет. Таких строк")}: ${askip}`:"",nosrv?`${i18n("У ACFA нет сервера. Таких строк")}: ${nosrv}`:"",nogeo?`${i18n("У ACFA и источников событий нет геопозиции. Таких строк")}: ${nogeo}`:"",skip?`${i18n("Архив недоступен серверу строки. Таких строк")}: ${skip}`:"",gskip?`${i18n("Папка находится в другом домене. Таких строк")}: ${gskip}`:""].filter(Boolean).join(". ");
   toast(`${i18n("Консоль задала значения отмеченным строкам плана")}: ${n}${notes?`. ${notes}`:""}`);
 }
 function planBulkRecOptions(v){
-  return[["","— не менять —"],["none","Нет"],["always","Всегда"],["motion","По движению"]].map(([k,l])=>`<option value="${k}" ${v===k?"selected":""}>${i18n(l)}</option>`).join("");
+  return[["","— не менять —"],["none","Нет"],["always","Всегда"],["motion","По движению"],["sched","По расписанию"]].map(([k,l])=>`<option value="${k}" ${v===k?"selected":""}>${i18n(l)}</option>`).join("");
+}
+// Первый ID: число в конце растёт на 1 по порядку плана; занятые ID и ID других строк плана пропускаются, ширина нуля сохраняется
+function planBulkIdErr(v){return v&&v!=="__auto__"&&!/\d$/.test(String(v).trim())?i18n("ID должен заканчиваться цифрой, например cam_1."):""}
+function planBulkIpErr(v){return v&&ipv4Num(v)==null?i18n("Ввести IPv4-адрес, например 192.168.1.10."):""}
+function planBulkInvalid(){
+  const b=addPlan.bulk;if(!b)return false;
+  return!!planBulkIdErr(b.id)||!!planBulkIpErr(b.ip)||GEO_KEYS.some(k=>geoBad(k,b[k]));
+}
+function planBulkIds(rows,first){
+  const m=/^(.*?)(\d+)$/.exec(String(first).trim());if(!m)return null;
+  const w=m[2].length,pad=m[2].startsWith("0")&&w>1,sel=new Set(rows);
+  const used=new Set(addPlan.rows.filter(x=>!sel.has(x)&&!isAutoIdentifier(x.r.identifier)).map(x=>String(x.r.identifier).trim()));
+  const out=new Map();let n=+m[2];
+  rows.forEach(row=>{let id;do{id=m[1]+(pad?String(n).padStart(w,"0"):String(n));n++}while(used.has(id)||planIdTaken(id));used.add(id);out.set(row,id)});
+  return out;
+}
+// Поле «Первый ID» и «Первый IP-адрес»: ввод не перерисовывает панель, ошибка — после ухода из поля
+function planBulkBlur(el){
+  const k=el.dataset.pbv,e=k==="id"?planBulkIdErr(el.value):planBulkIpErr(el.value);
+  el.classList.toggle("dev-id-bad",!!e);el.setAttribute("aria-invalid",e?"true":"false");
+  const p=el.parentElement?.querySelector(".dev-err");if(p)p.textContent=e;
+}
+function planBulkIdAuto(){const b=addPlan.bulk;if(!b)return;b.id=b.id==="__auto__"?"":"__auto__";planRender()}
+function planBulkMoveServer(row,sid){
+  row.serverId=sid;
+  if(row.source==="manual"&&handOf(row.r,"eventsrc"))row.r.server=sid;
+  planFixArch(row);planTouch();
 }
 function planBulkHtml(){
-  const b=addPlan.bulk,rows=planSelRows(),n=rows.length,cams=rows.filter(planIsCam).length;
+  const b=addPlan.bulk,rows=planSelRows(),n=rows.length,cams=rows.filter(planIsCam).length,geos=rows.filter(planHasGeo).length;
   const keep=[["",i18n("— не менять —")]];
   const pairs=[...new Map(rows.map(x=>[`${x.serverId}|${x.domainId}`,[x.serverId,x.domainId]])).values()];
   const dids=[...new Set(rows.filter(planIsCam).map(x=>x.domainId))],fDid=dids.length===1?dids[0]:wizd?.domain;
   const f=(label,html,cls="")=>`<div class="dev-field ${cls}"><label>${i18n(label)}</label>${html}</div>`;
   const inp=(k,label)=>f(label,`<input class="dev-inline-input" data-pf="pb-${k}" value="${escHtml(b[k])}" placeholder="${escHtml(i18n("Не менять"))}" autocomplete="off" ${onEv("input",["planBulkSet",k,onEv.value])}>`);
+  const grp=(t,html)=>`<div class="plan-bulk-g"><div class="plan-bulk-gh">${i18n(t)}</div><div class="plan-bulk-grid">${html}</div></div>`;
   const camOnly=cams?"":`<p class="sub plan-bulk-note">${i18n("Среди отмеченных нет камер: архив, режим записи и папку задают только камерам.")}</p>`;
+  // Сервер — серверы домена отмеченных строк; строки разных доменов одним сервером не задать
+  const rdids=[...new Set(rows.map(x=>x.domainId))],oneDom=rdids.length===1;
+  const srvList=oneDom?planServerList(rdids[0]):[];
+  const srv=oneDom?f("Сервер",`<select class="dev-inline-select" data-pf="pb-server" ${onEv("change",["planBulkSet","server",onEv.value])}><option value="">${i18n("Не менять")}</option>${srvList.map(s=>`<option value="${s.id}" ${b.server===s.id?"selected":""} ${s.online===false?"disabled":""}>${escHtml(locName(s))}${s.online===false?` (${i18n("нет связи")})`:""}</option>`).join("")}</select>`)
+    :f("Сервер",`<select class="dev-inline-select" disabled><option>${i18n("Не менять")}</option></select><p class="sub">${i18n("Отмеченные строки находятся в разных доменах. Отметить строки одного домена.")}</p>`);
+  const idErr=planBulkIdErr(b.id),ipErr=planBulkIpErr(b.ip);
+  const idF=f("Первый ID",`<input class="dev-inline-input${idErr?" dev-id-bad":""}" data-pf="pb-id" data-pbv="id" value="${escHtml(b.id==="__auto__"?i18n("Авто"):b.id)}" placeholder="${escHtml(i18n("Не менять"))}" aria-invalid="${idErr?"true":"false"}" autocomplete="off" ${b.id==="__auto__"?"readonly":""} ${onEv("input",["planBulkSet","id",onEv.value])} ${onEv("blur",["planBulkBlur",onEv.el])}><p class="dev-err" aria-live="polite">${escHtml(idErr)}</p><p class="sub">${i18n("Консоль даст строкам ID по порядку: 20, 21, 22… Занятые ID консоль пропустит.")} <button type="button" class="lk lk-act" ${onEv("click",["planBulkIdAuto"])}>${i18n(b.id==="__auto__"?"Не менять":"Авто")}</button></p>`);
+  const ipF=f("Первый IP-адрес",`<input class="dev-inline-input${ipErr?" dev-id-bad":""}" data-pf="pb-ip" data-pbv="ip" value="${escHtml(b.ip)}" placeholder="${escHtml(i18n("Не менять"))}" aria-invalid="${ipErr?"true":"false"}" spellcheck="false" autocomplete="off" ${onEv("input",["planBulkSet","ip",onEv.value])} ${onEv("blur",["planBulkBlur",onEv.el])}><p class="dev-err" aria-live="polite">${escHtml(ipErr)}</p><p class="sub">${i18n("Консоль даст строкам «По адресу» адреса по порядку. Адрес найденного устройства консоль не меняет.")}</p>`);
   return`<div class="plan-bulk" id="planBulk" role="group" aria-label="${escHtml(i18n("Задать для отмеченных"))}">
     <div class="plan-bulk-hd"><b>${i18n("Задать для отмеченных")}: ${n}</b><span class="sub">${i18n("Пустое поле не меняет значение в строках.")}</span></div>
-    <div class="plan-bulk-grid">
-      ${inp("user","Имя пользователя")}
+    <div class="plan-bulk-body">
+    ${grp("Подключение",`${inp("user","Имя пользователя")}
       ${f("Пароль",devPassFieldHtml(b.pass,false,["planBulkSet","pass",onEv.value],i18n("Пароль"),"pb-pass"))}
       ${f("Производитель",comboVendorHtml(b.vendor,["planBulkSet","vendor"],{head:keep,pf:"pb-vendor",ph:i18n("Не менять")}))}
       ${f("Модель",b.vendor?comboModelHtml(b.vendor,b.model,["planBulkSet","model"],{head:keep,pf:"pb-model"}):`<select class="dev-inline-select" disabled><option>${i18n("Сначала производитель")}</option></select>`)}
-      ${f("Название",`<select class="dev-inline-select" data-pf="pb-name" ${onEv("change",["planBulkSet","name",onEv.value])}>${BULK_NAME_TEMPLATES.map(([v,l])=>`<option value="${v}" ${b.name===v?"selected":""}>${escHtml(i18n(l))}</option>`).join("")}</select>`)}
-      ${cams?`${f("Архив",comboHtml({src:"arch",value:b.arch,on:["planBulkSet","arch"],head:[...keep,["__none__",i18n("Не задано")]],ctx:{pairs},pf:"pb-arch",ph:i18n("Не менять")}))}
+      ${ipF}${srv}`)}
+    ${grp("Название и ID",`${f("Название",`<select class="dev-inline-select" data-pf="pb-name" ${onEv("change",["planBulkSet","name",onEv.value])}>${BULK_NAME_TEMPLATES.map(([v,l])=>`<option value="${v}" ${b.name===v?"selected":""}>${escHtml(i18n(l))}</option>`).join("")}</select>`)}${idF}`)}
+    ${cams?grp("Запись",`${f("Архив",comboHtml({src:"arch",value:b.arch,on:["planBulkSet","arch"],head:[...keep,["__none__",i18n("Не задано")]],ctx:{pairs},pf:"pb-arch",ph:i18n("Не менять")}))}
       ${f("Режим записи",`<select class="dev-inline-select" data-pf="pb-record" ${b.arch==="__none__"?"disabled":""} ${onEv("change",["planBulkSet","record",onEv.value])}>${planBulkRecOptions(b.record)}</select>`)}
-      ${f("Папка",comboFolderHtml(b.group,["planBulkSet","group"],{head:[...keep,["__none__",i18n("По умолчанию")]],ctx:{did:fDid},pf:"pb-group",ph:i18n("Не менять")}))}`:""}
-    </div>${camOnly}
-    <div class="plan-bulk-ft"><button type="button" class="btn s" ${onEv("click",["planBulkClose"])}>${i18n("Отмена")}</button><button type="button" class="btn s pri" id="planBulkApply" ${planBulkAny()?"":"disabled"} ${onEv("click",["planBulkApply"])}>${i18n("Задать")} ${n} ${planPlural(n,"строке|строкам|строкам")}</button></div>
+      ${f("Расписание",recSchedules().length?`<select class="dev-inline-select" data-pf="pb-sched" ${b.arch==="__none__"?"disabled":""} ${onEv("change",["planBulkSet","sched",onEv.value])}><option value="">${i18n("Не менять")}</option>${recSchedules().map(s=>`<option value="${escHtml(s.id)}" ${b.sched===s.id?"selected":""}>${escHtml(s.name)}</option>`).join("")}</select>`:recSchedFieldHtml("",[]))}
+      ${f("Папка",comboFolderHtml(b.group,["planBulkSet","group"],{head:[...keep,["__none__",i18n("По умолчанию")]],ctx:{did:fDid},pf:"pb-group",ph:i18n("Не менять")}))}`):""}
+    ${geos?grp("Геопозиция",GEO_KEYS.map(k=>f(GEO_LABEL[k],geoInputHtml(k,b[k],["planBulkSet",k],{pf:`pb-${k}`,ph:"Не менять"}))).join("")):""}
+    ${camOnly}
+    </div>
+    <div class="plan-bulk-ft"><button type="button" class="btn s" ${onEv("click",["planBulkClose"])}>${i18n("Отмена")}</button><button type="button" class="btn s pri" id="planBulkApply" ${planBulkAny()&&!planBulkInvalid()?"":"disabled"} ${onEv("click",["planBulkApply"])}>${i18n("Задать")} ${n} ${planPlural(n,"строке|строкам|строкам")}</button></div>
   </div>`;
 }
 // Полоса над строками: отметить все, быстрый выбор по нехватке, «Задать для отмеченных»
@@ -42219,7 +42534,7 @@ function renderDeviceWizardBody(){
   document.getElementById("wizDr").classList.remove("server-add");
   const body=wizd.deviceTab==="manual"?deviceManualHtml():wizd.deviceTab==="csv"?deviceCsvHtml():wizd.deviceTab==="sys"?deviceSysHtml():deviceSearchHtml();
   // Слева — откуда берём (вкладки), справа — один план на все источники
-  wbd.innerHTML=step?`<aside class="plan-right wz-plan" id="planPanel" aria-label="План добавления">${planPanelHtml()}</aside>`:`${planFolderBarHtml()}${wizd.deviceTab==="search"?"":planServerBarHtml()}<div class="plan-split"><div class="plan-left">${planTabsHtml()}<div class="plan-left-body"><div class="dev-wrap${devWrapCls()}">${!target?`<div class="csv-error">Нет папок для размещения устройств</div>`:""}${body}</div></div>${wizd.deviceTab==="manual"?planManualFootHtml():""}</div></div>`;
+  wbd.innerHTML=step?`<aside class="plan-right wz-plan" id="planPanel" aria-label="План добавления">${planPanelHtml()}</aside>`:`${planFolderBarHtml()}${wizd.deviceTab==="search"?"":planServerBarHtml()}<div class="plan-split"><div class="plan-left">${planTabsHtml()}<div class="plan-left-body"><div class="dev-wrap${devWrapCls()}">${!target?`<div class="csv-error">Нет папок для размещения устройств</div>`:""}${body}</div></div>${wizd.deviceTab==="manual"||wizd.deviceTab==="search"?devFootHtml():""}</div></div>`;
   restoreView(wbd,wst);
   csvSyncAll();
   const allCb=document.getElementById("devSelectAll");
