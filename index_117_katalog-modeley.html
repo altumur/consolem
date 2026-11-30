@@ -1892,7 +1892,7 @@ fieldset.rl-tags{border:0;padding:0;min-width:0;margin-top:6px}.rl-tags>legend{d
 .dev-warn-ic{flex:none;display:inline-flex;align-items:center;align-self:center;color:var(--warn,#b26a00);cursor:help;border-radius:4px}
 .dev-warn-ic:focus-visible{outline:2px solid var(--one-focus-ring);outline-offset:2px}
 .dev-slot.off{visibility:hidden}
-.dev-grid-man .dev-slot.off{min-height:72px}
+.dev-grid-man .dev-slot.off{min-height:78px}
 .dev-appear{animation:devAppear .2s ease-out}
 @keyframes devAppear{from{opacity:0}to{opacity:1}}
 /* «В сети»: фильтр — колонка слева от списка, список не уходит вниз */
@@ -8958,7 +8958,7 @@ function autoRefLists(ref,kinds){
   // Производители и модели: examples у vendor, модели — allOf {if: {vendor: {const}}, then: {model: {examples}}}
   const models={};
   Object.keys(DEVICE_CATALOG).forEach(k=>delete DEVICE_CATALOG[k]);
-  modelMemo.clear();
+  modelMemo.clear();modelCondMemo.clear();
   ks.forEach(k=>{
     const own=DEVICE_CATALOG[k.kind]={};
     const add=(v,list)=>{models[v]??=[];own[v]??=[];(list||[]).forEach(y=>{if(!models[v].includes(y))models[v].push(y);if(!own[v].includes(y))own[v].push(y)})};
@@ -8970,8 +8970,13 @@ function autoRefLists(ref,kinds){
     });
   });
   // Драйверы кассы и ACFA показывает только их тип: в vendor.examples видов camera и ipsrv они пока перечислены (профиль vms.camera/1, данные не трогаем)
+  // Вид оставляет такого производителя, если у него есть свои ветки моделей
   const own=new Set(["eventsrc","acfa"].flatMap(k=>Object.keys(DEVICE_CATALOG[k]||{})));
-  ["camera","ipsrv"].forEach(k=>{if(DEVICE_CATALOG[k])own.forEach(v=>{delete DEVICE_CATALOG[k][v]})});
+  ["camera","ipsrv"].forEach(k=>{
+    if(!DEVICE_CATALOG[k])return;
+    const branches=new Set((kinds.get(k)?.schema?.allOf||[]).map(x=>x.if?.properties?.vendor?.const).filter(v=>v!=null));
+    own.forEach(v=>{if(!branches.has(v))delete DEVICE_CATALOG[k][v]});
+  });
   Object.keys(DEVICE_MODELS).forEach(k=>delete DEVICE_MODELS[k]);
   Object.assign(DEVICE_MODELS,models);
   // Режимы записи камеры: enum recordMode видов vms.camera/1
@@ -37646,7 +37651,7 @@ function initDeviceWizard(c){
     devMode:"current",templateId:"",devResults:[],devFieldsPop:false,devViewMode:defaultDevViewMode(),devSelected:new Set(),
     tplPop:false,modePop:false,tplFilter:"",
     bulkUser:"",bulkPass:"",
-    manual:{type:"camera",ip:"",port:80,vendor:Object.keys(DEVICE_MODELS)[0]||"",model:Object.values(DEVICE_MODELS)[0]?.[0]||"",rtsp:"",user:"",pass:"",name:"",short:"",identifier:"",arch:"",group:"",record:"motion",lat:"",lon:"",azimuth:"",ipMode:"one",ipTo:""},
+    manual:{type:"camera",ip:"",port:80,vendor:catalogVendors("camera")[0]||"",model:catalogModels("camera",catalogVendors("camera")[0])[0]||"",rtsp:"",user:"",pass:"",name:"",short:"",identifier:"",arch:"",group:"",record:"motion",lat:"",lon:"",azimuth:"",ipMode:"one",ipTo:""},
     csvRows:[],csvName:"",csvError:"",csvSel:new Set(),csvFilter:"",csvFiltPop:false,csvSelOnly:false,csvStatuses:{ok:true,manual:true,bad:true}
   };
   // Архив по умолчанию — первый из доступных в этом мастере (домен, сервер),
@@ -37731,14 +37736,15 @@ function toggleDeviceFieldsPop(e){
   if(wizd.devFieldsPop){wizd.modePop=false;wizd.tplFilter=""}
   renderDeviceWizard();
 }
-function configuredDevices(){
-  const out=[];domains.forEach(d=>d.servers.forEach(s=>walk(n=>{if(typeIn(n,["camera","ipsrv","eventsrc","acfa"]))out.push(n)},s.devices,s)));return out;
+function configuredDevices(onlyServer){
+  const out=[];domains.forEach(d=>d.servers.forEach(s=>onlyServer&&s.id!==onlyServer||walk(n=>{if(typeIn(n,["camera","ipsrv","eventsrc","acfa"]))out.push(n)},s.devices,s)));return out;
 }
 function exactDeviceDuplicate(r){
   return configuredDevices().some(n=>n.ip===r.ip&&+(n.port||80)===+(r.port||80)&&n.mac&&r.mac&&n.mac.toLowerCase()===r.mac.toLowerCase());
 }
-function addressDeviceDuplicate(r){
-  return configuredDevices().some(n=>n.ip===r.ip&&+(n.port||80)===+(r.port||80)&&(!n.mac||!r.mac||n.mac.toLowerCase()!==r.mac.toLowerCase()));
+// Адрес модели называет источник на сервере (gdigrab://, dshow://): повтор — только на том же сервере
+function addressDeviceDuplicate(r,sid){
+  return configuredDevices(sid&&modelAddr(r)?sid:null).some(n=>n.ip===r.ip&&+(n.port||80)===+(r.port||80)&&(!n.mac||!r.mac||n.mac.toLowerCase()!==r.mac.toLowerCase()));
 }
 function deviceTemplates(){
   const s=deviceTarget(),out=[];
@@ -40617,9 +40623,10 @@ function modelChannelCams(parentId,n,o){
   });
 }
 function modelChannelsNote(m,n){
-  const d=modelSchema(m).channels?.description||"";
-  if(n<2)return i18n("Консоль добавит одну камеру.");
-  return`${i18n("Консоль добавит IP-сервер и")} ${n} ${i18n(plural(n,"камеру|камеры|камер"))}: ${i18n("от")} «${i18n("Канал")} 1» ${i18n("до")} «${i18n("Канал")} ${n}».${d?" "+i18n(d):""}`;
+  // Предложения целиком, с {n}: перевод ищет ключ по всей фразе
+  const d=modelSchema(m).channels?.description||"",w=plural(n,"камеру|камеры|камер");
+  const t=n<2?"Консоль добавит одну камеру.":d?`Консоль добавит IP-сервер и {n} ${w}.`:`Консоль добавит IP-сервер и {n} ${w}: от «Канал 1» до «Канал {n}».`;
+  return i18n(t).replace(/\{n\}/g,n)+(d?" "+i18n(d):"");
 }
 // Подсказки под адресом: описание адреса и порта из ветки и мягкое предупреждение
 function modelAddrHintsHtml(m){
@@ -40628,8 +40635,10 @@ function modelAddrHintsHtml(m){
   return`<div class="full dev-addr-hints">${lines.map(t=>`<p class="rtsp-ch-hint">${escHtml(i18n(t))}</p>`).join("")}<p class="rtsp-ch-hint dev-addr-warn" id="devAddrWarn" aria-live="polite">${escHtml(w)}</p></div>`;
 }
 // Блок «Параметры модели» внизу формы: поля — из схемы по sfFieldHtml (область mdl), значения — m.kp
+// Подсказка под переключателем — текст состояния из x-enum-labels поля (true / false)
+function modelSwitchText(p,on){const t=p?.["x-enum-labels"]?.[String(!!on)];return t?textOf(t):""}
 function modelSwitchHtml(f,p,v){
-  const on=!!v,t=escHtml(propLabel(p,f)),tx=p["x-enum-descriptions"]?.[String(on)]||p.description||"";
+  const on=!!v,t=escHtml(propLabel(p,f)),tx=modelSwitchText(p,on)||p.description||"";
   return`<div class="full dev-model-sw"><span class="cs-send" ${onEv("click",["sfToggle","mdl","m",f])}><span class="sw ${on?"on":""}" role="switch" tabindex="0" data-sm="${escHtml(f)}" aria-checked="${on}" aria-label="${t}" ${onEv("keydown",["devSendKey",onEv.event,"sfToggle","mdl","m",f])}></span><b>${t}</b></span><p class="sub dev-send-hint" data-sm-hint="${escHtml(f)}">${escHtml(i18n(tx))}</p></div>`;
 }
 function modelChannelsFieldHtml(m,p){
@@ -40646,7 +40655,7 @@ function modelBlockHtml(m,appear){
     if(f==="channels")return modelChannelsFieldHtml(m,p);
     const v=m.kp?.[f]??p.default;
     if(sfWidget(p)==="switch")return modelSwitchHtml(f,p,v);
-    return sfFieldHtml("mdl","m",f,p,v,{desc:true,ph:p.examples?.[0],emptyLabel:p["x-ui-empty"]});
+    return sfFieldHtml("mdl","m",f,p,v,{desc:true,ph:p.examples?.[0]});
   }).join("");
   return`<div class="dev-model${cls}"><div class="full dev-model-hd"><b>${i18n("Параметры модели")}: ${escHtml(m.model)}</b></div>${body}</div>`;
 }
@@ -40654,7 +40663,7 @@ function modelBlockHtml(m,appear){
 function modelChanged(f){
   const m=wizd?.manual;if(!m)return;
   const was=m.port,hint=document.querySelector(`[data-sm-hint="${CSS.escape(f)}"]`);
-  if(hint){const p=modelSchema(m)[f];hint.textContent=i18n(p?.["x-enum-descriptions"]?.[String(!!(m.kp?.[f]??p?.default))]||p?.description||"")}
+  if(hint){const p=modelSchema(m)[f];hint.textContent=i18n(modelSwitchText(p,m.kp?.[f]??p?.default)||p?.description||"")}
   modelPortSync(m);
   const sig=JSON.stringify(modelFields(m).map(([x])=>x));
   if(sig!==wizd.mSig){wizd.appear="model";renderDeviceWizard();return}
@@ -41223,10 +41232,11 @@ function csvRowFrom(cols,index,colMap){
   row.warns=[];
   const known=vendorKnownName(vendor);
   if(known)row.vendor=known;
+  const ck=rowKind(row);
   if(!handOf(kind,"ipsrv")&&!rtspUrl){
     if(isRtspVendor(row.vendor))row.warns.push("нет адреса RTSP");
-    else if(vendor&&!known&&Object.keys(DEVICE_MODELS).length)row.warns.push("производителя нет в списке");
-    else if(known&&model&&manualModels(known).length&&!manualModels(known).includes(model))row.warns.push("модели нет в справочнике");
+    else if(vendor&&!catalogHas(ck,vendor)&&!(known&&catalogHas(ck,known))&&catalogVendors(ck).length)row.warns.push("производителя нет в списке");
+    else if(known&&model&&catalogModels(ck,known).length&&!catalogModels(ck,known).includes(model))row.warns.push("модели нет в справочнике");
   }
   if(identifier&&identifier!=="Авто"&&!/^[A-Za-z0-9_]+$/.test(identifier))errors.push("некорректный ID");
   if(legacy&&cols.length<4)errors.push("недостаточно столбцов");
@@ -41695,8 +41705,9 @@ function planHeadSync(){
   b.hidden=!planBtnCount();b.textContent=planBtnCount();b.dataset.tip=planBtnHint();
 }
 // Адрес считается в пределах домена: один IP в двух доменах — два устройства
-function planAddrKey(r,did){return`${did||""}|${r.ip||r.rtspUrl||r.rtsp||""}:${r.port||80}`}
-function planFindByAddr(r,did){const k=planAddrKey(r,did);return addPlan.rows.find(x=>planAddrKey(x.r,x.domainId)===k)||null}
+// Свой адрес модели (экран, окно) — в пределах сервера: на двух серверах один и тот же gdigrab://desktop — два устройства
+function planAddrKey(r,did,sid){return`${did||""}|${sid&&modelAddr(r)?sid+"|":""}${r.ip||r.rtspUrl||r.rtsp||""}:${r.port||80}`}
+function planFindByAddr(r,did,sid){const k=planAddrKey(r,did,sid);return addPlan.rows.find(x=>planAddrKey(x.r,x.domainId,x.serverId)===k)||null}
 function planByPid(pid){return addPlan.rows.find(x=>x.pid===pid)||null}
 // Серверы домена, куда можно добавить: без нераспределённых
 function planServerList(did){
@@ -41815,7 +41826,7 @@ function planRemark(){
     const did=SERVER_DOMAIN[planServerId()]||wizd.domain;
     wizd.csvRows.forEach(x=>{
       if(x.planned||x.added||x.skipImport||x.errors.length)return;
-      const row=planFindByAddr(x,did);
+      const row=planFindByAddr(x,did,planServerId());
       if(row){x.planned=row.pid;wizd.csvSel.delete(x.id)}
     });
   }
@@ -41885,7 +41896,7 @@ function planAddManual(){
   const r={...m,ip:rtsp||acfa?"":addrNorm?manualNormIp(m.ip):m.ip,port:rtsp||acfa?80:manualNormPort(m.port),rtsp:rtsp?(urls[0]||m.rtsp):"",rtspUrl:rtsp?(urls[0]||m.rtsp):"",rtspMore:urls.slice(1),channels:chN,chUrls:chN>1?{...(m.chUrls||{})}:{},kp:{...(m.kp||{})},status:"ok",...(manualIsGbt(m)?{user:"",pass:""}:{})};
   const sid=planServerId();
   if(manualIsRange(m)){planAddManualRange(m,r,sid);return}
-  if(planAddrKey(r,"")!=="|:80"&&planFindByAddr(r,SERVER_DOMAIN[sid]||wizd.domain)){planDone(0,1);return}
+  if(planAddrKey(r,"")!=="|:80"&&planFindByAddr(r,SERVER_DOMAIN[sid]||wizd.domain,sid)){planDone(0,1);return}
   const row=planPush("manual",r);
   if(!row)return;
   // Профиль, под которым набрали строку, остаётся за ней, что бы потом ни выбрали в окне
@@ -41923,7 +41934,7 @@ function planAddCsv(){
   const did=SERVER_DOMAIN[planServerId()]||wizd.domain;
   let n=0,dup=0;
   picked.forEach(r0=>{
-    if(planFindByAddr(r0,did)){wizd.csvSel.delete(r0.id);dup++;return}
+    if(planFindByAddr(r0,did,planServerId())){wizd.csvSel.delete(r0.id);dup++;return}
     if(planPush("csv",r0,{src:r0})){wizd.csvSel.delete(r0.id);n++}
   });
   if(!csvPickedRows().length)wizd.csvSelOnly=false;
@@ -41963,7 +41974,7 @@ function planClear(){
     const back=snap.filter(x=>!(x.src&&x.src.added)
       &&!(x.candidateId&&addPlan.rows.some(y=>y.candidateId===x.candidateId))
       &&!(x.src&&addPlan.rows.some(y=>y.src===x.src))
-      &&!((x.source==="manual"||x.source==="csv")&&planFindByAddr(x.r,x.domainId)));
+      &&!((x.source==="manual"||x.source==="csv")&&planFindByAddr(x.r,x.domainId,x.serverId)));
     addPlan.rows=back.concat(addPlan.rows);planTouch();
     back.forEach(x=>{if(x.src){x.src.planned=x.pid;wizd?.csvSel?.delete(x.src.id)}});
     planRemark();
@@ -41997,7 +42008,11 @@ function planSetField(row,key,value){
       if(isGbtVendor(value)&&!isGbtVendor(was)&&(!+row.r.port||+row.r.port===80))row.r.port=GBT_PORT;
       else if(isGbtVendor(was)&&!isGbtVendor(value)&&+row.r.port===GBT_PORT)row.r.port=80;
     }
-    if(value!==was&&catalogModels(rowKind(row.r),value).length&&!catalogModels(rowKind(row.r),value).includes(row.r.model))row.r.model=catalogModels(rowKind(row.r),value)[0];
+    if(value!==was&&catalogModels(rowKind(row.r),value).length&&!catalogModels(rowKind(row.r),value).includes(row.r.model)){
+      row.r.model=catalogModels(rowKind(row.r),value)[0];
+      // Модель заменена — другая ветка схемы: порт берёт её умолчание
+      if(planShowsAddr(row.source)&&(row.r.type||"camera")==="camera")modelPortSync(row.r);
+    }
   }
   if(key==="arch"){if(!value)row.r.record="none";row.archWas=null}
   if(key==="rtspUrl"){
@@ -42054,7 +42069,8 @@ function planIdTaken(id){
 function planAddrInPool(row){
   if(row.source==="found"||row.source==="lan")return false;
   const r=row.r;
-  return devicePool.some(n=>n.ip===r.ip&&+(n.port||80)===+(r.port||80)&&nodeDomainId(n)===row.domainId);
+  const own=modelAddr(r)?row.serverId:null;
+  return devicePool.some(n=>n.ip===r.ip&&+(n.port||80)===+(r.port||80)&&nodeDomainId(n)===row.domainId&&(!own||path(n.id).some(x=>x.id===own)));
 }
 function planConnError(row){
   const r=row.r;
@@ -42066,7 +42082,7 @@ function planConnError(row){
   }
   if((r.type||"camera")==="camera"&&(r.rtspUrl||r.rtsp))return"";
   // Регистратор без шаблона проходит: адрес каждого канала указывают в полях каналов или позже, в карточке камеры
-  if(planRowChannels(row)>1)return"";
+  if(planRowChannels(row)>1&&isRtspVendor(r.vendor))return"";
   if((r.type||"camera")==="camera"&&isRtspVendor(r.vendor))return"Укажите адрес RTSP";
   // GB/T28181: строка адреса и SIP-сервер — те же проверки, что в форме «По адресу»; модель — как у всех
   if((r.type||"camera")==="camera"&&isGbtVendor(r.vendor)){
@@ -42140,9 +42156,9 @@ function planRowIssues(row){
     else if(planIdTaken(id))err(`ID «${id}» ${i18n("уже используется")}`);
   }
   if(r.ip){
-    if(addressDeviceDuplicate(r)||planAddrInPool(row))err("Устройство с таким адресом уже есть");
-    const k=planAddrKey(r,row.domainId),me=addPlan.rows.indexOf(row);
-    if(addPlan.rows.some((x,i)=>i<me&&planAddrKey(x.r,x.domainId)===k))err("Этот адрес уже есть в плане выше");
+    if(addressDeviceDuplicate(r,row.serverId)||planAddrInPool(row))err("Устройство с таким адресом уже есть");
+    const k=planAddrKey(r,row.domainId,row.serverId),me=addPlan.rows.indexOf(row);
+    if(addPlan.rows.some((x,i)=>i<me&&planAddrKey(x.r,x.domainId,x.serverId)===k))err("Этот адрес уже есть в плане выше");
   }
   const fid=r.group||row.folderId;
   if(fid&&folderDomain(fid)!==row.domainId)err("Папка в другом домене");
@@ -42303,8 +42319,8 @@ function planRowHtml(row){
       ${row.source==="manual"&&(rtsp||modelChannelsOn(r))?inp("channels","Каналы",r.channels||1,"1"):""}
       ${planShowsAddr(row.source)?`${rtsp?inp("rtspUrl",chN>1?"Шаблон адреса RTSP":"RTSP",r.rtspUrl||r.rtsp,chN>1?"rtsp://адрес:554/ch{канал}":"rtsp://адрес:554/поток"):""}${!rtsp||r.ip?(()=>{const ma=modelAddr(r);return`<div class="plan-two">${inp("ip",ma?textOf(ma["x-label"]):"IP-адрес",r.ip,ma?.examples[0])}${modelHidden(r,"port")?"":inp("port","Порт",r.port)}</div>`})():""}`:""}
       ${(()=>{const bad=planIdBad(row);return`<div class="dev-field"><label class="${bad?"dev-id-bad-lb":""}">${i18n("ID")}</label><input class="dev-inline-input${bad?" dev-id-bad":""}" data-pf="identifier" aria-label="${al("ID")}" aria-invalid="${bad?"true":"false"}" value="${escHtml(isAutoIdentifier(r.identifier)?"":r.identifier??"")}" placeholder="${escHtml(i18n("Авто"))}" ${devIdAttrs()} ${dis} ${onEv("input",["planIdInput",row.pid,onEv.el])}><p class="dev-id-note" aria-live="polite"></p></div>`})()}
-      <div class="plan-two">${inp("user","Имя пользователя",r.user,i18n("Авто"))}
-      <div class="dev-field"><label>${i18n("Пароль")}</label>${devPassFieldHtml(r.pass||"",lock,`planEdit('${row.pid}','pass',this.value)`,`${i18n("Пароль")} · ${who}`,"pass")}</div></div>
+      <div class="plan-two">${modelHidden(r,"login")?"":inp("user","Имя пользователя",r.user,i18n("Авто"))}
+      ${modelHidden(r,"password")?"":`<div class="dev-field"><label>${i18n("Пароль")}</label>${devPassFieldHtml(r.pass||"",lock,`planEdit('${row.pid}','pass',this.value)`,`${i18n("Пароль")} · ${who}`,"pass")}</div>`}</div>
       ${planHasProfile(row)?`<div class="dev-field"><label>${i18n("Профиль при добавлении")}</label><select class="dev-inline-select" data-pf="devMode" aria-label="${al("Профиль при добавлении")}" ${dis} ${onEv("change",["planSetMode",row.pid,onEv.value])}>${deviceAddModes().filter(m=>m.id!=="template"||row.devMode==="template").map(m=>`<option value="${m.id}" ${m.id===(row.devMode||"current")?"selected":""}>${escHtml(i18n(m.label))}</option>`).join("")}</select></div>`:""}
       ${planHasStreams(row)?`<div class="plan-send">${streamsSwHtml(r.streamsMode==="console",["planSendToggle",row.pid],{key:`p${row.pid}`,lock,aria:al("Отправлять настройки устройству")})}${streamsHintHtml(r.streamsMode==="console")}</div>`:""}
       ${planIsCam(row)?`<div class="dev-field"><label>${i18n("Архив")}</label>${comboArchHtml(r.arch,["planEdit",row.pid,"arch"],{ctx:{sid:row.serverId,did:row.domainId},lock,pf:"arch",aria:al("Архив")})}</div>
@@ -42457,7 +42473,7 @@ function planBulkApply(){
   if(!b||!rows.length||addPlan.applying)return;
   if(!planBulkAny()){toast("Указать минимум один параметр");return}
   if(planBulkInvalid())return;
-  let skip=0,gskip=0,askip=0,nosrv=0,nogeo=0;
+  let skip=0,gskip=0,askip=0,nosrv=0,nogeo=0,mskip=0;
   const ids=b.id&&b.id!=="__auto__"?planBulkIds(rows,b.id):null;
   // Адреса по порядку плана — только строкам «По адресу» и из файла; RTSP и GB/T адреса IP не имеют
   let ipN=b.ip?ipv4Num(b.ip):null;
@@ -42471,6 +42487,7 @@ function planBulkApply(){
     else if(ids)planSetField(row,"identifier",ids.get(row));
     if(b.ip){
       if(!planShowsAddr(row.source))askip++;
+      else if(modelAddr(r))mskip++;
       else if(!planIsRtsp(r)&&!isGbtVendor(r.vendor)&&!handOf(r,"acfa")&&ipN!=null&&ipv4Str(ipN)){planSetField(row,"ip",ipv4Str(ipN));ipN++}
     }
     if(GEO_KEYS.some(k=>b[k])){
@@ -42504,7 +42521,7 @@ function planBulkApply(){
   planRender();
   addPlan.hit=null;   // вспышка — один раз: следующая перерисовка её не повторит
   setTimeout(()=>{addPlan.hit=null;document.querySelectorAll("#planPanel .plan-hit").forEach(e=>e.classList.remove("plan-hit"))},1600);
-  const notes=[askip?`${i18n("Адрес найденного устройства консоль не меняет. Таких строк")}: ${askip}`:"",nosrv?`${i18n("У ACFA нет сервера. Таких строк")}: ${nosrv}`:"",nogeo?`${i18n("У ACFA и источников событий нет геопозиции. Таких строк")}: ${nogeo}`:"",skip?`${i18n("Архив недоступен серверу строки. Таких строк")}: ${skip}`:"",gskip?`${i18n("Папка находится в другом домене. Таких строк")}: ${gskip}`:""].filter(Boolean).join(". ");
+  const notes=[askip?`${i18n("Адрес найденного устройства консоль не меняет. Таких строк")}: ${askip}`:"",nosrv?`${i18n("У ACFA нет сервера. Таких строк")}: ${nosrv}`:"",nogeo?`${i18n("У ACFA и источников событий нет геопозиции. Таких строк")}: ${nogeo}`:"",skip?`${i18n("Архив недоступен серверу строки. Таких строк")}: ${skip}`:"",gskip?`${i18n("Папка находится в другом домене. Таких строк")}: ${gskip}`:"",mskip?`${i18n("У модели свой адрес источника, консоль его не меняет. Таких строк")}: ${mskip}`:""].filter(Boolean).join(". ");
   toast(`${i18n("Консоль задала значения отмеченным строкам плана")}: ${n}${notes?`. ${notes}`:""}`);
 }
 function planBulkRecOptions(v){

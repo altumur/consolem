@@ -7191,6 +7191,7 @@
      "maxPlaybackSpeed": {
       "type": "integer",
       "enum": [
+       0,
        1,
        2,
        4,
@@ -7200,6 +7201,11 @@
       ],
       "x-hidden": true,
       "x-enum-labels": {
+       "0": {
+        "key": "enum.camera.model.speed0",
+        "text": "Как на локальном сервере",
+        "lang": "ru"
+       },
        "1": {
         "key": "enum.camera.model.speed1",
         "text": "1×",
@@ -7230,7 +7236,8 @@
         "text": "32×",
         "lang": "ru"
        }
-      }
+      },
+      "default": 0
      }
     },
     "allOf": [
@@ -7547,11 +7554,23 @@
          "x-ui-order": 51,
          "x-hidden": false,
          "default": false,
-         "description": "Проиграть видео из папки один раз или повторять его.",
-         "x-enum-descriptions": {
-          "true": "Включено: камера проиграет видео один раз и остановится.",
-          "false": "Выключено: камера проигрывает видео снова и снова."
-         }
+         "x-enum-labels": {
+          "true": {
+           "key": "enum.camera.model.playOnce.true",
+           "text": "Включено: камера проиграет видео один раз и остановится.",
+           "lang": "ru"
+          },
+          "false": {
+           "key": "enum.camera.model.playOnce.false",
+           "text": "Выключено: камера проигрывает видео снова и снова.",
+           "lang": "ru"
+          }
+         },
+         "enum": [
+          false,
+          true
+         ],
+         "x-ui-widget": "switch"
         }
        }
       }
@@ -9427,7 +9446,7 @@
           "text": "FFmpeg",
           "lang": "ru"
          },
-         "x-ui-order": 50,
+         "x-ui-order": 51,
          "x-hidden": false,
          "description": "Строка параметров для FFmpeg, например -pixel_format yuv420p -video_size 1280x960."
         },
@@ -9447,7 +9466,7 @@
           "text": "FFmpeg",
           "lang": "ru"
          },
-         "x-ui-order": 51,
+         "x-ui-order": 50,
          "x-hidden": false,
          "enum": [
           "MJPEG",
@@ -9524,7 +9543,7 @@
           "text": "FFmpeg",
           "lang": "ru"
          },
-         "x-ui-order": 50,
+         "x-ui-order": 51,
          "x-hidden": false,
          "description": "Строка параметров для FFmpeg, например -pixel_format yuv420p -video_size 1280x960."
         },
@@ -9544,7 +9563,7 @@
           "text": "FFmpeg",
           "lang": "ru"
          },
-         "x-ui-order": 51,
+         "x-ui-order": 50,
          "x-hidden": false,
          "enum": [
           "MJPEG",
@@ -9627,7 +9646,7 @@
           "text": "FFmpeg",
           "lang": "ru"
          },
-         "x-ui-order": 50,
+         "x-ui-order": 51,
          "x-hidden": false,
          "description": "Строка параметров для FFmpeg, например -pixel_format yuv420p -video_size 1280x960."
         },
@@ -9647,7 +9666,7 @@
           "text": "FFmpeg",
           "lang": "ru"
          },
-         "x-ui-order": 51,
+         "x-ui-order": 50,
          "x-hidden": false,
          "enum": [
           "MJPEG",
@@ -9985,8 +10004,7 @@
           "lang": "ru"
          },
          "x-ui-order": 51,
-         "x-hidden": false,
-         "x-ui-empty": "Как на локальном сервере"
+         "x-hidden": false
         },
         "liveFromLocalServer": {
          "x-label": {
@@ -10007,11 +10025,23 @@
          "x-ui-order": 52,
          "x-hidden": false,
          "default": false,
-         "description": "Показывать живое видео с локального сервера или с центрального.",
-         "x-enum-descriptions": {
-          "true": "Включено: консоль показывает живое видео с локального сервера, когда он доступен.",
-          "false": "Выключено: консоль берёт живое видео с центрального сервера."
-         }
+         "x-enum-labels": {
+          "true": {
+           "key": "enum.camera.model.liveFromLocalServer.true",
+           "text": "Включено: консоль показывает живое видео с локального сервера, когда он доступен.",
+           "lang": "ru"
+          },
+          "false": {
+           "key": "enum.camera.model.liveFromLocalServer.false",
+           "text": "Выключено: консоль берёт живое видео с центрального сервера.",
+           "lang": "ru"
+          }
+         },
+         "enum": [
+          false,
+          true
+         ],
+         "x-ui-widget": "switch"
         }
        },
        "allOf": [

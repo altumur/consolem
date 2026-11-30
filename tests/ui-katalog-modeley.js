@@ -113,7 +113,7 @@ UiCheck(async ({ ok, until }) => {
   document.querySelector('[data-sm="playOnce"]').parentElement.click();
   ok(m.kp.playOnce === true && /Включено: камера проиграет видео один раз и остановится/.test(text("[data-sm-hint=playOnce]")), "переключатель включён: пояснение «Включено…»");
   updateManual("model", "Virtual IP server");
-  ok(m.channels === 4 && /IP-сервер и 4 камеры/.test(text(".dev-model-note")) && /Папку и флажок получит каждая камера/.test(text(".dev-model-note")), "Virtual IP server: по умолчанию 4 камеры, строка под полем «Каналы»");
+  ok(m.channels === 4 && text(".dev-model-note") === "Консоль добавит IP-сервер и 4 камеры. Папку и флажок получит каждая камера.", "Virtual IP server: по умолчанию 4 камеры, строка под полем «Каналы» точно по карточке: " + text(".dev-model-note"));
   m.kp.videoFolder = "/opt/video/test"; m.kp.playOnce = true;
   const vn = manualNode(m, s, true, { devMode: "current", templateId: "" });
   ok(vn.type === "ipsrv" && vn.model === "Virtual IP server" && vn.devices.length === 4 && !vn.kp, "Virtual IP server: IP-сервер и 4 камеры");
@@ -127,7 +127,10 @@ UiCheck(async ({ ok, until }) => {
   ok(modelChannelsOn(m) && labels().includes("Каналы") && /Параметры модели: General Device/.test(text(".dev-model-hd")), "General Device: поле «Каналы» в блоке модели");
   ok(m.channels === 1 && /Консоль добавит одну камеру/.test(text(".dev-model-note")), "один канал: «Консоль добавит одну камеру»");
   changeManualChannels(3);
-  ok(/IP-сервер и 3 камеры: от «Канал 1» до «Канал 3»/.test(text(".dev-model-note")), "3 канала: строка называет «Канал 1» и «Канал 3»: " + text(".dev-model-note"));
+  ok(text(".dev-model-note") === "Консоль добавит IP-сервер и 3 камеры: от «Канал 1» до «Канал 3».", "3 канала: строка точно по карточке: " + text(".dev-model-note"));
+  changeManualChannels(5);
+  ok(text(".dev-model-note") === "Консоль добавит IP-сервер и 5 камер: от «Канал 1» до «Канал 5».", "5 каналов: «камер»: " + text(".dev-model-note"));
+  changeManualChannels(3);
   Object.assign(m, { user: "root", pass: "x", ip: "10.0.0.8", port: 80, name: "" });
   const gn = manualNode(m, s, false, { devMode: "current", templateId: "" });
   ok(gn.type === "ipsrv" && gn.model === "General Device" && gn.name === "Axis General Device" && gn.devices.length === 3, "General Device: IP-сервер «Axis General Device» и 3 камеры");
@@ -157,7 +160,8 @@ UiCheck(async ({ ok, until }) => {
   ok(tr() === "tcp,http,https", "«Протокол передачи»: TCP, HTTP, HTTPS: " + tr());
   ok(modelSchema(m).transport["x-enum-labels"].https.text === "Туннелирование RTSP через HTTPS", "новое значение https подписано");
   const ssel = document.querySelector('[data-sm="maxPlaybackSpeed"]');
-  ok(ssel && ssel.options[0].value === "" && ssel.options[0].textContent === "Как на локальном сервере" && ssel.options.length === 7, "«Наибольшая скорость»: пункт «Как на локальном сервере» и 1×…32×");
+  ok(ssel && ssel.options[0].value === "0" && ssel.options[0].textContent === "Как на локальном сервере" && ssel.options.length === 7 && ![...ssel.options].some((o) => o.value === ""), "«Наибольшая скорость»: значение 0 «Как на локальном сервере», 1×…32×, пустого пункта нет");
+  ok(!/x-ui-empty|x-enum-descriptions/.test(JSON.stringify(KINDS.get("camera").schema)), "в схеме камеры нет новых ключей x-ui-empty и x-enum-descriptions");
   const tsel = document.querySelector('[data-sm="transport"]');
   tsel.value = "http"; tsel.dispatchEvent(new Event("change"));
   ok(+m.port === 80 && m.kp.transport === "http", "протокол HTTP: порт сам стал 80: " + m.port);
@@ -199,4 +203,55 @@ UiCheck(async ({ ok, until }) => {
   const dlg = document.body.textContent;
   ok(/Устройства с общим драйвером: 1\. Сервер добавит их, только если они отвечают\./.test(dlg), "«Применить план» называет число устройств с общим драйвером");
   document.getElementById("confirmCancel")?.click();
+
+  // ── Строки плана: адрес и повторы ──
+  // General Device на N каналов: обычные проверки адреса (F1)
+  addPlan.rows.length = 0;
+  lanOpenWizard("manual");
+  const m2 = wizd.manual;
+  changeManualVendor("Axis");
+  updateManual("model", "General Device");
+  changeManualChannels(3);
+  Object.assign(m2, { ip: "10.0.0.41", port: 80, user: "root", pass: "x", arch: "", record: "none" });
+  planAddManual();
+  const grow = addPlan.rows[addPlan.rows.length - 1];
+  ok(grow && planRowChannels(grow) === 3, "строка плана: General Device на 3 канала");
+  planSetField(grow, "ip", "");
+  ok(planRowIssues(grow).some((x) => x.err && /Укажите IP-адрес/.test(x.text)), "3 канала, адрес пустой: строка с ошибкой");
+  planSetField(grow, "ip", "abc");
+  ok(planRowIssues(grow).some((x) => x.err), "3 канала, адрес «abc»: строка с ошибкой");
+  addPlan.rows.length = 0;
+
+  // F2: экран на двух серверах — два устройства (адрес модели считается в пределах сервера)
+  const srvs = planServerList();
+  ok(srvs.length >= 2, "в домене окна не меньше двух серверов: " + srvs.length);
+  changeManualVendor("FFMPEG");
+  updateManual("model", "Desktop capturer");
+  Object.assign(m2, { ip: "gdigrab://desktop", arch: "", record: "none" });
+  wizd.planServer = srvs[0].id;
+  planAddManual();
+  wizd.planServer = srvs[1].id;
+  Object.assign(m2, { ip: "gdigrab://desktop" });
+  planAddManual();
+  ok(addPlan.rows.length === 2 && addPlan.rows[0].serverId !== addPlan.rows[1].serverId, "два «Desktop capturer» для двух серверов вошли в план: " + addPlan.rows.length);
+  ok(!addPlan.rows.some((r) => planRowIssues(r).some((x) => /уже есть/.test(x.text))), "повтора нет: у строк нет ошибки «адрес уже есть»");
+  Object.assign(m2, { ip: "gdigrab://desktop" });
+  planAddManual();
+  ok(addPlan.rows.length === 2, "тот же экран на том же сервере — повтор, строка не добавлена");
+
+  // F16: «Задать для отмеченных» не трогает свой адрес модели
+  addPlan.sel = new Set(addPlan.rows.map((r) => r.pid));
+  addPlan.bulk = { ip: "10.9.0.1" };
+  planBulkApply();
+  ok(addPlan.rows.every((r) => r.r.ip === "gdigrab://desktop"), "групповая правка IP: адрес gdigrab:// не перезаписан");
+  addPlan.rows.length = 0;
+
+  // F26: значок на карточке найденного устройства
+  wizd.foundDomain = wizd.domain = "10000002-0000-4000-8000-000000000000";
+  setDeviceTab("search");
+  refreshDeviceSearch();
+  await until(() => wizd.devState !== "searching");
+  const cand = (wizd.devResults || []).find((r) => r.id === "f0000013" || (r.vendor === "Axis" && r.model === "General Device"));
+  ok(!!cand, "в найденных есть Axis General Device");
+  ok(cand && deviceResultCard(cand).includes("dev-warn-ic"), "карточка найденного устройства: значок общего драйвера");
 });
