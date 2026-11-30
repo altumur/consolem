@@ -1859,16 +1859,59 @@ fieldset.rl-tags{border:0;padding:0;min-width:0;margin-top:6px}.rl-tags>legend{d
 .plan-bulk-bar .sub{margin:0;font-size:12px}.plan-bulk-all .plan-chk{margin:0}
 .plan-bulk-go .btn{white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
 .plan-bulk-go .btn[aria-expanded="true"]{background:var(--p);border-color:var(--bl)}
-.plan-bulk{flex:none;margin:8px 12px 4px;padding:10px 12px;border:1px solid var(--bl);border-radius:var(--one-radius-window);background:var(--p);display:flex;flex-direction:column;gap:8px}
-.plan-bulk{max-height:min(60vh,520px);overflow:auto}
+.plan-bulk{flex:0 1 auto;min-height:168px;margin:8px 12px 4px;border:1px solid var(--bl);border-radius:var(--one-radius-window);background:var(--p);display:flex;flex-direction:column;overflow:hidden}
+/* Тело панели прокручивается само; заголовок и «Применить» всегда видны */
+.plan-bulk-hd{flex:none;padding:10px 12px 8px}
+.plan-bulk-body{flex:1 1 auto;min-height:0;overflow:auto;scrollbar-gutter:stable;padding:0 12px 8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(400px,1fr));gap:12px 16px;align-content:start}
+.plan-bulk-body>.plan-bulk-note{grid-column:1/-1}
+/* Пока открыта групповая правка, место — ей: строкам плана 88 px, остальное, если есть */
+.wz-plan:has(.plan-bulk) .plan-rows{flex:1 0 88px;min-height:88px}
 .plan-bulk-hd{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+/* Форма «По адресу»: столбцов столько, сколько помещается (4 на широком окне, 2 на узком); место поля «Расписание» занято заранее */
+.dev-manual{container:devman/inline-size}
+.dev-grid.dev-grid-man{grid-template-columns:repeat(2,minmax(0,1fr))}
+@container devman (min-width:880px){.dev-grid.dev-grid-man{grid-template-columns:repeat(4,minmax(0,1fr))}.dev-grid-man .dev-range{grid-column:span 2}}
+.dev-grid-man .dev-span2{grid-column:span 2}
+.dev-grid-man .dev-c1{grid-column:1}
+.dev-slot.off{visibility:hidden}
+.dev-grid-man .dev-slot.off{min-height:72px}
+.dev-appear{animation:devAppear .2s ease-out}
+@keyframes devAppear{from{opacity:0}to{opacity:1}}
+/* «В сети»: фильтр — колонка слева от списка, список не уходит вниз */
+.dev-list-area{flex:1;min-height:0;display:flex;gap:12px}
+.dev-list-area>.dev-results-scroll{flex:1;min-width:0}
+.dev-filt-side{flex:none;width:288px;min-height:0;overflow:auto;scrollbar-gutter:stable;padding:8px 10px;border:1px solid var(--ln);border-radius:var(--one-radius-window);background:var(--p2);transition:width .26s cubic-bezier(.2,.7,.2,1),opacity .2s,padding .26s cubic-bezier(.2,.7,.2,1)}
+.dev-filt-side.dfs-in{animation:dfsIn .26s cubic-bezier(.2,.7,.2,1)}
+.dev-filt-side.dfs-out{width:0;opacity:0;padding-left:0;padding-right:0;border-width:0}
+@keyframes dfsIn{from{width:0;opacity:0;padding-left:0;padding-right:0}to{width:288px;opacity:1}}
+.dev-filt-side>.bk-sum{margin:0;min-width:266px}
+.dev-filt-side .bk-facet{padding-left:0}
+.dev-filt-side .bk-facet-l,.dev-filt-side .dev-scope .bk-facet-l{width:100%}
+.dev-filt-side .dev-ip-f{width:116px}
+/* Два режима окна мастера: на низком экране (ноутбук) отступы меньше, окно выше */
+@media(max-height:800px){
+  .mask.wz-mask.open:has(.device-wizard){padding-top:8px}
+  .dr.wz-win.device-wizard{max-height:calc(100vh - 16px)}
+  .dr.wz-win.device-wizard.wz-tall{height:calc(100vh - 16px)}
+  .dr.wz-win.device-wizard .dh{padding:8px 16px}
+  .dr.wz-win.device-wizard .wz-bar{padding:6px 16px 0}
+  .dr.wz-win.device-wizard .db{padding:8px 16px}
+  .dr.wz-win.device-wizard .df{padding:8px 16px}
+  .device-wizard .dev-wrap{gap:8px}
+  .device-wizard .plan-left{gap:6px}
+  .device-wizard .plan-left-ft{padding-top:6px}
+  .device-wizard .dev-manual{padding:8px 12px}
+  .device-wizard .dev-grid{gap:8px 12px}
+  .device-wizard .plan-bulk-body{gap:8px 16px}
+}
+@media(prefers-reduced-motion:reduce){.dev-appear,.dev-filt-side.dfs-in{animation:none}.dev-filt-side{transition:none}}
 .plan-bulk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 10px}
 .plan-bulk-grid .dev-field{margin-top:0}
 .plan-bulk-g{display:flex;flex-direction:column;gap:4px}
 .plan-bulk-gh{font-size:12px;font-weight:600;color:var(--tx)}
 .plan-bulk .dev-field .sub{margin:2px 0 0;font-size:11px}
 .plan-bulk-note{margin:0}
-.plan-bulk-ft{display:flex;justify-content:flex-end;gap:8px}
+.plan-bulk-ft{flex:none;display:flex;justify-content:flex-end;gap:8px;padding:8px 12px 10px;border-top:1px solid var(--ln)}
 .plan-row-hd{display:flex;align-items:flex-start;gap:6px;padding:6px 6px 6px 8px}
 .plan-row-hd>.plan-ic,.plan-row-hd>.dev-spin{margin-top:2px;flex:none}
 .plan-ic{display:inline-flex}
@@ -1895,7 +1938,9 @@ fieldset.rl-tags{border:0;padding:0;min-width:0;margin-top:6px}.rl-tags>legend{d
 .dev-result.planned{border-style:dashed}
 .plan-tag{color:var(--x-link);border:1px solid var(--one-selected-indicator);font-size:11px;padding:1px 6px}
 .dev-action-btns .plan-tag{white-space:nowrap}
-@media(max-width:1400px){.plan-left .dev-card{grid-template-columns:repeat(3,minmax(120px,1fr));width:100%}.plan-left [class*="dev-gc"]{grid-column:auto!important;grid-row:auto!important}}
+/* Раскладка карточки найденного — по ширине списка, а не экрана: колонка фильтра и узкое окно сужают список */
+.plan-left .dev-results{container:devres/inline-size}
+@container devres (max-width:900px){.plan-left .dev-card{grid-template-columns:repeat(3,minmax(120px,1fr));width:100%}.plan-left [class*="dev-gc"]{grid-column:auto!important;grid-row:auto!important}.plan-left .dev-slot.off{display:none}}
 @media(max-width:1100px){
   .dr.device-wizard .db{overflow:auto}
   .plan-split{flex:none;flex-direction:column;min-height:auto}
@@ -4503,7 +4548,8 @@ const BULK_NAME_TEMPLATES=[
   ["model-ip","{Модель} {IP-адрес}"]
 ];
 function isDefaultDeviceName(v){return!v||v==="Авто"||v==="По умолчанию"}
-function defaultDevViewMode(){return"standard"}
+// Низкий экран (ноутбук) — компактный вид списка найденных, высокий — стандартный; выбор человека важнее
+function defaultDevViewMode(){return innerHeight<=800?"compact":"standard"}
 let deviceSearchTimer=null,deviceSearchInterval=null;
 let app="hw",_lastApp=null,sel="d1",tab="gen",dirty=false,rule="overview",ruleTab="cfg",role="adm",sys="ntp",tview="cam";
 const APPS_LIST=[{id:"hw",label:"Оборудование",ic:"sec_hw"},{id:"rules",label:"Автоматизация",ic:"sec_rules"},
@@ -37752,9 +37798,18 @@ function pruneSelectionToVisible(){
 function setDeviceFilter(v){wizd.devFilter=v;typeLater("wdev",late=>wizFiltPaint("devFilter",late),!String(v||"").trim())}
 function toggleDeviceFiltPop(e){
   e.stopPropagation();
+  // Колонка фильтра выезжает и уезжает плавно; список рядом сужается вместе с ней
+  const side=document.getElementById("devFiltSide");
+  if(wizd.devFiltPop&&side&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
+    if(side.classList.contains("dfs-out"))return;
+    side.classList.add("dfs-out");
+    setTimeout(()=>{wizd.devFiltPop=false;renderDeviceWizard()},260);
+    return;
+  }
   wizd.devFiltPop=!wizd.devFiltPop;
-  if(wizd.devFiltPop){wizd.modePop=false;wizd.devFieldsPop=false;wizd.tplFilter=""}
+  if(wizd.devFiltPop){wizd.modePop=false;wizd.devFieldsPop=false;wizd.tplFilter="";wizd.appear="filt"}
   renderDeviceWizard();
+  if(wizd.appear==="filt")wizd.appear="";
 }
 function onDeviceFiltOutside(e){
   const filt=document.getElementById("devFiltWrap"),mode=document.getElementById("devModeWrap"),fields=document.getElementById("devFieldsWrap");
@@ -37988,7 +38043,7 @@ function updateFoundDevice(id,key,value){
   const r=wizd.devResults.find(x=>x.id===id);if(!r)return;
   r[key]=value;
   if(key==="arch"){if(!hasLinkedArchive(value))r.record="none";foundFieldsRepaint()}
-  if(key==="record")foundFieldsRepaint();
+  if(key==="record"){wizd.appear=value==="sched"?`sched:${id}`:"";foundFieldsRepaint();wizd.appear=""}
 }
 function foundVendorField(r){
   if(r.status==="bad")return `<select class="dev-inline-select" disabled ${onEv("click",onEv.stop)}><option>не определено</option></select>`;
@@ -40295,7 +40350,8 @@ function deviceResultCard(r){
     parts.push(`<div class="dev-field dev-gc4r2">${devCardFieldHtml(r,lock,"group")}</div>`);
     parts.push(`<div class="dev-field dev-gc5r1">${devCardFieldHtml(r,lock,"arch")}</div>`);
     parts.push(`<div class="dev-field dev-gc5r2">${devCardFieldHtml(r,lock,"record")}</div>`);
-    if(recShowsSched(r))parts.push(`<div class="dev-field dev-gc6r2"><label>${i18n("Расписание")}</label>${recSchedFieldHtml(r.recordScheduleId,["updateFoundDevice",`${r.id}`,"recordScheduleId"],{lock,stop:true})}</div>`);
+    // Место поля «Расписание» занято всегда: выбор «По расписанию» не меняет ширину столбцов, поле только проявляется
+    parts.push(recShowsSched(r)?`<div class="dev-field dev-gc6r2 dev-slot${wizd.appear===`sched:${r.id}`?" dev-appear":""}"><label>${i18n("Расписание")}</label>${recSchedFieldHtml(r.recordScheduleId,["updateFoundDevice",`${r.id}`,"recordScheduleId"],{lock,stop:true,hint:false})}</div>`:`<div class="dev-field dev-gc6r2 dev-slot off" aria-hidden="true"></div>`);
     if(mode==="extended"){
       parts.push(`<div class="dev-field dev-gc2r3">${devCardFieldHtml(r,lock,"id")}</div>`);
       if(geoKindOk(r.type)){
@@ -40305,7 +40361,7 @@ function deviceResultCard(r){
       }
     }
   }
-  const rowCls=(rows===1?"dev-card-1row":rows===2?"dev-card-2row":"dev-card-3row")+(mode!=="compact"&&recShowsSched(r)?" dev-card-sched":"");
+  const rowCls=(rows===1?"dev-card-1row":rows===2?"dev-card-2row":"dev-card-3row")+(mode!=="compact"?" dev-card-sched":"");
   const conflictHtml=conflict?`<div class="dev-conflict" style="grid-column:1/-1;grid-row:${rows+1}">Другое устройство уже использует этот IP-адрес и порт, но у него другой MAC-адрес.</div>`:"";
   return `<div class="dev-card-wrap"><div class="dev-card ${rowCls}">${parts.join("")}${conflictHtml}</div></div>`;
 }
@@ -40391,11 +40447,10 @@ function deviceSearchHtml(){
       ${deviceFilterFieldHtml(selectedCount)}
       <div class="dev-toolbar-actions">${deviceSearchRefreshBtn(searching)}${deviceHeadActionsHtml(selectedCount,!!(rows.length||foundTotal))}</div>
     </div>
-    ${wizd.devFiltPop?devFilterBlockHtml():""}
     ${statusHtml}
   </div>
   </div>
-  <div class="dev-results-scroll"><div class="dev-results">${resultsHtml}</div></div>`;
+  <div class="dev-list-area">${wizd.devFiltPop?`<aside class="dev-filt-side${wizd.appear==="filt"?" dfs-in":""}" id="devFiltSide" aria-label="${escHtml(i18n("Фильтр списка"))}">${devFilterBlockHtml()}</aside>`:""}<div class="dev-results-scroll"><div class="dev-results">${resultsHtml}</div></div></div>`;
 }
 function manualModels(vendor){return Object.hasOwn(DEVICE_MODELS,vendor||"")?DEVICE_MODELS[vendor]:[]}
 // Камеру с производителем RTSP подключают по адресу потока: вместо IP и порта — одно поле RTSP
@@ -40588,6 +40643,7 @@ function updateManual(key,value){
   if(key==="model"&&manualIsRtsp(wizd.manual)){const n=rtspModelChannels(value);if(n&&n!==rtspChannelsOf(wizd.manual)){changeManualChannels(n);return}}
   if((key==="ip"||key==="port")&&manualIsGbt(wizd.manual))gbtNotePaint();
   if(key==="arch"&&!hasLinkedArchive(value))wizd.manual.record="none";
+  if(key==="record")wizd.appear=value==="sched"?"sched":"";
   if(key==="arch"||key==="record")renderDeviceWizard();
   else if(key==="ip"||key==="ipTo"||key==="port"||GEO_KEYS.includes(key)){
     if(!manualFieldErrors(wizd.manual)[key])wizd.manualShow?.delete(key);   // верное значение сразу снимает ошибку
@@ -40811,17 +40867,18 @@ function deviceManualHtml(){
   const idLocked=!!wizd.manualAddedId;
   const idVal=idLocked?deviceIdentifierValue(cam(wizd.manualAddedId))||"—":m.identifier;
   const range=manualIsRange(m),acfa=handOf(m,"acfa"),fe=manualShownErrors(m),bad=k=>fe[k]?` class="dev-bad" aria-invalid="true"`:"";
+  const appear=wizd.appear;wizd.appear="";
   return `${deviceArchiveWarning()}<div class="dev-manual">
-    <div class="dev-grid">
+    <div class="dev-grid dev-grid-man">
       ${manualIpModeHtml(m)}
-      <div class="full"><label>Тип устройства</label><select ${onEv("change",["changeManualType",onEv.value])}>
+      <div class="dev-man-type"><label>Тип устройства</label><select ${onEv("change",["changeManualType",onEv.value])}>
         <option value="camera" ${m.type==="camera"?"selected":""}>IP-устройство</option>
         ${canAdd("storage")?`<option value="storage" ${handOf(m,"storage")?"selected":""}>IP-устройство с хранилищем</option>`:""}
         ${canAdd("eventsrc")?`<option value="eventsrc" ${handOf(m,"eventsrc")?"selected":""}>Источник событий</option>`:""}
         ${canAdd("acfa")?`<option value="acfa" ${handOf(m,"acfa")?"selected":""}>Устройство ACFA</option>`:""}
       </select></div>
       <div><label>Производитель</label>${comboVendorHtml(m.vendor,["changeManualVendor"],{inline:false})}</div>
-      <div><label>Модель</label><div class="inline-field">${comboModelHtml(m.vendor,m.model,["updateManual","model"],{inline:false,ph:rtsp?i18n("Необязательно"):""})}${rtsp||gbt||handOf(m,"acfa")?"":`<button type="button" class="btn s" data-tip="Определить модель по данным подключения" ${onEv("click",["detectManualModel"])}>${ic("search")} Определить</button>`}</div></div>
+      <div class="dev-span2"><label>Модель</label><div class="inline-field">${comboModelHtml(m.vendor,m.model,["updateManual","model"],{inline:false,ph:rtsp?i18n("Необязательно"):""})}${rtsp||gbt||handOf(m,"acfa")?"":`<button type="button" class="btn s" data-tip="Определить модель по данным подключения" ${onEv("click",["detectManualModel"])}>${ic("search")} Определить</button>`}</div></div>
       ${rtsp?`<div><label>${i18n("Каналы")}</label><input type="number" min="1" max="${RTSP_CH_MAX}" value="${chN}" data-tip="${i18n("Ввести число каналов регистратора. Один канал — одна камера.")}" ${onEv("change",["changeManualChannels",onEv.value])}></div>
       <div class="full"><label>${chN>1?i18n("Шаблон адреса RTSP"):"RTSP"}</label><input id="devManIp" value="${escHtml(m.rtsp||"")}" placeholder="${chN>1?"rtsp://адрес:554/ch{канал}":"rtsp://адрес:554/поток"}" ${onEv("input",["updateManual","rtsp",onEv.value])}>${chN>1?`<p class="rtsp-ch-hint">${i18n("Вместо {канал} консоль подставит номер канала: 1, 2, 3…")}</p>`:cvSrvOk("rtspUrl")?`<p class="rtsp-ch-hint" id="devRtspUrls" aria-live="polite">${rtspUrlsHintHtml(m.rtsp)}</p>`:""}</div>
       ${chN>1?rtspChannelsHtml(m,chN):""}`
@@ -40846,11 +40903,11 @@ function deviceManualHtml(){
       <div><label>Короткое имя</label><input value="${escHtml(m.short)}" placeholder="Авто" ${onEv("input",["updateManual","short",onEv.value])}></div>
       ${handOf(m,"eventsrc")?`<div><label>Название</label><input disabled placeholder="${escHtml(i18n("Авто"))}" data-tip="${escHtml(i18n(EVENTSRC_NAME_HINT))}" aria-describedby="devManNameNote"><p class="dev-id-note" id="devManNameNote">${i18n(EVENTSRC_NAME_HINT)}</p></div>`
       :`<div><label>Название</label><input value="${escHtml(m.name)}" placeholder="По умолчанию" ${onEv("input",["updateManual","name",onEv.value])}></div>`}
-      ${camera?`<div><label>Архив</label>${comboArchHtml(m.arch,["updateManual","arch"],{inline:false})}</div>
+      ${camera?`<div><label>Папка</label>${comboGroupHtml(m.group,["updateManual","group"],{inline:false})}</div>
+      <div class="dev-c1"><label>Архив</label>${comboArchHtml(m.arch,["updateManual","arch"],{inline:false})}</div>
       <div>${hasLinkedArchive(m.arch)?`<label>Запись</label><select class="dev-inline-select" ${onEv("change",["updateManual","record",onEv.value])}><option value="none" ${(!m.record||m.record==="none")?"selected":""}>Нет</option><option value="always" ${m.record==="always"?"selected":""}>Всегда</option><option value="motion" ${m.record==="motion"?"selected":""}>По движению</option><option value="sched" ${m.record==="sched"?"selected":""}>По расписанию</option></select>`:devDisabledFieldHtml("Запись")}</div>
-      ${recShowsSched(m)?`<div><label>${i18n("Расписание")}</label>${recSchedFieldHtml(m.recordScheduleId,["updateManual","recordScheduleId"])}</div>`:""}
-      <div><label>Папка</label>${comboGroupHtml(m.group,["updateManual","group"],{inline:false})}</div>
-      ${[["lat","devManLat"],["lon","devManLon"],["azimuth","devManAz"]].map(([k,id])=>`<div><label>${i18n(GEO_LABEL[k])}</label><input id="${id}"${bad(k)} aria-describedby="${id}Err" value="${escHtml(m[k])}" placeholder="${escHtml(i18n("Не задано"))}" inputmode="decimal" autocomplete="off" data-tip="${escHtml(i18n("Ввести градусы. Дробную часть можно отделить точкой или запятой."))}" ${onEv("input",["updateManual",k,onEv.value])} ${onEv("blur",["manualFieldBlur",k,onEv.el])}>${manualErrHtml(id,fe[k])}</div>`).join("")}
+      ${recShowsSched(m)?`<div class="dev-slot${appear==="sched"?" dev-appear":""}"><label>${i18n("Расписание")}</label>${recSchedFieldHtml(m.recordScheduleId,["updateManual","recordScheduleId"])}</div>`:`<div class="dev-slot off" aria-hidden="true"></div>`}
+      ${[["lat","devManLat"],["lon","devManLon"],["azimuth","devManAz"]].map(([k,id])=>`<div${k==="lat"?` class="dev-c1"`:""}><label>${i18n(GEO_LABEL[k])}</label><input id="${id}"${bad(k)} aria-describedby="${id}Err" value="${escHtml(m[k])}" placeholder="${escHtml(i18n("Не задано"))}" inputmode="decimal" autocomplete="off" data-tip="${escHtml(i18n("Ввести градусы. Дробную часть можно отделить точкой или запятой."))}" ${onEv("input",["updateManual",k,onEv.value])} ${onEv("blur",["manualFieldBlur",k,onEv.el])}>${manualErrHtml(id,fe[k])}</div>`).join("")}
       ${m.record==="motion"?`<p class="motion-note">${i18n(camRecRuleOk()?"Консоль создаст детектор движения на сервере и правило записи. Камера будет писать, пока детектор видит движение, и ещё 10 секунд после. Предзапись — 3 секунды. Встроенный детектор можно выбрать в карточке камеры, когда устройство ответит.":"Консоль создаст детектор движения на сервере. Создать правило записи в «Автоматизации», иначе запись не начнётся.")}</p>`:""}`:""}
     </div>
   </div>${wizd.manualAddedId?`<div class="nt ok">Устройство добавлено в конфигурацию</div>`:""}`;
@@ -42250,6 +42307,7 @@ function planBulkHtml(){
   const ipF=f("Первый IP-адрес",`<input class="dev-inline-input${ipErr?" dev-id-bad":""}" data-pf="pb-ip" data-pbv="ip" value="${escHtml(b.ip)}" placeholder="${escHtml(i18n("Не менять"))}" aria-invalid="${ipErr?"true":"false"}" spellcheck="false" autocomplete="off" ${onEv("input",["planBulkSet","ip",onEv.value])} ${onEv("blur",["planBulkBlur",onEv.el])}><p class="dev-err" aria-live="polite">${escHtml(ipErr)}</p><p class="sub">${i18n("Консоль даст строкам «По адресу» адреса по порядку. Адрес найденного устройства консоль не меняет.")}</p>`);
   return`<div class="plan-bulk" id="planBulk" role="group" aria-label="${escHtml(i18n("Задать для отмеченных"))}">
     <div class="plan-bulk-hd"><b>${i18n("Задать для отмеченных")}: ${n}</b><span class="sub">${i18n("Пустое поле не меняет значение в строках.")}</span></div>
+    <div class="plan-bulk-body">
     ${grp("Подключение",`${inp("user","Имя пользователя")}
       ${f("Пароль",devPassFieldHtml(b.pass,false,["planBulkSet","pass",onEv.value],i18n("Пароль"),"pb-pass"))}
       ${f("Производитель",comboVendorHtml(b.vendor,["planBulkSet","vendor"],{head:keep,pf:"pb-vendor",ph:i18n("Не менять")}))}
@@ -42262,6 +42320,7 @@ function planBulkHtml(){
       ${f("Папка",comboFolderHtml(b.group,["planBulkSet","group"],{head:[...keep,["__none__",i18n("По умолчанию")]],ctx:{did:fDid},pf:"pb-group",ph:i18n("Не менять")}))}`):""}
     ${geos?grp("Геопозиция",GEO_KEYS.map(k=>f(GEO_LABEL[k],geoInputHtml(k,b[k],["planBulkSet",k],{pf:`pb-${k}`,ph:"Не менять"}))).join("")):""}
     ${camOnly}
+    </div>
     <div class="plan-bulk-ft"><button type="button" class="btn s" ${onEv("click",["planBulkClose"])}>${i18n("Отмена")}</button><button type="button" class="btn s pri" id="planBulkApply" ${planBulkAny()&&!planBulkInvalid()?"":"disabled"} ${onEv("click",["planBulkApply"])}>${i18n("Задать")} ${n} ${planPlural(n,"строке|строкам|строкам")}</button></div>
   </div>`;
 }
