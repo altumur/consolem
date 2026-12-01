@@ -1,12 +1,10 @@
-/* Вкладка «Видео» камеры и титры POS — прототип 120 (пробелы E1, A13, F51, F54, F64; профили vms.camera/1 1.11,
+/* Вкладка «Видео» камеры и титры POS (из прототипа 120; пробелы E1, A13, F51, F54, F64; профили vms.camera/1 1.11,
    vms.stream/1 1.4, vms.pos/1 1.5, vms.server/1 1.6): стоп-кадр и живое видео у маски приватности, круг объектива
    «рыбьего глаза», номер потока камеры (обмен номерами), начертание и высота титров POS, новые поля надписей на кадре.
    Пределы и умолчания — из схемы вида (nodeProps), список шрифтов — из fonts сервера камеры.
-   Файл назван не ui-*.js: на index.html до переноса прототипа 120 тест — сбой (absent), а check_ui без аргументов берёт
-   все tests/ui-*.js. При переносе (скилл proto-promote) — переименовать в tests/ui-video-kamery.js.
-   Запуск: python3 tools/check_ui.py --page index_120_video-kamery.html tests/proto-120-video-kamery.js */
+   index.html — из прототипа 120. Запуск: python3 tools/check_ui.py tests/ui-video-kamery.js */
 UiCheck(async ({ ok, until, absent }) => {
-  if (typeof fcSecHtml !== "function") return absent("прототипа 120 (круг объектива)");
+  if (typeof fcSecHtml !== "function") return absent("круга объектива (fcSecHtml, из прототипа 120)");
   const CAM = "30000013-0000-4000-8000-000000000000"; // «1. Главный вход», два потока
   const OFF = "30000038-0000-4000-8000-000000000000"; // «Парковка», без связи
   const PAN = "30000333-0000-4000-8000-000000000000"; // «Панорама — холл»

@@ -26,8 +26,8 @@ UiCheck(async ({ ok, until, absent }) => {
   const planT = () => row()?.toT || "";
   // Умолчания и пределы — из схемы вида камеры: тест не держит числа профиля
   const DEF = (p) => nodeProps(find(CAM).n).overlayTexts.items.properties[p]?.default;
-  // Цвет новой надписи: страница с otDef берёт умолчание схемы (vms.camera/1 1.11 — чёрный), index.html до переноса прототипа 120 — белый
-  const COLOR0 = typeof otDef === "function" ? DEF("color") : "#ffffff";
+  // Цвет надписи без поля color — умолчание схемы вида (#ffffff); новая надпись — чёрная (OT_NEW_COLOR, проверка в ui-video-kamery.js)
+  const COLOR0 = DEF("color");
   const FONT = (x) => x.fontName || x.font;
 
   goApp("hw");
