@@ -5763,10 +5763,13 @@ function sfSubForm(p){return sfType(p)==="object"&&!p["x-ui-widget"]&&!!p.proper
 // Поле объекта по пути «ptz.idleSec»: схема и значение (нет значения — умолчание схемы)
 function sfSub(schema,f){return f.split(".").reduce((p,k)=>p?.properties?.[k],{properties:schema?.properties})}
 function sfSubGet(vals,f,p){const [k,...r]=f.split(".");let v=vals[k];r.forEach(x=>{v=v?.[x]});return v===undefined&&p?p.default:v}
-function sfSubSet(vals,f,v){
-  const [k,x]=f.split("."),cur=cardClone({v:vals[k]||{}}).v;
-  if(v===undefined)delete cur[x];else cur[x]=v;
-  vals[k]=cur;
+// Запись поля объекта в черновик: очищенное поле, у которого есть значение сервера, уходит как null (Merge Patch), как у
+// поля верхнего уровня; поля только для чтения в правку не идут; пустой объект без значения сервера из черновика уходит
+function sfSubSet(tg,f,v,owner){
+  const [k,x]=f.split("."),vals=tg.vals,cur=cardClone({v:vals[k]||{}}).v,props=sfSub(tg.schema,k)?.properties||{},srv=unitProps.get(owner)?.[k];
+  Object.keys(cur).forEach(y=>{if(props[y]?.readOnly)delete cur[y]});
+  if(v===undefined){if(srv?.[x]!==undefined)cur[x]=null;else delete cur[x]}else cur[x]=v;
+  if(!Object.keys(cur).length&&srv===undefined)delete vals[k];else vals[k]=cur;
 }
 // Значение поля словами: для плана «было → станет» и полей только для чтения
 function sfText(p,v,isSet){
@@ -5782,13 +5785,19 @@ function sfText(p,v,isSet){
   return String(v)+(p["x-ui-unit"]?" "+i18n(p["x-ui-unit"]):"");
 }
 // Указатель ошибки → поле формы: /properties/port → port, /params/count → count, /name → name
-function sfPointer(field){
-  const m=String(field||"").match(/^\/(?:properties|params)\/([^/]+)/);
-  if(m)return m[1].replace(/~1/g,"/").replace(/~0/g,"~");
+// schema — схема объекта: указатель в поле объекта, которое форма показывает полями (sfSubForm), даёт путь «ptz.idleSec»
+function sfPointer(field,schema){
+  const m=String(field||"").match(/^\/(?:properties|params)\/([^/]+(?:\/[^/]+)*)/);
+  if(m){
+    const seg=m[1].split("/").map(x=>x.replace(/~1/g,"/").replace(/~0/g,"~")),out=[seg[0]];
+    let p=schema?.properties?.[seg[0]];
+    for(let i=1;i<seg.length&&p&&sfSubForm(p)&&p.properties[seg[i]];i++){out.push(seg[i]);p=p.properties[seg[i]]}
+    return out.join(".");
+  }
   return String(field||"").replace(/^\//,"").split("/")[0];
 }
 function sfErrText(schema,e){
-  const f=sfPointer(e.field),p=schema?.properties?.[f],lb=f==="name"?i18n("Имя"):propLabel(p,f),x=e.params||{};
+  const f=sfPointer(e.field,schema),p=sfSub(schema,f),lb=f==="name"?i18n("Имя"):propLabel(p,f),x=e.params||{};
   const why={maximum:`${i18n("не больше")} ${x.limit}`,exclusiveMaximum:`${i18n("меньше")} ${x.limit}`,minimum:`${i18n("не меньше")} ${x.limit}`,
     exclusiveMinimum:`${i18n("больше")} ${x.limit}`,maxLength:`${i18n("не длиннее")} ${x.limit} ${i18n("симв.")}`,minLength:`${i18n("не короче")} ${x.limit} ${i18n("симв.")}`,
     maxItems:`${i18n("не больше")} ${x.limit} ${i18n("шт.")}`,minItems:`${i18n("не меньше")} ${x.limit} ${i18n("шт.")}`,pattern:i18n("не по образцу"),
@@ -5884,7 +5893,7 @@ function sfTarget(scope,owner){
 }
 function sfChanged(scope,owner,f){
   if(scope==="card"||scope==="xcard"){
-    const e=schemaErrs.get(owner);if(e)delete e[f];
+    const e=schemaErrs.get(owner);if(e){delete e[f];delete e[f.split(".")[0]]}
     setD(true);cancelAnimationFrame(cardFootRaf);cardFootRefresh();
   }else if(scope==="drv")drvChanged(owner,f);
   else if(scope==="wiz")delete swd.errs[f];
@@ -5898,7 +5907,7 @@ function sfInput(scope,owner,f,el){
   try{v=sfParse(p,el)}catch(e){el.classList.add("bad","sf-bad");el.dataset.tip=i18n("Не разобрать: нужен JSON");return}
   el.classList.remove("bad","sf-bad");el.removeAttribute("data-tip");
   if(scope==="rule"){ruleParamSet(owner,f,v);return}
-  if(f.includes("."))sfSubSet(tg.vals,f,v);
+  if(f.includes("."))sfSubSet(tg,f,v,owner);
   else if(v===undefined)delete tg.vals[f];else tg.vals[f]=v;
   sfChanged(scope,owner,f);
 }
@@ -5906,7 +5915,7 @@ function sfToggle(scope,owner,f){
   const tg=sfTarget(scope,owner);if(!tg)return;
   if(scope==="rule"){ruleParamSet(owner,f,!tg.vals[f]);return}
   const on=f.includes(".")?!sfSubGet(tg.vals,f,sfSub(tg.schema,f)):!tg.vals[f];
-  if(f.includes("."))sfSubSet(tg.vals,f,on);else tg.vals[f]=on;
+  if(f.includes("."))sfSubSet(tg,f,on,owner);else tg.vals[f]=on;
   document.querySelectorAll(`[data-${SF_ATTR[scope]}="${CSS.escape(f)}"]`).forEach(el=>{el.classList.toggle("on",on);el.setAttribute("aria-checked",on?"true":"false")});
   sfChanged(scope,owner,f);
 }
@@ -5992,6 +6001,7 @@ function schemaDiff(live,snap,owner,out){
 }
 // Проверка правки сервером до плана: ошибки — на поля формы, план не открывается
 async function schemaValidate(n,d){
+  ttErrs.delete(n.id);
   const patch={};
   // Шаги моста — правка других объектов: в проверку своего объекта не идут
   (cardApiItems(n,d.filter(r=>!r.bridge))||[]).forEach(x=>{
@@ -6009,8 +6019,7 @@ async function schemaValidate(n,d){
   if(!errs.length){schemaErrs.delete(n.id);schemaErrRaw.delete(n.id);if(suiFrame?.uid===n.id)suiFrame.errs=null;return true}
   schemaErrRaw.set(n.id,errs);
   const map={},schema=schemaOf(n);
-  ttErrs.delete(n.id);
-  errs.forEach(e=>{const f=sfPointer(e.field),tt=f==="tagTrack"?ttErrText(n,e):null;if(!(f in map))map[f]=handOf(n,"kbd")&&f==="bindings"?kbErrText(n,e):tt||sfErrText(schema,e)});
+  errs.forEach(e=>{const f=sfPointer(e.field,schema),tt=/^\/properties\/tagTrack\//.test(e.field||"")?ttErrText(n,e):null;if(!(f in map))map[f]=handOf(n,"kbd")&&f==="bindings"?kbErrText(n,e):tt||sfErrText(schema,e)});
   if(ttErrs.has(n.id)&&cvCalib?.id!==n.id&&document.querySelector("#main [data-tt-body]"))ttRepaint(n);
   schemaErrs.set(n.id,map);
   // Problem для страницы — как у сервера (errsProblem): первая ошибка — в code, field и params, все — в errors
@@ -6461,7 +6470,7 @@ function baseFormHtml(n,tabId){
   let lead=nameH;
   if(!groups.size)groups.set(i18n(SF_GROUP),[]);
   groups.forEach((fs,g)=>{
-    const body=fs.map(([f,p])=>sfSubForm(p)?sfEntries(p).map(([k,sp])=>sfFieldHtml("xcard",n.id,`${f}.${k}`,sp,sfSubGet(vals,`${f}.${k}`,sp),{ro:!!n.derived||sfReadOnly(sp)||!!own,err:err[f],schema:p,desc:true})).join(""):sfFieldHtml("xcard",n.id,f,p,vals[f],{ro:!!n.derived||sfReadOnly(p)||!!own||sheet&&DET_SHEET_RO.has(f),kindNote:sheet&&DET_SHEET_RO.has(f),err:err[f],req:req.has(f),schema,only:extra.has(f),newer:newer[f],desc:sheet,manual:sheet&&!!p["x-ui-manual"]&&sfEmpty(vals[f])})).join("");
+    const body=fs.map(([f,p])=>sfSubForm(p)?sfEntries(p).map(([k,sp])=>sfFieldHtml("xcard",n.id,`${f}.${k}`,sp,sfSubGet(vals,`${f}.${k}`,sp),{ro:!!n.derived||!!own||!!p.readOnly||!!p["x-future"]||sheet&&DET_SHEET_RO.has(f)||sfReadOnly(sp),err:err[`${f}.${k}`],schema:p,desc:sheet})).join(""):sfFieldHtml("xcard",n.id,f,p,vals[f],{ro:!!n.derived||sfReadOnly(p)||!!own||sheet&&DET_SHEET_RO.has(f),kindNote:sheet&&DET_SHEET_RO.has(f),err:err[f],req:req.has(f),schema,only:extra.has(f),newer:newer[f],desc:sheet,manual:sheet&&!!p["x-ui-manual"]&&sfEmpty(vals[f])})).join("");
     out+=`<div class="card" data-schema-card><div class="ch">${escHtml(g)}</div><div class="cb"><div class="g">${lead}${body||(lead?"":`<span class="sub">${i18n("Полей нет")}</span>`)}</div></div></div>`;
     lead="";
   });
@@ -8905,7 +8914,7 @@ async function appLoad(){
   appEnsureShown();
 }
 // Журнал и лицензии при старте не нужны: читаются при заходе в раздел
-let logLoaded=null,licLoaded=null;
+let logLoaded=null,licLoaded=null,licReady=false;
 function journalLoad(){
   if(logLoaded)return logLoaded;
   return logLoaded=Promise.resolve(can("listJournal")?API.get("/journal"):{items:[]}).then(jr=>{
@@ -8914,7 +8923,7 @@ function journalLoad(){
 }
 function licLoad(){
   if(licLoaded)return licLoaded;
-  return licLoaded=Promise.resolve(can("listLicenses")?API.get("/licenses"):{items:[]}).then(l=>{licenses=l.items},()=>{licLoaded=null});
+  return licLoaded=Promise.resolve(can("listLicenses")?API.get("/licenses"):{items:[]}).then(l=>{licenses=l.items;licReady=true},()=>{licLoaded=null});
 }
 // ── Разделы приложения от системы ──────────────────────────────────────────
 // Разделы рельса объявляет система: GET /reference → capabilities.sections (AppSection {id, label?, icon?}, контракт 0.27.0),
@@ -17938,6 +17947,7 @@ function camPlanRestore(id){
   drvSnap.delete(id);
   if(n&&b?.cv){const cur=cvCfgOf(n).streams;Object.keys(b.cv).forEach(sid=>{cur[sid]=b.cv[sid]})}
   if(cvCalib?.id===id)cvCalib=null;
+  ttErrs.delete(id);
   camPlanBase.delete(id);cvSnap.delete(id);csPlaceSnap.delete(id);webPlanForget(id);
   csBlkSnap.forEach((v,k)=>{if(k.startsWith(id+":"))csBlkSnap.delete(k)});
   [...csEdit].forEach(k=>{if(k.startsWith(id+":"))csEdit.delete(k)});
@@ -18126,12 +18136,19 @@ function drvSecsHtml(n,tabId){
 }
 // «Омыватель и дворник» (параметры washWiper101…104, пробел A11): под полями — подсказка блока, предупреждение, когда
 // камера не получит команды, и пресеты 101–104, которых ещё нет
+// Переключатель «Отправлять настройки устройству» стоит над блоками вкладки, где есть настройки самой камеры; нет его здесь —
+// открывается вкладка «Общие»
+function washToSend(id){
+  const sw=document.querySelector("#main .cs-send .sw");
+  if(sw){sw.scrollIntoView({block:"center",behavior:"smooth"});sw.focus({preventScroll:true});return}
+  goTab("gen")
+}
 function washAfterHtml(n,fs){
   const have=new Set(presetRows(n).map(p=>p.n)),cmds=fs.map(([f])=>[Number(f.replace(/\D/g,"")),drvVal(n,f,{})]).filter(([,c])=>c);
   const miss=cmds.filter(([no])=>!have.has(no));
   return`<p class="sub">${i18n("Камера выполняет команду HTTP-CGI, когда переходит в пресет с этим номером.")}</p>`
-    +(drvSend(n)?"":`<p class="nt">${lu("triangle-alert",14)}<span>${i18n("Включите «Отправлять настройки устройству» на вкладке «Общие». Иначе камера не получит команды.")} <button type="button" class="lk" ${onEv("click",["goTab","gen"])}>${i18n("Открыть вкладку «Общие»")}</button></span></p>`)
-    +miss.map(([no])=>`<p class="nt">${lu("triangle-alert",14)}<span>${i18n("Пресета {n} нет. Сохраните пресет {n}, иначе команда не выполнится.").replace(/\{n\}/g,no)}</span></p>`).join("");
+    +(drvSend(n)?"":`<p class="nt">${lu("triangle-alert",14)}<span>${i18n("Включить «Отправлять настройки устройству» на вкладке «Общие». Иначе камера не получит команды.")} <button type="button" class="lk" ${onEv("click",["washToSend",`${n.id}`])}>${i18n("Перейти к переключателю")}</button></span></p>`)
+    +miss.map(([no])=>`<p class="nt">${lu("triangle-alert",14)}<span>${i18n("Пресета {n} нет. Сохранить пресет {n}, иначе команда не выполнится.").replace(/\{n\}/g,no)}</span></p>`).join("");
 }
 // Группу «Встроенное хранилище» рисует карточка встроенного хранилища (edgeStorageCardHtml), если она есть на вкладке
 function drvEdgeMerged(n){return handCam(n)&&edgeOn()&&!!recEdge(n)}
@@ -24645,26 +24662,25 @@ function ptzSet(id,k,v){const n=find(id)?.n;if(!n)return;ptzPut(n,k,v);setD(true
 // Пустое поле адреса — без правки: 0 тоже адрес
 function ptzSetV(id,k,v){if(k==="addr"){const a=parseInt(v,10);if(!Number.isFinite(a)){gear();return}v=Math.max(0,Math.min(255,a))}ptzSet(id,k,v)}
 // «Проверить поворот» (пробел A12): команда камеры ptz.test. Кнопка — в заголовке блока; недоступна с причиной, пока есть
-// черновик карточки, PTZ выключен или камера без связи. На стенде камеры нет: после ответа сервера кадр ведёт симуляция
+// черновик карточки или камера без связи. На стенде камеры нет: после ответа сервера кадр ведёт симуляция
 const ptzTesting=new Set();
 function ptzTestWhy(n){
   if(ptzTesting.has(n.id))return"";
-  if(cardDraft?.id===n.id&&cardDiff().length)return i18n("Сначала примените изменения.");
-  if(!ptzDevOf(n).on)return i18n("Поворот выключен.");
+  if(cardDraft?.id===n.id&&cardDiff().length)return i18n("Сначала применить изменения.");
   if(n.online===false)return i18n("Камера без связи");
   return"";
 }
 function ptzTestBtn(n){
-  if(!n.ptz||!(KINDS.get(nodeKind(n))?.actions||[]).some(a=>a.id==="ptz.test"))return"";
+  if(!n.ptz||!camCmdOn(n,"ptz.test"))return"";
   const busy=ptzTesting.has(n.id),why=ptzTestWhy(n);
-  return`<button type="button" class="btn s" ${busy?`data-loading aria-busy="true" aria-disabled="true"`:why?"disabled":""} data-tip="${escHtml(busy?i18n("Камера поворачивается…"):why||i18n("Камера повернётся на один шаг и вернётся. Так вы проверите управление."))}" ${onEv("click",["ptzTest",`${n.id}`])}>${i18n(busy?"Камера поворачивается…":"Проверить поворот")}</button>`;
+  return`<button type="button" class="btn s" ${busy?`data-loading aria-busy="true" aria-disabled="true"`:why?"disabled":""} data-tip="${escHtml(busy?i18n("Камера поворачивается…"):why||i18n("Камера повернётся на один шаг и вернётся. Так консоль проверит управление."))}" ${onEv("click",["ptzTest",`${n.id}`])}>${i18n(busy?"Камера поворачивается…":"Проверить поворот")}</button>`;
 }
 async function ptzTest(id){
   const n=find(id)?.n;if(!n||ptzTesting.has(id)||ptzTestWhy(n))return;
   ptzTesting.add(id);gear();
   try{await unitAction(id,"ptz.test");cvSimTest(id);toast(i18n("Камера повернулась и вернулась."))}
   catch(e){toast(i18n("Камера не повернулась: {why}.").replace("{why}",String(problemText(e,n)).replace(/\.$/,"")))}
-  finally{ptzTesting.delete(id);if(find(id)?.n===n)gear()}
+  finally{ptzTesting.delete(id);if(sel===id)gear()}
 }
 // Симуляция проверки: кадр стенда идёт на шаг и назад, как при движении джойстиком (cvMove без аренды)
 let cvTestT=null;
@@ -25403,7 +25419,9 @@ const TT_MODES=[
   ["userPriority","Приоритет оператора","Камера следит за всеми объектами по очереди. Если оператор выбрал трек, камера следит только за ним. Рекомендуем этот порядок"],
   ["ptzPriority","Ручное управление PTZ","Камера следит за объектами сама. Если оператор взял управление, камера ждёт, потом снова следит"]
 ];
-const TT_MIN=6,TT_REC=10;
+// Число точек калибровки — из схемы (tagTrack.overviews[].points: minItems, maxItems); пока схемы нет — 6 и 10
+let TT_MIN=6,TT_REC=10;
+function ttLimSync(n){const p=nodeProps(n).tagTrack?.properties?.overviews?.items?.properties?.points;if(p){TT_MIN=p.minItems??TT_MIN;TT_REC=p.maxItems??TT_REC}}
 const ttState=new Map();   // uid камеры → {key: JSON значения, st: рабочий вид}
 let cvCalib=null;
 // Вид обзорной камеры на стенде: куда смотрит и какой угол охватывает (широкий, как у обзорной камеры). Учебные камеры
@@ -25425,10 +25443,10 @@ function ttPtFromWire(w){return{x:w.x,y:w.y,p:(w.pan*180+360)%360,t:w.tilt*TT_TI
 // Рабочий вид: tested — «калибровку проверили» (checkedAt), at — когда
 function ttFromWire(w){
   const t=w||{};
-  return{mode:t.mode||"off",freq:t.objectTimeSec??3,ovs:(t.overviews||[]).map(o=>({cam:o.uid,tested:!!o.checkedAt,at:o.checkedAt||null,pts:(o.points||[]).map(ttPtFromWire)}))};
+  return{mode:t.mode||"off",freq:t.objectTimeSec??null,ovs:(t.overviews||[]).map(o=>({cam:o.uid,tested:!!o.checkedAt,at:o.checkedAt||null,pts:(o.points||[]).map(ttPtFromWire)}))};
 }
 function ttToWire(st){
-  return{mode:st.mode,objectTimeSec:st.freq,overviews:st.ovs.map(o=>({uid:o.cam,points:o.pts.map(ttPtToWire),...(o.tested?{checkedAt:o.at||(o.at=new Date().toISOString())}:{})}))};
+  return{mode:st.mode,...(st.freq!=null?{objectTimeSec:st.freq}:{}),overviews:st.ovs.map(o=>({uid:o.cam,points:o.pts.map(ttPtToWire),...(o.tested?{checkedAt:o.at||(o.at=new Date().toISOString())}:{})}))};
 }
 // Значение камеры сейчас: черновик карточки, а без него — значение сервера
 function ttWireNow(n){
@@ -25436,6 +25454,7 @@ function ttWireNow(n){
   return x&&Object.prototype.hasOwnProperty.call(x,"tagTrack")?x.tagTrack:unitProps.get(n.id)?.tagTrack;
 }
 function ttOf(n){
+  ttLimSync(n);
   const w=ttWireNow(n),key=JSON.stringify(w??null),c=ttState.get(n.id);
   if(c&&c.key===key)return c.st;
   const st=ttFromWire(w);ttState.set(n.id,{key,st});return st;
@@ -25457,9 +25476,10 @@ function ttErrLines(n,cam){return(ttErrs.get(n.id)||[]).filter(e=>e.uid===cam).m
 function ttErrText(n,e){
   const m=/^\/properties\/tagTrack\/overviews\/(\d+)\/(uid|points)/.exec(e.field||"");
   if(!m)return null;
-  const o=ttOf(n).ovs[+m[1]],k=e.params?.keyword,why=m[2]==="uid"?i18n("Эта камера не может быть обзорной: она поворачивается или это та же камера."):
-    e.params?.reason==="collinear"?i18n("Точки стоят на одной линии. Поставьте точки по всему кадру."):
-    (k==="minItems"||k==="maxItems")?i18n("Поставьте от {lo} до {hi} точек. Сейчас точек: {n}.").replace("{lo}",TT_MIN).replace("{hi}",TT_REC).replace("{n}",o?.pts.length??0):(e.message||problemText(e.code));
+  const o=ttOf(n).ovs[+m[1]],k=e.params?.keyword,r=e.params?.reason,sp=e.params?.space;
+  const why=m[2]==="uid"?i18n(r==="unknown"?"Камеры нет. Выбрать другую камеру.":"Эта камера не может быть обзорной: она поворачивается или это та же камера."):
+    r==="collinear"?i18n(sp==="ptz"?"Положения PTZ лежат на одной линии. Навести камеру в точки по всему кадру.":"Точки стоят на одной линии. Поставить точки по всему кадру."):
+    (k==="minItems"||k==="maxItems")?i18n("Поставить от {lo} до {hi} точек. Сейчас точек: {n}.").replace("{lo}",TT_MIN).replace("{hi}",TT_REC).replace("{n}",o?.pts.length??0):(e.message||problemText(e.code));
   const l=ttErrs.get(n.id)||[];l.push({uid:o?.cam,at:m[2],text:why});ttErrs.set(n.id,l);
   return why;
 }
@@ -25483,7 +25503,7 @@ function ttFit(pts){
 // Проверка точек: что мешает привязке (block) и что стоит поправить (warn)
 function ttCheck(pts){
   const n=pts.length,block=[],warn=[];
-  if(n<TT_MIN)block.push(`${i18n("Мало точек")}: ${n} ${i18n("из")} ${TT_MIN}. ${i18n("Консоль привяжет камеру, когда точек будет не меньше шести")}`);
+  if(n<TT_MIN)block.push(i18n("Мало точек: {n} из {lo}. Консоль привяжет камеру, когда точек будет не меньше {lo}.").replace("{n}",n).replace(/\{lo\}/g,TT_MIN));
   if(n>=3){
     // На одной линии — в любом из двух кадров: на обзорном (доли кадра) или в положениях PTZ (пан и наклон)
     // eps — разброс, меньше которого точки стоят на одном месте: 2 % кадра, 1° поворота
@@ -25495,7 +25515,7 @@ function ttCheck(pts){
     const w=Math.max(...pts.map(q=>q.x))-Math.min(...pts.map(q=>q.x)),h=Math.max(...pts.map(q=>q.y))-Math.min(...pts.map(q=>q.y));
     if(!block.length&&(w<.3||h<.08))warn.push(i18n("Точки собраны в одной части кадра. Поставить точки по всему кадру, где ходят люди"));
   }
-  if(n>TT_REC)warn.push(i18n("Точек больше десяти. Лишние точки могут снизить точность"));
+  if(n>TT_REC)block.push(i18n("Точек больше {hi}. Удалить лишние точки.").replace("{hi}",TT_REC));
   const fit=n>=4?ttFit(pts):null,bad=[];
   // «Далеко от остальных»: ищем точку, без которой остальные точки ложатся на оценку ровно, а сама она от этой оценки
   // далеко. Оценка по всем точкам делит ошибку плохой точки с соседями: сдвиг на 9° там выглядит как 4°
@@ -25518,7 +25538,8 @@ function ttReady(st){return st.ovs.filter(o=>!ttCheck(o.pts).block.length)}
 // Лицензии Tag-n-Track: ключ домена (LIC_KEYS, заглушка). Занято — PTZ-камеры, у которых слежение включено
 function ttLicHtml(n){
   // Лицензии читаются один раз (licLoad), пока их нет — строки нет: «нет лицензий» до ответа сервера была бы неправдой
-  if(!licLoaded){licLoad().then(()=>{if(app==="hw")paint()});return""}
+  if(!can("listLicenses"))return`<p class="sub tt-lic">${i18n("Консоль не знает, сколько лицензий Tag-n-Track в ключе.")}</p>`;
+  if(!licReady){licLoad().then(()=>{if(app==="hw")paint()});return""}
   const k=licenses.find(x=>x.kind==="tagTrackPro");if(!k)return`<p class="sub tt-lic bad">${i18n("В ключе нет лицензий Tag-n-Track. Слежение не заработает")}</p>`;
   return`<p class="sub tt-lic">${lu("lock",13)}${i18n("Лицензии Tag-n-Track")}: ${i18n("занято")} ${k.used} ${i18n("из")} ${k.total}</p>`;
 }
@@ -26087,7 +26108,7 @@ function ttOverviewHtml(n){
   const warn=st.mode!=="off"&&!ready?`<p class="nt tt-note">${lu("triangle-alert",14)}${i18n(st.ovs.length?"Слежение не работает: нет привязки ни у одной обзорной камеры. Поставить у камеры не меньше шести точек":"Слежение не работает: нет обзорной камеры")}</p>`:"";
   return`<div class="tt-top">
       <label class="tt-f">${i18n("Порядок слежения")}<select data-cv-fk="tt-mode" ${onEv("change",["ttSet",`${n.id}`,"mode",onEv.value])}>${TT_MODES.map(([v,l])=>`<option value="${v}" ${v===st.mode?"selected":""}>${i18n(l)}</option>`).join("")}</select><small>${i18n(m[2])}</small></label>
-      <label class="tt-f ${freqOn?"":"dim"}">${i18n("Время на одном объекте")}<span class="cv-num"><input type="number" min="${ttSchema(n).objectTimeSec?.minimum??1}" max="${ttSchema(n).objectTimeSec?.maximum??600}" value="${st.freq}" ${freqOn?"":"disabled"} data-cv-fk="tt-freq" ${onEv("change",["ttSet",`${n.id}`,"freq",onEv.value])}><small>${i18n("с")}</small></span><small>${i18n(freqOn?"Столько камера смотрит на объект, потом переходит к следующему":"Нужно в режимах, где камера переходит от объекта к объекту")}</small></label>
+      <label class="tt-f ${freqOn?"":"dim"}">${i18n("Время на одном объекте")}<span class="cv-num"><input type="number" min="${ttSchema(n).objectTimeSec?.minimum??1}" max="${ttSchema(n).objectTimeSec?.maximum??600}" value="${st.freq??""}" placeholder="—" ${freqOn?"":"disabled"} data-cv-fk="tt-freq" ${onEv("change",["ttSet",`${n.id}`,"freq",onEv.value])}><small>${i18n("с")}</small></span><small>${i18n(freqOn?"Столько камера смотрит на объект, потом переходит к следующему":"Нужно в режимах, где камера переходит от объекта к объекту")}</small></label>
       <div class="tt-f">${i18n("Лицензии")}${ttLicHtml(n)}</div>
     </div>
     ${warn}
@@ -26097,7 +26118,7 @@ function ttOverviewHtml(n){
 }
 function ttSet(id,k,v){
   const n=find(id)?.n;if(!n)return;const st=ttOf(n);
-  if(k==="freq"){const p=ttSchema(n).objectTimeSec||{};st.freq=Math.max(p.minimum??1,Math.min(p.maximum??600,Math.round(+v)||st.freq))}else st.mode=v;
+  if(k==="freq"){const p=ttSchema(n).objectTimeSec||{};const q=Math.round(+v);st.freq=Number.isFinite(q)&&String(v).trim()!==""?Math.max(p.minimum??1,Math.min(p.maximum??600,q)):st.freq}else st.mode=v;
   ttCommit(n);ttRepaint(n);
 }
 function ttOvAdd(id,cam){
@@ -26178,6 +26199,7 @@ function ttOvClick(){
   const x=ttCE();if(!x)return;const ev=onEv.now;if(ev.target.closest(".tt-pt"))return;
   const r=this.getBoundingClientRect(),px=Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width)),py=Math.max(0,Math.min(1,(ev.clientY-r.top)/r.height));
   if(x.e.test){ttAim(x,px,py);return}
+  if(x.e.o.pts.length>=TT_REC){toast(i18n("Больше точек не поставить: предел {hi}.").replace("{hi}",TT_REC));return}
   const s=cvSimSnap(x.n.id);x.e.o.pts.push({x:px,y:py,p:s.p,t:s.t,z:s.z});x.e.sel=x.e.o.pts.length-1;x.e.o.tested=false;
   ttCalibRepaint();requestAnimationFrame(()=>{const tr=document.querySelector(`#main [data-tt-pt="${x.e.sel}"]`);tr?.classList.add("acc-flash")});
 }
@@ -26201,6 +26223,7 @@ function ttOvKey(){
   if(d){ev.preventDefault();ev.stopPropagation();const k=x.e.kc||{x:.5,y:.5},s=ev.shiftKey?.1:.02;x.e.kc={x:Math.max(0,Math.min(1,k.x+d[0]*s)),y:Math.max(0,Math.min(1,k.y+d[1]*s))};ttCalibRepaint();return}
   if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();const k=x.e.kc||{x:.5,y:.5};x.e.kc=k;
     if(x.e.test){ttAim(x,k.x,k.y);return}
+    if(x.e.o.pts.length>=TT_REC){toast(i18n("Больше точек не поставить: предел {hi}.").replace("{hi}",TT_REC));return}
     const s=cvSimSnap(x.n.id);x.e.o.pts.push({x:k.x,y:k.y,p:s.p,t:s.t,z:s.z});x.e.sel=x.e.o.pts.length-1;x.e.o.tested=false;ttCalibRepaint()}
 }
 // Кнопки поворота с клавиатуры (Enter, пробел): короткий поворот. Мышью их держат (mousedown), щелчок мыши здесь не нужен
@@ -26264,19 +26287,18 @@ requestAnimationFrame(ttTick);
 // Строка плана «Слежение Tag&Track Pro»: что изменилось — порядок, время на объекте, обзорные камеры и их точки
 function ttPlanText(n,from,to){
   const a=ttFromWire(from),b=ttFromWire(to),ml=v=>i18n((TT_MODES.find(x=>x[0]===v)||[,v])[1]),out=[];
-  const np=k=>`${k} ${i18n(plural(k,"точка|точки|точек"))}`,lb=c=>`${i18n("Обзорная камера")} «${find(c)?.n?.name||c}»`;
-  if(a.mode!==b.mode)out.push(`${i18n("порядок")}: ${ml(b.mode)}`);
-  if(a.freq!==b.freq)out.push(`${i18n("время на одном объекте")}: ${b.freq} ${i18n("с")}`);
-  const was=new Map(a.ovs.map(o=>[o.cam,o])),now=new Map(b.ovs.map(o=>[o.cam,o]));
+  if(a.mode!==b.mode)out.push(i18n("Порядок слежения: {mode}.").replace("{mode}",ml(b.mode)));
+  if(a.freq!==b.freq)out.push(b.freq==null?i18n("Время на одном объекте: не задано."):i18n("Время на одном объекте: {n} с.").replace("{n}",b.freq));
+  const was=new Map(a.ovs.map(o=>[o.cam,o])),now=new Map(b.ovs.map(o=>[o.cam,o])),cn=c=>find(c)?.n?.name||c;
   now.forEach((o,c)=>{const p=was.get(c);
-    if(!p)out.push(`${lb(c)}: ${i18n("консоль привяжет")}, ${np(o.pts.length)}`);
-    else if(JSON.stringify(p.pts)!==JSON.stringify(o.pts)||p.tested!==o.tested)out.push(`${lb(c)}: ${i18n("калибровка")}, ${np(o.pts.length)}`)});
-  was.forEach((o,c)=>{if(!now.has(c))out.push(`${lb(c)}: ${i18n("консоль отвяжет")}`)});
-  return out.join("; ")||"—";
+    if(!p)out.push(i18n("Обзорная камера «{cam}»: консоль привяжет, точек {n}.").replace("{cam}",cn(c)).replace("{n}",o.pts.length));
+    else if(JSON.stringify(p.pts)!==JSON.stringify(o.pts)||p.tested!==o.tested)out.push(i18n("Обзорная камера «{cam}»: калибровка, точек {n}.").replace("{cam}",cn(c)).replace("{n}",o.pts.length))});
+  was.forEach((o,c)=>{if(!now.has(c))out.push(i18n("Обзорная камера «{cam}»: консоль отвяжет.").replace("{cam}",cn(c)))});
+  return out.join(" ")||"—";
 }
 function ttWireText(n,w){
   if(!w)return i18n("нет");
-  const st=ttFromWire(w);return`${i18n((TT_MODES.find(x=>x[0]===st.mode)||TT_MODES[0])[1])} · ${i18n("обзорных камер")}: ${st.ovs.length}`;
+  const st=ttFromWire(w);return i18n("{mode}, обзорных камер: {n}").replace("{mode}",i18n((TT_MODES.find(x=>x[0]===st.mode)||TT_MODES[0])[1])).replace("{n}",st.ovs.length);
 }
 // ── Параметры потоков ─────────────────────────────────────────────────────
 // «Параметры потоков» — как другие блоки вкладок: значения текстом, «Изменить» открывает поля, «Добавить в план» закрывает.
@@ -36326,9 +36348,12 @@ const optDpAsked=new Set();
 function optDpSchema(st){return st.dp.split(".").reduce((p,k)=>p?.properties?.[k],KINDS.get("domain")?.schema)}
 function optDpSync(){SETTINGS.forEach(st=>{if(!st.dp)return;const p=optDpSchema(st);if(!p)return;st.min=p.minimum;st.max=p.maximum;st.def=p.default})}
 function optDpVal(st,d){
-  const [k,f]=st.dp.split("."),v=unitProps.get(d?.id)?.[k]?.[f];
+  const pr=unitProps.get(d?.id);
+  if(!pr)return null;   // свойств домена ещё нет: значения нет, умолчание схемы вместо него не показывается
+  const [k,f]=st.dp.split("."),v=pr[k]?.[f];
   return optNorm(st,v===undefined?st.def:v);
 }
+function optDpReady(doms){return doms.every(d=>unitProps.has(d.id))}
 function optDpLoad(doms){
   const ids=doms.map(d=>d.id).filter(id=>!unitProps.has(id)&&!optDpAsked.has(id));
   if(!ids.length)return;
@@ -36355,6 +36380,7 @@ function optDur(id,dom,el){
 }
 // Показ значения словами: для тоста, домена без связи и «по умолчанию»
 function optText(st,v){
+  if(v==null)return"—";
   if(st.type==="dur")return optDurText(v);
   if(st.type==="bool")return i18n(v?"включено":"выключено");
   if(st.type==="limit"&&!Number(v))return i18n(st.offText);
@@ -36415,6 +36441,7 @@ function optAlign(id,fromDom){const st=SETTINGS.find(x=>x.id===id),d=domains.fin
 
 // Поле опции. dom — id домена или "*" (все показанные домены с одинаковым значением)
 function optControl(st,v,dom,ro){
+  if(v==null)return`<span class="sub">—</span>`;
   const lbl=escHtml(i18n(st.label)),dis=ro?"disabled":"";
   if(st.type==="bool")return`<button type="button" class="sw op-sw ${v?"on":""}" data-fk="op:${escHtml(st.id)}:${escHtml(dom)}" role="switch" aria-checked="${!!v}" aria-label="${lbl}" ${dis} ${ro?"":onEv("click",["optBool",st.id,dom])}></button><span class="op-swt">${i18n(v?"Включено":"Выключено")}</span>`;
   if(st.type==="select")return`<select aria-label="${lbl}" ${dis} ${onEv("change",["optSet",st.id,dom,onEv.value])}>${st.opts.map(([k,t])=>`<option value="${escHtml(k)}" ${k===v?"selected":""}>${escHtml(i18n(t))}</option>`).join("")}</select>`;
@@ -36422,7 +36449,7 @@ function optControl(st,v,dom,ro){
   if(st.type==="text")return`<input type="${st.pw?"password":"text"}" class="op-in op-txt" aria-label="${lbl}" value="${escHtml(v??"")}" ${dis} ${onEv("change",["optSet",st.id,dom,onEv.value])}>`;
   if(st.type==="dur"){
     const u=optDurUnit(v);
-    return`<span class="op-num"><input type="number" class="op-in" aria-label="${lbl}" min="1" value="${v/u[1]}" ${dis} ${onEv("change",["optDur",st.id,dom,onEv.el])}><select class="op-unit-sel" aria-label="${escHtml(i18n("Единица времени"))}" ${dis} ${onEv("change",["optDur",st.id,dom,onEv.el])}>${OPT_DUR.slice().reverse().map(([k,m])=>`<option value="${m}" ${m===u[1]?"selected":""}>${escHtml(i18n(k))}</option>`).join("")}</select></span>`;
+    return`<span class="op-num"><input type="number" class="op-in" aria-label="${lbl}" min="${Math.ceil(st.min/u[1])}" value="${v/u[1]}" ${dis} ${onEv("change",["optDur",st.id,dom,onEv.el])}><select class="op-unit-sel" aria-label="${escHtml(i18n("Единица времени"))}" ${dis} ${onEv("change",["optDur",st.id,dom,onEv.el])}>${OPT_DUR.slice().reverse().map(([k,m])=>`<option value="${m}" ${m===u[1]?"selected":""}>${escHtml(i18n(k))}</option>`).join("")}</select></span>`;
   }
   const off=st.type==="limit"&&!Number(v);
   const num=`<span class="op-num ${off?"op-off":""}"><input type="number" class="op-in" aria-label="${lbl}" min="${st.min}" max="${st.max}" value="${off?"":escHtml(v)}" ${dis||off?"disabled":""} ${onEv("change",["optSet",st.id,dom,onEv.value])}>${st.unit?`<span class="op-unit">${escHtml(i18n(st.unit))}</span>`:""}</span>`;
@@ -36430,17 +36457,18 @@ function optControl(st,v,dom,ro){
   return`${num}<label class="op-chk"><input type="checkbox" ${off?"checked":""} ${dis} ${onEv("change",["optLimitOff",st.id,dom,onEv.checked])}>${escHtml(i18n(st.offText))}</label>`;
 }
 function optBadges(st,v){
-  const b=[];
+  const b=[];if(v==null)return"";
   if(!optSame(v,st.def))b.push(`<span class="op-bd op-bd-ch" data-tip="${escHtml(i18n("По умолчанию")+": "+optText(st,st.def))}">${i18n("изменено")}</span>`);
   if(st.restart==="page")b.push(`<span class="op-bd" data-tip="${escHtml(i18n("Новое значение действует после перезагрузки страницы"))}">${i18n("после перезагрузки")}</span>`);
   return b.join("");
 }
 function optResetLink(st,v,dom,ro){
-  if(ro||optSame(v,st.def))return"";
+  if(ro||v==null||optSame(v,st.def))return"";
   return`<button type="button" class="lk lk-act op-rst" ${onEv("click",["optReset",st.id,dom])}>${i18n("Вернуть")} «${escHtml(optText(st,st.def))}»</button>`;
 }
 function optRow(st,q){
   const ws=OPT_PAGE_G(st.page)==="ws",label=hlText(i18n(st.label),q),help=st.help?`<div class="op-h">${hlText(i18n(st.help),q)}</div>`:"";
+  if(st.dp&&!optDpReady(optShownDomains().filter(d=>d.online!==false)))return`<div class="op-row" data-set="${st.id}"><div class="op-l"><div class="op-lb">${label}</div>${help}</div><div class="op-c"><span class="sub" aria-busy="true">—</span></div></div>`;
   const head=(v,extra="")=>`<div class="op-l"><div class="op-lb">${label}${optBadges(st,v)}${extra}</div>${help}</div>`;
   if(ws){const v=optVal(st);return`<div class="op-row" data-set="${st.id}">${head(v)}<div class="op-c">${optControl(st,v,"*",false)}${optResetLink(st,v,"*",false)}</div></div>`}
   const doms=optShownDomains(),on=doms.filter(d=>d.online!==false),off=doms.filter(d=>d.online===false);
@@ -36477,7 +36505,7 @@ function sysUI(){
   if(OPT_CUSTOM[o.id]){OPT_CUSTOM[o.id](o);return}
   optDpSync();
   if(SETTINGS.some(x=>x.page===o.id&&x.dp))optDpLoad(optShownDomains().filter(d=>d.online!==false));
-  const q=qval(),all=SETTINGS.filter(x=>x.page===o.id&&(!x.api||x.value!==undefined)),own=optPageHits(o,q).filter(x=>all.includes(x));
+  const q=qval(),all=SETTINGS.filter(x=>x.page===o.id&&(!x.api||x.value!==undefined)&&(!x.dp||optDpSchema(x))),own=optPageHits(o,q).filter(x=>all.includes(x));
   const cards={};
   own.forEach(st=>{(cards[st.card]=cards[st.card]||[]).push(st)});
   let body=optScopeLine(o);
