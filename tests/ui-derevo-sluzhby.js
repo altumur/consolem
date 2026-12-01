@@ -17,7 +17,7 @@ UiCheck(async ({ ok, until }) => {
   await hwEnsure([SPK, ...KB, ZONE, TIBBO, MOXA, ACFA_CTRL]);
 
   // ── F19: динамик сервера и пульт — службы ──
-  ok(SRV_SVC_TYPES.has("spk") && SRV_SVC_TYPES.has("input.keyboard"), "службами сервера названы динамик и пульт: " + [...SRV_SVC_TYPES]);
+  ok(SRV_SVC_TYPES.has("spk") && SRV_SVC_TYPES.has("kbd"), "службами сервера названы динамик и пульт: " + [...SRV_SVC_TYPES]);
   ok([SPK, ...KB].every((id) => isSvc(find(id)?.n || {})), "динамик и три пульта — службы");
   setSlice("all");
   const gid = svcgroupId(domains[0].id);
