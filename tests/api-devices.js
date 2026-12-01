@@ -1601,6 +1601,51 @@
     assert.eq(c.properties.tagTrack.overviews[0].uid, ov.uid, "камера создана с обзорной камерой");
   }, { needs: ["createUnits", "implements:vms.ptz/1", "prop:camera.tagTrack"], layer: "profile:vms.ptz/1", since: "1.4" });
 
+  test("Номер потока на устройстве (streamingId, F59): номер, занятый другим потоком камеры, меняется местами в той же правке; свободный номер — без обмена", async () => {
+    const env = await makeEnv();
+    const cam = "30000013-0000-4000-8000-000000000000";
+    const get = (n) => env.ok("GET", U(`${cam.slice(0, 9)}000${n}${cam.slice(13)}`));
+    const [a, b] = [await get(1), await get(2)];
+    assert.eq([a.properties.streamingId, b.properties.streamingId, a.properties.streamingIdOptions], [1, 2, [1, 2, 3, 4]], "исходные номера");
+    const done = await patch(env, a, { properties: { streamingId: 2 } });
+    assert.status(done, 200, undefined, "первому поставили номер второго");
+    assert.eq(done.body.properties.streamingId, 2, "в ответе — новый номер");
+    assert.eq([(await get(1)).properties.streamingId, (await get(2)).properties.streamingId], [2, 1], "второй получил прежний номер первого");
+    assert.status(await patch(env, await get(1), { properties: { streamingId: 4 } }), 200, undefined, "свободный номер");
+    assert.eq([(await get(1)).properties.streamingId, (await get(2)).properties.streamingId], [4, 1], "обмена нет");
+    assert.status(await patch(env, await get(1), { properties: { streamingIdOptions: [9] } }), 422, "VALIDATION_FAILED", "streamingIdOptions — только чтение");
+  }, { needs: ["patchUnit", "kind:stream", "prop:stream.streamingId"], layer: "profile:vms.stream/1", since: "1.4" });
+
+  test("Шрифты сервера (fonts, F64) и надписи камеры (F51): шрифты — только чтение; до 100 надписей с height и стилем underline; 101-я — 422", async () => {
+    const env = await makeEnv();
+    const s = (await env.pages("/units?kind=server&limit=1000"))[0];
+    assert.ok(Array.isArray(s.properties.fonts) && s.properties.fonts.includes("Arial"), "сервер отдаёт список шрифтов");
+    assert.status(await patch(env, s, { properties: { fonts: [] } }), 422, "VALIDATION_FAILED", "fonts — только чтение");
+    const cam = await env.ok("GET", U("30000013-0000-4000-8000-000000000000"));
+    const text = (i) => ({ text: `Т${i}`, pos: [0.1, 0.1], height: 0.2, style: "underline", font: "Arial" });
+    const mk = (n) => ({ properties: { overlayTexts: Array.from({ length: n }, (_, i) => text(i)) } });
+    assert.status(await patch(env, cam, mk(100)), 200, undefined, "100 надписей");
+    const now = await env.ok("GET", U(cam.uid));
+    assert.eq([now.properties.overlayTexts.length, now.properties.overlayTexts[0].height], [100, 0.2], "сохранились height и список");
+    assert.status(await patch(env, now, mk(101)), 422, "VALIDATION_FAILED", "101 надпись");
+    assert.status(await patch(env, now, { properties: { overlayTexts: [Object.assign(text(0), { height: 1.5 })] } }), 422, "VALIDATION_FAILED", "height больше 1");
+    assert.status(await patch(env, now, { properties: { overlayTexts: [Object.assign(text(0), { style: "strikeout" })] } }), 200, undefined, "strikeout");
+  }, { needs: ["patchUnit", "kind:server", "prop:server.fonts", "prop:camera.overlayTexts"], layer: "profile:vms.server/1", since: "1.6" });
+
+  test("Калибровка «рыбьего глаза» (fisheyeCircles, F54) и титры кассы (F60): окружность вне 0–1 — 422; начертание титров — из перечня", async () => {
+    const env = await makeEnv();
+    const cam = (await env.pages("/units?kind=camera&limit=1000")).find((u) => (u.properties.fisheyeCircles || []).length);
+    assert.ok(cam, "в наборе есть камера с калибровкой");
+    const c = (r) => ({ properties: { fisheyeCircles: [{ streamId: "main", x: 0.5, y: 0.5, r }] } });
+    assert.status(await patch(env, cam, c(0.4)), 200, undefined, "окружность в пределах кадра");
+    assert.status(await patch(env, await env.ok("GET", U(cam.uid)), c(1.2)), 422, "VALIDATION_FAILED", "r больше 1");
+    const p = (await env.pages("/units?kind=eventsrc&limit=1000")).find((u) => u.properties.overlayFontStyle);
+    assert.ok(p, "в наборе есть касса с начертанием титров");
+    assert.status(await patch(env, p, { properties: { overlayFontStyle: ["bold", "underline"], overlayFontHeight: 0.1 } }), 200, undefined, "начертание и высота титров");
+    assert.status(await patch(env, await env.ok("GET", U(p.uid)), { properties: { overlayFontStyle: ["shadow"] } }), 422, "VALIDATION_FAILED", "начертания shadow нет");
+    assert.status(await patch(env, await env.ok("GET", U(p.uid)), { properties: { overlayFontHeight: 0.9 } }), 422, "VALIDATION_FAILED", "высота больше 0,5");
+  }, { needs: ["patchUnit", "kind:eventsrc", "prop:camera.fisheyeCircles", "prop:eventsrc.overlayFontStyle"], layer: "profile:vms.camera/1", since: "1.11" });
+
   /* ===== Источник событий ===== */
 
   const pos = (over) => ({ kind: "eventsrc", name: "Касса", domainId: d1.id, properties: Object.assign({ vendor: "PosXml", model: "PosXml Device", ip: "10.3.3.3", port: 2600 }, over) });

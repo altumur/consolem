@@ -1,6 +1,6 @@
 {
  "id": "vms.pos/1",
- "version": "1.4",
+ "version": "1.5",
  "label": "Источник событий (касса)",
  "owner": "mockup",
  "reviewers": [
@@ -124,6 +124,33 @@
    },
    "meaning": "Вид титров: размер шрифта, пункты",
    "since": "1.0",
+   "absent": "unsupported"
+  },
+  "overlayFontStyle": {
+   "schema": {
+    "type": "array",
+    "items": {
+     "type": "string",
+     "enum": [
+      "bold",
+      "italic",
+      "underline",
+      "strikeout"
+     ]
+    }
+   },
+   "meaning": "Вид титров: начертание шрифта, значения без повторов. Пустой список или нет поля — обычное",
+   "since": "1.5",
+   "absent": "unsupported"
+  },
+  "overlayFontHeight": {
+   "schema": {
+    "type": "number",
+    "minimum": 0.02,
+    "maximum": 0.5
+   },
+   "meaning": "Вид титров: высота текста долей высоты кадра (0,02–0,5). Нет поля — размер задаёт `overlayFontSize`",
+   "since": "1.5",
    "absent": "unsupported"
   },
   "overlayColor": {
@@ -474,6 +501,10 @@
   "pos/raw"
  ],
  "changes": [
+  {
+   "version": "1.5",
+   "what": "Пробел F60: `overlayFontStyle` (начертание титров: bold, italic, underline, strikeout; пусто — обычное) и `overlayFontHeight` (высота текста долей высоты кадра, 0,02–0,5). Шрифт — из `fonts` сервера (`vms.server/1` 1.6)"
+  },
   {
    "version": "1.4",
    "what": "Пробел F22 отчёта против Axxon One: у вида `eventsrc` в схеме поля `vendor` список `examples` — драйверы кассы из документации Axxon One: Commax Complex Server, Live Eye, POSLegacy, PosXml. Значение вне списка сервер принимает, как раньше. Поля и типы не менялись"

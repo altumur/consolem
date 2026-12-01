@@ -257,9 +257,12 @@
     if (n % 5 === 0) list.push({ id: "npu", kind: "npu", name: "NPU" });
     return list;
   };
+  // Шрифты сервера (профиль 1.6, пробел F64): записанное в объекте старше; иначе встроенный сервер отдаёт шрифты Windows
+  const SERVER_FONTS = ["Arial", "Segoe UI", "Verdana", "Courier New", "Consolas", "Tahoma", "Times New Roman"];
   const serverFacts = (out, ctx) => {
     const p = Object.assign({}, out.properties), link = (out.status || {}).link;
     if (p.computeDevices === undefined) p.computeDevices = computeOf(p, (out.status || {}).observed, out.uid);
+    if (p.fonts === undefined) p.fonts = SERVER_FONTS.slice();
     Object.entries(SERVER_DEFAULT).forEach(([k, v]) => p[k] === undefined && (p[k] = v));
     if (p.hostname === undefined) p.hostname = `SRV-${String(out.uid).slice(1, 8)}`;
     if (p.state === undefined) p.state = link === "offline" ? "noLink" : "active";
@@ -1690,6 +1693,15 @@
     afterSet(u, before, ctx) {
       if (!before || !before.properties) return;
       const p = props(u);
+      // Номер потока на устройстве (профиль 1.4, пробел F59): номер, который уже у другого потока камеры, уходит тому в обмен на прежний
+      const was = before.properties.streamingId;
+      if ("streamingId" in before.properties && was != null && p.streamingId != null && p.streamingId !== was) {
+        ctx.units.byParent(u.parentId).filter((x) => x.kind === "stream" && x.uid !== u.uid && props(x).streamingId === p.streamingId).forEach((x) => {
+          props(x).streamingId = was;
+          ctx.bump(x);
+          ctx.send("entity.changed", { kind: x.kind, entityId: x.uid, version: x.version });
+        });
+      }
       if ("res" in before.properties) {
         delete p.width;
         delete p.height;

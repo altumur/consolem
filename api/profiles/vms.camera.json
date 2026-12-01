@@ -1,6 +1,6 @@
 {
  "id": "vms.camera/1",
- "version": "1.10",
+ "version": "1.11",
  "label": "Камера",
  "owner": "mockup",
  "reviewers": [
@@ -322,6 +322,45 @@
    "meaning": "«Драйвер»: Версия драйвера. Обновления прошивки нет",
    "since": "1.0"
   },
+  "fisheyeCircles": {
+   "schema": {
+    "type": "array",
+    "maxItems": 8,
+    "items": {
+     "type": "object",
+     "properties": {
+      "streamId": {
+       "type": "string"
+      },
+      "x": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "y": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "r": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      }
+     },
+     "required": [
+      "streamId",
+      "x",
+      "y",
+      "r"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "meaning": "Ручная калибровка «рыбьего глаза»: на каждый поток камеры — окружность изображения на кадре: центр `x`, `y` и радиус `r` в долях кадра (0 — левый или верхний край, 1 — правый или нижний; `r` — доля ширины кадра). `streamId` — код потока камеры. В Axxon One это строка `fisheyeCircleCalibration` «x y r». Не больше 8 окружностей. Нет поля — у камеры нет такой настройки (`absent: unsupported`)",
+   "since": "1.11",
+   "absent": "unsupported"
+  },
   "fps": {
    "schema": {
     "type": "integer"
@@ -415,7 +454,7 @@
   "overlayTexts": {
    "schema": {
     "type": "array",
-    "maxItems": 8,
+    "maxItems": 100,
     "items": {
      "type": "object",
      "properties": {
@@ -436,13 +475,8 @@
       },
       "font": {
        "type": "string",
-       "enum": [
-        "Arial",
-        "Segoe UI",
-        "Verdana",
-        "Courier New",
-        "Consolas"
-       ],
+       "minLength": 1,
+       "maxLength": 64,
        "default": "Arial"
       },
       "style": {
@@ -451,7 +485,9 @@
         "normal",
         "bold",
         "italic",
-        "bold-italic"
+        "bold-italic",
+        "underline",
+        "strikeout"
        ],
        "default": "normal"
       },
@@ -461,10 +497,16 @@
        "maximum": 200,
        "default": 56
       },
+      "height": {
+       "type": "number",
+       "minimum": 0.05,
+       "maximum": 1,
+       "default": 0.1
+      },
       "color": {
        "type": "string",
        "pattern": "^#[0-9a-fA-F]{6}$",
-       "default": "#ffffff"
+       "default": "#000000"
       },
       "outline": {
        "type": "boolean",
@@ -504,7 +546,7 @@
      "additionalProperties": false
     }
    },
-   "meaning": "Надписи на кадре (OSD): текст поверх видео этой камеры. Client рисует его для всех операторов: в раскладках, на видеостене и в архиве. Камера надписи не записывает: в экспорт и на снимки они не попадают. Надпись — точка привязки `pos` (левый верхний угол, доли кадра: 0 — левый или верхний край, 1 — правый или нижний), текст и вид: шрифт, начертание, размер `size` в пунктах для кадра высотой 1080, цвет, обводка, фон с прозрачностью `bgClear` в процентах. Поля вида не заданы — берутся умолчания схемы. Не больше 8 надписей. Нарушение пределов — `422 VALIDATION_FAILED`, `field` на поле надписи (`/properties/overlayTexts/0/color`). Нет поля и правка разрешена — надписей нет. Нет поля и правка запрещена — у сервера нет такой возможности (`absent: unsupported`): блок «Наложение текста» скрыт. В Axxon One — `Camera.overlay_text_settings`",
+   "meaning": "Надписи на кадре (OSD): текст поверх видео этой камеры. Client рисует его для всех операторов: в раскладках, на видеостене и в архиве. Камера надписи не записывает: в экспорт и на снимки они не попадают. Надпись — точка привязки `pos` (левый верхний угол, доли кадра: 0 — левый или верхний край, 1 — правый или нижний), текст и вид: шрифт, начертание, размер `size` в пунктах для кадра высотой 1080, цвет, обводка, фон с прозрачностью `bgClear` в процентах. Поля вида не заданы — берутся умолчания схемы. Не больше 100 надписей (с профиля 1.11; раньше 8). Высота текста — `height`, доля высоты кадра (0,05–1, по умолчанию 0,1; с 1.11), `size` в пунктах остаётся. `style` — ещё `underline` и `strikeout` (с 1.11). Цвет текста по умолчанию `#000000`. Нарушение пределов — `422 VALIDATION_FAILED`, `field` на поле надписи (`/properties/overlayTexts/0/color`). Нет поля и правка разрешена — надписей нет. Нет поля и правка запрещена — у сервера нет такой возможности (`absent: unsupported`): блок «Наложение текста» скрыт. В Axxon One — `Camera.overlay_text_settings`",
    "since": "1.5",
    "absent": "unsupported"
   },
@@ -996,6 +1038,10 @@
   "recording-days"
  ],
  "changes": [
+  {
+   "version": "1.11",
+   "what": "Пробелы F64, F54 и A13: `overlayTexts` — не больше 100 надписей (было 8), у надписи `height` (высота текста долей кадра, 0,05–1, по умолчанию 0,1), `style` принимает ещё `underline` и `strikeout`, цвет текста по умолчанию `#000000`; свойство `fisheyeCircles` — ручная калибровка «рыбьего глаза» по потокам камеры (`streamId`, `x`, `y`, `r`). Нет поля `fisheyeCircles` — камера не поддерживает калибровку. `font` — любое имя шрифта до 64 знаков из списка `fonts` сервера (было 5 имён). Прежние значения проходят как раньше"
+  },
   {
    "version": "1.10",
    "what": "Пробелы D10, DX2, D11, D16 (контракт 0.45.0). Команды вида `camera` (не поля профиля): `export` — `exportAgent`, `archive`, `until` (`time`, `schedule`, `endEvent`), `scheduleId`, `endEvents`, `offsetSec`, `fileName`, `comment`, `tracks`, `mask`, `bookmarks`; новая `export.stop`; новая `enable`; у `disable` поле `minutes` необязательно, нет поля или 0 — без срока (запрос с `minutes` работает как раньше); у `alarm` — `randomCamera` и `recordToArchive`. `until: schedule` без существующего расписания и `until: endEvent` без `endEvents` — правило с ошибкой (`action.field`). Прежние поля и значения работают как раньше."

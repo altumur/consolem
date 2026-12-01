@@ -1417,6 +1417,19 @@
        }
       },
       "description": "С профиля vms.server/1 1.5. Устройства компьютера сервера, на которых могут работать детекторы: процессор, видеокарты Nvidia, графика Intel, нейропроцессор. Только чтение. Из них выбирают processor детектора; у детектора на этом сервере enum у processor в схеме объекта — те же id. Нет поля — сервер не сообщает, консоль считает, что есть только cpu"
+     },
+     "fonts": {
+      "x-label": {
+       "key": "field.fonts",
+       "text": "Шрифты сервера",
+       "lang": "ru"
+      },
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "readOnly": true,
+      "description": "Шрифты, установленные на сервере. Надписи на кадре камер и титры кассы выбирают шрифт из этого списка. Только чтение"
      }
     }
    },
@@ -5695,7 +5708,7 @@
        "lang": "ru"
       },
       "type": "array",
-      "maxItems": 8,
+      "maxItems": 100,
       "items": {
        "type": "object",
        "properties": {
@@ -5716,13 +5729,8 @@
         },
         "font": {
          "type": "string",
-         "enum": [
-          "Arial",
-          "Segoe UI",
-          "Verdana",
-          "Courier New",
-          "Consolas"
-         ],
+         "minLength": 1,
+         "maxLength": 64,
          "default": "Arial"
         },
         "style": {
@@ -5731,7 +5739,9 @@
           "normal",
           "bold",
           "italic",
-          "bold-italic"
+          "bold-italic",
+          "underline",
+          "strikeout"
          ],
          "default": "normal"
         },
@@ -5741,10 +5751,16 @@
          "maximum": 200,
          "default": 56
         },
+        "height": {
+         "type": "number",
+         "minimum": 0.05,
+         "maximum": 1,
+         "default": 0.1
+        },
         "color": {
          "type": "string",
          "pattern": "^#[0-9a-fA-F]{6}$",
-         "default": "#ffffff"
+         "default": "#000000"
         },
         "outline": {
          "type": "boolean",
@@ -5783,7 +5799,47 @@
        ],
        "additionalProperties": false
       },
-      "description": "Надписи на кадре камеры: до 8 надписей поверх видео. Client рисует их для всех операторов в раскладках, на видеостене и в архиве; камера надписи не записывает, в экспорт и на снимки они не попадают. Надпись: pos — левый верхний угол в долях кадра, text, шрифт, начертание, size в пунктах для кадра высотой 1080, цвет, обводка, фон. Поля вида не заданы — берутся умолчания. Нет поля или пустой список — надписей нет. Axxon One: Camera.overlay_text_settings. Профиль vms.camera/1 1.5"
+      "description": "Надписи на кадре камеры: до 100 надписей поверх видео. Client рисует их для всех операторов в раскладках, на видеостене и в архиве; камера надписи не записывает, в экспорт и на снимки они не попадают. Надпись: pos — левый верхний угол в долях кадра, text, шрифт, начертание, size в пунктах для кадра высотой 1080, цвет, обводка, фон. Поля вида не заданы — берутся умолчания. Нет поля или пустой список — надписей нет. Axxon One: Camera.overlay_text_settings. Профиль vms.camera/1 1.5. С профиля 1.11: height — высота текста долей высоты кадра (size в пунктах остаётся), style — ещё underline и strikeout, не больше 100 надписей, цвет текста по умолчанию #000000"
+     },
+     "fisheyeCircles": {
+      "x-label": {
+       "key": "field.fisheyeCircles",
+       "text": "Калибровка «рыбьего глаза»",
+       "lang": "ru"
+      },
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+       "type": "object",
+       "properties": {
+        "streamId": {
+         "type": "string"
+        },
+        "x": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1
+        },
+        "y": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1
+        },
+        "r": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1
+        }
+       },
+       "required": [
+        "streamId",
+        "x",
+        "y",
+        "r"
+       ],
+       "additionalProperties": false
+      },
+      "description": "Окружность изображения «рыбьего глаза» для каждого потока: центр x, y и радиус r в долях кадра, streamId — код потока. Axxon One: строка fisheyeCircleCalibration «x y r». Нет поля — калибровки нет. Профиль vms.camera/1 1.11"
      },
      "driver": {
       "x-label": {
@@ -6597,6 +6653,14 @@
       "type": "integer",
       "x-hidden": true,
       "x-transient": true
+     },
+     "dualEncoding": {
+      "type": "string",
+      "x-hidden": true
+     },
+     "tvStandard": {
+      "type": "string",
+      "x-hidden": true
      }
     },
     "allOf": [
@@ -9612,6 +9676,121 @@
          "default": "",
          "x-hidden": false,
          "description": "Команда HTTP-CGI. Камера выполняет её, когда переходит в пресет 104."
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "const": "Sony"
+        }
+       },
+       "required": [
+        "vendor"
+       ]
+      },
+      "then": {
+       "properties": {
+        "dualEncoding": {
+         "x-label": {
+          "key": "field.camera.drv.dualEncoding",
+          "text": "Двойное кодирование",
+          "lang": "ru"
+         },
+         "type": "string",
+         "x-ui-tab": {
+          "key": "tab.camera.vid",
+          "text": "Видео",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.dualEncoding",
+          "text": "Кодирование",
+          "lang": "ru"
+         },
+         "x-ui-order": 60,
+         "enum": [
+          "mpeg4",
+          "jpeg"
+         ],
+         "x-enum-labels": {
+          "mpeg4": {
+           "key": "enum.camera.drv.dualEncoding.mpeg4",
+           "text": "MPEG-4",
+           "lang": "ru"
+          },
+          "jpeg": {
+           "key": "enum.camera.drv.dualEncoding.jpeg",
+           "text": "JPEG",
+           "lang": "ru"
+          }
+         },
+         "default": "mpeg4",
+         "x-hidden": false,
+         "x-dev": true,
+         "description": "Кодек, который камера кодирует первым, когда кодирует два формата."
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "const": "Yuan"
+        }
+       },
+       "required": [
+        "vendor"
+       ]
+      },
+      "then": {
+       "properties": {
+        "model": {
+         "examples": [
+          "PD652"
+         ]
+        },
+        "tvStandard": {
+         "x-label": {
+          "key": "field.camera.drv.tvStandard",
+          "text": "ТВ-стандарт",
+          "lang": "ru"
+         },
+         "type": "string",
+         "x-ui-tab": {
+          "key": "tab.camera.vid",
+          "text": "Видео",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.analog",
+          "text": "Аналоговый вход",
+          "lang": "ru"
+         },
+         "x-ui-order": 61,
+         "enum": [
+          "PAL",
+          "NTSC"
+         ],
+         "x-enum-labels": {
+          "PAL": {
+           "key": "enum.camera.drv.tvStandard.pal",
+           "text": "PAL",
+           "lang": "ru"
+          },
+          "NTSC": {
+           "key": "enum.camera.drv.tvStandard.ntsc",
+           "text": "NTSC",
+           "lang": "ru"
+          }
+         },
+         "default": "PAL",
+         "x-hidden": false,
+         "x-dev": true,
+         "description": "Стандарт, который поддерживает камера, подключённая к карте захвата."
         }
        }
       }
@@ -14008,6 +14187,25 @@
       "x-ui-unit": "pt",
       "description": "Вид титров: размер шрифта, пункты"
      },
+     "overlayFontStyle": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "bold",
+        "italic",
+        "underline",
+        "strikeout"
+       ]
+      },
+      "description": "Вид титров: начертание шрифта, без повторов. Пустой список или нет поля — обычное"
+     },
+     "overlayFontHeight": {
+      "type": "number",
+      "minimum": 0.02,
+      "maximum": 0.5,
+      "description": "Вид титров: высота текста долей высоты кадра. Нет поля — размер задаёт overlayFontSize"
+     },
      "overlays": {
       "type": "array",
       "maxItems": 16,
@@ -15554,6 +15752,25 @@
       "readOnly": true,
       "description": "Профили потоков, которые сообщает устройство. Нет поля — выбора профиля нет"
      },
+     "streamingId": {
+      "x-label": {
+       "key": "field.streamingId",
+       "text": "Номер потока на устройстве",
+       "lang": "ru"
+      },
+      "type": "integer",
+      "minimum": 1,
+      "description": "Номер потока на самой камере или регистраторе. Значение — из streamingIdOptions. Записали номер, который уже занят другим потоком этой камеры, — сервер в той же правке меняет номера местами. Поля нет — номер выбирает драйвер"
+     },
+     "streamingIdOptions": {
+      "type": "array",
+      "items": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "readOnly": true,
+      "description": "Номера потоков, которые сообщает устройство. Нет поля — выбора номера нет"
+     },
      "enabled": {
       "x-label": {
        "key": "field.enabled",
@@ -15672,7 +15889,7 @@
     "text": "Камера",
     "lang": "ru"
    },
-   "version": "1.10",
+   "version": "1.11",
    "uses": [
     {
      "id": "vms.archive/1",
@@ -15720,6 +15937,7 @@
     "enabled",
     "extraArchives",
     "firmware",
+    "fisheyeCircles",
     "fps",
     "identifier",
     "ip",
@@ -15987,7 +16205,7 @@
     "text": "Источник событий (касса)",
     "lang": "ru"
    },
-   "version": "1.4",
+   "version": "1.5",
    "uses": [
     {
      "id": "vms.camera/1",
@@ -16005,6 +16223,8 @@
     "overlayDurationSec",
     "overlayFont",
     "overlayFontSize",
+    "overlayFontStyle",
+    "overlayFontHeight",
     "overlayColor",
     "overlayBg",
     "overlayBgTransparency",
@@ -16109,7 +16329,7 @@
     "text": "Сервер",
     "lang": "ru"
    },
-   "version": "1.5",
+   "version": "1.6",
    "uses": [
     {
      "id": "vms.archive/1",
@@ -16150,7 +16370,8 @@
     "networkInterface",
     "portRangeSize",
     "publicIp",
-    "computeDevices"
+    "computeDevices",
+    "fonts"
    ],
    "status": [
     "class",
@@ -16168,7 +16389,7 @@
     "text": "Поток",
     "lang": "ru"
    },
-   "version": "1.3",
+   "version": "1.4",
    "uses": [
     {
      "id": "vms.camera/1",
@@ -16193,6 +16414,8 @@
     "rtspUrl",
     "smartCodec",
     "streamId",
+    "streamingId",
+    "streamingIdOptions",
     "width"
    ]
   },

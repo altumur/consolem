@@ -1009,7 +1009,7 @@
     const cam = ofKind("camera").find((u) => u.properties.driver === "native");
     assert.ok(cam, "в наборе есть камера нативного драйвера");
     const s = await env.ok("GET", `/units/${cam.uid}/schema`);
-    assert.eq(s.properties.overlayTexts.maxItems, 8, "в схеме объекта не больше 8 надписей");
+    assert.eq(s.properties.overlayTexts.maxItems, 100, "в схеме объекта не больше 100 надписей (с профиля 1.11; было 8)");
     const one = { text: "Въезд", pos: [0.1, 0.2], font: "Verdana", style: "bold", size: 48, color: "#ffd60a", outline: true, outlineColor: "#000000", outlineW: 3, bg: true, bgColor: "#101010", bgClear: 50 };
     const r = await patch(env, cam.uid, { properties: { overlayTexts: [one, { text: "Склад", pos: [0.5, 0.5] }] } });
     assert.status(r, 200, null, "две надписи");
@@ -1018,8 +1018,8 @@
     invalid(await patch(env, cam.uid, { properties: { overlayTexts: [{ text: "x", pos: [0, 0], color: "red" }] } }), "/properties/overlayTexts/0/color", "pattern", "цвет не #rrggbb");
     invalid(await patch(env, cam.uid, { properties: { overlayTexts: [{ text: "", pos: [0, 0] }] } }), "/properties/overlayTexts/0/text", "minLength", "пустой текст");
     invalid(await patch(env, cam.uid, { properties: { overlayTexts: [{ text: "x", pos: [1.2, 0] }] } }), "/properties/overlayTexts/0/pos/0", "maximum", "место за краем кадра");
-    invalid(await patch(env, cam.uid, { properties: { overlayTexts: [{ text: "x", pos: [0, 0], font: "Comic" }] } }), "/properties/overlayTexts/0/font", "enum", "шрифт не из списка");
-    invalid(await patch(env, cam.uid, { properties: { overlayTexts: Array.from({ length: 9 }, (_, i) => ({ text: "n" + i, pos: [0, 0] })) } }), "/properties/overlayTexts", "maxItems", "девять надписей");
+    invalid(await patch(env, cam.uid, { properties: { overlayTexts: [{ text: "x", pos: [0, 0], font: "F".repeat(65) }] } }), "/properties/overlayTexts/0/font", "maxLength", "имя шрифта длиннее 64 знаков");
+    invalid(await patch(env, cam.uid, { properties: { overlayTexts: Array.from({ length: 101 }, (_, i) => ({ text: "n" + i, pos: [0, 0] })) } }), "/properties/overlayTexts", "maxItems", "101 надпись");
     assert.eq((await env.ok("GET", unitPath(cam.uid))).properties.overlayTexts.length, 2, "отказ ничего не меняет");
     assert.status(await patch(env, cam.uid, { properties: { overlayTexts: null } }), 200, null, "null убирает надписи");
     assert.ok(!("overlayTexts" in (await env.ok("GET", unitPath(cam.uid))).properties), "после null поля нет");
