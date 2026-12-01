@@ -3157,6 +3157,7 @@ html[data-theme="light"] .cp-step{background:var(--one-control-hover);color:var(
 .pos-range input{width:100%}
 .pos-sty{display:flex;gap:4px}.pos-sty .btn{min-width:32px;justify-content:center}
 .pos-sty .btn.on{background:var(--bl);color:#fff;border-color:var(--bl)}
+.ot-deco{align-self:end;display:flex;flex-wrap:wrap;gap:4px 14px;padding-bottom:8px}
 .pos-sty-bold{font-weight:700}.pos-sty-italic{font-style:italic}.pos-sty-underline{text-decoration:underline}.pos-sty-strikeout{text-decoration:line-through}
 .pos-wtbl{table-layout:fixed;width:100%}.pos-wtbl td input:not([type=checkbox]):not([type=color]){width:100%}
 .pos-wtbl td{vertical-align:top;padding:4px 8px 8px 0}.pos-wtbl td:nth-child(n+2){padding-top:10px}.pos-wtbl .pos-bgw{height:28px}.pos-wtbl .pos-x{margin-top:0}
@@ -17929,7 +17930,9 @@ function camCallOf(r){return r.key==="recordingTarget"||!!(r.streamSet||r.stream
 function camCallRun(n,r){
   if(r.key==="recordingTarget")return API.put(`/units/${n.id}/recording-target`,{serverId:r.to?.serverId||null,copies:r.to?.copies||[]}).then(u=>{hwApplyUnit(u);treeMatchCache.clear();searchMatchCache.clear();renderTreeSoon()});
   if(r.streamSet){const{uid,props,name}=r.streamSet,body={...(Object.keys(props).length?{properties:props}:{}),...(name!=null?{name}:{})};
-    return API.patch(`/units/${uid}`,body,hwVer.get(uid)).then(u=>{if(u?.version!=null)hwVer.set(uid,u.version)})}
+    // Обмен номерами потоков (streamingId) поднимает версию второго потока: версии потоков камеры перечитываются,
+    // иначе следующий шаг плана по второму потоку уйдёт с прежним If-Match и получит 412
+    return API.patch(`/units/${uid}`,body,hwVer.get(uid)).then(u=>{if(u?.version!=null)hwVer.set(uid,u.version);if("streamingId" in props)return hwStreamsGet(n.id)})}
   if(r.streamAdd){
     const x=r.streamAdd,props=Object.fromEntries(["res","fps",...Object.values(CV_SRV)].filter(k=>x[k]!=null&&x[k]!=="").map(k=>[k,x[k]]));
     return unitsCreate([{kind:kindToCreate("stream",nodeKind(n)),parentId:n.id,name:x.name,properties:props}]).then(([u])=>{
@@ -25867,7 +25870,6 @@ function pmKey(id,e){
 // Правка идёт в черновик карточки (n.xprops.fisheyeCircles, одна строка плана «Круг объектива»); пределы — из схемы вида камеры.
 // Круг не задан — на кадре вписанный круг (пунктиром): калибровки нет, драйвер берёт его сам
 const fcStreamSel=new Map();
-let fcDrag=false;
 function fcSchema(n){return nodeProps(n).fisheyeCircles||null}
 function fcRo(n){return!canWrite(n,"fisheyeCircles")||!!fcSchema(n)?.readOnly}
 function fcLim(n){const p=fcSchema(n)?.items?.properties||{},r=k=>({min:p[k]?.minimum??0,max:p[k]?.maximum??1});return{x:r("x"),y:r("y"),r:r("r"),items:fcSchema(n)?.maxItems||8}}
@@ -25911,7 +25913,7 @@ function fcBodyHtml(n){
     <span class="pm-frame-t">${edCapHtml(key)}</span></div>`;
   const f=(k,l,lim)=>`<label>${i18n(l)}<input type="number" min="${lim.min}" max="${lim.max}" step="0.01" value="${c[k].toFixed(2)}" data-fc-n="${k}" ${ro?"disabled":""} ${onEv("change",["fcNumSet",n.id,k,onEv.value])}></label>`;
   const nums=`<div class="fc-nums">${f("x","Центр X",L.x)}${f("y","Центр Y",L.y)}${f("r","Радиус",L.r)}</div>`;
-  const off=n.online===false?`<p class="sub pm-off">${i18n("Камера не на связи. Области можно править на последнем кадре.")}</p>`:"";
+  const off=n.online===false?`<p class="sub pm-off">${i18n("Камера не на связи. Круг можно править на последнем кадре.")}</p>`:"";
   return`${tools}${stage}${off}${nums}<p class="sub dw-hint">${i18n("Перетащить круг, чтобы сдвинуть его. Перетащить точку на круге, чтобы изменить диаметр.")}</p>`;
 }
 function fcGeoSvg(n){
@@ -25921,7 +25923,7 @@ function fcGeoSvg(n){
     <circle class="fc-hd" data-h="1" cx="${(cx+r).toFixed(2)}" cy="${cy.toFixed(2)}" r="1.7"><title>${i18n("Тянуть, чтобы изменить диаметр")}</title></circle>`;
 }
 function fcNode(id){return find(id)?.n||null}
-function fcRepaint(n){const b=document.querySelector(`#main [data-fc="${n.id}"] [data-fc-body]`);if(!b){paint();return}const had=document.activeElement?.matches?.("[data-fc-stage]");b.innerHTML=fcBodyHtml(n);edSync();if(had)document.querySelector("#main [data-fc-stage]")?.focus({preventScroll:true})}
+function fcRepaint(n){const b=document.querySelector(`#main [data-fc="${n.id}"] [data-fc-body]`);if(!b){paint();return}const had=document.activeElement?.matches?.("[data-fc-stage]");b.innerHTML=fcBodyHtml(n);mainSeen.html=null;edSync();if(had)document.querySelector("#main [data-fc-stage]")?.focus({preventScroll:true})}
 function fcPaint(n){
   const g=document.querySelector("#main [data-fc-geo]");if(g)g.innerHTML=fcGeoSvg(n);
   const c=fcCircle(n,fcStream(n));document.querySelectorAll("#main [data-fc-n]").forEach(i=>{i.value=c[i.dataset.fcN].toFixed(2)});
@@ -25946,9 +25948,8 @@ function fcDown(id,st,e){
   const c0=fcCircle(n,fcStream(n)),move=h
     ?q=>fcSet(n,fcFit(n,{...c0,r:Math.hypot((q[0]-c0.x)*DW_X,(q[1]-c0.y)*DW_Y)/DW_X}))
     :q=>fcSet(n,fcFit(n,{...c0,x:c0.x+q[0]-p0[0],y:c0.y+q[1]-p0[1]}));
-  fcDrag=true;
   const mm=ev=>{const q=dwXY(st,ev);if(!q)return;move(q);fcPaint(n)};
-  const up=()=>{window.removeEventListener("mousemove",mm);window.removeEventListener("mouseup",up);fcDrag=false;fcRepaint(n)};
+  const up=()=>{window.removeEventListener("mousemove",mm);window.removeEventListener("mouseup",up);fcRepaint(n)};
   window.addEventListener("mousemove",mm);window.addEventListener("mouseup",up);
 }
 function fcKey(id,e){
@@ -25971,9 +25972,15 @@ function fcKey(id,e){
 const OT_STYLE_RU={normal:"Обычный",bold:"Жирный",italic:"Курсив","bold-italic":"Жирный курсив",underline:"Подчёркнутый",strikeout:"Зачёркнутый"};
 // Цвета — данные примера (как цвет титров кассы): быстрый выбор; «Другой цвет» открывает полную палитру
 const OT_COLORS=[["#ffffff","Белый"],["#ffd60a","Жёлтый"],["#3ddc84","Зелёный"],["#22d3ee","Голубой"],["#ff4d4f","Красный"],["#000000","Чёрный"]];
-const OT_KEYS=["text","pos","font","style","size","height","color","outline","outlineColor","outlineW","bg","bgColor","bgClear"];
+const OT_KEYS=["text","pos","font","fontName","style","underline","strikeout","size","height","color","outline","outlineColor","outlineW","bg","bgColor","bgClear"];
 const otStore=new Map(),otShots=new Map();let otSeq=0;
 let ot={id:null,tool:false,sel:null,view:false,drag:false,inl:null};
+// Шрифт надписи: fontName (любой шрифт сервера, vms.camera/1 1.11) главнее font (перечень имён профиля 1.5);
+// font держит имя из перечня — его читают клиенты, которые fontName не знают
+const otFont=a=>a.fontName||a.font;
+// Подчёркивание и зачёркивание — флажки underline, strikeout (1.11) поверх начертания style
+const otDeco=a=>[a.underline&&"underline",a.strikeout&&"line-through"].filter(Boolean).join(" ");
+const otHas=(n,k)=>!!otSchema(n)?.items?.properties?.[k];
 // Умолчания надписи — default схемы вида (otDef): новая надпись берёт их, а не константы страницы
 function otDef(n){const p=otSchema(n)?.items?.properties||{},o={};OT_KEYS.forEach(k=>{if(p[k]?.default!==undefined)o[k]=p[k].default});return o}
 // Высота текста — доля высоты кадра; size в пунктах для кадра высотой 1080 держится рядом (size = height × 1080 / 1,73)
@@ -25990,7 +25997,7 @@ function otMax(n){return otSchema(n)?.maxItems||8}
 function otSize(n){const s=otSchema(n)?.items?.properties?.size;return{min:s?.minimum??8,max:s?.maximum??200}}
 function otHeight(n){const s=otSchema(n)?.items?.properties?.height;return s?{min:s.minimum??.05,max:s.maximum??1}:null}
 function otTextMax(n){return otSchema(n)?.items?.properties?.text?.maxLength||128}
-function otFontMax(n){return otSchema(n)?.items?.properties?.font?.maxLength||64}
+function otFontMax(n){return otSchema(n)?.items?.properties?.fontName?.maxLength||64}
 // Начертания — из enum схемы вида; подпись неизвестного значения — его код
 function otStyles(n){return(otSchema(n)?.items?.properties?.style?.enum||Object.keys(OT_STYLE_RU)).map(v=>[v,OT_STYLE_RU[v]||v])}
 // Шрифты — со своего сервера камеры (fonts, vms.server/1 1.6); шрифт надписи, которого в списке нет, остаётся пунктом списка
@@ -26030,7 +26037,7 @@ function otShotAt(n){if(!otShots.has(n.id))otShots.set(n.id,Date.now());return n
 // Окно надписи по тексту: размер букв в единицах кадра (DW_Y — высота кадра), ширина — оценка по средней ширине буквы шрифта
 const OT_W={"Arial":.55,"Segoe UI":.54,"Verdana":.63,"Courier New":.6,"Consolas":.55};
 function otFs(a){return a.height*DW_Y/1.3}
-function otBox(a){const fs=otFs(a),pad=fs*.25,w=Math.max(1,(a.text||" ").length)*fs*(OT_W[a.font]||.56)*(/bold/.test(a.style)?1.07:1)+pad*2;
+function otBox(a){const fs=otFs(a),pad=fs*.25,w=Math.max(1,(a.text||" ").length)*fs*(OT_W[otFont(a)]||.56)*(/bold/.test(a.style)?1.07:1)+pad*2;
   return{x:a.pos[0]*DW_X,y:a.pos[1]*DW_Y,w,h:fs*1.3,fs,pad}}
 function otFits(a){const b=otBox(a);return b.x+b.w<=DW_X+.01&&b.y+b.h<=DW_Y+.01}
 // Значения вида проверены: цвет — #rrggbb, шрифт и начертание — из списков (значения уходят в атрибуты style и SVG)
@@ -26044,7 +26051,17 @@ function otSafe(a,n){
   a.pos=(Array.isArray(a.pos)?a.pos:[0,0]).slice(0,2).map(v=>Number.isFinite(+v)?+Math.min(1,Math.max(0,+v)).toFixed(4):0);
   ["color","outlineColor","bgColor"].forEach(k=>{if(!OT_HEX.test(a[k]||""))a[k]=d[k]||"#000000"});
   // Имя шрифта идёт в атрибуты и стиль: кавычки, скобки, обратная косая и точка с запятой из него убраны
-  a.font=String(a.font||d.font||"").replace(/['"\\<>;{}]/g,"").slice(0,n?otFontMax(n):64)||d.font||"";
+  const clean=v=>String(v||"").replace(/['"\\<>;{}]/g,"").slice(0,n?otFontMax(n):64);
+  // Данные 1.11 до флажков: style underline или strikeout — обычное начертание и флажок
+  if(a.style==="underline"||a.style==="strikeout"){a[a.style]=true;a.style="normal"}
+  const fe=n&&otSchema(n)?.items?.properties?.font?.enum;
+  if(n&&otHas(n,"fontName")){
+    // Шрифт вне перечня font уходит в fontName; font — прежнее имя из перечня или умолчание
+    const want=clean(a.fontName||a.font);
+    if(fe?fe.includes(want):want)a.font=want;else if(fe&&!fe.includes(a.font))a.font=d.font||fe[0];
+    if(want&&want!==a.font)a.fontName=want;else delete a.fontName;
+  }else{a.font=clean(a.font)||d.font||"";if(fe&&!fe.includes(a.font))a.font=d.font||fe[0];delete a.fontName}
+  ["underline","strikeout"].forEach(k=>{if(n&&otHas(n,k))a[k]=!!a[k];else delete a[k]});
   if(!(n?otStyles(n):Object.entries(OT_STYLE_RU)).some(x=>x[0]===a.style))a.style=d.style||"normal";
   return a}
 function otEdit(n){otFocus(n);return otOf(n)}
@@ -26067,14 +26084,14 @@ function otBodyHtml(n){
   const add=`<button type="button" id="ot-add" class="btn s${c.tool?" on":""}" aria-pressed="${c.tool}" ${ro?`disabled data-tip="${i18n("Сервер не принимает правку надписей")}"`:full?`disabled data-tip="${i18n("Надписей уже")} ${max}. ${i18n("Сначала убрать одну надпись.")}"`:""} ${onEv("click",["otTool",n.id])}>${lu("plus")}${i18n("Добавить надпись")}</button>`;
   const tools=`<div class="dw-tools">${add}<span class="dw-lay"><button type="button" id="ot-view" class="btn s${c.view?" on":""}" aria-pressed="${c.view}" data-tip="${i18n("Показать кадр так, как его видит оператор: без рамок")}" ${onEv("click",["otView",n.id])}>${lu(c.view?"eye-off":"eye")}${i18n("Как видит оператор")}</button></span></div>`;
   const inl=c.inl&&list.find(a=>a.id===c.inl),ib=inl&&otBox(inl);
-  const inlEl=inl?`<input type="text" class="ot-inl" maxlength="${otTextMax(n)}" value="${escHtml(inl.text)}" aria-label="${i18n("Текст надписи")}" style="left:${(ib.x/DW_X*100).toFixed(2)}%;top:${(ib.y/DW_Y*100).toFixed(2)}%;font-size:${(ib.fs/DW_X*100).toFixed(3)}cqw;font-family:'${escHtml(inl.font)}';color:${escHtml(inl.color)}" ${onEv("keydown",["otInlKey",n.id,inl.id,onEv.event])} ${onEv("blur",["otInlEnd",n.id,inl.id,onEv.value])}>`:"";
+  const inlEl=inl?`<input type="text" class="ot-inl" maxlength="${otTextMax(n)}" value="${escHtml(inl.text)}" aria-label="${i18n("Текст надписи")}" style="left:${(ib.x/DW_X*100).toFixed(2)}%;top:${(ib.y/DW_Y*100).toFixed(2)}%;font-size:${(ib.fs/DW_X*100).toFixed(3)}cqw;font-family:'${escHtml(otFont(inl))}';${otDeco(inl)?`text-decoration:${otDeco(inl)};`:""}color:${escHtml(inl.color)}" ${onEv("keydown",["otInlKey",n.id,inl.id,onEv.event])} ${onEv("blur",["otInlEnd",n.id,inl.id,onEv.value])}>`:"";
   const stage=`<div class="dw-stage ot-stage${c.tool?" draw":""}" tabindex="0" role="application" aria-label="${i18n("Кадр камеры: надписи поверх видео")}" data-ot-stage="${escHtml(n.id)}"${ro?"":` ${onEv("mousedown",["otDown",n.id,onEv.el,onEv.event])} ${onEv("dblclick",["otDbl",n.id,onEv.event])} ${onEv("keydown",["otKey",n.id,onEv.event])}`}>
       ${dwSceneSvg()}<svg class="ot-ov" viewBox="0 0 ${DW_X} ${DW_Y}" preserveAspectRatio="none" data-ot-geo>${otGeoSvg(n)}</svg>${inlEl}
       <span class="pm-frame-t ot-frame-t">${i18n("Стоп-кадр")} · ${escHtml(otShotAt(n))}</span></div>`;
   const under=`<div class="pm-under"><p class="sub dw-hint" data-ot-hint>${i18n(otHint(n))}</p><button type="button" class="btn s" data-tip="${i18n("Взять с камеры новый кадр. Надписи остаются на своих местах кадра.")}" ${onEv("click",["otShot",n.id])}>${lu("refresh-cw")}${i18n("Новый кадр")}</button></div>`;
   const rows=list.length?list.map((a,i)=>{
       const on=c.sel===a.id,bad=!otFits(a),nm=a.text||i18n("Пустая надпись");
-      return`<div class="ot-row${on?" on":""}"><div class="ot-rh"><i class="dw-sw ot-sw" style="background:${escHtml(a.color)}"></i><button type="button" id="ot-r-${escHtml(a.id)}" class="lk ot-name" aria-expanded="${on}"${on?` aria-controls="ot-f-${i}"`:""} data-tip="${escHtml(nm)}" ${onEv("click",["otSel",n.id,a.id])}>${escHtml(nm)}</button>${bad?`<span class="ot-warn" data-tip="${i18n("Надпись выходит за край кадра")}" aria-label="${i18n("Надпись выходит за край кадра")}">${lu("triangle-alert")}</span>`:""}<span class="sub ot-meta">${escHtml(a.font)}, ${otHeight(n)&&a.height!=null?`${Math.round(a.height*100)} %`:a.size}</span><button type="button" class="btn s pm-del"${ro?" disabled":""} data-tip="${i18n("Убрать надпись")}" aria-label="${i18n("Убрать надпись")}: ${escHtml(nm)}" ${onEv("click",["otDel",n.id,a.id])}>${lu("trash")}</button></div>${on?otFormHtml(n,a,i,ro):""}</div>`}).join("")
+      return`<div class="ot-row${on?" on":""}"><div class="ot-rh"><i class="dw-sw ot-sw" style="background:${escHtml(a.color)}"></i><button type="button" id="ot-r-${escHtml(a.id)}" class="lk ot-name" aria-expanded="${on}"${on?` aria-controls="ot-f-${i}"`:""} data-tip="${escHtml(nm)}" ${onEv("click",["otSel",n.id,a.id])}>${escHtml(nm)}</button>${bad?`<span class="ot-warn" data-tip="${i18n("Надпись выходит за край кадра")}" aria-label="${i18n("Надпись выходит за край кадра")}">${lu("triangle-alert")}</span>`:""}<span class="sub ot-meta">${escHtml(otFont(a))}, ${otHeight(n)&&a.height!=null?`${Math.round(a.height*100)} %`:a.size}</span><button type="button" class="btn s pm-del"${ro?" disabled":""} data-tip="${i18n("Убрать надпись")}" aria-label="${i18n("Убрать надпись")}: ${escHtml(nm)}" ${onEv("click",["otDel",n.id,a.id])}>${lu("trash")}</button></div>${on?otFormHtml(n,a,i,ro):""}</div>`}).join("")
     :`<p class="sub pm-empty">${i18n("Надписей нет. Client показывает кадр без текста.")}</p>`;
   const head=`<div class="pm-h">${i18n("Надписи")}<span class="sub ot-cnt">${list.length} ${i18n("из")} ${max}</span>${list.length>1&&!ro?`<button type="button" class="lk pm-clr" ${onEv("click",["otClear",n.id])}>${i18n("Убрать все")}</button>`:""}</div>`;
   const copy=list.length&&!ro&&cpCanCopy(n)?`<div class="ot-copy"><button type="button" class="btn s" data-tip="${i18n("Поставить такие же надписи на другие камеры")}" ${onEv("click",["otCopy",n.id])}>${i18n("Применить к другим")}…</button></div>`:"";
@@ -26087,17 +26104,18 @@ function otBodyHtml(n){
 }
 function otFormHtml(n,a,i,ro){
   const bad=!otFits(a),fid=`ot-${i}`,id=n.id,ev=(k,v)=>onEv("change",["otSet",id,a.id,k,v]);
-  const sel=(k,opts)=>`<select id="${fid}-${k}" ${ev(k,onEv.value)}>${opts.map(([v,t])=>`<option value="${escHtml(v)}" ${String(v)===String(a[k])?"selected":""}>${i18n(t)}</option>`).join("")}</select>`;
+  const sel=(k,opts,cur=a[k])=>`<select id="${fid}-${k}" ${ev(k,onEv.value)}>${opts.map(([v,t])=>`<option value="${escHtml(v)}" ${String(v)===String(cur)?"selected":""}>${i18n(t)}</option>`).join("")}</select>`;
   const other=!OT_COLORS.some(x=>x[0]===a.color);
   const quick=OT_COLORS.map(([c,l],j)=>{const on=a.color===c,tab=on||other&&j===0;return`<button type="button" id="${fid}-c${j}" class="ot-c${on?" on":""}" role="radio" aria-checked="${on}" tabindex="${tab?0:-1}" aria-label="${i18n(l)}" data-tip="${i18n(l)}" style="--c:${c}" ${onEv("click",["otSet",id,a.id,"color",c])} ${onEv("keydown",["otColorKey",id,a.id,j,onEv.event])}></button>`}).join("");
   const sz=otSize(n),ht=otHeight(n);
   return`<div class="ot-form" id="ot-f-${i}"><fieldset class="ot-fs"${ro?" disabled":""}>
     <div class="g ot-g">
       <div class="sf-wide"><label for="${fid}-t">${i18n("Текст")}</label><input id="${fid}-t" class="ot-inp" type="text" maxlength="${otTextMax(n)}" value="${escHtml(a.text)}" ${onEv("input",["otSet",id,a.id,"text",onEv.value])}><p class="sub ot-msg ot-rule" data-ot-empty style="display:none">${i18n("Пустой текст не сохраняется. Чтобы убрать надпись, нажать корзину.")}</p></div>
-      <div><label for="${fid}-font">${i18n("Шрифт")}</label>${sel("font",fontOpts(n,a.font).map(f=>[f,f]))}</div>
+      <div><label for="${fid}-font">${i18n("Шрифт")}</label>${sel("font",fontOpts(n,otFont(a)).map(f=>[f,f]),otFont(a))}</div>
       <div><label for="${fid}-style">${i18n("Начертание")}</label>${sel("style",otStyles(n))}</div>
       ${ht?`<div><label for="${fid}-height">${i18n("Высота текста, % кадра")}</label><input id="${fid}-height" type="number" min="${Math.round(ht.min*100)}" max="${Math.round(ht.max*100)}" step="1" value="${Math.round(a.height*100)}" ${ev("height",onEv.value)}></div>`
       :`<div><label for="${fid}-size">${i18n("Размер, пт")}</label><input id="${fid}-size" type="number" min="${sz.min}" max="${sz.max}" step="2" value="${a.size}" ${ev("size",onEv.value)}></div>`}
+      ${otHas(n,"underline")||otHas(n,"strikeout")?`<div class="ot-deco">${["underline","strikeout"].filter(k=>otHas(n,k)).map(k=>`<label class="chk"><input type="checkbox" id="${fid}-${k}" ${a[k]?"checked":""} ${ev(k,onEv.checked)}> ${i18n(k==="underline"?"Подчёркнутый":"Зачёркнутый")}</label>`).join("")}</div>`:""}
       <div class="sf-wide"><label id="${fid}-cl">${i18n("Цвет текста")}</label><div class="ot-cs" role="radiogroup" aria-labelledby="${fid}-cl">${quick}<label class="ot-more${other?" on":""}" data-tip="${i18n("Другой цвет: полная палитра")}"><input type="color" id="${fid}-color" value="${escHtml(colorFull(a.color))}" aria-label="${i18n("Другой цвет")}" ${ev("color",onEv.value)}>${i18n("Другой")}</label></div></div>
       <div class="sf-wide ot-pair"><label class="chk"><input type="checkbox" id="${fid}-ol" ${a.outline?"checked":""} ${ev("outline",onEv.checked)}> ${i18n("Обводка")}</label>${a.outline?`<input type="color" id="${fid}-oc" class="exp-swatch" value="${escHtml(colorFull(a.outlineColor))}" aria-label="${i18n("Цвет обводки")}" data-tip="${i18n("Цвет обводки")}" ${ev("outlineColor",onEv.value)}><select id="${fid}-ow" aria-label="${i18n("Толщина обводки")}" ${ev("outlineW",onEv.value)}>${[1,2,3,4].map(w=>`<option value="${w}" ${a.outlineW===w?"selected":""}>${w} ${i18n("пт")}</option>`).join("")}</select>`:""}</div>
       <div class="sf-wide ot-pair"><label class="chk"><input type="checkbox" id="${fid}-bg" ${a.bg?"checked":""} ${ev("bg",onEv.checked)}> ${i18n("Фон")}</label>${a.bg?`<input type="color" id="${fid}-bc" class="exp-swatch" value="${escHtml(colorFull(a.bgColor))}" aria-label="${i18n("Цвет фона")}" data-tip="${i18n("Цвет фона")}" ${ev("bgColor",onEv.value)}><span class="pos-range ot-range"><label for="${fid}-clr">${i18n("Прозрачность")}: ${a.bgClear} %</label><input id="${fid}-clr" type="range" min="0" max="90" step="5" value="${a.bgClear}" ${ev("bgClear",onEv.value)}></span>`:""}</div>
@@ -26121,7 +26139,7 @@ function otGeoSvg(n){
   otOf(n).forEach(a=>{
     const b=otBox(a),on=c.sel===a.id,bad=!otFits(a),st=a.style;
     if(a.bg)h+=`<rect x="${b.x.toFixed(2)}" y="${b.y.toFixed(2)}" width="${b.w.toFixed(2)}" height="${b.h.toFixed(2)}" fill="${escHtml(a.bgColor)}" fill-opacity="${(1-a.bgClear/100).toFixed(2)}"/>`;
-    if(c.inl!==a.id)h+=`<text class="ot-tx" x="${(b.x+b.pad).toFixed(2)}" y="${(b.y+b.h*.52).toFixed(2)}" font-family="${escHtml(a.font)}" font-weight="${/bold/.test(st)?700:400}" font-style="${/italic/.test(st)?"italic":"normal"}"${st==="underline"?` text-decoration="underline"`:st==="strikeout"?` text-decoration="line-through"`:""} font-size="${b.fs.toFixed(2)}" fill="${escHtml(a.color)}"${a.outline?` stroke="${escHtml(a.outlineColor)}" stroke-width="${(a.outlineW*b.fs/18).toFixed(2)}"`:""}>${escHtml(a.text)}</text>`;
+    if(c.inl!==a.id)h+=`<text class="ot-tx" x="${(b.x+b.pad).toFixed(2)}" y="${(b.y+b.h*.52).toFixed(2)}" font-family="${escHtml(otFont(a))}" font-weight="${/bold/.test(st)?700:400}" font-style="${/italic/.test(st)?"italic":"normal"}"${otDeco(a)?` text-decoration="${otDeco(a)}"`:""} font-size="${b.fs.toFixed(2)}" fill="${escHtml(a.color)}"${a.outline?` stroke="${escHtml(a.outlineColor)}" stroke-width="${(a.outlineW*b.fs/18).toFixed(2)}"`:""}>${escHtml(a.text)}</text>`;
     if(!c.view)h+=`<rect class="ot-a${on?" sel":""}${bad?" bad":""}" data-o="${escHtml(a.id)}" x="${b.x.toFixed(2)}" y="${b.y.toFixed(2)}" width="${b.w.toFixed(2)}" height="${b.h.toFixed(2)}"><title>${escHtml(a.text)}</title></rect>`;
   });
   return h+"</g>";
@@ -26161,16 +26179,20 @@ function otSet(id,aid,k,v){
   else if(k==="height"){a.height=Math.max(ht.min,Math.min(ht.max,(+v||0)/100));a.size=otSizeOfHeight(a.height)}
   else if(k==="outlineW"||k==="bgClear")a[k]=+v;
   else if(k==="x"||k==="y"){const j=k==="x"?0:1,p=a.pos.slice(),b=otBox(a),lim=j?Math.max(0,1-b.h/DW_Y):Math.max(0,1-b.w/DW_X);p[j]=otClamp(Math.min(lim,(+v||0)/100));a.pos=p}
-  else if(k==="outline"||k==="bg")a[k]=!!v;
+  else if(k==="outline"||k==="bg"||k==="underline"||k==="strikeout")a[k]=!!v;
+  else if(k==="font"){if(otHas(n,"fontName"))a.fontName=v;else a.font=v}
   else if(k in a)a[k]=v;
   otSafe(a,n);otCommit(n);
   // Текст — сразу, с фокусом в поле. Остальное — кадр сразу, блок после смены фокуса: Tab или щелчок по соседнему полю
   // не теряется, фокус возвращается по id
   if(k==="text")otRepaint(n,true);else{otPaintGeo(n);setTimeout(()=>{if(otNode(id))otRepaint(n,true)},0)}
 }
+// Новая надпись — чёрная, как в Axxon One (web-configurator overlayText.ts). Умолчание цвета в схеме (#ffffff) —
+// для надписей, у которых цвет не задан: так их показывали и раньше
+const OT_NEW_COLOR="#000000";
 function otAdd(n,p){
   const l=otEdit(n);if(l.length>=otMax(n)){ot.tool=false;otRepaint(n);toast(`${i18n("Надписей не больше")} ${otMax(n)}`);return}
-  const a=otSafe(otNew("n"+(Date.now()%1e7)+"_"+(++otSeq),String(n.name||i18n("Надпись")).slice(0,otTextMax(n)),[otClamp(p[0]),otClamp(p[1])],null,n),n);
+  const a=otSafe(otNew("n"+(Date.now()%1e7)+"_"+(++otSeq),String(n.name||i18n("Надпись")).slice(0,otTextMax(n)),[otClamp(p[0]),otClamp(p[1])],{color:OT_NEW_COLOR},n),n);
   l.push(a);otCommit(n);ot.sel=a.id;ot.tool=false;ot.inl=a.id;otRepaint(n);
 }
 function otDown(id,st,e){
@@ -26245,7 +26267,7 @@ function otCopyText(src){const l=otOf(src);return l.length?l.map(a=>`«${a.text}
 // Получатель группы «Надписи на кадре»: у вида камеры есть свойство overlayTexts
 function otCanGet(n){return handCam(n)&&!!otSchema(n)&&!otRo(n)}
 // Строка плана карточки: одна строка «Надписи на кадре». «Было» — число надписей, «Станет» — что добавили, изменили, убрали
-const OT_KEY_RU={text:"текст",font:"шрифт",style:"начертание",size:"размер",height:"высота текста",color:"цвет",outline:"обводка",outlineColor:"цвет обводки",outlineW:"толщина обводки",bg:"фон",bgColor:"цвет фона",bgClear:"прозрачность фона",pos:"место"};
+const OT_KEY_RU={text:"текст",font:"шрифт",fontName:"шрифт",style:"начертание",underline:"подчёркивание",strikeout:"зачёркивание",size:"размер",height:"высота текста",color:"цвет",outline:"обводка",outlineColor:"цвет обводки",outlineW:"толщина обводки",bg:"фон",bgColor:"цвет фона",bgClear:"прозрачность фона",pos:"место"};
 // Значение ключа для строки плана
 function otVal(a,k){
   const on=v=>i18n(v?"вкл.":"выкл.");
@@ -26255,7 +26277,8 @@ function otVal(a,k){
   if(k==="color")return otColorName(a.color).toLowerCase();
   if(k==="style")return i18n(OT_STYLE_RU[a.style]||a.style).toLowerCase();
   if(k==="pos")return`${i18n("слева")} ${Math.round(a.pos[0]*100)} %, ${i18n("сверху")} ${Math.round(a.pos[1]*100)} %`;
-  if(k==="outline")return on(a.outline);
+  if(k==="outline"||k==="underline"||k==="strikeout")return on(a[k]);
+  if(k==="font"||k==="fontName")return otFont(a);
   if(k==="outlineW")return`${a.outlineW} ${i18n("пт")}`;
   if(k==="bg")return on(a.bg);
   if(k==="bgClear")return`${a.bgClear} %`;
@@ -26274,7 +26297,8 @@ function otDiffText(n,from,to){
   now.forEach(a=>{const w=was.get(a.id);
     if(!w){out.push(`${i18n("добавлена")} «${a.text}»`);return}
     // Размер в пунктах идёт за высотой текста: в плане одна строка «высота текста»
-    const ch=OT_KEYS.filter(k=>JSON.stringify(w[k])!==JSON.stringify(a[k])&&!(k==="size"&&w.height!==a.height));
+    // Шрифт — одна строка по видимому имени (fontName или font)
+    const ch=OT_KEYS.filter(k=>k==="fontName"?false:k==="font"?otFont(w)!==otFont(a):JSON.stringify(w[k])!==JSON.stringify(a[k])&&!(k==="size"&&w.height!==a.height));
     if(ch.length)out.push(`«${w.text}»: ${ch.map(k=>`${i18n(OT_KEY_RU[k])} — ${otChange(w,a,k)}`).join(", ")}`)});
   was.forEach((a,id)=>{if(!now.some(x=>x.id===id))out.push(`${i18n("убрана")} «${a.text}»`)});
   return out.join("; ")
@@ -26955,7 +26979,7 @@ function posFontHeight(n){const h=posVal(n,"overlayFontHeight");return h!=null&&
 const POS_STYLES=[["bold","Ж","Жирный"],["italic","К","Курсив"],["underline","Ч","Подчёркнутый"],["strikeout","З","Зачёркнутый"]];
 function posStyleHtml(n){
   const cur=posVal(n,"overlayFontStyle")||[],en=nodeProps(n).overlayFontStyle?.items?.enum||POS_STYLES.map(x=>x[0]);
-  return`<div class="pos-sty-w"${pfa(n,"overlayFontStyle")}><label>${i18n("Начертание")}</label><div class="pos-sty" role="group" aria-label="${i18n("Начертание")}">${POS_STYLES.filter(x=>en.includes(x[0])).map(([v,l,t])=>`<button type="button" class="btn s pos-sty-${v}${cur.includes(v)?" on":""}" aria-pressed="${cur.includes(v)}" aria-label="${i18n(t)}" data-tip="${i18n(t)}" ${onEv("click",["posStyleTog",`${n.id}`,v])}>${l}</button>`).join("")}</div></div>`;
+  return`<div class="pos-sty-w"${pfa(n,"overlayFontStyle")}><label>${i18n("Начертание")}</label><div class="pos-sty" role="group" aria-label="${i18n("Начертание")}">${POS_STYLES.filter(x=>en.includes(x[0])).map(([v,l,t])=>`<button type="button" class="btn s pos-sty-${v}${cur.includes(v)?" on":""}" aria-pressed="${cur.includes(v)}" aria-label="${i18n(t)}" data-tip="${i18n(t)}" ${onEv("click",["posStyleTog",`${n.id}`,v])}>${i18n(l)}</button>`).join("")}</div></div>`;
 }
 function posStyleTog(id,v){
   const n=find(id)?.n;if(!n)return;

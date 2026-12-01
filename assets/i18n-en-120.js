@@ -1,5 +1,10 @@
 // Английский прототипа 120 (docs/TEXTS.md, «Как менять текст безопасно»): подключён после assets/i18n-en.js
 Object.assign(window.I18N_EN,{
+"Ж":"B",
+"К":"I",
+"Ч":"U",
+"З":"S",
+"Камера не на связи. Круг можно править на последнем кадре.":"The camera is offline. You can change the circle on the last frame.",
 "Высота текста, % кадра":"Text height, % of frame",
 "Подчёркнутый":"Underline",
 "Зачёркнутый":"Strikethrough",

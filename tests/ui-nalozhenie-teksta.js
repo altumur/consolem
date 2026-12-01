@@ -28,6 +28,7 @@ UiCheck(async ({ ok, until, absent }) => {
   const DEF = (p) => nodeProps(find(CAM).n).overlayTexts.items.properties[p]?.default;
   // Цвет новой надписи: страница с otDef берёт умолчание схемы (vms.camera/1 1.11 — чёрный), index.html до переноса прототипа 120 — белый
   const COLOR0 = typeof otDef === "function" ? DEF("color") : "#ffffff";
+  const FONT = (x) => x.fontName || x.font;
 
   goApp("hw");
   await hwEnsure([CAM, CAM2]);
@@ -104,10 +105,10 @@ UiCheck(async ({ ok, until, absent }) => {
   // Смена поля не уводит фокус: блок перерисован, фокус на том же поле
   const fs = main().querySelector('.ot-row.on select[id$="-font"]');
   fs.focus(); fs.value = "Verdana"; fs.dispatchEvent(new Event("change", { bubbles: true }));
-  ok(await until(() => list()[1].font === "Verdana" && document.activeElement?.id === fs.id && document.activeElement !== fs), "после смены шрифта фокус — на поле «Шрифт»");
+  ok(await until(() => FONT(list()[1]) === "Verdana" && document.activeElement?.id === fs.id && document.activeElement !== fs), "после смены шрифта фокус — на поле «Шрифт»");
   otSet(CAM, nid, "font", "Arial");
   otSet(CAM, nid, "color", "red\"><b>x");
-  ok(list()[1].color === COLOR0, "цвет не по образцу #rrggbb не принят");
+  ok(list()[1].color === COLOR0, "цвет не по образцу #rrggbb не принят: умолчание схемы");
   otSet(CAM, nid, "color", "#ffd60a");
   otSet(CAM, nid, "bg", true);
   ok(geo().querySelectorAll("g > rect:not(.ot-a)").length === 1, "фон рисует подложку под текстом");
