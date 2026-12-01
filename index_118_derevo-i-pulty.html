@@ -292,6 +292,8 @@ html[data-theme="light"] .status-pop .mi.on{background:var(--one-surface-muted);
 .filt-pop .mi-eye.on{color:var(--one-fg);background:var(--one-selected-neutral)}
 .filt-hint{font-size:11px;color:var(--mu);margin-top:3px}
 .filt-hint:empty{display:none;margin:0}
+.filt-hint:not(:empty){display:flex;align-items:center;gap:6px}.filt-hint-t{flex:1;min-width:0}.filt-steps{display:inline-flex;gap:2px;margin-left:auto}
+.filt-step{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:1px solid transparent;border-radius:var(--one-radius-control,6px);background:none;color:var(--mu);cursor:pointer}.filt-step:hover:not(:disabled){background:var(--one-control-hover);color:var(--fg)}.filt-step:disabled{opacity:.4;cursor:default}
 .tree{flex:1;overflow:auto;min-height:0;scrollbar-width:thin;scrollbar-color:var(--one-border) transparent}
 .tree::-webkit-scrollbar{width:6px}
 .tree::-webkit-scrollbar-track{background:transparent}
@@ -976,6 +978,11 @@ table.ips-ch .ips-nm small{display:block;color:var(--mu);font-size:11px}
 .ips-sel b{font-weight:600}
 .ips-sel .btn,.ips-sel .lk{white-space:nowrap}
 .ips-foot{margin-top:6px;font-size:12px;color:var(--mu)}
+.ips-ptz{display:inline-flex;vertical-align:-2px;margin-left:6px;color:var(--mu)}
+.ips-rg{display:flex;align-items:center;gap:6px}.ips-rg input{flex:1;min-width:0}
+.ips-rg-err{margin:2px 0 0;min-height:15px;font-size:11px;color:var(--warn,#b26a00);white-space:normal}.ips-rg-err:empty::before{content:"\00a0"}
+table.ips-ch.ips-rgt td,table.ips-ch.ips-in td{overflow:visible}table.ips-ch.ips-rgt tbody tr{cursor:default}table.ips-ch.ips-rgt,table.ips-ch.ips-in{min-width:640px}input.dev-bad,select.dev-bad{border-color:var(--one-danger)}
+table.ips-ch.ips-in td select{width:100%}
 .cs-mode-inh{align-items:flex-start}
 .ips-fa-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 6px}
 .ips-fa-tools input{flex:1 1 100%;min-width:0}
@@ -4007,6 +4014,7 @@ body:has(.ttu) #tst:not(.in-fs){bottom:144px}
 <!-- ONE PSIM: мост по ONE.PSIM.PrototypeKit, подключён после стилей прототипа -->
 <link rel="stylesheet" href="assets/one-psim/bridge.css">
 <script src="assets/i18n-en.js"></script>
+<script src="assets/i18n-en-118.js"></script>
 <!-- API: контракт, эталонный набор, встроенный сервер и клиент (api/README.md) -->
 <script src="api/openapi.js"></script>
 <script src="api/fixture.js"></script>
@@ -4482,6 +4490,8 @@ const LB_EN={domain:"Domain",unalloc:"Unassigned servers",server:"Server",camera
   export:"Export agent",email:"Email notifier",sms:"SMS notifier",ptz:"PTZ",storage:"Built-in storage",archive:"Storage",vol:"Volume"};
 const LB={...LB_RU};
 const SYS=new Set(["export","email","sms"]);
+// Типы узлов видов, которые стоят под сервером и не хранилище: динамик сервера, пульт. Заполняет kindsApply по /kinds
+const SRV_SVC_TYPES=new Set();
 const IPSUB={nvr:"NVR / видеорегистратор",io:"I/O (датчики/реле)",sip:"SIP / аудио",mic:"Микрофоны"};
 const CATS={video:{label:"Видео",icon:"◉"},io:{label:"Ввод-вывод",icon:"◇"},integ:{label:"Интеграции",icon:"◎"},svc:{label:"Службы",icon:"⚙"}};
 // Срез отвечает на вопрос «что показываем», группировка — «как разложено».
@@ -4544,7 +4554,7 @@ const WIZ={
   io:{view:"cam",label:"Ввод-вывод и аудио",types:[["ipsrv-io","I/O устройство","Датчики и реле без камер"],["ipsrv-sip","SIP / аудио","Микрофон и динамик"],["ipsrv-mic","Аудио-шлюз","Только микрофоны"],["sensor","Датчик","На камеру или канал"],["relay","Реле","На камеру или канал"],["mic","Микрофон","На камеру или канал"]]},
   integ:{view:"cam",label:"Интеграции",types:[["eventsrc","Источник событий","POS, кассы, титры"]]},
   acfa:{view:"acfa",label:"ACFA-устройства",types:[["acfa","ACFA-устройство","СКУД или пожарная защита"],["acfa_sensor","Датчик ACFA","Внутри ACFA-устройства"],["acfa_lock","Замок","Внутри ACFA-устройства"],["acfa_fence","Шлейф","Внутри ACFA-устройства"],["relay","Реле","Внутри замка или ACFA-устройства"]]},
-  svc:{view:"sys",label:"Службы",types:[["email","Email-оповещатель","Для правил автоматизации"],["sms","SMS-оповещатель","Для правил автоматизации"],["export","Агент экспорта","Экспорт по правилу"]]}
+  svc:{view:"sys",label:"Службы",types:[["email","Email-оповещатель","Для правил автоматизации"],["sms","SMS-оповещатель","Для правил автоматизации"],["export","Агент экспорта","Экспорт по правилу"],["spk","Динамик сервера","Звук на сервере для правил автоматизации"]]}
 };
 // Производители и модели — из описаний видов (autoRefLists): список от сервера, может быть пуст и бывает на тысячи строк
 const DEVICE_MODELS={};
@@ -4849,10 +4859,12 @@ const API=(()=>{
 const CAPS={operations:new Set(),deviceTypes:new Set(),features:new Set(),found:new Set(),units:new Set(),writable:{}};
 const ACS_TYPES=new Set(["acfa","acfa_sensor","acfa_lock","acfa_fence"]);
 // Может ли оператор завести вид. Вид из foundDeviceTypes находит сервер; единицу из unitTypes — только в СКУД
-function canAdd(type,inAcs){
+// parentKind — вид родителя, под которым создают: вид, который находит сервер, оператор заводит под родителем из createParents
+// (динамик сервера — под сервером; у камеры и IP-сервера динамик находит сервер)
+function canAdd(type,inAcs,parentKind){
   const t=wizKind(type);
   if(!can("type:"+t))return false;
-  return!CAPS.found.has(t)||(CAPS.units.has(t)&&!!inAcs);
+  return!CAPS.found.has(t)||(CAPS.units.has(t)&&!!inAcs)||(!!parentKind&&kindCan(t,"create")&&(KINDS.get(t)?.createParents||[]).includes(parentKind));
 }
 // Правится ли поле записи: capabilities.writableFields; у выведенного ipsrv — ничего
 function canWrite(n,field){
@@ -4905,7 +4917,8 @@ function capsApply(){
       want.filter(code=>!WIZ[g].types.some(t=>t[0]===code)).forEach(code=>WIZ[g].types.push([code,kindText(wizKind(code)),""]));
     });
   }
-  Object.keys(WIZ).forEach(k=>{WIZ[k].types=WIZ[k].types.filter(t=>canAdd(t[0],k==="acfa"));if(!WIZ[k].types.length)delete WIZ[k]});
+  // Служба заводится у сервера: вид, который создают под сервером (динамик сервера), берёт его родителем
+  Object.keys(WIZ).forEach(k=>{WIZ[k].types=WIZ[k].types.filter(t=>canAdd(t[0],k==="acfa",k==="svc"?"server":null));if(!WIZ[k].types.length)delete WIZ[k]});
   sysOptsApply();
   const spec=window.CONSOLEM_OPENAPI,needs=[];
   if(spec)Object.values(spec.paths).forEach(item=>Object.values(item).forEach(o=>{if(o&&o.operationId&&!can(o.operationId))needs.push(o.operationId)}));
@@ -5189,6 +5202,9 @@ function kindsApply(){
   // Кого находит сервер: вид бывает под родителем, под которым его не создают. Единица СКУД: создаётся под СКУД, не в корне
   const acs=new Set([...KINDS.values()].filter(k=>(k.implements||[]).includes("vms.acs/1")).map(k=>k.kind));
   CAPS.found=new Set();CAPS.units=new Set();CAPS.writable={};
+  // Объект сервера, который не хранилище и не том, — служба: «Службы» в дереве, вкладка сервера «Службы» (динамик сервера, пульт)
+  SRV_SVC_TYPES.clear();
+  KINDS.forEach((k,kind)=>{if((k.parents||[]).includes("server")&&!INFRA_SCREENS.has(handScreen(kind))&&!SVC_TYPES.has(kind))SRV_SVC_TYPES.add(screenType(kind))});
   KINDS.forEach((k,kind)=>{
     const cp=k.createParents||[];
     if(!kindCan(kind,"create")||(k.parents||[]).some(p=>!cp.includes(p)))CAPS.found.add(kind);
@@ -5773,11 +5789,12 @@ function sfErrText(schema,e){
     required:i18n("обязательно"),enum:i18n("нет в списке"),type:i18n("не того типа")}[x.keyword];
   return`${lb}: ${why||e.message||problemText(e.code)}`;
 }
-// Кандидаты для ссылки x-ref {implements}: объекты кэша этих профилей; текущее значение — даже если его в кэше нет
+// Кандидаты для ссылки x-ref {implements} или {kinds}: объекты кэша этих профилей или этих видов (считыватели зоны СКУД,
+// зоны группы); текущее значение — даже если его в кэше нет
 // self — объект формы: ссылка на себя не предлагается, scope: domain — только объекты его области
 function sfRefOpts(p,v,self){
-  const r=sfRef(p),want=r?.implements||[],cur=new Set(v==null?[]:[].concat(v)),out=[],dom=self&&r?.scope==="domain"?nodeDomainId(self):null;
-  walkAll(n=>{const k=KINDS.get(nodeKind(n));if(k&&want.some(x=>(k.implements||[]).includes(x))&&n!==self&&(!dom||nodeDomainId(n)===dom))out.push([n.id,locName(n)])});
+  const r=sfRef(p),want=r?.implements||[],kinds=r?.kinds||[],cur=new Set(v==null?[]:[].concat(v)),out=[],dom=self&&r?.scope==="domain"?nodeDomainId(self):null;
+  walkAll(n=>{const kn=nodeKind(n),k=KINDS.get(kn);if(k&&(want.some(x=>(k.implements||[]).includes(x))||kinds.includes(kn))&&n!==self&&(!dom||nodeDomainId(n)===dom))out.push([n.id,locName(n)])});
   cur.forEach(id=>{if(!out.some(([x])=>x===id))out.push([id,sfRefName(id)])});
   return out;
 }
@@ -6456,6 +6473,9 @@ function schemaDiffX(live,snap,owner,out){
     // Надписи на кадре — одна строка: сколько было и что добавили, изменили, убрали
     if(f==="overlayTexts"){
       out.push({node:live,key:"xprops",schemaProp:f,from,to,label:(live!==owner?`«${locName(live)}»: `:"")+i18n("Надписи на кадре"),fromT:otCount((from||[]).length),toT:otDiffText(live,from,to)});return}
+    // Допуски каналов платы (A16) — по каналам словами, а не списком JSON
+    if(f==="channelRanges"){
+      out.push({node:live,key:"xprops",schemaProp:f,from,to,label:(live!==owner?`«${locName(live)}»: `:"")+i18n("Допуски каналов"),fromT:ipsRgText(from),toT:ipsRgText(to)});return}
     out.push({node:live,key:"xprops",schemaProp:f,from,to,label:(live!==owner?`«${locName(live)}»: `:"")+(d?`${i18n(drvGroupOf(d))}: `:"")+propLabel(p,f),
       fromT:d?drvValText(p,from??p.default):sfText(p,from),toT:d?drvValText(p,to??p.default):sfText(p,to)});
   });
@@ -6832,7 +6852,7 @@ function nodeCreate(n){
   Object.entries(n._f||{}).forEach(([l,v])=>{const k=DEV_FLD_API[l];if(k&&v!=="")out[k]=apiVal(k,v)});
   if(n.enabled!==false)delete out.enabled;
   if(n.template)out.template=n.template;
-  const kids=(n.devices||[]).filter(d=>canAdd(d.type,ACS_TYPES.has(n.type))).map(nodeCreate);if(kids.length)out.children=kids;
+  const kids=(n.devices||[]).filter(d=>canAdd(d.type,ACS_TYPES.has(n.type),n.type)).map(nodeCreate);if(kids.length)out.children=kids;
   return out;
 }
 // Добавить объекты одним запросом (POST /units): строки — { node, domainId, parentId, folderId, candidateId }; key — ключ
@@ -10027,7 +10047,7 @@ function cardFld(el){
   setD(true);if(!cardDraft)return;
   if(String(el.value)===String(orig))delete cardDraft.fields[l];else cardDraft.fields[l]={from:orig,to:el.value};
 }
-const CARD_PROP={overlays:"Камеры титров",overlayFont:"Шрифт титров",overlayFontSize:"Размер шрифта титров",overlayColor:"Цвет текста титров",overlayBg:"Цвет фона титров",overlayBgTransparency:"Прозрачность фона титров",
+const CARD_PROP={norm:"Нормальное состояние",alarmResetSec:"Время сброса тревоги",overlays:"Камеры титров",overlayFont:"Шрифт титров",overlayFontSize:"Размер шрифта титров",overlayColor:"Цвет текста титров",overlayBg:"Цвет фона титров",overlayBgTransparency:"Прозрачность фона титров",
   receiptStartWords:"Слова начала чека",receiptEndWords:"Слова конца чека",receiptSplit:"Как делить строки на чеки",ignoreCase:"Не учитывать регистр слов начала и конца",billsOnly:"Показывать только строки чека",eraseOnEnd:"Убирать строки после конца чека",
   protocol:"Протокол",comPort:"COM-порт",baudRate:"Скорость, бит/с",parity:"Чётность",udpMaxPacket:"Наибольший пакет, байт",encoding:"Кодировка",terminalType:"Тип терминала",parserFile:"Файл парсера",processing:"Обработка строк",timeoutMs:"Таймаут, мс",timeOffsetMs:"Сдвиг времени, мс",retalix:"Касса Retalix",words:"Подсветка слов",
   decimation:"Прореживание",recordScheduleId:"Расписание записи",retentionDays:"Срок записи, дней",minDepthDays:"Глубина не меньше, дней",audioDeviceId:"Микрофон записи",replicaFrom:"Откуда забирать",size:"Объём",recordMode:"Когда писать",admits:"Принимает записи",zone:"Зона",labels:"Метки",alarmKinds:"Тревожные виды",enabled:"Включено",writeStopped:"Только чтение",rec:"Режим записи",arch:"Архив",archx:"Дополнительные архивы",pre:"Предзапись, с",srvId:"Сервер",
@@ -10095,7 +10115,7 @@ function cardDiffNode(live,snap,owner,out){
   });
   const sk=new Map((snap.devices||[]).map(d=>[d.id,d]));
   (live.devices||[]).forEach(d=>{const o=sk.get(d.id);if(o)cardDiffNode(d,o,owner,out);
-    else out.push({node:live,add:d,label:`${i18n("Добавить")}: ${i18n(LB[d.type]||d.type)} «${locName(d)}»`,fromT:"—",toT:i18n("будет добавлен")})});
+    else out.push({node:live,add:d,label:d._new&&d.type==="sensor"?`${i18n("Новый вход")} «${locName(d)}»`:`${i18n("Добавить")}: ${i18n(LB[d.type]||d.type)} «${locName(d)}»`,fromT:"—",toT:i18n("будет добавлен")})});
 }
 // Что изменится: свойства объекта и его начинки плюс поля, которые в модель
 // пока не пишутся (имя, адрес, модель).
@@ -10403,7 +10423,10 @@ function addContext(){
   }
   return{node:n,domain,server,parent,view:tview};
 }
-function isSvc(n){return typeIn(n,SYS)}
+// Служба — Email, SMS, агент экспорта и объект сервера: динамик сервера и пульт (вид, чей родитель — сервер, SRV_SVC_TYPES).
+// Динамик у камеры или IP-сервера — не служба: тип тот же, родитель другой
+function isSrvSvc(n){return!!n&&SRV_SVC_TYPES.has(n.type)&&handOf(n,n.type)&&handOf(find(n.id)?.p,"server")}
+function isSvc(n){return typeIn(n,SYS)||isSrvSvc(n)}
 function treeKind(n){
   if(handOf(n,"det")||handOf(n,"domain")||n.type==="unalloc"||handOf(n,"folder"))return null;
   if(n.type==="archive"||n.type==="vol"||n.type==="norec"||n.type==="nofolder"||n.type==="gpu")return null;
@@ -10450,6 +10473,8 @@ function treeIconHtml(n){
 // В строке дерева — то же, простой знак маской (ict)
 function treeRowIcon(n){
   if((handOf(n,"server")||handOf(n,"domain"))&&hasNoSignal(n)||handCam(n)&&n.ruleOff)return treeIconHtml(n);
+  // Знак объекта сервера (динамик сервера, пульт) называет вид: подпись из /kinds
+  if(isSrvSvc(n)){const t=escHtml(kindText(nodeKind(n)));return ict(n.type).replace('<span class="ici ',`<span role="img" data-tip="${t}" aria-label="${t}" class="ici `)}
   return ict(n.type==="archive"&&archNoCams(n)?"asinc":n.type);
 }
 function nodeStatus(n){
@@ -10766,7 +10791,7 @@ function expandTo(id,ctx){
   // Серверный детектор виден под GPU, а не под камерой на сервере: её не раскрываем. Встроенный — под камерой
   if(handOf(f.n,"det")&&!f.n.builtin&&p)p=p.p?find(p.p.id):null;
   while(p){open.add(p.n.id);p=p.p?find(p.p.id):null}
-  if(typeIn(f.n,SVC_TYPES)){const dm=domainOf(f.p?.id);if(dm){open.add(dm.id);open.add(svcgroupId(dm.id))}}
+  if(typeIn(f.n,SVC_TYPES)||isSrvSvc(f.n)){const dm=domainOf(f.p?.id);if(dm){open.add(dm.id);open.add(svcgroupId(dm.id))}}
   // Без сервера: стоит прямо под доменом
   if(!typeIn(f.n,["domain","server","unalloc","folder","archive","vol","gpu","norec","nofolder","found","founddev"])&&!cameraTreeServer(id)){
     const home=deviceDomain(id);
@@ -11840,8 +11865,9 @@ function walkSliceObjects(fn){
 }
 // Сервер ищет сразу по всем срезам, срез отбирает интерфейс: считаем только то, что покажем.
 // В «Детекторах» считаются детекторы, как на кнопке среза, а не их камеры.
-function filtHitCount(){
-  if(slice!=="det")return fs.order.filter(id=>{const n=find(id)?.n;return n&&selfOrDet(n)}).length;
+function filtHitCount(){return filtHitIds().length}
+function filtHitIds(){
+  if(slice!=="det")return fs.order.filter(id=>{const n=find(id)?.n;return n&&selfOrDet(n)});
   // Камера, найденная по тексту, показывает свои детекторы: они в счёт, как в detSliceHit
   const ids=new Set();
   fs.order.forEach(id=>{
@@ -11849,7 +11875,7 @@ function filtHitCount(){
     if(handOf(n,"det")){if(matchesStatus(n))ids.add(id)}
     else if(handCam(n)&&treeQ.trim())(n.devices||[]).forEach(d=>{if(handOf(d,"det")&&matchesStatus(d))ids.add(d.id)});
   });
-  return ids.size;
+  return[...ids];
 }
 function countFiltered(){
   if(fs&&!(fs.pick&&treeQ.trim()))return fs.pick?fs.hits.size:filtHitCount();
@@ -11912,7 +11938,7 @@ function filtChromePaint(){
   sliceCntsPaint([...document.querySelectorAll("#aside .ph-choice[data-slice]")]);
   syncGoInput();
   if(tags)tags.innerHTML=tagsHtml();
-  if(hint)hint.textContent=filtHint();
+  if(hint)filtHintPaint(hint);
 }
 // Поле живёт в шапке и переживает перерисовку панели, поэтому запрос ему
 // возвращают отдельно: сбросить фильтры может и кнопка, и смена среза.
@@ -12245,7 +12271,7 @@ function aside(){
   const gearScope=app==="hw"?panelHeadHtml():"";
   const gearBody=app==="hw"?`<div class="gear-body"><div class="gear-tree-head"><div class="sq-wrap">
       <div class="filt-tags" id="filtTags">${tagsHtml()}</div>
-      <div class="filt-hint" id="filtHint">${filtHint()}</div>
+      <div class="filt-hint" id="filtHint" aria-live="polite">${filtHintHtml()}</div>
       ${filtPopHtml()}
     </div></div><div class="tree" id="tree" ${onEv("contextmenu",["treeRowCtx",onEv.event])}></div>
     <div class="sel-bar" id="selBar" role="toolbar" aria-label="${i18n("Отмеченные объекты")}" hidden></div></div>`:"";
@@ -12792,10 +12818,11 @@ async function folderEnsure(id,q=false){
 async function archEnsure(id){if(!archById(id))archAdd(unitRec(await API.get(`/units/${id}`)))}
 // Ветка дерева: узлы GET /tree/children. Виртуальные группы «Без папки» и «Без записи» — отбором GET /units
 async function treeRead(layout,id,cursor){
-  const viaFilter=(q)=>API.get("/units",Object.assign(q,{cursor})).then(r=>({items:r.items.filter(u=>!INFRA_SCREENS.has(handScreen(u.kind))),nextCursor:r.nextCursor}));
+  const viaFilter=(q,keep)=>API.get("/units",Object.assign(q,{cursor})).then(r=>({items:r.items.filter(u=>!INFRA_SCREENS.has(handScreen(u.kind))&&(!keep||keep(u))),nextCursor:r.nextCursor}));
   if(id.startsWith("nofolder:"))return viaFilter({domainId:id.slice(9),noFolder:true});
   // Службы — по видам их экранов: отбора type у /units нет, без kind пришёл бы весь домен
-  if(id.startsWith("svcs:"))return viaFilter({domainId:id.slice(5),kind:[...SVC_TYPES].flatMap(kindsOfScreen).join(",")});
+  // Динамик у камеры или IP-сервера — не служба: из ответа остаются объекты, чей родитель — сервер
+  if(id.startsWith("svcs:"))return viaFilter({domainId:id.slice(5),kind:[...SVC_TYPES,...SRV_SVC_TYPES].flatMap(kindsOfScreen).join(",")},u=>SVC_TYPES.has(handScreen(u.kind))||!!serverById(u.parentId));
   if(id.startsWith("norec:"))return viaFilter({domainId:id.slice(6),noRecord:true});
   return API.get("/tree/children",{layout,parentId:id,cursor}).then(treeNodesKind);
 }
@@ -12877,6 +12904,7 @@ async function sliceRead(){
   // после чтения вкладки выглядела бы пустой. Считается при вызове: виды читаются после разбора страницы
   const kinds=new Set(SLICE_READ[slice].flatMap(x=>kindsOfScreen(x[0])));
   if(slice==="cam")TYPE_FILTERS.cam.forEach(([k])=>{if(KINDS.has(k)&&isSchemaKind(k))kinds.add(k)});
+  if(slice==="acfa")acfaKinds().forEach(k=>kinds.add(k));
   const run={done:false},kind=[...kinds].join(",");
   sliceReads.set(key,run);
   try{
@@ -13207,7 +13235,7 @@ function filtSync(){
     :key?{key,hits:new Set(),order:[],paths:new Map(),cursor:null,done:false,busy:false,want:FILT_PAGE,flat:true}:null;
   treeMatchCache.clear();searchMatchCache.clear();
   // Поиск сменился уже после отрисовки шапки: иначе после очистки остаётся «Найдено» прежнего
-  const hint=document.getElementById("filtHint");if(hint)hint.textContent=filtHint();
+  const hint=document.getElementById("filtHint");if(hint)filtHintPaint(hint);
   if(fs)filtWave(fs);
 }
 // Отбор ассистента (AssistFoundFilter) — те же фильтры GET /units: kinds — параметр kind, списки — через запятую, флаги — "true"
@@ -13219,6 +13247,8 @@ function asstFilterQuery(f){
   }
   return out;
 }
+// Виды среза «ОПС/СКД»: четыре экрана СКУД и всё, что вид ACFA объявил в children (зона, группа зон, вид плагина)
+function acfaKinds(){return[...new Set([...TF_ACFA.flatMap(([t])=>kindsOfScreen(t)),...(KINDS.get("acfa")?.children||[])])]}
 // Отбор идёт только по видам среза: иначе страницу занимают чужие объекты.
 // Камеры — без одних служб: срез решает по месту в дереве (замок под камерой — в «Камерах»), чужое отсеивает filtSeen
 function filtSliceKinds(){
@@ -13229,7 +13259,7 @@ function filtSliceKinds(){
     // Камера, найденная по тексту, показывает свои детекторы: текст ищем и по камерам
     return statusFilts.size?[...kindsOfScreen("det"),...kindsOfScreen("camera")]:dev;
   }
-  if(slice==="acfa")return[...new Set(TF_ACFA.flatMap(([t])=>kindsOfScreen(t)))];
+  if(slice==="acfa")return acfaKinds();
   if(slice==="cam"){const not=new Set(TF_SVC.map(([t])=>t));return dev.filter(k=>!not.has(handScreen(k)))}
   return dev;
 }
@@ -13355,6 +13385,65 @@ function asstPickClear(){asstPickDrop();filtSync();applyFiltersFromState();aside
 function asstPickShown(src){return!!src&&asstPick?.src===src&&app==="hw"&&PICK_SLICES.includes(slice)}
 function asstPickLoaded(){const p=asstPick;if(p?.loaded){const f=p.loaded;p.loaded=null;f()}}
 function filtMore(){if(!fs||fs.done)return;fs.want=(fs.pick?fs.at:filtSeen(fs))+FILT_PAGE;filtWave(fs);filtPaintNow()}
+// ── Шаг по результатам поиска: F3, Shift+F3 и кнопки в строке под полем (F28) ──
+// Результат — объект, который совпал сам, в порядке списка. Шаг выбирает строку и открывает карточку, как щелчок
+let hitStep={key:"",id:null,pending:null};
+const hitKey=()=>JSON.stringify([treeQ.trim(),slice,[...statusFilts],domainFilter,[...searchFields],[...typeFilts]]);
+function filtStepOn(){return app==="hw"&&!!treeQ.trim()&&!fs?.pick&&!isLaySlice()}
+// Совпавшие объекты по порядку, каждый один раз (объект в нескольких папках — одним результатом)
+function hitList(){
+  if(fs&&!fs.pick)return[...new Set(filtHitIds())];
+  const q=qval(),ids=new Set();
+  walkSliceObjects((node,p)=>{
+    if(slice==="det"){if(matchesStatus(node)&&detSliceHit(node,p,q))ids.add(node.id);return}
+    if(slice==="arch"&&statusFilts.size){if(node.type==="archive"&&matchesStatus(node)&&matchesSearch(node,q))ids.add(node.id);return}
+    if(handOf(node,"det")||handOf(node,"domain")||node.type==="unalloc")return;
+    if(selfInView(node)&&matchesSearch(node,q))ids.add(node.id);
+  });
+  return[...ids];
+}
+function hitAt(ids){return hitStep.key===hitKey()&&hitStep.id!=null?ids.indexOf(hitStep.id):-1}
+function filtHintHtml(){
+  const base=filtHint();
+  if(!filtStepOn()||!base)return escHtml(base);
+  const ids=hitList(),at=hitAt(ids),more=!!fs&&!fs.done&&!fs.failed,none=!ids.length;
+  const txt=at>=0?i18n(more?"Результат {n} из {m}, ищем дальше":"Результат {n} из {m}").replace("{n}",at+1).replace("{m}",ids.length):base;
+  const btn=(dir,tip,ic)=>`<button type="button" class="filt-step" ${none?`disabled data-tip="${i18n("Ничего не найдено")}"`:`data-tip="${i18n(tip)}"`} aria-label="${i18n(tip)}" ${onEv("click",["filtStep",dir])}>${lu(ic,12)}</button>`;
+  return`<span class="filt-hint-t">${escHtml(txt)}</span><span class="filt-steps">${btn(-1,"Предыдущий результат (Shift+F3)","chevron-left")}${btn(1,"Следующий результат (F3)","chevron-right")}</span>`;
+}
+function filtHintPaint(el){
+  el.innerHTML=filtHintHtml();
+  if(hitStep.pending!=null)queueMicrotask(filtStepPending);
+}
+function filtGo(id){
+  hitStep={key:hitKey(),id,pending:null};
+  pick(id);
+  {const done=revealPlan();revealSel(done);hwFlashLanding()}
+  const h=document.getElementById("filtHint");if(h)filtHintPaint(h);
+}
+function filtStep(dir){
+  if(!filtStepOn())return;
+  const ids=hitList();if(!ids.length)return;
+  const at=hitAt(ids);
+  // Дальше последнего прочитанного результата при идущем поиске — следующая порция, а не круг по прочитанному
+  if(dir>0&&at>=ids.length-1&&at>=0&&fs&&!fs.done&&!fs.failed){
+    hitStep.pending=ids.length;if(!fs.busy)filtMore();
+    const h=document.getElementById("filtHint");if(h)filtHintPaint(h);return;
+  }
+  const to=dir>0?(at+1)%ids.length:at<=0?ids.length-1:at-1;
+  filtGo(ids[to]);
+}
+// Порция пришла: шаг, что её ждал, идёт на первый новый результат; поиск кончился без новых — на первый
+function filtStepPending(){
+  const p=hitStep.pending;if(p==null||!filtStepOn())return;
+  const ids=hitList();
+  if(ids.length>p){hitStep.pending=null;filtGo(ids[p])}
+  else if(!fs||fs.done||fs.failed){hitStep.pending=null;if(ids.length)filtGo(ids[0])}
+}
+document.addEventListener("keydown",e=>{
+  if(e.key!=="F3"||e.ctrlKey||e.metaKey||e.altKey||!filtStepOn())return;
+  e.preventDefault();filtStep(e.shiftKey?-1:1);
+});
 function filtHint(){
   if(fs?.pick&&asstPick){
     const p=asstPick;
@@ -14512,7 +14601,7 @@ function svcgroupId(did){return"svcs:"+did}
 function svcsrow(d,l){
   if(slice!=="all")return"";
   const q=qval(),id=svcgroupId(d.id);
-  const all=(d.servers||[]).flatMap(s=>s.devices||[]).filter(x=>typeIn(x,SVC_TYPES)&&selfInView(x));
+  const all=(d.servers||[]).flatMap(s=>s.devices||[]).filter(x=>isSvc(x)&&selfInView(x));
   const devs=all.filter(x=>matchesSearch(x,q));
   // Не прочиталось — группа остаётся и говорит об этом: treeMoreRow
   if(!devs.length&&!treeBr.get(treeLayout()+"|"+id)?.failed&&(autoExpand()||!treeUnread(id)))return"";
@@ -14729,7 +14818,7 @@ function layFindSync(){
   if(layFs)layFind(layFs);
 }
 async function layFind(run){
-  const live=()=>layFs===run,paint=()=>{if(live()&&app==="hw"){renderTreeSoon();const h=document.getElementById("filtHint");if(h)h.textContent=filtHint()}};
+  const live=()=>layFs===run,paint=()=>{if(live()&&app==="hw"){renderTreeSoon();const h=document.getElementById("filtHint");if(h)filtHintPaint(h)}};
   try{
     const kinds=layKinds(sliceLayoutOf());
     if(kinds&&!kinds.length){run.done=true;paint();return}
@@ -15320,7 +15409,7 @@ function tabsForHand(n){
   if(handOf(n,"folder"))return[];
   if(n.type==="camera")return(can("startUnitLive")?[["view","Просмотр"]]:[]).concat([["gen","Подключение"],["vid","Видео"],["ptz","PTZ"],["rec","Архив"],["det","Детекторы"],["io","Периферия"],["acc","Доступ"]]);
   // Регистратор (прототип 65): вкладки как у камеры. «Каналы» — таблица его камер и каналов вместо списка «Дочерние»
-  if(handOf(n,"ipsrv"))return[["gen","Подключение"],["chan","Каналы"]].concat(ipsrvCameras(n).length?[["rec","Архив"]]:[]);
+  if(handOf(n,"ipsrv"))return[["gen","Подключение"],["chan","Каналы"]].concat(ipsIoTab(n)?[ipsIoTab(n)]:[],ipsrvCameras(n).length?[["rec","Архив"]]:[]);
   if(handOf(n,"channel"))return[["gen","Основные"],["kids","Дочерние"]];
   if(handOf(n,"eventsrc"))return[["gen","Подключение"],["overlay","Титры"]];
   if(handOf(n,"acfa"))return[["gen","Подключение"],["kids","Подобъекты"]];
@@ -17098,6 +17187,10 @@ function ipsModeLine(o,tabId){
 function ipsKids(o,t){return(o.devices||[]).filter(d=>typeIn(d,[].concat(t)))}
 function ipsIoCount(o){let i=0,r=0;walk(x=>{if(handOf(x,"sensor"))i++;else if(handOf(x,"relay"))r++},o.devices||[],o);return{i,r}}
 // Вкладка «Подключение» регистратора: блоки как у камеры — значения текстом, поля по «Изменить»
+// Название модели сообщает устройство: только чтение, строка есть, когда устройство его назвало
+function ipsModelNameRow(n,txt){
+  return n.modelDisplayName?[["Название модели",`<span data-tip="${escHtml(i18n("Название модели сообщает устройство. Консоль показывает его только для чтения."))}">${txt(n.modelDisplayName)}</span>`]]:[]
+}
 function ipsGenHtml(n){
   ipsChanEnsure(n);
   const val=(l,v)=>camConnVal(n,l,v);
@@ -17112,9 +17205,9 @@ function ipsGenHtml(n){
   // Подключение: адрес, порт, производитель и модель консоль задаёт при добавлении (x-immutable), учётные данные — меняются
   const pd=cardDraft&&cardDraft.id===n.id?cardDraft.fields["Пароль"]:null,pass=pd?pd.to:(n.pass||n.hasPassword);
   let conn;
-  if(!csEditOn(n.id,"conn"))conn=card("Подключение",csDl([["Производитель",txt(n.vendor||"")],["Модель",txt(n.model||"")],["IP-адрес и порт",txt(n.ip?`${n.ip}${nodeFieldOff(n,"port")?"":`:${n.port||80}`}`:"")],
+  if(!csEditOn(n.id,"conn"))conn=card("Подключение",csDl([["Производитель",txt(n.vendor||"")],["Модель",txt(n.model||"")],...ipsModelNameRow(n,txt),["IP-адрес и порт",txt(n.ip?`${n.ip}${nodeFieldOff(n,"port")?"":`:${n.port||80}`}`:"")],
     ["Имя пользователя",txt(val("Имя пользователя",n.user||n.login||"")||i18n("Авто")),csChanged("Имя пользователя")],["Пароль",pass?"••••":`<span class="cs-empty">${i18n("не задан")}</span>`,csChanged("Пароль")],["MAC",txt(n.mac||"—")]],n));
-  else conn=card("Подключение",`<div class="g cam-conn">${fldRo("Производитель",n.vendor||"")}${fldRo("Модель",n.model||"")}${fldRo("IP-адрес",n.ip||"")}${fldRo("Порт",n.port||80)}
+  else conn=card("Подключение",`<div class="g cam-conn">${fldRo("Производитель",n.vendor||"")}${fldRo("Модель",n.model||"")}${n.modelDisplayName?fldRo("Название модели",n.modelDisplayName):""}${fldRo("IP-адрес",n.ip||"")}${fldRo("Порт",n.port||80)}
     ${fldLbl("Имя пользователя","Имя пользователя",n.user||n.login||"","Авто")}
     <div><label>${i18n("Пароль")}</label><div class="dev-pass-wrap"><input class="dev-pass-input" type="password" value="${escHtml(cardFldVal("Пароль",n.pass||"")??"")}" placeholder="****" data-df="Пароль" data-orig="${escHtml(n.pass||"")}" ${onEv("input",["cardFld",onEv.el])}>${devPassToggleBtn(false)}</div></div>
     ${fldRo("MAC",n.mac||"—")}</div><p class="sub">${i18n("Адрес, порт, производителя и модель консоль задала при добавлении регистратора. Чтобы сменить их, добавить регистратор заново.")}</p>`);
@@ -17129,7 +17222,7 @@ function ipsGenHtml(n){
   return ident+conn+csGeoHtml(n)+drvSecsHtml(n,"gen")+comp+csWrap("folders",deviceFoldersCardHtml(n));
 }
 // Вкладка «Каналы»: видеоканалы — таблицей с отметкой строк (отметка общая с деревом: treeSel), фильтр — по образцу
-const IPS_DIMS=[["st","состояние",c=>c.enabled===false?"Выключена":devErr(c)?"Нет сигнала":"Работает",i18n],["loc","расположение",c=>{const fs=foldersOfDevice(c.id);return fs.length?locName(fs[0]):i18n("Без расположения")}],["rec","запись",c=>isRecording(c)?recordModeLabel(c.rec):"Не пишется",i18n],["res","разрешение",c=>c.res||""]];
+const IPS_DIMS=[["st","состояние",c=>c.enabled===false?"Выключена":devErr(c)?"Нет сигнала":"Работает",i18n],["loc","расположение",c=>{const fs=foldersOfDevice(c.id);return fs.length?locName(fs[0]):i18n("Без расположения")}],["rec","запись",c=>isRecording(c)?recordModeLabel(c.rec):"Не пишется",i18n],["res","разрешение",c=>c.res||""],["ptz","PTZ",c=>c._row?"":ptzHas(c)?"есть":"нет",i18n]];
 const ipsF=new Map(),ipsMore=new Map();
 function ipsFOf(id){if(!ipsF.has(id))ipsF.set(id,{});return ipsF.get(id)}
 function ipsFacet(d,v){const f=ipsFOf(sel);if(f[d]===v)delete f[d];else f[d]=v;const snap=bulkScopeSnap();gear();bulkScopeFlip(snap)}
@@ -17158,6 +17251,143 @@ function ipsChanEnsure(n){
     if((got.length||gotBr.length)&&sel===n.id)gear();
   });
 }
+// ── Плата ввода-вывода: опрос и допуски каналов (A16) ──
+// Вкладка — по схеме вида: поля с x-ui-tab «tab.ipsrv.io» дают ветки allOf (сейчас — по производителю платы). Подпись — текст x-ui-tab
+const IPS_IO_KEY="tab.ipsrv.io";
+function ipsIoProps(n){return Object.entries(drvSchema(n)?.properties||{}).filter(([,p])=>p?.["x-ui-tab"]?.key===IPS_IO_KEY&&!p["x-hidden"])}
+function ipsIoTab(n){const e=ipsIoProps(n)[0];return e?["iob",textOf(e[1]["x-ui-tab"])]:null}
+function ipsIoProp(n,f){return ipsIoProps(n).find(([x])=>x===f)?.[1]||null}
+// Числа предела — с минусом «−» и пробелом между тысячами
+const ipsLim=v=>String(v).replace("-","−").replace(/\B(?=(\d{3})+(?!\d))/g," ");
+const ipsRgRaw=new Map();   // uid → {канал: {температура|влажность: {min,max}}} — то, что набрано и ещё не прошло проверку
+function ipsRgDims(n){
+  const it=ipsIoProp(n,"channelRanges")?.items?.properties||{};
+  return[["temperature","Температура, °C",it.temperature?.properties],["humidity","Влажность, %",it.humidity?.properties]];
+}
+// Допуски словами: «Канал 1: −10…40 °C, 20…80 %; Канал 2: …»; пусто — «нет»
+function ipsRgText(list){
+  const f=x=>`${ipsLim(x.min)}…${ipsLim(x.max)}`;
+  return(list||[]).map(e=>`${i18n("Канал")} ${e.channel}: ${[e.temperature&&`${f(e.temperature)} °C`,e.humidity&&`${f(e.humidity)} %`].filter(Boolean).join(", ")}`).join("; ")||i18n("нет")
+}
+function ipsRgList(n){const v=drvVal(n,"channelRanges",ipsIoProp(n,"channelRanges"));return Array.isArray(v)?v:[]}
+// Ошибка пары «от–до»: пустая строка — пара верна (оба числа или оба поля пусты)
+function ipsRgErr(lim,a,b){
+  const t=x=>String(x??"").trim(),A=t(a),B=t(b);
+  if(A===""&&B==="")return"";
+  if(A===""||B==="")return i18n("Ввести оба числа или оставить оба поля пустыми.");
+  const lo=lim?.min?.minimum,hi=lim?.max?.maximum,bad=x=>isNaN(+x)||+x<lo||+x>hi;
+  if(bad(A)||bad(B))return i18n("Ввести число от {lo} до {hi}.").replace("{lo}",ipsLim(lo)).replace("{hi}",ipsLim(hi));
+  return+A>+B?i18n("Первое число больше второго. Поменять числа местами."):"";
+}
+function ipsRgPair(n,ch,dim){
+  const raw=ipsRgRaw.get(n.id)?.[ch]?.[dim];if(raw)return raw;
+  const e=ipsRgList(n).find(x=>x.channel===ch)?.[dim];
+  return{min:e?.min??"",max:e?.max??""};
+}
+function ipsRgEdit(id,ch,dim,bound,el){
+  const n=find(id)?.n;if(!n)return;
+  const d=ipsRgDims(n).find(x=>x[0]===dim);
+  const pair={...ipsRgPair(n,ch,dim),[bound]:el.value.trim()},err=ipsRgErr(d?.[2],pair.min,pair.max);
+  const row=el.closest("tr"),nt=row?.querySelector(".ips-rg-err");
+  const raws=ipsRgRaw.get(id)||ipsRgRaw.set(id,{}).get(id);
+  if(err){(raws[ch]||(raws[ch]={}))[dim]=pair}else if(raws[ch]){delete raws[ch][dim]}
+  if(row){
+    row.querySelectorAll(`[data-rg="${dim}"]`).forEach(x=>{x.classList.toggle("dev-bad",!!err);x.setAttribute("aria-invalid",err?"true":"false")});
+    row.querySelectorAll(".ips-rg-err").forEach(x=>{const mine=x.dataset.rgd===dim;if(mine)x.textContent=err});
+  }
+  if(err)return;
+  // Верная пара идёт в черновик: в запрос уходит весь список channelRanges
+  const list=ipsRgList(n).map(x=>cardClone({v:x}).v),i=list.findIndex(x=>x.channel===ch),e=i>=0?list[i]:{channel:ch};
+  if(pair.min===""&&pair.max==="")delete e[dim];else e[dim]={min:Number(pair.min),max:Number(pair.max)};
+  const empty=!e.temperature&&!e.humidity;
+  if(i>=0){if(empty)list.splice(i,1);else list[i]=e}else if(!empty)list.push(e);
+  list.sort((a,b)=>a.channel-b.channel);
+  xpropsEnsure(n);xpropsVals(n).channelRanges=list;drvChanged(id,"channelRanges");
+}
+function ipsIoPoll(id,el){
+  const n=find(id)?.n,p=n&&ipsIoProp(n,"pollPeriodMs");if(!p)return;
+  const v=el.value.trim(),ok=v===""||/^\d+$/.test(v)&&+v>=p.minimum&&+v<=p.maximum,nt=document.getElementById("ipsPollNt");
+  el.classList.toggle("dev-bad",!ok);el.setAttribute("aria-invalid",ok?"false":"true");
+  if(nt){nt.textContent=ok?i18n("Сервер опрашивает плату с этим периодом. Если поле пустое, сервер берёт период драйвера."):i18n("Ввести число от {lo} до {hi}.").replace("{lo}",ipsLim(p.minimum)).replace("{hi}",ipsLim(p.maximum));nt.classList.toggle("dev-addr-warn",!ok)}
+  if(!ok)return;
+  xpropsEnsure(n);
+  if(v==="")delete xpropsVals(n).pollPeriodMs;else xpropsVals(n).pollPeriodMs=Number(v);
+  drvChanged(id,"pollPeriodMs");
+}
+function ipsIoAll(id){
+  const n=find(id)?.n,p=n&&ipsIoProp(n,"reportAllSensors");if(!p)return;
+  xpropsEnsure(n);xpropsVals(n).reportAllSensors=!drvVal(n,"reportAllSensors",p);drvChanged(id,"reportAllSensors");gear();
+}
+function ipsIoHtml(n){
+  ipsChanEnsure(n);
+  if(!cardDraft||cardDraft.id!==n.id)ipsRgRaw.delete(n.id);
+  const pp=ipsIoProp(n,"pollPeriodMs"),pa=ipsIoProp(n,"reportAllSensors");
+  const poll=pp?(()=>{const v=drvVal(n,"pollPeriodMs",pp);
+    return`<div class="g g-form"><div><label for="ipsPoll">${escHtml(propLabel(pp,"pollPeriodMs"))}</label><div class="gb-in"><input id="ipsPoll" type="number" min="${pp.minimum}" max="${pp.maximum}" step="1" value="${escHtml(v??"")}" placeholder="${escHtml(i18n("Период драйвера"))}" aria-describedby="ipsPollNt" ${onEv("input",["ipsIoPoll",`${n.id}`,onEv.el])}><span>${escHtml(i18n(pp["x-ui-unit"]||""))}</span></div>
+      <p class="sub" id="ipsPollNt" aria-live="polite">${i18n("Сервер опрашивает плату с этим периодом. Если поле пустое, сервер берёт период драйвера.")}</p></div></div>`})():"";
+  const all=pa?(()=>{const on=!!drvVal(n,"reportAllSensors",pa),t=propLabel(pa,"reportAllSensors");
+    return`<div class="dev-model-sw"><span class="cs-send" ${onEv("click",["ipsIoAll",`${n.id}`])}><span class="sw ${on?"on":""}" role="switch" tabindex="0" aria-checked="${on}" aria-label="${escHtml(t)}" ${onEv("keydown",["devSendKey",onEv.event,"ipsIoAll",`${n.id}`])}></span><span class="cs-send-t">${escHtml(t)}</span></span>
+      <p class="sub" aria-live="polite">${i18n(on?"Включено: сервер пишет в журнал показания всех датчиков после каждого опроса.":"Выключено: сервер пишет в журнал только показания вне допуска.")}</p></div>`})():"";
+  const dims=ipsRgDims(n),q=(listQ.ipsrg||"").trim().toLowerCase(),chs=ipsKids(n,"channel").slice().sort((a,b)=>(a.ch??0)-(b.ch??0));
+  const found=chs.filter(c=>!q||[locName(c),c.ch].join(" ").toLowerCase().includes(q));
+  const cell=(c,[dim,,lim])=>{
+    const pr=ipsRgPair(n,c.ch,dim),err=ipsRgErr(lim,pr.min,pr.max),stop=onEv("click",onEv.stop);
+    const inp=b=>`<input type="number" step="any" data-rg="${dim}" class="${err?"dev-bad":""}" aria-invalid="${err?"true":"false"}" aria-label="${escHtml(`${i18n(dims.find(x=>x[0]===dim)[1])}, ${i18n(b==="min"?"от":"до")} · ${locName(c)}`)}" value="${escHtml(pr[b])}" ${stop} ${onEv("input",["ipsRgEdit",`${n.id}`,c.ch,dim,b,onEv.el])}>`;
+    return`<td><div class="ips-rg">${inp("min")}<span aria-hidden="true">—</span>${inp("max")}</div><p class="sub ips-rg-err" data-rgd="${dim}" aria-live="polite">${escHtml(err)}</p></td>`;
+  };
+  const rows=found.map(c=>`<tr><td class="ips-no">${escHtml(String(c.ch??"—"))}</td><td class="ips-nm" data-tip="${escHtml(locName(c))}">${escHtml(locName(c))}</td>${dims.map(d=>cell(c,d)).join("")}</tr>`).join("");
+  const rng=ipsIoProp(n,"channelRanges")?`<div class="card" data-sec="rng"><div class="ch">${i18n("Допуски каналов")} <span class="sub">${chs.length}</span></div><div class="cb">
+    <div class="ips-bar">${listSearchHtml("ipsrg","Имя или номер канала…","list")}</div>
+    <div class="ips-ch-wrap"><table class="lan-tbl ips-ch ips-rgt"><colgroup><col style="width:72px"><col><col style="width:200px"><col style="width:200px"></colgroup>
+      <thead><tr><th class="ips-no">${i18n("Канал")}</th><th>${i18n("Имя")}</th>${dims.map(d=>`<th>${i18n(d[1])}</th>`).join("")}</tr></thead>
+      <tbody>${rows||`<tr><td class="empty" colspan="4">${i18n(chs.length?"Ничего не найдено":"У платы нет каналов")}</td></tr>`}</tbody></table></div>
+    <div class="ips-foot">${i18n("Показано")} ${found.length} ${i18n("из")} ${chs.length}. ${i18n("Если поля пустые, сервер не проверяет канал.")}</div></div></div>`:"";
+  return`${poll||all?`<div class="card" data-sec="poll"><div class="ch">${i18n("Опрос")}</div><div class="cb">${poll}${all}</div></div>`:""}${rng}`;
+}
+// ── Входы IP-сервера: список, добавление и правка в черновике карточки (A5) ──
+// Блок виден, когда сервер даёт завести вход у этого вида (createParents вида sensor)
+function ipsInputsAllowed(n){return!!n&&kindCan("sensor","create")&&(KINDS.get("sensor")?.createParents||[]).includes(nodeKind(n))}
+let ipsNewSeq=0;
+function ipsInputAdd(id){
+  const n=find(id)?.n;if(!n)return;
+  cardEnsureBase(n);
+  const all=ipsKids(n,"sensor"),c={id:"new-in-"+(++ipsNewSeq),type:"sensor",name:`${i18n("Вход")} ${all.length+1}`,norm:NORM_RU.open,alarmResetSec:0,online:true,devices:[],_new:true};
+  (n.devices||(n.devices=[])).push(c);hwIdxDrop();setD(true);
+  if(cardDraft?.id!==id){n.devices=n.devices.filter(x=>x!==c);hwIdxDrop();toast(i18n("Консоль не может добавить вход в план сейчас."));return}
+  gear();
+}
+function ipsInputDrop(id,cid){
+  const n=find(id)?.n;if(!n)return;
+  n.devices=(n.devices||[]).filter(x=>x.id!==cid);hwIdxDrop();setD(true);gear();
+}
+// Время сброса тревоги в строке: число вне пределов в черновик не идёт, поле получает рамку ошибки
+function ipsInputReset(cid,el){
+  const c=find(cid)?.n;if(!c)return;
+  const err=devParamErr(c,"alarmResetSec",el.value);
+  el.classList.toggle("dev-bad",!!err);el.setAttribute("aria-invalid",err?"true":"false");el.dataset.tip=err;
+  if(err)return;
+  c.alarmResetSec=Number(el.value);setD(true);
+}
+function ipsInputsHtml(n){
+  const all=ipsKids(n,"sensor"),q=(listQ.ipsin||"").trim().toLowerCase();
+  const found=all.filter(c=>!q||[locName(c),c.ch].join(" ").toLowerCase().includes(q)).sort((a,b)=>(a._new?1:0)-(b._new?1:0)||(a.ch??0)-(b.ch??0));
+  const row=c=>{
+    const off=c.enabled===false,wait=c._row&&!c._new,nd=devParamDef(c,"norm"),rg=devParamRange(c,"alarmResetSec"),bad=!!devParamErr(c,"alarmResetSec",cpVal(c,"alarmResetSec"));
+    const stop=onEv("click",onEv.stop);
+    const normSel=wait||!nd?`<span class="cs-empty">…</span>`:`<select aria-label="${escHtml(i18n("Нормальное состояние")+" "+locName(c))}" ${stop} ${onEv("change",["devParamSet",`${c.id}`,"norm",onEv.value])}>${nd[2].map(x=>`<option value="${escHtml(x)}" ${x===cpVal(c,"norm")?"selected":""}>${i18n(x)}</option>`).join("")}</select>`;
+    const reset=wait?`<span class="cs-empty">…</span>`:`<input type="number" min="${rg.lo}" max="${rg.hi}" step="1" value="${escHtml(cpVal(c,"alarmResetSec"))}" class="${bad?"dev-bad":""}" aria-label="${escHtml(i18n("Сброс тревоги, с")+" "+locName(c))}" ${stop} ${onEv("input",["ipsInputReset",`${c.id}`,onEv.el])}>`;
+    const tail=c._new?`<button type="button" class="btn s btn-icon" data-tip="${i18n("Убрать из черновика")}" aria-label="${i18n("Убрать из черновика")}" ${stop} ${onEv("click",["ipsInputDrop",`${n.id}`,`${c.id}`])}>${lu("x")}</button>`
+      :`<div class="sw ${off?"":"on"}" role="switch" aria-checked="${!off}" aria-label="${escHtml(i18n("Включён")+" "+locName(c))}" ${stop} ${onEv("click",["ipsRowSw",`${c.id}`,onEv.el])}></div>`;
+    return`<tr class="${off?"off":""}" ${c._new?"":onEv("click",["pick",`${c.id}`])}><td class="ips-no">${c._new?"—":escHtml(String(c.ch??"—"))}</td><td class="ips-nm" data-tip="${escHtml(locName(c))}">${escHtml(locName(c))}</td><td>${normSel}</td><td>${reset}</td><td class="ips-sw">${tail}</td></tr>`;
+  };
+  const add=`<button type="button" class="btn s" data-tip="${i18n("Добавить виртуальный вход. Номер входа даст сервер.")}" ${onEv("click",["ipsInputAdd",`${n.id}`])}>${lu("plus",14)} ${i18n("Добавить вход")}</button>`;
+  return`<div class="card" data-sec="ins"><div class="ch">${i18n("Входы")} <span class="sub">${all.length}</span></div><div class="cb">
+    <div class="ips-bar">${listSearchHtml("ipsin","Имя или номер входа…","list")}${add}</div>
+    <div class="ips-ch-wrap"><table class="lan-tbl ips-ch ips-in"><colgroup><col style="width:72px"><col><col style="width:200px"><col style="width:150px"><col style="width:90px"></colgroup>
+      <thead><tr><th class="ips-no">${i18n("Номер")}</th><th>${i18n("Имя")}</th><th>${i18n("Нормальное состояние")}</th><th>${i18n("Сброс тревоги, с")}</th><th class="ips-sw">${i18n("Включён")}</th></tr></thead>
+      <tbody>${found.map(row).join("")||`<tr><td class="empty" colspan="5">${i18n(all.length?"Ничего не найдено":"Входов нет")}</td></tr>`}</tbody></table></div>
+    <div class="ips-foot">${i18n("Показано")} ${found.length} ${i18n("из")} ${all.length}</div></div></div>`;
+}
 function ipsChanHtml(n){
   ipsChanEnsure(n);
   const cams=ipsrvCameras(n),q=(listQ.ipsch||"").trim().toLowerCase(),f=ipsFOf(n.id),on=Object.values(f).some(Boolean);
@@ -17171,7 +17401,7 @@ function ipsChanHtml(n){
     // Включена ли камера, видно по переключателю: здесь — только сигнал
     const e=devErr(c),st=off?`<span class="cs-empty">${i18n("выключена")}</span>`:e?`<span class="bd off" data-tip="${escHtml(devErrText(c))}">${i18n("Нет сигнала")}</span>`:`<span class="bd">${i18n("Есть сигнал")}</span>`;
     const fs=foldersOfDevice(c.id),loc=fs.length?`<span data-tip="${escHtml(fs.map(x=>folderPathName(x.id)).join("\n"))}">${escHtml(locName(fs[0]))}${fs.length>1?` <span class="sub">+${fs.length-1}</span>`:""}</span>`:`<span class="cs-empty">${i18n("не задано")}</span>`;
-    return`<tr class="${off?"off":""} ${tsOn(c.id)?"ts-on":""}" ${onEv("click",["pick",`${c.id}`])}><td class="lan-chk">${tsChk(c.id,locName(c))}</td><td class="ips-no">${escHtml(vch)}</td><td class="ips-nm" data-tip="${escHtml(locName(c))}">${escHtml(locName(c))}<small>${escHtml(c.short??"")}</small></td><td class="ips-st">${st}</td><td>${loc}</td><td>${stream}</td><td>${c._row?"":rec}</td>
+    return`<tr class="${off?"off":""} ${tsOn(c.id)?"ts-on":""}" ${onEv("click",["pick",`${c.id}`])}><td class="lan-chk">${tsChk(c.id,locName(c))}</td><td class="ips-no">${escHtml(vch)}</td><td class="ips-nm" data-tip="${escHtml(locName(c))}">${escHtml(locName(c))}${!c._row&&ptzHas(c)?`<span class="ips-ptz" role="img" data-tip="${i18n("Камера поворачивается (PTZ)")}" aria-label="${i18n("Камера поворачивается (PTZ)")}">${lu("move",12)}</span>`:""}<small>${escHtml(c.short??"")}</small></td><td class="ips-st">${st}</td><td>${loc}</td><td>${stream}</td><td>${c._row?"":rec}</td>
       <td class="ips-sw" ${onEv("click",onEv.stop)}><div class="sw ${off?"":"on"}" role="switch" aria-checked="${!off}" aria-label="${escHtml(i18n("Включена")+" "+locName(c))}" ${onEv("click",["ipsRowSw",`${c.id}`,onEv.el])}></div></td></tr>`};
   const sel2=k?`<div class="ips-sel"><span>${i18n("Отмечено")} <b>${k}</b> ${i18n("из")} ${cams.length}</span>
       <button type="button" class="btn s" ${onEv("click",["ipsChanEnable",`${n.id}`,true])}>${i18n("Включить")}</button><button type="button" class="btn s" ${onEv("click",["ipsChanEnable",`${n.id}`,false])}>${i18n("Выключить")}</button>
@@ -17192,9 +17422,11 @@ function ipsChanHtml(n){
       return`<tr class="${c.enabled===false?"off":""}" ${onEv("click",["pick",`${c.id}`])}><td class="ips-no">${escHtml(String(c.ch??c.channel??"—"))}</td><td>${escHtml(locName(c))}</td><td>${wait??ks.filter(x=>handOf(x,"sensor")).length}</td><td>${wait??ks.filter(x=>handOf(x,"relay")).length}</td>
       <td class="ips-st">${c.enabled===false?`<span class="cs-empty">${i18n("выключен")}</span>`:e?`<span class="bd off">${i18n("Нет сигнала")}</span>`:`<span class="bd">${i18n("Есть сигнал")}</span>`}</td></tr>`}).join("")}</tbody></table></div>
     <p class="sub" style="margin-top:6px">${i18n("Выключенный канал выключает свои входы и выходы. Привязать камеру к входу или выходу: открыть окно этого входа или выхода.")}</p>`):"";
-  const au=ipsKids(n,["mic","spk","sensor","relay"]);
-  const aud=au.length?childListCard(n,{key:"ipsau",title:"Микрофоны, динамики, входы и выходы",filter:d=>typeIn(d,["mic","spk","sensor","relay"]),empty:"Нет"}):"";
-  return vid+io+aud||`<div class="nt">${i18n("Устройство не сообщило о каналах.")}</div>`;
+  // Входы — свой блок, если сервер даёт заводить их у этого IP-сервера; остальное — прежний список
+  const ins=ipsInputsAllowed(n),auT=ins?["mic","spk","relay"]:["mic","spk","sensor","relay"];
+  const au=ipsKids(n,auT);
+  const aud=au.length?childListCard(n,{key:"ipsau",title:ins?"Микрофоны, динамики и выходы":"Микрофоны, динамики, входы и выходы",filter:d=>typeIn(d,auT),empty:"Нет"}):"";
+  return vid+io+(ins?ipsInputsHtml(n):"")+aud||`<div class="nt">${i18n("Устройство не сообщило о каналах.")}</div>`;
 }
 // ── Расположение регистратора и его камер (прототип 65) ──
 // Папка регистратора — место самого устройства (например, серверная). Камеры регистратора её не берут: камеры одного
@@ -17841,7 +18073,7 @@ function csSumOf(el,ch){
 // над списком, поэтому «Изменить» у него нет и «+ Добавить в папку…» всегда на виду. Фильтр списка (.acc-bar) — тоже не значение.
 // Без «Изменить» поля блока выглядят как текст, кнопки действий скрыты; поиск по списку и ссылки работают.
 // «Каналы» регистратора — обзор и действия над каналами, а не значения блока: без «Изменить» (прототип 65)
-const CS_LOCK_SKIP=new Set(["view","chan"]);
+const CS_LOCK_SKIP=new Set(["view","chan","iob"]);
 function csSearchInput(c){return c.type==="search"||!!c.closest(".lst-sq")}
 // «Изменить» нужен блоку с полями (поле ввода, список, переключатель). Блок только с кнопками действий («Скан»,
 // «+ Детектор», «Создать правило») оставляет их на виду: это действия, а не значения блока
@@ -24003,6 +24235,8 @@ setInterval(()=>{const v=lv;if(v?.tl&&!v.pb&&v.state==="live"&&!v.drag&&vwBarEl(
 // ── Раунд 4: справка по клавишам и календарь ──
 // Справка — окно поверх кадра: видна и на весь экран. Открывают кнопка с клавиатурой на панели и клавиша «?»
 Object.assign(LU,{crop:'<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>',keyboard:'<path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/>'});
+// Знак пульта (вид input.keyboard объявляет icon: "keyboard"): в IC его не было, строка дерева показывала «•»
+IC.keyboard=lu("keyboard");
 const VW_KEYS=[
   ["Видео",[[["Пробел","K"],"Смотреть или поставить на паузу"],[["←","J"],"Перемотать назад на 10 с"],[["→","L"],"Перемотать вперёд на 10 с"],[[","],"Показать предыдущий кадр записи"],[["."],"Показать следующий кадр записи"],[["Shift + ,"],"Замедлить запись"],[["Shift + ."],"Ускорить запись"],[["End"],"Смотреть живое видео"],[["F"],"Развернуть на весь экран или свернуть"],[["M"],"Выключить или включить звук"],[["?"],"Показать или скрыть эту справку"],[["−","+"],"Изменить масштаб шкалы"],[["Esc"],"Закрыть справку или календарь"]]],
   ["Шкала",[[["←","→"],"Перемотать на 10 с"],[["PageUp","PageDown"],"Перемотать на 1 мин"],[["Home"],"Перейти к началу шкалы"],[["End"],"Смотреть живое видео"],[["Enter"],"Смотреть или поставить на паузу"],[["−","+"],"Изменить масштаб шкалы"]]],
@@ -27095,7 +27329,7 @@ function formBase(n){
         unit:"служба|службы|служб",
         head:`<button class="btn s btn-icon" aria-label="${i18n("Добавить службу")}" data-tip="${i18n("Добавить службу")}" ${onEv("click",["openW","svc"])}>${lu("plus")}</button>`
       })+
-      `<p class="sub">Email, SMS и агент экспорта. В дереве — вкладка «Службы».</p>`;
+      `<p class="sub">${i18n("Email, SMS, агент экспорта, динамик сервера и пульт. В дереве они стоят в группе «Службы».")}</p>`;
     const svc=(n.devices||[]).filter(d=>isSvc(d)).length;
     const recCams=serverCameras(n.id).filter(isRecording);
     return card("Общие",`${bdg(n)}${n.online===false?` <span class="sub">${i18n("нет связи")}</span>`:` <span class="sub">${i18n("ведёт запись и службы")}</span>`}
@@ -27115,6 +27349,7 @@ function formBase(n){
   if(handOf(n,"ipsrv")){
     if(tab==="rec")return nvrRecCardHtml(n);
     if(tab==="chan")return ipsChanHtml(n);
+    if(tab==="iob")return ipsIoHtml(n);
     return ipsGenHtml(n)}
   if(handOf(n,"channel")){
     if(tab==="kids")return childListCard(n,{key:"io",title:"Датчики и реле",filter:d=>handOf(d,"sensor")||handOf(d,"relay"),empty:"Нет датчиков и реле"});
@@ -27124,8 +27359,11 @@ function formBase(n){
     return posConnHtml(n)}
   if(handOf(n,"acfa")){
     const nested=!!find(n.id)?.p;
-    if(tab==="kids"){const types=["acfa","acfa_sensor","acfa_lock","acfa_fence"];
-      return types.map(tp=>childListCard(n,{key:tp,title:tp==="acfa"?"Контроллеры":LB[tp],filter:d=>d.type===tp,empty:"Подобъектов этого типа нет",head:tp==="acfa"?unitAddBtn():""})).join("")+
+    // Виды подобъектов — из описания вида: контроллер, датчик, замок, шлейф, зона, группа зон. Вид без своей подписи в LB (зона,
+    // группа зон) называет множественное число вида из /kinds
+    if(tab==="kids"){const types=[...new Set(["acfa","acfa_sensor","acfa_lock","acfa_fence",...(KINDS.get(nodeKind(n))?.children||[]).filter(k=>k!=="relay").map(screenType)])];
+      const kidsTitle=tp=>tp==="acfa"?"Контроллеры":HAND_SCREENS.has(tp)?LB[tp]:textOf(KINDS.get(tp)?.labelPlural||KINDS.get(tp)?.label||tp);
+      return types.map(tp=>childListCard(n,{key:tp,title:kidsTitle(tp),filter:d=>d.type===tp,empty:"Подобъектов этого типа нет",head:tp==="acfa"?unitAddBtn():""})).join("")+
         `<p class="sub">ACFA-устройства (пожарная защита, СКУД): датчики, замки, шлейфы и другие подобъекты с собственной иерархией.</p>`}
     if(nested)return card("Контроллер",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${fld("Имя",n.name)}${pfw(n,"path",fld("Адрес",n.path||""))}</div>
       <p class="sub">${i18n("Контроллер работает через родительское устройство. У контроллера нет своего подключения.")}</p>`);
@@ -40001,7 +40239,7 @@ function deviceFoundProfileHtml(){
   const tip=`<p>${i18n("Это не поля в таблице ниже (IP, логин, архив). Это профиль при добавлении: настройки потоков и блока «Прочее».")}</p>${modes.map(m=>`<p><b>${escHtml(i18n(m.label))}.</b> ${escHtml(i18n(m.hint))}</p>`).join("")}`;
   return`<div class="dev-footer-params"><div class="dev-mode-field"><span class="dev-mode-label">${i18n("Профиль при добавлении")}:</span><span class="dev-mode-help"><button type="button" class="dev-mode-help-btn" aria-label="${escHtml(i18n("Пояснение профиля при добавлении"))}">?</button><span class="dev-mode-tip" role="tooltip">${tip}</span></span><select class="dev-inline-select" aria-label="${escHtml(i18n("Профиль при добавлении"))}" ${onEv("change",["setFoundMode",onEv.value])}>${modes.map(m=>`<option value="${m.id}" ${m.id===cur?"selected":""}>${escHtml(i18n(m.label))}</option>`).join("")}</select></div></div>`;
 }
-function planHasProfile(row){return(row.r.type||"camera")==="camera"&&planIsCam(row)&&planRowChannels(row)<2}
+function planHasProfile(row){return(row.r.type||"camera")==="camera"&&planIsCam(row)&&planRowChannels(row)<2&&!inputsOf(row.r)}
 function planSetMode(pid,v){
   const row=planByPid(pid);if(!row||addPlan.applying)return;
   row.devMode=v;planTouch();planRender();
@@ -40558,6 +40796,21 @@ function modelHidden(r,f){return!!modelSchema(r)[f]?.["x-hidden"]}
 function modelAddr(r){const p=r?.vendor&&r?.model?modelSchema(r).ip:null;return p?.examples?.length?p:null}
 function modelNoCreds(r){return!!r?.vendor&&modelHidden(r,"login")&&modelHidden(r,"password")}
 function modelChannelsOn(r){const p=r?.vendor?modelSchema(r).channels:null;return!!p&&!p["x-hidden"]}
+// ── Виртуальные входы IP-сервера HttpListener (A5) ──
+// Число входов задаёт поле inputs ветки модели. Есть поле — консоль создаёт IP-сервер и N входов одним запросом
+const INPUTS_MAX=64;
+function modelInputsOn(r){const p=r?.vendor?modelSchema(r).inputs:null;return!!p&&!p["x-hidden"]}
+function inputsRaw(m){return String(m?.inputs??modelSchema(m).inputs?.default??"").trim()}
+function inputsErr(m){
+  const p=modelSchema(m).inputs,v=inputsRaw(m),n=+v,lo=p?.minimum??1,hi=p?.maximum??INPUTS_MAX;
+  return/^\d+$/.test(v)&&n>=lo&&n<=hi?"":i18n("Ввести число от 1 до 64.")
+}
+function inputsOf(m){return m?.type==="camera"&&modelInputsOn(m)&&!inputsErr(m)?+inputsRaw(m):0}
+function inputsNote(m){
+  const n=inputsOf(m);
+  return n?i18n(`Консоль создаст IP-сервер и {n} ${plural(n,"вход|входа|входов")}. Номера входам даст сервер.`).replace(/\{n\}/g,n):""
+}
+function inputSensors(parentId,n){return Array.from({length:n},(_,i)=>({id:parentId+"in"+(i+1),type:"sensor",name:i18n("Вход")+" "+(i+1),norm:NORM_RU.open,online:true,devices:[]}))}
 // Поля модели: открыты веткой (в схеме вида скрыты), кроме ядра. «Каналы» у RTSP стоят на своём месте, а не в блоке
 function modelFields(m){
   if(!m?.vendor)return[];
@@ -40568,7 +40821,7 @@ function modelFields(m){
 function modelNodeProps(m){
   const out={};
   modelFields(m).forEach(([f,p])=>{
-    if(f==="channels")return;
+    if(f==="channels"||f==="inputs")return;
     const v=m.kp?.[f]??p.default;
     if(v!==undefined&&v!==null&&v!=="")out[f]=v;
   });
@@ -40584,6 +40837,7 @@ function modelPortSync(m){
 function modelReset(m,keepChannels){
   m.kp={};
   if(!keepChannels){const c=modelSchema(m).channels;m.channels=c&&!c["x-hidden"]?(c.default??1):1}
+  const inp=modelSchema(m).inputs;m.inputs=inp&&!inp["x-hidden"]?String(inp.default??1):"";
   modelPortSync(m);
 }
 // Схема адреса: «dshow://…» — dshow, «192.168.10.5:Server1:3» — без схемы, три части через «:». Пример модели — образец вида адреса
@@ -40644,6 +40898,20 @@ function modelChannelsFieldHtml(m,p){
   const n=Math.max(1,Math.min(RTSP_CH_MAX,parseInt(m.channels,10)||1));
   return`<div><label>${escHtml(propLabel(p,"channels"))}</label><input type="number" min="${p.minimum??1}" max="${p.maximum??RTSP_CH_MAX}" value="${n}" data-tip="${i18n("Ввести число каналов регистратора. Один канал — одна камера.")}" ${onEv("change",["changeManualChannels",onEv.value])}></div>
   <p class="full rtsp-ch-hint dev-model-note" aria-live="polite">${escHtml(modelChannelsNote(m,n))}</p>`;
+}
+// Поле стоит под моделью (как «Каналы» у RTSP) и проявляется на своём месте, не сдвигая соседей
+function modelInputsFieldHtml(m,p,appear){
+  const err=inputsErr(m),note=err||inputsNote(m);
+  return`<div class="dev-slot${appear?" dev-appear":""}"><label>${escHtml(propLabel(p,"inputs"))}</label><input id="devManInputs" type="number" min="${p.minimum??1}" max="${p.maximum??INPUTS_MAX}" value="${escHtml(inputsRaw(m))}"${err?` class="dev-bad" aria-invalid="true"`:""} aria-describedby="devManInputsNote" data-tip="${escHtml(i18n(p.description))}" ${onEv("input",["changeManualInputs",onEv.value])}></div>
+  <p class="full rtsp-ch-hint dev-model-note${err?" dev-addr-warn":""}" id="devManInputsNote" aria-live="polite">${escHtml(note)}</p>`;
+}
+// Число входов правят на ходу: меняем только подпись и рамку поля, чтобы курсор остался в поле
+function changeManualInputs(v){
+  const m=wizd.manual;if(!m)return;
+  m.inputs=String(v).trim();wizd.manualAddedId=null;
+  const err=inputsErr(m),el=document.getElementById("devManInputs"),nt=document.getElementById("devManInputsNote");
+  if(el){el.classList.toggle("dev-bad",!!err);el.setAttribute("aria-invalid",err?"true":"false")}
+  if(nt){nt.textContent=err||inputsNote(m);nt.classList.toggle("dev-addr-warn",!!err)}
 }
 function modelBlockHtml(m,appear){
   const fs=modelFields(m);
@@ -40917,6 +41185,7 @@ function addManualDevice(){
   const gbtErr=gbtBlock(m);
   if(gbtErr){toast(i18n(gbtErr));document.getElementById("devManIp")?.focus();return}
   if(m.type==="camera"&&!m.rtsp&&(!m.vendor||!m.model)){toast("Указать производителя и модель или адрес RTSP");return}
+  if(modelInputsOn(m)&&inputsErr(m)){toast(inputsErr(m));document.getElementById("devManInputs")?.focus();return}
   if(m.type!=="camera"&&!handOf(m,"acfa")&&(!m.ip||!m.vendor||!m.model)){toast("Заполните IP, производителя и модель");return}
   if(handOf(m,"acfa")&&(!m.vendor||!m.model)){toast("Заполните производителя и модель");return}
   const fe=manualFieldErrors(m,true),feKey=["ip","ipTo","port",...GEO_KEYS].find(k=>fe[k]);
@@ -40942,7 +41211,15 @@ function manualNode(m,s,disabled,prof){
     common.templateId=template.id;
   }
   let node;
-  const chN=rtspChannelsOf(m);
+  const chN=rtspChannelsOf(m),inN=inputsOf(m);
+  if(inN){
+    // HttpListener — IP-сервер ввода-вывода и N виртуальных входов; номера входам даст сервер
+    node={...common,type:"ipsrv",subtype:"io",name:isDefaultDeviceName(m.name.trim())?modelServerName(m):common.name};
+    delete node.kp;delete node._f;
+    node.devices=inputSensors(node.id,inN);
+    if(handOf(s,"server"))setDevServer(node,s.id);else bindArchServer(node);
+    return node;
+  }
   if(chN>1){
     delete common._f;
     const rtsp=manualIsRtsp(m);
@@ -41120,6 +41397,7 @@ function deviceManualHtml(){
       </select></div>
       <div><label>Производитель</label>${handOf(m,"eventsrc")&&posDrivers().length?posVendorSelectHtml(m.vendor):comboVendorHtml(m.vendor,["changeManualVendor"],{inline:false,kind})}</div>
       <div class="dev-span2"><label>Модель</label><div class="inline-field">${comboModelHtml(m.vendor,m.model,["updateManual","model"],{inline:false,kind,ph:rtsp?i18n("Необязательно"):""})}${modelWarnHtml(m)}${rtsp||gbt||ma||handOf(m,"acfa")?"":`<button type="button" class="btn s" data-tip="Определить модель по данным подключения" ${onEv("click",["detectManualModel"])}>${ic("search")} Определить</button>`}</div></div>
+      ${modelInputsOn(m)?modelInputsFieldHtml(m,modelSchema(m).inputs,appear==="model"):""}
       ${rtsp?`<div><label>${i18n("Каналы")}</label><input type="number" min="1" max="${RTSP_CH_MAX}" value="${chN}" data-tip="${i18n("Ввести число каналов регистратора. Один канал — одна камера.")}" ${onEv("change",["changeManualChannels",onEv.value])}></div>
       <div class="full"><label>${chN>1?i18n("Шаблон адреса RTSP"):"RTSP"}</label><input id="devManIp" value="${escHtml(m.rtsp||"")}" placeholder="${chN>1?"rtsp://адрес:554/ch{канал}":"rtsp://адрес:554/поток"}" ${onEv("input",["updateManual","rtsp",onEv.value])}>${chN>1?`<p class="rtsp-ch-hint">${i18n("Вместо {канал} консоль подставит номер канала: 1, 2, 3…")}</p>`:cvSrvOk("rtspUrl")?`<p class="rtsp-ch-hint" id="devRtspUrls" aria-live="polite">${rtspUrlsHintHtml(m.rtsp)}</p>`:""}</div>
       ${chN>1?rtspChannelsHtml(m,chN):""}`
@@ -41886,6 +42164,7 @@ function planAddManual(){
   const fe=manualFieldErrors(m,true),feKey=["ip","ipTo","port",...GEO_KEYS].find(k=>fe[k]);
   if(feKey){manualShowAll(true);manualCheckPaint();toast(fe[feKey]);document.getElementById({ip:"devManIp",ipTo:"devManIpTo",port:"devManPort",lat:"devManLat",lon:"devManLon",azimuth:"devManAz"}[feKey])?.focus();return}
   const acfa=handOf(m,"acfa");
+  if(modelInputsOn(m)&&inputsErr(m)){toast(inputsErr(m));document.getElementById("devManInputs")?.focus();return}
   if(m.type==="camera"&&!rtsp&&!m.ip){toast(i18n("Укажите IP-адрес"));return}
   if(m.type==="camera"&&!rtsp&&(!m.vendor||!m.model)){toast(i18n("Заполните производителя и модель"));return}
   if(acfa&&(!m.vendor||!m.model)){toast(i18n("Заполните производителя и модель"));return}
@@ -42316,6 +42595,7 @@ function planRowHtml(row){
       <div class="plan-two"><div class="dev-field"><label>${i18n("Производитель")}</label>${comboVendorHtml(r.vendor,["planEdit",row.pid,"vendor"],{lock,pf:"vendor",aria:al("Производитель"),kind:rowKind(r)})}</div>
       <div class="dev-field"><label>${i18n("Модель")}</label><div class="inline-field">${comboModelHtml(r.vendor,r.model,["planEdit",row.pid,"model"],{lock,pf:"model",aria:al("Модель"),kind:rowKind(r)})}${modelWarnHtml(r)}</div></div></div>
       ${row.source==="manual"&&(rtsp||modelChannelsOn(r))?inp("channels","Каналы",r.channels||1,"1"):""}
+      ${row.source==="manual"&&modelInputsOn(r)?inp("inputs","Число входов",inputsRaw(r),"4"):""}
       ${planShowsAddr(row.source)?`${rtsp?inp("rtspUrl",chN>1?"Шаблон адреса RTSP":"RTSP",r.rtspUrl||r.rtsp,chN>1?"rtsp://адрес:554/ch{канал}":"rtsp://адрес:554/поток"):""}${!rtsp||r.ip?(()=>{const ma=modelAddr(r);return`<div class="plan-two">${inp("ip",ma?textOf(ma["x-label"]):"IP-адрес",r.ip,ma?.examples[0])}${modelHidden(r,"port")?"":inp("port","Порт",r.port)}</div>`})():""}`:""}
       ${(()=>{const bad=planIdBad(row);return`<div class="dev-field"><label class="${bad?"dev-id-bad-lb":""}">${i18n("ID")}</label><input class="dev-inline-input${bad?" dev-id-bad":""}" data-pf="identifier" aria-label="${al("ID")}" aria-invalid="${bad?"true":"false"}" value="${escHtml(isAutoIdentifier(r.identifier)?"":r.identifier??"")}" placeholder="${escHtml(i18n("Авто"))}" ${devIdAttrs()} ${dis} ${onEv("input",["planIdInput",row.pid,onEv.el])}><p class="dev-id-note" aria-live="polite"></p></div>`})()}
       <div class="plan-two">${modelHidden(r,"login")?"":inp("user","Имя пользователя",r.user,i18n("Авто"))}
@@ -42816,7 +43096,7 @@ function wizObjShow(deviceWizard=false,serverOnly=false){
   wd();
 }
 // Поля шага «Куда и параметры» живут в разметке: перед перерисовкой и сохранением забираем их в состояние
-const WIZ_OBJ_FIELDS=["wizName","wizPath","wizObjIp","wizSmtp","wizUnitModel"];
+const WIZ_OBJ_FIELDS=["wizName","wizPath","wizObjIp","wizSmtp","wizUnitModel","wizSpkMode","wizSpkVol"];
 function wizObjGrab(){
   if(wizd.drawn!==2)return;
   wizd.vals=wizd.vals||{};
@@ -43106,8 +43386,30 @@ function wizardTitle(){
 function wizardServerOptions(){
   // Черновик помнит свой домен: выделение в дереве могло уйти в другой
   const list=allocatedServers(wizd.resumed?wizd.domain:addContext().domain?.id);
-  if(!wizd.server||!list.some(s=>s.id===wizd.server))wizd.server=list[0]?.id||null;
+  // Сервер, где такая служба уже есть и больше одной нельзя, не выбирается: выбор переходит на первый свободный
+  const taken=wizSvcTaken();
+  if(!wizd.server||!list.some(s=>s.id===wizd.server)||taken.has(wizd.server))wizd.server=(list.find(s=>!taken.has(s.id))||{}).id||null;
   return list;
+}
+// Службы, которых у сервера не больше одной: сервер отказывает отказом 422 с причиной onlyOne, а в описании вида признака
+// нет. Серверы, где такая служба уже есть, консоль читает отбором GET /units по виду и показывает неактивными
+const SVC_ONE_PER_SERVER=new Set(["spk"]);
+function wizSvcTaken(){return SVC_ONE_PER_SERVER.has(wizKind(wizd.type))&&wizd.taken?wizd.taken:new Set()}
+// Заранее читает серверы с такой службой; пока чтение идёт, все серверы активны. Ответ перерисовывает шаг
+function wizSvcTakenRead(){
+  const kind=wizKind(wizd.type||"");
+  if(!SVC_ONE_PER_SERVER.has(kind)||wizd.takenFor===kind)return;
+  const w=wizd;w.takenFor=kind;w.taken=null;
+  unitsAll({kind}).then(list=>{
+    if(wizd!==w||w.takenFor!==kind)return;
+    w.taken=new Set(list.map(u=>u.parentId).filter(id=>serverById(id)));
+    if(document.getElementById("wiz").classList.contains("open")&&w.drawn===2)wd();
+  }).catch(e=>console.error("wizSvcTakenRead",e));
+}
+// Значения «Режима воспроизведения» динамика — из схемы вида: код и подпись x-enum-labels
+function wizSpkModes(){
+  const p=kindProps("spk").playbackMode||{};
+  return(p.enum||[]).map(v=>[v,textOf(p["x-enum-labels"]?.[v]||v)]);
 }
 // Куда добавить: сменили сервер или папку — родитель выбирается заново
 function wizPlace(k,v){wizd[k]=v;wizd.parentId=null;wd()}
@@ -43135,6 +43437,9 @@ function wd(){
   wb.textContent=i18n("Назад");
   wn.textContent=ws===2?i18n("Добавить"):i18n("Далее");
   wn.disabled=ws===1&&!wizd.mode;
+  // Все серверы домена уже заняты такой службой: «Добавить» неактивна, причина — в подсказке
+  const svcAll=ws===2&&(wizd.view==="sys"||wizd.cat==="svc")&&!wizd.unit,svcFull=svcAll&&allocatedServers(wizd.resumed?wizd.domain:addContext().domain?.id).every(x=>wizSvcTaken().has(x.id))&&wizSvcTaken().size>0;
+  if(svcFull){wn.disabled=true;wn.dataset.tip=i18n("У сервера может быть только один динамик.")}else wn.removeAttribute("data-tip");
   const picked=WIZ[wizd.cat]?.types.find(t=>t[0]===wizd.type)?.[1];
   foot.textContent=picked?i18n(picked):i18n("Выбрать, что нужно добавить");
   let h="";
@@ -43143,7 +43448,7 @@ function wd(){
     Object.entries(WIZ).forEach(([cat,blk])=>{
       if(blk.view!==wizd.view||(wizd.lockedCat&&wizd.lockedCat!==cat))return;
       h+=`<div style="margin-bottom:10px"><b style="font-size:12px;color:var(--mu)">${blk.label}</b>
-        <div class="g" style="margin-top:6px">${blk.types.map(([id,n,d])=>`<button type="button" class="chc ${wizd.mode==="object"&&wizd.type===id?"on":""}" ${onEv("click",["chooseAdd","object",`${cat}`,`${id}`])}><b>${n}</b><small>${d}</small></button>`).join("")}</div></div>`;
+        <div class="g" style="margin-top:6px">${blk.types.map(([id,n,d])=>`<button type="button" class="chc ${wizd.mode==="object"&&wizd.type===id?"on":""}" ${onEv("click",["chooseAdd","object",`${cat}`,`${id}`])}><b>${i18n(n)}</b><small>${i18n(d)}</small></button>`).join("")}</div></div>`;
     });
   }else if(wizd.unit){
     h+=unitStepHtml();
@@ -43153,15 +43458,20 @@ function wd(){
     const s=svcFlow?list.find(x=>x.id===wizd.server):deviceTarget();
     const label=WIZ[wizd.cat]?.types.find(t=>t[0]===wizd.type)?.[1]||"Объект";
     h+=`<div class="wsec">Куда добавить</div>`;
+    if(svcFlow)wizSvcTakenRead();
+    const taken=svcFlow?wizSvcTaken():new Set(),allTaken=svcFlow&&!!list.length&&list.every(x=>taken.has(x.id));
+    const spk=wizKind(wizd.type)==="spk";
     if(svcFlow&&!list.length)h+=`<div class="nt">Сначала добавить сервер в домен.</div>`;
     else if(!svcFlow&&!flatFolders().length)h+=`<div class="nt">Сначала создать папку в разделе «Устройства».</div>`;
     else{
       h+=svcFlow
-        ?`<div class="g"><div><label>Сервер</label><select id="wizServer" ${onEv("change",["wizPlace","server",onEv.value])}>
-        ${list.map(x=>`<option value="${x.id}" ${x.id===wizd.server?"selected":""}>${x.name} · ${x.ip||"без IP"}</option>`).join("")}</select></div>`
+        ?`<div class="g g-form"><div><label>Сервер</label><select id="wizServer" ${onEv("change",["wizPlace","server",onEv.value])}>
+        ${list.map(x=>taken.has(x.id)?`<option value="${x.id}" disabled>${escHtml(x.name)} — ${i18n("уже есть динамик")}</option>`:`<option value="${x.id}" ${x.id===wizd.server?"selected":""}>${escHtml(x.name)} · ${x.ip||"без IP"}</option>`).join("")}</select></div>`
         :`<div class="g"><div><label>Папка</label>${comboFolderHtml(wizd.folder,["wizPlace","folder"],{inline:false})}</div>`;
-      h+=`</div><div class="wsec">Параметры: ${label}</div><div class="g">
-        <div><label>Имя</label><input id="wizName" value="${wizObjVal("wizName",`Новый ${label.toLowerCase()}`)}"></div>
+      h+=`</div>${allTaken?`<div class="nt">${i18n("У всех серверов домена уже есть динамик.")}</div>`:""}<div class="wsec">Параметры: ${label}</div><div class="g${svcFlow?" g-form":""}">
+        <div><label>Имя</label><input id="wizName" value="${wizObjVal("wizName",spk?label:`Новый ${label.toLowerCase()}`)}"></div>
+        ${spk?`<div><label>${i18n("Режим воспроизведения")}</label><select id="wizSpkMode">${wizSpkModes().map(([v,t])=>`<option value="${v}" ${v===(wizd.vals?.wizSpkMode??"server")?"selected":""}>${escHtml(t)}</option>`).join("")}</select></div>
+        <div><label>${i18n("Громкость")}</label><div class="gb-in"><input id="wizSpkVol" type="number" min="0" max="100" step="1" value="${wizObjVal("wizSpkVol",100)}"><span>${kindProps("spk").volume?.["x-ui-unit"]||"%"}</span></div></div>`:""}
         ${["camera","ipsrv-nvr","ipsrv-io","ipsrv-sip","ipsrv-mic","eventsrc","acfa"].includes(wizd.type)?`<div><label>IP-адрес</label><input id="wizObjIp" value="${wizObjVal("wizObjIp","192.168.1.50")}"></div>`:""}
         ${handOf(wizd,"export")?`<div><label>Папка</label><input id="wizPath" value="${wizObjVal("wizPath","D:\\Export")}"></div>`:""}
         ${handOf(wizd,"email")?`<div><label>SMTP</label><input id="wizSmtp" value="${wizObjVal("wizSmtp","")}"></div>`:""}
@@ -43183,7 +43493,11 @@ function wnx(){
   const svcFlow=wizd.view==="sys"||wizd.cat==="svc";
   const s=svcFlow?domains.flatMap(d=>d.servers).find(x=>x.id===wizd.server):deviceTarget();
   if(!s){toast(svcFlow?"Выберите сервер":"Выберите папку");return}
-  if(needsParent(wizd.type)&&!wizd.parentId){toast("Нет подходящего родительского объекта");return}
+  // Вид, который создают под сервером (динамик сервера), берёт сервер родителем; Email, SMS и экспорт — в корне, с serverId
+  const cpKind=KINDS.get(wizKind(wizd.type))?.createParents||[],underSrv=svcFlow&&!wizd.parentId&&cpKind.includes("server")&&!cpKind.includes(null);
+  if(needsParent(wizd.type)&&!wizd.parentId&&!underSrv){toast("Нет подходящего родительского объекта");return}
+  const spkVol=document.getElementById("wizSpkVol");
+  if(spkVol&&!(/^\d+$/.test(spkVol.value.trim())&&+spkVol.value<=100)){toast(i18n("Ввести громкость — число от 0 до 100."));return}
   if(wizd.adding)return;
   const w=wizd;w.adding=true;
   const rawType=wizd.type,type=rawType.startsWith("ipsrv-")?"ipsrv":rawType,subtype=rawType.startsWith("ipsrv-")?rawType.slice(6):null;
@@ -43196,10 +43510,15 @@ function wnx(){
   if(rawType==="email")node.smtp=(document.getElementById("wizSmtp")||{}).value||"";
   const parent=wizd.parentId?find(wizd.parentId)?.n:s;
   // Служба — сервера, объект — под родителем или в папке; домен — их
-  if(svcFlow&&!wizd.parentId)node.srvId=s.id;
+  if(svcFlow&&!wizd.parentId&&!underSrv)node.srvId=s.id;
+  if(spkVol)node.kp={playbackMode:document.getElementById("wizSpkMode").value,volume:+spkVol.value};
   const domainId=wizd.parentId?nodeDomainId(parent):svcFlow?SERVER_DOMAIN[s.id]:folderDomain(wizd.folder);
-  devicesCreate([{node,domainId,parentId:wizd.parentId||null,folderId:!svcFlow&&!wizd.parentId?wizd.folder:null}]).then(res=>{
-    if(!res.done.length){toast(problemText(res.failed[0]?.code));return}
+  devicesCreate([{node,domainId,parentId:wizd.parentId||(underSrv?s.id:null),folderId:!svcFlow&&!wizd.parentId?wizd.folder:null}]).then(res=>{
+    if(!res.done.length){
+      const f=res.failed[0];
+      // Сервер уже занят такой службой (чтение серверов могло устареть): сервер остаётся занятым, выбор — другой
+      if(f?.params?.reason==="onlyOne"){(w.taken||(w.taken=new Set())).add(s.id);toast(i18n("У сервера уже есть динамик. Выбрать другой сервер."));if(wizd===w)wd();return}
+      toast(problemText(f?.code));return}
     const nid=res.done[0].devices[0].id;
     open.add(parent.id);sel=nid;tab="gen";treeMatchCache.clear();searchMatchCache.clear();
     wzDrop("obj");
@@ -46520,11 +46839,18 @@ function bulkCopyBtn(n){
 // Параметры устройств без своей карточки — свойства схемы вида (/kinds), которые экран знает (DEV_PARAM_LB): их и
 // показывает форма, и копирует окно. Схема — вида узла (nodeProps). Перечень — enum (у norm — словами NORM_RU), иначе —
 // значение по умолчанию схемы
-const DEV_PARAM_LB={norm:"Нормальное состояние"};
+const DEV_PARAM_LB={norm:"Нормальное состояние",alarmResetSec:"Время сброса тревоги"};
+// Подсказка под числовым полем и текст ошибки; пределы и единицу даёт схема вида
+const DEV_PARAM_HINT={alarmResetSec:"Через это время после тревоги сервер вернёт вход в норму. Если ввести 0, сервер не вернёт вход в норму сам."};
+function devParamRange(n,k){const p=nodeProps(n)[k]||{};return{lo:p.minimum??0,hi:p.maximum??100,unit:p["x-ui-unit"]||""}}
+function devParamErr(n,k,v){
+  const r=devParamRange(n,k);
+  return/^\d+$/.test(String(v).trim())&&+v>=r.lo&&+v<=r.hi?"":i18n("Ввести число от {lo} до {hi}.").replace("{lo}",r.lo).replace("{hi}",r.hi)
+}
 function devParams(n){
   const props=nodeProps(n);
   return Object.keys(DEV_PARAM_LB).filter(k=>props[k]).map(k=>{const p=props[k];
-    return[k,DEV_PARAM_LB[k],p.enum?p.enum.map(o=>k==="norm"?NORM_RU[o]||o:o):p.default??""]});
+    return[k,DEV_PARAM_LB[k],p.enum?p.enum.map(o=>k==="norm"?NORM_RU[o]||o:o):p.default??(p.type==="integer"?0:"")]});
 }
 function devParamDef(n,k){return n?devParams(n).find(x=>x[0]===k)||null:null}
 // Значения пишутся в объект сразу: «Применить к другим» копирует то, что видно.
@@ -46532,10 +46858,17 @@ function devParamsHtml(n){
   const ps=devParams(n).filter(p=>canWrite(n,p[0]));if(!ps.length)return"";
   return`<div class="g" style="margin-top:10px">${ps.map(([k,l,d])=>`<div><label>${i18n(l)}</label>${Array.isArray(d)
     ?`<select ${onEv("change",["devParamSet",`${n.id}`,`${k}`,onEv.value])}>${d.map(x=>`<option value="${escHtml(x)}" ${x===cpVal(n,k)?"selected":""}>${i18n(x)}</option>`).join("")}</select>`
-    :`<input type="number" value="${escHtml(cpVal(n,k))}" ${onEv("input",["devParamSet",`${n.id}`,`${k}`,onEv.value])}>`}</div>`).join("")}</div>`;
+    :(()=>{const r=devParamRange(n,k),hint=DEV_PARAM_HINT[k];return`<div class="gb-in"><input id="devPrm-${k}" type="number" min="${r.lo}" max="${r.hi}" step="1" value="${escHtml(cpVal(n,k))}" ${hint?`aria-describedby="devPrm-${k}-nt" `:""}${onEv("input",["devParamSet",`${n.id}`,`${k}`,onEv.value])}>${r.unit?`<span>${escHtml(i18n(r.unit))}</span>`:""}</div>${hint?`<p class="sub" id="devPrm-${k}-nt" aria-live="polite">${i18n(hint)}</p>`:""}`})()}</div>`).join("")}</div>`;
 }
 function devParamSet(id,k,v){
   const n=find(id)?.n,p=devParamDef(n,k);if(!n||!p)return;
+  if(!Array.isArray(p[2])&&DEV_PARAM_HINT[k]){
+    // Число вне пределов в черновик не идёт: ошибка стоит под полем, прежнее значение остаётся
+    const err=devParamErr(n,k,v),el=document.getElementById("devPrm-"+k),nt=document.getElementById("devPrm-"+k+"-nt");
+    if(el){el.classList.toggle("dev-bad",!!err);el.setAttribute("aria-invalid",err?"true":"false")}
+    if(nt){nt.textContent=err||i18n(DEV_PARAM_HINT[k]);nt.classList.toggle("dev-addr-warn",!!err)}
+    if(err)return;
+  }
   n[k]=Array.isArray(p[2])?v:Number(v);
   setD(true);
 }
@@ -46544,7 +46877,7 @@ const CP_FIELDS={
   sms:[{key:"gw",label:"Шлюз",fields:["gateway"]}],
   export:[{key:"exp",label:"Папка и формат",fields:["path","format"]}],
   relay:[{key:"params",label:"Параметры реле",fields:["norm"]}],
-  sensor:[{key:"params",label:"Параметры датчика",fields:["norm"]}]
+  sensor:[{key:"params",label:"Параметры датчика",fields:["norm","alarmResetSec"]}]
 };
 const CP_DEFAULT={mode:"SMTP сервер",port:25,ssl:false,from:"noreply@vms.local",to:"admin@company.ru",format:"MP4"};
 function cpVal(n,k){
