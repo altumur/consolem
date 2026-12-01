@@ -14,7 +14,7 @@
 - Профиль `vms.domain.ptz/1` 1.1 ([`api/profiles/vms.domain.ptz.json`](../profiles/vms.domain.ptz.json)): поле `ptz.joystickSensitivity` (5–100, по умолчанию 50), на которое уже ссылается `vms.input/1`.
 - Набор `demo`: параметры драйвера `newPtzInterface` и `washWiper101`…`washWiper104` (последние — только Axis M7016, P7216, Q7404, Q7436), `tagTrack` у «Главного входа» (три обзорные камеры), `tourMax: 0` у «Коридор 2», Axis Q7436 у «Камера NVR 6».
 - Тесты: `api-devices.js` («Команда ptz.test»), `api-domains.js` («чувствительность джойстика»). Проверки: `python3 tools/check_api.py`, `python3 tools/run_api_tests.py` (584 теста) — без ошибок.
-- Интерфейс — прототип 119 ([`index_119_ptz-nastroyki.html`](../../index_119_ptz-nastroyki.html)).
+- Интерфейс — `index.html` (перенесён из прототипа 119, коммит 88936c71).
 
 ## Что проверить
 
