@@ -25517,6 +25517,8 @@ function ttOvStatus(o){
 function ttReady(st){return st.ovs.filter(o=>!ttCheck(o.pts).block.length)}
 // Лицензии Tag-n-Track: ключ домена (LIC_KEYS, заглушка). Занято — PTZ-камеры, у которых слежение включено
 function ttLicHtml(n){
+  // Лицензии читаются один раз (licLoad), пока их нет — строки нет: «нет лицензий» до ответа сервера была бы неправдой
+  if(!licLoaded){licLoad().then(()=>{if(app==="hw")paint()});return""}
   const k=licenses.find(x=>x.kind==="tagTrackPro");if(!k)return`<p class="sub tt-lic bad">${i18n("В ключе нет лицензий Tag-n-Track. Слежение не заработает")}</p>`;
   return`<p class="sub tt-lic">${lu("lock",13)}${i18n("Лицензии Tag-n-Track")}: ${i18n("занято")} ${k.used} ${i18n("из")} ${k.total}</p>`;
 }
