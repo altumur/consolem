@@ -7,7 +7,7 @@
    Chrome — из переменной CHROME, иначе /Applications/Google Chrome.app/…/Google Chrome.
 
    plan.json: {url, prelude?, ready?, shots:[{name, w, h, js}]}
-     url      — адрес страницы; без «http» — от http://localhost:8765/ (например "index_118_derevo-i-pulty.html").
+     url      — адрес страницы; без «http» — от http://localhost:8765/ (например "index_120_tema.html").
      prelude  — JS перед каждым снимком (свои помощники плана).
      ready    — JS-условие готовности страницы; по умолчанию — дерево и серверы загружены (lanOpenWizard, servers.length).
      shots[]  — name (имя файла), w×h (экран: 1366×680 — ноутбук, 1920×950 — большой), js — async-тело: открыть
