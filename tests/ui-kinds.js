@@ -17,7 +17,9 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   // Мастер: находки сервера не заводятся, единицы СКУД — только в СКУД
   const types = (cat) => (WIZ[cat]?.types || []).map((t) => t[0]);
   ok(!["sensor", "relay", "mic"].some((t) => types("io").includes(t)), "датчик, реле и микрофон не заводятся: их находит сервер");
-  ok(!types("svc").includes("spk"), "динамика сервера нет");
+  // index.html: динамик сервера находит сервер, мастер его не заводит. Прототип 118 (F23): динамик — служба под сервером
+  if (typeof SRV_SVC_TYPES !== "undefined" && SRV_SVC_TYPES.has("spk")) ok(types("svc").includes("spk") && !types("io").includes("spk"), "динамик сервера — служба: есть в «Добавить службу»");
+  else ok(!types("svc").includes("spk"), "динамика сервера нет");
   ok(types("acfa").includes("relay"), "реле в СКУД заводится");
 
   // Датчик: имя, включение, norm; номер и лишние настройки — нет

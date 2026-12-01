@@ -170,7 +170,9 @@ UiCheck(async ({ ok, sleep }) => {
   }
   pickStatus("run");
   await settle();
-  ok(fs && !fs.flat && filtHitCount() <= LIM.idsMax, `«Камеры», «Работает»: ${filtHitCount()} — дерево: чужие ответы сервера не в счёт`);
+  // Дерево — пока найденных не больше LIM.idsMax, дальше плоский список; чужие ответы сервера в счёт не идут.
+  // Набор растёт (платы, службы), поэтому граница проверяется в обе стороны, а не «сейчас меньше предела»
+  ok(fs && fs.flat === filtHitCount() > LIM.idsMax, `«Камеры», «Работает»: ${filtHitCount()} — ${filtHitCount() > LIM.idsMax ? "плоский список за пределом " + LIM.idsMax : "дерево"}: чужие ответы сервера не в счёт`);
   pickStatus("");
   click("det");
   pickStatus("run");

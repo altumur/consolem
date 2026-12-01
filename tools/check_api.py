@@ -533,7 +533,8 @@ def check_fixture(rep, spec, fx, label="Эталонный набор"):
     for d in devices.values():
         w = f"device {d['name']} ({d['id']})"
         must(domains, d["domainId"], w, "домена")
-        must(devices, d["parentId"], w, "родителя")
+        # Родитель — устройство или сервер: динамик сервера и пульт (spk, input.keyboard) стоят под сервером
+        must({**devices, **servers}, d["parentId"], w, "родителя")
         must(servers, d.get("serverId"), w, "сервера")
         must(archives, d.get("archiveId"), w, "хранилища")
         must(devices, d.get("cameraId"), w, "камеры")

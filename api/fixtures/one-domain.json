@@ -6580,6 +6580,11 @@
        }
       },
       "default": 0
+     },
+     "inputs": {
+      "type": "integer",
+      "x-hidden": true,
+      "x-transient": true
      }
     },
     "allOf": [
@@ -9410,6 +9415,50 @@
          }
         }
        ]
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "const": "HttpListener"
+        }
+       },
+       "required": [
+        "vendor"
+       ]
+      },
+      "then": {
+       "properties": {
+        "model": {
+         "examples": [
+          "HttpListener"
+         ]
+        },
+        "inputs": {
+         "x-label": {
+          "key": "field.camera.model.inputs",
+          "text": "Число входов",
+          "lang": "ru"
+         },
+         "x-ui-tab": {
+          "key": "tab.camera.gen",
+          "text": "Подключение",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.model.inputs",
+          "text": "Входы",
+          "lang": "ru"
+         },
+         "x-ui-order": 60,
+         "x-hidden": false,
+         "minimum": 1,
+         "maximum": 64,
+         "default": 4,
+         "description": "Ввести число виртуальных входов. Номера входам даст сервер."
+        }
+       }
       }
      }
     ]

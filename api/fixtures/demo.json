@@ -7238,6 +7238,11 @@
        }
       },
       "default": 0
+     },
+     "inputs": {
+      "type": "integer",
+      "x-hidden": true,
+      "x-transient": true
      }
     },
     "allOf": [
@@ -10069,6 +10074,50 @@
         }
        ]
       }
+     },
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "const": "HttpListener"
+        }
+       },
+       "required": [
+        "vendor"
+       ]
+      },
+      "then": {
+       "properties": {
+        "model": {
+         "examples": [
+          "HttpListener"
+         ]
+        },
+        "inputs": {
+         "x-label": {
+          "key": "field.camera.model.inputs",
+          "text": "Число входов",
+          "lang": "ru"
+         },
+         "x-ui-tab": {
+          "key": "tab.camera.gen",
+          "text": "Подключение",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.model.inputs",
+          "text": "Входы",
+          "lang": "ru"
+         },
+         "x-ui-order": 60,
+         "x-hidden": false,
+         "minimum": 1,
+         "maximum": 64,
+         "default": 4,
+         "description": "Ввести число виртуальных входов. Номера входам даст сервер."
+        }
+       }
+      }
      }
     ]
    },
@@ -12766,6 +12815,17 @@
       "x-immutable": true,
       "x-search": true
      },
+     "modelDisplayName": {
+      "x-label": {
+       "key": "field.ipsrv.modelDisplayName",
+       "text": "Название модели",
+       "lang": "ru"
+      },
+      "type": "string",
+      "readOnly": true,
+      "description": "Название модели, которое сообщает устройство. Только чтение",
+      "x-hidden": true
+     },
      "password": {
       "x-label": {
        "key": "field.password",
@@ -14573,6 +14633,12 @@
    ],
    "createParents": [
     "server"
+   ],
+   "x-ui-category": [
+    {
+     "group": "svc",
+     "view": "sys"
+    }
    ]
   },
   {
@@ -26187,7 +26253,13 @@
       }
      }
     ]
-   }
+   },
+   "x-ui-category": [
+    {
+     "group": "input",
+     "view": "sys"
+    }
+   ]
   }
  ],
  "profiles": [
@@ -32348,6 +32420,7 @@
     "port": 80,
     "vendor": "Dahua",
     "model": "NVR5216",
+    "modelDisplayName": "Dahua NVR5216-16P-4KS2E",
     "serverId": "20000001-0000-4000-8000-000000000000",
     "lat": 55.7518,
     "lon": 37.6182,
@@ -32485,7 +32558,8 @@
      "1920x1080",
      "1280x720"
     ],
-    "driver": "native-channel"
+    "driver": "native-channel",
+    "ptz": true
    },
    "status": {
     "link": "online",
@@ -32837,7 +32911,8 @@
      "1920x1080",
      "1280x720"
     ],
-    "driver": "native-channel"
+    "driver": "native-channel",
+    "ptz": true
    },
    "status": {
     "link": "online",
@@ -32993,6 +33068,7 @@
     "ip": "192.168.1.50",
     "vendor": "MOXA",
     "model": "E1214",
+    "modelDisplayName": "MOXA ioLogik E1214",
     "port": 502,
     "serverId": "20000001-0000-4000-8000-000000000000",
     "enabled": true,
@@ -39600,6 +39676,7 @@
     "port": 80,
     "vendor": "Hikvision",
     "model": "DS-2CD2347G2",
+    "modelDisplayName": "Hikvision DS-2CD2347G2-LU",
     "serverId": "20000001-0000-4000-8000-000000000000",
     "driver": "native"
    },
@@ -48072,6 +48149,256 @@
    },
    "status": {
     "link": "online"
+   }
+  },
+  {
+   "uid": "30000320-0000-4000-8000-000000000000",
+   "kind": "ipsrv",
+   "parentId": null,
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Fine TCP-TB041",
+   "folders": [
+    "40000005-0000-4000-8000-000000000000"
+   ],
+   "version": "1",
+   "properties": {
+    "enabled": true,
+    "subtype": "io",
+    "short": "61",
+    "identifier": "61",
+    "ip": "192.168.1.120",
+    "port": 8080,
+    "vendor": "Tibbo",
+    "model": "TB041",
+    "modelDisplayName": "Tibbo Fine TCP-TB041",
+    "serverId": "20000001-0000-4000-8000-000000000000",
+    "driver": "native",
+    "pollPeriodMs": 1000,
+    "reportAllSensors": false,
+    "channelRanges": [
+     {
+      "channel": 1,
+      "temperature": {
+       "min": -10,
+       "max": 40
+      },
+      "humidity": {
+       "min": 20,
+       "max": 80
+      }
+     }
+    ]
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000321-0000-4000-8000-000000000000",
+   "kind": "channel",
+   "parentId": "30000320-0000-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Склад",
+   "version": "1",
+   "properties": {
+    "enabled": true,
+    "short": "61.1",
+    "channel": 1
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000322-0000-4000-8000-000000000000",
+   "kind": "channel",
+   "parentId": "30000320-0000-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Серверная",
+   "version": "1",
+   "properties": {
+    "enabled": true,
+    "short": "61.2",
+    "channel": 2
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000323-0000-4000-8000-000000000000",
+   "kind": "sensor",
+   "parentId": "30000321-0000-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Дверь склада",
+   "version": "1",
+   "properties": {
+    "enabled": true,
+    "short": "61.1.1",
+    "channel": 1,
+    "norm": "open",
+    "alarmResetSec": 10
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000324-0000-4000-8000-000000000000",
+   "kind": "sensor",
+   "parentId": "30000322-0000-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Дверь серверной",
+   "version": "1",
+   "properties": {
+    "enabled": true,
+    "short": "61.2.1",
+    "channel": 2,
+    "norm": "closed",
+    "alarmResetSec": 0
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000325-0000-4000-8000-000000000000",
+   "kind": "acfa_zone",
+   "parentId": "30000290-0000-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Зона серверной",
+   "version": "1",
+   "properties": {
+    "enabled": true,
+    "readers": [
+     "30000292-0000-4000-8000-000000000000"
+    ]
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000326-0000-4000-8000-000000000000",
+   "kind": "acfa_zonegroup",
+   "parentId": "30000290-0000-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Этаж 2",
+   "version": "1",
+   "properties": {
+    "enabled": true,
+    "zones": [
+     "30000325-0000-4000-8000-000000000000"
+    ]
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000327-0000-4000-8000-000000000000",
+   "kind": "spk",
+   "parentId": "20000004-0000-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Динамик сервера",
+   "version": "1",
+   "properties": {
+    "enabled": true,
+    "playbackMode": "server",
+    "volume": 80
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000328-0000-4000-8000-000000000000",
+   "kind": "input.keyboard",
+   "parentId": "20000001-0000-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Пульт — пост охраны 1",
+   "version": "1",
+   "properties": {
+    "model": "axis",
+    "port": "USB",
+    "enabled": true,
+    "bindings": {
+     "laynext": "K2",
+     "layprev": "K1",
+     "toarch": "K3",
+     "tolive": "K3",
+     "play": "K4",
+     "slow": "Jog ←",
+     "fast": "Jog →",
+     "afalse": "K5",
+     "aconf": "K6",
+     "camno": "ALT"
+    },
+    "joystickSensitivity": 60
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000329-0000-4000-8000-000000000000",
+   "kind": "input.keyboard",
+   "parentId": "20000004-0000-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Пульт — диспетчерская",
+   "version": "1",
+   "properties": {
+    "model": "hik1100",
+    "port": "COM3",
+    "enabled": true,
+    "bindings": {
+     "laynext": "F2",
+     "layprev": "F1",
+     "toarch": "F3",
+     "tolive": "F3",
+     "play": "F4",
+     "afalse": "F5",
+     "aconf": "F6",
+     "camno": "Ch"
+    }
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000330-0000-4000-8000-000000000000",
+   "kind": "input.keyboard",
+   "parentId": "20000001-0000-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Пульт — переговорная",
+   "version": "1",
+   "properties": {
+    "model": "ch",
+    "port": "USB",
+    "enabled": true,
+    "bindings": {
+     "afalse": "C1",
+     "asusp": "C2",
+     "aconf": "C3",
+     "araise": "C4",
+     "cellup": "C5",
+     "celldn": "C6",
+     "layprev": "C7",
+     "laynext": "C8",
+     "cal": "C9",
+     "slow": "C11",
+     "play": "C12",
+     "fast": "C13",
+     "tolive": "B2",
+     "toarch": "B2",
+     "patrol": "1",
+     "fnear": "2",
+     "ffar": "3"
+    }
+   },
+   "status": {
+    "link": "offline"
    }
   }
  ],
