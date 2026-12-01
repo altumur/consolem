@@ -18141,13 +18141,14 @@ function drvSecsHtml(n,tabId){
 function washToSend(id){
   const sw=document.querySelector("#main .cs-send .sw");
   if(sw){sw.scrollIntoView({block:"center",behavior:"smooth"});sw.focus({preventScroll:true});return}
-  goTab("gen")
+  // Камера регистратора: переключатель у регистратора, строка режима на вкладке говорит об этом
+  document.querySelector("#main .cs-mode")?.scrollIntoView({block:"center",behavior:"smooth"})
 }
 function washAfterHtml(n,fs){
   const have=new Set(presetRows(n).map(p=>p.n)),cmds=fs.map(([f])=>[Number(f.replace(/\D/g,"")),drvVal(n,f,{})]).filter(([,c])=>c);
   const miss=cmds.filter(([no])=>!have.has(no));
   return`<p class="sub">${i18n("Камера выполняет команду HTTP-CGI, когда переходит в пресет с этим номером.")}</p>`
-    +(drvSend(n)?"":`<p class="nt">${lu("triangle-alert",14)}<span>${i18n("Включить «Отправлять настройки устройству» на вкладке «Общие». Иначе камера не получит команды.")} <button type="button" class="lk" ${onEv("click",["washToSend",`${n.id}`])}>${i18n("Перейти к переключателю")}</button></span></p>`)
+    +(drvSend(n)?"":`<p class="nt">${lu("triangle-alert",14)}<span>${i18n("Включить «Отправлять настройки устройству» вверху вкладки. Иначе камера не получит команды.")} <button type="button" class="lk" ${onEv("click",["washToSend",`${n.id}`])}>${i18n("Перейти к переключателю")}</button></span></p>`)
     +miss.map(([no])=>`<p class="nt">${lu("triangle-alert",14)}<span>${i18n("Пресета {n} нет. Сохранить пресет {n}, иначе команда не выполнится.").replace(/\{n\}/g,no)}</span></p>`).join("");
 }
 // Группу «Встроенное хранилище» рисует карточка встроенного хранилища (edgeStorageCardHtml), если она есть на вкладке

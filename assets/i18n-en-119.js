@@ -23,7 +23,7 @@ Object.assign(window.I18N_EN,{
 "Команда HTTP-CGI. Камера выполняет её, когда переходит в пресет 102.":"HTTP-CGI command. The camera runs it when it goes to preset 102.",
 "Команда HTTP-CGI. Камера выполняет её, когда переходит в пресет 103.":"HTTP-CGI command. The camera runs it when it goes to preset 103.",
 "Команда HTTP-CGI. Камера выполняет её, когда переходит в пресет 104.":"HTTP-CGI command. The camera runs it when it goes to preset 104.",
-"Включить «Отправлять настройки устройству» на вкладке «Общие». Иначе камера не получит команды.":"Turn on \"Send settings to the device\" on the \"General\" tab. Otherwise the camera does not receive the commands.",
+"Включить «Отправлять настройки устройству» вверху вкладки. Иначе камера не получит команды.":"Turn on \"Send settings to the device\" at the top of the tab. Otherwise the camera does not receive the commands.",
 "Пресета {n} нет. Сохранить пресет {n}, иначе команда не выполнится.":"Preset {n} does not exist. Save preset {n}, or the command does not run.",
 "Поставить от {lo} до {hi} точек. Сейчас точек: {n}.":"Place from {lo} to {hi} points. Points now: {n}.",
 "Точки стоят на одной линии. Поставить точки по всему кадру.":"The points are on one line. Place the points across the whole frame.",

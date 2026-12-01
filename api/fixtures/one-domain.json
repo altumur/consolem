@@ -9518,6 +9518,7 @@
       "then": {
        "properties": {
         "washWiper101": {
+         "x-dev": true,
          "x-label": {
           "key": "field.camera.drv.washWiper101",
           "text": "Пресет 101",
@@ -9541,6 +9542,7 @@
          "description": "Команда HTTP-CGI. Камера выполняет её, когда переходит в пресет 101."
         },
         "washWiper102": {
+         "x-dev": true,
          "x-label": {
           "key": "field.camera.drv.washWiper102",
           "text": "Пресет 102",
@@ -9564,6 +9566,7 @@
          "description": "Команда HTTP-CGI. Камера выполняет её, когда переходит в пресет 102."
         },
         "washWiper103": {
+         "x-dev": true,
          "x-label": {
           "key": "field.camera.drv.washWiper103",
           "text": "Пресет 103",
@@ -9587,6 +9590,7 @@
          "description": "Команда HTTP-CGI. Камера выполняет её, когда переходит в пресет 103."
         },
         "washWiper104": {
+         "x-dev": true,
          "x-label": {
           "key": "field.camera.drv.washWiper104",
           "text": "Пресет 104",
