@@ -3054,6 +3054,7 @@ html[data-theme="light"] .cr-link.cr-sel{background:var(--one-control-hover);col
 .bk-scope .stchip.on{box-shadow:0 0 0 1px var(--bl)}
 .bk-facet{padding-left:12px}
 .bk-facet-l{flex:none;width:58px;font-size:11px;color:var(--mu);text-transform:lowercase}
+.bk-facet-l[data-fk="row:ptz"]{text-transform:none} /* PTZ — сокращение, его не пишут строчными */
 .bk-scope-sum{margin-top:4px;padding-top:8px;border-top:1px solid var(--ln);font-size:12px;color:var(--mu)}
 .bk-scope-sum.on{color:var(--one-fg)}
 .bk-scope-sum b{color:var(--tx)}
@@ -13392,9 +13393,16 @@ function filtMore(){if(!fs||fs.done)return;fs.want=(fs.pick?fs.at:filtSeen(fs))+
 let hitStep={key:"",id:null,pending:null};
 const hitKey=()=>JSON.stringify([treeQ.trim(),slice,[...statusFilts],domainFilter,[...searchFields],[...typeFilts]]);
 function filtStepOn(){return app==="hw"&&!!treeQ.trim()&&!fs?.pick&&!isLaySlice()}
-// Совпавшие объекты по порядку, каждый один раз (объект в нескольких папках — одним результатом)
+// Совпавшие объекты по порядку дерева сверху вниз, каждый один раз (объект в нескольких папках — одним результатом, место — первое сверху)
 function hitList(){
-  if(fs&&!fs.pick)return[...new Set(filtHitIds())];
+  if(fs&&!fs.pick){
+    const hit=[...new Set(filtHitIds())];if(fs.flat)return hit;
+    // Дерево рисует найденное по папкам: шаг идёт по строкам дерева сверху вниз, а не по порядку ответа сервера.
+    // Строки, которых дерево ещё не нарисовало, идут после, в порядке ответа
+    const set=new Set(hit),seen=new Set();
+    treeRowsEls().forEach(el=>{const id=el.dataset.pick;if(set.has(id))seen.add(id)});
+    return[...seen,...hit.filter(id=>!seen.has(id))];
+  }
   const q=qval(),ids=new Set();
   walkSliceObjects((node,p)=>{
     if(slice==="det"){if(matchesStatus(node)&&detSliceHit(node,p,q))ids.add(node.id);return}
@@ -13429,7 +13437,7 @@ function filtStep(dir){
   const at=hitAt(ids);
   // Дальше последнего прочитанного результата при идущем поиске — следующая порция, а не круг по прочитанному
   if(dir>0&&at>=ids.length-1&&at>=0&&fs&&!fs.done&&!fs.failed){
-    hitStep.pending=ids.length;if(!fs.busy)filtMore();
+    hitStep.pending=new Set(ids);if(!fs.busy)filtMore();
     const h=document.getElementById("filtHint");if(h)filtHintPaint(h);return;
   }
   const to=dir>0?(at+1)%ids.length:at<=0?ids.length-1:at-1;
@@ -13439,7 +13447,8 @@ function filtStep(dir){
 function filtStepPending(){
   const p=hitStep.pending;if(p==null||!filtStepOn())return;
   const ids=hitList();
-  if(ids.length>p){hitStep.pending=null;filtGo(ids[p])}
+  const nx=ids.find(id=>!p.has(id));
+  if(nx!=null){hitStep.pending=null;filtGo(nx)}
   else if(!fs||fs.done||fs.failed){hitStep.pending=null;if(ids.length)filtGo(ids[0])}
 }
 document.addEventListener("keydown",e=>{
@@ -17253,6 +17262,21 @@ function ipsChanEnsure(n){
     got.forEach(c=>ipsLoading.delete(c.id));gotBr.forEach(x=>ipsLoading.delete("br:"+x.id));
     if((got.length||gotBr.length)&&sel===n.id)gear();
   });
+}
+// Службы сервера (динамик, пульты) приходят веткой группы «Службы» домена (svcs:<домен>): в раскладке «Папки» сервер
+// своих детей веткой не читает. Вкладка «Службы» читает ту же ветку до конца, иначе до раскрытия группы она пишет «Нет служб»
+const srvSvcLoading=new Set();
+function srvSvcEnsure(n){
+  const did=nodeDomainId(n),key="folders|"+svcgroupId(did);
+  if(!did||treeBr.get(key)?.done||srvSvcLoading.has(n.id))return;
+  srvSvcLoading.add(n.id);
+  (async()=>{
+    for(let i=0;i<50;i++){
+      const b=treeBr.get(key);if(b?.done)break;
+      if(b?.busy){await new Promise(r=>setTimeout(r,100));continue}
+      await treeLoad("folders",svcgroupId(did));
+    }
+  })().catch(()=>{}).finally(()=>{srvSvcLoading.delete(n.id);if(sel===n.id&&tab==="svc")gear()});
 }
 // ── Плата ввода-вывода: опрос и допуски каналов (A16) ──
 // Вкладка — по схеме вида: поля с x-ui-tab «tab.ipsrv.io» дают ветки allOf (сейчас — по производителю платы). Подпись — текст x-ui-tab
@@ -27322,7 +27346,8 @@ function formBase(n){
     }
     if(tab==="web"&&webHas(n))return webSrvHtml(n);
     if(tab==="net")return card("Сеть",`<div class="g">${pfw(n,"ip",fld("IP",n.ip))}${pfw(n,"netmask",fld("Маска","255.255.255.0"))}${pfw(n,"gateway",fld("Шлюз","10.20.1.1"))}${pfw(n,"dns",fld("DNS","8.8.8.8"))}</div>`);
-    if(tab==="svc")
+    if(tab==="svc"){
+      srvSvcEnsure(n);
       return childListCard(n,{
         key:"svc",
         title:"Службы сервера",
@@ -27333,6 +27358,7 @@ function formBase(n){
         head:`<button class="btn s btn-icon" aria-label="${i18n("Добавить службу")}" data-tip="${i18n("Добавить службу")}" ${onEv("click",["openW","svc"])}>${lu("plus")}</button>`
       })+
       `<p class="sub">${i18n("Email, SMS, агент экспорта, динамик сервера и пульт. В дереве они стоят в группе «Службы».")}</p>`;
+    }
     const svc=(n.devices||[]).filter(d=>isSvc(d)).length;
     const recCams=serverCameras(n.id).filter(isRecording);
     return card("Общие",`${bdg(n)}${n.online===false?` <span class="sub">${i18n("нет связи")}</span>`:` <span class="sub">${i18n("ведёт запись и службы")}</span>`}
