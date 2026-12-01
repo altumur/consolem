@@ -1,6 +1,6 @@
 {
  "id": "vms.ptz/1",
- "version": "1.4",
+ "version": "1.5",
  "label": "PTZ",
  "owner": "mockup",
  "reviewers": [
@@ -384,6 +384,10 @@
   "presets/{n}"
  ],
  "changes": [
+  {
+   "version": "1.5",
+   "what": "Пункт A12: команда камеры `ptz.test` («Проверить поворот»): камера поворачивается на один шаг и возвращается; нет PTZ или он выключен — 422 NOT_SUPPORTED, без связи — 409 DEVICE_OFFLINE. Встроенный сервер только проверяет возможность поворота"
+  },
   {
    "version": "1.4",
    "what": "Пробел A10, запрос Tag&Track Pro (ответ владельца, пп. 1–2), контракт 0.45.0: свойство `tagTrack` PTZ-камеры — `mode`, `objectTimeSec`, `overviews` (`uid`, `points` от 6 до 10 — `x`, `y`, `pan`, `tilt`, `zoom` — и `checkedAt`). Сервер при записи проверяет обзорные камеры: существующая камера, не PTZ и не сама камера (422 VALIDATION_FAILED, `field` `/properties/tagTrack/overviews/<i>/uid`), точки не на одной линии в кадре или в положениях PTZ (`field` `/properties/tagTrack/overviews/<i>/points`, `params.reason` `collinear`). Строка лицензии `tagTrackPro` — в `GET /licenses`. Положение PTZ и поворот в точку (пп. 3–4) ждут API видео"

@@ -293,6 +293,18 @@
         "type": "boolean",
         "default": true,
         "description": "Показывать оператору имя того, кто сейчас управляет PTZ-камерой с более высоким приоритетом"
+       },
+       "joystickSensitivity": {
+        "x-label": {
+         "key": "field.domain.ptz.joystickSensitivity",
+         "text": "Чувствительность джойстика",
+         "lang": "ru"
+        },
+        "type": "integer",
+        "minimum": 5,
+        "maximum": 100,
+        "default": 50,
+        "description": "Чувствительность джойстика для пошаговых команд PTZ. Если у пульта есть своё значение, пульт берёт своё"
        }
       },
       "description": "Управление PTZ-камерами домена. Профиль vms.domain.ptz/1 1.0 (пункт F56). Чувствительность джойстика — у пульта (`input.keyboard`, `joystickSensitivity`)"
@@ -8404,6 +8416,28 @@
          "x-ui-order": 68,
          "default": false,
          "x-hidden": false
+        },
+        "newPtzInterface": {
+         "x-label": {
+          "key": "field.camera.drv.newPtzInterface",
+          "text": "Показывать пресеты камеры",
+          "lang": "ru"
+         },
+         "type": "boolean",
+         "x-ui-tab": {
+          "key": "tab.camera.ptz",
+          "text": "PTZ",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.ptz",
+          "text": "Патрулирование и предустановки",
+          "lang": "ru"
+         },
+         "x-ui-order": 69,
+         "default": false,
+         "x-hidden": false,
+         "description": "Консоль показывает оператору пресеты, которые записаны в самой камере."
         }
        },
        "allOf": [
@@ -9457,6 +9491,123 @@
          "maximum": 64,
          "default": 4,
          "description": "Ввести число виртуальных входов. Номера входам даст сервер."
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "const": "Axis"
+        },
+        "model": {
+         "enum": [
+          "M7016",
+          "P7216",
+          "Q7404",
+          "Q7436"
+         ]
+        }
+       },
+       "required": [
+        "vendor",
+        "model"
+       ]
+      },
+      "then": {
+       "properties": {
+        "washWiper101": {
+         "x-label": {
+          "key": "field.camera.drv.washWiper101",
+          "text": "Пресет 101",
+          "lang": "ru"
+         },
+         "type": "string",
+         "x-ui-tab": {
+          "key": "tab.camera.ptz",
+          "text": "PTZ",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.ptz.washWiper",
+          "text": "Омыватель и дворник",
+          "lang": "ru"
+         },
+         "x-ui-order": 70,
+         "maxLength": 512,
+         "default": "",
+         "x-hidden": false,
+         "description": "Команда HTTP-CGI. Камера выполняет её, когда переходит в пресет 101."
+        },
+        "washWiper102": {
+         "x-label": {
+          "key": "field.camera.drv.washWiper102",
+          "text": "Пресет 102",
+          "lang": "ru"
+         },
+         "type": "string",
+         "x-ui-tab": {
+          "key": "tab.camera.ptz",
+          "text": "PTZ",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.ptz.washWiper",
+          "text": "Омыватель и дворник",
+          "lang": "ru"
+         },
+         "x-ui-order": 71,
+         "maxLength": 512,
+         "default": "",
+         "x-hidden": false,
+         "description": "Команда HTTP-CGI. Камера выполняет её, когда переходит в пресет 102."
+        },
+        "washWiper103": {
+         "x-label": {
+          "key": "field.camera.drv.washWiper103",
+          "text": "Пресет 103",
+          "lang": "ru"
+         },
+         "type": "string",
+         "x-ui-tab": {
+          "key": "tab.camera.ptz",
+          "text": "PTZ",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.ptz.washWiper",
+          "text": "Омыватель и дворник",
+          "lang": "ru"
+         },
+         "x-ui-order": 72,
+         "maxLength": 512,
+         "default": "",
+         "x-hidden": false,
+         "description": "Команда HTTP-CGI. Камера выполняет её, когда переходит в пресет 103."
+        },
+        "washWiper104": {
+         "x-label": {
+          "key": "field.camera.drv.washWiper104",
+          "text": "Пресет 104",
+          "lang": "ru"
+         },
+         "type": "string",
+         "x-ui-tab": {
+          "key": "tab.camera.ptz",
+          "text": "PTZ",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.ptz.washWiper",
+          "text": "Омыватель и дворник",
+          "lang": "ru"
+         },
+         "x-ui-order": 73,
+         "maxLength": 512,
+         "default": "",
+         "x-hidden": false,
+         "description": "Команда HTTP-CGI. Камера выполняет её, когда переходит в пресет 104."
         }
        }
       }
@@ -10542,6 +10693,16 @@
      "right": {
       "level": "FULL"
      }
+    },
+    {
+     "id": "ptz.test",
+     "label": {
+      "key": "action.camera.ptz.test",
+      "text": "Проверить поворот",
+      "lang": "ru"
+     },
+     "execution": "instant",
+     "description": "Камера поворачивается на один шаг и возвращается. Отказ: у камеры нет PTZ, PTZ выключен, камера без связи."
     }
    ],
    "events": [
@@ -15713,7 +15874,7 @@
     "text": "Опции домена: управление PTZ",
     "lang": "ru"
    },
-   "version": "1.0",
+   "version": "1.1",
    "properties": [
     "ptz"
    ]
@@ -15883,7 +16044,7 @@
     "text": "PTZ",
     "lang": "ru"
    },
-   "version": "1.4",
+   "version": "1.5",
    "uses": [
     {
      "id": "vms.camera/1",

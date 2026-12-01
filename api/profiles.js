@@ -2304,6 +2304,11 @@
     beforeSet(u, patch, whole, ctx) {
       return toursProblem(flat(patch), whole, ctx) || tagTrackProblem(flat(patch), u, whole, ctx);
     },
+    // Команда ptz.test (пункт A12): камера поворачивается на один шаг и возвращается. Встроенный сервер камерой не движет:
+    // проверяет, что поворот возможен (есть PTZ, он включён, камера на связи), и отвечает сразу
+    actions: {
+      "ptz.test": (u, params, ctx) => ptzProblem(Object.assign({ id: u.uid, type: u.kind }, props(u), { online: (u.status || {}).link !== "offline" }), ctx) || { result: {} },
+    },
     // PUT presets/{n}: Problem | {same} — записи менять не надо | {presets} — новый состав (применяет сервер)
     put(rec, n, body, ctx) {
       // Имя устройству не идёт: связь и ptz его не судят

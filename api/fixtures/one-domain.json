@@ -293,6 +293,18 @@
         "type": "boolean",
         "default": true,
         "description": "Показывать оператору имя того, кто сейчас управляет PTZ-камерой с более высоким приоритетом"
+       },
+       "joystickSensitivity": {
+        "x-label": {
+         "key": "field.domain.ptz.joystickSensitivity",
+         "text": "Чувствительность джойстика",
+         "lang": "ru"
+        },
+        "type": "integer",
+        "minimum": 5,
+        "maximum": 100,
+        "default": 50,
+        "description": "Чувствительность джойстика для пошаговых команд PTZ. Если у пульта есть своё значение, пульт берёт своё"
        }
       },
       "description": "Управление PTZ-камерами домена. Профиль vms.domain.ptz/1 1.0 (пункт F56). Чувствительность джойстика — у пульта (`input.keyboard`, `joystickSensitivity`)"
@@ -8404,6 +8416,28 @@
          "x-ui-order": 68,
          "default": false,
          "x-hidden": false
+        },
+        "newPtzInterface": {
+         "x-label": {
+          "key": "field.camera.drv.newPtzInterface",
+          "text": "Показывать пресеты камеры",
+          "lang": "ru"
+         },
+         "type": "boolean",
+         "x-ui-tab": {
+          "key": "tab.camera.ptz",
+          "text": "PTZ",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.ptz",
+          "text": "Патрулирование и предустановки",
+          "lang": "ru"
+         },
+         "x-ui-order": 69,
+         "default": false,
+         "x-hidden": false,
+         "description": "Консоль показывает оператору пресеты, которые записаны в самой камере."
         }
        },
        "allOf": [
@@ -9457,6 +9491,123 @@
          "maximum": 64,
          "default": 4,
          "description": "Ввести число виртуальных входов. Номера входам даст сервер."
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "const": "Axis"
+        },
+        "model": {
+         "enum": [
+          "M7016",
+          "P7216",
+          "Q7404",
+          "Q7436"
+         ]
+        }
+       },
+       "required": [
+        "vendor",
+        "model"
+       ]
+      },
+      "then": {
+       "properties": {
+        "washWiper101": {
+         "x-label": {
+          "key": "field.camera.drv.washWiper101",
+          "text": "Пресет 101",
+          "lang": "ru"
+         },
+         "type": "string",
+         "x-ui-tab": {
+          "key": "tab.camera.ptz",
+          "text": "PTZ",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.ptz.washWiper",
+          "text": "Омыватель и дворник",
+          "lang": "ru"
+         },
+         "x-ui-order": 70,
+         "maxLength": 512,
+         "default": "",
+         "x-hidden": false,
+         "description": "Команда HTTP-CGI. Камера выполняет её, когда переходит в пресет 101."
+        },
+        "washWiper102": {
+         "x-label": {
+          "key": "field.camera.drv.washWiper102",
+          "text": "Пресет 102",
+          "lang": "ru"
+         },
+         "type": "string",
+         "x-ui-tab": {
+          "key": "tab.camera.ptz",
+          "text": "PTZ",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.ptz.washWiper",
+          "text": "Омыватель и дворник",
+          "lang": "ru"
+         },
+         "x-ui-order": 71,
+         "maxLength": 512,
+         "default": "",
+         "x-hidden": false,
+         "description": "Команда HTTP-CGI. Камера выполняет её, когда переходит в пресет 102."
+        },
+        "washWiper103": {
+         "x-label": {
+          "key": "field.camera.drv.washWiper103",
+          "text": "Пресет 103",
+          "lang": "ru"
+         },
+         "type": "string",
+         "x-ui-tab": {
+          "key": "tab.camera.ptz",
+          "text": "PTZ",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.ptz.washWiper",
+          "text": "Омыватель и дворник",
+          "lang": "ru"
+         },
+         "x-ui-order": 72,
+         "maxLength": 512,
+         "default": "",
+         "x-hidden": false,
+         "description": "Команда HTTP-CGI. Камера выполняет её, когда переходит в пресет 103."
+        },
+        "washWiper104": {
+         "x-label": {
+          "key": "field.camera.drv.washWiper104",
+          "text": "Пресет 104",
+          "lang": "ru"
+         },
+         "type": "string",
+         "x-ui-tab": {
+          "key": "tab.camera.ptz",
+          "text": "PTZ",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.ptz.washWiper",
+          "text": "Омыватель и дворник",
+          "lang": "ru"
+         },
+         "x-ui-order": 73,
+         "maxLength": 512,
+         "default": "",
+         "x-hidden": false,
+         "description": "Команда HTTP-CGI. Камера выполняет её, когда переходит в пресет 104."
         }
        }
       }
@@ -10542,6 +10693,16 @@
      "right": {
       "level": "FULL"
      }
+    },
+    {
+     "id": "ptz.test",
+     "label": {
+      "key": "action.camera.ptz.test",
+      "text": "Проверить поворот",
+      "lang": "ru"
+     },
+     "execution": "instant",
+     "description": "Камера поворачивается на один шаг и возвращается. Отказ: у камеры нет PTZ, PTZ выключен, камера без связи."
     }
    ],
    "events": [
@@ -15713,7 +15874,7 @@
     "text": "Опции домена: управление PTZ",
     "lang": "ru"
    },
-   "version": "1.0",
+   "version": "1.1",
    "properties": [
     "ptz"
    ]
@@ -15883,7 +16044,7 @@
     "text": "PTZ",
     "lang": "ru"
    },
-   "version": "1.4",
+   "version": "1.5",
    "uses": [
     {
      "id": "vms.camera/1",
@@ -18917,56 +19078,157 @@
      }
     ],
     "tagTrack": {
-     "mode": "manual",
-     "objectTimeSec": 10,
+     "mode": "userPriority",
+     "objectTimeSec": 3,
      "overviews": [
       {
        "uid": "30000038-0000-4000-8000-000000000000",
        "points": [
         {
-         "x": 0.15,
-         "y": 0.2,
-         "pan": -0.8,
-         "tilt": -0.1,
-         "zoom": 0.1
+         "x": 0.1,
+         "y": 0.62,
+         "pan": 0.4894,
+         "tilt": -0.1306,
+         "zoom": 0.2922
         },
         {
-         "x": 0.5,
-         "y": 0.15,
-         "pan": -0.3,
-         "tilt": -0.05,
-         "zoom": 0.2
+         "x": 0.36,
+         "y": 0.56,
+         "pan": 0.6228,
+         "tilt": -0.0978,
+         "zoom": 0.2922
         },
         {
-         "x": 0.85,
-         "y": 0.2,
-         "pan": 0.2,
-         "tilt": -0.1,
-         "zoom": 0.1
-        },
-        {
-         "x": 0.2,
-         "y": 0.7,
-         "pan": -0.7,
-         "tilt": 0.3,
-         "zoom": 0.3
-        },
-        {
-         "x": 0.55,
-         "y": 0.8,
-         "pan": -0.1,
-         "tilt": 0.4,
-         "zoom": 0.4
+         "x": 0.62,
+         "y": 0.66,
+         "pan": 0.7561,
+         "tilt": -0.1664,
+         "zoom": 0.2922
         },
         {
          "x": 0.9,
-         "y": 0.65,
-         "pan": 0.5,
-         "tilt": 0.25,
-         "zoom": 0.3
+         "y": 0.6,
+         "pan": 0.8994,
+         "tilt": -0.1337,
+         "zoom": 0.2922
+        },
+        {
+         "x": 0.2,
+         "y": 0.86,
+         "pan": 0.5411,
+         "tilt": -0.2851,
+         "zoom": 0.2922
+        },
+        {
+         "x": 0.52,
+         "y": 0.9,
+         "pan": 0.7044,
+         "tilt": -0.3156,
+         "zoom": 0.2922
+        },
+        {
+         "x": 0.82,
+         "y": 0.86,
+         "pan": 0.8578,
+         "tilt": -0.2956,
+         "zoom": 0.2922
         }
        ],
        "checkedAt": "2026-11-20T09:30:00Z"
+      },
+      {
+       "uid": "30000043-0000-4000-8000-000000000000",
+       "points": [
+        {
+         "x": 0.12,
+         "y": 0.6,
+         "pan": -0.8061,
+         "tilt": -0.1179,
+         "zoom": 0.2922
+        },
+        {
+         "x": 0.45,
+         "y": 0.58,
+         "pan": -0.6378,
+         "tilt": -0.1105,
+         "zoom": 0.2922
+        },
+        {
+         "x": 0.85,
+         "y": 0.62,
+         "pan": -0.4344,
+         "tilt": -0.1411,
+         "zoom": 0.2922
+        },
+        {
+         "x": 0.3,
+         "y": 0.8,
+         "pan": -0.6561,
+         "tilt": -0.2977,
+         "zoom": 0.2922
+        },
+        {
+         "x": 0.65,
+         "y": 0.84,
+         "pan": -0.5394,
+         "tilt": -0.2724,
+         "zoom": 0.2922
+        },
+        {
+         "x": 0.9,
+         "y": 0.88,
+         "pan": -0.4111,
+         "tilt": -0.303,
+         "zoom": 0.2922
+        }
+       ]
+      },
+      {
+       "uid": "30000044-0000-4000-8000-000000000000",
+       "points": [
+        {
+         "x": 0.2,
+         "y": 0.7,
+         "pan": 0.0117,
+         "tilt": -0.1812,
+         "zoom": 0.2922
+        },
+        {
+         "x": 0.5,
+         "y": 0.72,
+         "pan": 0.165,
+         "tilt": -0.1991,
+         "zoom": 0.2922
+        },
+        {
+         "x": 0.8,
+         "y": 0.74,
+         "pan": 0.3183,
+         "tilt": -0.217,
+         "zoom": 0.2922
+        },
+        {
+         "x": 0.3,
+         "y": 0.9,
+         "pan": 0.0717,
+         "tilt": -0.3235,
+         "zoom": 0.2922
+        },
+        {
+         "x": 0.6,
+         "y": 0.92,
+         "pan": 0.2133,
+         "tilt": -0.323,
+         "zoom": 0.2922
+        },
+        {
+         "x": 0.85,
+         "y": 0.88,
+         "pan": 0.3417,
+         "tilt": -0.303,
+         "zoom": 0.2922
+        }
+       ]
       }
      ]
     }

@@ -1605,6 +1605,16 @@
 
   const pos = (over) => ({ kind: "eventsrc", name: "Касса", domainId: d1.id, properties: Object.assign({ vendor: "PosXml", model: "PosXml Device", ip: "10.3.3.3", port: 2600 }, over) });
 
+  test("Команда ptz.test (A12): PTZ-камера — 200; камера без PTZ — 422 NOT_SUPPORTED; PTZ выключен — 422 NOT_SUPPORTED", async () => {
+    const env = await makeEnv();
+    const run = (uid) => env.call("POST", `/units/${uid}/actions/ptz.test`, {});
+    assert.status(await run("30000013-0000-4000-8000-000000000000"), 200, undefined, "PTZ-камера");
+    assert.status(await run("30000051-0000-4000-8000-000000000000"), 422, "NOT_SUPPORTED", "камера без PTZ");
+    const cam = await env.ok("GET", "/units/30000013-0000-4000-8000-000000000000");
+    assert.status(await patch(env, cam, { properties: { ptzEnabled: false } }), 200, undefined, "выключили PTZ");
+    assert.status(await run(cam.uid), 422, "NOT_SUPPORTED", "PTZ выключен");
+  }, { needs: ["runUnitAction", "implements:vms.ptz/1"], layer: "profile:vms.ptz/1", since: "1.5" });
+
   test("Источник: 0.0.0.0 и :: — 422 field: /properties/ip; без сервера выбирает система и предупреждает; второй на порт не запустится", async () => {
     const env = await makeEnv();
     assert.eq(await failedOf(env, pos({ ip: "0.0.0.0" })), [["VALIDATION_FAILED", P("ip")]], "все адреса");

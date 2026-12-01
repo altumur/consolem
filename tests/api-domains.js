@@ -760,6 +760,16 @@
     await optField(env, { ntp: { intervalMin: 10081 } }, "/properties/ntp/intervalMin");
   }, { needs: ["getUnit", "patchUnit", "profile:vms.domain.time/1"], layer: "profile:vms.domain.ptz/1", since: "1.0" });
 
+  test("Опции домена: PTZ (F56) — чувствительность джойстика 5–100, по умолчанию 50", async () => {
+    const env = await makeEnv();
+    assert.status(await domPatch(env, { ptz: { joystickSensitivity: 100 } }), 200, undefined, "верхний предел");
+    assert.status(await domPatch(env, { ptz: { joystickSensitivity: 5 } }), 200, undefined, "нижний предел");
+    await optField(env, { ptz: { joystickSensitivity: 4 } }, "/properties/ptz/joystickSensitivity");
+    await optField(env, { ptz: { joystickSensitivity: 101 } }, "/properties/ptz/joystickSensitivity");
+    const kind = await env.ok("GET", "/kinds/domain");
+    assert.eq(kind.schema.properties.ptz.properties.joystickSensitivity.default, 50, "умолчание");
+  }, { needs: ["getUnit", "patchUnit", "profile:vms.domain.ptz/1"], layer: "profile:vms.domain.ptz/1", since: "1.1" });
+
   test("Опции домена: карты — поставщик, масштабы по порядку (иначе 422 zoomOrder), центр; ключ API только на запись — secrets.mapApiKey", async () => {
     const env = await makeEnv();
     const res = await domPatch(env, { map: { provider: "2gis", zoomMin: 2, zoomDefault: 10, zoomMax: 18, center: { lat: 55.75, lon: 37.62 } }, mapApiKey: "KEY-1" });
