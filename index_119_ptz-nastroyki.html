@@ -36288,7 +36288,7 @@ let settingHighlight=null;
 const OPT_STUB_DIFF=[{},{"alarm.react":10,"sec.pwdlen":10},{"sec.pwdlen":12,"ntp.server":"ntp.kzn.local","ntp.tz":"Europe/Samara"},{"keep.metaDays":0}];
 const OPT_OBSERVED="10:40";   // домен без связи: «последние известные значения на …»
 const optDomVals=new Map();
-function optNorm(st,v){return st.type==="num"||st.type==="limit"?Number(v):st.type==="bool"?!!v:Array.isArray(v)?v.slice():String(v??"")}
+function optNorm(st,v){return st.type==="num"||st.type==="limit"||st.type==="dur"?Number(v):st.type==="bool"?!!v:Array.isArray(v)?v.slice():String(v??"")}
 function optDomStore(d){
   if(!optDomVals.has(d.id)){
     const i=Math.max(0,domains.indexOf(d)),diff=OPT_STUB_DIFF[i%OPT_STUB_DIFF.length]||{},o={};
