@@ -36567,19 +36567,19 @@ function kbBtnHtml(n){
   return kbTopHtml(n)+card("Назначение кнопок",`${lock}<div class="kb-bar">${seg}${listSearchHtml("kbq:"+n.id,"Действие или кнопка…","list")}</div>
     <div class="kb-cq"><div class="kb-wrap kb-wrap-pic"><div class="kb-main">${tbl}${sum}</div>${kbPic(n,cur)}</div></div>`);
 }
-// Вкладка «Подключение»: модель только для чтения, порт, включение, чувствительность джойстика
+// Вкладка «Подключение»: переключатель «Включён» первым, как у камеры и IP-сервера; модель только для чтения, порт,
+// чувствительность джойстика
 function kbConnHtml(n){
   const ps=nodeProps(n),err=schemaErrs.get(n.id)||{},x=n.xprops||{},srv=unitProps.get(n.id)||{},has=f=>Object.prototype.hasOwnProperty.call(x,f);
   const port=has("port")?x.port:srv.port,joy=has("joystickSensitivity")?x.joystickSensitivity:srv.joystickSensitivity;
   const st=typeof SETTINGS!=="undefined"?SETTINGS.find(s=>s.id==="ptz.joy"):null,dm=domainOf(find(n.id)?.p?.id),dv=st&&dm?(optVal(st,dm)??st.def):null;
   const jp=ps.joystickSensitivity||{},unit=jp["x-ui-unit"]?`, ${jp["x-ui-unit"]}`:"";
   const jerr=kbJoyErr(joy);
-  const on=n.enabled!==false,sw=canToggleEnabled(n)&&canWrite(n,"enabled")&&!nodeFieldOff(n,"enabled")?`<div class="ln ln-sw"><div>${i18n("Включено")}</div><div class="sw ${on?"on":""}" role="switch" aria-checked="${on}" data-tip="${on?i18n("Выключить"):i18n("Включить")}" ${onEv("click",["toggleNodeEnabled",`${n.id}`,onEv.el])}></div></div>`:"";
-  return kbTopHtml(n)+card("Подключение",`<div class="g g-form">
+  return kbTopHtml(n)+card("Подключение",`${enabledToggleHtml(n)}<div class="g g-form"${enabledToggleHtml(n)?' style="margin-top:10px"':""}>
     <div><label>${escHtml(propLabel(ps.model,"model"))}</label><div class="gb-in"><input type="text" value="${escHtml(kbModelText(n))}" readonly disabled></div><p class="sub">${i18n("Модель не меняется. Для другой модели подключить новый пульт.")}</p></div>
     <div><label>${escHtml(propLabel(ps.port,"port"))}</label><div class="gb-in">${comboHtml({src:"port",value:port??"",on:["kbPortSet",`${n.id}`],free:true,inline:false,aria:escHtml(propLabel(ps.port,"port")),ctx:{examples:ps.port?.examples||[]}})}</div><p class="sub">${i18n("USB или COM-порт сервера, например COM3.")}</p>${err.port?`<p class="sub dev-addr-warn">${escHtml(err.port)}</p>`:""}</div>
     <div><label for="kbJoy">${escHtml(propLabel(jp,"joystickSensitivity"))}${escHtml(unit)}</label><div class="gb-in"><input id="kbJoy" type="number" min="${jp.minimum??5}" max="${jp.maximum??100}" step="1" value="${escHtml(joy??"")}" placeholder="${escHtml(dv==null?"":`${i18n("Как в опциях домена")}: ${dv}`)}" class="${jerr?"dev-bad":""}" aria-invalid="${jerr?"true":"false"}" aria-describedby="kbJoyNt" ${onEv("input",["kbJoySet",`${n.id}`,onEv.el])}></div><p class="sub dev-addr-warn" id="kbJoyNt" aria-live="polite">${escHtml(jerr)}</p></div>
-    </div>${sw}`+`<div class="kb-acts">${canDeleteNode(n)?`<button type="button" class="lk lk-act kb-del" ${onEv("click",["kbDelete",`${n.id}`])}>${i18n("Удалить пульт…")}</button>`:""}</div>`);
+    </div>`+`<div class="kb-acts">${canDeleteNode(n)?`<button type="button" class="lk lk-act kb-del" ${onEv("click",["kbDelete",`${n.id}`])}>${i18n("Удалить пульт…")}</button>`:""}</div>`);
 }
 function kbJoyErr(v){return v==null||v===""||(/^\d+$/.test(String(v))&&+v>=5&&+v<=100)?"":i18n("Ввести число от 5 до 100.")}
 function kbJoySet(id,el){
