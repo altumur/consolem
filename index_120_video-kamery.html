@@ -3155,6 +3155,9 @@ html[data-theme="light"] .cp-step{background:var(--one-control-hover);color:var(
 .pos-chk{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.pos-chk .sub{margin-left:4px}
 .pos-dur{display:flex;flex-direction:column;gap:4px;margin-top:8px}.pos-opt{display:flex;align-items:center;gap:6px;min-height:var(--ctrl-h,32px);cursor:pointer}.pos-opt input[type=radio]{margin:0}.pos-opt .pos-dur-n{margin:0;height:28px;padding:0 6px}.pos-opt-hint{margin:0 0 0 22px}.pos-x{padding:1px 8px}.pos-dur-n{width:70px}
 .pos-range input{width:100%}
+.pos-sty{display:flex;gap:4px}.pos-sty .btn{min-width:32px;justify-content:center}
+.pos-sty .btn.on{background:var(--bl);color:#fff;border-color:var(--bl)}
+.pos-sty-bold{font-weight:700}.pos-sty-italic{font-style:italic}.pos-sty-underline{text-decoration:underline}.pos-sty-strikeout{text-decoration:line-through}
 .pos-wtbl{table-layout:fixed;width:100%}.pos-wtbl td input:not([type=checkbox]):not([type=color]){width:100%}
 .pos-wtbl td{vertical-align:top;padding:4px 8px 8px 0}.pos-wtbl td:nth-child(n+2){padding-top:10px}.pos-wtbl .pos-bgw{height:28px}.pos-wtbl .pos-x{margin-top:0}
 .pos-wopt{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:6px;font-size:12px}.pos-wopt .chk{white-space:nowrap;display:inline-flex;align-items:center;gap:6px}.pos-wtbl th:nth-child(n+2),.pos-wtbl td:nth-child(n+2){text-align:center}
@@ -3672,6 +3675,18 @@ body.dw-resizing,body.dw-resizing *{cursor:col-resize!important;user-select:none
 .pm-a.view{stroke:none;cursor:default}
 .pm-a.pm-draft{stroke-dasharray:1.5 1;opacity:.85;pointer-events:none}
 .pm-frame-t{position:absolute;left:8px;top:8px;font-size:11px;color:#fff;background:rgba(8,11,16,.6);padding:2px 8px;border-radius:var(--one-radius-container);pointer-events:none}
+.ed-back{position:absolute;inset:0;pointer-events:none}
+.ed-back>svg,.ed-back>img,.ed-back>video{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none}
+.ed-back.live .ed-shot{display:none}
+.ed-seg{display:inline-flex;gap:4px}.ed-seg .btn.on{border-color:var(--bl);background:var(--one-info-bg);color:var(--x-link)}
+.pm-off{margin:6px 0 0}
+.fc{margin-top:12px}.fc-h{font-weight:600;margin:0 0 6px}.fc-note{margin-top:12px}
+.fc-pick{display:inline-flex;align-items:center;gap:6px}
+.fc-stage{max-width:560px}
+.fc-c{fill:none;stroke:#fbbf24;stroke-width:.6;cursor:move;pointer-events:all}.fc-c.def{stroke-dasharray:2 1.5}
+.fc-x{stroke:#fbbf24;stroke-width:.4;fill:none;pointer-events:none}
+.fc-hd{fill:#fbbf24;stroke:#000;stroke-width:.3;cursor:ew-resize}
+.fc-nums{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0}.fc-nums label{display:flex;flex-direction:column;gap:2px}.fc-nums input{width:96px}
 .pm-under{display:flex;align-items:flex-start;gap:10px;margin-top:6px}
 .pm-under .dw-hint{margin:0;flex:1;min-width:0}
 .pm-under .btn{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex:none}
@@ -4001,6 +4016,7 @@ body:has(.ttu) #tst:not(.in-fs){bottom:144px}
 <!-- ONE PSIM: мост по ONE.PSIM.PrototypeKit, подключён после стилей прототипа -->
 <link rel="stylesheet" href="assets/one-psim/bridge.css">
 <script src="assets/i18n-en.js"></script>
+<script src="assets/i18n-en-120.js"></script>
 <!-- API: контракт, эталонный набор, встроенный сервер и клиент (api/README.md) -->
 <script src="api/openapi.js"></script>
 <script src="api/fixture.js"></script>
@@ -6499,6 +6515,9 @@ function schemaDiffX(live,snap,owner,out){
     // Надписи на кадре — одна строка: сколько было и что добавили, изменили, убрали
     if(f==="overlayTexts"){
       out.push({node:live,key:"xprops",schemaProp:f,from,to,label:(live!==owner?`«${locName(live)}»: `:"")+i18n("Надписи на кадре"),fromT:otCount((from||[]).length),toT:otDiffText(live,from,to)});return}
+    // Круг объектива (A13) — по потокам словами, а не списком JSON
+    if(f==="fisheyeCircles"){
+      out.push({node:live,key:"xprops",schemaProp:f,from,to,label:(live!==owner?`«${locName(live)}»: `:"")+i18n("Круг объектива"),fromT:fcText(live,from),toT:fcText(live,to)});return}
     // Допуски каналов платы (A16) — по каналам словами, а не списком JSON
     if(f==="channelRanges"){
       out.push({node:live,key:"xprops",schemaProp:f,from,to,label:(live!==owner?`«${locName(live)}»: `:"")+i18n("Допуски каналов"),fromT:ipsRgText(from),toT:ipsRgText(to)});return}
@@ -10075,7 +10094,7 @@ function cardFld(el){
   setD(true);if(!cardDraft)return;
   if(String(el.value)===String(orig))delete cardDraft.fields[l];else cardDraft.fields[l]={from:orig,to:el.value};
 }
-const CARD_PROP={norm:"Нормальное состояние",alarmResetSec:"Время сброса тревоги",overlays:"Камеры титров",overlayFont:"Шрифт титров",overlayFontSize:"Размер шрифта титров",overlayColor:"Цвет текста титров",overlayBg:"Цвет фона титров",overlayBgTransparency:"Прозрачность фона титров",
+const CARD_PROP={norm:"Нормальное состояние",alarmResetSec:"Время сброса тревоги",overlays:"Камеры титров",overlayFont:"Шрифт титров",overlayFontSize:"Размер шрифта титров",overlayFontHeight:"Высота текста титров",overlayFontStyle:"Начертание титров",overlayColor:"Цвет текста титров",overlayBg:"Цвет фона титров",overlayBgTransparency:"Прозрачность фона титров",
   receiptStartWords:"Слова начала чека",receiptEndWords:"Слова конца чека",receiptSplit:"Как делить строки на чеки",ignoreCase:"Не учитывать регистр слов начала и конца",billsOnly:"Показывать только строки чека",eraseOnEnd:"Убирать строки после конца чека",
   protocol:"Протокол",comPort:"COM-порт",baudRate:"Скорость, бит/с",parity:"Чётность",udpMaxPacket:"Наибольший пакет, байт",encoding:"Кодировка",terminalType:"Тип терминала",parserFile:"Файл парсера",processing:"Обработка строк",timeoutMs:"Таймаут, мс",timeOffsetMs:"Сдвиг времени, мс",retalix:"Касса Retalix",words:"Подсветка слов",
   decimation:"Прореживание",recordScheduleId:"Расписание записи",retentionDays:"Срок записи, дней",minDepthDays:"Глубина не меньше, дней",audioDeviceId:"Микрофон записи",replicaFrom:"Откуда забирать",size:"Объём",recordMode:"Когда писать",admits:"Принимает записи",zone:"Зона",labels:"Метки",alarmKinds:"Тревожные виды",enabled:"Включено",writeStopped:"Только чтение",rec:"Режим записи",arch:"Архив",archx:"Дополнительные архивы",pre:"Предзапись, с",srvId:"Сервер",
@@ -17752,7 +17771,7 @@ function drvChanged(id,f){
   const n=find(id)?.n;if(!n)return;
   const p=drvEveryProps(n).get(f),x=n.xprops||{};
   if(Object.prototype.hasOwnProperty.call(x,f)&&JSON.stringify(x[f]??p?.default)===JSON.stringify(drvSrvVal(n,f,p)))delete x[f];
-  setD(true);if(drvConds(n).has(f))gear();
+  setD(true);if(drvConds(n).has(f)||f==="isPanomorphOn"||f==="panomorphFitToFrame")gear();
 }
 function drvGroups(n,tabId){
   const groups=new Map();
@@ -17869,7 +17888,7 @@ function camPlanTouch(n,part){
   if(part==="cv"&&!b.cv)b.cv=cardClone({v:cvCfgOf(n).streams}).v;
   camPlanBase.set(n.id,b);
 }
-const CV_KEY_RU={codec:"Кодек",profile:"Профиль кодека",brc:"Режим битрейта",kbps:"Битрейт",quality:"Качество",gop:"Опорный кадр каждые",smart:"Умный кодек",dprof:"Профиль потока камеры",on:"Поток включён",live:"В просмотре",url:"Адрес RTSP"};
+const CV_KEY_RU={codec:"Кодек",profile:"Профиль кодека",brc:"Режим битрейта",kbps:"Битрейт",quality:"Качество",gop:"Опорный кадр каждые",smart:"Умный кодек",dprof:"Профиль потока камеры",sid:"Поток камеры",on:"Поток включён",live:"В просмотре",url:"Адрес RTSP"};
 function cvValText(k,v){
   if(k==="dprof"&&!v)return i18n("выбирает драйвер");
   if(k==="url")return v||i18n("адрес камеры");
@@ -18127,7 +18146,7 @@ function drvSecsHtml(n,tabId){
   let out="";
   groups.forEach((fs,g)=>{
     if(g===DRV_IDENT||(g===DRV_EDGE&&drvEdgeMerged(n)))return;
-    out+=drvGroupCardHtml(n,g,fs);
+    out+=drvGroupCardHtml(n,g,fs,fs.some(([f])=>f==="panomorphFitToFrame")?fcSecHtml(n):"");
   });
   if(!groups.size&&tabId!=="gen"&&tabId!=="acc"&&tabId!=="view"&&rtsp)
     out+=`<div class="nt">${i18n("У камеры RTSP здесь нет настроек: их задают на самой камере.")}</div>`;
@@ -22707,7 +22726,7 @@ let lv=null,liveEl=null;
 function liveNew(id){return{id,gen:0,net:"local",stream:"",state:"idle",words:"",retry:0,pc:null,sess:null,door:null,lost:null,wait:null,gateway:"",stub:false,move:null,open:"",auto:false}}
 function liveBox(){return document.querySelector("#bmodal.open [data-live]")||document.querySelector("#main [data-live]")}
 function liveVideoEl(){
-  if(!liveEl){liveEl=document.createElement("video");liveEl.className="live-video";liveEl.playsInline=true;liveEl.autoplay=true;liveEl.hidden=true}
+  if(!liveEl){liveEl=document.createElement("video");liveEl.className="live-video";liveEl.playsInline=true;liveEl.autoplay=true;liveEl.hidden=true;liveEl.addEventListener("loadeddata",edSync)}
   return liveEl;
 }
 // Звук — дорожка того же потока; браузер отказал в автозапуске со звуком — без звука, зритель включит сам (V/08.3 п. 8)
@@ -22744,6 +22763,7 @@ function liveWordsOf(v,n){
     retry:`${i18n("Повторяю…")} (${v.retry} ${i18n("из")} ${LIVE_OFFERS-1})`,lost:`${i18n("Нет связи")}, ${i18n("повторяю…")}`,refused:v.words,archive:v.words,retry2:v.words}[v.state]??"";
 }
 function liveShow(){
+  edSync();
   const box=liveBox();if(!box||!lv||lv.id!==box.dataset.live)return;
   const n=find(lv.id)?.n,words=liveWordsOf(lv,n),going=lv.state!=="idle"&&lv.state!=="refused";
   const note=box.querySelector(".live-note");
@@ -24508,7 +24528,7 @@ function cvCfgOf(n){
   return c;
 }
 // Поле окна потоков → свойство потока на сервере. Нет в списке — только у камеры без объектов потоков (заглушка)
-const CV_SRV={codec:"codec",profile:"codecProfile",brc:"bitrateMode",kbps:"bitrateKbps",quality:"quality",gop:"gopFrames",smart:"smartCodec",dprof:"deviceProfile",on:"enabled",live:"liveUse",url:"rtspUrl"};
+const CV_SRV={codec:"codec",profile:"codecProfile",brc:"bitrateMode",kbps:"bitrateKbps",quality:"quality",gop:"gopFrames",smart:"smartCodec",dprof:"deviceProfile",sid:"streamingId",on:"enabled",live:"liveUse",url:"rtspUrl"};
 // Значения потока по умолчанию: поля нет у потока на сервере — окно показывает их
 function cvDefOf(n,s,i){const mp=cvMp(s.res||(i?"":n.res));return{codec:"H.264",profile:i?"Main":"High",brc:"vbr",kbps:Math.max(256,Math.round(mp*1000/128)*128)||(i?1024:2048),quality:"5",gop:2*(s.fps||(i?12:n.fps)||25),smart:false,dprof:"",on:true,live:true,url:""}}
 // Сервер принимает это свойство потока: оно есть в схеме вида stream и не только для чтения. Нет — поле остаётся заглушкой
@@ -24517,7 +24537,7 @@ function cvSrvOk(f){const p=KINDS.get("stream")?.schema?.properties?.[f];return!
 // Поля нет у потока — это значение по умолчанию: строку плана сравнивают с ним
 const CV_SRV_DEF={enabled:true,liveUse:true,smartCodec:false};
 function cvSrvNorm(f,v){return v===undefined?CV_SRV_DEF[f]:v}
-function cvToSrv(k,v){return k==="profile"?String(v).toLowerCase():k==="quality"?Number(v):v}
+function cvToSrv(k,v){return k==="profile"?String(v).toLowerCase():k==="quality"||k==="sid"?Number(v):v}
 function cvFromSrv(k,v){return k==="profile"?String(v).replace(/^./,x=>x.toUpperCase()):k==="quality"?String(v):v}
 // Правка поля потока: значение в окне (cvCfg) и в записи потока — её отправит «Применить» одним PATCH потока
 function cvParamPut(n,sid,k,v){
@@ -25543,13 +25563,80 @@ function ttLicHtml(n){
   const k=licenses.find(x=>x.kind==="tagTrackPro");if(!k)return`<p class="sub tt-lic bad">${i18n("В ключе нет лицензий Tag-n-Track. Слежение не заработает")}</p>`;
   return`<p class="sub tt-lic">${lu("lock",13)}${i18n("Лицензии Tag-n-Track")}: ${i18n("занято")} ${k.used} ${i18n("из")} ${k.total}</p>`;
 }
+// ── Кадр редактора: снимок и живое видео ──
+// Маска приватности и круг объектива рисуют на кадре камеры. Живой клиент на странице один (liveBox) и держит основное видео
+// вкладки, поэтому кадр редактора берёт у него снимок (по умолчанию стоп-кадр, как на шаге «Зоны» мастера детектора) или
+// показывает тот же поток вторым элементом video («Живое видео»). Рисовать можно в обоих режимах: кадр под рисунком не ловит мышь.
+// Ключ кадра — часть и камера: «pm:<uid>» (маска), «fc:<uid>» (круг объектива)
+const edShot=new Map(),edLive=new Map(),edVid=new Map(),edTry=new Map(),ED_TRIES=20,ED_TRY_MS=500;
+function edKey(part,n){return part+":"+n.id}
+function edTime(key){const s=edShot.get(key);return s?new Date(s.at).toLocaleTimeString(uiLang==="en"?"en-GB":"ru-RU"):""}
+// Снимок текущего кадра основного видео; нет видео этой камеры — false
+function edGrab(key,id){
+  const v=liveEl;if(!lv||lv.id!==id||!v||!v.srcObject||!v.videoWidth||v.readyState<2)return false;
+  try{
+    const w=Math.min(v.videoWidth,960),h=Math.round(w*v.videoHeight/v.videoWidth),c=document.createElement("canvas");
+    c.width=w;c.height=h;c.getContext("2d").drawImage(v,0,0,w,h);
+    edShot.set(key,{url:c.toDataURL("image/jpeg",.8),at:Date.now()});return true;
+  }catch(e){return false}
+}
+// Взять кадр, как только видео будет: до ED_TRIES попыток; прежний кадр остаётся, пока нового нет
+function edWant(key,id){
+  const t=edTry.get(key)||{};clearTimeout(t.timer);t.left=ED_TRIES;edTry.set(key,t);
+  const go=()=>{
+    if(edGrab(key,id)){edTry.delete(key);edShotPaint(key);return}
+    if(--t.left>0&&edTry.get(key)===t)t.timer=setTimeout(go,ED_TRY_MS);else edTry.delete(key);
+  };
+  go();
+}
+function edShotPaint(key){
+  const s=edShot.get(key);if(!s)return;
+  document.querySelectorAll(`#main [data-ed-back="${key}"]`).forEach(el=>{
+    let i=el.querySelector(".ed-shot");if(!i){i=document.createElement("img");i.className="ed-shot";i.alt="";el.appendChild(i)}
+    i.src=s.url;
+  });
+  document.querySelectorAll(`#main [data-ed-time="${key}"]`).forEach(t=>{t.textContent=` · ${edTime(key)}`});
+}
+function edBackHtml(key){
+  const s=edShot.get(key);
+  return`<div class="ed-back${edLive.get(key)?" live":""}" data-ed-back="${key}">${dwSceneSvg()}${s?`<img class="ed-shot" src="${s.url}" alt="">`:""}</div>`;
+}
+function edCapHtml(key){
+  return edLive.get(key)?i18n("Живое видео"):`${i18n("Стоп-кадр")}<span data-ed-time="${key}">${edShot.has(key)?` · ${escHtml(edTime(key))}`:""}</span>`;
+}
+// Переключатель «Стоп-кадр / Живое видео»; у камеры без связи живого видео нет
+function edModeHtml(n,key,fn){
+  const live=!!edLive.get(key),off=n.online===false;
+  const b=(v,l)=>`<button type="button" class="btn s${live===v?" on":""}" aria-pressed="${live===v}" ${v&&off?`disabled data-tip="${i18n("Камера не на связи")}"`:""} ${onEv("click",[fn,n.id,v])}>${i18n(l)}</button>`;
+  return`<span class="ed-seg" role="group" aria-label="${i18n("Кадр")}">${b(false,"Стоп-кадр")}${b(true,"Живое видео")}</span>`;
+}
+function edModeSet(key,id,live){
+  const was=!!edLive.get(key);edLive.set(key,!!live);
+  if(was&&!live)edWant(key,id);   // назад к стоп-кадру — свежий кадр
+}
+// После каждой отрисовки: стоп-кадр без снимка просит снимок, «Живое видео» подключает поток основного видео
+function edSync(){
+  document.querySelectorAll("#main [data-ed-back]").forEach(el=>{
+    const key=el.dataset.edBack,id=key.slice(key.indexOf(":")+1);
+    if(edLive.get(key)){
+      let v=edVid.get(key);
+      if(!v){v=document.createElement("video");v.className="ed-live";v.muted=true;v.playsInline=true;v.autoplay=true;edVid.set(key,v)}
+      if(v.parentNode!==el)el.appendChild(v);
+      const src=lv?.id===id&&liveEl?.srcObject||null;
+      if((v.srcObject||null)!==src)v.srcObject=src;
+      v.hidden=!src;if(src)v.play().catch(()=>{});
+    }else if(!edShot.has(key)&&find(id)?.n?.online!==false&&!edTry.has(key))edWant(key,id);
+  });
+  edVid.forEach((v,k)=>{if(!v.isConnected){v.srcObject=null;edVid.delete(k)}});
+}
+
 // ── Маска приватности камеры: области на кадре ──
 // Сохранённые области — свойство камеры privacyMasks (с 0.17.0): [{points:[[x,y],…]}], в долях кадра, как зоны детектора.
 // Пределы (число областей и точек) — из схемы вида камеры (nodeProps: вид плагина — своя схема). Правка идёт в черновик камеры pmDrafts (свой у каждой камеры:
 // переход на другую камеру его не теряет); pm — только инструмент, выбор и рисование на кадре одной камеры.
 // «Сохранить маску» отправляет черновик на сервер (PATCH /units/{uid}), «Отменить правки» его сбрасывает
 const PM_C="#fbbf24";
-const pmShots=new Map(),pmDrafts=new Map(),pmSending=new Set();
+const pmDrafts=new Map(),pmSending=new Set();
 function pmSchema(n){return nodeProps(n).privacyMasks||null}
 function pmMaxPts(n){return pmSchema(n)?.items?.properties?.points?.maxItems||64}
 function pmMaxAreas(n){return pmSchema(n)?.maxItems||16}
@@ -25572,22 +25659,21 @@ function pmLook(n){
 function pmLookText(n){return i18n(pmLook(n)==="black"?"чёрная заливка":"мозаика")}
 function pmName(a){return`${i18n("Область")} ${a.n}`}
 function pmSum(n){const k=pmAreas(n).length;return k?`${k} ${i18n(plural(k,"область|области|областей"))} · ${pmLookText(n)}`:i18n("нет областей")}
-function pmShotAt(n){if(!pmShots.has(n.id))pmShots.set(n.id,Date.now());return new Date(pmShots.get(n.id)).toLocaleTimeString(uiLang==="en"?"en-GB":"ru-RU")}
 
 function pmSecHtml(n){
   const sum=pmSum(n);
   return`<div class="card pm-sec" data-sec="pm"${pfa(n,"privacyMasks")} data-cs-sum="${escHtml(sum)}"><div class="ch">${i18n("Маска приватности")}<span class="sub" style="font-weight:400" data-pm-sum>${escHtml(sum)}</span></div><div class="cb"><div data-pm-body>${pmBodyHtml(n)}</div></div></div>`;
 }
 function pmBodyHtml(n){
-  const c=pmCur(n),areas=pmAreas(n),dirty=pmDirty(n),d=pmDomain(n);
+  const c=pmCur(n),areas=pmAreas(n),dirty=pmDirty(n),d=pmDomain(n),pmk=edKey("pm",n),off=n.online===false;
   const sw=`<i class="dw-sw" style="background:${PM_C}"></i>`;
   const tb=(t,l)=>`<button type="button" class="btn s${c.tool===t?" on":""}" aria-pressed="${c.tool===t}" ${onEv("click",["pmTool",n.id,t])}>${sw}${i18n(l)}</button>`;
   const tools=`<div class="dw-tools"><span class="sub dw-tools-l">${i18n("Нарисовать")}:</span>${tb("poly","Многоугольник")}${tb("rect","Прямоугольник")}
-    <span class="dw-lay"><button type="button" class="btn s${c.view?" on":""}" aria-pressed="${c.view}" data-tip="${i18n("Показать кадр так, как его видит оператор без права «Просмотр видео без масок приватности»")}" ${onEv("click",["pmView",n.id])}>${lu(c.view?"eye-off":"eye")}${i18n("Как видит оператор")}</button></span></div>`;
+    ${edModeHtml(n,pmk,"pmMode")}<span class="dw-lay"><button type="button" class="btn s${c.view?" on":""}" aria-pressed="${c.view}" data-tip="${i18n("Показать кадр так, как его видит оператор без права «Просмотр видео без масок приватности»")}" ${onEv("click",["pmView",n.id])}>${lu(c.view?"eye-off":"eye")}${i18n("Как видит оператор")}</button></span></div>`;
   const stage=`<div class="dw-stage pm-stage${c.tool?" draw":""}" tabindex="0" role="application" aria-label="${i18n("Кадр камеры: области маски приватности")}" data-pm-stage="${escHtml(n.id)}" ${onEv("mousedown",["pmDown",n.id,onEv.el,onEv.event])} ${onEv("contextmenu",["pmCtx",n.id,onEv.el,onEv.event])} ${onEv("dblclick",["pmDbl",n.id,onEv.event])} ${onEv("keydown",["pmKey",n.id,onEv.event])}>
-      ${dwSceneSvg()}<svg class="pm-ov" viewBox="0 0 ${DW_X} ${DW_Y}" preserveAspectRatio="none" data-pm-geo>${pmGeoSvg(n)}</svg>
-      <span class="pm-frame-t">${i18n("Стоп-кадр")} · ${escHtml(pmShotAt(n))}</span></div>`;
-  const under=`<div class="pm-under"><p class="sub dw-hint" data-pm-hint>${i18n(pmHint(n))}</p><button type="button" class="btn s" data-tip="${i18n("Взять с камеры новый кадр. Области остаются на своих местах кадра.")}" ${onEv("click",["pmShot",n.id])}>${lu("refresh-cw")}${i18n("Новый кадр")}</button></div>`;
+      ${edBackHtml(pmk)}<svg class="pm-ov" viewBox="0 0 ${DW_X} ${DW_Y}" preserveAspectRatio="none" data-pm-geo>${pmGeoSvg(n)}</svg>
+      <span class="pm-frame-t">${edCapHtml(pmk)}</span></div>`;
+  const under=`${off?`<p class="sub pm-off">${i18n("Камера не на связи. Области можно править на последнем кадре.")}</p>`:""}<div class="pm-under"><p class="sub dw-hint" data-pm-hint>${i18n(pmHint(n))}</p>${edLive.get(pmk)?"":`<button type="button" class="btn s" ${off?`disabled data-tip="${i18n("Камера не на связи")}"`:`data-tip="${i18n("Взять с камеры новый кадр. Области остаются на своих местах кадра.")}"`} ${onEv("click",["pmShot",n.id])}>${lu("refresh-cw")}${i18n("Взять новый кадр")}</button>`}</div>`;
   const rows=areas.length?areas.map(a=>`<div class="pm-row${c.sel===a.id?" on":""}"><i class="dw-sw" style="background:${PM_C}"></i><button type="button" class="lk" aria-pressed="${c.sel===a.id}" ${onEv("click",["pmSel",n.id,a.id])}>${escHtml(pmName(a))}</button><span class="sub">${a.pts.length} ${i18n(plural(a.pts.length,"точка|точки|точек"))}</span><span class="tfoot-gap"></span><button type="button" class="btn s pm-del" data-tip="${i18n("Убрать область")}" aria-label="${i18n("Убрать область")}: ${escHtml(pmName(a))}" ${onEv("click",["pmDel",n.id,a.id])}>${lu("trash")}</button></div>`).join("")
     :`<p class="sub pm-empty">${i18n("Областей нет. Client показывает кадр целиком.")}</p>`;
   const list=`<div class="pm-h">${i18n("Области")}${areas.length>1?`<button type="button" class="lk pm-clr" ${onEv("click",["pmClear",n.id])}>${i18n("Убрать все")}</button>`:""}</div><div class="pm-list">${rows}</div>`;
@@ -25642,7 +25728,7 @@ function pmPaintGeo(n){const g=document.querySelector("#main [data-pm-geo]");if(
 function pmRepaint(n){
   const b=document.querySelector("#main [data-pm-body]");if(!b){paint();return}
   const had=document.activeElement===pmStageEl();
-  b.innerHTML=pmBodyHtml(n);
+  b.innerHTML=pmBodyHtml(n);edSync();
   const s=document.querySelector("#main [data-pm-sum]");if(s)s.textContent=pmSum(n);
   b.closest("[data-sec]")?.setAttribute("data-cs-sum",pmSum(n));
   if(had)pmStageEl()?.focus({preventScroll:true});
@@ -25676,7 +25762,8 @@ function pmSave(id){const n=pmNode(id);if(!n||!pmDirty(n)||!pmSchema(n)||pmSendi
     toast(k?`${i18n("Консоль сохранила маску приватности")}: ${k} ${i18n(plural(k,"область|области|областей"))}`:i18n("Консоль сняла маску приватности"));
   }).catch(e=>{pmSending.delete(id);if(problemKept(e))keptNote(id);here();toast(`${i18n("Консоль не сохранила маску приватности")}. ${problemText(e,n)}`)})}
 function pmCancel(id){const n=pmNode(id);if(!n)return;pmFocus(n);pmDrafts.delete(n.id);pm.sel=null;pm.pt=null;pm.poly=null;pm.rect=null;pmRepaint(n)}
-function pmShot(id){const n=pmNode(id);if(!n)return;pmShots.set(n.id,Date.now());pmRepaint(n)}
+function pmShot(id){const n=pmNode(id);if(!n)return;edWant(edKey("pm",n),id)}
+function pmMode(id,live){const n=pmNode(id);if(!n)return;edModeSet(edKey("pm",n),id,live);pmRepaint(n)}
 function pmAdd(n,pts){
   if(pmEdit(n).length>=pmMaxAreas(n)){pm.poly=null;pm.rect=null;pm.tool=null;pmRepaint(n);toast(`${i18n("В маске не больше")} ${pmMaxAreas(n)} ${i18n(plural(pmMaxAreas(n),"область|области|областей"))}`);return}
   const a=pmEdit(n),k=a.reduce((m,x)=>Math.max(m,x.n),0)+1,z={id:"m"+(Date.now()%1e7)+"_"+k,n:k,pts:pts.map(p=>p.slice())};
@@ -25774,6 +25861,104 @@ function pmKey(id,e){
   const dx=Math.min(Math.max(v[0],-Math.min(...xs)),1-Math.max(...xs)),dy=Math.min(Math.max(v[1],-Math.min(...ys)),1-Math.max(...ys));
   z.pts=z.pts.map(p=>[+(p[0]+dx).toFixed(4),+(p[1]+dy).toFixed(4)]);pmRepaint(n);
 }
+// ── Круг объектива: ручная калибровка «рыбьего глаза» (свойство fisheyeCircles, профиль vms.camera/1 1.11, пробел A13) ──
+// Свойство — список {streamId, x, y, r}: центр и радиус окружности изображения на кадре потока, доли кадра (r — доля ширины).
+// Блок стоит в группе «Панорамный обзор» вкладки «Видео» и виден, когда панорама включена, а «Вписать в кадр» выключено.
+// Правка идёт в черновик карточки (n.xprops.fisheyeCircles, одна строка плана «Круг объектива»); пределы — из схемы вида камеры.
+// Круг не задан — на кадре вписанный круг (пунктиром): калибровки нет, драйвер берёт его сам
+const fcStreamSel=new Map();
+let fcDrag=false;
+function fcSchema(n){return nodeProps(n).fisheyeCircles||null}
+function fcRo(n){return!canWrite(n,"fisheyeCircles")||!!fcSchema(n)?.readOnly}
+function fcLim(n){const p=fcSchema(n)?.items?.properties||{},r=k=>({min:p[k]?.minimum??0,max:p[k]?.maximum??1});return{x:r("x"),y:r("y"),r:r("r"),items:fcSchema(n)?.maxItems||8}}
+function fcSrc(n){const x=n.xprops;return x&&Object.prototype.hasOwnProperty.call(x,"fisheyeCircles")?x.fisheyeCircles:unitProps.get(n.id)?.fisheyeCircles}
+function fcWire(l){return(Array.isArray(l)?l:[]).map(c=>({streamId:String(c.streamId),x:+c.x,y:+c.y,r:+c.r}))}
+function fcList(n){return fcWire(fcSrc(n))}
+function fcStream(n){const l=camStreams(n),c=fcStreamSel.get(n.id);return l.some(x=>x.id===c)?c:l[0]?.id||""}
+// Вписанный в кадр круг: центр кадра, диаметр — высота кадра
+const fcInscribed=()=>({x:.5,y:.5,r:+(DW_Y/DW_X/2).toFixed(4)});
+function fcCircle(n,sid){const c=fcList(n).find(x=>x.streamId===sid);return c||{streamId:sid,...fcInscribed()}}
+// Круг потока → черновик; null — убрать круг потока. Равный серверному значению снимает ключ (строки плана нет)
+function fcPut(n,sid,c){
+  const l=fcList(n),i=l.findIndex(x=>x.streamId===sid);
+  if(!c){if(i>=0)l.splice(i,1)}else if(i>=0)l[i]=c;else l.push(c);
+  const x=n.xprops||(n.xprops={});
+  if(JSON.stringify(l)===JSON.stringify(fcWire(unitProps.get(n.id)?.fisheyeCircles)))delete x.fisheyeCircles;else x.fisheyeCircles=l;
+  setD(true);
+}
+function fcOn(n){
+  const v=drvVals(n),ps=drvEveryProps(n),g=f=>v[f]===undefined?ps.get(f)?.default:v[f];
+  return{pan:!!g("isPanomorphOn"),fit:!!g("panomorphFitToFrame")};
+}
+const fcNum=v=>v.toFixed(2).replace(".",",");
+function fcText(n,l){
+  l=fcWire(l);if(!l.length)return i18n("не задан");
+  const nm=id=>camStreams(n).find(x=>x.id===id)?.name||id;
+  return l.map(c=>`«${nm(c.streamId)}»: ${i18n("центр")} ${fcNum(c.x)} × ${fcNum(c.y)}, ${i18n("радиус")} ${fcNum(c.r)}`).join("; ");
+}
+function fcSecHtml(n){
+  if(!fcSchema(n))return"";
+  const o=fcOn(n);if(!o.pan)return"";
+  if(o.fit)return`<div class="nt fc-note">${i18n("Круг виден, когда «Вписать в кадр» выключено.")}</div>`;
+  return`<div class="fc" data-fc="${escHtml(n.id)}"><div class="fc-h">${i18n("Круг объектива")}</div><div data-fc-body>${fcBodyHtml(n)}</div></div>`;
+}
+function fcBodyHtml(n){
+  const key=edKey("fc",n),sid=fcStream(n),c=fcCircle(n,sid),ro=fcRo(n),L=fcLim(n),has=fcList(n).some(x=>x.streamId===sid),streams=camStreams(n);
+  const pick=streams.length>1?`<label class="fc-pick">${i18n("Поток")}: <select ${onEv("change",["fcStreamPick",n.id,onEv.value])}>${streams.map(x=>`<option value="${escHtml(x.id)}" ${x.id===sid?"selected":""}>${escHtml(x.name)}</option>`).join("")}</select></label>`:"";
+  const tools=`<div class="dw-tools">${pick}${edModeHtml(n,key,"fcMode")}<span class="dw-lay"><button type="button" class="btn s" ${ro||!has?"disabled":""} ${onEv("click",["fcReset",n.id])}>${lu("rotate-ccw")}${i18n("Сбросить круг")}</button></span></div>`;
+  const stage=`<div class="dw-stage fc-stage" tabindex="0" role="application" aria-label="${i18n("Кадр камеры: круг объектива")}" data-fc-stage="${escHtml(n.id)}"${ro?"":` ${onEv("mousedown",["fcDown",n.id,onEv.el,onEv.event])} ${onEv("keydown",["fcKey",n.id,onEv.event])}`}>
+    ${edBackHtml(key)}<svg class="pm-ov" viewBox="0 0 ${DW_X} ${DW_Y}" preserveAspectRatio="none" data-fc-geo>${fcGeoSvg(n)}</svg>
+    <span class="pm-frame-t">${edCapHtml(key)}</span></div>`;
+  const f=(k,l,lim)=>`<label>${i18n(l)}<input type="number" min="${lim.min}" max="${lim.max}" step="0.01" value="${c[k].toFixed(2)}" data-fc-n="${k}" ${ro?"disabled":""} ${onEv("change",["fcNumSet",n.id,k,onEv.value])}></label>`;
+  const nums=`<div class="fc-nums">${f("x","Центр X",L.x)}${f("y","Центр Y",L.y)}${f("r","Радиус",L.r)}</div>`;
+  const off=n.online===false?`<p class="sub pm-off">${i18n("Камера не на связи. Области можно править на последнем кадре.")}</p>`:"";
+  return`${tools}${stage}${off}${nums}<p class="sub dw-hint">${i18n("Перетащить круг, чтобы сдвинуть его. Перетащить точку на круге, чтобы изменить диаметр.")}</p>`;
+}
+function fcGeoSvg(n){
+  const c=fcCircle(n,fcStream(n)),has=fcList(n).some(x=>x.streamId===fcStream(n)),cx=c.x*DW_X,cy=c.y*DW_Y,r=c.r*DW_X;
+  return`<circle class="fc-c${has?"":" def"}" data-c="1" cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${r.toFixed(2)}"/>
+    <path class="fc-x" d="M${(cx-1.5).toFixed(2)} ${cy.toFixed(2)}h3M${cx.toFixed(2)} ${(cy-1.5).toFixed(2)}v3"/>
+    <circle class="fc-hd" data-h="1" cx="${(cx+r).toFixed(2)}" cy="${cy.toFixed(2)}" r="1.7"><title>${i18n("Тянуть, чтобы изменить диаметр")}</title></circle>`;
+}
+function fcNode(id){return find(id)?.n||null}
+function fcRepaint(n){const b=document.querySelector(`#main [data-fc="${n.id}"] [data-fc-body]`);if(!b){paint();return}const had=document.activeElement?.matches?.("[data-fc-stage]");b.innerHTML=fcBodyHtml(n);edSync();if(had)document.querySelector("#main [data-fc-stage]")?.focus({preventScroll:true})}
+function fcPaint(n){
+  const g=document.querySelector("#main [data-fc-geo]");if(g)g.innerHTML=fcGeoSvg(n);
+  const c=fcCircle(n,fcStream(n));document.querySelectorAll("#main [data-fc-n]").forEach(i=>{i.value=c[i.dataset.fcN].toFixed(2)});
+}
+function fcSet(n,c){fcPut(n,fcStream(n),{streamId:fcStream(n),x:+c.x.toFixed(4),y:+c.y.toFixed(4),r:+c.r.toFixed(4)})}
+function fcFit(n,c){const L=fcLim(n),cl=(v,l)=>Math.min(l.max,Math.max(l.min,v));return{x:cl(c.x,L.x),y:cl(c.y,L.y),r:cl(Math.max(c.r,1/DW_X),L.r)}}
+// Новый круг (первая правка потока) не больше числа потоков в схеме
+function fcRoom(n){const sid=fcStream(n);if(fcList(n).some(x=>x.streamId===sid)||fcList(n).length<fcLim(n).items)return true;toast(`${i18n("Кругов не больше")} ${fcLim(n).items}`);return false}
+function fcStreamPick(id,v){const n=fcNode(id);if(!n)return;fcStreamSel.set(id,v);fcRepaint(n)}
+function fcMode(id,live){const n=fcNode(id);if(!n)return;edModeSet(edKey("fc",n),id,live);fcRepaint(n)}
+function fcReset(id){const n=fcNode(id);if(!n||fcRo(n))return;fcPut(n,fcStream(n),null);fcRepaint(n)}
+function fcNumSet(id,k,v){
+  const n=fcNode(id);if(!n||fcRo(n)||!fcRoom(n))return;
+  const c=fcCircle(n,fcStream(n));if(v===""||Number.isNaN(Number(v))){fcRepaint(n);return}
+  fcSet(n,fcFit(n,{...c,[k]:Number(v)}));fcRepaint(n);
+}
+// Тянуть круг — сдвиг, точку на круге — диаметр; стрелки двигают круг, «+» и «−» меняют радиус
+function fcDown(id,st,e){
+  const n=fcNode(id);if(!n||e.button||fcRo(n))return;
+  const t=e.target,h=t.dataset?.h,body=t.dataset?.c,p0=dwXY(st,e);if(!p0||(!h&&!body)||!fcRoom(n))return;
+  e.preventDefault();st.focus({preventScroll:true});
+  const c0=fcCircle(n,fcStream(n)),move=h
+    ?q=>fcSet(n,fcFit(n,{...c0,r:Math.hypot((q[0]-c0.x)*DW_X,(q[1]-c0.y)*DW_Y)/DW_X}))
+    :q=>fcSet(n,fcFit(n,{...c0,x:c0.x+q[0]-p0[0],y:c0.y+q[1]-p0[1]}));
+  fcDrag=true;
+  const mm=ev=>{const q=dwXY(st,ev);if(!q)return;move(q);fcPaint(n)};
+  const up=()=>{window.removeEventListener("mousemove",mm);window.removeEventListener("mouseup",up);fcDrag=false;fcRepaint(n)};
+  window.addEventListener("mousemove",mm);window.addEventListener("mouseup",up);
+}
+function fcKey(id,e){
+  const n=fcNode(id);if(!n||fcRo(n))return;
+  const k=e.key,d=e.shiftKey?.05:.01,v={ArrowLeft:[-d,0,0],ArrowRight:[d,0,0],ArrowUp:[0,-d,0],ArrowDown:[0,d,0],"+":[0,0,d],"=":[0,0,d],"-":[0,0,-d]}[k];
+  if(/^Arrow/.test(k)){e.preventDefault();e.stopPropagation()}
+  if(!v||!fcRoom(n))return;e.preventDefault();
+  const c=fcCircle(n,fcStream(n));fcSet(n,fcFit(n,{x:c.x+v[0],y:c.y+v[1],r:c.r+v[2]}));fcRepaint(n);
+}
+
 // ── Наложение текста на видео камеры: свойство overlayTexts (профиль vms.camera/1 1.5, пробел F37, PMD-5967) ──
 // Надпись — точка привязки pos (левый верхний угол, доли кадра), текст и вид: шрифт, начертание, размер в пунктах для кадра
 // высотой 1080, цвет, обводка, фон. Окно надписи берёт размер текста: размер букв задаёт поле «Размер», а не рамка.
@@ -25782,18 +25967,35 @@ function pmKey(id,e){
 // «Надписи на кадре», «Применить» шлёт весь список). Рабочий список otStore (с id для выбора и плана) собирается из
 // значения черновика или сервера и пересобирается, когда оно изменилось не здесь: «Сбросить», ответ сервера.
 // Предел числа надписей и размера — из схемы вида камеры (nodeProps); нет свойства — блока нет
-const OT_FONTS=["Arial","Segoe UI","Verdana","Courier New","Consolas"];
-const OT_STYLES=[["normal","Обычный"],["bold","Жирный"],["italic","Курсив"],["bold-italic","Жирный курсив"]];
+// Начертания — значения enum схемы вида (otStyles), здесь их подписи. Шрифты — список fonts сервера камеры (serverFonts)
+const OT_STYLE_RU={normal:"Обычный",bold:"Жирный",italic:"Курсив","bold-italic":"Жирный курсив",underline:"Подчёркнутый",strikeout:"Зачёркнутый"};
 // Цвета — данные примера (как цвет титров кассы): быстрый выбор; «Другой цвет» открывает полную палитру
 const OT_COLORS=[["#ffffff","Белый"],["#ffd60a","Жёлтый"],["#3ddc84","Зелёный"],["#22d3ee","Голубой"],["#ff4d4f","Красный"],["#000000","Чёрный"]];
-const OT_KEYS=["text","pos","font","style","size","color","outline","outlineColor","outlineW","bg","bgColor","bgClear"];
+const OT_KEYS=["text","pos","font","style","size","height","color","outline","outlineColor","outlineW","bg","bgColor","bgClear"];
 const otStore=new Map(),otShots=new Map();let otSeq=0;
 let ot={id:null,tool:false,sel:null,view:false,drag:false,inl:null};
-function otNew(id,text,pos,o){return Object.assign({id,text,pos,font:"Arial",style:"normal",size:56,color:"#ffffff",outline:true,outlineColor:"#000000",outlineW:2,bg:false,bgColor:"#000000",bgClear:40},o||{},{id})}
+// Умолчания надписи — default схемы вида (otDef): новая надпись берёт их, а не константы страницы
+function otDef(n){const p=otSchema(n)?.items?.properties||{},o={};OT_KEYS.forEach(k=>{if(p[k]?.default!==undefined)o[k]=p[k].default});return o}
+// Высота текста — доля высоты кадра; size в пунктах для кадра высотой 1080 держится рядом (size = height × 1080 / 1,73)
+const otHeightOfSize=v=>+(Math.round(+v)*1.73/1080).toFixed(3);
+const otSizeOfHeight=v=>Math.round(+v*1080/1.73);
+function otNew(id,text,pos,o,n){
+  const d=otDef(n),a=Object.assign({id,text,pos},d,o||{},{id});
+  if(o?.height===undefined)a.height=o?.size!==undefined?otHeightOfSize(o.size):d.height??otHeightOfSize(d.size??56);
+  if(o?.size===undefined)a.size=otSizeOfHeight(a.height);
+  return a;
+}
 function otSchema(n){return nodeProps(n).overlayTexts||null}
 function otMax(n){return otSchema(n)?.maxItems||8}
 function otSize(n){const s=otSchema(n)?.items?.properties?.size;return{min:s?.minimum??8,max:s?.maximum??200}}
+function otHeight(n){const s=otSchema(n)?.items?.properties?.height;return s?{min:s.minimum??.05,max:s.maximum??1}:null}
 function otTextMax(n){return otSchema(n)?.items?.properties?.text?.maxLength||128}
+function otFontMax(n){return otSchema(n)?.items?.properties?.font?.maxLength||64}
+// Начертания — из enum схемы вида; подпись неизвестного значения — его код
+function otStyles(n){return(otSchema(n)?.items?.properties?.style?.enum||Object.keys(OT_STYLE_RU)).map(v=>[v,OT_STYLE_RU[v]||v])}
+// Шрифты — со своего сервера камеры (fonts, vms.server/1 1.6); шрифт надписи, которого в списке нет, остаётся пунктом списка
+function serverFonts(n){const sid=unitProps.get(n.id)?.serverId||n.serverId,f=sid&&unitProps.get(sid)?.fonts;return Array.isArray(f)?f:[]}
+function fontOpts(n,cur){const l=serverFonts(n);return cur&&!l.includes(cur)?[cur,...l]:l.slice()}
 // Только чтение: сервер не принимает правку свойства (Unit.writable через canWrite или readOnly в схеме вида)
 function otRo(n){return!canWrite(n,"overlayTexts")||!!otSchema(n)?.readOnly}
 // Список со стороны сервера: значения по умолчанию заполнены, id — по порядку ("s0", "s1", …)
@@ -25801,7 +26003,7 @@ function otRo(n){return!canWrite(n,"overlayTexts")||!!otSchema(n)?.readOnly}
 function otNorm(v,n){return(Array.isArray(v)?v:[]).map((x,i)=>{
   const text=String(x?.text??""),pos=Array.isArray(x?.pos)?[+x.pos[0],+x.pos[1]]:[0,0],known={},extra={};
   Object.keys(x||{}).forEach(k=>{if(OT_KEYS.includes(k))known[k]=x[k];else if(k!=="id")extra[k]=x[k]});
-  const a=otSafe(otNew("s"+i,text,pos,Object.assign(known,{text,pos})),n);
+  const a=otSafe(otNew("s"+i,text,pos,Object.assign(known,{text,pos}),n),n);
   if(Object.keys(extra).length)a._extra=extra;
   return a})}
 // Надпись в виде свойства схемы: без id, поля в одном порядке (по нему сравнивают с сервером)
@@ -25827,7 +26029,7 @@ function otSum(n){return otCount(otOf(n).length)}
 function otShotAt(n){if(!otShots.has(n.id))otShots.set(n.id,Date.now());return new Date(otShots.get(n.id)).toLocaleTimeString(uiLang==="en"?"en-GB":"ru-RU")}
 // Окно надписи по тексту: размер букв в единицах кадра (DW_Y — высота кадра), ширина — оценка по средней ширине буквы шрифта
 const OT_W={"Arial":.55,"Segoe UI":.54,"Verdana":.63,"Courier New":.6,"Consolas":.55};
-function otFs(a){return a.size/1080*DW_Y*1.33}
+function otFs(a){return a.height*DW_Y/1.3}
 function otBox(a){const fs=otFs(a),pad=fs*.25,w=Math.max(1,(a.text||" ").length)*fs*(OT_W[a.font]||.56)*(/bold/.test(a.style)?1.07:1)+pad*2;
   return{x:a.pos[0]*DW_X,y:a.pos[1]*DW_Y,w,h:fs*1.3,fs,pad}}
 function otFits(a){const b=otBox(a);return b.x+b.w<=DW_X+.01&&b.y+b.h<=DW_Y+.01}
@@ -25835,13 +26037,15 @@ function otFits(a){const b=otBox(a);return b.x+b.w<=DW_X+.01&&b.y+b.h<=DW_Y+.01}
 const OT_HEX=/^#[0-9a-f]{6}$/i;
 const otNum=(v,lo,hi,d)=>{v=Math.round(+v);return Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):d};
 function otSafe(a,n){
-  const sz=n?otSize(n):{min:8,max:200};
-  a.size=otNum(a.size,sz.min,sz.max,56);a.outlineW=otNum(a.outlineW,1,4,2);a.bgClear=otNum(a.bgClear,0,90,40);
+  const sz=n?otSize(n):{min:8,max:200},ht=(n&&otHeight(n))||{min:.05,max:1},d=n?otDef(n):{};
+  a.size=otNum(a.size,sz.min,sz.max,d.size??56);
+  a.height=Number.isFinite(+a.height)?+Math.min(ht.max,Math.max(ht.min,+a.height)).toFixed(3):d.height??ht.min;a.outlineW=otNum(a.outlineW,1,4,2);a.bgClear=otNum(a.bgClear,0,90,40);
   a.outline=!!a.outline;a.bg=!!a.bg;
   a.pos=(Array.isArray(a.pos)?a.pos:[0,0]).slice(0,2).map(v=>Number.isFinite(+v)?+Math.min(1,Math.max(0,+v)).toFixed(4):0);
-  ["color","outlineColor","bgColor"].forEach(k=>{if(!OT_HEX.test(a[k]||""))a[k]=k==="color"?"#ffffff":"#000000"});
-  if(!OT_FONTS.includes(a.font))a.font=OT_FONTS[0];
-  if(!OT_STYLES.some(x=>x[0]===a.style))a.style="normal";
+  ["color","outlineColor","bgColor"].forEach(k=>{if(!OT_HEX.test(a[k]||""))a[k]=d[k]||"#000000"});
+  // Имя шрифта идёт в атрибуты и стиль: кавычки, скобки, обратная косая и точка с запятой из него убраны
+  a.font=String(a.font||d.font||"").replace(/['"\\<>;{}]/g,"").slice(0,n?otFontMax(n):64)||d.font||"";
+  if(!(n?otStyles(n):Object.entries(OT_STYLE_RU)).some(x=>x[0]===a.style))a.style=d.style||"normal";
   return a}
 function otEdit(n){otFocus(n);return otOf(n)}
 // Список → черновик карточки: равный серверному значению снимает ключ (строки плана нет)
@@ -25886,13 +26090,14 @@ function otFormHtml(n,a,i,ro){
   const sel=(k,opts)=>`<select id="${fid}-${k}" ${ev(k,onEv.value)}>${opts.map(([v,t])=>`<option value="${escHtml(v)}" ${String(v)===String(a[k])?"selected":""}>${i18n(t)}</option>`).join("")}</select>`;
   const other=!OT_COLORS.some(x=>x[0]===a.color);
   const quick=OT_COLORS.map(([c,l],j)=>{const on=a.color===c,tab=on||other&&j===0;return`<button type="button" id="${fid}-c${j}" class="ot-c${on?" on":""}" role="radio" aria-checked="${on}" tabindex="${tab?0:-1}" aria-label="${i18n(l)}" data-tip="${i18n(l)}" style="--c:${c}" ${onEv("click",["otSet",id,a.id,"color",c])} ${onEv("keydown",["otColorKey",id,a.id,j,onEv.event])}></button>`}).join("");
-  const sz=otSize(n);
+  const sz=otSize(n),ht=otHeight(n);
   return`<div class="ot-form" id="ot-f-${i}"><fieldset class="ot-fs"${ro?" disabled":""}>
     <div class="g ot-g">
       <div class="sf-wide"><label for="${fid}-t">${i18n("Текст")}</label><input id="${fid}-t" class="ot-inp" type="text" maxlength="${otTextMax(n)}" value="${escHtml(a.text)}" ${onEv("input",["otSet",id,a.id,"text",onEv.value])}><p class="sub ot-msg ot-rule" data-ot-empty style="display:none">${i18n("Пустой текст не сохраняется. Чтобы убрать надпись, нажать корзину.")}</p></div>
-      <div><label for="${fid}-font">${i18n("Шрифт")}</label>${sel("font",OT_FONTS.map(f=>[f,f]))}</div>
-      <div><label for="${fid}-style">${i18n("Начертание")}</label>${sel("style",OT_STYLES)}</div>
-      <div><label for="${fid}-size">${i18n("Размер, пт")}</label><input id="${fid}-size" type="number" min="${sz.min}" max="${sz.max}" step="2" value="${a.size}" ${ev("size",onEv.value)}></div>
+      <div><label for="${fid}-font">${i18n("Шрифт")}</label>${sel("font",fontOpts(n,a.font).map(f=>[f,f]))}</div>
+      <div><label for="${fid}-style">${i18n("Начертание")}</label>${sel("style",otStyles(n))}</div>
+      ${ht?`<div><label for="${fid}-height">${i18n("Высота текста, % кадра")}</label><input id="${fid}-height" type="number" min="${Math.round(ht.min*100)}" max="${Math.round(ht.max*100)}" step="1" value="${Math.round(a.height*100)}" ${ev("height",onEv.value)}></div>`
+      :`<div><label for="${fid}-size">${i18n("Размер, пт")}</label><input id="${fid}-size" type="number" min="${sz.min}" max="${sz.max}" step="2" value="${a.size}" ${ev("size",onEv.value)}></div>`}
       <div class="sf-wide"><label id="${fid}-cl">${i18n("Цвет текста")}</label><div class="ot-cs" role="radiogroup" aria-labelledby="${fid}-cl">${quick}<label class="ot-more${other?" on":""}" data-tip="${i18n("Другой цвет: полная палитра")}"><input type="color" id="${fid}-color" value="${escHtml(colorFull(a.color))}" aria-label="${i18n("Другой цвет")}" ${ev("color",onEv.value)}>${i18n("Другой")}</label></div></div>
       <div class="sf-wide ot-pair"><label class="chk"><input type="checkbox" id="${fid}-ol" ${a.outline?"checked":""} ${ev("outline",onEv.checked)}> ${i18n("Обводка")}</label>${a.outline?`<input type="color" id="${fid}-oc" class="exp-swatch" value="${escHtml(colorFull(a.outlineColor))}" aria-label="${i18n("Цвет обводки")}" data-tip="${i18n("Цвет обводки")}" ${ev("outlineColor",onEv.value)}><select id="${fid}-ow" aria-label="${i18n("Толщина обводки")}" ${ev("outlineW",onEv.value)}>${[1,2,3,4].map(w=>`<option value="${w}" ${a.outlineW===w?"selected":""}>${w} ${i18n("пт")}</option>`).join("")}</select>`:""}</div>
       <div class="sf-wide ot-pair"><label class="chk"><input type="checkbox" id="${fid}-bg" ${a.bg?"checked":""} ${ev("bg",onEv.checked)}> ${i18n("Фон")}</label>${a.bg?`<input type="color" id="${fid}-bc" class="exp-swatch" value="${escHtml(colorFull(a.bgColor))}" aria-label="${i18n("Цвет фона")}" data-tip="${i18n("Цвет фона")}" ${ev("bgColor",onEv.value)}><span class="pos-range ot-range"><label for="${fid}-clr">${i18n("Прозрачность")}: ${a.bgClear} %</label><input id="${fid}-clr" type="range" min="0" max="90" step="5" value="${a.bgClear}" ${ev("bgClear",onEv.value)}></span>`:""}</div>
@@ -25916,7 +26121,7 @@ function otGeoSvg(n){
   otOf(n).forEach(a=>{
     const b=otBox(a),on=c.sel===a.id,bad=!otFits(a),st=a.style;
     if(a.bg)h+=`<rect x="${b.x.toFixed(2)}" y="${b.y.toFixed(2)}" width="${b.w.toFixed(2)}" height="${b.h.toFixed(2)}" fill="${escHtml(a.bgColor)}" fill-opacity="${(1-a.bgClear/100).toFixed(2)}"/>`;
-    if(c.inl!==a.id)h+=`<text class="ot-tx" x="${(b.x+b.pad).toFixed(2)}" y="${(b.y+b.h*.52).toFixed(2)}" font-family="${escHtml(a.font)}" font-weight="${/bold/.test(st)?700:400}" font-style="${/italic/.test(st)?"italic":"normal"}" font-size="${b.fs.toFixed(2)}" fill="${escHtml(a.color)}"${a.outline?` stroke="${escHtml(a.outlineColor)}" stroke-width="${(a.outlineW*b.fs/18).toFixed(2)}"`:""}>${escHtml(a.text)}</text>`;
+    if(c.inl!==a.id)h+=`<text class="ot-tx" x="${(b.x+b.pad).toFixed(2)}" y="${(b.y+b.h*.52).toFixed(2)}" font-family="${escHtml(a.font)}" font-weight="${/bold/.test(st)?700:400}" font-style="${/italic/.test(st)?"italic":"normal"}"${st==="underline"?` text-decoration="underline"`:st==="strikeout"?` text-decoration="line-through"`:""} font-size="${b.fs.toFixed(2)}" fill="${escHtml(a.color)}"${a.outline?` stroke="${escHtml(a.outlineColor)}" stroke-width="${(a.outlineW*b.fs/18).toFixed(2)}"`:""}>${escHtml(a.text)}</text>`;
     if(!c.view)h+=`<rect class="ot-a${on?" sel":""}${bad?" bad":""}" data-o="${escHtml(a.id)}" x="${b.x.toFixed(2)}" y="${b.y.toFixed(2)}" width="${b.w.toFixed(2)}" height="${b.h.toFixed(2)}"><title>${escHtml(a.text)}</title></rect>`;
   });
   return h+"</g>";
@@ -25951,7 +26156,9 @@ function otSet(id,aid,k,v){
     if(empty)return;
     v=String(v).slice(0,otTextMax(n));
   }
+  const ht=otHeight(n);
   if(k==="size")a.size=Math.max(sz.min,Math.min(sz.max,Math.round(+v)||a.size));
+  else if(k==="height"){a.height=Math.max(ht.min,Math.min(ht.max,(+v||0)/100));a.size=otSizeOfHeight(a.height)}
   else if(k==="outlineW"||k==="bgClear")a[k]=+v;
   else if(k==="x"||k==="y"){const j=k==="x"?0:1,p=a.pos.slice(),b=otBox(a),lim=j?Math.max(0,1-b.h/DW_Y):Math.max(0,1-b.w/DW_X);p[j]=otClamp(Math.min(lim,(+v||0)/100));a.pos=p}
   else if(k==="outline"||k==="bg")a[k]=!!v;
@@ -25963,7 +26170,7 @@ function otSet(id,aid,k,v){
 }
 function otAdd(n,p){
   const l=otEdit(n);if(l.length>=otMax(n)){ot.tool=false;otRepaint(n);toast(`${i18n("Надписей не больше")} ${otMax(n)}`);return}
-  const a=otNew("n"+(Date.now()%1e7)+"_"+(++otSeq),String(n.name||i18n("Надпись")).slice(0,otTextMax(n)),[otClamp(p[0]),otClamp(p[1])]);
+  const a=otSafe(otNew("n"+(Date.now()%1e7)+"_"+(++otSeq),String(n.name||i18n("Надпись")).slice(0,otTextMax(n)),[otClamp(p[0]),otClamp(p[1])],null,n),n);
   l.push(a);otCommit(n);ot.sel=a.id;ot.tool=false;ot.inl=a.id;otRepaint(n);
 }
 function otDown(id,st,e){
@@ -26038,14 +26245,15 @@ function otCopyText(src){const l=otOf(src);return l.length?l.map(a=>`«${a.text}
 // Получатель группы «Надписи на кадре»: у вида камеры есть свойство overlayTexts
 function otCanGet(n){return handCam(n)&&!!otSchema(n)&&!otRo(n)}
 // Строка плана карточки: одна строка «Надписи на кадре». «Было» — число надписей, «Станет» — что добавили, изменили, убрали
-const OT_KEY_RU={text:"текст",font:"шрифт",style:"начертание",size:"размер",color:"цвет",outline:"обводка",outlineColor:"цвет обводки",outlineW:"толщина обводки",bg:"фон",bgColor:"цвет фона",bgClear:"прозрачность фона",pos:"место"};
+const OT_KEY_RU={text:"текст",font:"шрифт",style:"начертание",size:"размер",height:"высота текста",color:"цвет",outline:"обводка",outlineColor:"цвет обводки",outlineW:"толщина обводки",bg:"фон",bgColor:"цвет фона",bgClear:"прозрачность фона",pos:"место"};
 // Значение ключа для строки плана
 function otVal(a,k){
   const on=v=>i18n(v?"вкл.":"выкл.");
   if(k==="text")return`«${a.text}»`;
   if(k==="size")return`${a.size} ${i18n("пт")}`;
+  if(k==="height")return`${Math.round(a.height*100)} %`;
   if(k==="color")return otColorName(a.color).toLowerCase();
-  if(k==="style")return i18n((OT_STYLES.find(x=>x[0]===a.style)||OT_STYLES[0])[1]).toLowerCase();
+  if(k==="style")return i18n(OT_STYLE_RU[a.style]||a.style).toLowerCase();
   if(k==="pos")return`${i18n("слева")} ${Math.round(a.pos[0]*100)} %, ${i18n("сверху")} ${Math.round(a.pos[1]*100)} %`;
   if(k==="outline")return on(a.outline);
   if(k==="outlineW")return`${a.outlineW} ${i18n("пт")}`;
@@ -26065,7 +26273,8 @@ function otDiffText(n,from,to){
   const out=[];
   now.forEach(a=>{const w=was.get(a.id);
     if(!w){out.push(`${i18n("добавлена")} «${a.text}»`);return}
-    const ch=OT_KEYS.filter(k=>JSON.stringify(w[k])!==JSON.stringify(a[k]));
+    // Размер в пунктах идёт за высотой текста: в плане одна строка «высота текста»
+    const ch=OT_KEYS.filter(k=>JSON.stringify(w[k])!==JSON.stringify(a[k])&&!(k==="size"&&w.height!==a.height));
     if(ch.length)out.push(`«${w.text}»: ${ch.map(k=>`${i18n(OT_KEY_RU[k])} — ${otChange(w,a,k)}`).join(", ")}`)});
   was.forEach((a,id)=>{if(!now.some(x=>x.id===id))out.push(`${i18n("убрана")} «${a.text}»`)});
   return out.join("; ")
@@ -26340,6 +26549,24 @@ function cvStreamsCardHtml(n){
     <p class="sub">${i18n("Детекторы видеоаналитики — на вкладке")} <button class="lk" ${onEv("click",["goTab","det"])}>${i18n("Детекторы")}</button>.</p>
   </div></div>`;
 }
+// Номер потока на устройстве (streamingId, vms.stream/1 1.4): номера — из streamingIdOptions потока. Номер, который занят другим потоком
+// камеры, сервер меняет местами в той же правке: в черновике меняется только этот поток, строка плана одна, второй поток
+// получает прежний номер по событию сервера
+function cvSidBusy(n,s){
+  // Значения сервера — снимок карточки до правок (cardBase, после первой правки cardDraft)
+  const snap=cardDraft?.id===n.id?cardDraft.snap:cardBase?.id===n.id?cardBase.snap:null,was=snap?.streams||[];
+  const mine=was.find(x=>x.id===s.id)?.streamingId;if(s.streamingId==null||s.streamingId===mine)return null;
+  return was.find(x=>x.id!==s.id&&x.uid&&x.streamingId===s.streamingId)||null;
+}
+function cvSidHtml(n,s,ed){
+  const opts=s.uid&&cvSrvOk("streamingId")&&s.streamingIdOptions?.length?[...new Set([...s.streamingIdOptions,...(s.streamingId!=null?[s.streamingId]:[])])].sort((a,b)=>a-b):null;
+  if(!opts)return"";
+  const lbl=i18n("Поток камеры"),hint=i18n("Номер потока на устройстве.");
+  if(!ed)return`<div class="cv-f"${pfa("stream","streamingId")}><label>${lbl}</label><div class="cv-ro">${escHtml(s.streamingId??"—")}</div></div>`;
+  const b=cvSidBusy(n,s);
+  return`<div class="cv-f cv-f-sid"${pfa("stream","streamingId")}><label>${lbl}</label><select data-cv-sid ${onEv("change",["cvStubSet",`${n.id}`,`${s.id}`,"sid",onEv.value])}>${opts.map(o=>`<option value="${o}" ${o===s.streamingId?"selected":""}>${o}</option>`).join("")}</select>
+    <small class="sub">${hint}</small>${b?`<small class="sub cv-sid-swap" role="status">${i18n("Номер {N} занят потоком «{имя}». Потоки поменяются номерами.").replace("{N}",s.streamingId).replace("{имя}",escHtml(b.name))}</small>`:""}</div>`;
+}
 function cvStreamColHtml(n,s,i,c,ed,dev){
   const sid=s.id,id=n.id,p=c.streams[sid],res=cvStreamRes(n,s,i),fps=cvStreamFps(n,s,i),obj=(n.streams||[]).some(x=>x.id===sid);
   const con=ed;   // поля открыты: «Изменить»
@@ -26365,12 +26592,13 @@ function cvStreamColHtml(n,s,i,c,ed,dev){
   const nameH=con&&obj?`<input class="cv-name" value="${escHtml(s.name)}" aria-label="${i18n("Имя потока")}" ${onEv("change",["cvName",`${id}`,`${sid}`,onEv.value])}>`:`<b>${escHtml(s.name)}</b>`;
   const head=`<div class="cv-col-h">${nameH}${i?"":`<span class="sub">${i18n("основной")}</span>`}${off?`<span class="pf-st">${i18n("выключен")}</span>`:s.online===false?`<span class="pf-st bad">${i18n("нет сигнала")}</span>`:`<span class="pf-st ok">${i18n("работает")}</span>`}
     ${con&&dev&&i?`<button type="button" class="btn s btn-icon" data-tip="${i18n("Удалить поток")}" aria-label="${i18n("Удалить поток")} ${escHtml(s.name)}" ${pendingDelHas(`camstream:${id}/${sid}`)?"disabled":""} ${onEv("click",["streamDel",`${id}`,`${sid}`])}>${lu("trash",14)}</button>`:""}</div>`;
+  const sidF=cvSidHtml(n,s,con);
   const dprofOpts=cvSrvOk("deviceProfile")&&s.deviceProfileOptions?.length?[...new Set([...s.deviceProfileOptions,...(p.dprof?[p.dprof]:[])])]:null,onOk=obj&&cvSrvOk("enabled"),smOk=!obj||cvSrvOk("smartCodec");
-  if(!con)return`<div class="cv-col" data-stream="${escHtml(sid)}">${head}<div class="cv-g">${urlF}${onOk?ro("Поток включён",i18n(off?"нет":"да")):""}${pfw("stream","codec",ro("Кодек",`${p.codec}${p.profile&&p.codec!=="MJPEG"?` · ${p.profile}`:""}${p.smart?` · ${i18n("умный кодек")}`:""}`))}${pfw("stream","res",ro("Разрешение",(res||"—").replace("x","×")))}${pfw("stream","fps",ro("Кадров в секунду",fps??"—"))}${ro("Битрейт",`${p.brc==="cbr"?i18n("постоянный"):i18n("переменный, до")} ${cvKbpsText(p.kbps)}`)}${ro("Опорный кадр",`${i18n("каждые")} ${p.gop} ${i18n("кадров")}`)}${dprofOpts?.length?ro("Профиль потока камеры",p.dprof||i18n("выбирает драйвер")):""}${ro("В просмотре",i18n(p.live?"да":"нет"))}</div></div>`;
+  if(!con)return`<div class="cv-col" data-stream="${escHtml(sid)}">${head}<div class="cv-g">${sidF}${urlF}${onOk?ro("Поток включён",i18n(off?"нет":"да")):""}${pfw("stream","codec",ro("Кодек",`${p.codec}${p.profile&&p.codec!=="MJPEG"?` · ${p.profile}`:""}${p.smart?` · ${i18n("умный кодек")}`:""}`))}${pfw("stream","res",ro("Разрешение",(res||"—").replace("x","×")))}${pfw("stream","fps",ro("Кадров в секунду",fps??"—"))}${ro("Битрейт",`${p.brc==="cbr"?i18n("постоянный"):i18n("переменный, до")} ${cvKbpsText(p.kbps)}`)}${ro("Опорный кадр",`${i18n("каждые")} ${p.gop} ${i18n("кадров")}`)}${dprofOpts?.length?ro("Профиль потока камеры",p.dprof||i18n("выбирает драйвер")):""}${ro("В просмотре",i18n(p.live?"да":"нет"))}</div></div>`;
   if(!dev){
     // Поля консоли открыты, параметры устройства — текстом
     const prof=dprofOpts?.length?sel("Профиль потока камеры","dprof",[["",i18n("выбирает драйвер")],...dprofOpts],p.dprof||""):"";
-    return`<div class="cv-col" data-stream="${escHtml(sid)}">${head}<div class="cv-g">${urlF}
+    return`<div class="cv-col" data-stream="${escHtml(sid)}">${head}<div class="cv-g">${sidF}${urlF}
     ${onOk?`<div class="cv-f cv-f-chk"><label><input type="checkbox" data-cv-on ${off?"":"checked"} ${onEv("change",["cvStubSet",`${id}`,`${sid}`,"on",onEv.checked])}>${i18n("Поток включён")}</label><small class="sub">${i18n("Если поток выключен, сервер не берёт его с камеры. Тогда у потока нет видео, записи и детекторов.")}</small></div>`:""}
     ${prof}
     ${pfw("stream","codec",ro("Кодек",`${p.codec}${p.profile&&p.codec!=="MJPEG"?` · ${p.profile}`:""}${p.smart?` · ${i18n("умный кодек")}`:""}`))}${pfw("stream","res",ro("Разрешение",(res||"—").replace("x","×")))}${pfw("stream","fps",ro("Кадров в секунду",fps??"—"))}${ro("Битрейт",`${p.brc==="cbr"?i18n("постоянный"):i18n("переменный, до")} ${cvKbpsText(p.kbps)}`)}${ro("Опорный кадр",`${i18n("каждые")} ${p.gop} ${i18n("кадров")}`)}
@@ -26381,7 +26609,7 @@ function cvStreamColHtml(n,s,i,c,ed,dev){
   const resF=`<div class="cv-f"${pfa("stream","res")}><label>${i18n("Разрешение")}</label>${resInput(resOpts,res,["cvPend",`${id}`,`${sid}`,"res",onEv.value]).replace(/^<(select|input) /,`<$1 data-df="Разрешение" `)}</div>`;
   const fpsF=`<div class="cv-f"${pfa("stream","fps")}><label>${i18n("Кадров в секунду")}</label><span class="cv-num"><input type="number" min="1" value="${escHtml(fps??"")}" ${onEv("change",["cvPend",`${id}`,`${sid}`,"fps",onEv.value])}><small>${i18n("к/с")}</small></span></div>`;
   const chk=(k,l,hint,on)=>`<div class="cv-f cv-f-chk"><label><input type="checkbox" data-cv-${k} ${on?"checked":""} ${onEv("change",["cvStubSet",`${id}`,`${sid}`,k,onEv.checked])}>${i18n(l)}</label>${hint?`<small class="sub">${i18n(hint)}</small>`:""}</div>`;
-  return`<div class="cv-col" data-stream="${escHtml(sid)}">${head}<div class="cv-g">${urlF}
+  return`<div class="cv-col" data-stream="${escHtml(sid)}">${head}<div class="cv-g">${sidF}${urlF}
     ${onOk?`<div class="cv-f cv-f-chk"><label><input type="checkbox" data-cv-on ${off?"":"checked"} ${onEv("change",["cvStubSet",`${id}`,`${sid}`,"on",onEv.checked])}>${i18n("Поток включён")}</label><small class="sub">${i18n("Если поток выключен, сервер не берёт его с камеры. Тогда у потока нет видео, записи и детекторов.")}</small></div>`:""}
     ${dprofOpts?.length?sel("Профиль потока камеры","dprof",[["",i18n("выбирает драйвер")],...dprofOpts],p.dprof||""):""}
     ${pfw("stream","codec",sel("Кодек","codec",CV_CODECS,p.codec))}${p.codec==="MJPEG"?"":sel("Профиль кодека","profile",CV_PROFILES,p.profile)}
@@ -26510,7 +26738,6 @@ const POS_PRESETS=[["tl","Слева вверху",{x:.02,y:.04,w:.52,h:.74}],["
 // Драйверы кассы — из вида eventsrc: kinds[eventsrc].schema.properties.vendor.examples
 function posDrivers(){return kindProps("eventsrc").vendor?.examples||[]}
 const POS_TERMINALS=["XML PROTOCOL","DOS TO WIN","RUSSIAN SIEMENS","SUPERMAG UKM","CRYSTAL UKM 323","KKM","ALOHA","MICROS XML","MICROS 9700","NCR USA","IBM LAN","EPSON","SHARP","CASIOHQT2100","WINCOR SPANISH","WINCOR BA63","POSITOUCH","VECTRON","DEBUG POS"];
-const POS_FONTS=["Courier New","Consolas","Lucida Console","Arial","Segoe UI"];
 const POS_RAW_LIMIT=50;
 // Подписи кодов в плане «было → станет»
 const POS_ENUM_RU={protocol:{tcp:"TCP",udp:"UDP",rs232:"RS-232"},receiptSplit:{skip:"По словам начала и конца",none:"Только по словам начала"},
@@ -26521,6 +26748,8 @@ function posFmt(k,v){
   if(k==="overlays")return v?.length?v.map(o=>`${locName(find(o.cameraId)?.n||{name:o.cameraId})} (${i18n("слева")} ${pc(o.area.x)}, ${i18n("сверху")} ${pc(o.area.y)}, ${pc(o.area.w)}×${pc(o.area.h)} %)`).join("; "):"—";
   if(k==="receiptStartWords"||k==="receiptEndWords")return v.length?v.join(", "):"—";
   if(k==="words"&&Array.isArray(v))return v.length?v.map(w=>`${w.msg} ${w.color}/${w.bgEnabled===false?i18n("без фона"):w.bg}${w.caseSensitive?`, ${i18n("с учётом регистра")}`:""}${w.wholeLine?`, ${i18n("вся строка")}`:""}`).join("; "):"—";
+  if(k==="overlayFontStyle")return Array.isArray(v)&&v.length?v.map(x=>i18n((POS_STYLES.find(y=>y[0]===x)||[,,x])[2]).toLowerCase()).join(", "):i18n("обычное");
+  if(k==="overlayFontHeight")return`${Math.round(v*100)} %`;
   if(POS_ENUM_RU[k])return i18n(POS_ENUM_RU[k][v]||String(v));
   if(POS_BOOL.has(k))return i18n(v?"да":"нет");
   return null;
@@ -26641,7 +26870,8 @@ function posHi(n,t){
 }
 function posTxtStyle(n){
   const a=(100-(+posVal(n,"overlayBgTransparency")||0))/100,hex=colorFull(posVal(n,"overlayBg")),rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)).join(",");
-  return`font-family:'${posVal(n,"overlayFont")}',monospace;font-size:calc(${+posVal(n,"overlayFontSize")||12} * 1.333 * 100cqw / 640);color:${colorFull(posVal(n,"overlayColor"))};background:rgba(${rgb},${a})`;
+  const st=posVal(n,"overlayFontStyle")||[],dec=[st.includes("underline")?"underline":"",st.includes("strikeout")?"line-through":""].filter(Boolean).join(" ");
+  return`font-family:'${String(posVal(n,"overlayFont")||"").replace(/['"\\<>;{}]/g,"")}',monospace;font-size:calc(${posFontHeight(n)} * 45cqw);font-weight:${st.includes("bold")?700:400};font-style:${st.includes("italic")?"italic":"normal"};text-decoration:${dec||"none"};color:${colorFull(posVal(n,"overlayColor"))};background:rgba(${rgb},${a})`;
 }
 function posFit(){
   const t=document.querySelector("#main [data-pos-txt]"),note=document.querySelector("#main [data-pos-fit]");if(!t||!note)return;
@@ -26720,9 +26950,34 @@ function posNum(id,n,k,label){
   const p=nodeProps(n)[k]||{},v=posVal(n,k);
   return`<div${pfa(n,k)}><label>${i18n(label)}</label><input type="number" value="${escHtml(v??"")}" ${p.minimum!=null?`min="${p.minimum}"`:""} ${p.maximum!=null?`max="${p.maximum}"`:""} ${onEv("change",["posSet",`${id}`,k,onEv.value])}></div>`;
 }
+// Высота текста титров — доля высоты кадра (overlayFontHeight, vms.pos/1 1.5); поле не задано — по размеру в пунктах (строка = 1,25 высоты шрифта)
+function posFontHeight(n){const h=posVal(n,"overlayFontHeight");return h!=null&&h!==""?+h:+((+posVal(n,"overlayFontSize")||12)*1.667/360).toFixed(3)}
+const POS_STYLES=[["bold","Ж","Жирный"],["italic","К","Курсив"],["underline","Ч","Подчёркнутый"],["strikeout","З","Зачёркнутый"]];
+function posStyleHtml(n){
+  const cur=posVal(n,"overlayFontStyle")||[],en=nodeProps(n).overlayFontStyle?.items?.enum||POS_STYLES.map(x=>x[0]);
+  return`<div class="pos-sty-w"${pfa(n,"overlayFontStyle")}><label>${i18n("Начертание")}</label><div class="pos-sty" role="group" aria-label="${i18n("Начертание")}">${POS_STYLES.filter(x=>en.includes(x[0])).map(([v,l,t])=>`<button type="button" class="btn s pos-sty-${v}${cur.includes(v)?" on":""}" aria-pressed="${cur.includes(v)}" aria-label="${i18n(t)}" data-tip="${i18n(t)}" ${onEv("click",["posStyleTog",`${n.id}`,v])}>${l}</button>`).join("")}</div></div>`;
+}
+function posStyleTog(id,v){
+  const n=find(id)?.n;if(!n)return;
+  const en=nodeProps(n).overlayFontStyle?.items?.enum||POS_STYLES.map(x=>x[0]),cur=posVal(n,"overlayFontStyle")||[],
+    list=en.filter(x=>x===v?!cur.includes(v):cur.includes(x));
+  // Пустой список — «обычное»: у объекта без свойства правка не оставляет пустой список
+  if(!list.length&&cardDraft?.snap?.overlayFontStyle===undefined)delete n.overlayFontStyle;else n.overlayFontStyle=list;
+  setD(true);gear();
+}
+function posHeightHtml(n){
+  const p=nodeProps(n).overlayFontHeight||{},lo=Math.round((p.minimum??.02)*100),hi=Math.round((p.maximum??.5)*100);
+  return`<div${pfa(n,"overlayFontHeight")}><label>${i18n("Высота текста, % кадра")}</label><input type="number" min="${lo}" max="${hi}" step="1" value="${Math.round(posFontHeight(n)*100)}" ${onEv("change",["posHeightSet",`${n.id}`,onEv.value])}></div>`;
+}
+function posHeightSet(id,v){
+  const n=find(id)?.n;if(!n)return;
+  const p=nodeProps(n).overlayFontHeight||{},x=Number(v)/100;
+  if(v===""||Number.isNaN(x))delete n.overlayFontHeight;else n.overlayFontHeight=+Math.min(p.maximum??.5,Math.max(p.minimum??.02,x)).toFixed(3);
+  setD(true);gear();
+}
 function posLookCard(n){
-  const font=posVal(n,"overlayFont"),fonts=POS_FONTS.includes(font)?POS_FONTS:[font,...POS_FONTS],clear=posVal(n,"overlayBgTransparency");
-  return card("Вид титров",`<div class="g">${posSel(n.id,"overlayFont","Шрифт",fonts,font)}${posNum(n.id,n,"overlayFontSize","Размер, пт")}
+  const font=posVal(n,"overlayFont"),fonts=fontOpts(n,font),clear=posVal(n,"overlayBgTransparency"),byHeight=!!nodeProps(n).overlayFontHeight;
+  return card("Вид титров",`<div class="g">${posSel(n.id,"overlayFont","Шрифт",fonts,font)}${byHeight?posHeightHtml(n):posNum(n.id,n,"overlayFontSize","Размер, пт")}${posStyleHtml(n)}
     <div${pfa(n,"overlayColor")}><label>${i18n("Цвет текста")}</label><input type="color" value="${escHtml(colorFull(posVal(n,"overlayColor")))}" ${onEv("change",["posSet",`${n.id}`,"overlayColor",onEv.value])}></div>
     <div${pfa(n,"overlayBg")}><label>${i18n("Цвет фона")}</label><input type="color" value="${escHtml(colorFull(posVal(n,"overlayBg")))}" ${onEv("change",["posSet",`${n.id}`,"overlayBg",onEv.value])}></div>
     <div class="pos-range"${pfa(n,"overlayBgTransparency")}><label>${i18n("Прозрачность фона")}: ${escHtml(clear)} %</label><input type="range" min="0" max="100" step="5" value="${escHtml(clear)}" ${onEv("input",["posClear",`${n.id}`,onEv.el])} ${onEv("change",["posSet",`${n.id}`,"overlayBgTransparency",onEv.value])}></div></div>`);
