@@ -1,6 +1,6 @@
 # Запрос от команды mockup: `fisheyeCircles`, `streamingId`, начертание и высота титров, `fonts` сервера, пределы `overlayTexts` внесены в профили vms.camera/1 1.11, vms.stream/1 1.4, vms.pos/1 1.5 и vms.server/1 1.6 — проверить
 
-2026-12-01 · коммит `ПОДСТАВИТЬ ПОСЛЕ PUSH` · от команды mockup
+2026-12-01 · коммит `724970be` · от команды mockup
 
 Кому: w2c
 
