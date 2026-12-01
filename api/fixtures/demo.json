@@ -312,7 +312,7 @@
         "description": "Чувствительность джойстика для пошаговых команд PTZ. Если у пульта есть своё значение, пульт берёт своё"
        }
       },
-      "description": "Управление PTZ-камерами домена. Профиль vms.domain.ptz/1 1.0 (пункт F56). Чувствительность джойстика — у пульта (`input.keyboard`, `joystickSensitivity`)"
+      "description": "Управление PTZ-камерами домена. Профиль vms.domain.ptz/1 1.1 (пункт F56). `joystickSensitivity` — чувствительность джойстика по умолчанию; у пульта (`input.keyboard`, `joystickSensitivity`) может быть своё значение, оно старше"
      },
      "ntp": {
       "x-label": {
