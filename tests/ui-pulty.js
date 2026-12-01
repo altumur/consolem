@@ -67,9 +67,20 @@ UiCheck(async ({ ok, until }) => {
   const rows = cardDiff();
   ok(rows.length === 2 && rows[0].label === "Кнопка «Повернуть влево»" && rows[0].toT === "нет" && rows[1].toT === "7", "в плане сначала снятая кнопка, потом новая: " + rows.map((r) => r.label + "=" + r.toT));
   cardApply();
-  ok(await until(() => bq?.finished === true, 15000), "«Применить» принят сервером шаг за шагом");
+  ok(await until(() => bq?.finished === true, 15000), "«Применить» принят сервером");
   const b2 = (await unit(AXIS)).properties.bindings;
   ok(!b2.pL && b2.pR === "7", "на сервере: pL снята, pR — 7");
+
+  // ── Цепочка: pR 7 → 8 и pL нет → 7. Сервер проверяет карту целиком: шагом на строку первый шаг (pL = 7, у pR ещё 7)
+  // получил бы отказ, а второй прошёл бы. Строки кнопок — один шаг операции ──
+  kbPut(find(AXIS).n, { ...kbCur(find(AXIS).n), pR: "8", pL: "7" });
+  const chain = cardDiff();
+  ok(chain.length === 2 && cardApiItems(find(AXIS).n, chain).length === 1, "две строки плана — один шаг операции: " + JSON.stringify(cardApiItems(find(AXIS).n, chain)));
+  const wasQ = bq;
+  cardApply();
+  ok(await until(() => bq && bq !== wasQ && bq.finished === true, 15000) && bq.steps[0].ops.every((o) => o.state === "ok"), "«Применить»: обе строки выполнены");
+  const b2c = (await unit(AXIS)).properties.bindings;
+  ok(b2c.pL === "7" && b2c.pR === "8", "на сервере: pL — 7, pR — 8 (обмен не застрял на половине): " + b2c.pL + ", " + b2c.pR);
 
   // ── «Вернуть все кнопки по умолчанию» — одна строка плана, bindings: null ──
   kbResetAll();

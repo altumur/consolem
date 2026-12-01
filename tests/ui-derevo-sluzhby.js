@@ -4,7 +4,7 @@
    A16 — вкладка «Плата ввода-вывода» и допуски каналов; F24 — «Название модели» и фильтр «PTZ»;
    F28 — «Результат N из M», F3 и Shift+F3. На странице без этих мест (index.html) сценарий себя пропускает.
    Запуск — tools/check_ui.py. */
-UiCheck(async ({ ok, until }) => {
+UiCheck(async ({ ok, until, sleep }) => {
   if (typeof ipsInputsHtml !== "function") {
     ok(true, "дерева и объектов IP-сервера прототипа 118 на этой странице нет: сценарий пропущен");
     return;
@@ -58,6 +58,13 @@ UiCheck(async ({ ok, until }) => {
   planAddManual();
   ok(await until(() => addPlan.rows.length === rows0 + 1), "строка плана с HttpListener добавлена");
   const row = addPlan.rows[addPlan.rows.length - 1];
+  // Число входов в строке плана вне границ схемы — ошибка строки: без неё строка создала бы камеру, а не IP-сервер
+  for (const bad of ["0", "70"]) {
+    planEdit(row.pid, "inputs", bad);
+    ok(planRowIssues(row).some((i) => i.err && i.text === "Ввести число от 1 до 64.") && !planOkRows().includes(row), `строка плана, входов ${bad}: ошибка «Ввести число от 1 до 64.», строка не применяется`);
+  }
+  planEdit(row.pid, "inputs", "4");
+  ok(!planRowIssues(row).some((i) => i.err) && planOkRows().includes(row), "входов 4: ошибки нет");
   const node = planNode(row, { next: 1, used: new Set() });
   ok(node.type === "ipsrv" && node.devices.length === 4 && node.devices.every((d) => d.type === "sensor"), "строка плана — IP-сервер и 4 входа");
   const res = await devicesCreate([{ node, domainId: row.domainId, folderId: null }], opKey());
@@ -176,6 +183,19 @@ UiCheck(async ({ ok, until }) => {
   ok(steps.length === 2 && steps[0].getAttribute("aria-label") === "Предыдущий результат (Shift+F3)" && steps[1].getAttribute("aria-label") === "Следующий результат (F3)", "кнопки ‹ › с подписями");
   steps[1].click();
   ok(await until(() => hint().startsWith(`Результат 2 из ${total}`)), "кнопка › — следующий результат");
+  // Шаг, что ждёт порцию, снимают другой запрос и другой выбор: он не откроет объект, о котором не просили
+  hitStep.pending = { key: hitKey(), sel, dir: 1, ids: new Set(hitList()) };
+  setTreeQ("Вход 1");
+  await until(() => !hitStep.pending || hitKey() !== hitStep.pending.key);
+  filtStepPending();
+  ok(hitStep.pending === null, "другой запрос — ждущий шаг снят");
+  // F3 в открытом окне — не шаг по дереву
+  const selWas = sel;
+  document.getElementById("wiz").classList.add("open");
+  f3();
+  await sleep(200);
+  ok(sel === selWas, "F3 при открытом окне не меняет выбор");
+  document.getElementById("wiz").classList.remove("open");
   gq.value = "яяяяяя";
   gq.dispatchEvent(new Event("input", { bubbles: true }));
   ok(await until(() => [...document.querySelectorAll(".filt-step")].every((b) => b.disabled) && document.querySelectorAll(".filt-step").length === 2), "ничего не найдено: кнопки выключены");

@@ -10293,14 +10293,20 @@ function cardApply(ok){
     // Заглушки и отдельные запросы — шаги с o.call: очередь выполняет их до операции (apiQueue). Заглушка — сразу «выполнено»
     const mk=r=>({...mkOp(r.node||n,label(r),r.folders?"folder":"param"),state:"wait",msg:"",done:false,tempId:r.add?.id,
       call:r.stub?()=>Promise.resolve():webCallOf(r)?()=>webCallRun(n,r):isLoc(r)?()=>camCallRun(n,r):undefined});
-    const apiOps=api.map(mk),locOps=loc.map(mk),step={label:`«${locName(n)}»: ${all.length} ${plural(all.length,"изменение|изменения|изменений")}`,ops:[...locOps,...apiOps]};
+    const apiOps=api.map(mk),locOps=loc.map(mk),own=api.filter(r=>!r.bridge),step={label:`«${locName(n)}»: ${all.length} ${plural(all.length,"изменение|изменения|изменений")}`,ops:[...locOps,...apiOps]};
+    // Строки одного шага (planMergeLead): ход шага — у ведущей строки, остальные идут за ней (op.also)
+    const leadOps=apiOps.filter((o,i)=>{
+      const r=api[i];if(r.bridge)return true;
+      const l=planMergeLead(r,own);if(l===r)return true;
+      const lo=apiOps[api.indexOf(l)];(lo.also||(lo.also=[])).push(o);return false;
+    });
     const streams=loc.some(r=>r.streamSet||r.streamAdd||r.streamDel),targets=[...new Set(items.slice(0,items.length-bsteps.length).map(opTarget))];
     // Правка основного потока меняет версию камеры: после потоков камера перечитывается, версии для операции — свежие
     const afterCalls=streams?()=>hwStreamsRead(n.id).then(()=>API.get(`/units/${n.id}`)).then(u=>{hwApplyUnit(u);hwVer.set(u.uid,u.version)}):null;
     // Только заглушки и отдельные запросы: операции на сервере нет, «Отменить» после применения тоже
     // Отмена подключённого тома с записями удалила бы том, а настоящий сервер — и его файлы: такой план «Отменить» не даёт
     apiQueue([step],`«${locName(n)}»`,{undo:!!items.length&&!d.some(r=>r.volAdd?.attach),afterCalls,afterOk},
-      items.length?()=>API.post("/operations",{idempotencyKey:opKey(),items:opItems(items),expectedVersions:{...Object.fromEntries(targets.map(x=>[x,hwVer.get(x)])),...bv}}):null,apiOps);
+      items.length?()=>API.post("/operations",{idempotencyKey:opKey(),items:opItems(items),expectedVersions:{...Object.fromEntries(targets.map(x=>[x,hwVer.get(x)])),...bv}}):null,leadOps);
     if(suiF&&suiFrame===suiF&&!(bq&&!bq.finished))suiF.applying=null;
     if(suiFrame?.uid===n.id&&bq&&!bq.finished){
       suiFrame.applying="run";suiFrame.applyQ=bq;
@@ -12820,12 +12826,34 @@ async function folderEnsure(id,q=false){
 }
 async function archEnsure(id){if(!archById(id))archAdd(unitRec(await API.get(`/units/${id}`)))}
 // Ветка дерева: узлы GET /tree/children. Виртуальные группы «Без папки» и «Без записи» — отбором GET /units
+// Ветка «Службы» домена: Email, SMS и экспорт — по домену; динамик сервера и пульт — по серверам домена (parentId).
+// Отбора по виду родителя у /units нет, а все динамики домена — это и динамики камер, их может быть тысячи.
+// Курсор ветки — JSON {at, c}: at -1 — шаг Email, SMS, экспорт (c — его курсор), at ≥ 0 — номер следующего сервера
+const SVCS_SRV_BATCH=8;
+async function svcsRead(did,cursor){
+  const st=cursor?JSON.parse(cursor):{at:-1,c:null},items=[],keep=u=>!INFRA_SCREENS.has(handScreen(u.kind));
+  const k1=[...SVC_TYPES].flatMap(kindsOfScreen).join(","),k2=[...SRV_SVC_TYPES].flatMap(kindsOfScreen).join(",");
+  if(st.at<0){
+    if(k1){
+      const r=await API.get("/units",{domainId:did,kind:k1,cursor:st.c||undefined});
+      items.push(...r.items.filter(keep));
+      if(r.nextCursor)return{items,nextCursor:JSON.stringify({at:-1,c:r.nextCursor})};
+    }
+    st.at=0;
+  }
+  if(!k2)return{items,nextCursor:null};
+  const srvs=(await unitsAll({implements:"vms.server/1",domainId:did})).map(u=>u.uid);
+  while(st.at<srvs.length&&items.length<LIM.pageMax){
+    const part=srvs.slice(st.at,st.at+SVCS_SRV_BATCH);st.at+=part.length;
+    (await Promise.all(part.map(sid=>unitsAll({parentId:sid,kind:k2})))).forEach(l=>items.push(...l.filter(keep)));
+  }
+  return{items,nextCursor:st.at<srvs.length?JSON.stringify({at:st.at,c:null}):null};
+}
 async function treeRead(layout,id,cursor){
   const viaFilter=(q,keep)=>API.get("/units",Object.assign(q,{cursor})).then(r=>({items:r.items.filter(u=>!INFRA_SCREENS.has(handScreen(u.kind))&&(!keep||keep(u))),nextCursor:r.nextCursor}));
   if(id.startsWith("nofolder:"))return viaFilter({domainId:id.slice(9),noFolder:true});
   // Службы — по видам их экранов: отбора type у /units нет, без kind пришёл бы весь домен
-  // Динамик у камеры или IP-сервера — не служба: из ответа остаются объекты, чей родитель — сервер
-  if(id.startsWith("svcs:"))return viaFilter({domainId:id.slice(5),kind:[...SVC_TYPES,...SRV_SVC_TYPES].flatMap(kindsOfScreen).join(",")},u=>SVC_TYPES.has(handScreen(u.kind))||!!serverById(u.parentId));
+  if(id.startsWith("svcs:"))return svcsRead(id.slice(5),cursor);
   if(id.startsWith("norec:"))return viaFilter({domainId:id.slice(6),noRecord:true});
   return API.get("/tree/children",{layout,parentId:id,cursor}).then(treeNodesKind);
 }
@@ -13435,24 +13463,37 @@ function filtStep(dir){
   if(!filtStepOn())return;
   const ids=hitList();if(!ids.length)return;
   const at=hitAt(ids);
-  // Дальше последнего прочитанного результата при идущем поиске — следующая порция, а не круг по прочитанному
-  if(dir>0&&at>=ids.length-1&&at>=0&&fs&&!fs.done&&!fs.failed){
-    hitStep.pending=new Set(ids);if(!fs.busy)filtMore();
+  // Дальше последнего прочитанного результата при идущем поиске — следующая порция, а не круг по прочитанному.
+  // Назад от первого при идущем поиске — последний результат: он известен, только когда поиск кончится.
+  // Шаг ждёт порцию для этого запроса и этого выбора: другой запрос, фильтр или выбор его снимает
+  const more=fs&&!fs.done&&!fs.failed;
+  if(more&&at>=0&&(dir>0?at>=ids.length-1:at===0)){
+    hitStep.pending={key:hitKey(),sel,dir,ids:new Set(ids)};if(!fs.busy)filtMore();
     const h=document.getElementById("filtHint");if(h)filtHintPaint(h);return;
   }
   const to=dir>0?(at+1)%ids.length:at<=0?ids.length-1:at-1;
   filtGo(ids[to]);
 }
-// Порция пришла: шаг, что её ждал, идёт на первый новый результат; поиск кончился без новых — на первый
+// Порция пришла: шаг вперёд идёт на первый новый результат (поиск кончился без новых — на первый);
+// шаг назад ждёт конца поиска и идёт на последний. Запрос, фильтр или выбор сменились — шаг снят
 function filtStepPending(){
-  const p=hitStep.pending;if(p==null||!filtStepOn())return;
-  const ids=hitList();
-  const nx=ids.find(id=>!p.has(id));
+  const p=hitStep.pending;if(p==null)return;
+  if(!filtStepOn()||p.key!==hitKey()||p.sel!==sel){hitStep.pending=null;return}
+  const ids=hitList(),end=!fs||fs.done||fs.failed;
+  if(p.dir<0){
+    if(end){hitStep.pending=null;if(ids.length)filtGo(ids[ids.length-1])}
+    else if(!fs.busy)filtMore();
+    return;
+  }
+  const nx=ids.find(id=>!p.ids.has(id));
   if(nx!=null){hitStep.pending=null;filtGo(nx)}
-  else if(!fs||fs.done||fs.failed){hitStep.pending=null;if(ids.length)filtGo(ids[0])}
+  else if(end){hitStep.pending=null;if(ids.length)filtGo(ids[0])}
 }
 document.addEventListener("keydown",e=>{
   if(e.key!=="F3"||e.ctrlKey||e.metaKey||e.altKey||!filtStepOn())return;
+  // Открытое окно или ввод в другом поле: F3 — не шаг по дереву
+  if(document.querySelector("#wiz.open,.modal.open,#confirm.open"))return;
+  if(e.target!==document.getElementById("gq")&&e.target.closest?.("input,textarea,select,[contenteditable]"))return;
   e.preventDefault();filtStep(e.shiftKey?-1:1);
 });
 function filtHint(){
@@ -13814,6 +13855,8 @@ function pick(id,opts){
     if(el)commitTreeRename(treeRenameId,el.value);
   }
   const fromLink=hwFromLink();
+  // Другой объект — захват кнопки пульта кончается: слушатель клавиш снят, при возврате захвата нет
+  if(kbS.cap&&id!==kbS.uid){kbS.cap=null;kbS.hit=null;kbCapOff()}
   closeTreeCtx();
   if(dz&&!dz.ids.includes(id)){
     if(dzDrafted(dz.ids[dz.at])){dzAsk(()=>{dz=null;zoneDraw=null;pick(id,opts)});return}
@@ -15420,7 +15463,7 @@ function tabsForHand(n){
   if(handOf(n,"folder"))return[];
   if(n.type==="camera")return(can("startUnitLive")?[["view","Просмотр"]]:[]).concat([["gen","Подключение"],["vid","Видео"],["ptz","PTZ"],["rec","Архив"],["det","Детекторы"],["io","Периферия"],["acc","Доступ"]]);
   // Регистратор (прототип 65): вкладки как у камеры. «Каналы» — таблица его камер и каналов вместо списка «Дочерние»
-  if(handOf(n,"ipsrv"))return[["gen","Подключение"],["chan","Каналы"]].concat(ipsIoTab(n)?[ipsIoTab(n)]:[],ipsrvCameras(n).length?[["rec","Архив"]]:[]);
+  if(handOf(n,"ipsrv"))return[["gen","Подключение"],["chan","Каналы"]].concat(ipsIoProps(n).length?[["iob","Плата ввода-вывода"]]:[],ipsrvCameras(n).length?[["rec","Архив"]]:[]);
   if(handOf(n,"channel"))return[["gen","Основные"],["kids","Дочерние"]];
   if(handOf(n,"eventsrc"))return[["gen","Подключение"],["overlay","Титры"]];
   if(handOf(n,"acfa"))return[["gen","Подключение"],["kids","Подобъекты"]];
@@ -17263,30 +17306,27 @@ function ipsChanEnsure(n){
     if((got.length||gotBr.length)&&sel===n.id)gear();
   });
 }
-// Службы сервера (динамик, пульты) приходят веткой группы «Службы» домена (svcs:<домен>): в раскладке «Папки» сервер
-// своих детей веткой не читает. Вкладка «Службы» читает ту же ветку до конца, иначе до раскрытия группы она пишет «Нет служб»
-const srvSvcLoading=new Set();
+// Вкладка «Службы» сервера читает службы этого сервера сама: Email, SMS и экспорт — по serverId, динамик сервера и
+// пульт — по parentId. Пока ответа нет, вкладка пишет «Консоль читает службы сервера…», а не «Нет служб»
+const srvSvcRead=new Map();   // id сервера → "busy" | "done"
 function srvSvcEnsure(n){
-  const did=nodeDomainId(n),key="folders|"+svcgroupId(did);
-  if(!did||treeBr.get(key)?.done||srvSvcLoading.has(n.id))return;
-  srvSvcLoading.add(n.id);
-  (async()=>{
-    for(let i=0;i<50;i++){
-      const b=treeBr.get(key);if(b?.done)break;
-      if(b?.busy){await new Promise(r=>setTimeout(r,100));continue}
-      await treeLoad("folders",svcgroupId(did));
-    }
-  })().catch(()=>{}).finally(()=>{srvSvcLoading.delete(n.id);if(sel===n.id&&tab==="svc")gear()});
+  if(srvSvcRead.has(n.id))return;
+  srvSvcRead.set(n.id,"busy");
+  const k1=[...SVC_TYPES].flatMap(kindsOfScreen).join(","),k2=[...SRV_SVC_TYPES].flatMap(kindsOfScreen).join(",");
+  Promise.all([k1?unitsAll({serverId:n.id,kind:k1}):[],k2?unitsAll({parentId:n.id,kind:k2}):[]])
+    .then(([a,b])=>hwAddUnits([...a,...b].filter(u=>!INFRA_SCREENS.has(handScreen(u.kind)))))
+    .catch(()=>{})
+    .finally(()=>{srvSvcRead.set(n.id,"done");if(sel===n.id&&tab==="svc")gear()});
 }
 // ── Плата ввода-вывода: опрос и допуски каналов (A16) ──
-// Вкладка — по схеме вида: поля с x-ui-tab «tab.ipsrv.io» дают ветки allOf (сейчас — по производителю платы). Подпись — текст x-ui-tab
+// Вкладка — по схеме вида: поля с x-ui-tab «tab.ipsrv.io» дают ветки allOf (сейчас — по производителю платы). Подпись — в списке вкладок tabsForHand (карта кода читает её оттуда), как текст x-ui-tab схемы
 const IPS_IO_KEY="tab.ipsrv.io";
 function ipsIoProps(n){return Object.entries(drvSchema(n)?.properties||{}).filter(([,p])=>p?.["x-ui-tab"]?.key===IPS_IO_KEY&&!p["x-hidden"])}
-function ipsIoTab(n){const e=ipsIoProps(n)[0];return e?["iob",textOf(e[1]["x-ui-tab"])]:null}
 function ipsIoProp(n,f){return ipsIoProps(n).find(([x])=>x===f)?.[1]||null}
 // Числа предела — с минусом «−» и пробелом между тысячами
 const ipsLim=v=>String(v).replace("-","−").replace(/\B(?=(\d{3})+(?!\d))/g," ");
 const ipsRgRaw=new Map();   // uid → {канал: {температура|влажность: {min,max}}} — то, что набрано и ещё не прошло проверку
+let ipsRgSeen={id:null,draft:false};   // какую плату и с черновиком ли вкладка рисовала прошлый раз
 function ipsRgDims(n){
   const it=ipsIoProp(n,"channelRanges")?.items?.properties||{};
   return[["temperature","Температура, °C",it.temperature?.properties],["humidity","Влажность, %",it.humidity?.properties]];
@@ -17347,7 +17387,11 @@ function ipsIoAll(id){
 }
 function ipsIoHtml(n){
   ipsChanEnsure(n);
-  if(!cardDraft||cardDraft.id!==n.id)ipsRgRaw.delete(n.id);
+  // Набранное с ошибкой живёт, пока карточка та же: перерисовка его не стирает. Стирают другой объект и конец черновика
+  // («Применить» или «Сбросить»: черновик был — и его нет)
+  const has=cardDraft?.id===n.id;
+  if(ipsRgSeen.id!==n.id||ipsRgSeen.draft&&!has)ipsRgRaw.delete(n.id);
+  ipsRgSeen={id:n.id,draft:has};
   const pp=ipsIoProp(n,"pollPeriodMs"),pa=ipsIoProp(n,"reportAllSensors");
   const poll=pp?(()=>{const v=drvVal(n,"pollPeriodMs",pp);
     return`<div class="g g-form"><div><label for="ipsPoll">${escHtml(propLabel(pp,"pollPeriodMs"))}</label><div class="gb-in"><input id="ipsPoll" type="number" min="${pp.minimum}" max="${pp.maximum}" step="1" value="${escHtml(v??"")}" placeholder="${escHtml(i18n("Период драйвера"))}" aria-describedby="ipsPollNt" ${onEv("input",["ipsIoPoll",`${n.id}`,onEv.el])}><span>${escHtml(i18n(pp["x-ui-unit"]||""))}</span></div>
@@ -17392,6 +17436,8 @@ function ipsInputReset(cid,el){
   const c=find(cid)?.n;if(!c)return;
   const err=devParamErr(c,"alarmResetSec",el.value);
   el.classList.toggle("dev-bad",!!err);el.setAttribute("aria-invalid",err?"true":"false");el.dataset.tip=err;
+  // Текст ошибки — и на виду, в строке под таблицей (место под неё занято заранее: таблица не прыгает)
+  const nt=document.getElementById("ipsInErr");if(nt)nt.textContent=err?`«${locName(c)}»: ${err}`:"";
   if(err)return;
   c.alarmResetSec=Number(el.value);setD(true);
 }
@@ -17413,6 +17459,7 @@ function ipsInputsHtml(n){
     <div class="ips-ch-wrap"><table class="lan-tbl ips-ch ips-in"><colgroup><col style="width:72px"><col><col style="width:200px"><col style="width:150px"><col style="width:90px"></colgroup>
       <thead><tr><th class="ips-no">${i18n("Номер")}</th><th>${i18n("Имя")}</th><th>${i18n("Нормальное состояние")}</th><th>${i18n("Сброс тревоги, с")}</th><th class="ips-sw">${i18n("Включён")}</th></tr></thead>
       <tbody>${found.map(row).join("")||`<tr><td class="empty" colspan="5">${i18n(all.length?"Ничего не найдено":"Входов нет")}</td></tr>`}</tbody></table></div>
+    <p class="sub ips-rg-err" id="ipsInErr" aria-live="polite">${(()=>{const c=found.find(x=>!(x._row&&!x._new)&&devParamErr(x,"alarmResetSec",cpVal(x,"alarmResetSec")));return c?escHtml(`«${locName(c)}»: ${devParamErr(c,"alarmResetSec",cpVal(c,"alarmResetSec"))}`):""})()}</p>
     <div class="ips-foot">${i18n("Показано")} ${found.length} ${i18n("из")} ${all.length}</div></div></div>`;
 }
 function ipsChanHtml(n){
@@ -18100,7 +18147,7 @@ function csSumOf(el,ch){
 // над списком, поэтому «Изменить» у него нет и «+ Добавить в папку…» всегда на виду. Фильтр списка (.acc-bar) — тоже не значение.
 // Без «Изменить» поля блока выглядят как текст, кнопки действий скрыты; поиск по списку и ссылки работают.
 // «Каналы» регистратора — обзор и действия над каналами, а не значения блока: без «Изменить» (прототип 65)
-const CS_LOCK_SKIP=new Set(["view","chan","iob"]);
+const CS_LOCK_SKIP=new Set(["view","chan"]);
 function csSearchInput(c){return c.type==="search"||!!c.closest(".lst-sq")}
 // «Изменить» нужен блоку с полями (поле ввода, список, переключатель). Блок только с кнопками действий («Скан»,
 // «+ Детектор», «Создать правило») оставляет их на виду: это действия, а не значения блока
@@ -27352,7 +27399,7 @@ function formBase(n){
         key:"svc",
         title:"Службы сервера",
         filter:d=>isSvc(d),
-        empty:"Нет служб",
+        empty:srvSvcRead.get(n.id)==="busy"?"Консоль читает службы сервера…":"Нет служб",
         ph:"Имя или тип службы…",
         unit:"служба|службы|служб",
         head:`<button class="btn s btn-icon" aria-label="${i18n("Добавить службу")}" data-tip="${i18n("Добавить службу")}" ${onEv("click",["openW","svc"])}>${lu("plus")}</button>`
@@ -36486,9 +36533,11 @@ function kbErrText(n,e){
   const act=String(e.field||"").split("/")[3]||"",p=e.params||{},o=kbCatalog(n).find(x=>x.id===p.other),nm=act?`«${kbActName(n,act)}»: `:"";
   if(p.reason==="fixed")return i18n("Кнопки этого пульта задал производитель. Сервер их не меняет.");
   if(p.reason==="unknownAction")return nm+i18n("Сервер не знает это действие. Обновить страницу.");
-  if(p.reason==="unknownButton")return`${nm}${i18n("У этой модели нет кнопки")} ${p.button}.`;
-  return`${nm}${i18n("Кнопка")} ${p.button} ${i18n("уже у действия")} «${o?i18n(o.label):p.other}»`;
+  if(p.reason==="unknownButton")return nm+kbFill(i18n("У этой модели нет кнопки {button}. Выбрать кнопку из списка."),{button:p.button});
+  return nm+kbFill(i18n("Кнопка {button} уже у действия «{action}»."),{button:p.button,action:o?i18n(o.label):p.other});
 }
+// Фраза целиком — ключ перевода; кнопка и действие встают на свои места ({button}, {action}, {fn}) после перевода
+function kbFill(t,m){return t.replace(/\{(\w+)\}/g,(x,k)=>k in m?m[k]:x)}
 function kbServerErr(n,act){
   const e=(schemaErrRaw.get(n.id)||[]).find(x=>x.field===`/properties/bindings/${act}`);
   return e?{reason:e.params?.reason||"",button:e.params?.button||"",other:e.params?.other||""}:null;
@@ -36499,13 +36548,13 @@ function kbProblemHtml(n,a,p){
   const cancel=`<button type="button" class="lk lk-act" ${onEv("click",["kbRevert",`${a.id}`])}>${i18n("Отменить")}</button>`;
   let txt="",btns="";
   if(p.reason==="globalButton"){
-    txt=`${i18n("Кнопка")} ${kd} ${i18n("уже у действия")} «${escHtml(i18n(b?b.label:p.other))}» (${b?kbFnName(b.function):""}). ${i18n(a.function==="global"?"Действие из функции «Общие» работает во всех функциях, поэтому ему нельзя назначить кнопку другой функции. Выбрать другую кнопку.":"Кнопку из функции «Общие» нельзя назначить в другой функции. Выбрать другую кнопку.")}`;
+    txt=`${kbFill(escHtml(i18n(b?"Кнопка {button} уже у действия «{action}» ({fn}).":"Кнопка {button} уже у действия «{action}».")),{button:kd,action:escHtml(i18n(b?b.label:p.other)),fn:b?escHtml(kbFnName(b.function)):""})} ${i18n(a.function==="global"?"Действие из функции «Общие» работает во всех функциях, поэтому ему нельзя назначить кнопку другой функции. Выбрать другую кнопку.":"Кнопку из функции «Общие» нельзя назначить в другой функции. Выбрать другую кнопку.")}`;
     btns=again+cancel;
   }else if(p.reason==="duplicate"){
-    txt=`${i18n("Кнопка")} ${kd} ${i18n("уже у действия")} «${escHtml(i18n(b?b.label:p.other))}» ${i18n("в этой функции. Если переназначить, у действия")} «${escHtml(i18n(b?b.label:p.other))}» ${i18n("кнопки не будет.")}`;
+    txt=kbFill(escHtml(i18n("Кнопка {button} уже у действия «{action}» в этой функции. Если переназначить, у действия «{action}» кнопки не будет.")),{button:kd,action:escHtml(i18n(b?b.label:p.other))});
     btns=`<button type="button" class="btn s pri" ${onEv("click",["kbMove",`${a.id}`,`${p.other}`])}>${i18n("Переназначить")}</button>${cancel}`;
   }else if(p.reason==="unknownButton"){
-    txt=`${i18n("У этой модели нет кнопки")} ${kd}. ${i18n("Выбрать кнопку из списка.")}`;
+    txt=kbFill(escHtml(i18n("У этой модели нет кнопки {button}. Выбрать кнопку из списка.")),{button:kd});
     btns=again+cancel;
   }else if(p.reason==="unknownAction"){
     txt=i18n("Сервер не знает это действие. Обновить страницу.");
@@ -36570,21 +36619,26 @@ function kbBtnHtml(n){
 // Вкладка «Подключение»: переключатель «Включён» первым, как у камеры и IP-сервера; модель только для чтения, порт,
 // чувствительность джойстика
 function kbConnHtml(n){
+  if(kbS.cap){kbS.cap=null;kbS.hit=null;kbCapOff()}   // ушли с вкладки «Кнопки» — захват кончился
   const ps=nodeProps(n),err=schemaErrs.get(n.id)||{},x=n.xprops||{},srv=unitProps.get(n.id)||{},has=f=>Object.prototype.hasOwnProperty.call(x,f);
   const port=has("port")?x.port:srv.port,joy=has("joystickSensitivity")?x.joystickSensitivity:srv.joystickSensitivity;
   const st=typeof SETTINGS!=="undefined"?SETTINGS.find(s=>s.id==="ptz.joy"):null,dm=domainOf(find(n.id)?.p?.id),dv=st&&dm?(optVal(st,dm)??st.def):null;
   const jp=ps.joystickSensitivity||{},unit=jp["x-ui-unit"]?`, ${jp["x-ui-unit"]}`:"";
-  const jerr=kbJoyErr(joy);
+  const jerr=kbJoyErr(n,joy);
   return kbTopHtml(n)+card("Подключение",`${enabledToggleHtml(n)}<div class="g g-form"${enabledToggleHtml(n)?' style="margin-top:10px"':""}>
     <div><label>${escHtml(propLabel(ps.model,"model"))}</label><div class="gb-in"><input type="text" value="${escHtml(kbModelText(n))}" readonly disabled></div><p class="sub">${i18n("Модель не меняется. Для другой модели подключить новый пульт.")}</p></div>
     <div><label>${escHtml(propLabel(ps.port,"port"))}</label><div class="gb-in">${comboHtml({src:"port",value:port??"",on:["kbPortSet",`${n.id}`],free:true,inline:false,aria:escHtml(propLabel(ps.port,"port")),ctx:{examples:ps.port?.examples||[]}})}</div><p class="sub">${i18n("USB или COM-порт сервера, например COM3.")}</p>${err.port?`<p class="sub dev-addr-warn">${escHtml(err.port)}</p>`:""}</div>
     <div><label for="kbJoy">${escHtml(propLabel(jp,"joystickSensitivity"))}${escHtml(unit)}</label><div class="gb-in"><input id="kbJoy" type="number" min="${jp.minimum??5}" max="${jp.maximum??100}" step="1" value="${escHtml(joy??"")}" placeholder="${escHtml(dv==null?"":`${i18n("Как в опциях домена")}: ${dv}`)}" class="${jerr?"dev-bad":""}" aria-invalid="${jerr?"true":"false"}" aria-describedby="kbJoyNt" ${onEv("input",["kbJoySet",`${n.id}`,onEv.el])}></div><p class="sub dev-addr-warn" id="kbJoyNt" aria-live="polite">${escHtml(jerr)}</p></div>
     </div>`+`<div class="kb-acts">${canDeleteNode(n)?`<button type="button" class="lk lk-act kb-del" ${onEv("click",["kbDelete",`${n.id}`])}>${i18n("Удалить пульт…")}</button>`:""}</div>`);
 }
-function kbJoyErr(v){return v==null||v===""||(/^\d+$/.test(String(v))&&+v>=5&&+v<=100)?"":i18n("Ввести число от 5 до 100.")}
+// Границы — из схемы вида (minimum, maximum), а не числами в коде
+function kbJoyErr(n,v){
+  const p=nodeProps(n).joystickSensitivity||{},lo=p.minimum??5,hi=p.maximum??100;
+  return v==null||v===""||(/^\d+$/.test(String(v))&&+v>=lo&&+v<=hi)?"":i18n("Ввести число от {lo} до {hi}.").replace("{lo}",lo).replace("{hi}",hi);
+}
 function kbJoySet(id,el){
   const n=find(id)?.n;if(!n)return;
-  const v=el.value.trim(),err=kbJoyErr(v),nt=document.getElementById("kbJoyNt");
+  const v=el.value.trim(),err=kbJoyErr(n,v),nt=document.getElementById("kbJoyNt");
   el.classList.toggle("dev-bad",!!err);el.setAttribute("aria-invalid",err?"true":"false");if(nt)nt.textContent=err;
   if(err)return;
   xpropsEnsure(n);const xv=xpropsVals(n);
@@ -36612,7 +36666,7 @@ function kbPlanRows(live,from,to,out){
   }
   const ord=id=>{const i=cat.findIndex(x=>x.id===id);return i<0?1e6:i};
   Object.keys({...a,...b}).filter(id=>(a[id]||"")!==(b[id]||"")).sort((x,y)=>(b[x]?1:0)-(b[y]?1:0)||ord(x)-ord(y)).forEach(id=>{
-    out.push({...base,from:a[id]??null,to:{[id]:b[id]??null},label:`${i18n("Кнопка")} «${kbActName(live,id)}»`,fromT:a[id]?i18n(a[id]):i18n("нет"),toT:b[id]?i18n(b[id]):i18n("нет")});
+    out.push({...base,merge:"kb",from:a[id]??null,to:{[id]:b[id]??null},label:`${i18n("Кнопка")} «${kbActName(live,id)}»`,fromT:a[id]?i18n(a[id]):i18n("нет"),toT:b[id]?i18n(b[id]):i18n("нет")});
   });
 }
 function kbFnPick(c){kbS.fn=c;kbS.cap=null;kbCapOff();kbS.hit=null;gear()}
@@ -36627,7 +36681,7 @@ function kbFlashRow(act){requestAnimationFrame(()=>{const r=document.querySelect
 // Захват: кнопку выбирают щелчком по картинке пульта или в списке. Esc отменяет
 function kbOnKey(e){
   if(!kbS.cap)return;
-  if(app!=="hw"||!kbNode()||document.getElementById("confirm")?.classList.contains("open")){kbS.cap=null;kbCapOff();return}
+  if(app!=="hw"||!kbNode()||sel!==kbS.uid||tab!=="btn"||document.getElementById("confirm")?.classList.contains("open")){kbS.cap=null;kbCapOff();return}
   if(cbx||e.target.closest?.(".cbx,.kb-pick"))return;
   if(e.key==="Escape"&&!e.ctrlKey&&!e.altKey&&!e.shiftKey){e.preventDefault();e.stopPropagation();kbCapStop()}
 }
@@ -40831,7 +40885,7 @@ function modelInputsOn(r){const p=r?.vendor?modelSchema(r).inputs:null;return!!p
 function inputsRaw(m){return String(m?.inputs??modelSchema(m).inputs?.default??"").trim()}
 function inputsErr(m){
   const p=modelSchema(m).inputs,v=inputsRaw(m),n=+v,lo=p?.minimum??1,hi=p?.maximum??INPUTS_MAX;
-  return/^\d+$/.test(v)&&n>=lo&&n<=hi?"":i18n("Ввести число от 1 до 64.")
+  return/^\d+$/.test(v)&&n>=lo&&n<=hi?"":i18n("Ввести число от {lo} до {hi}.").replace("{lo}",lo).replace("{hi}",hi)
 }
 function inputsOf(m){return m?.type==="camera"&&modelInputsOn(m)&&!inputsErr(m)?+inputsRaw(m):0}
 function inputsNote(m){
@@ -42361,9 +42415,12 @@ function planChannelsSync(row){
   if(sum)sum.outerHTML=planRecSumHtml(addPlan.rows)||`<div class="plan-rec-sum" data-plan-rec-sum hidden></div>`;
   planSyncRow(row);
 }
+function planInputsBad(row){return row.source==="manual"&&modelInputsOn(row.r)&&!!inputsErr(row.r)}
 function planSyncRow(row){
   const el=document.querySelector(`.plan-row[data-pid="${row.pid}"]`);
   if(el){
+    const fi=el.querySelector('[data-pf="inputs"]');
+    if(fi){const b=planInputsBad(row);fi.classList.toggle("dev-bad",b);fi.setAttribute("aria-invalid",String(b))}
     const hd=el.querySelector(".plan-row-hd");if(hd)hd.innerHTML=planRowHeadHtml(row);
     const is=el.querySelector(".plan-issues");if(is)is.innerHTML=planIssuesHtml(row);
   }
@@ -42455,6 +42512,8 @@ function planRowIssues(row){
   if(!conn&&typed&&keys&&!catalogHas(rowKind(r),r.vendor))err("Этого производителя нет в списке драйверов. Выбрать производителя из списка");
   const sid=planRowServer(row);
   if(sid){const s=find(sid)?.n;if(!s)err("Сервер не найден");else if(s.online===false)err("Сервер не отвечает")}
+  // Число входов вне границ схемы: без него строка создала бы камеру, а не IP-сервер с входами
+  if(planInputsBad(row))out.push({err:true,text:inputsErr(r)});
   if(planHasGeo(row)){const g=geoRowErr(r);if(g)err(g)}
   if(planIsCam(row)&&recShowsSched(r)&&!schOk(r.recordScheduleId))err("Выбрать расписание записи");
   const id=isAutoIdentifier(r.identifier)?"":String(r.identifier).trim();
@@ -42616,7 +42675,7 @@ function planRowHtml(row){
   const r=row.r,lock=addPlan.applying,dis=lock?"disabled":"";
   const rtsp=planIsRtsp(r),chN=planRowChannels(row);
   const who=planRowTitle(row).title,al=l=>escHtml(`${i18n(l)} · ${who}`);   // подпись поля называет и строку: полей «Название» в плане много
-  const inp=(k,label,val,ph)=>`<div class="dev-field"><label>${i18n(label)}</label><input class="dev-inline-input" data-pf="${k}" aria-label="${al(label)}" value="${escHtml(val??"")}" placeholder="${escHtml(ph||"")}" ${dis} ${onEv("input",["planEdit",row.pid,k,onEv.value])}></div>`;
+  const inp=(k,label,val,ph,bad)=>`<div class="dev-field"><label>${i18n(label)}</label><input class="dev-inline-input${bad?" dev-bad":""}" data-pf="${k}" aria-label="${al(label)}"${bad?' aria-invalid="true"':""} value="${escHtml(val??"")}" placeholder="${escHtml(ph||"")}" ${dis} ${onEv("input",["planEdit",row.pid,k,onEv.value])}></div>`;
   let body="";
   if(row.open){
     body=`<div class="plan-edit"><div class="plan-issues">${planIssuesHtml(row)}</div>
@@ -42624,7 +42683,7 @@ function planRowHtml(row){
       <div class="plan-two"><div class="dev-field"><label>${i18n("Производитель")}</label>${comboVendorHtml(r.vendor,["planEdit",row.pid,"vendor"],{lock,pf:"vendor",aria:al("Производитель"),kind:rowKind(r)})}</div>
       <div class="dev-field"><label>${i18n("Модель")}</label><div class="inline-field">${comboModelHtml(r.vendor,r.model,["planEdit",row.pid,"model"],{lock,pf:"model",aria:al("Модель"),kind:rowKind(r)})}${modelWarnHtml(r)}</div></div></div>
       ${row.source==="manual"&&(rtsp||modelChannelsOn(r))?inp("channels","Каналы",r.channels||1,"1"):""}
-      ${row.source==="manual"&&modelInputsOn(r)?inp("inputs","Число входов",inputsRaw(r),"4"):""}
+      ${row.source==="manual"&&modelInputsOn(r)?inp("inputs","Число входов",inputsRaw(r),"4",planInputsBad(row)):""}
       ${planShowsAddr(row.source)?`${rtsp?inp("rtspUrl",chN>1?"Шаблон адреса RTSP":"RTSP",r.rtspUrl||r.rtsp,chN>1?"rtsp://адрес:554/ch{канал}":"rtsp://адрес:554/поток"):""}${!rtsp||r.ip?(()=>{const ma=modelAddr(r);return`<div class="plan-two">${inp("ip",ma?textOf(ma["x-label"]):"IP-адрес",r.ip,ma?.examples[0])}${modelHidden(r,"port")?"":inp("port","Порт",r.port)}</div>`})():""}`:""}
       ${(()=>{const bad=planIdBad(row);return`<div class="dev-field"><label class="${bad?"dev-id-bad-lb":""}">${i18n("ID")}</label><input class="dev-inline-input${bad?" dev-id-bad":""}" data-pf="identifier" aria-label="${al("ID")}" aria-invalid="${bad?"true":"false"}" value="${escHtml(isAutoIdentifier(r.identifier)?"":r.identifier??"")}" placeholder="${escHtml(i18n("Авто"))}" ${devIdAttrs()} ${dis} ${onEv("input",["planIdInput",row.pid,onEv.el])}><p class="dev-id-note" aria-live="polite"></p></div>`})()}
       <div class="plan-two">${modelHidden(r,"login")?"":inp("user","Имя пользователя",r.user,i18n("Авто"))}
@@ -43440,6 +43499,13 @@ function wizSpkModes(){
   const p=kindProps("spk").playbackMode||{};
   return(p.enum||[]).map(v=>[v,textOf(p["x-enum-labels"]?.[v]||v)]);
 }
+// Режим по умолчанию — default схемы; без него — звук на сервере (первый режим, который играет)
+function wizSpkModeDef(){const p=kindProps("spk").playbackMode||{};return p.default??(p.enum||[]).find(v=>v!=="disabled")??""}
+// Громкость: границы и умолчание — из схемы вида «Динамик»
+function wizSpkVolErr(v){
+  const p=kindProps("spk").volume||{},lo=p.minimum??0,hi=p.maximum??100;
+  return/^\d+$/.test(String(v).trim())&&+v>=lo&&+v<=hi?"":i18n("Ввести число от {lo} до {hi}.").replace("{lo}",lo).replace("{hi}",hi);
+}
 // Куда добавить: сменили сервер или папку — родитель выбирается заново
 function wizPlace(k,v){wizd[k]=v;wizd.parentId=null;wd()}
 function wizParentSet(v){wizd.parentId=v}
@@ -43501,8 +43567,8 @@ function wd(){
       h+=`</div>${allTaken?`<div class="nt">${i18n("У всех серверов домена уже есть динамик.")}</div>`:""}<div class="wsec">Параметры: ${label}</div><div class="g${svcFlow?" g-form":""}">
         <div><label>Имя</label><input id="wizName" value="${wizObjVal("wizName",spk?label:kb?kbWizNameDef():`Новый ${label.toLowerCase()}`)}"></div>
         ${kb?kbWizFields():""}
-        ${spk?`<div><label>${i18n("Режим воспроизведения")}</label><select id="wizSpkMode">${wizSpkModes().map(([v,t])=>`<option value="${v}" ${v===(wizd.vals?.wizSpkMode??"server")?"selected":""}>${escHtml(t)}</option>`).join("")}</select></div>
-        <div><label>${i18n("Громкость")}</label><div class="gb-in"><input id="wizSpkVol" type="number" min="0" max="100" step="1" value="${wizObjVal("wizSpkVol",100)}"><span>${kindProps("spk").volume?.["x-ui-unit"]||"%"}</span></div></div>`:""}
+        ${spk?`<div><label>${i18n("Режим воспроизведения")}</label><select id="wizSpkMode">${wizSpkModes().map(([v,t])=>`<option value="${v}" ${v===(wizd.vals?.wizSpkMode??wizSpkModeDef())?"selected":""}>${escHtml(t)}</option>`).join("")}</select></div>
+        <div><label>${i18n("Громкость")}</label><div class="gb-in"><input id="wizSpkVol" type="number" min="${kindProps("spk").volume?.minimum??0}" max="${kindProps("spk").volume?.maximum??100}" step="1" value="${wizObjVal("wizSpkVol",kindProps("spk").volume?.default??kindProps("spk").volume?.maximum??100)}"${wizd.spkErr?` class="dev-bad" aria-invalid="true"`:""}><span>${kindProps("spk").volume?.["x-ui-unit"]||"%"}</span></div>${wizd.spkErr?`<p class="sub dev-addr-warn">${escHtml(wizd.spkErr)}</p>`:""}</div>`:""}
         ${["camera","ipsrv-nvr","ipsrv-io","ipsrv-sip","ipsrv-mic","eventsrc","acfa"].includes(wizd.type)?`<div><label>IP-адрес</label><input id="wizObjIp" value="${wizObjVal("wizObjIp","192.168.1.50")}"></div>`:""}
         ${handOf(wizd,"export")?`<div><label>Папка</label><input id="wizPath" value="${wizObjVal("wizPath","D:\\Export")}"></div>`:""}
         ${handOf(wizd,"email")?`<div><label>SMTP</label><input id="wizSmtp" value="${wizObjVal("wizSmtp","")}"></div>`:""}
@@ -43528,7 +43594,10 @@ function wnx(){
   const cpKind=KINDS.get(wizKind(wizd.type))?.createParents||[],underSrv=svcFlow&&!wizd.parentId&&cpKind.includes("server")&&!cpKind.includes(null);
   if(needsParent(wizd.type)&&!wizd.parentId&&!underSrv){toast("Нет подходящего родительского объекта");return}
   const spkVol=document.getElementById("wizSpkVol");
-  if(spkVol&&!(/^\d+$/.test(spkVol.value.trim())&&+spkVol.value<=100)){toast(i18n("Ввести громкость — число от 0 до 100."));return}
+  if(spkVol){
+    wizd.spkErr=wizSpkVolErr(spkVol.value);
+    if(wizd.spkErr){(wizd.vals||(wizd.vals={})).wizSpkVol=spkVol.value;wd();document.getElementById("wizSpkVol")?.focus();return}
+  }
   if(wizd.adding)return;
   const w=wizd;w.adding=true;
   const rawType=wizd.type,type=rawType.startsWith("ipsrv-")?"ipsrv":rawType,subtype=rawType.startsWith("ipsrv-")?rawType.slice(6):null;
@@ -46410,11 +46479,18 @@ function cardApiItems(n,d){
   const items=own.length?cardApiItemsOwn(n,own):[];
   return items?[...items,...br]:null;
 }
+// Строки плана с общим merge (кнопки пульта) — один шаг операции: сервер проверяет карту целиком, и обмен кнопками
+// не застревает на половине. Ход шага приходит первой из этих строк (ведущей), остальные берут её итог (apiOps)
+function planMergeLead(r,d){
+  return r.merge?d.find(x=>x.merge===r.merge&&x.schemaProp===r.schemaProp&&(x.node||null)===(r.node||null))||r:r;
+}
 function cardApiItemsOwn(n,d){
   if(!isApiTarget(n))return null;
   const items=[];
+  // Строки с общим merge — одна строка: значение — карта всех строк
+  d=d.flatMap(r=>planMergeLead(r,d)!==r?[]:r.merge?[{...r,to:Object.assign({},...d.filter(x=>planMergeLead(x,d)===r).map(x=>x.to||{}))}]:[r]);
   if(isSchemaNode(n)){
-    // Шаг на строку плана: ход операции идёт по номерам шагов
+    // Шаг на строку плана (строки с общим merge — один шаг): ход операции идёт по номерам шагов
     for(const r of d){
       if(r.node&&r.node!==n)return null;
       if(r.folders)items.push({uid:n.id,folders:r.folders});
@@ -46526,6 +46602,8 @@ function opOnEvent(m){
     else if(problemKept(it)){o.state="ok";o.kept=true;o.msg=i18n("Принято, применится");bq.ok++;keptNote(it.targetId)}
     else{o.state="fail";o.msg=foundAttachText({field:it.field||it.params?.field,params:it.params})||problemText(it.code,o.n);bq.fail++}
     o.done=true;bq.done++;
+    // Строки того же шага (кнопки пульта одной правкой): итог шага — и у них
+    (o.also||[]).filter(x=>!x.done).forEach(x=>{Object.assign(x,{state:o.state,msg:o.msg,kept:o.kept,done:true});if(o.state==="ok")bq.ok++;else bq.fail++;bq.done++});
     const nx=ops.find(x=>!x.done);if(nx)nx.state="run";
     bq.steps.forEach(s=>s.ops.forEach(x=>{if(x.state==="run"&&x!==nx)x.state=x.done?x.state:"wait"}));
     bq.cur=bq.steps.find(s=>s.ops.some(x=>!x.done))?.label||"";
