@@ -503,7 +503,7 @@
  "changes": [
   {
    "version": "1.5",
-   "what": "Пробел F60: `overlayFontStyle` (начертание титров: bold, italic, underline, strikeout; пусто — обычное) и `overlayFontHeight` (высота текста долей высоты кадра, 0,02–0,5). Шрифт — из `fonts` сервера (`vms.server/1` 1.6)"
+   "what": "Пробел F54: `overlayFontStyle` (начертание титров: bold, italic, underline, strikeout; пусто — обычное) и `overlayFontHeight` (высота текста долей высоты кадра, 0,02–0,5). Шрифт — из `fonts` сервера (`vms.server/1` 1.6)"
   },
   {
    "version": "1.4",

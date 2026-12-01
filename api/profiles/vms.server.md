@@ -54,7 +54,7 @@
 
 | Версия | Что |
 |---|---|
-| 1.6 | Пробел F64: `fonts` — шрифты, установленные на сервере, только чтение; из них выбирают шрифт надписей камер и титров кассы. Встроенный сервер отдаёт список, если в объекте его нет |
+| 1.6 | Пробел F54: `fonts` — шрифты, установленные на сервере, только чтение; из них выбирают шрифт надписей камер и титров кассы. Встроенный сервер отдаёт список, если в объекте его нет |
 | 1.5 | Пробел C9 отчёта против Axxon One: `computeDevices` — вычислительные устройства сервера (cpu, gpu0, intel, npu), только чтение; из них выбирают `processor` детектора (`vms.detector/1` 1.10). Прежние поля и типы не менялись |
 | 1.4 | Пробелы A22–A25 отчёта против Axxon One: версии и состояние сервера (`version`, `clientVersion`, `driversPackVersion`, `detectorPackVersion`, `hostname`, `state`, `stateText`, `os` — только чтение); уровень и размер журналов (`logLevel`, `logLevelBase`, `logFiles`, `logBytes`, `logOldestAt` — только чтение; команды вида `setLogLevel`, `clearLogs`); сеть (`networkInterfaces`, `networkInterface`, `portRangeSize`, `publicIp`); события `license.ok` и `sched.edge` с `scheduleId`; команды `neural.listModels`, `neural.checkModel` |
 | 1.3 | Пробел F92 отчёта против Axxon One: `freeBytes` у дисков в `status.disks` — свободное место диска. Консоль показывает его у поля размера тома и не даёт задать том больше. Отказ сервера на такой размер (`NO_SPACE`) — запрос владельцу контракта |

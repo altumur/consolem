@@ -6386,9 +6386,19 @@
         },
         "font": {
          "type": "string",
-         "minLength": 1,
-         "maxLength": 64,
+         "enum": [
+          "Arial",
+          "Segoe UI",
+          "Verdana",
+          "Courier New",
+          "Consolas"
+         ],
          "default": "Arial"
+        },
+        "fontName": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 64
         },
         "style": {
          "type": "string",
@@ -6396,11 +6406,17 @@
           "normal",
           "bold",
           "italic",
-          "bold-italic",
-          "underline",
-          "strikeout"
+          "bold-italic"
          ],
          "default": "normal"
+        },
+        "underline": {
+         "type": "boolean",
+         "default": false
+        },
+        "strikeout": {
+         "type": "boolean",
+         "default": false
         },
         "size": {
          "type": "integer",
@@ -6417,7 +6433,7 @@
         "color": {
          "type": "string",
          "pattern": "^#[0-9a-fA-F]{6}$",
-         "default": "#000000"
+         "default": "#ffffff"
         },
         "outline": {
          "type": "boolean",
@@ -6456,7 +6472,7 @@
        ],
        "additionalProperties": false
       },
-      "description": "Надписи на кадре камеры: до 100 надписей поверх видео. Client рисует их для всех операторов в раскладках, на видеостене и в архиве; камера надписи не записывает, в экспорт и на снимки они не попадают. Надпись: pos — левый верхний угол в долях кадра, text, шрифт, начертание, size в пунктах для кадра высотой 1080, цвет, обводка, фон. Поля вида не заданы — берутся умолчания. Нет поля или пустой список — надписей нет. Axxon One: Camera.overlay_text_settings. Профиль vms.camera/1 1.5. С профиля 1.11: height — высота текста долей высоты кадра (size в пунктах остаётся), style — ещё underline и strikeout, не больше 100 надписей, цвет текста по умолчанию #000000"
+      "description": "Надписи на кадре камеры: до 100 надписей поверх видео. Client рисует их для всех операторов в раскладках, на видеостене и в архиве; камера надписи не записывает, в экспорт и на снимки они не попадают. Надпись: pos — левый верхний угол в долях кадра, text, шрифт, начертание, size в пунктах для кадра высотой 1080, цвет, обводка, фон. Поля вида не заданы — берутся умолчания. Нет поля или пустой список — надписей нет. Axxon One: Camera.overlay_text_settings. Профиль vms.camera/1 1.5. С профиля 1.11: не больше 100 надписей; height — высота текста долей высоты кадра, главнее size (size в пунктах пишут рядом); fontName — шрифт сервера, главнее font (font — имя из перечня); флажки underline и strikeout"
      },
      "fisheyeCircles": {
       "x-label": {
@@ -6496,7 +6512,7 @@
        ],
        "additionalProperties": false
       },
-      "description": "Окружность изображения «рыбьего глаза» для каждого потока: центр x, y и радиус r в долях кадра, streamId — код потока. Axxon One: строка fisheyeCircleCalibration «x y r». Нет поля — калибровки нет. Профиль vms.camera/1 1.11"
+      "description": "Окружность изображения «рыбьего глаза» для каждого потока: центр x, y и радиус r в долях кадра (r — доля ширины кадра; окружность целиком в кадре 16:9 — r до 0,28), streamId — код потока. Axxon One: строка fisheyeCircleCalibration «x y r». Нет поля и правка разрешена — калибровки нет, Client вписывает окружность в кадр. Профиль vms.camera/1 1.11"
      },
      "driver": {
       "x-label": {
@@ -46654,13 +46670,13 @@
       "streamId": "main",
       "x": 0.5,
       "y": 0.5,
-      "r": 0.46
+      "r": 0.27
      },
      {
       "streamId": "sub",
       "x": 0.5,
       "y": 0.49,
-      "r": 0.45
+      "r": 0.26
      }
     ]
    },

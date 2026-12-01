@@ -257,7 +257,7 @@
     if (n % 5 === 0) list.push({ id: "npu", kind: "npu", name: "NPU" });
     return list;
   };
-  // Шрифты сервера (профиль 1.6, пробел F64): записанное в объекте старше; иначе встроенный сервер отдаёт шрифты Windows
+  // Шрифты сервера (профиль 1.6, пробел F54): записанное в объекте старше; иначе встроенный сервер отдаёт шрифты Windows
   const SERVER_FONTS = ["Arial", "Segoe UI", "Verdana", "Courier New", "Consolas", "Tahoma", "Times New Roman"];
   const serverFacts = (out, ctx) => {
     const p = Object.assign({}, out.properties), link = (out.status || {}).link;
@@ -1664,6 +1664,15 @@
   // uid потока: uid камеры с номером потока во второй группе (30000013-0001-…)
   const streamUid = (cam, n) => `${cam.slice(0, 9)}${String(n).padStart(4, "0")}${cam.slice(13)}`;
   const streamNo = (uid) => parseInt(uid.slice(9, 13), 10) || 0;
+  // Номер потока на устройстве (vms.stream/1 1.4, пробел F51): номер — из streamingIdOptions потока. Номер другого потока
+  // камеры без своего прежнего номера отдать в обмен нечего — отказ
+  const sidProblem = (u, p, ctx) => {
+    if (!("streamingId" in p) || p.streamingId == null) return null;
+    const opts = props(u).streamingIdOptions, field = "/properties/streamingId";
+    if (Array.isArray(opts) && !opts.includes(p.streamingId)) return ctx.problem(422, "VALIDATION_FAILED", "Номера нет в streamingIdOptions потока", { field, params: { reason: "notOption" } });
+    const busy = props(u).streamingId == null && ctx.units.byParent(u.parentId).some((x) => x.kind === "stream" && x.uid !== u.uid && props(x).streamingId === p.streamingId);
+    return busy ? ctx.problem(422, "VALIDATION_FAILED", "Номер занят другим потоком камеры, а своего номера для обмена у потока нет", { field, params: { reason: "busy" } }) : null;
+  };
   const camOfStream = (u, ctx) => (u.parentId ? ctx.byId("devices", u.parentId) : null);
 
   const stream = {
@@ -1687,13 +1696,13 @@
     beforeSet(u, patch, whole, ctx) {
       const cam = camOfStream(u, ctx);
       const p = (patch && patch.properties) || {};
-      return resProblem(props(u).resOptions, p.res, ctx) || (cam ? ctx.lockedProblem([cam.id]) : null);
+      return sidProblem(u, p, ctx) || resProblem(props(u).resOptions, p.res, ctx) || (cam ? ctx.lockedProblem([cam.id]) : null);
     },
     // Размер кадра — по разрешению; основной поток — это Device.res и Device.fps камеры
     afterSet(u, before, ctx) {
       if (!before || !before.properties) return;
       const p = props(u);
-      // Номер потока на устройстве (профиль 1.4, пробел F59): номер, который уже у другого потока камеры, уходит тому в обмен на прежний
+      // Номер потока на устройстве (профиль 1.4, пробел F51): номер, который уже у другого потока камеры, уходит тому в обмен на прежний
       const was = before.properties.streamingId;
       if ("streamingId" in before.properties && was != null && p.streamingId != null && p.streamingId !== was) {
         ctx.units.byParent(u.parentId).filter((x) => x.kind === "stream" && x.uid !== u.uid && props(x).streamingId === p.streamingId).forEach((x) => {
