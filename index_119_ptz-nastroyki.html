@@ -24581,7 +24581,7 @@ function camPtzHtml(n){
   let ctl="";
   if(ptzLive(n)&&n.ptz){
     const cur=(lv?.id===n.id&&lv.stream)||camStreams(n)[0]?.id||"";
-    const main=`<div class="card cv-main"><div class="ch cv-h"><span>${i18n("Управление")}</span>${bdg(n)}</div>
+    const main=`<div class="card cv-main"><div class="ch cv-h"><span>${i18n("Управление")}</span>${bdg(n)}${ptzTestBtn(n)}</div>
       <div class="cb">${liveFrameHtml(n,cvSimHtml(n)+cvTourOvHtml(n)+cvOnVidHtml(n))}</div></div>`;
     const side=`<aside class="card cv-side" data-cv-side><div class="cv-side-in">${cvTourEdit?.id===n.id?"":cvPtzHtml(n)}${cvPresetsHtml(n)}</div></aside>`;
     ctl=`<div class="cv-cq"><div class="cv cv-has-ptz ${cvTourEdit?.id===n.id?"cv-editing":""}">${main}${side}</div></div>`;
@@ -24616,7 +24616,7 @@ function ptzDevCardHtml(n){
   }
   const acts=ed?`<button type="button" class="btn s" ${onEv("click",["ptzCancel",`${n.id}`])}>${i18n("Отменить")}</button><button type="button" class="btn pri s" ${onEv("click",["csEditSet",`${n.id}`,"ptzdev",false])}>${i18n("Добавить в план")}</button>`
     :`<button type="button" class="btn s" ${onEv("click",["ptzEdit",`${n.id}`])}>${i18n("Изменить")}</button>`;
-  return`<div class="card ptz-dev" data-sec="ptzdev" data-cs-sum="${escHtml(i18n(d.on?"включено":"выключено"))}"><div class="ch">${i18n("Поворотное устройство")}<span class="cs-acts">${ed?"":ptzTestBtn(n)}${acts}</span></div><div class="cb">${body}</div></div>`;
+  return`<div class="card ptz-dev" data-sec="ptzdev" data-cs-sum="${escHtml(i18n(d.on?"включено":"выключено"))}"><div class="ch">${i18n("Поворотное устройство")}<span class="cs-acts">${acts}</span></div><div class="cb">${body}</div></div>`;
 }
 // Под «Патрулированием и предустановками»: чем патруль отличается от тура — туры стоят рядом, в управлении
 function ptzDrvAfterHtml(n){
