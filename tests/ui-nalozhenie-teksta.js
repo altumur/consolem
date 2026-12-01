@@ -24,6 +24,10 @@ UiCheck(async ({ ok, until, absent }) => {
   const addBtn = () => [...main().querySelectorAll(".ot-sec button")].find((b) => b.textContent.trim() === "Добавить надпись");
   const row = () => cardDiff().find((r) => r.schemaProp === "overlayTexts");
   const planT = () => row()?.toT || "";
+  // Умолчания и пределы — из схемы вида камеры: тест не держит числа профиля
+  const DEF = (p) => nodeProps(find(CAM).n).overlayTexts.items.properties[p]?.default;
+  // Цвет новой надписи: страница с otDef берёт умолчание схемы (vms.camera/1 1.11 — чёрный), index.html до переноса прототипа 120 — белый
+  const COLOR0 = typeof otDef === "function" ? DEF("color") : "#ffffff";
 
   goApp("hw");
   await hwEnsure([CAM, CAM2]);
@@ -31,7 +35,7 @@ UiCheck(async ({ ok, until, absent }) => {
   ok(await until(() => stage()), "вкладка «Видео»: раздел «Наложение текста» с кадром");
   const name0 = "Главный вход";
   ok(list().length === 1 && list()[0].text === name0 && list()[0].size === 64, "из набора: одна надпись «Главный вход», остальные поля — по умолчанию");
-  ok(list()[0].font === "Arial" && list()[0].color === "#ffffff" && list()[0].outline === true && list()[0].bgClear === 40, "поля, которых нет в записи, заполнены умолчаниями схемы");
+  ok(list()[0].font === "Arial" && list()[0].color === COLOR0 && list()[0].outline === true && list()[0].bgClear === 40, "поля, которых нет в записи, заполнены умолчаниями схемы");
   ok(sum() === "1 надпись", "итог раздела — «1 надпись»");
   ok(!main().querySelector(".ot-sec .cv-stub"), "заглушки в разделе нет");
   ok(!cardDiff().length, "без правок плана нет");
@@ -53,7 +57,7 @@ UiCheck(async ({ ok, until, absent }) => {
   ok(sum() === "2 надписи", "итог — «2 надписи»");
   ok(cardDiff().filter((r) => r.schemaProp === "overlayTexts").length === 1 && row().label === "Надписи на кадре" && row().fromT === "1 надпись", "план: одна строка «Надписи на кадре», было — «1 надпись»");
   ok(planT().includes("добавлена «NORTH-St 22»"), "план: «добавлена «NORTH-St 22»»");
-  ok(Array.isArray(row().to) && row().to.length === 2 && !("id" in row().to[1]) && row().to[1].font === "Arial" && row().to[1].size === 56, "значение строки — список надписей в виде свойства схемы, без id");
+  ok(Array.isArray(row().to) && row().to.length === 2 && !("id" in row().to[1]) && row().to[1].font === "Arial" && row().to[1].size === list()[1].size, "значение строки — список надписей в виде свойства схемы, без id");
 
   // Правка текста: Enter/F2 у выбранной надписи, Esc отменяет; двойной щелчок
   ok(ot.sel === nid, "новая надпись выбрана");
@@ -103,7 +107,7 @@ UiCheck(async ({ ok, until, absent }) => {
   ok(await until(() => list()[1].font === "Verdana" && document.activeElement?.id === fs.id && document.activeElement !== fs), "после смены шрифта фокус — на поле «Шрифт»");
   otSet(CAM, nid, "font", "Arial");
   otSet(CAM, nid, "color", "red\"><b>x");
-  ok(list()[1].color === "#ffffff", "цвет не по образцу #rrggbb не принят");
+  ok(list()[1].color === COLOR0, "цвет не по образцу #rrggbb не принят");
   otSet(CAM, nid, "color", "#ffd60a");
   otSet(CAM, nid, "bg", true);
   ok(geo().querySelectorAll("g > rect:not(.ot-a)").length === 1, "фон рисует подложку под текстом");
@@ -148,7 +152,7 @@ UiCheck(async ({ ok, until, absent }) => {
 
   // Предел числа надписей
   const MAX = nodeProps(find(CAM).n).overlayTexts.maxItems;
-  ok(MAX === 8 && otMax(find(CAM).n) === MAX, "предел числа надписей — из схемы вида камеры");
+  ok(MAX >= 2 && otMax(find(CAM).n) === MAX, "предел числа надписей — из схемы вида камеры");
   while (list().length < MAX) { otTool(CAM); down(geo(), 0.05, 0.05 + list().length * 0.1); up(0.05, 0.05); otInlEnd(CAM, ot.inl, "x"); }
   ok(list().length === MAX && addBtn().disabled && /Сначала убрать одну надпись/.test(addBtn().dataset.tip || ""), `${MAX} надписей: «Добавить надпись» неактивна, причина в подсказке`);
 
@@ -188,7 +192,7 @@ UiCheck(async ({ ok, until, absent }) => {
   otSet(CAM, list()[0].id, "color", "#ffd60a");
   otSet(CAM, list()[0].id, "outline", false);
   otSet(CAM, list()[0].id, "text", "Въезд");
-  ok(planT().includes("цвет — белый → жёлтый") && planT().includes("обводка — вкл. → выкл.") && planT().includes("текст — «Главный вход» → «Въезд»"), "план называет изменённые поля со значениями");
+  ok(/цвет — \S+ → жёлтый/.test(planT()) && planT().includes("обводка — вкл. → выкл.") && planT().includes("текст — «Главный вход» → «Въезд»"), "план называет изменённые поля со значениями");
   cardApply();
   ok(await until(() => bq && bq.finished), "план выполнен: не ок " + bq?.fail);
   { const r = unitProps.get(CAM).overlayTexts; ok(r.length === 1 && r[0].text === "Въезд" && r[0].color === "#ffd60a" && r[0].outline === false && !("id" in r[0]), "на сервере — одна надпись с новым видом, без id"); }
@@ -258,7 +262,7 @@ UiCheck(async ({ ok, until, absent }) => {
     ok(/Надписи на кадре: 1/.test(st.label), "подпись шага — «Надписи на кадре: 1»"); }
   closeBulkModal(); bulkApply();
   ok(await until(() => bq && bq.finished), "операция копирования выполнена: не ок " + bq?.fail);
-  ok((unitProps.get(CAM2).overlayTexts || [])[0]?.text === name0 && unitProps.get(CAM2).overlayTexts[0].size === 56, "на сервере у получателя — надписи образца");
+  ok((unitProps.get(CAM2).overlayTexts || [])[0]?.text === name0 && unitProps.get(CAM2).overlayTexts[0].size === otOf(find(CAM).n)[0].size, "на сервере у получателя — надписи образца");
   ok(bulkChanges({ osdCopy: otOf(find(CAM).n).map(otWire) }, [find(CAM2).n]).length === 0, "получателю с теми же надписями шаг не нужен");
   // Английский: строки блока переведены
   const was = uiLang; uiLang = "en";
