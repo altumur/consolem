@@ -1453,6 +1453,12 @@ select:not([multiple]){white-space:nowrap;overflow:hidden}:root select:not([mult
 .rl-row>.rl-cond-sub{order:9;flex:1 1 100%;margin:0 0 2px 36px;font-size:12px}
 .rl-mw .rl-row>.rl-cond-sub{margin-left:0}
 #schdlg{z-index:54}
+.cbox.geo-box{width:min(720px,94vw)}.geo-box .cbody{padding:0}.geo-box .cfoot{display:flex;align-items:center;gap:8px}
+.geo-map{position:relative;height:min(380px,60vh);background:var(--one-surface-muted)}.geo-map .leaflet-container{height:100%;width:100%;font:inherit}
+.geo-off{position:absolute;inset:0;z-index:1000;display:grid;place-items:center;padding:16px;text-align:center;background:var(--one-surface-muted);color:var(--mu)}.geo-off[hidden]{display:none}
+.geo-hint{margin:0;padding:8px 16px}.geo-txt{font-size:12px;font-variant-numeric:tabular-nums}.geo-act{margin-top:10px}
+.geo-handle{width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid #1a73e8;box-sizing:border-box;cursor:grab}
+.cm-sel{margin:0 0 8px}.cm-sel select{max-width:260px}
 .cbox.sch-box{width:min(1000px,96vw);height:min(880px,94vh);max-height:none}
 .sch-box .cbody{flex:1;min-height:0;overflow:auto;background:var(--bg)}
 .sch-box .cfoot{display:flex;align-items:center;gap:8px}
@@ -4017,6 +4023,7 @@ body:has(.ttu) #tst:not(.in-fs){bottom:144px}
 <!-- ONE PSIM: мост по ONE.PSIM.PrototypeKit, подключён после стилей прототипа -->
 <link rel="stylesheet" href="assets/one-psim/bridge.css">
 <script src="assets/i18n-en.js"></script>
+<script src="assets/i18n-en-121.js"></script>
 <!-- API: контракт, эталонный набор, встроенный сервер и клиент (api/README.md) -->
 <script src="api/openapi.js"></script>
 <script src="api/fixture.js"></script>
@@ -4128,6 +4135,13 @@ body:has(.ttu) #tst:not(.in-fs){bottom:144px}
     <div class="chead" id="schdlgT"></div>
     <div class="cbody" id="schdlgB"></div>
     <div class="cfoot" id="schdlgF"></div>
+  </div>
+</div>
+<div class="confirm" id="geodlg" data-on-click='[[".self"],["camGeoCancel"]]'>
+  <div class="cbox bbox geo-box" role="dialog" aria-modal="true" aria-labelledby="geodlgT">
+    <div class="chead" id="geodlgT"></div>
+    <div class="cbody" id="geodlgB"></div>
+    <div class="cfoot" id="geodlgF"></div>
   </div>
 </div>
 <div class="tctx" id="tctx" role="menu" data-on-mousedown='[["rcMenuDown",{"$on":"event"}]]'></div>
@@ -17185,7 +17199,134 @@ function csGeoHtml(n){
     h=card("Геолокация",csDl([["Широта",txt(val("Широта",lat)),csChanged("Широта")],["Долгота",txt(val("Долгота",lon)),csChanged("Долгота")],
       ["Азимут",a===""||a==null?txt(a):`${escHtml(String(a))}°`,csChanged("Азимут")]]));
   }else h=card("Геолокация",`<div class="g">${fldLbl("Широта","Широта",lat,"","number",'min="-90" max="90" step="any"')}${fldLbl("Долгота","Долгота",lon,"","number",'min="-180" max="180" step="any"')}${fldLbl("Азимут","Азимут, °",az,"","number",'min="0" max="360" step="any"')}</div>`);
+  if(canWrite(n,"lat"))h=h.replace(/<\/div><\/div>$/,`<div class="geo-act"><button type="button" class="btn s" ${onEv("click",["camGeoMap",`${n.id}`])}>${i18n("Указать на карте")}</button></div></div></div>`);
   return csHead(csWrap("geo",h),csEditBtns(n,"geo"));
+}
+// ── «Указать на карте»: окно с картой для точки и азимута камеры (прототип 121) ──────────────────────────────────────────
+// Карта — Leaflet 1.9.4 с cdnjs и тайлы OpenStreetMap; скрипт грузится при первом открытии окна, а не при загрузке страницы.
+// Щелчок ставит точку, ручка на конце стрелки задаёт азимут. «Готово» пишет широту, долготу и азимут в черновик карточки так
+// же, как поля «Изменить»: дальше «Добавить в план». Нет сети, скрипт или тайлы не пришли — в окне текст вместо карты, поля
+// карточки работают как раньше
+const GEO_LEAFLET="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet";
+const GEO_FALLBACK={lat:55.75,lon:37.62,zoom:12};
+const GEO_ARROW_PX=64;
+let geoMap=null,geoLib=null;
+function geoLim(k){
+  const p=KINDS.get("camera")?.schema?.properties?.[k],l=GEO_LIM[k];
+  return[p?.minimum??l[0],p?.maximum??l[1]];
+}
+// Подключение Leaflet один раз; ошибка скрипта, сети или время ожидания — отказ
+function geoLoadLib(){
+  if(window.L&&window.L.map)return Promise.resolve(window.L);
+  if(geoLib)return geoLib;
+  geoLib=new Promise((ok,fail)=>{
+    if(navigator.onLine===false){fail(new Error("offline"));return}
+    const css=document.createElement("link");css.rel="stylesheet";css.href=GEO_LEAFLET+".min.css";document.head.append(css);
+    const js=document.createElement("script"),to=setTimeout(()=>fail(new Error("timeout")),8000);
+    js.src=GEO_LEAFLET+".min.js";
+    js.onload=()=>{clearTimeout(to);window.L&&window.L.map?ok(window.L):fail(new Error("no L"))};
+    js.onerror=()=>{clearTimeout(to);fail(new Error("script"))};
+    document.head.append(js);
+  });
+  geoLib.catch(()=>{geoLib=null});
+  return geoLib;
+}
+// Откуда начать: точка камеры, иначе центр и масштаб страницы «Карты» домена, иначе Москва
+function geoStart(n,lat,lon){
+  if(Number.isFinite(lat)&&Number.isFinite(lon)&&!(lat===0&&lon===0))return{lat,lon,zoom:15};
+  const dm=dwArcDomain(n.id),v=id=>{const st=SETTINGS.find(x=>x.id===id);try{return st&&dm?optVal(st,dm):undefined}catch(e){return undefined}};
+  const m=/(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)/.exec(String(v("map.center")??"")),z=Number(v("map.zoom"));
+  if(m&&Number.isFinite(+m[1])&&Number.isFinite(+m[2]))return{lat:+m[1],lon:+m[2],zoom:Number.isFinite(z)?z:GEO_FALLBACK.zoom};
+  return{...GEO_FALLBACK};
+}
+function geoNum(s){const v=String(s??"").trim().replace(",",".");return v===""?NaN:Number(v)}
+function geoAz(a){return((Math.round(a)%360)+360)%360}
+function geoText(g){return g.lat==null?"—":`${g.lat.toFixed(6)}, ${g.lon.toFixed(6)} · ${g.az}°`}
+function geoFootPaint(){
+  const g=geoMap;if(!g)return;
+  const t=document.getElementById("geoTxt"),ok=document.getElementById("geoOk");
+  if(t)t.textContent=geoText(g);
+  if(ok)ok.disabled=g.lat==null;
+}
+function camGeoMap(id){
+  const n=find(id)?.n;if(!n||!canWrite(n,"lat"))return;
+  if(geoMap?.map){try{geoMap.map.remove()}catch(e){}}
+  const lat=geoNum(cardFldVal("Широта",cardFldOrig("Широта",n.lat??""))),lon=geoNum(cardFldVal("Долгота",cardFldOrig("Долгота",n.lon??""))),
+    az=geoNum(cardFldVal("Азимут",cardFldOrig("Азимут",n.azimuth??"")));
+  const st=geoStart(n,lat,lon),has=Number.isFinite(lat)&&Number.isFinite(lon)&&!(lat===0&&lon===0);
+  geoMap={id,start:st,lat:has?lat:null,lon:has?lon:null,az:Number.isFinite(az)?geoAz(az):0,map:null,gone:false};
+  // Своё окно, а не #bmodal: рамка #bmodal гасит клики внутри (.stop на документе), и карта их не получила бы
+  geoDlgOpen(`${i18n("Указать на карте")} — «${escHtml(locName(n))}»`,
+    `<div class="geo-map" id="geoMap" role="application" aria-label="${escHtml(i18n("Карта"))}"><div class="geo-off" id="geoOff" hidden>${i18n("Карта недоступна. Введите координаты в полях.")}</div></div>
+     <p class="sub geo-hint">${i18n("Щелчок — точка. Тяните стрелку — азимут.")}</p>`,
+    `<span class="geo-txt" id="geoTxt"></span><span class="tfoot-gap"></span><button type="button" class="btn" ${onEv("click",["camGeoCancel"])}>${i18n("Отмена")}</button><button type="button" class="btn pri" id="geoOk" ${onEv("click",["camGeoDone"])}>${i18n("Готово")}</button>`);
+  geoFootPaint();
+  const g=geoMap;
+  geoLoadLib().then(L=>{if(geoMap===g&&document.getElementById("geoMap"))geoMapInit(L,g)}).catch(()=>{if(geoMap===g)geoOff()});
+}
+function geoOff(){
+  const o=document.getElementById("geoOff");if(o)o.hidden=false;
+  if(geoMap?.map){try{geoMap.map.remove()}catch(e){}geoMap.map=null}
+}
+function geoMapInit(L,g){
+  const el=document.getElementById("geoMap");
+  try{
+    const map=L.map(el,{center:[g.start.lat,g.start.lon],zoom:g.start.zoom,minZoom:2,maxZoom:19});
+    g.map=map;
+    let loaded=0,failed=0;
+    const tiles=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
+    tiles.on("tileload",()=>{loaded++});
+    tiles.on("tileerror",()=>{failed++;if(!loaded&&failed>=3&&geoMap===g)geoOff()});
+    const dot=L.circleMarker([0,0],{radius:7,color:"#fff",weight:2,fillColor:"#1a73e8",fillOpacity:1,interactive:false}),
+      line=L.polyline([[0,0],[0,0]],{color:"#1a73e8",weight:3,interactive:false}),
+      handle=L.marker([0,0],{draggable:true,keyboard:false,icon:L.divIcon({className:"geo-handle",html:"",iconSize:[16,16],iconAnchor:[8,8]})});
+    const arrowEnd=()=>{const p=map.latLngToLayerPoint([g.lat,g.lon]),r=g.az*Math.PI/180;return map.layerPointToLatLng(L.point(p.x+GEO_ARROW_PX*Math.sin(r),p.y-GEO_ARROW_PX*Math.cos(r)))};
+    const draw=()=>{
+      if(g.lat==null)return;
+      dot.setLatLng([g.lat,g.lon]);const e=arrowEnd();line.setLatLngs([[g.lat,g.lon],e]);handle.setLatLng(e);
+    };
+    const put=(la,lo)=>{
+      const [a0,a1]=geoLim("lat"),[o0,o1]=geoLim("lon");
+      g.lat=Math.min(a1,Math.max(a0,la));g.lon=Math.min(o1,Math.max(o0,((lo+540)%360)-180));
+      if(!map.hasLayer(dot)){dot.addTo(map);line.addTo(map);handle.addTo(map)}
+      draw();geoFootPaint();
+    };
+    map.on("click",e=>put(e.latlng.lat,e.latlng.lng));
+    map.on("zoomend",draw);
+    handle.on("drag",e=>{
+      const p=map.latLngToLayerPoint([g.lat,g.lon]),h=map.latLngToLayerPoint(e.target.getLatLng());
+      if(h.x===p.x&&h.y===p.y)return;
+      g.az=geoAz(Math.atan2(h.x-p.x,p.y-h.y)*180/Math.PI);
+      line.setLatLngs([[g.lat,g.lon],e.target.getLatLng()]);geoFootPaint();
+    });
+    handle.on("dragend",draw);
+    if(g.lat!=null)put(g.lat,g.lon);
+    setTimeout(()=>{if(geoMap===g&&g.map)map.invalidateSize()},50);
+  }catch(e){geoOff()}
+}
+function geoDlgOpen(title,body,foot){
+  document.getElementById("geodlgT").innerHTML=title;
+  document.getElementById("geodlgB").innerHTML=body;
+  document.getElementById("geodlgF").innerHTML=foot;
+  document.getElementById("geodlg").classList.add("open");
+}
+function camGeoClose(){
+  const g=geoMap;geoMap=null;
+  if(g?.map){try{g.map.remove()}catch(e){}g.map=null}
+  document.getElementById("geodlg")?.classList.remove("open");
+  const b=document.getElementById("geodlgB");if(b)b.innerHTML="";
+}
+function camGeoCancel(){if(document.getElementById("geodlg")?.classList.contains("open"))camGeoClose()}
+// Три значения идут в черновик, как после ввода в поле: равное исходному снимает строку правки
+function camGeoDone(){
+  const g=geoMap,n=g&&find(g.id)?.n;
+  if(!g||!n||g.lat==null){camGeoClose();return}
+  setD(true);
+  if(cardDraft&&cardDraft.id===n.id){
+    const put=(l,v)=>{const orig=String(cardFldOrig(l,n[CARD_FLD_PROP[l]]??"")??"");if(String(v)===orig)delete cardDraft.fields[l];else cardDraft.fields[l]={from:orig,to:String(v)}};
+    put("Широта",g.lat.toFixed(6));put("Долгота",g.lon.toFixed(6));put("Азимут",g.az);
+  }
+  camGeoClose();gear();
 }
 function csEditOn(id,k){return csEdit.has(id+":"+k)}
 // Фокус: после «Изменить» — первое поле блока (поле ввода, список, переключатель), после закрытия — кнопка «Изменить»
@@ -17652,7 +17793,103 @@ function camGenLayout(n,p,ips){
   place=csHead(csWrap("place",place),csEditBtns(n,"place"));
   // Частые блоки выше: «Расположение» и «Размещение и тревоги» нужны при каждой установке, параметры драйвера — реже
   // «Периферия» — на своей вкладке, здесь её нет
-  return ident+conn+csWrap("folders",p.folders)+place+csGeoHtml(n)+drvSecsHtml(n,"gen")+csWrap("rules",p.rules);
+  return camMainHtml(n)+ident+conn+csWrap("folders",p.folders)+place+csGeoHtml(n)+drvSecsHtml(n,"gen")+csWrap("rules",p.rules);
+}
+// ── Блок «Основное» вкладки «Подключение» камеры (прототип 121) ────────────────────────────────────────────────────────
+// Шесть настроек, которые в Axxon One стоят в упрощённом редакторе камеры, в одном месте: камера включена, отправлять настройки
+// устройству, микрофон и тип его входа, динамик, встроенный архив. Новых путей записи нет: каждая настройка пишет в черновик
+// карточки тем путём, каким её пишет прежний блок (toggleNodeEnabled, drvSendToggle, periphEnable, параметр драйвера edgeStorage,
+// n.xprops у микрофона). «Изменить» и «Добавить в план» у блока ставит общий проход вкладки (csBlkLock)
+function camMainDev(n,code){return(n.devices||[]).find(d=>handOf(d,code))||null}
+// Микрофон и динамик камеры приходят в дерево, когда его раскрывают; карточка, открытая по ссылке, ждёт их здесь один раз.
+// Новые объекты входят и в снимок «до» карточки: без этого правка микрофона не попала бы в план
+const camKidsAsked=new Set();
+function camKidsLoad(n){
+  if(camKidsAsked.has(n.id)||!handCam(n))return;
+  camKidsAsked.add(n.id);
+  unitsAll({parentId:n.id}).then(rows=>{
+    const ids=rows.filter(r=>r.kind==="mic"||r.kind==="spk").map(r=>r.uid);
+    return hwEnsure(ids).then(()=>{
+      const m=find(n.id)?.n,sn=cardBase&&cardBase.id===n.id?cardBase.snap:null;
+      if(sn){const have=new Set((sn.devices||[]).map(d=>d.id));(m?.devices||[]).forEach(d=>{if(ids.includes(d.id)&&!have.has(d.id))(sn.devices||(sn.devices=[])).push(cardClone(d))})}
+      if(app==="hw"&&sel===n.id&&tab==="gen"&&ids.length)gear();
+    });
+  }).catch(()=>camKidsAsked.delete(n.id));
+}
+// Свойства микрофонов камеры читаются один раз: без них «Тип входа» показал бы умолчание вместо значения сервера
+const camMicAsked=new Set();
+function camMicLoad(m){
+  if(unitProps.has(m.id)||camMicAsked.has(m.id))return;
+  camMicAsked.add(m.id);
+  unitsByIds([m.id]).then(us=>{us.forEach(u=>{unitRec(u);hwVer.set(u.uid,u.version)});if(app==="hw"&&tab==="gen"&&find(sel)?.n.devices?.includes(m))gear()}).catch(()=>camMicAsked.delete(m.id));
+}
+function micTypeProp(){return KINDS.get("mic")?.schema?.properties?.inputType||null}
+function micTypeSrv(m,p){const v=unitProps.get(m.id)?.inputType;return v===undefined||v===null?p?.default:v}
+function micTypeVal(m,p){const x=m.xprops;return x&&Object.prototype.hasOwnProperty.call(x,"inputType")?x.inputType:micTypeSrv(m,p)}
+function micTypeFieldHtml(m){
+  const p=micTypeProp();if(!p||sfReadOnly(p)||m.derived)return"";
+  camMicLoad(m);
+  const v=micTypeVal(m,p);
+  return`<div class="cm-sel" data-mic-type><label>${escHtml(propLabel(p,"inputType"))}</label><select ${onEv("change",["camMicType",`${m.id}`,onEv.value])}>${(p.enum||[]).map(x=>`<option value="${escHtml(x)}" ${x===v?"selected":""}>${escHtml(sfEnumText(p,x))}</option>`).join("")}</select></div>`;
+}
+// Значение, равное серверному, уходит из черновика: строки плана нет
+function camMicType(id,v){
+  const m=find(id)?.n,p=micTypeProp();if(!m||!p)return;
+  const x=m.xprops||(m.xprops={});
+  if(JSON.stringify(v)===JSON.stringify(micTypeSrv(m,p)))delete x.inputType;else x.inputType=v;
+  setD(true);gear();
+}
+function camMainRow(label,on,act,tip){
+  return`<div class="ln ln-sw"><div>${i18n(label)}</div><div class="sw ${on?"on":""}" role="switch" tabindex="0" aria-checked="${on}" aria-label="${escHtml(i18n(label))}"${tip?` data-tip="${escHtml(tip)}"`:""} ${act}></div></div>`;
+}
+function camMainHtml(n){
+  const rows=[];
+  camKidsLoad(n);
+  if(canToggleEnabled(n)&&canWrite(n,"enabled")&&!nodeFieldOff(n,"enabled"))
+    rows.push(camMainRow("Камера включена",n.enabled!==false,onEv("click",["camMainEnable",`${n.id}`])));
+  // У камеры RTSP и у камеры регистратора своего переключателя нет (csModeLine): консоль не меняет настройки такой камеры,
+  // а у камеры регистратора признак ставит регистратор
+  if(drvOn(n)&&handCam(n)&&!camRtsp(n)&&!ipsrvOwnerNode(n)){
+    const on=drvSend(n);
+    rows.push(camMainRow("Отправлять настройки устройству",on,`${onEv("click",["drvSendToggle",`${n.id}`])} ${onEv("keydown",["drvSendKey",`${n.id}`,onEv.event])}`,
+      i18n("Включено: консоль передаёт в камеру параметры потоков и изображения. Выключено: консоль показывает настройки так, как их сообщила камера, и не меняет их.")));
+  }
+  const mic=camMainDev(n,"mic"),spk=camMainDev(n,"spk");
+  if(mic&&canWrite(mic,"enabled"))rows.push(camMainRow("Микрофон",mic.enabled!==false,onEv("click",["camMainPeriph",`${mic.id}`]))+micTypeFieldHtml(mic));
+  if(spk&&canWrite(spk,"enabled"))rows.push(camMainRow("Динамик",spk.enabled!==false,onEv("click",["camMainPeriph",`${spk.id}`])));
+  const ep=drvOn(n)?drvEveryProps(n).get("edgeStorage"):null;
+  if(ep&&ep.type==="boolean")rows.push(camMainRow("Встроенный архив",!!drvVal(n,"edgeStorage",ep),onEv("click",["camMainEdge",`${n.id}`])));
+  if(!rows.length)return"";
+  return csWrap("main",card("Основное",rows.join("")));
+}
+// Переключатели пишут тем же путём, что прежние, и перерисовывают вкладку: второй переключатель того же свойства (блок
+// «Идентификация объекта», вкладка «Периферия») не отстаёт
+function camMainEnable(id){
+  const f=find(id),n=f?.n;
+  if(!n||!canToggleEnabled(n)||!canWrite(n,"enabled"))return;
+  n.enabled=n.enabled===false;
+  setD(true);ioChannelCascade(f,n.enabled!==false);applyFiltersFromState();gear();
+}
+function camMainPeriph(id){periphEnable(id);gear()}
+// Параметр драйвера edgeStorage — главный переключатель группы «Встроенное хранилище»: правка в n.xprops, как у drvChanged
+function camMainEdge(id){
+  const n=find(id)?.n,p=n&&drvEveryProps(n).get("edgeStorage");if(!n||!p)return;
+  const x=n.xprops||(n.xprops={}),v=!drvVal(n,"edgeStorage",p);
+  x.edgeStorage=v;drvChanged(id,"edgeStorage");gear();
+}
+// Строка «Время камеры» в группе параметров ONVIF: время камеры задаёт домен («Время», «Также на IP-устройствах»), а не камера
+function camTimeHtml(n){
+  const dm=dwArcDomain(n.id),st=SETTINGS.find(x=>x.id==="ntp.devices");
+  let on;try{on=st&&dm?optVal(st,dm):undefined}catch(e){}
+  if(on===undefined)on=st?.def;
+  return csDl([["Время камеры",`${i18n(on?"Синхронизирует домен · на IP-устройствах: вкл":"Синхронизирует домен · на IP-устройствах: выкл")} <button type="button" class="btn s" ${onEv("click",["camTimeOpen",`${n.id}`])}>${i18n("Открыть")}</button>`]]);
+}
+function camTimeOpen(id){
+  const d=dwArcDomain(id);
+  navMark();goApp("sys");sys="ntp";tab="gen";
+  if(d)domainFilter=d.id;
+  renderDomainMenu();paint();
+  accFlash(()=>[...document.querySelectorAll('#main .op-row[data-set="ntp.devices"], #main .hd h1, #main h1, [data-go="opt:ntp"]')].filter((e,i,a)=>a.indexOf(e)===i));
 }
 // ── Параметры драйвера камеры и регистратора: схема объекта с сервера ─────────────────────────────────────────────────────
 // Набор параметров зависит от драйвера (RTSP, ONVIF, нативная интеграция) и приходит схемой объекта: у вида со
@@ -18148,7 +18385,7 @@ function drvSecsHtml(n,tabId){
   let out="";
   groups.forEach((fs,g)=>{
     if(g===DRV_IDENT||(g===DRV_EDGE&&drvEdgeMerged(n)))return;
-    out+=drvGroupCardHtml(n,g,fs,fs.some(([f])=>f==="panomorphFitToFrame")?fcSecHtml(n):"");
+    out+=drvGroupCardHtml(n,g,fs,fs.some(([f])=>f==="panomorphFitToFrame")?fcSecHtml(n):fs.some(([f])=>f==="natRemap")?camTimeHtml(n):"");
   });
   if(!groups.size&&tabId!=="gen"&&tabId!=="acc"&&tabId!=="view"&&rtsp)
     out+=`<div class="nt">${i18n("У камеры RTSP здесь нет настроек: их задают на самой камере.")}</div>`;
@@ -27884,7 +28121,7 @@ function formBase(n){
   if(handOf(n,"kbd"))return kbHtml(n);
   if(handOf(n,"spk"))
     return card("Динамик",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${devFld(n,"Имя","name",n.name)}${devFld(n,"Номер","channel",n.ch??"—")}</div>${devParamsHtml(n)}`);
-  return card("Устройство",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${devFld(n,"Имя","name",n.name)}${fldRo("Тип",i18n(LB[n.type]||n.type))}${devFld(n,"Номер","channel",n.ch??"—")}</div>${devParamsHtml(n)}`)}
+  return card("Устройство",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${devFld(n,"Имя","name",n.name)}${fldRo("Тип",i18n(LB[n.type]||n.type))}${devFld(n,"Номер","channel",n.ch??"—")}${handOf(n,"mic")?micTypeFieldHtml(n):""}</div>${devParamsHtml(n)}`)}
 
 // ── Версии сервера и состояние лицензии (ЗАГЛУШКА: в контракте 0.12.0 этих полей нет, запрос api/requests/2026-11-13-153000Z-mockup-server-versions-request.md) ──
 // Вид server отдаёт только ip, port, role, сеть, метки и webServer. Версии, имя компьютера и состояние
@@ -36516,6 +36753,8 @@ ESC_LAYERS.splice(2,0,
   {is:()=>accDrawerOpen("accGm"),off:()=>accDrawerClose("accGm")},
   {is:()=>accDrawerOpen("accCg"),off(){}},
   {is:()=>accDrawerOpen("accCt"),off(){}});
+// Окно «Указать на карте» (прототип 121) — верхний слой: ставится после вставок по номеру места выше
+ESC_LAYERS.unshift({is:()=>!!document.getElementById("geodlg")?.classList.contains("open"),off:()=>camGeoCancel()});
 // Настройки описаны списком, а не разметкой: то же описание рисует страницу
 // и даёт поиску цели, поэтому найденная настройка не может разойтись с той,
 // что на экране.
