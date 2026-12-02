@@ -16291,18 +16291,24 @@ function lanSysDevices(n){
   const out=[];
   if(lanIsPlace(n)){
     // Таблица домена — устройства самого домена; у папки — все, чужие помечены
-    devicePool.forEach(d=>{if(!handOf(d,"det")&&!isSvc(d)&&(!lanIsDomain(n)||deviceDomain(d.id)===n.id))out.push(d)});
-    // Домен: источники событий под IP-серверами — тоже устройства, пул их не держит
-    if(lanIsDomain(n)){const seen=new Set(out.map(d=>d.id));walk(d=>{if(handOf(d,"eventsrc")&&!seen.has(d.id)&&deviceDomain(d.id)===n.id){seen.add(d.id);out.push(d)}},devicePool,null)}
+    if(!lanIsDomain(n)){devicePool.forEach(d=>{if(!handOf(d,"det")&&!isSvc(d))out.push(d)});return out}
+    // Домен: вся конфигурация домена — камеры и оборудование на любой глубине (под IP-сервером тоже), не только пул
+    const seen=new Set();
+    walk(d=>{if((handCam(d)||lanHwDev(d))&&!seen.has(d.id)&&deviceDomain(d.id)===n.id){seen.add(d.id);out.push(d)}},devicePool,null);
+    devicePool.forEach(d=>{if(!seen.has(d.id)&&!handOf(d,"det")&&!isSvc(d)&&deviceDomain(d.id)===n.id){seen.add(d.id);out.push(d)}});
+    servers.filter(x=>SERVER_DOMAIN[x.id]===n.id).forEach(x=>lanSrvKbds(x).forEach(d=>out.push(d)));
     return out;
   }
   // Сервер: камеры по записи, остальное оборудование — по серверу, на котором оно стоит
   walk(d=>{if(lanVideoDev(d)?lanInScope(n,d):lanHwDev(d)&&lanHwServer(d)?.id===n.id)out.push(d)},devicePool,null);
+  lanSrvKbds(n).forEach(d=>out.push(d));
   return out;
 }
 // Оборудование сервера, кроме камер: IP-серверы, источники событий, СКУД, пульты. Службы и хранилища сюда не входят
 const LAN_HW=["ipsrv","eventsrc","acfa","input.keyboard"];
-function lanHwDev(d){return LAN_HW.some(k=>handOf(d,k))}
+function lanHwDev(d){return LAN_HW.some(k=>handOf(d,k))||handOf(d,"kbd")}
+// Пульты стоят в devices сервера, а не в пуле устройств
+function lanSrvKbds(sv){return(sv.devices||[]).filter(d=>handOf(d,"kbd"))}
 function lanHwServer(d){return srv(d.id)||(d.srvId?serverById(d.srvId):null)}
 function lanBindOf(n,d){
   const own=lanDomainOf(n),dd=deviceDomain(d.id);
@@ -17032,7 +17038,7 @@ function lanCardBuild(n){
   </div>`;
   // Заголовка у карточки нет: закладка уже названа, а «запись в этот архив»
   // написано на кнопках в строке под ней.
-  return`<div class="card" id="lanCard"><div class="cb">${lanNoCamHtml(n)}${head}${table}</div></div>`;
+  return`<div class="card" id="lanCard"><div class="cb">${lanNoCamHtml(n)}${head}${table}${lanDomNoteHtml(n)}</div></div>`;
 }
 // ── Вкладка «Устройства» сервера и домена (F58, F61): все устройства одной таблицей, отбор — как в «Применить к…» ──
 // Блок отбора — scopeBlockHtml, общий с окном «Применить к…»: «Показать все N или уточните», строки типов, серверов, производителей, моделей
@@ -17051,9 +17057,9 @@ function lanDims(n){
 // Значения строки для отбора. У камер запись считается по применённому состоянию, у остального оборудования записи нет
 function lanFacetVals(n,r){
   const nd=r.node;
-  r.tlab=r.kind==="net"?i18n("Нет в системе"):i18n(handOf(nd,"ipsrv")&&nd.subtype==="nvr"?"Регистратор":LB[r.type]||r.type);
+  r.tlab=i18n(handOf(nd,"ipsrv")&&nd.subtype==="nvr"?"Регистратор":LB[r.type]||r.type);
   r.srvName=nd?(handOf(nd,"server")?locName(nd):serverNameOf(nd)):"";
-  r.stateWord=nd?periphStateWord(nd):"";
+  r.stateWord=nd?periphStateWord(nd):"нет в системе";
   r.recLab=!lanIsPlace(n)&&nd&&handCam(nd)?LAN_REC_LAB[r.fbind||r.bind]||"":"";
   r.bindLab=lanIsPlace(n)?LAN_BIND_LAB[r.fbind||r.bind]||"":"";
 }
@@ -17068,20 +17074,50 @@ function lanFacetOn(){return Object.values(lan.vf).some(Boolean)}
 function lanReset(){lan.q="";lan.chip="all";lan.vf={};resetPage("lan:"+lan.owner);gear()}
 // Оборудование сервера и домена читаем один раз: IP-серверы, источники событий, СКУД, пульты — страницами по курсору
 const lanDevRead=new Map();   // id сервера или домена → "busy" | "done"
+// Строка дерева короткая: свойства (производитель, модель) берём из прочитанного объекта
+function lanPrime(us){us.forEach(u=>{if(u.properties&&!unitProps.has(u.uid))unitProps.set(u.uid,u.properties)})}
 function lanDevEnsure(n){
+  if(lanIsDomain(n))return lanDomPage(n,false);
   if(lanDevRead.has(n.id))return;
   lanDevRead.set(n.id,"busy");
-  const q=lanIsDomain(n)?{domainId:n.id}:{serverId:n.id};
-  Promise.all(LAN_HW.map(kind=>unitsAll({...q,kind})))
+  Promise.all(LAN_HW.map(kind=>unitsAll({serverId:n.id,kind})))
     .then(async rs=>{
-      // Строка дерева короткая: свойства (производитель, модель) берём из прочитанного объекта
-      const prime=us=>us.forEach(u=>{if(u.properties&&!unitProps.has(u.uid))unitProps.set(u.uid,u.properties)});
-      prime(rs.flat());hwAddUnits(rs.flat());
+      lanPrime(rs.flat());hwAddUnits(rs.flat());
       // Источники под IP-серверами сервера: у них свой сервер — через родителя
-      if(!lanIsDomain(n)){const ips=lanIpsrvs(n).map(d=>d.id);{const us=(await Promise.all(ips.map(id=>unitsAll({parentId:id,kind:"eventsrc"})))).flat();prime(us);hwAddUnits(us)}}
+      const ips=lanIpsrvs(n).map(d=>d.id),us=(await Promise.all(ips.map(id=>unitsAll({parentId:id,kind:"eventsrc"})))).flat();
+      lanPrime(us);hwAddUnits(us);
     })
     .catch(()=>{})
     .finally(()=>{lanDevRead.set(n.id,"done");if(app==="hw"&&sel===n.id&&lanTabOpen(n))gear()});
+}
+// Домен: в большом домене сотни тысяч камер — читаем страницами по курсору, по странице каждого вида за раз; «Прочитать ещё» берёт следующие
+const lanDomRead=new Map();   // id домена → {busy, kinds: {вид: {cursor, done}}}
+function lanDomState(n){let st=lanDomRead.get(n.id);if(!st){st={busy:false,kinds:{}};lanDomRead.set(n.id,st)}return st}
+function lanDomDone(n){const st=lanDomState(n);return["camera",...LAN_HW].filter(k=>KINDS.has(k)).every(k=>st.kinds[k]?.done)}
+function lanDomPage(n,more){
+  const st=lanDomState(n);
+  if(st.busy||(!more&&Object.keys(st.kinds).length))return;
+  st.busy=true;
+  const kinds=[...LAN_HW,"camera"].filter(k=>KINDS.has(k)&&!st.kinds[k]?.done);
+  (async()=>{
+    // Родители раньше детей: оборудование, затем камеры
+    for(const kind of kinds){
+      const s=st.kinds[kind]||(st.kinds[kind]={cursor:null,done:false});
+      const r=await API.get("/units",{limit:LIM.selectMax,domainId:n.id,kind,cursor:s.cursor});
+      await hwEnsure(r.items.map(x=>x.parentId).filter(Boolean));
+      lanPrime(r.items);hwAddUnits(r.items);
+      s.cursor=r.nextCursor||null;s.done=!s.cursor;
+    }
+  })().catch(()=>{}).finally(()=>{st.busy=false;if(app==="hw"&&sel===n.id&&lanTabOpen(n))gear()});
+}
+function lanDomMore(){const n=find(lan.owner)?.n;if(n)lanDomPage(n,true)}
+// Под таблицей домена: сколько прочитано и как дочитать
+function lanDomNoteHtml(n){
+  if(!lanIsDomain(n))return"";
+  const st=lanDomState(n);
+  if(st.busy)return`<p class="sub lan-dom-note">${i18n("Консоль читает устройства домена…")}</p>`;
+  if(lanDomDone(n)||!Object.keys(st.kinds).length)return"";
+  return`<p class="sub lan-dom-note">${i18n("В домене больше устройств, чем прочитано. Счётчики и отбор считают прочитанные.")} <button type="button" class="lk" ${onEv("click",["lanDomMore"])}>${i18n("Прочитать ещё")}</button></p>`;
 }
 function lanIpsrvs(n){return allNodes().filter(x=>handOf(x,"ipsrv")&&srv(x.id)?.id===n.id)}
 // На сервере без камер — ссылка в окно поиска с этим сервером и категорией IP-устройств
