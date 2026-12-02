@@ -4913,9 +4913,11 @@ function canWrite(n,field){
 }
 function isUnitNode(n){return!!n&&CAPS.units.has(n.type)&&(!CAPS.found.has(n.type)||typeIn(find(n.id)?.p,ACS_TYPES))}
 // Находки сервера и выведенный ipsrv не удаляются; единицу СКУД заводит и снимает оператор
-// Без операции deleteUnit «Удалить» нет нигде (запрос 195811Z, п. 1)
+// Удаление объекта из дерева, карточки и выборки идёт отложенно, одним запросом POST /objects/delete (unitsDelete):
+// без операции deleteObjects «Удалить» нет (запрос 195811Z, п. 1). Хранилище, том, папка и домен удаляются
+// DELETE /units/{uid} — их проверяет canDeleteKind по deleteUnit
 function canDeleteNode(n){
-  if(!can("deleteUnit"))return false;
+  if(!can("deleteObjects"))return false;
   if(isSchemaNode(n))return!n.derived&&kindCan(nodeKind(n),"delete");
   return!!n&&!n.derived&&(!CAPS.found.has(n.type)||isUnitNode(n));
 }
@@ -14562,7 +14564,7 @@ function openTreeCtx(n,xy){
       tctxItem(`${i18n("В избранное")} (${k})`,`favSelected()`,tctxStarIcon()),
       tctxItem(i18n("Экспорт выборки в CSV"),`closeTreeCtx();bulkExportCsv()`),
       tctxItem(i18n("Снять выделение"),`closeTreeCtx();clearTreeSel()`)]);
-    if(can("deleteUnit"))groups.push([tctxDanger(`${i18n("Удалить")}… (${k})`,`deleteSelected()`)]);
+    if(can("deleteObjects"))groups.push([tctxDanger(`${i18n("Удалить")}… (${k})`,`deleteSelected()`)]);
   }else{
     // Правый клик не переходит к объекту: карточка на экране остаётся. Действия, которым нужен
     // объект на экране, сначала открывают его — act().

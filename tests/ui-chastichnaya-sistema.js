@@ -1,5 +1,5 @@
 /* Сценарий интерфейса: система, которая объявила не всё (запросы команды ngp, пакет 2 правок консоли).
-   А — без patchUnit, createUnits, deleteUnit поля только для чтения, мастера и «Удалить» нет (195811Z);
+   А — без patchUnit, createUnits, deleteObjects и deleteUnit поля только для чтения, мастера и «Удалить» нет (195811Z);
    Б — без startDiscovery вкладка «Камеры» сервера не ищет в сети (072855Z);
    В — быстрый сервер: operation.finished раньше ответа на запрос, opFollow не теряет итог (100935Z, п. 1);
    Г — «Отменить» называет шаг, который не вернулся, и причину (100935Z, п. 2); Д — раздел «Журнал» без журнала (п. 3);
@@ -21,7 +21,7 @@ UiCheck(async ({ ok, until, sleep, confirmWith, absent }) => {
   const cam = find(cams[0].id).n;
 
   // ── А. Без записи: поля только для чтения, без мастера и без «Удалить» ──
-  ok(canWrite(cam, "short") && canDeleteNode(cam), "с patchUnit и deleteUnit: короткое имя правится, камеру можно удалить");
+  ok(canWrite(cam, "short") && canDeleteNode(cam), "с patchUnit и deleteObjects: короткое имя правится, камеру можно удалить");
   await withoutOps(["patchUnit"], async () => {
     ok(!canWrite(cam, "short") && !canWrite(cam, "name"), "без patchUnit поле не правится (canWrite)");
     ok(renameWhy(cam, "name") !== "" && renameWhy(cam, "short") !== "", "без patchUnit переименовать нельзя: " + renameWhy(cam, "name"));
@@ -38,9 +38,15 @@ UiCheck(async ({ ok, until, sleep, confirmWith, absent }) => {
     const f = flatFolders()[0], fn = f && (find(f.id)?.n || folderById(f.id));
     if (fn) ok(!menuBtns(fn).some((x) => /Создать подпапку/.test(x.t)), "без createUnits в меню папки нет «Создать подпапку»");
   });
+  // Камера удаляется отложенно через POST /objects/delete (deleteObjects), том — DELETE /units/{uid} (deleteUnit)
+  await withoutOps(["deleteObjects"], async () => {
+    ok(!canDeleteNode(cam), "без deleteObjects камеру удалить нельзя (canDeleteNode)");
+    ok(!menuBtns(cam).some((x) => /^Удалить/.test(x.t)), "без deleteObjects в меню камеры нет «Удалить»");
+    ok(canDeleteKind("volume"), "без deleteObjects том удалить можно: его удаляет DELETE /units/{uid}");
+  });
   await withoutOps(["deleteUnit"], async () => {
-    ok(!canDeleteNode(cam) && !canDeleteKind("volume"), "без deleteUnit удалить нельзя (canDeleteNode, canDeleteKind)");
-    ok(!menuBtns(cam).some((x) => /^Удалить/.test(x.t)), "без deleteUnit в меню камеры нет «Удалить»");
+    ok(!canDeleteKind("volume"), "без deleteUnit том удалить нельзя (canDeleteKind)");
+    ok(canDeleteNode(cam), "без deleteUnit камеру удалить можно: её удаляет POST /objects/delete");
   });
 
   // ── Б. Без startDiscovery: «Камеры» сервера без поиска в сети и без «Обновить» ──
