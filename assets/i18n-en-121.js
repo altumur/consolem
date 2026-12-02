@@ -1,6 +1,5 @@
 // Английский прототипа 121 (docs/TEXTS.md, «Как менять текст безопасно»): подключён после assets/i18n-en.js
 Object.assign(window.I18N_EN,{
-"Камера включена":"Camera is on",
 "Встроенный архив":"Built-in archive",
 "Тип входа":"Input type",
 "Линейный вход":"Line input",
@@ -17,5 +16,9 @@ Object.assign(window.I18N_EN,{
 "Указать на карте":"Set on the map",
 "Карта":"Map",
 "Щелчок — точка. Тяните стрелку — азимут.":"Click to set the point. Drag the arrow to set the azimuth.",
-"Карта недоступна. Введите координаты в полях.":"The map is not available. Enter the coordinates in the fields."
+"Карта недоступна. Введите координаты в полях.":"The map is not available. Enter the coordinates in the fields.",
+"Адрес, город или страна":"Address, city or country",
+"Ничего не найдено.":"Nothing found.",
+"Поиск недоступен. Найдите место на карте.":"Search is not available. Find the place on the map.",
+"Поиск: Nominatim / OpenStreetMap":"Search: Nominatim / OpenStreetMap"
 });

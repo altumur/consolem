@@ -1454,10 +1454,17 @@ select:not([multiple]){white-space:nowrap;overflow:hidden}:root select:not([mult
 .rl-mw .rl-row>.rl-cond-sub{margin-left:0}
 #schdlg{z-index:54}
 .cbox.geo-box{width:min(720px,94vw)}.geo-box .cbody{padding:0}.geo-box .cfoot{display:flex;align-items:center;gap:8px}
-.geo-map{position:relative;height:min(380px,60vh);background:var(--one-surface-muted)}.geo-map .leaflet-container{height:100%;width:100%;font:inherit}
+.geo-map{position:relative;height:clamp(200px,calc(100vh - 380px),380px);background:var(--one-surface-muted)}.geo-map .leaflet-container{height:100%;width:100%;font:inherit}
 .geo-off{position:absolute;inset:0;z-index:1000;display:grid;place-items:center;padding:16px;text-align:center;background:var(--one-surface-muted);color:var(--mu)}.geo-off[hidden]{display:none}
+.geo-qw{position:relative;padding:12px 16px 8px}.geo-q{display:flex;gap:8px}.geo-q input{flex:1;min-width:0}
+.geo-res{position:absolute;left:16px;right:16px;top:calc(100% - 4px);z-index:1100;background:var(--p);border:1px solid var(--ln);border-radius:var(--one-radius-container);box-shadow:var(--one-shadow);max-height:240px;overflow:auto}
+.geo-ri{display:block;width:100%;text-align:left;padding:8px 12px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;white-space:normal}.geo-ri:hover,.geo-ri:focus-visible{background:var(--one-surface-muted)}
+.geo-msg{padding:8px 12px}.geo-at{padding:4px 12px 8px;font-size:11px}
 .geo-hint{margin:0;padding:8px 16px}.geo-txt{font-size:12px;font-variant-numeric:tabular-nums}.geo-act{margin-top:10px}
 .geo-handle{width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid #1a73e8;box-sizing:border-box;cursor:grab}
+.cm-row{display:flex;flex-wrap:wrap;align-items:center;column-gap:32px}.cm-row .ln{justify-content:flex-start;gap:12px;white-space:nowrap}
+.cm-mic{display:flex;align-items:center;column-gap:16px}.cm-mic .cm-sel{display:flex;align-items:center;gap:8px;margin:0}.cm-mic .cm-sel label{margin:0;white-space:nowrap}
+.cm-hr{border:0;border-top:1px solid var(--ln);margin:8px 0 12px}
 .cm-sel{margin:0 0 8px}.cm-sel select{max-width:260px}
 .cbox.sch-box{width:min(1000px,96vw);height:min(880px,94vh);max-height:none}
 .sch-box .cbody{flex:1;min-height:0;overflow:auto;background:var(--bg)}
@@ -17257,7 +17264,8 @@ function camGeoMap(id){
   geoMap={id,start:st,lat:has?lat:null,lon:has?lon:null,az:Number.isFinite(az)?geoAz(az):0,map:null,gone:false};
   // Своё окно, а не #bmodal: рамка #bmodal гасит клики внутри (.stop на документе), и карта их не получила бы
   geoDlgOpen(`${i18n("Указать на карте")} — «${escHtml(locName(n))}»`,
-    `<div class="geo-map" id="geoMap" role="application" aria-label="${escHtml(i18n("Карта"))}"><div class="geo-off" id="geoOff" hidden>${i18n("Карта недоступна. Введите координаты в полях.")}</div></div>
+    `<div class="geo-qw"><div class="geo-q"><input type="search" id="geoQ" autocomplete="off" placeholder="${escHtml(i18n("Адрес, город или страна"))}" aria-label="${escHtml(i18n("Адрес, город или страна"))}" ${onEv("keydown",["geoQKey",onEv.event])}><button type="button" class="btn" ${onEv("click",["geoSearch"])}>${i18n("Найти")}</button></div><div class="geo-res" id="geoRes" hidden></div></div>
+     <div class="geo-map" id="geoMap" role="application" aria-label="${escHtml(i18n("Карта"))}"><div class="geo-off" id="geoOff" hidden>${i18n("Карта недоступна. Введите координаты в полях.")}</div></div>
      <p class="sub geo-hint">${i18n("Щелчок — точка. Тяните стрелку — азимут.")}</p>`,
     `<span class="geo-txt" id="geoTxt"></span><span class="tfoot-gap"></span><button type="button" class="btn" ${onEv("click",["camGeoCancel"])}>${i18n("Отмена")}</button><button type="button" class="btn pri" id="geoOk" ${onEv("click",["camGeoDone"])}>${i18n("Готово")}</button>`);
   geoFootPaint();
@@ -17291,6 +17299,7 @@ function geoMapInit(L,g){
       if(!map.hasLayer(dot)){dot.addTo(map);line.addTo(map);handle.addTo(map)}
       draw();geoFootPaint();
     };
+    g.put=put;
     map.on("click",e=>put(e.latlng.lat,e.latlng.lng));
     map.on("zoomend",draw);
     handle.on("drag",e=>{
@@ -17309,6 +17318,48 @@ function geoDlgOpen(title,body,foot){
   document.getElementById("geodlgB").innerHTML=body;
   document.getElementById("geodlgF").innerHTML=foot;
   document.getElementById("geodlg").classList.add("open");
+}
+// Поиск места: Nominatim (OpenStreetMap), только по Enter или кнопке «Найти» — не при наборе, как требует политика сервиса.
+// Строка вида «55.75, 37.62» — координаты: точка ставится без запроса
+function geoResShow(html){const r=document.getElementById("geoRes");if(!r)return;r.innerHTML=html;r.hidden=!html}
+function geoResOpen(){const r=document.getElementById("geoRes");return!!r&&!r.hidden}
+function geoQKey(ev){
+  if(ev.key==="Enter"){ev.preventDefault();geoSearch()}
+  else if(ev.key==="Escape"&&geoResOpen()){ev.preventDefault();ev.stopPropagation();geoResShow("")}
+}
+// Куда переместить карту и где поставить точку; азимут остаётся
+function geoGo(lat,lon,bbox){
+  const g=geoMap;if(!g)return;
+  const [a0,a1]=geoLim("lat"),[o0,o1]=geoLim("lon");
+  if(!(lat>=a0&&lat<=a1&&lon>=o0&&lon<=o1))return;
+  if(g.map){
+    if(bbox)g.map.fitBounds([[bbox[0],bbox[2]],[bbox[1],bbox[3]]],{maxZoom:17});else g.map.setView([lat,lon],17);
+    g.put(lat,lon);
+  }else{g.lat=lat;g.lon=lon;geoFootPaint()}
+}
+async function geoSearch(){
+  const g=geoMap,q=(document.getElementById("geoQ")?.value||"").trim();if(!g||!q)return;
+  const m=/^(-?\d+(?:[.,]\d+)?)\s*[,; ]\s*(-?\d+(?:[.,]\d+)?)$/.exec(q);
+  if(m){geoResShow("");geoGo(geoNum(m[1]),geoNum(m[2]));return}
+  const at=`<div class="sub geo-at">${i18n("Поиск: Nominatim / OpenStreetMap")}</div>`;
+  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),8000);
+  let rows;
+  try{
+    const r=await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=${uiLang==="en"?"en":"ru"}&q=${encodeURIComponent(q)}`,{signal:ctl.signal});
+    if(!r.ok)throw new Error(String(r.status));
+    rows=await r.json();
+  }catch(e){clearTimeout(to);if(geoMap===g)geoResShow(`<div class="geo-msg">${i18n("Поиск недоступен. Найдите место на карте.")}</div>`);return}
+  clearTimeout(to);
+  if(geoMap!==g)return;
+  rows=(Array.isArray(rows)?rows:[]).filter(x=>Number.isFinite(+x.lat)&&Number.isFinite(+x.lon)).slice(0,5);
+  if(!rows.length){geoResShow(`<div class="geo-msg">${i18n("Ничего не найдено.")}</div>${at}`);return}
+  g.found=rows;
+  geoResShow(rows.map((x,i)=>`<button type="button" class="geo-ri" ${onEv("click",["geoPick",i])}>${escHtml(x.display_name||"")}</button>`).join("")+at);
+}
+function geoPick(i){
+  const x=geoMap?.found?.[i];if(!x)return;
+  const bb=Array.isArray(x.boundingbox)&&x.boundingbox.length===4?x.boundingbox.map(Number):null;
+  geoResShow("");geoGo(+x.lat,+x.lon,bb&&bb.every(Number.isFinite)?bb:null);
 }
 function camGeoClose(){
   const g=geoMap;geoMap=null;
@@ -17769,8 +17820,8 @@ function camGenLayout(n,p,ips){
   if(!csEditOn(n.id,"ident")){
     const rows=[["Имя",txt(val("Имя",n.name)),csChanged("Имя")],["Короткое имя",txt(val("Короткое имя",n.short??"")),csChanged("Короткое имя")],["ID",txt(deviceIdentifierValue(n)||"—")]];
     rows.push(...csIdentDrvRows(n));
-    ident=card("Идентификация объекта",`${bdg(n)}${enabledToggleHtml(n)}<div style="margin-top:10px">${csDl(rows,n)}</div>`);
-  }else ident=ident.replace(/<\/div><\/div>$/,`${csIdentDrvFields(n)}</div></div>`);
+    ident=card("Идентификация объекта",camIdentSwPut(n,`${bdg(n)}${enabledToggleHtml(n)}`)+`<div>${csDl(rows,n)}</div>`);
+  }else ident=camIdentSwPut(n,ident).replace(/<\/div><\/div>$/,`${csIdentDrvFields(n)}</div></div>`);
   ident=csHead(csWrap("ident",ident),csEditBtns(n,"ident"));
   if(ips&&!n.ip)conn=ipsCamConnHtml(n,ips);
   else{
@@ -17793,7 +17844,7 @@ function camGenLayout(n,p,ips){
   place=csHead(csWrap("place",place),csEditBtns(n,"place"));
   // Частые блоки выше: «Расположение» и «Размещение и тревоги» нужны при каждой установке, параметры драйвера — реже
   // «Периферия» — на своей вкладке, здесь её нет
-  return camMainHtml(n)+ident+conn+csWrap("folders",p.folders)+place+csGeoHtml(n)+drvSecsHtml(n,"gen")+csWrap("rules",p.rules);
+  return ident+conn+csWrap("folders",p.folders)+place+csGeoHtml(n)+drvSecsHtml(n,"gen")+csWrap("rules",p.rules);
 }
 // ── Блок «Основное» вкладки «Подключение» камеры (прототип 121) ────────────────────────────────────────────────────────
 // Шесть настроек, которые в Axxon One стоят в упрощённом редакторе камеры, в одном месте: камера включена, отправлять настройки
@@ -17842,33 +17893,31 @@ function camMicType(id,v){
 function camMainRow(label,on,act,tip){
   return`<div class="ln ln-sw"><div>${i18n(label)}</div><div class="sw ${on?"on":""}" role="switch" tabindex="0" aria-checked="${on}" aria-label="${escHtml(i18n(label))}"${tip?` data-tip="${escHtml(tip)}"`:""} ${act}></div></div>`;
 }
-function camMainHtml(n){
-  const rows=[];
+// Переключатели камеры в первой карточке «Идентификация объекта»: в одной строке с «Включён» — «Отправлять настройки устройству»,
+// ниже строкой — микрофон с типом входа, динамик, встроенный архив; затем тонкая черта и поля карточки. Подписи в одну строку,
+// пояснений в строке нет (docs/design-rules.md, «Поля формы — на одной линии», «Подсказка переключателя — ниже»)
+function camIdentSw(n){
   camKidsLoad(n);
-  if(canToggleEnabled(n)&&canWrite(n,"enabled")&&!nodeFieldOff(n,"enabled"))
-    rows.push(camMainRow("Камера включена",n.enabled!==false,onEv("click",["camMainEnable",`${n.id}`])));
+  const top=[],sec=[];
   // У камеры RTSP и у камеры регистратора своего переключателя нет (csModeLine): консоль не меняет настройки такой камеры,
   // а у камеры регистратора признак ставит регистратор
-  if(drvOn(n)&&handCam(n)&&!camRtsp(n)&&!ipsrvOwnerNode(n)){
-    const on=drvSend(n);
-    rows.push(camMainRow("Отправлять настройки устройству",on,`${onEv("click",["drvSendToggle",`${n.id}`])} ${onEv("keydown",["drvSendKey",`${n.id}`,onEv.event])}`,
+  if(drvOn(n)&&handCam(n)&&!camRtsp(n)&&!ipsrvOwnerNode(n))
+    top.push(camMainRow("Отправлять настройки устройству",drvSend(n),`${onEv("click",["drvSendToggle",`${n.id}`])} ${onEv("keydown",["drvSendKey",`${n.id}`,onEv.event])}`,
       i18n("Включено: консоль передаёт в камеру параметры потоков и изображения. Выключено: консоль показывает настройки так, как их сообщила камера, и не меняет их.")));
-  }
   const mic=camMainDev(n,"mic"),spk=camMainDev(n,"spk");
-  if(mic&&canWrite(mic,"enabled"))rows.push(camMainRow("Микрофон",mic.enabled!==false,onEv("click",["camMainPeriph",`${mic.id}`]))+micTypeFieldHtml(mic));
-  if(spk&&canWrite(spk,"enabled"))rows.push(camMainRow("Динамик",spk.enabled!==false,onEv("click",["camMainPeriph",`${spk.id}`])));
+  if(mic&&canWrite(mic,"enabled"))sec.push(`<div class="cm-mic">${camMainRow("Микрофон",mic.enabled!==false,onEv("click",["camMainPeriph",`${mic.id}`]))}${micTypeFieldHtml(mic)}</div>`);
+  if(spk&&canWrite(spk,"enabled"))sec.push(camMainRow("Динамик",spk.enabled!==false,onEv("click",["camMainPeriph",`${spk.id}`])));
   const ep=drvOn(n)?drvEveryProps(n).get("edgeStorage"):null;
-  if(ep&&ep.type==="boolean")rows.push(camMainRow("Встроенный архив",!!drvVal(n,"edgeStorage",ep),onEv("click",["camMainEdge",`${n.id}`])));
-  if(!rows.length)return"";
-  return csWrap("main",card("Основное",rows.join("")));
+  if(ep&&ep.type==="boolean")sec.push(camMainRow("Встроенный архив",!!drvVal(n,"edgeStorage",ep),onEv("click",["camMainEdge",`${n.id}`])));
+  return{top:top.join(""),sec:sec.length?`<div class="cm-row cm-sec">${sec.join("")}</div>`:""};
 }
-// Переключатели пишут тем же путём, что прежние, и перерисовывают вкладку: второй переключатель того же свойства (блок
-// «Идентификация объекта», вкладка «Периферия») не отстаёт
-function camMainEnable(id){
-  const f=find(id),n=f?.n;
-  if(!n||!canToggleEnabled(n)||!canWrite(n,"enabled"))return;
-  n.enabled=n.enabled===false;
-  setD(true);ioChannelCascade(f,n.enabled!==false);applyFiltersFromState();gear();
+// Подставляет переключатели вместо «Включён» (оно остаётся первым в строке) и черту после них
+function camIdentSwPut(n,html){
+  const e=enabledToggleHtml(n),x=camIdentSw(n);
+  if(!e&&!x.top&&!x.sec)return html;
+  const blk=`${(e||x.top)?`<div class="cm-row cm-top">${e}${x.top}</div>`:""}${x.sec}<hr class="cm-hr">`;
+  if(e&&html.includes(e))return html.replace(e,()=>blk);
+  const b=bdg(n);return html.replace(b,()=>b+blk);
 }
 function camMainPeriph(id){periphEnable(id);gear()}
 // Параметр драйвера edgeStorage — главный переключатель группы «Встроенное хранилище»: правка в n.xprops, как у drvChanged
