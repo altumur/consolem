@@ -93,7 +93,7 @@
     const quiet = FX.servers.find((s) => s.allocated && !s.online);
     const onIt = FX.devices.find((x) => x.serverId === quiet.id);
     const env = await makeEnv();
-    if (onIt) assert.status(await env.call("PATCH", U(onIt.id), { name: "x" }, { "If-Match": `"${onIt.version}"` }), 409, "SERVER_OFFLINE");
+    if (onIt) assert.status(await env.call("PATCH", U(onIt.id), { name: "x" }, { "If-Match": await env.etag(U(onIt.id)) }), 409, "SERVER_OFFLINE");
     const url = "https://cluster-b/backend/";
     const other = await makeEnv({ fixturePatch: { stand: { otherCluster: { [cam.id]: url } } } });
     const res = await other.call("POST", `${U(cam.id)}/live`, { width: 640, height: 360 });
@@ -124,7 +124,8 @@
   test("Приём в домен (перенос move): отпечаток сверяется, только администратор домена, камера становится объектом camera", async () => {
     const knock = FX.servers.find((s) => !s.allocated && s.domainId === d1.id && s.fingerprint && s.class !== "camera");
     const env = await makeEnv();
-    const accept = (e, s, params, version) => e.call("POST", `/units/${s.id}/move`, Object.assign({ parentId: s.domainId }, params ? { params } : {}), { "If-Match": `"${version || s.version}"` });
+    // Версия — из API, а не из набора: у чужой системы версия своя
+    const accept = async (e, s, params, version) => e.call("POST", `/units/${s.id}/move`, Object.assign({ parentId: s.domainId }, params ? { params } : {}), version ? { "If-Match": `"${version}"` } : { "If-Match": await e.etag(`/units/${s.id}`) });
     assert.status(await accept(env, knock, { fingerprint: "чужой" }), 409, "FINGERPRINT_MISMATCH", "чужая коробка");
     assert.status(await accept(env, knock), 409, "FINGERPRINT_MISMATCH", "без сверки");
     const ok = await accept(env, knock, { fingerprint: knock.fingerprint });
@@ -155,7 +156,7 @@
     const plain = FX.servers.find((s) => !s.allocated && s.class !== "camera" && s.domainId === d1.id && s.fingerprint);
     const env = await makeEnv();
     const step = (s) => ({ uid: s.id, move: s.domainId, params: { fingerprint: s.fingerprint } });
-    const res = await env.call("POST", "/operations", { idempotencyKey: ApiTest.key(), items: [step(plain), step(box)], expectedVersions: { [plain.id]: plain.version, [box.id]: box.version }, wait: true });
+    const res = await env.call("POST", "/operations", { idempotencyKey: ApiTest.key(), items: [step(plain), step(box)], expectedVersions: { [plain.id]: (await env.ok("GET", `/units/${plain.id}`)).version, [box.id]: (await env.ok("GET", `/units/${box.id}`)).version }, wait: true });
     assert.status(res, 200, null, "перенос — мгновенный шаг: итог в запросе");
     const [a, b] = res.body.items;
     assert.eq([a.state, a.targetId, a.createdId], ["ok", plain.id, undefined], "обычный сервер: объект шага — он сам");
@@ -170,11 +171,12 @@
     const f = FX.folders.find((x) => x.domainId === d1.id);
     const env = await makeEnv();
     const dev = await env.ok("GET", `/units/${f.deviceIds[0] || cam.id}`);
+    const fh = { "If-Match": await env.etag(`/units/${f.id}`) };
     await env.ok("POST", "/test/events", { type: "domain.link", domainId: d1.id, online: false });
     const made = await env.ok("POST", "/units", { idempotencyKey: ApiTest.key(), items: [{ kind: "folder", name: "x", domainId: d1.id, properties: {} }] });
     assert.eq(made.failed.map((x) => x.code), ["SERVER_OFFLINE"], "создать папку");
-    assert.status(await env.call("PATCH", `/units/${f.id}`, { name: "x" }, { "If-Match": `"${f.version}"` }), 409, "SERVER_OFFLINE", "переименовать");
-    assert.status(await env.call("DELETE", `/units/${f.id}`, undefined, { "If-Match": `"${f.version}"` }), 409, "SERVER_OFFLINE", "удалить");
+    assert.status(await env.call("PATCH", `/units/${f.id}`, { name: "x" }, fh), 409, "SERVER_OFFLINE", "переименовать");
+    assert.status(await env.call("DELETE", `/units/${f.id}`, undefined, fh), 409, "SERVER_OFFLINE", "удалить");
     const without = (dev.folders || []).filter((x) => x !== f.id);
     const inside = without.length === (dev.folders || []).length ? without.concat(f.id) : without;
     assert.status(await env.call("PATCH", `/units/${dev.uid}`, { folders: inside }, { "If-Match": `"${dev.version}"` }), 409, "SERVER_OFFLINE", "состав папки");
@@ -187,9 +189,11 @@
   test("Папки без связи с доменом, перенос: 409 SERVER_OFFLINE, шаг move — fail, папка на месте", async () => {
     const f = FX.folders.find((x) => x.domainId === d1.id && x.parentId);
     const env = await makeEnv();
+    // Версия — из API, а не из набора: у чужой системы версия своя
+    const fv = (await env.ok("GET", `/units/${f.id}`)).version;
     await env.ok("POST", "/test/events", { type: "domain.link", domainId: d1.id, online: false });
-    assert.status(await env.call("POST", `/units/${f.id}/move`, { parentId: null }, { "If-Match": `"${f.version}"` }), 409, "SERVER_OFFLINE", "перенести");
-    const op = await env.runOperation({ idempotencyKey: ApiTest.key(), items: [{ uid: f.id, move: null }], expectedVersions: { [f.id]: f.version } });
+    assert.status(await env.call("POST", `/units/${f.id}/move`, { parentId: null }, { "If-Match": `"${fv}"` }), 409, "SERVER_OFFLINE", "перенести");
+    const op = await env.runOperation({ idempotencyKey: ApiTest.key(), items: [{ uid: f.id, move: null }], expectedVersions: { [f.id]: fv } });
     assert.eq(op.items.map((x) => [x.state, x.code]), [["fail", "SERVER_OFFLINE"]], "шаг move");
     assert.eq((await env.ok("GET", `/units/${f.id}`)).parentId, f.parentId, "родитель прежний");
   }, { needs: ["moveUnit", "createOperation", `implements:${FOLDER}`, "cap:folder:move", "testEvent"] });

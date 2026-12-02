@@ -196,7 +196,7 @@
     const back = await env.ok("POST", `/operations/${op.id}/revert`);
     assert.eq((await env.finished(back.id)).ok, 1, "откат выполнен");
     assert.status(await env.call("GET", U(id)), 404, "NOT_FOUND", "созданного нет");
-    assert.status(await env.call("POST", "/operations", { idempotencyKey: key(), items: [{ uid: cam.id, createUnit: { kind: "det", name: "x" }, patch: { name: "y" } }], expectedVersions: { [cam.id]: cam.version } }), 422, "VALIDATION_FAILED", "createUnit вместе с patch");
+    assert.status(await env.call("POST", "/operations", { idempotencyKey: key(), items: [{ uid: cam.id, createUnit: { kind: "det", name: "x" }, patch: { name: "y" } }], expectedVersions: { [cam.id]: (await get(env, cam.id)).version } }), 422, "VALIDATION_FAILED", "createUnit вместе с patch");
   }, { needs: ["kind:det"] });
 
   test("Поиск в сети: найденное по одному в своём порядке, итог заменяет прежний; во время — 409; остановка", async () => {
@@ -423,6 +423,8 @@
   test("Адрес RTSP у потока (vms.stream/1 1.3): необязательный, хранится и правится; у камеры остаётся свой", async () => {
     const env = await makeEnv();
     const [c, streams] = await camWith(env, (u, st) => u.properties.rtspUrl && st.some((s) => s.properties.rtspUrl));
+    // Тест не полагается на наш набор (запрос ngp 113736Z, п. 1): у чужой системы такой камеры может и не быть
+    if (!c) ApiTest.skip("в системе нет камеры с потоком со своим адресом");
     const own = streams.find((s) => s.properties.rtspUrl);
     assert.eq(/^rtsp:\/\//.test(own.properties.rtspUrl) && own.properties.rtspUrl !== c.properties.rtspUrl, true, "в наборе у второго потока свой адрес");
     assert.eq(streams[0].properties.rtspUrl, undefined, "у основного поля нет: он идёт по адресу камеры");
@@ -433,7 +435,7 @@
     assert.eq((await get(env, next.uid)).properties.rtspUrl, url + "?tcp", "адрес правится");
     assert.eq((await get(env, c.uid)).properties.rtspUrl, c.properties.rtspUrl, "адрес камеры не меняется");
     assert.status(await env.call("PATCH", U(st.uid), { properties: { rtspUrl: 5 } }, v(next)), 422, "VALIDATION_FAILED", "строка");
-  }, { needs: ["createUnits", "patchUnit", "kind:stream"] });
+  }, { needs: ["createUnits", "patchUnit", "kind:stream", "prop:stream.rtspUrl"], since: "1.3" });
 
   test("Разрешение: латинская x, из resOptions; нет списка — ввод руками; codec только чтение, у потока откат", async () => {
     const env = await makeEnv();

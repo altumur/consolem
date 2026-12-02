@@ -304,8 +304,9 @@
     const f = FX.folders[0];
     const made = await env.ok("POST", "/units", { idempotencyKey: ApiTest.key(), items: [{ kind: "folder", name: "Новая", domainId: FX.domains[0].id, parentId: null, properties: {} }] });
     assert.eq(made.failed.map((x) => x.code), ["PERMISSION_DENIED"], "создать");
-    assert.status(await env.call("PATCH", `/units/${f.id}`, { name: "Другая" }, { "If-Match": `"${f.version}"` }), 403, "PERMISSION_DENIED", "переименовать");
-    assert.status(await env.call("DELETE", `/units/${f.id}`, undefined, { "If-Match": `"${f.version}"` }), 403, "PERMISSION_DENIED", "удалить");
+    const fh = { "If-Match": await env.etag(`/units/${f.id}`) };
+    assert.status(await env.call("PATCH", `/units/${f.id}`, { name: "Другая" }, fh), 403, "PERMISSION_DENIED", "переименовать");
+    assert.status(await env.call("DELETE", `/units/${f.id}`, undefined, fh), 403, "PERMISSION_DENIED", "удалить");
     // Состав папки — тоже: PATCH {folders}, шаг folders и шаг patch только с folders (база: POST /folders/{id}/devices — 403)
     const g = FX.folders.find((x) => (x.deviceIds || []).length);
     const dev = await env.ok("GET", `/units/${g.deviceIds[0]}`);
@@ -325,10 +326,12 @@
     const reader = A.users.find((u) => u.enabled && !u.roleIds.includes(adm.id) && !A.groups.some((g) => g.memberIds.includes(u.id) && g.roleIds.includes(adm.id)));
     const env = await makeEnv({ actAs: reader.login });
     const f = FX.folders.find((x) => x.parentId);
-    const res = await env.call("POST", `/units/${f.id}/move`, { parentId: null }, { "If-Match": `"${f.version}"` });
+    // Версия — из API, а не из набора: у чужой системы версия своя
+    const fv = (await env.ok("GET", `/units/${f.id}`)).version;
+    const res = await env.call("POST", `/units/${f.id}/move`, { parentId: null }, { "If-Match": `"${fv}"` });
     assert.status(res, 403, "PERMISSION_DENIED", "перенести");
     assert.eq((await env.ok("GET", `/units/${f.id}`)).parentId, f.parentId, "родитель прежний");
-    const op = await env.runOperation({ idempotencyKey: ApiTest.key(), items: [{ uid: f.id, move: null }], expectedVersions: { [f.id]: f.version } });
+    const op = await env.runOperation({ idempotencyKey: ApiTest.key(), items: [{ uid: f.id, move: null }], expectedVersions: { [f.id]: fv } });
     assert.eq(op.items.map((x) => [x.state, x.code]), [["fail", "PERMISSION_DENIED"]], "шаг move");
   }, { needs: ["moveUnit", "createOperation", `implements:${FOLDER}`, "cap:folder:move"] });
 

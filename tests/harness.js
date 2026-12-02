@@ -63,6 +63,11 @@
   }
 
   class Failure extends Error {}
+  // Тесту нечего проверить у этой системы (нет подходящего объекта): ApiTest.skip(причина) — строка SKIP, а не провал
+  class Skip extends Error {}
+  const skip = (reason) => {
+    throw new Skip(reason);
+  };
   // Тест вызвал операцию, которой нет в capabilities.operations, и не назвал её в needs. Служебные вызовы harness
   // (поток watch, /test/…, /reference, /kinds) идут через raw мимо защиты: ловится только то, что делает тест
   class Undeclared extends Error {
@@ -75,7 +80,7 @@
     const op = CAPS && ConsolemTestLayers.undeclaredOperation(spec, CAPS, method, path);
     if (op) throw new Undeclared(op);
   }
-  async function guarded(method, path, body, headers) {
+  async function guardedCall(method, path, body, headers) {
     guard(method, path);
     return raw(method, path, body, headers);
   }
@@ -104,8 +109,17 @@
     actAs: (opts && opts.actAs) || undefined,
   });
 
+  // Тест, который идёт сейчас: его потоки закрываются, когда он закончился; окружение снятого по пределу времени теста
+  // больше не ходит к серверу (иначе его запоздалые запросы попали бы в следующий тест)
+  let running = null;
   // Окружение теста: стенд сброшен, часы стоят (или идут с ?clock=real). fixturePatch — изменения набора на этот тест
   async function makeEnv(opts) {
+    const owner = running;
+    const guarded = (method, path, body, headers) => {
+      if (owner && owner.over) throw new Failure(`тест уже снят по пределу времени: ${method} ${path} не отправлен`);
+      return guardedCall(method, path, body, headers);
+    };
+    if (owner && owner.over) throw new Failure("тест уже снят по пределу времени");
     const reset = await raw("POST", "/test/reset", resetBody(opts));
     if (reset.status !== 200) throw new Error(`Тестовый стенд не сбросился: POST /test/reset → ${reset.status}`);
     const env = {
@@ -211,7 +225,10 @@
   // "layout:<id>" — система объявила раскладку дерева (GET /kinds → layouts),
   // "section:<id>" — система объявила раздел приложения (GET /reference → capabilities.sections; поля нет — раздела нет),
   // "ruleAction:<source>.<action>" — действие правила есть в каталоге системы (GET /reference → ruleActions),
-  // "profile:<id>[@M.m]" — профиль объявлен (и его версия не младше M.m). Чего нет — тест пропускается (SKIP) и не
+  // "profile:<id>[@M.m]" — профиль объявлен (и его версия не младше M.m),
+  // "profileProp:<id>.<поле>" — поле есть в списке профиля у системы (GET /kinds → profiles[].properties или status; система
+  // вправе отдать список короче файла профиля). У теста слоя профиля prop:<вид>.<поле> требует и этого, если поле — из файла
+  // профиля. Чего нет — тест пропускается (SKIP) и не
   // считается провалом. file — файл теста: ?only= отбирает и по имени теста, и по файлу (api-units).
   // layer — чью договорённость проверяет тест: "mechanism", "video" или "profile:<id>"; без него — слой файла (fileLayer).
   // Слой профиля добавляет в needs условие profile:<id> (с @since, если задан since)
@@ -285,10 +302,18 @@
       if (n.startsWith("class:")) return !KINDS || !KINDS.items.some((k) => k.access && [k.access.class].concat((k.access.also || []).map((x) => x.class)).includes(n.slice(6)));
       // prop:<вид>.<свойство> — свойство есть в схеме вида (GET /kinds): свойства, добавленные позже (запись треков det с 0.13.0),
       // у системы без них — SKIP, а не провал
+      // У теста слоя профиля (в needs — profile:<id>) свойство профиля — ещё и в списке профиля у системы (GET /kinds →
+      // profiles[].properties): система вправе отдать список короче файла профиля (ответ на запрос ngp 193101Z), тогда — SKIP
       if (n.startsWith("prop:")) {
         const [k, f] = n.slice(5).split(".");
         const x = KINDS && KINDS.items.find((i) => i.kind === k);
-        return !x || !usableKind(k) || !(((x.schema || {}).properties || {})[f]);
+        if (!x || !usableKind(k) || !(((x.schema || {}).properties || {})[f])) return true;
+        return needs.some((c) => c.startsWith("profile:") && profileFieldMissing(c.slice(8).split("@")[0], f, "properties"));
+      }
+      // profileProp:<профиль>.<поле> — поле есть в списке профиля у системы: GET /kinds → profiles[].properties или status
+      if (n.startsWith("profileProp:")) {
+        const m = /^profileProp:(.+\/\d+)\.(.+)$/.exec(n);
+        return !m || !serverProfile(m[1]) || (profileFieldMissing(m[1], m[2], "properties") && profileFieldMissing(m[1], m[2], "status"));
       }
       if (n.startsWith("profile:")) return !!ConsolemTestLayers.profileLack(n, DECLARED);
       if (n.startsWith("implements:")) return !KINDS || !KINDS.items.some((k) => (k.implements || []).includes(n.slice(11)) && usableKind(k.kind));
@@ -309,6 +334,18 @@
     });
   }
   const can = (need) => !lacks([need]).length;
+  // Профиль, как его объявила система (GET /kinds → profiles), и профиль из файла (раздел profiles набора: api/profiles/)
+  const serverProfile = (id) => (KINDS && (KINDS.profiles || []).find((p) => p.id === id)) || null;
+  const fileProfile = (id) => ((RAW && RAW.profiles) || []).find((p) => p.id === id) || null;
+  // Поле профиля, которого нет в списке системы. Поле не из файла профиля (своё у вида) — не в счёт; профиль не объявлен —
+  // это скажет условие profile:
+  function profileFieldMissing(id, field, list) {
+    const own = serverProfile(id);
+    if (!own) return false;
+    const file = fileProfile(id);
+    if (list === "properties" && file && !(file.properties || []).includes(field)) return false;
+    return !(own[list] || []).includes(field);
+  }
 
   // Операции контракта, которые тесты не обязаны вызывать (пусто — покрыто всё)
   const NOT_COVERED = [];
@@ -343,16 +380,14 @@
       lines.push(`FAIL  Тестовый стенд доступен — ${err.message}`);
       return finish(lines, [], "Тесты API не запущены: стенд недоступен", true);
     }
-    // Поток стенда наблюдает весь набор: сверка схем должна видеть и события устройств
-    api.subscribe((message) => {
-      recorded.push({ method: "GET", template: "/stream", status: 200, body: message, kind: "stream" });
-      if (message.type === "stream.hello" && FX) raw("PUT", `/stream/${message.clientId}/watch`, { ids: FX.domains.map((d) => d.id).concat(FX.servers.map((s) => s.id)).slice(0, 200) });
-    });
+    // Поток стенда наблюдает весь набор: сверка схем должна видеть и события устройств. Список — сразу в запросе открытия
+    // (GET /stream?watch=…), а не PUT наблюдения на hello: PUT мог бы уйти на другой экземпляр бэкенда и получить 404
+    openStream((message) => recorded.push({ method: "GET", template: "/stream", status: 200, body: message, kind: "stream" }), FX.domains.map((d) => d.id).concat(FX.servers.map((s) => s.id)).slice(0, 200));
     const probe = await api.raw("POST", "/test/reset", resetBody()).catch((err) => ({ status: 0, error: err }));
     if (probe.status !== 200) {
       const why =
         probe.status === 0
-          ? "сервер не ответил: нет сети, неверный адрес или бэкенд не разрешает запросы со страницы (CORS)"
+          ? `сервер не ответил: нет сети, неверный адрес или бэкенд не разрешает запросы со страницы (CORS)${location.protocol === "file:" ? ". Страница открыта с диска: браузер шлёт Origin: null или Origin: file:// (зависит от браузера и его версии) — стенд должен пускать оба (BACKEND.md, CORS)" : ""}`
           : `POST /test/reset → ${probe.status}${probe.body && probe.body.message ? ` (${probe.body.message})` : ""}: на сервере нет служебных операций тестового стенда, набора ${fixtureName}${frozen ? " или остановки часов (?clock=real)" : ""}`;
       lines.push(`FAIL  Тестовый стенд доступен — ${why}`);
       return finish(lines, [], "Тесты API не запущены: стенд недоступен", true);
@@ -404,6 +439,7 @@
     };
     const mark = (t) => `[${ConsolemTestLayers.layerTitle(t.layer)}] `;
     let skipped = 0;
+    let slowest = null;
     // Операции из needs пропущенных тестов: тест не шёл, потому что системе нечего показать (нет вида, профиля или возможности), — покрытие их не требует
     const waived = new Set();
     for (const t of selected) {
@@ -411,17 +447,41 @@
       if (missing.length) {
         skipped += 1;
         stat(t).skip += 1;
-        if (missing.some((n) => /^(kind|implements|under|cap|profile|feature):/.test(n))) t.needs.forEach((n) => waived.add(n));
+        if (missing.some((n) => /^(kind|implements|under|cap|profile|profileProp|feature):/.test(n))) t.needs.forEach((n) => waived.add(n));
         // Не хватило условия profile: — причина из profileLack, иначе прежнее «система не умеет»
         const lack = missing.find((n) => n.startsWith("profile:"));
-        lines.push(`SKIP  ${mark(t)}${t.name} — ${lack ? ConsolemTestLayers.profileLack(lack, DECLARED) : `система не умеет: ${missing.map((n) => (n === "clock" ? "остановленные часы" : n)).join(", ")}`}`);
+        const word = (n) => {
+          if (n === "clock") return "остановленные часы";
+          const pp = /^profileProp:(.+\/\d+)\.(.+)$/.exec(n);
+          if (pp) return `${n} (поля ${pp[2]} нет в списке профиля ${pp[1]} у системы)`;
+          return n;
+        };
+        lines.push(`SKIP  ${mark(t)}${t.name} — ${lack ? ConsolemTestLayers.profileLack(lack, DECLARED) : `система не умеет: ${missing.map(word).join(", ")}`}`);
         continue;
       }
+      const run = { streams: [], over: false };
+      running = run;
+      const started = Date.now();
+      let timer = null;
       try {
-        const note = await t.fn();
+        // Предел времени одного теста: превышение — FAIL этого теста, прогон идёт дальше
+        const limit = new Promise((resolve, reject) => {
+          timer = setTimeout(() => {
+            run.over = true;
+            reject(new Failure(`тест не закончился за ${TEST_LIMIT_SEC} с — снят по пределу времени (api/TESTS.md, «Предел времени теста»)`));
+          }, TEST_LIMIT_SEC * 1000);
+        });
+        const note = await Promise.race([Promise.resolve().then(() => t.fn()), limit]);
         stat(t).pass += 1;
         lines.push(`PASS  ${mark(t)}${t.name}${note ? ` — ${note}` : ""}`);
       } catch (err) {
+        if (err instanceof Skip) {
+          skipped += 1;
+          stat(t).skip += 1;
+          t.needs.forEach((n) => waived.add(n));
+          lines.push(`SKIP  ${mark(t)}${t.name} — ${err.message}`);
+          continue;
+        }
         if (err instanceof Undeclared) {
           if (!apiBase || apiBase === "loopback") {
             // Встроенный сервер объявляет всё, что умеет: необъявленный вызов — ошибка теста
@@ -440,8 +500,23 @@
         failed += 1;
         stat(t).fail += 1;
         lines.push(`FAIL  ${mark(t)}${t.name} — ${err instanceof Failure ? err.message : err && err.stack ? err.stack.split("\n").slice(0, 2).join(" ") : JSON.stringify(err)}`);
+      } finally {
+        // Потоки, которые тест открыл (subscribeForTest), закрываются при любом исходе: незакрытые заняли бы соединения
+        // браузера к стенду (по HTTP/1.1 их не больше шести), и следующий тест ждал бы свободного без конца
+        clearTimeout(timer);
+        running = null;
+        run.streams.forEach((stop) => {
+          try {
+            stop();
+          } catch (e) {
+            /* поток уже закрыт */
+          }
+        });
+        const took = (Date.now() - started) / 1000;
+        if (!slowest || took > slowest.sec) slowest = { sec: took, name: t.name };
       }
     }
+    if (slowest) lines.push(`INFO  Самый долгий тест — ${slowest.sec.toFixed(1)} с: ${slowest.name}; предел одного теста — ${TEST_LIMIT_SEC} с`);
     // Итог по слоям: механизм, профили по id, API видео; слой — если в прогоне был хоть один его тест
     const layerLines = [];
     const order = (l) => (l === "mechanism" ? "0" : l === "video" ? "2" : `1${l}`);
@@ -510,18 +585,41 @@
     );
   }
 
-  // Сообщения потока для одного теста; возвращает «отписаться». По сети поток подключается не сразу, а
-  // события до подключения не досылаются: settle() — дождаться подключения (и доставки после действий)
-  // Поток для теста. watch — какие устройства наблюдать: их события приходят только наблюдающим
-  const subscribeForTest = (fn, watch) =>
-    api.subscribe((m) => {
-      // PUT watch идёт через api.raw, мимо защиты, намеренно: так же ходит поток самого harness
-      if (m.type === "stream.hello" && watch) api.raw("PUT", `/stream/${m.clientId}/watch`, { ids: watch });
+  // Поток со списком наблюдаемых в запросе открытия: GET /stream?watch=<ids>. Клиент (api/client.js) открывает поток без
+  // списка, а reopen(ids) — заново, со списком; первый поток закрыт до подключения. У встроенного сервера hello первого потока
+  // уже поставлен в очередь — его пропускаем, чтобы тест видел один hello
+  function openStream(fn, watch) {
+    const ids = (watch || []).filter(Boolean);
+    let stale = 0;
+    const stop = api.subscribe((m) => {
+      if (m.type === "stream.hello" && stale > 0) {
+        stale -= 1;
+        return;
+      }
       fn(m);
     });
+    if (ids.length) {
+      stop.reopen(ids);
+      if (!apiBase) stale = 1;
+    }
+    return stop;
+  }
+  // Сообщения потока для одного теста; возвращает «отписаться» (с reopen(ids) — переоткрыть со списком). По сети поток
+  // подключается не сразу, а события до подключения не досылаются: settle() — дождаться подключения (и доставки после
+  // действий). watch — какие объекты наблюдать: их события приходят только наблюдающим; список уходит в запросе открытия.
+  // Поток закрывает сам стенд, когда тест закончился (успех, отказ или предел времени); stop() в тесте можно не звать
+  const subscribeForTest = (fn, watch) => {
+    const stop = openStream(fn, watch);
+    if (running) running.streams.push(stop);
+    return stop;
+  };
+  // Предел времени одного теста, с (api/TESTS.md, «Предел времени теста»). Самый долгий тест по сети — 3,6 с при остановленных
+  // часах и 15,3 с при идущих (замер 2026-12-02). С ?clock=real тест сам ждёт итог до 60 с (until) и операцию до 100 с
+  // (runOperation): предел выше, чтобы провал называл то, чего не дождались, а не предел
+  const TEST_LIMIT_SEC = Number(params.get("testLimit")) || 120;
   const settle = () => new Promise((r) => setTimeout(r, apiBase ? 400 : 20));
   // Профили механизма: область системы и папка (с 0.28.0; vms.domain/1, vms.folder/1 сняты в 0.32.0)
   const AREA = "core.domain/1", FOLDER = "core.folder/1";
 
-  window.ApiTest = { test, prefixLayers, fileLayer, registry, layers: ConsolemTestLayers, loaded, run, makeEnv, assert, key, subscribeForTest, settle, FX, spec, can, caps: () => CAPS, frozen, fixtureName, external: Boolean(apiBase), AREA, FOLDER };
+  window.ApiTest = { test, skip, prefixLayers, fileLayer, registry, layers: ConsolemTestLayers, loaded, run, makeEnv, assert, key, subscribeForTest, settle, FX, spec, can, caps: () => CAPS, frozen, fixtureName, external: Boolean(apiBase), AREA, FOLDER };
 })();
