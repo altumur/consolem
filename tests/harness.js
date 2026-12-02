@@ -609,9 +609,10 @@
     if (running) running.streams.push(stop);
     return stop;
   };
-  // Предел времени одного теста, с. Самый долгий тест прогона по сети (петля, стенд) — около N с (api/TESTS.md, «Предел времени
-  // теста»); предел — с запасом на медленный стенд и загруженную машину
-  const TEST_LIMIT_SEC = Number(params.get("testLimit")) || 60;
+  // Предел времени одного теста, с (api/TESTS.md, «Предел времени теста»). Самый долгий тест по сети — 3,6 с при остановленных
+  // часах и 15,3 с при идущих (замер 2026-12-02). С ?clock=real тест сам ждёт итог до 60 с (until) и операцию до 100 с
+  // (runOperation): предел выше, чтобы провал называл то, чего не дождались, а не предел
+  const TEST_LIMIT_SEC = Number(params.get("testLimit")) || 120;
   const settle = () => new Promise((r) => setTimeout(r, apiBase ? 400 : 20));
   // Профили механизма: область системы и папка (с 0.28.0; vms.domain/1, vms.folder/1 сняты в 0.32.0)
   const AREA = "core.domain/1", FOLDER = "core.folder/1";
