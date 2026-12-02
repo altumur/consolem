@@ -1054,6 +1054,9 @@ tr.lan-net .dev-actions .btn{white-space:nowrap}
 }
 /* Столбцы записи у хранилища и сервера. Ширины заданы: правка значения и раскрытие пояснения не двигают соседей */
 .lan-wrap table.lan-tbl.lan-tbl-rec{min-width:640px}
+/* Источники событий сервера (F58): четыре колонки по ширине карточки, без прокрутки вбок */
+.lan-wrap table.evs-tbl{width:100%;min-width:0;table-layout:fixed}
+table.evs-tbl td,table.evs-tbl th{overflow-wrap:anywhere}
 .lan-wrap:has(.lan-tbl-rec){overflow-x:auto;scrollbar-gutter:stable}
 table.lan-tbl-rec .lan-sub{display:block}
 table.lan-tbl-rec th.lan-th-name{width:24%}
@@ -6025,8 +6028,10 @@ function schemaFormHtml(n,tabId){
   let out=first?schemaHeadHtml(n,k):"",lead=nameH;
   if(!groups.size&&first)groups.set(i18n(SF_GROUP),[]);
   groups.forEach((fs,g)=>{
-    const body=fs.map(([f,p])=>sfFieldHtml("card",n.id,f,p,n.props?.[f],{ro:!k||!!n.derived||sfReadOnly(p),set:!!n._sec?.[f],err:err[f],inh:n._inh?.[f],req:req.has(f),schema})).join("");
-    out+=`<div class="card" data-schema-card><div class="ch">${escHtml(g)}</div><div class="cb"><div class="g g-form">${lead}${body||(lead?"":`<span class="sub">${i18n("Полей нет")}</span>`)}</div></div></div>`;
+    const fh=([f,p])=>sfFieldHtml("card",n.id,f,p,n.props?.[f],{ro:!k||!!n.derived||sfReadOnly(p),set:!!n._sec?.[f],err:err[f],inh:n._inh?.[f],req:req.has(f),schema});
+    // «Включён» — первым в первой карточке, до имени (docs/design-rules.md, «Переключатель «Включён» — первым…»)
+    const en=lead?fs.filter(([f])=>f==="enabled"):[],enH=en.map(fh).join(""),body=fs.filter(x=>!en.includes(x)).map(fh).join("");
+    out+=`<div class="card" data-schema-card><div class="ch">${escHtml(g)}</div><div class="cb"><div class="g g-form">${enH}${lead}${body||(lead?"":`<span class="sub">${i18n("Полей нет")}</span>`)}</div></div></div>`;
     lead="";
   });
   if(first)out+=(kind===TRK_KIND?trkSourcesHtml(n):"")+unitActionsHtml(n)+schemaStateHtml(n);
@@ -17077,7 +17082,7 @@ function lanEvsHtml(n){
     <button type="button" class="sq-clear ${q?"":"hide"}" data-tip="${i18n("Очистить")}" ${onEv("click",["lanSetQ",""])}>${lu("x")}</button></div></div>`;
   const body=rows.length?rows.map(r=>`<tr class="gtbl-r" ${onEv("click",["pick",`${r.id}`])}><td><div class="nm-cell">${deviceStatusDotHtml(find(r.id)?.n,"i","dot")}<span>${ic("eventsrc")}</span> <span>${escHtml(r.name)}</span></div></td><td>${escHtml(r.type)}</td><td>${escHtml(r.cam||"—")}</td><td>${escHtml(i18n(r.state))}</td></tr>`).join("")
     :`<tr><td class="empty" colspan="4">${i18n(all.length?"Ничего не найдено":"Источников событий нет")}</td></tr>`;
-  return`${head}<div class="lan-wrap"><table class="gtbl-cams lan-tbl lan-tbl-rec"><thead><tr class="gtbl-h"><th>${i18n("Название")}</th><th>${i18n("Тип")}</th><th>${i18n("Камера")}</th><th>${i18n("Состояние")}</th></tr></thead><tbody>${body}</tbody></table></div>
+  return`${head}<div class="lan-wrap"><table class="gtbl-cams evs-tbl"><thead><tr class="gtbl-h"><th>${i18n("Название")}</th><th>${i18n("Тип")}</th><th>${i18n("Камера")}</th><th>${i18n("Состояние")}</th></tr></thead><tbody>${body}</tbody></table></div>
   <div class="tfoot">${pagerHtml(key,found.length,"lan","источник|источника|источников")}
     <button type="button" class="btn s" ${onEv("click",["lanEvsReset"])} ${q||lan.evchip!=="all"?"":"disabled"}>${i18n("Сбросить фильтр")}</button></div>`;
 }
@@ -17854,8 +17859,11 @@ function ipsIoHtml(n){
 function ipsEvsAllowed(n){return!!n&&canAdd("eventsrc",false,nodeKind(n))}
 function ipsEvsOn(n){return ipsEvsAllowed(n)||ipsKids(n,"eventsrc").length>0}
 function ipsEvsHtml(n){
+  // Ветка IP-сервера ещё не прочитана (в дереве не раскрыта) — прочитать, как вкладка «Каналы»
+  const brKey="br:"+n.id,wait=!!n._more&&!(n.devices||[]).length;
+  if(wait&&!ipsLoading.has(brKey)){ipsLoading.add(brKey);treeLoad(treeLayout(),n.id).catch(()=>{}).then(()=>{ipsLoading.delete(brKey);if(sel===n.id)gear()})}
   const add=ipsEvsAllowed(n)?`<button type="button" class="btn s" data-ips-evs-add ${onEv("click",["ipsAddSource",`${n.id}`])}>${lu("plus",14)} ${i18n("Добавить источник")}</button>`:"";
-  return childListCard(n,{key:"ipsevs",title:"Источники событий",filter:d=>handOf(d,"eventsrc"),empty:"Источников событий нет",ph:"Имя или адрес…",unit:"источник|источника|источников",head:add})
+  return childListCard(n,{key:"ipsevs",title:"Источники событий",filter:d=>handOf(d,"eventsrc"),empty:wait?"Загрузка…":"Источников событий нет",ph:"Имя или адрес…",unit:"источник|источника|источников",head:add})
     +`<p class="sub">${i18n("Источник событий под IP-сервером стоит в дереве рядом с его камерами. Сервер для него — тот же, что у IP-сервера.")}</p>`;
 }
 // «Добавить источник»: мастер устройств на форме источника событий, строка плана уходит с parentId IP-сервера
