@@ -241,11 +241,12 @@
   const SERVER_DEFAULT = { os: "linux", version: "3.0.1.4710", clientVersion: "3.0.1.4710", driversPackVersion: "3.75.3", detectorPackVersion: "3.4.2", logLevel: "INFO", logLevelBase: "INFO", portRangeSize: 10 };
   const SERVER_STATE = { active: "Работает", starting: "Запускается", stopped: "Остановлен", noLink: "Нет связи" };
   const uidNum = (uid) => [...String(uid)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 0);
-  // Журнал, который сервер набрал сам: от 8 до 27 файлов по 48 МБ, самый старый — столько же суток назад
+  // Журнал, который сервер набрал сам: от 8 до 27 файлов по 48 МБ, самый старый — столько же суток до загрузки набора.
+  // От загрузки, а не от «сейчас»: при идущих часах два одинаковых чтения отдают одно и то же (запрос ngp 113736Z, п. 2)
   const logOf = (p, uid, ctx) => {
     if (p.logFiles !== undefined) return { logFiles: p.logFiles, logBytes: p.logBytes || 0, logOldestAt: p.logOldestAt === undefined ? null : p.logOldestAt };
     const n = 8 + (uidNum(uid) % 20);
-    return { logFiles: n, logBytes: n * 48 * 1024 * 1024, logOldestAt: ctx.iso(ctx.now() - n * 86400000) };
+    return { logFiles: n, logBytes: n * 48 * 1024 * 1024, logOldestAt: ctx.iso((ctx.loadedAt ? ctx.loadedAt() : ctx.now()) - n * 86400000) };
   };
   // Вычислительные устройства сервера (профиль 1.5, пробел C9). Записанное в объекте старше; иначе встроенный сервер отдаёт процессор,
   // видеокарту из status.observed.gpu, графику Intel у каждого второго сервера и нейропроцессор у каждого пятого — по uid, как версии выше

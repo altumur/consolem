@@ -741,7 +741,7 @@
     assert.status(await env.call("GET", unitPath(madeId)), 404, "NOT_FOUND", "созданного нет");
     assert.eq((await env.ok("GET", unitPath(s2.uid))).parentId, ctrl.uid, "датчик вернулся к контроллеру клавиатуры");
     assert.eq((await env.ok("GET", unitPath(s1b.uid))).parentId, ctrl2.uid, "удалённый датчик вернулся");
-  }, { needs: ["createOperation", "getOperation", "revertOperation"] });
+  }, { needs: ["createOperation", "getOperation", "revertOperation", `cap:${SENSOR}:restore`] });
 
   test("validate не пишет", async () => {
     const env = await makeEnv();
@@ -798,7 +798,7 @@
     const redo = await env.finished((await env.ok("POST", `/operations/${top.id}/redo`, {})).id);
     assert.eq(redo.items.map((x) => x.state), ["ok"], "удаление повторено");
     for (const x of [a, b]) assert.status(await env.call("GET", unitPath(x.uid)), 404, "NOT_FOUND", `${x.name} снова удалён`);
-  }, { needs: ["deleteUnit", "patchUnit", "revertOperation", "redoOperation"] });
+  }, { needs: ["deleteUnit", "patchUnit", "revertOperation", "redoOperation", `cap:${T}:restore`] });
 
   test("/objects/delete по uid любого вида: с дочерними, откат возвращает", async () => {
     const env = await makeEnv();
@@ -811,7 +811,7 @@
     const undo = await env.finished((await env.ok("POST", `/operations/${top.id}/revert`, {})).id);
     assert.eq(undo.items.map((x) => x.state), ["ok", "ok"], "оба удаления откачены");
     for (const x of [a, b, row]) assert.status(await env.call("GET", unitPath(x.uid)), 200, null, `${x.name} вернулся`);
-  }, { needs: ["deleteObjects", "revertOperation"] });
+  }, { needs: ["deleteObjects", "revertOperation", `cap:${T}:restore`, `cap:${ROWS}:restore`] });
 
   test("PUT /test/kinds добавляет поле — kinds.changed, новый ETag, PATCH с новым полем проходит", async () => {
     const env = await makeEnv();

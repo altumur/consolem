@@ -248,6 +248,27 @@
     assert.eq((await env.ok("GET", U(cam.id))).version, op.items[0].version, "изменение одно: версия — та, что дал единственный шаг");
   }, { needs: ["kind:camera"] });
 
+  // С 0.49.0 (запрос ngp 105437Z, idempotency-key-body): ключ — метод, путь и тело целиком; другое тело — отказ на ключ
+  test("Операция: тот же idempotencyKey с другим телом — 422 VALIDATION_FAILED /idempotencyKey, новой операции нет; то же тело с другим порядком ключей — прежний ответ", async () => {
+    const env = await makeEnv();
+    const k = key();
+    const first = await env.call("POST", "/operations", { idempotencyKey: k, items: [{ uid: cam.id, patch: { name: "Ключ 1" } }], expectedVersions: { [cam.id]: cam.version } });
+    assert.status(first, 202, null, "первый запрос");
+    const ids = async () => (await env.pages("/operations")).map((x) => x.id);
+    const was = await ids();
+    const same = await env.call("POST", "/operations", { expectedVersions: { [cam.id]: cam.version }, items: [{ patch: { name: "Ключ 1" }, uid: cam.id }], idempotencyKey: k });
+    assert.status(same, 202, null, "то же тело, ключи в другом порядке");
+    assert.eq(same.body.id, first.body.id, "та же операция");
+    const other = await env.call("POST", "/operations", { idempotencyKey: k, items: [{ uid: cam.id, patch: { name: "Ключ 2" } }], expectedVersions: { [cam.id]: cam.version } });
+    assert.status(other, 422, "VALIDATION_FAILED", "тот же ключ, другое тело");
+    assert.eq(other.body.field, "/idempotencyKey", "поле отказа");
+    const more = await env.call("POST", "/operations", { idempotencyKey: k, items: [{ uid: cam.id, patch: { name: "Ключ 1" } }], expectedVersions: { [cam.id]: cam.version }, wait: false });
+    assert.status(more, 422, "VALIDATION_FAILED", "лишнее поле тела — тоже другое тело");
+    assert.eq(await ids(), was, "новой операции нет");
+    await env.finished(first.body.id);
+    assert.eq((await env.ok("GET", U(cam.id))).name, "Ключ 1", "выполнен только первый запрос");
+  }, { needs: ["createOperation", "listOperations", "getOperation", "kind:camera"] });
+
   // Длинная операция: 20 камер на серверах со связью, cam — последним шагом. Пока она идёт, с ней можно
   // делать что угодно и при часах, которые не остановить
   function longPlan() {
@@ -455,7 +476,10 @@
     assert.status(await env.call("DELETE", U(c.uid), undefined, at(fresh.version)), 204);
     const del = (await env.ok("GET", "/operations")).items[0];
     const res = await env.ok("POST", `/operations/${del.id}/revert`);
-    assert.eq((await env.finished(res.id)).items[0].code, "NOT_SUPPORTED", "удаление не возвращается");
+    // С 0.49.0: удаление возвращается только у вида с restore (UnitKind.capabilities)
+    const step = (await env.finished(res.id)).items[0];
+    if (ApiTest.can("cap:camera:restore")) assert.eq([step.state, (await env.ok("GET", U(c.uid))).uid], ["ok", c.uid], "камера с restore вернулась с прежним uid");
+    else assert.eq(step.code, "NOT_SUPPORTED", "удаление камеры без restore не возвращается");
   }, { needs: ["patchUnit", "deleteUnit", "kind:camera"] });
 
   // Повтор: как в редакторе. Отменённое — правки имени, новая правка очищает стопку
@@ -517,6 +541,69 @@
     assert.eq(list.some((x) => x.redoable), false, "повторять нечего");
     for (const op of [a, b]) assert.eq((await env.call("POST", `/operations/${op.id}/redo`)).body.params.reason, "stale", "очищено");
   }, { needs: ["patchUnit", "kind:camera"] });
+
+  // С 0.49.0 (запрос ngp 105437Z, operation-undo-scope): стопка отмены и повтора — своя у каждого пользователя, список — все операции
+  // с автором (Operation.actor). Второй пользователь — POST /test/act-as: данные стенда при смене не сбрасываются
+  const roleById = (id) => FX.access.roles.find((r) => r.id === id) || null;
+  const rolesOf = (u) => u.roleIds.concat(FX.access.groups.filter((g) => g.memberIds.includes(u.id)).flatMap((g) => g.roleIds)).map(roleById).filter(Boolean);
+  const canSetup = (u) => rolesOf(u).some((r) => r.global.unr || (r.global.feat || []).includes("DEVICES_SETUP"));
+  const meLogin = () => FX.access.users.find((u) => u.id === FX.me.userId).login;
+  // Второй администратор и человек без права настройки оборудования (встроенный сервер судит право на объекты операции так)
+  const otherAdmin = () => FX.access.users.find((u) => u.enabled && u.id !== FX.me.userId && rolesOf(u).some((r) => r.global.unr)).login;
+  const noSetup = () => FX.access.users.find((u) => u.enabled && rolesOf(u).length && !canSetup(u)).login;
+  const actAs = async (env, login) => assert.eq((await env.ok("POST", "/test/act-as", { login })).login, login, `сессия ${login}`);
+  const opRow = async (env, id) => (await env.pages("/operations")).find((x) => x.id === id);
+
+  test("Своя стопка отмены: правка B не мешает A отменить свою; чужую revert и redo — 409 notOwn; список — все операции, с автором", async () => {
+    const env = await makeEnv();
+    const a = meLogin(), b = otherAdmin();
+    const [opA] = await edits(env, "Имя от A");
+    await actAs(env, b);
+    // B правит тот же объект, другое поле
+    await env.ok("PATCH", U(cam.id), { properties: { short: "2b" } }, at((await env.ok("GET", U(cam.id))).version));
+    const opB = (await env.ok("GET", "/operations")).items[0];
+    assert.eq([opA.actor, opB.actor], [a, b], "автор у каждой операции");
+    const rowA = await opRow(env, opA.id);
+    assert.eq([rowA.actor, rowA.revertible, opB.revertible], [a, false, true], "B видит операцию A, но откатить может только свою");
+    const foreign = await env.call("POST", `/operations/${opA.id}/revert`);
+    assert.status(foreign, 409, "NOT_REVERTIBLE", "чужая revert");
+    assert.eq(foreign.body.params.reason, "notOwn", "причина");
+    await actAs(env, a);
+    assert.eq([(await opRow(env, opA.id)).revertible, (await opRow(env, opB.id)).revertible], [true, false], "у A — своя стопка: его правка верхняя");
+    await undo(env, opA);
+    const now = await env.ok("GET", U(cam.id));
+    assert.eq([now.name, now.properties.short], [cam.name, "2b"], "своё отменено, правка B цела");
+    assert.eq((await opRow(env, opA.id)).redoable, true, "у A — повтор");
+    await actAs(env, b);
+    assert.eq((await opRow(env, opA.id)).redoable, false, "у B повтора чужой операции нет");
+    const foreignRedo = await env.call("POST", `/operations/${opA.id}/redo`);
+    assert.status(foreignRedo, 409, "NOT_REVERTIBLE", "чужая redo");
+    assert.eq(foreignRedo.body.params.reason, "notOwn", "причина");
+    // Новая правка B очищает только его повтор
+    await env.ok("PATCH", U(cam.id), { properties: { short: "3b" } }, at((await env.ok("GET", U(cam.id))).version));
+    await actAs(env, a);
+    await redo(env, opA);
+    assert.eq(await nameNow(env), "Имя от A", "повтор A после правки B");
+  }, { needs: ["patchUnit", "listOperations", "revertOperation", "redoOperation", "testActAs", "kind:camera"] });
+
+  test("Чужая операция: cancel и retry-failed — с правом на её объекты; без права — 403 PERMISSION_DENIED", async () => {
+    const env = await makeEnv();
+    const long = await env.ok("POST", "/operations", longPlan());
+    await actAs(env, noSetup());
+    assert.status(await env.call("POST", `/operations/${long.id}/cancel`), 403, "PERMISSION_DENIED", "cancel без права");
+    await actAs(env, otherAdmin());
+    const stopped = await env.ok("POST", `/operations/${long.id}/cancel`);
+    assert.eq([stopped.state, stopped.actor], ["done", meLogin()], "администратор остановил чужую операцию");
+    await actAs(env, meLogin());
+    const op = await env.runOperation(plan([props(camOffline.id, { short: "9z" })], { [camOffline.id]: camOffline.version }));
+    assert.eq(op.failed, 1, "шаг не выполнен");
+    await actAs(env, noSetup());
+    assert.status(await env.call("POST", `/operations/${op.id}/retry-failed`), 403, "PERMISSION_DENIED", "retry-failed без права");
+    await actAs(env, otherAdmin());
+    const again = await env.call("POST", `/operations/${op.id}/retry-failed`);
+    assert.status(again, 202, null, "retry-failed с правом");
+    assert.eq([again.body.retryOf, again.body.actor], [op.id, otherAdmin()], "повтор — операция того, кто повторил");
+  }, { needs: ["createOperation", "cancelOperation", "retryFailedOperation", "testActAs", "kind:camera"] });
 
   test("Повтор: чужая правка поля — шаг fail VERSION_MISMATCH, чужое цело; созданное не создаётся заново; не откатившееся не повторяется", async () => {
     const env = await makeEnv();

@@ -1350,7 +1350,7 @@
     const op = await env.runOperation({ idempotencyKey: key(), items: [{ uid: t2.uid, delete: true }], expectedVersions: { [t2.uid]: t2.version } });
     assert.eq(op.ok, 1, "шаг delete детектора выполнен");
     assert.status(await env.call("GET", U(c.uid)), 404, "NOT_FOUND", "поддетектор ушёл с детектором");
-  }, { needs: ["createUnits", "deleteUnit", "createOperation", "revertOperation", "kind:det", "kind:subdet"] });
+  }, { needs: ["createUnits", "deleteUnit", "createOperation", "revertOperation", "kind:det", "kind:subdet", "cap:subdet:restore"] });
 
   test("План одной операцией: patch детектора, createUnit, patch и delete поддетектора — все шаги ok, в любом порядке; откат возвращает всё", async () => {
     const env = await makeEnv();
@@ -1388,7 +1388,30 @@
       assert.eq([det2.sensitivity, "objectSize" in det2], [60, false], `порядок ${order}: откат вернул детектор`);
       assert.eq([kept.name, kept.properties.enabled !== false], ["Остаётся", true], `порядок ${order}: откат вернул поддетектор`);
     }
-  }, { needs: ["createUnits", "patchUnit", "deleteUnit", "createOperation", "revertOperation", "kind:det", "kind:subdet"] });
+  }, { needs: ["createUnits", "patchUnit", "deleteUnit", "createOperation", "revertOperation", "kind:det", "kind:subdet", "cap:subdet:restore"] });
+
+  // С 0.49.0 (запрос ngp 074420Z, delete-revert-scope): удаление откатывается только у вида с restore (UnitKind.capabilities).
+  // С restore — детектор возвращается целиком, с прежним uid и поддетекторами; без — шаг отката fail NOT_SUPPORTED
+  test("Удаление детектора det и откат: с restore у вида — возвращается целиком, с прежним uid; без restore — шаг отката fail NOT_SUPPORTED", async () => {
+    const env = await makeEnv();
+    // Трекер с поддетектором — если система заводит поддетекторы: откат возвращает и его; иначе — детектор движения
+    const subs = ApiTest.can("kind:subdet");
+    const t = await addDet(env, camU, "Для отката", subs ? { detectorKind: "other", analyticsKind: "tracker" } : { detectorKind: "motion", sensitivity: 5 });
+    const a = subs ? await addSub(env, t, "enter") : null;
+    assert.status(await env.call("DELETE", U(t.uid), undefined, v(await get(env, t.uid))), 204, null, "детектор удалён");
+    const del = (await env.ok("GET", "/operations")).items[0];
+    assert.eq(del.items.map((x) => x.targetId), [t.uid], "удаление — верх стопки");
+    const back = await env.finished((await env.ok("POST", `/operations/${del.id}/revert`)).id);
+    if (ApiTest.can("cap:det:restore")) {
+      assert.eq(back.items.map((x) => x.state), ["ok"], "откат выполнен");
+      const again = await get(env, t.uid);
+      assert.eq([again.uid, again.name, again.parentId, again.properties.detectorKind], [t.uid, t.name, t.parentId, t.properties.detectorKind], "тот же uid, имя, место, свойства");
+      if (a) assert.eq((await kidsOf(env, t.uid)).map((x) => x.uid), [a.uid], "поддетектор вернулся с прежним uid");
+    } else {
+      assert.eq(back.items.map((x) => [x.state, x.code]), [["fail", "NOT_SUPPORTED"]], "без restore шаг отката не выполнен");
+      assert.status(await env.call("GET", U(t.uid)), 404, "NOT_FOUND", "детектор не вернулся");
+    }
+  }, { needs: ["createUnits", "deleteUnit", "listOperations", "revertOperation", "kind:det"], layer: "mechanism" });
 
   test("/tree/children: у трекера hasChildren, дети в раскладках detectors и servers — вид subdet", async () => {
     const env = await makeEnv();
