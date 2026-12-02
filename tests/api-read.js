@@ -76,6 +76,21 @@
     await env.ok("POST", "/test/warmup", { seconds: 0 });
   }, { needs: ["listUnits", "getUnit", "getMe", "testWarmup"] });
 
+  // С 0.51.0 (запрос ngp 105437Z, operation-undo-scope): смена пользователя сессии стенда без сброса данных. Тест без камер —
+  // на любой системе; что от автора зависит стопка отмены, проверяет api-hardware.js
+  test("Стенд: act-as — запросы идут от другого пользователя (GET /me), данные не сброшены; неизвестный логин — 404 NOT_FOUND", async () => {
+    const env = await makeEnv();
+    const other = FX.access.users.find((x) => x.id !== FX.me.userId);
+    if (!other) ApiTest.skip("в наборе один пользователь");
+    const before = (await env.ok("GET", "/units?limit=1")).items.map((x) => [x.uid, x.version]);
+    assert.eq((await env.ok("POST", "/test/act-as", { login: other.login })).login, other.login, "ответ называет логин");
+    const me = await env.ok("GET", "/me");
+    assert.eq([me.userId, me.login], [other.id, other.login], "сессия — другой пользователь");
+    assert.eq((await env.ok("GET", "/units?limit=1")).items.map((x) => [x.uid, x.version]), before, "данные стенда те же");
+    assert.status(await env.call("POST", "/test/act-as", { login: "нет-такого" }), 404, "NOT_FOUND", "неизвестный логин");
+    assert.eq((await env.ok("GET", "/me")).login, other.login, "после отказа сессия прежняя");
+  }, { needs: ["listUnits", "getMe", "testActAs"] });
+
   test("Нет записи — 404 NOT_FOUND; нет операции — 404 NO_ROUTE", async () => {
     const env = await makeEnv();
     for (const [table, path] of TABLES) {

@@ -499,6 +499,27 @@
     stop();
   }, { needs: ["kind:camera"] });
 
+  // С 0.51.0 стенд открывает поток со списком в запросе (GET /stream?watch=…) и сам PUT не шлёт: PUT наблюдения проверяет
+  // этот тест — без камер, на любой системе (набор agents тоже)
+  test("Поток: PUT наблюдения — свой поток 204 (или 404, если поток на другом экземпляре), неизвестный clientId — 404, больше watchMax — 422 field ids", async () => {
+    const env = await makeEnv();
+    let hello = null;
+    ApiTest.subscribeForTest((m) => {
+      if (m.type === "stream.hello") hello = m;
+    });
+    await ApiTest.settle();
+    assert.ok(hello && hello.clientId, "hello пришёл");
+    const put = await env.call("PUT", `/stream/${hello.clientId}/watch`, { ids: [] });
+    if (put.status === 404) assert.status(put, 404, "NOT_FOUND", "PUT наблюдения");
+    else {
+      assert.status(put, 204, null, "PUT наблюдения");
+      const big = await env.call("PUT", `/stream/${hello.clientId}/watch`, { ids: Array.from({ length: 201 }, (x, i) => String(i)) });
+      assert.status(big, 422, "VALIDATION_FAILED", "больше watchMax");
+      assert.eq(big.body.field, "ids", "поле");
+    }
+    assert.status(await env.call("PUT", "/stream/нет/watch", { ids: [] }), 404, "NOT_FOUND", "неизвестный clientId");
+  });
+
   test("Поток: PUT не тому экземпляру — 404, новый поток держит список из запроса открытия, предел watch", async () => {
     const env = await makeEnv();
     const cam = FX.devices.find((d) => d.type === "camera" && !d.parentId && d.serverId);
