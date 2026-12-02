@@ -505,6 +505,8 @@
       }
       ctx.bump(d);
       ctx.changed("device", d);
+      // С 0.50.0: камера больше не пишет по движению — сервер снимает своё автоправило записи камеры
+      if (ctx.autoRulesCheck) ctx.autoRulesCheck(d.id);
     });
     // Параметр удаления keepFiles (0.44.0) хранилище передаёт каждому своему тому
     db.volumes.filter((v) => v.archiveId === a.id).forEach((v) => volumeRemove(ctx.legacy.unitOf(v), { keepFiles: !!(params || {}).keepFiles }, ctx));
