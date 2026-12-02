@@ -23,6 +23,9 @@
   const sorted = (list) => list.slice().sort();
   const uids = (list) => list.map((u) => u.uid);
   const dom1 = () => units().find((u) => u.kind === "domain").uid;
+  // Версия объекта — из API перед правкой, удалением и операцией, а не из набора: у чужой системы версия своя
+  const ver = async (env, uid) => (await env.ok("GET", `/units/${uid}`)).version;
+  const vers = async (env, list) => Object.fromEntries(await Promise.all(list.map(async (u) => [u.uid, await ver(env, u.uid)])));
   const query = (o) => Object.entries(o).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
 
   // Перечень страницами по limit: каждая страница не длиннее limit, без повторов
@@ -522,17 +525,27 @@
     const env = await makeEnv();
     const cases = [["server", "allocated"], ["volume", "state"], ["camera", "codec"], ["stream", "streamId"]];
     let n = 0;
+    const skipped = [];
     for (const [kind, name] of cases) {
-      const u = ofKind(kind).find((x) => x.properties && x.properties[name] !== undefined);
-      if (!u) continue;
+      // Объект вида — из API, а не из набора: uid у чужой системы свои. Вида или объекта с полем нет — вид пропускается
+      if (!ApiTest.can(`kind:${kind}`)) {
+        skipped.push(`${kind}: вида нет`);
+        continue;
+      }
+      const u = (await env.ok("GET", `/units?${query({ kind, limit: 100 })}`)).items.find((x) => x.properties && x.properties[name] !== undefined);
+      if (!u) {
+        skipped.push(`${kind}: нет объекта с ${name}`);
+        continue;
+      }
       const was = await env.ok("GET", unitPath(u.uid));
       invalid(await patch(env, u.uid, { properties: { [name]: null } }), `/properties/${name}`, "readOnly", `${kind}.${name}: null`);
       const now = await env.ok("GET", unitPath(u.uid));
       assert.eq([now.version, now.properties[name]], [was.version, was.properties[name]], `${kind}.${name}: не снято`);
       n++;
     }
-    assert.ok(n >= 3, `проверено видов: ${n}`);
-    return `видов ${n}`;
+    // Встроенный сервер на своём наборе проверяет не меньше трёх видов; чужая система — те, что у неё есть
+    if (!ApiTest.external) assert.ok(n >= 3, `проверено видов: ${n}`);
+    return `видов ${n}${skipped.length ? `; пропущено: ${skipped.join(", ")}` : ""}`;
   }, { needs: ["patchUnit", "kind:camera"] });
 
   test("x-immutable после создания — 422", async () => {
@@ -611,12 +624,13 @@
   test("действие instant ARM — 200 result, status.observed.armed, событие", async () => {
     const env = await makeEnv();
     const ctrl = ofKind(CONTROLLER).find(online);
+    const v0 = await ver(env, ctrl.uid);
     let res;
     const seen = await events(async () => (res = await env.call("POST", actionPath(ctrl.uid, "ARM"), {})));
     assert.status(res, 200, null, "ARM");
     assert.eq([res.body.result, res.body.unit.uid, res.body.unit.status.observed.armed], [{}, ctrl.uid, true], "на охране");
     const got = await env.ok("GET", unitPath(ctrl.uid));
-    assert.eq([got.status.observed.armed, got.version], [true, ctrl.version], "состояние — в status.observed, версия настроек та же");
+    assert.eq([got.status.observed.armed, got.version], [true, v0], "состояние — в status.observed, версия настроек та же");
     const ev = seen.find((m) => m.type === "entity.changed" && m.entityId === ctrl.uid);
     assert.ok(ev && ev.kind === CONTROLLER && ev.version === ctrl.version, "entity.changed с kind вида");
     assert.eq((await env.ok("POST", actionPath(ctrl.uid, "DISARM"), {})).unit.status.observed.armed, false, "DISARM — снят с охраны");
@@ -672,7 +686,7 @@
     const env = await makeEnv();
     const u = t1(), ctrl = ofKind(CONTROLLER)[0], sensor = ofKind(SENSOR)[0];
     const items = [{ uid: u.uid, patch: { properties: { mode: "off" } } }, { uid: ctrl.uid, patch: { properties: { mode: "manual" } } }, { uid: sensor.uid, patch: { properties: { mode: "auto" } } }];
-    const expectedVersions = Object.fromEntries([u, ctrl, sensor].map((x) => [x.uid, x.version]));
+    const expectedVersions = await vers(env, [u, ctrl, sensor]);
     const op = await env.runOperation({ idempotencyKey: ApiTest.key(), items, expectedVersions });
     assert.eq(op.items.map((x) => [x.targetId, x.state, x.code]), [[u.uid, "ok", null], [ctrl.uid, "ok", null], [sensor.uid, "fail", "VALIDATION_FAILED"]], "у датчика нет поля mode — отказ строки");
     assert.eq([op.items[2].params.field, op.items[2].params.keyword], ["/properties/mode", "additionalProperties"], "указатель на поле");
@@ -689,12 +703,13 @@
     const items = [{ uid: ctrl.uid, action: "ARM" }, { uid: ctrl.uid, createUnit: { kind: SENSOR, properties: { zone: "Новая" } } }, { uid: u.uid, folders: [folder.uid] }, { uid: sensor.uid, delete: true },
       { uid: owner, createUnit: { kind: ROWS, properties: { slot: 5, channelType: "io" } } }];
     assert.status(await env.call("POST", "/operations", { idempotencyKey: ApiTest.key(), items, expectedVersions: {} }), 428, "PRECONDITION_REQUIRED", "нет версий для folders и delete");
-    const stale = await env.call("POST", "/operations", { idempotencyKey: ApiTest.key(), items, expectedVersions: { [u.uid]: "old", [sensor.uid]: sensor.version } });
+    const v = await vers(env, [u, sensor]);
+    const stale = await env.call("POST", "/operations", { idempotencyKey: ApiTest.key(), items, expectedVersions: { [u.uid]: v[u.uid] === "old" ? "old2" : "old", [sensor.uid]: v[sensor.uid] } });
     assert.status(stale, 412, "VERSION_MISMATCH", "чужая версия");
     assert.eq(stale.body.current.uid, u.uid, "current — объект, чья версия не совпала");
-    assert.status(await env.call("POST", "/operations", { idempotencyKey: ApiTest.key(), items: [{ uid: u.uid, patch: {}, delete: true }], expectedVersions: { [u.uid]: u.version } }), 422, "VALIDATION_FAILED", "в шаге два действия");
+    assert.status(await env.call("POST", "/operations", { idempotencyKey: ApiTest.key(), items: [{ uid: u.uid, patch: {}, delete: true }], expectedVersions: { [u.uid]: v[u.uid] } }), 422, "VALIDATION_FAILED", "в шаге два действия");
     // wait не делает мгновенной операцию с командой, созданием и удалением: 202, шаги по часам
-    const start = await env.call("POST", "/operations", { idempotencyKey: ApiTest.key(), items, expectedVersions: { [u.uid]: u.version, [sensor.uid]: sensor.version }, wait: true });
+    const start = await env.call("POST", "/operations", { idempotencyKey: ApiTest.key(), items, expectedVersions: v, wait: true });
     assert.status(start, 202, null, "POST /operations");
     assert.eq(start.body.state, "running", "с wait, но шаги не мгновенные — идёт по шагам");
     if (env.frozen) assert.status(await patch(env, u.uid, { name: "Пока идёт операция" }), 409, "BUSY", "объект операции занят");
@@ -724,7 +739,7 @@
     const env = await makeEnv({ fixturePatch: { kinds } });
     const items = [{ uid: s1.uid, patch: { name: "Мост 1" } }, { uid: ctrl.uid, createUnit: { kind: SENSOR, name: "Мост новый", properties: { zone: "Мост" } } },
       { uid: s2.uid, move: ctrl2.uid }, { uid: s1b.uid, delete: true }];
-    const res = await env.call("POST", "/operations", { idempotencyKey: ApiTest.key(), items, expectedVersions: { [s1.uid]: s1.version, [s2.uid]: s2.version, [s1b.uid]: s1b.version }, wait: false });
+    const res = await env.call("POST", "/operations", { idempotencyKey: ApiTest.key(), items, expectedVersions: await vers(env, [s1, s2, s1b]), wait: false });
     assert.status(res, 202, null, "POST /operations");
     const op = await env.finished(res.body.id);
     assert.eq(op.items.map((x) => [x.state, x.code || null]), [["ok", null], ["ok", null], ["ok", null], ["ok", null]], "все шаги выполнены");
@@ -803,7 +818,8 @@
   test("/objects/delete по uid любого вида: с дочерними, откат возвращает", async () => {
     const env = await makeEnv();
     const a = t1(), b = t2(), sensor = ofKind(SENSOR)[0], row = ofKind(ROWS)[0];
-    const res = await env.ok("POST", "/objects/delete", { idempotencyKey: ApiTest.key(), items: [{ id: a.uid, version: a.version }, { id: b.uid, version: b.version }, { id: sensor.uid, version: "stale" }, { id: row.uid, version: row.version }] });
+    const v = await vers(env, [a, b, sensor, row]);
+    const res = await env.ok("POST", "/objects/delete", { idempotencyKey: ApiTest.key(), items: [{ id: a.uid, version: v[a.uid] }, { id: b.uid, version: v[b.uid] }, { id: sensor.uid, version: v[sensor.uid] === "stale" ? "stale2" : "stale" }, { id: row.uid, version: v[row.uid] }] });
     assert.eq(sorted(res.done), sorted([a.uid, b.uid, row.uid]), "удалены: объект с дочерним и строка таблицы");
     assert.eq(res.failed, [{ id: sensor.uid, code: "VERSION_MISMATCH" }], "чужая версия — отказ строки");
     for (const x of [a, b, row]) assert.status(await env.call("GET", unitPath(x.uid)), 404, "NOT_FOUND", `${x.name} удалён`);
@@ -1080,9 +1096,10 @@
     const env = await makeEnv();
     const a = t1(), b = t2(), other = ofKind(CONTROLLER)[0];
     // Операция A: сначала контроллер, затем дочерний b — его шаг ждёт, пока выполняется удаление родителя из операции B
-    const opA = await env.ok("POST", "/operations", { idempotencyKey: ApiTest.key(), expectedVersions: { [other.uid]: other.version, [b.uid]: b.version },
+    const v = await vers(env, [other, b, a]);
+    const opA = await env.ok("POST", "/operations", { idempotencyKey: ApiTest.key(), expectedVersions: { [other.uid]: v[other.uid], [b.uid]: v[b.uid] },
       items: [{ uid: other.uid, patch: { properties: { mode: "manual" } } }, { uid: b.uid, patch: { properties: { notes: "занят" } } }] });
-    const opB = await env.ok("POST", "/operations", { idempotencyKey: ApiTest.key(), expectedVersions: { [a.uid]: a.version }, items: [{ uid: a.uid, delete: true }] });
+    const opB = await env.ok("POST", "/operations", { idempotencyKey: ApiTest.key(), expectedVersions: { [a.uid]: v[a.uid] }, items: [{ uid: a.uid, delete: true }] });
     const doneB = await env.finished(opB.id);
     assert.eq([doneB.items[0].state, doneB.items[0].code, (doneB.items[0].params || {}).targetId], ["fail", "BUSY", b.uid], "удаление родителя — отказ: дочерний занят");
     const doneA = await env.finished(opA.id);
@@ -1242,9 +1259,9 @@
     assert.status(one, 422, "VALIDATION_FAILED", "DELETE с параметром");
     assert.eq(one.body.field, "keepFiles", "field — имя параметра");
     assert.status(await env.call("GET", `/units/${t1.uid}`), 200, null, "объект на месте");
-    const group = await env.ok("POST", "/objects/delete", { idempotencyKey: ApiTest.key(), items: [{ id: t1.uid, version: t1.version, options: { keepFiles: true } }] });
+    const group = await env.ok("POST", "/objects/delete", { idempotencyKey: ApiTest.key(), items: [{ id: t1.uid, version: await ver(env, t1.uid), options: { keepFiles: true } }] });
     assert.eq([group.done, group.failed], [[], [{ id: t1.uid, code: "VALIDATION_FAILED" }]], "/objects/delete с options");
-    const op = await env.runOperation({ idempotencyKey: ApiTest.key(), items: [{ uid: t2.uid, delete: true, params: { keepFiles: true } }], expectedVersions: { [t2.uid]: t2.version } });
+    const op = await env.runOperation({ idempotencyKey: ApiTest.key(), items: [{ uid: t2.uid, delete: true, params: { keepFiles: true } }], expectedVersions: await vers(env, [t2]) });
     assert.eq(op.items.map((x) => [x.state, x.code]), [["fail", "VALIDATION_FAILED"]], "шаг delete с params");
     assert.status(await env.call("DELETE", `/units/${t1.uid}`, undefined, { "If-Match": await env.etag(`/units/${t1.uid}`) }), 204, null, "без параметров — удалён, как раньше");
   }, { needs: ["deleteUnit", "deleteObjects", "createOperation", "getUnit"] });

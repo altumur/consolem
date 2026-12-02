@@ -20,6 +20,8 @@
   const GB = 1024 ** 3;
   const v = (rec) => ({ "If-Match": `"${rec.version}"` });
   const U = (uid) => `/units/${uid}`;
+  // Версия записи набора — из API перед правкой и удалением (у чужой системы версия своя); v — для записей, прочитанных из API
+  const cur = async (env, rec) => ({ "If-Match": await env.etag(U(rec.uid || rec.id)) });
   const of = (kind) => FX.archives.find((a) => a.kind === kind);
   const edge = of("edge");
   const backup = of("backup");
@@ -77,7 +79,7 @@
     const local2 = await set(env, made, { recordMode: "always" });
     assert.eq(local2.properties.recordMode, "always", "режим правится");
     const a = FX.archives.find((x) => x.kind === "local");
-    field(await env.call("PATCH", U(a.id), { properties: { recordMode: "always" } }, v(a)), "VALIDATION_FAILED", P("recordMode"), "у локального поля нет");
+    field(await env.call("PATCH", U(a.id), { properties: { recordMode: "always" } }, await cur(env, a)), "VALIDATION_FAILED", P("recordMode"), "у локального поля нет");
     // «Авто»: null снимает поле, откат возвращает значение, откат «вернуть режим» — снова отсутствие поля
     assert.eq(archiveKind("edge").archiveModeDefault, "backup", "вид предлагает «при сбое»");
     const auto = await set(env, local2, { recordMode: null });
@@ -97,7 +99,7 @@
     assert.eq([row.recordMode, row.readOnly], ["backup", true], "строка");
     assert.ok(!(await get(env, cam.id)).properties.extraArchives, "у камеры другого сервера строки нет");
     field(await put(env, c, { extraArchives: [{ archiveId: edge.id, recordMode: "backup", stream: "main" }] }), "NOT_SUPPORTED", P("extraArchives"), "строку не посылают");
-    await env.ok("PATCH", U(edge.id), { properties: { recordMode: "always" } }, v(edge));
+    await env.ok("PATCH", U(edge.id), { properties: { recordMode: "always" } }, await cur(env, edge));
     const c2 = await get(env, c.uid);
     assert.eq(c2.properties.extraArchives.find((x) => x.archiveId === edge.id).recordMode, "always", "строка показывает режим архива");
     assert.ok(c2.version !== c.version, "видимое изменилось — версия тоже");
@@ -138,8 +140,8 @@
   test("Архив не принимает записи: новая привязка — отказ, инциденты всегда false", async () => {
     const env = await makeEnv();
     assert.eq(incidents.admits, false, "инциденты");
-    field(await env.call("PATCH", U(incidents.id), { properties: { admits: true } }, v(incidents)), "VALIDATION_FAILED", P("admits"), "инциденты всегда false");
-    const off = await env.ok("PATCH", U(local.id), { properties: { admits: false } }, v(local));
+    field(await env.call("PATCH", U(incidents.id), { properties: { admits: true } }, await cur(env, incidents)), "VALIDATION_FAILED", P("admits"), "инциденты всегда false");
+    const off = await env.ok("PATCH", U(local.id), { properties: { admits: false } }, await cur(env, local));
     assert.eq(off.properties.admits, false, "выключено");
     const free = FX.devices.find((d) => d.type === "camera" && d.serverId === local.serverId && d.archiveId !== local.id);
     if (free) field(await put(env, await get(env, free.id), { archiveId: local.id, recordMode: "always" }), "VALIDATION_FAILED", P("archiveId"), "новая камера");
@@ -152,7 +154,7 @@
     const env = await makeEnv();
     const vol = FX.volumes.find((x) => x.sizeBytes > 2 * GB && x.shrinkPendingBytes == null);
     const less = vol.sizeBytes - GB;
-    const patch = (properties, rec) => env.call("PATCH", U(vol.id), { properties }, v(rec || vol));
+    const patch = async (properties, rec) => env.call("PATCH", U(vol.id), { properties }, rec ? v(rec) : await cur(env, vol));
     field(await patch({ sizeBytes: less }), "VALIDATION_FAILED", P("sizeBytes"), "без подтверждения");
     field(await patch({ sizeBytes: less, confirmShrinkBytes: less + 1 }), "VALIDATION_FAILED", P("confirmShrinkBytes"), "другое число");
     const res = (await patch({ sizeBytes: less, confirmShrinkBytes: less })).body;
@@ -166,7 +168,7 @@
     const env = await makeEnv();
     const vol = FX.volumes.find((x) => x.shrinkPendingBytes != null);
     const n = vol.shrinkPendingBytes;
-    const res = await env.ok("PATCH", U(vol.id), { properties: { sizeBytes: n, confirmShrinkBytes: n } }, v(vol));
+    const res = await env.ok("PATCH", U(vol.id), { properties: { sizeBytes: n, confirmShrinkBytes: n } }, await cur(env, vol));
     assert.eq([res.properties.sizeBytes, "shrinkPendingBytes" in ((res.status || {}).observed || {})], [n, false], "подтверждено, ожидания нет");
     const off = await env.ok("PATCH", U(vol.id), { properties: { enabled: false } }, v(res));
     assert.eq([off.properties.enabled, off.properties.state], [false, "off"], "выключен");
@@ -270,7 +272,7 @@
   test("Том: «только чтение» (профиль 1.2) — writeStopped хранится, состояние не меняется, откат возвращает запись", async () => {
     const env = await makeEnv();
     const vol = FX.volumes.find((x) => x.state === "ready" && x.enabled !== false && !x.writeStopped && x.shrinkPendingBytes == null);
-    const ro = await env.ok("PATCH", U(vol.id), { properties: { writeStopped: true } }, v(vol));
+    const ro = await env.ok("PATCH", U(vol.id), { properties: { writeStopped: true } }, await cur(env, vol));
     assert.eq([ro.properties.writeStopped, ro.properties.state, ro.properties.enabled ?? true], [true, "ready", true], "только чтение: том включён и готов");
     assert.eq((await get(env, vol.id)).properties.writeStopped, true, "сервер хранит значение");
     const back = await env.finished((await env.ok("POST", `/operations/${(await lastOp(env)).id}/revert`)).id);

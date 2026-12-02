@@ -25,6 +25,10 @@
   // Шаг плана по uid: правка свойств, имени, папок
   const props = (uid, properties) => ({ uid, patch: { properties } });
   const named = (uid, name) => ({ uid, patch: { name } });
+  // Версия объекта — из API (GET перед правкой, удалением, операцией), а не из набора: у чужой системы версия своя и
+  // непрозрачная. «Версия не изменилась» — сравнение с прочитанной в начале теста
+  const ver = async (env, id) => (await env.ok("GET", U(id))).version;
+  const vers = async (env, ids) => Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await ver(env, id)])));
   const inFolder = async (env, folderId) => (await env.pages(`/units?folderId=${folderId}&limit=1000`)).map((u) => u.uid);
 
   /* ===== PATCH /units/{uid} — сразу, без очереди (переименование в дереве) ===== */
@@ -34,10 +38,11 @@
     const seen = [];
     const stop = ApiTest.subscribeForTest((m) => m.entityId === cam.id && seen.push([m.type, m.kind]), [cam.id]);
     await ApiTest.settle();
+    const v0 = await ver(env, cam.id);
     const res = await env.call("PATCH", U(cam.id), { name: "Главный вход — новый" }, { "If-Match": await env.etag(U(cam.id)) });
     assert.status(res, 200);
     assert.eq(res.body.name, "Главный вход — новый", "имя");
-    assert.ok(res.body.version !== cam.version, "версия изменилась");
+    assert.ok(res.body.version !== v0, "версия изменилась");
     assert.eq(res.headers.etag, `"${res.body.version}"`, "ETag — новая версия");
     assert.eq((await env.ok("GET", U(cam.id))).name, "Главный вход — новый", "сохранено");
     await ApiTest.settle();
@@ -48,18 +53,20 @@
   test("Устройство: без If-Match — 428, старая версия — 412 с актуальным объектом", async () => {
     const env = await makeEnv();
     assert.status(await env.call("PATCH", U(cam.id), { name: "x" }), 428, "PRECONDITION_REQUIRED");
+    const was = await env.ok("GET", U(cam.id));
     const stale = await env.etag(U(cam.id));
     await env.ok("PATCH", U(cam.id), { properties: { short: "1a" } }, { "If-Match": stale });
     const res = await env.call("PATCH", U(cam.id), { name: "x" }, { "If-Match": stale });
     assert.status(res, 412, "VERSION_MISMATCH");
     assert.eq(res.body.current.properties.short, "1a", "актуальный объект в теле");
-    assert.ok(res.body.current.version !== cam.version, "у него новая версия");
-    assert.eq((await env.ok("GET", U(cam.id))).name, cam.name, "ничего не изменилось");
+    assert.ok(res.body.current.version !== was.version, "у него новая версия");
+    assert.eq((await env.ok("GET", U(cam.id))).name, was.name, "ничего не изменилось");
   }, { needs: ["patchUnit", "kind:camera"] });
 
   test("Устройство: пустое имя — 422 NAME_REQUIRED; чужое поле или тип — 422 VALIDATION_FAILED; нет устройства — 404", async () => {
     const env = await makeEnv();
-    const h = at(cam.version);
+    const v0 = await ver(env, cam.id);
+    const h = at(v0);
     const bad = async (body, code, field, msg) => {
       const r = await env.call("PATCH", U(cam.id), body, h);
       assert.status(r, 422, code, msg);
@@ -73,12 +80,13 @@
     // Поле другого вида (у камеры его нет): схема вида — только её поля
     await bad({ properties: { words: ["чек"] } }, "VALIDATION_FAILED", "/properties/words", "поле источника событий");
     assert.status(await env.call("PATCH", U(UNKNOWN), { name: "x" }, h), 404, "NOT_FOUND");
-    assert.eq((await env.ok("GET", U(cam.id))).version, cam.version, "версия не изменилась");
+    assert.eq(await ver(env, cam.id), v0, "версия не изменилась");
   }, { needs: ["patchUnit", "kind:camera"] });
 
   test("Маска приватности камеры (privacyMasks, с 0.17.0): 3–64 точки, доли кадра 0–1, не больше 16 областей; null убирает маску", async () => {
     const env = await makeEnv();
-    const h = at(cam.version);
+    const v0 = await ver(env, cam.id);
+    const h = at(v0);
     const sq = [[0.1, 0.1], [0.3, 0.1], [0.3, 0.3], [0.1, 0.3]];
     const bad = async (masks, field, msg) => {
       const r = await env.call("PATCH", U(cam.id), { properties: { privacyMasks: masks } }, h);
@@ -90,7 +98,7 @@
     await bad([{ points: sq }, { points: [[0.1, 0.1], [1.2, 0.1], [0.3, 0.3]] }], "/properties/privacyMasks/1/points/1/0", "x больше 1");
     await bad(Array.from({ length: 17 }, () => ({ points: sq })), "/properties/privacyMasks", "17 областей — много");
     await bad([{ points: sq, look: "black" }], "/properties/privacyMasks/0/look", "чужое поле области");
-    assert.eq((await env.ok("GET", U(cam.id))).version, cam.version, "отказ ничего не меняет");
+    assert.eq(await ver(env, cam.id), v0, "отказ ничего не меняет");
     const masks = Array.from({ length: 16 }, () => ({ points: sq }));
     let u = await env.ok("PATCH", U(cam.id), { properties: { privacyMasks: masks } }, h);
     assert.eq(u.properties.privacyMasks, masks, "16 областей сервер хранит как есть");
@@ -125,7 +133,7 @@
 
   test("Устройство: null убирает поле; пароль — секрет: не возвращается, только secrets; логин читается", async () => {
     const env = await makeEnv();
-    let d = await env.ok("PATCH", U(cam.id), { properties: { identifier: null, login: "admin", password: "s3cret" } }, at(cam.version));
+    let d = await env.ok("PATCH", U(cam.id), { properties: { identifier: null, login: "admin", password: "s3cret" } }, at(await ver(env, cam.id)));
     assert.ok(!("identifier" in d.properties), "поле убрано");
     // Как Device.login в базовом контракте: логин — читаемое свойство, writeOnly только пароль
     assert.eq([d.properties.login, d.secrets && d.secrets.password, "password" in d.properties, d.secrets && d.secrets.login], ["admin", true, false, undefined], "пароль скрыт, логин виден");
@@ -145,7 +153,7 @@
       named(cam.id, "Вход — главный"),
       props(cam.id, { recordMode: "motion", preRecordSec: 7 }),
       { uid: cam.id, folders },
-    ], { [cam.id]: cam.version }));
+    ], await vers(env, [cam.id])));
     assert.status(res, 202);
     assert.eq([res.body.state, res.body.total, res.body.done], ["running", 3, 0], "принята, ещё не выполнялась");
     if (env.frozen) {
@@ -165,20 +173,21 @@
 
   test("Операция: версия объекта не та, что в плане — 412, ничего не выполняется; версии нет — 428", async () => {
     const env = await makeEnv();
-    const res = await env.call("POST", "/operations", plan([named(cam.id, "x")], { [cam.id]: "stale" }));
+    const was = await env.ok("GET", U(cam.id));
+    const res = await env.call("POST", "/operations", plan([named(cam.id, "x")], { [cam.id]: was.version === "stale" ? "stale2" : "stale" }));
     assert.status(res, 412, "VERSION_MISMATCH");
     assert.eq(res.body.current.uid, cam.id, "актуальный объект в теле");
     assert.status(await env.call("POST", "/operations", plan([named(cam.id, "x")], {})), 428, "PRECONDITION_REQUIRED");
-    assert.eq((await env.ok("GET", U(cam.id))).name, cam.name, "не изменилось");
+    assert.eq((await env.ok("GET", U(cam.id))).name, was.name, "не изменилось");
   }, { needs: ["kind:camera"] });
 
   test("Операция: шаг с patch и folders сразу, пустой шаг, нет устройства, папка чужого домена — отказ до выполнения", async () => {
     const env = await makeEnv();
-    const v = { [cam.id]: cam.version };
+    const v = await vers(env, [cam.id]);
     assert.status(await env.call("POST", "/operations", plan([{ uid: cam.id, patch: { name: "x" }, folders: [] }], v)), 422, "VALIDATION_FAILED", "оба");
     assert.status(await env.call("POST", "/operations", plan([{ uid: cam.id }], v)), 422, "VALIDATION_FAILED", "ни одного");
     // Объекта шага нет — как POST /folders/{id}/devices базы: 422 на всю операцию, указатель на uid шага, ничего не применено
-    const none = await env.call("POST", "/operations", plan([{ uid: cam.id, folders: folderOf(cam.id).concat(otherFolder.id) }, { uid: UNKNOWN, folders: [otherFolder.id] }], { [cam.id]: cam.version, [UNKNOWN]: "1" }));
+    const none = await env.call("POST", "/operations", plan([{ uid: cam.id, folders: folderOf(cam.id).concat(otherFolder.id) }, { uid: UNKNOWN, folders: [otherFolder.id] }], Object.assign({}, v, { [UNKNOWN]: "1" })));
     assert.status(none, 422, "VALIDATION_FAILED", "нет устройства");
     assert.eq([none.body.field, none.body.params.targetId], ["/items/1/uid", UNKNOWN], "указатель — uid шага, объект — params.targetId");
     assert.ok(!(await inFolder(env, otherFolder.id)).includes(cam.id), "шаг существующего объекта не применён");
@@ -200,14 +209,15 @@
     const other = FX.devices.find((d) => d.type === "camera" && d.domainId === cam.domainId && d.id !== cam.id && !folderOf(d.id).includes(otherFolder.id));
     if (!alien || !other) return;
     const before = await inFolder(env, otherFolder.id);
+    const v = await vers(env, [other.id, cam.id]);
     const res = await env.call("POST", "/operations", plan([
       { uid: other.id, folders: folderOf(other.id).concat(otherFolder.id) },
       { uid: cam.id, folders: folderOf(cam.id).concat(alien.id) },
-    ], { [other.id]: other.version, [cam.id]: cam.version }));
+    ], v));
     assert.status(res, 422, "VALIDATION_FAILED");
     assert.eq([res.body.field, res.body.params.targetId], ["/items/1/folders/" + folderOf(cam.id).length, cam.id], "отказ — у второго шага");
     assert.eq(await inFolder(env, otherFolder.id), before, "первый шаг не применён: состав папки прежний");
-    assert.eq((await env.ok("GET", U(other.id))).version, other.version, "версия объекта первого шага прежняя");
+    assert.eq(await ver(env, other.id), v[other.id], "версия объекта первого шага прежняя");
     assert.eq((await env.ok("GET", "/operations?limit=5")).items.filter((x) => !x.single).length, 0, "операции не было");
   }, { needs: ["kind:camera", "listOperations"] });
 
@@ -220,7 +230,7 @@
       named(cam.id, "Вход — сразу"),
       { uid: cam.id, folders: folderOf(cam.id).concat(otherFolder.id) },
       { uid: camOffline.id, patch: { name: "не примется" } },
-    ], { [cam.id]: cam.version, [camOffline.id]: camOffline.version }), { wait: true }));
+    ], await vers(env, [cam.id, camOffline.id])), { wait: true }));
     assert.status(res, 200, null, "выполнена в запросе");
     assert.eq([res.body.state, res.body.total, res.body.done, res.body.ok, res.body.failed], ["done", 3, 3, 2, 1], "итог сразу");
     assert.eq(res.body.items.map((x) => [x.state, x.code]), [["ok", null], ["ok", null], ["fail", "SERVER_OFFLINE"]], "по строкам: отказ одного шага — его строка");
@@ -239,7 +249,7 @@
 
   test("Операция: повтор с тем же idempotencyKey — та же операция, второй раз не выполняется", async () => {
     const env = await makeEnv();
-    const body = plan([props(cam.id, { short: "1b" })], { [cam.id]: cam.version });
+    const body = plan([props(cam.id, { short: "1b" })], await vers(env, [cam.id]));
     const a = await env.call("POST", "/operations", body);
     const b = await env.call("POST", "/operations", body);
     assert.status(b, 202);
@@ -250,31 +260,32 @@
 
   // Длинная операция: 20 камер на серверах со связью, cam — последним шагом. Пока она идёт, с ней можно
   // делать что угодно и при часах, которые не остановить
-  function longPlan() {
+  async function longPlan(env) {
     const online = new Set(FX.servers.filter((s) => s.online).map((s) => s.id));
     const cams = FX.devices.filter((d) => d.type === "camera" && d.id !== cam.id && online.has(d.serverId)).slice(0, 19).concat(cam);
-    return plan(cams.map((c) => props(c.id, { short: c.short || "x" })), Object.fromEntries(cams.map((c) => [c.id, c.version])));
+    return plan(cams.map((c) => props(c.id, { short: c.short || "x" })), await vers(env, cams.map((c) => c.id)));
   }
 
   test("Операция: над объектом уже идёт другая — 409 BUSY", async () => {
     const env = await makeEnv();
-    await env.ok("POST", "/operations", longPlan());
-    assert.status(await env.call("POST", "/operations", plan([props(cam.id, { short: "1d" })], { [cam.id]: cam.version })), 409, "BUSY");
+    await env.ok("POST", "/operations", await longPlan(env));
+    assert.status(await env.call("POST", "/operations", plan([props(cam.id, { short: "1d" })], await vers(env, [cam.id]))), 409, "BUSY");
   }, { needs: ["kind:camera"] });
 
   test("Операция: пока идёт, её объекты не меняются и другими запросами — 409 BUSY, в групповом удалении — failed BUSY; после отмены — можно", async () => {
     const env = await makeEnv();
-    const res = await env.ok("POST", "/operations", longPlan());
+    const was = await env.ok("GET", U(cam.id));
+    const res = await env.ok("POST", "/operations", await longPlan(env));
     const free = FX.devices.find((d) => d.type === "camera" && !res.items.some((x) => x.targetId === d.id));
-    const h = at(cam.version);
+    const h = at(was.version);
     const patch = await env.call("PATCH", U(cam.id), { properties: { short: "1h" } }, h);
     assert.status(patch, 409, "BUSY", "одиночная правка");
     assert.eq(patch.body.params, { targetId: cam.id }, "какой объект занят");
     assert.status(await env.call("DELETE", U(cam.id), undefined, h), 409, "BUSY", "удаление");
     // Групповое удаление: занятое — failed BUSY, остальное выполнено
-    const batch = await env.ok("POST", "/objects/delete", { idempotencyKey: key(), items: [{ id: cam.id, version: cam.version }, { id: free.id, version: (await env.ok("GET", U(free.id))).version }] });
+    const batch = await env.ok("POST", "/objects/delete", { idempotencyKey: key(), items: [{ id: cam.id, version: was.version }, { id: free.id, version: await ver(env, free.id) }] });
     assert.eq([batch.failed, batch.done], [[{ id: cam.id, code: "BUSY" }], [free.id]], "занятое — failed, остальное выполнено");
-    assert.eq((await env.ok("GET", U(cam.id))).properties.short, cam.short, "занятое не изменилось");
+    assert.eq((await env.ok("GET", U(cam.id))).properties.short, was.properties.short, "занятое не изменилось");
     // cam — последний шаг: при любых часах к отмене он ещё ждёт
     const cancelled = await env.ok("POST", `/operations/${res.id}/cancel`);
     assert.eq(cancelled.items[cancelled.items.length - 1].state, "cancel", "шаг cam отменён");
@@ -287,10 +298,10 @@
     const dev = await env.ok("GET", U(cam.id));
     const folder = FX.folders.find((f) => f.domainId === dev.domainId && !f.deviceIds.includes(cam.id));
     if (!folder) return;
-    const p = longPlan();
+    const p = await longPlan(env);
     p.items[p.items.length - 1] = { uid: cam.id, folders: [folder.id] };
+    const h = at(await ver(env, folder.id));
     const res = await env.ok("POST", "/operations", p);
-    const h = at(folder.version);
     const del = await env.call("DELETE", U(folder.id), undefined, h);
     assert.status(del, 409, "BUSY", "удаление папки из шага");
     assert.eq(del.body.params, { targetId: folder.id }, "занята сама папка");
@@ -303,23 +314,24 @@
   test("Операция: частичный успех — сервер без связи и превышенная лицензия дают fail с кодом, остальное выполняется", async () => {
     const env = await makeEnv();
     const items = [props(cam.id, { short: "1e" }), props(camOffline.id, { short: "9z" })];
-    const versions = { [cam.id]: cam.version, [camOffline.id]: camOffline.version };
+    const versions = await vers(env, [cam.id, camOffline.id]);
+    const offlineWas = await env.ok("GET", U(camOffline.id));
     if (camLicense) {
-      const lic = await env.ok("PATCH", U(camLicense.id), { properties: { enabled: false } }, at(camLicense.version));
+      const lic = await env.ok("PATCH", U(camLicense.id), { properties: { enabled: false } }, at(await ver(env, camLicense.id)));
       items.push(props(camLicense.id, { enabled: true }));
       versions[camLicense.id] = lic.version;
     }
     const op = await env.runOperation(plan(items, versions));
     assert.eq(op.items.map((x) => [x.state, x.code]), [["ok", null], ["fail", "SERVER_OFFLINE"]].concat(camLicense ? [["fail", "LICENSE_EXCEEDED"]] : []), "по шагам");
     assert.eq([op.ok, op.failed], [1, items.length - 1], "счётчики");
-    assert.eq((await env.ok("GET", U(camOffline.id))).properties.short, camOffline.short, "без связи — не изменилось");
+    assert.eq((await env.ok("GET", U(camOffline.id))).properties.short, offlineWas.properties.short, "без связи — не изменилось");
     if (camLicense) assert.eq((await env.ok("GET", U(camLicense.id))).properties.enabled, false, "лицензия — осталось выключенным");
     return camLicense ? "" : "камер с превышенной лицензией в наборе нет";
   }, { needs: ["patchUnit", "kind:camera"] });
 
   test("Операция: пауза — шаги стоят; продолжить — идут; отменить оставшееся — cancel", async () => {
     const env = await makeEnv();
-    const res = await env.ok("POST", "/operations", longPlan());
+    const res = await env.ok("POST", "/operations", await longPlan(env));
     if (env.frozen) await env.advance(1);
     const paused = await env.ok("POST", `/operations/${res.id}/pause`);
     assert.eq(paused.state, "paused", "пауза");
@@ -343,7 +355,7 @@
     const op = await env.runOperation(plan([
       props(cam.id, { short: "1f" }),
       props(camOffline.id, { short: "9y" }),
-    ], { [cam.id]: cam.version, [camOffline.id]: camOffline.version }));
+    ], await vers(env, [cam.id, camOffline.id])));
     const res = await env.call("POST", `/operations/${op.id}/retry-failed`);
     assert.status(res, 202);
     assert.eq([res.body.retryOf, res.body.items.map((x) => x.targetId)], [op.id, [camOffline.id]], "что повторяется");
@@ -355,10 +367,11 @@
   test("Операция: «Отменить» — объекты возвращаются к «до» обратной операцией, второй раз нельзя", async () => {
     const env = await makeEnv();
     const before = folderOf(cam.id);
+    const was = await env.ok("GET", U(cam.id));
     const op = await env.runOperation(plan([
       { uid: cam.id, patch: { name: "Временное имя", properties: { recordMode: "motion" } } },
       { uid: cam.id, folders: before.concat(otherFolder.id) },
-    ], { [cam.id]: cam.version }));
+    ], { [cam.id]: was.version }));
     const res = await env.call("POST", `/operations/${op.id}/revert`);
     assert.status(res, 202);
     assert.eq(res.body.revertOf, op.id, "чья отмена");
@@ -366,7 +379,7 @@
     assert.eq([back.ok, back.failed], [1, 1], "поля вернулись, папки вне отката");
     assert.eq(back.items.map((x) => x.code), ["NOT_SUPPORTED", null], "шаг папок — fail");
     const d = await env.ok("GET", U(cam.id));
-    assert.eq([d.name, d.properties.recordMode], [cam.name, cam.recordMode], "поля вернулись");
+    assert.eq([d.name, d.properties.recordMode], [was.name, was.properties.recordMode], "поля вернулись");
     const twice = await env.call("POST", `/operations/${op.id}/revert`);
     assert.status(twice, 409, "NOT_REVERTIBLE", "второй раз");
     assert.eq(twice.body.params.reason, "reverted", "причина");
@@ -377,7 +390,7 @@
   // система: детектор пропал (событие стенда device.lost) — камеры, что писали по нему, теряют его из recordDetectorIds
   const dets = FX.devices.filter((d) => d.type === "det").slice(0, 2).map((d) => d.id);
   const lost = (env, id) => env.ok("POST", "/test/events", { type: "device.lost", deviceId: id });
-  const recordBy = (env, ids) => env.ok("PATCH", U(cam.id), { properties: { recordDetectorIds: ids } }, at(cam.version));
+  const recordBy = async (env, ids) => env.ok("PATCH", U(cam.id), { properties: { recordDetectorIds: ids } }, at(await ver(env, cam.id)));
 
   test("Операция: «Отменить» после чужой правки того же поля — шаг отката fail VERSION_MISMATCH, чужое не затирается", async () => {
     const env = await makeEnv();
@@ -392,18 +405,19 @@
 
   test("Операция: правка другого поля откату не мешает", async () => {
     const env = await makeEnv();
+    const was = await env.ok("GET", U(cam.id));
     const c = await recordBy(env, [dets[0]]);
     const op = await env.runOperation(plan([named(cam.id, "Моё имя")], { [cam.id]: c.version }));
     await lost(env, dets[0]);
     const res = await env.ok("POST", `/operations/${op.id}/revert`);
     assert.eq((await env.finished(res.id)).ok, 1, "откат выполнен");
     const now = await env.ok("GET", U(cam.id));
-    assert.eq([now.name, now.properties.recordDetectorIds], [cam.name, []], "своё вернулось, чужое цело");
+    assert.eq([now.name, now.properties.recordDetectorIds], [was.name, []], "своё вернулось, чужое цело");
   }, { needs: ["patchUnit", "kind:camera", "kind:det"] });
 
   test("Одиночная правка — операция из одного шага: откат строго по стопке, с верхней", async () => {
     const env = await makeEnv();
-    const group = await env.runOperation(plan([named(cam.id, "Групповое")], { [cam.id]: cam.version }));
+    const group = await env.runOperation(plan([named(cam.id, "Групповое")], await vers(env, [cam.id])));
     const one = await env.ok("PATCH", U(cam.id), { name: "Одиночное" }, at(group.items[0].version));
     const list = await env.ok("GET", "/operations", undefined);
     assert.eq(list.items[0].single, true, "новая сверху, одиночная");
@@ -429,7 +443,7 @@
 
   test("Откат по стопке: новая правка после отмены становится верхней", async () => {
     const env = await makeEnv();
-    const a = await env.ok("PATCH", U(cam.id), { name: "Первое" }, at(cam.version));
+    const a = await env.ok("PATCH", U(cam.id), { name: "Первое" }, at(await ver(env, cam.id)));
     const first = (await env.ok("GET", "/operations")).items[0];
     const b = await env.ok("PATCH", U(cam.id), { name: "Второе" }, at(a.version));
     const second = (await env.ok("GET", "/operations")).items[0];

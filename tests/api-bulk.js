@@ -9,6 +9,9 @@
   // Папка без подпапок, где нет удаляемых устройств: иначе её версия сменится раньше, чем дойдёт черёд
   const folder = FX.folders.find((f) => !FX.folders.some((x) => x.parentId === f.id) && !f.deviceIds.some((id) => id === nvr.id || id === nvrKid.id));
   const vol = FX.volumes[0];
+  // Версии — из API перед удалением и операцией, а не из набора: у чужой системы версия своя и непрозрачная
+  const ver = async (env, id) => (await env.ok("GET", `/units/${id}`)).version;
+  const vers = async (env, ids) => Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await ver(env, id)])));
 
   test("Групповое удаление: устройства, папка, том одним запросом; дочернее удалённого родителя — тоже удалено", async () => {
     const env = await makeEnv();
@@ -16,8 +19,9 @@
     const volumes = await env.call("GET", "/kinds/volume");
     const delVolume = volumes.status === 200 && (volumes.body.capabilities || []).includes("delete");
     const gone = [["devices", nvr], ["devices", nvrKid], ["folders", folder]].concat(delVolume ? [["volumes", vol]] : []);
-    const res = await env.ok("POST", "/objects/delete", { idempotencyKey: key(), items: gone.map(([, r]) => ({ id: r.id, version: r.version })).concat([
-      { id: cam.id, version: "stale" },
+    const v = await vers(env, gone.map(([, r]) => r.id));
+    const res = await env.ok("POST", "/objects/delete", { idempotencyKey: key(), items: gone.map(([, r]) => ({ id: r.id, version: v[r.id] })).concat([
+      { id: cam.id, version: (await ver(env, cam.id)) === "stale" ? "stale2" : "stale" },
       { id: "30009999-0000-4000-8000-000000000000", version: "1" },
     ]) });
     assert.eq(res.done, gone.map(([, r]) => r.id), "удалено");
@@ -32,7 +36,7 @@
     const env = await makeEnv();
     const a = FX.archives.find((x) => FX.devices.some((d) => d.archiveId === x.id));
     const c = FX.devices.find((d) => d.archiveId === a.id);
-    const res = await env.ok("POST", "/objects/delete", { idempotencyKey: key(), items: [{ id: a.id, version: a.version }] });
+    const res = await env.ok("POST", "/objects/delete", { idempotencyKey: key(), items: [{ id: a.id, version: await ver(env, a.id) }] });
     assert.eq(res.done, [a.id], "удалено");
     assert.eq((await env.ok("GET", `/units/${c.id}`)).properties.archiveId, null, "камера не пишет в удалённое");
     assert.eq((await env.list(`/units?kind=volume&parentId=${a.id}`)).length, 0, "тома удалены");
@@ -47,7 +51,7 @@
       { uid: c.id, folders: FX.folders.filter((x) => x.deviceIds.includes(c.id)).map((x) => x.id).concat(f.id) },
       { uid: c.id, createUnit: { kind: "det", name: "Пересечение линии", properties: { detectorKind: "linecross", sensitivity: 12 } } },
     ]);
-    const op = await env.runOperation({ idempotencyKey: key(), items, expectedVersions: Object.fromEntries(cams.map((c) => [c.id, c.version])) });
+    const op = await env.runOperation({ idempotencyKey: key(), items, expectedVersions: await vers(env, cams.map((c) => c.id)) });
     assert.eq([op.ok, op.failed], [6, 0], "выполнено");
     assert.ok((await env.folderIds(f.id)).includes(cams[1].id), "в папке");
     const back = await env.ok("POST", `/operations/${op.id}/revert`);
@@ -73,7 +77,7 @@
     const op = await env.runOperation({ idempotencyKey: key(), items: [
       { uid: c.id, patch: { properties: { login: "op" } } },
       { uid: c.id, createRule: ruleOn(c.id, "Камера: движение — запись") },
-    ], expectedVersions: { [c.id]: c.version } });
+    ], expectedVersions: await vers(env, [c.id]) });
     assert.eq([op.ok, op.failed], [2, 0], "выполнено");
     assert.ok(!("rules" in op.items[0]), "шаг без правил — без поля rules");
     const made = op.items[1].rules || [];
@@ -90,7 +94,7 @@
     const op = await env.runOperation({ idempotencyKey: key(), items: [
       { uid: c.id, patch: { properties: { login: "op" } } },
       { uid: c.id, createRule: Object.assign(ruleOn(c.id, "Неверный шаг"), { steps: [{ type: "unitAction", action: "record", target: camTarget(c.id), params: { duration: "min", minutes: "пять" } }] }) },
-    ], expectedVersions: { [c.id]: c.version } });
+    ], expectedVersions: await vers(env, [c.id]) });
     assert.eq(op.items.map((x) => x.state), ["ok", "fail"], "правка выполнена, правило — нет");
     assert.ok(op.items[1].code && (op.items[1].params?.field || "").startsWith("/createRule/"), "отказ шага с указателем в теле правила: " + JSON.stringify(op.items[1]));
     assert.ok(!("rules" in op.items[1]), "правило не создано — rules нет");
@@ -101,7 +105,7 @@
     const env = await makeEnv();
     const a = liveCams().find((d) => !FX.devices.some((x) => x.parentId === d.id));
     const rule = await env.ok("POST", "/rules", ruleOn(a.id, "Запись камеры A"));
-    const op = await env.runOperation({ idempotencyKey: key(), items: [{ uid: a.id, delete: true }], expectedVersions: { [a.id]: a.version } });
+    const op = await env.runOperation({ idempotencyKey: key(), items: [{ uid: a.id, delete: true }], expectedVersions: await vers(env, [a.id]) });
     assert.eq(op.items.map((x) => x.state), ["ok"], "удалена");
     // Камеру могут называть и правила набора: они тоже в списке, у всех — broken
     const hit = op.items[0].rules || [];

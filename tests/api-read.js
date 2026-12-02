@@ -189,15 +189,17 @@
     const srv = FX.servers.find((s) => s.allocated && s.online);
     for (const [feature, patch] of [["serverRoles", { role: "standby" }], ["serverNetwork", { dns: "10.0.0.53" }]]) {
       if (caps.features.includes(feature)) continue;
-      const res = await env.call("PATCH", `/units/${srv.id}`, { properties: patch }, { "If-Match": `"${srv.version}"` });
+      // Версия — из API, а не из набора: у чужой системы версия своя
+      const res = await env.call("PATCH", `/units/${srv.id}`, { properties: patch }, { "If-Match": await env.etag(`/units/${srv.id}`) });
       assert.status(res, 422, "NOT_SUPPORTED", feature);
       assert.eq(res.body.field, `/properties/${Object.keys(patch)[0]}`, `${feature}: поле`);
       notes.push(feature);
     }
     if (!caps.features.includes("archiveEncryption")) {
       const a = FX.archives[0];
-      assert.status(await env.call("PATCH", `/units/${a.id}`, { properties: { encrypted: true } }, { "If-Match": `"${a.version}"` }), 422, "NOT_SUPPORTED", "шифрование");
-      assert.eq((await env.ok("GET", `/units/${a.id}`)).version, a.version, "хранилище не изменилось");
+      const v0 = (await env.ok("GET", `/units/${a.id}`)).version;
+      assert.status(await env.call("PATCH", `/units/${a.id}`, { properties: { encrypted: true } }, { "If-Match": `"${v0}"` }), 422, "NOT_SUPPORTED", "шифрование");
+      assert.eq((await env.ok("GET", `/units/${a.id}`)).version, v0, "хранилище не изменилось");
       notes.push("archiveEncryption");
     }
     return notes.length ? `проверено: ${notes.join(", ")}` : "система поддерживает всё — проверять нечего";

@@ -196,7 +196,7 @@
     const back = await env.ok("POST", `/operations/${op.id}/revert`);
     assert.eq((await env.finished(back.id)).ok, 1, "откат выполнен");
     assert.status(await env.call("GET", U(id)), 404, "NOT_FOUND", "созданного нет");
-    assert.status(await env.call("POST", "/operations", { idempotencyKey: key(), items: [{ uid: cam.id, createUnit: { kind: "det", name: "x" }, patch: { name: "y" } }], expectedVersions: { [cam.id]: cam.version } }), 422, "VALIDATION_FAILED", "createUnit вместе с patch");
+    assert.status(await env.call("POST", "/operations", { idempotencyKey: key(), items: [{ uid: cam.id, createUnit: { kind: "det", name: "x" }, patch: { name: "y" } }], expectedVersions: { [cam.id]: (await get(env, cam.id)).version } }), 422, "VALIDATION_FAILED", "createUnit вместе с patch");
   }, { needs: ["kind:det"] });
 
   test("Поиск в сети: найденное по одному в своём порядке, итог заменяет прежний; во время — 409; остановка", async () => {

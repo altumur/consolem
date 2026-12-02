@@ -17,8 +17,13 @@
   const inDomain = FX.servers.find((s) => s.allocated && s.domainId === d1.id && s.online);
   const offlineServer = FX.servers.find((s) => s.allocated && !s.online);
   const rootFolder = FX.folders.find((f) => f.domainId === d1.id && !f.parentId && FX.folders.some((x) => x.parentId === f.id));
+  // v — версия записи, которую тест прочёл из API; cur — версия записи набора: её читают из API перед правкой, удалением,
+  // переносом и операцией (у чужой системы версия своя и непрозрачная). «Версия не изменилась» — с прочитанной в начале теста
   const v = (rec) => ({ "If-Match": `"${rec.version}"` });
   const U = (uid) => `/units/${uid}`;
+  const ver = async (env, id) => (await env.ok("GET", U(id))).version;
+  const vers = async (env, ids) => Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await ver(env, id)])));
+  const cur = async (env, rec) => ({ "If-Match": await env.etag(U(rec.id || rec.uid)) });
   // Создание путём ядра: строка — UnitCreate; ответ — объекты строки или отказы строки [code, field]
   const create = (env, ...items) => env.ok("POST", "/units", { idempotencyKey: key(), items });
   async function made(env, spec) {
@@ -31,7 +36,7 @@
   // Устройства — объекты видов устройств набора
   const DEVICE_KINDS = [...new Set(FX.devices.map((d) => d.type))].sort().join(",");
   const deviceCount = async (env) => (await units(env, `kind=${DEVICE_KINDS}`)).length;
-  const move = (env, rec, parentId, params) => env.call("POST", `${U(rec.id)}/move`, Object.assign({ parentId }, params ? { params } : {}), v(rec));
+  const move = async (env, rec, parentId, params) => env.call("POST", `${U(rec.id)}/move`, Object.assign({ parentId }, params ? { params } : {}), await cur(env, rec));
 
   /* ===== Домены ===== */
 
@@ -87,17 +92,18 @@
 
   test("Домен: переименовать — PATCH с версией; чужое имя — 409, без версии — 428, старая версия — 412", async () => {
     const env = await makeEnv();
-    const res = await env.call("PATCH", U(d1.id), { name: "Центральный" }, v(d1));
+    const v0 = await ver(env, d1.id);
+    const res = await env.call("PATCH", U(d1.id), { name: "Центральный" }, v({ version: v0 }));
     assert.status(res, 200);
     assert.eq(res.body.name, "Центральный", "имя изменено");
-    assert.ok(res.body.version !== d1.version, "версия изменилась");
+    assert.ok(res.body.version !== v0, "версия изменилась");
     if (d2) {
       const taken = await env.call("PATCH", U(d1.id), { name: d2.name }, { "If-Match": res.headers.etag });
       assert.status(taken, 409, "NAME_TAKEN");
       assert.eq(taken.body.field, "/name", "field — указатель");
     }
     assert.status(await env.call("PATCH", U(d1.id), { name: "x" }), 428, "PRECONDITION_REQUIRED");
-    assert.status(await env.call("PATCH", U(d1.id), { name: "x" }, v(d1)), 412, "VERSION_MISMATCH");
+    assert.status(await env.call("PATCH", U(d1.id), { name: "x" }, v({ version: v0 })), 412, "VERSION_MISMATCH");
   }, { needs: ["patchUnit", `implements:${AREA}`, "cap:domain:rename"] });
 
   // Область и папку сервер узнаёт только по профилям механизма core.domain/1, core.folder/1 (с 0.32.0): профили vms.domain/1,
@@ -118,11 +124,12 @@
     const env = await makeEnv();
     const before = { servers: FX.servers.filter((s) => s.domainId === d1.id).length, folders: FX.folders.filter((f) => f.domainId === d1.id).length,
       devices: FX.devices.filter((d) => d.domainId === d1.id).length, archives: FX.archives.filter((a) => a.domainId === d1.id).length };
-    const empty = await env.call("DELETE", U(d1.id), undefined, v(d1));
+    const h = await cur(env, d1);
+    const empty = await env.call("DELETE", U(d1.id), undefined, h);
     assert.status(empty, 422, "DOMAIN_NOT_EMPTY", "без moveTo");
     assert.eq(empty.body.field, "/moveTo", "field — указатель на moveTo");
-    assert.status(await env.call("DELETE", `${U(d1.id)}?moveTo=${d1.id}`, undefined, v(d1)), 422, "DOMAIN_NOT_EMPTY", "в себя же");
-    assert.status(await env.call("DELETE", `${U(d1.id)}?moveTo=${d2.id}`, undefined, v(d1)), 204);
+    assert.status(await env.call("DELETE", `${U(d1.id)}?moveTo=${d1.id}`, undefined, h), 422, "DOMAIN_NOT_EMPTY", "в себя же");
+    assert.status(await env.call("DELETE", `${U(d1.id)}?moveTo=${d2.id}`, undefined, h), 204);
     assert.status(await env.call("GET", U(d1.id)), 404, "NOT_FOUND", "домена нет");
     const servers = await units(env, `kind=server&domainId=${d2.id}`);
     const moved = servers.filter((s) => FX.servers.find((x) => x.id === s.uid).domainId === d1.id);
@@ -142,17 +149,18 @@
     const fresh = await made(env, { kind: "domain", name: "Пустой", properties: {} });
     assert.status(await env.call("DELETE", U(fresh.uid), undefined, { "If-Match": `"${fresh.version}"` }), 204, null, "пустой");
     const only = await makeEnv({ fixturePatch: { domains: [d1], servers: [], devices: [], folders: [], archives: [], volumes: [], discovery: [] } });
-    assert.status(await only.call("DELETE", U(d1.id), undefined, v(d1)), 409, "LAST_DOMAIN");
+    assert.status(await only.call("DELETE", U(d1.id), undefined, await cur(only, d1)), 409, "LAST_DOMAIN");
   }, { needs: ["createUnits", "deleteUnit", "cap:domain:create", "cap:domain:delete"] });
 
   /* ===== Серверы ===== */
 
   test("Серверы: принять в домен и исключить — перенос (move): версия +1", async () => {
     const env = await makeEnv();
+    const v0 = await ver(env, unalloc.id);
     const res = await move(env, unalloc, d1.id, { fingerprint: unalloc.fingerprint });
     assert.status(res, 200);
     assert.eq([res.body.properties.allocated, res.body.domainId, res.body.parentId], [true, d1.id, null], "принят: распределён в домене, остаётся корнем");
-    assert.ok(res.body.version !== unalloc.version, "версия изменилась");
+    assert.ok(res.body.version !== v0, "версия изменилась");
     assert.ok((await units(env, `implements=vms.server/1&domainId=${d1.id}`)).some((u) => u.uid === unalloc.id && u.properties.allocated), "в списке серверов домена — распределённым");
     const back = await move(env, inDomain, null);
     assert.status(back, 200);
@@ -187,11 +195,12 @@
     const op = await env.runOperation({ idempotencyKey: key(), items: [
       { uid: unalloc.id, move: d1.id, params: { fingerprint: unalloc.fingerprint } },
       { uid: offlineServer.id, move: UNKNOWN_DOMAIN },
-    ], expectedVersions: { [unalloc.id]: unalloc.version, [offlineServer.id]: offlineServer.version } });
+    ], expectedVersions: await vers(env, [unalloc.id, offlineServer.id]) });
     assert.eq(op.items.map((x) => [x.state, x.code]), [["ok", null], ["fail", "NOT_FOUND"]], "по шагам: неизвестный домен — отказ шага");
     assert.eq((await env.ok("GET", U(unalloc.id))).properties.allocated, true, "выполнено");
     // Устаревшая версия — вся операция 412: ничего не выполняется
-    const stale = await env.call("POST", "/operations", { idempotencyKey: key(), items: [{ uid: inDomain.id, move: null }], expectedVersions: { [inDomain.id]: "stale" } });
+    const staleV = (await ver(env, inDomain.id)) === "stale" ? "stale2" : "stale";
+    const stale = await env.call("POST", "/operations", { idempotencyKey: key(), items: [{ uid: inDomain.id, move: null }], expectedVersions: { [inDomain.id]: staleV } });
     assert.status(stale, 412, "VERSION_MISMATCH");
     assert.eq((await env.ok("GET", U(inDomain.id))).properties.allocated, true, "устаревшая версия — не тронут");
     const nobody = "20009999-0000-4000-8000-000000000000";
@@ -200,7 +209,7 @@
 
   test("Серверы: повтор операции с тем же idempotencyKey — тот же ответ, второй раз не выполняется", async () => {
     const env = await makeEnv();
-    const body = { idempotencyKey: key(), items: [{ uid: unalloc.id, move: d1.id, params: { fingerprint: unalloc.fingerprint } }], expectedVersions: { [unalloc.id]: unalloc.version } };
+    const body = { idempotencyKey: key(), items: [{ uid: unalloc.id, move: d1.id, params: { fingerprint: unalloc.fingerprint } }], expectedVersions: await vers(env, [unalloc.id]) };
     const a = await env.ok("POST", "/operations", body);
     const b = await env.ok("POST", "/operations", body);
     assert.eq(b, a, "тот же ответ");
@@ -242,7 +251,7 @@
     const env = await makeEnv();
     // Роль и сеть — необязательные возможности (capabilities.features)
     const props = Object.assign({}, ApiTest.can("feature:serverRoles") ? { role: "standby" } : {}, ApiTest.can("feature:serverNetwork") ? { netmask: "255.255.0.0" } : {});
-    const res = await env.call("PATCH", U(inDomain.id), { name: "Сервер — Главный", properties: props }, v(inDomain));
+    const res = await env.call("PATCH", U(inDomain.id), { name: "Сервер — Главный", properties: props }, await cur(env, inDomain));
     assert.status(res, 200);
     assert.eq([res.body.name].concat(Object.keys(props).map((k) => res.body.properties[k])), ["Сервер — Главный"].concat(Object.values(props)), "изменено: name " + Object.keys(props).join(" "));
     const role = await env.call("PATCH", U(inDomain.id), { properties: { role: "boss" } }, { "If-Match": res.headers.etag });
@@ -257,7 +266,7 @@
       { uid: inDomain.id, patch: { name: "Сервер — план" } },
       { uid: d1.id, patch: { name: "Домен — план" } },
       { uid: offlineServer.id, patch: { name: "не примется" } },
-    ], expectedVersions: { [inDomain.id]: inDomain.version, [d1.id]: d1.version, [offlineServer.id]: offlineServer.version } });
+    ], expectedVersions: await vers(env, [inDomain.id, d1.id, offlineServer.id]) });
     assert.eq(op.items.map((x) => [x.state, x.code]), [["ok", null], ["ok", null], ["fail", "SERVER_OFFLINE"]], "по шагам");
     assert.eq((await env.ok("GET", U(d1.id))).name, "Домен — план", "домен");
     // Смысл профиля судит шаг при выполнении: занятое имя домена — отказ шага. Папки сервера — как шаг folderIds базы: в
@@ -285,7 +294,7 @@
     assert.eq(now[now.length - 1], unalloc.id, "принятый — последним");
     const page = await env.ok("GET", "/units?implements=vms.server/1&limit=2");
     assert.ok(!page.items.some((u) => u.uid === unalloc.id), "на первой странице его нет");
-    const out = await env.runOperation({ idempotencyKey: key(), items: [{ uid: inDomain.id, move: null }], expectedVersions: { [inDomain.id]: inDomain.version } });
+    const out = await env.runOperation({ idempotencyKey: key(), items: [{ uid: inDomain.id, move: null }], expectedVersions: await vers(env, [inDomain.id]) });
     assert.eq(out.items[0].state, "ok", "исключён");
     now = await list();
     assert.eq(now.slice(-2), [unalloc.id, inDomain.id], "исключённый — тоже последним, как в базе");
@@ -306,9 +315,10 @@
   test("Папка: переименовать, очистить, задать состав (Unit.folders); устройство чужого домена — отказ", async () => {
     const env = await makeEnv();
     const f = FX.folders.find((x) => x.deviceIds.length > 2);
-    const res = await env.ok("PATCH", U(f.id), { name: "Переименованная" }, v(f));
+    const v0 = await ver(env, f.id);
+    const res = await env.ok("PATCH", U(f.id), { name: "Переименованная" }, v({ version: v0 }));
     assert.eq(res.name, "Переименованная", "переименована");
-    assert.ok(res.version !== f.version, "версия изменилась");
+    assert.ok(res.version !== v0, "версия изменилась");
     // Состав — у объектов: папки объекта целиком (шаг folders)
     const step = async (ids, fn) => {
       const all = await Promise.all(ids.map((id) => env.ok("GET", U(id))));
@@ -337,11 +347,12 @@
     const env = await makeEnv();
     const kids = FX.folders.filter((x) => x.parentId === rootFolder.id).map((x) => x.id);
     assert.status(await env.call("DELETE", U(rootFolder.id)), 428, "PRECONDITION_REQUIRED");
-    assert.status(await env.call("DELETE", U(rootFolder.id), undefined, v(rootFolder)), 204);
+    const h = await cur(env, rootFolder);
+    assert.status(await env.call("DELETE", U(rootFolder.id), undefined, h), 204);
     const left = (await units(env, "kind=folder")).map((x) => x.uid);
     assert.ok(!left.includes(rootFolder.id) && kids.every((k) => !left.includes(k)), "папка и подпапки удалены");
     assert.eq(await deviceCount(env), FX.devices.length, "устройства на месте");
-    assert.status(await env.call("DELETE", U(rootFolder.id), undefined, v(rootFolder)), 404, "NOT_FOUND", "второй раз");
+    assert.status(await env.call("DELETE", U(rootFolder.id), undefined, h), 404, "NOT_FOUND", "второй раз");
   }, { needs: ["deleteUnit", `implements:${FOLDER}`, "kind:camera"] });
 
   // Перенос папки с подпапками (пробел F72 против Axxon One): возможность move вида папки. Родителя, цикл и домен судит ядро
@@ -350,10 +361,11 @@
     const kids = FX.folders.filter((x) => x.parentId === rootFolder.id).map((x) => x.id);
     const to = await made(env, { kind: "folder", name: "Куда", domainId: d1.id, properties: {} });
     assert.status(await env.call("POST", `${U(rootFolder.id)}/move`, { parentId: to.uid }), 428, "PRECONDITION_REQUIRED", "без If-Match");
+    const v0 = await ver(env, rootFolder.id);
     const res = await move(env, rootFolder, to.uid);
     assert.status(res, 200, null, "в другую папку");
     assert.eq([res.body.parentId, res.body.domainId], [to.uid, d1.id], "под новой папкой, в своём домене");
-    assert.ok(res.body.version !== rootFolder.version && res.headers.etag === `"${res.body.version}"`, "новая версия — в ETag");
+    assert.ok(res.body.version !== v0 && res.headers.etag === `"${res.body.version}"`, "новая версия — в ETag");
     const under = (await units(env, `parentId=${rootFolder.id}&kind=folder`)).map((x) => x.uid).sort();
     assert.eq(under, kids.slice().sort(), "подпапки — с ней");
     const tree = await env.pages(`/tree/children?layout=folders&parentId=${to.uid}`);
@@ -374,7 +386,7 @@
   test("Метки сервера: PATCH; детектор просит метку, сервера нет — faultText", async () => {
     const env = await makeEnv();
     const s = FX.servers.find((x) => x.allocated && x.online);
-    const res = await env.ok("PATCH", U(s.id), { properties: { labels: ["hall"] } }, v(s));
+    const res = await env.ok("PATCH", U(s.id), { properties: { labels: ["hall"] } }, await cur(env, s));
     assert.eq(res.properties.labels, ["hall"], "метка на сервере");
     const c = FX.devices.find((d) => d.type === "camera" && d.domainId === s.domainId);
     const det = await made(env, { kind: "det", name: "Метка", domainId: c.domainId, parentId: c.id, properties: { detectorKind: "motion", labels: ["нет-такой"] } });

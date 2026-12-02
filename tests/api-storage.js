@@ -11,6 +11,10 @@
   const GB = 1024 ** 3;
   const v = (rec) => ({ "If-Match": `"${rec.version}"` });
   const U = (uid) => `/units/${uid}`;
+  // Версия записи набора — из API перед правкой и удалением (у чужой системы версия своя); v — для записей, прочитанных из API
+  const cur = async (env, rec) => ({ "If-Match": await env.etag(U(rec.uid || rec.id)) });
+  // Версии — из API перед операцией, а не из набора: у чужой системы версия своя и непрозрачная
+  const vers = async (env, ids) => Object.fromEntries(await Promise.all(ids.map(async (id) => [id, (await env.ok("GET", U(id))).version])));
   // Свободный диск сервера: на нём нет томов локальных хранилищ этого сервера
   const usedDisks = (sid) =>
     new Set(FX.volumes.filter((x) => FX.archives.some((a) => a.id === x.archiveId && a.kind === "local" && a.serverId === sid)).map((x) => x.disk));
@@ -102,13 +106,13 @@
   test("Хранилище и том: PATCH с версией; пароль NAS — только запись", async () => {
     const env = await makeEnv();
     const a = FX.archives.find((x) => x.kind === "network");
-    const res = await env.call("PATCH", U(a.id), { name: "NAS — главный", properties: { retentionDays: 90 } }, v(a));
+    const res = await env.call("PATCH", U(a.id), { name: "NAS — главный", properties: { retentionDays: 90 } }, await cur(env, a));
     assert.status(res, 200);
     assert.eq([res.body.name, res.body.properties.retentionDays], ["NAS — главный", 90], "хранилище");
     assert.ok(res.body.version !== a.version, "версия изменилась");
     assert.status(await env.call("PATCH", U(a.id), { kind: "archive.local" }, { "If-Match": res.headers.etag }), 422, "VALIDATION_FAILED", "вид не меняют");
     const vl = FX.volumes.find((x) => x.archiveId === a.id);
-    const pv = await env.ok("PATCH", U(vl.id), { properties: { login: "VMS\\svc2", password: "p@ss", sizeBytes: 2048 * GB, confirmShrinkBytes: 2048 * GB } }, v(vl));
+    const pv = await env.ok("PATCH", U(vl.id), { properties: { login: "VMS\\svc2", password: "p@ss", sizeBytes: 2048 * GB, confirmShrinkBytes: 2048 * GB } }, await cur(env, vl));
     assert.eq([pv.properties.login, pv.secrets.password, "password" in pv.properties, pv.properties.sizeBytes, "confirmShrinkBytes" in pv.properties], ["VMS\\svc2", true, false, 2048 * GB, false], "том; подтверждение не хранится");
     assert.status(await env.call("PATCH", U(vl.id), { properties: { state: "ready" } }, { "If-Match": `"${pv.version}"` }), 422, "VALIDATION_FAILED", "состояние — только «Форматировать»");
     assert.status(await env.call("PATCH", U(vl.id), { name: "x" }), 428, "PRECONDITION_REQUIRED");
@@ -136,7 +140,7 @@
   test("Том: удалить — 204, его нет; хранилище остаётся", async () => {
     const env = await makeEnv();
     const vl = FX.volumes[0];
-    assert.status(await env.call("DELETE", U(vl.id), undefined, v(vl)), 204);
+    assert.status(await env.call("DELETE", U(vl.id), undefined, await cur(env, vl)), 204);
     assert.status(await env.call("GET", U(vl.id)), 404, "NOT_FOUND");
     assert.status(await env.call("GET", U(vl.archiveId)), 200, null, "хранилище на месте");
   }, { needs: ["deleteUnit", "cap:volume:delete"] });
@@ -147,8 +151,8 @@
     const other = FX.archives.find((x) => x.id !== a.id);
     const cams = FX.devices.filter((d) => d.type === "camera" && d.archiveId === a.id);
     assert.ok(cams.length >= 2, `камер, которые пишут в «${a.name}»: ${cams.length}`);
-    await env.ok("PATCH", U(cams[0].id), { properties: { preRecordSec: 5, extraArchives: [{ archiveId: other.id, recordMode: "motion", stream: "sub", preRecordSec: 12 }] } }, v(cams[0]));
-    assert.status(await env.call("DELETE", U(a.id), undefined, v(a)), 204);
+    await env.ok("PATCH", U(cams[0].id), { properties: { preRecordSec: 5, extraArchives: [{ archiveId: other.id, recordMode: "motion", stream: "sub", preRecordSec: 12 }] } }, await cur(env, cams[0]));
+    assert.status(await env.call("DELETE", U(a.id), undefined, await cur(env, a)), 204);
     const [c0, c1] = await Promise.all([cams[0], cams[1]].map((c) => env.ok("GET", U(c.id)).then((u) => u.properties)));
     assert.eq([c0.archiveId, c0.recordMode, c0.stream, c0.extraArchives], [other.id, "motion", "sub", []], "следующее стало основным");
     assert.eq(c0.preRecordSec, 12, "своя предзапись строки (0.7.0) перешла к камере");
@@ -179,7 +183,7 @@
       { uid: a.id, patch: { properties: { retentionDays: 120 } } },
       { uid: vl.id, patch: { properties: { sizeBytes: 100 * GB, confirmShrinkBytes: 100 * GB } } },
       { uid: offlineArch.id, patch: { properties: { retentionDays: 1 } } },
-    ], expectedVersions: { [a.id]: a.version, [vl.id]: vl.version, [offlineArch.id]: offlineArch.version } });
+    ], expectedVersions: await vers(env, [a.id, vl.id, offlineArch.id]) });
     assert.eq(op.items.map((x) => [x.state, x.code]), [["ok", null], ["ok", null], ["fail", "SERVER_OFFLINE"]], "по шагам");
     assert.eq((await env.ok("GET", U(vl.id))).properties.sizeBytes, 100 * GB, "том изменён");
   }, { needs: ["createOperation", "implements:vms.archive/1"] });
@@ -191,7 +195,7 @@
     const a = FX.archives.find((x) => x.id === cam.archiveId);
     const kind = await env.ok("GET", "/kinds/camera");
     assert.eq(kind.schema.properties.replicaFrom["x-ref"].onDelete, "keep", "у replicaFrom камеры — onDelete: keep");
-    assert.status(await env.call("DELETE", U(a.id), undefined, v(a)), 204);
+    assert.status(await env.call("DELETE", U(a.id), undefined, await cur(env, a)), 204);
     const p = (await env.ok("GET", U(cam.id))).properties;
     assert.ok(p.archiveId !== a.id, "основное — следующее (хук хранилища)");
     assert.ok(p.replicaFrom === a.id || (p.extraArchives || []).some((x) => x.replicaFrom === a.id), "ссылка на снятый источник осталась");
@@ -212,7 +216,7 @@
     const t = (await env.list("/units?kind=test.unknown"))[0];
     const set = await env.ok("PATCH", U(t.uid), { properties: { store: a.id } }, { "If-Match": `"${t.version}"` });
     assert.eq(set.properties.store, a.id, "ссылается на хранилище");
-    assert.status(await env.call("DELETE", U(a.id), undefined, v(a)), 204);
+    assert.status(await env.call("DELETE", U(a.id), undefined, await cur(env, a)), 204);
     const after = await env.ok("GET", U(t.uid));
     assert.eq([after.properties.store, after.version !== set.version], [null, true], "ссылка снята, версия изменилась");
   }, { needs: ["deleteUnit", "kind:test.unknown"] });
@@ -274,10 +278,10 @@
     const env = await makeEnv();
     const a = FX.archives.find((x) => x.kind === "network");
     const vl = FX.volumes.find((x) => x.archiveId === a.id);
-    await env.ok("PATCH", U(a.id), { properties: { retentionDays: 90 } }, v(a));
+    await env.ok("PATCH", U(a.id), { properties: { retentionDays: 90 } }, await cur(env, a));
     const opA = await top(env);
     assert.eq([opA.single, opA.revertible, opA.items[0].targetId], [true, true, a.id], "правка хранилища — в стопке");
-    await env.ok("PATCH", U(vl.id), { name: "Том — другое имя" }, v(vl));
+    await env.ok("PATCH", U(vl.id), { name: "Том — другое имя" }, await cur(env, vl));
     const opV = await top(env);
     assert.eq([opV.single, opV.items[0].targetId], [true, vl.id], "правка тома — в стопке");
     assert.eq((await undo(env, opV)).ok, 1, "имя тома возвращено");
@@ -294,7 +298,7 @@
       { uid: a.id, patch: { properties: { retentionDays: 120 } } },
       { uid: vl.id, patch: { properties: { disk: "\\\\nas99\\vms" } } },
       { uid: vl.id, patch: { properties: { login: "VMS\\svc9" } } },
-    ], expectedVersions: { [a.id]: a.version, [vl.id]: vl.version } });
+    ], expectedVersions: await vers(env, [a.id, vl.id]) });
     assert.eq(op.items.map((x) => x.state), ["ok", "ok", "ok"], "выполнено");
     const back = await undo(env, op);
     assert.eq(back.items.map((x) => [x.state, x.code]), [["ok", null], ["fail", "NOT_SUPPORTED"], ["ok", null]], "по шагам, назад");
@@ -320,7 +324,7 @@
     const [second] = await made(env, local({}, null, { name: "С камерой" }));
     const create = await top(env);
     const cam = FX.devices.find((d) => d.type === "camera" && !d.archiveId && !d.parentId);
-    await env.ok("PATCH", U(cam.id), { properties: { archiveId: second.uid, recordMode: "always", password: "новый" } }, v(cam));
+    await env.ok("PATCH", U(cam.id), { properties: { archiveId: second.uid, recordMode: "always", password: "новый" } }, await cur(env, cam));
     assert.eq((await undo(env, await top(env))).items.map((x) => x.code), ["NOT_SUPPORTED"], "пароль не возвращается");
     assert.eq((await undo(env, create)).items.map((x) => [x.state, x.code]), [["fail", "NOT_SUPPORTED"]], "камера всё ещё пишет туда");
     assert.status(await env.call("GET", U(second.uid)), 200, null, "хранилище на месте");
@@ -340,7 +344,7 @@
     assert.eq(done.revertible, false, "записи не возвращаются: откатить нечего");
     assert.status(await env.call("POST", `/operations/${fmt.id}/revert`), 409, "NOT_REVERTIBLE");
     const a = FX.archives.find((x) => x.kind === "network");
-    assert.status(await env.call("DELETE", U(a.id), undefined, v(a)), 204);
+    assert.status(await env.call("DELETE", U(a.id), undefined, await cur(env, a)), 204);
     assert.eq((await undo(env, await top(env))).items.map((x) => x.code), ["NOT_SUPPORTED"], "хранилище не возвращается");
   }, { needs: ["runUnitAction", "deleteUnit", "revertOperation"] });
 
