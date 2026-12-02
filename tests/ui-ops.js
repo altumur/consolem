@@ -7,6 +7,10 @@ UiCheck(async ({ ok, until }) => {
   logGo("ops");
   ok(await until(() => logOps.length >= 2), "обе правки в журнале операций");
   ok(/правка/.test(document.getElementById("main").textContent), "одиночная правка подписана");
+  // С 0.51.0: колонка «Кто» — автор операции (Operation.actor)
+  const head = [...document.querySelectorAll("#main th")].map((x) => x.textContent);
+  ok(head[1] === "Кто", "колонка «Кто» после «Время»");
+  ok(logOps[0].actor && document.querySelector("#main tr:nth-child(2) td:nth-child(2)").textContent === logOps[0].actor, "в строке — логин автора");
   // Стопка: кнопка только у последней, предыдущая получает её после отмены последней
   const [younger, older] = logOps;
   const btn = (attr, op) => document.querySelector(`[${attr}][data-root="${op.id}"]`);

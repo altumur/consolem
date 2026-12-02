@@ -38354,9 +38354,11 @@ function opActsHtml(op){
   const chain=opChain(op),undo=can("revertOperation")&&chain.find(x=>x.revertible),redo=can("redoOperation")&&chain.find(x=>x.redoable);
   return`${undo?`<button type="button" class="btn s" data-op="${undo.id}" data-root="${op.id}" ${onEv("click",["opRevert",`${undo.id}`])}>${i18n("Отменить")}</button>`:""}${redo?`<button type="button" class="btn s" data-redo="${redo.id}" data-root="${op.id}" ${onEv("click",["opRedo",`${redo.id}`])}>${i18n("Повторить")}</button>`:""}`;
 }
+// Кто — Operation.actor (с 0.51.0, запрос ngp 105437Z): список показывает операции всех пользователей, «Отменить» и «Повторить» —
+// только у своих (revertible и redoable сервер ставит по своей стопке)
 function opRow(op){
   const res=op.revertOf?i18n("откат"):op.redoOf?i18n("повтор"):op.single?i18n("правка"):i18n("групповая");
-  return`<tr><td>${escHtml(clockText(op.finishedAt||op.createdAt,false))}</td><td>${escHtml(res)}</td><td>${escHtml(opTitle(op))}</td><td>${op.ok}${op.failed?` · ${i18n("не выполнено")} ${op.failed}`:""}</td><td>${opActsHtml(op)}</td></tr>`;
+  return`<tr><td>${escHtml(clockText(op.finishedAt||op.createdAt,false))}</td><td>${op.actor?escHtml(pjActorName(op.actor)):`<span class="pj-mu">—</span>`}</td><td>${escHtml(res)}</td><td>${escHtml(opTitle(op))}</td><td>${op.ok}${op.failed?` · ${i18n("не выполнено")} ${op.failed}`:""}</td><td>${opActsHtml(op)}</td></tr>`;
 }
 // Итог отката словами: «Возвращено: N», а если шаги не выполнены — их число и причина первого шага, который вернуть
 // нельзя (папки вне отката). Один текст у истории операций и у уведомления после групповой правки (запрос 100935Z, п. 2)
@@ -39150,7 +39152,7 @@ function logOpsUI(){
   paintMain(mainHd("Журнал",`<span class="hd-ic">${lu("scroll-text")}</span>${cat.n}`,"Диагностика и аудит")+
     `<div class="sc">${listCard({
       key:"log:ops",title:"Операции",items:logOps,text:op=>[opTitle(op)],row:opRow,
-      wrap:b=>`<table><tr><th>${i18n("Время")}</th><th>${i18n("Тип")}</th><th>${i18n("Что")}</th><th>${i18n("Итог")}</th><th></th></tr>${b}</table>`,
+      wrap:b=>`<table><tr><th>${i18n("Время")}</th><th>${i18n("Кто")}</th><th>${i18n("Тип")}</th><th>${i18n("Что")}</th><th>${i18n("Итог")}</th><th></th></tr>${b}</table>`,
       empty:"Операций нет",ph:"Имя устройства…",unit:"операция|операции|операций"
     })}</div>`);
 }
