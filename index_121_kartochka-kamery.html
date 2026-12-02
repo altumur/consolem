@@ -1462,8 +1462,9 @@ select:not([multiple]){white-space:nowrap;overflow:hidden}:root select:not([mult
 .geo-msg{padding:8px 12px}.geo-at{padding:4px 12px 8px;font-size:11px}
 .geo-hint{margin:0;padding:8px 16px}.geo-txt{font-size:12px;font-variant-numeric:tabular-nums}.geo-act{margin-top:10px}
 .geo-handle{width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid #1a73e8;box-sizing:border-box;cursor:grab}
-.cm-row{display:flex;flex-wrap:wrap;align-items:center;column-gap:32px}.cm-row .ln{justify-content:flex-start;gap:12px;white-space:nowrap}
-.cm-mic{display:flex;align-items:center;column-gap:16px}.cm-mic .cm-sel{display:flex;align-items:center;gap:8px;margin:0}.cm-mic .cm-sel label{margin:0;white-space:nowrap}
+.cm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px 16px;align-items:start;margin-top:10px}.cm-grid-2{grid-template-columns:1fr 1fr;gap:12px}
+.cm-c{display:flex;align-items:center;gap:8px;white-space:nowrap;min-width:0;min-height:24px}.cm-2{grid-column:2}.cm-new{grid-column:1}
+.cm-mic{display:flex;flex-direction:column;gap:8px;min-width:0}.cm-mic .cm-sel{display:flex;align-items:center;gap:8px;margin:0}.cm-mic .cm-sel label{margin:0;white-space:nowrap}.cm-mic .cm-sel select{min-width:0;flex:1}
 .cm-hr{border:0;border-top:1px solid var(--ln);margin:8px 0 12px}
 .cm-sel{margin:0 0 8px}.cm-sel select{max-width:260px}
 .cbox.sch-box{width:min(1000px,96vw);height:min(880px,94vh);max-height:none}
@@ -17820,8 +17821,8 @@ function camGenLayout(n,p,ips){
   if(!csEditOn(n.id,"ident")){
     const rows=[["Имя",txt(val("Имя",n.name)),csChanged("Имя")],["Короткое имя",txt(val("Короткое имя",n.short??"")),csChanged("Короткое имя")],["ID",txt(deviceIdentifierValue(n)||"—")]];
     rows.push(...csIdentDrvRows(n));
-    ident=card("Идентификация объекта",camIdentSwPut(n,`${bdg(n)}${enabledToggleHtml(n)}`)+`<div>${csDl(rows,n)}</div>`);
-  }else ident=camIdentSwPut(n,ident).replace(/<\/div><\/div>$/,`${csIdentDrvFields(n)}</div></div>`);
+    ident=card("Идентификация объекта",camIdentSwPut(n,`${bdg(n)}${enabledToggleHtml(n)}`,false)+`<div>${csDl(rows,n)}</div>`);
+  }else ident=camIdentSwPut(n,ident,true).replace(/<\/div><\/div>$/,`${csIdentDrvFields(n)}</div></div>`);
   ident=csHead(csWrap("ident",ident),csEditBtns(n,"ident"));
   if(ips&&!n.ip)conn=ipsCamConnHtml(n,ips);
   else{
@@ -17890,32 +17891,35 @@ function camMicType(id,v){
   if(JSON.stringify(v)===JSON.stringify(micTypeSrv(m,p)))delete x.inputType;else x.inputType=v;
   setD(true);gear();
 }
-function camMainRow(label,on,act,tip){
-  return`<div class="ln ln-sw"><div>${i18n(label)}</div><div class="sw ${on?"on":""}" role="switch" tabindex="0" aria-checked="${on}" aria-label="${escHtml(i18n(label))}"${tip?` data-tip="${escHtml(tip)}"`:""} ${act}></div></div>`;
+// Ячейка сетки: переключатель, затем подпись в одну строку. Переключатель стоит у левого края столбца, поэтому в обеих
+// строках столбца он на одной вертикали
+function camCell(label,on,act,tip,cls=""){
+  return`<div class="cm-c ${cls}"><div class="sw ${on?"on":""}" role="switch" tabindex="0" aria-checked="${on}" aria-label="${escHtml(i18n(label))}"${tip?` data-tip="${escHtml(tip)}"`:""} ${act}></div><span>${i18n(label)}</span></div>`;
 }
-// Переключатели камеры в первой карточке «Идентификация объекта»: в одной строке с «Включён» — «Отправлять настройки устройству»,
-// ниже строкой — микрофон с типом входа, динамик, встроенный архив; затем тонкая черта и поля карточки. Подписи в одну строку,
-// пояснений в строке нет (docs/design-rules.md, «Поля формы — на одной линии», «Подсказка переключателя — ниже»)
-function camIdentSw(n){
+// Переключатели камеры в первой карточке «Идентификация объекта» — одна сетка с теми же столбцами, что у полей ниже
+// (просмотр — как .cs-dl, правка — как .g). Строка 1: «Включён», «Отправлять настройки устройству». Строка 2: «Микрофон» с
+// типом входа, «Динамик», «Встроенный архив». Пояснений в строке нет (docs/design-rules.md, «Поля формы — на одной линии»,
+// «Подсказка переключателя — ниже»). Нет объекта или права записи — ячейки нет
+function camIdentSw(n,edit){
   camKidsLoad(n);
-  const top=[],sec=[];
+  const e=enabledToggleHtml(n),cells=[];
+  if(e)cells.push(camCell("Включён",n.enabled!==false,onEv("click",["toggleNodeEnabled",`${n.id}`,onEv.el])));
   // У камеры RTSP и у камеры регистратора своего переключателя нет (csModeLine): консоль не меняет настройки такой камеры,
   // а у камеры регистратора признак ставит регистратор
   if(drvOn(n)&&handCam(n)&&!camRtsp(n)&&!ipsrvOwnerNode(n))
-    top.push(camMainRow("Отправлять настройки устройству",drvSend(n),`${onEv("click",["drvSendToggle",`${n.id}`])} ${onEv("keydown",["drvSendKey",`${n.id}`,onEv.event])}`,
-      i18n("Включено: консоль передаёт в камеру параметры потоков и изображения. Выключено: консоль показывает настройки так, как их сообщила камера, и не меняет их.")));
+    cells.push(camCell("Отправлять настройки устройству",drvSend(n),`${onEv("click",["drvSendToggle",`${n.id}`])} ${onEv("keydown",["drvSendKey",`${n.id}`,onEv.event])}`,
+      i18n("Включено: консоль передаёт в камеру параметры потоков и изображения. Выключено: консоль показывает настройки так, как их сообщила камера, и не меняет их."),"cm-2"));
   const mic=camMainDev(n,"mic"),spk=camMainDev(n,"spk");
-  if(mic&&canWrite(mic,"enabled"))sec.push(`<div class="cm-mic">${camMainRow("Микрофон",mic.enabled!==false,onEv("click",["camMainPeriph",`${mic.id}`]))}${micTypeFieldHtml(mic)}</div>`);
-  if(spk&&canWrite(spk,"enabled"))sec.push(camMainRow("Динамик",spk.enabled!==false,onEv("click",["camMainPeriph",`${spk.id}`])));
+  if(mic&&canWrite(mic,"enabled"))cells.push(`<div class="cm-mic cm-new">${camCell("Микрофон",mic.enabled!==false,onEv("click",["camMainPeriph",`${mic.id}`]))}${micTypeFieldHtml(mic)}</div>`);
+  if(spk&&canWrite(spk,"enabled"))cells.push(camCell("Динамик",spk.enabled!==false,onEv("click",["camMainPeriph",`${spk.id}`])));
   const ep=drvOn(n)?drvEveryProps(n).get("edgeStorage"):null;
-  if(ep&&ep.type==="boolean")sec.push(camMainRow("Встроенный архив",!!drvVal(n,"edgeStorage",ep),onEv("click",["camMainEdge",`${n.id}`])));
-  return{top:top.join(""),sec:sec.length?`<div class="cm-row cm-sec">${sec.join("")}</div>`:""};
+  if(ep&&ep.type==="boolean")cells.push(camCell("Встроенный архив",!!drvVal(n,"edgeStorage",ep),onEv("click",["camMainEdge",`${n.id}`])));
+  return cells.length?`<div class="cm-grid${edit?" cm-grid-2":""}">${cells.join("")}</div><hr class="cm-hr">`:"";
 }
-// Подставляет переключатели вместо «Включён» (оно остаётся первым в строке) и черту после них
-function camIdentSwPut(n,html){
-  const e=enabledToggleHtml(n),x=camIdentSw(n);
-  if(!e&&!x.top&&!x.sec)return html;
-  const blk=`${(e||x.top)?`<div class="cm-row cm-top">${e}${x.top}</div>`:""}${x.sec}<hr class="cm-hr">`;
+// Подставляет сетку вместо «Включён» и черту после неё
+function camIdentSwPut(n,html,edit){
+  const e=enabledToggleHtml(n),blk=camIdentSw(n,edit);
+  if(!blk)return html;
   if(e&&html.includes(e))return html.replace(e,()=>blk);
   const b=bdg(n);return html.replace(b,()=>b+blk);
 }
