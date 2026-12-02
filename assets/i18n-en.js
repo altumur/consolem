@@ -5295,5 +5295,15 @@ window.I18N_EN={
 "Источников нет":"No sources",
 "Готов":"Ready",
 "Нет координат":"No coordinates",
-"Источник готов, когда у камеры заданы широта и долгота.":"A source is ready when its camera has a latitude and a longitude."
+"Источник готов, когда у камеры заданы широта и долгота.":"A source is ready when its camera has a latitude and a longitude.",
+// Запросы ngp, пакет 2: итог форматирования тома, команды без связи, переименование без права записи
+"Том отформатирован":"The volume is formatted",
+"Сервер не отформатировал том":"The server did not format the volume",
+"Сервер уже форматирует том.":"The server formats the volume now.",
+"Нет связи с сервером тома. Форматировать том можно, когда связь вернётся.":"There is no connection to the server of the volume. You can format the volume when the connection comes back.",
+"Нет связи с устройством. Команду можно отправить, когда связь вернётся.":"There is no connection to the device. You can send the command when the connection comes back.",
+"Сервер не принимает изменения объектов":"The server does not accept changes to objects",
+"Сервер не меняет имя этого объекта":"The server does not change the name of this object",
+"Сервер не меняет короткое имя этого объекта":"The server does not change the short name of this object",
+"Сервер не меняет имена объектов этого вида":"The server does not change the names of objects of this kind"
 };

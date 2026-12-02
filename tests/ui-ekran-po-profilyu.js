@@ -512,8 +512,12 @@ UiCheck(async ({ ok, until, sleep, absent }) => {
 
   // ── Е. Сервер старше консоли: ручной экран прячет поля, которых нет в версии сервера (правило 2, из прототипа 83) ──
   // Поле знакомой версии, которого нет в списке сервера младшей версии, не видно на ручном экране: метка data-prof-field
-  // получает hidden, nodeFieldOff — true. Та же версия с неполным списком (vms.detector/1 1.1 в наборах large, xl,
-  // one-domain) ничего не прячет. Поле, которое приносит другой профиль вида, остаётся. Пришло из прототипа 83
+  // получает hidden, nodeFieldOff — true. Поле, которое приносит другой профиль вида, остаётся. Пришло из прототипа 83.
+  // С ответа на запрос ngp 193101Z (п. 1, profileMissing) список сервера — поля, которые есть у системы: та же версия с
+  // неполным списком (vms.detector/1 1.1 в наборах large, xl, one-domain) тоже прячет недостающие поля. Прототип,
+  // скопированный раньше (profileOlderMissing), — по-старому: та же версия ничего не прячет
+  const byList = typeof window.profileMissing === "function";
+  const missOf = (id) => (byList ? window.profileMissing(id) : window.profileOlderMissing(id));
   if (typeof profHideRefresh !== "function") absent("profHideRefresh");
   else {
     let pos = null;
@@ -531,12 +535,14 @@ UiCheck(async ({ ok, until, sleep, absent }) => {
         pick(pos.id, { force: true, tab: "gen" });
         await until(() => sel === pos.id && tagged("ip").length > 0, 10000);
         ok(tagged("ip").length > 0 && tagged("ip").every((e) => !e.hidden) && profHideSet.size === 0, "сервер той же версии: поле ip кассы помечено и видно, набор скрытых полей пуст");
-        // 1. Та же версия с неполным списком — не старше: ничего не прячем
+        // 1. Та же версия с неполным списком: не старше; поля прячет список сервера (193101Z), до него — ничего
         setPos(pv, ["ip", "vendor"]);
-        ok(!profileServerOlder("vms.pos/1") && profHideSet.size === 0 && tagged("ip").every((e) => !e.hidden), `сервер ${pv} без ip и vendor: не старше, поля видны`);
+        if (byList) ok(!profileServerOlder("vms.pos/1") && JSON.stringify(missOf("vms.pos/1").sort()) === '["ip","vendor"]' && tagged("ip").length > 0 && tagged("ip").every((e) => e.hidden) && tagged("port").every((e) => !e.hidden),
+          `сервер ${pv} без ip и vendor: та же версия, поля ip и vendor скрыты, port виден`);
+        else ok(!profileServerOlder("vms.pos/1") && profHideSet.size === 0 && tagged("ip").every((e) => !e.hidden), `сервер ${pv} без ip и vendor: не старше, поля видны`);
         // 2. Сервер младшей версии без ip и vendor: метки скрыты, nodeFieldOff — true, другие поля видны
         setPos(older, ["ip", "vendor"]);
-        ok(profileServerOlder("vms.pos/1") && JSON.stringify(profileOlderMissing("vms.pos/1").sort()) === '["ip","vendor"]', `сервер ${older}: profileOlderMissing — ip и vendor: ` + JSON.stringify(profileOlderMissing("vms.pos/1")));
+        ok(profileServerOlder("vms.pos/1") && JSON.stringify(missOf("vms.pos/1").sort()) === '["ip","vendor"]', `сервер ${older}: недостающие поля — ip и vendor: ` + JSON.stringify(missOf("vms.pos/1")));
         ok(tagged("ip").length > 0 && tagged("vendor").length > 0 && tagged("ip").every((e) => e.hidden && getComputedStyle(e).display === "none") && tagged("vendor").every((e) => e.hidden), `сервер ${older}: поля ip и vendor на открытой карточке скрыты`);
         // Узел формы по схеме того же вида правило 2 не трогает: форму рисует схема сервера
         ok(isSchemaNode(Object.assign({}, pos, { _schema: true })) && !nodeFieldOff(Object.assign({}, pos, { _schema: true }), "ip") && nodeFieldOff(pos, "ip"), "узел формы по схеме: nodeFieldOff — нет, у узла ручного экрана — да");
@@ -552,9 +558,10 @@ UiCheck(async ({ ok, until, sleep, absent }) => {
           const camIp = profileProps(KIND_PROFILES.get("vms.camera/1")).includes("ip");
           ok(camIp && !kindFieldOff("acme.campos", "ip") && kindFieldOff(kind, "ip"), "вид с vms.pos/1 и vms.camera/1: ip приносит vms.camera/1 — поле не скрыто, у кассы скрыто");
         });
-        // 5. Версия не по формату — не старше
+        // 5. Версия не по формату — не старше; поле прячет только список сервера (193101Z)
         setPos("1", ["ip"]);
-        ok(!profileServerOlder("vms.pos/1") && profHideSet.size === 0, "версия «1» не по формату: не старше, ничего не скрыто");
+        if (byList) ok(!profileServerOlder("vms.pos/1") && kindFieldOff(kind, "ip") && !kindFieldOff(kind, "port"), "версия «1» не по формату: не старше, скрыто только ip, которого нет в списке");
+        else ok(!profileServerOlder("vms.pos/1") && profHideSet.size === 0, "версия «1» не по формату: не старше, ничего не скрыто");
         // 6. Сервер снова той же версии: hidden снят
         setPos(older, ["ip"]);
         restore();
