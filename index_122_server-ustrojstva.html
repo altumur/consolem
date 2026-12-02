@@ -548,6 +548,8 @@ label{display:block;font-size:12px;color:var(--mu);margin-bottom:4px}
    у поля ввода подпись, контрол и подсказка — дорожки общей строки сетки (subgrid), поэтому контролы соседей стоят
    на одной линии, даже если подпись соседа в две строки */
 .g.g-form{row-gap:0;column-gap:16px}
+.trk-add{display:flex;gap:8px;align-items:center;margin-top:12px}
+.trk-add select{flex:1;min-width:0}
 .g.g-form>.ln-sw{grid-column:1/-1;padding:6px 0 12px}
 .g.g-form>div:not(.ln-sw):not(.sw-grp){display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:4px;align-content:start;padding-bottom:12px;min-width:0}
 .g.g-form>div:not(.ln-sw):not(.sw-grp)>label{align-self:end;margin:0}
@@ -1481,6 +1483,8 @@ select:not([multiple]){white-space:nowrap;overflow:hidden}:root select:not([mult
 .rl-seg button.on{background:var(--one-accent);color:var(--one-accent-on)}
 .rl-seg button.on:hover:not(:disabled){background:var(--one-primary-hover)}
 .rl-seg button:disabled{color:var(--one-fg-disabled);cursor:default}
+.tbl-seg{margin-bottom:12px}
+.tbl-scope .bk-facet-l{width:96px}
 .rl-seg button.on:disabled{background:var(--one-control-disabled);color:var(--one-fg-disabled)}
 .rl-rate{display:flex;align-items:center;gap:6px}
 .rl-rate input{width:80px}
@@ -4031,6 +4035,7 @@ body:has(.ttu) #tst:not(.in-fs){bottom:144px}
 <!-- ONE PSIM: мост по ONE.PSIM.PrototypeKit, подключён после стилей прототипа -->
 <link rel="stylesheet" href="assets/one-psim/bridge.css">
 <script src="assets/i18n-en.js"></script>
+<script src="assets/i18n-en-122.js"></script>
 <!-- API: контракт, эталонный набор, встроенный сервер и клиент (api/README.md) -->
 <script src="api/openapi.js"></script>
 <script src="api/fixture.js"></script>
@@ -4580,7 +4585,7 @@ const WIZ={
   svc:{view:"sys",label:"Службы",types:[["email","Email-оповещатель","Для правил автоматизации"],["sms","SMS-оповещатель","Для правил автоматизации"],["export","Агент экспорта","Экспорт по правилу"],["spk","Динамик сервера","Звук на сервере для правил автоматизации"]]}
 };
 // Подпись и пояснение пункта мастера для вида, чью группу объявил сервер: консоль знает их по виду (иначе — подпись вида без пояснения)
-const WIZ_KIND_TEXT={"input.keyboard":["Пульт CCTV","К серверу, драйвером Axxon One"]};
+const WIZ_KIND_TEXT={"input.keyboard":["Пульт CCTV","К серверу, драйвером Axxon One"],"recognizer.ext":["Внешний распознаватель","Сервер распознавания лиц FaceCube+ для детекторов лиц"],"tracker.global":["Мультикамерный трекер","Общий трек человека по камерам сервера"]};
 // Производители и модели — из описаний видов (autoRefLists): список от сервера, может быть пуст и бывает на тысячи строк
 const DEVICE_MODELS={};
 // Тот же каталог по виду (F21): у «IP-устройства» свои производители, у ACFA и кассы — свои. Ключ — код вида
@@ -4766,7 +4771,7 @@ const statusFilts=new Set();
 const STATUS_FILTERS_RU=[["run","Работает"],["nosignal","Нет сигнала"],["off","Выключено"],["license","Лицензия превышена"]];
 const STATUS_FILTERS_EN=[["run","Running"],["nosignal","No signal"],["off","Off"],["license","License exceeded"]];
 const STATUS_FILTERS=[...STATUS_FILTERS_RU];
-const tblFilt={cams:{},acfa:{}};
+const tblFilt={cams:{},acfa:{},evs:{}};
 const CAMS_TBL_COLS=[["ip","IP-адрес",112],["port","Порт",48],["vendor","Производитель",108],["model","Модель",108],["name","Название",180],["id","ID",68],["lat","Широта",78],["lon","Долгота",78],["azimuth","Азимут",72]];
 const DEVICE_CSV_SPEC=[["ip","IP-адрес"],["port","Порт"],["vendor","Производитель"],["model","Модель"],["user","Логин"],["pass","Пароль"],["identifier","ID"],["short","Короткое имя"],["name","Имя объекта"],["lat","Широта"],["lon","Долгота"],["azimuth","Азимут"],["archive","Имя архива"],["record","Режим записи"],["group","Папка"],["rtspUrl","Адрес RTSP"]];
 const CSV_HEADER_TO_KEY=(()=>{const m={};DEVICE_CSV_SPEC.forEach(([k,l])=>{m[l.toLowerCase()]=k;m[k.toLowerCase()]=k});m["название"]="name";m["азимут"]="azimuth";m["тип строки"]="rowKind";m["импорт"]="importFlag";
@@ -6011,7 +6016,7 @@ function schemaFormHtml(n,tabId){
   const list=schema?sfEntries(schema):Object.keys(n.props||{}).sort().map(f=>[f,{}]);
   const groups=new Map();
   list.forEach(([f,p])=>{
-    if(p["x-transient"]||(schema&&sfTab(p)!==cur))return;
+    if(p["x-transient"]||(kind===TRK_KIND&&f==="sources")||(schema&&sfTab(p)!==cur))return;
     const g=sfGroup(p);(groups.get(g)||groups.set(g,[]).get(g)).push([f,p]);
   });
   const err=schemaErrs.get(n.id)||{},req=new Set(schema?.required||[]);
@@ -6020,11 +6025,41 @@ function schemaFormHtml(n,tabId){
   if(!groups.size&&first)groups.set(i18n(SF_GROUP),[]);
   groups.forEach((fs,g)=>{
     const body=fs.map(([f,p])=>sfFieldHtml("card",n.id,f,p,n.props?.[f],{ro:!k||!!n.derived||sfReadOnly(p),set:!!n._sec?.[f],err:err[f],inh:n._inh?.[f],req:req.has(f),schema})).join("");
-    out+=`<div class="card" data-schema-card><div class="ch">${escHtml(g)}</div><div class="cb"><div class="g">${lead}${body||(lead?"":`<span class="sub">${i18n("Полей нет")}</span>`)}</div></div></div>`;
+    out+=`<div class="card" data-schema-card><div class="ch">${escHtml(g)}</div><div class="cb"><div class="g g-form">${lead}${body||(lead?"":`<span class="sub">${i18n("Полей нет")}</span>`)}</div></div></div>`;
     lead="";
   });
-  if(first)out+=unitActionsHtml(n)+schemaStateHtml(n);
+  if(first)out+=(kind===TRK_KIND?trkSourcesHtml(n):"")+unitActionsHtml(n)+schemaStateHtml(n);
   return out;
+}
+// ── Мультикамерный трекер: источники в черновике карточки (F63) ──
+// Источник — детектор камеры этого сервера. Готов — когда у камеры есть координаты: без них трек не лечь на карту.
+// Карт как объектов в контракте нет, поэтому списка карт и калибровки здесь нет
+const TRK_KIND="tracker.global",TRK_ANALYTICS=new Set(["tracker","neural","humanTracker","faceVA","faceTV"]);
+function trkCamReady(cam){return!!cam&&cam.lat!=null&&cam.lat!==""&&cam.lon!=null&&cam.lon!==""}
+function trkCandidates(n){
+  const sid=srv(n.id)?.id,have=new Set(n.props?.sources||[]);
+  return detRows().filter(x=>TRK_ANALYTICS.has(x.d.analyticsKind)&&!have.has(x.d.id)&&x.cam&&detServerId(x.cam,x.d)===sid);
+}
+function trkSourcesHtml(n){
+  const src=n.props?.sources||[],opts=trkCandidates(n);
+  const rows=src.map(uid=>{
+    const f=find(uid),d=f?.n,cam=f?.p,ok=trkCamReady(cam);
+    return`<tr data-trk-src="${escHtml(uid)}"><td>${escHtml(cam?locName(cam):"—")}</td><td>${escHtml(d?locName(d):"—")}</td><td><span class="sub">${i18n(ok?"Готов":"Нет координат")}</span></td><td class="lan-act"><button type="button" class="btn s" ${onEv("click",["trkSrcDel",`${n.id}`,`${uid}`])}>${i18n("Убрать")}</button></td></tr>`;
+  }).join("");
+  const pick=opts.length?`<div class="trk-add"><select data-trk-pick aria-label="${i18n("Детектор")}">${opts.map(x=>`<option value="${escHtml(x.d.id)}">${escHtml(locName(x.cam))} — ${escHtml(locName(x.d))}</option>`).join("")}</select><button type="button" class="btn s" ${onEv("click",["trkSrcAdd",`${n.id}`])}>${lu("plus",14)} ${i18n("Добавить источник")}</button></div>`:"";
+  return`<div class="card" data-trk-card><div class="ch">${i18n("Источники")}</div><div class="cb">${src.length?`<div class="lan-wrap"><table class="lan-tbl lan-tbl-rec"><colgroup><col><col><col style="width:130px"><col style="width:96px"></colgroup><thead><tr><th>${i18n("Камера")}</th><th>${i18n("Детектор")}</th><th>${i18n("Состояние")}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:`<p class="sub">${i18n("Источников нет")}</p>`}${pick}<p class="sub">${i18n("Источник готов, когда у камеры заданы широта и долгота.")}</p></div></div>`;
+}
+function trkSrcSet(id,list){
+  const n=find(id)?.n;if(!n)return;
+  (n.props||(n.props={})).sources=list;
+  sfChanged("card",id,"sources");gear();
+}
+function trkSrcAdd(id){
+  const n=find(id)?.n,v=document.querySelector("[data-trk-pick]")?.value;
+  if(n&&v)trkSrcSet(id,[...(n.props?.sources||[]),v]);
+}
+function trkSrcDel(id,uid){
+  const n=find(id)?.n;if(n)trkSrcSet(id,(n.props?.sources||[]).filter(x=>x!==uid));
 }
 // План карточки по схеме: строка на свойство, подпись — x-label
 function schemaDiff(live,snap,owner,out){
@@ -6150,9 +6185,13 @@ function unitAct(uid,id){
   if(Object.keys(a.params?.properties||{}).length){unitActForm();return}
   unitActConfirm();
 }
+// Пояснение в окне команды и итог команды, которому нужны свои слова: ключ — «вид/команда»
+const UNIT_ACT_NOTE={"ipsrv/replace":"Каналы, камеры и архив останутся. Камеры должны подключаться к тем же каналам нового устройства."};
+const UNIT_ACT_DONE={"ipsrv/replace":r=>i18n("Устройство заменено. Сохранено объектов: {N}.").replace("{N}",r?.children??0)};
+function unitActKey(uid,id){return`${nodeKind(find(uid)?.n)}/${id}`}
 function unitActFormHtml(){
-  const a=actd.desc,req=new Set(a.params?.required||[]);
-  return`<div class="g">${sfEntries(a.params).map(([f,p])=>sfFieldHtml("act",actd.id,f,p,actd.params[f],{ro:sfReadOnly(p,true),err:actd.errs[f],req:req.has(f),schema:a.params})).join("")}</div>
+  const a=actd.desc,req=new Set(a.params?.required||[]),note=UNIT_ACT_NOTE[unitActKey(actd.uid,actd.id)];
+  return`${note?`<p class="sub" style="margin:0 0 10px">${i18n(note)}</p>`:""}<div class="g">${sfEntries(a.params).map(([f,p])=>sfFieldHtml("act",actd.id,f,p,actd.params[f],{ro:sfReadOnly(p,true),err:actd.errs[f],req:req.has(f),schema:a.params})).join("")}</div>
     ${actd.errs[""]?`<div class="nt bk-warn">${escHtml(actd.errs[""])}</div>`:""}${a.confirm?.text?`<p class="sub" style="margin:10px 0 0">${escHtml(textOf(a.confirm.text))}</p>`:""}`;
 }
 function unitActForm(){
@@ -6177,7 +6216,8 @@ async function unitActRun(){
     const r=await API.post(`/units/${x.uid}/actions/${encodeURIComponent(x.id)}`,body);
     if(document.getElementById("actRun"))closeBulkModal();
     if(r?.unit)hwApplyUnit(r.unit);
-    if(r&&"result"in r){
+    if(r&&"result"in r&&UNIT_ACT_DONE[unitActKey(x.uid,x.id)])toast(UNIT_ACT_DONE[unitActKey(x.uid,x.id)](r.result));
+    else if(r&&"result"in r){
       const rs=a.result?.properties||{},parts=Object.entries(r.result||{}).map(([k,v])=>`${propLabel(rs[k],k)}: ${typeof v==="object"?JSON.stringify(v):v}`);
       toast(`${lb}: ${parts.length?parts.join(", "):i18n("выполнено")}`);
     }else toast(`${lb}: ${i18n("запущено. Ход выполнения есть в журнале операций")}`);
@@ -15528,7 +15568,7 @@ function tabsForHand(n){
   if(handOf(n,"folder"))return[];
   if(n.type==="camera")return(can("startUnitLive")?[["view","Просмотр"]]:[]).concat([["gen","Подключение"],["vid","Видео"],["ptz","PTZ"],["rec","Архив"],["det","Детекторы"],["io","Периферия"],["acc","Доступ"]]);
   // Регистратор (прототип 65): вкладки как у камеры. «Каналы» — таблица его камер и каналов вместо списка «Дочерние»
-  if(handOf(n,"ipsrv"))return[["gen","Подключение"],["chan","Каналы"]].concat(ipsIoProps(n).length?[["iob","Плата ввода-вывода"]]:[],ipsrvCameras(n).length?[["rec","Архив"]]:[]);
+  if(handOf(n,"ipsrv"))return[["gen","Подключение"],["chan","Каналы"]].concat(ipsIoProps(n).length?[["iob","Плата ввода-вывода"]]:[],ipsrvCameras(n).length?[["rec","Архив"]]:[],ipsEvsOn(n)?[["evs","Источники событий"]]:[]);
   if(handOf(n,"channel"))return[["gen","Основные"],["kids","Дочерние"]];
   if(handOf(n,"eventsrc"))return[["gen","Подключение"],["overlay","Титры"]];
   if(handOf(n,"acfa"))return[["gen","Подключение"],["kids","Подобъекты"]];
@@ -15937,12 +15977,15 @@ function legacyClipboard(text){
   return ok;
 }
 function tblPageKey(kind){const n=tableNode();return kind+":"+(n?n.id:"")}
+const TBL_WRAP={cams:"camsTbl",acfa:"acfaTbl",evs:"evsTbl"};
+const tblHtml=(kind,tn)=>kind==="cams"?camsTableHtml(tn):kind==="evs"?evsTableHtml(tn):acfaTableHtml(tn);
 function repaintTbl(kind){
-  const wrap=document.getElementById(kind==="cams"?"camsTbl":"acfaTbl");
+  const wrap=document.getElementById(TBL_WRAP[kind]);
   const tn=tableNode();
   if(!wrap||!tn){gear();return}
-  wrap.outerHTML=kind==="cams"?camsTableHtml(tn):acfaTableHtml(tn);
-  tsFixInd();
+  const snap=bulkScopeSnap();
+  wrap.outerHTML=tblHtml(kind,tn);
+  tsFixInd();bulkScopeFlip(snap);
 }
 function setTblFilt(kind,key,val){
   tblFilt[kind][key]=val;
@@ -15954,16 +15997,42 @@ function setTblFilt(kind,key,val){
 }
 function tblFiltPaint(kind,key,late){
   const f=`[data-tf="${kind}-${key}"]`,back=typeFocused(late,f);
-  const wrap=document.getElementById(kind==="cams"?"camsTbl":"acfaTbl");
+  const wrap=document.getElementById(TBL_WRAP[kind]);
   const caret=document.activeElement?.selectionStart;
   if(!wrap){gear();return}
   const tn=tableNode();if(!tn){gear();return}
-  wrap.outerHTML=kind==="cams"?camsTableHtml(tn):acfaTableHtml(tn);
+  wrap.outerHTML=tblHtml(kind,tn);
   tsFixInd();
   const el=back&&document.querySelector(f);
   if(el){el.focus();if(caret!=null)try{el.setSelectionRange(caret,caret)}catch(e){}}
 }
-function clearTblFilt(kind){tblFilt[kind]={};resetPage(tblPageKey(kind));gear()}
+function clearTblFilt(kind){tblFilt[kind]={};if(kind==="cams")camsF.delete(tableNode()?.id);if(kind==="evs")evsF.delete(tableNode()?.id);resetPage(tblPageKey(kind));gear()}
+// ── Чипы над таблицей: производитель и модель камер (F61), тип и состояние источников (F58) ──
+// Образец — «Каналы» IP-сервера: счётчики по таблице без этого измерения, «ещё N», второй щелчок снимает чип.
+// Модель показывает только модели выбранного производителя (счётчики идут по facetHit), смена производителя снимает модель
+const CAMS_DIMS=[["vendor","производители",r=>r.vendor||""],["model","модели",r=>r.model||""]];
+const EVS_DIMS=[["type","тип",r=>r.type],["state","состояние",r=>r.state,i18n]];
+const camsF=new Map(),camsMore=new Map(),evsF=new Map(),evsMore=new Map();
+const tblFacetOf=(m,id)=>{if(!m.has(id))m.set(id,{});return m.get(id)};
+function camsFacetOn(id){return Object.values(camsF.get(id)||{}).some(Boolean)}
+function tblFacetSet(kind,d,v){
+  const id=tableNode()?.id,f=tblFacetOf(kind==="cams"?camsF:evsF,id);
+  if(f[d]===v)delete f[d];else f[d]=v;
+  if(kind==="cams"&&d==="vendor")delete f.model;
+  resetPage(tblPageKey(kind));repaintTbl(kind);
+}
+function tblFacetClear(kind){(kind==="cams"?camsF:evsF).set(tableNode()?.id,{});resetPage(tblPageKey(kind));repaintTbl(kind)}
+function tblFacetMore(kind,d){const m=kind==="cams"?camsMore:evsMore,id=tableNode()?.id;if(!m.has(id))m.set(id,new Set());m.get(id).add(d);repaintTbl(kind)}
+// Блок «Показать» по образцу .bk-scope: «все», чипы, итог «Показано N из M»
+function tblScopeHtml(kind,dims,scope,shown,total,fmap,mmap,said){
+  const id=tableNode()?.id,f=tblFacetOf(fmap,id),on=Object.values(f).some(Boolean);
+  const facets=facetRowsHtml(dims,scope,f,"tblFacetSetOf"+kind,mmap.get(id)||new Set(),"tblFacetMoreOf"+kind);
+  return`<div class="bk-sum bk-scope tbl-scope"><div class="bk-scope-h"><span class="bk-scope-l">${i18n("Показать")}</span><button type="button" data-fk="all" class="stchip ${on?"":"on"}" ${onEv("click",["tblFacetClear",`${kind}`])}><span class="stchip-lab">${i18n("все")}</span><span class="stchip-cnt">${scope.length}</span></button>${facets?`<span class="sub bk-scope-or" data-fk="or">${i18n("или уточните")}:</span>`:""}</div>${facets}${on?`<div class="bk-scope-sum on" data-fk="sum">${i18n("Показано")} <b>${shown} ${i18n("из")} ${total}</b>${said?`: ${escHtml(said)}`:""}</div>`:""}</div>`;
+}
+function tblFacetSetOfcams(d,v){tblFacetSet("cams",d,v)}
+function tblFacetSetOfevs(d,v){tblFacetSet("evs",d,v)}
+function tblFacetMoreOfcams(d){tblFacetMore("cams",d)}
+function tblFacetMoreOfevs(d){tblFacetMore("evs",d)}
 function toggleTblOpen(id,e){e.stopPropagation();if(tblOpen.has(id))tblOpen.delete(id);else tblOpen.add(id);
   const tn=tableNode();if(tn){const wrap=document.getElementById("camsTbl");if(wrap)wrap.outerHTML=camsTableHtml(tn);else gear()}else gear()
 }
@@ -15992,7 +16061,7 @@ function camTblTd(r,field,val){
   return `<td>${escHtml(val)}</td>`;
 }
 function collectCamRows(server,opts={}){
-  const rows=[],filtering=Object.keys(tblFilt.cams).some(k=>!!(tblFilt.cams[k]&&String(tblFilt.cams[k]).trim()));
+  const rows=[],filtering=Object.keys(tblFilt.cams).some(k=>!!(tblFilt.cams[k]&&String(tblFilt.cams[k]).trim()))||camsFacetOn(server.id);
   const showIpsrvKids=!!opts.expandIpsrv||filtering;
   (server.devices||[]).forEach(d=>{
     if(handCam(d))rows.push(camRowFromDevice(d,0));
@@ -16042,7 +16111,7 @@ function stopCamsColResize(){
   document.body.classList.remove("gtbl-col-resizing");
 }
 function matchCamTblRow(r,filt){
-  const cols=[["ip","ip"],["port","port"],["vendor","vendor"],["model","model"],["id","devId"],["lat","lat"],["lon","lon"],["azimuth","azimuth"]];
+  const cols=[["ip","ip"],["port","port"],["id","devId"],["lat","lat"],["lon","lon"],["azimuth","azimuth"]];
   if(!cols.every(([fk,rk])=>{const q=(filt[fk]||"").trim().toLowerCase();return!q||String(r[rk]??"").toLowerCase().includes(q)}))return false;
   const nameQ=(filt.name||"").trim().toLowerCase();
   if(nameQ&&!String(r.label??"").toLowerCase().includes(nameQ)&&!String(r.name??"").toLowerCase().includes(nameQ)&&!String(r.short??"").toLowerCase().includes(nameQ))return false;
@@ -16057,13 +16126,14 @@ function countServerCameras(server){
   return n;
 }
 function getCamsTableRows(server,opts={}){
-  const filt=tblFilt.cams;
+  const filt=tblFilt.cams,cf=camsF.get(server.id)||{};
   let rows=collectCamRows(server,opts);
-  const filtering=Object.keys(filt).some(k=>!!(filt[k]&&String(filt[k]).trim()));
+  const filtering=Object.keys(filt).some(k=>!!(filt[k]&&String(filt[k]).trim()))||(!opts.noFacets&&camsFacetOn(server.id));
   if(filtering){
-    const hit=rows.filter(r=>matchCamTblRow(r,filt));
+    const hit=rows.filter(r=>matchCamTblRow(r,filt)&&(opts.noFacets||facetHit(CAMS_DIMS,r,cf)));
     const keep=new Set(hit.map(r=>r.id));
     hit.filter(r=>r.parent).forEach(r=>keep.add(r.parent));
+    hit.filter(r=>r.kind==="ipsrv").forEach(r=>rows.forEach(x=>{if(x.parent===r.id)keep.add(x.id)}));
     rows=rows.filter(r=>keep.has(r.id));
   }
   return rows;
@@ -16981,11 +17051,17 @@ function camsTableHtml(server){
   const allRows=getCamsTableRows(server);
   const{rows,total}=pageGroups(key,allRows);
   const head=tsHead(key,rows.map(r=>r.id),allRows.map(r=>r.id));
-  const filtering=Object.keys(filt).some(k=>!!(filt[k]&&String(filt[k]).trim()));
-  const filtCells=CAMS_TBL_COLS.map(([k])=>`<td><input data-tf="cams-${k}" value="${escHtml(filt[k]||"")}" placeholder="${i18n("Фильтр")}" ${onEv("input",["setTblFilt","cams",`${k}`,onEv.value])}></td>`).join("");
+  const filtering=Object.keys(filt).some(k=>!!(filt[k]&&String(filt[k]).trim()))||camsFacetOn(server.id);
+  // Производитель и модель — чипами над таблицей (F61), у этих столбцов поля ввода нет
+  const filtCells=CAMS_TBL_COLS.map(([k])=>CAMS_DIMS.some(([d])=>d===k)?`<td></td>`:`<td><input data-tf="cams-${k}" value="${escHtml(filt[k]||"")}" placeholder="${i18n("Фильтр")}" ${onEv("input",["setTblFilt","cams",`${k}`,onEv.value])}></td>`).join("");
+  // Чипы считают строки с собственным производителем и моделью: камеры и регистраторы; камера регистратора берёт их у него
+  const scopeRows=getCamsTableRows(server,{noFacets:true,expandIpsrv:true}).filter(r=>!r.ipChild),cfv=camsF.get(server.id)||{};
+  const shownCams=scopeRows.filter(r=>facetHit(CAMS_DIMS,r,cfv)).length;
+  const said=CAMS_DIMS.filter(([d])=>cfv[d]).map(([d])=>cfv[d]).join(" · ");
+  const scopeHtml=tblScopeHtml("cams",CAMS_DIMS,scopeRows,shownCams,scopeRows.length,camsF,camsMore,said);
   const body=rows.length?rows.map(r=>`<tr class="gtbl-r ${r.depth?"child":""} ${tsOn(r.id)?"ts-on":""}" ${onEv("click",["pick",`${r.id}`])}><td class="ts-td">${tsChk(r.id,r.label)}</td>${CAMS_TBL_COLS.map(([k])=>camsTblCellHtml(r,k)).join("")}</tr>`).join(""):
     `<tr><td class="empty" colspan="${CAMS_TBL_COLS.length+1}">${i18n("Нет записей для показа")}</td></tr>`;
-  return`<div id="camsTbl">${tsBanner(key)}<div class="gtbl gtbl-cams-wrap"><table class="gtbl-cams" style="min-width:${camsTableMinWidth()+34}px">
+  return`<div id="camsTbl">${scopeHtml}${tsBanner(key)}<div class="gtbl gtbl-cams-wrap"><table class="gtbl-cams" style="min-width:${camsTableMinWidth()+34}px">
     <colgroup><col class="ts-col" style="width:34px">${camsColGroupHtml().replace(/^<colgroup>|<\/colgroup>$/g,"")}</colgroup>
     <thead><tr class="gtbl-h"><th class="ts-td">${head}</th>${camsColHeadHtml()}</tr>
     <tr class="gtbl-f"><td class="ts-td"></td>${filtCells}</tr></thead>
@@ -17029,6 +17105,55 @@ function acfaTableHtml(server){
     ${pagerHtml(key,total,"acfa","устройство|устройства|устройств")}
     <button type="button" class="btn s" ${onEv("click",["clearTblFilt","acfa"])} ${filtering?"":"disabled"}>${i18n("Сбросить фильтры")}</button>
   </div></div>`;
+}
+// ── Источники событий в таблице (F58): третий вид рядом с камерами и ОПС/СКУД ──
+// Строка — источник папки или сервера, в том числе стоящий под IP-сервером: имя, тип (драйвер и модель),
+// камеры титров (overlays) и состояние. Поиск по столбцам и чипы — как у двух других таблиц
+function collectEvsRows(server){
+  const rows=[],seen=new Set();
+  const walkE=list=>(list||[]).forEach(d=>{
+    if(handOf(d,"eventsrc")&&!seen.has(d.id)){
+      seen.add(d.id);
+      const cams=[...new Set(posOverlays(d).map(o=>locName(find(o.cameraId)?.n||{name:""})).filter(Boolean))];
+      rows.push({id:d.id,name:locName(d),type:[d.vendor,d.model].filter(Boolean).join(" · ")||LB.eventsrc,cam:cams.join(", "),state:periphStateWord(d)});
+    }
+    walkE(d.devices);
+  });
+  walkE(server.devices);
+  return rows;
+}
+function evsTableHtml(server){
+  const filt=tblFilt.evs,fields=["name","type","cam","state"],key="evs:"+server.id,ef=evsF.get(server.id)||{};
+  const filtering=Object.keys(filt).some(k=>!!(filt[k]&&String(filt[k]).trim()))||Object.values(ef).some(Boolean);
+  const scope=collectEvsRows(server).filter(r=>matchTbl(r,filt,fields));
+  const{rows,total}=pageGroups(key,scope.filter(r=>facetHit(EVS_DIMS,r,ef)));
+  const all=collectEvsRows(server).length;
+  const said=EVS_DIMS.filter(([d])=>ef[d]).map(([d,,,lab])=>lab?lab(ef[d]):ef[d]).join(" · ");
+  const body=rows.length?rows.map(r=>{
+    const dot=deviceStatusDotHtml(find(r.id)?.n,"i","dot");
+    return `<div class="gtbl-r" ${onEv("click",["pick",`${r.id}`])}>
+      <div><div class="nm-cell">${dot}<span>${ic("eventsrc")}</span> <span>${escHtml(r.name)}</span></div></div>
+      <div>${escHtml(r.type)}</div><div>${escHtml(r.cam||"—")}</div><div>${escHtml(i18n(r.state))}</div>
+    </div>`;
+  }).join(""):`<div class="empty">${i18n("Нет записей для показа")}</div>`;
+  return`<div id="evsTbl">${tblScopeHtml("evs",EVS_DIMS,scope,total,all,evsF,evsMore,said)}<div class="gtbl"><div class="gtbl-grid acfa">
+    <div class="gtbl-h"><div>${i18n("Название")}</div><div>${i18n("Тип")}</div><div>${i18n("Камера")}</div><div>${i18n("Состояние")}</div></div>
+    <div class="gtbl-f">${fields.map(k=>`<div><input data-tf="evs-${k}" value="${escHtml(filt[k]||"")}" placeholder="${i18n("Фильтр")}" ${onEv("input",["setTblFilt","evs",`${k}`,onEv.value])}></div>`).join("")}</div>
+    ${body}
+  </div></div>
+  <div class="tfoot">
+    ${pagerHtml(key,total,"evs","источник|источника|источников")}
+    <button type="button" class="btn s" ${onEv("click",["clearTblFilt","evs"])} ${filtering?"":"disabled"}>${i18n("Сбросить фильтры")}</button>
+  </div></div>`;
+}
+// Переключатель вида таблицы под заголовком карточки (образец — .rl-seg «Списки лиц · 18 | Списки номеров · 14»)
+const TBL_VIEWS=[["cam","Камеры"],["acfa","ОПС/СКУД"],["evs","Источники событий"]];
+let tblSw=null;
+function tblView(tn){return tblSw&&tblSw.id===tn?.id?tblSw.v:tview==="acfa"?"acfa":"cam"}
+function tblViewSet(v){tblSw={id:tableNode()?.id,v};gear()}
+function tblSwitchHtml(tn){
+  const cnt={cam:countServerCameras(tn),acfa:collectAcfaRows(tn).length,evs:collectEvsRows(tn).length},cur=tblView(tn);
+  return`<div class="rl-seg tbl-seg" role="radiogroup" aria-label="${i18n("Вид таблицы")}">${TBL_VIEWS.map(([v,l])=>`<button type="button" role="radio" aria-checked="${v===cur}" class="${v===cur?"on":""}" ${onEv("click",["tblViewSet",`${v}`])}>${i18n(l)} (${cnt[v]})</button>`).join("")}</div>`;
 }
 function unallocIpBtn(domainId){
   return `<button type="button" class="btn pri unalloc-ip" data-needs="kind:server/probe" ${onEv("click",onEv.stop,["openFindServerByIp",`${domainId}`])}>${ic("search")}<span>${i18n("Найти по адресу")}</span></button>`;
@@ -17555,6 +17680,11 @@ function ipsIoCount(o){let i=0,r=0;walk(x=>{if(handOf(x,"sensor"))i++;else if(ha
 function ipsModelNameRow(n,txt){
   return n.modelDisplayName?[["Название модели",`<span data-tip="${escHtml(i18n("Название модели сообщает устройство. Консоль показывает его только для чтения."))}">${txt(n.modelDisplayName)}</span>`]]:[]
 }
+// Кнопка команды replace под полями «Подключение»: окно по схеме params команды (unitAct)
+function ipsReplaceHtml(n){
+  if(n.derived||!unitActDesc(n.id,"replace")||!can("runUnitAction"))return"";
+  return`<div style="margin-top:8px"><button type="button" class="btn s" data-ips-replace ${onEv("click",["unitAct",`${n.id}`,"replace"])}>${i18n("Заменить устройство")}</button></div>`;
+}
 function ipsGenHtml(n){
   ipsChanEnsure(n);
   const val=(l,v)=>camConnVal(n,l,v);
@@ -17570,11 +17700,11 @@ function ipsGenHtml(n){
   const pd=cardDraft&&cardDraft.id===n.id?cardDraft.fields["Пароль"]:null,pass=pd?pd.to:(n.pass||n.hasPassword);
   let conn;
   if(!csEditOn(n.id,"conn"))conn=card("Подключение",csDl([["Производитель",txt(n.vendor||"")],["Модель",txt(n.model||"")],...ipsModelNameRow(n,txt),["IP-адрес и порт",txt(n.ip?`${n.ip}${nodeFieldOff(n,"port")?"":`:${n.port||80}`}`:"")],
-    ["Имя пользователя",txt(val("Имя пользователя",n.user||n.login||"")||i18n("Авто")),csChanged("Имя пользователя")],["Пароль",pass?"••••":`<span class="cs-empty">${i18n("не задан")}</span>`,csChanged("Пароль")],["MAC",txt(n.mac||"—")]],n));
+    ["Имя пользователя",txt(val("Имя пользователя",n.user||n.login||"")||i18n("Авто")),csChanged("Имя пользователя")],["Пароль",pass?"••••":`<span class="cs-empty">${i18n("не задан")}</span>`,csChanged("Пароль")],["MAC",txt(n.mac||"—")]],n)+ipsReplaceHtml(n));
   else conn=card("Подключение",`<div class="g cam-conn">${fldRo("Производитель",n.vendor||"")}${fldRo("Модель",n.model||"")}${n.modelDisplayName?fldRo("Название модели",n.modelDisplayName):""}${fldRo("IP-адрес",n.ip||"")}${fldRo("Порт",n.port||80)}
     ${fldLbl("Имя пользователя","Имя пользователя",n.user||n.login||"","Авто")}
     <div><label>${i18n("Пароль")}</label><div class="dev-pass-wrap"><input class="dev-pass-input" type="password" value="${escHtml(cardFldVal("Пароль",n.pass||"")??"")}" placeholder="****" data-df="Пароль" data-orig="${escHtml(n.pass||"")}" ${onEv("input",["cardFld",onEv.el])}>${devPassToggleBtn(false)}</div></div>
-    ${fldRo("MAC",n.mac||"—")}</div><p class="sub">${i18n("Адрес, порт, производителя и модель консоль задала при добавлении регистратора. Чтобы сменить их, добавить регистратор заново.")}</p>`);
+    ${fldRo("MAC",n.mac||"—")}</div><p class="sub">${i18n("Адрес, порт, производителя и модель консоль задала при добавлении регистратора. Чтобы сменить устройство с сохранением каналов и архива, нажмите «Заменить устройство».")}</p>${ipsReplaceHtml(n)}`);
   conn=csHead(csWrap("conn",conn),n.derived?"":csEditBtns(n,"conn"));
   // Состав: сколько каналов какого вида; плитка ведёт на вкладку «Каналы» или «Архив»
   const cams=ipsrvCameras(n),ch=ipsKids(n,"channel"),au=ipsKids(n,["mic","spk"]),st=ipsKids(n,"storage")[0],io=ipsIoCount(n),on=cams.filter(c=>c.enabled!==false).length;
@@ -17723,6 +17853,24 @@ function ipsIoHtml(n){
       <tbody>${rows||`<tr><td class="empty" colspan="4">${i18n(chs.length?"Ничего не найдено":"У платы нет каналов")}</td></tr>`}</tbody></table></div>
     <div class="ips-foot">${i18n("Показано")} ${found.length} ${i18n("из")} ${chs.length}. ${i18n("Если поля пустые, сервер не проверяет канал.")}</div></div></div>`:"";
   return`${poll||all?`<div class="card" data-sec="poll"><div class="ch">${i18n("Опрос")}</div><div class="cb">${poll}${all}</div></div>`:""}${rng}`;
+}
+// ── Источники событий IP-сервера (F57): текстовый источник — дочерний объект IP-сервера, как в Axxon One ──
+// Вкладка видна, когда сервер даёт завести источник под этим видом (createParents вида eventsrc) или источники уже есть
+function ipsEvsAllowed(n){return!!n&&canAdd("eventsrc",false,nodeKind(n))}
+function ipsEvsOn(n){return ipsEvsAllowed(n)||ipsKids(n,"eventsrc").length>0}
+function ipsEvsHtml(n){
+  const add=ipsEvsAllowed(n)?`<button type="button" class="btn s" data-ips-evs-add ${onEv("click",["ipsAddSource",`${n.id}`])}>${lu("plus",14)} ${i18n("Добавить источник")}</button>`:"";
+  return childListCard(n,{key:"ipsevs",title:"Источники событий",filter:d=>handOf(d,"eventsrc"),empty:"Источников событий нет",ph:"Имя или адрес…",unit:"источник|источника|источников",head:add})
+    +`<p class="sub">${i18n("Источник событий под IP-сервером стоит в дереве рядом с его камерами. Сервер для него — тот же, что у IP-сервера.")}</p>`;
+}
+// «Добавить источник»: мастер устройств на форме источника событий, строка плана уходит с parentId IP-сервера
+function ipsAddSource(id){
+  const n=find(id)?.n;if(!n||!ipsEvsAllowed(n))return;
+  openW();
+  if(wizd?.mode!=="device-add")return;
+  wizd.deviceTab="manual";wizd.srcParent=n.id;
+  const sv=srv(n.id);if(sv&&sv.online!==false)wizd.server=sv.id;
+  changeManualType("eventsrc");
 }
 // ── Входы IP-сервера: список, добавление и правка в черновике карточки (A5) ──
 // Блок виден, когда сервер даёт завести вход у этого вида (createParents вида sensor)
@@ -19842,7 +19990,7 @@ function dwFromUnit(d){
     // Счёт людей в помещении: нет поля — выключен, порог 10000, начальное число 0
     vc:{on:d.indoorCount===true,max:d.indoorMax??10000,start:d.indoorStart??0},
     // Тонкая настройка: поля схемы как есть; нет поля — undefined
-    fine:Object.fromEntries(["cameraPosition","detectUnattendedObjects","minTriggers","scanWindow","similarSearch","similarTrackSec","humanSize","speedCalibArea","analysisFps","alarmEndSec","frameWidth","abandonedSensitivity","objectSpeed","autoSensitivity","longTimeUnattended","longTimeIdleSec","checkLists","lists"].map(f=>[f,d[f]==null?undefined:JSON.parse(JSON.stringify(d[f]))]))};
+    fine:Object.fromEntries(["cameraPosition","detectUnattendedObjects","minTriggers","scanWindow","similarSearch","similarTrackSec","humanSize","speedCalibArea","analysisFps","alarmEndSec","frameWidth","abandonedSensitivity","objectSpeed","autoSensitivity","longTimeUnattended","longTimeIdleSec","checkLists","lists","externalRecognizer"].map(f=>[f,d[f]==null?undefined:JSON.parse(JSON.stringify(d[f]))]))};
 }
 // Поддетектор: объект → модель. Нет поля — без группы, направление в обе стороны, скорость 0–500, смещение 15 × 10 %
 function dwSubFromUnit(n){
@@ -21286,6 +21434,33 @@ function dwListsMark(id,on){
   dwFinePut(d,"lists",cur.size?[...cur]:null);gear();
 }
 function dwListsSw(id){const d=detNodeOf(id);if(!d||dwRoRefuse(id))return;const on=dwC(d).fine?.checkLists===true;dwFinePut(d,"checkLists",!on);if(on)dwFinePut(d,"lists",null);gear()}
+// ── Внешний сервер распознавания в окне детектора лиц (F63) ──
+// Служба recognizer.ext стоит под сервером детектора. Список читаем по parentId сервера один раз; пока ответа нет, окно так и пишет
+const recExtRead=new Map();   // id сервера → "busy" | массив служб
+function recExtList(d){
+  const sid=detServerId(find(d.id)?.p,d);if(!sid)return[];
+  const r=recExtRead.get(sid);
+  if(Array.isArray(r))return r;
+  if(!r){
+    recExtRead.set(sid,"busy");
+    unitsAll({parentId:sid,kind:"recognizer.ext"}).then(us=>{recExtRead.set(sid,us.map(u=>({id:u.uid,name:u.name||u.uid})));if(app==="hw"&&find(sel)?.n.id===d.id)gear()}).catch(()=>recExtRead.delete(sid));
+  }
+  return null;
+}
+function recExtName(d,uid){
+  if(!uid)return i18n("встроенный распознаватель");
+  const l=recExtList(d);return(Array.isArray(l)&&l.find(x=>x.id===uid)?.name)||find(uid)?.n.name||uid;
+}
+function dwExtRecSecHtml(d){
+  if(!dwHas(d,"externalRecognizer"))return"";
+  const l=recExtList(d),cur=dwC(d).fine?.externalRecognizer||"";
+  const x=DW_FINE.find(y=>y.f==="externalRecognizer"),at=` data-dw-fine="externalRecognizer"`;
+  if(!l)return dwSec("Распознавание лиц",`<p class="sub">${i18n("Консоль читает внешние серверы распознавания…")}</p>`);
+  const opts=[["",i18n("Встроенный распознаватель")],...l.map(r=>[r.id,r.name])];
+  if(cur&&!l.some(r=>r.id===cur))opts.push([cur,recExtName(d,cur)]);
+  return dwSec("Распознавание лиц",`<div class="dw-f"${at}><label>${i18n(x.l)}</label><select ${onEv("change",["dwExtRecSet",`${d.id}`,onEv.value])}>${opts.map(([v,t])=>`<option value="${escHtml(v)}" ${v===cur?"selected":""}>${escHtml(t)}</option>`).join("")}</select>${dwHelp(l.length?"Лица сверяет сервер распознавания, а не детектор. Службу «Внешний распознаватель» добавляют на сервере, на вкладке «Службы».":"На сервере нет службы «Внешний распознаватель». Добавьте её на вкладке «Службы» сервера, чтобы выбрать здесь.")}</div>`);
+}
+function dwExtRecSet(id,v){const d=detNodeOf(id);if(!d||dwRoRefuse(id))return;dwFinePut(d,"externalRecognizer",v||null);gear()}
 function dwListsMode(id,m){const d=detNodeOf(id);if(!d)return;const lk=lstKindOfDet(d),first=lstOf(lk,nodeDomainId(d))[0]?.uid;dwFinePut(d,"lists",m==="all"?null:first?[first]:null);gear()}
 function dwListsPick(id,uid){
   const d=detNodeOf(id);if(!d)return;const cur=(dwC(d).fine?.lists||[]).slice(),i=cur.indexOf(uid);
@@ -21327,6 +21502,8 @@ const DW_FINE=[
   // Списки (пробел C17): свой раздел окна «Проверка по спискам», не «Тонкая настройка»
   {f:"checkLists",l:"Проверять по спискам",fam:["face","lpr"],t:"lst",own:true,def:false},
   {f:"lists",l:"Списки",fam:["face","lpr"],t:"lst",own:true},
+  // Внешний сервер распознавания (F63): служба recognizer.ext этого сервера; пусто — встроенный распознаватель
+  {f:"externalRecognizer",l:"Внешний сервер распознавания",fam:["face"],t:"rec",own:true},
   {f:"speedCalibArea",l:"Область калибровки скорости",fam:["lpr"],t:"quad",help:"Четырёхугольник на дороге. По нему сервер оценивает скорость машины. Без области скорость не оценивается."}
 ];
 // Только во «Все параметры»: редкое для всех семейств
@@ -21348,6 +21525,7 @@ function dwFineChanged(d,x){
 }
 function dwFineText(d,x){
   if(x.t==="lst")return dwListsText(d,x);
+  if(x.t==="rec")return recExtName(d,dwC(d).fine?.[x.f]);
   const v=dwFineGet(d,x),pc=n=>Math.round(n*1000)/10;
   if(x.t==="stream")return v||i18n("основной");
   if(v===undefined||v===null){
@@ -21493,7 +21671,7 @@ function dwPanelHtml(cam,d,k,c){
   if(k==="other")return head+tabs+dwSec("Параметры",detFieldsHtml(cam,d,"Имя"));
   if(k==="meta")return head+tabs+metaPanelHtml(d)+`<details class="dw-adv"><summary>${i18n("Дополнительно")}</summary><div class="dw-adv-b">${detFieldsHtml(cam,d,"Имя",true)}${cam?detServerNoteHtml(cam,d):""}</div></details>`;
   if(k==="visitors")return head+tabs+dwSec("Области",dwVcAreasHtml(d,c))+dwSec("Счёт людей в помещении",dwVcCountHtml(d,c))+dwSec("Детектор",detFieldsHtml(cam,d,"Имя",false,true))+dwAllCardHtml(d);
-  if(k==="face")return head+faceClashHtml(d)+tabs+dwSec("Зоны детектирования",dwAreasHtml(id,k,c))+dwListsSecHtml(d)+`<details class="dw-adv"><summary>${i18n("Дополнительно")}</summary><div class="dw-adv-b">${detFieldsHtml(cam,d,"Имя",true)}${cam?detServerNoteHtml(cam,d):""}</div></details>`;
+  if(k==="face")return head+faceClashHtml(d)+tabs+dwSec("Зоны детектирования",dwAreasHtml(id,k,c))+dwListsSecHtml(d)+dwExtRecSecHtml(d)+`<details class="dw-adv"><summary>${i18n("Дополнительно")}</summary><div class="dw-adv-b">${detFieldsHtml(cam,d,"Имя",true)}${cam?detServerNoteHtml(cam,d):""}</div></details>`;
   const what=(k==="linecross"||k==="neural")&&dwHas(d,"classes")?dwSec("Классы объектов",dwChips(id,["person","car","bike"],c.classes,"dwClass")+dwHelp("Детектор сработает только на объекты выбранных классов.")):"";
   const when=dwWhenList(cam,d,k,c),sensUi=dwSensUi(cam,d,k);
   const where=dwSec("Зоны детектирования",dwAreasHtml(id,k,c))+(DW_SIZE.has(k)&&dwHas(d,"objectSize")?dwSizeSec(id):""),wh=when.length?dwSec("Условия срабатывания",when.join("")):"";
@@ -28050,9 +28228,11 @@ function formBase(n){
   }
   if(handOf(n,"folder")){
     if(tab==="tbl"){
-      const tn=tableNode();
-      return tview==="acfa"?card("ACFA-устройства",acfaTableHtml(tn),`<button class="btn s btn-icon" aria-label="${i18n("Добавить")}" data-tip="${i18n("Добавить")}" ${onEv("click",["openW"])}>${lu("plus")}</button>`)
-        :card(camsCardTitle(tn),camsTableHtml(tn),camsCardHeadActions());
+      const tn=tableNode(),v=tblView(tn),sw=tblSwitchHtml(tn);
+      const add=`<button class="btn s btn-icon" aria-label="${i18n("Добавить")}" data-tip="${i18n("Добавить")}" ${onEv("click",["openW"])}>${lu("plus")}</button>`;
+      return v==="acfa"?card("ACFA-устройства",`${sw}${acfaTableHtml(tn)}`,add)
+        :v==="evs"?card("Источники событий",`${sw}${evsTableHtml(tn)}`,add)
+        :card(camsCardTitle(tn),`${sw}${camsTableHtml(tn)}`,camsCardHeadActions());
     }
     return folderCardHtml(n);
   }
@@ -28186,6 +28366,7 @@ function formBase(n){
     if(tab==="rec")return nvrRecCardHtml(n);
     if(tab==="chan")return ipsChanHtml(n);
     if(tab==="iob")return ipsIoHtml(n);
+    if(tab==="evs")return ipsEvsHtml(n);
     return ipsGenHtml(n)}
   if(handOf(n,"channel")){
     if(tab==="kids")return childListCard(n,{key:"io",title:"Датчики и реле",filter:d=>handOf(d,"sensor")||handOf(d,"relay"),empty:"Нет датчиков и реле"});
@@ -42287,7 +42468,8 @@ function deviceManualHtml(){
   return `${deviceArchiveWarning()}<div class="dev-manual">
     <div class="dev-grid dev-grid-man">
       ${manualIpModeHtml(m)}
-      <div class="dev-man-type"><label>Тип устройства</label><select ${onEv("change",["changeManualType",onEv.value])}>
+      ${wizd.srcParent?`<div class="full sub" data-src-parent>${i18n("Источник событий будет добавлен к IP-серверу")} «${escHtml(locName(find(wizd.srcParent)?.n||{}))}».</div>`:""}
+      <div class="dev-man-type"${wizd.srcParent?` style="display:none"`:""}><label>Тип устройства</label><select ${onEv("change",["changeManualType",onEv.value])}>
         <option value="camera" ${m.type==="camera"?"selected":""}>IP-устройство</option>
         ${canAdd("storage")?`<option value="storage" ${handOf(m,"storage")?"selected":""}>IP-устройство с хранилищем</option>`:""}
         ${canAdd("eventsrc")?`<option value="eventsrc" ${handOf(m,"eventsrc")?"selected":""}>Источник событий</option>`:""}
@@ -43076,6 +43258,7 @@ function planAddManual(){
   if(planAddrKey(r,"")!=="|:80"&&planFindByAddr(r,SERVER_DOMAIN[sid]||wizd.domain,sid)){planDone(0,1);return}
   const row=planPush("manual",r);
   if(!row)return;
+  if(wizd.srcParent&&handOf(m,"eventsrc"))row.parentId=wizd.srcParent;
   // Профиль, под которым набрали строку, остаётся за ней, что бы потом ни выбрали в окне
   row.devMode=wizd.devMode||"current";row.templateId=wizd.templateId||"";
   // Следующую камеру вводят с теми же производителем, учётными данными и архивом
@@ -43414,7 +43597,7 @@ function planSend(rows,retry){
     const node=planNode(row,ctx);
     if(isAutoIdentifier(row.r.identifier))ctx.next++;   // номер получит каждая строка с «Авто»: дальше строки файла считают от него
     const fid=row.r.group||row.folderId||null;
-    return{node,domainId:row.domainId,folderId:row.source==="manual"&&node.type!=="camera"&&planRowChannels(row)<2?null:fid,candidateId:row.candidateId};
+    return{node,domainId:row.domainId,parentId:row.parentId||null,folderId:row.source==="manual"&&node.type!=="camera"&&planRowChannels(row)<2?null:fid,candidateId:row.candidateId};
   });
   addPlan.applying=true;addPlan.added=[];
   planRender();
