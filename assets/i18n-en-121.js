@@ -8,7 +8,7 @@ Object.assign(window.I18N_EN,{
 "Axxon One: inputType (simple-unit-editor). Значения — допущение: Axxon One называет только имя поля":"Axxon One: inputType (simple-unit-editor). The values are an assumption: Axxon One gives only the name of the field",
 "Параметры ONVIF":"ONVIF parameters",
 "Переназначение IP-адреса (NAT)":"IP address remapping (NAT)",
-"Консоль подменяет адрес, который устройство называет в ответах ONVIF, на адрес подключения. Нужно, когда устройство стоит за NAT.":"The console replaces the address that the device gives in its ONVIF replies with the connection address. Use it when the device is behind NAT.",
+"Сервер заменяет адрес, который устройство называет в ответах ONVIF, адресом подключения. Нужно, когда устройство стоит за NAT.":"The server replaces the address that the device gives in its ONVIF replies with the connection address. Use it when the device is behind NAT.",
 "Режим совместимости":"Compatibility mode",
 "Для устройств с частичной поддержкой ONVIF. Некоторые функции недоступны.":"For devices with partial ONVIF support. Some functions are not available.",
 "Время камеры":"Camera time",
