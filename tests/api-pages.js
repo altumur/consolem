@@ -481,9 +481,16 @@
     assert.ok(dev.includes(cam.id) && !dev.includes(other.id), "только наблюдаемое");
     const tree = seen.filter((m) => m.type === "tree.changed");
     assert.ok(tree.some((m) => m.layout === "servers" && m.parentIds.includes(other.serverId)), "ветка вне наблюдения — tree.changed");
-    assert.status(await env.call("PUT", `/stream/${hello.clientId}/watch`, { ids: Array.from({ length: 201 }, (x, i) => String(i)) }), 422, "VALIDATION_FAILED", "больше watchMax");
+    // PUT наблюдения может прийти на другой экземпляр бэкенда — тогда 404 NOT_FOUND (BACKEND.md, «Поток»): клиент переоткрывает
+    // поток со списком в запросе. Предел watchMax на PUT проверяется, только если PUT дошёл до своего экземпляра
+    const big = await env.call("PUT", `/stream/${hello.clientId}/watch`, { ids: Array.from({ length: 201 }, (x, i) => String(i)) });
+    if (big.status !== 404) assert.status(big, 422, "VALIDATION_FAILED", "больше watchMax");
     assert.status(await env.call("PUT", "/stream/нет/watch", { ids: [] }), 404, "NOT_FOUND");
-    await env.ok("PUT", `/stream/${hello.clientId}/watch`, { ids: [cam.serverId] });
+    const put = await env.call("PUT", `/stream/${hello.clientId}/watch`, { ids: [cam.serverId] });
+    if (put.status === 404) {
+      assert.status(put, 404, "NOT_FOUND", "PUT наблюдения");
+      stop.reopen([cam.serverId]);
+    } else assert.status(put, 204, null, "PUT наблюдения");
     await ApiTest.settle();
     seen.length = 0;
     await rename(cam, "В");
@@ -518,7 +525,10 @@
     await ApiTest.settle();
     const dev = seen.filter((m) => m.type === "entity.changed").map((m) => m.entityId);
     assert.ok(dev.includes(cam.id) && !dev.includes(other.id), "список из запроса работает без PUT");
-    assert.status(await env.call("PUT", `/stream/${hellos[1]}/watch`, { ids: [other.id] }), 204);
+    // PUT на другой экземпляр — 404 NOT_FOUND, это разрешено (клиент переоткрыл бы поток); иначе — 204
+    const put = await env.call("PUT", `/stream/${hellos[1]}/watch`, { ids: [other.id] });
+    if (put.status === 404) assert.status(put, 404, "NOT_FOUND", "PUT наблюдения");
+    else assert.status(put, 204, null, "PUT наблюдения");
     stop();
   }, { needs: ["kind:camera", "testStreamElsewhere"] });
 

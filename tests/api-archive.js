@@ -216,7 +216,7 @@
     const nas = await find("archive.network", { disk: "\\\\nas01\\old", login: "svc", serverId: srv.id });
     assert.ok(nas.some((f) => f.file && f.storage === "block") && nas.some((f) => f.mode === "dir" && f.storage === "object"), "в папке NAS — файлы .afs и папка объектного");
     assert.status(await env.call("POST", "/kinds/archive.local/actions/findVolumes", { params: {} }), 422, "VALIDATION_FAILED", "локальное без сервера");
-  }, { needs: ["createUnits", "runKindAction", "runUnitAction", "kind:volume", "kind:archive.local", "action:archive.local/findVolumes", "prop:volume.attachExisting"] });
+  }, { needs: ["createUnits", "runKindAction", "runUnitAction", "kind:volume", "kind:archive.local", "action:archive.local/findVolumes", "prop:volume.attachExisting"], since: "1.3" });
 
   // Пробел F92: том с записями ищут в папке, которую назвал человек (профиль 1.4, параметр path)
   test("Том: findVolumes с папкой (профиль 1.4) — только тома в папке и в подпапках; корень диска — все тома диска; без папки — как раньше", async () => {
@@ -278,7 +278,7 @@
     const back = await env.finished((await env.ok("POST", `/operations/${(await lastOp(env)).id}/revert`)).id);
     assert.eq(back.ok, 1, "откатывается");
     assert.eq((await get(env, vol.id)).properties.writeStopped ?? false, false, "запись снова идёт");
-  }, { needs: ["patchUnit", "kind:volume", "prop:volume.writeStopped"] });
+  }, { needs: ["patchUnit", "kind:volume", "prop:volume.writeStopped"], since: "1.2" });
 
   // replica: источник — встроенное хранилище или другой архив этой камеры
   const devs = FX.devices;
@@ -500,7 +500,7 @@
     const sw = await set(env, plain, { archiveId: row.archiveId, recordMode: back.recordMode === "replica" ? "always" : back.recordMode, replicaFrom: null, extraArchives: swapRows });
     const was = sw.properties.extraArchives.find((y) => y.archiveId === oldMain);
     assert.eq([sw.status.observed.depthDays, was && was.depthDays], [rowDays, mainDays], "дни записи перешли вместе с архивом");
-  }, { needs: ["patchUnit", "kind:camera"] });
+  }, { needs: ["patchUnit", "kind:camera", "prop:camera.decimation", "profileProp:vms.camera/1.depthDays"], layer: "profile:vms.camera/1", since: "1.3" });
 
   test("Микрофон записи: запись mic этой камеры, null — первый", async () => {
     const env = await makeEnv();

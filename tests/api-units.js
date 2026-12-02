@@ -545,6 +545,7 @@
     }
     // Встроенный сервер на своём наборе проверяет не меньше трёх видов; чужая система — те, что у неё есть
     if (!ApiTest.external) assert.ok(n >= 3, `проверено видов: ${n}`);
+    else if (!n) ApiTest.skip(`в системе нет объектов с этими полями: ${skipped.join(", ")}`);
     return `видов ${n}${skipped.length ? `; пропущено: ${skipped.join(", ")}` : ""}`;
   }, { needs: ["patchUnit", "kind:camera"] });
 
@@ -952,6 +953,7 @@
   }, { needs: ["getUnitSchema", "patchUnit"] });
 
   // Параметры драйвера камеры — данные стенда в схеме вида (ответ на запрос mockup о параметрах драйвера, п. 6)
+  // Слой и версия (запрос ngp 113736Z, п. 3): ветки схемы камеры по драйверу с полями x-dev профиль называет с 1.4 (streamsMode)
   test("Камера со своей схемой: параметры драйвера по driver, зависимое поле после PATCH, пределы ветки", async () => {
     const env = await makeEnv();
     const shown = (s) => Object.keys(s.properties).filter((f) => !s.properties[f]["x-hidden"] && (s.properties[f]["x-ui-tab"] || s.properties[f]["x-ui-group"])).sort();
@@ -980,7 +982,7 @@
     // Регистратор — та же схема объекта
     const ips = ofKind("ipsrv").find((u) => u.properties.driver);
     if (ips) assert.ok(shown(await env.ok("GET", `/units/${ips.uid}/schema`)).length > 0, "у регистратора есть параметры драйвера");
-  }, { needs: ["getUnitSchema", "patchUnit", "kind:camera"] });
+  }, { needs: ["getUnitSchema", "patchUnit", "kind:camera", "prop:camera.driver"], layer: "profile:vms.camera/1", since: "1.4" });
 
   // Режим настроек устройства streamsMode (ответ владельца на запрос mockup 174207Z, п. 1; профиль vms.camera/1 1.4):
   // device (и нет поля) — поля x-dev только для чтения в схеме объекта и в правке; console — правятся
@@ -1016,7 +1018,7 @@
     const nf = nested[0], np = s3.properties[nf];
     const nv = np.type === "boolean" ? true : Array.isArray(np.enum) ? np.enum[np.enum.length - 1] : np.minimum !== undefined ? np.minimum : np.default;
     invalid(await patch(env, cam.uid, { properties: { [nf]: nv } }), `/properties/${nf}`, "readOnly", "device: правка вложенного поля x-dev");
-  }, { needs: ["getUnitSchema", "patchUnit", "kind:camera"] });
+  }, { needs: ["getUnitSchema", "patchUnit", "kind:camera", "profileProp:vms.camera/1.streamsMode"], layer: "profile:vms.camera/1", since: "1.4" });
 
   // Надписи на кадре overlayTexts (отчёт о пробелах, F37; профиль vms.camera/1 1.5): сервер хранит список как есть,
   // пределы и цвет судит по схеме вида; null убирает надписи
@@ -1040,7 +1042,7 @@
     assert.eq((await env.ok("GET", unitPath(cam.uid))).properties.overlayTexts.length, 2, "отказ ничего не меняет");
     assert.status(await patch(env, cam.uid, { properties: { overlayTexts: null } }), 200, null, "null убирает надписи");
     assert.ok(!("overlayTexts" in (await env.ok("GET", unitPath(cam.uid))).properties), "после null поля нет");
-  }, { needs: ["getUnitSchema", "patchUnit", "kind:camera"] });
+  }, { needs: ["getUnitSchema", "patchUnit", "kind:camera", "profileProp:vms.camera/1.overlayTexts"], layer: "profile:vms.camera/1", since: "1.5" });
 
   test("запись ядром: вид без описания и вид с профилем vms.* — 422 NOT_SUPPORTED, field=/kind", async () => {
     const odd = { uid: "30009003-0000-4000-8000-000000000000", kind: "vendor.gone/THING", parentId: null, domainId: dom1(), name: "Объект без описания", version: "1", properties: { a: 1 } };
@@ -1183,7 +1185,16 @@
     const env = await makeEnv();
     const list = await env.ok("GET", "/kinds");
     const prof = Object.fromEntries(list.profiles.map((p) => [p.id, p.properties || []]));
-    const has = (id, names) => assert.eq(names.filter((n) => !prof[id].includes(n)), [], `${id}: нет свойств`);
+    // Список профиля у системы — поля, которые у неё есть (ответ на запрос ngp 193101Z): чужая система вправе отдать его
+    // короче файла профиля или не объявить профиль вовсе — тогда проверка этих полей пропускается. Встроенный сервер
+    // объявляет профили целиком
+    const notes = [];
+    const has = (id, names) => {
+      if (!prof[id]) return notes.push(`${id} не объявлен — пропущено`);
+      const missing = names.filter((n) => !prof[id].includes(n));
+      if (!ApiTest.external) assert.eq(missing, [], `${id}: нет свойств`);
+      else if (missing.length) notes.push(`${id}: у системы нет ${missing.join(", ")} — пропущено`);
+    };
     has("vms.archive/1", ["recordMode"]);
     has("vms.talk/1", ["channel", "enabled", "short"]);
     has("vms.acs/1", ["identifier", "ip", "unitOptions", "vendor", "operations", "properties"]);
@@ -1192,6 +1203,7 @@
       const own = list.items.filter((k) => (k.implements || []).includes(p.id));
       (p.properties || []).forEach((n) => assert.ok(!own.length || own.some((k) => n in ((k.schema || {}).properties || {})), `${p.id}: ${n} нет ни у одного вида`));
     });
+    return notes.join("; ");
   }, { needs: ["listKinds", "kind:camera"] });
 
   test("hasChildren объекта: потоки дочерними не считаются, дочерние объекты — считаются; как в узле дерева", async () => {
