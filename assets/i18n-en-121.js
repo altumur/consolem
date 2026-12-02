@@ -1,6 +1,5 @@
 // Английский прототипа 121 (docs/TEXTS.md, «Как менять текст безопасно»): подключён после assets/i18n-en.js
 Object.assign(window.I18N_EN,{
-"Встроенный архив":"Built-in archive",
 "Тип входа":"Input type",
 "Линейный вход":"Line input",
 "Микрофонный вход":"Microphone input",
@@ -10,6 +9,7 @@ Object.assign(window.I18N_EN,{
 "Сервер заменяет адрес, который устройство называет в ответах ONVIF, адресом подключения. Нужно, когда устройство стоит за NAT.":"The server replaces the address that the device gives in its ONVIF replies with the connection address. Use it when the device is behind NAT.",
 "Режим совместимости":"Compatibility mode",
 "Для устройств с частичной поддержкой ONVIF. Некоторые функции недоступны.":"For devices with partial ONVIF support. Some functions are not available.",
+"Для устройств с частичной поддержкой ONVIF. Некоторые функции недоступны. Включается вместе с «Отправлять настройки устройству».":"For devices with partial ONVIF support. Some functions are not available. It turns on together with \"Send settings to device\".",
 "Время камеры":"Camera time",
 "Синхронизирует домен · на IP-устройствах: вкл":"The domain synchronizes it · on IP devices: on",
 "Синхронизирует домен · на IP-устройствах: выкл":"The domain synchronizes it · on IP devices: off",
@@ -18,6 +18,7 @@ Object.assign(window.I18N_EN,{
 "Щелчок — точка. Тяните стрелку — азимут.":"Click to set the point. Drag the arrow to set the azimuth.",
 "Карта недоступна. Введите координаты в полях.":"The map is not available. Enter the coordinates in the fields.",
 "Адрес, город или страна":"Address, city or country",
+"Координаты вне допустимых пределов.":"The coordinates are out of the allowed range.",
 "Ничего не найдено.":"Nothing found.",
 "Поиск недоступен. Найдите место на карте.":"Search is not available. Find the place on the map.",
 "Поиск: Nominatim / OpenStreetMap":"Search: Nominatim / OpenStreetMap",

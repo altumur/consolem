@@ -7895,52 +7895,6 @@
          "default": false,
          "x-dev": true,
          "x-hidden": false
-        },
-        "natRemap": {
-         "x-label": {
-          "key": "field.camera.drv.natRemap",
-          "text": "Переназначение IP-адреса (NAT)",
-          "lang": "ru"
-         },
-         "type": "boolean",
-         "x-ui-tab": {
-          "key": "tab.camera.gen",
-          "text": "Подключение",
-          "lang": "ru"
-         },
-         "x-ui-group": {
-          "key": "group.camera.onvif",
-          "text": "Параметры ONVIF",
-          "lang": "ru"
-         },
-         "x-ui-order": 40,
-         "default": true,
-         "x-dev": true,
-         "x-hidden": false,
-         "description": "Сервер заменяет адрес, который устройство называет в ответах ONVIF, адресом подключения. Нужно, когда устройство стоит за NAT."
-        },
-        "compatMode": {
-         "x-label": {
-          "key": "field.camera.drv.compatMode",
-          "text": "Режим совместимости",
-          "lang": "ru"
-         },
-         "type": "boolean",
-         "x-ui-tab": {
-          "key": "tab.camera.gen",
-          "text": "Подключение",
-          "lang": "ru"
-         },
-         "x-ui-group": {
-          "key": "group.camera.onvif",
-          "text": "Параметры ONVIF",
-          "lang": "ru"
-         },
-         "x-ui-order": 41,
-         "default": false,
-         "x-dev": true,
-         "x-hidden": false,
-         "description": "Для устройств с частичной поддержкой ONVIF. Некоторые функции недоступны."
         }
        },
        "allOf": [
@@ -8572,52 +8526,6 @@
          "default": false,
          "x-hidden": false,
          "description": "Консоль показывает оператору пресеты, которые записаны в самой камере."
-        },
-        "natRemap": {
-         "x-label": {
-          "key": "field.camera.drv.natRemap",
-          "text": "Переназначение IP-адреса (NAT)",
-          "lang": "ru"
-         },
-         "type": "boolean",
-         "x-ui-tab": {
-          "key": "tab.camera.gen",
-          "text": "Подключение",
-          "lang": "ru"
-         },
-         "x-ui-group": {
-          "key": "group.camera.onvif",
-          "text": "Параметры ONVIF",
-          "lang": "ru"
-         },
-         "x-ui-order": 40,
-         "default": true,
-         "x-dev": true,
-         "x-hidden": false,
-         "description": "Сервер заменяет адрес, который устройство называет в ответах ONVIF, адресом подключения. Нужно, когда устройство стоит за NAT."
-        },
-        "compatMode": {
-         "x-label": {
-          "key": "field.camera.drv.compatMode",
-          "text": "Режим совместимости",
-          "lang": "ru"
-         },
-         "type": "boolean",
-         "x-ui-tab": {
-          "key": "tab.camera.gen",
-          "text": "Подключение",
-          "lang": "ru"
-         },
-         "x-ui-group": {
-          "key": "group.camera.onvif",
-          "text": "Параметры ONVIF",
-          "lang": "ru"
-         },
-         "x-ui-order": 41,
-         "default": false,
-         "x-dev": true,
-         "x-hidden": false,
-         "description": "Для устройств с частичной поддержкой ONVIF. Некоторые функции недоступны."
         }
        },
        "allOf": [
@@ -8728,12 +8636,6 @@
         },
         "micEnabled": {
          "readOnly": true
-        },
-        "natRemap": {
-         "readOnly": true
-        },
-        "compatMode": {
-         "readOnly": true
         }
        },
        "allOf": [
@@ -8760,6 +8662,95 @@
          }
         }
        ]
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "driver": {
+         "enum": [
+          "onvif",
+          "onvif-channel"
+         ]
+        }
+       },
+       "required": [
+        "driver"
+       ]
+      },
+      "then": {
+       "properties": {
+        "natRemap": {
+         "x-label": {
+          "key": "field.camera.drv.natRemap",
+          "text": "Переназначение IP-адреса (NAT)",
+          "lang": "ru"
+         },
+         "type": "boolean",
+         "x-ui-tab": {
+          "key": "tab.camera.gen",
+          "text": "Подключение",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.onvif",
+          "text": "Параметры ONVIF",
+          "lang": "ru"
+         },
+         "x-ui-order": 40,
+         "default": true,
+         "x-hidden": false,
+         "description": "Сервер заменяет адрес, который устройство называет в ответах ONVIF, адресом подключения. Нужно, когда устройство стоит за NAT."
+        },
+        "compatMode": {
+         "x-label": {
+          "key": "field.camera.drv.compatMode",
+          "text": "Режим совместимости",
+          "lang": "ru"
+         },
+         "type": "boolean",
+         "x-ui-tab": {
+          "key": "tab.camera.gen",
+          "text": "Подключение",
+          "lang": "ru"
+         },
+         "x-ui-group": {
+          "key": "group.camera.onvif",
+          "text": "Параметры ONVIF",
+          "lang": "ru"
+         },
+         "x-ui-order": 41,
+         "default": false,
+         "x-hidden": false,
+         "description": "Для устройств с частичной поддержкой ONVIF. Некоторые функции недоступны."
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "driver": {
+         "enum": [
+          "onvif",
+          "onvif-channel"
+         ]
+        },
+        "streamsMode": {
+         "const": "device"
+        }
+       },
+       "required": [
+        "driver"
+       ]
+      },
+      "then": {
+       "properties": {
+        "compatMode": {
+         "readOnly": true,
+         "description": "Для устройств с частичной поддержкой ONVIF. Некоторые функции недоступны. Включается вместе с «Отправлять настройки устройству»."
+        }
+       }
       }
      },
      {

@@ -1459,9 +1459,9 @@ select:not([multiple]){white-space:nowrap;overflow:hidden}:root select:not([mult
 .geo-qw{position:relative;padding:12px 16px 8px}.geo-q{display:flex;gap:8px}.geo-q input{flex:1;min-width:0}
 .geo-res{position:absolute;left:16px;right:16px;top:calc(100% - 4px);z-index:1100;background:var(--p);border:1px solid var(--ln);border-radius:var(--one-radius-container);box-shadow:var(--one-shadow);max-height:240px;overflow:auto}
 .geo-ri{display:block;width:100%;text-align:left;padding:8px 12px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;white-space:normal}.geo-ri:hover,.geo-ri:focus-visible{background:var(--one-surface-muted)}
-.geo-msg{padding:8px 12px}.geo-at{padding:4px 12px 8px;font-size:11px}
+.geo-q .btn[aria-busy=true]{opacity:.6;cursor:progress}.geo-msg{padding:8px 12px}.geo-at{padding:4px 12px 8px;font-size:11px}
 .geo-hint{margin:0;padding:8px 16px}.geo-txt{font-size:12px;font-variant-numeric:tabular-nums}.geo-act{margin-top:10px}
-.geo-handle{width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid #1a73e8;box-sizing:border-box;cursor:grab}
+.geo-handle{width:16px;height:16px;border-radius:50%;background:var(--one-accent-on);border:3px solid var(--one-accent);box-sizing:border-box;cursor:grab}
 .cm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px 16px;align-items:start;margin-top:10px}.cm-grid-2{grid-template-columns:1fr 1fr;gap:12px}
 .cm-c{display:flex;align-items:center;gap:8px;white-space:nowrap;min-width:0;min-height:24px}.cm-2{grid-column:2}.cm-ro{cursor:default}.cm-sel span{font-size:12px}.cm-new{grid-column:1}
 .cm-mic{display:flex;flex-direction:column;gap:8px;min-width:0}.cm-mic .cm-sel{display:flex;align-items:center;gap:8px;margin:0}.cm-mic .cm-sel label{margin:0;white-space:nowrap}.cm-mic .cm-sel select{min-width:0;flex:1}
@@ -4145,7 +4145,7 @@ body:has(.ttu) #tst:not(.in-fs){bottom:144px}
     <div class="cfoot" id="schdlgF"></div>
   </div>
 </div>
-<div class="confirm" id="geodlg" data-on-click='[[".self"],["camGeoCancel"]]'>
+<div class="confirm" id="geodlg">
   <div class="cbox bbox geo-box" role="dialog" aria-modal="true" aria-labelledby="geodlgT">
     <div class="chead" id="geodlgT"></div>
     <div class="cbody" id="geodlgB"></div>
@@ -17207,7 +17207,7 @@ function csGeoHtml(n){
     h=card("Геолокация",csDl([["Широта",txt(val("Широта",lat)),csChanged("Широта")],["Долгота",txt(val("Долгота",lon)),csChanged("Долгота")],
       ["Азимут",a===""||a==null?txt(a):`${escHtml(String(a))}°`,csChanged("Азимут")]]));
   }else h=card("Геолокация",`<div class="g">${fldLbl("Широта","Широта",lat,"","number",'min="-90" max="90" step="any"')}${fldLbl("Долгота","Долгота",lon,"","number",'min="-180" max="180" step="any"')}${fldLbl("Азимут","Азимут, °",az,"","number",'min="0" max="360" step="any"')}</div>`);
-  if(canWrite(n,"lat"))h=h.replace(/<\/div><\/div>$/,`<div class="geo-act"><button type="button" class="btn s" ${onEv("click",["camGeoMap",`${n.id}`])}>${i18n("Указать на карте")}</button></div></div></div>`);
+  if(canWrite(n,"lat")&&csEditOn(n.id,"geo"))h=h.replace(/<\/div><\/div>$/,`<div class="geo-act"><button type="button" class="btn s" data-geo-open ${onEv("click",["camGeoMap",`${n.id}`])}>${i18n("Указать на карте")}</button></div></div></div>`);
   return csHead(csWrap("geo",h),csEditBtns(n,"geo"));
 }
 // ── «Указать на карте»: окно с картой для точки и азимута камеры (прототип 121) ──────────────────────────────────────────
@@ -17230,12 +17230,13 @@ function geoLoadLib(){
   geoLib=new Promise((ok,fail)=>{
     if(navigator.onLine===false){fail(new Error("offline"));return}
     const css=document.createElement("link");css.rel="stylesheet";css.href=GEO_LEAFLET+".min.css";document.head.append(css);
-    const js=document.createElement("script"),to=setTimeout(()=>fail(new Error("timeout")),8000);
+    const js=document.createElement("script"),to=setTimeout(()=>{js.remove();css.remove();fail(new Error("timeout"))},8000);
     js.src=GEO_LEAFLET+".min.js";
-    js.onload=()=>{clearTimeout(to);window.L&&window.L.map?ok(window.L):fail(new Error("no L"))};
-    js.onerror=()=>{clearTimeout(to);fail(new Error("script"))};
+    js.onload=()=>{clearTimeout(to);if(window.L&&window.L.map)ok(window.L);else{js.remove();css.remove();fail(new Error("no L"))}};
+    js.onerror=()=>{clearTimeout(to);js.remove();css.remove();fail(new Error("script"))};
     document.head.append(js);
   });
+  // Отказ убирает теги: следующая попытка ставит их заново, а не копит
   geoLib.catch(()=>{geoLib=null});
   return geoLib;
 }
@@ -17258,18 +17259,20 @@ function geoFootPaint(){
 }
 function camGeoMap(id){
   const n=find(id)?.n;if(!n||!canWrite(n,"lat"))return;
+  if(geoMap){geoMap.seq++;try{geoMap.ctl?.abort()}catch(e){}}
   if(geoMap?.map){try{geoMap.map.remove()}catch(e){}}
   const lat=geoNum(cardFldVal("Широта",cardFldOrig("Широта",n.lat??""))),lon=geoNum(cardFldVal("Долгота",cardFldOrig("Долгота",n.lon??""))),
     az=geoNum(cardFldVal("Азимут",cardFldOrig("Азимут",n.azimuth??"")));
   const st=geoStart(n,lat,lon),has=Number.isFinite(lat)&&Number.isFinite(lon)&&!(lat===0&&lon===0);
-  geoMap={id,start:st,lat:has?lat:null,lon:has?lon:null,az:Number.isFinite(az)?geoAz(az):0,map:null,gone:false};
+  geoMap={id,start:st,lat:has?lat:null,lon:has?lon:null,az:Number.isFinite(az)?geoAz(az):0,map:null,seq:0,busy:false,ctl:null,lat0:has?lat:null,lon0:has?lon:null,az0:Number.isFinite(az)?geoAz(az):0};
   // Своё окно, а не #bmodal: рамка #bmodal гасит клики внутри (.stop на документе), и карта их не получила бы
   geoDlgOpen(`${i18n("Указать на карте")} — «${escHtml(locName(n))}»`,
-    `<div class="geo-qw"><div class="geo-q"><input type="search" id="geoQ" autocomplete="off" placeholder="${escHtml(i18n("Адрес, город или страна"))}" aria-label="${escHtml(i18n("Адрес, город или страна"))}" ${onEv("keydown",["geoQKey",onEv.event])}><button type="button" class="btn" ${onEv("click",["geoSearch"])}>${i18n("Найти")}</button></div><div class="geo-res" id="geoRes" hidden></div></div>
+    `<div class="geo-qw"><div class="geo-q"><input type="search" id="geoQ" autocomplete="off" placeholder="${escHtml(i18n("Адрес, город или страна"))}" aria-label="${escHtml(i18n("Адрес, город или страна"))}" ${onEv("keydown",["geoQKey",onEv.event])}><button type="button" class="btn" id="geoFind" ${onEv("click",["geoSearch"])}>${i18n("Найти")}</button></div><div class="geo-res" id="geoRes" hidden></div></div>
      <div class="geo-map" id="geoMap" role="application" aria-label="${escHtml(i18n("Карта"))}"><div class="geo-off" id="geoOff" hidden>${i18n("Карта недоступна. Введите координаты в полях.")}</div></div>
      <p class="sub geo-hint">${i18n("Щелчок — точка. Тяните стрелку — азимут.")}</p>`,
     `<span class="geo-txt" id="geoTxt"></span><span class="tfoot-gap"></span><button type="button" class="btn" ${onEv("click",["camGeoCancel"])}>${i18n("Отмена")}</button><button type="button" class="btn pri" id="geoOk" ${onEv("click",["camGeoDone"])}>${i18n("Готово")}</button>`);
   geoFootPaint();
+  document.getElementById("geoQ")?.focus();
   const g=geoMap;
   geoLoadLib().then(L=>{if(geoMap===g&&document.getElementById("geoMap"))geoMapInit(L,g)}).catch(()=>{if(geoMap===g)geoOff()});
 }
@@ -17286,8 +17289,11 @@ function geoMapInit(L,g){
     const tiles=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
     tiles.on("tileload",()=>{loaded++});
     tiles.on("tileerror",()=>{failed++;if(!loaded&&failed>=3&&geoMap===g)geoOff()});
-    const dot=L.circleMarker([0,0],{radius:7,color:"#fff",weight:2,fillColor:"#1a73e8",fillOpacity:1,interactive:false}),
-      line=L.polyline([[0,0],[0,0]],{color:"#1a73e8",weight:3,interactive:false}),
+    // Цвета берутся из токенов страницы: атрибуты SVG Leaflet не читают var()
+    const cs=getComputedStyle(document.documentElement),tok=(k,fb)=>cs.getPropertyValue(k).trim()||fb,
+      acc=tok("--one-accent","currentColor"),on=tok("--one-accent-on","Canvas");
+    const dot=L.circleMarker([0,0],{radius:7,color:on,weight:2,fillColor:acc,fillOpacity:1,interactive:false}),
+      line=L.polyline([[0,0],[0,0]],{color:acc,weight:3,interactive:false}),
       handle=L.marker([0,0],{draggable:true,keyboard:false,icon:L.divIcon({className:"geo-handle",html:"",iconSize:[16,16],iconAnchor:[8,8]})});
     const arrowEnd=()=>{const p=map.latLngToLayerPoint([g.lat,g.lon]),r=g.az*Math.PI/180;return map.layerPointToLatLng(L.point(p.x+GEO_ARROW_PX*Math.sin(r),p.y-GEO_ARROW_PX*Math.cos(r)))};
     const draw=()=>{
@@ -17296,7 +17302,7 @@ function geoMapInit(L,g){
     };
     const put=(la,lo)=>{
       const [a0,a1]=geoLim("lat"),[o0,o1]=geoLim("lon");
-      g.lat=Math.min(a1,Math.max(a0,la));g.lon=Math.min(o1,Math.max(o0,((lo+540)%360)-180));
+      g.lat=Math.min(a1,Math.max(a0,la));g.lon=lo>=o0&&lo<=o1?lo:Math.min(o1,Math.max(o0,((lo+540)%360)-180));
       if(!map.hasLayer(dot)){dot.addTo(map);line.addTo(map);handle.addTo(map)}
       draw();geoFootPaint();
     };
@@ -17338,47 +17344,81 @@ function geoGo(lat,lon,bbox){
     g.put(lat,lon);
   }else{g.lat=lat;g.lon=lon;geoFootPaint()}
 }
+function geoBusy(g,on){
+  g.busy=on;const b=document.getElementById("geoFind");if(b){if(on)b.setAttribute("aria-busy","true");else b.removeAttribute("aria-busy")}
+}
 async function geoSearch(){
-  const g=geoMap,q=(document.getElementById("geoQ")?.value||"").trim();if(!g||!q)return;
+  const g=geoMap,q=(document.getElementById("geoQ")?.value||"").trim();if(!g||!q||g.busy)return;
   const m=/^(-?\d+(?:[.,]\d+)?)\s*[,; ]\s*(-?\d+(?:[.,]\d+)?)$/.exec(q);
-  if(m){geoResShow("");geoGo(geoNum(m[1]),geoNum(m[2]));return}
+  if(m){
+    const la=geoNum(m[1]),lo=geoNum(m[2]),[a0,a1]=geoLim("lat"),[o0,o1]=geoLim("lon");
+    if(!(la>=a0&&la<=a1&&lo>=o0&&lo<=o1)){geoResShow(`<div class="geo-msg">${i18n("Координаты вне допустимых пределов.")}</div>`);return}
+    geoResShow("");geoGo(la,lo);return;
+  }
   const at=`<div class="sub geo-at">${i18n("Поиск: Nominatim / OpenStreetMap")}</div>`;
-  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),8000);
+  // Ответ записи не меняет окно, если оно закрыто или открыто заново (seq), и не идёт параллельно с другим запросом (busy)
+  const seq=++g.seq,ctl=g.ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),8000);
+  geoBusy(g,true);
   let rows;
   try{
     const r=await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=${uiLang==="en"?"en":"ru"}&q=${encodeURIComponent(q)}`,{signal:ctl.signal});
     if(!r.ok)throw new Error(String(r.status));
     rows=await r.json();
-  }catch(e){clearTimeout(to);if(geoMap===g)geoResShow(`<div class="geo-msg">${i18n("Поиск недоступен. Найдите место на карте.")}</div>`);return}
+  }catch(e){
+    clearTimeout(to);
+    if(geoMap===g&&g.seq===seq){geoBusy(g,false);geoResShow(`<div class="geo-msg">${i18n("Поиск недоступен. Найдите место на карте.")}</div>`)}
+    return;
+  }
   clearTimeout(to);
-  if(geoMap!==g)return;
+  if(geoMap!==g||g.seq!==seq)return;
+  geoBusy(g,false);
   rows=(Array.isArray(rows)?rows:[]).filter(x=>Number.isFinite(+x.lat)&&Number.isFinite(+x.lon)).slice(0,5);
   if(!rows.length){geoResShow(`<div class="geo-msg">${i18n("Ничего не найдено.")}</div>${at}`);return}
   g.found=rows;
-  geoResShow(rows.map((x,i)=>`<button type="button" class="geo-ri" ${onEv("click",["geoPick",i])}>${escHtml(x.display_name||"")}</button>`).join("")+at);
+  geoResShow(rows.map((x,i)=>`<button type="button" class="geo-ri" ${onEv("click",["geoPick",i])} ${onEv("keydown",["geoResKey",onEv.event])}>${escHtml(x.display_name||"")}</button>`).join("")+at);
+}
+// Esc на варианте закрывает только список и возвращает фокус в поле поиска
+function geoResKey(ev){
+  if(ev.key==="Escape"){ev.preventDefault();ev.stopPropagation();geoResShow("");document.getElementById("geoQ")?.focus()}
 }
 function geoPick(i){
   const x=geoMap?.found?.[i];if(!x)return;
   const bb=Array.isArray(x.boundingbox)&&x.boundingbox.length===4?x.boundingbox.map(Number):null;
   geoResShow("");geoGo(+x.lat,+x.lon,bb&&bb.every(Number.isFinite)?bb:null);
+  document.getElementById("geoQ")?.focus();
 }
 function camGeoClose(){
   const g=geoMap;geoMap=null;
+  if(g){g.seq++;try{g.ctl?.abort()}catch(e){}}
   if(g?.map){try{g.map.remove()}catch(e){}g.map=null}
   document.getElementById("geodlg")?.classList.remove("open");
   const b=document.getElementById("geodlgB");if(b)b.innerHTML="";
 }
-function camGeoCancel(){if(document.getElementById("geodlg")?.classList.contains("open"))camGeoClose()}
-// Три значения идут в черновик, как после ввода в поле: равное исходному снимает строку правки
+function geoRefocus(){setTimeout(()=>document.querySelector("#main [data-geo-open]")?.focus(),30)}
+function camGeoCancel(){if(document.getElementById("geodlg")?.classList.contains("open")){camGeoClose();geoRefocus()}}
+// Три значения идут в черновик, как после ввода в поле. Сравнение — по числам: точка, которую не сдвинули, и значение,
+// равное исходному, ничего не пишут и снимают строку правки; ничего не изменилось — черновик не трогается
 function camGeoDone(){
   const g=geoMap,n=g&&find(g.id)?.n;
-  if(!g||!n||g.lat==null){camGeoClose();return}
-  setD(true);
-  if(cardDraft&&cardDraft.id===n.id){
-    const put=(l,v)=>{const orig=String(cardFldOrig(l,n[CARD_FLD_PROP[l]]??"")??"");if(String(v)===orig)delete cardDraft.fields[l];else cardDraft.fields[l]={from:orig,to:String(v)}};
-    put("Широта",g.lat.toFixed(6));put("Долгота",g.lon.toFixed(6));put("Азимут",g.az);
+  if(!g||!n||g.lat==null){camGeoClose();geoRefocus();return}
+  const moved=g.lat!==g.lat0||g.lon!==g.lon0,want=[];
+  if(g.lat!==g.lat0)want.push(["Широта",g.lat.toFixed(6)]);
+  if(g.lon!==g.lon0)want.push(["Долгота",g.lon.toFixed(6)]);
+  if(moved||g.az!==g.az0)want.push(["Азимут",String(g.az)]);
+  // Что изменится в черновике: строка правки появится, сменится или уйдёт
+  const plan=want.map(([l,v])=>{
+    const orig=String(cardFldOrig(l,n[CARD_FLD_PROP[l]]??"")??""),had=cardDraft&&cardDraft.id===n.id?cardDraft.fields[l]:null;
+    const same=orig.trim()!==""&&geoNum(orig)===geoNum(v);
+    return{l,v,orig,act:same?(had?"drop":""):(!had||had.to!==v?"set":"")};
+  }).filter(x=>x.act);
+  const touched=plan.length>0;
+  if(touched){
+    setD(true);
+    if(cardDraft&&cardDraft.id===n.id)plan.forEach(x=>{if(x.act==="drop")delete cardDraft.fields[x.l];else cardDraft.fields[x.l]={from:x.orig,to:x.v}});
   }
-  camGeoClose();gear();
+  camGeoClose();
+  if(touched)gear();
+  geoRefocus();
 }
 function csEditOn(id,k){return csEdit.has(id+":"+k)}
 // Фокус: после «Изменить» — первое поле блока (поле ввода, список, переключатель), после закрытия — кнопка «Изменить»
@@ -17410,18 +17450,28 @@ function csSwTake(id){
   const n=find(id)?.n;if(!n||csSwSnap.has(id))return;
   const x=n.xprops||{},kids={};
   (n.devices||[]).filter(d=>handOf(d,"mic")||handOf(d,"spk")).forEach(d=>{kids[d.id]={en:d.enabled,has:!!d.xprops&&"inputType" in d.xprops,it:d.xprops?.inputType}});
-  csSwSnap.set(id,{en:n.enabled,kids,xp:Object.fromEntries(CS_SW_XP.filter(f=>Object.prototype.hasOwnProperty.call(x,f)).map(f=>[f,x[f]]))});
+  csSwSnap.set(id,{t:new Set(),en:n.enabled,kids,xp:Object.fromEntries(CS_SW_XP.filter(f=>Object.prototype.hasOwnProperty.call(x,f)).map(f=>[f,x[f]]))});
 }
+// Что человек тронул переключателем, запоминается: «Отменить» возвращает только это, а не всё, что успел поменять сервер
+function csSwTouch(id,k){csSwSnap.get(id)?.t.add(k)}
+// Микрофон и динамик: камера, у которой они в снимке
+function csSwTouchKid(kid,pre){csSwSnap.forEach(sn=>{if(sn.kids[kid])sn.t.add(pre+kid)})}
 function csSwRestore(id){
   const n=find(id)?.n,sn=csSwSnap.get(id);if(!n||!sn)return;
-  const was=n.enabled!==false;
-  if(sn.en===undefined)delete n.enabled;else n.enabled=sn.en;
+  const t=sn.t,was=n.enabled!==false,wasSend=handCam(n)&&drvSend(n);
+  if(t.has("en")){if(sn.en===undefined)delete n.enabled;else n.enabled=sn.en}
   if(was!==(n.enabled!==false))ioChannelCascade(find(id),n.enabled!==false);
   (n.devices||[]).forEach(d=>{const k=sn.kids[d.id];if(!k)return;
-    if(k.en===undefined)delete d.enabled;else d.enabled=k.en;
-    if(d.xprops){if(k.has)d.xprops.inputType=k.it;else delete d.xprops.inputType}});
+    if(t.has("kid:"+d.id)){if(k.en===undefined)delete d.enabled;else d.enabled=k.en}
+    if(t.has("it:"+d.id)&&d.xprops){if(k.has)d.xprops.inputType=k.it;else delete d.xprops.inputType}});
   const x=n.xprops||(n.xprops={});
-  CS_SW_XP.forEach(f=>{if(f in sn.xp)x[f]=sn.xp[f];else delete x[f]});
+  CS_SW_XP.forEach(f=>{if(!t.has("xp:"+f))return;if(f in sn.xp)x[f]=sn.xp[f];else delete x[f]});
+  // «Отправлять настройки устройству» вернулось в «выключено»: открытые правки параметров устройства закрываются, как в cvModeSet
+  if(wasSend&&!drvSend(n)){
+    if(csEditOn(id,"streams")||cvSnap.has(id))cvEditCancel(id);
+    Object.keys(drvSnap.get(id)||{}).forEach(g=>{if(drvGroupDev(n,g))drvEditCancel(id,g)});
+    devDraftDrop(n);
+  }
   applyFiltersFromState();
 }
 function csEditSet(id,k,on){
@@ -17870,11 +17920,12 @@ function camGenLayout(n,p,ips){
   // «Периферия» — на своей вкладке, здесь её нет
   return ident+conn+csWrap("folders",p.folders)+place+csGeoHtml(n)+drvSecsHtml(n,"gen")+csWrap("rules",p.rules);
 }
-// ── Блок «Основное» вкладки «Подключение» камеры (прототип 121) ────────────────────────────────────────────────────────
-// Шесть настроек, которые в Axxon One стоят в упрощённом редакторе камеры, в одном месте: камера включена, отправлять настройки
-// устройству, микрофон и тип его входа, динамик, встроенный архив. Новых путей записи нет: каждая настройка пишет в черновик
-// карточки тем путём, каким её пишет прежний блок (toggleNodeEnabled, drvSendToggle, periphEnable, параметр драйвера edgeStorage,
-// n.xprops у микрофона). «Изменить» и «Добавить в план» у блока ставит общий проход вкладки (csBlkLock)
+// ── Переключатели камеры в карточке «Идентификация объекта» (прототип 121) ────────────────────────────────────────────────
+// Шесть настроек, которые в Axxon One стоят в упрощённом редакторе камеры: камера включена, отправлять настройки устройству,
+// микрофон и тип его входа, динамик, встроенное хранилище. Они в первой карточке вкладки «Подключение» и меняются только после
+// «Изменить» у неё. Новых путей записи нет: каждая настройка пишет в черновик карточки тем путём, каким её пишет прежний блок
+// (toggleNodeEnabled, drvSendToggle, periphEnable, параметр драйвера edgeStorage, n.xprops у микрофона). «Отменить» возвращает
+// только то, что тронули (csSwRestore); «Добавить в план» оставляет правку в черновике
 function camMainDev(n,code){return(n.devices||[]).find(d=>handOf(d,code))||null}
 // Микрофон и динамик камеры приходят в дерево, когда его раскрывают; карточка, открытая по ссылке, ждёт их здесь один раз.
 // Новые объекты входят и в снимок «до» карточки: без этого правка микрофона не попала бы в план
@@ -17896,7 +17947,7 @@ const camMicAsked=new Set();
 function camMicLoad(m){
   if(unitProps.has(m.id)||camMicAsked.has(m.id))return;
   camMicAsked.add(m.id);
-  unitsByIds([m.id]).then(us=>{us.forEach(u=>{unitRec(u);hwVer.set(u.uid,u.version)});if(app==="hw"&&tab==="gen"&&find(sel)?.n.devices?.includes(m))gear()}).catch(()=>camMicAsked.delete(m.id));
+  unitsByIds([m.id]).then(us=>{us.forEach(u=>{unitRec(u);hwVer.set(u.uid,u.version)});if(app==="hw"&&(sel===m.id||(tab==="gen"&&find(sel)?.n.devices?.includes(m))))gear()}).catch(()=>camMicAsked.delete(m.id));
 }
 function micTypeProp(){return KINDS.get("mic")?.schema?.properties?.inputType||null}
 function micTypeSrv(m,p){const v=unitProps.get(m.id)?.inputType;return v===undefined||v===null?p?.default:v}
@@ -17905,42 +17956,50 @@ function micTypeFieldHtml(m,ro){
   const p=micTypeProp();if(!p||sfReadOnly(p)||m.derived)return"";
   camMicLoad(m);
   const v=micTypeVal(m,p);
-  if(ro)return`<div class="cm-sel" data-mic-type><label>${escHtml(propLabel(p,"inputType"))}</label><span>${escHtml(sfEnumText(p,v))}</span></div>`;
+  if(ro||!canWrite(m,"inputType"))return`<div class="cm-sel" data-mic-type><label>${escHtml(propLabel(p,"inputType"))}</label><span>${escHtml(sfEnumText(p,v))}</span></div>`;
   return`<div class="cm-sel" data-mic-type><label>${escHtml(propLabel(p,"inputType"))}</label><select ${onEv("change",["camMicType",`${m.id}`,onEv.value])}>${(p.enum||[]).map(x=>`<option value="${escHtml(x)}" ${x===v?"selected":""}>${escHtml(sfEnumText(p,x))}</option>`).join("")}</select></div>`;
 }
 // Значение, равное серверному, уходит из черновика: строки плана нет
 function camMicType(id,v){
   const m=find(id)?.n,p=micTypeProp();if(!m||!p)return;
   const x=m.xprops||(m.xprops={});
+  csSwTouchKid(id,"it:");
   if(JSON.stringify(v)===JSON.stringify(micTypeSrv(m,p)))delete x.inputType;else x.inputType=v;
   setD(true);gear();
 }
 // Ячейка сетки: переключатель, затем подпись в одну строку. Переключатель стоит у левого края столбца, поэтому в обеих
 // строках столбца он на одной вертикали
-function camCell(label,on,act,tip,cls="",ro=false){
-  if(ro){const t=escHtml(i18n("Нажмите «Изменить», чтобы поменять."));
-    return`<div class="cm-c cm-ro ${cls}" data-tip="${t}"><div class="sw cs-sw-ro ${on?"on":""}" role="switch" aria-checked="${on}" aria-disabled="true" aria-label="${escHtml(i18n(label))}" data-tip="${t}"></div><span>${i18n(label)}</span></div>`}
-  return`<div class="cm-c ${cls}"><div class="sw ${on?"on":""}" role="switch" tabindex="0" aria-checked="${on}" aria-label="${escHtml(i18n(label))}"${tip?` data-tip="${escHtml(tip)}"`:""} ${act}></div><span>${i18n(label)}</span></div>`;
+// Space и Enter на переключателе вызывают то же действие, что и щелчок
+function camKey(e,fn,...args){if(e.key===" "||e.key==="Enter"){e.preventDefault();window[fn](...args)}}
+function camCell(label,on,call,tip,cls="",ro=false){
+  const t=escHtml(i18n("Нажмите «Изменить», чтобы поменять."));
+  // Просмотр: переключатель получает фокус с клавиатуры и показывает подсказку, но ничего не меняет
+  if(ro)return`<div class="cm-c cm-ro ${cls}" data-tip="${t}"><div class="sw cs-sw-ro ${on?"on":""}" role="switch" tabindex="0" aria-checked="${on}" aria-disabled="true" aria-label="${escHtml(i18n(label))}" data-tip="${t}"></div><span>${i18n(label)}</span></div>`;
+  return`<div class="cm-c ${cls}"><div class="sw ${on?"on":""}" role="switch" tabindex="0" aria-checked="${on}" aria-label="${escHtml(i18n(label))}"${tip?` data-tip="${escHtml(tip)}"`:""} ${onEv("click",call)} ${onEv("keydown",["camKey",onEv.event,...call])}></div><span>${i18n(label)}</span></div>`;
 }
+// Щелчок по переключателю: сначала запоминается, что его тронули, потом идёт прежнее действие
+function camSwEnabled(id,el){csSwTouch(id,"en");toggleNodeEnabled(id,el)}
+function camSwSend(id){csSwTouch(id,"xp:streamsMode");drvSendToggle(id)}
 // Переключатели камеры в первой карточке «Идентификация объекта» — одна сетка с теми же столбцами, что у полей ниже
 // (просмотр — как .cs-dl, правка — как .g). Строка 1: «Включён», «Отправлять настройки устройству». Строка 2: «Микрофон» с
-// типом входа, «Динамик», «Встроенный архив». Пояснений в строке нет (docs/design-rules.md, «Поля формы — на одной линии»,
+// типом входа, «Динамик», «Встроенное хранилище». Пояснений в строке нет (docs/design-rules.md, «Поля формы — на одной линии»,
 // «Подсказка переключателя — ниже»). Нет объекта или права записи — ячейки нет
 function camIdentSw(n,edit){
   camKidsLoad(n);
-  const e=enabledToggleHtml(n),cells=[];
-  const ro=!edit;
-  if(e)cells.push(camCell("Включён",n.enabled!==false,onEv("click",["toggleNodeEnabled",`${n.id}`,onEv.el]),"","",ro));
+  const e=enabledToggleHtml(n),cells=[],ro=!edit;
+  let row2=true;   // первая ячейка второй строки начинает строку сетки (cm-new)
+  const nw=()=>{const c=row2?"cm-new":"";row2=false;return c};
+  if(e)cells.push(camCell("Включён",n.enabled!==false,["camSwEnabled",`${n.id}`,onEv.el],"","",ro));
   // У камеры RTSP и у камеры регистратора своего переключателя нет (csModeLine): консоль не меняет настройки такой камеры,
   // а у камеры регистратора признак ставит регистратор
   if(drvOn(n)&&handCam(n)&&!camRtsp(n)&&!ipsrvOwnerNode(n))
-    cells.push(camCell("Отправлять настройки устройству",drvSend(n),`${onEv("click",["drvSendToggle",`${n.id}`])} ${onEv("keydown",["drvSendKey",`${n.id}`,onEv.event])}`,
+    cells.push(camCell("Отправлять настройки устройству",drvSend(n),["camSwSend",`${n.id}`],
       i18n("Включено: консоль передаёт в камеру параметры потоков и изображения. Выключено: консоль показывает настройки так, как их сообщила камера, и не меняет их."),"cm-2",ro));
   const mic=camMainDev(n,"mic"),spk=camMainDev(n,"spk");
-  if(mic&&canWrite(mic,"enabled"))cells.push(`<div class="cm-mic cm-new">${camCell("Микрофон",mic.enabled!==false,onEv("click",["camMainPeriph",`${mic.id}`]),"","",ro)}${micTypeFieldHtml(mic,ro)}</div>`);
-  if(spk&&canWrite(spk,"enabled"))cells.push(camCell("Динамик",spk.enabled!==false,onEv("click",["camMainPeriph",`${spk.id}`]),"","",ro));
+  if(mic&&canWrite(mic,"enabled"))cells.push(`<div class="cm-mic ${nw()}">${camCell("Микрофон",mic.enabled!==false,["camMainPeriph",`${mic.id}`],"","",ro)}${micTypeFieldHtml(mic,ro)}</div>`);
+  if(spk&&canWrite(spk,"enabled"))cells.push(camCell("Динамик",spk.enabled!==false,["camMainPeriph",`${spk.id}`],"",nw(),ro));
   const ep=drvOn(n)?drvEveryProps(n).get("edgeStorage"):null;
-  if(ep&&ep.type==="boolean")cells.push(camCell("Встроенный архив",!!drvVal(n,"edgeStorage",ep),onEv("click",["camMainEdge",`${n.id}`]),"","",ro));
+  if(ep&&ep.type==="boolean")cells.push(camCell("Встроенное хранилище",!!drvVal(n,"edgeStorage",ep),["camMainEdge",`${n.id}`],"",nw(),ro));
   return cells.length?`<div class="cm-grid${edit?" cm-grid-2":""}">${cells.join("")}</div><hr class="cm-hr">`:"";
 }
 // Подставляет сетку вместо «Включён» и черту после неё
@@ -17950,12 +18009,12 @@ function camIdentSwPut(n,html,edit){
   if(e&&html.includes(e))return html.replace(e,()=>blk);
   const b=bdg(n);return html.replace(b,()=>b+blk);
 }
-function camMainPeriph(id){periphEnable(id);gear()}
+function camMainPeriph(id){csSwTouchKid(id,"kid:");periphEnable(id);gear()}
 // Параметр драйвера edgeStorage — главный переключатель группы «Встроенное хранилище»: правка в n.xprops, как у drvChanged
 function camMainEdge(id){
   const n=find(id)?.n,p=n&&drvEveryProps(n).get("edgeStorage");if(!n||!p)return;
   const x=n.xprops||(n.xprops={}),v=!drvVal(n,"edgeStorage",p);
-  x.edgeStorage=v;drvChanged(id,"edgeStorage");gear();
+  csSwTouch(id,"xp:edgeStorage");x.edgeStorage=v;drvChanged(id,"edgeStorage");if(!drvConds(n).has("edgeStorage"))gear();
 }
 // Строка «Время камеры» в группе параметров ONVIF: время камеры задаёт домен («Время», «Также на IP-устройствах»), а не камера
 function camTimeHtml(n){
@@ -18188,7 +18247,7 @@ function csLeave(id){
   drvSnap.delete(id);
   if(n&&cvSnap.has(id))cvRestore(n,cvSnap.get(id));
   cvSnap.delete(id);csBlkSnap.forEach((v,k)=>{if(k.startsWith(id+":"))csBlkSnap.delete(k)});
-  csPlaceSnap.delete(id);[...csEdit].forEach(k=>{if(k.startsWith(id+":"))csEdit.delete(k)});
+  csPlaceSnap.delete(id);csSwSnap.delete(id);[...csEdit].forEach(k=>{if(k.startsWith(id+":"))csEdit.delete(k)});
 }
 // ── Камера: правки всех вкладок — в одном плане ──
 // Ни один блок камеры не пишет сразу: «Добавить в план» оставляет правку в черновике карточки, подвал «Не применено»
@@ -18285,7 +18344,7 @@ function camPlanRestore(id){
   if(n&&b?.cv){const cur=cvCfgOf(n).streams;Object.keys(b.cv).forEach(sid=>{cur[sid]=b.cv[sid]})}
   if(cvCalib?.id===id)cvCalib=null;
   ttErrs.delete(id);
-  camPlanBase.delete(id);cvSnap.delete(id);csPlaceSnap.delete(id);webPlanForget(id);
+  camPlanBase.delete(id);cvSnap.delete(id);csPlaceSnap.delete(id);csSwSnap.delete(id);webPlanForget(id);
   csBlkSnap.forEach((v,k)=>{if(k.startsWith(id+":"))csBlkSnap.delete(k)});
   [...csEdit].forEach(k=>{if(k.startsWith(id+":"))csEdit.delete(k)});
 }
