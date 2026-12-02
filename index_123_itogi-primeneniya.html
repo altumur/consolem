@@ -2630,6 +2630,10 @@ html[data-theme="light"] .sel-bar.sel-flash::after{animation-name:selFlashL}
 .bk-note{color:var(--mu)}
 .bk-warn{margin:10px 0 0;background:var(--one-warning-bg);border-color:var(--one-warning-icon);color:var(--one-warning-text)}
 .bk-ok{color:var(--gn)}.bk-bad{color:var(--rd)}.bk-skip{color:var(--mu)}.bk-run{color:var(--x-link)}
+/* Итоги применения (F52): блок «Правила» отчёта и строка неудачного шага на карточке объекта */
+.bk-rules{margin-top:12px}.bk-rules h4{margin:0 0 6px;font-size:12px}.bk-rules ul{list-style:none;margin:0;padding:0;font-size:12px}
+.bk-rules li{display:flex;align-items:center;gap:8px;padding:3px 0}.bk-rule-t{flex:1;min-width:0}
+.card-op-fail{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.card-op-fail-t{flex:1;min-width:0}
 .bk-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .bk-tbl-wrap{max-height:52vh;overflow:auto}
 .bk-prog{margin-bottom:12px}.bk-prog-l{font-size:12px;margin-bottom:6px}
@@ -4037,6 +4041,7 @@ body:has(.ttu) #tst:not(.in-fs){bottom:144px}
 <!-- ONE PSIM: мост по ONE.PSIM.PrototypeKit, подключён после стилей прототипа -->
 <link rel="stylesheet" href="assets/one-psim/bridge.css">
 <script src="assets/i18n-en.js"></script>
+<script src="assets/i18n-en-123.js"></script>
 <!-- API: контракт, эталонный набор, встроенный сервер и клиент (api/README.md) -->
 <script src="api/openapi.js"></script>
 <script src="api/fixture.js"></script>
@@ -10300,7 +10305,17 @@ function cardRestore(){
   cardDraft=null;cardBase=null;dirty=false;
   treeMatchCache.clear();searchMatchCache.clear();
 }
-function cardReset(){cardRestore();suiResetPage();paint();toast("Изменения сброшены")}
+function cardReset(){if(cardDraft)cardOpFailOff(cardDraft.id);cardRestore();suiResetPage();paint();toast("Изменения сброшены")}
+// Итог операции на карточке объекта (F52): шаг этого объекта не применился — строка под таблицей свойств с «Повторить»
+// (повтор неудачных шагов операции) и «Отчёт». Строка уходит, когда шаг повторён удачно, когда началась новая операция
+// (у неё свой bq) или когда черновик сброшен («Сбросить» — cardOpFailOff)
+function cardOpFailHtml(n){
+  if(!n||!bq||!bq.finished||bq.failOff?.has(n.id))return"";
+  const msgs=[...new Set(bq.steps.flatMap(s=>s.ops).filter(o=>o.state==="fail"&&o.n?.id===n.id).map(o=>String(o.msg||"").trim().replace(/[.\s]+$/,"")).filter(Boolean))];
+  if(!msgs.length)return"";
+  return`<div class="nt bk-warn card-op-fail" data-card-op-fail>${lu("triangle-alert")}<span class="card-op-fail-t">${bridgeT("Не применено: {текст}.",{текст:escHtml(msgs.join("; "))})}</span><button type="button" class="btn s" ${onEv("click",["retryFailed"])}>${i18n("Повторить")}</button><button type="button" class="btn s" ${onEv("click",["openReport"])}>${i18n("Отчёт")}</button></div>`;
+}
+function cardOpFailOff(id){if(bq&&bq.finished)(bq.failOff||(bq.failOff=new Set())).add(id)}
 // onStay — человек остался на карточке («Остаться» или закрыл окно)
 function cardLeaveAsk(go,onStay){
   const n=find(cardDraft.id)?.n,d=cardDiff();
@@ -10348,7 +10363,7 @@ function cardPlanOpen(){
      ${handCam(n)&&d.some(r=>["arch","rec","archx","recDets","recordScheduleId"].includes(r.key))?camRecGaps(n).map(g=>`<div class="nt bk-warn" data-plan-rec-gap="${g.k}">${lu("triangle-alert")} ${escHtml(g.text)}</div>`).join(""):""}
      ${[...(cardDraft.cams?.keys()||[])].filter(id=>d.some(r=>r.node?.id===id)).map(id=>find(id)?.n).filter(Boolean).flatMap(c=>camRecGaps(c).map(g=>`<div class="nt bk-warn" data-plan-rec-gap="${g.k}">${lu("triangle-alert")} «${escHtml(locName(c))}»: ${escHtml(g.text)}</div>`)).join("")}
      ${d.some(ipsReplaceOf)?`<p class="sub" data-plan-replace>${i18n("Замену устройства «Отменить» после применения не вернёт: прежний адрес, порт и модель нужно задать заново.")}</p>`:""}
-     ${d.some(r=>r.recRule)?`<p class="sub" data-plan-rule>${i18n("Правило записи по движению консоль создаст после операции, если все изменения применятся. «Отменить» после применения правило не удалит.")}</p>`:""}
+     ${d.some(r=>r.recRule)?`<p class="sub" data-plan-rule>${i18n("Сервер создаст правило записи по движению последним шагом операции. «Отменить» после применения удалит и правило.")}</p>`:""}
      ${d.some(camCallOf)?`<p class="sub" data-plan-rt>${i18n("«Сервер записи» и потоки консоль запишет отдельными запросами до операции. «Отменить» после применения их не вернёт.")}</p>`:""}
      ${webPlanNote(n,d)}
      ${d.some(r=>r.stub==="act")?`<p class="sub" data-plan-act>${i18n("Первая строка только называет действие. Консоль отправит на сервер строки ниже.")}</p>`:""}
@@ -10378,9 +10393,9 @@ function volSrvRefresh(){
 function cardApply(ok){
   const all=cardDiff();if(!all.length)return;
   {const eb=cardEditBlock();if(eb){toast(eb);return}}
-  // Правило записи по движению — запрос POST /rules (правил в /operations нет): консоль создаёт его только после
-  // операции без ошибок, иначе правило осталось бы у камеры без детектора и режима
-  const d=all.filter(r=>!r.recRule),recRules=all.filter(r=>r.recRule),afterOk=recRules.length?()=>camRecRulesAfter(recRules):null;
+  // Правило записи по движению — шаг createRule той же операции (контракт 0.48.0, F52): сервер называет правило в итоге
+  // шага, «Отменить» его удаляет. Шаг идёт после правок камеры
+  const d=all.filter(r=>!r.recRule),recRules=all.filter(r=>r.recRule);
   if(bq&&!bq.finished){toast("Групповая операция ещё не закончена. Подождать её конца");return}
   if(busyRefuse(cardDraft.id))return;
   const n=find(cardDraft.id).n;
@@ -10390,6 +10405,8 @@ function cardApply(ok){
   // Шаги моста (своя страница подсистемы, шаг 2): их версии — с момента вызова, правка страницы — на случай отказа операции
   const bsteps=(cardDraft.bridge||[]).slice(),bv=bridgeVersions(),bRedo=bsteps.length&&suiFrame?.uid===n.id?suiDraftOf(n):{};
   if(bsteps.length&&!items){toast("Консоль не может отправить эту правку и шаги страницы одной операцией.");return}
+  // Правило — только шаг операции: без операции его некуда положить
+  if(recRules.length&&!items){toast(i18n("Консоль не может отправить правило записи вместе с этими правками. Сбросить черновик и выбрать запись по движению снова."));return}
   // Меньший объём тома или карты камеры стирает старое: без второго слова сервер откажет
   const less=(items||[]).filter(x=>x.set?.sizeBytes!=null&&(volById(x.targetId)||find(x.targetId)?.n)?.bytes>x.set.sizeBytes);
   if(less.length&&!ok){
@@ -10408,11 +10425,11 @@ function cardApply(ok){
     const suiF=suiFrame?.uid===n.id?suiFrame:null;
     if(suiF)suiF.applying="run";
     camPlanCommit(n.id);cardRestore();
-    const label=r=>r.add||r.streamAdd||r.streamDel?r.label:`${r.label}: ${r.toT}`;
+    const label=r=>r.add||r.streamAdd||r.streamDel||r.recRule?r.label:`${r.label}: ${r.toT}`;
     // Заглушки и отдельные запросы — шаги с o.call: очередь выполняет их до операции (apiQueue). Заглушка — сразу «выполнено»
     const mk=r=>({...mkOp(r.node||n,label(r),r.folders?"folder":"param"),state:"wait",msg:"",done:false,tempId:r.add?.id,
       call:r.stub?()=>Promise.resolve():webCallOf(r)?()=>webCallRun(n,r):ipsReplaceOf(r)?()=>ipsReplaceRun(n,r):isLoc(r)?()=>camCallRun(n,r):undefined});
-    const apiOps=api.map(mk),locOps=loc.map(mk),own=api.filter(r=>!r.bridge),step={label:`«${locName(n)}»: ${all.length} ${plural(all.length,"изменение|изменения|изменений")}`,ops:[...locOps,...apiOps]};
+    const apiOps=api.map(mk),locOps=loc.map(mk),ruleOps=recRules.map(mk),own=api.filter(r=>!r.bridge),step={label:`«${locName(n)}»: ${all.length} ${plural(all.length,"изменение|изменения|изменений")}`,ops:[...locOps,...apiOps,...ruleOps]};
     // Строки одного шага (planMergeLead): ход шага — у ведущей строки, остальные идут за ней (op.also)
     const leadOps=apiOps.filter((o,i)=>{
       const r=api[i];if(r.bridge)return true;
@@ -10420,11 +10437,14 @@ function cardApply(ok){
       const lo=apiOps[api.indexOf(l)];(lo.also||(lo.also=[])).push(o);return false;
     });
     const streams=loc.some(r=>r.streamSet||r.streamAdd||r.streamDel),targets=[...new Set(items.slice(0,items.length-bsteps.length).map(opTarget))];
+    // Шаги правил — перед шагами моста (те последние, bridgeAt): строка плана — шаг операции
+    items.splice(items.length-bsteps.length,0,...recRules.map(r=>({uid:r.node.id,createRule:camRecRuleBody([r.node.id],r.recRule)})));
+    leadOps.splice(Math.max(0,leadOps.length-bsteps.length),0,...ruleOps);
     // Правка основного потока меняет версию камеры: после потоков камера перечитывается, версии для операции — свежие
     const afterCalls=streams?()=>hwStreamsRead(n.id).then(()=>API.get(`/units/${n.id}`)).then(u=>{hwApplyUnit(u);hwVer.set(u.uid,u.version)}):null;
     // Только заглушки и отдельные запросы: операции на сервере нет, «Отменить» после применения тоже
     // Отмена подключённого тома с записями удалила бы том, а настоящий сервер — и его файлы: такой план «Отменить» не даёт
-    apiQueue([step],`«${locName(n)}»`,{undo:!!items.length&&!d.some(r=>r.volAdd?.attach),afterCalls,afterOk},
+    apiQueue([step],`«${locName(n)}»`,{undo:!!items.length&&!d.some(r=>r.volAdd?.attach),afterCalls},
       items.length?()=>API.post("/operations",{idempotencyKey:opKey(),items:opItems(items),expectedVersions:{...Object.fromEntries(targets.map(x=>[x,hwVer.get(x)])),...bv}}):null,leadOps);
     if(suiF&&suiFrame===suiF&&!(bq&&!bq.finished))suiF.applying=null;
     if(suiFrame?.uid===n.id&&bq&&!bq.finished){
@@ -10454,7 +10474,7 @@ function cardApply(ok){
     }
     return mkOp(r.node,`${r.label}: ${r.toT}`,"param",()=>set(r.node,r.key,r.to),null,()=>set(r.node,r.key,r.from));
   });
-  startQueue([{label:`«${locName(n)}»: ${all.length} ${plural(all.length,"изменение|изменения|изменений")}`,ops:ops.map(o=>({...o,state:"wait",msg:"",done:false}))}],`«${locName(n)}»`,{undo:true,afterOk});
+  startQueue([{label:`«${locName(n)}»: ${all.length} ${plural(all.length,"изменение|изменения|изменений")}`,ops:ops.map(o=>({...o,state:"wait",msg:"",done:false}))}],`«${locName(n)}»`,{undo:true});
   paint();
 }
 
@@ -15663,7 +15683,7 @@ function gear(){
   xpropsEnsure(n);
   cardEnsureBase(n);
   const all=cardFormAll(n);
-  paintMain(mainHd(flUpBtn(n)+bulkPeekCrumbHtml()+crumbsHtml(sel),objectTitle(n),"",tabsH,addBtn,true)+`<div class="${scClass}">${hiddenByFilterNoteHtml()}${tab==="stor"?"":objectStatusNotesHtml(n)}${!all&&suiFailed(n)&&tab===tabs[0]?.[0]?suiFailHtml(n):""}${all?baseFormHtml(n,tab):form(n)}</div>`+cardFootHtml());
+  paintMain(mainHd(flUpBtn(n)+bulkPeekCrumbHtml()+crumbsHtml(sel),objectTitle(n),"",tabsH,addBtn,true)+`<div class="${scClass}">${hiddenByFilterNoteHtml()}${tab==="stor"?"":objectStatusNotesHtml(n)}${!all&&suiFailed(n)&&tab===tabs[0]?.[0]?suiFailHtml(n):""}${all?baseFormHtml(n,tab):form(n)}${cardOpFailHtml(n)}</div>`+cardFootHtml());
   if(n.type==="found")renderDeviceWizard();  // панель живёт в разметке, которую только что вставили
   if(!all&&tab==="topo"&&(handOf(n,"domain")||handOf(n,"server")))g7Start(n);else if(G7.raf)g7Stop();
 }
@@ -39650,18 +39670,10 @@ function camRecRuleBody(ids,name){
     owner:ACC_ME,purpose:"",created:{by:ACC_ME,at:now},changed:{by:ACC_ME,at:now},server:dcRuleServer(ids),runAs:"system",chain:true});
 }
 function camRecRuleCreate(ids,name){return API.post("/rules",camRecRuleBody(ids,name)).then(async x=>{ruleSet(x);await ruleHistLoad(x.id);return x})}
-function camRecRulesAfter(rows){
-  Promise.allSettled(rows.map(r=>camRecRuleCreate([r.node.id],r.recRule))).then(res=>{
-    const ok=res.filter(x=>x.status==="fulfilled").map(x=>x.value),bad=res.find(x=>x.status==="rejected");
-    if(bad)toast(problemText(bad.reason));
-    if(ok.length)toastAction("recrule",`${i18n("Консоль создала правило")}: ${ok.length>1?ok.length:`«${ok[0].name}»`}`,i18n("Открыть"),()=>ruleGoRule(ok[0].id),12000);
-    paint();
-  });
-}
 // Строки плана «Добавить: правило»: у камеры карточки и у камер регистратора — правило на камеру, как в Axxon One
 function camRecRulePlanRows(n,out){
   const walk=d=>{if(handCam(d)&&d._recRule&&camArchs(d).some(x=>!x.ro&&x.rec==="motion")&&!camRecMotionRules(d).length)
-    out.push({node:d,recRule:camRecRuleName(d),label:`${d!==n?`«${locName(d)}»: `:""}${i18n("Добавить")}: ${i18n("правило")} «${camRecRuleName(d)}»`,fromT:"—",toT:i18n("консоль создаст после операции")});
+    out.push({node:d,recRule:camRecRuleName(d),label:`${d!==n?`«${locName(d)}»: `:""}${i18n("Добавить")}: ${i18n("правило")} «${camRecRuleName(d)}»`,fromT:"—",toT:i18n("сервер создаст")});
     (d.devices||[]).forEach(walk)};
   walk(n);
 }
@@ -47712,6 +47724,8 @@ function opOnEvent(m){
   const ops=bq.apiOps||bq.steps.flatMap(s=>s.ops);
   if(m.type==="operation.progress"){
     const it=m.payload.item,o=ops[it.index];if(!o||o.done)return;
+    // Правила, которые шаг создал или оставил без цели (OperationItem.rules, контракт 0.48.0), — в блок «Правила» отчёта
+    if(it.rules?.length)(bq.rules||(bq.rules=[])).push(...it.rules);
     // Шаг create создал устройство — в кэш, как только сервер его отдаст
     // Выбранный в карточке новый детектор остаётся выбранным и под id сервера
     if(it.createdId)API.get(`/units/${it.createdId}`).then(u=>{hwAddUnits([u]);if(o.tempId&&detSel===o.tempId){detSel=u.uid;if(app==="hw")gear()}if(o.dwTemp&&dw.subSel===o.dwTemp){dw.subSel=u.uid;if(app==="hw")gear()}renderTreeSoon()}).catch(()=>{});
@@ -47870,7 +47884,15 @@ function reportModalHtml(){
     const res={ok:`<span class="bk-ok">${lu("check",12)} ${i18n("применено")}</span>`,fail:`<span class="bk-bad">${lu("x",12)} ${i18n("не применено")}</span>`,skip:`<span class="bk-skip">— ${i18n("пропущено")}</span>`,excl:`<span class="bk-bad">${lu("x",12)} ${i18n("исключено")}</span>`,cancel:`<span class="bk-skip">— ${i18n("не выполнено")}</span>`}[o.state]||o.state;
     return`<tr><td><button type="button" class="lk" ${onEv("click",["closeBulkModal"],["pick",`${n.id}`])}>${escHtml(crumbTitle(n))}</button><div class="bk-hint">${escHtml(serverNameOf(n))}</div></td><td>${escHtml(i18n(r.step))}</td><td>${res}</td><td class="bk-note">${escHtml(o.msg||"")}</td></tr>`;
   }).join("")||`<tr><td colspan="4" class="empty">${i18n("Ничего нет")}</td></tr>`;
-  return`<div class="bk-chips">${chips}</div><div class="bk-tbl-wrap"><table class="bk-table"><thead><tr><th>${i18n("Объект")}</th><th>${i18n("Шаг")}</th><th>${i18n("Результат")}</th><th>${i18n("Подробности")}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  return`<div class="bk-chips">${chips}</div><div class="bk-tbl-wrap"><table class="bk-table"><thead><tr><th>${i18n("Объект")}</th><th>${i18n("Шаг")}</th><th>${i18n("Результат")}</th><th>${i18n("Подробности")}</th></tr></thead><tbody>${rows}</tbody></table></div>${reportRulesHtml()}`;
+}
+// Блок «Правила» под таблицей шагов (F52): правила, которые операция создала, и правила, которые перестали работать,
+// потому что шаг удалил их цель (OperationItem.rules). Правил нет — блока нет
+function reportRulesHtml(){
+  const list=bq?.rules||[];if(!list.length)return"";
+  const li=x=>{const bad=x.change==="broken";
+    return`<li data-report-rule="${escHtml(x.id)}"><span class="${bad?"bk-bad":"bk-ok"}">${lu(bad?"triangle-alert":"plus",12)}</span><span class="bk-rule-t">${bridgeT(bad?"Перестали работать: «{имя}» — цель удалена":"Создано: «{имя}»",{имя:escHtml(x.name)})}</span><button type="button" class="lk" ${onEv("click",["closeBulkModal"],["ruleGoRule",`${x.id}`])}>${i18n("Открыть")}</button></li>`};
+  return`<section class="bk-rules" data-report-rules><h4>${i18n("Правила")}</h4><ul>${list.map(li).join("")}</ul></section>`;
 }
 function openReport(){
   if(!bq)return;
