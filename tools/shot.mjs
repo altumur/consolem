@@ -19,6 +19,15 @@
      __open(id, tab?)         — открыть карточку объекта (openNode), с подгрузкой ветки (hwEnsure), если она есть.
      __mk([[els, "подпись", clipSel?], …]) — красная рамка вокруг каждой группы элементов, подпись над ней. clipSel —
                                 прокручиваемый предок: рамку режет по его краям. Рамка — только поверх, файл не меняется.
+     __btn(text, root?, exact?) — видимая кнопка, вкладка или ссылка: текст равен text (exact) или начинается с него.
+                                Кнопку с числом в скобках («Применить (3)») ищи с exact=false и полным началом
+                                «Применить (» — иначе попадёт «Применить к другим…» из шапки.
+     __card(title)            — блок карточки (.card) по началу заголовка.
+     __to(el, off?)           — прокрутить el к верху его прокручиваемого предка, с отступом off.
+     __edit(title)            — «Изменить» в блоке карточки title; вернёт блок после перерисовки.
+     __plan()                 — «Показать план» в подвале карточки.
+     __apply(ms?)             — «Применить (N)» в окне плана и пауза ms (по умолчанию 9000) на очередь.
+     __report()               — окно «Отчёт» последней операции (openReport): удачная операция сама его не открывает.
    Уроки пилота: openNode сервера переключает дерево на «Серверы» — после него setGroup('folder'), если нужна папка;
    прокрути строку дерева в вид до __mk; за открытым окном рамка ловит не тот элемент — бери уникальный текст окна;
    подписи двух рамок легли друг на друга — прокрути или раздели на два снимка. */
@@ -52,6 +61,13 @@ await cmd("Page.enable"); await cmd("Runtime.enable");
 const HELP = `window.__sl=ms=>new Promise(r=>setTimeout(r,ms));
 window.__own=(t,root=document)=>{for(const e of root.querySelectorAll('body *')){if(!e.offsetParent)continue;for(const n of e.childNodes)if(n.nodeType===3&&n.textContent.includes(t))return e}return null};
 window.__open=async(id,tab)=>{if(typeof hwEnsure==='function')try{await hwEnsure([id])}catch(e){}openNode(id,tab?{tab}:{});await __sl(900)};
+window.__btn=(t,r=document,exact)=>[...r.querySelectorAll('button,[role=tab],[role=radio],a')].find(b=>b.offsetParent&&(exact?b.textContent.trim()===t:b.textContent.trim().startsWith(t)));
+window.__card=t=>{const h=[...document.querySelectorAll('.ch')].find(x=>x.textContent.trim().startsWith(t));return h&&h.closest('.card')};
+window.__to=async(e,off=10)=>{if(!e)return;e.scrollIntoView({block:'start'});let s=e.parentElement;while(s&&s.scrollHeight<=s.clientHeight)s=s.parentElement;if(s)s.scrollTop-=off;await __sl(500)};
+window.__edit=async t=>{const c=__card(t);const b=c&&__btn('Изменить',c,true);if(b)b.click();await __sl(1200);return __card(t)};
+window.__plan=async()=>{const b=__btn('Показать план');if(b)b.click();await __sl(1500)};
+window.__apply=async(ms=9000)=>{const b=__btn('Применить (');if(b)b.click();await __sl(ms)};
+window.__report=async()=>{const b=__btn('Отчёт',document,true);if(b)b.click();else if(typeof openReport==='function')openReport();await __sl(1500)};
 window.__mk=(groups)=>{document.querySelectorAll('.__mk').forEach(e=>e.remove());let n=0;for(const [els,label,clipSel] of groups){const rs=(els||[]).filter(Boolean).map(e=>e.getBoundingClientRect()).filter(r=>r.width);if(!rs.length)continue;let x=Math.min(...rs.map(r=>r.left))-5,x2=Math.max(...rs.map(r=>r.right))+5,y=Math.min(...rs.map(r=>r.top))-5,y2=Math.max(...rs.map(r=>r.bottom))+5;const sc=els.map(e=>e&&e.closest&&e.closest(clipSel||'.dev-wrap-scroll')).find(Boolean);if(sc){const c=sc.getBoundingClientRect();y=Math.max(y,c.top+1);y2=Math.min(y2,c.bottom-1)}const d=document.createElement('div');d.className='__mk';d.style.cssText='position:fixed;left:'+x+'px;top:'+y+'px;width:'+(x2-x)+'px;height:'+(y2-y)+'px;border:3px solid #e00;border-radius:6px;z-index:2147483647;pointer-events:none';const l=document.createElement('div');l.textContent=label;l.style.cssText='position:absolute;right:-3px;'+(y>30?'top:-24px':'bottom:-24px')+';background:#e00;color:#fff;font:600 13px system-ui;padding:3px 7px;border-radius:4px;white-space:nowrap';d.appendChild(l);document.body.appendChild(d);n++}return 'рамок: '+n};`;
 const READY = plan.ready || "typeof lanOpenWizard==='function'&&typeof servers!=='undefined'&&servers.length";
 let bad = 0;
