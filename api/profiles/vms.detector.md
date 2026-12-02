@@ -1,7 +1,7 @@
 <!-- Собрано tools/build_api.py из api/profiles/vms.detector.json — руками не править -->
 # `vms.detector/1` — Детектор
 
-Версия 1.11 · ведёт: mockup · смотрят правку: w2c
+Версия 1.12 · ведёт: mockup · смотрят правку: w2c
 
 Использует: `vms.camera/1` с 1.0, `vms.live/1` с 1.0, `vms.subdetector/1` с 1.0
 
@@ -79,6 +79,7 @@
 | `vehicleAttributes` | boolean | «Признаки автомобиля»: С профиля 1.10. Детектор номеров: сервер определяет марку, цвет и тип автомобиля. Событие plate.list несёт vehicleMake, vehicleColor и vehicleType, только когда поле true. У другого семейства — 422 VALIDATION_FAILED, params.reason: notPlate. Нет поля — false Нет значения — у сервера нет такой возможности: особый экран поле не показывает (`absent`). | 1.10 |
 | `repeatFilter` | object | «Фильтр повторов»: С профиля 1.10. Детекторы лиц и номеров: не повторять событие для того же лица или номера. enabled — фильтр включён; similarity — насколько лицо должно совпасть с прежним, чтобы считаться повтором, в процентах (только лица, нет поля — 85); periodSec — сколько секунд сервер помнит прежние (нет поля — 120). У другого семейства — 422 VALIDATION_FAILED, params.reason: notRepeat. Нет поля — фильтра нет Нет значения — у сервера нет такой возможности: особый экран поле не показывает (`absent`). | 1.10 |
 | `maskParts` | массив string: `body`, `feet`, `forearms`, `hands`, `head`, `hips`, `shins`, `shoulders`, до 8 | «Что закрывать маской»: С профиля 1.10. Маскирование по людям (detectorKind: privacy): какие части тела закрывать, когда сервер нашёл человека. Нет поля — только голова. Запись recordMask — писать ли маску в архив. У другого вида детектора — 422 VALIDATION_FAILED, params.reason: notPrivacy Нет значения — у сервера нет такой возможности: особый экран поле не показывает (`absent`). | 1.10 |
+| `externalRecognizer` | string \| null — uid (recognizer.ext) | «Внешний сервер распознавания»: С профиля 1.12. Детектор лиц: uid внешнего распознавателя (вид `recognizer.ext`) того же сервера, который сверяет лица в реальном времени вместо встроенного; null — встроенный. Распознаватель удалили — поле сбрасывается в null. Сервер проверяет только вид объекта (x-ref); что распознаватель того же сервера и что детектор — детектор лиц, он не судит: выбор из списка — дело клиента. Axxon One: «Внешний сервер распознавания» (External recognition server, UseExternalRealtimeRecognition). Нет поля — встроенный распознаватель Нет значения — у сервера нет такой возможности: особый экран поле не показывает (`absent`). | 1.12 |
 
 ## Состояние (`status.observed`)
 
@@ -88,6 +89,7 @@
 
 | Версия | Что |
 |---|---|
+| 1.12 | Пробел F63: `externalRecognizer` — внешний сервер распознавания у детектора лиц (uid объекта вида `recognizer.ext`, новый вид под сервером). Прежние поля и типы не менялись |
 | 1.11 | Пробел D11 (контракт 0.45.0). Команды вида `det` (не поля профиля): `disable` — выключить детектор, `minutes` необязательно, нет поля или 0 — без срока; `enable` — включить. Только для шага правила. Прежние поля и типы не менялись |
 | 1.10 | Пробелы C7, C9, C18, C25, C15, C22, D3, F230, D4 отчёта против Axxon One: калибровка перспективы (`objectCalibration`, `levelingRods`); `decoder` и `processor` (устройства сервера — `computeDevices` у `vms.server/1` 1.5, enum у `processor` в схеме объекта); поля детекторов лиц и номеров по семейству (`liveness`, `faceAttributes`, `countries`, `vehicleAttributes`, `repeatFilter`); значение `detectorKind` `privacy` и `maskParts` (маскирование по людям; у камеры — `maskPeople`, `vms.camera/1` 1.8); команда `defaults` вида `det` (режимы all, visual, config); событие `det.triggered` вида `det` (история — `GET /journal` с `deviceId` детектора и `deviceMatch=exact`); `x-events` у neural, meta, faceTV, faceVA, faceVL, pose, ppe, audio. Отказы сервера: рейки (`fewRods`, `collinear`, `notCalibration`), декодер (`noDevice`), устройство (`unknownDevice`), чужое семейство (`notFace`, `notPlate`, `notRepeat`, `notPrivacy`). Нет поля — как раньше |
 | 1.9 | Пробел CX2 отчёта против Axxon One: `neuralNet` (`standard`, `file`, `processor`) у нейросетевого трекера и `neuralFilter` (`enabled`, `file`, `processor`) у трекера объектов. Отказы сервера: нейрофильтр включён без файла, файл не работает на процессоре, свой файл на сервере Windows. Файлы и проверка пути — команды вида `server` `neural.listModels`, `neural.checkModel` (профиль `vms.server/1` 1.4) |

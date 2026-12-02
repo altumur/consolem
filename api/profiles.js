@@ -1868,6 +1868,7 @@
   // Все отказы — 422 VALIDATION_FAILED, field /properties/<поле>, params.reason:
   // - levelingRods: fewRods (одна или две рейки), collinear (основания всех реек на одной прямой), notCalibration (не трекер);
   // - decoder: noDevice (gpu, npu — у сервера детектора нет такого устройства); processor: unknownDevice (params.devices — id устройств);
+  // - externalRecognizer (с 1.12): notFace; unknownRecognizer — не recognizer.ext или служба другого сервера;
   // - liveness, faceAttributes: notFace; countries, vehicleAttributes: notPlate; repeatFilter: notRepeat; maskParts: notPrivacy.
   // Устройства — computeDevices сервера детектора; сервер не известен — устройства не судим. {code, field, params, text} или null
   const CALIB_KINDS = ["tracker", "neural", "humanTracker", "pose"];
@@ -1877,7 +1878,7 @@
     fewRods: "Нужно не меньше трёх нивелирных реек", collinear: "Основания реек лежат на одной прямой", notCalibration: "Калибровка перспективы есть только у трекеров и детекторов поз",
     noDevice: "У сервера детектора нет такого устройства для декодера", unknownDevice: "У сервера детектора нет такого устройства",
     notFace: "Это поле есть только у детектора лиц", notPlate: "Это поле есть только у детектора номеров", notRepeat: "Фильтр повторов есть только у детекторов лиц и номеров",
-    notPrivacy: "Это поле есть только у маскирования по людям" };
+    notPrivacy: "Это поле есть только у маскирования по людям", unknownRecognizer: "Такого внешнего распознавателя нет на сервере детектора" };
   const b2 = (name, reason, params) => ({ code: "VALIDATION_FAILED", field: `/properties/${name}`, params: Object.assign({ reason }, params || {}), text: B2_TEXT[reason] });
   const computeServerDevices = (srv, ctx) => {
     const su = srv && ctx.units.get(srv.id);
@@ -1899,6 +1900,11 @@
     for (const k of ["countries", "vehicleAttributes"]) if (asked(k) && whole.detectorKind !== "lpr") return b2(k, "notPlate");
     if (asked("repeatFilter") && !isFaceDet(whole) && whole.detectorKind !== "lpr") return b2("repeatFilter", "notRepeat");
     if (asked("maskParts") && whole.detectorKind !== "privacy") return b2("maskParts", "notPrivacy");
+    if (asked("externalRecognizer")) {
+      if (!isFaceDet(whole)) return b2("externalRecognizer", "notFace");
+      const r = ctx.units.get(set.externalRecognizer);
+      if (!r || r.kind !== "recognizer.ext" || (srv && r.parentId !== srv.id)) return b2("externalRecognizer", "unknownRecognizer");
+    }
     return null;
   };
   const settingsErr = (whole, set, ctx) => {

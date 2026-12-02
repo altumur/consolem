@@ -73,7 +73,9 @@ PLUGIN_KINDS += ["facelist", "platelist"]
 LIST_EVENT_PARAMS = ["listId", "entryId"]
 # Профили vms.input/1 (пульты CCTV, пункты A17 и F18) и vms.acs/1 1.2 (зона и группа зон СКУД, пункт C35): этих видов у профиля «один домен» нет
 PLUGIN_KINDS += ["input.keyboard", "acfa_zone", "acfa_zonegroup"]
-DROP_PROPS = {"det": ["analyticsKind", "extraZones", "direction", "objectSize", "classes", "confidence", "minDurationSec", "plateWidth", "crowdMin", "crowdHoldSec", "stillSec",
+# Профиль vms.detector/1 1.12 (пункт F63): внешний распознаватель и мультикамерный трекер под сервером — у профиля «один домен» их нет
+PLUGIN_KINDS += ["recognizer.ext", "tracker.global"]
+DROP_PROPS = {"det": ["analyticsKind", "extraZones", "direction", "objectSize", "classes", "confidence", "minDurationSec", "plateWidth", "crowdMin", "crowdHoldSec", "stillSec", "externalRecognizer",
   # Контракт 0.13.0: запись и показ маски и треков — в профиле «один домен» их тоже нет
   "recordMask", "recordTracks", "showMask", "showTracks", "showTrackLifespan",
   # Контракт 0.15.0: свойства детектора по отчёту о пробелах против Axxon One

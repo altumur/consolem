@@ -2291,6 +2291,64 @@
     assert.eq([(await get(env, from.uid)).properties.audioDeviceId, (await get(env, to.uid)).properties.audioDeviceId], [mic.uid, null], "запись звука вернулась");
   }, { needs: ["moveUnit", "kind:mic", "kind:spk", "kind:sensor", "kind:relay", "cap:mic:move"], layer: "mechanism" });
 
+  // Пробел F63: виды recognizer.ext и tracker.global под сервером — не в профиле, слой механизма
+  test("Внешний распознаватель и мультикамерный трекер (F63): виды под сервером, умолчания, пределы, пароль не отдаётся, источники очищаются при удалении детектора", async () => {
+    const env = await makeEnv();
+    const srvKind = await env.ok("GET", "/kinds/server");
+    assert.ok(srvKind.children.includes("recognizer.ext") && srvKind.children.includes("tracker.global"), "оба вида — дети сервера");
+    const rk = await env.ok("GET", "/kinds/recognizer.ext");
+    assert.eq(rk.parents, ["server"], "внешний распознаватель — при сервере");
+    const rec = await get(env, (await made(env, { kind: "recognizer.ext", name: "FaceCube+", parentId: server1.id, properties: { login: "operator", password: "secret" } }))[0].uid);
+    const rp = rk.schema.properties;
+    assert.eq([rp.enabled.default, rp.address.default, rp.port.default, rp.recognizerType.default, rp.listMinimalScore.default], [false, "127.0.0.1", 10111, 0, 0], "умолчания Axxon One — в схеме вида");
+    assert.ok(rec.properties.password === undefined || rec.properties.password === null || rec.properties.password === "", "пароль только на запись");
+    field(await props(env, rec, { port: 0 }), "VALIDATION_FAILED", P("port"), "порт от 1");
+    field(await props(env, rec, { port: 70000 }), "VALIDATION_FAILED", P("port"), "порт до 65535");
+    field(await props(env, rec, { listMinimalScore: 101 }), "VALIDATION_FAILED", P("listMinimalScore"), "оценка до 100");
+    field(await props(env, rec, { recognizerType: 5 }), "VALIDATION_FAILED", P("recognizerType"), "тип — из списка");
+    const camList = await env.pages("/units?kind=det&limit=1000");
+    const dets = camList.filter((u) => ["tracker", "neural"].includes(u.properties.analyticsKind || "")).slice(0, 2);
+    assert.ok(dets.length === 2, "в наборе есть два трекера");
+    const tr = (await made(env, { kind: "tracker.global", name: "Трекер здания", parentId: server1.id, properties: { sources: dets.map((d) => d.uid) } }))[0];
+    assert.eq(tr.properties.sources, dets.map((d) => d.uid), "трекер создан с источниками");
+    const one = await props(env, tr, { sources: [dets[0].uid] });
+    assert.status(one, 200, null, "список источников заменяется целиком");
+    assert.status(await env.call("DELETE", U(dets[0].uid), undefined, v(await get(env, dets[0].uid))), 204, null, "детектор удалён");
+    assert.eq((await get(env, tr.uid)).properties.sources, [], "удалённый детектор ушёл из источников");
+  }, { needs: ["createUnits", "patchUnit", "deleteUnit", "getKind", "kind:recognizer.ext", "kind:tracker.global", "kind:det"], layer: "mechanism" });
+
+  // С профиля vms.detector/1 1.12 (пробел F63): externalRecognizer — внешний сервер распознавания у детектора лиц
+  test("Внешний сервер распознавания у детектора лиц (1.12): ссылка на recognizer.ext, null — встроенный; у другого семейства — 422", async () => {
+    const env = await makeEnv();
+    const rec = (await made(env, { kind: "recognizer.ext", name: "FaceCube+", parentId: server1.id, properties: {} }))[0];
+    const face = await addDet(env, camU, "Лица", { detectorKind: "other", analyticsKind: "faceVA" });
+    assert.ok(face.properties.externalRecognizer == null, "по умолчанию — встроенный распознаватель");
+    const set = await props(env, face, { externalRecognizer: rec.uid });
+    assert.status(set, 200, null, "внешний распознаватель назначен");
+    assert.eq(set.body.properties.externalRecognizer, rec.uid, "значение сохранено");
+    const back = await props(env, set.body, { externalRecognizer: null });
+    assert.status(back, 200, null, "null возвращает встроенный");
+    const bad = await props(env, await get(env, face.uid), { externalRecognizer: face.uid });
+    field(bad, "VALIDATION_FAILED", P("externalRecognizer"), "ссылка — только на recognizer.ext");
+    assert.eq(bad.body.params.reason, "unknownRecognizer", "reason unknownRecognizer");
+    const mo = await addDet(env, camU, "Движение", { detectorKind: "motion", sensitivity: 10 });
+    const nf = await props(env, mo, { externalRecognizer: rec.uid });
+    field(nf, "VALIDATION_FAILED", P("externalRecognizer"), "поле только у детектора лиц");
+    assert.eq(nf.body.params.reason, "notFace", "reason notFace");
+    const sf = await env.ok("GET", U(face.uid) + "/schema"), sm = await env.ok("GET", U(mo.uid) + "/schema");
+    assert.eq([!!sf.properties.externalRecognizer["x-hidden"], !!sm.properties.externalRecognizer["x-hidden"]], [false, true], "поле видно только детектору лиц");
+  }, { needs: ["createUnits", "patchUnit", "getUnitSchema", "kind:det", "kind:recognizer.ext", "prop:det.externalRecognizer"], layer: "profile:vms.detector/1", since: "1.12" });
+
+  // Пробел F57: источник событий под IP-сервером
+  test("Источник событий под IP-сервером (F57): eventsrc создаётся при ipsrv и виден среди его детей", async () => {
+    const env = await makeEnv();
+    assert.ok((await env.ok("GET", "/kinds/eventsrc")).parents.includes("ipsrv") && (await env.ok("GET", "/kinds/ipsrv")).children.includes("eventsrc"), "виды разрешают связь");
+    const ips = (await env.pages("/units?kind=ipsrv&limit=5"))[0];
+    const src = (await made(env, { kind: "eventsrc", name: "Касса при регистраторе", parentId: ips.uid, properties: { vendor: "PosXml", model: "PosXml Device", ip: "10.3.3.4", port: 2600 } }))[0];
+    assert.eq(src.parentId, ips.uid, "источник стоит под IP-сервером");
+    assert.ok((await env.pages(`/units?parentId=${ips.uid}&kind=eventsrc&limit=100`)).some((u) => u.uid === src.uid), "виден среди детей IP-сервера");
+  }, { needs: ["createUnits", "kind:eventsrc", "kind:ipsrv"], layer: "mechanism" });
+
   // Пробелы A17 и F18: пульт CCTV. Профиль vms.input/1: вид input.keyboard при сервере, назначения кнопок проверяет сервер
   const keyboard = (env, over) => made(env, { kind: "input.keyboard", name: "Пульт поста", parentId: server1.id, properties: Object.assign({ model: "axis", port: "USB" }, over) }).then((x) => x[0]);
   test("Пульт (A17, F18): вид input.keyboard — модели с описанием, каталог действий и кнопки по модели в схеме; создание под сервером", async () => {

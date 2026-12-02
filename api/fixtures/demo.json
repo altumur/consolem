@@ -892,7 +892,9 @@
     "archive.edge",
     "archive.incidents",
     "spk",
-    "input.keyboard"
+    "input.keyboard",
+    "recognizer.ext",
+    "tracker.global"
    ],
    "implements": [
     "vms.server/1",
@@ -13165,7 +13167,8 @@
     "storage",
     "acfa_sensor",
     "acfa_lock",
-    "acfa_fence"
+    "acfa_fence",
+    "eventsrc"
    ],
    "dynamicCreate": true,
    "implements": [],
@@ -14506,7 +14509,8 @@
          "key": "field.ipsrv.replace.ip",
          "text": "Новый адрес",
          "lang": "ru"
-        }
+        },
+        "x-ui-order": 10
        },
        "port": {
         "type": "integer",
@@ -14516,7 +14520,8 @@
          "key": "field.ipsrv.replace.port",
          "text": "Новый порт",
          "lang": "ru"
-        }
+        },
+        "x-ui-order": 20
        },
        "vendor": {
         "type": "string",
@@ -14524,7 +14529,8 @@
          "key": "field.ipsrv.replace.vendor",
          "text": "Новый производитель",
          "lang": "ru"
-        }
+        },
+        "x-ui-order": 30
        },
        "model": {
         "type": "string",
@@ -14532,7 +14538,8 @@
          "key": "field.ipsrv.replace.model",
          "text": "Новая модель",
          "lang": "ru"
-        }
+        },
+        "x-ui-order": 40
        },
        "identifier": {
         "type": "string",
@@ -14540,7 +14547,8 @@
          "key": "field.ipsrv.replace.identifier",
          "text": "Новый номер",
          "lang": "ru"
-        }
+        },
+        "x-ui-order": 50
        },
        "login": {
         "type": "string",
@@ -14548,7 +14556,8 @@
          "key": "field.ipsrv.replace.login",
          "text": "Имя пользователя",
          "lang": "ru"
-        }
+        },
+        "x-ui-order": 60
        },
        "password": {
         "type": "string",
@@ -14557,7 +14566,8 @@
          "key": "field.ipsrv.replace.password",
          "text": "Пароль",
          "lang": "ru"
-        }
+        },
+        "x-ui-order": 70
        }
       },
       "description": "Замена IP-сервера (NVR) с сохранением каналов и архива: меняет ip, port, vendor, model, identifier (x-immutable при обычной правке). Объект остаётся тем же (uid, дочерние камеры, каналы, входы и архив не меняются). Нужно хотя бы одно поле. Адрес 0.0.0.0 и :: — 422 VALIDATION_FAILED; номер занят другим устройством — 409 IDENTIFIER_TAKEN"
@@ -17512,6 +17522,23 @@
        }
       },
       "description": "С профиля vms.detector/1 1.10. Маскирование по людям (detectorKind: privacy): какие части тела закрывать, когда сервер нашёл человека. Нет поля — только голова. Запись recordMask — писать ли маску в архив. У другого вида детектора — 422 VALIDATION_FAILED, params.reason: notPrivacy"
+     },
+     "externalRecognizer": {
+      "x-label": {
+       "key": "field.externalRecognizer",
+       "text": "Внешний сервер распознавания",
+       "lang": "ru"
+      },
+      "type": [
+       "string",
+       "null"
+      ],
+      "x-ref": {
+       "kinds": [
+        "recognizer.ext"
+       ]
+      },
+      "description": "Только у детектора лиц. Внешний распознаватель (recognizer.ext) того же сервера, который сверяет лица в реальном времени вместо встроенного; null — встроенный. Axxon One: «Внешний сервер распознавания» (External recognition server)"
      }
     },
     "allOf": [
@@ -18143,6 +18170,15 @@
         },
         "x-ui-order": 1090,
         "description": "Какие части тела закрывать."
+       },
+       "externalRecognizer": {
+        "x-ui-group": {
+         "key": "group.det.face",
+         "text": "Лица",
+         "lang": "ru"
+        },
+        "x-ui-order": 1061,
+        "description": "Какой внешний распознаватель сверяет лица."
        }
       }
      },
@@ -18292,6 +18328,9 @@
          "x-hidden": true
         },
         "maskParts": {
+         "x-hidden": true
+        },
+        "externalRecognizer": {
          "x-hidden": true
         }
        }
@@ -18462,6 +18501,9 @@
         },
         "maskParts": {
          "x-hidden": true
+        },
+        "externalRecognizer": {
+         "x-hidden": true
         }
        }
       }
@@ -18618,6 +18660,9 @@
          "x-hidden": true
         },
         "maskParts": {
+         "x-hidden": true
+        },
+        "externalRecognizer": {
          "x-hidden": true
         }
        }
@@ -18794,6 +18839,9 @@
         },
         "maskParts": {
          "x-hidden": true
+        },
+        "externalRecognizer": {
+         "x-hidden": true
         }
        }
       }
@@ -18965,6 +19013,9 @@
          "x-hidden": true
         },
         "maskParts": {
+         "x-hidden": true
+        },
+        "externalRecognizer": {
          "x-hidden": true
         }
        }
@@ -19138,6 +19189,9 @@
         },
         "maskParts": {
          "x-hidden": true
+        },
+        "externalRecognizer": {
+         "x-hidden": true
         }
        }
       }
@@ -19265,6 +19319,9 @@
          "x-hidden": true
         },
         "maskParts": {
+         "x-hidden": true
+        },
+        "externalRecognizer": {
          "x-hidden": true
         }
        }
@@ -19396,6 +19453,9 @@
          "x-hidden": true
         },
         "maskParts": {
+         "x-hidden": true
+        },
+        "externalRecognizer": {
          "x-hidden": true
         }
        }
@@ -19560,6 +19620,9 @@
          "x-hidden": true
         },
         "maskParts": {
+         "x-hidden": true
+        },
+        "externalRecognizer": {
          "x-hidden": true
         }
        }
@@ -19908,6 +19971,9 @@
         },
         "maskParts": {
          "x-hidden": true
+        },
+        "externalRecognizer": {
+         "x-hidden": true
         }
        }
       }
@@ -20077,6 +20143,9 @@
          "x-hidden": true
         },
         "maskParts": {
+         "x-hidden": true
+        },
+        "externalRecognizer": {
          "x-hidden": true
         }
        }
@@ -20249,6 +20318,9 @@
          "x-hidden": true
         },
         "repeatFilter": {
+         "x-hidden": true
+        },
+        "externalRecognizer": {
          "x-hidden": true
         }
        }
@@ -21347,10 +21419,12 @@
    },
    "icon": "eventsrc",
    "parents": [
-    null
+    null,
+    "ipsrv"
    ],
    "createParents": [
-    null
+    null,
+    "ipsrv"
    ],
    "implements": [
     "vms.pos/1"
@@ -26781,6 +26855,202 @@
      "view": "sys"
     }
    ]
+  },
+  {
+   "kind": "recognizer.ext",
+   "label": {
+    "key": "kind.recognizer.ext",
+    "text": "Внешний распознаватель",
+    "lang": "ru"
+   },
+   "labelPlural": {
+    "key": "kind.recognizer.ext.plural",
+    "text": "Внешние распознаватели",
+    "lang": "ru"
+   },
+   "icon": "det",
+   "parents": [
+    "server"
+   ],
+   "createParents": [
+    "server"
+   ],
+   "implements": [],
+   "capabilities": [
+    "create",
+    "rename",
+    "enable",
+    "delete"
+   ],
+   "x-ui-category": [
+    {
+     "group": "svc",
+     "view": "sys"
+    }
+   ],
+   "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "enabled": {
+      "x-label": {
+       "key": "field.recognizer.ext.enabled",
+       "text": "Включён",
+       "lang": "ru"
+      },
+      "type": "boolean",
+      "default": false,
+      "x-ui-order": 1
+     },
+     "address": {
+      "x-label": {
+       "key": "field.recognizer.ext.address",
+       "text": "Адрес",
+       "lang": "ru"
+      },
+      "type": "string",
+      "default": "127.0.0.1",
+      "maxLength": 255,
+      "description": "Адрес сервера внешнего распознавателя. Пункт F63; Axxon One: «Адрес» (127.0.0.1)",
+      "x-ui-order": 2
+     },
+     "port": {
+      "x-label": {
+       "key": "field.recognizer.ext.port",
+       "text": "Порт",
+       "lang": "ru"
+      },
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535,
+      "default": 10111,
+      "description": "Порт сервера внешнего распознавателя. Axxon One: «Порт» (10111)",
+      "x-ui-order": 3
+     },
+     "login": {
+      "x-label": {
+       "key": "field.recognizer.ext.login",
+       "text": "Логин",
+       "lang": "ru"
+      },
+      "type": "string",
+      "default": "",
+      "maxLength": 255,
+      "x-ui-order": 4
+     },
+     "password": {
+      "x-label": {
+       "key": "field.recognizer.ext.password",
+       "text": "Пароль",
+       "lang": "ru"
+      },
+      "type": "string",
+      "writeOnly": true,
+      "maxLength": 255,
+      "x-ui-order": 5
+     },
+     "recognizerType": {
+      "x-label": {
+       "key": "field.recognizer.ext.recognizerType",
+       "text": "Внешний распознаватель",
+       "lang": "ru"
+      },
+      "type": "integer",
+      "enum": [
+       0
+      ],
+      "default": 0,
+      "x-enum-labels": {
+       "0": {
+        "key": "enum.recognizer.ext.recognizerType.0",
+        "text": "FaceCube+",
+        "lang": "ru"
+       }
+      },
+      "description": "Какой внешний распознаватель подключён. Сейчас один: FaceCube+. Axxon One: «Внешний распознаватель» (RealtimeRecognizerExternal, recognizerType)",
+      "x-ui-order": 6
+     },
+     "listMinimalScore": {
+      "x-label": {
+       "key": "field.recognizer.ext.listMinimalScore",
+       "text": "Минимальная оценка",
+       "lang": "ru"
+      },
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "default": 0,
+      "description": "Совпадения ниже этой оценки распознаватель не возвращает. 0–100. Axxon One: «Минимальная оценка» (listMinimalScore)",
+      "x-ui-order": 7
+     }
+    }
+   }
+  },
+  {
+   "kind": "tracker.global",
+   "label": {
+    "key": "kind.tracker.global",
+    "text": "Мультикамерный трекер",
+    "lang": "ru"
+   },
+   "labelPlural": {
+    "key": "kind.tracker.global.plural",
+    "text": "Мультикамерные трекеры",
+    "lang": "ru"
+   },
+   "icon": "det",
+   "parents": [
+    "server"
+   ],
+   "createParents": [
+    "server"
+   ],
+   "implements": [],
+   "capabilities": [
+    "create",
+    "rename",
+    "enable",
+    "delete"
+   ],
+   "x-ui-category": [
+    {
+     "group": "svc",
+     "view": "sys"
+    }
+   ],
+   "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "enabled": {
+      "x-label": {
+       "key": "field.tracker.global.enabled",
+       "text": "Включён",
+       "lang": "ru"
+      },
+      "type": "boolean",
+      "default": true,
+      "x-ui-order": 1
+     },
+     "sources": {
+      "x-label": {
+       "key": "field.tracker.global.sources",
+       "text": "Источники",
+       "lang": "ru"
+      },
+      "type": "array",
+      "items": {
+       "type": "string",
+       "x-ref": {
+        "kinds": [
+         "det"
+        ]
+       }
+      },
+      "description": "Детекторы, чьи треки объединяет трекер: трекер объектов, нейротрекер, трекер людей и детекторы лиц камер этого сервера. Готов ли источник, определяет камера: без координат (lat, lon) трек не лечь на карту. Axxon One: «Мультикамерный трекер» (GlobalTracker), дочерние объекты Source. Список заменяется целиком (JSON Merge Patch)"
+     }
+    }
+   }
   }
  ],
  "profiles": [
@@ -26985,7 +27255,7 @@
     "text": "Детектор",
     "lang": "ru"
    },
-   "version": "1.11",
+   "version": "1.12",
    "uses": [
     {
      "id": "vms.camera/1",
@@ -27068,7 +27338,8 @@
     "countries",
     "vehicleAttributes",
     "repeatFilter",
-    "maskParts"
+    "maskParts",
+    "externalRecognizer"
    ]
   },
   {
@@ -32792,9 +33063,6 @@
     "archiveId": "50000001-0000-4000-8000-000000000000",
     "recordMode": "always",
     "serverId": "20000001-0000-4000-8000-000000000000",
-    "lat": 55.75112,
-    "lon": 37.61865,
-    "azimuth": 270.0,
     "enabled": true,
     "res": "1920x1080",
     "fps": 25,
@@ -49347,6 +49615,44 @@
    },
    "status": {
     "link": "offline"
+   }
+  },
+  {
+   "uid": "30000334-0000-4000-8000-000000000000",
+   "kind": "recognizer.ext",
+   "parentId": "20000001-0000-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "FaceCube+ — пост охраны",
+   "version": "1",
+   "properties": {
+    "enabled": true,
+    "address": "10.20.1.40",
+    "port": 10111,
+    "login": "operator",
+    "recognizerType": 0,
+    "listMinimalScore": 70
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000335-0000-4000-8000-000000000000",
+   "kind": "tracker.global",
+   "parentId": "20000001-0000-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Трекер здания",
+   "version": "1",
+   "properties": {
+    "enabled": true,
+    "sources": [
+     "30000027-0001-4000-8000-000000000000",
+     "30000043-0072-4000-8000-000000000003",
+     "30000027-0002-4000-8000-000000000000"
+    ]
+   },
+   "status": {
+    "link": "online"
    }
   }
  ],
