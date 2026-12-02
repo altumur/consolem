@@ -2340,14 +2340,23 @@
   }, { needs: ["createUnits", "patchUnit", "getUnitSchema", "kind:det", "kind:recognizer.ext", "prop:det.externalRecognizer"], layer: "profile:vms.detector/1", since: "1.12" });
 
   // Пробел F57: источник событий под IP-сервером
-  test("Источник событий под IP-сервером (F57): eventsrc создаётся при ipsrv и виден среди его детей", async () => {
+  test("Текстовый источник под IP-сервером (F57): его заводит сервер по признаку модели hasTextEventSources; вручную под IP-сервер не создать", async () => {
     const env = await makeEnv();
     assert.ok((await env.ok("GET", "/kinds/eventsrc")).parents.includes("ipsrv") && (await env.ok("GET", "/kinds/ipsrv")).children.includes("eventsrc"), "виды разрешают связь");
-    const ips = (await env.pages("/units?kind=ipsrv&limit=5"))[0];
-    const src = (await made(env, { kind: "eventsrc", name: "Касса при регистраторе", parentId: ips.uid, properties: { vendor: "PosXml", model: "PosXml Device", ip: "10.3.3.4", port: 2600 } }))[0];
-    assert.eq(src.parentId, ips.uid, "источник стоит под IP-сервером");
-    assert.ok((await env.pages(`/units?parentId=${ips.uid}&kind=eventsrc&limit=100`)).some((u) => u.uid === src.uid), "виден среди детей IP-сервера");
-  }, { needs: ["createUnits", "kind:eventsrc", "kind:ipsrv"], layer: "mechanism" });
+    assert.ok(!(await env.ok("GET", "/kinds/eventsrc")).createParents.includes("ipsrv"), "оператор под IP-сервером источник не создаёт");
+    const trait = (await env.ok("GET", "/kinds/ipsrv")).schema.allOf.find((x) => x.then && x.then.properties && x.then.properties.hasTextEventSources);
+    assert.ok(trait && trait.if.properties.model.const === "NVR5216", "признак задан у модели в справочнике");
+    const mk = (model, name) => made(env, { kind: "ipsrv", name, domainId: d1.id, properties: { subtype: "nvr", vendor: "Dahua", model, ip: "10.4.4.4", port: 80 } }).then((x) => x[0]);
+    const withText = await mk("NVR5216", "Регистратор с кассой");
+    const kids = await env.pages(`/units?parentId=${withText.uid}&kind=eventsrc&limit=100`);
+    assert.eq(kids.map((x) => x.name), ["Текстовый канал 1"], "драйвер завёл источник");
+    const plain = await mk("NVR5232", "Регистратор без кассы");
+    assert.eq((await env.pages(`/units?parentId=${plain.uid}&kind=eventsrc&limit=100`)).length, 0, "у модели без признака источников нет");
+    assert.status(await act(env, plain, "replace", { model: "NVR5216", identifier: "9101" }), 200);
+    assert.eq((await env.pages(`/units?parentId=${plain.uid}&kind=eventsrc&limit=100`)).length, 1, "замена на такую модель завела источник");
+    const manual = await create(env, { kind: "eventsrc", name: "Вручную", parentId: withText.uid, properties: { vendor: "PosXml", model: "PosXml Device", ip: "10.3.3.4", port: 2600 } });
+    assert.ok(manual.failed.length === 1, "создание вручную под IP-сервером — отказ");
+  }, { needs: ["createUnits", "runUnitAction", "kind:eventsrc", "kind:ipsrv", "action:ipsrv/replace"], layer: "mechanism" });
 
   // Пробелы A17 и F18: пульт CCTV. Профиль vms.input/1: вид input.keyboard при сервере, назначения кнопок проверяет сервер
   const keyboard = (env, over) => made(env, { kind: "input.keyboard", name: "Пульт поста", parentId: server1.id, properties: Object.assign({ model: "axis", port: "USB" }, over) }).then((x) => x[0]);

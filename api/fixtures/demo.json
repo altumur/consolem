@@ -13827,6 +13827,12 @@
      "channelRanges": {
       "type": "array",
       "x-hidden": true
+     },
+     "hasTextEventSources": {
+      "type": "boolean",
+      "readOnly": true,
+      "title": "Текстовые источники событий",
+      "description": "Признак модели: драйвер сам заводит под устройством текстовые источники событий (кассовые каналы). Задаёт справочник моделей; оператор источники не добавляет"
      }
     },
     "allOf": [
@@ -14421,6 +14427,29 @@
        "properties": {
         "model": {
          "description": "Общий драйвер. Сервер добавит устройство, только если оно отвечает. Если у устройства Axis не заводской логин или пароль, поиск находит его как общее устройство с одним каналом. Ввести логин и пароль устройства и выбрать модель."
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "const": "Dahua"
+        },
+        "model": {
+         "const": "NVR5216"
+        }
+       },
+       "required": [
+        "vendor",
+        "model"
+       ]
+      },
+      "then": {
+       "properties": {
+        "hasTextEventSources": {
+         "const": true
         }
        }
       }
@@ -21423,8 +21452,7 @@
     "ipsrv"
    ],
    "createParents": [
-    null,
-    "ipsrv"
+    null
    ],
    "implements": [
     "vms.pos/1"
@@ -26882,12 +26910,6 @@
     "enable",
     "delete"
    ],
-   "x-ui-category": [
-    {
-     "group": "svc",
-     "view": "sys"
-    }
-   ],
    "schema": {
     "type": "object",
     "additionalProperties": false,
@@ -26984,7 +27006,13 @@
       "x-ui-order": 7
      }
     }
-   }
+   },
+   "x-ui-category": [
+    {
+     "group": "detsrv",
+     "view": "sys"
+    }
+   ]
   },
   {
    "kind": "tracker.global",
@@ -27011,12 +27039,6 @@
     "rename",
     "enable",
     "delete"
-   ],
-   "x-ui-category": [
-    {
-     "group": "svc",
-     "view": "sys"
-    }
    ],
    "schema": {
     "type": "object",
@@ -27050,7 +27072,13 @@
       "description": "Детекторы, чьи треки объединяет трекер: трекер объектов, нейротрекер, трекер людей и детекторы лиц камер этого сервера. Готов ли источник, определяет камера: без координат (lat, lon) трек не лечь на карту. Axxon One: «Мультикамерный трекер» (GlobalTracker), дочерние объекты Source. Список заменяется целиком (JSON Merge Patch)"
      }
     }
-   }
+   },
+   "x-ui-category": [
+    {
+     "group": "detsrv",
+     "view": "sys"
+    }
+   ]
   }
  ],
  "profiles": [
@@ -27977,7 +28005,9 @@
        "email",
        "sms",
        "facelist",
-       "platelist"
+       "platelist",
+       "recognizer.ext",
+       "tracker.global"
       ]
      },
      "by": "none"
@@ -34210,7 +34240,7 @@
    "kind": "eventsrc",
    "parentId": "30000046-0000-4000-8000-000000000000",
    "domainId": "10000001-0000-4000-8000-000000000000",
-   "name": "Касса регистратора №1",
+   "name": "Текстовый канал 1",
    "version": "1",
    "properties": {
     "short": "8",
@@ -34245,7 +34275,7 @@
    "kind": "eventsrc",
    "parentId": "30000046-0000-4000-8000-000000000000",
    "domainId": "10000001-0000-4000-8000-000000000000",
-   "name": "Касса регистратора №2",
+   "name": "Текстовый канал 2",
    "version": "1",
    "properties": {
     "short": "9",

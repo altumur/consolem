@@ -1014,6 +1014,18 @@
       d.faultText = `Порт ${d.port} на этом сервере занят другим источником`;
     }
   }
+  // Текстовые источники под IP-сервером заводит драйвер по модели (у модели признак hasTextEventSources в справочнике вида ipsrv),
+  // оператор их не добавляет. Новому IP-серверу или заменённому на такую модель сервер создаёт один источник, если у него ещё нет
+  const hasTextSources = (vendor, model, ctx) => (((ctx.kinds.get("ipsrv") || {}).schema || {}).allOf || []).some((x) => {
+    const c = ((x.if || {}).properties) || {};
+    return c.vendor && c.vendor.const === vendor && c.model && c.model.const === model && (((x.then || {}).properties || {}).hasTextEventSources || {}).const === true;
+  });
+  function driverSources(u, ctx) {
+    const rec = recOf(u, ctx), p = props(u);
+    if (u.kind !== "ipsrv" || !hasTextSources(p.vendor, p.model, ctx) || ctx.db.devices.some((x) => x.parentId === rec.id && x.type === "eventsrc")) return;
+    const d = ctx.legacy.add("devices", { id: ctx.uuid("device"), type: "eventsrc", parentId: rec.id, domainId: rec.domainId, serverId: rec.serverId, name: "Текстовый канал 1", identifier: nextIdentifier(ctx), online: true, enabled: true, version: ctx.newVersion() });
+    ctx.send("entity.created", { kind: "device", entityId: d.id, version: d.version });
+  }
   // Что пропадает с записью: дочерние. Камеры регистратора остаются — снимается только запись устройства
   function goneWith(rec, ctx) {
     const gone = ctx.withChildren(rec.id);
@@ -1149,6 +1161,7 @@
     ctx.bump(u);
     ctx.units.reindex(u.uid);
     ctx.send("entity.changed", { kind: u.kind, entityId: u.uid, version: u.version });
+    driverSources(u, ctx);
     return { result: { replaced: asked.concat(login ? ["login"] : [], pass ? ["password"] : []), children: ctx.units.byParent(u.uid).length } };
   }
 
@@ -1186,6 +1199,7 @@
       if (before) return;
       const d = recOf(u, ctx);
       if (d.type === "eventsrc") placeSource(d, ctx);
+      driverSources(u, ctx);
       const cand = rowOf(u).candidateId;
       const job = cand ? ctx.db.discovery.find((y) => y.domainId === u.domainId) : null;
       if (job) job.candidateIds = job.candidateIds.filter((c) => c !== cand);
