@@ -110,5 +110,70 @@
     assert.eq((await env.ok("GET", `/rules/${rule.id}`)).steps[0].target.gone, [a.name], "правило осталось, цель — в gone");
   }, { needs: ["createOperation", "createRule", "getRule", "kind:camera"] });
 
+  // Автоправило записи по движению (с 0.49.0): правило «движение — запись» камеры создаёт и снимает сам сервер. Набор — без
+  // правил: правила набора уже пишут камеры по движению
+  const noRules = () => makeEnv({ fixturePatch: { rules: [] } });
+  const recCam = () => liveCams().find((d) => d.archiveId);
+  const autoName = (c) => `${c.name} — запись по движению`;
+  const setMode = async (env, c, recordMode) => env.runOperation({ idempotencyKey: key(), items: [{ uid: c.id, patch: { properties: { recordMode } } }],
+    expectedVersions: { [c.id]: (await env.ok("GET", `/units/${c.id}`)).version } });
+  // Правило пользователя: движение камеры — запись камеры события
+  const myMotionRule = (uid, name) => Object.assign(ruleOn(uid, name), { start: "event", runMode: "always",
+    triggers: [{ source: "unit", kinds: ["camera"], event: "motion", target: camTarget(uid), match: {} }],
+    steps: [{ type: "unitAction", action: "record", target: { include: [], exclude: [], gone: [], fromEvent: true }, params: { duration: "event", afterSec: 10 } }] });
+
+  test("Автоправило (с 0.49.0): режим «По движению» в шаге patch — сервер создаёт правило записи и называет его в rules; «Отменить» его удаляет", async () => {
+    const env = await noRules();
+    const c = recCam();
+    const op = await setMode(env, c, "motion");
+    assert.eq([op.ok, op.failed], [1, 0], "выполнено");
+    const made = op.items[0].rules || [];
+    assert.eq(made.map((x) => [x.name, x.change]), [[autoName(c), "created"]], "шаг называет правило, которое создал сервер");
+    const rule = await env.ok("GET", `/rules/${made[0].id}`);
+    assert.eq([rule.createdBy, rule.triggers[0].event, rule.triggers[0].target.include, rule.steps[0].action, rule.steps[0].target.fromEvent],
+      ["система", "motion", [{ uid: c.id }], "record", true], "правило: автор — сервер, движение камеры — запись камеры события");
+    const back = await env.finished((await env.ok("POST", `/operations/${op.id}/revert`)).id);
+    assert.eq(back.items.map((x) => x.state), ["ok"], "откат выполнен");
+    assert.eq((back.items[0].rules || []).map((x) => [x.id, x.change]), [[made[0].id, "removed"]], "откат называет снятое правило");
+    assert.status(await env.call("GET", `/rules/${made[0].id}`), 404, "NOT_FOUND", "правила после отката нет");
+  }, { needs: ["createOperation", "revertOperation", "createRule", "getRule", "kind:camera", "action:camera/record/duration=event"] });
+
+  test("Автоправило (с 0.49.0): режим ушёл с «По движению» — сервер снимает только своё правило (removed); «Отменить» возвращает его тем же", async () => {
+    const env = await noRules();
+    const c = recCam();
+    const auto = (await setMode(env, c, "motion")).items[0].rules[0];
+    const mine = await env.ok("POST", "/rules", myMotionRule(c.id, "Моя запись по движению"));
+    const op = await setMode(env, c, "always");
+    assert.eq((op.items[0].rules || []).map((x) => [x.id, x.name, x.change]), [[auto.id, autoName(c), "removed"]], "шаг называет снятое правило");
+    assert.status(await env.call("GET", `/rules/${auto.id}`), 404, "NOT_FOUND", "правила сервера нет");
+    assert.eq((await env.ok("GET", `/rules/${mine.id}`)).version, mine.version, "правило пользователя не тронуто");
+    const back = await env.finished((await env.ok("POST", `/operations/${op.id}/revert`)).id);
+    assert.eq((back.items[0].rules || []).map((x) => [x.id, x.change]), [[auto.id, "created"]], "откат называет возвращённое правило");
+    assert.eq((await env.ok("GET", `/rules/${auto.id}`)).name, autoName(c), "правило вернулось тем же");
+  }, { needs: ["createOperation", "revertOperation", "createRule", "getRule", "kind:camera", "action:camera/record/duration=event"] });
+
+  test("Автоправило (с 0.49.0): камеру уже пишет по движению правило пользователя — сервер своё не создаёт", async () => {
+    const env = await noRules();
+    const c = recCam();
+    await env.ok("POST", "/rules", myMotionRule(c.id, "Моя запись по движению"));
+    const op = await setMode(env, c, "motion");
+    assert.eq([op.ok, "rules" in op.items[0]], [1, false], "выполнено, правил в шаге нет");
+    assert.eq((await env.list("/rules")).map((r) => r.name), ["Моя запись по движению"], "правило одно — пользователя");
+  }, { needs: ["createOperation", "createRule", "listRules", "kind:camera", "action:camera/record/duration=event"] });
+
+  test("Автоправило (с 0.49.0): POST /units — камера с записью по движению, строка done называет правило сервера", async () => {
+    const env = await noRules();
+    const c = recCam();
+    const res = await env.ok("POST", "/units", { idempotencyKey: key(), items: [
+      { kind: "camera", name: "Камера — автоправило", domainId: c.domainId, properties: { ip: "10.9.9.9", port: 80, vendor: "Hikvision", model: "DS-2CD2143G2", login: "admin", password: "x", recordMode: "motion" } },
+      { kind: "camera", name: "Камера — без движения", domainId: c.domainId, properties: { ip: "10.9.9.10", port: 80, vendor: "Hikvision", model: "DS-2CD2143G2", login: "admin", password: "x" } },
+    ] });
+    assert.eq(res.failed, [], "созданы");
+    assert.eq((res.done[0].rules || []).map((x) => [x.name, x.change]), [["Камера — автоправило — запись по движению", "created"]], "строка называет правило");
+    assert.ok(!("rules" in res.done[1]), "камера без записи по движению — без rules");
+    const rule = await env.ok("GET", `/rules/${res.done[0].rules[0].id}`);
+    assert.eq([rule.createdBy, rule.triggers[0].target.include], ["система", [{ uid: res.done[0].units[0].uid }]], "правило новой камеры");
+  }, { needs: ["createUnits", "createRule", "getRule", "kind:camera", "action:camera/record/duration=event"] });
+
   ApiTest.loaded("api-bulk.js");
 })();

@@ -263,11 +263,15 @@
       if (n.startsWith("feature:")) return !CAPS.features.includes(n.slice(8));
       if (n.startsWith("kind:")) return !usableKind(n.slice(5));
       // action:<вид>/<команда> — команду объявил вид (UnitKind.actions): команды, добавленные позже (defaults и readConfig
-      // камеры с 0.10.0), у системы без них — SKIP, а не провал
+      // камеры с 0.10.0), у системы без них — SKIP, а не провал. action:<вид>/<команда>/<параметр>[=<значение>] — и параметр
+      // команды объявлен (params.properties), со значением — и оно в его enum: у record камеры набора one-domain duration — только
+      // min, правило «до конца события» система не исполняет
       if (n.startsWith("action:")) {
-        const [k, a] = n.slice(7).split("/");
+        const [k, a, f] = n.slice(7).split("/");
+        const [name, value] = (f || "").split("=");
         const x = KINDS && KINDS.items.find((i) => i.kind === k);
-        return !x || !(x.actions || []).some((y) => y.id === a);
+        const has = (y) => { const s = ((y.params || {}).properties || {})[name]; return !!s && (value === undefined || !s.enum || s.enum.includes(value)); };
+        return !x || !(x.actions || []).some((y) => y.id === a && (!f || has(y)));
       }
       // cap:<вид>:<capability> — что система умеет с видом (UnitKind.capabilities): завести, удалить домен или том
       if (n.startsWith("cap:")) {

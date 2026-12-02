@@ -1423,16 +1423,79 @@
       });
     }
 
-    // Новое правило (POST /rules, шаг createRule операции): тело уже проверено
-    function ruleAdd(body) {
-      const at = iso(now());
-      const r = Object.assign({ id: uuid("rule") }, content(body), { createdAt: at, createdBy: myLogin(), changedAt: at, changedBy: myLogin(), mute: null,
+    // Новое правило (POST /rules, шаг createRule операции, автоправило записи): тело уже проверено. by — автор, по умолчанию
+    // тот, кто вошёл; автоправило пишет сервер (J_SYSTEM)
+    function ruleAdd(body, by) {
+      const at = iso(now()), who = by || myLogin();
+      const r = Object.assign({ id: uuid("rule") }, content(body), { createdAt: at, createdBy: who, changedAt: at, changedBy: who, mute: null,
         order: Math.max(0, ...db.rules.map((x) => x.order)) + 1, version: newVersion() });
       db.rules.push(r);
       pushVersion(r, { code: "created", params: {} });
       send("entity.created", { kind: "rule", entityId: r.id, version: r.version });
       return r;
     }
+
+    /* ── Автоправило записи по движению (с 0.49.0, как автоправила Axxon One) ── */
+    // Камера стала писать по движению (recordMode или строка extraArchives — motion) — сервер сам создаёт правило «движение —
+    // запись» этой камеры, если её ещё не пишет по движению ни одно правило (своё, папки, сервера). Камера перестала писать по
+    // движению — сервер удаляет правило, которое создал сам для неё. Своё правило сервер метит автором: createdBy — J_SYSTEM
+    // («система»); поле ставит только сервер, правило пользователя сервер не трогает. Итог — в rules шага: created, removed
+    const recByMotion = (u) => !!u && !!kinds.profileOf(u.kind, "vms.camera/1") && ((u.properties || {}).recordMode === "motion" || ((u.properties || {}).extraArchives || []).some((x) => x && x.recordMode === "motion"));
+    // Автоправило камеры: автор — сервер, одно событие motion ровно на эту камеру
+    const autoRuleOf = (r, uid) => r.createdBy === J_SYSTEM && r.triggers.length === 1 && r.triggers[0].event === "motion" && !!r.triggers[0].target &&
+      r.triggers[0].target.include.length === 1 && !r.triggers[0].target.include[0].area && r.triggers[0].target.include[0].uid === uid;
+    // Правило пишет камеру по движению: включено, запуск по событию, motion этой камеры (и через папку, сервер, домен), шаг record
+    // на камере события или на цели, где камера есть
+    const recordsByMotion = (r, uid) => r.enabled && !r.logOnly && r.start === "event" && r.triggers.some((t) => engine.hears(t, "motion", uid) &&
+      r.steps.some((a) => a.type === "unitAction" && a.action === "record" && !!a.target && (a.target.fromEvent || engine.hears(Object.assign({}, t, { target: a.target }), "motion", uid))));
+    // Тело — как у правила, которое консоль создавала до 0.49.0: событие motion камеры → «Записывать» камеру события до конца
+    // события и 10 с после
+    function autoRuleBody(u) {
+      const ex = executorOf(u);
+      return { name: `${u.name} — запись по движению`, enabled: true, logOnly: false, logOnlySince: null, start: "event", runMode: "always", operatorMenu: false,
+        ratePerMinute: 6, windowSec: 0, runAt: null, repeat: "skip",
+        triggers: [{ source: "unit", kinds: ["camera"], event: "motion", target: { include: [{ uid: u.uid }], exclude: [], gone: [], fromEvent: false }, match: {} }],
+        conditions: [], steps: [{ type: "unitAction", action: "record", target: { include: [], exclude: [], gone: [], fromEvent: true }, params: { duration: "event", afterSec: 10 } }],
+        owner: myLogin(), purpose: "", serverId: ex ? ex.id : null, runAsRoleId: null, allowChain: true };
+    }
+    // Вернуть удалённое правило как было (откат шага): тот же id, новая версия
+    function ruleRestore(snap) {
+      if (byId("rules", snap.id)) return null;
+      const r = clone(snap);
+      bump(r);
+      db.rules.push(r);
+      pushVersion(r, { code: "created", params: {} });
+      send("entity.created", { kind: "rule", entityId: r.id, version: r.version });
+      return r;
+    }
+    // was — писала ли камера по движению до изменения. back — что сделал откатываемый шаг (autoRules исходного шага): удалённое
+    // правило откат возвращает тем же. Итог — [{id, name, change, rule?}]: rule — снимок удалённого, для отката
+    function autoRules(u, was, back) {
+      const now_ = recByMotion(u);
+      if (now_ === was || !caps().operations.includes("createRule")) return [];
+      if (!now_) {
+        return db.rules.filter((r) => autoRuleOf(r, u.uid)).map((r) => {
+          const snap = clone(r);
+          removeRule(r);
+          return { id: r.id, name: r.name, change: "removed", rule: snap };
+        });
+      }
+      // Откат шага, который снял автоправило, возвращает его тем же, даже если камеру пишет и другое правило
+      const gone = (back || []).find((x) => x.change === "removed" && x.rule && autoRuleOf(x.rule, u.uid));
+      if (gone) {
+        const r = ruleRestore(gone.rule);
+        if (r) return [{ id: r.id, name: r.name, change: "created" }];
+      }
+      if (db.rules.some((r) => recordsByMotion(r, u.uid))) return [];
+      const body = autoRuleBody(u);
+      // Правило вне каталога системы (нет motion, record или его duration event, как у набора one-domain) сервер не создаёт
+      if (ruleProblem(body)) return [];
+      const r = ruleAdd(body, J_SYSTEM);
+      return [{ id: r.id, name: r.name, change: "created" }];
+    }
+    const autoView = (list) => list.map((x) => ({ id: x.id, name: x.name, change: x.change }));
+    // Автоправила объектов, которые запрос создал (POST /units, шаг createUnit): камера, созданная с записью по движению
+    const autoRulesMade = (made) => made.flatMap((u) => autoRules(u, false));
     // Правило — с историей версий и своими расписаниями, если они больше нигде не используются;
     // журнал его запусков остаётся
     function removeRule(r) {
@@ -4298,6 +4361,9 @@
         if (made.version !== r.expect || lockedProblem(sub, heldBy(item, op))) return fail("NOT_SUPPORTED");
         // На созданное уже ссылаются (камера пишет в созданное хранилище): снять его — снять и чужую настройку
         if (sub.some((id) => store.byRef(id).some((x) => !sub.includes(x.uid)))) return fail("NOT_SUPPORTED");
+        // С 0.49.0: автоправила созданных камер откат создания удаляет, а не оставляет без цели
+        const autoGone = db.rules.filter((x) => sub.some((id) => autoRuleOf(x, id))).map((x) => { removeRule(x); return { id: x.id, name: x.name, change: "removed" }; });
+        if (autoGone.length) item.rules = (item.rules || []).concat(autoGone);
         const rem = hookOf(made.kind, "remove");
         if (rem) hookRemove(rem, made, {});
         else unitRemoveTree(made);
@@ -4335,10 +4401,14 @@
         if (errs.length) return failErr(errs[0]);
         const held = hooksProblem(u.kind, "beforeApply", [u, patch, true]);
         if (held) return failErr(hookErr(held, "", undefined, u.kind));
+        const wasMotion = recByMotion(u);
         item.before = { unitPatch: applyUnitPatch(u, patch) };
         item.after = unitFieldsOf(u, patch);
         item.secret = touchesSecret(u, patch);
         unitChanged(u, true);
+        // С 0.49.0: запись по движению включилась или выключилась — автоправило камеры (откат шага передаёт autoBack)
+        const auto = autoRules(u, wasMotion, r.autoBack);
+        if (auto.length) Object.assign(item, { autoRules: auto, rules: (item.rules || []).concat(autoView(auto)) });
       } else if (r.move !== undefined) {
         const errs = unitMoveErrs(u, r.move, r.params);
         if (errs.length) return failErr(errs[0]);
@@ -4413,8 +4483,10 @@
       } else if (r.createUnit) {
         const errs = unitCreateErrs(r.createUnit, u, "");
         if (errs.length) return failErr(errs[0]);
-        const made = unitMake(r.createUnit, u)[0];
+        const all = unitMake(r.createUnit, u), made = all[0];
         Object.assign(item, { createdId: made.uid, createdVersion: made.version, before: { unitRemove: made.uid } });
+        const auto = autoRulesMade(all);
+        if (auto.length) Object.assign(item, { autoRules: auto, rules: (item.rules || []).concat(autoView(auto)) });
       } else if (r.createRule) {
         // С 0.48.0: правило — шаг операции, проверки — как у POST /rules. Объект шага правило не меняет: версия шага — его версия
         if (!caps().operations.includes("createRule")) return fail("NOT_SUPPORTED", { field: "/createRule" });
@@ -4433,7 +4505,7 @@
         // Свойства, которые откат не возвращает (хук fixed: адрес и объём тома)
         const fixed = hooksOf(unitKindOf(x)).flatMap((h) => h.fixed || []);
         if (Object.keys(r.patch.properties || {}).some((n) => fixed.includes(n))) return { uid, undoable: false };
-        return { uid, patch: x.before.unitPatch, expectUnit: x.after, forward: r.patch };
+        return Object.assign({ uid, patch: x.before.unitPatch, expectUnit: x.after, forward: r.patch }, x.autoRules ? { autoBack: x.autoRules } : {});
       }
       if (r.delete) return x.before.deleted ? { uid, undoable: false } : { uid, restore: x.before.restore };
       if (r.createUnit) return { uid, unitRemove: x.createdId, expect: x.createdVersion };
@@ -4451,7 +4523,8 @@
     // Шаг повтора по удачному шагу отката: то же, что делал исходный шаг. Снятое откатом созданное заново не создаётся
     function unitRedo(x) {
       const r = x.req, uid = r.uid;
-      if (r.patch) return { uid, patch: r.forward, expectUnit: x.after };
+      // Повтор вернёт и автоправило, которое откат снял (тем же id)
+      if (r.patch) return Object.assign({ uid, patch: r.forward, expectUnit: x.after }, x.autoRules ? { autoBack: x.autoRules } : {});
       if (r.restore) return { uid, delete: true };
       if (r.move !== undefined && r.forward) return x.before.here ? { uid, move: r.forward.move, params: clone(r.forward.params), expectHere: x.before.here } : { uid, undoable: false };
       if (r.move !== undefined) return { uid, move: r.expectParent, expectParent: r.move };
@@ -4950,7 +5023,9 @@
           const errs = unitCreateErrs(spec, null, "");
           if (errs.length) return failed.push(Object.assign({ index }, errOut(errs[0]), { errors: errs.map(errOut) }));
           const made = unitMake(spec, spec.parentId ? store.get(spec.parentId) : null);
-          done.push({ index, units: made.map((u) => unitView(u)) });
+          // С 0.49.0: камера с записью по движению — сервер создаёт её автоправило и называет его в строке
+          const auto = autoRulesMade(made);
+          done.push(Object.assign({ index, units: made.map((u) => unitView(u)) }, auto.length ? { rules: autoView(auto) } : {}));
           recordSingle([{ targetId: made[0].uid, version: made[0].version, createdId: made[0].uid, createdVersion: made[0].version, before: { unitRemove: made[0].uid }, req: { uid: made[0].uid, createUnit: clone(spec) } }]);
         });
         return { status: 200, body: { done, failed } };
@@ -4981,9 +5056,12 @@
         if (errs.length) return errsProblem(errs, "Правка не подходит под описание вида");
         const held = hooksProblem(u.kind, "beforeApply", [u, patch, false]);
         if (held) return hookProblem(held, undefined, u.kind);
+        const wasMotion = recByMotion(u);
         const before = applyUnitPatch(u, patch);
         unitChanged(u, true);
-        recordSingle([{ targetId: u.uid, version: u.version, before: { unitPatch: before }, after: unitFieldsOf(u, patch), secret: touchesSecret(u, patch), req: { uid: u.uid, patch: clone(body) } }]);
+        // С 0.49.0: автоправило записи по движению — как у шага patch операции; ответ — объект, правило приходит событием
+        const auto = autoRules(u, wasMotion);
+        recordSingle([Object.assign({ targetId: u.uid, version: u.version, before: { unitPatch: before }, after: unitFieldsOf(u, patch), secret: touchesSecret(u, patch), req: { uid: u.uid, patch: clone(body) } }, auto.length ? { autoRules: auto, rules: autoView(auto) } : {})]);
         return one(unitView(u));
       }],
       ["DELETE", "/units/{uid}", (p, q, body, headers) => {
