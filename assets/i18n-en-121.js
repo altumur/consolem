@@ -20,5 +20,6 @@ Object.assign(window.I18N_EN,{
 "Адрес, город или страна":"Address, city or country",
 "Ничего не найдено.":"Nothing found.",
 "Поиск недоступен. Найдите место на карте.":"Search is not available. Find the place on the map.",
-"Поиск: Nominatim / OpenStreetMap":"Search: Nominatim / OpenStreetMap"
+"Поиск: Nominatim / OpenStreetMap":"Search: Nominatim / OpenStreetMap",
+"Нажмите «Изменить», чтобы поменять.":"Click \"Edit\" to change."
 });
