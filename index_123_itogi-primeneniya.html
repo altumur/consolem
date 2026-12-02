@@ -1977,8 +1977,8 @@ fieldset.rl-tags{border:0;padding:0;min-width:0;margin-top:6px}.rl-tags>legend{d
 .plan-sum{padding:6px 8px;font-size:12px;border:1px solid var(--one-danger);border-radius:var(--one-radius-container);background:var(--one-danger-bg);color:var(--one-danger-text)}
 .plan-added{border:1px solid var(--one-success-icon);border-radius:var(--one-radius-container);padding:6px 8px;display:flex;flex-direction:column;gap:3px;font-size:12px}
 .plan-sec{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.plan-added-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.plan-added-row span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plan-added-row,.plan-added-rule{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.plan-added-row span,.plan-added-rule span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dev-result.planned{border-style:dashed}
 .plan-tag{color:var(--x-link);border:1px solid var(--one-selected-indicator);font-size:11px;padding:1px 6px}
 .dev-action-btns .plan-tag{white-space:nowrap}
@@ -43856,7 +43856,7 @@ function planFootHtml(){
 }
 function planPanelHtml(){
   const rows=addPlan.rows;
-  const added=addPlan.added.length?`<div class="plan-added"><div class="plan-sec"><b>${i18n("Добавлено")} (${addPlan.added.length})</b><button type="button" class="lk" ${onEv("click",["planDismissAdded"])}>${i18n("Скрыть")}</button></div>${addPlan.added.map(a=>`<div class="plan-added-row"><span data-tip="${escHtml(a.name)} · ${escHtml(a.ip)}">${escHtml(a.name)}${a.ip?` · ${escHtml(a.ip)}`:""}</span><button type="button" class="lk lk-act" ${onEv("click",["planGoAdded",`${a.id}`])}>${i18n("Перейти")}</button></div>`).join("")}${(addPlan.addedRules||[]).map(x=>`<div class="plan-added-row" data-plan-added-rule="${escHtml(x.id)}"><span data-tip="${escHtml(x.name)}">${bridgeT("Сервер создал правило: «{имя}»",{имя:escHtml(x.name)})}</span><button type="button" class="lk lk-act" ${onEv("click",["closeWizard"],["ruleGoRule",`${x.id}`])}>${i18n("Открыть")}</button></div>`).join("")}</div>`:"";
+  const added=addPlan.added.length?`<div class="plan-added"><div class="plan-sec"><b>${i18n("Добавлено")} (${addPlan.added.length})</b><button type="button" class="lk" ${onEv("click",["planDismissAdded"])}>${i18n("Скрыть")}</button></div>${addPlan.added.map(a=>`<div class="plan-added-row"><span data-tip="${escHtml(a.name)} · ${escHtml(a.ip)}">${escHtml(a.name)}${a.ip?` · ${escHtml(a.ip)}`:""}</span><button type="button" class="lk lk-act" ${onEv("click",["planGoAdded",`${a.id}`])}>${i18n("Перейти")}</button></div>`).join("")}${(addPlan.addedRules||[]).map(x=>`<div class="plan-added-rule" data-plan-added-rule="${escHtml(x.id)}"><span data-tip="${escHtml(x.name)}">${bridgeT("Сервер создал правило: «{имя}»",{имя:escHtml(x.name)})}</span><button type="button" class="lk lk-act" ${onEv("click",["closeWizard"],["ruleGoRule",`${x.id}`])}>${i18n("Открыть")}</button></div>`).join("")}</div>`:"";
   const failN=planFailRows().length;
   const sum=addPlan.last&&failN?`<div class="plan-sum">${i18n("Добавлено")} ${addPlan.last.done} · ${i18n("не добавлено")} ${failN}</div>`:"";
   let list="";
