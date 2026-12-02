@@ -43165,7 +43165,8 @@ function comboBlur(el){
 // дереву его не трогают, закрытие страницы — предупреждает.
 const addPlan={rows:[],links:[],key:null,keySig:null,applying:false,last:null,added:[]};
 let planSeq=0;
-window.addEventListener("beforeunload",e=>{if(!window.Tour?.demo&&(addPlan.rows.length||addPlan.links.length)){e.preventDefault();e.returnValue=""}});
+// Закрытие вкладки спрашивает и о неприменённых правках карточки, и об идущей операции (F53): браузер показывает своё окно
+window.addEventListener("beforeunload",e=>{if(!window.Tour?.demo&&(addPlan.rows.length||addPlan.links.length||(cardDraft&&cardDiff().length)||(bq&&!bq.finished))){e.preventDefault();e.returnValue=""}});
 // Набор строк изменился — прежний ключ запроса уже не про этот набор
 function planTouch(){addPlan.key=null;addPlan.keySig=null;addPlan.gbtMemo=null}
 // Счётчик на верхней панели: цифра сама по себе не говорит, что это несохранённый план
