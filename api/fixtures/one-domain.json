@@ -15650,7 +15650,8 @@
    "capabilities": [
     "create",
     "rename",
-    "delete"
+    "delete",
+    "restore"
    ],
    "access": {
     "class": "cam",
@@ -23225,7 +23226,25 @@
     "fps": 25,
     "codec": "H.264",
     "width": 1920,
-    "height": 1080
+    "height": 1080,
+    "codecProfile": "high",
+    "bitrateMode": "vbr",
+    "bitrateKbps": 4096,
+    "quality": 5,
+    "gopFrames": 50,
+    "deviceProfile": "Profile_1",
+    "deviceProfileOptions": [
+     "Profile_1",
+     "Profile_2",
+     "Profile_3"
+    ],
+    "streamingId": 1,
+    "streamingIdOptions": [
+     1,
+     2,
+     3,
+     4
+    ]
    },
    "status": {
     "link": "online"
@@ -23248,6 +23267,24 @@
     "resOptions": [
      "640x360",
      "1280x720"
+    ],
+    "codecProfile": "main",
+    "bitrateMode": "cbr",
+    "bitrateKbps": 512,
+    "gopFrames": 24,
+    "deviceProfile": "Profile_2",
+    "deviceProfileOptions": [
+     "Profile_1",
+     "Profile_2",
+     "Profile_3"
+    ],
+    "liveUse": true,
+    "streamingId": 2,
+    "streamingIdOptions": [
+     1,
+     2,
+     3,
+     4
     ]
    },
    "status": {
@@ -23332,7 +23369,8 @@
     "resOptions": [
      "640x360",
      "1280x720"
-    ]
+    ],
+    "rtspUrl": "rtsp://192.168.1.26:554/Streaming/Channels/102"
    },
    "status": {
     "link": "online"
@@ -26433,7 +26471,13 @@
     "fps": 25,
     "codec": "H.264",
     "width": 1920,
-    "height": 1080
+    "height": 1080,
+    "streamingId": 1,
+    "streamingIdOptions": [
+     1,
+     2,
+     3
+    ]
    },
    "status": {
     "link": "online"
@@ -26456,6 +26500,12 @@
     "resOptions": [
      "640x360",
      "1280x720"
+    ],
+    "streamingId": 2,
+    "streamingIdOptions": [
+     1,
+     2,
+     3
     ]
    },
    "status": {
@@ -26475,7 +26525,13 @@
     "fps": 25,
     "codec": "H.264",
     "width": 1920,
-    "height": 1080
+    "height": 1080,
+    "streamingId": 1,
+    "streamingIdOptions": [
+     1,
+     2,
+     3
+    ]
    },
    "status": {
     "link": "online"
@@ -26498,6 +26554,12 @@
     "resOptions": [
      "640x360",
      "1280x720"
+    ],
+    "streamingId": 2,
+    "streamingIdOptions": [
+     1,
+     2,
+     3
     ]
    },
    "status": {
@@ -26517,7 +26579,13 @@
     "fps": 25,
     "codec": "H.264",
     "width": 1920,
-    "height": 1080
+    "height": 1080,
+    "streamingId": 1,
+    "streamingIdOptions": [
+     1,
+     2,
+     3
+    ]
    },
    "status": {
     "link": "online"
@@ -26540,6 +26608,12 @@
     "resOptions": [
      "640x360",
      "1280x720"
+    ],
+    "streamingId": 2,
+    "streamingIdOptions": [
+     1,
+     2,
+     3
     ]
    },
    "status": {

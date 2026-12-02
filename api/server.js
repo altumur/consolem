@@ -532,6 +532,8 @@
       problem: (status, code, message, extra) => problem(status, code, message, extra),
       send: (type, fields) => send(type, fields),
       now: () => now(),
+      // Момент загрузки набора (POST /test/reset, запуск): от него — то, что не должно сдвигаться с каждым запросом
+      loadedAt: () => loadedAt,
       iso: (ms) => iso(ms),
       byId: (table, id) => byId(table, id),
       uuid: (kind) => uuid(kind),
@@ -626,12 +628,20 @@
     let secrets = new Map();
     const seq = {};
     let ops = new Map();
-    // Стопка повтора: отменённые операции, последняя отменённая — в конце
-    let redoStack = [];
+    // Стопки повтора — своя у каждого пользователя (с 0.51.0): логин → отменённые операции, последняя отменённая — в конце
+    let redoStacks = new Map();
     const answered = new Map();
+    // Прогрев стенда (POST /test/warmup): до этого момента по часам стенда чтения индекса отвечают 503 (reason: starting)
+    let warmUntil = 0;
+    const WARM_READS = new Set(["listUnits", "getUnit", "getTreeChildren", "getTreePaths"]);
+    // Момент загрузки набора: то, что сервер считает от «сейчас» сам (самый старый файл журнала сервера), считается от него —
+    // данные не меняются между двумя одинаковыми чтениями, хотя часы идут
+    let loadedAt = 0;
 
     function load(fixture) {
-      db = shiftTimes(clone(fixture), now() - Date.parse(fixture.capturedAt));
+      loadedAt = now();
+      warmUntil = 0;
+      db = shiftTimes(clone(fixture), loadedAt - Date.parse(fixture.capturedAt));
       // Расписания и особые дни — календарь (праздники, даты ярмарки): их даты не сдвигаются
       db.schedules = clone(fixture.schedules || []);
       db.dayGroups = clone(fixture.dayGroups || []);
@@ -644,7 +654,7 @@
       pwdUsed = new Map();
       files = new Map();
       ops = new Map();
-      redoStack = [];
+      redoStacks = new Map();
       expWork = new Map();
       formatting = new Map();
       applying = new Map();
@@ -2585,28 +2595,42 @@
     const stepMs = (i) => 90 + ((i * 53) % 141);
     // Почему операцию нельзя откатить: null — можно
     const undoing = (x) => (x.revertOf || x.redoOf) && x.state !== "done";
-    // Стопка отката — законченные операции с удачными шагами, не откачанные и не сами откаты. Откатить можно только
-    // верхнюю: самую новую по концу, при равенстве — созданную позже. Пока идёт откат, верхней нет
-    function undoTop() {
-      const all = [...ops.values()];
+    // Автор операции (Operation.actor, с 0.51.0): пользователь запроса, вне запроса (правило, расписание) — «система».
+    // Стопки отката и повтора — свои у каждого пользователя; «система» стопки не имеет: её операции никто не откатывает
+    const opActor = () => reqActor || J_SYSTEM;
+    const redoOf = (login) => {
+      if (!redoStacks.has(login)) redoStacks.set(login, []);
+      return redoStacks.get(login);
+    };
+    // Стопка отката пользователя — его законченные операции с удачными шагами, не откачанные и не сами откаты. Откатить можно
+    // только верхнюю: самую новую по концу, при равенстве — созданную позже. Пока идёт его откат или повтор, верхней нет
+    function undoTop(login) {
+      const all = [...ops.values()].filter((x) => x.actor === login);
       if (all.some(undoing)) return null;
       return all.filter((x) => x.state === "done" && !x.revertOf && !x.reverted && !x.noUndo && x.items.some((i) => i.state === "ok"))
         .reduce((top, x) => (!top || Date.parse(x.finishedAt) >= Date.parse(top.finishedAt) ? x : top), null);
     }
+    // Почему текущий пользователь не может откатить операцию: null — можно. Чужая — notOwn (с 0.51.0)
     const revertReason = (op) =>
-      op.revertOf ? "isRevert" : op.state !== "done" ? "running" : op.reverted ? "reverted" : op.noUndo || !op.items.some((x) => x.state === "ok") ? "empty" : now() - Date.parse(op.finishedAt) > UNDO_MS ? "expired" : undoTop() !== op ? "notLast" : null;
-    // Почему отменённую операцию нельзя повторить: null — можно. Очищенное и просроченное — stale
+      op.actor !== myLogin() ? "notOwn" : op.revertOf ? "isRevert" : op.state !== "done" ? "running" : op.reverted ? "reverted" : op.noUndo || !op.items.some((x) => x.state === "ok") ? "empty" : now() - Date.parse(op.finishedAt) > UNDO_MS ? "expired" : undoTop(op.actor) !== op ? "notLast" : null;
+    // Почему текущий пользователь не может повторить отменённую операцию: null — можно. Чужая — notOwn, очищенное и просроченное — stale
     function redoReason(op) {
-      if (!redoStack.includes(op.id) || now() - Date.parse(op.finishedAt) > UNDO_MS) return "stale";
-      return redoStack[redoStack.length - 1] !== op.id || [...ops.values()].some(undoing) ? "notLast" : null;
+      if (op.actor !== myLogin()) return "notOwn";
+      const stack = redoOf(op.actor);
+      if (!stack.includes(op.id) || now() - Date.parse(op.finishedAt) > UNDO_MS) return "stale";
+      return stack[stack.length - 1] !== op.id || [...ops.values()].some((x) => x.actor === op.actor && undoing(x)) ? "notLast" : null;
     }
+    // Чужую операцию останавливают и повторяют с правом на её объекты (с 0.51.0). Встроенный сервер судит право настройки
+    // оборудования, как у пресетов: администратор или функция DEVICES_SETUP. Своя операция — без проверки
+    const foreignOpProblem = (op) =>
+      op.actor === myLogin() || holdsAdmin(db.access, me) || hasFeat(db.access, me, "DEVICES_SETUP") ? null : problem(403, "PERMISSION_DENIED", "Чужую операцию останавливает и повторяет тот, у кого есть права на её объекты");
     // Одиночная правка — законченная операция из одного шага. Так откат идёт цепочкой назад и через правки
     // по одной. Ответ правки не меняется, id — из GET /operations
     function recordSingle(steps) {
       if (!steps.length) return;
-      const at = iso(now());
-      redoStack = [];
-      const op = { id: uuid("operation"), state: "done", createdAt: at, finishedAt: at, revertOf: null, redoOf: null, retryOf: null, single: true, nextAt: 0,
+      const at = iso(now()), actor = opActor();
+      redoOf(actor).length = 0;
+      const op = { id: uuid("operation"), actor, state: "done", createdAt: at, finishedAt: at, revertOf: null, redoOf: null, retryOf: null, single: true, nextAt: 0,
         items: steps.map((x, index) => Object.assign({ index, state: "ok", code: null, req: {} }, x)) };
       ops.set(op.id, op);
       trimOps();
@@ -2618,6 +2642,7 @@
     }
     const opView = (op) => ({
       id: op.id,
+      actor: op.actor,
       state: op.state,
       createdAt: op.createdAt,
       finishedAt: op.finishedAt,
@@ -2656,10 +2681,12 @@
 
     function startOperation(requests, extra) {
       // Новая правка очищает повтор; откат и повтор сами стопку не трогают
-      if (!extra || !(extra.revertOf || extra.redoOf)) redoStack = [];
+      const actor = opActor();
+      if (!extra || !(extra.revertOf || extra.redoOf)) redoOf(actor).length = 0;
       const op = Object.assign(
         {
           id: uuid("operation"),
+          actor,
           state: "running",
           createdAt: iso(now()),
           finishedAt: null,
@@ -2687,7 +2714,7 @@
       op.state = "done";
       op.finishedAt = iso(now());
       // Отмена, которая что-то вернула, открывает повтор
-      if (op.revertOf && op.items.some((x) => x.state === "ok")) redoStack.push(op.revertOf);
+      if (op.revertOf && op.items.some((x) => x.state === "ok")) redoOf(op.actor).push(op.revertOf);
       trimOps();
       const v = opView(op);
       send("operation.finished", { kind: "operation", entityId: op.id, payload: { state: v.state, ok: v.ok, failed: v.failed, cancelled: v.cancelled } });
@@ -4522,7 +4549,8 @@
         if (Object.keys(r.patch.properties || {}).some((n) => fixed.includes(n))) return { uid, undoable: false };
         return Object.assign({ uid, patch: x.before.unitPatch, expectUnit: x.after, forward: r.patch }, r.autoRules ? { autoRules: true } : {}, x.autoRules ? { autoBack: x.autoRules } : {});
       }
-      if (r.delete) return x.before.deleted ? { uid, undoable: false } : { uid, restore: x.before.restore };
+      // Удаление откатывается только у вида с restore (UnitKind.capabilities, с 0.51.0): объект возвращается целиком, с прежним uid
+      if (r.delete) return x.before.deleted || !((kinds.get(unitKindOf(x)) || {}).capabilities || []).includes("restore") ? { uid, undoable: false } : { uid, restore: x.before.restore };
       if (r.createUnit) return { uid, unitRemove: x.createdId, expect: x.createdVersion };
       if (r.createRule) return { uid, ruleRemove: x.before.ruleRemove, expect: x.before.ruleVersion };
       if (r.move !== undefined && x.before.hookMove) {
@@ -6176,6 +6204,8 @@
           const op = opById(p.id);
           if (!op) return notFound("Операция");
           if (op.state === "done") return problem(409, "BUSY", "Операция уже завершена");
+          const deniedCancel = foreignOpProblem(op);
+          if (deniedCancel) return deniedCancel;
           op.items.forEach((x) => {
             if (x.state === "wait") Object.assign(x, { state: "cancel", code: null });
           });
@@ -6191,6 +6221,8 @@
           if (!op) return notFound("Операция");
           const failed = op.items.filter((x) => x.state === "fail");
           if (op.state !== "done" || !failed.length) return problem(409, "BUSY", "Повторять нечего: операция не завершена или неудачных шагов нет");
+          const deniedRetry = foreignOpProblem(op);
+          if (deniedRetry) return deniedRetry;
           // Повтор и откат — новые операции: занятый другой операцией объект они тоже не трогают
           const lockedRetry = lockedProblem(failed.map((x) => x.targetId));
           if (lockedRetry) return lockedRetry;
@@ -6231,7 +6263,7 @@
           const done = undo.items.filter((x) => x.state === "ok").reverse();
           const locked = lockedProblem(done.map((x) => x.targetId).filter((id) => store.has(id)), held);
           if (locked) return locked;
-          redoStack.pop();
+          redoOf(op.actor).pop();
           const requests = done.map((x) => stripUndefined(unitRedo(x)));
           return { status: 202, body: opView(startOperation(requests, { redoOf: op.id })) };
         },
@@ -6281,6 +6313,18 @@
       ["POST", "/test/stream-elsewhere", () => {
         clients.forEach((c) => (c.elsewhere = true));
         return { status: 204, body: null };
+      }],
+      // С 0.51.0: сменить пользователя сессии без сброса данных — у каждого пользователя своя стопка отмены
+      ["POST", "/test/act-as", (p, q, body) => {
+        const u = db.access.users.find((x) => x.login === body.login);
+        if (!u) return problem(404, "NOT_FOUND", `Пользователя ${body.login} нет`);
+        me = u.id;
+        return { status: 200, body: { login: u.login } };
+      }],
+      // С 0.51.0: прогрев — seconds секунд по часам стенда чтения индекса отвечают 503 с Retry-After и reason: starting
+      ["POST", "/test/warmup", (p, q, body) => {
+        warmUntil = now() + body.seconds * 1000;
+        return { status: 200, body: { until: iso(warmUntil) } };
       }],
       [
         "POST",
@@ -6945,7 +6989,16 @@
       if (!route.test) tick();
       const key = method === "POST" && body && body.idempotencyKey ? `${method} ${path} ${body.idempotencyKey}` : null;
       answered.forEach((a, k) => now() - a.at >= IDEMPOTENCY_MS && answered.delete(k));
-      if (key && answered.has(key)) return clone(answered.get(key).res);
+      // С 0.51.0: тот же ключ с другим телом — 422 на ключ, ничего не выполняется. Тело — целиком, порядок ключей не важен
+      if (key && answered.has(key)) {
+        const was = answered.get(key);
+        return sameJson(was.body, body) ? clone(was.res) : problem(422, "VALIDATION_FAILED", "Этот idempotencyKey уже пришёл с другим телом запроса", { field: "/idempotencyKey" });
+      }
+      // Прогрев стенда (POST /test/warmup, с 0.51.0): чтения индекса отвечают 503 с Retry-After, как бэкенд, который запускается
+      if (!route.test && method === "GET" && warmUntil > now() && WARM_READS.has(operationId)) {
+        const sec = Math.max(1, Math.ceil((warmUntil - now()) / 1000));
+        return Object.assign(problem(503, "UPSTREAM_UNAVAILABLE", "Бэкенд запускается: индекс ещё не готов", { params: { reason: "starting", retryAfter: sec } }), { headers: { "Retry-After": String(sec) } });
+      }
       const audited = !route.test && method !== "GET" && !!operationId && !AUDIT_SKIP.has(operationId);
       if (!route.test) {
         reqActor = (db.access.users.find((u) => u.id === me) || {}).login || null;
@@ -6965,7 +7018,7 @@
         reqIp = null;
       }
       const out = { status: res.status, body: res.body === undefined ? null : res.body, headers: res.headers || {} };
-      if (key && res.status < 300) answered.set(key, { at: now(), res: clone(out) });
+      if (key && res.status < 300) answered.set(key, { at: now(), res: clone(out), body: clone(body) });
       return out;
     }
 

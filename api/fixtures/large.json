@@ -15650,7 +15650,8 @@
    "capabilities": [
     "create",
     "rename",
-    "delete"
+    "delete",
+    "restore"
    ],
    "access": {
     "class": "cam",

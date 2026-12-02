@@ -20531,7 +20531,8 @@
     "create",
     "rename",
     "enable",
-    "delete"
+    "delete",
+    "restore"
    ],
    "events": [
     {
@@ -23759,7 +23760,8 @@
    "capabilities": [
     "create",
     "rename",
-    "delete"
+    "delete",
+    "restore"
    ],
    "access": {
     "class": "cam",
@@ -24052,6 +24054,7 @@
     "create",
     "rename",
     "delete",
+    "restore",
     "folders"
    ],
    "access": {
@@ -24327,7 +24330,8 @@
    "capabilities": [
     "create",
     "rename",
-    "delete"
+    "delete",
+    "restore"
    ],
    "access": {
     "class": "security_controller",
@@ -24445,6 +24449,7 @@
    "capabilities": [
     "rename",
     "delete",
+    "restore",
     "folders"
    ],
    "access": {
@@ -24582,6 +24587,7 @@
     "create",
     "rename",
     "delete",
+    "restore",
     "move",
     "folders",
     "bulkSet"
@@ -25409,7 +25415,8 @@
    "capabilities": [
     "create",
     "rename",
-    "delete"
+    "delete",
+    "restore"
    ],
    "schemaPerUnit": true,
    "schema": {
@@ -25512,6 +25519,7 @@
    "capabilities": [
     "create",
     "delete",
+    "restore",
     "bulkSet"
    ],
    "schema": {
@@ -25649,7 +25657,8 @@
     "create",
     "rename",
     "enable",
-    "delete"
+    "delete",
+    "restore"
    ],
    "access": {
     "class": "acfa",
@@ -25725,7 +25734,8 @@
     "create",
     "rename",
     "enable",
-    "delete"
+    "delete",
+    "restore"
    ],
    "access": {
     "class": "acfa",
@@ -25801,7 +25811,8 @@
     "create",
     "rename",
     "enable",
-    "delete"
+    "delete",
+    "restore"
    ],
    "schemaPerUnit": true,
    "schema": {
@@ -26908,7 +26919,8 @@
     "create",
     "rename",
     "enable",
-    "delete"
+    "delete",
+    "restore"
    ],
    "schema": {
     "type": "object",
@@ -27038,7 +27050,8 @@
     "create",
     "rename",
     "enable",
-    "delete"
+    "delete",
+    "restore"
    ],
    "schema": {
     "type": "object",

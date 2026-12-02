@@ -29,8 +29,9 @@ OBSERVED = {
 }
 # Поля записи, которые в склад не идут: потоки — отдельные объекты, папки — Unit.folders, hasPassword — Unit.secrets
 DROPPED = {"online", "streams", "folderIds", "hasPassword", "hasSecret", "deviceIds", "writableFields"}
-# Поля потока камеры, которые идут в свойства объекта stream (код потока — streamId)
-STREAM_FIELDS = ("res", "fps", "codec", "width", "height", "resOptions")
+# Поля потока камеры, которые не идут в свойства объекта stream: код потока — streamId, имя — Unit.name, связь — status.link.
+# Остальное (res, fps, codec, свой адрес rtspUrl…) — свойства объекта: обратное stream_record, ничего не теряется
+STREAM_OWN = ("id", "name", "online")
 # Флаги секретов записи → Unit.secrets
 SECRET_FLAGS = {"devices": (("password", "hasPassword"),), "volumes": (("password", "hasPassword"), ("secret", "hasSecret"))}
 
@@ -112,7 +113,7 @@ def units_from_tables(base):
             units[-1]["writable"] = copy.deepcopy(r["writableFields"])
         for n, s in enumerate(r.get("streams", []), 1):
             sp = {"streamId": s["id"]}
-            sp.update({k: copy.deepcopy(s[k]) for k in STREAM_FIELDS if k in s})
+            sp.update({k: copy.deepcopy(v) for k, v in s.items() if k not in STREAM_OWN})
             streams.append(unit(stream_uid(r["id"], n), "stream", r["id"], r["domainId"], s["name"], r["version"], sp, {"link": link(s)}))
     return units + streams
 

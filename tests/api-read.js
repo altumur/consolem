@@ -55,6 +55,27 @@
     }
   }, { needs: ["kind:camera"] });
 
+  // С 0.51.0 (запрос ngp 174500Z, startup-503-retry): бэкенд, который запускается, отвечает на чтения индекса 503 с Retry-After;
+  // params.reason: starting и params.retryAfter (секунды) — необязательные, встроенный сервер их даёт. Прогрев стенда — POST /test/warmup
+  test("Прогрев: чтения индекса — 503 UPSTREAM_UNAVAILABLE, Retry-After, params.reason starting и retryAfter; после прогрева — обычный ответ", async () => {
+    const env = await makeEnv();
+    const u = (await env.ok("GET", "/units?limit=1")).items[0];
+    const warm = await env.ok("POST", "/test/warmup", { seconds: 3 });
+    assert.ok(Date.parse(warm.until) > env.now, "прогрев идёт до момента в будущем");
+    for (const path of ["/units?limit=1", `/units/${u.uid}`, `/units?q=${encodeURIComponent(u.name)}&limit=1`]) {
+      const res = await env.call("GET", path);
+      assert.status(res, 503, "UPSTREAM_UNAVAILABLE", path);
+      const p = res.body.params || {};
+      assert.eq(p.reason, "starting", `${path}: причина`);
+      assert.ok(Number.isInteger(p.retryAfter) && p.retryAfter >= 1 && p.retryAfter <= 3, `${path}: retryAfter — секунды до конца прогрева: ${p.retryAfter}`);
+      assert.eq(res.headers["retry-after"], String(p.retryAfter), `${path}: заголовок Retry-After`);
+    }
+    assert.status(await env.call("GET", "/me"), 200, null, "прочее читается и во время прогрева");
+    await env.wait(3);
+    assert.eq((await env.ok("GET", `/units/${u.uid}`)).uid, u.uid, "после прогрева — обычный ответ");
+    await env.ok("POST", "/test/warmup", { seconds: 0 });
+  }, { needs: ["listUnits", "getUnit", "getMe", "testWarmup"] });
+
   test("Нет записи — 404 NOT_FOUND; нет операции — 404 NO_ROUTE", async () => {
     const env = await makeEnv();
     for (const [table, path] of TABLES) {
