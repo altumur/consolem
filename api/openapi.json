@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Конфигуратор — API",
-    "version": "0.47.0",
+    "version": "0.48.0",
     "description": "Контракт конфигуратора: всё, что интерфейс читает и меняет. Источник истины: встроенный сервер прототипа (api/server.js) и бэкенд отвечают по нему. Договорённости — api/README.md: версии записей (ETag / If-Match, 428, 412), ошибки application/problem+json с машинным code, групповые операции с частичным успехом и idempotencyKey, поток событий SSE. Система может поддерживать не весь контракт: что она умеет — GET /reference → capabilities; остальные операции отвечают 404 NO_ROUTE, неподдержанные виды устройств и настройки — 422 NOT_SUPPORTED. Операции с тегом test-support есть только на тестовом стенде. Форма работает с одним адресом входа, другой — только если этот недоступен. Список операций, откат и память idempotencyKey у каждого адреса свои: после 5xx и смены адреса запись сперва перечитывается. Версия одной записи на разных адресах может отличаться: 412 и перечитывание. У изменений чужого кластера at — время, когда их увидели.",
     "license": {
       "name": "Внутренний документ",
@@ -264,7 +264,7 @@
           "operations"
         ],
         "summary": "Запустить групповую операцию",
-        "description": "Шаги выполняются по одному; ход приходит в поток (operation.progress, operation.finished). Шаги patch, folders и createUnit проверяются до запуска, как групповая правка и состав папки: шаг, который не пройдёт (описание вида, папка чужого домена, запись не входит в папки, смысл профиля), отклоняет всю операцию — ничего не применено; отказ — Problem шага: field — JSON Pointer в теле запроса (/items/{i}/patch/properties/…, /items/{i}/folders/0, /items/{i}/createUnit/…), params.targetId — объект шага. Нет объекта шага — тоже до запуска, как состав папки базы: 422 VALIDATION_FAILED на всю операцию, field /items/{i}/uid, params.keyword x-ref, params.targetId — этот uid. Перенос, удаление и команда судятся при выполнении, по строке. Объект, над которым идёт другая операция, — 409 BUSY. Пока операция не завершена (выполнена или отменена), её объекты не меняют и другие запросы: правка, удаление, состав папок — 409 BUSY, в пакетных — failed с кодом BUSY. Версии — в expectedVersions: нет версии цели шага patch, delete, folders или move — 428, ничего не создано. С wait: true операция, все шаги которой мгновенные (patch, folders, move), выполняется в самом запросе: ответ 200 — уже законченная операция (state done, итог по строкам в items), опрашивать её не нужно. Без wait или с другими шагами — 202, операция идёт по шагам",
+        "description": "Шаги выполняются по одному; ход приходит в поток (operation.progress, operation.finished). Шаги patch, folders и createUnit проверяются до запуска, как групповая правка и состав папки: шаг, который не пройдёт (описание вида, папка чужого домена, запись не входит в папки, смысл профиля), отклоняет всю операцию — ничего не применено; отказ — Problem шага: field — JSON Pointer в теле запроса (/items/{i}/patch/properties/…, /items/{i}/folders/0, /items/{i}/createUnit/…), params.targetId — объект шага. Нет объекта шага — тоже до запуска, как состав папки базы: 422 VALIDATION_FAILED на всю операцию, field /items/{i}/uid, params.keyword x-ref, params.targetId — этот uid. Перенос, удаление, команда и создание правила (createRule, с 0.48.0) судятся при выполнении, по строке. Правила, которые шаг создал или которые перестали работать после удаления в шаге, — в OperationItem.rules. Объект, над которым идёт другая операция, — 409 BUSY. Пока операция не завершена (выполнена или отменена), её объекты не меняют и другие запросы: правка, удаление, состав папок — 409 BUSY, в пакетных — failed с кодом BUSY. Версии — в expectedVersions: нет версии цели шага patch, delete, folders или move — 428, ничего не создано. С wait: true операция, все шаги которой мгновенные (patch, folders, move), выполняется в самом запросе: ответ 200 — уже законченная операция (state done, итог по строкам в items), опрашивать её не нужно. Без wait или с другими шагами — 202, операция идёт по шагам",
         "requestBody": {
           "required": true,
           "content": {
@@ -11509,7 +11509,7 @@
         "required": [
           "uid"
         ],
-        "description": "Шаг операции над одним объектом по uid: patch — изменить (JSON Merge Patch), action — команда, delete — удалить, folders — задать папки, createUnit — создать дочерний (UnitCreate), move — перенести (как POST /units/{uid}/move). Ровно одно",
+        "description": "Шаг операции над одним объектом по uid: patch — изменить (JSON Merge Patch), action — команда, delete — удалить, folders — задать папки, createUnit — создать дочерний (UnitCreate), move — перенести (как POST /units/{uid}/move), createRule — создать правило (с 0.48.0). Ровно одно",
         "properties": {
           "uid": {
             "type": "string"
@@ -11548,6 +11548,10 @@
               "null"
             ],
             "description": "Перенести к родителю: uid, null — в корень (как POST /units/{uid}/move). Параметры переноса — в params"
+          },
+          "createRule": {
+            "$ref": "#/components/schemas/RuleCreate",
+            "description": "С 0.48.0. Создать правило автоматизации шагом операции: тело — как у POST /rules, uid шага — объект, для которого правило (камера правила записи по движению). Проверки — как у POST /rules, при выполнении шага: нет права — отказ шага PERMISSION_DENIED, правило вне каталога — NOT_SUPPORTED, ошибка в поле — VALIDATION_FAILED, params.field — /createRule/<поле>. Без createRule в capabilities.operations — отказ шага NOT_SUPPORTED. Созданное правило шаг называет в OperationItem.rules (change: created). Откат операции удаляет это правило, если его не меняли после; повтор отменённой операции правило заново не создаёт. Версия объекта шага не нужна"
           }
         }
       },
@@ -11656,6 +11660,38 @@
             },
             "additionalProperties": true,
             "description": "Подробности отказа шага — как params в Problem, плюс указатель: у шагов по uid (patch, createUnit, folders, move, action) поле field — JSON Pointer в теле шага (/properties/ip, /folders/0, /params/preset), keyword — слово схемы (VALIDATION_FAILED). Отдельного поля field у OperationItem нет: указатель — здесь"
+          },
+          "rules": {
+            "type": "array",
+            "description": "С 0.48.0, необязательно. Правила автоматизации, которые затронул шаг: created — шаг createRule создал правило; broken — шаг удалил объект, на который правило ссылалось, и правило перестало работать (удалённый объект ушёл в target.gone правила, как при удалении вне операции). Сервер правила при удалении объекта не удаляет. Нет поля — шаг правил не затронул",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name",
+                "change"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "id правила"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Имя правила в момент шага"
+                },
+                "change": {
+                  "type": "string",
+                  "enum": [
+                    "created",
+                    "broken"
+                  ],
+                  "description": "created — шаг создал правило; broken — правило перестало работать: шаг удалил его цель"
+                }
+              }
+            }
           }
         }
       },

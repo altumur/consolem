@@ -58,5 +58,57 @@
     assert.eq(kids.length, 0, "созданные детекторы удалены");
   }, { needs: ["createOperation", "revertOperation", "kind:camera"] });
 
+  // Правило шага createRule и правило, которое ломает удаление: запись камеры вручную, тело — как у POST /rules
+  const camTarget = (uid) => ({ include: [{ uid }], exclude: [], gone: [], fromEvent: false });
+  const ruleOn = (uid, name) => ({
+    name, enabled: true, logOnly: false, logOnlySince: null, start: "manual", runMode: "manual", operatorMenu: false, ratePerMinute: 6, windowSec: 0,
+    runAt: null, repeat: "skip", triggers: [], conditions: [], steps: [{ type: "unitAction", action: "record", target: camTarget(uid), params: { duration: "min", minutes: 5 } }],
+    owner: "admin", purpose: "", serverId: null, runAsRoleId: null, allowChain: true,
+  });
+  const liveCams = () => FX.devices.filter((d) => d.type === "camera" && !d.parentId && FX.servers.find((s) => s.id === d.serverId)?.online);
+
+  test("Шаг createRule (с 0.48.0): правило создаёт сама операция, шаг называет его в rules; «Отменить» удаляет правило", async () => {
+    const env = await makeEnv();
+    const c = liveCams()[0];
+    const op = await env.runOperation({ idempotencyKey: key(), items: [
+      { uid: c.id, patch: { properties: { login: "op" } } },
+      { uid: c.id, createRule: ruleOn(c.id, "Камера: движение — запись") },
+    ], expectedVersions: { [c.id]: c.version } });
+    assert.eq([op.ok, op.failed], [2, 0], "выполнено");
+    assert.ok(!("rules" in op.items[0]), "шаг без правил — без поля rules");
+    const made = op.items[1].rules || [];
+    assert.eq(made.map((x) => [x.name, x.change]), [["Камера: движение — запись", "created"]], "шаг называет созданное правило");
+    assert.eq((await env.ok("GET", `/rules/${made[0].id}`)).name, "Камера: движение — запись", "правило есть");
+    const back = await env.finished((await env.ok("POST", `/operations/${op.id}/revert`)).id);
+    assert.eq(back.items.map((x) => x.state), ["ok", "ok"], "откат: правило снято, правка возвращена");
+    assert.status(await env.call("GET", `/rules/${made[0].id}`), 404, "NOT_FOUND", "правила после отката нет");
+  }, { needs: ["createOperation", "revertOperation", "createRule", "getRule", "kind:camera"] });
+
+  test("Шаг createRule (с 0.48.0): ошибка в правиле — отказ этого шага с полем, остальные шаги выполнены", async () => {
+    const env = await makeEnv();
+    const c = liveCams()[0];
+    const op = await env.runOperation({ idempotencyKey: key(), items: [
+      { uid: c.id, patch: { properties: { login: "op" } } },
+      { uid: c.id, createRule: Object.assign(ruleOn(c.id, "Неверный шаг"), { steps: [{ type: "unitAction", action: "record", target: camTarget(c.id), params: { duration: "min", minutes: "пять" } }] }) },
+    ], expectedVersions: { [c.id]: c.version } });
+    assert.eq(op.items.map((x) => x.state), ["ok", "fail"], "правка выполнена, правило — нет");
+    assert.ok(op.items[1].code && (op.items[1].params?.field || "").startsWith("/createRule/"), "отказ шага с указателем в теле правила: " + JSON.stringify(op.items[1]));
+    assert.ok(!("rules" in op.items[1]), "правило не создано — rules нет");
+    assert.eq((await env.list("/rules")).filter((r) => r.name === "Неверный шаг").length, 0, "правила нет");
+  }, { needs: ["createOperation", "createRule", "listRules", "kind:camera"] });
+
+  test("Шаг delete (с 0.48.0): правила, которые перестали работать после удаления, — в rules шага (change broken)", async () => {
+    const env = await makeEnv();
+    const a = liveCams().find((d) => !FX.devices.some((x) => x.parentId === d.id));
+    const rule = await env.ok("POST", "/rules", ruleOn(a.id, "Запись камеры A"));
+    const op = await env.runOperation({ idempotencyKey: key(), items: [{ uid: a.id, delete: true }], expectedVersions: { [a.id]: a.version } });
+    assert.eq(op.items.map((x) => x.state), ["ok"], "удалена");
+    // Камеру могут называть и правила набора: они тоже в списке, у всех — broken
+    const hit = op.items[0].rules || [];
+    assert.eq(hit.filter((x) => x.id === rule.id).map((x) => [x.name, x.change]), [["Запись камеры A", "broken"]], "шаг называет правило без цели");
+    assert.ok(hit.every((x) => x.change === "broken"), "у удаления — только broken");
+    assert.eq((await env.ok("GET", `/rules/${rule.id}`)).steps[0].target.gone, [a.name], "правило осталось, цель — в gone");
+  }, { needs: ["createOperation", "createRule", "getRule", "kind:camera"] });
+
   ApiTest.loaded("api-bulk.js");
 })();

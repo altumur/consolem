@@ -617,6 +617,8 @@
     const hookOf = (kind, name) => hooksOf(kind).find((h) => h[name]) || null;
     let heldNow = null;
     let deletingNow = null;
+    // Шаг операции: правила, которые удаление в шаге оставило без цели (rulesGone), — id → имя; вне шага null
+    let rulesHit = null;
     // Пароли — отдельно от записей: в ответах их нет, только hasPassword
     let secrets = new Map();
     const seq = {};
@@ -1421,6 +1423,16 @@
       });
     }
 
+    // Новое правило (POST /rules, шаг createRule операции): тело уже проверено
+    function ruleAdd(body) {
+      const at = iso(now());
+      const r = Object.assign({ id: uuid("rule") }, content(body), { createdAt: at, createdBy: myLogin(), changedAt: at, changedBy: myLogin(), mute: null,
+        order: Math.max(0, ...db.rules.map((x) => x.order)) + 1, version: newVersion() });
+      db.rules.push(r);
+      pushVersion(r, { code: "created", params: {} });
+      send("entity.created", { kind: "rule", entityId: r.id, version: r.version });
+      return r;
+    }
     // Правило — с историей версий и своими расписаниями, если они больше нигде не используются;
     // журнал его запусков остаётся
     function removeRule(r) {
@@ -1539,9 +1551,11 @@
     }
     // Удалённый объект остаётся в цели битым элементом — по имени; исключение удалённого просто снимается.
     // В версиях истории — так же, иначе «Сравнить» покажет удаление как правку
-    // eventsOnly — только ссылки событий (match), без целей: так вызывает удаление объектов, у которых нет старого пути цели
+    // eventsOnly — только ссылки событий (match), без целей: так вызывает удаление объектов, у которых нет старого пути цели.
+    // Возвращает затронутые правила; внутри шага операции они же — в rulesHit (с 0.48.0 шаг называет их в OperationItem.rules)
     function rulesGone(names, eventsOnly) {
-      if (!names.size) return;
+      if (!names.size) return [];
+      const hit = [];
       const fix = (t) => {
         if (!t) return t;
         const hit = t.include.filter((x) => !x.area && names.has(x.uid));
@@ -1574,8 +1588,11 @@
         bump(r);
         runsStop(r.id);
         changed("rule", r);
+        hit.push(r);
+        if (rulesHit) rulesHit.set(r.id, r.name);
       });
       db.ruleVersions.forEach((v) => { eachEvent(v.rule); if (!eventsOnly) eachTarget(v.rule, fix); });
+      return hit;
     }
     // Версия истории: что стало после изменения. undo убирает версию, которую отменяет, если она последняя
     // was — кто и когда менял правило и с какого дня оно «в наблюдении» до этой правки. «Отменить»
@@ -2539,6 +2556,7 @@
         if (x.version !== undefined) out.version = x.version;
         if (x.createdId) out.createdId = x.createdId;
         if (x.params) out.params = x.params;
+        if (x.rules) out.rules = clone(x.rules);
         return out;
       }),
     });
@@ -4234,8 +4252,9 @@
       return result;
     }
 
-    // Шаг операции по uid: patch, action (+params), delete, folders, createUnit, move (+params). Служебные шаги отката и повтора:
-    // restore (вернуть удалённое), unitRemove (снять созданное), move (вернуть родителя); expectUnit, expectParent — значения,
+    // Шаг операции по uid: patch, action (+params), delete, folders, createUnit, move (+params), createRule (с 0.48.0). Служебные
+    // шаги отката и повтора: restore (вернуть удалённое), unitRemove (снять созданное), ruleRemove (снять созданное правило),
+    // move (вернуть родителя); expectUnit, expectParent — значения,
     // которые шаг сверяет перед тем, как выполниться (чужая правка после — VERSION_MISMATCH). Смысл профиля — хуки (удаление,
     // перенос, команды, сервер-исполнитель). Отказ — по строке, params.field — указатель. Внутри шага занятость «кроме этой
     // операции» видят и хуки (heldNow)
@@ -4246,13 +4265,18 @@
       const later = item.req.patch ? op.items.slice(op.items.indexOf(item)).filter((x) => x.req.uid === item.req.uid && x.req.patch && x.req.patch.properties) : [];
       planNow = later.length > 1 ? { properties: Object.assign({}, ...later.map((x) => x.req.patch.properties)) } : null;
       planSteps = later.length > 1 ? later.map((x) => x.req.patch.properties) : null;
+      // Правила, которые удаление в шаге оставило без цели, шаг называет сам: change broken
+      rulesHit = new Map();
       try {
-        return runUnitStep(op, item);
+        const res = runUnitStep(op, item);
+        if (rulesHit.size && item.state === "ok") item.rules = (item.rules || []).concat([...rulesHit].map(([id, name]) => ({ id, name, change: "broken" })));
+        return res;
       } finally {
         heldNow = null;
         coreMode = false;
         planNow = null;
         planSteps = null;
+        rulesHit = null;
       }
     }
     function runUnitStep(op, item) {
@@ -4280,12 +4304,23 @@
         item.before = {};
         return ok();
       }
+      // Откат шага createRule: правило снимается, если его не меняли после шага (иначе откат снял бы чужую правку)
+      if (r.ruleRemove) {
+        const rule = byId("rules", r.ruleRemove);
+        if (!rule) return fail("NOT_FOUND");
+        if (rule.version !== r.expect) return fail("NOT_SUPPORTED");
+        if (lockedProblem(touchedBy("rules", rule), heldBy(item, op))) return fail("BUSY");
+        removeRule(rule);
+        item.before = {};
+        return ok();
+      }
       const u = store.get(r.uid);
       // Том, чей шаг ждал шага хранилища (postponed), ушёл вместе с хранилищем: шаг выполнен, назад его не вернуть
       if (!u && item.postponed && r.delete) return Object.assign(ok(), { before: { deleted: true } });
       if (!u) return fail("NOT_FOUND");
       // Шаг createUnit меняет не цель, а создаёт под ней: судит вид создаваемого (хозяин строки может быть камерой)
-      const kindBad = r.createUnit || (r.folders && membersOnly(u, { folders: r.folders })) ? [] : kindErrs(u.kind);
+      // Шаг createRule тоже: правило не меняет объект шага
+      const kindBad = r.createUnit || r.createRule || (r.folders && membersOnly(u, { folders: r.folders })) ? [] : kindErrs(u.kind);
       if (kindBad.length) return failErr(kindBad[0]);
       if ((r.expectUnit && !sameUnitFields(u, r.expectUnit)) || (r.expectParent !== undefined && (u.parentId || null) !== r.expectParent) || (r.expectHere && !sameHere(u, r.expectHere))) return fail("VERSION_MISMATCH");
       // Изменение применяет сервер-исполнитель (хук executor): без связи — отказ. Папки — не запись на сервер устройства: их судит
@@ -4380,6 +4415,13 @@
         if (errs.length) return failErr(errs[0]);
         const made = unitMake(r.createUnit, u)[0];
         Object.assign(item, { createdId: made.uid, createdVersion: made.version, before: { unitRemove: made.uid } });
+      } else if (r.createRule) {
+        // С 0.48.0: правило — шаг операции, проверки — как у POST /rules. Объект шага правило не меняет: версия шага — его версия
+        if (!caps().operations.includes("createRule")) return fail("NOT_SUPPORTED", { field: "/createRule" });
+        const bad = ruleRightProblem(r.createRule) || ruleProblem(r.createRule);
+        if (bad) return fail(bad.body.code, Object.assign({}, bad.body.params || {}, bad.body.field ? { field: "/createRule/" + String(bad.body.field).split(".").join("/") } : {}));
+        const rule = ruleAdd(r.createRule);
+        Object.assign(item, { rules: [{ id: rule.id, name: rule.name, change: "created" }], before: { ruleRemove: rule.id, ruleVersion: rule.version } });
       } else return fail("NOT_SUPPORTED");
       return ok(u.version);
     }
@@ -4395,6 +4437,7 @@
       }
       if (r.delete) return x.before.deleted ? { uid, undoable: false } : { uid, restore: x.before.restore };
       if (r.createUnit) return { uid, unitRemove: x.createdId, expect: x.createdVersion };
+      if (r.createRule) return { uid, ruleRemove: x.before.ruleRemove, expect: x.before.ruleVersion };
       if (r.move !== undefined && x.before.hookMove) {
         // Перенос со смыслом: назад — в прежнее место (у сервера — домен и распределён ли), если там, куда перенесли, он и стоит
         const b = x.before;
@@ -4414,8 +4457,9 @@
       if (r.move !== undefined) return { uid, move: r.expectParent, expectParent: r.move };
       return { uid, undoable: false };
     }
-    // Шаг по uid в POST /operations: ровно одно действие; params — только у action, move и (с 0.44.0) delete. Цель — объект склада
-    const UNIT_STEP = ["patch", "action", "delete", "folders", "createUnit", "move"];
+    // Шаг по uid в POST /operations: ровно одно действие; params — только у action, move и (с 0.44.0) delete. Цель — объект склада.
+    // createRule — с 0.48.0
+    const UNIT_STEP = ["patch", "action", "delete", "folders", "createUnit", "move", "createRule"];
     function unitStepProblem(r, i) {
       const at = `/items/${i}`;
       if (UNIT_STEP.filter((k) => r[k] !== undefined).length !== 1) return problem(422, "VALIDATION_FAILED", `У шага ровно одно из ${UNIT_STEP.join(", ")}`, { field: at });
@@ -5461,13 +5505,7 @@
         (p, q, body) => {
           const bad = ruleRightProblem(body) || ruleProblem(body);
           if (bad) return bad;
-          const at = iso(now());
-          const r = Object.assign({ id: uuid("rule") }, content(body), { createdAt: at, createdBy: myLogin(), changedAt: at, changedBy: myLogin(), mute: null,
-            order: Math.max(0, ...db.rules.map((x) => x.order)) + 1, version: newVersion() });
-          db.rules.push(r);
-          pushVersion(r, { code: "created", params: {} });
-          send("entity.created", { kind: "rule", entityId: r.id, version: r.version });
-          return one(ruleView(r), 201);
+          return one(ruleView(ruleAdd(body)), 201);
         },
       ],
       [
@@ -6062,7 +6100,7 @@
           const lockedRetry = lockedProblem(failed.map((x) => x.targetId));
           if (lockedRetry) return lockedRetry;
           // Шаг повторяется теми же полями запроса; служебные шаги отката (restore, unitRemove…) — отказом
-          const again = (r) => ({ uid: r.uid, patch: r.patch, action: r.action, params: r.params, delete: r.delete, folders: r.folders, createUnit: r.createUnit });
+          const again = (r) => ({ uid: r.uid, patch: r.patch, action: r.action, params: r.params, delete: r.delete, folders: r.folders, createUnit: r.createUnit, createRule: r.createRule });
           return { status: 202, body: opView(startOperation(failed.map((x) => stripUndefined(again(x.req))), { retryOf: op.id, noUndo: op.noUndo })) };
         },
       ],
