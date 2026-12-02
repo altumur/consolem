@@ -94,7 +94,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
     window.CONSOLEM_TRACE = [];
     let err = null;
     await folderChange(f.id, [cam.id, st.uid], []).catch((e) => (err = e));
-    const opPosts = CONSOLEM_TRACE.filter((t) => t.method === "POST" && t.path === "/operations").length;
+    const opPosts = CONSOLEM_TRACE.filter((t) => t.method === "POST" && t.path.split("?")[0] === "/operations").length;
     const fNow = await uiFolderIds(f.id);
     ok(opPosts === 1 && err?.status === 422 && !f.items.includes(cam.id) && !f.items.includes(st.uid) && !fNow.includes(cam.id) && !fNow.includes(st.uid),
       `отказ всей операции: ничего не применено, кэш папки прежний (${err?.status} ${err?.problem?.code}), одна операция`);

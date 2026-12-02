@@ -44,7 +44,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   window.CONSOLEM_TRACE=[];
   cardPlan();cardApply();
   await until(()=>false,500);
-  ok(!/Станет/.test(document.getElementById("bmodal")?.textContent||"")&&!CONSOLEM_TRACE.some(t=>t.method==="POST"&&t.path==="/operations"),"длинное имя в карточке: плана нет, операции нет");
+  ok(!/Станет/.test(document.getElementById("bmodal")?.textContent||"")&&!CONSOLEM_TRACE.some(t=>t.method==="POST"&&t.path.split("?")[0]==="/operations"),"длинное имя в карточке: плана нет, операции нет");
   delete window.CONSOLEM_TRACE;
   cardReset();
   // Сервер: исключить и вернуть
@@ -67,8 +67,8 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   if(document.getElementById("confirm").classList.contains("open"))await confirmWith(2);   // прототип с подтверждением числом
   ok(await until(()=>two.every(x=>d1.unallocServers.includes(x))),"групповое исключение: 2 сервера");
   // Как база одним POST /servers/assign: одна операция с шагами move, не перенос на каждый сервер
-  const exclTrace=CONSOLEM_TRACE.filter(t=>t.method==="POST"&&(t.path==="/operations"||/\/move$/.test(t.path)));
-  ok(exclTrace.length===1&&exclTrace[0].path==="/operations","групповое исключение — одна операция POST /operations: "+exclTrace.map(t=>t.path).join(" "));
+  const exclTrace=CONSOLEM_TRACE.filter(t=>t.method==="POST"&&(t.path.split("?")[0]==="/operations"||/\/move$/.test(t.path)));
+  ok(exclTrace.length===1&&exclTrace[0].path.split("?")[0]==="/operations","групповое исключение — одна операция POST /operations: "+exclTrace.map(t=>t.path).join(" "));
   delete window.CONSOLEM_TRACE;
   ok(await until(()=>!!document.querySelector("#ttu-bkexcl .ttu-act")),"«Отменить» в тосте");
   const undo=document.querySelector("#ttu-bkexcl .ttu-act");undo&&undo.click();
@@ -123,7 +123,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const fullN=full.items.length;clearFolder(full.id);await confirmWith(fullN);
   ok(await until(()=>full.items.length===0),"папка очищена");
   // Как база одним POST /folders/{id}/devices: шаги folders одной операцией, не PATCH на каждый объект
-  ok(CONSOLEM_TRACE.filter(t=>t.method==="POST"&&t.path==="/operations").length===1&&!CONSOLEM_TRACE.some(t=>t.method==="PATCH"),"очистка папки — одна операция POST /operations, без PATCH по объектам");
+  ok(CONSOLEM_TRACE.filter(t=>t.method==="POST"&&t.path.split("?")[0]==="/operations").length===1&&!CONSOLEM_TRACE.some(t=>t.method==="PATCH"),"очистка папки — одна операция POST /operations, без PATCH по объектам");
   delete window.CONSOLEM_TRACE;
   ok((await uiFolderIds(full.id)).length===0,"на сервере — пусто");
   addSubfolder(nf.id);
