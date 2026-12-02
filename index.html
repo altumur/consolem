@@ -4899,18 +4899,23 @@ const ACS_TYPES=new Set(["acfa","acfa_sensor","acfa_lock","acfa_fence"]);
 // (динамик сервера — под сервером; у камеры и IP-сервера динамик находит сервер)
 function canAdd(type,inAcs,parentKind){
   const t=wizKind(type);
-  if(!can("type:"+t))return false;
+  // Мастер создания — только при операции createUnits (запрос 195811Z, п. 1)
+  if(!can("type:"+t)||!can("createUnits"))return false;
   return!CAPS.found.has(t)||(CAPS.units.has(t)&&!!inAcs)||(!!parentKind&&kindCan(t,"create")&&(KINDS.get(t)?.createParents||[]).includes(parentKind));
 }
-// Правится ли поле записи: capabilities.writableFields; у выведенного ipsrv — ничего
+// Правится ли поле записи: capabilities.writableFields; у выведенного ipsrv — ничего. Без операции patchUnit не
+// правится ничего: возможности вида и схема говорят, что система умеет в принципе, а operations — что сервер умеет сейчас
+// (запрос 195811Z, п. 1)
 function canWrite(n,field){
-  if(!n||n.derived)return false;
+  if(!n||n.derived||!can("patchUnit"))return false;
   const w=n.writableFields||CAPS.writable[n.type];
   return!w||w.includes(field);
 }
 function isUnitNode(n){return!!n&&CAPS.units.has(n.type)&&(!CAPS.found.has(n.type)||typeIn(find(n.id)?.p,ACS_TYPES))}
 // Находки сервера и выведенный ipsrv не удаляются; единицу СКУД заводит и снимает оператор
+// Без операции deleteUnit «Удалить» нет нигде (запрос 195811Z, п. 1)
 function canDeleteNode(n){
+  if(!can("deleteUnit"))return false;
   if(isSchemaNode(n))return!n.derived&&kindCan(nodeKind(n),"delete");
   return!!n&&!n.derived&&(!CAPS.found.has(n.type)||isUnitNode(n));
 }
@@ -5745,8 +5750,32 @@ async function unitsCreate(items){
   units.forEach(u=>hwVer.set(u.uid,u.version));
   return units;
 }
-// Команда объекта (POST /units/{uid}/actions/{id}) → result
-function unitAction(uid,id,params){return API.post(`/units/${uid}/actions/${encodeURIComponent(id)}`,Object.assign({idempotencyKey:opKey()},params?{params}:{})).then(r=>r?.result??r)}
+// Команда объекта (POST /units/{uid}/actions/{id}) → result. Долгая команда отвечает операцией (202): тогда консоль ждёт
+// её итог (opSettle), а отказ шага отдаёт ошибкой с кодом шага, например SERVER_OFFLINE. Так «выполнено» не приходит раньше
+// итога (запрос 111531Z, сверх запроса). o.started(op) — операция началась, итога ещё нет
+function unitAction(uid,id,params,o){
+  return API.post(`/units/${uid}/actions/${encodeURIComponent(id)}`,Object.assign({idempotencyKey:opKey()},params?{params}:{})).then(r=>{
+    if(!isOpReply(r))return r?.result??r;
+    o?.started?.(r);
+    return opSettle(r);
+  });
+}
+// Ответ — операция: id, state и шаги items, а result нет
+function isOpReply(r){return!!r&&typeof r==="object"&&!("result"in r)&&typeof r.id==="string"&&typeof r.state==="string"&&Array.isArray(r.items)}
+// Первый шаг операции с отказом: из ответа или из GET /operations/{id}
+function opFailItem(op){
+  const bad=x=>(x?.items||[]).find(y=>y.state==="fail"&&y.code)||null,own=bad(op);
+  if(own||!can("getOperation"))return Promise.resolve(own);
+  return API.get(`/operations/${op.id}`).then(bad,()=>null);
+}
+// Итог операции команды: успех — итог, отказ — ошибка с кодом и параметрами первого шага с отказом. Команда не держит
+// объект занятым (free): сервер правит объект и во время долгой команды (том на время форматирования)
+function opSettle(op){
+  return new Promise((res,rej)=>opFollow(op,p=>{
+    if(!p.failed&&!p.cancelled){res(p);return}
+    opFailItem(op).then(x=>rej({problem:{code:x?.code||(p.cancelled?"CANCELLED":"FAILED"),params:x?.params}}));
+  },{free:true}));
+}
 // Команда вида без объекта (ActionDescriptor.scope ∋ kind; POST /kinds/{kind}/actions/{id}) → result: опрос модели и
 // серверов по адресу, проверка подключения хранилища — объекта ещё нет, исполняет система
 function kindAction(kind,id,params){return API.post(`/kinds/${encodeURIComponent(kind)}/actions/${encodeURIComponent(id)}`,Object.assign({idempotencyKey:opKey()},params?{params}:{})).then(r=>r?.result??r)}
@@ -6034,11 +6063,11 @@ function schemaFormHtml(n,tabId){
     const g=sfGroup(p);(groups.get(g)||groups.set(g,[]).get(g)).push([f,p]);
   });
   const err=schemaErrs.get(n.id)||{},req=new Set(schema?.required||[]);
-  const nameH=first&&kindCan(kind,"rename")?`<div><label>${i18n("Имя")}</label><input type="text" data-sf-name value="${escHtml(n.name??"")}"${err.name?` class="bad sf-bad" data-tip="${escHtml(err.name)}"`:""} ${onEv("input",["schemaName",onEv.el])}></div>`:"";
+  const nameH=first&&kindCan(kind,"rename")&&can("patchUnit")?`<div><label>${i18n("Имя")}</label><input type="text" data-sf-name value="${escHtml(n.name??"")}"${err.name?` class="bad sf-bad" data-tip="${escHtml(err.name)}"`:""} ${onEv("input",["schemaName",onEv.el])}></div>`:"";
   let out=first?schemaHeadHtml(n,k):"",lead=nameH;
   if(!groups.size&&first)groups.set(i18n(SF_GROUP),[]);
   groups.forEach((fs,g)=>{
-    const fh=([f,p])=>sfFieldHtml("card",n.id,f,p,n.props?.[f],{ro:!k||!!n.derived||sfReadOnly(p),set:!!n._sec?.[f],err:err[f],inh:n._inh?.[f],req:req.has(f),schema});
+    const fh=([f,p])=>sfFieldHtml("card",n.id,f,p,n.props?.[f],{ro:!k||!!n.derived||!can("patchUnit")||sfReadOnly(p),set:!!n._sec?.[f],err:err[f],inh:n._inh?.[f],req:req.has(f),schema});
     // «Включён» — первым в первой карточке, до имени (docs/design-rules.md, «Переключатель «Включён» — первым…»)
     const en=lead?fs.filter(([f])=>f==="enabled"):[],enH=en.map(fh).join(""),body=fs.filter(x=>!en.includes(x)).map(fh).join("");
     out+=`<div class="card" data-schema-card><div class="ch">${escHtml(g)}</div><div class="cb"><div class="g g-form">${enH}${lead}${body||(lead?"":`<span class="sub">${i18n("Полей нет")}</span>`)}</div></div></div>`;
@@ -6240,7 +6269,11 @@ async function unitActRun(){
     if(r&&"result"in r){
       const rs=a.result?.properties||{},parts=Object.entries(r.result||{}).map(([k,v])=>`${propLabel(rs[k],k)}: ${typeof v==="object"?JSON.stringify(v):v}`);
       toast(`${lb}: ${parts.length?parts.join(", "):i18n("выполнено")}`);
-    }else toast(`${lb}: ${i18n("запущено. Ход выполнения есть в журнале операций")}`);
+    }else{
+      toast(`${lb}: ${i18n("запущено. Ход выполнения есть в журнале операций")}`);
+      // Долгая команда — операция: итог тоже уведомлением, отказ — с причиной шага (запрос 111531Z, сверх запроса)
+      if(isOpReply(r))opSettle(r).then(()=>toast(`${lb}: ${i18n("выполнено")}`),e=>toast(`${lb}: ${problemText(e,find(x.uid)?.n)}`));
+    }
     if(sel===x.uid&&app==="hw")gear();
   }catch(e){
     const p=e?.problem||{},list=p.errors?.length?p.errors:p.field?[p]:[];
@@ -6296,16 +6329,19 @@ function profileServerOlder(id){
   const vs=profileVer(KIND_PROFILES.get(id)),vk=profileVer(profileKnown(id));
   return!!vs&&!!vk&&profileVerCmp(vs,vk)<0;
 }
-// Поля знакомой версии (свойства и состояние), которых нет у сервера, когда сервер старше (правило 2): их ручной экран не показывает. Сервер той же
-// версии с неполным списком (наборы large, xl, one-domain: vms.detector/1 1.1 с 11 полями из 42) — не старше: ничего не прячем
+// Поля знакомой версии (свойства и состояние), которых нет в списке сервера (правило 2): их ручной экран не показывает.
+// GET /kinds → profiles[].properties и status — поля профиля, которые есть у системы, и список может быть короче файла
+// профиля той же версии (запрос 193101Z, п. 1). Поэтому версия не важна: и сервер той же версии с неполным списком
+// (наборы large, xl, one-domain: vms.detector/1 1.1 с 11 полями из 42) прячет недостающие поля
 // Поля состояния профиля (status): GET /kinds отдаёт список имён, файл профиля — объект
 function profileStatusProps(p){const x=p?.status;return Array.isArray(x)?x.slice():x&&typeof x==="object"?Object.keys(x):[]}
-function profileOlderMissing(id){
-  const srv=KIND_PROFILES.get(id),kn=profileKnown(id);if(!srv||!kn||!profileServerOlder(id))return[];
+function profileMissing(id){
+  const srv=KIND_PROFILES.get(id),kn=profileKnown(id);if(!srv||!kn)return[];
   const all=p=>[...profileProps(p),...profileStatusProps(p)],s=new Set(all(srv));
   return all(kn).filter(f=>!s.has(f));
 }
 // ── Правило 2: ручной экран прячет поля, которых нет в версии сервера (из прототипа 83) ──
+// С ответа на запрос 193101Z (п. 1) — и поля, которых нет в списке сервера при той же версии профиля
 // Ручные экраны рисуют поля своим кодом, общего места нет. Поэтому место, где экран рисует поле профиля, помечено одним из
 // двух способов:
 // - pfa(n, поле) → data-prof-field="<вид> <поле>" на строке, ячейке или элементе поля целиком (подпись и значение вместе).
@@ -6314,20 +6350,20 @@ function profileOlderMissing(id){
 //   читает поле по id, не ломается;
 // - nodeFieldOff(n, поле) — в коде, который собирает поле в общий текст с другими (бейдж «Включён · есть сигнал»,
 //   строка «кодек · разрешение · к/с»): такое поле код пропускает.
-// Поле прячется у вида, если его снял хоть один профиль вида из profileOlderMissing и не приносит другой профиль вида
-// (fps у камеры есть в vms.camera/1 и vms.stream/1). Сервер той же или новее версии — набор пуст, проход ничего не делает
+// Поле прячется у вида, если его нет в списке сервера хоть у одного профиля вида (profileMissing) и не приносит другой
+// профиль вида (fps у камеры есть в vms.camera/1 и vms.stream/1). Сервер с полным списком — набор пуст, проход ничего не делает
 let profHideSet=new Set(),profHideKey="";
 function kindFieldOffCalc(kind,f){
   let off=false;
   for(const id of KINDS.get(kind)?.implements||[]){
-    if(profileOlderMissing(id).includes(f))off=true;
+    if(profileMissing(id).includes(f))off=true;
     else if(KIND_PROFILES.has(id)&&[...profileProps(KIND_PROFILES.get(id)),...profileStatusProps(KIND_PROFILES.get(id))].includes(f))return false;
   }
   return off;
 }
 function profHideCompute(){
   const out=new Set(),miss=new Map();
-  KIND_PROFILES.forEach((p,id)=>{const m=profileOlderMissing(id);if(m.length)miss.set(id,m)});
+  KIND_PROFILES.forEach((p,id)=>{const m=profileMissing(id);if(m.length)miss.set(id,m)});
   if(miss.size)KINDS.forEach((k,kind)=>(k.implements||[]).forEach(id=>(miss.get(id)||[]).forEach(f=>{if(kindFieldOffCalc(kind,f))out.add(kind+" "+f)})));
   profHideSet=out;profHideKey=[...out].sort().join("|");
   return out;
@@ -6566,7 +6602,7 @@ function baseFormHtml(n,tabId){
   let lead=nameH;
   if(!groups.size)groups.set(i18n(SF_GROUP),[]);
   groups.forEach((fs,g)=>{
-    const body=fs.map(([f,p])=>sfSubForm(p)?sfEntries(p).map(([k,sp])=>sfFieldHtml("xcard",n.id,`${f}.${k}`,sp,sfSubGet(vals,`${f}.${k}`,sp),{ro:!!n.derived||!!own||!!p.readOnly||!!p["x-future"]||sheet&&DET_SHEET_RO.has(f)||sfReadOnly(sp),err:err[`${f}.${k}`],schema:p,desc:sheet})).join(""):sfFieldHtml("xcard",n.id,f,p,vals[f],{ro:!!n.derived||sfReadOnly(p)||!!own||sheet&&DET_SHEET_RO.has(f),kindNote:sheet&&DET_SHEET_RO.has(f),err:err[f],req:req.has(f),schema,only:extra.has(f),newer:newer[f],desc:sheet,manual:sheet&&!!p["x-ui-manual"]&&sfEmpty(vals[f])})).join("");
+    const body=fs.map(([f,p])=>sfSubForm(p)?sfEntries(p).map(([k,sp])=>sfFieldHtml("xcard",n.id,`${f}.${k}`,sp,sfSubGet(vals,`${f}.${k}`,sp),{ro:!!n.derived||!!own||!can("patchUnit")||!!p.readOnly||!!p["x-future"]||sheet&&DET_SHEET_RO.has(f)||sfReadOnly(sp),err:err[`${f}.${k}`],schema:p,desc:sheet})).join(""):sfFieldHtml("xcard",n.id,f,p,vals[f],{ro:!!n.derived||sfReadOnly(p)||!!own||sheet&&DET_SHEET_RO.has(f),kindNote:sheet&&DET_SHEET_RO.has(f),err:err[f],req:req.has(f),schema,only:extra.has(f),newer:newer[f],desc:sheet,manual:sheet&&!!p["x-ui-manual"]&&sfEmpty(vals[f])})).join("");
     out+=`<div class="card" data-schema-card><div class="ch">${escHtml(g)}</div><div class="cb"><div class="g">${lead}${body||(lead?"":`<span class="sub">${i18n("Полей нет")}</span>`)}</div></div></div>`;
     lead="";
   });
@@ -7091,10 +7127,31 @@ function hwApplyVolume(r){
   const snap=cardBase&&cardBase.id===a.id?cardBase.snap.vols:null;
   if(snap){const i=snap.findIndex(x=>x.id===r.id);if(i>=0)snap[i]=cardClone(fresh);else snap.push(cardClone(fresh))}
   hwVer.set(r.id,r.version);
-  if(r.state==="ready"&&volFormatting.delete(r.id))toast(i18n("Том отформатирован"));
+  // Конец форматирования по состоянию тома — только переход format → ready, и только если итога операции нет (запрос 111531Z, п. 2)
+  const f=volFormatting.get(r.id);
+  if(f){if(r.state==="format")f.seen=true;else if(r.state==="ready"&&f.seen&&!f.op)volFormatEnd(r.id,true)}
 }
 // Тома, которые форматируются: когда сервер скажет «готов», — тост
-const volFormatting=new Set();
+// Тома, которые форматирует сервер по команде консоли: uid → {op: итог ждёт операция, seen: том уже был в состоянии format}
+const volFormatting=new Map();
+// Итог форматирования — один раз: «Том отформатирован» или отказ с причиной (сервер без связи). Пометку «форматируется»
+// снимает чтение тома
+function volFormatEnd(id,ok,e){
+  if(!volFormatting.delete(id))return;
+  if(ok){toast(i18n("Том отформатирован"));return}
+  const v=find(id)?.n;
+  toast(`${i18n("Сервер не отформатировал том")}${v?.disk?` «${v.disk}»`:""}. ${devErrSentence(problemText(e,v))}`);
+  API.get(`/units/${id}`).then(u=>{hwApplyUnit(u);if(sel===id||sel===v?.archId)gear()}).catch(()=>{});
+}
+// Почему «Форматировать» сейчас нельзя: том уже форматируется или у сервера тома нет связи (запрос 111531Z, сверх запроса).
+// Связь может пропасть и в момент нажатия: тогда отказ приходит итогом операции
+// Команду format вид тома объявил, а система исполняет команды объектов
+function volFormatCan(n){return can("runUnitAction")&&(!KINDS.size||!!unitActDesc(n.id,"format"))}
+function volFormatWhy(n){
+  if(n.state==="format"||volFormatting.has(n.id))return"Сервер уже форматирует том.";
+  const s=archServer(archById(n.archId));
+  return s?.online===false?"Нет связи с сервером тома. Форматировать том можно, когда связь вернётся.":"";
+}
 function hwApplyFolder(r){
   const f=folderById(r.id);if(!f)return;
   f.name=r.name;
@@ -9035,7 +9092,7 @@ function licLoad(){
 let CAPS_SECTIONS=null;
 const APP_SECTION={hw:"objects",rules:"automation",acc:"access",log:"journal",sys:"settings",exp:"vms.export"};
 function appOn(id,c){
-  return id==="rules"?c("listRules"):id==="acc"?c("getAccess")&&!accDenied:id==="log"?c("listJournal"):id==="exp"?c("createExport")||c("listExports"):id==="learn"?learnShown():true;
+  return id==="rules"?c("listRules"):id==="acc"?c("getAccess")&&!accDenied:id==="log"?c("listJournal")||c("listOperations"):id==="exp"?c("createExport")||c("listExports"):id==="learn"?learnShown():true;
 }
 function appsFor(sections,c){
   if(sections==null)return APPS_LIST.map(a=>a.id).filter(id=>appOn(id,c));
@@ -11978,7 +12035,15 @@ function commitTreeRename(id,val){
       treeMatchCache.clear();searchMatchCache.clear();renderTreeSoon();
       if(sel===id)gear();
     }).catch(e=>{
-      treeRenamePending=false;toast(problemText(e,f.n));
+      treeRenamePending=false;
+      // Система не меняет это поле (422 NOT_SUPPORTED): повтор не поможет — поле закрыто, имя прежнее (запрос 111532Z, п. 2)
+      if((e?.problem?.code||e?.code)==="NOT_SUPPORTED"){
+        toast(i18n(field==="short"?"Сервер не меняет короткое имя этого объекта":"Сервер не меняет имя этого объекта"));
+        if(treeRenameId===id){treeRenameId=null;treeRenameField="name";treeRenameDraft=null}
+        renderTree();if(sel===id)gear();
+        return;
+      }
+      toast(problemText(e,f.n));
       if(problemKept(e)){
         keptNote(id);
         if(treeRenameId===id){treeRenameId=null;treeRenameField="name"}
@@ -14444,6 +14509,16 @@ function ctxRename(id,field){
   resetTreeSel(id);
   treeRenameId=id;treeRenameField=field==="short"?"short":"name";treeRenameDraft=null;if(sel!==id)tab=tabOpen(find(id)?.n);sel=id;setD(false);expandTo(id);renderTree();gear();
 }
+// Почему объект нельзя переименовать (запрос 111532Z, п. 1): Unit.writable объекта — есть ли там name (для короткого
+// имени — short); без writable — возможность вида rename и операция patchUnit (запрос 195811Z). "" — можно
+function renameWhy(n,field){
+  if(!n)return"";
+  if(!can("patchUnit"))return"Сервер не принимает изменения объектов";
+  const f=field==="short"?"short":"name",w=n.writableFields||unitAbsentMeta.get(n.id)?.writable;
+  if(Array.isArray(w))return w.includes(f)?"":f==="short"?"Сервер не меняет короткое имя этого объекта":"Сервер не меняет имя этого объекта";
+  const k=nodeKind(n);
+  return KINDS.has(k)&&!kindCan(k,"rename")?"Сервер не меняет имена объектов этого вида":"";
+}
 function canRenameShort(n){
   return n&&!handOf(n,"domain")&&!handOf(n,"server")&&n.type!=="unalloc"&&!handOf(n,"det")&&!handOf(n,"folder")&&inTreeView(n);
 }
@@ -14487,7 +14562,7 @@ function openTreeCtx(n,xy){
       tctxItem(`${i18n("В избранное")} (${k})`,`favSelected()`,tctxStarIcon()),
       tctxItem(i18n("Экспорт выборки в CSV"),`closeTreeCtx();bulkExportCsv()`),
       tctxItem(i18n("Снять выделение"),`closeTreeCtx();clearTreeSel()`)]);
-    groups.push([tctxDanger(`${i18n("Удалить")}… (${k})`,`deleteSelected()`)]);
+    if(can("deleteUnit"))groups.push([tctxDanger(`${i18n("Удалить")}… (${k})`,`deleteSelected()`)]);
   }else{
     // Правый клик не переходит к объекту: карточка на экране остаётся. Действия, которым нужен
     // объект на экране, сначала открывают его — act().
@@ -14510,7 +14585,7 @@ function openTreeCtx(n,xy){
     }else if(handOf(n,"domain")){
       if(needsMet(DOMAIN_TAB_NEEDS.cams))add.push(tctxItem(i18n("Добавить устройства…"),act("planOpen"),tctxPlusIcon()));
       if(needsMet(DOMAIN_TAB_NEEDS.srvs))add.push(tctxItem(i18n("Добавить серверы…"),act("openAddServers",id),tctxPlusIcon()));
-      add.push(tctxItem(i18n("Создать папку"),act("addSubfolder",null,id),tctxPlusIcon()));
+      if(canCreateKind("folder"))add.push(tctxItem(i18n("Создать папку"),act("addSubfolder",null,id),tctxPlusIcon()));
       if(canCreateKind("archive"))add.push(tctxItem(i18n("Создать хранилище…"),act("addArchive",id),tctxPlusIcon()));
     }else if(handOf(n,"server")&&!isUnallocated(id)){
       add.push(tctxItem(i18n("Добавить устройства…"),act("planOpen"),tctxPlusIcon()));
@@ -14518,7 +14593,7 @@ function openTreeCtx(n,xy){
       if(canCreateKind("archive"))add.push(tctxItem(i18n("Создать хранилище…"),act("addArchive",id),tctxPlusIcon()));
     }else if(handOf(n,"folder")){
       if(needsMet(DOMAIN_TAB_NEEDS.cams))add.push(tctxItem(i18n("Добавить устройства…"),act("planOpen"),tctxPlusIcon()));
-      add.push(tctxItem(i18n("Создать подпапку"),act("addSubfolder",id),tctxPlusIcon()));
+      if(canCreateKind("folder"))add.push(tctxItem(i18n("Создать подпапку"),act("addSubfolder",id),tctxPlusIcon()));
       // Папку с подпапками — в другую папку или в корень домена
       if(canFolderMove(n))add.push(tctxItem(i18n("Переместить папку…"),["tfFoldOpen",onEv.el,`${id}`],tctxFolderIcon()));
     }else if(canTreeCtxAdd(n))add.push(tctxItem(addTreeLabel(n),act("openW"),tctxPlusIcon()));
@@ -14541,8 +14616,9 @@ function openTreeCtx(n,xy){
       if(did)edit.push(tctxItem(i18n("Добавить в домен"),act("addToDomain",id,did)));
     }else if(n.type!=="unalloc"){
       const canRename=handOf(n,"domain")||handOf(n,"server")||handOf(n,"folder")||n.type==="archive"||(!handOf(n,"det")&&inTreeView(n));
-      if(canRename)edit.push(tctxItem(i18n("Переименовать"),act("ctxRename",id)));
-      if(canRenameShort(n))edit.push(tctxItem(i18n("Изменить короткое имя"),act("ctxRename",id,"short")));
+      // Недоступный пункт называет причину: writable объекта, возможность вида rename, операция patchUnit (запрос 111532Z, п. 1)
+      if(canRename){const why=renameWhy(n,"name");edit.push(tctxItem(tctxWhy(i18n("Переименовать"),why),act("ctxRename",id),"",!!why))}
+      if(canRenameShort(n)){const why=renameWhy(n,"short");edit.push(tctxItem(tctxWhy(i18n("Изменить короткое имя"),why),act("ctxRename",id,"short"),"",!!why))}
     }
     if(n.type==="camera"&&!isSchemaNode(n))edit.push(tctxItem(i18n("Применить настройки к другим…"),act("openCopyDialog",id),`<span class="tctx-ic">${SEL_IC}</span>`));
     {const fa=formAllCtxItem(n,act);if(fa)edit.push(fa)}
@@ -14561,9 +14637,9 @@ function openTreeCtx(n,xy){
     if(handOf(n,"server")&&!isUnallocated(id)&&domainOf(id))del.push(tctxDanger(i18n("Исключить из домена"),act("excludeFromDomain",id)));
     if(handOf(n,"folder")){
       del.push(tctxDanger(i18n("Убрать все объекты"),act("clearFolder",id)));
-      del.push(tctxDanger(i18n("Удалить папку"),act("deleteFolder",id)));
+      if(canDeleteKind("folder"))del.push(tctxDanger(i18n("Удалить папку"),act("deleteFolder",id)));
     }
-    if(n.type==="archive")del.push(tctxDanger(i18n("Удалить хранилище"),act("deleteArchive",id)));
+    if(n.type==="archive"&&canDeleteKind("archive"))del.push(tctxDanger(i18n("Удалить хранилище"),act("deleteArchive",id)));
     if(n.type==="vol"&&canDeleteKind("volume")){
       const vw=volDelWhy(volById(id));
       del.push(tctxDanger(tctxWhy(i18n("Удалить том"),vw),act("deleteVolume",id),!!vw));
@@ -14850,12 +14926,14 @@ function candRow(c){return{id:c.id,name:c.name,ip:c.ip,port:c.port,mac:c.mac,ven
 // Где и что искать — тело DiscoveryStart (контракт 0.36.0): serverId — сервер области, category — ip, acfa, textEvent.
 // Пустое тело — прежний поиск: все серверы области, IP-устройства
 function discStart(did,where){
+  // Система без поиска в сети: пустой готовый поиск, без запроса (запрос 072855Z)
+  if(!can("startDiscovery"))return Promise.resolve({state:"done",progress:100,candidates:[]});
   const b={};
   if(where?.serverId)b.serverId=where.serverId;
   if(where?.category&&where.category!=="ip")b.category=where.category;
   return API.post(`/units/${did}/discovery`,Object.keys(b).length?b:undefined).catch(e=>{
     // Уже идёт (запустил другой администратор или вкладка) — подхватываем его
-    if(e?.problem?.code==="BUSY")return API.get(`/units/${did}/discovery`);
+    if(e?.problem?.code==="BUSY"&&can("getDiscovery"))return API.get(`/units/${did}/discovery`);
     throw e;
   });
 }
@@ -16280,8 +16358,11 @@ function lanEnsure(n){
 function lanStopSearch(){if(lan.state==="searching")lan.state="idle"}
 // Поиск по сети — имитация: строки появляются по мере находок, как и было бы
 // с настоящим опросом. Заменить нужно только источник строк.
+// Поиск в сети — только при операции startDiscovery (запрос 072855Z): без неё вкладка показывает камеры, которые уже
+// есть, без строк «найдено в сети» и без «Обновить»
 function lanSearch(){
   const n=find(lan.owner)?.n;if(!n)return;
+  if(!can("startDiscovery")){lan.net=[];lan.state="done";lan.progress=100;return}
   const did=lanDomainOf(n)||domains[0]?.id;
   lan.net=[];lan.state="searching";lan.progress=0;
   // Вкладка сервера ищет в сети этого сервера (DiscoveryStart.serverId)
@@ -17055,7 +17136,7 @@ function lanCardBuild(n){
       <button type="button" class="sq-clear ${lan.q.trim()?"":"hide"}" data-tip="${i18n("Очистить")}" ${onEv("click",["lanSetQ",""])}>${lu("x")}</button>
     </div>
     ${lanIsPlace(n)||lanIsArch(n)?"":lanTargetHtml(n,true)}
-    <button type="button" class="btn s" ${onEv("click",["lanRefresh"])}>${i18n("Обновить")}</button>
+    ${can("startDiscovery")?`<button type="button" class="btn s" ${onEv("click",["lanRefresh"])}>${i18n("Обновить")}</button>`:""}
     ${lanIsPlace(n)?`<button type="button" class="btn pri s" ${onEv("click",["lanBulk"])} ${nBind?"":"disabled"}>${lanBulkLabel(n)} (${nBind})</button>
     ${lanHasUnbind(n)?`<button type="button" class="btn s" ${onEv("click",["lanUnbindChecked"])} ${nUnbind?"":"disabled"}>${i18n(lanIsFolder(n)?"Убрать":"Отвязать")} (${nUnbind})</button>`:""}`:""}
   </div>${lanIsPlace(n)?"":lanSelBarHtml(n,selRows,allCk.length)}`;
@@ -17696,7 +17777,9 @@ const CS_DL_F={"Короткое имя":"short","ID":"identifier","Произв
   "Имя пользователя":"login","MAC":"mac","Метки серверов: где работает":"labels","Что считать тревогой":"alarmKinds"};
 function csDl(rows,n){return`<dl class="cs-dl">${rows.map(([l,v,ch])=>`<div${n&&CS_DL_F[l]?pfa(n,CS_DL_F[l]):""}><dt>${i18n(l)}</dt><dd>${v}${ch?`<span class="cs-chg">${i18n("изменено")}</span>`:""}</dd></div>`).join("")}</dl>`}
 function csHead(html,act){return html.replace(/^(<div class="card"[^>]*><div class="ch">[\s\S]*?)<\/div>/,(m,h)=>`${h}<span class="cs-acts">${act}</span></div>`)}
+// Без patchUnit блоки только для просмотра: «Изменить» нет (запрос 195811Z, п. 1)
 function csEditBtns(n,k){
+  if(!can("patchUnit"))return"";
   return csEditOn(n.id,k)
     ?`<button type="button" class="btn s" ${onEv("click",["csEditCancel",`${n.id}`,`${k}`])}>${i18n("Отменить")}</button><button type="button" class="btn pri s" ${onEv("click",["csEditSet",`${n.id}`,`${k}`,false])}>${i18n("Добавить в план")}</button>`
     :`<button type="button" class="btn s" ${onEv("click",["csEditSet",`${n.id}`,`${k}`,true])}>${i18n("Изменить")}</button>`;
@@ -17711,7 +17794,7 @@ function csIdentDrvRows(n){
 }
 function csIdentDrvFields(n){
   const fs=csIdentDrvShown(n);if(!fs.length)return"";
-  return`<div class="g" style="margin-top:10px">${fs.map(([f,p])=>sfFieldHtml("drv",n.id,f,p,drvVal(n,f,p),{ro:sfReadOnly(p)})).join("")}</div>`;
+  return`<div class="g" style="margin-top:10px">${fs.map(([f,p])=>sfFieldHtml("drv",n.id,f,p,drvVal(n,f,p),{ro:!can("patchUnit")||sfReadOnly(p)})).join("")}</div>`;
 }
 // Снимок и итог правки этой группы — вместе с «Изменить», «Отменить», «Добавить в план» блока «Идентификация»
 function csIdentDrvEdit(id,mode){
@@ -17817,6 +17900,7 @@ function ipsReplaceOf(r){return!!r.replace}
 function ipsReplaceRun(n,r){
   ipsSrvErr.delete(n.id);
   return API.post(`/units/${n.id}/actions/replace`,{idempotencyKey:opKey(),params:{...r.replace}})
+    .then(x=>isOpReply(x)?opSettle(x).then(()=>null):x)
     .then(x=>x?.unit?hwApplyUnit(x.unit):API.get(`/units/${n.id}`).then(u=>hwApplyUnit(u)))
     .then(()=>{hwIdxDrop();treeMatchCache.clear();searchMatchCache.clear();renderTreeSoon()})
     .catch(e=>{ipsSrvErrSet(n.id,e);throw e});
@@ -18744,7 +18828,8 @@ async function camActOpen(id,act){
   const reset=act==="reset",why=reset?camResetWhy(n):camLoadWhy(n);if(why){toast(why);return}
   if([...csEdit].some(k=>k.startsWith(id+":"))){toast("Закончить правку блоков карточки: нажать «Добавить в план» или «Отменить»");return}
   let srv;
-  try{srv=(await API.post(`/units/${id}/actions/${CAM_ACT_CMD[act]}`,{idempotencyKey:opKey(),params:{}}))?.result||{}}
+  // Ответ — операция (долгая команда): консоль ждёт её итог, значений у операции нет
+  try{const r=await API.post(`/units/${id}/actions/${CAM_ACT_CMD[act]}`,{idempotencyKey:opKey(),params:{}});srv=isOpReply(r)?(await opSettle(r),{}):r?.result||{}}
   catch(e){toast(`${i18n(reset?"Сбросить к умолчаниям":"Загрузить настройки с устройства")}: ${problemText(e,n)}`);return}
   // Пока сервер отвечал, могли открыть другой объект, начать правку блока или потерять связь: проверить заново
   const n2=find(id)?.n;if(sel!==id||!n2)return;
@@ -18835,15 +18920,15 @@ function drvEdgeMerged(n){return handCam(n)&&edgeOn()&&!!recEdge(n)}
 function drvMain(fs){return fs.find(([,p])=>p.type==="boolean"&&textOf(p["x-label"])===i18n("Включить"))}
 // Блок группы параметров драйвера; after — что карточка показывает под параметрами (объём и репликация встроенного хранилища)
 function drvGroupCardHtml(n,g,fs,after=""){
-  const k=drvKey(g),lock=!drvSend(n)&&fs.some(([,p])=>p["x-dev"]),ed=csEditOn(n.id,k)&&!lock;
-  const acts=lock?"":ed?`<button type="button" class="btn s" ${onEv("click",["drvEditCancel",`${n.id}`,g])}>${i18n("Отменить")}</button><button type="button" class="btn pri s" ${onEv("click",["drvEditDone",`${n.id}`,g])}>${i18n("Добавить в план")}</button>`
+  const k=drvKey(g),lock=!drvSend(n)&&fs.some(([,p])=>p["x-dev"]),ed=csEditOn(n.id,k)&&!lock&&can("patchUnit");
+  const acts=lock||!can("patchUnit")?"":ed?`<button type="button" class="btn s" ${onEv("click",["drvEditCancel",`${n.id}`,g])}>${i18n("Отменить")}</button><button type="button" class="btn pri s" ${onEv("click",["drvEditDone",`${n.id}`,g])}>${i18n("Добавить в план")}</button>`
     :`<button type="button" class="btn s" ${onEv("click",["drvEditStart",`${n.id}`,g])}>${i18n("Изменить")}</button>`;
   const hint=p=>p.description?`<small class="sub cs-hint">${escHtml(i18n(p.description))}</small>`:"";
   // Главный переключатель группы — поле с подписью «Включить»: в просмотре «Включить: выключено» читается как приказ,
   // поэтому он — строка состояния «Сейчас выключено»; в правке остаётся переключатель «Включить»
   const v=(f,p)=>drvVal(n,f,p),main=drvMain(fs),mainOn=main&&!!v(...main),rest=main?fs.filter(x=>x!==main):fs;
   const state=main?`<div class="cs-state">${i18n("Сейчас")} <b>${i18n(mainOn?"включено":"выключено")}</b>${drvChg(n,main[0])?`<span class="cs-chg">${i18n("изменено")}</span>`:""}</div>`:"";
-  const body=ed?`<div class="g g-form">${swGroups(fs.map(([f,p])=>drvHint(sfFieldHtml("drv",n.id,f,p,v(f,p),{ro:sfReadOnly(p)}),hint(p))))}</div>`
+  const body=ed?`<div class="g g-form">${swGroups(fs.map(([f,p])=>drvHint(sfFieldHtml("drv",n.id,f,p,v(f,p),{ro:!can("patchUnit")||sfReadOnly(p)}),hint(p))))}</div>`
     :state+(rest.length?csDl(rest.map(([f,p])=>[propLabel(p,f),p.type==="boolean"?escHtml(v(f,p)?i18n("включено"):i18n("выключено")):sfText(p,v(f,p))==="—"?`<span class="cs-empty">${fs.some(([,q])=>q["x-ui-group"]?.key===WASH_DRV_GROUP)?i18n("Нет команды"):"—"}</span>`:escHtml(sfText(p,v(f,p))),drvChg(n,f)])):"");
   const sum=main?i18n(mainOn?"включено":"выключено"):`${fs.length} ${i18n(plural(fs.length,"параметр|параметра|параметров"))}`;
   const isPtz=fs.some(([,p])=>p["x-ui-group"]?.key===PTZ_DRV_GROUP);if(isPtz&&!after)after=ptzDrvAfterHtml(n);
@@ -18882,11 +18967,11 @@ function csBlkLock(n,el,ch,k){
   // а снимает их «Сбросить» внизу. Калибровка — свой редактор с «Добавить в план» и «Отмена»
   if(el.dataset.sec==="tt")return;
   if(CS_LOCK_SKIP.has(tab)||ch.querySelector(".cs-acts")||!csEditable(el))return;
-  const ek="blk:"+tab+":"+k,on=csEditOn(n.id,ek),acts=document.createElement("span"),b=document.createElement("button");
+  const ek="blk:"+tab+":"+k,rw=can("patchUnit"),on=rw&&csEditOn(n.id,ek),acts=document.createElement("span"),b=document.createElement("button");
   acts.className="cs-acts";b.type="button";b.className=on?"btn pri s":"btn s";b.textContent=i18n(on?"Добавить в план":"Изменить");
   b.setAttribute("data-on-click",JSON.stringify([["csBlkEdit",n.id,ek,!on]]));
   if(on){const c=document.createElement("button");c.type="button";c.className="btn s";c.textContent=i18n("Отменить");c.setAttribute("data-on-click",JSON.stringify([["csBlkCancel",n.id,ek]]));acts.append(c)}
-  acts.append(b);ch.append(acts);
+  if(rw)acts.append(b);ch.append(acts);
   if(on){el.classList.add("cs-rw");return}
   el.classList.add("cs-ro");
   el.querySelectorAll("input,select,textarea,button").forEach(c=>{
@@ -25187,7 +25272,7 @@ function vwTlEvHtml(v){
 function vwRelayHtml(v){
   if(!can("runUnitAction"))return"";
   const rows=(v.kids||[]).filter(d=>handOf(d,"relay")).map(d=>{
-    const off=d.online===false?"disabled":"";
+    const off=d.online===false?`disabled data-tip="${i18n("Нет связи с устройством. Команду можно отправить, когда связь вернётся.")}"`:"";
     return`<tr data-relay="${escHtml(d.id)}"><td>${escHtml(locName(d))}</td><td class="ca-x"><button type="button" class="btn s" ${off} ${onEv("click",["relaySet",`${d.id}`,true])}>${i18n("Замкнуть реле")}</button> <button type="button" class="btn s" ${off} ${onEv("click",["relaySet",`${d.id}`,false])}>${i18n("Разомкнуть реле")}</button> <button type="button" class="btn s" ${off} ${onEv("click",["relaySet",`${d.id}`,true,1000])}>${i18n("Импульс 1 с")}</button></td></tr>`;
   }).join("");
   return rows?`<table class="ca-tbl vw-relays"><tbody>${rows}</tbody></table>`:`<p class="sub">${i18n("У камеры нет реле")}</p>`;
@@ -25356,7 +25441,7 @@ function ptzDevCardHtml(n){
     </div><small class="sub cs-hint">${i18n("Адрес совпадает с переключателями на поворотном устройстве. Скорость и чётность задают у порта: они общие для всех устройств на линии.")}</small>`;
     body=sw+srcs+port;
   }
-  const acts=ed?`<button type="button" class="btn s" ${onEv("click",["ptzCancel",`${n.id}`])}>${i18n("Отменить")}</button><button type="button" class="btn pri s" ${onEv("click",["csEditSet",`${n.id}`,"ptzdev",false])}>${i18n("Добавить в план")}</button>`
+  const acts=!can("patchUnit")?"":ed?`<button type="button" class="btn s" ${onEv("click",["ptzCancel",`${n.id}`])}>${i18n("Отменить")}</button><button type="button" class="btn pri s" ${onEv("click",["csEditSet",`${n.id}`,"ptzdev",false])}>${i18n("Добавить в план")}</button>`
     :`<button type="button" class="btn s" ${onEv("click",["ptzEdit",`${n.id}`])}>${i18n("Изменить")}</button>`;
   return`<div class="card ptz-dev" data-sec="ptzdev" data-cs-sum="${escHtml(i18n(d.on?"включено":"выключено"))}"><div class="ch">${i18n("Поворотное устройство")}<span class="cs-acts">${acts}</span></div><div class="cb">${body}</div></div>`;
 }
@@ -25807,12 +25892,12 @@ function cvPresetListHtml(n){
       <button type="button" class="cv-pn" ${p.savedOnDevice===false?"data-preset-nopos":""} ${off?"disabled":""} data-tip="${escHtml(presetTip(p))}" ${onEv("click",["cvPresetGo",`${n.id}`,p.n])}>${p.n}</button>
       <input value="${escHtml(p.name)}" placeholder="${escHtml(`${i18n("Пресет")} ${p.n}`)}" aria-label="${i18n("Имя пресета")} ${p.n}" ${onEv("change",["presetName",`${n.id}`,p.n,onEv.value])}>
       <button type="button" class="btn s btn-icon" data-preset-save ${off?"disabled":""} data-tip="${escHtml(nat?i18n("Камера за NAT. Связи с ней нет, поэтому здесь нельзя запомнить положение"):i18n("Записать в этот пресет нынешнее положение камеры"))}" aria-label="${i18n("Записать нынешнее положение")} ${p.n}" ${onEv("click",["cvPresetOverwrite",`${n.id}`,p.n])}>${lu("crosshair",14)}</button>
-      <button type="button" class="btn s btn-icon" data-tip="${i18n("Удалить пресет")}" aria-label="${i18n("Удалить пресет")} ${p.n}" ${onEv("click",["presetDel",`${n.id}`,p.n])}>${lu("trash",14)}</button></li>`).join("");
+      <button type="button" class="btn s btn-icon" data-tip="${i18n("Удалить пресет")}" aria-label="${i18n("Удалить пресет")} ${p.n}" data-needs="deleteUnitPreset" ${onEv("click",["presetDel",`${n.id}`,p.n])}>${lu("trash",14)}</button></li>`).join("");
   // Правило 2 версии профиля: метка presets на каждом верхнем элементе списка — список рисуют и карточка, и смена вкладки
   const pf=pfa(n,"presets");
   return`${nat?`<p class="sub cv-nat" data-preset-nat${pf}>${i18n("Камера за NAT. Связи с ней нет, поэтому отсюда нельзя двигать камеру и запоминать положение. Подпись пресета можно")}</p>`:""}${list.length?`<ul class="cv-pl" data-cv-pl data-keep-scroll${pf}>${rows}</ul>`:`<p class="sub cv-pl-empty"${pf}>${i18n("Пресетов нет. Повернуть камеру и запомнить положение")}</p>`}
     <div class="cv-pre-add"${pf}><input data-cv-newname placeholder="${escHtml(full?i18n("Все номера заняты"):`${i18n("Пресет")} ${presetFree(n)}`)}" aria-label="${i18n("Имя нового пресета")}" ${full||off?"disabled":""} ${onEv("keydown",[".key","Enter"],["cvPresetNew",`${n.id}`])}>
-      <button type="button" class="btn s pri" data-cv-preset-new ${full||off?"disabled":""} data-tip="${escHtml(full?i18n("Все номера заняты"):nat?i18n("Камера за NAT. Связи с ней нет, поэтому здесь нельзя запомнить положение"):i18n("Запомнить нынешнее положение камеры под следующим свободным номером"))}" ${onEv("click",["cvPresetNew",`${n.id}`])}>${lu("plus",14)}${i18n("Запомнить")}</button></div>`;
+      <button type="button" class="btn s pri" data-cv-preset-new ${full||off?"disabled":""} data-tip="${escHtml(full?i18n("Все номера заняты"):nat?i18n("Камера за NAT. Связи с ней нет, поэтому здесь нельзя запомнить положение"):i18n("Запомнить нынешнее положение камеры под следующим свободным номером"))}" data-needs="putUnitPreset" ${onEv("click",["cvPresetNew",`${n.id}`])}>${lu("plus",14)}${i18n("Запомнить")}</button></div>`;
 }
 // ── Туры PTZ: свойство tours камеры (профиль vms.ptz/1 1.3, пробел F40) ─────────────────────
 // Тур — список точек «пресет, сколько стоять, скорость переезда», как PresetTour / TourSpot в ONVIF PTZ и туры Axxon One.
@@ -27261,7 +27346,7 @@ function cvEditCancel(id){const n=find(id)?.n;if(n&&cvSnap.has(id))cvRestore(n,c
 function cvEditDone(id){cvSnap.delete(id);setD(true);csEditSet(id,"streams",false)}
 function cvStreamsCardHtml(n){
   const c=cvCfgOf(n),con=drvSend(n),rtsp=camRtsp(n),objs=!!n.streams?.some(x=>x.uid),ed=(con||objs)&&csEditOn(n.id,"streams");
-  const acts=!con&&!objs?"":ed?`<button type="button" class="btn s" ${onEv("click",["cvEditCancel",`${n.id}`])}>${i18n("Отменить")}</button><button type="button" class="btn pri s" ${onEv("click",["cvEditDone",`${n.id}`])}>${i18n("Добавить в план")}</button>`
+  const acts=!con&&!objs||!can("patchUnit")?"":ed?`<button type="button" class="btn s" ${onEv("click",["cvEditCancel",`${n.id}`])}>${i18n("Отменить")}</button><button type="button" class="btn pri s" ${onEv("click",["cvEditDone",`${n.id}`])}>${i18n("Добавить в план")}</button>`
     :`<button type="button" class="btn s" ${onEv("click",["cvEditStart",`${n.id}`])}>${i18n("Изменить")}</button>`;
   const note=ed?`<div class="nt cv-push">${lu("triangle-alert",14)}${i18n("После изменения камера может перезапустить поток. Тогда видео и запись прервутся на несколько секунд.")}</div>`
     :"";
@@ -27407,7 +27492,7 @@ function ptzCardHtml(n){
   // подпись пресета идёт правкой: ADR-0111 доп. (1)
   const list=presetRows(n),nat=n.direct===false,off=n.online===false||nat,full=presetFree(n)==null;
   const rows=list.map(p=>`<tr data-preset="${p.n}"><td>${p.n}</td><td><input value="${escHtml(p.name)}" placeholder="${escHtml(`${i18n("Пресет")} ${p.n}`)}" aria-label="${i18n("Имя пресета")}" ${onEv("change",["presetName",`${n.id}`,p.n,onEv.value])}></td>
-    <td class="ca-x"><button type="button" class="btn s" data-preset-save ${off?"disabled":""} data-tip="${i18n(nat?"Камера за NAT. Связи с ней нет, поэтому здесь нельзя запомнить положение. Подпись можно":"Запомнить нынешнее положение камеры")}" ${onEv("click",["presetSave",`${n.id}`,p.n])}>${i18n("Запомнить здесь")}</button> <button type="button" class="btn s" ${onEv("click",["presetDel",`${n.id}`,p.n])}>${i18n("Удалить")}</button></td></tr>`).join("");
+    <td class="ca-x"><button type="button" class="btn s" data-preset-save ${off?"disabled":""} data-tip="${i18n(nat?"Камера за NAT. Связи с ней нет, поэтому здесь нельзя запомнить положение. Подпись можно":"Запомнить нынешнее положение камеры")}" data-needs="putUnitPreset" ${onEv("click",["presetSave",`${n.id}`,p.n])}>${i18n("Запомнить здесь")}</button> <button type="button" class="btn s" data-needs="deleteUnitPreset" ${onEv("click",["presetDel",`${n.id}`,p.n])}>${i18n("Удалить")}</button></td></tr>`).join("");
   return card("Пресеты",`${ptzPadHtml(n)}
     <p class="sub" ${nat?"data-preset-nat":""}>${i18n(nat?"Камера за NAT. Связи с ней нет, поэтому отсюда нельзя двигать камеру и запоминать положение. Подпись пресета можно":"Навести камеру по кадру выше. Держать кнопку, пока камера не придёт в нужное положение. Затем запомнить положение.")}</p>
     ${list.length?`<table class="ca-tbl"><thead><tr><th>№</th><th>${i18n("Имя")}</th><th></th></tr></thead><tbody>${rows}</tbody></table>`:`<p class="sub">${i18n("Пресетов нет")}</p>`}
@@ -27861,7 +27946,7 @@ function unitCardHtml(n){
   const o=unitOption(n),off=n.online===false;
   const props=(o?.properties||[]).map(p=>{const v=(n.properties||{})[p.key]??p.default??p.options?.[0]??"";
     return`<div><label>${escHtml(p.key)}</label>${p.options?`<select ${onEv("change",["unitPropSet",`${n.id}`,`${p.key}`,onEv.value])}>${p.options.map(x=>`<option value="${escHtml(x)}" ${x===v?"selected":""}>${escHtml(x)}</option>`).join("")}</select>`:`<input type="number" value="${escHtml(v)}" ${onEv("change",["unitPropSet",`${n.id}`,`${p.key}`,onEv.value])}>`}</div>`}).join("");
-  const ops=(n.operations||[]).map(x=>`<button type="button" class="btn s" data-unit-op="${escHtml(x)}" ${off?"disabled":""} ${onEv("click",["unitRun",`${n.id}`,`${x}`])}>${escHtml(unitOpLabel(x))}</button>`).join("");
+  const ops=(can("runUnitAction")?n.operations||[]:[]).map(x=>`<button type="button" class="btn s" data-unit-op="${escHtml(x)}" ${off?`disabled data-tip="${i18n("Нет связи с устройством. Команду можно отправить, когда связь вернётся.")}"`:""} ${onEv("click",["unitRun",`${n.id}`,`${x}`])}>${escHtml(unitOpLabel(x))}</button>`).join("");
   return card(LB[n.type],`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${devFld(n,"Имя","name",n.name)}${devFld(n,"Адрес","path",n.path||"")}${pfw(n,"model",fldRo("Шаблон",o?.name||n.model||"—"))}</div>
     ${props?`<div class="g" style="margin-top:10px">${props}</div>`:""}
     ${ops?`<div${pfa(n,"operations")}><p class="sub">${i18n("Команды — для проверки настройки")}</p><div style="display:flex;gap:6px;flex-wrap:wrap">${ops}</div></div>`:""}`)+childListCard(n,{title:"Дочерние"});
@@ -28333,7 +28418,7 @@ function formBase(n){
         <div class="mc"><span>${i18n("Томов в хранилище")}</span><b>${archVols(a).length}</b></div>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
-        ${k==="disk"&&n.mode==="part"&&!nodeFieldOff(n,"mode")?`<button type="button" class="btn s" ${onEv("click",["formatVolume",`${n.id}`])} ${n.state==="format"?"disabled":""}>${i18n("Форматировать…")}</button>`:""}${spec.check?`<button type="button" class="btn s" ${onEv("click",["volCheck",`${n.id}`])}>${i18n(k==="bucket"?"Проверить подключение":"Подключиться")}</button>`:""}
+        ${k==="disk"&&n.mode==="part"&&!nodeFieldOff(n,"mode")&&volFormatCan(n)?`<button type="button" class="btn s" data-vol-format ${onEv("click",["formatVolume",`${n.id}`])} ${volFormatWhy(n)?`disabled data-tip="${escHtml(i18n(volFormatWhy(n)))}"`:""}>${i18n("Форматировать…")}</button>`:""}${spec.check&&can("runUnitAction")?`<button type="button" class="btn s" ${onEv("click",["volCheck",`${n.id}`])}>${i18n(k==="bucket"?"Проверить подключение":"Подключиться")}</button>`:""}
         <button type="button" class="btn s" data-needs="kind:volume/delete" ${onEv("click",["deleteVolume",`${n.id}`])} ${volDelWhy(n)?`disabled data-tip="${escHtml(i18n(volDelWhy(n)))}"`:""}>${i18n("Удалить том")}</button>
       </div>
       <p class="sub" style="margin-top:10px">${i18n("Глубину и шифрование задают у хранилища. У тома задают место и размер.")}</p>
@@ -30924,7 +31009,7 @@ function rulesUI(){
   const chkWhy=pend?"Консоль удалит правило после отсчёта":why.length?"Правило с ошибкой нельзя проверить":"";
   // В шапке две главные кнопки; остальное — в «Ещё ▾» (то же меню, что по правой кнопке на строке дерева).
   const act=`<button type="button" class="btn s" data-fk="check" ${chkWhy?"disabled":""} data-tip="${chkWhy?i18n(chkWhy):i18n("Посмотреть, что сделало бы правило. Правило не выполнит действия")}" ${onEv("click",["ruleCheckOpen"])}>${i18n("Пробный запуск")}…</button>`+
-    `<button type="button" class="btn s" data-fk="run" ${runWhy?"disabled":""} data-tip="${runWhy?i18n(runWhy):i18n("Выполнить действия правила сейчас")}" ${onEv("click",["ruleRunNow"])}>${i18n("Запустить сейчас")}</button>`+
+    `<button type="button" class="btn s" data-fk="run" data-needs="runRule" ${runWhy?"disabled":""} data-tip="${runWhy?i18n(runWhy):i18n("Выполнить действия правила сейчас")}" ${onEv("click",["ruleRunNow"])}>${i18n("Запустить сейчас")}</button>`+
     `<button type="button" class="btn s" data-fk="more" aria-haspopup="menu" ${pend?"disabled":""} ${onEv("click",["ruleMore",onEv.event,`${r.id}`])}>${i18n("Ещё")}${CHEV_BTN}</button>`;
   paintMain(
     mainHd(i18n("Автоматизация"),`<span class="rl-h1" data-tip="${escHtml(r.name)}">${ruleIcon(r)} ${escHtml(r.name)}</span>`,ruleSumHtml(r),ruleTabsHtml(r),act)+
@@ -31023,7 +31108,7 @@ function ruleFiresCard(r,fires){
   // «Повторить» — под таблицей, для раскрытой записи, где что-то не выполнилось.
   const bad=items.filter(f=>ruleTraceOpen.has(ruleTraceKey(r,f))&&!f.watch&&f.steps.some(ruleRetryable)),rw=ruleRetryWhy(r);
   const retry=bad.map(f=>{const n=f.steps.filter(ruleRetryable).length;
-    return`<div class="rl-retry"><button type="button" class="btn s" data-k="${escHtml(ruleTraceKey(r,f))}" ${rw?`disabled data-tip="${escHtml(i18n(rw))}"`:""} ${onEv("click",["ruleTraceRetry",r.id,onEv.data("k")])}>${i18n("Повторить невыполненное")} (${n})</button>${bad.length>1?` <span class="sub">${escHtml(f.t)}</span>`:""}</div>`}).join("");
+    return`<div class="rl-retry"><button type="button" class="btn s" data-k="${escHtml(ruleTraceKey(r,f))}" ${rw?`disabled data-tip="${escHtml(i18n(rw))}"`:""} data-needs="retryRuleFire" ${onEv("click",["ruleTraceRetry",r.id,onEv.data("k")])}>${i18n("Повторить невыполненное")} (${n})</button>${bad.length>1?` <span class="sub">${escHtml(f.t)}</span>`:""}</div>`}).join("");
   return card("Последние запуски",
     `<p class="sub">${i18n("Журнал запусков хранится 30 дней")}</p>${chips}`+
     listBodyHtml({
@@ -31177,7 +31262,7 @@ function ruleCheckRender(){
     return`<div><label>${i18n("Шаг")} ${num}: ${escHtml(ctlKind(it).text(it,ruleRtVars(r)))}</label>${selHtml(outs,(rck.br||{})[key]||outs[0][0],`ruleCheckBr('${key}',this.value)`)}</div>`}).join("")}</div>`;
   h+=`<div class="g"><div><label>${i18n(r.start==="event"?"Время проверки":"Время запуска")}</label><input type="time" value="${escHtml(rck.time)}" ${onEv("change",["ruleCheckTime",onEv.value])}></div></div>
     <p class="sub">${i18n("Консоль проверяет режим объекта и лимит на это время. Правило ничего не выполнит.")}</p>`;
-  openBulkModal(title,h,`<button type="button" class="btn" ${onEv("click",["closeBulkModal"])}>${i18n("Закрыть")}</button><button type="button" class="btn pri" ${onEv("click",["ruleCheckRun"])}>${i18n("Запустить пробно")}</button>`,"bbox-wide");
+  openBulkModal(title,h,`<button type="button" class="btn" ${onEv("click",["closeBulkModal"])}>${i18n("Закрыть")}</button><button type="button" class="btn pri" data-needs="testRule" ${onEv("click",["ruleCheckRun"])}>${i18n("Запустить пробно")}</button>`,"bbox-wide");
 }
 function ruleCheckRun(){
   const r=curRule();if(!r||!rck)return;
@@ -31458,7 +31543,7 @@ function ruleOrderMove(id,d){
 function ruleOrderHtml(r){
   const l=ruleOrdList(r);if(l.length<2)return"";
   const i=l.indexOf(r),n=l.length-1;
-  const mv=(d,sym,t,dis)=>`<button type="button" class="btn s btn-icon" ${dis||rulePendingIds().has(r.id)?"disabled":""} data-tip="${i18n(t)}" aria-label="${i18n(t)}" data-fk="ord:${r.id}:${d}" ${onEv("click",["ruleOrderMove",`${r.id}`,d])}>${sym}</button>`;
+  const mv=(d,sym,t,dis)=>`<button type="button" class="btn s btn-icon" ${dis||rulePendingIds().has(r.id)?"disabled":""} data-tip="${i18n(t)}" aria-label="${i18n(t)}" data-fk="ord:${r.id}:${d}" data-needs="reorderRules" ${onEv("click",["ruleOrderMove",`${r.id}`,d])}>${sym}</button>`;
   return`<div class="rl-ord" role="group" aria-label="${i18n("Порядок выполнения")}"><div class="rl-th">${i18n("На это событие также реагируют ещё")} ${n} ${i18n(plural(n,"правило|правила|правил"))}</div>
     <ol class="rl-ordl">${l.map(b=>b===r
       ?`<li class="cur"><b>${escHtml(b.name)}</b> <span class="sub">· ${i18n("это правило")}</span> ${mv(-1,lu("arrow-up"),"Выполнять раньше",i===0)}${mv(1,lu("arrow-down"),"Выполнять позже",i===l.length-1)}</li>`
@@ -32859,7 +32944,7 @@ function ruleModesUI(){
       <optgroup label="${i18n("По расписанию")}">${SCHEDS.filter(x=>!x._gone&&(!x.own||x.id===m.sched)).map(x=>`<option value="${x.id}" ${x.id===m.sched?"selected":""}>${escHtml(x.own?`${x.name} (${i18n("только здесь")})`:x.name)}</option>`).join("")}</optgroup>
       <optgroup label="${i18n("Ещё")}"><option value="__new">${i18n("Новое расписание…")}</option></optgroup></select>`;
     const offSel=`<select aria-label="${escHtml(i18n("Что выключает режим")+" «"+m.name+"»")}" ${dis} ${onEv("change",["modeOffKind",`${m.id}`,onEv.value])}><option value="all" ${m.off.all?"selected":""}>${i18n("Все правила")}</option><option value="some" ${m.off.all?"":"selected"}>${i18n("Выбранные правила")}</option></select>`;
-    const nowCell=a?`<span class="um-on">${i18n("действует")}</span><div class="sub">${escHtml(umNowText())}</div>${a==="man"?`<button type="button" class="lk lk-act" ${onEv("click",["umOff"])}>${i18n("Вернуть по расписанию")}</button>`:""}`
+    const nowCell=a?`<span class="um-on">${i18n("действует")}</span><div class="sub">${escHtml(umNowText())}</div>${a==="man"?`<button type="button" class="lk lk-act" data-needs="setModeCurrent" ${onEv("click",["umOff"])}>${i18n("Вернуть по расписанию")}</button>`:""}`
       :man&&sch===m?`<span class="sub">${i18n("По расписанию, но до")} ${umHM(man.until)} ${i18n("его заменяет другой режим")}</span>`
       :`<button type="button" class="btn s" ${dis} ${onEv("click",["ruleModeSwitch",`${m.id}`])}>${i18n("Включить…")}</button>`;
     return`<tr data-mode="${m.id}" class="${m._pend?"pending":""}">
@@ -32870,7 +32955,7 @@ function ruleModesUI(){
       <td class="sch-ma"><button type="button" class="btn s btn-icon" ${m.sys||m._pend?`disabled data-tip="${i18n("Встроенный режим удалить нельзя")}"`:`data-tip="${i18n("Удалить режим…")}"`} aria-label="${i18n("Удалить режим")}" ${onEv("click",["modeDelAsk",`${m.id}`])}>${lu("x")}</button></td></tr>`;
   }).join("");
   // «Обычная работа» — не режим, а его отсутствие: строка без настроек, действует всё время, не занятое другими режимами
-  const baseNow=!cur?`<span class="um-on">${i18n("действует")}</span>${man?`<div class="sub">${escHtml(umNowText())}</div><button type="button" class="lk lk-act" ${onEv("click",["umOff"])}>${i18n("Вернуть по расписанию")}</button>`:""}`
+  const baseNow=!cur?`<span class="um-on">${i18n("действует")}</span>${man?`<div class="sub">${escHtml(umNowText())}</div><button type="button" class="lk lk-act" data-needs="setModeCurrent" ${onEv("click",["umOff"])}>${i18n("Вернуть по расписанию")}</button>`:""}`
     :`<button type="button" class="btn s" ${onEv("click",["ruleModeSwitch","none"])}>${i18n("Включить…")}</button>`;
   const baseRow=`<tr data-mode="none" class="um-base">
       <td><div class="sch-mn"><span class="sch-sw" style="background:var(--mu)"></span><b>${i18n("Обычная работа")}</b></div><div class="sub">${i18n("По умолчанию")}</div></td>
@@ -32880,7 +32965,7 @@ function ruleModesUI(){
       <td class="sch-ma"><button type="button" class="btn s btn-icon" disabled data-tip="${i18n("«Обычная работа» не режим. Удалить её нельзя.")}" aria-label="${i18n("Удалить режим")}">${lu("x")}</button></td></tr>`;
   const ov=umOverlapNow();
   const nowLine=`<span class="sch-sw lg" style="background:${umColor(cur)}"></span><span>${i18n("Сейчас")}: <b>${escHtml(umName(cur))}</b>${umNowText()?` <span class="sub">(${escHtml(umNowText())})</span>`:""}. ${cur?`${i18n("Режим выключает")} ${offNow.length} ${i18n(plural(offNow.length,"правило|правила|правил"))}.`:i18n("Все правила работают по своим условиям.")}${man?` ${i18n("После")} ${umHM(man.until)} ${i18n("действует режим по расписанию")}: «${escHtml(umName(back))}».`:""}</span>
-    ${man?`<button type="button" class="btn s" ${onEv("click",["umOff"])}>${i18n("Вернуть по расписанию")}</button>`:cur?`<button type="button" class="btn s" ${onEv("click",["ruleModeSwitch","none"])}>${i18n("Обычная работа…")}</button>`:""}`;
+    ${man?`<button type="button" class="btn s" data-needs="setModeCurrent" ${onEv("click",["umOff"])}>${i18n("Вернуть по расписанию")}</button>`:cur?`<button type="button" class="btn s" ${onEv("click",["ruleModeSwitch","none"])}>${i18n("Обычная работа…")}</button>`:""}`;
   paintMain(mainHd(i18n("Автоматизация"),i18n("Режимы"),"Режим выключает правила: все или выбранные. В каждый момент действует один режим или «Обычная работа». В «Обычной работе» все правила работают по своим условиям. Режим включает расписание или оператор на срок")+
     `<div class="sc">
       <div class="card"><div class="cb mode-now">${nowLine}</div></div>
@@ -33104,6 +33189,7 @@ function ruleOverviewUI(){
 
 // ── Запуск, копия ──
 function ruleRunNow(){
+  if(!can("runRule"))return;
   const r=curRule();
   if(!r||!r.on||ruleIssues(r).length||(ruleDraft&&ruleDraft.id===r.id)||rulePendingIds().has(r.id))return;
   // Запуск — это действия на живых устройствах: сначала показываем, что именно произойдёт.
@@ -34484,12 +34570,12 @@ function accStreamsUI(){
   if(!streamAccs){streamAccs=[];streamAccsLoad()}
   const grants=can("feature:streamGrants");
   const rows=streamAccs.map(a=>`<tr data-stream-acc="${escHtml(a.name)}"><td>${grants?`<button type="button" class="lk" ${onEv("click",["accGo",`stream:${a.name}`])}>${escHtml(a.name)}</button>`:escHtml(a.name)}</td><td>${i18n(a.disabled?"Отключена":"Включена")}</td>${grants?`<td class="sub">${accStreamSum(accStream(a.name))}</td>`:""}<td class="sub">${a.at?escHtml(clockText(a.at,false)):"—"}</td><td class="sub">${escHtml(a.by||"—")}</td><td class="ca-x">
-    <button type="button" class="btn s" ${onEv("click",["streamAccPass",`${a.name}`])}>${i18n("Новый пароль")}</button>
-    <button type="button" class="btn s" ${onEv("click",["streamAccOn",`${a.name}`,!!a.disabled])}>${i18n(a.disabled?"Включить":"Отключить")}</button>
-    <button type="button" class="btn s" ${onEv("click",["streamAccDel",`${a.name}`])}>${i18n("Удалить")}</button></td></tr>`).join("");
+    <button type="button" class="btn s" data-needs="resetStreamAccountPassword" ${onEv("click",["streamAccPass",`${a.name}`])}>${i18n("Новый пароль")}</button>
+    <button type="button" class="btn s" data-needs="patchStreamAccount" ${onEv("click",["streamAccOn",`${a.name}`,!!a.disabled])}>${i18n(a.disabled?"Включить":"Отключить")}</button>
+    <button type="button" class="btn s" data-needs="deleteStreamAccount" ${onEv("click",["streamAccDel",`${a.name}`])}>${i18n("Удалить")}</button></td></tr>`).join("");
   paintMain(mainHd("",i18n("Учётки потоков"),i18n(grants?"Внешние клиенты подключаются к потоку по этим учёткам. Доступ к камерам выдают здесь. Сервер учитывает его вместе с правами":"Для подключения внешних клиентов к потоку"),accListTabs(),accActsHtml())+
     `<div class="sc">${card("Учётки потоков",`<table class="ca-tbl"><thead><tr><th>${i18n("Имя")}</th><th>${i18n("Состояние")}</th>${grants?`<th>${i18n("Камеры")}</th>`:""}<th>${i18n("Изменена")}</th><th>${i18n("Кем")}</th><th></th></tr></thead><tbody>${rows}</tbody></table>
-      <div class="ca-foot"><input placeholder="${i18n("Имя учётки")}" aria-label="${i18n("Имя учётки")}" value="${escHtml(streamDraft)}" ${onEv("input",["streamDraftSet",onEv.value])}> <button type="button" class="btn s" ${onEv("click",["streamAccAdd"])}>${lu("plus")}${i18n("Учётка")}</button></div>`,`<span class="sub" style="font-weight:400">${streamAccs.length}</span>`)}</div>`);
+      <div class="ca-foot"><input placeholder="${i18n("Имя учётки")}" aria-label="${i18n("Имя учётки")}" value="${escHtml(streamDraft)}" ${onEv("input",["streamDraftSet",onEv.value])}> <button type="button" class="btn s" data-needs="createStreamAccount" ${onEv("click",["streamAccAdd"])}>${lu("plus")}${i18n("Учётка")}</button></div>`,`<span class="sub" style="font-weight:400">${streamAccs.length}</span>`)}</div>`);
 }
 // Снимок прав не пришёл: строка вместо раздела, запрос повторяется при новом заходе
 function accDownUI(){
@@ -35752,7 +35838,7 @@ function accUGroupUI(g){
 function accUGMenu(el,gid){
   const g=accUG(gid);if(!g)return;
   accMenuOpen(el,`<button type="button" class="mi" ${onEv("click",["accMenuClose"],["accUgOpen",`${gid}`])}>${i18n("Переименовать")}…</button>
-    ${g.src?`<button type="button" class="mi" ${g.src.status==="run"?"disabled":""} ${onEv("click",["accMenuClose"],["accSyncRun",`${g.src.cat}`,`${gid}`])}>${i18n("Синхронизировать сейчас")}</button>
+    ${g.src?`<button type="button" class="mi" ${g.src.status==="run"?"disabled":""} data-needs="syncCatalog" ${onEv("click",["accMenuClose"],["accSyncRun",`${g.src.cat}`,`${gid}`])}>${i18n("Синхронизировать сейчас")}</button>
     <button type="button" class="mi" ${onEv("click",["accMenuClose"],["accUGDetach",`${gid}`])}>${i18n("Сделать ручной группой")}…<small>${i18n("состав сохранится, синхронизация прекратится")}</small></button>`:""}
     <div class="acc-sep"></div><button type="button" class="mi danger" ${onEv("click",["accMenuClose"],["accUGDelete",`${gid}`])}>${i18n("Удалить группу")}…</button>`);
 }
@@ -35783,7 +35869,7 @@ function accGmHtml(g){
     const others=accUserRoles(u,false).filter(id=>!g.roles.includes(id)).map(id=>escHtml(accRoleName(id))).join(", ");
     return`<tr data-uid="${u.id}" class="${was?"":"chg"} ${accUserActive(u)?"":"off"} ${accGSel.has(u.id)?"sel":""}">${dir?"":`<td class="acc-ck">${me?"":`<input type="checkbox" class="acc-rowchk" ${accGSel.has(u.id)?"checked":""} aria-label="${i18n("Выбрать")} ${escHtml(u.login)}" ${onEv("change",["accGmPick",`${u.id}`,onEv.checked])}>`}</td>`}<td><button type="button" class="lk" ${onEv("click",["accGo",`user:${u.id}`])}>${escHtml(u.login)}</button>${u.ldap?` <span class="acc-chip sm" data-tip="LDAP ${escHtml(u.ldap)}">LDAP</span>`:""}${u.synced?` <span class="acc-chip sm" data-tip="${i18n("Консоль создала учётную запись при подключении группы каталога")}">${i18n("создан синхронизацией")}</span>`:""}</td><td>${escHtml(u.name)}</td>
       <td class="sub">${dir?i18n("из каталога"):i18n("вручную")}</td><td class="sub">${others||"—"}</td><td>${accUserStateHtml(u)}</td></tr>`};
-  const head=dir?`<button type="button" class="btn s" ${g.src.status==="run"?"disabled":""} ${onEv("click",["accSyncRun",`${g.src.cat}`,`${g.id}`])}>${i18n(g.src.status==="run"?"Идёт синхронизация…":"Синхронизировать сейчас")}</button>`
+  const head=dir?`<button type="button" class="btn s" ${g.src.status==="run"?"disabled":""} data-needs="syncCatalog" ${onEv("click",["accSyncRun",`${g.src.cat}`,`${g.id}`])}>${i18n(g.src.status==="run"?"Идёт синхронизация…":"Синхронизировать сейчас")}</button>`
     :`<button type="button" class="btn s pri" ${onEv("click",["accGmOpen",`${g.id}`])}>${i18n("Добавить пользователей…")}</button>`;
   const lock=dir?`<div class="nt acc-lock">${ACC_LOCK}<div class="acc-lock-t">${i18n("Состав управляется синхронизацией с")} «${escHtml(g.src.dn)}» ${i18n("каталога")} ${escHtml(cat?.n||g.src.cat)}. ${i18n("Последняя синхронизация:")} ${accSyncAgo(g.src.at)}. ${i18n("Чтобы изменить состав, изменить группу в каталоге")}</div></div>
     ${g.src.status==="err"?`<div class="nt err">${i18n("Ошибка синхронизации:")} ${escHtml(g.src.msg)}</div>`:""}`:"";
@@ -36074,7 +36160,7 @@ function accCatGrpHtml(c){
       <div><label>${i18n("Длительность")}</label><div>${c.dur?`${c.dur} ${i18n("с")}`:"—"}</div></div></div>
     ${c.status==="err"?`<div class="nt err" style="margin:10px 0 0">${i18n("Ошибка синхронизации:")} ${escHtml(c.msg)}</div>`:""}
     ${run?`<p class="acc-sync run" style="margin:10px 0 0">${i18n("Идёт синхронизация…")}</p>`:""}`,
-    `<button type="button" class="btn s" ${run?"disabled":""} ${onEv("click",["accSyncRun",`${c.id}`])}>${i18n("Синхронизировать сейчас")}</button>`);
+    `<button type="button" class="btn s" ${run?"disabled":""} data-needs="syncCatalog" ${onEv("click",["accSyncRun",`${c.id}`])}>${i18n("Синхронизировать сейчас")}</button>`);
   const items=c.avail.map((a,i)=>({a,i}));
   const list=listCard({key:"acccg:"+c.id,how:"acc",title:`${i18n("Группы и подразделения каталога")}: ${c.avail.length}`,items,text:x=>[x.a.n,x.a.dn],
     row:({a,i})=>{const g=att.find(x=>x.src.dn===a.dn),nw=a.logins.filter(l=>!have.has(l)).length;
@@ -38263,18 +38349,26 @@ function opRoot(op){while(op.redoOf){const up=logOps.find(x=>x.id===op.redoOf);i
 function opChain(op){return logOps.filter(x=>!x.revertOf&&opRoot(x)===op)}
 function opActsHtml(op){
   if(op.revertOf||(op.redoOf&&opRoot(op)!==op))return"";
-  const chain=opChain(op),undo=chain.find(x=>x.revertible),redo=chain.find(x=>x.redoable);
+  const chain=opChain(op),undo=can("revertOperation")&&chain.find(x=>x.revertible),redo=can("redoOperation")&&chain.find(x=>x.redoable);
   return`${undo?`<button type="button" class="btn s" data-op="${undo.id}" data-root="${op.id}" ${onEv("click",["opRevert",`${undo.id}`])}>${i18n("Отменить")}</button>`:""}${redo?`<button type="button" class="btn s" data-redo="${redo.id}" data-root="${op.id}" ${onEv("click",["opRedo",`${redo.id}`])}>${i18n("Повторить")}</button>`:""}`;
 }
 function opRow(op){
   const res=op.revertOf?i18n("откат"):op.redoOf?i18n("повтор"):op.single?i18n("правка"):i18n("групповая");
   return`<tr><td>${escHtml(clockText(op.finishedAt||op.createdAt,false))}</td><td>${escHtml(res)}</td><td>${escHtml(opTitle(op))}</td><td>${op.ok}${op.failed?` · ${i18n("не выполнено")} ${op.failed}`:""}</td><td>${opActsHtml(op)}</td></tr>`;
 }
+// Итог отката словами: «Возвращено: N», а если шаги не выполнены — их число и причина первого шага, который вернуть
+// нельзя (папки вне отката). Один текст у истории операций и у уведомления после групповой правки (запрос 100935Z, п. 2)
+function opRevertToast(id,p){
+  const say=why=>toast(p.failed?`${i18n("Возвращено")}: ${p.ok} · ${i18n("не выполнено")} ${p.failed}${why?` — ${why}`:""}`:`${i18n("Возвращено")}: ${p.ok}`);
+  if(!p.failed||!can("getOperation")){say("");return}
+  API.get(`/operations/${id}`).then(o=>{
+    const bad=(o.items||[]).filter(y=>y.state==="fail"),x=bad.find(y=>y.params?.reason==="folders")||bad.find(y=>y.code);
+    say(x?problemText({problem:{code:x.code,params:x.params}},find(x.targetId)?.n):"");
+  }).catch(()=>say(""));
+}
 function opRevert(id){
   API.post(`/operations/${id}/revert`).then(op=>opFollow(op,p=>{
-    const say=why=>toast(p.failed?`${i18n("Возвращено")}: ${p.ok} · ${i18n("не выполнено")} ${p.failed}${why?` — ${why}`:""}`:`${i18n("Возвращено")}: ${p.ok}`);
-    // Шаг, который вернуть нельзя, говорит словом: папки вне отката
-    if(p.failed)API.get(`/operations/${op.id}`).then(o=>{const x=o.items.find(y=>y.params?.reason==="folders");say(x?problemText({problem:{code:x.code,params:x.params}}):"")}).catch(()=>say(""));else say("");
+    opRevertToast(op.id,p);
     logOpsLoad();
   })).catch(e=>toast(problemText(e)));
 }
@@ -38715,7 +38809,7 @@ function pjTreeRow(lab,on,ev,ic,sub){return`<div class="n ${on?"on":""}" ${onEv(
 // «Операции» — отдельный экран раздела: отмена и повтор групповых правок
 function pjTreeOps(){
   if(!can("listOperations"))return"";
-  return`<div data-fk="ops"><div class="pj-tree-h">${pjEsc(i18n("Ещё"))}</div>${logFilt==="ops"?pjTreeRow(i18n("Все события"),false,["logGo","all"],"scroll-text"):""}${pjTreeRow(i18n("Операции"),logFilt==="ops",["logGo","ops"],"refresh-cw")}</div>`;
+  return`<div data-fk="ops"><div class="pj-tree-h">${pjEsc(i18n("Ещё"))}</div>${logFilt==="ops"&&!logNoJournal()?pjTreeRow(i18n("Все события"),false,["logGo","all"],"scroll-text"):""}${pjTreeRow(i18n("Операции"),logFilt==="ops",["logGo","ops"],"refresh-cw")}</div>`;
 }
 
 // ── Строка поиска журнала ──
@@ -38988,6 +39082,7 @@ function pjJoinQ(texts){
 }
 // Панель слева: условия поиска, сохранённые поиски и «Операции». Без поиска на сервере — прежние категории
 function treeLog(){
+  if(logNoJournal())return pjTreeOps();
   if(!pjSearchOn()){const q=qval();return logCats.filter(c=>matchesText(q,c.n)).map(c=>`<div class="n ${logFilt===c.id?"on":""}" data-go="log:${c.id}" ${onEv("click",["logGo",c.id])}><span class="tw"></span><span class="ici">${lu("scroll-text")}</span><span class="nm">${hlText(c.n,q)}</span></div>`).join("")}
   const sv=pjaSaved(),fac=pjFacetsOn()&&pjRes?.fac;
   return`${fac?`${pjbSec("Категория","cats",false)}${pjbSec("Событие","kinds",true)}${pjbSec("Объект","objs",true)}${pjbSec("Пользователь","users",true)}`:""}
@@ -39025,7 +39120,10 @@ function pjaFocusGo(){if(!pjaHdOn())return false;const i=document.getElementById
 // Текст из поля ушёл в общий поиск: отбор журнала его больше не держит
 function pjaGlobal(q){pjaIn="";pjaSugOpen=false;pjaFocus=false;pjQ.text=pjaTexts.join(" ");goApp("hw");
   setTimeout(()=>{const i=document.getElementById("gq");if(!i)return;i.value=q;i.focus();goType(q)},0)}
+// Раздел виден и без журнала, если система объявила listOperations (запрос 100935Z, п. 3): тогда в нём только «Операции»
+function logNoJournal(){return!can("listJournal")}
 function logUI(){
+  if(logNoJournal()&&logFilt!=="ops"){logFilt="ops";logOpsLoad()}
   if(logFilt==="ops"){logOpsUI();return}
   if(pjSearchOn())logFilt="all";
   pjRun();
@@ -39079,7 +39177,7 @@ function pjaCondsGo(){const r=document.getElementById("pjaConds");if(!r)return;r
 // Глобальный поиск ведёт в «Журнал» по категориям прежнего журнала (logCats): категория становится условием
 const PJ_LOGCAT={audit:["audit"],alarm:["alarm","error"],info:["info"]};
 function logGo(id){
-  if(id==="ops"){logFilt="ops";logOpsLoad();paint();return}
+  if(id==="ops"||logNoJournal()){logFilt="ops";logOpsLoad();paint();return}
   if(pjSearchOn()){logFilt="all";const c=PJ_LOGCAT[id];pjQ={...pjQ,cats:c?new Set(c):null}}else logFilt=id;
   paint();
 }
@@ -40490,9 +40588,13 @@ function formatVolume(id){
   const v=volById(id),a=v&&archById(v.archId);if(!v||!a)return;
   askConfirm("Форматировать том",`${i18n("Диск")} ${escHtml(v.disk)} ${i18n("сервер отформатирует в SolidStore для хранилища")} «${escHtml(locName(a))}».`,
     i18n("Форматирование удалит все данные на диске, также записи этого тома."),"Форматировать",()=>{
-      // Форматирует сервер: сразу «Форматируется», «Готов» приходит событием
-      // Команда format долгая: ответ — операция, состояние тома — событием
-      unitAction(id,"format").then(()=>{volFormatting.add(id);return API.get(`/units/${id}`)}).then(u=>{hwApplyUnit(u);gear()}).catch(e=>toast(problemText(e)));
+      // Форматирует сервер: сразу «Форматируется», итог — по операции команды format (opSettle). Ответ без операции —
+      // итог по состоянию тома: переход format → ready (hwApplyVolume)
+      const reread=()=>API.get(`/units/${id}`).then(u=>{hwApplyUnit(u);gear()}).catch(()=>{});
+      volFormatting.set(id,{op:false,seen:false});
+      unitAction(id,"format",null,{started:()=>{const f=volFormatting.get(id);if(f)f.op=true;reread()}})
+        .then(()=>{if(volFormatting.get(id)?.op)volFormatEnd(id,true);else reread()})
+        .catch(e=>{if(volFormatting.has(id))volFormatEnd(id,false,e);else toast(problemText(e,v))});
     },{rawMsg:true});
 }
 // Новый том того же типа: у локального — следующий свободный диск сервера.
@@ -41318,9 +41420,9 @@ function rwCardsHtml(n){
   if(n.archiveJobs===false)return card("Скан и обход",`<p class="sub" data-rw-off>${i18n("Скан и обход недоступны. Записи этой камеры хранятся в другом кластере")}</p>`);
   rwOpen(n);
   const out=[];
-  if(can("listArchiveWatches")&&recEdge(n))out.push(card("Обход архива устройства",`<p class="sub">${i18n("Детектор всё время проверяет архив устройства, без потока на сервер.")}</p>${rw.watches.length?`<table class="ca-tbl"><thead><tr><th>${i18n("Детектор")}</th><th>${i18n("Дошёл до")}</th><th>${i18n("Сохраняет")}</th><th></th></tr></thead><tbody>${rw.watches.map(w=>`<tr data-watch="${w.id}"><td>${escHtml(detKindRu(w.detectorKind))}</td><td>${w.through?escHtml(clockText(w.through,false)):"—"}${w.overrunSec?`<div class="bk-hint">${i18n("устройство стёрло раньше")}: ${escHtml(lagText(w.overrunSec))}</div>`:""}</td><td>${i18n(RW_KEEP[w.keep]||w.keep)}${w.archiveId?`<div class="bk-hint">${escHtml(locName(archById(w.archiveId)||{name:""}))}</div>`:""}</td><td class="ca-x"><div class="sw ${w.enabled?"on":""}" ${onEv("click",["rwWatchToggle",`${w.id}`])}></div> <button type="button" class="btn s" ${onEv("click",["rwWatchEdit",`${n.id}`,`${w.id}`])}>${i18n("Изменить")}</button> <button type="button" class="btn s" ${onEv("click",["rwWatchDel",`${w.id}`])}>${i18n("Снять")}</button></td></tr>`).join("")}</tbody></table>`:""}`,
+  if(can("listArchiveWatches")&&recEdge(n))out.push(card("Обход архива устройства",`<p class="sub">${i18n("Детектор всё время проверяет архив устройства, без потока на сервер.")}</p>${rw.watches.length?`<table class="ca-tbl"><thead><tr><th>${i18n("Детектор")}</th><th>${i18n("Дошёл до")}</th><th>${i18n("Сохраняет")}</th><th></th></tr></thead><tbody>${rw.watches.map(w=>`<tr data-watch="${w.id}"><td>${escHtml(detKindRu(w.detectorKind))}</td><td>${w.through?escHtml(clockText(w.through,false)):"—"}${w.overrunSec?`<div class="bk-hint">${i18n("устройство стёрло раньше")}: ${escHtml(lagText(w.overrunSec))}</div>`:""}</td><td>${i18n(RW_KEEP[w.keep]||w.keep)}${w.archiveId?`<div class="bk-hint">${escHtml(locName(archById(w.archiveId)||{name:""}))}</div>`:""}</td><td class="ca-x"><div class="sw ${w.enabled?"on":""}" data-needs="patchArchiveWatch" ${onEv("click",["rwWatchToggle",`${w.id}`])}></div> <button type="button" class="btn s" ${onEv("click",["rwWatchEdit",`${n.id}`,`${w.id}`])}>${i18n("Изменить")}</button> <button type="button" class="btn s" data-needs="deleteArchiveWatch" ${onEv("click",["rwWatchDel",`${w.id}`])}>${i18n("Снять")}</button></td></tr>`).join("")}</tbody></table>`:""}`,
     `<button type="button" class="btn s" data-needs="createArchiveWatch" data-watch-add ${onEv("click",["rwWatchEdit",`${n.id}`,""])}>${lu("plus")}${i18n("Обход")}</button>`));
-  if(can("listArchiveScans")&&camArchs(n).length)out.push(card("Скан архива",`<p class="sub">${i18n("Детектор проверяет отрезок записи. Итог появится, когда задача закончится.")}</p>${rw.scans.length?`<table class="ca-tbl"><thead><tr><th>${i18n("Детектор")}</th><th>${i18n("Отрезок")}</th><th>${i18n("Итог")}</th><th></th></tr></thead><tbody>${rw.scans.map(x=>`<tr data-scan="${x.id}"><td>${escHtml(detKindRu(x.detectorKind))}</td><td>${escHtml(clockText(x.from,false))} – ${escHtml(clockText(x.to,false))}</td><td>${x.result?`${i18n(x.result.end==="done"?"готово":"не вышло")}: ${i18n("событий")} ${x.result.events}, ${Math.round(x.result.covered/x.result.asked*100)||0}%${x.result.why?` · ${escHtml(x.result.why)}`:""}`:i18n("идёт")}</td><td class="ca-x"><button type="button" class="btn s" ${onEv("click",["rwScanDel",`${x.id}`])}>${i18n(x.result?"Убрать":"Отменить")}</button></td></tr>`).join("")}</tbody></table>`:""}`,
+  if(can("listArchiveScans")&&camArchs(n).length)out.push(card("Скан архива",`<p class="sub">${i18n("Детектор проверяет отрезок записи. Итог появится, когда задача закончится.")}</p>${rw.scans.length?`<table class="ca-tbl"><thead><tr><th>${i18n("Детектор")}</th><th>${i18n("Отрезок")}</th><th>${i18n("Итог")}</th><th></th></tr></thead><tbody>${rw.scans.map(x=>`<tr data-scan="${x.id}"><td>${escHtml(detKindRu(x.detectorKind))}</td><td>${escHtml(clockText(x.from,false))} – ${escHtml(clockText(x.to,false))}</td><td>${x.result?`${i18n(x.result.end==="done"?"готово":"не вышло")}: ${i18n("событий")} ${x.result.events}, ${Math.round(x.result.covered/x.result.asked*100)||0}%${x.result.why?` · ${escHtml(x.result.why)}`:""}`:i18n("идёт")}</td><td class="ca-x"><button type="button" class="btn s" data-needs="deleteArchiveScan" ${onEv("click",["rwScanDel",`${x.id}`])}>${i18n(x.result?"Убрать":"Отменить")}</button></td></tr>`).join("")}</tbody></table>`:""}`,
     `<button type="button" class="btn s" data-needs="createArchiveScan" data-scan-add ${onEv("click",["rwScanNew",`${n.id}`])}>${lu("plus")}${i18n("Скан")}</button>`));
   return out.join("");
 }
@@ -45242,11 +45344,20 @@ function busyIds(){
 // Откат и повтор очередь не показывает, но это тоже операции: их объекты заняты до конца
 const opRunning=new Map();
 function opBusyPaint(){treeMatchCache.clear();searchMatchCache.clear();renderTreeSoon();if(sel&&(app==="hw"||app==="dev"||app==="srvs"))gear()}
-function opFollow(op,done){
-  if(op.state==="done"){done({state:op.state,ok:op.ok,failed:op.failed,cancelled:op.cancelled});return}
-  opRunning.set(op.id,new Set(op.items.map(x=>x.targetId)));
-  opBusyPaint();
-  opWait.set(op.id,p=>{opRunning.delete(op.id);opBusyPaint();done(p)});
+// Ждать итог операции (откат, повтор, команда объекта). Контракт не обещает, что ответ на запрос придёт раньше событий:
+// у быстрого сервера operation.finished приходит до ответа, и ожидание, поставленное после, его не дождётся. Поэтому,
+// поставив ожидание, консоль один раз читает GET /operations/{id} и сразу снимает ожидание, если операция уже кончилась
+// (запрос 100935Z, п. 1). Так же закрывается потеря события при переподключении потока
+function opSum(o){return{state:o.state,ok:o.ok,failed:o.failed,cancelled:o.cancelled}}
+function opFollow(op,done,o){
+  if(op.state==="done"){done(opSum(op));return}
+  const busy=!o?.free;
+  if(busy){opRunning.set(op.id,new Set((op.items||[]).map(x=>x.targetId)));opBusyPaint()}
+  opWait.set(op.id,p=>{if(busy){opRunning.delete(op.id);opBusyPaint()}done(p)});
+  if(can("getOperation"))API.get(`/operations/${op.id}`).then(o=>{
+    const w=opWait.get(op.id);
+    if(w&&o?.state==="done"){opWait.delete(op.id);w(opSum(o))}
+  }).catch(()=>{});
 }
 function blockedId(id){return pendingDelHas(id)||busyIds().has(id)}
 // Правка объекта, над которым идёт групповая операция: отказ тостом.
@@ -45927,7 +46038,7 @@ function bulkAddToDomain(did,sure){
     },8000);
   }).catch(e=>toast(problemText(e)));
 }
-function bulkCanRename(n){return !handOf(n,"domain")&&!handOf(n,"folder")&&n.type!=="vol"}
+function bulkCanRename(n){return can("patchUnit")&&!handOf(n,"domain")&&!handOf(n,"folder")&&n.type!=="vol"}
 // Параметры одного типа: те же поля, что в карточке объекта.
 function bulkParamsHtml(kind,nodes){
   const ps=typeParams(kind,nodes[0]);if(!ps.length)return"";
@@ -47805,7 +47916,8 @@ function queueFinish(){
   // Принятое ещё не применено и откату не подлежит: «Применено» с «Отменить» здесь было бы неправдой
   if(kept){toast(i18n("Принято, применится"));return}
   const label=bq.steps.length===1?i18n(bq.steps[0].label):`${bq.ok} ${plural(bq.ok,"операция|операции|операций")}`;
-  if(bq.undo&&bq.ok){
+  // «Отменить» операции на сервере — revertOperation: без неё уведомление без кнопки
+  if(bq.undo&&bq.ok&&(!bq.api||can("revertOperation"))){
     const q=bq;
     toastAction("undo",`${i18n("Применено")}: ${label} · ${q.ok}`,i18n("Отменить"),()=>{
       // Откат на сервере — обратная операция: объекты возвращаются к «до»
@@ -47813,7 +47925,7 @@ function queueFinish(){
         API.post(`/operations/${q.api}/revert`).then(op=>opFollow(op,p=>{
           if(bq===q)bq=null;
           treeMatchCache.clear();searchMatchCache.clear();renderRailStatus();paint();
-          toast(`${i18n("Возвращено")}: ${p.ok}`);
+          opRevertToast(op.id,p);
         })).catch(e=>toast(problemText(e)));
         return;
       }
@@ -47873,7 +47985,8 @@ function openQueueModal(){
 function queueFootHtml(){
   if(!bq)return"";
   if(bq.finished)return`<button type="button" class="btn pri" ${onEv("click",["openReport"])}>${i18n("Открыть отчёт")}</button>`;
-  return`<button type="button" class="btn" ${onEv("click",["queueCancel"])}>${i18n("Отменить оставшееся")}</button><span class="tfoot-gap"></span><button type="button" class="btn" ${onEv("click",["closeBulkModal"])}>${i18n("Свернуть")}</button>`;
+  // Операцию на сервере отменяет cancelOperation: система без неё отмену не предлагает
+  return`${!bq.api||can("cancelOperation")?`<button type="button" class="btn" ${onEv("click",["queueCancel"])}>${i18n("Отменить оставшееся")}</button>`:""}<span class="tfoot-gap"></span><button type="button" class="btn" ${onEv("click",["closeBulkModal"])}>${i18n("Свернуть")}</button>`;
 }
 function syncQueueModal(){
   const m=document.getElementById("bmodal");
@@ -47915,7 +48028,7 @@ function openReport(){
   reportFilter=bq.fail?"bad":"all";
   const bad=reportRows().filter(r=>r.o.state==="fail").length;
   openBulkModal(`${i18n("Отчёт")} · ${bq.title}: ${i18n("применено")} ${bq.ok}${bad?` · ${i18n("не удалось")} ${bad}`:""}${bq.skipped?` · ${i18n("пропущено")} ${bq.skipped}`:""}`,reportModalHtml(),
-    `${bad?`<button type="button" class="btn" ${onEv("click",["retryFailed"])}>${i18n("Повторить неудачные")} (${bad})</button>`:""}<button type="button" class="btn" ${onEv("click",["showReportInTree"])}>${i18n("Показать в дереве")}</button><button type="button" class="btn" ${onEv("click",["saveReportCsv"])}>${i18n("Сохранить CSV")}</button><span class="tfoot-gap"></span><button type="button" class="btn pri" ${onEv("click",["closeBulkModal"])}>${i18n("Закрыть")}</button>`,"bbox-wide");
+    `${bad&&(!bq.api||can("retryFailedOperation"))?`<button type="button" class="btn" ${onEv("click",["retryFailed"])}>${i18n("Повторить неудачные")} (${bad})</button>`:""}<button type="button" class="btn" ${onEv("click",["showReportInTree"])}>${i18n("Показать в дереве")}</button><button type="button" class="btn" ${onEv("click",["saveReportCsv"])}>${i18n("Сохранить CSV")}</button><span class="tfoot-gap"></span><button type="button" class="btn pri" ${onEv("click",["closeBulkModal"])}>${i18n("Закрыть")}</button>`,"bbox-wide");
 }
 function syncReport(){const m=document.getElementById("bmodal");if(m?.classList.contains("open"))document.getElementById("bmBody").innerHTML=reportModalHtml()}
 function retryFailed(){
