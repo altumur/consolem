@@ -34206,6 +34206,65 @@
    }
   },
   {
+   "uid": "30000337-0000-4000-8000-000000000000",
+   "kind": "eventsrc",
+   "parentId": "30000046-0000-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Касса регистратора №1",
+   "version": "1",
+   "properties": {
+    "short": "8",
+    "vendor": "PosXml",
+    "model": "PosXml Device",
+    "ip": "192.168.1.71",
+    "port": 2555,
+    "cameraId": null,
+    "words": [],
+    "enabled": true,
+    "serverId": "20000001-0000-4000-8000-000000000000",
+    "overlayDelayMs": 0,
+    "overlayDurationSec": 10,
+    "overlays": [
+     {
+      "cameraId": "30000041-0000-4000-8000-000000000000",
+      "area": {
+       "x": 0.02,
+       "y": 0.04,
+       "w": 0.52,
+       "h": 0.74
+      }
+     }
+    ]
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000338-0000-4000-8000-000000000000",
+   "kind": "eventsrc",
+   "parentId": "30000046-0000-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Касса регистратора №2",
+   "version": "1",
+   "properties": {
+    "short": "9",
+    "vendor": "PosXml",
+    "model": "PosXml Device",
+    "ip": "192.168.1.72",
+    "port": 2555,
+    "cameraId": null,
+    "words": [],
+    "enabled": false,
+    "serverId": "20000001-0000-4000-8000-000000000000",
+    "overlayDelayMs": 0,
+    "overlayDurationSec": 10
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
    "uid": "30000083-0000-4000-8000-000000000000",
    "kind": "acfa",
    "parentId": null,

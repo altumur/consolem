@@ -1483,8 +1483,9 @@ select:not([multiple]){white-space:nowrap;overflow:hidden}:root select:not([mult
 .rl-seg button.on{background:var(--one-accent);color:var(--one-accent-on)}
 .rl-seg button.on:hover:not(:disabled){background:var(--one-primary-hover)}
 .rl-seg button:disabled{color:var(--one-fg-disabled);cursor:default}
-.tbl-seg{margin-bottom:12px}
-.tbl-scope .bk-facet-l{width:96px}
+.lan-seg{margin-bottom:12px}
+.lan-scope .lan-chips{margin-bottom:0}
+.lan-scope .bk-facet-l,.fl-facets .bk-facet-l{width:92px}
 .rl-seg button.on:disabled{background:var(--one-control-disabled);color:var(--one-fg-disabled)}
 .rl-rate{display:flex;align-items:center;gap:6px}
 .rl-rate input{width:80px}
@@ -4771,7 +4772,7 @@ const statusFilts=new Set();
 const STATUS_FILTERS_RU=[["run","Работает"],["nosignal","Нет сигнала"],["off","Выключено"],["license","Лицензия превышена"]];
 const STATUS_FILTERS_EN=[["run","Running"],["nosignal","No signal"],["off","Off"],["license","License exceeded"]];
 const STATUS_FILTERS=[...STATUS_FILTERS_RU];
-const tblFilt={cams:{},acfa:{},evs:{}};
+const tblFilt={cams:{},acfa:{}};
 const CAMS_TBL_COLS=[["ip","IP-адрес",112],["port","Порт",48],["vendor","Производитель",108],["model","Модель",108],["name","Название",180],["id","ID",68],["lat","Широта",78],["lon","Долгота",78],["azimuth","Азимут",72]];
 const DEVICE_CSV_SPEC=[["ip","IP-адрес"],["port","Порт"],["vendor","Производитель"],["model","Модель"],["user","Логин"],["pass","Пароль"],["identifier","ID"],["short","Короткое имя"],["name","Имя объекта"],["lat","Широта"],["lon","Долгота"],["azimuth","Азимут"],["archive","Имя архива"],["record","Режим записи"],["group","Папка"],["rtspUrl","Адрес RTSP"]];
 const CSV_HEADER_TO_KEY=(()=>{const m={};DEVICE_CSV_SPEC.forEach(([k,l])=>{m[l.toLowerCase()]=k;m[k.toLowerCase()]=k});m["название"]="name";m["азимут"]="azimuth";m["тип строки"]="rowKind";m["импорт"]="importFlag";
@@ -15977,15 +15978,12 @@ function legacyClipboard(text){
   return ok;
 }
 function tblPageKey(kind){const n=tableNode();return kind+":"+(n?n.id:"")}
-const TBL_WRAP={cams:"camsTbl",acfa:"acfaTbl",evs:"evsTbl"};
-const tblHtml=(kind,tn)=>kind==="cams"?camsTableHtml(tn):kind==="evs"?evsTableHtml(tn):acfaTableHtml(tn);
 function repaintTbl(kind){
-  const wrap=document.getElementById(TBL_WRAP[kind]);
+  const wrap=document.getElementById(kind==="cams"?"camsTbl":"acfaTbl");
   const tn=tableNode();
   if(!wrap||!tn){gear();return}
-  const snap=bulkScopeSnap();
-  wrap.outerHTML=tblHtml(kind,tn);
-  tsFixInd();bulkScopeFlip(snap);
+  wrap.outerHTML=kind==="cams"?camsTableHtml(tn):acfaTableHtml(tn);
+  tsFixInd();
 }
 function setTblFilt(kind,key,val){
   tblFilt[kind][key]=val;
@@ -15997,42 +15995,16 @@ function setTblFilt(kind,key,val){
 }
 function tblFiltPaint(kind,key,late){
   const f=`[data-tf="${kind}-${key}"]`,back=typeFocused(late,f);
-  const wrap=document.getElementById(TBL_WRAP[kind]);
+  const wrap=document.getElementById(kind==="cams"?"camsTbl":"acfaTbl");
   const caret=document.activeElement?.selectionStart;
   if(!wrap){gear();return}
   const tn=tableNode();if(!tn){gear();return}
-  wrap.outerHTML=tblHtml(kind,tn);
+  wrap.outerHTML=kind==="cams"?camsTableHtml(tn):acfaTableHtml(tn);
   tsFixInd();
   const el=back&&document.querySelector(f);
   if(el){el.focus();if(caret!=null)try{el.setSelectionRange(caret,caret)}catch(e){}}
 }
-function clearTblFilt(kind){tblFilt[kind]={};if(kind==="cams")camsF.delete(tableNode()?.id);if(kind==="evs")evsF.delete(tableNode()?.id);resetPage(tblPageKey(kind));gear()}
-// ── Чипы над таблицей: производитель и модель камер (F61), тип и состояние источников (F58) ──
-// Образец — «Каналы» IP-сервера: счётчики по таблице без этого измерения, «ещё N», второй щелчок снимает чип.
-// Модель показывает только модели выбранного производителя (счётчики идут по facetHit), смена производителя снимает модель
-const CAMS_DIMS=[["vendor","производители",r=>r.vendor||""],["model","модели",r=>r.model||""]];
-const EVS_DIMS=[["type","тип",r=>r.type],["state","состояние",r=>r.state,i18n]];
-const camsF=new Map(),camsMore=new Map(),evsF=new Map(),evsMore=new Map();
-const tblFacetOf=(m,id)=>{if(!m.has(id))m.set(id,{});return m.get(id)};
-function camsFacetOn(id){return Object.values(camsF.get(id)||{}).some(Boolean)}
-function tblFacetSet(kind,d,v){
-  const id=tableNode()?.id,f=tblFacetOf(kind==="cams"?camsF:evsF,id);
-  if(f[d]===v)delete f[d];else f[d]=v;
-  if(kind==="cams"&&d==="vendor")delete f.model;
-  resetPage(tblPageKey(kind));repaintTbl(kind);
-}
-function tblFacetClear(kind){(kind==="cams"?camsF:evsF).set(tableNode()?.id,{});resetPage(tblPageKey(kind));repaintTbl(kind)}
-function tblFacetMore(kind,d){const m=kind==="cams"?camsMore:evsMore,id=tableNode()?.id;if(!m.has(id))m.set(id,new Set());m.get(id).add(d);repaintTbl(kind)}
-// Блок «Показать» по образцу .bk-scope: «все», чипы, итог «Показано N из M»
-function tblScopeHtml(kind,dims,scope,shown,total,fmap,mmap,said){
-  const id=tableNode()?.id,f=tblFacetOf(fmap,id),on=Object.values(f).some(Boolean);
-  const facets=facetRowsHtml(dims,scope,f,"tblFacetSetOf"+kind,mmap.get(id)||new Set(),"tblFacetMoreOf"+kind);
-  return`<div class="bk-sum bk-scope tbl-scope"><div class="bk-scope-h"><span class="bk-scope-l">${i18n("Показать")}</span><button type="button" data-fk="all" class="stchip ${on?"":"on"}" ${onEv("click",["tblFacetClear",`${kind}`])}><span class="stchip-lab">${i18n("все")}</span><span class="stchip-cnt">${scope.length}</span></button>${facets?`<span class="sub bk-scope-or" data-fk="or">${i18n("или уточните")}:</span>`:""}</div>${facets}${on?`<div class="bk-scope-sum on" data-fk="sum">${i18n("Показано")} <b>${shown} ${i18n("из")} ${total}</b>${said?`: ${escHtml(said)}`:""}</div>`:""}</div>`;
-}
-function tblFacetSetOfcams(d,v){tblFacetSet("cams",d,v)}
-function tblFacetSetOfevs(d,v){tblFacetSet("evs",d,v)}
-function tblFacetMoreOfcams(d){tblFacetMore("cams",d)}
-function tblFacetMoreOfevs(d){tblFacetMore("evs",d)}
+function clearTblFilt(kind){tblFilt[kind]={};resetPage(tblPageKey(kind));gear()}
 function toggleTblOpen(id,e){e.stopPropagation();if(tblOpen.has(id))tblOpen.delete(id);else tblOpen.add(id);
   const tn=tableNode();if(tn){const wrap=document.getElementById("camsTbl");if(wrap)wrap.outerHTML=camsTableHtml(tn);else gear()}else gear()
 }
@@ -16061,7 +16033,7 @@ function camTblTd(r,field,val){
   return `<td>${escHtml(val)}</td>`;
 }
 function collectCamRows(server,opts={}){
-  const rows=[],filtering=Object.keys(tblFilt.cams).some(k=>!!(tblFilt.cams[k]&&String(tblFilt.cams[k]).trim()))||camsFacetOn(server.id);
+  const rows=[],filtering=Object.keys(tblFilt.cams).some(k=>!!(tblFilt.cams[k]&&String(tblFilt.cams[k]).trim()));
   const showIpsrvKids=!!opts.expandIpsrv||filtering;
   (server.devices||[]).forEach(d=>{
     if(handCam(d))rows.push(camRowFromDevice(d,0));
@@ -16111,7 +16083,7 @@ function stopCamsColResize(){
   document.body.classList.remove("gtbl-col-resizing");
 }
 function matchCamTblRow(r,filt){
-  const cols=[["ip","ip"],["port","port"],["id","devId"],["lat","lat"],["lon","lon"],["azimuth","azimuth"]];
+  const cols=[["ip","ip"],["port","port"],["vendor","vendor"],["model","model"],["id","devId"],["lat","lat"],["lon","lon"],["azimuth","azimuth"]];
   if(!cols.every(([fk,rk])=>{const q=(filt[fk]||"").trim().toLowerCase();return!q||String(r[rk]??"").toLowerCase().includes(q)}))return false;
   const nameQ=(filt.name||"").trim().toLowerCase();
   if(nameQ&&!String(r.label??"").toLowerCase().includes(nameQ)&&!String(r.name??"").toLowerCase().includes(nameQ)&&!String(r.short??"").toLowerCase().includes(nameQ))return false;
@@ -16126,14 +16098,13 @@ function countServerCameras(server){
   return n;
 }
 function getCamsTableRows(server,opts={}){
-  const filt=tblFilt.cams,cf=camsF.get(server.id)||{};
+  const filt=tblFilt.cams;
   let rows=collectCamRows(server,opts);
-  const filtering=Object.keys(filt).some(k=>!!(filt[k]&&String(filt[k]).trim()))||(!opts.noFacets&&camsFacetOn(server.id));
+  const filtering=Object.keys(filt).some(k=>!!(filt[k]&&String(filt[k]).trim()));
   if(filtering){
-    const hit=rows.filter(r=>matchCamTblRow(r,filt)&&(opts.noFacets||facetHit(CAMS_DIMS,r,cf)));
+    const hit=rows.filter(r=>matchCamTblRow(r,filt));
     const keep=new Set(hit.map(r=>r.id));
     hit.filter(r=>r.parent).forEach(r=>keep.add(r.parent));
-    hit.filter(r=>r.kind==="ipsrv").forEach(r=>rows.forEach(x=>{if(x.parent===r.id)keep.add(x.id)}));
     rows=rows.filter(r=>keep.has(r.id));
   }
   return rows;
@@ -16225,7 +16196,7 @@ const LAN_COLS=[["name","Название"],["ip","IP-адрес"],["mac","MAC"]
 const LAN_REC_COLS=[["name","Камера"],["bind","Запись"],["stream","Поток"],["pre","Предзапись"],["ret","Срок"],["dec","Прореживание"],["days","Дней записи"]];
 function lanCols(n){return lanIsPlace(n)?LAN_COLS:LAN_REC_COLS}
 const LAN_CHIPS=[["all","Все"],["here","Здесь"],["free","Свободные"],["other","В другом месте"],["none","Нет в системе"]];
-const lan={owner:null,q:"",sort:"name",dir:1,chip:"all",sel:new Set(),arch:null,rec:"always",state:"idle",progress:0,net:[]};
+const lan={owner:null,q:"",sort:"name",dir:1,chip:"all",sel:new Set(),arch:null,rec:"always",state:"idle",progress:0,net:[],view:"cam",vf:{vendor:"",model:""},vmore:new Set(),evchip:"all"};
 function lanIsFolder(n){return!!n&&handOf(n,"folder")}
 function lanIsArch(n){return!!n&&n.type==="archive"}
 function lanIsDomain(n){return!!n&&handOf(n,"domain")}
@@ -16251,6 +16222,7 @@ function lanEnsure(n){
   if(lan.owner===n.id)return;
   lanStopSearch();
   lan.owner=n.id;lan.q="";lan.sort="name";lan.dir=1;lan.sel.clear();lanMoreOpen.clear();
+  lan.view="cam";lan.vf={vendor:"",model:""};lan.vmore=new Set();lan.evchip="all";
   // У архива закладка называется «Камеры», так что первым делом показываем
   // тех, кто сюда пишет; остальные — в соседних чипах.
   lan.chip=lanIsPlace(n)?"all":"here";
@@ -16375,13 +16347,14 @@ function lanRows(n){
   if(!lanIsPlace(n)&&LAN_REC_SORT.has(lan.sort))sys.forEach(r=>Object.assign(r,lanRecVals(n,r)));
   return sys.concat(net);
 }
-function lanFilter(rows){
+function lanFilter(rows,noFacets){
   const q=lan.q.trim();
   let out=lan.chip==="all"?rows:rows.filter(r=>(r.fbind||r.bind)===lan.chip);
   if(q){
     const ws=queryWords(q);
     out=out.filter(r=>ws.some(words=>matchWords(words,[r.name,r.ip,r.mac,r.vendor,r.model,r.bindText])));
   }
+  if(!noFacets&&lanSrvTab(find(lan.owner)?.n))out=out.filter(r=>facetHit(LAN_DIMS,r,lan.vf));
   const dir=lan.dir,k=lan.sort;
   out=out.slice().sort((a,b)=>{
     if((a.kind==="net")!==(b.kind==="net"))return a.kind==="net"?1:-1;
@@ -16995,7 +16968,15 @@ function lanCardBuild(n){
   // Сперва выбирают, на что смотреть, и только потом ищут внутри этого —
   // поэтому чипы стоят выше строки поиска.
   const rec=!lanIsPlace(n),REC_CHIP={here:"Пишут сюда",free:"Без записи",other:"Пишут в другое"};
-  const head=`<div class="lan-chips">${LAN_CHIPS.map(([k,l])=>`<button type="button" class="stchip ${lan.chip===k?"on":""}" ${onEv("click",["lanSetChip",`${k}`])}><span class="stchip-lab">${i18n(rec&&REC_CHIP[k]||l)}</span><span class="stchip-cnt">${counts[k]}</span></button>`).join("")}</div>
+  const srvTab=lanSrvTab(n);
+  if(srvTab)lanEvsEnsure(n);
+  const sw=srvTab?lanViewSwitchHtml(n):"";
+  if(srvTab&&lan.view==="evs")return`<div class="card" id="lanCard"><div class="cb">${sw}${lanEvsHtml(n)}</div></div>`;
+  // Сервер: чипы записи и чипы производителя и модели — один блок «Показать»; модели — только выбранного производителя
+  const chipsHtml=`<div class="lan-chips">${LAN_CHIPS.map(([k,l])=>`<button type="button" class="stchip ${lan.chip===k?"on":""}" ${onEv("click",["lanSetChip",`${k}`])}><span class="stchip-lab">${i18n(rec&&REC_CHIP[k]||l)}</span><span class="stchip-cnt">${counts[k]}</span></button>`).join("")}</div>`;
+  const fitems=srvTab?lanFilter(all,true):[],facets=srvTab?facetRowsHtml(LAN_DIMS,fitems,lan.vf,"lanFacetSet",lan.vmore,"lanFacetMore"):"";
+  const scopeHtml=facets?`<div class="bk-sum bk-scope lan-scope">${chipsHtml}${facets}</div>`:chipsHtml;
+  const head=`${scopeHtml}
   <div class="lan-bar">
     <div class="sq lan-sq">
       <span class="sq-lead" aria-hidden="true">${lu("funnel")}</span>
@@ -17029,7 +17010,76 @@ function lanCardBuild(n){
   </div>`;
   // Заголовка у карточки нет: закладка уже названа, а «запись в этот архив»
   // написано на кнопках в строке под ней.
-  return`<div class="card" id="lanCard"><div class="cb">${lanNoCamHtml(n)}${head}${table}</div></div>`;
+  return`<div class="card" id="lanCard"><div class="cb">${sw}${lanNoCamHtml(n)}${head}${table}</div></div>`;
+}
+// ── Вкладка «Устройства» сервера: вид «Камеры» или «Источники событий» (F58), чипы производителя и модели (F61) ──
+// Переключатель вида — .rl-seg под вкладками (docs/design-rules.md, «Вид объектов внутри вкладки»); у вида — число объектов
+const LAN_DIMS=[["vendor","производители",r=>r.vendor||""],["model","модели",r=>r.model||""]];
+function lanSrvTab(n){return!!n&&handOf(n,"server")&&!isUnallocated(n.id)}
+const LAN_VIEWS=[["cam","Камеры"],["evs","Источники событий"]];
+function lanViewCount(n,v){return v==="evs"?lanEvsRows(n).length:lanSysDevices(n).filter(handCam).length}
+function lanViewSwitchHtml(n){
+  return`<div class="rl-seg lan-seg" role="radiogroup" aria-label="${i18n("Вид объектов")}">${LAN_VIEWS.map(([v,l])=>`<button type="button" role="radio" aria-checked="${v===lan.view}" class="${v===lan.view?"on":""}" ${onEv("click",["lanSetView",`${v}`])}>${i18n(l)} (${lanViewCount(n,v)})</button>`).join("")}</div>`;
+}
+// Вид сменили: поиск, отметки, чипы и страница — с нуля, чтобы отбор одного вида не остался на другом
+function lanSetView(v){
+  if(lan.view===v)return;
+  lan.view=v;lan.q="";lan.evchip="all";lan.vf={vendor:"",model:""};lan.vmore=new Set();lan.sel.clear();
+  resetPage("lan:"+lan.owner);resetPage("lanevs:"+lan.owner);gear();
+}
+// Модели — только выбранного производителя: смена или снятие производителя снимает и модель
+function lanFacetSet(d,v){
+  lan.vf={...lan.vf,[d]:lan.vf[d]===v?"":v,...(d==="vendor"?{model:""}:{})};
+  lan.sel.clear();resetPage("lan:"+lan.owner);gear();
+}
+function lanFacetMore(d){lan.vmore.add(d);gear()}
+// Источники событий сервера: его собственные и под его IP-серверами. Строка — имя, тип (драйвер и модель), камеры титров и состояние
+function lanEvsRows(n){
+  const rows=[],seen=new Set();
+  const walkE=list=>(list||[]).forEach(d=>{
+    if(handOf(d,"eventsrc")&&!seen.has(d.id)){
+      seen.add(d.id);
+      // Строка дерева короткая: драйвер, модель и камеры титров — из прочитанных свойств объекта
+      const pr={...d,...(unitProps.get(d.id)||{})},cams=[...new Set((Array.isArray(pr.overlays)&&pr.overlays.length?pr.overlays.map(o=>o.cameraId):[pr.cameraId]).filter(Boolean).map(id=>locName(find(id)?.n||{name:""})).filter(Boolean))];
+      rows.push({id:d.id,name:locName(d),type:[pr.vendor,pr.model].filter(Boolean).join(" · ")||LB.eventsrc,cam:cams.join(", "),state:periphStateWord(pr)});
+    }
+    walkE(d.devices);
+  });
+  // IP-серверы сервера стоят в домене, их источники — в devices; источник без родителя тоже: его сервер — serverId
+  walkE(lanIpsrvs(n));
+  walkE(allNodes().filter(x=>handOf(x,"eventsrc")&&x.srvId===n.id));
+  return rows;
+}
+function lanIpsrvs(n){return allNodes().filter(x=>handOf(x,"ipsrv")&&srv(x.id)?.id===n.id)}
+// Источники сервера читаем один раз: его собственные (serverId) и под каждым его IP-сервером (parentId)
+const lanEvsRead=new Map();   // id сервера → "busy" | "done"
+function lanEvsEnsure(n){
+  if(lanEvsRead.has(n.id))return;
+  lanEvsRead.set(n.id,"busy");
+  const ips=lanIpsrvs(n).map(d=>d.id);
+  Promise.all([unitsAll({serverId:n.id,kind:"eventsrc"}),...ips.map(id=>unitsAll({parentId:id,kind:"eventsrc"}))])
+    .then(rs=>hwAddUnits(rs.flat()))
+    .catch(()=>{})
+    .finally(()=>{lanEvsRead.set(n.id,"done");if(app==="hw"&&sel===n.id&&lanTabOpen(n))gear()});
+}
+function lanCap(t){return t?t[0].toUpperCase()+t.slice(1):t}
+function lanEvChip(k){lan.evchip=k;resetPage("lanevs:"+lan.owner);gear()}
+function lanEvsReset(){lan.q="";lan.evchip="all";resetPage("lanevs:"+lan.owner);gear()}
+function lanEvsHtml(n){
+  const key="lanevs:"+n.id,all=lanEvsRows(n),q=lan.q.trim(),ws=q?queryWords(q):null;
+  const inq=all.filter(r=>!ws||ws.some(words=>matchWords(words,[r.name,r.type,r.cam,i18n(r.state)])));
+  const states=[...new Set(all.map(r=>r.state))].sort(),chips=[["all","Все"],...states.map(x=>[x,x])];
+  const found=lan.evchip==="all"?inq:inq.filter(r=>r.state===lan.evchip),rows=pageSlice(key,found);
+  const cnt=k=>k==="all"?inq.length:inq.filter(r=>r.state===k).length;
+  const head=`<div class="lan-chips">${chips.map(([k,l])=>`<button type="button" class="stchip ${lan.evchip===k?"on":""}" ${onEv("click",["lanEvChip",`${k}`])}><span class="stchip-lab">${k==="all"?i18n(l):lanCap(i18n(l))}</span><span class="stchip-cnt">${cnt(k)}</span></button>`).join("")}</div>
+  <div class="lan-bar"><div class="sq lan-sq"><span class="sq-lead" aria-hidden="true">${lu("funnel")}</span>
+    <input id="lanQ" value="${escHtml(lan.q)}" placeholder="${i18n("Имя, тип, камера…")}" ${onEv("input",["lanSetQ",onEv.value])} autocomplete="off">
+    <button type="button" class="sq-clear ${q?"":"hide"}" data-tip="${i18n("Очистить")}" ${onEv("click",["lanSetQ",""])}>${lu("x")}</button></div></div>`;
+  const body=rows.length?rows.map(r=>`<tr class="gtbl-r" ${onEv("click",["pick",`${r.id}`])}><td><div class="nm-cell">${deviceStatusDotHtml(find(r.id)?.n,"i","dot")}<span>${ic("eventsrc")}</span> <span>${escHtml(r.name)}</span></div></td><td>${escHtml(r.type)}</td><td>${escHtml(r.cam||"—")}</td><td>${escHtml(i18n(r.state))}</td></tr>`).join("")
+    :`<tr><td class="empty" colspan="4">${i18n(all.length?"Ничего не найдено":"Источников событий нет")}</td></tr>`;
+  return`${head}<div class="lan-wrap"><table class="gtbl-cams lan-tbl lan-tbl-rec"><thead><tr class="gtbl-h"><th>${i18n("Название")}</th><th>${i18n("Тип")}</th><th>${i18n("Камера")}</th><th>${i18n("Состояние")}</th></tr></thead><tbody>${body}</tbody></table></div>
+  <div class="tfoot">${pagerHtml(key,found.length,"lan","источник|источника|источников")}
+    <button type="button" class="btn s" ${onEv("click",["lanEvsReset"])} ${q||lan.evchip!=="all"?"":"disabled"}>${i18n("Сбросить фильтр")}</button></div>`;
 }
 // На сервере без камер — ссылка в окно поиска с этим сервером и категорией IP-устройств
 function lanNoCamHtml(n){
@@ -17051,17 +17101,11 @@ function camsTableHtml(server){
   const allRows=getCamsTableRows(server);
   const{rows,total}=pageGroups(key,allRows);
   const head=tsHead(key,rows.map(r=>r.id),allRows.map(r=>r.id));
-  const filtering=Object.keys(filt).some(k=>!!(filt[k]&&String(filt[k]).trim()))||camsFacetOn(server.id);
-  // Производитель и модель — чипами над таблицей (F61), у этих столбцов поля ввода нет
-  const filtCells=CAMS_TBL_COLS.map(([k])=>CAMS_DIMS.some(([d])=>d===k)?`<td></td>`:`<td><input data-tf="cams-${k}" value="${escHtml(filt[k]||"")}" placeholder="${i18n("Фильтр")}" ${onEv("input",["setTblFilt","cams",`${k}`,onEv.value])}></td>`).join("");
-  // Чипы считают строки с собственным производителем и моделью: камеры и регистраторы; камера регистратора берёт их у него
-  const scopeRows=getCamsTableRows(server,{noFacets:true,expandIpsrv:true}).filter(r=>!r.ipChild),cfv=camsF.get(server.id)||{};
-  const shownCams=scopeRows.filter(r=>facetHit(CAMS_DIMS,r,cfv)).length;
-  const said=CAMS_DIMS.filter(([d])=>cfv[d]).map(([d])=>cfv[d]).join(" · ");
-  const scopeHtml=tblScopeHtml("cams",CAMS_DIMS,scopeRows,shownCams,scopeRows.length,camsF,camsMore,said);
+  const filtering=Object.keys(filt).some(k=>!!(filt[k]&&String(filt[k]).trim()));
+  const filtCells=CAMS_TBL_COLS.map(([k])=>`<td><input data-tf="cams-${k}" value="${escHtml(filt[k]||"")}" placeholder="${i18n("Фильтр")}" ${onEv("input",["setTblFilt","cams",`${k}`,onEv.value])}></td>`).join("");
   const body=rows.length?rows.map(r=>`<tr class="gtbl-r ${r.depth?"child":""} ${tsOn(r.id)?"ts-on":""}" ${onEv("click",["pick",`${r.id}`])}><td class="ts-td">${tsChk(r.id,r.label)}</td>${CAMS_TBL_COLS.map(([k])=>camsTblCellHtml(r,k)).join("")}</tr>`).join(""):
     `<tr><td class="empty" colspan="${CAMS_TBL_COLS.length+1}">${i18n("Нет записей для показа")}</td></tr>`;
-  return`<div id="camsTbl">${scopeHtml}${tsBanner(key)}<div class="gtbl gtbl-cams-wrap"><table class="gtbl-cams" style="min-width:${camsTableMinWidth()+34}px">
+  return`<div id="camsTbl">${tsBanner(key)}<div class="gtbl gtbl-cams-wrap"><table class="gtbl-cams" style="min-width:${camsTableMinWidth()+34}px">
     <colgroup><col class="ts-col" style="width:34px">${camsColGroupHtml().replace(/^<colgroup>|<\/colgroup>$/g,"")}</colgroup>
     <thead><tr class="gtbl-h"><th class="ts-td">${head}</th>${camsColHeadHtml()}</tr>
     <tr class="gtbl-f"><td class="ts-td"></td>${filtCells}</tr></thead>
@@ -17105,55 +17149,6 @@ function acfaTableHtml(server){
     ${pagerHtml(key,total,"acfa","устройство|устройства|устройств")}
     <button type="button" class="btn s" ${onEv("click",["clearTblFilt","acfa"])} ${filtering?"":"disabled"}>${i18n("Сбросить фильтры")}</button>
   </div></div>`;
-}
-// ── Источники событий в таблице (F58): третий вид рядом с камерами и ОПС/СКУД ──
-// Строка — источник папки или сервера, в том числе стоящий под IP-сервером: имя, тип (драйвер и модель),
-// камеры титров (overlays) и состояние. Поиск по столбцам и чипы — как у двух других таблиц
-function collectEvsRows(server){
-  const rows=[],seen=new Set();
-  const walkE=list=>(list||[]).forEach(d=>{
-    if(handOf(d,"eventsrc")&&!seen.has(d.id)){
-      seen.add(d.id);
-      const cams=[...new Set(posOverlays(d).map(o=>locName(find(o.cameraId)?.n||{name:""})).filter(Boolean))];
-      rows.push({id:d.id,name:locName(d),type:[d.vendor,d.model].filter(Boolean).join(" · ")||LB.eventsrc,cam:cams.join(", "),state:periphStateWord(d)});
-    }
-    walkE(d.devices);
-  });
-  walkE(server.devices);
-  return rows;
-}
-function evsTableHtml(server){
-  const filt=tblFilt.evs,fields=["name","type","cam","state"],key="evs:"+server.id,ef=evsF.get(server.id)||{};
-  const filtering=Object.keys(filt).some(k=>!!(filt[k]&&String(filt[k]).trim()))||Object.values(ef).some(Boolean);
-  const scope=collectEvsRows(server).filter(r=>matchTbl(r,filt,fields));
-  const{rows,total}=pageGroups(key,scope.filter(r=>facetHit(EVS_DIMS,r,ef)));
-  const all=collectEvsRows(server).length;
-  const said=EVS_DIMS.filter(([d])=>ef[d]).map(([d,,,lab])=>lab?lab(ef[d]):ef[d]).join(" · ");
-  const body=rows.length?rows.map(r=>{
-    const dot=deviceStatusDotHtml(find(r.id)?.n,"i","dot");
-    return `<div class="gtbl-r" ${onEv("click",["pick",`${r.id}`])}>
-      <div><div class="nm-cell">${dot}<span>${ic("eventsrc")}</span> <span>${escHtml(r.name)}</span></div></div>
-      <div>${escHtml(r.type)}</div><div>${escHtml(r.cam||"—")}</div><div>${escHtml(i18n(r.state))}</div>
-    </div>`;
-  }).join(""):`<div class="empty">${i18n("Нет записей для показа")}</div>`;
-  return`<div id="evsTbl">${tblScopeHtml("evs",EVS_DIMS,scope,total,all,evsF,evsMore,said)}<div class="gtbl"><div class="gtbl-grid acfa">
-    <div class="gtbl-h"><div>${i18n("Название")}</div><div>${i18n("Тип")}</div><div>${i18n("Камера")}</div><div>${i18n("Состояние")}</div></div>
-    <div class="gtbl-f">${fields.map(k=>`<div><input data-tf="evs-${k}" value="${escHtml(filt[k]||"")}" placeholder="${i18n("Фильтр")}" ${onEv("input",["setTblFilt","evs",`${k}`,onEv.value])}></div>`).join("")}</div>
-    ${body}
-  </div></div>
-  <div class="tfoot">
-    ${pagerHtml(key,total,"evs","источник|источника|источников")}
-    <button type="button" class="btn s" ${onEv("click",["clearTblFilt","evs"])} ${filtering?"":"disabled"}>${i18n("Сбросить фильтры")}</button>
-  </div></div>`;
-}
-// Переключатель вида таблицы под заголовком карточки (образец — .rl-seg «Списки лиц · 18 | Списки номеров · 14»)
-const TBL_VIEWS=[["cam","Камеры"],["acfa","ОПС/СКУД"],["evs","Источники событий"]];
-let tblSw=null;
-function tblView(tn){return tblSw&&tblSw.id===tn?.id?tblSw.v:tview==="acfa"?"acfa":"cam"}
-function tblViewSet(v){tblSw={id:tableNode()?.id,v};gear()}
-function tblSwitchHtml(tn){
-  const cnt={cam:countServerCameras(tn),acfa:collectAcfaRows(tn).length,evs:collectEvsRows(tn).length},cur=tblView(tn);
-  return`<div class="rl-seg tbl-seg" role="radiogroup" aria-label="${i18n("Вид таблицы")}">${TBL_VIEWS.map(([v,l])=>`<button type="button" role="radio" aria-checked="${v===cur}" class="${v===cur?"on":""}" ${onEv("click",["tblViewSet",`${v}`])}>${i18n(l)} (${cnt[v]})</button>`).join("")}</div>`;
 }
 function unallocIpBtn(domainId){
   return `<button type="button" class="btn pri unalloc-ip" data-needs="kind:server/probe" ${onEv("click",onEv.stop,["openFindServerByIp",`${domainId}`])}>${ic("search")}<span>${i18n("Найти по адресу")}</span></button>`;
@@ -18932,13 +18927,13 @@ function foundDeviceCardHtml(n){
 // ── Содержимое папки, как в Проводнике ───────────────────────────────────
 // Один список: подпапки сверху, устройства за ними. Щелчок по строке выбирает её,
 // открывает — двойной щелчок, Enter или имя-ссылка; Backspace и «Вверх» — на уровень выше.
-const FL_FILT0={kind:"",srv:"",model:"",st:""};
+const FL_FILT0={kind:"",srv:"",vendor:"",model:"",st:""};
 const fl={owner:null,nested:false,sort:"name",dir:1,filt:{...FL_FILT0},cur:null,lastId:null,lastT:0,anchor:null,more:new Set(),moreBusy:new Set()};
 function flSt(n){const s=nodeStatus(n);return s.license?"Лицензия превышена":s.off?"Выключены":s.nosignal?"Нет сигнала":"Работают"}
 function flStBad(n){const s=nodeStatus(n);return s.license||s.off||s.nosignal}
 // Те же измерения, что в «Применить к»: чипы фильтруют, но подписаны и считаются так же
 // Значение — у строки списка (папка, устройство): папка считается только в типах, у прочих измерений её нет
-const FL_DIMS=[["kind","типы",it=>it.fld?"folder":cpKind(it.n),kindLabel],["srv","серверы",it=>it.fld?"":serverNameOf(it.n),x=>x],["model","модели",it=>it.fld?"":modelOf(it.n),x=>x],["st","состояние",it=>it.fld?"":flSt(it.n),x=>i18n(x)]];
+const FL_DIMS=[["kind","типы",it=>it.fld?"folder":cpKind(it.n),kindLabel],["srv","серверы",it=>it.fld?"":serverNameOf(it.n),x=>x],["vendor","производители",it=>it.fld?"":it.n.vendor||"",x=>x],["model","модели",it=>it.fld?"":it.n.model||"",x=>x],["st","состояние",it=>it.fld?"":flSt(it.n),x=>i18n(x)]];
 // Корень домена и «Без папки» показываются тем же списком, что папка: владелец с теми же полями
 function flHolder(id){
   const f=folderById(id);if(f)return f;
@@ -18992,7 +18987,8 @@ function flSortRows(list){
 // Строки после поиска (до чипов): по ним считаются чипы и итог фильтра
 function flScope(f,items){return listFound({key:"fld:"+f.id,items:items||flItems(f),text:it=>[locName(it.n),it.n.ip,it.fld?i18n("Папка"):(LB[it.n.type]||it.n.type),it.fld?"":modelOf(it.n),it.fld?"":serverNameOf(it.n)]})}
 function flFound(f,scope){return flSortRows((scope||flScope(f)).filter(it=>flMatch(it)))}
-function flFiltSet(d,k){fl.filt={...fl.filt,[d]:fl.filt[d]===k?"":k};fl.cur=null;resetPage("fld:"+fl.owner);gear()}
+// Модели — только выбранного производителя: смена или снятие производителя снимает и модель
+function flFiltSet(d,k){fl.filt={...fl.filt,[d]:fl.filt[d]===k?"":k,...(d==="vendor"?{model:""}:{})};fl.cur=null;resetPage("fld:"+fl.owner);gear()}
 function flFiltClear(){fl.filt={...FL_FILT0};fl.cur=null;resetPage("fld:"+fl.owner);gear()}
 function flSortBy(k){if(fl.sort===k)fl.dir=-fl.dir;else{fl.sort=k;fl.dir=1}gear()}
 function flNested(on){fl.nested=!!on;fl.cur=null;resetPage("fld:"+fl.owner);gear()}
@@ -28228,11 +28224,9 @@ function formBase(n){
   }
   if(handOf(n,"folder")){
     if(tab==="tbl"){
-      const tn=tableNode(),v=tblView(tn),sw=tblSwitchHtml(tn);
-      const add=`<button class="btn s btn-icon" aria-label="${i18n("Добавить")}" data-tip="${i18n("Добавить")}" ${onEv("click",["openW"])}>${lu("plus")}</button>`;
-      return v==="acfa"?card("ACFA-устройства",`${sw}${acfaTableHtml(tn)}`,add)
-        :v==="evs"?card("Источники событий",`${sw}${evsTableHtml(tn)}`,add)
-        :card(camsCardTitle(tn),`${sw}${camsTableHtml(tn)}`,camsCardHeadActions());
+      const tn=tableNode();
+      return tview==="acfa"?card("ACFA-устройства",acfaTableHtml(tn),`<button class="btn s btn-icon" aria-label="${i18n("Добавить")}" data-tip="${i18n("Добавить")}" ${onEv("click",["openW"])}>${lu("plus")}</button>`)
+        :card(camsCardTitle(tn),camsTableHtml(tn),camsCardHeadActions());
     }
     return folderCardHtml(n);
   }
