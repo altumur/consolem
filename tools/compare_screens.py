@@ -33,6 +33,7 @@ TZ = "Europe/Moscow"
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cli_paths  # noqa: E402
 import extract_fixture  # noqa: E402
+import headless  # noqa: E402
 from fixture_normalize import normalize  # noqa: E402
 
 # Известные расхождения: строка разметки, которая может отличаться, и почему. Всё остальное — ошибка
@@ -149,10 +150,10 @@ def capture(page_name, ids, settle=False):
         with open(path, "w", encoding="utf-8") as f:
             f.write(page)
         chrome = shutil.which("google-chrome") or shutil.which("chromium") or "google-chrome"
-        res = subprocess.run(
+        res = headless.run(
             [chrome, "--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run", "--allow-file-access-from-files",
              f"--user-data-dir={tmp}/profile", "--window-size=1600,1000", "--virtual-time-budget=%d" % (240000 if settle else 20000), "--dump-dom", "file://" + path],
-            capture_output=True, text=True, timeout=300, env=dict(os.environ, TZ=TZ))
+            timeout=300, env=dict(os.environ, TZ=TZ))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     m = re.search(r'<script type="text/plain" id="__screens">(.*?)</script>', res.stdout, re.S)

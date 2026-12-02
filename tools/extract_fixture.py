@@ -30,6 +30,8 @@ import subprocess
 import sys
 import tempfile
 
+import headless
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Последний index.html на константах — «Макет: сверка с дизайн-системой после переноса»
 BASELINE = "9dc16881cebf66286e2af1bfd7bd3224d676d483:index.html"
@@ -93,10 +95,10 @@ def snapshot(source=BASELINE):
         with open(path, "w", encoding="utf-8") as f:
             f.write(page)
         chrome = shutil.which("google-chrome") or shutil.which("chromium") or "google-chrome"
-        res = subprocess.run(
+        res = headless.run(
             [chrome, "--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run",
              "--allow-file-access-from-files", f"--user-data-dir={tmp}/profile", "--dump-dom", "file://" + path],
-            capture_output=True, text=True, timeout=120, env=dict(os.environ, TZ=TZ))
+            timeout=120, env=dict(os.environ, TZ=TZ))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     m = re.search(r'<script type="text/plain" id="__dump">(.*?)</script>', res.stdout, re.S)
