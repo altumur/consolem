@@ -2633,7 +2633,7 @@ html[data-theme="light"] .sel-bar.sel-flash::after{animation-name:selFlashL}
 /* Итоги применения (F52): блок «Правила» отчёта и строка неудачного шага на карточке объекта */
 .bk-rules{margin-top:12px}.bk-rules h4{margin:0 0 6px;font-size:12px}.bk-rules ul{list-style:none;margin:0;padding:0;font-size:12px}
 .bk-rules li{display:flex;align-items:center;gap:8px;padding:3px 0}.bk-rule-t{flex:1;min-width:0}
-.card-op-fail{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.card-op-fail-t{flex:1;min-width:0}
+.card-op-fail{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}.card-op-fail-t{flex:1;min-width:0}
 .bk-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .bk-tbl-wrap{max-height:52vh;overflow:auto}
 .bk-prog{margin-bottom:12px}.bk-prog-l{font-size:12px;margin-bottom:6px}
@@ -10306,7 +10306,7 @@ function cardRestore(){
   treeMatchCache.clear();searchMatchCache.clear();
 }
 function cardReset(){if(cardDraft)cardOpFailOff(cardDraft.id);cardRestore();suiResetPage();paint();toast("Изменения сброшены")}
-// Итог операции на карточке объекта (F52): шаг этого объекта не применился — строка под таблицей свойств с «Повторить»
+// Итог операции на карточке объекта (F52): шаг этого объекта не применился — строка вверху вкладки с «Повторить»
 // (повтор неудачных шагов операции) и «Отчёт». Строка уходит, когда шаг повторён удачно, когда началась новая операция
 // (у неё свой bq) или когда черновик сброшен («Сбросить» — cardOpFailOff)
 function cardOpFailHtml(n){
@@ -15683,7 +15683,7 @@ function gear(){
   xpropsEnsure(n);
   cardEnsureBase(n);
   const all=cardFormAll(n);
-  paintMain(mainHd(flUpBtn(n)+bulkPeekCrumbHtml()+crumbsHtml(sel),objectTitle(n),"",tabsH,addBtn,true)+`<div class="${scClass}">${hiddenByFilterNoteHtml()}${tab==="stor"?"":objectStatusNotesHtml(n)}${!all&&suiFailed(n)&&tab===tabs[0]?.[0]?suiFailHtml(n):""}${all?baseFormHtml(n,tab):form(n)}${cardOpFailHtml(n)}</div>`+cardFootHtml());
+  paintMain(mainHd(flUpBtn(n)+bulkPeekCrumbHtml()+crumbsHtml(sel),objectTitle(n),"",tabsH,addBtn,true)+`<div class="${scClass}">${hiddenByFilterNoteHtml()}${cardOpFailHtml(n)}${tab==="stor"?"":objectStatusNotesHtml(n)}${!all&&suiFailed(n)&&tab===tabs[0]?.[0]?suiFailHtml(n):""}${all?baseFormHtml(n,tab):form(n)}</div>`+cardFootHtml());
   if(n.type==="found")renderDeviceWizard();  // панель живёт в разметке, которую только что вставили
   if(!all&&tab==="topo"&&(handOf(n,"domain")||handOf(n,"server")))g7Start(n);else if(G7.raf)g7Stop();
 }
