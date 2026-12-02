@@ -5246,7 +5246,9 @@ function kindsApply(){
   KINDS.forEach((k,kind)=>{if((k.parents||[]).includes("server")&&!INFRA_SCREENS.has(handScreen(kind))&&!SVC_TYPES.has(kind)&&!DET_SRV_KINDS.includes(kind))SRV_SVC_TYPES.add(screenType(kind))});
   KINDS.forEach((k,kind)=>{
     const cp=k.createParents||[];
-    if(!kindCan(kind,"create")||(k.parents||[]).some(p=>!cp.includes(p)))CAPS.found.add(kind);
+    // Найденный сервером: создать нельзя, создавать негде, или родитель вне createParents. Вид, который оператор создаёт в корне (null в createParents),
+    // не найденный, даже если под родителем его заводит драйвер (источник событий под IP-сервером, F57)
+    if(!kindCan(kind,"create")||!cp.length||(!cp.includes(null)&&(k.parents||[]).some(p=>!cp.includes(p))))CAPS.found.add(kind);
     if(cp.length&&!cp.includes(null)&&cp.some(p=>acs.has(p)))CAPS.units.add(kind);
     const props=k.schema?.properties||{};
     CAPS.writable[kind]=Object.keys(props).filter(x=>!props[x].readOnly&&!props[x]["x-immutable"]&&!props[x]["x-transient"]).concat(kindCan(kind,"rename")?["name"]:[]);
@@ -6041,17 +6043,26 @@ function schemaFormHtml(n,tabId){
 // ── Мультикамерный трекер: источники в черновике карточки (F63) ──
 // Источник — детектор камеры этого сервера. Готов — когда у камеры есть координаты: без них трек не лечь на карту.
 // Карт как объектов в контракте нет, поэтому списка карт и калибровки здесь нет
-const TRK_KIND="tracker.global",TRK_ANALYTICS=new Set(["tracker","neural","humanTracker","faceVA","faceTV"]);
+const TRK_KIND="tracker.global",TRK_ANALYTICS=new Set(["tracker","neural","humanTracker","faceVA","faceTV","faceVL"]);
 function trkCamReady(cam){return!!cam&&cam.lat!=null&&cam.lat!==""&&cam.lon!=null&&cam.lon!==""}
 function trkCandidates(n){
   const sid=srv(n.id)?.id,have=new Set(n.props?.sources||[]);
   return detRows().filter(x=>TRK_ANALYTICS.has(x.d.analyticsKind)&&!have.has(x.d.id)&&x.cam&&detServerId(x.cam,x.d)===sid);
 }
+// Источник ещё не прочитан (строка дерева короткая): читаем его и камеру, пока — «Загрузка…»
+const trkLoading=new Set();
+function trkSrcLoad(uid){
+  if(trkLoading.has(uid))return;
+  trkLoading.add(uid);
+  hwEnsure([uid]).then(()=>{const pid=find(uid)?.p?.id;return hwFullAll([uid,pid].filter(Boolean))}).catch(()=>{}).then(()=>{if(app==="hw")gear()});
+}
 function trkSourcesHtml(n){
-  const src=n.props?.sources||[],opts=trkCandidates(n);
+  const src=n.props?.sources||[],ro=!canWrite(n,"sources"),opts=ro?[]:trkCandidates(n);
   const rows=src.map(uid=>{
-    const f=find(uid),d=f?.n,cam=f?.p,ok=trkCamReady(cam);
-    return`<tr data-trk-src="${escHtml(uid)}"><td>${escHtml(cam?locName(cam):"—")}</td><td>${escHtml(d?locName(d):"—")}</td><td><span class="sub">${i18n(ok?"Готов":"Нет координат")}</span></td><td class="lan-act"><button type="button" class="btn s" ${onEv("click",["trkSrcDel",`${n.id}`,`${uid}`])}>${i18n("Убрать")}</button></td></tr>`;
+    const f=find(uid),d=f?.n,cam=f?.p,wait=!d||d._row||!cam||cam._row;
+    if(wait)trkSrcLoad(uid);
+    const ok=trkCamReady(cam),dash=wait?i18n("Загрузка…"):"—";
+    return`<tr data-trk-src="${escHtml(uid)}"><td>${escHtml(cam&&!wait?locName(cam):dash)}</td><td>${escHtml(d&&!wait?locName(d):dash)}</td><td><span class="sub">${wait?escHtml(dash):i18n(ok?"Готов":"Нет координат")}</span></td><td class="lan-act">${ro?"":`<button type="button" class="btn s" ${onEv("click",["trkSrcDel",`${n.id}`,`${uid}`])}>${i18n("Убрать")}</button>`}</td></tr>`;
   }).join("");
   const pick=opts.length?`<div class="trk-add"><select data-trk-pick aria-label="${i18n("Детектор")}">${opts.map(x=>`<option value="${escHtml(x.d.id)}">${escHtml(locName(x.cam))} — ${escHtml(locName(x.d))}</option>`).join("")}</select><button type="button" class="btn s" ${onEv("click",["trkSrcAdd",`${n.id}`])}>${lu("plus",14)} ${i18n("Добавить источник")}</button></div>`:"";
   return`<div class="card" data-trk-card><div class="ch">${i18n("Источники")}</div><div class="cb">${src.length?`<div class="lan-wrap"><table class="lan-tbl lan-tbl-rec"><colgroup><col><col><col style="width:130px"><col style="width:96px"></colgroup><thead><tr><th>${i18n("Камера")}</th><th>${i18n("Детектор")}</th><th>${i18n("Состояние")}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:`<p class="sub">${i18n("Источников нет")}</p>`}${pick}<p class="sub">${i18n("Источник готов, когда у камеры заданы широта и долгота.")}</p></div></div>`;
@@ -10337,6 +10348,7 @@ function cardPlanOpen(){
      <p class="sub" style="margin:10px 0 0">${i18n(d.some(r=>!r.stub&&!camCallOf(r)&&!webCallOf(r)&&!ipsReplaceOf(r))?"Как изменение выборки: консоль отправляет изменения на сервер одной операцией. Итог будет в отчёте. После применения можно нажать «Отменить».":"Итог будет в отчёте. «Отменить» после применения нет: на сервере нет операции, которую можно отменить.")}</p>
      ${handCam(n)&&d.some(r=>["arch","rec","archx","recDets","recordScheduleId"].includes(r.key))?camRecGaps(n).map(g=>`<div class="nt bk-warn" data-plan-rec-gap="${g.k}">${lu("triangle-alert")} ${escHtml(g.text)}</div>`).join(""):""}
      ${[...(cardDraft.cams?.keys()||[])].filter(id=>d.some(r=>r.node?.id===id)).map(id=>find(id)?.n).filter(Boolean).flatMap(c=>camRecGaps(c).map(g=>`<div class="nt bk-warn" data-plan-rec-gap="${g.k}">${lu("triangle-alert")} «${escHtml(locName(c))}»: ${escHtml(g.text)}</div>`)).join("")}
+     ${d.some(ipsReplaceOf)?`<p class="sub" data-plan-replace>${i18n("Замену устройства «Отменить» после применения не вернёт: прежний адрес, порт и модель нужно задать заново.")}</p>`:""}
      ${d.some(r=>r.recRule)?`<p class="sub" data-plan-rule>${i18n("Правило записи по движению консоль создаст после операции, если все изменения применятся. «Отменить» после применения правило не удалит.")}</p>`:""}
      ${d.some(camCallOf)?`<p class="sub" data-plan-rt>${i18n("«Сервер записи» и потоки консоль запишет отдельными запросами до операции. «Отменить» после применения их не вернёт.")}</p>`:""}
      ${webPlanNote(n,d)}
@@ -17061,7 +17073,7 @@ function lanFacetVals(n,r){
   r.srvName=nd?(handOf(nd,"server")?locName(nd):serverNameOf(nd)):"";
   r.stateWord=nd?periphStateWord(nd):"нет в системе";
   r.recLab=!lanIsPlace(n)&&nd&&handCam(nd)?LAN_REC_LAB[r.fbind||r.bind]||"":"";
-  r.bindLab=lanIsPlace(n)?LAN_BIND_LAB[r.fbind||r.bind]||"":"";
+  r.bindLab=lanIsPlace(n)&&r.type!=="server"?LAN_BIND_LAB[r.fbind||r.bind]||"":"";
 }
 // Модели — только выбранного производителя: смена или снятие производителя снимает и модель
 function lanFacetSet(d,v){
@@ -17071,7 +17083,7 @@ function lanFacetSet(d,v){
 function lanFacetMore(d){lan.vmore.add(d);gear()}
 function lanFacetClear(){lan.vf={};lan.sel.clear();resetPage("lan:"+lan.owner);gear()}
 function lanFacetOn(){return Object.values(lan.vf).some(Boolean)}
-function lanReset(){lan.q="";lan.chip="all";lan.vf={};resetPage("lan:"+lan.owner);gear()}
+function lanReset(){lan.q="";lan.chip="all";lan.vf={};lan.sel.clear();resetPage("lan:"+lan.owner);gear()}
 // Оборудование сервера и домена читаем один раз: IP-серверы, источники событий, СКУД, пульты — страницами по курсору
 const lanDevRead=new Map();   // id сервера или домена → "busy" | "done"
 // Строка дерева короткая: свойства (производитель, модель) берём из прочитанного объекта
@@ -17087,8 +17099,7 @@ function lanDevEnsure(n){
       const ips=lanIpsrvs(n).map(d=>d.id),us=(await Promise.all(ips.map(id=>unitsAll({parentId:id,kind:"eventsrc"})))).flat();
       lanPrime(us);hwAddUnits(us);
     })
-    .catch(()=>{})
-    .finally(()=>{lanDevRead.set(n.id,"done");if(app==="hw"&&sel===n.id&&lanTabOpen(n))gear()});
+    .then(()=>{lanDevRead.set(n.id,"done");if(app==="hw"&&sel===n.id&&lanTabOpen(n))gear()},e=>{lanDevRead.delete(n.id);toast(problemText(e))});
 }
 // Домен: в большом домене сотни тысяч камер — читаем страницами по курсору, по странице каждого вида за раз; «Прочитать ещё» берёт следующие
 const lanDomRead=new Map();   // id домена → {busy, kinds: {вид: {cursor, done}}}
@@ -17096,8 +17107,8 @@ function lanDomState(n){let st=lanDomRead.get(n.id);if(!st){st={busy:false,kinds
 function lanDomDone(n){const st=lanDomState(n);return["camera",...LAN_HW].filter(k=>KINDS.has(k)).every(k=>st.kinds[k]?.done)}
 function lanDomPage(n,more){
   const st=lanDomState(n);
-  if(st.busy||(!more&&Object.keys(st.kinds).length))return;
-  st.busy=true;
+  if(st.busy||(!more&&Object.keys(st.kinds).length&&!st.failed))return;
+  st.busy=true;st.failed=false;
   const kinds=[...LAN_HW,"camera"].filter(k=>KINDS.has(k)&&!st.kinds[k]?.done);
   (async()=>{
     // Родители раньше детей: оборудование, затем камеры
@@ -17108,7 +17119,7 @@ function lanDomPage(n,more){
       lanPrime(r.items);hwAddUnits(r.items);
       s.cursor=r.nextCursor||null;s.done=!s.cursor;
     }
-  })().catch(()=>{}).finally(()=>{st.busy=false;if(app==="hw"&&sel===n.id&&lanTabOpen(n))gear()});
+  })().then(()=>{st.busy=false;if(app==="hw"&&sel===n.id&&lanTabOpen(n))gear()},e=>{st.busy=false;st.failed=true;toast(problemText(e))});
 }
 function lanDomMore(){const n=find(lan.owner)?.n;if(n)lanDomPage(n,true)}
 // Под таблицей домена: сколько прочитано и как дочитать
@@ -17354,7 +17365,7 @@ function camConnDetect(id){
 // Вариант «Просмотр, затем правка»: значения — текстом, поля появляются по «Изменить» у блока.
 // Правка идёт в тот же черновик карточки: «Добавить в план» закрывает поля, правку применяет «Применить» внизу; «Отменить» снимает правки блока
 const csEdit=new Set();
-const CS_SEC_FIELDS={ident:["Имя","Короткое имя"],conn:["Производитель","Модель","Название модели","IP","Порт","RTSP","Имя пользователя","Пароль"],geo:["Широта","Долгота","Азимут"]};
+const CS_SEC_FIELDS={ident:["Имя","Короткое имя"],conn:["Производитель","Модель","IP","Порт","RTSP","Имя пользователя","Пароль"],geo:["Широта","Долгота","Азимут"]};
 // «Геолокация» камеры и регистратора — свойства записи lat, lon, azimuth: значения с сервера, правка — в черновик карточки,
 // «Применить» пишет их через PATCH (CARD_FLD_PROP). Axxon One: GeoLocationLatitude, GeoLocationLongitude, GeoLocationAzimuth
 function csGeoHtml(n){
@@ -17713,7 +17724,7 @@ function ipsIoCount(o){let i=0,r=0;walk(x=>{if(handOf(x,"sensor"))i++;else if(ha
 // Название модели сообщает устройство: строка есть, когда устройство его назвало; меняют в «Изменить»
 function ipsModelNameRow(n,txt,val){
   const v=val("Название модели",n.modelDisplayName||"");
-  return v?[["Название модели",`<span data-tip="${escHtml(i18n("Название модели сообщает устройство. Его меняют в «Изменить», вместе с моделью."))}">${txt(v)}</span>`,csChanged("Название модели")]]:[]
+  return v?[["Название модели",`<span data-tip="${escHtml(i18n("Название модели сообщает устройство."))}">${txt(v)}</span>`,csChanged("Название модели")]]:[]
 }
 function ipsAddrText(n,val){const ip=val("IP",n.ip||""),port=val("Порт",n.port||80);return ip?`${ip}${nodeFieldOff(n,"port")?"":`:${port}`}`:""}
 // ── Замена устройства (A9): производитель, модель, адрес и порт IP-сервера правят в «Изменить», как в толстом клиенте ──
@@ -17730,14 +17741,27 @@ function ipsConnSet(id,l,v){
   }
   gear();
 }
-// Ошибки полей до плана — теми же словами, что у сервера: адрес не 0.0.0.0 и не «::», порт 1–65535, модель выбрана
+// Предел порта — из схемы параметров команды replace (kind ipsrv), как его объявил сервер
+function ipsPortLimits(){
+  const a=(KINDS.get("ipsrv")?.actions||[]).find(x=>x.id==="replace"),p=a?.params?.properties?.port||{};
+  return{min:p.minimum??1,max:p.maximum??65535};
+}
+// Ответ сервера на replace — по полям: id IP-сервера → {ip, port, model, vendor, identifier} → текст. Живёт до нового запроса и до смены выбора
+const ipsSrvErr=new Map();
+const IPS_ERR_FLD={ip:"ip",port:"port",vendor:"vendor",model:"model",identifier:"identifier"};
+function ipsSrvErrSet(id,e){
+  const f=String(e?.field||"").replace(/^\/params\//,"").replace(/^\/properties\//,"");
+  const key=e?.code==="IDENTIFIER_TAKEN"?"identifier":IPS_ERR_FLD[f]||"";
+  if(key)ipsSrvErr.set(id,{[key]:problemText(e)});
+}
+// Ошибки полей до плана — теми же словами, что у сервера: адрес не 0.0.0.0 и не «::», порт в пределах схемы, модель выбрана
 function ipsReplaceErr(n){
   const e={},f=cardDraft&&cardDraft.id===n.id?cardDraft.fields:{};
   if(!f["Производитель"]&&!f["Модель"]&&!f["IP"]&&!f["Порт"])return e;
   const v=l=>camConnVal(n,l,l==="Производитель"?n.vendor||"":l==="Модель"?n.model||"":l==="IP"?n.ip||"":n.port||80);
   if(f["IP"]&&(!String(v("IP")).trim()||/^(0\.0\.0\.0|::)$/.test(String(v("IP")).trim())))e.ip=i18n("Адрес 0.0.0.0 и :: не подходят. Указать адрес устройства");
-  const port=Number(v("Порт"));
-  if(f["Порт"]&&!(Number.isInteger(port)&&port>=1&&port<=65535))e.port=i18n("Порт — число от 1 до 65535");
+  const port=Number(v("Порт")),lim=ipsPortLimits();
+  if(f["Порт"]&&!(Number.isInteger(port)&&port>=lim.min&&port<=lim.max))e.port=i18n("Порт — число от {min} до {max}").replace("{min}",lim.min).replace("{max}",lim.max);
   if((f["Производитель"]||f["Модель"])&&!String(v("Модель")).trim())e.model=i18n("Выбрать модель этого производителя");
   return e;
 }
@@ -17748,19 +17772,23 @@ function ipsReplaceRows(n,out){
   const mine=out.filter(r=>r.node===n&&r.fld&&IPS_REPL_FLD[r.fld]);if(!mine.length)return;
   mine.forEach(r=>out.splice(out.indexOf(r),1));
   const params={};mine.forEach(r=>{params[IPS_REPL_FLD[r.fld]]=IPS_REPL_FLD[r.fld]==="port"?Number(r.to):r.to});
-  const L={vendor:"производитель",model:"модель",ip:"адрес",port:"порт"};
+  const ph={vendor:"Производитель: {from} → {to}",model:"Модель: {from} → {to}",ip:"Адрес: {from} → {to}",port:"Порт: {from} → {to}"};
+  const T=Object.fromEntries(Object.keys(ph).map(k=>[k,r=>i18n(ph[k]).replace("{from}",r.from||"—").replace("{to}",r.to||"—")]));
   out.push({node:n,replace:params,label:`${i18n("Заменить устройство")} «${locName(n)}»`,fromT:mine.map(r=>r.from===""?"—":r.from).join(" · "),
-    toT:mine.map(r=>`${i18n(L[IPS_REPL_FLD[r.fld]])}: ${r.from===""||r.from==null?"—":r.from} → ${r.to===""?"—":r.to}`).join("; ")});
+    toT:mine.map(r=>T[IPS_REPL_FLD[r.fld]](r)).join("; ")});
 }
 function ipsReplaceOf(r){return!!r.replace}
-// Ответ сервера — словами: номер занят (409 IDENTIFIER_TAKEN), адрес не подходит (422), прочее — как есть
+// Ответ сервера — словами у поля: номер занят (409 IDENTIFIER_TAKEN), адрес или порт не подходят (422); прочее — как есть
 function ipsReplaceRun(n,r){
+  ipsSrvErr.delete(n.id);
   return API.post(`/units/${n.id}/actions/replace`,{idempotencyKey:opKey(),params:{...r.replace}})
     .then(x=>x?.unit?hwApplyUnit(x.unit):API.get(`/units/${n.id}`).then(u=>hwApplyUnit(u)))
-    .then(()=>{hwIdxDrop();treeMatchCache.clear();searchMatchCache.clear();renderTreeSoon()});
+    .then(()=>{hwIdxDrop();treeMatchCache.clear();searchMatchCache.clear();renderTreeSoon()})
+    .catch(e=>{ipsSrvErrSet(n.id,e);throw e});
 }
 function ipsGenHtml(n){
   ipsChanEnsure(n);
+  [...ipsSrvErr.keys()].forEach(k=>{if(k!==n.id)ipsSrvErr.delete(k)});
   const val=(l,v)=>camConnVal(n,l,v);
   const txt=v=>v===""||v==null?`<span class="cs-empty">—</span>`:escHtml(String(v));
   // Идентификация: имя, номер, вид и то, что сообщил драйвер (прошивка, версия драйвера, серийный номер)
@@ -17777,11 +17805,11 @@ function ipsGenHtml(n){
     ["Имя пользователя",txt(val("Имя пользователя",n.user||n.login||"")||i18n("Авто")),csChanged("Имя пользователя")],["Пароль",pass?"••••":`<span class="cs-empty">${i18n("не задан")}</span>`,csChanged("Пароль")],["MAC",txt(n.mac||"—")]],n));
   else{
     // Производитель, модель, адрес и порт — x-immutable: их меняет команда replace, одной строкой плана (ipsReplaceRows). Каналы, камеры и архив остаются
-    const vendor=val("Производитель",n.vendor||""),model=val("Модель",n.model||""),er=ipsReplaceErr(n),bad=k=>er[k]?`<p class="sub dev-addr-warn">${escHtml(er[k])}</p>`:"";
+    const vendor=val("Производитель",n.vendor||""),model=val("Модель",n.model||""),er={...ipsReplaceErr(n),...(ipsSrvErr.get(n.id)||{})},bad=k=>er[k]?`<p class="sub dev-addr-warn">${escHtml(er[k])}</p>`:"";
     conn=card("Подключение",`<div class="g cam-conn">
     <div><label>${i18n("Производитель")}</label>${comboVendorHtml(vendor,["ipsConnSet",`${n.id}`,"Производитель"],{inline:false,kind:nodeKind(n)})}${bad("vendor")}</div>
-    <div><label>${i18n("Модель")}</label>${comboModelHtml(vendor,model,["ipsConnSet",`${n.id}`,"Модель"],{inline:false,kind:nodeKind(n)})}${bad("model")}</div>
-    ${fldLbl("Название модели","Название модели",n.modelDisplayName||"")}
+    <div><label>${i18n("Модель")}</label>${comboModelHtml(vendor,model,["ipsConnSet",`${n.id}`,"Модель"],{inline:false,kind:nodeKind(n),free:false})}${bad("model")}</div>
+    ${n.modelDisplayName?fldRo("Название модели",n.modelDisplayName):""}
     <div>${fldLbl("IP","IP-адрес",n.ip||"","192.168.1.100").slice(5,-6)}${bad("ip")}</div>
     <div>${fldLbl("Порт","Порт",n.port||80,"","number").slice(5,-6)}${bad("port")}</div>
     ${fldLbl("Имя пользователя","Имя пользователя",n.user||n.login||"","Авто")}
@@ -21508,17 +21536,12 @@ function dwListsMark(id,on){
 }
 function dwListsSw(id){const d=detNodeOf(id);if(!d||dwRoRefuse(id))return;const on=dwC(d).fine?.checkLists===true;dwFinePut(d,"checkLists",!on);if(on)dwFinePut(d,"lists",null);gear()}
 // ── Внешний сервер распознавания в окне детектора лиц (F63) ──
-// Служба recognizer.ext стоит под сервером детектора. Список читаем по parentId сервера один раз; пока ответа нет, окно так и пишет
-const recExtRead=new Map();   // id сервера → "busy" | массив служб
+// Внешний распознаватель стоит под сервером детектора. Список — из прочитанных объектов сервера (detLoad читает их с детекторами и
+// держит в дереве по событиям создания и удаления), своего кэша нет; пока объекты не прочитаны, окно так и пишет
 function recExtList(d){
   const sid=detServerId(find(d.id)?.p,d);if(!sid)return[];
-  const r=recExtRead.get(sid);
-  if(Array.isArray(r))return r;
-  if(!r){
-    recExtRead.set(sid,"busy");
-    unitsAll({parentId:sid,kind:"recognizer.ext"}).then(us=>{recExtRead.set(sid,us.map(u=>({id:u.uid,name:u.name||u.uid})));if(app==="hw"&&find(sel)?.n.id===d.id)gear()}).catch(()=>recExtRead.delete(sid));
-  }
-  return null;
+  if(detLoadState<2){detLoad();return null}
+  return(find(sid)?.n.devices||[]).filter(x=>handOf(x,"recognizer.ext")).map(x=>({id:x.id,name:locName(x)}));
 }
 function recExtName(d,uid){
   if(!uid)return i18n("встроенный распознаватель");
