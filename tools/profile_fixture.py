@@ -584,6 +584,12 @@ def via_units(build_fx):
     def run(demo):
         fx = build_fx(generic_legacy.with_tables(demo))
         fx["units"] = generic_legacy.units_from_tables(fx)
+        # Свойство с именем поля объекта (у сервера — version, версия программы) старая запись не несёт:
+        # её поле — поле объекта. Такие свойства берём из demo по uid
+        own = {u["uid"]: u.get("properties") or {} for u in demo.get("units", [])}
+        for u in fx["units"]:
+            for k in generic_legacy.UNIT_FIELDS & set(own.get(u["uid"], {})):
+                u["properties"][k] = copy.deepcopy(own[u["uid"]][k])
         for t in generic_legacy.OLD_TABLES:
             del fx[t]
         # Журнал demo набор не отбирает; его ссылки — на объекты склада (check_api.py), поэтому

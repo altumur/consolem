@@ -13,6 +13,8 @@ UiCheck(async ({ ok, until }) => {
   const type = (v) => { const el = document.getElementById("web-onvif"); el.value = v; el.dispatchEvent(new Event("input")); el.dispatchEvent(new Event("change")); };
   const rows = () => cardDiff().map((r) => `${r.label}: ${r.fromT} → ${r.toT}`);
   const planNote = () => document.querySelector("#bmBody [data-plan-onvif]")?.textContent.replace(/\s+/g, " ").trim() || "";
+  // Прототип 125 пишет порт на сервер и не держит флажок; в index.html порт и флажок — заглушка страницы (ONVIF_SRV)
+  const stub = typeof srvNetHas === "undefined";
   const apply = () => [...document.querySelectorAll("#bmFoot button")].find((b) => /Применить/.test(b.textContent)).click();
 
   goApp("hw");
@@ -56,16 +58,30 @@ UiCheck(async ({ ok, until }) => {
   cardPlan();
   ok(await until(() => modal() && planNote()), "план открыт");
   ok(/перезапустит ONVIF-сервер/.test(planNote()) && /10\.20\.2\.10:8090/.test(planNote()), "предупреждение: перезапуск и новый адрес — " + planNote());
-  ok(!!document.querySelector("#bmBody [data-plan-stub-onvif]"), "план говорит, что ONVIF-сервер — заглушка");
+  if (stub) ok(!!document.querySelector("#bmBody [data-plan-stub-onvif]"), "план говорит, что ONVIF-сервер — заглушка");
+  else ok(!document.querySelector("#bmBody [data-plan-stub-onvif]"), "план не называет порт заглушкой: порт уходит на сервер");
   apply();
   ok(await until(() => bq && bq.finished) && bq.fail === 0, "применено без отказов");
   closeBulkModal();
-  ok(ONVIF_SRV.get(S)?.onvif === 8090, "после «Применить» порт 8090 остался в странице");
-  ok(((await API.get(`/units/${S}`)).properties.webServer || {}).onvifPort !== 8090, "на сервер порт не ушёл");
+  const saved = ((await API.get(`/units/${S}`)).properties.webServer || {}).onvifPort;
+  if (stub) {
+    ok(ONVIF_SRV.get(S)?.onvif === 8090, "после «Применить» порт 8090 остался в странице");
+    ok(saved !== 8090, "на сервер порт не ушёл");
+  } else ok(saved === 8090, "после «Применить» порт 8090 записан на сервер: " + saved);
   pick(S, { force: true });
   goTab("web");
   ok(await until(() => document.getElementById("web-onvif")?.value === "8090"), "поле после «Применить» — 8090");
 
+  if (!stub) {
+    ok(!document.querySelector('[data-web-cb="onvifOn"]'), "флажка включения нет: состояние ONVIF-сервера читается с сервера");
+    type("8081");
+    cardPlan();
+    ok(await until(() => modal()), "план возврата порта открыт");
+    apply();
+    ok(await until(() => bq && bq.finished) && bq.fail === 0, "порт возвращён без отказов");
+    closeBulkModal();
+    return;
+  }
   // Выключение: свои слова в плане; «Сбросить» возвращает флажок и не трогает сохранённое
   webToggle(S, "onvifOn");
   ok(rows().length === 1 && /ONVIF-сервер: включён → выключен/.test(rows()[0]), "план: " + rows().join(", "));

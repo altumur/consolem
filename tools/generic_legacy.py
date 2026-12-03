@@ -146,7 +146,8 @@ def record(u, t, kids, members):
     if t == "domains":
         return dict(head, name=u["name"], **props, **online, **observed, version=u["version"])
     if t == "servers":
-        return dict(head, name=u["name"], domainId=u["domainId"], **props, **online, **observed, version=u["version"])
+        # Версия программы сервера (свойство version, vms.server/1) и версия объекта — разные вещи: в старой записи остаётся версия объекта
+        return {**head, "name": u["name"], "domainId": u["domainId"], **props, **online, **observed, "version": u["version"]}
     if t == "folders":
         return dict(head, name=u["name"], domainId=u["domainId"], parentId=u["parentId"], deviceIds=members.get(u["uid"], []), version=u["version"])
     if t == "archives":
