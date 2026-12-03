@@ -3409,23 +3409,8 @@
     },
   };
 
-  // vms.domain.video/1: вид маски приватности. Пока AccessPolicy.privacyMask (устарело в 0.47.0) работает, значение одно:
-  // правка домена меняет политику (ctx.privacyMaskSet), новый домен без значения берёт значение политики. Правку политики
-  // сервер переносит во все домены сам
-  const domainVideo = {
-    afterSet(u, before, ctx) {
-      const p = props(u);
-      if (!before) {
-        if (p.privacyMask != null) ctx.privacyMaskSet(p.privacyMask);
-        else if (ctx.privacyMask() !== "mosaic") p.privacyMask = ctx.privacyMask();
-        return;
-      }
-      if (before.properties && "privacyMask" in before.properties) ctx.privacyMaskSet(p.privacyMask == null ? "mosaic" : p.privacyMask);
-    },
-  };
-
   const HOOKS = {
-    "vms.domain.storage/1": {}, "vms.domain.ptz/1": {}, "vms.domain.time/1": {}, "vms.domain.video/1": domainVideo,
+    "vms.domain.storage/1": {}, "vms.domain.ptz/1": {}, "vms.domain.time/1": {}, "vms.domain.video/1": {},
     "vms.domain.alarms/1": domainAlarms, "vms.domain.maps/1": domainMaps, "vms.domain.export/1": domainExport,
     "vms.discovery/1": discovery, "vms.scenarios/1": scenarios, "vms.relays/1": relays,
     "core.domain/1": domain, "vms.server/1": server, "core.folder/1": folder, "vms.archive/1": archive, "vms.volume/1": volume,

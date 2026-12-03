@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Конфигуратор — API",
-    "version": "0.51.0",
+    "version": "0.52.0",
     "description": "Контракт конфигуратора: всё, что интерфейс читает и меняет. Источник истины: встроенный сервер прототипа (api/server.js) и бэкенд отвечают по нему. Договорённости — api/README.md: версии записей (ETag / If-Match, 428, 412), ошибки application/problem+json с машинным code, групповые операции с частичным успехом и idempotencyKey, поток событий SSE. Система может поддерживать не весь контракт: что она умеет — GET /reference → capabilities; остальные операции отвечают 404 NO_ROUTE, неподдержанные виды устройств и настройки — 422 NOT_SUPPORTED. Операции с тегом test-support есть только на тестовом стенде. Форма работает с одним адресом входа, другой — только если этот недоступен. Список операций, откат и память idempotencyKey у каждого адреса свои: после 5xx и смены адреса запись сперва перечитывается. Версия одной записи на разных адресах может отличаться: 412 и перечитывание. У изменений чужого кластера at — время, когда их увидели.",
     "license": {
       "name": "Внутренний документ",
@@ -7075,7 +7075,8 @@
             "$ref": "#/components/responses/Problem"
           }
         }
-      }
+      },
+      "x-layer": "vms"
     },
     "/units/{uid}/bookmarks": {
       "get": {
@@ -19181,7 +19182,7 @@
                 "type": "string"
               }
             },
-            "description": "Необязательно (с 0.38.0): правила Unit.name у объектов вида — подмножество JSON Schema для строки: minLength, maxLength (в знаках Unicode, после обрезки пробелов по краям), pattern. Клиент может проверить имя до запроса; index.html сейчас проверяет только maxLength у вида области системы (домена): при переименовании в дереве и в плане карточки. Нет поля — правил нет, как раньше. Незнакомое ключевое слово клиент пропускает. Сервер правила пока не судит: отказ на прежнем запросе — ломающая правка, её просит уведомление mockup-domain-name-limit-done-request.md (2026-11-25), п. 2. Пример: у домена {\"maxLength\": 100}, как у отображаемого имени домена в веб-конфигураторе Axxon One (MAX_NAME_LENGTH = 100)"
+            "description": "Необязательно (с 0.38.0): правила Unit.name у объектов вида — подмножество JSON Schema для строки: minLength, maxLength (в знаках Unicode, после обрезки пробелов по краям), pattern. Клиент может проверить имя до запроса; index.html сейчас проверяет только maxLength у вида области системы (домена): при переименовании в дереве и в плане карточки. Нет поля — правил нет, как раньше. Незнакомое ключевое слово клиент пропускает. С 0.52.0 сервер вправе отклонить имя вне правил своего вида при создании и правке объекта: 422 VALIDATION_FAILED, field — путь имени (/name, у шага — его путь), params.keyword — нарушенное правило (minLength, maxLength, pattern). Бэкенд без проверки контракт не нарушает. Пример: у домена {\"maxLength\": 100}, как у отображаемого имени домена в веб-конфигураторе Axxon One (MAX_NAME_LENGTH = 100)"
           },
           "shape": {
             "type": "string",
@@ -21017,7 +21018,8 @@
             "type": "string",
             "description": "Номер; только в списке номеров"
           }
-        }
+        },
+        "x-layer": "vms"
       },
       "ListEntryPage": {
         "type": "object",
@@ -21049,7 +21051,8 @@
             "type": "string",
             "description": "Есть — читать дальше. Нет — конец"
           }
-        }
+        },
+        "x-layer": "vms"
       },
       "AccessIpRange": {
         "type": "object",
@@ -21087,7 +21090,6 @@
           "singleLogon",
           "rememberMe",
           "clientIpAllow",
-          "privacyMask",
           "loginMinLength",
           "loginMinDigits",
           "loginNotRoleName"
@@ -21159,16 +21161,6 @@
             },
             "description": "С каких адресов клиенты входят в систему. Пустой список — без ограничения. Повтор диапазона — 422 VALIDATION_FAILED, field: clientIpAllow/<i>, params.reason: duplicate",
             "default": []
-          },
-          "privacyMask": {
-            "type": "string",
-            "enum": [
-              "mosaic",
-              "black"
-            ],
-            "description": "Вид маски приватности: мозаика или чёрная заливка. Устарело в 0.47.0: вид маски — свойство домена privacyMask (профиль vms.domain.video/1). Поле работает как раньше: правка поля меняет privacyMask всех доменов, правка домена меняет поле",
-            "deprecated": true,
-            "default": "mosaic"
           },
           "loginMinLength": {
             "type": "integer",
@@ -21248,15 +21240,6 @@
               "$ref": "#/components/schemas/AccessIpRange"
             },
             "description": "С каких адресов клиенты входят в систему. Пустой список — без ограничения. Повтор диапазона — 422 VALIDATION_FAILED, field: clientIpAllow/<i>, params.reason: duplicate"
-          },
-          "privacyMask": {
-            "type": "string",
-            "enum": [
-              "mosaic",
-              "black"
-            ],
-            "description": "Вид маски приватности: мозаика или чёрная заливка. Устарело в 0.47.0: вид маски — свойство домена privacyMask (профиль vms.domain.video/1). Поле работает как раньше: правка поля меняет privacyMask всех доменов, правка домена меняет поле",
-            "deprecated": true
           },
           "loginMinLength": {
             "type": "integer",

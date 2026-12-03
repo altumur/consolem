@@ -861,7 +861,7 @@
         "lang": "ru"
        }
       },
-      "description": "Вид маски приватности в видео домена. Перенесено из AccessPolicy.privacyMask (устарело в 0.47.0). Профиль vms.domain.video/1 1.0"
+      "description": "Вид маски приватности в видео домена. Перенесено из AccessPolicy.privacyMask (устарело в 0.47.0, снято в 0.52.0). Профиль vms.domain.video/1"
      }
     }
    }
@@ -16504,7 +16504,7 @@
     "text": "Опции домена: видео",
     "lang": "ru"
    },
-   "version": "1.0",
+   "version": "1.1",
    "properties": [
     "privacyMask"
    ]

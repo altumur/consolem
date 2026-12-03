@@ -613,10 +613,10 @@
     assert.eq([P.pwdHistory, P.loginMinLength, P.loginMinDigits, P.loginNotRoleName, P.clientIpAllow], [0, 0, 0, false, []], "умолчания не дают новых отказов");
     assert.status(await policyPatch(env, { pwdMinLength: 12 }, {}), 428, "PRECONDITION_REQUIRED", "без версии");
     const range = { address: "10.0.0.0", prefix: 8 };
-    const res = await policyPatch(env, { pwdMinLength: 12, pwdComplexity: "none", clientIpAllow: [range], privacyMask: "black", lockMinutes: 0 });
+    const res = await policyPatch(env, { pwdMinLength: 12, pwdComplexity: "none", clientIpAllow: [range], lockMinutes: 0 });
     assert.status(res, 200);
     assert.ok(res.body.version !== P.version && res.headers.etag === `"${res.body.version}"`, "новая версия в ETag");
-    assert.eq([res.body.pwdMinLength, res.body.pwdComplexity, res.body.clientIpAllow, res.body.privacyMask, res.body.lockMinutes, res.body.rememberMe], [12, "none", [range], "black", 0, P.rememberMe], "заменены только присланные поля");
+    assert.eq([res.body.pwdMinLength, res.body.pwdComplexity, res.body.clientIpAllow, res.body.lockMinutes, res.body.rememberMe], [12, "none", [range], 0, P.rememberMe], "заменены только присланные поля");
     assert.eq((await env.ok("GET", "/reference")).access.passwordPolicy, { minLength: 12, letter: false, digit: false, notLogin: false }, "справочник показывает политику");
     assert.status(await policyPatch(env, { singleLogon: true }, { "If-Match": `"${P.version}"` }), 412, "VERSION_MISMATCH", "старая версия");
     const dup = await policyPatch(env, { clientIpAllow: [range, Object.assign({}, range)] });

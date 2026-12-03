@@ -587,15 +587,6 @@
         return x && (x.claimed || x.owner === me) ? { id: x.id, name: x.name, type: x.type, size: x.size, expired: !x.claimed && x.expiresAt <= now() } : null;
       },
       fileClaim: (id) => { const x = files.get(id); if (x) x.claimed = true; },
-      // Вид маски приватности (vms.domain.video/1): пока AccessPolicy.privacyMask работает (устарело в 0.47.0), значение одно
-      privacyMask: () => accessPolicy().privacyMask,
-      privacyMaskSet: (value) => {
-        const P = accessPolicy();
-        if (P.privacyMask === value) return;
-        P.privacyMask = value;
-        bump(P);
-        send("entity.changed", { kind: "accessPolicy", version: P.version });
-      },
     };
     // Хуки вида — по его профилям (implements), только те, что сервер знает. У устройств (таблица devices) первыми — общие
     // хуки устройства (DEVICE: система, папки, ссылки, сервер-исполнитель, удаление), затем — профилей
@@ -2347,7 +2338,7 @@
        она собирается из reference.access.passwordPolicy и sec.pwdage опций, прочее — умолчания контракта: прежнее поведение.
        Справочник её только показывает: правка политики переписывает reference.access.passwordPolicy, проверка пароля читает его.
        Вход стенд не моделирует: блокировку, адреса клиентов, один вход и «Запомнить меня» он только хранит */
-    const POLICY_DEFAULTS = { pwdHistory: 0, pwdage: 0, lockAfterFails: 0, lockMinutes: 30, singleLogon: false, rememberMe: true, clientIpAllow: [], privacyMask: "mosaic",
+    const POLICY_DEFAULTS = { pwdHistory: 0, pwdage: 0, lockAfterFails: 0, lockMinutes: 30, singleLogon: false, rememberMe: true, clientIpAllow: [],
       loginMinLength: 0, loginMinDigits: 0, loginNotRoleName: false };
     function accessPolicy() {
       if (db.accessPolicy) return db.accessPolicy;
@@ -3826,6 +3817,22 @@
       return bad ? [hookErr(bad, "", undefined, u.kind)] : [];
     }
 
+    // Правила имени вида (UnitKind.nameSchema, с 0.38.0; сервер судит с 0.52.0): minLength, maxLength — в знаках Unicode после
+    // обрезки пробелов по краям, pattern. Имя вне правил — 422 VALIDATION_FAILED, field — путь имени, keyword — нарушенное правило
+    function nameSchemaErrs(kind, name, field) {
+      const ns = (kinds.get(kind) || {}).nameSchema;
+      if (!ns || typeof ns !== "object") return [];
+      const s = String(name ?? "").trim(), len = [...s].length;
+      if (Number.isInteger(ns.minLength) && len < ns.minLength) return [err("VALIDATION_FAILED", field, { keyword: "minLength", limit: ns.minLength })];
+      if (Number.isInteger(ns.maxLength) && len > ns.maxLength) return [err("VALIDATION_FAILED", field, { keyword: "maxLength", limit: ns.maxLength })];
+      if (typeof ns.pattern === "string") {
+        let re = null;
+        try { re = new RegExp(ns.pattern, "u"); } catch (e) {}
+        if (re && !re.test(s)) return [err("VALIDATION_FAILED", field, { keyword: "pattern", pattern: ns.pattern })];
+      }
+      return [];
+    }
+
     // Правка (UnitPatch: name, folders, properties — JSON Merge Patch) против описания вида. У документа (shape: document)
     // properties — запись целиком: проверяется как новое целое, а не как правка
     function unitPatchErrs(u, patch) {
@@ -3834,6 +3841,8 @@
       if (patch.name !== undefined && patch.name !== u.name) {
         if (!String(patch.name).trim()) return [err("NAME_REQUIRED", "/name")];
         if (!capOf(u.kind, "rename")) return [err("NOT_SUPPORTED", "/name", { capability: "rename" })];
+        const bad = nameSchemaErrs(u.kind, patch.name, "/name");
+        if (bad.length) return bad;
       }
       if (patch.folders) out.push(...folderChangeErrs(u, patch.folders));
       if (out.length) return out;
@@ -3984,6 +3993,10 @@
         if (!d || d.kind !== "domain") return [err("VALIDATION_FAILED", `${at}/domainId`, { keyword: "x-ref" })];
       } else if (spec.domainId && spec.domainId !== domainId) return [err("VALIDATION_FAILED", `${at}/domainId`, { keyword: "const", value: domainId })];
       if (spec.name !== undefined && !String(spec.name).trim()) return [err("NAME_REQUIRED", `${at}/name`)];
+      if (spec.name !== undefined) {
+        const bad = nameSchemaErrs(spec.kind, spec.name, `${at}/name`);
+        if (bad.length) return bad;
+      }
       out.push(...foldersErrs(spec.kind, domainId, spec.folders, at));
       // Папки ведёт центр домена: без связи с ним новый объект в папку не войдёт — как правка folders (memberProblem)
       if (!out.length && (spec.folders || []).length && domainDown(domainId)) out.push(Object.assign(err("SERVER_OFFLINE", `${at}/folders`), { status: 409 }));
@@ -5554,12 +5567,6 @@
           const ref = db.reference.access.passwordPolicy || (db.reference.access.passwordPolicy = {});
           if ("pwdMinLength" in body) ref.minLength = P.pwdMinLength;
           if ("pwdComplexity" in body) Object.assign(ref, { letter: P.pwdComplexity !== "none", digit: P.pwdComplexity !== "none", notLogin: P.pwdComplexity === "userAndPassword" });
-          // Вид маски приватности один на политику и домены (vms.domain.video/1, 0.47.0): правка политики — во все домены
-          if ("privacyMask" in body)
-            [...store.all()].filter((u) => kinds.profileOf(u.kind, "vms.domain.video/1") && ((u.properties || {}).privacyMask || "mosaic") !== P.privacyMask).forEach((u) => {
-              (u.properties || (u.properties = {})).privacyMask = P.privacyMask;
-              unitChanged(u, false);
-            });
           // Срок пароля один на политику и устаревший /settings (sec.pwdage): опции — новой версии (0.47.0)
           const S = db.settings;
           if ("pwdage" in body && S && S.values && S.values["sec.pwdage"] !== P.pwdage) {

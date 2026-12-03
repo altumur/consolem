@@ -79,6 +79,28 @@
     assert.ok(FX.domains.every((d) => [...String(d.name).trim()].length <= 100), "имена доменов набора не длиннее 100 знаков");
   }, { needs: ["listKinds"] });
 
+  // С 0.52.0 сервер вправе отклонить имя вне nameSchema своего вида: 422 VALIDATION_FAILED, field /name, keyword — правило.
+  // «Вправе», а не «обязан»: сервер без проверки имя принимает — тест возвращает прежнее имя и сверяет только форму отказа
+  test("Домен: имя длиннее nameSchema.maxLength — если сервер отказывает, то 422 VALIDATION_FAILED /name, keyword maxLength; 100 знаков — можно", async () => {
+    const env = await makeEnv();
+    const kind = (await env.list("/kinds")).find((k) => k.kind === "domain");
+    const max = (kind.nameSchema || {}).maxLength;
+    if (!Number.isInteger(max)) ApiTest.skip("у вида domain нет nameSchema.maxLength");
+    const d = await env.ok("GET", U(FX.domains[0].id));
+    const long = await env.call("PATCH", U(d.uid), { name: "Д".repeat(max + 1) }, v(d));
+    if (long.status === 200) {
+      const back = await env.call("PATCH", U(d.uid), { name: d.name }, v(long.body));
+      assert.status(back, 200, undefined, "сервер без проверки имени: прежнее имя вернулось");
+    } else {
+      assert.status(long, 422, "VALIDATION_FAILED", `${max + 1} знаков — отказ`);
+      assert.eq([long.body.field, (long.body.params || {}).keyword], ["/name", "maxLength"], "поле и правило");
+    }
+    const cur = await env.ok("GET", U(d.uid));
+    const ok = await env.call("PATCH", U(d.uid), { name: "Д".repeat(max) }, v(cur));
+    assert.status(ok, 200, undefined, `${max} знаков — можно`);
+    assert.status(await env.call("PATCH", U(d.uid), { name: d.name }, v(ok.body)), 200, undefined, "прежнее имя");
+  }, { needs: ["listKinds", "getUnit", "patchUnit", "cap:domain:rename"] });
+
   // Свойство license жило в vms.domain/1 и снято с ним в 0.32.0: лицензии домена — License.* (/licenses, /licenses/keys)
   test("Домен: свойства license нет (снято в 0.32.0) — ни в схеме вида, ни у нового домена; PATCH license — 422", async () => {
     const env = await makeEnv();
@@ -712,23 +734,20 @@
     if (reason) assert.eq(res.body.params.reason, reason, "причина");
   };
 
-  test("Опции домена: маска приватности (профиль vms.domain.video/1 1.0) — privacyMask домена, по умолчанию mosaic; правка домена меняет устаревшее AccessPolicy.privacyMask, правка политики — privacyMask всех доменов; вне перечня — 422", async () => {
+  // С 0.52.0 AccessPolicy.privacyMask снято (устарело в 0.47.0): у каждого домена своё значение, политика его не знает
+  test("Опции домена: маска приватности (профиль vms.domain.video/1) — privacyMask домена, по умолчанию mosaic; у каждого домена своё значение; вне перечня — 422", async () => {
     const env = await makeEnv();
     const prop = (await env.ok("GET", "/kinds")).items.find((k) => k.kind === "domain").schema.properties.privacyMask;
     assert.eq([prop.enum, prop.default], [["mosaic", "black"], "mosaic"], "перечень и умолчание");
+    const before = {};
+    for (const d of FX.domains) before[d.id] = (await env.ok("GET", U(d.id))).properties.privacyMask || "mosaic";
     const res = await domPatch(env, { privacyMask: "black" });
     assert.status(res, 200);
     assert.eq(res.body.properties.privacyMask, "black", "записано у домена");
-    const P = await env.ok("GET", "/access/policy");
-    assert.eq(P.privacyMask, "black", "политика — значение домена");
-    const back = await env.call("PATCH", "/access/policy", { privacyMask: "mosaic" }, { "If-Match": `"${P.version}"` });
-    assert.status(back, 200, undefined, "PATCH /access/policy");
-    for (const d of FX.domains) assert.eq((await env.ok("GET", U(d.id))).properties.privacyMask || "mosaic", "mosaic", `домен ${d.name} — значение политики`);
-    const black = await env.call("PATCH", "/access/policy", { privacyMask: "black" }, { "If-Match": `"${back.body.version}"` });
-    assert.status(black, 200, undefined, "политика — black");
-    for (const d of FX.domains) assert.eq((await env.ok("GET", U(d.id))).properties.privacyMask, "black", `домен ${d.name} — black`);
+    for (const d of FX.domains)
+      if (d.id !== res.body.uid) assert.eq((await env.ok("GET", U(d.id))).properties.privacyMask || "mosaic", before[d.id], `домен ${d.name} — своё значение`);
     assert.status(await domPatch(env, { privacyMask: "blur" }), 422, "VALIDATION_FAILED", "вид вне перечня");
-  }, { needs: ["getUnit", "patchUnit", "getAccessPolicy", "patchAccessPolicy"], layer: "profile:vms.domain.video/1", since: "1.0" });
+  }, { needs: ["getUnit", "patchUnit"], layer: "profile:vms.domain.video/1", since: "1.0" });
 
   test("Опции домена: хранение данных (B16) — сроки, сетевая папка метаданных; пароль папки только на запись — secrets.keepMetaPassword; пределы — 422", async () => {
     const env = await makeEnv();
