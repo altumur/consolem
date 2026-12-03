@@ -192,7 +192,7 @@ UiCheck(async ({ ok, until, sleep, confirmWith, absent }) => {
       const name0 = fn.name, realPatch = API.patch;
       API.patch = function (p) { return p === `/units/${f.id}` ? Promise.reject({ status: 422, problem: { code: "NOT_SUPPORTED", field: "/name" } }) : realPatch.apply(this, arguments); };
       toastClear();
-      // Прототип 124: имя из дерева ложится в черновик, сервер получает его операцией по «Применить» — отказ приходит там
+      // Черновик вкладки (из прототипа 124): имя из дерева ложится в черновик, сервер получает его операцией по «Применить» — отказ приходит там
       const realPost = API.post, draftMode = typeof draftApplyAll === "function";
       if (draftMode) API.post = function (p) { return String(p).split("?")[0] === "/operations" ? Promise.reject({ status: 422, problem: { code: "NOT_SUPPORTED", field: "/name" } }) : realPost.apply(this, arguments); };
       try {

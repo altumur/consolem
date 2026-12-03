@@ -27,7 +27,8 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   await edgeLoadAll();
   ok(await until(() => edgeLoad?.done), "встроенные хранилища загружены одним перечнем");
   const st = (uid) => find(uid).n;
-  // Прототип 124: правка репликации ждёт «Применить» в черновике вкладки (applyDraft), отказ сервера приходит операцией
+  // Черновик вкладки (из прототипа 124): правка репликации ждёт «Применить» в черновике вкладки (applyDraft), отказ сервера приходит операцией.
+  // Прототип, скопированный до переноса (нет draftApplyAll), пишет сразу — ветка «else»
   const draftMode = typeof draftApplyAll === "function";
   const dropDraft = (uid) => { if (draftMode && draftCount(uid)) { pick(uid, { force: true }); cardReset(); } };
   const opsReject = (pred) => { const was = API.post; API.post = function (path, body, ...r) { return String(path).split("?")[0] === "/operations" && pred(body) ? Promise.reject({ status: 422, problem: { code: "VALIDATION_FAILED" } }) : was.call(this, path, body, ...r); }; return () => { API.post = was; }; };

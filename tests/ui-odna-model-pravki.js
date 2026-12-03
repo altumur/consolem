@@ -1,10 +1,10 @@
 /* Сценарии интерфейса: одна модель правки (прототип 124, запрос ngp 134154Z). Ничего не уходит на сервер без «Применить»:
    база черновика не сдвигается, план показывает значение на сервере, «Применить» сверяет; один черновик на вкладку —
    правки разных объектов ждут вместе, «Применить всё»; переименование в дереве, папки, репликация, маска и потоки — в черновик;
-   черновик переживает перезагрузку и перечитывание; объект в отсчёте удаления только для чтения. В index.html общего
-   черновика вкладки нет (нет draftApplyAll) — сценарий выходит сразу. Запуск — tools/check_ui.py */
+   черновик переживает перезагрузку и перечитывание; объект в отсчёте удаления только для чтения. Прототип, скопированный
+   с index.html до переноса (нет draftApplyAll), — сценарий выходит сразу. Запуск — tools/check_ui.py */
 UiCheck(async ({ ok, until, sleep, confirmWith }) => {
-  if (typeof draftApplyAll !== "function") { ok(true, "не прототип 124: сценарий не нужен"); return; }
+  if (typeof draftApplyAll !== "function") { ok(true, "страница старше общего черновика вкладки: сценарий не нужен"); return; }
   // «Главный вход» — по ID: часть про чужую правку меняет его имя на сервере
   const CAM_MAIN = "30000013-0000-4000-8000-000000000000";
   // Между частями — чистый черновик вкладки: каждая часть начинает с пустого
@@ -69,16 +69,17 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
     cardPlanOpen();
     document.querySelector('[data-srv-take="k:rec"]').click();
     ok(cardDiff().length === 0 && cam.rec === "none", "«Взять с сервера»: правок нет, в кэше «никогда»");
-    // Кнопка показа в подвале: коллега переименует — расхождение в одной вкладке
+    // Другой пользователь переименовал камеру на сервере, пока правка ждёт в черновике: расхождение видно в той же вкладке
     closeBulkModal(); paint();
     if (typeof csEditSet === "function") csEditSet(cam.id, "ident", true);
     paint();
     const i3 = document.querySelector('input[data-df="Имя"]');
     i3.value = "Ч3"; i3.dispatchEvent(new Event("input"));
     cardFootRefresh();
-    ok(await until(() => document.querySelector("[data-demo-other]")), "в подвале — «Показ: коллега переименует»: " + JSON.stringify({draft: cardDraft && cardDraft.id === cam.id, base: cardBase && cardBase.id, sel, diff: cardDiff().map((x) => x.label), foot: document.getElementById("cardFoot")?.outerHTML.slice(0, 120), dirty}));
-    document.querySelector("[data-demo-other]").click();
-    ok(await until(() => cardDiff().some((x) => x.srvId === "f:Имя")), "после показа — расхождение: " + JSON.stringify(cardDiff().map((x) => [x.fromT, x.srvT, x.toT])));
+    ok(cardDiff().some((x) => x.label === "Имя"), "имя в черновике");
+    const u3 = await API.patch(`/units/${cam.id}`, { name: "Коллега" }, hwVer.get(cam.id));
+    hwVer.set(u3.uid, u3.version);
+    ok(await until(() => cardDiff().some((x) => x.srvId === "f:Имя")), "после чужой правки — расхождение: " + JSON.stringify(cardDiff().map((x) => [x.fromT, x.srvT, x.toT])));
   })();
   clean();
 
