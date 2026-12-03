@@ -10417,7 +10417,7 @@ const CARD_PROP={norm:"Нормальное состояние",alarmResetSec:"�
   receiptStartWords:"Слова начала чека",receiptEndWords:"Слова конца чека",receiptSplit:"Как делить строки на чеки",ignoreCase:"Не учитывать регистр слов начала и конца",billsOnly:"Показывать только строки чека",eraseOnEnd:"Убирать строки после конца чека",
   protocol:"Протокол",comPort:"COM-порт",baudRate:"Скорость, бит/с",parity:"Чётность",udpMaxPacket:"Наибольший пакет, байт",encoding:"Кодировка",terminalType:"Тип терминала",parserFile:"Файл парсера",processing:"Обработка строк",timeoutMs:"Таймаут, мс",timeOffsetMs:"Сдвиг времени, мс",retalix:"Касса Retalix",words:"Подсветка слов",
   decimation:"Прореживание",recordScheduleId:"Расписание записи",retentionDays:"Срок записи, дней",minDepthDays:"Глубина не меньше, дней",audioDeviceId:"Микрофон записи",replicaFrom:"Откуда забирать",size:"Объём",recordMode:"Когда писать",admits:"Принимает записи",zone:"Зона",labels:"Метки",alarmKinds:"Тревожные виды",enabled:"Включено",writeStopped:"Только чтение",rec:"Режим записи",arch:"Архив",archx:"Дополнительные архивы",pre:"Предзапись, с",srvId:"Сервер",
-  recDets:"Запись по детекторам",replication:"Постоянная репликация",name:"Имя",short:"Короткое имя",ip:"IP",port:"Порт",vendor:"Производитель",model:"Модель",
+  recDets:"Запись по детекторам",replication:"Постоянная репликация",privacyMasks:"Маска приватности",name:"Имя",short:"Короткое имя",ip:"IP",port:"Порт",vendor:"Производитель",model:"Модель",
   days:"Глубина, дней",enc:"Шифрование",storage:"Тип хранения",vols:"Тома",kind:"Тип",sens:"Чувствительность",license:"Лицензия",
   codec:"Кодек",res:"Разрешение",fps:"к/с",stream:"Поток",recordingTarget:"Сервер записи",lat:"Широта",lon:"Долгота",azimuth:"Азимут",user:"Имя пользователя",pass:"Пароль"};
 // Поле карточки → свойство объекта, куда его запишет «Применить».
@@ -10443,6 +10443,7 @@ function cardFmt(k,v){
   if(k==="pass")return"••••••••";
   if(k==="recordingTarget")return recTargetText(v);
   // Прототип 124: постоянная репликация встроенного хранилища — строкой плана
+  if(k==="privacyMasks"){const c=(v||[]).length;return c?`${c} ${i18n(plural(c,"область|области|областей"))}`:i18n("нет")}
   if(k==="replication"){const r=v||{},a=r.archiveId&&archById(r.archiveId);
     return[i18n(edgeType(r.mode==="all"?"all":"off").name),a?`«${locName(a)}»`:"",r.speedLimitMbps?`${r.speedLimitMbps} ${i18n("Мбит/с")}`:"",r.excludedCameras?.length?`${i18n("исключено камер")}: ${r.excludedCameras.length}`:""].filter(Boolean).join(", ")}
   if(k==="zone")return zoneText(v);
@@ -26805,14 +26806,16 @@ function edSync(){
 // Сохранённые области — свойство камеры privacyMasks (с 0.17.0): [{points:[[x,y],…]}], в долях кадра, как зоны детектора.
 // Пределы (число областей и точек) — из схемы вида камеры (nodeProps: вид плагина — своя схема). Правка идёт в черновик камеры pmDrafts (свой у каждой камеры:
 // переход на другую камеру его не теряет); pm — только инструмент, выбор и рисование на кадре одной камеры.
-// «Сохранить маску» отправляет черновик на сервер (PATCH /units/{uid}), «Отменить правки» его сбрасывает
+// Прототип 124: «Добавить в план» кладёт области в черновик вкладки (n.privacyMasks), на сервер их отправляет «Применить»;
+// «Отменить правки» сбрасывает области редактора
 const PM_C="#fbbf24";
 const pmDrafts=new Map(),pmSending=new Set();
 function pmSchema(n){return nodeProps(n).privacyMasks||null}
 function pmMaxPts(n){return pmSchema(n)?.items?.properties?.points?.maxItems||64}
 function pmMaxAreas(n){return pmSchema(n)?.maxItems||16}
 // Области с сервера: номер и id — по порядку в списке, поэтому черновик сравнивается с сохранённым по JSON
-function pmSavedOf(n){return(unitProps.get(n.id)?.privacyMasks||[]).map((m,i)=>({id:"s"+i,n:i+1,pts:(m.points||[]).map(p=>p.slice())}))}
+// Прототип 124: маска в черновике (n.privacyMasks) — то, от чего редактор считает правки; без черновика — с сервера
+function pmSavedOf(n){return((n.privacyMasks!==undefined?n.privacyMasks:unitProps.get(n.id)?.privacyMasks)||[]).map((m,i)=>({id:"s"+i,n:i+1,pts:(m.points||[]).map(p=>p.slice())}))}
 let pm={id:null,tool:null,poly:null,rect:null,sel:null,pt:null,view:false};
 function pmNode(id){return find(id)?.n||null}
 function pmCur(n){return pm.id===n.id?pm:{tool:null,poly:null,rect:null,sel:null,view:false}}
@@ -26855,7 +26858,7 @@ function pmBodyHtml(n){
     </ul></div>`;
   // Сервер без свойства privacyMasks маску не хранит: сохранить нечего. Пока запрос идёт, второй не уходит
   const can=!!pmSchema(n),busy=pmSending.has(n.id);
-  const acts=`${can?"":`<p class="sub pm-none">${i18n("Сервер не хранит маску приватности камеры. Сохранить маску нельзя.")}</p>`}<div class="pm-acts"><button type="button" class="btn pri" ${dirty&&can&&!busy?"":"disabled"} ${onEv("click",["pmSave",n.id])}>${i18n("Сохранить маску")}</button><button type="button" class="btn" ${dirty?"":"disabled"} ${onEv("click",["pmCancel",n.id])}>${i18n("Отменить правки")}</button></div>`;
+  const acts=`${can?"":`<p class="sub pm-none">${i18n("Сервер не хранит маску приватности камеры. Добавить маску в план нельзя.")}</p>`}<div class="pm-acts"><button type="button" class="btn pri" ${dirty&&can&&!busy?"":"disabled"} ${onEv("click",["pmSave",n.id])}>${i18n("Добавить в план")}</button><button type="button" class="btn" ${dirty?"":"disabled"} ${onEv("click",["pmCancel",n.id])}>${i18n("Отменить правки")}</button></div>`;
   return`<div class="pm-grid"><div class="pm-left">${tools}${stage}${under}</div><div class="pm-right">${list}${who}${acts}</div></div>`;
 }
 function pmHint(n){
@@ -26920,18 +26923,17 @@ function pmView(id){const n=pmNode(id);if(!n)return;pmFocus(n);pm.view=!pm.view;
 function pmSel(id,aid){const n=pmNode(id);if(!n)return;pmFocus(n);pm.view=false;pm.tool=null;pm.poly=null;pm.rect=null;pm.pt=null;pm.sel=pm.sel===aid?null:aid;pmRepaint(n);pmStageEl()?.focus({preventScroll:true})}
 function pmDel(id,aid){const n=pmNode(id);if(!n)return;const a=pmEdit(n),i=a.findIndex(x=>x.id===aid);if(i<0)return;a.splice(i,1);if(pm.sel===aid)pm.sel=null;if(pm.pt?.a===aid)pm.pt=null;pmRepaint(n)}
 function pmClear(id){const n=pmNode(id);if(!n)return;pmEdit(n).length=0;pm.sel=null;pm.pt=null;pmRepaint(n)}
-// Ответ приходит позже: черновик снимается, только если после «Сохранить маску» его не правили; перерисовка — только
-// если на экране всё ещё эта камера
-function pmSave(id){const n=pmNode(id);if(!n||!pmDirty(n)||!pmSchema(n)||pmSending.has(id))return;
-  const d=pmDrafts.get(n.id),k=d.length,sent=JSON.stringify(d.map(a=>a.pts));
-  const here=()=>{const m=pmNode(id);if(m&&sel===id&&pm.id===id){pm.sel=null;pm.pt=null;pmRepaint(m)}};
-  pmSending.add(id);here();
-  API.patch(`/units/${n.id}`,{properties:{privacyMasks:d.map(a=>({points:a.pts.map(p=>p.slice())}))}},hwVer.get(n.id)).then(u=>{
-    pmSending.delete(id);hwApplyUnit(u);
-    const cur=pmDrafts.get(id);if(cur&&JSON.stringify(cur.map(a=>a.pts))===sent)pmDrafts.delete(id);
-    here();
-    toast(k?`${i18n("Консоль сохранила маску приватности")}: ${k} ${i18n(plural(k,"область|области|областей"))}`:i18n("Консоль сняла маску приватности"));
-  }).catch(e=>{pmSending.delete(id);if(problemKept(e))keptNote(id);here();toast(`${i18n("Консоль не сохранила маску приватности")}. ${problemText(e,n)}`)})}
+// Прототип 124: области — в черновик вкладки, как любая настройка камеры; на сервер их отправляет «Применить»
+function pmSave(id){const n=pmNode(id);if(!n||!pmDirty(n)||!pmSchema(n))return;
+  const d=pmDrafts.get(n.id),k=d.length;
+  draftFor(n);
+  n.privacyMasks=d.map(a=>({points:a.pts.map(p=>p.slice())}));
+  pmDrafts.delete(id);
+  if(sel===id&&cardDraft?.id===id)dirty=true;
+  if(pm.id===id){pm.sel=null;pm.pt=null}
+  toast(k?`${i18n("Маска приватности в плане")}: ${k} ${i18n(plural(k,"область|области|областей"))}`:i18n("Снятие маски приватности в плане"));
+  gear();
+}
 function pmCancel(id){const n=pmNode(id);if(!n)return;pmFocus(n);pmDrafts.delete(n.id);pm.sel=null;pm.pt=null;pm.poly=null;pm.rect=null;pmRepaint(n)}
 function pmShot(id){const n=pmNode(id);if(!n)return;edWant(edKey("pm",n),id)}
 function pmMode(id,live){const n=pmNode(id);if(!n)return;edModeSet(edKey("pm",n),id,live);pmRepaint(n)}
@@ -28704,12 +28706,16 @@ function streamAdd(id){
   list.push({id:"new-"+Date.now().toString(36),name:`${i18n("Поток")} ${k}`,_new:true});
   setD(true);gear();
 }
+// Прототип 124: имя и к/с существующего потока — в черновик карточки камеры; «Применить» отправит строку плана streamSet
 function streamSet(id,sid,k,v){
   const n=find(id)?.n;if(!n)return;
   const val=k==="fps"?Number(v):String(v).trim();
   if(k==="fps"&&!(val>0)||!val)return gear();
-  const s=camStreams(n).find(x=>x.id===sid);if(!s?.uid)return gear();
-  API.patch(`/units/${s.uid}`,k==="name"?{name:val}:{properties:{[k]:val}},hwVer.get(s.uid)).then(u=>{if(u?.version!=null)hwVer.set(s.uid,u.version);return hwStreamsRead(id)}).then(()=>gear()).catch(e=>{toast(problemText(e,n));gear()});
+  draftFor(n);
+  const s=(n.streams||[]).find(x=>x.id===sid);if(!s)return gear();
+  s[k]=val;
+  if(sel===id&&cardDraft?.id===id)dirty=true;
+  gear();
 }
 function streamDel(id,sid){
   const n=find(id)?.n,s=camStreams(n).find(x=>x.id===sid);if(!s)return;

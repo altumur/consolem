@@ -65,5 +65,8 @@ Object.assign(window.I18N_EN,{
 "Удалены объекты с правками в черновике":"Deleted objects with edits in the draft",
 "Правки сняты из черновика":"Edits removed from the draft",
 "неприменённые правки пропадут":"edits that are not applied will be lost",
-"Удалены на сервере, правки не вернулись":"Deleted on the server, edits not restored"
+"Удалены на сервере, правки не вернулись":"Deleted on the server, edits not restored",
+"Маска приватности в плане":"Privacy mask is in the plan",
+"Снятие маски приватности в плане":"Privacy mask removal is in the plan",
+"Сервер не хранит маску приватности камеры. Добавить маску в план нельзя.":"The server does not keep the camera privacy mask. You cannot add the mask to the plan."
 });
