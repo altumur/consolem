@@ -6658,6 +6658,9 @@ function schemaDiffX(live,snap,owner,out){
       out.push({node:live,key:"xprops",schemaProp:f,from,to,label:(live!==owner?`«${locName(live)}»: `:"")+i18n("Допуски каналов"),fromT:ipsRgText(from),toT:ipsRgText(to)});return}
     // Кнопки пульта (профиль vms.input/1) — строка на действие, не JSON
     if(f==="bindings"&&handOf(live,"kbd")){kbPlanRows(live,srv[f],a[f],out);return}
+    // Режим и громкость динамика (A14): поля нет на сервере — «было» словами значения, которое показывало поле
+    if(handOf(live,"spk")&&(f==="playbackMode"||f==="volume")&&from===undefined){
+      out.push({node:live,key:"xprops",schemaProp:f,from,to,label:(live!==owner?`«${locName(live)}»: `:"")+propLabel(p,f),fromT:sfText(p,spkSrvVal(live,f)),toT:sfText(p,to)});return}
     out.push({node:live,key:"xprops",schemaProp:f,from,to,label:(live!==owner?`«${locName(live)}»: `:"")+(d?`${i18n(drvGroupOf(d))}: `:"")+propLabel(p,f),
       fromT:d?drvValText(p,from??p.default):sfText(p,from),toT:d?drvValText(p,to??p.default):sfText(p,to)});
   });
@@ -6780,7 +6783,7 @@ function cardKeepAfter(k){
 // берёт новое значение, а его правки остаются поверх — и в «было → станет»
 // не попадает чужое изменение.
 function hwFresh(n,fresh,keep){
-  const base=cardBase&&cardBase.id===n.id?cardBase.snap:null;
+  const base=cardBase&&cardBase.id===n.id?cardBase.snap:null,kk=ioKidKeep(n);
   new Set([...Object.keys(n),...Object.keys(fresh)]).forEach(k=>{
     // Вид узла (_kind) ставит сборщик узла по объекту, запись экрана его не несёт: без него вид плагина стал бы кодом экрана
     if(keep.has(k)||k==="_kind")return;
@@ -6791,6 +6794,7 @@ function hwFresh(n,fresh,keep){
     if(v===undefined)delete n[k];else n[k]=v;
   });
   ioChFresh(n,fresh.enabled!==false);
+  kk?.(fresh.enabled!==false);
 }
 const KEEP_DEVICE=new Set(["devices","_f"]),KEEP_ROW=new Set(["devices","_f","_more","_nf","_nr"]),KEEP_SERVER=new Set(["devices"]),KEEP_ARCH=new Set(["vols"]),KEEP_NONE=new Set();
 // Запись сменила родителя: устройство назвало каналы — появился ipsrv, запись регистратора сняли — камера без родителя
@@ -6945,8 +6949,10 @@ function hwAddRow(u){
     const n=was.n;
     ["name","online"].forEach(k=>{if(k in r)n[k]=r[k]});
     if(r.licenseExceeded)n.licenseExceeded=true;else delete n.licenseExceeded;
+    const kk=ioKidKeep(n);
     if(r.enabled===false)n.enabled=false;else delete n.enabled;
     ioChFresh(n,r.enabled!==false);
+    kk?.(r.enabled!==false);
     if(r.fault)n.err=r.fault;else delete n.err;
     if(n._row)hwVer.set(r.id,r.version);
     if(r.hasChildren&&!(n.devices||[]).length)n._more=true;
@@ -10414,6 +10420,7 @@ function cardFootHtml(){
 }
 function cardFootRefresh(){
   const el=document.getElementById("cardFoot");if(el)el.outerHTML=cardFootHtml();
+  periphTestRefresh();   // «Тест» динамика неактивен, пока есть неприменённые правки (прототип 127)
   decorateTreeSel();
 }
 function cardPlan(flushed){
@@ -10533,7 +10540,7 @@ function cardApply(ok){
     apiQueue([step],`«${locName(n)}»`,{undo:!!items.length&&!d.some(r=>r.volAdd?.attach),afterCalls},
       items.length?()=>API.post("/operations",{idempotencyKey:opKey(),items:opItems(items),expectedVersions:{...Object.fromEntries(targets.map(x=>[x,hwVer.get(x)])),...bv}}):null,leadOps);
     // Перенесённая строка — на новом месте, открыта и мигает
-    {const moved=d.filter(r=>r.moveTo).map(r=>r.node.id);if(moved.length&&bq&&!bq.finished&&!bq.afterOk)bq.afterOk=()=>mvLand(moved)}
+    {const moved=d.filter(r=>r.moveTo).map(r=>r.node.id);if(moved.length&&bq&&!bq.finished){const was=bq.afterOk;bq.afterOk=()=>{was?.();mvLand(moved)};bq.afterUndo=()=>mvLand(moved)}}
     if(suiF&&suiFrame===suiF&&!(bq&&!bq.finished))suiF.applying=null;
     if(suiFrame?.uid===n.id&&bq&&!bq.finished){
       suiFrame.applying="run";suiFrame.applyQ=bq;
@@ -10814,6 +10821,7 @@ function enabledToggleHtml(n){
 }
 function toggleNodeEnabled(id,el){
   const f=find(id);if(!f||!canToggleEnabled(f.n)||!canWrite(f.n,"enabled")||!el)return;
+  if(typeIn(f.n,["channel"])&&!ioKidsReady(f.n))return;   // входы и выходы канала не прочитаны (F68)
   const on=el.classList.toggle("on");
   el.setAttribute("aria-checked",on?"true":"false");
   f.n.enabled=on;
@@ -10831,9 +10839,9 @@ function toggleNodeEnabled(id,el){
 function ioChannelCascade(f,on){
   const p=f.p;
   if(cardDraft&&cardDraft.id===f.n.id&&typeIn(f.n,["channel"])){
-    // Дети канала ещё не прочитаны (ветка дерева не раскрыта) — сначала прочитать, потом вести их за каналом
-    if(!ioKidsReady(f.n)){const id=f.n.id;ioKidsEnsure(f.n).then(()=>{const g=find(id);if(g&&cardDraft?.id===id){ioKidsCascade(g.n,g.n.enabled!==false);gear()}});return}
-    ioKidsCascade(f.n,on);return}
+    // Дети канала не прочитаны — переключатель занят (ioChSwitchHtml), сюда правка не доходит
+    if(ioKidsReady(f.n))ioKidsCascade(f.n,on);
+    return}
   if(!cardDraft||cardDraft.id!==f.n.id||!typeIn(f.n,["sensor","relay"])||!typeIn(p,["channel"]))return;
   if(on&&cardDraft.ioCh?.id===p.id&&cardDraft.ioCh.was===true&&p.enabled===false){p.enabled=true;return}   // последний выключенный вернули — канал назад
   if(on){
@@ -10844,11 +10852,11 @@ function ioChannelCascade(f,on){
     toast(`${i18n("Канал")} «${locName(p)}» ${i18n("выключен. Консоль включит канал вместе с этим объектом. Строка канала есть в плане.")}`);
   }else if(cardDraft.ioCh?.id===p.id&&p.enabled!==cardDraft.ioCh.was){
     p.enabled=cardDraft.ioCh.was;
-  }else if(p.enabled!==false&&ioKids(p).every(k=>k.enabled===false)&&canToggleEnabled(p)&&canWrite(p,"enabled")&&!nodeFieldOff(p,"enabled")){
+  }else if(cardDraft.snap.enabled!==false&&p.enabled!==false&&ioKids(p).every(k=>k.enabled===false)&&canToggleEnabled(p)&&canWrite(p,"enabled")&&!nodeFieldOff(p,"enabled")){
     // Выключили последний включённый вход или выход — канал выключается вслед за ним (F68)
     cardDraft.ioCh={id:p.id,was:p.enabled!==false};
     p.enabled=false;
-    toast(`${i18n("Канал")} «${locName(p)}» ${i18n("останется без включённых входов и выходов. Консоль выключит канал вместе с этим объектом. Строка канала есть в плане.")}`);
+    toast(i18n("Канал «{имя}» останется без включённых входов и выходов. Консоль выключит канал вместе с этим объектом. Строка канала есть в плане.").replace("{имя}",locName(p)));
   }
 }
 // Вход перестал быть включённым не кнопкой (событие сервера перечитало ветку канала и стёрло правку входа):
@@ -10856,6 +10864,8 @@ function ioChannelCascade(f,on){
 function ioChannelRows(out){
   const x=cardDraft?.ioCh,c=x&&find(x.id)?.n;if(!c)return;
   if(x.was===false&&find(cardDraft.id)?.n?.enabled===false){c.enabled=x.was;cardDraft.ioCh=null;treeMatchCache.clear();searchMatchCache.clear();renderTreeSoon();return}
+  // Канал выключен вслед за последним входом, а событие вернуло вход включённым: канал назад, строки нет (F68)
+  if(x.was===true&&find(cardDraft.id)?.n?.enabled!==false){c.enabled=true;cardDraft.ioCh=null;treeMatchCache.clear();searchMatchCache.clear();renderTreeSoon();return}
   if(c.enabled===x.was)return;
   out.push({node:c,key:"enabled",from:x.was,to:c.enabled,label:`«${locName(c)}»: ${i18n(CARD_PROP.enabled||"enabled")}`,
     fromT:cardFmt("enabled",x.was),toT:cardFmt("enabled",c.enabled),note:"Вслед за входом или выходом"});
@@ -23920,16 +23930,33 @@ async function talkStart(id){
 // Канал: «Включён» канала каскадом ведёт его входы и выходы (F68, ioKidsCascade; обратный ход — ioChannelCascade).
 const RELAY_TEST_MS=1000;
 function kindActionIds(n){return(KINDS.get(nodeKind(n))?.actions||[]).map(a=>a.id)}
-function relayTestWhy(n){return n.online===false?"Нет связи с устройством.":n.enabled===false?"Выход выключен.":""}
+// Тест идёт по сохранённым настройкам: нормальное состояние и «Включён» — из снимка «до», не из черновика карточки
+function periphSaved(n){return cardDraft&&cardDraft.id===n.id&&cardDraft.snap?cardDraft.snap:n}
+const periphBusy=new Set();                        // "<id>:<действие>": команда ждёт ответа сервера — кнопка занята
+function periphBusyAttr(k){return periphBusy.has(k)?`data-loading aria-busy="true" aria-disabled="true" `:""}
+// Кнопки «Тест» перерисовываются вместе с подвалом карточки (cardFootRefresh): правка черновика и ответ сервера меняют их
+function periphTestRefresh(){
+  const n=app==="hw"&&find(sel)?.n;if(!n)return;
+  [["[data-relay-test]",relayTestHtml],["[data-spk-test]",spkTestHtml]].forEach(([q,f])=>{
+    const el=document.querySelector(q);if(!el)return;
+    const foc=el.contains(document.activeElement),h=f(n);
+    if(el.outerHTML===h)return;
+    el.outerHTML=h;
+    if(foc)document.querySelector(q+" button")?.focus();
+  });
+}
+function relayTestWhy(n){const b=periphSaved(n);return n.online===false?"Нет связи с устройством.":b.enabled===false?"Выход выключен.":""}
 function relayTestHtml(n){
   if(!handOf(n,"relay")||!can("runUnitAction")||!kindActionIds(n).includes("output"))return"";
   const why=relayTestWhy(n),tip=why||"Консоль переключит выход на 1 с. Потом выход вернётся в нормальное состояние.";
-  return`<div style="margin-top:10px" data-relay-test><button type="button" class="btn s" ${why?"disabled ":""}data-tip="${escHtml(i18n(tip))}" ${onEv("click",["relayTest",`${n.id}`])}>${i18n("Тест")}</button></div>`;
+  return`<div style="margin-top:10px" data-relay-test><button type="button" class="btn s" ${why?"disabled ":""}${periphBusyAttr(n.id+":output")}data-tip="${escHtml(i18n(tip))}" ${onEv("click",["relayTest",`${n.id}`])}>${i18n("Тест")}</button></div>`;
 }
 function relayTest(id){
-  const n=find(id)?.n;if(!n||relayTestWhy(n))return;
-  const v=cpVal(n,"norm"),state=(NORM_CODE[v]||v)!=="closed";
-  unitAction(id,"output",{state,pulseMs:RELAY_TEST_MS}).then(()=>toast(i18n("{имя}: проверка отправлена").replace("{имя}",locName(n)))).catch(e=>toast(problemText(e,n)));
+  const n=find(id)?.n,k=id+":output";if(!n||relayTestWhy(n)||periphBusy.has(k))return;
+  const v=cpVal(periphSaved(n),"norm"),state=(NORM_CODE[v]||v)!=="closed";
+  periphBusy.add(k);periphTestRefresh();
+  unitAction(id,"output",{state,pulseMs:RELAY_TEST_MS}).then(()=>toast(i18n("{имя}: проверка отправлена").replace("{имя}",locName(n)))).catch(e=>toast(problemText(e,n)))
+    .finally(()=>{periphBusy.delete(k);periphTestRefresh()});
 }
 // ── Динамик ──
 const spkAsked=new Set();
@@ -23990,17 +24017,18 @@ function spkTestHtml(n){
   if(!handOf(n,"spk")||!can("runUnitAction")||!kindActionIds(n).includes("check"))return"";
   const dirty=!!cardDraft&&cardDraft.id===n.id&&cardDiff().length>0;
   const tip=dirty?"Тест проигрывает сохранённый список. Сначала применить правки.":"Сервер проиграет первый файл списка.";
-  return`<div style="margin-top:10px" data-spk-test><button type="button" class="btn s" ${dirty?"disabled ":""}data-tip="${escHtml(i18n(tip))}" ${onEv("click",["spkTest",`${n.id}`])}>${i18n("Тест")}</button></div>`;
+  return`<div style="margin-top:10px" data-spk-test><button type="button" class="btn s" ${dirty?"disabled ":""}${periphBusyAttr(n.id+":check")}data-tip="${escHtml(i18n(tip))}" ${onEv("click",["spkTest",`${n.id}`])}>${i18n("Тест")}</button></div>`;
 }
 function spkTest(id){
-  const n=find(id)?.n;if(!n)return;
+  const n=find(id)?.n,k=id+":check";if(!n||periphBusy.has(k)||cardDraft&&cardDraft.id===id&&cardDiff().length)return;
+  periphBusy.add(k);periphTestRefresh();
   unitAction(id,"check").then(r=>{
     const path=r?.file||spkFiles(n)[0]?.path||"",f=spkFiles(n).find(x=>x.path===path)||{path};
     toast(i18n("{имя}: сервер проигрывает {файл}").replace("{имя}",locName(n)).replace("{файл}",spkFileName(f)));
   }).catch(e=>{
     const why=e?.problem?.code==="DEVICE_REFUSED"?SPK_WHY[e.problem.params?.reason]:"";
     toast(why?i18n(why):problemText(e,n));
-  });
+  }).finally(()=>{periphBusy.delete(k);periphTestRefresh()});
 }
 function spkFiles(n){return spkVal(n,"audioFiles")||[]}
 function spkFileName(f){return f.name||String(f.path||"").split(/[\\/]/).filter(Boolean).pop()||String(f.path||"")}
@@ -24076,7 +24104,8 @@ function spkFilesDiffText(from,to){
   const a=new Map((from||[]).map(f=>[f.path,f])),b=new Map((to||[]).map(f=>[f.path,f])),out=[];
   b.forEach((f,k)=>{if(!a.has(k))out.push(i18n("Добавлен файл «{имя}»").replace("{имя}",spkFileName(f)))});
   a.forEach((f,k)=>{if(!b.has(k))out.push(i18n("Убран файл «{имя}»").replace("{имя}",spkFileName(f)))});
-  if(!out.length)out.push(i18n("Порядок файлов изменён"));
+  const ka=[...a.keys()].filter(k=>b.has(k)),kb=[...b.keys()].filter(k=>a.has(k));
+  if(ka.join("\n")!==kb.join("\n")||!out.length)out.push(i18n("Порядок файлов изменён"));
   return out.join("; ");
 }
 // ── Перенос к другой камере ──
@@ -24089,13 +24118,26 @@ function mvCan(n){
   return!!p&&mvKinds(n).includes(nodeKind(p));
 }
 // Куда переносить: объекты тех же видов в том же домене. Родитель, чужой домен и вид судит сервер, меню их не предлагает
+// Список читается с сервера (GET /units по домену и видам) один раз на домен и виды: ветки дерева могут быть не
+// раскрыты. Пока ответа нет или он не пришёл — объекты из прочитанной части дерева
+const mvSrv=new Map();   // "<домен>|<виды>" → {st:"busy"|"ok"|"fail", items:[{id,name,_kind,_pid}]}
 function mvTargets(n){
-  const ks=new Set(mvKinds(n)),did=nodeDomainId(n),seen=new Set(),out=[];
-  walkAll(c=>{if(seen.has(c.id))return;seen.add(c.id);if(ks.has(nodeKind(c))&&nodeDomainId(c)===did)out.push(c)});
+  const ks=mvKinds(n),did=nodeDomainId(n),key=did+"|"+ks.join(","),c=mvSrv.get(key);
+  if(!c&&did&&can("listUnits")){
+    mvSrv.set(key,{st:"busy",items:[]});
+    unitsAll({domainId:did,kind:ks.join(",")}).then(us=>{
+      mvSrv.set(key,{st:"ok",items:us.map(u=>({id:u.uid,name:u.name,_kind:u.kind,_pid:u.parentId}))});
+      if(mvPickState)mvType(mvPickState.q||"");
+      else if(app==="hw"&&document.querySelector("[data-mv-cam]"))gear();
+    }).catch(()=>mvSrv.set(key,{st:"fail",items:[]}));
+  }
+  if(c?.st==="ok")return c.items.map(x=>find(x.id)?.n||x);
+  const set=new Set(ks),seen=new Set(),out=[];
+  walkAll(x=>{if(seen.has(x.id))return;seen.add(x.id);if(set.has(nodeKind(x))&&nodeDomainId(x)===did)out.push(x)});
   return out;
 }
 function mvLabel(c){
-  const p=find(c.id)?.p;
+  const p=find(c.id)?.p||(c._pid&&(find(c._pid)?.n||[...mvSrv.values()].flatMap(v=>v.items).find(x=>x.id===c._pid)));
   return nodeKind(c)==="channel"&&p?`${locName(c)} · ${locName(p)}`:locName(c);
 }
 function mvCur(n){return n._moveTo||find(n.id)?.p?.id||""}
@@ -24115,7 +24157,7 @@ function mvSet(id,pid){
 function mvRows(n,out){
   const to=n._moveTo,f=find(n.id);
   if(!to||!f||to===f.p?.id)return;
-  out.push({node:n,key:"parent",moveTo:to,from:f.p?.id,to,label:i18n("Перенести к камере"),fromT:f.p?locName(f.p):"—",toT:locName(find(to)?.n||{name:to})});
+  out.push({node:n,key:"parent",moveTo:to,from:f.p?.id,to,label:i18n("Перенести к камере"),fromT:f.p?locName(f.p):"—",toT:locName(find(to)?.n||[...mvSrv.values()].flatMap(v=>v.items).find(x=>x.id===to)||{name:to})});
 }
 // Меню строки дерева: «Перенести к камере…» открывает тот же выбор в окне-меню
 function mvOpen(el,id){
@@ -24170,6 +24212,7 @@ function mvLand(ids){
 // Ждущие состояния привязаны к выбранному объекту: при смене объекта они сбрасываются
 function periphWaitReset(id){
   if(spkAdd&&spkAdd.id!==id)spkAdd=null;
+  ioKidsFail.forEach(x=>{if(x!==id)ioKidsFail.delete(x)});
   if(mvPickState&&mvPickState.id!==id)mvPickState=null;
 }
 // ── Канал: каскад включения (F68) ──
@@ -24188,14 +24231,36 @@ function ioKidsCascade(ch,on){
 }
 // Входы и выходы канала прочитаны: ветка пришла и строк-заглушек (_row) нет
 function ioKidsReady(ch){return!(ch._more&&!(ch.devices||[]).length)&&!(ch.devices||[]).some(k=>k._row&&typeIn(k,["sensor","relay"]))}
-const ioKidsBusy=new Map();   // id канала → чтение детей
+const ioKidsBusy=new Map(),ioKidsFail=new Set();   // id канала → чтение детей; каналы, чьих детей прочитать не удалось
+// Одно чтение на канал. Не удалось — канал в ioKidsFail до смены выбранного объекта: карточка не читает снова сама
 function ioKidsEnsure(ch){
-  if(ioKidsReady(ch))return Promise.resolve();
+  if(ioKidsReady(ch)||ioKidsFail.has(ch.id))return Promise.resolve();
   if(ioKidsBusy.has(ch.id))return ioKidsBusy.get(ch.id);
-  const id=ch.id,br=ch._more&&!(ch.devices||[]).length?treeLoad(treeLayout(),id).catch(()=>{}):Promise.resolve();
-  const pr=br.then(()=>{const n=find(id)?.n;return Promise.all((n?.devices||[]).filter(k=>k._row&&typeIn(k,["sensor","relay"])).map(k=>hwFull(k.id).catch(()=>{})))})
+  const id=ch.id,br=ch._more&&!(ch.devices||[]).length?treeLoad(treeLayout(),id):Promise.resolve();
+  const pr=br.then(()=>{const n=find(id)?.n;return Promise.all((n?.devices||[]).filter(k=>k._row&&typeIn(k,["sensor","relay"])).map(k=>hwFull(k.id)))})
+    .then(()=>{const n=find(id)?.n;if(!n||!ioKidsReady(n))throw new Error("kids")})
+    .catch(()=>{ioKidsFail.add(id)})
     .finally(()=>ioKidsBusy.delete(id));
   ioKidsBusy.set(id,pr);return pr;
+}
+// Переключатель канала: пока входы и выходы не прочитаны, он занят; не прочитаны — неактивен с причиной.
+// Так снимок «до» карточки уже держит детей, и каскад не превращает их в новые объекты плана
+function ioChSwitchHtml(n){
+  const h=enabledToggleHtml(n);if(!h)return"";
+  const hint=t=>`<p class="sub" data-io-cascade-hint>${i18n(t)}</p>`;
+  if(ioKidsReady(n))return h+hint("Канал включает и выключает свои входы и выходы.");
+  const fail=ioKidsFail.has(n.id),on=n.enabled!==false;
+  const why=fail?"Консоль не прочитала входы и выходы канала. Выбрать канал снова.":"Консоль читает входы и выходы канала…";
+  return`<div class="ln ln-sw"><div>${i18n("Включён")}</div><div class="sw ${on?"on":""} ${fail?"dis":""}" role="switch" aria-checked="${on}" aria-disabled="true" ${fail?"":`data-loading aria-busy="true" `}data-tip="${escHtml(i18n(why))}"></div></div>`+hint(why);
+}
+// Событие сервера о входе или выходе открытого в карточке канала: значение сервера — в снимок «до»,
+// правка каскада остаётся (как hwFresh у карточки самого объекта)
+function ioKidKeep(n){
+  const c=cardDraft,p=c&&find(n.id)?.p;
+  if(!p||p.id!==c.id||!typeIn(p,["channel"])||!typeIn(n,["sensor","relay"]))return null;
+  const s=(c.snap?.devices||[]).find(d=>d.id===n.id);if(!s)return null;
+  const touched=(n.enabled!==false)!==(s.enabled!==false),v=n.enabled;
+  return on=>{if(on)delete s.enabled;else s.enabled=false;if(touched){if(v===undefined)delete n.enabled;else n.enabled=v}};
 }
 function ioKids(ch){return(ch.devices||[]).filter(k=>typeIn(k,["sensor","relay"])&&!k._row&&!k._new)}
 // Строки входов и выходов под каналом, открытым в карточке, — каскад: подпись «Вслед за каналом»
@@ -28954,8 +29019,8 @@ function formBase(n){
     return ipsGenHtml(n)}
   if(handOf(n,"channel")){
     if(tab==="kids")return childListCard(n,{key:"io",title:"Датчики и реле",filter:d=>handOf(d,"sensor")||handOf(d,"relay"),empty:"Нет датчиков и реле"});
-    if(!ioKidsReady(n))ioKidsEnsure(n).then(()=>{if(sel===n.id)gear()});
-    return card("Канал",`${bdg(n)}${enabledToggleHtml(n)}${enabledToggleHtml(n)?`<p class="sub" data-io-cascade-hint>${i18n("Канал включает и выключает свои входы и выходы.")}</p>`:""}<div class="g" style="margin-top:10px">${devFld(n,"Имя","name",n.name)}${fldRo("Номер канала",n.ch??"—")}</div>`)+childListCard(n)}
+    if(!ioKidsReady(n)&&!ioKidsFail.has(n.id)&&!ioKidsBusy.has(n.id))ioKidsEnsure(n).then(()=>{if(sel===n.id)gear()});
+    return card("Канал",`${bdg(n)}${ioChSwitchHtml(n)}<div class="g" style="margin-top:10px">${devFld(n,"Имя","name",n.name)}${fldRo("Номер канала",n.ch??"—")}</div>`)+childListCard(n)}
   if(handOf(n,"eventsrc")){
     if(tab==="overlay")return posTitlesHtml(n);
     return posConnHtml(n)}
@@ -48304,6 +48369,7 @@ function queueFinish(){
           if(bq===q)bq=null;
           treeMatchCache.clear();searchMatchCache.clear();renderRailStatus();paint();
           opRevertToast(op.id,p);
+          q.afterUndo?.();   // отмена переноса: строка мигает на прежнем месте
         })).catch(e=>toast(problemText(e)));
         return;
       }

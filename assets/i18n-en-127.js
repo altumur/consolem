@@ -28,8 +28,10 @@ Object.assign(window.I18N_EN,{
 "Перенести к камере…":"Move to camera…",
 "Имя камеры…":"Camera name…",
 "Найти камеру":"Find a camera",
-"Вслед за каналом":"Following the channel",
-"Вслед за входом или выходом":"Following the input or output",
+"Вслед за каналом":"Changed with the channel",
+"Вслед за входом или выходом":"Changed with the input or output",
 "Канал включает и выключает свои входы и выходы.":"The channel turns its inputs and outputs on and off.",
-"останется без включённых входов и выходов. Консоль выключит канал вместе с этим объектом. Строка канала есть в плане.":"is left without enabled inputs and outputs. The console turns the channel off together with this object. The plan has a row for the channel."
+"Канал «{имя}» останется без включённых входов и выходов. Консоль выключит канал вместе с этим объектом. Строка канала есть в плане.":"Channel «{имя}» will have no enabled inputs or outputs. The console turns the channel off together with this object. The plan has a row for the channel.",
+"Консоль читает входы и выходы канала…":"The console reads the inputs and outputs of the channel…",
+"Консоль не прочитала входы и выходы канала. Выбрать канал снова.":"The console did not read the inputs and outputs of the channel. Select the channel again."
 });
