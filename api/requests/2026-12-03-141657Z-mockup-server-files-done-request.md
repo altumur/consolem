@@ -1,6 +1,6 @@
 # Запрос от команды mockup: команда сервера `files.list`, пути у `webcert.set` и метка `format: server-folder` / `server-file` (vms.server/1 1.7, vms.webserver/1 1.2, vms.volume/1 1.7, vms.detector/1 1.13, vms.pos/1 1.6, vms.domain.storage/1 1.1, пробел F81) — проверить
 
-2026-12-03 · коммит `<коммит>` · от команды mockup
+2026-12-03 · коммит `cf4d3c18` · от команды mockup
 
 Кому: w2c, ngp, владелец контракта
 
