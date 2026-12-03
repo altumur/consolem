@@ -66,7 +66,16 @@ UiCheck(async ({ ok, until }) => {
   ok(shown(last.id), "цель внизу дерева прокручена к ней");
   // Без сервера — прямо под доменом, после серверов, со своими детьми; с сервером — под ним, раскладка не меняется
   const atServers = () => { slice = "all"; groupBy.all = "server"; syncViews(); };
-  const loose = devices.find((d) => d.type === "ipsrv" && !d.serverId);
+  let loose = devices.find((d) => d.type === "ipsrv" && !d.serverId);
+  if (!loose) {
+    // В наборе все IP-серверы стоят на серверах (пробел A37: «SIP-устройство» получило сервер): IP-сервер без сервера заводит сам сценарий
+    const res = await API.post("/units", { idempotencyKey: "ui-jump-loose", items: [{ kind: "ipsrv", domainId: domains[0].id, name: "IP-сервер без сервера", properties: { subtype: "sip", ip: "192.168.77.7", port: 5060, vendor: "SIP Device", model: "SIP Device" }, children: [{ kind: "camera", name: "Камера без сервера", properties: { vendor: "Virtual", model: "generic" } }] }] });
+    if (!res.done.length) ok(false, "IP-сервер без сервера не создан: " + JSON.stringify(res.failed));
+    const units = res.done[0].units;
+    hwAddUnits(units);
+    units.forEach((u) => devices.push({ id: u.uid, type: u.kind, parentId: u.parentId || null, name: u.name, serverId: u.properties.serverId }));
+    loose = devices.find((d) => d.id === units[0].uid);
+  }
   const did = deviceDomain(loose.id);
   atServers();
   jumpToNode(find(loose.id).n);
