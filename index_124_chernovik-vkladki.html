@@ -6793,6 +6793,14 @@ function hwFresh(n,fresh,keep){
   });
   ioChFresh(n,fresh.enabled!==false);
 }
+// Прототип 124: строка дерева пишет поле так же, как hwFresh — правленое черновиком не трогает, значение с сервера — в srv
+function draftRowSet(n,k,v){
+  const own=cardBase&&cardBase.id===n.id?cardBase:null,b=own?.snap;
+  if(b&&JSON.stringify(n[k])!==JSON.stringify(b[k])){draftSrvSet(own,k,b[k],v);return}
+  if(own?.srv)delete own.srv[k];
+  if(b){if(v===undefined)delete b[k];else b[k]=cardClone({v}).v}
+  n[k]=v;
+}
 // Значение с сервера для правленого ключа: совпало с базой — расхождения нет. {v} — значение может быть undefined
 function draftSrvSet(own,k,was,v){
   const m=own.srv||(own.srv={});
@@ -6942,14 +6950,14 @@ function hwAddRow(u){
   const r=unitRec(u);
   const was=find(r.id);
   if(was&&isSchemaNode(was.n)){
-    const n=was.n;n.name=u.name;if(u.status)n.online=u.status.link!=="offline";
+    const n=was.n;draftRowSet(n,"name",u.name);if(u.status)n.online=u.status.link!=="offline";
     if(n._row)hwVer.set(r.id,r.version);
     if(u.hasChildren&&!(n.devices||[]).length)n._more=true;
     return n;
   }
   if(was){
     const n=was.n;
-    ["name","online"].forEach(k=>{if(k in r)n[k]=r[k]});
+    ["name","online"].forEach(k=>{if(k in r)draftRowSet(n,k,r[k])});
     if(r.licenseExceeded)n.licenseExceeded=true;else delete n.licenseExceeded;
     if(r.enabled===false)n.enabled=false;else delete n.enabled;
     ioChFresh(n,r.enabled!==false);
@@ -10412,12 +10420,21 @@ function cardLeaveAsk(go,onStay){
   askConfirm("Изменения не применены",`<p>${i18n("У")} «${escHtml(locName(n||{}))}» ${d.length} ${i18n(plural(d.length,"неприменённое изменение|неприменённых изменения|неприменённых изменений"))}.</p><ul class="bk-del">${d.slice(0,5).map(r=>`<li>${escHtml(r.label)}: ${escHtml(r.fromT)} → <b>${escHtml(r.toT)}</b></li>`).join("")}</ul>`,
     "",i18n("Сбросить и перейти"),()=>{cardRestore();go()},{html:true,cancelLabel:"Остаться",onCancel:onStay});
 }
+// Показ для прототипа 124: у каждой вкладки свой встроенный сервер, вторая вкладка этот объект не изменит. Кнопка меняет
+// имя на сервере в обход черновика — как другой пользователь. Событие потока приходит, план показывает расхождение
+function demoOtherRename(){
+  const id=sel,n=find(id)?.n;if(!n)return;
+  const name=`${n.name} (${i18n("коллега")})`;
+  API.patch(`/units/${id}`,{name},hwVer.get(id)).then(u=>{hwVer.set(u.uid,u.version);toast(`${i18n("Показ: другой пользователь переименовал объект на сервере")}: «${name}»`)})
+    .catch(e=>toast(problemText(e,n)));
+}
 function cardFootHtml(){
   if(typeof dwFootHtml==="function"){const x=dwFootHtml();if(x)return x}
   const d=cardDraft&&cardDraft.id===sel?cardDiff():[];
   if(!d.length||(suiFrame?.readOnly&&suiFrame.uid===sel))return`<div id="cardFoot" hidden></div>`;
   const sb=suiFootBlock(),k=cardSteps(d,find(sel)?.n).length;
   return`<div class="main-actions bk-foot card-foot" id="cardFoot"><span class="sub bk-foot-text">${i18n("Не применено")}: <b>${k}</b> ${i18n(plural(k,"изменение|изменения|изменений"))} — ${escHtml(d.slice(0,2).map(r=>r.label).join(", "))}${d.length>2?"…":""}</span><span class="tfoot-gap"></span>
+    <button type="button" class="btn s" data-demo-other data-tip="${escHtml(i18n("Показ для прототипа: консоль переименует объект на сервере, как это сделал бы другой пользователь. Потом нажать «Показать план»."))}" ${onEv("click",["demoOtherRename"])}>${i18n("Показ: коллега переименует")}</button>
     <button type="button" class="btn s" ${onEv("click",["cardReset"])}>${i18n("Сбросить")}</button>
     <button type="button" class="btn s pri" ${(bq&&!bq.finished)||busyIds().has(sel)?`data-loading aria-busy="true" aria-disabled="true" data-tip="${i18n(busyIds().has(sel)?"Консоль выполняет групповую операцию над объектом":"Консоль выполняет групповую операцию. План можно применить после конца операции")}"`:sb?`disabled data-tip="${escHtml(sb)}"`:""} ${onEv("click",["cardPlan"])}>${i18n("Показать план")} (${d.length})</button></div>`;
 }

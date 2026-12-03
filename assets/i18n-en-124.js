@@ -9,5 +9,9 @@ Object.assign(window.I18N_EN,{
 "Сначала выбрать для строк с отметкой: «Оставить моё» или «Взять с сервера»":"First select for the marked rows: “Keep mine” or “Use server value”",
 "Консоль не отправила":"The console did not send",
 "правку":"change","правки":"changes","правок":"changes",
-"эти поля изменили не в этой вкладке. Правки остались в черновике, план покажет оба значения.":"someone changed these fields outside this tab. The changes stay in the draft, and the plan shows both values."
+"эти поля изменили не в этой вкладке. Правки остались в черновике, план покажет оба значения.":"someone changed these fields outside this tab. The changes stay in the draft, and the plan shows both values.",
+"Показ для прототипа: консоль переименует объект на сервере, как это сделал бы другой пользователь. Потом нажать «Показать план».":"Prototype demo: the console renames the object on the server, as another user would do. Then click “Show plan”.",
+"Показ: коллега переименует":"Demo: a colleague renames",
+"коллега":"colleague",
+"Показ: другой пользователь переименовал объект на сервере":"Demo: another user renamed the object on the server"
 });
