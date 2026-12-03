@@ -30,11 +30,9 @@ UiCheck(async ({ ok, until }) => {
   goTab("gen");
   ok(hidden(document.querySelector('[data-needs="kind:domain/create"]')) && hidden(document.querySelector('[data-needs="kind:domain/delete"]')), "в карточке домена кнопки домена спрятаны");
 
-  // Сервер: нет вкладки «Сеть» и поля «Роль»
+  // Сервер: вкладка «Сеть» — по полям схемы вида (srvNetHas); поля «Роль» нет
   const s = servers.find((x) => !isUnallocated(x.id));
-  // Прототип 125 даёт серверу вкладку «Сеть» по полям схемы вида (srvNetHas); в index.html вкладки нет
-  if (typeof srvNetHas === "undefined") ok(!tabsFor(s).some((t) => t[0] === "net"), "у сервера нет вкладки «Сеть»");
-  else ok(tabsFor(s).some((t) => t[0] === "net"), "у сервера есть вкладка «Сеть»: схема вида в наборе one-domain даёт поля сети");
+  ok(tabsFor(s).some((t) => t[0] === "net"), "у сервера есть вкладка «Сеть»: схема вида в наборе one-domain даёт поля сети");
   pick(s.id);
   goTab("gen");
   ok(!document.querySelector('[data-df="Роль"]') && !/>Роль</.test(document.querySelector("main")?.innerHTML || document.body.innerHTML), "в карточке сервера нет роли");
