@@ -65,6 +65,7 @@
 | 0.53.0 | Снять учётки потоков (запрос mockup 094349Z, обсуждение 203335Z): пути `/stream-accounts`, схемы `StreamAccount*`, `StreamGrant`, `StreamGrantsWrite`, `Access.streamGrants`, `Feature` и `AccessChange.kind` `streamGrants`; правило «поток — под пользователем консоли и по его правам»; ключи доступа к потоку у пользователя | механизм; `video` | схемы `Access`, `AccessChange`, `Feature`; `video` — схемы `AccessKey`, `AccessKeyCreate`, `AccessKeySecret`; пути `/access/keys`, `/access/users/{userId}/keys`, `/access/keys/{keyId}` |
 | 0.54.0 | Действие системы — поля по каталогу (запрос владельца 151202Z, п. 4): вариант «действие системы» в `RuleAction` открыт (`additionalProperties: true`), поля задаёт `reference.ruleActions[].fields`; сервер отказывает полю не из каталога (`action.fieldNotDeclared`) и значению не того типа (`422 VALIDATION_FAILED`) | механизм | схема `RuleAction` (`anyOf[1]`, описание) |
 | 0.55.0 | `Discovery.ipScanMax` снова необязателен: нет поля — предела адресов нет (запрос mockup 103507Z, сверка w2c) | `vms.discovery/1` | схема `Discovery` |
+| 0.56.0 | Код отказа `NO_SPACE`: том больше свободного места диска (запрос mockup 162356Z, пробел F92); правило отказа — в профиле `vms.volume/1` | механизм | схема `ProblemCode` |
 
 ## Как дополнять
 
