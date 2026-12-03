@@ -108,7 +108,7 @@ UiCheck(async ({ ok, until }) => {
   changeManualVendor("Virtual");
   updateManual("model", "TestDevice");
   ok(labels().includes("Папка с видео") && !!document.querySelector('[data-sm="playOnce"]'), "Virtual: «Папка с видео» и «Проиграть файл один раз»");
-  // Пробел A36 (прототип 125): у ветки Virtual поля ip и port скрыты; страница без этого пробела (index.html до переноса) их показывает
+  // Пробел A36 (прототип 126): у ветки Virtual поле ip скрыто, прототип прячет и порт; страница без этого пробела (index.html до переноса) их показывает
   if (typeof modelNoAddr === "function") ok(!labels().includes("IP-адрес") && !document.getElementById("devManIp") && !document.getElementById("devManPort") && labels().includes("Пароль"), "Virtual: адреса и порта нет, логин и пароль на месте");
   else ok(labels().includes("IP-адрес") && !!document.getElementById("devManPort") && labels().includes("Пароль"), "Virtual: адрес, порт, логин и пароль на месте");
   ok(/Выключено: камера проигрывает видео снова и снова/.test(text("[data-sm-hint=playOnce]")), "переключатель выключен: пояснение «Выключено…»");
