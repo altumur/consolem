@@ -10413,7 +10413,7 @@ function cardPlan(flushed){
   const d=cardDiff();if(!d.length){toast("Нечего применять");return}
   if(bq&&!bq.finished){toast("Групповая операция ещё не закончена. Подождать её конца");return}
   if(busyRefuse(cardDraft.id))return;
-  {const wb=webPlanBlock(find(cardDraft.id)?.n)||ipsReplaceBlock(find(cardDraft.id)?.n);if(wb){toast(wb);return}}
+  {const wb=webPlanBlock(find(cardDraft.id)?.n)||ipsReplaceBlock(find(cardDraft.id)?.n)||camAddrBlock(find(cardDraft.id)?.n);if(wb){toast(wb);return}}
   {const eb=cardEditBlock();if(eb){toast(eb);return}}
   // Объект по схеме вида: сервер сначала проверяет правку, план открывается без ошибок
   const n=find(cardDraft.id).n;
@@ -17451,13 +17451,26 @@ function addDeviceToFolderPick(el,id){addDeviceToFolder(el.value,id);el.value=""
 // Подключение камеры — как в окне «Добавить устройства → По адресу»: производитель, модель, затем адрес.
 // У производителя RTSP адрес — одно поле потока вместо IP и порта.
 function camConnVal(n,l,v){return cardFldVal(l,cardFldOrig(l,v))}
+// Пробел A36: у модели без адреса (виртуальная камера) нет IP и порта. Решают значения черновика карточки, а не записанные
+// в объекте: выбрали другого производителя — поля появляются. Объект, у которого адрес уже есть, показывает его, пока модель не меняли
+function cardNoAddr(n){
+  const f=cardDraft&&cardDraft.id===n.id?cardDraft.fields:{},vendor=camConnVal(n,"Производитель",n.vendor||"");
+  if(isRtspVendor(vendor)||!modelNoAddr({type:"camera",vendor,model:camConnVal(n,"Модель",n.model||"")}))return false;
+  return!n.ip||!!(f["Производитель"]||f["Модель"]);
+}
+// Модель с адресом без адреса не создать: после смены производителя или модели адрес нужен, как у обычной камеры
+function camAddrBlock(n){
+  if(!n||n.type!=="camera"||cardNoAddr(n)||isRtspVendor(camConnVal(n,"Производитель",n.vendor||"")))return"";
+  const f=cardDraft&&cardDraft.id===n.id?cardDraft.fields:{};
+  return(f["Производитель"]||f["Модель"]||f["IP"])&&!String(camConnVal(n,"IP",n.ip||"")).trim()?"Укажите IP-адрес":"";
+}
 function camConnHtml(n){
   const vendor=camConnVal(n,"Производитель",n.vendor||""),model=camConnVal(n,"Модель",n.model||""),rtsp=isRtspVendor(vendor);
   // Пробел A36: у модели без адреса (виртуальная камера) полей адреса и порта нет; их место занято пустыми ячейками
-  const noAddr=!rtsp&&modelNoAddr({type:"camera",vendor,model}),slot=`<div class="dev-slot off" aria-hidden="true"><label>&nbsp;</label><input disabled tabindex="-1"></div>`;
+  const noAddr=cardNoAddr(n),slot=`<div class="dev-slot off" aria-hidden="true"><label>&nbsp;</label><input disabled tabindex="-1"></div>`;
   return `<div class="g cam-conn">
     <div><label>${i18n("Производитель")}</label>${comboVendorHtml(vendor,["camConnSet",`${n.id}`,"Производитель"],{inline:false,kind:nodeKind(n)})}</div>
-    <div><label>${i18n("Модель")}</label><div class="inline-field">${comboModelHtml(vendor,model,["camConnSet",`${n.id}`,"Модель"],{inline:false,kind:nodeKind(n),ph:rtsp?i18n("Необязательно"):""})}${rtsp?"":`<button type="button" class="btn s" data-tip="${i18n("Определить модель по данным подключения")}" ${onEv("click",["camConnDetect",`${n.id}`])}>${ic("search")} ${i18n("Определить")}</button>`}</div></div>
+    <div><label>${i18n("Модель")}</label><div class="inline-field">${comboModelHtml(vendor,model,["camConnSet",`${n.id}`,"Модель"],{inline:false,kind:nodeKind(n),ph:rtsp?i18n("Необязательно"):""})}${rtsp||noAddr?"":`<button type="button" class="btn s" data-tip="${i18n("Определить модель по данным подключения")}" ${onEv("click",["camConnDetect",`${n.id}`])}>${ic("search")} ${i18n("Определить")}</button>`}</div></div>
     ${rtsp?`<div class="cam-conn-full">${fldLbl("RTSP","RTSP",cardFldOrig("RTSP",""),"rtsp://адрес:554/поток")}</div>`
       :noAddr?slot+slot
       :`${fldLbl("IP","IP-адрес",n.ip||"","192.168.1.100")}${fldLbl("Порт","Порт",n.port||80,"","number")}`}
@@ -17476,6 +17489,8 @@ function camConnSet(id,l,v){
   // Новый производитель — модель из его списка, как в окне добавления
   if(l==="Производитель"){const ms=catalogModels(nodeKind(n),v),cur=camConnVal(n,"Модель",n.model||"");
     if(!ms.includes(cur)){const m=ms[0]||"";if(m===(n.model||""))delete cardDraft.fields["Модель"];else cardDraft.fields["Модель"]={from:n.model||"",to:m}}}
+  // Пробел A36: у выбранной модели адреса нет — введённые IP и порт в запрос не идут
+  if(cardNoAddr(n)){delete cardDraft.fields["IP"];delete cardDraft.fields["Порт"]}
   gear();
 }
 function camConnDetect(id){
@@ -17871,6 +17886,7 @@ function ipsConnSet(id,l,v){
   if(l==="Производитель"&&camConnVal(n,"Модель",n.model||"")&&!catalogModels(nodeKind(n),v).includes(camConnVal(n,"Модель",n.model||""))){
     if(!n.model)delete cardDraft.fields["Модель"];else cardDraft.fields["Модель"]={from:n.model,to:""};
   }
+  if(cardNoAddr(n)){delete cardDraft.fields["IP"];delete cardDraft.fields["Порт"]}   // Пробел A36: у модели без адреса IP и порта нет
   gear();
 }
 // Предел порта — из схемы параметров команды replace (kind ipsrv), как его объявил сервер
@@ -17891,9 +17907,10 @@ function ipsReplaceErr(n){
   const e={},f=cardDraft&&cardDraft.id===n.id?cardDraft.fields:{};
   if(!f["Производитель"]&&!f["Модель"]&&!f["IP"]&&!f["Порт"])return e;
   const v=l=>camConnVal(n,l,l==="Производитель"?n.vendor||"":l==="Модель"?n.model||"":l==="IP"?n.ip||"":n.port||80);
-  if(f["IP"]&&(!String(v("IP")).trim()||/^(0\.0\.0\.0|::)$/.test(String(v("IP")).trim())))e.ip=i18n("Адрес 0.0.0.0 и :: не подходят. Указать адрес устройства");
+  const noAddr=cardNoAddr(n);   // Пробел A36: у модели без адреса IP и порт не проверяем
+  if(!noAddr&&(f["IP"]||f["Производитель"]||f["Модель"])&&(!String(v("IP")).trim()||/^(0\.0\.0\.0|::)$/.test(String(v("IP")).trim())))e.ip=i18n("Адрес 0.0.0.0 и :: не подходят. Указать адрес устройства");
   const port=Number(v("Порт")),lim=ipsPortLimits();
-  if(f["Порт"]&&!(Number.isInteger(port)&&port>=lim.min&&port<=lim.max))e.port=i18n("Порт — число от {min} до {max}").replace("{min}",lim.min).replace("{max}",lim.max);
+  if(!noAddr&&f["Порт"]&&!(Number.isInteger(port)&&port>=lim.min&&port<=lim.max))e.port=i18n("Порт — число от {min} до {max}").replace("{min}",lim.min).replace("{max}",lim.max);
   if((f["Производитель"]||f["Модель"])&&!String(v("Модель")).trim())e.model=i18n("Выбрать модель этого производителя");
   return e;
 }
@@ -17934,7 +17951,7 @@ function ipsGenHtml(n){
   // Подключение: адрес, порт, производитель и модель консоль задаёт при добавлении (x-immutable), учётные данные — меняются
   const pd=cardDraft&&cardDraft.id===n.id?cardDraft.fields["Пароль"]:null,pass=pd?pd.to:(n.pass||n.hasPassword);
   // Пробел A36: IP-сервер из модели без адреса («Virtual IP server») создан без ip — строки адреса и порта нет
-  const noAddr=!n.ip&&modelNoAddr({type:"camera",vendor:n.vendor,model:n.model}),slot=`<div class="dev-slot off" aria-hidden="true"><label>&nbsp;</label><input disabled tabindex="-1"></div>`;
+  const noAddr=cardNoAddr(n),slot=`<div class="dev-slot off" aria-hidden="true"><label>&nbsp;</label><input disabled tabindex="-1"></div>`;
   let conn;
   if(!csEditOn(n.id,"conn"))conn=card("Подключение",csDl([["Производитель",txt(val("Производитель",n.vendor||"")),csChanged("Производитель")],["Модель",txt(val("Модель",n.model||"")),csChanged("Модель")],...ipsModelNameRow(n,txt,val),...(noAddr?[]:[["IP-адрес и порт",txt(ipsAddrText(n,val)),csChanged("IP")||csChanged("Порт")]]),
     ["Имя пользователя",txt(val("Имя пользователя",n.user||n.login||"")||i18n("Авто")),csChanged("Имя пользователя")],["Пароль",pass?"••••":`<span class="cs-empty">${i18n("не задан")}</span>`,csChanged("Пароль")],["MAC",txt(n.mac||"—")]],n));
@@ -18284,7 +18301,7 @@ function camGenLayout(n,p,ips){
     if(!csEditOn(n.id,"conn")){
       const vendor=val("Производитель",n.vendor||""),rtsp=isRtspVendor(vendor);
       // Пробел A36: ветка модели скрыла ip (виртуальная камера) — строки адреса нет
-      const noAddr=!rtsp&&modelNoAddr({type:"camera",vendor,model:val("Модель",n.model||"")});
+      const noAddr=cardNoAddr(n);
       const addr=rtsp?txt(cardFldOrig("RTSP","")):txt(val("IP",n.ip||"")?`${val("IP",n.ip||"")}${nodeFieldOff(n,"port")?"":`:${val("Порт",n.port||80)}`}`:"");
       // Пароль сервер не отдаёт (writeOnly): задан ли он — hasPassword или правка в черновике
       const pd=cardDraft&&cardDraft.id===n.id?cardDraft.fields["Пароль"]:null,pass=pd?pd.to:(n.pass||n.hasPassword);
@@ -28637,7 +28654,7 @@ function formBase(n){
       <p class="sub">${i18n("Контроллер работает через родительское устройство. У контроллера нет своего подключения.")}</p>`);
     // Пробел A37: сервер корневого объекта СКУД — только чтение (x-immutable): его выбирают при добавлении
     const acfaSv=acfaServerOn()?(n.srvId?serverById(n.srvId):null):undefined;
-    return card("Подключение",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${fld("Имя",n.name)}${pfw(n,"vendor",fld("Производитель",n.vendor))}${pfw(n,"model",fld("Модель",n.model))}${pfw(n,"ip",fld("IP",n.ip))}${fldRo("MAC",n.mac||"—")}${acfaSv===undefined?"":pfw(n,"serverId",fldRo("Сервер",acfaSv?locName(acfaSv):"—"))}</div>${acfaSv===null?`<p class="sub" data-acfa-nosrv>${i18n("Сервер не выбран. Сервер задают при добавлении объекта, потом его нельзя изменить.")}</p>`:""}`)+deviceFoldersCardHtml(n)}
+    return card("Подключение",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${fld("Имя",n.name)}${pfw(n,"vendor",fld("Производитель",n.vendor))}${pfw(n,"model",fld("Модель",n.model))}${pfw(n,"ip",fld("IP",n.ip))}${fldRo("MAC",n.mac||"—")}${acfaSv===undefined?"":pfw(n,"serverId",fldRo("Сервер",acfaSv?locName(acfaSv):"—").replace("<div>",`<div data-tip="${i18n("Сервер выбирают, когда добавляют объект. Потом сервер изменить нельзя.")}">`))}</div>${acfaSv===null?`<p class="sub" data-acfa-nosrv>${i18n("У объекта нет сервера. Сервер выбирают, когда добавляют объект. Потом сервер изменить нельзя.")}</p>`:""}`)+deviceFoldersCardHtml(n)}
   if(handOf(n,"export"))return card("Экспорт видео",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${fld("Имя",n.name)}${fld("Папка",n.path)}${sl("Формат",["MP4","AVI"],n.format)}</div>
     <p class="sub">Используется в правилах автоматизации: при срабатывании экспортирует фрагмент в указанную папку на сервере.</p>`);
   if(handOf(n,"email")){
@@ -41643,7 +41660,7 @@ function toggleDevPassVisibility(e){
 }
 // Камера подключается по адресу RTSP или по адресу с производителем и моделью
 function csvRowHasImportRequired(row){
-  return!!String(row.rtspUrl||"").trim()||(!!String(row.ip||"").trim()&&!!String(row.vendor||"").trim()&&!!String(row.model||"").trim());
+  return!!String(row.rtspUrl||"").trim()||(!!String(row.vendor||"").trim()&&!!String(row.model||"").trim()&&(!!String(row.ip||"").trim()||modelNoAddr({vendor:vendorKnownName(row.vendor)||row.vendor,model:row.model})));   // Пробел A36: у виртуальной камеры адреса нет
 }
 function inferCsvDeviceKind(row){
   const model=String(row.model||""),vendor=String(row.vendor||"");
@@ -41837,9 +41854,10 @@ function deviceNodeFromData(r,server,opts={}){
   if(node.configMode==="template"&&template){
     node.templateId=template.id;
   }
+  if(node.type==="camera"&&!r.rtspUrl&&modelNoAddr(r)){node.ip=undefined;node.port=undefined}   // Пробел A36: адрес виртуальной камеры не уходит в запрос
   if(r.arch)node.arch=r.arch;
   if(r.rtspUrl)node._f={RTSP:r.rtspUrl};
-  if(handOf(s,"server")&&(node.type==="camera"||handOf(node,"ipsrv")))node.srvId=s.id;
+  if(handOf(s,"server")&&(node.type==="camera"||handOf(node,"ipsrv")||(handOf(node,"acfa")&&acfaServerOn())))node.srvId=s.id;
   else bindArchServer(node);
   recApply(node,r);streamsApply(node,r);
   geoApply(node,r);
@@ -42511,6 +42529,8 @@ function changeManualVendor(vendor){
   const m=wizd.manual,was=isGbtVendor(m.vendor);
   m.vendor=vendor;m.model=catalogModels(rowKind(m),vendor)[0]||"";
   modelReset(m);wizd.appear="model";
+  // Пробел A36: у другого производителя другой адрес и другие ошибки: показанные ошибки и строгий режим сбрасываем
+  wizd.manualShow=new Set();wizd.manualStrict=false;
   // GB/T: в поле «Порт» — SIP-порт сервера, по умолчанию 5060; при уходе с GB/T — прежний порт по умолчанию
   if(isGbtVendor(vendor)&&!was){if(!+m.port||+m.port===80)m.port=GBT_PORT;gbtPeersLoad()}
   else if(was&&!isGbtVendor(vendor)&&+m.port===GBT_PORT)m.port=80;
@@ -42525,9 +42545,10 @@ function detectManualModel(){
   if(manualIsRange(m)){toast(i18n("Консоль определяет модель только по одному адресу. Ввести один адрес"));return}
   // Модель сообщает само устройство: спрашиваем через сервер. Определить модель может только драйвер: вместе с адресом
   // уходят логин и пароль, если введены. Команда probe вида камеры (ipsrv): устройства ещё нет — POST /kinds/{kind}/actions/probe
-  const kind=handOf(m,"ipsrv")?"ipsrv":"camera";
+  const kind=handOf(m,"ipsrv")?"ipsrv":"camera",probeVendor=m.vendor;
   if(!kindActionOn(kind,"probe")){toast("Система не может определить модель. Выбрать модель вручную");return}
   kindAction(kind,"probe",Object.assign({ip:m.ip,port:+m.port||80,vendor:m.vendor},m.user?{login:m.user}:{},m.pass?{password:m.pass}:{})).then(r=>{
+    if(m.vendor!==probeVendor)return;   // ответ пришёл после смены производителя: модель не меняем
     if(!r.model){toast(m.user&&m.pass?"Подходящая модель не найдена":"Модель не определена. Указать логин и пароль");return}
     m.model=r.model;
     renderDeviceWizard();toast("Модель устройства определена");
@@ -43406,7 +43427,7 @@ function planFixArch(row){
 // Адрес правят только в строках, набранных руками или из файла: найденное в сети отвечает по своему адресу
 function planShowsAddr(source){return source==="manual"||source==="csv"}
 // Пробел A36: у строки из формы с моделью без адреса (виртуальная камера) адреса нет: ни поля, ни ошибки, ни повтора, ни правки
-function planNoAddr(row){return row.source==="manual"&&modelNoAddr(row.r)}
+function planNoAddr(row){return(row.source==="manual"||row.source==="csv")&&modelNoAddr(row.r)}
 // Пробел A37: у вида acfa есть свойство serverId (сервер, на котором работает модуль СКУД); у системы без него объект СКУД на сервер не ставят
 function acfaServerOn(){return!!KINDS.get("acfa")?.schema?.properties?.serverId}
 // Находка вкладки «В сети» встаёт на сервер поиска; поиск на всех серверах — на сервер, который её видит
@@ -43577,7 +43598,7 @@ function planAddCsv(){
   const did=SERVER_DOMAIN[planServerId()]||wizd.domain;
   let n=0,dup=0;
   picked.forEach(r0=>{
-    if(planFindByAddr(r0,did,planServerId())){wizd.csvSel.delete(r0.id);dup++;return}
+    if(!modelNoAddr(r0)&&planFindByAddr(r0,did,planServerId())){wizd.csvSel.delete(r0.id);dup++;return}
     if(planPush("csv",r0,{src:r0})){wizd.csvSel.delete(r0.id);n++}
   });
   if(!csvPickedRows().length)wizd.csvSelOnly=false;
@@ -43781,6 +43802,7 @@ function planIsCam(row){return(row.r.type||"camera")==="camera"&&!(row.source===
 // Сервер, который уйдёт в запросе: у источника событий — выбранный в форме (или «выберет система»), у СКУД — как у камеры (пробел A37)
 function planRowServer(row){
   const r=row.r;
+  if(row.source==="manual"&&handOf(r,"acfa")&&!acfaServerOn())return null;   // у системы без serverId у объекта СКУД сервера нет
   if(row.source==="manual"&&handOf(r,"eventsrc"))return r.server||null;
   return row.serverId;
 }
@@ -43794,7 +43816,7 @@ function planRowIssues(row){
   if(!conn&&typed&&keys&&!catalogHas(rowKind(r),r.vendor))err("Этого производителя нет в списке драйверов. Выбрать производителя из списка");
   const sid=planRowServer(row);
   if(sid){const s=find(sid)?.n;if(!s)err("Сервер не найден");else if(s.online===false)err("Сервер не отвечает")}
-  else if(row.source==="manual"&&handOf(r,"acfa")&&acfaServerOn())err("Выбрать сервер, на котором работает модуль СКУД")   // Пробел A37: сервер объекта СКУД обязателен
+  else if(handOf(r,"acfa")&&acfaServerOn())err("Выбрать сервер, на котором работает модуль СКУД")   // Пробел A37: сервер объекта СКУД обязателен
   // Число входов вне границ схемы: без него строка создала бы камеру, а не IP-сервер с входами
   if(planInputsBad(row))out.push({err:true,text:inputsErr(r)});
   if(planHasGeo(row)){const g=geoRowErr(r);if(g)err(g)}
@@ -44111,27 +44133,31 @@ function planBulkApply(){
   if(!b||!rows.length||addPlan.applying)return;
   if(!planBulkAny()){toast("Указать минимум один параметр");return}
   if(planBulkInvalid())return;
-  let skip=0,gskip=0,askip=0,nogeo=0,mskip=0,noaddr=0;
+  let skip=0,gskip=0,askip=0,nosrv=0,nogeo=0,mskip=0,noaddr=0;
   const ids=b.id&&b.id!=="__auto__"?planBulkIds(rows,b.id):null;
   // Адреса по порядку плана — только строкам «По адресу» и из файла; RTSP и GB/T адреса IP не имеют
   let ipN=b.ip?ipv4Num(b.ip):null;
   rows.forEach(row=>{
     const r=row.r;
-    if(b.server&&row.serverId!==b.server)planBulkMoveServer(row,b.server);   // Пробел A37: сервер есть и у объекта СКУД
+    if(b.server){
+      if(row.source==="manual"&&handOf(r,"acfa")&&!acfaServerOn())nosrv++;   // Пробел A37: сервер есть у объекта СКУД, только если в схеме есть serverId
+      else if(row.serverId!==b.server)planBulkMoveServer(row,b.server);
+    }
     if(b.id==="__auto__")planSetField(row,"identifier","");
     else if(ids)planSetField(row,"identifier",ids.get(row));
-    if(b.ip){
-      if(!planShowsAddr(row.source))askip++;
-      else if(modelAddr(r))mskip++;
-      else if(planNoAddr(row))noaddr++;
-      else if(!planIsRtsp(r)&&!isGbtVendor(r.vendor)&&!handOf(r,"acfa")&&ipN!=null&&ipv4Str(ipN)){planSetField(row,"ip",ipv4Str(ipN));ipN++}
-    }
     if(GEO_KEYS.some(k=>b[k])){
       if(!planHasGeo(row))nogeo++;
       else GEO_KEYS.forEach(k=>{if(b[k])planSetField(row,k,geoStr(b[k]))});
     }
     if(b.vendor){planSetField(row,"vendor",b.vendor);if(b.model)planSetField(row,"model",b.model)}
     else if(b.model)planSetField(row,"model",b.model);
+    // Адрес — после производителя и модели: у виртуальной камеры его нет, у другого производителя он есть
+    if(b.ip){
+      if(!planShowsAddr(row.source))askip++;
+      else if(modelAddr(r))mskip++;
+      else if(planNoAddr(row))noaddr++;
+      else if(!planIsRtsp(r)&&!isGbtVendor(r.vendor)&&!handOf(r,"acfa")&&ipN!=null&&ipv4Str(ipN)){planSetField(row,"ip",ipv4Str(ipN));ipN++}
+    }
     if(b.user)planSetField(row,"user",b.user);
     if(b.pass)planSetField(row,"pass",b.pass);
     if(b.name)planSetField(row,"name",b.name==="default"?"":resolveBulkName(r,b.name));
@@ -44157,7 +44183,7 @@ function planBulkApply(){
   planRender();
   addPlan.hit=null;   // вспышка — один раз: следующая перерисовка её не повторит
   setTimeout(()=>{addPlan.hit=null;document.querySelectorAll("#planPanel .plan-hit").forEach(e=>e.classList.remove("plan-hit"))},1600);
-  const notes=[askip?`${i18n("Адрес найденного устройства консоль не меняет. Таких строк")}: ${askip}`:"",nogeo?`${i18n("У ACFA и источников событий нет геопозиции. Таких строк")}: ${nogeo}`:"",skip?`${i18n("Архив недоступен серверу строки. Таких строк")}: ${skip}`:"",gskip?`${i18n("Папка находится в другом домене. Таких строк")}: ${gskip}`:"",mskip?`${i18n("У модели свой адрес источника, консоль его не меняет. Таких строк")}: ${mskip}`:"",noaddr?`${i18n("У виртуальной камеры нет адреса. Таких строк")}: ${noaddr}`:""].filter(Boolean).join(". ");
+  const notes=[askip?`${i18n("Адрес найденного устройства консоль не меняет. Таких строк")}: ${askip}`:"",nosrv?`${i18n("У ACFA нет сервера. Таких строк")}: ${nosrv}`:"",nogeo?`${i18n("У ACFA и источников событий нет геопозиции. Таких строк")}: ${nogeo}`:"",skip?`${i18n("Архив недоступен серверу строки. Таких строк")}: ${skip}`:"",gskip?`${i18n("Папка находится в другом домене. Таких строк")}: ${gskip}`:"",mskip?`${i18n("У модели свой адрес источника, консоль его не меняет. Таких строк")}: ${mskip}`:"",noaddr?`${i18n("У виртуальной камеры нет адреса. Таких строк")}: ${noaddr}`:""].filter(Boolean).join(". ");
   toast(`${i18n("Консоль задала значения отмеченным строкам плана")}: ${n}${notes?`. ${notes}`:""}`);
 }
 function planBulkRecOptions(v){
