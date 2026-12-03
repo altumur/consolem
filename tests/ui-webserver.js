@@ -59,8 +59,10 @@ UiCheck(async ({ ok, until }) => {
   const note = document.querySelector("#bmBody [data-plan-web]").textContent;
   ok(/перезапустит веб-сервер/.test(note) && /Новый адрес/.test(note) && /10\.20\.2\.10:8080/.test(note), "предупреждение: перезапуск и новый адрес — " + note.replace(/\s+/g, " "));
   ok(!!document.querySelector("#bmBody [data-plan-webcert]"), "сертификат — отдельным запросом до операции");
+  // Новая очередь, а не прошлая: «Применить» может сначала перечитать объект (прототип 124), очередь начнётся позже
+  let q0 = bq;
   [...document.querySelectorAll("#bmFoot button")].find((b) => /Применить/.test(b.textContent)).click();
-  ok(await until(() => bq && bq.finished) && bq.fail === 0, "применено без отказов: ok " + bq?.ok);
+  ok(await until(() => bq && bq !== q0 && bq.finished) && bq.fail === 0, "применено без отказов: ok " + bq?.ok);
   const u = await rec();
   ok(u.properties.webServer.httpPort === 8080 && u.status.observed.webCertificate?.subject === "*.store.test", "на сервере: порт 8080 и сертификат");
   ok(await until(() => find(S).n.webCert?.subject === "*.store.test"), "кэш обновлён: сертификат сервера");
@@ -76,8 +78,9 @@ UiCheck(async ({ ok, until }) => {
   type("http", "80");
   cardPlan();
   ok(await until(() => modal()), "план открыт");
+  q0 = bq;
   [...document.querySelectorAll("#bmFoot button")].find((b) => /Применить/.test(b.textContent)).click();
-  ok(await until(() => bq && bq.finished) && bq.fail === 0, "применено без отказов");
+  ok(await until(() => bq && bq !== q0 && bq.finished) && bq.fail === 0, "применено без отказов");
   const back = await rec();
   ok(back.status.observed.webCertificate === null && back.properties.webServer.httpPort === 80, "на сервере: сертификата нет, порт 80");
   closeBulkModal();

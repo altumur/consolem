@@ -122,10 +122,12 @@ UiCheck(async ({ ok, until }) => {
 
   // Учебный режим — страница в окне, на всю ширину. Адрес API задан нарочно: запросы туда идти не должны
   const API_ADDR = "http://127.0.0.1:9";
+  // Учебная вкладка — тот же файл, что проверяется: у прототипа свои темы (tools/check_ui.py --page кладёт имя в UI_PAGE_FILE)
+  const pageFile = window.UI_PAGE_FILE || decodeURIComponent(location.pathname.split("/").pop()) || "index.html";
   const open = (query, withApi = true) => {
     const f = document.createElement("iframe");
     f.style.cssText = "position:fixed;width:1440px;height:900px;left:-3000px;top:0;border:0";
-    f.src = new URL(`index.html?${withApi ? `api=${encodeURIComponent(API_ADDR)}&` : ""}${query}`, document.baseURI).href;
+    f.src = new URL(`${pageFile}?${withApi ? `api=${encodeURIComponent(API_ADDR)}&` : ""}${query}`, document.baseURI).href;
     document.body.appendChild(f);
     return f;
   };

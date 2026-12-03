@@ -112,6 +112,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   open(multi.id, "vid");
   const sub = find(multi.id).n.streams[1];
   streamSet(multi.id, sub.id, "name", "Второй поток");
+  await applyDraft();
   ok(await until(() => streamOf(multi.id, sub.id)?.name === "Второй поток") && (await onServer(sub.uid)) === "Второй поток" && !errs.length, "существующий поток переименован: " + (errs[0] || "без отказа"));
   streamSet(multi.id, sub.id, "fps", "12");
   ok(await until(() => streamOf(multi.id, sub.id)?.fps === 12) && !errs.length, "существующий поток: вторая правка проходит: " + (errs[0] || "без отказа"));
@@ -124,6 +125,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   streamSet(video.id, fresh.id, "name", "Поток А");
   ok(await until(() => streamOf(video.id, fresh.id)?.name === "Поток А") && !errs.length, "новый поток: первая правка: " + (errs[0] || "без отказа"));
   streamSet(video.id, fresh.id, "name", "Поток Б");
+  await applyDraft();
   ok(await until(() => streamOf(video.id, fresh.id)?.name === "Поток Б") && (await onServer(fresh.uid)) === "Поток Б" && !errs.length, "новый поток: вторая правка: " + (errs[0] || "без отказа"));
   streamDel(video.id, fresh.id);
   ok(await until(() => document.getElementById("confirmCountInp")), "удаление правленого потока — с вводом числа");

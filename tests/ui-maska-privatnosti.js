@@ -22,6 +22,8 @@ UiCheck(async ({ ok, until }) => {
   const areas = () => pmAreas(find(CAM).n);
   const sum = () => main().querySelector("[data-pm-sum]")?.textContent || "";
   const btn = (t) => [...main().querySelectorAll(".pm-sec button")].find((b) => b.textContent.trim() === t);
+  // Прототип 124: маска уходит в черновик вкладки кнопкой «Добавить в план», на сервер — по «Применить» (applyDraft)
+  const SAVE = typeof draftApplyAll === "function" ? "Добавить в план" : "Сохранить маску";
   const near = (a, b) => Math.abs(a - b) < 0.01;
   const selOn = (aid) => { if (pm.sel !== aid) pmSel(CAM, aid); };
   const dbl = (fx, fy) => ov().dispatchEvent(new MouseEvent("dblclick", at(fx, fy, { detail: 2 })));
@@ -31,7 +33,7 @@ UiCheck(async ({ ok, until }) => {
   openNode(CAM, { app: "hw", tab: "vid" });
   ok(await until(() => stage()), "вкладка «Видео»: раздел «Маска приватности» с кадром");
   ok(sum() === "нет областей", "без областей итог раздела — «нет областей»");
-  ok(btn("Сохранить маску")?.disabled && btn("Отменить правки")?.disabled, "без правок «Сохранить маску» и «Отменить правки» неактивны");
+  ok(btn(SAVE)?.disabled && btn("Отменить правки")?.disabled, "без правок «Сохранить маску» и «Отменить правки» неактивны");
 
   // Многоугольник: щелчки ставят точки, Backspace убирает последнюю, Enter замыкает
   pmTool(CAM, "poly");
@@ -44,7 +46,7 @@ UiCheck(async ({ ok, until }) => {
   key("Enter");
   ok(await until(() => areas().length === 1 && areas()[0].pts.length === 3), "Enter замкнул область из трёх точек");
   ok(sum() === "1 область · мозаика", "итог: 1 область, вид — мозаика из опции домена");
-  ok(!btn("Сохранить маску")?.disabled, "после правки «Сохранить маску» активна");
+  ok(!btn(SAVE)?.disabled, "после правки «Сохранить маску» активна");
 
   // Замкнуть щелчком по первой точке; меньше трёх точек Enter не замыкает; Esc отменяет
   pmTool(CAM, "poly");
@@ -149,10 +151,11 @@ UiCheck(async ({ ok, until }) => {
   pmRepaint(find(CAM).n);
 
   // Сохранить и отменить
-  btn("Сохранить маску").click();
+  btn(SAVE).click();
+  await applyDraft();
   ok(await until(() => unitProps.get(CAM)?.privacyMasks?.length === 3 && !pmDrafts.has(CAM)), "«Сохранить маску» отправила три области на сервер");
   ok(unitProps.get(CAM).privacyMasks.every((m) => m.points.length >= 3 && m.points.every(([x, y]) => x >= 0 && x <= 1 && y >= 0 && y <= 1)), "области — точки в долях кадра");
-  ok(btn("Сохранить маску")?.disabled, "после сохранения кнопка снова неактивна");
+  ok(btn(SAVE)?.disabled, "после сохранения кнопка снова неактивна");
   pmClear(CAM);
   ok(areas().length === 0 && sum() === "нет областей", "«Убрать все» очищает черновик");
   btn("Отменить правки").click();
@@ -167,7 +170,7 @@ UiCheck(async ({ ok, until }) => {
   ok(sum() === "нет областей", "у второй камеры своих областей нет");
   openNode(CAM, { app: "hw", tab: "vid" });
   ok(await until(() => stage()?.dataset.pmStage === CAM), "снова первая камера");
-  ok(areas().length === 2 && pmDirty(find(CAM).n) && !btn("Сохранить маску")?.disabled, "несохранённый черновик первой камеры на месте");
+  ok(areas().length === 2 && pmDirty(find(CAM).n) && !btn(SAVE)?.disabled, "несохранённый черновик первой камеры на месте");
   btn("Отменить правки").click();
 
   // Ссылка на опцию: «Опции» → «Безопасность», опция sec.mask подсвечена

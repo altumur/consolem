@@ -23,6 +23,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   renderTree();
   ok(await until(()=>document.querySelector("#tree .nm-inp")?.value==="Фил")&&treeRenameId===nd.id,"перерисовка не закрыла поле и не стёрла набранное");
   commitTreeRename(nd.id,"Филиал Юг");
+  await applyDraft();
   ok(await until(()=>nd.name==="Филиал Юг"&&treeRenameId===null),"переименован");
   ok((await uiRec(nd.id)).name==="Филиал Юг","на сервере — новое имя");
   treeRenameId=nd.id;treeRenameField="name";commitTreeRename(nd.id,domains[0].name);
@@ -117,7 +118,9 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(await until(()=>root.folders.some(f=>f.name==="Новая папка"&&treeRenameId===f.id)),"папка создана на сервере");
   const nf=root.folders.find(f=>f.name==="Новая папка");
   commitTreeRename(nf.id,"Склад-3");
+  await applyDraft();
   ok(await until(()=>nf.name==="Склад-3"),"папка переименована");
+  ok((await uiRec(nf.id)).name==="Склад-3","на сервере — новое имя папки");
   const full=flatFolders().find(f=>f.items.length>1&&folderDomain(f.id)===d1.id);
   window.CONSOLEM_TRACE=[];
   const fullN=full.items.length;clearFolder(full.id);await confirmWith(fullN);

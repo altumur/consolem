@@ -199,11 +199,13 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const v3 = a2.vols[0];
   treeRenameId = a2.id; treeRenameField = "name";
   commitTreeRename(a2.id, "Хранилище — новое имя");
+  await applyDraft();
   // По id, а не a2: против стенда событие потока может перечитать хранилища раньше ответа на PATCH
   ok(await until(() => treeRenameId === null && archById(a2.id)?.name === "Хранилище — новое имя"), "хранилище переименовано");
   ok((await uiRec(a2.id)).name === "Хранилище — новое имя", "на сервере — новое имя хранилища");
   treeRenameId = v3.id; treeRenameField = "name";
   commitTreeRename(v3.id, "Том — новое имя");
+  await applyDraft();
   ok(await until(() => treeRenameId === null), "том переименован");
   ok((await uiRec(v3.id)).name === "Том — новое имя", "на сервере — новое имя тома");
   apiOnEvent({ type: "stream.reset" });
