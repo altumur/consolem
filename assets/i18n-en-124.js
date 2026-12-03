@@ -13,5 +13,10 @@ Object.assign(window.I18N_EN,{
 "Показ для прототипа: консоль переименует объект на сервере, как это сделал бы другой пользователь. Потом нажать «Показать план».":"Prototype demo: the console renames the object on the server, as another user would do. Then click “Show plan”.",
 "Показ: коллега переименует":"Demo: a colleague renames",
 "коллега":"colleague",
-"Показ: другой пользователь переименовал объект на сервере":"Demo: another user renamed the object on the server"
+"Показ: другой пользователь переименовал объект на сервере":"Demo: another user renamed the object on the server",
+"Изменения этого объекта в черновике вкладки. Чтобы применить их, открыть объект и нажать «Показать план»":"This object has changes in the tab draft. To apply them, open the object and click “Show plan”",
+"Ещё не применено":"Also not applied",
+"Имя в плане":"Name in the plan",
+"Короткое имя в плане":"Short name in the plan",
+"Имя в плане. На сервере":"Name in the plan. On the server"
 });
