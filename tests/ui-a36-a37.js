@@ -14,8 +14,9 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok((await layer(srvOf(sipOld))).includes(sipOld) && !(await layer(DEVICE_DOMAIN[sipOld])).includes(sipOld), "раскладка «По серверам» ставит SIP-устройство под сервер, не под домен");
   ok(serverOtherDevices(srvOf(sipOld)).some((x) => x.id === sipOld), "дерево по серверам: SIP-устройство среди устройств сервера");
 
-  // Охрана: страница без кода A36 (index.html до переноса прототипа 126) — проверять нечего. После переноса заменить на absent()
-  if (typeof modelNoAddr !== "function") { ok(true, "нет modelNoAddr: сценарий — для прототипа 126 (A36, A37)"); return; }
+  // A36 и A37 перенесены в index.html из прототипа 126: страница без modelNoAddr — отказ, а не пропуск
+  ok(typeof modelNoAddr === "function", "страница знает модель без адреса (modelNoAddr, пробел A36)");
+  if (typeof modelNoAddr !== "function") return;
 
   // ── A36: данные вида и форма «По адресу» ──
   ok(modelHidden({ type: "camera", vendor: "Virtual", model: "generic" }, "ip") && modelNoAddr({ type: "camera", vendor: "Virtual", model: "generic" }), "схема: у ветки Virtual ip скрыт, адреса и порта у устройства нет");
