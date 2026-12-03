@@ -2628,6 +2628,10 @@ html[data-theme="light"] .sel-bar.sel-flash::after{animation-name:selFlashL}
 .bk-table{font-size:12px}.bk-table th,.bk-table td{padding:6px 8px;vertical-align:top}
 .bk-num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .bk-note{color:var(--mu)}
+/* Прототип 124: строка плана, поле которой изменили не в этой вкладке */
+.bk-table tr.bk-conf td{background:var(--one-warning-bg)}
+.bk-table .bk-srv{color:var(--one-warning-text)}
+.bk-table .bk-conf-act{white-space:nowrap}.bk-table .bk-conf-act .btn+.btn{margin-left:4px}
 .bk-warn{margin:10px 0 0;background:var(--one-warning-bg);border-color:var(--one-warning-icon);color:var(--one-warning-text)}
 .bk-ok{color:var(--gn)}.bk-bad{color:var(--rd)}.bk-skip{color:var(--mu)}.bk-run{color:var(--x-link)}
 /* Итоги применения (F52): блок «Правила» отчёта и строка неудачного шага на карточке объекта */
@@ -4041,6 +4045,7 @@ body:has(.ttu) #tst:not(.in-fs){bottom:144px}
 <!-- ONE PSIM: мост по ONE.PSIM.PrototypeKit, подключён после стилей прототипа -->
 <link rel="stylesheet" href="assets/one-psim/bridge.css">
 <script src="assets/i18n-en.js"></script>
+<script src="assets/i18n-en-124.js"></script>
 <!-- API: контракт, эталонный набор, встроенный сервер и клиент (api/README.md) -->
 <script src="api/openapi.js"></script>
 <script src="api/fixture.js"></script>
@@ -5625,13 +5630,14 @@ function hwApplySchema(u){
   if((was.p?.id||null)!==(u.parentId||null))hwReparent(n,u.parentId,u.domainId);
   const fresh=schemaNode(u);
   // Свойства — по одному: тронутое черновиком остаётся, остальное берётся с сервера, снимок «до» — серверный
-  const base=cardBase&&cardBase.id===n.id?cardBase.snap:null,np=n.props||{},bp=base?.props||{},fp=fresh.props||{},props={};
+  const own=cardBase&&cardBase.id===n.id?cardBase:null,base=own?.snap||null,np=n.props||{},bp=base?.props||{},fp=fresh.props||{},props={},nb={};
+  // Прототип 124: база тронутого свойства остаётся, значение с сервера — в cardBase.srv["props.<поле>"]
   new Set([...Object.keys(np),...Object.keys(fp),...Object.keys(bp)]).forEach(f=>{
     const touched=!!base&&JSON.stringify(np[f])!==JSON.stringify(bp[f]);
-    if(touched){if(f in np)props[f]=np[f]}
-    else if(f in fp)props[f]=cardClone({v:fp[f]}).v;
+    if(touched){if(f in np)props[f]=np[f];if(f in bp)nb[f]=bp[f];draftSrvSet(own,"props."+f,bp[f],fp[f])}
+    else{if(f in fp){props[f]=cardClone({v:fp[f]}).v;nb[f]=cardClone({v:fp[f]}).v}if(own?.srv)delete own.srv["props."+f]}
   });
-  if(base)base.props=cardClone(fp);
+  if(base)base.props=nb;
   n.props=props;
   hwFresh(n,fresh,KEEP_SCHEMA);
   hwFolderIds({id:u.uid,folderIds:u.folders||[]});
@@ -6130,7 +6136,8 @@ function schemaDiff(live,snap,owner,out){
   new Set([...Object.keys(b),...Object.keys(a)]).forEach(f=>{
     if(JSON.stringify(a[f])===JSON.stringify(b[f]))return;
     const p=ps[f]||{},from=b[f]===undefined?undefined:cardClone({v:b[f]}).v,to=a[f]===undefined?undefined:cardClone({v:a[f]}).v;
-    out.push({node:live,key:"props",schemaProp:f,from,to,label:(live!==owner?`«${locName(live)}»: `:"")+propLabel(p,f),fromT:sfText(p,from,!!live._sec?.[f]),toT:sfText(p,to)});
+    const sv=live===owner&&cardBase?.id===live.id?cardBase.srv?.["props."+f]:null;
+    out.push({node:live,key:"props",schemaProp:f,from,to,label:(live!==owner?`«${locName(live)}»: `:"")+propLabel(p,f),fromT:sfText(p,from,!!live._sec?.[f]),toT:sfText(p,to),...(sv?{srvId:"p:"+f,srvT:sfText(p,sv.v)}:{})});
   });
 }
 // Проверка правки сервером до плана: ошибки — на поля формы, план не открывается
@@ -6770,18 +6777,26 @@ function cardKeepAfter(k){
 // карточка, снимок «до» тоже обновляется: то, что пользователь не трогал,
 // берёт новое значение, а его правки остаются поверх — и в «было → станет»
 // не попадает чужое изменение.
+// Прототип 124: база тронутого черновиком ключа не сдвигается — это значение, от которого начата правка. Значение с сервера
+// для такого ключа — в cardBase.srv: план покажет «было при правке · сейчас на сервере · станет» (запрос ngp 134154Z)
 function hwFresh(n,fresh,keep){
-  const base=cardBase&&cardBase.id===n.id?cardBase.snap:null;
+  const own=cardBase&&cardBase.id===n.id?cardBase:null,base=own?.snap||null;
   new Set([...Object.keys(n),...Object.keys(fresh)]).forEach(k=>{
     // Вид узла (_kind) ставит сборщик узла по объекту, запись экрана его не несёт: без него вид плагина стал бы кодом экрана
     if(keep.has(k)||k==="_kind")return;
     const touched=!!base&&JSON.stringify(n[k])!==JSON.stringify(base[k]);
     const v=k in fresh?cardClone({v:fresh[k]}).v:undefined;
+    if(touched){draftSrvSet(own,k,base[k],v);return}
+    if(own?.srv)delete own.srv[k];
     if(base){if(v===undefined)delete base[k];else base[k]=cardClone({v}).v}
-    if(touched)return;
     if(v===undefined)delete n[k];else n[k]=v;
   });
   ioChFresh(n,fresh.enabled!==false);
+}
+// Значение с сервера для правленого ключа: совпало с базой — расхождения нет. {v} — значение может быть undefined
+function draftSrvSet(own,k,was,v){
+  const m=own.srv||(own.srv={});
+  if(JSON.stringify(v)===JSON.stringify(was))delete m[k];else m[k]={v:v===undefined?undefined:cardClone({v}).v};
 }
 const KEEP_DEVICE=new Set(["devices","_f"]),KEEP_ROW=new Set(["devices","_f","_more","_nf","_nr"]),KEEP_SERVER=new Set(["devices"]),KEEP_ARCH=new Set(["vols"]),KEEP_NONE=new Set();
 // Запись сменила родителя: устройство назвало каналы — появился ipsrv, запись регистратора сняли — камера без родителя
@@ -10236,10 +10251,14 @@ function cardSetFolders(id,ids){
 // помнятся в n._f — иначе карточка показала бы прежнее значение.
 function cardFldOrig(l,v){const n=app==="hw"?find(sel)?.n:null;return n?._f&&l in n._f?n._f[l]:v}
 function cardFldVal(l,v){const f=cardDraft&&cardDraft.id===sel?cardDraft.fields[l]:null;return f?f.to:v}
+// Прототип 124: «было» поля и значение свойства на сервере (base0) — с первой правки: перерисовка с новым значением с сервера
+// их не сдвигает
 function cardFld(el){
   const l=el.dataset.df,orig=el.dataset.orig??"";
   setD(true);if(!cardDraft)return;
-  if(String(el.value)===String(orig))delete cardDraft.fields[l];else cardDraft.fields[l]={from:orig,to:el.value};
+  const was=cardDraft.fields[l],from=was?was.from:orig,prop=CARD_FLD_PROP[l],n=find(cardDraft.id)?.n;
+  if(String(el.value)===String(from))delete cardDraft.fields[l];
+  else cardDraft.fields[l]={from,to:el.value,base0:was?was.base0:prop&&n?n[prop]:undefined};
 }
 const CARD_PROP={norm:"Нормальное состояние",alarmResetSec:"Время сброса тревоги",overlays:"Камеры титров",overlayFont:"Шрифт титров",overlayFontSize:"Размер шрифта титров",overlayFontHeight:"Высота текста титров",overlayFontStyle:"Начертание титров",overlayColor:"Цвет текста титров",overlayBg:"Цвет фона титров",overlayBgTransparency:"Прозрачность фона титров",
   receiptStartWords:"Слова начала чека",receiptEndWords:"Слова конца чека",receiptSplit:"Как делить строки на чеки",ignoreCase:"Не учитывать регистр слов начала и конца",billsOnly:"Показывать только строки чека",eraseOnEnd:"Убирать строки после конца чека",
@@ -10304,8 +10323,9 @@ function cardDiffNode(live,snap,owner,out){
     const from=snap[k]===undefined?undefined:cardClone({v:snap[k]}).v,to=live[k]===undefined?undefined:cardClone({v:live[k]}).v;
     // Строки дополнительных архивов — одна строка плана (одна правка extraArchives), но со словами: архив, поле, значения
     const rows=k==="archx"&&handCam(live)?archxDiffText(from,to):null;
+    const sv=live===owner&&cardBase?.id===live.id?cardBase.srv?.[k]:null;
     out.push({node:live,key:k,from,to,label:(live!==owner?`«${locName(live)}»: `:"")+i18n(CARD_PROP[k]||k),
-      fromT:rows?rows.from:cardFmt(k,from),toT:rows?rows.to:cardFmt(k,to)});
+      fromT:rows?rows.from:cardFmt(k,from),toT:rows?rows.to:cardFmt(k,to),...(sv?{srvId:"k:"+k,srvT:rows?archxDiffText(from,sv.v).to:cardFmt(k,sv.v)}:{})});
   });
   const sk=new Map((snap.devices||[]).map(d=>[d.id,d]));
   (live.devices||[]).forEach(d=>{const o=sk.get(d.id);if(o)cardDiffNode(d,o,owner,out);
@@ -10335,7 +10355,8 @@ function cardDiff(){
   (cardDraft.kidFolders||new Map()).forEach((was,id)=>{const c=find(id)?.n;if(!c)return;const now=cardFolders(id),add=now.filter(x=>!was.includes(x)),del=was.filter(x=>!now.includes(x));
     if(add.length||del.length)out.push({node:c,folders:now,fromFolders:was,label:`${i18n("Папки камеры")} «${locName(c)}»`,fromT:`${was.length} ${i18n(plural(was.length,"папка|папки|папок"))}`,
       toT:[...del.map(x=>`${i18n("убрать из")} «${folderPathName(x)}»`),...add.map(x=>`${i18n("добавить в")} «${folderPathName(x)}»`)].join("; ")})});
-  Object.entries(cardDraft.fields).forEach(([l,f])=>out.push({node:n,fld:l,prop:CARD_FLD_PROP[l]||null,from:f.from,to:f.to,label:i18n(l),fromT:f.from===""?"—":f.from,toT:f.to===""?"—":f.to}));
+  Object.entries(cardDraft.fields).forEach(([l,f])=>{const pr=CARD_FLD_PROP[l]||null,moved=pr&&"base0" in f&&JSON.stringify(n[pr]??null)!==JSON.stringify(f.base0??null);
+    out.push({node:n,fld:l,prop:pr,from:f.from,to:f.to,label:i18n(l),fromT:f.from===""?"—":f.from,toT:f.to===""?"—":f.to,...(moved?{srvId:"f:"+l,srvT:n[pr]==null||n[pr]===""?"—":String(n[pr])}:{})})});
   Object.entries(edits).forEach(([k,v])=>{const[id,f]=splitEditKey(k);if(id!==n.id)return;out.push({node:n,edit:k,prop:f,from:n[f],to:v,label:i18n(CARD_PROP[f]||f),fromT:cardFmt(f,n[f]),toT:cardFmt(f,v)})});
   // записи камер, изменённые на вкладке «Устройства» хранилища или сервера
   (cardDraft.cams||new Map()).forEach((snap,id)=>{const c=find(id)?.n;if(!c)return;const k=out.length;cardDiffNode(c,snap,n,out);
@@ -10421,15 +10442,20 @@ function cardPlan(flushed){
   if(xd.length&&can("validateUnits")){schemaValidate(n,xd).then(ok=>{if(ok&&cardDraft&&cardDraft.id===n.id)cardPlanOpen()});return}
   cardPlanOpen();
 }
+// Прототип 124: строка, поле которой изменили не в этой вкладке (r.srvId), показывает три значения и выбор. Без выбора
+// «Применить» её не отправит: правка останется в черновике (cardApplyHeld)
 function cardPlanOpen(){
   const d=cardDiff();if(!d.length)return;
-  const n=find(cardDraft.id).n,s=srv(n.id),off=s&&hasNoSignal(s),k=cardSteps(d,n).length;
+  const n=find(cardDraft.id).n,s=srv(n.id),off=s&&hasNoSignal(s),conf=d.filter(r=>r.srvId),k=cardSteps(d,n).length,kGo=conf.length?cardSteps(d.filter(r=>!r.srvId),n).length:k;
   // Номер — только у шага операции. Правило, которое создаст сервер, — строка под шагами, без номера
   let i=0;
-  const rows=d.map(r=>r.recRule&&!recRuleOwn(r,d,n)?`<tr class="bk-plan-sub" data-plan-rule-row><td class="bk-num"></td><td>${escHtml(r.label)}</td><td class="bk-note">${escHtml(r.fromT)}</td><td class="bk-note">${escHtml(r.toT)}</td></tr>`
-    :`<tr><td class="bk-num">${++i}</td><td>${escHtml(r.label)}</td><td class="bk-note">${escHtml(r.fromT)}</td><td><b>${escHtml(r.toT)}</b></td></tr>`).join("");
+  const sc=r=>!conf.length?"":r.srvId?`<td><b class="bk-srv">${escHtml(r.srvT)}</b></td>`:`<td class="bk-note">${i18n("так же")}</td>`;
+  const act=r=>!conf.length?"":r.srvId?`<td class="bk-conf-act"><button type="button" class="btn s" data-srv-keep="${escHtml(r.srvId)}" ${onEv("click",["cardSrvKeep",r.srvId])}>${i18n("Оставить моё")}</button><button type="button" class="btn s" data-srv-take="${escHtml(r.srvId)}" ${onEv("click",["cardSrvTake",r.srvId])}>${i18n("Взять с сервера")}</button></td>`:"<td></td>";
+  const rows=d.map(r=>r.recRule&&!recRuleOwn(r,d,n)?`<tr class="bk-plan-sub" data-plan-rule-row><td class="bk-num"></td><td>${escHtml(r.label)}</td><td class="bk-note">${escHtml(r.fromT)}</td>${sc(r)}<td class="bk-note">${escHtml(r.toT)}</td>${act(r)}</tr>`
+    :`<tr${r.srvId?` class="bk-conf" data-plan-conf="${escHtml(r.srvId)}"`:""}><td class="bk-num">${++i}</td><td>${escHtml(r.label)}</td><td class="bk-note">${escHtml(r.fromT)}</td>${sc(r)}<td><b>${escHtml(r.toT)}</b></td>${act(r)}</tr>`).join("");
   openBulkModal(`${i18n("План")}: «${escHtml(locName(n))}», ${k} ${i18n(plural(k,"изменение|изменения|изменений"))}`,
-    `<table class="bk-table"><thead><tr><th>#</th><th>${i18n("Параметр")}</th><th>${i18n("Было")}</th><th>${i18n("Станет")}</th></tr></thead><tbody>${rows}</tbody></table>
+    `${conf.length?`<div class="nt bk-warn" data-plan-conf-note>${lu("triangle-alert")} ${i18n("Пока шла правка, параметры с отметкой изменили не в этой вкладке. Для каждой такой строки выбрать «Оставить моё» или «Взять с сервера». Без выбора консоль не отправит строку, и правка останется в черновике.")}</div>`:""}
+     <table class="bk-table"><thead><tr><th>#</th><th>${i18n("Параметр")}</th><th>${i18n(conf.length?"Было при правке":"Было")}</th>${conf.length?`<th>${i18n("Сейчас на сервере")}</th>`:""}<th>${i18n("Станет")}</th>${conf.length?"<th></th>":""}</tr></thead><tbody>${rows}</tbody></table>
      ${off?`<div class="nt bk-warn">${lu("triangle-alert")} ${i18n("сервер")} «${escHtml(locName(s))}» ${i18n("без связи. Консоль не применит изменения, в отчёте у них будет статус «не применено»")}</div>`:""}
      <p class="sub" style="margin:10px 0 0">${i18n(d.some(r=>!r.stub&&!camCallOf(r)&&!webCallOf(r)&&!ipsReplaceOf(r))?"Как изменение выборки: консоль отправляет изменения на сервер одной операцией. Итог будет в отчёте. После применения можно нажать «Отменить».":"Итог будет в отчёте. «Отменить» после применения нет: на сервере нет операции, которую можно отменить.")}</p>
      ${handCam(n)&&d.some(r=>["arch","rec","archx","recDets","recordScheduleId"].includes(r.key))?camRecGaps(n).map(g=>`<div class="nt bk-warn" data-plan-rec-gap="${g.k}">${lu("triangle-alert")} ${escHtml(g.text)}</div>`).join(""):""}
@@ -10441,7 +10467,66 @@ function cardPlanOpen(){
      ${d.some(r=>r.stub==="act")?`<p class="sub" data-plan-act>${i18n("Первая строка только называет действие. Консоль отправит на сервер строки ниже.")}</p>`:""}
      ${d.some(r=>r.stub==="onvif")?`<p class="sub" data-plan-stub-onvif>${i18n("Заглушка: ONVIF-сервера в контракте пока нет. «Применить» оставит порт и флажок только в странице.")}</p>`:""}
      ${d.some(r=>r.stub&&r.stub!=="act"&&r.stub!=="onvif")?`<p class="sub" data-plan-stub>${i18n("Заглушка: консоль пока не отправляет на сервер кодек и битрейт потоков, туры и Tag&Track Pro. «Применить» оставит их как есть.")}</p>`:""}`,
-    `<button type="button" class="btn" ${onEv("click",["closeBulkModal"])}>${i18n("Назад")}</button><button type="button" class="btn pri" ${onEv("click",["closeBulkModal"],["cardApply"])}>${i18n("Применить")} (${k})</button>`,"bbox-wide");
+    `<button type="button" class="btn" ${onEv("click",["closeBulkModal"])}>${i18n("Назад")}</button><button type="button" class="btn pri" data-plan-apply${kGo?"":` disabled data-tip="${escHtml(i18n("Сначала выбрать для строк с отметкой: «Оставить моё» или «Взять с сервера»"))}"`} ${onEv("click",["closeBulkModal"],["cardApplyCheck"])}>${i18n("Применить")} (${kGo})</button>`,"bbox-wide");
+}
+// «Оставить моё»: база правки становится значением с сервера — строка плана «сейчас на сервере → станет», без отметки
+function cardSrvKeep(id){
+  if(!cardBase||!cardDraft)return;
+  const t=id[0],k=id.slice(2),base=cardBase.snap,n=find(cardBase.id)?.n,m=cardBase.srv||{};
+  const put=(o,key,x)=>{if(x===undefined)delete o[key];else o[key]=cardClone({v:x}).v};
+  if(t==="k"&&m[k]){put(base,k,m[k].v);delete m[k]}
+  else if(t==="p"&&m["props."+k]){put(base.props||(base.props={}),k,m["props."+k].v);delete m["props."+k]}
+  else if(t==="f"&&cardDraft.fields[k]&&n){const f=cardDraft.fields[k],pr=CARD_FLD_PROP[k];f.from=n[pr]==null?"":String(n[pr]);f.base0=n[pr]}
+  cardPlanReopen();
+}
+// «Взять с сервера»: правка уходит из черновика, на экране — значение с сервера
+function cardSrvTake(id){
+  if(!cardBase||!cardDraft)return;
+  const t=id[0],k=id.slice(2),base=cardBase.snap,n=find(cardBase.id)?.n,m=cardBase.srv||{};if(!n)return;
+  const put=(o,key,x)=>{if(x===undefined)delete o[key];else o[key]=cardClone({v:x}).v};
+  if(t==="k"&&m[k]){put(n,k,m[k].v);put(base,k,m[k].v);delete m[k];if(IDX_KEYS.has(k))hwIdxDrop()}
+  else if(t==="p"&&m["props."+k]){const v=m["props."+k].v;put(n.props||(n.props={}),k,v);put(base.props||(base.props={}),k,v);delete m["props."+k]}
+  else if(t==="f")delete cardDraft.fields[k];
+  treeMatchCache.clear();searchMatchCache.clear();
+  cardPlanReopen();
+}
+function cardPlanReopen(){closeBulkModal();paint();if(cardDiff().length)cardPlanOpen()}
+// «Применить» сверяет базу с сервером (вариант A, без правки контракта): консоль перечитывает объект, значения с сервера
+// правленых полей ложатся в cardBase.srv. Строки с расхождением не идут (cardApplyHeld)
+async function cardApplyCheck(){
+  if(!cardDraft)return;
+  const id=cardDraft.id;
+  if(can("getUnit"))try{const u=await API.get(`/units/${id}`);hwApplyUnit(u);hwVer.set(u.uid,u.version)}catch(e){}
+  if(!cardDraft||cardDraft.id!==id)return;
+  cardApplyHeld();
+}
+// Строки с расхождением на время cardApply уходят из черновика, потом возвращаются в него — с прежней базой и значением с сервера
+function cardApplyHeld(ok){
+  if(!cardDraft)return;
+  const n=find(cardDraft.id)?.n;if(!n)return;
+  const held=cardDiff().filter(r=>r.srvId);
+  if(!held.length){cardApply(ok);return}
+  const base=cardBase.snap,m=cardBase.srv||{},id=n.id;
+  const put=(o,key,x)=>{if(x===undefined)delete o[key];else o[key]=cardClone({v:x}).v};
+  const keep=held.map(r=>{
+    const t=r.srvId[0],k=r.srvId.slice(2);
+    if(t==="k"){const x={t,k,to:n[k],srv:m[k]};put(n,k,base[k]);delete m[k];return x}
+    if(t==="p"){const x={t,k,to:n.props?.[k],srv:m["props."+k]};put(n.props||(n.props={}),k,base.props?.[k]);delete m["props."+k];return x}
+    const x={t,k,f:cardDraft.fields[k]};delete cardDraft.fields[k];return x;
+  });
+  const sent=cardDiff().length>0;
+  if(sent)cardApply(ok);
+  if(!cardDraft){if(app!=="hw"||sel!==id)return;cardEnsureBase(n);setD(true)}
+  if(!cardDraft)return;
+  const m2=cardBase.srv||(cardBase.srv={});
+  keep.forEach(x=>{
+    if(x.t==="k"){put(n,x.k,x.to);if(x.srv)m2[x.k]=x.srv}
+    else if(x.t==="p"){put(n.props||(n.props={}),x.k,x.to);if(x.srv)m2["props."+x.k]=x.srv}
+    else cardDraft.fields[x.k]=x.f;
+  });
+  treeMatchCache.clear();searchMatchCache.clear();
+  toast(`${i18n("Консоль не отправила")} ${keep.length} ${i18n(plural(keep.length,"правку|правки|правок"))}: ${i18n("эти поля изменили не в этой вкладке. Правки остались в черновике, план покажет оба значения.")}`);
+  paint();
 }
 // Ошибка поля карточки (fldEdit: имя домена — пустое, занятое, длиннее предела вида) закрывает план и «Применить»:
 // у предела длины нет отказа сервера, консоль — единственная проверка
@@ -10483,7 +10568,7 @@ function cardApply(ok){
   // Меньший объём тома или карты камеры стирает старое: без второго слова сервер откажет
   const less=(items||[]).filter(x=>x.set?.sizeBytes!=null&&(volById(x.targetId)||find(x.targetId)?.n)?.bytes>x.set.sizeBytes);
   if(less.length&&!ok){
-    askConfirm(less.every(x=>volById(x.targetId))?"Уменьшить том":"Уменьшить карту",`${i18n("Новый объём меньше прежнего")}: ${less.map(x=>escHtml(bytesText(x.set.sizeBytes))).join(", ")}.`,i18n("Сервер сотрёт старые записи, которые не помещаются в новый объём."),"Уменьшить",()=>cardApply(true),{rawMsg:true});
+    askConfirm(less.every(x=>volById(x.targetId))?"Уменьшить том":"Уменьшить карту",`${i18n("Новый объём меньше прежнего")}: ${less.map(x=>escHtml(bytesText(x.set.sizeBytes))).join(", ")}.`,i18n("Сервер сотрёт старые записи, которые не помещаются в новый объём."),"Уменьшить",()=>cardApplyHeld(true),{rawMsg:true});
     return;
   }
   less.forEach(x=>{x.set.confirmShrinkBytes=x.set.sizeBytes});
