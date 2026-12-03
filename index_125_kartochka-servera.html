@@ -1032,6 +1032,18 @@ table.lan-tbl td.lan-act{text-align:right;white-space:nowrap}
 .lan-sch-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .lan-sch-line select.lan-sch{field-sizing:content;width:auto;min-width:140px;max-width:220px;height:24px;padding-top:0;padding-bottom:0;font-size:12px}
 table.lan-tbl th.lan-th-bind{width:300px}
+/* F80: вид «Камеры» таблицы «Устройства» сервера. Ширины заданы (раскрытие группы и отметка не двигают столбцы). Таблица не прокручивается:
+   «Камера» видна всегда, остальные столбцы уходят по ширине карточки в порядке: геопозиция и азимут, производитель и модель, тип, разрешение */
+.lan-wrap table.lan-tbl.lan-tbl-cams{table-layout:fixed;min-width:0;width:100%}
+table.lan-tbl-cams th,table.lan-tbl-cams td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+table.lan-tbl-cams th.lan-th-id{width:52px}table.lan-tbl-cams th.lan-th-name{width:160px}table.lan-tbl-cams th.lan-th-type{width:84px}
+table.lan-tbl-cams th.lan-th-ip{width:104px}table.lan-tbl-cams th.lan-th-vendor{width:92px}table.lan-tbl-cams th.lan-th-model{width:104px}
+table.lan-tbl-cams th.lan-th-geo{width:140px}table.lan-tbl-cams th.lan-th-azimuth{width:64px}table.lan-tbl-cams th.lan-th-stream{width:104px}
+table.lan-tbl-cams th.lan-th-fps{width:60px}table.lan-tbl-cams th.lan-th-res{width:120px}
+table.lan-tbl-cams .lan-numc{font-variant-numeric:tabular-nums}
+tr.lan-grp td{background:var(--one-surface);color:var(--tx);font:var(--one-type-label);border-bottom:1px solid var(--ln)}
+.lan-grp-l{display:inline-flex;align-items:center;gap:6px;margin:0;white-space:nowrap}.lan-grp-l span{color:var(--mu)}.lan-grp-l select{width:auto;field-sizing:content;min-width:100px;max-width:110px}
+.lan-bar:has(.lan-grp-l) .lan-sq{flex:1 1 130px;min-width:130px}
 .lan-bind{font-size:11px;color:var(--mu);border:1px solid var(--ln);border-radius:var(--one-radius-control);padding:1px 6px;white-space:nowrap}
 .lan-bind-here{color:var(--one-success-text);border-color:var(--one-success-icon)}
 .lan-bind-free{color:var(--one-warning-text);border-color:var(--one-warning-icon)}
@@ -1045,12 +1057,24 @@ tr.lan-net .dev-actions .btn{white-space:nowrap}
    строкой под именем, а не выдавливают её в горизонтальную прокрутку. */
 .lan-wrap table.lan-tbl{min-width:0;width:100%}
 @container (max-width: 900px){
-  .lan-wrap table.lan-tbl:not(.lan-tbl-rec) th:nth-child(5),.lan-wrap table.lan-tbl:not(.lan-tbl-rec) td:nth-child(5),
-  .lan-wrap table.lan-tbl:not(.lan-tbl-rec) th:nth-child(6),.lan-wrap table.lan-tbl:not(.lan-tbl-rec) td:nth-child(6){display:none}
+  .lan-wrap table.lan-tbl:not(.lan-tbl-rec):not(.lan-tbl-cams) th:nth-child(5),.lan-wrap table.lan-tbl:not(.lan-tbl-rec):not(.lan-tbl-cams) td:nth-child(5),
+  .lan-wrap table.lan-tbl:not(.lan-tbl-rec):not(.lan-tbl-cams) th:nth-child(6),.lan-wrap table.lan-tbl:not(.lan-tbl-rec):not(.lan-tbl-cams) td:nth-child(6){display:none}
   .lan-sub{display:block}
 }
 @container (max-width: 620px){
-  .lan-wrap table.lan-tbl:not(.lan-tbl-rec) th:nth-child(4),.lan-wrap table.lan-tbl:not(.lan-tbl-rec) td:nth-child(4){display:none}
+  .lan-wrap table.lan-tbl:not(.lan-tbl-rec):not(.lan-tbl-cams) th:nth-child(4),.lan-wrap table.lan-tbl:not(.lan-tbl-rec):not(.lan-tbl-cams) td:nth-child(4){display:none}
+}
+@container (max-width: 1099px){
+  .lan-wrap table.lan-tbl-cams :is(th,td):nth-child(8),.lan-wrap table.lan-tbl-cams :is(th,td):nth-child(9){display:none}
+}
+@container (max-width: 899px){
+  .lan-wrap table.lan-tbl-cams :is(th,td):nth-child(6),.lan-wrap table.lan-tbl-cams :is(th,td):nth-child(7){display:none}
+}
+@container (max-width: 719px){
+  .lan-wrap table.lan-tbl-cams :is(th,td):nth-child(4){display:none}
+}
+@container (max-width: 599px){
+  .lan-wrap table.lan-tbl-cams :is(th,td):nth-child(12){display:none}
 }
 /* Столбцы записи у хранилища и сервера. Ширины заданы: правка значения и раскрытие пояснения не двигают соседей */
 .lan-wrap table.lan-tbl.lan-tbl-rec{min-width:640px}
@@ -4041,6 +4065,7 @@ body:has(.ttu) #tst:not(.in-fs){bottom:144px}
 <!-- ONE PSIM: мост по ONE.PSIM.PrototypeKit, подключён после стилей прототипа -->
 <link rel="stylesheet" href="assets/one-psim/bridge.css">
 <script src="assets/i18n-en.js"></script>
+<script src="assets/i18n-en-125.js"></script>
 <!-- API: контракт, эталонный набор, встроенный сервер и клиент (api/README.md) -->
 <script src="api/openapi.js"></script>
 <script src="api/fixture.js"></script>
@@ -4780,7 +4805,6 @@ const STATUS_FILTERS_RU=[["run","Работает"],["nosignal","Нет сигн
 const STATUS_FILTERS_EN=[["run","Running"],["nosignal","No signal"],["off","Off"],["license","License exceeded"]];
 const STATUS_FILTERS=[...STATUS_FILTERS_RU];
 const tblFilt={cams:{},acfa:{}};
-const CAMS_TBL_COLS=[["ip","IP-адрес",112],["port","Порт",48],["vendor","Производитель",108],["model","Модель",108],["name","Название",180],["id","ID",68],["lat","Широта",78],["lon","Долгота",78],["azimuth","Азимут",72]];
 const DEVICE_CSV_SPEC=[["ip","IP-адрес"],["port","Порт"],["vendor","Производитель"],["model","Модель"],["user","Логин"],["pass","Пароль"],["identifier","ID"],["short","Короткое имя"],["name","Имя объекта"],["lat","Широта"],["lon","Долгота"],["azimuth","Азимут"],["archive","Имя архива"],["record","Режим записи"],["group","Папка"],["rtspUrl","Адрес RTSP"]];
 const CSV_HEADER_TO_KEY=(()=>{const m={};DEVICE_CSV_SPEC.forEach(([k,l])=>{m[l.toLowerCase()]=k;m[k.toLowerCase()]=k});m["название"]="name";m["азимут"]="azimuth";m["тип строки"]="rowKind";m["импорт"]="importFlag";
   // Заголовки Axxon One: из справки («IP address, Port, …, Recording mode») и из журнала клиента («LANAddress,Port,…,BindingMode»)
@@ -4789,9 +4813,6 @@ const CSV_HEADER_TO_KEY=(()=>{const m={};DEVICE_CSV_SPEC.forEach(([k,l])=>{m[l.t
 // Режим записи из файла: значения консоли и Axxon One («No», «Always», «On motion»), без учёта регистра
 const CSV_RECORD_KEY={"нет":"none","всегда":"always","по движению":"motion","по детектору":"motion","по событию":"motion",none:"none",always:"always",motion:"motion",no:"none","on motion":"motion"};
 function csvRecordKey(v){return CSV_RECORD_KEY[String(v||"").trim().toLowerCase()]||""}
-let camsColWidths=CAMS_TBL_COLS.map(([, ,w])=>w);
-let camsColDrag=null;
-const tblOpen=new Set();
 const propsIpsOpen=new Set();
 const TYPE_PREVIEW=6;
 const typeFilts=new Set(),searchFields=new Set(),treeTags=new Set(["ip"]);
@@ -5410,7 +5431,7 @@ function devNode(r){
 const ROLE_RU={primary:"Основной",node:"Узел",standby:"Резервный"};
 const ROLE_CODE=Object.fromEntries(Object.entries(ROLE_RU).map(([k,v])=>[v,k]));
 // Сеть сервера в карточке — поля без своего свойства (n._f по подписи)
-const SRV_FLD={netmask:"Маска",gateway:"Шлюз",dns:"DNS"};
+const SRV_FLD={netmask:"Маска",gateway:"Шлюз",dns:"DNS",networkInterface:"Сетевой интерфейс",portRangeSize:"Размер диапазона портов",publicIp:"Публичный IP"};
 const SRV_FLD_API=Object.fromEntries(Object.entries(SRV_FLD).map(([k,v])=>[v,k]));
 function srvNode(r){
   const s={id:r.id,type:"server",name:r.name,ip:r.ip};
@@ -10345,6 +10366,7 @@ function cardDiff(){
   posMergeProto(out,n);
   camPlanRows(n,out);
   webPlanRows(n,out);
+  srvPlanRows(n,out);
   camRecRulePlanRows(n,out);
   // Своя страница подсистемы, шаг 2: шаги моста — последние строки
   bridgeDraftRows(n,out);
@@ -10411,7 +10433,7 @@ function cardPlan(flushed){
   const d=cardDiff();if(!d.length){toast("Нечего применять");return}
   if(bq&&!bq.finished){toast("Групповая операция ещё не закончена. Подождать её конца");return}
   if(busyRefuse(cardDraft.id))return;
-  {const wb=webPlanBlock(find(cardDraft.id)?.n)||ipsReplaceBlock(find(cardDraft.id)?.n);if(wb){toast(wb);return}}
+  {const wb=webPlanBlock(find(cardDraft.id)?.n)||srvNetBlock(find(cardDraft.id)?.n)||ipsReplaceBlock(find(cardDraft.id)?.n);if(wb){toast(wb);return}}
   {const eb=cardEditBlock();if(eb){toast(eb);return}}
   // Объект по схеме вида: сервер сначала проверяет правку, план открывается без ошибок
   const n=find(cardDraft.id).n;
@@ -10438,9 +10460,9 @@ function cardPlanOpen(){
      ${d.some(r=>r.recRule)?`<p class="sub" data-plan-rule>${i18n("Правило записи по движению сервер создаст сам после правки камеры. «Отменить» после применения удалит и правило.")}</p>`:""}
      ${d.some(camCallOf)?`<p class="sub" data-plan-rt>${i18n("«Сервер записи» и потоки консоль запишет отдельными запросами до операции. «Отменить» после применения их не вернёт.")}</p>`:""}
      ${webPlanNote(n,d)}
+     ${srvPlanNote(n,d)}${srvRestartNote(n,d)}
      ${d.some(r=>r.stub==="act")?`<p class="sub" data-plan-act>${i18n("Первая строка только называет действие. Консоль отправит на сервер строки ниже.")}</p>`:""}
-     ${d.some(r=>r.stub==="onvif")?`<p class="sub" data-plan-stub-onvif>${i18n("Заглушка: ONVIF-сервера в контракте пока нет. «Применить» оставит порт и флажок только в странице.")}</p>`:""}
-     ${d.some(r=>r.stub&&r.stub!=="act"&&r.stub!=="onvif")?`<p class="sub" data-plan-stub>${i18n("Заглушка: консоль пока не отправляет на сервер кодек и битрейт потоков, туры и Tag&Track Pro. «Применить» оставит их как есть.")}</p>`:""}`,
+     ${d.some(r=>r.stub&&r.stub!=="act")?`<p class="sub" data-plan-stub>${i18n("Заглушка: консоль пока не отправляет на сервер кодек и битрейт потоков, туры и Tag&Track Pro. «Применить» оставит их как есть.")}</p>`:""}`,
     `<button type="button" class="btn" ${onEv("click",["closeBulkModal"])}>${i18n("Назад")}</button><button type="button" class="btn pri" ${onEv("click",["closeBulkModal"],["cardApply"])}>${i18n("Применить")} (${k})</button>`,"bbox-wide");
 }
 // Ошибка поля карточки (fldEdit: имя домена — пустое, занятое, длиннее предела вида) закрывает план и «Применить»:
@@ -15683,7 +15705,7 @@ function tabsForHand(n){
   if(handOf(n,"domain"))return[["flds","Папки"],["gen","Общие"],["cams","Устройства"],["srvs","Серверы"],["lists","Списки"],["lic","Лицензии"],["topo","Топология"]].filter(([id])=>id==="lists"?lstOn():needsMet(DOMAIN_TAB_NEEDS[id]));
   if(n.type==="unalloc")return[];
   if(handOf(n,"server")&&isUnallocated(n.id))return[["gen","Общие"],["topo","Топология"]];
-  if(handOf(n,"server"))return[["gen","Общие"],["cams","Устройства"],["svc","Службы"],["disk","Хранилище"]].concat(can("feature:serverNetwork")?[["net","Сеть"]]:[],webHas(n)?[["web","Веб, RTSP, ONVIF"]]:[],[["topo","Топология"]]);
+  if(handOf(n,"server"))return[["gen","Общие"],["cams","Устройства"],["svc","Службы"],["disk","Хранилище"]].concat(can("feature:serverNetwork")||srvNetHas(n)?[["net","Сеть"]]:[],webHas(n)?[["web","Веб, RTSP, ONVIF"]]:[],[["topo","Топология"]]);
   // Хранилище открывают ради камер, что в него пишут: «Устройства» — первая
   // вкладка и открывается по умолчанию, параметры и тома — во второй.
   // Вид, на который камеры не привязываются (карта сервера, инциденты), — только параметры и тома.
@@ -15809,7 +15831,7 @@ function pageSlice(key,list){
 }
 function resetPage(key){delete pageNo[key]}
 function pageRepaint(how){
-  if(how==="cams"||how==="acfa"){repaintTbl(how);return}
+  if(how==="acfa"){repaintTbl(how);return}
   if(how==="acc"){accUI();return}
   if(how==="accimp"){accImpRender();return}
   // Нераспределённые живут и в карточке, и в мастере — перерисовывать нужно то
@@ -16108,10 +16130,10 @@ function legacyClipboard(text){
 }
 function tblPageKey(kind){const n=tableNode();return kind+":"+(n?n.id:"")}
 function repaintTbl(kind){
-  const wrap=document.getElementById(kind==="cams"?"camsTbl":"acfaTbl");
+  const wrap=document.getElementById("acfaTbl");
   const tn=tableNode();
   if(!wrap||!tn){gear();return}
-  wrap.outerHTML=kind==="cams"?camsTableHtml(tn):acfaTableHtml(tn);
+  wrap.outerHTML=acfaTableHtml(tn);
   tsFixInd();
 }
 function setTblFilt(kind,key,val){
@@ -16124,128 +16146,18 @@ function setTblFilt(kind,key,val){
 }
 function tblFiltPaint(kind,key,late){
   const f=`[data-tf="${kind}-${key}"]`,back=typeFocused(late,f);
-  const wrap=document.getElementById(kind==="cams"?"camsTbl":"acfaTbl");
+  const wrap=document.getElementById("acfaTbl");
   const caret=document.activeElement?.selectionStart;
   if(!wrap){gear();return}
   const tn=tableNode();if(!tn){gear();return}
-  wrap.outerHTML=kind==="cams"?camsTableHtml(tn):acfaTableHtml(tn);
+  wrap.outerHTML=acfaTableHtml(tn);
   tsFixInd();
   const el=back&&document.querySelector(f);
   if(el){el.focus();if(caret!=null)try{el.setSelectionRange(caret,caret)}catch(e){}}
 }
 function clearTblFilt(kind){tblFilt[kind]={};resetPage(tblPageKey(kind));gear()}
-function toggleTblOpen(id,e){e.stopPropagation();if(tblOpen.has(id))tblOpen.delete(id);else tblOpen.add(id);
-  const tn=tableNode();if(tn){const wrap=document.getElementById("camsTbl");if(wrap)wrap.outerHTML=camsTableHtml(tn);else gear()}else gear()
-}
 function matchTbl(row,filt,fields){
   return fields.every(f=>{const q=(filt[f]||"").trim().toLowerCase();if(!q)return true;return String(row[f]??"").toLowerCase().includes(q)});
-}
-function camTableLabel(short,name){
-  const s=String(short??"").trim(),n=String(name??"").trim();
-  if(!s)return n;
-  if(!n)return s;
-  return `${s}${s.endsWith(".")?"":"."}${n}`;
-}
-function camGeoCell(d,key){
-  const v=d?.[key];
-  if(v==null||String(v).trim()==="")return"";
-  return String(v).trim();
-}
-function camRowFromDevice(d,depth,extra){
-  const port=d.port!=null&&d.port!==""?String(d.port):handCam(d)||handOf(d,"ipsrv")?String(d.port||80):"";
-  const row={id:d.id,kind:handOf(d,"ipsrv")?"ipsrv":"camera",name:d.name||"",short:d.short??"",label:camTableLabel(d.short,locName(d)),ip:d.ip||"",port,vendor:d.vendor||"",model:d.model||"",devId:deviceIdentifierValue(d)||"",lat:camGeoCell(d,"lat"),lon:camGeoCell(d,"lon"),azimuth:camGeoCell(d,"azimuth"),online:d.online!==false,depth,ipChild:false,...extra};
-  if(row.ipChild){row.ip="";row.port="";row.vendor="";row.model="";row.devId=deviceIdentifierValue(d)||"";}
-  return row;
-}
-function camTblTd(r,field,val){
-  if(r.ipChild&&["ip","port","vendor","model"].includes(field))return `<td class="gtbl-na">—</td>`;
-  return `<td>${escHtml(val)}</td>`;
-}
-function collectCamRows(server,opts={}){
-  const rows=[],filtering=Object.keys(tblFilt.cams).some(k=>!!(tblFilt.cams[k]&&String(tblFilt.cams[k]).trim()));
-  const showIpsrvKids=!!opts.expandIpsrv||filtering;
-  (server.devices||[]).forEach(d=>{
-    if(handCam(d))rows.push(camRowFromDevice(d,0));
-    else if(handOf(d,"ipsrv")){
-      const cams=(d.devices||[]).filter(x=>handCam(x));
-      if(!cams.length&&d.subtype!=="nvr")return;
-      rows.push(camRowFromDevice(d,0,{kids:cams.length}));
-      if(showIpsrvKids||tblOpen.has(d.id))cams.forEach(c=>rows.push(camRowFromDevice(c,1,{parent:d.id,ipChild:true})));
-    }
-  });
-  return rows;
-}
-function camsTableMinWidth(){
-  return camsColWidths.reduce((a,w)=>a+(w||0),0);
-}
-function camsColGroupHtml(){
-  return`<colgroup>${camsColWidths.map(w=>`<col style="width:${w}px">`).join("")}</colgroup>`;
-}
-function camsColHeadHtml(){
-  return CAMS_TBL_COLS.map(([,label],i)=>`<th><span class="gtbl-th-txt">${i18n(label)}</span><span class="gtbl-col-resize" aria-hidden="true" ${onEv("mousedown",["startCamsColResize",onEv.event,i])}></span></th>`).join("");
-}
-function applyCamsColWidths(){
-  const table=document.querySelector("table.gtbl-cams");
-  if(!table)return;
-  table.querySelectorAll("colgroup col:not(.ts-col)").forEach((col,i)=>{if(camsColWidths[i]!=null)col.style.width=camsColWidths[i]+"px"});
-  table.style.minWidth=camsTableMinWidth()+(table.querySelector("col.ts-col")?34:0)+"px";
-}
-function startCamsColResize(e,col){
-  e.preventDefault();e.stopPropagation();
-  camsColDrag={col,startX:e.clientX,startW:camsColWidths[col]};
-  const h=e.target.closest(".gtbl-col-resize");if(h)h.classList.add("on");
-  document.addEventListener("mousemove",onCamsColResize);
-  document.addEventListener("mouseup",stopCamsColResize);
-  document.body.classList.add("gtbl-col-resizing");
-}
-function onCamsColResize(e){
-  if(!camsColDrag)return;
-  const min=44;
-  camsColWidths[camsColDrag.col]=Math.max(min,camsColDrag.startW+(e.clientX-camsColDrag.startX));
-  applyCamsColWidths();
-}
-function stopCamsColResize(){
-  document.querySelectorAll(".gtbl-col-resize.on").forEach(el=>el.classList.remove("on"));
-  camsColDrag=null;
-  document.removeEventListener("mousemove",onCamsColResize);
-  document.removeEventListener("mouseup",stopCamsColResize);
-  document.body.classList.remove("gtbl-col-resizing");
-}
-function matchCamTblRow(r,filt){
-  const cols=[["ip","ip"],["port","port"],["vendor","vendor"],["model","model"],["id","devId"],["lat","lat"],["lon","lon"],["azimuth","azimuth"]];
-  if(!cols.every(([fk,rk])=>{const q=(filt[fk]||"").trim().toLowerCase();return!q||String(r[rk]??"").toLowerCase().includes(q)}))return false;
-  const nameQ=(filt.name||"").trim().toLowerCase();
-  if(nameQ&&!String(r.label??"").toLowerCase().includes(nameQ)&&!String(r.name??"").toLowerCase().includes(nameQ)&&!String(r.short??"").toLowerCase().includes(nameQ))return false;
-  return true;
-}
-function countServerCameras(server){
-  let n=0;
-  (server.devices||[]).forEach(d=>{
-    if(handCam(d))n++;
-    else if(handOf(d,"ipsrv"))(d.devices||[]).forEach(c=>{if(handCam(c))n++});
-  });
-  return n;
-}
-function getCamsTableRows(server,opts={}){
-  const filt=tblFilt.cams;
-  let rows=collectCamRows(server,opts);
-  const filtering=Object.keys(filt).some(k=>!!(filt[k]&&String(filt[k]).trim()));
-  if(filtering){
-    const hit=rows.filter(r=>matchCamTblRow(r,filt));
-    const keep=new Set(hit.map(r=>r.id));
-    hit.filter(r=>r.parent).forEach(r=>keep.add(r.parent));
-    rows=rows.filter(r=>keep.has(r.id));
-  }
-  return rows;
-}
-function camsTblCellHtml(r,colKey){
-  if(colKey==="name"){
-    const tw=r.kind==="ipsrv"?`<span class="tw" ${onEv("click",onEv.stop,["toggleTblOpen",`${r.id}`,onEv.event])}>${tblOpen.has(r.id)?TW_OPEN:TW_SHUT}</span>`:`<span class="tw"></span>`;
-    return `<td class="gtbl-name"><div class="nm-cell">${tw}<span>${ic(r.kind)}</span> <span>${escHtml(r.label)}</span></div></td>`;
-  }
-  const field=colKey==="id"?"devId":colKey;
-  const val=colKey==="id"?r.devId:r[colKey];
-  return camTblTd(r,field,val);
 }
 function csvEscapeCell(v){
   const s=String(v??"");
@@ -16290,28 +16202,133 @@ function buildDeviceCsvText(objects){
   const body=objects.map(deviceCsvLineFromObject).join("\n");
   return "\uFEFF"+header+(body?"\n"+body:"");
 }
-function exportCamsTableCsv(){
-  const server=tableNode();
-  if(!server)return;
-  const rows=getCamsTableRows(server,{expandIpsrv:true});
-  if(!rows.length){toast("Нет данных для экспорта");return}
-  const objects=rows.map(r=>{const hit=find(r.id);return hit?deviceCsvObjectFromNode(hit.n,r):null}).filter(Boolean);
-  const text=buildDeviceCsvText(objects);
-  const importable=objects.filter(o=>String(o.ip||"").trim()&&String(o.vendor||"").trim()&&String(o.model||"").trim()).length;
-  const safe=(server.name||"server").replace(/[^\w\u0400-\u04FF.-]+/g,"_").slice(0,48);
+// ── Таблицы устройств: одна регистрация столбцов и одна выгрузка CSV (F80) ──
+// Вид «Камеры» вкладки «Устройства» сервера и экран папки берут столбцы отсюда: подпись, значение по узлу устройства,
+// ключ сортировки — то же значение. Выгрузка CSV — одна, exportRowsCsv: заголовки — подписи столбцов на экране, строки — весь
+// отбор, не страница. Формат мастера «Из файла» (DEVICE_CSV_SPEC) — отдельный: он для импорта, а не для списка.
+// r — строка таблицы «Устройства» (у камеры регистратора адрес — регистратора); значение undefined — ещё не прочитано («…»)
+const DEV_COLS={
+  id:{l:"ID",v:d=>deviceIdentifierValue(d)||""},
+  name:{l:"Имя",v:d=>locName(d)},
+  type:{l:"Тип",v:d=>i18n(handOf(d,"ipsrv")&&d.subtype==="nvr"?"Регистратор":LB[d.type]||d.type)},
+  ip:{l:"IP-адрес",v:(d,r)=>(r?r.ip:d.ip)||""},
+  srv:{l:"Сервер",v:d=>serverNameOf(d)},
+  vendor:{l:"Производитель",v:d=>d.vendor||unitProps.get(d.id)?.vendor||""},
+  model:{l:"Модель",v:d=>d.model||unitProps.get(d.id)?.model||""},
+  vendorModel:{l:"Модель",v:d=>modelOf(d)},
+  st:{l:"Состояние",v:d=>i18n(flSt(d))},
+  geo:{l:"Геопозиция",v:d=>d.lat!=null&&d.lat!==""&&d.lon!=null&&d.lon!==""?`${d.lat}, ${d.lon}`:""},
+  azimuth:{l:"Азимут",v:d=>d.azimuth==null?"":String(d.azimuth)},
+  stream:{l:"Поток",v:d=>devStreamTxt(d,"name")},
+  fps:{l:"к/с",v:d=>devStreamTxt(d,"fps")},
+  res:{l:"Разрешение",v:d=>devStreamTxt(d,"res")}
+};
+// Столбцы вида «Камеры» вкладки «Устройства» сервера, экрана папки и «Группировать»
+const DEV_VIEW_CAMS=["id","name","type","ip","vendor","model","geo","azimuth","stream","fps","res"];
+const DEV_FOLDER_COLS=["name","type","ip","srv","vendorModel","st"];
+const DEV_GROUPS=[["","Без группировки"],["type","Тип"],["vendor","Производитель"],["model","Модель"],["res","Разрешение"],["stream","Поток"]];
+// В виде «Камеры» первый столбец называется «Камера»: в таблице только камеры
+function devColLabel(k,cams){return i18n(cams&&k==="name"?"Камера":DEV_COLS[k].l)}
+// Потоки камер для вида «Камеры»: GET /units?kind=stream страницами с курсором, фильтр по parentId на клиенте
+// (у потока нет serverId). У камеры два потока — «второй / основной»: низкое качество, затем высокое, как в Axxon One
+const devStreamBy=new Map();   // uid камеры → [{main, name, fps, res}]
+const lanStreamRd=new Map();   // uid сервера → "busy" | "done" | "fail"
+function devStreamTxt(d,f){
+  const list=devStreamBy.get(d.id),st=lanStreamRd.get(lan.owner);
+  if(!list){
+    if(st!=="done")return st==="fail"?"":undefined;
+    // У камеры нет объектов-потоков: разрешение и кадры — её собственные свойства
+    return f==="name"?"":d[f]==null?"":String(d[f]);
+  }
+  return list.slice().sort((a,b)=>(a.main?1:0)-(b.main?1:0)).map(s=>s[f]).filter(x=>x!=null&&x!=="").join(" / ");
+}
+function lanStreamsEnsure(n){
+  if(lanStreamRd.has(n.id))return;
+  lanStreamRd.set(n.id,"busy");
+  const ids=new Set(lanSysDevices(n).filter(d=>handCam(d)).map(d=>d.id)),dom=lanDomainOf(n);
+  ids.forEach(id=>devStreamBy.delete(id));
+  const end=st=>{lanStreamRd.set(n.id,st);if(app==="hw"&&sel===n.id&&lanTabOpen(find(n.id)?.n))lanRepaint()};
+  (async()=>{
+    let cursor=null;
+    do{
+      const r=await API.get("/units",{limit:LIM.pageMax,domainId:dom,kind:"stream",cursor});
+      r.items.forEach(u=>{
+        if(!ids.has(u.parentId))return;
+        const p=u.properties||{},l=devStreamBy.get(u.parentId)||[];
+        l.push({main:p.streamId==="main",name:textOf(u.name),fps:p.fps,res:p.res});devStreamBy.set(u.parentId,l);
+      });
+      cursor=r.nextCursor||null;
+    }while(cursor);
+  })().then(()=>end("done"),()=>end("fail"));
+}
+function lanStreamsRetry(){const n=find(lan.owner)?.n;if(!n)return;lanStreamRd.delete(n.id);lanStreamsEnsure(n);lanRepaint()}
+// Ключ сортировки столбца: пустое значение — в конец при любом порядке
+function devSortCmp(a,b,k,dir){
+  const x=DEV_COLS[k].v(a.node,a)||"",y=DEV_COLS[k].v(b.node,b)||"";
+  if(!x||!y)return x===y?0:x?-1:1;
+  return x.localeCompare(y,"ru",{numeric:true})*dir;
+}
+function devGroupVal(r,k){return DEV_COLS[k].v(r.node,r)||""}
+function lanCamsView(n){return!!n&&lanSrvTab(n)&&lan.view==="cams"}
+function lanView(v){lan.view=v==="cams"?"cams":"rec";lan.sort=lan.view==="cams"?"id":"name";lan.dir=1;lan.sel.clear();resetPage("lan:"+lan.owner);gear()}
+function lanGroupSet(v){lan.grp=v;resetPage("lan:"+lan.owner);gear()}
+// Над таблицей: «Запись | Камеры · N» (.rl-seg), список «Группировать» — только в виде «Камеры»
+function lanViewHtml(n,all){
+  const k=all.filter(r=>r.kind==="sys"&&r.node&&handCam(r.node)).length,v=lan.view;
+  const seg=`<div class="rl-seg lan-seg" role="radiogroup" aria-label="${i18n("Вид таблицы")}" data-tip="${escHtml(i18n("Запись — как камеры пишут в хранилища сервера. Камеры — подключение, место и потоки камер."))}"><button type="button" role="radio" aria-checked="${v==="rec"}" class="${v==="rec"?"on":""}" ${onEv("click",["lanView","rec"])}>${i18n("Запись")}</button><button type="button" role="radio" aria-checked="${v==="cams"}" class="${v==="cams"?"on":""}" ${onEv("click",["lanView","cams"])}>${i18n("Камеры")} · ${k}</button></div>`;
+  const grp=v==="cams"?`<label class="lan-grp-l"><span>${i18n("Группировать")}</span><select data-lan-grp-sel ${onEv("change",["lanGroupSet",onEv.value])}>${DEV_GROUPS.map(([g,l])=>`<option value="${g}" ${lan.grp===g?"selected":""}>${i18n(l)}</option>`).join("")}</select></label>`:"";
+  return seg+grp;
+}
+// Под таблицей: потоки ещё читаются или не прочитаны
+function lanStreamsNote(n){
+  const st=lanStreamRd.get(n.id);
+  if(st==="busy")return`<span class="sub" data-lan-streams>${i18n("Консоль читает потоки камер…")}</span>`;
+  if(st==="fail")return`<span class="sub" data-lan-streams>${i18n("Консоль не прочитала потоки камер.")} <button type="button" class="lk" ${onEv("click",["lanStreamsRetry"])}>${i18n("Повторить")}</button></span>`;
+  return"";
+}
+function devCellHtml(k,d,r){
+  const v=DEV_COLS[k].v(d,r);
+  if(k==="name")return`<td class="lan-c-name"><span class="lan-name">${hlText(v,lan.q)}</span></td>`;
+  const num=k==="id"||k==="azimuth"||k==="fps"||k==="ip"?" lan-numc":"";
+  return`<td class="${num.trim()}">${v===undefined?`<span class="lan-na">…</span>`:v===""?`<span class="lan-na">—</span>`:k==="ip"||k==="vendor"||k==="model"?hlText(v,lan.q):escHtml(v)}</td>`;
+}
+function lanCamsRowHtml(n,r){
+  const d=r.node,chk=lanCheckable(n,r)
+    ?`<input type="checkbox" class="ts-chk" ${lanChecked(r)?"checked":""} aria-label="${escHtml(r.name)}" ${onEv("click",onEv.stop)} ${onEv("change",["lanPick",`${r.key}`,onEv.checked])}>`:"";
+  return`<tr class="gtbl-r lan-r ${lanChecked(r)?"ts-on":""}" data-lk="${escHtml(r.key)}" ${onEv("click",["pick",`${r.id}`])}><td class="lan-chk">${chk}</td>${DEV_VIEW_CAMS.map(k=>devCellHtml(k,d,r)).join("")}<td class="lan-act"></td></tr>`;
+}
+// Строка-заголовок группы: значение и число строк группы во всём отборе
+function lanGroupHeadHtml(n,r,found){
+  const v=devGroupVal(r,lan.grp),k=found.filter(x=>devGroupVal(x,lan.grp)===v).length;
+  return`<tr class="lan-grp" data-lan-grp><td colspan="${lanCols(n).length+2}"><b>${escHtml(v||i18n("Не задано"))}</b> · ${k}</td></tr>`;
+}
+function devCsvRowsText(k){return uiLang==="ru"?`${k} ${plural(k,"строка|строки|строк")}`:`${k} ${k===1?"row":"rows"}`}
+// Одна выгрузка CSV: cols — [[заголовок, значение строки]], BOM для Excel; имя файла — <имя>_devices.csv
+function exportRowsCsv(cols,rows,owner){
+  if(!rows.length){toast("В таблице нет строк. Консоль не сохранила файл.");return}
+  const text="﻿"+cols.map(c=>csvEscapeCell(c[0])).join(",")+"\n"+rows.map(r=>cols.map(c=>csvEscapeCell(c[1](r))).join(",")).join("\n");
+  const name=`${String(owner||"server").replace(/[^\wЀ-ӿ.-]+/g,"_").slice(0,48)}_devices.csv`;
   const a=document.createElement("a");
   a.href=URL.createObjectURL(new Blob([text],{type:"text/csv;charset=utf-8"}));
-  a.download=`${safe}-cameras.csv`;
-  a.click();
+  a.download=name;a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
-  toast(`Экспорт: ${objects.length} строк, для импорта: ${importable}`);
+  toast(bridgeT("Консоль сохранила файл «{имя}»: {строки}.",{имя:name,строки:devCsvRowsText(rows.length)}));
 }
-function camsCardTitle(node){
-  const total=countServerCameras(node);
-  return `<span class="ch-cams-title">${i18n("Камеры")} <span class="ch-cams-cnt">(<b>${total}</b>)</span></span>`;
+// Сервер: столбцы текущего вида, все строки отбора (не страница)
+function lanSaveCsv(){
+  const n=find(lan.owner)?.n;if(!n)return;
+  const rows=lanFilter(lanRows(n)).filter(r=>r.kind==="sys"&&r.node&&(!lanCamsView(n)||handCam(r.node)));
+  if(lanCamsView(n)){exportRowsCsv(DEV_VIEW_CAMS.map(k=>[devColLabel(k,true),r=>DEV_COLS[k].v(r.node,r)||""]),rows,locName(n));return}
+  const dec=r=>i18n((LAN_DEC.find(x=>x[0]===r.dec)||LAN_DEC[0])[1]);
+  const rv=r=>lanRecVals(n,r),num=(r,f)=>rv(r)[f]===""||rv(r)[f]==null?"":String(rv(r)[f]);
+  exportRowsCsv([[i18n("Устройство"),r=>locName(r.node)],[i18n("Запись"),r=>r.bindText||""],[i18n("Поток"),r=>rv(r).stream],[i18n("Предзапись"),r=>num(r,"pre")],
+    [i18n("Срок"),r=>num(r,"ret")==="Infinity"?"":num(r,"ret")],[i18n("Прореживание"),r=>dec(rv(r))],[i18n("Дней записи"),r=>num(r,"days")]],rows,locName(n));
 }
-function camsCardHeadActions(){
-  return `<span class="ch-cams-actions"><button type="button" class="btn s btn-icon" aria-label="${i18n("Добавить")}" data-tip="${i18n("Добавить")}" ${onEv("click",["openW"])}>${lu("plus")}</button><button type="button" class="btn s" ${onEv("click",["exportCamsTableCsv"])}>${i18n("Экспорт CSV")}</button></span>`;
+// Папка: столбцы экрана папки; устройства отбора, без подпапок
+function flSaveCsv(){
+  const f=flHolder(fl.owner);if(!f)return;
+  const rows=flFound(f).filter(it=>!it.fld);
+  exportRowsCsv(DEV_FOLDER_COLS.map(k=>[i18n(DEV_COLS[k].l),it=>DEV_COLS[k].v(it.n)||""]),rows,locName(f));
 }
 // ── Закладка «Все устройства сети» ───────────────────────────────────────
 // Одна таблица вместо двух списков: слева от человека вопрос «что здесь уже
@@ -16323,9 +16340,9 @@ const LAN_COLS=[["name","Название"],["ip","IP-адрес"],["mac","MAC"]
 // записи пары «камера × хранилище», как список камер на странице архива в Axxon One. MAC, производитель и модель
 // не нужны для записи: IP и модель стоят второй строкой под именем, поиск по-прежнему находит камеру по MAC
 const LAN_REC_COLS=[["name","Камера"],["bind","Запись"],["stream","Поток"],["pre","Предзапись"],["ret","Срок"],["dec","Прореживание"],["days","Дней записи"]];
-function lanCols(n){return lanIsPlace(n)?LAN_COLS:LAN_REC_COLS}
+function lanCols(n){return lanCamsView(n)?DEV_VIEW_CAMS.map(k=>[k,DEV_COLS[k].l]):lanIsPlace(n)?LAN_COLS:LAN_REC_COLS}
 const LAN_CHIPS=[["all","Все"],["here","Здесь"],["free","Свободные"],["other","В другом месте"],["none","Нет в системе"]];
-const lan={owner:null,q:"",sort:"name",dir:1,chip:"all",sel:new Set(),arch:null,rec:"always",state:"idle",progress:0,net:[],vf:{},vmore:new Set()};
+const lan={owner:null,q:"",sort:"name",dir:1,chip:"all",sel:new Set(),arch:null,rec:"always",state:"idle",progress:0,net:[],vf:{},vmore:new Set(),view:"rec",grp:""};
 function lanIsFolder(n){return!!n&&handOf(n,"folder")}
 function lanIsArch(n){return!!n&&n.type==="archive"}
 function lanIsDomain(n){return!!n&&handOf(n,"domain")}
@@ -16351,7 +16368,7 @@ function lanEnsure(n){
   if(lan.owner===n.id)return;
   lanStopSearch();
   lan.owner=n.id;lan.q="";lan.sort="name";lan.dir=1;lan.sel.clear();lanMoreOpen.clear();
-  lan.vf={};lan.vmore=new Set();
+  lan.vf={};lan.vmore=new Set();lan.view="rec";lan.grp="";lanStreamRd.delete(n.id);
   // У архива закладка называется «Камеры», так что первым делом показываем
   // тех, кто сюда пишет; остальные — в соседних чипах.
   lan.chip=lanIsPlace(n)||lanSrvTab(n)?"all":"here";
@@ -16503,8 +16520,10 @@ function lanRows(n){
   return rows;
 }
 function lanFilter(rows,noFacets){
-  const q=lan.q.trim();
+  const q=lan.q.trim(),cv=lanCamsView(find(lan.owner)?.n);
   let out=lan.chip==="all"?rows:rows.filter(r=>(r.fbind||r.bind)===lan.chip);
+  // Вид «Камеры»: только камеры сервера, остальное оборудование и строки «Нет в системе» — в виде «Запись»
+  if(cv)out=out.filter(r=>r.kind==="sys"&&r.node&&handCam(r.node));
   if(q){
     const ws=queryWords(q);
     out=out.filter(r=>ws.some(words=>matchWords(words,[r.name,r.ip,r.mac,r.vendor,r.model,r.bindText])));
@@ -16513,6 +16532,11 @@ function lanFilter(rows,noFacets){
   const dir=lan.dir,k=lan.sort;
   out=out.slice().sort((a,b)=>{
     if((a.kind==="net")!==(b.kind==="net"))return a.kind==="net"?1:-1;
+    // Вид «Камеры»: группа, затем столбец; пустое значение — в конце
+    if(cv){
+      if(lan.grp){const x=devGroupVal(a,lan.grp),y=devGroupVal(b,lan.grp);if(x!==y)return!x?1:!y?-1:x.localeCompare(y,"ru",{numeric:true})}
+      if(DEV_COLS[k]&&DEV_VIEW_CAMS.includes(k))return devSortCmp(a,b,k,dir);
+    }
     // Столбцы записи — по своему ключу; камеры, которые сюда не пишут, — всегда в конце
     if(LAN_REC_SORT.has(k)){
       const x=a.sk?.[k],y=b.sk?.[k];
@@ -16522,6 +16546,8 @@ function lanFilter(rows,noFacets){
     const x=String((k==="bind"?a.fbind:null)??a[k]??""),y=String((k==="bind"?b.fbind:null)??b[k]??"");
     return x.localeCompare(y,"ru",{numeric:true})*dir;
   });
+  // Вид «Камеры» — плоская таблица по ID, регистратор камеры не группирует
+  if(cv)return out;
   // Камеры регистратора держатся вместе, по номеру канала, — там, где в
   // сортировке встретилась первая из них.
   const groups=new Map();out.forEach(r=>{if(r.nvr){if(!groups.has(r.nvr))groups.set(r.nvr,[]);groups.get(r.nvr).push(r)}});
@@ -17076,6 +17102,7 @@ function lanSrvOtherRow(n,r){
   return`<td><span class="lan-name">${hlText(r.name,lan.q)}</span><span class="lan-sub">${[escHtml(r.tlab||""),hlText(r.ip,lan.q),escHtml([r.vendor,r.model].filter(Boolean).join(" "))].filter(Boolean).join(" · ")}</span></td>`+dash.repeat(LAN_REC_COLS.length-1);
 }
 function lanSysRowHtml(n,r){
+  if(lanCamsView(n))return lanCamsRowHtml(n,r);
   const a=lanAction(n,r);
   const btn=a.off
     ?`<button type="button" class="btn s" disabled data-tip="${escHtml(a.off)}">${lanBulkLabel(n)}</button>`
@@ -17133,6 +17160,8 @@ function lanCardBuild(n){
   const rec=!lanIsPlace(n),REC_CHIP=LAN_REC_LAB;
   const srvTab=lanSrvTab(n),facetTab=lanFacetTab(n);
   if(facetTab)lanDevEnsure(n);
+  const camsV=lanCamsView(n);
+  if(camsV)lanStreamsEnsure(n);
   // Сервер и домен: один блок отбора, как в «Применить к…»; архив и папка — чипы состояния
   const chipsHtml=facetTab?"":`<div class="lan-chips">${LAN_CHIPS.map(([k,l])=>`<button type="button" class="stchip ${lan.chip===k?"on":""}" ${onEv("click",["lanSetChip",`${k}`])}><span class="stchip-lab">${i18n(rec&&REC_CHIP[k]||l)}</span><span class="stchip-cnt">${counts[k]}</span></button>`).join("")}</div>`;
   const fitems=facetTab?lanFilter(all,true):[];
@@ -17144,13 +17173,15 @@ function lanCardBuild(n){
       <input id="lanQ" value="${escHtml(lan.q)}" placeholder="${i18n("Имя, IP, MAC, производитель, модель…")}" ${onEv("input",["lanSetQ",onEv.value])} autocomplete="off">
       <button type="button" class="sq-clear ${lan.q.trim()?"":"hide"}" data-tip="${i18n("Очистить")}" ${onEv("click",["lanSetQ",""])}>${lu("x")}</button>
     </div>
-    ${lanIsPlace(n)||lanIsArch(n)?"":lanTargetHtml(n,true)}
+    ${srvTab?lanViewHtml(n,all):""}
+    ${lanIsPlace(n)||lanIsArch(n)||camsV?"":lanTargetHtml(n,true)}
     ${can("startDiscovery")?`<button type="button" class="btn s" ${onEv("click",["lanRefresh"])}>${i18n("Обновить")}</button>`:""}
+    ${srvTab?`<button type="button" class="btn s" data-lan-csv ${camsV&&lanStreamRd.get(n.id)==="busy"?`disabled data-tip="${escHtml(i18n("Консоль читает потоки камер…"))}"`:""} ${onEv("click",["lanSaveCsv"])}>${i18n("Сохранить в CSV")}</button>`:""}
     ${lanIsPlace(n)?`<button type="button" class="btn pri s" ${onEv("click",["lanBulk"])} ${nBind?"":"disabled"}>${lanBulkLabel(n)} (${nBind})</button>
     ${lanHasUnbind(n)?`<button type="button" class="btn s" ${onEv("click",["lanUnbindChecked"])} ${nUnbind?"":"disabled"}>${i18n(lanIsFolder(n)?"Убрать":"Отвязать")} (${nUnbind})</button>`:""}`:""}
-  </div>${lanIsPlace(n)?"":lanSelBarHtml(n,selRows,allCk.length)}`;
-  const th=lanCols(n).map(([k,l])=>`<th class="lan-th lan-th-${k} ${lan.sort===k?"on":""}" ${k==="days"?`data-tip="${escHtml(i18n("Сколько дней записи камеры есть в этом хранилище сейчас"))}"`:""} ${onEv("click",["lanSort",`${k}`])}><span class="gtbl-th-txt">${i18n(k==="bind"&&!lanIsPlace(n)?"Запись":k==="name"&&srvTab?"Устройство":l)}${lan.sort===k?(lan.dir>0?lu("arrow-up",12):lu("arrow-down",12)):""}</span></th>`).join("");
-  const body=rows.length?rows.map((r,i)=>(r.nvr&&r.nvr!==rows[i-1]?.nvr?lanNvrHeadHtml(n,r.nvr,found):"")+(r.kind==="net"?lanNetRowHtml(n,r):lanSysRowHtml(n,r))).join("")
+  </div>${lanIsPlace(n)||camsV?"":lanSelBarHtml(n,selRows,allCk.length)}`;
+  const th=lanCols(n).map(([k,l])=>`<th class="lan-th lan-th-${k} ${lan.sort===k?"on":""}" ${k==="days"?`data-tip="${escHtml(i18n("Сколько дней записи камеры есть в этом хранилище сейчас"))}"`:""} ${onEv("click",["lanSort",`${k}`])}><span class="gtbl-th-txt">${camsV?devColLabel(k,true):i18n(k==="bind"&&!lanIsPlace(n)?"Запись":k==="name"&&srvTab?"Устройство":l)}${lan.sort===k?(lan.dir>0?lu("arrow-up",12):lu("arrow-down",12)):""}</span></th>`).join("");
+  const body=rows.length?rows.map((r,i)=>(camsV&&lan.grp&&(!i||devGroupVal(r,lan.grp)!==devGroupVal(rows[i-1],lan.grp))?lanGroupHeadHtml(n,r,found):"")+(r.nvr&&r.nvr!==rows[i-1]?.nvr&&!camsV?lanNvrHeadHtml(n,r.nvr,found):"")+(r.kind==="net"?lanNetRowHtml(n,r):lanSysRowHtml(n,r))).join("")
     // Пока опрос идёт, пустая таблица — это не ответ «ничего нет», а «ещё не
     // дошло»; говорить об этом надо разными словами.
     :`<tr><td class="empty" colspan="${lanCols(n).length+2}">${lan.chip==="here"&&!lan.q.trim()&&!lanIsPlace(n)
@@ -17161,12 +17192,13 @@ function lanCardBuild(n){
   const pageOn=pageCk.length>0&&pagePicked===pageCk.length;
   // У хранилища и сервера «Отмечено N из M» стоит в полосе над таблицей (lanSelBarHtml): отдельная строка сдвигала бы список
   const banner=lanIsPlace(n)?tsBannerHtml(allPicked,pageCk.length,allCk.length,pageOn,"lanPickAllOwner(true)","lanPickAllOwner(false)"):"";
-  const table=`${banner}<div class="lan-wrap"><table class="gtbl-cams lan-tbl ${lanIsPlace(n)?"":"lan-tbl-rec"}">
+  const table=`${banner}<div class="lan-wrap"><table class="gtbl-cams lan-tbl ${lanIsPlace(n)||camsV?"":"lan-tbl-rec"} ${camsV?"lan-tbl-cams":""}">
     <thead><tr class="gtbl-h"><th class="lan-chk"><input type="checkbox" class="ts-chk" ${pageOn?"checked":""} ${pagePicked&&!pageOn?'data-ind="1"':""} ${pageCk.length?"":"disabled"} data-tip="${i18n("Все на странице")}" aria-label="${i18n("Отметить все на странице")}" ${onEv("change",["lanPickPage",onEv.checked])}></th>${th}<th></th></tr></thead>
     <tbody>${body}</tbody></table></div>
   <div class="tfoot">
     ${pagerHtml(key,found.length,"lan","устройство|устройства|устройств")}
     ${lan.state==="searching"?`<span class="sub">${i18n("идёт поиск в сети")} ${lan.progress}%</span>`:""}
+    ${camsV?lanStreamsNote(n):""}
     <button type="button" class="btn s" ${onEv("click",["lanReset"])} ${lan.q.trim()||lan.chip!=="all"||lanFacetOn()?"":"disabled"}>${i18n("Сбросить фильтр")}</button>
   </div>`;
   // Заголовка у карточки нет: закладка уже названа, а «запись в этот архив»
@@ -17269,27 +17301,6 @@ function findCamsOnServer(sid){
   wizd.searchCat="ip";
   if(wizd.devState==="idle"){wizd.searchServer=sid;refreshDeviceSearch();return}
   setDeviceSearchWhere("searchServer",sid);
-}
-function camsTableHtml(server){
-  const filt=tblFilt.cams;
-  const key="cams:"+server.id;
-  const allRows=getCamsTableRows(server);
-  const{rows,total}=pageGroups(key,allRows);
-  const head=tsHead(key,rows.map(r=>r.id),allRows.map(r=>r.id));
-  const filtering=Object.keys(filt).some(k=>!!(filt[k]&&String(filt[k]).trim()));
-  const filtCells=CAMS_TBL_COLS.map(([k])=>`<td><input data-tf="cams-${k}" value="${escHtml(filt[k]||"")}" placeholder="${i18n("Фильтр")}" ${onEv("input",["setTblFilt","cams",`${k}`,onEv.value])}></td>`).join("");
-  const body=rows.length?rows.map(r=>`<tr class="gtbl-r ${r.depth?"child":""} ${tsOn(r.id)?"ts-on":""}" ${onEv("click",["pick",`${r.id}`])}><td class="ts-td">${tsChk(r.id,r.label)}</td>${CAMS_TBL_COLS.map(([k])=>camsTblCellHtml(r,k)).join("")}</tr>`).join(""):
-    `<tr><td class="empty" colspan="${CAMS_TBL_COLS.length+1}">${i18n("Нет записей для показа")}</td></tr>`;
-  return`<div id="camsTbl">${tsBanner(key)}<div class="gtbl gtbl-cams-wrap"><table class="gtbl-cams" style="min-width:${camsTableMinWidth()+34}px">
-    <colgroup><col class="ts-col" style="width:34px">${camsColGroupHtml().replace(/^<colgroup>|<\/colgroup>$/g,"")}</colgroup>
-    <thead><tr class="gtbl-h"><th class="ts-td">${head}</th>${camsColHeadHtml()}</tr>
-    <tr class="gtbl-f"><td class="ts-td"></td>${filtCells}</tr></thead>
-    <tbody>${body}</tbody>
-  </table></div>
-  <div class="tfoot">
-    ${pagerHtml(key,total,"cams","устройство|устройства|устройств")}
-    <button type="button" class="btn s" ${onEv("click",["clearTblFilt","cams"])} ${filtering?"":"disabled"}>${i18n("Сбросить фильтры")}</button>
-  </div></div>`;
 }
 function collectAcfaRows(server){
   const rows=[];
@@ -18710,7 +18721,7 @@ function camPlanRows(n,out){
 function camPlanCommit(id){
   // После применённого сброса камера сообщает то, что консоль в неё записала (заглушка camDevStub; сервер без полей профиля vms.camera/1 1.6)
   const n=find(id)?.n;if(n&&camPlanBase.get(id)?.act==="reset")camDevRep.set(id,{cv:cardClone({v:cvCfgOf(n).streams}).v,drv:{}});
-  camPlanBase.delete(id);onvifCommit(id);webPlanForget(id);
+  camPlanBase.delete(id);webPlanForget(id);
 }
 // «Сбросить» и уход с черновиком: заглушки — к значениям до плана, открытые блоки камеры закрываются
 function camPlanRestore(id){
@@ -19021,7 +19032,8 @@ function csBlkCancel(id,ek){
   }
   setD(true);csEditSet(id,ek,false);
 }
-function csTabWrap(n,html){
+// plain — вкладка без «Изменить» у блоков (карточка сервера): поля правятся сразу, черновик карточки их копит
+function csTabWrap(n,html,plain){
   const t=document.createElement("template");t.innerHTML=html;
   const secs=[];
   [...t.content.children].forEach((el,i)=>{
@@ -19039,7 +19051,7 @@ function csTabWrap(n,html){
       btn.innerHTML=lu("chevron-right");ch.prepend(btn);
       const body=document.createElement("div");body.className="cs-body";const bin=document.createElement("div");bin.className="cs-bin";body.append(bin);
       [...el.children].filter(c=>c!==ch).forEach(c=>bin.append(c));el.append(body);
-      csBlkLock(n,el,ch,k);
+      if(!plain)csBlkLock(n,el,ch,k);
       secs.push({k,title,sum:csSumOf(el,ch),fold:true});
     }else{
       const inner=el.querySelector(".card>.ch");
@@ -19050,7 +19062,7 @@ function csTabWrap(n,html){
   if(secs.filter(x=>x.fold).length<3){
     const t2=document.createElement("template");t2.innerHTML=html;
     [...t2.content.children].forEach(el=>{const ch=el.matches(".card")?el.querySelector(":scope>.ch"):null;
-      if(ch){el.dataset.sec=el.dataset.sec||("t:"+csTitleOf(ch));csBlkLock(n,el,ch,el.dataset.sec)}});
+      if(ch){el.dataset.sec=el.dataset.sec||("t:"+csTitleOf(ch));if(!plain)csBlkLock(n,el,ch,el.dataset.sec)}});
     const b=document.createElement("div");b.append(t2.content);return b.innerHTML;
   }
   const box=document.createElement("div");box.append(t.content.cloneNode(true));
@@ -19288,6 +19300,7 @@ function flToolsHtml(f,key){
   return`<div class="fl-tools">
     ${listSearchHtml(key,"Имя, IP, модель или сервер…","list")}
     ${f.type==="nofolder"?"":`<label class="fl-nested" data-tip="${i18n("Одним списком, вместе с устройствами этой папки. У каждого устройства указано, где оно находится")}"><input type="checkbox" ${fl.nested?"checked":""} ${onEv("change",["flNested",onEv.checked])}><span>${i18n(handOf(f,"domain")?"Устройства из всех папок":"Устройства из всех подпапок")}</span></label>`}
+    <button type="button" class="btn s" data-fl-csv ${onEv("click",["flSaveCsv"])}>${i18n("Сохранить в CSV")}</button>
     ${f.type==="nofolder"?"":handOf(f,"domain")?`<button type="button" class="btn s fl-add-folder" ${onEv("click",["flNewFolder"])}>${lu("plus")}${i18n("Папка")}</button>`:`<button type="button" class="btn s fl-add-folder" ${onEv("click",["flNewFolder"])}>${lu("plus")}${i18n("Подпапка")}</button>`}
   </div>`;
 }
@@ -19460,7 +19473,7 @@ function folderCardHtml(f){
   // Прочитано не всё: сколько из скольких, а если сервер числа не дал — «есть ещё»
   const total=flTotal(f),readN=nf+nd;
   const note=more?` · ${i18n("прочитано")} ${readN}${total!=null?` ${i18n("из")} ${total}`:`, ${i18n("есть ещё")}`}`:"";
-  const th=[["name","Имя"],["type","Тип"],["ip","IP-адрес"],["srv","Сервер"],["model","Модель"],["st","Состояние"]].map(([k,l])=>`<th class="lan-th ${fl.sort===k?"on":""}" ${onEv("click",["flSortBy",`${k}`])}><span class="gtbl-th-txt">${i18n(l)}${fl.sort===k?(fl.dir>0?lu("arrow-up",12):lu("arrow-down",12)):""}</span></th>`).join("");
+  const th=DEV_FOLDER_COLS.map(k=>[k==="vendorModel"?"model":k,DEV_COLS[k].l]).map(([k,l])=>`<th class="lan-th ${fl.sort===k?"on":""}" ${onEv("click",["flSortBy",`${k}`])}><span class="gtbl-th-txt">${i18n(l)}${fl.sort===k?(fl.dir>0?lu("arrow-up",12):lu("arrow-down",12)):""}</span></th>`).join("");
   if(fl.draft!=null&&!fl.draftBusy)flDraftFocus();
   const body=flDraftRowHtml()+(rows.length?rows.map(it=>flRowHtml(f,it)).join(""):fl.draft!=null?"":`<tr><td class="empty" colspan="7">${i18n("Ничего не найдено")}</td></tr>`);
   return`<div class="card" id="flCard"><div class="cb">
@@ -27973,22 +27986,22 @@ function unitAddBtn(){return WIZ.acfa?`<button class="btn s btn-icon" aria-label
 // убирает сертификат. Ключ консоль держит только до «Применить» или «Сбросить» и больше не показывает: сервер его не отдаёт.
 // Образец полей — Axxon One 3.0 «Свойства веб-сервера».
 const WEB_PROFILE="vms.webserver/1";
-const WEB_DEF={on:true,http:80,https:443,prefix:"/",cors:false,recode:false,rtsp:554,rtspHttp:8554,onvifOn:true,onvif:8081};
-const WEB_API={on:"enabled",http:"httpPort",https:"httpsPort",prefix:"urlPrefix",cors:"cors",recode:"recompress",rtsp:"rtspPort",rtspHttp:"rtspHttpPort"};
+const WEB_DEF={on:true,http:80,https:443,prefix:"/",cors:false,recode:false,rtsp:554,rtspHttp:8554,onvif:8081};
+const WEB_API={on:"enabled",http:"httpPort",https:"httpsPort",prefix:"urlPrefix",cors:"cors",recode:"recompress",rtsp:"rtspPort",rtspHttp:"rtspHttpPort",onvif:"onvifPort"};
 const WEB_PORTS=[["http","Порт HTTP"],["https","Порт HTTPS"],["rtsp","Порт RTSP"],["rtspHttp","Порт RTSP через HTTP"],["onvif","Порт ONVIF-сервера"]];
-const WEB_LBL={on:"Веб-сервер",http:"Порт HTTP",https:"Порт HTTPS",prefix:"Префикс адреса",cors:"Запросы с других сайтов (CORS)",recode:"Перекодирование видео",rtsp:"Порт RTSP",rtspHttp:"Порт RTSP через HTTP",onvifOn:"ONVIF-сервер",onvif:"Порт ONVIF-сервера"};
-// ONVIF-сервер, из прототипа 75 (ЗАГЛУШКА до контракта, запрос api/requests/2026-11-16-141022Z-mockup-onvif-server-request.md): ONVIF-сервер —
-// включён и порт по серверу живут в памяти страницы, на сервер ничего не уходит.
-// Образец — Axxon One 3.0 «Configuration of the ONVIF server»: параметр сервера «ONVIF server port», по умолчанию 8081
-const ONVIF_KEYS=["onvifOn","onvif"];
-const ONVIF_SRV=new Map();   // uid сервера → {onvifOn, onvif} после «Применить»
+const WEB_LBL={on:"Веб-сервер",http:"Порт HTTP",https:"Порт HTTPS",prefix:"Префикс адреса",cors:"Запросы с других сайтов (CORS)",recode:"Перекодирование видео",rtsp:"Порт RTSP",rtspHttp:"Порт RTSP через HTTP",onvif:"Порт ONVIF-сервера"};
+// ONVIF-сервер (профиль vms.webserver/1 1.1): порт — webServer.onvifPort, правится как другие порты. Работает ли ONVIF-сервер,
+// говорит webServer.onvifEnabled — только чтение: в Axxon One 3.0 его включают на компьютере сервера (переменная
+// NGP_ONVIFSERVER_ENDPOINT), консоль не включает и не выключает. Образец — Axxon One 3.0 «Configuration of the ONVIF server»
 const ONVIF_DP_MIN="3.74";   // Drivers Pack, с которого есть ONVIF-сервер
 const WEB_FILE_MAX=65536;
 // uid сервера → {vals, base: значения до плана или null, last: поле последней правки, cert и key: {name, text} — выбранные
 // файлы, drop: убрать сертификат сервера, check: {info} или {err} — итог проверки пары, checking: номер идущей проверки}
 const webStore=new Map();
 function webHas(n){return handOf(n,"server")&&!isUnallocated(n.id)&&(KINDS.get(nodeKind(n))?.implements||[]).includes(WEB_PROFILE)}
-function webFromNode(n){const w=n.web||{},v={};Object.entries(WEB_API).forEach(([k,a])=>{v[k]=a in w?w[a]:WEB_DEF[k]});const o=ONVIF_SRV.get(n.id)||{};ONVIF_KEYS.forEach(k=>{v[k]=k in o?o[k]:WEB_DEF[k]});return v}
+function webFromNode(n){const w=n.web||{},v={};Object.entries(WEB_API).forEach(([k,a])=>{v[k]=a in w?w[a]:WEB_DEF[k]});return v}
+// Работает ли ONVIF-сервер: true, false или undefined — сервер не сообщает (поля onvifEnabled нет)
+function onvifState(n){const e=n.web?.onvifEnabled;return typeof e==="boolean"?e:undefined}
 // Без правок значения идут от сервера: ответ и событие потока меняют их сразу
 function webOf(n){
   let st=webStore.get(n.id);
@@ -28051,7 +28064,6 @@ const WEB_CERT_ERR={
 function webErrors(n){
   const st=webOf(n),v=st.vals,err={},by=new Map(),res=n.webRes;
   WEB_PORTS.forEach(([k,l])=>{
-    if(k==="onvif"&&!v.onvifOn)return;
     const s=String(v[k]??"").trim(),p=Number(s);
     if(!/^\d+$/.test(s)||p<1||p>65535){err[k]=i18n("Ввести число от 1 до 65535");return}
     if(res&&p>=res.from&&p<=res.to){err[k]=`${i18n("Порты")} ${res.from}–${res.to} ${i18n("веб-сервер занимает под видео. Выбрать другой порт")}`;return}
@@ -28086,7 +28098,7 @@ function webStatusText(n){
 // Плитка на вкладке «Общие»: состояние веб-сервера и ONVIF-сервера, щелчок открывает вкладку «Веб, RTSP, ONVIF»
 function webTileHtml(n){
   if(!webHas(n))return"";
-  return`<button type="button" class="mc" data-web-tile${pfa(n,"webServer")} ${onEv("click",["goTab","web"])}><span>${i18n("Веб, RTSP, ONVIF")}</span><b>${escHtml(webStatusText(n))} · ONVIF ${escHtml(webOf(n).vals.onvifOn?String(webOf(n).vals.onvif):i18n("выключен"))}</b></button>`;
+  return`<button type="button" class="mc" data-web-tile${pfa(n,"webServer")} ${onEv("click",["goTab","web"])}><span>${i18n("Веб, RTSP, ONVIF")}</span><b>${escHtml(webStatusText(n))} · ONVIF ${escHtml(onvifState(n)===false?i18n("выключен"):String(webOf(n).vals.onvif))}</b></button>`;
 }
 function webPortFld(n,k,l,err,dis){
   const v=webOf(n).vals;
@@ -28175,11 +28187,16 @@ function onvifPortOk(v){const s=String(v??"").trim();return/^\d+$/.test(s)&&+s>=
 function onvifAddr(n,v){return`${n.ip||"localhost"}:${String(v.onvif).trim()}`}
 function onvifAddrHtml(n){
   const v=webOf(n).vals;
-  if(!v.onvifOn)return`<span class="sub">${i18n("ONVIF-сервер выключен. Другие VMS не получат видео этого сервера по ONVIF.")}</span>`;
-  if(!onvifPortOk(v.onvif)||nodeFieldOff(n,"ip"))return"";
+  if(onvifState(n)===false||!onvifPortOk(v.onvif)||nodeFieldOff(n,"ip"))return"";
   return`<span class="web-addr-l">${i18n("Адрес для другой VMS")}:</span> ${copyChipHtml(onvifAddr(n,v),"Адрес")}`;
 }
-function onvifBadge(v){return!v.onvifOn?i18n("выключен"):onvifPortOk(v.onvif)?`${i18n("порт")} ${String(v.onvif).trim()}`:i18n("нет порта")}
+// Метка в заголовке блока: состояние и порт («работает · порт 8081»); сервер не сообщает состояние — только порт
+function onvifBadge(n){
+  const v=webOf(n).vals,st=onvifState(n);
+  if(!onvifPortOk(v.onvif))return i18n("нет порта");
+  const port=String(v.onvif).trim();
+  return st===undefined?`${i18n("порт")} ${port}`:bridgeT(st?"работает · порт {порт}":"выключен · порт {порт}",{порт:port});
+}
 function onvifMjHtml(n,m=onvifMjpegOf(n)){
   const mj=onvifMjpegCams(n,m);
   if(!mj)return`<p class="sub web-hint" data-onvif-mjpeg>${i18n(m.err?"Консоль не получила список камер сервера.":"Консоль проверяет кодеки камер…")}</p>`;
@@ -28189,19 +28206,25 @@ function onvifMjHtml(n,m=onvifMjpegOf(n)){
       <div class="onvif-mj">${mj.slice(0,8).map(c=>`<button type="button" class="lk" ${onEv("click",["onvifGoCam",`${c.uid}`])}>${escHtml(c.name)}</button>`).join(", ")}${k>8?` ${i18n("и ещё")} ${k-8}`:""}</div></div>`;
 }
 function onvifCardHtml(n,err){
-  const v=webOf(n).vals,dis=v.onvifOn?"":"disabled",dp=srvVer(n).drivers;
+  const v=webOf(n).vals,st=onvifState(n),dp=srvProp(n,"driversPackVersion");
   const req=`<ul class="onvif-req">
-      <li class="${onvifDpOk(dp)?"ok":"bad"}">${lu(onvifDpOk(dp)?"circle-check":"circle-x")} <span>${i18n("ONVIF-серверу нужен Drivers Pack 3.74 или новее. На сервере версия")} <b>${escHtml(dp||"—")}</b>.</span></li>
+      ${dp!==undefined?`<li class="${onvifDpOk(dp)?"ok":"bad"}">${lu(onvifDpOk(dp)?"circle-check":"circle-x")} <span>${i18n("ONVIF-серверу нужен Drivers Pack 3.74 или новее. На сервере версия")} <b>${escHtml(dp)}</b>.</span></li>`:""}
       <li>${lu("network")} <span>${i18n("Открыть порт ONVIF-сервера в сетевом экране сервера. Задать каждому узлу свой порт ONVIF-сервера.")}</span></li>
     </ul>`;
+  // Состояние — только чтение: консоль ONVIF-сервер не включает (в Axxon One его включает переменная на компьютере сервера)
+  const what=i18n("Другие VMS и программы ONVIF (например, ONVIF Device Manager) добавляют этот сервер как регистратор и получают видео его камер.");
+  const state=st===true?`<p class="sub web-hint onvif-ok" data-onvif-state="on">${lu("circle-check")} <span><b>${i18n("ONVIF-сервер работает.")}</b> ${what}</span></p>`
+    :st===false?`<div class="nt" role="status" data-onvif-state="off"><span class="st-dot st-off"></span> <b>${i18n("ONVIF-сервер выключен.")}</b> ${i18n("Консоль не включает ONVIF-сервер. Чтобы включить, на компьютере сервера задать системную переменную NGP_ONVIFSERVER_ENDPOINT с IP-адресом сервера и перезапустить сервер.")}</div>`
+    :`<p class="sub web-hint" data-onvif-state="unknown">${what}</p>`;
   return card("ONVIF-сервер",`
-    ${webSwHtml(n,"onvifOn","ONVIF-сервер включён","Другие VMS и программы ONVIF (например, ONVIF Device Manager) добавляют этот сервер как регистратор и получают видео его камер.")}
-    <div class="web-body ${v.onvifOn?"":"web-dim"}">
-      <div class="web-row">${webPortFld(n,"onvif","Порт ONVIF-сервера",err,dis)}</div>
+    ${state}
+    <div class="web-body">
+      <div class="web-row">${webPortFld(n,"onvif","Порт ONVIF-сервера",err,"")}</div>
+      ${st===false?`<p class="sub web-hint" data-onvif-off-hint>${i18n("Сервер начнёт принимать запросы ONVIF на этом порту, когда ONVIF-сервер включат.")}</p>`:""}
       <div class="web-addr" data-onvif-addr>${onvifAddrHtml(n)}</div>
       ${req}
       <div data-onvif-mj-box>${onvifMjHtml(n)}</div>
-    </div>`,`<span class="tfoot-gap"></span><span class="bd ${v.onvifOn?"":"off"}" data-onvif-badge>${escHtml(onvifBadge(v))}</span>`);
+    </div>`,`<span class="tfoot-gap"></span><span class="bd ${st===false?"off":""}" data-onvif-badge>${escHtml(onvifBadge(n))}</span>`);
 }
 // После ввода: адрес и ошибки — без перерисовки карточки
 // typing — поле, в котором пользователь ещё вводит: его новую ошибку консоль покажет после ухода из поля, исправленную — сразу
@@ -28214,10 +28237,10 @@ function webRefresh(id,typing){
   });
   const a=document.querySelector("[data-web-addr]");if(a)a.innerHTML=webAddrHtml(n);
   const o=document.querySelector("[data-onvif-addr]");if(o)o.innerHTML=onvifAddrHtml(n);
-  const ob=document.querySelector("[data-onvif-badge]"),ov=webOf(n).vals;if(ob)ob.textContent=onvifBadge(ov);
+  const ob=document.querySelector("[data-onvif-badge]");if(ob)ob.textContent=onvifBadge(n);
 }
 function webValText(k,v){
-  if(k==="on"||k==="onvifOn")return i18n(v?"включён":"выключен");
+  if(k==="on")return i18n(v?"включён":"выключен");
   if(k==="cors"||k==="recode")return i18n(v?"включено":"выключено");
   return String(v??"")||"—";
 }
@@ -28228,10 +28251,7 @@ function webPlanRows(n,out){
   const st=webStore.get(n.id);if(!st)return;
   if(st.base)Object.keys(WEB_DEF).forEach(k=>{
     if(String(st.base[k])===String(st.vals[k]))return;
-    // Порт с ошибкой при выключенном ONVIF-сервере в план не идёт: проверка его пропускает, а сохранять его нельзя
-    if(k==="onvif"&&!onvifPortOk(st.vals.onvif))return;
-    if(ONVIF_KEYS.includes(k)){out.push({node:n,stub:"onvif",onvifKey:k,label:k==="onvif"?`${i18n("ONVIF-сервер")}: ${i18n("Порт")}`:i18n("ONVIF-сервер"),fromT:webValText(k,st.base[k]),toT:webValText(k,st.vals[k])});return}
-    out.push({node:n,webKey:k,from:st.base[k],to:st.vals[k],label:`${i18n(k.startsWith("rtsp")?"RTSP-сервер":"Веб-сервер")}: ${i18n(WEB_LBL[k])}`,fromT:webValText(k,st.base[k]),toT:webValText(k,st.vals[k])});
+    out.push({node:n,webKey:k,from:st.base[k],to:st.vals[k],label:k==="onvif"?`${i18n("ONVIF-сервер")}: ${i18n("Порт")}`:`${i18n(k.startsWith("rtsp")?"RTSP-сервер":"Веб-сервер")}: ${i18n(WEB_LBL[k])}`,fromT:webValText(k,st.base[k]),toT:webValText(k,st.vals[k])});
   });
   const lb=`${i18n("Веб-сервер")}: ${i18n("Сертификат HTTPS")}`,was=n.webCert?n.webCert.subject:"—";
   if(st.cert&&st.key)out.push({node:n,webCert:"set",pem:{certificate:st.cert.text,privateKey:st.key.text,certificateName:st.cert.name},label:lb,fromT:was,
@@ -28247,31 +28267,26 @@ function webPlanBlock(n){
 }
 // Шаг операции: поле webServer — JSON Merge Patch, остальные поля сервер не трогает
 function webItem(n,r){return{uid:n.id,patch:{properties:{webServer:{[WEB_API[r.webKey]]:webApiVal(r.webKey,r.to)}}}}}
-function webCallOf(r){return!!r.webCert}
+// Отдельный запрос до операции: сертификат веб-сервера (webcert.set, webcert.remove) и команды сервера (setLogLevel)
+function webCallOf(r){return!!r.webCert||!!r.srvCmd}
 function webCallRun(n,r){
-  const go=r.webCert==="set"?unitAction(n.id,"webcert.set",r.pem):unitAction(n.id,"webcert.remove",{});
+  const go=r.srvCmd?unitAction(n.id,r.srvCmd,{level:r.level}):r.webCert==="set"?unitAction(n.id,"webcert.set",r.pem):unitAction(n.id,"webcert.remove",{});
   // Сервер принял ключ — строка плана его забывает: отчёт очереди и тост «Отменить» держат строку дольше «Применить».
   // При отказе ключ остаётся для «Повторить неудачные» до закрытия отчёта
   return go.then(()=>{r.pem=null;return API.get(`/units/${n.id}`)}).then(u=>hwApplyUnit(u));
 }
 // «Применить» и «Сбросить»: черновик веб-сервера и выбранные файлы забываются, значения снова идут от сервера
-function webPlanForget(id){webStore.delete(id)}
-// «Применить»: ONVIF-сервер — заглушка, значения остаются в памяти страницы
-function onvifCommit(id){const st=webStore.get(id);if(st?.base)ONVIF_SRV.set(id,{onvifOn:!!st.vals.onvifOn,onvif:Number(onvifPortOk(st.vals.onvif)?st.vals.onvif:st.base.onvif)})}
-// ONVIF-сервер в плане: выключение, включение или новый порт — у каждого случая свои слова
+function webPlanForget(id){webStore.delete(id);srvLogDraft.delete(id)}
+// ONVIF-сервер в плане: новый порт перезапускает ONVIF-сервер; у выключенного ONVIF-сервера порт только сохраняется
 function onvifPlanNote(n,d){
-  const st=webOf(n),was=st.base||st.vals,v=st.vals,who=`${i18n("Сервер")} «${escHtml(locName(n))}»`;
-  const portMoved=d.some(r=>r.onvifKey==="onvif"),addr=`<b>${escHtml(onvifAddr(n,v))}</b>`;
-  let t;
-  if(was.onvifOn&&!v.onvifOn)t=`${who} ${i18n("выключит ONVIF-сервер. Другие VMS не получат видео этого сервера, пока ONVIF-сервер не включат снова.")}`;
-  else if(!was.onvifOn&&v.onvifOn)t=`${who} ${i18n("включит ONVIF-сервер.")} ${i18n("Адрес для другой VMS")}: ${addr}.${portMoved?` ${i18n("Порт новый. Поменять адрес устройства в другой VMS.")}`:""}`;
-  else if(v.onvifOn&&portMoved)t=`${who} ${i18n("перезапустит ONVIF-сервер. Другие VMS потеряют видео этого сервера на время перезапуска.")} ${i18n("Новый адрес для другой VMS")}: ${addr}. ${i18n("Поменять адрес устройства в другой VMS.")}`;
-  else t=`${who} ${i18n("сохранит порт ONVIF-сервера. ONVIF-сервер выключен, поэтому другие VMS ничего не заметят.")}`;
+  const v=webOf(n).vals,who=`${i18n("Сервер")} «${escHtml(locName(n))}»`,addr=`<b>${escHtml(onvifAddr(n,v))}</b>`;
+  const t=onvifState(n)===false?`${who} ${i18n("сохранит порт ONVIF-сервера. ONVIF-сервер выключен, поэтому другие VMS ничего не заметят.")}`
+    :`${who} ${i18n("перезапустит ONVIF-сервер. Другие VMS потеряют видео этого сервера на время перезапуска.")} ${i18n("Новый адрес для другой VMS")}: ${addr}. ${i18n("Поменять адрес устройства в другой VMS.")}`;
   return`<div class="nt bk-warn" data-plan-onvif>${lu("triangle-alert")} ${t}</div>`;
 }
 // Предупреждение в плане: что перезапустится и где искать веб-сервер после применения
 function webPlanNote(n,d){
-  const rows=d.filter(r=>r.webKey||r.webCert),ov=d.some(r=>r.onvifKey);if(!rows.length&&!ov)return"";
+  const rows=d.filter(r=>(r.webKey&&r.webKey!=="onvif")||r.webCert),ov=d.some(r=>r.webKey==="onvif");if(!rows.length&&!ov)return"";
   const ovNote=ov?onvifPlanNote(n,d):"";
   if(!rows.length)return ovNote;
   const st=webOf(n),was=webUrls(n,st.base||st.vals,!!n.webCert),now=webUrls(n,st.vals,webHttpsOn(n,st));
@@ -28367,6 +28382,8 @@ function form(n){
   if(n.type==="camera"&&!isSchemaNode(n))return`<div class="cs-cq">${csModeLine(n,tab)}${csTabWrap(n,formBase(n)+(tab==="gen"?"":drvSecsHtml(n,tab)+(tab==="vid"?pmSecHtml(n)+otSecHtml(n):tab==="ptz"&&ptzHas(n)?ttSecHtml(n):"")+ruleUsesFor(n)))}</div>`;
   if(handOf(n,"ipsrv")&&!isSchemaNode(n))return`<div class="cs-cq">${ipsModeLine(n,tab)}${csTabWrap(n,formBase(n)+(tab==="gen"?ruleUsesFor(n):""))}</div>`;
   if(tab==="lists"&&handOf(n,"domain"))return listsTabHtml(n);
+  // Вкладка «Общие» сервера: три блока и больше — оглавление «На этой странице» (правило 3)
+  if(tab==="gen"&&handOf(n,"server")&&!isSchemaNode(n)&&!isUnallocated(n.id))return`<div class="cs-cq">${csTabWrap(n,formBase(n)+ruleUsesFor(n),true)}</div>`;
   return tab==="topo"&&(handOf(n,"domain")||handOf(n,"server"))?g7Html(n):formBase(n)+ruleUsesFor(n)}
 // Переключатель карточки: вид меняется сразу, значение уходит с «Применить»
 function swToggle(el){el.classList.toggle("on");setD(true)}
@@ -28473,8 +28490,7 @@ function formBase(n){
   if(handOf(n,"folder")){
     if(tab==="tbl"){
       const tn=tableNode();
-      return tview==="acfa"?card("ACFA-устройства",acfaTableHtml(tn),`<button class="btn s btn-icon" aria-label="${i18n("Добавить")}" data-tip="${i18n("Добавить")}" ${onEv("click",["openW"])}>${lu("plus")}</button>`)
-        :card(camsCardTitle(tn),camsTableHtml(tn),camsCardHeadActions());
+      return card("ACFA-устройства",acfaTableHtml(tn),`<button class="btn s btn-icon" aria-label="${i18n("Добавить")}" data-tip="${i18n("Добавить")}" ${onEv("click",["openW"])}>${lu("plus")}</button>`);
     }
     return folderCardHtml(n);
   }
@@ -28574,7 +28590,7 @@ function formBase(n){
       });
     }
     if(tab==="web"&&webHas(n))return webSrvHtml(n);
-    if(tab==="net")return card("Сеть",`<div class="g">${pfw(n,"ip",fld("IP",n.ip))}${pfw(n,"netmask",fld("Маска","255.255.255.0"))}${pfw(n,"gateway",fld("Шлюз","10.20.1.1"))}${pfw(n,"dns",fld("DNS","8.8.8.8"))}</div>`);
+    if(tab==="net")return srvNetHtml(n);
     if(tab==="svc"){
       srvSvcEnsure(n);
       return childListCard(n,{
@@ -28590,7 +28606,7 @@ function formBase(n){
     }
     const svc=(n.devices||[]).filter(d=>isSvc(d)).length;
     const recCams=serverCameras(n.id).filter(isRecording);
-    return card("Общие",`${bdg(n)}${n.online===false?` <span class="sub">${i18n("нет связи")}</span>`:` <span class="sub">${i18n("ведёт запись и службы")}</span>`}
+    return csSumAt(card("Общие",`${bdg(n)}${n.online===false?` <span class="sub">${i18n("нет связи")}</span>`:` <span class="sub">${i18n("ведёт запись и службы")}</span>`}
       <div class="g" style="margin-top:10px">${fld("Имя",locName(n))}${pfw(n,"ip",fld("IP",n.ip))}${can("feature:serverRoles")?pfw(n,"role",sl("Роль",[n.role||"Узел","Резервный"])):""}</div>
       ${pfw(n,"telemetry",serverLoadHtml(n))}
       <div${pfa(n,"labels")}><label class="sub" style="display:block;margin-top:10px">${i18n("Метки сервера")}</label>${chipsHtml(refLabels,n.labels,"listToggle",`${n.id}`,"labels")}
@@ -28603,7 +28619,7 @@ function formBase(n){
         <div class="mc"><span>${i18n("Ошибки")}</span><b>0</b></div>
       </div>
       <p class="sub" style="margin-top:10px">${i18n("Домен:")} <b>${locName(domainOf(n.id)||{name:"—"})}</b></p>
-      <p class="sub">${i18n("Устройства не привязаны к серверу. Они находятся в разделе")} <button class="lk" ${onEv("click",["goApp","hw"])}>${i18n("Устройства")}</button>. ${i18n("Камера получает сервер только через архив, на который идёт запись.")}</p>`)+srvVerHtml(n)+srvLogHtml(n)}
+      <p class="sub">${i18n("Устройства не привязаны к серверу. Они находятся в разделе")} <button class="lk" ${onEv("click",["goApp","hw"])}>${i18n("Устройства")}</button>. ${i18n("Камера получает сервер только через архив, на который идёт запись.")}</p>`),srvStateText(n))+srvVerHtml(n)+srvLogHtml(n)}
   if(handOf(n,"ipsrv")){
     if(tab==="rec")return nvrRecCardHtml(n);
     if(tab==="chan")return ipsChanHtml(n);
@@ -28684,28 +28700,23 @@ function formBase(n){
     return card("Динамик",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${devFld(n,"Имя","name",n.name)}${devFld(n,"Номер","channel",n.ch??"—")}</div>${devParamsHtml(n)}`);
   return card("Устройство",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${devFld(n,"Имя","name",n.name)}${fldRo("Тип",i18n(LB[n.type]||n.type))}${devFld(n,"Номер","channel",n.ch??"—")}${handOf(n,"mic")?micTypeFieldHtml(n):""}</div>${devParamsHtml(n)}`)}
 
-// ── Версии сервера и состояние лицензии (ЗАГЛУШКА: в контракте 0.12.0 этих полей нет, запрос api/requests/2026-11-13-153000Z-mockup-server-versions-request.md) ──
-// Вид server отдаёт только ip, port, role, сеть, метки и webServer. Версии, имя компьютера и состояние
-// сервера консоль берёт отсюда, а не с сервера. Значения постоянны у одного сервера:
-// их считает srvVerHash по uid, поэтому после перерисовки они не меняются.
-const SRV_VER_NEW={version:"3.0.0.42",client:"3.0.0.42 x64",drivers:"3.89.467",detectors:"2.14.3"};
-const SRV_VER_OLD={version:"3.0.0.38",client:"3.0.0.38 x64",drivers:"3.84.112",detectors:"2.12.9"};
-function srvVerHash(id){let h=2166136261;const s=String(id);for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h}
+// ── Версии сервера и состояние лицензии: поля vms.server/1 с сервера ──
+// Версии, имя компьютера и состояние сервер отдаёт в properties (профиль vms.server/1 1.4+). Консоль берёт их из полного
+// объекта (unitProps), а не считает сама. Нет поля — нет и строки (правило 5); нет значения state — состояние по связи.
+function srvProp(n,k){const v=unitProps.get(n.id)?.[k];return v===null?undefined:v}
 // Версии сравниваются по числам частей: «3.0.0.9» старше «3.0.0.42». Хвост после пробела («x64») не считается.
 function verCmp(a,b){
   const p=v=>String(v||"").split(" ")[0].split(".").map(x=>parseInt(x,10)||0),x=p(a),y=p(b);
   for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}
   return 0;
 }
-// Заглушка показывает три случая: сервер той же версии, сервер старше домена, клиент старше сервера.
-function srvVer(n){
-  const h=srvVerHash(n.id),k=h%3;
-  const v=k===1?{...SRV_VER_OLD}:{...SRV_VER_NEW};
-  if(k===2)v.client=SRV_VER_OLD.client;
-  v.host="DESKTOP-"+h.toString(36).toUpperCase().slice(0,7);
-  return v;
+const SRV_STATE={active:"Работает",starting:"Запускается",stopped:"Остановлен",noLink:"Нет связи"};
+// Незнакомое значение state называет stateText сервера; без state — связь сервера, как в дереве
+function srvStateText(n){
+  const s=srvProp(n,"state");
+  if(s!==undefined)return SRV_STATE[s]?i18n(SRV_STATE[s]):String(srvProp(n,"stateText")||s);
+  return i18n(n.online===false?"Нет связи":"Работает");
 }
-function srvVerState(n){return n.online===false?"Нет связи":srvVerHash(n.id)%11===4?"Не работает":"Работает"}
 // Лицензия живёт у домена: карточка сервера берёт тот же ключ, что и раздел «Опции» → «Лицензии».
 // short и text приходят уже переведёнными: в них числа.
 function srvVerLic(n){
@@ -28720,82 +28731,110 @@ function srvVerLic(n){
   return{state:L.state,short:licShortState(L),domId:d.id,keyId:L.none?"":L.id,text};
 }
 // Версия домена — старшая среди его серверов на связи: с ней консоль и сравнивает этот сервер.
+// Сервер без полной записи (версия ещё не прочитана) в сравнении не участвует
 function srvVerDomainBest(n){
   const d=domainOf(n.id);
   if(!d)return null;
-  const all=(d.servers||[]).filter(s=>s.online!==false).map(s=>srvVer(s).version).sort(verCmp);
+  const all=(d.servers||[]).filter(s=>s.online!==false).map(s=>srvProp(s,"version")).filter(Boolean).sort(verCmp);
   return all.length?all[all.length-1]:null;
 }
 function srvVerWarn(n){
-  const v=srvVer(n),best=srvVerDomainBest(n);
-  if(best&&verCmp(best,v.version)>0)return i18n("Этот сервер старше других серверов домена:")+" "+v.version+" "+i18n("против")+" "+best+". "+i18n("Обновить этот сервер до версии домена.");
-  if(verCmp(v.client,v.version)<0)return i18n("Клиент на этом сервере старше самого сервера:")+" "+v.client+" "+i18n("против")+" "+v.version+". "+i18n("Когда оператор подключится в следующий раз, сервер предложит обновить клиент.");
+  const v=srvProp(n,"version"),cl=srvProp(n,"clientVersion"),best=srvVerDomainBest(n);
+  if(v&&best&&verCmp(best,v)>0)return i18n("Этот сервер старше других серверов домена:")+" "+v+" "+i18n("против")+" "+best+". "+i18n("Обновить этот сервер до версии домена.");
+  if(v&&cl&&verCmp(cl,v)<0)return i18n("Клиент на этом сервере старше самого сервера:")+" "+cl+" "+i18n("против")+" "+v+". "+i18n("Когда оператор подключится в следующий раз, сервер предложит обновить клиент.");
   return"";
 }
+// Метка для оглавления вкладки: краткий итог блока (csSumOf читает data-cs-sum)
+function csSumAt(html,sum){return sum?String(html).replace(/^<div class="card"/,`<div class="card" data-cs-sum="${escHtml(sum)}"`):html}
 function srvVerHtml(n){
-  const v=srvVer(n),lc=srvVerLic(n),warn=srvVerWarn(n);
+  const lc=srvVerLic(n),warn=srvVerWarn(n),ver=srvProp(n,"version");
   const go=lc.domId?onEv("click",["pick",`${lc.domId}`],["goTab","lic"]):"";
-  return card("Версии и лицензия",
+  const ro=(k,l)=>{const v=srvProp(n,k);return v===undefined?"":pfw(n,k,fldRo(l,v))};
+  return csSumAt(card("Версии и лицензия",
     `${warn?`<div class="nt err" role="status" data-ver-warn>${escHtml(warn)}</div>`:""}
-      <div class="g">${fldRo("Версия сервера",v.version)}${fldRo("Версия клиента",v.client)}${fldRo("Drivers Pack",v.drivers)}${fldRo("DetectorPack",v.detectors)}${fldRo("Имя компьютера",v.host)}${fldRo("Состояние сервера",i18n(srvVerState(n)))}</div>
+      <div class="g">${ro("version","Версия сервера")}${ro("clientVersion","Версия клиента")}${ro("driversPackVersion","Drivers Pack")}${ro("detectorPackVersion","DetectorPack")}${ro("hostname","Имя компьютера")}${pfw(n,"state",fldRo("Состояние сервера",srvStateText(n)))}</div>
       <div class="mx" style="margin-top:10px">
         ${lc.domId?`<button type="button" class="mc" data-ver-lic ${go}><span>${i18n("Лицензия домена")}</span><b>${escHtml(lc.short)}</b></button>`:`<div class="mc" data-ver-lic><span>${i18n("Лицензия домена")}</span><b>${escHtml(lc.short)}</b></div>`}
       </div>
       <p class="sub" style="margin-top:10px">${escHtml(lc.text)}${lc.domId?` <button class="lk" ${go}>${i18n("Лицензии домена")}</button>`:""}${lc.keyId&&licPageOn()?` <button class="lk" ${onEv("click",["licGoAll",`${lc.domId}`,`${lc.keyId}`])}>${i18n("Все ключи и домены")}</button>`:""}</p>
-      <p class="sub">${i18n("Drivers Pack и DetectorPack обновляет установщик на самом сервере. Консоль их не обновляет.")}</p>`);
+      <p class="sub">${i18n("Drivers Pack и DetectorPack обновляет установщик на самом сервере. Консоль их не обновляет.")}</p>`),ver||"");
 }
-// ── Журнал сервера: уровень до перезапуска и очистка (ЗАГЛУШКА: в контракте 0.12.0 этого нет, запрос api/requests/2026-11-16-101827Z-mockup-server-log-level-request.md) ──
-// Axxon One (Lexiro 568876): уровень журнала меняют на время — до перезапуска сервера; после перезапуска
-// сервер берёт уровень из утилиты управления журналами. Кнопка «Очистить» удаляет все журналы сервера.
-// Здесь уровень и размер журналов живут в памяти страницы (SRV_LOG), на сервер ничего не уходит.
-const SRV_LOG_LEVELS=[
-  ["TRACE","Сервер пишет все события."],
-  ["DEBUG","Сервер пишет отладку, сведения, предупреждения и ошибки."],
-  ["INFO","Сервер пишет сведения, предупреждения и ошибки."],
-  ["WARN","Сервер пишет предупреждения и ошибки."],
-  ["ERROR","Сервер пишет только ошибки."]];
-const SRV_LOG_BASE="INFO";   // уровень из утилиты управления журналами: к нему сервер вернётся после перезапуска
-const SRV_LOG=new Map();      // id сервера → {level, files, mb, oldest, cleared}
-function srvLog(n){
-  let s=SRV_LOG.get(n.id);
-  if(!s){const h=srvVerHash(n.id);s={level:SRV_LOG_BASE,files:12+h%40,mb:180+h%1700,oldest:1+h%29,cleared:""};SRV_LOG.set(n.id,s)}
-  return s;
+// ── Журнал сервера: уровень до перезапуска и очистка (поля и команды vms.server/1 с сервера) ──
+// Axxon One (Lexiro 568876): уровень журнала меняют на время — до перезапуска сервера; после перезапуска сервер берёт
+// уровень из утилиты управления журналами (logLevelBase). Уровень правится черновиком карточки: строка плана — команда
+// setLogLevel отдельным запросом до операции (как webcert.set). Очистка — окно с вводом числа файлов, отсчёт в тосте,
+// команда clearLogs; итог {removed, freedBytes} — в тосте.
+const SRV_LOG_WHAT={TRACE:"Сервер пишет все события.",DEBUG:"Сервер пишет отладку, сведения, предупреждения и ошибки.",INFO:"Сервер пишет сведения, предупреждения и ошибки.",WARN:"Сервер пишет предупреждения и ошибки.",ERROR:"Сервер пишет только ошибки."};
+const srvLogDraft=new Map();   // uid сервера → уровень журнала, который ждёт «Применить»
+const srvLogRun=new Set();     // uid сервера → команда очистки идёт
+function srvAct(n,id){return(KINDS.get(nodeKind(n))?.actions||[]).find(a=>a.id===id&&!a.ruleOnly)||null}
+// Уровни — из перечисления параметра команды; нет его — из схемы свойства logLevel
+function srvLogLevels(n){
+  const a=srvAct(n,"setLogLevel");
+  return a?.params?.properties?.level?.enum||kindProps(nodeKind(n)).logLevel?.enum||[];
 }
-function srvLogSize(mb){const en=uiLang==="en";return mb>=1024?`${(mb/1024).toFixed(1).replace(".",en?".":",")} ${i18n("ГБ")}`:`${mb} ${i18n("МБ")}`}
-function srvLogQ(s){return uiLang==="en"?`“${s}”`:`«${s}»`}
+function srvLogSize(bytes){const en=uiLang==="en",gb=bytes/1073741824;return gb>=1?`${gb.toFixed(1).replace(".",en?".":",")} ${i18n("ГБ")}`:`${Math.max(1,Math.round(bytes/1048576))} ${i18n("МБ")}`}
+function srvLogFiles(k){return uiLang==="ru"?`${k} ${plural(k,"файл|файла|файлов")} журнала`:`${k} log ${k===1?"file":"files"}`}
+function srvLogAgo(iso){
+  const t=Date.parse(iso);if(Number.isNaN(t))return"—";
+  const d=Math.max(0,Math.floor((Date.now()-t)/864e5));
+  return d?`${d} ${i18n(plural(d,"день|дня|дней"))} ${i18n("назад")}`:i18n("сегодня");
+}
 function srvLogHtml(n){
-  const s=srvLog(n),off=n.online===false,tmp=s.level!==SRV_LOG_BASE;
+  const p=unitProps.get(n.id)||{},cur=srvProp(n,"logLevel"),base=srvProp(n,"logLevelBase")||cur,off=n.online===false;
+  const setA=srvAct(n,"setLogLevel"),clrA=srvAct(n,"clearLogs"),levels=cur!==undefined&&setA?srvLogLevels(n):[];
+  const hasFiles=p.logFiles!==undefined,hasBytes=p.logBytes!==undefined,hasOld="logOldestAt" in p;
+  if(!levels.length&&!hasFiles&&!hasBytes&&!hasOld&&!clrA)return"";
   const dis=off?`disabled data-tip="${escHtml(i18n("Нет связи с сервером"))}"`:"";
-  const opts=SRV_LOG_LEVELS.map(([v])=>`<option value="${v}" ${s.level===v?"selected":""}>${v}${v===SRV_LOG_BASE?` · ${escHtml(i18n("после перезапуска"))}`:""}</option>`).join("");
-  const what=(SRV_LOG_LEVELS.find(x=>x[0]===s.level)||[])[1]||"";
+  const lv=srvLogDraft.get(n.id)??cur,tmp=cur!==undefined&&base!==undefined&&cur!==base;
+  const opts=(levels.includes(lv)?levels:[...levels,lv]).map(v=>`<option value="${v}" ${lv===v?"selected":""}>${v}${v===base?` · ${escHtml(i18n("после перезапуска"))}`:""}</option>`).join("");
+  const what=SRV_LOG_WHAT[lv]||"";
   // Нет связи — своё примечание, но временный уровень не прячем: он всё ещё действует до перезапуска
   const offNote=off?`<div class="nt" data-log-off>${i18n("Нет связи с сервером. Изменить уровень журнала и очистить журналы можно, когда связь вернётся.")}</div>`:"";
-  const tmpNote=tmp?`<div class="nt" role="status" data-log-note>${i18n("Сервер пишет журнал на уровне")} <b>${s.level}</b> ${i18n("до перезапуска. После перезапуска сервер вернётся к уровню")} <b>${SRV_LOG_BASE}</b>.${s.level==="TRACE"||s.level==="DEBUG"?` ${i18n("На этом уровне журнал быстро растёт и занимает диск.")}`:""}${off?"":` <button type="button" class="lk" ${onEv("click",["srvLogSet",`${n.id}`,SRV_LOG_BASE])}>${i18n("Вернуть уровень")} ${SRV_LOG_BASE}</button>`}</div>`:"";
-  return card("Журнал сервера",
+  const tmpNote=tmp?`<div class="nt" role="status" data-log-note>${i18n("Сервер пишет журнал на уровне")} <b>${escHtml(cur)}</b> ${i18n("до перезапуска. После перезапуска сервер вернётся к уровню")} <b>${escHtml(base)}</b>.${cur==="TRACE"||cur==="DEBUG"?` ${i18n("На этом уровне журнал быстро растёт и занимает диск.")}`:""}${off||!setA||lv===base?"":` <button type="button" class="lk" ${onEv("click",["srvLogSet",`${n.id}`,base])}>${i18n("Вернуть уровень")} ${escHtml(base)}</button>`}</div>`:"";
+  const files=Number(p.logFiles)||0,busy=srvLogRun.has(n.id)||SRV_LOG_CLR.has(n.id);
+  const tip=off?"Нет связи с сервером":!files?"Журналов нет":"";
+  const clearBtn=clrA?`<div class="ln" style="margin-top:10px"><button type="button" class="btn s" data-log-clear ${busy?`data-loading aria-busy="true" aria-disabled="true" data-tip="${escHtml(i18n("Консоль очищает журналы сервера"))}"`:tip?`disabled data-tip="${escHtml(i18n(tip))}"`:""} ${onEv("click",["srvLogClear",`${n.id}`])}>${i18n("Очистить журналы сервера…")}</button></div>`:"";
+  const tiles=[hasBytes?`<div class="mc"${pfa(n,"logBytes")}><span>${i18n("Размер журналов")}</span><b>${p.logBytes?srvLogSize(p.logBytes):i18n("пусто")}</b></div>`:"",
+    hasFiles?`<div class="mc"${pfa(n,"logFiles")}><span>${i18n("Файлов журнала")}</span><b>${files}</b></div>`:"",
+    hasOld?`<div class="mc"${pfa(n,"logOldestAt")}><span>${i18n("Самая старая запись")}</span><b>${p.logOldestAt&&files?escHtml(srvLogAgo(p.logOldestAt)):"—"}</b></div>`:""].join("");
+  return csSumAt(card("Журнал сервера",
     `${offNote}${tmpNote}
-    <div class="g"><div data-log-level><label>${i18n("Уровень журнала")}</label><select ${dis} ${onEv("change",["srvLogSet",`${n.id}`,onEv.value])}>${opts}</select><div class="bk-hint" data-log-what>${i18n(what)}</div></div></div>
-    <div class="mx" style="margin-top:10px">
-      <div class="mc"><span>${i18n("Размер журналов")}</span><b>${s.mb?srvLogSize(s.mb):i18n("пусто")}</b></div>
-      <div class="mc"><span>${i18n("Файлов журнала")}</span><b>${s.files}</b></div>
-      <div class="mc"><span>${i18n("Самая старая запись")}</span><b>${s.files?`${s.oldest} ${i18n(plural(s.oldest,"день|дня|дней"))} ${i18n("назад")}`:"—"}</b></div>
-    </div>
-    <div class="ln" style="margin-top:10px"><button type="button" class="btn s" data-log-clear ${off||!s.files?`disabled data-tip="${escHtml(i18n(off?"Нет связи с сервером":"Журналов нет"))}"`:""} ${onEv("click",["srvLogClear",`${n.id}`])}>${i18n("Очистить журналы сервера…")}</button>${s.cleared?` <span class="sub">${i18n("Консоль очистила журналы в")} ${escHtml(s.cleared)}</span>`:""}</div>
-    <p class="sub" style="margin-top:10px">${i18n("Сервер меняет уровень сразу. Уровень действует до перезапуска сервера.")} ${i18n("Чтобы задать постоянный уровень, открыть утилиту управления журналами на самом сервере.")}</p>
-    <p class="sub">${i18n("Старые журналы сервер удаляет сам по сроку хранения.")} <button type="button" class="lk" ${onEv("click",["srvLogGoKeep",`${n.id}`])}>${i18n("Срок хранения системного журнала")}</button></p>`);
+    ${levels.length?`<div class="g"><div data-log-level${pfa(n,"logLevel")}><label>${i18n("Уровень журнала")}</label><select ${dis} ${onEv("change",["srvLogSet",`${n.id}`,onEv.value])}>${opts}</select><div class="bk-hint" data-log-what>${i18n(what)}</div></div></div>`:""}
+    ${tiles?`<div class="mx" style="margin-top:10px">${tiles}</div>`:""}
+    ${clearBtn}
+    ${levels.length?`<p class="sub" style="margin-top:10px">${i18n("Сервер меняет уровень после «Применить». Уровень действует до перезапуска сервера.")} ${i18n("Чтобы задать постоянный уровень, открыть утилиту управления журналами на самом сервере.")}</p>`:""}
+    <p class="sub"${levels.length?"":` style="margin-top:10px"`}>${i18n("Старые журналы сервер удаляет сам по сроку хранения.")} <button type="button" class="lk" ${onEv("click",["srvLogGoKeep",`${n.id}`])}>${i18n("Срок хранения системного журнала")}</button></p>`),cur||"");
 }
+// Выбор уровня — правка черновика: значение сервера снимает строку плана
 function srvLogSet(id,v){
-  const f=find(id);if(!f)return;const s=srvLog(f.n);if(s.level===v)return;
+  const f=find(id);if(!f)return;const n=f.n;
+  const was=srvLogDraft.get(id)??srvProp(n,"logLevel");if(was===v)return;
   const hadFocus=document.activeElement?.closest?.("[data-log-level]");
-  s.level=v;paint();
+  if(v===srvProp(n,"logLevel"))srvLogDraft.delete(id);else srvLogDraft.set(id,v);
+  setD(true);paint();
   if(hadFocus)document.querySelector("#main [data-log-level] select")?.focus();   // стрелки клавиатуры идут дальше по списку
-  toast(v===SRV_LOG_BASE?`${i18n("Сервер вернулся к уровню журнала")} ${v}`:`${i18n("Сервер пишет журнал на уровне")} ${v} ${i18n("до перезапуска")}`);
+}
+// Строка плана: команда setLogLevel — отдельный запрос до операции (webCallRun)
+function srvPlanRows(n,out){
+  const to=srvLogDraft.get(n.id),cur=srvProp(n,"logLevel");
+  if(to===undefined||to===cur)return;
+  out.push({node:n,srvCmd:"setLogLevel",level:to,label:i18n("Уровень журнала до перезапуска"),fromT:String(cur),toT:to});
+}
+function srvPlanNote(n,d){
+  const r=d.find(x=>x.srvCmd==="setLogLevel");if(!r)return"";
+  const base=srvProp(n,"logLevelBase")||r.fromT,back=r.level===base;
+  const t=bridgeT(back?"Сервер начнёт писать журнал на уровне {уровень} сразу после «Применить». «Отменить» после применения уровень не вернёт: уровень меняет команда."
+    :"Сервер начнёт писать журнал на уровне {уровень} сразу после «Применить». После перезапуска сервер вернётся к уровню {база}. «Отменить» после применения уровень не вернёт: уровень меняет команда.",{уровень:`<b>${escHtml(r.level)}</b>`,база:`<b>${escHtml(base)}</b>`});
+  return`<div class="nt" data-plan-log>${t}</div>`;
 }
 function srvLogClear(id){
-  const f=find(id);if(!f)return;const n=f.n,s=srvLog(n);
+  const f=find(id);if(!f)return;const n=f.n,p=unitProps.get(id)||{},k=Number(p.logFiles)||0;
+  if(!k||SRV_LOG_CLR.has(id)||srvLogRun.has(id))return;
   askConfirm("Очистить журналы сервера?",
-    `${i18n("Консоль удалит")} ${s.files} ${i18n(plural(s.files,"файл|файла|файлов"))} ${i18n("журнала сервера")} ${srvLogQ(locName(n))}, ${srvLogSize(s.mb)}. ${i18n("Консоль не тронет события и тревоги домена, записи архива и настройки сервера. Уровень журнала останется прежним.")}`,
-    "Консоль не сможет вернуть журналы после отсчёта.","Очистить",()=>srvLogClearRun(id),
-    {rawMsg:true,typeCount:s.files,countLabel:"Чтобы подтвердить, ввести число файлов журнала"});
+    bridgeT("Сервер «{имя}» удалит {файлы}, {размер}. Сервер не тронет события и тревоги домена, записи архива и настройки сервера. Уровень журнала останется прежним.",{имя:locName(n),файлы:srvLogFiles(k),размер:srvLogSize(p.logBytes||0)}),
+    "Вернуть журналы после отсчёта нельзя.","Очистить",()=>srvLogClearRun(id),
+    {rawMsg:true,typeCount:k,countLabel:"Чтобы подтвердить, ввести число файлов журнала"});
 }
 // Отсчёт очистки: свой срок у каждого сервера (ключ srvlog:<id>), пауза при наведении на тост.
 // Конец отсчёта считает срок, а не тост: тост на паузе или второй тост не теряют очистку.
@@ -28806,14 +28845,77 @@ function srvLogClearRun(id){
   const c={left:ms,t0:Date.now(),timer:null,tick:null};SRV_LOG_CLR.set(id,c);
   const stop=()=>{clearTimeout(c.timer);clearInterval(c.tick);c.timer=null;SRV_LOG_CLR.delete(id)};
   const show=()=>{const el=document.querySelector(`#ttu-${CSS.escape(key)} .ttu-left`);if(el)el.textContent=Math.max(0,Math.ceil((c.timer?c.left-(Date.now()-c.t0):c.left)/1000))};
+  const repaint=()=>{if(sel===id&&app==="hw"&&tab==="gen"&&document.querySelector("#main [data-log-clear]"))paint()};
+  // Конец отсчёта: команда clearLogs, затем объект читается заново (logFiles, logBytes, logOldestAt)
   const fire=()=>{stop();removeToastAction(key);const f=find(id);
-    if(!f||f.n.online===false){toast("Нет связи с сервером. Консоль не очистила журналы сервера");return}
-    const s=srvLog(f.n);s.files=0;s.mb=0;s.cleared=new Date().toLocaleTimeString(uiLang==="en"?"en-GB":"ru-RU",{hour:"2-digit",minute:"2-digit"});
-    paint();toast("Консоль очистила журналы сервера")};
+    if(!f||f.n.online===false){repaint();toast("Нет связи с сервером. Консоль не очистила журналы сервера");return}
+    srvLogRun.add(id);repaint();
+    unitAction(id,"clearLogs").then(r=>API.get(`/units/${id}`).then(u=>{hwApplyUnit(u);return r}))
+      .then(r=>toast(bridgeT("Сервер удалил {файлы}, {размер}.",{файлы:srvLogFiles(r?.removed??0),размер:srvLogSize(r?.freedBytes??0)})))
+      .catch(e=>toast(e?.problem?.code==="DEVICE_OFFLINE"?"Нет связи с сервером. Консоль не очистила журналы сервера":problemText(e,find(id)?.n)))
+      .finally(()=>{srvLogRun.delete(id);repaint()});};
   const run=()=>{if(c.timer||!SRV_LOG_CLR.has(id))return;c.t0=Date.now();c.timer=setTimeout(fire,c.left)};
   const pause=()=>{if(!c.timer)return;clearTimeout(c.timer);c.timer=null;c.left-=Date.now()-c.t0;show()};
-  toastAction(key,i18n("Консоль очистит журналы сервера после отсчёта"),i18n("Отменить"),()=>{stop();toast("Консоль не очистила журналы сервера")},null,{pause,resume:run,danger:true,ms});
-  run();c.tick=setInterval(show,250);show();
+  toastAction(key,i18n("Консоль очистит журналы сервера после отсчёта"),i18n("Отменить"),()=>{stop();repaint();toast("Консоль не очистила журналы сервера")},null,{pause,resume:run,danger:true,ms});
+  run();c.tick=setInterval(show,250);show();repaint();
+}
+// ── Сеть сервера: интерфейс, диапазон портов, публичный IP (vms.server/1 1.4) ──
+// Интерфейс — выбор из networkInterfaces (только чтение, с сервера), размер диапазона — число с пределами из схемы вида,
+// публичный IP — текст; пустой интерфейс и пустой IP уходят как null. Правку этих полей сервер применяет перезапуском:
+// какие поля — говорит описание свойства в схеме вида («Правка перезапускает сервер»), консоль не держит список сама.
+// Поля идут черновиком карточки (cardDraft.fields), шаг операции — srvRowToApi.
+const SRV_NET_KEYS=["networkInterface","portRangeSize","publicIp"];
+function srvNetHas(n){const p=kindProps(nodeKind(n));return SRV_NET_KEYS.some(k=>k in p)}
+function srvRestartKeys(n){const p=kindProps(nodeKind(n));return Object.keys(p).filter(k=>/перезапускает сервер/.test(String(p[k]?.description||"")))}
+function srvRangeLim(n){const sc=kindProps(nodeKind(n)).portRangeSize||{};return{min:sc.minimum??1,max:sc.maximum,def:sc.default}}
+function srvRangeNow(n){
+  const l=SRV_FLD.portRangeSize,o=cardFldOrig(l,srvRangeLim(n).def??"");
+  return String(cardFldVal(l,o)??"").trim();
+}
+function srvRangeErr(n){
+  const{min,max}=srvRangeLim(n),v=srvRangeNow(n),k=Number(v);
+  return v!==""&&Number.isInteger(k)&&k>=min&&(max===undefined||k<=max)?"":bridgeT("Ввести число от {мин} до {макс}",{мин:min,макс:max??"∞"});
+}
+function srvRangeHint(n){
+  const v=Number(srvRangeNow(n)),port=Number(n.port??kindProps(nodeKind(n)).port?.default??20111);
+  return Number.isInteger(v)&&v>=1?bridgeT("Сервер занимает порты {от}–{до}.",{от:port,до:port+v-1}):"";
+}
+// Ошибка на вкладке «Сеть» закрывает план: сервер отказал бы в такой правке
+function srvNetBlock(n){return n&&handOf(n,"server")&&srvRangeErr(n)?"Исправить ошибки на вкладке «Сеть»":""}
+function srvIfaceFld(n){
+  if(!("networkInterface" in kindProps(nodeKind(n))))return"";
+  const l=SRV_FLD.networkInterface,o=cardFldOrig(l,"")??"",cur=cardFldVal(l,o)??"",list=srvProp(n,"networkInterfaces")||[];
+  const opts=[["",i18n("Все интерфейсы")],...list.map(i=>[i.name,i.ip?`${i.name} · ${i.ip}`:i.name])];
+  if(cur!==""&&!list.some(i=>i.name===cur))opts.push([cur,`${cur} — ${i18n("нет на сервере")}`]);
+  return pfw(n,"networkInterface",`<div><label>${i18n(l)}</label><select data-df="${escHtml(l)}" data-orig="${escHtml(o)}" ${onEv("change",["cardFld",onEv.el])}>${opts.map(([v,t])=>`<option value="${escHtml(v)}" ${v===cur?"selected":""}>${escHtml(t)}</option>`).join("")}</select><div class="bk-hint">${i18n("Через этот интерфейс сервер связывается с доменом.")}</div></div>`);
+}
+function srvRangeFld(n){
+  if(!("portRangeSize" in kindProps(nodeKind(n))))return"";
+  const l=SRV_FLD.portRangeSize,{min,max,def}=srvRangeLim(n),o=cardFldOrig(l,def??"")??"",cur=cardFldVal(l,o)??"",err=srvRangeErr(n);
+  return pfw(n,"portRangeSize",`<div><label>${i18n(l)}</label><input type="number" min="${min}" ${max!==undefined?`max="${max}"`:""} step="1" value="${escHtml(cur)}" data-df="${escHtml(l)}" data-orig="${escHtml(o)}" aria-invalid="${!!err}" ${onEv("input",["srvNetInput",`${n.id}`,onEv.el])}><div class="bk-hint" data-net-range>${escHtml(err||srvRangeHint(n))}</div></div>`);
+}
+function srvPubIpFld(n){
+  if(!("publicIp" in kindProps(nodeKind(n))))return"";
+  const l=SRV_FLD.publicIp;
+  return pfw(n,"publicIp",`${fld(l,"").replace(/<\/div>$/,`<div class="bk-hint">${i18n("Внешний адрес сервера за NAT. Пустое поле — у сервера нет внешнего адреса.")}</div></div>`)}`);
+}
+// Ввод в поле размера диапазона: черновик — как у обычного поля, подсказка и ошибка — на месте, без перерисовки
+function srvNetInput(id,el){
+  cardFld(el);
+  const n=find(id)?.n,h=document.querySelector("#main [data-net-range]");if(!n||!h)return;
+  const err=srvRangeErr(n);h.textContent=err||srvRangeHint(n);el.setAttribute("aria-invalid",String(!!err));
+}
+function srvNetHtml(n){
+  const net=card("Сеть",`<div class="g">${pfw(n,"ip",fld("IP",n.ip))}${pfw(n,"netmask",fld("Маска",""))}${pfw(n,"gateway",fld("Шлюз",""))}${pfw(n,"dns",fld("DNS",""))}</div>`);
+  if(!srvNetHas(n))return net;
+  return net+card("Подключение к домену",`<div class="g g-form">${srvIfaceFld(n)}${srvRangeFld(n)}${srvPubIpFld(n)}</div>
+    <div class="nt bk-warn" data-net-restart>${lu("triangle-alert")} ${i18n("Сервер перезапустится после «Применить», если изменить эти поля.")}</div>`);
+}
+// Заметка плана: поля, которые контракт называет перезапуском сервера
+function srvRestartNote(n,d){
+  const keys=srvRestartKeys(n);
+  if(!d.some(r=>r.fld&&keys.includes(SRV_FLD_API[r.fld])))return"";
+  return`<div class="nt bk-warn" data-plan-restart>${lu("triangle-alert")} ${bridgeT("Сервер «{имя}» перезапустится. На время перезапуска сервер потеряет связь с камерами и не будет записывать архив. Клиенты потеряют связь с сервером.",{имя:escHtml(locName(n))})}</div>`;
 }
 function srvLogGoKeep(id){
   const d=domainOf(id);
@@ -47687,6 +47789,9 @@ function srvRowToApi(n,r){
     if(!k||!SERVER_PATCH.has(k))return null;
     let v=String(r.to??"").trim();
     if(k==="role")v=ROLE_CODE[v]||v;
+    if(k==="portRangeSize")return{[k]:Number(v)};
+    // Пустой интерфейс и пустой публичный IP — null: «все интерфейсы», «внешнего адреса нет»
+    if(k==="networkInterface"||k==="publicIp")return{[k]:v===""?null:v};
     return{[k]:k==="port"?apiVal("port",v):v};
   }
   return r.key&&SERVER_PATCH.has(r.key)?{[r.key]:r.to??null}:null;
