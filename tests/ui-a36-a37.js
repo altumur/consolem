@@ -39,7 +39,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(!document.getElementById("devManIp") && !document.getElementById("devManPort"), "у Virtual в форме нет «IP-адрес» и «Порт»");
   ok(!document.querySelector(".dev-ipmode"), "у Virtual нет «Несколько устройств»");
   ok(![...document.querySelectorAll("#wbd button")].some((b) => /Определить/.test(b.textContent)), "у Virtual нет «Определить»");
-  ok(!!document.querySelector("#wbd .dev-slot.off"), "место адреса занято пустой ячейкой");
+  ok(!document.querySelector("#wbd .dev-addr3"), "место адреса не занято пустой ячейкой");
   ok(!document.getElementById("manualToPlan")?.disabled, "«В план» у Virtual активна");
   m.ipMode = "range";
   ok(!manualIsRange(m), "диапазон IP у Virtual не включается");
