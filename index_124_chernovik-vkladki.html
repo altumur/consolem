@@ -3092,6 +3092,9 @@ html[data-theme="light"] .draft-chip{background:var(--one-warning-bg);color:var(
 .card-foot .bk-foot-text b{color:var(--one-warning-text)}
 /* Прототип 124: в подвале две строки текста и до четырёх кнопок. Подпись кнопки не переносится, место уступает текст */
 .card-foot>.btn{flex:none;white-space:nowrap}
+.pend-del-note{display:flex;align-items:center;gap:8px;justify-content:space-between;margin:0 16px 8px}
+.pend-del-note>.btn{flex:none;white-space:nowrap}
+.sc.pend-ro>*{opacity:.45}
 .card-foot .bk-foot-text{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 /* Отметка в таблицах — общая с деревом */
 table.gtbl-cams th.ts-td,table.gtbl-cams td.ts-td{width:34px;padding:0 0 0 10px;text-overflow:clip}
@@ -10589,8 +10592,8 @@ function draftOthersHtml(){
 // Все объекты черновика вкладки: открытый (если есть правки) и отложенные — [{id, n, rows}]
 function draftAllRows(){
   const out=[];
-  if(cardDraft&&find(cardDraft.id)){const d=cardDiff();if(d.length)out.push({id:cardDraft.id,n:find(cardDraft.id).n,rows:d})}
-  TAB_DRAFT.forEach((rec,id)=>{const f=find(id);if(!f||id===cardDraft?.id)return;const d=withDraft(rec,()=>cardDiff());if(d.length)out.push({id,n:f.n,rows:d})});
+  if(cardDraft&&find(cardDraft.id)&&!pendingDelHas(cardDraft.id)){const d=cardDiff();if(d.length)out.push({id:cardDraft.id,n:find(cardDraft.id).n,rows:d})}
+  TAB_DRAFT.forEach((rec,id)=>{const f=find(id);if(!f||id===cardDraft?.id||pendingDelHas(id))return;const d=withDraft(rec,()=>cardDiff());if(d.length)out.push({id,n:f.n,rows:d})});
   return out;
 }
 // Общий план вкладки: правки по объектам. Строку с расхождением человек решает на карточке объекта (ссылка)
@@ -10683,7 +10686,7 @@ function cardFootHtml(){
   if(typeof dwFootHtml==="function"){const x=dwFootHtml();if(x)return x}
   const d=cardDraft&&cardDraft.id===sel?cardDiff():[],oth=app==="hw"?draftOthersHtml():"";
   if(!d.length&&oth)return`<div class="main-actions bk-foot card-foot" id="cardFoot">${oth}</div>`;
-  if(!d.length||(suiFrame?.readOnly&&suiFrame.uid===sel))return`<div id="cardFoot" hidden></div>`;
+  if(!d.length||(suiFrame?.readOnly&&suiFrame.uid===sel)||pendingDelHas(sel))return`<div id="cardFoot" hidden></div>`;
   const sb=suiFootBlock(),k=cardSteps(d,find(sel)?.n).length;
   return`<div class="main-actions bk-foot card-foot" id="cardFoot"><span class="sub bk-foot-text">${i18n("Не применено")}: <b>${k}</b> ${i18n(plural(k,"изменение|изменения|изменений"))} — ${escHtml(d.slice(0,2).map(r=>r.label).join(", "))}${d.length>2?"…":""}</span>${oth}<span class="tfoot-gap"></span>
     <button type="button" class="btn s" data-demo-other data-tip="${escHtml(i18n("Показ для прототипа: консоль переименует объект на сервере, как это сделал бы другой пользователь. Потом нажать «Показать план»."))}" ${onEv("click",["demoOtherRename"])}>${i18n("Показ: коллега переименует")}</button>
@@ -10695,6 +10698,7 @@ function cardFootRefresh(){
   decorateTreeSel();
 }
 function cardPlan(flushed){
+  if(cardDraft&&delRefuse(cardDraft.id))return;
   // Своя страница подсистемы: сначала страница отдаёт неотправленный ввод, ошибка ввода на странице закрывает план
   if(flushed!==true&&cardDraft&&suiFrame?.uid===cardDraft.id&&suiFrame.ready&&!suiFrame.readOnly){suiFlush().then(()=>cardPlan(true));return}
   {const sb=suiFootBlock();if(sb){toast(sb);return}}
@@ -12404,6 +12408,7 @@ function draftNameOf(n,field){
 }
 function commitTreeRename(id,val){
   if(treeRenameId!==id)return;
+  if(pendingDelHas(id)){treeRenameId=null;treeRenameField="name";treeRenameDraft=null;renderTree();delRefuse(id);return}
   const f=find(id);
   // Объект API: имя уходит в черновик вкладки (прототип 124), на сервер — по «Применить»
   const kind=isApiDevice(f?.n)?"device":typeIn(f?.n,RENAME_API)&&hwVer.has(id)?f.n.type:null;
@@ -14873,6 +14878,7 @@ function tctxItem(label,action,icon,disabled,cls){
 function tctxDanger(label,action,disabled){return tctxItem(label,action,null,disabled,"tctx-danger")}
 function ctxRename(id,field){
   closeTreeCtx();
+  if(delRefuse(id))return;
   resetTreeSel(id);
   treeRenameId=id;treeRenameField=field==="short"?"short":"name";treeRenameDraft=null;if(sel!==id)tab=tabOpen(find(id)?.n);sel=id;setD(false);expandTo(id);renderTree();gear();
 }
@@ -16136,7 +16142,7 @@ function gear(){
   xpropsEnsure(n);
   cardEnsureBase(n);
   const all=cardFormAll(n);
-  paintMain(mainHd(flUpBtn(n)+bulkPeekCrumbHtml()+crumbsHtml(sel),objectTitle(n),"",tabsH,addBtn,true)+`<div class="${scClass}">${hiddenByFilterNoteHtml()}${cardOpFailHtml(n)}${tab==="stor"?"":objectStatusNotesHtml(n)}${!all&&suiFailed(n)&&tab===tabs[0]?.[0]?suiFailHtml(n):""}${all?baseFormHtml(n,tab):form(n)}</div>`+cardFootHtml());
+  paintMain(mainHd(flUpBtn(n)+bulkPeekCrumbHtml()+crumbsHtml(sel),objectTitle(n),"",tabsH,addBtn,true)+pendDelNoteHtml(n)+`<div class="${scClass}${pendingDelHas(n.id)?" pend-ro":""}"${pendingDelHas(n.id)?" inert":""}>${hiddenByFilterNoteHtml()}${cardOpFailHtml(n)}${tab==="stor"?"":objectStatusNotesHtml(n)}${!all&&suiFailed(n)&&tab===tabs[0]?.[0]?suiFailHtml(n):""}${all?baseFormHtml(n,tab):form(n)}</div>`+cardFootHtml());
   if(n.type==="found")renderDeviceWizard();  // панель живёт в разметке, которую только что вставили
   if(!all&&tab==="topo"&&(handOf(n,"domain")||handOf(n,"server")))g7Start(n);else if(G7.raf)g7Stop();
 }
@@ -45849,7 +45855,8 @@ function decorateTreeSelRun(){
   if(cardDraft)cardDiff().forEach(r=>{const id=r.node?.id||cardDraft.id;if(id===cardDraft.id||id===cardDraft.ioCh?.id||cardDraft.cams?.has(id))draftIds.add(id)});
   // Прототип 124: объекты с правками в черновике вкладки — та же метка
   const parked=new Set(draftsParked().map(x=>x.id).filter(id=>!draftIds.has(id)));
-  [...draftIds,...parked].forEach(id=>treeEl.querySelectorAll(`.n[data-pick="${id}"]`).forEach(row=>{
+  // Во время отсчёта удаления метки «не применено» нет: о правках, которые пропадут, говорит полоса карточки
+  [...draftIds,...parked].filter(id=>!pendingDelHas(id)).forEach(id=>treeEl.querySelectorAll(`.n[data-pick="${id}"]`).forEach(row=>{
     const chip=document.createElement("span");chip.className="draft-chip";chip.textContent=i18n("не применено");
     chip.dataset.tip=i18n(parked.has(id)?"Изменения этого объекта в черновике вкладки. Чтобы применить их, открыть объект и нажать «Показать план»":"Изменения ещё не применены. Чтобы применить их, нажать «Показать план» внизу карточки");
     if(parked.has(id))chip.dataset.draftParked="";
@@ -48468,6 +48475,16 @@ const pendingDel=new Map();let pendingSeq=0,pendingTicker=null;
 function pendingOf(id){for(const[k,p]of pendingDel)if(p.ids.includes(id))return p;return null}
 function pendingDelHas(id){return!!pendingOf(id)}
 function pendingLeft(p){return Math.max(0,Math.ceil((p.paused?p.left:p.deadline-Date.now())/1000))}
+// Прототип 124: пока идёт отсчёт удаления, объект только для чтения — передумать можно только «Отменить»
+function delRefuse(id){
+  if(!pendingDelHas(id))return false;
+  toast("Консоль удалит объект после отсчёта. Чтобы отменить, нажать «Отменить» в уведомлении");return true;
+}
+function pendDelNoteHtml(n){
+  const p=pendingOf(n.id);if(!p)return"";
+  const k=typeof draftCount==="function"?draftCount(n.id):0;
+  return`<div class="nt bk-warn pend-del-note" role="status" data-pend-del><span>${i18n("Консоль удалит объект через")} <b class="pend-left" data-for="${escHtml(n.id)}">${pendingLeft(p)}${p.paused?" · "+i18n("пауза"):""}</b> ${i18n("с")}. ${i18n("Изменить объект нельзя")}.${k?` ${i18n("Неприменённые правки пропадут")}: ${k}.`:""}</span> <button type="button" class="btn s" ${onEv("click",["cancelDelete",p.key])}>${i18n("Отменить удаление")}</button></div>`;
+}
 function pendingLabel(id){const p=pendingOf(id);return p?`${i18n("удаляется")} · ${pendingLeft(p)}${p.paused?" · "+i18n("пауза"):""}`:""}
 // Удалить вместе можно устройства, папки, хранилища и тома. Сервер не
 // удаляют, а исключают из домена; домен удаляют по одному — с выбором, куда
@@ -48538,6 +48555,7 @@ function scheduleDelete(ids,opts={}){
   pendingDel.set(key,p);
   if(!pendingTicker)pendingTicker=setInterval(tickPending,1000);
   treeSel.clear();treeAnchor=null;bulkPeek=false;
+  if(ids.includes(treeRenameId)){treeRenameId=null;treeRenameField="name";treeRenameDraft=null}
   renderTree();gear();
   toastAction(key,`${opts.label||`${ids.length} ${plural(ids.length,"объект|объекта|объектов")}`} — ${i18n(opts.when||"удаление через")}`,i18n("Отменить"),()=>cancelDelete(key),null,{pause:()=>pausePending(key),resume:()=>resumePending(key),danger:true,ms:delay});
 }
@@ -48549,6 +48567,7 @@ function tickPending(){
     document.getElementById("ttu-"+p.key)?.classList.toggle("urgent",!p.paused&&pendingLeft(p)<=3);
   });
   document.querySelectorAll(".pending-chip").forEach(chip=>{chip.textContent=pendingLabel(chip.dataset.for)});
+  document.querySelectorAll(".pend-left").forEach(el=>{const p=pendingOf(el.dataset.for);if(p)el.textContent=pendingLeft(p)+(p.paused?" · "+i18n("пауза"):"")});
   if(!pendingDel.size&&pendingTicker){clearInterval(pendingTicker);pendingTicker=null}
 }
 function cancelDelete(key){
@@ -48558,6 +48577,7 @@ function cancelDelete(key){
   renderTree();
   if(p.cancel)p.cancel();   // например, снова сделать активной кнопку удаления потока или тура
   if(app==="exp")expRepaint();
+  else if(p.ids.includes(sel))gear();   // прототип 124: карточка снова доступна для правки
 }
 function commitDelete(key){
   const p=pendingDel.get(key);if(!p)return;

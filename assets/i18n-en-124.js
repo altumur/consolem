@@ -68,5 +68,10 @@ Object.assign(window.I18N_EN,{
 "Удалены на сервере, правки не вернулись":"Deleted on the server, edits not restored",
 "Маска приватности в плане":"Privacy mask is in the plan",
 "Снятие маски приватности в плане":"Privacy mask removal is in the plan",
-"Сервер не хранит маску приватности камеры. Добавить маску в план нельзя.":"The server does not keep the camera privacy mask. You cannot add the mask to the plan."
+"Сервер не хранит маску приватности камеры. Добавить маску в план нельзя.":"The server does not keep the camera privacy mask. You cannot add the mask to the plan.",
+"Консоль удалит объект через":"The console deletes the object in",
+"Изменить объект нельзя":"You cannot change the object",
+"Неприменённые правки пропадут":"Edits not applied will be lost",
+"Отменить удаление":"Cancel deletion",
+"Консоль удалит объект после отсчёта. Чтобы отменить, нажать «Отменить» в уведомлении":"The console deletes the object after the countdown. To cancel, click Cancel in the notification"
 });
