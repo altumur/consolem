@@ -1055,7 +1055,7 @@ table.lan-tbl.lan-tbl-user :is(th,td){overflow:hidden;text-overflow:ellipsis}
 table.lan-tbl.lan-tbl-user:not(.lan-tbl-cams) td{white-space:nowrap}
 .lan-wrap:has(.lan-tbl-user){overflow-x:auto}
 tr.lan-grp td{background:var(--one-surface);color:var(--tx);font:var(--one-type-label);border-bottom:1px solid var(--ln)}
-.lan-grp-l{display:inline-flex;align-items:center;gap:6px;margin:0;white-space:nowrap}.lan-grp-l span{color:var(--mu)}.lan-grp-l select{width:auto;field-sizing:content;min-width:100px;max-width:110px}
+.lan-grp-l{display:inline-flex;align-items:center;gap:6px;margin:0;white-space:nowrap}.lan-grp-l span{color:var(--mu)}.lan-grp-l select{width:auto;field-sizing:content;min-width:100px}
 .lan-bar:has(.lan-grp-l) .lan-sq{flex:1 1 130px;min-width:130px}
 .lan-bind{font-size:11px;color:var(--mu);border:1px solid var(--ln);border-radius:var(--one-radius-control);padding:1px 6px;white-space:nowrap}
 .lan-bind-here{color:var(--one-success-text);border-color:var(--one-success-icon)}
@@ -15718,7 +15718,7 @@ function tabsForHand(n){
   if(handOf(n,"domain"))return[["flds","Папки"],["gen","Общие"],["cams","Устройства"],["srvs","Серверы"],["lists","Списки"],["lic","Лицензии"],["topo","Топология"]].filter(([id])=>id==="lists"?lstOn():needsMet(DOMAIN_TAB_NEEDS[id]));
   if(n.type==="unalloc")return[];
   if(handOf(n,"server")&&isUnallocated(n.id))return[["gen","Общие"],["topo","Топология"]];
-  if(handOf(n,"server"))return[["gen","Общие"],["cams","Устройства"],["svc","Службы"],["disk","Хранилище"]].concat(can("feature:serverNetwork")||srvNetHas(n)?[["net","Сеть"]]:[],webHas(n)?[["web","Веб, RTSP, ONVIF"]]:[],[["topo","Топология"]]);
+  if(handOf(n,"server"))return[["gen","Общие"],["cams","Устройства"],["svc","Службы"],["disk","Хранилище и запись"]].concat(can("feature:serverNetwork")||srvNetHas(n)?[["net","Сеть"]]:[],webHas(n)?[["web","Веб, RTSP, ONVIF"]]:[],[["topo","Топология"]]);
   // Хранилище открывают ради камер, что в него пишут: «Устройства» — первая
   // вкладка и открывается по умолчанию, параметры и тома — во второй.
   // Вид, на который камеры не привязываются (карта сервера, инциденты), — только параметры и тома.
@@ -16283,14 +16283,14 @@ function devSortCmp(a,b,k,dir){
 }
 function devGroupVal(r,k){return DEV_COLS[k].v(r.node,r)||""}
 function lanCamsView(n){return!!n&&lanSrvTab(n)&&lan.view==="cams"}
-function lanView(v){lan.view=v==="cams"?"cams":"rec";lan.sort=lan.view==="cams"?"id":"name";lan.dir=1;lan.sel.clear();resetPage("lan:"+lan.owner);gear()}
+// Вид таблицы сервера задаёт вкладка: «Устройства» — камеры (подключение, место, потоки), «Хранилище и запись» — запись в хранилища
+function lanForTab(n,v){lanEnsure(n);if(lan.view!==v){lan.view=v;lan.sort=v==="cams"?"id":"name";lan.dir=1;lan.sel.clear();resetPage("lan:"+n.id)}return lanCardHtml(n)}
 function lanGroupSet(v){lan.grp=v;resetPage("lan:"+lan.owner);gear()}
-// Над таблицей: «Запись | Камеры · N» (.rl-seg), список «Группировать» — только в виде «Камеры»
+// Над таблицей: список «Группировать» — только в виде «Камеры» (вкладка «Устройства»)
 function lanViewHtml(n,all){
-  const k=all.filter(r=>r.kind==="sys"&&r.node&&handCam(r.node)).length,v=lan.view;
-  const seg=`<div class="rl-seg lan-seg" role="radiogroup" aria-label="${i18n("Вид таблицы")}" data-tip="${escHtml(i18n("Запись — как камеры пишут в хранилища сервера. Камеры — подключение, место и потоки камер."))}"><button type="button" role="radio" aria-checked="${v==="rec"}" class="${v==="rec"?"on":""}" ${onEv("click",["lanView","rec"])}>${i18n("Запись")}</button><button type="button" role="radio" aria-checked="${v==="cams"}" class="${v==="cams"?"on":""}" ${onEv("click",["lanView","cams"])}>${i18n("Камеры")} · ${k}</button></div>`;
+  const v=lan.view;
   const grp=v==="cams"?`<label class="lan-grp-l"><span>${i18n("Группировать")}</span><select data-lan-grp-sel ${onEv("change",["lanGroupSet",onEv.value])}>${DEV_GROUPS.map(([g,l])=>`<option value="${g}" ${lan.grp===g?"selected":""}>${i18n(l)}</option>`).join("")}</select></label>`:"";
-  return seg+grp;
+  return grp;
 }
 // Под таблицей: потоки ещё читаются или не прочитаны
 function lanStreamsNote(n){
@@ -17297,7 +17297,7 @@ function lanCardBuild(n){
   </div>`;
   // Заголовка у карточки нет: закладка уже названа, а «запись в этот архив»
   // написано на кнопках в строке под ней.
-  return`<div class="card" id="lanCard"><div class="cb">${lanNoCamHtml(n)}${head}${table}${lanDomNoteHtml(n)}</div></div>`;
+  return`<div class="card" id="lanCard">${srvTab&&!camsV?`<div class="ch">${i18n("Запись камер сервера")}</div>`:""}<div class="cb">${lanNoCamHtml(n)}${head}${table}${lanDomNoteHtml(n)}</div></div>`;
 }
 // ── Вкладка «Устройства» сервера и домена (F58, F61): все устройства одной таблицей, отбор — как в «Применить к…» ──
 // Блок отбора — scopeBlockHtml, общий с окном «Применить к…»: «Показать все N или уточните», строки типов, серверов, производителей, моделей
@@ -28468,7 +28468,7 @@ function lanTabOpen(n){
   if(handOf(n,"folder"))return tab==="lan";
   if(n.type==="archive")return tab==="cams"&&archSpec(n).recordModes.length>0;
   if(handOf(n,"domain"))return tab==="cams";
-  return handOf(n,"server")&&!isUnallocated(n.id)&&tab==="cams";
+  return handOf(n,"server")&&!isUnallocated(n.id)&&(tab==="cams"||tab==="disk");
 }
 // Карточки устройства плюс «Правила автоматизации»: где оно используется, видно, не заходя в раздел правил.
 function form(n){
@@ -28486,7 +28486,7 @@ function archEncToggle(el,id){archSet(id,"enc",!el.classList.contains("on"))}
 function archAdmitsToggle(el,id){const a=archById(id);if(!a)return;if(el.classList.contains("on"))a.admits=false;else delete a.admits;setD(true);gear()}
 function formBase(n){
   if(isSchemaNode(n))return schemaFormHtml(n,tab);
-  if(lanTabOpen(n)&&n.type!=="archive"&&!handOf(n,"domain"))return lanCardHtml(n);
+  if(lanTabOpen(n)&&n.type!=="archive"&&!handOf(n,"domain")&&!(lanSrvTab(n)&&tab==="disk"))return lanSrvTab(n)?lanForTab(n,"cams"):lanCardHtml(n);
   if(n.type==="found")return foundCardHtml(n.domainId);
   if(n.type==="founddev")return foundDeviceCardHtml(n);
   if(n.type==="archive"){
@@ -28659,7 +28659,7 @@ function formBase(n){
     if(tab==="stor")return archTableCard(n);
     if(tab==="edges")return eoHtml(n);
     if(tab==="disk"){
-      const on=serverArchives(n.id),recCams=serverCameras(n.id).filter(isRecording);
+      const on=serverArchives(n.id);
       return listCard({
         key:"sarc:"+n.id,
         title:"Хранилища сервера",
@@ -28672,16 +28672,8 @@ function formBase(n){
         head:archCreateBtn(n)
       })+
       `<p class="sub">${i18n("Хранилище — это объект сервера: срок хранения, шифрование и тома. Камеры привязывают к хранилищу. Исключения по сроку задают в карточке камеры на вкладке «Архив».")}</p>`+
-      listCard({
-        key:"srec:"+n.id,
-        title:"Камеры, которые записывают видео на этот сервер",
-        items:recCams,
-        text:c=>[locName(c),c.ip,deviceFolderNote(c.id)],
-        row:c=>`<div class="it" ${onEv("click",["goApp","hw"],["pick",`${c.id}`])}><span>${ic("camera")}</span><span>${escHtml(locName(c))}<small>${escHtml(deviceFolderNote(c.id))}</small></span></div>`,
-        empty:"Запись не настроена",
-        ph:"Имя, IP или папка…",
-        unit:"камера|камеры|камер"
-      });
+      // Вид «Запись» таблицы устройств: как камеры сервера пишут в хранилища (раньше — переключатель на вкладке «Устройства»)
+      lanForTab(n,"rec");
     }
     if(tab==="web"&&webHas(n))return webSrvHtml(n);
     if(tab==="net")return srvNetHtml(n);
@@ -39445,7 +39437,7 @@ function closeWizard(){
   if(wasDev){
     planHeadSync();
     const t=find(sel)?.n;
-    if(t&&!dirty&&(t.type==="found"||t.type==="founddev"||(lanHost(t)&&(tab==="cams"||tab==="lan"))))gear();
+    if(t&&!dirty&&(t.type==="found"||t.type==="founddev"||(lanHost(t)&&(tab==="cams"||tab==="lan"||tab==="disk"))))gear();
   }
 }
 function stopDeviceSearch(){

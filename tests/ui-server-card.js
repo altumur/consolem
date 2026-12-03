@@ -39,21 +39,23 @@ UiCheck(async ({ ok, until }) => {
   cardReset();
 
   goTab("cams");
-  ok(await until(() => main().querySelector(".lan-seg")), "вкладка «Устройства»: переключатель «Запись | Камеры»");
-  lanView("cams");
-  ok(await until(() => main().querySelector("[data-lan-grp-sel]")), "вид «Камеры»: список «Группировать»");
+  ok(await until(() => main().querySelector("[data-lan-grp-sel]")), "вкладка «Устройства»: вид «Камеры» со списком «Группировать»");
+  ok(!main().querySelector(".lan-seg"), "переключателя «Запись | Камеры» нет");
   const heads = [...main().querySelectorAll("table th")].map((t) => t.textContent.trim());
   ok(["ID", "Тип", "Азимут", "к/с"].every((h) => heads.some((x) => x.startsWith(h))), "колонки вида «Камеры»: " + heads.join(" | "));
   ok(!!main().querySelector("[data-lan-csv]"), "кнопка «Сохранить в CSV»");
-  lanView("rec");
-  ok(await until(() => !main().querySelector("[data-lan-grp-sel]")), "вид «Запись»: списка группировки нет");
+  ok(tabsFor(find(S).n).some(([k, l]) => k === "disk" && l === "Хранилище и запись"), "вкладка сервера «Хранилище и запись»");
+  goTab("disk");
+  ok(await until(() => main().querySelector("table.lan-tbl-rec")), "«Хранилище и запись»: таблица записи камер");
+  ok(!main().querySelector("[data-lan-grp-sel]") && /Хранилища сервера/.test(main().textContent), "там же список хранилищ, без группировки");
+  goTab("cams");
+  ok(await until(() => main().querySelector("table.lan-tbl-cams")), "назад на «Устройства»: снова вид «Камеры»");
 
   // Ширина столбцов: ручка на кромке заголовка, двойной щелчок, стрелки, сброс, подсказка у обрезанной ячейки
   const C = id(20000001);
   pick(C, { force: true });
   goTab("cams");
-  ok(await until(() => main().querySelector(".lan-seg")), "сервер с камерами: вкладка «Устройства»");
-  lanView("cams");
+  ok(await until(() => main().querySelector("table.lan-tbl-cams")), "сервер с камерами: вкладка «Устройства»");
   ok(await until(() => main().querySelector(".gtbl-col-resize")), "у заголовков есть ручки ширины");
   const tbl = () => main().querySelector("table.lan-tbl-cams");
   const hd = (k) => tbl().querySelector(`.gtbl-col-resize[data-col-k="${k}"]`);
@@ -91,5 +93,4 @@ UiCheck(async ({ ok, until }) => {
   const whole = [...tbl().querySelectorAll("tbody td")].find((c) => c.scrollWidth <= c.clientWidth && c.textContent.trim());
   whole.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
   ok(!whole.dataset.tip, "целая ячейка подсказки не имеет");
-  lanView("rec");
 });

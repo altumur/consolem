@@ -1,13 +1,13 @@
 // Английский прототипа 125 (docs/TEXTS.md, «Как менять текст безопасно»): подключён после assets/i18n-en.js
 Object.assign(window.I18N_EN,{
+"Хранилище и запись":"Storage and recording",
+"Запись камер сервера":"Server camera recording",
 "ONVIF-сервер выключен.":"The ONVIF server is off.",
 "ONVIF-сервер работает.":"The ONVIF server is on.",
 "Ввести число от {мин} до {макс}":"Enter a number from {мин} to {макс}",
-"Вид таблицы":"Table view",
 "Внешний адрес сервера за NAT. Пустое поле — у сервера нет внешнего адреса.":"The external address of the server behind NAT. An empty field means the server has no external address.",
 "Все интерфейсы":"All interfaces",
 "Группировать":"Group by",
-"Запись — как камеры пишут в хранилища сервера. Камеры — подключение, место и потоки камер.":"Recording shows how cameras write to the storages of the server. Cameras show the connection, the location and the streams of the cameras.",
 "Консоль не включает ONVIF-сервер. Чтобы включить, на компьютере сервера задать системную переменную NGP_ONVIFSERVER_ENDPOINT с IP-адресом сервера и перезапустить сервер.":"The console does not turn on the ONVIF server. To turn it on, set the system variable NGP_ONVIFSERVER_ENDPOINT with the IP address of the server on the server computer, then restart the server.",
 "Консоль не прочитала потоки камер.":"The console did not read the camera streams.",
 "Консоль очищает журналы сервера":"The console is clearing the server logs",
