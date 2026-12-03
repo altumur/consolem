@@ -59,7 +59,5 @@ Object.assign(window.I18N_EN,{
 "Подвал карточки называет все объекты с правками. Откроем все правки вкладки.":"The card footer shows all objects with edits. Open all edits of the tab.",
 "Все правки вкладки — в одном плане. «Применить всё» отправит их по очереди.":"All edits of the tab are in one plan. “Apply all” sends them one after the other.",
 "Консоль применяет правки по одной камере. Каждая строка плана проходит сверку с сервером.":"The console applies the edits one camera at a time. The console compares each plan row with the server.",
-"Готово: обе камеры на сервере. Итог: без «Применить» ничего не уходит на сервер, чужая правка видна в плане, а правки разных объектов ждут в одном черновике вкладки.":"Done: both cameras are on the server. Result: nothing goes to the server without “Apply”, a change by another user shows in the plan, and the edits of different objects wait in one draft of the tab.",
-"▶ Чем отличается":"▶ What is different",
-"Показ на учебных данных: чем прототип 124 отличается от index.html. Около двух минут":"Demo on training data: how prototype 124 differs from index.html. About two minutes"
+"Готово: обе камеры на сервере. Итог: без «Применить» ничего не уходит на сервер, чужая правка видна в плане, а правки разных объектов ждут в одном черновике вкладки.":"Done: both cameras are on the server. Result: nothing goes to the server without “Apply”, a change by another user shows in the plan, and the edits of different objects wait in one draft of the tab."
 });

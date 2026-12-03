@@ -1,13 +1,9 @@
 /* Прототип 124: показ «Чем прототип отличается от index.html» — одна модель правки (запрос ngp 134154Z).
    Тема для движка assets/tour.js. Файл подключён до assets/tour-demos.js: там в конце Tour.start().
-   Кнопка в шапке прототипа (#hdTour124) запускает тему: Tour.play("draft124") — учебные данные, страница перезагружается. */
+   Тему запускают из раздела «Обучение»: она там первая. */
 const t124q = (sel) => () => document.querySelector(sel);
 const t124text = (sel, re) => () => [...document.querySelectorAll(sel)].find((e) => re.test(e.textContent));
 const t124when = (cond, at) => () => (cond() ? at() : null);
-
-function tour124Play() {
-  Tour.play("draft124");
-}
 
 Tour.add({
   id: "draft124",
@@ -84,8 +80,3 @@ Tour.add({
   })(),
 });
 
-// Кнопка в шапке прототипа: в учебном режиме не нужна
-document.addEventListener("DOMContentLoaded", () => {
-  const b = document.getElementById("hdTour124");
-  if (b && Tour.demo) b.hidden = true;
-});
