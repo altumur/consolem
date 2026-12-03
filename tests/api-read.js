@@ -190,10 +190,10 @@
     assert.eq([put.kinds, put.maxItems], [doc.kinds, doc.maxItems], "PUT: то же в ответе");
   }, { needs: ["getScenarios", "putScenarios", "implements:vms.scenarios/1"], layer: "profile:vms.scenarios/1" });
 
-  test("Поиск в сети: ipScanMax у документа поиска — предел адресов одного поиска", async () => {
+  test("Поиск в сети: ipScanMax у документа поиска — предел адресов одного поиска; с 0.54.0 поле необязательно", async () => {
     const env = await makeEnv();
     const d = await env.ok("GET", `/units/${FX.domains[0].id}/discovery`);
-    assert.ok(Number.isInteger(d.ipScanMax) && d.ipScanMax > 0, "предел адресов одного поиска");
+    assert.ok(d.ipScanMax === undefined || (Number.isInteger(d.ipScanMax) && d.ipScanMax > 0), "предел адресов одного поиска — целое больше 0 или нет поля");
   }, { needs: ["getDiscovery", "implements:vms.discovery/1"], layer: "profile:vms.discovery/1" });
 
   test("Возможности системы: объявлены в справочниках, как в наборе; обязательный минимум есть", async () => {

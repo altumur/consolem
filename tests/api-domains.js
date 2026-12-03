@@ -254,10 +254,13 @@
     const fresh = items.slice(2);
     assert.ok(fresh.some((x) => x.status === "dead") && fresh.some((x) => x.status === "found" && !x.serverId), "новые: часть отвечает, часть нет");
     assert.eq((await probe(targets)).body.result.items, items, "ответ повторяется");
-    // Предел адресов — Discovery.ipScanMax области (с 0.30.0); система без поиска в сети — предел стенда
+    // Предел адресов — Discovery.ipScanMax области (с 0.30.0); система без поиска в сети — предел стенда.
+    // С 0.54.0 поле необязательно: нет поля — предела нет, проверять нечего
     const max = ApiTest.can("getDiscovery") ? (await env.ok("GET", `${U(inDomain.domainId)}/discovery`)).ipScanMax : FX.stand.ipScanMax;
-    const many = Array.from({ length: max + 1 }, (_, i) => ({ ip: `10.78.${i >> 8}.${i & 255}`, port: 20111 }));
-    assert.status(await probe(many), 422, "IP_RANGE_TOO_LARGE");
+    if (Number.isInteger(max)) {
+      const many = Array.from({ length: max + 1 }, (_, i) => ({ ip: `10.78.${i >> 8}.${i & 255}`, port: 20111 }));
+      assert.status(await probe(many), 422, "IP_RANGE_TOO_LARGE");
+    }
   }, { needs: ["runUnitAction", "implements:vms.server/1"] });
 
   test("Серверы: завести по адресу — нераспределённый в домене; тот же адрес — ADDRESS_TAKEN; неверный — INVALID_IP", async () => {
