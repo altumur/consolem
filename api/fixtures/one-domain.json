@@ -7018,6 +7018,12 @@
           true
          ],
          "x-ui-widget": "switch"
+        },
+        "ip": {
+         "x-hidden": true
+        },
+        "port": {
+         "x-hidden": true
         }
        }
       }
@@ -14888,6 +14894,23 @@
        "lang": "ru"
       },
       "type": "integer"
+     },
+     "serverId": {
+      "x-label": {
+       "key": "field.serverId",
+       "text": "Сервер",
+       "lang": "ru"
+      },
+      "type": "string",
+      "format": "uuid",
+      "description": "Сервер, на котором работает модуль СКУД. Выбирают при создании корневого объекта, потом не меняют. Дочерним объектам сервер не задают: они берут сервер корня",
+      "x-immutable": true,
+      "x-ref": {
+       "kinds": [
+        "server"
+       ]
+      },
+      "x-ui-widget": "ref"
      },
      "short": {
       "x-label": {

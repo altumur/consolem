@@ -7678,6 +7678,12 @@
           true
          ],
          "x-ui-widget": "switch"
+        },
+        "ip": {
+         "x-hidden": true
+        },
+        "port": {
+         "x-hidden": true
         }
        }
       }
@@ -22245,6 +22251,23 @@
       },
       "type": "integer"
      },
+     "serverId": {
+      "x-label": {
+       "key": "field.serverId",
+       "text": "Сервер",
+       "lang": "ru"
+      },
+      "type": "string",
+      "format": "uuid",
+      "description": "Сервер, на котором работает модуль СКУД. Выбирают при создании корневого объекта, потом не меняют. Дочерним объектам сервер не задают: они берут сервер корня",
+      "x-immutable": true,
+      "x-ref": {
+       "kinds": [
+        "server"
+       ]
+      },
+      "x-ui-widget": "ref"
+     },
      "short": {
       "x-label": {
        "key": "field.short",
@@ -34148,7 +34171,8 @@
     "model": "SIP Device",
     "port": 5060,
     "enabled": true,
-    "driver": "native"
+    "driver": "native",
+    "serverId": "20000001-0000-4000-8000-000000000000"
    },
    "status": {
     "link": "offline",
@@ -34390,7 +34414,8 @@
        "off"
       ]
      }
-    ]
+    ],
+    "serverId": "20000001-0000-4000-8000-000000000000"
    },
    "status": {
     "link": "online"

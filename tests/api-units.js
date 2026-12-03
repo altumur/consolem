@@ -283,8 +283,9 @@
     [dom].concat(kids).forEach((n) => check(n, "домен"));
     const servers = kids.filter((n) => n.kind === "server");
     assert.ok(servers.length && servers.every((n) => n.implements.includes("vms.server/1")), "серверы — вид server");
-    const devs = kids.filter((n) => n.kind === "camera" || n.kind === "ipsrv");
-    assert.ok(devs.length && devs.every((n) => !("row" in n) && n.unit.uid === n.id), "устройство под доменом — вид устройства, строки row нет");
+    // Устройство без сервера (камера, IP-сервер, объект СКУД) стоит под доменом; в наборе их может не быть: все устройства — под серверами
+    const devs = kids.filter((n) => n.kind === "camera" || n.kind === "ipsrv" || n.kind === "acfa");
+    assert.ok(devs.every((n) => !("row" in n) && n.unit.uid === n.id), "устройство под доменом — вид устройства, строки row нет");
     assert.ok(!kids.some((n) => n.kind === "domain.shared"), "общие настройки домена (shape: document) — не узел");
     let server = null, under = [];
     for (const n of servers) {
