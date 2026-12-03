@@ -4,7 +4,7 @@
 
 Кому: владелец контракта
 
-**Статус: новый**
+**Статус: отвечен · [ответ владельца от 2026-12-03](2026-11-29-135751Z-mockup-rule-check-params-response.md)**
 
 Основа — пункты `BX3` и `F289` отчёта о пробелах против Axxon One ([`docs/axxon-one-gaps.html`](../../docs/axxon-one-gaps.html)): в Axxon One проверка «Проверить запись в архиве» выбирает архив (lexiro: 292435). Сводный запрос [104207Z](2026-11-12-104207Z-mockup-axxon-one-gaps-contract-request.md), п. 19, уже просит `archiveId` в шаге `check`. В [ответе](2026-11-12-104207Z-mockup-axxon-one-gaps-contract-response.md) пункт BX3 стоит в разделе 1 «Данные видов». Но поле нужно в общей схеме `RuleCheck` (`additionalProperties: false`, без `x-layer`). Скилл `api-contract`, «Слои», п. 2 (2026-11-18): поле подсистемы в общей схеме делает только владелец. Поэтому mockup это поле не добавляет и просит решение.
 
