@@ -158,7 +158,7 @@
         }
         await readSse(res, onEvent);
       };
-      return wrap(raw, subscribe, stream);
+      return wrap(raw, subscribe, stream, opts);
     }
 
     const server = opts.server;
@@ -189,13 +189,15 @@
         onEvent(message);
       }
     };
-    return wrap(raw, subscribe, stream);
+    return wrap(raw, subscribe, stream, opts);
   }
 
   // raw — ответ как есть: { status, body, headers }. Остальные методы отдают тело, ошибку — исключением.
   // withEtag — тело и версия: { body, etag }
   // stream — поток ответа на POST; завершающее сообщение ends(m). Поток без него — обрыв
-  function wrap(rawSend, subscribe, streamRaw) {
+  // opts.onStarting — см. request
+  const STARTING_LIMIT_MS = 300000;
+  function wrap(rawSend, subscribe, streamRaw, opts) {
     // window.CONSOLEM_TRACE — журнал запросов для tools/check_scale.py: размер ответа и есть ли продолжение
     const raw = (method, path, body, headers) =>
       rawSend(method, path, body, headers).then((res) => {
@@ -213,11 +215,28 @@
       }, opts && opts.signal);
       if (opts && opts.ends && !ended) throw { status: 0, problem: { code: "UPSTREAM_UNAVAILABLE" } };
     };
-    const request = (method, path, body, headers) =>
-      raw(method, path, body, headers).then((res) => {
-        if (res.status >= 400) throw { status: res.status, problem: res.body };
-        return res;
-      });
+    // Бэкенд запускается (запрос ngp 174500Z): GET с ответом 503 и Retry-After клиент повторяет сам через указанное время,
+    // пока общее ожидание не больше STARTING_LIMIT_MS; дальше — ошибка, как раньше. Секунды — из заголовка, а если его
+    // не видно (CORS), — из дублёра params.retryAfter. 503 без них — ошибка сразу. Запись не повторяется никогда
+    // (BACKEND.md, правило о 5xx). onStarting(sec, problem) — страница показывает, что ждёт и сколько
+    const request = (method, path, body, headers) => {
+      let waited = 0;
+      const send = () =>
+        raw(method, path, body, headers).then((res) => {
+          if (method === "GET" && res.status === 503) {
+            const p = (res.body && res.body.params) || {};
+            const sec = Number((res.headers || {})["retry-after"]) || Number(p.retryAfter) || 0;
+            if (sec > 0 && waited + sec * 1000 <= STARTING_LIMIT_MS) {
+              waited += sec * 1000;
+              if (opts.onStarting) opts.onStarting(sec, res.body);
+              return new Promise((resolve) => setTimeout(resolve, sec * 1000)).then(send);
+            }
+          }
+          if (res.status >= 400) throw { status: res.status, problem: res.body };
+          return res;
+        });
+      return send();
+    };
     const qs = (params) => {
       const pairs = Object.entries(params || {}).filter(([, v]) => v !== undefined && v !== null && v !== "");
       return pairs.length ? `?${pairs.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&")}` : "";

@@ -4873,13 +4873,20 @@ function apiUnauthorized(){
   if(login)location.assign(new URL(login,location.href).href);
   else setTimeout(()=>toast(i18n("Сессия истекла — войдите снова")),0);
 }
+// Бэкенд запускается (запрос ngp 174500Z): клиент сам повторяет чтение после 503 с Retry-After, страница пишет, сколько ждать.
+// Уведомление одно: новое число заменяет прежнее
+function apiStarting(sec){
+  const head=i18n("Бэкенд запускается, повторяем через");
+  toastList.filter(t=>t.text.startsWith(head)).forEach(toastDrop);
+  toast(`${head} ${sec} ${i18n("с")}`);
+}
 const API=(()=>{
   const q=new URLSearchParams(location.search),latency=+q.get("latency")||0;
   // Учебный режим (раздел «Обучение») — всегда на встроенном сервере: настоящая система в нём не участвует.
   // Без сервера показа страница сюда не доходит (отказ показа в начале кода); проверка здесь — вторая, на случай правки выше
   const base=window.Tour?.demo?null:q.get("api")||pageMeta("consolem-api");
   if(window.Tour?.demo&&typeof ConsolemServer==="undefined")throw new Error("Учебный режим: нет сервера показа");
-  if(base)return ConsolemApi.create({baseUrl:base,latency,onUnauthorized:apiUnauthorized});
+  if(base)return ConsolemApi.create({baseUrl:base,latency,onUnauthorized:apiUnauthorized,onStarting:apiStarting});
   const all=window.CONSOLEM_FIXTURES||{demo:window.CONSOLEM_FIXTURE};
   // ?drop=op1,op2 — система, которая не объявила эти операции: так проверяется запуск без необязательного
   const drop=new Set((q.get("drop")||"").split(",").filter(Boolean));
@@ -4887,7 +4894,7 @@ const API=(()=>{
   const fixture=drop.size?JSON.parse(JSON.stringify(fx)):fx;
   if(drop.size){const c=fixture.reference.capabilities;c.operations=c.operations.filter(o=>!drop.has(o))}
   // learn — каталог обучения этой страницы: по нему заглушка ассистента отвечает учебными ссылками (answer.learn)
-  return ConsolemApi.create({server:ConsolemServer.create({fixture,fixtures:all,openapi:window.CONSOLEM_OPENAPI,learn:()=>window.Tour?.catalog?.()||null}),latency});
+  return ConsolemApi.create({server:ConsolemServer.create({fixture,fixtures:all,openapi:window.CONSOLEM_OPENAPI,learn:()=>window.Tour?.catalog?.()||null}),latency,onStarting:apiStarting});
 })();
 // Что умеет система — GET /reference → capabilities. Неподдержанное интерфейс
 // не показывает: пункты меню и кнопки — по can(), разметка с data-needs —
@@ -7339,8 +7346,8 @@ function problemText(e,n){
     IP_RANGE_TOO_LARGE:i18n("Слишком много адресов в одном запросе"),
     DEVICE_REFUSED:`${i18n("устройство отказало")}${(e?.problem?.params?.reason)==="noOperation"?`: ${i18n("такой команды нет")}`:""}`,
     NOT_FOUND:i18n("объект не найден"),
-    UPSTREAM_UNAVAILABLE:i18n("сервер недоступен, повторите"),
-    NOT_REVERTIBLE:e?.problem?.params?.reason==="notLast"?i18n("можно откатить только последнюю операцию"):i18n("откатить нельзя. Срок истёк, или операция уже откачена"),
+    UPSTREAM_UNAVAILABLE:e?.problem?.params?.reason==="starting"?i18n("бэкенд ещё запускается, повторите позже"):i18n("сервер недоступен, повторите"),
+    NOT_REVERTIBLE:e?.problem?.params?.reason==="notOwn"?i18n("это операция другого пользователя: отменить и повторить можно только свои"):e?.problem?.params?.reason==="notLast"?i18n("можно откатить только последнюю операцию"):i18n("откатить нельзя. Срок истёк, или операция уже откачена"),
     NOT_SUPPORTED:e?.problem?.params?.reason==="folders"||e?.params?.reason==="folders"?i18n("откат не действует на папки. Консоль не вернёт состав папки"):e?.problem?.params?.issue?i18n("Система этого не исполняет"):i18n("этого не вернуть"),
   }[code]||(e?.status===0||!code?i18n("сервер не ответил"):`${i18n("ошибка")}: ${code}`);
 }
