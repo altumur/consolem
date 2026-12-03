@@ -286,6 +286,162 @@
   // Свой файл нейросети — только у сервера Linux: на сервере Windows списка и проверки нет. Нет поля os — Linux
   const isWindows = (s) => !!s && s.os === "windows";
   const modelsRefusal = (u, ctx) => (isWindows(props(u)) ? ctx.problem(422, "NOT_SUPPORTED", "Свои файлы нейросетей есть только на сервере Linux", { field: "/action", params: { reason: "os" } }) : null);
+
+  // Папки и файлы сервера (команда files.list, профиль 1.7, пробел F81). Стенд дисков не читает: дерево строится из набора и
+  // одно и то же при каждом вызове. Корни — диски сервера (у сервера Linux — и «/»); папки и файлы .afs томов — те же, что у
+  // findVolumes, и тома хранилищ сервера; папки агентов экспорта сервера; файлы нейросетей (neural.listModels); файлы
+  // stand.serverFiles. Диск под разделом хранилища (mode part) — без файловой системы: в нём пусто. Сетевые папки — дерево
+  // listFolders; пароль сервер сети судит только один: stand.serverFiles.wrongPassword
+  const FILES_AT = "2026-11-20T09:30:00Z";
+  const NET_SPACE = { freeBytes: 9 * TB, capacityBytes: 16 * TB }, UNIX_SPACE = { freeBytes: 180 * GB, capacityBytes: 480 * GB };
+  const filesStand = (ctx) => (ctx.db.stand && ctx.db.stand.serverFiles) || {};
+  const BAD_NAME = /[<>:"|?*\u0000-\u001f]/;
+  // Запись пути: {kind: win, drive, segs} | {kind: unix, segs} | {kind: net, sep, host, segs}; пустая — корни; null — не путь
+  function filePath(raw) {
+    const s = String(raw == null ? "" : raw);
+    if (!s) return { kind: "roots", segs: [] };
+    const okSegs = (segs) => !segs.some((x) => x === "." || x === ".." || BAD_NAME.test(x));
+    if (/^(\\\\|\/\/)/.test(s)) {
+      const m = /^(\\\\|\/\/)([^\\/]+)((?:[\\/]+[^\\/]+)*)[\\/]*$/.exec(s);
+      const segs = m ? m[3].split(/[\\/]+/).filter(Boolean) : [];
+      return m && okSegs([m[2]].concat(segs)) ? { kind: "net", sep: m[1] === "//" ? "/" : "\\", host: m[2], segs } : null;
+    }
+    const w = /^([A-Za-z]:)([\\/].*)?$/.exec(s);
+    if (w) {
+      const segs = (w[2] || "").split(/[\\/]+/).filter(Boolean);
+      return okSegs(segs) ? { kind: "win", drive: w[1].toUpperCase(), segs } : null;
+    }
+    if (s.startsWith("/")) {
+      const segs = s.split("/").filter(Boolean);
+      return okSegs(segs) ? { kind: "unix", segs } : null;
+    }
+    return null;
+  }
+  // Дерево сервера: корни {drive: узел}; узел — {name, path, type, children?, sizeBytes?, modifiedAt?, access, content?, space}
+  function filesTree(u, ctx) {
+    const sid = u.uid, s = ctx.byId("servers", sid) || {}, F = filesStand(ctx), at = F.modifiedAt || FILES_AT;
+    const vols = volumesAt("disk", sid, ctx), found = foundOnServer(sid, ctx) || [];
+    const part = new Set(vols.concat(found).filter((v) => v.mode === "part").map((v) => String(v.disk).toUpperCase()));
+    const node = (name, path, type, extra) => Object.assign({ name, path, type, access: "readWrite" }, type === "file" ? {} : { children: new Map() }, extra || {});
+    const roots = new Map();
+    (s.disks || []).forEach((d) => {
+      const name = String(d.disk).toUpperCase();
+      roots.set(name, node(name, `${name}\\`, "drive", { freeBytes: diskFree(sid, d, ctx), part: part.has(name), space: { freeBytes: diskFree(sid, d, ctx), capacityBytes: d.sizeBytes } }));
+    });
+    if (!isWindows(props(u))) roots.set("/", node("/", "/", "drive", { space: UNIX_SPACE }));
+    // Папка по пути: create — создать недостающие; диска нет или он под разделом — null
+    const folderAt = (raw, create) => {
+      const x = filePath(raw);
+      if (!x || (x.kind !== "win" && x.kind !== "unix")) return null;
+      let cur = roots.get(x.kind === "win" ? x.drive : "/");
+      if (!cur || cur.part) return null;
+      for (const seg of x.segs) {
+        if (cur.type === "file") return null;
+        const k = x.kind === "win" ? seg.toLowerCase() : seg;
+        if (!cur.children.has(k)) {
+          if (!create) return null;
+          cur.children.set(k, node(seg, x.kind === "win" ? `${cur.path.replace(/\\$/, "")}\\${seg}` : `${cur.path.replace(/\/$/, "")}/${seg}`, "folder", { modifiedAt: at, space: cur.space }));
+        }
+        cur = cur.children.get(k);
+      }
+      return cur;
+    };
+    const addFile = (dir, f) => {
+      const p = folderAt(dir, true), name = String(f.name || "");
+      if (!p || p.type === "file" || !name) return;
+      const size = f.sizeBytes != null ? f.sizeBytes : f.content != null ? String(f.content).length : 0;
+      const sep = p.path.startsWith("/") ? "/" : "\\";
+      p.children.set(sep === "\\" ? name.toLowerCase() : name, node(name, `${p.path.replace(/[\\/]$/, "")}${sep}${name}`, "file", Object.assign({ sizeBytes: size, modifiedAt: f.modifiedAt || at }, f.content != null ? { content: String(f.content) } : {})));
+    };
+    vols.concat(found).forEach((v) => {
+      if (v.mode === "dir" && v.dir) folderAt(v.dir, true);
+      if ((v.mode || "file") === "file" && v.dir && v.file) addFile(v.dir, { name: v.file, sizeBytes: v.sizeBytes });
+    });
+    ctx.units.byKind("export").forEach((x) => { const p = props(x); if (p.serverId === sid && p.path) folderAt(p.path, true); });
+    if (roots.has("/")) modelsOf(ctx).forEach((m) => addFile(m.path.replace(/\/[^/]*$/, ""), { name: m.name, sizeBytes: m.size, modifiedAt: m.modifiedAt }));
+    Object.entries(F.files || {}).forEach(([dir, list]) => (folderAt(dir, true) ? list.forEach((f) => addFile(dir, f)) : null));
+    (F.series || []).forEach((x) => {
+      const n = Math.max(0, Math.floor(x.count || 0)), width = String(n).length, t0 = Date.parse(at);
+      for (let i = 1; i <= n; i++) addFile(x.folder, { name: String(x.name || "file_{n}").replace("{n}", String(i).padStart(width, "0")), sizeBytes: (x.sizeBytes || 0) + i * 4096, modifiedAt: new Date(t0 - (n - i) * 600000).toISOString() });
+    });
+    (F.denied || []).forEach((p) => { const d = folderAt(p, true); if (d) d.access = "none"; });
+    return roots;
+  }
+  const fileItem = (n) => Object.assign({ name: n.name, path: n.path, type: n.type }, n.sizeBytes != null ? { sizeBytes: n.sizeBytes } : {}, n.modifiedAt ? { modifiedAt: n.modifiedAt } : {}, { access: n.access }, n.type === "drive" && n.freeBytes != null ? { freeBytes: n.freeBytes } : {});
+  // Узел дерева по пути (местному): {node} | {reason}; denied — у пути есть папка, которую служба сервера не читает
+  function fileAt(u, raw, ctx) {
+    const x = filePath(raw), roots = filesTree(u, ctx);
+    if (!x || x.kind === "net" || x.kind === "roots") return { reason: "format" };
+    let cur = roots.get(x.kind === "win" ? x.drive : "/");
+    if (!cur) return { reason: "notFound" };
+    for (const seg of x.segs) {
+      if (cur.access === "none") return { reason: "denied" };
+      if (cur.type === "file" || cur.part) return { reason: "notFound" };
+      cur = cur.children.get(x.kind === "win" ? seg.toLowerCase() : seg);
+      if (!cur) return { reason: "notFound" };
+    }
+    return { node: cur };
+  }
+  // Курсор files.list: сервер, папка, отбор и сдвиг. Другой сервер, другая папка или другой отбор — INVALID_CURSOR.
+  // Регистр пути не важен у Windows и сетевой папки, у пути Linux — важен
+  const filesScope = (uid, path, params) => JSON.stringify([uid, path.startsWith("/") && !path.startsWith("//") ? path : path.toLowerCase(), params.type || "", (params.extensions || []).map((e) => e.toLowerCase()).sort(), String(params.q || "").toLowerCase()]);
+  function filesList(u, params, ctx) {
+    const no = (reason, msg, field) => ctx.problem(422, "VALIDATION_FAILED", msg, { field: field || "path", params: { reason } });
+    const x = filePath(params.path);
+    if (!x) return no("format", "Путь не в записи сервера: D:\\папка, /папка или \\\\сервер\\папка");
+    if ((params.extensions || []).some((e) => !/^\.[^\\/.]+$/.test(e))) return no("format", "Окончание файла — точка и слово, например .ann", "extensions");
+    let path, parentPath, rows, space;
+    if (x.kind === "net") {
+      const F = filesStand(ctx);
+      if ((F.unreachable || []).some((h) => String(h).toLowerCase() === x.host.toLowerCase())) return ctx.problem(422, "CONNECTION_FAILED", "Сервер не подключился к сетевой папке: нет связи", { field: "path", params: { reason: "unreachable" } });
+      if (F.wrongPassword != null && params.password === F.wrongPassword) return ctx.problem(422, "CONNECTION_FAILED", "Сервер сетевой папки не принял пользователя и пароль", { field: "password", params: { reason: "auth" } });
+      // Правило записи — как у listFolders: путь папки — как в запросе, без косой черты в конце; имена ниже — как у сервера
+      // сети. Есть ли папка, сервер сети судит без учёта регистра
+      let at = x.sep + x.sep + x.host;
+      for (let i = 0; i < x.segs.length; i++) {
+        const hit = nasSub(at, x.sep, i, ctx).find((f) => f.name.toLowerCase() === x.segs[i].toLowerCase());
+        if (!hit) return no("notFound", "Такой папки нет");
+        at = hit.path;
+      }
+      path = String(params.path).trim().replace(/[\\/]+$/, "");
+      parentPath = x.segs.length ? path.slice(0, Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/"))) : "";
+      rows = nasSub(path, x.sep, x.segs.length, ctx).map((f) => ({ name: f.name, path: f.path, type: "folder", access: "readWrite" }));
+      // Место — у общей папки и ниже; у одного имени сервера сети места нет
+      space = x.segs.length ? NET_SPACE : null;
+    } else if (x.kind === "roots") {
+      path = "";
+      parentPath = null;
+      rows = [...filesTree(u, ctx).values()].map(fileItem);
+    } else {
+      const at = fileAt(u, params.path, ctx);
+      if (at.reason) return no(at.reason, at.reason === "denied" ? "У службы сервера нет права читать папку" : "Такой папки нет");
+      const n = at.node;
+      if (n.type === "file") return no("notFolder", "Это файл, а не папка");
+      if (n.access === "none") return no("denied", "У службы сервера нет права читать папку");
+      path = n.path;
+      parentPath = n.type === "drive" ? "" : n.path.startsWith("/") ? n.path.slice(0, n.path.lastIndexOf("/")) || "/" : n.path.slice(0, n.path.lastIndexOf("\\")) + (/^[A-Z]:\\[^\\]+$/.test(n.path) ? "\\" : "");
+      rows = n.part ? [] : [...n.children.values()].map(fileItem);
+      space = n.space;
+    }
+    const exts = (params.extensions || []).map((e) => e.toLowerCase()), q = String(params.q || "").toLowerCase();
+    const RANK = { drive: 0, folder: 1, file: 2 };
+    rows = rows.filter((r) => (params.type === "folder" ? r.type !== "file" : params.type === "file" ? r.type === "file" : true))
+      .filter((r) => r.type !== "file" || !exts.length || exts.some((e) => r.name.toLowerCase().endsWith(e)))
+      .filter((r) => !q || r.name.toLowerCase().includes(q))
+      .sort((a, b) => RANK[a.type] - RANK[b.type] || a.name.toLowerCase().localeCompare(b.name.toLowerCase(), "ru") || a.name.localeCompare(b.name));
+    // Курсор — сдвиг в том же порядке: папка и отбор те же, иначе чужой
+    const scope = filesScope(u.uid, path, params);
+    let from = 0;
+    if (params.cursor !== undefined) {
+      let c = null;
+      try { c = JSON.parse(decodeURIComponent(atob(params.cursor))); } catch (e) { c = null; }
+      if (!c || c.s !== scope || !Number.isInteger(c.o) || c.o < 0 || c.o > rows.length) return ctx.problem(422, "INVALID_CURSOR", "Курсор не от этой папки или устарел: читайте папку с начала", { field: "cursor" });
+      from = c.o;
+    }
+    const limit = params.limit || 200, to = from + limit;
+    const nextCursor = to < rows.length ? btoa(encodeURIComponent(JSON.stringify({ s: scope, o: to }))) : null;
+    return { result: Object.assign({ path, parentPath, items: rows.slice(from, to), nextCursor, total: rows.length }, space ? { space: clone(space) } : {}) };
+  }
   const LOG_LEVELS = ["TRACE", "DEBUG", "INFO", "WARN", "ERROR"];
   const server = {
     view(out, ctx) {
@@ -331,6 +487,7 @@
         const reason = /\.ann$/i.test(params.path) ? "notFound" : "badFormat";
         return ctx.problem(422, "VALIDATION_FAILED", reason === "notFound" ? "Файла нет" : "Файл не формата *.ann", { field: "path", params: { reason } });
       },
+      "files.list": filesList,
     },
     beforeMove(u, parentId, params, ctx) {
       // Приём меняет состав домена: судит администратор домена, а не право на кластер
@@ -618,16 +775,20 @@
     if (!trimmed(params.login)) return ctx.problem(422, "VALIDATION_FAILED", "Укажите учётную запись NAS", { field: "login" });
     if (params.serverId && !ctx.byId("servers", params.serverId)) return ctx.problem(422, "VALIDATION_FAILED", "Такого сервера нет", { field: "serverId" });
     const sep = m[1] === "//" ? "/" : "\\", base = raw.replace(/[\\/]+$/, ""), segs = m[3].split(/[\\/]/).filter(Boolean).length;
+    return { result: { items: nasSub(base, sep, segs, ctx) } };
+  }
+  // Подпапки папки NAS base (segs — ступеней после имени сервера NAS): {name, path, archiveId?} по алфавиту. Общее у listFolders
+  // и files.list (профиль vms.server/1 1.7)
+  function nasSub(base, sep, segs, ctx) {
     // Имена без учёта регистра: SMB не различает Vms и vms
     const names = new Map((segs ? NAS_TREE[segs - 1] || [] : NAS_SHARES).map((x) => [x.toLowerCase(), x]));
     // Папки томов NAS ниже этой: первая ступень пути после base
     const vols = volumesAt("nas", null, ctx), key = nasKey(base) + "\\";
     vols.forEach((v) => { const k = nasKey(v.disk); if (!k.startsWith(key)) return; const nm = String(v.disk).trim().replace(/\//g, "\\").replace(/\\+$/, "").slice(key.length).split("\\")[0]; if (nm && !names.has(nm.toLowerCase())) names.set(nm.toLowerCase(), nm); });
-    const items = [...names.values()].filter(Boolean).sort((a, b) => a.localeCompare(b, "ru")).map((name) => {
+    return [...names.values()].filter(Boolean).sort((a, b) => a.localeCompare(b, "ru")).map((name) => {
       const path = base + sep + name, v = vols.find((x) => nasKey(x.disk) === nasKey(path));
       return Object.assign({ name, path }, v ? { archiveId: v.archiveId } : {});
     });
-    return { result: { items } };
   }
   // Том с записями (attachExisting): адрес — из списка findVolumes этого хранилища, тип хранения — как у хранилища
   function volumeAttachProblem(a, v, storage, ctx) {
@@ -3098,8 +3259,20 @@
     actions: {
       // Сертификат и ключ HTTPS: check — только проверка и сведения. Ключ — в секреты сервера; в журнал и ответы он не идёт
       "webcert.set"(u, params, ctx) {
+        // С профиля 1.2: файлы PEM на этом сервере (certificatePath, privateKeyPath) вместо текста. Сервер читает их сейчас;
+        // отказ по содержимому — у поля пути
+        const viaPath = {};
+        for (const [text, at] of [["certificate", "certificatePath"], ["privateKey", "privateKeyPath"]]) {
+          if (params[at] === undefined) continue;
+          if (params[text] !== undefined) return ctx.problem(422, "VALIDATION_FAILED", "Нужен текст PEM или путь к файлу, не оба", { field: at, params: { reason: "both" } });
+          const f = fileAt(u, params[at], ctx);
+          if (!f.node || f.node.type !== "file") return ctx.problem(422, "VALIDATION_FAILED", "На сервере нет такого файла", { field: at, params: { reason: "notFound" } });
+          params = Object.assign({}, params, { [text]: f.node.content || "" });
+          viaPath[text] = at;
+        }
+        if (viaPath.certificate && !params.certificateName) params = Object.assign({}, params, { certificateName: params.certificatePath.split(/[\\/]/).pop() });
         const bad = webCertProblem(params, ctx);
-        if (bad) return bad;
+        if (bad) return viaPath[bad.body.field] ? ctx.problem(bad.status, bad.body.code, bad.body.message, { field: viaPath[bad.body.field] }) : bad;
         const info = Object.assign(webCertInfo(params.certificate, ctx.now()), params.certificateName ? { fileName: params.certificateName } : {});
         if (params.check) return { result: info };
         info.uploadedAt = ctx.iso(ctx.now());

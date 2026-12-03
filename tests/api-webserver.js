@@ -228,5 +228,44 @@
     assert.status(await setWeb(env, res.body, { httpPort: 8081 }), 200, null, "HTTP на 8081, пока onvifPort не записан");
   }, { needs, layer: "profile:vms.webserver/1", since: "1.1" });
 
+  // С профиля 1.2 (пробел F81): файлы PEM на сервере — certificatePath и privateKeyPath вместо текста. Файлы стенда —
+  // stand.serverFiles набора: D:\Certs\fullchain.pem (цепочка), privkey.pem (ключ), old.crt (не PEM)
+  test("Сертификат (1.2): пути к файлам на сервере — проверка и загрузка, имя файла из пути; нет файла, не PEM, текст и путь вместе — 422 у поля пути; без путей — как раньше", async () => {
+    const env = await makeEnv();
+    const all = await env.list("/units?kind=server");
+    const linked = all.filter((u) => u.status && u.status.link === "online" && !(u.status.observed && u.status.observed.webCertificate));
+    let uid = null;
+    for (const u of linked) {
+      const r = await env.call("POST", `${U(u.uid)}/actions/files.list`, { params: { path: "D:\\Certs" } });
+      if (r.status === 200 && r.body.result.items.some((f) => f.name === "fullchain.pem")) { uid = u.uid; break; }
+    }
+    assert.ok(uid, "в наборе есть сервер на связи без сертификата с файлами D:\\Certs");
+    const paths = { certificatePath: "D:\\Certs\\fullchain.pem", privateKeyPath: "D:\\Certs\\privkey.pem" };
+    let res = await act(env, uid, "webcert.set", Object.assign({ check: true }, paths));
+    assert.status(res, 200, null, "check: true по путям");
+    assert.eq([res.body.result.chain, res.body.result.keyMatches, res.body.result.fileName], ["full", true, "fullchain.pem"], "сведения из файла, имя — из пути");
+    assert.eq(cert(await get(env, uid)), null, "проверка ничего не сохранила");
+    res = await act(env, uid, "webcert.set", paths);
+    assert.status(res, 200, null, "загрузить по путям");
+    assert.eq(cert(await get(env, uid)).fileName, "fullchain.pem", "сервер хранит сертификат");
+    const leak = (x, where) => assert.ok(!JSON.stringify(x).includes("demoSTANDkey"), `ключа из файла нет: ${where}`);
+    leak(res.body, "ответ команды");
+    leak(await get(env, uid), "GET /units/{uid}");
+    leak(await env.ok("GET", "/journal?limit=200"), "GET /journal");
+    const reason = (r, name, why, msg) => { field(r, "VALIDATION_FAILED", name, msg); assert.eq(r.body.params.reason, why, `${msg}: reason`); };
+    reason(await act(env, uid, "webcert.set", { certificatePath: "D:\\Certs\\nope.pem", privateKeyPath: paths.privateKeyPath }), "/params/certificatePath", "notFound", "нет файла сертификата");
+    reason(await act(env, uid, "webcert.set", { certificatePath: paths.certificatePath, privateKeyPath: "D:\\Certs\\nope.key" }), "/params/privateKeyPath", "notFound", "нет файла ключа");
+    reason(await act(env, uid, "webcert.set", { certificatePath: "D:\\Certs", privateKeyPath: paths.privateKeyPath }), "/params/certificatePath", "notFound", "папка вместо файла");
+    reason(await act(env, uid, "webcert.set", { certificate: certPem(env.now), certificatePath: paths.certificatePath, privateKey: keyPem() }), "/params/certificatePath", "both", "текст и путь вместе");
+    field(await act(env, uid, "webcert.set", { certificatePath: "D:\\Certs\\old.crt", privateKeyPath: paths.privateKeyPath }), "CERTIFICATE_INVALID", "/params/certificatePath", "файл не PEM — отказ у поля пути");
+    // Смешанно: сертификат текстом, ключ файлом
+    assert.status(await act(env, uid, "webcert.set", { certificate: certPem(env.now), privateKeyPath: paths.privateKeyPath, check: true }), 200, null, "текст сертификата и файл ключа");
+    // Прежний запрос без путей — тот же отказ, что раньше
+    field(await act(env, uid, "webcert.set", { certificate: certPem(env.now) }), "VALIDATION_FAILED", "/params/privateKey", "нет ни ключа, ни пути к нему");
+    field(await act(env, uid, "webcert.set", { privateKey: keyPem() }), "VALIDATION_FAILED", "/params/certificate", "нет ни сертификата, ни пути к нему");
+    const desc = (await env.ok("GET", "/kinds/server")).actions.find((a) => a.id === "webcert.set");
+    assert.eq([desc.params.properties.certificatePath.format, desc.params.properties.privateKeyPath.format], ["server-file", "server-file"], "метка format: server-file у путей");
+  }, { needs: [...needs, "action:server/files.list", "action:server/webcert.set/certificatePath"], layer: "profile:vms.webserver/1", since: "1.2" });
+
   ApiTest.loaded("api-webserver.js");
 })();

@@ -1,7 +1,7 @@
 <!-- Собрано tools/build_api.py из api/profiles/vms.server.json — руками не править -->
 # `vms.server/1` — Сервер
 
-Версия 1.6 · ведёт: mockup · смотрят правку: w2c, ngp
+Версия 1.7 · ведёт: mockup · смотрят правку: w2c, ngp
 
 Использует: `vms.archive/1` с 1.0, `vms.edge/1` с 1.0, `vms.webserver/1` с 1.0
 
@@ -54,6 +54,7 @@
 
 | Версия | Что |
 |---|---|
+| 1.7 | Пробел F81 отчёта против Axxon One: команда вида `files.list` (`POST /units/{uid}/actions/files.list`, право admin, `direct`: только прямым вызовом — не шаг операции и не шаг правила, потому что в параметрах пароль) — папки и файлы на сервере, как их видит служба сервера: корни (диски, у сервера Linux — и «/»), папка по `path`, сетевая папка `\\сервер\папка` с `login` и `password` (пароль сервер не хранит, не отдаёт и не пишет в журнал). Отбор `type`, `extensions`, `q`; страницы `limit` (1–1000, 200) и `cursor` → `nextCursor`, `total`; место `space`. Ошибки: 422 VALIDATION_FAILED, field /params/path, reason format, notFound, notFolder, denied; field /params/extensions, reason format; 422 CONNECTION_FAILED, reason auth (field /params/password) или unreachable; 422 INVALID_CURSOR, field /params/cursor; сервер без связи — 409 DEVICE_OFFLINE, как у любой команды объекта. Нет команды у вида — консоль не показывает выбор папки. Прежние поля и команды не менялись |
 | 1.6 | Пробел F54: `fonts` — шрифты, установленные на сервере, только чтение; из них выбирают шрифт надписей камер и титров кассы. Встроенный сервер отдаёт список, если в объекте его нет |
 | 1.5 | Пробел C9 отчёта против Axxon One: `computeDevices` — вычислительные устройства сервера (cpu, gpu0, intel, npu), только чтение; из них выбирают `processor` детектора (`vms.detector/1` 1.10). Прежние поля и типы не менялись |
 | 1.4 | Пробелы A22–A25 отчёта против Axxon One: версии и состояние сервера (`version`, `clientVersion`, `driversPackVersion`, `detectorPackVersion`, `hostname`, `state`, `stateText`, `os` — только чтение); уровень и размер журналов (`logLevel`, `logLevelBase`, `logFiles`, `logBytes`, `logOldestAt` — только чтение; команды вида `setLogLevel`, `clearLogs`); сеть (`networkInterfaces`, `networkInterface`, `portRangeSize`, `publicIp`); события `license.ok` и `sched.edge` с `scheduleId`; команды `neural.listModels`, `neural.checkModel` |

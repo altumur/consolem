@@ -1,7 +1,7 @@
 <!-- Собрано tools/build_api.py из api/profiles/vms.pos.json — руками не править -->
 # `vms.pos/1` — Источник событий (касса)
 
-Версия 1.5 · ведёт: mockup · смотрят правку: w2c, ngp
+Версия 1.6 · ведёт: mockup · смотрят правку: w2c, ngp
 
 Использует: `vms.camera/1` с 1.0, `vms.live/1` с 1.0
 
@@ -59,6 +59,7 @@
 
 | Версия | Что |
 |---|---|
+| 1.6 | Пробел F81 отчёта против Axxon One: метка `format: server-file` у `parserFile` — путь файла на сервере объекта; консоль ставит у поля «Обзор…» (команда `files.list` сервера, `vms.server/1` 1.7). Сервер по метке не проверяет, значение и тип поля не менялись |
 | 1.5 | Пробел F54: `overlayFontStyle` (начертание титров: bold, italic, underline, strikeout; пусто — обычное) и `overlayFontHeight` (высота текста долей высоты кадра, 0,02–0,5). Шрифт — из `fonts` сервера (`vms.server/1` 1.6) |
 | 1.4 | Пробел F22 отчёта против Axxon One: у вида `eventsrc` в схеме поля `vendor` список `examples` — драйверы кассы из документации Axxon One: Commax Complex Server, Live Eye, POSLegacy, PosXml. Значение вне списка сервер принимает, как раньше. Поля и типы не менялись |
 | 1.3 | Пробелы C33 и C34 отчёта против Axxon One: поля `breakUnusedConnections` и `streamsMode`; вид `eventsrc` со `schemaPerUnit`: схема объекта (`GET /units/{uid}/schema`) даёт у `terminalType` список типов терминала драйвера (`examples`, `allOf` по `vendor`: POSLegacy — 64 типа с «None», PosXml — XML PROTOCOL). Значение вне списка сервер принимает, как раньше. Прежние поля и типы не менялись |

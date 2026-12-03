@@ -1,7 +1,7 @@
 <!-- Собрано tools/build_api.py из api/profiles/vms.detector.json — руками не править -->
 # `vms.detector/1` — Детектор
 
-Версия 1.12 · ведёт: mockup · смотрят правку: w2c, ngp
+Версия 1.13 · ведёт: mockup · смотрят правку: w2c, ngp
 
 Использует: `vms.camera/1` с 1.0, `vms.live/1` с 1.0, `vms.subdetector/1` с 1.0
 
@@ -89,6 +89,7 @@
 
 | Версия | Что |
 |---|---|
+| 1.13 | Пробел F81 отчёта против Axxon One: метка `format: server-file` у `neuralNet.file` и `neuralFilter.file` — путь файла на сервере объекта; консоль ставит у поля «Обзор…» (команда `files.list` сервера, `vms.server/1` 1.7). Сервер по метке не проверяет, значение и тип поля не менялись |
 | 1.12 | Пробел F63: `externalRecognizer` — внешний сервер распознавания у детектора лиц (uid объекта вида `recognizer.ext`, новый вид под сервером). Прежние поля и типы не менялись |
 | 1.11 | Пробел D11 (контракт 0.45.0). Команды вида `det` (не поля профиля): `disable` — выключить детектор, `minutes` необязательно, нет поля или 0 — без срока; `enable` — включить. Только для шага правила. Прежние поля и типы не менялись |
 | 1.10 | Пробелы C7, C9, C18, C25, C15, C22, D3, F230, D4 отчёта против Axxon One: калибровка перспективы (`objectCalibration`, `levelingRods`); `decoder` и `processor` (устройства сервера — `computeDevices` у `vms.server/1` 1.5, enum у `processor` в схеме объекта); поля детекторов лиц и номеров по семейству (`liveness`, `faceAttributes`, `countries`, `vehicleAttributes`, `repeatFilter`); значение `detectorKind` `privacy` и `maskParts` (маскирование по людям; у камеры — `maskPeople`, `vms.camera/1` 1.8); команда `defaults` вида `det` (режимы all, visual, config); событие `det.triggered` вида `det` (история — `GET /journal` с `deviceId` детектора и `deviceMatch=exact`); `x-events` у neural, meta, faceTV, faceVA, faceVL, pose, ppe, audio. Отказы сервера: рейки (`fewRods`, `collinear`, `notCalibration`), декодер (`noDevice`), устройство (`unknownDevice`), чужое семейство (`notFace`, `notPlate`, `notRepeat`, `notPrivacy`). Нет поля — как раньше |

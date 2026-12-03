@@ -1,6 +1,6 @@
 {
  "id": "vms.detector/1",
- "version": "1.12",
+ "version": "1.13",
  "label": "Детектор",
  "owner": "mockup",
  "reviewers": [
@@ -815,6 +815,7 @@
        "string",
        "null"
       ],
+      "format": "server-file",
       "maxLength": 1000
      },
      "processor": {
@@ -844,6 +845,7 @@
        "string",
        "null"
       ],
+      "format": "server-file",
       "maxLength": 1000
      },
      "processor": {
@@ -1063,6 +1065,10 @@
   }
  },
  "changes": [
+  {
+   "version": "1.13",
+   "what": "Пробел F81 отчёта против Axxon One: метка `format: server-file` у `neuralNet.file` и `neuralFilter.file` — путь файла на сервере объекта; консоль ставит у поля «Обзор…» (команда `files.list` сервера, `vms.server/1` 1.7). Сервер по метке не проверяет, значение и тип поля не менялись"
+  },
   {
    "version": "1.12",
    "what": "Пробел F63: `externalRecognizer` — внешний сервер распознавания у детектора лиц (uid объекта вида `recognizer.ext`, новый вид под сервером). Прежние поля и типы не менялись"

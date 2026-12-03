@@ -829,5 +829,149 @@
     assert.status(await domPatch(env, { export: { fontStyle: "underline" } }), 422, "VALIDATION_FAILED", "начертание вне списка");
   }, { needs: ["getUnit", "patchUnit"], layer: "profile:vms.domain.export/1", since: "1.0" });
 
+  // С профиля vms.server/1 1.7 (пробел F81): команда files.list — папки и файлы сервера так, как их видит служба сервера.
+  // Дерево стенда — stand.serverFiles набора (D:\Video — 450 файлов, D:\Certs, D:\Secret без права читать, C:\AxxonSoft\POS),
+  // тома и файлы нейросетей сервера; сетевые папки — те же, что у listFolders (\\nas09 — нет связи, пароль wrong — не принят)
+  const filesNeeds = ["runUnitAction", "kind:server", "action:server/files.list"];
+  // Сервер на связи, у которого есть папка D:\Video стенда
+  async function filesServer(env) {
+    const all = await env.list("/units?kind=server");
+    for (const u of all.filter((x) => x.status && x.status.link === "online")) {
+      const r = await env.call("POST", `${U(u.uid)}/actions/files.list`, { params: { path: "D:\\Video", limit: 1 } });
+      if (r.status === 200) return u;
+    }
+    return null;
+  }
+  const filesCall = (env, uid, params) => env.call("POST", `${U(uid)}/actions/files.list`, { params });
+  const filesOk = async (env, uid, params) => { const r = await filesCall(env, uid, params); assert.status(r, 200, null, `files.list ${JSON.stringify(params)}`); return r.body.result; };
+  const filesBad = async (env, uid, params, status, code, field, reason, msg) => {
+    const r = await filesCall(env, uid, params);
+    assert.status(r, status, code, msg);
+    assert.eq([r.body.field, (r.body.params || {}).reason], [field, reason], `${msg}: поле и причина`);
+    return r;
+  };
+  const byName = (a, b) => a.toLowerCase().localeCompare(b.toLowerCase(), "ru") || a.localeCompare(b);
+  const ordered = (items) => { const rank = { drive: 0, folder: 1, file: 2 }; return items.every((x, i) => !i || rank[items[i - 1].type] < rank[x.type] || (rank[items[i - 1].type] === rank[x.type] && byName(items[i - 1].name, x.name) <= 0)); };
+
+  test("Сервер: files.list (1.7) — корни с местом дисков, папка, порядок, место, отбор type, extensions и q; отказы пути format, notFound, notFolder, denied", async () => {
+    const env = await makeEnv();
+    const s = await filesServer(env);
+    assert.ok(s, "в наборе есть сервер на связи с папкой D:\\Video стенда");
+    const roots = await filesOk(env, s.uid, {});
+    assert.eq([roots.path, roots.parentPath, roots.nextCursor], ["", null, null], "корни: путь пустой, выше ничего нет");
+    const disks = (s.status.observed || {}).disks || [];
+    for (const d of disks) {
+      const r = roots.items.find((x) => x.name === d.disk);
+      assert.ok(r && r.type === "drive" && r.path === `${d.disk}\\`, `диск ${d.disk} в корнях`);
+      assert.eq(r.freeBytes, d.freeBytes, `место диска ${d.disk} — как status.observed.disks`);
+    }
+    assert.ok(roots.items.every((x) => x.type === "drive"), "в корнях только диски");
+    const dRoot = await filesOk(env, s.uid, { path: "D:" });
+    assert.eq([dRoot.path, dRoot.parentPath], ["D:\\", ""], "корень диска: D:\\, выше — корни");
+    assert.ok(dRoot.space && dRoot.space.capacityBytes > 0 && dRoot.space.freeBytes >= 0, "место файловой системы папки");
+    assert.ok(ordered(dRoot.items), "папки, затем файлы, по имени без учёта регистра");
+    assert.eq((dRoot.items.find((x) => x.name === "Secret") || {}).access, "none", "папку D:\\Secret служба сервера не читает");
+    const video = await filesOk(env, s.uid, { path: "d:/video/", limit: 5 });
+    assert.eq([video.path, video.parentPath, video.total, video.items.length], ["D:\\Video", "D:\\", 450, 5], "регистр и косая черта не важны; путь — в записи сервера");
+    assert.ok(video.items.every((x) => x.type === "file" && x.sizeBytes > 0 && x.modifiedAt && x.path === `D:\\Video\\${x.name}`), "файлы: размер, дата, полный путь");
+    // Отбор
+    const onlyFolders = await filesOk(env, s.uid, { path: "D:\\", type: "folder" });
+    assert.ok(onlyFolders.items.length && onlyFolders.items.every((x) => x.type === "folder"), "type: folder — только папки");
+    const certs = await filesOk(env, s.uid, { path: "D:\\Certs", type: "file" });
+    assert.eq(certs.items.map((x) => x.name), ["fullchain.pem", "old.crt", "privkey.pem"], "type: file — только файлы, по имени");
+    const pem = await filesOk(env, s.uid, { path: "D:\\Certs", extensions: [".PEM"] });
+    assert.eq(pem.items.map((x) => x.name), ["fullchain.pem", "privkey.pem"], "extensions без учёта регистра");
+    const pemD = await filesOk(env, s.uid, { path: "D:\\", extensions: [".pem"] });
+    assert.ok(pemD.items.some((x) => x.type === "folder") && pemD.items.every((x) => x.type !== "file"), "папки идут всегда, файлов .pem в корне нет");
+    const pos = await filesOk(env, s.uid, { path: "C:\\AxxonSoft\\POS", extensions: [".prl", ".txt"] });
+    assert.eq(pos.items.map((x) => x.name), ["pos_kassa.prl", "pos_xml.txt"], "файлы парсера кассы");
+    const q = await filesOk(env, s.uid, { path: "D:\\Video", q: "CAM_04" });
+    assert.eq([q.total, q.items.every((x) => x.name.toLowerCase().includes("cam_04"))], [10, true], "q — часть имени без учёта регистра");
+    // Файлы нейросетей — те же, что у neural.listModels
+    const models = await env.call("POST", `${U(s.uid)}/actions/neural.listModels`, { params: {} });
+    if (models.status === 200 && models.body.result.items.length) {
+      const m = models.body.result.items[0], dir = m.path.slice(0, m.path.lastIndexOf("/"));
+      const ann = await filesOk(env, s.uid, { path: dir, extensions: [".ann"] });
+      assert.eq(ann.items.filter((x) => x.type === "file").map((x) => x.path).sort(), models.body.result.items.map((x) => x.path).sort(), "папка моделей — файлы neural.listModels");
+    }
+    // Отказы пути
+    await filesBad(env, s.uid, { path: "abc" }, 422, "VALIDATION_FAILED", "/params/path", "format", "не путь");
+    await filesBad(env, s.uid, { path: "D:\\Nope" }, 422, "VALIDATION_FAILED", "/params/path", "notFound", "папки нет");
+    await filesBad(env, s.uid, { path: "Z:\\" }, 422, "VALIDATION_FAILED", "/params/path", "notFound", "диска нет");
+    await filesBad(env, s.uid, { path: "D:\\Certs\\old.crt" }, 422, "VALIDATION_FAILED", "/params/path", "notFolder", "это файл");
+    await filesBad(env, s.uid, { path: "D:\\Secret" }, 422, "VALIDATION_FAILED", "/params/path", "denied", "нет права читать");
+    await filesBad(env, s.uid, { path: "D:\\", extensions: ["pem"] }, 422, "VALIDATION_FAILED", "/params/extensions", "format", "окончание без точки");
+    assert.status(await filesCall(env, s.uid, { path: "D:\\", limit: 1001 }), 422, "VALIDATION_FAILED", "limit больше 1000");
+  }, { needs: filesNeeds, layer: "profile:vms.server/1", since: "1.7" });
+
+  test("Сервер: files.list (1.7) — страницы по cursor без повторов и пропусков; курсор другой папки, другого отбора и испорченный — 422 INVALID_CURSOR", async () => {
+    const env = await makeEnv();
+    const s = await filesServer(env);
+    assert.ok(s, "в наборе есть сервер на связи с папкой D:\\Video стенда");
+    const names = [];
+    let page = await filesOk(env, s.uid, { path: "D:\\Video" }), pages = 1;
+    assert.eq([page.items.length, page.total], [200, 450], "по умолчанию — 200 строк");
+    names.push(...page.items.map((x) => x.name));
+    while (page.nextCursor) {
+      page = await filesOk(env, s.uid, { path: "D:\\Video", cursor: page.nextCursor });
+      names.push(...page.items.map((x) => x.name));
+      pages++;
+    }
+    assert.eq([pages, names.length, new Set(names).size], [3, 450, 450], "три страницы, без повторов");
+    assert.eq(names, names.slice().sort(byName), "порядок по имени через все страницы");
+    const first = await filesOk(env, s.uid, { path: "D:\\Video", limit: 10 });
+    await filesBad(env, s.uid, { path: "D:\\Certs", cursor: first.nextCursor }, 422, "INVALID_CURSOR", "/params/cursor", undefined, "курсор другой папки");
+    await filesBad(env, s.uid, { path: "D:\\Video", q: "cam_1", cursor: first.nextCursor }, 422, "INVALID_CURSOR", "/params/cursor", undefined, "курсор с другим отбором");
+    await filesBad(env, s.uid, { path: "D:\\Video", cursor: "не-курсор" }, 422, "INVALID_CURSOR", "/params/cursor", undefined, "испорченный курсор");
+    const next = await filesOk(env, s.uid, { path: "D:\\Video", limit: 10, cursor: first.nextCursor });
+    assert.eq(next.items[0].name, names[10], "та же папка и отбор — следующая страница");
+  }, { needs: filesNeeds, layer: "profile:vms.server/1", since: "1.7" });
+
+  test("Сервер: files.list (1.7) — сетевые папки как у listFolders, неверный пароль — CONNECTION_FAILED auth, нет связи — unreachable; пароль не в ответе и не в журнале; сервер без связи, команда у чужого вида", async () => {
+    const env = await makeEnv();
+    const s = await filesServer(env);
+    assert.ok(s, "в наборе есть сервер на связи с папкой D:\\Video стенда");
+    const PASS = "pw-files-MARKER-7731";
+    const shares = await filesOk(env, s.uid, { path: "\\\\nas01", login: "svc", password: PASS });
+    assert.eq([shares.path, shares.parentPath], ["\\\\nas01", ""], "сервер сети: его общие папки");
+    assert.ok(["backup", "public", "vms", "exp"].every((n) => shares.items.some((x) => x.name === n && x.type === "folder")), "общие папки и папка exp");
+    if (ApiTest.can("runKindAction") && ApiTest.can("action:archive.network/listFolders")) {
+      // Одно правило записи с listFolders: путь — как в запросе (VMS), имена ниже — как у сервера сети
+      for (const disk of ["\\\\nas01\\vms", "\\\\NAS01\\VMS\\"]) {
+        const lf = await env.ok("POST", "/kinds/archive.network/actions/listFolders", { params: { disk, login: "svc" } });
+        const fl = await filesOk(env, s.uid, { path: disk, login: "svc", password: PASS });
+        assert.eq(fl.items.map((x) => x.path), lf.result.items.map((x) => x.path), `те же папки и та же запись пути, что у listFolders: ${disk}`);
+        assert.eq(fl.path, disk.replace(/\\+$/, ""), `путь папки — как в запросе: ${disk}`);
+      }
+    }
+    assert.ok(!("space" in shares) && "space" in (await filesOk(env, s.uid, { path: "\\\\nas01\\vms" })), "у одного имени сервера сети места нет, у общей папки — есть");
+    const slash = await filesOk(env, s.uid, { path: "//nas01/vms/" });
+    assert.eq([slash.path, slash.parentPath], ["//nas01/vms", "//nas01"], "запись //сервер/папка сохраняется, без косой черты в конце");
+    await filesBad(env, s.uid, { path: "\\\\nas01\\vms", login: "svc", password: "wrong" }, 422, "CONNECTION_FAILED", "/params/password", "auth", "неверный пароль");
+    await filesBad(env, s.uid, { path: "\\\\nas09\\share", login: "svc", password: PASS }, 422, "CONNECTION_FAILED", "/params/path", "unreachable", "нет связи с сервером сети");
+    await filesBad(env, s.uid, { path: "\\\\nas01\\nope", login: "svc", password: PASS }, 422, "VALIDATION_FAILED", "/params/path", "notFound", "нет такой общей папки");
+    // У местного пути login и password сервер не берёт
+    assert.status(await filesCall(env, s.uid, { path: "D:\\", login: "svc", password: "wrong" }), 200, null, "местный путь: пароль не судится");
+    // Пароль не хранится, не отдаётся, не пишется в журнал
+    const leak = (x, where) => assert.ok(!JSON.stringify(x).includes(PASS), `пароля нет: ${where}`);
+    leak(shares, "ответ команды");
+    leak(await env.ok("GET", "/journal?limit=200"), "GET /journal");
+    leak(await env.ok("GET", U(s.uid)), "GET /units/{uid}");
+    const desc = (await env.ok("GET", "/kinds/server")).actions.find((a) => a.id === "files.list");
+    assert.eq([desc.params.properties.password.writeOnly, (desc.right || {}).level, desc.scope, desc.direct], [true, "admin", ["unit"], true], "описание: пароль writeOnly, право admin, команда объекта, только прямым вызовом");
+    // direct: шагом операции нельзя — операция хранила бы пароль и повторяла бы его в retry-failed
+    if (ApiTest.can("createOperation")) {
+      const step = await env.call("POST", "/operations", { idempotencyKey: key(), items: [{ uid: s.uid, action: "files.list", params: { path: "\\\\nas01\\vms", login: "svc", password: PASS } }], expectedVersions: {} });
+      assert.status(step, 422, "NOT_SUPPORTED", "files.list шагом операции");
+      assert.eq([step.body.field, step.body.params.reason], ["/items/0/action", "direct"], "поле и причина: direct");
+    }
+    if (ApiTest.can("listOperations")) leak(await env.ok("GET", "/operations?limit=50"), "GET /operations");
+    // Сервер без связи — как любая команда объекта; у вида без команды — 404
+    const off = (await env.list("/units?kind=server")).find((u) => u.status && u.status.link === "offline");
+    if (off) assert.status(await filesCall(env, off.uid, {}), 409, "DEVICE_OFFLINE", "сервер без связи");
+    const cam = (await env.list("/units?kind=camera"))[0];
+    if (cam) assert.status(await filesCall(env, cam.uid, {}), 404, "NOT_FOUND", "у камеры команды files.list нет");
+  }, { needs: filesNeeds, layer: "profile:vms.server/1", since: "1.7" });
+
   ApiTest.loaded("api-domains.js");
 })();
