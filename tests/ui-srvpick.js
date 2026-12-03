@@ -202,6 +202,15 @@ UiCheck(async ({ ok, until }) => {
   okBtn().click();
   ok(await until(() => nsec()?.querySelector(".nn-path input")?.value === nnD(NEU).net.file) && nnD(NEU).net.src === "path", "выбор — путь вручную в окне детектора: " + nnD(NEU).net.file);
   ok(/Models\/.+\.ann$/.test(nnD(NEU).net.file), "файл нейросети в черновике: " + nnD(NEU).net.file);
+  // Файл из окна проверяет сервер (neural.checkModel), а не список констант страницы
+  nnCheck(NEU, "net");
+  ok(await until(() => nn.chk[NEU]?.file === nnD(NEU).net.file), "проверка файла из окна завершилась");
+  ok(nn.chk[NEU].ok === true && !nnProblem(find(NEU).n, "neural"), "сервер нашёл файл из окна: " + JSON.stringify(nn.chk[NEU]) + " | " + JSON.stringify(nnProblem(find(NEU).n, "neural")));
+  const nnRowsNow = dwDiffRows(detNodeOf(NEU)).filter((r) => r.keys[0] === "nn");
+  ok(nnRowsNow.some((r) => /\.ann/.test(JSON.stringify(r))), "в плане строка «Файл нейросети» с файлом из окна: " + JSON.stringify(nnRowsNow).slice(0, 200));
+  nnPath(NEU, "net", "/opt/AxxonSoft/AxxonOne/Models/net-net-net.ann"); nnCheck(NEU, "net");
+  ok(await until(() => nn.chk[NEU]?.file === "/opt/AxxonSoft/AxxonOne/Models/net-net-net.ann"), "проверка несуществующего файла завершилась");
+  ok(nn.chk[NEU].bad && /не нашёл файл/.test(nn.chk[NEU].bad) && !!nnProblem(find(NEU).n, "neural"), "нет файла: сервер отказал, «Применить» закрыт: " + nn.chk[NEU].bad);
 
   // ── 5. Веб-сервер: сертификат — на компьютере или на сервере ───────────────────────────────────────────────
   await hwEnsure([S2]);
@@ -308,8 +317,8 @@ UiCheck(async ({ ok, until }) => {
   ok(await until(() => loaded() && names().some((n) => /\.afs$/i.test(n))), "в окне видны файлы .afs: " + names().join(", "));
   ok(rows().filter((r) => /\.afs$/i.test(nm(r))).every((r) => r.disabled), "в режиме папки файлы нельзя выбрать");
   ok(!okBtn().disabled && nin().value === "D:\\Axxon", "выбрать можно текущую папку");
-  typeIn(nin(), "Новая"); ok(true, hint());
-  ok(okBtn().disabled || /создаст/.test(hint()), "новая папка: " + hint());
+  typeIn(nin(), "Новая");
+  ok(okBtn().disabled, "в этом окне новое имя папки не принимают (нет allowNew): " + hint());
   typeIn(nin(), "D:\\Axxon");
   okBtn().click();
   ok(document.querySelector("#bmodal [data-ppath]").value === "D:\\Axxon" && av.path === "D:\\Axxon", "путь — в поле и в состоянии окна: " + av.path);
@@ -322,4 +331,61 @@ UiCheck(async ({ ok, until }) => {
   srvKind.actions = acts;
   ok(spHas(), "файл-лист снова объявлен");
   spCancel();
+
+  // ── 9. После ревью: пароль опции, текущее значение поля, сервер без связи, фокус, старые ответы ──────────────────
+  await new Promise((r) => setTimeout(r, 500)); // отложенный возврат фокуса в поле пути хранилища (protoPathLater) от раздела 7b отработал
+  goApp("sys"); optGo("keep");
+  ok(await until(() => document.querySelector("[data-sp^='opt:keep.metaPath']")), "опции домена открыты снова");
+  document.querySelector("[data-sp^='opt:keep.metaPath']").closest(".gb-in").querySelector("[data-sp-btn]").click();
+  ok(await until(() => isOpen() && loaded()), "окно опции открыто");
+  SP.path = "\\\\nas01\\exp"; SP.field = SP.path; spLoad(false);
+  ok(await until(() => SP && !SP.busy), "путь сетевой папки прочитан");
+  typeIn(w().querySelector(".sp-nu"), "AXXON\\export"); typeIn(w().querySelector(".sp-np"), "secret");
+  w().querySelector("[data-sp-net] button").click();
+  ok(await until(() => loaded() && !SP.err), "вход в сетевую папку принят");
+  okBtn().click();
+  await new Promise((r) => setTimeout(r, 300));
+  const qo = (k) => document.querySelector(`[data-sp^='opt:keep.${k}']`);
+  ok(qo("metaPwd")?.value === "secret" && qo("metaUser")?.value === "AXXON\\export" && qo("metaPath")?.value === "\\\\nas01\\exp", "после выбора в опциях — путь, пользователь и пароль: " + qo("metaPath")?.value + " | " + qo("metaUser")?.value + " | " + qo("metaPwd")?.value);
+  ok(document.activeElement?.matches?.("[data-sp-btn]") && qo("metaPath").closest(".gb-in").contains(document.activeElement), "после выбора фокус на «Обзор…» у поля: " + document.activeElement?.tagName + " sp=" + document.activeElement?.dataset?.sp);
+
+  // Окно открывается на том, что в поле сейчас, а не на том, что было при рисовании кнопки
+  goApp("hw");
+  addVolume(a.id);
+  ok(await until(() => document.querySelector("#bmodal.open .av-body [data-sp^='vol:']")), "окно «Новый том»");
+  const vIn = document.querySelector("#bmodal [data-sp^='vol:']");
+  typeIn(vIn, "D:\\Axxon");
+  document.querySelector("#bmodal [data-sp-btn]").click();
+  ok(await until(() => isOpen() && loaded() && SP.path === "D:\\Axxon"), "окно открылось на папке из поля, а не на старом значении: " + SP?.path);
+  // Фокус и Tab
+  ok(document.activeElement === w().querySelector(".sp-q") || (await until(() => document.activeElement === w().querySelector(".sp-q"))), "при открытии фокус в поиске окна");
+  const fcs = () => [...w().querySelectorAll("button:not([disabled]),input:not([disabled]),select:not([disabled])")].filter((x) => x.offsetParent !== null && !x.closest("[hidden]"));
+  fcs()[fcs().length - 1].focus();
+  fcs()[fcs().length - 1].dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+  ok(document.activeElement === fcs()[0], "Tab с последнего элемента — на первый, фокус не уходит за окно: " + document.activeElement?.className);
+  fcs()[0].dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true, cancelable: true }));
+  ok(document.activeElement === fcs()[fcs().length - 1], "Shift+Tab с первого — на последний");
+  // Старый ответ: путь меняется, поиск набирают, пока читается прежняя папка
+  spInto("D:\\Axxon");
+  const keepNow = onEv.now; onEv.now = { isTrusted: true };
+  spQ("zzz-none");
+  onEv.now = keepNow;
+  ok(SP.busy && SP.items == null, "после набора поиска список ждёт нового ответа: busy=" + SP.busy);
+  await new Promise((r) => setTimeout(r, 120));
+  ok(SP.items == null || SP.q === "zzz-none", "ответ старого пути не показан под новым поиском");
+  ok(await until(() => loaded() || (SP.items && SP.items.length === 0)), "ответ на поиск пришёл");
+  ok(SP.items.length === 0, "поиск «zzz-none» ничего не нашёл: " + names().join(", "));
+  spCancel();
+  ok(document.activeElement?.matches?.("[data-sp-btn]"), "«Отмена»/Esc возвращает фокус на «Обзор…»: " + document.activeElement?.tagName);
+  closeBulkModal();
+
+  // Сервер без связи: текст с именем сервера
+  const OFF = "20000003-0000-4000-8000-000000000000";
+  const holder = document.createElement("div");
+  holder.innerHTML = `<div class="gb-in"><input data-sp="probe:off" value="">${spBtn({ mode: "folder", sid: OFF })}</div>`;
+  document.body.append(holder);
+  holder.querySelector("[data-sp-btn]").click();
+  ok(await until(() => SP && !SP.busy && (SP.items || SP.err)), "сервер без связи: ответ получен");
+  ok(/^Сервер «.+» без связи\. Консоль не может показать его папки\.$/.test(SP.err || ""), "текст ошибки называет сервер: " + SP?.err);
+  spCancel(); holder.remove();
 });

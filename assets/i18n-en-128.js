@@ -70,4 +70,6 @@ Object.assign(window.I18N_EN,{
 "Сервер не нашёл файл. Проверить путь.":"The server did not find the file. Check the path.",
 "У службы сервера нет права читать файл. Дать ей право на чтение.":"The server service has no right to read the file. Give it the read right.",
 "Это папка, а не файл. Выбрать файл.":"This is a folder, not a file. Select a file.",
+"домен\\имя или компьютер\\имя":"domain\\name or computer\\name",
+"Сервер «{имя}» без связи. Консоль не может показать его папки.":"The server \u201c{имя}\u201d is offline. The console cannot show its folders.",
 });

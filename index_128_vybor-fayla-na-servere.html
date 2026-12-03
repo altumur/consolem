@@ -21161,6 +21161,7 @@ function nnPickA(id,slot,v){
   delete nn.chk[id];gear();
 }
 // Файл из окна выбора на сервере: путь вручную, как если бы человек ввёл его сам
+function nnCurFile(id,slot){return nnD(id)[slot].file||""}
 function nnBrowsed(id,slot,path){nnPickA(id,slot,"@path");nnPath(id,slot,path);gear()}
 function nnScan(id){nn.scan[id]=Date.now();toast("Сервер обновил список файлов в папке моделей. Заглушка: список не изменился.");gear()}
 // Путь вручную: поле пути и «Проверить файл». Проверка — заглушка: файл есть, если он в NN_FILES
@@ -21171,12 +21172,23 @@ function nnPath(id,slot,v){
   const st=document.querySelector("[data-dw-st]"),n=detNodeOf(id);if(st&&n)st.innerHTML=dwStateHtml(n);
 }
 function nnCheck(id,slot,d){
-  const x=nnD(id)[slot],p=x.file;let r;
-  if(!p)r={bad:i18n("Ввести путь к файлу на сервере.")};
-  else if(!/\.ann$/i.test(p))r={bad:i18n("Файл должен быть в формате *.ann. Выбрать файл *.ann.")};
-  else if(!nnFile(nnBase(p)))r={bad:`${i18n("Сервер")} «${nnSrv(detNodeOf(id))}» ${i18n("не нашёл файл. Проверить путь. Файл должен лежать на сервере детектора, а не на этом компьютере.")}`};
-  else r={ok:true};
-  r.file=p;nn.chk[id]=r;gear();
+  const x=nnD(id)[slot],p=x.file,sid=detSrvOf(detNodeOf(id));
+  const done=r=>{r.file=p;nn.chk[id]=r;gear()};
+  const fmt=i18n("Файл должен быть в формате *.ann. Выбрать файл *.ann.");
+  const none=`${i18n("Сервер")} «${nnSrv(detNodeOf(id))}» ${i18n("не нашёл файл. Проверить путь. Файл должен лежать на сервере детектора, а не на этом компьютере.")}`;
+  if(!p)return done({bad:i18n("Ввести путь к файлу на сервере.")});
+  if(!/\.ann$/i.test(p))return done({bad:fmt});
+  // Файлы из списка NN_FILES (папка моделей страницы) известны сразу; остальные — в том числе выбранные в окне на сервере — проверяет сервер
+  // командой neural.checkModel вида server; без неё — только по списку
+  if(nnFile(nnBase(p)))return done({ok:true});
+  if(sid&&can("runUnitAction")&&(KINDS.get("server")?.actions||[]).some(a=>a.id==="neural.checkModel")){
+    unitAction(sid,"neural.checkModel",{path:p}).then(m=>done({ok:true,model:m})).catch(e=>{
+      const rs=e?.problem?.params?.reason;
+      done({bad:rs==="notFound"?none:rs==="badFormat"?fmt:problemText(e,detNodeOf(id))});
+    });
+    return;
+  }
+  done(nnFile(nnBase(p))?{ok:true}:{bad:none});
 }
 // Карточка выбранного файла: что распознаёт, на каком процессоре работает, размер входа, размер файла и дата
 function nnCardHtml(d,slot,c){
@@ -21215,7 +21227,7 @@ function nnField(d,slot,c){
   const opts=(slot==="net"?`<option value="std"${cur==="std"?" selected":""}>${i18n("Стандартная нейросеть (подбирает сервер)")}</option>`:`<option value=""${cur?"":" selected"}>${i18n("Выбрать файл…")}</option>`)
     +`<optgroup label="${escHtml(`${i18n("Файлы в папке моделей сервера")} «${nnSrv(d)}»`)}">${L.map(f=>`<option value="${escHtml(f.name)}"${cur===f.name?" selected":""}>${escHtml(f.name)} — ${escHtml(i18n(f.cls))}</option>`).join("")}</optgroup>`
     +`<option value="@path"${cur==="@path"?" selected":""}>${i18n("Указать путь вручную…")}</option>`;
-  return`<div class="dw-f"><label>${i18n(slot==="net"?"Файл нейросети":"Файл нейрофильтра")}</label><div class="sp-inl"><select class="nn-sel" ${onEv("change",["nnPickA",id,slot,onEv.value])}>${opts}</select>${spBtn({mode:"file",sid:String(detSrvOf(d)||""),type:"ann",key:`nn:${id}:${slot}`,onChoose:["nnBrowsed",id,slot],val:x.file||""})}</div>
+  return`<div class="dw-f"><label>${i18n(slot==="net"?"Файл нейросети":"Файл нейрофильтра")}</label><div class="sp-inl"><select class="nn-sel" ${onEv("change",["nnPickA",id,slot,onEv.value])}>${opts}</select>${spBtn({mode:"file",sid:String(detSrvOf(d)||""),type:"ann",key:`nn:${id}:${slot}`,onChoose:["nnBrowsed",id,slot],cur:["nnCurFile",id,slot]})}</div>
     ${x.src==="path"?nnPathHtml(id,slot,x,d):`<p class="sub dw-help nn-scan">${i18n("Сервер показывает файлы *.ann из папки")} ${NN_DIR}. ${i18n("Чтобы добавить свой файл, положить его в эту папку на сервере.")} ${i18n("Свой файл можно указать только у сервера на Linux.")} <button type="button" class="lk" ${onEv("click",["nnScan",id])}>${i18n("Обновить список")}</button></p>`}</div>`;
 }
 function nnSecHtml(d,k){
@@ -41001,7 +41013,7 @@ function spTitle(mode,sid){
 // click), click — для клавиатуры. Второй вызов подряд ничего не делает
 function spBtn(spec){
   if(spec.src==="nas"?!kindActionOn(spec.kind,"listFolders"):!spHas())return"";
-  return`<button type="button" class="btn s" data-sp-btn data-tip="${escHtml(spTitle(spec.mode,spec.sid))}" ${onEv("pointerdown",["spOpen",onEv.el,spec])} ${onEv("click",["spOpen",onEv.el,spec])}>${i18n("Обзор…")}</button>`;
+  return`<button type="button" class="btn s" data-sp-btn${spec.key?` data-sp-k="${escHtml(spec.key)}"`:""} data-tip="${escHtml(spTitle(spec.mode,spec.sid))}" ${onEv("pointerdown",["spOpen",onEv.el,spec])} ${onEv("click",["spOpen",onEv.el,spec])}>${i18n("Обзор…")}</button>`;
 }
 function spFieldHtml(label,key,val,input,spec,extra=""){
   return`<div><label>${i18n(label)}</label><div class="gb-in"><input data-sp="${escHtml(key)}" value="${escHtml(val||"")}" ${input} ${extra}>${spBtn(spec)}</div></div>`;
@@ -41018,9 +41030,11 @@ function spOpen(btn,spec){
   if(SP&&Date.now()-SP.at<600)return;
   if(nas?!kindActionOn(spec.kind,"listFolders"):!spHas())return;
   const inp=btn.parentElement?.querySelector("[data-sp]");
-  const val=String(spec.val??inp?.value??"").trim();
+  // Значение — из поля сейчас: spec.val задан при рисовании кнопки и мог устареть. spec.val — только когда поля нет или оно пусто
+  const cur=spec.cur&&typeof window[spec.cur[0]]==="function"?window[spec.cur[0]](...spec.cur.slice(1)):undefined;
+  const val=String(inp?(inp.value.trim()||spec.val||""):(cur??spec.val??"")).trim();
   const sid=spec.sid||"";
-  const p=SP={spec,at:Date.now(),inp,key:inp?.dataset.sp||spec.key||"",mode:spec.mode,src:spec.src||"files",sid,ask:!sid&&!nas,
+  const p=SP={spec,at:Date.now(),inp,opener:btn,key:inp?.dataset.sp||spec.key||"",mode:spec.mode,src:spec.src||"files",sid,ask:!sid&&!nas,
     typeId:spec.type||"",allowNew:!!spec.allowNew,path:"",items:null,cursor:null,total:null,space:null,parent:null,err:"",note:"",q:"",
     field:"",dirty:false,pick:"",netUser:"",netPass:"",tok:0,more:false,fb:false,root:""};
   p.netUser=spNetEl("user")?.value||"";p.netPass=spNetEl("pass")?.value||"";
@@ -41103,10 +41117,11 @@ function spParams(p,cursor){
   if(cursor)prm.cursor=cursor;
   return prm;
 }
-function spLoad(more){
+function spLoad(more,keepNote){
   const p=SP;if(!p)return;
   const tok=++p.tok;
-  if(!more){p.items=null;p.cursor=null;p.total=null;p.space=null;p.err=""}
+  if(!more){p.items=null;p.cursor=null;p.total=null;p.space=null;p.err="";p.moreErr=""}
+  if(!more&&!keepNote)p.note="";
   p.busy=true;p.more=!!more;
   spPaintAll();
   const path=p.path;
@@ -41128,10 +41143,12 @@ function spLoad(more){
     if(SP!==p||p.tok!==tok)return;
     p.busy=false;p.more=false;
     const code=e?.problem?.code||e?.code;
-    if(code==="INVALID_CURSOR"){p.note=i18n("Содержимое папки изменилось. Консоль прочитала папку снова.");spLoad(false);return}
+    if(code==="INVALID_CURSOR"){p.note=i18n("Содержимое папки изменилось. Консоль прочитала папку снова.");spLoad(false,true);return}
     // Путь из поля мог указывать на папку, которой ещё нет: показать ближайшую папку выше
     if(p.fb&&p.path&&(e?.problem?.params?.reason==="notFound")&&p.src!=="nas"){p.fb=false;p.field=p.path;p.dirty=true;p.path=spParentOf(p.path);spLoad(false);return}
-    p.items=more?p.items:[];p.err=spErrText(e,p);
+    // Сбой следующей страницы: прочитанные строки остаются, ошибка — под ними, курсор сброшен
+    if(more){p.moreErr=spErrText(e,p);p.cursor=null;spPaintAll();return}
+    p.items=[];p.err=spErrText(e,p);
     spPaintAll();
   });
 }
@@ -41146,7 +41163,10 @@ function spErrText(e,p){
   }[rs]||problemText(e);
   if(code==="CONNECTION_FAILED")return rs==="auth"?i18n("Сервер не подключился к сетевой папке. Проверить пользователя и пароль.")
     :i18n("Сервер не подключился к сетевой папке. Проверить путь и сеть между сервером и папкой.");
-  if(code==="SERVER_OFFLINE")return i18n("Сервер без связи. Консоль не может показать его папки.");
+  if(code==="SERVER_OFFLINE"||code==="DEVICE_OFFLINE"){
+    const sv=p.sid?serverById(p.sid):null;
+    return sv?i18n("Сервер «{имя}» без связи. Консоль не может показать его папки.").replace("{имя}",locName(sv)):i18n("Сервер без связи. Консоль не может показать его папки.");
+  }
   return problemText(e);
 }
 // Список без пустой записи: папки, потом файлы — порядок задаёт сервер; у NAS поиск по имени — в консоли
@@ -41178,7 +41198,7 @@ function spPaintList(){
   if(p.items==null)body=`<div class="sub sp-msg" data-sp-busy>${i18n("Сервер читает папку…")}</div>`;
   else if(p.err)body=`<div class="bk-hint bk-bad sp-msg" role="alert" data-sp-err>${escHtml(p.err)}</div>`;
   else if(!rows.length)body=`<div class="sub sp-msg">${i18n(p.q.trim()?"Нет папок и файлов с таким именем.":none)}</div>`;
-  else body=(!p.path&&p.src!=="nas"?`<div class="sp-grp">${i18n("Диски сервера")}</div>`:"")+rows.map((it,i)=>spRowHtml(it,i)).join("")+(p.more?`<div class="sub sp-msg">${i18n("Сервер читает папку…")}</div>`:"");
+  else body=(!p.path&&p.src!=="nas"?`<div class="sp-grp">${i18n("Диски сервера")}</div>`:"")+rows.map((it,i)=>spRowHtml(it,i)).join("")+(p.more?`<div class="sub sp-msg">${i18n("Сервер читает папку…")}</div>`:"")+(p.moreErr?`<div class="bk-hint bk-bad sp-msg" role="alert" data-sp-err>${escHtml(p.moreErr)}</div>`:"");
   const top=el.scrollTop;el.innerHTML=body;el.scrollTop=p.more?top:0;
   el.toggleAttribute("aria-busy",p.items==null);
   if(!el.dataset.sc){el.dataset.sc="1";el.addEventListener("scroll",spScroll,{passive:true})}
@@ -41193,7 +41213,7 @@ function spPaintSum(){
   const p=SP,s=spQs("[data-sp-sum]"),f=spQs("[data-sp-space]");if(!s||!f)return;
   if(p.items==null||p.err){s.textContent="";f.textContent="";return}
   const n=spShown().length,m=p.total??(p.cursor?null:n);
-  s.textContent=m!=null?i18n("Показано {n} из {m}").replace("{n}",n).replace("{m}",m):i18n("Показано {n}. Прокрутить список вниз, чтобы показать ещё.").replace("{n}",n);
+  s.textContent=(p.note?p.note+" ":"")+(m!=null?i18n("Показано {n} из {m}").replace("{n}",n).replace("{m}",m):i18n("Показано {n}. Прокрутить список вниз, чтобы показать ещё.").replace("{n}",n));
   const sp=p.space;
   if(!sp||sp.freeBytes==null||sp.capacityBytes==null){f.textContent="";return}
   const x=spBytes(sp.freeBytes),y=spBytes(sp.capacityBytes),dr=/^([A-Za-z]:)/.exec(p.path)?.[1];
@@ -41280,6 +41300,7 @@ let spQT=0;
 function spQ(v){
   const p=SP;if(!p)return;
   p.q=v;p.cursor=null;p.items=null;p.total=null;p.pick="";
+  ++p.tok;p.busy=true;p.moreErr="";
   spPaintList();spPaintSum();spPaintFoot();
   clearTimeout(spQT);
   const fire=()=>{if(SP===p&&p.q===v)spLoad(false)};
@@ -41296,10 +41317,32 @@ function spKey(e){
   else if(e.key==="Backspace"){e.preventDefault();spUp()}
   else if(e.key==="Enter"&&i>=0){e.preventDefault();spOpenRow(+rows[i].dataset.spI)}
 }
-function spCancel(){
+function spClose(){
   const w=document.getElementById("spwin");SP=null;
   if(w){w.classList.remove("open");w.innerHTML=""}
 }
+function spCancel(){const p=SP;spClose();spFocusBack(p)}
+// После закрытия фокус — на кнопку «Обзор…», с которой открыли окно. Карточку могли перерисовать: кнопку ищут заново
+function spFocusBack(p){
+  if(!p)return;
+  const find=()=>{
+    if(p.opener?.isConnected)return p.opener;
+    if(p.spec.key){const b=document.querySelector(`[data-sp-btn][data-sp-k="${CSS.escape(p.spec.key)}"]`);if(b)return b}
+    const i=p.key?document.querySelector(`[data-sp="${CSS.escape(p.key)}"]`):null;
+    return i?.closest(".gb-in")?.querySelector("[data-sp-btn]")||i||null;
+  };
+  find()?.focus();
+  // Запись в поле может перерисовать карточку позже, после ответа сервера: кнопка — новая, фокус ставят ещё раз
+  setTimeout(()=>{if(!SP)find()?.focus()},80);
+}
+// Tab не уходит из окна: с последнего элемента — на первый, с первого назад — на последний
+document.addEventListener("keydown",e=>{
+  if(e.key!=="Tab"||!spOpenNow())return;
+  const f=[...document.getElementById("spwin").querySelectorAll("button:not([disabled]),input:not([disabled]),select:not([disabled])")].filter(x=>x.offsetParent!==null&&!x.closest("[hidden]"));
+  if(!f.length)return;
+  const i=f.indexOf(document.activeElement);
+  if(i<0||(e.shiftKey&&i===0)||(!e.shiftKey&&i===f.length-1)){e.preventDefault();f[i<0||!e.shiftKey?0:f.length-1].focus()}
+});
 function spOpenNow(){return!!SP&&document.getElementById("spwin")?.classList.contains("open")}
 // Окно лежит выше окна подтверждения, мастера и окна камеры: Esc закрывает только его
 ESC_LAYERS.unshift({is:spOpenNow,off:spCancel});
@@ -41314,15 +41357,16 @@ function spChoose(){
   const p=SP;if(!p)return;
   const t=spTarget();if(!t.ok)return;
   const spec=p.spec,path=t.path,net=spIsNet(path);
+  // Запись в поле может перерисовать карточку (change → optApply → sysUI): каждое поле ищут заново перед своей записью
   if(net||p.src==="nas"){
-    const u=spNetEl("user"),pw=spNetEl("pass");
-    if(u&&p.netUser)spSet(u,p.netUser);
-    if(pw&&p.netPass)spSet(pw,p.netPass);
+    if(p.netUser)spSet(spNetEl("user"),p.netUser);
+    if(p.netPass)spSet(spNetEl("pass"),p.netPass);
   }
   const file=p.mode==="file";
-  spCancel();
+  spClose();
   if(spec.onChoose){const f=window[spec.onChoose[0]];if(typeof f==="function")f(...spec.onChoose.slice(1),path)}
-  else spSet(document.querySelector(`[data-sp="${CSS.escape(p.key)}"]`)||p.inp,path);
+  else spSet((p.key&&document.querySelector(`[data-sp="${CSS.escape(p.key)}"]`))||p.inp,path);
+  spFocusBack(p);
   toast(i18n(file?"Выбран файл {путь}":"Выбрана папка {путь}").replace("{путь}",path));
 }
 // ── Тома с записями на дисках сервера и в NAS ───────────────────────────
