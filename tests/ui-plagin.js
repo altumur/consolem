@@ -40,6 +40,8 @@ UiCheck(async ({ ok, until, sleep }) => {
   ok(opts.length > 0 && opts.every((t) => / \([^)]+\)$/.test(t)), "в списке только виды плагинов, «<подпись> (<плагин>)»: " + opts.join(" | "));
   ok(opts.length === plugKinds().length, "модулей столько же, сколько видов плагина под сервером: " + opts.length);
   ok(!opts.some((t) => /Контроллер|CONTROLLER/i.test(t) && /security/.test(t)), "вид плагина без родителя «server» в списке не показан");
+  const srvSel = document.querySelector("#bmodal #swServer");
+  ok(!!srvSel && srvSel.value === S && srvSel.closest("div").querySelector("label").textContent === "Сервер", "с карточки сервера поле «Сервер» стоит перед «Модуль», выбран этот сервер");
   const gw = KINDS.get(document.querySelector("#bmodal #swKind").value);
   ok((gw.children || []).length > 0, "выбранный модуль — вид с children (шлюз)");
 
@@ -150,6 +152,67 @@ UiCheck(async ({ ok, until, sleep }) => {
     API.post = realPost2;
     ok(await until(() => !addBtn().hasAttribute("data-loading")), "после отказа кнопка снова свободна");
   }
+
+  // ── 4а. Мастер с домена: поле «Сервер», модули читаются у выбранного сервера ───────────
+  const domId = SERVER_DOMAIN[S], dom = find(domId).n;
+  pick(domId, { force: true });
+  goTab("gen");
+  ok(addSplitItems(dom).some((x) => x[0] === "Плагин…"), "у домена в «Добавить другое» есть «Плагин…»: " + addSplitItems(dom).map((x) => x[0]).join(" | "));
+  document.querySelector("#main .btn-split-arrow").click();
+  const dmenu = document.getElementById("tctx");
+  ok(dmenu.classList.contains("open") && /Плагин…/.test(dmenu.textContent), "меню домена показывает «Плагин…»");
+  [...dmenu.querySelectorAll("button")].find((b) => /Плагин…/.test(b.textContent)).click();
+  ok(await until(() => document.querySelector("#bmodal.open #swServer") && document.querySelector("#bmodal #swKind") && !swd.busy), "«Плагин…» с домена открывает мастер с полем «Сервер»");
+  ok(document.getElementById("bmTitle").textContent === "Добавить плагин", "заголовок с домена: «Добавить плагин»: " + document.getElementById("bmTitle").textContent);
+  const sOpts = [...document.querySelectorAll("#bmodal #swServer option")];
+  ok(sOpts.length >= 2 && sOpts.every((o) => SERVER_DOMAIN[o.value] === domId), "в списке — серверы этого домена: " + sOpts.length);
+  const dflt = find(swd.parent).n;
+  ok(dflt.online !== false && document.querySelector("#bmodal #swServer").value === swd.parent, "по умолчанию выбран сервер на связи: " + locName(dflt));
+  const off = sOpts.map((o) => find(o.value).n).find((n) => n.online === false);
+  if (off) ok(new RegExp("— нет связи$").test(sOpts.find((o) => o.value === off.id).textContent), "сервер без связи остаётся в списке с пометкой");
+  // Смена сервера читает модули заново; ответ по прежнему серверу, пришедший позже, отбрасывается
+  const B = sOpts.map((o) => o.value).find((id) => id !== swd.parent && find(id).n.online !== false && pluginKindsUnder(find(id).n).length);
+  const A = swd.parent;
+  const realGet = API.get.bind(API), asked = [];
+  let releaseA;
+  API.get = (p, q) => {
+    const m = /^\/units\/([^/]+)\/creatable$/.exec(p);
+    if (m) asked.push(m[1]);
+    if (m && m[1] === A) return new Promise((res) => { releaseA = () => realGet(p, q).then(res); });
+    return realGet(p, q);
+  };
+  const setSrv = (id) => { const el = document.querySelector("#bmodal #swServer"); el.value = id; el.dispatchEvent(new Event("change", { bubbles: true })); };
+  setSrv(A === B ? sOpts[0].value : B); // тот же сервер — запроса нет
+  setSrv(A);
+  await sleep(50);
+  setSrv(B);
+  ok(await until(() => swd.parent === B && !swd.busy && document.querySelector("#bmodal #swKind")), "смена сервера: модули прочитаны у нового сервера");
+  ok(asked.includes(B), "запрос creatable ушёл на выбранный сервер");
+  if (releaseA) releaseA();
+  await sleep(300);
+  API.get = realGet;
+  ok(swd.parent === B && !swd.busy && !!swd.kind && document.querySelector("#bmodal #swServer").value === B, "поздний ответ прежнего сервера ничего не изменил");
+  ok(document.getElementById("bmTitle").textContent === "Добавить плагин", "заголовок с домена не меняется");
+  // Сервер без плагинов: текст и выключенное «Создать»
+  API.get = (p, q) => new RegExp("^/units/" + B + "/creatable$").test(p) ? Promise.resolve({ items: [] }) : realGet(p, q);
+  setSrv(A);
+  await until(() => !swd.busy);
+  setSrv(B);
+  ok(await until(() => !swd.busy && !swd.kind && /не даёт создать плагин\./.test(document.getElementById("bmBody").textContent)), "сервер без модулей: «Сервер «…» не даёт создать плагин.»: " + document.getElementById("bmBody").textContent.replace(/\s+/g, " ").slice(0, 120));
+  ok(document.getElementById("swCreate").disabled, "«Создать» выключена");
+  ok(!document.querySelector("#bmodal #swKind"), "списка «Модуль» нет");
+  API.get = realGet;
+  setSrv(A);
+  ok(await until(() => !swd.busy && swd.kind && document.querySelector("#bmodal #swKind")), "сервер снова даёт модули: список «Модуль» вернулся");
+  ok(!document.getElementById("swCreate").disabled, "«Создать» доступна");
+  setSrv(B);
+  await until(() => swd.parent === B && !swd.busy && swd.kind);
+  ok(new RegExp("Родитель: «" + locName(find(B).n).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "»").test(document.getElementById("bmBody").textContent), "под формой родитель — выбранный сервер");
+  click(document.getElementById("swCreate"));
+  ok(await until(() => !document.querySelector("#bmodal.open #swKind") && /Создан объект/.test(toast())), "«Создать» создаёт шлюз: " + toast());
+  const mk2 = find(sel)?.n;
+  ok(mk2 && find(mk2.id).p?.id === B, "шлюз стоит под выбранным сервером");
+  ok(await until(() => treeRow(mk2.id)), "строка шлюза есть в дереве под выбранным сервером");
 
   // ── 5. Блок общий: у вида без children или без команды с итогом items[] блока нет ──────
   const cam = [...find(S).n.devices || []].find((d) => !discAction(nodeKind(d)));

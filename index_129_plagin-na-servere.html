@@ -6274,43 +6274,78 @@ let swd=null;
 function swdSchema(){const x=swd?.offer.find(o=>o.kind===swd.kind);return x?.schema||KINDS.get(swd?.kind)?.schema||null}
 // Плагин на сервере (F82): тот же мастер, в списке — только виды плагинов; вид и есть модуль (ModuleName в Axxon One)
 function pluginKindsUnder(n){return schemaKindsUnder(n).filter(k=>KINDS.get(k)?.origin?.plugin)}
-function pluginAddOpen(serverUid){schemaAddOpen(serverUid,null,null,true)}
-async function schemaAddOpen(parentUid,kind,domainId,plugin){
+// Мастер плагина открывают с сервера или с домена: сервер — поле мастера, модули читаются у выбранного сервера
+function pluginServersOf(domId){return servers.filter(s=>SERVER_DOMAIN[s.id]===domId&&!isUnallocated(s.id))}
+function pluginDomainOk(dom){return pluginServersOf(dom.id).some(s=>pluginKindsUnder(s).length)}
+function pluginTitle(w){const p=w.fromDomain?null:find(w.parent)?.n;return p?`${i18n("Добавить плагин на сервер")} «${escHtml(locName(p))}»`:i18n("Добавить плагин")}
+function pluginAddOpen(uid){
+  const n=find(uid)?.n;if(!n)return;
+  const dom=handOf(n,"domain"),domId=dom?n.id:nodeDomainId(n),opts=pluginServersOf(domId);
+  const sid=dom?(opts.find(x=>x.online!==false&&pluginKindsUnder(x).length)||opts.find(x=>x.online!==false)||opts[0])?.id:uid;
+  if(!sid)return;
+  swd={parent:sid,domainId:domId,plugin:true,fromDomain:dom,srvOpts:opts.map(x=>x.id),offer:[],kind:null,name:"",props:{},errs:{},key:opKey(),tok:0,busy:true};
+  openBulkModal(pluginTitle(swd),schemaWizardHtml(null,sid),
+    `<button type="button" class="btn" ${onEv("click",["closeBulkModal"])}>${i18n("Отмена")}</button><button type="button" class="btn pri" id="swCreate" disabled ${onEv("click",["schemaCreate"])}>${i18n("Создать")}</button>`,"bbox-wide");
+  pluginLoad(sid);
+}
+// Модули выбранного сервера: GET /units/{сервер}/creatable. Ответ по прежнему серверу (tok) отбрасывается;
+// модуль, которого новый сервер не даёт, сбрасывается на первый доступный
+async function pluginLoad(sid){
+  const w=swd;if(!w?.plugin)return;
+  const tok=++w.tok;w.parent=sid;w.busy=true;pluginPaint();
+  let offer=[];
+  try{offer=can("getCreatable")?(await API.get(`/units/${sid}/creatable`)).items||[]:schemaKindsUnder(find(sid)?.n).map(k=>({kind:k,allowed:true}))}
+  catch(e){if(swd===w&&w.tok===tok)toast(problemText(e))}
+  if(swd!==w||w.tok!==tok)return;
+  w.offer=offer.filter(x=>KINDS.get(x.kind)?.origin?.plugin);
+  const first=w.offer.find(x=>x.kind===w.kind&&x.allowed)||w.offer.find(x=>x.allowed);
+  if(!first){w.kind=null;w.props={};w.errs={}}
+  else if(first.kind!==w.kind){w.kind=first.kind;w.props=sfDefaults(swdSchema());w.errs={}}
+  w.busy=false;pluginPaint();
+}
+function pluginPaint(){
+  if(!swd?.plugin)return;
+  document.getElementById("bmTitle").innerHTML=pluginTitle(swd);
+  schemaWizRepaint();
+  const b=document.getElementById("swCreate");if(b)b.disabled=!swd.kind||swd.busy;
+}
+function pluginWizServer(v){if(swd?.plugin&&v!==swd.parent)pluginLoad(v)}
+async function schemaAddOpen(parentUid,kind,domainId){
   const p=parentUid?find(parentUid)?.n:null;
   if(parentUid&&!p)return;
   let offer;
   if(p&&can("getCreatable")){
     try{offer=(await API.get(`/units/${parentUid}/creatable`)).items||[]}catch(e){toast(problemText(e));return}
   }else offer=schemaKindsUnder(p).map(k=>({kind:k,allowed:true}));
-  if(plugin){
-    offer=offer.filter(x=>KINDS.get(x.kind)?.origin?.plugin);
-    if(!offer.some(x=>x.allowed)){toast(`${i18n("Сервер не даёт создать плагин")}${offer.length?`. ${problemText(offer[0].reason)}`:""}`);return}
-  }
   const first=(kind&&offer.find(x=>x.kind===kind&&x.allowed))||offer.find(x=>x.allowed);
   if(!first){toast(offer.length?`${i18n("Создать нельзя")} — ${problemText(offer[0].reason)}`:"Под этим объектом нельзя создать объекты");return}
-  swd={parent:parentUid||null,domainId:p?nodeDomainId(p):domainId||domainFilter||domains[0]?.id||null,offer,kind:first.kind,name:"",props:{},errs:{},key:opKey(),plugin:!!plugin};
+  swd={parent:parentUid||null,domainId:p?nodeDomainId(p):domainId||domainFilter||domains[0]?.id||null,offer,kind:first.kind,name:"",props:{},errs:{},key:opKey()};
   swd.props=sfDefaults(swdSchema());
   const pn=p?` «${escHtml(locName(p))}»`:"";
-  openBulkModal(plugin?`${i18n("Добавить плагин на сервер")}${pn}`:`${i18n("Добавить")}${pn?` ${i18n("под")}${pn}`:""}`,schemaWizardHtml(swd.kind,swd.parent),
+  openBulkModal(`${i18n("Добавить")}${pn?` ${i18n("под")}${pn}`:""}`,schemaWizardHtml(swd.kind,swd.parent),
     `<button type="button" class="btn" ${onEv("click",["closeBulkModal"])}>${i18n("Отмена")}</button><button type="button" class="btn pri" id="swCreate" ${onEv("click",["schemaCreate"])}>${i18n("Создать")}</button>`,"bbox-wide");
 }
 function schemaWizardHtml(kind,parentUid){
   const o=swd&&swd.kind===kind?swd:{offer:[{kind,allowed:true}],props:{},errs:{},name:""};
+  // Плагин: первое поле — сервер; пока модули читаются или сервер их не даёт, остальных полей нет
+  const sw=swd?.plugin&&o===swd?swd:null;
+  const srvF=sw?`<div><label>${i18n("Сервер")}</label><select id="swServer" ${onEv("change",["pluginWizServer",onEv.value])}>${sw.srvOpts.map(id=>{const x=find(id)?.n;return`<option value="${escHtml(id)}" ${id===sw.parent?"selected":""}>${escHtml(locName(x||{}))}${x?.online===false?" — "+i18n("нет связи"):""}</option>`}).join("")}</select></div>`:"";
+  if(sw&&!sw.kind)return`<div class="g">${srvF}</div>${sw.busy?`<p class="sub" style="margin:10px 0 0">${i18n("Загрузка…")}</p>`:`<div class="nt bk-warn">${i18n("Сервер «{имя}» не даёт создать плагин.").replace("{имя}",escHtml(locName(find(sw.parent)?.n||{})))}</div>`}`;
   const sc=o===swd?swdSchema():KINDS.get(kind)?.schema,req=new Set(sc?.required||[]);
   const plug=o===swd&&swd.plugin,pl=x=>plug&&KINDS.get(x.kind)?.origin?.plugin?` (${escHtml(KINDS.get(x.kind).origin.plugin)})`:"";
   const opts=o.offer.map(x=>`<option value="${escHtml(x.kind)}" ${x.kind===kind?"selected":""} ${x.allowed?"":"disabled"}>${escHtml(kindText(x.kind))}${pl(x)}${x.allowed?"":` — ${escHtml(problemText(x.reason))}`}</option>`).join("");
   const fields=sfEntries(sc).filter(([,p])=>!p.readOnly&&!p["x-future"]).map(([f,p])=>sfFieldHtml("wiz",kind,f,p,o.props[f],{ro:sfReadOnly(p,true),err:o.errs[f],req:req.has(f),schema:sc})).join("");
   const p=parentUid?find(parentUid)?.n:null;
-  return`<div class="g"><div><label>${i18n(plug?"Модуль":"Вид")}</label><select id="swKind" ${onEv("change",["schemaWizKind",onEv.value])}>${opts}</select></div>
+  return`<div class="g">${srvF}<div><label>${i18n(plug?"Модуль":"Вид")}</label><select id="swKind" ${onEv("change",["schemaWizKind",onEv.value])}>${opts}</select></div>
     <div><label>${i18n("Имя")}</label><input type="text" data-sw-name value="${escHtml(o.name)}"${o.errs.name?` class="bad sf-bad" data-tip="${escHtml(o.errs.name)}"`:""} placeholder="${escHtml(i18n("по умолчанию — даст сервер"))}" ${onEv("input",["schemaWizName",onEv.value])}></div>
     ${fields}</div>${o.errs[""]?`<div class="nt bk-warn">${escHtml(o.errs[""])}</div>`:""}
     <p class="sub" style="margin:10px 0 0">${p?`${i18n("Родитель")}: «${escHtml(locName(p))}». `:""}${i18n("Консоль создаёт объект сразу, без плана. Удалить объект можно в его карточке.")}</p>`;
 }
 function schemaWizRepaint(){const b=document.getElementById("bmBody");if(b&&swd)b.innerHTML=schemaWizardHtml(swd.kind,swd.parent)}
-function schemaWizKind(v){if(!swd)return;swd.kind=v;swd.errs={};swd.props=sfDefaults(swdSchema());schemaWizRepaint()}
+function schemaWizKind(v){if(!swd||swd.busy)return;swd.kind=v;swd.errs={};swd.props=sfDefaults(swdSchema());schemaWizRepaint()}
 function schemaWizName(v){if(!swd)return;swd.name=v;delete swd.errs.name}
 async function schemaCreate(){
-  if(!swd)return;
+  if(!swd||!swd.kind||swd.busy)return;
   const w=swd,btn=document.getElementById("swCreate");if(btn)btn.disabled=true;
   const item={kind:w.kind,parentId:w.parent,domainId:w.domainId,properties:cardClone(w.props)};
   if(w.name.trim())item.name=w.name.trim();
@@ -45936,6 +45971,7 @@ function addSplitItems(n){
   }
   if(handOf(n,"server")&&WIZ.svc)items.push(["Службу…","openW('svc')"]);
   if(handOf(n,"server")&&canCreateKind("archive"))items.push(["Хранилище…",`addArchive('${n.id}')`]);
+  if(handOf(n,"domain")&&pluginDomainOk(n))items.push(["Плагин…",`pluginAddOpen('${n.id}')`]);
   // Плагин — вид с origin.plugin, который создаётся под сервером (F82); модули называет сервер при открытии мастера
   if(handOf(n,"server")&&pluginKindsUnder(n).length)items.push(["Плагин…",`pluginAddOpen('${n.id}')`]);
   if((handOf(n,"domain")||handOf(n,"server"))&&WIZ.acfa)items.push(["Единицу СКУД…","openW('unit')"]);

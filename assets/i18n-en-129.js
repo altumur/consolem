@@ -1,6 +1,8 @@
 // Английский прототипа 129 (docs/TEXTS.md, «Как менять текст безопасно»): подключён после assets/i18n-en.js
 Object.assign(window.I18N_EN,{
 "Плагин…":"Plugin…",
+"Добавить плагин":"Add a plugin",
+"Сервер «{имя}» не даёт создать плагин.":"The server “{имя}” does not allow creating a plugin.",
 "Добавить плагин на сервер":"Add a plugin to the server",
 "Сервер не даёт создать плагин":"The server does not allow creating a plugin",
 "Модуль":"Module",
