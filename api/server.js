@@ -1719,7 +1719,11 @@
       const typeOk = (sch, v) => { const t = [].concat(sch.type || []); return !t.length || t.some((x) => is(x, v)); };
       const props = (a, n) => kinds.list().map((k) => (k.actions || []).find((x) => x.id === a.action && x.ruleAction)).filter(Boolean)
         .map((d) => ((d.params || {}).properties || {})[n]).filter(Boolean);
-      const bad = (a) => a.type === "unitAction" && Object.entries(a.params || {}).find(([n, v]) => { const l = props(a, n); return l.length && !l.some((x) => typeOk(x, v)); });
+      // Действие системы (с 0.54.0 вариант открыт): тип поля — по schema поля в каталоге reference.ruleActions
+      const sysProp = (a, n) => { const k = (db.reference.ruleActions || []).find((x) => x.source === a.source && x.action === a.action);
+        const f = k && (k.fields || []).find((x) => x.id === n); return f && f.schema ? [f.schema] : []; };
+      const bad = (a) => a.type === "unitAction" ? Object.entries(a.params || {}).find(([n, v]) => { const l = props(a, n); return l.length && !l.some((x) => typeOk(x, v)); })
+        : !!a.source && !!a.action && Object.entries(a).find(([n, v]) => { const l = v == null || v === "" ? [] : sysProp(a, n); return l.length && !l.some((x) => typeOk(x, v)); });
       let hit = null;
       const walk = (l) => l.some((a) => (hit = bad(a)) || walk(a.yes || []) || walk(a.no || []));
       return walk(c.steps) ? problem(422, "VALIDATION_FAILED", `Поле ${hit[0]} — не того типа, что в описании команды`, { field: "steps", params: { keyword: "type", param: hit[0] } }) : null;
@@ -1805,6 +1809,10 @@
       const det = detectorProblem(c) || listProblem(c) || rangeProblem(c);
       if (det) return det;
       if (c.runAsRoleId && !db.access.roles.some((x) => x.id === c.runAsRoleId)) return problem(422, "VALIDATION_FAILED", `Роли ${c.runAsRoleId} нет`, { field: "runAsRoleId" });
+      // С 0.54.0 вариант «действие системы» открыт: шаг с control или type — не действие системы, source и action ему не дают
+      // пройти мимо своей схемы (шаг управления, команда объекта)
+      const mixed = (l) => (l || []).find((a) => (a && a.source !== undefined && (a.control !== undefined || a.type !== undefined)) || (a && (mixed(a.yes) || mixed(a.no))));
+      if (mixed(c.steps)) return problem(422, "VALIDATION_FAILED", "Шаг с control или type — не действие системы: поле source ему не описано", { field: "steps", params: { keyword: "additionalProperties", param: "source" } });
       const typed = stepTypeProblem(c);
       if (typed) return typed;
       // Команда с секретом в params (ActionDescriptor.direct, webcert.set) — не шаг правила, и выключенного тоже: правило и его

@@ -21,10 +21,14 @@
     assert.ok(S.store, "в системе есть сервер на связи без сертификата");
     return S;
   };
-  const DEF = { enabled: true, httpPort: 80, httpsPort: 443, urlPrefix: "/", cors: false, recompress: false, rtspPort: 554, rtspHttpPort: 8554, onvifPort: 8081, onvifEnabled: true };
+  // Эталон профиля 1.0. Поля новых версий профиля (onvifPort, onvifEnabled — 1.1) прежние тесты не сравнивают: бэкенд
+  // с профилем 1.0 проходит их, как раньше. Новые поля проверяют тесты с since
+  const DEF = { enabled: true, httpPort: 80, httpsPort: 443, urlPrefix: "/", cors: false, recompress: false, rtspPort: 554, rtspHttpPort: 8554 };
+  const NEW_FIELDS = ["onvifPort", "onvifEnabled"];
   const needs = ["patchUnit", "runUnitAction", "implements:vms.webserver/1"];
   const get = (env, uid) => env.ok("GET", U(uid));
-  const web = (u) => u.properties.webServer;
+  const web = (u) => { const w = Object.assign({}, u.properties.webServer); NEW_FIELDS.forEach((f) => delete w[f]); return w; };
+  const webAll = (u) => u.properties.webServer;
   const cert = (u) => u.status.observed.webCertificate;
   const setWeb = (env, u, webServer) => env.call("PATCH", U(u.uid), { properties: { webServer } }, v(u));
   const act = (env, uid, action, params) => env.call("POST", `${U(uid)}/actions/${action}`, { params });
@@ -202,12 +206,12 @@
     const sch = (await env.ok("GET", "/kinds/server")).schema.properties.webServer.properties;
     assert.eq([sch.onvifPort.minimum, sch.onvifPort.maximum, sch.onvifPort.default, sch.onvifEnabled.readOnly], [1, 65535, 8081, true], "схема вида: порт 1–65535, умолчание 8081, флажок — только чтение");
     let s = await get(env, S.store);
-    assert.eq([web(s).onvifPort, web(s).onvifEnabled], [8081, true], "нет поля — 8081; ONVIF-сервер работает");
+    assert.eq([webAll(s).onvifPort, webAll(s).onvifEnabled], [8081, true], "нет поля — 8081; ONVIF-сервер работает");
     const was = s.version;
     let res = await setWeb(env, s, { onvifPort: 8090 });
     assert.status(res, 200, null, "PATCH onvifPort");
     s = res.body;
-    assert.eq([web(s).onvifPort, web(s).httpPort, s.version !== was], [8090, 80, true], "порт изменён, остальные — прежние; новая версия объекта");
+    assert.eq([webAll(s).onvifPort, webAll(s).httpPort, s.version !== was], [8090, 80, true], "порт изменён, остальные — прежние; новая версия объекта");
     // Те же отказы, что у других портов: повтор — PORT_TAKEN с полем, которое порт уже занимает; порты видео; предел
     let bad = await setWeb(env, s, { onvifPort: 80 });
     field(bad, "PORT_TAKEN", "/properties/webServer/onvifPort", "порт HTTP");
@@ -223,7 +227,7 @@
     // Только чтение
     field(await setWeb(env, s, { onvifEnabled: false }), "VALIDATION_FAILED", "/properties/webServer/onvifEnabled", "onvifEnabled — только чтение");
     res = await setWeb(env, await get(env, S.store), null);
-    assert.eq([web(res.body).onvifPort, web(res.body).onvifEnabled], [8081, true], "null — снова умолчания");
+    assert.eq([webAll(res.body).onvifPort, webAll(res.body).onvifEnabled], [8081, true], "null — снова умолчания");
     // Умолчание onvifPort порт не занимает: прежний запрос не получает нового отказа (правка только добавляет)
     assert.status(await setWeb(env, res.body, { httpPort: 8081 }), 200, null, "HTTP на 8081, пока onvifPort не записан");
   }, { needs, layer: "profile:vms.webserver/1", since: "1.1" });

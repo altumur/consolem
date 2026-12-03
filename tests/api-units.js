@@ -283,12 +283,10 @@
     [dom].concat(kids).forEach((n) => check(n, "домен"));
     const servers = kids.filter((n) => n.kind === "server");
     assert.ok(servers.length && servers.every((n) => n.implements.includes("vms.server/1")), "серверы — вид server");
-    // Устройство без сервера (камера, IP-сервер, объект СКУД) стоит под доменом; в наборе все устройства на серверах, поэтому IP-сервер без serverId заводит сам тест
-    const made = await env.ok("POST", "/units", { items: [{ kind: "ipsrv", domainId: dom1(), name: "IP-сервер без сервера", properties: { subtype: "sip", ip: "192.168.77.7", port: 5060, vendor: "SIP Device", model: "SIP Device" } }] });
-    assert.ok(made.done.length, "IP-сервер без serverId создан");
-    const kids2 = await env.pages(`/tree/children?layout=servers&parentId=${dom.id}`);
-    const devs = kids2.filter((n) => n.kind === "camera" || n.kind === "ipsrv" || n.kind === "acfa");
-    assert.ok(devs.length && devs.every((n) => !("row" in n) && n.unit.uid === n.id), "устройство под доменом — вид устройства, строки row нет");
+    // Устройство без сервера под доменом — вид устройства, строки row нет (если такие есть: в наборе все устройства на серверах;
+    // заводит его отдельный тест ниже — так этому тесту не нужны createUnits и вид ipsrv)
+    const devs = kids.filter((n) => n.kind === "camera" || n.kind === "ipsrv" || n.kind === "acfa");
+    assert.ok(devs.every((n) => !("row" in n) && n.unit.uid === n.id), "устройство под доменом — вид устройства, строки row нет");
     assert.ok(!kids.some((n) => n.kind === "domain.shared"), "общие настройки домена (shape: document) — не узел");
     let server = null, under = [];
     for (const n of servers) {
@@ -312,6 +310,16 @@
     const archives = await env.pages(`/tree/children?layout=archives&parentId=${server.id}`);
     archives.forEach((n) => assert.ok(n.kind.startsWith("archive.") && n.implements.includes("vms.archive/1"), `хранилище ${n.name} — вид archive.*`));
   }, { needs: ["getTreeChildren", "listKinds", "layout:servers", "layout:archives"] });
+
+  // Вынесено из теста дерева выше (запрос владельца 151202Z, п. 1): прежний тест дерева не заводит объектов
+  test("/tree/children layout=servers: устройство без сервера (IP-сервер без serverId) — под доменом, вид устройства, строки row нет", async () => {
+    const env = await makeEnv();
+    const made = await env.ok("POST", "/units", { items: [{ kind: "ipsrv", domainId: dom1(), name: "IP-сервер без сервера", properties: { subtype: "sip", ip: "192.168.77.7", port: 5060, vendor: "SIP Device", model: "SIP Device" } }] });
+    assert.ok(made.done.length, "IP-сервер без serverId создан");
+    const kids = await env.pages(`/tree/children?layout=servers&parentId=${dom1()}`);
+    const devs = kids.filter((n) => n.kind === "camera" || n.kind === "ipsrv" || n.kind === "acfa");
+    assert.ok(devs.length && devs.every((n) => !("row" in n) && n.unit.uid === n.id), "устройство под доменом — вид устройства, строки row нет");
+  }, { needs: ["createUnits", "getTreeChildren", "layout:servers", "kind:ipsrv"] });
 
   test("/units/{uid}/creatable под контроллером — только SENSOR", async () => {
     const env = await makeEnv();

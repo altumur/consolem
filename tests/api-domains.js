@@ -75,6 +75,8 @@
   test("Домен: вид называет правила имени — nameSchema.maxLength 100; имена доменов набора в него входят", async () => {
     const env = await makeEnv();
     const kind = (await env.list("/kinds")).find((k) => k.kind === "domain");
+    // nameSchema необязательно: нет поля — правил нет, проверять нечего (запрос владельца 151202Z, п. 1)
+    if (!("nameSchema" in kind)) ApiTest.skip("у вида domain нет nameSchema");
     assert.eq(kind.nameSchema, { maxLength: 100 }, "nameSchema вида domain");
     assert.ok(FX.domains.every((d) => [...String(d.name).trim()].length <= 100), "имена доменов набора не длиннее 100 знаков");
   }, { needs: ["listKinds"] });

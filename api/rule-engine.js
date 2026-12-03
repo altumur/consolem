@@ -664,8 +664,10 @@
 
     /* ===== Каталог: что объявила система ===== */
 
-    // Необязательные поля действия без объекта: нет в справочнике — у действия их нет (reference.ruleActions)
-    const FIELDS_OPTIONAL = ["method", "body", "attach", "auth", "headers"];
+    // Поля действия без объекта — только из справочника (reference.ruleActions[].fields): с 0.54.0 вариант «действие системы»
+    // в RuleAction открыт, и каталог — единственный перечень полей. Поле не из fields этого действия — action.fieldNotDeclared.
+    // Пустое значение (null, "") поле не задаёт: его не судят
+    const SYS_KEYS = ["source", "action"];
     // Правило вне каталога: { field — раздел, issue } или null. ref — справочник системы; события и действия объектов —
     // описания видов
     function undeclared(r, ref) {
@@ -711,7 +713,7 @@
         const outOf = (f, v) => !!f.schema && Array.isArray(f.schema.enum) && !f.schema.enum.includes(v);
         const value = k.fields.find((f) => a[f.id] != null && a[f.id] !== "" && outOf(f, a[f.id]));
         if (value) return bad("steps", "action.fieldNotDeclared", { action: a.action, field: value.id });
-        const extra = FIELDS_OPTIONAL.find((f) => a[f] && !k.fields.some((x) => x.id === f));
+        const extra = Object.keys(a).find((f) => a[f] != null && a[f] !== "" && !SYS_KEYS.includes(f) && !k.fields.some((x) => x.id === f));
         if (extra) return bad("steps", "action.fieldNotDeclared", { action: a.action, field: extra });
         return null;
       };

@@ -301,6 +301,9 @@
   kindTest("channel", "Канал ввода-вывода: включение правится (enable), номер и имя — нет", async () => {
     const env = await makeEnv();
     const ch = await ofKind(env, "channel");
+    // До 0.36.0 enabled канала было только для чтения: такой системе проверять нечего (запрос владельца 151202Z, п. 1)
+    const en = (((await env.ok("GET", "/kinds/channel")).schema || {}).properties || {}).enabled;
+    if (!en || en.readOnly) ApiTest.skip("enabled канала только для чтения");
     assert.ok(!ch.writable || ch.writable.includes("enabled"), "Unit.writable не закрывает enabled");
     const off = await env.ok("PATCH", U(ch.uid), { properties: { enabled: false } }, v(ch));
     assert.eq(off.properties.enabled, false, "канал выключен");
@@ -2367,18 +2370,27 @@
   // Пробел F57: источник событий под IP-сервером
   test("Текстовый источник под IP-сервером (F57): его заводит сервер по признаку модели hasTextEventSources; вручную под IP-сервер не создать", async () => {
     const env = await makeEnv();
-    assert.ok((await env.ok("GET", "/kinds/eventsrc")).parents.includes("ipsrv") && (await env.ok("GET", "/kinds/ipsrv")).children.includes("eventsrc"), "виды разрешают связь");
-    assert.ok(!(await env.ok("GET", "/kinds/eventsrc")).createParents.includes("ipsrv"), "оператор под IP-сервером источник не создаёт");
-    const trait = (await env.ok("GET", "/kinds/ipsrv")).schema.allOf.find((x) => x.then && x.then.properties && x.then.properties.hasTextEventSources);
-    assert.ok(trait && trait.if.properties.model.const === "NVR5216", "признак задан у модели в справочнике");
-    const mk = (model, name) => made(env, { kind: "ipsrv", name, domainId: d1.id, properties: { subtype: "nvr", vendor: "Dahua", model, ip: "10.4.4.4", port: 80 } }).then((x) => x[0]);
-    const withText = await mk("NVR5216", "Регистратор с кассой");
+    // Признака hasTextEventSources или связи видов нет у системы — проверять нечего (запрос владельца 151202Z, п. 1).
+    // Производитель и модель — из признака
+    const ek = await env.ok("GET", "/kinds/eventsrc"), ik = await env.ok("GET", "/kinds/ipsrv");
+    const trait = ((ik.schema || {}).allOf || []).find((x) => x.then && x.then.properties && x.then.properties.hasTextEventSources);
+    if (!trait || !(ek.parents || []).includes("ipsrv")) ApiTest.skip("у вида ipsrv нет признака модели hasTextEventSources");
+    assert.ok((ik.children || []).includes("eventsrc"), "виды разрешают связь");
+    assert.ok(!(ek.createParents || []).includes("ipsrv"), "оператор под IP-сервером источник не создаёт");
+    const tp = trait.if.properties, textModel = tp.model.const, textVendor = tp.vendor ? tp.vendor.const : "Dahua";
+    if (ApiTest.fixtureName === "demo") assert.eq([textVendor, textModel], ["Dahua", "NVR5216"], "признак задан у модели в справочнике");
+    const mk = (model, name) => made(env, { kind: "ipsrv", name, domainId: d1.id, properties: { subtype: "nvr", vendor: textVendor, model, ip: "10.4.4.4", port: 80 } }).then((x) => x[0]);
+    const withText = await mk(textModel, "Регистратор с кассой");
     const kids = await env.pages(`/units?parentId=${withText.uid}&kind=eventsrc&limit=100`);
-    assert.eq(kids.map((x) => x.name), ["Текстовый канал 1"], "драйвер завёл источник");
-    const plain = await mk("NVR5232", "Регистратор без кассы");
-    assert.eq((await env.pages(`/units?parentId=${plain.uid}&kind=eventsrc&limit=100`)).length, 0, "у модели без признака источников нет");
-    assert.status(await act(env, plain, "replace", { model: "NVR5216", identifier: "9101" }), 200);
-    assert.eq((await env.pages(`/units?parentId=${plain.uid}&kind=eventsrc&limit=100`)).length, 1, "замена на такую модель завела источник");
+    assert.ok(kids.length >= 1, "драйвер завёл источник");
+    if (ApiTest.fixtureName === "demo") assert.eq(kids.map((x) => x.name), ["Текстовый канал 1"], "имя источника в наборе demo");
+    // Модель без признака — модель набора demo
+    if (ApiTest.fixtureName === "demo") {
+      const plain = await mk("NVR5232", "Регистратор без кассы");
+      assert.eq((await env.pages(`/units?parentId=${plain.uid}&kind=eventsrc&limit=100`)).length, 0, "у модели без признака источников нет");
+      assert.status(await act(env, plain, "replace", { model: textModel, identifier: "9101" }), 200);
+      assert.eq((await env.pages(`/units?parentId=${plain.uid}&kind=eventsrc&limit=100`)).length, 1, "замена на такую модель завела источник");
+    }
     const manual = await create(env, { kind: "eventsrc", name: "Вручную", parentId: withText.uid, properties: { vendor: "PosXml", model: "PosXml Device", ip: "10.3.3.4", port: 2600 } });
     assert.ok(manual.failed.length === 1, "создание вручную под IP-сервером — отказ");
   }, { needs: ["createUnits", "runUnitAction", "kind:eventsrc", "kind:ipsrv", "action:ipsrv/replace"], layer: "mechanism" });

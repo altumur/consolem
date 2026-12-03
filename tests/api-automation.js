@@ -169,6 +169,29 @@
     assert.status(await env.call("POST", "/rules", sysRule([http({ method: "POST" })])), 201, null, "значение из enum");
   }, { needs: ["createRule"] });
 
+  // С 0.54.0 вариант «действие системы» в RuleAction открыт (запрос владельца 151202Z, п. 4): поля действия задаёт только
+  // каталог reference.ruleActions[].fields. Новое действие с новым полем приходит каталогом, без правки схемы контракта
+  test("Действие системы (0.54.0): новое действие и его поле — только каталогом; поле не из каталога — action.fieldNotDeclared; тип — по schema каталога", async () => {
+    const SMS = { source: "ntf", action: "sms", fields: [{ id: "phone", schema: { type: "string" } }, { id: "retries", optional: true, schema: { type: "integer" } }] };
+    const env = await makeEnv({ fixturePatch: { reference: { ruleActions: ref.ruleActions.concat(SMS) } } });
+    const sms = (extra) => sysRule([Object.assign({ source: "ntf", action: "sms", phone: "+70000000000" }, extra)]);
+    const ok = await env.call("POST", "/rules", sms({ retries: 2 }));
+    assert.status(ok, 201, null, "новое действие с полями из каталога сохраняется");
+    assert.eq([ok.body.steps[0].phone, ok.body.steps[0].retries], ["+70000000000", 2], "поля нового действия — в ответе как есть");
+    const stray = await env.call("POST", "/rules", sms({ volume: 5 }));
+    assert.status(stray, 422, "NOT_SUPPORTED", "поле не из каталога");
+    assert.eq([stray.body.field, issue(stray), stray.body.params.issue.params.field], ["steps", "action.fieldNotDeclared", "volume"], "поле volume");
+    const old = await env.call("POST", "/rules", sms({ subject: "s" }));
+    assert.eq([old.status, issue(old), old.body.params.issue.params.field], [422, "action.fieldNotDeclared", "subject"], "поле схемы до 0.54.0, но не из fields этого действия");
+    const typ = await env.call("POST", "/rules", sms({ retries: "два" }));
+    assert.status(typ, 422, "VALIDATION_FAILED", "значение не по типу schema каталога");
+    assert.status(await env.call("POST", "/rules", Object.assign(sms({ volume: 5 }), { enabled: false })), 201, null, "выключенное правило с полем не из каталога хранится");
+    // Шаг управления или команда объекта с source и action — не действие системы: открытый вариант не пропускает их мимо своей схемы
+    const off = (step) => Object.assign(sysRule([step]), { enabled: false });
+    assert.status(await env.call("POST", "/rules", off({ control: "check", what: "online", source: "ntf", action: "sms" })), 422, "VALIDATION_FAILED", "шаг check с source");
+    assert.status(await env.call("POST", "/rules", off({ type: "unitAction", action: "record", target: null, params: {}, source: "ntf" })), 422, "VALIDATION_FAILED", "команда объекта с source");
+  }, { needs: ["createRule"] });
+
   // Раскладка клиента: id раскладок — enum у schema поля layoutId. Система без client.layout — SKIP по needs, а не пустой PASS
   test("Поле действия по schema: раскладка клиента вне enum у layoutId — action.fieldNotDeclared", async () => {
     const lay = ref.ruleActions.find((a) => a.source === "client" && a.action === "layout");
@@ -952,7 +975,7 @@
     assert.eq(await n(), was + 1, "есть в списке — запуск");
     assert.status(await unitEvent(env, camA.id, "tamper"), 200, null, "tamper принят");
     // События других видов: объявлены и принимаются, пока в наборе есть объект такого вида
-    const byKind = { relay: ["output.on"], server: ["server.down", "server.up", "license.lost", "license.ok", "load.high", "sched.edge"], volume: ["volume.error", "volume.ok"] };
+    const byKind = { relay: ["output.on"], server: ["server.down", "server.up", "license.lost", "load.high", "sched.edge"], volume: ["volume.error", "volume.ok"] };
     for (const [kind, list] of Object.entries(byKind)) {
       const u = (FX.units || []).find((x) => x.kind === kind);
       const desc = await env.call("GET", `/kinds/${kind}`);
