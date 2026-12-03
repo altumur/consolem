@@ -97,6 +97,12 @@ UiCheck(async ({ ok, until }) => {
   await until(() => sw());
   await toggle(false);
   await apply();
+  // Прототип 127: выключенный канал выключает свои входы и выходы (каскад вниз, F68) — выход выключен вместе с каналом
+  if (typeof ioKidsCascade === "function") {
+    ok(!(await srvOn(r.id)) && !(await srvOn(s.id)), "выход и вход выключены вместе с каналом");
+    cardReset();
+    return;
+  }
   open(r.id);
   await until(() => sw());
   ok(sw().classList.contains("on"), "выход включён");
