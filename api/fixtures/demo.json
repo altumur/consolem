@@ -893,6 +893,7 @@
     "archive.edge",
     "archive.incidents",
     "spk",
+    "demo_gateway/GATEWAY",
     "input.keyboard",
     "recognizer.ext",
     "tracker.global"
@@ -24814,6 +24815,271 @@
      "security_controller/KEYPAD"
     ]
    }
+  },
+  {
+   "kind": "demo_gateway/GATEWAY",
+   "origin": {
+    "system": "ngp",
+    "plugin": "demo_gateway",
+    "pluginVersion": "1.0.0"
+   },
+   "label": {
+    "key": "demo_gateway.object.gateway",
+    "text": "Шлюз вызывных панелей",
+    "lang": "ru"
+   },
+   "labelPlural": {
+    "key": "demo_gateway.object.gateway.plural",
+    "text": "Шлюзы вызывных панелей",
+    "lang": "ru"
+   },
+   "icon": "demo_gateway.gateway",
+   "parents": [
+    "server"
+   ],
+   "createParents": [
+    "server"
+   ],
+   "children": [
+    "demo_gateway/PANEL"
+   ],
+   "implements": [],
+   "capabilities": [
+    "create",
+    "rename",
+    "enable",
+    "delete",
+    "restore"
+   ],
+   "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "enabled": {
+      "x-label": {
+       "key": "demo_gateway.param.enabled",
+       "text": "Включён",
+       "lang": "ru"
+      },
+      "type": "boolean",
+      "default": true,
+      "x-ui-order": 1
+     },
+     "serverId": {
+      "x-label": {
+       "key": "demo_gateway.param.serverId",
+       "text": "Сервер",
+       "lang": "ru"
+      },
+      "type": "string",
+      "format": "uuid",
+      "readOnly": true,
+      "x-ref": {
+       "kinds": [
+        "server"
+       ]
+      },
+      "x-ui-widget": "ref",
+      "x-ui-order": 2,
+      "description": "Сервер шлюза — его родитель. Значение ставит сервер при создании; по нему шлюз находит GET /units?serverId="
+     },
+     "ip": {
+      "x-label": {
+       "key": "demo_gateway.param.ip",
+       "text": "IP-адрес",
+       "lang": "ru"
+      },
+      "type": "string",
+      "x-ui-order": 3,
+      "maxLength": 255,
+      "description": "Адрес шлюза в сети",
+      "x-search": true
+     },
+     "port": {
+      "x-label": {
+       "key": "demo_gateway.param.port",
+       "text": "Порт",
+       "lang": "ru"
+      },
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535,
+      "default": 5060,
+      "x-ui-order": 4
+     }
+    }
+   },
+   "actions": [
+    {
+     "id": "discover",
+     "label": {
+      "key": "demo_gateway.command.discover",
+      "text": "Найти устройства",
+      "lang": "ru"
+     },
+     "execution": "instant",
+     "scope": [
+      "unit"
+     ],
+     "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+     },
+     "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "items"
+      ],
+      "properties": {
+       "items": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "ip",
+          "port"
+         ],
+         "properties": {
+          "vendor": {
+           "type": "string",
+           "description": "Производитель"
+          },
+          "model": {
+           "type": "string",
+           "description": "Модель"
+          },
+          "firmware": {
+           "type": "string",
+           "description": "Версия прошивки"
+          },
+          "ip": {
+           "type": "string",
+           "description": "IP-адрес устройства"
+          },
+          "port": {
+           "type": "integer",
+           "minimum": 1,
+           "maximum": 65535
+          },
+          "mac": {
+           "type": "string",
+           "description": "MAC-адрес. Нет поля — плагин его не узнал"
+          }
+         }
+        },
+        "description": "Устройства, которые плагин нашёл в сети сервера шлюза. Уже добавленные тоже в списке: интерфейс сверяет ip и port с дочерними объектами шлюза"
+       }
+      }
+     }
+    }
+   ],
+   "events": []
+  },
+  {
+   "kind": "demo_gateway/PANEL",
+   "origin": {
+    "system": "ngp",
+    "plugin": "demo_gateway",
+    "pluginVersion": "1.0.0"
+   },
+   "label": {
+    "key": "demo_gateway.object.panel",
+    "text": "Вызывная панель",
+    "lang": "ru"
+   },
+   "labelPlural": {
+    "key": "demo_gateway.object.panel.plural",
+    "text": "Вызывные панели",
+    "lang": "ru"
+   },
+   "icon": "demo_gateway.panel",
+   "parents": [
+    "demo_gateway/GATEWAY"
+   ],
+   "createParents": [
+    "demo_gateway/GATEWAY"
+   ],
+   "implements": [],
+   "capabilities": [
+    "create",
+    "rename",
+    "delete",
+    "restore"
+   ],
+   "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "vendor": {
+      "x-label": {
+       "key": "demo_gateway.param.vendor",
+       "text": "Производитель",
+       "lang": "ru"
+      },
+      "type": "string",
+      "x-ui-order": 1,
+      "maxLength": 100
+     },
+     "model": {
+      "x-label": {
+       "key": "demo_gateway.param.model",
+       "text": "Модель",
+       "lang": "ru"
+      },
+      "type": "string",
+      "x-ui-order": 2,
+      "maxLength": 100
+     },
+     "firmware": {
+      "x-label": {
+       "key": "demo_gateway.param.firmware",
+       "text": "Прошивка",
+       "lang": "ru"
+      },
+      "type": "string",
+      "x-ui-order": 3,
+      "maxLength": 100
+     },
+     "ip": {
+      "x-label": {
+       "key": "demo_gateway.param.ip",
+       "text": "IP-адрес",
+       "lang": "ru"
+      },
+      "type": "string",
+      "x-ui-order": 4,
+      "maxLength": 255,
+      "x-search": true
+     },
+     "port": {
+      "x-label": {
+       "key": "demo_gateway.param.port",
+       "text": "Порт",
+       "lang": "ru"
+      },
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535,
+      "default": 5060,
+      "x-ui-order": 5
+     },
+     "mac": {
+      "x-label": {
+       "key": "demo_gateway.param.mac",
+       "text": "MAC-адрес",
+       "lang": "ru"
+      },
+      "type": "string",
+      "x-ui-order": 6,
+      "maxLength": 17
+     }
+    }
+   },
+   "actions": [],
+   "events": []
   },
   {
    "kind": "test.unknown",
@@ -50070,6 +50336,42 @@
      "30000043-0072-4000-8000-000000000003",
      "30000027-0002-4000-8000-000000000000"
     ]
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000339-0000-4000-8000-000000000000",
+   "kind": "demo_gateway/GATEWAY",
+   "parentId": "20000001-0000-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Шлюз вызывных панелей — проходная",
+   "version": "1",
+   "properties": {
+    "enabled": true,
+    "serverId": "20000001-0000-4000-8000-000000000000",
+    "ip": "192.168.1.200",
+    "port": 5060
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000340-0000-4000-8000-000000000000",
+   "kind": "demo_gateway/PANEL",
+   "parentId": "30000339-0000-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Вызывная панель — калитка",
+   "version": "1",
+   "properties": {
+    "vendor": "Beward",
+    "model": "DKS15120",
+    "firmware": "3.2.1",
+    "ip": "192.168.1.201",
+    "port": 5060,
+    "mac": "00:1A:2B:3C:4D:01"
    },
    "status": {
     "link": "online"

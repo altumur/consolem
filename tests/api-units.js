@@ -6,7 +6,8 @@
   // Виды плагинов и тестовые виды есть не в каждой системе (профиль «один домен» их не объявляет): тест, где вид назван
   // (литерал или CONTROLLER, SENSOR), получает needs "kind:<вид>" сам и без вида пропускается
   const PLUGIN_NEEDS = [[/CONTROLLER/, "kind:security_controller/CONTROLLER"], [/\bSENSOR\b|security_controller\/SENSOR/, "kind:security_controller/SENSOR"], [/test\.unknown|\bT\b|\bt[12]\(\)/, "kind:test.unknown"],
-    [/test\.perunit|\bPER\b/, "kind:test.perunit"], [/w2c\.example\/rows|\bROWS\b/, "kind:w2c.example/rows"], [/domain\.shared|\bDOC\b/, "kind:domain.shared"], [/KEYPAD/, "kind:security_controller/KEYPAD"]];
+    [/test\.perunit|\bPER\b/, "kind:test.perunit"], [/w2c\.example\/rows|\bROWS\b/, "kind:w2c.example/rows"], [/domain\.shared|\bDOC\b/, "kind:domain.shared"], [/KEYPAD/, "kind:security_controller/KEYPAD"],
+    [/GATEWAY/, "kind:demo_gateway/GATEWAY"], [/PANEL/, "kind:demo_gateway/PANEL"]];
   const test = (name, fn, opts) => {
     const text = name + String(fn), needs = ((opts && opts.needs) || []).slice();
     PLUGIN_NEEDS.forEach(([re, need]) => re.test(text) && !needs.includes(need) && needs.push(need));
@@ -16,6 +17,9 @@
   const CONTROLLER = "security_controller/CONTROLLER";
   const SENSOR = "security_controller/SENSOR";
   const KEYPAD = "security_controller/KEYPAD";
+  // Демо-плагин под сервером (пункт F82): шлюз вызывных панелей и панель под ним
+  const GATEWAY = "demo_gateway/GATEWAY";
+  const PANEL = "demo_gateway/PANEL";
   const kindPath = (kind) => `/kinds/${encodeURIComponent(kind)}`;
   const units = () => FX.units || [];
   const kindOf = (code) => (FX.kinds || []).find((k) => k.kind === code);
@@ -332,6 +336,70 @@
     assert.ok(!under.items.some((x) => x.kind === SENSOR), "датчика контроллера под камерой нет");
     assert.status(await env.call("GET", `/units/${UNKNOWN}/creatable`), 404, "NOT_FOUND", "нет объекта");
   }, { needs: ["getCreatable"] });
+
+  // Пункт F82: объект плагина под сервером — по родителю (parents server) и по ссылке serverId (readOnly). Механизм — создание по
+  // createParents, отказы и схема итога команды. Поведение демо-плагина (serverId по родителю, список находок, отказы discover) —
+  // хук стенда (ConsolemProfiles.KINDS, api/BACKEND.md, «Хук вида без профиля»): бэкенд его не повторяет, стенд бэкенда (?api=) эти
+  // проверки пропускает
+  test("Плагин под сервером (F82): creatable сервера называет GATEWAY; в корень — 422 PARENT_MISMATCH; serverId от клиента — 422 (readOnly); под сервером — создан; PANEL — под шлюзом, не под сервером; встроенный сервер — serverId по родителю, ?serverId= находит, в раскладке servers — один раз под сервером", async () => {
+    const env = await makeEnv();
+    const gw = ofKind(GATEWAY)[0], srv = gw.parentId;
+    const can = await env.ok("GET", `/units/${srv}/creatable`);
+    assert.ok(can.items.some((x) => x.kind === GATEWAY && x.allowed), "под сервером создаётся шлюз");
+    assert.ok(!can.items.some((x) => x.kind === PANEL), "панели под сервером нет");
+    const res = await env.ok("POST", "/units", { items: [
+      { kind: GATEWAY, domainId: dom1(), properties: { ip: "10.9.0.1" } },
+      { kind: GATEWAY, parentId: srv, properties: { ip: "10.9.0.2", serverId: srv } },
+      { kind: GATEWAY, parentId: srv, name: "Шлюз — проверка", properties: { ip: "10.9.0.3" } },
+    ] });
+    assert.eq(res.failed.map((x) => [x.index, x.code, x.field]), [[0, "PARENT_MISMATCH", "/parentId"], [1, "VALIDATION_FAILED", "/properties/serverId"]], "в корень — нет; serverId (readOnly) задаёт не клиент");
+    assert.eq(res.done.map((x) => x.index), [2], "под сервером — создан");
+    const made = res.done[0].units[0];
+    assert.eq(made.parentId, srv, "родитель — сервер");
+    const panels = await env.ok("POST", "/units", { items: [
+      { kind: PANEL, parentId: srv, properties: { ip: "10.9.0.10", port: 5060 } },
+      { kind: PANEL, parentId: made.uid, properties: { vendor: "Akuvox", model: "R20A", firmware: "20.30.2.115", ip: "10.9.0.11", port: 5060, mac: "0C:11:05:1A:2B:0B" } },
+    ] });
+    assert.eq(panels.failed.map((x) => [x.index, x.code, x.field]), [[0, "PARENT_MISMATCH", "/parentId"]], "панель под сервером — нет");
+    assert.eq(panels.done.map((x) => [x.index, x.units[0].parentId, x.units[0].properties.ip]), [[1, made.uid, "10.9.0.11"]], "панель под шлюзом — создана");
+    if (ApiTest.external) return "стенд бэкенда: serverId и место в раскладке — хук встроенного сервера, не проверялись";
+    assert.eq([gw.properties.serverId, made.properties.serverId], [srv, srv], "встроенный сервер: serverId — родитель");
+    const bySrv = await env.pages(`/units?serverId=${srv}&kind=${encodeURIComponent(GATEWAY)}`);
+    assert.eq(sorted(uids(bySrv)), sorted([gw.uid, made.uid]), "?serverId= находит шлюзы сервера");
+    const under = await env.pages(`/tree/children?layout=servers&parentId=${srv}`);
+    assert.eq(under.filter((n) => n.id === made.uid).length, 1, "в раскладке servers — один раз под сервером");
+    const top = await env.pages(`/tree/children?layout=servers&parentId=${made.domainId}`);
+    assert.ok(!top.some((n) => n.id === made.uid), "под доменом шлюза нет");
+  }, { needs: ["getCreatable", "createUnits", "listUnits", "getTreeChildren"] });
+
+  test("Плагин под сервером (F82): команда discover шлюза — итог по схеме result команды, лишний параметр — 422; встроенный сервер — постоянный список с заведённой панелью, сервер без связи — 409 SERVER_OFFLINE, шлюз выключен — 409 DEVICE_REFUSED (reason disabled), команда без хука — прежний итог", async () => {
+    const env = await makeEnv();
+    const gw = ofKind(GATEWAY)[0];
+    const desc = ((await env.ok("GET", kindPath(GATEWAY))).actions || []).find((a) => a.id === "discover");
+    assert.ok(desc && desc.result, "у вида есть команда discover со схемой result");
+    const res = await env.ok("POST", actionPath(gw.uid, "discover"), { params: {} });
+    assert.eq(ConsolemContract.validate(desc.result, res.result, "", { dir: "read" }), [], "итог — по ActionDescriptor.result");
+    invalid(await env.call("POST", actionPath(gw.uid, "discover"), { params: { subnet: "10.0.0.0/8" } }), "/params/subnet", "additionalProperties", "параметров у discover нет");
+    if (ApiTest.external) return "стенд бэкенда: список находок и отказы — хук встроенного сервера, не проверялись";
+    const items = res.result.items;
+    assert.ok(Array.isArray(items) && items.length >= 3 && items.length <= 5, "3–5 устройств");
+    items.forEach((x) => assert.eq(Object.keys(x).sort(), ["firmware", "ip", "mac", "model", "port", "vendor"], `поля устройства ${x.ip}`));
+    assert.eq((await env.ok("POST", actionPath(gw.uid, "discover"), { params: {} })).result.items, items, "список постоянный");
+    const have = units().filter((u) => u.parentId === gw.uid && u.kind === PANEL);
+    assert.ok(have.length && have.every((p) => items.some((x) => x.ip === p.properties.ip && x.port === p.properties.port)), "уже заведённая панель — в списке (тот же ip и port)");
+    // Сервер без связи: шлюз, заведённый под ним
+    const off = units().find((u) => u.kind === "server" && u.domainId && (u.status || {}).link === "offline" && u.properties.allocated);
+    const made = (await env.ok("POST", "/units", { items: [{ kind: GATEWAY, parentId: off.uid, properties: {} }] })).done[0].units[0];
+    assert.status(await env.call("POST", actionPath(made.uid, "discover"), { params: {} }), 409, "SERVER_OFFLINE", "сервер без связи");
+    // Шлюз выключен
+    assert.status(await env.call("PATCH", unitPath(gw.uid), { properties: { enabled: false } }, { "If-Match": await env.etag(unitPath(gw.uid)) }), 200, null, "выключить шлюз");
+    const no = await env.call("POST", actionPath(gw.uid, "discover"), { params: {} });
+    assert.status(no, 409, "DEVICE_REFUSED", "шлюз выключен");
+    assert.eq((no.body.params || {}).reason, "disabled", "причина — disabled");
+    // Команда вида без хука: итог — постоянные значения по схеме result, списка нет
+    const ping = await env.ok("POST", actionPath(t1().uid, "ping"), { params: { count: 1 } });
+    assert.eq(Object.keys(ping.result), ["rttMs"], "ping — прежний итог");
+  }, { needs: ["getKind", "runUnitAction", "createUnits", "patchUnit", "kind:test.unknown"] });
 
   test("/units/{uid}/schema — схема объекта у вида со schemaPerUnit, у остальных — 422", async () => {
     const env = await makeEnv();

@@ -34,6 +34,10 @@
      выполнено, {code} — нет и почему (код строки cond.devices), undefined — условие не этого профиля. ruleCheck(what, unit,
      check, ctx) → boolean | undefined — шаг check правила: прошла проверка или нет, undefined — проверка не этого профиля.
      unit — запись движка правил (api/rule-engine.js, recOf): свойства и status.observed полями, id, type — вид; ctx — {units};
+   - KINDS[код вида] (не профиль) — хук вида стенда без профиля (демо-плагин набора): тот же интерфейс, сервер зовёт его после
+     хуков профилей вида. Хуки профилей главнее: сервер берёт первый хук с нужной функцией или командой (actions[id] или
+     actions["*"]), KINDS только добавляет то, чего у профилей вида нет. Так встроенный сервер изображает поведение плагина
+     (команда discover шлюза demo_gateway);
    - RULE_ACTIONS (не хук: список рядом с HOOKS) — действия профилей без объекта для движка правил: {source, action, fields —
      обязательные поля, tpl? — поля-шаблоны}. Проверки шага check система объявляет в reference.ruleChecks (обязательно с 0.32.0);
    - остальное в хуке — общий код старого и нового пути (nameProblem, assign, check, format…). */
@@ -3406,6 +3410,35 @@
     },
   };
 
+  /* ===== Демо-плагин demo_gateway — шлюз вызывных панелей под сервером (пункт F82; вид стенда без профиля) ===== */
+
+  // Что «находит» шлюз командой discover: список стенда, постоянный. Первая панель уже заведена в наборе demo под шлюзом
+  // (тот же ip и port) — по ней интерфейс показывает «Уже добавлено»
+  const GATEWAY_FOUND = [
+    { vendor: "Beward", model: "DKS15120", firmware: "3.2.1", ip: "192.168.1.201", port: 5060, mac: "00:1A:2B:3C:4D:01" },
+    { vendor: "Akuvox", model: "R20A", firmware: "20.30.2.115", ip: "192.168.1.202", port: 5060, mac: "0C:11:05:1A:2B:02" },
+    { vendor: "Hikvision", model: "DS-KV6113-WPE1", firmware: "2.2.45", ip: "192.168.1.203", port: 5060, mac: "BC:AD:28:3C:4D:03" },
+    { vendor: "Dahua", model: "VTO2202F-P", firmware: "4.300.0000000.4", ip: "192.168.1.204", port: 5060, mac: "3C:EF:8C:1A:2B:04" },
+  ];
+  const gateway = {
+    // Сервер шлюза — его родитель: serverId (readOnly, x-ref на сервер) ставит сервер, по нему шлюз находят ?serverId=
+    beforeCreate(u, parent) {
+      if (parent && !parent.fresh) props(u).serverId = parent.uid;
+      return null;
+    },
+    actions: {
+      // Поиск устройств плагином на сервере шлюза: сервер без связи — 409 SERVER_OFFLINE, шлюз выключен — 409 DEVICE_REFUSED
+      discover(u, params, ctx) {
+        const s = ctx.byId("servers", props(u).serverId || u.parentId);
+        if (offline(s)) return ctx.problem(409, "SERVER_OFFLINE", "Сервер не отвечает");
+        if (props(u).enabled === false) return ctx.problem(409, "DEVICE_REFUSED", "Шлюз выключен: устройства не найти", { params: { reason: "disabled" } });
+        return { result: { items: clone(GATEWAY_FOUND) } };
+      },
+    },
+  };
+  // Хуки видов стенда без профиля — по коду вида (демо-плагины набора): сервер зовёт их после хуков профилей вида
+  const KINDS = { "demo_gateway/GATEWAY": gateway };
+
   const HOOKS = {
     "vms.domain.storage/1": {}, "vms.domain.ptz/1": {}, "vms.domain.time/1": {}, "vms.domain.video/1": {},
     "vms.domain.alarms/1": domainAlarms, "vms.domain.maps/1": domainMaps, "vms.domain.export/1": domainExport,
@@ -3428,8 +3461,8 @@
     { source: "client", action: "program", fields: ["path", "roleId"] },
   ];
 
-  // DEVICE — хуки всех видов таблицы devices: сервер зовёт их первыми, затем хуки профилей вида
-  const api = { HOOKS, DEVICE: device, RULE_ACTIONS, flat, isProblem };
+  // DEVICE — хуки всех видов таблицы devices: сервер зовёт их первыми, затем хуки профилей вида, затем KINDS — хук вида по коду
+  const api = { HOOKS, DEVICE: device, KINDS, RULE_ACTIONS, flat, isProblem };
   if (typeof window !== "undefined") window.ConsolemProfiles = api;
   if (typeof module !== "undefined") module.exports = api;
 })();

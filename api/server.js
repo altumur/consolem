@@ -588,10 +588,13 @@
       fileClaim: (id) => { const x = files.get(id); if (x) x.claimed = true; },
     };
     // Хуки вида — по его профилям (implements), только те, что сервер знает. У устройств (таблица devices) первыми — общие
-    // хуки устройства (DEVICE: система, папки, ссылки, сервер-исполнитель, удаление), затем — профилей
+    // хуки устройства (DEVICE: система, папки, ссылки, сервер-исполнитель, удаление), затем — профилей. Последний — хук вида стенда
+    // без профиля по коду вида (Profiles.KINDS: демо-плагин набора); у остальных видов его нет. Хуки профилей главнее: actionRun
+    // и hookOf берут первый подходящий, KINDS только добавляет то, чего у профилей вида нет
     const hooksOf = (kind) => {
       const own = [...new Set(((kinds.get(kind) || {}).implements || []).map((p) => HOOKS[p]).filter(Boolean))];
-      return tableOf(kind) === "devices" && kinds.get(kind) ? [hDevice].concat(own) : own;
+      const mine = kinds.get(kind) && Object.hasOwn(Profiles.KINDS || {}, kind) ? [Profiles.KINDS[kind]] : [];
+      return (tableOf(kind) === "devices" && kinds.get(kind) ? [hDevice].concat(own) : own).concat(mine);
     };
     // Что уходит и что меняется с объектом — по всем его хукам (dependents): у камеры — дочерние, строки незнакомых видов
     // под ней, камеры, что пишут по её детекторам

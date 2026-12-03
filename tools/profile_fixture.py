@@ -75,6 +75,8 @@ LIST_EVENT_PARAMS = ["listId", "entryId"]
 PLUGIN_KINDS += ["input.keyboard", "acfa_zone", "acfa_zonegroup"]
 # Профиль vms.detector/1 1.12 (пункт F63): внешний распознаватель и мультикамерный трекер под сервером — у профиля «один домен» их нет
 PLUGIN_KINDS += ["recognizer.ext", "tracker.global"]
+# Демо-плагин «Шлюз вызывных панелей» под сервером (пункт F82): плагинов у профиля «один домен» нет
+PLUGIN_KINDS += ["demo_gateway/GATEWAY", "demo_gateway/PANEL"]
 DROP_PROPS = {"det": ["analyticsKind", "extraZones", "direction", "objectSize", "classes", "confidence", "minDurationSec", "plateWidth", "crowdMin", "crowdHoldSec", "stillSec", "externalRecognizer",
   # Контракт 0.13.0: запись и показ маски и треков — в профиле «один домен» их тоже нет
   "recordMask", "recordTracks", "showMask", "showTracks", "showTrackLifespan",
