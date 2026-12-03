@@ -4,6 +4,8 @@
 const t124q = (sel) => () => document.querySelector(sel);
 const t124text = (sel, re) => () => [...document.querySelectorAll(sel)].find((e) => re.test(e.textContent));
 const t124when = (cond, at) => () => (cond() ? at() : null);
+// Ждать условия дольше, чем движок ждёт элемент шага (около 5 с): очередь «Применить всё» идёт по камере за раз
+const t124wait = (cond, ms = 30000) => async () => { for (let t = 0; t < ms && !cond(); t += 100) await new Promise((r) => setTimeout(r, 100)); };
 
 Tour.add({
   id: "draft124",
@@ -11,16 +13,10 @@ Tour.add({
   why: "В прототипе одна модель правки: ничего не уходит на сервер без «Применить», а чужая правка видна в плане.",
   steps: (() => {
     const q = t124q, byText = t124text, when = t124when;
-    const cams = () => devicePool.filter((n) => n.type === "camera" && isApiDevice(n) && servers.find((s) => s.id === n.srvId)?.online !== false);
-    // Камеры выбираются один раз: по ходу показа имя первой меняется («коллега» переименует её)
-    let ids = null;
-    const pickIds = () => {
-      if (ids) return ids;
-      const xs = cams(), a = xs.find((n) => n.name === "Главный вход") || xs[0];
-      const b = xs.find((n) => n !== a && n.srvId === a.srvId && n.enabled !== false) || xs.find((n) => n !== a);
-      return (ids = [a.id, b.id]);
-    };
-    const camA = () => find(pickIds()[0])?.n, camB = () => find(pickIds()[1])?.n;
+    // Камеры учебного набора по ID: «Главный вход» и «Парковка», один сервер. Склад дерева грузится по папкам,
+    // поэтому показ их дочитывает (hwEnsure), а не ищет среди уже загруженных
+    const CAM_A = "30000013-0000-4000-8000-000000000000", CAM_B = "30000038-0000-4000-8000-000000000000";
+    const camA = () => find(CAM_A)?.n, camB = () => find(CAM_B)?.n;
     const row = (n) => () => n() && document.querySelector(`#tree .n[data-pick="${n().id}"]`);
     const nameInp = q('input[data-df="Имя"]');
     const planBtn = byText("#cardFoot button", /^Показать план/);
@@ -41,8 +37,8 @@ Tour.add({
     return [
       { ch: { id: "one-name", title: "Дерево и карточка правят одно имя", why: "В index.html имя из дерева сразу уходит на сервер, а черновик карточки его скрывает. В прототипе обе правки — в одном черновике." },
         say: "Откроем камеру и изменим имя в карточке. Как и в index.html, правка карточки ждёт «Применить».",
-        before: () => {
-          goApp("hw"); pick(camA().id); goTab("gen");
+        before: async () => {
+          goApp("hw"); await hwEnsure([CAM_A, CAM_B]); pick(CAM_A, { force: true }); goTab("gen");
           if (typeof csEditSet === "function") csEditSet(camA().id, "ident", true);
           paint();
           const el = nameInp();
@@ -51,7 +47,7 @@ Tour.add({
         at: nameInp, act: "type", text: "Вход — карточка" },
       { say: "Теперь переименуем ту же камеру в дереве. В index.html это имя сразу ушло бы на сервер, а карточка показала бы своё имя и при «Применить» затёрла бы его.",
         before: treeRename(camA), at: q(".nm-inp"), act: "type", text: "Вход — дерево" },
-      { say: "В прототипе имя из дерева легло в тот же черновик. Курсив значит: имя ещё не применено. На сервере у камеры прежнее имя.",
+      { say: "Здесь имя из дерева легло в тот же черновик. Курсив значит: имя ещё не применено. На сервере у камеры прежнее имя.",
         before: treeCommit, at: () => row(camA)()?.querySelector(".nm-draft") },
       { say: "Карточка показывает то же имя. Правка одна, а не две.", before: () => paint(), at: nameInp },
 
@@ -65,7 +61,7 @@ Tour.add({
       { say: "Расхождения больше нет. Применим позже, вместе с правками других камер.", at: when(() => !conflict(), q("#bmodal [data-plan-apply]")) },
 
       { ch: { id: "tab-draft", title: "Один черновик на вкладку", why: "В index.html уход на другой объект спрашивает, сбросить ли правки. В прототипе правки ждут, а «Применить всё» отправляет их вместе." },
-        say: "Перейдём на другую камеру. index.html спросил бы, что сделать с правками. Прототип не спрашивает: правки первой камеры ждут в черновике.",
+        say: "Перейдём на другую камеру. index.html спросил бы, что сделать с правками. Здесь вопроса нет: правки первой камеры ждут в черновике.",
         before: () => closeBulkModal(), at: row(camB), act: "click" },
       { say: "У первой камеры в дереве метка «не применено».", at: when(() => sel === camB().id, () => row(camA)()?.querySelector(".draft-chip")) },
       { say: "Переименуем и вторую камеру в дереве.", before: treeRename(camB), at: q(".nm-inp"), act: "type", text: "Парковка — черновик" },
@@ -75,7 +71,7 @@ Tour.add({
       { say: "Консоль применяет правки по одной камере. Каждая строка плана проходит сверку с сервером.",
         at: when(() => draftAllBusy || !draftAllRows().length, row(camA)) },
       { say: "Готово: обе камеры на сервере. Итог: без «Применить» ничего не уходит на сервер, чужая правка видна в плане, а правки разных объектов ждут в одном черновике вкладки.",
-        at: when(() => !draftAllBusy && !draftAllRows().length, row(camB)) },
+        before: t124wait(() => !draftAllBusy && !draftAllRows().length), at: when(() => !draftAllBusy && !draftAllRows().length, row(camB)) },
     ];
   })(),
 });

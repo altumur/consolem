@@ -6848,7 +6848,11 @@ function hwApplyServer(r){
 }
 function hwApplyDomain(r){
   const d=domainById(r.id);if(!d)return;
-  d.name=r.name;d.online=r.online;d.summary=r.stateSummary||null;
+  // Прототип 124: поле, которое не правили, сдвигает и снимок черновика (как hwFresh у устройств). Иначе перечитывание
+  // перед «Применить» дало бы в плане строку «summary» и шаг без записи. Имя домена правят в edits, не в узле
+  const base=draftOwn(r.id)?.snap,J=JSON.stringify;
+  const put=(k,v)=>{if(base&&J(d[k])===J(base[k]))base[k]=v;d[k]=v};
+  put("name",r.name);put("online",r.online);put("summary",r.stateSummary||null);
   hwVer.set(r.id,r.version);
 }
 // Созданные устройства (ответ сервера): родитель первым, дочерние — за ним
@@ -7399,7 +7403,8 @@ function problemText(e,n){
     NOT_FOUND:i18n("объект не найден"),
     UPSTREAM_UNAVAILABLE:e?.problem?.params?.reason==="starting"?i18n("бэкенд ещё запускается, повторите позже"):i18n("сервер недоступен, повторите"),
     NOT_REVERTIBLE:e?.problem?.params?.reason==="notOwn"?i18n("это операция другого пользователя: отменить и повторить можно только свои"):e?.problem?.params?.reason==="notLast"?i18n("можно откатить только последнюю операцию"):i18n("откатить нельзя. Срок истёк, или операция уже откачена"),
-    NOT_SUPPORTED:e?.problem?.params?.reason==="folders"||e?.params?.reason==="folders"?i18n("откат не действует на папки. Консоль не вернёт состав папки"):e?.problem?.params?.issue?i18n("Система этого не исполняет"):i18n("этого не вернуть"),
+    // Прототип 124: имя из дерева уходит по «Применить» шагом операции — отказ по полю имени тем же текстом, что у дерева в index.html
+    NOT_SUPPORTED:/\/(properties\/)?short$/.test(e?.problem?.field||"")?i18n("Сервер не меняет короткое имя этого объекта"):/\/name$/.test(e?.problem?.field||"")?i18n("Сервер не меняет имя этого объекта"):e?.problem?.params?.reason==="folders"||e?.params?.reason==="folders"?i18n("откат не действует на папки. Консоль не вернёт состав папки"):e?.problem?.params?.issue?i18n("Система этого не исполняет"):i18n("этого не вернуть"),
   }[code]||(e?.status===0||!code?i18n("сервер не ответил"):`${i18n("ошибка")}: ${code}`);
 }
 // 403 словами: правило называет чужое (params.target — {uid} или область {area, uid}), команде или пути объекта не
@@ -10369,6 +10374,9 @@ function draftPark(){
   TAB_DRAFT.set(id,{base:cardBase,draft:cardDraft});
   cardDraft=null;cardBase=null;dirty=false;
 }
+// Прототип 124: правки edits (имя домена) — часть черновика объекта. Выбор другого объекта их не стирает: они ждут «Применить»
+// вместе с черновиком вкладки. Стираются правки объектов без черновика — как editClear в index.html
+function editKeepDrafts(){Object.keys(edits).forEach(k=>{const[id]=splitEditKey(k);if(!TAB_DRAFT.has(id)&&cardDraft?.id!==id)delete edits[k]})}
 function draftUnpark(id){
   const rec=TAB_DRAFT.get(id);if(!rec||cardDraft)return;
   TAB_DRAFT.delete(id);cardBase=rec.base;cardDraft=rec.draft;dirty=true;
@@ -10636,6 +10644,8 @@ function draftSave(){
   }catch(e){console.warn("draftSave",e)}
 }
 async function draftRestore(){
+  // Учебный режим делит sessionStorage с рабочей вкладкой: рабочий черновик в показ не берём и не стираем
+  if(window.Tour?.demo)return;
   let saved=null;try{saved=JSON.parse(sessionStorage.getItem(DRAFT_KEY)||"null")}catch(e){}
   if(!saved)return;
   sessionStorage.removeItem(DRAFT_KEY);
@@ -12391,7 +12401,7 @@ function renamePatch(field,v){return field==="name"?{name:v}:{properties:{[field
 const DRAFT_NAME_FLD={name:"Имя",short:"Короткое имя"};
 function treeDraftRename(n,field,v,kind){
   const rec=draftFor(n),cur=String(n[field]??"");
-  if(kind==="domain"&&field==="name"){const key=`${n.id}:name`;if(v===cur)delete edits[key];else edits[key]=v}
+  if(kind==="domain"&&field==="name"){const key=editKey(n.id,"name");if(v===cur)delete edits[key];else edits[key]=v}
   else{
     const l=DRAFT_NAME_FLD[field],fs=rec.draft.fields,was=fs[l],from=was?was.from:cur;
     if(v===from)delete fs[l];else fs[l]={from,to:v,base0:was?was.base0:n[field]};
@@ -12403,7 +12413,7 @@ function treeDraftRename(n,field,v,kind){
 // Имя из черновика вкладки, если оно там есть: дерево показывает его курсивом
 function draftNameOf(n,field){
   const d=cardDraft&&cardDraft.id===n.id?cardDraft:TAB_DRAFT.get(n.id)?.draft;
-  if(field==="name"&&handOf(n,"domain")){const v=edits[`${n.id}:name`];if(v!=null)return v}
+  if(field==="name"&&handOf(n,"domain")){const v=edits[editKey(n.id,"name")];if(v!=null)return v}
   const f=d?.fields?.[DRAFT_NAME_FLD[field]];return f?f.to:null;
 }
 function commitTreeRename(id,val){
@@ -14482,7 +14492,7 @@ function pick(id,opts){
   if(selCtx&&selCtx.startsWith("f:"))selFolder=selCtx.slice(2);
   if(handOf(f.n,"folder"))selFolder=id;
   else{const own=foldersOfDevice(path(id)[0].id);if(own.length&&!own.some(x=>x.id===selFolder))selFolder=own[0].id}
-  const flTab=flDomainTab(f.n);pushRecent(id);sel=id;detHostRow=null;tab=opts?.tab||archCtxTab(f.n,selCtx)||archSliceTab(f.n)||flTab||(slice==="det"&&handCam(f.n)?"det":tabKeep(f.n));setD(false);editClear();expandTo(id,selCtx);archSliceOpen(f.n);if(opts?.archKind)archTbl.kind=opts.archKind;
+  const flTab=flDomainTab(f.n);pushRecent(id);sel=id;detHostRow=null;tab=opts?.tab||archCtxTab(f.n,selCtx)||archSliceTab(f.n)||flTab||(slice==="det"&&handCam(f.n)?"det":tabKeep(f.n));setD(false);editKeepDrafts();expandTo(id,selCtx);archSliceOpen(f.n);if(opts?.archKind)archTbl.kind=opts.archKind;
   if(multi&&canMultiPick(f.n)){
     bulkPeek=false;
     // Ctrl/Shift-выбор включает режим галочек: выборка должна быть видна.
@@ -48070,6 +48080,8 @@ function volsToItems(from,to){
 function isApiTarget(n){return isApiDevice(n)||(!!n&&typeIn(n,["server","domain","archive","vol"])&&hwVer.has(n.id))}
 // Строка плана сервера или домена → изменение; null — не выразить через API
 function srvRowToApi(n,r){
+  // Прототип 124: имя хранилища и тома из дерева лежит в черновике полем «Имя» — шаг операции, а не правка кэша
+  if((n.type==="archive"||n.type==="vol")&&r.fld&&r.prop==="name")return{name:String(r.to??"").trim()};
   if(n.type==="archive"&&r.key==="recordMode")return{recordMode:r.to||null};
   if(n.type==="vol")return r.key?volFieldToApi(r.key,r.to):null;
   if(n.type==="archive"){
@@ -48141,6 +48153,12 @@ function planMergeLead(r,d){
   return r.merge?d.find(x=>x.merge===r.merge&&x.schemaProp===r.schemaProp&&(x.node||null)===(r.node||null))||r:r;
 }
 function cardApiItemsOwn(n,d){
+  // Прототип 124: имя папки из дерева лежит в черновике полем «Имя» — шаг patch операции, как у объекта формы по схеме
+  if(handOf(n,"folder")&&hwVer.has(n.id)){
+    const items=[];
+    for(const r of d){if(r.node&&r.node!==n||!(r.fld&&r.prop==="name"))return null;items.push({uid:n.id,patch:{name:String(r.to??"").trim()}})}
+    return items;
+  }
   if(!isApiTarget(n))return null;
   const items=[];
   // Строки с общим merge — одна строка: значение — карта всех строк
