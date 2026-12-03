@@ -7026,6 +7026,7 @@ async function hwFullAll(ids){
 // иначе событие entity.deleted сочтёт кэш устаревшим и перечитает всё, с потерей черновиков
 function hwRemoveFolder(id){
   const f=folderById(id);if(!f)return;
+  const pre=draftLive();
   const parent=folderParent(id);
   if(parent)parent.folders=parent.folders.filter(x=>x.id!==id);
   else{const i=folders.findIndex(x=>x.id===id);if(i>=0)folders.splice(i,1)}
@@ -7034,10 +7035,12 @@ function hwRemoveFolder(id){
   gone.forEach(x=>{hwVer.delete(x);open.delete(x)});
   if(gone.includes(selFolder))selFolder=null;
   treeMatchCache.clear();searchMatchCache.clear();
+  draftGoneAfter(pre);
 }
 // Удалённое устройство (ответ сервера): из дерева, папок и записи по детекторам
 function hwRemoveDevice(id){
   const f=find(id);if(!f)return;
+  const pre=draftLive();
   if(handOf(f.n,"ipsrv"))ipsrvCameras(f.n).forEach(c=>hwReparent(c,null,nodeDomainId(f.n)));
   const gone=new Set();walk(n=>gone.add(n.id),[f.n],null);gone.add(id);
   const list=f.p?f.p.devices:devicePool.includes(f.n)?devicePool:servers.find(s=>s.devices.includes(f.n))?.devices;
@@ -7047,6 +7050,7 @@ function hwRemoveDevice(id){
   walkAll(n=>{if(n.recDets)n.recDets=n.recDets.filter(y=>!gone.has(y))});
   gone.forEach(x=>{hwVer.delete(x);delete DEVICE_DOMAIN[x]});
   remakeAcfa();treeMatchCache.clear();searchMatchCache.clear();
+  draftGoneAfter(pre);
 }
 // Объект кэша → новое устройство для POST /devices: поля — по именам контракта,
 // дочерние — в children; id выдаст сервер
@@ -7319,7 +7323,7 @@ async function hwReload(){
   const rows=[],recs=[];
   for(let i=0;i<ids.length;i+=LIM.idsMax)rows.push(...(await API.get("/units",{ids:ids.slice(i,i+LIM.idsMax).join(",")})).items);
   for(let i=0;i<full.length;i+=16)recs.push(...await Promise.all(full.slice(i,i+16).map(id=>unitFullGet(id).catch(()=>null))));
-  const keep=cardKeepBefore();
+  const keep=cardKeepBefore(),kept=draftKeepBefore();
   hwPut(L);
   for(let left=rows;left.length;){
     const next=left.filter(r=>r.parentId&&!find(r.parentId)&&left.some(x=>x.uid===r.parentId));
@@ -7329,7 +7333,7 @@ async function hwReload(){
   }
   recs.filter(Boolean).forEach(unitFullApply);
   remakeAcfa();treeMatchCache.clear();searchMatchCache.clear();
-  cardKeepAfter(keep);
+  draftKeepAfter(kept,keep);
   discRead.clear();
   await Promise.all(disc.map(discLoad));
   await treeNeed();
@@ -10259,6 +10263,80 @@ function cancelEdits(){editClear();setD(false);paint();toast("Отменено")
 let cardBase=null,cardDraft=null,cardFootRaf=0;
 const CARD_SKIP=new Set(["devices","online","cpu","ram","net","disk","bytes","shrink","replicaLagSec","depthDays","recordState","recordReason","writableFields","web","webCert","webRes"]);
 function cardClone(n){try{return JSON.parse(JSON.stringify(n))}catch(e){return{}}}
+// ── Прототип 124: объект черновика удалён, полное перечитывание ──
+// Объекты черновика вкладки с правками: [{id, name, k}] — открытый и отложенные
+function draftLive(){
+  const out=[];
+  if(cardDraft&&find(cardDraft.id)){const k=cardDiff().length;if(k)out.push({id:cardDraft.id,name:locName(find(cardDraft.id).n),k})}
+  TAB_DRAFT.forEach((rec,id)=>{if(id===cardDraft?.id)return;const f=find(id);if(!f)return;const k=withDraft(rec,()=>cardDiff().length);if(k)out.push({id,name:locName(f.n),k})});
+  return out;
+}
+// Объекта больше нет (удалил я или другой пользователь) — его правки снимаются из черновика, и консоль об этом говорит
+function draftGoneAfter(pre){
+  const gone=(pre||[]).filter(x=>!find(x.id)&&!folderById(x.id));if(!gone.length)return;
+  gone.forEach(x=>{TAB_DRAFT.delete(x.id);if(cardDraft?.id===x.id){cardDraft=null;cardBase=null;dirty=false}});
+  const k=gone.reduce((s,x)=>s+x.k,0);
+  toast(gone.length===1?`${i18n("Объект удалён")}: «${gone[0].name}». ${i18n("Его правки сняты из черновика")}: ${k}`
+    :`${i18n("Удалены объекты с правками в черновике")}: ${gone.length} (${gone.slice(0,3).map(x=>`«${x.name}»`).join(", ")}${gone.length>3?"…":""}). ${i18n("Правки сняты из черновика")}: ${k}`);
+  if(app==="hw")cardFootRefresh();
+}
+// Строка окна удаления: у удаляемых объектов (и устройств внутри них) есть неприменённые правки
+function draftDelNote(ids,raw){
+  const set=new Set(ids);
+  ids.forEach(id=>{const f=find(id);if(f)walk(n=>set.add(n.id),[f.n],null)});
+  const hit=draftLive().filter(x=>set.has(x.id));if(!hit.length)return"";
+  const k=hit.reduce((s,x)=>s+x.k,0);
+  return`${i18n("неприменённые правки пропадут")}: ${k} (${hit.slice(0,3).map(x=>`«${raw?x.name:escHtml(x.name)}»`).join(", ")}${hit.length>3?"…":""})`;
+}
+// Та же строка предложением — для окон удаления с текстом, а не списком
+function draftDelSentence(ids){const t=draftDelNote(ids,true);return t?t[0].toUpperCase()+t.slice(1)+". ":""}
+// Полное перечитывание (hwReload) строит кэш заново. Правки всех объектов черновика остаются поверх ответа сервера, а база
+// не сдвигается: значение с сервера для правленого поля — в srv, как у события (hwFresh)
+function draftKeepBefore(){
+  const recs=[];
+  if(cardBase&&find(cardBase.id))recs.push({id:cardBase.id,open:true,base:cardClone(cardBase.snap),baseF:(cardBase.folders||[]).slice()});
+  TAB_DRAFT.forEach((rec,id)=>{if(id!==cardBase?.id&&find(id))recs.push({id,rec})});
+  // Состав папок с сервера при перечитывании приходит в srvFolders (hwFolderIds): кэш папок после hwPut сначала пуст
+  recs.forEach(x=>{x.live=cardClone(find(x.id).n);x.folders=cardFolders(x.id).slice();const own=x.open?cardBase:x.rec.base;if(own)delete own.srvFolders});
+  return{pre:draftLive(),recs};
+}
+function draftKeepAfter(st,keep){
+  const J=JSON.stringify,JF=a=>J([...(a||[])].sort()),skip=k=>k==="devices"||CARD_SKIP.has(k)||k.startsWith("_");
+  const put=(o,k,v)=>{if(v===undefined)delete o[k];else o[k]=cardClone({v}).v};
+  let opened=false;
+  st.recs.forEach(x=>{
+    const n=find(x.id)?.n;if(!n)return;
+    const own=x.open?cardBase:x.rec.base;if(!own||own.id!==x.id)return;
+    const srv=cardClone(n),srvF=(own.srvFolders||cardFolders(x.id)).slice(),b=x.open?x.base:cardClone(own.snap),bF=x.open?x.baseF:(own.folders||[]).slice();
+    if(x.open){cardKeepAfter(keep);opened=true}
+    const snap=own.snap;
+    new Set([...Object.keys(x.live),...Object.keys(b),...Object.keys(srv)]).forEach(k=>{
+      if(skip(k))return;
+      if(k==="props"){
+        const lp=x.live.props||{},bp=b.props||{},sp=srv.props||{},sn=snap.props||(snap.props={}),np=n.props||(n.props={});
+        new Set([...Object.keys(lp),...Object.keys(bp),...Object.keys(sp)]).forEach(p=>{
+          if(J(lp[p])!==J(bp[p])){put(sn,p,bp[p]);draftSrvSet(own,"props."+p,bp[p],sp[p]);put(np,p,lp[p])}
+          else{put(sn,p,sp[p]);if(own.srv)delete own.srv["props."+p]}
+        });
+        return;
+      }
+      if(J(x.live[k])!==J(b[k])){put(snap,k,b[k]);draftSrvSet(own,k,b[k],srv[k]);put(n,k,x.live[k])}
+      else{put(snap,k,srv[k]);if(own.srv)delete own.srv[k]}
+    });
+    const of=own.folders||(own.folders=[]);of.length=0;
+    if(JF(x.folders)!==JF(bF)){
+      of.push(...bF);
+      if(JF(srvF)!==JF(bF))own.srvFolders=srvF;else delete own.srvFolders;
+      if(JF(cardFolders(x.id))!==JF(x.folders))cardSetFolders(x.id,x.folders);
+    }else{
+      // Папки не правлены: состав с сервера — в кэш (hwFolderIds мог отложить его в srvFolders), база — как в кэше
+      if(own.srvFolders&&JF(cardFolders(x.id))!==JF(srvF))cardSetFolders(x.id,srvF);
+      of.push(...cardFolders(x.id));delete own.srvFolders;
+    }
+  });
+  if(!opened)cardKeepAfter(keep);
+  draftGoneAfter(st.pre);
+}
 // ── Прототип 124: общий черновик вкладки ──
 // Один черновик на вкладку (запрос ngp 134154Z). Открытый объект — cardBase и cardDraft, как раньше. Ушли с объекта —
 // его правки откладываются в TAB_DRAFT (база, черновик и значения с сервера вместе), а не сбрасываются и не спрашиваются.
@@ -10557,11 +10635,11 @@ async function draftRestore(){
   let saved=null;try{saved=JSON.parse(sessionStorage.getItem(DRAFT_KEY)||"null")}catch(e){}
   if(!saved)return;
   sessionStorage.removeItem(DRAFT_KEY);
-  const ids=Object.keys(saved.objs||{});let back=0,lost=saved.lost||0;
+  const ids=Object.keys(saved.objs||{});let back=0,lost=saved.lost||0,gone=0;
   if(ids.length){await hwEnsure(ids).catch(()=>{});await Promise.all(ids.map(id=>hwFull(id).catch(()=>null)))}
   const J=JSON.stringify,put=(o,k,v)=>{if(v===undefined)delete o[k];else o[k]=cardClone({v}).v};
   ids.forEach(id=>{
-    const n=find(id)?.n,o=saved.objs[id];if(!n){lost+=Object.keys(o.keys).length+Object.keys(o.props).length+Object.keys(o.fields).length;return}
+    const n=find(id)?.n,o=saved.objs[id];if(!n){gone++;return}
     const rec=draftFor(n),own=rec.base,b=own.snap;
     Object.entries(o.keys).forEach(([k,x])=>{const v=n[k];put(b,k,x.base);if(J(v)!==J(x.base))draftSrvSet(own,k,x.base,v);put(n,k,x.to)});
     Object.entries(o.props).forEach(([f,x])=>{const v=n.props?.[f];put(b.props||(b.props={}),f,x.base);if(J(v)!==J(x.base))draftSrvSet(own,"props."+f,x.base,v);put(n.props||(n.props={}),f,x.to)});
@@ -10571,7 +10649,8 @@ async function draftRestore(){
     back++;
   });
   treeMatchCache.clear();searchMatchCache.clear();paint();
-  if(back||lost)toast(`${i18n("Консоль вернула черновик вкладки")}: ${back} ${i18n(plural(back,"объект|объекта|объектов"))}${lost?`. ${i18n("Не вернула правок")}: ${lost} (${i18n("потоки, новые объекты, пароли, своя страница подсистемы")})`:""}`);
+  // Объект удалён на сервере, пока вкладка перезагружалась, — его правки не возвращаются, и это отдельная причина
+  if(back||lost||gone)toast(`${i18n("Консоль вернула черновик вкладки")}: ${back} ${i18n(plural(back,"объект|объекта|объектов"))}${gone?`. ${i18n("Удалены на сервере, правки не вернулись")}: ${gone} ${i18n(plural(gone,"объект|объекта|объектов"))}`:""}${lost?`. ${i18n("Не вернула правок")}: ${lost} (${i18n("потоки, новые объекты, пароли, своя страница подсистемы")})`:""}`);
 }
 window.addEventListener("pagehide",()=>{if(!window.Tour?.demo)draftSave()});
 // «Применить всё»: объекты по очереди тем же путём, что и карточка (cardApplyCheck — сверка и строки с расхождением в черновике).
@@ -14736,7 +14815,7 @@ function deleteFolder(id){
   if(busyRefuse(id))return;
   const cnt=folderDeviceIds(f).size;
   askConfirm("Удалить папку?",`${i18n("Будет удалена папка")} «${escHtml(f.name)}».`,
-    (cnt?`${i18n("Устройства останутся в системе")} (${cnt}). `:"")+i18n("После подтверждения консоль покажет отсчёт и кнопку «Отменить»."),i18n("Удалить"),()=>scheduleDelete([id],{label:`${i18n("Папка")} «${f.name}»`,commit:()=>{
+    (cnt?`${i18n("Устройства останутся в системе")} (${cnt}). `:"")+draftDelSentence([id])+i18n("После подтверждения консоль покажет отсчёт и кнопку «Отменить»."),i18n("Удалить"),()=>scheduleDelete([id],{label:`${i18n("Папка")} «${f.name}»`,commit:()=>{
     // Родитель — до запроса: событие об удалении может прийти раньше ответа и убрать папку из кэша
     const parent=folderParent(id);
     API.del(`/units/${id}`,hwVer.get(id)).then(()=>{
@@ -20180,7 +20259,7 @@ function deleteDetector(camId,detId){
   const d=camDetectors(f.n).find(x=>x.id===detId);if(!d)return;
   if(pendingDelHas(detId)){toast("Консоль удалит детектор после отсчёта. Чтобы отменить, нажать «Отменить» в уведомлении");return}
   if(busyRefuse(detId)||busyRefuse(camId))return;
-  askConfirm("Удалить детектор?",`${i18n("Будет удалён")} «${escHtml(locName(d))}».`,i18n("После подтверждения консоль покажет отсчёт и кнопку «Отменить»."),i18n("Удалить"),()=>scheduleDelete([detId],{label:`${i18n("Детектор")} «${locName(d)}»`,commit:()=>{
+  askConfirm("Удалить детектор?",`${i18n("Будет удалён")} «${escHtml(locName(d))}».`,draftDelSentence([detId])+i18n("После подтверждения консоль покажет отсчёт и кнопку «Отменить»."),i18n("Удалить"),()=>scheduleDelete([detId],{label:`${i18n("Детектор")} «${locName(d)}»`,commit:()=>{
     if(!hwVer.has(detId)){deleteDetectorDraft(f,detId);return}
     API.del(`/units/${detId}`,hwVer.get(detId)).then(()=>{
     const was=sel===detId;
@@ -48423,6 +48502,8 @@ function confirmDeleteNodes(roots,back,skipped,lastVols){
   if(ownDets&&!one)lines.push(`${i18n("детекторов")}: ${ownDets} — ${i18n("вместе с зонами и настройками. Камеры и их записи останутся")}`);
   if(used.length)lines.push(`${i18n("правил автоматизации перестанут работать")}: ${used.length} (${used.slice(0,3).map(r=>`«${escHtml(r.name)}»`).join(", ")}${used.length>3?`, ${i18n("и ещё")} ${used.length-3}`:""}) — ${i18n("в них консоль отметит удалённое устройство или область как удалённые")}`);
   if(fold.size)lines.push(`${i18n("папок, из которых пропадут объекты")}: ${fold.size}`);
+  // Прототип 124: правки черновика у удаляемых объектов пропадут
+  const dn=draftDelNote(roots);if(dn)lines.push(dn);
   // Версия r<revision> сверяет только строку камеры: об этом пределе форма не молчит
   if(nodes.some(n=>/^r\d+$/.test(hwVer.get(n.id)||"")))lines.push(i18n("консоль проверяет только строку камеры. Если кто-то изменил запись или детектор, удаление всё равно произойдёт"));
   const fl=nodes.filter(n=>handOf(n,"folder")),ar=nodes.filter(n=>n.type==="archive"),vl=nodes.filter(n=>n.type==="vol");
