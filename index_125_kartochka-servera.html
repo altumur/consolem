@@ -16255,16 +16255,20 @@ function devStreamTxt(d,f){
   }
   return list.slice().sort((a,b)=>(a.main?1:0)-(b.main?1:0)).map(s=>s[f]).filter(x=>x!=null&&x!=="").join(" / ");
 }
+const lanStreamTok=new Map();  // uid сервера → метка текущего чтения: результат старого чтения отбрасывается
 function lanStreamsEnsure(n){
   if(lanStreamRd.has(n.id))return;
   lanStreamRd.set(n.id,"busy");
+  const tok={};lanStreamTok.set(n.id,tok);
+  const cur=()=>lanStreamTok.get(n.id)===tok;
   const ids=new Set(lanSysDevices(n).filter(d=>handCam(d)).map(d=>d.id)),dom=lanDomainOf(n);
   ids.forEach(id=>devStreamBy.delete(id));
-  const end=st=>{lanStreamRd.set(n.id,st);if(app==="hw"&&sel===n.id&&lanTabOpen(find(n.id)?.n))lanRepaint()};
+  const end=st=>{if(!cur())return;lanStreamRd.set(n.id,st);if(app==="hw"&&sel===n.id&&lanTabOpen(find(n.id)?.n))lanRepaint()};
   (async()=>{
     let cursor=null;
     do{
       const r=await API.get("/units",{limit:LIM.pageMax,domainId:dom,kind:"stream",cursor});
+      if(!cur())return;
       r.items.forEach(u=>{
         if(!ids.has(u.parentId))return;
         const p=u.properties||{},l=devStreamBy.get(u.parentId)||[];
@@ -16284,7 +16288,14 @@ function devSortCmp(a,b,k,dir){
 function devGroupVal(r,k){return DEV_COLS[k].v(r.node,r)||""}
 function lanCamsView(n){return!!n&&lanSrvTab(n)&&lan.view==="cams"}
 // Вид таблицы сервера задаёт вкладка: «Устройства» — камеры (подключение, место, потоки), «Хранилище и запись» — запись в хранилища
-function lanForTab(n,v){lanEnsure(n);if(lan.view!==v){lan.view=v;lan.sort=v==="cams"?"id":"name";lan.dir=1;lan.sel.clear();resetPage("lan:"+n.id)}return lanCardHtml(n)}
+// Группа, поиск и отбор по значениям — свои у каждого вида: при смене вида они сбрасываются вместе с сортировкой.
+// Потоки читаются заново, когда «Устройства» открывают снова: их правят на других вкладках и в карточках камер
+function lanForTab(n,v){
+  lanEnsure(n);
+  if(lan.away){lan.away=false;if(v==="cams")lanStreamRd.delete(n.id)}
+  if(lan.view!==v){lan.view=v;lan.sort=v==="cams"?"id":"name";lan.dir=1;lan.sel.clear();lan.grp="";lan.q="";lan.vf={};lan.vmore=new Set();if(v==="cams")lanStreamRd.delete(n.id);resetPage("lan:"+n.id)}
+  return lanCardHtml(n);
+}
 function lanGroupSet(v){lan.grp=v;resetPage("lan:"+lan.owner);gear()}
 // Над таблицей: список «Группировать» — только в виде «Камеры» (вкладка «Устройства»)
 function lanViewHtml(n,all){
@@ -16330,11 +16341,12 @@ function exportRowsCsv(cols,rows,owner){
 // Сервер: столбцы текущего вида, все строки отбора (не страница)
 function lanSaveCsv(){
   const n=find(lan.owner)?.n;if(!n)return;
+  if(lanCamsView(n)&&lanStreamRd.get(n.id)==="busy")return;
   const rows=lanFilter(lanRows(n)).filter(r=>r.kind==="sys"&&r.node&&(!lanSrvTab(n)||handCam(r.node)));
   if(lanCamsView(n)){exportRowsCsv(DEV_VIEW_CAMS.map(k=>[devColLabel(k,true),r=>DEV_COLS[k].v(r.node,r)||""]),rows,locName(n));return}
   const dec=r=>i18n((LAN_DEC.find(x=>x[0]===r.dec)||LAN_DEC[0])[1]);
   const rv=r=>lanRecVals(n,r),num=(r,f)=>rv(r)[f]===""||rv(r)[f]==null?"":String(rv(r)[f]);
-  exportRowsCsv([[i18n("Устройство"),r=>locName(r.node)],[i18n("Запись"),r=>r.bindText||""],[i18n("Поток"),r=>rv(r).stream],[i18n("Предзапись"),r=>num(r,"pre")],
+  exportRowsCsv([[i18n("Камера"),r=>locName(r.node)],[i18n("Запись"),r=>r.bindText||""],[i18n("Поток"),r=>rv(r).stream],[i18n("Предзапись"),r=>num(r,"pre")],
     [i18n("Срок"),r=>num(r,"ret")==="Infinity"?"":num(r,"ret")],[i18n("Прореживание"),r=>dec(rv(r))],[i18n("Дней записи"),r=>num(r,"days")]],rows,locName(n));
 }
 // Папка: столбцы экрана папки; устройства отбора, без подпапок
@@ -16471,7 +16483,8 @@ function lanEnsure(n){
   // Куда писать: у архива вариант один, у сервера выбирают из его архивов.
   lan.arch=lanIsPlace(n)?null:(lanTargets(n)[0]?.id||null);
   lan.rec="always";
-  lanSearch();
+  // Таблицы сервера показывают только камеры системы: сеть не ищем
+  if(!lanSrvTab(n))lanSearch();
 }
 // Ушли с вкладки — её поиск больше не слушаем; на сервере он доработает сам
 function lanStopSearch(){if(lan.state==="searching")lan.state="idle"}
@@ -16627,7 +16640,7 @@ function lanFilter(rows,noFacets){
   out=out.slice().sort((a,b)=>{
     if((a.kind==="net")!==(b.kind==="net"))return a.kind==="net"?1:-1;
     // Вид «Камеры»: группа, затем столбец; пустое значение — в конце
-    if(cv){
+    if(cv&&lan.view==="cams"){
       if(lan.grp){const x=devGroupVal(a,lan.grp),y=devGroupVal(b,lan.grp);if(x!==y)return!x?1:!y?-1:x.localeCompare(y,"ru",{numeric:true})}
       if(DEV_COLS[k]&&DEV_VIEW_CAMS.includes(k))return devSortCmp(a,b,k,dir);
     }
@@ -17259,7 +17272,7 @@ function lanCardBuild(n){
   // Сервер и домен: один блок отбора, как в «Применить к…»; архив и папка — чипы состояния
   const chipsHtml=facetTab?"":`<div class="lan-chips">${LAN_CHIPS.map(([k,l])=>`<button type="button" class="stchip ${lan.chip===k?"on":""}" ${onEv("click",["lanSetChip",`${k}`])}><span class="stchip-lab">${i18n(rec&&REC_CHIP[k]||l)}</span><span class="stchip-cnt">${counts[k]}</span></button>`).join("")}</div>`;
   const fitems=facetTab?lanFilter(all,true):[];
-  const scopeHtml=facetTab?scopeBlockHtml({cls:"lan-scope",dims:lanDims(n),items:fitems,f:lan.vf,setFn:"lanFacetSet",more:lan.vmore,moreFn:"lanFacetMore",clearFn:"lanFacetClear",max:4,total:fitems.length,shown:found.length,of:all.length,q:lan.q.trim()}):chipsHtml;
+  const scopeHtml=facetTab?scopeBlockHtml({cls:"lan-scope",dims:lanDims(n),items:fitems,f:lan.vf,setFn:"lanFacetSet",more:lan.vmore,moreFn:"lanFacetMore",clearFn:"lanFacetClear",max:4,total:fitems.length,shown:found.length,of:srvTab?all.filter(r=>r.kind==="sys"&&r.node&&handCam(r.node)).length:all.length,q:lan.q.trim()}):chipsHtml;
   const head=`${scopeHtml}
   <div class="lan-bar">
     <div class="sq lan-sq">
@@ -17269,8 +17282,8 @@ function lanCardBuild(n){
     </div>
     ${srvTab?lanViewHtml(n,all):""}
     ${lanIsPlace(n)||lanIsArch(n)||camsV?"":lanTargetHtml(n,true)}
-    ${can("startDiscovery")?`<button type="button" class="btn s" ${onEv("click",["lanRefresh"])}>${i18n("Обновить")}</button>`:""}
-    ${srvTab?`<button type="button" class="btn s" data-lan-csv ${camsV&&lanStreamRd.get(n.id)==="busy"?`disabled data-tip="${escHtml(i18n("Консоль читает потоки камер…"))}"`:""} ${onEv("click",["lanSaveCsv"])}>${i18n("Сохранить в CSV")}</button>`:""}
+    ${can("startDiscovery")&&!srvTab?`<button type="button" class="btn s" ${onEv("click",["lanRefresh"])}>${i18n("Обновить")}</button>`:""}
+    ${srvTab?`<button type="button" class="btn s" data-lan-csv ${camsV&&lanStreamRd.get(n.id)==="busy"?`data-loading aria-busy="true" aria-disabled="true" data-tip="${escHtml(i18n("Консоль читает потоки камер…"))}"`:""} ${onEv("click",["lanSaveCsv"])}>${i18n("Сохранить в CSV")}</button>`:""}
     ${lanIsPlace(n)?`<button type="button" class="btn pri s" ${onEv("click",["lanBulk"])} ${nBind?"":"disabled"}>${lanBulkLabel(n)} (${nBind})</button>
     ${lanHasUnbind(n)?`<button type="button" class="btn s" ${onEv("click",["lanUnbindChecked"])} ${nUnbind?"":"disabled"}>${i18n(lanIsFolder(n)?"Убрать":"Отвязать")} (${nUnbind})</button>`:""}`:""}
   </div>${lanIsPlace(n)||camsV?"":lanSelBarHtml(n,selRows,allCk.length)}`;
@@ -17280,7 +17293,7 @@ function lanCardBuild(n){
     // дошло»; говорить об этом надо разными словами.
     :`<tr><td class="empty" colspan="${lanCols(n).length+2}">${lan.chip==="here"&&!lan.q.trim()&&!lanIsPlace(n)
       ?`${i18n("Пока никто не записывает сюда видео.")} ${i18n("Привязать:")} <button type="button" class="lk" ${onEv("click",["lanSetChip","free"])}>${i18n("свободные")} (${counts.free})</button> · <button type="button" class="lk" ${onEv("click",["lanSetChip","other"])}>${i18n("пишущие в другое хранилище")} (${counts.other})</button>`
-      :lan.state==="searching"
+      :lan.state==="searching"&&!srvTab
       ?`${i18n("Идёт поиск в сети")}… ${lan.progress}%`
       :i18n("Ничего не найдено")}</td></tr>`;
   const pageOn=pageCk.length>0&&pagePicked===pageCk.length;
@@ -17291,7 +17304,7 @@ function lanCardBuild(n){
     <tbody>${body}</tbody></table></div>
   <div class="tfoot">
     ${pagerHtml(key,found.length,"lan",srvTab?"камера|камеры|камер":"устройство|устройства|устройств")}
-    ${lan.state==="searching"?`<span class="sub">${i18n("идёт поиск в сети")} ${lan.progress}%</span>`:""}
+    ${lan.state==="searching"&&!srvTab?`<span class="sub">${i18n("идёт поиск в сети")} ${lan.progress}%</span>`:""}
     ${camsV?lanStreamsNote(n):""}
     ${camsV?colResetHtml("cams"):""}
     <button type="button" class="btn s" ${onEv("click",["lanReset"])} ${lan.q.trim()||lan.chip!=="all"||lanFacetOn()?"":"disabled"}>${i18n("Сбросить фильтр")}</button>
@@ -28486,6 +28499,7 @@ function storageSet(id,k,v){const n=find(id)?.n;if(!n)return;n[k]=k==="size"?gbS
 function archEncToggle(el,id){archSet(id,"enc",!el.classList.contains("on"))}
 function archAdmitsToggle(el,id){const a=archById(id);if(!a)return;if(el.classList.contains("on"))a.admits=false;else delete a.admits;setD(true);gear()}
 function formBase(n){
+  if(!(lanSrvTab(n)&&(tab==="cams"||tab==="disk")))lan.away=true;
   if(isSchemaNode(n))return schemaFormHtml(n,tab);
   if(lanTabOpen(n)&&n.type!=="archive"&&!handOf(n,"domain")&&!(lanSrvTab(n)&&tab==="disk"))return lanSrvTab(n)?lanForTab(n,"cams"):lanCardHtml(n);
   if(n.type==="found")return foundCardHtml(n.domainId);
@@ -28583,7 +28597,7 @@ function formBase(n){
       `<p class="sub">${i18n("Эти камеры работают, но у них нет архива, поэтому у них нет сервера. Архив назначают в карточке камеры на вкладке «Архив».")}</p>`;
   }
   if(handOf(n,"folder")){
-    if(tab==="tbl"){
+    if(tab==="tbl"&&tview==="acfa"){
       const tn=tableNode();
       return card("ACFA-устройства",acfaTableHtml(tn),`<button class="btn s btn-icon" aria-label="${i18n("Добавить")}" data-tip="${i18n("Добавить")}" ${onEv("click",["openW"])}>${lu("plus")}</button>`);
     }
@@ -28969,7 +28983,7 @@ function srvRangeHint(n){
   return Number.isInteger(v)&&v>=1?bridgeT("Сервер занимает порты {от}–{до}.",{от:port,до:port+v-1}):"";
 }
 // Ошибка на вкладке «Сеть» закрывает план: сервер отказал бы в такой правке
-function srvNetBlock(n){return n&&handOf(n,"server")&&srvRangeErr(n)?"Исправить ошибки на вкладке «Сеть»":""}
+function srvNetBlock(n){return n&&handOf(n,"server")&&"portRangeSize" in kindProps(nodeKind(n))&&srvRangeNow(n)!==""&&srvRangeErr(n)?"Исправить ошибки на вкладке «Сеть»":""}
 function srvIfaceFld(n){
   if(!("networkInterface" in kindProps(nodeKind(n))))return"";
   const l=SRV_FLD.networkInterface,o=cardFldOrig(l,"")??"",cur=cardFldVal(l,o)??"",list=srvProp(n,"networkInterfaces")||[];

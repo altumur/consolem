@@ -55,6 +55,39 @@ UiCheck(async ({ ok, until }) => {
   goTab("cams");
   ok(await until(() => main().querySelector("table.lan-tbl-cams")), "назад на «Устройства»: снова вид «Камеры»");
 
+  // Вид сервера не тянет за собой группу, поиск и отбор другого вида; сортировка «Поток» в записи — по значению записи
+  {
+    const n = find(S).n, nCams = lanFilter(lanRows(n), true).length;
+    lanGroupSet("type");
+    lan.q = "zz"; lan.vf = { zz: new Set(["x"]) }; lan.vmore = new Set(["zz"]);
+    goTab("disk");
+    ok(await until(() => main().querySelector("table.lan-tbl-rec")), "«Хранилище и запись» открыта снова");
+    ok(lan.view === "rec" && lan.grp === "" && lan.q === "" && !Object.keys(lan.vf).length && !lan.vmore.size, "смена вида сбрасывает группу, поиск и отбор: grp=" + lan.grp + " q=" + lan.q);
+    ok(nCams > 0, "камеры на сервере есть: " + nCams);
+    // Сортировка по «Потоку»: порядок — по значению записи, камеры без записи — в конце
+    lan.sort = "name"; lan.dir = 1; lanSort("stream");
+    const keys = lanFilter(lanRows(n)).map((r) => r.sk?.stream);
+    const have = keys.filter((k) => k != null), tail = keys.slice(have.length);
+    ok(have.length > 1 && tail.every((k) => k == null), "камеры без записи — в конце: " + keys.join("|"));
+    ok(have.every((k, i) => !i || String(have[i - 1]).localeCompare(String(k), "ru", { numeric: true }) <= 0), "в записи «Поток» идёт по возрастанию: " + have.join("|"));
+    lanSort("stream");
+    const back = lanFilter(lanRows(n)).map((r) => r.sk?.stream).filter((k) => k != null);
+    ok(back.every((k, i) => !i || String(back[i - 1]).localeCompare(String(k), "ru", { numeric: true }) >= 0), "второй щелчок — по убыванию: " + back.join("|"));
+    // Итог отбора считает только камеры; сети нет: ни поиска, ни «Обновить», ни «идёт поиск»
+    const card = main().querySelector("#lanCard");
+    lanSetQ(String(lanFilter(lanRows(n))[0].name).slice(0, 3));
+    ok(await until(() => /Показано\s+\d+\s+из\s+\d+/.test(main().querySelector("#lanCard").textContent)), "с поиском итог «Показано N из M» виден");
+    const tot = /Показано\s+(\d+)\s+из\s+(\d+)/.exec(main().querySelector("#lanCard").textContent);
+    ok(tot && Number(tot[2]) === nCams, "итог «Показано N из M»: M — число камер " + nCams + " (" + (tot && tot[0]) + ")");
+    lanSetQ("");
+    ok(!lan.net.length && lan.state !== "searching", "сеть на вкладке сервера не ищется: net=" + lan.net.length + " " + lan.state);
+    ok(![...card.querySelectorAll("button")].some((b) => b.textContent.trim() === "Обновить") && !/идёт поиск в сети/i.test(card.textContent), "на вкладке сервера нет «Обновить» и «идёт поиск в сети»");
+    goTab("cams");
+    ok(await until(() => main().querySelector("table.lan-tbl-cams")), "«Устройства»: снова вид «Камеры»");
+    ok(lan.view === "cams" && lan.grp === "", "в «Устройствах» группа не вернулась: " + lan.grp);
+    ok(![...main().querySelectorAll("#lanCard button")].some((b) => b.textContent.trim() === "Обновить"), "в «Устройствах» нет «Обновить»");
+  }
+
   // Ширина столбцов: ручка на кромке заголовка, двойной щелчок, стрелки, сброс, подсказка у обрезанной ячейки
   const C = id(20000001);
   pick(C, { force: true });
