@@ -6877,6 +6877,14 @@ function hwAddUnits(list){
 function hwFolderIds(r){
   if(!r.folderIds)return;
   const node=find(r.id)?.n;if(node)node._nf=!r.folderIds.length;
+  // Прототип 124: папки объекта правлены черновиком — состав в кэше черновой, он остаётся. Состав с сервера — в srvFolders:
+  // «Применить» отправит его с добавленными и без убранных папок (cardDiff). Не правлены — база черновика берёт состав с сервера
+  const own=draftOwn(r.id);
+  if(own&&own.folders){
+    const J=a=>JSON.stringify([...a].sort());
+    if(J(cardFolders(r.id))!==J(own.folders)){own.srvFolders=r.folderIds.slice();return}
+    delete own.srvFolders;own.folders.length=0;own.folders.push(...r.folderIds);
+  }
   walkFolders(f=>{
     const has=f.items.includes(r.id),want=r.folderIds.includes(f.id);
     if(want&&!has)f.items.push(r.id);
@@ -7066,7 +7074,15 @@ function devicesCreate(rows,key){
 // Изменить устройства сразу (шаги patch в POST /operations) так, как их меняет mutate():
 // он работает на объектах кэша, разница уходит на сервер, объекты возвращаются
 // к «до» и берут ответ сервера
+// Прототип 124: правка нескольких объектов (привязка к хранилищу, зона) — в черновик вкладки, а не на сервер. Снимок «до» —
+// база черновика каждого объекта (draftFor до правки); сервер получит правку по «Применить»
 function devicesMutate(nodes,mutate){
+  nodes.filter(Boolean).forEach(n=>draftFor(n));
+  mutate();
+  treeMatchCache.clear();searchMatchCache.clear();
+  return Promise.resolve({done:[],failed:[],drafted:true});
+}
+function devicesMutateNow(nodes,mutate){
   const snaps=nodes.filter(Boolean).map(n=>[n,cardClone(n)]);
   mutate();
   const items=[];
@@ -7242,7 +7258,7 @@ function apiOnEvent(m){
   // В модели kind события — вид объекта, а вид export — «Агент экспорта»: события выгрузки идут с kind exportJob
   if(m.kind==="exportJob"){expOnEvent(m);return}
   // Стенд сброшен — черновики и введённое в «Найденных» тоже; поток потерян — остаются
-  if(m.type==="test.reset"){cardDraft=null;cardBase=null;dirty=false;ruleDraft=null;AUTO_PEND.clear();Object.keys(found).forEach(k=>delete found[k]);foundSeeded=false;discRead.clear()}
+  if(m.type==="test.reset"){cardDraft=null;cardBase=null;dirty=false;TAB_DRAFT.clear();try{sessionStorage.removeItem(DRAFT_KEY)}catch(e){}ruleDraft=null;AUTO_PEND.clear();Object.keys(found).forEach(k=>delete found[k]);foundSeeded=false;discRead.clear()}
   if(m.type==="test.reset"){hwRowsDrop();promptsDrop()}
   if(m.type==="stream.reset"||m.type==="test.reset"){if(lv?.feedOn)liveFeedRead(lv);kindsChanged();apiReload();return}
   if(m.type==="kinds.changed"){kindsChanged(m);return}
@@ -10319,7 +10335,7 @@ const CARD_PROP={norm:"Нормальное состояние",alarmResetSec:"�
   receiptStartWords:"Слова начала чека",receiptEndWords:"Слова конца чека",receiptSplit:"Как делить строки на чеки",ignoreCase:"Не учитывать регистр слов начала и конца",billsOnly:"Показывать только строки чека",eraseOnEnd:"Убирать строки после конца чека",
   protocol:"Протокол",comPort:"COM-порт",baudRate:"Скорость, бит/с",parity:"Чётность",udpMaxPacket:"Наибольший пакет, байт",encoding:"Кодировка",terminalType:"Тип терминала",parserFile:"Файл парсера",processing:"Обработка строк",timeoutMs:"Таймаут, мс",timeOffsetMs:"Сдвиг времени, мс",retalix:"Касса Retalix",words:"Подсветка слов",
   decimation:"Прореживание",recordScheduleId:"Расписание записи",retentionDays:"Срок записи, дней",minDepthDays:"Глубина не меньше, дней",audioDeviceId:"Микрофон записи",replicaFrom:"Откуда забирать",size:"Объём",recordMode:"Когда писать",admits:"Принимает записи",zone:"Зона",labels:"Метки",alarmKinds:"Тревожные виды",enabled:"Включено",writeStopped:"Только чтение",rec:"Режим записи",arch:"Архив",archx:"Дополнительные архивы",pre:"Предзапись, с",srvId:"Сервер",
-  recDets:"Запись по детекторам",name:"Имя",short:"Короткое имя",ip:"IP",port:"Порт",vendor:"Производитель",model:"Модель",
+  recDets:"Запись по детекторам",replication:"Постоянная репликация",name:"Имя",short:"Короткое имя",ip:"IP",port:"Порт",vendor:"Производитель",model:"Модель",
   days:"Глубина, дней",enc:"Шифрование",storage:"Тип хранения",vols:"Тома",kind:"Тип",sens:"Чувствительность",license:"Лицензия",
   codec:"Кодек",res:"Разрешение",fps:"к/с",stream:"Поток",recordingTarget:"Сервер записи",lat:"Широта",lon:"Долгота",azimuth:"Азимут",user:"Имя пользователя",pass:"Пароль"};
 // Поле карточки → свойство объекта, куда его запишет «Применить».
@@ -10344,6 +10360,9 @@ function cardFmt(k,v){
   if(k==="srvId"){const s=servers.find(x=>x.id===v);return s?locName(s):String(v)}
   if(k==="pass")return"••••••••";
   if(k==="recordingTarget")return recTargetText(v);
+  // Прототип 124: постоянная репликация встроенного хранилища — строкой плана
+  if(k==="replication"){const r=v||{},a=r.archiveId&&archById(r.archiveId);
+    return[i18n(edgeType(r.mode==="all"?"all":"off").name),a?`«${locName(a)}»`:"",r.speedLimitMbps?`${r.speedLimitMbps} ${i18n("Мбит/с")}`:"",r.excludedCameras?.length?`${i18n("исключено камер")}: ${r.excludedCameras.length}`:""].filter(Boolean).join(", ")}
   if(k==="zone")return zoneText(v);
   if(Array.isArray(v))return v.length?`${v.length} ${i18n("шт.")}`:"—";
   if(typeof v==="object")return"…";
@@ -10403,7 +10422,9 @@ function cardDiff(){
   const out=[];cardDiffNode(n,cardDraft.snap,n,out);
   const fNow=cardFolders(n.id),fWas=cardDraft.folders||[];
   const gone=fWas.filter(x=>!fNow.includes(x)),came=fNow.filter(x=>!fWas.includes(x));
-  if(gone.length||came.length)out.push({node:n,folders:fNow,fromFolders:fWas,label:i18n("Папки"),
+  // Прототип 124: состав с сервера известен (srvFolders) — шаг несёт его с правкой черновика, а не состав кэша: кэш папок бывает неполным
+  const sf=cardBase?.id===n.id?cardBase.srvFolders:null,fSend=sf?[...new Set([...sf.filter(x=>!gone.includes(x)),...came])]:fNow;
+  if(gone.length||came.length)out.push({node:n,folders:fSend,fromFolders:fWas,label:i18n("Папки"),
     fromT:`${fWas.length} ${i18n(plural(fWas.length,"папка|папки|папок"))}`,
     toT:[...gone.map(id=>`${i18n("убрать из")} «${folderPathName(id)}»`),...came.map(id=>`${i18n("добавить в")} «${folderPathName(id)}»`)].join("; ")});
   // Прототип 65: камеры, которые положили в папку вместе с регистратором (ipsFaApply), — строки того же черновика
@@ -10479,7 +10500,100 @@ function demoOtherRename(){
 function draftOthersHtml(){
   const xs=draftsParked().filter(x=>x.id!==sel);if(!xs.length)return"";
   const all=xs.reduce((a,x)=>a+x.k,0);
-  return`<span class="sub bk-foot-text" data-draft-others>${i18n("Ещё не применено")}: ${all} ${i18n(plural(all,"изменение|изменения|изменений"))} — ${xs.slice(0,3).map(x=>`<button type="button" class="lk" data-draft-go="${escHtml(x.id)}" ${onEv("click",["pick",x.id])}>«${escHtml(locName(x.n))}»</button>`).join(", ")}${xs.length>3?` ${i18n("и ещё")} ${xs.length-3}`:""}</span>`;
+  return`<span class="sub bk-foot-text" data-draft-others>${i18n("Ещё не применено")}: ${all} ${i18n(plural(all,"изменение|изменения|изменений"))} — ${xs.slice(0,3).map(x=>`<button type="button" class="lk" data-draft-go="${escHtml(x.id)}" ${onEv("click",["pick",x.id])}>«${escHtml(locName(x.n))}»</button>`).join(", ")}${xs.length>3?` ${i18n("и ещё")} ${xs.length-3}`:""}</span>
+    <button type="button" class="btn s" data-draft-all ${onEv("click",["draftAllPlanOpen"])}>${i18n("Показать все правки")}</button>`;
+}
+// Все объекты черновика вкладки: открытый (если есть правки) и отложенные — [{id, n, rows}]
+function draftAllRows(){
+  const out=[];
+  if(cardDraft&&find(cardDraft.id)){const d=cardDiff();if(d.length)out.push({id:cardDraft.id,n:find(cardDraft.id).n,rows:d})}
+  TAB_DRAFT.forEach((rec,id)=>{const f=find(id);if(!f||id===cardDraft?.id)return;const d=withDraft(rec,()=>cardDiff());if(d.length)out.push({id,n:f.n,rows:d})});
+  return out;
+}
+// Общий план вкладки: правки по объектам. Строку с расхождением человек решает на карточке объекта (ссылка)
+function draftAllPlanOpen(){
+  const xs=draftAllRows();if(!xs.length){toast("Нечего применять");return}
+  const conf=xs.reduce((a,x)=>a+x.rows.filter(r=>r.srvId).length,0),k=xs.reduce((a,x)=>a+x.rows.length,0);
+  const rows=xs.map(x=>`<tr class="bk-plan-obj" data-plan-obj="${escHtml(x.id)}"><td colspan="${conf?5:4}"><button type="button" class="lk" ${onEv("click",["closeBulkModal"],["pick",x.id])}>«${escHtml(locName(x.n))}»</button> <span class="sub">${x.rows.length} ${i18n(plural(x.rows.length,"изменение|изменения|изменений"))}</span></td></tr>`+
+    x.rows.map((r,i)=>`<tr${r.srvId?` class="bk-conf" data-plan-conf="${escHtml(r.srvId)}"`:""}><td class="bk-num">${i+1}</td><td>${escHtml(r.label)}</td><td class="bk-note">${escHtml(r.fromT)}</td>${conf?r.srvId?`<td><b class="bk-srv">${escHtml(r.srvT)}</b></td>`:`<td class="bk-note">${i18n("так же")}</td>`:""}<td><b>${escHtml(r.toT)}</b></td></tr>`).join("")).join("");
+  openBulkModal(`${i18n("Все правки вкладки")}: ${xs.length} ${i18n(plural(xs.length,"объект|объекта|объектов"))}, ${k} ${i18n(plural(k,"изменение|изменения|изменений"))}`,
+    `${conf?`<div class="nt bk-warn" data-plan-conf-note>${lu("triangle-alert")} ${i18n("Строки с отметкой изменили не в этой вкладке. Консоль их не отправит. Чтобы выбрать «Оставить моё» или «Взять с сервера», открыть объект.")}</div>`:""}
+     <table class="bk-table"><thead><tr><th>#</th><th>${i18n("Параметр")}</th><th>${i18n(conf?"Было при правке":"Было")}</th>${conf?`<th>${i18n("Сейчас на сервере")}</th>`:""}<th>${i18n("Станет")}</th></tr></thead><tbody>${rows}</tbody></table>
+     <p class="sub" style="margin:10px 0 0" data-plan-all-note>${i18n("Консоль применит правки объектов по очереди, у каждого объекта — своя операция и свой отчёт. Если операция объекта не прошла, консоль остановится на нём.")}</p>`,
+    `<button type="button" class="btn" ${onEv("click",["closeBulkModal"])}>${i18n("Назад")}</button><button type="button" class="btn pri" data-plan-apply-all ${onEv("click",["closeBulkModal"],["draftApplyAll"])}>${i18n("Применить всё")} (${xs.length})</button>`,"bbox-wide");
+}
+// Шаг 6: черновик вкладки переживает перезагрузку. При уходе со страницы (pagehide) он ложится в sessionStorage — только
+// значения: база правки, «станет», поля карточки, папки. Пароль и имя пользователя не сохраняются. После загрузки консоль
+// читает объекты, возвращает правки и сверяет базу с сервером (расхождение — в плане). Что не сохраняется (потоки, новые
+// объекты, начинка, страница подсистемы), уведомление называет числом
+const DRAFT_KEY="consolem.draft.v1",DRAFT_SECRET=new Set(["pass","user","Пароль","Имя пользователя"]);
+function draftSave(){
+  try{
+    const objs={};let lost=0;
+    draftAllRows().forEach(x=>{
+      const rec=x.id===cardDraft?.id?{base:cardBase,draft:cardDraft}:TAB_DRAFT.get(x.id);if(!rec)return;
+      const o={keys:{},props:{},fields:{},edits:{},fAdd:[],fDel:[]};let any=false;
+      x.rows.forEach(r=>{
+        const plain=r.node===x.n&&!r.add&&!r.volAdd&&!r.streamAdd&&!r.streamDel&&!r.streamSet&&!r.bridge&&!r.stub&&!r.recRule;
+        if(plain&&r.schemaProp)o.props[r.schemaProp]={base:r.from,to:r.to};
+        else if(plain&&r.key&&!["props","xprops","streams","vols","devices"].includes(r.key)&&!DRAFT_SECRET.has(r.key))o.keys[r.key]={base:r.from,to:r.to};
+        else if(r.fld&&!DRAFT_SECRET.has(r.fld)&&rec.draft.fields?.[r.fld])o.fields[r.fld]=rec.draft.fields[r.fld];
+        else if(r.edit&&!DRAFT_SECRET.has(r.prop))o.edits[r.edit]=r.to;
+        else if(r.folders&&r.node===x.n){o.fAdd=r.folders.filter(f=>!r.fromFolders.includes(f));o.fDel=r.fromFolders.filter(f=>!r.folders.includes(f))}
+        else{lost++;return}
+        any=true;
+      });
+      if(any)objs[x.id]=o;
+    });
+    if(Object.keys(objs).length||lost)sessionStorage.setItem(DRAFT_KEY,JSON.stringify({savedAt:Date.now(),objs,lost}));
+    else sessionStorage.removeItem(DRAFT_KEY);
+  }catch(e){console.warn("draftSave",e)}
+}
+async function draftRestore(){
+  let saved=null;try{saved=JSON.parse(sessionStorage.getItem(DRAFT_KEY)||"null")}catch(e){}
+  if(!saved)return;
+  sessionStorage.removeItem(DRAFT_KEY);
+  const ids=Object.keys(saved.objs||{});let back=0,lost=saved.lost||0;
+  if(ids.length){await hwEnsure(ids).catch(()=>{});await Promise.all(ids.map(id=>hwFull(id).catch(()=>null)))}
+  const J=JSON.stringify,put=(o,k,v)=>{if(v===undefined)delete o[k];else o[k]=cardClone({v}).v};
+  ids.forEach(id=>{
+    const n=find(id)?.n,o=saved.objs[id];if(!n){lost+=Object.keys(o.keys).length+Object.keys(o.props).length+Object.keys(o.fields).length;return}
+    const rec=draftFor(n),own=rec.base,b=own.snap;
+    Object.entries(o.keys).forEach(([k,x])=>{const v=n[k];put(b,k,x.base);if(J(v)!==J(x.base))draftSrvSet(own,k,x.base,v);put(n,k,x.to)});
+    Object.entries(o.props).forEach(([f,x])=>{const v=n.props?.[f];put(b.props||(b.props={}),f,x.base);if(J(v)!==J(x.base))draftSrvSet(own,"props."+f,x.base,v);put(n.props||(n.props={}),f,x.to)});
+    Object.assign(rec.draft.fields,o.fields);
+    Object.entries(o.edits||{}).forEach(([k,v])=>{edits[k]=v});
+    if(o.fAdd.length||o.fDel.length){const fs=cardFolders(id);cardSetFolders(id,[...new Set([...fs.filter(x=>!o.fDel.includes(x)),...o.fAdd])])}
+    back++;
+  });
+  treeMatchCache.clear();searchMatchCache.clear();paint();
+  if(back||lost)toast(`${i18n("Консоль вернула черновик вкладки")}: ${back} ${i18n(plural(back,"объект|объекта|объектов"))}${lost?`. ${i18n("Не вернула правок")}: ${lost} (${i18n("потоки, новые объекты, пароли, своя страница подсистемы")})`:""}`);
+}
+window.addEventListener("pagehide",()=>{if(!window.Tour?.demo)draftSave()});
+// «Применить всё»: объекты по очереди тем же путём, что и карточка (cardApplyCheck — сверка и строки с расхождением в черновике).
+// Заглушка прототипа: в продукте — одна операция на все объекты (POST /operations с шагами разных uid)
+let draftAllBusy=false;
+async function draftApplyAll(){
+  if(draftAllBusy)return;
+  if(bq&&!bq.finished){toast("Групповая операция ещё не закончена. Подождать её конца");return}
+  const ids=draftAllRows().map(x=>x.id);if(!ids.length)return;
+  draftAllBusy=true;let done=0,left=0,stop=null;
+  const wait=q=>new Promise(r=>{const t=setInterval(()=>{if(!q||q.finished){clearInterval(t);r()}},100)});
+  try{
+    for(const id of ids){
+      if(!find(id))continue;
+      if(app!=="hw")goApp("hw");
+      pick(id,{force:true});paint();
+      if(cardDraft?.id!==id){left++;continue}
+      const was=bq;
+      await cardApplyCheck();
+      if(bq&&bq!==was){await wait(bq);if(bq.fail){stop=id;break}}
+      done++;
+      if(cardDraft?.id===id&&cardDiff().length)left++;
+    }
+  }finally{draftAllBusy=false}
+  if(stop){toast(`${i18n("Операция не прошла")}: «${locName(find(stop)?.n||{})}». ${i18n("Консоль остановилась, остальные правки остались в черновике.")}`);return}
+  toast(`${i18n("Применено у объектов")}: ${done}${left?`. ${i18n("Остались в черновике")}: ${left}`:""}`);
 }
 function cardFootHtml(){
   if(typeof dwFootHtml==="function"){const x=dwFootHtml();if(x)return x}
@@ -16882,7 +16996,7 @@ function lanBindKeys(keys){
   const what=lanIsFolder(n)?i18n("Добавлено в папку"):`${i18n("Привязано к")} «${locName(lanIsArch(n)?n:archById(lan.arch)||n)}»`;
   // По одной: у папки каждая привязка меняет её состав, и следующей нужна свежая версия
   rows.reduce((p,r)=>p.then(()=>lanBind(r.key)),Promise.resolve()).then(()=>{
-    toastAction("lanbind",`${what}: ${rows.length}`,i18n("Отменить"),()=>{undo();toast(i18n("Привязка отменена"))},8000);
+    toastAction("lanbind",`${what}: ${rows.length}. ${i18n("Привязка в плане")}`,i18n("Отменить"),()=>{undo();toast(i18n("Привязка отменена"))},8000);
     paint();
   }).catch(e=>toast(problemText(e)));
 }
@@ -16900,7 +17014,7 @@ function lanUnbindKeys(keys){
       const undo=lanSnap(rows.map(r=>r.id)),fold=folder?folderById(n.id):null,prev=fold?[...fold.items]:null;
       keys.forEach(k=>lan.sel.delete(k));
       rows.reduce((p,r)=>p.then(()=>lanUnbind(r.key)),Promise.resolve()).then(()=>{
-        toastAction("lanunbind",`${i18n(folder?"Убрано":"Отвязано")}: ${rows.length}`,i18n("Отменить"),()=>{
+        toastAction("lanunbind",`${i18n(folder?"Убрано":"Отвязано")}: ${rows.length}${folder?"":`. ${i18n("Отвязка в плане")}`}`,i18n("Отменить"),()=>{
           if(fold)folderSetItems(fold.id,prev).then(()=>{paint();toast(i18n("Возвращено"))}).catch(e=>toast(problemText(e)));
           else{undo();toast(i18n("Возвращено"))}
         },10000);
@@ -19743,7 +19857,22 @@ function flFolderMenu(e,how){
 // Перенос правит два списка, отмена возвращает оба
 // land — где моргать после переноса ([[uid, папка]]); нет — по добавленным в папки (объект, который уже лежал в целевой
 // папке, в add не попадает, поэтому перенос и вставка передают land сами)
+// Прототип 124: перенос в папку и из папки — правка папок в черновике каждого объекта. Объект не в кэше — как раньше, сразу
+// на сервер (его черновик не на чем держать). «Отменить» в уведомлении возвращает перенос в черновике
 async function flChange(changes,msg,land){
+  const ids=[...new Set(changes.flatMap(([,a,r])=>[...a,...r]))];
+  if(ids.length&&ids.every(id=>find(id))){
+    const apply=(ch)=>ch.forEach(([fid,add,rem])=>{
+      add.forEach(id=>{const fs=cardFolders(id);if(!fs.includes(fid))cardSetFolders(id,[...fs,fid])});
+      rem.forEach(id=>{const fs=cardFolders(id);if(fs.includes(fid))cardSetFolders(id,fs.filter(x=>x!==fid))});
+    });
+    ids.forEach(id=>draftFor(find(id).n));
+    apply(changes);
+    paint();
+    moveLanding(land||changes.flatMap(([fid,add])=>add.map(id=>[id,fid])));
+    toastAction("flmove",`${msg}. ${i18n("Перенос в плане")}`,i18n("Отменить"),()=>{apply(changes.slice().reverse().map(([fid,add,rem])=>[fid,rem,add]));paint()},8000);
+    return;
+  }
   try{
     for(const[fid,add,rem] of changes)await folderChange(fid,add,rem);
   }catch(e){flStale(changes);paint();toast(problemText(e));return}
@@ -40300,7 +40429,18 @@ const EDGE_SET_KEY={type:"mode",arch:"archiveId",speed:"speedLimitMbps"};
 // Состояние хранилища и режим записи камер меняет сервер сам: версия объекта при этом не растёт, поэтому кэш перечитывается
 // без сравнения версий (hwFullAll читает только неполные строки)
 function edgeRefresh(ids){return Promise.all(ids.map(id=>API.get(`/units/${id}`).then(u=>hwApplyUnit(u)).catch(()=>{})))}
+// Прототип 124: настройка постоянной репликации — в черновик хранилища (ключ replication), сервер получит её по «Применить»
 function edgePatch(id,set,done,quiet){
+  const st=find(id)?.n;if(!st)return Promise.resolve();
+  draftFor(st);
+  st.replication={...(st.replication||{}),...set};
+  if(sel===id&&cardDraft?.id===id)dirty=true;
+  if(done)done();
+  if(!quiet)toast(i18n("Настройка репликации в плане"));
+  gear();
+  return Promise.resolve(true);
+}
+function edgePatchNow(id,set,done,quiet){
   const st=find(id)?.n;if(!st)return Promise.resolve();
   return API.patch(`/units/${id}`,{properties:{replication:set}},hwVer.get(id))
     .then(u=>{hwApplyUnit(u);return edgeRefresh(edgeCams(st).map(c=>c.id))})
@@ -43470,7 +43610,7 @@ function comboBlur(el){
 const addPlan={rows:[],links:[],key:null,keySig:null,applying:false,last:null,added:[]};
 let planSeq=0;
 // Закрытие вкладки спрашивает и о неприменённых правках карточки, и об идущей операции (F53): браузер показывает своё окно
-window.addEventListener("beforeunload",e=>{if(!window.Tour?.demo&&(addPlan.rows.length||addPlan.links.length||(cardDraft&&cardDiff().length)||(bq&&!bq.finished))){e.preventDefault();e.returnValue=""}});
+window.addEventListener("beforeunload",e=>{if(!window.Tour?.demo&&(addPlan.rows.length||addPlan.links.length||(cardDraft&&cardDiff().length)||draftsParked().length||(bq&&!bq.finished))){e.preventDefault();e.returnValue=""}});
 // Набор строк изменился — прежний ключ запроса уже не про этот набор
 function planTouch(){addPlan.key=null;addPlan.keySig=null;addPlan.gbtMemo=null}
 // Счётчик на верхней панели: цифра сама по себе не говорит, что это несохранённый план
@@ -48888,6 +49028,7 @@ window.appReady=capsLoad().then(()=>Promise.all([hwLoad(),appLoad()])).then(auto
   await treeNeed();
   syncLocalePack();applyStaticUi();
   if(!applyDeepLink()){resetTreeSel(sel);paint();}
+  if(!window.Tour?.demo)await draftRestore().catch(e=>console.warn("draftRestore",e));
   window.appReadyDone=true;promptsMount();asstLoad();
   // Старт уже на пределе запросов (tools/check_scale.py): вопросы читаются сразу после него, поток к этому моменту подключён
   setTimeout(promptsLoad,0);

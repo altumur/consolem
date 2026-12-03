@@ -18,5 +18,22 @@ Object.assign(window.I18N_EN,{
 "Ещё не применено":"Also not applied",
 "Имя в плане":"Name in the plan",
 "Короткое имя в плане":"Short name in the plan",
-"Имя в плане. На сервере":"Name in the plan. On the server"
+"Имя в плане. На сервере":"Name in the plan. On the server",
+"Перенос в плане":"The move is in the plan",
+"Привязка в плане":"The binding is in the plan",
+"Отвязка в плане":"The unbinding is in the plan",
+"Показать все правки":"Show all changes",
+"Все правки вкладки":"All changes in the tab",
+"Строки с отметкой изменили не в этой вкладке. Консоль их не отправит. Чтобы выбрать «Оставить моё» или «Взять с сервера», открыть объект.":"Someone changed the marked rows outside this tab. The console does not send them. To select “Keep mine” or “Use server value”, open the object.",
+"Консоль применит правки объектов по очереди, у каждого объекта — своя операция и свой отчёт. Если операция объекта не прошла, консоль остановится на нём.":"The console applies the changes object by object. Each object has its own operation and its own report. If the operation of an object fails, the console stops on it.",
+"Применить всё":"Apply all",
+"Операция не прошла":"The operation failed",
+"Консоль остановилась, остальные правки остались в черновике.":"The console stopped. The other changes stay in the draft.",
+"Применено у объектов":"Applied for objects",
+"Остались в черновике":"Stay in the draft",
+"Консоль вернула черновик вкладки":"The console restored the tab draft",
+"Не вернула правок":"Changes not restored",
+"потоки, новые объекты, пароли, своя страница подсистемы":"streams, new objects, passwords, subsystem page",
+"Настройка репликации в плане":"The replication setting is in the plan",
+"исключено камер":"cameras excluded"
 });
