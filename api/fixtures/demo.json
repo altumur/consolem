@@ -28400,7 +28400,23 @@
     "allocated": true,
     "labels": [
      "gpu"
-    ]
+    ],
+    "netmask": "255.255.255.0",
+    "gateway": "10.20.2.1",
+    "dns": "10.20.2.1",
+    "networkInterfaces": [
+     {
+      "name": "eth0",
+      "ip": "10.20.2.10"
+     },
+     {
+      "name": "eth1",
+      "ip": "192.168.50.10"
+     }
+    ],
+    "networkInterface": "eth0",
+    "publicIp": "88.78.12.40",
+    "portRangeSize": 10
    },
    "status": {
     "link": "online",
@@ -29041,7 +29057,8 @@
     "port": 20111,
     "role": "node",
     "allocated": false,
-    "labels": []
+    "labels": [],
+    "version": "3.0.0.4602"
    },
    "status": {
     "link": "online",
@@ -29097,7 +29114,8 @@
     "port": 20111,
     "role": "node",
     "allocated": false,
-    "labels": []
+    "labels": [],
+    "driversPackVersion": "3.72.5"
    },
    "status": {
     "link": "online",
@@ -29153,7 +29171,10 @@
     "port": 20111,
     "role": "node",
     "allocated": false,
-    "labels": []
+    "labels": [],
+    "webServer": {
+     "onvifEnabled": false
+    }
    },
    "status": {
     "link": "online",
@@ -29209,7 +29230,8 @@
     "port": 20111,
     "role": "node",
     "allocated": false,
-    "labels": []
+    "labels": [],
+    "logLevel": "DEBUG"
    },
    "status": {
     "link": "online",
@@ -29823,7 +29845,9 @@
     "port": 20111,
     "role": "node",
     "allocated": true,
-    "labels": []
+    "labels": [],
+    "networkInterface": "eth1",
+    "publicIp": "88.78.12.33"
    },
    "status": {
     "link": "online",
@@ -40165,7 +40189,11 @@
      "1280x720"
     ],
     "driver": "native",
-    "edgeStorage": true
+    "edgeStorage": true,
+    "identifier": "201",
+    "lat": 55.751244,
+    "lon": 37.618423,
+    "azimuth": 90.0
    },
    "status": {
     "link": "online",
@@ -40217,7 +40245,11 @@
      "1920x1080",
      "1280x720"
     ],
-    "driver": "native"
+    "driver": "native",
+    "identifier": "202",
+    "lat": 55.751402,
+    "lon": 37.61891,
+    "azimuth": 180.0
    },
    "status": {
     "link": "online",
@@ -40250,7 +40282,11 @@
      "1920x1080",
      "1280x720"
     ],
-    "driver": "native"
+    "driver": "native",
+    "identifier": "203",
+    "lat": 55.75109,
+    "lon": 37.61785,
+    "azimuth": 270.0
    },
    "status": {
     "link": "online",
