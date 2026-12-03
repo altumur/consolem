@@ -48,12 +48,24 @@ UiCheck(async ({ ok, until }) => {
   goTab("disk");
   ok(await until(() => main().querySelector("table.lan-tbl-rec")), "«Хранилище и запись»: таблица записи камер");
   ok(!main().querySelector("[data-lan-grp-sel]") && /Хранилища сервера/.test(main().textContent), "там же список хранилищ, без группировки");
+  {
+    const n = find(S).n, rs = lanFilter(lanRows(n));
+    ok(rs.length > 0 && rs.every((r) => r.kind === "sys" && r.node && handCam(r.node)), "в записи только камеры сервера: " + rs.length);
+  }
   goTab("cams");
   ok(await until(() => main().querySelector("table.lan-tbl-cams")), "назад на «Устройства»: снова вид «Камеры»");
 
   // Ширина столбцов: ручка на кромке заголовка, двойной щелчок, стрелки, сброс, подсказка у обрезанной ячейки
   const C = id(20000001);
   pick(C, { force: true });
+  goTab("cams");
+  goTab("disk");
+  ok(await until(() => main().querySelector("table.lan-tbl-rec")), "сервер с регистратором и службами: «Хранилище и запись»");
+  {
+    const n = find(C).n, all = lanRows(n), rs = lanFilter(all);
+    ok(all.some((r) => !(r.node && handCam(r.node))) && rs.every((r) => r.kind === "sys" && r.node && handCam(r.node)), `запись: из ${all.length} строк остались только камеры (${rs.length})`);
+    ok(!/Dahua NVR/.test(main().querySelector("table.lan-tbl-rec tbody").textContent.split("\n")[0] || "") && ![...main().querySelectorAll("table.lan-tbl-rec tbody tr")].some((t) => t.cells[0]?.colSpan > 1 && /NVR/.test(t.textContent)), "строки-заголовка регистратора нет");
+  }
   goTab("cams");
   ok(await until(() => main().querySelector("table.lan-tbl-cams")), "сервер с камерами: вкладка «Устройства»");
   ok(await until(() => main().querySelector(".gtbl-col-resize")), "у заголовков есть ручки ширины");

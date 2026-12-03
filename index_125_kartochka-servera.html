@@ -16330,7 +16330,7 @@ function exportRowsCsv(cols,rows,owner){
 // Сервер: столбцы текущего вида, все строки отбора (не страница)
 function lanSaveCsv(){
   const n=find(lan.owner)?.n;if(!n)return;
-  const rows=lanFilter(lanRows(n)).filter(r=>r.kind==="sys"&&r.node&&(!lanCamsView(n)||handCam(r.node)));
+  const rows=lanFilter(lanRows(n)).filter(r=>r.kind==="sys"&&r.node&&(!lanSrvTab(n)||handCam(r.node)));
   if(lanCamsView(n)){exportRowsCsv(DEV_VIEW_CAMS.map(k=>[devColLabel(k,true),r=>DEV_COLS[k].v(r.node,r)||""]),rows,locName(n));return}
   const dec=r=>i18n((LAN_DEC.find(x=>x[0]===r.dec)||LAN_DEC[0])[1]);
   const rv=r=>lanRecVals(n,r),num=(r,f)=>rv(r)[f]===""||rv(r)[f]==null?"":String(rv(r)[f]);
@@ -16613,9 +16613,10 @@ function lanRows(n){
   return rows;
 }
 function lanFilter(rows,noFacets){
-  const q=lan.q.trim(),cv=lanCamsView(find(lan.owner)?.n);
+  const q=lan.q.trim(),cv=lanSrvTab(find(lan.owner)?.n);
   let out=lan.chip==="all"?rows:rows.filter(r=>(r.fbind||r.bind)===lan.chip);
-  // Вид «Камеры»: только камеры сервера, остальное оборудование и строки «Нет в системе» — в виде «Запись»
+  // Сервер, оба вида («Устройства» и «Хранилище и запись»): только камеры — они записывают видео.
+  // Регистратор как устройство, пульты, источники событий, ACFA и строки «Нет в системе» не показываем
   if(cv)out=out.filter(r=>r.kind==="sys"&&r.node&&handCam(r.node));
   if(q){
     const ws=queryWords(q);
@@ -17273,8 +17274,8 @@ function lanCardBuild(n){
     ${lanIsPlace(n)?`<button type="button" class="btn pri s" ${onEv("click",["lanBulk"])} ${nBind?"":"disabled"}>${lanBulkLabel(n)} (${nBind})</button>
     ${lanHasUnbind(n)?`<button type="button" class="btn s" ${onEv("click",["lanUnbindChecked"])} ${nUnbind?"":"disabled"}>${i18n(lanIsFolder(n)?"Убрать":"Отвязать")} (${nUnbind})</button>`:""}`:""}
   </div>${lanIsPlace(n)||camsV?"":lanSelBarHtml(n,selRows,allCk.length)}`;
-  const th=lanCols(n).map(([k,l])=>`<th class="lan-th lan-th-${k} ${lan.sort===k?"on":""}"${camsV?colThStyle("cams",k):""} ${k==="days"?`data-tip="${escHtml(i18n("Сколько дней записи камеры есть в этом хранилище сейчас"))}"`:""} ${onEv("click",["lanSort",`${k}`])}><span class="gtbl-th-txt">${camsV?devColLabel(k,true):i18n(k==="bind"&&!lanIsPlace(n)?"Запись":k==="name"&&srvTab?"Устройство":l)}${lan.sort===k?(lan.dir>0?lu("arrow-up",12):lu("arrow-down",12)):""}</span>${camsV?colHandleHtml(k,devColLabel(k,true)):""}</th>`).join("");
-  const body=rows.length?rows.map((r,i)=>(camsV&&lan.grp&&(!i||devGroupVal(r,lan.grp)!==devGroupVal(rows[i-1],lan.grp))?lanGroupHeadHtml(n,r,found):"")+(r.nvr&&r.nvr!==rows[i-1]?.nvr&&!camsV?lanNvrHeadHtml(n,r.nvr,found):"")+(r.kind==="net"?lanNetRowHtml(n,r):lanSysRowHtml(n,r))).join("")
+  const th=lanCols(n).map(([k,l])=>`<th class="lan-th lan-th-${k} ${lan.sort===k?"on":""}"${camsV?colThStyle("cams",k):""} ${k==="days"?`data-tip="${escHtml(i18n("Сколько дней записи камеры есть в этом хранилище сейчас"))}"`:""} ${onEv("click",["lanSort",`${k}`])}><span class="gtbl-th-txt">${camsV?devColLabel(k,true):i18n(k==="bind"&&!lanIsPlace(n)?"Запись":k==="name"&&srvTab?"Камера":l)}${lan.sort===k?(lan.dir>0?lu("arrow-up",12):lu("arrow-down",12)):""}</span>${camsV?colHandleHtml(k,devColLabel(k,true)):""}</th>`).join("");
+  const body=rows.length?rows.map((r,i)=>(camsV&&lan.grp&&(!i||devGroupVal(r,lan.grp)!==devGroupVal(rows[i-1],lan.grp))?lanGroupHeadHtml(n,r,found):"")+(r.nvr&&r.nvr!==rows[i-1]?.nvr&&!srvTab?lanNvrHeadHtml(n,r.nvr,found):"")+(r.kind==="net"?lanNetRowHtml(n,r):lanSysRowHtml(n,r))).join("")
     // Пока опрос идёт, пустая таблица — это не ответ «ничего нет», а «ещё не
     // дошло»; говорить об этом надо разными словами.
     :`<tr><td class="empty" colspan="${lanCols(n).length+2}">${lan.chip==="here"&&!lan.q.trim()&&!lanIsPlace(n)
@@ -17289,7 +17290,7 @@ function lanCardBuild(n){
     <thead><tr class="gtbl-h"><th class="lan-chk"><input type="checkbox" class="ts-chk" ${pageOn?"checked":""} ${pagePicked&&!pageOn?'data-ind="1"':""} ${pageCk.length?"":"disabled"} data-tip="${i18n("Все на странице")}" aria-label="${i18n("Отметить все на странице")}" ${onEv("change",["lanPickPage",onEv.checked])}></th>${th}<th></th></tr></thead>
     <tbody>${body}</tbody></table></div>
   <div class="tfoot">
-    ${pagerHtml(key,found.length,"lan","устройство|устройства|устройств")}
+    ${pagerHtml(key,found.length,"lan",srvTab?"камера|камеры|камер":"устройство|устройства|устройств")}
     ${lan.state==="searching"?`<span class="sub">${i18n("идёт поиск в сети")} ${lan.progress}%</span>`:""}
     ${camsV?lanStreamsNote(n):""}
     ${camsV?colResetHtml("cams"):""}
