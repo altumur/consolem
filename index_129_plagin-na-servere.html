@@ -1202,6 +1202,17 @@ table.gtbl-cams td.gtbl-na{color:var(--mu);text-align:left}
 html[data-theme="light"] .cp.done{border-color:var(--one-success-icon);color:var(--one-success-icon)}
 .it .cp{min-width:126px;justify-content:space-between}
 .lst-sq{margin-bottom:10px}
+/* Найденные устройства (F82): таблица на фиксированных столбцах, текст в строке не переносится */
+.disc-tbl{width:100%;table-layout:fixed;border-collapse:collapse}
+.disc-tbl input[type=checkbox]{width:16px;height:16px;margin:0;vertical-align:middle}
+.disc-tbl th:first-child,.disc-tbl td:first-child{padding-left:12px;padding-right:0}
+.disc-tbl th,.disc-tbl td{padding:4px 8px;text-align:left;font-size:12px;line-height:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.disc-tbl th{font-weight:600;color:var(--mu);border-bottom:1px solid var(--ln)}
+.disc-tbl tbody tr{height:var(--row-h)}
+.disc-tbl td.tnum{font-variant-numeric:tabular-nums}
+.disc-m{display:flex;align-items:center;gap:8px;min-width:0}.disc-m>span:first-child{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.disc-cnt{margin:0 0 8px}
+.disc-add{display:flex;justify-content:flex-end;margin-top:8px}
 .lst-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}.lst-bar .lst-sq{flex:1 1 220px;margin-bottom:0}
 .lst-bar .lst-add{flex:0 0 auto;width:auto;field-sizing:content;max-width:100%}
 .cam-conn .cam-conn-full{grid-column:1/-1}
@@ -4119,6 +4130,7 @@ body:has(.ttu) #tst:not(.in-fs){bottom:144px}
 <!-- ONE PSIM: мост по ONE.PSIM.PrototypeKit, подключён после стилей прототипа -->
 <link rel="stylesheet" href="assets/one-psim/bridge.css">
 <script src="assets/i18n-en.js"></script>
+<script src="assets/i18n-en-129.js"></script>
 <!-- API: контракт, эталонный набор, встроенный сервер и клиент (api/README.md) -->
 <script src="api/openapi.js"></script>
 <script src="api/fixture.js"></script>
@@ -6161,7 +6173,7 @@ function schemaFormHtml(n,tabId){
     out+=`<div class="card" data-schema-card><div class="ch">${escHtml(g)}</div><div class="cb"><div class="g g-form">${enH}${lead}${body||(lead?"":`<span class="sub">${i18n("Полей нет")}</span>`)}</div></div></div>`;
     lead="";
   });
-  if(first)out+=(kind===TRK_KIND?trkSourcesHtml(n):"")+unitActionsHtml(n)+schemaStateHtml(n);
+  if(first)out+=(kind===TRK_KIND?trkSourcesHtml(n):"")+unitActionsHtml(n)+discoverHtml(n)+schemaStateHtml(n);
   return out;
 }
 // ── Мультикамерный трекер: источники в черновике карточки (F63) ──
@@ -6260,28 +6272,36 @@ function schemaAddBtn(n){
 // ── Мастер добавления по схеме: вид — из GET /units/{uid}/creatable (или createParents), поля — схема вида ──
 let swd=null;
 function swdSchema(){const x=swd?.offer.find(o=>o.kind===swd.kind);return x?.schema||KINDS.get(swd?.kind)?.schema||null}
-async function schemaAddOpen(parentUid,kind,domainId){
+// Плагин на сервере (F82): тот же мастер, в списке — только виды плагинов; вид и есть модуль (ModuleName в Axxon One)
+function pluginKindsUnder(n){return schemaKindsUnder(n).filter(k=>KINDS.get(k)?.origin?.plugin)}
+function pluginAddOpen(serverUid){schemaAddOpen(serverUid,null,null,true)}
+async function schemaAddOpen(parentUid,kind,domainId,plugin){
   const p=parentUid?find(parentUid)?.n:null;
   if(parentUid&&!p)return;
   let offer;
   if(p&&can("getCreatable")){
     try{offer=(await API.get(`/units/${parentUid}/creatable`)).items||[]}catch(e){toast(problemText(e));return}
   }else offer=schemaKindsUnder(p).map(k=>({kind:k,allowed:true}));
+  if(plugin){
+    offer=offer.filter(x=>KINDS.get(x.kind)?.origin?.plugin);
+    if(!offer.some(x=>x.allowed)){toast(`${i18n("Сервер не даёт создать плагин")}${offer.length?`. ${problemText(offer[0].reason)}`:""}`);return}
+  }
   const first=(kind&&offer.find(x=>x.kind===kind&&x.allowed))||offer.find(x=>x.allowed);
   if(!first){toast(offer.length?`${i18n("Создать нельзя")} — ${problemText(offer[0].reason)}`:"Под этим объектом нельзя создать объекты");return}
-  swd={parent:parentUid||null,domainId:p?nodeDomainId(p):domainId||domainFilter||domains[0]?.id||null,offer,kind:first.kind,name:"",props:{},errs:{},key:opKey()};
+  swd={parent:parentUid||null,domainId:p?nodeDomainId(p):domainId||domainFilter||domains[0]?.id||null,offer,kind:first.kind,name:"",props:{},errs:{},key:opKey(),plugin:!!plugin};
   swd.props=sfDefaults(swdSchema());
   const pn=p?` «${escHtml(locName(p))}»`:"";
-  openBulkModal(`${i18n("Добавить")}${pn?` ${i18n("под")}${pn}`:""}`,schemaWizardHtml(swd.kind,swd.parent),
+  openBulkModal(plugin?`${i18n("Добавить плагин на сервер")}${pn}`:`${i18n("Добавить")}${pn?` ${i18n("под")}${pn}`:""}`,schemaWizardHtml(swd.kind,swd.parent),
     `<button type="button" class="btn" ${onEv("click",["closeBulkModal"])}>${i18n("Отмена")}</button><button type="button" class="btn pri" id="swCreate" ${onEv("click",["schemaCreate"])}>${i18n("Создать")}</button>`,"bbox-wide");
 }
 function schemaWizardHtml(kind,parentUid){
   const o=swd&&swd.kind===kind?swd:{offer:[{kind,allowed:true}],props:{},errs:{},name:""};
   const sc=o===swd?swdSchema():KINDS.get(kind)?.schema,req=new Set(sc?.required||[]);
-  const opts=o.offer.map(x=>`<option value="${escHtml(x.kind)}" ${x.kind===kind?"selected":""} ${x.allowed?"":"disabled"}>${escHtml(kindText(x.kind))}${x.allowed?"":` — ${escHtml(problemText(x.reason))}`}</option>`).join("");
+  const plug=o===swd&&swd.plugin,pl=x=>plug&&KINDS.get(x.kind)?.origin?.plugin?` (${escHtml(KINDS.get(x.kind).origin.plugin)})`:"";
+  const opts=o.offer.map(x=>`<option value="${escHtml(x.kind)}" ${x.kind===kind?"selected":""} ${x.allowed?"":"disabled"}>${escHtml(kindText(x.kind))}${pl(x)}${x.allowed?"":` — ${escHtml(problemText(x.reason))}`}</option>`).join("");
   const fields=sfEntries(sc).filter(([,p])=>!p.readOnly&&!p["x-future"]).map(([f,p])=>sfFieldHtml("wiz",kind,f,p,o.props[f],{ro:sfReadOnly(p,true),err:o.errs[f],req:req.has(f),schema:sc})).join("");
   const p=parentUid?find(parentUid)?.n:null;
-  return`<div class="g"><div><label>${i18n("Вид")}</label><select id="swKind" ${onEv("change",["schemaWizKind",onEv.value])}>${opts}</select></div>
+  return`<div class="g"><div><label>${i18n(plug?"Модуль":"Вид")}</label><select id="swKind" ${onEv("change",["schemaWizKind",onEv.value])}>${opts}</select></div>
     <div><label>${i18n("Имя")}</label><input type="text" data-sw-name value="${escHtml(o.name)}"${o.errs.name?` class="bad sf-bad" data-tip="${escHtml(o.errs.name)}"`:""} placeholder="${escHtml(i18n("по умолчанию — даст сервер"))}" ${onEv("input",["schemaWizName",onEv.value])}></div>
     ${fields}</div>${o.errs[""]?`<div class="nt bk-warn">${escHtml(o.errs[""])}</div>`:""}
     <p class="sub" style="margin:10px 0 0">${p?`${i18n("Родитель")}: «${escHtml(locName(p))}». `:""}${i18n("Консоль создаёт объект сразу, без плана. Удалить объект можно в его карточке.")}</p>`;
@@ -6317,7 +6337,8 @@ let actd=null;
 // Действие только для правил (ruleOnly) вызовом не идёт — сервер отвечает 404: кнопки у него нет
 function unitActDesc(uid,id){const n=find(uid)?.n;return(KINDS.get(nodeKind(n))?.actions||[]).find(a=>a.id===id&&!a.ruleOnly)||null}
 function unitActionsHtml(n){
-  const acts=(KINDS.get(nodeKind(n))?.actions||[]).filter(a=>!a.ruleOnly);
+  const disc=discAction(nodeKind(n));
+  const acts=(KINDS.get(nodeKind(n))?.actions||[]).filter(a=>!a.ruleOnly&&a!==disc);
   if(!acts.length||!can("runUnitAction"))return"";
   const btns=acts.map(a=>`<button type="button" class="btn s" data-act="${escHtml(a.id)}" ${n.derived?"disabled":""} ${onEv("click",["unitAct",n.id,a.id])}>${escHtml(textOf(a.label)||a.id)}${a.execution==="longRunning"?` <span class="sub">${i18n("долго")}</span>`:""}</button>`).join(" ");
   return`<div class="card" data-schema-acts><div class="ch">${i18n("Команды")}</div><div class="cb"><div class="hd-act" style="flex-wrap:wrap;gap:6px">${btns}</div></div></div>`;
@@ -6372,6 +6393,137 @@ async function unitActRun(){
     }
     toast(`${lb}: ${problemText(e)}`);
   }
+}
+// ── Найденные устройства: команда объекта с итогом items[] и дочерний вид (F82) ──
+// Блок общий, плагина по имени он не знает: есть команда с scope ∋ unit, чей итог — объект со списком items, и у вида
+// есть children. «Найти» читает список, «Добавить отмеченные» создаёт объекты вида из children сразу (POST /units), как мастер по схеме
+const discSt=new Map();        // uid → {tok, run, items, have: Set ip:port уже под объектом, sel: Set, adding}
+let discTok=0;
+function discAction(kind){
+  const k=KINDS.get(kind);
+  if(!k?.children?.length)return null;
+  return(k.actions||[]).find(a=>!a.ruleOnly&&(a.scope||["unit"]).includes("unit")&&a.result?.properties?.items?.type==="array")||null;
+}
+function discKid(n){return KINDS.get(nodeKind(n))?.children?.[0]||null}
+function discKey(it){return`${it.ip??""}:${it.port??""}`}
+// Другой объект — незаконченный поиск и список прежнего объекта сбрасываются, поздний ответ их не вернёт
+function discReset(id){discSt.forEach((s,uid)=>{if(uid!==id)discSt.delete(uid)})}
+function discQKey(uid){return"disc:"+uid}
+function discAddBtn(uid,s){
+  const n=s.sel.size;
+  return`<button type="button" class="btn s pri" data-disc-add ${s.adding?`data-loading aria-busy="true" aria-disabled="true"`:n?"":`disabled data-tip="${escHtml(i18n("Сначала отметить устройства"))}"`} ${onEv("click",["discAdd",uid])}>${i18n("Добавить отмеченные")}: ${n}</button>`;
+}
+function discRow(uid,s,it){
+  const key=discKey(it),have=s.have.has(key);
+  const cb=have?"":`<input type="checkbox" data-disc-pick="${escHtml(key)}" aria-label="${escHtml(i18n("Отметить устройство"))}" ${s.sel.has(key)?"checked":""} ${onEv("change",["discPick",uid,key,onEv.checked])}>`;
+  const cell=v=>`<td>${v==null||v===""?"—":escHtml(String(v))}</td>`;
+  return`<tr data-disc-row="${escHtml(key)}"><td>${cb}</td>${cell(it.vendor)}<td><div class="disc-m"><span>${escHtml(it.model??"—")}</span>${have?`<span class="tag">${i18n("Уже добавлено")}</span>`:""}</div></td><td class="tnum">${escHtml(it.ip??"—")}${it.port!=null?":"+escHtml(String(it.port)):""}</td>${cell(it.mac)}</tr>`;
+}
+function discBody(n,a,s){
+  if(!s)return`<p class="sub">${i18n("Нажать «Найти устройства». Плагин покажет устройства, которые он нашёл.")}</p>`;
+  if(s.run)return`<p class="sub">${i18n("Плагин ищет устройства…")}</p>`;
+  if(!s.items.length)return`<p class="sub">${i18n("Плагин не нашёл устройств.")}</p>`;
+  const uid=n.id,key=discQKey(uid);
+  const head=`<table class="disc-tbl"><colgroup><col style="width:40px"><col><col><col style="width:176px"><col style="width:152px"></colgroup><thead><tr><th><input type="checkbox" data-disc-all aria-label="${escHtml(i18n("Отметить все"))}" ${onEv("change",["discAll",uid,onEv.checked])}></th><th>${i18n("Производитель")}</th><th>${i18n("Модель")}</th><th>${i18n("IP-адрес")}</th><th>MAC</th></tr></thead><tbody>`;
+  const q=(listQ[key]||"").trim();
+  const body=listBodyHtml({key,title:"",items:s.items,ph:"Поиск по списку",how:"disc",
+    text:it=>[it.vendor,it.model,it.firmware,it.ip,it.mac].map(x=>x==null?"":String(x)),
+    row:it=>discRow(uid,s,it),wrap:rows=>head+rows+"</tbody></table>",empty:"Плагин не нашёл устройств.",
+    mid:found=>q?`<p class="sub disc-cnt">${i18n("Показано {n} из {m}").replace("{n}",found.length).replace("{m}",s.items.length)}</p>`:"",
+    extra:`<div class="disc-add" data-disc-foot>${discAddBtn(uid,s)}</div>`});
+  return body;
+}
+function discoverHtml(n){
+  const a=discAction(nodeKind(n));
+  if(!a||!can("runUnitAction"))return"";
+  const s=discSt.get(n.id),lb=textOf(a.label)||a.id;
+  const btn=`<button type="button" class="btn s" data-disc-find ${s?.run?`data-loading aria-busy="true" aria-disabled="true"`:n.derived?"disabled":""} ${onEv("click",["discFind",n.id])}>${escHtml(lb)}</button>`;
+  return`<div class="card" data-disc-card><div class="ch">${i18n("Найденные устройства")}${btn}</div><div class="cb">${discBody(n,a,s)}</div></div>`;
+}
+async function discFind(uid){
+  const n=find(uid)?.n,a=n&&discAction(nodeKind(n));
+  if(!a||discSt.get(uid)?.run)return;
+  const tok=++discTok,kid=discKid(n);
+  discReset(uid);
+  discSt.set(uid,{tok,run:true,items:[],have:new Set(),sel:new Set(),adding:false});
+  delete listQ[discQKey(uid)];resetPage(discQKey(uid));
+  gear();
+  const stale=()=>discSt.get(uid)?.tok!==tok||sel!==uid;
+  try{
+    const body={idempotencyKey:opKey()};if(a.params)body.params=sfDefaults(a.params);
+    const r=await API.post(`/units/${encodeURIComponent(uid)}/actions/${encodeURIComponent(a.id)}`,body);
+    const have=await unitsAll({parentId:uid,kind:kid});
+    if(stale()){if(discSt.get(uid)?.tok===tok)discSt.delete(uid);return}
+    const s=discSt.get(uid);
+    s.items=(r?.result?.items||[]).filter(x=>x&&typeof x==="object");
+    have.forEach(u=>s.have.add(discKey(u.properties||u.props||{})));
+    s.run=false;gear();
+  }catch(e){
+    if(discSt.get(uid)?.tok===tok)discSt.delete(uid);
+    if(stale())return;
+    toast(`${textOf(a.label)||a.id}: ${problemText(e)}`);gear();
+  }
+}
+// Отметка меняет кнопку и общий флажок на месте: список не перерисовывается, прокрутка и фокус остаются
+function discSync(uid){
+  const s=discSt.get(uid),foot=document.querySelector("[data-disc-card] [data-disc-foot]");
+  if(!s||!foot)return;
+  foot.innerHTML=discAddBtn(uid,s);
+  const all=document.querySelector("[data-disc-card] [data-disc-all]"),boxes=[...document.querySelectorAll("[data-disc-card] [data-disc-pick]")];
+  if(all){const c=boxes.filter(b=>b.checked).length;all.checked=!!boxes.length&&c===boxes.length;all.indeterminate=c>0&&c<boxes.length}
+}
+function discPick(uid,key,on){
+  const s=discSt.get(uid);if(!s)return;
+  if(on)s.sel.add(key);else s.sel.delete(key);
+  discSync(uid);
+}
+function discAll(uid,on){
+  const s=discSt.get(uid);if(!s)return;
+  document.querySelectorAll("[data-disc-card] [data-disc-pick]").forEach(b=>{b.checked=on;if(on)s.sel.add(b.dataset.discPick);else s.sel.delete(b.dataset.discPick)});
+  discSync(uid);
+}
+async function discAdd(uid){
+  const s=discSt.get(uid),n=find(uid)?.n,kid=n&&discKid(n);
+  if(!s||!kid||s.adding||!s.sel.size)return;
+  const sc=KINDS.get(kid)?.schema?.properties||{};
+  const rows=s.items.filter(it=>s.sel.has(discKey(it))&&!s.have.has(discKey(it)));
+  if(!rows.length)return;
+  s.adding=true;discSync(uid);
+  const items=rows.map(it=>{
+    const p={};Object.entries(it).forEach(([f,v])=>{if(f in sc&&v!=null&&v!=="")p[f]=v});
+    return{kind:kid,parentId:uid,domainId:nodeDomainId(n),properties:p};
+  });
+  try{
+    const r=await API.post("/units",{idempotencyKey:opKey(),items});
+    const units=r.done.flatMap(d=>d.units||[]);
+    await hwEnsure([uid]);
+    hwAddUnits(units);
+    if(discSt.get(uid)===s){
+      s.adding=false;
+      r.done.forEach((d,i)=>{const it=rows[d.index??i];if(it){s.have.add(discKey(it));s.sel.delete(discKey(it))}});
+      if(sel===uid)gear();
+    }
+    if(units.length)toast(`${i18n("Добавлено устройств")}: ${units.length}`);
+    if(r.failed?.length)toast(problemText(r.failed[0]));
+    if(units.length)discLanding(units.map(u=>u.uid),uid);
+  }catch(e){
+    if(discSt.get(uid)===s){s.adding=false;if(sel===uid)gear()}
+    toast(problemText(e));
+  }
+}
+// Новые строки дерева открыты и мигают (docs/design-rules.md, «Моргание после переноса»); выбор остаётся на объекте плагина
+function discLanding(ids,parent){
+  path(parent).forEach(x=>open.add(x.id));
+  treeMatchCache.clear();searchMatchCache.clear();renderTreeSoon();
+  const sels=ids.map(id=>`#tree .n[data-pick="${id}"]`).slice(0,50),found=()=>sels.map(q=>document.querySelector(q)).filter(Boolean),t0=performance.now();
+  const wait=()=>{
+    renderTreeFlush();
+    if(found().length<sels.length&&performance.now()-t0<MOVE_LAND_MS){setTimeout(wait,100);return}
+    const els=found();if(!els.length)return;
+    els[0].scrollIntoView({block:"nearest"});
+    accFlash(found,true);flashKeepSet(sels);
+  };
+  setTimeout(wait,40);
 }
 // ── Базовая форма у ручного экрана: все свойства вида по схеме (из прототипа 77) ──
 // У объекта две формы. Своя — ручной экран под вид (камера, сервер, касса…). Базовая — форма по схеме вида: все свойства,
@@ -15200,8 +15352,10 @@ function nrow(n,l,ctx){
 function svcrow(n,l){
   const q=qval();
   if(!selfInView(n)||!matchesSearch(n,q))return"";
-  return `<div class="n ${sel===n.id?"on":""}${treeRenameId===n.id?" renaming":""}" style="--l:${l}"${treeRowPick(n.id)}${treeCtxAttr(n.id)}>
-    <span class="tw"></span>${treeRowIcon(n)}<span class="nm">${treeNameCell(n,q)}</span>${treeTail({tags:treeAttrTags(n,q),status:treeStatusSlot(n),acts:n.id})}</div>`;
+  // Объект плагина несёт найденные устройства (F82): дочерние объекты — под ним, строка раскрывается
+  const kids=(n.devices||[]).filter(d=>!d._row&&selfInView(d)),has=kids.length>0,op=has&&(open.has(n.id)||autoExpand());
+  return `<div class="n ${sel===n.id?"on":""}${treeRenameId===n.id?" renaming":""}" style="--l:${l}"${treeRowPick(n.id)}${treeCtxAttr(n.id)}${has?treeExpandMeta(n.id,"node",true):""}>
+    ${has?treeChevron(n.id,"node",true,op):`<span class="tw"></span>`}${treeRowIcon(n)}<span class="nm">${treeNameCell(n,q)}</span>${treeTail({tags:treeAttrTags(n,q),status:treeStatusSlot(n),acts:n.id})}</div>`+(op?kids.map(d=>svcrow(d,l+1)).join(""):"");
 }
 function srow(s,l=1,bare=false){
   const q=qval();
@@ -24758,6 +24912,7 @@ function mvLand(ids){
 }
 // Ждущие состояния привязаны к выбранному объекту: при смене объекта они сбрасываются
 function periphWaitReset(id){
+  discReset(id);
   if(spkAdd&&spkAdd.id!==id)spkAdd=null;
   ioKidsFail.forEach(x=>{if(x!==id)ioKidsFail.delete(x)});
   if(mvPickState&&mvPickState.id!==id)mvPickState=null;
@@ -45781,6 +45936,8 @@ function addSplitItems(n){
   }
   if(handOf(n,"server")&&WIZ.svc)items.push(["Службу…","openW('svc')"]);
   if(handOf(n,"server")&&canCreateKind("archive"))items.push(["Хранилище…",`addArchive('${n.id}')`]);
+  // Плагин — вид с origin.plugin, который создаётся под сервером (F82); модули называет сервер при открытии мастера
+  if(handOf(n,"server")&&pluginKindsUnder(n).length)items.push(["Плагин…",`pluginAddOpen('${n.id}')`]);
   if((handOf(n,"domain")||handOf(n,"server"))&&WIZ.acfa)items.push(["Единицу СКУД…","openW('unit')"]);
   return items;
 }
