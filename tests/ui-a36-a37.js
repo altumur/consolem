@@ -5,11 +5,20 @@
    раскладка «По серверам» ставит их под сервер, карточка объекта СКУД показывает «Сервер».
    Запуск — tools/check_ui.py. */
 UiCheck(async ({ ok, until, confirmWith }) => {
+  // ── A37: данные демо и раскладка «По серверам» — от набора и сервера, идут и на index.html ──
+  const sipOld = "30000078-0000-4000-8000-000000000000";
+  const srvOf = (id) => srv(id)?.id || null;
+  ok(!!srvOf(sipOld), "«SIP-устройство» в демо стоит на сервере: " + srvOf(sipOld));
+  ok(!serverlessDevices(DEVICE_DOMAIN[sipOld]).some((x) => x.id === sipOld), "под доменом SIP-устройства нет");
+  const layer = async (parentId) => (await API.get(`/tree/children?layout=servers&parentId=${parentId}&limit=500`)).items.map((x) => x.id);
+  ok((await layer(srvOf(sipOld))).includes(sipOld) && !(await layer(DEVICE_DOMAIN[sipOld])).includes(sipOld), "раскладка «По серверам» ставит SIP-устройство под сервер, не под домен");
+  ok(serverOtherDevices(srvOf(sipOld)).some((x) => x.id === sipOld), "дерево по серверам: SIP-устройство среди устройств сервера");
+
   // Охрана: страница без кода A36 (index.html до переноса прототипа 125) — проверять нечего. После переноса заменить на absent()
   if (typeof modelNoAddr !== "function") { ok(true, "нет modelNoAddr: сценарий — для прототипа 125 (A36, A37)"); return; }
 
   // ── A36: данные вида и форма «По адресу» ──
-  ok(modelHidden({ type: "camera", vendor: "Virtual", model: "generic" }, "ip") && modelHidden({ type: "camera", vendor: "Virtual", model: "generic" }, "port"), "схема: у ветки Virtual поля ip и port скрыты");
+  ok(modelHidden({ type: "camera", vendor: "Virtual", model: "generic" }, "ip") && modelNoAddr({ type: "camera", vendor: "Virtual", model: "generic" }), "схема: у ветки Virtual ip скрыт, адреса и порта у устройства нет");
   ok(modelHidden({ type: "camera", vendor: "Virtual", model: "Virtual IP server" }, "ip"), "схема: у модели «Virtual IP server» ip скрыт");
   ok(!modelHidden({ type: "camera", vendor: "Axis", model: "P3245-LV" }, "ip") && !modelNoAddr({ type: "camera", vendor: "Axis", model: "P3245-LV" }), "схема: у Axis адрес не скрыт");
 
@@ -102,11 +111,9 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   }
 
   // ── A37: объект СКУД под сервером ──
-  const acfaOld = "30000083-0000-4000-8000-000000000000", sipOld = "30000078-0000-4000-8000-000000000000";
-  const srvOf = (id) => srv(id)?.id || null;
-  ok(!!srvOf(acfaOld) && !!srvOf(sipOld), "«Эмулятор СКУД» и «SIP-устройство» в демо стоят на сервере: " + srvOf(acfaOld) + ", " + srvOf(sipOld));
+  const acfaOld = "30000083-0000-4000-8000-000000000000";
+  ok(!!srvOf(acfaOld) && !!srvOf(sipOld), "«Эмулятор СКУД» в демо стоят на сервере: " + srvOf(acfaOld) + ", " + srvOf(sipOld));
   ok(!serverlessDevices(DEVICE_DOMAIN[acfaOld]).some((x) => x.id === acfaOld || x.id === sipOld), "под доменом они больше не стоят");
-  const layer = async (parentId) => (await API.get(`/tree/children?layout=servers&parentId=${parentId}&limit=500`)).items.map((x) => x.id);
   const under = await layer(srvOf(acfaOld));
   ok(under.includes(acfaOld) && under.includes(sipOld), "раскладка «По серверам» ставит их под сервер");
   const topIds = await layer(DEVICE_DOMAIN[acfaOld]);

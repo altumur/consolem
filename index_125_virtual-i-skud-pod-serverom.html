@@ -42557,7 +42557,7 @@ function manualNode(m,s,disabled,prof){
   const configMode=prof?prof.devMode:(wizd.devMode||"current");
   const template=configMode==="template"?(prof?find(prof.templateId)?.n:deviceTemplates().find(x=>x.id===wizd.templateId)):null;
   // Модель может скрыть порт, логин и пароль (экран, окно, USB, RTP): в запрос они не идут
-  const noPort=modelHidden(m,"port"),noUser=modelHidden(m,"login")||manualIsGbt(m),noPass=modelHidden(m,"password")||manualIsGbt(m);
+  const noPort=modelHidden(m,"port")||modelNoAddr(m),noUser=modelHidden(m,"login")||manualIsGbt(m),noPass=modelHidden(m,"password")||manualIsGbt(m);
   // Пробел A36: модель без адреса — ip в запрос не идёт (undefined не попадает в JSON)
   const noAddr=modelNoAddr(m);
   const common={id:"obj"+Date.now()+Math.floor(Math.random()*1000),name:autoName,identifier,short:m.short??"",ip:noAddr?undefined:handOf(m,"acfa")?"":m.ip,port:noPort?undefined:handOf(m,"acfa")?80:+m.port||gbtDefPort(m.vendor,m.type),vendor:m.vendor,model:m.model,user:m.user&&m.user!=="Авто"&&!noUser?m.user:"",pass:noPass?"":m.pass||"",online:true,devices:[],configMode};
@@ -42642,7 +42642,7 @@ function manualFieldErrors(m,strict){
   const ev=handOf(m,"eventsrc"),addrCheck=manualAddrChecked(m);
   const ipT=String(m.ip||"").trim(),toT=String(m.ipTo||"").trim(),portT=String(m.port??"").trim();
   if(addrCheck&&ipT&&ipv4Num(ipT)==null&&!(ev&&manualHostOk(ipT)))e.ip=i18n(ev?"Ввести адрес IPv4 или имя хоста":"Ввести адрес IPv4, например 192.168.1.100");
-  if((portT||strict)&&!modelHidden(m,"port")&&!(/^\d+$/.test(portT)&&+portT>=1&&+portT<=65535))e.port=i18n("Ввести порт от 1 до 65535");
+  if((portT||strict)&&!modelHidden(m,"port")&&!modelNoAddr(m)&&!(/^\d+$/.test(portT)&&+portT>=1&&+portT<=65535))e.port=i18n("Ввести порт от 1 до 65535");
   if(manualIsRange(m)){
     const a=ipv4Num(ipT),b=ipv4Num(toT);
     if(toT&&b==null)e.ipTo=i18n("Ввести адрес IPv4, например 192.168.1.150");
