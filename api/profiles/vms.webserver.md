@@ -1,7 +1,7 @@
 <!-- Собрано tools/build_api.py из api/profiles/vms.webserver.json — руками не править -->
 # `vms.webserver/1` — Веб-сервер и RTSP-сервер
 
-Версия 1.1 · ведёт: mockup · смотрят правку: w2c
+Версия 1.1 · ведёт: mockup · смотрят правку: w2c, ngp
 
 Использует: —
 

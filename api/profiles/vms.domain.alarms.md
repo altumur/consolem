@@ -1,7 +1,7 @@
 <!-- Собрано tools/build_api.py из api/profiles/vms.domain.alarms.json — руками не править -->
 # `vms.domain.alarms/1` — Опции домена: обработка тревог
 
-Версия 1.0 · ведёт: mockup · смотрят правку: w2c
+Версия 1.0 · ведёт: mockup · смотрят правку: w2c, ngp
 
 Использует: —
 

@@ -1,7 +1,7 @@
 <!-- Собрано tools/build_api.py из api/profiles/vms.detector.json — руками не править -->
 # `vms.detector/1` — Детектор
 
-Версия 1.12 · ведёт: mockup · смотрят правку: w2c
+Версия 1.12 · ведёт: mockup · смотрят правку: w2c, ngp
 
 Использует: `vms.camera/1` с 1.0, `vms.live/1` с 1.0, `vms.subdetector/1` с 1.0
 

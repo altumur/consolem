@@ -4,7 +4,8 @@
  "label": "Веб-сервер и RTSP-сервер",
  "owner": "mockup",
  "reviewers": [
-  "w2c"
+  "w2c",
+  "ngp"
  ],
  "uses": [],
  "properties": {

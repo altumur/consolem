@@ -1,7 +1,7 @@
 <!-- Собрано tools/build_api.py из api/profiles/vms.edge.json — руками не править -->
 # `vms.edge/1` — Встроенное хранилище устройства
 
-Версия 1.3 · ведёт: mockup · смотрят правку: w2c
+Версия 1.3 · ведёт: mockup · смотрят правку: w2c, ngp
 
 Использует: `vms.archive/1` с 1.0, `vms.camera/1` с 1.0
 

@@ -1,7 +1,7 @@
 <!-- Собрано tools/build_api.py из api/profiles/vms.domain.time.json — руками не править -->
 # `vms.domain.time/1` — Опции домена: время
 
-Версия 1.0 · ведёт: mockup · смотрят правку: w2c
+Версия 1.0 · ведёт: mockup · смотрят правку: w2c, ngp
 
 Использует: —
 

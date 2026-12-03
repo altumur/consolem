@@ -4,7 +4,8 @@
  "label": "Встроенное хранилище устройства",
  "owner": "mockup",
  "reviewers": [
-  "w2c"
+  "w2c",
+  "ngp"
  ],
  "uses": [
   {

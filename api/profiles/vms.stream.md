@@ -1,7 +1,7 @@
 <!-- Собрано tools/build_api.py из api/profiles/vms.stream.json — руками не править -->
 # `vms.stream/1` — Поток
 
-Версия 1.4 · ведёт: mockup · смотрят правку: w2c
+Версия 1.4 · ведёт: mockup · смотрят правку: w2c, ngp
 
 Использует: `vms.camera/1` с 1.0
 

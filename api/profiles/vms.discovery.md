@@ -1,7 +1,7 @@
 <!-- Собрано tools/build_api.py из api/profiles/vms.discovery.json — руками не править -->
 # `vms.discovery/1` — Поиск устройств в сети области
 
-Версия 1.1 · ведёт: mockup · смотрят правку: w2c
+Версия 1.1 · ведёт: mockup · смотрят правку: w2c, ngp
 
 Использует: —
 

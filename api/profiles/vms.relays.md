@@ -1,7 +1,7 @@
 <!-- Собрано tools/build_api.py из api/profiles/vms.relays.json — руками не править -->
 # `vms.relays/1` — Ретрансляторы
 
-Версия 1.0 · ведёт: mockup · смотрят правку: w2c
+Версия 1.0 · ведёт: mockup · смотрят правку: w2c, ngp
 
 Использует: —
 

@@ -1,7 +1,7 @@
 <!-- Собрано tools/build_api.py из api/profiles/vms.camera.json — руками не править -->
 # `vms.camera/1` — Камера
 
-Версия 1.11 · ведёт: mockup · смотрят правку: w2c
+Версия 1.11 · ведёт: mockup · смотрят правку: w2c, ngp
 
 Использует: `vms.archive/1` с 1.0, `vms.detector/1` с 1.0, `vms.edge/1` с 1.0, `vms.live/1` с 1.0, `vms.ptz/1` с 1.0, `vms.stream/1` с 1.0, `vms.talk/1` с 1.0, `vms.timeline/1` с 1.0
 

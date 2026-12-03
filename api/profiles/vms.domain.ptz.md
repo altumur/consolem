@@ -1,7 +1,7 @@
 <!-- Собрано tools/build_api.py из api/profiles/vms.domain.ptz.json — руками не править -->
 # `vms.domain.ptz/1` — Опции домена: управление PTZ
 
-Версия 1.1 · ведёт: mockup · смотрят правку: w2c
+Версия 1.1 · ведёт: mockup · смотрят правку: w2c, ngp
 
 Использует: —
 

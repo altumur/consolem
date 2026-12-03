@@ -4,7 +4,8 @@
  "label": "Папка",
  "owner": "владелец контракта",
  "reviewers": [
-  "w2c"
+  "w2c",
+  "ngp"
  ],
  "uses": [],
  "properties": {},

@@ -4,7 +4,8 @@
  "label": "Опции домена: обработка тревог",
  "owner": "mockup",
  "reviewers": [
-  "w2c"
+  "w2c",
+  "ngp"
  ],
  "uses": [],
  "properties": {

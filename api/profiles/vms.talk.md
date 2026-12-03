@@ -1,7 +1,7 @@
 <!-- Собрано tools/build_api.py из api/profiles/vms.talk.json — руками не править -->
 # `vms.talk/1` — Разговор
 
-Версия 1.3 · ведёт: mockup · смотрят правку: w2c
+Версия 1.3 · ведёт: mockup · смотрят правку: w2c, ngp
 
 Использует: —
 
