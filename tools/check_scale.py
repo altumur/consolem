@@ -19,6 +19,7 @@ import sys
 import tempfile
 
 import cli_paths
+import headless
 
 PAGE = cli_paths.opt("page", "index.html")
 TESTS = cli_paths.opt("tests", "tests")
@@ -47,10 +48,10 @@ def main():
         with open(path, "w", encoding="utf-8") as f:
             f.write(page)
         chrome = shutil.which("google-chrome") or shutil.which("chromium") or "google-chrome"
-        res = subprocess.run(
+        res = headless.run(
             [chrome, "--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run", "--allow-file-access-from-files",
              f"--user-data-dir={tmp}/profile", "--window-size=1600,1000", "--virtual-time-budget=600000", "--dump-dom", "file://" + path + "?fixture=" + FIXTURE],
-            capture_output=True, text=True, timeout=TIMEOUT.get(FIXTURE, 540), env=dict(os.environ, TZ="Europe/Moscow"))
+            timeout=TIMEOUT.get(FIXTURE, 540), env=dict(os.environ, TZ="Europe/Moscow"))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     m = re.search(r'<script type="text/plain" id="__ui">(.*?)</script>', res.stdout, re.S)

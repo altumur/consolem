@@ -26,6 +26,7 @@ import sys
 import tempfile
 
 import cli_paths
+import headless
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Chrome — в часовом поясе системы: в нём сервер считает расписания и время, в нём же макет на константах
@@ -65,10 +66,10 @@ def run(scenario, query):
         with open(path, "w", encoding="utf-8") as f:
             f.write(page)
         chrome = shutil.which("google-chrome") or shutil.which("chromium") or "google-chrome"
-        res = subprocess.run(
+        res = headless.run(
             [chrome, "--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run", "--allow-file-access-from-files", NO_COMPOSITOR_THREAD,
              f"--user-data-dir={tmp}/profile", "--window-size=1600,1000", "--virtual-time-budget=180000", "--dump-dom", "file://" + path + query],
-            capture_output=True, text=True, timeout=300, env=dict(os.environ, TZ=TZ))
+            timeout=300, env=dict(os.environ, TZ=TZ))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     m = re.search(r'<script type="text/plain" id="__ui">(.*?)</script>', res.stdout, re.S)
@@ -92,10 +93,10 @@ def selftest(query):
     try:
         chrome = shutil.which("google-chrome") or shutil.which("chromium") or "google-chrome"
         url = "file://" + os.path.join(ROOT, PAGE) + "?selftest" + query.replace("?", "&")
-        res = subprocess.run(
+        res = headless.run(
             [chrome, "--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run", "--allow-file-access-from-files", NO_COMPOSITOR_THREAD,
              f"--user-data-dir={tmp}/profile", "--window-size=1600,1000", "--virtual-time-budget=" + str(SELFTEST_BUDGET_SEC * 1000), "--dump-dom", "--enable-logging=stderr", url],
-            capture_output=True, text=True, timeout=SELFTEST_WAIT_SEC, env=dict(os.environ, TZ=TZ))
+            timeout=SELFTEST_WAIT_SEC, env=dict(os.environ, TZ=TZ))
     except subprocess.TimeoutExpired as e:
         log = e.stderr.decode(errors="replace") if isinstance(e.stderr, bytes) else (e.stderr or "")
         print(f"Самопроверка не кончилась за {SELFTEST_WAIT_SEC} с: {selftest_missing(log)}")
