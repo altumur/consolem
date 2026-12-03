@@ -98,10 +98,14 @@ UiCheck(async ({ ok, until }) => {
   await toggle(false);
   await apply();
   // Прототип 127: выключенный канал выключает свои входы и выходы (каскад вниз, F68) — выход выключен вместе с каналом
+  // Выход включают на сервере под выключенным каналом — так проверка ниже одна в обоих режимах
   if (typeof ioKidsCascade === "function") {
     ok(!(await srvOn(r.id)) && !(await srvOn(s.id)), "выход и вход выключены вместе с каналом");
-    cardReset();
-    return;
+    const u = await API.get(`/units/${r.id}`);
+    await API.patch(`/units/${r.id}`, { properties: { enabled: true } }, `"${u.version}"`);
+    hwApplyUnit(await API.get(`/units/${r.id}`));
+    await until(() => find(r.id).n.enabled !== false);
+    ok(!(await srvOn(ch.id)), "канал на сервере выключен, выход включён");
   }
   open(r.id);
   await until(() => sw());
