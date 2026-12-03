@@ -2531,6 +2531,7 @@ html[data-theme="light"] .acc-sync.run{color:var(--one-warning-icon)}
 .op-c{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;min-width:0}
 .op-c select{field-sizing:content;max-width:100%;min-width:120px}
 .op-in{width:auto}.op-txt{field-sizing:content;min-width:200px;max-width:100%}
+.gb-in>.op-txt{min-width:200px;field-sizing:fixed;width:100%}
 .op-num{display:inline-flex;align-items:center;gap:6px}.op-num input{width:90px}.op-unit{color:var(--mu);font-size:12px;white-space:nowrap}
 .op-off input{opacity:.5}
 .op-chk{display:inline-flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap;cursor:pointer}
@@ -2998,21 +2999,45 @@ p.dl-warn svg{display:inline;vertical-align:-2px}
 .an-srv{margin-bottom:12px}
 .gb-in{display:flex;align-items:center;gap:6px}
 .gb-in input{flex:1;min-width:0}
-.g>[data-nas-f]:has(.nasp){grid-column:1/-1}
 /* Выбор папки NAS (пробел F94): панель под полем пути, строки — папки, внизу — «Выбрать эту папку» */
-.nasp{margin-top:8px;border:1px solid var(--ln);border-radius:var(--one-radius-container);background:var(--p);padding:8px;display:flex;flex-direction:column;gap:8px;font:var(--one-type-body-sm)}
-.nasp-head{display:flex;align-items:center;gap:8px;min-width:0}
-.nasp-path{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
-.nasp-list{max-height:224px;overflow:auto;scrollbar-gutter:stable;display:flex;flex-direction:column}
-.nasp-row{display:flex;align-items:center;gap:8px;height:var(--row-h);padding:0 8px;border:0;border-radius:var(--one-radius-control);background:none;color:var(--tx);font:inherit;text-align:left;cursor:pointer;transition:background .12s}
-.nasp-row:hover{background:var(--p2)}
-.nasp-row:focus-visible{outline:2px solid var(--one-focus-ring);outline-offset:2px}
-.nasp-row svg{width:var(--ic);height:var(--ic);flex:none;color:var(--mu)}
-.nasp-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nasp-row .tag{max-width:50%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nasp-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
-.nasp-why{flex:1;min-width:0}
-@media (prefers-reduced-motion:reduce){.nasp-row{transition:none}}
+/* Выбор файла и папки на сервере (F81): боковое окно поверх карточки, окна тома и мастера */
+.sp-mask{display:none;position:fixed;inset:0;background:#0009;z-index:56}.sp-mask.open{display:block}
+.dr.sp-win{width:min(640px,100vw)}
+.sp-db{display:flex;flex-direction:column;gap:8px;overflow:hidden;min-height:0;padding:16px}
+.sp-db>*{flex:none;min-width:0}
+.sp-srv{display:flex;flex-direction:column;gap:4px}.sp-srv[hidden],.sp-net[hidden]{display:none}
+.sp-bar{display:flex;align-items:center;gap:8px;min-width:0}
+.sp-path{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left;font-weight:600}
+.sp-path bdi{direction:ltr;unicode-bidi:isolate}
+.sp-q{width:100%;box-sizing:border-box}
+.sp-head{display:grid;grid-template-columns:minmax(0,1fr) 96px 136px;gap:8px;padding:0 8px;color:var(--mu);font:var(--one-type-label)}
+.sp-list{flex:1 1 auto;min-height:96px;overflow:auto;scrollbar-gutter:stable;border:1px solid var(--ln);border-radius:var(--one-radius-container);display:flex;flex-direction:column}
+.sp-row{display:grid;grid-template-columns:minmax(0,1fr) 96px 136px;align-items:center;gap:8px;flex:none;width:100%;height:var(--row-h);padding:0 8px;border:0;border-radius:var(--one-radius-control);background:none;color:var(--tx);font:inherit;text-align:left;cursor:pointer;transition:background .12s}
+.sp-row:hover{background:var(--p2)}
+.sp-row.on{background:var(--one-selected-neutral)}
+.sp-row:focus-visible{outline:2px solid var(--one-focus-ring);outline-offset:-2px}
+.sp-row[disabled]{opacity:.5;cursor:default}
+.sp-nm{display:flex;align-items:center;gap:8px;min-width:0}
+.sp-nm>span:not(.tag){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.sp-nm svg{flex:none;color:var(--mu)}
+.sp-nm .tag{flex:none;max-width:50%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sp-sz,.sp-dt,.sp-free{font-variant-numeric:tabular-nums;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-sz{text-align:right}
+.sp-free{grid-column:2/4;text-align:right}
+.sp-grp{flex:none;padding:6px 8px 2px;color:var(--mu);font:var(--one-type-label)}
+.sp-msg{padding:12px}
+.sp-sum,.sp-space{margin:0}.sp-sum:empty,.sp-space:empty{display:none}
+.sp-net{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}
+.sp-net-h{flex:1 0 100%}
+.sp-net>div{flex:1 1 160px}
+.sp-net input,.sp-fld input,.sp-srv select{width:100%;box-sizing:border-box}
+.sp-fld{display:flex;flex-wrap:wrap;gap:8px}
+.sp-name{flex:2 1 240px;min-width:0}.sp-ty{flex:1 1 200px;min-width:0}
+.sp-nin{text-overflow:ellipsis}
+.sp-hint{flex:1 0 100%;margin:0}.sp-hint:empty{display:none}
+.sp-inl{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.sp-inl>select{flex:1 1 200px;min-width:0}
+.web-src{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:8px}.web-src label{display:flex;align-items:center;gap:6px}
+@media (prefers-reduced-motion:reduce){.sp-row{transition:none}}
 .gb-in>span{color:var(--mu);font-size:12px}
 /* Размер тома: единица, свободное место, ошибка и предупреждение под полем (пробел F92) */
 .gb-in .vsz-unit{flex:0 0 auto;width:auto;field-sizing:content}
@@ -4207,6 +4232,7 @@ body:has(.ttu) #tst:not(.in-fs){bottom:144px}
     <div class="cfoot" id="schdlgF"></div>
   </div>
 </div>
+<div class="sp-mask" id="spwin"></div>
 <div class="confirm" id="geodlg">
   <div class="cbox bbox geo-box" role="dialog" aria-modal="true" aria-labelledby="geodlgT">
     <div class="chead" id="geodlgT"></div>
@@ -6004,7 +6030,10 @@ function sfFieldHtml(scope,owner,f,p,v,o={}){
     return`<div>${lab}<input type="number" step="${t==="integer"?1:"any"}" ${lim} ${at}="${escHtml(f)}"${bad} value="${escHtml(v??"")}" ${ev("input")}>${hint}</div>`;
   }
   if(SF_JSON.has(w)||t==="array"||t==="object")return`<div>${lab}<input type="text" ${at}="${escHtml(f)}"${bad} value="${escHtml(v==null?"":JSON.stringify(v))}" ${ev("input")}>${hint}</div>`;
-  return`<div>${lab}<input type="text" ${at}="${escHtml(f)}"${bad} value="${escHtml(v??"")}"${o.ph?` placeholder="${escHtml(o.ph)}"`:""} ${p.maxLength?`maxlength="${p.maxLength}"`:""} ${ev("input")}>${hint}</div>`;
+  // Метка format: server-folder и server-file — путь на сервере, у поля «Обзор…» (окно выбора файла и папки на сервере)
+  const pick=p.format==="server-folder"||p.format==="server-file"?spBtn({mode:p.format==="server-file"?"file":"folder",allowNew:p.format==="server-folder",sid:SF_OWNER_SCOPES.has(scope)?String(srv(owner)?.id||""):""}):"";
+  const inp=`<input type="text" ${at}="${escHtml(f)}"${bad} value="${escHtml(v??"")}"${o.ph?` placeholder="${escHtml(o.ph)}"`:""} ${p.maxLength?`maxlength="${p.maxLength}"`:""} ${pick?`data-sp="sf:${escHtml(scope)}:${escHtml(owner)}:${escHtml(f)}"`:""} ${ev("input")}>`;
+  return`<div>${lab}${pick?`<div class="gb-in">${inp}${pick}</div>`:inp}${hint}</div>`;
 }
 // Значение из поля формы по схеме; бросает, если текст JSON не разобрать
 function sfParse(p,el){
@@ -10480,7 +10509,9 @@ const CARD_PROP={norm:"Нормальное состояние",alarmResetSec:"�
 // Поле карточки → свойство объекта, куда его запишет «Применить».
 const CARD_FLD_PROP={"Имя пользователя":"user","Пароль":"pass","Имя":"name","Короткое имя":"short","IP":"ip","Порт":"port","Производитель":"vendor","Модель":"model","Название модели":"modelDisplayName",
   "Широта":"lat","Долгота":"lon","Азимут":"azimuth","MAC":"mac","Адрес кассы или сервера":"ip","Адрес":"path","Номер канала":"ch","Роль":"role",
-  "Канал":"ch","Номер":"ch","Папка":"path","Формат":"format","Режим":"mode","SMTP сервер":"smtp","От кого":"from","Получатели":"to","Шлюз / API":"gateway"};
+  "Канал":"ch","Номер":"ch","Папка":"path","Папка для видео":"path","Папка для кадров":"framesPath","Пользователь сетевой папки":"user","Пароль сетевой папки":"pass","Формат":"format","Режим":"mode","SMTP сервер":"smtp","От кого":"from","Получатели":"to","Шлюз / API":"gateway"};
+// Подпись поля пароля сетевой папки: план показывает точки, а не пароль
+const CARD_PW_FLD="Пароль сетевой папки";
 function cardFmt(k,v){
   const pf=typeof posFmt==="function"&&v!==undefined&&v!==null?posFmt(k,v):null;if(pf!==null)return pf;
   if(k==="zone"&&!v)return zoneText(v);
@@ -10571,8 +10602,8 @@ function cardDiff(){
   (cardDraft.kidFolders||new Map()).forEach((was,id)=>{const c=find(id)?.n;if(!c)return;const now=cardFolders(id),add=now.filter(x=>!was.includes(x)),del=was.filter(x=>!now.includes(x));
     if(add.length||del.length)out.push({node:c,folders:now,fromFolders:was,label:`${i18n("Папки камеры")} «${locName(c)}»`,fromT:`${was.length} ${i18n(plural(was.length,"папка|папки|папок"))}`,
       toT:[...del.map(x=>`${i18n("убрать из")} «${folderPathName(x)}»`),...add.map(x=>`${i18n("добавить в")} «${folderPathName(x)}»`)].join("; ")})});
-  Object.entries(cardDraft.fields).forEach(([l,f])=>{const pr=CARD_FLD_PROP[l]||null,moved=pr&&"base0" in f&&JSON.stringify(n[pr]??null)!==JSON.stringify(f.base0??null);
-    out.push({node:n,fld:l,prop:pr,from:f.from,to:f.to,label:i18n(l),fromT:f.from===""?"—":f.from,toT:f.to===""?"—":f.to,...(moved?{srvId:"f:"+l,srvT:n[pr]==null||n[pr]===""?"—":String(n[pr])}:{})})});
+  Object.entries(cardDraft.fields).forEach(([l,f])=>{const pr=CARD_FLD_PROP[l]||null,moved=pr&&"base0" in f&&JSON.stringify(n[pr]??null)!==JSON.stringify(f.base0??null),pw=l===CARD_PW_FLD;
+    out.push({node:n,fld:l,prop:pr,from:f.from,to:f.to,label:i18n(l),fromT:f.from===""?"—":pw?"••••":f.from,toT:f.to===""?"—":pw?"••••":f.to,...(moved?{srvId:"f:"+l,srvT:n[pr]==null||n[pr]===""?"—":pw?"••••":String(n[pr])}:{})})});
   Object.entries(edits).forEach(([k,v])=>{const[id,f]=splitEditKey(k);if(id!==n.id)return;out.push({node:n,edit:k,prop:f,from:n[f],to:v,label:i18n(CARD_PROP[f]||f),fromT:cardFmt(f,n[f]),toT:cardFmt(f,v)})});
   // записи камер, изменённые на вкладке «Устройства» хранилища или сервера
   (cardDraft.cams||new Map()).forEach((snap,id)=>{const c=find(id)?.n;if(!c)return;const k=out.length;cardDiffNode(c,snap,n,out);
@@ -14586,6 +14617,11 @@ function hwFlashLanding(){
   },40);
 }
 function fld(l,v,tp="text"){v=cardFldOrig(l,v);const d=cardFldVal(l,v);return `<div><label>${i18n(l)}</label><input type="${tp}" value="${escHtml(d??"")}" data-df="${escHtml(l)}" data-orig="${escHtml(v??"")}" ${onEv("input",["cardFld",onEv.el])}></div>`}
+// Поле карточки с «Обзор…» (выбор файла или папки на сервере). spec нет — обычное поле; pw — поле пароля
+function fldSp(l,v,spec,key,hint,pw){
+  v=cardFldOrig(l,v);const d=cardFldVal(l,v),b=spec?spBtn(spec):"",isPw=l===CARD_PW_FLD;
+  return`<div><label>${i18n(l)}</label><div class="gb-in"><input type="${isPw?"password":"text"}" ${isPw?'autocomplete="new-password"':""} ${isPw&&pw?`placeholder="${i18n("задан. Чтобы изменить, ввести новый")}"`:""} value="${escHtml(d??"")}" data-df="${escHtml(l)}" data-orig="${escHtml(v??"")}" data-sp="${escHtml(key)}" ${onEv("input",["cardFld",onEv.el])}>${b}</div>${hint?`<div class="bk-hint">${i18n(hint)}</div>`:""}</div>`;
+}
 function fldRo(l,v){return `<div><label>${i18n(l)}</label><input type="text" value="${escHtml(v??"")}" readonly disabled></div>`}
 function sl(l,a,cur){cur=cardFldOrig(l,cur);const d=cardFldVal(l,cur);return `<div><label>${i18n(l)}</label><select data-df="${escHtml(l)}" data-orig="${escHtml(cur??"")}" ${onEv("change",["cardFld",onEv.el])}>${a.map(x=>`<option value="${escHtml(x)}" ${x===d?"selected":""}>${i18n(x)}</option>`).join("")}</select></div>`}
 function card(title,b,x=""){return `<div class="card"><div class="ch">${i18n(title)}${x}</div><div class="cb">${b}</div></div>`}
@@ -21537,6 +21573,9 @@ function nnPickA(id,slot,v){
   else{x.src="file";x.file=`${NN_DIR}/${v}`}
   delete nn.chk[id];gear();
 }
+// Файл из окна выбора на сервере: путь вручную, как если бы человек ввёл его сам
+function nnCurFile(id,slot){return nnD(id)[slot].file||""}
+function nnBrowsed(id,slot,path){nnPickA(id,slot,"@path");nnPath(id,slot,path);gear()}
 function nnScan(id){nn.scan[id]=Date.now();toast("Сервер обновил список файлов в папке моделей. Заглушка: список не изменился.");gear()}
 // Путь вручную: поле пути и «Проверить файл». Проверка — заглушка: файл есть, если он в NN_FILES
 function nnPath(id,slot,v){
@@ -21546,12 +21585,23 @@ function nnPath(id,slot,v){
   const st=document.querySelector("[data-dw-st]"),n=detNodeOf(id);if(st&&n)st.innerHTML=dwStateHtml(n);
 }
 function nnCheck(id,slot,d){
-  const x=nnD(id)[slot],p=x.file;let r;
-  if(!p)r={bad:i18n("Ввести путь к файлу на сервере.")};
-  else if(!/\.ann$/i.test(p))r={bad:i18n("Файл должен быть в формате *.ann. Выбрать файл *.ann.")};
-  else if(!nnFile(nnBase(p)))r={bad:`${i18n("Сервер")} «${nnSrv(detNodeOf(id))}» ${i18n("не нашёл файл. Проверить путь. Файл должен лежать на сервере детектора, а не на этом компьютере.")}`};
-  else r={ok:true};
-  r.file=p;nn.chk[id]=r;gear();
+  const x=nnD(id)[slot],p=x.file,sid=detSrvOf(detNodeOf(id));
+  const done=r=>{r.file=p;nn.chk[id]=r;gear()};
+  const fmt=i18n("Файл должен быть в формате *.ann. Выбрать файл *.ann.");
+  const none=`${i18n("Сервер")} «${nnSrv(detNodeOf(id))}» ${i18n("не нашёл файл. Проверить путь. Файл должен лежать на сервере детектора, а не на этом компьютере.")}`;
+  if(!p)return done({bad:i18n("Ввести путь к файлу на сервере.")});
+  if(!/\.ann$/i.test(p))return done({bad:fmt});
+  // Файлы из списка NN_FILES (папка моделей страницы) известны сразу; остальные — в том числе выбранные в окне на сервере — проверяет сервер
+  // командой neural.checkModel вида server; без неё — только по списку
+  if(nnFile(nnBase(p)))return done({ok:true});
+  if(sid&&can("runUnitAction")&&(KINDS.get("server")?.actions||[]).some(a=>a.id==="neural.checkModel")){
+    unitAction(sid,"neural.checkModel",{path:p}).then(m=>done({ok:true,model:m})).catch(e=>{
+      const rs=e?.problem?.params?.reason;
+      done({bad:rs==="notFound"?none:rs==="badFormat"?fmt:problemText(e,detNodeOf(id))});
+    });
+    return;
+  }
+  done(nnFile(nnBase(p))?{ok:true}:{bad:none});
 }
 // Карточка выбранного файла: что распознаёт, на каком процессоре работает, размер входа, размер файла и дата
 function nnCardHtml(d,slot,c){
@@ -21590,7 +21640,7 @@ function nnField(d,slot,c){
   const opts=(slot==="net"?`<option value="std"${cur==="std"?" selected":""}>${i18n("Стандартная нейросеть (подбирает сервер)")}</option>`:`<option value=""${cur?"":" selected"}>${i18n("Выбрать файл…")}</option>`)
     +`<optgroup label="${escHtml(`${i18n("Файлы в папке моделей сервера")} «${nnSrv(d)}»`)}">${L.map(f=>`<option value="${escHtml(f.name)}"${cur===f.name?" selected":""}>${escHtml(f.name)} — ${escHtml(i18n(f.cls))}</option>`).join("")}</optgroup>`
     +`<option value="@path"${cur==="@path"?" selected":""}>${i18n("Указать путь вручную…")}</option>`;
-  return`<div class="dw-f"><label>${i18n(slot==="net"?"Файл нейросети":"Файл нейрофильтра")}</label><select class="nn-sel" ${onEv("change",["nnPickA",id,slot,onEv.value])}>${opts}</select>
+  return`<div class="dw-f"><label>${i18n(slot==="net"?"Файл нейросети":"Файл нейрофильтра")}</label><div class="sp-inl"><select class="nn-sel" ${onEv("change",["nnPickA",id,slot,onEv.value])}>${opts}</select>${spBtn({mode:"file",sid:String(detSrvOf(d)||""),type:"ann",key:`nn:${id}:${slot}`,onChoose:["nnBrowsed",id,slot],cur:["nnCurFile",id,slot]})}</div>
     ${x.src==="path"?nnPathHtml(id,slot,x,d):`<p class="sub dw-help nn-scan">${i18n("Сервер показывает файлы *.ann из папки")} ${NN_DIR}. ${i18n("Чтобы добавить свой файл, положить его в эту папку на сервере.")} ${i18n("Свой файл можно указать только у сервера на Linux.")} <button type="button" class="lk" ${onEv("click",["nnScan",id])}>${i18n("Обновить список")}</button></p>`}</div>`;
 }
 function nnSecHtml(d,k){
@@ -28827,7 +28877,7 @@ function posConnHtml(n){
       <details class="pos-adv"${posAdvOpen.has(n.id)?" open":""}><summary ${onEv("click",["posAdvTog",`${n.id}`,onEv.el])}>${i18n("Дополнительно: разбор данных")}</summary>
         <div class="g pos-g" style="margin-top:8px">
           ${legacy?posSel(n.id,"terminalType","Тип терминала",[["","Нет"],...terms.map(t=>[t,t])],n.terminalType||""):""}
-          <div${pfa(n,"parserFile")}><label>${i18n("Файл парсера")}</label><input value="${escHtml(n.parserFile||"")}" placeholder="pos_kassa.prl" ${onEv("change",["posSet",`${n.id}`,"parserFile",onEv.value])}></div>
+          <div${pfa(n,"parserFile")}><label>${i18n("Файл парсера")}</label><div class="gb-in"><input data-sp="pos:${escHtml(n.id)}:parserFile" value="${escHtml(n.parserFile||"")}" placeholder="pos_kassa.prl" ${onEv("change",["posSet",`${n.id}`,"parserFile",onEv.value])}>${spBtn({mode:"file",sid:String(srv(n.id)?.id||""),type:"parser",val:n.parserFile||""})}</div></div>
           ${posSel(n.id,"processing","Обработка строк",["line","event","json"].map(k=>[k,POS_ENUM_RU.processing[k]]),posVal(n,"processing"))}
           ${posNum(n.id,n,"timeoutMs","Таймаут, мс")}
           ${posNum(n.id,n,"timeOffsetMs","Сдвиг времени, мс")}
@@ -28889,7 +28939,8 @@ const WEB_LBL={on:"Веб-сервер",http:"Порт HTTP",https:"Порт HTT
 const ONVIF_DP_MIN="3.74";   // Drivers Pack, с которого есть ONVIF-сервер
 const WEB_FILE_MAX=65536;
 // uid сервера → {vals, base: значения до плана или null, last: поле последней правки, cert и key: {name, text} — выбранные
-// файлы, drop: убрать сертификат сервера, check: {info} или {err} — итог проверки пары, checking: номер идущей проверки}
+// файлы (с компьютера человека: text; на сервере: path), src: pc | srv — откуда файлы, drop: убрать сертификат сервера,
+// check: {info} или {err} — итог проверки пары, checking: номер идущей проверки}
 const webStore=new Map();
 function webHas(n){return handOf(n,"server")&&!isUnallocated(n.id)&&(KINDS.get(nodeKind(n))?.implements||[]).includes(WEB_PROFILE)}
 function webFromNode(n){const w=n.web||{},v={};Object.entries(WEB_API).forEach(([k,a])=>{v[k]=a in w?w[a]:WEB_DEF[k]});return v}
@@ -28898,7 +28949,7 @@ function onvifState(n){const e=n.web?.onvifEnabled;return typeof e==="boolean"?e
 // Без правок значения идут от сервера: ответ и событие потока меняют их сразу
 function webOf(n){
   let st=webStore.get(n.id);
-  if(!st){st={vals:webFromNode(n),base:null,cert:null,key:null,drop:false,check:null,checking:0};webStore.set(n.id,st)}
+  if(!st){st={vals:webFromNode(n),base:null,cert:null,key:null,src:"pc",drop:false,check:null,checking:0};webStore.set(n.id,st)}
   else if(!st.base)st.vals=webFromNode(n);
   return st;
 }
@@ -28932,12 +28983,33 @@ function webCheck(id){
   const n=find(id)?.n;if(!n)return;
   const st=webOf(n);if(!st.cert||!st.key)return;
   const seq=++webCheckSeq;st.checking=seq;
-  unitAction(id,"webcert.set",{certificate:st.cert.text,privateKey:st.key.text,certificateName:st.cert.name,check:true})
+  unitAction(id,"webcert.set",webPem(st,true))
     .then(info=>{if(st.checking===seq)st.check={info}})
     .catch(e=>{if(st.checking===seq)st.check={err:e?.problem||{code:e?.code||e}}})
     .finally(()=>{if(st.checking!==seq)return;st.checking=0;if(sel===id&&tab==="web")paint();else cardFootRefresh()});
 }
 let webCheckSeq=0;
+// Параметры webcert.set: файлы с компьютера — текст PEM, файлы на сервере — пути (сервер читает их сам)
+function webPem(st,check){
+  const p=st.src==="srv"?{certificatePath:st.cert.path,privateKeyPath:st.key.path}:{certificate:st.cert.text,privateKey:st.key.text,certificateName:st.cert.name};
+  return check?Object.assign(p,{check:true}):p;
+}
+// «Где файлы»: смена источника забывает выбранные файлы
+function webPathIn(id,k,v){webPath(id,k,v);const e=document.querySelector(`[data-web-err="${k}"]`);if(e)e.textContent=""}
+function webSrc(id,v){
+  const n=find(id)?.n;if(!n)return;
+  const st=webOf(n);if(st.src===v)return;
+  st.src=v;st.cert=null;st.key=null;st.check=null;st.checking=0;
+  paint();cardFootRefresh();
+}
+// Путь файла на сервере: набран руками или выбран в окне; оба пути указаны — сервер проверяет пару
+function webPath(id,k,v){
+  const n=find(id)?.n;if(!n)return;
+  const st=webOf(n),t=String(v||"").trim();
+  st[k]=t?{name:t.split(/[\\/]/).pop(),path:t}:null;st.drop=false;st.check=null;st.checking=0;
+  setD(true);
+  if(st.cert&&st.key)webCheck(id);else cardFootRefresh();
+}
 // «Убрать сертификат»: выбранные файлы забываются; сертификат сервера уйдёт после «Применить»
 function webClearCert(id){
   const n=find(id)?.n;if(!n)return;
@@ -28971,7 +29043,10 @@ function webErrors(n){
   if(st.cert&&!st.key)err.key=i18n("Указать файл ключа. Без ключа HTTPS не работает");
   if(st.key&&!st.cert)err.cert=i18n("Указать файл сертификата. Без сертификата HTTPS не работает");
   const ce=st.check?.err;
-  if(ce){
+  if(ce&&ce.code==="VALIDATION_FAILED"&&/^\/params\/(certificate|privateKey)Path$/.test(ce.field||"")){
+    const f=ce.field==="/params/privateKeyPath"?"key":"cert",r=ce.params?.reason;
+    err[f]=r==="notFound"?i18n("Сервер не нашёл файл. Проверить путь."):r==="denied"?i18n("У службы сервера нет права читать файл. Дать ей право на чтение."):r==="notFile"?i18n("Это папка, а не файл. Выбрать файл."):`${i18n("Сервер не проверил файлы")}: ${problemText({problem:ce},n)}`;
+  }else if(ce){
     const f=ce.field==="/params/privateKey"?"key":"cert",t=WEB_CERT_ERR[ce.code]?.[f];
     err[f]=t?i18n(t):ce.code==="DEVICE_OFFLINE"?i18n("Сервер без связи. Консоль не проверила файлы"):`${i18n("Сервер не проверил файлы")}: ${problemText({problem:ce},n)}`;
   }
@@ -29018,7 +29093,11 @@ function webCertHtml(n,err,dis){
     :`<span class="sub">${i18n("Файл не выбран")}</span>`;
   const pick=(k,l)=>`<div class="web-f web-f-wide"><label>${i18n(l)}</label><div class="web-file" data-web-file="${k}">${shown(k)}
       <label class="btn s web-file-b">${i18n(st[k]||srvCert?"Другой файл":"Выбрать файл")}<input type="file" hidden accept=".pem,.crt,.cer,.key" ${ro} ${onEv("change",["webFile",`${n.id}`,`${k}`,onEv.files])}></label></div><div class="fld-err" data-web-err="${k}">${escHtml(err[k]||"")}</div></div>`;
-  const hint=`${i18n("Консоль отправит файлы на сервер")} «${escHtml(locName(n))}» ${i18n("после «Применить». Сервер проверит, что ключ подходит к сертификату, и сохранит ключ у себя. Консоль ключ больше не покажет. Формат PEM: .pem, .crt, .key. Файлы PFX не подходят. Ключ — без пароля.")}`;
+  // Откуда файлы: с компьютера человека или с диска сервера (окно выбора файла на сервере). Нет команды files.list — только компьютер
+  const canSrv=spHas(),srvSrc=canSrv&&st.src==="srv";
+  const pickSrv=(k,l,ty)=>`<div class="web-f web-f-wide"><label>${i18n(l)}</label><div class="gb-in"><input data-sp="web:${escHtml(n.id)}:${k}" value="${escHtml(st[k]?.path||"")}" placeholder="${k==="cert"?"D:\\Certs\\fullchain.pem":"D:\\Certs\\privkey.pem"}" ${ro} ${onEv("change",["webPathIn",`${n.id}`,k,onEv.value])}>${ro?"":spBtn({mode:"file",sid:`${n.id}`,type:ty,val:st[k]?.path||""})}</div><div class="fld-err" data-web-err="${k}">${escHtml(err[k]||"")}</div></div>`;
+  const srcSel=canSrv?`<div class="web-src" role="radiogroup" aria-label="${i18n("Где файлы")}" data-web-src><span class="sub">${i18n("Где файлы")}</span>${[["pc","На этом компьютере"],["srv","На сервере"]].map(([v,t])=>`<label><input type="radio" name="web-src" ${st.src===v?"checked":""} ${ro} ${onEv("change",["webSrc",`${n.id}`,v])}>${i18n(t)}</label>`).join("")}</div>`:"";
+  const hint=srvSrc?i18n("Сервер прочитает файлы по этим путям после «Применить». Сервер проверит, что ключ подходит к сертификату."):`${i18n("Консоль отправит файлы на сервер")} «${escHtml(locName(n))}» ${i18n("после «Применить». Сервер проверит, что ключ подходит к сертификату, и сохранит ключ у себя. Консоль ключ больше не покажет. Формат PEM: .pem, .crt, .key. Файлы PFX не подходят. Ключ — без пароля.")}`;
   const days=info?Math.ceil((Date.parse(info.notAfter)-Date.now())/86400000):0;
   const sum=info?`<div class="web-cert" data-web-cert>
       <div><span>${i18n("Кому выдан")}</span><b>${escHtml(info.subject)}</b>${info.wildcard?` <span class="bd">${i18n("wildcard: все поддомены")}</span>`:""}</div>
@@ -29030,7 +29109,7 @@ function webCertHtml(n,err,dis){
     ${info.chain==="self"?`<div class="nt bk-warn">${lu("triangle-alert")} ${i18n("Браузеры покажут предупреждение «Подключение не защищено». Для доступа из интернета указать сертификат центра сертификации.")}</div>`:""}`
     :st.checking?`<p class="sub" data-web-checking>${i18n("Сервер проверяет файлы…")}</p>`:"";
   const none=!st.cert&&!st.key&&!srvCert?`<div class="nt">${i18n(st.drop?"Консоль уберёт сертификат после «Применить». Веб-сервер будет работать только по HTTP.":"Сертификата нет, поэтому веб-сервер работает только по HTTP. Чтобы включить HTTPS, указать файл сертификата и файл ключа.")}</div>`:"";
-  return card("Сертификат HTTPS",`${none}<div class="web-row">${pick("cert","Файл сертификата")}${pick("key","Файл ключа")}</div>
+  return card("Сертификат HTTPS",`${none}${srcSel}<div class="web-row">${srvSrc?pickSrv("cert","Путь к сертификату","cert")+pickSrv("key","Путь к ключу","key"):pick("cert","Файл сертификата")+pick("key","Файл ключа")}</div>
     <p class="sub web-hint">${hint} ${i18n("Подходят сертификаты TLS 1.2 и 1.3, в том числе wildcard (*.example.ru) — один сертификат на все поддомены.")}</p>${sum}`,
     st.cert||st.key||srvCert?`<span class="tfoot-gap"></span><button type="button" class="btn s" data-web-clear ${ro} ${onEv("click",["webClearCert",`${n.id}`])}>${i18n("Убрать сертификат")}</button>`:"");
 }
@@ -29147,8 +29226,8 @@ function webPlanRows(n,out){
     out.push({node:n,webKey:k,from:st.base[k],to:st.vals[k],label:k==="onvif"?`${i18n("ONVIF-сервер")}: ${i18n("Порт")}`:`${i18n(k.startsWith("rtsp")?"RTSP-сервер":"Веб-сервер")}: ${i18n(WEB_LBL[k])}`,fromT:webValText(k,st.base[k]),toT:webValText(k,st.vals[k])});
   });
   const lb=`${i18n("Веб-сервер")}: ${i18n("Сертификат HTTPS")}`,was=n.webCert?n.webCert.subject:"—";
-  if(st.cert&&st.key)out.push({node:n,webCert:"set",pem:{certificate:st.cert.text,privateKey:st.key.text,certificateName:st.cert.name},label:lb,fromT:was,
-    toT:st.check?.info?`${st.check.info.subject} (${st.cert.name})`:st.cert.name});
+  if(st.cert&&st.key)out.push({node:n,webCert:"set",pem:webPem(st),label:lb,fromT:was,
+    toT:st.check?.info?`${st.check.info.subject} (${st.cert.path||st.cert.name})`:st.cert.path||st.cert.name});
   else if(st.drop&&n.webCert)out.push({node:n,webCert:"remove",label:lb,fromT:was,toT:i18n("нет, только HTTP")});
 }
 function webPlanBlock(n){
@@ -29187,7 +29266,7 @@ function webPlanNote(n,d){
   const moved=JSON.stringify(was)!==JSON.stringify(now);
   return`<div class="nt bk-warn" data-plan-web>${lu("triangle-alert")} ${i18n("Сервер")} «${escHtml(locName(n))}» ${i18n("перезапустит")} ${web&&rt?i18n("веб-сервер и RTSP-сервер"):web?i18n("веб-сервер"):i18n("RTSP-сервер")}. ${i18n("Клиенты потеряют связь с сервером на время перезапуска.")}
     ${web&&moved?`<br>${now.length?`${i18n("Новый адрес")}: <b>${now.map(escHtml).join(" · ")}</b>. ${i18n("Если консоль открыта через этот веб-сервер, открыть её снова по новому адресу.")}`:i18n("После применения браузер и мобильные клиенты не подключатся к серверу. Если консоль открыта через этот веб-сервер, она потеряет связь с сервером.")}`:""}</div>
-    ${ovNote}${rows.some(r=>r.webCert)?`<p class="sub" data-plan-webcert>${i18n("Сертификат консоль отправит на сервер отдельным запросом до операции. «Отменить» после применения его не вернёт.")}</p>`:""}`;
+    ${ovNote}${rows.some(r=>r.webCert)?`<p class="sub" data-plan-webcert>${rows.some(r=>r.webCert==="set"&&r.pem&&r.pem.certificatePath)?i18n("Консоль отправит серверу пути к файлам отдельным запросом до операции. Сервер прочитает файлы сам. «Отменить» после применения пути не вернёт."):i18n("Сертификат консоль отправит на сервер отдельным запросом до операции. «Отменить» после применения его не вернёт.")}</p>`:""}`;
 }
 
 // ── Метки серверов и тревожные виды ───────────────────────────────────────
@@ -29536,8 +29615,13 @@ function formBase(n){
     // Пробел A37: сервер корневого объекта СКУД — только чтение (x-immutable): его выбирают при добавлении
     const acfaSv=acfaServerOn()?(n.srvId?serverById(n.srvId):null):undefined;
     return card("Подключение",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${fld("Имя",n.name)}${pfw(n,"vendor",fld("Производитель",n.vendor))}${pfw(n,"model",fld("Модель",n.model))}${pfw(n,"ip",fld("IP",n.ip))}${fldRo("MAC",n.mac||"—")}${acfaSv===undefined?"":pfw(n,"serverId",fldRo("Сервер",acfaSv?locName(acfaSv):"—").replace("<div>",`<div data-tip="${i18n("Сервер выбирают, когда добавляют объект. Потом сервер изменить нельзя.")}">`))}</div>${acfaSv===null?`<p class="sub" data-acfa-nosrv>${i18n("У объекта нет сервера. Сервер выбирают, когда добавляют объект. Потом сервер изменить нельзя.")}</p>`:""}`)+deviceFoldersCardHtml(n)}
-  if(handOf(n,"export"))return card("Экспорт видео",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${fld("Имя",n.name)}${fld("Папка",n.path)}${sl("Формат",["MP4","AVI"],n.format)}</div>
+  if(handOf(n,"export")){
+    // Папки агента: «Обзор…» открывает окно выбора папки на сервере агента (serverId); у агента без сервера окно спрашивает сервер
+    const kd=nodeKind(n),sp=(l,v,key,spec,hint)=>pfw(n,key,fldSp(l,v,{mode:"folder",allowNew:true,sid:String(n.srvId||""),net:{user:`exp:${n.id}:user`,pass:`exp:${n.id}:pass`},...spec},`exp:${n.id}:${key}`,hint));
+    return card("Экспорт видео",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${fld("Имя",n.name)}${sp("Папка для видео",n.path,"path",{})}${sp("Папка для кадров",n.framesPath,"framesPath",{},"Если поле пустое, агент кладёт кадры в папку для видео.")}${sl("Формат",["MP4","AVI"],n.format)}</div>
+    ${pfw(n,"login",`<div class="g exp-net" style="margin-top:10px"><div class="g-full"><b>${i18n("Вход в сетевую папку")}</b><div class="bk-hint">${i18n("Нужен, если папка сетевая: \\\\сервер\\папка.")}</div></div>${fldSp("Пользователь сетевой папки",n.user,null,`exp:${n.id}:user`)}${fldSp("Пароль сетевой папки",n.pass,null,`exp:${n.id}:pass`,"",n.hasPassword)}</div>`)}
     <p class="sub">Используется в правилах автоматизации: при срабатывании экспортирует фрагмент в указанную папку на сервере.</p>`);
+  }
   if(handOf(n,"email")){
     if(tab==="params")return card("Получатели",`<div class="g">${fld("От кого",cpVal(n,"from"))}${fld("Получатели",cpVal(n,"to"))}</div>
       <button class="btn s">Тест</button>`);
@@ -38359,7 +38443,7 @@ const SETTINGS=[
   {id:"au.spk",page:"audio",card:"Звук камер и тревог",label:"Динамик",type:"select",def:"default",opts:[["default","Как в системе (Динамики Realtek)"],["hdmi","Монитор DELL U2723QE (HDMI)"],["usb","USB-гарнитура Jabra Evolve2 40"],["jack","Наушники (разъём 3,5 мм)"]],help:"Браузер выводит на это устройство звук камер и сигнал тревоги."},
   {id:"au.mic",page:"audio",card:"Разговор с камерой",label:"Микрофон",type:"select",def:"",opts:[["","Не выбран"],["default","Как в системе (Микрофон Realtek)"],["usb","USB-гарнитура Jabra Evolve2 40"],["cam","Веб-камера Logitech C920"]],help:"Ваш голос звучит в динамике камеры."},
   {id:"keep.sysLogClean",page:"keep",card:"Журнал",label:"Чистить системный журнал каждые",type:"num",unit:"ч",min:1,max:1000,def:720},
-  {id:"keep.metaPath",page:"keep",card:"Метаданные детекторов",label:"Сетевая папка для метаданных",type:"text",def:"",help:"Если поле пустое, сервер хранит метаданные на своём диске. Пример: \\\\nas\\meta\\"},
+  {id:"keep.metaPath",page:"keep",card:"Метаданные детекторов",label:"Сетевая папка для метаданных",type:"text",browse:"folder",def:"",help:"Если поле пустое, сервер хранит метаданные на своём диске. Пример: \\\\nas\\meta\\"},
   {id:"keep.metaUser",page:"keep",card:"Метаданные детекторов",label:"Пользователь сетевой папки",type:"text",def:""},
   {id:"keep.metaPwd",page:"keep",card:"Метаданные детекторов",label:"Пароль сетевой папки",type:"text",pw:true,def:""},
   {id:"ptz.joy",page:"ptz",card:"Джойстик",label:"Чувствительность джойстика",type:"num",dp:"ptz.joystickSensitivity",unit:"",help:"Для пошаговых команд PTZ. Если у пульта есть своё значение, пульт берёт своё."},
@@ -38521,7 +38605,12 @@ function optControl(st,v,dom,ro){
   if(st.type==="bool")return`<button type="button" class="sw op-sw ${v?"on":""}" data-fk="op:${escHtml(st.id)}:${escHtml(dom)}" role="switch" aria-checked="${!!v}" aria-label="${lbl}" ${dis} ${ro?"":onEv("click",["optBool",st.id,dom])}></button><span class="op-swt">${i18n(v?"Включено":"Выключено")}</span>`;
   if(st.type==="select")return`<select aria-label="${lbl}" ${dis} ${onEv("change",["optSet",st.id,dom,onEv.value])}>${st.opts.map(([k,t])=>`<option value="${escHtml(k)}" ${k===v?"selected":""}>${escHtml(i18n(t))}</option>`).join("")}</select>`;
   if(st.type==="kinds")return ro?`<span class="sub">${escHtml(optText(st,v))}</span>`:chipsHtml(refEvents,v,"optKind",st.id,dom);
-  if(st.type==="text")return`<input type="${st.pw?"password":"text"}" class="op-in op-txt" aria-label="${lbl}" value="${escHtml(v??"")}" ${dis} ${onEv("change",["optSet",st.id,dom,onEv.value])}>`;
+  if(st.type==="text"){
+    const inp=`<input type="${st.pw?"password":"text"}" class="op-in op-txt" aria-label="${lbl}" data-sp="opt:${escHtml(st.id)}:${escHtml(dom)}" value="${escHtml(v??"")}" ${dis} ${onEv("change",["optSet",st.id,dom,onEv.value])}>`;
+    // Папка на сервере: «Обзор…» открывает окно выбора; сервер окно спрашивает: опция домена не принадлежит одному серверу
+    const b=st.browse&&!ro?spBtn({mode:"folder",allowNew:true,net:{user:`opt:keep.metaUser:${dom}`,pass:`opt:keep.metaPwd:${dom}`}}):"";
+    return b?`<span class="gb-in">${inp}${b}</span>`:inp;
+  }
   if(st.type==="dur"){
     const u=optDurUnit(v);
     return`<span class="op-num"><input type="number" class="op-in" aria-label="${lbl}" min="${Math.ceil(st.min/u[1])}" value="${v/u[1]}" ${dis} ${onEv("change",["optDur",st.id,dom,onEv.el])}><select class="op-unit-sel" aria-label="${escHtml(i18n("Единица времени"))}" ${dis} ${onEv("change",["optDur",st.id,dom,onEv.el])}>${OPT_DUR.slice().reverse().map(([k,m])=>`<option value="${m}" ${m===u[1]?"selected":""}>${escHtml(i18n(k))}</option>`).join("")}</select></span>`;
@@ -41532,7 +41621,7 @@ function volFieldsHtml(a,v,set){
       ${free!=null?`<div class="vsz-free"><span>${i18n("Свободно")} <b>${fmtTb(free)}</b> ${i18n("из")} ${escHtml(d?.size||"")} ${i18n("на диске")} ${escHtml(v.disk)}</span>${all?`<button type="button" class="btn s" ${onEv("click",[...set,"num",String(all)])}>${i18n("Всё свободное")}</button>`:""}</div>`:""}
       <div class="bk-hint vsz-msg${m.cls?" vsz-"+m.cls:""}" data-vsz-msg ${m.txt?"":"hidden"}>${escHtml(m.txt)}</div></div>`;
   };
-  const dir=hint=>`<div${vf("dir")}><label>${i18n("Папка на диске")}</label><div class="gb-in"><input value="${escHtml(v.dir||"")}" ${onEv("input",[...set,"dir",onEv.value,true])}><button type="button" class="btn s" data-tip="${i18n("Выбрать папку на диске")}" ${onEv("click",["volPickDir",onEv.el,`${v.disk}`])}>${i18n("Обзор…")}</button></div>${hint?`<div class="bk-hint">${i18n(hint)}</div>`:""}</div>`;
+  const dir=hint=>`<div${vf("dir")}><label>${i18n("Папка на диске")}</label><div class="gb-in"><input data-sp="vol:${escHtml(v.id)}:dir" value="${escHtml(v.dir||"")}" ${onEv("input",[...set,"dir",onEv.value,true])}>${spBtn({mode:"folder",sid:String(a.server||""),allowNew:true,val:v.dir||(v.disk?v.disk+"\\":"")})}</div>${hint?`<div class="bk-hint">${i18n(hint)}</div>`:""}</div>`;
   if(k==="disk"){
     const sid=a.server;
     if(!sid)return`<div class="nt" style="margin-top:10px">${i18n("Сначала выбрать сервер. Тома локального хранилища находятся на дисках сервера.")}</div>`;
@@ -41564,12 +41653,6 @@ function volFieldsHtml(a,v,set){
       ${keys}${inp("Путь в бакете","path")}${gb("Объём")}</div>`;
   return`<div class="g" style="margin-top:10px">${sel("Регион","region",(CLOUD_REGIONS[p]||CLOUD_REGIONS.s3).map(r=>[r,r]),i18n("у ближайшего к серверу задержка меньше"))}
       ${inp("Бакет","bucket","text","создать заранее в консоли провайдера. Имя должно быть уникальным")}${keys}${inp("Путь в бакете","path")}${gb("Объём","не ограничен. Лучше делать тома одного размера")}</div>`;
-}
-// Обзор папок на сервере — в макете подставляем папку по умолчанию на диске.
-function volPickDir(btn,disk){
-  const inp=btn.previousElementSibling;if(!inp)return;
-  inp.value=(disk||"D:")+"\\AxxonArchive";inp.dispatchEvent(new Event("input"));
-  toast(i18n("Выбрана папка")+" "+inp.value);
 }
 function volApply(v,k,val){
   // gb — всегда гигабайты (так зовут volSet и тесты); num — число поля в его единице (ГБ или ТБ)
@@ -41652,66 +41735,415 @@ function nasPathLive(el,own,check,saved){
 }
 // Поле «Путь к папке» NAS: on — обработчик ввода без значения, change — после выбора папки; sid — сервер, который подключает NAS
 function nasPathField(o){
-  const m=nasPathProblem(o.val,o.own,o.check!==false&&!(o.saved&&nasKey(o.val)===nasKey(o.saved))),pick=kindActionOn(o.kind,"listFolders");
-  return`<div data-nas-f${o.attr||""}><label>${i18n("Путь к папке")}</label><div class="gb-in"><input data-nas="disk" value="${escHtml(o.val||"")}" placeholder="\\\\nas01\\vms" ${onEv("input",[...o.on,onEv.value,true],["nasPathLive",onEv.el,String(o.own||""),o.check===false?"0":"1",String(o.saved||"")])} ${o.change?onEv("change",o.change):""}>${pick?`<button type="button" class="btn s" data-tip="${i18n("Показать папки NAS. Сначала указать пользователя")}" ${onEv("pointerdown",["nasPickOpen",onEv.el,o.scope,o.kind,String(o.sid||""),String(o.own||""),o.check===false?"0":"1",JSON.stringify(o.on),JSON.stringify(o.change||null)])} ${onEv("click",["nasPickOpen",onEv.el,o.scope,o.kind,String(o.sid||""),String(o.own||""),o.check===false?"0":"1",JSON.stringify(o.on),JSON.stringify(o.change||null)])}>${i18n("Выбрать папку…")}</button>`:""}</div>${o.hint?`<div class="bk-hint">${i18n(o.hint)}</div>`:""}<div class="bk-hint bk-bad" data-nas-msg ${m?"":"hidden"}>${escHtml(m)}</div>${nasPickHtml(o.scope)}</div>`;
+  const m=nasPathProblem(o.val,o.own,o.check!==false&&!(o.saved&&nasKey(o.val)===nasKey(o.saved)));
+  const spec={src:"nas",mode:"folder",kind:o.kind,sid:String(o.sid||""),own:String(o.own||""),check:o.check!==false,netGroup:true};
+  return`<div data-nas-f${o.attr||""}><label>${i18n("Путь к папке")}</label><div class="gb-in"><input data-nas="disk" data-sp="${escHtml(o.scope)}:disk" value="${escHtml(o.val||"")}" placeholder="\\\\nas01\\vms" ${onEv("input",[...o.on,onEv.value,true],["nasPathLive",onEv.el,String(o.own||""),o.check===false?"0":"1",String(o.saved||"")])} ${o.change?onEv("change",o.change):""}>${spBtn(spec)}</div>${o.hint?`<div class="bk-hint">${i18n(o.hint)}</div>`:""}<div class="bk-hint bk-bad" data-nas-msg ${m?"":"hidden"}>${escHtml(m)}</div></div>`;
 }
-// Выбор папки NAS: консоль спрашивает подпапки у сервера (команда listFolders вида, профиль vms.volume/1 1.5)
-let NASP=null;
-// Кнопка слушает pointerdown и click: pointerdown открывает выбор до ухода из поля (change перерисует окно и потеряет click),
-// click — для клавиатуры. Второй вызов того же выбора ничего не делает
-function nasPickOpen(btn,scope,kind,sid,own,check,on,change){
-  if(NASP&&NASP.scope===scope&&Date.now()-NASP.at<600)return;
-  const g=btn.closest(".g"),val=n=>String(g?.querySelector(`[data-nas="${n}"]`)?.value||"").trim();
-  const disk=val("disk"),login=val("user"),pass=val("pass"),m=/^(\\\\|\/\/)([^\\/]+)/.exec(disk);
-  if(!m){toast(i18n("Сначала записать в путь сервер NAS, например \\\\nas01."));return}
-  if(!login){toast(i18n("Сначала указать пользователя NAS."));return}
-  const root=m[1]+m[2];
-  NASP={scope,kind,sid,own,at:Date.now(),check:check!=="0",on:JSON.parse(on),change:JSON.parse(change),login,pass,root,path:NAS_PATH_RE.test(disk)?disk.replace(/[\\/]+$/,""):root,items:null,err:"",q:""};
-  nasPickLoad();
+// ── Выбор файла и папки на сервере (F81) ──
+// Одно боковое окно на все места, где человек вводит путь на сервере. Источник списка — команда files.list вида server
+// (POST /units/{server}/actions/files.list, профиль vms.server/1 1.7); у тома NAS — listFolders (профиль vms.volume/1 1.5).
+// Выбор уходит в поле тем же событием, каким человек вводит путь (input, затем change): черновик, план и проверки поля
+// те же, что при вводе руками. На сервер выбор ничего не пишет: новую папку создаст сервер после «Применить».
+// Кнопку «Обзор…» рисует spBtn; её нет, если вид server не объявил files.list. Сервер, чьи папки показывать, —
+// spec.sid; без него окно спрашивает сервер (опции домена, правило без сервера, агент экспорта).
+const SP_TYPES={
+  vol:{label:"Файлы тома (*.afs)",ext:[".afs"]},
+  ann:{label:"Файлы нейросети (*.ann)",ext:[".ann"]},
+  cert:{label:"Сертификаты (*.pem, *.crt, *.cer)",ext:[".pem",".crt",".cer"]},
+  key:{label:"Ключи (*.pem, *.key)",ext:[".pem",".key"]},
+  parser:{label:"Парсеры (*.txt, *.prl)",ext:[".txt",".prl"]},
+};
+let SP=null;
+function spAct(){return(KINDS.get("server")?.actions||[]).find(a=>a.id==="files.list"&&!a.ruleOnly)||null}
+function spHas(){return can("runUnitAction")&&!!spAct()}
+function spIsNet(s){return/^(\\\\|\/\/)/.test(String(s||"").trim())}
+function spAbs(s){return/^([A-Za-z]:|\\\\|\/)/.test(String(s||"").trim())}
+function spSepOf(s){return String(s).includes("/")&&!String(s).includes("\\")?"/":"\\"}
+function spJoin(dir,name){return dir?String(dir).replace(/[\\/]+$/,"")+spSepOf(dir)+name:name}
+// Папка выше: у корня диска и у «/» её нет
+function spParentOf(s){
+  s=String(s||"").trim().replace(/[\\/]+$/,"");
+  const i=Math.max(s.lastIndexOf("\\"),s.lastIndexOf("/"));
+  if(i<0||/^([A-Za-z]:)$/.test(s)||/^\\\\[^\\]+$/.test(s))return"";
+  return /^[A-Za-z]:$/.test(s.slice(0,i))?s.slice(0,i)+"\\":(s.slice(0,i)||"/");
 }
-function nasPickLoad(){
-  const p=NASP;if(!p)return;
-  const path=p.path;p.items=null;p.err="";p.q="";nasPickPaint();
-  kindAction(p.kind,"listFolders",Object.assign({disk:path,login:p.login},p.pass?{password:p.pass}:{},p.sid?{serverId:p.sid}:{}))
-    .then(r=>{if(NASP!==p||p.path!==path)return;p.items=r?.items||[];nasPickPaint()})
-    .catch(e=>{if(NASP!==p||p.path!==path)return;p.items=[];p.err=problemText(e);nasPickPaint()});
+function spNameOk(n){return!!n&&!/[\\/:*?"<>|]/.test(n)&&!/[. ]$/.test(n)}
+function spBytes(b){
+  for(const[u,s]of[["ТБ",TB],["ГБ",GB],["МБ",1024**2],["КБ",1024]])if(b>=s){const v=b/s;return String(v>=100?Math.round(v):Math.round(v*10)/10).replace(".",",")+" "+i18n(u)}
+  return b+" "+i18n("Б");
 }
-function nasPickRows(p){
-  const q=p.q.trim().toLowerCase(),all=p.items||[],list=q?all.filter(f=>f.name.toLowerCase().includes(q)):all;
-  const hl=s=>{if(!q)return escHtml(s);const i=s.toLowerCase().indexOf(q);return escHtml(s.slice(0,i))+`<mark>${escHtml(s.slice(i,i+q.length))}</mark>`+escHtml(s.slice(i+q.length))};
-  const rows=list.map(f=>{
-    const t=f.archiveId?archById(f.archiveId):null;
-    const tag=f.archiveId?`<span class="tag" data-tip="${escHtml(i18n("В папке есть том этого хранилища"))}">${t?escHtml(locName(t)):i18n("том другого хранилища")}</span>`:"";
-    return`<button type="button" class="nasp-row" ${onEv("click",["nasPickInto",`${f.path}`])}>${lu("folder")}<span class="nasp-nm">${hl(f.name)}</span>${tag}</button>`;
-  }).join("");
-  const body=p.items==null?`<div class="sub">${i18n("Консоль читает папки NAS…")}</div>`:p.err?`<div class="bk-hint bk-bad">${escHtml(p.err)}</div>`
-    :rows||`<div class="sub">${i18n(q?"Нет папок с таким именем.":"В этой папке нет подпапок.")}</div>`;
-  return`<div class="nasp-list" data-nasp-rows>${body}</div><div class="nasp-cnt sub">${i18n("Показано")} ${list.length} ${i18n("из")} ${all.length}</div>`;
+function spDate(s){
+  const d=new Date(s);if(isNaN(d))return"";
+  const z=x=>String(x).padStart(2,"0");
+  return`${isoDay(s)} ${z(d.getHours())}:${z(d.getMinutes())}`;
 }
-function nasPickHtml(scope){
-  const p=NASP;if(!p||p.scope!==scope)return`<div data-nasp="${escHtml(scope)}" hidden></div>`;
-  const atRoot=nasKey(p.path)===nasKey(p.root),why=p.items==null?i18n("Консоль читает папки NAS…"):p.err?p.err:atRoot?i18n("Сначала открыть общую папку NAS"):nasPathProblem(p.path,p.own,p.check);
-  return`<div class="nasp" data-nasp="${escHtml(scope)}" role="group" aria-label="${i18n("Папки NAS")}">
-    <div class="nasp-head"><button type="button" class="btn s" ${atRoot?`disabled data-tip="${i18n("Это верхний уровень NAS")}"`:""} ${onEv("click",["nasPickUp"])}>${lu("arrow-up")}${i18n("Вверх")}</button>
-      <b class="nasp-path" data-tip="${escHtml(p.path)}">${escHtml(p.path)}</b>
-      <button type="button" class="btn-icon" data-tip="${i18n("Закрыть выбор папки")}" aria-label="${i18n("Закрыть выбор папки")}" ${onEv("click",["nasPickClose"])}>${lu("x")}</button></div>
-    <input class="nasp-q" type="search" placeholder="${i18n("Найти папку…")}" value="${escHtml(p.q)}" ${onEv("input",["nasPickQ",onEv.value])}>
-    ${nasPickRows(p)}
-    <div class="nasp-foot">${why?`<span class="sub nasp-why">${escHtml(why)}</span>`:""}<button type="button" class="btn s pri" ${why?`disabled data-tip="${escHtml(why)}"`:""} ${onEv("click",["nasPickUse"])}>${i18n("Выбрать эту папку")}</button></div>
+function spTitle(mode,sid){
+  const s=sid?serverById(sid):null;
+  if(!s)return i18n(mode==="file"?"Выбрать файл на сервере":"Выбрать папку на сервере");
+  return i18n(mode==="file"?"Выбрать файл на сервере «{имя}»":"Выбрать папку на сервере «{имя}»").replace("{имя}",locName(s));
+}
+// Кнопка «Обзор…» у поля пути. Поле в той же строке несёт data-sp="ключ". spec: mode folder | file, sid, type (SP_TYPES),
+// allowNew (новое имя), files (в окне папки показывать файлы этого типа), src "nas" (listFolders), net (ключи data-sp
+// полей пользователя и пароля), onChoose (вызов вместо записи в поле)
+// Кнопка слушает pointerdown и click: pointerdown открывает окно до ухода из поля (change перерисует карточку и потеряет
+// click), click — для клавиатуры. Второй вызов подряд ничего не делает
+function spBtn(spec){
+  if(spec.src==="nas"?!kindActionOn(spec.kind,"listFolders"):!spHas())return"";
+  return`<button type="button" class="btn s" data-sp-btn${spec.key?` data-sp-k="${escHtml(spec.key)}"`:""} data-tip="${escHtml(spTitle(spec.mode,spec.sid))}" ${onEv("pointerdown",["spOpen",onEv.el,spec])} ${onEv("click",["spOpen",onEv.el,spec])}>${i18n("Обзор…")}</button>`;
+}
+function spFieldHtml(label,key,val,input,spec,extra=""){
+  return`<div><label>${i18n(label)}</label><div class="gb-in"><input data-sp="${escHtml(key)}" value="${escHtml(val||"")}" ${input} ${extra}>${spBtn(spec)}</div></div>`;
+}
+function spServers(){return servers.filter(s=>!isUnallocated(s.id))}
+function spInp(){const p=SP;if(!p)return null;return p.inp?.isConnected?p.inp:document.querySelector(`[data-sp="${CSS.escape(p.key)}"]`)}
+function spNetEl(which){
+  const p=SP,k=p?.spec.net?.[which];
+  if(k)return document.querySelector(`[data-sp="${CSS.escape(k)}"]`);
+  return p?.spec.netGroup?spInp()?.closest(".g")?.querySelector(`[data-nas="${which}"]`)||null:null;
+}
+function spOpen(btn,spec){
+  const nas=spec.src==="nas";
+  if(SP&&Date.now()-SP.at<600)return;
+  if(nas?!kindActionOn(spec.kind,"listFolders"):!spHas())return;
+  const inp=btn.parentElement?.querySelector("[data-sp]");
+  // Значение — из поля сейчас: spec.val задан при рисовании кнопки и мог устареть. spec.val — только когда поля нет или оно пусто
+  const cur=spec.cur&&typeof window[spec.cur[0]]==="function"?window[spec.cur[0]](...spec.cur.slice(1)):undefined;
+  const val=String(inp?(inp.value.trim()||spec.val||""):(cur??spec.val??"")).trim();
+  const sid=spec.sid||"";
+  const p=SP={spec,at:Date.now(),inp,opener:btn,key:inp?.dataset.sp||spec.key||"",mode:spec.mode,src:spec.src||"files",sid,ask:!sid&&!nas,
+    typeId:spec.type||"",allowNew:!!spec.allowNew,path:"",items:null,cursor:null,total:null,space:null,parent:null,err:"",note:"",q:"",
+    field:"",dirty:false,pick:"",netUser:"",netPass:"",tok:0,more:false,fb:false,root:""};
+  p.netUser=spNetEl("user")?.value||"";p.netPass=spNetEl("pass")?.value||"";
+  if(nas){
+    const m=/^(\\\\|\/\/)([^\\/]+)/.exec(val);
+    if(!m){toast(i18n("Сначала записать в путь сервер NAS, например \\\\nas01."));SP=null;return}
+    if(!p.netUser){toast(i18n("Сначала указать пользователя NAS."));SP=null;return}
+    p.root=m[1]+m[2];p.path=NAS_PATH_RE.test(val)?val.replace(/[\\/]+$/,""):p.root;p.field=p.path;
+  }else{
+    if(p.ask){const s=spServers().find(x=>x.online!==false)||spServers()[0];p.sid=s?.id||""}
+    if(p.mode==="file"&&val){p.path=spParentOf(val);p.field=val.slice(p.path.length).replace(/^[\\/]+/,"")||"";p.pick=val}
+    else{p.path=val;p.field=val;p.fb=!!val}
+  }
+  const w=document.getElementById("spwin");
+  w.innerHTML=spSkeleton();w.classList.add("open");
+  spPaintHead();spPaintNet();spPaintField();
+  spLoad(false);
+  setTimeout(()=>w.querySelector(".sp-q")?.focus(),30);
+}
+function spSkeleton(){
+  return`<div class="dr sp-win" role="dialog" aria-modal="true" aria-labelledby="spT">
+    <div class="dh"><b id="spT"></b><button type="button" class="btn-icon" data-tip="${i18n("Закрыть")}" aria-label="${i18n("Закрыть")}" ${onEv("click",["spCancel"])}>${lu("x")}</button></div>
+    <div class="db sp-db">
+      <div class="sp-srv" data-sp-srv hidden></div>
+      <div class="sp-bar" data-sp-bar></div>
+      <input type="search" class="sp-q" placeholder="${i18n("Найти в этой папке…")}" aria-label="${i18n("Найти в этой папке…")}" ${onEv("input",["spQ",onEv.value])}>
+      <div class="sp-head" aria-hidden="true"><span>${i18n("Имя")}</span><span class="sp-sz">${i18n("Размер")}</span><span>${i18n("Изменён")}</span></div>
+      <div class="sp-list" data-sp-list role="listbox" tabindex="-1" ${onEv("keydown",["spKey",onEv.event])}></div>
+      <div class="sub sp-sum" data-sp-sum></div>
+      <div class="sub sp-space" data-sp-space></div>
+      <div class="sp-net" data-sp-net hidden></div>
+      <div class="sp-fld" data-sp-fld></div>
+    </div>
+    <div class="df"><button type="button" class="btn" ${onEv("click",["spCancel"])}>${i18n("Отмена")}</button>
+      <button type="button" class="btn pri" data-sp-ok ${onEv("click",["spChoose"])}></button></div>
   </div>`;
 }
-function nasPickPaint(){const p=NASP;if(!p)return;const el=document.querySelector(`[data-nasp="${CSS.escape(p.scope)}"]`);if(el)el.outerHTML=nasPickHtml(p.scope)}
-function nasPickQ(v){const p=NASP;if(!p)return;p.q=v;const el=document.querySelector(`[data-nasp="${CSS.escape(p.scope)}"]`);if(!el)return;el.querySelector("[data-nasp-rows]")?.remove();el.querySelector(".nasp-cnt")?.remove();el.querySelector(".nasp-q").insertAdjacentHTML("afterend",nasPickRows(p))}
-function nasPickInto(path){if(!NASP)return;NASP.path=path;nasPickLoad()}
-function nasPickUp(){const p=NASP;if(!p)return;const i=Math.max(p.path.lastIndexOf("\\"),p.path.lastIndexOf("/"));if(nasKey(p.path)===nasKey(p.root)||i<p.root.length)return;p.path=p.path.slice(0,i);nasPickLoad()}
-function nasPickClose(){const p=NASP;if(!p)return;NASP=null;const el=document.querySelector(`[data-nasp="${CSS.escape(p.scope)}"]`);if(el)el.outerHTML=nasPickHtml(p.scope)}
-// Выбранная папка уходит в поле пути тем же обработчиком, что и ввод, затем — обработчиком change (поиск томов с записями)
-function nasPickUse(){
-  const p=NASP;if(!p||p.items==null||p.err||nasKey(p.path)===nasKey(p.root)||nasPathProblem(p.path,p.own,p.check))return;
-  NASP=null;
-  const call=(c,...x)=>{const f=window[c[0]];if(typeof f==="function")f(...c.slice(1),...x)};
-  call(p.on,p.path);if(p.change)call(p.change);
-  toast(i18n("Выбрана папка")+" "+p.path);
+function spQs(sel){return document.querySelector(`#spwin ${sel}`)}
+function spPaintHead(){
+  const p=SP;if(!p)return;
+  const t=spQs("#spT");if(t)t.textContent=spTitle(p.mode,p.sid);
+  const s=spQs("[data-sp-srv]");
+  if(s){
+    s.hidden=!p.ask;
+    if(p.ask&&!s.firstChild)s.innerHTML=`<label>${i18n("Сервер")}</label><select ${onEv("change",["spServer",onEv.value])}>${spServers().map(x=>`<option value="${escHtml(x.id)}" ${x.id===p.sid?"selected":""}>${escHtml(locName(x))}${x.online===false?" — "+i18n("нет связи"):""}</option>`).join("")}</select>
+      <div class="bk-hint">${i18n("Консоль показывает папки так, как их видит этот сервер.")}</div>`;
+  }
+}
+// Строка пути: «Вверх», путь, «Обновить»
+function spPaintBar(){
+  const p=SP;if(!p)return;
+  const nas=p.src==="nas",atTop=nas?nasKey(p.path)===nasKey(p.root):!p.path,
+    why=nas?i18n("Это верхний уровень NAS"):i18n("Это верхний уровень сервера.");
+  const el=spQs("[data-sp-bar]");if(!el)return;
+  el.innerHTML=`<button type="button" class="btn s" ${atTop?`disabled data-tip="${escHtml(why)}"`:""} ${onEv("click",["spUp"])}>${lu("arrow-up")}${i18n("Вверх")}</button>
+    <b class="sp-path" data-tip="${escHtml(p.path||"")}"><bdi>${escHtml(p.path||"")}</bdi></b>
+    <button type="button" class="btn-icon" data-tip="${i18n("Обновить")}" aria-label="${i18n("Обновить")}" ${onEv("click",["spRefresh"])}>${lu("refresh-cw")}</button>`;
+}
+function spPaintNet(){
+  const p=SP;if(!p)return;
+  const el=spQs("[data-sp-net]");if(!el)return;
+  const on=spIsNet(p.path)||p.src==="nas";
+  el.hidden=!on;
+  if(!on||el.firstChild)return;
+  el.innerHTML=`<b class="sp-net-h">${i18n("Вход в сетевую папку")}</b>
+    <div><label>${i18n("Пользователь")}</label><input class="sp-nu" value="${escHtml(p.netUser)}" data-tip="${i18n("домен\\имя или компьютер\\имя")}" autocomplete="off" ${onEv("input",["spNetIn","netUser",onEv.value])}></div>
+    <div><label>${i18n("Пароль")}</label><input class="sp-np" type="password" value="${escHtml(p.netPass)}" autocomplete="new-password" ${onEv("input",["spNetIn","netPass",onEv.value])}></div>
+    <button type="button" class="btn s" ${onEv("click",["spRefresh"])}>${i18n("Подключиться")}</button>`;
+}
+function spNetIn(k,v){if(SP)SP[k]=v}
+// ── Загрузка папки. Ответ старого пути, старого поиска и другого сервера отбрасывает номер запроса ──
+function spParams(p,cursor){
+  const prm={path:p.path};
+  const t=p.typeId?SP_TYPES[p.typeId]:null;
+  if(p.mode==="folder"){
+    if(p.spec.files){prm.extensions=SP_TYPES[p.spec.files].ext}else prm.type="folder";
+  }else if(t&&p.filter!==false)prm.extensions=t.ext;
+  if(spIsNet(p.path)&&p.netUser){prm.login=p.netUser;if(p.netPass)prm.password=p.netPass}
+  if(p.q.trim())prm.q=p.q.trim();
+  if(cursor)prm.cursor=cursor;
+  return prm;
+}
+function spLoad(more,keepNote){
+  const p=SP;if(!p)return;
+  const tok=++p.tok;
+  if(!more){p.items=null;p.cursor=null;p.total=null;p.space=null;p.err="";p.moreErr=""}
+  if(!more&&!keepNote)p.note="";
+  p.busy=true;p.more=!!more;
+  spPaintAll();
+  const path=p.path;
+  const call=p.src==="nas"
+    ?kindAction(p.spec.kind,"listFolders",Object.assign({disk:path,login:p.netUser},p.netPass?{password:p.netPass}:{},p.sid?{serverId:p.sid}:{}))
+      .then(r=>({path,parentPath:path===p.root?null:spParentOf(path),items:(r?.items||[]).map(x=>({name:x.name,path:x.path,type:"folder",archiveId:x.archiveId}))}))
+    :unitAction(p.sid,"files.list",spParams(p,more?p.cursor:null));
+  call.then(r=>{
+    if(SP!==p||p.tok!==tok)return;
+    p.busy=false;p.more=false;
+    const fresh=r?.items||[];
+    p.path=r?.path??path;p.parent=r?.parentPath??null;
+    p.items=more?(p.items||[]).concat(fresh):fresh;
+    p.cursor=r?.nextCursor||null;
+    if(!more){p.total=r?.total??null;p.space=r?.space||null}
+    if(!more&&!p.dirty&&p.mode==="folder")p.field=p.path;
+    p.fb=false;spPaintAll();
+  }).catch(e=>{
+    if(SP!==p||p.tok!==tok)return;
+    p.busy=false;p.more=false;
+    const code=e?.problem?.code||e?.code;
+    if(code==="INVALID_CURSOR"){p.note=i18n("Содержимое папки изменилось. Консоль прочитала папку снова.");spLoad(false,true);return}
+    // Путь из поля мог указывать на папку, которой ещё нет: показать ближайшую папку выше
+    if(p.fb&&p.path&&(e?.problem?.params?.reason==="notFound")&&p.src!=="nas"){p.fb=false;p.field=p.path;p.dirty=true;p.path=spParentOf(p.path);spLoad(false);return}
+    // Сбой следующей страницы: прочитанные строки остаются, ошибка — под ними, курсор сброшен
+    if(more){p.moreErr=spErrText(e,p);p.cursor=null;spPaintAll();return}
+    p.items=[];p.err=spErrText(e,p);
+    spPaintAll();
+  });
+}
+function spErrText(e,p){
+  const code=e?.problem?.code||e?.code,pr=e?.problem?.params||e?.params||{},rs=pr.reason,at=p.path;
+  const sub=k=>i18n(k).replace("{путь}",at);
+  if(code==="VALIDATION_FAILED")return{
+    format:i18n("Записать путь так: D:\\папка, /папка или \\\\сервер\\папка."),
+    notFound:sub("Сервер не нашёл папку {путь}. Проверить путь."),
+    notFolder:sub("{путь} — это файл, а не папка."),
+    denied:sub("У службы сервера нет права читать папку {путь}. Дать ей право на чтение."),
+  }[rs]||problemText(e);
+  if(code==="CONNECTION_FAILED")return rs==="auth"?i18n("Сервер не подключился к сетевой папке. Проверить пользователя и пароль.")
+    :i18n("Сервер не подключился к сетевой папке. Проверить путь и сеть между сервером и папкой.");
+  if(code==="SERVER_OFFLINE"||code==="DEVICE_OFFLINE"){
+    const sv=p.sid?serverById(p.sid):null;
+    return sv?i18n("Сервер «{имя}» без связи. Консоль не может показать его папки.").replace("{имя}",locName(sv)):i18n("Сервер без связи. Консоль не может показать его папки.");
+  }
+  return problemText(e);
+}
+// Список без пустой записи: папки, потом файлы — порядок задаёт сервер; у NAS поиск по имени — в консоли
+function spShown(){
+  const p=SP;if(!p||!p.items)return[];
+  if(p.src!=="nas"||!p.q.trim())return p.items;
+  const q=p.q.trim().toLowerCase();return p.items.filter(f=>f.name.toLowerCase().includes(q));
+}
+function spRowHtml(it,i){
+  const p=SP,drive=it.type==="drive",fold=it.type==="folder"||drive;
+  const q=p.q.trim().toLowerCase(),at=q?it.name.toLowerCase().indexOf(q):-1;
+  const nm=at>=0?escHtml(it.name.slice(0,at))+`<mark>${escHtml(it.name.slice(at,at+q.length))}</mark>`+escHtml(it.name.slice(at+q.length)):escHtml(it.name);
+  const dim=!fold&&p.mode==="folder";
+  let tag="";
+  if(it.archiveId){const a=archById(it.archiveId);tag=`<span class="tag" data-tip="${escHtml(i18n("В папке есть том этого хранилища"))}">${a?escHtml(locName(a)):i18n("том другого хранилища")}</span>`}
+  const d=drive?serverDisks(p.sid).find(x=>it.name.toUpperCase().startsWith(String(x.disk).toUpperCase())):null;
+  if(d?.sys)tag=`<span class="tag">${i18n("системный")}</span>`;
+  const info=drive?`<span class="sp-free">${it.freeBytes!=null?i18n("свободно {x} из {y}").replace("{x}",spBytes(it.freeBytes)).replace("{y}",it.sizeBytes!=null?spBytes(it.sizeBytes):d?.size||""):""}</span>`
+    :`<span class="sp-sz">${fold||it.sizeBytes==null?"":spBytes(it.sizeBytes)}</span><span class="sp-dt">${it.modifiedAt?spDate(it.modifiedAt):""}</span>`;
+  const on=nasKey(it.path)===nasKey(p.pick);
+  return`<button type="button" class="sp-row${on?" on":""}${drive?" sp-drv":""}" role="option" aria-selected="${on}" data-sp-i="${i}" ${dim?"disabled":""} ${onEv("click",["spRow",i])} ${onEv("dblclick",["spOpenRow",i])}>
+    <span class="sp-nm">${lu(drive?"hard-drive":fold?"folder":"file")}<span data-tip="${escHtml(it.path)}">${nm}</span>${tag}</span>${info}</button>`;
+}
+function spPaintList(){
+  const p=SP,el=spQs("[data-sp-list]");if(!el)return;
+  const rows=spShown();
+  const none=p.mode==="file"&&p.typeId&&p.filter!==false?"В этой папке нет папок и файлов этого типа.":"В этой папке нет папок и файлов.";
+  let body;
+  if(p.items==null)body=`<div class="sub sp-msg" data-sp-busy>${i18n("Сервер читает папку…")}</div>`;
+  else if(p.err)body=`<div class="bk-hint bk-bad sp-msg" role="alert" data-sp-err>${escHtml(p.err)}</div>`;
+  else if(!rows.length)body=`<div class="sub sp-msg">${i18n(p.q.trim()?"Нет папок и файлов с таким именем.":none)}</div>`;
+  else body=(!p.path&&p.src!=="nas"?`<div class="sp-grp">${i18n("Диски сервера")}</div>`:"")+rows.map((it,i)=>spRowHtml(it,i)).join("")+(p.more?`<div class="sub sp-msg">${i18n("Сервер читает папку…")}</div>`:"")+(p.moreErr?`<div class="bk-hint bk-bad sp-msg" role="alert" data-sp-err>${escHtml(p.moreErr)}</div>`:"");
+  const top=el.scrollTop;el.innerHTML=body;el.scrollTop=p.more?top:0;
+  el.toggleAttribute("aria-busy",p.items==null);
+  if(!el.dataset.sc){el.dataset.sc="1";el.addEventListener("scroll",spScroll,{passive:true})}
+}
+// Конец списка — следующая страница по курсору
+function spScroll(){
+  const p=SP,el=spQs("[data-sp-list]");
+  if(!p||!el||!p.cursor||p.busy)return;
+  if(el.scrollTop+el.clientHeight>=el.scrollHeight-24)spLoad(true);
+}
+function spPaintSum(){
+  const p=SP,s=spQs("[data-sp-sum]"),f=spQs("[data-sp-space]");if(!s||!f)return;
+  if(p.items==null||p.err){s.textContent="";f.textContent="";return}
+  const n=spShown().length,m=p.total??(p.cursor?null:n);
+  s.textContent=(p.note?p.note+" ":"")+(m!=null?i18n("Показано {n} из {m}").replace("{n}",n).replace("{m}",m):i18n("Показано {n}. Прокрутить список вниз, чтобы показать ещё.").replace("{n}",n));
+  const sp=p.space;
+  if(!sp||sp.freeBytes==null||sp.capacityBytes==null){f.textContent="";return}
+  const x=spBytes(sp.freeBytes),y=spBytes(sp.capacityBytes),dr=/^([A-Za-z]:)/.exec(p.path)?.[1];
+  f.textContent=spIsNet(p.path)?i18n("Свободно {x} из {y} в сетевой папке.").replace("{x}",x).replace("{y}",y)
+    :dr?i18n("Свободно {x} из {y} на диске {диск}.").replace("{x}",x).replace("{y}",y).replace("{диск}",dr)
+    :i18n("Свободно {x} из {y}.").replace("{x}",x).replace("{y}",y);
+}
+// Поле «Папка» или «Имя файла», тип файла
+function spPaintField(){
+  const p=SP,el=spQs("[data-sp-fld]");if(!el)return;
+  const ty=p.mode==="file"&&p.typeId?`<div class="sp-ty"><label>${i18n("Тип файла")}</label><select ${onEv("change",["spType",onEv.value])}>
+    <option value="${p.typeId}" ${p.filter!==false?"selected":""}>${i18n(SP_TYPES[p.typeId].label)}</option><option value="" ${p.filter===false?"selected":""}>${i18n("Все файлы")}</option></select></div>`:"";
+  el.innerHTML=`<div class="sp-name"><label>${i18n(p.mode==="file"?"Имя файла":"Папка")}</label><input class="sp-nin" value="${escHtml(p.field)}" data-tip="${escHtml(p.field)}" autocomplete="off" ${onEv("input",["spField",onEv.value])} ${onEv("keydown",["spFieldKey",onEv.event])}></div>${ty}
+    <div class="bk-hint sp-hint" data-sp-hint></div>`;
+}
+function spValid(p,path){
+  if(p.src==="nas"){
+    if(nasKey(path)===nasKey(p.root))return i18n("Сначала открыть общую папку NAS");
+    return nasPathProblem(path,p.spec.own,p.spec.check!==false);
+  }
+  return"";
+}
+// Что человек выбрал: путь, новое ли имя и что мешает
+function spTarget(){
+  const p=SP,t=p.field.trim(),folder=p.mode==="folder";
+  const none=i18n(folder?(p.path||p.src==="nas"?"Сначала выбрать папку.":"Сначала открыть диск или папку."):"Сначала выбрать файл.");
+  if(!t)return{why:none};
+  if(p.items==null||p.err)return{why:p.err||i18n("Сервер читает папку…")};
+  const full=spAbs(t)?t:(p.path?spJoin(p.path,t):"");
+  if(!full)return{why:none};
+  const hit=p.items.find(i=>nasKey(i.path)===nasKey(full));
+  const nm=t.slice(Math.max(t.lastIndexOf("\\"),t.lastIndexOf("/"))+1);
+  if(folder){
+    if(hit&&hit.type==="file")return{why:i18n("{путь} — это файл, а не папка.").replace("{путь}",full)};
+    if(hit||(p.path&&nasKey(full)===nasKey(p.path))){const w=spValid(p,full);return w?{why:w}:{path:full,ok:true}}
+    const par=spAbs(t)?spParentOf(full):p.path;
+    if(p.allowNew&&nasKey(par)===nasKey(p.path)&&p.path&&spNameOk(nm)&&!p.q.trim()){const w=spValid(p,full);return w?{why:w}:{path:full,ok:true,fresh:nm}}
+    return{why:i18n("Папки «{имя}» нет. Выбрать папку из списка.").replace("{имя}",nm)};
+  }
+  if(hit&&hit.type==="file")return{path:full,ok:true};
+  if(!hit&&p.allowNew&&spNameOk(nm)&&p.path&&!p.q.trim())return{path:full,ok:true,fresh:nm};
+  return{why:i18n("Файла «{имя}» нет в этой папке. Выбрать файл из списка.").replace("{имя}",nm)};
+}
+function spPaintFoot(){
+  const p=SP;if(!p)return;
+  const t=spTarget(),ok=spQs("[data-sp-ok]"),h=spQs("[data-sp-hint]");if(!ok)return;
+  ok.textContent=i18n(p.mode==="file"?"Выбрать файл":"Выбрать папку");
+  ok.disabled=!t.ok;
+  if(t.ok)ok.removeAttribute("data-tip");else ok.setAttribute("data-tip",t.why||"");
+  if(h){
+    h.hidden=false;h.classList.toggle("bk-bad",!t.ok&&!!p.field.trim()&&p.items!=null&&!p.err);
+    h.textContent=t.fresh?i18n(p.mode==="file"?"Сервер создаст файл «{имя}», когда вы нажмёте «Применить».":"Сервер создаст папку «{имя}», когда вы нажмёте «Применить».").replace("{имя}",t.fresh)
+      :(!t.ok&&p.field.trim()&&p.items!=null&&!p.err?t.why:"");
+  }
+}
+function spPaintAll(){spPaintBar();spPaintNet();spPaintList();spPaintSum();spPaintFoot();const i=spQs(".sp-nin");if(i&&i!==document.activeElement){i.value=SP.field;i.setAttribute("data-tip",SP.field)}}
+// ── Действия ──
+function spRow(i){
+  const p=SP,it=spShown()[i];if(!it||(it.type==="file"&&p.mode==="folder"))return;
+  p.pick=it.path;
+  p.field=it.type==="file"?it.name:it.path;p.dirty=false;
+  spPaintList();spPaintFoot();
+  const f=spQs(".sp-nin");if(f){f.value=p.field;f.setAttribute("data-tip",p.field)}
+}
+function spOpenRow(i){
+  const p=SP,it=spShown()[i];if(!it)return;
+  if(it.type==="file"){if(p.mode==="file"){spRow(i);spChoose()}return}
+  spInto(it.path);
+}
+function spInto(path){
+  const p=SP;if(!p)return;
+  p.path=path;p.pick="";p.q="";p.dirty=false;p.field=p.mode==="file"?"":path;p.note="";
+  const q=spQs(".sp-q");if(q)q.value="";
+  spLoad(false);
+}
+function spUp(){
+  const p=SP;if(!p)return;
+  if(p.src==="nas"){if(nasKey(p.path)===nasKey(p.root))return;spInto(spParentOf(p.path)||p.root);return}
+  if(!p.path)return;
+  spInto(p.parent||spParentOf(p.path));
+}
+function spRefresh(){if(SP){SP.note="";spLoad(false)}}
+let spQT=0;
+function spQ(v){
+  const p=SP;if(!p)return;
+  p.q=v;p.cursor=null;p.items=null;p.total=null;p.pick="";
+  ++p.tok;p.busy=true;p.moreErr="";
+  spPaintList();spPaintSum();spPaintFoot();
+  clearTimeout(spQT);
+  const fire=()=>{if(SP===p&&p.q===v)spLoad(false)};
+  if(onEv.now&&onEv.now.isTrusted&&v.trim())spQT=setTimeout(fire,TYPE_PAUSE_MS);else fire();
+}
+function spField(v){const p=SP;if(!p)return;p.field=v;p.dirty=true;p.pick="";spPaintFoot();const f=spQs(".sp-nin");if(f)f.setAttribute("data-tip",v)}
+function spFieldKey(e){if(e.key==="Enter"){e.preventDefault();const b=spQs("[data-sp-ok]");if(b&&!b.disabled)spChoose()}}
+function spType(v){const p=SP;if(!p)return;p.filter=v?true:false;p.pick="";p.field=p.dirty?p.field:"";spPaintField();spLoad(false)}
+function spServer(sid){const p=SP;if(!p)return;p.sid=sid;p.path="";p.field="";p.dirty=false;p.pick="";p.err="";spPaintHead();spLoad(false)}
+function spKey(e){
+  const rows=[...document.querySelectorAll("#spwin .sp-row:not([disabled])")],i=rows.indexOf(document.activeElement);
+  if(e.key==="ArrowDown"){e.preventDefault();(rows[i+1]||rows[0])?.focus()}
+  else if(e.key==="ArrowUp"){e.preventDefault();(rows[i-1]||rows[rows.length-1])?.focus()}
+  else if(e.key==="Backspace"){e.preventDefault();spUp()}
+  else if(e.key==="Enter"&&i>=0){e.preventDefault();spOpenRow(+rows[i].dataset.spI)}
+}
+function spClose(){
+  const w=document.getElementById("spwin");SP=null;
+  if(w){w.classList.remove("open");w.innerHTML=""}
+}
+function spCancel(){const p=SP;spClose();spFocusBack(p)}
+// После закрытия фокус — на кнопку «Обзор…», с которой открыли окно. Карточку могли перерисовать: кнопку ищут заново
+function spFocusBack(p){
+  if(!p)return;
+  const find=()=>{
+    if(p.opener?.isConnected)return p.opener;
+    if(p.spec.key){const b=document.querySelector(`[data-sp-btn][data-sp-k="${CSS.escape(p.spec.key)}"]`);if(b)return b}
+    const i=p.key?document.querySelector(`[data-sp="${CSS.escape(p.key)}"]`):null;
+    return i?.closest(".gb-in")?.querySelector("[data-sp-btn]")||i||null;
+  };
+  find()?.focus();
+  // Запись в поле может перерисовать карточку позже, после ответа сервера: кнопка — новая, фокус ставят ещё раз
+  setTimeout(()=>{if(!SP)find()?.focus()},80);
+}
+// Tab не уходит из окна: с последнего элемента — на первый, с первого назад — на последний
+document.addEventListener("keydown",e=>{
+  if(e.key!=="Tab"||!spOpenNow())return;
+  const f=[...document.getElementById("spwin").querySelectorAll("button:not([disabled]),input:not([disabled]),select:not([disabled])")].filter(x=>x.offsetParent!==null&&!x.closest("[hidden]"));
+  if(!f.length)return;
+  const i=f.indexOf(document.activeElement);
+  if(i<0||(e.shiftKey&&i===0)||(!e.shiftKey&&i===f.length-1)){e.preventDefault();f[i<0||!e.shiftKey?0:f.length-1].focus()}
+});
+function spOpenNow(){return!!SP&&document.getElementById("spwin")?.classList.contains("open")}
+// Окно лежит выше окна подтверждения, мастера и окна камеры: Esc закрывает только его
+ESC_LAYERS.unshift({is:spOpenNow,off:spCancel});
+// Выбор: путь — в поле тем же событием, что ввод (input, потом change); логин и пароль сетевой папки — в их поля
+function spSet(inp,v){
+  if(!inp||inp.value===v)return;
+  inp.value=v;
+  inp.dispatchEvent(new Event("input",{bubbles:true}));
+  inp.dispatchEvent(new Event("change",{bubbles:true}));
+}
+function spChoose(){
+  const p=SP;if(!p)return;
+  const t=spTarget();if(!t.ok)return;
+  const spec=p.spec,path=t.path,net=spIsNet(path);
+  // Запись в поле может перерисовать карточку (change → optApply → sysUI): каждое поле ищут заново перед своей записью
+  if(net||p.src==="nas"){
+    if(p.netUser)spSet(spNetEl("user"),p.netUser);
+    if(p.netPass)spSet(spNetEl("pass"),p.netPass);
+  }
+  const file=p.mode==="file";
+  spClose();
+  if(spec.onChoose){const f=window[spec.onChoose[0]];if(typeof f==="function")f(...spec.onChoose.slice(1),path)}
+  else spSet((p.key&&document.querySelector(`[data-sp="${CSS.escape(p.key)}"]`))||p.inp,path);
+  spFocusBack(p);
+  toast(i18n(file?"Выбран файл {путь}":"Выбрана папка {путь}").replace("{путь}",path));
 }
 // ── Тома с записями на дисках сервера и в NAS ───────────────────────────
 // Как в Axxon One: хранилище собирают и из томов, где уже есть записи (раздел SolidStore, файл .afs, папка
@@ -41823,7 +42255,7 @@ function addArchive(ownerId){
   const server=sid&&!isUnallocated(sid)?sid:"";
   const dom=handOf(n,"domain")?n.id:server?SERVER_DOMAIN[server]:from?archDomainId(from):nodeDomainId(n)||(handOf(n,"server")?unallocDomainOf(n.id):null)||scopedDomains()[0]?.id;
   if(!dom)return;
-  FOUND_VOLS.clear();NASP=null;
+  FOUND_VOLS.clear();
   // Хранилище подсказывает свой вид, сервер — диски сервера, домен — вид без сервера
   const spec=from&&archSpec(from),kinds=refArchKinds;
   const wanted=(spec&&!spec.serverWide&&kinds.find(x=>x.kind===archKind(from)))||(server?kinds.find(x=>x.kind==="local"):domainArchKinds()[0])||kinds[0];
@@ -42071,7 +42503,7 @@ function addVolume(archId){
 }
 // Окно «Новый том»: новый том или том с записями
 let av=null;
-function avOpen(a){FOUND_VOLS.clear();NASP=null;av={archId:a.id,src:"new",found:null,path:"",nas:{disk:"\\\\nas01\\vms",user:"",pass:""},vol:volDefaults(a)};avPaint()}
+function avOpen(a){FOUND_VOLS.clear();av={archId:a.id,src:"new",found:null,path:"",nas:{disk:"\\\\nas01\\vms",user:"",pass:""},vol:volDefaults(a)};avPaint()}
 // Новый том — строка плана хранилища: консоль ничего не пишет на сервер до «Применить» (правила дизайна, раздел 4)
 let volTmp=0;
 function avToPlan(a,vol){
@@ -42087,15 +42519,9 @@ function avToPlan(a,vol){
   paint();
   toast(i18n("Том в плане. Консоль создаст том, когда вы нажмёте «Применить»."));
 }
-// «Обзор…» — заглушка выбора папки на сервере: подставляет корень первого не системного диска без тома этого хранилища
-function protoPickPath(btn,sid){
-  const inp=btn.previousElementSibling;if(!inp)return;
-  const d=serverDisks(sid).find(x=>!x.sys&&!diskUse(sid,x.disk).part)||serverDisks(sid)[0];
-  inp.value=d?d.disk+"\\":"D:\\";inp.dispatchEvent(new Event("input",{bubbles:true}));
-}
 function protoPathHtml(val,set,sid){
-  return`<div class="g g-1" style="margin-top:10px"><div><label>${i18n("Папка с записями на сервере")}</label><div class="gb-in"><input data-ppath value="${escHtml(val||"")}" placeholder="D:\\Axxon" ${onEv("input",[...set,onEv.value,true])}>
-    <button type="button" class="btn s" data-tip="${i18n("Выбрать папку на диске сервера")}" ${onEv("click",["protoPickPath",onEv.el,`${sid}`])}>${i18n("Обзор…")}</button></div>
+  return`<div class="g g-1" style="margin-top:10px"><div><label>${i18n("Папка с записями на сервере")}</label><div class="gb-in"><input data-ppath data-sp="proto:path" value="${escHtml(val||"")}" placeholder="D:\\Axxon" ${onEv("input",[...set,onEv.value,true])}>
+    ${spBtn({mode:"folder",sid:String(sid||""),files:"vol"})}</div>
     <div class="bk-hint">${i18n("Папка, где лежит файл тома .afs, папка объектного хранилища или корень диска с разделом SolidStore, например D:\\.")}</div></div></div>`;
 }
 // Ввод папки: список томов консоль строит через паузу после клавиши (TYPE_PAUSE_MS), фокус и курсор остаются в поле.
@@ -42166,7 +42592,7 @@ function avPaint(){
   openBulkModal(`${i18n("Новый том")} · ${escHtml(locName(a))}`,`<div class="av-body">${body}</div>`,avFootHtml(a),"bbox-wide av-box");
 }
 function avNasPath(){foundDropErrors();avDefault();avPaint()}
-function avClose(){av=null;NASP=null;closeBulkModal()}
+function avClose(){av=null;closeBulkModal()}
 function avCreate(){
   const a=av&&archById(av.archId);if(!a||avBlock(a))return;
   if(av.src==="new"){avToPlan(a,av.vol);return}
