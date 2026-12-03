@@ -1426,10 +1426,10 @@
     }
 
     // Новое правило (POST /rules, шаг createRule операции, автоправило записи): тело уже проверено. by — автор, по умолчанию
-    // тот, кто вошёл; автоправило пишет сервер (J_SYSTEM)
-    function ruleAdd(body, by) {
+    // тот, кто вошёл; автоправило пишет сервер (J_SYSTEM) с пометкой auto (Rule.auto, с 0.57.0)
+    function ruleAdd(body, by, auto) {
       const at = iso(now()), who = by || myLogin();
-      const r = Object.assign({ id: uuid("rule") }, content(body), { createdAt: at, createdBy: who, changedAt: at, changedBy: who, mute: null,
+      const r = Object.assign({ id: uuid("rule") }, content(body), { createdAt: at, createdBy: who, changedAt: at, changedBy: who }, auto ? { auto: true } : {}, { mute: null,
         order: Math.max(0, ...db.rules.map((x) => x.order)) + 1, version: newVersion() });
       db.rules.push(r);
       pushVersion(r, { code: "created", params: {} });
@@ -1443,14 +1443,19 @@
     // (recordMode или строка extraArchives — motion), и её не пишет по движению ни одно включённое правило (её, папки, сервера,
     // домена) — сервер создаёт своё правило «движение — запись». Камера не пишет по движению — сервер удаляет своё правило этой
     // камеры. Без флага сервер автоправил не создаёт и по правке не удаляет: клиенты до 0.50.0 видят прежнее поведение.
-    // Своё правило — createdBy и changedBy J_SYSTEM («система»): правило, которое пользователь изменил, уже его, сервер его не
+    // Своё правило — с пометкой auto (Rule.auto, с 0.57.0; «система» в createdBy и changedBy — подпись): правило, которое пользователь изменил, уже его,
     // трогает. Удаление камеры и смена её записи при удалении хранилища снимают своё правило всегда (без флага такого правила
     // нет). Итог — в rules шага или строки: created, removed
     const recByMotion = (u) => !!u && !!kinds.profileOf(u.kind, "vms.camera/1") && ((u.properties || {}).recordMode === "motion" || ((u.properties || {}).extraArchives || []).some((x) => x && x.recordMode === "motion"));
-    // Флаг запроса: autoRules=true в строке запроса
-    const autoOn = (q) => !!q && (q.autoRules === true || q.autoRules === "true");
-    // Автоправило камеры: создал и не менял никто, кроме сервера; одно событие motion ровно на эту камеру
-    const autoRuleOf = (r, uid) => r.createdBy === J_SYSTEM && r.changedBy === J_SYSTEM && r.triggers.length === 1 && r.triggers[0].event === "motion" && !!r.triggers[0].target &&
+    // Флаг запроса: autoRules=true в строке запроса. С 0.57.0 — только у системы с возможностью autoRules: без неё флаг
+    // сервер пропускает (клиент создаёт правило сам)
+    // Шаг createRule и OperationItem.rules (created, broken) — по возможности ruleSteps (с 0.57.0, решение владельца на
+    // уведомление 170936Z, п. 2). Без неё шаг createRule — отказ NOT_SUPPORTED, правило клиент создаёт POST /rules
+    const ruleStepsOn = () => (caps().features || []).includes("ruleSteps");
+    const autoOn = (q) => !!q && (q.autoRules === true || q.autoRules === "true") && (caps().features || []).includes("autoRules");
+    // Автоправило камеры: пометка Rule.auto (с 0.57.0; её ставит сервер, правка пользователя снимает); одно событие motion
+    // ровно на эту камеру. «система» в createdBy и changedBy — подпись
+    const autoRuleOf = (r, uid) => r.auto === true && r.triggers.length === 1 && r.triggers[0].event === "motion" && !!r.triggers[0].target &&
       r.triggers[0].target.include.length === 1 && !r.triggers[0].target.include[0].area && r.triggers[0].target.include[0].uid === uid;
     // Правило пишет камеру по движению: включено, запуск по событию, motion этой камеры (и через папку, сервер, домен), шаг record
     // на камере события или на цели, где камера есть
@@ -1498,7 +1503,7 @@
       const body = autoRuleBody(u);
       // Правило вне каталога системы (нет motion, record или его duration event, как у набора one-domain) сервер не создаёт
       if (ruleProblem(body)) return [];
-      const r = ruleAdd(body, J_SYSTEM);
+      const r = ruleAdd(body, J_SYSTEM, true);
       return [{ id: r.id, name: r.name, change: "created" }];
     }
     const autoView = (list) => list.map((x) => ({ id: x.id, name: x.name, change: x.change }));
@@ -4389,7 +4394,9 @@
       rulesHit = new Map();
       try {
         const res = runUnitStep(op, item);
-        if (rulesHit.size && item.state === "ok") item.rules = (item.rules || []).concat([...rulesHit].map(([id, x]) => ({ id, name: x.name, change: x.change })));
+        // broken — по возможности ruleSteps; removed — автоправило (autoRules)
+        const hits = [...rulesHit].filter(([, x]) => x.change !== "broken" || ruleStepsOn());
+        if (hits.length && item.state === "ok") item.rules = (item.rules || []).concat(hits.map(([id, x]) => ({ id, name: x.name, change: x.change })));
         return res;
       } finally {
         heldNow = null;
@@ -4543,7 +4550,7 @@
         if (auto.length) Object.assign(item, { autoRules: auto, rules: (item.rules || []).concat(autoView(auto)) });
       } else if (r.createRule) {
         // С 0.48.0: правило — шаг операции, проверки — как у POST /rules. Объект шага правило не меняет: версия шага — его версия
-        if (!caps().operations.includes("createRule")) return fail("NOT_SUPPORTED", { field: "/createRule" });
+        if (!caps().operations.includes("createRule") || !ruleStepsOn()) return fail("NOT_SUPPORTED", { field: "/createRule" });
         const bad = ruleRightProblem(r.createRule) || ruleProblem(r.createRule);
         if (bad) return fail(bad.body.code, Object.assign({}, bad.body.params || {}, bad.body.field ? { field: "/createRule/" + String(bad.body.field).split(".").join("/") } : {}));
         const rule = ruleAdd(r.createRule);
@@ -5441,6 +5448,7 @@
           runsStop(r.id);
           RULE_CONTENT.forEach((k) => (r[k] = clone(body[k])));
           Object.assign(r, { changedAt: iso(now()), changedBy: myLogin() });
+          delete r.auto; // правку сделал пользователь: правило его (Rule.auto)
           bump(r);
           pushVersion(r, body.historyNote, was);
           changed("rule", r);
@@ -5654,6 +5662,7 @@
               if (next.enabled !== r.enabled || next.logOnly !== r.logOnly) runsStop(r.id);
               ["enabled", "logOnly", "logOnlySince"].forEach((k) => (r[k] = next[k]));
               Object.assign(r, { changedAt: iso(now()), changedBy: myLogin() });
+              delete r.auto; // правку сделал пользователь: правило его (Rule.auto)
             }
             if ("mute" in set) r.mute = set.mute ? { since: iso(now()), until: set.mute.until, by: myLogin(), reason: set.mute.reason || "" } : null;
             bump(r);

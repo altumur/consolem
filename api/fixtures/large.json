@@ -26280,7 +26280,9 @@
     "exportAudio",
     "exportPassword",
     "journalSearch",
-    "journalAudit"
+    "journalAudit",
+    "autoRules",
+    "ruleSteps"
    ],
    "sections": [
     {

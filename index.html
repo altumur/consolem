@@ -5673,9 +5673,12 @@ function opItem(x){
 }
 function opItems(items){return items.map(opItem)}
 // Флаг autoRules=true (контракт 0.50.0) у POST /operations и POST /units: после правки или создания камеры сервер сам создаёт
-// и снимает правило записи по движению (автоправило). Прототип 123 шлёт флаг во всех операциях и созданиях; index.html — нет.
+// и снимает правило записи по движению (автоправило). С 0.57.0 — только у системы с возможностью autoRules (autoRulesOn):
+// без неё консоль флаг не шлёт и создаёт правило сама — шагом createRule (возможность ruleSteps) или POST /rules после операции.
 // Флаг добавляет обёртка API.post: места вызова и проверки, которые смотрят путь запроса, остаются прежними
-{const post=API.post,auto=new Set(["/operations","/units"]);API.post=(path,...a)=>post(auto.has(path)?`${path}?autoRules=true`:path,...a)}
+const AUTO_RULES_PATHS=new Set(["/operations","/units"]);
+function autoRulesPath(path){return AUTO_RULES_PATHS.has(path)&&autoRulesOn()?`${path}?autoRules=true`:path}
+{const post=API.post;API.post=(path,...a)=>post(autoRulesPath(path),...a)}
 const opTarget=x=>x.uid||x.targetId;
 // Объект пришёл с сервера (ответ, событие): узел меняется на месте
 function hwApplyUnit(u){
@@ -9546,7 +9549,7 @@ function ruleSet(x,oldId){
 }
 function ruleDrop(id){
   const i=rules.findIndex(r=>r.id===id);if(i<0)return;
-  rules.splice(i,1);delete ruleHist[id];autoVer.delete(id);
+  rules.splice(i,1);delete ruleHist[id];autoVer.delete(id);ruleIdxDrop();   // память «правила камеры» (ruleMemo) — без удалённого
   if(!ruleSpecial(rule)&&rule===id){ruleTab="cfg";rule=(rules[Math.min(i,rules.length-1)]||{}).id||"overview"}
 }
 // История версий: подписи пометок — по коду
@@ -10816,7 +10819,7 @@ function cardPlanOpen(){
      ${handCam(n)&&d.some(r=>["arch","rec","archx","recDets","recordScheduleId"].includes(r.key))?camRecGaps(n).map(g=>`<div class="nt bk-warn" data-plan-rec-gap="${g.k}">${lu("triangle-alert")} ${escHtml(g.text)}</div>`).join(""):""}
      ${[...(cardDraft.cams?.keys()||[])].filter(id=>d.some(r=>r.node?.id===id)).map(id=>find(id)?.n).filter(Boolean).flatMap(c=>camRecGaps(c).map(g=>`<div class="nt bk-warn" data-plan-rec-gap="${g.k}">${lu("triangle-alert")} «${escHtml(locName(c))}»: ${escHtml(g.text)}</div>`)).join("")}
      ${d.some(ipsReplaceOf)?`<p class="sub" data-plan-replace>${i18n("Замену устройства «Отменить» после применения не вернёт: прежний адрес, порт и модель нужно задать заново.")}</p>`:""}
-     ${d.some(r=>r.recRule)?`<p class="sub" data-plan-rule>${i18n("Правило записи по движению сервер создаст сам после правки камеры. «Отменить» после применения удалит и правило.")}</p>`:""}
+     ${d.some(r=>r.recRule)?`<p class="sub" data-plan-rule>${autoRulesOn()?i18n("Правило записи по движению сервер создаст сам после правки камеры. «Отменить» после применения удалит и правило."):[d.some(r=>r.recRule&&recRuleOwn(r,d,n))?i18n("Правило записи по движению консоль создаст шагом операции. Если изменение камеры не применится, консоль удалит правило. «Отменить» после применения удалит и правило."):"",d.some(r=>r.recRule&&!recRuleOwn(r,d,n))?i18n("Правило записи по движению консоль создаст после операции, если все изменения применятся. «Отменить» после применения это правило не удалит."):""].filter(Boolean).join(" ")}</p>`:""}
      ${d.some(camCallOf)?`<p class="sub" data-plan-rt>${i18n("«Сервер записи» и потоки консоль запишет отдельными запросами до операции. «Отменить» после применения их не вернёт.")}</p>`:""}
      ${webPlanNote(n,d)}
      ${srvPlanNote(n,d)}${srvRestartNote(n,d)}
@@ -10908,10 +10911,15 @@ function cardApply(ok){
   // Правило записи по движению создаёт сам сервер: операция идёт с флагом autoRules=true (контракт 0.50.0), правило сервер
   // называет в итоге шага правки камеры. Строка правила без своего шага — не шаг. Строка со своим шагом (recRuleOwn) — правка
   // recordMode камеры тем же значением. «Отменить» удаляет правило
+  // Без autoRules (контракт 0.57.0) строка правила камеры на сервере — шаг createRule (с ruleSteps), остальные правила консоль
+  // создаёт после операции (recAfter)
   const n0=find(cardDraft.id)?.n,d=all.filter(r=>!r.recRule),recRules=all.filter(r=>recRuleOwn(r,all,n0));
+  const recAfter=autoRulesOn()?[]:all.filter(r=>r.recRule&&!recRuleOwn(r,all,n0)),afterOk=recAfter.length?()=>camRecRulesAfter(recAfter):null;
   if(bq&&!bq.finished){toast("Групповая операция ещё не закончена. Подождать её конца");return}
   if(busyRefuse(cardDraft.id))return;
   const n=find(cardDraft.id).n;
+  // Только строки правила без своего шага (система без autoRules и ruleSteps): операции нет, правило — запрос POST /rules
+  if(!d.length&&!recRules.length&&recAfter.length){cardRestore();camRecRulesAfter(recAfter);paint();return}
   // Не шаги операции: заглушки (остаются как есть) и отдельные запросы — «Сервер записи» и потоки (camCallRun)
   const isLoc=r=>!!r.stub||camCallOf(r)||webCallOf(r)||ipsReplaceOf(r),api=d.filter(r=>!isLoc(r)),loc=d.filter(isLoc);
   const items=cardApiItems(n,api);
@@ -10928,7 +10936,7 @@ function cardApply(ok){
   }
   less.forEach(x=>{x.set.confirmShrinkBytes=x.set.sizeBytes});
   if(items)volSrvMark(n,d);
-  const ruleItems=recRules.map(r=>({targetId:r.node.id,set:keyToApi(r.node,"rec",r.node.rec)}));
+  const ruleItems=recRules.map(r=>autoRulesOn()?{targetId:r.node.id,set:keyToApi(r.node,"rec",r.node.rec)}:{uid:r.node.id,createRule:camRecRuleBody([r.node.id],r.recRule)});
   // Новый том создаёт только операция: без неё он остался бы в странице и не попал на сервер
   if(!items&&d.some(r=>r.volAdd)){toast(i18n("Консоль не может отправить новый том вместе с этими правками. Сбросить черновик и добавить том снова."));return}
   // Том с записями подключён — список найденных томов уже другой
@@ -10958,7 +10966,8 @@ function cardApply(ok){
     const afterCalls=streams?()=>hwStreamsRead(n.id).then(()=>API.get(`/units/${n.id}`)).then(u=>{hwApplyUnit(u);hwVer.set(u.uid,u.version)}):null;
     // Только заглушки и отдельные запросы: операции на сервере нет, «Отменить» после применения тоже
     // Отмена подключённого тома с записями удалила бы том, а настоящий сервер — и его файлы: такой план «Отменить» не даёт
-    apiQueue([step],`«${locName(n)}»`,{undo:!!items.length&&!d.some(r=>r.volAdd?.attach),afterCalls},
+    const afterBad=ruleItems.some(x=>x.createRule)?camRecRulesDrop:null;
+    apiQueue([step],`«${locName(n)}»`,{undo:!!items.length&&!d.some(r=>r.volAdd?.attach),afterCalls,afterOk,afterBad},
       items.length?()=>API.post("/operations",{idempotencyKey:opKey(),items:opItems(items),expectedVersions:{...Object.fromEntries(targets.map(x=>[x,hwVer.get(x)])),...bv}}):null,leadOps);
     // Перенесённая строка — на новом месте, открыта и мигает
     {const moved=d.filter(r=>r.moveTo).map(r=>r.node.id);if(moved.length&&bq&&!bq.finished){const was=bq.afterOk;bq.afterOk=()=>{was?.();mvLand(moved)};bq.afterUndo=()=>mvLand(moved)}}
@@ -17431,7 +17440,8 @@ function lanRecWhyHtml(n,r,cur,aid,off){
     const g=camRecGap(c,"motion"),ds=camRecMotionDets(c),rr=camRecMotionRules(c);shown=rr.map(x=>x.id);
     const newDet=ds.some(d=>!hwVer.has(d.id));
     const rn={имя:escHtml(camRecRuleName(c))};
-    if(c._recRule)out.push(`<div class="lan-why lan-why-plan">${bridgeT(newDet?"После «Применить» консоль создаст детектор движения, а сервер — правило «{имя}».":"После «Применить» сервер создаст правило «{имя}».",rn)}</div>`);
+    if(c._recRule&&!autoRulesOn())out.push(`<div class="lan-why lan-why-plan">${i18n("После «Применить» консоль создаст")} ${[newDet?i18n("детектор движения"):"",`${i18n("правило")} «${escHtml(camRecRuleName(c))}»`].filter(Boolean).join(` ${i18n("и")} `)}.</div>`);
+    else if(c._recRule)out.push(`<div class="lan-why lan-why-plan">${bridgeT(newDet?"После «Применить» консоль создаст детектор движения, а сервер — правило «{имя}».":"После «Применить» сервер создаст правило «{имя}».",rn)}</div>`);
     else if(!g&&newDet)out.push(`<div class="lan-why lan-why-plan">${i18n("После «Применить» консоль создаст")} ${i18n("детектор движения")}.</div>`);
     else if(g&&g.k==="nodet")out.push(warn(g.text)+`<div class="lan-why"><button type="button" class="lk" ${onEv("click",onEv.stop,["lanDetsGo",c.id])}>${i18n("Открыть детекторы камеры")} →</button></div>`);
     else if(g)out.push(warn(g.text)+(camRecRuleOk()?`<div class="lan-why"><button type="button" class="btn s" ${onEv("click",onEv.stop,["lanRuleFix",c.id])}>${lu("plus",13)} ${i18n("Создать правило записи")}</button></div>`:""));
@@ -40870,6 +40880,47 @@ function camRecMotionRules(n){
 // Сервер создаст правило записи: право, шаблон «Движение — запись», действие «Записывать» объявлено и умеет «пока идёт событие»
 // (duration: event) — без него сервер правило не создаёт (набор one-domain)
 function camRecRuleOk(){return can("createRule")&&edgeRulesOn()&&edgeTplOk("mrec")&&camRecActOk()&&camRecEvOk()}
+// Сервер ведёт автоправило (возможность autoRules, контракт 0.57.0). Без неё правило записи по движению создаёт консоль:
+// у камеры на сервере при ruleSteps — шагом createRule той же операции, иначе — запросом POST /rules после операции
+function autoRulesOn(){return can("feature:autoRules")}
+// Шаг createRule и OperationItem.rules (контракт 0.57.0)
+function ruleStepsOn(){return can("feature:ruleSteps")}
+// Тело правила «движение — запись» (без autoRules): событие — на камерах, а не на детекторе, поэтому правилу не нужно ждать
+// создания детектора
+function camRecRuleBody(ids,name){
+  const now=ruleNow();
+  return ruleBody({name,on:true,watch:false,repeat:"skip",start:"event",run:{mode:"always",modes:[]},cond:[],menu:false,rate:6,within:0,sched:null,
+    when:[{sub:"det",kind:"motion",ref:refMake([...ids],[]),match:{}}],then:[{sub:"rec",action:"record",ref:"$src",dur:"event",after:10}],
+    owner:ACC_ME,purpose:"",created:{by:ACC_ME,at:now},changed:{by:ACC_ME,at:now},server:dcRuleServer(ids),runAs:"system",chain:true});
+}
+function camRecRuleCreate(ids,name){return API.post("/rules",camRecRuleBody(ids,name)).then(async x=>{ruleSet(x);await ruleHistLoad(x.id);return x})}
+// Шаг createRule прошёл, а шаг его камеры — нет: правило осталось бы у камеры, которая не пишет по движению. Сервер шаги
+// не связывает, поэтому консоль после операции удаляет такое правило сама (так сервер с autoRules не создаёт правило без правки)
+function camRecRulesDrop(q){
+  if(!q.api||q.api==="pending")return;
+  API.get(`/operations/${encodeURIComponent(q.api)}`).then(op=>{
+    const its=op.items||[],made=it=>(it.rules||[]).filter(x=>x.change==="created").map(x=>x.id);
+    const bad=new Set(its.filter(it=>it.state!=="ok").map(it=>it.targetId));
+    const ids=its.filter(it=>it.state==="ok"&&bad.has(it.targetId)).flatMap(made);
+    if(!ids.length)return;
+    return Promise.all(ids.map(id=>API.get(`/rules/${encodeURIComponent(id)}`))).then(rs=>API.post("/objects/delete",{idempotencyKey:opKey(),items:rs.map(r=>({id:r.id,version:r.version}))})).then(res=>{
+      res.done.forEach(ruleDrop);
+      if(res.failed.length)toast(problemText(res.failed[0].code));
+      if(res.done.length)toast(i18n("Изменение камеры не применилось: консоль удалила правило записи по движению"));
+      paint();
+    });
+  }).catch(e=>toast(problemText(e)));
+}
+// Правила новых камер (их ещё нет на сервере, шаг createRule не может их назвать) и правила системы без ruleSteps — после
+// операции без ошибок
+function camRecRulesAfter(rows){
+  Promise.allSettled(rows.map(r=>camRecRuleCreate([r.node.id],r.recRule))).then(res=>{
+    const ok=res.filter(x=>x.status==="fulfilled").map(x=>x.value),bad=res.find(x=>x.status==="rejected");
+    if(bad)toast(problemText(bad.reason));
+    if(ok.length)toastAction("recrule",`${i18n("Консоль создала правило")}: ${ok.length>1?ok.length:`«${ok[0].name}»`}`,i18n("Открыть"),()=>ruleGoRule(ok[0].id),12000);
+    paint();
+  });
+}
 function camRecEvOk(){const k=ACTION_KINDS.find(x=>x.sub==="rec"&&x.action==="record"),rf=k&&ruleRefField(k,"dur");return!!k&&rf!==null&&(!rf||!rf.options?.length||rf.options.includes("event"))}
 // Правила записи по движению нет — правило попадёт в план (n._recRule). «Сбросить» убирает метку вместе с черновиком
 function camRecRuleEnsure(n){if(camRecRuleOk()&&!camRecMotionRules(n).length)n._recRule=true}
@@ -40878,16 +40929,21 @@ function camRecRuleName(n){return`${locName(n)} — ${i18n("запись по д
 // камеры сервер судит, нужно ли ей правило. Строка «Добавить: правило» — не шаг операции, а строка под шагами плана.
 // Камера уже писала по движению на сервере, и в плане нет её правки (кнопка «Создать правило записи») — строка сама становится
 // шагом: правка recordMode тем же значением, после которой сервер и создаст правило
+// Без autoRules строка правила камеры на сервере — свой шаг createRule, если система объявила ruleSteps; без ruleSteps
+// правило консоль создаёт POST /rules после операции без ошибок (решение владельца на уведомление 170936Z, п. 2)
 function recRuleOwn(r,d,n){
+  if(!autoRulesOn())return!!r.recRule&&hwVer.has(r.node.id)&&ruleStepsOn();
   return!!r.recRule&&hwVer.has(r.node.id)&&!d.some(x=>!x.recRule&&(x.node||n)===r.node&&(x.key||x.edit||x.schemaProp||(x.fld&&!DET_FLD[x.fld]))
     &&!x.add&&!x.folders&&!x.stub&&!x.bridge&&!camCallOf(x)&&!webCallOf(x)&&!ipsReplaceOf(x));
 }
 // Шаги плана: строки правила без своего шага не считаются
-function cardSteps(d,n){return d.filter(r=>!r.recRule||recRuleOwn(r,d,n))}
+// Шаги плана. Без autoRules и ruleSteps план только из строк правила (кнопка «Создать правило записи») — шагов операции нет:
+// считаются строки правила, их консоль создаёт запросом POST /rules
+function cardSteps(d,n){const s=d.filter(r=>!r.recRule||recRuleOwn(r,d,n));return s.length?s:d.filter(r=>r.recRule)}
 // Строки плана «Добавить: правило»: у камеры карточки и у камер регистратора — правило на камеру, как в Axxon One
 function camRecRulePlanRows(n,out,root=n){
   const walk=d=>{if(handCam(d)&&d._recRule&&camArchs(d).some(x=>!x.ro&&x.rec==="motion")&&!camRecMotionRules(d).length)
-    out.push({node:d,recRule:camRecRuleName(d),label:`${d!==root?`«${locName(d)}»: `:""}${i18n("Добавить")}: ${i18n("правило")} «${camRecRuleName(d)}»`,fromT:"—",toT:i18n("сервер создаст правило")});
+    out.push({node:d,recRule:camRecRuleName(d),label:`${d!==root?`«${locName(d)}»: `:""}${i18n("Добавить")}: ${i18n("правило")} «${camRecRuleName(d)}»`,fromT:"—",toT:i18n(autoRulesOn()?"сервер создаст правило":hwVer.has(d.id)&&ruleStepsOn()?"консоль создаст правило":"консоль создаст после операции")});
     (d.devices||[]).forEach(walk)};
   walk(n);
 }
@@ -40935,7 +40991,7 @@ function camRecWhenHtml(n,x){
     const ds=camRecMotionDets(n),rr=camRecMotionRules(n),g=camRecGap(n,"motion");
     const dets=`${i18n(ds.length>1?"Детекторы":"Детектор")} ${ds.slice(0,2).map(d=>`<button type="button" class="lk" ${onEv("click",["camRecDetGo",n.id,d.id])}>«${escHtml(detTitle(d))}»</button> (${i18n(d.builtin?"встроенный":"на сервере")})`).join(", ")}${ds.length>2?` ${i18n("и ещё")} ${ds.length-2}`:""}`;
     const rule=rr.length?` ${i18n("Правило")} <button type="button" class="lk" ${onEv("click",["ruleGoRule",rr[0].id])}>«${escHtml(rr[0].name)}»</button> ${i18n("запускает запись, пока детектор видит движение, и ещё 10 секунд после.")}`
-      :n._recRule?` ${bridgeT("Сервер создаст правило записи «{имя}», когда вы примените изменения.",{имя:escHtml(camRecRuleName(n))})}`
+      :n._recRule?(autoRulesOn()?` ${bridgeT("Сервер создаст правило записи «{имя}», когда вы примените изменения.",{имя:escHtml(camRecRuleName(n))})}`:` ${i18n("Консоль создаст правило записи")} «${escHtml(camRecRuleName(n))}», ${i18n("когда вы примените изменения.")}`)
       :!edgeRulesOn()?` ${i18n("Нет права читать правила автоматизации.")}`:"";
     const both=camRecRuleOk()&&!camRecMotionRules(n).length;
     const fix=g&&(g.k==="nodet"?can("createUnits"):camRecRuleOk())?`<div class="ca-when-add"><button type="button" class="btn s pri" data-rec-motion-fix ${onEv("click",["camRecMotionFix",n.id])}>${lu("plus",13)} ${i18n(g.k!=="nodet"?"Создать правило записи":both?"Создать детектор и правило записи":"Создать детектор движения")}</button></div>`:"";
@@ -44212,7 +44268,7 @@ function deviceManualHtml(){
       <div>${hasLinkedArchive(m.arch)?`<label>Запись</label><select ${onEv("change",["updateManual","record",onEv.value])}><option value="none" ${(!m.record||m.record==="none")?"selected":""}>Нет</option><option value="always" ${m.record==="always"?"selected":""}>Всегда</option><option value="motion" ${m.record==="motion"?"selected":""}>По движению</option><option value="sched" ${m.record==="sched"?"selected":""}>По расписанию</option></select>`:devDisabledFieldHtml("Запись","")}</div>
       ${recShowsSched(m)?`<div class="dev-slot${appear==="sched"?" dev-appear":""}"><label>${i18n("Расписание")}</label>${recSchedFieldHtml(m.recordScheduleId,["updateManual","recordScheduleId"],{cls:""})}</div>`:`<div class="dev-slot off" aria-hidden="true"></div>`}
       ${[["lat","devManLat"],["lon","devManLon"],["azimuth","devManAz"]].map(([k,id])=>`<div${k==="lat"?` class="dev-c1"`:""}><label>${i18n(GEO_LABEL[k])}</label><input id="${id}"${bad(k)} aria-describedby="${id}Err" value="${escHtml(m[k])}" placeholder="${escHtml(i18n("Не задано"))}" inputmode="decimal" autocomplete="off" data-tip="${escHtml(i18n("Ввести градусы. Дробную часть можно отделить точкой или запятой."))}" ${onEv("input",["updateManual",k,onEv.value])} ${onEv("blur",["manualFieldBlur",k,onEv.el])}>${manualErrHtml(id,fe[k])}</div>`).join("")}
-      ${m.record==="motion"?`<p class="motion-note">${i18n(camRecRuleOk()?"Консоль создаст детектор движения на сервере, а сервер — правило записи. Камера будет писать, пока детектор видит движение, и ещё 10 секунд после. Предзапись — 3 секунды. Встроенный детектор можно выбрать в карточке камеры, когда устройство ответит.":"Консоль создаст детектор движения на сервере. Создать правило записи в «Автоматизации», иначе запись не начнётся.")}</p>`:""}`:""}
+      ${m.record==="motion"?`<p class="motion-note">${i18n(camRecRuleOk()&&!autoRulesOn()?"Консоль создаст детектор движения на сервере и правило записи. Камера будет писать, пока детектор видит движение, и ещё 10 секунд после. Предзапись — 3 секунды. Встроенный детектор можно выбрать в карточке камеры, когда устройство ответит.":camRecRuleOk()?"Консоль создаст детектор движения на сервере, а сервер — правило записи. Камера будет писать, пока детектор видит движение, и ещё 10 секунд после. Предзапись — 3 секунды. Встроенный детектор можно выбрать в карточке камеры, когда устройство ответит.":"Консоль создаст детектор движения на сервере. Создать правило записи в «Автоматизации», иначе запись не начнётся.")}</p>`:""}`:""}
       ${modelBlockHtml(m,appear)}
     </div>
   </div>${wizd.manualAddedId?`<div class="nt ok">Устройство добавлено в конфигурацию</div>`:""}`;
@@ -45325,8 +45381,10 @@ function planSend(rows,retry){
     const gone=new Set(res.done.map(d=>rows[d.index]));
     addPlan.rows=addPlan.rows.filter(x=>!gone.has(x));
     addPlan.added=got;
-    // Правила записи по движению новых камер создал сервер (контракт 0.50.0, флаг autoRules=true): строка ответа их называет
+    // Правила записи по движению новых камер создал сервер (контракт 0.50.0, флаг autoRules=true): строка ответа их называет.
+    // Без возможности autoRules (0.57.0) правило создаёт консоль после добавления (planRecRulesCreate)
     addPlan.addedRules=res.done.flatMap(d=>d.rules||[]).filter(x=>x.change==="created");
+    if(!autoRulesOn())planRecRulesCreate(rows,res.done);
     planRtspStreams(rows,res.done);
     addPlan.last={done:(retry&&addPlan.last?addPlan.last.done:0)+res.done.length};
     treeMatchCache.clear();searchMatchCache.clear();
@@ -45437,10 +45495,25 @@ function planPanelHtml(){
     ${planRecSumHtml(rows)}${planBulkBarHtml()}<div class="plan-rows">${added}${sum}${list}</div>`;
 }
 // Итог записи по плану — строкой, без отдельного шага: сколько детекторов движения и правил записи создаст консоль
+// После добавления (система без autoRules, контракт 0.57.0): одно правило «движение — запись» на камеры плана в режиме «По движению».
+// Событие правила — на камерах, поэтому правило не ждёт, пока сервер создаст детекторы
+function planRecRulesCreate(rows,done){
+  // У RTSP-регистратора правило получают камеры каналов. Другие IP-серверы берут правило сами, как раньше
+  const cams=done.filter(d=>{const r=rows[d.index]?.r;return r&&(r.type||"camera")==="camera"&&r.arch&&r.record==="motion"}).flatMap(d=>{
+    const top=d.devices[0];
+    if(planRowChannels(rows[d.index])<2)return[top];
+    const n=top&&find(top.id)?.n;
+    return handOf(n,"ipsrv")?(n.devices||[]).filter(handCam):[top];
+  })
+    .filter(d=>{const n=d&&find(d.id)?.n;return d&&!(n&&camRecMotionRules(n).length)});   // папку или сервер камеры уже пишет правило — второе не нужно
+  if(!cams.length||!camRecRuleOk())return;
+  const name=cams.length===1?`${cams[0].name||cams[0].id} — ${i18n("запись по движению")}`:`${i18n("Запись по движению")}: ${cams.length} ${i18n(plural(cams.length,"камера|камеры|камер"))}`;
+  camRecRuleCreate(cams.map(d=>d.id),name).then(x=>toastAction("planrecrule",`${i18n("Консоль создала правило")}: «${x.name}»`,i18n("Открыть"),()=>ruleGoRule(x.id),12000)).catch(e=>toast(problemText(e)));
+}
 function planRecSumHtml(rows){
   const mot=rows.filter(x=>(x.r.type||"camera")==="camera"&&x.r.arch&&x.r.record==="motion").reduce((t,x)=>t+planRowChannels(x),0);
   if(!mot)return"";
-  return`<div class="plan-rec-sum" data-plan-rec-sum><div>${escHtml(`${i18n("Камер в режиме «По движению»:")} ${mot}. ${i18n(camRecRuleOk()?"Консоль создаст им детекторы движения на сервере, а сервер — правило записи по движению каждой камере.":"Консоль создаст им детекторы движения на сервере. Создать правило записи в «Автоматизации», иначе запись не начнётся.")}`)}</div></div>`;
+  return`<div class="plan-rec-sum" data-plan-rec-sum><div>${escHtml(`${i18n("Камер в режиме «По движению»:")} ${mot}. ${i18n(camRecRuleOk()&&!autoRulesOn()?"Консоль создаст им детекторы движения на сервере и правило записи по движению.":camRecRuleOk()?"Консоль создаст им детекторы движения на сервере, а сервер — правило записи по движению каждой камере.":"Консоль создаст им детекторы движения на сервере. Создать правило записи в «Автоматизации», иначе запись не начнётся.")}`)}</div></div>`;
 }
 // Панель плана — только в ящике: панель «Найденных» в дереве остаётся одна. Ящик открыт — значит, он и есть wizd
 function planInDrawer(){return!!document.getElementById("wiz")?.classList.contains("open")&&wizd?.mode==="device-add"}
@@ -49344,7 +49417,7 @@ function apiQueueOp(path){return API.post(`/operations/${bq.api}/${path}`)}
 function startQueue(steps,title,opts){
   if(bq&&!bq.finished){toast("Групповая операция уже выполняется");return}
   const total=steps.reduce((s,x)=>s+x.ops.filter(o=>!o.done).length,0);
-  bq={steps,title,total,done:0,ok:0,fail:0,skipped:steps.reduce((s,x)=>s+x.ops.filter(o=>o.done).length,0),cancelled:false,finished:false,cur:"",started:Date.now(),undo:!!opts?.undo,quiet:!!opts?.undo,api:opts?.api||null,afterOk:opts?.afterOk||null};
+  bq={steps,title,total,done:0,ok:0,fail:0,skipped:steps.reduce((s,x)=>s+x.ops.filter(o=>o.done).length,0),cancelled:false,finished:false,cur:"",started:Date.now(),undo:!!opts?.undo,quiet:!!opts?.undo,api:opts?.api||null,afterOk:opts?.afterOk||null,afterBad:opts?.afterBad||null};
   // Открытая карточка занятого объекта показывает пометку и закрывает «Показать план»
   if(sel&&busyIds().has(sel)&&(app==="hw"||app==="dev"||app==="srvs"))gear();
   if(bq.api){const o=queueNext();if(o){o.o.state="run";bq.cur=o.s.label}renderRailStatus();renderTree();return}
@@ -49393,6 +49466,8 @@ function queueFinish(){
   const bad=bq.fail+bq.steps.reduce((n,s)=>n+s.ops.filter(o=>o.state==="cancel").length,0);
   // Шаг после очереди (нейросеть детектора): только когда все шаги прошли
   if(bq.afterOk&&!bad){const f=bq.afterOk;bq.afterOk=null;f()}
+  // Шаг после очереди с ошибками (правило записи шагом createRule): получает очередь, чтобы прочитать итог операции
+  if(bq.afterBad&&bad){const f=bq.afterBad;bq.afterBad=null;f(bq)}
   const kept=bq.steps.reduce((n,s)=>n+s.ops.filter(o=>o.kept).length,0);
   if(bad||kept>1||document.getElementById("bmodal")?.classList.contains("open")){openReport();return}
   // Принятое ещё не применено и откату не подлежит: «Применено» с «Отменить» здесь было бы неправдой

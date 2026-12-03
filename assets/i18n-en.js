@@ -2931,7 +2931,7 @@ window.I18N_EN={
 "Консоль создаст им детекторы движения на сервере. Создать правило записи в «Автоматизации», иначе запись не начнётся.":"The console will create motion detectors for them on the server. Create the recording rule in “Automation”, otherwise recording will not start.",
 "Консоль создаст детектор движения на сервере. Создать правило записи в «Автоматизации», иначе запись не начнётся.":"The console will create a motion detector on the server. Create the recording rule in “Automation”, otherwise recording will not start.",
 "Создать детектор движения":"Create a motion detector",
-"Правило записи по движению консоль создаст после операции, если все изменения применятся. «Отменить» после применения правило не удалит.":"The console will create the rule for recording on motion after the operation, if all changes are applied. “Undo” after applying does not delete the rule.",
+"Правило записи по движению консоль создаст после операции, если все изменения применятся. «Отменить» после применения это правило не удалит.":"The console creates the motion recording rule after the operation, if all changes are applied. “Undo” after apply does not delete this rule.",
 "Запись продолжится в хранилище":"Recording will continue to the storage",
 "оно работает со всеми камерами сервера.":"it works with all cameras of the server.",
 "Другие хранилища камеры пишут только при сбое основного, поэтому запись остановится.":"The other storages of the camera record only when the main one fails, so recording will stop.",
@@ -5516,4 +5516,8 @@ window.I18N_EN={
 ,"Это папка, а не файл. Выбрать файл.":"This is a folder, not a file. Select a file."
 ,"домен\\имя или компьютер\\имя":"domain\\name or computer\\name"
 ,"Сервер «{имя}» без связи. Консоль не может показать его папки.":"The server “{имя}” is offline. The console cannot show its folders."
+// Правило записи по движению у системы без возможности autoRules: консоль создаёт его шагом createRule (запрос владельца 151202Z, п. 2)
+,"консоль создаст правило":"the console creates the rule"
+,"Правило записи по движению консоль создаст шагом операции. Если изменение камеры не применится, консоль удалит правило. «Отменить» после применения удалит и правило.":"The console creates the motion recording rule as a step of the operation. If the camera change is not applied, the console deletes the rule. Undo after apply also deletes the rule."
+,"Изменение камеры не применилось: консоль удалила правило записи по движению":"The camera change was not applied: the console deleted the motion recording rule"
 };

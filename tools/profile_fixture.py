@@ -103,6 +103,10 @@ FEATURES = ["exportVideo", "exportFrame", "exportLiveFrame", "exportArea", "expo
 FEATURES += ["journalSearch"]
 # Аудит в журнале (контракт 0.9.0): автор у каждой записи, запись на каждое изменение через API, prevCursor и offset
 FEATURES += ["journalAudit"]
+# Автоправило записи по движению по флагу autoRules (контракт 0.57.0): встроенный сервер его ведёт во всех наборах с камерами
+FEATURES += ["autoRules"]
+# Шаг createRule и OperationItem.rules по возможности ruleSteps (контракт 0.57.0)
+FEATURES += ["ruleSteps"]
 # «Автоматизация» по части каталога, как у w2c: этих действий система не исполняет, запись — только на минуты
 # Команды видов (UnitKind.actions, ruleOnly), которых в профиле нет; действия системы (reference.ruleActions) — ACTIONS_OFF: к ним
 # добавлены ntf.push и client.*, которых у профиля нет, но команды видов с теми же кодами (program сервера) остаются

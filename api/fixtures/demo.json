@@ -72550,7 +72550,9 @@
     "exportPlayer",
     "exportCloud",
     "journalSearch",
-    "journalAudit"
+    "journalAudit",
+    "autoRules",
+    "ruleSteps"
    ],
    "sections": [
     {
