@@ -24,4 +24,6 @@ Object.assign(window.I18N_EN,{
 "Уровень журнала до перезапуска":"Log level until restart",
 "Через этот интерфейс сервер связывается с доменом.":"The server connects to the domain through this interface.",
 "нет на сервере":"not on the server"
+,"Ширина столбца":"Column width"
+,"Сбросить ширину":"Reset width"
 });

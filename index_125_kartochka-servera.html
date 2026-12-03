@@ -946,6 +946,10 @@ div.exp-ln{display:flex;align-items:center;padding:8px 0}
 .cv-tour-ov.pause{background:color-mix(in srgb,#000 55%,var(--one-warning-text))}
 @media(prefers-reduced-motion:reduce){.cv-ts li{transition:none}.cv{transition:none}.cv-side-in.cv-in,.cv-tab-body.cv-in{animation:none}.cv-te-mb,.cv-te-mh svg{transition:none}.cv-tabs button{transition:none}}
 .mx{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}.mc{padding:10px;background:var(--p2);border:1px solid var(--ln);border-radius:var(--one-radius-container);font-size:12px;text-align:left}.mc span{color:var(--mu);display:block}.mc b{font-size:18px;font-weight:700;display:block;margin-top:4px}
+.mc.mc-warn{border-color:var(--one-warning-icon)}
+.mc b{overflow-wrap:anywhere}
+.mc-warn-t{color:var(--one-warning-text);display:flex;gap:6px;align-items:flex-start}
+.mc-warn-t .ici{flex:none;margin-top:2px}
 button.mc{font:inherit;color:inherit;cursor:pointer;width:100%}
 button.mc:hover{border-color:var(--bl);background:var(--one-control-hover)}
 table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:8px;border-bottom:1px solid var(--ln);text-align:left}th{color:var(--mu);font-weight:500}
@@ -1041,6 +1045,15 @@ table.lan-tbl-cams th.lan-th-ip{width:104px}table.lan-tbl-cams th.lan-th-vendor{
 table.lan-tbl-cams th.lan-th-geo{width:140px}table.lan-tbl-cams th.lan-th-azimuth{width:64px}table.lan-tbl-cams th.lan-th-stream{width:104px}
 table.lan-tbl-cams th.lan-th-fps{width:60px}table.lan-tbl-cams th.lan-th-res{width:120px}
 table.lan-tbl-cams .lan-numc{font-variant-numeric:tabular-nums}
+/* Ширину столбцов меняет человек: ручка на правой кромке заголовка (.gtbl-col-resize), двойной щелчок — по содержимому, стрелки — с клавиатуры.
+   Пока ширина своя (.lan-tbl-user), столбцы не прячутся по ширине карточки, а таблица шире карточки прокручивается внутри .lan-wrap */
+table.lan-tbl-cams th,table.fl-tbl th{position:relative}
+table.gtbl-cams th .gtbl-col-resize{outline:0}
+table.gtbl-cams th .gtbl-col-resize:focus-visible{background:color-mix(in srgb, var(--one-accent) 40%, transparent);box-shadow:inset 0 0 0 2px var(--one-selected-indicator)}
+table.lan-tbl.lan-tbl-user{table-layout:fixed}
+table.lan-tbl.lan-tbl-user :is(th,td){overflow:hidden;text-overflow:ellipsis}
+table.lan-tbl.lan-tbl-user:not(.lan-tbl-cams) td{white-space:nowrap}
+.lan-wrap:has(.lan-tbl-user){overflow-x:auto}
 tr.lan-grp td{background:var(--one-surface);color:var(--tx);font:var(--one-type-label);border-bottom:1px solid var(--ln)}
 .lan-grp-l{display:inline-flex;align-items:center;gap:6px;margin:0;white-space:nowrap}.lan-grp-l span{color:var(--mu)}.lan-grp-l select{width:auto;field-sizing:content;min-width:100px;max-width:110px}
 .lan-bar:has(.lan-grp-l) .lan-sq{flex:1 1 130px;min-width:130px}
@@ -1057,24 +1070,24 @@ tr.lan-net .dev-actions .btn{white-space:nowrap}
    строкой под именем, а не выдавливают её в горизонтальную прокрутку. */
 .lan-wrap table.lan-tbl{min-width:0;width:100%}
 @container (max-width: 900px){
-  .lan-wrap table.lan-tbl:not(.lan-tbl-rec):not(.lan-tbl-cams) th:nth-child(5),.lan-wrap table.lan-tbl:not(.lan-tbl-rec):not(.lan-tbl-cams) td:nth-child(5),
-  .lan-wrap table.lan-tbl:not(.lan-tbl-rec):not(.lan-tbl-cams) th:nth-child(6),.lan-wrap table.lan-tbl:not(.lan-tbl-rec):not(.lan-tbl-cams) td:nth-child(6){display:none}
+  .lan-wrap table.lan-tbl:not(.lan-tbl-rec):not(.lan-tbl-cams):not(.lan-tbl-user) th:nth-child(5),.lan-wrap table.lan-tbl:not(.lan-tbl-rec):not(.lan-tbl-cams):not(.lan-tbl-user) td:nth-child(5),
+  .lan-wrap table.lan-tbl:not(.lan-tbl-rec):not(.lan-tbl-cams):not(.lan-tbl-user) th:nth-child(6),.lan-wrap table.lan-tbl:not(.lan-tbl-rec):not(.lan-tbl-cams):not(.lan-tbl-user) td:nth-child(6){display:none}
   .lan-sub{display:block}
 }
 @container (max-width: 620px){
-  .lan-wrap table.lan-tbl:not(.lan-tbl-rec):not(.lan-tbl-cams) th:nth-child(4),.lan-wrap table.lan-tbl:not(.lan-tbl-rec):not(.lan-tbl-cams) td:nth-child(4){display:none}
+  .lan-wrap table.lan-tbl:not(.lan-tbl-rec):not(.lan-tbl-cams):not(.lan-tbl-user) th:nth-child(4),.lan-wrap table.lan-tbl:not(.lan-tbl-rec):not(.lan-tbl-cams):not(.lan-tbl-user) td:nth-child(4){display:none}
 }
 @container (max-width: 1099px){
-  .lan-wrap table.lan-tbl-cams :is(th,td):nth-child(8),.lan-wrap table.lan-tbl-cams :is(th,td):nth-child(9){display:none}
+  .lan-wrap table.lan-tbl-cams:not(.lan-tbl-user) :is(th,td):nth-child(8),.lan-wrap table.lan-tbl-cams:not(.lan-tbl-user) :is(th,td):nth-child(9){display:none}
 }
 @container (max-width: 899px){
-  .lan-wrap table.lan-tbl-cams :is(th,td):nth-child(6),.lan-wrap table.lan-tbl-cams :is(th,td):nth-child(7){display:none}
+  .lan-wrap table.lan-tbl-cams:not(.lan-tbl-user) :is(th,td):nth-child(6),.lan-wrap table.lan-tbl-cams:not(.lan-tbl-user) :is(th,td):nth-child(7){display:none}
 }
 @container (max-width: 719px){
-  .lan-wrap table.lan-tbl-cams :is(th,td):nth-child(4){display:none}
+  .lan-wrap table.lan-tbl-cams:not(.lan-tbl-user) :is(th,td):nth-child(4){display:none}
 }
 @container (max-width: 599px){
-  .lan-wrap table.lan-tbl-cams :is(th,td):nth-child(12){display:none}
+  .lan-wrap table.lan-tbl-cams:not(.lan-tbl-user) :is(th,td):nth-child(12){display:none}
 }
 /* Столбцы записи у хранилища и сервера. Ширины заданы: правка значения и раскрытие пояснения не двигают соседей */
 .lan-wrap table.lan-tbl.lan-tbl-rec{min-width:640px}
@@ -16340,6 +16353,86 @@ const LAN_COLS=[["name","Название"],["ip","IP-адрес"],["mac","MAC"]
 // записи пары «камера × хранилище», как список камер на странице архива в Axxon One. MAC, производитель и модель
 // не нужны для записи: IP и модель стоят второй строкой под именем, поиск по-прежнему находит камеру по MAC
 const LAN_REC_COLS=[["name","Камера"],["bind","Запись"],["stream","Поток"],["pre","Предзапись"],["ret","Срок"],["dec","Прореживание"],["days","Дней записи"]];
+// ── Ширина столбцов таблиц «Камеры» и «Папка» (F80): ручка на кромке заголовка, двойной щелчок, стрелки, сброс ──
+// Ширины живут в странице (по виду таблицы) и пережидают перерисовку: заголовок получает style="width", таблица — .lan-tbl-user.
+const colW={cams:{},fl:{}};
+const COL_DEF={id:52,name:160,type:84,ip:104,vendor:92,model:104,geo:140,azimuth:64,stream:104,fps:60,res:120,srv:120,st:100};
+const COL_MIN={id:44,name:80,type:60,ip:90,vendor:60,model:60,geo:90,azimuth:44,stream:70,fps:40,res:70,srv:70,st:70};
+const COL_MAX=640,COL_STEP=8,COL_STEP_BIG=32,COL_CHK=30,COL_ACT=36;
+function colUser(kind){return Object.keys(colW[kind]||{}).length>0}
+function colKind(t){return t?.classList.contains("lan-tbl-cams")?"cams":t?.classList.contains("fl-tbl")?"fl":""}
+function colMin(k){return COL_MIN[k]||48}
+function colHandleHtml(k,l){return`<span class="gtbl-col-resize" role="separator" aria-orientation="vertical" tabindex="0" data-col-k="${k}" aria-label="${escHtml(i18n("Ширина столбца"))} «${escHtml(l)}»"></span>`}
+function colThStyle(kind,k){const w=colW[kind][k];return w?` style="width:${w}px"`:""}
+function colTblCls(kind){return colUser(kind)?" lan-tbl-user":""}
+function colTblStyle(kind,withAct){return colUser(kind)?` style="width:${Object.values(colW[kind]).reduce((a,w)=>a+w,0)+COL_CHK+(withAct?COL_ACT:0)}px;min-width:100%"`:""}
+function colResetHtml(kind){return colUser(kind)?`<button type="button" class="btn s" data-col-reset ${onEv("click",["colReset",kind])}>${i18n("Сбросить ширину")}</button>`:""}
+function colReset(kind){colW[kind]={};gear()}
+// Первая правка снимает ширины со всех столбцов сразу: иначе соседи прыгнут, когда таблица станет «fixed» со своими ширинами
+function colEnsure(table){
+  const kind=colKind(table);if(!kind)return"";
+  if(!colUser(kind))table.querySelectorAll("th .gtbl-col-resize").forEach(h=>{const k=h.dataset.colK,w=h.closest("th").getBoundingClientRect().width;colW[kind][k]=Math.round(w>0?w:COL_DEF[k]||100)});
+  return kind;
+}
+function colApply(table){
+  const kind=colKind(table);if(!kind)return;
+  table.classList.add("lan-tbl-user");
+  table.querySelectorAll("th .gtbl-col-resize").forEach(h=>{const w=colW[kind][h.dataset.colK];if(w)h.closest("th").style.width=w+"px"});
+  table.style.width=Object.values(colW[kind]).reduce((a,w)=>a+w,0)+COL_CHK+(kind==="cams"?COL_ACT:0)+"px";table.style.minWidth="100%";
+}
+function colSet(table,k,w){
+  const kind=colEnsure(table);if(!kind)return;
+  colW[kind][k]=Math.round(Math.max(colMin(k),Math.min(COL_MAX,w)));colApply(table);
+  const h=table.querySelector(`.gtbl-col-resize[data-col-k="${k}"]`);if(h)h.setAttribute("aria-valuenow",colW[kind][k]);
+}
+// По содержимому: самая широкая ячейка столбца (обрезанный текст даёт полную ширину через scrollWidth)
+// Кнопка «Сбросить ширину» появляется после первой правки: карточка перерисована, фокус ручки вернулся на место
+function colSync(kind,k,focus){
+  if(document.querySelector("[data-col-reset]"))return;
+  if(kind==="cams")lanRepaint();else gear();
+  if(focus)document.querySelector(`table.${kind==="cams"?"lan-tbl-cams":"fl-tbl"} .gtbl-col-resize[data-col-k="${k}"]`)?.focus({preventScroll:true});
+}
+function colFit(table,k){
+  const h=table.querySelector(`.gtbl-col-resize[data-col-k="${k}"]`);if(!h)return;
+  const th=h.closest("th"),i=th.cellIndex;let w=th.scrollWidth;
+  [...(table.tBodies[0]?.rows||[])].forEach(r=>{const c=r.cells[i];if(c&&r.cells[0].colSpan===1&&c.colSpan===1)w=Math.max(w,c.scrollWidth)});
+  colSet(table,k,w+10);colSync(colKind(table),k,true);
+}
+(()=>{
+  let drag=null;
+  const handle=e=>e.target.closest?.(".gtbl-col-resize");
+  document.addEventListener("pointerdown",e=>{
+    const h=handle(e);if(!h||e.button!==0)return;
+    const table=h.closest("table"),kind=colEnsure(table);if(!kind)return;
+    e.preventDefault();e.stopPropagation();
+    const k=h.dataset.colK;drag={table,k,x:e.clientX,w:colW[kind][k],h};
+    try{h.setPointerCapture(e.pointerId)}catch(_){}h.classList.add("on");document.body.classList.add("gtbl-col-resizing");
+  },true);
+  document.addEventListener("pointermove",e=>{if(drag)colSet(drag.table,drag.k,drag.w+e.clientX-drag.x)});
+  const end=()=>{if(!drag)return;const d=drag;d.h.classList.remove("on");drag=null;document.body.classList.remove("gtbl-col-resizing");colSync(colKind(d.table),d.k,false)};
+  document.addEventListener("pointerup",end);document.addEventListener("pointercancel",end);
+  // Щелчок по ручке не сортирует столбец
+  document.addEventListener("click",e=>{if(handle(e))e.stopPropagation()},true);
+  document.addEventListener("dblclick",e=>{const h=handle(e);if(!h)return;e.preventDefault();e.stopPropagation();colFit(h.closest("table"),h.dataset.colK)},true);
+  document.addEventListener("keydown",e=>{
+    const h=handle(e);if(!h)return;
+    const table=h.closest("table"),kind=colKind(table),k=h.dataset.colK;
+    if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
+      e.preventDefault();e.stopPropagation();
+      const cur=colUser(kind)?colW[kind][k]:Math.round(h.closest("th").getBoundingClientRect().width);
+      colSet(table,k,cur+(e.key==="ArrowRight"?1:-1)*(e.shiftKey?COL_STEP_BIG:COL_STEP));colSync(kind,k,true);
+    }else if(e.key==="Enter"){e.preventDefault();e.stopPropagation();colFit(table,k)}
+    else if(e.key==="Home"||e.key==="Escape"){if(!colUser(kind))return;e.preventDefault();e.stopPropagation();colReset(kind)}
+  },true);
+  // Обрезанная ячейка (…) показывает полное значение подсказкой data-tip; необрезанная подсказки не имеет.
+  // Слушатель в окне, до подсказки кита: она ищет data-tip уже при наведении
+  window.addEventListener("pointerover",e=>{
+    const c=e.target.closest?.("table.lan-tbl-cams :is(td,th), table.fl-tbl :is(td,th)");if(!c||c.colSpan>1)return;
+    const cut=c.scrollWidth>c.clientWidth+1,t=c.textContent.replace(/\s+/g," ").trim();
+    if(cut&&t){if(!c.dataset.tip||c.dataset.tipAuto){c.dataset.tip=t;c.dataset.tipAuto="1"}}
+    else if(c.dataset.tipAuto){delete c.dataset.tip;delete c.dataset.tipAuto}
+  },true);
+})();
 function lanCols(n){return lanCamsView(n)?DEV_VIEW_CAMS.map(k=>[k,DEV_COLS[k].l]):lanIsPlace(n)?LAN_COLS:LAN_REC_COLS}
 const LAN_CHIPS=[["all","Все"],["here","Здесь"],["free","Свободные"],["other","В другом месте"],["none","Нет в системе"]];
 const lan={owner:null,q:"",sort:"name",dir:1,chip:"all",sel:new Set(),arch:null,rec:"always",state:"idle",progress:0,net:[],vf:{},vmore:new Set(),view:"rec",grp:""};
@@ -17180,7 +17273,7 @@ function lanCardBuild(n){
     ${lanIsPlace(n)?`<button type="button" class="btn pri s" ${onEv("click",["lanBulk"])} ${nBind?"":"disabled"}>${lanBulkLabel(n)} (${nBind})</button>
     ${lanHasUnbind(n)?`<button type="button" class="btn s" ${onEv("click",["lanUnbindChecked"])} ${nUnbind?"":"disabled"}>${i18n(lanIsFolder(n)?"Убрать":"Отвязать")} (${nUnbind})</button>`:""}`:""}
   </div>${lanIsPlace(n)||camsV?"":lanSelBarHtml(n,selRows,allCk.length)}`;
-  const th=lanCols(n).map(([k,l])=>`<th class="lan-th lan-th-${k} ${lan.sort===k?"on":""}" ${k==="days"?`data-tip="${escHtml(i18n("Сколько дней записи камеры есть в этом хранилище сейчас"))}"`:""} ${onEv("click",["lanSort",`${k}`])}><span class="gtbl-th-txt">${camsV?devColLabel(k,true):i18n(k==="bind"&&!lanIsPlace(n)?"Запись":k==="name"&&srvTab?"Устройство":l)}${lan.sort===k?(lan.dir>0?lu("arrow-up",12):lu("arrow-down",12)):""}</span></th>`).join("");
+  const th=lanCols(n).map(([k,l])=>`<th class="lan-th lan-th-${k} ${lan.sort===k?"on":""}"${camsV?colThStyle("cams",k):""} ${k==="days"?`data-tip="${escHtml(i18n("Сколько дней записи камеры есть в этом хранилище сейчас"))}"`:""} ${onEv("click",["lanSort",`${k}`])}><span class="gtbl-th-txt">${camsV?devColLabel(k,true):i18n(k==="bind"&&!lanIsPlace(n)?"Запись":k==="name"&&srvTab?"Устройство":l)}${lan.sort===k?(lan.dir>0?lu("arrow-up",12):lu("arrow-down",12)):""}</span>${camsV?colHandleHtml(k,devColLabel(k,true)):""}</th>`).join("");
   const body=rows.length?rows.map((r,i)=>(camsV&&lan.grp&&(!i||devGroupVal(r,lan.grp)!==devGroupVal(rows[i-1],lan.grp))?lanGroupHeadHtml(n,r,found):"")+(r.nvr&&r.nvr!==rows[i-1]?.nvr&&!camsV?lanNvrHeadHtml(n,r.nvr,found):"")+(r.kind==="net"?lanNetRowHtml(n,r):lanSysRowHtml(n,r))).join("")
     // Пока опрос идёт, пустая таблица — это не ответ «ничего нет», а «ещё не
     // дошло»; говорить об этом надо разными словами.
@@ -17192,13 +17285,14 @@ function lanCardBuild(n){
   const pageOn=pageCk.length>0&&pagePicked===pageCk.length;
   // У хранилища и сервера «Отмечено N из M» стоит в полосе над таблицей (lanSelBarHtml): отдельная строка сдвигала бы список
   const banner=lanIsPlace(n)?tsBannerHtml(allPicked,pageCk.length,allCk.length,pageOn,"lanPickAllOwner(true)","lanPickAllOwner(false)"):"";
-  const table=`${banner}<div class="lan-wrap"><table class="gtbl-cams lan-tbl ${lanIsPlace(n)||camsV?"":"lan-tbl-rec"} ${camsV?"lan-tbl-cams":""}">
+  const table=`${banner}<div class="lan-wrap"><table class="gtbl-cams lan-tbl ${lanIsPlace(n)||camsV?"":"lan-tbl-rec"} ${camsV?"lan-tbl-cams"+colTblCls("cams"):""}"${camsV?colTblStyle("cams",true):""}>
     <thead><tr class="gtbl-h"><th class="lan-chk"><input type="checkbox" class="ts-chk" ${pageOn?"checked":""} ${pagePicked&&!pageOn?'data-ind="1"':""} ${pageCk.length?"":"disabled"} data-tip="${i18n("Все на странице")}" aria-label="${i18n("Отметить все на странице")}" ${onEv("change",["lanPickPage",onEv.checked])}></th>${th}<th></th></tr></thead>
     <tbody>${body}</tbody></table></div>
   <div class="tfoot">
     ${pagerHtml(key,found.length,"lan","устройство|устройства|устройств")}
     ${lan.state==="searching"?`<span class="sub">${i18n("идёт поиск в сети")} ${lan.progress}%</span>`:""}
     ${camsV?lanStreamsNote(n):""}
+    ${camsV?colResetHtml("cams"):""}
     <button type="button" class="btn s" ${onEv("click",["lanReset"])} ${lan.q.trim()||lan.chip!=="all"||lanFacetOn()?"":"disabled"}>${i18n("Сбросить фильтр")}</button>
   </div>`;
   // Заголовка у карточки нет: закладка уже названа, а «запись в этот архив»
@@ -19473,7 +19567,7 @@ function folderCardHtml(f){
   // Прочитано не всё: сколько из скольких, а если сервер числа не дал — «есть ещё»
   const total=flTotal(f),readN=nf+nd;
   const note=more?` · ${i18n("прочитано")} ${readN}${total!=null?` ${i18n("из")} ${total}`:`, ${i18n("есть ещё")}`}`:"";
-  const th=DEV_FOLDER_COLS.map(k=>[k==="vendorModel"?"model":k,DEV_COLS[k].l]).map(([k,l])=>`<th class="lan-th ${fl.sort===k?"on":""}" ${onEv("click",["flSortBy",`${k}`])}><span class="gtbl-th-txt">${i18n(l)}${fl.sort===k?(fl.dir>0?lu("arrow-up",12):lu("arrow-down",12)):""}</span></th>`).join("");
+  const th=DEV_FOLDER_COLS.map(k=>[k==="vendorModel"?"model":k,DEV_COLS[k].l]).map(([k,l])=>`<th class="lan-th ${fl.sort===k?"on":""}"${colThStyle("fl",k)} ${onEv("click",["flSortBy",`${k}`])}><span class="gtbl-th-txt">${i18n(l)}${fl.sort===k?(fl.dir>0?lu("arrow-up",12):lu("arrow-down",12)):""}</span>${colHandleHtml(k,i18n(l))}</th>`).join("");
   if(fl.draft!=null&&!fl.draftBusy)flDraftFocus();
   const body=flDraftRowHtml()+(rows.length?rows.map(it=>flRowHtml(f,it)).join(""):fl.draft!=null?"":`<tr><td class="empty" colspan="7">${i18n("Ничего не найдено")}</td></tr>`);
   return`<div class="card" id="flCard"><div class="cb">
@@ -19481,8 +19575,8 @@ function folderCardHtml(f){
     ${flFacetsHtml(scope.filter(it=>!it.nf),found.filter(it=>!it.nf).length,more)}
     <div class="fl-sum">${sum}${note}${failed?` · ${i18n("Прочитано не всё")} ${retry}`:""}</div>
     ${flBarHtml(f)}${tsBanner(key)}
-    <div class="lan-wrap"><table class="gtbl-cams lan-tbl fl-tbl"><thead><tr class="gtbl-h"><th class="lan-chk">${head}</th>${th}</tr></thead><tbody>${body}</tbody></table></div>
-    <div class="tfoot">${pagerHtml(key,found.length,"list","объект|объекта|объектов",more?flMoreHtml(f):"")}</div>
+    <div class="lan-wrap"><table class="gtbl-cams lan-tbl fl-tbl${colTblCls("fl")}"${colTblStyle("fl",false)}><thead><tr class="gtbl-h"><th class="lan-chk">${head}</th>${th}</tr></thead><tbody>${body}</tbody></table></div>
+    <div class="tfoot">${pagerHtml(key,found.length,"list","объект|объекта|объектов",more?flMoreHtml(f):"")}${colResetHtml("fl")}</div>
   </div></div>${hint}`;
 }
 // Щелчок выбирает без перерисовки всей панели: иначе второй щелчок двойного попал бы в другую строку
@@ -28749,13 +28843,14 @@ function csSumAt(html,sum){return sum?String(html).replace(/^<div class="card"/,
 function srvVerHtml(n){
   const lc=srvVerLic(n),warn=srvVerWarn(n),ver=srvProp(n,"version");
   const go=lc.domId?onEv("click",["pick",`${lc.domId}`],["goTab","lic"]):"";
-  const ro=(k,l)=>{const v=srvProp(n,k);return v===undefined?"":pfw(n,k,fldRo(l,v))};
+  // Все значения — плитки одного вида, как «ЦПУ», «ОЗУ», «Сеть», «Диск»; предупреждение — рамка плитки и строка текста
+  const tile=(k,l,v,bad)=>v===undefined||v===""?"":`<div class="mc${bad?" mc-warn":""}"${pfa(n,k)}><span>${i18n(l)}</span><b>${escHtml(String(v))}</b></div>`;
+  const best=srvVerDomainBest(n),cl=srvProp(n,"clientVersion");
+  const oldSrv=!!(ver&&best&&verCmp(best,ver)>0),oldCl=!oldSrv&&!!(ver&&cl&&verCmp(cl,ver)<0);
+  const licTile=lc.domId?`<button type="button" class="mc" data-ver-lic ${go}><span>${i18n("Лицензия домена")}</span><b>${escHtml(lc.short)}</b></button>`:`<div class="mc" data-ver-lic><span>${i18n("Лицензия домена")}</span><b>${escHtml(lc.short)}</b></div>`;
   return csSumAt(card("Версии и лицензия",
-    `${warn?`<div class="nt err" role="status" data-ver-warn>${escHtml(warn)}</div>`:""}
-      <div class="g">${ro("version","Версия сервера")}${ro("clientVersion","Версия клиента")}${ro("driversPackVersion","Drivers Pack")}${ro("detectorPackVersion","DetectorPack")}${ro("hostname","Имя компьютера")}${pfw(n,"state",fldRo("Состояние сервера",srvStateText(n)))}</div>
-      <div class="mx" style="margin-top:10px">
-        ${lc.domId?`<button type="button" class="mc" data-ver-lic ${go}><span>${i18n("Лицензия домена")}</span><b>${escHtml(lc.short)}</b></button>`:`<div class="mc" data-ver-lic><span>${i18n("Лицензия домена")}</span><b>${escHtml(lc.short)}</b></div>`}
-      </div>
+    `<div class="mx">${tile("version","Версия сервера",ver,oldSrv)}${tile("clientVersion","Версия клиента",cl,oldCl)}${tile("driversPackVersion","Drivers Pack",srvProp(n,"driversPackVersion"))}${tile("detectorPackVersion","DetectorPack",srvProp(n,"detectorPackVersion"))}${tile("hostname","Имя компьютера",srvProp(n,"hostname"))}${tile("state","Состояние сервера",srvStateText(n))}${licTile}</div>
+      ${warn?`<p class="sub mc-warn-t" role="status" data-ver-warn style="margin-top:10px">${lu("triangle-alert")} ${escHtml(warn)}</p>`:""}
       <p class="sub" style="margin-top:10px">${escHtml(lc.text)}${lc.domId?` <button class="lk" ${go}>${i18n("Лицензии домена")}</button>`:""}${lc.keyId&&licPageOn()?` <button class="lk" ${onEv("click",["licGoAll",`${lc.domId}`,`${lc.keyId}`])}>${i18n("Все ключи и домены")}</button>`:""}</p>
       <p class="sub">${i18n("Drivers Pack и DetectorPack обновляет установщик на самом сервере. Консоль их не обновляет.")}</p>`),ver||"");
 }
