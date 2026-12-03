@@ -51,9 +51,10 @@ UiCheck(async ({ ok, until, sleep, confirmWith, absent }) => {
 
   // ── Б. Без startDiscovery: «Камеры» сервера без поиска в сети и без «Обновить» ──
   {
-    const srv = servers.find((s) => !isUnallocated(s.id) && s.online !== false);
-    const sn = srv && find(srv.id)?.n;
-    if (!sn) ok(false, "нет сервера на связи");
+    // Таблица хранилища: у сервера таблицы — только камеры системы, поиска в сети там нет вовсе
+    const srv = servers.find((s) => !isUnallocated(s.id) && s.online !== false && serverArchives(s.id).length);
+    const sn = srv && find(serverArchives(srv.id)[0].id)?.n;
+    if (!sn) ok(false, "нет сервера на связи с хранилищем");
     else await withoutOps(["startDiscovery"], async () => {
       const realPost = API.post, asked = [];
       API.post = function (p) { if (/\/discovery$/.test(p)) asked.push(p); return realPost.apply(this, arguments); };

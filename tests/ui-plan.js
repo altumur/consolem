@@ -1268,7 +1268,8 @@ UiCheck(async ({ ok, until, confirmWith }) => {
 
   // Смешанное «Писать сюда»: новое уходит в план, счётчик видит его сразу, без перерисовки плана
   planClear();
-  const lanSrv = d1.servers.find((x) => x.online !== false && serverArchives(x.id).length);
+  // Таблица хранилища: у сервера таблицы — только камеры системы, без строк из сети
+  const lanSrv = serverArchives(d1.servers.find((x) => x.online !== false && serverArchives(x.id).length).id)[0];
   pick(lanSrv.id);
   lanEnsure(find(lanSrv.id).n);
   await until(() => lan.state === "done" && lan.net.length > 0);
