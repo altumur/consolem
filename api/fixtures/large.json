@@ -16173,6 +16173,26 @@
    }
   }
  ],
+ "accessKeys": [
+  {
+   "id": "key-videowall1",
+   "userId": "90000014-0000-4000-8000-000000000000",
+   "name": "Видеостена дежурной части",
+   "createdAt": "2026-10-20T09:00:00Z",
+   "createdBy": "root",
+   "expiresAt": null,
+   "lastUsedAt": "2026-10-28T08:41:00Z"
+  },
+  {
+   "id": "key-oldnvr01",
+   "userId": "90000014-0000-4000-8000-000000000000",
+   "name": "Старый регистратор",
+   "createdAt": "2026-09-02T12:00:00Z",
+   "createdBy": "root",
+   "expiresAt": "2026-10-01T00:00:00Z",
+   "lastUsedAt": "2026-09-30T23:58:00Z"
+  }
+ ],
  "profiles": [
   {
    "id": "core.domain/1",
@@ -26179,11 +26199,6 @@
     "stream",
     "deleteObjects",
     "applyAccess",
-    "listStreamAccounts",
-    "createStreamAccount",
-    "patchStreamAccount",
-    "deleteStreamAccount",
-    "resetStreamAccountPassword",
     "listArchiveScans",
     "createArchiveScan",
     "deleteArchiveScan",
@@ -26246,7 +26261,10 @@
     "validateUnits",
     "getAccessPolicy",
     "patchAccessPolicy",
-    "unlockAccessUser"
+    "unlockAccessUser",
+    "listAccessKeys",
+    "createAccessKey",
+    "revokeAccessKey"
    ],
    "features": [
     "assist",
@@ -26741,20 +26759,6 @@
    }
   ]
  },
- "streamAccounts": [
-  {
-   "name": "videowall",
-   "disabled": false,
-   "at": "2026-10-20T09:00:00Z",
-   "by": "root"
-  },
-  {
-   "name": "export-old",
-   "disabled": true,
-   "at": "2026-09-02T12:00:00Z",
-   "by": "root"
-  }
- ],
  "archiveWatches": [],
  "archiveScans": [],
  "stand": {

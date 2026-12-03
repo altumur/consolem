@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Конфигуратор — API",
-    "version": "0.52.0",
+    "version": "0.53.0",
     "description": "Контракт конфигуратора: всё, что интерфейс читает и меняет. Источник истины: встроенный сервер прототипа (api/server.js) и бэкенд отвечают по нему. Договорённости — api/README.md: версии записей (ETag / If-Match, 428, 412), ошибки application/problem+json с машинным code, групповые операции с частичным успехом и idempotencyKey, поток событий SSE. Система может поддерживать не весь контракт: что она умеет — GET /reference → capabilities; остальные операции отвечают 404 NO_ROUTE, неподдержанные виды устройств и настройки — 422 NOT_SUPPORTED. Операции с тегом test-support есть только на тестовом стенде. Форма работает с одним адресом входа, другой — только если этот недоступен. Список операций, откат и память idempotencyKey у каждого адреса свои: после 5xx и смены адреса запись сперва перечитывается. Версия одной записи на разных адресах может отличаться: 412 и перечитывание. У изменений чужого кластера at — время, когда их увидели.",
     "license": {
       "name": "Внутренний документ",
@@ -3926,215 +3926,6 @@
           }
         }
       }
-    },
-    "/stream-accounts": {
-      "get": {
-        "operationId": "listStreamAccounts",
-        "tags": [
-          "access"
-        ],
-        "summary": "Учётки потоков",
-        "responses": {
-          "200": {
-            "description": "Готово",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "items"
-                  ],
-                  "properties": {
-                    "items": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/StreamAccount"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Problem"
-          },
-          "default": {
-            "$ref": "#/components/responses/Problem"
-          }
-        }
-      },
-      "post": {
-        "operationId": "createStreamAccount",
-        "tags": [
-          "access"
-        ],
-        "summary": "Создать учётку потока",
-        "description": "В ответе пароль: он показывается один раз. Занятое имя — 409 NAME_TAKEN",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StreamAccountCreate"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Создано",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StreamAccountSecret"
-                }
-              }
-            }
-          },
-          "409": {
-            "$ref": "#/components/responses/Problem"
-          },
-          "422": {
-            "$ref": "#/components/responses/Problem"
-          },
-          "401": {
-            "$ref": "#/components/responses/Problem"
-          },
-          "default": {
-            "$ref": "#/components/responses/Problem"
-          }
-        }
-      },
-      "x-layer": "vms"
-    },
-    "/stream-accounts/{name}": {
-      "patch": {
-        "operationId": "patchStreamAccount",
-        "tags": [
-          "access"
-        ],
-        "summary": "Включить или отключить учётку",
-        "parameters": [
-          {
-            "name": "name",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StreamAccountPatch"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Готово",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StreamAccount"
-                }
-              }
-            }
-          },
-          "404": {
-            "$ref": "#/components/responses/Problem"
-          },
-          "422": {
-            "$ref": "#/components/responses/Problem"
-          },
-          "401": {
-            "$ref": "#/components/responses/Problem"
-          },
-          "default": {
-            "$ref": "#/components/responses/Problem"
-          }
-        }
-      },
-      "delete": {
-        "operationId": "deleteStreamAccount",
-        "tags": [
-          "access"
-        ],
-        "summary": "Удалить учётку",
-        "parameters": [
-          {
-            "name": "name",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Удалено"
-          },
-          "404": {
-            "$ref": "#/components/responses/Problem"
-          },
-          "401": {
-            "$ref": "#/components/responses/Problem"
-          },
-          "default": {
-            "$ref": "#/components/responses/Problem"
-          }
-        }
-      },
-      "x-layer": "vms"
-    },
-    "/stream-accounts/{name}/password": {
-      "post": {
-        "operationId": "resetStreamAccountPassword",
-        "tags": [
-          "access"
-        ],
-        "summary": "Новый пароль учётки",
-        "description": "Пароль показывается один раз",
-        "parameters": [
-          {
-            "name": "name",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Готово",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StreamAccountSecret"
-                }
-              }
-            }
-          },
-          "404": {
-            "$ref": "#/components/responses/Problem"
-          },
-          "401": {
-            "$ref": "#/components/responses/Problem"
-          },
-          "default": {
-            "$ref": "#/components/responses/Problem"
-          }
-        }
-      },
-      "x-layer": "vms"
     },
     "/archive-watches": {
       "get": {
@@ -8636,6 +8427,195 @@
           }
         }
       }
+    },
+    "/access/keys": {
+      "x-layer": "video",
+      "get": {
+        "operationId": "listAccessKeys",
+        "tags": [
+          "access"
+        ],
+        "summary": "Ключи доступа к потоку: страницы",
+        "description": "С 0.53.0. Администратор и человек с USERS_RIGHTS_SETUP видят ключи всех пользователей, остальные — только свои (чужой userId — пустой список). Порядок — по времени выпуска, новые первыми. Общее правило страницы: limit, cursor, ответ {items, nextCursor?, total?}",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Только ключи этого пользователя"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            },
+            "description": "Сколько строк на странице, по умолчанию 200"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "nextCursor прошлой страницы как есть. Просроченный или чужой — 422 INVALID_CURSOR, читать с начала"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Готово",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AccessKey"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "description": "Есть — читать дальше. Нет — конец"
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "maxPerUser": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "Сколько ключей может быть у одного пользователя. Нет поля — предела система не называет"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/access/users/{userId}/keys": {
+      "x-layer": "video",
+      "post": {
+        "operationId": "createAccessKey",
+        "tags": [
+          "access"
+        ],
+        "summary": "Выпустить ключ доступа к потоку",
+        "description": "С 0.53.0. Выпускает администратор или человек с USERS_RIGHTS_SETUP — и себе тоже; ключ «Администратора» — только администратор; иначе 403 PERMISSION_DENIED. Ответ — ключ и секрет, секрет приходит один раз. Сколько ключей у пользователя — не больше maxPerUser из ответа GET /access/keys: на пределе 422 LIMIT_EXCEEDED, params {limit: maxPerUser, max}. Выпуск — запись в журнале аудита (имя ключа, без секрета)",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessKeyCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Выпущен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessKeySecret"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/access/keys/{keyId}": {
+      "x-layer": "video",
+      "delete": {
+        "operationId": "revokeAccessKey",
+        "tags": [
+          "access"
+        ],
+        "summary": "Отозвать ключ доступа к потоку",
+        "description": "С 0.53.0. Ключ перестаёт работать сразу; открытые по нему сеансы потока сервер закрывает не позже чем через минуту. Отзывает администратор или человек с USERS_RIGHTS_SETUP (ключ «Администратора» — только администратор); свой ключ — любой пользователь; иначе 403 PERMISSION_DENIED. Отзыв — запись в журнале аудита",
+        "parameters": [
+          {
+            "name": "keyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Отозван"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -10380,13 +10360,6 @@
             "items": {
               "$ref": "#/components/schemas/Catalog"
             }
-          },
-          "streamGrants": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/StreamGrant"
-            },
-            "description": "Доступ учёток потоков к камерам. Удаление учётки, папки или камеры убирает их отсюда"
           }
         },
         "additionalProperties": false,
@@ -11143,7 +11116,6 @@
           "accessDepth",
           "accessRestrictions",
           "accessUserRights",
-          "streamGrants",
           "exportVideo",
           "exportFrame",
           "exportLiveFrame",
@@ -11176,7 +11148,6 @@
           "accessDepth": "Глубина просмотра архива: RoleGlobal.depth. Без неё значение не 0 — 422 NOT_SUPPORTED",
           "accessRestrictions": "Запреты роли: RoleGlobal.restr. Без неё непустое значение — 422 NOT_SUPPORTED",
           "accessUserRights": "Права на права пользователей: выбор RoleGlobal.ur. Без неё ur следует за функцией: ALL при USERS_RIGHTS_SETUP, иначе NO; другое значение — 422 NOT_SUPPORTED",
-          "streamGrants": "Доступ учёток потоков к камерам: Access.streamGrants. Без неё непустой список — 422 NOT_SUPPORTED, field: streamGrants",
           "exportVideo": "Выгрузка видео: видеоформаты и отрезки",
           "exportFrame": "Кадр архива и печать",
           "exportLiveFrame": "Живой кадр",
@@ -15110,77 +15081,6 @@
         },
         "x-layer": "vms.ptz/1"
       },
-      "StreamAccount": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "name",
-          "disabled"
-        ],
-        "description": "Учётка потока: имя и пароль внешнего клиента для подключения к потоку. Пароль приходит один раз. Доступ к камерам — как у пользователя, через Access",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "disabled": {
-            "type": "boolean"
-          },
-          "at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Когда изменена"
-          },
-          "by": {
-            "type": "string",
-            "description": "Кем"
-          }
-        },
-        "x-layer": "vms"
-      },
-      "StreamAccountCreate": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "name"
-        ],
-        "properties": {
-          "name": {
-            "type": "string"
-          }
-        },
-        "x-layer": "vms"
-      },
-      "StreamAccountPatch": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "disabled"
-        ],
-        "properties": {
-          "disabled": {
-            "type": "boolean"
-          }
-        },
-        "x-layer": "vms"
-      },
-      "StreamAccountSecret": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "name",
-          "password"
-        ],
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "password": {
-            "type": "string",
-            "description": "Показывается один раз"
-          }
-        },
-        "x-layer": "vms"
-      },
       "ArchiveWatch": {
         "type": "object",
         "additionalProperties": false,
@@ -15815,43 +15715,6 @@
           "catalogId"
         ],
         "description": "Пользователь в черновике. hasPassword, passwordByAdmin, lockedUntil и loginInvalid ведёт сервер, присланное не берётся"
-      },
-      "StreamGrant": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "account",
-          "all",
-          "folderIds",
-          "deviceIds"
-        ],
-        "description": "На какие камеры учётка потока получает поток. Как права пользователя, но без ролей: строки только складываются, исключений и запрета нет. Учётки нет в списке — камер у неё нет",
-        "properties": {
-          "account": {
-            "type": "string",
-            "description": "Имя учётки из /stream-accounts"
-          },
-          "all": {
-            "type": "boolean",
-            "description": "Все камеры домена"
-          },
-          "folderIds": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "description": "Папки: камеры в них и в подпапках"
-          },
-          "deviceIds": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "description": "Отдельные камеры"
-          }
-        }
       },
       "RuleStatus": {
         "type": "object",
@@ -16520,7 +16383,7 @@
           "id",
           "op"
         ],
-        "description": "Одно изменение. set — запись целиком, новая или прежняя; delete — снять. roleObject: id — роль, value {objectId, levels}, levels null снимает строку. streamGrants: id — grants, value {grants: [...]}, список целиком",
+        "description": "Одно изменение. set — запись целиком, новая или прежняя; delete — снять. roleObject: id — роль, value {objectId, levels}, levels null снимает строку.",
         "properties": {
           "kind": {
             "type": "string",
@@ -16529,8 +16392,7 @@
               "user",
               "group",
               "catalog",
-              "roleObject",
-              "streamGrants"
+              "roleObject"
             ]
           },
           "id": {
@@ -16561,9 +16423,6 @@
                 "$ref": "#/components/schemas/RoleObjectWrite"
               },
               {
-                "$ref": "#/components/schemas/StreamGrantsWrite"
-              },
-              {
                 "type": "null"
               }
             ]
@@ -16586,21 +16445,6 @@
               "object",
               "null"
             ]
-          }
-        }
-      },
-      "StreamGrantsWrite": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "grants"
-        ],
-        "properties": {
-          "grants": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/StreamGrant"
-            }
           }
         }
       },
@@ -21344,6 +21188,197 @@
             "description": "До какого момента идёт прогрев"
           }
         }
+      },
+      "AccessKey": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "userId",
+          "name",
+          "createdAt",
+          "expiresAt",
+          "lastUsedAt",
+          "state"
+        ],
+        "description": "С 0.53.0. Ключ доступа к потоку: внешняя программа (видеостена, сторонняя VMS, облачный приёмник, аналитика) берёт видео по RTSP или HTTP веб-сервера под пользователем ключа. Своих прав у ключа нет: камеры и архив — по правам пользователя (Access). Ключ годится только для потока: войти по нему в консоль и в API нельзя. В адресе потока имя — id ключа, пароль — секрет: rtsp://key-3f2a9c1b:<секрет>@сервер/…; только Basic поверх TLS (RTSPS, HTTPS), открытый RTSP ключ не принимает. Секрет придумывает сервер и показывает один раз (AccessKeySecret); хранит только стойкий хеш. Отозванный ключ (DELETE /access/keys/{keyId}) исчезает из списка",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{2,63}$",
+            "description": "Идентификатор ключа, он же имя в адресе потока. Придумывает сервер; годится для RTSP: начинается с латинской буквы, дальше латинские буквы, цифры, - и _"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Пользователь, под которым ключ берёт поток"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Имя ключа: какая программа им входит. Не повторяется у одного пользователя (без учёта регистра)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string",
+            "description": "Логин того, кто выпустил ключ"
+          },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "До какого момента ключ работает; null — без срока. Истёкший ключ не работает, как отозванный, но остаётся в списке"
+          },
+          "lastUsedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Последний вход по ключу; null — входов не было. Точность — минута: шлюз потоков обновляет значение не чаще раза в минуту"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "active",
+              "expired",
+              "userDisabled"
+            ],
+            "x-enum-descriptions": {
+              "active": "Работает",
+              "expired": "Срок кончился",
+              "userDisabled": "Пользователь отключён (enabled: false, срок учётной записи прошёл или его отключил каталог): ключ не работает, пока пользователя не включат"
+            },
+            "readOnly": true,
+            "description": "Считает сервер. Незнакомое значение клиент показывает как «не работает»"
+          }
+        },
+        "x-layer": "video"
+      },
+      "AccessKeyCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Не длиннее 100 знаков. Пусто после обрезки пробелов — 422 NAME_REQUIRED; длиннее — 422 VALIDATION_FAILED, field: name; занято у этого пользователя — 409 NAME_TAKEN"
+          },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Нет или null — без срока. Момент в прошлом — 422 VALIDATION_FAILED, field: expiresAt"
+          }
+        },
+        "x-layer": "video"
+      },
+      "AccessKeySecret": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "userId",
+          "name",
+          "createdAt",
+          "expiresAt",
+          "lastUsedAt",
+          "state",
+          "secret"
+        ],
+        "description": "Выпущенный ключ (поля AccessKey) и его секрет. Секрет приходит только в этом ответе: сервер его не хранит и не покажет снова",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{2,63}$",
+            "description": "Идентификатор ключа, он же имя в адресе потока. Придумывает сервер; годится для RTSP: начинается с латинской буквы, дальше латинские буквы, цифры, - и _"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Пользователь, под которым ключ берёт поток"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Имя ключа: какая программа им входит. Не повторяется у одного пользователя (без учёта регистра)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string",
+            "description": "Логин того, кто выпустил ключ"
+          },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "До какого момента ключ работает; null — без срока. Истёкший ключ не работает, как отозванный, но остаётся в списке"
+          },
+          "lastUsedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Последний вход по ключу; null — входов не было. Точность — минута: шлюз потоков обновляет значение не чаще раза в минуту"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "active",
+              "expired",
+              "userDisabled"
+            ],
+            "x-enum-descriptions": {
+              "active": "Работает",
+              "expired": "Срок кончился",
+              "userDisabled": "Пользователь отключён (enabled: false, срок учётной записи прошёл или его отключил каталог): ключ не работает, пока пользователя не включат"
+            },
+            "readOnly": true,
+            "description": "Считает сервер. Незнакомое значение клиент показывает как «не работает»"
+          },
+          "secret": {
+            "type": "string",
+            "minLength": 20,
+            "description": "Секрет ключа — пароль в адресе потока. Показывается один раз"
+          }
+        },
+        "x-layer": "video"
       }
     }
   }

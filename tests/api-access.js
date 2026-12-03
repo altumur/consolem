@@ -5,6 +5,7 @@
   // Слой теста по началу имени; остальные тесты файла идут в слое файла
   const test = ApiTest.prefixLayers([
     ["PTZ — как в базе", "video"],
+    ["Ключи доступа", "video"],
   ]);
   const A = FX.access;
   const meId = FX.me.userId;
@@ -35,7 +36,6 @@
     list("user", from.users, to.users);
     list("group", from.groups, to.groups);
     list("catalog", from.catalogs, to.catalogs);
-    if (to.streamGrants && JSON.stringify(to.streamGrants) !== JSON.stringify(from.streamGrants)) out.push({ kind: "streamGrants", id: "grants", op: "set", value: { grants: to.streamGrants } });
     return out;
   };
   const apply = async (env, access, opts) => {
@@ -335,47 +335,6 @@
     assert.eq(op.items.map((x) => [x.state, x.code]), [["fail", "PERMISSION_DENIED"]], "шаг move");
   }, { needs: ["moveUnit", "createOperation", `implements:${FOLDER}`, "cap:folder:move"] });
 
-  test("Учётки потоков: доступ к камерам через Access; ссылки проверяются; удаление учётки, камеры и папки убирает доступ", async () => {
-    const env = await makeEnv();
-    const a = await env.access();
-    const g = a.streamGrants.find((x) => x.account === "videowall");
-    assert.ok(g && g.folderIds.length && g.deviceIds.length, "из набора");
-    const send = async (list) => {
-      const now = await env.access();
-      const d = { roles: now.roles, users: now.users, groups: now.groups, catalogs: now.catalogs };
-      if (list) d.streamGrants = list;
-      return apply(env, d, { base: now });
-    };
-    const res = await send([{ account: "videowall", all: true, folderIds: [], deviceIds: [] }]);
-    assert.status(res, 200);
-    assert.eq(res.body.access.streamGrants[0].all, true, "все камеры");
-    assert.eq((await (await send()).body.access).streamGrants.length, 1, "нет поля — не меняется");
-    assert.status(await send([{ account: "нет такой", all: true, folderIds: [], deviceIds: [] }]), 422, "VALIDATION_FAILED", "учётки нет");
-    const two = { account: "videowall", all: true, folderIds: [], deviceIds: [] };
-    assert.status(await send([two, two]), 422, "VALIDATION_FAILED", "повтор");
-    const notCam = FX.devices.find((x) => x.type !== "camera");
-    assert.status(await send([{ account: "videowall", all: false, folderIds: [], deviceIds: [notCam.id] }]), 422, "VALIDATION_FAILED", "не камера");
-    assert.status(await send([{ account: "videowall", all: false, folderIds: ["bfff9999-0000-4000-8000-000000000000"], deviceIds: [] }]), 422, "VALIDATION_FAILED", "папки нет");
-    assert.status(await send([g]), 200);
-    assert.status(await env.call("DELETE", `/units/${g.deviceIds[0]}`, undefined, { "If-Match": `"${(await env.ok("GET", `/units/${g.deviceIds[0]}`)).version}"` }), 204);
-    assert.eq((await env.access()).streamGrants[0].deviceIds, [], "камеры нет");
-    const v = (await env.access()).version;
-    assert.status(await env.call("DELETE", "/stream-accounts/videowall"), 204);
-    const after = await env.access();
-    assert.eq(after.streamGrants, [], "учётки нет — доступа нет");
-    assert.ok(after.version !== v, "версия снимка сдвинулась");
-  }, { needs: ["feature:streamGrants", "deleteUnit"] });
-
-  test("Учётки потоков: без возможности непустой список — 422 NOT_SUPPORTED", async () => {
-    const env = await makeEnv({ fixturePatch: { reference: { capabilities: { features: [] } }, access: { streamGrants: [], catalogs: [], groups: [] } } });
-    const now = await env.access();
-    now.users.forEach((u) => { u.webSessions = 0; u.mobileSessions = 0; u.catalogId = null; delete u.syncedGroupId; });
-    now.roles.forEach((r) => { r.loginSchedule = 0; r.supervision = { roleId: null, login: false, export: false }; r.global.depth = 0; r.global.restr = {}; if (!r.global.unr) r.global.ur = r.global.feat.includes("USERS_RIGHTS_SETUP") ? "ALL" : "NO"; });
-    const res = await apply(env, Object.assign({}, now, { streamGrants: [{ account: "videowall", all: true, folderIds: [], deviceIds: [] }] }), { base: await env.access() });
-    assert.status(res, 422, "NOT_SUPPORTED");
-    assert.eq(res.body.field, "streamGrants", "поле");
-  }, { needs: ["listStreamAccounts"] });
-
   test("Права: без версии — 422, старая — 412; состояние синхронизации от клиента не берётся", async () => {
     const env = await makeEnv();
     assert.status(await env.call("POST", "/access/apply", { changes: [], history: [], cellHistory: [] }), 422, "VALIDATION_FAILED", "версия обязательна");
@@ -392,7 +351,7 @@
   }, { needs: ["feature:accessCatalogs"] });
 
   test("Части прав: возможности нет — 422 NOT_SUPPORTED с полем; значение по умолчанию проходит", async () => {
-    const env = await makeEnv({ fixturePatch: { reference: { capabilities: { features: [] } }, access: { catalogs: [], groups: [], streamGrants: [] } } });
+    const env = await makeEnv({ fixturePatch: { reference: { capabilities: { features: [] } }, access: { catalogs: [], groups: [] } } });
     const base = await env.access();
     const fresh = () => {
       const a = JSON.parse(JSON.stringify(base));
@@ -553,23 +512,82 @@
     assert.status(await env.call("POST", "/access/catalogs/bfff9999-0000-4000-8000-000000000000/sync", { groupId: null }), 404, "NOT_FOUND");
   }, { needs: ["syncCatalog"] });
 
-  test("Учётки потоков: создать, пароль один раз, отключить, новый пароль, удалить", async () => {
+  // Ключи доступа к потоку (0.53.0): своих прав нет, только поток; секрет — один раз
+  const KEY_OPS = ["listAccessKeys", "createAccessKey", "revokeAccessKey"];
+  const keyUser = () => {
+    const adm = A.roles.find((r) => r.global.unr);
+    return A.users.find((u) => u.enabled && u.id !== meId && !u.catalogId && !u.expiresDate && !u.roleIds.includes(adm.id) && !A.groups.some((g) => g.memberIds.includes(u.id) && g.roleIds.includes(adm.id)));
+  };
+  const keysOf = async (env, userId) => env.pages(`/access/keys?userId=${userId}`);
+  test("Ключи доступа: выпуск — секрет один раз, в списке без секрета; id годится для RTSP; имя занято — 409, пусто — 422 NAME_REQUIRED, срок в прошлом — 422; отзыв — 204, ключа нет, повтор — 404", async () => {
     const env = await makeEnv();
-    const was = (await env.list("/stream-accounts")).length;
-    const made = await env.call("POST", "/stream-accounts", { name: "wall-2" });
-    assert.status(made, 201);
-    assert.ok(made.body.password, "пароль в ответе");
-    const row = (await env.list("/stream-accounts")).find((x) => x.name === "wall-2");
-    assert.eq([row.disabled, row.password], [false, undefined], "в списке пароля нет");
-    assert.status(await env.call("POST", "/stream-accounts", { name: "WALL-2" }), 409, "NAME_TAKEN", "имя занято");
-    assert.status(await env.call("POST", "/stream-accounts", { name: "  " }), 422, "NAME_REQUIRED", "пустое");
-    assert.eq((await env.ok("PATCH", "/stream-accounts/wall-2", { disabled: true })).disabled, true, "отключена");
-    const next = await env.ok("POST", "/stream-accounts/wall-2/password", {});
-    assert.ok(next.password && next.password !== made.body.password, "новый пароль");
-    assert.status(await env.call("DELETE", "/stream-accounts/wall-2"), 204);
-    assert.eq((await env.list("/stream-accounts")).length, was, "удалена");
-    assert.status(await env.call("PATCH", "/stream-accounts/wall-2", { disabled: false }), 404, "NOT_FOUND");
-  }, { needs: ["listStreamAccounts"] });
+    const u = keyUser();
+    const was = (await keysOf(env, u.id)).length;
+    const res = await env.call("POST", `/access/users/${u.id}/keys`, { name: "Видеостена проверки" });
+    assert.status(res, 201);
+    const k = res.body;
+    assert.ok(typeof k.secret === "string" && k.secret.length >= 20, "секрет пришёл");
+    assert.ok(/^[A-Za-z][A-Za-z0-9_-]{2,63}$/.test(k.id), "id годится для имени RTSP: " + k.id);
+    assert.eq([k.userId, k.name, k.expiresAt, k.lastUsedAt, k.state], [u.id, "Видеостена проверки", null, null, "active"], "поля ключа");
+    const list = await keysOf(env, u.id);
+    assert.eq(list.length, was + 1, "ключ в списке");
+    const row = list.find((x) => x.id === k.id);
+    assert.ok(row && !("secret" in row), "в списке секрета нет");
+    assert.ok((await env.pages("/access/keys")).some((x) => x.id === k.id), "в общем списке есть");
+    assert.status(await env.call("POST", `/access/users/${u.id}/keys`, { name: "ВИДЕОСТЕНА ПРОВЕРКИ" }), 409, "NAME_TAKEN", "имя занято без учёта регистра");
+    assert.status(await env.call("POST", `/access/users/${u.id}/keys`, { name: "   " }), 422, "NAME_REQUIRED", "пустое имя");
+    const past = new Date(env.now - 3600000).toISOString().replace(/\.\d{3}Z$/, "Z");
+    const old = await env.call("POST", `/access/users/${u.id}/keys`, { name: "Прошлое", expiresAt: past });
+    assert.status(old, 422, "VALIDATION_FAILED", "срок в прошлом");
+    assert.eq(old.body.field, "expiresAt", "поле срока");
+    assert.status(await env.call("POST", "/access/users/9fff9999-0000-4000-8000-000000000000/keys", { name: "x" }), 404, "NOT_FOUND", "нет пользователя");
+    assert.status(await env.call("DELETE", `/access/keys/${k.id}`), 204);
+    assert.ok(!(await keysOf(env, u.id)).some((x) => x.id === k.id), "отозванного нет в списке");
+    assert.status(await env.call("DELETE", `/access/keys/${k.id}`), 404, "NOT_FOUND", "повтор");
+  }, { needs: KEY_OPS });
+
+  test("Ключи доступа: выпускает администратор или управляющий; ключ администратору — только администратор; без права себе не выпускает — 403; видит и отзывает только свои, чужой — 403", async () => {
+    const { env: menv, adm, man } = await managerEnv();
+    const u = keyUser();
+    const admin2 = A.users.find((x) => x.enabled && x.id !== meId && x.roleIds.includes(adm.id));
+    assert.status(await menv.call("POST", `/access/users/${u.id}/keys`, { name: "От управляющего" }), 201, undefined, "управляющий выпускает обычному");
+    if (admin2) assert.status(await menv.call("POST", `/access/users/${admin2.id}/keys`, { name: "Чужой" }), 403, "PERMISSION_DENIED", "ключ администратора — только администратор");
+    // Пользователь без USERS_RIGHTS_SETUP: ключи ему выпускает администратор, дальше — сессия этого пользователя на том же стенде
+    const reader = A.users.find((x) => x.enabled && x.id !== man.id && x.id !== meId && x.id !== u.id && !x.catalogId && !x.expiresDate && !x.roleIds.includes(adm.id) && !A.groups.some((g) => g.memberIds.includes(x.id) && g.roleIds.includes(adm.id)) && !x.roleIds.some((id) => A.roles.find((r) => r.id === id).global.feat.includes("USERS_RIGHTS_SETUP")));
+    const env = await makeEnv();
+    const mine = await env.ok("POST", `/access/users/${reader.id}/keys`, { name: "Ключ читателя" });
+    const other = await env.ok("POST", `/access/users/${u.id}/keys`, { name: "Ключ соседа" });
+    assert.eq((await env.ok("POST", "/test/act-as", { login: reader.login })).login, reader.login, "сессия читателя");
+    assert.status(await env.call("POST", `/access/users/${reader.id}/keys`, { name: "Сам себе" }), 403, "PERMISSION_DENIED", "без права себе не выпускает");
+    const seen = await env.pages("/access/keys");
+    assert.ok(seen.some((x) => x.id === mine.id) && seen.every((x) => x.userId === reader.id), "видит только свои");
+    assert.eq((await env.pages(`/access/keys?userId=${u.id}`)).length, 0, "чужой userId — пусто");
+    assert.status(await env.call("DELETE", `/access/keys/${other.id}`), 403, "PERMISSION_DENIED", "чужой ключ не отзывает");
+    assert.status(await env.call("DELETE", `/access/keys/${mine.id}`), 204, undefined, "свой ключ отзывает");
+  }, { needs: KEY_OPS.concat(["testActAs"]) });
+
+  test("Ключи доступа: предел maxPerUser — 422 LIMIT_EXCEEDED; срок прошёл — expired, ключ в списке; пользователь отключён — userDisabled", async () => {
+    const u = keyUser();
+    const env = await makeEnv();
+    const max = (await env.ok("GET", `/access/keys?userId=${u.id}`)).maxPerUser;
+    if (Number.isInteger(max)) {
+      for (let i = (await keysOf(env, u.id)).length; i < max; i++) await env.ok("POST", `/access/users/${u.id}/keys`, { name: `Предел ${i}` });
+      const over = await env.call("POST", `/access/users/${u.id}/keys`, { name: "Сверх предела" });
+      assert.status(over, 422, "LIMIT_EXCEEDED", "на пределе");
+      assert.eq(over.body.params && over.body.params.max, max, "params.max");
+      for (const k of await keysOf(env, u.id)) await env.ok("DELETE", `/access/keys/${k.id}`);
+    }
+    const soon = new Date(env.now + 5000).toISOString().replace(/\.\d{3}Z$/, "Z");
+    const k = await env.ok("POST", `/access/users/${u.id}/keys`, { name: "Короткий", expiresAt: soon });
+    assert.eq(k.state, "active", "пока работает");
+    await env.wait(6);
+    assert.eq((await keysOf(env, u.id)).find((x) => x.id === k.id).state, "expired", "срок прошёл — expired, в списке остаётся");
+    const k2 = await env.ok("POST", `/access/users/${u.id}/keys`, { name: "Отключение" });
+    const to = JSON.parse(JSON.stringify(await env.access()));
+    to.users = (await env.pages("/access/users")).map((x) => (x.id === u.id ? Object.assign({}, x, { enabled: false }) : x));
+    assert.status(await apply(env, to), 200, undefined, "пользователь отключён");
+    assert.eq((await keysOf(env, u.id)).find((x) => x.id === k2.id).state, "userDisabled", "ключ отключённого — userDisabled");
+  }, { needs: KEY_OPS });
 
   test("Роль на весь домен: запись одна, отказ одного кластера не откатывает прочие, расхождение видно, повтор", async () => {
     const names = (i) => (i % 2 ? `Кластер2/Сервер ${i}` : `Кластер1/Сервер ${i}`);

@@ -547,9 +547,6 @@
       if (!x.folders.length) delete x.folders;
       ctx.units.reindex(id);
     });
-    ctx.dropStreamGrants((g) => {
-      g.folderIds = g.folderIds.filter((x) => !gone.has(x));
-    });
     gone.forEach((id) => ctx.send("entity.deleted", { kind: "folder", entityId: id }));
     return { record: false };
   }

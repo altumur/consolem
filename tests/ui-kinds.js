@@ -421,22 +421,6 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   }
   pjaResetAll();
 
-  // Учётки потоков: пароль один раз, удаление с вводом числа
-  goApp("acc");
-  accGo("streams");
-  ok(await until(() => document.querySelector("[data-stream-acc]")), "учётки в «Правах»");
-  streamDraftSet("wall-ui");
-  streamAccAdd();
-  ok(await until(() => document.querySelector("[data-stream-pass]")), "пароль показан один раз");
-  closeBulkModal();
-  ok(await until(() => document.querySelector('[data-stream-acc="wall-ui"]')), "учётка в списке");
-  streamAccOn("wall-ui", false);
-  ok(await until(() => /Отключена/.test(document.querySelector('[data-stream-acc="wall-ui"]')?.textContent || "")), "отключена");
-  streamAccDel("wall-ui");
-  ok(await until(() => document.getElementById("confirmCountInp")), "удаление учётки — с вводом числа");
-  await confirmWith(1);
-  ok(await until(() => !document.querySelector('[data-stream-acc="wall-ui"]')), "удалена после отсчёта");
-  goApp("hw");
 
   // Удаление: находка и выведенный регистратор — нет
   ok(!canTreeCtxDelete(find(s.id).n), "датчик не удаляется");

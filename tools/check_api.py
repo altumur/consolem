@@ -308,8 +308,7 @@ _REDO = "откат и повтор ведёт consolem: тост «Отмени
 BRIDGE_CLOSED = {
     "getMe": _ACCESS, "getAccess": _ACCESS, "applyAccess": _ACCESS, "syncCatalog": _ACCESS,
     "listAccessUsers": _ACCESS, "listAccessGroups": _ACCESS, "listAccessHistory": _ACCESS, "listAccessCellHistory": _ACCESS,
-    "listRoleObjects": _ACCESS, "listStreamAccounts": _ACCESS, "createStreamAccount": _ACCESS, "patchStreamAccount": _ACCESS,
-    "deleteStreamAccount": _ACCESS, "resetStreamAccountPassword": _ACCESS,
+    "listRoleObjects": _ACCESS, "listAccessKeys": _ACCESS, "createAccessKey": _ACCESS, "revokeAccessKey": _ACCESS,
     "getAccessPolicy": _ACCESS, "patchAccessPolicy": _ACCESS, "unlockAccessUser": _ACCESS,
     "revertOperation": _REDO, "redoOperation": _REDO, "retryFailedOperation": _REDO,
     "pauseOperation": _OLD, "resumeOperation": _OLD,
@@ -450,7 +449,7 @@ def check_fixture(rep, spec, fx, label="Эталонный набор"):
         "domains": "Domain", "servers": "Server", "devices": "Device", "folders": "Folder",
         "archives": "Archive", "volumes": "Volume", "rules": "Rule", "ruleFires": "RuleFire", "ruleVersions": "RuleVersion",
         "schedules": "Schedule", "dayGroups": "DayGroup", "maintenanceWindows": "MaintenanceWindow",
-        "licenses": "License", "licenseKeys": "LicenseKey", "journal": "JournalEvent", "streamAccounts": "StreamAccount", "archiveWatches": "ArchiveWatch", "archiveScans": "ArchiveScan",
+        "licenses": "License", "licenseKeys": "LicenseKey", "journal": "JournalEvent", "archiveWatches": "ArchiveWatch", "archiveScans": "ArchiveScan",
     }
     singles = {"settings": "Settings", "reference": "Reference", "modes": "Modes"}
     problems = []
@@ -483,9 +482,15 @@ def check_fixture(rep, spec, fx, label="Эталонный набор"):
     for i, rec in enumerate(fx.get("layouts") or []):
         validate(spec, {"$ref": "#/components/schemas/TreeLayout"}, rec, f"layouts[{i}]", problems)
         total += 1
+    # accessKeys — ключи доступа к потоку (0.53.0): записи AccessKey без state — его считает сервер при чтении
+    key_schema = dict(schemas["AccessKey"], required=[r for r in schemas["AccessKey"]["required"] if r != "state"],
+                      properties={k: v for k, v in schemas["AccessKey"]["properties"].items() if k != "state"})
+    for i, rec in enumerate(fx.get("accessKeys") or []):
+        validate(spec, key_schema, rec, f"accessKeys[{i}]", problems)
+        total += 1
     # kinds, profiles, units — описания видов, профили, объекты склада: их проверяет check_units
     known = set(collections) | set(singles) | set(generic_legacy.OLD_TABLES) | {"access", "$comment", "version", "capturedAt", "timezone", "me", "network", "discovery", "modeManual", "stand", "scenarioDocs", "relays",
-                                                "kinds", "profiles", "units", "layouts"}
+                                                "kinds", "profiles", "units", "layouts", "accessKeys"}
     problems += [f"раздел {k} не описан в check_api.py" for k in fx if k not in known]
     rep.check(f"{label} соответствует схемам контракта", problems, f"{total} записей + access, settings, reference")
 
