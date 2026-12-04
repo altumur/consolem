@@ -2671,7 +2671,7 @@ html[data-theme="light"] .sel-bar.sel-flash::after{animation-name:selFlashL}
 .bk-table .bk-srv{color:var(--one-warning-text)}
 .bk-table .bk-conf-act{white-space:nowrap}.bk-table .bk-conf-act .btn+.btn{margin-left:4px}
 .lnk-blk{border:1px solid var(--ln);border-radius:var(--one-radius-container);padding:8px 12px;margin:0 0 8px}.lnk-h{display:flex;align-items:baseline;gap:8px;margin-bottom:4px}.lnk-h .sub{margin:0}.lnk-row{display:flex;align-items:center;gap:8px;min-height:var(--row-h)}.lnk-nm{font-weight:600}.lnk-ad,.lnk-since{font-variant-numeric:tabular-nums}.lnk-since{margin:0 0 0 auto}.srv-lic-why{margin-right:4px}
-.net-peers{margin-top:8px}.net-peers .net-peers-h{margin:0 0 4px}.net-peers .bk-hint{margin-top:4px}.net-peers-tbl tr.net-over td{color:var(--one-danger)}.net-over-tag{display:inline-flex;align-items:center;gap:4px}
+.net-peers{margin-top:8px}.net-peers .net-peers-h{margin:0 0 4px}.net-peers .bk-hint{margin-top:4px}.net-peers-tbl tr.net-over td{color:var(--one-danger-text)}.net-over-tag{display:inline-flex;align-items:center;gap:4px}
 .bk-warn{margin:10px 0 0;background:var(--one-warning-bg);border-color:var(--one-warning-icon);color:var(--one-warning-text)}
 .bk-ok{color:var(--gn)}.bk-bad{color:var(--rd)}.bk-skip{color:var(--mu)}.bk-run{color:var(--x-link)}
 /* Итоги применения (F52): блок «Правила» отчёта и строка неудачного шага на карточке объекта */
@@ -6779,7 +6779,7 @@ function hwFill(L){
     servers:L.servers.filter(s=>s.domainId===r.id&&s.allocated).map(s=>byId.get(s.id)),
     unallocServers:L.servers.filter(s=>s.domainId===r.id&&!s.allocated).map(s=>byId.get(s.id))})});
   hwIdxDrop();
-  srvLic.clear();domains.forEach(d=>srvLicLoad(d.id));lnkWait.size||lnkEnsure();
+  srvLic.clear();srvLicLoad(null,true);lnkLoad();
   folderAdd(L.folders);
   L.archives.forEach(archAdd);
   L.volumes.forEach(volAdd);
@@ -6932,7 +6932,7 @@ function hwApplyServer(r){
   if(!s){s=fresh;servers.push(s);hwIdxDrop()}
   else hwFresh(s,fresh,KEEP_SERVER);
   const now=r.allocated?domainOf(s.id)?.id:unallocDomainOf(s.id);
-  if(now!==r.domainId){takeServer(s.id);domainById(r.domainId)?.[r.allocated?"servers":"unallocServers"].push(s);hwIdxDrop()}
+  if(now!==r.domainId){takeServer(s.id);domainById(r.domainId)?.[r.allocated?"servers":"unallocServers"].push(s);hwIdxDrop();if(srvLic.size)srvLicSoon()}
   SERVER_DOMAIN[r.id]=r.domainId;hwVer.set(r.id,r.version);
 }
 function hwApplyDomain(r){
@@ -7460,7 +7460,7 @@ function problemText(e,n){
   const s=n?srv(n.id):null;
   return{
     SERVER_OFFLINE:problemKept(e)?i18n("Принято, применится"):s?`${i18n("сервер")} «${locName(s)}» ${i18n("не отвечает")}`:i18n("сервер не отвечает"),
-    LICENSE_EXCEEDED:n?.type==="server"?i18n("В лицензии нет места для нового сервера. Сначала добавьте сервер в лицензию."):i18n("лицензия превышена, поэтому камера останется выключенной"),
+    LICENSE_EXCEEDED:n?.type==="server"?i18n("В лицензии нет места для нового сервера. Сначала добавить сервер в лицензию."):i18n("лицензия превышена, поэтому камера останется выключенной"),
     DEVICE_OFFLINE:i18n("устройство не отвечает. Проверить сеть и учётные данные"),
     VERSION_MISMATCH:n&&KEPT_WAIT.has(n.id)?i18n("предыдущее изменение камеры ещё не применено. Подождать и повторить"):i18n("объект изменился. Открыть его снова"),
     BUSY:(e?.problem?.params||e?.params)?.reason==="incompatible"?`${i18n("несовместим с включённым детектором")} «${locName(find([].concat((e.problem?.params||e.params).with)[0])?.n||{name:"—"})}»`:i18n("консоль выполняет групповую операцию над объектом"),
@@ -9292,6 +9292,170 @@ function sysOptsApply(){
   sysOpts.splice(0,sysOpts.length,...sysOptsRU.filter(sysPageShown).map(o=>({...o,n:((en?sysOptsEN:sysOptsRU).find(x=>x.id===o.id)||o).n})));
   if(!sysOpts.some(o=>o.id===sys)&&sysOpts.length)sys=sysOpts[0].id;
 }
+// ── Лицензия на серверы и ожидание связи (прототип 131: F89, F90) ──
+// F89: лицензия servers по доменам. Одно чтение GET /licenses/keys: у ключа функция servers, по домену — used (живой счёт
+// сервера) и limit; потолок домена — limit, а без него пул ключа (total функции). Места нет, если домен упёрся в лимит или
+// весь пул занят (сумма used по доменам функции ≥ total). Нет чтения ключей — по домену GET /licenses?domainId=. total null
+// или нет строки — проверки нет. Сервер проверяет сам по флагу шага checkLicense (отказ LICENSE_EXCEEDED).
+const srvLic=new Map();
+let srvLicP=null,srvLicAgain=false,srvLicT=0;
+async function srvLicRead(){
+  const next=new Map();
+  let keys=null;
+  if(can("listLicenseKeys"))keys=await API.get("/licenses/keys").catch(()=>null);
+  if(keys){
+    (keys.items||[]).forEach(k=>(k.features||[]).filter(f=>f.code==="servers").forEach(f=>{
+      const pool=(f.domains||[]).reduce((n,d)=>n+d.used,0);
+      (f.domains||[]).forEach(d=>{
+        const c=[];
+        if(d.limit!=null)c.push({total:d.limit,used:d.used});
+        if(f.total!=null)c.push({total:f.total,used:pool});
+        if(!c.length){next.set(d.domainId,{total:null,used:d.used});return}
+        const b=c.reduce((x,y)=>y.total-y.used<x.total-x.used?y:x);
+        next.set(d.domainId,{total:b.total,used:b.used,free:Math.max(0,b.total-b.used)});
+      });
+    }));
+  }else if(can("listLicenses")){
+    await Promise.all(domains.map(d=>API.get("/licenses",{domainId:d.id}).then(r=>{
+      const row=(r.items||[]).find(x=>x.kind==="servers");
+      if(row)next.set(d.id,{total:row.total,used:row.used});
+    },()=>{})));
+  }else return;
+  domains.forEach(d=>{
+    const now=next.get(d.id)||null,was=JSON.stringify(srvLic.get(d.id)??null);
+    srvLic.set(d.id,now);
+    if(JSON.stringify(now)!==was)srvLicPaint(d.id);
+  });
+}
+function srvLicLoad(did,force){
+  if(!force&&srvLic.size)return Promise.resolve();
+  if(srvLicP){if(force)srvLicAgain=true;return srvLicP}
+  return srvLicP=srvLicRead().catch(()=>{}).then(()=>{srvLicP=null;if(srvLicAgain){srvLicAgain=false;return srvLicLoad(null,true)}});
+}
+// Состав серверов в доменах поменялся (свой приём и исключение, событие сервера): лицензию читать заново, одним чтением
+function srvLicSoon(){clearTimeout(srvLicT);srvLicT=setTimeout(()=>srvLicLoad(null,true),300)}
+function srvLicPaint(did){
+  if(wizd?.mode==="server-add"&&document.getElementById("wiz")?.classList.contains("open")&&srvDid()===did)wd();
+  if(app==="hw"&&sel===did&&tab==="gen")gear();
+}
+// Ждущие связи серверы домена места уже заняли: их приём стоит в очереди
+function srvLicFree(did){
+  const r=srvLic.get(did);
+  if(!r||r.total==null)return null;
+  return Math.max(0,(r.free??Math.max(0,r.total-r.used))-lnkRows(did).length);
+}
+function srvLicReason(did){
+  const r=srvLic.get(did);
+  if(!r||r.total==null||srvLicFree(did)!==0)return"";
+  return r.total===1?i18n("Лицензия разрешает только один сервер. Чтобы добавить сервер, нужна другая лицензия.")
+    :bridgeT("В лицензии нет места для нового сервера: {used} из {total}. Сначала добавить сервер в лицензию.",{used:Math.min(r.total,r.used+lnkRows(did).length),total:r.total});
+}
+// Коробка камеры (class camera) места в лицензии не занимает: в счёт выбранного она не входит
+function srvLicN(list){return list.filter(x=>x&&(x.cls??servers.find(y=>y.id===x.serverId)?.cls)!=="camera").length}
+function srvLicOver(did,n){
+  const f=srvLicFree(did);
+  return f!==null&&f>0&&n>f?bridgeT("В лицензии осталось мест: {n}. Отметить не больше {n}.",{n:f}):"";
+}
+// Причина отказа для серверов list (узлы или строки), которые идут в домен did; пусто — можно
+function srvLicWhy(did,list){return srvLicReason(did)||(list?srvLicOver(did,srvLicN(list)):"")}
+// Вход «Добавить серверы…» в меню: места нет — пункт неактивен, причина в подсказке
+function srvAddItem(did,action){
+  const why=srvLicReason(did);
+  return tctxItem(i18n("Добавить серверы…"),action,tctxPlusIcon(),!!why,"",why);
+}
+function srvLicOpen(){
+  const did=srvDid();
+  wzSave("srv");closeWizard();wzDock();licGoAll(did);
+}
+// F90: серверы, которые ждут связи. uid → {opId, uid, domainId, since}. Источник — операции GET /operations: шаг в wait с
+// waitsFor "link" (читается при открытии, дальше — события operation.progress и operation.finished). Ждущий сервер занят.
+LU.clock=LU.clock||'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>';
+const lnkWait=new Map();
+let lnkBusy=false,lnkAt=0;
+function lnkHas(uid){return lnkWait.has(uid)}
+function lnkRows(did){return[...lnkWait.values()].filter(w=>w.domainId===did).sort((a,b)=>String(a.since).localeCompare(String(b.since)))}
+// Ждёт с сегодняшнего дня — время; раньше — дата и время (день по часовому поясу системы)
+function lnkSince(iso){
+  const day=t=>new Intl.DateTimeFormat("en-CA",{timeZone:sysTz}).format(t),t=new Date(iso);
+  return day(t)===day(new Date())?clockText(iso):`${new Intl.DateTimeFormat(uiLang==="ru"?"ru-RU":"en-GB",{timeZone:sysTz,day:"2-digit",month:"2-digit"}).format(t)} ${clockText(iso)}`;
+}
+function lnkName(uid){const s=servers.find(x=>x.id===uid);return s?locName(s):uid}
+function lnkPaint(){
+  if(wizd?.mode==="server-add"&&document.getElementById("wiz")?.classList.contains("open")){wd();return}
+  document.querySelectorAll("[data-lnk-host]").forEach(el=>{el.innerHTML=lnkBlockHtml(el.dataset.lnkHost)});
+}
+function lnkBlockHtml(did){
+  const rows=lnkRows(did);if(!rows.length)return"";
+  return`<div class="lnk-blk" role="region" aria-label="${escHtml(bridgeT("Ждут связи ({N})",{N:rows.length}))}"><div class="lnk-h"><b>${escHtml(bridgeT("Ждут связи ({N})",{N:rows.length}))}</b><span class="sub">${i18n("Сервер войдёт в домен, когда появится связь с ним.")}</span></div>
+    ${rows.map(w=>{const s=servers.find(x=>x.id===w.uid)||{},ad=s.ip?`${s.ip}:${srvPortOf(s)}`:"";
+      return`<div class="lnk-row" data-lnk-uid="${escHtml(w.uid)}">${lu("clock")}<span class="lnk-nm">${escHtml(lnkName(w.uid))}</span><span class="lnk-ad">${escHtml(ad)}</span><span class="sub lnk-since">${escHtml(bridgeT("ждёт с {время}",{время:lnkSince(w.since)}))}</span>
+      <button type="button" class="btn s" ${w.busy?`data-loading aria-busy="true" aria-disabled="true"`:""} ${onEv("click",["lnkCancel",w.opId,w.uid])}>${i18n("Отменить")}</button></div>`}).join("")}</div>`;
+}
+function lnkHost(did){lnkEnsure();return`<div data-lnk-host="${escHtml(did)}">${lnkBlockHtml(did)}</div>`}
+// Не чаще раза в полминуты: карточка перерисовывается часто, а поток событий мог потеряться
+function lnkEnsure(){if(!lnkBusy&&Date.now()-lnkAt>3e4)lnkLoad()}
+function lnkAdopt(w){
+  lnkWait.set(w.uid,w);
+  opRunning.set(w.opId,new Set([...lnkWait.values()].filter(x=>x.opId===w.opId).map(x=>x.uid)));
+  opWait.set(w.opId,()=>lnkFinish(w.opId));
+  opBusyPaint();lnkPaint();
+}
+// Операции, которые ждут связи: страницами по курсору; чего в них больше нет — закончилось без нас, итог читается отдельно
+function lnkLoad(){
+  if(!can("listOperations"))return Promise.resolve();
+  lnkBusy=true;
+  return(async()=>{
+    const seen=new Map();let cursor;
+    do{
+      const r=await API.get("/operations",{limit:LIM.pageMax,...(cursor?{cursor}:{})});
+      (r.items||[]).filter(o=>o.state!=="done").forEach(o=>(o.items||[]).forEach(it=>{
+        const d=SERVER_DOMAIN[it.targetId];
+        if(it.state==="wait"&&it.waitsFor==="link"&&d)seen.set(it.targetId,{opId:o.id,uid:it.targetId,domainId:d,since:o.createdAt});
+      }));
+      cursor=r.nextCursor;
+    }while(cursor);
+    [...lnkWait.values()].filter(w=>!seen.has(w.uid)).forEach(w=>lnkFinish(w.opId));
+    seen.forEach(w=>{if(!lnkWait.has(w.uid))lnkAdopt(w)});
+  })().catch(()=>{}).finally(()=>{lnkBusy=false;lnkAt=Date.now()});
+}
+function lnkOnEvent(m){
+  if(m.type==="operation.progress"){
+    const it=m.payload?.item,w=it&&lnkWait.get(it.targetId);
+    if(it&&it.state==="wait"&&it.waitsFor==="link"&&!w&&SERVER_DOMAIN[it.targetId])lnkLoad();
+    else if(w&&w.opId===m.entityId&&it.state!=="wait"&&it.state!=="run")lnkResolve(w,it);
+  }
+}
+// Итог шага: вошёл в домен — сервер встаёт в дерево; отменили мы — тост (один раз), другой — молча; отказ — причина
+async function lnkResolve(w,it){
+  if(lnkWait.get(w.uid)!==w||it?.state==="wait"||it?.state==="run")return;
+  lnkWait.delete(w.uid);
+  const rest=[...lnkWait.values()].filter(x=>x.opId===w.opId);
+  if(rest.length)opRunning.set(w.opId,new Set(rest.map(x=>x.uid)));else{opRunning.delete(w.opId);opWait.delete(w.opId)}
+  opBusyPaint();lnkPaint();
+  const name=lnkName(w.uid),dn=locName(domainById(w.domainId)||{});
+  if(it?.state==="ok"){
+    try{const[u]=await unitsByIds([w.uid]);if(u){hwVer.set(u.uid,u.version);placeInDomain(unitRec(u))}}catch(e){hwReloadSoon()}
+    srvLicLoad(w.domainId,true);
+    toast(bridgeT("Сервер «{имя}» вошёл в домен «{домен}»",{имя:name,домен:dn}));
+  }else if(it?.state==="fail")toast(`${name}: ${problemText(it.code,servers.find(x=>x.id===w.uid))}`);
+  else if(it?.state==="cancel"&&w.byMe)toast(bridgeT("Консоль отменила добавление сервера «{имя}»",{имя:name}));
+}
+async function lnkFinish(opId){
+  const mine=[...lnkWait.values()].filter(w=>w.opId===opId);
+  if(!mine.length){opRunning.delete(opId);opWait.delete(opId);return}
+  let op=null;try{op=await API.get(`/operations/${opId}`)}catch(e){}
+  for(const w of mine)await lnkResolve(w,op?.items?.find(x=>x.targetId===w.uid));
+}
+function lnkCancel(opId,uid){
+  const w=lnkWait.get(uid);if(!w||w.busy)return;
+  const mine=[...lnkWait.values()].filter(x=>x.opId===opId);
+  mine.forEach(x=>{x.byMe=true});w.busy=true;lnkPaint();
+  // Отмена ответила или отказала — итог каждого шага читается с сервера: вошёл, отменён или отказ
+  API.post(`/operations/${opId}/cancel`).then(()=>lnkFinish(opId)).catch(e=>{
+    mine.forEach(x=>{x.byMe=false});w.busy=false;lnkPaint();
+    if(e?.status===409)lnkFinish(opId).then(()=>{if(lnkWait.get(uid)===w)toast(problemText(e))});else toast(problemText(e));
+  });
+}
 // ── «Автоматизация» — с сервера ───────────────────────────────────────────
 // Правила с историей и запусками, расписания, особые дни, режимы объекта, окна обслуживания читаются через
 // API и переводятся в структуры, по которым рисует раздел. Меняет их только ответ сервера или событие потока;
@@ -10102,140 +10266,26 @@ function sessionClosedByExclude(s){
 // с шагами move (родитель — домен приёма, null — исключить в своём домене; отпечаток — в params шага).
 // Итог прежней формой {done: записи серверов, failed: [{serverId, code}]}. Сервер, принятый камерой («камера-коробка»),
 // в итоге — как в базе: строкой сервера в домене приёма (шаг ok, items[].createdId — uid камеры); камера — в кэш
-// ── Лицензия на серверы и ожидание связи (прототип 131: F89, F90) ──
-// F89: строка kind "servers" из GET /licenses?domainId= (по домену, в кэше; total null или нет строки — проверки нет).
-// used считает сервер по серверам домена. Консоль закрывает вход «Добавить серверы…», пока used ≥ total, и мастер — при
-// выборе больше свободных мест; сервер проверяет сам по флагу шага checkLicense (отказ LICENSE_EXCEEDED).
-const srvLic=new Map();
-function srvLicLoad(did,force){
-  if(!did||!can("listLicenses"))return Promise.resolve();
-  if(srvLic.has(did)&&!force)return Promise.resolve();
-  return API.get("/licenses",{domainId:did}).then(r=>{
-    const row=(r.items||[]).find(x=>x.kind==="servers"),was=JSON.stringify(srvLic.get(did)),now=row?{total:row.total,used:row.used}:null;
-    srvLic.set(did,now);
-    if(JSON.stringify(now)!==was)srvLicPaint(did);
-  },()=>{});
-}
-function srvLicPaint(did){
-  if(wizd?.mode==="server-add"&&document.getElementById("wiz")?.classList.contains("open")&&srvDid()===did)wd();
-  if(app==="hw"&&sel===did&&tab==="gen")gear();
-}
-function srvLicFree(did){const r=srvLic.get(did);return r&&r.total!=null?Math.max(0,r.total-r.used):null}
-function srvLicReason(did){
-  const r=srvLic.get(did);
-  if(!r||r.total==null||r.used<r.total)return"";
-  return r.total===1?i18n("Лицензия разрешает только один сервер. Чтобы добавить сервер, нужна другая лицензия.")
-    :bridgeT("В лицензии нет места для нового сервера: {used} из {total}. Сначала добавьте сервер в лицензию.",{used:r.used,total:r.total});
-}
-function srvLicOver(did,n){
-  const f=srvLicFree(did);
-  return f!==null&&f>0&&n>f?bridgeT("В лицензии осталось мест: {n}. Отметить не больше {n}.",{n:f}):"";
-}
-// Вход «Добавить серверы…» в меню: места нет — пункт неактивен, причина в подсказке
-function srvAddItem(did,action){
-  const why=srvLicReason(did);
-  return tctxItem(i18n("Добавить серверы…"),action,tctxPlusIcon(),!!why,"",why);
-}
-function srvLicOpen(){
-  const did=srvDid();
-  wzSave("srv");closeWizard();wzDock();licGoAll(did);
-}
-// F90: серверы, которые ждут связи. uid → {opId, uid, domainId, since}. Источник — операции GET /operations: шаг в wait с
-// waitsFor "link" (читается при открытии, дальше — события operation.progress и operation.finished). Ждущий сервер занят.
-LU.clock=LU.clock||'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>';
-const lnkWait=new Map();
-let lnkLoadP=null;
-function lnkHas(uid){return lnkWait.has(uid)}
-function lnkRows(did){return[...lnkWait.values()].filter(w=>w.domainId===did).sort((a,b)=>String(a.since).localeCompare(String(b.since)))}
-function lnkName(uid){const s=servers.find(x=>x.id===uid);return s?locName(s):uid}
-function lnkPaint(){
-  if(wizd?.mode==="server-add"&&document.getElementById("wiz")?.classList.contains("open")){wd();return}
-  document.querySelectorAll("[data-lnk-host]").forEach(el=>{el.innerHTML=lnkBlockHtml(el.dataset.lnkHost)});
-}
-function lnkBlockHtml(did){
-  const rows=lnkRows(did);if(!rows.length)return"";
-  return`<div class="lnk-blk" role="region" aria-label="${escHtml(bridgeT("Ждут связи ({N})",{N:rows.length}))}"><div class="lnk-h"><b>${escHtml(bridgeT("Ждут связи ({N})",{N:rows.length}))}</b><span class="sub">${i18n("Сервер войдёт в домен, когда появится связь с ним.")}</span></div>
-    ${rows.map(w=>{const s=servers.find(x=>x.id===w.uid)||{},ad=s.ip?`${s.ip}:${srvPortOf(s)}`:"";
-      return`<div class="lnk-row" data-lnk-uid="${escHtml(w.uid)}">${lu("clock")}<span class="lnk-nm">${escHtml(lnkName(w.uid))}</span><span class="lnk-ad">${escHtml(ad)}</span><span class="sub lnk-since">${escHtml(bridgeT("ждёт с {время}",{время:clockText(w.since)}))}</span>
-      <button type="button" class="btn s" ${w.busy?`data-loading aria-busy="true" aria-disabled="true"`:""} ${onEv("click",["lnkCancel",w.opId,w.uid])}>${i18n("Отменить")}</button></div>`}).join("")}</div>`;
-}
-function lnkHost(did){lnkEnsure();return`<div data-lnk-host="${escHtml(did)}">${lnkBlockHtml(did)}</div>`}
-function lnkEnsure(){if(!lnkLoadP)lnkLoad()}
-function lnkAdopt(w){
-  lnkWait.set(w.uid,w);
-  opRunning.set(w.opId,new Set([...lnkWait.values()].filter(x=>x.opId===w.opId).map(x=>x.uid)));
-  opWait.set(w.opId,()=>lnkFinish(w.opId));
-  opBusyPaint();lnkPaint();
-}
-// Операции, которые ждут связи: страницами по курсору; чего в них больше нет — закончилось без нас, итог читается отдельно
-function lnkLoad(){
-  if(!can("listOperations"))return Promise.resolve();
-  return lnkLoadP=(async()=>{
-    const seen=new Map();let cursor;
-    do{
-      const r=await API.get("/operations",{limit:LIM.pageMax,...(cursor?{cursor}:{})});
-      (r.items||[]).filter(o=>o.state!=="done").forEach(o=>(o.items||[]).forEach(it=>{
-        const d=SERVER_DOMAIN[it.targetId];
-        if(it.state==="wait"&&it.waitsFor==="link"&&d)seen.set(it.targetId,{opId:o.id,uid:it.targetId,domainId:d,since:o.createdAt});
-      }));
-      cursor=r.nextCursor;
-    }while(cursor);
-    [...lnkWait.values()].filter(w=>!seen.has(w.uid)).forEach(w=>lnkFinish(w.opId));
-    seen.forEach(w=>{if(!lnkWait.has(w.uid))lnkAdopt(w)});
-  })().catch(()=>{lnkLoadP=null});
-}
-function lnkOnEvent(m){
-  if(m.type==="operation.progress"){
-    const it=m.payload?.item,w=it&&lnkWait.get(it.targetId);
-    if(it&&it.state==="wait"&&it.waitsFor==="link"&&!w&&SERVER_DOMAIN[it.targetId])lnkLoad();
-    else if(w&&w.opId===m.entityId&&it.state!=="wait"&&it.state!=="run")lnkResolve(w,it);
-  }
-}
-// Итог шага: вошёл в домен — сервер встаёт в дерево; отменили (мы или другой) — молча; отказ — причина
-async function lnkResolve(w,it){
-  if(lnkWait.get(w.uid)!==w||it?.state==="wait"||it?.state==="run")return;
-  lnkWait.delete(w.uid);
-  const rest=[...lnkWait.values()].filter(x=>x.opId===w.opId);
-  if(rest.length)opRunning.set(w.opId,new Set(rest.map(x=>x.uid)));else{opRunning.delete(w.opId);opWait.delete(w.opId)}
-  opBusyPaint();lnkPaint();
-  const name=lnkName(w.uid),dn=locName(domainById(w.domainId)||{});
-  if(it?.state==="ok"){
-    try{const[u]=await unitsByIds([w.uid]);if(u){hwVer.set(u.uid,u.version);placeInDomain(unitRec(u))}}catch(e){hwReloadSoon()}
-    srvLicLoad(w.domainId,true);
-    toast(bridgeT("Сервер «{имя}» вошёл в домен «{домен}»",{имя:name,домен:dn}));
-  }else if(it?.state==="fail")toast(`${name}: ${problemText(it.code,servers.find(x=>x.id===w.uid))}`);
-}
-async function lnkFinish(opId){
-  const mine=[...lnkWait.values()].filter(w=>w.opId===opId);
-  if(!mine.length){opRunning.delete(opId);opWait.delete(opId);return}
-  let op=null;try{op=await API.get(`/operations/${opId}`)}catch(e){}
-  for(const w of mine)await lnkResolve(w,op?.items?.find(x=>x.targetId===w.uid));
-}
-function lnkCancel(opId,uid){
-  const w=lnkWait.get(uid);if(!w||w.busy)return;
-  w.busy=true;lnkPaint();
-  API.post(`/operations/${opId}/cancel`).then(()=>{
-    const gone=[...lnkWait.values()].filter(x=>x.opId===opId);
-    gone.forEach(x=>lnkWait.delete(x.uid));opRunning.delete(opId);opWait.delete(opId);opBusyPaint();lnkPaint();
-    gone.forEach(x=>toast(bridgeT("Консоль отменила добавление сервера «{имя}»",{имя:lnkName(x.uid)})));
-  }).catch(e=>{
-    w.busy=false;lnkPaint();
-    if(e?.status===409){toast("Сервер уже вошёл в домен");lnkFinish(opId)}else toast(problemText(e));
-  });
-}
+// Состав серверов в доменах поменялся — лицензия читается заново (и после отказа: кэш мог устареть)
 async function serversAssign(list){
-  // Мастер (gate): приём ждёт связи и проверяется по лицензии. Сервер без связи — своей операцией: «Отменить» отменяет только его
+  try{return await serversAssignRun(list)}finally{srvLicSoon()}
+}
+async function serversAssignRun(list){
+  // Мастер (gate): приём ждёт связи. Сервер без связи — своей операцией: «Отменить» отменяет только его.
+  // Отказ одной части не отнимает итог остальных: её серверы идут в failed
   if(list.length>1&&list.some(x=>x.gate&&x.allocated&&x.s.online===false)){
     const lone=list.filter(x=>x.gate&&x.allocated&&x.s.online===false),rest=list.filter(x=>!lone.includes(x)),out={done:[],failed:[],waiting:[]};
     for(const part of[rest,...lone.map(x=>[x])]){
       if(!part.length)continue;
-      const r=await serversAssign(part);
-      out.done.push(...r.done);out.failed.push(...r.failed);out.waiting.push(...r.waiting);
+      try{
+        const r=await serversAssignRun(part);
+        out.done.push(...r.done);out.failed.push(...r.failed);out.waiting.push(...r.waiting);
+      }catch(e){part.forEach(x=>out.failed.push({serverId:x.s.id,code:e?.problem?.code||"UNKNOWN",params:e?.problem?.params}))}
     }
     return out;
   }
   const gated=list.some(x=>x.gate&&x.allocated);
-  let steps=list.map(x=>Object.assign({uid:x.s.id,move:x.allocated?x.domainId:null},x.allocated&&x.s.fingerprint?{params:{fingerprint:x.s.fingerprint}}:{},x.gate&&x.allocated?{waitLink:true,checkLicense:true}:{}));
+  let steps=list.map(x=>Object.assign({uid:x.s.id,move:x.allocated?x.domainId:null},x.allocated&&x.s.fingerprint?{params:{fingerprint:x.s.fingerprint}}:{},x.allocated?{checkLicense:true}:{},x.gate&&x.allocated?{waitLink:true}:{}));
   // Версия нужна каждому шагу move: чего кэш не знает (сервер из находок), читается по ids. Запись коробки читается
   // заранее: после приёма её нет, а строка итога — она
   const expected=Object.fromEntries(list.filter(x=>hwVer.has(x.s.id)).map(x=>[x.s.id,hwVer.get(x.s.id)]));
@@ -10325,6 +10375,7 @@ function placeInDomain(r){
 function addToDomain(serverId,domainId,sure){
   const d=domainById(domainId)||domains[0],s=servers.find(x=>x.id===serverId);
   if(!s)return Promise.resolve(false);
+  {const why=srvLicWhy(d.id,[s]);if(why){toast(why);return Promise.resolve(false)}}
   // Без сверки отпечатка в домен можно принять чужую коробку
   if(s.fingerprint&&!sure)return new Promise(done=>askConfirm("Сверьте отпечаток",`<p>${escHtml(locName(s))}${s.cls==="camera"?` · ${i18n("камера")}`:""}</p><p><code id="fpShown">${escHtml(s.fingerprint)}</code></p><p class="sub">${i18n("Сравнить с отпечатком на коробке. Без сравнения можно добавить в домен чужую коробку")}</p>`,"",i18n("Отпечаток совпал, добавить"),()=>addToDomain(serverId,domainId,true).then(done),{html:true}));
   return serversAssign([{s,domainId:d.id,allocated:true}]).then(res=>{
@@ -15229,7 +15280,7 @@ function openTreeCtx(n,xy){
     const add=[];
     if(n.type==="unalloc"){
       const k=unallocAddable(n.domainId).length;
-      if(k)add.push(tctxItem(`${i18n("Добавить все в домен")} (${k})`,act("addAllUnalloc",n.domainId),tctxPlusIcon()));
+      if(k){const why=srvLicWhy(n.domainId,unallocAddable(n.domainId));add.push(tctxItem(`${i18n("Добавить все в домен")} (${k})`,act("addAllUnalloc",n.domainId),tctxPlusIcon(),!!why,"",why))}
       add.push(srvAddItem(n.domainId,act("openAddServers",n.domainId)));
     }else if(n.type==="archive"){
       add.push(tctxItem(i18n("Добавить устройства…"),act("planOpen"),tctxPlusIcon()));
@@ -18094,6 +18145,7 @@ function redrawUnalloc(did){
 function addUnallocServers(ids,did,sure){
   const list=ids.filter(id=>unallocAddable(did).some(r=>r.id===id));
   if(!list.length){toast("Ничего не выбрано");return}
+  {const why=srvLicWhy(did,list.map(id=>servers.find(x=>x.id===id)));if(why){toast(why);return}}
   const knock=list.map(id=>servers.find(x=>x.id===id)).filter(x=>x?.fingerprint);
   if(knock.length&&!sure){askFingerprints(knock,()=>addUnallocServers(ids,did,true));return}
   serversAssign(list.map(id=>({s:servers.find(x=>x.id===id),domainId:did,allocated:true}))).then(res=>{
@@ -18110,12 +18162,13 @@ function addAllUnalloc(did){closeTreeCtx();addUnallocServers(unallocAddable(did)
 function unallocBulkBar(domainId){
   const add=unallocAddable(domainId),picked=unallocPicked(domainId).length;
   if(!add.length)return"";
+  const whyA=srvLicWhy(domainId,add),whyP=picked?srvLicWhy(domainId,unallocPicked(domainId)):"";
   const all=picked===add.length;
   return`<div class="unalloc-bulk">
     <label class="unalloc-all"><input type="checkbox" ${all?"checked":""} ${onEv("change",["toggleUnallocAll",`${domainId}`,onEv.checked])}><span>${i18n("Выбрать все")}</span></label>
     <span style="flex:1"></span>
-    <button type="button" class="btn s" ${onEv("click",["addPickedUnalloc",`${domainId}`])} ${picked?"":"disabled"}>${i18n("Добавить выбранные")} (${picked})</button>
-    <button type="button" class="btn pri s" ${onEv("click",["addAllUnalloc",`${domainId}`])}>${i18n("Добавить все")} (${add.length})</button>
+    <button type="button" class="btn s" ${onEv("click",["addPickedUnalloc",`${domainId}`])} ${picked&&!whyP?"":"disabled"}${whyP?` data-tip="${escHtml(whyP)}"`:""}>${i18n("Добавить выбранные")} (${picked})</button>
+    <button type="button" class="btn pri s" ${whyA?`disabled data-tip="${escHtml(whyA)}"`:onEv("click",["addAllUnalloc",`${domainId}`])}>${i18n("Добавить все")} (${add.length})</button>
   </div>`;
 }
 function unallocServersHtml(domainId){
@@ -18134,7 +18187,7 @@ function unallocServersHtml(domainId){
     const rowClick=` ${onEv("click",["pick",`${r.id}`])}`;
     const btn=r.added
       ?`<span class="unalloc-added"><span class="unalloc-added-st">Добавлен</span><button type="button" class="btn s" ${onEv("click",onEv.stop,["goAddedServer",`${r.id}`])}>Перейти</button></span>`
-      :`<button type="button" class="btn pri s" ${onEv("click",onEv.stop,addAct)}>${i18n("Добавить в домен")}</button>`;
+      :(why=>`<button type="button" class="btn pri s" ${why?`disabled data-tip="${escHtml(why)}"`:onEv("click",onEv.stop,addAct)}>${i18n("Добавить в домен")}</button>`)(srvLicReason(domainId));
     const chk=r.added?`<span class="unalloc-chk"></span>`
       :`<span class="unalloc-chk"><input type="checkbox" aria-label="${escHtml(i18n("Выбрать")+" "+(r.ip||r.name))}" ${sel2.has(r.id)?"checked":""} ${onEv("click",onEv.stop)} ${onEv("change",["toggleUnallocPick",`${domainId}`,`${r.id}`,onEv.checked])}></span>`;
     return `<div class="it"${rowClick}>
@@ -30062,7 +30115,7 @@ function srvPeers(n){
 function srvOverErr(n){
   const p=srvPeers(n),o=p?.peers.filter(r=>r.over)||[];if(!o.length)return"";
   const a=p.own.range;
-  if(o.length>1)return bridgeT("Порты {от}–{до} пересекаются с {N} серверами за адресом {ip}.",{от:a[0],до:a[1],N:o.length,ip:p.ip});
+  if(o.length>1)return bridgeT(plural(o.length,"Порты {от}–{до} пересекаются с {N} сервером за адресом {ip}.|Порты {от}–{до} пересекаются с {N} серверами за адресом {ip}.|Порты {от}–{до} пересекаются с {N} серверами за адресом {ip}."),{от:a[0],до:a[1],N:o.length,ip:p.ip});
   return bridgeT("Порты {от}–{до} пересекаются с сервером «{имя}» ({от2}–{до2}). Задать другой размер диапазона или другой порт сервера.",{от:a[0],до:a[1],имя:locName(o[0].s),от2:o[0].range[0],до2:o[0].range[1]});
 }
 function srvPeersHtml(n){
@@ -30072,7 +30125,7 @@ function srvPeersHtml(n){
     <thead><tr><th>${i18n("Сервер")}</th><th>${i18n("Внутренний адрес")}</th><th>${i18n("Порты")}</th></tr></thead><tbody>${rows.map(r=>`<tr class="${r.over?"net-over":""}">
       <td>${escHtml(r.own?bridgeT("{имя} (этот сервер)",{имя:locName(r.s)}):locName(r.s))}</td><td class="mono">${escHtml(r.s.ip||"")}</td>
       <td>${rg(r)}${r.over?` <span class="net-over-tag">${lu("triangle-alert")} ${i18n("пересечение")}</span>`:""}</td></tr>`).join("")}</tbody></table></div>`:"";
-  const fwd=p.own.range?`<div class="bk-hint">${escHtml(bridgeT("На роутере {ip} перенаправьте порты {от}–{до} на {внутренний}, те же порты.",{ip:p.ip,от:p.own.range[0],до:p.own.range[1],внутренний:n.ip||""}))}</div>`:"";
+  const fwd=p.own.range?`<div class="bk-hint">${escHtml(bridgeT("На роутере {ip} перенаправить порты {от}–{до} на {внутренний}, те же порты.",{ip:p.ip,от:p.own.range[0],до:p.own.range[1],внутренний:n.ip||""}))}</div>`:"";
   return`<div class="sub net-peers-h">${escHtml(bridgeT("Серверы за адресом {ip}",{ip:p.ip}))}</div>${tbl}${fwd}`;
 }
 // Ошибка на вкладке «Сеть» закрывает план: сервер отказал бы в такой правке. Пересечение диапазонов (A25) закрывает план,
@@ -46085,7 +46138,7 @@ function folderAddBtn(){return!needsMet(DOMAIN_TAB_NEEDS.cams)?"":`<button type=
 function addSplitItems(n){
   const items=[];
   if(handOf(n,"domain")){
-    if(needsMet(DOMAIN_TAB_NEEDS.srvs))items.push(["Серверы…",`openAddServers('${n.id}')`]);
+    if(needsMet(DOMAIN_TAB_NEEDS.srvs))items.push(["Серверы…",`openAddServers('${n.id}')`,srvLicReason(n.id)]);
     if(canCreateKind("archive"))items.push(["Хранилище…",`addArchive('${n.id}')`]);
   }
   if(handOf(n,"server")&&WIZ.svc)items.push(["Службу…","openW('svc')"]);
@@ -46107,7 +46160,7 @@ function addSplitMenu(e,id){
   e.stopPropagation();
   const f=find(id),btn=e.currentTarget;if(!f)return;
   const menu=document.getElementById("tctx");if(!menu)return;
-  menu.innerHTML=addSplitItems(f.n).map(([l,a])=>tctxItem(i18n(l),`closeTreeCtx();${a}`,tctxPlusIcon())).join("");
+  menu.innerHTML=addSplitItems(f.n).map(([l,a,why])=>tctxItem(i18n(l),`closeTreeCtx();${a}`,tctxPlusIcon(),!!why,"",why)).join("");
   menu.classList.add("open");btn.setAttribute("aria-expanded","true");
   menu.style.left="0px";menu.style.top="0px";
   const r=btn.getBoundingClientRect(),mw=menu.offsetWidth,mh=menu.offsetHeight;
@@ -46418,7 +46471,7 @@ function renderServerAdd(){
   wb.style.display=step?"":"none";wb.textContent=i18n("Назад");
   wn.textContent=step?`${i18n("Добавить")} ${n} ${i18n(plural(n,"сервер|сервера|серверов"))}`:i18n("Далее");
   // F89: в лицензии нет места или отмечено больше свободных мест — кнопка неактивна, причина в подвале
-  const why=srvLicReason(did)||srvLicOver(did,n);
+  const why=srvLicWhy(did,ipPicked());
   wn.disabled=!n||!!wizd.ipAdding||!!why;
   if(why)wn.dataset.tip=why;else delete wn.dataset.tip;
   document.getElementById("wizFoot").classList.toggle("wiz-lic",!!why);
@@ -47796,12 +47849,13 @@ function bulkAddToDomainMenu(e){
   e.stopPropagation();
   const k=bulkUnallocServers(bulkScopeNodes()).length;if(!k)return;
   bulkOpenMenuAt(e.currentTarget,[`<div class="tctx-head">${i18n("Добавить в домен")} (${k})</div>`,
-    ...domains.map(d=>tctxItem(escHtml(locName(d))+(d.online===false?` — ${i18n("нет связи")}`:""),`bulkAddToDomain('${d.id}')`,`<span class="tctx-ic">${ic("domain")}</span>`,d.online===false))].join(""));
+    ...domains.map(d=>{const why=srvLicWhy(d.id,bulkUnallocServers(bulkScopeNodes()));return tctxItem(escHtml(locName(d))+(d.online===false?` — ${i18n("нет связи")}`:""),`bulkAddToDomain('${d.id}')`,`<span class="tctx-ic">${ic("domain")}</span>`,d.online===false||!!why,"",why)})].join(""));
 }
 function bulkAddToDomain(did,sure){
   closeTreeCtx();
   const d=domainById(did);if(!d)return;
   const list=bulkUnallocServers(bulkScopeNodes());if(!list.length)return;
+  {const why=srvLicWhy(d.id,list);if(why){toast(why);return}}
   const knock=list.filter(s=>s.fingerprint);
   if(knock.length&&!sure){askFingerprints(knock,()=>bulkAddToDomain(did,true));return}
   const back=list.map(s=>{const from=domainById(unallocDomainOf(s.id));return{s,from,i:from?from.unallocServers.indexOf(s):-1}});
@@ -48113,7 +48167,7 @@ function bulkMenu(e){
     ...(cr?[tctxItem(`${i18n("Учётные данные…")}${of(cr)}`,`closeTreeCtx();bulkGoTab('gen','bkUser')`)]:[]),
     ...(rn?[tctxItem(`${i18n("Переименовать по шаблону…")}${of(rn)}`,`closeTreeCtx();bulkRenameDialog()`)]:[]),
     ...(ex?[tctxItem(`${i18n("Исключить из домена")}${of(ex)}`,`bulkExcludeServers()`)]:[]),
-    ...domains.filter(()=>bulkUnallocServers(sc).length).map(d=>tctxItem(`${i18n("Добавить в домен")} «${escHtml(locName(d))}»${of(bulkUnallocServers(sc).length)}`,`bulkAddToDomain('${d.id}')`,null,d.online===false)),
+    ...domains.filter(()=>bulkUnallocServers(sc).length).map(d=>{const why=srvLicWhy(d.id,bulkUnallocServers(sc));return tctxItem(`${i18n("Добавить в домен")} «${escHtml(locName(d))}»${of(bulkUnallocServers(sc).length)}`,`bulkAddToDomain('${d.id}')`,null,d.online===false||!!why,"",why)}),
     ...(cams?[tctxItem(`${i18n("Отметить их камеры")} (${cams})`,`closeTreeCtx();bulkMarkSoloCams()`,`<span class="tctx-ic">${SEL_IC}</span>`)]:[]),
     ...(on?[tctxItem(`${i18n("Оставить в выборке только их")} (${sc.length})`,`bulkKeepScope()`)]:[]),
     tctxSep(),

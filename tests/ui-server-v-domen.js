@@ -10,7 +10,7 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
   const id = (n) => `${n}-0000-4000-8000-000000000000`;
   const D1 = id(10000001), D2 = id(10000002);
   const SKLAD = id(20000002), LOGIST = id(20000009), OHRANA = id(20000010), OFIS = id(20000001);
-  const GARAZH = id(20000017), PROHOD = id(20000024);
+  const GARAZH = id(20000017), PROHOD = id(20000024), SEVER = id(20000008);
   const main = () => document.getElementById("main");
   const toasts = () => toastList.map((t) => t.text).join(" | ");
   const inDom = (d, sid) => domains.find((x) => x.id === d).servers.some((x) => x.id === sid);
@@ -21,8 +21,8 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
   const typeIn = (el, v) => { el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); };
   // Серверы без связи и коробки камер (class camera: после приёма записи сервера нет) в этих сценариях не годятся как «обычные»
   const plain = domains.find((d) => d.id === D1).unallocServers.filter((s) => s.online !== false && s.cls !== "camera").map((s) => s.id);
-  const [KOTEL, SECOND, THIRD] = plain;
-  ok(plain.length >= 3, "в Домене 1 есть три обычных нераспределённых сервера на связи: " + plain.length);
+  const [KOTEL, SECOND, THIRD, FOURTH] = plain;
+  ok(plain.length >= 4, "в Домене 1 есть четыре обычных нераспределённых сервера на связи: " + plain.length);
   const PL = "Публичный IP", RL = "Размер диапазона портов";
   window.addEventListener("error", (e) => ok(false, "ошибка страницы: " + e.message));
 
@@ -40,7 +40,7 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
   const trs = () => [...peers().querySelectorAll("tbody tr")];
   ok(trs().length === 2 && /\(этот сервер\)/.test(trs()[0].textContent) && /10\.20\.2\.10/.test(trs()[0].textContent) && /Логистика/.test(trs()[1].textContent) && /10\.20\.2\.21/.test(trs()[1].textContent), "в таблице этот сервер и «Логистика» с внутренними адресами");
   ok(trs().every((t) => /пересечение/.test(t.textContent) && /20111–20120/.test(t.textContent)), "обе строки помечены «пересечение», порты 20111–20120");
-  ok(/На роутере 88\.78\.12\.40 перенаправьте порты 20111–20120 на 10\.20\.2\.10, те же порты\./.test(peers().textContent), "строка проброса портов");
+  ok(/На роутере 88\.78\.12\.40 перенаправить порты 20111–20120 на 10\.20\.2\.10, те же порты\./.test(peers().textContent), "строка проброса портов");
   ok(!/Охрана|Офис|Север/.test(trs().map((t) => t.textContent).join()), "серверы без этого внешнего адреса и чужих доменов в таблицу не входят");
 
   // Правка при вводе: поле остаётся тем же элементом, ошибка и таблица меняются на месте
@@ -52,11 +52,21 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
   const pub = main().querySelector(`input[data-df="${PL}"]`);
   typeIn(pub, "88.78.12.41");
   ok(range() === r0 && range().getAttribute("aria-invalid") === "false" && /^Сервер занимает порты 20111–20115\.$/.test(hint()), "другой внешний адрес: ошибки нет: " + hint());
-  ok(/Серверы за адресом 88\.78\.12\.41/.test(peers().textContent) && !peers().querySelector("table") && /перенаправьте порты 20111–20115 на 10\.20\.2\.10/.test(peers().textContent), "один сервер за адресом: таблицы нет, только строка проброса");
+  ok(/Серверы за адресом 88\.78\.12\.41/.test(peers().textContent) && !peers().querySelector("table") && /перенаправить порты 20111–20115 на 10\.20\.2\.10/.test(peers().textContent), "один сервер за адресом: таблицы нет, только строка проброса");
   ok(srvNetBlock(find(SKLAD).n) === "", "ошибки нет — план не закрыт");
   typeIn(pub, "88.78.12.40");
   ok(range().getAttribute("aria-invalid") === "true" && peers().querySelectorAll("tbody tr").length === 2, "вернули адрес — ошибка и таблица вернулись");
   typeIn(r0, "10");
+  ok(srvNetBlock(find(SKLAD).n) === "" && range().getAttribute("aria-invalid") === "true", "размер вернули к сохранённому: правки нет, план не закрыт, ошибка на вкладке осталась");
+  // Пересечение, которое уже есть на серверах, план правки другого поля не закрывает
+  const dns = main().querySelector('input[data-df="DNS"]');
+  typeIn(dns, "1.1.1.1");
+  ok(srvNetBlock(find(SKLAD).n) === "", "правка DNS при старом пересечении: план не закрыт");
+  cardPlan();
+  ok(await until(() => document.getElementById("bmodal").classList.contains("open")), "план правки DNS открылся");
+  closeBulkModal();
+  cardReset();
+  ok(srvNetBlock(find(SKLAD).n) === "" && !cardDiff().length, "черновик сброшен");
 
   // Другой порт сервера (кэш), несколько серверов, чужой домен
   const L = find(LOGIST).n, O = find(OHRANA).n, F = find(OFIS).n;
@@ -73,7 +83,7 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
 
   // ── F89. Лицензия на серверы ─────────────────────────────────────────────────
   ok(await until(() => srvLicFree(D2) === 0 && srvLicFree(D1) > 0), "лицензия servers прочитана по доменам: Домен 2 без места");
-  const why2 = "В лицензии нет места для нового сервера: 5 из 5. Сначала добавьте сервер в лицензию.";
+  const why2 = "В лицензии нет места для нового сервера: 5 из 5. Сначала добавить сервер в лицензию.";
   ok(srvLicReason(D2) === why2 && srvLicReason(D1) === "", "причина: " + srvLicReason(D2));
   const item2 = srvAddItem(D2, ["x"]), item1 = srvAddItem(D1, ["x"]);
   ok(/disabled/.test(item2) && item2.includes('data-tip="' + why2 + '"') && !/disabled/.test(item1), "пункт меню «Добавить серверы…»: Домен 2 неактивен с подсказкой, Домен 1 доступен");
@@ -108,7 +118,8 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
   const standB = ConsolemApi.create({ server: ConsolemServer.create({ fixture: window.CONSOLEM_FIXTURE, fixtures: window.CONSOLEM_FIXTURES, openapi: window.CONSOLEM_OPENAPI, testSupport: true }) });
   const apiKeys = ["raw", "get", "post", "put", "patch", "del", "subscribe"], apiOrig = {};
   apiKeys.forEach((k) => { apiOrig[k] = API[k]; API[k] = standB[k]; });
-  standB.subscribe(apiOnEvent, apiReload);
+  let muted = false;
+  standB.subscribe((m) => { if (!muted) apiOnEvent(m); }, apiReload);
   lnkWait.clear();
   opRunning.clear();
 
@@ -117,6 +128,16 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
   const post = API.post;
   API.post = function (path, body, ...rest) { if (path === "/operations") posts.push(body); return post.call(this, path, body, ...rest); };
   const picked = (...ids) => { wizd.ipPick = new Set(ids.map((x) => "srv:" + x)); wd(); };
+  // Сервер без связи в очередь ожидания через окно
+  const waitAdd = async (uid) => {
+    openAddServers(D1);
+    picked(uid);
+    wn().click();
+    wn().click();
+    if (await until(confirmOpen, 3000)) await confirmWith(null);
+    return until(() => lnkHas(uid));
+  };
+  const clearToasts = () => { toastList.slice().forEach((t) => { try { t.el.remove(); } catch (e) {} }); toastList.length = 0; };
   openAddServers(D1);
   picked(KOTEL, GARAZH);
   const offRow = srvRows().find((r) => r.serverId === GARAZH);
@@ -173,13 +194,102 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
   const cancelPost = API.post;
   API.post = (path, ...rest) => /\/cancel$/.test(path) ? Promise.reject({ status: 409, problem: { code: "CONFLICT" } }) : cancelPost.call(API, path, ...rest);
   main().querySelector(`[data-lnk-uid="${PROHOD}"] .btn`).click();
-  ok(await until(() => /Сервер уже вошёл в домен/.test(toasts())), "отказ отмены (409): «Сервер уже вошёл в домен»");
+  ok(await until(() => /Конфликт|CONFLICT|конфликт/i.test(toasts()) || !main().querySelector(`[data-lnk-uid="${PROHOD}"] .btn[data-loading]`)), "отказ отмены (409): шаг ещё ждёт — строка снова доступна");
   API.post = cancelPost;
-  ok(lnkHas(PROHOD), "операция ещё ждёт — строка осталась");
+  ok(lnkHas(PROHOD) && !/Сервер уже вошёл/.test(toasts()), "шаг ещё ждёт: ложного «уже вошёл» нет");
   main().querySelector(`[data-lnk-uid="${PROHOD}"] .btn`).click();
   ok(await until(() => !lnkHas(PROHOD)), "«Отменить» снимает ожидание");
   ok(/Консоль отменила добавление сервера «Сервер — Проходная-2»/.test(toasts()), "тост «Консоль отменила добавление сервера «…»»");
   ok(!inDom(D1, PROHOD) && !busyIds().has(PROHOD) && !main().querySelector(".lnk-blk"), "сервер не в домене, не занят, блок пуст");
+
+  // Отмена: ответ приходит позже события operation.finished — тост всё равно один
+  ok(await waitAdd(PROHOD), "сервер ждёт связи снова");
+  clearToasts();
+  const slowPost = API.post;
+  API.post = (path, ...rest) => /\/cancel$/.test(path) ? slowPost.call(API, path, ...rest).then(async (x) => { await sleep(400); return x; }) : slowPost.call(API, path, ...rest);
+  main().querySelector(`[data-lnk-uid="${PROHOD}"] .btn`)?.click() ?? lnkCancel([...lnkWait.values()].find((w) => w.uid === PROHOD).opId, PROHOD);
+  ok(await until(() => !lnkHas(PROHOD)), "ожидание снято");
+  await sleep(600);
+  API.post = slowPost;
+  ok(toastList.filter((t) => /Консоль отменила добавление сервера «Сервер — Проходная-2»/.test(t.text)).reduce((n, t) => n + t.n, 0) === 1, "тост «Консоль отменила…» показан один раз: " + toasts());
+
+  // Поток потерян: отмена прошла, события нет. Перечитывание снимает строку и занятость
+  ok(await waitAdd(PROHOD), "сервер ждёт связи, поток события не доставит");
+  muted = true;
+  await API.post(`/operations/${lnkWait.get(PROHOD).opId}/cancel`);
+  await sleep(300);
+  ok(lnkHas(PROHOD) && busyIds().has(PROHOD), "события нет: строка и занятость на месте");
+  await apiReload();
+  ok(await until(() => !lnkHas(PROHOD) && !busyIds().has(PROHOD)), "после перечитывания строки нет, сервер не занят");
+  muted = false;
+
+  // Часть операций упала — итог остальных не теряется
+  {
+    const sv = servers.find((x) => x.id === SECOND), pr = servers.find((x) => x.id === PROHOD);
+    const orig = API.post;
+    let n = 0;
+    API.post = function (path, ...rest) { if (path === "/operations" && ++n === 2) return Promise.reject({ status: 0, problem: null }); return orig.call(this, path, ...rest); };
+    const res = await serversAssign([{ s: sv, domainId: D1, allocated: true, gate: true }, { s: pr, domainId: D1, allocated: true, gate: true }]);
+    API.post = orig;
+    ok(res.done.some((r) => r.id === SECOND) && res.failed.some((f) => f.serverId === PROHOD), "вторая часть упала: «" + (find(SECOND)?.n.name) + "» принят, сервер без связи — в failed: " + JSON.stringify(res.failed));
+    ok(!lnkHas(PROHOD), "упавшая часть не оставила ожидания");
+  }
+
+  // 409 при отмене, когда сервер уже вошёл (событие потеряно): тост «вошёл в домен» по итогу шага
+  ok(await waitAdd(PROHOD), "сервер без связи снова ждёт");
+  muted = true;
+  await API.raw("POST", "/test/events", { type: "unit.link", deviceId: PROHOD, online: true });
+  ok(await until(async () => (await API.get(`/operations/${lnkWait.get(PROHOD).opId}`)).state === "done"), "связь появилась: операция закончилась на сервере");
+  clearToasts();
+  const post409 = API.post;
+  API.post = (path, ...rest) => /\/cancel$/.test(path) ? Promise.reject({ status: 409, problem: { code: "CONFLICT" } }) : post409.call(API, path, ...rest);
+  main().querySelector(`[data-lnk-uid="${PROHOD}"] .btn`)?.click() ?? lnkCancel(lnkWait.get(PROHOD).opId, PROHOD);
+  ok(await until(() => inDom(D1, PROHOD) && !lnkHas(PROHOD)), "409: итог шага прочитан — сервер в домене, ожидания нет");
+  API.post = post409;
+  ok(/Сервер «Сервер — Проходная-2» вошёл в домен «Домен 1»/.test(toasts()), "тост по итогу шага: «вошёл в домен»: " + toasts());
+  muted = false;
+
+  // Мелочи: места, дата ожидания, одно чтение лицензии
+  ok(srvLicN([{ cls: "camera" }, { cls: "server" }, { serverId: "нет" }]) === 2, "коробка камеры не входит в счёт выбранных");
+  ok(/^\d\d:\d\d$/.test(lnkSince(new Date().toISOString())) && /^\d\d\.\d\d \d\d:\d\d$/.test(lnkSince(new Date(Date.now() - 3 * 864e5).toISOString())), "«ждёт с»: сегодня — время, раньше — дата и время");
+  {
+    const gets = [], g = API.get;
+    API.get = function (path, ...rest) { gets.push(path); return g.call(this, path, ...rest); };
+    await srvLicLoad(null, true);
+    API.get = g;
+    ok(gets.filter((p) => /^\/licenses/.test(p)).join() === "/licenses/keys", "лицензия — одно чтение GET /licenses/keys: " + gets.join());
+  }
+  {
+    const saved1 = srvLic.get(D1);
+    srvLic.set(D1, { total: 10, used: 5 });
+    ok(srvLicFree(D1) === 5, "места по ключу: 5");
+    lnkWait.set("тест", { opId: "o", uid: "тест", domainId: D1, since: new Date().toISOString() });
+    ok(srvLicFree(D1) === 4, "ждущий сервер занимает место: 4");
+    lnkWait.delete("тест");
+    srvLic.set(D1, saved1);
+  }
+
+  // ── F89: выход сервера из домена освобождает место, приём считает сервер ───────────
+  srvLic.set(D2, { total: 5, used: 5 });
+  ok(/disabled/.test(srvAddItem(D2, ["x"])), "Домен 2 без места: пункт неактивен");
+  excludeFromDomainRun(SEVER);
+  ok(await until(() => srvLicFree(D2) === 1 && !/disabled/.test(srvAddItem(D2, ["x"]))), "сервер вышел из Домена 2: лицензия перечитана, «Добавить серверы…» снова доступен");
+  const fill = await serversAssign([{ s: servers.find((x) => x.id === FOURTH), domainId: D2, allocated: true }]);
+  ok(fill.done.length === 1, "пока место есть, сервер принят в Домен 2 (checkLicense проходит)");
+  ok(await until(() => srvLicFree(D2) === 0 && /disabled/.test(srvAddItem(D2, ["x"]))), "место занято: пункт снова неактивен");
+  // Домен полон: входы закрыты, а запрос в обход кэша отказ получает от сервера
+  ok(/disabled/.test(unallocBulkBar(D2)) && /data-tip="В лицензии нет места/.test(unallocBulkBar(D2)), "панель «Добавить все / выбранные» в Домене 2 неактивна с причиной");
+  const used0 = (await API.get("/licenses", { domainId: D2 })).items.find((l) => l.kind === "servers").used;
+  clearToasts();
+  addUnallocServers([SEVER], D2);
+  ok(/В лицензии нет места для нового сервера: 5 из 5/.test(toasts()), "addUnallocServers в полный домен: отказ с причиной, запроса нет");
+  ok(!(await addToDomain(SEVER, D2, true)) && /В лицензии нет места/.test(toasts()), "addToDomain в полный домен: отказ с причиной");
+  srvLic.set(D2, { total: null, used: 0 });
+  clearToasts();
+  const lost = await addToDomain(SEVER, D2, true);
+  ok(!lost && /В лицензии нет места для нового сервера\. Сначала добавить сервер в лицензию\./.test(toasts()), "кэш устарел: сервер отказал LICENSE_EXCEEDED, консоль показала причину: " + toasts());
+  ok((await API.get("/licenses", { domainId: D2 })).items.find((l) => l.kind === "servers").used === used0 && used0 === 5, "used остался 5");
+  await srvLicLoad(null, true);
 
   // ── F89 + сервер: отказ LICENSE_EXCEEDED показан на проверке ──────────────────────
   const real = srvLic.get(D2);
@@ -192,7 +302,7 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
   wn().click();
   wn().click();
   if (await until(confirmOpen, 3000)) await confirmWith(null);
-  ok(await until(() => /В лицензии нет места для нового сервера\. Сначала добавьте сервер в лицензию\./.test(document.getElementById("wbd")?.textContent || "")), "сервер отказал LICENSE_EXCEEDED: причина в колонке «Что будет»");
+  ok(await until(() => /В лицензии нет места для нового сервера\. Сначала добавить сервер в лицензию\./.test(document.getElementById("wbd")?.textContent || "")), "сервер отказал LICENSE_EXCEEDED: причина в колонке «Что будет»");
   srvLic.set(D2, real);
   closeWizard();
   apiKeys.forEach((k) => { API[k] = apiOrig[k]; });
