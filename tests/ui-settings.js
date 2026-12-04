@@ -37,7 +37,9 @@ UiCheck(async ({ ok, until }) => {
   sys = "lic";
   paint();
   // Лицензии по ключам — заглушка, пока нет ответа на запрос 2026-11-06-094022Z-mockup-domain-licenses
-  ok(/Professional/.test(document.body.textContent) && /72785-4410/.test(document.body.textContent), "лицензии — карточки ключей");
+  // Страница через API (прототип 132): ключи набора приходят с GET /licenses/keys
+  if (typeof licKeysLoad === "function") ok(await until(() => /Professional/.test(document.body.textContent) && /AX-PRO-2026-0001/.test(document.body.textContent)), "лицензии — карточки ключей с сервера");
+  else ok(/Professional/.test(document.body.textContent) && /72785-4410/.test(document.body.textContent), "лицензии — карточки ключей");
   // Журнал
   goApp("log");
   ok(LOG_ROWS.length > 0 && /^\d\d:\d\d$/.test(LOG_ROWS[0][0]), "журнал с сервера: " + LOG_ROWS.length + ", первое в " + LOG_ROWS[0][0]);

@@ -4125,6 +4125,7 @@ body:has(.ttu) #tst:not(.in-fs){bottom:144px}
 <!-- ONE PSIM: мост по ONE.PSIM.PrototypeKit, подключён после стилей прототипа -->
 <link rel="stylesheet" href="assets/one-psim/bridge.css">
 <script src="assets/i18n-en.js"></script>
+<script src="assets/i18n-en-132.js"></script>
 <!-- API: контракт, эталонный набор, встроенный сервер и клиент (api/README.md) -->
 <script src="api/openapi.js"></script>
 <script src="api/fixture.js"></script>
@@ -29959,7 +29960,7 @@ function licDomRest(L,j,f){
   if(free<0){const t=`${i18n("в ключе не хватает")} ${-free}`;
     return lim==null?{n:0,short:true,txt:t,say:t}:{n:0,short:true,txt:`0 · ${t}`,say:`${i18n("свободно")} 0, ${t}`}}
   const n=lim==null?free:Math.min(free,lim-by);
-  return{n,short:false,txt:String(n),say:`${i18n("свободно")} ${n}`};
+  return{n,short:false,txt:licTot(n),say:`${i18n("свободно")} ${licTot(n)}`};
 }
 function licShortState(L){
   if(L.state==="expiring")return`${i18n("Кончается через")} ${licDays(L.days)}`;
@@ -29990,7 +29991,7 @@ function domLicFeatRow(L,j,f){
   const lim=f.lim[j],r=licDomRest(L,j,f),over=f.used>f.total||(lim!=null&&f.by[j]>lim);
   return`<tr class="${over?"lic-over":""}"><td data-tip="${escHtml(i18n(f.n))}">${escHtml(i18n(f.n))}<div class="lic-nbar">${licBar(L,f)}</div></td><td>${licBar(L,f)}</td>
     <td class="lic-num" data-h="${escHtml(i18n("Этот домен"))}" data-tip="${escHtml(`${f.by[j]}${lim!=null?` ${i18n("из лимита")} ${lim}`:""}`)}"><b>${f.by[j]}</b>${lim!=null?` ${i18n("из лимита")} ${lim}`:""}</td>
-    <td class="lic-num" data-h="${escHtml(i18n("Весь ключ"))}">${f.used} ${i18n("из")} ${f.total}</td>
+    <td class="lic-num" data-h="${escHtml(i18n("Весь ключ"))}">${f.used} ${i18n("из")} ${escHtml(licTot(f.total))}</td>
     <td class="lic-num" data-h="${escHtml(i18n("Домен может взять ещё"))}" data-tip="${escHtml(r.txt)}">${r.short?`<span class="lic-neg">${escHtml(r.txt)}</span>`:r.n}</td></tr>`;
 }
 // Вкладка «Лицензии» домена: тот же ключ, что в «Опциях», но глазами одного домена
@@ -30019,7 +30020,7 @@ function domLicTiles(d){
   const L=licOfDomain(d);
   if(!L)return"";
   const j=L.doms.indexOf(d),f=licCamFeat(L),r=f?licDomRest(L,j,f):null;
-  return`<button type="button" class="mc" data-dom-lic-tile ${onEv("click",["goTab","lic"])}><span>${i18n("Лицензии камер")}</span><b>${f?`${f.by[j]} ${i18n("из")} ${f.lim[j]??f.total}`:i18n("нет")}</b></button>
+  return`<button type="button" class="mc" data-dom-lic-tile ${onEv("click",["goTab","lic"])}><span>${i18n("Лицензии камер")}</span><b>${f?`${f.by[j]} ${i18n("из")} ${escHtml(f.lim[j]??licTot(f.total))}`:i18n("нет")}</b></button>
     <button type="button" class="mc" data-dom-lic-rest ${onEv("click",["goTab","lic"])}><span>${i18n("Лицензий камер свободно")}</span><b class="${r&&r.n<=0?"lic-warn":""}">${r?escHtml(r.txt):i18n("нет")}</b></button>
     <button type="button" class="mc" data-dom-lic-key ${onEv("click",["goTab","lic"])}><span>${i18n("Ключ домена")}</span><b>${escHtml(licShortState(L))}</b></button>`;
 }
@@ -39137,7 +39138,7 @@ const LIC_PRODUCTS={demo:"Demo",free:"Free",start:"Start",professional:"Professi
 // Ключи с сервера в виде экрана: dom — номера доменов в списке domains; f[код] = [[занято в домене 1, в домене 2…], всего];
 // lim[код] = [лимит домена 1, домена 2…], null — без ограничения. Всего null (без предела) — Infinity.
 // hid — домены ключа, которых нет в дереве: PATCH их сохраняет. api — ключ как есть, для отмены
-let LIC_KEYS=[],licKeysSt=null,licKeysErr="",licKeysP=null,licOwn={};
+let LIC_KEYS=[],licKeysSt=null,licKeysErr="",licKeysP=null,licOwn={},licLoadN=0,licDomSig="";
 const LIC_LABELS={},LIC_NAMES={},licOpen=new Set();
 function licFromApi(k){
   const dom=[],seen=[];
@@ -39153,14 +39154,17 @@ function licFromApi(k){
   return{id:k.id,serial:k.serial,product:LIC_PRODUCTS[k.product]||k.product,edition:k.edition||"",days,expiresAt:k.expiresAt,state:k.state,stateText:k.stateText||"",
     dom,f,lim,lab,hid:k.domainIds.filter(id=>!seen.includes(id)),fileId:k.fileId||"",version:k.version,api:k};
 }
+// Ключи держат номера доменов в списке domains. Список пересобран (hwFill: домен удалён, кэш перечитан) — номера заново по id
+function licSync(){const sig=domains.map(d=>d.id).join();if(sig!==licDomSig){licDomSig=sig;LIC_KEYS=LIC_KEYS.map(k=>licFromApi(k.api))}}
 function licRepaintAll(){if(app==="sys"&&sys==="lic")sysUI();else if(app==="hw")paint()}
 // Ключи читаются один раз и после каждой записи (force). Без listLicenseKeys ключей нет: страница говорит об этом
 function licKeysLoad(force){
   if(!can("listLicenseKeys")){LIC_KEYS=[];licKeysSt="off";return Promise.resolve()}
   if(licKeysP&&!force)return licKeysP;
   if(licKeysSt!=="ok")licKeysSt="loading";
-  return licKeysP=API.get("/licenses/keys").then(r=>{LIC_KEYS=r.items.map(licFromApi);licKeysSt="ok";licOwn={};licOpen.clear();licRepaintAll()},
-    e=>{licKeysSt="err";licKeysErr=problemText(e);licKeysP=null;licRepaintAll()});
+  const n=++licLoadN;
+  return licKeysP=API.get("/licenses/keys").then(r=>{if(n!==licLoadN)return;LIC_KEYS=r.items.map(licFromApi);licDomSig=domains.map(d=>d.id).join();licKeysSt="ok";licOwn={};licOpen.clear();licRepaintAll()},
+    e=>{if(n!==licLoadN)return;licKeysSt="err";licKeysErr=problemText(e);licKeysP=null;licRepaintAll()});
 }
 function licKeysRetry(){licKeysLoad(true);licRepaintAll()}
 function licFeatName(c){return LIC_LABELS[c]||(LIC_FEATS.find(x=>x[0]===c)||[c,c])[1]}
@@ -39171,6 +39175,7 @@ function licDoms(k){return k.dom.map(i=>domains[i]).filter(Boolean)}
 function licKeys(){
   if(licKeysSt===null)licKeysLoad();
   if(licKeysSt!=="ok")return[];
+  licSync();
   const ks=LIC_KEYS.map(k=>({...k,doms:licDoms(k)}));
   domains.forEach((d,i)=>{if(!ks.some(k=>k.doms.includes(d)))ks.push({id:"none-"+i,none:true,product:"—",serial:"—",days:null,state:"missing",dom:[i],doms:[d],lim:{},f:{},lab:{}})});
   return ks;
@@ -39256,7 +39261,7 @@ function licCard(K){
   const acts=L.none?(can("createLicenseKey")?`<button type="button" class="btn s pri" ${onEv("click",["licWzOpen","",String(L.dom[0])])}>${i18n("Добавить ключ…")}</button>`:"")
     :`${can("patchLicenseKey")?`<button type="button" class="btn s" ${ro?"disabled":""} ${onEv("click",["licWzOpen",L.id])}>${i18n(L.doms.length?"Домены и лимиты…":"Назначить домены…")}</button>`:""}<button type="button" class="btn s" ${ro?"disabled":""} ${onEv("click",["licLoadKey",L.id])}>${i18n("Заменить ключ…")}</button>`;
   const ed=L.edition&&L.edition!=="free"?`<div><span>${i18n("Редакция")}</span><b>${escHtml(L.edition)}</b></div>`:"";
-  return`<div class="card lic-card lic-${L.state}" data-lic="${L.id}"><div class="ch lic-hd"><span class="lic-dn">${escHtml(licKeyName(L))}</span>${licEdChip(L)}${shared?`<span class="lic-st lic-st-mu">${i18n("Общий")} · ${L.doms.length} ${i18n(plural(L.doms.length,"домен|домена|доменов"))}</span>`:""}${licStateChip(L)}
+  return`<div class="card lic-card lic-${L.state}" data-lic="${escHtml(L.id)}"><div class="ch lic-hd"><span class="lic-dn">${escHtml(licKeyName(L))}</span>${licEdChip(L)}${shared?`<span class="lic-st lic-st-mu">${i18n("Общий")} · ${L.doms.length} ${i18n(plural(L.doms.length,"домен|домена|доменов"))}</span>`:""}${licStateChip(L)}
       <span class="lic-acts">${acts}</span></div>
     <div class="cb">
       ${L.none?"":`<div class="lic-meta"><div><span>${i18n("Тип")}</span><b>${escHtml(L.product)}</b></div>${ed}<div><span>${i18n("Серийный номер")}</span><b>${escHtml(L.serial)}</b></div>
@@ -39278,7 +39283,7 @@ function licUI(o){
   if(licKeysSt!=="ok"){
     const msg=licKeysSt==="loading"?`<p class="sub" role="status">${i18n("Консоль читает ключи с сервера…")}</p>`
       :licKeysSt==="off"?`<div class="nt" role="note">${i18n("Система не показывает ключи лицензий. Ключи можно посмотреть в Axxon One.")}</div>`
-      :`<div class="nt err" role="alert">${i18n("Консоль не прочла ключи")}: ${escHtml(licKeysErr)} <button type="button" class="lk lk-act" ${onEv("click",["licKeysRetry"])}>${i18n("Повторить")}</button></div>`;
+      :`<div class="nt err" role="alert">${i18n("Консоль не прочла ключи.")} ${escHtml(licKeysErr)} <button type="button" class="lk lk-act" ${onEv("click",["licKeysRetry"])}>${i18n("Повторить")}</button></div>`;
     paintMain(hd("")+`<div class="sc op-page">${where}${msg}</div>`);return;
   }
   const keys=licShownKeys(),iss=licIssues();
@@ -39294,8 +39299,9 @@ function licToggle(key,kid){
   if(licOpen.has(key)){licOpen.delete(key);sysUI();return}
   licOpen.add(key);
   const L=licKeys().find(x=>x.id===kid),need=(L?L.doms:[]).filter(d=>!licOwn[d.id]);
-  if(need.length)Promise.all(need.map(d=>API.get("/licenses",{domainId:d.id}).then(r=>{licOwn[d.id]=Object.fromEntries(r.items.map(x=>[x.kind,{owners:x.owners||[],total:x.ownersTotal??(x.owners||[]).length}]))},
-    ()=>{licOwn[d.id]={}}))).then(licOwnNames).then(licRepaint);
+  const n=licLoadN;
+  if(need.length)Promise.all(need.map(d=>API.get("/licenses",{domainId:d.id}).then(r=>{if(n!==licLoadN)return;licOwn[d.id]=Object.fromEntries(r.items.map(x=>[x.kind,{owners:x.owners||[],total:x.ownersTotal??(x.owners||[]).length}]))},
+    ()=>{if(n===licLoadN)licOwn[d.id]={}}))).then(licOwnNames).then(licRepaint);
   sysUI();
 }
 // Имена владельцев, которых нет в дереве (СКУД, детекторы): GET /units?ids — частями по idsMax
@@ -39304,7 +39310,7 @@ function licOwnNames(){
   for(let i=0;i<ids.length;i+=n)parts.push(ids.slice(i,i+n));
   return Promise.all(parts.map(p=>API.get("/units",{ids:p.join(","),limit:p.length}).then(r=>r.items.forEach(u=>{LIC_NAMES[u.uid]=u.name}),()=>{})));
 }
-function licGoKey(id){const el=document.querySelector(`[data-lic="${id}"]`);if(!el)return;el.scrollIntoView({block:"start",behavior:"smooth"});accFlash(()=>[el.querySelector(".lic-hd")])}
+function licGoKey(id){const el=document.querySelector(`[data-lic="${CSS.escape(id)}"]`);if(!el)return;el.scrollIntoView({block:"start",behavior:"smooth"});accFlash(()=>[el.querySelector(".lic-hd")])}
 function licLoadKey(id){toast(i18n("В макете ключ заменить нельзя. В системе нужно выбрать файл ключа или ввести серийный номер, затем активировать ключ. Домены и лимиты останутся."))}
 function licGoHw(id){navMark();goApp("hw");domainFilter=id;sel=id;tab="gen";open.add(id);renderDomainMenu();applyFiltersFromState();paint();hwFlashLanding()}
 // Камеры ключа: один домен — фильтр на него; общий ключ — все домены, открыты домены ключа
@@ -39316,7 +39322,7 @@ function licShowCams(kid,over){
 }
 
 // ── Изменения ключей: PATCH /licenses/keys/{id} (домены и лимиты одним вызовом), DELETE, отмена — тем же API ──
-function licKeyOf(i){return LIC_KEYS.find(x=>x.dom.includes(i))||null}
+function licKeyOf(i){licSync();return LIC_KEYS.find(x=>x.dom.includes(i))||null}
 // Сколько занято доменом сейчас — по его ключу; у домена без ключа сервер счётчиков не даёт
 function licDomUse(i){
   const k=licKeyOf(i);
@@ -39328,28 +39334,34 @@ function licRepaint(){if(app==="sys"&&sys==="lic")sysUI()}
 function licLimObj(k){return Object.fromEntries(Object.entries(k.lim||{}).map(([c,a])=>[c,Object.fromEntries(k.dom.map((i,j)=>[i,a[j]??null]))]))}
 // Тело PATCH: домены целиком и лимит каждой пары «домен — функция»; у ключа на один домен лимитов нет (null снимает прежний)
 function licPatchBody(k,ids,lim){
-  const many=ids.length>1;
+  const many=ids.length+(k.hid||[]).length>1;
   return{domainIds:[...(k.hid||[]),...ids.map(i=>domains[i].id)],
     limits:ids.flatMap(i=>Object.keys(k.f).map(c=>{const v=many?lim?.[c]?.[i]:null;return{domainId:domains[i].id,feature:c,limit:v==null||v===""?null:+v}}))};
 }
 // Снимок для «Отменить»: домены и лимиты всех ключей, как их вернул сервер
 function licSnapOne(k){return{id:k.id,domainIds:k.api.domainIds.slice(),limits:k.api.features.flatMap(f=>f.domains.map(d=>({domainId:d.domainId,feature:f.code,limit:d.limit??null})))}}
-function licSnap(){return LIC_KEYS.map(licSnapOne)}
+// ids — номера доменов, которые получит ключ k: снимок — сам ключ и ключи, у которых эти домены сейчас
+function licSnap(k,ids){return LIC_KEYS.filter(x=>x.id===k.id||x.dom.some(i=>ids.includes(i))).map(licSnapOne)}
+// Версии ключей снимка после записи: «Отменить» не перепишет чужую правку, сделанную после
+function licSnapVer(snap){snap.forEach(s=>{s.after=LIC_KEYS.find(k=>k.id===s.id)?.version??null})}
 // Отмена: тот же PATCH с прежними доменами и лимитами (LicenseKeyPatch). Сначала ключи, которые отдают домены: домен,
 // который вернётся на прежний ключ, сервер снимет с нового в том же вызове
 async function licRestore(snap){
   try{
     await licKeysLoad(true);
     const cur=id=>LIC_KEYS.find(k=>k.id===id),gives=s=>cur(s.id).api.domainIds.filter(d=>!s.domainIds.includes(d)).length;
-    const todo=snap.filter(s=>cur(s.id)&&JSON.stringify(licSnapOne(cur(s.id)))!==JSON.stringify(s)).sort((a,b)=>gives(b)-gives(a));
+    if(snap.some(s=>!cur(s.id)||cur(s.id).version!==s.after)){toast(i18n("Ключи изменили после этой правки, поэтому консоль её не отменила"));return}
+    const same=s=>{const c=licSnapOne(cur(s.id));return JSON.stringify([c.domainIds,c.limits])===JSON.stringify([s.domainIds,s.limits])};
+    const todo=snap.filter(s=>!same(s)).sort((a,b)=>gives(b)-gives(a));
     for(const s of todo){const k=cur(s.id);if(!k)continue;await API.patch(`/licenses/keys/${s.id}`,{domainIds:s.domainIds,limits:s.limits.filter(l=>s.domainIds.includes(l.domainId))},k.version);await licKeysLoad(true)}
     toast(i18n("Изменение отменено"));
   }catch(e){toast(problemText(e));licKeysLoad(true)}
 }
 // Записать домены и лимиты ключа; тост с «Отменить»
 function licWrite(k,ids,lim,msg){
-  const snap=licSnap();
+  const snap=licSnap(k,ids);
   return API.patch(`/licenses/keys/${k.id}`,licPatchBody(k,ids,lim),k.version).then(()=>licKeysLoad(true)).then(()=>{
+    licSnapVer(snap);
     toastAction("licrm",msg,i18n("Отменить"),()=>licRestore(snap),10000);
   },e=>{toast(problemText(e));licKeysLoad(true)});
 }
@@ -39401,6 +39413,7 @@ function licDelKey(kid){
   askConfirm("Удалить ключ?",msg,"","Удалить ключ",()=>{
     const s=licSnapOne(k),back=k.fileId?{fileId:k.fileId}:{serial:k.serial};
     API.del(`/licenses/keys/${k.id}`,k.version).then(()=>licKeysLoad(true)).then(()=>{
+      if(!can("createLicenseKey")||(s.domainIds.length&&!can("patchLicenseKey"))){toast(`${licKeyName(k)} ${i18n("удалён")}`);return}
       toastAction("licdel",`${licKeyName(k)} ${i18n("удалён")}`,i18n("Отменить"),()=>licUndel(back,s),10000);
     },e=>{toast(problemText(e));licKeysLoad(true)});
   },{html:true,typeCount:1});
@@ -39427,7 +39440,6 @@ function lwLimOk(){if(lw.doms.size<2)return true;return Object.keys(lwTotals()).
 function lwReach(i){return i===0||(!!lw.kid&&(i===1||(lw.doms.size>0&&(i<3||lwLimOk()))))}
 function lwUnit(c,n){return i18n(plural(n,c==="cameras"?"камера|камеры|камер":"объект|объекта|объектов"))}
 function lwSum(){const k=lwKey(),n=lw.doms.size;return`${escHtml(k?k.product:i18n("Новый ключ"))}${n?` · ${n} ${i18n(plural(n,"домен|домена|доменов"))}`:""}`}
-// Способы шага «Ключ» — по операциям системы: файл — uploadFile, без интернета и бесплатная версия — ещё requestLicenseActivation
 // Способы шага «Ключ» — по операциям системы: файл — uploadFile, без интернета — ещё requestLicenseActivation
 function lwSrcs(){
   const up=can("uploadFile"),req=up&&can("requestLicenseActivation");
@@ -39439,7 +39451,7 @@ function licWzOpen(kid,domIdx){
   const fresh=()=>{
     const k=kid?LIC_KEYS.find(x=>x.id===kid):null;
     const doms=new Set(k?k.dom:(domIdx!=null&&domIdx!==""?[+domIdx]:[]));
-    lw={kid:kid||"",isNew:false,step:k?1:0,src:lwSrcs()[0][0],file:null,serial:"",reqDom:domains[[...doms][0]??0]?.id||"",reqFree:false,req:null,err:"",busy:false,doms,lim:k?licLimObj(k):{},q:""};
+    lw={kid:kid||"",ver:k?k.version:"",isNew:false,step:k?1:0,src:lwSrcs()[0][0],file:null,serial:"",reqDom:domains[[...doms][0]??0]?.id||"",reqFree:false,req:null,err:"",busy:false,doms,lim:k?licLimObj(k):{},q:""};
     if(app!=="sys")goApp("sys");
     licWzRender();
   };
@@ -39461,9 +39473,9 @@ function licErrText(e){
 // Файл ключа уходит на сервер сразу (POST /files): активация потом ссылается на него (fileId)
 function licWzPick(files){
   const f=files&&files[0];if(!f||!lw)return;
-  lw.err="";lw.file={name:f.name,id:"",busy:true};licWzRender();
+  const me=lw;lw.err="";lw.file={name:f.name,id:"",busy:true};licWzRender();
   API.post(`/files?name=${encodeURIComponent(f.name)}`,f,{"Content-Type":f.type||"text/plain"})
-    .then(r=>{if(!lw)return;lw.file={name:f.name,id:r.id};licWzRender()},e=>{if(!lw)return;lw.file=null;lw.err=licErrText(e);licWzRender()});
+    .then(r=>{if(lw!==me)return;lw.file={name:f.name,id:r.id};licWzRender()},e=>{if(lw!==me)return;lw.file=null;lw.err=licErrText(e);licWzRender()});
 }
 // Ввод серийного номера: номер стал пустым или непустым — перерисовываем мастер (подвал) и возвращаем фокус в поле
 function licWzSerial(v){
@@ -39472,26 +39484,25 @@ function licWzSerial(v){
 }
 // Домен файла запроса и «бесплатная версия»: другой выбор — другой файл запроса
 function licWzReqSet(k,v){lw[k]=v;lw.req=null;lw.err="";licWzRender()}
-// Шаг 1 «Без интернета» и «Бесплатная версия»: файл запроса активации. Сервер кладёт в него код этого компьютера
 // Шаг 1 «Без интернета»: файл запроса активации домена, без номера (Axxon One: «Create an activation request»). Сервер кладёт
 // в него код всех серверов домена; бесплатная версия — с edition: free
 function licWzReq(){
   if(!lw.reqDom){lw.err=i18n("Выбрать домен.");licWzRender();return}
-  lw.err="";lw.busy=true;licWzRender();
-  API.post("/licenses/activation-request",{domainId:lw.reqDom,...(lw.reqFree?{edition:"free"}:{})}).then(r=>{if(!lw)return;lw.busy=false;lw.req={name:r.name,url:r.url};licWzRender();licDownload(r.url,r.name)},
-    e=>{if(!lw)return;lw.busy=false;lw.err=licErrText(e);licWzRender()});
+  const me=lw;lw.err="";lw.busy=true;licWzRender();
+  API.post("/licenses/activation-request",{domainId:lw.reqDom,...(lw.reqFree?{edition:"free"}:{})}).then(r=>{if(lw!==me)return;lw.busy=false;lw.req={name:r.name,url:r.url};licWzRender();licDownload(r.url,r.name)},
+    e=>{if(lw!==me)return;lw.busy=false;lw.err=licErrText(e);licWzRender()});
 }
 function licWzReqAgain(){if(lw.req)licDownload(lw.req.url,lw.req.name)}
 // «Активировать ключ»: POST /licenses/keys серийным номером или файлом; ключ сразу в списке, мастер идёт к доменам
 function licWzActivate(){
   if(!lw||lw.kid||!lwKeyOk()||lw.busy)return;
-  lw.busy=true;lw.err="";licWzRender();
+  const me=lw;lw.busy=true;lw.err="";licWzRender();
   API.post("/licenses/keys",lw.src==="serial"?{serial:lw.serial.trim()}:lw.src==="free"?{edition:"free"}:{fileId:lw.file.id})
-    .then(k=>licKeysLoad(true).then(()=>{if(!lw)return;lw.busy=false;lw.kid=k.id;lw.isNew=true;lw.step=1;
+    .then(k=>licKeysLoad(true).then(()=>{if(lw!==me)return;lw.busy=false;lw.kid=k.id;lw.ver=lwKey()?.version||"";lw.isNew=true;lw.step=1;
       // Ключ по файлу запроса домена — для этого домена: мастер сразу отмечает его
       if(lw.src==="offline"){const i=domains.findIndex(d=>d.id===lw.reqDom);if(i>=0)lw.doms.add(i)}
       licWzRender()}),
-      e=>{if(!lw)return;lw.busy=false;lw.err=licErrText(e);licWzRender()});
+      e=>{if(lw!==me)return;lw.busy=false;lw.err=licErrText(e);licWzRender()});
 }
 function licWzDom(i){i=+i;if(lw.doms.has(i))lw.doms.delete(i);else lw.doms.add(i);licWzRender()}
 function licWzDomQ(v){
@@ -39517,7 +39528,6 @@ function lwPickHtml(label){
   return`<div class="lw-file"><label class="btn${lw.busy?" dis":""}">${lu("paperclip")}${i18n(f?"Выбрать другой файл…":label)}<input type="file" hidden accept=".lic,.key,.txt" ${onEv("change",["licWzPick",onEv.files])}></label>
     <span class="${f?"":"sub"}">${f?`${escHtml(f.name)}${f.busy?` · ${i18n("загружается…")}`:""}`:i18n("Файл не выбран")}</span></div>`;
 }
-// Активация без интернета: 1) файл запроса, 2) сайт активации на другом компьютере, 3) файл ключа
 // Активация без интернета: 1) файл запроса домена, 2) сайт активации на другом компьютере, 3) файл ключа
 function lwOffHtml(){
   const r=lw.req,opts=domains.map(d=>`<option value="${escHtml(d.id)}"${d.id===lw.reqDom?" selected":""}>${escHtml(locName(d))}</option>`).join("");
@@ -39619,22 +39629,26 @@ function licWzApply(){
   const k=lwKey();if(!k||lw.busy)return;
   const ids=[...lw.doms].sort((a,b)=>a-b),removed=k.dom.filter(i=>!lw.doms.has(i)),lim=lw.lim;
   const go=()=>{
-    const snap=licSnap();lw.busy=true;lw.err="";licWzRender();
+    const me=lw,snap=licSnap(k,ids);lw.busy=true;lw.err="";licWzRender();
     API.patch(`/licenses/keys/${k.id}`,licPatchBody(k,ids,lim),k.version).then(()=>licKeysLoad(true)).then(()=>{
-      lw=null;wzDrop("licWz");closeBulkModal();
+      licSnapVer(snap);
+      if(lw===me){lw=null;wzDrop("licWz");closeBulkModal()}
       if(domainFilter&&!ids.some(i=>domains[i].id===domainFilter))pickDomain("");
       licRepaint();
       toastAction("licwz",`${licKeyName(k)}: ${i18n("домены и лимиты сохранены")}`,i18n("Отменить"),()=>licRestore(snap),10000);
       setTimeout(()=>licGoKey(k.id),60);
-    },e=>{if(lw){lw.busy=false;lw.err=licErrText(e);licWzRender()}else toast(problemText(e));licKeysLoad(true)});
+    },e=>{if(lw===me){lw.busy=false;lw.err=licErrText(e);licWzRender()}else toast(problemText(e));licKeysLoad(true)});
   };
   if(removed.length)askConfirm(removed.length>1?"Снять домены с ключа?":"Снять домен с ключа?",licRmHtml(k,removed),"","Сохранить и снять",go,{html:true,typeCount:removed.length,countLabel:"Чтобы подтвердить, ввести число доменов, которые вы снимаете с ключа"});
   else go();
 }
-WZD.licWz={t:"Ключ лицензии",valid:s=>!s.kid||LIC_KEYS.some(k=>k.id===s.kid),gone:"Черновик устарел. Этого ключа больше нет",lost:"Выбранный способ, файл, домены и лимиты пропадут. Активированный ключ останется в списке ключей.",drop:"Не добавлять",
+// Черновик ключа: ключи ещё не прочтены — черновик не устарел; ключ изменили после открытия мастера — устарел
+function lwSame(s){const k=LIC_KEYS.find(x=>x.id===s.kid);if(!k)return false;const d=[...(s.doms||[])].map(Number).sort((a,b)=>a-b);
+  return JSON.stringify(d)===JSON.stringify(k.dom.slice().sort((a,b)=>a-b))&&JSON.stringify(s.lim||{})===JSON.stringify(licLimObj(k))}
+WZD.licWz={t:"Ключ лицензии",valid:s=>licKeysSt!=="ok"||!s.kid||LIC_KEYS.some(k=>k.id===s.kid&&(!s.ver||k.version===s.ver)),busy:()=>!!lw?.busy,gone:"Черновик устарел. Этого ключа больше нет",lost:"Выбранный способ, файл, домены и лимиты пропадут. Активированный ключ останется в списке ключей.",drop:"Не добавлять",
   get:()=>document.querySelector("#bmodal.open [data-lw]")?lw:null,set:s=>{s.doms=new Set(s.doms||[]);s.busy=false;if(s.file?.busy)s.file=null;lw=s},hide:()=>closeBulkModal(),
   show:()=>{if(app!=="sys")goApp("sys");licWzRender()},
-  work:s=>!!(s.kid||s.file||s.req||(s.serial||"").trim()||(s.doms&&(s.doms.size??s.doms.length))),
+  work:s=>!!(s.isNew||s.file||s.req||(s.serial||"").trim()||(s.kid?!lwSame(s):s.doms&&(s.doms.size??s.doms.length))),
   where:s=>[s.step||0,LW_STEPS.length,LW_STEPS[s.step||0].t],sum:s=>escHtml(s.kid?(LIC_KEYS.find(k=>k.id===s.kid)?.serial||""):i18n("новый ключ"))};
 // Найденная настройка подсвечивается на открывшейся странице: иначе переход
 // приводит на страницу и бросает искать глазами.
