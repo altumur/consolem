@@ -57,10 +57,11 @@ UiCheck(async ({ ok, until }) => {
   ok(find(ch.id).n.enabled === false, "повторное выключение возвращает канал");
   ok(rows().length === 0, "после повторного выключения строк нет");
 
-  // Событие ветки стёрло правку входа: строка канала уходит, канал назад
+  // Чтение ветки (строка входа с сервера) правку входа не стирает: она и строка канала остаются (G6)
   await toggle(true);
   hwAddRow((await API.get("/units", { ids: s.id })).items[0]);
-  ok(rows().length === 0 && find(ch.id).n.enabled === false && !cardDraft?.ioCh, "правка входа стёрта сервером — канал назад");
+  hwAddRow((await API.get("/units", { ids: ch.id })).items[0]);
+  ok(rows().length === 2 && find(s.id).n.enabled !== false && find(ch.id).n.enabled === true && cardDraft?.ioCh?.id === ch.id, "строки входа и канала с сервера — правка и строка канала на месте: " + rows().join(" | "));
   if (cardDraft) cardReset();
   open(s.id);
   await until(() => sw());

@@ -238,9 +238,10 @@ UiCheck(async ({ ok, until }) => {
   ok(lr.length === 2 && lr.some((r) => r.node.id === CH2 && r.note === "Вслед за входом или выходом" && r.fromT === "вкл" && r.toT === "выкл"), "шаг канала «выключить» с пояснением: " + rows().join(" | "));
   const li = cardApiItems(find(D2).n, cardDiff()) || [];
   ok(li.length === 2 && li.some((x) => x.targetId === CH2 && x.set?.enabled === false), "одна операция: вход и канал");
-  // Событие сервера вернуло вход включённым: канал назад, строки канала нет
+  // Строка входа с сервера (событие, чтение ветки) правку «Включено» не стирает: она остаётся, как правка имени,
+  // и канал остаётся выключенным вслед за ней (G6)
   hwAddRow((await API.get("/units", { ids: D2 })).items[0]);
-  ok(rows().length === 0 && find(CH2).n.enabled !== false && !cardDraft?.ioCh, "правка входа стёрта сервером — канал назад: " + rows().join(" | "));
+  ok(rows().length === 2 && find(D2).n.enabled === false && find(CH2).n.enabled === false && cardDraft?.ioCh?.id === CH2, "строка входа с сервера — правка и канал на месте: " + rows().join(" | "));
   if (cardDraft) cardReset();
   await until(() => !cardDraft);
   open(D2);
@@ -302,6 +303,44 @@ UiCheck(async ({ ok, until }) => {
     ok((cardApiItems(c3, r3) || []).every((x) => !x.create), "в операции нет создания объектов");
     cardReset();
     await until(() => !cardDraft);
+  }
+
+  // G7: вход, созданный операцией, не попадает в план второй раз строкой «Добавить»
+  {
+    const MOXA = id(30000071);
+    await hwEnsure([MOXA]);
+    open(MOXA); goTab("chan");
+    ok(await until(() => main().querySelector('[data-sec="ins"]')), "G7: блок «Входы»");
+    const n = find(MOXA).n;
+    const srvIns = async () => (await API.get("/units", { parentId: MOXA, limit: 500 })).items.filter((u) => u.kind === "sensor").length;
+    const before = await srvIns();
+    ipsInputAdd(MOXA);
+    const was = bq;
+    cardApply(true);
+    msgs.length = 0;
+    ipsInputAdd(MOXA);                    // операция ещё идёт: нового входа нет
+    ok(!(n.devices || []).some((d) => d._new) && /Подождать её конца/.test(lastMsg()), "G7: «Добавить вход», пока идёт операция, — отказ: " + lastMsg());
+    ok(await until(() => bq && bq !== was && bq.finished), "G7: первая операция кончилась");
+    if (document.getElementById("bmodal")?.classList.contains("open")) closeBulkModal();
+    ok(await until(() => (n.devices || []).filter((d) => d.type === "sensor" && !d._new).length === before + 1), "G7: созданный вход в кэше");
+    // Созданный вход приходит, пока у IP-сервера открыт черновик: он есть и в снимке «до»
+    open(MOXA); goTab("chan");
+    treeRenameId = MOXA; treeRenameField = "name"; commitTreeRename(MOXA, locName(n) + " (G7)");
+    const made = (await API.post("/units", { idempotencyKey: opKey(), items: [{ kind: "sensor", parentId: MOXA, name: "Вход коллеги", properties: {} }] })).done[0].units[0];
+    hwAddUnits([made]);
+    ok(!rows().some((x) => /Добавить/.test(x)) && rows().length === 1, "G7: вход коллеги не строка «Добавить»: " + rows().join(" | "));
+    cardReset();
+    await until(() => !cardDraft);
+    open(MOXA); goTab("chan");
+    ipsInputAdd(MOXA);
+    const names = (n.devices || []).filter((d) => d.type === "sensor").map((d) => d.name);
+    ok(rows().length === 1 && /Новый вход/.test(rows()[0]), "G7: в плане одна строка: " + rows().join(" | "));
+    ok(new Set(names).size === names.length, "G7: имена входов не повторяются: " + names.join(", "));
+    posts.length = 0;
+    await apply();
+    const opItems = posts.filter(([p]) => /^\/operations$/.test(p)).flatMap(([, b]) => b.items || []);
+    ok(opItems.length === 1 && /createUnit|create/.test(JSON.stringify(opItems[0])), "G7: вторая операция шлёт один шаг создания: " + opItems.length);
+    ok(await srvIns() === before + 3, "G7: на сервере входов " + (await srvIns()) + ", ожидали " + (before + 3));
   }
   window.toast = toast0;
   API.post = post0;

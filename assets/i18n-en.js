@@ -5424,6 +5424,7 @@ window.I18N_EN={
 ,"Его правки сняты из черновика":"Its edits are removed from the draft"
 ,"Удалены объекты с правками в черновике":"Deleted objects with edits in the draft"
 ,"Правки сняты из черновика":"Edits removed from the draft"
+,"Консоль перечитала объекты. Правки пропали из черновика":"The console read the objects again. Edits are lost from the draft"
 ,"неприменённые правки пропадут":"edits that are not applied will be lost"
 ,"Удалены на сервере, правки не вернулись":"Deleted on the server, edits not restored"
 ,"Маска приватности в плане":"Privacy mask is in the plan"

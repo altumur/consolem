@@ -7202,7 +7202,7 @@ function draftRowSet(n,k,v){
   if(b&&JSON.stringify(n[k])!==JSON.stringify(b[k])){draftSrvSet(own,k,b[k],v);return}
   if(own?.srv)delete own.srv[k];
   if(b){if(v===undefined)delete b[k];else b[k]=cardClone({v}).v}
-  n[k]=v;
+  if(v===undefined)delete n[k];else n[k]=v;
 }
 // Значение с сервера для правленого ключа: совпало с базой — расхождения нет. {v} — значение может быть undefined
 function draftSrvSet(own,k,was,v){
@@ -7272,12 +7272,21 @@ function hwAddUnits(list){
     if(INFRA_SCREENS.has(t)){hwAddRow(u);return}
     hwVer.set(u.uid,u.version);
     const n=unitNode(u),r=unitRec(u);
-    if(u.parentId){const p=find(u.parentId)?.n;if(p){(p.devices||(p.devices=[])).push(n);hwIdxAdd(n,p)}}
+    if(u.parentId){const p=find(u.parentId)?.n;if(p){(p.devices||(p.devices=[])).push(n);hwIdxAdd(n,p);draftSnapKid(p,n)}}
     else if(SVC_TYPES.has(t)){servers.find(s=>s.id===r.serverId)?.devices.push(n);hwIdxDrop()}
     else{devicePool.push(n);DEVICE_DOMAIN[u.uid]=u.domainId;hwIdxAdd(n,null)}
     hwFolderIds({id:u.uid,folderIds:u.folders||[]});
   });
   remakeAcfa();treeMatchCache.clear();searchMatchCache.clear();
+}
+// Объект с сервера пришёл в ветку объекта с черновиком (создан операцией, прочитан деревом): он есть и в снимке «до» черновика.
+// Иначе план покажет его строкой «Добавить», и «Применить» создаст его второй раз (G7)
+function draftSnapKid(p,n){
+  const at=(s,id)=>s.id===id?s:(s.devices||[]).reduce((r,d)=>r||at(d,id),null);
+  for(let a=p;a;a=find(a.id)?.p){
+    const s=draftOwn(a.id)?.snap,sp=s&&at(s,p.id);
+    if(sp&&!(sp.devices||[]).some(d=>d.id===n.id))(sp.devices||(sp.devices=[])).push(cardClone(n));
+  }
 }
 // Полная запись называет папки устройства: состав папок в кэше дополняется ими
 function hwFolderIds(r){
@@ -7375,7 +7384,8 @@ function hwAddRow(u){
     ["name","online"].forEach(k=>{if(k in r)draftRowSet(n,k,r[k])});
     if(r.licenseExceeded)n.licenseExceeded=true;else delete n.licenseExceeded;
     const kk=ioKidKeep(n);
-    if(r.enabled===false)n.enabled=false;else delete n.enabled;
+    // «Включено» с черновиком — как имя: правка остаётся, значение с сервера — в srv (G6)
+    draftRowSet(n,"enabled",r.enabled===false?false:undefined);
     ioChFresh(n,r.enabled!==false);
     kk?.(r.enabled!==false);
     if(r.fault)n.err=r.fault;else delete n.err;
@@ -7390,7 +7400,7 @@ function hwAddRow(u){
   if(hand&&u.kind!==hand)n._kind=u.kind;
   n._row=true;if(r.hasChildren)n._more=true;if(hwAddQ)n._q=true;
   hwVer.set(r.id,r.version);
-  if(r.parentId){const p=find(r.parentId)?.n;if(!p)return null;(p.devices||(p.devices=[])).push(n);hwIdxAdd(n,p)}
+  if(r.parentId){const p=find(r.parentId)?.n;if(!p)return null;(p.devices||(p.devices=[])).push(n);hwIdxAdd(n,p);draftSnapKid(p,n)}
   else if(SVC_TYPES.has(r.type)){const s=servers.find(x=>x.id===r.serverId);if(s){s.devices.push(n);hwIdxAdd(n,s)}}
   else{devicePool.push(n);DEVICE_DOMAIN[r.id]=r.domainId;hwIdxAdd(n,null)}
   return n;
@@ -7728,14 +7738,17 @@ async function hwReload(){
   for(let i=0;i<ids.length;i+=LIM.idsMax)rows.push(...(await API.get("/units",{ids:ids.slice(i,i+LIM.idsMax).join(",")})).items);
   for(let i=0;i<full.length;i+=16)recs.push(...await Promise.all(full.slice(i,i+16).map(id=>unitFullGet(id).catch(()=>null))));
   const keep=cardKeepBefore(),kept=draftKeepBefore();
-  hwPut(L);
-  for(let left=rows;left.length;){
-    const next=left.filter(r=>r.parentId&&!find(r.parentId)&&left.some(x=>x.uid===r.parentId));
-    left.filter(r=>!next.includes(r)).forEach(hwAddRow);
-    if(next.length===left.length)break;
-    left=next;
-  }
-  recs.filter(Boolean).forEach(unitFullApply);
+  hwReloading=true;
+  try{
+    hwPut(L);
+    for(let left=rows;left.length;){
+      const next=left.filter(r=>r.parentId&&!find(r.parentId)&&left.some(x=>x.uid===r.parentId));
+      left.filter(r=>!next.includes(r)).forEach(hwAddRow);
+      if(next.length===left.length)break;
+      left=next;
+    }
+    recs.filter(Boolean).forEach(unitFullApply);
+  }finally{hwReloading=false}
   remakeAcfa();treeMatchCache.clear();searchMatchCache.clear();
   draftKeepAfter(kept,keep);
   discRead.clear();
@@ -10909,13 +10922,29 @@ function draftKeepBefore(){
   if(cardBase&&find(cardBase.id))recs.push({id:cardBase.id,open:true,base:cardClone(cardBase.snap),baseF:(cardBase.folders||[]).slice()});
   TAB_DRAFT.forEach((rec,id)=>{if(id!==cardBase?.id&&find(id))recs.push({id,rec})});
   // Состав папок с сервера при перечитывании приходит в srvFolders (hwFolderIds): кэш папок после hwPut сначала пуст
-  recs.forEach(x=>{x.live=cardClone(find(x.id).n);x.folders=cardFolders(x.id).slice();const own=x.open?cardBase:x.rec.base;if(own)delete own.srvFolders});
+  recs.forEach(x=>{x.live=cardClone(find(x.id).n);x.folders=cardFolders(x.id).slice();const own=x.open?cardBase:x.rec.base;if(own)delete own.srvFolders;
+    // Строки плана до перечитывания: каких не стало, о тех консоль скажет (G5)
+    x.rows=(x.open?(cardDraft?.id===x.id?cardDiff():[]):withDraft(x.rec,()=>cardDiff())).map(r=>r.label)});
   return{pre:draftLive(),recs};
+}
+// Строки плана, которых после перечитывания нет: правки вне полей объекта (новый вход, правки вложенных объектов
+// отложенного черновика, режим записи камер с вкладки хранилища) оно не возвращает — консоль говорит о них (G5)
+function draftLostAfter(recs){
+  const lost=[];
+  recs.forEach(x=>{
+    if(!x.rows?.length)return;const f=find(x.id);if(!f)return;
+    const rec=x.id===cardDraft?.id?{base:cardBase,draft:cardDraft}:TAB_DRAFT.get(x.id),now=new Set(rec?withDraft(rec,()=>cardDiff()).map(r=>r.label):[]);
+    const miss=x.rows.filter(l=>!now.has(l));if(miss.length)lost.push({name:locName(f.n),miss});
+  });
+  if(!lost.length)return;
+  const k=lost.reduce((s,x)=>s+x.miss.length,0),one=lost[0];
+  toast(lost.length===1?`${i18n("Консоль перечитала объекты. Правки пропали из черновика")}: «${one.name}»: ${one.miss.slice(0,3).join("; ")}${one.miss.length>3?"…":""}`
+    :`${i18n("Консоль перечитала объекты. Правки пропали из черновика")}: ${k} (${lost.slice(0,3).map(x=>`«${x.name}»`).join(", ")}${lost.length>3?"…":""})`);
 }
 function draftKeepAfter(st,keep){
   const J=JSON.stringify,JF=a=>J([...(a||[])].sort()),skip=k=>k==="devices"||CARD_SKIP.has(k)||k.startsWith("_");
   const put=(o,k,v)=>{if(v===undefined)delete o[k];else o[k]=cardClone({v}).v};
-  let opened=false;
+  let opened=false;const chs=new Set();
   st.recs.forEach(x=>{
     const n=find(x.id)?.n;if(!n)return;
     const own=x.open?cardBase:x.rec.base;if(!own||own.id!==x.id)return;
@@ -10945,9 +10974,22 @@ function draftKeepAfter(st,keep){
       if(own.srvFolders&&JF(cardFolders(x.id))!==JF(srvF))cardSetFolders(x.id,srvF);
       of.push(...cardFolders(x.id));delete own.srvFolders;
     }
+    // Перенос к камере — правка узла (_moveTo), а не поле: возвращается сам (G5)
+    const mv=x.live._moveTo;if(mv&&mv!==find(x.id)?.p?.id)n._moveTo=mv;
+    const d=x.open?cardDraft:x.rec.draft;
+    if(d){
+      // Камеры и их папки перечитаны с сервера: снимок их правок больше не отличается от кэша, он снимается
+      delete d.cams;delete d.kidFolders;
+      if(d.ioCh){if(find(d.ioCh.id))chs.add(d.ioCh.id);else d.ioCh=null}
+    }
+    // Вложенные объекты отложенного черновика — как на сервере: иначе план покажет их строками «Добавить» и «Удалить»
+    if(!x.open){if(n.devices?.length)snap.devices=cardClone({v:n.devices}).v;else delete snap.devices}
   });
   if(!opened)cardKeepAfter(keep);
+  // Каскад канала (черновик входа): канал перечитан, правка — поверх значения с сервера (G6)
+  chs.forEach(id=>{const c=find(id).n;ioChFresh(c,c.enabled!==false)});
   draftGoneAfter(st.pre);
+  draftLostAfter(st.recs);
 }
 // ── Прототип 124: общий черновик вкладки ──
 // Один черновик на вкладку (запрос ngp 134154Z). Открытый объект — cardBase и cardDraft, как раньше. Ушли с объекта —
@@ -10955,7 +10997,10 @@ function draftKeepAfter(st,keep){
 // Открыли объект снова — правки возвращаются. Свежие данные с сервера отложенного объекта базу тоже не сдвигают (draftOwn).
 // Исключение — своя страница подсистемы: её черновик живёт в рамке, при уходе остаётся вопрос (cardLeaveNeedsAsk)
 const TAB_DRAFT=new Map();
-function draftOwn(id){return cardBase&&cardBase.id===id?cardBase:TAB_DRAFT.get(id)?.base||null}
+// Полное перечитывание (hwReload) пишет в кэш запись сервера как есть, без черновиков: правки и базу возвращает только
+// draftKeepAfter. Иначе свежий узел строки без полей считался бы правкой, а снимок терял бы поля (G4)
+let hwReloading=false;
+function draftOwn(id){if(hwReloading)return null;return cardBase&&cardBase.id===id?cardBase:TAB_DRAFT.get(id)?.base||null}
 // Выполнить fn на черновике rec, как будто его объект открыт: cardDiff и другие читают cardBase и cardDraft
 function withDraft(rec,fn){
   const a=cardBase,b=cardDraft;cardBase=rec.base;cardDraft=rec.draft;
@@ -11894,11 +11939,15 @@ function ioChannelRows(out){
 }
 // Сервер прислал канал заново (событие канала или его ветки): прежнее значение — от сервера, правка черновика — поверх,
 // как у открытой карточки (hwFresh, cardBase.snap). Канал уже включён на сервере — строка не нужна
+// Каскад живёт в черновике входа — открытом или отложенном. При полном перечитывании его возвращает draftKeepAfter (G6)
 function ioChFresh(n,freshOn){
-  const x=cardDraft?.ioCh;if(!x||x.id!==n.id)return;
-  if(x.was===true){if(freshOn)n.enabled=false;else cardDraft.ioCh=null;return}   // канал выключен вслед за последним входом или выходом
-  if(freshOn){cardDraft.ioCh=null;delete n.enabled;return}
-  x.was=false;n.enabled=true;
+  if(hwReloading)return;
+  [cardDraft,...[...TAB_DRAFT.values()].map(r=>r.draft)].forEach(d=>{
+    const x=d?.ioCh;if(!x||x.id!==n.id)return;
+    if(x.was===true){if(freshOn)n.enabled=false;else d.ioCh=null;return}   // канал выключен вслед за последним входом или выходом
+    if(freshOn){d.ioCh=null;delete n.enabled;return}
+    x.was=false;n.enabled=true;
+  });
 }
 // Итог домена живёт кругом вида: на карточке домена — свежий, отставание пишется временем
 function domainFresh(n){
@@ -19641,8 +19690,13 @@ function ipsInputsAllowed(n){return!!n&&kindCan("sensor","create")&&(KINDS.get("
 let ipsNewSeq=0;
 function ipsInputAdd(id){
   const n=find(id)?.n;if(!n)return;
+  // Операция над IP-сервером ещё идёт: созданный ею вход придёт позже, новый вход ждёт её конца (G7)
+  if(busyRefuse(id))return;
+  const busy=busyIds();if((n.devices||[]).some(d=>busy.has(d.id))){toast("Консоль выполняет групповую операцию над объектом. Подождать её конца");return}
   cardEnsureBase(n);
-  const all=ipsKids(n,"sensor"),c={id:"new-in-"+(++ipsNewSeq),type:"sensor",name:`${i18n("Вход")} ${all.length+1}`,norm:NORM_RU.open,alarmResetSec:0,online:true,devices:[],_new:true};
+  const all=ipsKids(n,"sensor"),names=new Set(all.map(d=>d.name));
+  let no=all.length+1;while(names.has(`${i18n("Вход")} ${no}`))no++;
+  const c={id:"new-in-"+(++ipsNewSeq),type:"sensor",name:`${i18n("Вход")} ${no}`,norm:NORM_RU.open,alarmResetSec:0,online:true,devices:[],_new:true};
   (n.devices||(n.devices=[])).push(c);hwIdxDrop();setD(true);
   if(cardDraft?.id!==id){n.devices=n.devices.filter(x=>x!==c);hwIdxDrop();toast(i18n("Консоль не может добавить вход в план сейчас."));return}
   gear();
@@ -25770,6 +25824,7 @@ function ioChSwitchHtml(n){
 // Событие сервера о входе или выходе канала с черновиком (открытым или отложенным во вкладке): правка каскада
 // остаётся, база тронутого ключа не сдвигается (как hwFresh, прототип 124); нетронутый вход берёт значение сервера и в снимок
 function ioKidKeep(n){
+  if(hwReloading)return null;
   const p=find(n.id)?.p;
   if(!p||!typeIn(p,["channel"])||!typeIn(n,["sensor","relay"]))return null;
   const c=cardDraft?.id===p.id?cardDraft:TAB_DRAFT.get(p.id)?.draft;
