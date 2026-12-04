@@ -14747,11 +14747,15 @@ function sl(l,a,cur){cur=cardFldOrig(l,cur);const d=cardFldVal(l,cur);return `<d
 // (комментарий, кадр, дата и время), фон и водяной знак файлами (POST /files → id), непрозрачность и область знака.
 // Правки — черновиком страницы: «Применить» загружает новые файлы и шлёт один PATCH /units/{домен}, «Сбросить» их забывает.
 // Образец рисует консоль; PDF собирает сервер при выгрузке.
-// ЗАГЛУШКА до правки профиля vms.domain.export/1: у blocks в схеме нет умолчания — места блоков по умолчанию здесь
-const XP_BLOCKS_DEF={comment:{left:6,top:5,right:94,bottom:14},frame:{left:6,top:17,right:94,bottom:82},time:{left:6,top:85,right:60,bottom:92}};
+// Места блоков по умолчанию — blocks.default схемы вида (профиль vms.domain.export/1 с 1.1). Сервер с профилем 1.0 умолчания
+// не даёт: тогда образец ставит блоки так, как ставит их профиль 1.1
+const XP_BLOCKS_10={comment:{left:6,top:5,right:94,bottom:14},frame:{left:6,top:17,right:94,bottom:82},time:{left:6,top:85,right:60,bottom:92}};
+const XP_BLOCK_IDS=["comment","frame","time"];
+function xpBlocksDef(){const b=xpSchema()?.properties?.blocks?.default;return b&&typeof b==="object"?{...XP_BLOCKS_10,...b}:XP_BLOCKS_10}
 const XP_BOX_N={comment:"Комментарий",frame:"Кадр",time:"Дата и время",wm:"Область знака"};
-// ЗАГЛУШКА: в контракте нет списка шрифтов сервера; font — свободная строка до 100 знаков
-const XP_FONTS=["Verdana","Arial","Roboto","Tahoma","Times New Roman","Courier New"];
+// Шрифты, которые сервер домена может поставить в PDF, — status.observed.exportFonts (профиль 1.1). Нет поля — имя шрифта
+// вводят текстом: font — строка до 100 знаков
+function xpFonts(d){const f=unitAbsentMeta.get(d.id)?.obs?.exportFonts??d.exportFonts;return Array.isArray(f)&&f.length?f:null}
 const XP_STYLE_N={regular:"Обычный",bold:"Жирный",italic:"Курсив",boldItalic:"Жирный курсив"};
 const XP_FILE={backgroundFileId:{n:"Фон страницы",types:["image/png"],ext:"PNG"},watermarkFileId:{n:"Водяной знак",types:["image/png","image/jpeg","image/bmp"],ext:"PNG, JPEG, BMP"}};
 const XP_FILE_MAX=1024*1024;
@@ -14760,9 +14764,43 @@ let xpDomId=null,xpSel="frame",xpBusy=false,xpErr="",xpZoom=false;
 let xpPre="xp";   // приставка id полей: форма есть и на странице, и в окне «Разметка страницы»
 // Где сейчас двигают блоки: в окне увеличения, если оно открыто, иначе на странице
 function xpRoot(){return(xpZoom&&document.getElementById("xpZoom"))||document.getElementById("main")||document}
-// Файлы, которые эта страница загрузила: id файла → адрес картинки в браузере. Файл, который уже на сервере, контракт не
-// отдаёт; свой файл образец показывает и после «Применить»
-const xpFileUrl=new Map();
+// Адреса картинок: id файла → адрес в браузере. Свой новый файл — адрес в браузере; файл, который уже на сервере, — ссылка
+// GET /files/{fileId}/link (контракт 0.61.0). Нет операции или отказ — на образце подпись вместо картинки
+// Ссылка сервера живёт до expiresAt: за 30 с до срока консоль берёт новую. Картинка по ссылке не загрузилась — консоль
+// просит ссылку ещё раз, второй сбой — подпись вместо картинки
+const xpFileUrl=new Map(),xpLinkAsk=new Set(),xpLinkExp=new Map(),xpLinkBad=new Map();
+function xpUrl(id){
+  if(!id)return null;
+  const exp=xpLinkExp.get(id);
+  if(exp&&exp-Date.now()<30000){xpFileUrl.delete(id);xpLinkExp.delete(id);xpLinkAsk.delete(id)}
+  return xpFileUrl.get(id)||null;
+}
+function xpLink(id){
+  if(!id||String(id).startsWith("new:")||xpUrl(id)||xpLinkAsk.has(id)||(xpLinkBad.get(id)||0)>1||!can("getFileLink"))return;
+  xpLinkAsk.add(id);
+  API.get(`/files/${encodeURIComponent(id)}/link`).then(r=>{
+    if(!r||!r.url)return;
+    xpFileUrl.set(id,r.url);const t=Date.parse(r.expiresAt);if(t)xpLinkExp.set(id,t);
+    if(app==="sys"&&sys==="export")xpUI();
+  }).catch(()=>{});
+}
+function xpImgErr(id){
+  if(!id||!xpLinkExp.has(id))return;
+  xpLinkBad.set(id,(xpLinkBad.get(id)||0)+1);xpFileUrl.delete(id);xpLinkExp.delete(id);xpLinkAsk.delete(id);
+  if(app==="sys"&&sys==="export")xpUI();
+}
+function xpImgWatch(root){root?.querySelectorAll("img[data-xp-file]").forEach(i=>{if(!i.complete||i.naturalWidth)i.addEventListener("error",()=>xpImgErr(i.dataset.xpFile),{once:true});else xpImgErr(i.dataset.xpFile)})}
+// Текст отказа сервера по шаблону: поле, причина, срок файла
+function xpProblem(e){
+  const p=e?.problem||e||{},code=p.code||e,f=String(p.field||p.params?.field||""),why=p.params?.reason;   // строка шага операции: поле — в params.field
+  const what=/blocks\/(\w+)/.test(f)?`${i18n("Место блока")} «${i18n(XP_BOX_N[f.match(/blocks\/(\w+)/)[1]]||"")}»`:/watermarkArea/.test(f)?i18n("Область водяного знака"):/backgroundFileId/.test(f)?i18n("Фон страницы"):/watermarkFileId/.test(f)?i18n("Водяной знак"):"";
+  if(code==="FILE_EXPIRED")return i18n("Срок загруженного файла вышел. Выбрать файл снова.");
+  if(code==="FILE_TOO_LARGE"||why==="fileSize")return`${what?what+": ":""}${i18n("файл больше 1 МБ. Выбрать файл меньше.")}`;
+  if(code==="FILE_TYPE_NOT_ALLOWED"||why==="fileType")return`${what?what+": ":""}${i18n("сервер не принял тип файла.")}`;
+  if(why==="area")return`${what?what+": ":""}${i18n("левая граница должна быть меньше правой, а верхняя — меньше нижней.")}`;
+  if(code==="VALIDATION_FAILED"&&what)return`${what}: ${i18n("сервер не принял значение.")}`;
+  return problemText(e);
+}
 function xpSchema(){return KINDS.get("domain")?.schema?.properties?.export||null}
 function xpDomain(){
   const doms=optShownDomains();
@@ -14775,8 +14813,8 @@ function xpDraft(d){if(!xpDrafts.has(d.id))xpDrafts.set(d.id,{v:{},f:{}});return
 function xpSrv(d){
   const sc=xpSchema()?.properties||{},x=unitProps.get(d.id)?.export||{},o={};
   Object.keys(sc).forEach(k=>{o[k]=x[k]!==undefined?x[k]:sc[k].default!==undefined?sc[k].default:null});
-  if(!o.font)o.font=XP_FONTS[0];
-  o.blocks={...XP_BLOCKS_DEF,...(x.blocks||{})};
+  if(!o.font)o.font="";
+  o.blocks={...xpBlocksDef(),...(x.blocks||{})};
   return o;
 }
 function xpCur(d){const s=xpSrv(d),dr=xpDraft(d).v;return{...s,...dr,blocks:{...s.blocks,...(dr.blocks||{})}}}
@@ -14784,8 +14822,8 @@ function xpCur(d){const s=xpSrv(d),dr=xpDraft(d).v;return{...s,...dr,blocks:{...
 function xpDiff(d){
   const s=xpSrv(d),c=xpCur(d),out=[];
   const lab={orientation:"Ориентация",font:"Шрифт",fontStyle:"Начертание",fontSize:"Размер шрифта",color:"Цвет текста",backgroundFileId:"Фон страницы",watermarkFileId:"Водяной знак",watermarkOpacity:"Непрозрачность знака",watermarkArea:"Область водяного знака"};
-  Object.keys(lab).forEach(k=>{if(!optSame(s[k],c[k]))out.push([k,lab[k]])});
-  Object.keys(XP_BLOCKS_DEF).forEach(b=>{if(!optSame(s.blocks[b],c.blocks[b]))out.push(["blocks."+b,`${i18n("Место блока")} «${i18n(XP_BOX_N[b])}»`])});
+  Object.keys(lab).forEach(k=>{if(!optSame(k==="color"?String(s[k]||"").toLowerCase():s[k],k==="color"?String(c[k]||"").toLowerCase():c[k]))out.push([k,i18n(lab[k])])});
+  XP_BLOCK_IDS.forEach(b=>{if(!optSame(s.blocks[b],c.blocks[b]))out.push(["blocks."+b,`${i18n("Место блока")} «${i18n(XP_BOX_N[b])}»`])});
   return out;
 }
 function xpSet(k,v){
@@ -14819,7 +14857,7 @@ function xpBoxNum(w,side,v){
 function xpPick(w){xpSel=w;xpUI();requestAnimationFrame(()=>xpRoot().querySelector(`[data-xp-b="${w}"]`)?.focus({preventScroll:true}))}
 function xpBlocksDefault(){
   const d=xpDomain();if(!d||xpBusy)return;
-  Object.entries(XP_BLOCKS_DEF).forEach(([w,b])=>xpBoxSet(w,{...b}));xpUI();
+  Object.entries(xpBlocksDef()).forEach(([w,b])=>xpBoxSet(w,{...b}));xpUI();
 }
 // Мышь: тянуть блок — перенос, тянуть уголок — размер. Шаг — 1 %; блок не выходит за лист, область знака — за кадр
 function xpDown(e){
@@ -14865,8 +14903,9 @@ function xpPosText(w,b){return`${i18n(XP_BOX_N[w])}: ${i18n("слева")} ${b.l
 function xpFile(k,el){
   const d=xpDomain(),f=el?.files?.[0];if(!d||!f||d.online===false)return;
   const spec=XP_FILE[k],dr=xpDraft(d);
-  if(!spec.types.includes(f.type)){dr.f[k]={err:bridgeT("Файл «{имя}» не подходит. Выбрать файл {типы}.",{имя:f.name,типы:spec.ext})};xpUI();return}
-  if(f.size>XP_FILE_MAX){dr.f[k]={err:bridgeT("Файл «{имя}» больше 1 МБ. Выбрать файл меньше.",{имя:f.name})};xpUI();return}
+  const drop=()=>{if(dr.f[k]?.url)URL.revokeObjectURL(dr.f[k].url);if(String(dr.v[k]||"").startsWith("new:"))delete dr.v[k]};
+  if(!spec.types.includes(f.type)){drop();dr.f[k]={err:bridgeT("Файл «{имя}» не подходит. Выбрать файл {типы}.",{имя:f.name,типы:spec.ext})};xpUI();return}
+  if(f.size>XP_FILE_MAX){drop();dr.f[k]={err:bridgeT("Файл «{имя}» больше 1 МБ. Выбрать файл меньше.",{имя:f.name})};xpUI();return}
   if(dr.f[k]?.url)URL.revokeObjectURL(dr.f[k].url);
   dr.f[k]={file:f,url:URL.createObjectURL(f)};dr.v[k]="new:"+f.name;xpErr="";xpUI();
 }
@@ -14881,7 +14920,7 @@ function xpFileHtml(d,c,k,off){
   const spec=XP_FILE[k],dr=xpDraft(d),nf=dr.f[k],v=c[k],s=xpSrv(d)[k],dis=off||xpBusy?"disabled":"";
   let st;
   if(nf?.file)st=`<span class="xp-fn" data-tip="${escHtml(nf.file.name)}">${escHtml(nf.file.name)}</span><small class="sub">${asstFileSize(nf.file.size)} · ${i18n("загрузится при «Применить»")}</small>`;
-  else if(v)st=`<span class="xp-fn">${i18n("Файл на сервере")}</span>`;
+  else if(v&&!String(v).startsWith("new:"))st=`<span class="xp-fn">${i18n("Файл на сервере")}</span>`;
   else st=`<span class="xp-fn sub">${i18n(s&&v===null?"Файл уберётся при «Применить»":"Нет файла")}</span>`;
   const err=nf?.err?`<p class="xp-ferr" role="alert">${lu("triangle-alert",14)} ${escHtml(nf.err)}</p>`:"";
   const id=`${xpPre}f-${k}`;
@@ -14896,6 +14935,10 @@ function xpSel1(k,label,opts,cur,dis){
   if(!opts.some(o=>o[0]===cur))opts=[[cur,cur],...opts];
   return`<div><label for="${xpPre}-${k}">${i18n(label)}</label><select id="${xpPre}-${k}" ${dis} ${onEv("change",["xpSet",k,onEv.value])}>${opts.map(([v,t])=>`<option value="${escHtml(v)}" ${v===cur?"selected":""}>${escHtml(t)}</option>`).join("")}</select><div class="bk-hint"></div></div>`;
 }
+function xpFontText(cur,dis){
+  const p=xpSchema()?.properties?.font||{};
+  return`<div><label for="${xpPre}-font">${i18n("Шрифт")}</label><input type="text" id="${xpPre}-font" value="${escHtml(cur)}" maxlength="${p.maxLength||100}" spellcheck="false" ${dis} ${onEv("change",["xpSet","font",onEv.value])}><div class="bk-hint">${i18n("Имя шрифта на сервере домена")}</div></div>`;
+}
 function xpNum(k,label,unit,cur,dis){
   const p=xpSchema()?.properties?.[k]||{};
   return`<div><label for="${xpPre}-${k}">${i18n(label)}</label><div class="xp-unit"><input type="number" id="${xpPre}-${k}" min="${p.minimum}" max="${p.maximum}" step="1" value="${escHtml(cur)}" ${dis} ${onEv("change",["xpSet",k,onEv.value])}><span>${i18n(unit)}</span></div><div class="bk-hint">${bridgeT("От {мин} до {макс}",{мин:p.minimum,макс:p.maximum})}</div></div>`;
@@ -14906,7 +14949,7 @@ function xpFormHtml(d,c,off){
       ${xpSel1("orientation","Ориентация",[["portrait",i18n("Книжная")],["landscape",i18n("Альбомная")]],c.orientation,dis)}
       <div class="xp-sp"></div></div>${xpFileHtml(d,c,"backgroundFileId",off)}`);
   const txt=card("Текст",`<div class="g g-form">
-      ${xpSel1("font","Шрифт",XP_FONTS.map(f=>[f,f]),c.font,dis)}
+      ${xpFonts(d)?xpSel1("font","Шрифт",[...(c.font?[]:[["",i18n("Не задан")]]),...xpFonts(d).map(f=>[f,f])],c.font,dis):xpFontText(c.font,dis)}
       ${xpSel1("fontStyle","Начертание",Object.entries(XP_STYLE_N).map(([k,t])=>[k,i18n(t)]),c.fontStyle,dis)}
       ${xpNum("fontSize","Размер","пт",c.fontSize,dis)}
       <div><label for="${xpPre}-color">${i18n("Цвет")}</label><div class="xp-color"><input type="color" value="${escHtml(c.color)}" aria-label="${i18n("Цвет текста")}" ${dis} ${onEv("change",["xpSet","color",onEv.value])}><input type="text" id="${xpPre}-color" class="xp-hex" value="${escHtml(String(c.color).toUpperCase())}" maxlength="7" spellcheck="false" ${dis} ${onEv("change",["xpColorText",onEv.value])}></div><div class="bk-hint">${i18n("Цвет текста комментария, даты и времени")}</div></div>
@@ -14917,7 +14960,11 @@ function xpFormHtml(d,c,off){
   return page+txt+wm;
 }
 function xpSheetHtml(d,c,off){
-  const dr=xpDraft(d),bgNew=dr.f.backgroundFileId?.url||xpFileUrl.get(c.backgroundFileId),wmNew=dr.f.watermarkFileId?.url||xpFileUrl.get(c.watermarkFileId);
+  xpLink(c.backgroundFileId);xpLink(c.watermarkFileId);
+  const dr=xpDraft(d),bgNew=dr.f.backgroundFileId?.url||xpUrl(c.backgroundFileId),wmNew=dr.f.watermarkFileId?.url||xpUrl(c.watermarkFileId);
+  const srvAttr=(k,u)=>dr.f[k]?.url===u?"":` data-xp-file="${escHtml(c[k])}"`;
+  // Имя шрифта — данные сервера или ввод: в стиль идут только буквы, цифры, пробел, точка, дефис и подчёркивание
+  const fam=String(c.font||"").replace(/[^\p{L}\p{N} ._-]/gu,"");
   const st=c.fontStyle||"regular",fw=/bold/i.test(st)?700:400,fs=/italic/i.test(st)?"italic":"normal";
   const pos=b=>`left:${b.left}%;top:${b.top}%;width:${b.right-b.left}%;height:${b.bottom-b.top}%`;
   const can=!off&&!xpBusy;
@@ -14925,11 +14972,11 @@ function xpSheetHtml(d,c,off){
   const box=(w,inner)=>{const b=w==="wm"?c.watermarkArea:c.blocks[w],ch=w==="wm"?!optSame(xpSrv(d).watermarkArea,b):!optSame(xpSrv(d).blocks[w],b);
     return`<div class="xp-box xp-${w}${xpSel===w?" on":""}${ch?" xp-ch":""}" data-xp-b="${w}" style="${pos(b)}" tabindex="${can?0:-1}" role="group" aria-label="${escHtml(xpPosText(w,b))}" ${can?`${onEv("pointerdown",["xpDown",onEv.event])} ${onEv("keydown",["xpKey",onEv.event])} ${onEv("focus",["xpFocus",w])}`:""}>
       <span class="xp-tag">${i18n(XP_BOX_N[w])}</span>${inner}${hs}</div>`};
-  const wmImg=wmNew?`<img src="${wmNew}" alt="" style="opacity:${c.watermarkOpacity/100}">`:c.watermarkFileId?`<span class="xp-wm-srv" style="opacity:${Math.max(.15,c.watermarkOpacity/100)}">${i18n("Знак с сервера")}</span>`:"";
+  const wmImg=wmNew?`<img src="${escHtml(wmNew)}"${srvAttr("watermarkFileId",wmNew)} alt="" style="opacity:${c.watermarkOpacity/100}">`:c.watermarkFileId?`<span class="xp-wm-srv" style="opacity:${Math.max(.15,c.watermarkOpacity/100)}">${i18n("Знак с сервера")}</span>`:"";
   const frame=`<div class="xp-cam" aria-hidden="true"></div>${box("wm",`<div class="xp-wm-img">${wmImg}</div>`)}`;
   const now=new Date(2026,11,4,14,32,5);
-  const bg=bgNew?`<img class="xp-bg" src="${bgNew}" alt="">`:c.backgroundFileId?`<div class="xp-bg xp-bg-srv"><span>${i18n("Фон с сервера: консоль не показывает файл, который уже на сервере")}</span></div>`:"";
-  return`<div class="xp-sheet xp-${c.orientation}" style="--xp-pt:${c.fontSize};--xp-fc:${escHtml(c.color)};--xp-ff:'${escHtml(c.font)}',sans-serif;--xp-fw:${fw};--xp-fs:${fs}" data-xp-sheet>
+  const bg=bgNew?`<img class="xp-bg" src="${escHtml(bgNew)}"${srvAttr("backgroundFileId",bgNew)} alt="">`:c.backgroundFileId?`<div class="xp-bg xp-bg-srv"><span>${i18n("Фон с сервера")}</span></div>`:"";
+  return`<div class="xp-sheet xp-${c.orientation}" style="--xp-pt:${c.fontSize};--xp-fc:${escHtml(c.color)};--xp-ff:${fam?`'${fam}',`:""}sans-serif;--xp-fw:${fw};--xp-fs:${fs}" data-xp-sheet>
     ${bg}
     ${box("comment",`<p class="xp-t">${i18n("Комментарий оператора к выгрузке. Пример текста.")}</p>`)}
     ${box("frame",frame)}
@@ -14967,22 +15014,34 @@ async function xpApply(){
     for(const [k] of diff){
       if(k.startsWith("blocks.")){(patch.blocks=patch.blocks||{})[k.slice(7)]=c.blocks[k.slice(7)];continue}
       if(XP_FILE[k]&&dr.f[k]?.file){const f=dr.f[k].file;const up=await API.post(`/files?name=${encodeURIComponent(f.name)}`,f,{"content-type":f.type});xpFileUrl.set(up.id,dr.f[k].url);dr.f[k].kept=true;patch[k]=up.id;continue}
+      if(XP_FILE[k]&&String(c[k]||"").startsWith("new:"))continue;   // черновой файл без самого файла на сервер не идёт
       patch[k]=c[k];
     }
     const res=await unitsStepsNow([{uid:d.id,patch:{properties:{export:patch}}}]);
-    if(res.failed.length){xpErr=problemText(res.failed[0].code);return}
+    if(res.failed.length){xpErr=xpProblem(res.failed[0]);return}
     res.done.forEach(hwApplyUnit);
     Object.values(dr.f).forEach(f=>f.url&&!f.kept&&URL.revokeObjectURL(f.url));xpDrafts.delete(d.id);
     toast(`${i18n("Шаблон экспорта применён")} — «${locName(d)}»`);
-  }catch(e){xpErr=problemText(e)}
+  }catch(e){xpErr=xpProblem(e)}
   finally{xpBusy=false;if(app==="sys"&&sys==="export")xpUI()}
 }
 // Окно «Шаблон экспорта»: тот же лист крупно, по высоте окна, и все поля шаблона справа. Правки идут в тот же черновик,
 // что и на странице; «Применить» и «Сбросить» — в подвале окна и страницы. Esc, × и клик мимо окна закрывают окно,
 // черновик остаётся
 function xpZoomOpen(){xpZoom=true;xpUI();requestAnimationFrame(()=>document.querySelector("#xpZoom .xp-zw")?.focus({preventScroll:true}))}
-function xpZoomClose(){if(!xpZoom)return;xpZoom=false;document.getElementById("xpZoom")?.remove();xpUI();requestAnimationFrame(()=>document.querySelector("#main .xp-zoom-btn")?.focus({preventScroll:true}))}
+function xpZoomClose(){if(!xpZoom)return;xpZoom=false;document.getElementById("xpZoom")?.remove();if(app!=="sys"||sys!=="export")return;xpUI();requestAnimationFrame(()=>document.querySelector("#main .xp-zoom-btn")?.focus({preventScroll:true}))}
 function xpZoomKey(e){if(e.key==="Escape"&&!e.target.closest("select")){e.preventDefault();xpZoomClose()}}
+// Окно ловит Esc и Tab на всём документе: фокус мог уйти из окна, а Tab не выходит за окно (aria-modal)
+document.addEventListener("keydown",e=>{
+  const w=xpZoom&&document.querySelector("#xpZoom .xp-zw");if(!w)return;
+  if(e.key==="Escape"&&!w.contains(e.target)){e.preventDefault();xpZoomClose();return}
+  if(e.key!=="Tab")return;
+  const f=[...w.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex="0"]')].filter(x=>x.offsetParent);
+  if(!f.length)return;
+  const a=f[0],z=f[f.length-1];
+  if(!w.contains(document.activeElement)){e.preventDefault();a.focus();return}
+  if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}
+});
 function xpZoomMask(e){if(e.target===e.currentTarget)xpZoomClose()}
 function xpZoomPaint(d,c,off){
   let host=document.getElementById("xpZoom");
@@ -15014,10 +15073,15 @@ function xpUI(o){
       <div class="xp-stage">${xpSheetHtml(d,c,off)}</div>${off?"":xpPosHtml(d,c,off)}</div></div>`;
   const body=`<div class="xp-top">${pick}</div>${where}<div class="xp-wrap"><div class="xp-form">${xpFormHtml(d,c,off)}</div>${prev}</div>`;
   const grp=OPT_GROUPS.find(g=>g.id===o.g);
+  // Перерисовка заменяет поля: фокус остаётся на том же поле (id с приставкой xp- или xz-) и на том же блоке образца
+  const ae=document.activeElement,fid=ae&&/^x[pz]-/.test(ae.id||"")?ae.id:null,fb=ae?.dataset?.xpB?[!!ae.closest("#xpZoom"),ae.dataset.xpB]:null;
   const sc=document.querySelector("#main .op-page"),top=sc?.scrollTop||0;
   paintMain(mainHd("Опции",`<span class="hd-ic">${lu(o.i)}</span>${o.n}`,`${i18n(grp.n)} · ${i18n(grp.sub)}`)+`<div class="sc op-page xp-page">${body}</div>`+xpFootHtml(d,off));
   const sc2=document.querySelector("#main .op-page");if(sc2&&top)sc2.scrollTop=top;
   xpZoomPaint(d,c,off);
+  xpImgWatch(document.getElementById("main"));xpImgWatch(document.getElementById("xpZoom"));
+  const back=fid?document.getElementById(fid):fb?(fb[0]?document.getElementById("xpZoom"):document.getElementById("main"))?.querySelector(`[data-xp-b="${fb[1]}"]`):null;
+  if(back&&back!==document.activeElement&&!back.disabled)back.focus({preventScroll:true});
   flashSetting();
 }
 
@@ -46821,7 +46885,7 @@ function wnx(){
 // перерисовывает карточку сразу, а дерево — вместе с прочими событиями пачки
 let paintTreeLater=false;
 function paintTreeSoon(){paintTreeLater=true;try{paint()}finally{paintTreeLater=false}}
-function paint(){ruleIdxDrop();renderRail();syncGoInput();if(_lastApp!==app){aside();_lastApp=app}else if(paintTreeLater)renderTreeSoon();else renderTree();syncDomainChrome();renderFavs();hdModePaint();
+function paint(){if(xpZoom&&(app!=="sys"||sys!=="export"))xpZoomClose();ruleIdxDrop();renderRail();syncGoInput();if(_lastApp!==app){aside();_lastApp=app}else if(paintTreeLater)renderTreeSoon();else renderTree();syncDomainChrome();renderFavs();hdModePaint();
   const ui={hw:gear,dev:gear,srvs:gear,rules:rulesUI,acc:accUI,sys:sysUI,log:logUI,exp:expUI,learn:learnUI};
   (appsShown().length?ui[app]||gear:appsNoneUI)();
   pjaHdSync();
