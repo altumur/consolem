@@ -587,7 +587,7 @@ function csSwRestore(id){
   CS_SW_XP.forEach(f=>{if(!t.has("xp:"+f))return;if(f in sn.xp)x[f]=sn.xp[f];else delete x[f]});
   // «Отправлять настройки устройству» вернулось в «выключено»: открытые правки параметров устройства закрываются, как в cvModeSet
   if(wasSend&&!drvSend(n)){
-    if(csEditOn(id,"streams")||cvSnap.has(id))cvEditCancel(id);
+    cardFn(n,"plan.sendOff")?.(id);
     Object.keys(drvSnap.get(id)||{}).forEach(g=>{if(drvGroupDev(n,g))drvEditCancel(id,g)});
     devDraftDrop(n);
   }
@@ -786,7 +786,7 @@ function ipsGenHtml(n){
   return ident+conn+csGeoHtml(n)+drvSecsHtml(n,"gen")+comp+csWrap("folders",deviceFoldersCardHtml(n));
 }
 // Вкладка «Каналы»: видеоканалы — таблицей с отметкой строк (отметка общая с деревом: treeSel), фильтр — по образцу
-const IPS_DIMS=[["st","состояние",c=>c.enabled===false?"Выключена":devErr(c)?"Нет сигнала":"Работает",i18n],["loc","расположение",c=>{const fs=foldersOfDevice(c.id);return fs.length?locName(fs[0]):i18n("Без расположения")}],["rec","запись",c=>isRecording(c)?recordModeLabel(c.rec):"Не пишется",i18n],["res","разрешение",c=>c.res||""],["ptz","PTZ",c=>c._row?"":ptzHas(c)?"есть":"нет",i18n]];
+const IPS_DIMS=[["st","состояние",c=>c.enabled===false?"Выключена":devErr(c)?"Нет сигнала":"Работает",i18n],["loc","расположение",c=>{const fs=foldersOfDevice(c.id);return fs.length?locName(fs[0]):i18n("Без расположения")}],["rec","запись",c=>isRecording(c)?recordModeLabel(c.rec):"Не пишется",i18n],["res","разрешение",c=>c.res||""],["ptz","PTZ",c=>c._row?"":cardHas(c,"ptz")?"есть":"нет",i18n]];
 const ipsF=new Map(),ipsMore=new Map();
 function ipsFOf(id){if(!ipsF.has(id))ipsF.set(id,{});return ipsF.get(id)}
 function ipsFacet(d,v){const f=ipsFOf(sel);if(f[d]===v)delete f[d];else f[d]=v;const snap=bulkScopeSnap();gear();bulkScopeFlip(snap)}
@@ -996,7 +996,7 @@ function ipsChanHtml(n){
     // Включена ли камера, видно по переключателю: здесь — только сигнал
     const e=devErr(c),st=off?`<span class="cs-empty">${i18n("выключена")}</span>`:e?`<span class="bd off" data-tip="${escHtml(devErrText(c))}">${i18n("Нет сигнала")}</span>`:`<span class="bd">${i18n("Есть сигнал")}</span>`;
     const fs=foldersOfDevice(c.id),loc=fs.length?`<span data-tip="${escHtml(fs.map(x=>folderPathName(x.id)).join("\n"))}">${escHtml(locName(fs[0]))}${fs.length>1?` <span class="sub">+${fs.length-1}</span>`:""}</span>`:`<span class="cs-empty">${i18n("не задано")}</span>`;
-    return`<tr class="${off?"off":""} ${tsOn(c.id)?"ts-on":""}" ${onEv("click",["pick",`${c.id}`])}><td class="lan-chk">${tsChk(c.id,locName(c))}</td><td class="ips-no">${escHtml(vch)}</td><td class="ips-nm" data-tip="${escHtml(locName(c))}">${escHtml(locName(c))}${!c._row&&ptzHas(c)?`<span class="ips-ptz" role="img" data-tip="${i18n("Камера поворачивается (PTZ)")}" aria-label="${i18n("Камера поворачивается (PTZ)")}">${lu("move",12)}</span>`:""}<small>${escHtml(c.short??"")}</small></td><td class="ips-st">${st}</td><td>${loc}</td><td>${stream}</td><td>${c._row?"":rec}</td>
+    return`<tr class="${off?"off":""} ${tsOn(c.id)?"ts-on":""}" ${onEv("click",["pick",`${c.id}`])}><td class="lan-chk">${tsChk(c.id,locName(c))}</td><td class="ips-no">${escHtml(vch)}</td><td class="ips-nm" data-tip="${escHtml(locName(c))}">${escHtml(locName(c))}${!c._row&&cardHas(c,"ptz")?`<span class="ips-ptz" role="img" data-tip="${i18n("Камера поворачивается (PTZ)")}" aria-label="${i18n("Камера поворачивается (PTZ)")}">${lu("move",12)}</span>`:""}<small>${escHtml(c.short??"")}</small></td><td class="ips-st">${st}</td><td>${loc}</td><td>${stream}</td><td>${c._row?"":rec}</td>
       <td class="ips-sw" ${onEv("click",onEv.stop)}><div class="sw ${off?"":"on"}" role="switch" aria-checked="${!off}" aria-label="${escHtml(i18n("Включена")+" "+locName(c))}" ${onEv("click",["ipsRowSw",`${c.id}`,onEv.el])}></div></td></tr>`};
   const sel2=k?`<div class="ips-sel"><span>${i18n("Отмечено")} <b>${k}</b> ${i18n("из")} ${cams.length}</span>
       <button type="button" class="btn s" ${onEv("click",["ipsChanEnable",`${n.id}`,true])}>${i18n("Включить")}</button><button type="button" class="btn s" ${onEv("click",["ipsChanEnable",`${n.id}`,false])}>${i18n("Выключить")}</button>
@@ -1443,7 +1443,7 @@ function csDirtyList(id,devOnly){
   Object.entries(ss).forEach(([g,snap])=>{if((!devOnly||drvGroupDev(n,g))&&[...drvGroupProps(n,g).keys()].some(f=>JSON.stringify(x[f])!==JSON.stringify(snap[f])))out.push(i18n(g))});
   // Правки x-dev, которые уже в плане (блок закрыт «Добавить в план»): выключение их тоже снимает
   if(devOnly)devDrafts(n).forEach(f=>{const g=i18n(drvGroupOf(drvEveryProps(n).get(f)));if(!out.includes(g))out.push(g)});
-  if(cvDirty(n))out.push(i18n("Параметры потоков"));
+  if(cardFn(n,"plan.dirty")?.(n))out.push(i18n("Параметры потоков"));
   return out;
 }
 // Поля x-dev в черновике карточки. В режиме "device" сервер их правку отклонит: выключение режима их снимает (devDraftDrop)
@@ -1458,8 +1458,8 @@ function csLeave(id){
   const n=find(id)?.n,ss=drvSnap.get(id);
   if(n&&ss)Object.keys(ss).forEach(g=>drvPut(n,g,ss[g]));
   drvSnap.delete(id);
-  if(n&&cvSnap.has(id))cvRestore(n,cvSnap.get(id));
-  cvSnap.delete(id);csBlkSnap.forEach((v,k)=>{if(k.startsWith(id+":"))csBlkSnap.delete(k)});
+  cardFns("plan.leave").forEach(f=>f(id));
+  csBlkSnap.forEach((v,k)=>{if(k.startsWith(id+":"))csBlkSnap.delete(k)});
   csPlaceSnap.delete(id);csSwSnap.delete(id);[...csEdit].forEach(k=>{if(k.startsWith(id+":"))csEdit.delete(k)});
 }
 // ── Камера: правки всех вкладок — в одном плане ──
@@ -1745,7 +1745,7 @@ function drvSecsHtml(n,tabId){
   let out="";
   groups.forEach((fs,g)=>{
     if(g===DRV_IDENT||(g===DRV_EDGE&&drvEdgeMerged(n)))return;
-    out+=drvGroupCardHtml(n,g,fs,fs.some(([f])=>f==="panomorphFitToFrame")?fcSecHtml(n):fs.some(([f])=>f==="natRemap")?camTimeHtml(n):"");
+    out+=drvGroupCardHtml(n,g,fs,cardFn(n,"drv.after")?.(n,g,fs)||"");
   });
   if(!groups.size&&tabId!=="gen"&&tabId!=="acc"&&tabId!=="view"&&rtsp)
     out+=`<div class="nt">${i18n("У камеры RTSP здесь нет настроек: их задают на самой камере.")}</div>`;
@@ -1785,8 +1785,7 @@ function drvGroupCardHtml(n,g,fs,after=""){
   const body=ed?`<div class="g g-form">${swGroups(fs.map(([f,p])=>drvHint(sfFieldHtml("drv",n.id,f,p,v(f,p),{ro:!can("patchUnit")||sfReadOnly(p)}),hint(p))))}</div>`
     :state+(rest.length?csDl(rest.map(([f,p])=>[propLabel(p,f),p.type==="boolean"?escHtml(v(f,p)?i18n("включено"):i18n("выключено")):sfText(p,v(f,p))==="—"?`<span class="cs-empty">${fs.some(([,q])=>q["x-ui-group"]?.key===WASH_DRV_GROUP)?i18n("Нет команды"):"—"}</span>`:escHtml(sfText(p,v(f,p))),drvChg(n,f)])):"");
   const sum=main?i18n(mainOn?"включено":"выключено"):`${fs.length} ${i18n(plural(fs.length,"параметр|параметра|параметров"))}`;
-  const isPtz=fs.some(([,p])=>p["x-ui-group"]?.key===PTZ_DRV_GROUP);if(isPtz&&!after)after=ptzDrvAfterHtml(n);
-  if(fs.some(([,p])=>p["x-ui-group"]?.key===WASH_DRV_GROUP))after=washAfterHtml(n,fs);
+  const isPtz=fs.some(([,p])=>p["x-ui-group"]?.key===PTZ_DRV_GROUP);
   return`<div class="card" data-sec="${escHtml(k)}" data-cs-sum="${escHtml(sum)}"><div class="ch">${escHtml(i18n(isPtz?"Патрулирование и предустановки":g))}${lock?csLockHtml():""}<span class="cs-acts">${acts}</span></div><div class="cb">${body}${after?`<div class="cs-after">${after}</div>`:""}</div></div>`;
 }
 

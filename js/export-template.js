@@ -800,11 +800,7 @@ function openTreeCtx(n,xy){
     if(n.type==="camera"&&!isSchemaNode(n))edit.push(tctxItem(i18n("Применить настройки к другим…"),act("openCopyDialog",id),`<span class="tctx-ic">${SEL_IC}</span>`));
     {const fa=formAllCtxItem(n,act);if(fa)edit.push(fa)}
     // Сброс к умолчаниям модели и загрузка настроек с устройства (Axxon One: Reset). Недоступный пункт называет причину
-    if(n.type==="camera"&&!isSchemaNode(n)){
-      const rw=camResetWhy(n),lw=camLoadWhy(n);
-      edit.push(tctxItem(tctxWhy(i18n("Сбросить к умолчаниям…"),rw),act("camResetOpen",id),`<span class="tctx-ic">${lu("rotate-ccw",14)}</span>`,!!rw));
-      edit.push(tctxItem(tctxWhy(i18n("Загрузить настройки с устройства…"),lw),act("camLoadOpen",id),`<span class="tctx-ic">${lu("download",14)}</span>`,!!lw));
-    }
+    cardFn(n,"acts.ctx")?.(n,act,edit);
     if(rulePresetFor(n))edit.push(tctxItem(i18n(handOf(n,"relay")?"Создать правило с этим реле…":"Создать правило по событию…"),act("ruleFromDevice",id)));
     if(canFav(n))edit.push(tctxItem(isFav(id)?i18n("Убрать из избранного"):i18n("В избранное"),["toggleFav",id,sel===id&&selCtx?selCtx:null],tctxStarIcon()));
     if(n.type==="unalloc")edit.push(tctxItem(i18n("Обновить"),act("refreshUnalloc",n.domainId)));

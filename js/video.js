@@ -9,7 +9,7 @@ let lv=null,liveEl=null;
 function liveNew(id){return{id,gen:0,net:"local",stream:"",state:"idle",words:"",retry:0,pc:null,sess:null,door:null,lost:null,wait:null,gateway:"",stub:false,move:null,open:"",auto:false}}
 function liveBox(){return document.querySelector("#bmodal.open [data-live]")||document.querySelector("#main [data-live]")}
 function liveVideoEl(){
-  if(!liveEl){liveEl=document.createElement("video");liveEl.className="live-video";liveEl.playsInline=true;liveEl.autoplay=true;liveEl.hidden=true;liveEl.addEventListener("loadeddata",edSync)}
+  if(!liveEl){liveEl=document.createElement("video");liveEl.className="live-video";liveEl.playsInline=true;liveEl.autoplay=true;liveEl.hidden=true;liveEl.addEventListener("loadeddata",()=>cardFns("frame.sync").forEach(f=>f()))}
   return liveEl;
 }
 // Звук — дорожка того же потока; браузер отказал в автозапуске со звуком — без звука, зритель включит сам (V/08.3 п. 8)
@@ -46,7 +46,7 @@ function liveWordsOf(v,n){
     retry:`${i18n("Повторяю…")} (${v.retry} ${i18n("из")} ${LIVE_OFFERS-1})`,lost:`${i18n("Нет связи")}, ${i18n("повторяю…")}`,refused:v.words,archive:v.words,retry2:v.words}[v.state]??"";
 }
 function liveShow(){
-  edSync();
+  cardFns("frame.sync").forEach(f=>f());
   const box=liveBox();if(!box||!lv||lv.id!==box.dataset.live)return;
   const n=find(lv.id)?.n,words=liveWordsOf(lv,n),going=lv.state!=="idle"&&lv.state!=="refused";
   const note=box.querySelector(".live-note");
@@ -212,7 +212,7 @@ function liveDrop(v){
 function liveStop(){const v=lv;if(!v)return;v.pbPaused=false;v.gen++;liveDrop(v);liveSay(v,"idle")}
 function liveClose(){
   const v=lv;if(!v)return;
-  talkEnd();ptzStop();
+  talkEnd();cardFns("frame.stop").forEach(f=>f());
   v.gen++;liveDrop(v);lv=null;
   if(liveEl){liveEl.srcObject=null;liveEl.hidden=true;liveEl.remove()}
 }

@@ -1085,12 +1085,12 @@ function pmMaxAreas(n){return pmSchema(n)?.maxItems||16}
 // Области с сервера: номер и id — по порядку в списке, поэтому черновик сравнивается с сохранённым по JSON
 // Прототип 124: маска в черновике (n.privacyMasks) — то, от чего редактор считает правки; без черновика — с сервера
 function pmSavedOf(n){return((n.privacyMasks!==undefined?n.privacyMasks:unitProps.get(n.id)?.privacyMasks)||[]).map((m,i)=>({id:"s"+i,n:i+1,pts:(m.points||[]).map(p=>p.slice())}))}
-let pm={id:null,tool:null,poly:null,rect:null,sel:null,pt:null,view:false};
+let camPm={id:null,tool:null,poly:null,rect:null,sel:null,pt:null,view:false};
 function pmNode(id){return find(id)?.n||null}
-function pmCur(n){return pm.id===n.id?pm:{tool:null,poly:null,rect:null,sel:null,view:false}}
+function pmCur(n){return camPm.id===n.id?camPm:{tool:null,poly:null,rect:null,sel:null,view:false}}
 function pmAreas(n){return pmDrafts.get(n.id)||pmSavedOf(n)}
 function pmDirty(n){return pmDrafts.has(n.id)&&JSON.stringify(pmDrafts.get(n.id).map(a=>a.pts))!==JSON.stringify(pmSavedOf(n).map(a=>a.pts))}
-function pmFocus(n){if(pm.id!==n.id)pm={id:n.id,tool:null,poly:null,rect:null,sel:null,pt:null,view:false};return pm}
+function pmFocus(n){if(camPm.id!==n.id)camPm={id:n.id,tool:null,poly:null,rect:null,sel:null,pt:null,view:false};return camPm}
 function pmEdit(n){pmFocus(n);if(!pmDrafts.has(n.id))pmDrafts.set(n.id,pmSavedOf(n));return pmDrafts.get(n.id)}
 // Вид маски задаёт опция домена sec.mask: мозаика или чёрная заливка
 function pmDomain(n){return domains.find(x=>x.id===nodeDomainId(n))||null}
@@ -1179,19 +1179,19 @@ function pmRepaint(n){
 // Сторона к курсору у многоугольника и второй угол прямоугольника — по движению мыши над кадром
 // Один слушатель на документ: кадр после любой перерисовки (paint, pmRepaint) работает без своей привязки
 document.addEventListener("mousemove",e=>{
-  if((!pm.poly&&!pm.rect)||pm.drag)return;
-  const st=e.target.closest?.("[data-pm-stage]"),m=pmNode(pm.id);if(!m)return;
-  const q=st&&st.dataset.pmStage===pm.id?dwXY(st,e):null,r=pm.poly||pm.rect;
+  if((!camPm.poly&&!camPm.rect)||camPm.drag)return;
+  const st=e.target.closest?.("[data-pm-stage]"),m=pmNode(camPm.id);if(!m)return;
+  const q=st&&st.dataset.pmStage===camPm.id?dwXY(st,e):null,r=camPm.poly||camPm.rect;
   if(!q&&!r.q)return;
   r.q=q;pmPaintGeo(m);
 });
 // Как поиск по настройкам: раздел «Опции», страница «Безопасность», опция sec.mask подсвечена
 function pmOptGo(){goApp("sys");sys="sec";settingHighlight="sec.mask";paint()}
-function pmTool(id,t){const n=pmNode(id);if(!n)return;pmFocus(n);pm.pt=null;pm.tool=pm.tool===t?null:t;pm.poly=null;pm.rect=null;pm.view=false;if(pm.tool)pm.sel=null;pmRepaint(n);pmStageEl()?.focus({preventScroll:true})}
-function pmView(id){const n=pmNode(id);if(!n)return;pmFocus(n);pm.view=!pm.view;pm.tool=null;pm.poly=null;pm.rect=null;pm.sel=null;pm.pt=null;pmRepaint(n)}
-function pmSel(id,aid){const n=pmNode(id);if(!n)return;pmFocus(n);pm.view=false;pm.tool=null;pm.poly=null;pm.rect=null;pm.pt=null;pm.sel=pm.sel===aid?null:aid;pmRepaint(n);pmStageEl()?.focus({preventScroll:true})}
-function pmDel(id,aid){const n=pmNode(id);if(!n)return;const a=pmEdit(n),i=a.findIndex(x=>x.id===aid);if(i<0)return;a.splice(i,1);if(pm.sel===aid)pm.sel=null;if(pm.pt?.a===aid)pm.pt=null;pmRepaint(n)}
-function pmClear(id){const n=pmNode(id);if(!n)return;pmEdit(n).length=0;pm.sel=null;pm.pt=null;pmRepaint(n)}
+function pmTool(id,t){const n=pmNode(id);if(!n)return;pmFocus(n);camPm.pt=null;camPm.tool=camPm.tool===t?null:t;camPm.poly=null;camPm.rect=null;camPm.view=false;if(camPm.tool)camPm.sel=null;pmRepaint(n);pmStageEl()?.focus({preventScroll:true})}
+function pmView(id){const n=pmNode(id);if(!n)return;pmFocus(n);camPm.view=!camPm.view;camPm.tool=null;camPm.poly=null;camPm.rect=null;camPm.sel=null;camPm.pt=null;pmRepaint(n)}
+function pmSel(id,aid){const n=pmNode(id);if(!n)return;pmFocus(n);camPm.view=false;camPm.tool=null;camPm.poly=null;camPm.rect=null;camPm.pt=null;camPm.sel=camPm.sel===aid?null:aid;pmRepaint(n);pmStageEl()?.focus({preventScroll:true})}
+function pmDel(id,aid){const n=pmNode(id);if(!n)return;const a=pmEdit(n),i=a.findIndex(x=>x.id===aid);if(i<0)return;a.splice(i,1);if(camPm.sel===aid)camPm.sel=null;if(camPm.pt?.a===aid)camPm.pt=null;pmRepaint(n)}
+function pmClear(id){const n=pmNode(id);if(!n)return;pmEdit(n).length=0;camPm.sel=null;camPm.pt=null;pmRepaint(n)}
 // Прототип 124: области — в черновик вкладки, как любая настройка камеры; на сервер их отправляет «Применить»
 function pmSave(id){const n=pmNode(id);if(!n||!pmDirty(n)||!pmSchema(n))return;
   const d=pmDrafts.get(n.id),k=d.length;
@@ -1199,31 +1199,31 @@ function pmSave(id){const n=pmNode(id);if(!n||!pmDirty(n)||!pmSchema(n))return;
   n.privacyMasks=d.map(a=>({points:a.pts.map(p=>p.slice())}));
   pmDrafts.delete(id);
   if(sel===id&&cardDraft?.id===id)dirty=true;
-  if(pm.id===id){pm.sel=null;pm.pt=null}
+  if(camPm.id===id){camPm.sel=null;camPm.pt=null}
   toast(k?`${i18n("Маска приватности в плане")}: ${k} ${i18n(plural(k,"область|области|областей"))}`:i18n("Снятие маски приватности в плане"));
   gear();
 }
-function pmCancel(id){const n=pmNode(id);if(!n)return;pmFocus(n);pmDrafts.delete(n.id);pm.sel=null;pm.pt=null;pm.poly=null;pm.rect=null;pmRepaint(n)}
+function pmCancel(id){const n=pmNode(id);if(!n)return;pmFocus(n);pmDrafts.delete(n.id);camPm.sel=null;camPm.pt=null;camPm.poly=null;camPm.rect=null;pmRepaint(n)}
 function pmShot(id){const n=pmNode(id);if(!n)return;edWant(edKey("pm",n),id)}
 function pmMode(id,live){const n=pmNode(id);if(!n)return;edModeSet(edKey("pm",n),id,live);pmRepaint(n)}
 function pmAdd(n,pts){
-  if(pmEdit(n).length>=pmMaxAreas(n)){pm.poly=null;pm.rect=null;pm.tool=null;pmRepaint(n);toast(`${i18n("В маске не больше")} ${pmMaxAreas(n)} ${i18n(plural(pmMaxAreas(n),"область|области|областей"))}`);return}
+  if(pmEdit(n).length>=pmMaxAreas(n)){camPm.poly=null;camPm.rect=null;camPm.tool=null;pmRepaint(n);toast(`${i18n("В маске не больше")} ${pmMaxAreas(n)} ${i18n(plural(pmMaxAreas(n),"область|области|областей"))}`);return}
   const a=pmEdit(n),k=a.reduce((m,x)=>Math.max(m,x.n),0)+1,z={id:"m"+(Date.now()%1e7)+"_"+k,n:k,pts:pts.map(p=>p.slice())};
-  a.push(z);pm.sel=z.id;pm.tool=null;pm.poly=null;pm.rect=null;pmRepaint(n);
+  a.push(z);camPm.sel=z.id;camPm.tool=null;camPm.poly=null;camPm.rect=null;pmRepaint(n);
 }
 const pmFar=(p,q,r)=>Math.hypot((p[0]-q[0])*DW_X,(p[1]-q[1])*DW_Y)>r;
 function pmPolyClick(n,p){
-  if(!pm.poly){pm.poly={pts:[p],q:null};pmPaintGeo(n);return}
-  const P=pm.poly.pts;
+  if(!camPm.poly){camPm.poly={pts:[p],q:null};pmPaintGeo(n);return}
+  const P=camPm.poly.pts;
   if(P.length>=3&&!pmFar(p,P[0],3)){pmPolyClose(n);return}
   if(!pmFar(p,P[P.length-1],1))return;   // второй щелчок двойного щелчка
   if(P.length>=pmMaxPts(n)){toast(`${i18n("В области не больше")} ${pmMaxPts(n)} ${i18n("точек")}`);return}
   P.push(p);pmPaintGeo(n);
 }
-function pmPolyClose(n){if(!pm.poly)return;if(pm.poly.pts.length<3){toast(i18n("В области должно быть не меньше 3 точек"));return}pmAdd(n,pm.poly.pts)}
+function pmPolyClose(n){if(!camPm.poly)return;if(camPm.poly.pts.length<3){toast(i18n("В области должно быть не меньше 3 точек"));return}pmAdd(n,camPm.poly.pts)}
 function pmRectEnd(n,a,b){
   const x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),y0=Math.min(a[1],b[1]),y1=Math.max(a[1],b[1]);
-  if(x1-x0<.02||y1-y0<.02){pm.rect=null;pmPaintGeo(n);return}
+  if(x1-x0<.02||y1-y0<.02){camPm.rect=null;pmPaintGeo(n);return}
   pmAdd(n,[[x0,y0],[x1,y0],[x1,y1],[x0,y1]]);
 }
 function pmDown(id,st,e){
@@ -1231,72 +1231,72 @@ function pmDown(id,st,e){
   pmFocus(n);
   // preventDefault ниже не даёт кадру фокус: ставим его сами, иначе стрелки и Delete уходят дереву
   (pmStageEl()||st).focus({preventScroll:true});
-  if(pm.view)return;
+  if(camPm.view)return;
   const p0=dwXY(st,e);if(!p0)return;
   const t=e.target,h=t.dataset?.h,b=t.dataset?.b,mid=t.closest?.("[data-m]")?.dataset.m;
   let move=null,done=null;
-  if(pm.tool==="poly"){e.preventDefault();pmPolyClick(n,p0);return}
-  if(pm.tool==="rect"){
+  if(camPm.tool==="poly"){e.preventDefault();pmPolyClick(n,p0);return}
+  if(camPm.tool==="rect"){
     e.preventDefault();
-    if(pm.rect){pmRectEnd(n,pm.rect.a,p0);return}
-    pm.rect={a:p0,b:null,q:null};
-    move=q=>{pm.rect.b=q};
+    if(camPm.rect){pmRectEnd(n,camPm.rect.a,p0);return}
+    camPm.rect={a:p0,b:null,q:null};
+    move=q=>{camPm.rect.b=q};
     // Щелчок без протяжки ставит первый угол: второй щелчок поставит противоположный (без перетаскивания, WCAG 2.5.7)
-    done=()=>{const r=pm.rect;if(!r)return;if(r.b&&pmFar(r.b,r.a,2))pmRectEnd(n,r.a,r.b);else{r.b=null;pmPaintGeo(n)}};
+    done=()=>{const r=camPm.rect;if(!r)return;if(r.b&&pmFar(r.b,r.a,2))pmRectEnd(n,r.a,r.b);else{r.b=null;pmPaintGeo(n)}};
   }else if(mid){
     e.preventDefault();
     const[aid,i]=mid.split(":"),a=pmEdit(n).find(x=>x.id===aid);if(!a)return;
-    const j=+i+1;a.pts.splice(j,0,p0);pm.pt=null;move=q=>{a.pts[j]=q};
+    const j=+i+1;a.pts.splice(j,0,p0);camPm.pt=null;move=q=>{a.pts[j]=q};
   }else if(h){
     e.preventDefault();
     const[aid,i]=h.split(":"),a=pmEdit(n).find(x=>x.id===aid);if(!a)return;
-    pm.pt={a:aid,i:+i};let moved=false;
+    camPm.pt={a:aid,i:+i};let moved=false;
     move=q=>{moved=true;a.pts[+i]=q};
-    done=()=>{if(moved)pm.pt=null};
+    done=()=>{if(moved)camPm.pt=null};
   }else if(b){
     e.preventDefault();
     const a=pmEdit(n).find(x=>x.id===b);if(!a)return;
-    if(pm.sel!==b){pm.sel=b;pm.pt=null;pmRepaint(n)}
+    if(camPm.sel!==b){camPm.sel=b;camPm.pt=null;pmRepaint(n)}
     const orig=a.pts.map(p=>p.slice());
     move=q=>{const dx=q[0]-p0[0],dy=q[1]-p0[1];orig.forEach((p,i)=>{a.pts[i]=[+Math.min(1,Math.max(0,p[0]+dx)).toFixed(4),+Math.min(1,Math.max(0,p[1]+dy)).toFixed(4)]})};
   }else{
     // Выбранная точка без перетаскивания (WCAG 2.5.7): щелчок по кадру ставит её сюда
-    const a=pm.pt&&pmEdit(n).find(x=>x.id===pm.pt.a);
-    if(a&&a.pts[pm.pt.i]){e.preventDefault();a.pts[pm.pt.i]=p0;pm.pt=null;pmRepaint(n);return}
-    if(pm.sel){pm.sel=null;pm.pt=null;pmRepaint(n)}
+    const a=camPm.pt&&pmEdit(n).find(x=>x.id===camPm.pt.a);
+    if(a&&a.pts[camPm.pt.i]){e.preventDefault();a.pts[camPm.pt.i]=p0;camPm.pt=null;pmRepaint(n);return}
+    if(camPm.sel){camPm.sel=null;camPm.pt=null;pmRepaint(n)}
     return;
   }
   const stage=pmStageEl()||st;
-  pm.drag=true;
+  camPm.drag=true;
   const mm=ev=>{const q=dwXY(stage,ev);if(!q)return;move(q);pmPaintGeo(n)};
-  const up=()=>{window.removeEventListener("mousemove",mm);window.removeEventListener("mouseup",up);pm.drag=false;done?.();if(!pm.rect)pmRepaint(n)};
+  const up=()=>{window.removeEventListener("mousemove",mm);window.removeEventListener("mouseup",up);camPm.drag=false;done?.();if(!camPm.rect)pmRepaint(n)};
   window.addEventListener("mousemove",mm);window.addEventListener("mouseup",up);
 }
-function pmDbl(id,e){const n=pmNode(id);if(!n||pm.id!==n.id||!pm.poly)return;e.preventDefault();pmPolyClose(n)}
+function pmDbl(id,e){const n=pmNode(id);if(!n||camPm.id!==n.id||!camPm.poly)return;e.preventDefault();pmPolyClose(n)}
 function pmCtx(id,st,e){
   const n=pmNode(id);if(!n)return;e.preventDefault();pmFocus(n);
-  if(pm.poly){pm.poly.pts.pop();if(!pm.poly.pts.length)pm.poly=null;pmPaintGeo(n);return}
+  if(camPm.poly){camPm.poly.pts.pop();if(!camPm.poly.pts.length)camPm.poly=null;pmPaintGeo(n);return}
   const h=e.target.dataset?.h;if(!h)return;
   const[aid,i]=h.split(":"),a=pmEdit(n).find(x=>x.id===aid);if(!a)return;
   if(a.pts.length<=3){toast(i18n("В области должно быть не меньше 3 точек"));return}
-  a.pts.splice(+i,1);pm.pt=null;pmRepaint(n);
+  a.pts.splice(+i,1);camPm.pt=null;pmRepaint(n);
 }
 function pmKey(id,e){
   const n=pmNode(id);if(!n)return;
   const k=e.key,stop=()=>{e.preventDefault();e.stopPropagation()},arrow=/^Arrow/.test(k);
   // Стрелки на кадре не уходят дереву: иначе они переключают камеру и бросают начатую область
   if(arrow)stop();
-  if(pm.id!==n.id)return;
-  if(k==="Escape"&&pm.pt){stop();pm.pt=null;pmRepaint(n);return}
-  if(k==="Escape"&&(pm.poly||pm.rect||pm.tool)){stop();pm.poly=null;pm.rect=null;pm.tool=null;pmRepaint(n);return}
-  if(k==="Enter"&&pm.poly){stop();pmPolyClose(n);return}
-  if(k==="Backspace"&&pm.poly){stop();pm.poly.pts.pop();if(!pm.poly.pts.length)pm.poly=null;pmPaintGeo(n);return}
+  if(camPm.id!==n.id)return;
+  if(k==="Escape"&&camPm.pt){stop();camPm.pt=null;pmRepaint(n);return}
+  if(k==="Escape"&&(camPm.poly||camPm.rect||camPm.tool)){stop();camPm.poly=null;camPm.rect=null;camPm.tool=null;pmRepaint(n);return}
+  if(k==="Enter"&&camPm.poly){stop();pmPolyClose(n);return}
+  if(k==="Backspace"&&camPm.poly){stop();camPm.poly.pts.pop();if(!camPm.poly.pts.length)camPm.poly=null;pmPaintGeo(n);return}
   // Delete: выбрана точка — убрать точку (не меньше 3), иначе — выбранную область
-  const pa=pm.pt&&pmAreas(n).find(x=>x.id===pm.pt.a);
+  const pa=camPm.pt&&pmAreas(n).find(x=>x.id===camPm.pt.a);
   if((k==="Delete"||k==="Backspace")&&pa){stop();
     if(pa.pts.length<=3){toast(i18n("В области должно быть не меньше 3 точек"));return}
-    pmEdit(n).find(x=>x.id===pa.id).pts.splice(pm.pt.i,1);pm.pt=null;pmRepaint(n);return}
-  const a=pm.sel&&pmAreas(n).find(x=>x.id===pm.sel);if(!a)return;
+    pmEdit(n).find(x=>x.id===pa.id).pts.splice(camPm.pt.i,1);camPm.pt=null;pmRepaint(n);return}
+  const a=camPm.sel&&pmAreas(n).find(x=>x.id===camPm.sel);if(!a)return;
   if(k==="Delete"||k==="Backspace"){stop();pmDel(id,a.id);return}
   const d=e.shiftKey?.05:.01,v={ArrowLeft:[-d,0],ArrowRight:[d,0],ArrowUp:[0,-d],ArrowDown:[0,d]}[k];if(!v)return;
   const z=pmEdit(n).find(x=>x.id===a.id),xs=z.pts.map(p=>p[0]),ys=z.pts.map(p=>p[1]);
@@ -2191,3 +2191,70 @@ function sourceServerHtml(n){
 function sourceSetServer(id,v){const n=find(id)?.n;if(!n||!v)return;n.srvId=v;setD(true);gear()}
 function overlayCameras(n){const out=[],did=nodeDomainId(n);walkAll(x=>{if(handCam(x)&&nodeDomainId(x)===did)out.push(x)});return out}
 function colorFull(c){return/^#[0-9a-f]{3}$/i.test(c||"")?"#"+[...c.slice(1)].map(x=>x+x).join(""):c||"#000000"}
+// ── Карточка камеры: ответы ядру (cardRegister) ──
+// Вкладки, карточка объекта и ответы на вопросы мест ядра — регистрация vms.camera/1 (js/data-kinds.js, «Карточки профилей»)
+function camTabs(n){return (can("startUnitLive")?[["view","Просмотр"]]:[]).concat([["gen","Подключение"],["vid","Видео"],["ptz","PTZ"],["rec","Архив"],["det","Детекторы"],["io","Периферия"],["acc","Доступ"]])}
+// Карточка объекта: строка режима, блоки вкладки, параметры драйвера, маска и надписи на «Видео», слежение на «PTZ», правила
+function camForm(n,tab){return `<div class="cs-cq">${csModeLine(n,tab)}${csTabWrap(n,formBase(n)+(tab==="gen"?"":drvSecsHtml(n,tab)+(tab==="vid"?pmSecHtml(n)+otSecHtml(n):tab==="ptz"&&ptzHas(n)?ttSecHtml(n):"")+ruleUsesFor(n)))}</div>`;}
+// Тело вкладки в formBase
+function camFormBase(n,tab){
+  const a=arch.find(x=>x.id===n.arch)||null;
+  if(tab==="view")return camViewHtml(n);
+  if(tab==="vid")return camVideoHtml(n);
+  if(tab==="ptz")return camPtzHtml(n);
+  if(tab==="det")return camDetectorsHtml(n);
+  if(tab==="io")return periphCardHtml(n);
+  if(tab==="acc")return accCamAccessHtml(n);
+  if(tab==="rec"){
+    const noRec=!isRecording(n),edge=recEdge(n),list=camArchs(n);
+    return recTargetCardHtml(n)+camArchsCardHtml(n,`${recMicHtml(n)?`<div class="g">${recMicHtml(n)}</div>`:""}
+    ${edge?"":`<p class="sub">${i18n("Встроенного хранилища нет. Репликация берёт записи только из другого архива этой камеры.")}</p>`}
+    ${list.some(x=>x.rec==="replica"&&!(x.main&&nodeFieldOff(n,"recordMode")))?`<div class="nt" data-replica-note>${!edgeStorage(n)&&edge&&list.some(x=>x.rec==="replica"&&!x.replicaFrom)?`${i18n("Записи этой камеры находятся на диске регистратора")} «${escHtml(locName(ipsrvOwnerNode(n)))}» — ${i18n("сервер берёт их оттуда.")} `:""}${i18n("Сервер берёт записи без постоянного потока: из встроенного хранилища или из другого архива этой камеры. Сервер сам выбирает период. Строка записи показывает отставание. Если источник стёр минуты записи раньше, чем сервер их взял, эти минуты пропадают. Строка и журнал сообщают об этом.")}</div>`:""}
+    ${list.some(x=>x.rec==="backup"&&!(x.main&&nodeFieldOff(n,"recordMode")))?`<div class="nt" data-backup-note>${i18n("Резерв при сбое. Сервер записывает сюда живой поток, только когда основная запись должна идти, но не идёт из-за сбоя.")}</div>`:""}
+    <p class="sub">${noRec?(cameraTreeServer(n.id)?i18n("Чтобы включить запись, привязать камеру к хранилищу. Без хранилища камера остаётся у своего сервера, но не записывает видео.")
+        :i18n("Чтобы включить запись, привязать камеру к хранилищу. Камера ещё не подключена к серверу. Камера подключится к серверу выбранного хранилища."))
+      :i18n("Основное хранилище задаёт сервер камеры. Дополнительные хранилища записывают тот же поток или второй поток. Пример: основной поток — в локальное хранилище, второй — в облако.")}</p>
+    ${ipsrvOwnerNode(n)?`<p class="sub">${i18n("Камера входит в регистратор")} <button class="lk" ${onEv("click",["pick",`${ipsrvOwnerNode(n).id}`],["goTab","rec"])}>${escHtml(locName(ipsrvOwnerNode(n)))}</button> — ${i18n("там режим задают сразу для всех его камер.")}</p>`:""}`)
+    +edgeStorageCardHtml(n)+camRecRulesHtml(n)+rwCardsHtml(n);
+  }
+  const ips=ipsrvOwnerNode(n);
+  const underIpsrv=!!ips;
+  const camIdFld=fldRo("ID",deviceIdentifierValue(n)||"—");
+  const vchFld="";
+  const parts={ident:card("Идентификация объекта",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${renameWhy(n,"name")?fldRo("Имя",n.name):fld("Имя",n.name)}${pfw(n,"short",renameWhy(n,"short")?fldRo("Короткое имя",n.short??""):fld("Короткое имя",n.short??""))}${camIdFld}${vchFld}</div>`)
+    ,conn:(underIpsrv&&!n.ip?card("Подключение",`<div class="g">${fldRo("Регистратор",locName(ips))}${fldRo("IP регистратора",ips.ip||"—")}${fldRo("RTSP",cardFldOrig("RTSP","")||"—")}</div>
+      <p class="sub">${i18n("У камеры регистратора нет своего IP. Сервер берёт её видео через регистратор по номеру канала. Адрес и учётные данные есть в карточке")} <button class="lk" ${onEv("click",["pick",`${ips.id}`])}>${escHtml(locName(ips))}</button>.</p>`)
+      :card("Подключение",camConnHtml(n))),folders:deviceFoldersCardHtml(n),place:placeCardHtml(n),periph:periphSummaryHtml(n),rules:ruleUsesFor(n)};
+  return camGenLayout(n,parts,ips)
+}
+// Строка плана для свойства камеры — словами блока, а не JSON; p — схема свойства
+function camText(n,f,from,to,p){
+  if(PTZ_PROPS.includes(f))return{label:`${i18n("Поворотное устройство")}: `+propLabel(p,f),fromT:ptzValText(f,from),toT:ptzValText(f,to)};
+  if(f==="tours")return{label:i18n("Туры PTZ"),fromT:cvToursCount(from),toT:cvToursDiffText(from,to)};
+  if(f==="tagTrack")return{label:i18n("Слежение Tag&Track Pro"),fromT:ttWireText(n,from),toT:ttPlanText(n,from,to)};
+  if(f==="overlayTexts")return{label:i18n("Надписи на кадре"),fromT:otCount((from||[]).length),toT:otDiffText(n,from,to)};
+  if(f==="fisheyeCircles")return{label:i18n("Круг объектива"),fromT:fcText(n,from),toT:fcText(n,to)};
+  return null;
+}
+// Проверка правки сервером: ошибки слежения Tag&Track — словами раздела, раздел перерисовывается
+function camCheckBegin(n){ttErrs.delete(n.id)}
+function camCheckErr(n,e){return/^\/properties\/tagTrack\//.test(e.field||"")?ttErrText(n,e):null}
+function camCheckEnd(n){if(ttErrs.has(n.id)&&cvCalib?.id!==n.id&&document.querySelector("#main [data-tt-body]"))ttRepaint(n)}
+// Под группой параметров драйвера: «рыбий глаз», время камеры, патрулирование и пресеты, омыватель
+function camDrvAfter(n,g,fs){
+  if(fs.some(([,p])=>p["x-ui-group"]?.key===WASH_DRV_GROUP))return washAfterHtml(n,fs);
+  if(fs.some(([f])=>f==="panomorphFitToFrame"))return fcSecHtml(n);
+  if(fs.some(([f])=>f==="natRemap"))return camTimeHtml(n);
+  if(fs.some(([,p])=>p["x-ui-group"]?.key===PTZ_DRV_GROUP))return ptzDrvAfterHtml(n);
+  return"";
+}
+// Ушли с камеры: значения потоков возвращаются
+function camLeave(id){const n=find(id)?.n;if(n&&cvSnap.has(id))cvRestore(n,cvSnap.get(id));cvSnap.delete(id)}
+// «Отправлять настройки устройству» выключено: открытая правка потоков закрывается
+function camSendOff(id){if(csEditOn(id,"streams")||cvSnap.has(id))cvEditCancel(id)}
+// Правый клик: сброс к умолчаниям модели и загрузка настроек с устройства (Axxon One: Reset). Недоступный пункт называет причину
+function camCtx(n,act,edit){
+  const rw=camResetWhy(n),lw=camLoadWhy(n),id=n.id;
+  edit.push(tctxItem(tctxWhy(i18n("Сбросить к умолчаниям…"),rw),act("camResetOpen",id),`<span class="tctx-ic">${lu("rotate-ccw",14)}</span>`,!!rw));
+  edit.push(tctxItem(tctxWhy(i18n("Загрузить настройки с устройства…"),lw),act("camLoadOpen",id),`<span class="tctx-ic">${lu("download",14)}</span>`,!!lw));
+}

@@ -133,7 +133,7 @@ function camRecRuleName(n){return`${locName(n)} — ${i18n("запись по д
 function recRuleOwn(r,d,n){
   if(!autoRulesOn())return!!r.recRule&&hwVer.has(r.node.id)&&ruleStepsOn();
   return!!r.recRule&&hwVer.has(r.node.id)&&!d.some(x=>!x.recRule&&(x.node||n)===r.node&&(x.key||x.edit||x.schemaProp||(x.fld&&!DET_FLD[x.fld]))
-    &&!x.add&&!x.folders&&!x.stub&&!x.bridge&&!camCallOf(x)&&!webCallOf(x)&&!ipsReplaceOf(x));
+    &&!x.add&&!x.folders&&!x.stub&&!x.bridge&&!cardCallOf(x)&&!webCallOf(x)&&!ipsReplaceOf(x));
 }
 // Шаги плана: строки правила без своего шага не считаются
 // Шаги плана. Без autoRules и ruleSteps план только из строк правила (кнопка «Создать правило записи») — шагов операции нет:

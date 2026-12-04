@@ -856,7 +856,7 @@ function learnUI(){
 function tabsFor(n){
   // Своя страница подсистемы заменяет вкладки вида, вкладки механизма остаются (у объекта по схеме их нет)
   if(suiPage(n))return[["gen","Настройка"]].concat(isSchemaNode(n)?[]:tabsForHand(n).filter(([id])=>SUI_MECH_TABS.has(id)));
-  if(isSchemaNode(n))return schemaTabs(n);
+  if(isSchemaNode(n)||cardMissing(n))return schemaTabs(n);
   // Базовая форма — вкладки по x-ui-tab схемы вида, как у незнакомого вида
   if(cardFormAll(n))return baseTabs(n);
   return tabsForHand(n);
@@ -879,7 +879,7 @@ function tabsForHand(n){
 
   // У папки одно окно содержимого, как в Проводнике: вложенные — переключателем, а добавление — отдельным шагом
   if(handOf(n,"folder"))return[];
-  if(n.type==="camera")return(can("startUnitLive")?[["view","Просмотр"]]:[]).concat([["gen","Подключение"],["vid","Видео"],["ptz","PTZ"],["rec","Архив"],["det","Детекторы"],["io","Периферия"],["acc","Доступ"]]);
+  {const t=cardTabs(n);if(t)return t}
   // Регистратор (прототип 65): вкладки как у камеры. «Каналы» — таблица его камер и каналов вместо списка «Дочерние»
   if(handOf(n,"ipsrv"))return[["gen","Подключение"],["chan","Каналы"]].concat(ipsIoProps(n).length?[["iob","Плата ввода-вывода"]]:[],ipsrvCameras(n).length?[["rec","Архив"]]:[],ipsEvsOn(n)?[["evs","Источники событий"]]:[]);
   if(handOf(n,"channel"))return[["gen","Основные"],["kids","Дочерние"]];

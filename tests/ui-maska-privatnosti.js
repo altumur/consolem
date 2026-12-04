@@ -26,7 +26,7 @@ UiCheck(async ({ ok, until }) => {
   // Черновик вкладки (из прототипа 124): маска уходит в черновик вкладки кнопкой «Добавить в план», на сервер — по «Применить» (applyDraft); на прототипе до переноса — «Сохранить маску»
   const SAVE = typeof draftApplyAll === "function" ? "Добавить в план" : "Сохранить маску";
   const near = (a, b) => Math.abs(a - b) < 0.01;
-  const selOn = (aid) => { if (pm.sel !== aid) pmSel(CAM, aid); };
+  const selOn = (aid) => { if (camPm.sel !== aid) pmSel(CAM, aid); };
   const dbl = (fx, fy) => ov().dispatchEvent(new MouseEvent("dblclick", at(fx, fy, { detail: 2 })));
 
   goApp("hw");
@@ -39,11 +39,11 @@ UiCheck(async ({ ok, until }) => {
   // Многоугольник: щелчки ставят точки, Backspace убирает последнюю, Enter замыкает
   pmTool(CAM, "poly");
   click(0.2, 0.2); click(0.5, 0.2); click(0.5, 0.5); click(0.3, 0.6);
-  ok(pm.poly?.pts.length === 4, "четыре щелчка — четыре точки");
+  ok(camPm.poly?.pts.length === 4, "четыре щелчка — четыре точки");
   click(0.3, 0.6);
-  ok(pm.poly?.pts.length === 4, "повторный щелчок в ту же точку (двойной щелчок) не ставит лишнюю точку");
+  ok(camPm.poly?.pts.length === 4, "повторный щелчок в ту же точку (двойной щелчок) не ставит лишнюю точку");
   key("Backspace");
-  ok(pm.poly?.pts.length === 3, "Backspace убрал последнюю точку");
+  ok(camPm.poly?.pts.length === 3, "Backspace убрал последнюю точку");
   key("Enter");
   ok(await until(() => areas().length === 1 && areas()[0].pts.length === 3), "Enter замкнул область из трёх точек");
   ok(sum() === "1 область · мозаика", "итог: 1 область, вид — мозаика из опции домена");
@@ -53,12 +53,12 @@ UiCheck(async ({ ok, until }) => {
   pmTool(CAM, "poly");
   click(0.6, 0.6); click(0.8, 0.6);
   key("Enter");
-  ok(pm.poly?.pts.length === 2 && areas().length === 1, "Enter при двух точках область не создаёт");
+  ok(camPm.poly?.pts.length === 2 && areas().length === 1, "Enter при двух точках область не создаёт");
   click(0.8, 0.8); click(0.601, 0.601);
   ok(await until(() => areas().length === 2 && areas()[1].pts.length === 3), "щелчок по первой точке замкнул вторую область");
   pmTool(CAM, "poly");
   click(0.1, 0.1); key("Escape");
-  ok(!pm.poly && !pm.tool && areas().length === 2, "Esc отменил начатую область и снял инструмент");
+  ok(!camPm.poly && !camPm.tool && areas().length === 2, "Esc отменил начатую область и снял инструмент");
   pmTool(CAM, "poly");
   click(0.3, 0.75); click(0.4, 0.75); click(0.35, 0.9); click(0.35, 0.9); dbl(0.35, 0.9);
   ok(areas().length === 3 && areas()[2].pts.length === 3, "двойной щелчок замкнул область без лишней точки");
@@ -68,7 +68,7 @@ UiCheck(async ({ ok, until }) => {
   // Прямоугольник: двумя щелчками (без перетаскивания) и протяжкой
   pmTool(CAM, "rect");
   click(0.7, 0.2);
-  ok(pm.rect && areas().length === 2, "первый щелчок ставит угол прямоугольника");
+  ok(camPm.rect && areas().length === 2, "первый щелчок ставит угол прямоугольника");
   click(0.9, 0.4);
   const r1 = areas()[2];
   ok(r1?.pts.length === 4 && near(r1.pts[0][0], 0.7) && near(r1.pts[0][1], 0.2) && near(r1.pts[2][0], 0.9) && near(r1.pts[2][1], 0.4), "второй щелчок — прямоугольник по двум углам");
@@ -76,15 +76,15 @@ UiCheck(async ({ ok, until }) => {
   down(ov(), 0.05, 0.7); move(0.15, 0.9); up(0.15, 0.9);
   const r2 = areas()[3];
   ok(r2?.pts.length === 4 && near(r2.pts[2][0], 0.15) && near(r2.pts[2][1], 0.9), "протяжка рисует прямоугольник");
-  ok(pm.sel === r2.id && !pm.tool, "новая область выбрана, инструмент снят");
+  ok(camPm.sel === r2.id && !camPm.tool, "новая область выбрана, инструмент снят");
 
   // Перенос точки без перетаскивания: щелчок по точке, потом по новому месту
   await until(() => main().querySelector(`[data-h="${r2.id}:0"]`));
   const h0 = main().querySelector(`[data-h="${r2.id}:0"]`);
   down(h0, 0.05, 0.7); up(0.05, 0.7);
-  ok(pm.pt?.a === r2.id && pm.pt.i === 0, "щелчок по точке выбирает её");
+  ok(camPm.pt?.a === r2.id && camPm.pt.i === 0, "щелчок по точке выбирает её");
   click(0.02, 0.62);
-  ok(near(areas()[3].pts[0][0], 0.02) && near(areas()[3].pts[0][1], 0.62) && !pm.pt, "щелчок по кадру ставит выбранную точку туда");
+  ok(near(areas()[3].pts[0][0], 0.02) && near(areas()[3].pts[0][1], 0.62) && !camPm.pt, "щелчок по кадру ставит выбранную точку туда");
   ok(document.activeElement === stage(), "после щелчка по кадру фокус клавиатуры — на кадре");
 
   // «+» на стороне добавляет точку и тянет её; протяжка точки двигает её
@@ -92,26 +92,26 @@ UiCheck(async ({ ok, until }) => {
   down(main().querySelector(`[data-m="${r2.id}:0"] circle`), 0.08, 0.66); move(0.08, 0.6); up(0.08, 0.6);
   ok(areas()[3].pts.length === 5 && near(areas()[3].pts[1][1], 0.6), "«+» добавил точку и протянул её");
   down(main().querySelector(`[data-h="${r2.id}:1"]`), 0.08, 0.6); move(0.1, 0.58); up(0.1, 0.58);
-  ok(near(areas()[3].pts[1][0], 0.1) && near(areas()[3].pts[1][1], 0.58) && !pm.pt, "протяжка точки двигает её, выбор точки снят");
+  ok(near(areas()[3].pts[1][0], 0.1) && near(areas()[3].pts[1][1], 0.58) && !camPm.pt, "протяжка точки двигает её, выбор точки снят");
 
   // Выбор точки не переживает смену выбора: другая область, «Как видит оператор»
   down(main().querySelector(`[data-h="${r2.id}:1"]`), 0.1, 0.58); up(0.1, 0.58);
-  ok(pm.pt?.a === r2.id, "точка выбрана");
+  ok(camPm.pt?.a === r2.id, "точка выбрана");
   const r1pts = JSON.stringify(areas()[2].pts), r2pts = JSON.stringify(areas()[3].pts);
   click(0.8, 0.3, ov().querySelector(`[data-b="${r1.id}"]`));
-  ok(pm.sel === r1.id && !pm.pt, "щелчок по другой области снимает выбор точки");
+  ok(camPm.sel === r1.id && !camPm.pt, "щелчок по другой области снимает выбор точки");
   click(0.5, 0.95);
   ok(JSON.stringify(areas()[3].pts) === r2pts && JSON.stringify(areas()[2].pts) === r1pts, "щелчок по кадру после этого не двигает ни одну точку");
   selOn(r2.id);
   down(main().querySelector(`[data-h="${r2.id}:1"]`), 0.1, 0.58); up(0.1, 0.58);
   pmView(CAM); pmView(CAM);
-  ok(!pm.pt, "«Как видит оператор» снимает выбор точки");
+  ok(!camPm.pt, "«Как видит оператор» снимает выбор точки");
 
   // Delete при выбранной точке убирает точку, а не область
   selOn(r2.id);
   down(main().querySelector(`[data-h="${r2.id}:1"]`), 0.1, 0.58); up(0.1, 0.58);
   key("Delete");
-  ok(areas().length === 4 && areas()[3].pts.length === 4 && !pm.pt, "Delete убрал выбранную точку, область осталась");
+  ok(areas().length === 4 && areas()[3].pts.length === 4 && !camPm.pt, "Delete убрал выбранную точку, область осталась");
 
   // Правый щелчок по точке убирает её; у треугольника — отказ
   selOn(r2.id);
@@ -129,7 +129,7 @@ UiCheck(async ({ ok, until }) => {
   ok(near(areas()[3].pts[1][0] - (x0[1] - x0[0]), 0.01), "стрелка вправо сдвигает область на 1 %");
   ok(sel === selWas, "стрелки на кадре не двигают выбор в дереве");
   key("Delete");
-  ok(areas().length === 3 && !pm.sel, "Delete убрал выбранную область");
+  ok(areas().length === 3 && !camPm.sel, "Delete убрал выбранную область");
   key("ArrowDown");
   ok(sel === selWas && stage(), "без выбранной области стрелка тоже не уходит дереву");
 
@@ -139,7 +139,7 @@ UiCheck(async ({ ok, until }) => {
   ok(!ov().querySelector(".dw-tx, .dw-hd, .dw-mid"), "в этом виде нет подписей и точек");
   const before = JSON.stringify(areas());
   click(0.8, 0.3, ov().querySelector(`[data-b="${r1.id}"]`)); click(0.5, 0.5);
-  ok(JSON.stringify(areas()) === before && !pm.sel, "щелчки по кадру в этом виде не выбирают и не двигают области");
+  ok(JSON.stringify(areas()) === before && !camPm.sel, "щелчки по кадру в этом виде не выбирают и не двигают области");
   pmView(CAM);
 
   // Вид маски — из опции домена

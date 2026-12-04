@@ -440,6 +440,33 @@ def paint_ui(mp):
 
 
 # ── Вкладки карточки ───────────────────────────────────────────────────────
+CARD_REG_RE = re.compile(r'cardRegister\("([\w./-]+)",\s*\{screen:"(\w+)",\s*tabs:([\w$]+)')
+
+
+def registered_tabs(mp, tabs):
+    """Вкладки карточек профилей: tabsForHand отдаёт их строкой cardTabs(n), список — в функции tabs регистрации
+    cardRegister("профиль",{screen:"экран",tabs:имя,…}). [(типы, условие, [(id, подпись)])], tabs дополняется."""
+    names, out = mp.named(), []
+    for prof, screen, fn in CARD_REG_RE.findall("\n".join(mp.lines)):
+        u = names.get(fn)
+        if not u:
+            continue
+        seen, uniq, cond = set(), [], False
+        for i in range(u[0], u[1] + 1):
+            s = mp.lines[i - 1]
+            cond = cond or bool(re.search(r"\?\s*\[\[|can\(", s))
+            for k, lab in re.findall(r'\["([\w-]+)","([^"]+)"', s):
+                tabs.setdefault(k, [])
+                if lab not in tabs[k]:
+                    tabs[k].append(lab)
+                if k not in seen:
+                    seen.add(k)
+                    uniq.append((k, lab))
+        notes = ["карточка " + prof] + (["часть вкладок — по условию"] if cond else [])
+        out.append(([screen], "; ".join(notes), uniq))
+    return out
+
+
 def card_tabs(mp):
     """Вкладки из tabsForHand() и tabsFor(): [(типы, условие, [(id, подпись)])], {id: [подписи]},
     и строки tabsForHand с «return», где карта не нашла списка вкладок."""
@@ -459,7 +486,9 @@ def card_tabs(mp):
             if name != "tabsForHand" or "return" not in s:
                 continue
             if not lst:
-                if not re.search(r"return\s*\[\s*\]", s):
+                if "cardTabs(" in s:
+                    by_type += registered_tabs(mp, tabs)
+                elif not re.search(r"return\s*\[\s*\]", s):
                     blind.append(i)
                 continue
             types = re.findall(r'n\.type==="(\w+)"', s) or (["(хранилище)"] if "archScope" in s else ["(прочие)"])

@@ -570,8 +570,8 @@ function bulkChanges(draft,nodesIn){
   // Надписи на кадре: копия надписей камеры-образца заменяет надписи получателя (свойство overlayTexts, шаг patch)
   if(d.osdCopy){
     const k=d.osdCopy.length;
-    step("osd",k?`${i18n("Надписи на кадре")}: ${k}`:i18n("Убрать надписи на кадре"),nodes.filter(n=>otCanGet(n)&&JSON.stringify(d.osdCopy.slice(0,otMax(n)))!==JSON.stringify(otServer(n))).map(n=>{
-      const list=otNorm(d.osdCopy.slice(0,otMax(n)),n).map(otWire);
+    step("osd",k?`${i18n("Надписи на кадре")}: ${k}`:i18n("Убрать надписи на кадре"),nodes.filter(n=>{const o=cardOp(n,"osd");return!!o&&o.canGet(n)&&JSON.stringify(d.osdCopy.slice(0,o.max(n)))!==JSON.stringify(o.server(n))}).map(n=>{
+      const o=cardOp(n,"osd"),list=o.norm(d.osdCopy.slice(0,o.max(n)),n).map(o.wire);
       return Object.assign(mkOp(n,i18n("Надписи на кадре"),"param",()=>{}),{api:{set:{overlayTexts:list}}})}),
       i18n("прежние надписи камеры заменятся"));
   }

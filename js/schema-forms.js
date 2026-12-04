@@ -50,7 +50,7 @@ function schemaDiff(live,snap,owner,out){
 }
 // Проверка правки сервером до плана: ошибки — на поля формы, план не открывается
 async function schemaValidate(n,d){
-  ttErrs.delete(n.id);
+  cardFn(n,"check.begin")?.(n);
   const patch={};
   // Шаги моста — правка других объектов: в проверку своего объекта не идут
   (cardApiItems(n,d.filter(r=>!r.bridge))||[]).forEach(x=>{
@@ -68,8 +68,8 @@ async function schemaValidate(n,d){
   if(!errs.length){schemaErrs.delete(n.id);schemaErrRaw.delete(n.id);if(suiFrame?.uid===n.id)suiFrame.errs=null;return true}
   schemaErrRaw.set(n.id,errs);
   const map={},schema=schemaOf(n);
-  errs.forEach(e=>{const f=sfPointer(e.field,schema),tt=/^\/properties\/tagTrack\//.test(e.field||"")?ttErrText(n,e):null;if(!(f in map))map[f]=handOf(n,"kbd")&&f==="bindings"?kbErrText(n,e):tt||sfErrText(schema,e)});
-  if(ttErrs.has(n.id)&&cvCalib?.id!==n.id&&document.querySelector("#main [data-tt-body]"))ttRepaint(n);
+  errs.forEach(e=>{const f=sfPointer(e.field,schema),tt=cardFn(n,"check.err")?.(n,e)??null;if(!(f in map))map[f]=handOf(n,"kbd")&&f==="bindings"?kbErrText(n,e):tt||sfErrText(schema,e)});
+  cardFn(n,"check.end")?.(n);
   schemaErrs.set(n.id,map);
   // Problem для страницы — как у сервера (errsProblem): первая ошибка — в code, field и params, все — в errors
   if(suiFrame?.uid===n.id){
@@ -742,23 +742,11 @@ function schemaDiffX(live,snap,owner,out){
   Object.keys(a).sort((x,y)=>ord(x)-ord(y)).forEach(f=>{
     if(JSON.stringify(a[f])===JSON.stringify(srv[f]))return;
     const d=dp?.get(f),p=d||ps[f]||{},from=srv[f]===undefined?undefined:cardClone({v:srv[f]}).v,to=a[f]===undefined?undefined:cardClone({v:a[f]}).v;
-    // Поворотное устройство (профиль vms.ptz/1 1.1) — словами блока
-    if(PTZ_PROPS.includes(f)){out.push({node:live,key:"xprops",schemaProp:f,from,to,label:(live!==owner?`«${locName(live)}»: `:"")+`${i18n("Поворотное устройство")}: `+propLabel(p,f),fromT:ptzValText(f,from),toT:ptzValText(f,to)});return}
+    // Свойство, которое карточка профиля показывает словами (поворотное устройство, туры, слежение, надписи, круг объектива)
+    {const t=cardText(live,f,from,to,p);if(t){out.push({node:live,key:"xprops",schemaProp:f,from,to,label:(live!==owner?`«${locName(live)}»: `:"")+t.label,fromT:t.fromT,toT:t.toT});return}}
     // Режим настроек устройства — словами переключателя; нет поля — "device"
     if(f==="streamsMode"){const t=v=>i18n(v==="console"?"включено":"выключено");
       out.push({node:live,key:"xprops",schemaProp:f,from,to,label:(live!==owner?`«${locName(live)}»: `:"")+i18n("Отправлять настройки устройству"),fromT:t(from),toT:t(to)});return}
-    // Туры PTZ (профиль vms.ptz/1 1.3) — одна строка: сколько было и что добавили, изменили, удалили
-    if(f==="tours"){
-      out.push({node:live,key:"xprops",schemaProp:f,from,to,label:(live!==owner?`«${locName(live)}»: `:"")+i18n("Туры PTZ"),fromT:cvToursCount(from),toT:cvToursDiffText(from,to)});return}
-    // Слежение Tag&Track Pro (профиль vms.ptz/1 1.4) — одна строка словами
-    if(f==="tagTrack"){
-      out.push({node:live,key:"xprops",schemaProp:f,from,to,label:(live!==owner?`«${locName(live)}»: `:"")+i18n("Слежение Tag&Track Pro"),fromT:ttWireText(live,from),toT:ttPlanText(live,from,to)});return}
-    // Надписи на кадре — одна строка: сколько было и что добавили, изменили, убрали
-    if(f==="overlayTexts"){
-      out.push({node:live,key:"xprops",schemaProp:f,from,to,label:(live!==owner?`«${locName(live)}»: `:"")+i18n("Надписи на кадре"),fromT:otCount((from||[]).length),toT:otDiffText(live,from,to)});return}
-    // Круг объектива (A13) — по потокам словами, а не списком JSON
-    if(f==="fisheyeCircles"){
-      out.push({node:live,key:"xprops",schemaProp:f,from,to,label:(live!==owner?`«${locName(live)}»: `:"")+i18n("Круг объектива"),fromT:fcText(live,from),toT:fcText(live,to)});return}
     // Аудиофайлы динамика (A14) — одна строка: сколько было и что добавили, убрали, как поменяли порядок
     if(f==="audioFiles"){
       out.push({node:live,key:"xprops",schemaProp:f,from,to,label:(live!==owner?`«${locName(live)}»: `:"")+propLabel(p,f),fromT:spkFilesCount(from),toT:spkFilesDiffText(from,to)});return}

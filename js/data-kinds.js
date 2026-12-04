@@ -248,6 +248,41 @@ function handOf(n,code){return!!n&&n.type===code&&!(n._schema&&HAND_SCREENS.has(
 function handCam(n){return handOf(n,"camera")}
 // Тип узла в списке типов (массив или Set); код ручного экрана — только у узла этого экрана (handOf)
 function typeIn(n,list){return!!n&&(list.has?list.has(n.type):list.includes(n.type))&&handOf(n,n.type)}
+// ── Карточки профилей: точка регистрации (cardRegister) ──
+// Карточка профиля — файл cards/<имя>.js (docs/split-plan.md, раздел 5). Экран остаётся в ядре (SCREEN_OF_PROFILE): тип узла,
+// правила, проигрыватель, мастер видят объект, есть карточка или нет. Карточка рисует карточку объекта и отвечает ядру на
+// вопросы его мест — ядро зовёт её только через эти функции. Ключи — места ядра, а не устройство профиля:
+//   screen — экран ядра; tabs(n) — вкладки; form(n,tab) — карточка объекта целиком; base(n,tab) — тело вкладки в formBase;
+//   text.diff(n,prop,from,to,p) → {label,fromT,toT} — строка плана для свойства; check.begin/err/end — проверка правки сервером;
+//   plan.rows/commit/restore/leave/callOf/callRun/streams/dirty/sendOff — план и черновик; ops.<группа> — копирование настроек;
+//   acts.ctx(n,act,items) — пункты правого клика; frame.sync/stop — живой кадр; drv.after(n,group,fs) — что под группой
+//   параметров драйвера; has.<что>(n) — есть ли у объекта возможность.
+// Экраны, чью карточку объекта рисует карточка из cards/: без регистрации — форма по схеме (cardMissing)
+const CARD_SCREENS=new Set(["camera"]);
+const CARD_KEYS=new Set(["screen","tabs","form","base","text","check","plan","ops","acts","frame","drv","has"]);
+const CARDS=new Map();   // экран → регистрация
+const CARD_PROFILES=new Set();
+function cardRegister(profile,spec){
+  const bad=Object.keys(spec||{}).filter(k=>!CARD_KEYS.has(k));
+  if(bad.length)throw new Error(`cardRegister ${profile}: незнакомые ключи ${bad.join(", ")}`);
+  if(!spec.screen)throw new Error(`cardRegister ${profile}: нет screen`);
+  if(CARD_PROFILES.has(profile)||CARDS.has(spec.screen))throw new Error(`cardRegister ${profile}: профиль или экран ${spec.screen} уже зарегистрирован`);
+  CARD_PROFILES.add(profile);CARDS.set(spec.screen,spec);
+}
+function cardRegistered(screen){return CARDS.has(screen)}
+function cardFor(n){return!n||isSchemaNode(n)?null:CARDS.get(n.type)||null}
+function cardMissing(n){return!!n&&!isSchemaNode(n)&&CARD_SCREENS.has(n.type)&&!CARDS.has(n.type)}
+// Функция карточки узла по пути «plan.rows» или null; у всех карточек — список
+function cardFn(n,path){const [a,b]=path.split("."),c=cardFor(n),f=b?c?.[a]?.[b]:c?.[a];return typeof f==="function"?f:null}
+function cardFns(path){const [a,b]=path.split(".");return[...CARDS.values()].map(c=>b?c[a]?.[b]:c[a]).filter(f=>typeof f==="function")}
+function cardTabs(n){const f=cardFn(n,"tabs");return f?f(n):null}
+function cardForm(n,t){const f=cardFn(n,"form");return f?f(n,t):null}
+function cardText(n,prop,from,to,p){const f=cardFn(n,"text.diff");return f?f(n,prop,from,to,p)||null:null}
+function cardOp(n,name){return cardFor(n)?.ops?.[name]||null}
+function cardHas(n,what){const f=cardFn(n,"has."+what);return!!f&&!!f(n)}
+// Строка плана — отдельный запрос карточки, а не шаг операции; запрос — у той карточки, что узнала строку
+function cardCallOf(r){return cardFns("plan.callOf").some(f=>f(r))}
+function cardCallRun(n,r){const c=[...CARDS.values()].find(c=>c.plan?.callOf?.(r));return c.plan.callRun(n,r)}
 // Вид для нового объекта (POST /units): из видов того же ручного экрана — тот, что умеет create под таким родителем
 // (createParents; null — корень; нет поля — вид создают только дочерней строкой нового родителя). Вид с кодом экрана — первым, если подходит; ни один не подошёл — сам код. Поддетектор
 // ручного экрана не имеет: его виды — по профилю (CREATE_PROFILE)

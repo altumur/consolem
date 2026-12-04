@@ -175,6 +175,12 @@ document.addEventListener("keydown",e=>{
 
 // Старт: данные с сервера, затем первая отрисовка. Раскрыто — по treeOpenDefault (небольшие домены и домен
 // открытого объекта) и то, что человек раскрыл раньше (TREE_OPEN_LS).
+// ── Камера регистрируется из ядра (до выноса в cards/vms.camera.js) ──
+cardRegister("vms.camera/1",{screen:"camera",tabs:camTabs,form:camForm,base:camFormBase,text:{diff:camText},
+  check:{begin:camCheckBegin,err:camCheckErr,end:camCheckEnd},
+  plan:{rows:camPlanRows,commit:camPlanCommit,restore:camPlanRestore,leave:camLeave,callOf:camCallOf,callRun:camCallRun,streams:camStreamsDiff,dirty:cvDirty,sendOff:camSendOff},
+  ops:{osd:{canGet:otCanGet,max:otMax,server:otServer,norm:otNorm,wire:otWire,schema:otSchema,copyText:otCopyText,of:otOf}},
+  acts:{ctx:camCtx},frame:{sync:edSync,stop:ptzStop},drv:{after:camDrvAfter},has:{ptz:ptzHas}});
 window.appReady=capsLoad().then(()=>Promise.all([hwLoad(),appLoad()])).then(autoLoad).then(async()=>{
   sel=domains[0]?.id||null;appSel.srvs=sel;
   // Короткое дерево при первом входе; дальше — как оставил пользователь.

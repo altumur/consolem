@@ -1335,7 +1335,7 @@ function dwApply(id){
   // Черновик и сохранённое на момент «Применить»: если операция пройдёт не целиком, черновик вернётся (dwSync)
   const draft=dwClone(dwC(n));
   dw.pv="cmp";
-  if(cr.length){camPlanCommit(n.id);cardRestore()}
+  if(cr.length){cardFns("plan.commit").forEach(f=>f(n.id));cardRestore()}
   const label=r=>`${i18n(r.label)}: ${r.toT}`;
   // Шаг очереди на шаг операции, по порядку: ход операции приходит по номеру шага
   const ops=st.items.map((it,i)=>({...mkOp(n,it.uid===id&&it.patch&&own.length?`${st.names[i]}: ${own.slice(0,2).map(label).join("; ")}${own.length>2?"…":""}`:st.names[i],"param"),state:"wait",msg:"",done:false}));

@@ -747,7 +747,7 @@ function cpGroups(src){
       {key:"arch",label:"Привязка к архиву",value:a?locName(a):i18n("архив не задан"),tag:cpArchScope(a),off:!a},
       {key:"rec",label:"Настройки записи",value:`${i18n(recordModeLabel(src.rec||"none"))} · ${i18n("предзапись основного хранилища")} ${src.pre??5} ${i18n("с")}`},
       {key:"video",label:"Видео",value:`${src._f?.["Разрешение"]||"—"} · ${src._f?.["к/с"]||"—"} ${i18n("к/с")}`,tag:i18n("только та же модель")},
-      ...(otSchema(src)?[{key:"osd",label:"Надписи на кадре",value:otCopyText(src),off:!otOf(src).length}]:[]),
+      ...((o=>o&&o.schema(src)?[{key:"osd",label:"Надписи на кадре",value:o.copyText(src),off:!o.of(src).length}]:[])(cardOp(src,"osd"))),
       en,fGroup,
       {key:"creds",label:"Учётные данные",value:i18n("логин и пароль источника (консоль не показывает пароль)")}
     ];
@@ -782,7 +782,7 @@ function cpCanGet(n){
   const src=cp.src,g=cp.groups;
   if(!handCam(src)||!g.size&&!cp.dets.size)return true;
   const same=modelOf(n)===modelOf(src),a=g.has("arch")?archById(src.arch):null;
-  return g.has("rec")||g.has("enabled")||g.has("folders")||g.has("creds")||g.has("osd")&&otCanGet(n)||g.has("video")&&same||!!a&&!archForeignReason(n,a)
+  return g.has("rec")||g.has("enabled")||g.has("folders")||g.has("creds")||g.has("osd")&&!!cardOp(n,"osd")?.canGet(n)||g.has("video")&&same||!!a&&!archForeignReason(n,a)
     ||camDetectors(src).some(d=>cp.dets.has(d.id)&&(!d.builtin||same));
 }
 function cpPickedIds(){return[...cp.picked].filter(id=>{const n=find(id)?.n;return n&&cpCanGet(n)})}
@@ -938,7 +938,7 @@ function cpShowPlan(){
   const dets=camDetectors(src).filter(x=>cp.dets.has(x.id));
   if(dets.length){d.copyDets=dets.map(x=>({name:locName(x),kind:x.kind||DET_TYPES[0],sens:x.sens||"12",builtin:!!x.builtin,template:x.template}));d.detModel=modelOf(src)}
   if(g.has("video"))d.onlyModel=modelOf(src);
-  if(g.has("osd"))d.osdCopy=otOf(src).map(otWire);
+  if(g.has("osd")){const o=cardOp(src,"osd");if(o)d.osdCopy=o.of(src).map(o.wire)}
   const ids=cpPickedIds();
   cp=null;closeBulkModal();
   treeSel.clear();ids.forEach(id=>treeSel.add(id));
