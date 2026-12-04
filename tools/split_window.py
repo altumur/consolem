@@ -480,6 +480,11 @@ def browser_checks(work, base, logdir, runner, checks, base_copy):
         fs, fb = fail_set(lp), fail_set(bl)
         if bcode == 0:
             broke.append("%s: сломал разрез (на BASE прошла, на разрезе код %d; журнал %s)" % (name, code, lp))
+        elif not fb:
+            # эталон упал, не дойдя до сценариев (таймаут самопроверки, сбой стенда): сравнивать не с чем
+            broke.append("%s: неясно — на BASE проверка упала без строк FAIL (не дошла до сценариев: таймаут "
+                         "или сбой стенда), сравнить не с чем; повтори её на BASE руками; журналы %s и %s"
+                         % (name, lp, bl))
         elif fs and fs == fb:
             notes.append("%s: было и до разреза (на BASE те же FAIL) — не мешает" % name)
         elif fs - fb and not fb - fs:

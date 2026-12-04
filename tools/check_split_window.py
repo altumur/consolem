@@ -492,6 +492,17 @@ with tmpdir() as tmp:
     res = split_window.browser_checks("SPLIT", "abc", tmp, run_diff, checks[:1], base_copy)
     ok(not res.ok and "неясно" in res.text and "check_ui-base.log" in res.text,
        "браузер: упало на обоих, но разные FAIL — «неясно», отказ с журналами")
+
+    def run_base_timeout(argv, cwd, logpath):
+        if cwd == "BASE":
+            write(logpath, "отчёт самопроверки не пришёл за 900 с: не отчитались: ui-a.js\nRESULT fail\n")
+        else:
+            write(logpath, "FAIL сценарий Б\nRESULT fail\n")
+        return 1
+
+    res = split_window.browser_checks("SPLIT", "abc", tmp, run_base_timeout, checks[2:], base_copy)
+    ok(not res.ok and "неясно" in res.text and "без строк FAIL" in res.text and "сломал разрез" not in res.text,
+       "браузер: эталон упал без строк FAIL (таймаут) — «неясно», а не «сломал разрез»")
     ok(split_window.TIMEOUTS == {"check_ui.py": 2400, "check_perf.py": 600, "check_webui.py": 2100},
        "таймауты: check_ui 40 мин, check_perf 10 мин, check_webui 35 мин (идёт ~15 мин по репетиции)")
     slow = os.path.join(tmp, "slow.py")
