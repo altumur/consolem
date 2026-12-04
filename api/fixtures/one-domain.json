@@ -36918,7 +36918,8 @@
   "ruleFeatures": [
    "whenAny",
    "condAny",
-   "every"
+   "every",
+   "matchRange"
   ],
   "access": {
    "features": [

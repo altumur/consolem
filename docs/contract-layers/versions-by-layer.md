@@ -67,6 +67,7 @@
 | 0.55.0 | `Discovery.ipScanMax` снова необязателен: нет поля — предела адресов нет (запрос mockup 103507Z, сверка w2c) | `vms.discovery/1` | схема `Discovery` |
 | 0.56.0 | Код отказа `NO_SPACE`: том больше свободного места диска (запрос mockup 162356Z, пробел F92); правило отказа — в профиле `vms.volume/1` | механизм | схема `ProblemCode` |
 | 0.57.0 | Автоправило по признаку (запрос владельца 151202Z, п. 2): возможность `autoRules` в `Feature` — сервер учитывает флаг `autoRules=true` только с ней; `Rule.auto` — пометка автоправила (ставит сервер, правка пользователя снимает); возможность `ruleSteps` — шаг `createRule` и `OperationItem.rules` (`created`, `broken`) по признаку (ответ на уведомление 170936Z, п. 2) | механизм | схемы `Feature` (`autoRules`, `ruleSteps`), `Rule` (`auto`); описания `OperationItemRequest.createRule`, `OperationItem.rules`, `Rule.createdBy` и параметра `autoRules` путей `POST /operations`, `POST /units`, `PATCH /units/{uid}` |
+| 0.58.0 | Признак `matchRange` в `reference.ruleFeatures`: диапазон `{min, max}` в `match` — по признаку (ответ владельца на уведомление 170936Z, п. 1); тест лицензий детекторов (C19) — слой `profile:vms.detector/1` (п. 4) | механизм | схема `Reference.ruleFeatures` (`matchRange`); описание `RuleTrigger.match` |
 
 ## Как дополнять
 

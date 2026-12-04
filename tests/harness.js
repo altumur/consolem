@@ -225,6 +225,7 @@
   // "layout:<id>" — система объявила раскладку дерева (GET /kinds → layouts),
   // "section:<id>" — система объявила раздел приложения (GET /reference → capabilities.sections; поля нет — раздела нет),
   // "ruleAction:<source>.<action>" — действие правила есть в каталоге системы (GET /reference → ruleActions),
+  // "ruleFeature:<имя>" — логика правила есть у системы (GET /reference → ruleFeatures),
   // "profile:<id>[@M.m]" — профиль объявлен (и его версия не младше M.m),
   // "profileProp:<id>.<поле>" — поле есть в списке профиля у системы (GET /kinds → profiles[].properties или status; система
   // вправе отдать список короче файла профиля). У теста слоя профиля prop:<вид>.<поле> требует и этого, если поле — из файла
@@ -325,6 +326,8 @@
         const [src, act] = n.slice(11).split(".");
         return !REF || !(REF.ruleActions || []).some((a) => a.source === src && a.action === act);
       }
+      // ruleFeature:<имя> — логику правила объявила система (GET /reference → ruleFeatures): диапазон в match (matchRange, с 0.58.0)
+      if (n.startsWith("ruleFeature:")) return !REF || !(REF.ruleFeatures || []).includes(n.slice(12));
       // section:<id> — раздел приложения объявила система (capabilities.sections): без объявления тест пропускается
       if (n.startsWith("section:")) return !((CAPS.sections || []).some((x) => x.id === n.slice(8)));
       // Служебные операции стенда (testEvent, testStreamElsewhere) в capabilities не входят: у стенда они есть всегда, а в needs

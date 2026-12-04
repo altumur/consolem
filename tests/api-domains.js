@@ -8,6 +8,8 @@
     // Область и папка — профили механизма core.domain/1, core.folder/1 (с 0.28.0): их тесты — механизм
     ["Домен:", "mechanism"],
     ["Папка:", "mechanism"],
+    // Семейства лицензий детекторов (C19) — строки VMS и detectorKind: слой профиля детектора (ответ владельца на 170936Z, п. 4)
+    ["Лицензии детекторов", "profile:vms.detector/1"],
     ["Лицензии", "mechanism"],
   ]);
   const UNKNOWN_DOMAIN = "10009999-0000-4000-8000-000000000000";
@@ -708,7 +710,7 @@
         }
       }
     }
-  }, { needs: ["listLicenses", "getUnit", "kind:det"] });
+  }, { needs: ["listLicenses", "getUnit", "kind:det"], layer: "profile:vms.detector/1", since: "1.11" });
 
   // Пункт A10 (профиль vms.ptz/1 1.4): строка лицензии Tag&Track Pro — занимают PTZ-камеры со включённым слежением
   test("Лицензия Tag&Track Pro (A10): строка tagTrackPro с подписью; с domainId владельцы — PTZ-камеры со слежением в домене", async () => {

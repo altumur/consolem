@@ -2449,6 +2449,7 @@ window.I18N_EN={
 "Правило проверяет условия в момент запуска. Достаточно одного выполненного условия. Если не выполнено ни одно условие, правило пропускает запуск и записывает это в журнал.":"The rule checks the conditions when it starts. One true condition is enough. If no condition is true, the rule skips the start and writes it to the journal.",
 "Правило сравнивает у событий подсистему, вид события, устройство и уточнения. Все они должны совпасть точно.":"The rule compares the subsystem, the event type, the device, and the details of the events. All of them must match exactly.",
 "Повторять с интервалом":"Repeat at an interval",
+"Диапазон в условии события":"Range in the event condition",
 "в случайный момент интервала":"at a random moment of the interval",
 "Запустить программу на сервере":"Run a program on the server",
 "Аргументы":"Arguments",

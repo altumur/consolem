@@ -9433,6 +9433,9 @@ function condBody(c){
 }
 const ACT_IN={source:"sub",target:"ref",preset:"n",duration:"dur",afterSec:"after",priority:"prio",layoutId:"layout",monitorId:"mon",subject:"subj",pulseMs:"pulse_ms",ruleId:"rule"};
 const ACT_OUT=Object.fromEntries(Object.entries(ACT_IN).map(([k,v])=>[v,k]));
+// Поля действия системы из каталога (reference.ruleActions[].fields): поле, которое каталог называет сам, идёт как есть —
+// без замены имени ACT_IN/ACT_OUT и to ↔ roleId (ответ владельца на уведомление 170936Z, «Сверх запросов», п. 3)
+function actCatFields(source,action){return new Set((RULE_REF.actions?.find(x=>x.source===source&&x.action===action)?.fields||[]).map(f=>f.id))}
 const CTL_IN={wait:"wait",waitEvent:"waitev",ask:"ask",escalate:"escalate",check:"check",after:"after",abort:"abort"},CTL_OUT=Object.fromEntries(Object.entries(CTL_IN).map(([k,v])=>[v,k]));
 function stepNode(a){
   if(a.control){
@@ -9445,10 +9448,10 @@ function stepNode(a){
     return{ctl:c,levels:a.levels.map(l=>({to:l.roleId||"",via:l.via,wait:l.waitMin})),stop:a.stop};
   }
   if(a.type==="unitAction")return stepUnitNode(a);
-  const n={};
+  const n={},own=actCatFields(a.source,a.action);
   Object.entries(a).forEach(([k,v])=>{
-    if(k==="roleId"&&a.source==="client"){n.to=v||"";return}
-    const f=ACT_IN[k]||k;
+    if(k==="roleId"&&a.source==="client"&&!own.has("to")){n.to=v||"";return}
+    const f=k==="source"||k==="target"||!own.has(ACT_IN[k])?ACT_IN[k]||k:k;
     n[f]=k==="target"?refOf(v):k==="layoutId"?REF_LAYOUT.get(v)||"":k==="monitorId"?REF_MONITOR.get(v)||"":v;
   });
   return n;
@@ -9464,10 +9467,10 @@ function stepBody(a){
     return{control:c,levels:(a.levels||[]).map(l=>({roleId:l.to||null,via:l.via||"client",waitMin:+l.wait||0})),stop:a.stop==="reset"?"reset":"ack"};
   }
   if(actionKind(a).unit||a.sub==="unit")return stepUnitBody(a);
-  const o={};
+  const o={},own=actCatFields(a.sub,a.action);
   Object.entries(a).forEach(([k,v])=>{
-    if(k==="to"&&a.sub==="client"){if(v)o.roleId=v;return}
-    const f=ACT_OUT[k]||k;
+    if(k==="to"&&a.sub==="client"&&!own.has("to")){if(v)o.roleId=v;return}
+    const f=k==="sub"||k==="ref"||!own.has(k)?ACT_OUT[k]||k:k;
     if(f==="target"){o.target=targetOf(v);return}
     if(v===""||v==null)return;
     o[f]=f==="layoutId"?REF_LAYOUT.get(v)||v:f==="monitorId"?REF_MONITOR.get(v)||v:ACT_NUM.includes(f)?autoNum(v):v;
@@ -30043,7 +30046,7 @@ function ruleRefField(k,id){
   const a=RULE_REF.actions&&RULE_REF.actions.find(x=>x.source===k.sub&&x.action===k.action);
   if(!a)return undefined;
   // Варианты поля — enum его schema (контракт 0.31.0); без schema вариантов нет, значение любое (options снято в 0.32.0)
-  const f=a.fields.find(f=>f.id===(ACT_OUT[id]||id));
+  const f=a.fields.find(f=>f.id===id)||a.fields.find(f=>f.id===ACT_OUT[id]);
   return f?Object.assign({},f,{options:refFieldOpts(f)}):null;
 }
 // Необязательного поля нет в справочнике — его нет и в форме, если в правиле оно не заполнено раньше
@@ -30078,6 +30081,9 @@ function ruleOutOfCat(r){
   if(r.whenAny&&r.when.length>1&&!ruleFeat("whenAny"))return off("Любое из событий");
   if(r.condAny&&(r.cond||[]).length>1&&!ruleFeat("condAny"))return off("Любое из условий");
   if(r.start==="sched"&&r.sched&&(r.sched.every||r.sched.rnd)&&!ruleFeat("every"))return off("Повторять с интервалом");
+  // Диапазон {min, max} в уточнении события (контракт 0.58.0, признак matchRange): в событии правила и шага «Ждать событие»
+  const rng=v=>!!v&&typeof v==="object"&&!Array.isArray(v)&&("min" in v||"max" in v);
+  if(!ruleFeat("matchRange")&&[...(r.when||[]),...ruleItems(r).map(x=>x.it.ev).filter(Boolean)].some(t=>Object.values(t.match||{}).some(rng)))return off("Диапазон в условии события");
   for(const t of r.when||[]){const k=triggerKind(t);if(!trigDeclared(k))return off(k.label);const p=tgt(t.ref);if(p)return p}
   for(const c of r.cond||[]){const k=condKind(c);if(!condDeclared(k))return off(k.label);const p=c.ref?tgt(c.ref):"";if(p)return p}
   for(const{it:a}of ruleItems(r)){

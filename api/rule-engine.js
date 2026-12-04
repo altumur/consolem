@@ -680,6 +680,8 @@
         return t.fromEvent && !on.fromEvent ? bad(field, "target.notDeclared", { fromEvent: true }) : null;
       };
       const eventBad = (t, field) => {
+        // Диапазон {min, max} в match (с 0.45.0) — по признаку matchRange в reference.ruleFeatures (с 0.58.0)
+        if (Object.values(t.match || {}).some(isRange) && !(ref.ruleFeatures || []).includes("matchRange")) return bad(field, "rule.featureNotDeclared", { feature: "matchRange" });
         if (t.source !== "unit") return (ref.ruleTriggers || TRIGGERS).some((k) => k.source === t.source && k.kind === t.kind) ? targetBad(t.target, field) : bad(field, "trigger.notDeclared", { source: t.source });
         const named = t.kinds || [];
         const stray = named.find((k) => !evDesc(k, t.event));

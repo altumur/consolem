@@ -1063,7 +1063,8 @@
   test("Что система не объявила в reference.ruleFeatures, того включённое правило не получает: 422 NOT_SUPPORTED", async () => {
     const t2 = [trig("motion", camA.id), trig("linecross", camA.id)];
     const run0 = await makeEnv();
-    assert.ok((await run0.ok("GET", "/reference")).ruleFeatures.join() === "whenAny,condAny,every", "эталонный набор объявляет все три");
+    const r0f = (await run0.ok("GET", "/reference")).ruleFeatures;
+    assert.ok(["whenAny", "condAny", "every"].every((f) => (r0f || []).includes(f)), "эталонный набор объявляет все три");
     const env = await makeEnv({ fixturePatch: { reference: { ruleFeatures: [] } } });
     const expect = async (rule, field, feature, why) => {
       const res = await env.call("POST", "/rules", rule);
@@ -1510,7 +1511,18 @@
     const test = (age) => env.ok("POST", "/rules/test", { ruleId: null, rule: onEvent({ triggers: [trig("face.list", camA.id, { age: { min: 80, max: 95 } })] }), events: [{ source: "unit", event: "face.list", match: { age }, deviceId: camA.id }], at: null, branches: {}, log: false });
     assert.ok((await test(85)).checks.some((c) => c.code === "event.came" && c.ok), "пробный запуск: 85 подошло");
     assert.ok(!(await test(50)).checks.some((c) => c.code === "event.came"), "пробный запуск: 50 не подошло");
-  }, { needs: ["kind:camera", "testEvent", "createRule", "listRules", "testRule"] });
+  }, { needs: ["kind:camera", "testEvent", "createRule", "listRules", "testRule", "ruleFeature:matchRange"] });
+
+  test("Диапазон в match (0.58.0): система без признака matchRange — включённое правило с диапазоном 422 NOT_SUPPORTED rule.featureNotDeclared; равенство — как раньше", async () => {
+    const ref = await (await makeEnv()).ok("GET", "/reference");
+    const env = await makeEnv({ fixturePatch: { reference: { ruleFeatures: (ref.ruleFeatures || []).filter((f) => f !== "matchRange") } } });
+    const desc = await env.ok("GET", "/kinds/camera");
+    if (!numericParam(desc, "face.list", "age")) return "система не объявила числовой age у face.list";
+    const res = await env.call("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id, { age: { min: 80, max: 95 } })] }));
+    assert.status(res, 422, "NOT_SUPPORTED", "диапазон без признака");
+    assert.eq([res.body.params?.issue?.code, res.body.params?.issue?.params?.feature], ["rule.featureNotDeclared", "matchRange"], "причина — признак matchRange");
+    assert.status(await env.call("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id, { age: 85 })] })), 201, null, "равенство без признака — как раньше");
+  }, { needs: ["kind:camera", "createRule"] });
 
   // Пункт DX1: каталог переменных шаблона
   test("Переменные шаблона (0.45.0): reference.templateVars — имя и подпись; переменная каталога в тексте действия проходит, чужая — 422 RULE_INVALID action.unknownVar", async () => {
