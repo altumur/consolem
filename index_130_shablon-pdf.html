@@ -2496,7 +2496,8 @@ html[data-theme="light"] .acc-sync.run{color:var(--one-warning-icon)}
 .xp-prev{position:sticky;top:0}
 .xp-prev .ch{display:flex;align-items:center;gap:8px}
 .xp-def{font-size:12px;padding:0}
-.xp-zoom-btn{margin-left:auto}
+/* Кнопка в шапке не меняет высоту шапки: шапка образца такой же высоты, как шапки карточек формы рядом */
+.xp-zoom-btn{margin:-4px 0 -4px auto}
 .xp-tipic{display:inline-flex;color:var(--one-fg-muted);cursor:help}
 .xp-sp{visibility:hidden}
 .xp-unit{display:flex;align-items:center;gap:8px}
