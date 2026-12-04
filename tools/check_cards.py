@@ -56,7 +56,12 @@ CALL_IN_STR = re.compile(r"(?<![\w$.])([\w$]+)\s*\(")
 QUOTED_IN_STR = re.compile(r"""\\?["']([\w$]+)\\?["']""")
 DATA_ON = re.compile(r"""\bdata-on-[\w-]+\s*=\s*(?:'([^']*)'|"([^"]*)")""")
 ADVICE = ("ложное срабатывание от локального имени (параметр, переменная) лечи переименованием, а не строкой "
-          "в tools/cards.allow.json: строка спрячет и будущий настоящий вызов")
+          "в tools/cards.allow.json: строка спрячет и будущий настоящий вызов. Строка, равная имени функции ядра "
+          "(\"group\", \"open\"), — тоже ложное срабатывание: переименуй функцию или собери строку иначе")
+# Путь в cards/ (и proto-NN/cards/) не вида cards/<имя>.js — отказ: подкаталогов нет, карточка — файл .js
+IN_CARDS = re.compile(r"^(?:proto-\d+/)?cards/")
+# Страница прототипа: index_NN….html — устаревшая строка cards.allow.json у него только предупреждение
+PROTO_PAGE = re.compile(r"^index_\d+")
 
 
 class CardsError(Exception):
@@ -234,6 +239,8 @@ def check(page, api=API, allow=ALLOW):
         if path.endswith(".js") and path not in seen:
             seen.add(path)
             files.append((path, text))
+    bad = ["в cards/ — только файлы .js без подкаталогов (docs/split-plan.md, раздел 5): %s" % p
+           for p, _ in src if IN_CARDS.match(p) and not CARD_RE.match(p)]
     cards = [(p, t) for p, t in files if CARD_RE.match(p)]
     core = [(p, t) for p, t in files if not CARD_RE.match(p)]
     found = {}  # (from, имя) → строка отказа; первая по порядку
@@ -295,12 +302,16 @@ def check(page, api=API, allow=ALLOW):
     errors = [msg for key, msg in found.items() if key not in allowed]
     if errors:
         errors.append("   " + ADVICE)
+    errors = bad + errors
+    stale = []
     for x in links:
         if (norm(x["from"]), x["to"]) not in found:
-            errors.append("в tools/cards.allow.json сцепки %s → %s больше нет: убери строку %s"
+            stale.append("в tools/cards.allow.json сцепки %s → %s больше нет: убери строку %s"
                           % (x["from"], x["to"], json.dumps({"from": x["from"], "to": x["to"]}, ensure_ascii=False)))
     warnings = ["в tools/cards_api.json имя %s, а в ядре его нет" % nm for nm in sorted(shared - set(core_names))] if cards else []
-    return bool(cards), errors, warnings
+    # Прототип мог убрать сцепку, которая в основном макете ещё есть: строка списка у него — не отказ
+    (warnings if PROTO_PAGE.match(os.path.basename(page)) else errors).extend(stale)
+    return bool(cards) or bool(bad), errors, warnings
 
 
 def main(page="index.html", api=API, allow=ALLOW):

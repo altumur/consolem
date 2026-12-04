@@ -178,6 +178,43 @@ case("строка, равная имени не-функции (const REG), —
 case("строка-текст со словом-функцией без скобок и кавычек — не ссылка", 0, mustnot=("правило",),
      srv=SRV + "function srvMore(){ return \"нажми coreOnly здесь\"; }\n")
 
+# ── в cards/ — только .js без подкаталогов ──
+for bad in ("cards/sub/x.js", "cards/x.mjs"):
+    with tmpdir() as d:
+        make(d)
+        put(d, bad, "function camSub(){}\n")
+        put(d, "index.html", html("js/core.js", "cards/vms.camera.js", bad, "cards/vms.server.js", "js/start.js"))
+        c, out = run(d)
+        ok(c == 1 and "без подкаталогов" in out and bad in out, "тег %s — отказ «без подкаталогов» (%s)" % (bad, out.strip()[-200:]))
+
+# ── прототип нового вида: proto-NN/cards/… вместо cards/… ──
+def proto(d, cam=CAM, links=()):
+    """Прототип 7: страница index_07_x.html, своя копия карточки камеры в proto-7/cards/."""
+    make(d, links=links)
+    put(d, "proto-7/cards/vms.camera.js", cam)
+    put(d, "index_07_x.html", html("js/core.js", "proto-7/cards/vms.camera.js", "cards/vms.server.js", "js/start.js"))
+
+
+with tmpdir() as d:
+    proto(d, cam=CAM + "function camMore(n){ return srvTab(n); }\n")
+    c, out = run(d, "index_07_x.html")
+    ok(c == 1 and "правило 1" in out and "proto-7/cards/vms.camera.js" in out,
+       "прототип: сцепка в proto-7/cards/vms.camera.js — правило 1 (%s)" % out.strip()[-200:])
+with tmpdir() as d:
+    proto(d, cam=CAM + "function camMore(n){ return srvTab(n); }\n", links=[("cards/vms.camera.js", "srvTab")])
+    c, out = run(d, "index_07_x.html")
+    ok(c == 0, "прототип: строка cards.allow.json для cards/vms.camera.js покрывает proto-7/cards/vms.camera.js (%s)" % out.strip()[-200:])
+with tmpdir() as d:
+    proto(d, links=[("cards/vms.camera.js", "srvTab")])
+    c, out = run(d, "index_07_x.html")
+    ok(c == 0 and "предупреждение" in out and "srvTab" in out,
+       "прототип: строки списка без сцепки — предупреждение, код 0 (%s)" % out.strip()[-200:])
+
+# ── совет о ложном срабатывании называет и строку-литерал ──
+case("совет: строка, равная имени функции ядра, — переименование, не строка списка", 1,
+     must=("правило 3", "равная имени функции ядра"),
+     srv=SRV + "function srvMore(){ return [\"coreOnly\"]; }\n")
+
 # ── плохой список ──
 with tmpdir() as d:
     make(d)
