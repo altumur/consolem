@@ -16873,7 +16873,7 @@
     "text": "Том",
     "lang": "ru"
    },
-   "version": "1.7",
+   "version": "1.8",
    "uses": [
     {
      "id": "vms.archive/1",

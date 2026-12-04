@@ -4723,6 +4723,7 @@ window.I18N_EN={
 "На диске":"Disk",
 "свободно только":"has only this free space:",
 "Уменьшить размер тома.":"Decrease the volume size.",
+"На диске мало свободного места. Уменьшить размер тома.":"The disk does not have sufficient free space. Decrease the volume size.",
 "Том больше 30 ТБ. Лучше сделать несколько томов до 30 ТБ. При сбое большого тома сервер теряет больше записей и дольше проверяет том.":"The volume is larger than 30 TB. Make some volumes of 30 TB or less. When a large volume fails, the server loses more records and checks the volume for a longer time.",
 "Единица размера":"Size unit",
 "Свободно":"Free",

@@ -362,6 +362,43 @@
     assert.eq((await disks()).find((d) => d.disk === disk).freeBytes, was - size, "свободно меньше на объём тома");
   }, { needs: ["createUnits", "implements:vms.server/1", "implements:vms.volume/1"], layer: "profile:vms.server/1", since: "1.3" });
 
+  // Пробел F92, отказ NO_SPACE (контракт 0.56.0; правило — профиль vms.volume/1 1.8): том на диске сервера больше свободного
+  // места — 422 NO_SPACE, params {freeBytes, disk}; у тома на диске к свободному месту прибавлен его объём; раздел целиком — без проверки
+  test("Том: больше свободного места диска — 422 NO_SPACE (создание с хранилищем, увеличение, шаги операции); ровно свободное место и раздел целиком — можно", async () => {
+    assert.ok(srv, "в наборе есть сервер со свободными дисками");
+    const env = await makeEnv();
+    const disk = freeDisks[0];
+    const freeOf = async () => (await env.ok("GET", U(srv.id))).status.observed.disks.find((d) => d.disk === disk).freeBytes;
+    const free = await freeOf();
+    // Создание: хранилище с первым томом больше свободного места — отказ, ни хранилища, ни тома
+    const big = await create(env, local({}, vol(disk, { name: "Big" }, { sizeBytes: free + GB, dir: `${disk}\\NoSpace\\Big` }), { name: "NoSpace" }));
+    assert.eq(big.failed.map((x) => x.code), ["NO_SPACE"], "том больше свободного места");
+    assert.eq(big.failed[0].field, "/children/0/properties/sizeBytes", "поле — sizeBytes тома");
+    assert.eq([big.failed[0].params && big.failed[0].params.freeBytes, big.failed[0].params && big.failed[0].params.disk], [free, disk], "params: свободное место и диск");
+    assert.eq(await freeOf(), free, "место не занято");
+    // Раздел целиком — объём весь диск, отказа нет
+    const [pa] = await made(env, local({ storage: "block" }, vol(disk, { name: "Part" }, { sizeBytes: free + GB, mode: "part" }), { name: "Part" }));
+    assert.status(await env.call("DELETE", U(pa.uid), undefined, await cur(env, pa)), 204, null, "раздел убран");
+    // Ровно свободное место — можно; увеличение сверх места диска — отказ, до «свободно + свой объём» — можно
+    const [, a] = await made(env, local({}, vol(disk, { name: "Fit" }, { sizeBytes: GB, dir: `${disk}\\NoSpace\\Fit` }), { name: "Fit" }));
+    const room = free;
+    const grow = await env.call("PATCH", U(a.uid), { properties: { sizeBytes: room + GB } }, v(a));
+    assert.status(grow, 422, "NO_SPACE", "увеличение сверх места");
+    assert.eq([grow.body.field, grow.body.params && grow.body.params.freeBytes, grow.body.params && grow.body.params.disk], ["/properties/sizeBytes", room, disk], "поле и params: свободно вместе с объёмом тома");
+    // Шаг patch операции — fail NO_SPACE
+    const op = await env.runOperation({ idempotencyKey: key(), items: [{ uid: a.uid, patch: { properties: { sizeBytes: room + GB } } }], expectedVersions: { [a.uid]: a.version } });
+    assert.eq(op.items.map((x) => [x.state, x.code]), [["fail", "NO_SPACE"]], "шаг patch");
+    const fit = await env.ok("PATCH", U(a.uid), { properties: { sizeBytes: room } }, await cur(env, a));
+    assert.eq(fit.properties.sizeBytes, room, "ровно свободное место вместе с объёмом тома");
+    // Шаг createUnit — там, где том заводят под существующим хранилищем
+    const kind = await env.ok("GET", "/kinds/volume");
+    if ((kind.createParents || []).length) {
+      const arch = (await env.ok("GET", U(a.uid))).parentId;
+      const step = await env.runOperation({ idempotencyKey: key(), items: [{ uid: arch, createUnit: vol(freeDisks[1], { name: "Step" }, { sizeBytes: (await env.ok("GET", U(srv.id))).status.observed.disks.find((d) => d.disk === freeDisks[1]).freeBytes + GB, dir: `${freeDisks[1]}\\NoSpace\\Step` }) }], expectedVersions: {} });
+      assert.eq(step.items.map((x) => [x.state, x.code]), [["fail", "NO_SPACE"]], "шаг createUnit");
+    }
+  }, { needs: ["createUnits", "patchUnit", "deleteUnit", "createOperation", "getKind", "implements:vms.server/1", "profile:vms.server/1@1.3"], since: "1.8" });
+
   /* ----- Пункты B5, B3, B13, BX2 (контракт 0.44.0; профили vms.archive/1 1.2, vms.volume/1 1.6) ----- */
   // Тома с записями на дисках сервера srv; оставленные файлы хранилища — строки с его именем
   const found = async (env) => (await env.ok("POST", "/kinds/archive.local/actions/findVolumes", { params: { serverId: srv.id } })).result.items;

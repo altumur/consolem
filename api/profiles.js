@@ -886,6 +886,19 @@
     if ((rows || []).some((x) => (x.properties || {}).disk === v.disk)) return ctx.problem(409, "DISK_TAKEN", `Диск ${v.disk} занят другим томом этого хранилища`, { field: "disk" });
     return null;
   }
+  // Том больше свободного места диска (профиль vms.volume/1 1.8, пробел F92, контракт 0.56.0): 422 NO_SPACE, field
+  // /properties/sizeBytes, params {freeBytes, disk}. Только том на диске сервера в папке или файле: у раздела целиком (part)
+  // объём — весь диск, у сетевых и облачных томов диска сервера нет. Свободное место — как freeBytes диска (diskFree); у тома,
+  // который уже на диске (rec), к нему прибавлен его нынешний объём. Диск без размера — свободное место неизвестно: не проверяем
+  function volumeSpaceProblem(a, v, rec, ctx) {
+    if (!a || archSpec(a.kind, ctx).address !== "disk" || v.sizeBytes == null || (v.mode || (rec && rec.mode)) === "part") return null;
+    const sid = a.parentId, disk = v.disk || (rec && rec.disk);
+    const s = sid ? ctx.byId("servers", sid) : null, d = s && (s.disks || []).find((x) => x.disk === disk);
+    if (!d || !Number.isFinite(d.sizeBytes)) return null;
+    const free = diskFree(sid, d, ctx) + (rec && rec.disk === disk ? rec.sizeBytes || 0 : 0);
+    if (v.sizeBytes <= free) return null;
+    return ctx.problem(422, "NO_SPACE", `На диске ${disk} свободно меньше, чем объём тома`, { field: "/properties/sizeBytes", params: { freeBytes: free, disk } });
+  }
   // Меньшая квота стирает старое: применяется, только если подтверждение называет то же число
   function volumePatchProblem(rec, patch, ctx) {
     if ("confirmShrinkBytes" in patch && patch.confirmShrinkBytes !== patch.sizeBytes) return ctx.problem(422, "VALIDATION_FAILED", "Подтверждение не совпадает с новым объёмом", { field: "confirmShrinkBytes" });
@@ -1025,6 +1038,8 @@
         statusOf(u).link = "online";
         return null;
       }
+      const space = volumeSpaceProblem(a, props(u), null, ctx);
+      if (space) return space;
       props(u).state = archSpec(a.kind, ctx).address === "disk" && props(u).mode === "part" ? "unfmt" : "ready";
       observedOf(u).usedPercent = 0;
       statusOf(u).link = "online";
@@ -1034,6 +1049,12 @@
       const rec = ctx.legacy.view(u), set = flat(patch), a = ctx.db.archives.find((x) => x.id === rec.archiveId) || null;
       const bad = volumePatchProblem(rec, set, ctx) || volumeCryptProblem(a && { kind: ctx.units.get(a.id) ? ctx.units.get(a.id).kind : `archive.${a.kind}`, storage: a.storage }, rec, set, !!ctx.secretOf(u.uid, "encryptionKey"), ctx);
       if (bad) return bad;
+      // Том больше или на другом диске, или раздел стал папкой: место на диске (1.8). Уменьшение на том же месте не проверяем
+      const want = { sizeBytes: set.sizeBytes != null ? set.sizeBytes : rec.sizeBytes, disk: set.disk != null ? set.disk : rec.disk, mode: set.mode != null ? set.mode : rec.mode };
+      if (a && (want.sizeBytes > (rec.sizeBytes || 0) || want.disk !== rec.disk || (rec.mode === "part" && want.mode !== "part"))) {
+        const unit = ctx.units.get(a.id), space = volumeSpaceProblem({ kind: unit ? unit.kind : `archive.${a.kind}`, parentId: a.serverId || null }, want, rec, ctx);
+        if (space) return space;
+      }
       // Верный ключ перенесённого тома: записи снова читаются
       ctx.state.volumeOpen = set.encryptionKey != null && volumeWant(ctx).has(u.uid) ? u.uid : null;
       return null;
