@@ -1202,6 +1202,17 @@ table.gtbl-cams td.gtbl-na{color:var(--mu);text-align:left}
 html[data-theme="light"] .cp.done{border-color:var(--one-success-icon);color:var(--one-success-icon)}
 .it .cp{min-width:126px;justify-content:space-between}
 .lst-sq{margin-bottom:10px}
+/* Найденные устройства (F82): таблица на фиксированных столбцах, текст в строке не переносится */
+.disc-tbl{width:100%;table-layout:fixed;border-collapse:collapse}
+.disc-tbl input[type=checkbox]{width:16px;height:16px;margin:0;vertical-align:middle}
+.disc-tbl th:first-child,.disc-tbl td:first-child{padding-left:12px;padding-right:0}
+.disc-tbl th,.disc-tbl td{padding:4px 8px;text-align:left;font-size:12px;line-height:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.disc-tbl th{font-weight:600;color:var(--mu);border-bottom:1px solid var(--ln)}
+.disc-tbl tbody tr{height:var(--row-h)}
+.disc-tbl td.tnum{font-variant-numeric:tabular-nums}
+.disc-m{display:flex;align-items:center;gap:8px;min-width:0}.disc-m>span:first-child{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.disc-cnt{margin:0 0 8px}
+.disc-add{display:flex;justify-content:flex-end;margin-top:8px}
 .lst-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}.lst-bar .lst-sq{flex:1 1 220px;margin-bottom:0}
 .lst-bar .lst-add{flex:0 0 auto;width:auto;field-sizing:content;max-width:100%}
 .cam-conn .cam-conn-full{grid-column:1/-1}
@@ -6176,7 +6187,7 @@ function schemaFormHtml(n,tabId){
     out+=`<div class="card" data-schema-card><div class="ch">${escHtml(g)}</div><div class="cb"><div class="g g-form">${enH}${lead}${body||(lead?"":`<span class="sub">${i18n("Полей нет")}</span>`)}</div></div></div>`;
     lead="";
   });
-  if(first)out+=(kind===TRK_KIND?trkSourcesHtml(n):"")+unitActionsHtml(n)+schemaStateHtml(n);
+  if(first)out+=(kind===TRK_KIND?trkSourcesHtml(n):"")+unitActionsHtml(n)+discoverHtml(n)+schemaStateHtml(n);
   return out;
 }
 // ── Мультикамерный трекер: источники в черновике карточки (F63) ──
@@ -6275,6 +6286,52 @@ function schemaAddBtn(n){
 // ── Мастер добавления по схеме: вид — из GET /units/{uid}/creatable (или createParents), поля — схема вида ──
 let swd=null;
 function swdSchema(){const x=swd?.offer.find(o=>o.kind===swd.kind);return x?.schema||KINDS.get(swd?.kind)?.schema||null}
+// Плагин на сервере (F82): тот же мастер, в списке — только виды плагинов; вид и есть модуль (ModuleName в Axxon One)
+function pluginKindsUnder(n){return schemaKindsUnder(n).filter(k=>KINDS.get(k)?.origin?.plugin)}
+// Мастер плагина открывают с сервера или с домена: сервер — поле мастера, модули читаются у выбранного сервера
+function pluginServersOf(domId){return servers.filter(s=>SERVER_DOMAIN[s.id]===domId&&!isUnallocated(s.id))}
+function pluginDomainOk(dom){return pluginServersOf(dom.id).some(s=>pluginKindsUnder(s).length)}
+function pluginTitle(w){const p=w.fromDomain?null:find(w.parent)?.n;return p?i18n("Добавить плагин на сервер «{имя}»").replace("{имя}",escHtml(locName(p))):i18n("Добавить плагин")}
+function pluginAddOpen(uid){
+  const n=find(uid)?.n;if(!n)return;
+  const dom=handOf(n,"domain"),domId=dom?n.id:nodeDomainId(n),opts=pluginServersOf(domId);
+  const sid=dom?(opts.find(x=>x.online!==false&&pluginKindsUnder(x).length)||opts.find(x=>x.online!==false)||opts[0])?.id:uid;
+  if(!sid)return;
+  swd={parent:sid,domainId:domId,plugin:true,fromDomain:dom,srvOpts:opts.map(x=>x.id),offer:[],kind:null,name:"",props:{},errs:{},key:opKey(),tok:0,busy:true};
+  openBulkModal(pluginTitle(swd),schemaWizardHtml(null,sid),
+    `<button type="button" class="btn" ${onEv("click",["closeBulkModal"])}>${i18n("Отмена")}</button><button type="button" class="btn pri" id="swCreate" data-loading aria-busy="true" aria-disabled="true" data-tip="${escHtml(i18n("Консоль читает модули сервера…"))}" ${onEv("click",["schemaCreate"])}>${i18n("Создать")}</button>`,"bbox-wide");
+  pluginLoad(sid);
+}
+// Модули выбранного сервера: GET /units/{сервер}/creatable. Ответ по прежнему серверу (tok) отбрасывается;
+// модуль, которого новый сервер не даёт, сбрасывается на первый доступный
+async function pluginLoad(sid){
+  const w=swd;if(!w?.plugin)return;
+  const tok=++w.tok;w.parent=sid;w.busy=true;pluginPaint();
+  let offer=[];
+  try{offer=can("getCreatable")?(await API.get(`/units/${sid}/creatable`)).items||[]:schemaKindsUnder(find(sid)?.n).map(k=>({kind:k,allowed:true}))}
+  catch(e){if(swd===w&&w.tok===tok)toast(problemText(e))}
+  if(swd!==w||w.tok!==tok)return;
+  w.offer=offer.filter(x=>KINDS.get(x.kind)?.origin?.plugin);
+  const first=w.offer.find(x=>x.kind===w.kind&&x.allowed)||w.offer.find(x=>x.allowed);
+  if(!first){w.kind=null;w.props={};w.errs={}}
+  else if(first.kind!==w.kind){w.kind=first.kind;w.props=sfDefaults(swdSchema());w.errs={}}
+  w.busy=false;pluginPaint();
+}
+function pluginPaint(){
+  if(!swd?.plugin)return;
+  document.getElementById("bmTitle").innerHTML=pluginTitle(swd);
+  schemaWizRepaint();
+  // Идёт чтение модулей — «Создать» занята (data-loading), а не выключена; нет модулей — выключена
+  const b=document.getElementById("swCreate");
+  if(b){
+    const busy=!!swd.busy;
+    b.toggleAttribute("data-loading",busy);b.toggleAttribute("aria-disabled",false);
+    if(busy){b.setAttribute("aria-busy","true");b.setAttribute("aria-disabled","true");b.setAttribute("data-tip",i18n("Консоль читает модули сервера…"))}
+    else{b.removeAttribute("aria-busy");b.removeAttribute("aria-disabled");b.removeAttribute("data-tip")}
+    b.disabled=!busy&&!swd.kind;
+  }
+}
+function pluginWizServer(v){if(swd?.plugin&&v!==swd.parent)pluginLoad(v)}
 async function schemaAddOpen(parentUid,kind,domainId){
   const p=parentUid?find(parentUid)?.n:null;
   if(parentUid&&!p)return;
@@ -6292,20 +6349,25 @@ async function schemaAddOpen(parentUid,kind,domainId){
 }
 function schemaWizardHtml(kind,parentUid){
   const o=swd&&swd.kind===kind?swd:{offer:[{kind,allowed:true}],props:{},errs:{},name:""};
+  // Плагин: первое поле — сервер; пока модули читаются или сервер их не даёт, остальных полей нет
+  const sw=swd?.plugin&&o===swd?swd:null;
+  const srvF=sw?`<div><label>${i18n("Сервер")}</label><select id="swServer" ${onEv("change",["pluginWizServer",onEv.value])}>${sw.srvOpts.map(id=>{const x=find(id)?.n;return`<option value="${escHtml(id)}" ${id===sw.parent?"selected":""}>${escHtml(locName(x||{}))}${x?.online===false?" — "+i18n("нет связи"):""}</option>`}).join("")}</select></div>`:"";
+  if(sw&&!sw.kind)return`<div class="g">${srvF}</div>${sw.busy?`<p class="sub" style="margin:10px 0 0">${i18n("Загрузка…")}</p>`:`<div class="nt bk-warn">${i18n("Сервер «{имя}» не даёт создать плагин.").replace("{имя}",escHtml(locName(find(sw.parent)?.n||{})))}</div>`}`;
   const sc=o===swd?swdSchema():KINDS.get(kind)?.schema,req=new Set(sc?.required||[]);
-  const opts=o.offer.map(x=>`<option value="${escHtml(x.kind)}" ${x.kind===kind?"selected":""} ${x.allowed?"":"disabled"}>${escHtml(kindText(x.kind))}${x.allowed?"":` — ${escHtml(problemText(x.reason))}`}</option>`).join("");
+  const plug=o===swd&&swd.plugin,pl=x=>plug&&KINDS.get(x.kind)?.origin?.plugin?` (${escHtml(KINDS.get(x.kind).origin.plugin)})`:"";
+  const opts=o.offer.map(x=>`<option value="${escHtml(x.kind)}" ${x.kind===kind?"selected":""} ${x.allowed?"":"disabled"}>${escHtml(kindText(x.kind))}${pl(x)}${x.allowed?"":` — ${escHtml(problemText(x.reason))}`}</option>`).join("");
   const fields=sfEntries(sc).filter(([,p])=>!p.readOnly&&!p["x-future"]).map(([f,p])=>sfFieldHtml("wiz",kind,f,p,o.props[f],{ro:sfReadOnly(p,true),err:o.errs[f],req:req.has(f),schema:sc})).join("");
   const p=parentUid?find(parentUid)?.n:null;
-  return`<div class="g"><div><label>${i18n("Вид")}</label><select id="swKind" ${onEv("change",["schemaWizKind",onEv.value])}>${opts}</select></div>
+  return`<div class="g">${srvF}<div><label>${i18n(plug?"Модуль":"Вид")}</label><select id="swKind" ${sw?.busy?"disabled":""} ${onEv("change",["schemaWizKind",onEv.value])}>${opts}</select></div>
     <div><label>${i18n("Имя")}</label><input type="text" data-sw-name value="${escHtml(o.name)}"${o.errs.name?` class="bad sf-bad" data-tip="${escHtml(o.errs.name)}"`:""} placeholder="${escHtml(i18n("по умолчанию — даст сервер"))}" ${onEv("input",["schemaWizName",onEv.value])}></div>
     ${fields}</div>${o.errs[""]?`<div class="nt bk-warn">${escHtml(o.errs[""])}</div>`:""}
     <p class="sub" style="margin:10px 0 0">${p?`${i18n("Родитель")}: «${escHtml(locName(p))}». `:""}${i18n("Консоль создаёт объект сразу, без плана. Удалить объект можно в его карточке.")}</p>`;
 }
 function schemaWizRepaint(){const b=document.getElementById("bmBody");if(b&&swd)b.innerHTML=schemaWizardHtml(swd.kind,swd.parent)}
-function schemaWizKind(v){if(!swd)return;swd.kind=v;swd.errs={};swd.props=sfDefaults(swdSchema());schemaWizRepaint()}
+function schemaWizKind(v){if(!swd||swd.busy)return;swd.kind=v;swd.errs={};swd.props=sfDefaults(swdSchema());schemaWizRepaint()}
 function schemaWizName(v){if(!swd)return;swd.name=v;delete swd.errs.name}
 async function schemaCreate(){
-  if(!swd)return;
+  if(!swd||!swd.kind||swd.busy)return;
   const w=swd,btn=document.getElementById("swCreate");if(btn)btn.disabled=true;
   const item={kind:w.kind,parentId:w.parent,domainId:w.domainId,properties:cardClone(w.props)};
   if(w.name.trim())item.name=w.name.trim();
@@ -6332,7 +6394,8 @@ let actd=null;
 // Действие только для правил (ruleOnly) вызовом не идёт — сервер отвечает 404: кнопки у него нет
 function unitActDesc(uid,id){const n=find(uid)?.n;return(KINDS.get(nodeKind(n))?.actions||[]).find(a=>a.id===id&&!a.ruleOnly)||null}
 function unitActionsHtml(n){
-  const acts=(KINDS.get(nodeKind(n))?.actions||[]).filter(a=>!a.ruleOnly);
+  const disc=discAction(nodeKind(n));
+  const acts=(KINDS.get(nodeKind(n))?.actions||[]).filter(a=>!a.ruleOnly&&a!==disc);
   if(!acts.length||!can("runUnitAction"))return"";
   const btns=acts.map(a=>`<button type="button" class="btn s" data-act="${escHtml(a.id)}" ${n.derived?"disabled":""} ${onEv("click",["unitAct",n.id,a.id])}>${escHtml(textOf(a.label)||a.id)}${a.execution==="longRunning"?` <span class="sub">${i18n("долго")}</span>`:""}</button>`).join(" ");
   return`<div class="card" data-schema-acts><div class="ch">${i18n("Команды")}</div><div class="cb"><div class="hd-act" style="flex-wrap:wrap;gap:6px">${btns}</div></div></div>`;
@@ -6387,6 +6450,153 @@ async function unitActRun(){
     }
     toast(`${lb}: ${problemText(e)}`);
   }
+}
+// ── Найденные устройства: команда объекта с итогом items[] и дочерний вид (F82) ──
+// Блок общий, плагина по имени он не знает: есть команда с scope ∋ unit, чей итог — объект со списком items, и у вида
+// есть children. «Найти» читает список, «Добавить отмеченные» создаёт объекты вида из children сразу (POST /units), как мастер по схеме
+const discSt=new Map();        // uid → {tok, run, items, have: Set ip:port уже под объектом, sel: Set, adding}
+let discTok=0;
+function discAction(kind){
+  const k=KINDS.get(kind);
+  if(!k?.children?.length)return null;
+  return(k.actions||[]).find(a=>!a.ruleOnly&&a.execution!=="longRunning"&&(a.scope||["unit"]).includes("unit")&&a.result?.properties?.items?.type==="array")||null;
+}
+function discKid(n){return KINDS.get(nodeKind(n))?.children?.[0]||null}
+function discKey(it){return`${it.ip??""}:${it.port??""}`}
+// Другой объект — незаконченный поиск и список прежнего объекта сбрасываются, поздний ответ их не вернёт
+function discReset(id){discSt.forEach((s,uid)=>{if(uid!==id)discSt.delete(uid)})}
+function discQKey(uid){return"disc:"+uid}
+function discText(it){return[it.vendor,it.model,it.firmware,it.ip,it.mac].map(x=>x==null?"":String(x))}
+// Строки, которые можно добавить сейчас: найдены поиском в списке и ещё не под плагином. Отметка скрытой поиском строки не считается и не уходит на сервер
+function discAddable(uid,s){return listFound({key:discQKey(uid),items:s.items,text:discText}).filter(it=>!s.have.has(discKey(it)))}
+function discMarked(uid,s){return discAddable(uid,s).filter(it=>s.sel.has(discKey(it)))}
+function discOff(n){return n.enabled===false||n.props?.enabled===false}
+function discBusyTip(s){return s?.adding?i18n("Консоль добавляет устройства…"):s?.run?i18n("Плагин ищет устройства…"):""}
+function discAddBtn(uid,s){
+  const n=discMarked(uid,s).length;
+  return`<button type="button" class="btn s pri" data-disc-add ${s.adding?`data-loading aria-busy="true" aria-disabled="true" data-tip="${escHtml(discBusyTip(s))}"`:n?"":`disabled data-tip="${escHtml(i18n("Сначала отметить устройства"))}"`} ${onEv("click",["discAdd",uid])}>${i18n("Добавить отмеченные")}: ${n}</button>`;
+}
+function discRow(uid,s,it){
+  const key=discKey(it),have=s.have.has(key);
+  const cb=have?"":`<input type="checkbox" data-disc-pick="${escHtml(key)}" aria-label="${escHtml(i18n("Отметить устройство"))}" ${s.sel.has(key)?"checked":""} ${onEv("change",["discPick",uid,key,onEv.checked])}>`;
+  const cell=v=>`<td>${v==null||v===""?"—":escHtml(String(v))}</td>`;
+  return`<tr data-disc-row="${escHtml(key)}"><td>${cb}</td>${cell(it.vendor)}<td><div class="disc-m"><span>${escHtml(it.model??"—")}</span>${have?`<span class="tag">${i18n("Уже добавлено")}</span>`:""}</div></td><td class="tnum">${escHtml(it.ip??"—")}${it.port!=null?":"+escHtml(String(it.port)):""}</td>${cell(it.mac)}</tr>`;
+}
+function discBody(n,a,s){
+  if(!s)return`<p class="sub">${i18n("Нажать «Найти устройства». Плагин покажет устройства, которые он нашёл.")}</p>`;
+  if(s.run)return`<p class="sub">${i18n("Плагин ищет устройства…")}</p>`;
+  if(!s.items.length)return`<p class="sub">${i18n("Плагин не нашёл устройств.")}</p>`;
+  const uid=n.id,key=discQKey(uid),add=discAddable(uid,s),m=discMarked(uid,s).length;
+  const head=`<table class="disc-tbl"><colgroup><col style="width:40px"><col><col><col style="width:176px"><col style="width:152px"></colgroup><thead><tr><th><input type="checkbox" data-disc-all aria-label="${escHtml(i18n("Отметить все устройства"))}" ${add.length&&m===add.length?"checked":""} ${onEv("change",["discAll",uid,onEv.checked])}></th><th>${i18n("Производитель")}</th><th>${i18n("Модель")}</th><th>${i18n("IP-адрес")}</th><th>MAC</th></tr></thead><tbody>`;
+  const q=(listQ[key]||"").trim();
+  return listBodyHtml({key,title:"",items:s.items,ph:"Поиск по списку",how:"disc",text:discText,
+    row:it=>discRow(uid,s,it),wrap:rows=>head+rows+"</tbody></table>",empty:"Плагин не нашёл устройств.",
+    mid:found=>q?`<p class="sub disc-cnt">${i18n("Показано {n} из {m}").replace("{n}",found.length).replace("{m}",s.items.length)}</p>`:"",
+    extra:`<div class="disc-add" data-disc-foot>${discAddBtn(uid,s)}</div>`});
+}
+function discFindBtn(n,a,s){
+  const busy=s?.run||s?.adding,off=discOff(n);
+  return`<button type="button" class="btn s" data-disc-find ${busy?`data-loading aria-busy="true" aria-disabled="true" data-tip="${escHtml(discBusyTip(s))}"`:off?`disabled data-tip="${escHtml(i18n("Сначала включить объект"))}"`:n.derived?"disabled":""} ${onEv("click",["discFind",n.id])}>${escHtml(textOf(a.label)||a.id)}</button>`;
+}
+function discoverHtml(n){
+  const a=discAction(nodeKind(n));
+  if(!a||!can("runUnitAction"))return"";
+  const s=discSt.get(n.id);
+  return`<div class="card" data-disc-card><div class="ch">${i18n("Найденные устройства")}${discFindBtn(n,a,s)}</div><div class="cb">${discBody(n,a,s)}</div></div>`;
+}
+async function discFind(uid){
+  const n=find(uid)?.n,a=n&&discAction(nodeKind(n)),s0=discSt.get(uid);
+  if(!a||s0?.run||s0?.adding||discOff(n))return;
+  const tok=++discTok,kid=discKid(n);
+  discReset(uid);
+  discSt.set(uid,{tok,run:true,items:[],have:new Set(),sel:new Set(),adding:false});
+  delete listQ[discQKey(uid)];resetPage(discQKey(uid));
+  gear();
+  const stale=()=>discSt.get(uid)?.tok!==tok||sel!==uid;
+  try{
+    const body={idempotencyKey:opKey()};if(a.params)body.params=sfDefaults(a.params);
+    const r=await API.post(`/units/${encodeURIComponent(uid)}/actions/${encodeURIComponent(a.id)}`,body);
+    const have=await unitsAll({parentId:uid,kind:kid});
+    if(stale()){if(discSt.get(uid)?.tok===tok)discSt.delete(uid);return}
+    const s=discSt.get(uid);
+    s.items=(r?.result?.items||[]).filter(x=>x&&typeof x==="object");
+    have.forEach(u=>s.have.add(discKey(u.properties||u.props||{})));
+    s.run=false;gear();discSync(uid);
+  }catch(e){
+    // Состояние снимает только свой запрос; ответ после смены объекта молчит
+    if(discSt.get(uid)?.tok!==tok)return;
+    discSt.delete(uid);
+    if(sel===uid){toast(`${textOf(a.label)||a.id}: ${problemText(e,n)}`);gear()}
+  }
+}
+// Отметка меняет кнопки и общий флажок на месте: список не перерисовывается, прокрутка и фокус остаются
+function discSync(uid){
+  const s=discSt.get(uid),card=document.querySelector("[data-disc-card]"),n=find(uid)?.n,a=n&&discAction(nodeKind(n));
+  if(!s||!card||!a)return;
+  card.querySelector("[data-disc-foot]")&&(card.querySelector("[data-disc-foot]").innerHTML=discAddBtn(uid,s));
+  const fb=card.querySelector("[data-disc-find]");
+  if(fb)fb.outerHTML=discFindBtn(n,a,s);
+  const all=card.querySelector("[data-disc-all]");
+  if(all){const add=discAddable(uid,s),m=discMarked(uid,s).length;all.checked=add.length>0&&m===add.length;all.indeterminate=m>0&&m<add.length}
+}
+function discPick(uid,key,on){
+  const s=discSt.get(uid);if(!s)return;
+  if(on)s.sel.add(key);else s.sel.delete(key);
+  discSync(uid);
+}
+// Общий флажок — все строки, найденные поиском (на всех страницах), которые ещё можно добавить
+function discAll(uid,on){
+  const s=discSt.get(uid);if(!s)return;
+  discAddable(uid,s).forEach(it=>{if(on)s.sel.add(discKey(it));else s.sel.delete(discKey(it))});
+  document.querySelectorAll("[data-disc-card] [data-disc-pick]").forEach(b=>{b.checked=s.sel.has(b.dataset.discPick)});
+  discSync(uid);
+}
+async function discAdd(uid){
+  const s=discSt.get(uid),n=find(uid)?.n,kid=n&&discKid(n);
+  if(!s||!kid||s.adding)return;
+  const sc=KINDS.get(kid)?.schema?.properties||{};
+  const rows=discMarked(uid,s);
+  if(!rows.length)return;
+  s.adding=true;discSync(uid);
+  const items=rows.map(it=>{
+    const p={};Object.entries(it).forEach(([f,v])=>{if(f in sc&&v!=null&&v!=="")p[f]=v});
+    return{kind:kid,parentId:uid,domainId:nodeDomainId(n),properties:p};
+  });
+  try{
+    const r=await API.post("/units",{idempotencyKey:opKey(),items});
+    const units=r.done.flatMap(d=>d.units||[]);
+    await hwEnsure([uid]);
+    hwAddUnits(units);
+    if(discSt.get(uid)===s){
+      s.adding=false;
+      r.done.forEach((d,i)=>{const it=rows[d.index??i];if(it){s.have.add(discKey(it));s.sel.delete(discKey(it))}});
+      if(sel===uid){gear();discSync(uid)}
+    }
+    const bad=r.failed||[];
+    if(bad.length){
+      // «Добавлено X · не добавлено Y» и у каждой отказанной строки — модель, IP и причина сервера
+      const why=bad.slice(0,3).map(f=>{const it=rows[f.index]||{};return`${[it.model,it.ip].filter(Boolean).join(" ")}: ${f.errors?.length?sfErrText(KINDS.get(kid)?.schema,f.errors[0]):problemText(f,n)}`}).join("; ");
+      toast(`${i18n("Добавлено устройств")}: ${units.length} · ${i18n("Не добавлено")}: ${bad.length} (${why}${bad.length>3?"…":""})`);
+    }else if(units.length)toast(`${i18n("Добавлено устройств")}: ${units.length}`);
+    if(units.length)discLanding(units.map(u=>u.uid),uid);
+  }catch(e){
+    if(discSt.get(uid)===s){s.adding=false;if(sel===uid){gear();discSync(uid)}}
+    toast(problemText(e,n));
+  }
+}
+// Новые строки дерева открыты и мигают (docs/design-rules.md, «Моргание после переноса»); выбор остаётся на объекте плагина
+function discLanding(ids,parent){
+  path(parent).forEach(x=>open.add(x.id));
+  treeMatchCache.clear();searchMatchCache.clear();renderTreeSoon();
+  const sels=ids.map(id=>`#tree .n[data-pick="${id}"]`).slice(0,50),found=()=>sels.map(q=>document.querySelector(q)).filter(Boolean),t0=performance.now();
+  const wait=()=>{
+    renderTreeFlush();
+    if(found().length<sels.length&&performance.now()-t0<MOVE_LAND_MS){setTimeout(wait,100);return}
+    const els=found();if(!els.length)return;
+    els[0].scrollIntoView({block:"nearest"});
+    accFlash(found,true);flashKeepSet(sels);
+  };
+  setTimeout(wait,40);
 }
 // ── Базовая форма у ручного экрана: все свойства вида по схеме (из прототипа 77) ──
 // У объекта две формы. Своя — ручной экран под вид (камера, сервер, касса…). Базовая — форма по схеме вида: все свойства,
@@ -7492,7 +7702,7 @@ function problemText(e,n){
     PARENT_MISMATCH:i18n("Родительский объект находится в другом домене"),
     CONNECTION_FAILED:i18n("Не удалось подключиться"),
     IP_RANGE_TOO_LARGE:i18n("Слишком много адресов в одном запросе"),
-    DEVICE_REFUSED:`${i18n("устройство отказало")}${(e?.problem?.params?.reason)==="noOperation"?`: ${i18n("такой команды нет")}`:""}`,
+    DEVICE_REFUSED:`${i18n("устройство отказало")}${(e?.problem?.params?.reason)==="noOperation"?`: ${i18n("такой команды нет")}`:(e?.problem?.params?.reason)==="disabled"?`: ${i18n("объект выключен")}`:""}`,
     NOT_FOUND:i18n("объект не найден"),
     UPSTREAM_UNAVAILABLE:e?.problem?.params?.reason==="starting"?i18n("бэкенд ещё запускается, повторите позже"):i18n("сервер недоступен, повторите"),
     NOT_REVERTIBLE:e?.problem?.params?.reason==="notOwn"?i18n("это операция другого пользователя: отменить и повторить можно только свои"):e?.problem?.params?.reason==="notLast"?i18n("можно откатить только последнюю операцию"):i18n("откатить нельзя. Срок истёк, или операция уже откачена"),
@@ -15424,9 +15634,14 @@ function nrow(n,l,ctx){
   return h}
 function svcrow(n,l){
   const q=qval();
-  if(!selfInView(n)||!matchesSearch(n,q))return"";
-  return `<div class="n ${sel===n.id?"on":""}${treeRenameId===n.id?" renaming":""}" style="--l:${l}"${treeRowPick(n.id)}${treeCtxAttr(n.id)}>
-    <span class="tw"></span>${treeRowIcon(n)}<span class="nm">${treeNameCell(n,q)}</span>${treeTail({tags:treeAttrTags(n,q),status:treeStatusSlot(n),acts:n.id})}</div>`;
+  if(!selfInView(n))return"";
+  // Объект плагина несёт найденные устройства (F82): дочерние объекты — под ним, строка раскрывается. Не прочитанные
+  // дети (_more) — стрелка и «Загрузка…», как у nrow; найденный поиском ребёнок оставляет и родителя
+  const kids=(n.devices||[]).filter(d=>!treeHidQ(d)&&selfInView(d)&&(!q||vis(d,q)));
+  if(!matchesSearch(n,q)&&!kids.length)return"";
+  const has=kids.length>0||!!n._more,op=has&&(open.has(n.id)||autoExpand());
+  return `<div class="n ${sel===n.id?"on":""}${treeRenameId===n.id?" renaming":""}" style="--l:${l}"${treeRowPick(n.id)}${treeCtxAttr(n.id)}${has?treeExpandMeta(n.id,"node",true):""}>
+    ${has?treeChevron(n.id,"node",true,op):`<span class="tw"></span>`}${treeRowIcon(n)}<span class="nm">${treeNameCell(n,q)}</span>${treeTail({tags:treeAttrTags(n,q),status:treeStatusSlot(n),acts:n.id})}</div>`+(op?kids.map(d=>svcrow(d,l+1)).join("")+treeMoreRow(n.id,l+1):"");
 }
 function srow(s,l=1,bare=false){
   const q=qval();
@@ -15446,7 +15661,7 @@ function srow(s,l=1,bare=false){
   const archs=offline?[]:serverArchives(s.id);
   const devs=offline?[]:(s.devices||[]).filter(d=>!handOf(d,"det")&&!detSrvObj(d));
   const gpu=offline||slice==="acfa"?null:serverGpu(s);
-  const svcs=devs.filter(d=>!q||matchesSearch(d,q));
+  const svcs=devs.filter(d=>!q||matchesSearch(d,q)||vis(d,q));
   // Камеры стоят под сервером (и без записи, и на сетевом хранилище);
   // под хранилищем их в дереве нет — только счётчик.
   const cams=offline?[]:serverCameras(s.id);
@@ -16504,6 +16719,7 @@ function pageSlice(key,list){
 }
 function resetPage(key){delete pageNo[key]}
 function pageRepaint(how){
+  if(how==="disc"){gear();discSync(sel);return}
   if(how==="acfa"){repaintTbl(how);return}
   if(how==="acc"){accUI();return}
   if(how==="accimp"){accImpRender();return}
@@ -24995,6 +25211,7 @@ function mvLand(ids){
 }
 // Ждущие состояния привязаны к выбранному объекту: при смене объекта они сбрасываются
 function periphWaitReset(id){
+  discReset(id);
   if(spkAdd&&spkAdd.id!==id)spkAdd=null;
   ioKidsFail.forEach(x=>{if(x!==id)ioKidsFail.delete(x)});
   if(mvPickState&&mvPickState.id!==id)mvPickState=null;
@@ -46142,6 +46359,9 @@ function addSplitItems(n){
   }
   if(handOf(n,"server")&&WIZ.svc)items.push(["Службу…","openW('svc')"]);
   if(handOf(n,"server")&&canCreateKind("archive"))items.push(["Хранилище…",`addArchive('${n.id}')`]);
+  if(handOf(n,"domain")&&pluginDomainOk(n))items.push(["Плагин…",`pluginAddOpen('${n.id}')`]);
+  // Плагин — вид с origin.plugin, который создаётся под сервером (F82); модули называет сервер при открытии мастера
+  if(handOf(n,"server")&&pluginKindsUnder(n).length)items.push(["Плагин…",`pluginAddOpen('${n.id}')`]);
   if((handOf(n,"domain")||handOf(n,"server"))&&WIZ.acfa)items.push(["Единицу СКУД…","openW('unit')"]);
   return items;
 }
