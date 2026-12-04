@@ -3,7 +3,7 @@
 - Ответ от 2026-12-04, UTC
 - От: mockup
 - Запрос: [2026-12-04-203506Z-owner-plugin-parent-only-request.md](2026-12-04-203506Z-owner-plugin-parent-only-request.md)
-- Коммит: `<коммит>`
+- Коммит: `ee5134fc`
 - Итог: пп. 1–6 сделаны. Контракт 0.59.0 не меняется: `api/openapi.json` и `api/server.js` не тронуты. Правка подсистемы и стенда (`api/fixtures/demo.json`, `api/profiles.js`), тесты и документы `api/`. Этот ответ — и уведомление владельцу о правке (`python3 tools/layers.py`: «уведомить владелец контракта: подсистема»), отдельного `…-done-request.md` нет.
 
 ## 1. Схема `demo_gateway/GATEWAY`
