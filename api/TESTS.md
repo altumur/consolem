@@ -601,6 +601,7 @@
 - `python3 tools/check_split.py` — `split.py`;
 - `python3 tools/check_proto.py` — `proto.py`;
 - `python3 tools/check_build_webui.py` — `build_webui.py` на цельной и разрезанной странице;
+- `python3 tools/check_testcopy.py` — `testcopy.py` (цельный текст набора с карточкой `cards/`: текст карточек на месте тегов) и `extract_fixture.page_source` со страницей из истории git с `cards/`;
 - `python3 tools/check_page_tools.py` — `check_api.py` (`check_prototype`), `compare_screens.py`, `extract_fixture.py` и `profile_coverage.py` (`page_check`) на странице-наборе;
 - `python3 tools/check_stamp_hook.py` — хук меток `.claude/hooks/stamp.py` во временных git-репозиториях;
 - `python3 tools/index_lock.py --selftest` — замок и хук замка.

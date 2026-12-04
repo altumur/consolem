@@ -62,12 +62,25 @@ def _map():
     return split.load_map(split.DEFAULT_MAP)
 
 
-def whole_text(root=ROOT):
-    """Цельный текст index.html. Разрезанный склеивается (split.join_files), метки ?v= склейка не хранит."""
+def whole_text(root=ROOT, inline_cards=True):
+    """Цельный текст index.html. Разрезанный склеивается (split.join_files), метки ?v= склейка не хранит.
+    Склейка оставляет строки cards/ разрывом встроенного скрипта (</script>, строки cards/, <script>);
+    inline_cards=True ставит на место разрыва текст файлов карточек — получается один встроенный скрипт,
+    какой нужен самотестам цельной страницы. False — склейка как есть (её принимает split.py обратно)."""
     if not is_split(root):
         with open(index(root), encoding="utf-8", newline="") as f:
             return f.read()
-    return split.join_files(split.read_set(root), _map())
+    text = split.join_files(split.read_set(root), _map())
+    if not inline_cards:
+        return text
+    lines, breaks = split._cut_cards(text.split("\n"))
+    for at, tags in reversed(breaks):
+        code = []
+        for tag in tags:
+            with open(os.path.join(root, split.CARDS_SRC_RE.match(tag).group(1)), encoding="utf-8", newline="") as f:
+                code += f.read().rstrip("\n").split("\n")
+        lines[at - 1:at - 1] = code
+    return "\n".join(lines)
 
 
 def whole_page(d, root=ROOT):
