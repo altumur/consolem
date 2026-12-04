@@ -42,7 +42,13 @@ WRITES = [                                                  # на команд�
     rf"\b(?:cp|mv|install|rsync)\b{SEG}\s['\"]?{TARGET}['\"]?\s*(?:$|[;&|\n])",   # cp X index.html
     rf"\bgit\s+checkout\b{SEG}{TARGET}",                    # git checkout … -- index.html
     rf"\bgit\s+restore\b(?!{SEG}--staged(?!{SEG}(?:--worktree|-W\b))){SEG}{TARGET}",   # не только --staged
+    rf"\bgit\s+(?:rm|mv)\b{SEG}{TARGET}",                     # git rm cards/x.js, git mv
+    rf"(?:^|[;&|\n(]\s*)(?:sudo\s+)?rm\b{SEG}\s['\"]?{TARGET}",   # rm -f cards/x.js
 ]
+# Ключ «не карточка» для пути в cards/ не вида cards/<имя>.js (подкаталог, файл не .js): правка — отказ
+BAD_CARD = "cards/*"
+BAD_CARD_TEXT = ("В cards/ — только файлы .js без подкаталогов (docs/split-plan.md, раздел 5): карточка — файл "
+                 "cards/<имя>.js. Положи код карточки в такой файл.")
 PATCHERS = r"\bgit\s+(?:apply|am|merge-file)\b|(?:^|[;&|\n(]\s*)patch\b"      # могут задеть index.html всегда
 INPLACE = r"(?:^|[;&|\n(]\s*)(?:sudo\s+)?(?:sed|perl)\b" + SEG + r"\s-\w*i"     # sed -i, perl -pi
 PYWRITE = rf"['\"]{TARGET}['\"]\s*\)\s*\.write_(?:text|bytes)|open\s*\(\s*['\"]{TARGET}['\"]\s*,\s*['\"][wa+]"
@@ -102,8 +108,10 @@ def classify(path):
     rel = os.path.relpath(p, r).replace(os.sep, "/")
     if rel in ("js", "css") or rel.startswith(("js/", "css/")):
         return r, None
-    if re.fullmatch(r"cards/[^/].*\.js", rel):
+    if re.fullmatch(r"cards/[^/]+\.js", rel):
         return r, rel
+    if rel.startswith("cards/"):
+        return r, BAD_CARD
     return None
 
 
@@ -228,12 +236,11 @@ def recent(root):
     if time.time() - il.newest(root) < 120 and il.changed(root, "HEAD"):
         out.append((root, None))
     cards = os.path.join(root, "cards")
-    for dp, dn, fn in os.walk(cards) if os.path.isdir(cards) else ():
-        for f in fn:
-            p = os.path.join(dp, f)
-            rel = os.path.relpath(p, root).replace(os.sep, "/")
-            if f.endswith(".js") and time.time() - os.path.getmtime(p) < 120 and il.changed(root, "HEAD", None, rel):
-                out.append((root, rel))
+    for f in os.listdir(cards) if os.path.isdir(cards) else ():   # только cards/<имя>.js: подкаталогов нет
+        p, rel = os.path.join(cards, f), "cards/" + f
+        if f.endswith(".js") and os.path.isfile(p) and time.time() - os.path.getmtime(p) < 120 \
+                and il.changed(root, "HEAD", None, rel):
+            out.append((root, rel))
     return out
 
 
@@ -271,6 +278,9 @@ def pre(data):
     ts = targets(data)
     if not ts:
         return
+    if any(card == BAD_CARD for d, card in ts):
+        out("PreToolUse", permissionDecision="deny", permissionDecisionReason=BAD_CARD_TEXT)
+        return
     il = load_tool()
     asks = []
     for d, card in ts:
@@ -300,7 +310,7 @@ def pre(data):
 
 
 def post(data):
-    ts = targets(data, post=True)
+    ts = [c for c in targets(data, post=True) if c[1] != BAD_CARD]
     known = set(ts)                                        # о них спрашивали до правки
     if data.get("tool_name") == "Bash":
         r = cwd_root(data.get("cwd") or os.getcwd())

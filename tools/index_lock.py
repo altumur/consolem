@@ -82,8 +82,8 @@ def card_rel(cwd, card):
     top = toplevel(cwd) or os.path.realpath(cwd)
     p = os.path.realpath(os.path.join(cwd, card))
     rel = os.path.relpath(p, top).replace(os.sep, "/")
-    if not re.fullmatch(CARDS + r"/[^/].*\.js", rel) or rel.startswith(".."):
-        raise ValueError(f"{card} — не карточка: замок карточки только на cards/<имя>.js")
+    if not re.fullmatch(CARDS + r"/[^/]+\.js", rel) or rel.startswith(".."):
+        raise ValueError(f"{card} — не карточка: замок карточки только на cards/<имя>.js (в cards/ — только .js без подкаталогов)")
     return rel
 
 
@@ -540,6 +540,12 @@ def selftest_set(check):
         except ValueError:
             bad = True
         ck("карточка: api/x.js — не карточка", bad)
+        for p in ("cards/sub/b.js", "cards/a.css"):
+            try:
+                card_rel(a, p); bad = False
+            except ValueError:
+                bad = True
+            ck(f"карточка: {p} — не карточка (в cards/ только .js без подкаталогов)", bad)
         write(a, "cards/c1.js", "1c\n")
         git(a, "commit", "-qam", "c1", check=True)
         git(a, "push", "-q", "origin", "HEAD:main", check=True); git(b, "fetch", "-q", "origin", check=True)
@@ -563,6 +569,13 @@ def selftest_set(check):
         ck("хук: cp в js/ — ядро", keys(bash(a, "cp /tmp/x.js js/")) == core_a)
         ck("хук: git checkout -- cards/c1.js — карточка", keys(bash(a, "git checkout -- cards/c1.js"))
            == [(a, "cards/c1.js")])
+        for cmd in ("git rm cards/c1.js", "git rm -q --cached cards/c1.js", "rm cards/c1.js", "rm -f ./cards/c1.js",
+                    "cd x && rm -f cards/c1.js", "git mv cards/c1.js cards/c9.js"):
+            ck(f"хук: {cmd} — карточка", (a, "cards/c1.js") in keys(bash(a, cmd)))
+        ck("хук: git rm js/x.js — ядро", keys(bash(a, "git rm js/x.js")) == core_a)
+        ck("хук: rm /tmp/x — не замок", keys(bash(a, "rm /tmp/x")) == [])
+        ck("хук: Edit cards/sub/b.js — не карточка, отказ", keys(edit(a, "cards/sub/b.js")) == [(a, hook.BAD_CARD)])
+        ck("хук: Edit cards/a.css — не карточка, отказ", keys(edit(a, "cards/a.css")) == [(a, hook.BAD_CARD)])
         for p in ("api/x.js", "tests/x.js", "assets/x.js", "proto-05/js/x.js"):
             ck(f"хук: sed -i {p} — не код страницы", keys(bash(a, f"sed -i 's/a/b/' {p}")) == [])
         ck("хук: cat js/x.js > /tmp/out — не правка", keys(bash(a, "cat js/x.js > /tmp/out")) == [])
@@ -601,6 +614,14 @@ def selftest_set(check):
         ck("хук: чужой замок карточки — отказ", '"deny"' in o and "cards/c1.js" in o)
         o = run_hook(hook.pre, bash(a, "sed -i 's/1/2/' cards/c1.js"))
         ck("хук: sed -i в чужой карточке — отказ", '"deny"' in o)
+        for cmd in ("git rm cards/c1.js", "rm -f cards/c1.js"):
+            o = run_hook(hook.pre, bash(a, cmd))
+            ck(f"хук: {cmd} при чужом замке карточки — отказ", '"deny"' in o and "cards/c1.js" in o)
+        o = run_hook(hook.pre, edit(a, "cards/sub/b.js"))
+        ck("хук: правка cards/sub/b.js — отказ с причиной", '"deny"' in o and "без подкаталогов" in o)
+        o = run_hook(hook.post, {"tool_name": "Write", "tool_input": {"file_path": os.path.join(a, "cards/sub/b.js")},
+                                 "cwd": a})
+        ck("хук: после правки cards/sub/b.js — без сбоя и без замка", read_lock(a, "cards/c2.js") is None)
         o = run_hook(hook.pre, edit(a, "cards/c2.js"))
         ck("хук: другая карточка — без отказа, замок взят", "deny" not in o
            and (read_lock(a, "cards/c2.js") or {}).get("owner") == a)
