@@ -27,6 +27,10 @@ UiCheck(async ({ ok, until }) => {
   goTab("net");
   ok(await until(() => main().querySelector("[data-net-restart]")), "вкладка «Сеть»: предупреждение о перезапуске");
   ok(!/255\.255\.255\.0|8\.8\.8\.8/.test(main().textContent), "в «Сети» нет прежних констант");
+  // Страница с проверкой пересечения диапазонов (пробел A25): «Сервер — Логистика» в наборе стоит за тем же внешним адресом
+  // и пересекается со «Складом». Здесь проверяется перезапуск, а не пересечение: Логистика на время уходит на другие порты
+  const L = typeof srvPeers === "function" ? servers.find((x) => x.id === id(20000009)) : null, lPort = L?.port;
+  if (L) L.port = 20200;
   const range = main().querySelector('input[type="number"][data-df]');
   ok(!!range, "поле размера диапазона портов");
   range.value = String(Number(range.value || 0) + 1);
@@ -37,6 +41,7 @@ UiCheck(async ({ ok, until }) => {
   ok(await until(() => modal() && document.querySelector("#bmBody [data-plan-restart]")), "план говорит, что сервер перезапустится");
   closeBulkModal();
   cardReset();
+  if (L) L.port = lPort;
 
   goTab("cams");
   ok(await until(() => main().querySelector("[data-lan-grp-sel]")), "вкладка «Устройства»: вид «Камеры» со списком «Группировать»");
