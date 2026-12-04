@@ -1,0 +1,990 @@
+if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
+// ── Добавить детекторы: по шагам, каждый шаг — одно решение ──────
+// Ничего не создаётся до «Создать»: одна операция POST /operations, шаг create на камеру и детектор
+let dc=null;
+function detCams(){
+  const out=[],seen=new Set();
+  walkSliceObjects(n=>{if(handCam(n)&&!seen.has(n.id)&&!blockedId(n.id)){seen.add(n.id);out.push(n)}});
+  return out.sort((a,b)=>locName(a).localeCompare(locName(b),"ru",{numeric:true}));
+}
+async function dcLoad(){
+  let read=true;
+  try{
+    const rows=[];let cursor=null;
+    // Камеры — по профилю vms.camera/1, не по коду вида
+    do{const r=await API.get("/units",{implements:"vms.camera/1",cursor,limit:LIM.pageMax});rows.push(...r.items);cursor=r.nextCursor||null}while(cursor&&rows.length<LIM.selectMax);
+    await hwEnsure(rows.map(r=>r.parentId));
+    rows.forEach(hwAddRow);
+    await hwFullAll(rows.map(r=>r.uid));
+  }catch(e){read=false;toast(problemText(e))}
+  treeMatchCache.clear();searchMatchCache.clear();
+  if(dc){dc.ready=true;if(read)dcPrune();if(dcStepKey()==="zones")dcZoneEnter();renderDetCreate()}
+}
+// ── Единый мастер ─────────────────────────────────────────────────────
+// Все процессы создания устроены как «Добавить детекторы»: окно по центру, шаги кнопками, размер окна идёт за шагом,
+// в подвале «Отмена», итог, «Назад» и кнопка, которая называет результат. Клик мимо и Escape окно не закрывают.
+// Окно закрывает одна кнопка «×»: незавершённое остаётся в доке внизу справа, удаляет его только «Отмена».
+// off(i) — почему шага нет у выбранного: шаг остаётся в полосе с пометкой «Не поддерживается», мастер его пропускает
+function wzBarHtml(steps,cur,reach,on,saved,off){
+  const bar=steps.map((x,i)=>{const no=off?off(i):"";return`${i?`<span class="dc-st-sep"></span>`:""}<button type="button" class="dc-st ${i===cur?"on":""}${no?" off":""}" ${reach(i)&&!no?"":"disabled"} ${no?`data-tip="${escHtml(no)}"`:""} aria-current="${i===cur?"step":"false"}" ${onEv("click",[...on,`${i}`])}><span class="cp-step">${no?"–":i<cur?lu("check",11):i+1}</span>${i18n(x.t)}${no?`<span class="dc-st-off">${i18n("Не поддерживается")}</span>`:""}</button>`}).join("");
+  return`<div class="dc-steps">${bar}${saved?`<span class="dc-saved">${i18n("Черновик сохраняется сам")}</span>`:""}</div>`;
+}
+function wzFootHtml(o){
+  const n=o.next;
+  return`<button type="button" class="btn" ${onEv("click",o.cancel)}>${i18n("Отмена")}</button>${o.extra||""}<span class="tfoot-gap"></span><span class="dc-sum">${o.sum||""}</span>${o.back?`<button type="button" class="btn" ${onEv("click",o.back)}>${i18n("Назад")}</button>`:""}${n?`<button type="button" class="btn pri" ${n.id?`id="${n.id}"`:""} ${n.off?"disabled":""} ${onEv("click",n.on)}>${n.label}</button>`:""}`;
+}
+// Кнопка в заголовке — одна. «Свернуть» рядом с ней делала то же самое, и пользователь выбирал между одинаковыми кнопками.
+// У мастера с черновиком подсказка говорит, что черновик останется, а строка дока моргает после закрытия (wzDockFlash)
+function wzToolsHtml(id,cls,domId){
+  const t=i18n(WZD[id]?"Закрыть: черновик сохранится":"Закрыть");
+  return`<span class="${cls||"wz-tools"}"${domId?` id="${domId}"`:""}><button type="button" class="dc-x" aria-label="${i18n("Закрыть")}" data-tip="${t}" ${onEv("click",["wzClose",id])}>${lu("x")}</button></span>`;
+}
+// Строка дока показывает, куда ушёл черновик: два всплеска, как у acc-flash
+function wzDockFlash(el){
+  if(!el)return;
+  el.classList.remove("wz-dock-flash");void el.offsetWidth;el.classList.add("wz-dock-flash");
+  el.addEventListener("animationend",()=>el.classList.remove("wz-dock-flash"),{once:true});
+}
+// Окно идёт за содержимым: возвращаем прежний размер, меряем новый и даём CSS дойти до него.
+// stick — высота остаётся заданной (содержимое растягивается по окну); grow — окно не сжимается внутри одного шага
+const wzFitSt=new WeakMap();
+function wzFit(box,was,key,o={}){
+  if(!box)return;
+  const st=wzFitSt.get(box)||{key:"",t:0,h:0};wzFitSt.set(box,st);
+  const same=key===st.key;st.key=key;
+  clearTimeout(st.t);box.classList.remove("dc-anim","wz-anim");
+  box.style.transition="none";box.style.width=box.style.height="";
+  const now=box.getBoundingClientRect(),w=now.width;
+  const h=same&&o.grow?Math.max(now.height,Math.min(st.h,innerHeight*.92)):now.height;
+  st.h=h;
+  if(!was||(Math.abs(was.width-w)<2&&Math.abs(was.height-h)<2)){box.style.height=o.stick?`${h}px`:"";void box.offsetWidth;box.style.transition="";return}
+  box.style.width=`${was.width}px`;box.style.height=`${was.height}px`;
+  box.classList.add("dc-anim","wz-anim");
+  void box.offsetWidth;
+  box.style.transition="";
+  box.style.width=`${w}px`;box.style.height=`${h}px`;
+  st.t=setTimeout(()=>{box.classList.remove("dc-anim","wz-anim");box.style.width="";if(!o.stick)box.style.height=""},300);
+}
+const WZ_SIZES=["wz-s","wz-m","wz-l","wz-xl","wz-xxl","wz-tall","wz-split"];
+function wzSize(box,size){box.classList.remove(...WZ_SIZES);String(size).split(" ").forEach(x=>box.classList.add("wz-"+x))}
+// Перерисовка окна-маски (окна раздела «Права»)
+function wzPaintDr(id,key,size,bar,body,foot){
+  const el=document.getElementById(id),box=el.querySelector(".wz-win"),bd=document.getElementById(id+"Bd");
+  const st=wzFitSt.get(box),was=st?box.getBoundingClientRect():null,same=st?.key===key,top=same?bd.scrollTop:0;
+  wzSize(box,size);
+  document.getElementById(id+"St").innerHTML=bar;
+  const cols=same?[...bd.querySelectorAll(".wz-col,.acc-ulist")].map(e=>e.scrollTop):[];
+  bd.innerHTML=body;
+  document.getElementById(id+"Ft").innerHTML=foot;
+  bd.scrollTop=top;
+  bd.querySelectorAll(".wz-col,.acc-ulist").forEach((e,i)=>{e.scrollTop=cols[i]||0});
+  wzFit(box,was,key);
+  if(!same)requestAnimationFrame(()=>bd.querySelector("input:not([type=checkbox]):not([type=radio]):not([disabled]),textarea")?.focus());
+}
+// То же в окне #bmodal: оно одно на всё приложение, поэтому мастер занимает его целиком
+function wzPaintBm(id,key,size,title,bar,body,foot){
+  const open=document.querySelector("#bmodal.open .dc-box"),was=open?open.getBoundingClientRect():null;
+  const sc=document.querySelector("#bmBody .wz-scroll"),st=open&&wzFitSt.get(open),top=sc&&st?.key===key?sc.scrollTop:0;
+  openBulkModal(`${title}${wzToolsHtml(id,"dc-tools")}`,`<div class="dc-step">${bar}<div class="dc-body${st?.key===key?"":" dc-fade"}"><section class="cp-col"><div class="cp-scroll wz-scroll">${body}</div></section></div></div>`,foot,`bbox-wide bbox-copy dc-box wz-${size}`);
+  const box=document.querySelector("#bmodal .dc-box");
+  wzFit(box,was,key);
+  const n=document.querySelector("#bmBody .wz-scroll");if(n)n.scrollTop=top;
+}
+// Первая причина, по которой шаг не пройти: видна в подвале, а не молча
+function wzErrSum(keys,e,lb){
+  const k=keys.find(x=>e[x]);if(!k)return"";
+  const t=i18n(e[k]);
+  return lb[k]?`${i18n(lb[k])}: ${t.charAt(0).toLowerCase()}${t.slice(1)}`:t;
+}
+// Черновики: живут в браузере, на сервер ничего не уходит. Секреты в localStorage не пишем: они только в памяти вкладки
+const WZ_SECRET=/pass|pwd|secret|token|accesskey/i;
+const wzMem={};
+function wzKey(id){return"cfg.wz."+id}
+function wzPack(id,s){
+  const d=WZD[id];
+  return JSON.stringify(d.pack?d.pack(s):s,(k,v)=>WZ_SECRET.test(k)?undefined:v instanceof Set?{__set:[...v]}:v);
+}
+function wzSave(id){
+  const d=WZD[id],s=d?.get();if(!s||d.peek)return;
+  try{if(d.work(s))localStorage.setItem(wzKey(id),wzPack(id,s));else localStorage.removeItem(wzKey(id))}catch(e){}
+}
+function wzPeek(id){
+  const d=WZD[id];if(d.peek)return d.peek();
+  if(wzMem[id])return wzMem[id];
+  try{const t=localStorage.getItem(wzKey(id));return t?JSON.parse(t,(k,v)=>v&&v.__set?new Set(v.__set):v):null}catch(e){return null}
+}
+function wzDrop(id){delete wzMem[id];try{localStorage.removeItem(wzKey(id))}catch(e){}wzDock()}
+function wzClose(id){
+  const d=WZD[id];
+  if(!d){if(id)accDrawerClose(id);else closeWizard();return}
+  const s=d.get();
+  // s пустое — окно открыто не на создание (переименование группы): чужой черновик не трогаем
+  const kept=!!s&&d.work(s);
+  if(kept){if(!d.peek)wzMem[id]=s;wzSave(id)}else if(s)wzDrop(id);
+  // Моргает только черновик этого окна: переименование группы чужой черновик в доке не подсвечивает
+  d.hide();wzDock();if(kept)wzDockFlash(document.getElementById("wzDock-"+id));
+}
+function wzResume(id){
+  const d=WZD[id],s=wzPeek(id);if(!s)return;
+  if(d.valid&&!d.valid(s)){wzDrop(id);toast(i18n(d.gone||"Черновик устарел. Объекта для этого черновика больше нет"));return}
+  delete wzMem[id];d.set?.(s);d.show(s);wzDock();
+}
+function wzCancel(id){
+  // Мастер правила открыт со страницы встроенного хранилища — отмена возвращает на эту страницу
+  const back=id==="rule"?WZD.rule.get()?.back:null;   // свёрнутый черновик (док) возврата не знает
+  const d=WZD[id],s=d.get()||wzPeek(id),stop=()=>{d.clear?.();wzDrop(id);d.hide();if(back)ruleNewReturn(back)};
+  if(d.busy?.()){toast("Консоль ещё применяет план. Подождать конца");return}
+  if(!s||!d.work(s)||back){stop();return}   // с хранилища выбран только шаблон: та же кнопка вернёт его, спрашивать не о чем
+  askConfirm(i18n("Отменить создание?"),i18n(d.lost),"",i18n(d.drop||"Удалить черновик"),stop,{cancelLabel:i18n("Остаться")});
+}
+function wzCancelQuiet(id){const d=WZD[id];d.clear?.();wzDrop(id);d.hide()}
+// Вход в мастер. Есть незавершённое: то же место — продолжаем, другое — спрашиваем
+function wzStart(id,fresh,same){
+  const s=wzPeek(id);
+  if(s&&WZD[id].valid&&!WZD[id].valid(s)){wzDrop(id);fresh();return}
+  if(!s||!WZD[id].work(s)){fresh();return}
+  if(typeof same!=="function"||same(s)){wzResume(id);return}
+  askConfirm(i18n("Есть незавершённое создание"),`${i18n(WZD[id].t)}${WZD[id].sum(s)?": "+WZD[id].sum(s):""}`,i18n("Новое создание заменит его."),i18n("Начать заново"),()=>{wzDrop(id);fresh()},{rawMsg:true,cancelLabel:i18n("Оставить")});
+}
+function wzDocks(){
+  let c=document.getElementById("wzDocks");
+  if(!c){c=document.createElement("div");c.id="wzDocks";c.className="wz-docks";document.body.appendChild(c)}
+  return c;
+}
+// Что есть незавершённого, видно в любом разделе
+function wzDock(){
+  const c=wzDocks();
+  Object.keys(WZD).forEach(id=>{
+    const d=WZD[id],rowId="wzDock-"+id;
+    let el=document.getElementById(rowId);
+    const s=d.get()?null:wzPeek(id);
+    if(!s||!d.work(s)){el?.remove();return}
+    if(!el){el=document.createElement("div");el.id=rowId;el.className="dc-dock";el.setAttribute("role","status");c.appendChild(el)}
+    const[i,n,step]=d.where(s),sum=d.sum(s);
+    el.innerHTML=`<span class="dc-dock-t"><b>${i18n(d.t)}</b><small>${n>1?`${i18n("Шаг")} ${i+1} ${i18n("из")} ${n}: ${i18n(step)}`:""}${n>1&&sum?" · ":""}${sum}</small></span><button type="button" class="btn s pri" ${onEv("click",["wzResume",id])}>${i18n("Продолжить")}</button><button type="button" class="btn s btn-icon" data-tip="${i18n(d.drop||"Удалить черновик")}" aria-label="${i18n(d.drop||"Удалить черновик")}" ${onEv("click",["wzCancel",id])}>${lu("x")}</button>`;
+  });
+}
+window.addEventListener("load",()=>wzDock());
+window.addEventListener("pagehide",()=>Object.keys(WZD).forEach(wzSave));
+const WZD={
+  srv:{t:"Добавление серверов",lost:"Консоль не сохранит выбранные серверы и введённые адреса.",
+    get:()=>wizOpen()&&wizd?.mode==="server-add"?wizd:null,hide:()=>closeWizard(),
+    show:s=>{openAddServers(s.domain,false,s)},
+    work:s=>!!(s.ipText||"").trim()||!!s.ipPick?.size,
+    pack:s=>({domain:s.domain,ipText:s.ipText||"",srvStep:0,ipPick:new Set()}),
+    where:s=>[s.srvStep||0,SRV_STEPS.length,SRV_STEPS[s.srvStep||0].t],
+    sum:s=>s.ipPick?.size?`${i18n("выбрано")} ${s.ipPick.size}`:escHtml(locName(domainById(s.domain)||{}))},
+  plan:{t:"Добавление устройств",lost:"Консоль удалит строки плана. Вернуть их можно сразу после отмены, в уведомлении внизу.",
+    get:()=>planInDrawer()?addPlan:null,peek:()=>addPlan,busy:()=>!!addPlan.applying,hide:()=>closeWizard(),clear:()=>planClear(),
+    show:()=>planHeadOpen(),work:s=>s.rows.length+s.links.length>0,
+    where:()=>[1,DEV_STEPS.length,DEV_STEPS[1].t],sum:s=>`${i18n("в плане")} ${s.rows.length+s.links.length}`},
+  arch:{t:"Новое хранилище",lost:"Консоль не сохранит выбранный вид и настройки хранилища.",
+    get:()=>an,set:s=>{an=s;if(s.needKey&&!s.vol?.secret&&!s.vol?.pass)s.step=Math.min(s.step||0,2)},hide:()=>{an=null;closeBulkModal()},show:()=>{if(app!=="hw"&&!setApp("hw"))return;renderArchNew()},
+    pack:s=>({...s,needKey:!!(s.vol?.secret||s.vol?.pass)}),
+    work:s=>!!(s.step||s.name.trim()),
+    where:s=>[s.step||0,AN_STEPS.length,AN_STEPS[s.step||0].t],sum:s=>escHtml(s.name.trim()||i18n(archKindName(s.kind)))},
+  accWiz:{t:"Новая роль",lost:"Консоль не сохранит имя, права и назначения роли.",drop:"Не создавать",
+    get:()=>accWz,set:s=>{s.pwd=s.pwd||"";s.ugs=new Set([...s.ugs].filter(id=>accUG(id)));s.assigned=new Set([...s.assigned].filter(id=>accUser(id)));accWz=s},hide:()=>accDrawerClose("accWiz"),show:()=>{accDrawer("accWiz","Новая роль");accWzRender()},
+    work:s=>!!(s.step||s.name.trim()),
+    where:s=>[s.step,ACC_WZ.length,ACC_WZ[s.step][1]],sum:s=>s.name.trim()?`«${escHtml(s.name.trim())}»`:""},
+  accUd:{t:"Новый пользователь",lost:"Консоль не сохранит заполненные поля и выбранные роли.",drop:"Не создавать",
+    get:()=>accUd,set:s=>{s.pwd=s.pwd||"";s.roles=new Set([...s.roles].filter(id=>accRole(id)));accUd=s},hide:()=>accDrawerClose("accUd"),show:()=>{accDrawer("accUd","Новый пользователь");accUdRender()},
+    work:s=>!!(s.step||s.login.trim()||s.uname.trim()),
+    where:s=>[s.step,ACC_UD.length,ACC_UD[s.step][1]],sum:s=>escHtml(s.login.trim())},
+  accCt:{t:"Новый каталог",lost:"Параметры подключения пропадут.",drop:"Не создавать",
+    get:()=>accCt,set:s=>{s.pass=s.pass||"";accCt=s},hide:()=>accDrawerClose("accCt"),show:()=>{accDrawer("accCt","Добавить каталог");accCtRender()},
+    work:s=>!!(s.step||s.n.trim()||s.server.trim()),
+    where:s=>[s.step,ACC_CT.length,ACC_CT[s.step][1]],sum:s=>escHtml(s.n.trim())},
+  // Короткие мастера. Сохраняем при закрытии и при уходе со страницы
+  rule:{t:"Новое правило",lost:"Консоль не сохранит выбранный запуск и шаблон.",drop:"Не создавать",
+    get:()=>document.querySelector("#bmodal.open [data-rnw]")?rnw:null,set:s=>{rnw={...s,back:null}},hide:()=>closeBulkModal(),show:()=>{if(app!=="rules"&&!setApp("rules"))return;ruleNewRender()},
+    work:s=>!!(s.step||s.tpl||s.preset||s.start!==ruleNewStartDef()),
+    where:s=>[s.step||0,RULE_NEW_STEPS.length,RULE_NEW_STEPS[s.step||0].t],sum:s=>escHtml(i18n((RULE_STARTS.find(([id])=>id===s.start)||[])[1]||""))},
+  accUg:{t:"Новая группа пользователей",lost:"Консоль не сохранит название и описание группы.",drop:"Не создавать",
+    get:()=>accDrawerOpen("accUg")&&accUgd&&!accUgd.gid?accUgd:null,set:s=>{accData();s.members=(s.members||[]).filter(id=>accUser(id));accUgd=s},hide:()=>accDrawerClose("accUg"),show:()=>accUgPaint(),
+    work:s=>!!(s.name.trim()||s.comment.trim()||s.members?.length),
+    where:()=>[0,1,""],sum:s=>escHtml(s.name.trim())},
+  accCg:{t:"Подключение группы каталога",lost:"Консоль не сохранит название, роли и срок группы.",drop:"Не создавать",
+    get:()=>accDrawerOpen("accCg")?accCg:null,set:s=>{s.roles=new Set([...s.roles].filter(id=>accRole(id)));accCg=s},hide:()=>accDrawerClose("accCg"),show:()=>{accDrawer("accCg","Подключить группу каталога");accCgRender()},
+    valid:s=>{accData();return accCat(s.cid)?.avail[s.idx]?.dn===s.dn},gone:"Черновик устарел. Этой группы больше нет в каталоге",
+    work:s=>!!(s.step||s.roles.size||s.until||s.name!==s.name0),
+    where:s=>[s.step,ACC_CG.length,ACC_CG[s.step][1]],sum:s=>escHtml(s.name.trim())},
+  obj:{t:"Добавление объекта",lost:"Консоль не сохранит выбранный тип и параметры.",drop:"Не создавать",
+    get:()=>{if(!wizOpen()||!wizd||wizd.mode==="server-add"||wizd.mode==="device-add")return null;wizObjGrab();wizd.step=ws;return wizd},
+    set:s=>{s.drawn=0;s.resumed=true;if(s.parentId&&!find(s.parentId))s.parentId=null;wizd=s},hide:()=>closeWizard(),show:s=>{if(app!=="hw"&&!setApp("hw"))return;ws=s.step||1;wizObjShow()},
+    work:s=>!!s.mode,
+    pack:s=>({from:s.from,unit:s.unit,mode:s.mode,cat:s.cat,lockedCat:s.lockedCat,type:s.type,view:s.view,domain:s.domain,server:s.server,folder:s.folder,parentId:s.parentId,step:s.step,vals:s.vals}),
+    where:s=>[(s.step||1)-1,OBJ_STEPS.length,OBJ_STEPS[(s.step||1)-1].t],sum:s=>escHtml(i18n(WIZ[s.cat]?.types.find(t=>t[0]===s.type)?.[1]||""))},
+  accImp:{t:"Импорт пользователей из CSV",lost:"Вставленные строки пропадут.",drop:"Не создавать",
+    get:()=>accIm,set:s=>{accIm={...s,step:0,res:null}},hide:()=>accDrawerClose("accImp"),show:()=>{accDrawer("accImp","Импорт пользователей из CSV");accImpRender()},
+    work:s=>!!s.text.trim(),
+    pack:s=>({...s,step:0,res:null}),
+    where:s=>[s.step,ACC_IMP.length,ACC_IMP[s.step][1]],sum:s=>escHtml(s.file||"")},
+};
+// lock — камера, с вкладки которой открыли: шага выбора камер нет
+function detCreateOpen(lock){
+  const saved=dc||dcPeek();
+  if(saved&&(!lock||saved.lock===lock)){dcResume();return}
+  if(saved){askConfirm("Есть незавершённое создание",dcSummary(saved),"Новое создание заменит его. Консоль не сохранит выбор и нарисованные зоны.","Начать заново",()=>{dcDrop();dcFresh(lock)},{rawMsg:true,cancelLabel:"Оставить"});return}
+  dcFresh(lock);
+}
+function dcFresh(lock){
+  if(busyIds().size){toast("Групповая операция ещё не закончена. Подождать её конца");return}
+  dc={lock:lock||null,step:0,items:new Set(!lock&&DET_TYPES.includes(dl.kind)?["s:"+dl.kind]:[]),cams:new Set(lock?[lock]:[]),q:"",f:{},more:new Set(),on:true,ready:false,rule:{mode:"new",watch:false,pick:"",adv:!srcDeclared()},zoneBy:{},zoneAt:"",custom:null,set:{},min:false};
+  renderDetCreate();dcLoad();
+}
+// Черновик мастера живёт в браузере: на сервер ничего не уходит до «Создать». Переживает закрытие окна и перезагрузку страницы
+const DC_KEY="cfg.detCreate";
+function dcHasWork(d){return(d.items.size??d.items.length)>0||(!d.lock&&(d.cams.size??d.cams.length)>0)}
+function dcSave(){
+  try{
+    if(!dc||!dcHasWork(dc)){localStorage.removeItem(DC_KEY);return}
+    const{lock,step,q,f,on,rule,zoneBy,zoneAt,custom,set}=dc;
+    localStorage.setItem(DC_KEY,JSON.stringify({lock,step,items:[...dc.items],cams:[...dc.cams],q,f,on,rule,zoneBy,zoneAt,custom,set}));
+  }catch(e){}
+}
+function dcPeek(){try{return JSON.parse(localStorage.getItem(DC_KEY)||"null")}catch(e){return null}}
+function dcSummary(d){
+  const n=x=>x.size??x.length;
+  return`${i18n("Видов")}: ${n(d.items)}${d.lock?"":` · ${i18n("камер")}: ${n(d.cams)}`}`;
+}
+function dcDrop(){dc=null;zoneDraw=null;try{localStorage.removeItem(DC_KEY)}catch(e){}dcDock()}
+// «×» закрывает окно, черновик остаётся в доке. Удаляет его только «Отмена»
+function dcMin(){
+  if(!dc)return;
+  dc.min=true;zoneDraw=null;dcSave();
+  if(!dcHasWork(dc))dc=null;
+  closeBulkModal();liveSync();dcDock();paint();wzDockFlash(document.getElementById("dcDock"));
+}
+function dcResume(){
+  if(busyIds().size){toast("Групповая операция ещё не закончена. Подождать её конца");return}
+  if(app!=="hw"){
+    if(app==="rules"&&ruleDiffLive().length){toast("Сначала применить или сбросить изменения правила");return}
+    if(!setApp("hw"))return;
+  }
+  if(!dc){const x=dcPeek();if(!x)return;dc={...x,items:new Set((x.items||[]).slice(0,1)),cams:new Set(x.cams),more:new Set(),ready:false}}
+  dc.min=false;dcDock();
+  if(dc.ready)dcPrune();
+  renderDetCreate();
+  if(!dc.ready)dcLoad();else if(dcStepKey()==="zones")dcZonePick(dc.zoneAt);
+}
+function dcCancel(){
+  const stop=()=>{dcDrop();closeBulkModal();liveSync();paint()};
+  const d=dc||dcPeek();
+  if(!d||!dcHasWork(d)){stop();return}
+  askConfirm("Отменить создание?","Консоль не сохранит выбранные камеры, нарисованные зоны и настройку правила.","","Удалить черновик",stop,{cancelLabel:"Остаться"});
+}
+// Что есть незавершённого, видно в любом разделе
+function dcDock(){
+  let el=document.getElementById("dcDock");
+  const d=dc?(dc.min?dc:null):dcPeek();
+  if(!d){el?.remove();return}
+  if(!el){el=document.createElement("div");el.id="dcDock";el.className="dc-dock";el.setAttribute("role","status");wzDocks().appendChild(el)}
+  const all=DC_STEPS.filter(x=>!(d.lock&&x.k==="cams")),i=Math.min(d.step,all.length-1);
+  el.innerHTML=`<span class="dc-dock-t"><b>${i18n("Добавление детекторов")}</b><small>${i18n("Шаг")} ${i+1} ${i18n("из")} ${all.length}: ${i18n(all[i].t)} · ${dcSummary(d)}</small></span><button type="button" class="btn s pri" ${onEv("click",["dcResume"])}>${i18n("Продолжить")}</button><button type="button" class="btn s btn-icon" data-tip="${i18n("Удалить черновик")}" aria-label="${i18n("Удалить черновик")}" ${onEv("click",["dcCancel"])}>${lu("x")}</button>`;
+}
+window.addEventListener("load",dcDock);
+// Камера могла пропасть, пока черновик лежал: выбрасываем то, чего больше нет
+function dcPrune(){
+  const cams=[];walkAll(n=>{if(handCam(n))cams.push(n)});
+  const ids=new Set(cams.map(c=>c.id)),lost=[...dc.cams].filter(id=>!ids.has(id));
+  lost.forEach(id=>dc.cams.delete(id));
+  if(dc.lock&&!ids.has(dc.lock)){dc.lock=null;dc.step=0;toast("Камер этого черновика больше нет. Выбрать другие камеры")}
+  else if(lost.length)toast(`${i18n("Камер больше нет в системе")}: ${lost.length}`);
+  const tpl=new Set(dcTemplates(cams).map(t=>t.key));
+  [...dc.items].filter(k=>k.startsWith("t:")?!tpl.has(k):k.startsWith("a:")?!detAkOn(k.slice(2),dc.lock?find(dc.lock)?.n:null):!DET_TYPES.includes(k.slice(2))).forEach(k=>dc.items.delete(k));
+  if(!dc.items.size||(!dc.lock&&!dc.cams.size))dc.step=0;
+}
+// Выбранная камера остаётся в плане, даже если фильтр домена в шапке её скрыл
+function dcUniverse(){
+  const by=new Map(detCams().map(c=>[c.id,c]));
+  dc.cams.forEach(id=>{const n=find(id)?.n;if(handCam(n)&&!by.has(id)&&!blockedId(id))by.set(id,n)});
+  return[...by.values()];
+}
+const DC_STEPS=[{t:"Что создать",k:"what"},{t:"На каких камерах",k:"cams"},{t:"Настройка",k:"zones"},{t:"Правило",k:"rule"},{t:"Проверка",k:"end"}];
+function dcSteps(){return DC_STEPS.filter(x=>!(dc.lock&&x.k==="cams"))}
+function dcStepKey(){const a=dcSteps();return a[Math.min(dc.step,a.length-1)].k}
+function dcStepGo(i){
+  i=+i;
+  // Пробел F126: у выбранных детекторов нет событий — шага «Правило» нет, «Далее» и «Назад» идут через него
+  const a=dcSteps();if(dc.noRule&&a[i]?.k==="rule")i+=i>dc.step?1:-1;
+  dc.step=Math.max(0,Math.min(i,a.length-1));zoneDraw=null;
+  if(dcStepKey()==="zones")dcZoneEnter();
+  renderDetCreate();
+}
+// Виды на камере — то, что объявил драйвер: detectorOptions всех камер, по шаблону
+function dcTemplates(cams){
+  const by=new Map();
+  cams.forEach(c=>(c.detectorOptions||[]).forEach(o=>{
+    if(!by.has(o.template))by.set(o.template,{key:"t:"+o.template,o,cams:0,models:new Set()});
+    const t=by.get(o.template);t.cams++;if(modelOf(c))t.models.add(modelOf(c));
+  }));
+  return[...by.values()];
+}
+function dcItemName(key,tpl){
+  if(key.startsWith("s:"))return i18n(key.slice(2));
+  if(key.startsWith("a:"))return i18n(DET_AK[key.slice(2)]||key.slice(2));
+  return tpl.find(t=>t.key===key)?.o.name||key.slice(2);
+}
+// Чем камера не подходит: null — подходит
+function dcWhy(cam,key){
+  const own=camDetectors(cam),sv=srv(cam.id);
+  if(sv&&hasNoSignal(sv))return i18n("сервер без связи");
+  if(key.startsWith("s:")){
+    const kind=key.slice(2);
+    return own.some(d=>!d.builtin&&(d.kind||DET_TYPES[0])===kind)?i18n("уже есть"):null;
+  }
+  if(key.startsWith("a:")){
+    const ak=key.slice(2);
+    if(own.some(d=>d.analyticsKind===ak))return i18n("уже есть");
+    const cl=detAkClash(ak,null,false,detSrvOf(cam));
+    return cl.length?`${i18n("мешает")} «${i18n(DET_AK[cl[0].analyticsKind])}»`:null;
+  }
+  const tp=key.slice(2),o=(cam.detectorOptions||[]).find(x=>x.template===tp);
+  if(!o)return i18n("не умеет");
+  if(own.some(d=>d.template===tp))return i18n("уже есть");
+  const clash=own.find(d=>d.enabled!==false&&(o.conflicts||[]).includes(d.template));
+  if(clash)return`${i18n("мешает")} «${locName(clash)}»`;
+  return null;
+}
+// Те же измерения, что у «Применить к», и то, что важно здесь: подходит ли камера под выбранное
+function dcDims(){
+  const fit=dc.items.size?[["fit","подбор",c=>[...dc.items].some(k=>!dcWhy(c,k))?"подходят":"не подходят",i18n]]:[];
+  return[...fit,["model","модели",c=>modelOf(c)],["srv","серверы",c=>serverNameOf(c)],
+    ["folder","папки",c=>foldersOfDevice(c.id).map(f=>f.id),id=>locName(find(id)?.n||{name:id})],
+    ["domain","домены",c=>nodeDomainId(c),id=>locName(find(id)?.n||{name:id})]];
+}
+function dcFiltered(cams){
+  const q=dc.q.trim().toLowerCase(),dims=dcDims();
+  return cams.filter(c=>{
+    if(!facetHit(dims,c,dc.f))return false;
+    if(!q)return true;
+    return[locName(c),c.ip,modelOf(c),serverNameOf(c)].join(" ").toLowerCase().includes(q);
+  });
+}
+// Мастер создаёт детекторы одного вида — выбор вида заменяет прежний
+function dcItemToggle(key,on){if(on)dc.items=new Set([key]);else dc.items.delete(key);renderDetCreate()}
+function dcCamToggle(id,on){if(on)dc.cams.add(id);else dc.cams.delete(id);renderDetCreate()}
+function dcFacet(d,v){if(dc.f[d]===v)delete dc.f[d];else dc.f[d]=v;renderDetCreate()}
+function dcFacetClear(){dc.f={};renderDetCreate()}
+function dcFacetMore(d){dc.more.add(d);renderDetCreate()}
+function dcQ(el){dc.q=el.value;typeLater("dc",dcQPaint,!dc.q.trim())}
+function dcQPaint(late){const back=typeFocused(late,".dc-q input");renderDetCreate();const i=back&&document.querySelector(".dc-q input");if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}
+function dcEnabled(v){dc.on=!!v;renderDetCreate()}
+function dcRuleSet(k,v){dc.rule[k]=v;renderDetCreate()}
+// Зоны прямо в мастере: детектора ещё нет, зона уходит в его создание (DeviceCreate.zone). Строка — будущий детектор
+function dcRowsOf(plan){
+  const cmp=(a,b)=>a.localeCompare(b,"ru",{numeric:true});
+  return plan.flatMap(p=>p.fit.map(c=>({id:`dc:${p.key}|${c.id}`,key:p.key,cam:c,name:p.name,line:p.line}))).sort((a,b)=>b.line-a.line||cmp(locName(a.cam),locName(b.cam))||cmp(a.name,b.name));
+}
+function dcRows(){
+  const lock=dc.lock?find(dc.lock)?.n:null,cams=dc.ready?dcUniverse():[];
+  return dcRowsOf(dcPlan(cams,dcTemplates(lock?[lock]:cams)));
+}
+function dcZoneOf(id){return dc?.zoneBy[id]?.z||null}
+function dcNeedsLine(r){return r.line&&dcZoneOf(r.id)?.shape!=="line"}
+// Встали на строку без зоны: рисовать можно сразу, форму выбирать не нужно
+function dcZoneEnter(id){
+  const rows=dcRows(),r=rows.find(x=>x.id===(id||dc.zoneAt))||rows[0];
+  dc.zoneAt=r?.id||"";
+  zoneDraw=r&&!dcZoneOf(r.id)?{id:r.id,shape:r.line?"line":"rect",pts:[]}:null;
+}
+function dcZonePick(id){dcZoneEnter(id);renderDetCreate()}
+function dcZoneSet(id,z){
+  if(!dc)return;
+  if(z)dc.zoneBy[id]={z};else delete dc.zoneBy[id];
+  dcZoneEnter(id);renderDetCreate();
+}
+function dcZoneNext(){
+  const rows=dcRows(),i=rows.findIndex(x=>x.id===dc.zoneAt),after=rows.slice(i+1);
+  const nx=after.find(x=>!dcZoneOf(x.id))||after[0];
+  if(nx)dcZonePick(nx.id);else dcStepGo(dc.step+1);
+}
+// Копия не заменяет зону, нарисованную рукой
+function dcZoneTargets(r,z,rows){return rows.filter(x=>x.id!==r.id&&x.line===(z.shape==="line")&&(!dc.zoneBy[x.id]||dc.zoneBy[x.id].from))}
+function dcZoneCopy(){
+  const rows=dcRows(),r=rows.find(x=>x.id===dc.zoneAt),z=r&&dcZoneOf(r.id);if(!z)return;
+  dcZoneTargets(r,z,rows).forEach(x=>{dc.zoneBy[x.id]={z:ruleClone(z),from:locName(r.cam)}});
+  // Кнопка закрывает всё, что можно: дальше только строки другой формы, иначе следующий шаг
+  const left=rows.find(x=>!dcZoneOf(x.id));
+  if(left)dcZonePick(left.id);else dcStepGo(dc.step+1);
+}
+// Правило «Настрою сам» правится теми же строками, что в «Автоматизации»: пока окно открыто, curRule и ruleEdit работают с ним
+function dcCustom(){return dc&&!dc.min&&dc.rule.mode==="new"?dc.custom:null}
+// Правило исполняет сервер домена его камер
+function dcRuleServer(ids){
+  const doms=new Set([...ids].map(id=>nodeDomainId(find(id)?.n))),d=doms.size===1?[...doms][0]:null;
+  return(servers.find(x=>domainOf(x.id)?.id===d)||servers[0]||{}).id||"";
+}
+// Запись на 10 минут. Поля «Сколько» в справочнике может не быть: тогда его нет и в действии
+function dcRecDefault(a){delete a.after;a.minutes=10;if(ruleRefField(ACT_ADD,"dur")===null)delete a.dur;else a.dur="min"}
+function dcCustomRule(gs){
+  const fresh=!dc.custom;
+  const c=dc.custom||{id:"dc-rule",name:"",on:true,watch:false,repeat:"skip",start:"event",run:{mode:"always",modes:[]},cond:[],menu:false,rate:6,within:0,sched:null,when:[],then:[],owner:ACC_ME,purpose:"",server:(servers[0]||{}).id||"",runAs:"system",chain:true};
+  // Вид без конца события — первым: «пока идёт событие» должно подойти каждому правилу
+  const w=gs.map(g=>({g,t:dcRuleWhen(g)})).sort((a,b)=>!!triggerKind(a.t).ends-!!triggerKind(b.t).ends)[0];
+  c.when=w?[w.t]:[];
+  // Событий ещё нет — камеры читаются: черновик не заводим, иначе запись получит пустую камеру
+  if(fresh&&!w)return c;
+  dc.custom=c;
+  if(w)c.server=dcRuleServer(w.g.cams);
+  if(fresh){
+    const a=ruleNewAct(ruleActAdd(),null,c);
+    // Запись по умолчанию — на 10 минут и у вида с концом события: так сказано в плане
+    if(a.action==="record")dcRecDefault(a);
+    c.then.push(a);
+  }else if(w&&dcActKey(c)!=="custom"&&c.then[0].dur==="event"&&!ruleHasEnds(c))dcRecDefault(c.then[0]);   // добавили вид без конца события: «пока идёт» больше не подходит
+  return c;
+}
+function dcRuleOk(gs){
+  if(dc.rule.mode!=="new")return true;
+  const c=dcCustomRule(gs);
+  return c.then.length>0&&!ruleIssues(c).length;
+}
+// Что создаём → какие события правила и какие камеры в них
+function dcTrigs(plan,tpl){
+  const by=new Map();
+  plan.filter(p=>p.fit.length).forEach(p=>{
+    const o=tpl.find(t=>t.key===p.key)?.o,ev=p.key.startsWith("a:")?DET_AK_EV[p.key.slice(2)]:null;
+    // Семейство с x-events: правило слушает события камеры этого семейства (sub unit), а не det/other.
+    // Семейство без событий (тепловая карта, контроль оператора) событий правилу не даёт
+    const trs=ev?ev.map(code=>({sub:"unit",kind:code,match:{}})):[o?detTrig(o.kind,o.template):detTrig(DET_KIND_CODE[p.key.slice(2)]||"other")];
+    trs.forEach(tr=>{
+      const k=(tr.sub||"det")+"|"+tr.kind+"|"+matchKey(tr.match);
+      if(!by.has(k))by.set(k,{...tr,names:[],cams:new Set()});
+      const g=by.get(k);g.names.push(p.name);p.fit.forEach(c=>g.cams.add(c.id));
+    });
+  });
+  return[...by.values()];
+}
+function dcRuleWhen(g){return{sub:g.sub||"det",kind:g.kind,ref:refMake([...g.cams],[]),match:{...g.match}}}
+function dcRuleCands(gs){
+  return rules.filter(r=>r.start==="event"&&gs.some(g=>r.when.some(t=>t.sub===(g.sub||"det")&&t.kind===g.kind&&matchKey(t.match)===matchKey(g.match))));
+}
+// Виды, которых в выбранном правиле нет: их камеры в него не встанут
+function dcPickMiss(gs,id){
+  const r=rules.find(x=>x.id===id);
+  return r?gs.filter(g=>!r.when.some(t=>t.sub===(g.sub||"det")&&t.kind===g.kind&&matchKey(t.match)===matchKey(g.match))):[];
+}
+// Простой вид — тот же черновик правила dc.custom: выбор только заполняет его «То». Подробный вид правит то же самое
+function dcActNew(k,c){
+  const kind=ACTION_KINDS.find(x=>x.action===k),a=ruleNewAct(kind,null,c);
+  if(!a.ref&&ruleSrcOk(c,kind.devTypes)&&srcDeclared())a.ref="$src";
+  if(k==="record")dcRecDefault(a);
+  return a;
+}
+// Что из простого вида показывает правило; custom — простой вид его не передаст
+function dcActKey(c){
+  if(c.cond?.length||dc.rule.watch||!c.then.length||c.then.length>2)return"custom";
+  const[a,b]=c.then;
+  if(a.action!=="record"||a.ref!=="$src"||a.after||(a.dur!=="event"&&!(a.minutes>0)))return"custom";
+  if(!b)return"record";
+  return b.action==="alarm"&&b.ref==="$src"&&b.prio!=="high"&&!b.text?"alarm":"custom";
+}
+function dcGs(){
+  const lock=dc.lock?find(dc.lock)?.n:null,cams=dc.ready?dcUniverse():[],tpl=dcTemplates(lock?[lock]:cams);
+  return dcTrigs(dcPlan(cams,tpl),tpl);
+}
+function dcRulePick(k){
+  if(k==="add"||k==="none"){dc.rule.mode=k;renderDetCreate();return}
+  const c=dcCustomRule(dcGs()),cur=dcActKey(c);
+  if(cur===k){dc.rule.mode="new";renderDetCreate();return}
+  // Тревога — расширение записи: запись остаётся первой и с теми же настройками
+  const apply=()=>{
+    const rec=(cur!=="custom"&&c.then[0])||dcActNew("record",c);
+    dc.rule.mode="new";dc.rule.watch=false;c.cond=[];c.then=k==="alarm"?[rec,dcActNew("alarm",c)]:[rec];renderDetCreate();
+  };
+  if(cur!=="custom"){apply();return}
+  renderDetCreate();
+  askConfirm("Заменить настройку правила?","Консоль не сохранит подробно настроенные условия и действия.","",k==="alarm"?"Записывать и поднять тревогу":"Записывать видео",apply,{cancelLabel:"Оставить"});
+}
+function dcRuleAdv(on){if(on)dc.rule.mode="new";dc.rule.adv=!!on;renderDetCreate()}
+function dcRecLen(v){
+  ruleEdit(r=>{
+    const a=r.then[0];if(!a)return;
+    if(v==="event"){a.dur="event";a.after=0;delete a.minutes}else{dcRecDefault(a);a.minutes=+v}
+  });
+}
+function dcRecHtml(c){
+  const a=c.then[0],len=a.dur==="event"?"event":String(a.minutes??10),rf=ruleRefField(ACT_ADD,"dur");
+  const mins=[...new Set([5,10,30,60,...(len==="event"?[]:[+len])])].sort((x,y)=>x-y);
+  const ev=rf!==null&&ruleHasEnds(c)&&(!rf||!rf.options?.length||rf.options.includes("event"));
+  const lenOpts=`${mins.map(m=>`<option value="${m}" ${len===String(m)?"selected":""}>${m} ${i18n(plural(m,"минута|минуты|минут"))}</option>`).join("")}${ev||len==="event"?`<option value="event" ${len==="event"?"selected":""}>${i18n("пока идёт событие")}</option>`:""}`;
+  const archF={id:"archive",label:"Архив (необязательно)"};
+  const archSel=ruleFieldShown(ACT_ADD,archF,a)?`<select aria-label="${i18n("Архив")}" ${onEv("change",["setActionField","0","archive",onEv.value])}>${ruleArchOpts(a).map(([v,l])=>`<option value="${escHtml(v)}" ${(a.archive||"")===v?"selected":""}>${escHtml(l)}</option>`).join("")}</select>`:"";
+  return`<div class="dc-sub dc-rec"><select aria-label="${i18n("Сколько записывать")}" ${onEv("change",["dcRecLen",onEv.value])}>${lenOpts}</select>${archSel}</div>`;
+}
+// Пробел F126: выбранные детекторы, у которых правило не поддерживается
+function dcNoEvHtml(){
+  const n=dc.noEv||[];if(!n.length)return"";
+  return`<p class="sub dc-note dc-noev"><b>${i18n("Не поддерживается")}:</b> ${escHtml(n.join(", "))}. ${i18n(n.length>1?"Эти детекторы не поднимают событий. Консоль не добавит их в правило.":"Этот детектор не поднимает событий. Консоль не добавит его в правило.")}</p>`;
+}
+function dcRuleHtml(gs){
+  const r=dc.rule,cands=dcRuleCands(gs),c=dcCustomRule(gs),cur=dcActKey(c),on=r.mode==="new"?cur:r.mode;
+  const one=gs.length<=1;
+  const count=one?"":`<p class="sub dc-note">${gs.length} ${i18n(plural(gs.length,"правило|правила|правил"))}, ${i18n("по одному на вид. У них общие «При условии» и «То».")}</p>`;
+  const head=`<div class="dc-sec">${i18n("Если")}</div>${gs.map(g=>`<div class="dc-plan">${escHtml(triggerLabel(dcRuleWhen(g)))}</div>`).join("")}${count}${dcNoEvHtml()}`;
+  if(r.adv){
+    const issues=ruleIssues(c);
+    return`${head}
+    <div class="dc-sec">${i18n("При условии")}</div>${(c.cond||[]).map(condRowHtml).join("")||`<p class="sub dc-note">${i18n("Условий нет. Правило выполняет действия при каждом запуске")}</p>`}
+    <div class="rl-foot"><button type="button" class="btn s" ${onEv("click",["addCond"])}>${i18n("Добавить условие")}</button></div>
+    <div class="dc-sec">${i18n("То")}</div>${thenListHtml(c.then,"","",0)}${addBarHtml("")}
+    ${issues.map(x=>`<div class="nt">${escHtml(i18n(x))}</div>`).join("")}
+    <label class="dc-on"><input type="checkbox" ${r.watch?"checked":""} ${onEv("change",["dcRuleSet","watch",onEv.checked])}><span>${i18n("Сначала «Только журнал»")}<small>${i18n("Правило запишет, что оно сделало бы. Включить действия после проверки.")}</small></span></label>
+    <button type="button" class="dc-more" ${onEv("click",["dcRuleAdv",false])}>${i18n("Вернуться к простому виду")}</button>`;
+  }
+  const opt=(id,t,sub,more,pick)=>`<label class="rl-opt ${on===id?"on":""}"><input type="radio" name="dcRule" ${on===id?"checked":""} ${onEv("change",pick||["dcRulePick",`${id}`])}><span><b>${i18n(t)}</b><small>${sub}</small></span></label>${on===id?more:""}`;
+  // Камеры из события нет в системе — простые варианты неверны: правило настраивают подробно
+  const shown=k=>srcDeclared()&&actDeclared(ACTION_KINDS.find(x=>x.action===k));
+  const summary=()=>{
+    const list=c.then.map(x=>x.ctl?i18n(ctlKind(x).label):actionLabel(x)).join("; ")||i18n("нет действий");
+    return escHtml([list,c.cond?.length?`${i18n("условий")}: ${c.cond.length}`:"",r.watch?i18n("только журнал"):""].filter(Boolean).join(" · "));
+  };
+  // «Далее» неактивна не молча: причина видна и в простом виде
+  const why=r.mode==="new"?ruleIssues(c):[];
+  const pickSel=`<div class="dc-sub"><select aria-label="${i18n("Правило")}" ${onEv("change",["dcRuleSet","pick",onEv.value])}><option value="">${i18n("Выберите правило…")}</option>${cands.map(x=>`<option value="${escHtml(x.id)}" ${r.pick===x.id?"selected":""}>${escHtml(x.name)}</option>`).join("")}</select><p class="sub dc-note">${i18n("Консоль добавит камеры в событие правила. Другие настройки правила не изменятся.")}</p></div>`;
+  return`${head}
+    <div class="dc-sec" style="margin-top:14px">${i18n("То")}</div>
+    <div class="dc-opts">
+      ${shown("record")?opt("record","Записывать видео",i18n("С камеры, на которой сработал детектор"),on==="record"?dcRecHtml(c):""):""}
+      ${shown("record")&&shown("alarm")?opt("alarm","Записывать и поднять тревогу",i18n("Запись с этой камеры. Оператор увидит тревогу по этой камере"),on==="alarm"?dcRecHtml(c):""):""}
+      ${cur==="custom"?opt("custom","Своё правило",summary(),"",["dcRuleAdv",true]):""}
+      ${cands.length?opt("add","Добавить к правилу",i18n("В правило, которое уже работает"),pickSel):""}
+      ${opt("none","Ничего не делать",i18n("Сервер запишет событие только в журнал. Консоль не создаст правило."),"")}
+    </div>
+    ${why.map(x=>`<div class="nt">${escHtml(i18n(x))}</div>`).join("")}
+    <button type="button" class="dc-more" ${onEv("click",["dcRuleAdv",true])}>${i18n("Настроить подробно: условия и другие действия")}</button>`;
+}
+// Окно идёт за содержимым: ширина — от шага (класс dc-w-*), высота — сколько нужно, но не больше экрана.
+// Плавно: возвращаем прежний размер, меряем новый и даём CSS дойти до него. Посреди перехода прежний размер — текущий
+let dcFitAt="";
+function dcFit(was,key){
+  dcFitAt=key;
+  // Фильтр на шаге камер не сжимает окно: чипы и поиск не уезжают из-под курсора
+  wzFit(document.querySelector("#bmodal .dc-box"),was,key,{stick:true,grow:key==="cams"});
+}
+window.addEventListener("resize",()=>{if(dc&&!dc.min&&document.querySelector("#bmodal.open .dc-box"))dcFit(null,dcFitAt)});
+function dcAll(on){
+  dcFiltered(detCams()).forEach(c=>{
+    if(!on)dc.cams.delete(c.id);
+    else if(!dc.items.size||[...dc.items].some(k=>!dcWhy(c,k)))dc.cams.add(c.id);
+  });
+  renderDetCreate();
+}
+function dcPlan(cams,tpl){
+  const picked=cams.filter(c=>dc.cams.has(c.id));
+  return[...dc.items].map(key=>{
+    const fit=[],skip=new Map();
+    picked.forEach(c=>{const w=dcWhy(c,key);if(w)skip.set(w,(skip.get(w)||0)+1);else fit.push(c)});
+    return{key,name:dcItemName(key,tpl),fit,skip,line:key==="s:Пересечение линии"||tpl.find(t=>t.key===key)?.o.kind==="linecross"};
+  });
+}
+function dcItemRow(key,name,small,tag,tagCls,off){
+  return`<label class="cp-det ${off?"dc-off":""}" ${off?`data-tip="${escHtml(off)}"`:""}><input type="radio" name="dc-kind" ${dc.items.has(key)?"checked":""} ${off?"disabled":""} ${onEv("change",["dcItemToggle",`${key}`,onEv.checked])}><span class="cp-det-nm">${escHtml(name)}${small?`<small>${escHtml(small)}</small>`:""}</span>${tag?`<span class="cp-det-tag ${tagCls}">${escHtml(tag)}</span>`:""}</label>`;
+}
+// ── Шаг «Настройка»: свойства нового детектора — блоки окна детектора ──
+// Как шаг «Настройка детекторов» мастера Axxon One (web-configurator detector-step-factory): свойства вида задают до
+// создания, и они уходят всем детекторам плана. Мастер создаёт детекторы одного вида. Столбец показывает те же блоки,
+// что вкладка «Детектор» окна этого вида: «Классы объектов», «Размер объекта», «Условия срабатывания», «Архив и показ»,
+// «Тонкая настройка». Чего нет: зоны (их рисуют для каждой камеры слева), поток, нейросеть и списки — они у каждой
+// камеры свои; калибровка, запросы мета-детектора и области счётчика — в окне детектора (решение владельца макета, 2026-11-27).
+// Блоки окна работают с детектором без камеры (dcVirtNode): id «dcv~<ключ вида>», модель окна — в dc.set[ключ]
+const DC_V="dcv~";
+const DC_SET_K=new Set(["motion","tracker","neural","linecross","lpr","crowd","abandoned"]);
+// Семейство окна детектора по ключу мастера: s:<тип>, a:<семейство>, t:<шаблон камеры>
+function dcKindOfKey(key){
+  if(key.startsWith("s:")){const c=DET_KIND_CODE[key.slice(2)];return DW_CODES.has(c)?c:"other"}
+  if(key.startsWith("a:"))return dwKindOf({kind:DET_KIND_RU.other,analyticsKind:key.slice(2)});
+  return"builtin";
+}
+function dcVirtNode(key){
+  if(!dc)return null;
+  dc._vn=dc._vn||{};const was=dc._vn[key];
+  // Встроенный: шаблон другой камеры (выбор камер изменился) — границы чувствительности другие, детектор и умолчания заново
+  if(was&&!(was.builtin&&was._opt!==(dc._tpl||[]).find(t=>t.key===key)?.o))return was;
+  if(was&&dc._vb)delete dc._vb[key];
+  const n={id:DC_V+key,type:"det",_dcv:key,enabled:true,devices:[]};
+  if(key.startsWith("s:"))n.kind=key.slice(2);
+  else if(key.startsWith("a:")){n.kind=DET_KIND_RU.other;n.analyticsKind=key.slice(2)}
+  else{const o=(dc._tpl||[]).find(t=>t.key===key)?.o;if(!o)return null;
+    // Встроенный: чувствительность — в границах шаблона камеры, и создаётся с нижней границей (dcCreateBody0)
+    Object.assign(n,{kind:DET_KIND_RU[o.kind]||o.kind,builtin:true,template:o.template,_opt:o},o.sensitivityMin!=null?{sens:o.sensitivityMin}:{})}
+  return dc._vn[key]=n;
+}
+// Действие блока окна по детектору мастера: gear() и dwSoon() перерисовывают мастер, а не карточку (dcVirtHit)
+function dcVirtHit(){dc._vAct=1;queueMicrotask(()=>{if(dc)dc._vAct=0})}
+function dcVirtModel(n){const s=dc.set=dc.set||{};if(!s[n._dcv]?.arc)s[n._dcv]=dwClone(dcVirtBase(n));return s[n._dcv]}
+function dcVirtBase(n){dc._vb=dc._vb||{};return dc._vb[n._dcv]||(dc._vb[n._dcv]=dwFromUnit(n))}
+function dcVirtRoot(){return document.querySelector("#bmBody [data-dw^='dcv~']")}
+// Как dwRefresh окна: подписи ползунков, поля размера, «Изменено»
+function dcVirtSoon(){
+  const root=dcVirtRoot();if(!root)return;const d=detNodeOf(root.dataset.dw);if(!d)return;const c=dwC(d);
+  root.querySelectorAll("[data-dw-out]").forEach(el=>{const k=el.dataset.dwOut;el.textContent=k==="pw"?dwPwText(c):k==="conf"?c.conf+"%":String(c[k])});
+  root.querySelectorAll("[data-dw-nolim]").forEach(el=>{el.hidden=!(el.dataset.dwNolim==="min"?dwNoMin(c):dwNoMax(c))});
+  root.querySelectorAll("[data-dw-size]").forEach(el=>{if(el===document.activeElement)return;const[a,i]=el.dataset.dwSize.split(".");el.value=Math.round(c[a][+i]*1000)/10});
+  dcSetFtPaint(d._dcv);
+}
+function dcSetHtml(r,rows,tpl){
+  const n=dcVirtNode(r.key),k=n?(n.builtin?dwKindOf(n):dcKindOfKey(r.key)):"other",cnt=rows.filter(x=>x.key===r.key).length;
+  const head=`<section class="dw-sec dc-set-hd"><h4>${i18n("Свойства")}: ${escHtml(r.name)}</h4><p class="sub">${i18n("Для всех детекторов этого вида в плане")}: ${cnt}. ${i18n("Зону рисовать для каждой камеры.")}</p></section>`;
+  const wrap=b=>`<div class="dc-set" data-cp-scroll="s"${n?` data-dw="${escHtml(n.id)}"`:""}>${head}${b}</div>`;
+  if(!n||!n.builtin&&!DC_SET_K.has(k))return wrap(`<section class="dw-sec"><p class="sub">${i18n("Свойства этого вида задают в окне детектора после создания.")}</p></section>`);
+  const c=dwC(n),id=n.id;
+  const what=(k==="linecross"||k==="neural")&&dwHas(n,"classes")?dwSec("Классы объектов",dwChips(id,["person","car","bike"],c.classes,"dwClass")+dwHelp("Детектор сработает только на объекты выбранных классов.")):"";
+  const size=DW_SIZE.has(k)&&dwHas(n,"objectSize")?dwSec("Размер объекта",dwSizeHtml(id)):"";
+  const when=dwWhenList(null,n,k,c),wh=when.length?dwSec("Условия срабатывания",when.join("")):"";
+  const body=what+size+wh+dwArcHtml(n,k,c)+dwFineHtml(n,k);
+  return wrap((body||`<section class="dw-sec"><p class="sub">${i18n("У этого вида нет свойств, кроме зоны.")}</p></section>`)+dcSetFtHtml(r.key));
+}
+// Изменения против умолчаний вида — строки плана окна детектора (dwDiffRows)
+function dcSetRows(key){const n=dcVirtNode(key);return n&&dc.set?.[key]?.arc?dwDiffRows(n):[]}
+function dcSetFtHtml(key){
+  const chg=dcSetRows(key).length;
+  return`<div class="dc-set-ft"><button type="button" class="btn s" ${chg?"":"disabled"} ${onEv("click",["dcSetReset",key])}>${i18n("Вернуть умолчания")}</button>${chg?`<span class="sub">${i18n("Изменено")}: ${chg}</span>`:""}</div>`;
+}
+function dcSetFtPaint(key){const el=document.querySelector("#bmBody .dc-set-ft");if(el)el.outerHTML=dcSetFtHtml(key);dcSave()}
+function dcSetReset(key){if(dc.set)delete dc.set[key];renderDetCreate()}
+// Тело создания: свойства окна детектора (dwDetProps), которые отличаются от умолчаний вида. Зоны — свои у каждой камеры
+function dcSetBody(key){
+  const n=dcVirtNode(key);if(!n||!dc.set?.[key]?.arc)return{};
+  const k=dwKindOf(n),ne=(a,b)=>JSON.stringify(a)!==JSON.stringify(b),o=dwDetProps(dc.set[key],k,n),b=dwDetProps(dcVirtBase(n),k,n);
+  return Object.fromEntries(Object.entries(o).filter(([f,v])=>!["zone","extraZones","zoneTo"].includes(f)&&v!=null&&ne(v,b[f])));
+}
+function dcSetPlanHtml(plan){
+  const ls=plan.filter(p=>p.fit.length).map(p=>{const rs=dcSetRows(p.key);return`<div class="dc-plan"><div>${escHtml(p.name)}</div><div class="dc-plan-s">${rs.length?rs.map(x=>`${escHtml(i18n(x.label))}: ${escHtml(x.toT)}`).join("; "):i18n("Свойства не изменены. Детекторы получат значения по умолчанию.")}</div></div>`});
+  return ls.join("")||`<p class="sub dc-note">${i18n("Детекторов нет.")}</p>`;
+}
+// Пробел F126: формы зоны по виду детектора — как окно детектора (dwAreasHtml): детектору пересечения линии нужна
+// линия, остальным — область (прямоугольник или полигон)
+function dcShapes(r,tpl){
+  const o=tpl.find(t=>t.key===r.key)?.o,lc=r.key.startsWith("t:")?o?.kind==="linecross":dcKindOfKey(r.key)==="linecross";
+  return lc?["line"]:["rect","polygon"];
+}
+// Пробел F126: ширина столбцов шага «Настройка» — граница тянется мышью и стрелками, двойной щелчок возвращает умолчание
+const DC_COLS_KEY="cfg.dcCols";
+function dcCols(){try{return JSON.parse(localStorage.getItem(DC_COLS_KEY)||"{}")||{}}catch(e){return{}}}
+function dcColsStyle(){const c=dcCols(),v=[c.l?`--dc-l:${c.l}px`:"",c.v?`--dc-v:${c.v}px`:""].filter(Boolean).join(";");return v?` style="${v}"`:""}
+function dcColsSave(c){try{if(c.l||c.v)localStorage.setItem(DC_COLS_KEY,JSON.stringify(c));else localStorage.removeItem(DC_COLS_KEY)}catch(e){}}
+function dcGripHtml(w,l){return`<div class="dw-grip" role="separator" aria-orientation="vertical" tabindex="0" aria-label="${i18n(l)}" data-dc-grip="${w}" data-tip="${i18n(l)}: ${i18n("тянуть край мышью или нажать стрелки. Двойной щелчок возвращает ширину по умолчанию.")}" ${onEv("pointerdown",["dcGripDown",onEv.el,onEv.event])} ${onEv("keydown",["dcGripKey",onEv.el,onEv.event])} ${onEv("dblclick",["dcGripReset",onEv.el])}></div>`}
+// Ширина столбца слева от границы: список (l) или кадр (v)
+function dcGripSet(g,px,save){
+  const w=g.dataset.dcGrip,box=g.closest(".dc-z"),prev=g.previousElementSibling;if(!box||!prev)return;
+  // Список шире — кадр уже (до 240 пикс.); кадр шире — свойства уже (до 280 пикс.)
+  const total=box.getBoundingClientRect().width,other=w==="l"?240:(box.querySelector(".dc-z-list")?.getBoundingClientRect().width||220);
+  const min=w==="l"?160:240,max=Math.max(min,Math.min(w==="l"?420:Infinity,total-other-24-280));
+  const v=Math.round(Math.min(max,Math.max(min,px)));
+  box.style.setProperty(w==="l"?"--dc-l":"--dc-v",v+"px");
+  if(save){const c=dcCols();c[w]=v;dcColsSave(c)}
+}
+function dcGripDown(g,e){
+  if(e.button!==0)return;e.preventDefault();g.focus();
+  try{g.setPointerCapture(e.pointerId)}catch(x){}
+  g.classList.add("on");document.body.classList.add("dw-resizing");
+  const left=g.previousElementSibling.getBoundingClientRect().left,off=g.getBoundingClientRect().left-e.clientX;let moved=false,last=0;
+  const mv=ev=>{if(!g.isConnected)return up();moved=true;last=ev.clientX+off-left;dcGripSet(g,last,false)};
+  const up=()=>{
+    g.classList.remove("on");document.body.classList.remove("dw-resizing");
+    ["pointermove","pointerup","pointercancel","lostpointercapture"].forEach((t,i)=>g.removeEventListener(t,i?up:mv));
+    if(moved&&g.isConnected)dcGripSet(g,last,true);
+  };
+  g.addEventListener("pointermove",mv);["pointerup","pointercancel","lostpointercapture"].forEach(t=>g.addEventListener(t,up));
+}
+function dcGripKey(g,e){
+  const d={ArrowLeft:-20,ArrowRight:20}[e.key];if(!d)return;e.preventDefault();
+  dcGripSet(g,g.previousElementSibling.getBoundingClientRect().width+d,true);
+}
+function dcGripReset(g){const c=dcCols();delete c[g.dataset.dcGrip];dcColsSave(c);g.closest(".dc-z")?.style.removeProperty(g.dataset.dcGrip==="l"?"--dc-l":"--dc-v")}
+function renderDetCreate(){
+  if(!dc||dc.min)return;
+  const keep={};document.querySelectorAll("#bmBody [data-cp-scroll]").forEach(el=>keep[el.dataset.cpScroll]=el.scrollTop);
+  const lock=dc.lock?find(dc.lock)?.n:null;
+  const cams=dc.ready?dcUniverse():[],tpl=dc.ready?dcTemplates(lock?[lock]:cams):[],list=dcFiltered(cams);
+  // Шаблоны, мешающие выбранному: вместе на одном канале их не включить
+  // Вид один, выбор заменяет прежний — другой выбранный вид не мешает
+  const clash=()=>"";
+  const lockWhy=key=>lock&&dc.ready?dcWhy(lock,key)||"":"";
+  const plan=dcPlan(cams,tpl),total=plan.reduce((s,p)=>s+p.fit.length,0),camsHit=new Set(plan.flatMap(p=>p.fit.map(c=>c.id))).size;
+  const gs=dcTrigs(plan,tpl);dc._tpl=tpl;
+  // Выбранные детекторы не поднимают событий (тепловая карта, контроль оператора): правило не из чего строить —
+  // консоль выбирает «Ничего не делать» и возвращает прежний выбор, когда событие появится
+  // Пробел F126: детекторы без событий — пометка «Не поддерживается» у шага «Правило» и в плане (как isMacrosSupported в Axxon One)
+  dc.noEv=plan.filter(p=>p.fit.length&&p.key.startsWith("a:")&&(DET_AK_EV[p.key.slice(2)]||[0]).length===0).map(p=>p.name);
+  dc.noRule=!!(dc.ready&&total&&!gs.length);
+  if(dc.noRule&&dcStepKey()==="rule"){dc.step--;if(dcStepKey()==="zones")dcZoneEnter()}
+  if(dc.ready&&total&&!gs.length&&dc.rule.mode!=="none"){dc.rule.was=dc.rule.mode;dc.rule.mode="none"}
+  else if(gs.length&&dc.rule.was){dc.rule.mode=dc.rule.was;delete dc.rule.was}
+  if(gs.length&&dc.rule.pick&&!dcRuleCands(gs).some(x=>x.id===dc.rule.pick))dc.rule.pick="";
+  // Подходящих правил не осталось: варианта «Добавить к правилу» нет, выбранным остаётся то, что он и делал бы
+  if(gs.length&&dc.rule.mode==="add"&&!dcRuleCands(gs).length)dc.rule.mode="none";
+  const withRule=dc.rule.mode==="new"||(dc.rule.mode==="add"&&dc.rule.pick);
+  const steps=dcSteps(),st=steps[Math.min(dc.step,steps.length-1)],last=dc.step>=steps.length-1;
+  const okStep=x=>x.k==="what"?dc.items.size>0:x.k==="cams"?total>0:x.k==="rule"?dcRuleOk(gs):true;
+  const secWhat=()=>{
+    // Виды аналитики (C28, C29). Семейство, которое мешает выбранному здесь или работающему на сервере камеры из «Добавить к камере», недоступно; у остальных камер причина — в шаге камер (dcWhy)
+    const akOff=ak=>{const cl=lock?detAkClash(ak,null,false,detSrvOf(lock)):[];if(cl.length)return detAkClashText(ak,cl);return"";};
+    const akSmall={meta:"Ищет сцену по текстовому описанию",faceTV:"Пакет распознавания лиц TV",faceVA:"Пакет распознавания лиц VA",faceVL:"Пакет распознавания лиц VL"};
+    const srvItems=[...DET_TYPES.map(k=>dcItemRow("s:"+k,i18n(k),"","","",lockWhy("s:"+k))),...(DET_TYPES.length?Object.keys(DET_AK).filter(ak=>detAkOn(ak,lock)):[]).map(ak=>{const off=akOff(ak)||lockWhy("a:"+ak);return dcItemRow("a:"+ak,i18n(DET_AK[ak]),akOff(ak)||(akSmall[ak]?i18n(akSmall[ak]):detAkEvText(ak)),"","",off)})];
+    const noSrv=`<p class="sub">${i18n("Сервер не сообщил виды детекторов.")}</p>`;
+    const camItems=tpl.map(t=>{const m=[...t.models];return dcItemRow(t.key,t.o.name,lock?"":`${t.cams} ${i18n(plural(t.cams,"камера умеет|камеры умеют|камер умеют"))}${m.length?" · "+m.slice(0,2).join(", ")+(m.length>2?` +${m.length-2}`:""):""}`,"","",clash(t.key)||lockWhy(t.key))});
+    // Длинный список выбора — с полем поиска (docs/design-rules.md, «Длинный список — с поиском»), как у шаблонов правил
+    const qOn=srvItems.length+camItems.length>=CBX_MIN;
+    return`<section class="cp-col">${qOn?`<input type="text" class="rl-tpl-q" placeholder="${i18n("Найти вид детектора…")}" aria-label="${i18n("Найти вид детектора")}" autocomplete="off" value="${escHtml(dc.wq||"")}" ${onEv("input",["dcWhatType",onEv.value])}>`:""}<p class="sub rl-tpl-none" data-dcw-none hidden>${i18n("Ничего не найдено")}</p><div class="cp-scroll dc-what2" data-cp-scroll="i" data-dcw>
+      <div><div class="dc-sec">${i18n("Серверные")}<small>${i18n("Подойдёт любая камера")}</small></div>${srvItems.join("")||noSrv}</div>
+      <div><div class="dc-sec">${i18n("Встроенные")}<small>${i18n(lock?"Работают на камере: то, что камера умеет":"Работают на камере: только на камерах, которые это умеют")}</small></div>${dc.ready?(camItems.join("")||`<p class="sub">${i18n(lock?"Камера не сообщила встроенные детекторы.":"Камеры не сообщили встроенные детекторы.")}</p>`):`<p class="sub">${i18n("Читаю, что умеют камеры…")}</p>`}</div>
+    </div></section>`;
+  };
+  const secCams=()=>{
+    const facets=facetRowsHtml(dcDims(),cams,dc.f,"dcFacet",dc.more,"dcFacetMore",4),fOn=Object.values(dc.f).some(Boolean);
+    const rows=list.map(c=>{
+      const whys=[...dc.items].map(k=>dcWhy(c,k)),ok=whys.filter(w=>!w).length,none=dc.items.size&&!ok,on=dc.cams.has(c.id);
+      const reasons=[...new Set(whys.filter(Boolean))];
+      const note=!dc.items.size?"":none?reasons.join(", "):ok<dc.items.size?`${i18n("получит")} ${ok} ${i18n("из")} ${dc.items.size}`:"";
+      const s=srv(c.id);
+      return`<label class="cp-row ${none&&!on?"dc-off":""}"><input type="checkbox" ${on?"checked":""} ${none&&!on?"disabled":""} ${onEv("change",["dcCamToggle",`${c.id}`,onEv.checked])}><span class="cp-name">${treeIconHtml(c)} ${crumbTitle(c)}</span><span class="cp-meta">${[modelOf(c)||"—",serverNameOf(c)].map(escHtml).join(" · ")}${s&&hasNoSignal(s)?` · <span class="bk-bad">${i18n("сервер без связи")}</span>`:""}</span>${note?`<span class="cp-note" data-tip="${escHtml(note)}">${escHtml(note)}</span>`:""}</label>`;
+    }).join("")||`<div class="empty">${dc.ready?i18n("Ничего не найдено"):i18n("Загрузка…")}</div>`;
+    const able=list.filter(c=>!dc.items.size||[...dc.items].some(k=>!dcWhy(c,k)));
+    const allOn=able.length>0&&able.every(c=>dc.cams.has(c.id));
+    return`<section class="cp-col cp-col-list">
+      <div class="bk-sum bk-scope dc-scope" data-cp-scroll="f"><div class="bk-scope-h"><button type="button" class="stchip ${fOn?"":"on"}" ${onEv("click",["dcFacetClear"])}><span class="stchip-lab">${i18n("Все камеры")}</span><span class="stchip-cnt">${cams.length}</span></button>${facets?`<span class="sub bk-scope-or">${i18n("или уточните")}:</span>`:""}</div>${facets}</div>
+      <div class="sq lan-sq cp-sq dc-q"><input value="${escHtml(dc.q)}" placeholder="${i18n("Имя, IP, модель, сервер…")}" ${onEv("input",["dcQ",onEv.el])}></div>
+      <div class="cp-tools"><label class="cp-all"><input type="checkbox" ${allOn?"checked":""} ${able.length?"":"disabled"} ${onEv("change",["dcAll",onEv.checked])}><span>${allOn?i18n("Снять выделение"):i18n("Выбрать подходящие")} (${able.length})</span></label><span class="dc-cnt">${i18n("выбрано")} ${dc.cams.size}</span></div>
+      <div class="cp-list" data-cp-scroll="l">${rows}</div></section>`;
+  };
+  const secZones=()=>{
+    const rows=dcRowsOf(plan),r=rows.find(x=>x.id===dc.zoneAt)||rows[0];
+    if(!r)return`<section class="cp-col"><p class="sub">${i18n("Выбрать, что создать и на каких камерах.")}</p></section>`;
+    const z=dcZoneOf(r.id),draw=zoneDraw?.id===r.id?zoneDraw:null,same=z?dcZoneTargets(r,z,rows).length:0,more=rows.findIndex(x=>x.id===r.id)<rows.length-1;
+    // Галочка — к камере можно не возвращаться; у копии контур: сцена на её кадре другая
+    const isDone=x=>!!dc.zoneBy[x.id]&&!dcNeedsLine(x);
+    const list=rows.map(x=>{
+      const o=dc.zoneBy[x.id],done=isDone(x);
+      const st=dcNeedsLine(x)?`<span class="dl-warn">${lu("triangle-alert",11)} ${i18n("нет линии")}</span>`:o?`${escHtml(zoneText(o.z))}${o.from?` · ${i18n("копия")}`:""}`:i18n("вся картинка");
+      const tip=done?i18n(o.from?"Зона скопирована":"Зона нарисована"):"";
+      const mark=`<span class="dc-z-mark${done?` on${o.from?" copy":""}`:""}"${done?` data-tip="${tip}" aria-label="${tip}"`:""}>${done?lu("check",11):""}</span>`;
+      return`<button type="button" class="dc-z-row ${x.id===r.id?"on":""}" ${onEv("click",["dcZonePick",`${x.id}`])}>${mark}<span class="dc-z-t"><b>${escHtml(locName(x.cam))}</b><small>${escHtml(x.name)} · ${st}</small></span></button>`;
+    }).join("");
+    const doneN=rows.filter(isDone).length;
+    const svg=`<svg class="zone-svg${draw?" on":""}" data-zone="${escHtml(r.id)}" viewBox="0 0 100 100" preserveAspectRatio="none" ${onEv("mousedown",["zoneDown",onEv.el,onEv.event,`${r.id}`])}><g>${draw?"":zoneShapeSvg(z)}</g><g data-zone-draft></g></svg>`;
+    return`<section class="cp-col"><div class="dc-z dc-z3"${dcColsStyle()}><div class="dc-z-list" data-cp-scroll="z"><div class="dc-z-cnt">${i18n("Настроено")} ${doneN} ${i18n("из")} ${rows.length}</div>${list}</div>${dcGripHtml("l","Ширина списка камер")}<div class="dc-z-main">
+      <div class="dc-z-head"><b>${escHtml(locName(r.cam))}</b> · ${escHtml(r.name)}</div>
+      <div class="dc-z-frz">${dcFrzHtml(draw)}</div>
+      <div class="lf-wrap${dc.frz?" frz":""}${dc.geoOff&&!draw?" geo-off":""}">${liveFrameHtml(r.cam,svg)}${dc.frz?`<span class="lf-frz-tag">${lu("pause",12)}${i18n("Стоп-кадр")}</span>`:""}</div>
+      ${dcNeedsLine(r)?`<div class="nt">${i18n("Детектору линии нужна линия. Без линии детектор не сработает.")}</div>`:""}
+      <p class="sub">${draw?i18n(draw.shape==="polygon"?"Нажимать на кадр, чтобы поставить точки. Чтобы замкнуть контур, нажать на первую точку или на кнопку.":"Проведите мышью по кадру."):`${i18n("Зона")}: ${escHtml(zoneText(z))}`}</p>
+      <div class="dc-z-acts">
+        ${ZONE_SHAPES.filter(([x])=>dcShapes(r,tpl).includes(x)).map(([x,l])=>`<button type="button" class="btn s${draw?.shape===x?" pri":""}" data-zone-shape="${x}" ${onEv("click",["zoneMode",`${r.id}`,`${x}`])}>${i18n(l)}</button>`).join("")}
+        ${draw?.shape==="polygon"?`<button type="button" class="btn s" data-zone-close disabled ${onEv("click",["zoneClose",`${r.id}`])}>${i18n("Замкнуть")}</button>`:""}
+        <button type="button" class="btn s" ${z?"":"disabled"} ${onEv("click",["zoneClear",`${r.id}`])}>${i18n("Сбросить")}</button>
+        <span class="tfoot-gap"></span>
+        ${same?`<button type="button" class="btn s" ${onEv("click",["dcZoneCopy"])}>${i18n("Такую же остальным")} (${same})</button>`:""}
+        ${more?`<button type="button" class="btn s ${z?"pri":""}" ${onEv("click",["dcZoneNext"])}>${i18n(z?"Следующая камера":"Пропустить камеру")}</button>`:""}
+      </div>
+      ${same?`<p class="sub dc-note">${i18n("У камер разные кадры. Консоль поставит зону на то же место кадра, а не на тот же объект. Консоль не заменит зоны, нарисованные вручную.")}</p>`:""}
+    </div>${dcGripHtml("v","Ширина кадра")}${dcSetHtml(r,rows,tpl)}</div></section>`;
+  };
+  const secRule=()=>`<section class="cp-col"><div class="cp-scroll" data-cp-scroll="r">${dc.ready&&!gs.length?`<p class="sub"><b>${i18n("Не поддерживается")}.</b> ${i18n("Выбранные детекторы не поднимают событий для правил. Консоль не создаст правило.")}</p>`:dc.ready?dcRuleHtml(gs):`<p class="sub">${i18n("Читаю, что умеют камеры…")}</p>`}</div></section>`;
+  // Последний шаг и есть план: ничего ещё не записано, здесь видно всё, что произойдёт
+  const secEnd=()=>{
+    const rows=dcRowsOf(plan),noLine=rows.filter(dcNeedsLine).length;
+    const tr=rows.map((x,i)=>{const o=dc.zoneBy[x.id];return`<tr><td class="bk-num">${i+1}</td><td>${escHtml(locName(x.cam))}</td><td>${escHtml(x.name)}</td><td>${dcNeedsLine(x)?`<span class="dl-warn">${lu("triangle-alert",11)} ${i18n("нет линии")}</span>`:o?`${escHtml(zoneText(o.z))}${o.from?` · ${i18n("копия")}`:""}`:i18n("вся картинка")}</td></tr>`}).join("");
+    const skips=plan.flatMap(p=>[...p.skip.entries()].map(([w,c])=>`<div class="dc-plan-s">${escHtml(p.name)}: ${i18n("пропустим")} ${c}, ${escHtml(w)}</div>`)).join("");
+    const r=dc.rule,acts=r.mode==="new"?dcCustomRule(gs).then.map(x=>x.ctl?i18n(ctlKind(x).label):actionLabel(x)).join("; "):"";
+    const ruleLines=dc.noRule?`<p class="sub dc-note"><b>${i18n("Не поддерживается")}.</b> ${i18n("Выбранные детекторы не поднимают событий для правил. Консоль не создаст правило.")}</p>`
+      :(r.mode==="none"?`<p class="sub dc-note">${i18n("Без правила. Сервер запишет событие только в журнал.")}</p>`
+      :r.mode==="add"?`<p class="sub dc-note">${r.pick?`${i18n("Камеры встанут в правило")} «${escHtml(rules.find(x=>x.id===r.pick)?.name||"")}».${dcPickMiss(gs,r.pick).length?` ${i18n("Без правила останутся")}: ${escHtml(dcPickMiss(gs,r.pick).flatMap(g=>g.names).join(", "))}.`:""}`:i18n("Правило не выбрано. Консоль создаст детекторы без правила.")}</p>`
+      :gs.map(g=>`<div class="dc-plan"><div>${escHtml(triggerLabel(dcRuleWhen(g)))}</div><div class="dc-plan-s">${escHtml(acts)}${dc.custom?.cond.length?` · ${i18n("условий")}: ${dc.custom.cond.length}`:""}${r.watch?` · ${i18n("только журнал")}`:""}</div></div>`).join(""))+(dc.noRule?"":dcNoEvHtml());
+    return`<section class="cp-col"><div class="cp-scroll" data-cp-scroll="p"><p class="dc-total"><b>${total}</b> ${i18n(plural(total,"детектор|детектора|детекторов"))} ${i18n("на")} <b>${camsHit}</b> ${i18n(plural(camsHit,"камере|камерах|камерах"))}</p>${skips}
+      <table class="bk-table"><thead><tr><th>#</th><th>${i18n("Камера")}</th><th>${i18n("Детектор")}</th><th>${i18n("Зона")}</th></tr></thead><tbody>${tr}</tbody></table>
+      ${noLine?`<div class="nt bk-warn">${lu("triangle-alert")} ${noLine} ${i18n(plural(noLine,"детектору|детекторам|детекторам"))} ${i18n("пересечения линии нужна линия. Без линии детекторы не сработают.")}</div>`:""}
+      <div class="dc-sec" style="margin-top:12px">${i18n("Свойства детекторов")}</div>${dcSetPlanHtml(plan)}
+      <div class="dc-sec" style="margin-top:12px">${i18n("Правило по событию")}</div>${ruleLines}
+      <label class="dc-on"><input type="checkbox" ${dc.on?"checked":""} ${onEv("change",["dcEnabled",onEv.checked])}><span>${i18n("Включить детекторы сразу")}</span></label></div></section>`;
+  };
+  const SEC={what:secWhat,cams:secCams,zones:secZones,rule:secRule,end:secEnd};
+  // Прежний размер — до замены содержимого; подробное правило шире простого
+  const fitBox=document.querySelector("#bmodal.open .bbox"),fitWas=fitBox?fitBox.getBoundingClientRect():null;
+  const fitKey=st.k==="rule"&&dc.rule.adv?"rule-adv":st.k;
+  const reach=i=>steps.slice(0,i).every(okStep);
+  const bar=wzBarHtml(steps,dc.step,reach,["dcStepGo"],true,i=>dc.noRule&&steps[i].k==="rule"?i18n("Выбранные детекторы не поднимают событий для правил"):"");
+  const skipN=plan.reduce((n,p)=>n+[...p.skip.values()].reduce((a,b)=>a+b,0),0);
+  const sum=!dc.items.size?i18n("Выбрать, что создать"):!total?`${i18n("Выбрано видов")}: ${dc.items.size}. ${i18n("Выбрать камеры")}`:`${total} ${i18n(plural(total,"детектор|детектора|детекторов"))} ${i18n("на")} ${camsHit} ${i18n(plural(camsHit,"камере|камерах|камерах"))}${skipN?` · ${i18n("пропустим")} ${skipN}`:""}`;
+  const go=last?`<button type="button" class="btn pri" ${total?"":"disabled"} ${onEv("click",["dcRun"])}>${total?`${i18n("Создать")} ${total} ${i18n(plural(total,"детектор|детектора|детекторов"))}${withRule?` ${dc.rule.mode==="new"?(gs.length>1?`${i18n("и")} ${gs.length} ${i18n(plural(gs.length,"правило|правила|правил"))}`:i18n("и правило")):i18n("и добавить к правилу")}`:""}`:i18n("Создать")}</button>`
+    :`<button type="button" class="btn pri" ${okStep(st)?"":"disabled"} ${onEv("click",["dcStepGo",`${dc.step+1}`])}>${i18n("Далее")}</button>`;
+  openBulkModal(`${lock?`${i18n("Добавить детекторы на камеру")} «${escHtml(locName(lock))}»`:i18n("Добавить детекторы")}<span class="dc-tools"><button type="button" class="dc-x" aria-label="${i18n("Закрыть")}" data-tip="${i18n("Закрыть: черновик сохранится")}" ${onEv("click",["dcMin"])}>${lu("x")}</button></span>`,
+    `<div class="dc-step">${bar}<div class="dc-body${fitKey===dcFitAt?"":" dc-fade"}">${SEC[st.k]()}</div></div>`,
+    `<button type="button" class="btn" ${onEv("click",["dcCancel"])}>${i18n("Отмена")}</button><span class="tfoot-gap"></span><span class="dc-sum">${sum}</span>${dc.step?`<button type="button" class="btn" ${onEv("click",["dcStepGo",`${dc.step-1}`])}>${i18n("Назад")}</button>`:""}${go}`,`bbox-wide bbox-copy dc-box dc-w-${fitKey}`);
+  dcFit(fitWas,fitKey);
+  requestAnimationFrame(()=>{document.querySelectorAll("#bmBody [data-cp-scroll]").forEach(el=>{if(keep[el.dataset.cpScroll])el.scrollTop=keep[el.dataset.cpScroll]});document.querySelector("#bmBody .dc-z-row.on")?.scrollIntoView({block:"nearest"})});
+  if(dc.wq&&st.k==="what")dcWhatFilter(dc.wq);
+  dcSave();liveSync();dcFrzApply();
+  // Блоки окна детектора при отрисовке тоже зовут detNodeOf(«dcv~…»): флаг действия мастера после отрисовки не нужен
+  if(dc)dc._vAct=0;
+}
+// Поиск по видам детекторов на шаге «Что создать»: прячет строки, выбор и черновик не меняет
+function dcWhatType(v){dc.wq=v;typeLater("dcWhat",()=>dcWhatFilter(dc.wq),!String(v||"").trim())}
+function dcWhatFilter(v){
+  const host=document.querySelector("#bmodal [data-dcw]");if(!host)return;
+  let shown=0;
+  [...host.children].forEach(col=>{
+    let n=0;
+    col.querySelectorAll(".cp-det").forEach(el=>{const on=matchesText(String(v||"").trim(),el.textContent);el.hidden=!on;if(on)n++});
+    col.hidden=!n;shown+=n;
+  });
+  const no=document.querySelector("#bmodal [data-dcw-none]");if(no)no.hidden=shown>0;
+}
+// Стоп-кадр и скрытие зоны (CX3) на шаге «Зоны»
+function dcFrzHtml(draw){
+  const b=(on,ic,l,t,fn,dis)=>`<button type="button" class="btn s${on?" on":""}" aria-pressed="${!!on}" data-tip="${i18n(t)}" ${dis?"disabled":""} ${onEv("click",[fn])}>${lu(ic,14)}${i18n(l)}</button>`;
+  return b(dc.frz,dc.frz?"play":"pause",dc.frz?"Продолжить":"Стоп-кадр",dc.frz?"Продолжить видео":"Остановить кадр, чтобы удобно рисовать зону","dcFrz")+b(dc.geoOff&&!draw,dc.geoOff&&!draw?"eye":"eye-off",dc.geoOff&&!draw?"Показать зону":"Скрыть зону",draw?"Чтобы скрыть зону, сначала закончить рисование.":"Скрыть зону на кадре, чтобы видеть сцену под ней.","dcGeo",!!draw);
+}
+function dcFrz(){dc.frz=!dc.frz;renderDetCreate()}
+// Стоп-кадр останавливает видео кадра, «Продолжить» запускает снова
+function dcFrzApply(){const v=document.querySelector("#bmBody .live-frame video");if(!v)return;if(dc?.frz)v.pause();else if(v.paused)v.play().catch(()=>{})}
+function dcGeo(){dc.geoOff=!dc.geoOff;renderDetCreate()}
+function dcCreateBody(key,cam,tpl,zone){return Object.assign(dcCreateBody0(key,cam,tpl,zone),dcSetBody(key))}
+function dcCreateBody0(key,cam,tpl,zone){
+  const body={type:"det",enabled:dc.on,...(zone?{zone}:{})};
+  if(key.startsWith("s:")){
+    const kind=key.slice(2);
+    return Object.assign(body,{name:i18n(kind),detectorKind:DET_KIND_CODE[kind]||kind});
+  }
+  if(key.startsWith("a:")){
+    const ak=key.slice(2);
+    return Object.assign(body,{name:i18n(DET_AK[ak]),detectorKind:"other",analyticsKind:ak},ak==="meta"?{metaFrames:15,metaThreshold:20,metaFps:1}:{});
+  }
+  const o=(cam.detectorOptions||[]).find(x=>x.template===key.slice(2));
+  Object.assign(body,{name:o.name,detectorKind:o.kind,builtin:true,template:o.template});
+  if(o.sensitivityMin!=null)body.sensitivity=o.sensitivityMin;
+  return body;
+}
+function dcRun(){
+  const cams=dcUniverse(),tpl=dcTemplates(dc.lock?cams.filter(c=>c.id===dc.lock):cams),plan=dcPlan(cams,tpl).filter(p=>p.fit.length);
+  if(!plan.length)return;
+  const ch=plan.map(p=>({key:"dc:"+p.key,label:`${i18n("Детектор")} «${p.name}»`,note:"",ops:p.fit.map(c=>Object.assign(mkOp(c,`${i18n("Детектор")} «${p.name}»`,"det",()=>{}),{api:{create:dcCreateBody(p.key,c,tpl,dcZoneOf(`dc:${p.key}|${c.id}`))}}))}));
+  const nodes=[...new Set(plan.flatMap(p=>p.fit))],gs=dcTrigs(plan,tpl),rule={...dc.rule},custom=rule.mode==="new"?ruleClone(dcCustomRule(gs)):null;
+  dcDrop();closeBulkModal();liveSync();
+  bulkRun(ch,{},nodes);
+  // Событие правила стоит на камере, а не на детекторе: правилу не нужно ждать создания
+  if(rule.mode==="new")dcRuleCreate(gs,rule,custom);
+  if(rule.mode==="add"&&rule.pick)dcRuleAdd(gs,rule.pick);
+}
+function dcRuleCreate(gs,rule,custom){
+  const now=ruleNow(),first=custom.then[0];
+  const word=i18n(custom.then.length===2&&first.action==="record"&&custom.then[1].action==="alarm"?"Запись и тревога":first.ctl?ctlKind(first).label:actionKind(first).short||actionKind(first).label);
+  const body=g=>ruleBody({name:`${[...new Set(g.names)].join(", ")} — ${word.toLowerCase()}`,on:true,watch:rule.watch,repeat:"skip",start:"event",run:{mode:"always",modes:[]},cond:ruleClone(custom.cond),menu:false,rate:6,within:0,sched:null,
+    when:[dcRuleWhen(g)],then:ruleClone(custom.then),owner:ACC_ME,purpose:"",created:{by:ACC_ME,at:now},changed:{by:ACC_ME,at:now},server:dcRuleServer(g.cams),runAs:"system",chain:true});
+  Promise.allSettled(gs.map(g=>API.post("/rules",body(g)).then(async x=>{ruleSet(x);await ruleHistLoad(x.id);return x}))).then(res=>{
+    const ok=res.filter(x=>x.status==="fulfilled").map(x=>x.value),bad=res.find(x=>x.status==="rejected");
+    if(bad)toast(problemText(bad.reason));
+    if(ok.length)toastAction("dcrule",`${i18n(ok.length>1?"Правил создано":"Правило создано")}: ${ok.length>1?ok.length:`«${ok[0].name}»`}${rule.watch?` · ${i18n("только журнал")}`:""}`,i18n("Открыть"),()=>ruleGoRule(ok[0].id),12000);
+  });
+}
+function dcRuleAdd(gs,id){
+  const r=rules.find(x=>x.id===id);if(!r)return;
+  const next=ruleClone(r);let added=0;
+  gs.forEach(g=>{
+    const t=next.when.find(w=>w.sub===(g.sub||"det")&&w.kind===g.kind&&matchKey(w.match)===matchKey(g.match));if(!t)return;
+    const fresh=[...g.cams].filter(c=>!ruleRefCovers(t.ref,c,triggerKind(t).devTypes));if(!fresh.length)return;
+    const p=refParts(t.ref);t.ref=refMake([...p.inc,...fresh],p.ex);added+=fresh.length;
+  });
+  if(!added){toast("Камеры уже есть в этом правиле");return}
+  API.put(`/rules/${r.id}`,ruleBody(next),autoVer.get(r.id)).then(async y=>{
+    ruleSet(y);await ruleHistLoad(y.id);
+    toastAction("dcrule",`${i18n("Камер добавлено к правилу")} «${y.name}»: ${added}`,i18n("Открыть"),()=>ruleGoRule(y.id),12000);
+  }).catch(e=>toast(problemText(e)));
+}
+// ── Зоны по очереди: кадр у каждой камеры свой, поэтому зона рисуется в карточке детектора, камера за камерой ──
+let dz=null;
+function dzStart(rows,back){
+  const cmp=(a,b)=>a.localeCompare(b,"ru",{numeric:true});
+  const ids=rows.slice().sort((a,b)=>detNeedsLine(b.d)-detNeedsLine(a.d)||cmp(locName(a.cam||{name:""}),locName(b.cam||{name:""}))).map(x=>x.d.id);
+  if(!ids.length)return;
+  dz={ids,at:0,drawn:0,back};dzGo(0);
+}
+function dzFromSel(){dzStart(bulkScopeNodes().filter(n=>handOf(n,"det")).map(n=>({d:n,cam:find(n.id)?.p})))}
+function dzOn(id){return!!dz&&dz.ids[dz.at]===id}
+function dzGo(i){
+  if(!dz)return;
+  if(i>=dz.ids.length){dzEnd();return}
+  dz.at=Math.max(0,i);dz.draft=undefined;zoneDraw=null;
+  detOpen(dz.ids[dz.at]);
+}
+function dzNext(){dzGo(dz.at+1)}
+function dzPrev(){dzGo(dz.at-1)}
+// Черновик: нарисованная зона до «Сохранить». undefined — черновика нет, null — зону убрали
+function dzDrafted(id){return dzOn(id)&&dz.draft!==undefined}
+function dzZone(d){return dzDrafted(d.id)?dz.draft:d.zone}
+function dzSave(then){
+  const d=detNodeOf(dz?.ids[dz.at]);if(!d)return;
+  const z=dz.draft;
+  devicesMutate([d],()=>{d.zone=z||null}).then(res=>{
+    if(res.failed.length){toast(`${i18n("Зона не сохранена")}: ${locName(d)}`);return}
+    if(z)dz.drawn++;
+    dz.draft=undefined;then();
+  }).catch(e=>toast(problemText(e)));
+}
+function dzSaveNext(){dzSave(dzNext)}
+// С черновиком не уходим молча: нарисованное теряется
+function dzAsk(then){
+  if(!dzDrafted(dz?.ids[dz.at])){then();return}
+  askConfirm("Зона не сохранена",i18n("Вы нарисовали зону, но не сохранили её."),i18n("Сохранить зону или остаться на этой камере."),i18n("Сохранить"),()=>dzSave(then));
+}
+function dzAskPrev(){dzAsk(dzPrev)}
+function dzAskEnd(){dzAsk(dzEnd)}
+// quiet: итог покажет отчёт групповой операции
+function dzEnd(quiet){
+  const k=dz?.drawn||0,back=dz?.back,ids=dz?.ids||[];dz=null;zoneDraw=null;
+  // Снимаем только то, что прошло очередь: отмеченное вне её остаётся
+  if(selMode)ids.forEach(id=>treeSel.delete(id));else treeSel.clear();
+  if(!treeSel.size){treeAnchor=null;selMode=false}
+  if(!quiet)toast(`${i18n("Зоны")}: ${i18n("нарисовано")} ${k}`);
+  if(back)detToCam(back);else detKindPick(null);
+}
+// Зона — в долях кадра, поэтому ляжет на любую камеру, но сцена там другая: копия — только по явной просьбе
+function dzSameShape(a,z){return detNeedsLineKind(a)===(z.shape==="line")}
+function detNeedsLineKind(d){return d.kind==="Пересечение линии"}
+// Что сделает «Такую же остальным»: rest — получат зону, left — другая форма (линия или область), им зона нужна своя
+function dzCopyScope(d,z){
+  const after=dz.ids.slice(dz.at+1).map(detNodeOf).filter(Boolean),same=JSON.stringify(z);
+  return{rest:after.filter(n=>dzSameShape(n,z)&&JSON.stringify(n.zone||null)!==same),left:after.filter(n=>!dzSameShape(n,z))};
+}
+// План, как у карточки: что станет на каждом детекторе, применяется одной операцией
+function dzCopy(){
+  const d=detNodeOf(dz?.ids[dz.at]),z=d&&dzZone(d);if(!z)return;
+  if(bq&&!bq.finished){toast("Групповая операция ещё не закончена. Подождать её конца");return}
+  const{rest,left}=dzCopyScope(d,z),all=[...(dzDrafted(d.id)?[d]:[]),...rest];
+  if(!rest.length)return;
+  const cams=new Map(detRows().map(x=>[x.d.id,x.cam])),off=new Set(bulkStats(all).offline.map(n=>n.id));
+  const rows=all.map((n,i)=>`<tr><td class="bk-num">${i+1}</td><td>${escHtml(locName(cams.get(n.id)||{name:""}))}</td><td>${escHtml(locName(n))}</td><td class="bk-note">${escHtml(zoneText(n.zone))}${n.zone?` · ${i18n("заменится")}`:""}</td><td>${off.has(n.id)?`<span class="bk-mixed">${i18n("сервер без связи")}</span>`:`<b>${escHtml(zoneText(z))}</b>`}</td></tr>`).join("");
+  const live=all.length-off.size,what=i18n(plural(all.length,"детектор|детектора|детекторов"));
+  const nextText=left.length?`${i18n("Затем очередь продолжится")}: ${left.length} ${i18n(plural(left.length,"детектор|детектора|детекторов"))} ${i18n(z.shape==="line"?"с областью. Линия не подходит.":"с линией. Область не подходит.")}`:i18n("Очередь зон закончится здесь. Итог и кнопка «Отменить» будут в отчёте.");
+  openBulkModal(`${i18n("План")}: ${i18n("такая же зона")}, ${all.length} ${what}`,
+    `<table class="bk-table"><thead><tr><th>#</th><th>${i18n("Камера")}</th><th>${i18n("Детектор")}</th><th>${i18n("Было")}</th><th>${i18n("Станет")}</th></tr></thead><tbody>${rows}</tbody></table>
+     <div class="nt bk-warn">${lu("triangle-alert")} ${i18n("У камер разные кадры. Консоль поставит зону на то же место кадра, а не на тот же объект.")}</div>
+     <p class="sub" style="margin:10px 0 0">${nextText}</p>`,
+    `<button type="button" class="btn" ${onEv("click",["closeBulkModal"])}>${i18n("Назад")}</button><button type="button" class="btn pri" ${live?"":"disabled"} ${onEv("click",["closeBulkModal"],["dzCopyApply"])}>${i18n("Применить")} (${live})</button>`,"bbox-wide");
+}
+function dzCopyApply(){
+  const d=detNodeOf(dz?.ids[dz.at]),z=d&&dzZone(d);if(!z)return;
+  if(bq&&!bq.finished){toast("Групповая операция ещё не закончена. Подождать её конца");return}
+  const{rest,left}=dzCopyScope(d,z),all=[...(dzDrafted(d.id)?[d]:[]),...rest],v=ruleClone(z);
+  bulkRun([{label:"Зона",ops:all.map(n=>{const was=n.zone;return mkOp(n,"Зона","param",()=>{n.zone=ruleClone(v)},null,()=>{n.zone=was})})}],{undo:true},all);
+  dz.draft=undefined;dz.drawn+=all.length;
+  if(!left.length){dzEnd(true);return}
+  dz.ids=[...dz.ids.slice(0,dz.at+1),...left.map(n=>n.id)];
+  dzNext();
+}
+function dzBarHtml(cam,d){
+  if(!dzOn(d.id))return"";
+  const n=dz.ids.length,more=dz.at<n-1,draft=dzDrafted(d.id),z=dzZone(d),same=z?dzCopyScope(d,z).rest.length:0;
+  const save=`<button type="button" class="btn s pri" ${draft?"":"disabled"} ${onEv("click",["dzSaveNext"])}>${i18n(more?"Сохранить и дальше":"Сохранить и закончить")}</button>`;
+  const go=draft?save:d.zone?`<button type="button" class="btn s pri" ${onEv("click",["dzNext"])}>${i18n(more?"Дальше":"Готово")}</button>`:`<button type="button" class="btn s" ${onEv("click",["dzNext"])}>${i18n("Пропустить")}</button>${save}`;
+  return`<div class="dz-bar"><span class="dz-t"><b>${i18n("Зоны")}: ${dz.at+1} ${i18n("из")} ${n}</b> · ${escHtml(locName(cam))} · ${i18n("сохранено")} ${dz.drawn}</span>
+    <span class="tfoot-gap"></span>
+    ${same?`<button type="button" class="btn s" ${onEv("click",["dzCopy"])}>${i18n("Такую же остальным")} (${same})…</button>`:""}
+    <button type="button" class="btn s" ${dz.at?"":"disabled"} ${onEv("click",["dzAskPrev"])}>${i18n("Назад")}</button>
+    ${go}
+    <button type="button" class="btn s" ${onEv("click",["dzAskEnd"])}>${i18n("Закончить")}</button></div>`;
+}
+
