@@ -54,11 +54,30 @@ def fixture_of():
     return dict(re.findall(r'"([\w.-]+)":\s*"([\w-]+)"', m.group(1))) if m else {}
 
 
-def run(scenario, query):
+# Правило 4 check_cards: сценарий «страница без карточки» идёт по разу на каждый тег карточки, без этого тега
+CARDS_ABSENT = "ui-cards-absent.js"
+CARD_TAG = re.compile(r'[ \t]*<script src="((?:proto-\d+/)?cards/[^"?]+)(?:\?v=[0-9a-fA-F]*)?"></script>\n?')
+# Сборщик ошибок страницы с самой загрузки: до кода страницы, в <head>
+ERRORS = ('<script>window.UI_CARD_ABSENT=%s;window.UI_ERRORS=[];'
+          'addEventListener("error",e=>UI_ERRORS.push(String(e.message||e.type)+" "+(e.filename||"").split("/").pop()+":"+(e.lineno||"")));'
+          'addEventListener("unhandledrejection",e=>UI_ERRORS.push("unhandledrejection: "+String(e.reason&&e.reason.message||e.reason)));</script>')
+
+
+def card_tags(page_text):
+    """Пути карточек страницы по порядку тегов: cards/… и proto-NN/cards/…."""
+    return [m.group(1) for m in CARD_TAG.finditer(page_text)]
+
+
+def run(scenario, query, absent=False, drop=None):
+    """absent — сценарий «страница без карточки»: в <head> сборщик ошибок, drop — путь карточки, чей тег убран."""
     with open(os.path.join(ROOT, PAGE), encoding="utf-8") as f:
         page = f.read()
     with open(scenario, encoding="utf-8") as f:
         code = f.read()
+    if absent:
+        if drop:
+            page = CARD_TAG.sub(lambda m: "" if m.group(1) == drop else m.group(0), page)
+        page = page.replace("<head>", "<head>" + ERRORS % json.dumps(drop), 1)
     page = page.replace("<head>", '<head><base href="file://%s/">' % ROOT, 1)
     page = page.replace("</body>", HELPERS + "<script>" + code + "</script></body>", 1)
     tmp = tempfile.mkdtemp(prefix="consolem-ui-")
@@ -136,14 +155,20 @@ def main():
     files = args or sorted(f for f in glob.glob(os.path.join(ROOT, TESTS, "ui-*.js")) if not f.endswith("ui-harness.js"))
     fixtures = fixture_of()
     failed = set_bad
+    with open(os.path.join(ROOT, PAGE), encoding="utf-8") as fp:
+        cards = card_tags(fp.read())
     for f in files:
         fx = fixtures.get(os.path.basename(f))
-        lines = run(f, query + (("&" if query else "?") + "fixture=" + fx if fx else ""))
-        bad = [x for x in lines if not x.startswith("PASS")]
-        failed += len(bad)
-        print(f"== {os.path.relpath(f, ROOT)}{' ' + query if query else ''}: {len(lines) - len(bad)} из {len(lines)}")
-        for x in lines:
-            print("   " + x)
+        q = query + (("&" if query else "?") + "fixture=" + fx if fx else "")
+        absent = os.path.basename(f) == CARDS_ABSENT
+        for drop in (cards or [None]) if absent else [None]:
+            lines = run(f, q, absent, drop)
+            bad = [x for x in lines if not x.startswith("PASS")]
+            failed += len(bad)
+            without = f" без {drop}" if drop else ""
+            print(f"== {os.path.relpath(f, ROOT)}{without}{' ' + query if query else ''}: {len(lines) - len(bad)} из {len(lines)}")
+            for x in lines:
+                print("   " + x)
     print(f"RESULT {'fail' if failed else 'pass'}")
     return 1 if failed else 0
 
