@@ -1,3 +1,480 @@
 {
-  "links": []
+  "links": [
+    {
+      "from": "cards/vms.camera.js",
+      "to": "optVal"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "settingHighlight"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "SETTINGS"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "accCamOnly"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "accData"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "accEff"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "accEffWhyHtml"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "accFlash"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "accGo"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "accGroupCache"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "accGroupName"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "accLv"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "accMenuOpen"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "accObjCache"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "accObjGroupCache"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "accObjGroups"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "accRank"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "accRevealDomain"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "accRoleCam"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "accRoles"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "accSrcText"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "accSw"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "accUserActive"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "accUsers"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "accUserStateHtml"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "accVisible"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "DET_TYPES"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "camCardOpenFor"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "PTZ_DRV_GROUP"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "WASH_DRV_GROUP"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "detCreateOpen"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "dz"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "detFromCam"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "detZoneText"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "DW_SUBC"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "DW_SUBN"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "DW_X"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "DW_Y"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "dwArcDomain"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "dwHasSubs"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "dwP"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "dwSceneSvg"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "dwSubPick"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "dwSubUnits"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "dwXY"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "facetHit"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "facetRowsHtml"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "isRtspVendor"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "camConnHtml"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "camConnVal"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "camRtsp"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "cardNoAddr"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "csGeoHtml"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "deviceFoldersCardHtml"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "ipsCamConnHtml"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "ipsModeSet"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "ipsSendOn"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "micTypeFieldHtml"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "streamsModeWrite"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "camDetectors"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "deleteDetector"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "detKindText"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "detTitle"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "ruleUsesFor"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "ruleFromDevice"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "camArchsCardHtml"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "camRecRulesHtml"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "edgeLoadOwn"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "edgeOn"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "edgeOpen"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "edgePeriphText"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "edgeStorage"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "edgeStorageCardHtml"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "recEdge"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "recMicHtml"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "rw"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "rwCardsHtml"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "arch"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "camArchs"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "isRecording"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "licenses"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "licErr"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "licLoad"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "licLoaded"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "licReady"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "licRetry"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "lw"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "listCard"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "nodeOffByField"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "periphStateWord"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "camStreams"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "cvCfg"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "cvSrvOk"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "expCropStart"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "expFromCam"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "liveActsHtml"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "liveEl"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "liveFrameHtml"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "liveNetSet"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "liveStreamSet"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "liveToggle"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "lv"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "recTargetCardHtml"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "resInput"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "talkToggle"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "VW_LAYOUT"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "vwCtlHtml"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "vwFrameExp"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "vwH"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "vwKey"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "vwKeysToggle"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "vwMarkGo"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "vwSizeDown"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "vwSizeKey"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "vwSizeReset"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "vwTab"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "vwTabSet"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "vwVidClick"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "vwVidDbl"
+    }
+  ]
 }

@@ -304,8 +304,10 @@ def check(page, api=API, allow=ALLOW):
         errors.append("   " + ADVICE)
     errors = bad + errors
     stale = []
+    on_page = {norm(p) for p, _ in cards}
     for x in links:
-        if (norm(x["from"]), x["to"]) not in found:
+        # строка карточки, которой на странице нет (цельный прототип, набор без cards/), — не её дело
+        if norm(x["from"]) in on_page and (norm(x["from"]), x["to"]) not in found:
             stale.append("в tools/cards.allow.json сцепки %s → %s больше нет: убери строку %s"
                           % (x["from"], x["to"], json.dumps({"from": x["from"], "to": x["to"]}, ensure_ascii=False)))
     warnings = ["в tools/cards_api.json имя %s, а в ядре его нет" % nm for nm in sorted(shared - set(core_names))] if cards else []
