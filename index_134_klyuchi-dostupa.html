@@ -3196,7 +3196,7 @@ body :is(.n:not(.on,.mark),.as-name,.it) .ici.ici-asdisk{color:color-mix(in srgb
    Между хранилищами — одна линия, как divide-y в ките ONE PSIM; у последнего линии нет */
 .ca-tbl{width:100%;border-collapse:collapse}
 /* Ключи доступа к потоку (прототип 134) */
-.acc-key-tbl{table-layout:auto}.acc-key-tbl td small{display:block}.acc-key-tbl td{overflow-wrap:anywhere}.acc-key-id{font-family:var(--one-font-mono,monospace);font-size:11px}
+.acc-key-tbl{table-layout:auto}.acc-key-tbl td small{display:block}.acc-key-tbl td{overflow-wrap:break-word}.acc-key-id{overflow-wrap:anywhere;font-family:var(--one-font-mono,monospace);font-size:11px}
 .acc-key-st{white-space:nowrap;color:var(--one-success-text)}.acc-key-st.off{color:var(--mu)}
 .acc-key-soon{color:var(--one-warning-text,var(--one-danger-text));font-weight:500}
 .acc-key-dim td{color:var(--mu)}
@@ -7693,6 +7693,7 @@ function apiOnEvent(m){
   if(m.kind==="operation"){opOnEvent(m);return}
   if(m.kind==="discovery"){discOnEvent(m);return}
   if(m.kind==="access")promptsLoad();
+  if(m.kind==="access"&&accKeys)accKeysLoad();   // роли и включение пользователя меняют состояние ключей
   if(m.kind==="access"&&!accApplying&&m.version!==accVer&&m.version!==accLast?.version){accRefresh().catch(()=>{});return}
   if(m.kind==="accessPolicy"&&m.version!==accPolicy?.version){accPolicyLoad();return}
   if(AUTO_KINDS.has(m.kind)){autoEvent(m);return}
@@ -30037,7 +30038,7 @@ function webSrvHtml(n){
     <p class="sub web-hint">${i18n("Плееры и другие системы забирают видео с сервера по RTSP. Они входят под именем и паролем пользователя консоли и получают видео только тех камер, которые этот пользователь может смотреть по своим правам.")}</p>
     <div class="web-rtsp-ex"><span class="web-addr-l">${i18n("Адрес потока камеры")}:</span> ${copyChipHtml(`rtsp://${i18n("имя")}:${i18n("пароль")}@${(nodeFieldOff(n,"ip")?"":n.ip)||"localhost"}${rp===554?"":":"+v.rtsp}/hosts/${i18n("ИМЯ-СЕРВЕРА")}/DeviceIpint.N/SourceEndpoint.video:0:0`,"Адрес")} <span class="sub web-rtsp-n">${i18n("N — номер камеры, имя сервера — заглавными буквами")}</span></div>
     <p class="sub web-hint">${i18n("Имя пользователя для RTSP начинается с латинской буквы и содержит только латинские буквы, цифры и символы / - _ . : +")}</p>
-    <p class="sub web-hint" data-rtsp-advice>${i18n("Для программы (видеостены, регистратора) лучше завести служебного пользователя с ролью «только просмотр»: тогда программа не получит больше камер, чем нужно, и не зависит от пароля человека.")}${can("listAccessKeys")?` ${i18n("Выпустить ему ключ доступа: в адресе RTSPS вместо имени и пароля пользователя — идентификатор и секрет ключа, и ключ можно отозвать отдельно.")} <button type="button" class="lk" ${onEv("click",["setApp","acc"],["accGo","keys"])}>${i18n("Ключи доступа")}</button>`:""}</p>`);
+    <p class="sub web-hint" data-rtsp-advice>${i18n("Для программы (видеостены, регистратора) заведите служебного пользователя с ролью «только просмотр». Тогда программа не получит больше камер, чем нужно, и не зависит от пароля человека.")}${can("listAccessKeys")?` ${i18n("Выпустите этому пользователю ключ доступа. В адресе RTSPS стоят идентификатор и секрет ключа, а не имя и пароль пользователя. Ключ можно отозвать отдельно.")} <button type="button" class="lk" ${onEv("click",["setApp","acc"],["accGo","keys"])}>${i18n("Ключи доступа")}</button>`:""}</p>`);
   // Правило 2 версии профиля: настройки веб-, RTSP- и ONVIF-сервера — поле webServer, сертификат — webCertificate
   const ws=h=>pfw(n,"webServer",h);
   return`<div class="web-tab">${ws(main)}${pfw(n,"webCertificate",webCertHtml(n,err,dis))}${ws(video)}${ws(rtsp)}${ws(onvifCardHtml(n,err))}</div>`;
@@ -36447,7 +36448,7 @@ function accPlan(){
     accApplying=true;
     let notApplied=[],total=0;
     API.post("/access/apply",{version:accVer,changes:accChanges(accToApi(accData().srv),accToApi(accSt())),history,cellHistory}).then(res=>{notApplied=res.notApplied||[];total=res.clusters||0;return accFetch()}).finally(()=>{accApplying=false}).then(a=>{
-      accSetSnapshot(a);accLast=a;Object.keys(accCatPwd).forEach(k=>delete accCatPwd[k]);
+      accSetSnapshot(a);accLast=a;if(accKeys)accKeysLoad();Object.keys(accCatPwd).forEach(k=>delete accCatPwd[k]);
       accOvNote=null;accNotApplied=notApplied;
       // Роль одна на весь домен, но расходится по кластерам: «применено» говорим только когда применено везде
       toast(notApplied.length?`${i18n("Применено не везде")}: ${new Set(notApplied.map(x=>x.cluster)).size} ${i18n("из")} ${total} ${i18n("кластеров")}`:i18n("Изменения применены"));paint();
@@ -36627,116 +36628,163 @@ function accStreamsUI(){
 // видит те камеры, что видит пользователь. Секрет сервер отдаёт один раз — в ответе выпуска. Список, выпуск и отзыв — только при
 // listAccessKeys, createAccessKey, revokeAccessKey в capabilities.operations. Предупреждение о конце срока — консоль, за 14 дней
 const KEY_SOON_DAYS=14;
-let accKeys=null;   // {items, max, err, busy}
+let accKeys=null;   // {items, max, err, busy, again}
 function accKeysOn(){return can("listAccessKeys")}
+// Перерисовка после чтения: раздел, «Проверка», вкладка пользователя; фокус в поле имени ключа остаётся
+function accKeysRepaint(){
+  if(app!=="acc")return;
+  if(!(accSel==="keys"||accSel==="check"||accTab==="keys")){renderTree();return}
+  const f=document.activeElement,id=f?.id==="accKeyName"?f.id:null,s=id?[f.selectionStart,f.selectionEnd]:null;
+  accUI();
+  const g=id&&document.getElementById(id);if(g&&!g.disabled){g.focus();try{g.setSelectionRange(s[0],s[1])}catch(_){}}
+}
 function accKeysLoad(){
   if(!accKeysOn())return Promise.resolve();
-  const k=accKeys||(accKeys={items:[],max:null,err:null,busy:false});
-  if(k.busy)return k.busy;
-  const out=[];
-  const page=cursor=>API.get("/access/keys",{limit:LIM.pageMax,...(cursor?{cursor}:{})}).then(r=>{out.push(...r.items);if(r.maxPerUser!=null)k.max=r.maxPerUser;return r.nextCursor?page(r.nextCursor):null});
-  k.busy=page(null).then(()=>{k.items=out;k.err=null},e=>{k.err=e}).then(()=>{k.busy=false;if(app==="acc"&&(accSel==="keys"||accTab==="keys"))accUI();else if(app==="acc")renderTree()});
+  const k=accKeys||(accKeys={items:[],max:null,err:null,busy:false,again:false});
+  // Чтение уже идёт: событие пришло посередине — ещё одно чтение после него
+  if(k.busy){k.again=true;return k.busy}
+  const out=[];let restarted=false;
+  const page=cursor=>API.get("/access/keys",{limit:LIM.pageMax,...(cursor?{cursor}:{})}).then(r=>{out.push(...r.items);if(r.maxPerUser!=null)k.max=r.maxPerUser;return r.nextCursor?page(r.nextCursor):null},
+    e=>{if(e?.problem?.code==="INVALID_CURSOR"&&!restarted){restarted=true;out.length=0;return page(null)}throw e});
+  k.again=false;
+  k.busy=page(null).then(()=>{k.items=out;k.err=null},e=>{k.err=e}).then(()=>{k.busy=false;accKeysRepaint();if(k.again)return accKeysLoad()});
   return k.busy;
 }
-function accKeysOf(uid){return(accKeys?.items||[]).filter(k=>k.userId===uid)}
-function accKeyDays(k){return k.expiresAt?accDays(k.expiresAt.slice(0,10)):null}
+function accKeysLive(){return(accKeys?.items||[]).filter(k=>!pendingDelHas("akey:"+k.id))}
+function accKeysOf(uid){return accKeysLive().filter(k=>k.userId===uid)}
+// Даты ключа — в поясе системы (sysTz), как часы консоли
+function accKeyDay(iso){return new Intl.DateTimeFormat("en-CA",{timeZone:sysTz,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(iso))}
+function accKeyDate(iso){return accFmt(accKeyDay(iso))}
+// Конец дня day (ГГГГ-ММ-ДД) в поясе системы — момент для expiresAt
+function accKeyEndOfDay(day){
+  const g=Date.parse(day+"T23:59:59Z");
+  const p=new Intl.DateTimeFormat("en-CA",{timeZone:sysTz,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(new Date(g));
+  const v=t=>+p.find(x=>x.type===t).value;
+  return new Date(g-(Date.UTC(v("year"),v("month")-1,v("day"),v("hour"),v("minute"),v("second"))-g)).toISOString();
+}
+function accKeyDays(k){return k.expiresAt?accDays(accKeyDay(k.expiresAt)):null}
 function accKeySoon(k){const d=accKeyDays(k);return k.state==="active"&&d!=null&&d>=0&&d<=KEY_SOON_DAYS}
-// Состояние ключа: работает; срок кончился; пользователь выключен (ключ снова работает, когда пользователя включат)
+// Состояние ключа: работает; срок кончился; пользователь выключен (ключ снова работает, когда пользователя включат);
+// незнакомое состояние — «Не работает»: консоль не знает, примет ли сервер такой ключ
 function accKeyStateHtml(k){
+  if(k.state==="active")return`<span class="acc-key-st">${i18n("Работает")}</span>`;
   if(k.state==="expired")return`<span class="acc-key-st off">${i18n("Срок кончился")}</span>`;
-  if(k.state==="userDisabled")return`<span class="acc-key-st off" data-tip="${i18n("Ключ снова будет работать, когда пользователя включат")}">${i18n("Пользователь выключен")}</span>`;
-  if(k.state&&k.state!=="active")return`<span class="acc-key-st off">${escHtml(k.state)}</span>`;
-  return`<span class="acc-key-st">${i18n("Работает")}</span>`;
+  if(k.state==="userDisabled")return`<span class="acc-key-st off" data-tip="${i18n("Ключ снова работает, когда администратор включает пользователя")}">${i18n("Пользователь выключен")}</span>`;
+  return`<span class="acc-key-st off" data-key-unknown="${escHtml(k.state||"")}">${i18n("Не работает")}</span>`;
 }
 function accKeyExpHtml(k){
   if(!k.expiresAt)return`<span class="sub">${i18n("без срока")}</span>`;
-  if(k.state==="expired")return`<span class="sub">${accFmt(k.expiresAt)}</span>`;
+  if(k.state==="expired")return`<span class="sub">${accKeyDate(k.expiresAt)}</span>`;
   const d=accKeyDays(k),soon=accKeySoon(k);
-  return`<span class="${soon?"acc-key-soon":"sub"}" ${soon?`data-key-soon`:""}>${i18n("до")} ${accFmt(k.expiresAt)}${soon?` · ${d===0?i18n("сегодня"):`${i18n("через")} ${d} ${plural(d,"день|дня|дней")}`}`:""}</span>`;
+  const left=!soon?"":d===0?i18n("сегодня"):uiLang==="ru"?`через ${d} ${plural(d,"день|дня|дней")}`:`in ${d} ${d===1?"day":"days"}`;
+  return`<span class="${soon?"acc-key-soon":"sub"}" ${soon?`data-key-soon`:""}>${i18n("до")} ${accKeyDate(k.expiresAt)}${left?` · ${left}`:""}</span>`;
 }
-function accKeyUsedHtml(k){return k.lastUsedAt?`${escHtml(accFmtT(k.lastUsedAt.slice(0,16).replace("T"," ")))}`:`<span class="sub">${i18n("никогда")}</span>`}
+function accKeyUsedHtml(k){return k.lastUsedAt?`${accKeyDate(k.lastUsedAt)} ${clockText(k.lastUsedAt)}`:`<span class="sub">${i18n("никогда")}</span>`}
+// Администратор — как holdsAdmin сервера: действующая роль без ограничений, включён пользователь или нет
+function accKeyAdmin(u){const st=accSrv();return!!u&&accUserRoles(u,false,st).filter(id=>!accExpired(u,id,st)).some(id=>accRole(id,st)?.g.unr)}
 // Кто может выпускать: администратор или роль с правом «Настройка прав пользователей»; ключ администратора — только администратор
-function accMeManagesUsers(){const me=accMe(accSrv());return accMeAdmin()||!!me&&accUserRoles(me,true,accSrv()).some(id=>(accRole(id,accSrv())?.g.feat||[]).includes("USERS_RIGHTS_SETUP"))}
+function accMeManagesUsers(){const me=accMe(accSrv());return accKeyAdmin(me)||!!me&&accUserRoles(me,false,accSrv()).filter(id=>!accExpired(me,id,accSrv())).some(id=>(accRole(id,accSrv())?.g.feat||[]).includes("USERS_RIGHTS_SETUP"))}
+// Фраза с числом: в словаре её нет, английский — здесь же
+function accKeyLimitText(n){return uiLang==="ru"?`У пользователя уже ${n} ${plural(n,"ключ|ключа|ключей")}. Отзовите ненужный ключ, чтобы выпустить новый.`:`The user already has ${n} ${n===1?"key":"keys"}. Revoke a key that you do not need, then issue a new key.`}
 function accKeyIssueWhy(u){
   if(!can("createAccessKey"))return"";
-  if(!accMeManagesUsers())return i18n("Выпускает ключи администратор или пользователь с правом «Настройка прав пользователей»");
-  if(accHasUnr(accUser(u.id,accSrv()),accSrv())&&!accMeAdmin())return i18n("Ключ администратора выпускает только администратор");
-  if(accKeys?.max!=null&&accKeysOf(u.id).length>=accKeys.max)return`${i18n("У пользователя уже")} ${accKeys.max} ${plural(accKeys.max,"ключ|ключа|ключей")}. ${i18n("Отозвать ненужный ключ, чтобы выпустить новый")}`;
+  if(!accMeManagesUsers())return i18n("Ключи выпускает администратор или пользователь с правом «Настройка прав пользователей».");
+  if(accKeyAdmin(accUser(u.id,accSrv()))&&!accKeyAdmin(accMe(accSrv())))return i18n("Ключ администратора выпускает только администратор.");
+  if(accKeys?.max!=null&&accKeysOf(u.id).length>=accKeys.max)return accKeyLimitText(accKeys.max);
   return"";
 }
 function accKeyCanRevoke(k){
   if(!can("revokeAccessKey"))return false;
-  const me=accMeId();if(k.userId===me)return true;
-  return accMeManagesUsers()&&(!accHasUnr(accUser(k.userId,accSrv()),accSrv())||accMeAdmin());
+  if(k.userId===accMeId())return true;
+  return accMeManagesUsers()&&(!accKeyAdmin(accUser(k.userId,accSrv()))||accKeyAdmin(accMe(accSrv())));
 }
-function accKeyRowsHtml(list,owner){
-  return list.map(k=>{const u=accUser(k.userId);
-    return`<tr data-key="${escHtml(k.id)}"${k.state==="active"?"":` class="acc-key-dim"`}>${owner?`<td>${u?`<button type="button" class="lk" ${onEv("click",["accGo",`user:${k.userId}`,"keys"])}>${escHtml(u.login)}</button>`:`<span class="sub">${escHtml(k.userId)}</span>`}</td>`:""}
-      <td><b>${escHtml(k.name)}</b><small class="sub acc-key-id">${escHtml(k.id)}</small><small class="sub">${i18n("выпущен")} ${accFmt(k.createdAt)}${k.createdBy?`, ${escHtml(k.createdBy)}`:""}</small></td>
+function accKeyRowHtml(k,owner){
+  const u=accUser(k.userId);
+  return`<tr data-key="${escHtml(k.id)}"${k.state==="active"?"":` class="acc-key-dim"`}>${owner?`<td>${u?`<button type="button" class="lk" ${onEv("click",["accGo",`user:${k.userId}`,"keys"])}>${escHtml(u.login)}</button>`:`<span class="sub">${escHtml(k.userId)}</span>`}</td>`:""}
+      <td><b>${escHtml(k.name)}</b><small class="sub acc-key-id">${escHtml(k.id)}</small><small class="sub">${i18n("выпущен")} ${accKeyDate(k.createdAt)}${k.createdBy?`, ${escHtml(k.createdBy)}`:""}</small></td>
       <td>${accKeyStateHtml(k)}<small>${accKeyExpHtml(k)}</small></td><td>${accKeyUsedHtml(k)}</td>
-      <td class="ca-x">${accKeyCanRevoke(k)?`<button type="button" class="btn s btn-icon" data-needs="revokeAccessKey" data-key-revoke data-tip="${i18n("Отозвать ключ")}" aria-label="${i18n("Отозвать ключ")} «${escHtml(k.name)}»" ${onEv("click",["accKeyRevoke",`${k.id}`])}>${lu("trash")}</button>`:""}</td></tr>`}).join("");
+      <td class="ca-x">${accKeyCanRevoke(k)?`<button type="button" class="btn s btn-icon" data-needs="revokeAccessKey" data-key-revoke data-tip="${i18n("Отозвать ключ")}" aria-label="${i18n("Отозвать ключ")} «${escHtml(k.name)}»" ${onEv("click",["accKeyRevoke",`${k.id}`])}>${lu("trash")}</button>`:""}</td></tr>`;
 }
 function accKeyHead(owner){return`<thead><tr>${owner?`<th>${i18n("Пользователь")}</th>`:""}<th>${i18n("Ключ")}</th><th>${i18n("Состояние и срок")}</th><th>${i18n("Последний вход")}</th><th></th></tr></thead>`}
+function accKeyTable(owner){return rows=>`<table class="ca-tbl acc-key-tbl">${accKeyHead(owner)}<tbody>${rows}</tbody></table>`}
+function accKeyText(k){const u=accUser(k.userId);return[k.name,k.id,u?.login,k.createdBy]}
 function accKeysStateHtml(){
   if(!accKeys||accKeys.busy&&!accKeys.items.length)return`<p class="sub" data-keys-loading>${i18n("Консоль читает ключи…")}</p>`;
   if(accKeys.err)return`<div class="nt err" data-keys-err>${i18n("Консоль не прочитала ключи")}: ${escHtml(problemText(accKeys.err))} <button type="button" class="btn s" ${onEv("click",["accKeysLoad"])}>${i18n("Повторить")}</button></div>`;
   return"";
 }
-// Вкладка «Ключи доступа» в карточке пользователя: выпуск и отзыв
-let accKeyDraft={name:"",until:""};
+// Вкладка «Ключи доступа» в карточке пользователя: выпуск и отзыв. Черновик — одного пользователя: смена пользователя его сбрасывает
+let accKeyDraft={uid:null,name:"",until:""};
 function accUserKeysHtml(u){
   if(!accKeys)accKeysLoad();
+  if(accKeyDraft.uid!==u.id)accKeyDraft={uid:u.id,name:"",until:""};
+  // Без права на чужие ключи сервер отдаёт только свои: про ключи другого пользователя консоль ничего не знает
+  if(u.id!==accMeId()&&!accMeManagesUsers())return`<div class="nt" data-keys-foreign>${i18n("Ключи этого пользователя видит только администратор или пользователь с правом «Настройка прав пользователей».")}</div>`;
   const st=accKeysStateHtml(),mine=accKeysOf(u.id),why=accKeyIssueWhy(u),max=accKeys?.max;
   const cnt=max!=null?`<span class="sub" data-keys-count>${i18n("Ключей")}: ${mine.length} ${i18n("из")} ${max}</span>`:"";
-  const hint=`<p class="acc-hint">${i18n("Ключ доступа нужен внешней программе: видеостене, регистратору, плееру. Программа берёт поток по RTSPS или HTTPS. В адресе вместо имени и пароля пользователя стоят идентификатор и секрет ключа. Программа видит те же камеры, что и пользователь")} ${escHtml(u.login)}. ${i18n("Отозвать ключ — программа перестанет получать видео не позже чем через минуту")}.</p>`;
-  const tbl=mine.length?`<table class="ca-tbl acc-key-tbl">${accKeyHead(false)}<tbody>${accKeyRowsHtml(mine,false)}</tbody></table>`:`<p class="sub" data-keys-empty>${i18n("У пользователя нет ключей доступа")}</p>`;
+  const hint=`<p class="acc-hint">${i18n("Внешней программе нужен ключ доступа. Это видеостена, регистратор или плеер. Программа берёт поток по RTSPS или HTTPS. В адресе потока стоят идентификатор и секрет ключа, а не имя и пароль пользователя. Программа видит те же камеры, что и пользователь")} ${escHtml(u.login)}. ${i18n("Когда вы отзываете ключ, программа перестаёт получать видео не позже чем через минуту.")}</p>`;
   const form=can("createAccessKey")?`<div class="ca-foot acc-key-new" data-needs="createAccessKey">
       <input id="accKeyName" maxlength="100" placeholder="${i18n("Имя ключа, например «Видеостена дежурной части»")}" aria-label="${i18n("Имя ключа")}" value="${escHtml(accKeyDraft.name)}" ${why?"disabled":""} ${onEv("input",["accKeyDraftSet","name",onEv.value])}>
       <label class="acc-key-until">${i18n("Действует до")} <input type="date" id="accKeyUntil" value="${escHtml(accKeyDraft.until)}" min="${accIso(1)}" ${why?"disabled":""} aria-label="${i18n("Действует до")}" ${onEv("change",["accKeyDraftSet","until",onEv.value])}></label>
       <button type="button" class="btn s pri" id="accKeyIssue" ${why?`disabled data-tip="${escHtml(why)}"`:""} ${onEv("click",["accKeyIssue",`${u.id}`])}>${i18n("Выпустить ключ")}</button></div>
-      <p class="sub acc-key-why" data-key-why>${escHtml(why)||i18n("Пустое поле «Действует до» — ключ без срока.")}</p>`:"";
-  return`${hint}${st}${card("Ключи доступа",tbl+form,cnt)}`;
+      <p class="sub acc-key-why" data-key-why>${escHtml(why)||i18n("Если поле «Действует до» пустое, ключ работает без срока.")}</p>`:"";
+  return`${hint}${st}${listCard({key:"akeys:"+u.id,title:"Ключи доступа",head:cnt,items:mine,text:accKeyText,row:k=>accKeyRowHtml(k,false),wrap:accKeyTable(false),
+    empty:"У пользователя нет ключей доступа",ph:"Имя или идентификатор ключа…",unit:"ключ|ключа|ключей",extra:form})}`;
 }
 function accKeyDraftSet(f,v){accKeyDraft[f]=v}
 function accKeyIssue(uid){
   const u=accUser(uid),name=accKeyDraft.name.trim();
   if(!u)return;
-  if(!name){toast(i18n("Ввести имя ключа"));document.getElementById("accKeyName")?.focus();return}
+  if(!name){toast(i18n("Введите имя ключа."));document.getElementById("accKeyName")?.focus();return}
   const body={name};
-  if(accKeyDraft.until)body.expiresAt=new Date(accKeyDraft.until+"T23:59:59").toISOString();
+  if(accKeyDraft.until)body.expiresAt=accKeyEndOfDay(accKeyDraft.until);
   const b=document.getElementById("accKeyIssue");if(b)b.disabled=true;
   API.post(`/access/users/${encodeURIComponent(uid)}/keys`,body).then(r=>{
-    accKeyDraft={name:"",until:""};
+    accKeyDraft={uid,name:"",until:""};
     accKeySecretShow(r,u);
     return accKeysLoad();
   }).catch(e=>{if(b)b.disabled=false;toast(accKeyProblem(e))});
 }
 function accKeyProblem(e){
-  if(e?.code==="NAME_TAKEN")return i18n("Ключ с таким именем у пользователя уже есть. Ввести другое имя");
-  if(e?.code==="LIMIT_EXCEEDED")return`${i18n("У пользователя уже")} ${e.params?.max??""} ${i18n("ключей. Отозвать ненужный ключ, чтобы выпустить новый")}`;
-  if(e?.code==="PERMISSION_DENIED")return i18n("Нет права выпускать или отзывать этот ключ");
+  const p=e?.problem||{},c=p.code,f=p.field||p.params?.field;
+  if(c==="NAME_TAKEN")return i18n("У пользователя уже есть ключ с таким именем. Введите другое имя.");
+  if(c==="NAME_REQUIRED")return i18n("Введите имя ключа.");
+  if(c==="LIMIT_EXCEEDED")return accKeyLimitText(p.params?.max??accKeys?.max??"");
+  if(c==="VALIDATION_FAILED"&&f==="expiresAt")return i18n("Дата «Действует до» должна быть позже сегодняшней. Выберите другую дату.");
+  if(c==="VALIDATION_FAILED"&&f==="name")return i18n("Имя ключа должно быть не длиннее 100 знаков.");
+  if(c==="PERMISSION_DENIED")return i18n("У вас нет права выпускать или отзывать этот ключ.");
   return problemText(e);
 }
 // Адрес потока с ключом — образец, как в карточке RTSP-сервера: адрес первого сервера, только RTSPS
 function accKeyUrl(r){
   const s=servers.find(x=>x.ip&&!nodeFieldOff(x,"ip"))||servers[0],host=(s&&s.ip)||"localhost";
-  return`rtsps://${r.id}:${r.secret}@${host}/hosts/${i18n("ИМЯ-СЕРВЕРА")}/DeviceIpint.N/SourceEndpoint.video:0:0`;
+  return`rtsps://${encodeURIComponent(r.id)}:${encodeURIComponent(r.secret)}@${host}/hosts/${i18n("ИМЯ-СЕРВЕРА")}/DeviceIpint.N/SourceEndpoint.video:0:0`;
 }
+// Окно с секретом закрывает только «Готово»: щелчок мимо окна и Escape его не закрывают. После закрытия секрета нет в странице
 function accKeySecretShow(r,u){
   openBulkModal(`${i18n("Ключ")} «${escHtml(r.name)}»`,`<div data-key-secret>
-    <div class="nt bk-warn">${lu("triangle-alert")} ${i18n("Консоль показывает секрет только один раз. Скопировать его сейчас: после закрытия окна секрет не увидит никто")}.</div>
+    <div class="nt bk-warn">${lu("triangle-alert")} ${i18n("Консоль показывает секрет только один раз. Скопируйте секрет сейчас. После закрытия окна никто не увидит секрет.")}</div>
     <div class="acc-key-sec"><span class="sub">${i18n("Пользователь")}</span><b>${escHtml(u.login)}</b>
       <span class="sub">${i18n("Идентификатор ключа")}</span>${copyChipHtml(r.id,"Идентификатор ключа")}
       <span class="sub">${i18n("Секрет")}</span><span data-key-secret-val>${copyChipHtml(r.secret,"Секрет")}</span>
       <span class="sub">${i18n("Адрес потока камеры")}</span>${copyChipHtml(accKeyUrl(r),"Адрес")}</div>
-    <p class="sub">${i18n("N — номер камеры, имя сервера — заглавными буквами. Ключ работает только по RTSPS и HTTPS: открытый RTSP ключ не принимает")}.</p></div>`,
-    `<button type="button" class="btn s pri" ${onEv("click",["closeBulkModal"])}>${i18n("Готово")}</button>`);
+    <p class="sub">${i18n("В адресе замените N на номер камеры, а ИМЯ-СЕРВЕРА на имя сервера заглавными буквами. Ключ работает только по RTSPS и HTTPS. По открытому RTSP сервер ключ не принимает.")}</p></div>`,
+    `<button type="button" class="btn s pri" ${onEv("click",["accKeySecretClose"])}>${i18n("Готово")}</button>`);
 }
+function accKeySecretClose(){
+  const m=document.getElementById("bmodal");
+  if(m?.querySelector("[data-key-secret]")){document.getElementById("bmBody").innerHTML="";document.getElementById("bmFoot").innerHTML="";document.getElementById("bmTitle").innerHTML=""}
+  closeBulkModal();
+}
+// Отзыв: ввод числа, затем отсчёт с «Отменить» — запрос уходит, когда отсчёт кончился
 function accKeyRevoke(id){
-  const k=(accKeys?.items||[]).find(x=>x.id===id);if(!k)return;
+  const k=accKeysLive().find(x=>x.id===id);if(!k)return;
   const u=accUser(k.userId);
-  askConfirm("Отозвать ключ?",`<ul class="bk-del"><li>${i18n("Будет отозван ключ")} «${escHtml(k.name)}»${u?` ${i18n("пользователя")} ${escHtml(u.login)}`:""}</li><li>${i18n("Программа с этим ключом перестанет получать видео не позже чем через минуту")}</li><li>${i18n("Вернуть ключ нельзя: для программы нужно будет выпустить новый ключ")}</li></ul>`,"","Отозвать",()=>{
-    API.del(`/access/keys/${encodeURIComponent(id)}`).then(()=>{toast(`${i18n("Ключ")} «${k.name}» ${i18n("отозван")}`);return accKeysLoad()}).catch(e=>toast(accKeyProblem(e)));
+  askConfirm("Отозвать ключ?",`<ul class="bk-del"><li>${i18n("Консоль отзовёт ключ")} «${escHtml(k.name)}»${u?` ${i18n("пользователя")} ${escHtml(u.login)}`:""}.</li><li>${i18n("Программа с этим ключом перестанет получать видео не позже чем через минуту.")}</li><li>${i18n("Отозванный ключ вернуть нельзя. Для программы выпустите новый ключ.")}</li></ul>`,"",i18n("Отозвать"),()=>{
+    scheduleDelete(["akey:"+id],{label:`${i18n("Ключ")} «${k.name}»`,when:"отзыв через",commit:()=>{
+      API.del(`/access/keys/${encodeURIComponent(id)}`).then(()=>{toast(`${i18n("Консоль отозвала ключ")} «${k.name}».`);return accKeysLoad()}).catch(e=>{toast(accKeyProblem(e));accKeysRepaint()});
+    },cancel:()=>accKeysRepaint()});
+    accKeysRepaint();
   },{html:true,typeCount:1});
 }
 // Раздел «Ключи доступа» в «Правах»: все ключи системы — при утечке и для аудита. Выпуск — только из карточки пользователя
@@ -36744,12 +36792,15 @@ let accKeyFilt="all";
 function accKeyFiltSet(v){accKeyFilt=v;accUI()}
 function accKeysUI(){
   if(!accKeys)accKeysLoad();
-  const all=accKeys?.items||[],soon=all.filter(accKeySoon),off=all.filter(k=>k.state!=="active"),never=all.filter(k=>!k.lastUsedAt);
-  const sets={all,soon,off,never},list=sets[accKeyFilt]||all;
-  const chips=[["all","Все"],["soon","Срок кончается"],["off","Не работают"],["never","Ни разу не входили"]].map(([id,t])=>`<button type="button" class="acc-filt ${accKeyFilt===id?"on":""}" data-key-filt="${id}" ${onEv("click",["accKeyFiltSet",id])}>${i18n(t)} <b>${sets[id].length}</b></button>`).join("");
-  const body=list.length?`<table class="ca-tbl acc-key-tbl">${accKeyHead(true)}<tbody>${accKeyRowsHtml(list,true)}</tbody></table>`:`<p class="sub" data-keys-empty>${i18n(all.length?"Ключей с этим отбором нет":"В системе нет ключей доступа")}</p>`;
-  paintMain(mainHd("",i18n("Ключи доступа"),i18n("Все ключи доступа к потоку в системе. Выпустить ключ — в карточке пользователя, вкладка «Ключи доступа»."),accListTabs(),accActsHtml())+
-    `<div class="sc">${accKeysStateHtml()}<div class="acc-filts" data-key-filts>${chips}</div>${card("Ключи доступа",body,`<span class="sub">${i18n("Показано")} ${list.length} ${i18n("из")} ${all.length}</span>`)}</div>`);
+  const all=accKeysLive(),soon=all.filter(accKeySoon),off=all.filter(k=>k.state!=="active"),never=all.filter(k=>!k.lastUsedAt);
+  const sets={all,soon,off,never};
+  if(accKeyFilt!=="all"&&!sets[accKeyFilt]?.length)accKeyFilt="all";
+  const list=sets[accKeyFilt]||all;
+  const chips=[["all","Все"],["soon","Срок кончается"],["off","Не работают"],["never","Ни разу не входили"]].map(([id,t])=>`<button type="button" class="acc-filt ${accKeyFilt===id?"on":""}" data-key-filt="${id}" ${id!=="all"&&!sets[id].length?"disabled":""} ${onEv("click",["accKeyFiltSet",id])}>${i18n(t)} <b>${sets[id].length}</b></button>`).join("");
+  const sub=accMeManagesUsers()?i18n("Здесь консоль показывает все ключи доступа к потоку. Новый ключ выпускают в карточке пользователя, на вкладке «Ключи доступа»."):i18n("Здесь консоль показывает ваши ключи доступа к потоку. Ключи других пользователей видит администратор или пользователь с правом «Настройка прав пользователей».");
+  paintMain(mainHd("",i18n("Ключи доступа"),sub,accListTabs(),accActsHtml())+
+    `<div class="sc">${accKeysStateHtml()}<div class="acc-filts" data-key-filts>${chips}</div>${listCard({key:"akeys",title:"Ключи доступа",head:`<span class="sub">${i18n("Показано")} ${list.length} ${i18n("из")} ${all.length}</span>`,items:list,text:accKeyText,row:k=>accKeyRowHtml(k,true),wrap:accKeyTable(true),
+      empty:all.length?"Ключей с этим отбором нет":"В системе нет ключей доступа",ph:"Имя ключа, идентификатор или пользователь…",unit:"ключ|ключа|ключей"})}</div>`);
 }
 // Снимок прав не пришёл: строка вместо раздела, запрос повторяется при новом заходе
 function accDownUI(){
@@ -37764,11 +37815,12 @@ function accRoleHistoryHtml(r){return accHistoryRows(e=>e.role===r.id||(e.roles|
 // что он увидит. Проверка доступа — поиск объекта в «Итоговом доступе».
 const ACC_UTABS=[["gen","Учётная запись"],["access","Итоговый доступ"],["keys","Ключи доступа"],["history","История"]];
 // Вкладка «Ключи доступа» — только при listAccessKeys (контракт 0.53.0)
-function accUTabs(){return ACC_UTABS.filter(t=>t[0]!=="keys"||accKeysOn())}
+// Пользователя ещё нет на сервере (только в черновике) — ключей у него быть не может, вкладки нет
+function accUTabs(u){return ACC_UTABS.filter(t=>t[0]!=="keys"||accKeysOn()&&!!u&&!!accUser(u.id,accSrv()))}
 function accUserUI(u){
-  if(!accUTabs().some(t=>t[0]===accTab))accTab="gen";
+  if(!accUTabs(u).some(t=>t[0]===accTab))accTab="gen";
   const me=u.login===ACC_ME,chg=accUserDiff(u.id),isNew=!accUser(u.id,accSrv());
-  const tabsH=accUTabs().map(([id,x])=>`<button class="tab ${accTab===id?"on":""}" ${onEv("click",["accTabGo",id])}>${i18n(x)}${id==="gen"&&chg?` <span class="acc-mod">●</span>`:""}</button>`).join("");
+  const tabsH=accUTabs(u).map(([id,x])=>`<button class="tab ${accTab===id?"on":""}" ${onEv("click",["accTabGo",id])}>${i18n(x)}${id==="gen"&&chg?` <span class="acc-mod">●</span>`:""}</button>`).join("");
   const cr=`<button type="button" class="cr-link" ${onEv("click",["accGo","roles"])}>${i18n("Права")}</button><span class="cr-sep">/</span><button type="button" class="cr-link" ${onEv("click",["accGo","users"])}>${i18n("Пользователи")}</button>`;
   const title=`<span class="hd-ic">${ic("acc_user")}</span>${escHtml(u.login)}${me?` <span class="acc-own">${i18n("это вы")}</span>`:""}${u.ldap?` <span class="acc-own" data-tip="${i18n("Учётная запись из каталога")} ${escHtml(u.ldap)}">LDAP</span>`:""}${isNew?` <span class="acc-own">${i18n("в черновике")}</span>`:""} ${accUserStateHtml(u)}`;
   const sub=`${escHtml(u.name)}${u.email?" · "+escHtml(u.email):""} · ${i18n("последний вход:")} ${accAgo(u.last)}`;
@@ -49037,7 +49089,7 @@ function closeBulkModal(){
   m.classList.remove("open");
 }
 // Окно создания долго заполнять: случайный клик мимо или Escape его не закрывают
-function bmBackdrop(){if(!document.querySelector("#bmodal .dc-box"))closeBulkModal()}
+function bmBackdrop(){if(!document.querySelector("#bmodal .dc-box")&&!document.querySelector("#bmodal [data-key-secret]"))closeBulkModal()}
 // ── Ассистент ───────────────────────────────────────────────────────────
 // Модель и проверка плана — на бэкенде, здесь только разговор и показ плана. Разговор держит клиент:
 // context возвращается как есть, секреты живут в памяти до конца разговора и никуда не сохраняются.
