@@ -4877,7 +4877,8 @@ const treeMatchCache=new Map(),searchMatchCache=new Map();
 // ЗАГЛУШКА до ответа на запросы API (api/requests/2026-11-06-094022Z-…, 2026-11-06-135941Z-…). В контракте 0.2.0 опции общие на систему (GET /settings, 9 значений), а лицензии — без
 // домена (GET /licenses). Опции домена по доменам, новые опции по образцу Axxon One и лицензии по доменам живут
 // здесь, в памяти страницы, до ответа на запрос api/requests/2026-11-06-094022Z-mockup-domain-licenses-request.md.
-// Опции из контракта (api:true) по-прежнему уходят на сервер PATCH /settings — для всех доменов сразу.
+// Опции из контракта — свойства домена (dp, профили vms.domain.*/1, PATCH /units/{uid}) и политика входа (pol, PATCH
+// /access/policy, одна на систему). Устаревший /settings консоль не вызывает (запрос владельца 151202Z, п. 5).
 // Опции рабочего места — в localStorage этого браузера: API им не нужен.
 const OPT_GROUPS=[{id:"ws",n:"Рабочее место",sub:"Только этот браузер"},{id:"dom",n:"Домен",sub:"Все серверы домена"},{id:"lic",n:"Лицензии",sub:""}];
 const sysOptsRU=[
@@ -7362,7 +7363,7 @@ function apiOnEvent(m){
   if(m.kind==="discovery"){discOnEvent(m);return}
   if(m.kind==="access")promptsLoad();
   if(m.kind==="access"&&!accApplying&&m.version!==accVer&&m.version!==accLast?.version){accRefresh().catch(()=>{});return}
-  if(m.kind==="settings"&&m.version!==settingsVer){API.get("/settings").then(s=>{settingsApply(s);if(app==="sys")paint()}).catch(()=>{});return}
+  if(m.kind==="accessPolicy"&&m.version!==accPolicy?.version){accPolicyLoad();return}
   if(AUTO_KINDS.has(m.kind)){autoEvent(m);return}
   if(!hwEventKind(m.kind))return;
   // Поддетектор или детектор изменился: открытое окно подхватит это в ближайший кадр (dwPaintObj)
@@ -9182,16 +9183,22 @@ function clockText(iso,sec){
   return sec?`${g("hour")}:${g("minute")}:${g("second")}`:`${g("hour")}:${g("minute")}`;
 }
 // Опции: значения — с сервера; подписи, страницы и варианты — в SETTINGS
-let settingsVer=null;
-const TWO_FA_RU={off:"Нет",admins:"Обязательно админам"},TWO_FA_CODE={"Нет":"off","Обязательно админам":"admins"};
-function settingsApply(s){
-  settingsVer=s.version;
-  SETTINGS.forEach(st=>{const v=s.values[st.id];if(v===undefined)return;st.value=st.id==="sec.2fa"?TWO_FA_RU[v]||v:Array.isArray(v)?v.slice():String(v)});
+// Политика паролей и входа (GET и PATCH /access/policy, контракт 0.46.0; двухфакторная аутентификация — 0.59.0): одна на
+// систему. Раздел «Опции» читает и пишет её поля (SETTINGS[].pol) вместо устаревшего /settings (запрос владельца 151202Z, п. 5).
+// null — политики нет: система не выполняет getAccessPolicy, или чтение не удалось; тогда полей политики на странице нет
+let accPolicy=null;
+function accPolicyLoad(){
+  if(!can("getAccessPolicy")){accPolicy=null;return Promise.resolve()}
+  return API.get("/access/policy").then(p=>{accPolicy=p;accPolicyVer=p.version;if(app==="sys")sysUI()}).catch(()=>{});
 }
-function settingSet(id,v,onFail){
-  const sd=SETTINGS.find(x=>x.id===id),num=id==="sec.pwdage"||sd?.num||sd?.type==="num"||sd?.type==="limit";
-  const val=id==="sec.2fa"?TWO_FA_CODE[v]||v:num?(/^\d+$/.test(v)?Number(v):v):v;
-  API.patch("/settings",{values:{[id]:val}},settingsVer).then(s=>{settingsApply(s);setD(false);if(app==="sys")sysUI()}).catch(e=>{if(onFail)onFail();toast(problemText(e));if(app==="sys")sysUI()});
+// Правка поля политики: сразу на сервер с If-Match; отказ возвращает прежнее значение
+// Правки идут по очереди: следующая берёт версию, которую вернула прежняя (иначе 412)
+let accPolicyQueue=Promise.resolve(),accPolicyVer=null;
+function accPolicySet(f,v,onFail){
+  if(!accPolicy)return;
+  const was=accPolicy[f];accPolicy={...accPolicy,[f]:v};
+  accPolicyQueue=accPolicyQueue.then(()=>API.patch("/access/policy",{[f]:v},accPolicyVer||accPolicy.version).then(p=>{accPolicy=p;accPolicyVer=p.version;setD(false);if(app==="sys")sysUI()})
+    .catch(e=>{if(accPolicy)accPolicy={...accPolicy,[f]:was};if(onFail)onFail();toast(problemText(e));if(app==="sys")sysUI()}));
 }
 let licenses=[];
 const LOG_KIND_RU={audit:"Аудит",alarm:"Тревога",info:"Инфо"};
@@ -9205,10 +9212,9 @@ async function appLoad(){
   const get=(op,path,empty)=>can(op)?API.get(path):empty;
   // 403 — раздела нет. Другой отказ (без связи с доменом это штатно) запуск не роняет: раздел говорит, что права недоступны, и спросит снова при заходе
   const access=()=>Promise.resolve(get("getAccess","/access",ACC_EMPTY)).then(a=>{accDown=false;return a}).catch(e=>{if(e?.status===403)accDenied=true;else accDown=true;return ACC_EMPTY});
-  const [me,st,acc]=await Promise.all([API.get("/me"),get("getSettings","/settings",{version:"1",values:{}}),access()]);
+  const [me,acc]=await Promise.all([API.get("/me"),access(),accPolicyLoad()]);
   sysTz=me.timezone||sysTz;ACC_ME=me.login;ME_SERVER=me.serverId||null;promptClock(me.serverTime);
   accSetSnapshot(accSkeleton(acc));accLast=accSkeleton(acc);
-  settingsApply(st);
   appEnsureShown();
 }
 // Журнал и лицензии при старте не нужны: читаются при заходе в раздел
@@ -9249,8 +9255,12 @@ function appVisible(id){return appsFor(CAPS_SECTIONS,can).includes(id)}
 // Открытый раздел система не объявила (appLoad, apiReload) — открыт первый видимый
 function appEnsureShown(){const ids=appsFor(CAPS_SECTIONS,can);if(ids.length&&!ids.includes(app))app=ids[0]}
 function appsNoneUI(){paintMain(`<div class="nt" role="status" data-apps-none>${i18n("Система не объявила ни одного раздела.")}</div>`)}
-const SYS_PAGE_NEEDS={keys:["implements:vms.ptz/1"],ptz:["implements:vms.ptz/1"],cloud:["implements:vms.camera/1"],maps:["implements:vms.camera/1"],
-  alarm:["implements:vms.camera/1"],export:["op:listExports"],lic:["op:listLicenses"]};
+// Группы домена — по профилям vms.domain.*/1 (запрос владельца 151202Z, п. 5): система не объявила профиль — группы нет.
+// «Безопасность»: поля политики входа видны, только если система выполняет getAccessPolicy (страница остаётся: на ней и маска
+// приватности домена). «Шаблон экспорта» — профиль vms.domain.export/1 и выгрузки
+const SYS_PAGE_NEEDS={keys:["implements:vms.ptz/1"],ptz:["implements:vms.ptz/1","implements:vms.domain.ptz/1"],cloud:["implements:vms.camera/1"],
+  maps:["implements:vms.camera/1","implements:vms.domain.maps/1"],alarm:["implements:vms.camera/1","implements:vms.domain.alarms/1"],
+  keep:["implements:vms.domain.storage/1"],ntp:["implements:vms.domain.time/1"],export:["op:listExports","implements:vms.domain.export/1"],lic:["op:listLicenses"]};
 // Условия показа: implements:<профиль> — есть вид с профилем, view:<срез> — есть вид с x-ui-category.view, op:<операция> —
 // система её исполняет. Описаний видов нет (старый бэкенд, /kinds не прочитан) — условия по видам верны
 function needsMet(needs){
@@ -38425,7 +38435,7 @@ ESC_LAYERS.unshift({is:()=>!!document.getElementById("geodlg")?.classList.contai
 // Настройки описаны списком, а не разметкой: то же описание рисует страницу
 // и даёт поиску цели, поэтому найденная настройка не может разойтись с той,
 // что на экране.
-// Подписи, страницы и варианты опций — интерфейс; значения — с сервера (GET /settings)
+// Подписи, страницы и варианты опций — интерфейс; значения — свойства домена (dp) и политика входа (pol) с сервера, остальное — заглушка
 const SETTINGS=[
   // Рабочее место
   {id:"reg.lang",page:"region",card:"Язык",label:"Язык интерфейса",type:"select",def:"ru",opts:[["ru","Русский"],["en","English"]],restart:"page"},
@@ -38433,58 +38443,56 @@ const SETTINGS=[
   {id:"reg.week",page:"region",card:"Дата и время",label:"Первый день недели",type:"select",def:"mon",opts:[["mon","Понедельник"],["sun","Воскресенье"]]},
   {id:"ses.logout",page:"session",card:"Без действий оператора",label:"Выйти из системы через",type:"limit",unit:"мин",min:1,max:1440,def:0,offText:"Не выходить",help:"Консоль считает время, когда оператор не нажимает клавиши и не двигает мышь."},
   // Домен
-  {id:"events.retentionDays",page:"keep",card:"Журнал",label:"Хранить события",type:"num",unit:"дн",min:1,max:1000,def:90,api:true},
-  {id:"alarms.retentionDays",page:"keep",card:"Журнал",label:"Хранить тревоги",type:"num",unit:"дн",min:1,max:1000,def:365,api:true},
-  {id:"keep.sysLogDays",page:"keep",card:"Журнал",label:"Хранить системный журнал",type:"num",unit:"дн",min:1,max:1000,def:30},
-  {id:"keep.metaDays",page:"keep",card:"Метаданные детекторов",label:"Хранить метаданные",type:"limit",unit:"дн",min:1,max:1000,def:30,offText:"Без срока",help:"Метаданные нужны для поиска по архиву. Без срока сервер хранит их, пока на диске есть место."},
-  {id:"alarm.react",page:"alarm",card:"Реакция оператора",label:"Время на реакцию",type:"num",unit:"мин",min:2,max:120,def:5,help:"Не меньше 2 мин. Если оператор не ответил за это время, сервер отмечает тревогу как пропущенную."},
-  {id:"alarm.onLayout",page:"alarm",card:"Реакция оператора",label:"Камера на тревожной раскладке",type:"num",unit:"мин",min:1,max:120,def:3},
-  {id:"alarm.cmtConfirmed",page:"alarm",card:"Комментарий обязателен",label:"Тревога подтверждена",type:"bool",def:false},
-  {id:"alarm.cmtSuspicious",page:"alarm",card:"Комментарий обязателен",label:"Подозрительная ситуация",type:"bool",def:true},
-  {id:"alarm.cmtFalse",page:"alarm",card:"Комментарий обязателен",label:"Ложная тревога",type:"bool",def:false},
-  {id:"alarms.domain",page:"alarm",card:"Тревога на весь домен",label:"События, которые поднимают тревогу",type:"kinds",def:[],api:true,help:"Тревогу видят все операторы домена."},
+  {id:"events.retentionDays",page:"keep",card:"Журнал",label:"Хранить события",type:"num",unit:"дн",min:1,max:1000,def:90,dp:"keep.eventsDays"},
+  {id:"alarms.retentionDays",page:"keep",card:"Журнал",label:"Хранить тревоги",type:"num",unit:"дн",min:1,max:1000,def:365,dp:"keep.alarmsDays"},
+  {id:"keep.sysLogDays",page:"keep",card:"Журнал",label:"Хранить системный журнал",type:"num",unit:"дн",min:1,max:1000,def:30,dp:"keep.sysLogDays"},
+  {id:"keep.metaDays",page:"keep",card:"Метаданные детекторов",label:"Хранить метаданные",type:"limit",unit:"дн",min:1,max:1000,def:30,offText:"Без срока",help:"Метаданные нужны для поиска по архиву. Без срока сервер хранит их, пока на диске есть место.",dp:"keep.metaDays"},
+  {id:"alarm.react",page:"alarm",card:"Реакция оператора",label:"Время на реакцию",type:"num",unit:"мин",min:2,max:120,def:5,help:"Не меньше 2 мин. Если оператор не ответил за это время, сервер отмечает тревогу как пропущенную.",dp:"alarm.reactMin"},
+  {id:"alarm.onLayout",page:"alarm",card:"Реакция оператора",label:"Камера на тревожной раскладке",type:"num",unit:"мин",min:1,max:120,def:3,dp:"alarm.onLayoutMin"},
+  {id:"alarm.cmtConfirmed",page:"alarm",card:"Комментарий обязателен",label:"Тревога подтверждена",type:"bool",def:false,dp:"alarm.commentRequired",dpIn:"confirmed"},
+  {id:"alarm.cmtSuspicious",page:"alarm",card:"Комментарий обязателен",label:"Подозрительная ситуация",type:"bool",def:true,dp:"alarm.commentRequired",dpIn:"suspicious"},
+  {id:"alarm.cmtFalse",page:"alarm",card:"Комментарий обязателен",label:"Ложная тревога",type:"bool",def:false,dp:"alarm.commentRequired",dpIn:"false"},
+  {id:"alarms.domain",page:"alarm",card:"Тревога на весь домен",label:"События, которые поднимают тревогу",type:"kinds",def:[],dp:"alarm.domainEvents",help:"Тревогу видят все операторы домена."},
   {id:"ptz.idle",page:"ptz",card:"Очередь управления",label:"Отдать управление через",type:"dur",dp:"ptz.idleSec",unit:"с",help:"Если камеру ждёт другой оператор, текущий оператор теряет управление после этого времени без команд."},
   {id:"ptz.showPrio",page:"ptz",card:"Очередь управления",label:"Показывать, кто управляет",type:"bool",dp:"ptz.showOwner",help:"Оператор видит имя пользователя, у которого приоритет выше."},
-  {id:"sec.pwdlen",page:"sec",card:"Пароль",label:"Длина пароля, не меньше",type:"num",unit:"знаков",min:8,max:20,def:8},
-  {id:"sec.pwdrule",page:"sec",card:"Пароль",label:"Сложность пароля",type:"select",def:"mix",opts:[["none","Любой"],["mix","Буквы и цифры"],["full","Буквы, цифры и знаки"]],help:"Сервер проверяет сложность, когда пользователь меняет пароль."},
-  {id:"sec.pwdage",page:"sec",card:"Пароль",label:"Сменить пароль через",type:"limit",unit:"дн",min:1,max:999,def:90,offText:"Не требовать",api:true},
-  {id:"sec.pwdhist",page:"sec",card:"Пароль",label:"Не повторять последние",type:"num",unit:"паролей",min:0,max:24,def:3},
-  {id:"sec.2fa",page:"sec",card:"Вход",label:"Двухфакторная аутентификация",type:"select",def:"Нет",opts:[["Нет","Не требовать"],["Обязательно админам","Обязательна администраторам"]],api:true},
-  {id:"sec.single",page:"sec",card:"Вход",label:"Один вход на пользователя",type:"bool",def:false,help:"Если пользователь входит второй раз под тем же именем, сервер закрывает первый вход."},
-  {id:"sec.remember",page:"sec",card:"Вход",label:"Разрешить «Запомнить меня»",type:"bool",def:true},
-  {id:"sec.lockTries",page:"sec",card:"Блокировка",label:"Блокировать после неудачных входов",type:"limit",unit:"раз",min:1,max:999,def:5,offText:"Не блокировать"},
-  {id:"sec.lockMin",page:"sec",card:"Блокировка",label:"Блокировать на",type:"num",unit:"мин",min:1,max:99999,def:30},
-  {id:"sec.mask",page:"sec",card:"Приватность",label:"Маска приватности",type:"select",def:"mosaic",opts:[["mosaic","Мозаика"],["black","Чёрная заливка"]]},
-  {id:"ntp.on",page:"ntp",card:"Синхронизация",label:"Синхронизировать время серверов",type:"bool",def:true},
-  {id:"ntp.server",page:"ntp",card:"Синхронизация",label:"Сервер времени",type:"text",def:"pool.ntp.org",api:true,help:"Имя или IP-адрес NTP-сервера."},
-  {id:"ntp.every",page:"ntp",card:"Синхронизация",label:"Синхронизировать каждые",type:"num",unit:"мин",min:15,max:10080,def:1440},
-  {id:"ntp.devices",page:"ntp",card:"Синхронизация",label:"Также на IP-устройствах",type:"bool",def:false,help:"Только устройства ONVIF."},
-  {id:"ntp.tz",page:"ntp",card:"Часовой пояс",label:"Часовой пояс домена",type:"select",def:"Europe/Moscow",opts:[["Europe/Moscow","Москва (UTC+3)"],["Europe/Samara","Самара (UTC+4)"],["Asia/Yekaterinburg","Екатеринбург (UTC+5)"],["UTC","UTC"]],api:true},
-  {id:"mail.smtp",page:"mail",card:"Каналы",label:"SMTP-сервер",type:"text",def:"smtp.local",api:true,help:"Сервер отправляет через него письма о тревогах и отчёты."},
-  {id:"mail.hook",page:"mail",card:"Каналы",label:"Webhook",type:"text",def:"",api:true,help:"Адрес, на который сервер отправляет события (POST)."},
-  {id:"map.provider",page:"maps",card:"Подложка",label:"Поставщик карт",type:"select",def:"osm",opts:[["osm","OpenStreetMap"],["google","Google Maps"],["yandex","Яндекс Карты"],["2gis","2ГИС"],["image","Своё изображение"]],restart:"page"},
-  {id:"map.zoom",page:"maps",card:"Подложка",label:"Масштаб при открытии",type:"num",unit:"",min:0,max:19,def:12,help:"0 — весь мир, 19 — здание."},
+  {id:"sec.pwdlen",page:"sec",card:"Пароль",label:"Длина пароля, не меньше",type:"num",unit:"знаков",min:8,max:20,def:8,pol:"pwdMinLength"},
+  {id:"sec.pwdrule",page:"sec",card:"Пароль",label:"Сложность пароля",type:"select",def:"userAndPassword",opts:[["none","Любой"],["password","Буквы и цифры"],["userAndPassword","Буквы и цифры, без имени пользователя"]],help:"Сервер проверяет сложность, когда пользователь меняет пароль.",pol:"pwdComplexity"},
+  {id:"sec.pwdage",page:"sec",card:"Пароль",label:"Сменить пароль через",type:"limit",unit:"дн",min:1,max:999,def:0,offText:"Не требовать",pol:"pwdage"},
+  {id:"sec.pwdhist",page:"sec",card:"Пароль",label:"Не повторять последние",type:"num",unit:"паролей",min:0,max:24,def:0,pol:"pwdHistory"},
+  {id:"sec.2fa",page:"sec",card:"Вход",label:"Двухфакторная аутентификация",type:"select",def:"off",opts:[["off","Не требовать"],["admins","Обязательна администраторам"]],pol:"twoFactor"},
+  {id:"sec.single",page:"sec",card:"Вход",label:"Один вход на пользователя",type:"bool",def:false,help:"Если пользователь входит второй раз под тем же именем, сервер закрывает первый вход.",pol:"singleLogon"},
+  {id:"sec.remember",page:"sec",card:"Вход",label:"Разрешить «Запомнить меня»",type:"bool",def:true,pol:"rememberMe"},
+  {id:"sec.lockTries",page:"sec",card:"Блокировка",label:"Блокировать после неудачных входов",type:"limit",unit:"раз",min:1,max:999,def:0,offText:"Не блокировать",pol:"lockAfterFails"},
+  {id:"sec.lockMin",page:"sec",card:"Блокировка",label:"Блокировать на",type:"limit",unit:"мин",min:1,max:99999,def:30,offText:"Пока не снимет администратор",pol:"lockMinutes"},
+  {id:"sec.mask",page:"sec",card:"Приватность",label:"Маска приватности",type:"select",def:"mosaic",opts:[["mosaic","Мозаика"],["black","Чёрная заливка"]],dp:"privacyMask"},
+  {id:"ntp.on",page:"ntp",card:"Синхронизация",label:"Синхронизировать время серверов",type:"bool",def:true,dp:"ntp.enabled"},
+  {id:"ntp.server",page:"ntp",card:"Синхронизация",label:"Сервер времени",type:"text",def:"pool.ntp.org",dp:"ntp.server",help:"Имя или IP-адрес NTP-сервера."},
+  {id:"ntp.every",page:"ntp",card:"Синхронизация",label:"Синхронизировать каждые",type:"num",unit:"мин",min:15,max:10080,def:1440,dp:"ntp.intervalMin"},
+  {id:"ntp.devices",page:"ntp",card:"Синхронизация",label:"Также на IP-устройствах",type:"bool",def:false,help:"Только устройства ONVIF.",dp:"ntp.devices"},
+  {id:"ntp.tz",page:"ntp",card:"Часовой пояс",label:"Часовой пояс домена",type:"select",def:"Europe/Moscow",opts:[["Europe/Moscow","Москва (UTC+3)"],["Europe/Samara","Самара (UTC+4)"],["Asia/Yekaterinburg","Екатеринбург (UTC+5)"],["UTC","UTC"]],dp:"ntp.tz"},
+  {id:"map.provider",page:"maps",card:"Подложка",label:"Поставщик карт",type:"select",def:"osm",opts:[["osm","OpenStreetMap"],["google","Google Maps"],["yandex","Яндекс Карты"],["2gis","2ГИС"],["image","Своё изображение"]],restart:"page",dp:"map.provider"},
+  {id:"map.zoom",page:"maps",card:"Подложка",label:"Масштаб при открытии",type:"num",unit:"",min:0,max:19,def:12,help:"0 — весь мир, 19 — здание.",dp:"map.zoomDefault"},
   // Поля Axxon One, которых нет в контракте (Lexiro 599301, 292591, 590805, 292594, 596568, 292607, 292611, 594406, 590806, 292642)
   {id:"au.spk",page:"audio",card:"Звук камер и тревог",label:"Динамик",type:"select",def:"default",opts:[["default","Как в системе (Динамики Realtek)"],["hdmi","Монитор DELL U2723QE (HDMI)"],["usb","USB-гарнитура Jabra Evolve2 40"],["jack","Наушники (разъём 3,5 мм)"]],help:"Браузер выводит на это устройство звук камер и сигнал тревоги."},
   {id:"au.mic",page:"audio",card:"Разговор с камерой",label:"Микрофон",type:"select",def:"",opts:[["","Не выбран"],["default","Как в системе (Микрофон Realtek)"],["usb","USB-гарнитура Jabra Evolve2 40"],["cam","Веб-камера Logitech C920"]],help:"Ваш голос звучит в динамике камеры."},
-  {id:"keep.sysLogClean",page:"keep",card:"Журнал",label:"Чистить системный журнал каждые",type:"num",unit:"ч",min:1,max:1000,def:720},
-  {id:"keep.metaPath",page:"keep",card:"Метаданные детекторов",label:"Сетевая папка для метаданных",type:"text",browse:"folder",def:"",help:"Если поле пустое, сервер хранит метаданные на своём диске. Пример: \\\\nas\\meta\\"},
-  {id:"keep.metaUser",page:"keep",card:"Метаданные детекторов",label:"Пользователь сетевой папки",type:"text",def:""},
+  {id:"keep.sysLogClean",page:"keep",card:"Журнал",label:"Чистить системный журнал каждые",type:"num",unit:"ч",min:1,max:1000,def:720,dp:"keep.sysLogCleanHours"},
+  {id:"keep.metaPath",page:"keep",card:"Метаданные детекторов",label:"Сетевая папка для метаданных",type:"text",browse:"folder",def:"",help:"Если поле пустое, сервер хранит метаданные на своём диске. Пример: \\\\nas\\meta\\",dp:"keep.metaPath"},
+  {id:"keep.metaUser",page:"keep",card:"Метаданные детекторов",label:"Пользователь сетевой папки",type:"text",def:"",dp:"keep.metaUser"},
   {id:"keep.metaPwd",page:"keep",card:"Метаданные детекторов",label:"Пароль сетевой папки",type:"text",pw:true,def:""},
   {id:"ptz.joy",page:"ptz",card:"Джойстик",label:"Чувствительность джойстика",type:"num",dp:"ptz.joystickSensitivity",unit:"",help:"Для пошаговых команд PTZ. Если у пульта есть своё значение, пульт берёт своё."},
   {id:"sec.ipAllow",page:"sec",card:"Вход",label:"Разрешённые адреса клиентов",type:"text",def:"",help:"Ввести адреса через запятую, с префиксом: 10.0.0.0/8, 192.168.1.0/24. Если поле пустое, сервер пускает клиентов с любого адреса."},
   {id:"sec.integrity",page:"sec",card:"Целостность системы",label:"Если файлы системы изменены",type:"select",def:"admins",opts:[["admins","Предупредить администраторов"],["all","Предупредить всех"],["block","Не пускать пользователей без прав администратора"],["stop","Остановить службы, кроме основных"]],help:"Сервер проверяет подписи своих файлов при запуске."},
   {id:"map.key",page:"maps",card:"Подложка",label:"Ключ API",type:"text",def:"",help:"Для Google Maps и для OpenStreetMap через Mapbox."},
-  {id:"map.min",page:"maps",card:"Масштаб и центр",label:"Масштаб — не меньше",type:"num",unit:"",min:0,max:19,def:3},
-  {id:"map.max",page:"maps",card:"Масштаб и центр",label:"Масштаб — не больше",type:"num",unit:"",min:0,max:19,def:17},
+  {id:"map.min",page:"maps",card:"Масштаб и центр",label:"Масштаб — не меньше",type:"num",unit:"",min:0,max:19,def:3,dp:"map.zoomMin"},
+  {id:"map.max",page:"maps",card:"Масштаб и центр",label:"Масштаб — не больше",type:"num",unit:"",min:0,max:19,def:17,dp:"map.zoomMax"},
   {id:"map.center",page:"maps",card:"Масштаб и центр",label:"Центр при открытии",type:"text",def:"55.7512, 37.6184",help:"Широта и долгота."},
-  {id:"xp.orient",page:"export",card:"Страница PDF",label:"Ориентация",type:"select",def:"portrait",opts:[["portrait","Книжная"],["landscape","Альбомная"]]},
+  {id:"xp.orient",page:"export",card:"Страница PDF",label:"Ориентация",type:"select",def:"portrait",opts:[["portrait","Книжная"],["landscape","Альбомная"]],dp:"export.orientation"},
   {id:"xp.bg",page:"export",card:"Страница PDF",label:"Фон страницы",type:"text",def:"",help:"Файл PNG до 1 МБ на сервере. Если поле пустое, фон белый."},
   {id:"xp.font",page:"export",card:"Страница PDF",label:"Шрифт",type:"select",def:"Verdana",opts:[["Verdana","Verdana"],["Arial","Arial"],["Roboto","Roboto"]]},
-  {id:"xp.size",page:"export",card:"Страница PDF",label:"Размер шрифта",type:"num",unit:"пт",min:6,max:36,def:8},
+  {id:"xp.size",page:"export",card:"Страница PDF",label:"Размер шрифта",type:"num",unit:"пт",min:6,max:36,def:8,dp:"export.fontSize"},
   {id:"xp.color",page:"export",card:"Страница PDF",label:"Цвет текста",type:"select",def:"black",opts:[["black","Чёрный"],["gray","Серый"],["blue","Синий"]]},
   {id:"xp.wm",page:"export",card:"Водяной знак",label:"Файл водяного знака",type:"text",def:"",help:"PNG, JPEG или BMP до 1 МБ. Действует на все выгрузки домена."},
-  {id:"xp.wmOp",page:"export",card:"Водяной знак",label:"Непрозрачность",type:"num",unit:"%",min:0,max:100,def:0},
+  {id:"xp.wmOp",page:"export",card:"Водяной знак",label:"Непрозрачность",type:"num",unit:"%",min:0,max:100,def:0,dp:"export.watermarkOpacity"},
   {id:"xp.wmL",page:"export",card:"Водяной знак",label:"Область — отступ слева",type:"num",unit:"%",min:0,max:100,def:0},
   {id:"xp.wmT",page:"export",card:"Водяной знак",label:"Область — отступ сверху",type:"num",unit:"%",min:0,max:100,def:0},
   {id:"xp.wmR",page:"export",card:"Водяной знак",label:"Область — правый край",type:"num",unit:"%",min:0,max:100,def:100},
@@ -38493,7 +38501,7 @@ const SETTINGS=[
 let settingHighlight=null;
 // ЗАГЛУШКА: значения опций домена по доменам. Старт — значение сервера (общее) или значение по умолчанию; у
 // некоторых доменов — свои значения, чтобы был виден случай «разные значения».
-const OPT_STUB_DIFF=[{},{"alarm.react":10,"sec.pwdlen":10},{"sec.pwdlen":12,"ntp.server":"ntp.kzn.local","ntp.tz":"Europe/Samara"},{"keep.metaDays":0}];
+const OPT_STUB_DIFF=[{},{"sec.integrity":"all"},{"xp.color":"gray"},{"xp.font":"Arial"}];
 const OPT_OBSERVED="10:40";   // домен без связи: «последние известные значения на …»
 const optDomVals=new Map();
 function optNorm(st,v){return st.type==="num"||st.type==="limit"||st.type==="dur"?Number(v):st.type==="bool"?!!v:Array.isArray(v)?v.slice():String(v??"")}
@@ -38501,7 +38509,7 @@ function optDomStore(d){
   if(!optDomVals.has(d.id)){
     const i=Math.max(0,domains.indexOf(d)),diff=OPT_STUB_DIFF[i%OPT_STUB_DIFF.length]||{},o={};
     SETTINGS.filter(st=>OPT_PAGE_G(st.page)==="dom").forEach(st=>{
-      const base=st.api&&st.value!==undefined?st.value:st.def;
+      const base=st.def;
       o[st.id]=optNorm(st,diff[st.id]!==undefined?diff[st.id]:base)});
     optDomVals.set(d.id,o);
   }
@@ -38522,20 +38530,27 @@ function optShownDomains(){return domainFilter?domains.filter(d=>d.id===domainFi
 function optVal(st,d){
   if(OPT_PAGE_G(st.page)==="ws")return optWsStore()[st.id];
   if(st.dp)return optDpVal(st,d);
-  if(st.api&&st.value!==undefined)return optNorm(st,st.value);   // общее значение сервера: PATCH /settings меняет все домены
+  if(st.pol)return accPolicy&&st.pol in accPolicy?optNorm(st,accPolicy[st.pol]):null;   // политика одна на систему: значение то же во всех доменах
   return optDomStore(d)[st.id];
 }
 // ── Опции домена свойством домена: ptz (профиль vms.domain.ptz/1) ───────────
 // Значение — свойство объекта «домен» (GET и PATCH /units/{uid}); пределы, единица и умолчание — из схемы вида domain.
 // Свойства читаются в unitProps (как у карточки домена), пачками по LIM.idsMax, один раз на домен
 const optDpAsked=new Set();
+// Путь dp — «свойство.поле» или одно свойство («privacyMask»)
 function optDpSchema(st){return st.dp.split(".").reduce((p,k)=>p?.properties?.[k],KINDS.get("domain")?.schema)}
-function optDpSync(){SETTINGS.forEach(st=>{if(!st.dp)return;const p=optDpSchema(st);if(!p)return;st.min=p.minimum;st.max=p.maximum;st.def=p.default})}
+function optDpGet(pr,st){const [k,f]=st.dp.split(".");return f===undefined?pr[k]:pr[k]?.[f]}
+function optDpPatch(st,v){const [k,f]=st.dp.split(".");return f===undefined?{[k]:v}:{[k]:{[f]:v}}}
+// Пределы и умолчание — из схемы, если схема их называет; у элемента списка (dpIn) умолчание — есть ли он в умолчании списка
+function optDpSync(){SETTINGS.forEach(st=>{if(!st.dp)return;const p=optDpSchema(st);if(!p)return;
+  if(st.dpIn){if(Array.isArray(p.default))st.def=p.default.includes(st.dpIn);return}
+  if(p.minimum!=null)st.min=p.minimum;if(p.maximum!=null)st.max=p.maximum;if(p.default!==undefined)st.def=p.default})}
 function optDpVal(st,d){
   const pr=unitProps.get(d?.id);
   if(!pr)return null;   // свойств домена ещё нет: значения нет, умолчание схемы вместо него не показывается
-  const [k,f]=st.dp.split("."),v=pr[k]?.[f];
-  return optNorm(st,v===undefined?st.def:v);
+  const v=optDpGet(pr,st);
+  if(st.dpIn)return Array.isArray(v)?v.includes(st.dpIn):!!st.def;
+  return optNorm(st,v==null?st.def:v);
 }
 function optDpReady(doms){return doms.every(d=>unitProps.has(d.id))}
 function optDpLoad(doms){
@@ -38547,13 +38562,20 @@ function optDpLoad(doms){
 // Запись: свойство домена меняется сразу (Merge Patch), отказ сервера возвращает прежнее значение
 function optDpPut(d,st,v){
   const [k,f]=st.dp.split("."),was=unitProps.get(d.id),pr=was||{};
-  unitProps.set(d.id,{...pr,[k]:{...pr[k],[f]:v}});
+  // Элемент списка (dpIn): флажок добавляет значение в список свойства или убирает его; Merge Patch заменяет список целиком
+  if(st.dpIn){const cur=Array.isArray(optDpGet(pr,st))?optDpGet(pr,st):(optDpSchema({dp:st.dp})?.default||[]);v=v?[...new Set([...cur,st.dpIn])]:cur.filter(x=>x!==st.dpIn)}
+  unitProps.set(d.id,f===undefined?{...pr,[k]:v}:{...pr,[k]:{...pr[k],[f]:v}});
   const back=()=>{if(was)unitProps.set(d.id,was);else unitProps.delete(d.id);if(app==="sys")sysUI()};
-  unitsStepsNow([{uid:d.id,patch:{properties:{[k]:{[f]:v}}}}]).then(res=>{
+  // Правки одного домена — по очереди: следующая уходит с версией, которую вернула прежняя (иначе VERSION_MISMATCH)
+  const run=()=>unitsStepsNow([{uid:d.id,patch:{properties:optDpPatch(st,v)}}]).then(res=>{
     if(res.failed.length){back();toast(problemText(res.failed[0].code));return}
     res.done.forEach(hwApplyUnit);if(app==="sys")sysUI();
   }).catch(e=>{back();toast(problemText(e))});
+  const next=(optDpQueue.get(d.id)||Promise.resolve()).then(run);
+  optDpQueue.set(d.id,next);
+  next.then(()=>{if(optDpQueue.get(d.id)===next)optDpQueue.delete(d.id)});
 }
+const optDpQueue=new Map();
 // Время в секундах — в самой крупной единице, в которую оно делится без остатка
 const OPT_DUR=[["ч",3600],["мин",60],["с",1]];
 function optDurUnit(s){return OPT_DUR.find(([,m])=>s%m===0)||OPT_DUR[2]}
@@ -38583,17 +38605,15 @@ function optPageHits(o,q){const own=SETTINGS.filter(st=>st.page===o.id);return!q
 function optApply(st,targets,v){
   const before=targets.map(d=>[d,optVal(st,d)]);
   const ws=OPT_PAGE_G(st.page)==="ws",srv=x=>Array.isArray(x)?x.slice():String(x);
-  const put=(d,x)=>{if(ws){optWsStore()[st.id]=x;optWsSave()}else if(st.dp)optDpPut(d,st,x);else if(st.api)st.value=srv(x);else optDomStore(d)[st.id]=x};
-  const was=st.value;
+  const put=(d,x)=>{if(ws){optWsStore()[st.id]=x;optWsSave()}else if(st.dp)optDpPut(d,st,x);else if(!st.pol)optDomStore(d)[st.id]=x};
   targets.forEach(d=>put(d,v));
-  if(st.api)settingSet(st.id,srv(v),()=>{st.value=was});
+  if(st.pol)accPolicySet(st.pol,v);
   sysUI();
-  const where=ws?i18n("в этом браузере"):st.api?i18n("во всех доменах"):targets.length===1?`«${locName(targets[0])}»`:`${i18n("доменов")}: ${targets.length}`;
+  const where=ws?i18n("в этом браузере"):st.pol?i18n("во всей системе"):targets.length===1?`«${locName(targets[0])}»`:`${i18n("доменов")}: ${targets.length}`;
   const tail=st.restart==="page"?` · ${i18n("действует после перезагрузки страницы")}`:"";
   toastAction("optset",`${i18n(st.label)}: ${optText(st,v)} — ${where}${tail}`,i18n("Отменить"),()=>{
-    const now=st.value;
     before.forEach(([d,x])=>put(d,x));
-    if(st.api)settingSet(st.id,srv(before[0][1]),()=>{st.value=now});
+    if(st.pol)accPolicySet(st.pol,before[0][1]);
     if(app==="sys")sysUI();toast(i18n("Изменение отменено"));
   },8000);
 }
@@ -38694,14 +38714,17 @@ function sysUI(){
   if(OPT_CUSTOM[o.id]){OPT_CUSTOM[o.id](o);return}
   optDpSync();
   if(SETTINGS.some(x=>x.page===o.id&&x.dp))optDpLoad(optShownDomains().filter(d=>d.online!==false));
-  const q=qval(),all=SETTINGS.filter(x=>x.page===o.id&&(!x.api||x.value!==undefined)&&(!x.dp||optDpSchema(x))),own=optPageHits(o,q).filter(x=>all.includes(x));
+  const q=qval(),all=SETTINGS.filter(x=>x.page===o.id&&(!x.pol||accPolicy&&x.pol in accPolicy)&&(!x.dp||optDpSchema(x))),own=optPageHits(o,q).filter(x=>all.includes(x));
   const cards={};
   own.forEach(st=>{(cards[st.card]=cards[st.card]||[]).push(st)});
   let body=optScopeLine(o);
   if(OPT_NOTE[o.id])body+=`<div class="op-where op-note-${o.id}">${lu(OPT_NOTE[o.id][0])}<span>${i18n(OPT_NOTE[o.id][1])}</span></div>`;
   if(q)body+=`<p class="sub op-found">${i18n("Показано")} ${own.length} ${i18n("из")} ${all.length} · <button type="button" class="lk lk-act" ${onEv("click",["optSearchClear"])}>${i18n("Показать все опции страницы")}</button></p>`;
   body+=Object.entries(cards).map(([title,list])=>card(title,`<div class="op-list">${list.map(st=>optRow(st,q)).join("")}</div>`)).join("");
-  if(o.id==="mail")body+=`<p class="sub">${i18n("Оповещатели сервера находятся в разделе «Оборудование», срез «Службы». Почта в режиме «Облачный AxxonNet» работает, когда домен подключён к AxxonNet.")}</p>`;
+  // SMTP-сервер и webhook раньше были полями этой страницы (устаревший /settings). Теперь SMTP-сервер — свойство smtp
+  // оповещателя вида email, а webhook — действие правила «Веб-запрос» (net.http): страница говорит, где их найти
+  if(o.id==="sec"&&accPolicy)body+=`<p class="sub">${i18n("Пароль, вход и блокировка — политика входа. Она одна на всю систему: изменение действует во всех доменах.")}</p>`;
+  if(o.id==="mail")body+=`<p class="sub">${i18n("Оповещатели сервера находятся в разделе «Оборудование», срез «Службы». Почта в режиме «Облачный AxxonNet» работает, когда домен подключён к AxxonNet.")}</p><p class="sub">${i18n("SMTP-сервер задают в окне объекта «Email-оповещатель». Чтобы сервер отправлял события на адрес (webhook), добавить в правило действие «Веб-запрос».")}</p>`;
   const grp=OPT_GROUPS.find(g=>g.id===o.g);
   paintMain(mainHd("Опции",`<span class="hd-ic">${lu(o.i)}</span>${o.n}`,`${i18n(grp.n)} · ${i18n(grp.sub)}`)+`<div class="sc op-page">${body}</div>`);
   flashSetting();

@@ -652,6 +652,16 @@
     assert.status(await apply(env, d, { base: a }), 200, undefined, "сложность none: без цифры");
   }, { needs: ["getAccessPolicy", "patchAccessPolicy"] });
 
+  test("Политика входа (0.59.0): двухфакторная аутентификация twoFactor — off по умолчанию; PATCH admins меняет только её; значение вне списка — 422", async () => {
+    const env = await makeEnv();
+    const P = await env.ok("GET", "/access/policy");
+    assert.eq(P.twoFactor ?? "off", "off", "по умолчанию — off (нет поля — тоже off)");
+    const res = await policyPatch(env, { twoFactor: "admins" });
+    assert.status(res, 200);
+    assert.eq([res.body.twoFactor, res.body.pwdMinLength, res.body.pwdage], ["admins", P.pwdMinLength, P.pwdage], "изменена только twoFactor");
+    assert.status(await policyPatch(env, { twoFactor: "all" }), 422, "VALIDATION_FAILED", "значение вне списка");
+  }, { needs: ["getAccessPolicy", "patchAccessPolicy"] });
+
   test("Политика паролей (0.47.0): срок пароля один у политики и у устаревших опций sec.pwdage — правка одного меняет другое, версия и событие; длина без сложности не переписывает сложность справочника", async () => {
     const env = await makeEnv({ fixturePatch: { reference: { access: { passwordPolicy: { minLength: 8, letter: true, digit: false, notLogin: false } } } } });
     const P = await env.ok("GET", "/access/policy");

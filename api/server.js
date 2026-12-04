@@ -2348,7 +2348,7 @@
        она собирается из reference.access.passwordPolicy и sec.pwdage опций, прочее — умолчания контракта: прежнее поведение.
        Справочник её только показывает: правка политики переписывает reference.access.passwordPolicy, проверка пароля читает его.
        Вход стенд не моделирует: блокировку, адреса клиентов, один вход и «Запомнить меня» он только хранит */
-    const POLICY_DEFAULTS = { pwdHistory: 0, pwdage: 0, lockAfterFails: 0, lockMinutes: 30, singleLogon: false, rememberMe: true, clientIpAllow: [],
+    const POLICY_DEFAULTS = { pwdHistory: 0, pwdage: 0, lockAfterFails: 0, lockMinutes: 30, singleLogon: false, rememberMe: true, twoFactor: "off", clientIpAllow: [],
       loginMinLength: 0, loginMinDigits: 0, loginNotRoleName: false };
     function accessPolicy() {
       if (db.accessPolicy) return db.accessPolicy;

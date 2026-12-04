@@ -218,7 +218,7 @@ UiCheck(async ({ ok, until, absent }) => {
   await until(() => chip("all"));
   ok(chip("all")?.textContent.includes("Агенты"), "срез «все» — подписью раздела: " + chip("all")?.textContent);
   // Страницы «Опций» — по видам и операциям системы
-  ok(typeof sysPageShown === "function" && !sysPageShown({ id: "ptz" }) && !sysPageShown({ id: "export" }) && sysPageShown({ id: "ntp" }), "страницы «Опций» VMS на agents не видны, общие — видны");
+  ok(typeof sysPageShown === "function" && !sysPageShown({ id: "ptz" }) && !sysPageShown({ id: "export" }) && !sysPageShown({ id: "ntp" }) && sysPageShown({ id: "region" }), "страницы «Опций» VMS на agents не видны (и «Время»: нет профиля vms.domain.time/1), общие — видны");
   ok(!sysOpts.some((o) => ["keys", "ptz", "cloud", "maps", "alarm", "export", "lic"].includes(o.id)), "sysOpts без страниц VMS: " + sysOpts.map((o) => o.id).join());
   // Система объявила пустой список разделов: рельс пуст, рабочая область это говорит
   {

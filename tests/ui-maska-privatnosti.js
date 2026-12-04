@@ -145,10 +145,12 @@ UiCheck(async ({ ok, until }) => {
   // Вид маски — из опции домена
   const dom = domains.find((x) => x.id === nodeDomainId(find(CAM).n));
   ok(ov().querySelector(".pm-a")?.getAttribute("fill") === "url(#pmMos)", "мозаика — узор pmMos");
-  optDomStore(dom)["sec.mask"] = "black";
+  // Опция — свойство privacyMask домена (vms.domain.video/1)
+  const prWas = unitProps.get(dom.id);
+  unitProps.set(dom.id, { ...(prWas || {}), privacyMask: "black" });
   pmRepaint(find(CAM).n);
   ok(ov().querySelector(".pm-a")?.getAttribute("fill") === "#000" && sum().endsWith("чёрная заливка"), "опция «Чёрная заливка» — чёрные области и итог");
-  optDomStore(dom)["sec.mask"] = "mosaic";
+  if (prWas) unitProps.set(dom.id, prWas); else unitProps.delete(dom.id);
   pmRepaint(find(CAM).n);
 
   // Сохранить и отменить
