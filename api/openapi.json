@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Конфигуратор — API",
-    "version": "0.59.0",
+    "version": "0.60.0",
     "description": "Контракт конфигуратора: всё, что интерфейс читает и меняет. Источник истины: встроенный сервер прототипа (api/server.js) и бэкенд отвечают по нему. Договорённости — api/README.md: версии записей (ETag / If-Match, 428, 412), ошибки application/problem+json с машинным code, групповые операции с частичным успехом и idempotencyKey, поток событий SSE. Система может поддерживать не весь контракт: что она умеет — GET /reference → capabilities; остальные операции отвечают 404 NO_ROUTE, неподдержанные виды устройств и настройки — 422 NOT_SUPPORTED. Операции с тегом test-support есть только на тестовом стенде. Форма работает с одним адресом входа, другой — только если этот недоступен. Список операций, откат и память idempotencyKey у каждого адреса свои: после 5xx и смены адреса запись сперва перечитывается. Версия одной записи на разных адресах может отличаться: 412 и перечитывание. У изменений чужого кластера at — время, когда их увидели.",
     "license": {
       "name": "Внутренний документ",
@@ -2636,6 +2636,50 @@
         }
       }
     },
+    "/licenses/activation-request": {
+      "post": {
+        "operationId": "requestLicenseActivation",
+        "tags": [
+          "settings"
+        ],
+        "summary": "Файл запроса активации",
+        "description": "С 0.60.0. Офлайн-активация для компьютера без интернета: сервер готовит файл запроса активации (HID компьютера и серийный номер). Человек отдаёт файл на сайт активации и получает файл ключа; ключ добавляет POST /licenses/keys с fileId. Без serial — запрос бесплатной версии. Ответ — временный файл, как у POST /files (срок — expiresAt), и ссылка url на него. Возможность системы: операция в capabilities.operations; нет — консоль кнопку не показывает. Ключ с этим serial уже есть — 409 IDENTIFIER_TAKEN, field: serial; пустой serial — 422 VALIDATION_FAILED, field: serial; номер, которого сервер не знает, — 422 VALIDATION_FAILED, field: serial, params.reason unknownSerial. Запись журнала аудита",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LicenseActivationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Файл запроса готов",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseActivationFile"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/licenses/keys/{id}": {
       "get": {
         "operationId": "getLicenseKey",
@@ -2792,6 +2836,48 @@
             "$ref": "#/components/responses/Problem"
           },
           "428": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/licenses/keys/{id}/file": {
+      "get": {
+        "operationId": "getLicenseKeyFile",
+        "tags": [
+          "settings"
+        ],
+        "summary": "Ссылка на файл ключа",
+        "description": "С 0.60.0. Файл ключа — чтобы сохранить его перед снятием и поставить ключ на другой сервер. Ссылка — как у файлов экспорта: брать перед самым скачиванием, срок — expiresAt. Ключ, добавленный номером, тоже имеет файл: его сервер получил при активации. Возможность системы: операция в capabilities.operations; нет — консоль файл не предлагает. Каждый вызов даёт новую ссылку: ответ не кэшируют (Cache-Control: no-store). Нет ключа — 404",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "id ключа"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Готово",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseKeyFileLink"
+                }
+              }
+            }
+          },
+          "404": {
             "$ref": "#/components/responses/Problem"
           },
           "401": {
@@ -20726,9 +20812,33 @@
           },
           "version": {
             "type": "string"
+          },
+          "edition": {
+            "type": "string",
+            "description": "С 0.60.0: редакция ключа — открытая строка, значения задаёт система. Консоль знает одно значение: free — бесплатная версия (консоль отмечает её и показывает пределы ключа, features); незнакомое значение показывает как есть. Нет поля — обычный ключ"
           }
         },
         "description": "Ключ лицензии. Действует на один домен или на несколько"
+      },
+      "LicenseKeyFileLink": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "url",
+          "expiresAt"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Адрес файла ключа с токеном: дверь отдаёт его attachment; брать перед самым скачиванием. stub:// — подставной файл стенда"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "До какого времени адрес действует"
+          }
+        },
+        "description": "С 0.60.0: ссылка на файл ключа лицензии"
       },
       "LicenseKeyCreate": {
         "type": "object",
@@ -20745,6 +20855,59 @@
           }
         },
         "description": "Ровно одно из двух: serial или fileId"
+      },
+      "LicenseActivationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "serial": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Серийный номер ключа. Нет поля — запрос бесплатной версии (LicenseKey.edition free)"
+          }
+        },
+        "description": "С 0.60.0: что активировать офлайн. Ответ активации потом идёт в POST /licenses/keys с fileId"
+      },
+      "LicenseActivationFile": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "type",
+          "size",
+          "expiresAt",
+          "url"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "id временного файла"
+          },
+          "name": {
+            "type": "string",
+            "description": "Имя файла, которое дал сервер: например activation-<serial>.req"
+          },
+          "type": {
+            "type": "string",
+            "description": "Тип MIME файла, который сделал сервер"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Размер в байтах"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Пока на файл никто не ссылается, сервер удаляет его после этого времени"
+          },
+          "url": {
+            "type": "string",
+            "description": "Адрес файла с токеном: дверь отдаёт его attachment; действует до expiresAt файла. stub:// — подставной файл стенда"
+          }
+        },
+        "description": "С 0.60.0: файл запроса активации — временный файл, как FileUpload, и ссылка на него. В контракте нет пути, которым скачивают временный файл, поэтому ссылка — в ответе"
       },
       "LicenseKeyLimit": {
         "type": "object",

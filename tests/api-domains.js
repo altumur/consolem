@@ -608,6 +608,46 @@
     }
   }, { needs: ["listLicenseKeys", "createLicenseKey", "getLicenseKey", "patchLicenseKey", "deleteLicenseKey", "listLicenses", "listUnits"] });
 
+  // Пункт A32 отчёта о пробелах, запрос 135752Z и ответ владельца (контракт 0.60.0): файл запроса активации, редакция ключа, файл ключа
+  test("Лицензии 0.60.0: файл запроса активации — с номером и без (бесплатная версия), пустой номер — 422, номер существующего ключа — 409; edition — строка", async () => {
+    const env = await makeEnv();
+    const keys = await env.list(KEYS);
+    if (FX.licenseKeys && FX.licenseKeys.some((k) => k.edition)) assert.ok(keys.some((k) => typeof k.edition === "string"), "ключ набора с edition отдаёт её");
+    keys.filter((k) => "edition" in k).forEach((k) => assert.ok(typeof k.edition === "string" && k.edition.length > 0, `${k.id}: edition — непустая строка`));
+    const file = (b) => env.call("POST", "/licenses/activation-request", b);
+    // Без номера — запрос бесплатной версии: его делает любая система с этой операцией
+    const free = await file({});
+    assert.status(free, 201, null, "без номера — запрос бесплатной версии");
+    const f = free.body;
+    assert.ok(f.id && f.name && f.type && f.size > 0 && !isNaN(Date.parse(f.expiresAt)), "файл: id, имя, тип, размер, срок");
+    assert.ok(typeof f.url === "string" && f.url.length > 0, "ссылка на файл");
+    // Выдуманный номер: система, которая сверяет номера, вправе ответить unknownSerial
+    const withSerial = await file({ serial: "AX-PRO-ACT-0600" });
+    if (withSerial.status === 201) assert.ok(withSerial.body.id !== f.id && withSerial.body.url, "файл по номеру — другой, со ссылкой");
+    else {
+      assert.status(withSerial, 422, "VALIDATION_FAILED", "номер, которого система не знает");
+      assert.eq([withSerial.body.field, (withSerial.body.params || {}).reason], ["serial", "unknownSerial"], "поле и причина");
+    }
+    const empty = await file({ serial: " " });
+    assert.status(empty, 422, "VALIDATION_FAILED", "пустой номер");
+    assert.eq(empty.body.field, "serial", "поле — serial");
+    if (keys.length) {
+      const taken = await file({ serial: keys[0].serial });
+      assert.status(taken, 409, "IDENTIFIER_TAKEN", "ключ с этим номером уже есть");
+      assert.eq(taken.body.field, "serial", "поле — serial");
+    }
+  }, { needs: ["listLicenseKeys", "requestLicenseActivation"] });
+
+  test("Лицензии 0.60.0: ссылка на файл ключа — url и срок; нет ключа — 404", async () => {
+    const env = await makeEnv();
+    const keys = await env.list(KEYS);
+    assert.ok(keys.length > 0, "в наборе есть ключи");
+    const link = await env.ok("GET", `${K(keys[0].id)}/file`);
+    assert.ok(typeof link.url === "string" && link.url.length > 0, "ссылка");
+    assert.ok(!isNaN(Date.parse(link.expiresAt)), "срок ссылки — дата");
+    assert.status(await env.call("GET", `${K("lk-net-takogo")}/file`), 404, "NOT_FOUND", "нет ключа");
+  }, { needs: ["listLicenseKeys", "getLicenseKeyFile"] });
+
   // Профиль vms.server/1 1.4 (пробелы A22–A25): версии и состояние сервера, журнал, сеть. Серверы берутся из системы, а не номерами набора
   const serverList = (env) => env.list("/units?kind=server");
   const liveServer = async (env) => (await serverList(env)).find((s) => s.status && s.status.link === "online" && (s.properties || {}).allocated !== false);

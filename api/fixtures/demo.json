@@ -71356,6 +71356,38 @@
     "10000004-0000-4000-8000-000000000000"
    ],
    "version": "1"
+  },
+  {
+   "id": "lk-3",
+   "serial": "FREE-2026-0003",
+   "product": "free",
+   "edition": "free",
+   "expiresAt": null,
+   "state": "active",
+   "stateText": null,
+   "features": [
+    {
+     "code": "cameras",
+     "label": {
+      "key": "license.cameras",
+      "text": "Камеры",
+      "lang": "ru"
+     },
+     "used": 0,
+     "total": 16,
+     "domains": [
+      {
+       "domainId": "10000003-0000-4000-8000-000000000000",
+       "used": 0,
+       "limit": null
+      }
+     ]
+    }
+   ],
+   "domainIds": [
+    "10000003-0000-4000-8000-000000000000"
+   ],
+   "version": "1"
   }
  ],
  "journal": [
@@ -72458,9 +72490,11 @@
     "listLicenses",
     "listLicenseKeys",
     "createLicenseKey",
+    "requestLicenseActivation",
     "getLicenseKey",
     "patchLicenseKey",
     "deleteLicenseKey",
+    "getLicenseKeyFile",
     "listJournal",
     "listJournalFacets",
     "exportJournal",

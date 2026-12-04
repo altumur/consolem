@@ -3247,6 +3247,7 @@
           domains: f.domains.map((d) => ({ domainId: d.domainId, used: d.used, limit: d.limit == null ? null : d.limit, observedAt: online(d.domainId) ? iso(now()) : d.observedAt || iso(now()) })) })),
         domainIds: k.domainIds.slice(), version: k.version };
       if (k.fileId) out.fileId = k.fileId;
+      if (k.edition) out.edition = k.edition;
       return out;
     }
     const keyChanged = (k, reason) => send("license.changed", Object.assign({ kind: "licenseKey", entityId: k.id }, reason === "removed" ? {} : { version: k.version }, { payload: { reason } }));
@@ -3288,8 +3289,12 @@
           owners: all.slice(0, OWNERS_MAX), ownersTotal: all.length });
       }));
     }
-    // Что стенд «прочёл» из ключа: серийный номер с DEMO — демо на 30 дней, иначе professional на год; 32 камеры и 4 точки СКУД
+    // Что стенд «прочёл» из ключа: серийный номер с DEMO — демо на 30 дней, иначе professional на год; 32 камеры и 4 точки СКУД.
+    // Номер с начала FREE- или файл ключа с имени free… (0.60.0) — бесплатная версия: edition free, без срока, 16 камер, без СКУД
     function keyRead(serial) {
+      if (/^(FREE-|FILE-FREE)/i.test(serial)) return { product: "free", edition: "free", expiresAt: null, state: "active", stateText: null,
+        features: [{ code: "cameras", label: { key: "license.cameras", text: "Камеры", lang: "ru" }, total: 16, domains: [] },
+          { code: "acfa", label: { key: "license.acfa", text: "Точки СКУД", lang: "ru" }, total: 0, domains: [] }] };
       const demo = /DEMO/i.test(serial);
       return { product: demo ? "demo" : "professional", expiresAt: iso(now() + (demo ? 30 : 365) * 86400000), state: "active", stateText: null,
         features: [{ code: "cameras", label: { key: "license.cameras", text: "Камеры", lang: "ru" }, total: demo ? 4 : 32, domains: [] },
@@ -3317,6 +3322,27 @@
       licenseKeys().push(k);
       keyChanged(k, "added");
       return one(keyOut(k), 201);
+    }
+    // Файл запроса активации (0.60.0): временный файл, как у POST /files. Стенд не знает номеров, которые начинаются с UNKNOWN;
+    // без serial — запрос бесплатной версии. Сайт активации стенд не изображает: файл ключа человек загружает сам (POST /files)
+    function activationRequest(body) {
+      body = body || {};
+      if (body.serial !== undefined && (typeof body.serial !== "string" || !body.serial.trim())) return problem(422, "VALIDATION_FAILED", "Серийный номер пустой", { field: "serial" });
+      const serial = body.serial === undefined ? null : body.serial.trim();
+      if (serial && /^UNKNOWN/i.test(serial)) return problem(422, "VALIDATION_FAILED", "Сервер не знает этот серийный номер", { field: "serial", params: { reason: "unknownSerial" } });
+      if (serial && licenseKeys().some((k) => k.serial === serial)) return problem(409, "IDENTIFIER_TAKEN", "Ключ с этим серийным номером уже есть", { field: "serial", params: { serial } });
+      const text = `ACTIVATION-REQUEST\nserial=${serial || "FREE"}\nhid=STAND-${hashOf(me || "stand").toString(36).toUpperCase()}\n`;
+      const id = `f${(++fileSeq).toString(36)}${now().toString(36)}`;
+      const f = { id, name: `activation-${serial || "free"}.req`, type: "application/octet-stream", size: text.length, data: text, owner: me, expiresAt: now() + FILE_TTL_MS, claimed: false };
+      files.set(id, f);
+      return { status: 201, body: Object.assign(fileOut(f), { url: `stub://files/${id}/${encodeURIComponent(f.name)}?t=stub-${newVersion()}` }) };
+    }
+    // Ссылка на файл ключа (0.60.0): у стенда — подставной адрес stub://, срок — limits.linkTtlSec экспорта или 5 минут
+    function keyFileLink(id) {
+      const k = licenseKeys().find((x) => x.id === id);
+      if (!k) return notFound("Ключ лицензии");
+      const ttl = (((db.stand || {}).exportReference || {}).limits || {}).linkTtlSec || 300;
+      return { status: 200, body: { url: `stub://licenses/${k.id}/${encodeURIComponent(k.serial)}.lic?t=stub-${newVersion()}`, expiresAt: iso(now() + ttl * 1000) } };
     }
     function keyPatch(id, body, headers) {
       const k = licenseKeys().find((x) => x.id === id);
@@ -5990,6 +6016,8 @@
       ["GET", "/licenses", (p, q) => licensesList(q)],
       ["GET", "/licenses/keys", () => items(licenseKeys().map(keyOut))],
       ["POST", "/licenses/keys", (p, q, body) => keyCreate(body)],
+      ["POST", "/licenses/activation-request", (p, q, body) => activationRequest(body)],
+      ["GET", "/licenses/keys/{id}/file", (p) => keyFileLink(p.id)],
       ["GET", "/licenses/keys/{id}", (p) => {
         const k = licenseKeys().find((x) => x.id === p.id);
         return k ? one(keyOut(k)) : notFound("Ключ лицензии");
