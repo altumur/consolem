@@ -5938,10 +5938,11 @@ async function unitsStepsNow(items){
 }
 // Удалить выбранное одним групповым запросом, как база: POST /objects/delete (до selectMax за раз, больше — пачками).
 // Каскад — у сервера; уже удалённый вместе с родителем из того же запроса — удалён. Итог — {done: uid, failed: [{id, code}]}
-async function unitsDelete(ids){
+// opts — параметры удаления по uid ({[uid]: {keepFiles}}, UnitKind.deleteOptions вида): уходят в items[].options
+async function unitsDelete(ids,opts){
   const done=[],failed=[];
   for(let i=0;i<ids.length;i+=LIM.selectMax){
-    const items=ids.slice(i,i+LIM.selectMax).map(id=>({id,version:hwVer.get(id)}));
+    const items=ids.slice(i,i+LIM.selectMax).map(id=>({id,version:hwVer.get(id),...(opts?.[id]?{options:opts[id]}:{})}));
     const r=await API.post("/objects/delete",{idempotencyKey:opKey(),items});
     done.push(...r.done);failed.push(...r.failed);
   }
@@ -7011,7 +7012,7 @@ function baseFormHtml(n,tabId){
   let lead=nameH;
   if(!groups.size)groups.set(i18n(SF_GROUP),[]);
   groups.forEach((fs,g)=>{
-    const body=fs.map(([f,p])=>sfSubForm(p)?sfEntries(p).map(([k,sp])=>sfFieldHtml("xcard",n.id,`${f}.${k}`,sp,sfSubGet(vals,`${f}.${k}`,sp),{ro:!!n.derived||!!own||!can("patchUnit")||!!p.readOnly||!!p["x-future"]||sheet&&DET_SHEET_RO.has(f)||sfReadOnly(sp),err:err[`${f}.${k}`],schema:p,desc:sheet})).join(""):sfFieldHtml("xcard",n.id,f,p,vals[f],{ro:!!n.derived||sfReadOnly(p)||!!own||sheet&&DET_SHEET_RO.has(f),kindNote:sheet&&DET_SHEET_RO.has(f),err:err[f],req:req.has(f),schema,only:extra.has(f),newer:newer[f],desc:sheet,manual:sheet&&!!p["x-ui-manual"]&&sfEmpty(vals[f])})).join("");
+    const body=fs.map(([f,p])=>sfSubForm(p)?sfEntries(p).map(([k,sp])=>sfFieldHtml("xcard",n.id,`${f}.${k}`,sp,sfSubGet(vals,`${f}.${k}`,sp),{ro:!!n.derived||!!own||!can("patchUnit")||!!p.readOnly||!!p["x-future"]||sheet&&DET_SHEET_RO.has(f)||sfReadOnly(sp),err:err[`${f}.${k}`],schema:p,desc:sheet})).join(""):sfFieldHtml("xcard",n.id,f,p,vals[f],{ro:!!n.derived||sfReadOnly(p)||!!own||!can("patchUnit")||sheet&&DET_SHEET_RO.has(f),kindNote:sheet&&DET_SHEET_RO.has(f),err:err[f],req:req.has(f),schema,only:extra.has(f),newer:newer[f],desc:sheet,manual:sheet&&!!p["x-ui-manual"]&&sfEmpty(vals[f])})).join("");
     out+=`<div class="card" data-schema-card><div class="ch">${escHtml(g)}</div><div class="cb"><div class="g">${lead}${body||(lead?"":`<span class="sub">${i18n("Полей нет")}</span>`)}</div></div></div>`;
     lead="";
   });
@@ -9538,17 +9539,21 @@ async function appLoad(){
   appEnsureShown();
 }
 // Журнал и лицензии при старте не нужны: читаются при заходе в раздел
-let logLoaded=null,licLoaded=null,licReady=false;
+let logLoaded=null,licLoaded=null,licReady=false,licErr=null;
 function journalLoad(){
   if(logLoaded)return logLoaded;
   return logLoaded=Promise.resolve(can("listJournal")?API.get("/journal"):{items:[]}).then(jr=>{
     LOG_ROWS.length=0;jr.items.forEach(e=>LOG_ROWS.push(logRow(e)));
   },()=>{logLoaded=null});
 }
+// Итог — true, если прочитаны. Отказ запоминается (licErr): строка, которая ждёт лицензий, показывает его и не повторяет запрос
+// сама — иначе отказ сервера дал бы цикл «запрос → перерисовка → запрос». Повтор — заход в раздел или «Повторить» (licRetry)
 function licLoad(){
   if(licLoaded)return licLoaded;
-  return licLoaded=Promise.resolve(can("listLicenses")?API.get("/licenses"):{items:[]}).then(l=>{licenses=l.items;licReady=true},()=>{licLoaded=null});
+  licErr=null;
+  return licLoaded=Promise.resolve(can("listLicenses")?API.get("/licenses"):{items:[]}).then(l=>{licenses=l.items;licReady=true;return true},e=>{licErr=e||{};licLoaded=null;return false});
 }
+function licRetry(){licLoad().then(()=>paint());paint()}
 // ── Разделы приложения от системы ──────────────────────────────────────────
 // Разделы рельса объявляет система: GET /reference → capabilities.sections (AppSection {id, label?, icon?}, контракт 0.27.0),
 // в порядке рельса. APP_SECTION — раздел консоли → код раздела у системы. Раздел виден, если система его объявила и
@@ -14701,10 +14706,13 @@ function filtStepPending(){
   if(nx!=null){hitStep.pending=null;filtGo(nx)}
   else if(end){hitStep.pending=null;if(ids.length)filtGo(ids[0])}
 }
+// Открыто окно поверх страницы: мастер и окна (.mask), подтверждение и окна .confirm (#confirm, #bmodal, #schdlg,
+// #geodlg), окно файлов (#spwin). Клавиши страницы под ним не действуют: выбор под окном потерял бы его правку
+function modalOpen(){return!!document.querySelector(".mask.open,.confirm.open,.sp-mask.open")}
 document.addEventListener("keydown",e=>{
   if(e.key!=="F3"||e.ctrlKey||e.metaKey||e.altKey||!filtStepOn())return;
   // Открытое окно или ввод в другом поле: F3 — не шаг по дереву
-  if(document.querySelector("#wiz.open,.modal.open,#confirm.open"))return;
+  if(modalOpen())return;
   if(e.target!==document.getElementById("gq")&&e.target.closest?.("input,textarea,select,[contenteditable]"))return;
   e.preventDefault();filtStep(e.shiftKey?-1:1);
 });
@@ -15153,7 +15161,7 @@ function fldSp(l,v,spec,key,hint,pw){
   return`<div><label>${i18n(l)}</label><div class="gb-in"><input type="${isPw?"password":"text"}" ${isPw?'autocomplete="new-password"':""} ${isPw&&pw?`placeholder="${i18n("задан. Чтобы изменить, ввести новый")}"`:""} value="${escHtml(d??"")}" data-df="${escHtml(l)}" data-orig="${escHtml(v??"")}" data-sp="${escHtml(key)}" ${onEv("input",["cardFld",onEv.el])}>${b}</div>${hint?`<div class="bk-hint">${i18n(hint)}</div>`:""}</div>`;
 }
 function fldRo(l,v){return `<div><label>${i18n(l)}</label><input type="text" value="${escHtml(v??"")}" readonly disabled></div>`}
-function sl(l,a,cur){cur=cardFldOrig(l,cur);const d=cardFldVal(l,cur);return `<div><label>${i18n(l)}</label><select data-df="${escHtml(l)}" data-orig="${escHtml(cur??"")}" ${onEv("change",["cardFld",onEv.el])}>${a.map(x=>`<option value="${escHtml(x)}" ${x===d?"selected":""}>${i18n(x)}</option>`).join("")}</select></div>`}
+function sl(l,a,cur){cur=cardFldOrig(l,cur);const d=cardFldVal(l,cur);return `<div><label>${i18n(l)}</label><select data-df="${escHtml(l)}" data-orig="${escHtml(cur??"")}" ${onEv("change",["cardFld",onEv.el])}>${a.map(x=>`<option value="${escHtml(x)}" ${x===d?"selected":""}>${escHtml(i18n(x))}</option>`).join("")}</select></div>`}
 // ── Шаблон экспорта PDF: образец страницы и черновик (из прототипа 130, пробелы B20 и F87) ──
 // Свойство домена export (профиль vms.domain.export/1): ориентация, шрифт, начертание, размер, цвет, места блоков
 // (комментарий, кадр, дата и время), фон и водяной знак файлами (POST /files → id), непрозрачность и область знака.
@@ -28205,7 +28213,8 @@ function ttReady(st){return st.ovs.filter(o=>!ttCheck(o.pts).block.length)}
 function ttLicHtml(n){
   // Лицензии читаются один раз (licLoad), пока их нет — строки нет: «нет лицензий» до ответа сервера была бы неправдой
   if(!can("listLicenses"))return`<p class="sub tt-lic">${i18n("Консоль не знает, сколько лицензий Tag-n-Track в ключе.")}</p>`;
-  if(!licReady){licLoad().then(()=>{if(app==="hw")paint()});return""}
+  if(!licReady&&licErr)return`<p class="sub tt-lic bad" data-lic-fail>${i18n("Консоль не прочитала лицензии.")} <button type="button" class="lk" ${onEv("click",["licRetry"])}>${i18n("Повторить")}</button></p>`;
+  if(!licReady){if(!licLoaded)licLoad().then(()=>{if(app==="hw")paint()});return""}
   const k=licenses.find(x=>x.kind==="tagTrackPro");if(!k)return`<p class="sub tt-lic bad">${i18n("В ключе нет лицензий Tag-n-Track. Слежение не заработает")}</p>`;
   return`<p class="sub tt-lic">${lu("lock",13)}${i18n("Лицензии Tag-n-Track")}: ${i18n("занято")} ${k.used} ${i18n("из")} ${k.total}</p>`;
 }
@@ -28748,7 +28757,7 @@ function otBodyHtml(n){
 }
 function otFormHtml(n,a,i,ro){
   const bad=!otFits(a),fid=`ot-${i}`,id=n.id,ev=(k,v)=>onEv("change",["otSet",id,a.id,k,v]);
-  const sel=(k,opts,cur=a[k])=>`<select id="${fid}-${k}" ${ev(k,onEv.value)}>${opts.map(([v,t])=>`<option value="${escHtml(v)}" ${String(v)===String(cur)?"selected":""}>${i18n(t)}</option>`).join("")}</select>`;
+  const sel=(k,opts,cur=a[k])=>`<select id="${fid}-${k}" ${ev(k,onEv.value)}>${opts.map(([v,t])=>`<option value="${escHtml(v)}" ${String(v)===String(cur)?"selected":""}>${escHtml(i18n(t))}</option>`).join("")}</select>`;
   const other=!OT_COLORS.some(x=>x[0]===a.color);
   const quick=OT_COLORS.map(([c,l],j)=>{const on=a.color===c,tab=on||other&&j===0;return`<button type="button" id="${fid}-c${j}" class="ot-c${on?" on":""}" role="radio" aria-checked="${on}" tabindex="${tab?0:-1}" aria-label="${i18n(l)}" data-tip="${i18n(l)}" style="--c:${c}" ${onEv("click",["otSet",id,a.id,"color",c])} ${onEv("keydown",["otColorKey",id,a.id,j,onEv.event])}></button>`}).join("");
   const sz=otSize(n),ht=otHeight(n);
@@ -29612,7 +29621,7 @@ function posTog(id,k){const n=find(id)?.n;if(!n)return;n[k]=!posVal(n,k);setD(tr
 // Поля кассы по ключу k: метка правила 2 версии профиля (pfa) — у всех полей posChk, posSel и posNum сразу
 function posChk(id,n,k,label,hint=""){return`<label class="chk pos-chk"${pfa(n,k)}><input type="checkbox" ${posVal(n,k)?"checked":""} ${onEv("change",["posTog",`${id}`,k])}> ${i18n(label)}${hint?`<span class="sub">${i18n(hint)}</span>`:""}</label>`}
 function posSel(id,k,label,opts,cur){
-  return`<div${pfa(find(id)?.n,k)}><label>${i18n(label)}</label><select ${onEv("change",["posSet",`${id}`,k,onEv.value])}>${opts.map(o=>{const[v,t]=Array.isArray(o)?o:[o,o];return`<option value="${escHtml(v)}" ${String(v)===String(cur)?"selected":""}>${i18n(t)}</option>`}).join("")}</select></div>`;
+  return`<div${pfa(find(id)?.n,k)}><label>${i18n(label)}</label><select ${onEv("change",["posSet",`${id}`,k,onEv.value])}>${opts.map(o=>{const[v,t]=Array.isArray(o)?o:[o,o];return`<option value="${escHtml(v)}" ${String(v)===String(cur)?"selected":""}>${escHtml(i18n(t))}</option>`}).join("")}</select></div>`;
 }
 function posNum(id,n,k,label){
   const p=nodeProps(n)[k]||{},v=posVal(n,k);
@@ -30789,8 +30798,13 @@ function srvNetEdited(n){
   const rl=SRV_FLD.portRangeSize,pl=SRV_FLD.publicIp,def=srvRangeLim(n).def??"";
   return String(cardFldOrig(rl,def)??"").trim()!==srvRangeNow(n)||String(cardFldOrig(pl,"")??"").trim()!==srvPubIpNow(n);
 }
+// Поле размера правили: значение не то, что пришло с сервера (стёртое поле — тоже правка)
+function srvRangeEdited(n){const l=SRV_FLD.portRangeSize,o=cardFldOrig(l,srvRangeLim(n).def??"");return srvRangeNow(n)!==String(o??"").trim()}
+// Пустое поле, которое правили, — тоже ошибка: шаг ушёл бы с числом 0 (F15). Пустое поле без правки (сервер не назвал
+// размер) план не закрывает: шага по нему нет
 function srvNetBlock(n){
-  if(!(n&&handOf(n,"server")&&"portRangeSize" in kindProps(nodeKind(n))&&srvRangeNow(n)!==""))return"";
+  if(!(n&&handOf(n,"server")&&"portRangeSize" in kindProps(nodeKind(n))))return"";
+  if(srvRangeNow(n)==="")return srvRangeEdited(n)&&srvRangeErr(n)?"Исправить ошибки на вкладке «Сеть»":"";
   const err=srvRangeErr(n);
   return err&&(err!==srvOverErr(n)||srvNetEdited(n))?"Исправить ошибки на вкладке «Сеть»":"";
 }
@@ -41454,7 +41468,8 @@ function pruneSelectionToVisible(){
   [...wizd.devSelected].forEach(id=>{if(!vis.has(id))wizd.devSelected.delete(id)});
   if(!wizd.devSelected.size)wizd.devSelectedOnly=false;
 }
-function setDeviceFilter(v){wizd.devFilter=v;typeLater("wdev",late=>wizFiltPaint("devFilter",late),!String(v||"").trim())}
+// Отметка скрытых поиском снимается, как у фильтра по IP: счёт на «В план (N)» — столько, сколько уйдёт в план
+function setDeviceFilter(v){wizd.devFilter=v;typeLater("wdev",late=>{pruneSelectionToVisible();wizFiltPaint("devFilter",late)},!String(v||"").trim())}
 function toggleDeviceFiltPop(e){
   e?.stopPropagation?.();
   // Колонка фильтра выезжает и уезжает плавно; список рядом сужается вместе с ней.
@@ -43598,24 +43613,32 @@ function avCreate(){
   const nas=archAddr(a)==="nas",f=avList(a).find(x=>x.key===av.found);if(!f)return;
   avToPlan(a,protoVolOf(f,nas?av.nas:null));
 }
-// ЗАГЛУШКА: выбор «оставить файлы» на сервер не уходит. В контракте 0.12.0 у
-// DELETE /units/{uid} нет такого параметра: запрос api/requests/2026-11-13-151549Z-mockup-delete-keep-files-request.md.
-// Прототип помнит выбор в памяти страницы и называет его в тосте.
+// Выбор «оставить файлы» уходит на сервер параметром удаления keepFiles (UnitKind.deleteOptions вида, с контракта 0.44.0):
+// в DELETE /units/{uid} — строкой запроса ?keepFiles=true|false, в POST /objects/delete — items[].options.
+// Нет параметра у вида — нет и выбора в окне, и слов о файлах в тосте. Отмечен по умолчанию default из схемы.
 // Выбор есть и у блочного, и у объектного хранилища. Слова разные только по адресу: облако держит
 // записи объектами в папке бакета, диск и NAS — файлами, и блочного, и объектного типа.
 function archObjectFiles(a){return archAddr(a)==="bucket"}
 // obj — все хранилища в окне облачные: тогда слова про объекты в папке бакета
-function delFilesHtml(obj){
+// opt — описание параметра keepFiles из deleteOptions вида; нет — выбора нет
+function delFilesHtml(obj,opt){
+  if(!opt)return"";
+  const on=opt.default===true;
   const keep=obj?"Оставить объекты в папке бакета. Новое хранилище сможет подключить их с записями.":"Оставить файлы записей. Новое хранилище сможет подключить их с записями.";
   const drop=obj?"Удалить объекты из папки бакета. Консоль не сможет вернуть записи.":"Удалить файлы записей. Консоль не сможет вернуть записи.";
   return`<div class="confirm-files">
-      <label class="confirm-opt"><input type="radio" name="delFiles" value="keep" checked><span>${i18n(keep)}</span></label>
-      <label class="confirm-opt"><input type="radio" name="delFiles" value="drop"><span>${i18n(drop)}</span></label>
+      <label class="confirm-opt"><input type="radio" name="delFiles" value="keep"${on?" checked":""}><span>${i18n(keep)}</span></label>
+      <label class="confirm-opt"><input type="radio" name="delFiles" value="drop"${on?"":" checked"}><span>${i18n(drop)}</span></label>
     </div>`;
 }
-// Выбор читают в момент подтверждения: окно уже закрыто, но разметка ещё на месте
-function delFilesKeep(){return document.querySelector('#confirmMsg input[name="delFiles"]:checked')?.value!=="drop"}
+// Параметр keepFiles вида узла (хранилище, том): описание из deleteOptions или null
+function keepFilesOpt(n){return KINDS.get(nodeKind(n))?.deleteOptions?.properties?.keepFiles||null}
+// Выбор читают в момент подтверждения: окно уже закрыто, но разметка ещё на месте. Выбора нет — null
+function delFilesKeep(){const v=document.querySelector('#confirmMsg input[name="delFiles"]:checked')?.value;return v?v==="keep":null}
+// Строка запроса DELETE /units/{uid} с выбором; выбора нет — пусто
+function delFilesQuery(keep){return keep==null?"":`?keepFiles=${keep}`}
 function delFilesToast(a,keep,done){
+  if(keep==null)return i18n(done);
   const obj=archObjectFiles(a);
   if(keep)return`${i18n(done)}. ${i18n(obj?"Консоль оставила объекты в папке бакета.":"Консоль оставила файлы записей.")}`;
   return`${i18n(done)}. ${i18n(obj?"Консоль удалила и объекты в папке бакета.":"Консоль удалила и файлы записей.")}`;
@@ -43635,10 +43658,10 @@ function deleteVolume(id){
   if(why){toast(i18n("Это последний том хранилища. Удалить можно хранилище целиком."));return}
   if(pendingDelHas(id)){toast("Консоль удалит том после отсчёта. Чтобы отменить, нажать «Отменить» в уведомлении");return}
   if(busyRefuse(id))return;
-  askConfirm("Удалить том",`<p>${i18n("Консоль удалит том «{v}» хранилища «{a}».").replace("{v}",()=>escHtml(vName)).replace("{a}",()=>escHtml(locName(a)))}</p>${delFilesHtml(archObjectFiles(a))}`,
+  askConfirm("Удалить том",`<p>${i18n("Консоль удалит том «{v}» хранилища «{a}».").replace("{v}",()=>escHtml(vName)).replace("{a}",()=>escHtml(locName(a)))}</p>${delFilesHtml(archObjectFiles(a),keepFilesOpt(v))}`,
     i18n("После подтверждения консоль покажет отсчёт и кнопку «Отменить»."),
     "Удалить",()=>{const keep=delFilesKeep();scheduleDelete([id],{label:`${i18n("Том")} «${vName}»`,commit:()=>{
-      API.del(`/units/${id}`,hwVer.get(id)).then(()=>{
+      API.del(`/units/${id}${delFilesQuery(keep)}`,hwVer.get(id)).then(()=>{
       const i=a.vols.indexOf(v);if(i>=0){a.vols.splice(i,1);hwIdxDrop()}
       hwVer.delete(id);
       if(archAddr(a)==="disk"&&a.server){VOL_SRV_DIRTY.add(a.server);volSrvRefresh()}
@@ -43658,11 +43681,11 @@ function deleteArchive(id){
   const n=archCameras(id).length;
   if(pendingDelHas(id)){toast("Консоль удалит хранилище после отсчёта. Чтобы отменить, нажать «Отменить» в уведомлении");return}
   if(busyRefuse(id))return;
-  askConfirm("Удалить хранилище",`<p>${i18n("Консоль удалит хранилище «{a}» и все его тома.").replace("{a}",()=>escHtml(locName(a)))} ${i18n("Томов:")} ${archVols(a).length}.</p>${delFilesHtml(archObjectFiles(a))}`,
+  askConfirm("Удалить хранилище",`<p>${i18n("Консоль удалит хранилище «{a}» и все его тома.").replace("{a}",()=>escHtml(locName(a)))} ${i18n("Томов:")} ${archVols(a).length}.</p>${delFilesHtml(archObjectFiles(a),keepFilesOpt(a))}`,
     (n?`${i18n("Перестанут писать камер:")} ${n}. ${i18n("Камеры останутся в системе, в разделе «Без записи».")} `:"")+i18n("После подтверждения консоль покажет отсчёт и кнопку «Отменить»."),
     "Удалить",()=>{const keep=delFilesKeep();scheduleDelete([id],{label:`«${locName(a)}»`,commit:()=>{
       // Камеры, что писали сюда, сервер переводит на следующее хранилище или выключает им запись
-      API.del(`/units/${id}`,hwVer.get(id)).then(()=>hwReload()).then(()=>{
+      API.del(`/units/${id}${delFilesQuery(keep)}`,hwVer.get(id)).then(()=>hwReload()).then(()=>{
       if(sel===id){const to=a.server||a.domain||sel;tab=tabOpen(find(to)?.n);sel=to}
       open.delete(id);setD(false);treeMatchCache.clear();searchMatchCache.clear();
       toast(delFilesToast(a,keep,"Хранилище удалено"));
@@ -47732,7 +47755,7 @@ document.onkeydown=e=>{
     if(["x","X","ч","Ч"].includes(e.key)){e.preventDefault();treeCut();return}
     if(["v","V","м","М"].includes(e.key)){e.preventDefault();treePaste(sel);return}
   }
-  if(e.key==="Escape"&&cutBuf&&app==="hw"&&!e.target.closest("input,textarea,select,[contenteditable]")&&!document.querySelector(".modal.open,#confirm.open,#tctx.open")){e.preventDefault();cutClear();return}
+  if(e.key==="Escape"&&cutBuf&&app==="hw"&&!e.target.closest("input,textarea,select,[contenteditable]")&&!modalOpen()&&!document.querySelector("#tctx.open")){e.preventDefault();cutClear();return}
   if(e.key===" "&&selMode&&app==="hw"&&!e.target.closest("input,textarea,select,button,[contenteditable]")){e.preventDefault();selChkClick(sel,selCtx);return}
   if(app==="hw"&&!e.target.closest("input,textarea,select,[contenteditable]")){
     if(e.key==="*"){e.preventDefault();treeExpandSiblings();return}
@@ -50642,14 +50665,19 @@ function confirmDeleteNodes(roots,back,skipped,lastVols){
   if(vl.length&&!one)lines.push(`${i18n("томов")}: ${vl.length}`);
   if(lastVols?.length)lines.push(`<span class="sub">${i18n("Не удаляются последние тома хранилищ")}: ${lastVols.length}. ${i18n("Удалить можно хранилище целиком.")}</span>`);
   if(skipped?.length)lines.push(`<span class="sub">${i18n("Не удаляются")}: ${bulkKinds(skipped).map(([k,c])=>`${escHtml(kindLabel(k).toLowerCase())} (${c})`).join(", ")} — ${i18n("сервер исключают из домена, а домен удаляют по одному, из его меню")}</span>`);
-  // Хранилища и тома в группе: тот же выбор по файлам, что и в одиночном удалении (ЗАГЛУШКА — см. delFilesHtml)
+  // Хранилища и тома в группе: тот же выбор по файлам, что и в одиночном удалении. Параметр keepFiles уходит
+  // только тем, у чьего вида он есть (items[].options): другому виду сервер отказал бы в нём
   const stores=[...ar,...vl.map(v=>archById(v.archId))].filter(Boolean);
-  const html=`<ul class="bk-del">${lines.map(l=>`<li>${l}</li>`).join("")}</ul>${stores.length?delFilesHtml(stores.every(archObjectFiles)):""}
+  const keepNodes=[...ar,...vl].filter(keepFilesOpt);
+  const keepOpt=keepNodes.length?{default:keepNodes.every(n=>keepFilesOpt(n).default===true)}:null;
+  const html=`<ul class="bk-del">${lines.map(l=>`<li>${l}</li>`).join("")}</ul>${keepOpt?delFilesHtml(stores.every(archObjectFiles),keepOpt):""}
     <p class="sub" style="margin:10px 0 0">${i18n("После подтверждения консоль покажет отсчёт и кнопку «Отменить».")}</p>`;
   const baseLabel=one?`«${locName(one)}»`:`${count} ${i18n(plural(count,"объект|объекта|объектов"))}`;
   askConfirm(one?`${i18n("Удалить")} «${escHtml(locName(one))}»?`:"Удалить выбранные объекты?",html,"","Удалить",()=>{
-    const fileNote=stores.length?` (${i18n(delFilesKeep()?"консоль оставит файлы записей":"консоль удалит файлы записей")})`:"";
-    scheduleDelete(roots,{label:baseLabel+fileNote,back});
+    const keep=delFilesKeep();
+    const fileNote=keep==null?"":` (${i18n(keep?"консоль оставит файлы записей":"консоль удалит файлы записей")})`;
+    const options=keep==null?null:Object.fromEntries(keepNodes.map(n=>[n.id,{keepFiles:keep}]));
+    scheduleDelete(roots,{label:baseLabel+fileNote,back,options});
   },{html:true,typeCount:count});
 }
 // opts.label — подпись в тосте вместо «N объектов»; opts.commit — своё
@@ -50657,7 +50685,7 @@ function confirmDeleteNodes(roots,back,skipped,lastVols){
 // перейти, если удалённый объект был открыт.
 function scheduleDelete(ids,opts={}){
   const key="del"+(++pendingSeq),delay=ids.length>3?15000:10000;
-  const p={key,ids,deadline:Date.now()+delay,delay,timer:null,paused:false,left:0,commit:opts.commit||null,back:opts.back||null,cancel:opts.cancel||null};
+  const p={key,ids,deadline:Date.now()+delay,delay,timer:null,paused:false,left:0,commit:opts.commit||null,options:opts.options||null,back:opts.back||null,cancel:opts.cancel||null};
   p.timer=setTimeout(()=>commitDelete(key),delay);
   pendingDel.set(key,p);
   if(!pendingTicker)pendingTicker=setInterval(tickPending,1000);
@@ -50693,7 +50721,7 @@ function commitDelete(key){
   const kinds=new Set(p.ids.map(id=>find(id)?.n.type));
   // Отсчёт кончился — удаляет сервер, одним запросом (POST /objects/delete, как база); каскады (дочерние, тома,
   // запись камер) — его, поэтому перечитывается то, что есть в кэше
-  unitsDelete(p.ids.filter(id=>hwVer.has(id))).then(res=>hwReload().then(()=>res)).then(res=>{
+  unitsDelete(p.ids.filter(id=>hwVer.has(id)),p.options).then(res=>hwReload().then(()=>res)).then(res=>{
     const n=res.done.length;
     p.ids.forEach(id=>open.delete(id));if(selFolder&&!folderById(selFolder))selFolder=null;
     if(!find(sel)){const b=p.back&&(find(p.back)||folderById(p.back))?p.back:domains[0]?.id;tab=tabOpen(find(b||sel)?.n);sel=b||sel;resetTreeSel(sel);expandTo(sel)}

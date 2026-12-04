@@ -118,6 +118,17 @@ UiCheck(async ({ ok, until, absent }) => {
   ok(await until(() => visibleDeviceResults().includes(f0) || f0.model.split(/[\s-]+/).length < 2, 3000), "слова модели — без учёта регистра");
   setDeviceFilter("");
   ok(await until(() => visibleDeviceResults().length === total, 3000), "пустой поиск — все");
+  // Поиск сужает отмеченное: скрытые поиском снимаются с отметки, «В план (N)» добавит ровно N (находка F20 ревью)
+  {
+    selectAllDeviceResults();
+    const all = selectedDeviceResults().length;
+    setDeviceFilter(f0.ip);
+    ok(await until(() => visibleDeviceResults().length < total, 3000), "поиск по адресу сужает список: " + visibleDeviceResults().length);
+    ok(await until(() => selectedDeviceResults().length === devSelectedCount(), 3000) && all > devSelectedCount(), `отмечено столько, сколько на кнопке: в план ${selectedDeviceResults().length}, на кнопке ${devSelectedCount()}, до поиска ${all}`);
+    clearDeviceSelection();
+    setDeviceFilter("");
+    await until(() => visibleDeviceResults().length === total, 3000);
+  }
   // Чипы и поиск вместе
   setDeviceFilter(f0.vendor);
   ok(await until(() => visibleDeviceResults().length < total || devRowsSearched().every((r) => r.vendor === f0.vendor), 3000), "поиск по производителю сужает список");

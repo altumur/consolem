@@ -135,6 +135,19 @@ UiCheck(async ({ ok, until, sleep, absent }) => {
   const q2 = document.getElementById("geoQ");
   q2.value = "55.5, 37.5"; q2.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
   await until(() => document.getElementById("geoTxt")?.textContent.startsWith("55.500000"));
+  // F3 (шаг по найденному в дереве) под открытым окном карты не меняет выбор: иначе «Готово» потеряло бы точку (находка F13 ревью).
+  // Здесь sel — помощник сценария, выбор страницы читается из её глобальной области
+  {
+    const curSel = () => (0, eval)("sel");
+    const selWas = curSel(), qWas = treeQ;
+    treeQ = "Вход";
+    const on = filtStepOn() && hitList().length > 1;
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "F3", bubbles: true, cancelable: true }));
+    // Шаг может идти не сразу (поиск дочитывает найденное): ждать, не сменится ли выбор
+    const moved = await until(() => curSel() !== selWas, 2000);
+    ok(on && !moved && dlg().classList.contains("open"), "F3 под окном карты не меняет выбор: шаг включён=" + on + ", выбор " + curSel());
+    treeQ = qWas;
+  }
   document.getElementById("geoOk").click();
   ok(await until(() => !dlg().classList.contains("open")), "«Готово» закрывает окно");
   ok(await until(() => rows().some((r) => r.label === "Широта") && rows().some((r) => r.label === "Долгота")), "в черновике строки «Широта» и «Долгота»: " + JSON.stringify(rows().map((r) => [r.label, r.toT])));

@@ -72,6 +72,15 @@ UiCheck(async ({ ok, until }) => {
   posSet(src.id, "overlayColor", "#ffee00");
   posSet(src.id, "overlayBgTransparency", "60");
   ok(/Consolas/.test(main().querySelector("[data-pos-txt]").getAttribute("style")) && node().overlayFontSize === 14, "вид титров виден в зоне, размер — числом");
+  // Имя шрифта приходит с сервера (fonts сервера): текст пункта экранируется, разметкой не становится
+  {
+    const fonts = unitProps.get(unitProps.get(src.id)?.serverId || src.serverId)?.fonts;
+    ok(Array.isArray(fonts), "у сервера кассы есть список шрифтов");
+    const bad = '<img id="xssF9" src=x>';
+    fonts.push(bad); gear();
+    ok(!document.getElementById("xssF9") && [...main().querySelectorAll("select option")].some((o) => o.text === bad), "POS: имя шрифта с разметкой — текст пункта, не элемент страницы");
+    fonts.splice(fonts.indexOf(bad), 1); gear();
+  }
 
   // Несколько камер: чипы, зона каждой, числа и пресеты
   posCamAdd(src.id, cam2.id);

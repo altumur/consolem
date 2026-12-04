@@ -5352,6 +5352,7 @@ window.I18N_EN={
 "Группировать":"Group by",
 "Консоль не включает ONVIF-сервер. Чтобы включить, на компьютере сервера задать системную переменную NGP_ONVIFSERVER_ENDPOINT с IP-адресом сервера и перезапустить сервер.":"The console does not turn on the ONVIF server. To turn it on, set the system variable NGP_ONVIFSERVER_ENDPOINT with the IP address of the server on the server computer, then restart the server.",
 "Консоль не прочитала потоки камер.":"The console did not read the camera streams.",
+"Консоль не прочитала лицензии.":"The console did not read the licenses.",
 "Консоль очищает журналы сервера":"The console is clearing the server logs",
 "Консоль сохранила файл «{имя}»: {строки}.":"The console saved the file «{имя}»: {строки}.",
 "Консоль читает потоки камер…":"The console is reading the camera streams…",

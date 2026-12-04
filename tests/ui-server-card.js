@@ -13,6 +13,17 @@ UiCheck(async ({ ok, until }) => {
   goApp("hw");
   pick(S, { force: true });
   goTab("gen");
+  // Роль сервера приходит с сервера (n.role): текст пункта списка «Роль» экранируется, разметкой не становится (ревью F9, sl)
+  {
+    const n = find(S).n, roleWas = n.role, hadRoles = CAPS.features.has("serverRoles");
+    const bad = '<img id="xssF9s" src=x>';
+    CAPS.features.add("serverRoles"); n.role = bad; paint();
+    ok(await until(() => main().querySelector('select[data-df="Роль"]')), "карточка сервера: поле «Роль»");
+    ok(!document.getElementById("xssF9s") && [...main().querySelectorAll('select[data-df="Роль"] option')].some((o) => o.text === bad), "роль с разметкой — текст пункта, не элемент страницы");
+    if (roleWas === undefined) delete n.role; else n.role = roleWas;
+    if (!hadRoles) CAPS.features.delete("serverRoles");
+    paint();
+  }
   ok(await until(() => main().querySelector("[data-log-level] select")), "журнал сервера: поле «Уровень журнала»");
   const sel = main().querySelector("[data-log-level] select");
   const other = [...sel.options].map((o) => o.value).find((v) => v !== sel.value);
@@ -41,6 +52,18 @@ UiCheck(async ({ ok, until }) => {
   ok(await until(() => modal() && document.querySelector("#bmBody [data-plan-restart]")), "план говорит, что сервер перезапустится");
   closeBulkModal();
   cardReset();
+  // Стёртый размер диапазона — ошибка: план закрыт, шаг с числом 0 не уходит
+  {
+    const r = main().querySelector('input[type="number"][data-df]');
+    r.value = "";
+    r.dispatchEvent(new Event("input"));
+    r.dispatchEvent(new Event("change"));
+    ok(!!srvNetBlock(find(S).n), "пустой размер диапазона закрывает план: " + srvNetBlock(find(S).n));
+    cardPlan();
+    ok(!modal(), "план с пустым размером диапазона не открывается");
+    cardReset();
+    ok(!srvNetBlock(find(S).n), "после «Сбросить» план снова открыт");
+  }
   if (L) L.port = lPort;
 
   goTab("cams");
