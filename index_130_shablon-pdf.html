@@ -2468,7 +2468,10 @@ html[data-theme="light"] .acc-sync.run{color:var(--one-warning-icon)}
 .xp-zmask{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:16px;background:#0009}
 .xp-zw{display:flex;flex-direction:column;width:min(1280px,100%);height:min(900px,100%);background:var(--one-surface);border:1px solid var(--ln);border-radius:var(--one-radius-window);box-shadow:var(--one-shadow);outline:none}
 .xp-zh{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--ln);font-size:14px}
-.xp-zb{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 248px;gap:16px;padding:16px}
+.xp-zb{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,380px);gap:16px;padding:16px}
+.xp-zside{min-height:0;overflow:auto;scrollbar-gutter:stable;display:flex;flex-direction:column;gap:12px;padding-right:4px}
+.xp-zside>.card{flex:none}
+.xp-zw .xp-foot{border-radius:0 0 var(--one-radius-window) var(--one-radius-window)}
 .xp-zstage{min-height:0;align-items:center}
 .xp-zw .xp-sheet.xp-portrait{width:auto;height:100%;max-width:100%}
 .xp-zw .xp-sheet.xp-landscape{width:min(100%,calc((min(900px,100vh - 32px) - 170px) * 297 / 210));height:auto}
@@ -2478,6 +2481,7 @@ html[data-theme="light"] .acc-sync.run{color:var(--one-warning-icon)}
 .xp-zside .xp-nums>.xp-pn:first-child{grid-column:1/-1}
 .xp-zside .xp-nums select{width:100%}
 .xp-zf{display:flex;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid var(--ln)}
+.xp-zw .main-actions{padding:12px 16px}
 .xp-zf .tfoot-gap,.xp-zh .tfoot-gap{flex:1}
 .xp-zoom-btn{display:inline-flex;align-items:center;gap:4px}
 /* Шаблон экспорта PDF (прототип 130): форма слева, образец страницы справа; узкое место — одна колонка */
@@ -14752,6 +14756,7 @@ const XP_FILE={backgroundFileId:{n:"Фон страницы",types:["image/png"]
 const XP_FILE_MAX=1024*1024;
 const xpDrafts=new Map();   // id домена → {v: правки полей, f: новые файлы {поле: {file, url}}}
 let xpDomId=null,xpSel="frame",xpBusy=false,xpErr="",xpZoom=false;
+let xpPre="xp";   // приставка id полей: форма есть и на странице, и в окне «Разметка страницы»
 // Где сейчас двигают блоки: в окне увеличения, если оно открыто, иначе на странице
 function xpRoot(){return(xpZoom&&document.getElementById("xpZoom"))||document.getElementById("main")||document}
 // Файлы, которые эта страница загрузила: id файла → адрес картинки в браузере. Файл, который уже на сервере, контракт не
@@ -14878,7 +14883,7 @@ function xpFileHtml(d,c,k,off){
   else if(v)st=`<span class="xp-fn">${i18n("Файл на сервере")}</span>`;
   else st=`<span class="xp-fn sub">${i18n(s&&v===null?"Файл уберётся при «Применить»":"Нет файла")}</span>`;
   const err=nf?.err?`<p class="xp-ferr" role="alert">${lu("triangle-alert",14)} ${escHtml(nf.err)}</p>`:"";
-  const id=`xpf-${k}`;
+  const id=`${xpPre}f-${k}`;
   return`<div class="xp-file"><label for="${id}">${i18n(spec.n)}</label>
     <div class="xp-frow">${st}<span class="tfoot-gap"></span>
       <input type="file" id="${id}" class="xp-fin" accept="${spec.types.join(",")}" ${dis} ${onEv("change",["xpFile",k,onEv.el])}>
@@ -14888,11 +14893,11 @@ function xpFileHtml(d,c,k,off){
 }
 function xpSel1(k,label,opts,cur,dis){
   if(!opts.some(o=>o[0]===cur))opts=[[cur,cur],...opts];
-  return`<div><label for="xp-${k}">${i18n(label)}</label><select id="xp-${k}" ${dis} ${onEv("change",["xpSet",k,onEv.value])}>${opts.map(([v,t])=>`<option value="${escHtml(v)}" ${v===cur?"selected":""}>${escHtml(t)}</option>`).join("")}</select><div class="bk-hint"></div></div>`;
+  return`<div><label for="${xpPre}-${k}">${i18n(label)}</label><select id="${xpPre}-${k}" ${dis} ${onEv("change",["xpSet",k,onEv.value])}>${opts.map(([v,t])=>`<option value="${escHtml(v)}" ${v===cur?"selected":""}>${escHtml(t)}</option>`).join("")}</select><div class="bk-hint"></div></div>`;
 }
 function xpNum(k,label,unit,cur,dis){
   const p=xpSchema()?.properties?.[k]||{};
-  return`<div><label for="xp-${k}">${i18n(label)}</label><div class="xp-unit"><input type="number" id="xp-${k}" min="${p.minimum}" max="${p.maximum}" step="1" value="${escHtml(cur)}" ${dis} ${onEv("change",["xpSet",k,onEv.value])}><span>${i18n(unit)}</span></div><div class="bk-hint">${bridgeT("От {мин} до {макс}",{мин:p.minimum,макс:p.maximum})}</div></div>`;
+  return`<div><label for="${xpPre}-${k}">${i18n(label)}</label><div class="xp-unit"><input type="number" id="${xpPre}-${k}" min="${p.minimum}" max="${p.maximum}" step="1" value="${escHtml(cur)}" ${dis} ${onEv("change",["xpSet",k,onEv.value])}><span>${i18n(unit)}</span></div><div class="bk-hint">${bridgeT("От {мин} до {макс}",{мин:p.minimum,макс:p.maximum})}</div></div>`;
 }
 function xpFormHtml(d,c,off){
   const dis=off||xpBusy?"disabled":"";
@@ -14903,7 +14908,7 @@ function xpFormHtml(d,c,off){
       ${xpSel1("font","Шрифт",XP_FONTS.map(f=>[f,f]),c.font,dis)}
       ${xpSel1("fontStyle","Начертание",Object.entries(XP_STYLE_N).map(([k,t])=>[k,i18n(t)]),c.fontStyle,dis)}
       ${xpNum("fontSize","Размер","пт",c.fontSize,dis)}
-      <div><label for="xp-color">${i18n("Цвет")}</label><div class="xp-color"><input type="color" value="${escHtml(c.color)}" aria-label="${i18n("Цвет текста")}" ${dis} ${onEv("change",["xpSet","color",onEv.value])}><input type="text" id="xp-color" class="xp-hex" value="${escHtml(String(c.color).toUpperCase())}" maxlength="7" spellcheck="false" ${dis} ${onEv("change",["xpColorText",onEv.value])}></div><div class="bk-hint">${i18n("Цвет текста комментария, даты и времени")}</div></div>
+      <div><label for="${xpPre}-color">${i18n("Цвет")}</label><div class="xp-color"><input type="color" value="${escHtml(c.color)}" aria-label="${i18n("Цвет текста")}" ${dis} ${onEv("change",["xpSet","color",onEv.value])}><input type="text" id="${xpPre}-color" class="xp-hex" value="${escHtml(String(c.color).toUpperCase())}" maxlength="7" spellcheck="false" ${dis} ${onEv("change",["xpColorText",onEv.value])}></div><div class="bk-hint">${i18n("Цвет текста комментария, даты и времени")}</div></div>
     </div>`);
   const wm=card("Водяной знак",`${xpFileHtml(d,c,"watermarkFileId",off)}<div class="g g-form">
       ${xpNum("watermarkOpacity","Непрозрачность","%",c.watermarkOpacity,dis)}<div class="xp-sp"></div></div>
@@ -14971,8 +14976,9 @@ async function xpApply(){
   }catch(e){xpErr=problemText(e)}
   finally{xpBusy=false;if(app==="sys"&&sys==="export")xpUI()}
 }
-// Окно «Разметка страницы»: тот же лист крупно, по высоте окна. Правки идут в тот же черновик страницы, что и на
-// маленьком образце; «Готово», Esc и клик мимо окна закрывают окно, черновик остаётся
+// Окно «Шаблон экспорта»: тот же лист крупно, по высоте окна, и все поля шаблона справа. Правки идут в тот же черновик,
+// что и на странице; «Применить» и «Сбросить» — в подвале окна и страницы. Esc, × и клик мимо окна закрывают окно,
+// черновик остаётся
 function xpZoomOpen(){xpZoom=true;xpUI();requestAnimationFrame(()=>document.querySelector("#xpZoom .xp-zw")?.focus({preventScroll:true}))}
 function xpZoomClose(){if(!xpZoom)return;xpZoom=false;document.getElementById("xpZoom")?.remove();xpUI();requestAnimationFrame(()=>document.querySelector("#main .xp-zoom-btn")?.focus({preventScroll:true}))}
 function xpZoomKey(e){if(e.key==="Escape"&&!e.target.closest("select")){e.preventDefault();xpZoomClose()}}
@@ -14982,13 +14988,15 @@ function xpZoomPaint(d,c,off){
   if(!xpZoom){host?.remove();return}
   if(!host){host=document.createElement("div");host.id="xpZoom";document.body.appendChild(host)}
   const k=xpDiff(d).length,f=host.querySelector(".xp-zw"),had=f&&f.contains(document.activeElement);
-  host.innerHTML=`<div class="xp-zmask" ${onEv("click",["xpZoomMask",onEv.event])}><div class="xp-zw" role="dialog" aria-modal="true" aria-label="${i18n("Разметка страницы")}" tabindex="-1" ${onEv("keydown",["xpZoomKey",onEv.event])}>
-    <div class="xp-zh"><b>${i18n("Разметка страницы")}</b><span class="sub">${escHtml(locName(d))} · ${i18n(c.orientation==="landscape"?"Альбомная":"Книжная")}</span><span class="tfoot-gap"></span>
+  const sideTop=host.querySelector(".xp-zside")?.scrollTop||0,focusId=had?document.activeElement.id:"";
+  xpPre="xz";const form=xpFormHtml(d,c,off);xpPre="xp";
+  host.innerHTML=`<div class="xp-zmask" ${onEv("click",["xpZoomMask",onEv.event])}><div class="xp-zw" role="dialog" aria-modal="true" aria-label="${i18n("Шаблон экспорта")}" tabindex="-1" ${onEv("keydown",["xpZoomKey",onEv.event])}>
+    <div class="xp-zh"><b>${i18n("Шаблон экспорта")}</b><span class="sub">${escHtml(locName(d))} · ${i18n(c.orientation==="landscape"?"Альбомная":"Книжная")}</span><span class="tfoot-gap"></span>
       <button type="button" class="btn-icon" data-tip="${i18n("Закрыть")}" aria-label="${i18n("Закрыть")}" ${onEv("click",["xpZoomClose"])}>${lu("x",16)}</button></div>
-    <div class="xp-zb"><div class="xp-stage xp-zstage">${xpSheetHtml(d,c,off)}</div>${off?"":`<div class="xp-zside">${xpPosHtml(d,c,off)}</div>`}</div>
-    <div class="xp-zf"><span class="sub">${k?`${i18n("Не применено")}: <b>${k}</b> ${i18n(plural(k,"изменение|изменения|изменений"))}. ${i18n("«Применить» — внизу страницы.")}`:i18n("Изменений нет.")}</span><span class="tfoot-gap"></span>
-      <button type="button" class="btn s pri" ${onEv("click",["xpZoomClose"])}>${i18n("Готово")}</button></div></div></div>`;
-  if(had)requestAnimationFrame(()=>{const b=host.querySelector(`[data-xp-b="${xpSel}"]`);(b||host.querySelector(".xp-zw"))?.focus({preventScroll:true})});
+    <div class="xp-zb"><div class="xp-stage xp-zstage">${xpSheetHtml(d,c,off)}</div><div class="xp-zside">${off?"":card("Расположение",xpPosHtml(d,c,off))}${form}</div></div>
+    ${xpFootHtml(d,off).replace('id="xpFoot"','')||`<div class="main-actions bk-foot xp-zf"><span class="sub">${i18n(off?"Нет связи с доменом. Изменить шаблон можно, когда связь вернётся.":"Изменений нет.")}</span><span class="tfoot-gap"></span><button type="button" class="btn s" ${onEv("click",["xpZoomClose"])}>${i18n("Закрыть")}</button></div>`}</div></div>`;
+  const side=host.querySelector(".xp-zside");if(side)side.scrollTop=sideTop;
+  if(had)requestAnimationFrame(()=>{const el=(focusId&&document.getElementById(focusId))||host.querySelector(`[data-xp-b="${xpSel}"]`)||host.querySelector(".xp-zw");el?.focus({preventScroll:true})});
 }
 function xpDomSet(id){if(xpBusy)return;xpDomId=id;xpErr="";xpUI()}
 function xpUI(o){
