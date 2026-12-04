@@ -4119,6 +4119,7 @@ body:has(.ttu) #tst:not(.in-fs){bottom:144px}
 <!-- ONE PSIM: мост по ONE.PSIM.PrototypeKit, подключён после стилей прототипа -->
 <link rel="stylesheet" href="assets/one-psim/bridge.css">
 <script src="assets/i18n-en.js"></script>
+<script src="assets/i18n-en-133.js"></script>
 <!-- API: контракт, эталонный набор, встроенный сервер и клиент (api/README.md) -->
 <script src="api/openapi.js"></script>
 <script src="api/fixture.js"></script>
@@ -9118,11 +9119,26 @@ function ruleRefCovers(ref,id,dt){
 // o: {src, watch, only (Set путей действий), flaky(ai), vars (подстановки в тексты), br ({путь:исход шага}), i, test, via, endAt, chain (номер правила в цепочке)}.
 // Тексты с переменными: {камера} {устройство} {событие} {время} {правило}. Неизвестная — ошибка правила.
 const TPL_VARS=["камера","устройство","событие","время","правило"];
-function ruleTplFill(s,v){return String(s??"").replace(/\{([^{}]+)\}/g,(m,k)=>TPL_VARS.includes(k)&&v[k]!==undefined?v[k]:m)}
-function ruleTplUnknown(s){return[...String(s??"").matchAll(/\{([^{}]+)\}/g)].map(m=>m[1]).filter(k=>!TPL_VARS.includes(k))}
+// Переменные каталога reference.templateVars (с 0.45.0) тоже известны; переменная с checks (с 0.64.0) — только в ветках
+// «если да» и «если нет» шага check с этой проверкой: chk — коды проверок над полем (ruleChecksAbove)
+function ruleTplCat(){return(REF_LAST&&REF_LAST.templateVars)||[]}
+function ruleTplNames(chk){return TPL_VARS.concat(ruleTplCat().filter(v=>!v.checks||v.checks.some(w=>(chk||[]).includes(w))).map(v=>v.name))}
+// Переменные итога проверки для меню «{…}»: только те, что есть в этом месте
+function ruleTplCheckVars(chk){return ruleTplCat().filter(v=>v.checks&&v.checks.some(w=>(chk||[]).includes(w)))}
+function ruleTplFill(s,v){return String(s??"").replace(/\{([^{}]+)\}/g,(m,k)=>Object.hasOwn(v,k)&&v[k]!==undefined?v[k]:m)}
+function ruleTplUnknown(s,chk){const k=ruleTplNames(chk);return[...String(s??"").matchAll(/\{([^{}]+)\}/g)].map(m=>m[1]).filter(x=>!k.includes(x.split("@")[0]))}
+// Коды проверок шагов check, в чьих ветках лежит пункт по пути path ("0.yes.1" или [0,"yes",1])
+function ruleChecksAbove(r,path){
+  path=ruleParsePath(path);const out=[];let l=r.then;
+  for(let k=0;k+1<path.length;k+=2){const it=l&&l[path[k]];if(!it)break;if(it.ctl==="check"&&(path[k+1]==="yes"||path[k+1]==="no"))out.push(it.what);l=it[path[k+1]]}
+  return out;
+}
 // Значения переменных по записи трассы f ({t,ev,by}); без записи — демо-значения для строки «Пример».
 function ruleVarsOf(r,f,short){
-  if(!f)return{"камера":"Главный вход","устройство":"Датчик двери","событие":"Движение","время":short?"03:21":"03:21:40","правило":r.name};
+  // Итог проверки записи (Axxon One: «Сервер|Камера|Архив») — демо-значения
+  const chk={successRecordCheck:"Сервер 1|Главный вход|Архив 1",failureRecordCheck:"Сервер 1|Парковка|Архив 1"};
+  if(!f)return{"камера":"Главный вход","устройство":"Датчик двери","событие":"Движение","время":short?"03:21":"03:21:40","правило":r.name,...chk};
+  // Настоящий запуск: значений итога проверки встроенный сервер не даёт — переменная остаётся как есть
   const evn=(f.ev||[]).map(e=>e.ref&&!e.ref.startsWith("gone:")?find(e.ref)?.n:null).filter(Boolean);
   const cam=evn.map(n=>ruleAncestors(n).find(x=>handCam(x))).find(Boolean);
   const by={sched:"Запуск по расписанию",manual:"Запуск вручную",test:"Пробный запуск"}[f.by];
@@ -9455,7 +9471,7 @@ function stepNode(a){
     const c=CTL_IN[a.control];
     if(c==="wait"||c==="after")return{ctl:c,sec:a.sec};
     if(c==="abort")return{ctl:c};
-    if(c==="check")return{ctl:c,what:a.what,ref:refOf(a.target),depth:a.depthSec,yes:a.yes.map(stepNode),no:a.no.map(stepNode)};
+    if(c==="check")return{ctl:c,what:a.what,ref:refOf(a.target),depth:a.depthSec,params:{...(a.params||{})},yes:a.yes.map(stepNode),no:a.no.map(stepNode)};
     if(c==="waitev")return{ctl:c,ev:trigNode(a.event),sec:a.sec,yes:a.yes.map(stepNode),no:a.no.map(stepNode)};
     if(c==="ask")return{ctl:c,text:a.text,to:a.roleId||"",sec:a.sec,def:a.default,yes:a.yes.map(stepNode),no:a.no.map(stepNode)};
     return{ctl:c,levels:a.levels.map(l=>({to:l.roleId||"",via:l.via,wait:l.waitMin})),stop:a.stop};
@@ -9474,7 +9490,8 @@ function stepBody(a){
     const c=CTL_OUT[a.ctl],sec=+a.sec||0;
     if(c==="wait"||c==="after")return{control:c,sec};
     if(c==="abort")return{control:c};
-    if(c==="check")return{control:c,what:a.what,target:targetOf(a.ref),...(a.what==="record"||a.what==="safe"?{depthSec:+a.depth||0}:a.depth!=null&&a.depth!==""?{depthSec:+a.depth}:{}),yes:(a.yes||[]).map(stepBody),no:(a.no||[]).map(stepBody)};
+    if(c==="check"){const pr=Object.fromEntries(Object.entries(a.params||{}).filter(([,v])=>v!=null&&v!==""));
+      return{control:c,what:a.what,target:targetOf(a.ref),...(ckDepth(a.what)?{depthSec:+a.depth||0}:a.depth!=null&&a.depth!==""?{depthSec:+a.depth}:{}),...(Object.keys(pr).length?{params:pr}:{}),yes:(a.yes||[]).map(stepBody),no:(a.no||[]).map(stepBody)}}
     if(c==="waitEvent")return{control:c,event:trigBody(a.ev),sec,yes:(a.yes||[]).map(stepBody),no:(a.no||[]).map(stepBody)};
     if(c==="ask")return{control:c,text:a.text||"",roleId:a.to||null,sec,default:a.def==="yes"?"yes":"no",yes:(a.yes||[]).map(stepBody),no:(a.no||[]).map(stepBody)};
     return{control:c,levels:(a.levels||[]).map(l=>({roleId:l.to||null,via:l.via||"client",waitMin:+l.wait||0})),stop:a.stop==="reset"?"reset":"ack"};
@@ -9644,7 +9661,7 @@ function fireLabel(m,ctx){
   if(m.code==="ctl.wait")return`${i18n("Ждать")} ${p.sec} ${i18n("с")}`;
   if(m.code==="ctl.after")return`${i18n("Дождаться конца предыдущего шага")}, ${i18n("не дольше")} ${p.sec} ${i18n("с")}`;
   if(m.code==="ctl.abort")return i18n("Прервать выполнение");
-  if(m.code==="ctl.check")return`${i18n("Проверить")}: ${i18n(CHECK_WHAT[p.what]||"")}${p.depthSec&&(p.what==="record"||p.what==="safe")?` ${i18n("за")} ${p.depthSec} ${i18n("с")}`:""}`;
+  if(m.code==="ctl.check")return`${i18n("Проверить")}: ${i18n(CHECK_WHAT[p.what]||p.what||"")}${p.depthSec&&ckDepth(p.what)?` ${i18n("за")} ${p.depthSec} ${i18n("с")}`:""}`;
   if(m.code==="ctl.waitEvent")return`${i18n("Ждать событие")} «${triggerBare({sub:p.event.source,kind:p.event.kind,match:p.event.match})}»`;
   if(m.code==="ctl.ask")return`${i18n("Спросить оператора")} «${ruleTplFill(p.text,ctx.vars)}» · ${ruleRoleName(p.roleId)}`;
   if(m.code==="ctl.escalate")return`${i18n("Эскалация")}: ${p.roleIds.map(ruleRoleName).join(" → ")}`;
@@ -30109,7 +30126,10 @@ function ruleOutOfCat(r){
   for(const t of r.when||[]){const k=triggerKind(t);if(!trigDeclared(k))return off(k.label);const p=tgt(t.ref);if(p)return p}
   for(const c of r.cond||[]){const k=condKind(c);if(!condDeclared(k))return off(k.label);const p=c.ref?tgt(c.ref):"";if(p)return p}
   for(const{it:a}of ruleItems(r)){
-    if(a.ctl){const k=ctlKind(a);if(!ctlDeclared(k))return off(k.label);if(a.ev){const e=triggerKind(a.ev);if(!trigDeclared(e))return off(e.label)}continue}
+    if(a.ctl){const k=ctlKind(a);if(!ctlDeclared(k))return off(k.label);
+      // Проверка и её параметры — по каталогу reference.ruleChecks (контракт 0.64.0)
+      if(a.ctl==="check"&&REF_LAST&&REF_LAST.ruleChecks){if(!ckDesc(a.what))return off(`${k.label} · ${CHECK_WHAT[a.what]||a.what}`);
+        const ids=ckFields(a.what).map(f=>f.id),x=Object.entries(a.params||{}).find(([q,v])=>!ids.includes(q)&&v!==""&&v!=null);if(x)return off(`${k.label} · ${x[0]}`)}if(a.ev){const e=triggerKind(a.ev);if(!trigDeclared(e))return off(e.label)}continue}
     const k=actionKind(a);
     if(!actDeclared(k))return off(k.short||k.label);
     for(const f of k.fields){
@@ -30211,6 +30231,40 @@ function ctlSecHtml(c,ps){
   return`<div class="rl-f rl-sec"><input type="number" min="1" max="3600" value="${escHtml(c.sec??"")}" aria-label="${i18n("Секунд")}" ${onEv("change",["setCtlField",`${ps}`,"sec",onEv.value])}> ${i18n("с")}</div>`;
 }
 const CHECK_WHAT={record:"Есть запись в архиве",safe:"Есть защищённая запись в архиве",armed:"Камера на охране",online:"Устройство на связи"};
+// Проверки шага check — каталог системы reference.ruleChecks (what, depth, с 0.64.0 fields — параметры шага). Нет каталога —
+// четыре проверки CHECK_WHAT; подпись — CHECK_WHAT, незнакомый код — как есть
+function ckCat(){return(REF_LAST&&REF_LAST.ruleChecks)||Object.keys(CHECK_WHAT).map(w=>({what:w,depth:w==="record"||w==="safe"}))}
+function ckDesc(w){return ckCat().find(x=>x.what===w)||null}
+function ckDepth(w){const d=ckDesc(w);return d?!!d.depth:w==="record"||w==="safe"}
+function ckFields(w){return(ckDesc(w)||{}).fields||[]}
+function ckFieldLabel(f){return f.schema&&f.schema["x-label"]?textOf(f.schema["x-label"]):f.id}
+// Поле со ссылкой x-ref на архив: пустое значение — «Любой архив камеры» (Axxon One: «Record to» пустое — все архивы камеры)
+function ckIsArch(f){return((f.schema||{})["x-ref"]?.implements||[]).includes("vms.archive/1")}
+function ckEmpty(f){return f.optional?(ckIsArch(f)?"Любой архив камеры":"Не задано"):"Выбрать…"}
+function ckParamText(c){
+  return ckFields(c.what).map(f=>{const v=(c.params||{})[f.id];if(v==null||v==="")return"";
+    const n=f.schema&&f.schema["x-ref"]?find(v)?.n:null;return` · ${i18n(ckFieldLabel(f))} «${n?locName(n):v}»`}).join("");
+}
+// Архивы для проверки: в кэше arch (walkAll их не обходит), куда камера может писать (archRowOk), в доменах целей правила;
+// выбранный раньше — всегда, даже если его больше нет
+function ckArchOpts(v){
+  const ds=ruleDomains(curRule()),out=arch.filter(a=>a.id===v||archRowOk(a)&&(!ds.size||ds.has(nodeDomainId(a)))).map(a=>[a.id,locName(a)]);
+  return v&&!archById(v)?[...out,[v,sfRefName(v)]]:out;
+}
+// Параметр, которого каталог не объявил (правило из другой системы): строка с «Убрать», включить такое правило нельзя
+function ckExtraHtml(c,ps){
+  const ids=ckFields(c.what).map(f=>f.id);
+  return Object.entries(c.params||{}).filter(([k,v])=>!ids.includes(k)&&v!==""&&v!=null).map(([k,v])=>`<div class="rl-f rl-dflt">${escHtml(k)} «${escHtml(String(v))}» (${i18n(RULE_OFF)})
+    <button type="button" class="btn s btn-icon" data-tip="${i18n("Убрать")}" aria-label="${i18n("Убрать")} ${escHtml(k)}" ${onEv("click",["setCtlParam",`${ps}`,k,""])}>${lu("x")}</button></div>`).join("");
+}
+function ckParamHtml(c,ps,f){
+  const v=(c.params||{})[f.id]??"",sc=f.schema||{},lb=ckFieldLabel(f);
+  let ctl;
+  if(sc["x-ref"])ctl=selHtml([["",ckEmpty(f)],...(ckIsArch(f)?ckArchOpts(v):sfRefOpts({"x-ref":sc["x-ref"]},v||null)).sort((a,b)=>a[1].localeCompare(b[1],"ru"))],v,["setCtlParam",`${ps}`,f.id,onEv.value],lb);
+  else if(Array.isArray(sc.enum))ctl=selHtml([...(f.optional||v===""?[["",ckEmpty(f)]]:[]),...sc.enum.map((x,i)=>[x,sc["x-enum-labels"]?.[i]?textOf(sc["x-enum-labels"][i]):String(x)])],v,["setCtlParam",`${ps}`,f.id,onEv.value],lb);
+  else ctl=`<input type="${sc.type==="integer"||sc.type==="number"?"number":"text"}" value="${escHtml(v)}" aria-label="${escHtml(i18n(lb))}" ${onEv("change",["setCtlParam",`${ps}`,f.id,onEv.value])}>`;
+  return`<div class="rl-f rl-dflt">${escHtml(i18n(lb))} ${ctl}</div>`;
+}
 const CTL_KINDS=[
   {ctl:"wait",label:"Ждать",grp:"Ход выполнения",br:[],
    make:()=>({ctl:"wait",sec:10}),
@@ -30235,10 +30289,10 @@ const CTL_KINDS=[
   {ctl:"ask",label:"Спросить оператора",grp:"Ход выполнения",br:[["yes","если подтвердил"],["no","если отклонил"]],
    make:()=>({ctl:"ask",text:"Подтвердить: {камера}?",to:ruleRoleDef("Охрана"),sec:60,def:"no",yes:[],no:[]}),
    text:(c,v)=>`${i18n("Спросить оператора")} «${v?ruleTplFill(c.text||"",v):c.text||""}» · ${ruleRoleName(c.to)} · ${i18n("ответ до")} ${c.sec||0} ${i18n("с")}`,
-   check:c=>{
+   check:(c,r,chk)=>{
      const t=`«${i18n("Спросить оператора")}»`;
      if(!String(c.text||"").trim())return`${t}: поле «Вопрос оператору» пустое`;
-     const u=ruleTplUnknown(c.text)[0];if(u)return`${i18n("неизвестная переменная")} {${u}} ${i18n("в")} ${t}`;
+     const u=ruleTplUnknown(c.text,chk)[0];if(u)return`${i18n("неизвестная переменная")} {${u}} ${i18n("в")} ${t}`;
      if(!accRoles().some(x=>x.id===c.to))return`${t}: не выбрана роль, которая получит вопрос`;
      return c.sec>=1&&c.sec<=3600?"":`${t}: от 1 до 3600 секунд`;
    },
@@ -30272,17 +30326,22 @@ const CTL_KINDS=[
   // Запись и защита записи — у камер, охрана — у камер, связь — у любого устройства правил.
   {ctl:"check",label:"Проверить и разветвить",grp:"Ход выполнения",br:[["yes","если да"],["no","если нет"]],
    make:()=>({ctl:"check",what:"record",ref:"$src",depth:120,yes:[],no:[]}),
-   text:c=>`${i18n("Проверить")}: ${i18n(CHECK_WHAT[c.what]||"")}${c.what==="record"||c.what==="safe"?` ${i18n("за")} ${c.depth||0} ${i18n("с")}`:""}`,
+   text:c=>`${i18n("Проверить")}: ${i18n(CHECK_WHAT[c.what]||c.what||"")}${ckDepth(c.what)?` ${i18n("за")} ${c.depth||0} ${i18n("с")}`:""}${ckParamText(c)}`,
    check:(c,r)=>{
      const t=`«${i18n("Проверить и разветвить")}»`;
      if(!c.ref)return`${t}: ${i18n("не выбрано устройство")}`;
      if(c.ref==="$src"&&!ruleSrcOk(r,ruleSlotKind("then",c).devTypes))return`${t}: «${i18n("Устройство из события")}» ${i18n("можно выбрать, только если в «Если» есть событие от устройства этого типа")}`;
      if(refIsGroup(c.ref)&&!refBroken(c.ref)&&!refNodes(c.ref,ruleSlotKind("then",c).devTypes).length)return`${t}: ${i18n("в выбранной области нет подходящих устройств")}`;
-     if((c.what==="record"||c.what==="safe")&&!(+c.depth>=1&&+c.depth<=86400))return`${t}. ${i18n("Глубина проверки может быть от 1 до 86400 секунд.")}`;
+     if(ckDepth(c.what)&&!(+c.depth>=1&&+c.depth<=86400))return`${t}. ${i18n("Глубина проверки может быть от 1 до 86400 секунд.")}`;
+     // Параметры проверки (контракт 0.64.0): обязательное пустое; ссылка на объект, которого больше нет
+     for(const f of ckFields(c.what)){const v=(c.params||{})[f.id];
+       if(v==null||v===""){if(!f.optional)return`${t}: ${i18n("не задано поле")} «${i18n(ckFieldLabel(f))}»`;continue}
+       if(f.schema&&f.schema["x-ref"]&&!find(v))return`${t}: ${i18n(ckIsArch(f)?"выбранного архива больше нет. Выбрать другой архив":"выбранного объекта больше нет")}`}
      return"";
    },
-   fieldsHtml:(c,ps)=>`<div class="rl-f">${selHtml(Object.entries(CHECK_WHAT),c.what,`setCtlField('${ps}','what',this.value)`,"Что проверить")}</div>${refFieldHtml("then",ps,c.ref)}
-     ${c.what==="record"||c.what==="safe"?`<div class="rl-f rl-dflt">${i18n("за последние")} <input type="number" min="1" max="86400" value="${escHtml(c.depth??"")}" aria-label="${i18n("Секунд")}" ${onEv("change",["setCtlField",`${ps}`,"depth",onEv.value])}> ${i18n("с")}</div>`:""}`},
+   fieldsHtml:(c,ps)=>`<div class="rl-f">${selHtml([...ckCat().map(x=>[x.what,CHECK_WHAT[x.what]||x.what]),...(ckDesc(c.what)?[]:[[c.what,`${i18n(CHECK_WHAT[c.what]||c.what)} (${i18n(RULE_OFF)})`]])],c.what,["setCtlField",`${ps}`,"what",onEv.value],"Что проверить")}</div>${refFieldHtml("then",ps,c.ref)}
+     ${ckFields(c.what).map(f=>ckParamHtml(c,ps,f)).join("")}${ckExtraHtml(c,ps)}
+     ${ckDepth(c.what)?`<div class="rl-f rl-dflt">${i18n("за последние")} <input type="number" min="1" max="86400" value="${escHtml(c.depth??"")}" aria-label="${i18n("Секунд")}" ${onEv("change",["setCtlField",`${ps}`,"depth",onEv.value])}> ${i18n("с")}</div>`:""}`},
   {ctl:"after",label:"Дождаться конца предыдущего шага",grp:"Ход выполнения",br:[],
    make:()=>({ctl:"after",sec:60}),
    text:c=>`${i18n("Дождаться конца предыдущего шага")}, ${i18n("не дольше")} ${c.sec||0} ${i18n("с")}`,
@@ -30885,7 +30944,7 @@ function ruleProblem(r){
   if(!items.some(x=>x.it.action))return"Нужно минимум одно действие. Без действия правило ничего не делает";
   for(const{it:a,path}of items){
     if((path.length-1)/2>RULE_DEPTH)return"Шаги вложены больше чем на два уровня. Убрать лишние уровни";
-    if(a.ctl){const p=ctlKind(a).check(a,r);if(p)return p;continue}
+    if(a.ctl){const p=ctlKind(a).check(a,r,ruleChecksAbove(r,path));if(p)return p;continue}
     const k=actionKind(a);
     const need=k.fields.filter(f=>!/необязательно/.test(f.label)&&f.req!==false&&(!f.on||f.on(a))).map(f=>f.id);
     const miss=need.find(id=>!String(a[id]??"").trim());
@@ -30904,7 +30963,7 @@ function ruleProblem(r){
       if(!t)return"«Запустить правило»: правило для запуска удалено";
       if(t.chain===false)return`${i18n("правило")} «${t.name}» ${i18n("не разрешает запуск другими правилами")}`;
     }
-    for(const f of k.fields.filter(x=>x.tpl)){const u=ruleTplUnknown(a[f.id])[0];if(u)return`${i18n("неизвестная переменная")} {${u}} ${i18n("в")} «${i18n(k.short||k.label)}»`}
+    for(const f of k.fields.filter(x=>x.tpl)){const u=ruleTplUnknown(a[f.id],ruleChecksAbove(r,path))[0];if(u)return`${i18n("неизвестная переменная")} {${u}} ${i18n("в")} «${i18n(k.short||k.label)}»`}
   }
   if(r.rate<1||r.rate>600)return"Лимит должен быть от 1 до 600 запусков в минуту";
   if(r.validFor<10||r.validFor>600)return"Годность действия должна быть от 10 до 600 секунд";
@@ -31827,7 +31886,13 @@ function setActionField(ps,f,v){
 }
 function setCtlField(ps,f,v){ruleEdit(r=>{const c=ruleThenAt(r,ps);if(!c)return;c[f]=f==="sec"||f==="depth"?(parseInt(v,10)||0):v;
   // Глубина есть только у проверки записи: у «охраны» и «на связи» её нет, при возврате к записи — снова 120 с.
-  if(c.ctl==="check"&&f==="what"){if(v==="record"||v==="safe"){if(!c.depth)c.depth=120}else delete c.depth}})}
+  // Параметры другой проверки не переходят: остаются только поля новой (fields каталога)
+  if(c.ctl==="check"&&f==="what"){if(ckDepth(v)){if(!c.depth)c.depth=120}else delete c.depth;
+    const keep=ckFields(v).map(x=>x.id);c.params=Object.fromEntries(Object.entries(c.params||{}).filter(([k])=>keep.includes(k)))}})}
+// Параметр шага check (RuleCheck.params): пустое значение — поле не задано
+function setCtlParam(ps,id,v){ruleEdit(r=>{const c=ruleThenAt(r,ps);if(!c)return;c.params={...(c.params||{})};
+  const f=ckFields(c.what).find(x=>x.id===id),t=f?.schema?.type;
+  if(v===""||v==null)delete c.params[id];else c.params[id]=t==="integer"?parseInt(v,10):t==="number"?+v:v})}
 function setWevKind(ps,v){
   ruleEdit(r=>{const c=ruleThenAt(r,ps);if(!c||!c.ev)return;const k=TRIGGER_KINDS[+v],old=c.ev;
     c.ev={sub:k.sub,kind:k.kind,ref:refFits(old.ref,k.devTypes,"when")?old.ref:"",match:{}}});
@@ -31977,7 +32042,7 @@ function tplFieldHtml(r,a,ps,f){
   // Одна кнопка «{…}» справа в поле: меню переменных. mousedown не отнимает фокус и курсор у поля.
   return`<div class="rl-f rl-tplf"><div class="rl-tpli"><input type="text" id="${id}" placeholder="${i18n(ruleFLabel(f))}" aria-label="${i18n(ruleFLabel(f))}" value="${escHtml(v)}" ${onEv("change",["setActionField",`${ps}`,`${f.id}`,onEv.value])}>
     <button type="button" class="rl-vb" aria-haspopup="menu" aria-label="${i18n("Вставить переменную")}" data-tip="${i18n("Вставить переменную")}" ${onEv("mousedown",onEv.prevent)} ${onEv("click",["ruleVarMenu",onEv.el])}>{…}</button>
-    <div class="rl-vmenu" role="menu" hidden>${TPL_VARS.map(x=>`<button type="button" role="menuitem" ${onEv("mousedown",onEv.prevent)} ${onEv("click",["ruleTplIns",`${ps}`,`${f.id}`,`${id}`,`{${x}}`])}>{${x}}</button>`).join("")}</div></div>
+    <div class="rl-vmenu" role="menu" hidden>${[...TPL_VARS.map(x=>[x,""]),...ruleTplCheckVars(ruleChecksAbove(r,ps)).map(x=>[x.name,textOf(x.label)])].map(([x,tip])=>`<button type="button" role="menuitem"${tip?` data-tip="${escHtml(i18n(tip))}"`:""} ${onEv("mousedown",onEv.prevent)} ${onEv("click",["ruleTplIns",`${ps}`,`${f.id}`,`${id}`,`{${x}}`])}>{${x}}</button>`).join("")}</div></div>
     <div class="sub rl-ex ${has?"on":""}">${i18n("Пример")}: ${escHtml(ruleTplFill(v,ruleVarsOf(r,last,true)))}</div></div>`;
 }
 function ruleVarMenu(b){
