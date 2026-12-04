@@ -649,8 +649,9 @@
       if (x) {
         const u = store().get(v);
         if (!u) return false;
-        if (x.implements && !implementers(x.implements).includes(u.kind)) return false;
-        if (x.kinds && !x.kinds.includes(u.kind)) return false;
+        // Селектор x-ref — «код вида в kinds или профиль из implements», как в server.js
+        const ks = x.kinds || [], im = x.implements || [];
+        if ((ks.length || im.length) && !ks.includes(u.kind) && !implementers(im).includes(u.kind)) return false;
       }
       return true;
     }

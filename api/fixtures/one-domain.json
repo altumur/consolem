@@ -16335,7 +16335,7 @@
     "text": "Камера",
     "lang": "ru"
    },
-   "version": "1.12",
+   "version": "1.13",
    "uses": [
     {
      "id": "vms.archive/1",

@@ -898,6 +898,8 @@
     const miss = await env.call("POST", "/rules", blank({ steps: [step, on({ mode: "b" })] }));
     assert.eq([miss.status, issue(miss), miss.body.params.issue.params.field], [422, "control.params", "need"], "обязательное поле пустое");
     assert.status(await env.call("POST", "/rules", blank({ enabled: false, steps: [step, on({ mode: "c" })] })), 201, null, "выключенное хранится");
+    const offX = await env.ok("POST", "/rules", blank({ enabled: false, steps: [step, on({ need: 1, extra: 1 })] }));
+    assert.eq((await env.ok("GET", `/rules/${offX.id}`)).steps[1].params, { need: 1, extra: 1 }, "выключенное с необъявленным параметром хранится как есть");
     // Переменная okList (checks: online) — в ветках check online, вне их — action.unknownVar / control.unknownVar
     const mailed = r.ruleActions.some((x) => x.source === "ntf" && x.action === "email");
     const mail = (subject) => (mailed ? { source: "ntf", action: "email", to: "a@b.c", subject } : act("alarm", dev(camA.id), { text: subject }));
@@ -930,6 +932,29 @@
     assert.eq(await run({}), "check.yes", "без archiveId — запись в любом архиве камеры");
     assert.eq(await run({ archiveId: rec.archiveId }), "check.yes", "архив, в который камера пишет");
     assert.eq(await run({ archiveId: other.uid }), "check.no", "архив, в который камера не пишет");
+    // safe: тот же архив — да, если он зашифрован (встроенный сервер: другой метки защиты нет)
+    const enc = (id) => !!((archives.find((a) => a.uid === id) || {}).properties || {}).encrypted;
+    const runSafe = async (c, params) => {
+      const made = await env.ok("POST", "/rules", blank({ steps: [check("safe", dev(c.id), [recB()], [], { depthSec: 3600, params })] }));
+      return (await env.ok("POST", `/rules/${made.id}/run`, { idempotencyKey: ApiTest.key() })).steps[0].note.code;
+    };
+    assert.eq(await runSafe(rec, { archiveId: rec.archiveId }), enc(rec.archiveId) ? "check.yes" : "check.no", "safe с основным архивом — по его шифрованию");
+    // Строки extraArchives: пишущая строка — да; backup, пока основная запись идёт, — нет
+    const rows = cams.filter((c) => c.archiveId && c.recordMode && c.recordMode !== "none" && (c.recordState === undefined || c.recordState === "running"))
+      .flatMap((c) => (c.extraArchives || []).map((x) => [c, x]));
+    const live = rows.find(([, x]) => x.recordMode && !["none", "backup"].includes(x.recordMode) && (x.state === undefined || x.state === "running"));
+    if (live) {
+      const [c, x] = live;
+      const made = await env.ok("POST", "/rules", blank({ steps: [check("record", dev(c.id), [recB()], [], { depthSec: 3600, params: { archiveId: x.archiveId } })] }));
+      assert.eq((await env.ok("POST", `/rules/${made.id}/run`, { idempotencyKey: ApiTest.key() })).steps[0].note.code, "check.yes", "строка extraArchives, которая пишет, — да");
+      if (enc(x.archiveId) !== enc(c.archiveId)) assert.eq(await runSafe(c, {}), enc(x.archiveId) || enc(c.archiveId) ? "check.yes" : "check.no", "safe без archiveId — любой архив записи");
+    }
+    const bk = rows.find(([, x]) => x.recordMode === "backup");
+    if (bk) {
+      const [c, x] = bk;
+      const made = await env.ok("POST", "/rules", blank({ steps: [check("record", dev(c.id), [recB()], [], { depthSec: 3600, params: { archiveId: x.archiveId } })] }));
+      assert.eq((await env.ok("POST", `/rules/${made.id}/run`, { idempotencyKey: ApiTest.key() })).steps[0].note.code, "check.no", "резерв на сбой, пока основная запись идёт, — нет");
+    }
     const notArch = await env.call("POST", "/rules", blank({ steps: [step, check("record", dev(rec.id), [], [], { depthSec: 60, params: { archiveId: camA.id } })] }));
     assert.eq([notArch.status, issue(notArch), notArch.body.params.issue.params.field], [422, "control.params", "archiveId"], "uid не архива — control.params");
     const gone = await env.call("POST", "/rules", blank({ steps: [step, check("record", dev(rec.id), [], [], { depthSec: 60, params: { archiveId: "00000000-0000-4000-8000-0000000000ff" } })] }));
@@ -941,7 +966,7 @@
     assert.status(await env.call("POST", "/rules", blank({ steps: [step, check("record", dev(rec.id), [], [mail("Нет записи: {failureRecordCheck}")], { depthSec: 60 })] })), 201, null, "переменная в ветке no");
     const out = await env.call("POST", "/rules", blank({ steps: [step, check("armed", dev(rec.id), [mail("{successRecordCheck}")], [])] }));
     assert.eq([out.status, issue(out)], [422, "action.unknownVar"], "в ветке другой проверки — action.unknownVar");
-  }, { needs: ["kind:camera", "createRule", "getReference", "runRule"] });
+  }, { needs: ["kind:camera", "createRule", "getReference", "runRule"], layer: "profile:vms.camera/1", since: "1.13" });
 
   test("Шаг after: ждёт конца предыдущего шага, не дольше sec; запись в трассе между шагами; sec вне 1…3600 — 422", async () => {
     const env = await makeEnv();

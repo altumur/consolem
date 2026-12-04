@@ -1716,9 +1716,9 @@
   // Запись идёт: настроено хранилище и режим не none; пишет сейчас — по recordState (нет поля — не опровергнуто)
   const ruleRecording = (n) => !!n.archiveId && !!n.recordMode && n.recordMode !== "none";
   const ruleRecordsNow = (n) => n.recordState === undefined || n.recordState === "running";
-  // Защищённая запись на встроенном сервере: архив камеры зашифрован (другой метки защиты у склада нет)
-  const ruleArchiveSafe = (n, ctx, check) => {
-    const id = ((check && check.params) || {}).archiveId || n.archiveId, a = id ? ctx.units.get(id) : null;
+  // Защищённая запись на встроенном сервере: архив записи зашифрован (другой метки защиты у склада нет)
+  const ruleArchiveSafe = (id, ctx) => {
+    const a = id ? ctx.units.get(id) : null;
     return !!a && !!(a.properties || {}).encrypted;
   };
   function cameraRuleCondition(kind, n, cond) {
@@ -1729,15 +1729,26 @@
     if (kind === "recording") return ruleRecording(n) ? null : { code: "notRecording" };
     return undefined;
   }
-  // Архив проверки (params.archiveId, контракт 0.64.0): камера пишет в этот архив — основной или строка extraArchives.
-  // Нет архива — запись в любом архиве камеры, как раньше
-  const ruleWritesTo = (n, check) => {
-    const id = ((check && check.params) || {}).archiveId;
-    return !id || [n.archiveId].concat((n.extraArchives || []).map((x) => x.archiveId)).includes(id);
+  // Архивы, в которые камера пишет сейчас (контракт 0.64.0, проверки record и safe): основной — режим не none и запись
+  // идёт; строка extraArchives — режим не none и state не опровергает запись; backup — только пока основная запись стоит
+  const ruleWritingArchives = (n) => {
+    const mainNow = ruleRecording(n) && ruleRecordsNow(n), out = mainNow ? [n.archiveId] : [];
+    (n.extraArchives || []).forEach((x) => {
+      if (!x.archiveId || !x.recordMode || x.recordMode === "none") return;
+      if (x.state !== undefined && x.state !== "running") return;
+      if (x.recordMode === "backup" && (mainNow || !n.archiveId)) return;
+      out.push(x.archiveId);
+    });
+    return out;
+  };
+  // Архив проверки — params.archiveId; нет его — любой архив, в который камера пишет (Axxon One: «Record to» пусто — все архивы)
+  const ruleCheckArchives = (n, check) => {
+    const id = ((check && check.params) || {}).archiveId, w = ruleWritingArchives(n);
+    return id ? w.filter((x) => x === id) : w;
   };
   function cameraRuleCheck(what, n, check, ctx) {
-    if (what === "record") return ruleRecording(n) && ruleRecordsNow(n) && ruleWritesTo(n, check);
-    if (what === "safe") return ruleRecording(n) && ruleRecordsNow(n) && ruleWritesTo(n, check) && ruleArchiveSafe(n, ctx, check);
+    if (what === "record") return ruleCheckArchives(n, check).length > 0;
+    if (what === "safe") return ruleCheckArchives(n, check).some((id) => ruleArchiveSafe(id, ctx));
     if (what === "armed") return !!n.armed;
     return undefined;
   }

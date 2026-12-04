@@ -21093,7 +21093,7 @@
         "required": [
           "id"
         ],
-        "description": "Поле действия правила без объекта (Reference.ruleActions[].fields). Значение поля — в шаге правила под именем id. С 0.31.0 значения поля задаёт schema: значение вне её enum у включённого правила — 422 NOT_SUPPORTED, params.issue.code action.fieldNotDeclared. Нет schema — значение поля любое (options снято в 0.32.0)",
+        "description": "Поле действия правила без объекта (Reference.ruleActions[].fields). Значение поля — в шаге правила под именем id. С 0.31.0 значения поля задаёт schema: значение вне её enum у включённого правила — 422 NOT_SUPPORTED, params.issue.code action.fieldNotDeclared; у полей проверки (reference.ruleChecks[].fields, с 0.64.0) значение не по schema — 422 RULE_INVALID, control.params. Нет schema — значение поля любое (options снято в 0.32.0)",
         "properties": {
           "id": {
             "type": "string",
