@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Конфигуратор — API",
-    "version": "0.60.0",
+    "version": "0.61.0",
     "description": "Контракт конфигуратора: всё, что интерфейс читает и меняет. Источник истины: встроенный сервер прототипа (api/server.js) и бэкенд отвечают по нему. Договорённости — api/README.md: версии записей (ETag / If-Match, 428, 412), ошибки application/problem+json с машинным code, групповые операции с частичным успехом и idempotencyKey, поток событий SSE. Система может поддерживать не весь контракт: что она умеет — GET /reference → capabilities; остальные операции отвечают 404 NO_ROUTE, неподдержанные виды устройств и настройки — 422 NOT_SUPPORTED. Операции с тегом test-support есть только на тестовом стенде. Форма работает с одним адресом входа, другой — только если этот недоступен. Список операций, откат и память idempotencyKey у каждого адреса свои: после 5xx и смены адреса запись сперва перечитывается. Версия одной записи на разных адресах может отличаться: 412 и перечитывание. У изменений чужого кластера at — время, когда их увидели.",
     "license": {
       "name": "Внутренний документ",
@@ -2591,7 +2591,7 @@
           "settings"
         ],
         "summary": "Добавить ключ",
-        "description": "Серийный номер или файл ключа (fileId из POST /files; сервер забирает файл себе). В ответе — что сервер прочёл из ключа: product, expiresAt, features[].total; доменов у нового ключа нет. Ни одного или оба поля — 422; файла нет — 422, field: fileId; срок файла вышел — 410 FILE_EXPIRED; ключ с тем же serial уже есть — 409 IDENTIFIER_TAKEN. Событие license.changed, запись журнала аудита",
+        "description": "Серийный номер, файл ключа (fileId из POST /files; сервер забирает файл себе) или, с 0.61.0, редакция edition: free — бесплатная версия через интернет без номера и файла. В ответе — что сервер прочёл из ключа: product, expiresAt, features[].total; доменов у нового ключа нет. Ни одного или больше одного поля — 422; файла нет — 422, field: fileId; срок файла вышел — 410 FILE_EXPIRED; ключ с тем же serial уже есть — 409 IDENTIFIER_TAKEN. Событие license.changed, запись журнала аудита",
         "requestBody": {
           "required": true,
           "content": {
@@ -2643,7 +2643,7 @@
           "settings"
         ],
         "summary": "Файл запроса активации",
-        "description": "С 0.60.0. Офлайн-активация для компьютера без интернета: сервер готовит файл запроса активации (HID компьютера и серийный номер). Человек отдаёт файл на сайт активации и получает файл ключа; ключ добавляет POST /licenses/keys с fileId. Без serial — запрос бесплатной версии. Ответ — временный файл, как у POST /files (срок — expiresAt), и ссылка url на него. Возможность системы: операция в capabilities.operations; нет — консоль кнопку не показывает. Ключ с этим serial уже есть — 409 IDENTIFIER_TAKEN, field: serial; пустой serial — 422 VALIDATION_FAILED, field: serial; номер, которого сервер не знает, — 422 VALIDATION_FAILED, field: serial, params.reason unknownSerial. Запись журнала аудита",
+        "description": "С 0.60.0. Офлайн-активация для компьютера без интернета: сервер готовит файл запроса активации (HID компьютера и серийный номер). Человек отдаёт файл на сайт активации и получает файл ключа; ключ добавляет POST /licenses/keys с fileId. Вид запроса — LicenseActivationRequest: с 0.61.0 обычный запрос без номера ({domainId}), запрос на номер ({serial}) и бесплатная версия ({edition: free}); пустое тело — бесплатная версия (устарело). Домен в файле — все его серверы: сервер домена без связи — 409 SERVER_OFFLINE, field: domainId; домена нет — 422 VALIDATION_FAILED, field: domainId (с 0.61.0). Ответ — временный файл, как у POST /files (срок — expiresAt), и ссылка url на него. Возможность системы: операция в capabilities.operations; нет — консоль кнопку не показывает. Ключ с этим serial уже есть — 409 IDENTIFIER_TAKEN, field: serial; пустой serial — 422 VALIDATION_FAILED, field: serial; номер, которого сервер не знает, — 422 VALIDATION_FAILED, field: serial, params.reason unknownSerial. Запись журнала аудита",
         "requestBody": {
           "required": true,
           "content": {
@@ -20852,9 +20852,13 @@
           "fileId": {
             "type": "string",
             "description": "Файл ключа из POST /files"
+          },
+          "edition": {
+            "type": "string",
+            "description": "С 0.61.0: активировать через интернет ключ этой редакции без номера и файла. Консоль шлёт одно значение: free — бесплатная версия: сервер сам получает ключ на сайте активации. Значение, которого сервер не знает, — 422 VALIDATION_FAILED, field: edition"
           }
         },
-        "description": "Ровно одно из двух: serial или fileId"
+        "description": "Ровно одно из трёх: serial, fileId или edition (edition — с 0.61.0)"
       },
       "LicenseActivationRequest": {
         "type": "object",
@@ -20863,10 +20867,18 @@
           "serial": {
             "type": "string",
             "minLength": 1,
-            "description": "Серийный номер ключа. Нет поля — запрос бесплатной версии (LicenseKey.edition free)"
+            "description": "Серийный номер ключа: запрос на ключ с этим номером. Без serial, edition и domainId — запрос бесплатной версии, как в 0.60.0 (устарело: с 0.61.0 бесплатную версию просят edition: free)"
+          },
+          "domainId": {
+            "type": "string",
+            "description": "С 0.61.0: домен, серверы которого войдут в файл запроса (код компьютеров). Без serial и edition — обычный запрос активации без номера: файл отдают на сайт активации или поставщику, тот выпускает файл ключа. Нет поля — домен сервера, который отвечает"
+          },
+          "edition": {
+            "type": "string",
+            "description": "С 0.61.0: редакция ключа, как LicenseKey.edition. Консоль шлёт одно значение: free — запрос бесплатной версии. Вместе с serial — 422 VALIDATION_FAILED, field: edition; значение, которого сервер не знает, — 422 VALIDATION_FAILED, field: edition"
           }
         },
-        "description": "С 0.60.0: что активировать офлайн. Ответ активации потом идёт в POST /licenses/keys с fileId"
+        "description": "С 0.60.0: что активировать офлайн. С 0.61.0 три вида: {domainId} — обычный запрос без номера; {serial, domainId?} — запрос на ключ с номером; {edition: free, domainId?} — запрос бесплатной версии. Пустое тело — бесплатная версия, как в 0.60.0 (устарело). Ответ активации потом идёт в POST /licenses/keys с fileId"
       },
       "LicenseActivationFile": {
         "type": "object",

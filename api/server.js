@@ -3301,9 +3301,12 @@
           { code: "acfa", label: { key: "license.acfa", text: "Точки СКУД", lang: "ru" }, total: demo ? 0 : 4, domains: [] }] };
     }
     function keyCreate(body) {
-      const bySerial = body.serial !== undefined, byFile = body.fileId !== undefined;
-      if (bySerial === byFile) return problem(422, "VALIDATION_FAILED", "Нужно одно из двух: серийный номер или файл ключа", { field: bySerial ? "fileId" : "serial" });
-      let serial = bySerial ? String(body.serial).trim() : null, f = null;
+      const bySerial = body.serial !== undefined, byFile = body.fileId !== undefined, byEd = body.edition !== undefined;
+      if (bySerial + byFile + byEd !== 1) return problem(422, "VALIDATION_FAILED", "Нужно одно из трёх: серийный номер, файл ключа или редакция", { field: bySerial ? (byFile ? "fileId" : "edition") : byFile ? "edition" : "serial" });
+      // Бесплатная версия через интернет (0.61.0): стенд «получает» ключ сам, номер — FREE- и счётчик ключей
+      if (byEd && body.edition !== "free") return problem(422, "VALIDATION_FAILED", "Такой редакции сервер не знает", { field: "edition" });
+      if (byEd) body = { serial: `FREE-ONLINE-${(licenseKeys().length + 1).toString().padStart(4, "0")}-${now().toString(36).toUpperCase()}` };
+      let serial = bySerial || byEd ? String(body.serial).trim() : null, f = null;
       if (bySerial && !serial) return problem(422, "VALIDATION_FAILED", "Серийный номер пустой", { field: "serial" });
       if (byFile) {
         f = files.get(body.fileId);
@@ -3323,17 +3326,30 @@
       keyChanged(k, "added");
       return one(keyOut(k), 201);
     }
-    // Файл запроса активации (0.60.0): временный файл, как у POST /files. Стенд не знает номеров, которые начинаются с UNKNOWN;
-    // без serial — запрос бесплатной версии. Сайт активации стенд не изображает: файл ключа человек загружает сам (POST /files)
+    // Файл запроса активации (0.60.0): временный файл, как у POST /files. Стенд не знает номеров, которые начинаются с UNKNOWN.
+    // С 0.61.0 три вида: {domainId} — обычный запрос без номера, {serial} — на номер, {edition: free} — бесплатная версия;
+    // пустое тело — бесплатная версия, как в 0.60.0. Домен в файле — все его серверы: сервер без связи — 409 SERVER_OFFLINE.
+    // Сайт активации стенд не изображает: файл ключа человек загружает сам (POST /files)
     function activationRequest(body) {
       body = body || {};
       if (body.serial !== undefined && (typeof body.serial !== "string" || !body.serial.trim())) return problem(422, "VALIDATION_FAILED", "Серийный номер пустой", { field: "serial" });
+      if (body.edition !== undefined && body.edition !== "free") return problem(422, "VALIDATION_FAILED", "Такой редакции сервер не знает", { field: "edition" });
+      if (body.edition !== undefined && body.serial !== undefined) return problem(422, "VALIDATION_FAILED", "Бесплатная версия — без серийного номера", { field: "edition" });
+      let dom = null;
+      if (body.domainId !== undefined) {
+        dom = store.get(body.domainId);
+        if (!dom || dom.kind !== "domain") return problem(422, "VALIDATION_FAILED", "Такого домена нет", { field: "domainId" });
+        const off = [...store.all()].find((u) => u.domainId === dom.uid && u.kind === "server" && u.status && u.status.link === "offline");
+        if (off || (dom.status && dom.status.link === "offline")) return problem(409, "SERVER_OFFLINE", "Сервер домена без связи: файл запроса не собрать", { field: "domainId", params: off ? { targetId: off.uid } : {} });
+      }
+      const free = body.edition === "free" || (body.serial === undefined && body.domainId === undefined);
       const serial = body.serial === undefined ? null : body.serial.trim();
       if (serial && /^UNKNOWN/i.test(serial)) return problem(422, "VALIDATION_FAILED", "Сервер не знает этот серийный номер", { field: "serial", params: { reason: "unknownSerial" } });
       if (serial && licenseKeys().some((k) => k.serial === serial)) return problem(409, "IDENTIFIER_TAKEN", "Ключ с этим серийным номером уже есть", { field: "serial", params: { serial } });
-      const text = `ACTIVATION-REQUEST\nserial=${serial || "FREE"}\nhid=STAND-${hashOf(me || "stand").toString(36).toUpperCase()}\n`;
+      const what = serial || (free ? "free" : "request");
+      const text = `ACTIVATION-REQUEST\nserial=${serial || (free ? "FREE" : "")}\ndomain=${dom ? dom.uid : ""}\nhid=STAND-${hashOf(me || "stand").toString(36).toUpperCase()}\n`;
       const id = `f${(++fileSeq).toString(36)}${now().toString(36)}`;
-      const f = { id, name: `activation-${serial || "free"}.req`, type: "application/octet-stream", size: text.length, data: text, owner: me, expiresAt: now() + FILE_TTL_MS, claimed: false };
+      const f = { id, name: `activation-${what}.req`, type: "application/octet-stream", size: text.length, data: text, owner: me, expiresAt: now() + FILE_TTL_MS, claimed: false };
       files.set(id, f);
       return { status: 201, body: Object.assign(fileOut(f), { url: `stub://files/${id}/${encodeURIComponent(f.name)}?t=stub-${newVersion()}` }) };
     }

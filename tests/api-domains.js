@@ -638,6 +638,37 @@
     }
   }, { needs: ["listLicenseKeys", "requestLicenseActivation"] });
 
+  // Запрос mockup по документации Axxon One 3.0 (контракт 0.61.0): обычный запрос активации без номера — по домену;
+  // бесплатная версия — edition: free, и в файле запроса, и через интернет без файла
+  test("Лицензии 0.61.0: файл запроса активации — по домену без номера, бесплатная версия через edition; нет домена — 422, edition с номером — 422", async () => {
+    const env = await makeEnv();
+    const file = (b) => env.call("POST", "/licenses/activation-request", b);
+    const byDomain = await file({ domainId: FX.domains[0].id });
+    // Сервер домена без связи — файл не собрать: система вправе ответить 409 SERVER_OFFLINE
+    if (byDomain.status === 201) assert.ok(byDomain.body.id && byDomain.body.url && byDomain.body.size > 0, "файл запроса домена: id, ссылка, размер");
+    else {
+      assert.status(byDomain, 409, "SERVER_OFFLINE", "сервер домена без связи");
+      assert.eq(byDomain.body.field, "domainId", "поле — domainId");
+    }
+    const noDomain = await file({ domainId: UNKNOWN_DOMAIN });
+    assert.status(noDomain, 422, "VALIDATION_FAILED", "домена нет");
+    assert.eq(noDomain.body.field, "domainId", "поле — domainId");
+    assert.status(await file({ edition: "free" }), 201, null, "запрос бесплатной версии — edition: free");
+    const both = await file({ edition: "free", serial: "AX-PRO-ACT-0610" });
+    assert.status(both, 422, "VALIDATION_FAILED", "бесплатная версия с номером");
+    assert.eq(both.body.field, "edition", "поле — edition");
+  }, { needs: ["requestLicenseActivation"] });
+
+  test("Лицензии 0.61.0: бесплатная версия через интернет — POST /licenses/keys {edition: free} без номера и файла; два способа сразу — 422", async () => {
+    const env = await makeEnv();
+    const made = await env.call("POST", KEYS, { edition: "free" });
+    assert.status(made, 201, null, "ключ бесплатной версии");
+    assert.eq([made.body.edition, made.body.domainIds], ["free", []], "edition free, доменов нет");
+    assert.ok(typeof made.body.serial === "string" && made.body.serial.length > 0, "номер ключа дал сервер");
+    assert.status(await env.call("POST", KEYS, { edition: "free", serial: "AX-PRO-ACT-0611" }), 422, "VALIDATION_FAILED", "редакция и номер сразу");
+    assert.status(await env.call("DELETE", K(made.body.id), undefined, { "If-Match": `"${made.body.version}"` }), 204, null, "ключ снят");
+  }, { needs: ["listLicenseKeys", "createLicenseKey", "deleteLicenseKey"] });
+
   test("Лицензии 0.60.0: ссылка на файл ключа — url и срок; нет ключа — 404", async () => {
     const env = await makeEnv();
     const keys = await env.list(KEYS);
