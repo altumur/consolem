@@ -1,10 +1,7 @@
-/* Прототип 130 — «Опции → Шаблон экспорта» (пробелы B20 и F87): черновик с «Применить» и «Сбросить», файлы через
-   POST /files, ссылка на файл сервера, шрифты сервера, места блоков по умолчанию, домен без связи.
-   Имя файла не попадает под tests/ui-*.js: функции нет в index.html, а absent() на index.html — сбой. Запуск:
-   python3 tools/check_ui.py --page index_130_shablon-pdf.html tests/proto-130-ui-shablon-pdf.js
-   При переносе в основной файл переезжает в tests/ui-shablon-pdf.js (скилл proto-promote). */
+/* «Опции → Шаблон экспорта» (из прототипа 130, пробелы B20 и F87): черновик с «Применить» и «Сбросить», файлы через
+   POST /files, ссылка на файл сервера, шрифты сервера, места блоков по умолчанию, домен без связи, окно «Шаблон экспорта». */
 UiCheck(async ({ ok, until, sleep, absent }) => {
-  if (typeof xpUI !== "function") return absent("страницы «Шаблон экспорта» (xpUI, прототип 130)");
+  if (typeof xpUI !== "function") return absent("страницы «Шаблон экспорта» (xpUI, из прототипа 130)");
   const open = async () => {
     goApp("sys");
     sys = "export";
