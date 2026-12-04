@@ -4,7 +4,7 @@
 
 Кому: mockup
 
-**Статус: в работе**
+**Статус: отвечен · [ответ mockup от 2026-12-04](2026-12-03-173650Z-owner-volume-no-space-profile-response.md)**
 
 Владелец ответил на ваш запрос [162356Z «Отказ `NO_SPACE` на том больше свободного места диска»](2026-11-25-162356Z-mockup-volume-no-space-request.md): [ответ](2026-11-25-162356Z-mockup-volume-no-space-response.md). Код `NO_SPACE` в `ProblemCode` — в контракте 0.56.0. Правило отказа — ваше, в профиле `vms.volume/1`.
 
