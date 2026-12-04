@@ -1682,6 +1682,29 @@
     assert.status(await patch(env, await env.ok("GET", U(cam.uid)), c(1.2)), 422, "VALIDATION_FAILED", "r больше 1");
   }, { needs: ["patchUnit", "prop:camera.fisheyeCircles"], layer: "profile:vms.camera/1", since: "1.11" });
 
+  test("Режим регистратора (1.12, запрос 151202Z, п. 3): streamsMode IP-сервера сервер копирует в камеры каналов; у камеры канала и у регистратора RTSP поле только для чтения", async () => {
+    const env = await makeEnv();
+    const nvr = await ofKind(env, "ipsrv", (u) => !obs(u).derived && u.properties.subtype === "nvr");
+    const chans = () => env.list(`/units?parentId=${nvr.uid}&kind=camera`);
+    assert.ok((await chans()).length > 1, "у регистратора несколько камер каналов");
+    const set = async (mode) => {
+      const now = await get(env, nvr.uid);
+      assert.status(await props(env, now, { streamsMode: mode }), 200, undefined, `регистратор: ${mode} — одной правкой`);
+      assert.eq([...new Set((await chans()).map((c) => c.properties.streamsMode))], [mode], `камеры каналов получили ${mode}`);
+    };
+    await set("console");
+    const [c] = await chans();
+    field(await props(env, c, { streamsMode: "device" }), "VALIDATION_FAILED", P("streamsMode"), "правка поля у камеры канала");
+    const [fresh] = await made(env, newCam({ streamsMode: "device" }, { parentId: nvr.uid, domainId: nvr.domainId }));
+    assert.eq((await get(env, fresh.uid)).properties.streamsMode, "console", "новая камера канала получила режим регистратора");
+    assert.status(await props(env, await get(env, c.uid), { streamsMode: "console" }), 200, undefined, "значение регистратора у камеры канала проходит");
+    await set("device");
+    const free = await ofKind(env, "camera", (u) => !u.parentId && u.properties.vendor !== "RTSP");
+    assert.status(await props(env, free, { streamsMode: "console" }), 200, undefined, "камера не под регистратором правит поле, как раньше");
+    const [rtsp] = await made(env, { kind: "ipsrv", name: "Регистратор RTSP", domainId: nvr.domainId, properties: { subtype: "nvr", vendor: "RTSP", ip: "10.7.7.7", port: 554 } });
+    field(await props(env, rtsp, { streamsMode: "console" }), "VALIDATION_FAILED", P("streamsMode"), "регистратор RTSP: флажок не включается");
+  }, { needs: ["patchUnit", "createUnits", "kind:ipsrv", "kind:camera"], layer: "profile:vms.camera/1", since: "1.12" });
+
   test("Титры кассы (overlayFontStyle, overlayFontHeight, F54): начертание — из перечня; высота — 0,02–0,5", async () => {
     const env = await makeEnv();
     const p = (await env.pages("/units?kind=eventsrc&limit=1000")).find((u) => u.properties.overlayFontStyle);

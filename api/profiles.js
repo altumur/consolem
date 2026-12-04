@@ -1323,6 +1323,8 @@
     if (pass) ctx.secret(u.uid, "password", params.password);
     // Новый производитель — не плата ввода-вывода: её настройки снимаются
     if (asked.includes("vendor") && !IO_VENDORS.includes(p.vendor)) IO_FIELDS.forEach((k) => delete p[k]);
+    // Новый производитель RTSP: регистратор не принимает настройки — режим device, его получают и камеры каналов (1.12)
+    if (u.kind === "ipsrv" && p.vendor === "RTSP" && p.streamsMode === "console") { p.streamsMode = "device"; channelModeCopy(u, ctx); }
     ctx.bump(u);
     ctx.units.reindex(u.uid);
     ctx.send("entity.changed", { kind: u.kind, entityId: u.uid, version: u.version });
@@ -1330,6 +1332,26 @@
     return { result: { replaced: asked.concat(login ? ["login"] : [], pass ? ["password"] : []), children: ctx.units.byParent(u.uid).length } };
   }
 
+  // «Отправлять настройки устройству» регистратора (запрос владельца 151202Z, п. 3): streamsMode — свойство IP-сервера, одно
+  // на все его каналы. Камера канала — камера под IP-сервером: своё значение она получает от сервера, правка поля у неё —
+  // 422 VALIDATION_FAILED (значение регистратора проходит: так камера, которая пришла под регистратор позже, догоняет его).
+  // Правило одно — родитель ipsrv, без признака в схеме: камера удалённого регистратора (parentId null) правит поле, как
+  // раньше. Копия идёт мимо проверки правки: сервер пишет свойство сам и сообщает entity.changed
+  const channelOwner = (u, ctx) => {
+    const o = u && u.kind === "camera" && u.parentId ? ctx.units.get(u.parentId) : null;
+    return o && o.kind === "ipsrv" ? o : null;
+  };
+  const ownerMode = (o) => (props(o).streamsMode === "console" ? "console" : "device");
+  function channelModeCopy(o, ctx) {
+    const mode = ownerMode(o);
+    ctx.units.byParent(o.uid).forEach((c) => {
+      if (c.kind !== "camera" || props(c).streamsMode === mode) return;
+      props(c).streamsMode = mode;
+      ctx.bump(c);
+      ctx.units.reindex(c.uid);
+      ctx.send("entity.changed", { kind: c.kind, entityId: c.uid, version: c.version });
+    });
+  }
   const device = {
     // Помощники моста server.js: единица СКУД, запись в папки, связь, номер, что уходит с устройством, отложенные правки
     isUnit, folderable, offline, numberOf, goneWith, keptTick,
@@ -1361,7 +1383,13 @@
     },
     // Создан: источнику событий — сервер и порт; добавленное из найденного уходит из итога поиска
     afterSet(u, before, ctx) {
-      if (before) return;
+      if (before) {
+        if (u.kind === "ipsrv" && "streamsMode" in (before.properties || {})) channelModeCopy(u, ctx);
+        return;
+      }
+      // Камера канала: режим регистратора; присланное в POST значение сервер заменяет
+      const own = channelOwner(u, ctx);
+      if (own) props(u).streamsMode = ownerMode(own);
       const d = recOf(u, ctx);
       if (d.type === "eventsrc") placeSource(d, ctx);
       driverSources(u, ctx);
@@ -1371,6 +1399,8 @@
     },
     beforeSet(u, patch, whole, ctx) {
       const rec = recOf(u, ctx), set = flat(patch);
+      const own = "streamsMode" in set ? channelOwner(u, ctx) : null;
+      if (own && (set.streamsMode === "console" ? "console" : "device") !== ownerMode(own)) return ctx.problem(422, "VALIDATION_FAILED", "Режим камеры канала задаёт регистратор", { field: "streamsMode", params: { keyword: "readOnly" } });
       return silentProblem(rec, ctx) || fieldProblem(rec, set, ctx) || posProblem(rec.type, set, ctx) || ioProblem(rec.type, rec.vendor, set, ctx) || refsProblem(set, ctx) || (rec.type === "storage" ? cardProblem(rec, set, ctx) : null);
     },
     // Перед тем как правка применится (PATCH и шаг операции, не /units/validate): камера за NAT применяет её сама — правка

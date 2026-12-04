@@ -33,7 +33,10 @@ window.I18N_EN={
 "Унесённый":"Taken",
 "поддетектор не смотрит":"sub-detector ignores",
 // «Отправлять настройки устройству» — свойство записи streamsMode (ответ владельца на запрос 174207Z, п. 1)
-"Режим настроек устройства":"Device settings mode","Использовать настройки устройства":"Use device settings","«Отправлять настройки устройству» выключено у регистратора. Включить его в окне регистратора":"“Send settings to device” is off on the recorder. Turn it on in the recorder window","Камера ещё не получила этот признак. Чтобы передать его камере, выключить и снова включить признак у регистратора.":"The camera has not received this setting yet. To pass it to the camera, turn the setting off and on again on the recorder.",
+"Режим настроек устройства":"Device settings mode","Использовать настройки устройства":"Use device settings","«Отправлять настройки устройству» выключено у регистратора. Включить его в окне регистратора":"“Send settings to device” is off on the recorder. Turn it on in the recorder window","Камера получит этот признак, когда консоль применит изменения регистратора.":"The camera gets this setting when the console applies the recorder changes.",
+"Чтобы сбросить камеру к умолчаниям, включить «Отправлять настройки устройству» у регистратора":"To reset the camera to defaults, turn on “Send settings to device” on the recorder",
+"Затем применить изменения.":"Then apply the changes.",
+"«Отправлять настройки устройству» включено в черновике регистратора. Камера получит признак, когда консоль применит изменения регистратора":"“Send settings to device” is on in the recorder draft. The camera gets the setting when the console applies the recorder changes",
 // Разделы приложения объявляет система (capabilities.sections) (из прототипа 79)
 "Система не объявила ни одного раздела.":"The system declares no sections.",
 // Подписи набора agents (оркестратор агентов): разделы, раскладки и виды приходят от системы Text без ключа словаря —

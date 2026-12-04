@@ -14051,8 +14051,7 @@
         "lang": "ru"
        }
       },
-      "x-hidden": true,
-      "description": "Чьи настройки у регистратора и его камер: device — консоль показывает то, что сообщил регистратор; console — консоль передаёт значения в регистратор. Камеры регистратора получают то же значение своим streamsMode. Нет поля — device. Axxon One: blockingConfiguration IP-сервера"
+      "description": "Чьи настройки у регистратора и его камер: device — консоль показывает то, что сообщил регистратор; console — консоль передаёт значения в регистратор. Одно значение на все каналы: сервер копирует его в streamsMode камер каналов при правке регистратора и при создании камеры канала, у камеры канала правка другим значением — 422 (vms.camera/1 1.12). Регистратор RTSP — только device. Нет поля — device. Axxon One: blockingConfiguration IP-сервера"
      },
      "pollPeriodMs": {
       "type": "integer",
@@ -14688,6 +14687,27 @@
        "properties": {
         "hasTextEventSources": {
          "const": true
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "vendor": {
+         "const": "RTSP"
+        }
+       },
+       "required": [
+        "vendor"
+       ]
+      },
+      "then": {
+       "properties": {
+        "streamsMode": {
+         "const": "device",
+         "readOnly": true,
+         "description": "Регистратор RTSP: консоль не передаёт настройки в устройство"
         }
        }
       }
@@ -27729,7 +27749,7 @@
     "text": "Камера",
     "lang": "ru"
    },
-   "version": "1.11",
+   "version": "1.12",
    "uses": [
     {
      "id": "vms.archive/1",

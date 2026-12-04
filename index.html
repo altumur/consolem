@@ -18407,9 +18407,11 @@ function csIdentDrvEdit(id,mode){
 // групповые действия; настройки канала — в его окне.
 // Параметры драйвера регистратора — схема объекта, как у камеры (drvSchema).
 // Признак — свойство записи streamsMode регистратора (как у камеры, streamsModeOf). Переключатель пишет его в черновик
-// карточки регистратора и в каждую его камеру: сервер решает «только для чтения» у полей x-dev камеры по её streamsMode
+// карточки регистратора — один шаг patch регистратора. Его камерам режим ставит сервер (профиль vms.camera/1 1.12, запрос
+// владельца 151202Z, п. 3): у камеры-канала streamsMode только для чтения. Поэтому шагов камер нет, а прежний черновик
+// режима камеры консоль снимает. Выключение снимает и черновики настроек самих камер: их поля станут только для чтения
 function ipsSendOn(o){return!isRtspVendor(o.vendor||"")&&streamsModeOf(o)==="console"}
-function ipsModeWrite(o,mode){streamsModeWrite(o,mode);ipsrvCameras(o).forEach(c=>{streamsModeWrite(c,mode);if(mode!=="console")devDraftDrop(c)});gear()}
+function ipsModeWrite(o,mode){streamsModeWrite(o,mode);ipsrvCameras(o).forEach(c=>{if(c.xprops)delete c.xprops.streamsMode;if(mode!=="console")devDraftDrop(c)});gear()}
 function ipsModeSet(id,mode){
   const o=find(id)?.n;if(!o)return;
   const n=ipsrvCameras(o).length;
@@ -19174,8 +19176,8 @@ function csModeLine(n,tabId){
   if(!dev)return"";
   const ips=ipsrvOwnerNode(n);
   if(ips){const on=drvSend(n),late=ipsSendOn(ips)&&!on;
-    // Регистратор передаёт настройки, а камера признак ещё не получила (камеру добавили позже): замок остаётся
-    return`<div class="cs-mode cs-mode-inh ${on?"on":""}">${on?"":lu("lock",13)}<span class="cs-mode-t"><b>${i18n("Отправлять настройки устройству")}</b>: ${i18n(on||late?"включено":"выключено")} ${i18n("у регистратора")} <button type="button" class="lk" ${onEv("click",["pick",`${ips.id}`])}>${escHtml(locName(ips))}</button>. ${on?i18n("Консоль передаёт в камеру параметры потоков и изображения."):late?i18n("Камера ещё не получила этот признак. Чтобы передать его камере, выключить и снова включить признак у регистратора."):i18n("Блоки с замком содержат настройки самой камеры. Консоль показывает их так, как их сообщил регистратор, и не меняет их.")} ${i18n("Переключатель находится в окне регистратора и действует на все его камеры.")}</span></div>`}
+    // Признак включён в черновике регистратора: камера получит его от сервера, когда консоль применит план регистратора
+    return`<div class="cs-mode cs-mode-inh ${on?"on":""}">${on?"":lu("lock",13)}<span class="cs-mode-t"><b>${i18n("Отправлять настройки устройству")}</b>: ${i18n(on||late?"включено":"выключено")} ${i18n("у регистратора")} <button type="button" class="lk" ${onEv("click",["pick",`${ips.id}`])}>${escHtml(locName(ips))}</button>. ${on?i18n("Консоль передаёт в камеру параметры потоков и изображения."):late?i18n("Камера получит этот признак, когда консоль применит изменения регистратора."):i18n("Блоки с замком содержат настройки самой камеры. Консоль показывает их так, как их сообщил регистратор, и не меняет их.")} ${i18n("Переключатель находится в окне регистратора и действует на все его камеры.")}</span></div>`}
   const on=drvSend(n),t=i18n("Включено: консоль передаёт в камеру параметры потоков и изображения. Выключено: консоль показывает настройки так, как их сообщила камера, и не меняет их.");
   const sw=`<span class="cs-send" data-tip="${escHtml(t)}" ${onEv("click",["drvSendToggle",`${n.id}`])}><span class="sw ${on?"on":""}" role="switch" tabindex="0" aria-checked="${on}" aria-label="${i18n("Отправлять настройки устройству")}" ${onEv("keydown",["drvSendKey",`${n.id}`,onEv.event])}></span><b>${i18n("Отправлять настройки устройству")}</b></span>`;
   const txt=on?i18n("Консоль передаёт в камеру параметры потоков и изображения."):`${lu("lock",13)} ${i18n("Блоки с замком содержат настройки самой камеры. Консоль показывает их так, как их сообщила камера, и не меняет их.")}`;
@@ -19332,7 +19334,8 @@ function camCmdOn(n,id){return can("runUnitAction")&&(KINDS.get(nodeKind(n))?.ac
 function camResetWhy(n){
   if(camRtsp(n))return"У камеры RTSP настройки задают на самой камере";
   // Сброс сам включает признак, но у камеры регистратора переключатель — у регистратора
-  if(handCam(n)&&ipsrvOwnerNode(n)&&!drvSend(n))return"«Отправлять настройки устройству» выключено у регистратора. Включить его в окне регистратора";
+  const ips=handCam(n)&&ipsrvOwnerNode(n);
+  if(ips&&!drvSend(n))return ipsSendOn(ips)?"«Отправлять настройки устройству» включено в черновике регистратора. Камера получит признак, когда консоль применит изменения регистратора":"«Отправлять настройки устройству» выключено у регистратора. Включить его в окне регистратора";
   if(!camCmdOn(n,"defaults"))return"Система не сообщает значения модели по умолчанию";
   if(!camConnVal(n,"Модель",n.model||""))return"Модель камеры не задана: консоль не знает значений по умолчанию";
   if(hasNoSignal(n)||n.enabled===false)return"Камера без связи";
@@ -19342,6 +19345,8 @@ function camLoadWhy(n){
   if(camRtsp(n))return"У камеры RTSP настройки задают на самой камере";
   if(!camCmdOn(n,"readConfig"))return"Система не умеет читать настройки с устройства";
   if(hasNoSignal(n)||n.enabled===false)return"Камера без связи";
+  const ips=handCam(n)&&ipsrvOwnerNode(n);
+  if(ips&&!drvSend(n)&&ipsSendOn(ips))return"«Отправлять настройки устройству» включено в черновике регистратора. Камера получит признак, когда консоль применит изменения регистратора";
   if(!drvSend(n))return"Консоль уже показывает настройки камеры: «Отправлять настройки устройству» выключено";
   return"";
 }
@@ -19458,6 +19463,10 @@ function camActAdd(id,act){
   const n=find(id)?.n;closeBulkModal();if(!n||camActLast?.id!==id||camActLast.act!==act)return;
   const reset=act==="reset",srv=camActLast.srv,rows=camTargetRows(n,reset?camResetTarget(n,srv):camDevReported(n,srv));
   camActLast=null;
+  // Сброс пишет значения в камеру: нужен режим «Отправлять настройки устройству». У камеры регистратора режим ставит
+  // сервер по регистратору (профиль vms.camera/1 1.12), поэтому консоль просит включить его у регистратора
+  const ips=handCam(n)&&ipsrvOwnerNode(n);
+  if(reset&&!drvSend(n)&&ips){toast(`${i18n("Чтобы сбросить камеру к умолчаниям, включить «Отправлять настройки устройству» у регистратора")} «${locName(ips)}». ${i18n("Затем применить изменения.")}`);return}
   if(reset&&!drvSend(n))streamsModeWrite(n,"console");
   rows.forEach(r=>r.set());
   const b=camPlanBase.get(n.id)||{};b.act=act;camPlanBase.set(n.id,b);

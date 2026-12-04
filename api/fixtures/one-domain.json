@@ -16280,7 +16280,7 @@
     "text": "Камера",
     "lang": "ru"
    },
-   "version": "1.11",
+   "version": "1.12",
    "uses": [
     {
      "id": "vms.archive/1",
