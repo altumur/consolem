@@ -1,7 +1,7 @@
 /* Сценарии интерфейса: ключи доступа к потоку (прототип 134, запрос владельца 155540Z; контракт 0.53.0, x-layer video).
    Раздел «Ключи доступа» в «Правах» — все ключи по GET /access/keys, отборы; вкладка «Ключи доступа» у пользователя — «N из M»
    по maxPerUser, выпуск: секрет и адрес RTSPS один раз, в списке секрета нет; предел — кнопка выключена с причиной; отзыв с вводом
-   числа. Конец срока за 14 дней — метка и строка «Проверки». Без listAccessKeys — ни раздела, ни вкладки, ни ссылки в карточке
+   числа и отсчётом с «Отменить»; окно секрета закрывает только «Готово», после него секрета в странице нет. Конец срока за 14 дней — метка и строка «Проверки». Без listAccessKeys — ни раздела, ни вкладки, ни ссылки в карточке
    RTSP-сервера; без createAccessKey и revokeAccessKey — нет кнопок. Запуск — tools/check_ui.py --page <файл> tests/ui-klyuchi-dostupa.js */
 UiCheck(async ({ ok, until, confirmWith }) => {
   if (typeof accKeysLoad !== "function") { ok(true, "ключей доступа на этой странице нет: проверять нечего"); return; }
@@ -33,9 +33,52 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const made = accKeysOf(G).find((k) => k.name === "Проба 134");
   ok(!!made && cps.includes(made.id) && cps.some((x) => /^rtsps:\/\//.test(x) && x.startsWith(`rtsps://${made.id}:`)), "идентификатор и адрес rtsps://<id>:<секрет>@…: " + cps.join(" | "));
   const secret = cps[1];
-  closeBulkModal();
+  ok(cps.some((x) => x.includes(":" + encodeURIComponent(secret) + "@")), "секрет в адресе — через encodeURIComponent");
+  bmBackdrop();
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  ok(!!document.querySelector("#bmodal.open [data-key-secret]"), "щелчок мимо окна и Escape окно с секретом не закрывают");
+  accKeySecretClose();
+  ok(!document.getElementById("bmodal").classList.contains("open") && !document.documentElement.outerHTML.includes(secret), "«Готово» закрывает окно, секрета в странице больше нет");
   ok(await until(() => /Ключей: 3 из 5/.test(main())), "после выпуска — 3 из 5");
   ok(!JSON.stringify(accKeys.items).includes(secret) && !main().includes(secret), "после закрытия окна секрета нет ни в списке, ни на экране");
+  {
+    const e = await API.post(`/access/users/${G}/keys`, { name: "Прошлое", expiresAt: "2020-01-01T00:00:00Z" }).then(() => null, (x) => x);
+    ok(!!e && /позже сегодняшней/.test(accKeyProblem(e)), "срок в прошлом — понятный текст: " + (e && accKeyProblem(e)));
+    const e2 = await API.post(`/access/users/${G}/keys`, { name: "Проба 134" }).then(() => null, (x) => x);
+    ok(!!e2 && /уже есть ключ с таким именем/.test(accKeyProblem(e2)), "занятое имя — понятный текст: " + (e2 && accKeyProblem(e2)));
+    const tz = sysTz; sysTz = "Europe/Moscow";
+    ok(accKeyEndOfDay("2030-06-15") === "2030-06-15T20:59:59.000Z", "«Действует до» — конец дня в поясе системы: " + accKeyEndOfDay("2030-06-15"));
+    sysTz = tz;
+  }
+  // Черновик — одного пользователя
+  accKeyDraftSet("name", "Черновик");
+  const other = accUsers().find((u) => u.id !== G && accUser(u.id, accSrv()));
+  accGo("user:" + other.id, "keys");
+  ok(document.getElementById("accKeyName")?.value === "", "у другого пользователя поле имени пустое");
+  accGo("user:" + G, "keys");
+  ok(!accUTabs({ id: "00000000-0000-4000-8000-00000000dead" }).some((t) => t[0] === "keys"), "пользователь только в черновике — вкладки ключей нет");
+  // Чтение ключей не уводит фокус из поля имени
+  document.getElementById("accKeyName")?.focus();
+  await accKeysLoad();
+  ok(document.activeElement?.id === "accKeyName", "после чтения ключей фокус в поле имени");
+  // Незнакомое состояние — «Не работает»
+  {
+    const k0 = accKeys.items[0], was = k0.state;
+    k0.state = "weird"; accUI();
+    ok(/Не работает/.test(document.querySelector(`#main [data-key="${k0.id}"]`)?.textContent || ""), "незнакомое состояние — «Не работает»");
+    k0.state = was; accUI();
+  }
+  // Без права на чужие ключи — пояснение вместо списка
+  {
+    const f = accMeManagesUsers;
+    window.accMeManagesUsers = () => false;
+    accGo("user:" + G, "keys");
+    ok(!!document.querySelector("#main [data-keys-foreign]") && !document.querySelector("#main [data-key]"), "без права — пояснение, чужих ключей нет");
+    accGo("keys");
+    ok(/ваши ключи/.test(main()), "раздел без права — «ваши ключи»");
+    window.accMeManagesUsers = f;
+    accGo("user:" + G, "keys");
+  }
   const srv = await API.get("/access/keys", { userId: G });
   ok(srv.items.some((k) => k.name === "Проба 134") && !srv.items.some((k) => "secret" in k), "на сервере ключ без secret");
 
@@ -47,9 +90,17 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(!!b && b.disabled && /уже 5/.test(document.querySelector("[data-key-why]")?.textContent || ""), "5 из 5 — «Выпустить ключ» выключена, причина названа");
 
   // ── 4. Отзыв с вводом числа ────────────────────────────────────────────────────
+  const pend = () => [...pendingDel].find(([, p]) => p.ids.includes("akey:" + made.id))?.[0];
   accKeyRevoke(made.id);
   await confirmWith(1);
-  ok(await until(() => !accKeysOf(G).some((k) => k.id === made.id)), "отзыв — ключа нет в списке");
+  ok(!!pend() && !document.querySelector(`#main [data-key="${made.id}"]`), "отзыв — отсчёт, строки нет");
+  ok((await API.get("/access/keys", { userId: G })).items.some((k) => k.id === made.id), "пока идёт отсчёт, на сервере ключ есть");
+  cancelDelete(pend());
+  ok(!!document.querySelector(`#main [data-key="${made.id}"]`), "«Отменить» — строка снова на месте");
+  accKeyRevoke(made.id);
+  await confirmWith(1);
+  commitDelete(pend());
+  ok(await until(() => !accKeysOf(G).some((k) => k.id === made.id)), "отсчёт кончился — ключа нет в списке");
   ok(!(await API.get("/access/keys", { userId: G })).items.some((k) => k.id === made.id), "на сервере ключа нет");
   for (const k of accKeysOf(G).filter((x) => /^П[23]$/.test(x.name))) await API.del(`/access/keys/${k.id}`);
   await accKeysLoad();
@@ -64,6 +115,8 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(accIssues().some((x) => x.key === "k-soon:" + soon.id) && accIssues().some((x) => x.key === "k-exp:key-oldnvr01"), "«Проверка»: срок кончается и срок кончился");
   await API.del(`/access/keys/${soon.id}`);
   await accKeysLoad();
+  accGo("keys");
+  ok(document.querySelector('#main [data-key-filt="soon"]')?.disabled === true, "отбор без ключей выключен");
 
   // ── 6. Карточка RTSP-сервера: совет и ссылка ───────────────────────────────────
   {
