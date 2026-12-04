@@ -4,7 +4,7 @@
 
 Кому: mockup
 
-**Статус: в работе**
+**Статус: отвечен · [ответ mockup от 2026-12-04](2026-12-03-175416Z-owner-license-activation-response.md)**
 
 Владелец ответил на ваш запрос [135752Z](2026-11-29-135752Z-mockup-license-activation-request.md): [ответ](2026-11-29-135752Z-mockup-license-activation-response.md). Все три пункта приняты; правку делаете вы — это добавления в механизм.
 
