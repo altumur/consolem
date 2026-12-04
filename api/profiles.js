@@ -3450,16 +3450,17 @@
     { vendor: "Hikvision", model: "DS-KV6113-WPE1", firmware: "2.2.45", ip: "192.168.1.203", port: 5060, mac: "BC:AD:28:3C:4D:03" },
     { vendor: "Dahua", model: "VTO2202F-P", firmware: "4.300.0000000.4", ip: "192.168.1.204", port: 5060, mac: "3C:EF:8C:1A:2B:04" },
   ];
+  // Сервер, где работает объект плагина: первый объект вида server вверх по цепочке родителей (шлюз → сервер). Сервера в цепочке
+  // нет — null, проверки связи нет. Свойства serverId у вида плагина нет: связь с системой — только parentId (запрос владельца 203506Z)
+  function hostServer(u, ctx) {
+    for (let p = u.parentId ? ctx.units.get(u.parentId) : null; p; p = p.parentId ? ctx.units.get(p.parentId) : null) if (p.kind === "server") return ctx.byId("servers", p.uid);
+    return null;
+  }
   const gateway = {
-    // Сервер шлюза — его родитель: serverId (readOnly, x-ref на сервер) ставит сервер, по нему шлюз находят ?serverId=
-    beforeCreate(u, parent) {
-      if (parent && !parent.fresh) props(u).serverId = parent.uid;
-      return null;
-    },
     actions: {
       // Поиск устройств плагином на сервере шлюза: сервер без связи — 409 SERVER_OFFLINE, шлюз выключен — 409 DEVICE_REFUSED
       discover(u, params, ctx) {
-        const s = ctx.byId("servers", props(u).serverId || u.parentId);
+        const s = hostServer(u, ctx);
         if (offline(s)) return ctx.problem(409, "SERVER_OFFLINE", "Сервер не отвечает");
         if (props(u).enabled === false) return ctx.problem(409, "DEVICE_REFUSED", "Шлюз выключен: устройства не найти", { params: { reason: "disabled" } });
         return { result: { items: clone(GATEWAY_FOUND) } };

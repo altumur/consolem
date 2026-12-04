@@ -24901,24 +24901,6 @@
       "default": true,
       "x-ui-order": 1
      },
-     "serverId": {
-      "x-label": {
-       "key": "demo_gateway.param.serverId",
-       "text": "Сервер",
-       "lang": "ru"
-      },
-      "type": "string",
-      "format": "uuid",
-      "readOnly": true,
-      "x-ref": {
-       "kinds": [
-        "server"
-       ]
-      },
-      "x-ui-widget": "ref",
-      "x-ui-order": 2,
-      "description": "Сервер шлюза — его родитель. Значение ставит сервер при создании; по нему шлюз находит GET /units?serverId="
-     },
      "ip": {
       "x-label": {
        "key": "demo_gateway.param.ip",
@@ -24926,7 +24908,7 @@
        "lang": "ru"
       },
       "type": "string",
-      "x-ui-order": 3,
+      "x-ui-order": 2,
       "maxLength": 255,
       "description": "Адрес шлюза в сети",
       "x-search": true
@@ -24941,7 +24923,7 @@
       "minimum": 1,
       "maximum": 65535,
       "default": 5060,
-      "x-ui-order": 4
+      "x-ui-order": 3
      }
     }
    },
@@ -50390,7 +50372,6 @@
    "version": "1",
    "properties": {
     "enabled": true,
-    "serverId": "20000001-0000-4000-8000-000000000000",
     "ip": "192.168.1.200",
     "port": 5060
    },

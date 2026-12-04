@@ -337,11 +337,11 @@
     assert.status(await env.call("GET", `/units/${UNKNOWN}/creatable`), 404, "NOT_FOUND", "нет объекта");
   }, { needs: ["getCreatable"] });
 
-  // Пункт F82: объект плагина под сервером — по родителю (parents server) и по ссылке serverId (readOnly). Механизм — создание по
-  // createParents, отказы и схема итога команды. Поведение демо-плагина (serverId по родителю, список находок, отказы discover) —
-  // хук стенда (ConsolemProfiles.KINDS, api/BACKEND.md, «Хук вида без профиля»): бэкенд его не повторяет, стенд бэкенда (?api=) эти
-  // проверки пропускает
-  test("Плагин под сервером (F82): creatable сервера называет GATEWAY; в корень — 422 PARENT_MISMATCH; serverId от клиента — 422 (readOnly); под сервером — создан; PANEL — под шлюзом, не под сервером; встроенный сервер — serverId по родителю, ?serverId= находит, в раскладке servers — один раз под сервером", async () => {
+  // Пункт F82: объект плагина под сервером — связь с системой только через parentId (parents и createParents вида), свойства
+  // serverId у вида плагина нет (запрос владельца 203506Z). Механизм — создание по createParents, отказ PARENT_MISMATCH и отбор
+  // ?parentId=. Место в раскладке servers (VMS) и поведение демо-плагина (хук стенда ConsolemProfiles.KINDS, api/BACKEND.md,
+  // «Хук вида без профиля») проверяет только встроенный сервер: стенд бэкенда (?api=) эти проверки пропускает
+  test("Плагин под сервером (F82): creatable сервера называет GATEWAY; в корень — 422 PARENT_MISMATCH; под сервером — создан, ?parentId= находит шлюзы сервера; PANEL — под шлюзом, не под сервером; встроенный сервер — в раскладке servers один раз под сервером", async () => {
     const env = await makeEnv();
     const gw = ofKind(GATEWAY)[0], srv = gw.parentId;
     const can = await env.ok("GET", `/units/${srv}/creatable`);
@@ -349,23 +349,21 @@
     assert.ok(!can.items.some((x) => x.kind === PANEL), "панели под сервером нет");
     const res = await env.ok("POST", "/units", { items: [
       { kind: GATEWAY, domainId: dom1(), properties: { ip: "10.9.0.1" } },
-      { kind: GATEWAY, parentId: srv, properties: { ip: "10.9.0.2", serverId: srv } },
       { kind: GATEWAY, parentId: srv, name: "Шлюз — проверка", properties: { ip: "10.9.0.3" } },
     ] });
-    assert.eq(res.failed.map((x) => [x.index, x.code, x.field]), [[0, "PARENT_MISMATCH", "/parentId"], [1, "VALIDATION_FAILED", "/properties/serverId"]], "в корень — нет; serverId (readOnly) задаёт не клиент");
-    assert.eq(res.done.map((x) => x.index), [2], "под сервером — создан");
+    assert.eq(res.failed.map((x) => [x.index, x.code, x.field]), [[0, "PARENT_MISMATCH", "/parentId"]], "в корень — нет");
+    assert.eq(res.done.map((x) => x.index), [1], "под сервером — создан");
     const made = res.done[0].units[0];
     assert.eq(made.parentId, srv, "родитель — сервер");
+    const byParent = await env.pages(`/units?parentId=${srv}&kind=${encodeURIComponent(GATEWAY)}`);
+    assert.eq(sorted(uids(byParent)), sorted([gw.uid, made.uid]), "?parentId= находит шлюзы сервера");
     const panels = await env.ok("POST", "/units", { items: [
       { kind: PANEL, parentId: srv, properties: { ip: "10.9.0.10", port: 5060 } },
       { kind: PANEL, parentId: made.uid, properties: { vendor: "Akuvox", model: "R20A", firmware: "20.30.2.115", ip: "10.9.0.11", port: 5060, mac: "0C:11:05:1A:2B:0B" } },
     ] });
     assert.eq(panels.failed.map((x) => [x.index, x.code, x.field]), [[0, "PARENT_MISMATCH", "/parentId"]], "панель под сервером — нет");
     assert.eq(panels.done.map((x) => [x.index, x.units[0].parentId, x.units[0].properties.ip]), [[1, made.uid, "10.9.0.11"]], "панель под шлюзом — создана");
-    if (ApiTest.external) return "стенд бэкенда: serverId и место в раскладке — хук встроенного сервера, не проверялись";
-    assert.eq([gw.properties.serverId, made.properties.serverId], [srv, srv], "встроенный сервер: serverId — родитель");
-    const bySrv = await env.pages(`/units?serverId=${srv}&kind=${encodeURIComponent(GATEWAY)}`);
-    assert.eq(sorted(uids(bySrv)), sorted([gw.uid, made.uid]), "?serverId= находит шлюзы сервера");
+    if (ApiTest.external) return "стенд бэкенда: место в раскладке servers не проверялось";
     const under = await env.pages(`/tree/children?layout=servers&parentId=${srv}`);
     assert.eq(under.filter((n) => n.id === made.uid).length, 1, "в раскладке servers — один раз под сервером");
     const top = await env.pages(`/tree/children?layout=servers&parentId=${made.domainId}`);
