@@ -2581,6 +2581,7 @@ button.op-sw{border:0;padding:0}.op-sw:disabled{opacity:.5;cursor:default}.op-sw
 /* Ключ лицензии: активация без интернета — три шага, ошибка активации, файл ключа перед удалением (прототип 132) */
 .lw-off{margin:4px 0 12px;padding-left:20px;display:grid;gap:12px}.lw-off li>b{display:block;margin-bottom:4px}.lw-off .sub{margin:4px 0 0}.lw-off .lw-file{margin-top:6px}
 .lw-file label.btn{cursor:pointer}.lw-file label.btn.dis{opacity:.5;pointer-events:none}.lw-file>span{display:inline-flex;align-items:center;gap:6px}
+.lw-off select{min-width:220px}.lw-off .lw-req-free{display:flex;margin-top:8px}
 .lw-err{margin:10px 0 0;color:var(--one-danger-text);font-size:12px}
 .lic-save{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}.lic-save .btn{display:inline-flex;align-items:center;gap:6px}
 .lw-parsed{margin-top:14px;padding:12px;border:1px solid var(--ln);border-radius:var(--one-radius-container)}.lw-ph{font-weight:600;margin-bottom:8px}.lw-parsed .sub{margin:8px 0 0}
@@ -39412,30 +39413,33 @@ function licUndel(back,s){
 // ── Мастер ключа: «Ключ → Домены → Лимиты → Проверка». Устроен как «Новое правило»: wzPaintBm, wzBarHtml, wzFootHtml ──
 // Новый ключ сервер активирует на шаге «Ключ» (POST /licenses/keys): только тогда известно, что в ключе, — по этому
 // строятся лимиты. Домены и лимиты мастер пишет в конце одним PATCH. Мастер закрыли после активации — ключ остаётся
-// в списке без доменов. Способы: файл ключа, серийный номер, без интернета (файл запроса с номером), бесплатная версия
-// (файл запроса без номера) — два последних по 0.60.0: POST /licenses/activation-request, затем файл ключа с сайта активации
+// в списке без доменов. Способы: файл ключа, серийный номер, бесплатная версия, без интернета —
+// по документации Axxon One 3.0 (утилита активации; контракт 0.61.0): бесплатная версия — через интернет одним шагом
+// (POST /licenses/keys {edition: free}); без интернета — файл запроса домена без номера ({domainId}, для бесплатной версии
+// ещё edition: free), затем файл ключа с сайта активации
 const LW_STEPS=[{k:"key",t:"Ключ"},{k:"doms",t:"Домены"},{k:"lim",t:"Лимиты"},{k:"rev",t:"Проверка"}];
 let lw=null;
 function lwKey(){return lw.kid?LIC_KEYS.find(k=>k.id===lw.kid)||null:null}
 function lwTotals(){const k=lwKey();return k?Object.fromEntries(Object.entries(k.f).filter(([c,v])=>v[1]>0).map(([c,v])=>[c,v[1]])):{}}
-function lwKeyOk(){return!!lw.kid||(lw.src==="serial"?!!lw.serial.trim():!!lw.file?.id)}
+function lwKeyOk(){return!!lw.kid||lw.src==="free"||(lw.src==="serial"?!!lw.serial.trim():!!lw.file?.id)}
 function lwLim(c,i){const v=lw.lim[c]?.[i];return v===undefined?null:v}
 function lwLimOk(){if(lw.doms.size<2)return true;return Object.keys(lwTotals()).every(c=>[...lw.doms].every(i=>{const v=lwLim(c,i);return v==null||(v!==""&&Number.isInteger(+v)&&+v>=0)}))}
 function lwReach(i){return i===0||(!!lw.kid&&(i===1||(lw.doms.size>0&&(i<3||lwLimOk()))))}
 function lwUnit(c,n){return i18n(plural(n,c==="cameras"?"камера|камеры|камер":"объект|объекта|объектов"))}
 function lwSum(){const k=lwKey(),n=lw.doms.size;return`${escHtml(k?k.product:i18n("Новый ключ"))}${n?` · ${n} ${i18n(plural(n,"домен|домена|доменов"))}`:""}`}
 // Способы шага «Ключ» — по операциям системы: файл — uploadFile, без интернета и бесплатная версия — ещё requestLicenseActivation
+// Способы шага «Ключ» — по операциям системы: файл — uploadFile, без интернета — ещё requestLicenseActivation
 function lwSrcs(){
   const up=can("uploadFile"),req=up&&can("requestLicenseActivation");
-  return[up&&["file","Файл ключа","Файл ключа от поставщика."],["serial","Серийный номер","Сервер активирует ключ через интернет."],
-    req&&["offline","Без интернета","У сервера нет интернета. Ключ активирует сайт активации на другом компьютере."],
-    req&&["free","Бесплатная версия","Ключ бесплатной версии Axxon One. Пределы бесплатной версии покажет ключ."]].filter(Boolean);
+  return[up&&["file","Файл ключа","Файл ключа от поставщика или с сайта активации."],["serial","Серийный номер","Сервер активирует ключ через интернет."],
+    ["free","Бесплатная версия","Сервер получит ключ бесплатной версии через интернет. Пределы бесплатной версии покажет ключ."],
+    req&&["offline","Без интернета","У сервера нет интернета. Ключ выпустит сайт активации на другом компьютере по файлу запроса."]].filter(Boolean);
 }
 function licWzOpen(kid,domIdx){
   const fresh=()=>{
     const k=kid?LIC_KEYS.find(x=>x.id===kid):null;
     const doms=new Set(k?k.dom:(domIdx!=null&&domIdx!==""?[+domIdx]:[]));
-    lw={kid:kid||"",isNew:false,step:k?1:0,src:lwSrcs()[0][0],file:null,serial:"",offSerial:"",req:null,err:"",busy:false,doms,lim:k?licLimObj(k):{},q:""};
+    lw={kid:kid||"",isNew:false,step:k?1:0,src:lwSrcs()[0][0],file:null,serial:"",reqDom:domains[[...doms][0]??0]?.id||"",reqFree:false,req:null,err:"",busy:false,doms,lim:k?licLimObj(k):{},q:""};
     if(app!=="sys")goApp("sys");
     licWzRender();
   };
@@ -39450,6 +39454,8 @@ function licErrText(e){
   if(p.params?.reason==="unknownSerial")return i18n("Сервер не знает этот серийный номер. Проверить номер в письме поставщика.");
   if(p.code==="IDENTIFIER_TAKEN")return i18n(p.field==="fileId"?"Этот файл уже добавлен как ключ.":"Ключ с этим серийным номером уже есть в списке ключей.");
   if(p.code==="FILE_EXPIRED")return i18n("Срок файла истёк. Выбрать файл снова.");
+  if(p.code==="SERVER_OFFLINE"&&p.field==="domainId"){const x=p.params?.targetId&&find(p.params.targetId);
+    return`${x?`${i18n("Сервер")} «${locName(x.n)}»`:i18n("Сервер домена")} ${i18n("без связи. Файл запроса можно скачать, когда все серверы домена на связи.")}`}
   return problemText(e);
 }
 // Файл ключа уходит на сервер сразу (POST /files): активация потом ссылается на него (fileId)
@@ -39464,13 +39470,15 @@ function licWzSerial(v){
   const was=lwKeyOk();lw.serial=v;if(lw.err){lw.err="";licWzRender()}else if(lwKeyOk()===was)return;else licWzRender();
   const n=document.getElementById("lwSerial");if(n){n.focus();n.setSelectionRange(v.length,v.length)}
 }
-function licWzOff(v){lw.offSerial=v;if(lw.err){lw.err="";const e=document.getElementById("lwErr");if(e)e.remove()}}
+// Домен файла запроса и «бесплатная версия»: другой выбор — другой файл запроса
+function licWzReqSet(k,v){lw[k]=v;lw.req=null;lw.err="";licWzRender()}
 // Шаг 1 «Без интернета» и «Бесплатная версия»: файл запроса активации. Сервер кладёт в него код этого компьютера
+// Шаг 1 «Без интернета»: файл запроса активации домена, без номера (Axxon One: «Create an activation request»). Сервер кладёт
+// в него код всех серверов домена; бесплатная версия — с edition: free
 function licWzReq(){
-  const s=lw.src==="offline"?lw.offSerial.trim():"";
-  if(lw.src==="offline"&&!s){lw.err=i18n("Ввести серийный номер ключа.");licWzRender();document.getElementById("lwOffSerial")?.focus();return}
+  if(!lw.reqDom){lw.err=i18n("Выбрать домен.");licWzRender();return}
   lw.err="";lw.busy=true;licWzRender();
-  API.post("/licenses/activation-request",s?{serial:s}:{}).then(r=>{if(!lw)return;lw.busy=false;lw.req={name:r.name,url:r.url};licWzRender();licDownload(r.url,r.name)},
+  API.post("/licenses/activation-request",{domainId:lw.reqDom,...(lw.reqFree?{edition:"free"}:{})}).then(r=>{if(!lw)return;lw.busy=false;lw.req={name:r.name,url:r.url};licWzRender();licDownload(r.url,r.name)},
     e=>{if(!lw)return;lw.busy=false;lw.err=licErrText(e);licWzRender()});
 }
 function licWzReqAgain(){if(lw.req)licDownload(lw.req.url,lw.req.name)}
@@ -39478,8 +39486,11 @@ function licWzReqAgain(){if(lw.req)licDownload(lw.req.url,lw.req.name)}
 function licWzActivate(){
   if(!lw||lw.kid||!lwKeyOk()||lw.busy)return;
   lw.busy=true;lw.err="";licWzRender();
-  API.post("/licenses/keys",lw.src==="serial"?{serial:lw.serial.trim()}:{fileId:lw.file.id})
-    .then(k=>licKeysLoad(true).then(()=>{if(!lw)return;lw.busy=false;lw.kid=k.id;lw.isNew=true;lw.step=1;licWzRender()}),
+  API.post("/licenses/keys",lw.src==="serial"?{serial:lw.serial.trim()}:lw.src==="free"?{edition:"free"}:{fileId:lw.file.id})
+    .then(k=>licKeysLoad(true).then(()=>{if(!lw)return;lw.busy=false;lw.kid=k.id;lw.isNew=true;lw.step=1;
+      // Ключ по файлу запроса домена — для этого домена: мастер сразу отмечает его
+      if(lw.src==="offline"){const i=domains.findIndex(d=>d.id===lw.reqDom);if(i>=0)lw.doms.add(i)}
+      licWzRender()}),
       e=>{if(!lw)return;lw.busy=false;lw.err=licErrText(e);licWzRender()});
 }
 function licWzDom(i){i=+i;if(lw.doms.has(i))lw.doms.delete(i);else lw.doms.add(i);licWzRender()}
@@ -39507,16 +39518,17 @@ function lwPickHtml(label){
     <span class="${f?"":"sub"}">${f?`${escHtml(f.name)}${f.busy?` · ${i18n("загружается…")}`:""}`:i18n("Файл не выбран")}</span></div>`;
 }
 // Активация без интернета: 1) файл запроса, 2) сайт активации на другом компьютере, 3) файл ключа
+// Активация без интернета: 1) файл запроса домена, 2) сайт активации на другом компьютере, 3) файл ключа
 function lwOffHtml(){
-  const off=lw.src==="offline",r=lw.req;
+  const r=lw.req,opts=domains.map(d=>`<option value="${escHtml(d.id)}"${d.id===lw.reqDom?" selected":""}>${escHtml(locName(d))}</option>`).join("");
   return`<ol class="lw-off">
     <li><b>${i18n("Скачать файл запроса")}</b>
-      ${off?`<label class="lw-lab" for="lwOffSerial">${i18n("Серийный номер ключа")}</label><input id="lwOffSerial" class="lw-serial" value="${escHtml(lw.offSerial)}" autocomplete="off" spellcheck="false" ${r?"disabled":""} ${onEv("input",["licWzOff",onEv.value])}>`
-        :`<p class="sub">${i18n("Файл запроса бесплатной версии. Серийный номер не нужен.")}</p>`}
+      <label class="lw-lab" for="lwReqDom">${i18n("Домен")}</label><select id="lwReqDom" ${lw.busy?"disabled":""} ${onEv("change",["licWzReqSet","reqDom",onEv.value])}>${opts}</select>
+      <label class="lw-nl lw-req-free"><input type="checkbox" ${lw.reqFree?"checked":""} ${lw.busy?"disabled":""} ${onEv("change",["licWzReqSet","reqFree",onEv.checked])}>${i18n("Бесплатная версия")}</label>
       <div class="lw-file">${r?`<span>${lu("file-check")}${escHtml(r.name)}</span><button type="button" class="lk lk-act" ${onEv("click",["licWzReqAgain"])}>${i18n("Скачать снова")}</button>`
         :`<button type="button" class="btn" ${lw.busy?"disabled":""} ${onEv("click",["licWzReq"])}>${lu("download")}${i18n("Скачать файл запроса")}</button>`}</div>
-      <p class="sub">${i18n("Сервер добавит в файл код этого компьютера. Ключ подойдёт только этому серверу.")}</p></li>
-    <li><b>${i18n("Получить файл ключа")}</b><p class="sub">${i18n("На компьютере с интернетом открыть сайт активации Axxon One, загрузить файл запроса и скачать файл ключа.")}</p></li>
+      <p class="sub">${i18n("Серийный номер не нужен. Сервер добавит в файл код всех серверов домена, поэтому все серверы домена должны быть на связи.")}</p></li>
+    <li><b>${i18n("Получить файл ключа")}</b><p class="sub">${i18n(lw.reqFree?"На компьютере с интернетом открыть сайт активации Axxon One, нажать «Activate Free», загрузить файл запроса и скачать файл ключа.":"Отдать файл запроса поставщику или загрузить его на сайт активации Axxon One на компьютере с интернетом. Скачать файл ключа.")}</p></li>
     <li><b>${i18n("Выбрать файл ключа")}</b>${lwPickHtml("Выбрать файл ключа…")}</li></ol>`;
 }
 function lwKeyHtml(k){
@@ -39529,6 +39541,7 @@ function lwKeyHtml(k){
   const opt=([v,t,sub])=>`<label class="rl-opt ${lw.src===v?"on":""}"><input type="radio" name="lwSrc" ${lw.src===v?"checked":""} ${lw.busy?"disabled":""} ${onEv("change",["licWzSet","src",v])}><span><b>${i18n(t)}</b><small>${i18n(sub)}</small></span></label>`;
   const body=lw.src==="file"?lwPickHtml("Выбрать файл…")
     :lw.src==="serial"?`<label class="lw-lab" for="lwSerial">${i18n("Серийный номер")}</label><input id="lwSerial" class="lw-serial" value="${escHtml(lw.serial)}" autocomplete="off" spellcheck="false" ${onEv("input",["licWzSerial",onEv.value])}><p class="sub">${i18n("Номер — в письме поставщика.")}</p>`
+    :lw.src==="free"?`<p class="sub">${i18n("Нужен интернет на сервере. Без интернета выбрать способ «Без интернета» и отметить «Бесплатная версия».")}</p>`
     :lwOffHtml();
   return`<div class="rl-opts">${lwSrcs().map(opt).join("")}</div>${body}
     ${lw.err?`<p class="lw-err" id="lwErr" role="alert">${escHtml(lw.err)}</p>`:""}
@@ -39592,7 +39605,7 @@ function licWzRender(){
   if(!lw)return;
   const st=LW_STEPS[lw.step],k=lwKey(),tot=lwTotals(),last=lw.step===LW_STEPS.length-1,act=lw.step===0&&!lw.kid;
   const body=st.k==="key"?lwKeyHtml(k):st.k==="doms"?lwDomsHtml(k):st.k==="lim"?lwLimHtml(tot):lwRevHtml(k,tot);
-  const why=act&&!lwKeyOk()?{file:"Выбрать файл ключа",serial:"Ввести серийный номер",offline:"Выбрать файл ключа, который дал сайт активации",free:"Выбрать файл ключа, который дал сайт активации"}[lw.src]
+  const why=act&&!lwKeyOk()?{file:"Выбрать файл ключа",serial:"Ввести серийный номер",offline:"Выбрать файл ключа, который дал сайт активации"}[lw.src]
     :lw.step===1&&!lw.doms.size?"Отметить хотя бы один домен":lw.step===2&&!lwLimOk()?"Ввести лимит или отметить «Без ограничения»":"";
   const title=!k||lw.isNew?i18n("Новый ключ"):`${escHtml(licKeyName(k))}: ${i18n("домены и лимиты")}`;
   const next=act?{id:"lwNext",label:i18n(lw.busy?"Сервер активирует ключ…":"Активировать ключ"),off:!lwKeyOk()||lw.busy||!!lw.file?.busy,on:["licWzActivate"]}
@@ -39621,7 +39634,7 @@ function licWzApply(){
 WZD.licWz={t:"Ключ лицензии",valid:s=>!s.kid||LIC_KEYS.some(k=>k.id===s.kid),gone:"Черновик устарел. Этого ключа больше нет",lost:"Выбранный способ, файл, домены и лимиты пропадут. Активированный ключ останется в списке ключей.",drop:"Не добавлять",
   get:()=>document.querySelector("#bmodal.open [data-lw]")?lw:null,set:s=>{s.doms=new Set(s.doms||[]);s.busy=false;if(s.file?.busy)s.file=null;lw=s},hide:()=>closeBulkModal(),
   show:()=>{if(app!=="sys")goApp("sys");licWzRender()},
-  work:s=>!!(s.kid||s.file||s.req||(s.serial||"").trim()||(s.offSerial||"").trim()||(s.doms&&(s.doms.size??s.doms.length))),
+  work:s=>!!(s.kid||s.file||s.req||(s.serial||"").trim()||(s.doms&&(s.doms.size??s.doms.length))),
   where:s=>[s.step||0,LW_STEPS.length,LW_STEPS[s.step||0].t],sum:s=>escHtml(s.kid?(LIC_KEYS.find(k=>k.id===s.kid)?.serial||""):i18n("новый ключ"))};
 // Найденная настройка подсвечивается на открывшейся странице: иначе переход
 // приводит на страницу и бросает искать глазами.
