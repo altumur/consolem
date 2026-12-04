@@ -2464,6 +2464,22 @@ html[data-theme="light"] .acc-sync.run{color:var(--one-warning-icon)}
 .op-tg{font-size:11px;color:var(--mu);text-transform:uppercase;letter-spacing:.04em;padding:10px 10px 4px}
 .op-tcnt{margin-left:auto;font-size:11px;color:var(--mu);font-variant-numeric:tabular-nums}
 .op-page{scrollbar-gutter:stable}
+/* Окно «Разметка страницы» (прототип 130): лист по высоте окна, справа — что двигать и числа */
+.xp-zmask{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:16px;background:#0009}
+.xp-zw{display:flex;flex-direction:column;width:min(1280px,100%);height:min(900px,100%);background:var(--one-surface);border:1px solid var(--ln);border-radius:var(--one-radius-window);box-shadow:var(--one-shadow);outline:none}
+.xp-zh{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--ln);font-size:14px}
+.xp-zb{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 248px;gap:16px;padding:16px}
+.xp-zstage{min-height:0;align-items:center}
+.xp-zw .xp-sheet.xp-portrait{width:auto;height:100%;max-width:100%}
+.xp-zw .xp-sheet.xp-landscape{width:min(100%,calc((min(900px,100vh - 32px) - 170px) * 297 / 210));height:auto}
+.xp-zside .xp-pos{margin-top:0}
+.xp-zside .xp-howto{display:block}
+.xp-zside .xp-nums{display:grid;grid-template-columns:1fr 1fr}
+.xp-zside .xp-nums>.xp-pn:first-child{grid-column:1/-1}
+.xp-zside .xp-nums select{width:100%}
+.xp-zf{display:flex;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid var(--ln)}
+.xp-zf .tfoot-gap,.xp-zh .tfoot-gap{flex:1}
+.xp-zoom-btn{display:inline-flex;align-items:center;gap:4px}
 /* Шаблон экспорта PDF (прототип 130): форма слева, образец страницы справа; узкое место — одна колонка */
 .xp-page{container:xppage/inline-size}
 .xp-top:empty{display:none}
@@ -2475,7 +2491,8 @@ html[data-theme="light"] .acc-sync.run{color:var(--one-warning-icon)}
 .xp-form>.card+.card{margin-top:12px}
 .xp-prev{position:sticky;top:0}
 .xp-prev .ch{display:flex;align-items:center;gap:8px}
-.xp-def{margin-left:auto;font-size:12px}
+.xp-def{font-size:12px;padding:0}
+.xp-zoom-btn{margin-left:auto}
 .xp-tipic{display:inline-flex;color:var(--one-fg-muted);cursor:help}
 .xp-sp{visibility:hidden}
 .xp-unit{display:flex;align-items:center;gap:8px}
@@ -14734,7 +14751,9 @@ const XP_STYLE_N={regular:"Обычный",bold:"Жирный",italic:"Курс�
 const XP_FILE={backgroundFileId:{n:"Фон страницы",types:["image/png"],ext:"PNG"},watermarkFileId:{n:"Водяной знак",types:["image/png","image/jpeg","image/bmp"],ext:"PNG, JPEG, BMP"}};
 const XP_FILE_MAX=1024*1024;
 const xpDrafts=new Map();   // id домена → {v: правки полей, f: новые файлы {поле: {file, url}}}
-let xpDomId=null,xpSel="frame",xpBusy=false,xpErr="";
+let xpDomId=null,xpSel="frame",xpBusy=false,xpErr="",xpZoom=false;
+// Где сейчас двигают блоки: в окне увеличения, если оно открыто, иначе на странице
+function xpRoot(){return(xpZoom&&document.getElementById("xpZoom"))||document.getElementById("main")||document}
 // Файлы, которые эта страница загрузила: id файла → адрес картинки в браузере. Файл, который уже на сервере, контракт не
 // отдаёт; свой файл образец показывает и после «Применить»
 const xpFileUrl=new Map();
@@ -14791,7 +14810,7 @@ function xpBoxNum(w,side,v){
   if(b.left>=b.right||b.top>=b.bottom){toast(i18n("Левая граница должна быть меньше правой, а верхняя — меньше нижней."));xpUI();return}
   xpBoxSet(w,b);xpSel=w;xpErr="";xpUI();
 }
-function xpPick(w){xpSel=w;xpUI();requestAnimationFrame(()=>document.querySelector(`[data-xp-b="${w}"]`)?.focus({preventScroll:true}))}
+function xpPick(w){xpSel=w;xpUI();requestAnimationFrame(()=>xpRoot().querySelector(`[data-xp-b="${w}"]`)?.focus({preventScroll:true}))}
 function xpBlocksDefault(){
   const d=xpDomain();if(!d||xpBusy)return;
   Object.entries(XP_BLOCKS_DEF).forEach(([w,b])=>xpBoxSet(w,{...b}));xpUI();
@@ -14804,7 +14823,7 @@ function xpDown(e){
   const w=el.dataset.xpB,host=el.parentElement.getBoundingClientRect(),rs=e.target.closest("[data-xp-h]")?.dataset.xpH||"";
   const b0={...xpBox(xpCur(d),w)},x0=e.clientX,y0=e.clientY;
   e.preventDefault();e.stopPropagation();xpSel=w;
-  el.classList.add("xp-drag");document.querySelectorAll(".xp-box.on").forEach(x=>x!==el&&x.classList.remove("on"));el.classList.add("on");
+  el.classList.add("xp-drag");xpRoot().querySelectorAll(".xp-box.on").forEach(x=>x!==el&&x.classList.remove("on"));el.classList.add("on");
   const mv=ev=>{
     const dx=Math.round((ev.clientX-x0)/host.width*100),dy=Math.round((ev.clientY-y0)/host.height*100),b={...b0};
     if(rs){
@@ -14817,7 +14836,7 @@ function xpDown(e){
       b.left=b0.left+ox;b.right=b0.right+ox;b.top=b0.top+oy;b.bottom=b0.bottom+oy;
     }
     el.style.left=b.left+"%";el.style.top=b.top+"%";el.style.width=(b.right-b.left)+"%";el.style.height=(b.bottom-b.top)+"%";
-    el._xp=b;const t=document.querySelector("[data-xp-pos]");if(t)t.textContent=xpPosText(w,b);
+    el._xp=b;const t=xpRoot().querySelector("[data-xp-pos]");if(t)t.textContent=xpPosText(w,b);
   };
   const up=()=>{window.removeEventListener("pointermove",mv);window.removeEventListener("pointerup",up);window.removeEventListener("pointercancel",up);
     if(el._xp){xpBoxSet(w,el._xp);xpErr=""}xpUI()};
@@ -14833,7 +14852,7 @@ function xpKey(e){
   if(e.altKey){b.right=Math.min(100,Math.max(b.left+2,b.right+dx));b.bottom=Math.min(100,Math.max(b.top+2,b.bottom+dy))}
   else{const ox=Math.max(-b.left,Math.min(100-b.right,dx)),oy=Math.max(-b.top,Math.min(100-b.bottom,dy));b.left+=ox;b.right+=ox;b.top+=oy;b.bottom+=oy}
   xpBoxSet(w,b);xpSel=w;xpUI();
-  requestAnimationFrame(()=>document.querySelector(`[data-xp-b="${w}"]`)?.focus({preventScroll:true}));
+  requestAnimationFrame(()=>xpRoot().querySelector(`[data-xp-b="${w}"]`)?.focus({preventScroll:true}));
 }
 function xpPosText(w,b){return`${i18n(XP_BOX_N[w])}: ${i18n("слева")} ${b.left} %, ${i18n("сверху")} ${b.top} %, ${i18n("справа")} ${b.right} %, ${i18n("снизу")} ${b.bottom} %`}
 // Файлы: тип и размер консоль проверяет до загрузки; загрузка — при «Применить»
@@ -14911,12 +14930,13 @@ function xpSheetHtml(d,c,off){
     ${box("time",`<p class="xp-t">${escHtml(now.toLocaleString(uiLang==="en"?"en-GB":"ru-RU"))}</p>`)}
   </div>`;
 }
-function xpFocus(w){if(xpSel===w)return;xpSel=w;document.querySelectorAll(".xp-box").forEach(x=>x.classList.toggle("on",x.dataset.xpB===w));const t=document.querySelector("[data-xp-pos]");const d=xpDomain();if(t&&d)t.textContent=xpPosText(w,xpBox(xpCur(d),w))}
+function xpFocus(w){if(xpSel===w)return;xpSel=w;xpRoot().querySelectorAll(".xp-box").forEach(x=>x.classList.toggle("on",x.dataset.xpB===w));const t=xpRoot().querySelector("[data-xp-pos]");const d=xpDomain();if(t&&d)t.textContent=xpPosText(w,xpBox(xpCur(d),w))}
 function xpPosHtml(d,c,off){
   const w=xpSel,b=xpBox(c,w),dis=off||xpBusy?"disabled":"";
   const pick=`<label class="xp-pn"><span>${i18n("Что двигать")}</span><select ${xpBusy?"disabled":""} ${onEv("change",["xpPick",onEv.value])}>${Object.keys(XP_BOX_N).map(k=>`<option value="${k}" ${k===w?"selected":""}>${i18n(XP_BOX_N[k])}</option>`).join("")}</select></label>`;
   const n=(side,l)=>`<label class="xp-pn"><span>${i18n(l)}, %</span><input type="number" min="0" max="100" step="1" value="${b[side]}" ${dis} ${onEv("change",["xpBoxNum",w,side,onEv.value])}></label>`;
   return`<div class="xp-pos"><div class="xp-nums">${pick}${n("left","Слева")}${n("top","Сверху")}${n("right","Справа")}${n("bottom","Снизу")}</div>
+    <button type="button" class="lk lk-act xp-def" ${dis} ${onEv("click",["xpBlocksDefault"])}>${i18n("Места блоков по умолчанию")}</button>
     <p class="xp-sr" data-xp-pos aria-live="polite">${escHtml(xpPosText(w,b))}</p>
     <p class="sub xp-howto">${i18n(w==="wm"?"Числа — доля кадра от его левого верхнего угла.":"Числа — доля страницы от её левого верхнего угла.")} ${i18n("Тянуть блок — перенос, тянуть уголок — размер. Стрелки двигают выбранный блок на 1 %, Shift + стрелки — на 5 %, Alt + стрелки меняют размер.")}</p></div>`;
 }
@@ -14951,6 +14971,25 @@ async function xpApply(){
   }catch(e){xpErr=problemText(e)}
   finally{xpBusy=false;if(app==="sys"&&sys==="export")xpUI()}
 }
+// Окно «Разметка страницы»: тот же лист крупно, по высоте окна. Правки идут в тот же черновик страницы, что и на
+// маленьком образце; «Готово», Esc и клик мимо окна закрывают окно, черновик остаётся
+function xpZoomOpen(){xpZoom=true;xpUI();requestAnimationFrame(()=>document.querySelector("#xpZoom .xp-zw")?.focus({preventScroll:true}))}
+function xpZoomClose(){if(!xpZoom)return;xpZoom=false;document.getElementById("xpZoom")?.remove();xpUI();requestAnimationFrame(()=>document.querySelector("#main .xp-zoom-btn")?.focus({preventScroll:true}))}
+function xpZoomKey(e){if(e.key==="Escape"&&!e.target.closest("select")){e.preventDefault();xpZoomClose()}}
+function xpZoomMask(e){if(e.target===e.currentTarget)xpZoomClose()}
+function xpZoomPaint(d,c,off){
+  let host=document.getElementById("xpZoom");
+  if(!xpZoom){host?.remove();return}
+  if(!host){host=document.createElement("div");host.id="xpZoom";document.body.appendChild(host)}
+  const k=xpDiff(d).length,f=host.querySelector(".xp-zw"),had=f&&f.contains(document.activeElement);
+  host.innerHTML=`<div class="xp-zmask" ${onEv("click",["xpZoomMask",onEv.event])}><div class="xp-zw" role="dialog" aria-modal="true" aria-label="${i18n("Разметка страницы")}" tabindex="-1" ${onEv("keydown",["xpZoomKey",onEv.event])}>
+    <div class="xp-zh"><b>${i18n("Разметка страницы")}</b><span class="sub">${escHtml(locName(d))} · ${i18n(c.orientation==="landscape"?"Альбомная":"Книжная")}</span><span class="tfoot-gap"></span>
+      <button type="button" class="btn-icon" data-tip="${i18n("Закрыть")}" aria-label="${i18n("Закрыть")}" ${onEv("click",["xpZoomClose"])}>${lu("x",16)}</button></div>
+    <div class="xp-zb"><div class="xp-stage xp-zstage">${xpSheetHtml(d,c,off)}</div>${off?"":`<div class="xp-zside">${xpPosHtml(d,c,off)}</div>`}</div>
+    <div class="xp-zf"><span class="sub">${k?`${i18n("Не применено")}: <b>${k}</b> ${i18n(plural(k,"изменение|изменения|изменений"))}. ${i18n("«Применить» — внизу страницы.")}`:i18n("Изменений нет.")}</span><span class="tfoot-gap"></span>
+      <button type="button" class="btn s pri" ${onEv("click",["xpZoomClose"])}>${i18n("Готово")}</button></div></div></div>`;
+  if(had)requestAnimationFrame(()=>{const b=host.querySelector(`[data-xp-b="${xpSel}"]`);(b||host.querySelector(".xp-zw"))?.focus({preventScroll:true})});
+}
 function xpDomSet(id){if(xpBusy)return;xpDomId=id;xpErr="";xpUI()}
 function xpUI(o){
   o=o||sysOpts.find(x=>x.id==="export");
@@ -14962,13 +15001,14 @@ function xpUI(o){
   const pick=doms.length>1?`<label class="xp-dom"><span>${i18n("Шаблон домена")}</span><select ${xpBusy?"disabled":""} ${onEv("change",["xpDomSet",onEv.value])}>${doms.map(x=>`<option value="${escHtml(x.id)}" ${x.id===d.id?"selected":""}>${escHtml(locName(x))}${x.online===false?` — ${i18n("нет связи")}`:""}${xpDrafts.get(x.id)&&xpDiff(x).length?` — ${i18n("есть правки")}`:""}</option>`).join("")}</select></label>`:"";
   const where=off?`<div class="op-where op-where-off">${lu("unplug")}<span>${i18n("Нет связи с доменом")} «${escHtml(locName(d))}». ${i18n("Консоль показывает последние известные значения на")} ${OPT_OBSERVED}. ${i18n("Изменить их можно, когда связь вернётся.")}</span></div>`
     :`<div class="op-where">${lu("server")}<span>${i18n("Шаблон действует на все выгрузки PDF домена")} «${escHtml(locName(d))}». ${i18n("Каждый домен хранит свой шаблон.")}</span></div>`;
-  const prev=`<div class="card xp-prev"><div class="ch">${i18n("Образец страницы")}<span class="xp-tipic" tabindex="0" data-tip="${i18n("Тянуть блок — перенос, тянуть уголок — размер. Стрелки двигают выбранный блок на 1 %, Shift + стрелки — на 5 %, Alt + стрелки меняют размер.")}" aria-label="${i18n("Как двигать блоки")}">${lu("info",14)}</span>${!off?`<button type="button" class="lk lk-act xp-def" ${xpBusy?"disabled":""} ${onEv("click",["xpBlocksDefault"])}>${i18n("Места блоков по умолчанию")}</button>`:""}</div><div class="cb">
+  const prev=`<div class="card xp-prev"><div class="ch">${i18n("Образец страницы")}<span class="xp-tipic" tabindex="0" data-tip="${i18n("Тянуть блок — перенос, тянуть уголок — размер. Стрелки двигают выбранный блок на 1 %, Shift + стрелки — на 5 %, Alt + стрелки меняют размер.")}" aria-label="${i18n("Как двигать блоки")}">${lu("info",14)}</span><button type="button" class="btn s xp-zoom-btn" ${onEv("click",["xpZoomOpen"])}>${lu("maximize-2",14)}${i18n("Увеличить")}</button></div><div class="cb">
       <div class="xp-stage">${xpSheetHtml(d,c,off)}</div>${off?"":xpPosHtml(d,c,off)}</div></div>`;
   const body=`<div class="xp-top">${pick}</div>${where}<div class="xp-wrap"><div class="xp-form">${xpFormHtml(d,c,off)}</div>${prev}</div>`;
   const grp=OPT_GROUPS.find(g=>g.id===o.g);
   const sc=document.querySelector("#main .op-page"),top=sc?.scrollTop||0;
   paintMain(mainHd("Опции",`<span class="hd-ic">${lu(o.i)}</span>${o.n}`,`${i18n(grp.n)} · ${i18n(grp.sub)}`)+`<div class="sc op-page xp-page">${body}</div>`+xpFootHtml(d,off));
   const sc2=document.querySelector("#main .op-page");if(sc2&&top)sc2.scrollTop=top;
+  xpZoomPaint(d,c,off);
   flashSetting();
 }
 
