@@ -5412,6 +5412,7 @@ window.I18N_EN={
 ,"Применить всё":"Apply all"
 ,"Операция не прошла":"The operation failed"
 ,"Консоль остановилась, остальные правки остались в черновике.":"The console stopped. The other changes stay in the draft."
+,"Нужен ответ на вопрос":"Answer the question"
 ,"Применено у объектов":"Applied for objects"
 ,"Остались в черновике":"Stay in the draft"
 ,"Консоль вернула черновик вкладки":"The console restored the tab draft"
