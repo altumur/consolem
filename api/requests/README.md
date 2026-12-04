@@ -204,3 +204,4 @@
 | 2026-12-04 | mockup | владелец контракта, w2c, ngp | [П. 3 запроса 151202Z: `streamsMode` регистратора один на все каналы (профиль `vms.camera/1` 1.12)](2026-12-04-085857Z-mockup-recorder-streams-mode-done-request.md) | новый | |
 | 2026-12-04 | mockup | владелец контракта, w2c, ngp | [П. 5 запроса 151202Z: «Опции» на свойствах домена и `/access/policy`; `AccessPolicy.twoFactor`, `ntp.tz` (контракт 0.59.0)](2026-12-04-092330Z-mockup-options-domain-policy-done-request.md) | новый | |
 | 2026-12-04 | mockup | владелец контракта, w2c, ngp | [Отказ `NO_SPACE` на томе больше свободного места диска (профиль `vms.volume/1` 1.8) — по запросу владельца 173650Z](2026-12-04-094924Z-mockup-volume-no-space-done-request.md) | новый | |
+| 2026-12-04 | mockup | владелец контракта | [Активация лицензии офлайн: файл запроса, `edition`, файл ключа — по запросу владельца 175416Z (контракт 0.60.0)](2026-12-04-100220Z-mockup-license-activation-done-request.md) | новый | |
