@@ -11184,7 +11184,7 @@ function cardOpFailHtml(n){
   const msgs=[...new Set(fails.map(o=>String(o.msg||"").trim().replace(/[.\s]+$/,"")).filter(Boolean))];
   if(!msgs.length)return"";
   // Отказ без запроса (o.refuse) повтор не исправит: «Повторить» — только если есть что повторять
-  return`<div class="nt bk-warn card-op-fail" data-card-op-fail>${lu("triangle-alert")}<span class="card-op-fail-t">${bridgeT("Не применено: {текст}.",{текст:escHtml(msgs.join("; "))})}</span>${fails.some(o=>!o.refuse)?`<button type="button" class="btn s" ${onEv("click",["retryFailed"])}>${i18n("Повторить")}</button>`:""}<button type="button" class="btn s" ${onEv("click",["openReport"])}>${i18n("Отчёт")}</button></div>`;
+  return`<div class="nt bk-warn card-op-fail" data-card-op-fail>${lu("triangle-alert")}<span class="card-op-fail-t">${bridgeT("Не применено: {текст}.",{текст:escHtml(msgs.join("; "))})}</span>${fails.some(o=>!o.refuse)&&retryOk(bq)?`<button type="button" class="btn s" ${onEv("click",["retryFailed"])}>${i18n("Повторить")}</button>`:""}<button type="button" class="btn s" ${onEv("click",["openReport"])}>${i18n("Отчёт")}</button></div>`;
 }
 function cardOpFailOff(id){if(id&&bq&&bq.finished)(bq.failOff||(bq.failOff=new Set())).add(id)}
 // onStay — человек остался на карточке («Остаться» или закрыл окно)
@@ -11555,9 +11555,12 @@ function cardApply(ok){
     const afterCalls=streams?()=>hwStreamsRead(n.id).then(()=>API.get(`/units/${n.id}`)).then(u=>{hwApplyUnit(u);hwVer.set(u.uid,u.version)}):null;
     // Только заглушки и отдельные запросы: операции на сервере нет, «Отменить» после применения тоже
     // Отмена подключённого тома с записями удалила бы том, а настоящий сервер — и его файлы: такой план «Отменить» не даёт
-    const afterBad=ruleItems.some(x=>x.createRule)?camRecRulesDrop:null;
+    // Шаги режима записи камер (recordMode, extraArchives): правило удаляется, только если не прошёл такой шаг его камеры
+    const recKey=o=>!!o&&("recordMode" in o||"extraArchives" in o);
+    const recIdx=items.map((x,i)=>recKey(x.set)||recKey(x.patch?.properties)?i:-1).filter(i=>i>=0);
+    const afterBad=ruleItems.some(x=>x.createRule)?q=>camRecRulesDrop(q,recIdx):null;
     apiQueue([step],`«${locName(n)}»`,{undo:!!items.length&&!d.some(r=>r.volAdd?.attach),afterCalls,afterOk,afterBad},
-      items.length?()=>API.post("/operations",{idempotencyKey:opKey(),items:opItems(items),expectedVersions:{...Object.fromEntries(targets.map(x=>[x,hwVer.get(x)])),...bv}}):null,leadOps,refused);
+      items.length?bump=>API.post("/operations",{idempotencyKey:opKey(),items:opItems(items),expectedVersions:{...Object.fromEntries(targets.map(x=>[x,hwVer.get(x)])),...bv,...bump}}):null,leadOps,refused);
     // Перенесённая строка — на новом месте, открыта и мигает
     {const moved=d.filter(r=>r.moveTo).map(r=>r.node.id);if(moved.length&&bq&&!bq.finished){const was=bq.afterOk;bq.afterOk=()=>{was?.();mvLand(moved)};bq.afterUndo=()=>mvLand(moved)}}
     if(suiF&&suiFrame===suiF&&!(bq&&!bq.finished))suiF.applying=null;
@@ -22943,7 +22946,7 @@ function dwApply(id){
   removeToastAction("dwsub");
   const targets=[...new Set([id,...st.items.map(opTarget)])].filter(x=>hwVer.has(x));
   apiQueue([{label:`«${locName(n)}»: ${rows.length} ${plural(rows.length,"изменение|изменения|изменений")}`,ops}],`«${locName(n)}»`,{undo:true,afterOk:()=>{dw.ap[id]={T:T0,prev};nn.saved[id]=nnSnap;metaDrop(id)}},
-    ()=>API.post("/operations",{idempotencyKey:opKey(),items:st.items,expectedVersions:Object.fromEntries(targets.map(x=>[x,hwVer.get(x)]))}),ops);
+    bump=>API.post("/operations",{idempotencyKey:opKey(),items:st.items,expectedVersions:{...Object.fromEntries(targets.map(x=>[x,hwVer.get(x)])),...bump}}),ops);
   if(bq&&bq!==q0)dw.sent[id]={q:bq,draft,base:prev,made:st.made};
   gear();
 }
@@ -41916,22 +41919,36 @@ function camRecRuleBody(ids,name){
     owner:ACC_ME,purpose:"",created:{by:ACC_ME,at:now},changed:{by:ACC_ME,at:now},server:dcRuleServer(ids),runAs:"system",chain:true});
 }
 function camRecRuleCreate(ids,name){return API.post("/rules",camRecRuleBody(ids,name)).then(async x=>{ruleSet(x);await ruleHistLoad(x.id);return x})}
-// Шаг createRule прошёл, а шаг его камеры — нет: правило осталось бы у камеры, которая не пишет по движению. Сервер шаги
-// не связывает, поэтому консоль после операции удаляет такое правило сама (так сервер с autoRules не создаёт правило без правки)
-function camRecRulesDrop(q){
-  if(!q.api||q.api==="pending")return;
-  API.get(`/operations/${encodeURIComponent(q.api)}`).then(op=>{
-    const its=op.items||[],made=it=>(it.rules||[]).filter(x=>x.change==="created").map(x=>x.id);
-    const bad=new Set(its.filter(it=>it.state!=="ok").map(it=>it.targetId));
-    const ids=its.filter(it=>it.state==="ok"&&bad.has(it.targetId)).flatMap(made);
-    if(!ids.length)return;
-    return Promise.all(ids.map(id=>API.get(`/rules/${encodeURIComponent(id)}`))).then(rs=>API.post("/objects/delete",{idempotencyKey:opKey(),items:rs.map(r=>({id:r.id,version:r.version}))})).then(res=>{
-      res.done.forEach(ruleDrop);
-      if(res.failed.length)toast(problemText(res.failed[0].code));
-      if(res.done.length)toast(i18n("Изменение камеры не применилось: консоль удалила правило записи по движению"));
-      paint();
+// Шаг createRule прошёл, а шаг режима записи его камеры — нет: правило осталось бы у камеры, которая не пишет по движению. Сервер
+// шаги не связывает, поэтому консоль после операции удаляет такое правило сама (так сервер с autoRules не создаёт правило без
+// правки). recIdx — номера шагов операции, которые меняют режим записи камеры (recordMode, extraArchives): отказ другого шага
+// той же камеры (имя, детектор, папка, команда) правило не удаляет — режим «По движению» применился. «Принято, применится»
+// (kept) — не отказ. Итог — q.recDrop: удалённые правила { node, recRule } — «Повторить неудачные» создаёт их заново
+function camRecRulesDrop(q,recIdx){
+  if(!q.api||q.api==="pending"||!recIdx?.length)return;
+  const rec=new Set(recIdx);
+  q.recDrop=API.get(`/operations/${encodeURIComponent(q.api)}`).then(op=>{
+    const its=op.items||[];
+    const bad=new Set(its.filter(it=>rec.has(it.index)&&it.state!=="ok"&&!problemKept(it)).map(it=>it.targetId));
+    const made=its.filter(it=>it.state==="ok"&&bad.has(it.targetId)).flatMap(it=>(it.rules||[]).filter(x=>x.change==="created").map(x=>({id:x.id,cam:it.targetId})));
+    if(!made.length)return[];
+    // Правило, которого уже нет (404), не мешает: остальные удаляются
+    return Promise.allSettled(made.map(m=>API.get(`/rules/${encodeURIComponent(m.id)}`))).then(rs=>{
+      const gone=e=>e?.status===404||(e?.problem?.code||e?.code)==="NOT_FOUND";
+      rs.forEach((r,i)=>{if(r.status==="rejected"&&gone(r.reason))ruleDrop(made[i].id)});
+      const odd=rs.find(r=>r.status==="rejected"&&!gone(r.reason));if(odd)toast(problemText(odd.reason));
+      const got=rs.map((r,i)=>r.status==="fulfilled"?{...made[i],r:r.value}:null).filter(Boolean);
+      if(!got.length)return[];
+      return API.post("/objects/delete",{idempotencyKey:opKey(),items:got.map(x=>({id:x.r.id,version:x.r.version}))}).then(res=>{
+        res.done.forEach(ruleDrop);
+        if(res.failed.length)toast(problemText(res.failed[0].code));
+        if(res.done.length)toast(i18n("Изменение камеры не применилось: консоль удалила правило записи по движению"));
+        paint();
+        return got.filter(x=>res.done.includes(x.id)).map(x=>({node:find(x.cam)?.n||{id:x.cam},recRule:x.r.name}));
+      });
     });
-  }).catch(e=>toast(problemText(e)));
+  }).catch(e=>{toast(problemText(e));return[]});
+  return q.recDrop;
 }
 // Правила новых камер (их ещё нет на сервере, шаг createRule не может их назвать) и правила системы без ruleSteps — после
 // операции без ошибок
@@ -50201,7 +50218,7 @@ function bulkRun(ch,opts,nodesIn){
   if(items&&items.length){
     const targets=[...new Set(items.map(opTarget))];
     const ver=opts?.ver||{};
-    apiQueue(steps,title,opts||{},()=>API.post("/operations",{idempotencyKey:opKey(),items:opItems(items),expectedVersions:Object.fromEntries(targets.map(x=>[x,ver[x]??hwVer.get(x)]))}),
+    apiQueue(steps,title,opts||{},bump=>API.post("/operations",{idempotencyKey:opKey(),items:opItems(items),expectedVersions:Object.fromEntries(targets.map(x=>[x,bump?.[x]??ver[x]??hwVer.get(x)]))}),
       live.filter((o,i)=>!all[i].noop),live.filter((o,i)=>all[i].noop));
     return;
   }
@@ -50402,6 +50419,7 @@ const opWait=new Map();
 function apiQueue(steps,title,opts,call,apiOps,noopOps){
   startQueue(steps,title,Object.assign({},opts,{api:"pending"}));
   const q=bq;if(!q||q.api!=="pending")return;
+  q.apiCall=call;
   if(noopOps&&noopOps.length){
     // Шаг без правки (значение уже такое) — выполнен; шаг, который сервер не принял бы (o.refuse), — отказ без запроса
     noopOps.forEach(lead=>[lead,...(lead.also||[])].forEach(o=>{if(lead.refuse){o.refuse=lead.refuse;o.state="fail";o.msg=lead.refuse;q.fail++}else{o.state="ok";o.msg="";q.ok++}o.done=true;q.done++}));
@@ -50525,7 +50543,8 @@ function queueFinish(){
   // Шаг после очереди (нейросеть детектора): только когда все шаги прошли
   if(bq.afterOk&&!bad){const f=bq.afterOk;bq.afterOk=null;f()}
   // Шаг после очереди с ошибками (правило записи шагом createRule): получает очередь, чтобы прочитать итог операции
-  if(bq.afterBad&&bad){const f=bq.afterBad;bq.afterBad=null;f(bq)}
+  // Сервер не принял операцию целиком (api "pending") — шаги не выполнены, правил нет: шаг остаётся для повтора (retryFailed)
+  if(bq.afterBad&&bad&&bq.api&&bq.api!=="pending"){const f=bq.afterBad;bq.afterBad=null;f(bq)}
   const kept=bq.steps.reduce((n,s)=>n+s.ops.filter(o=>o.kept).length,0);
   if(bad||kept>1||document.getElementById("bmodal")?.classList.contains("open")){openReport();return}
   // Принятое ещё не применено и откату не подлежит: «Применено» с «Отменить» здесь было бы неправдой
@@ -50644,19 +50663,47 @@ function openReport(){
   reportFilter=bq.fail?"bad":"all";
   const bad=reportRows().filter(r=>r.o.state==="fail").length,again=reportRows().filter(r=>r.o.state==="fail"&&!r.o.refuse).length;
   openBulkModal(`${i18n("Отчёт")} · ${bq.title}: ${i18n("применено")} ${bq.ok}${bad?` · ${i18n("не удалось")} ${bad}`:""}${bq.skipped?` · ${i18n("пропущено")} ${bq.skipped}`:""}`,reportModalHtml(),
-    `${again&&(!bq.api||can("retryFailedOperation"))?`<button type="button" class="btn" ${onEv("click",["retryFailed"])}>${i18n("Повторить неудачные")} (${again})</button>`:""}<button type="button" class="btn" ${onEv("click",["showReportInTree"])}>${i18n("Показать в дереве")}</button><button type="button" class="btn" ${onEv("click",["saveReportCsv"])}>${i18n("Сохранить CSV")}</button><span class="tfoot-gap"></span><button type="button" class="btn pri" ${onEv("click",["closeBulkModal"])}>${i18n("Закрыть")}</button>`,"bbox-wide");
+    `${again&&retryOk(bq)?`<button type="button" class="btn" ${onEv("click",["retryFailed"])}>${i18n("Повторить неудачные")} (${again})</button>`:""}<button type="button" class="btn" ${onEv("click",["showReportInTree"])}>${i18n("Показать в дереве")}</button><button type="button" class="btn" ${onEv("click",["saveReportCsv"])}>${i18n("Сохранить CSV")}</button><span class="tfoot-gap"></span><button type="button" class="btn pri" ${onEv("click",["closeBulkModal"])}>${i18n("Закрыть")}</button>`,"bbox-wide");
 }
 function syncReport(){const m=document.getElementById("bmodal");if(m?.classList.contains("open"))document.getElementById("bmBody").innerHTML=reportModalHtml()}
+// «Повторить» есть, когда повтор может пройти: очередь браузера; операция, которую сервер не принял целиком (api "pending"), —
+// консоль отправляет её заново; неудачные шаги операции на сервере — retryFailedOperation
+function retryOk(q){return!q.api||(q.api==="pending"?!!q.apiCall:can("retryFailedOperation"))}
 function retryFailed(){
-  if(!bq)return;
+  if(!bq||!retryOk(bq))return;
+  const q0=bq;
   // Отказ без запроса (o.refuse: сервер поле не меняет) повтор не исправит — он не повторяется
-  const steps=bq.steps.map(s=>({label:s.label,ops:s.ops.filter(o=>o.state==="fail"&&!o.refuse).map(o=>({...o,state:"wait",done:false,msg:"",retry:true}))})).filter(s=>s.ops.length);
+  const copy=new Map();
+  const steps=q0.steps.map(s=>({label:s.label,ops:s.ops.filter(o=>o.state==="fail"&&!o.refuse).map(o=>{const c={...o,state:"wait",done:false,msg:"",retry:true};copy.set(o,c);return c})})).filter(s=>s.ops.length);
+  // Строки одного шага (op.also) идут за ведущей и в повторе: шаг операции — только у ведущей
+  const also=new Set(q0.steps.flatMap(s=>s.ops).flatMap(o=>o.also||[]));
+  copy.forEach(c=>{if(c.also)c.also=c.also.map(x=>copy.get(x)).filter(Boolean)});
   closeBulkModal();
-  const title=bq.title;
-  const srv=steps.flatMap(s=>s.ops).filter(o=>!o.call);
-  if(bq.api||srv.length<steps.reduce((a,s)=>a+s.ops.length,0)){const id=bq.api;bq=null;apiQueue(steps,title+` · ${i18n("повтор")}`,{},id&&srv.length?()=>API.post(`/operations/${id}/retry-failed`):null,srv);openQueueModal();return}
+  const title=q0.title,id=q0.api;
+  // Шаги — в порядке шагов операции (q.apiOps): ход и итог повтора приходят по номеру шага
+  const srv=(q0.apiOps||[]).filter(o=>copy.has(o)&&!o.call&&!also.has(o)).map(o=>copy.get(o));
+  // Сервер не принял операцию целиком: ни один шаг не выполнен — та же операция заново, с новым ключом. Объект изменился
+  // (VERSION_MISMATCH) — версия из ответа сервера (current) важнее версии плана (bump); сервер называет по одному объекту,
+  // поэтому повтор идёт, пока он называет новый объект или новую версию
+  const repost=async()=>{
+    const bump={};let e=q0.apiErr;
+    for(let i=0;i<200;i++){
+      const cur=(e?.problem?.code||e?.code)==="VERSION_MISMATCH"?e.problem?.current:null;
+      if(cur?.uid&&bump[cur.uid]!==cur.version){bump[cur.uid]=cur.version;if(hwVer.has(cur.uid)){hwApplyUnit(cur);hwVer.set(cur.uid,cur.version)}}
+      else if(e!==q0.apiErr)throw e;
+      try{return await q0.apiCall(bump)}catch(x){e=x}
+    }
+    throw e;
+  };
+  const call=!srv.length?null:id==="pending"?repost:id?()=>API.post(`/operations/${id}/retry-failed`):null;
+  // Шаг после очереди, который отказ не дал выполнить (правило записи после операции, перенос), — после повтора без отказов.
+  // Правила, которые консоль удалила (camRecRulesDrop), консоль создаёт заново: шаг createRule прошёл и сам не повторится
+  // Отменённый шаг повтор не берёт: шаг после очереди (правило после операции) тогда не выполняется
+  const was=q0.steps.some(s=>s.ops.some(o=>o.state==="cancel"))?null:q0.afterOk,afterOk=()=>{was?.();Promise.resolve(q0.recDrop).then(rows=>{if(rows?.length)camRecRulesAfter(rows)})};
+  const opts={afterOk,afterBad:id==="pending"?q0.afterBad:null};
   bq=null;
-  startQueue(steps,title+` · ${i18n("повтор")}`);
+  if(id||[...copy.keys()].some(o=>o.call)){apiQueue(steps,title+` · ${i18n("повтор")}`,opts,call,srv);openQueueModal();return}
+  startQueue(steps,title+` · ${i18n("повтор")}`,opts);
   openQueueModal();
 }
 function showReportInTree(){
