@@ -27,6 +27,12 @@ UiCheck(async ({ ok, until, sleep }) => {
   const srv = find(S).n;
   const items = addSplitItems(srv).map((x) => x[0]);
   ok(items.indexOf("Плагин…") === items.indexOf("Хранилище…") + 1 && items.indexOf("Единицу СКУД…") === items.indexOf("Плагин…") + 1, "«Плагин…» стоит после «Хранилище…» и до «Единицу СКУД…»: " + items.join(" | "));
+  // Без видов плагина под сервером пункта нет (ни у сервера, ни у домена)
+  const saved = plugKinds().map((k) => [k, k.createParents]);
+  saved.forEach(([k]) => { k.createParents = [null]; });
+  ok(!addSplitItems(srv).some((x) => x[0] === "Плагин…") && !addSplitItems(find(SERVER_DOMAIN[S]).n).some((x) => x[0] === "Плагин…"), "нет видов плагина под сервером — нет и пункта «Плагин…»");
+  saved.forEach(([k, cp]) => { k.createParents = cp; });
+  ok(addSplitItems(srv).some((x) => x[0] === "Плагин…"), "виды вернулись — пункт на месте");
   document.querySelector("#main .btn-split-arrow").click();
   const menu = document.getElementById("tctx");
   ok(menu.classList.contains("open") && /Плагин…/.test(menu.textContent), "меню «Добавить другое» показывает «Плагин…»");
@@ -106,9 +112,13 @@ UiCheck(async ({ ok, until, sleep }) => {
   const free = all.filter((r) => r.querySelector("input[type=checkbox]"));
   ok(free.length >= 2, "свободных строк с флажком: " + free.length);
   ok(addBtn().disabled && addBtn().textContent === "Добавить отмеченные: 0" && addBtn().dataset.tip === "Сначала отметить устройства", "без отметок «Добавить отмеченные: 0» выключена, подсказка: " + addBtn().dataset.tip);
+  const realPostN = API.post.bind(API);
+  let posted = 0;
+  API.post = (pth, b) => { if (pth === "/units") posted++; return realPostN(pth, b); };
   click(addBtn());
-  await sleep(150);
-  ok(!/Добавлено устройств/.test(toast()) || rows().length === all.length, "нажатие на выключенную кнопку ничего не добавило");
+  await sleep(200);
+  API.post = realPostN;
+  ok(posted === 0 && !/Добавлено устройств/.test(toast()), "нажатие на выключенную кнопку не шлёт POST /units");
 
   // Поиск сужает строки
   const q = () => card().querySelector("[data-lq]");
@@ -121,8 +131,26 @@ UiCheck(async ({ ok, until, sleep }) => {
   typeIn(q(), "");
   ok(await until(() => rows().length === all.length), "пустой поиск возвращает все строки");
 
-  // ── 4. «Добавить отмеченные» ───────────────────────────────────────────────────────────
   const boxes = () => rows().map((r) => r.querySelector("input[type=checkbox]")).filter(Boolean);
+  // Скрытая поиском отметка не считается и не уходит на сервер; общий флажок помнит состояние после перерисовки
+  const hdr = () => card().querySelector("[data-disc-all]");
+  click(boxes()[0]);
+  ok(await until(() => addBtn().textContent === "Добавить отмеченные: 1"), "одна отметка");
+  ok(hdr().indeterminate && !hdr().checked, "общий флажок — промежуточный");
+  typeIn(q(), "нет такого устройства");
+  await until(() => rows().length === 0);
+  ok(discMarked(made.id, discSt.get(made.id)).length === 0, "отметка скрытой строки не считается");
+  typeIn(q(), "");
+  await until(() => rows().length === all.length);
+  ok(addBtn().textContent === "Добавить отмеченные: 1" && hdr().indeterminate, "после возврата списка отметка и промежуточный флажок на месте");
+  click(hdr());
+  ok(await until(() => addBtn().textContent === "Добавить отмеченные: " + free.length && hdr().checked), "общий флажок отмечает все свободные строки: " + addBtn().textContent);
+  setPageSize(PAGE_SIZES[0]); // перерисовка списка не сбрасывает общий флажок
+  ok(hdr().checked, "после перерисовки общий флажок отмечен");
+  click(hdr());
+  ok(await until(() => addBtn().textContent === "Добавить отмеченные: 0" && !hdr().checked), "повторный щелчок снимает все отметки");
+
+  // ── 4. «Добавить отмеченные» ───────────────────────────────────────────────────────────
   click(boxes()[0]); click(boxes()[1]);
   ok(await until(() => addBtn().textContent === "Добавить отмеченные: 2" && !addBtn().disabled), "две отметки: «Добавить отмеченные: 2», кнопка доступна");
   click(boxes()[1]);
@@ -140,6 +168,48 @@ UiCheck(async ({ ok, until, sleep }) => {
   ok(await until(() => rows().filter((r) => marked.includes(r.dataset.discRow)).every((r) => r.querySelector(".tag")?.textContent === "Уже добавлено" && !r.querySelector("input"))), "добавленные строки теперь «Уже добавлено», без флажка");
   ok(addBtn().disabled && addBtn().textContent === "Добавить отмеченные: 0", "отметки сняты: «Добавить отмеченные: 0»");
   ok(sel === made.id, "карточка осталась на объекте плагина");
+
+  // Один отказ из нескольких: «Добавлено X · Не добавлено Y» и модель с IP отказанной строки
+  const free2 = () => rows().filter((r) => r.querySelector("input[type=checkbox]"));
+  if (free2().length >= 2) {
+    const wasKids = (find(made.id).n.devices || []).length;
+    const keys = free2().slice(0, 2).map((r) => r.dataset.discRow);
+    free2().slice(0, 2).forEach((r) => click(r.querySelector("input")));
+    ok(await until(() => addBtn().textContent === "Добавить отмеченные: 2"), "отмечены две строки для отказа");
+    const rp = API.post.bind(API);
+    API.post = async (pth, b) => {
+      if (pth !== "/units") return rp(pth, b);
+      const r = await rp(pth, { ...b, items: [b.items[0]] });
+      return { ...r, failed: [{ index: 1, code: "VALIDATION_FAILED", errors: [{ field: "/properties/ip", code: "INVALID_FORMAT" }] }] };
+    };
+    click(addBtn());
+    ok(await until(() => /Добавлено устройств: 1 · Не добавлено: 1/.test(toast())), "тост «Добавлено устройств: 1 · Не добавлено: 1 (…)»: " + toast());
+    API.post = rp;
+    const refused = discSt.get(made.id).items.find((it) => discKey(it) === keys[1]);
+    ok(toast().includes(refused.model) && toast().includes(refused.ip), "в тосте — модель и IP отказанной строки");
+    ok(await until(() => (find(made.id).n.devices || []).length === wasKids + 1), "добавилась одна строка из двух");
+    ok(await until(() => rows().find((r) => r.dataset.discRow === keys[1])?.querySelector("input[type=checkbox]")), "отказанная строка осталась со своим флажком");
+  }
+
+  // «Найти устройства» занята, пока идёт добавление
+  const free3 = rows().find((r) => r.querySelector("input[type=checkbox]"));
+  if (free3) {
+    click(free3.querySelector("input"));
+    await until(() => addBtn().textContent === "Добавить отмеченные: 1");
+    const rp2 = API.post.bind(API);
+    let rel2;
+    API.post = (pth, b) => pth === "/units" ? new Promise((res) => { rel2 = () => rp2(pth, b).then(res); }) : rp2(pth, b);
+    click(addBtn());
+    ok(await until(() => findBtn().hasAttribute("data-loading") && /добавляет устройства/.test(findBtn().dataset.tip || "")), "во время добавления «Найти устройства» занята, подсказка называет ожидание: " + findBtn().dataset.tip);
+    ok(addBtn().hasAttribute("data-loading") && /добавляет устройства/.test(addBtn().dataset.tip || ""), "«Добавить отмеченные» занята, с подсказкой");
+    const tokNow = discSt.get(made.id).tok;
+    click(findBtn());
+    await sleep(100);
+    ok(discSt.get(made.id).tok === tokNow && discSt.get(made.id).adding, "нажатие на занятую «Найти устройства» ничего не запустило");
+    rel2();
+    ok(await until(() => !findBtn().hasAttribute("data-loading")), "после добавления «Найти устройства» свободна");
+    API.post = rp2;
+  }
 
   // Ошибка сервера — текстом problemText
   const realPost2 = API.post.bind(API);
@@ -168,8 +238,14 @@ UiCheck(async ({ ok, until, sleep }) => {
   ok(sOpts.length >= 2 && sOpts.every((o) => SERVER_DOMAIN[o.value] === domId), "в списке — серверы этого домена: " + sOpts.length);
   const dflt = find(swd.parent).n;
   ok(dflt.online !== false && document.querySelector("#bmodal #swServer").value === swd.parent, "по умолчанию выбран сервер на связи: " + locName(dflt));
-  const off = sOpts.map((o) => find(o.value).n).find((n) => n.online === false);
-  if (off) ok(new RegExp("— нет связи$").test(sOpts.find((o) => o.value === off.id).textContent), "сервер без связи остаётся в списке с пометкой");
+  // Сервер без связи: в списке остаётся с пометкой (подменяем признак на сервере из списка)
+  const offN = sOpts.map((o) => find(o.value).n).find((n) => n.id !== swd.parent);
+  offN.online = false;
+  pluginPaint();
+  const offOpt = [...document.querySelectorAll("#bmodal #swServer option")].find((o) => o.value === offN.id);
+  ok(!!offOpt && /— нет связи$/.test(offOpt.textContent), "сервер без связи остаётся в списке с пометкой: " + offOpt?.textContent);
+  delete offN.online;
+  pluginPaint();
   // Смена сервера читает модули заново; ответ по прежнему серверу, пришедший позже, отбрасывается
   const B = sOpts.map((o) => o.value).find((id) => id !== swd.parent && find(id).n.online !== false && pluginKindsUnder(find(id).n).length);
   const A = swd.parent;
@@ -213,6 +289,51 @@ UiCheck(async ({ ok, until, sleep }) => {
   const mk2 = find(sel)?.n;
   ok(mk2 && find(mk2.id).p?.id === B, "шлюз стоит под выбранным сервером");
   ok(await until(() => treeRow(mk2.id)), "строка шлюза есть в дереве под выбранным сервером");
+
+  // ── 4б. Выключенный шлюз: «Найти устройства» не нажать, отказ сервера не оставляет ожидание ──
+  const dis = made0;
+  const rv = await API.get("/units/" + dis.id);
+  await opRun([{ uid: dis.id, patch: { properties: { enabled: false } } }], { [dis.id]: rv.version });
+  hwApplyUnit(await API.get("/units/" + dis.id));
+  pick(dis.id, { force: true });
+  goTab("gen");
+  await until(() => card());
+  ok(findBtn().disabled && findBtn().dataset.tip === "Сначала включить объект", "у выключенного объекта «Найти устройства» выключена, причина в подсказке: " + findBtn().dataset.tip);
+  let real409 = null;
+  try { await API.post("/units/" + dis.id + "/actions/discover", { idempotencyKey: "t-dis" }); } catch (e) { real409 = e; }
+  ok(real409?.problem?.code === "DEVICE_REFUSED" && real409.problem.params?.reason === "disabled", "сервер отказывает выключенному шлюзу: DEVICE_REFUSED, reason disabled");
+  // Отказ при включённой кнопке (состояние устарело): ожидание снимается, причина — в тосте
+  hwApplyUnit(await API.get("/units/" + dis.id));
+  dis.enabled = true; if (dis.props) dis.props.enabled = true;
+  pick(dis.id, { force: true }); goTab("gen"); await until(() => card());
+  const rp3 = API.post.bind(API);
+  API.post = (pth, b) => /\/actions\//.test(pth) ? Promise.reject(real409) : rp3(pth, b);
+  click(findBtn());
+  ok(await until(() => /устройство отказало: объект выключен/.test(toast())), "причина отказа в тосте: " + toast());
+  ok(await until(() => !discSt.has(dis.id) && !findBtn().hasAttribute("data-loading") && /^Нажать «Найти устройства»/.test(card().querySelector(".cb").textContent.trim())), "блок вышел из ожидания: снова «Нажать «Найти устройства»…»");
+  const rpOff = API.post;
+  API.post = (pth, b) => /\/actions\//.test(pth) ? Promise.reject({ problem: { code: "SERVER_OFFLINE" } }) : rp3(pth, b);
+  click(findBtn());
+  ok(await until(() => new RegExp("сервер «" + locName(srv).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "» не отвечает").test(toast())), "при потере связи тост называет сервер: " + toast());
+  API.post = rp3;
+
+  // ── 4в. Дети объекта в дереве после загрузки страницы ──────────────────────────────────
+  const KID = "30000340-0000-4000-8000-000000000000";
+  setGroupAll("server");
+  open.add(domId); open.add(S);
+  renderTree();
+  const gwRow = () => treeRow(first.id);
+  ok(await until(() => gwRow()), "шлюз набора есть в дереве «По серверам»");
+  ok(first._more === true || (first.devices || []).length > 0, "у шлюза есть непрочитанные или прочитанные дети");
+  ok(!!gwRow().querySelector(".tw svg, .tw > *"), "у строки шлюза есть стрелка раскрытия");
+  open.add(first.id);
+  renderTree();
+  ok(await until(() => treeRow(KID)), "панель набора появилась под шлюзом после раскрытия");
+  // Поиск по имени панели находит её и оставляет родителей
+  const panelName = locName(find(KID).n);
+  setTreeQ(panelName);
+  ok(await until(() => treeRow(KID) && treeRow(first.id) && treeRow(S)), "поиск по имени «" + panelName + "» находит панель в дереве вместе со шлюзом и сервером");
+  if (typeof setTreeQ === "function") setTreeQ("");
 
   // ── 5. Блок общий: у вида без children или без команды с итогом items[] блока нет ──────
   const cam = [...find(S).n.devices || []].find((d) => !discAction(nodeKind(d)));
