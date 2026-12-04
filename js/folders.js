@@ -878,23 +878,5 @@ function detServerNoteHtml(cam,d){
   const g=serverGpu(sv);
   return`<p class="sub">${i18n("Считается на сервере")} <b>${escHtml(locName(sv))}</b>${g?` · <button class="lk" ${onEv("click",["goApp","hw"],["setSrvView","cam"],["pick",`${gpuId(sv.id)}`])}>${escHtml(g.model)} →</button>`:` · ${i18n("без видеоускорителя, расчёт на процессоре")}`}</p>`;
 }
-function camDetectorsHtml(n){
-  const dets=camDetectors(n);
-  const addBtn=`<button type="button" class="btn s" ${onEv("click",["detCreateOpen",`${n.id}`])}>${lu("plus")}${i18n("Детектор")}</button>`;
-  if(!dets.length)return card("Детекторы камеры",
-    `<p class='sub'>${i18n("У камеры нет детекторов")}</p>
-     <p class="sub">${i18n("Детектор работает на сервере, который записывает видео, или на камере, если камера это умеет. События детектора можно использовать в")} <button class="lk" ${onEv("click",["goApp","rules"])}>${i18n("Автоматизации")}</button>. <button type="button" class="lk lk-act" ${onEv("click",["ruleFromDevice",`${n.id}`])}>${i18n("Создать правило по событию…")}</button></p>`,addBtn);
-  return listCard({
-    key:"det:"+n.id,
-    title:"Детекторы камеры",
-    items:dets,
-    text:d=>[detTitle(d),i18n(d.kind||DET_TYPES[0]),...(dwHasSubs(d)?dwSubUnits(d).map(s=>s.name):[])],
-    row:d=>{const sb=dwHasSubs(d)?dwSubUnits(d).map(dwSubLite):[];return`<div class="it" ${onEv("click",["detFromCam",d.id])}><span>${ic("det")}</span><span>${escHtml(detTitle(d))}<small>${escHtml(detKindText(d,n))} · ${i18n(d.builtin?"встроенный":"серверный")}${nodeFieldOff(d,"zone")?"":` · ${escHtml(detZoneText(d))}`}${sb.length?` · ${sb.length} ${i18n(plural(sb.length,"поддетектор|поддетектора|поддетекторов"))}`:""}</small></span>${pendingDelHas(d.id)?`<span class="bd off">${i18n("удаляется")}</span>`:`${bdg(d)}<button type="button" class="btn s det-row-del" ${onEv("click",onEv.stop,["deleteDetector",`${n.id}`,`${d.id}`])}>${i18n("Удалить")}…</button>`}</div>`
-      +(sb.length?`<div class="dw-csub">${sb.map((s,i)=>`<button type="button" class="dw-csub-r" ${onEv("click",["dwSubPick",d.id,s.id,1])}><i class="dw-tdot" style="background:${DW_SUBC[i%DW_SUBC.length]}"></i><span>${escHtml(s.name)}</span><small>${escHtml(s.kind?i18n(DW_SUBN[s.kind]||s.kind):"")}${s.on?"":` · ${i18n("выкл")}`}</small></button>`).join("")}</div>`:"")},
-    ph:"Имя или тип детектора…",
-    unit:"детектор|детектора|детекторов",
-    head:addBtn
-  });
-}
 // ── Нужны при загрузке этого файла: перенесены при разрезе (tools/split_map.json). Ниже код не добавлять ──
 function kindLabel(k){return i18n(KIND_PLURAL[k]||LB[k]||k)}

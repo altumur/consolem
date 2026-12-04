@@ -782,33 +782,6 @@ function accGroupUI(gid){
   paintMain(mainHd(cr,title,g.root?"Корневая папка устройств домена":`${i18n("Папка устройств")} · ${accDomName(g.dom)}`,tabsH,act)+`<div class="sc">${body}</div>`);
 }
 
-// ── Вкладка «Доступ» в карточке камеры («Оборудование») ──
-// Обратный вопрос: кто видит эту камеру и почему. Считается по действующим
-// ролям каждого пользователя.
-function accCamOnlySet(on){accCamOnly=on;gear()}
-function accCamAccessHtml(n){
-  accData();accGroupCache.clear();accObjGroupCache.clear();accObjCache.clear();
-  const dom=deviceDomain(n.id);
-  if(!dom)return`<div class="nt">${i18n("Камера не в домене. Консоль не вычисляет права на неё")}</div>`;
-  const rows=accUsers().map(u=>({u,e:accEff(u,n.id,dom)}));
-  const vis=rows.filter(x=>accUserActive(x.u)&&accVisible("cam",x.e.lv));
-  const items=(accCamOnly?vis:rows).sort((a,b)=>accRank("cam",b.e.lv)-accRank("cam",a.e.lv)||a.u.login.localeCompare(b.u.login));
-  window._accCam=items;
-  const gs=accObjGroups(n.id,dom);
-  const roleRows=accRoles().map(r=>({r,x:accRoleCam(r,n.id,dom)}));
-  return`<div class="nt">${i18n("Папки камеры:")} ${gs.map(id=>`<button type="button" class="lk" ${onEv("click",["goApp","acc"],["accGo",`grp:${id}`,"rights"])}>${escHtml(accGroupName(id))}</button>`).join(", ")}. ${i18n("Видят")} <b>${vis.length}</b> ${i18n("из")} ${rows.length} ${plural(rows.length,"пользователя|пользователей|пользователей")}</div>
-    ${card("Кто видит камеру",`<div class="acc-bar" style="margin-bottom:8px"><label class="acc-chk"><input type="checkbox" ${accCamOnly?"checked":""} ${onEv("change",["accCamOnlySet",onEv.checked])}> ${i18n("Только те, кто видит")}</label></div>
-      ${items.length?`<table class="acc-tbl"><tr><th>${i18n("Пользователь")}</th><th>${i18n("Доступ")}</th><th>${i18n("Откуда")}</th><th></th></tr>${items.map((x,i)=>`<tr class="${accUserActive(x.u)?"":"off"}"><td><button type="button" class="lk" ${onEv("click",["goApp","acc"],["accGo",`user:${x.u.id}`,"access"])}>${escHtml(x.u.login)}</button> <span class="sub">${escHtml(x.u.name)}</span>${accUserActive(x.u)?"":` ${accUserStateHtml(x.u)}`}</td>
-        <td><span class="acc-lv ${accVisible("cam",x.e.lv)?"":"no"}">${accLv("cam",x.e.lv)}</span></td><td class="sub">${x.e.best?`${i18n("роль")} «${escHtml(x.e.best.r.n)}»: `:""}${accSrcText(x.e.best)}</td>
-        <td><button type="button" class="ch-act" ${onEv("click",["accCamWhy",onEv.el,i])}>${i18n("Почему так")}</button></td></tr>`).join("")}</table>`:`<p class="sub">${i18n("Камеру не видит никто")}</p>`}`)}
-    ${card("По ролям",`<table class="acc-tbl"><tr><th>${i18n("Роль")}</th><th>${i18n("Доступ")}</th><th>${i18n("Откуда")}</th></tr>${roleRows.map(({r,x})=>`<tr><td><button type="button" class="lk" ${onEv("click",["goApp","acc"],["accRevealDomain",`${dom}`],["accGo",`role:${r.id}`,`${x.src.k==="obj"?"objects":x.src.k==="grp"?"groups":x.src.k==="def"?"defs":"global"}`])}>${escHtml(r.n)}</button></td><td><span class="acc-lv ${accVisible("cam",x.lv)?"":"no"}">${accLv("cam",x.lv)}</span></td><td class="sub">${accSrcText({r,...x})}</td></tr>`).join("")}</table>`)}`;
-}
-function accCamWhy(el,i){
-  const x=(window._accCam||[])[i];if(!x)return;
-  const w=accEffWhyHtml(x.e,"cam");
-  accMenuOpen(el,`<div class="acc-why"><b>${escHtml(x.u.login)}</b><ul>${w.lines||`<li>${i18n(accUserActive(x.u)?"нет действующих ролей":"учётная запись не действует")}</li>`}</ul>${w.lines?w.foot:""}</div>`);
-}
-
 // ── Общее для боковых окон ──
 function accDrawer(id,title,raw){  // raw — заголовок уже собран из переведённых частей
   if(!document.getElementById(id)){

@@ -571,8 +571,6 @@ function csSwTake(id){
   (n.devices||[]).filter(d=>handOf(d,"mic")||handOf(d,"spk")).forEach(d=>{kids[d.id]={en:d.enabled,has:!!d.xprops&&"inputType" in d.xprops,it:d.xprops?.inputType}});
   csSwSnap.set(id,{t:new Set(),en:n.enabled,kids,xp:Object.fromEntries(CS_SW_XP.filter(f=>Object.prototype.hasOwnProperty.call(x,f)).map(f=>[f,x[f]]))});
 }
-// Что человек тронул переключателем, запоминается: «Отменить» возвращает только это, а не всё, что успел поменять сервер
-function csSwTouch(id,k){csSwSnap.get(id)?.t.add(k)}
 // Микрофон и динамик: камера, у которой они в снимке
 function csSwTouchKid(kid,pre){csSwSnap.forEach(sn=>{if(sn.kids[kid])sn.t.add(pre+kid)})}
 function csSwRestore(id){
@@ -1098,63 +1096,6 @@ function ipsCamConnHtml(n,ips){
   const c=card("Подключение через регистратор",`${csDl(rows)}<p class="sub">${i18n("Адрес, учётные данные, прошивку и обмен с устройством задаёт регистратор. Камера берёт видео через регистратор по номеру канала.")} <button type="button" class="lk" ${onEv("click",["pick",`${ips.id}`])}>${i18n("Открыть регистратор")}</button></p>`);
   return rtsp?csHead(csWrap("conn",c),csEditBtns(n,"conn")):csWrap("conn",c);
 }
-function camGenLayout(n,p,ips){
-  const val=(l,v)=>camConnVal(n,l,v);
-  const txt=v=>v===""||v==null?`<span class="cs-empty">—</span>`:escHtml(String(v));
-  let ident=p.ident,conn=p.conn,place=p.place;
-  if(!csEditOn(n.id,"ident")){
-    const rows=[["Имя",txt(val("Имя",n.name)),csChanged("Имя")],["Короткое имя",txt(val("Короткое имя",n.short??"")),csChanged("Короткое имя")],["ID",txt(deviceIdentifierValue(n)||"—")]];
-    rows.push(...csIdentDrvRows(n));
-    ident=card("Идентификация объекта",camIdentSwPut(n,`${bdg(n)}${enabledToggleHtml(n)}`,false)+`<div>${csDl(rows,n)}</div>`);
-  }else ident=camIdentSwPut(n,ident,true).replace(/<\/div><\/div>$/,`${csIdentDrvFields(n)}</div></div>`);
-  ident=csHead(csWrap("ident",ident),csEditBtns(n,"ident"));
-  if(ips&&!n.ip)conn=ipsCamConnHtml(n,ips);
-  else{
-    if(!csEditOn(n.id,"conn")){
-      const vendor=val("Производитель",n.vendor||""),rtsp=isRtspVendor(vendor);
-      // Пробел A36: ветка модели скрыла ip (виртуальная камера) — строки адреса нет
-      const noAddr=cardNoAddr(n);
-      const addr=rtsp?txt(cardFldOrig("RTSP","")):txt(val("IP",n.ip||"")?`${val("IP",n.ip||"")}${nodeFieldOff(n,"port")?"":`:${val("Порт",n.port||80)}`}`:"");
-      // Пароль сервер не отдаёт (writeOnly): задан ли он — hasPassword или правка в черновике
-      const pd=cardDraft&&cardDraft.id===n.id?cardDraft.fields["Пароль"]:null,pass=pd?pd.to:(n.pass||n.hasPassword);
-      conn=card("Подключение",csDl([["Производитель",txt(vendor),csChanged("Производитель")],["Модель",txt(val("Модель",n.model||"")),csChanged("Модель")],
-        ...(noAddr?[]:[[rtsp?"RTSP":"IP-адрес и порт",addr,csChanged("IP")||csChanged("Порт")||csChanged("RTSP")]]),
-        ["Имя пользователя",txt(val("Имя пользователя",n.user||"")||i18n("Авто")),csChanged("Имя пользователя")],
-        ["Пароль",pass?"••••":`<span class="cs-empty">${i18n("не задан")}</span>`,csChanged("Пароль")],["MAC",txt(n.mac||"—")]],n));
-    }
-    conn=csHead(csWrap("conn",conn),csEditBtns(n,"conn"));
-  }
-  if(!csEditOn(n.id,"place")){
-    const chips=l=>l&&l.length?`<div class="cs-chips">${l.map(x=>`<span class="cs-tag">${escHtml(i18n(x))}</span>`).join("")}</div>`:`<span class="cs-empty">${i18n("не заданы")}</span>`;
-    place=card("Размещение и тревоги",csDl([["Метки серверов: где работает",chips(n.labels)],["Что считать тревогой",chips(n.alarmKinds)]],n));
-  }
-  place=csHead(csWrap("place",place),csEditBtns(n,"place"));
-  // Частые блоки выше: «Расположение» и «Размещение и тревоги» нужны при каждой установке, параметры драйвера — реже
-  // «Периферия» — на своей вкладке, здесь её нет
-  return ident+conn+csWrap("folders",p.folders)+place+csGeoHtml(n)+drvSecsHtml(n,"gen")+csWrap("rules",p.rules);
-}
-// ── Переключатели камеры в карточке «Идентификация объекта» (прототип 121) ────────────────────────────────────────────────
-// Шесть настроек, которые в Axxon One стоят в упрощённом редакторе камеры: камера включена, отправлять настройки устройству,
-// микрофон и тип его входа, динамик, встроенное хранилище. Они в первой карточке вкладки «Подключение» и меняются только после
-// «Изменить» у неё. Новых путей записи нет: каждая настройка пишет в черновик карточки тем путём, каким её пишет прежний блок
-// (toggleNodeEnabled, drvSendToggle, periphEnable, параметр драйвера edgeStorage, n.xprops у микрофона). «Отменить» возвращает
-// только то, что тронули (csSwRestore); «Добавить в план» оставляет правку в черновике
-function camMainDev(n,code){return(n.devices||[]).find(d=>handOf(d,code))||null}
-// Микрофон и динамик камеры приходят в дерево, когда его раскрывают; карточка, открытая по ссылке, ждёт их здесь один раз.
-// Новые объекты входят и в снимок «до» карточки: без этого правка микрофона не попала бы в план
-const camKidsAsked=new Set();
-function camKidsLoad(n){
-  if(camKidsAsked.has(n.id)||!handCam(n))return;
-  camKidsAsked.add(n.id);
-  unitsAll({parentId:n.id}).then(rows=>{
-    const ids=rows.filter(r=>r.kind==="mic"||r.kind==="spk").map(r=>r.uid);
-    return hwEnsure(ids).then(()=>{
-      const m=find(n.id)?.n,sn=cardBase&&cardBase.id===n.id?cardBase.snap:null;
-      if(sn){const have=new Set((sn.devices||[]).map(d=>d.id));(m?.devices||[]).forEach(d=>{if(ids.includes(d.id)&&!have.has(d.id))(sn.devices||(sn.devices=[])).push(cardClone(d))})}
-      if(app==="hw"&&sel===n.id&&tab==="gen"&&ids.length)gear();
-    });
-  }).catch(()=>camKidsAsked.delete(n.id));
-}
 // Свойства микрофонов камеры читаются один раз: без них «Тип входа» показал бы умолчание вместо значения сервера
 const camMicAsked=new Set();
 function camMicLoad(m){
@@ -1179,69 +1120,6 @@ function camMicType(id,v){
   csSwTouchKid(id,"it:");
   if(JSON.stringify(v)===JSON.stringify(micTypeSrv(m,p)))delete x.inputType;else x.inputType=v;
   setD(true);gear();
-}
-// Ячейка сетки: переключатель, затем подпись в одну строку. Переключатель стоит у левого края столбца, поэтому в обеих
-// строках столбца он на одной вертикали
-// Space и Enter на переключателе вызывают то же действие, что и щелчок
-function camKey(e,fn,...args){if(e.key===" "||e.key==="Enter"){e.preventDefault();window[fn](...args)}}
-function camCell(label,on,call,tip,cls="",ro=false){
-  const t=escHtml(i18n("Нажмите «Изменить», чтобы поменять."));
-  // Просмотр: переключатель получает фокус с клавиатуры и показывает подсказку, но ничего не меняет
-  if(ro)return`<div class="cm-c cm-ro ${cls}" data-tip="${t}"><div class="sw cs-sw-ro ${on?"on":""}" role="switch" tabindex="0" aria-checked="${on}" aria-disabled="true" aria-label="${escHtml(i18n(label))}" data-tip="${t}"></div><span>${i18n(label)}</span></div>`;
-  return`<div class="cm-c ${cls}"><div class="sw ${on?"on":""}" role="switch" tabindex="0" aria-checked="${on}" aria-label="${escHtml(i18n(label))}"${tip?` data-tip="${escHtml(tip)}"`:""} ${onEv("click",call)} ${onEv("keydown",["camKey",onEv.event,...call])}></div><span>${i18n(label)}</span></div>`;
-}
-// Щелчок по переключателю: сначала запоминается, что его тронули, потом идёт прежнее действие
-function camSwEnabled(id,el){csSwTouch(id,"en");toggleNodeEnabled(id,el)}
-function camSwSend(id){csSwTouch(id,"xp:streamsMode");drvSendToggle(id)}
-// Переключатели камеры в первой карточке «Идентификация объекта» — одна сетка с теми же столбцами, что у полей ниже
-// (просмотр — как .cs-dl, правка — как .g). Строка 1: «Включён», «Отправлять настройки устройству». Строка 2: «Микрофон» с
-// типом входа, «Динамик», «Встроенное хранилище». Пояснений в строке нет (docs/design-rules.md, «Поля формы — на одной линии»,
-// «Подсказка переключателя — ниже»). Нет объекта или права записи — ячейки нет
-function camIdentSw(n,edit){
-  camKidsLoad(n);
-  const e=enabledToggleHtml(n),cells=[],ro=!edit;
-  let row2=true;   // первая ячейка второй строки начинает строку сетки (cm-new)
-  const nw=()=>{const c=row2?"cm-new":"";row2=false;return c};
-  if(e)cells.push(camCell("Включён",n.enabled!==false,["camSwEnabled",`${n.id}`,onEv.el],"","",ro));
-  // У камеры RTSP и у камеры регистратора своего переключателя нет (csModeLine): консоль не меняет настройки такой камеры,
-  // а у камеры регистратора признак ставит регистратор
-  if(drvOn(n)&&handCam(n)&&!camRtsp(n)&&!ipsrvOwnerNode(n))
-    cells.push(camCell("Отправлять настройки устройству",drvSend(n),["camSwSend",`${n.id}`],
-      i18n("Включено: консоль передаёт в камеру параметры потоков и изображения. Выключено: консоль показывает настройки так, как их сообщила камера, и не меняет их."),"cm-2",ro));
-  const mic=camMainDev(n,"mic"),spk=camMainDev(n,"spk");
-  if(mic&&canWrite(mic,"enabled"))cells.push(`<div class="cm-mic ${nw()}">${camCell("Микрофон",mic.enabled!==false,["camMainPeriph",`${mic.id}`],"","",ro)}${micTypeFieldHtml(mic,ro)}</div>`);
-  if(spk&&canWrite(spk,"enabled"))cells.push(camCell("Динамик",spk.enabled!==false,["camMainPeriph",`${spk.id}`],"",nw(),ro));
-  const ep=drvOn(n)?drvEveryProps(n).get("edgeStorage"):null;
-  if(ep&&ep.type==="boolean")cells.push(camCell("Встроенное хранилище",!!drvVal(n,"edgeStorage",ep),["camMainEdge",`${n.id}`],"",nw(),ro));
-  return cells.length?`<div class="cm-grid${edit?" cm-grid-2":""}">${cells.join("")}</div><hr class="cm-hr">`:"";
-}
-// Подставляет сетку вместо «Включён» и черту после неё
-function camIdentSwPut(n,html,edit){
-  const e=enabledToggleHtml(n),blk=camIdentSw(n,edit);
-  if(!blk)return html;
-  if(e&&html.includes(e))return html.replace(e,()=>blk);
-  const b=bdg(n);return html.replace(b,()=>b+blk);
-}
-function camMainPeriph(id){csSwTouchKid(id,"kid:");periphEnable(id);gear()}
-// Параметр драйвера edgeStorage — главный переключатель группы «Встроенное хранилище»: правка в n.xprops, как у drvChanged
-function camMainEdge(id){
-  const n=find(id)?.n,p=n&&drvEveryProps(n).get("edgeStorage");if(!n||!p)return;
-  const x=n.xprops||(n.xprops={}),v=!drvVal(n,"edgeStorage",p);
-  csSwTouch(id,"xp:edgeStorage");x.edgeStorage=v;drvChanged(id,"edgeStorage");if(!drvConds(n).has("edgeStorage"))gear();
-}
-// Строка «Время камеры» в группе параметров ONVIF: время камеры задаёт домен («Время», «Также на IP-устройствах»), а не камера
-function camTimeHtml(n){
-  const dm=dwArcDomain(n.id),st=SETTINGS.find(x=>x.id==="ntp.devices");
-  let on;try{on=st&&dm?optVal(st,dm):undefined}catch(e){}
-  if(on===undefined)on=st?.def;
-  return csDl([["Время камеры",`${i18n(on?"Синхронизирует домен · на IP-устройствах: вкл":"Синхронизирует домен · на IP-устройствах: выкл")} <button type="button" class="btn s" ${onEv("click",["camTimeOpen",`${n.id}`])}>${i18n("Открыть")}</button>`]]);
-}
-function camTimeOpen(id){
-  const d=dwArcDomain(id);
-  navMark();goApp("sys");sys="ntp";tab="gen";
-  if(d)domainFilter=d.id;
-  renderDomainMenu();paint();
-  accFlash(()=>[...document.querySelectorAll('#main .op-row[data-set="ntp.devices"], #main .hd h1, #main h1, [data-go="opt:ntp"]')].filter((e,i,a)=>a.indexOf(e)===i));
 }
 // ── Параметры драйвера камеры и регистратора: схема объекта с сервера ─────────────────────────────────────────────────────
 // Набор параметров зависит от драйвера (RTSP, ONVIF, нативная интеграция) и приходит схемой объекта: у вида со
@@ -1404,38 +1282,8 @@ function streamsModeWrite(n,mode){
 }
 // Камера регистратора: признак у регистратора, а «только для чтения» сервер решает по streamsMode камеры — нужны оба
 function drvSend(n){const o=handCam(n)&&ipsrvOwnerNode(n);if(o)return ipsSendOn(o)&&streamsModeOf(n)==="console";return!camRtsp(n)&&streamsModeOf(n)==="console"}
-// Окно подтверждения открывается после клика: иначе тот же клик закроет его как клик мимо окна
-function drvSendToggle(id){const n=find(id)?.n;if(!n)return;const m=drvSend(n)?"device":"console";setTimeout(()=>cvModeSet(id,m),0)}
-function drvSendKey(id,e){if(e.key===" "||e.key==="Enter"){e.preventDefault();drvSendToggle(id)}}
 // Замок в заголовке блока: настройки самой камеры, консоль их не меняет, пока «Отправлять настройки устройству» выключено
 function csLockHtml(){const t=i18n("Настройки самой камеры. Изменить их можно, когда включено «Отправлять настройки устройству».");return`<span class="cs-lock" role="img" data-tip="${escHtml(t)}" aria-label="${escHtml(t)}">${lu("lock",13)}</span>`}
-// «Отправлять настройки устройству» — одна строка слева над блоками: переключатель и что он сейчас значит. Раньше переключатель
-// стоял справа под вкладками, а ниже была отдельная заметка о замках со ссылкой «Включить…» — два места об одном.
-// Строка есть, только если на вкладке есть настройки самой камеры (блок с замком); на «Подключении» и «Доступе» её нет.
-// У камеры RTSP переключателя нет: консоль не меняет настройки такой камеры
-function csModeLine(n,tabId){
-  if(!["vid","ptz","io","det","rec"].includes(tabId))return"";
-  const rtsp=camRtsp(n);
-  if(rtsp)return tabId==="vid"?`<div class="cs-mode">${lu("lock",14)}<span>${i18n("Консоль показывает параметры потоков так, как их сообщила камера. У камеры RTSP их меняют в веб-интерфейсе камеры.")}</span></div>`:"";
-  const dev=tabId==="vid"||[...drvGroups(n,tabId).values()].some(fs=>fs.some(([,p])=>p["x-dev"]));
-  if(!dev)return"";
-  const ips=ipsrvOwnerNode(n);
-  if(ips){const on=drvSend(n),late=ipsSendOn(ips)&&!on;
-    // Признак включён в черновике регистратора: камера получит его от сервера, когда консоль применит план регистратора
-    return`<div class="cs-mode cs-mode-inh ${on?"on":""}">${on?"":lu("lock",13)}<span class="cs-mode-t"><b>${i18n("Отправлять настройки устройству")}</b>: ${i18n(on||late?"включено":"выключено")} ${i18n("у регистратора")} <button type="button" class="lk" ${onEv("click",["pick",`${ips.id}`])}>${escHtml(locName(ips))}</button>. ${on?i18n("Консоль передаёт в камеру параметры потоков и изображения."):late?i18n("Камера получит этот признак, когда консоль применит изменения регистратора."):i18n("Блоки с замком содержат настройки самой камеры. Консоль показывает их так, как их сообщил регистратор, и не меняет их.")} ${i18n("Переключатель находится в окне регистратора и действует на все его камеры.")}</span></div>`}
-  const on=drvSend(n),t=i18n("Включено: консоль передаёт в камеру параметры потоков и изображения. Выключено: консоль показывает настройки так, как их сообщила камера, и не меняет их.");
-  const sw=`<span class="cs-send" data-tip="${escHtml(t)}" ${onEv("click",["drvSendToggle",`${n.id}`])}><span class="sw ${on?"on":""}" role="switch" tabindex="0" aria-checked="${on}" aria-label="${i18n("Отправлять настройки устройству")}" ${onEv("keydown",["drvSendKey",`${n.id}`,onEv.event])}></span><b>${i18n("Отправлять настройки устройству")}</b></span>`;
-  const txt=on?i18n("Консоль передаёт в камеру параметры потоков и изображения."):`${lu("lock",13)} ${i18n("Блоки с замком содержат настройки самой камеры. Консоль показывает их так, как их сообщила камера, и не меняет их.")}`;
-  return`<div class="cs-mode cs-mode-sw ${on?"on":""}">${sw}<span class="cs-mode-t">${txt}</span></div>`;
-}
-// Что консоль запишет в камеру при включении: потоки и настройки самой камеры (x-dev) на «Видео» — как их показывает карточка сейчас
-function cvSendPreview(n){
-  const c=cvCfgOf(n),out=camStreams(n).map((s,i)=>{const p=c.streams[s.id]||{},res=(cvStreamRes(n,s,i)||"—").replace(/x/g,"×"),fps=cvStreamFps(n,s,i);
-    return`<b>${escHtml(s.name)}</b>: ${escHtml(`${s.codec||p.codec||"—"}, ${res}, ${fps?`${fps} ${i18n("к/с")}`:"—"}, ${p.brc==="cbr"?i18n("постоянный"):i18n("переменный, до")} ${cvKbpsText(p.kbps)}`)}`});
-  drvGroups(n,"vid").forEach((fs,g)=>{const d=fs.filter(([,p])=>p["x-dev"]);
-    if(d.length)out.push(`<b>${escHtml(i18n(g))}</b>: ${escHtml(d.map(([f,p])=>`${propLabel(p,f)} ${sfText(p,drvVal(n,f,p))}`).join(", "))}`)});
-  return out;
-}
 // Несохранённые правки блоков драйвера и «Параметров потоков» камеры: подписи блоков
 function csDirtyList(id,devOnly){
   const n=find(id)?.n;if(!n||n.type!=="camera"||isSchemaNode(n))return[];
@@ -1462,262 +1310,9 @@ function csLeave(id){
   csBlkSnap.forEach((v,k)=>{if(k.startsWith(id+":"))csBlkSnap.delete(k)});
   csPlaceSnap.delete(id);csSwSnap.delete(id);[...csEdit].forEach(k=>{if(k.startsWith(id+":"))csEdit.delete(k)});
 }
-// ── Камера: правки всех вкладок — в одном плане ──
-// Ни один блок камеры не пишет сразу: «Добавить в план» оставляет правку в черновике карточки, подвал «Не применено»
-// считает правки всех вкладок, «Применить» отправляет их вместе: «Сервер записи» и потоки — отдельными запросами до
-// операции (camCallOf), остальное — шагами одной операции.
-// Параметры драйвера — свойства схемы объекта (drvSchema): их строки плана — строки базовой формы (key "xprops"), шаги patch.
-// ЗАГЛУШКА: кодек и битрейт потоков (cvCfg) живут только в этой странице
-// (запрос api/requests/2026-11-08-174207Z-mockup-camera-video-streams-tours-request.md). Туры — свойство tours камеры (строка
-// плана в schemaDiffX):
-// их строки плана помечены stub, «Применить» оставляет значения, «Сбросить» возвращает значения до плана
-const camPlanBase=new Map();   // uid камеры → {cv: cvCfg потоков до плана}
-function camPlanTouch(n,part){
-  const b=camPlanBase.get(n.id)||{};
-  if(part==="cv"&&!b.cv)b.cv=cardClone({v:cvCfgOf(n).streams}).v;
-  camPlanBase.set(n.id,b);
-}
-const CV_KEY_RU={codec:"Кодек",profile:"Профиль кодека",brc:"Режим битрейта",kbps:"Битрейт",quality:"Качество",gop:"Опорный кадр каждые",smart:"Умный кодек",dprof:"Профиль потока камеры",sid:"Поток камеры",on:"Поток включён",live:"В просмотре",url:"Адрес RTSP"};
-function cvValText(k,v){
-  if(k==="dprof"&&!v)return i18n("выбирает драйвер");
-  if(k==="url")return v||i18n("адрес камеры");
-  if(v===undefined||v===null||v==="")return"—";
-  if(k==="live")return i18n(v?"да":"нет");
-  if(k==="on"||k==="smart")return i18n(v?"включён":"выключен");
-  if(k==="brc")return i18n(v==="cbr"?"постоянный":"переменный");
-  if(k==="kbps")return cvKbpsText(v);
-  if(k==="quality")return i18n((CV_QUALITY.find(([x])=>x===String(v))||[,String(v)])[1]);
-  if(k==="gop")return`${v} ${i18n("кадров")}`;
-  return String(v);
-}
 function drvValText(p,v){return p.type==="boolean"?i18n(v?"включено":"выключено"):sfText(p,v)||"—"}
-function cvSrvKey(f){return Object.keys(CV_SRV).find(k=>CV_SRV[k]===f)}
-function camStreamText(s,keys){return keys.map(k=>k==="res"?(s.res||"—").replace("x","×"):k==="fps"?`${s.fps??"—"} ${i18n("к/с")}`:k==="name"?`«${s.name}»`
-  :cvValText(cvSrvKey(k),s[k]===undefined?CV_SRV_DEF[k]:cvFromSrv(cvSrvKey(k),s[k]))).join(", ")}   // поля нет — значение по умолчанию
-function camStreamKeyRu(k){return k==="rtspUrl"?i18n("адрес RTSP"):i18n(k==="res"?"разрешение":k==="fps"?"к/с":k==="name"?"имя":CV_KEY_RU[cvSrvKey(k)]).toLowerCase()}
-// Потоки камеры в плане: строка на поток — разрешение и к/с одним PATCH потока, новый поток — POST /units, удалённый — DELETE
-function camStreamsDiff(live,snap,out){
-  const was=new Map((snap.streams||[]).map(x=>[x.id,x])),now=live.streams||[];
-  now.forEach(x=>{
-    const w=was.get(x.id);
-    if(!w){const ks=["res","fps",...Object.values(CV_SRV)].filter(k=>x[k]!=null&&x[k]!=="");
-      if(x._new)out.push({node:live,streamAdd:x,label:`${i18n("Добавить")}: ${i18n("поток")} «${x.name}»`,fromT:"—",toT:i18n("консоль добавит")+(ks.length?`: ${camStreamText(x,ks)}`:"")});return}
-    if(!x.uid)return;
-    const keys=["name","res","fps",...Object.values(CV_SRV)].filter(k=>JSON.stringify(cvSrvNorm(k,x[k]))!==JSON.stringify(cvSrvNorm(k,w[k])));if(!keys.length)return;
-    // Снятое поле (профиль потока камеры «выбирает драйвер») — null: правка слиянием снимает его на сервере
-    const props=Object.fromEntries(keys.filter(k=>k!=="name").map(k=>[k,x[k]===undefined?null:x[k]]));
-    out.push({node:live,streamSet:{uid:x.uid,props,...(keys.includes("name")?{name:x.name}:{})},label:`«${w.name}»: ${keys.map(camStreamKeyRu).join(", ")}`,fromT:camStreamText(w,keys),toT:camStreamText(x,keys)});
-  });
-  const ids=new Set(now.map(x=>x.id));
-  (snap.streams||[]).forEach(w=>{if(!ids.has(w.id)&&w.uid)out.push({node:live,streamDel:w,label:`${i18n("Удалить")}: ${i18n("поток")} «${w.name}»`,fromT:"—",toT:i18n("будет удалён")})});
-}
-// Строки плана, которые «Применить» отправляет отдельными запросами, а не шагами операции. «Сервер записи» в /operations нет.
-// Потоки: шаг createUnit потока сервер отклоняет BUSY всегда, patch и delete потока — когда шаг по камере стоит позже в той же
-// операции (хуки потока проверяют блокировку камеры без своей операции) — запрос api/requests/2026-11-10-103516Z-mockup-stream-steps-in-operations-request.md
-function camCallOf(r){return r.key==="recordingTarget"||!!(r.streamSet||r.streamAdd||r.streamDel)}
-function camCallRun(n,r){
-  if(r.key==="recordingTarget")return API.put(`/units/${n.id}/recording-target`,{serverId:r.to?.serverId||null,copies:r.to?.copies||[]}).then(u=>{hwApplyUnit(u);treeMatchCache.clear();searchMatchCache.clear();renderTreeSoon()});
-  if(r.streamSet){const{uid,props,name}=r.streamSet,body={...(Object.keys(props).length?{properties:props}:{}),...(name!=null?{name}:{})};
-    // Обмен номерами потоков (streamingId) поднимает версию второго потока: версии потоков камеры перечитываются,
-    // иначе следующий шаг плана по второму потоку уйдёт с прежним If-Match и получит 412
-    return API.patch(`/units/${uid}`,body,hwVer.get(uid)).then(u=>{if(u?.version!=null)hwVer.set(uid,u.version);if("streamingId" in props)return hwStreamsGet(n.id)})}
-  if(r.streamAdd){
-    const x=r.streamAdd,props=Object.fromEntries(["res","fps",...Object.values(CV_SRV)].filter(k=>x[k]!=null&&x[k]!=="").map(k=>[k,x[k]]));
-    return unitsCreate([{kind:kindToCreate("stream",nodeKind(n)),parentId:n.id,name:x.name,properties:props}]).then(([u])=>{
-      const c=cvCfg.get(n.id),sid=u&&streamRec(u).id;if(c&&sid&&c.streams[x.id]){c.streams[sid]=c.streams[x.id];delete c.streams[x.id]}});
-  }
-  if(r.streamDel){const uid=r.streamDel.uid;return API.del(`/units/${uid}`,hwVer.get(uid)).then(()=>hwVer.delete(uid))}
-  return Promise.resolve();
-}
-// Строки плана из заглушек камеры: кодек и битрейт потоков
-function camPlanRows(n,out){
-  if(isSchemaNode(n)||n.type!=="camera"&&!handOf(n,"ipsrv"))return;
-  const b=camPlanBase.get(n.id);
-  // Сброс и загрузка с устройства: строка-метка действия — первой в плане. «Отправлять настройки устройству» — строка
-  // свойства streamsMode (schemaDiffX), шаг patch
-  if(b?.act)out.unshift({node:n,stub:"act",label:i18n(b.act==="reset"?"Сбросить к умолчаниям модели":"Загрузить настройки с устройства"),fromT:"—",
-    toT:i18n(b.act==="reset"?"консоль запишет значения в камеру":"консоль возьмёт значения камеры")});
-  if(b?.cv){
-    const cur=cvCfgOf(n).streams,names=new Map(camStreams(n).map(x=>[x.id,x.name]));
-    const srv=new Set((n.streams||[]).map(x=>x.id));   // объект потока: поля, которые сервер принимает, идут строкой PATCH потока (camStreamsDiff)
-    Object.entries(cur).forEach(([sid,o])=>{const w=b.cv[sid];if(!w||!names.has(sid))return;   // новый поток — строка «Добавить: поток»
-      Object.keys(CV_KEY_RU).forEach(k=>{if(srv.has(sid)&&cvSrvOk(CV_SRV[k]))return;if(JSON.stringify(o[k])!==JSON.stringify(w[k]))out.push({node:n,stub:"cv",label:`«${names.get(sid)}»: ${i18n(CV_KEY_RU[k])}`,fromT:cvValText(k,w[k]),toT:cvValText(k,o[k])})})});
-  }
-}
-// «Применить»: заглушки остаются как есть, база плана забывается
-function camPlanCommit(id){
-  // После применённого сброса камера сообщает то, что консоль в неё записала (заглушка camDevStub; сервер без полей профиля vms.camera/1 1.6)
-  const n=find(id)?.n;if(n&&camPlanBase.get(id)?.act==="reset")camDevRep.set(id,{cv:cardClone({v:cvCfgOf(n).streams}).v,drv:{}});
-  camPlanBase.delete(id);webPlanForget(id);
-}
-// «Сбросить» и уход с черновиком: заглушки — к значениям до плана, открытые блоки камеры закрываются
-function camPlanRestore(id){
-  const n=find(id)?.n,b=camPlanBase.get(id);
-  drvSnap.delete(id);
-  if(n&&b?.cv){const cur=cvCfgOf(n).streams;Object.keys(b.cv).forEach(sid=>{cur[sid]=b.cv[sid]})}
-  if(cvCalib?.id===id)cvCalib=null;
-  ttErrs.delete(id);
-  camPlanBase.delete(id);cvSnap.delete(id);csPlaceSnap.delete(id);csSwSnap.delete(id);webPlanForget(id);
-  csBlkSnap.forEach((v,k)=>{if(k.startsWith(id+":"))csBlkSnap.delete(k)});
-  [...csEdit].forEach(k=>{if(k.startsWith(id+":"))csEdit.delete(k)});
-}
-// ── Камера: сброс к умолчаниям и загрузка настроек с устройства ──
-// Axxon One: кнопка Reset в карточке устройства → «Reset parameters to default values» или «Download configuration from device» → Apply.
-// Здесь — два пункта меню «Ещё» карточки камеры (то же меню открывает правая кнопка на строке дерева). Пункт спрашивает сервер
-// (команды камеры defaults и readConfig, контракт 0.10.0: обе только читают) и открывает окно «Параметр — Сейчас — Станет»;
-// «Добавить в план» меняет значения в черновике карточки, строки попадают в общий план, «Применить» отправляет их вместе
-// с другими правками камеры (разрешение, к/с, кодек и битрейт — PATCH потока), «Сбросить» в подвале возвращает всё.
-// Кодек, битрейт и опорный кадр потока сообщают обе команды, параметры драйвера (x-dev) — readConfig в result.properties
-// (профиль vms.camera/1 1.6). Умолчания параметров драйвера — default в схеме объекта.
-// ЗАГЛУШКА только у сервера с профилем vms.camera/1 до 1.6: полей нет в ответе — их строит страница (строка окна «заглушка»)
-const CAM_DEF_CV=[{kbps:4096,gop:25},{kbps:512,gop:50}];
-const CAM_CV_KEYS=["codec","profile","brc","kbps","quality","gop"];
-const CAM_ACT_CMD={reset:"defaults",load:"readConfig"};
-function camModelText(n){return[camConnVal(n,"Производитель",n.vendor||""),camConnVal(n,"Модель",n.model||"")].filter(Boolean).join(" ")}
-// Команду камеры объявил вид и её можно дать (runUnitAction)
-function camCmdOn(n,id){return can("runUnitAction")&&(KINDS.get(nodeKind(n))?.actions||[]).some(a=>a.id===id&&!a.ruleOnly)}
-function camResetWhy(n){
-  if(camRtsp(n))return"У камеры RTSP настройки задают на самой камере";
-  // Сброс сам включает признак, но у камеры регистратора переключатель — у регистратора
-  const ips=handCam(n)&&ipsrvOwnerNode(n);
-  if(ips&&!drvSend(n))return ipsSendOn(ips)?"«Отправлять настройки устройству» включено в черновике регистратора. Камера получит признак, когда консоль применит изменения регистратора":"«Отправлять настройки устройству» выключено у регистратора. Включить его в окне регистратора";
-  if(!camCmdOn(n,"defaults"))return"Система не сообщает значения модели по умолчанию";
-  if(!camConnVal(n,"Модель",n.model||""))return"Модель камеры не задана: консоль не знает значений по умолчанию";
-  if(hasNoSignal(n)||n.enabled===false)return"Камера без связи";
-  return"";
-}
-function camLoadWhy(n){
-  if(camRtsp(n))return"У камеры RTSP настройки задают на самой камере";
-  if(!camCmdOn(n,"readConfig"))return"Система не умеет читать настройки с устройства";
-  if(hasNoSignal(n)||n.enabled===false)return"Камера без связи";
-  const ips=handCam(n)&&ipsrvOwnerNode(n);
-  if(ips&&!drvSend(n)&&ipsSendOn(ips))return"«Отправлять настройки устройству» включено в черновике регистратора. Камера получит признак, когда консоль применит изменения регистратора";
-  if(!drvSend(n))return"Консоль уже показывает настройки камеры: «Отправлять настройки устройству» выключено";
-  return"";
-}
-// Параметры драйвера, которые камера хранит у себя (x-dev) и которые можно изменить. Сброс сам включает
-// «Отправлять настройки устройству», поэтому «только для чтения» — по схеме в режиме "console", а не по режиму сейчас
-function camDevFields(n){
-  const k=KINDS.get(nodeKind(n))?.schema,c=k?drvSolve(k,{...drvVals(n),streamsMode:"console"}).properties||{}:{};
-  return drvParams(n,drvSchema(n)).filter(([f,p])=>p["x-dev"]&&!(drvSend(n)||!(f in c)?p.readOnly:c[f].readOnly));
-}
-// Строка ответа сервера (result.streams) для потока карточки: по uid, у камеры без объектов потоков — по streamId
-function camSrvRow(s,rows){return(rows||[]).find(x=>s.uid?x.uid===s.uid:x.streamId===s.id)}
-function camSrvStreams(n,rows){
-  const out={};
-  camStreams(n).forEach(s=>{const r=camSrvRow(s,rows);if(r)out[s.id]={res:r.res,fps:r.fps}});
-  return out;
-}
-// Кодек, битрейт и опорный кадр из ответа сервера — в полях окна потоков (CV_SRV). Поля нет — undefined: сервер его не сообщил.
-// Поле, которое поток на сервере не принимает (cvSrvOk, профиль vms.stream/1 до 1.2), окно не берёт: план его не отправит
-function camSrvCv(n,rows){
-  const out={};
-  camStreams(n).forEach(s=>{const r=camSrvRow(s,rows);if(!r)return;const cv={};
-    CAM_CV_KEYS.forEach(k=>{const f=CV_SRV[k];if(r[f]!==undefined&&(!s.uid||cvSrvOk(f)))cv[k]=cvFromSrv(k,r[f])});
-    if(Object.keys(cv).length)out[s.id]=cv});
-  return out;
-}
-// Сервер не сообщил кодек потока (профиль до 1.6): поток берёт значения страницы, его строки окна — заглушка
-function camCvFill(n,t,stub){camStreams(n).forEach((s,i)=>{if(!t.cv[s.id]){t.cv[s.id]=stub(s,i);t.cvStub[s.id]=true}})}
-function camResetTarget(n,srv){
-  const out={streams:camSrvStreams(n,srv?.streams),cv:camSrvCv(n,srv?.streams),cvStub:{},drv:{},drvStub:false};
-  camCvFill(n,out,(s,i)=>{const d=CAM_DEF_CV[Math.min(i,1)];return{codec:"H.264",profile:i?"Main":"High",brc:"vbr",kbps:d.kbps,quality:"5",gop:d.gop}});
-  camDevFields(n).forEach(([f,p])=>{if("default"in p)out.drv[f]=p.default});
-  return out;
-}
-// Что камера сообщила: потоки — result.streams, параметры драйвера — result.properties (только x-dev, которые можно изменить).
-// ЗАГЛУШКА для сервера без этих полей: страница один раз берёт значения консоли и меняет часть — так выглядит камера,
-// которую перенастроили в её веб-интерфейсе (режим и битрейт основного потока, один параметр драйвера)
-const camDevRep=new Map();
-function camDevStub(n){
-  if(!camDevRep.has(n.id)){
-    const c=cvCfgOf(n),rep={cv:{},drv:{}};
-    camStreams(n).forEach((s,i)=>{const p=c.streams[s.id]||{};rep.cv[s.id]=i?{...p}:{...p,brc:"cbr",kbps:Math.max(256,Math.round((p.kbps||2048)*0.75/128)*128)}});
-    const e=camDevFields(n).find(([,p])=>Array.isArray(p.enum)&&p.enum.length>1);
-    if(e){const[f,p]=e;rep.drv[f]=p.enum.find(v=>v!==drvVal(n,f,p))}
-    camDevRep.set(n.id,rep);
-  }
-  return camDevRep.get(n.id);
-}
-function camDevReported(n,srv){
-  const out={streams:camSrvStreams(n,srv?.streams),cv:camSrvCv(n,srv?.streams),cvStub:{},drv:{},drvStub:false};
-  camCvFill(n,out,s=>({...(camDevStub(n).cv[s.id]||{})}));
-  const told=srv?.properties;
-  if(told&&typeof told==="object")camDevFields(n).forEach(([f])=>{if(told[f]!==undefined)out.drv[f]=told[f]});
-  else{out.drv={...camDevStub(n).drv};out.drvStub=true}
-  return out;
-}
-function camStreamPut(n,sid,k,v){const o=(n.streams||[]).find(x=>x.id===sid);if(o)o[k]=v;else n[k]=v}
-// Строки окна: что изменится; set() меняет значение в черновике карточки
-function camTargetRows(n,t){
-  const c=cvCfgOf(n),rows=[];
-  camStreams(n).forEach((s,i)=>{
-    const ts=t.streams[s.id],cur={res:cvStreamRes(n,s,i),fps:cvStreamFps(n,s,i)};
-    if(ts)["res","fps"].forEach(k=>{if(ts[k]!=null&&String(ts[k])!==String(cur[k]??""))
-      rows.push({label:`«${s.name}»: ${i18n(k==="res"?"разрешение":"к/с")}`,fromT:camStreamText(cur,[k]),toT:camStreamText(ts,[k]),set:()=>camStreamPut(n,s.id,k,ts[k])})});
-    const tc=t.cv[s.id],cc=c.streams[s.id]||{};
-    if(tc)CAM_CV_KEYS.forEach(k=>{if(tc[k]!==undefined&&JSON.stringify(tc[k])!==JSON.stringify(cc[k]))
-      rows.push({stub:!!t.cvStub?.[s.id],label:`«${s.name}»: ${i18n(CV_KEY_RU[k])}`,fromT:cvValText(k,cc[k]),toT:cvValText(k,tc[k]),set:()=>{camPlanTouch(n,"cv");cvParamPut(n,s.id,k,tc[k])}})});
-  });
-  const props=new Map(camDevFields(n));
-  // Параметры драйвера — правка черновика карточки (шаг patch при «Применить»). При загрузке значения сообщает камера
-  // (result.properties); у сервера без этого поля их строит страница — строка окна заглушка. Умолчания сброса — из схемы
-  Object.entries(t.drv).forEach(([f,v])=>{const p=props.get(f);if(!p||JSON.stringify(drvVal(n,f,p))===JSON.stringify(v))return;
-    rows.push({stub:!!t.drvStub,label:`${i18n(drvGroupOf(p))}: ${propLabel(p,f)}`,fromT:drvValText(p,drvVal(n,f,p)),toT:drvValText(p,v),
-      set:()=>{(n.xprops||(n.xprops={}))[f]=v;if(JSON.stringify(v)===JSON.stringify(drvSrvVal(n,f,p)))delete n.xprops[f]}})});
-  return rows;
-}
 // Пункт меню с причиной, почему он недоступен
 function tctxWhy(label,why){return why?`${label}<small class="tctx-why">${escHtml(i18n(why))}</small>`:label}
-function camResetOpen(id){camActOpen(id,"reset")}
-function camLoadOpen(id){camActOpen(id,"load")}
-// Ответ сервера, по которому открыто окно: «Добавить в план» берёт значения из него, а не спрашивает заново
-let camActLast=null;
-async function camActOpen(id,act){
-  const n=find(id)?.n;if(!n||!handCam(n))return;
-  const reset=act==="reset",why=reset?camResetWhy(n):camLoadWhy(n);if(why){toast(why);return}
-  if([...csEdit].some(k=>k.startsWith(id+":"))){toast("Закончить правку блоков карточки: нажать «Добавить в план» или «Отменить»");return}
-  let srv;
-  // Ответ — операция (долгая команда): консоль ждёт её итог, значений у операции нет
-  try{const r=await API.post(`/units/${id}/actions/${CAM_ACT_CMD[act]}`,{idempotencyKey:opKey(),params:{}});srv=isOpReply(r)?(await opSettle(r),{}):r?.result||{}}
-  catch(e){toast(`${i18n(reset?"Сбросить к умолчаниям":"Загрузить настройки с устройства")}: ${problemText(e,n)}`);return}
-  // Пока сервер отвечал, могли открыть другой объект, начать правку блока или потерять связь: проверить заново
-  const n2=find(id)?.n;if(sel!==id||!n2)return;
-  const why2=reset?camResetWhy(n2):camLoadWhy(n2);if(why2){toast(why2);return}
-  if([...csEdit].some(k=>k.startsWith(id+":"))){toast("Закончить правку блоков карточки: нажать «Добавить в план» или «Отменить»");return}
-  camActLast={id,act,srv};
-  const rows=camTargetRows(n2,reset?camResetTarget(n2,srv):camDevReported(n2,srv)),modeOff=reset&&!drvSend(n2);
-  const all=modeOff?[{label:i18n("Отправлять настройки устройству"),fromT:i18n("выключено"),toT:i18n("включено")},...rows]:rows;
-  const intro=reset?`<p>${i18n("Консоль заменит настройки камеры значениями по умолчанию для модели")} «${escHtml(camModelText(n2))}». ${i18n("Затем консоль запишет эти значения в камеру.")}</p>`
-    :`<p>${i18n("Камера сообщила свои настройки. Консоль заменит ими свои значения. Камера не изменится.")}</p>`;
-  const tbl=all.length?`<table class="bk-table cam-act-tbl"><thead><tr><th>#</th><th>${i18n("Параметр")}</th><th>${i18n(reset?"Сейчас":"В консоли")}</th><th>${i18n(reset?"Станет":"На камере")}</th></tr></thead><tbody>${
-      all.map((r,i)=>`<tr${r.stub?" data-cam-act-stub-row":""}><td class="bk-num">${i+1}</td><td>${escHtml(r.label)}</td><td class="bk-note">${escHtml(r.fromT)}</td><td><b>${escHtml(r.toT)}</b></td></tr>`).join("")}</tbody></table>`
-    :`<div class="nt" data-cam-act-same>${lu("check",14)} ${i18n(reset?"Настройки камеры уже совпадают со значениями модели по умолчанию.":"Настройки в консоли и на камере совпадают.")}</div>`;
-  const notes=(modeOff?`<div class="nt" data-cam-act-mode>${lu("triangle-alert",14)} ${i18n("Консоль включит «Отправлять настройки устройству»: иначе консоль не запишет значения в камеру.")}</div>`:"")
-    +(reset&&all.length?`<div class="nt bk-warn">${lu("triangle-alert",14)} ${i18n("После сброса камера может перезапустить потоки. Тогда видео и запись прервутся на несколько секунд.")}</div>`:"")
-    +`<p class="sub" style="margin:10px 0 0">${i18n("Не изменятся: имя, адрес, учётные данные, архив, детекторы, папки и права.")}</p>`
-    +(all.length?`<p class="sub" style="margin:6px 0 0">${i18n(reset?"Консоль изменит камеру, только когда вы нажмёте «Применить» в плане карточки.":"Консоль заменит значения, только когда вы нажмёте «Применить» в плане карточки.")}</p>`:"")
-    +(all.some(r=>r.stub)?`<p class="sub" data-cam-act-stub style="margin:6px 0 0">${i18n(reset?"Заглушка: система не сообщает умолчания кодека и битрейта. Их строит страница."
-      :"Заглушка: система не сообщает кодек, битрейт или параметры драйвера с камеры. Их строит страница.")}</p>`:"");
-  const title=`${i18n(reset?"Сбросить к умолчаниям":"Загрузить настройки с устройства")}: «${escHtml(locName(n2))}»`;
-  const foot=all.length?`<button type="button" class="btn" ${onEv("click",["closeBulkModal"])}>${i18n("Отменить")}</button><button type="button" class="btn pri" data-cam-act-ok ${onEv("click",["camActAdd",`${id}`,act])}>${i18n("Добавить в план")} (${all.length})</button>`
-    :`<button type="button" class="btn" ${onEv("click",["closeBulkModal"])}>${i18n("Закрыть")}</button>`;
-  openBulkModal(title,intro+tbl+notes,foot,"bbox-wide");
-}
-function camActAdd(id,act){
-  const n=find(id)?.n;closeBulkModal();if(!n||camActLast?.id!==id||camActLast.act!==act)return;
-  const reset=act==="reset",srv=camActLast.srv,rows=camTargetRows(n,reset?camResetTarget(n,srv):camDevReported(n,srv));
-  camActLast=null;
-  // Сброс пишет значения в камеру: нужен режим «Отправлять настройки устройству». У камеры регистратора режим ставит
-  // сервер по регистратору (профиль vms.camera/1 1.12), поэтому консоль просит включить его у регистратора
-  const ips=handCam(n)&&ipsrvOwnerNode(n);
-  if(reset&&!drvSend(n)&&ips){toast(`${i18n("Чтобы сбросить камеру к умолчаниям, включить «Отправлять настройки устройству» у регистратора")} «${locName(ips)}». ${i18n("Затем применить изменения.")}`);return}
-  if(reset&&!drvSend(n))streamsModeWrite(n,"console");
-  rows.forEach(r=>r.set());
-  const b=camPlanBase.get(n.id)||{};b.act=act;camPlanBase.set(n.id,b);
-  setD(true);mainSeen.html=null;gear();
-  toast(reset?"Консоль добавила сброс в план карточки. Чтобы записать значения в камеру, нажать «Показать план» внизу карточки":"Консоль добавила загрузку в план карточки. Чтобы заменить значения, нажать «Показать план» внизу карточки");
-}
 // Вкладки камеры, где открыта правка блока: точка у названия вкладки
 function csOpenTabs(n){
   const out=new Set(),pre=n.id+":";
@@ -1750,23 +1345,6 @@ function drvSecsHtml(n,tabId){
   if(!groups.size&&tabId!=="gen"&&tabId!=="acc"&&tabId!=="view"&&rtsp)
     out+=`<div class="nt">${i18n("У камеры RTSP здесь нет настроек: их задают на самой камере.")}</div>`;
   return out;
-}
-// «Омыватель и дворник» (параметры washWiper101…104, пробел A11): под полями — подсказка блока, предупреждение, когда
-// камера не получит команды, и пресеты 101–104, которых ещё нет
-// Переключатель «Отправлять настройки устройству» стоит над блоками вкладки, где есть настройки самой камеры; нет его здесь —
-// открывается вкладка «Общие»
-function washToSend(id){
-  const sw=document.querySelector("#main .cs-send .sw");
-  if(sw){sw.scrollIntoView({block:"center",behavior:"smooth"});sw.focus({preventScroll:true});return}
-  // Камера регистратора: переключатель у регистратора, строка режима на вкладке говорит об этом
-  document.querySelector("#main .cs-mode")?.scrollIntoView({block:"center",behavior:"smooth"})
-}
-function washAfterHtml(n,fs){
-  const have=new Set(presetRows(n).map(p=>p.n)),cmds=fs.map(([f])=>[Number(f.replace(/\D/g,"")),drvVal(n,f,{})]).filter(([,c])=>c);
-  const miss=cmds.filter(([no])=>!have.has(no));
-  return`<p class="sub">${i18n("Камера выполняет команду HTTP-CGI, когда переходит в пресет с этим номером.")}</p>`
-    +(drvSend(n)?"":`<p class="nt">${lu("triangle-alert",14)}<span>${i18n("Включить «Отправлять настройки устройству» вверху вкладки. Иначе камера не получит команды.")} <button type="button" class="lk" ${onEv("click",["washToSend",`${n.id}`])}>${i18n("Перейти к переключателю")}</button></span></p>`)
-    +miss.map(([no])=>`<p class="nt">${lu("triangle-alert",14)}<span>${i18n("Пресета {n} нет. Сохранить пресет {n}, иначе команда не выполнится.").replace(/\{n\}/g,no)}</span></p>`).join("");
 }
 // Группу «Встроенное хранилище» рисует карточка встроенного хранилища (edgeStorageCardHtml), если она есть на вкладке
 function drvEdgeMerged(n){return handCam(n)&&edgeOn()&&!!recEdge(n)}

@@ -1653,37 +1653,6 @@ function liveFrameHtml(n,inner=""){
 // "b" — справа от видео). Разметка постоянна, данные пишет viewFill — как раньше
 const VW_LAYOUT="a";
 let vwTab="ev";
-function camViewHtml(n){
-  const streams=camStreams(n).map(s=>`<option value="${escHtml(s.id)}" ${s.online===false?"disabled":""}>${escHtml(s.name)}${s.res&&!kindFieldOff("stream","res")?` · ${escHtml(s.res)}`:""}${s.online===false?` · ${i18n("нет сигнала")}`:""}</option>`).join("");
-  const ptz=!!n.ptz&&!nodeFieldOff(n,"ptz")&&can("putUnitPtz");
-  // Экспорт — одной группой, «Экспорт…» первой: по ней видно, что «Кадр» и «Область» — тоже выгрузка (раунд 5)
-  const exp=can("createExport")?`<span class="vw-sep" aria-hidden="true"></span><span class="vw-expg" role="group" aria-label="${i18n("Экспорт")}"><button type="button" class="btn s" data-exp-cam-go data-tip="${i18n("Выгрузить запись или живое видео в файл")}" ${onEv("click",["expFromCam",n.id,"video"])}>${lu("download",14)}${i18n("Экспорт…")}</button>${can("feature:exportLiveFrame")?`<button type="button" class="btn s" data-exp-live data-tip="${i18n("Сохранить текущий кадр в файл")}" ${onEv("click",["vwFrameExp",n.id])}>${lu("camera",14)}${i18n("Кадр")}</button>`:""}${can("feature:exportArea")?`<button type="button" class="btn s" data-exp-area-go data-tip="${i18n("Выбрать область кадра и сохранить её в файл")}" ${onEv("click",["expCropStart",n.id])}>${lu("crop",14)}${i18n("Область")}</button>`:""}</span>`:"";
-  const mark=can("createUnitBookmark")&&can("listUnitBookmarks")?`<button type="button" class="btn s" data-vw-mark ${onEv("click",["vwMarkGo"])}>${i18n("Отметить")}</button>`:"";
-  const player=`<div class="vw-player">
-    <div class="vid live-frame live-view vw-vid vw-idle" data-live="${escHtml(n.id)}" data-live-view="1" tabindex="0" aria-label="${i18n("Видео. Пробел ставит на паузу, стрелки перематывают на 10 с")}" ${vwH?`style="width:min(100%,${Math.round(vwH*16/9)}px)"`:""} ${onEv("keydown",["vwKey"])} ${onEv("click",["vwVidClick"])} ${onEv("dblclick",["vwVidDbl"])}>${ptz?cvSimHtml(n)+cvOnVidHtml(n):""}<div class="live-titles" data-live-titles hidden></div><span class="live-note"></span><span class="vw-mode" data-vw-mode hidden></span>${vwCtlHtml()}${liveActsHtml()}</div>
-    <div class="vw-size" role="separator" aria-orientation="horizontal" tabindex="0" aria-label="${i18n("Размер видео")}" data-tip="${i18n("Тянуть вверх или вниз, чтобы изменить размер видео. Двойной щелчок возвращает размер по окну")}" ${onEv("pointerdown",["vwSizeDown"])} ${onEv("dblclick",["vwSizeReset"])} ${onEv("keydown",["vwSizeKey"])}><i aria-hidden="true"></i><span class="vw-size-t" data-vw-size-t hidden></span></div>
-    <div class="vw-bar live-row">
-      <button type="button" class="btn s pri" data-live-go ${onEv("click",["liveToggle"])}>${i18n("Смотреть")}</button>
-      <label>${i18n("Поток")} <select data-live-stream ${onEv("change",["liveStreamSet",onEv.value])}><option value="">${i18n("Под размер окна")}</option>${streams}</select></label>
-      <label>${i18n("Сеть")} <select data-live-net ${onEv("change",["liveNetSet",onEv.value])}><option value="local">${i18n("Из локальной сети")}</option><option value="outside">${i18n("Извне")}</option></select></label>
-      <button type="button" class="btn s" data-talk hidden ${onEv("click",["talkToggle",`${n.id}`])}>${lu("mic",14)}${i18n("Говорить")}</button><span class="sub" data-talk-state></span><span class="rl-sr" data-live-state role="status" aria-live="polite"></span>
-      <span class="vw-grow"></span>${mark}${exp}<span class="vw-sep" aria-hidden="true"></span><button type="button" class="btn s" data-vw-keys data-tip="${i18n("Показать горячие клавиши проигрывателя (?)")}" aria-pressed="false" ${onEv("click",["vwKeysToggle"])}>${lu("keyboard",14)}${i18n("Горячие клавиши")}</button>
-    </div>
-    ${can("getUnitTimeline")?`<div class="vw-tl" data-tl></div>`:""}
-  </div>`;
-  const tabs=[["ev","События",can("listJournal")],["marks","Отметки",can("listUnitBookmarks")],["holds","Удержания",can("listUnitHolds")],["relay","Реле",can("runUnitAction")]].filter(t=>t[2]);
-  if(!tabs.some(t=>t[0]===vwTab))vwTab=tabs[0]?.[0]||"ev";
-  const pane=(k,html)=>`<div class="vw-pane" role="tabpanel" data-vw-pane="${k}" ${vwTab===k?"":"hidden"}>${html}</div>`;
-  const panel=tabs.length?`<section class="vw-panel" aria-label="${i18n("События и действия")}">
-    <div class="vw-tabs" role="tablist">${tabs.map(([k,l])=>`<button type="button" role="tab" class="vw-tab" data-vw-tab="${k}" aria-selected="${vwTab===k}" ${onEv("click",["vwTabSet",k])}>${i18n(l)} <span class="vw-cnt" data-vw-cnt="${k}"></span></button>`).join("")}</div>
-    <div class="vw-panes">
-    ${pane("ev",`<div class="vw-live-feed" data-vw-feed-wrap hidden><div class="vw-ph">${i18n("Пока вы смотрите")}</div><div data-feed></div></div><div class="vw-ph" data-vw-tlev-h>${i18n("За период на шкале")}</div><div data-tl-ev></div>`)}
-    ${pane("marks",`<div data-marks></div>`)}
-    ${pane("holds",`<div data-holds></div>`)}
-    ${pane("relay",`<div data-relay-card></div>`)}
-    </div></section>`:"";
-  return`<div class="vw vw-${VW_LAYOUT}" data-vw>${player}${panel}</div>`;
-}
 // Размер видео: ручка под кадром. Высота меняет ширину (16:9); шире раздела видео не станет — min(100%,…).
 // vwH — высота в пикселях, null — размер по окну. Размер общий для всех камер до перезагрузки страницы
 let vwH=null;
@@ -2131,62 +2100,8 @@ function resInput(opts,cur,on){
   return opts?.length?`<select ${onEv("change",on)}>${[...new Set(["",cur||"",...opts])].map(o=>`<option value="${escHtml(o)}" ${o===(cur||"")?"selected":""}>${escHtml(o||"—")}</option>`).join("")}</select>`
     :`<input value="${escHtml(cur||"")}" placeholder="1920x1080" ${onEv("change",on)}>`;
 }
-// ── Вкладка «Видео»: видео и потоки (поворот и пресеты — на вкладке «PTZ») ──
-// Слева видео с выбором потока, справа джойстик и пресеты: камеру наводят и запоминают, не теряя кадр из виду.
-// Ниже — «Параметры потоков»: режим «Настройки камеры» (по умолчанию, консоль ничего не меняет в камере) или
-// «Настройки консоли» (консоль передаёт параметры в камеру, как «Send settings to device» в Axxon One).
-// Режим — свойство записи streamsMode (streamsModeOf, ответ владельца на запрос 174207Z, п. 1).
-// Параметры потока — свойства потока на сервере (вид stream, профиль vms.stream/1 1.2; прототип 94). ЗАГЛУШКА (запрос
-// api/requests/2026-11-08-174207Z-mockup-camera-video-streams-tours-request.md, п. 3): «Перейти» на пресет — только в этой
-// странице; cvCfg хранит параметры потоков камеры без объектов потоков и поля, которых сервер не знает.
-const CV_CODECS=["H.264","H.265","MJPEG"],CV_PROFILES=["Baseline","Main","High"];
-const CV_QUALITY=[["6","Наивысшее"],["5","Высокое"],["4","Выше среднего"],["3","Среднее"],["2","Ниже среднего"],["1","Низкое"]];
 const cvCfg=new Map();
-function cvCfgOf(n){
-  if(!cvCfg.has(n.id)){
-    const streams={};
-    camStreams(n).forEach((s,i)=>{const mp=cvMp(s.res||n.res);streams[s.id]={codec:s.codec||n.codec||"H.264",profile:i?"Main":"High",brc:"vbr",kbps:Math.max(256,Math.round(mp*1000/128)*128)||2048,quality:"5",gop:2*(s.fps||n.fps||25),live:true}});
-    cvCfg.set(n.id,{streams});
-  }
-  const c=cvCfg.get(n.id);
-  camStreams(n).forEach((s,i)=>{if(!c.streams[s.id])c.streams[s.id]={codec:s.codec||"H.264",profile:"Main",brc:"vbr",kbps:1024,quality:"5",gop:2*(s.fps||12),live:true}});
-  // Поток — объект сервера: его свойства (вид stream, профиль vms.stream/1 1.2) поверх значений страницы. Правка пишет
-  // и в cvCfg, и в запись потока (cvParamPut), поэтому здесь значения всегда совпадают с черновиком карточки
-  // Поле, которое сервер принимает, но не хранит у потока, — значение по умолчанию (cvDefOf), а не прежнее значение страницы:
-  // иначе после отказа PATCH окно показало бы то, чего на сервере нет
-  camStreams(n).forEach((s,i)=>{const p=c.streams[s.id],d=s.uid?cvDefOf(n,s,i):null;
-    Object.entries(CV_SRV).forEach(([k,f])=>{if(s[f]!==undefined)p[k]=cvFromSrv(k,s[f]);else if(d&&cvSrvOk(f))p[k]=d[k]})});
-  return c;
-}
-// Поле окна потоков → свойство потока на сервере. Нет в списке — только у камеры без объектов потоков (заглушка)
-const CV_SRV={codec:"codec",profile:"codecProfile",brc:"bitrateMode",kbps:"bitrateKbps",quality:"quality",gop:"gopFrames",smart:"smartCodec",dprof:"deviceProfile",sid:"streamingId",on:"enabled",live:"liveUse",url:"rtspUrl"};
-// Значения потока по умолчанию: поля нет у потока на сервере — окно показывает их
-function cvDefOf(n,s,i){const mp=cvMp(s.res||(i?"":n.res));return{codec:"H.264",profile:i?"Main":"High",brc:"vbr",kbps:Math.max(256,Math.round(mp*1000/128)*128)||(i?1024:2048),quality:"5",gop:2*(s.fps||(i?12:n.fps)||25),smart:false,dprof:"",on:true,live:true,url:""}}
 // Сервер принимает это свойство потока: оно есть в схеме вида stream и не только для чтения. Нет — поле остаётся заглушкой
 // страницы (сервер с профилем vms.stream/1 1.1 и раньше)
 function cvSrvOk(f){const p=KINDS.get("stream")?.schema?.properties?.[f];return!!p&&!p.readOnly}
-// Поля нет у потока — это значение по умолчанию: строку плана сравнивают с ним
-const CV_SRV_DEF={enabled:true,liveUse:true,smartCodec:false};
-function cvSrvNorm(f,v){return v===undefined?CV_SRV_DEF[f]:v}
-function cvToSrv(k,v){return k==="profile"?String(v).toLowerCase():k==="quality"||k==="sid"?Number(v):v}
-function cvFromSrv(k,v){return k==="profile"?String(v).replace(/^./,x=>x.toUpperCase()):k==="quality"?String(v):v}
-// Правка поля потока: значение в окне (cvCfg) и в записи потока — её отправит «Применить» одним PATCH потока
-function cvParamPut(n,sid,k,v){
-  const p=cvCfgOf(n).streams[sid];if(!p)return;p[k]=v;
-  const s=(n.streams||[]).find(x=>x.id===sid);
-  if(s&&CV_SRV[k]&&cvSrvOk(CV_SRV[k])){if(v===""||v==null)delete s[CV_SRV[k]];else s[CV_SRV[k]]=cvToSrv(k,v)}
-}
-function cvMp(res){const m=/^(\d+)x(\d+)$/.exec(res||"");return m?(+m[1])*(+m[2])/1e6:0}
-function cvStreamRes(n,s,i){return s.res||(i?"":n.res)||""}
-function cvStreamFps(n,s,i){return s.fps??(i?null:n.fps)}
-function cvKbpsText(k){return k>=1000?`${(k/1000).toFixed(k%1000?1:0).replace(".",",")} ${i18n("Мбит/с")}`:`${k} ${i18n("кбит/с")}`}
-
-function camVideoHtml(n){
-  // Поворот, пресеты, туры и слежение — на вкладке «PTZ» (пробел F38). Здесь — видео и потоки
-  const cur=(lv?.id===n.id&&lv.stream)||camStreams(n)[0]?.id||"";
-  const main=`<div class="card cv-main"><div class="ch cv-h"><span>${i18n("Видео")}</span>${bdg(n)}</div>
-    <div class="cb">${liveFrameHtml(n)}${cvStreamPickHtml(n,cur)}</div></div>`;
-  const to=ptzHas(n)?`<div class="nt ptz-to">${lu("crosshair",14)}<span>${i18n("Поворот, пресеты, туры и слежение настраивают на вкладке «PTZ».")}</span><button type="button" class="lk" ${onEv("click",["goTab","ptz"])}>${i18n("Открыть вкладку «PTZ»")}</button></div>`:"";
-  return`${to}<div class="cv-cq"><div class="cv">${main}</div></div>${cvStreamsCardHtml(n)}`;
-}
 
