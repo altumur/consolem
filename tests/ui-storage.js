@@ -184,7 +184,6 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   API.del = (path, ...r) => (sent.push(["DELETE", path]), realDel.call(API, path, ...r));
   API.post = (path, b, ...r) => (path === "/objects/delete" && sent.push(["POST", path, b]), realPost.call(API, path, b, ...r));
   const radio = (v) => document.querySelector(`#confirmMsg input[name="delFiles"][value="${v}"]`);
-  const keepDef = KINDS.get("volume")?.deleteOptions?.properties?.keepFiles?.default === true;
   // Вид без параметра keepFiles: выбора о файлах в окне нет
   const volDo = KINDS.get("volume").deleteOptions;
   delete KINDS.get("volume").deleteOptions;
@@ -194,7 +193,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   KINDS.get("volume").deleteOptions = volDo;
   // Удалить том
   deleteVolume(v2.id);
-  ok(radio("keep") && radio("drop") && radio(keepDef ? "keep" : "drop").checked, "по умолчанию отмечен default схемы: " + (keepDef ? "оставить" : "удалить") + " файлы");
+  ok(radio("keep") && radio("drop") && radio("keep").checked && !radio("drop").checked, "по умолчанию отмечено «Оставить файлы», даже если default схемы — false");
   radio("keep").checked = true;
   await confirmWith(1);
   ok(pendingDelHas(v2.id), "отсчёт с «Отменить»");

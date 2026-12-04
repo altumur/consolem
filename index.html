@@ -41987,19 +41987,23 @@ function camRecRulesDrop(q,recIdx){
     const bad=new Set(its.filter(it=>rec.has(it.index)&&it.state!=="ok"&&!problemKept(it)).map(it=>it.targetId));
     const made=its.filter(it=>it.state==="ok"&&bad.has(it.targetId)).flatMap(it=>(it.rules||[]).filter(x=>x.change==="created").map(x=>({id:x.id,cam:it.targetId})));
     if(!made.length)return[];
-    // Правило, которого уже нет (404), не мешает: остальные удаляются
+    // Правило, которого уже нет (404), не мешает: остальные удаляются. Его камера тоже без правила — «Повторить неудачные»
+    // создаёт правило и ей (имя — по камере, как в плане)
     return Promise.allSettled(made.map(m=>API.get(`/rules/${encodeURIComponent(m.id)}`))).then(rs=>{
       const gone=e=>e?.status===404||(e?.problem?.code||e?.code)==="NOT_FOUND";
-      rs.forEach((r,i)=>{if(r.status==="rejected"&&gone(r.reason))ruleDrop(made[i].id)});
+      const lost=[];
+      rs.forEach((r,i)=>{if(r.status==="rejected"&&gone(r.reason)){ruleDrop(made[i].id);const n=find(made[i].cam)?.n||{id:made[i].cam};lost.push({node:n,recRule:camRecRuleName(n)})}});
       const odd=rs.find(r=>r.status==="rejected"&&!gone(r.reason));if(odd)toast(problemText(odd.reason));
       const got=rs.map((r,i)=>r.status==="fulfilled"?{...made[i],r:r.value}:null).filter(Boolean);
-      if(!got.length)return[];
+      // Одна камера — одно правило: камера, у которой консоль удалит другое правило, второе не получит
+      const only=rows=>{const has=new Set(rows.map(x=>x.node.id));return[...rows,...lost.filter(x=>!has.has(x.node.id)&&has.add(x.node.id))]};
+      if(!got.length){if(lost.length)paint();return only([])}
       return API.post("/objects/delete",{idempotencyKey:opKey(),items:got.map(x=>({id:x.r.id,version:x.r.version}))}).then(res=>{
         res.done.forEach(ruleDrop);
         if(res.failed.length)toast(problemText(res.failed[0].code));
         if(res.done.length)toast(i18n("Изменение камеры не применилось: консоль удалила правило записи по движению"));
         paint();
-        return got.filter(x=>res.done.includes(x.id)).map(x=>({node:find(x.cam)?.n||{id:x.cam},recRule:x.r.name}));
+        return only(got.filter(x=>res.done.includes(x.id)).map(x=>({node:find(x.cam)?.n||{id:x.cam},recRule:x.r.name})));
       });
     });
   }).catch(e=>{toast(problemText(e));return[]});
@@ -43757,9 +43761,11 @@ function avCreate(){
 function archObjectFiles(a){return archAddr(a)==="bucket"}
 // obj — все хранилища в окне облачные: тогда слова про объекты в папке бакета
 // opt — описание параметра keepFiles из deleteOptions вида; нет — выбора нет
+// По умолчанию отмечено «Оставить», что бы ни стояло в default схемы: ошибку «оставил лишнее» можно исправить, «удалил архив» — нет.
+// Выбор уходит на сервер всегда явно (keepFiles=true|false), поэтому default сервера на итог не влияет
 function delFilesHtml(obj,opt){
   if(!opt)return"";
-  const on=opt.default===true;
+  const on=true;
   const keep=obj?"Оставить объекты в папке бакета. Новое хранилище сможет подключить их с записями.":"Оставить файлы записей. Новое хранилище сможет подключить их с записями.";
   const drop=obj?"Удалить объекты из папки бакета. Консоль не сможет вернуть записи.":"Удалить файлы записей. Консоль не сможет вернуть записи.";
   return`<div class="confirm-files">

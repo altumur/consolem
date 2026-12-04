@@ -160,7 +160,17 @@ UiCheck(async ({ ok, until }) => {
     const rows = await q.recDrop;
     const left = (await API.get("/rules")).items.filter((r) => /^Проверка G3-/.test(r.name)).map((r) => r.name);
     ok(!left.length, "G3: правило G3-b удалено, хотя правила G3-a уже нет: осталось " + JSON.stringify(left));
-    ok(rows?.length === 1 && rows[0].recRule === "Проверка G3-b" && rows[0].node.id === c.id, "G3: итог — удалённое правило и его камера: " + JSON.stringify(rows?.map((x) => x.recRule)));
+    ok(rows?.length === 1 && rows[0].recRule === "Проверка G3-b" && rows[0].node.id === c.id, "G3: итог — удалённое правило и его камера, без второго правила той же камере: " + JSON.stringify(rows?.map((x) => x.recRule)));
+    // Единственного правила камеры уже нет (404): камера всё равно в итоге — «Повторить неудачные» создаст ей правило
+    const v2 = (await API.get(`/units/${c.id}`)).version;
+    const fin2 = await opWait(await API.post("/operations", { idempotencyKey: opKey(), expectedVersions: { [c.id]: v2 }, items: [
+      { uid: c.id, patch: { properties: { recordMode: "bogus" } } }, { uid: c.id, createRule: camRecRuleBody([c.id], "Проверка G3-c") }] }));
+    const r3 = (await API.get("/rules")).items.find((r) => r.name === "Проверка G3-c");
+    await API.post("/objects/delete", { idempotencyKey: opKey(), items: [{ id: r3.id, version: r3.version }] });
+    const q2 = { api: fin2.id };
+    camRecRulesDrop(q2, [0]);
+    const rows2 = await q2.recDrop;
+    ok(rows2?.length === 1 && rows2[0].node.id === c.id && rows2[0].recRule === camRecRuleName(rows2[0].node), "правило уже удалено (404) — камера в итоге, повтор создаст правило «" + (rows2?.[0]?.recRule || "") + "»");
   };
   // G2: шаг режима записи не прошёл (сервер отказал), «Повторить неудачные» его применил — у камеры есть правило записи.
   // step — правило создал шаг createRule, консоль его удалила (camRecRulesDrop) и создаёт заново; after — правило после
