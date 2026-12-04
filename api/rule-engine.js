@@ -519,11 +519,24 @@
       walk(r.steps, []);
       return out;
     }
+    // Коды проверок шагов check, в чьих ветках лежит шаг по пути path (items: [i, ветка, j, …])
+    function checksAbove(r, path) {
+      const out = [];
+      let list = r.steps;
+      for (let k = 0; k + 1 < path.length; k += 2) {
+        const st = list[path[k]];
+        if (!st) break;
+        if (st.control === "check" && (path[k + 1] === "yes" || path[k + 1] === "no")) out.push(st.what);
+        list = st[path[k + 1]] || [];
+      }
+      return out;
+    }
     // Переменные шаблона — каталог системы reference.templateVars (с 0.45.0, пункт DX1); нет каталога — пять переменных движка.
     // У даты формат в имени: {dateTime@%Y-%m-%d@} — имя до «@»
-    const tplKnown = () => new Set(TPL_VARS.concat((((world.reference() || {}).templateVars) || []).map((v) => v.name)));
-    const tplUnknown = (s) => {
-      const known = tplKnown();
+    // С 0.64.0 переменная с checks есть только в ветках yes и no шага check с этой проверкой: chk — коды проверок над шагом
+    const tplKnown = (chk) => new Set(TPL_VARS.concat((((world.reference() || {}).templateVars) || []).filter((v) => !v.checks || v.checks.some((w) => (chk || []).includes(w))).map((v) => v.name)));
+    const tplUnknown = (s, chk) => {
+      const known = tplKnown(chk);
       return [...String(s || "").matchAll(/\{([^{}]+)\}/g)].map((m) => m[1]).filter((k) => !known.has(k.split("@")[0]));
     };
     // Действие на объекте сверяется с описанием его вида: у объекта цели — его вид, иначе — первый вид, где действие есть
@@ -579,7 +592,7 @@
       for (const { it: a, path } of all) {
         if ((path.length - 1) / 2 > RULE_DEPTH) return msg("rule.tooDeep");
         if (a.control) {
-          const p = controlIssue(a, r);
+          const p = controlIssue(a, r, checksAbove(r, path));
           if (p) return p;
           continue;
         }
@@ -612,8 +625,9 @@
           if (!t) return msg("chain.ruleGone");
           if (t.allowChain === false) return msg("chain.forbidden", { ruleId: t.id });
         }
+        const chk = checksAbove(r, path);
         for (const f of tplOf(a, d)) {
-          const u = tplUnknown(p[f])[0];
+          const u = tplUnknown(p[f], chk)[0];
           if (u) return msg("action.unknownVar", { action: a.action, name: u });
         }
       }
@@ -621,7 +635,26 @@
       const gone = [r.triggers, r.conditions, all.map((x) => x.it), all.map((x) => x.it.event).filter(Boolean)].flat().some((x) => x && x.target && broken(x.target));
       return gone ? msg("rule.targetGone") : null;
     }
-    function controlIssue(c, r) {
+    // Значение параметра по schema поля каталога (подмножество): type, enum, format uuid, x-ref — объект есть и его вид подходит
+    function paramOk(sc, v) {
+      if (!sc) return true;
+      const t = sc.type;
+      if (t === "string" && typeof v !== "string") return false;
+      if (t === "integer" && !Number.isInteger(v)) return false;
+      if (t === "number" && typeof v !== "number") return false;
+      if (t === "boolean" && typeof v !== "boolean") return false;
+      if (Array.isArray(sc.enum) && !sc.enum.includes(v)) return false;
+      if (sc.format === "uuid" && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v))) return false;
+      const x = sc["x-ref"];
+      if (x) {
+        const u = store().get(v);
+        if (!u) return false;
+        if (x.implements && !implementers(x.implements).includes(u.kind)) return false;
+        if (x.kinds && !x.kinds.includes(u.kind)) return false;
+      }
+      return true;
+    }
+    function controlIssue(c, r, chk) {
       const sec = (x) => x.sec >= 1 && x.sec <= 3600;
       if (c.control === "wait" || c.control === "after") return sec(c) ? null : msg("control.sec", { control: c.control });
       if (c.control === "abort") return null;
@@ -633,6 +666,11 @@
         if (isGroup(c.target) && !broken(c.target) && !nodes(c.target, kinds).length) return msg("control.areaEmpty", { control: c.control });
         // Глубина depthSec нужна проверке, у которой в каталоге depth: true (у VMS — record, safe)
         if ((checkDesc(c) || {}).depth && !(c.depthSec >= 1 && c.depthSec <= 86400)) return msg("control.depth", { control: c.control });
+        // Параметры проверки (с 0.64.0) — по fields строки каталога: обязательное пустое или значение не по schema — control.params.
+        // Необъявленный параметр — забота каталога (control.paramNotDeclared)
+        const pv = c.params || {}, empty = (v) => v == null || v === "";
+        const pf = ((checkDesc(c) || {}).fields || []).find((f) => (empty(pv[f.id]) ? !f.optional : !paramOk(f.schema, pv[f.id])));
+        if (pf) return msg("control.params", { control: c.control, field: pf.id });
         return null;
       }
       if (c.control === "waitEvent") {
@@ -642,7 +680,7 @@
       }
       if (c.control === "ask") {
         if (!String(c.text || "").trim()) return msg("control.noText");
-        const u = tplUnknown(c.text)[0];
+        const u = tplUnknown(c.text, chk)[0];
         if (u) return msg("control.unknownVar", { name: u });
         if (!roleOk(c.roleId)) return msg("control.noRole", { control: c.control });
         return sec(c) ? null : msg("control.sec", { control: c.control });
@@ -693,6 +731,12 @@
           if (!ref.ruleControls.some((k) => k.control === a.control)) return bad("steps", "control.notDeclared", { control: a.control });
           // Проверка шага check — из каталога ruleChecks (с 0.31.0, обязательно с 0.32.0)
           if (a.control === "check" && !(ref.ruleChecks || []).some((k) => k.what === a.what)) return bad("steps", "control.notDeclared", { control: a.control, what: a.what });
+          // Параметр проверки (с 0.64.0) — только из fields строки каталога; пустое значение параметр не задаёт
+          if (a.control === "check") {
+            const k = ref.ruleChecks.find((x) => x.what === a.what), pv = a.params || {};
+            const field = Object.keys(pv).find((f) => pv[f] != null && pv[f] !== "" && !(k.fields || []).some((x) => x.id === f));
+            if (field) return bad("steps", "control.paramNotDeclared", { what: a.what, field });
+          }
           return a.event ? eventBad(a.event, "steps") : a.control === "check" ? targetBad(a.target, "steps") : null;
         }
         if (isUnitAction(a)) {

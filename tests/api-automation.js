@@ -875,6 +875,74 @@
     assert.eq([res.body.field, issue(res)], ["steps", "control.notDeclared"], "система не объявила check");
   }, { needs: ["kind:camera"] });
 
+  // Запрос владельца 175158Z (ответ на 135751Z): параметры проверки по каталогу и переменные по итогу проверки — механизм
+  test("Шаг check (0.64.0): params — по reference.ruleChecks[].fields; необъявленный — 422 NOT_SUPPORTED control.paramNotDeclared, не по schema — 422 RULE_INVALID control.params; переменная с checks — только в ветках проверки", async () => {
+    const fields = [{ id: "mode", optional: true, schema: { type: "string", enum: ["a", "b"] } }, { id: "need", schema: { type: "integer" } }];
+    const vars = (ref.templateVars || []).concat([{ name: "okList", label: { key: "t.okList", text: "Прошли", lang: "ru" }, checks: ["online"] }]);
+    const env = await makeEnv({ fixturePatch: { reference: { ruleChecks: [{ what: "online", fields }], templateVars: vars } } });
+    const r = await env.ok("GET", "/reference");
+    assert.eq(r.ruleChecks.find((c) => c.what === "online").fields.map((f) => f.id), ["mode", "need"], "каталог отдаёт fields проверки");
+    assert.eq(r.templateVars.find((v) => v.name === "okList").checks, ["online"], "каталог отдаёт checks переменной");
+    const on = (params, yes, no) => check("online", dev(camA.id), yes || [], no || [], params === undefined ? {} : { params });
+    const made = await env.ok("POST", "/rules", blank({ steps: [step, on({ mode: "a", need: 3 })] }));
+    assert.eq((await env.ok("GET", `/rules/${made.id}`)).steps[1].params, { mode: "a", need: 3 }, "params хранятся как есть");
+    assert.status(await env.call("POST", "/rules", blank({ steps: [step, on({ need: 0 })] })), 201, null, "необязательное поле можно не задавать");
+    const extra = await env.call("POST", "/rules", blank({ steps: [step, on({ need: 1, extra: 1 })] }));
+    assert.status(extra, 422, "NOT_SUPPORTED", "параметр вне fields");
+    assert.eq([extra.body.field, issue(extra), extra.body.params.issue.params], ["steps", "control.paramNotDeclared", { what: "online", field: "extra" }], "код и поле отказа");
+    const outOf = await env.call("POST", "/rules", blank({ steps: [step, on({ mode: "c", need: 1 })] }));
+    assert.status(outOf, 422, "RULE_INVALID", "значение вне enum");
+    assert.eq([issue(outOf), outOf.body.params.issue.params.field], ["control.params", "mode"], "поле mode");
+    const typ = await env.call("POST", "/rules", blank({ steps: [step, on({ need: "3" })] }));
+    assert.eq([typ.status, issue(typ), typ.body.params.issue.params.field], [422, "control.params", "need"], "тип не по schema");
+    const miss = await env.call("POST", "/rules", blank({ steps: [step, on({ mode: "b" })] }));
+    assert.eq([miss.status, issue(miss), miss.body.params.issue.params.field], [422, "control.params", "need"], "обязательное поле пустое");
+    assert.status(await env.call("POST", "/rules", blank({ enabled: false, steps: [step, on({ mode: "c" })] })), 201, null, "выключенное хранится");
+    // Переменная okList (checks: online) — в ветках check online, вне их — action.unknownVar / control.unknownVar
+    const mailed = r.ruleActions.some((x) => x.source === "ntf" && x.action === "email");
+    const mail = (subject) => (mailed ? { source: "ntf", action: "email", to: "a@b.c", subject } : act("alarm", dev(camA.id), { text: subject }));
+    assert.status(await env.call("POST", "/rules", blank({ steps: [step, on({ need: 1 }, [mail("Прошли: {okList}")], [])] })), 201, null, "переменная в ветке yes");
+    assert.status(await env.call("POST", "/rules", blank({ steps: [step, on({ need: 1 }, [], [on({ need: 2 }, [mail("{okList}")])])] })), 201, null, "переменная во вложенной ветке");
+    const top = await env.call("POST", "/rules", blank({ steps: [step, mail("Прошли: {okList}")] }));
+    assert.eq([top.status, issue(top), top.body.params.issue.params.name], [422, "action.unknownVar", "okList"], "вне ветки проверки — action.unknownVar");
+    const role = (FX.access.roles || [])[0];
+    if (role && r.ruleControls.some((c) => c.control === "ask")) {
+      const ask = await env.call("POST", "/rules", blank({ steps: [step, { control: "ask", text: "{okList}?", roleId: role.id, sec: 30, default: "no", yes: [], no: [] }] }));
+      assert.eq([ask.status, ask.status === 422 ? issue(ask) : null], [422, "control.unknownVar"], "вопрос вне ветки — control.unknownVar");
+    }
+  }, { needs: ["kind:camera", "createRule", "getReference"] });
+
+  // Данные VMS в наборе: archiveId у проверок record и safe, переменные {successRecordCheck} и {failureRecordCheck}
+  test("Шаг check (0.64.0), данные VMS: archiveId у record и safe — архив проверки; камера пишет в другой архив — нет; не архив — control.params; переменные итога проверки записи", async () => {
+    const env = await makeEnv();
+    const r = await env.ok("GET", "/reference");
+    const rc = (r.ruleChecks || []).find((c) => c.what === "record");
+    if (!rc || !(rc.fields || []).some((f) => f.id === "archiveId")) return "система не объявила archiveId у проверки record";
+    assert.ok(((r.ruleChecks.find((c) => c.what === "safe") || {}).fields || []).some((f) => f.id === "archiveId"), "у safe — тоже archiveId");
+    const rec = cams.find((c) => c.archiveId && c.recordMode && c.recordMode !== "none" && (c.recordState === undefined || c.recordState === "running"));
+    const archives = await env.list("/units?implements=vms.archive/1");
+    const other = archives.find((a) => rec && a.uid !== rec.archiveId && !(rec.extraArchives || []).some((x) => x.archiveId === a.uid));
+    if (!rec || !other) return "в наборе нет пишущей камеры и чужого ей архива";
+    const run = async (params) => {
+      const made = await env.ok("POST", "/rules", blank({ steps: [check("record", dev(rec.id), [recB()], [], { depthSec: 3600, params })] }));
+      return (await env.ok("POST", `/rules/${made.id}/run`, { idempotencyKey: ApiTest.key() })).steps[0].note.code;
+    };
+    assert.eq(await run({}), "check.yes", "без archiveId — запись в любом архиве камеры");
+    assert.eq(await run({ archiveId: rec.archiveId }), "check.yes", "архив, в который камера пишет");
+    assert.eq(await run({ archiveId: other.uid }), "check.no", "архив, в который камера не пишет");
+    const notArch = await env.call("POST", "/rules", blank({ steps: [step, check("record", dev(rec.id), [], [], { depthSec: 60, params: { archiveId: camA.id } })] }));
+    assert.eq([notArch.status, issue(notArch), notArch.body.params.issue.params.field], [422, "control.params", "archiveId"], "uid не архива — control.params");
+    const gone = await env.call("POST", "/rules", blank({ steps: [step, check("record", dev(rec.id), [], [], { depthSec: 60, params: { archiveId: "00000000-0000-4000-8000-0000000000ff" } })] }));
+    assert.eq([gone.status, issue(gone)], [422, "control.params"], "архива нет — control.params");
+    const names = r.templateVars.filter((v) => (v.checks || []).includes("record")).map((v) => v.name);
+    assert.eq(names, ["successRecordCheck", "failureRecordCheck"], "переменные итога проверки записи");
+    const mailed = r.ruleActions.some((x) => x.source === "ntf" && x.action === "email");
+    const mail = (subject) => (mailed ? { source: "ntf", action: "email", to: "a@b.c", subject } : act("alarm", dev(camA.id), { text: subject }));
+    assert.status(await env.call("POST", "/rules", blank({ steps: [step, check("record", dev(rec.id), [], [mail("Нет записи: {failureRecordCheck}")], { depthSec: 60 })] })), 201, null, "переменная в ветке no");
+    const out = await env.call("POST", "/rules", blank({ steps: [step, check("armed", dev(rec.id), [mail("{successRecordCheck}")], [])] }));
+    assert.eq([out.status, issue(out)], [422, "action.unknownVar"], "в ветке другой проверки — action.unknownVar");
+  }, { needs: ["kind:camera", "createRule", "getReference", "runRule"] });
+
   test("Шаг after: ждёт конца предыдущего шага, не дольше sec; запись в трассе между шагами; sec вне 1…3600 — 422", async () => {
     const env = await makeEnv();
     const made = await env.ok("POST", "/rules", blank({ steps: [step, { control: "after", sec: 30 }, recB()] }));

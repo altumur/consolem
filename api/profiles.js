@@ -1717,8 +1717,8 @@
   const ruleRecording = (n) => !!n.archiveId && !!n.recordMode && n.recordMode !== "none";
   const ruleRecordsNow = (n) => n.recordState === undefined || n.recordState === "running";
   // Защищённая запись на встроенном сервере: архив камеры зашифрован (другой метки защиты у склада нет)
-  const ruleArchiveSafe = (n, ctx) => {
-    const a = n.archiveId ? ctx.units.get(n.archiveId) : null;
+  const ruleArchiveSafe = (n, ctx, check) => {
+    const id = ((check && check.params) || {}).archiveId || n.archiveId, a = id ? ctx.units.get(id) : null;
     return !!a && !!(a.properties || {}).encrypted;
   };
   function cameraRuleCondition(kind, n, cond) {
@@ -1729,9 +1729,15 @@
     if (kind === "recording") return ruleRecording(n) ? null : { code: "notRecording" };
     return undefined;
   }
+  // Архив проверки (params.archiveId, контракт 0.64.0): камера пишет в этот архив — основной или строка extraArchives.
+  // Нет архива — запись в любом архиве камеры, как раньше
+  const ruleWritesTo = (n, check) => {
+    const id = ((check && check.params) || {}).archiveId;
+    return !id || [n.archiveId].concat((n.extraArchives || []).map((x) => x.archiveId)).includes(id);
+  };
   function cameraRuleCheck(what, n, check, ctx) {
-    if (what === "record") return ruleRecording(n) && ruleRecordsNow(n);
-    if (what === "safe") return ruleRecording(n) && ruleRecordsNow(n) && ruleArchiveSafe(n, ctx);
+    if (what === "record") return ruleRecording(n) && ruleRecordsNow(n) && ruleWritesTo(n, check);
+    if (what === "safe") return ruleRecording(n) && ruleRecordsNow(n) && ruleWritesTo(n, check) && ruleArchiveSafe(n, ctx, check);
     if (what === "armed") return !!n.armed;
     return undefined;
   }
