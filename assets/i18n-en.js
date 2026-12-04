@@ -5341,6 +5341,9 @@ window.I18N_EN={
 "Сервер не меняет имя этого объекта":"The server does not change the name of this object",
 "Сервер не меняет короткое имя этого объекта":"The server does not change the short name of this object",
 "Сервер не меняет имена объектов этого вида":"The server does not change the names of objects of this kind",
+"Сервер не меняет это поле у этого объекта.":"The server does not change this field of this object.",
+"Консоль не может отправить эту правку на сервер.":"The console cannot send this change to the server.",
+"Сбросить эту правку.":"Discard this change.",
 // Карточка сервера: версии, журнал, ONVIF-сервер, сеть, ширина столбцов (прототип 125, пробелы A21–A24, F80)
 "Хранилище и запись":"Storage and recording",
 "Запись камер сервера":"Server camera recording",

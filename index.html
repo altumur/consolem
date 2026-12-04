@@ -11179,9 +11179,11 @@ function cardReset(){cardOpFailOff(cardDraft?.id||sel);cardRestore();suiResetPag
 // (у неё свой bq) или когда черновик сброшен («Сбросить» — cardOpFailOff)
 function cardOpFailHtml(n){
   if(!n||!bq||!bq.finished||bq.failOff?.has(n.id))return"";
-  const msgs=[...new Set(bq.steps.flatMap(s=>s.ops).filter(o=>o.state==="fail"&&o.n?.id===n.id).map(o=>String(o.msg||"").trim().replace(/[.\s]+$/,"")).filter(Boolean))];
+  const fails=bq.steps.flatMap(s=>s.ops).filter(o=>o.state==="fail"&&o.n?.id===n.id);
+  const msgs=[...new Set(fails.map(o=>String(o.msg||"").trim().replace(/[.\s]+$/,"")).filter(Boolean))];
   if(!msgs.length)return"";
-  return`<div class="nt bk-warn card-op-fail" data-card-op-fail>${lu("triangle-alert")}<span class="card-op-fail-t">${bridgeT("Не применено: {текст}.",{текст:escHtml(msgs.join("; "))})}</span><button type="button" class="btn s" ${onEv("click",["retryFailed"])}>${i18n("Повторить")}</button><button type="button" class="btn s" ${onEv("click",["openReport"])}>${i18n("Отчёт")}</button></div>`;
+  // Отказ без запроса (o.refuse) повтор не исправит: «Повторить» — только если есть что повторять
+  return`<div class="nt bk-warn card-op-fail" data-card-op-fail>${lu("triangle-alert")}<span class="card-op-fail-t">${bridgeT("Не применено: {текст}.",{текст:escHtml(msgs.join("; "))})}</span>${fails.some(o=>!o.refuse)?`<button type="button" class="btn s" ${onEv("click",["retryFailed"])}>${i18n("Повторить")}</button>`:""}<button type="button" class="btn s" ${onEv("click",["openReport"])}>${i18n("Отчёт")}</button></div>`;
 }
 function cardOpFailOff(id){if(id&&bq&&bq.finished)(bq.failOff||(bq.failOff=new Set())).add(id)}
 // onStay — человек остался на карточке («Остаться» или закрыл окно)
@@ -11448,6 +11450,10 @@ function cardApply(ok){
   // Не шаги операции: заглушки (остаются как есть) и отдельные запросы — «Сервер записи» и потоки (camCallRun)
   const isLoc=r=>!!r.stub||camCallOf(r)||webCallOf(r)||ipsReplaceOf(r),api=d.filter(r=>!isLoc(r)),loc=d.filter(isLoc);
   const items=cardApiItems(n,api);
+  // Шаг, у которого схема вида выбросила все поля (opItem, kindHasProp), на сервер не идёт: строка плана — отказ.
+  // Если строки и шаги не идут один к одному, отказ — всему «Применить», черновик остаётся
+  const emptyAt=(items||[]).map((x,i)=>x.set&&Object.keys(x.set).length&&!Object.keys(opItem(x).patch||{}).length?i:-1).filter(i=>i>=0);
+  if(emptyAt.length&&items.length!==api.filter(r=>r.bridge||planMergeLead(r,api.filter(x=>!x.bridge))===r).length){toast(i18n("Сервер не меняет это поле у этого объекта.")+" "+i18n("Сбросить эту правку."));return}
   // Шаги моста (своя страница подсистемы, шаг 2): их версии — с момента вызова, правка страницы — на случай отказа операции
   const bsteps=(cardDraft.bridge||[]).slice(),bv=bridgeVersions(),bRedo=bsteps.length&&suiFrame?.uid===n.id?suiDraftOf(n):{};
   if(bsteps.length&&!items){toast("Консоль не может отправить эту правку и шаги страницы одной операцией.");return}
@@ -11464,6 +11470,10 @@ function cardApply(ok){
   const ruleItems=recRules.map(r=>autoRulesOn()?{targetId:r.node.id,set:keyToApi(r.node,"rec",r.node.rec)}:{uid:r.node.id,createRule:camRecRuleBody([r.node.id],r.recRule)});
   // Новый том создаёт только операция: без неё он остался бы в странице и не попал на сервер
   if(!items&&d.some(r=>r.volAdd)){toast(i18n("Консоль не может отправить новый том вместе с этими правками. Сбросить черновик и добавить том снова."));return}
+  // Остальное: объект с сервера (или новый объект под ним) правит только операция: без шагов правка осталась бы в браузере,
+  // а очередь написала бы «выполнено». Проверки выше дают точную подсказку; черновик остаётся
+  const fromApi=x=>!!x&&(hwVer.has(x.id)||isApiTarget(x)||!!x._new&&hwVer.has(find(x.id)?.p?.id));
+  if(!items&&api.length&&(fromApi(n)||api.some(r=>fromApi(r.node)))){toast(i18n("Консоль не может отправить эту правку на сервер."));return}
   // Том с записями подключён — список найденных томов уже другой
   if(items&&d.some(r=>r.volAdd?.rec))FOUND_VOLS.clear();
   if(items){
@@ -11484,6 +11494,9 @@ function cardApply(ok){
       const lo=apiOps[api.indexOf(l)];(lo.also||(lo.also=[])).push(o);return false;
     });
     // Шаги правил — перед шагами моста (те последние, bridgeAt): строка плана — шаг операции
+    // Пустые шаги (emptyAt) — не в операцию: их строки сразу отказ (apiQueue, o.refuse)
+    const refused=emptyAt.slice().reverse().map(i=>{items.splice(i,1);return leadOps.splice(i,1)[0]}).filter(Boolean);
+    refused.forEach(o=>{o.refuse=i18n("Сервер не меняет это поле у этого объекта.")});
     items.splice(items.length-bsteps.length,0,...ruleItems);
     leadOps.splice(Math.max(0,leadOps.length-bsteps.length),0,...ruleOps);
     const streams=loc.some(r=>r.streamSet||r.streamAdd||r.streamDel),targets=[...new Set(items.slice(0,items.length-bsteps.length).map(opTarget))];
@@ -11493,7 +11506,7 @@ function cardApply(ok){
     // Отмена подключённого тома с записями удалила бы том, а настоящий сервер — и его файлы: такой план «Отменить» не даёт
     const afterBad=ruleItems.some(x=>x.createRule)?camRecRulesDrop:null;
     apiQueue([step],`«${locName(n)}»`,{undo:!!items.length&&!d.some(r=>r.volAdd?.attach),afterCalls,afterOk,afterBad},
-      items.length?()=>API.post("/operations",{idempotencyKey:opKey(),items:opItems(items),expectedVersions:{...Object.fromEntries(targets.map(x=>[x,hwVer.get(x)])),...bv}}):null,leadOps);
+      items.length?()=>API.post("/operations",{idempotencyKey:opKey(),items:opItems(items),expectedVersions:{...Object.fromEntries(targets.map(x=>[x,hwVer.get(x)])),...bv}}):null,leadOps,refused);
     // Перенесённая строка — на новом месте, открыта и мигает
     {const moved=d.filter(r=>r.moveTo).map(r=>r.node.id);if(moved.length&&bq&&!bq.finished){const was=bq.afterOk;bq.afterOk=()=>{was?.();mvLand(moved)};bq.afterUndo=()=>mvLand(moved)}}
     if(suiF&&suiFrame===suiF&&!(bq&&!bq.finished))suiF.applying=null;
@@ -18915,7 +18928,7 @@ function camConnHtml(n){
     <div><label>${i18n("Модель")}</label><div class="inline-field">${comboModelHtml(vendor,model,["camConnSet",`${n.id}`,"Модель"],{inline:false,kind:nodeKind(n),ph:rtsp?i18n("Необязательно"):""})}${rtsp||noAddr?"":`<button type="button" class="btn s" data-tip="${i18n("Определить модель по данным подключения")}" ${onEv("click",["camConnDetect",`${n.id}`])}>${ic("search")} ${i18n("Определить")}</button>`}</div></div>
     ${rtsp?`<div class="cam-conn-full">${fldLbl("RTSP","RTSP",cardFldOrig("RTSP",""),"rtsp://адрес:554/поток")}</div>`
       :noAddr?""
-      :`${fldLbl("IP","IP-адрес",n.ip||"","192.168.1.100")}${fldLbl("Порт","Порт",n.port||80,"","number")}`}
+      :`${fldLbl("IP","IP-адрес",n.ip||"","192.168.1.100")}${pfw(n,"port",fldLbl("Порт","Порт",n.port||80,"","number"))}`}
     ${fldLbl("Имя пользователя","Имя пользователя",n.user||"","Авто")}
     <div><label>${i18n("Пароль")}</label><div class="dev-pass-wrap"><input class="dev-pass-input" type="password" value="${escHtml(cardFldVal("Пароль",n.pass||"")??"")}" placeholder="****" data-df="Пароль" data-orig="${escHtml(n.pass||"")}" ${onEv("input",["cardFld",onEv.el])}>${devPassToggleBtn(false)}</div></div>
     ${fldRo("MAC",n.mac||"—")}
@@ -19407,7 +19420,7 @@ function ipsGenHtml(n){
     <div><label>${i18n("Модель")}</label>${comboModelHtml(vendor,model,["ipsConnSet",`${n.id}`,"Модель"],{inline:false,kind:nodeKind(n),free:false})}${bad("model")}</div>
     ${n.modelDisplayName?fldRo("Название модели",n.modelDisplayName):""}
     ${noAddr?"":`<div>${fldLbl("IP","IP-адрес",n.ip||"","192.168.1.100").slice(5,-6)}${bad("ip")}</div>
-    <div>${fldLbl("Порт","Порт",n.port||80,"","number").slice(5,-6)}${bad("port")}</div>`}
+    <div${pfa(n,"port")}>${fldLbl("Порт","Порт",n.port||80,"","number").slice(5,-6)}${bad("port")}</div>`}
     ${fldLbl("Имя пользователя","Имя пользователя",n.user||n.login||"","Авто")}
     <div><label>${i18n("Пароль")}</label><div class="dev-pass-wrap"><input class="dev-pass-input" type="password" value="${escHtml(cardFldVal("Пароль",n.pass||"")??"")}" placeholder="****" data-df="Пароль" data-orig="${escHtml(n.pass||"")}" ${onEv("input",["cardFld",onEv.el])}>${devPassToggleBtn(false)}</div></div>
     ${fldRo("MAC",n.mac||"—")}</div><p class="sub">${i18n("Каналы, камеры и архив останутся. Камеры должны подключаться к тем же каналам нового устройства.")}</p>`);
@@ -30554,7 +30567,7 @@ function formBase(n){
     const underIpsrv=!!ips;
     const camIdFld=fldRo("ID",deviceIdentifierValue(n)||"—");
     const vchFld="";
-    const parts={ident:card("Идентификация объекта",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${fld("Имя",n.name)}${fld("Короткое имя",n.short??"")}${camIdFld}${vchFld}</div>`)
+    const parts={ident:card("Идентификация объекта",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${renameWhy(n,"name")?fldRo("Имя",n.name):fld("Имя",n.name)}${pfw(n,"short",renameWhy(n,"short")?fldRo("Короткое имя",n.short??""):fld("Короткое имя",n.short??""))}${camIdFld}${vchFld}</div>`)
       ,conn:(underIpsrv&&!n.ip?card("Подключение",`<div class="g">${fldRo("Регистратор",locName(ips))}${fldRo("IP регистратора",ips.ip||"—")}${fldRo("RTSP",cardFldOrig("RTSP","")||"—")}</div>
         <p class="sub">${i18n("У камеры регистратора нет своего IP. Сервер берёт её видео через регистратор по номеру канала. Адрес и учётные данные есть в карточке")} <button class="lk" ${onEv("click",["pick",`${ips.id}`])}>${escHtml(locName(ips))}</button>.</p>`)
         :card("Подключение",camConnHtml(n))),folders:deviceFoldersCardHtml(n),place:placeCardHtml(n),periph:periphSummaryHtml(n),rules:ruleUsesFor(n)};
@@ -48563,7 +48576,8 @@ function bulkAddToDomain(did,sure){
     },8000);
   }).catch(e=>toast(problemText(e)));
 }
-function bulkCanRename(n){return can("patchUnit")&&!handOf(n,"domain")&&!handOf(n,"folder")&&n.type!=="vol"}
+// Сервер не меняет имя (renameWhy: Unit.writable, возможность rename вида) — объект в шаблон имён не идёт
+function bulkCanRename(n){return can("patchUnit")&&!handOf(n,"domain")&&!handOf(n,"folder")&&n.type!=="vol"&&!renameWhy(n,"name")}
 // Параметры одного типа: те же поля, что в карточке объекта.
 function bulkParamsHtml(kind,nodes){
   const ps=typeParams(kind,nodes[0]);if(!ps.length)return"";
@@ -50080,7 +50094,8 @@ function bulkApply(opts){
 // порядку на объектах кэша: что поменял каждый, то и уходит (поля, папки или
 // новый дочерний объект); затем кэш возвращается к «до» — итог придёт с сервера.
 // null — какой-то шаг так не выразить; {noop:true} — шаг ничего не меняет (имя уже по шаблону,
-// видео уже такое): на сервер не уходит, в очереди сразу выполнен — как в очереди браузера
+// видео уже такое): на сервер не уходит, в очереди сразу выполнен — как в очереди браузера; {noop:true,refused} — сервер
+// поле не меняет (canWrite, схема вида): на сервер не уходит, в очереди сразу отказ с причиной
 function opsToItems(ops){
   const snaps=new Map(),folderItems=new Map(flatFolders().map(f=>[f.id,[...(f.items||[])]]));
   const items=[];
@@ -50098,10 +50113,15 @@ function opsToItems(ops){
         Object.assign(set,one);
       }
       // Что у записи не правится, в операцию не идёт: выборка смешанная, запись остаётся как есть
-      if(isApiDevice(n))Object.keys(set).forEach(k=>{if(!canWrite(n,k))delete set[k]});
+      const asked=Object.keys(set);
+      if(isApiDevice(n))asked.forEach(k=>{if(!canWrite(n,k))delete set[k]});
+      // Схема вида без поля: opItem его не отправит
+      {const kind=nodeKind(n);if(kind&&KINDS.has(kind))Object.keys(set).forEach(k=>{if(k!=="name"&&k!=="folderIds"&&!kindHasProp(kind,k))delete set[k]})}
       const was=new Set((before.devices||[]).map(x=>x.id)),made=(n.devices||[]).filter(x=>!was.has(x.id));
       const fNow=cardFolders(n.id),moved=JSON.stringify(fNow)!==JSON.stringify(fBefore);
       const kinds=[Object.keys(set).length>0,made.length>0,moved].filter(Boolean).length;
+      // Все поля шага выброшены: сервер их не меняет. Это отказ, а не «значение уже такое»
+      if(!kinds&&asked.length){items.push({noop:true,refused:asked.includes("name")&&renameWhy(n,"name")||"Сервер не меняет это поле у этого объекта."});continue}
       if(!kinds){items.push({noop:true});continue}
       if(kinds!==1||made.length>1)return null;
       items.push(made.length?{targetId:n.id,create:nodeCreate(made[0])}:moved?{targetId:n.id,folderIds:fNow}:{targetId:n.id,set});
@@ -50124,6 +50144,9 @@ function bulkRun(ch,opts,nodesIn){
   const live=steps.flatMap(s=>s.ops).filter(o=>!o.done);
   const all=live.length?opsToItems(live):null;
   const items=all&&all.filter(x=>!x.noop);
+  if(all)live.forEach((o,i)=>{if(all[i].refused)o.refuse=i18n(all[i].refused)});
+  // Есть отказы, а шагов операции нет: очередь без запроса, отказы — отказами (локально прогонять их нельзя)
+  if(items&&!items.length&&all.some(x=>x.refused)){apiQueue(steps,title,opts||{},null,[],live);return}
   if(items&&items.length){
     const targets=[...new Set(items.map(opTarget))];
     const ver=opts?.ver||{};
@@ -50329,7 +50352,8 @@ function apiQueue(steps,title,opts,call,apiOps,noopOps){
   startQueue(steps,title,Object.assign({},opts,{api:"pending"}));
   const q=bq;if(!q||q.api!=="pending")return;
   if(noopOps&&noopOps.length){
-    noopOps.forEach(o=>{o.state="ok";o.msg="";o.done=true;q.ok++;q.done++});
+    // Шаг без правки (значение уже такое) — выполнен; шаг, который сервер не принял бы (o.refuse), — отказ без запроса
+    noopOps.forEach(lead=>[lead,...(lead.also||[])].forEach(o=>{if(lead.refuse){o.refuse=lead.refuse;o.state="fail";o.msg=lead.refuse;q.fail++}else{o.state="ok";o.msg="";q.ok++}o.done=true;q.done++}));
     q.steps.forEach(s=>s.ops.forEach(x=>{if(x.state==="run")x.state="wait"}));
     const nx=queueNext();if(nx){nx.o.state="run";q.cur=nx.s.label}
     renderRailStatus();renderTree();
@@ -50567,14 +50591,15 @@ function reportRulesHtml(){
 function openReport(){
   if(!bq)return;
   reportFilter=bq.fail?"bad":"all";
-  const bad=reportRows().filter(r=>r.o.state==="fail").length;
+  const bad=reportRows().filter(r=>r.o.state==="fail").length,again=reportRows().filter(r=>r.o.state==="fail"&&!r.o.refuse).length;
   openBulkModal(`${i18n("Отчёт")} · ${bq.title}: ${i18n("применено")} ${bq.ok}${bad?` · ${i18n("не удалось")} ${bad}`:""}${bq.skipped?` · ${i18n("пропущено")} ${bq.skipped}`:""}`,reportModalHtml(),
-    `${bad&&(!bq.api||can("retryFailedOperation"))?`<button type="button" class="btn" ${onEv("click",["retryFailed"])}>${i18n("Повторить неудачные")} (${bad})</button>`:""}<button type="button" class="btn" ${onEv("click",["showReportInTree"])}>${i18n("Показать в дереве")}</button><button type="button" class="btn" ${onEv("click",["saveReportCsv"])}>${i18n("Сохранить CSV")}</button><span class="tfoot-gap"></span><button type="button" class="btn pri" ${onEv("click",["closeBulkModal"])}>${i18n("Закрыть")}</button>`,"bbox-wide");
+    `${again&&(!bq.api||can("retryFailedOperation"))?`<button type="button" class="btn" ${onEv("click",["retryFailed"])}>${i18n("Повторить неудачные")} (${again})</button>`:""}<button type="button" class="btn" ${onEv("click",["showReportInTree"])}>${i18n("Показать в дереве")}</button><button type="button" class="btn" ${onEv("click",["saveReportCsv"])}>${i18n("Сохранить CSV")}</button><span class="tfoot-gap"></span><button type="button" class="btn pri" ${onEv("click",["closeBulkModal"])}>${i18n("Закрыть")}</button>`,"bbox-wide");
 }
 function syncReport(){const m=document.getElementById("bmodal");if(m?.classList.contains("open"))document.getElementById("bmBody").innerHTML=reportModalHtml()}
 function retryFailed(){
   if(!bq)return;
-  const steps=bq.steps.map(s=>({label:s.label,ops:s.ops.filter(o=>o.state==="fail").map(o=>({...o,state:"wait",done:false,msg:"",retry:true}))})).filter(s=>s.ops.length);
+  // Отказ без запроса (o.refuse: сервер поле не меняет) повтор не исправит — он не повторяется
+  const steps=bq.steps.map(s=>({label:s.label,ops:s.ops.filter(o=>o.state==="fail"&&!o.refuse).map(o=>({...o,state:"wait",done:false,msg:"",retry:true}))})).filter(s=>s.ops.length);
   closeBulkModal();
   const title=bq.title;
   const srv=steps.flatMap(s=>s.ops).filter(o=>!o.call);
