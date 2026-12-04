@@ -2684,6 +2684,12 @@ button.op-sw{border:0;padding:0}.op-sw:disabled{opacity:.5;cursor:default}.op-sw
 .lic-rm{display:inline-grid;place-items:center;width:20px;height:20px;padding:0;border:0;border-radius:var(--one-radius-control);background:none;color:var(--mu);cursor:pointer}.lic-rm:hover,.lic-rm:focus-visible{background:var(--one-danger-bg);color:var(--one-danger-text)}
 .lw-intro{margin:0 0 12px}.lw-lab{display:block;font-size:12px;color:var(--mu);margin:4px 0 4px}.lw-serial{width:180px;font-variant-numeric:tabular-nums}
 .lw-file{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.lw-file .btn{display:inline-flex;align-items:center;gap:6px}
+/* Ключ лицензии: активация без интернета — три шага, ошибка активации, файл ключа перед удалением (прототип 132) */
+.lw-off{margin:4px 0 12px;padding-left:20px;display:grid;gap:12px}.lw-off li>b{display:block;margin-bottom:4px}.lw-off .sub{margin:4px 0 0}.lw-off .lw-file{margin-top:6px}
+.lw-file label.btn{cursor:pointer}.lw-file label.btn.dis{opacity:.5;pointer-events:none}.lw-file>span{display:inline-flex;align-items:center;gap:6px}
+.lw-off select{min-width:220px}.lw-off .lw-req-free{display:flex;margin-top:8px}
+.lw-err{margin:10px 0 0;color:var(--one-danger-text);font-size:12px}
+.lic-save{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}.lic-save .btn{display:inline-flex;align-items:center;gap:6px}
 .lw-parsed{margin-top:14px;padding:12px;border:1px solid var(--ln);border-radius:var(--one-radius-container)}.lw-ph{font-weight:600;margin-bottom:8px}.lw-parsed .sub{margin:8px 0 0}
 .lw-doms{display:grid;gap:8px}.lw-dom[hidden]{display:none}.lw-dom{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--ln);border-radius:var(--one-radius-container);cursor:pointer}.lw-dom.on{border-color:var(--one-accent)}.lw-dom small{display:block;color:var(--mu);margin-top:2px}.lw-dom input{margin-top:3px}
 .lw-feat{border:1px solid var(--ln);border-radius:var(--one-radius-container);padding:10px 12px;margin-bottom:10px}.lw-fh{display:flex;gap:10px;align-items:baseline;margin-bottom:6px}
@@ -3195,6 +3201,16 @@ body :is(.n:not(.on,.mark),.as-name,.it) .ici.ici-asdisk{color:color-mix(in srgb
    и настройки записи стоят по одной левой линии. .ca-wrap поднимает вес правила над bridge.css (table td 8px 12px).
    Между хранилищами — одна линия, как divide-y в ките ONE PSIM; у последнего линии нет */
 .ca-tbl{width:100%;border-collapse:collapse}
+/* Ключи доступа к потоку (прототип 134) */
+.acc-key-tbl{table-layout:auto}.acc-key-tbl td small{display:block}.acc-key-tbl td{overflow-wrap:break-word}.acc-key-id{overflow-wrap:anywhere;font-family:var(--one-font-mono,monospace);font-size:11px}
+.acc-key-st{white-space:nowrap;color:var(--one-success-text)}.acc-key-st.off{color:var(--mu)}
+.acc-key-soon{color:var(--one-warning-text,var(--one-danger-text));font-weight:500}
+.acc-key-dim td{color:var(--mu)}
+.acc-key-new{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}.acc-key-new>input{flex:1 1 260px;min-width:0}
+.acc-key-until{display:flex;gap:6px;align-items:center;white-space:nowrap}
+.acc-key-why{margin:6px 0 0}
+.acc-key-sec{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 12px;align-items:center;margin:12px 0}
+.acc-key-sec .cp{max-width:100%}
 .ca-wrap .ca-tbl th{text-align:left;font-size:11px;color:var(--mu);font-weight:500;padding:0 8px 6px 0;border-bottom:1px solid var(--ln)}
 .ca-wrap .ca-tbl td{padding:10px 8px 10px 0;vertical-align:top;border-bottom:1px solid var(--ln)}
 .ca-wrap .ca-tbl td:last-child{padding-right:0}
@@ -4578,6 +4594,10 @@ const svgIc=(d,vb="0 0 16 16")=>`<svg class="ic-svg" viewBox="${vb}" width="14" 
 const LU={"cloud":"<path d=\"M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z\"/>","file-text":"<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path d=\"M14 2v4a2 2 0 0 0 2 2h4\"/><path d=\"M10 9H8\"/><path d=\"M16 13H8\"/><path d=\"M16 17H8\"/>","camera":"<path d=\"M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z\"/><circle cx=\"12\" cy=\"13\" r=\"3\"/>","external-link":"<path d=\"M15 3h6v6\"/><path d=\"M10 14 21 3\"/><path d=\"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6\"/>","paperclip":"<path d=\"m16 6-8.414 8.586a2 2 0 0 0 2.828 2.828l8.414-8.586a4 4 0 0 0-5.656-5.656l-8.415 8.585a6 6 0 1 0 8.486 8.486l8.757-8.757\"/>","bell": "<path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/>", "volume-x": "<path d=\"M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z\"/><line x1=\"22\" x2=\"16\" y1=\"9\" y2=\"15\"/><line x1=\"16\" x2=\"22\" y1=\"9\" y2=\"15\"/>", "house": "<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>", "server": "<rect width=\"20\" height=\"8\" x=\"2\" y=\"2\" rx=\"2\" ry=\"2\"/><rect width=\"20\" height=\"8\" x=\"2\" y=\"14\" rx=\"2\" ry=\"2\"/><line x1=\"6\" x2=\"6.01\" y1=\"6\" y2=\"6\"/><line x1=\"6\" x2=\"6.01\" y1=\"18\" y2=\"18\"/>", "cctv": "<path d=\"M16.75 12h3.632a1 1 0 0 1 .894 1.447l-2.034 4.069a1 1 0 0 1-1.708.134l-2.124-2.97\"/><path d=\"M17.106 9.053a1 1 0 0 1 .447 1.341l-3.106 6.211a1 1 0 0 1-1.342.447L3.61 12.3a2.92 2.92 0 0 1-1.3-3.91L3.69 5.6a2.92 2.92 0 0 1 3.92-1.3z\"/><path d=\"M2 19h3.76a2 2 0 0 0 1.8-1.1L9 15\"/><path d=\"M2 21v-4\"/><path d=\"M7 9h.01\"/>", "hard-drive": "<path d=\"M10 16h.01\"/><path d=\"M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z\"/><path d=\"M21.946 12.013H2.054\"/><path d=\"M6 16h.01\"/>", "monitor-play": "<path d=\"M15.033 9.44a.647.647 0 0 1 0 1.12l-4.065 2.352a.645.645 0 0 1-.968-.56V7.648a.645.645 0 0 1 .967-.56z\"/><path d=\"M12 17v4\"/><path d=\"M8 21h8\"/><rect x=\"2\" y=\"3\" width=\"20\" height=\"14\" rx=\"2\"/>", "mic": "<path d=\"M12 19v3\"/><path d=\"M19 10v2a7 7 0 0 1-14 0v-2\"/><rect x=\"9\" y=\"2\" width=\"6\" height=\"13\" rx=\"3\"/>", "radar": "<path d=\"M19.07 4.93A10 10 0 0 0 6.99 3.34\"/><path d=\"M4 6h.01\"/><path d=\"M2.29 9.62A10 10 0 1 0 21.31 8.35\"/><path d=\"M16.24 7.76A6 6 0 1 0 8.23 16.67\"/><path d=\"M12 18h.01\"/><path d=\"M17.99 11.66A6 6 0 0 1 15.77 16.67\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/><path d=\"m13.41 10.59 5.66-5.66\"/>", "toggle-left": "<circle cx=\"9\" cy=\"12\" r=\"3\"/><rect width=\"20\" height=\"14\" x=\"2\" y=\"5\" rx=\"7\"/>", "volume-2": "<path d=\"M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z\"/><path d=\"M16 9a5 5 0 0 1 0 6\"/><path d=\"M19.364 18.364a9 9 0 0 0 0-12.728\"/>", "scan-eye": "<path d=\"M3 7V5a2 2 0 0 1 2-2h2\"/><path d=\"M17 3h2a2 2 0 0 1 2 2v2\"/><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\"/><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/><path d=\"M18.944 12.33a1 1 0 0 0 0-.66 7.5 7.5 0 0 0-13.888 0 1 1 0 0 0 0 .66 7.5 7.5 0 0 0 13.888 0\"/>", "radio": "<path d=\"M16.247 7.761a6 6 0 0 1 0 8.478\"/><path d=\"M19.075 4.933a10 10 0 0 1 0 14.134\"/><path d=\"M4.925 19.067a10 10 0 0 1 0-14.134\"/><path d=\"M7.753 16.239a6 6 0 0 1 0-8.478\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/>", "shield": "<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/>", "siren": "<path d=\"M7 18v-6a5 5 0 1 1 10 0v6\"/><path d=\"M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z\"/><path d=\"M21 12h1\"/><path d=\"M18.5 4.5 18 5\"/><path d=\"M2 12h1\"/><path d=\"M12 2v1\"/><path d=\"m4.929 4.929.707.707\"/><path d=\"M12 12v6\"/>", "lock": "<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/>", "fence": "<path d=\"M4 3 2 5v15c0 .6.4 1 1 1h2c.6 0 1-.4 1-1V5Z\"/><path d=\"M6 8h4\"/><path d=\"M6 18h4\"/><path d=\"m12 3-2 2v15c0 .6.4 1 1 1h2c.6 0 1-.4 1-1V5Z\"/><path d=\"M14 8h4\"/><path d=\"M14 18h4\"/><path d=\"m20 3-2 2v15c0 .6.4 1 1 1h2c.6 0 1-.4 1-1V5Z\"/>", "download": "<path d=\"M12 15V3\"/><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><path d=\"m7 10 5 5 5-5\"/>", "layout-grid": "<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\"/>", "mail": "<path d=\"m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7\"/><rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"2\"/>", "message-square": "<path d=\"M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z\"/>", "move": "<path d=\"M12 2v20\"/><path d=\"m15 19-3 3-3-3\"/><path d=\"m19 9 3 3-3 3\"/><path d=\"M2 12h20\"/><path d=\"m5 9-3 3 3 3\"/><path d=\"m9 5 3-3 3 3\"/>", "database": "<ellipse cx=\"12\" cy=\"5\" rx=\"9\" ry=\"3\"/><path d=\"M3 5V19A9 3 0 0 0 21 19V5\"/><path d=\"M3 12A9 3 0 0 0 21 12\"/>", "search": "<path d=\"m21 21-4.34-4.34\"/><circle cx=\"11\" cy=\"11\" r=\"8\"/>", "cpu": "<path d=\"M12 20v2\"/><path d=\"M12 2v2\"/><path d=\"M17 20v2\"/><path d=\"M17 2v2\"/><path d=\"M2 12h2\"/><path d=\"M2 17h2\"/><path d=\"M2 7h2\"/><path d=\"M20 12h2\"/><path d=\"M20 17h2\"/><path d=\"M20 7h2\"/><path d=\"M7 20v2\"/><path d=\"M7 2v2\"/><rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"2\"/><rect x=\"8\" y=\"8\" width=\"8\" height=\"8\" rx=\"1\"/>", "link": "<path d=\"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71\"/><path d=\"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71\"/>", "folder": "<path d=\"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z\"/>", "folder-open": "<path d=\"m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2\"/>", "monitor": "<rect width=\"20\" height=\"14\" x=\"2\" y=\"3\" rx=\"2\"/><line x1=\"8\" x2=\"16\" y1=\"21\" y2=\"21\"/><line x1=\"12\" x2=\"12\" y1=\"17\" y2=\"21\"/>", "zap": "<path d=\"M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z\"/>", "user": "<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/>", "settings": "<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>", "list": "<path d=\"M3 5h.01\"/><path d=\"M3 12h.01\"/><path d=\"M3 19h.01\"/><path d=\"M8 5h13\"/><path d=\"M8 12h13\"/><path d=\"M8 19h13\"/>", "cylinder": "<ellipse cx=\"12\" cy=\"5\" rx=\"9\" ry=\"3\"/><path d=\"M3 5v14a9 3 0 0 0 18 0V5\"/>", "shield-check": "<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/><path d=\"m9 12 2 2 4-4\"/>", "id-card": "<path d=\"M13 19a4 4 0 00-8 0\"/><path d=\"M16 10h2\"/><path d=\"M16 14h2\"/><circle cx=\"9\" cy=\"12\" r=\"3\"/><rect x=\"2\" y=\"5\" width=\"20\" height=\"14\" rx=\"2\"/>", "triangle-alert": "<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"/><path d=\"M12 9v4\"/><path d=\"M12 17h.01\"/>", "circle-check": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m16 9-5.5 5.5L8 12\"/>", "tv": "<path d=\"m17 2-5 5-5-5\"/><rect width=\"20\" height=\"15\" x=\"2\" y=\"7\" rx=\"2\"/>", "puzzle": "<path d=\"M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z\"/>", "users": "<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><path d=\"M16 3.128a4 4 0 0 1 0 7.744\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/>", "library": "<path d=\"m16 6 4 14\"/><path d=\"M12 6v14\"/><path d=\"M8 8v12\"/><path d=\"M4 4v16\"/>", "x": "<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>", "check": "<path d=\"M20 6 9 17l-5-5\"/>", "star": "<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z\"/>", "scissors":"<circle cx=\"6\" cy=\"6\" r=\"3\"/><path d=\"M8.12 8.12 12 12\"/><path d=\"M20 4 8.12 15.88\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/><path d=\"M14.8 14.8 20 20\"/>", "chevron-left": "<path d=\"m15 18-6-6 6-6\"/>", "chevron-right": "<path d=\"m9 18 6-6-6-6\"/>", "arrow-up": "<path d=\"m5 12 7-7 7 7\"/><path d=\"M12 19V5\"/>", "arrow-down": "<path d=\"M12 5v14\"/><path d=\"m19 12-7 7-7-7\"/>", "panel-left": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M9 3v18\"/>", "square-arrow-out-up-right": "<path d=\"M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6\"/><path d=\"m21 3-9 9\"/><path d=\"M15 3h6v6\"/>", "plus": "<path d=\"M5 12h14\"/><path d=\"M12 5v14\"/>", "funnel": "<path d=\"M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z\"/>", "refresh-cw": "<path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/><path d=\"M8 16H3v5\"/>", "square": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/>", "maximize-2": "<path d=\"M15 3h6v6\"/><path d=\"m21 3-7 7\"/><path d=\"m3 21 7-7\"/><path d=\"M9 21H3v-6\"/>", "minimize-2": "<path d=\"m14 10 7-7\"/><path d=\"M20 10h-6V4\"/><path d=\"m3 21 7-7\"/><path d=\"M4 14h6v6\"/>", "copy": "<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\"/><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\"/>", "trash": "<path d=\"M10 11v6\"/><path d=\"M14 11v6\"/><path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\"/><path d=\"M3 6h18\"/><path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\"/>", "eye": "<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>", "eye-off": "<path d=\"M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49\"/><path d=\"M14.084 14.158a3 3 0 0 1-4.242-4.242\"/><path d=\"M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143\"/><path d=\"m2 2 20 20\"/>", "crosshair": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"22\" x2=\"18\" y1=\"12\" y2=\"12\"/><line x1=\"6\" x2=\"2\" y1=\"12\" y2=\"12\"/><line x1=\"12\" x2=\"12\" y1=\"6\" y2=\"2\"/><line x1=\"12\" x2=\"12\" y1=\"22\" y2=\"18\"/>", "square-check": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"m16 9-5.5 5.5L8 12\"/>", "clock": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 6v6l4 2\"/>", "clipboard-list": "<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\"/><path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\"/><path d=\"M12 11h4\"/><path d=\"M12 16h4\"/><path d=\"M8 11h.01\"/><path d=\"M8 16h.01\"/>", "sun-moon": "<path d=\"M12 2v2\"/><path d=\"M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715\"/><path d=\"M16 12a4 4 0 0 0-4-4\"/><path d=\"m19 5-1.256 1.256\"/><path d=\"M20 12h2\"/>", "unplug": "<path d=\"m19 5 3-3\"/><path d=\"m2 22 3-3\"/><path d=\"M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z\"/><path d=\"M7.5 13.5 10 11\"/><path d=\"M10.5 16.5 13 14\"/><path d=\"m12 6 6 6 2.3-2.3a2.4 2.4 0 0 0 0-3.4l-2.6-2.6a2.4 2.4 0 0 0-3.4 0Z\"/>", "scroll-text": "<path d=\"M15 12h-5\"/><path d=\"M15 8h-5\"/><path d=\"M19 17V5a2 2 0 0 0-2-2H4\"/><path d=\"M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3\"/>", "book-user": "<path d=\"M15 13a3 3 0 1 0-6 0\"/><path d=\"M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20\"/><circle cx=\"12\" cy=\"8\" r=\"2\"/>", "layout-dashboard": "<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"9\" x=\"14\" y=\"12\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\"/>", "calendar-days": "<path d=\"M8 2v4\"/><path d=\"M16 2v4\"/><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M3 10h18\"/><path d=\"M8 14h.01\"/><path d=\"M12 14h.01\"/><path d=\"M16 14h.01\"/><path d=\"M8 18h.01\"/><path d=\"M12 18h.01\"/><path d=\"M16 18h.01\"/>", "wrench": "<path d=\"M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z\"/>", "bell-off": "<path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M17 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 .258-1.742\"/><path d=\"m2 2 20 20\"/><path d=\"M8.668 3.01A6 6 0 0 1 18 8c0 2.687.77 4.653 1.707 6.05\"/>", "circle-play": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><polygon points=\"10 8 16 12 10 16 10 8\"/>", "circle-pause": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"10\" x2=\"10\" y1=\"15\" y2=\"9\"/><line x1=\"14\" x2=\"14\" y1=\"15\" y2=\"9\"/>", "contrast": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 18a6 6 0 0 0 0-12v12z\"/>", "ellipsis-vertical": "<circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"12\" cy=\"5\" r=\"1\"/><circle cx=\"12\" cy=\"19\" r=\"1\"/>", "minus": "<path d=\"M5 12h14\"/>"};
 Object.assign(LU,{"undo-2":"<path d=\"M9 14 4 9l5-5\"/><path d=\"M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11\"/>","redo-2":"<path d=\"m15 14 5-5-5-5\"/><path d=\"M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13\"/>","eraser":"<path d=\"m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21\"/><path d=\"M22 21H7\"/><path d=\"m5 11 9 9\"/>"});
 const lu=(n,sz=14,cls="ic-svg")=>`<svg class="${cls}" viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LU[n]||""}</svg>`;
+// Ключ доступа к потоку (Lucide key-round)
+LU["key-round"]='<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>';
+// Файл запроса активации готов (Lucide file-check)
+LU["file-check"]='<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m9 15 2 2 4-4"/>';
 const STAR_ON=lu("star").replace('fill="none"','fill="currentColor"'),STAR_OFF=lu("star");
 // Шеврон DS (ChevronIcon): у дерева — обычный глиф 45 %, 9 из 20 (ступень кита D-069; «сильный» из
 // CR-017 снят); свёрнутый узел — тот же глиф, повёрнутый на −90°. У кнопок с меню и списков — тоже 45 %.
@@ -5170,7 +5190,7 @@ function capsApply(){
   [["server","probe"]].forEach(([k,a])=>{if(!kindActionOn(k,a))needs.push(`kind:${k}/${a}`)});
   // Завести и удалить объект вида — по возможности вида (kind:<вид>/create, kind:<вид>/delete)
   ["domain","volume","archive","server"].forEach(k=>{if(!canCreateKind(k))needs.push(`kind:${k}/create`);if(!canDeleteKind(k))needs.push(`kind:${k}/delete`)});
-  ["serverRoles","serverNetwork","archiveEncryption","assist","accessCatalogs","accessSupervision","accessLoginSchedule","accessSessions","accessDepth","accessRestrictions","accessUserRights","streamGrants"].forEach(f=>{if(!can("feature:"+f))needs.push("feature:"+f)});
+  ["serverRoles","serverNetwork","archiveEncryption","assist","accessCatalogs","accessSupervision","accessLoginSchedule","accessSessions","accessDepth","accessRestrictions","accessUserRights"].forEach(f=>{if(!can("feature:"+f))needs.push("feature:"+f)});
   const st=document.createElement("style");st.id="capsStyle";
   st.textContent=needs.map(n=>`[data-needs~="${n}"]{display:none!important}`).join("\n");
   document.head.appendChild(st);
@@ -7686,11 +7706,12 @@ function apiOnEvent(m){
   if(m.type==="kinds.changed"){kindsChanged(m);return}
   if(m.type==="replication.changed"){edgeOnEvent(m);return}
   if(m.kind==="scenarios"){if(SCEN.did===m.entityId&&SCEN.doc&&m.version!==SCEN.doc.version&&!SCEN.edit)scenLoad(m.entityId).catch(()=>{});return}
-  if(m.kind==="streamAccounts"&&streamAccs){streamAccsLoad();return}
+  if(m.kind==="accessKeys"&&accKeys){accKeysLoad();return}
   if(m.kind==="archiveWatch"||m.kind==="archiveScan"){rwReload();return}
   if(m.kind==="operation"){opOnEvent(m);return}
   if(m.kind==="discovery"){discOnEvent(m);return}
   if(m.kind==="access")promptsLoad();
+  if(m.kind==="access"&&accKeys)accKeysLoad();   // роли и включение пользователя меняют состояние ключей
   if(m.kind==="access"&&!accApplying&&m.version!==accVer&&m.version!==accLast?.version){accRefresh().catch(()=>{});return}
   if(m.kind==="accessPolicy"&&m.version!==accPolicy?.version){accPolicyLoad();return}
   if(AUTO_KINDS.has(m.kind)){autoEvent(m);return}
@@ -9450,11 +9471,26 @@ function ruleRefCovers(ref,id,dt){
 // o: {src, watch, only (Set путей действий), flaky(ai), vars (подстановки в тексты), br ({путь:исход шага}), i, test, via, endAt, chain (номер правила в цепочке)}.
 // Тексты с переменными: {камера} {устройство} {событие} {время} {правило}. Неизвестная — ошибка правила.
 const TPL_VARS=["камера","устройство","событие","время","правило"];
-function ruleTplFill(s,v){return String(s??"").replace(/\{([^{}]+)\}/g,(m,k)=>TPL_VARS.includes(k)&&v[k]!==undefined?v[k]:m)}
-function ruleTplUnknown(s){return[...String(s??"").matchAll(/\{([^{}]+)\}/g)].map(m=>m[1]).filter(k=>!TPL_VARS.includes(k))}
+// Переменные каталога reference.templateVars (с 0.45.0) тоже известны; переменная с checks (с 0.64.0) — только в ветках
+// «если да» и «если нет» шага check с этой проверкой: chk — коды проверок над полем (ruleChecksAbove)
+function ruleTplCat(){return(REF_LAST&&REF_LAST.templateVars)||[]}
+function ruleTplNames(chk){return TPL_VARS.concat(ruleTplCat().filter(v=>!v.checks||v.checks.some(w=>(chk||[]).includes(w))).map(v=>v.name))}
+// Переменные итога проверки для меню «{…}»: только те, что есть в этом месте
+function ruleTplCheckVars(chk){return ruleTplCat().filter(v=>v.checks&&v.checks.some(w=>(chk||[]).includes(w)))}
+function ruleTplFill(s,v){return String(s??"").replace(/\{([^{}]+)\}/g,(m,k)=>Object.hasOwn(v,k)&&v[k]!==undefined?v[k]:m)}
+function ruleTplUnknown(s,chk){const k=ruleTplNames(chk);return[...String(s??"").matchAll(/\{([^{}]+)\}/g)].map(m=>m[1]).filter(x=>!k.includes(x.split("@")[0]))}
+// Коды проверок шагов check, в чьих ветках лежит пункт по пути path ("0.yes.1" или [0,"yes",1])
+function ruleChecksAbove(r,path){
+  path=ruleParsePath(path);const out=[];let l=r.then;
+  for(let k=0;k+1<path.length;k+=2){const it=l&&l[path[k]];if(!it)break;if(it.ctl==="check"&&(path[k+1]==="yes"||path[k+1]==="no"))out.push(it.what);l=it[path[k+1]]}
+  return out;
+}
 // Значения переменных по записи трассы f ({t,ev,by}); без записи — демо-значения для строки «Пример».
 function ruleVarsOf(r,f,short){
-  if(!f)return{"камера":"Главный вход","устройство":"Датчик двери","событие":"Движение","время":short?"03:21":"03:21:40","правило":r.name};
+  // Итог проверки записи (Axxon One: «Сервер|Камера|Архив») — демо-значения
+  const chk={successRecordCheck:"Сервер 1|Главный вход|Архив 1",failureRecordCheck:"Сервер 1|Парковка|Архив 1"};
+  if(!f)return{"камера":"Главный вход","устройство":"Датчик двери","событие":"Движение","время":short?"03:21":"03:21:40","правило":r.name,...chk};
+  // Настоящий запуск: значений итога проверки встроенный сервер не даёт — переменная остаётся как есть
   const evn=(f.ev||[]).map(e=>e.ref&&!e.ref.startsWith("gone:")?find(e.ref)?.n:null).filter(Boolean);
   const cam=evn.map(n=>ruleAncestors(n).find(x=>handCam(x))).find(Boolean);
   const by={sched:"Запуск по расписанию",manual:"Запуск вручную",test:"Пробный запуск"}[f.by];
@@ -9955,7 +9991,7 @@ function stepNode(a){
     const c=CTL_IN[a.control];
     if(c==="wait"||c==="after")return{ctl:c,sec:a.sec};
     if(c==="abort")return{ctl:c};
-    if(c==="check")return{ctl:c,what:a.what,ref:refOf(a.target),depth:a.depthSec,yes:a.yes.map(stepNode),no:a.no.map(stepNode)};
+    if(c==="check")return{ctl:c,what:a.what,ref:refOf(a.target),depth:a.depthSec,params:{...(a.params||{})},yes:a.yes.map(stepNode),no:a.no.map(stepNode)};
     if(c==="waitev")return{ctl:c,ev:trigNode(a.event),sec:a.sec,yes:a.yes.map(stepNode),no:a.no.map(stepNode)};
     if(c==="ask")return{ctl:c,text:a.text,to:a.roleId||"",sec:a.sec,def:a.default,yes:a.yes.map(stepNode),no:a.no.map(stepNode)};
     return{ctl:c,levels:a.levels.map(l=>({to:l.roleId||"",via:l.via,wait:l.waitMin})),stop:a.stop};
@@ -9974,7 +10010,8 @@ function stepBody(a){
     const c=CTL_OUT[a.ctl],sec=+a.sec||0;
     if(c==="wait"||c==="after")return{control:c,sec};
     if(c==="abort")return{control:c};
-    if(c==="check")return{control:c,what:a.what,target:targetOf(a.ref),...(a.what==="record"||a.what==="safe"?{depthSec:+a.depth||0}:a.depth!=null&&a.depth!==""?{depthSec:+a.depth}:{}),yes:(a.yes||[]).map(stepBody),no:(a.no||[]).map(stepBody)};
+    if(c==="check"){const pr=Object.fromEntries(Object.entries(a.params||{}).filter(([,v])=>v!=null&&v!==""));
+      return{control:c,what:a.what,target:targetOf(a.ref),...(ckDepth(a.what)?{depthSec:+a.depth||0}:a.depth!=null&&a.depth!==""?{depthSec:+a.depth}:{}),...(Object.keys(pr).length?{params:pr}:{}),yes:(a.yes||[]).map(stepBody),no:(a.no||[]).map(stepBody)}}
     if(c==="waitEvent")return{control:c,event:trigBody(a.ev),sec,yes:(a.yes||[]).map(stepBody),no:(a.no||[]).map(stepBody)};
     if(c==="ask")return{control:c,text:a.text||"",roleId:a.to||null,sec,default:a.def==="yes"?"yes":"no",yes:(a.yes||[]).map(stepBody),no:(a.no||[]).map(stepBody)};
     return{control:c,levels:(a.levels||[]).map(l=>({roleId:l.to||null,via:l.via||"client",waitMin:+l.wait||0})),stop:a.stop==="reset"?"reset":"ack"};
@@ -10144,7 +10181,7 @@ function fireLabel(m,ctx){
   if(m.code==="ctl.wait")return`${i18n("Ждать")} ${p.sec} ${i18n("с")}`;
   if(m.code==="ctl.after")return`${i18n("Дождаться конца предыдущего шага")}, ${i18n("не дольше")} ${p.sec} ${i18n("с")}`;
   if(m.code==="ctl.abort")return i18n("Прервать выполнение");
-  if(m.code==="ctl.check")return`${i18n("Проверить")}: ${i18n(CHECK_WHAT[p.what]||"")}${p.depthSec&&(p.what==="record"||p.what==="safe")?` ${i18n("за")} ${p.depthSec} ${i18n("с")}`:""}`;
+  if(m.code==="ctl.check")return`${i18n("Проверить")}: ${i18n(CHECK_WHAT[p.what]||p.what||"")}${p.depthSec&&ckDepth(p.what)?` ${i18n("за")} ${p.depthSec} ${i18n("с")}`:""}`;
   if(m.code==="ctl.waitEvent")return`${i18n("Ждать событие")} «${triggerBare({sub:p.event.source,kind:p.event.kind,match:p.event.match})}»`;
   if(m.code==="ctl.ask")return`${i18n("Спросить оператора")} «${ruleTplFill(p.text,ctx.vars)}» · ${ruleRoleName(p.roleId)}`;
   if(m.code==="ctl.escalate")return`${i18n("Эскалация")}: ${p.roleIds.map(ruleRoleName).join(" → ")}`;
@@ -30153,7 +30190,8 @@ function webSrvHtml(n){
   const rtsp=card("RTSP-сервер",`<div class="web-row">${webPortFld(n,"rtsp","Порт RTSP",err,"")}${webPortFld(n,"rtspHttp","Порт RTSP через HTTP",err,"")}</div>
     <p class="sub web-hint">${i18n("Плееры и другие системы забирают видео с сервера по RTSP. Они входят под именем и паролем пользователя консоли и получают видео только тех камер, которые этот пользователь может смотреть по своим правам.")}</p>
     <div class="web-rtsp-ex"><span class="web-addr-l">${i18n("Адрес потока камеры")}:</span> ${copyChipHtml(`rtsp://${i18n("имя")}:${i18n("пароль")}@${(nodeFieldOff(n,"ip")?"":n.ip)||"localhost"}${rp===554?"":":"+v.rtsp}/hosts/${i18n("ИМЯ-СЕРВЕРА")}/DeviceIpint.N/SourceEndpoint.video:0:0`,"Адрес")} <span class="sub web-rtsp-n">${i18n("N — номер камеры, имя сервера — заглавными буквами")}</span></div>
-    <p class="sub web-hint">${i18n("Имя пользователя для RTSP начинается с латинской буквы и содержит только латинские буквы, цифры и символы / - _ . : +")}</p>`);
+    <p class="sub web-hint">${i18n("Имя пользователя для RTSP начинается с латинской буквы и содержит только латинские буквы, цифры и символы / - _ . : +")}</p>
+    <p class="sub web-hint" data-rtsp-advice>${i18n("Для программы (видеостены, регистратора) заведите служебного пользователя с ролью «только просмотр». Тогда программа не получит больше камер, чем нужно, и не зависит от пароля человека.")}${can("listAccessKeys")?` ${i18n("Выпустите этому пользователю ключ доступа. В адресе RTSPS стоят идентификатор и секрет ключа, а не имя и пароль пользователя. Ключ можно отозвать отдельно.")} <button type="button" class="lk" ${onEv("click",["setApp","acc"],["accGo","keys"])}>${i18n("Ключи доступа")}</button>`:""}</p>`);
   // Правило 2 версии профиля: настройки веб-, RTSP- и ONVIF-сервера — поле webServer, сертификат — webCertificate
   const ws=h=>pfw(n,"webServer",h);
   return`<div class="web-tab">${ws(main)}${pfw(n,"webCertificate",webCertHtml(n,err,dis))}${ws(video)}${ws(rtsp)}${ws(onvifCardHtml(n,err))}</div>`;
@@ -30725,7 +30763,7 @@ function srvVerLic(n){
   const L=licOfDomain(d);
   if(!L)return{state:"missing",short:i18n("Ключа нет"),domId:d.id,text:i18n("У домена нет ключа, поэтому его камеры не работают.")};
   const j=L.doms.indexOf(d),f=licCamFeat(L),r=f?licDomRest(L,j,f):null;
-  const cam=f?` ${i18n("Камеры")}: ${f.by[j]} ${i18n("из")} ${f.lim[j]??f.total}, ${r.say}.`:"";
+  const cam=f?` ${i18n("Камеры")}: ${f.by[j]} ${i18n("из")} ${f.lim[j]??licTot(f.total)}, ${r.say}.`:"";
   const text=L.none?i18n("У домена нет ключа, поэтому его камеры не работают.")
     :`${licKeyName(L)}${L.serial!=="—"?`, ${i18n("тип")} ${L.product}`:""}. ${licExpText(L)}${cam}`;
   return{state:L.state,short:licShortState(L),domId:d.id,keyId:L.none?"":L.id,text};
@@ -30991,7 +31029,7 @@ function licDomRest(L,j,f){
   if(free<0){const t=`${i18n("в ключе не хватает")} ${-free}`;
     return lim==null?{n:0,short:true,txt:t,say:t}:{n:0,short:true,txt:`0 · ${t}`,say:`${i18n("свободно")} 0, ${t}`}}
   const n=lim==null?free:Math.min(free,lim-by);
-  return{n,short:false,txt:String(n),say:`${i18n("свободно")} ${n}`};
+  return{n,short:false,txt:licTot(n),say:`${i18n("свободно")} ${licTot(n)}`};
 }
 function licShortState(L){
   if(L.state==="expiring")return`${i18n("Кончается через")} ${licDays(L.days)}`;
@@ -31022,8 +31060,8 @@ function domLicFeatRow(L,j,f){
   const lim=f.lim[j],r=licDomRest(L,j,f),over=f.used>f.total||(lim!=null&&f.by[j]>lim);
   return`<tr class="${over?"lic-over":""}"><td data-tip="${escHtml(i18n(f.n))}">${escHtml(i18n(f.n))}<div class="lic-nbar">${licBar(L,f)}</div></td><td>${licBar(L,f)}</td>
     <td class="lic-num" data-h="${escHtml(i18n("Этот домен"))}" data-tip="${escHtml(`${f.by[j]}${lim!=null?` ${i18n("из лимита")} ${lim}`:""}`)}"><b>${f.by[j]}</b>${lim!=null?` ${i18n("из лимита")} ${lim}`:""}</td>
-    <td class="lic-num" data-h="${escHtml(i18n("Весь ключ"))}">${f.used} ${i18n("из")} ${f.total}</td>
-    <td class="lic-num" data-h="${escHtml(i18n("Домен может взять ещё"))}" data-tip="${escHtml(r.txt)}">${r.short?`<span class="lic-neg">${escHtml(r.txt)}</span>`:r.n}</td></tr>`;
+    <td class="lic-num" data-h="${escHtml(i18n("Весь ключ"))}">${f.used} ${i18n("из")} ${escHtml(licTot(f.total))}</td>
+    <td class="lic-num" data-h="${escHtml(i18n("Домен может взять ещё"))}" data-tip="${escHtml(r.txt)}">${r.short?`<span class="lic-neg">${escHtml(r.txt)}</span>`:escHtml(r.txt)}</td></tr>`;
 }
 // Вкладка «Лицензии» домена: тот же ключ, что в «Опциях», но глазами одного домена
 function domLicHtml(d){
@@ -31051,7 +31089,7 @@ function domLicTiles(d){
   const L=licOfDomain(d);
   if(!L)return"";
   const j=L.doms.indexOf(d),f=licCamFeat(L),r=f?licDomRest(L,j,f):null;
-  return`<button type="button" class="mc" data-dom-lic-tile ${onEv("click",["goTab","lic"])}><span>${i18n("Лицензии камер")}</span><b>${f?`${f.by[j]} ${i18n("из")} ${f.lim[j]??f.total}`:i18n("нет")}</b></button>
+  return`<button type="button" class="mc" data-dom-lic-tile ${onEv("click",["goTab","lic"])}><span>${i18n("Лицензии камер")}</span><b>${f?`${f.by[j]} ${i18n("из")} ${escHtml(f.lim[j]??licTot(f.total))}`:i18n("нет")}</b></button>
     <button type="button" class="mc" data-dom-lic-rest ${onEv("click",["goTab","lic"])}><span>${i18n("Лицензий камер свободно")}</span><b class="${r&&r.n<=0?"lic-warn":""}">${r?escHtml(r.txt):i18n("нет")}</b></button>
     <button type="button" class="mc" data-dom-lic-key ${onEv("click",["goTab","lic"])}><span>${i18n("Ключ домена")}</span><b>${escHtml(licShortState(L))}</b></button>`;
 }
@@ -31147,7 +31185,10 @@ function ruleOutOfCat(r){
   for(const t of r.when||[]){const k=triggerKind(t);if(!trigDeclared(k))return off(k.label);const p=tgt(t.ref);if(p)return p}
   for(const c of r.cond||[]){const k=condKind(c);if(!condDeclared(k))return off(k.label);const p=c.ref?tgt(c.ref):"";if(p)return p}
   for(const{it:a}of ruleItems(r)){
-    if(a.ctl){const k=ctlKind(a);if(!ctlDeclared(k))return off(k.label);if(a.ev){const e=triggerKind(a.ev);if(!trigDeclared(e))return off(e.label)}continue}
+    if(a.ctl){const k=ctlKind(a);if(!ctlDeclared(k))return off(k.label);
+      // Проверка и её параметры — по каталогу reference.ruleChecks (контракт 0.64.0)
+      if(a.ctl==="check"&&REF_LAST&&REF_LAST.ruleChecks){if(!ckDesc(a.what))return off(`${k.label} · ${CHECK_WHAT[a.what]||a.what}`);
+        const ids=ckFields(a.what).map(f=>f.id),x=Object.entries(a.params||{}).find(([q,v])=>!ids.includes(q)&&v!==""&&v!=null);if(x)return off(`${k.label} · ${x[0]}`)}if(a.ev){const e=triggerKind(a.ev);if(!trigDeclared(e))return off(e.label)}continue}
     const k=actionKind(a);
     if(!actDeclared(k))return off(k.short||k.label);
     for(const f of k.fields){
@@ -31249,6 +31290,40 @@ function ctlSecHtml(c,ps){
   return`<div class="rl-f rl-sec"><input type="number" min="1" max="3600" value="${escHtml(c.sec??"")}" aria-label="${i18n("Секунд")}" ${onEv("change",["setCtlField",`${ps}`,"sec",onEv.value])}> ${i18n("с")}</div>`;
 }
 const CHECK_WHAT={record:"Есть запись в архиве",safe:"Есть защищённая запись в архиве",armed:"Камера на охране",online:"Устройство на связи"};
+// Проверки шага check — каталог системы reference.ruleChecks (what, depth, с 0.64.0 fields — параметры шага). Нет каталога —
+// четыре проверки CHECK_WHAT; подпись — CHECK_WHAT, незнакомый код — как есть
+function ckCat(){return(REF_LAST&&REF_LAST.ruleChecks)||Object.keys(CHECK_WHAT).map(w=>({what:w,depth:w==="record"||w==="safe"}))}
+function ckDesc(w){return ckCat().find(x=>x.what===w)||null}
+function ckDepth(w){const d=ckDesc(w);return d?!!d.depth:w==="record"||w==="safe"}
+function ckFields(w){return(ckDesc(w)||{}).fields||[]}
+function ckFieldLabel(f){return f.schema&&f.schema["x-label"]?textOf(f.schema["x-label"]):f.id}
+// Поле со ссылкой x-ref на архив: пустое значение — «Любой архив камеры» (Axxon One: «Record to» пустое — все архивы камеры)
+function ckIsArch(f){return((f.schema||{})["x-ref"]?.implements||[]).includes("vms.archive/1")}
+function ckEmpty(f){return f.optional?(ckIsArch(f)?"Любой архив камеры":"Не задано"):"Выбрать…"}
+function ckParamText(c){
+  return ckFields(c.what).map(f=>{const v=(c.params||{})[f.id];if(v==null||v==="")return"";
+    const n=f.schema&&f.schema["x-ref"]?find(v)?.n:null;return` · ${i18n(ckFieldLabel(f))} «${n?locName(n):v}»`}).join("");
+}
+// Архивы для проверки: в кэше arch (walkAll их не обходит), куда камера может писать (archRowOk), в доменах целей правила;
+// выбранный раньше — всегда, даже если его больше нет
+function ckArchOpts(v){
+  const ds=ruleDomains(curRule()),out=arch.filter(a=>a.id===v||archRowOk(a)&&(!ds.size||ds.has(nodeDomainId(a)))).map(a=>[a.id,locName(a)]);
+  return v&&!archById(v)?[...out,[v,sfRefName(v)]]:out;
+}
+// Параметр, которого каталог не объявил (правило из другой системы): строка с «Убрать», включить такое правило нельзя
+function ckExtraHtml(c,ps){
+  const ids=ckFields(c.what).map(f=>f.id);
+  return Object.entries(c.params||{}).filter(([k,v])=>!ids.includes(k)&&v!==""&&v!=null).map(([k,v])=>`<div class="rl-f rl-dflt">${escHtml(k)} «${escHtml(String(v))}» (${i18n(RULE_OFF)})
+    <button type="button" class="btn s btn-icon" data-tip="${i18n("Убрать")}" aria-label="${i18n("Убрать")} ${escHtml(k)}" ${onEv("click",["setCtlParam",`${ps}`,k,""])}>${lu("x")}</button></div>`).join("");
+}
+function ckParamHtml(c,ps,f){
+  const v=(c.params||{})[f.id]??"",sc=f.schema||{},lb=ckFieldLabel(f);
+  let ctl;
+  if(sc["x-ref"])ctl=selHtml([["",ckEmpty(f)],...(ckIsArch(f)?ckArchOpts(v):sfRefOpts({"x-ref":sc["x-ref"]},v||null)).sort((a,b)=>a[1].localeCompare(b[1],"ru"))],v,["setCtlParam",`${ps}`,f.id,onEv.value],lb);
+  else if(Array.isArray(sc.enum))ctl=selHtml([...(f.optional||v===""?[["",ckEmpty(f)]]:[]),...sc.enum.map((x,i)=>[x,sc["x-enum-labels"]?.[i]?textOf(sc["x-enum-labels"][i]):String(x)])],v,["setCtlParam",`${ps}`,f.id,onEv.value],lb);
+  else ctl=`<input type="${sc.type==="integer"||sc.type==="number"?"number":"text"}" value="${escHtml(v)}" aria-label="${escHtml(i18n(lb))}" ${onEv("change",["setCtlParam",`${ps}`,f.id,onEv.value])}>`;
+  return`<div class="rl-f rl-dflt">${escHtml(i18n(lb))} ${ctl}</div>`;
+}
 const CTL_KINDS=[
   {ctl:"wait",label:"Ждать",grp:"Ход выполнения",br:[],
    make:()=>({ctl:"wait",sec:10}),
@@ -31273,10 +31348,10 @@ const CTL_KINDS=[
   {ctl:"ask",label:"Спросить оператора",grp:"Ход выполнения",br:[["yes","если подтвердил"],["no","если отклонил"]],
    make:()=>({ctl:"ask",text:"Подтвердить: {камера}?",to:ruleRoleDef("Охрана"),sec:60,def:"no",yes:[],no:[]}),
    text:(c,v)=>`${i18n("Спросить оператора")} «${v?ruleTplFill(c.text||"",v):c.text||""}» · ${ruleRoleName(c.to)} · ${i18n("ответ до")} ${c.sec||0} ${i18n("с")}`,
-   check:c=>{
+   check:(c,r,chk)=>{
      const t=`«${i18n("Спросить оператора")}»`;
      if(!String(c.text||"").trim())return`${t}: поле «Вопрос оператору» пустое`;
-     const u=ruleTplUnknown(c.text)[0];if(u)return`${i18n("неизвестная переменная")} {${u}} ${i18n("в")} ${t}`;
+     const u=ruleTplUnknown(c.text,chk)[0];if(u)return`${i18n("неизвестная переменная")} {${u}} ${i18n("в")} ${t}`;
      if(!accRoles().some(x=>x.id===c.to))return`${t}: не выбрана роль, которая получит вопрос`;
      return c.sec>=1&&c.sec<=3600?"":`${t}: от 1 до 3600 секунд`;
    },
@@ -31310,17 +31385,22 @@ const CTL_KINDS=[
   // Запись и защита записи — у камер, охрана — у камер, связь — у любого устройства правил.
   {ctl:"check",label:"Проверить и разветвить",grp:"Ход выполнения",br:[["yes","если да"],["no","если нет"]],
    make:()=>({ctl:"check",what:"record",ref:"$src",depth:120,yes:[],no:[]}),
-   text:c=>`${i18n("Проверить")}: ${i18n(CHECK_WHAT[c.what]||"")}${c.what==="record"||c.what==="safe"?` ${i18n("за")} ${c.depth||0} ${i18n("с")}`:""}`,
+   text:c=>`${i18n("Проверить")}: ${i18n(CHECK_WHAT[c.what]||c.what||"")}${ckDepth(c.what)?` ${i18n("за")} ${c.depth||0} ${i18n("с")}`:""}${ckParamText(c)}`,
    check:(c,r)=>{
      const t=`«${i18n("Проверить и разветвить")}»`;
      if(!c.ref)return`${t}: ${i18n("не выбрано устройство")}`;
      if(c.ref==="$src"&&!ruleSrcOk(r,ruleSlotKind("then",c).devTypes))return`${t}: «${i18n("Устройство из события")}» ${i18n("можно выбрать, только если в «Если» есть событие от устройства этого типа")}`;
      if(refIsGroup(c.ref)&&!refBroken(c.ref)&&!refNodes(c.ref,ruleSlotKind("then",c).devTypes).length)return`${t}: ${i18n("в выбранной области нет подходящих устройств")}`;
-     if((c.what==="record"||c.what==="safe")&&!(+c.depth>=1&&+c.depth<=86400))return`${t}. ${i18n("Глубина проверки может быть от 1 до 86400 секунд.")}`;
+     if(ckDepth(c.what)&&!(+c.depth>=1&&+c.depth<=86400))return`${t}. ${i18n("Глубина проверки может быть от 1 до 86400 секунд.")}`;
+     // Параметры проверки (контракт 0.64.0): обязательное пустое; ссылка на объект, которого больше нет
+     for(const f of ckFields(c.what)){const v=(c.params||{})[f.id];
+       if(v==null||v===""){if(!f.optional)return`${t}: ${i18n("не задано поле")} «${i18n(ckFieldLabel(f))}»`;continue}
+       if(f.schema&&f.schema["x-ref"]&&!find(v))return`${t}: ${i18n(ckIsArch(f)?"выбранного архива больше нет. Выбрать другой архив":"выбранного объекта больше нет")}`}
      return"";
    },
-   fieldsHtml:(c,ps)=>`<div class="rl-f">${selHtml(Object.entries(CHECK_WHAT),c.what,`setCtlField('${ps}','what',this.value)`,"Что проверить")}</div>${refFieldHtml("then",ps,c.ref)}
-     ${c.what==="record"||c.what==="safe"?`<div class="rl-f rl-dflt">${i18n("за последние")} <input type="number" min="1" max="86400" value="${escHtml(c.depth??"")}" aria-label="${i18n("Секунд")}" ${onEv("change",["setCtlField",`${ps}`,"depth",onEv.value])}> ${i18n("с")}</div>`:""}`},
+   fieldsHtml:(c,ps)=>`<div class="rl-f">${selHtml([...ckCat().map(x=>[x.what,CHECK_WHAT[x.what]||x.what]),...(ckDesc(c.what)?[]:[[c.what,`${i18n(CHECK_WHAT[c.what]||c.what)} (${i18n(RULE_OFF)})`]])],c.what,["setCtlField",`${ps}`,"what",onEv.value],"Что проверить")}</div>${refFieldHtml("then",ps,c.ref)}
+     ${ckFields(c.what).map(f=>ckParamHtml(c,ps,f)).join("")}${ckExtraHtml(c,ps)}
+     ${ckDepth(c.what)?`<div class="rl-f rl-dflt">${i18n("за последние")} <input type="number" min="1" max="86400" value="${escHtml(c.depth??"")}" aria-label="${i18n("Секунд")}" ${onEv("change",["setCtlField",`${ps}`,"depth",onEv.value])}> ${i18n("с")}</div>`:""}`},
   {ctl:"after",label:"Дождаться конца предыдущего шага",grp:"Ход выполнения",br:[],
    make:()=>({ctl:"after",sec:60}),
    text:c=>`${i18n("Дождаться конца предыдущего шага")}, ${i18n("не дольше")} ${c.sec||0} ${i18n("с")}`,
@@ -31923,7 +32003,7 @@ function ruleProblem(r){
   if(!items.some(x=>x.it.action))return"Нужно минимум одно действие. Без действия правило ничего не делает";
   for(const{it:a,path}of items){
     if((path.length-1)/2>RULE_DEPTH)return"Шаги вложены больше чем на два уровня. Убрать лишние уровни";
-    if(a.ctl){const p=ctlKind(a).check(a,r);if(p)return p;continue}
+    if(a.ctl){const p=ctlKind(a).check(a,r,ruleChecksAbove(r,path));if(p)return p;continue}
     const k=actionKind(a);
     const need=k.fields.filter(f=>!/необязательно/.test(f.label)&&f.req!==false&&(!f.on||f.on(a))).map(f=>f.id);
     const miss=need.find(id=>!String(a[id]??"").trim());
@@ -31942,7 +32022,7 @@ function ruleProblem(r){
       if(!t)return"«Запустить правило»: правило для запуска удалено";
       if(t.chain===false)return`${i18n("правило")} «${t.name}» ${i18n("не разрешает запуск другими правилами")}`;
     }
-    for(const f of k.fields.filter(x=>x.tpl)){const u=ruleTplUnknown(a[f.id])[0];if(u)return`${i18n("неизвестная переменная")} {${u}} ${i18n("в")} «${i18n(k.short||k.label)}»`}
+    for(const f of k.fields.filter(x=>x.tpl)){const u=ruleTplUnknown(a[f.id],ruleChecksAbove(r,path))[0];if(u)return`${i18n("неизвестная переменная")} {${u}} ${i18n("в")} «${i18n(k.short||k.label)}»`}
   }
   if(r.rate<1||r.rate>600)return"Лимит должен быть от 1 до 600 запусков в минуту";
   if(r.validFor<10||r.validFor>600)return"Годность действия должна быть от 10 до 600 секунд";
@@ -32865,7 +32945,13 @@ function setActionField(ps,f,v){
 }
 function setCtlField(ps,f,v){ruleEdit(r=>{const c=ruleThenAt(r,ps);if(!c)return;c[f]=f==="sec"||f==="depth"?(parseInt(v,10)||0):v;
   // Глубина есть только у проверки записи: у «охраны» и «на связи» её нет, при возврате к записи — снова 120 с.
-  if(c.ctl==="check"&&f==="what"){if(v==="record"||v==="safe"){if(!c.depth)c.depth=120}else delete c.depth}})}
+  // Параметры другой проверки не переходят: остаются только поля новой (fields каталога)
+  if(c.ctl==="check"&&f==="what"){if(ckDepth(v)){if(!c.depth)c.depth=120}else delete c.depth;
+    const keep=ckFields(v).map(x=>x.id);c.params=Object.fromEntries(Object.entries(c.params||{}).filter(([k])=>keep.includes(k)))}})}
+// Параметр шага check (RuleCheck.params): пустое значение — поле не задано
+function setCtlParam(ps,id,v){ruleEdit(r=>{const c=ruleThenAt(r,ps);if(!c)return;c.params={...(c.params||{})};
+  const f=ckFields(c.what).find(x=>x.id===id),t=f?.schema?.type;
+  if(v===""||v==null)delete c.params[id];else c.params[id]=t==="integer"?parseInt(v,10):t==="number"?+v:v})}
 function setWevKind(ps,v){
   ruleEdit(r=>{const c=ruleThenAt(r,ps);if(!c||!c.ev)return;const k=TRIGGER_KINDS[+v],old=c.ev;
     c.ev={sub:k.sub,kind:k.kind,ref:refFits(old.ref,k.devTypes,"when")?old.ref:"",match:{}}});
@@ -33015,7 +33101,7 @@ function tplFieldHtml(r,a,ps,f){
   // Одна кнопка «{…}» справа в поле: меню переменных. mousedown не отнимает фокус и курсор у поля.
   return`<div class="rl-f rl-tplf"><div class="rl-tpli"><input type="text" id="${id}" placeholder="${i18n(ruleFLabel(f))}" aria-label="${i18n(ruleFLabel(f))}" value="${escHtml(v)}" ${onEv("change",["setActionField",`${ps}`,`${f.id}`,onEv.value])}>
     <button type="button" class="rl-vb" aria-haspopup="menu" aria-label="${i18n("Вставить переменную")}" data-tip="${i18n("Вставить переменную")}" ${onEv("mousedown",onEv.prevent)} ${onEv("click",["ruleVarMenu",onEv.el])}>{…}</button>
-    <div class="rl-vmenu" role="menu" hidden>${TPL_VARS.map(x=>`<button type="button" role="menuitem" ${onEv("mousedown",onEv.prevent)} ${onEv("click",["ruleTplIns",`${ps}`,`${f.id}`,`${id}`,`{${x}}`])}>{${x}}</button>`).join("")}</div></div>
+    <div class="rl-vmenu" role="menu" hidden>${[...TPL_VARS.map(x=>[x,""]),...ruleTplCheckVars(ruleChecksAbove(r,ps)).map(x=>[x.name,textOf(x.label)])].map(([x,tip])=>`<button type="button" role="menuitem"${tip?` data-tip="${escHtml(i18n(tip))}"`:""} ${onEv("mousedown",onEv.prevent)} ${onEv("click",["ruleTplIns",`${ps}`,`${f.id}`,`${id}`,`{${x}}`])}>{${x}}</button>`).join("")}</div></div>
     <div class="sub rl-ex ${has?"on":""}">${i18n("Пример")}: ${escHtml(ruleTplFill(v,ruleVarsOf(r,last,true)))}</div></div>`;
 }
 function ruleVarMenu(b){
@@ -35923,7 +36009,6 @@ function accFromApi(a){
     log:a.history.map(h=>Object.assign({t:localStamp(h.at),who:h.actor,text:h.text},h.roleId?{role:h.roleId}:{},h.roleIds?{roles:h.roleIds.slice()}:{},h.userId?{user:h.userId}:{},h.groupId?{group:h.groupId}:{},{h:localStamp(h.at).slice(11)})),
     groups:a.groups.map(g=>({id:g.id,n:g.name,comment:g.comment,roles:g.roleIds.slice(),until:g.rolesUntil||"",
       src:g.source?{cat:g.source.catalogId,dn:g.source.dn,kind:g.source.kind,status:g.source.status,at:localStamp(g.source.at),msg:g.source.message}:null,members:g.memberIds.slice()})),
-    streams:(a.streamGrants||[]).map(g=>({name:g.account,all:g.all,folders:g.folderIds.slice(),cams:g.deviceIds.slice()})),
     cats:a.catalogs.map(c=>({id:c.id,n:c.name,server:c.host,port:c.port,ssl:c.ssl,bind:c.bindDn,baseDn:c.baseDn,filter:c.filter,attrLogin:c.loginAttr,attrName:c.nameAttr,
       importOthers:c.importOthers,schedule:accClone(c.schedule),status:c.status,at:localStamp(c.lastSyncAt),next:localStamp(c.nextSyncAt),dur:c.durationSec,msg:c.message,
       avail:c.entries.map(e=>({dn:e.dn,n:e.name,kind:e.kind,logins:e.logins.slice()}))}))
@@ -35941,7 +36026,6 @@ function accToApi(st){
       u.synced?{syncedGroupId:u.synced}:{},u.created?{createdDate:u.created}:{},u.pwd?{password:u.pwd}:{})),
     groups:st.groups.map(g=>({id:g.id,name:g.n,comment:g.comment||"",roleIds:g.roles.slice(),rolesUntil:g.until||null,memberIds:g.members.slice(),
       source:g.src?{catalogId:g.src.cat,dn:g.src.dn,kind:g.src.kind,status:g.src.status,at:stampIso(g.src.at),message:g.src.msg||""}:null})),
-    ...(can("feature:streamGrants")?{streamGrants:(st.streams||[]).filter(g=>g.all||g.folders.length||g.cams.length).map(g=>({account:g.name,all:!!g.all,folderIds:g.folders.slice(),deviceIds:g.cams.slice()}))}:{}),
     catalogs:st.cats.map(c=>({id:c.id,name:c.n,host:c.server,port:c.port,ssl:!!c.ssl,bindDn:c.bind,hasPassword:true,baseDn:c.baseDn,filter:c.filter,loginAttr:c.attrLogin,
       nameAttr:c.attrName,importOthers:!!c.importOthers,schedule:accClone(c.schedule),status:c.status,lastSyncAt:stampIso(c.at),nextSyncAt:stampIso(c.next),
       durationSec:c.dur||0,message:c.msg||"",entries:(c.avail||[]).map(e=>({dn:e.dn,name:e.n,kind:e.kind,logins:e.logins.slice()}))}))
@@ -36024,7 +36108,6 @@ function accChanges(from,to){
   list("user",from.users,to.users,u=>u);
   list("group",from.groups,to.groups,g=>g);
   list("catalog",from.catalogs,to.catalogs,c=>c);
-  if(to.streamGrants&&!same(from.streamGrants||[],to.streamGrants))out.push({kind:"streamGrants",id:"grants",op:"set",value:{grants:to.streamGrants}});
   return out;
 }
 function accSetSnapshot(a){
@@ -36425,8 +36508,6 @@ function accCellDiffText(rid,kind){
 function accPlanLines(){
   const out=[],srv=accSrv();
   accPlanMeta=[];
-  (accSt().streams||[]).forEach(g=>{const w=(srv.streams||[]).find(x=>x.name===g.name);
-    if(accCanon({a:!!g.all,f:g.folders,c:g.cams})!==accCanon({a:!!w?.all,f:w?.folders||[],c:w?.cams||[]}))out.push(`${i18n("Доступ учётки потока")} «${escHtml(g.name)}»: ${accStreamSum(g)}`)});
   accRoles().forEach(r=>{
     const d=accRoleDiff(r.id),n=`«${escHtml(r.n)}»`;
     if(d.isNew){out.push(`${i18n("Создать роль")} ${accCardText(r)}: ${escHtml(accSummary(r.g))}`);
@@ -36568,7 +36649,7 @@ function accPlan(){
     accApplying=true;
     let notApplied=[],total=0;
     API.post("/access/apply",{version:accVer,changes:accChanges(accToApi(accData().srv),accToApi(accSt())),history,cellHistory}).then(res=>{notApplied=res.notApplied||[];total=res.clusters||0;return accFetch()}).finally(()=>{accApplying=false}).then(a=>{
-      accSetSnapshot(a);accLast=a;Object.keys(accCatPwd).forEach(k=>delete accCatPwd[k]);
+      accSetSnapshot(a);accLast=a;if(accKeys)accKeysLoad();Object.keys(accCatPwd).forEach(k=>delete accCatPwd[k]);
       accOvNote=null;accNotApplied=notApplied;
       // Роль одна на весь домен, но расходится по кластерам: «применено» говорим только когда применено везде
       toast(notApplied.length?`${i18n("Применено не везде")}: ${new Set(notApplied.map(x=>x.cluster)).size} ${i18n("из")} ${total} ${i18n("кластеров")}`:i18n("Изменения применены"));paint();
@@ -36661,7 +36742,7 @@ function treeRoles(){
   if(!open.has("acc-x:ugroups")){
     h+=ugs.filter(g=>matchesText(q,g.n)).map(g=>`<div class="n ${accSel==="ug:"+g.id?"on":""}" style="--l:1" data-go="ug:${g.id}" ${onEv("click",["accGo",`ug:${g.id}`])} data-tip="${escHtml(g.src?`${i18n("Из каталога")} ${accCat(g.src.cat)?.n||""}`:i18n("Вручную"))} · ${g.members.length} ${i18n(plural(g.members.length,"участник|участника|участников"))}"><span class="tw"></span>${ic(g.src?"acc_cat":"acc_group")}<span class="nm">${hlText(g.n,q)}</span>${accUGDiff(g.id)?`<span class="acc-mod">●</span>`:""}${treeTail({cnt:treeCntHtml(g.members.length)})}</div>`).join("");
     if(can("feature:accessCatalogs")&&(!q||matchesText(q,"Каталоги")))h+=`<div class="n ${accSel==="cats"||accSel.startsWith("cat:")?"on":""}" style="--l:1" data-go="acc:cats" ${onEv("click",["accGo","cats"])}><span class="tw"></span>${ic("acc_cat")}<span class="nm">${i18n("Каталоги")}</span>${treeTail({cnt:treeCntHtml(cats.length)})}</div>`;
-    if(can("listStreamAccounts")&&(!q||matchesText(q,"Учётки потоков")))h+=`<div class="n ${accSel==="streams"||accSel.startsWith("stream:")?"on":""}" style="--l:1" data-go="acc:streams" ${onEv("click",["accGo","streams"])}><span class="tw"></span>${ic("acc_user")}<span class="nm">${i18n("Учётки потоков")}</span>${treeTail({})}</div>`;
+    if(accKeysOn()&&(!q||matchesText(q,"Ключи доступа")))h+=`<div class="n ${accSel==="keys"?"on":""}" style="--l:1" data-go="acc:keys" ${onEv("click",["accGo","keys"])}><span class="tw"></span>${lu("key-round")}<span class="nm">${i18n("Ключи доступа")}</span>${treeTail({cnt:treeCntHtml(accKeys?accKeys.items.length:"")})}</div>`;
   }
   const gs=accGroups(domainFilter);
   h+=sec("groups","Папки устройств","folder",gs.filter(g=>!g.root).length,"groups");
@@ -36678,69 +36759,184 @@ function treeRoles(){
 }
 function accUserFind(id){accGo("user:"+id)}
 // ── Страницы ──
-// ── Учётки потоков: имя и пароль внешнего клиента. Пароль приходит один раз ──
-let streamAccs=null,streamDraft="";
-function streamAccsLoad(){
-  if(!can("listStreamAccounts"))return Promise.resolve();
-  return API.get("/stream-accounts").then(r=>{streamAccs=r.items;if(app==="acc"&&accSel==="streams")accStreamsUI()}).catch(e=>toast(problemText(e)));
+// ── Ключи доступа к потоку (контракт 0.53.0, x-layer video, запрос владельца 155540Z) ──
+// Ключ — имя и пароль внешней программы (видеостена, регистратор) для потока RTSPS или HTTPS. Своих прав у ключа нет: программа
+// видит те камеры, что видит пользователь. Секрет сервер отдаёт один раз — в ответе выпуска. Список, выпуск и отзыв — только при
+// listAccessKeys, createAccessKey, revokeAccessKey в capabilities.operations. Предупреждение о конце срока — консоль, за 14 дней
+const KEY_SOON_DAYS=14;
+let accKeys=null;   // {items, max, err, busy, again}
+function accKeysOn(){return can("listAccessKeys")}
+// Перерисовка после чтения: раздел, «Проверка», вкладка пользователя; фокус в поле имени ключа остаётся
+function accKeysRepaint(){
+  if(app!=="acc")return;
+  if(!(accSel==="keys"||accSel==="check"||accTab==="keys")){renderTree();return}
+  const f=document.activeElement,id=f?.id==="accKeyName"?f.id:null,s=id?[f.selectionStart,f.selectionEnd]:null;
+  accUI();
+  const g=id&&document.getElementById(id);if(g&&!g.disabled){g.focus();try{g.setSelectionRange(s[0],s[1])}catch(_){}}
 }
-function streamPassShow(r){
-  openBulkModal(`${i18n("Пароль учётки")} «${escHtml(r.name)}»`,`<p class="sub">${i18n("Консоль показывает пароль только один раз. Скопировать его сейчас.")}</p><p data-stream-pass>${copyChipHtml(r.password,"Пароль")}</p>`,`<button type="button" class="btn pri" ${onEv("click",["closeBulkModal"])}>${i18n("Готово")}</button>`);
+function accKeysLoad(){
+  if(!accKeysOn())return Promise.resolve();
+  const k=accKeys||(accKeys={items:[],max:null,err:null,busy:false,again:false});
+  // Чтение уже идёт: событие пришло посередине — ещё одно чтение после него
+  if(k.busy){k.again=true;return k.busy}
+  const out=[];let restarted=false;
+  const page=cursor=>API.get("/access/keys",{limit:LIM.pageMax,...(cursor?{cursor}:{})}).then(r=>{out.push(...r.items);if(r.maxPerUser!=null)k.max=r.maxPerUser;return r.nextCursor?page(r.nextCursor):null},
+    e=>{if(e?.problem?.code==="INVALID_CURSOR"&&!restarted){restarted=true;out.length=0;return page(null)}throw e});
+  k.again=false;
+  k.busy=page(null).then(()=>{k.items=out;k.err=null},e=>{k.err=e}).then(()=>{k.busy=false;accKeysRepaint();if(k.again)return accKeysLoad()});
+  return k.busy;
 }
-function streamAccAdd(){
-  const name=streamDraft.trim();if(!name){toast("Указать имя учётки");return}
-  API.post("/stream-accounts",{name}).then(r=>{streamDraft="";streamPassShow(r);return streamAccsLoad()}).catch(e=>toast(problemText(e)));
+function accKeysLive(){return(accKeys?.items||[]).filter(k=>!pendingDelHas("akey:"+k.id))}
+function accKeysOf(uid){return accKeysLive().filter(k=>k.userId===uid)}
+// Даты ключа — в поясе системы (sysTz), как часы консоли
+function accKeyDay(iso){return new Intl.DateTimeFormat("en-CA",{timeZone:sysTz,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(iso))}
+function accKeyDate(iso){return accFmt(accKeyDay(iso))}
+// Конец дня day (ГГГГ-ММ-ДД) в поясе системы — момент для expiresAt
+function accKeyEndOfDay(day){
+  const g=Date.parse(day+"T23:59:59Z");
+  const p=new Intl.DateTimeFormat("en-CA",{timeZone:sysTz,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(new Date(g));
+  const v=t=>+p.find(x=>x.type===t).value;
+  return new Date(g-(Date.UTC(v("year"),v("month")-1,v("day"),v("hour"),v("minute"),v("second"))-g)).toISOString();
 }
-function streamDraftSet(v){streamDraft=v}
-function streamAccPass(name){API.post(`/stream-accounts/${encodeURIComponent(name)}/password`,{}).then(r=>{streamPassShow(r);return streamAccsLoad()}).catch(e=>toast(problemText(e)))}
-function streamAccOn(name,on){API.patch(`/stream-accounts/${encodeURIComponent(name)}`,{disabled:!on}).then(streamAccsLoad).catch(e=>toast(problemText(e)))}
-function streamAccDel(name){
-  askConfirm("Удалить учётку?",`<ul class="bk-del"><li>${i18n("Будет удалена учётка")} «${escHtml(name)}»</li><li>${i18n("Внешние клиенты с этим именем перестанут получать видео")}</li><li>${i18n("Потоки и камеры останутся")}</li></ul>`,"",i18n("Удалить"),()=>scheduleDelete([`stream:${name}`],{label:`${i18n("Учётка")} «${name}»`,commit:()=>{
-    API.del(`/stream-accounts/${encodeURIComponent(name)}`).then(streamAccsLoad).catch(e=>toast(problemText(e)));
-  }}),{html:true,typeCount:1});
+function accKeyDays(k){return k.expiresAt?accDays(accKeyDay(k.expiresAt)):null}
+function accKeySoon(k){const d=accKeyDays(k);return k.state==="active"&&d!=null&&d>=0&&d<=KEY_SOON_DAYS}
+// Состояние ключа: работает; срок кончился; пользователь выключен (ключ снова работает, когда пользователя включат);
+// незнакомое состояние — «Не работает»: консоль не знает, примет ли сервер такой ключ
+function accKeyStateHtml(k){
+  if(k.state==="active")return`<span class="acc-key-st">${i18n("Работает")}</span>`;
+  if(k.state==="expired")return`<span class="acc-key-st off">${i18n("Срок кончился")}</span>`;
+  if(k.state==="userDisabled")return`<span class="acc-key-st off" data-tip="${i18n("Ключ снова работает, когда администратор включает пользователя")}">${i18n("Пользователь выключен")}</span>`;
+  return`<span class="acc-key-st off" data-key-unknown="${escHtml(k.state||"")}">${i18n("Не работает")}</span>`;
 }
-// Доступ учётки к камерам: как права пользователя, но без ролей. Складывается и правится в черновике
-function accStream(name,st){return((st||accSt()).streams||[]).find(g=>g.name===name)}
-function accStreamEdit(name){const st=accSt();st.streams=st.streams||[];let g=accStream(name);if(!g){g={name,all:false,folders:[],cams:[]};st.streams.push(g)}return g}
-function accStreamCams(g,dom){
-  if(!g)return[];
-  const cams=accCams(dom);if(g.all)return cams;
-  const fs=new Set(g.folders);
-  return cams.filter(c=>g.cams.includes(c.id)||accObjGroups(c.id,dom).some(f=>accChain(f,dom).some(x=>fs.has(x))));
+function accKeyExpHtml(k){
+  if(!k.expiresAt)return`<span class="sub">${i18n("без срока")}</span>`;
+  if(k.state==="expired")return`<span class="sub">${accKeyDate(k.expiresAt)}</span>`;
+  const d=accKeyDays(k),soon=accKeySoon(k);
+  const left=!soon?"":d===0?i18n("сегодня"):uiLang==="ru"?`через ${d} ${plural(d,"день|дня|дней")}`:`in ${d} ${d===1?"day":"days"}`;
+  return`<span class="${soon?"acc-key-soon":"sub"}" ${soon?`data-key-soon`:""}>${i18n("до")} ${accKeyDate(k.expiresAt)}${left?` · ${left}`:""}</span>`;
 }
-function accStreamSum(g){
-  if(!g||(!g.all&&!g.folders.length&&!g.cams.length))return i18n("нет камер");
-  if(g.all)return i18n("все камеры");
-  return[g.folders.length?`${g.folders.length} ${plural(g.folders.length,"папка|папки|папок")}`:"",g.cams.length?`${g.cams.length} ${plural(g.cams.length,"камера|камеры|камер")}`:""].filter(Boolean).join(", ");
+function accKeyUsedHtml(k){return k.lastUsedAt?`${accKeyDate(k.lastUsedAt)} ${clockText(k.lastUsedAt)}`:`<span class="sub">${i18n("никогда")}</span>`}
+// Администратор — как holdsAdmin сервера: действующая роль без ограничений, включён пользователь или нет
+function accKeyAdmin(u){const st=accSrv();return!!u&&accUserRoles(u,false,st).filter(id=>!accExpired(u,id,st)).some(id=>accRole(id,st)?.g.unr)}
+// Кто может выпускать: администратор или роль с правом «Настройка прав пользователей»; ключ администратора — только администратор
+function accMeManagesUsers(){const me=accMe(accSrv());return accKeyAdmin(me)||!!me&&accUserRoles(me,false,accSrv()).filter(id=>!accExpired(me,id,accSrv())).some(id=>(accRole(id,accSrv())?.g.feat||[]).includes("USERS_RIGHTS_SETUP"))}
+// Фраза с числом: в словаре её нет, английский — здесь же
+function accKeyLimitText(n){return uiLang==="ru"?`У пользователя уже ${n} ${plural(n,"ключ|ключа|ключей")}. Отзовите ненужный ключ, чтобы выпустить новый.`:`The user already has ${n} ${n===1?"key":"keys"}. Revoke a key that you do not need, then issue a new key.`}
+function accKeyIssueWhy(u){
+  if(!can("createAccessKey"))return"";
+  if(!accMeManagesUsers())return i18n("Ключи выпускает администратор или пользователь с правом «Настройка прав пользователей».");
+  if(accKeyAdmin(accUser(u.id,accSrv()))&&!accKeyAdmin(accMe(accSrv())))return i18n("Ключ администратора выпускает только администратор.");
+  if(accKeys?.max!=null&&accKeysOf(u.id).length>=accKeys.max)return accKeyLimitText(accKeys.max);
+  return"";
 }
-function accStreamAll(name,on){accStreamEdit(name).all=on;accEdited()}
-function accStreamFolder(name,id,on){const g=accStreamEdit(name);g.folders=on?[...new Set([...g.folders,id])]:g.folders.filter(x=>x!==id);accEdited()}
-function accStreamCam(name,id,on){const g=accStreamEdit(name);g.cams=on?[...new Set([...g.cams,id])]:g.cams.filter(x=>x!==id);accEdited()}
-function accStreamUI(name){
-  const g=accStream(name)||{name,all:false,folders:[],cams:[]},dom=domainFilter||domains[0]?.id,acc=(streamAccs||[]).find(x=>x.name===name);
-  const seen=accStreamCams(g,dom),on=new Set(seen.map(c=>c.id));
-  const cr=`<button type="button" class="cr-link" ${onEv("click",["accGo","roles"])}>${i18n("Права")}</button><span class="cr-sep">/</span><button type="button" class="cr-link" ${onEv("click",["accGo","streams"])}>${i18n("Учётки потоков")}</button>`;
-  const folders=accGroups(dom).filter(x=>!x.root).map(x=>`<div style="padding:2px 0 2px ${x.depth*16}px"><label class="acc-chk"><input type="checkbox" ${g.folders.includes(x.id)?"checked":""} ${g.all?"disabled":""} ${onEv("change",["accStreamFolder",`${name}`,`${x.id}`,onEv.checked])}> ${escHtml(x.name)}</label></div>`).join("");
-  const cams=listCard({key:"accstream",how:"acc",title:`${i18n("Камеры")} · ${accDomName(dom)}`,items:accCams(dom),
-    text:c=>[c.short!=null?String(c.short):"",locName(c)],
-    row:c=>`<tr data-stream-cam="${escHtml(c.id)}"><td class="acc-num">${escHtml(c.short??"")}</td><td class="acc-cam">${accObjIc(c)} ${escHtml(locName(c))}</td><td><label class="acc-chk"><input type="checkbox" ${g.cams.includes(c.id)?"checked":""} ${g.all?"disabled":""} ${onEv("change",["accStreamCam",`${name}`,`${c.id}`,onEv.checked])}> ${i18n("отдельно")}</label></td><td class="sub">${on.has(c.id)?i18n("есть доступ"):"—"}</td></tr>`,
-    wrap:rows=>`<table class="acc-tbl"><tr><th>№</th><th>${i18n("Камера")}</th><th>${i18n("Выдано")}</th><th>${i18n("Итог")}</th></tr>${rows}</table>`,
-    ph:"Поиск по камерам",unit:"камера|камеры|камер",empty:"Камер нет"});
-  paintMain(mainHd(cr,`<span class="hd-ic">${ic("acc_user")}</span>${escHtml(name)}`,`${i18n("Доступ к камерам")}: ${accStreamSum(g)} · ${i18n("видит")} ${seen.length} ${plural(seen.length,"камеру|камеры|камер")}${acc?.disabled?` · ${i18n("отключена")}`:""}`,accListTabs(),accActsHtml())+
-    `<div class="sc"><p class="acc-hint">${i18n("Учётка получает поток только тех камер, которые вы выдали ей здесь. У учётки нет запретов и исключений")}</p>
-      ${card("Все камеры",`<div class="ln ln-sw">${accSw(g.all,`accStreamAll('${name}',${!g.all})`,false,"Все камеры")}<div>${i18n("Все камеры домена, в том числе новые")}</div></div>`)}
-      ${card("Папки устройств",folders||`<p class="sub">${i18n("Папок нет")}</p>`)}${cams}</div>`);
+function accKeyCanRevoke(k){
+  if(!can("revokeAccessKey"))return false;
+  if(k.userId===accMeId())return true;
+  return accMeManagesUsers()&&(!accKeyAdmin(accUser(k.userId,accSrv()))||accKeyAdmin(accMe(accSrv())));
 }
-function accStreamsUI(){
-  if(!streamAccs){streamAccs=[];streamAccsLoad()}
-  const grants=can("feature:streamGrants");
-  const rows=streamAccs.map(a=>`<tr data-stream-acc="${escHtml(a.name)}"><td>${grants?`<button type="button" class="lk" ${onEv("click",["accGo",`stream:${a.name}`])}>${escHtml(a.name)}</button>`:escHtml(a.name)}</td><td>${i18n(a.disabled?"Отключена":"Включена")}</td>${grants?`<td class="sub">${accStreamSum(accStream(a.name))}</td>`:""}<td class="sub">${a.at?escHtml(clockText(a.at,false)):"—"}</td><td class="sub">${escHtml(a.by||"—")}</td><td class="ca-x">
-    <button type="button" class="btn s" data-needs="resetStreamAccountPassword" ${onEv("click",["streamAccPass",`${a.name}`])}>${i18n("Новый пароль")}</button>
-    <button type="button" class="btn s" data-needs="patchStreamAccount" ${onEv("click",["streamAccOn",`${a.name}`,!!a.disabled])}>${i18n(a.disabled?"Включить":"Отключить")}</button>
-    <button type="button" class="btn s" data-needs="deleteStreamAccount" ${onEv("click",["streamAccDel",`${a.name}`])}>${i18n("Удалить")}</button></td></tr>`).join("");
-  paintMain(mainHd("",i18n("Учётки потоков"),i18n(grants?"Внешние клиенты подключаются к потоку по этим учёткам. Доступ к камерам выдают здесь. Сервер учитывает его вместе с правами":"Для подключения внешних клиентов к потоку"),accListTabs(),accActsHtml())+
-    `<div class="sc">${card("Учётки потоков",`<table class="ca-tbl"><thead><tr><th>${i18n("Имя")}</th><th>${i18n("Состояние")}</th>${grants?`<th>${i18n("Камеры")}</th>`:""}<th>${i18n("Изменена")}</th><th>${i18n("Кем")}</th><th></th></tr></thead><tbody>${rows}</tbody></table>
-      <div class="ca-foot"><input placeholder="${i18n("Имя учётки")}" aria-label="${i18n("Имя учётки")}" value="${escHtml(streamDraft)}" ${onEv("input",["streamDraftSet",onEv.value])}> <button type="button" class="btn s" data-needs="createStreamAccount" ${onEv("click",["streamAccAdd"])}>${lu("plus")}${i18n("Учётка")}</button></div>`,`<span class="sub" style="font-weight:400">${streamAccs.length}</span>`)}</div>`);
+function accKeyRowHtml(k,owner){
+  const u=accUser(k.userId);
+  return`<tr data-key="${escHtml(k.id)}"${k.state==="active"?"":` class="acc-key-dim"`}>${owner?`<td>${u?`<button type="button" class="lk" ${onEv("click",["accGo",`user:${k.userId}`,"keys"])}>${escHtml(u.login)}</button>`:`<span class="sub">${escHtml(k.userId)}</span>`}</td>`:""}
+      <td><b>${escHtml(k.name)}</b><small class="sub acc-key-id">${escHtml(k.id)}</small><small class="sub">${i18n("выпущен")} ${accKeyDate(k.createdAt)}${k.createdBy?`, ${escHtml(k.createdBy)}`:""}</small></td>
+      <td>${accKeyStateHtml(k)}<small>${accKeyExpHtml(k)}</small></td><td>${accKeyUsedHtml(k)}</td>
+      <td class="ca-x">${accKeyCanRevoke(k)?`<button type="button" class="btn s btn-icon" data-needs="revokeAccessKey" data-key-revoke data-tip="${i18n("Отозвать ключ")}" aria-label="${i18n("Отозвать ключ")} «${escHtml(k.name)}»" ${onEv("click",["accKeyRevoke",`${k.id}`])}>${lu("trash")}</button>`:""}</td></tr>`;
+}
+function accKeyHead(owner){return`<thead><tr>${owner?`<th>${i18n("Пользователь")}</th>`:""}<th>${i18n("Ключ")}</th><th>${i18n("Состояние и срок")}</th><th>${i18n("Последний вход")}</th><th></th></tr></thead>`}
+function accKeyTable(owner){return rows=>`<table class="ca-tbl acc-key-tbl">${accKeyHead(owner)}<tbody>${rows}</tbody></table>`}
+function accKeyText(k){const u=accUser(k.userId);return[k.name,k.id,u?.login,k.createdBy]}
+function accKeysStateHtml(){
+  if(!accKeys||accKeys.busy&&!accKeys.items.length)return`<p class="sub" data-keys-loading>${i18n("Консоль читает ключи…")}</p>`;
+  if(accKeys.err)return`<div class="nt err" data-keys-err>${i18n("Консоль не прочитала ключи")}: ${escHtml(problemText(accKeys.err))} <button type="button" class="btn s" ${onEv("click",["accKeysLoad"])}>${i18n("Повторить")}</button></div>`;
+  return"";
+}
+// Вкладка «Ключи доступа» в карточке пользователя: выпуск и отзыв. Черновик — одного пользователя: смена пользователя его сбрасывает
+let accKeyDraft={uid:null,name:"",until:""};
+function accUserKeysHtml(u){
+  if(!accKeys)accKeysLoad();
+  if(accKeyDraft.uid!==u.id)accKeyDraft={uid:u.id,name:"",until:""};
+  // Без права на чужие ключи сервер отдаёт только свои: про ключи другого пользователя консоль ничего не знает
+  if(u.id!==accMeId()&&!accMeManagesUsers())return`<div class="nt" data-keys-foreign>${i18n("Ключи этого пользователя видит только администратор или пользователь с правом «Настройка прав пользователей».")}</div>`;
+  const st=accKeysStateHtml(),mine=accKeysOf(u.id),why=accKeyIssueWhy(u),max=accKeys?.max;
+  const cnt=max!=null?`<span class="sub" data-keys-count>${i18n("Ключей")}: ${mine.length} ${i18n("из")} ${max}</span>`:"";
+  const hint=`<p class="acc-hint">${i18n("Внешней программе нужен ключ доступа. Это видеостена, регистратор или плеер. Программа берёт поток по RTSPS или HTTPS. В адресе потока стоят идентификатор и секрет ключа, а не имя и пароль пользователя. Программа видит те же камеры, что и пользователь")} ${escHtml(u.login)}. ${i18n("Когда вы отзываете ключ, программа перестаёт получать видео не позже чем через минуту.")}</p>`;
+  const form=can("createAccessKey")?`<div class="ca-foot acc-key-new" data-needs="createAccessKey">
+      <input id="accKeyName" maxlength="100" placeholder="${i18n("Имя ключа, например «Видеостена дежурной части»")}" aria-label="${i18n("Имя ключа")}" value="${escHtml(accKeyDraft.name)}" ${why?"disabled":""} ${onEv("input",["accKeyDraftSet","name",onEv.value])}>
+      <label class="acc-key-until">${i18n("Действует до")} <input type="date" id="accKeyUntil" value="${escHtml(accKeyDraft.until)}" min="${accIso(1)}" ${why?"disabled":""} aria-label="${i18n("Действует до")}" ${onEv("change",["accKeyDraftSet","until",onEv.value])}></label>
+      <button type="button" class="btn s pri" id="accKeyIssue" ${why?`disabled data-tip="${escHtml(why)}"`:""} ${onEv("click",["accKeyIssue",`${u.id}`])}>${i18n("Выпустить ключ")}</button></div>
+      <p class="sub acc-key-why" data-key-why>${escHtml(why)||i18n("Если поле «Действует до» пустое, ключ работает без срока.")}</p>`:"";
+  return`${hint}${st}${listCard({key:"akeys:"+u.id,title:"Ключи доступа",head:cnt,items:mine,text:accKeyText,row:k=>accKeyRowHtml(k,false),wrap:accKeyTable(false),
+    empty:"У пользователя нет ключей доступа",ph:"Имя или идентификатор ключа…",unit:"ключ|ключа|ключей",extra:form})}`;
+}
+function accKeyDraftSet(f,v){accKeyDraft[f]=v}
+function accKeyIssue(uid){
+  const u=accUser(uid),name=accKeyDraft.name.trim();
+  if(!u)return;
+  if(!name){toast(i18n("Введите имя ключа."));document.getElementById("accKeyName")?.focus();return}
+  const body={name};
+  if(accKeyDraft.until)body.expiresAt=accKeyEndOfDay(accKeyDraft.until);
+  const b=document.getElementById("accKeyIssue");if(b)b.disabled=true;
+  API.post(`/access/users/${encodeURIComponent(uid)}/keys`,body).then(r=>{
+    accKeyDraft={uid,name:"",until:""};
+    accKeySecretShow(r,u);
+    return accKeysLoad();
+  }).catch(e=>{if(b)b.disabled=false;toast(accKeyProblem(e))});
+}
+function accKeyProblem(e){
+  const p=e?.problem||{},c=p.code,f=p.field||p.params?.field;
+  if(c==="NAME_TAKEN")return i18n("У пользователя уже есть ключ с таким именем. Введите другое имя.");
+  if(c==="NAME_REQUIRED")return i18n("Введите имя ключа.");
+  if(c==="LIMIT_EXCEEDED")return accKeyLimitText(p.params?.max??accKeys?.max??"");
+  if(c==="VALIDATION_FAILED"&&f==="expiresAt")return i18n("Дата «Действует до» должна быть позже сегодняшней. Выберите другую дату.");
+  if(c==="VALIDATION_FAILED"&&f==="name")return i18n("Имя ключа должно быть не длиннее 100 знаков.");
+  if(c==="PERMISSION_DENIED")return i18n("У вас нет права выпускать или отзывать этот ключ.");
+  return problemText(e);
+}
+// Адрес потока с ключом — образец, как в карточке RTSP-сервера: адрес первого сервера, только RTSPS
+function accKeyUrl(r){
+  const s=servers.find(x=>x.ip&&!nodeFieldOff(x,"ip"))||servers[0],host=(s&&s.ip)||"localhost";
+  return`rtsps://${encodeURIComponent(r.id)}:${encodeURIComponent(r.secret)}@${host}/hosts/${i18n("ИМЯ-СЕРВЕРА")}/DeviceIpint.N/SourceEndpoint.video:0:0`;
+}
+// Окно с секретом закрывает только «Готово»: щелчок мимо окна и Escape его не закрывают. После закрытия секрета нет в странице
+function accKeySecretShow(r,u){
+  openBulkModal(`${i18n("Ключ")} «${escHtml(r.name)}»`,`<div data-key-secret>
+    <div class="nt bk-warn">${lu("triangle-alert")} ${i18n("Консоль показывает секрет только один раз. Скопируйте секрет сейчас. После закрытия окна никто не увидит секрет.")}</div>
+    <div class="acc-key-sec"><span class="sub">${i18n("Пользователь")}</span><b>${escHtml(u.login)}</b>
+      <span class="sub">${i18n("Идентификатор ключа")}</span>${copyChipHtml(r.id,"Идентификатор ключа")}
+      <span class="sub">${i18n("Секрет")}</span><span data-key-secret-val>${copyChipHtml(r.secret,"Секрет")}</span>
+      <span class="sub">${i18n("Адрес потока камеры")}</span>${copyChipHtml(accKeyUrl(r),"Адрес")}</div>
+    <p class="sub">${i18n("В адресе замените N на номер камеры, а ИМЯ-СЕРВЕРА на имя сервера заглавными буквами. Ключ работает только по RTSPS и HTTPS. По открытому RTSP сервер ключ не принимает.")}</p></div>`,
+    `<button type="button" class="btn s pri" ${onEv("click",["accKeySecretClose"])}>${i18n("Готово")}</button>`);
+}
+function accKeySecretClose(){
+  const m=document.getElementById("bmodal");
+  if(m?.querySelector("[data-key-secret]")){document.getElementById("bmBody").innerHTML="";document.getElementById("bmFoot").innerHTML="";document.getElementById("bmTitle").innerHTML=""}
+  closeBulkModal();
+}
+// Отзыв: ввод числа, затем отсчёт с «Отменить» — запрос уходит, когда отсчёт кончился
+function accKeyRevoke(id){
+  const k=accKeysLive().find(x=>x.id===id);if(!k)return;
+  const u=accUser(k.userId);
+  askConfirm("Отозвать ключ?",`<ul class="bk-del"><li>${i18n("Консоль отзовёт ключ")} «${escHtml(k.name)}»${u?` ${i18n("пользователя")} ${escHtml(u.login)}`:""}.</li><li>${i18n("Программа с этим ключом перестанет получать видео не позже чем через минуту.")}</li><li>${i18n("Отозванный ключ вернуть нельзя. Для программы выпустите новый ключ.")}</li></ul>`,"",i18n("Отозвать"),()=>{
+    scheduleDelete(["akey:"+id],{label:`${i18n("Ключ")} «${k.name}»`,when:"отзыв через",commit:()=>{
+      API.del(`/access/keys/${encodeURIComponent(id)}`).then(()=>{toast(`${i18n("Консоль отозвала ключ")} «${k.name}».`);return accKeysLoad()}).catch(e=>{toast(accKeyProblem(e));accKeysRepaint()});
+    },cancel:()=>accKeysRepaint()});
+    accKeysRepaint();
+  },{html:true,typeCount:1});
+}
+// Раздел «Ключи доступа» в «Правах»: все ключи системы — при утечке и для аудита. Выпуск — только из карточки пользователя
+let accKeyFilt="all";
+function accKeyFiltSet(v){accKeyFilt=v;accUI()}
+function accKeysUI(){
+  if(!accKeys)accKeysLoad();
+  const all=accKeysLive(),soon=all.filter(accKeySoon),off=all.filter(k=>k.state!=="active"),never=all.filter(k=>!k.lastUsedAt);
+  const sets={all,soon,off,never};
+  if(accKeyFilt!=="all"&&!sets[accKeyFilt]?.length)accKeyFilt="all";
+  const list=sets[accKeyFilt]||all;
+  const chips=[["all","Все"],["soon","Срок кончается"],["off","Не работают"],["never","Ни разу не входили"]].map(([id,t])=>`<button type="button" class="acc-filt ${accKeyFilt===id?"on":""}" data-key-filt="${id}" ${id!=="all"&&!sets[id].length?"disabled":""} ${onEv("click",["accKeyFiltSet",id])}>${i18n(t)} <b>${sets[id].length}</b></button>`).join("");
+  const sub=accMeManagesUsers()?i18n("Здесь консоль показывает все ключи доступа к потоку. Новый ключ выпускают в карточке пользователя, на вкладке «Ключи доступа»."):i18n("Здесь консоль показывает ваши ключи доступа к потоку. Ключи других пользователей видит администратор или пользователь с правом «Настройка прав пользователей».");
+  paintMain(mainHd("",i18n("Ключи доступа"),sub,accListTabs(),accActsHtml())+
+    `<div class="sc">${accKeysStateHtml()}<div class="acc-filts" data-key-filts>${chips}</div>${listCard({key:"akeys",title:"Ключи доступа",head:`<span class="sub">${i18n("Показано")} ${list.length} ${i18n("из")} ${all.length}</span>`,items:list,text:accKeyText,row:k=>accKeyRowHtml(k,true),wrap:accKeyTable(true),
+      empty:all.length?"Ключей с этим отбором нет":"В системе нет ключей доступа",ph:"Имя ключа, идентификатор или пользователь…",unit:"ключ|ключа|ключей"})}</div>`);
 }
 // Снимок прав не пришёл: строка вместо раздела, запрос повторяется при новом заходе
 function accDownUI(){
@@ -36752,6 +36948,7 @@ function accDownUI(){
 function accUI(){
   if(accDown)return accDownUI();
   accGroupCache.clear();accObjGroupCache.clear();accObjCache.clear();accData();
+  if(accKeysOn()&&!accKeys)accKeysLoad();
   accUIBody();
   // Расхождение роли видно в разделе всегда, пока оно есть
   const sc=document.querySelector("#main .sc");
@@ -36763,8 +36960,7 @@ function accUIBody(){
   if(accSel.startsWith("grp:")&&accGroupRow(accSel.slice(4)))return accGroupUI(accSel.slice(4));
   if(accSel.startsWith("ug:")&&accUG(accSel.slice(3)))return accUGroupUI(accUG(accSel.slice(3)));
   if(accSel.startsWith("cat:")&&accCat(accSel.slice(4)))return accCatUI(accCat(accSel.slice(4)));
-  if(accSel==="streams")return accStreamsUI();
-  if(accSel.startsWith("stream:")&&can("feature:streamGrants"))return accStreamUI(accSel.slice(7));
+  if(accSel==="keys"&&accKeysOn())return accKeysUI();
   if(accSel==="ugroups")return accUGroupsUI();
   if(accSel==="cats"&&can("feature:accessCatalogs"))return accCatsUI();
   if(accSel==="users")return accUsersUI();
@@ -36775,8 +36971,8 @@ function accUIBody(){
 }
 const ACC_SUB="Роли, пользователи и группы пользователей домена. Роль получает права на папки устройств (те же, что в «Оборудовании») и на отдельные объекты. Пользователь получает наибольшее значение из всех своих действующих ролей: личных и полученных через группы";
 function accListTabs(){
-  const cur=accSel.startsWith("grp:")?"groups":accSel.startsWith("stream:")?"streams":/^(ugroups|ug:|cats|cat:)/.test(accSel)?"ugroups":accSel;
-  return[["roles","Роли"],["users","Пользователи"],["ugroups","Группы пользователей"],["groups","Папки устройств"],...(can("listStreamAccounts")?[["streams","Учётки потоков"]]:[]),["check","Проверка"]].map(([id,x])=>`<button class="tab ${cur===id?"on":""}" ${onEv("click",["accGo",`${id}`])}>${i18n(x)}${id==="check"&&accIssues().length?` <span class="acc-tabcnt warn">${accIssues().length}</span>`:""}</button>`).join("");
+  const cur=accSel.startsWith("grp:")?"groups":/^(ugroups|ug:|cats|cat:)/.test(accSel)?"ugroups":accSel;
+  return[["roles","Роли"],["users","Пользователи"],["ugroups","Группы пользователей"],["groups","Папки устройств"],...(accKeysOn()?[["keys","Ключи доступа"]]:[]),["check","Проверка"]].map(([id,x])=>`<button class="tab ${cur===id?"on":""}" ${onEv("click",["accGo",`${id}`])}>${i18n(x)}${id==="check"&&accIssues().length?` <span class="acc-tabcnt warn">${accIssues().length}</span>`:""}</button>`).join("");
 }
 function accGroupsUI(){
   const items=accGroups(domainFilter);
@@ -37751,16 +37947,19 @@ function accRoleHistoryHtml(r){return accHistoryRows(e=>e.role===r.id||(e.roles|
 // ── Пользователь ──
 // Карточка отвечает на вопросы о человеке: что у него за роли, когда входил,
 // что он увидит. Проверка доступа — поиск объекта в «Итоговом доступе».
-const ACC_UTABS=[["gen","Учётная запись"],["access","Итоговый доступ"],["history","История"]];
+const ACC_UTABS=[["gen","Учётная запись"],["access","Итоговый доступ"],["keys","Ключи доступа"],["history","История"]];
+// Вкладка «Ключи доступа» — только при listAccessKeys (контракт 0.53.0)
+// Пользователя ещё нет на сервере (только в черновике) — ключей у него быть не может, вкладки нет
+function accUTabs(u){return ACC_UTABS.filter(t=>t[0]!=="keys"||accKeysOn()&&!!u&&!!accUser(u.id,accSrv()))}
 function accUserUI(u){
-  if(!ACC_UTABS.some(t=>t[0]===accTab))accTab="gen";
+  if(!accUTabs(u).some(t=>t[0]===accTab))accTab="gen";
   const me=u.login===ACC_ME,chg=accUserDiff(u.id),isNew=!accUser(u.id,accSrv());
-  const tabsH=ACC_UTABS.map(([id,x])=>`<button class="tab ${accTab===id?"on":""}" ${onEv("click",["accTabGo",id])}>${i18n(x)}${id==="gen"&&chg?` <span class="acc-mod">●</span>`:""}</button>`).join("");
+  const tabsH=accUTabs(u).map(([id,x])=>`<button class="tab ${accTab===id?"on":""}" ${onEv("click",["accTabGo",id])}>${i18n(x)}${id==="gen"&&chg?` <span class="acc-mod">●</span>`:""}</button>`).join("");
   const cr=`<button type="button" class="cr-link" ${onEv("click",["accGo","roles"])}>${i18n("Права")}</button><span class="cr-sep">/</span><button type="button" class="cr-link" ${onEv("click",["accGo","users"])}>${i18n("Пользователи")}</button>`;
   const title=`<span class="hd-ic">${ic("acc_user")}</span>${escHtml(u.login)}${me?` <span class="acc-own">${i18n("это вы")}</span>`:""}${u.ldap?` <span class="acc-own" data-tip="${i18n("Учётная запись из каталога")} ${escHtml(u.ldap)}">LDAP</span>`:""}${isNew?` <span class="acc-own">${i18n("в черновике")}</span>`:""} ${accUserStateHtml(u)}`;
   const sub=`${escHtml(u.name)}${u.email?" · "+escHtml(u.email):""} · ${i18n("последний вход:")} ${accAgo(u.last)}`;
   const acts=accActsHtml()+`<button type="button" class="btn s" ${onEv("click",["accUserMenu",onEv.el,`${u.id}`])}>${i18n("Действия")}${CHEV_BTN}</button>`;
-  const body={gen:accUserGenHtml,access:accUserAccessHtml,history:accUserHistoryHtml}[accTab](u);
+  const body={gen:accUserGenHtml,access:accUserAccessHtml,keys:accUserKeysHtml,history:accUserHistoryHtml}[accTab](u);
   paintMain(mainHd(cr,title,sub,tabsH,acts)+`<div class="sc">${body}</div>`);
 }
 function accUserMenu(el,uid){
@@ -38594,6 +38793,11 @@ function accIssues(st){
       else if(accDirSoon(u,id))out.push({key:"u-soon:"+u.id+":"+id,k:"user",sev:0,text:`${login}: ${i18n("роль")} «${escHtml(accRoleName(id))}» ${i18n("истекает")} ${accFmt(accDirUntil(u,id))}`,go:`accGo('user:${u.id}')`});
     });
     if(accUserActive(u)&&accUserRoles(u,true,st).length&&accStale(u)&&u.login!==ACC_ME)out.push({key:"u-stale:"+u.id,k:"user",sev:1,text:`${login}: ${i18n("не входил")} ${accAgo(u.last)}`,go:`accGo('user:${u.id}')`,act:[i18n("Выключить"),`accUserOn('${u.id}')`]});
+  });
+  // Ключи доступа к потоку (0.53.0): срок кончается в ближайшие 14 дней или уже кончился — событие журнала об этом не приходит
+  if(accKeysOn())(accKeys?.items||[]).forEach(k=>{const u=accUser(k.userId,st),login=escHtml(u?.login||k.userId),n=escHtml(k.name);
+    if(k.state==="expired")out.push({key:"k-exp:"+k.id,k:"user",sev:1,text:`${login}: ${i18n("срок ключа доступа")} «${n}» ${i18n("кончился")} ${accKeyDate(k.expiresAt)}`,go:`accGo('user:${k.userId}','keys')`});
+    else if(accKeySoon(k))out.push({key:"k-soon:"+k.id,k:"user",sev:0,text:`${login}: ${i18n("срок ключа доступа")} «${n}» ${i18n("кончается")} ${accKeyDate(k.expiresAt)}`,go:`accGo('user:${k.userId}','keys')`});
   });
   const admins=us.filter(u=>accProven(u,st)),adm=rs.find(r=>r.g.unr);
   if(admins.length===1)out.push({key:"one-admin",k:"user",sev:2,text:`${i18n("Администратор только один —")} ${escHtml(admins[0].login)}: ${i18n("если вы потеряете пароль, никто не сможет восстановить систему")}`,go:`accGo('role:${adm.id}','members')`});
@@ -40158,34 +40362,64 @@ function kbWizFields(){
 function wizKbModelSet(){wizd.kbErr=null;wd()}
 function wizKbPortSet(v){wizd.vals=wizd.vals||{};wizd.vals.wizKbPort=v;if(wizd.kbErr)delete wizd.kbErr.port}
 
-// ── Лицензии по ключам — ЗАГЛУШКА (запрос api/requests/2026-11-06-094022Z-…, пп. 1–3, 5 и уточнения) ──
+// ── Лицензии по ключам: GET /licenses/keys; мастер, снятие доменов и удаление — PATCH и DELETE (прототип 132, запрос 175416Z, п. 4) ──
 // Ключ Axxon One действует на один домен или на несколько. Домены одного ключа берут лицензии из общего пула;
 // лицензии разных ключей не складываются. Поэтому карточка — у ключа, а в ней — домены ключа и доля каждого.
 // Лимит домена — потолок: сколько лицензий функции домен может взять из пула, не больше (не доля и не резерв).
-const LIC_FEATS=[["cameras","IP-камеры"],["acfa","СКУД"],["faceSearch","Поиск лиц"],["faceRt","Распознавание лиц"],["lpr","Распознавание номеров"],["tnt","Tag-n-Track"],["fire","Пожар и дым"]];
-// dom — номера доменов в списке domains; f[код] = [[занято в домене 1, в домене 2…], всего в ключе];
-// lim[код] = [лимит домена 1, домена 2…], null — без ограничения
-let LIC_KEYS=[
-  // Камеры — как в демо-наборе: в «Домене 1» 90 камер, в «Домене 2» 50; в пуле 136 — без лицензии 4 (3 и 1)
-  {id:"k1",product:"Professional",serial:"72785-4410",days:12,state:"expiring",dom:[0,1],f:{cameras:[[90,50],136],acfa:[[3,0],10],faceSearch:[[4,0],8],lpr:[[2,2],4],tnt:[[1,0],16]},lim:{cameras:[null,50],lpr:[null,2]}},
-  {id:"k2",product:"Enterprise",serial:"90112-3377",days:340,state:"mismatch",dom:[2],stateText:"Поставщик выпустил ключ для другого компьютера. Идентификатор оборудования сервера «Удалённый офис» не совпал. Пока вы не замените ключ, камеры домена не работают.",f:{cameras:[[0],32],faceRt:[[0],4]},lim:{}},
-  {id:"k3",product:"Free",serial:"—",days:null,state:"active",dom:[3],f:{cameras:[[3],4]},lim:{}}
-];
-// Домен без ключа: устройства остались, лицензий нет. Номер домена → {код: занято}
-let LIC_ORPHAN={},licSeq=3;
-const LIC_OWNERS={lpr:[["Въезд — шлагбаум 1","Въезд — шлагбаум 2"],["Склад — ворота","Парковка"]],faceSearch:[["Холл — вход","Лестница","КПП — турникеты","Столовая"]],faceRt:[["Проходная","Вход — ресепшн"]],fire:[["Склад — стеллажи"]],acfa:[["Турникет 1","Турникет 2","Дверь серверной"]]};
-const licOpen=new Set();
-function licFeatName(c){return(LIC_FEATS.find(x=>x[0]===c)||[c,c])[1]}
+// Порядок функций на экране; подпись — LicenseKeyFeature.label сервера, без неё — эта, незнакомый код — как есть
+const LIC_FEATS=[["cameras","IP-камеры"],["acfa","СКУД"],["faceSearch","Поиск лиц"],["faceRt","Распознавание лиц"],["lpr","Распознавание номеров"],["videoAnalytics","Видеоаналитика"],["privacyMasking","Маскирование по людям"],["tagTrackPro","Tag&Track Pro"],["fire","Пожар и дым"]];
+// Тип ключа (LicenseKey.product, список открыт): знакомый — словом, незнакомый — как есть
+const LIC_PRODUCTS={demo:"Demo",free:"Free",start:"Start",professional:"Professional",enterprise:"Enterprise",unified:"Unified"};
+// Ключи с сервера в виде экрана: dom — номера доменов в списке domains; f[код] = [[занято в домене 1, в домене 2…], всего];
+// lim[код] = [лимит домена 1, домена 2…], null — без ограничения. Всего null (без предела) — Infinity.
+// hid — домены ключа, которых нет в дереве: PATCH их сохраняет. api — ключ как есть, для отмены
+let LIC_KEYS=[],licKeysSt=null,licKeysErr="",licKeysP=null,licOwn={},licLoadN=0,licDomSig="";
+const LIC_LABELS={},LIC_NAMES={},licOpen=new Set();
+function licFromApi(k){
+  const dom=[],seen=[];
+  k.domainIds.forEach(id=>{const i=domains.findIndex(d=>d.id===id);if(i>=0){dom.push(i);seen.push(id)}});
+  const f={},lim={},lab={};
+  k.features.forEach(x=>{
+    const by=seen.map(id=>x.domains.find(d=>d.domainId===id)||{used:0,limit:null});
+    f[x.code]=[by.map(d=>d.used),x.total==null?Infinity:x.total];
+    if(by.some(d=>d.limit!=null))lim[x.code]=by.map(d=>d.limit);
+    const t=x.label?textOf(x.label):"";if(t){lab[x.code]=t;LIC_LABELS[x.code]=t}
+  });
+  const days=k.expiresAt==null?null:Math.ceil((Date.parse(k.expiresAt)-Date.now())/864e5);
+  return{id:k.id,serial:k.serial,product:LIC_PRODUCTS[k.product]||k.product,edition:k.edition||"",days,expiresAt:k.expiresAt,state:k.state,stateText:k.stateText||"",
+    dom,f,lim,lab,hid:k.domainIds.filter(id=>!seen.includes(id)),fileId:k.fileId||"",version:k.version,api:k};
+}
+// Ключи держат номера доменов в списке domains. Список пересобран (hwFill: домен удалён, кэш перечитан) — номера заново по id
+function licSync(){const sig=domains.map(d=>d.id).join();if(sig!==licDomSig){licDomSig=sig;LIC_KEYS=LIC_KEYS.map(k=>licFromApi(k.api))}}
+function licRepaintAll(){if(app==="sys"&&sys==="lic")sysUI();else if(app==="hw")paint()}
+// Ключи читаются один раз и после каждой записи (force). Без listLicenseKeys ключей нет: страница говорит об этом
+function licKeysLoad(force){
+  if(!can("listLicenseKeys")){LIC_KEYS=[];licKeysSt="off";return Promise.resolve()}
+  if(licKeysP&&!force)return licKeysP;
+  if(licKeysSt!=="ok")licKeysSt="loading";
+  const n=++licLoadN;
+  return licKeysP=API.get("/licenses/keys").then(r=>{if(n!==licLoadN)return;LIC_KEYS=r.items.map(licFromApi);licDomSig=domains.map(d=>d.id).join();licKeysSt="ok";licOwn={};licOpen.clear();licRepaintAll()},
+    e=>{if(n!==licLoadN)return;licKeysSt="err";licKeysErr=problemText(e);licKeysP=null;licRepaintAll()});
+}
+function licKeysRetry(){licKeysLoad(true);licRepaintAll()}
+function licFeatName(c){return LIC_LABELS[c]||(LIC_FEATS.find(x=>x[0]===c)||[c,c])[1]}
+function licFeatOrder(c){const i=LIC_FEATS.findIndex(x=>x[0]===c);return i<0?LIC_FEATS.length:i}
+function licTot(t){return isFinite(t)?String(t):i18n("без предела")}
 function licDoms(k){return k.dom.map(i=>domains[i]).filter(Boolean)}
+// Пока ключи не прочтены, ключей нет и доменов «без ключа» тоже нет: иначе до ответа сервера все домены были бы без ключа
 function licKeys(){
+  if(licKeysSt===null)licKeysLoad();
+  if(licKeysSt!=="ok")return[];
+  licSync();
   const ks=LIC_KEYS.map(k=>({...k,doms:licDoms(k)}));
-  domains.forEach((d,i)=>{if(!ks.some(k=>k.doms.includes(d))){const o=LIC_ORPHAN[i]||{cameras:0};
-    ks.push({id:"none-"+i,none:true,product:"—",serial:"—",days:null,state:"missing",dom:[i],doms:[d],lim:{},f:Object.fromEntries(Object.entries(o).map(([c,u])=>[c,[[u],0]]))})}});
+  domains.forEach((d,i)=>{if(!ks.some(k=>k.doms.includes(d)))ks.push({id:"none-"+i,none:true,product:"—",serial:"—",days:null,state:"missing",dom:[i],doms:[d],lim:{},f:{},lab:{}})});
   return ks;
 }
+// Функция, которой в ключе нет (всего 0, занято 0), не показывается: у бесплатной версии это СКУД
 function licData(k){
-  const exp=k.days==null?null:new Date(Date.now()+k.days*864e5);
-  const feats=LIC_FEATS.filter(([c])=>k.f[c]).map(([c,n])=>{const by=k.doms.map((d,j)=>k.f[c][0][j]||0),lim=k.doms.map((d,j)=>(k.lim?.[c]||[])[j]??null);return{code:c,n,by,lim,used:by.reduce((a,b)=>a+b,0),total:k.f[c][1]}});
+  const exp=k.expiresAt?new Date(k.expiresAt):null;
+  const feats=Object.keys(k.f).sort((a,b)=>licFeatOrder(a)-licFeatOrder(b)).map(c=>{const by=k.doms.map((d,j)=>k.f[c][0][j]||0),lim=k.doms.map((d,j)=>(k.lim?.[c]||[])[j]??null);
+    return{code:c,n:k.lab?.[c]||licFeatName(c),by,lim,used:by.reduce((a,b)=>a+b,0),total:k.f[c][1]}}).filter(f=>f.total||f.used);
   const over=feats.filter(f=>f.used>f.total);
   const off=k.doms.filter(d=>d.online===false);
   const state=!k.doms.length?"unassigned":off.length===k.doms.length?"offline":k.state;
@@ -40203,6 +40437,8 @@ function licStateChip(L){
   const m={active:["ok","Действует"],expiring:["warn",`Кончается через ${licDays(L.days)}`],expired:["err","Срок истёк"],mismatch:["err","Ключ не подходит"],missing:["err","Нет ключа"],unassigned:["mu","Не назначен доменам"],offline:["mu",`Нет связи · данные на ${OPT_OBSERVED}`]}[L.state]||["mu",L.state];
   return`<span class="lic-st lic-st-${m[0]}">${i18n(m[1])}</span>`;
 }
+// Редакция ключа (LicenseKey.edition, 0.60.0): free — метка «Бесплатная версия»; незнакомая — строкой «Редакция» в карточке
+function licEdChip(L){return L.edition==="free"?`<span class="lic-st lic-st-mu lic-ed">${i18n("Бесплатная версия")}</span>`:""}
 // Что требует внимания: по убыванию срочности. Беда общего ключа — у всех его доменов, поэтому домены названы
 function licIssues(){
   const out=[];
@@ -40210,9 +40446,10 @@ function licIssues(){
     if(L.state==="missing"){out.push({k,lvl:3,t:`${n}: ${i18n("нет ключа, поэтому камеры домена не работают")}`});return}
     if(L.state==="unassigned"){out.push({k,lvl:1,t:`${n}: ${i18n("не назначен ни одному домену, поэтому его лицензии никто не использует")}`});return}
     if(L.state==="mismatch")out.push({k,lvl:3,t:`${n}: ${i18n("ключ не подходит, поэтому лицензии не действуют")}`});
+    if(L.state==="expired")out.push({k,lvl:3,t:`${n}: ${i18n("срок ключа истёк, поэтому лицензии не действуют")}`});
     L.over.forEach(f=>out.push({k,lvl:3,t:`${n}: ${i18n(f.n)} — ${f.used} ${i18n("из")} ${f.total}, ${i18n("без лицензии")} ${f.used-f.total}`}));
     if(L.state==="expiring")out.push({k,lvl:2,t:`${n}: ${i18n("ключ кончается через")} ${licDays(L.days)}${L.doms.length>1?`, ${i18n("затронет доменов")}: ${L.doms.length}`:""}`});
-    L.atLim.forEach(({f,j,l})=>out.push({k,lvl:f.by[j]>l?2:1,t:`${n}: ${locName(L.doms[j])} — ${i18n(f.n)} ${f.by[j]} ${i18n("из лимита")} ${l}${f.by[j]>l?`, ${i18n("без лицензии")} ${f.by[j]-l}`:f.used<f.total?`, ${i18n("в пуле свободно")} ${f.total-f.used}`:""}`}));
+    L.atLim.forEach(({f,j,l})=>out.push({k,lvl:f.by[j]>l?2:1,t:`${n}: ${locName(L.doms[j])} — ${i18n(f.n)} ${f.by[j]} ${i18n("из лимита")} ${l}${f.by[j]>l?`, ${i18n("без лицензии")} ${f.by[j]-l}`:f.used<f.total?`, ${i18n("в пуле свободно")} ${licTot(f.total-f.used)}`:""}`}));
     L.feats.filter(f=>f.used===f.total&&f.total>0).forEach(f=>out.push({k,lvl:1,t:`${n}: ${i18n(f.n)} — ${i18n("заняты все")} ${f.total}`}));
     L.off.forEach(d=>out.push({k,lvl:1,t:`${n}: ${locName(d)} — ${i18n("нет связи. Консоль показывает данные на")} ${OPT_OBSERVED}`}));
   });
@@ -40220,63 +40457,95 @@ function licIssues(){
 }
 // Полоса пула: доля каждого домена — свой отрезок; домен вне выбора — бледнее
 function licBar(L,f){
-  const cls=f.used>f.total?"err":f.used>=f.total*.9?"warn":"ok",base=Math.max(f.total,f.used)||1,sh=optShownDomains();
+  const tot=isFinite(f.total)?f.total:f.used,cls=f.used>f.total?"err":isFinite(f.total)&&f.used>=tot*.9?"warn":"ok",base=Math.max(tot,f.used)||1,sh=optShownDomains();
   const segs=f.by.map((u,j)=>u?`<span class="lic-seg${j%4}${sh.includes(L.doms[j])?(L.doms.every(x=>sh.includes(x))?"":" lic-hl"):" lic-dim"}" style="width:${u/base*100}%" data-tip="${escHtml(`${locName(L.doms[j])}: ${u}${f.lim[j]!=null?` ${i18n("из лимита")} ${f.lim[j]}`:""}`)}"></span>`:"").join("");
-  const lab=L.doms.length>1?f.by.map((u,j)=>`${locName(L.doms[j])} ${u}`).join(", ")+`; ${i18n("всего")} ${f.used} ${i18n("из")} ${f.total}`:`${f.used} ${i18n("из")} ${f.total}`;
+  const lab=L.doms.length>1?f.by.map((u,j)=>`${locName(L.doms[j])} ${u}`).join(", ")+`; ${i18n("всего")} ${f.used} ${i18n("из")} ${licTot(f.total)}`:`${f.used} ${i18n("из")} ${licTot(f.total)}`;
   // Общий ключ: доли раскрашены по доменам (как метки доменов), превышение — красная черта на границе пула
   const mark=f.used>f.total?`<i class="lic-lim" style="left:${f.total/base*100}%" data-tip="${escHtml(`${i18n("В ключе")}: ${f.total}`)}"></i>`:"";
   return`<div class="lic-bar lic-bar-${L.doms.length>1?"dom":cls}" role="img" aria-label="${escHtml(lab)}">${segs}${mark}</div>`;
 }
+// Кто занимает функцию: GET /licenses?domainId — owners (uid) и ownersTotal по каждому домену ключа; читается при раскрытии
+function licOwnHtml(L,f){
+  if(L.doms.some(d=>!licOwn[d.id]))return`<span class="sub">${i18n("Загрузка…")}</span>`;
+  let more=0;
+  const chips=L.doms.flatMap((d,j)=>{const o=licOwn[d.id][f.code];if(!o)return[];more+=Math.max(0,o.total-o.owners.length);
+    return o.owners.map(uid=>{const x=find(uid);return`<span class="lic-ownc">${L.doms.length>1?`<i class="lic-sw lic-seg${j%4}" data-tip="${escHtml(locName(d))}"></i>`:""}${escHtml(x?locName(x.n):LIC_NAMES[uid]||uid)}</span>`})}).join("");
+  return chips?chips+(more?`<span class="sub">${i18n("и ещё")} ${more}</span>`:""):`<span class="sub">${i18n("Сервер не назвал объекты")}</span>`;
+}
 function licFeatRow(L,f){
-  const free=f.total-f.used,key=`${L.id}:${f.code}`,owners=f.code==="cameras"?null:LIC_OWNERS[f.code]||[];
-  const ownTxt=f.code==="cameras"&&L.doms.length?`<button type="button" class="lk lk-act" ${onEv("click",["licShowCams",L.id,f.used>f.total])}>${i18n(f.used>f.total?"Без лицензии: ":"Показать камеры")+(f.used>f.total?f.used-f.total:"")}</button>`
-    :f.used?`<button type="button" class="lk lk-act" aria-expanded="${licOpen.has(key)}" ${onEv("click",["licToggle",key])}>${i18n("Кто занимает")}: ${f.used}</button>`:`<span class="sub">${i18n("не используется")}</span>`;
-  const chips=owners?f.by.flatMap((u,j)=>(owners[j]||[]).slice(0,u).map(x=>`<span class="lic-ownc">${L.doms.length>1?`<i class="lic-sw lic-seg${j%4}" data-tip="${escHtml(locName(L.doms[j]))}"></i>`:""}${escHtml(x)}</span>`)).join(""):"";
-  return`<tr class="${f.used>f.total?"lic-over":""}"><td data-tip="${escHtml(i18n(f.n))}">${escHtml(i18n(f.n))}<div class="lic-nbar">${licBar(L,f)}</div></td><td>${licBar(L,f)}</td><td class="lic-num"><b>${f.used}</b> ${i18n("из")} ${f.total}</td>
-    <td class="lic-num" data-h="${free<0?"":escHtml(i18n("свободно"))}">${free<0?`<span class="lic-neg">${i18n("не хватает")} ${-free}</span>`:free}</td><td>${ownTxt}</td></tr>
-    ${owners&&licOpen.has(key)?`<tr class="lic-own"><td></td><td colspan="4">${chips}</td></tr>`:""}`;
+  const fin=isFinite(f.total),free=fin?f.total-f.used:null,key=`${L.id}:${f.code}`,cam=f.code==="cameras";
+  const ownTxt=cam&&L.doms.length?`<button type="button" class="lk lk-act" ${onEv("click",["licShowCams",L.id,f.used>f.total])}>${i18n(f.used>f.total?"Без лицензии: ":"Показать камеры")+(f.used>f.total?f.used-f.total:"")}</button>`
+    :f.used&&can("listLicenses")?`<button type="button" class="lk lk-act" aria-expanded="${licOpen.has(key)}" ${onEv("click",["licToggle",key,L.id])}>${i18n("Кто занимает")}: ${f.used}</button>`:f.used?"":`<span class="sub">${i18n("не используется")}</span>`;
+  return`<tr class="${f.used>f.total?"lic-over":""}"><td data-tip="${escHtml(i18n(f.n))}">${escHtml(i18n(f.n))}<div class="lic-nbar">${licBar(L,f)}</div></td><td>${licBar(L,f)}</td><td class="lic-num"><b>${f.used}</b> ${i18n("из")} ${escHtml(licTot(f.total))}</td>
+    <td class="lic-num" data-h="${free!=null&&free<0?"":escHtml(i18n("свободно"))}">${free==null?"—":free<0?`<span class="lic-neg">${i18n("не хватает")} ${-free}</span>`:free}</td><td>${ownTxt}</td></tr>
+    ${!cam&&licOpen.has(key)?`<tr class="lic-own"><td></td><td colspan="4">${licOwnHtml(L,f)}</td></tr>`:""}`;
 }
 // Домены ключа: у каждого — его доля пула и лимиты; домен вне выбора — бледнее, домен без связи — с пометкой
 function licDomRow(L){
-  const sh=optShownDomains(),cam=L.feats.find(f=>f.code==="cameras");
+  const sh=optShownDomains(),cam=L.feats.find(f=>f.code==="cameras"),rm=!L.none&&can("patchLicenseKey");
   return`<div class="lic-doms">${L.doms.map((d,j)=>{const ns=(d.servers||[]).length;
     const lims=L.feats.filter(f=>f.lim[j]!=null).map(f=>`<span class="${f.by[j]>=f.lim[j]?"lic-warn":""}">${escHtml(i18n(f.n))} ${f.by[j]} ${i18n("из")} ${f.lim[j]}</span>`);
     return`<span class="lic-dom${sh.includes(d)?"":" lic-dim"}">${L.doms.length>1?`<i class="lic-sw lic-seg${j%4}${sh.includes(d)&&!L.doms.every(x=>sh.includes(x))?" lic-hl":""}"></i>`:""}<button type="button" class="lk" ${onEv("click",["licGoDomLic",d.id])}>${escHtml(locName(d))}</button>
     <span class="sub">${ns} ${i18n(plural(ns,"сервер|сервера|серверов"))}${cam&&L.doms.length>1?` · ${i18n("камер")} ${cam.by[j]}`:""}${d.online===false?` · ${i18n("нет связи")}`:""}${lims.length?` · ${i18n("лимит")}: ${lims.join(", ")}`:""}</span>
-    ${L.none?"":`<button type="button" class="lic-rm" data-tip="${escHtml(i18n("Снять с ключа"))}" aria-label="${escHtml(`${i18n("Снять с ключа")}: ${locName(d)}`)}" ${onEv("click",["licRmDom",L.id,String(L.dom[j])])}>${lu("x",12)}</button>`}</span>`}).join("")}</div>`;
+    ${rm?`<button type="button" class="lic-rm" data-tip="${escHtml(i18n("Снять с ключа"))}" aria-label="${escHtml(`${i18n("Снять с ключа")}: ${locName(d)}`)}" ${onEv("click",["licRmDom",L.id,String(L.dom[j])])}>${lu("x",12)}</button>`:""}</span>`}).join("")}</div>`;
 }
 function licCard(K){
   const L=licData(K),ro=L.state==="offline",sh=optShownDomains(),shared=L.doms.length>1;
   const exp=L.exp?new Intl.DateTimeFormat("ru-RU",{day:"numeric",month:"long",year:"numeric"}).format(L.exp):i18n("бессрочно");
   const outside=L.doms.filter(d=>!sh.includes(d));
-  const acts=L.none?`<button type="button" class="btn s pri" ${onEv("click",["licWzOpen","",String(L.dom[0])])}>${i18n("Добавить ключ…")}</button>`
-    :`<button type="button" class="btn s" ${ro?"disabled":""} ${onEv("click",["licWzOpen",L.id])}>${i18n(L.doms.length?"Домены и лимиты…":"Назначить домены…")}</button><button type="button" class="btn s" ${ro?"disabled":""} ${onEv("click",["licLoadKey",L.id])}>${i18n("Заменить ключ…")}</button>`;
-  return`<div class="card lic-card lic-${L.state}" data-lic="${L.id}"><div class="ch lic-hd"><span class="lic-dn">${escHtml(licKeyName(L))}</span>${shared?`<span class="lic-st lic-st-mu">${i18n("Общий")} · ${L.doms.length} ${i18n(plural(L.doms.length,"домен|домена|доменов"))}</span>`:""}${licStateChip(L)}
+  const acts=L.none?(can("createLicenseKey")?`<button type="button" class="btn s pri" ${onEv("click",["licWzOpen","",String(L.dom[0])])}>${i18n("Добавить ключ…")}</button>`:"")
+    :`${can("patchLicenseKey")?`<button type="button" class="btn s" ${ro?"disabled":""} ${onEv("click",["licWzOpen",L.id])}>${i18n(L.doms.length?"Домены и лимиты…":"Назначить домены…")}</button>`:""}<button type="button" class="btn s" ${ro?"disabled":""} ${onEv("click",["licLoadKey",L.id])}>${i18n("Заменить ключ…")}</button>`;
+  const ed=L.edition&&L.edition!=="free"?`<div><span>${i18n("Редакция")}</span><b>${escHtml(L.edition)}</b></div>`:"";
+  return`<div class="card lic-card lic-${L.state}" data-lic="${escHtml(L.id)}"><div class="ch lic-hd"><span class="lic-dn">${escHtml(licKeyName(L))}</span>${licEdChip(L)}${shared?`<span class="lic-st lic-st-mu">${i18n("Общий")} · ${L.doms.length} ${i18n(plural(L.doms.length,"домен|домена|доменов"))}</span>`:""}${licStateChip(L)}
       <span class="lic-acts">${acts}</span></div>
     <div class="cb">
-      ${L.none?"":`<div class="lic-meta"><div><span>${i18n("Тип")}</span><b>${escHtml(L.product)}</b></div><div><span>${i18n("Серийный номер")}</span><b>${escHtml(L.serial)}</b></div>
-        <div><span>${i18n("Действует до")}</span><b class="${L.state==="expiring"?"lic-warn":""}">${escHtml(exp)}</b></div><div><span>${i18n("Серверов")}</span><b>${L.doms.reduce((a,d)=>a+(d.servers||[]).length,0)}</b></div></div>`}
-      ${L.doms.length?licDomRow(L):`<div class="nt" role="note">${i18n("Ключ не назначен ни одному домену, поэтому его лицензии никто не использует. Чтобы назначить домены, нажать «Назначить домены…».")}</div>`}
+      ${L.none?"":`<div class="lic-meta"><div><span>${i18n("Тип")}</span><b>${escHtml(L.product)}</b></div>${ed}<div><span>${i18n("Серийный номер")}</span><b>${escHtml(L.serial)}</b></div>
+        <div><span>${i18n("Действует до")}</span><b class="${L.state==="expiring"||L.state==="expired"?"lic-warn":""}">${escHtml(exp)}</b></div><div><span>${i18n("Серверов")}</span><b>${L.doms.reduce((a,d)=>a+(d.servers||[]).length,0)}</b></div></div>`}
+      ${L.doms.length?licDomRow(L):`<div class="nt" role="note">${i18n(can("patchLicenseKey")?"Ключ не назначен ни одному домену, поэтому его лицензии никто не использует. Чтобы назначить домены, нажать «Назначить домены…».":"Ключ не назначен ни одному домену, поэтому его лицензии никто не использует.")}</div>`}
       ${L.none?`<div class="nt err" role="status">${i18n("У домена нет ключа, поэтому его камеры и детекторы не работают. Добавить ключ или назначить домену общий ключ.")}</div>`:""}
       ${shared?`<div class="nt" role="note">${outside.length?`${i18n("Ключ общий с")} ${outside.map(locName).join(", ")}: ${i18n("консоль показывает их долю бледнее, но эта доля занимает тот же пул.")}`:i18n("Домены берут лицензии из одного пула. Свободную лицензию получает домен, который первым подключит устройство. Лимит домена — это наибольшее число лицензий, которое домен может взять.")}</div>`:""}
       ${L.stateText?`<div class="nt err" role="status">${escHtml(i18n(L.stateText))}</div>`:""}
       ${L.feats.length?`<table class="lic-tb"><colgroup><col class="lic-c1"><col class="lic-c2"><col class="lic-c3"><col class="lic-c4"><col class="lic-c5"></colgroup>
         <tr><th>${i18n("Функция")}</th><th>${i18n(shared?"Занято по доменам":"Занято")}</th><th class="lic-num">${i18n("Сколько")}</th><th class="lic-num">${i18n("Свободно")}</th><th></th></tr>
         ${L.feats.map(f=>licFeatRow(L,f)).join("")}</table>`:""}
-      ${L.none?"":`<div class="lic-foot">${L.doms.length>1?`<button type="button" class="btn s" ${ro?"disabled":""} ${onEv("click",["licRmAll",L.id])}>${i18n("Снять все домены…")}</button>`:""}<button type="button" class="btn s danger" ${ro?`disabled data-tip="${escHtml(i18n("Нет связи с доменами ключа"))}"`:""} ${onEv("click",["licDelKey",L.id])}>${i18n("Удалить ключ…")}</button></div>`}
+      ${L.none?"":`<div class="lic-foot">${L.doms.length>1&&can("patchLicenseKey")?`<button type="button" class="btn s" ${ro?"disabled":""} ${onEv("click",["licRmAll",L.id])}>${i18n("Снять все домены…")}</button>`:""}${can("deleteLicenseKey")?`<button type="button" class="btn s danger" ${ro?`disabled data-tip="${escHtml(i18n("Нет связи с доменами ключа"))}"`:""} ${onEv("click",["licDelKey",L.id])}>${i18n("Удалить ключ…")}</button>`:""}</div>`}
     </div></div>`;
 }
 function licUI(o){
-  const doms=optShownDomains(),keys=licShownKeys(),iss=licIssues();
-  let body=`<div class="op-where">${lu("id-card")}<span>${i18n("Ключ действует на один домен или на несколько. Домены одного ключа берут лицензии из общего пула. Лицензии разных ключей не складываются.")}</span>${doms.length>1?"":`<button type="button" class="lk lk-act" ${onEv("click",["pickDomain",""])}>${i18n("Все домены")}</button>`}</div>`;
-  body+=`<div class="lic-tools"><button type="button" class="btn pri s" ${onEv("click",["licWzOpen",""])}>${lu("plus")}${i18n("Добавить ключ…")}</button></div>`;
+  if(licKeysSt===null)licKeysLoad();
+  const doms=optShownDomains(),hd=sub=>mainHd("Опции",`<span class="hd-ic">${lu(o.i)}</span>${o.n}`,sub);
+  const where=`<div class="op-where">${lu("id-card")}<span>${i18n("Ключ действует на один домен или на несколько. Домены одного ключа берут лицензии из общего пула. Лицензии разных ключей не складываются.")}</span>${doms.length>1?"":`<button type="button" class="lk lk-act" ${onEv("click",["pickDomain",""])}>${i18n("Все домены")}</button>`}</div>`;
+  if(licKeysSt!=="ok"){
+    const msg=licKeysSt==="loading"?`<p class="sub" role="status">${i18n("Консоль читает ключи с сервера…")}</p>`
+      :licKeysSt==="off"?`<div class="nt" role="note">${i18n("Система не показывает ключи лицензий. Ключи можно посмотреть в Axxon One.")}</div>`
+      :`<div class="nt err" role="alert">${i18n("Консоль не прочла ключи.")} ${escHtml(licKeysErr)} <button type="button" class="lk lk-act" ${onEv("click",["licKeysRetry"])}>${i18n("Повторить")}</button></div>`;
+    paintMain(hd("")+`<div class="sc op-page">${where}${msg}</div>`);return;
+  }
+  const keys=licShownKeys(),iss=licIssues();
+  let body=where;
+  if(can("createLicenseKey"))body+=`<div class="lic-tools"><button type="button" class="btn pri s" ${onEv("click",["licWzOpen",""])}>${lu("plus")}${i18n("Добавить ключ…")}</button></div>`;
+  if(!LIC_KEYS.length)body+=`<div class="nt" role="note">${i18n("В системе нет ни одного ключа. Без ключа камеры не работают. Чтобы добавить ключ, нажать «Добавить ключ…».")}</div>`;
   if(iss.length)body+=`<div class="card lic-att"><div class="ch">${i18n("Требует внимания")}: ${iss.length}</div><div class="cb"><ul class="lic-iss">${iss.map(x=>`<li class="lic-l${x.lvl}"><button type="button" class="lk" ${onEv("click",["licGoKey",x.k.id])}>${escHtml(x.t)}</button></li>`).join("")}</ul></div></div>`;
   else body+=`<p class="sub">${i18n("Все ключи действуют. Свободные лицензии есть.")}</p>`;
   body+=keys.map(licCard).join("");
-  paintMain(mainHd("Опции",`<span class="hd-ic">${lu(o.i)}</span>${o.n}`,`${i18n("Ключи")}: ${keys.filter(k=>!k.none).length} · ${doms.length>1?`${i18n("Домены")}: ${doms.length}`:escHtml(locName(doms[0]||{name:""}))}`)+`<div class="sc op-page">${body}</div>`);
+  paintMain(hd(`${i18n("Ключи")}: ${keys.filter(k=>!k.none).length} · ${doms.length>1?`${i18n("Домены")}: ${doms.length}`:escHtml(locName(doms[0]||{name:""}))}`)+`<div class="sc op-page">${body}</div>`);
 }
-function licToggle(k){if(licOpen.has(k))licOpen.delete(k);else licOpen.add(k);sysUI()}
-function licGoKey(id){const el=document.querySelector(`[data-lic="${id}"]`);if(!el)return;el.scrollIntoView({block:"start",behavior:"smooth"});accFlash(()=>[el.querySelector(".lic-hd")])}
+function licToggle(key,kid){
+  if(licOpen.has(key)){licOpen.delete(key);sysUI();return}
+  licOpen.add(key);
+  const L=licKeys().find(x=>x.id===kid),need=(L?L.doms:[]).filter(d=>!licOwn[d.id]);
+  const n=licLoadN;
+  if(need.length)Promise.all(need.map(d=>API.get("/licenses",{domainId:d.id}).then(r=>{if(n!==licLoadN)return;licOwn[d.id]=Object.fromEntries(r.items.map(x=>[x.kind,{owners:x.owners||[],total:x.ownersTotal??(x.owners||[]).length}]))},
+    ()=>{if(n===licLoadN)licOwn[d.id]={}}))).then(licOwnNames).then(licRepaint);
+  sysUI();
+}
+// Имена владельцев, которых нет в дереве (СКУД, детекторы): GET /units?ids — частями по idsMax
+function licOwnNames(){
+  const ids=[...new Set(Object.values(licOwn).flatMap(o=>Object.values(o).flatMap(x=>x.owners)))].filter(u=>!find(u)&&!LIC_NAMES[u]),n=LIM.idsMax||200,parts=[];
+  for(let i=0;i<ids.length;i+=n)parts.push(ids.slice(i,i+n));
+  return Promise.all(parts.map(p=>API.get("/units",{ids:p.join(","),limit:p.length}).then(r=>r.items.forEach(u=>{LIC_NAMES[u.uid]=u.name}),()=>{})));
+}
+function licGoKey(id){const el=document.querySelector(`[data-lic="${CSS.escape(id)}"]`);if(!el)return;el.scrollIntoView({block:"start",behavior:"smooth"});accFlash(()=>[el.querySelector(".lic-hd")])}
 function licLoadKey(id){toast(i18n("В макете ключ заменить нельзя. В системе нужно выбрать файл ключа или ввести серийный номер, затем активировать ключ. Домены и лимиты останутся."))}
 function licGoHw(id){navMark();goApp("hw");domainFilter=id;sel=id;tab="gen";open.add(id);renderDomainMenu();applyFiltersFromState();paint();hwFlashLanding()}
 // Камеры ключа: один домен — фильтр на него; общий ключ — все домены, открыты домены ключа
@@ -40287,24 +40556,50 @@ function licShowCams(kid,over){
   applyFiltersFromState();paint();hwFlashLanding();
 }
 
-// ── Изменения ключей (заглушка: в памяти страницы) ──
-function licKeyOf(i){return LIC_KEYS.find(x=>x.dom.includes(i))||null}
-// Сколько занято доменом сейчас — по его ключу или без ключа
+// ── Изменения ключей: PATCH /licenses/keys/{id} (домены и лимиты одним вызовом), DELETE, отмена — тем же API ──
+function licKeyOf(i){licSync();return LIC_KEYS.find(x=>x.dom.includes(i))||null}
+// Сколько занято доменом сейчас — по его ключу; у домена без ключа сервер счётчиков не даёт
 function licDomUse(i){
   const k=licKeyOf(i);
   if(k){const j=k.dom.indexOf(i);return Object.fromEntries(Object.entries(k.f).map(([c,v])=>[c,v[0][j]||0]))}
-  return{...(LIC_ORPHAN[i]||{})};
+  return{};
 }
-// Снять домен с ключа: вернуть, сколько он занимал
-function licDetach(i){
-  const u=licDomUse(i),k=licKeyOf(i);
-  if(k){const j=k.dom.indexOf(i);k.dom.splice(j,1);Object.values(k.f).forEach(v=>v[0].splice(j,1));Object.values(k.lim||{}).forEach(a=>a.splice(j,1))}
-  delete LIC_ORPHAN[i];
-  return u;
-}
-function licSnap(){return JSON.stringify({k:LIC_KEYS,o:LIC_ORPHAN,s:licSeq})}
-function licRestore(s){const x=JSON.parse(s);LIC_KEYS=x.k;LIC_ORPHAN=x.o;licSeq=x.s}
 function licRepaint(){if(app==="sys"&&sys==="lic")sysUI()}
+// Лимиты ключа в виде мастера: lim[код][номер домена] = лимит или null
+function licLimObj(k){return Object.fromEntries(Object.entries(k.lim||{}).map(([c,a])=>[c,Object.fromEntries(k.dom.map((i,j)=>[i,a[j]??null]))]))}
+// Тело PATCH: домены целиком и лимит каждой пары «домен — функция»; у ключа на один домен лимитов нет (null снимает прежний)
+function licPatchBody(k,ids,lim){
+  const many=ids.length+(k.hid||[]).length>1;
+  return{domainIds:[...(k.hid||[]),...ids.map(i=>domains[i].id)],
+    limits:ids.flatMap(i=>Object.keys(k.f).map(c=>{const v=many?lim?.[c]?.[i]:null;return{domainId:domains[i].id,feature:c,limit:v==null||v===""?null:+v}}))};
+}
+// Снимок для «Отменить»: домены и лимиты всех ключей, как их вернул сервер
+function licSnapOne(k){return{id:k.id,domainIds:k.api.domainIds.slice(),limits:k.api.features.flatMap(f=>f.domains.map(d=>({domainId:d.domainId,feature:f.code,limit:d.limit??null})))}}
+// ids — номера доменов, которые получит ключ k: снимок — сам ключ и ключи, у которых эти домены сейчас
+function licSnap(k,ids){return LIC_KEYS.filter(x=>x.id===k.id||x.dom.some(i=>ids.includes(i))).map(licSnapOne)}
+// Версии ключей снимка после записи: «Отменить» не перепишет чужую правку, сделанную после
+function licSnapVer(snap){snap.forEach(s=>{s.after=LIC_KEYS.find(k=>k.id===s.id)?.version??null})}
+// Отмена: тот же PATCH с прежними доменами и лимитами (LicenseKeyPatch). Сначала ключи, которые отдают домены: домен,
+// который вернётся на прежний ключ, сервер снимет с нового в том же вызове
+async function licRestore(snap){
+  try{
+    await licKeysLoad(true);
+    const cur=id=>LIC_KEYS.find(k=>k.id===id),gives=s=>cur(s.id).api.domainIds.filter(d=>!s.domainIds.includes(d)).length;
+    if(snap.some(s=>!cur(s.id)||cur(s.id).version!==s.after)){toast(i18n("Ключи изменили после этой правки, поэтому консоль её не отменила"));return}
+    const same=s=>{const c=licSnapOne(cur(s.id));return JSON.stringify([c.domainIds,c.limits])===JSON.stringify([s.domainIds,s.limits])};
+    const todo=snap.filter(s=>!same(s)).sort((a,b)=>gives(b)-gives(a));
+    for(const s of todo){const k=cur(s.id);if(!k)continue;await API.patch(`/licenses/keys/${s.id}`,{domainIds:s.domainIds,limits:s.limits.filter(l=>s.domainIds.includes(l.domainId))},k.version);await licKeysLoad(true)}
+    toast(i18n("Изменение отменено"));
+  }catch(e){toast(problemText(e));licKeysLoad(true)}
+}
+// Записать домены и лимиты ключа; тост с «Отменить»
+function licWrite(k,ids,lim,msg){
+  const snap=licSnap(k,ids);
+  return API.patch(`/licenses/keys/${k.id}`,licPatchBody(k,ids,lim),k.version).then(()=>licKeysLoad(true)).then(()=>{
+    licSnapVer(snap);
+    toastAction("licrm",msg,i18n("Отменить"),()=>licRestore(snap),10000);
+  },e=>{toast(problemText(e));licKeysLoad(true)});
+}
 // Что пропадёт и что останется, если снять домены с ключа
 function licRmHtml(k,ids){
   const L=licData({...k,doms:licDoms(k)}),rest=k.dom.filter(i=>!ids.includes(i)).map(i=>escHtml(locName(domains[i])));
@@ -40319,68 +40614,130 @@ function licRmHtml(k,ids){
 function licRmDom(kid,i){
   i=+i;const k=LIC_KEYS.find(x=>x.id===kid);if(!k||!k.dom.includes(i))return;
   askConfirm("Снять домен с ключа?",licRmHtml(k,[i]),"","Снять с ключа",()=>{
-    const snap=licSnap();LIC_ORPHAN[i]=licDetach(i);licRepaint();
-    toastAction("licrm",`${locName(domains[i])} ${i18n("снят с ключа")} ${k.serial}`,i18n("Отменить"),()=>{licRestore(snap);licRepaint()},10000);
+    licWrite(k,k.dom.filter(x=>x!==i),licLimObj(k),`${locName(domains[i])} ${i18n("снят с ключа")} ${k.serial}`);
   },{html:true,typeCount:1,countLabel:"Чтобы подтвердить, ввести число доменов, которые вы снимаете с ключа"});
 }
-
 // Снять с ключа все его домены: ключ остаётся, его можно назначить снова
 function licRmAll(kid){
   const k=LIC_KEYS.find(x=>x.id===kid);if(!k||!k.dom.length)return;const ids=k.dom.slice();
   askConfirm("Снять все домены с ключа?",licRmHtml(k,ids),"","Снять все домены",()=>{
-    const snap=licSnap();ids.forEach(i=>{LIC_ORPHAN[i]=licDetach(i)});licRepaint();
-    toastAction("licrm",`${i18n("С ключа")} ${k.serial} ${i18n("сняты домены")}: ${ids.length}`,i18n("Отменить"),()=>{licRestore(snap);licRepaint()},10000);
+    licWrite(k,[],{},`${i18n("С ключа")} ${k.serial} ${i18n("сняты домены")}: ${ids.length}`);
   },{html:true,typeCount:ids.length,countLabel:"Чтобы подтвердить, ввести число доменов, которые вы снимаете с ключа"});
 }
-// Удалить ключ: его домены остаются без лицензий; сам ключ можно добавить снова из файла или по серийному номеру
+// Файл с сервера: ссылка stub:// — подставной файл стенда, его браузер не скачает, поэтому консоль говорит, что скачала бы
+function licDownload(url,name){
+  if(/^stub:/.test(url)){toast(`${i18n("В макете файл не скачивается. В системе браузер сохранит файл")} ${name}`);return}
+  const a=document.createElement("a");a.href=url;a.download=name||"";document.body.appendChild(a);a.click();a.remove();
+}
+// Файл ключа перед удалением (0.60.0): GET /licenses/keys/{id}/file даёт ссылку на короткое время — берём её перед самым скачиванием
+function licSaveFile(id){
+  const k=LIC_KEYS.find(x=>x.id===id);if(!k)return;
+  API.get(`/licenses/keys/${id}/file`).then(r=>licDownload(r.url,`${k.serial}.lic`)).catch(e=>toast(problemText(e)));
+}
+// Удалить ключ: его домены остаются без лицензий. «Отменить» добавляет ключ снова — тем же файлом (сервер снова держит его
+// временным) или тем же серийным номером — и возвращает домены и лимиты
 function licDelKey(kid){
   const k=LIC_KEYS.find(x=>x.id===kid);if(!k)return;
   const L=licData({...k,doms:licDoms(k)});
   const lost=k.dom.map((i,j)=>{const items=L.feats.filter(f=>f.by[j]).map(f=>`${escHtml(i18n(f.n))} ${f.by[j]}`);
     return`<li><b>${escHtml(locName(domains[i]))}</b>: ${items.length?`${items.join(", ")} — ${i18n("эти устройства перестанут работать, пока домен не получит ключ")}`:i18n("лицензий сейчас не занимает")}</li>`}).join("");
+  const save=can("getLicenseKeyFile")?`<div class="lic-save"><button type="button" class="btn s" ${onEv("click",["licSaveFile",k.id])}>${lu("download")}${i18n("Сохранить файл ключа")}</button><span class="sub">${i18n("Файл нужен, чтобы вернуть ключ без интернета.")}</span></div>`:"";
   const msg=`<p>${i18n("Ключ")} <b>${escHtml(k.serial!=="—"?k.serial:k.product)}</b> ${i18n("будет удалён")}${k.dom.length?`, ${i18n("его домены останутся без ключа")}`:""}.</p>
-    <div class="lw-cf lw-cf-lost"><b>${i18n("Пропадёт")}</b><ul><li>${i18n("лицензии ключа")}: ${L.feats.map(f=>`${escHtml(i18n(f.n))} ${f.total}`).join(", ")||"—"}</li>${lost}${Object.keys(k.lim||{}).length?`<li>${i18n("лимиты доменов в ключе")}</li>`:""}</ul></div>
-    <div class="lw-cf"><b>${i18n("Останется")}</b><ul><li>${k.dom.length?`${i18n("домены")} ${k.dom.map(i=>escHtml(locName(domains[i]))).join(", ")} ${i18n("— их камеры, архив и настройки")}`:i18n("домены и их настройки, потому что у ключа нет доменов")}</li><li>${i18n("ключ можно добавить снова из файла или по серийному номеру")}</li></ul></div>`;
+    <div class="lw-cf lw-cf-lost"><b>${i18n("Пропадёт")}</b><ul><li>${i18n("лицензии ключа")}: ${L.feats.map(f=>`${escHtml(i18n(f.n))} ${licTot(f.total)}`).join(", ")||"—"}</li>${lost}${Object.keys(k.lim||{}).length?`<li>${i18n("лимиты доменов в ключе")}</li>`:""}</ul></div>
+    <div class="lw-cf"><b>${i18n("Останется")}</b><ul><li>${k.dom.length?`${i18n("домены")} ${k.dom.map(i=>escHtml(locName(domains[i]))).join(", ")} ${i18n("— их камеры, архив и настройки")}`:i18n("домены и их настройки, потому что у ключа нет доменов")}</li><li>${i18n("ключ можно добавить снова из файла или по серийному номеру")}</li></ul></div>${save}`;
   askConfirm("Удалить ключ?",msg,"","Удалить ключ",()=>{
-    const snap=licSnap();k.dom.slice().forEach(i=>{LIC_ORPHAN[i]=licDetach(i)});LIC_KEYS=LIC_KEYS.filter(x=>x.id!==kid);licRepaint();
-    toastAction("licdel",`${licKeyName(k)} ${i18n("удалён")}`,i18n("Отменить"),()=>{licRestore(snap);licRepaint();setTimeout(()=>licGoKey(kid),60)},10000);
+    const s=licSnapOne(k),back=k.fileId?{fileId:k.fileId}:{serial:k.serial};
+    API.del(`/licenses/keys/${k.id}`,k.version).then(()=>licKeysLoad(true)).then(()=>{
+      if(!can("createLicenseKey")||(s.domainIds.length&&!can("patchLicenseKey"))){toast(`${licKeyName(k)} ${i18n("удалён")}`);return}
+      toastAction("licdel",`${licKeyName(k)} ${i18n("удалён")}`,i18n("Отменить"),()=>licUndel(back,s),10000);
+    },e=>{toast(problemText(e));licKeysLoad(true)});
   },{html:true,typeCount:1});
+}
+function licUndel(back,s){
+  API.post("/licenses/keys",back).then(n=>s.domainIds.length?API.patch(`/licenses/keys/${n.id}`,{domainIds:s.domainIds,limits:s.limits.filter(l=>n.features.some(f=>f.code===l.feature))},n.version).then(()=>n):n)
+    .then(n=>licKeysLoad(true).then(()=>setTimeout(()=>licGoKey(n.id),60))).catch(e=>{toast(problemText(e));licKeysLoad(true)});
 }
 
 // ── Мастер ключа: «Ключ → Домены → Лимиты → Проверка». Устроен как «Новое правило»: wzPaintBm, wzBarHtml, wzFootHtml ──
+// Новый ключ сервер активирует на шаге «Ключ» (POST /licenses/keys): только тогда известно, что в ключе, — по этому
+// строятся лимиты. Домены и лимиты мастер пишет в конце одним PATCH. Мастер закрыли после активации — ключ остаётся
+// в списке без доменов. Способы: файл ключа, серийный номер, бесплатная версия, без интернета —
+// по документации Axxon One 3.0 (утилита активации; контракт 0.61.0): бесплатная версия — через интернет одним шагом
+// (POST /licenses/keys {edition: free}); без интернета — файл запроса домена без номера ({domainId}, для бесплатной версии
+// ещё edition: free), затем файл ключа с сайта активации
 const LW_STEPS=[{k:"key",t:"Ключ"},{k:"doms",t:"Домены"},{k:"lim",t:"Лимиты"},{k:"rev",t:"Проверка"}];
-// Что сервер прочтёт из нового ключа — заглушка
-const LIC_NEW={product:"Professional",days:365,f:{cameras:64,faceSearch:8,lpr:4}};
 let lw=null;
 function lwKey(){return lw.kid?LIC_KEYS.find(k=>k.id===lw.kid)||null:null}
-function lwTotals(){const k=lwKey();return k?Object.fromEntries(Object.entries(k.f).map(([c,v])=>[c,v[1]])):LIC_NEW.f}
-function lwKeyOk(){return!!lw.kid||(lw.src==="file"?!!lw.file:/^\d{5}-\d{4}$/.test(lw.serial.trim()))}
+function lwTotals(){const k=lwKey();return k?Object.fromEntries(Object.entries(k.f).filter(([c,v])=>v[1]>0).map(([c,v])=>[c,v[1]])):{}}
+function lwKeyOk(){return!!lw.kid||lw.src==="free"||(lw.src==="serial"?!!lw.serial.trim():!!lw.file?.id)}
 function lwLim(c,i){const v=lw.lim[c]?.[i];return v===undefined?null:v}
 function lwLimOk(){if(lw.doms.size<2)return true;return Object.keys(lwTotals()).every(c=>[...lw.doms].every(i=>{const v=lwLim(c,i);return v==null||(v!==""&&Number.isInteger(+v)&&+v>=0)}))}
-function lwReach(i){return i===0||(lwKeyOk()&&(i===1||(lw.doms.size>0&&(i<3||lwLimOk()))))}
+function lwReach(i){return i===0||(!!lw.kid&&(i===1||(lw.doms.size>0&&(i<3||lwLimOk()))))}
 function lwUnit(c,n){return i18n(plural(n,c==="cameras"?"камера|камеры|камер":"объект|объекта|объектов"))}
-function lwSum(){const k=lwKey(),n=lw.doms.size;return`${escHtml(k?k.product:LIC_NEW.product)}${n?` · ${n} ${i18n(plural(n,"домен|домена|доменов"))}`:""}`}
+function lwSum(){const k=lwKey(),n=lw.doms.size;return`${escHtml(k?k.product:i18n("Новый ключ"))}${n?` · ${n} ${i18n(plural(n,"домен|домена|доменов"))}`:""}`}
+// Способы шага «Ключ» — по операциям системы: файл — uploadFile, без интернета — ещё requestLicenseActivation
+function lwSrcs(){
+  const up=can("uploadFile"),req=up&&can("requestLicenseActivation");
+  return[up&&["file","Файл ключа","Файл ключа от поставщика или с сайта активации."],["serial","Серийный номер","Сервер активирует ключ через интернет."],
+    ["free","Бесплатная версия","Сервер получит ключ бесплатной версии через интернет. Пределы бесплатной версии покажет ключ."],
+    req&&["offline","Без интернета","У сервера нет интернета. Ключ выпустит сайт активации на другом компьютере по файлу запроса."]].filter(Boolean);
+}
 function licWzOpen(kid,domIdx){
   const fresh=()=>{
     const k=kid?LIC_KEYS.find(x=>x.id===kid):null;
-    const doms=new Set(k?k.dom:(domIdx!=null&&domIdx!==""?[+domIdx]:[])),lim={};
-    if(k)Object.entries(k.lim||{}).forEach(([c,a])=>{lim[c]={};k.dom.forEach((i,j)=>{lim[c][i]=a[j]??null})});
-    lw={kid:kid||"",step:k?1:0,src:"file",file:"",serial:"",doms,lim,q:""};
+    const doms=new Set(k?k.dom:(domIdx!=null&&domIdx!==""?[+domIdx]:[]));
+    lw={kid:kid||"",ver:k?k.version:"",isNew:false,step:k?1:0,src:lwSrcs()[0][0],file:null,serial:"",reqDom:domains[[...doms][0]??0]?.id||"",reqFree:false,req:null,err:"",busy:false,doms,lim:k?licLimObj(k):{},q:""};
     if(app!=="sys")goApp("sys");
     licWzRender();
   };
   wzStart("licWz",fresh,s=>s.kid===(kid||""));
 }
 function licWzGo(i){i=+i;if(!lwReach(i))return;lw.step=i;licWzRender()}
-function licWzSet(k,v){lw[k]=v;licWzRender()}
-function licWzFile(){lw.file="axxon-one-55120-7781.key";licWzRender()}
-// Ввод серийного номера: номер стал верным или неверным — перерисовываем мастер (шаги, подвал, «Что в ключе»)
-// и возвращаем фокус в поле с курсором на прежнем месте
+// Другой способ — другой файл: выбранный файл и файл запроса прежнего способа не переходят
+function licWzSet(k,v){if(k==="src"&&lw.src!==v){lw.file=null;lw.req=null;lw.err=""}lw[k]=v;licWzRender()}
+// Ошибки активации словами: неизвестный номер (unknownSerial), ключ уже есть, срок файла вышел
+function licErrText(e){
+  const p=e?.problem||{};
+  if(p.params?.reason==="unknownSerial")return i18n("Сервер не знает этот серийный номер. Проверить номер в письме поставщика.");
+  if(p.code==="IDENTIFIER_TAKEN")return i18n(p.field==="fileId"?"Этот файл уже добавлен как ключ.":"Ключ с этим серийным номером уже есть в списке ключей.");
+  if(p.code==="FILE_EXPIRED")return i18n("Срок файла истёк. Выбрать файл снова.");
+  if(p.code==="SERVER_OFFLINE"&&p.field==="domainId"){const x=p.params?.targetId&&find(p.params.targetId);
+    return`${x?`${i18n("Сервер")} «${locName(x.n)}»`:i18n("Сервер домена")} ${i18n("без связи. Файл запроса можно скачать, когда все серверы домена на связи.")}`}
+  return problemText(e);
+}
+// Файл ключа уходит на сервер сразу (POST /files): активация потом ссылается на него (fileId)
+function licWzPick(files){
+  const f=files&&files[0];if(!f||!lw)return;
+  const me=lw;lw.err="";lw.file={name:f.name,id:"",busy:true};licWzRender();
+  API.post(`/files?name=${encodeURIComponent(f.name)}`,f,{"Content-Type":f.type||"text/plain"})
+    .then(r=>{if(lw!==me)return;lw.file={name:f.name,id:r.id};licWzRender()},e=>{if(lw!==me)return;lw.file=null;lw.err=licErrText(e);licWzRender()});
+}
+// Ввод серийного номера: номер стал пустым или непустым — перерисовываем мастер (подвал) и возвращаем фокус в поле
 function licWzSerial(v){
-  const was=lwKeyOk();lw.serial=v;if(lwKeyOk()===was)return;
-  const el=document.getElementById("lwSerial"),pos=el?el.selectionStart:v.length;
-  licWzRender();
-  const n=document.getElementById("lwSerial");if(n){n.focus();n.setSelectionRange(pos,pos)}
+  const was=lwKeyOk();lw.serial=v;if(lw.err){lw.err="";licWzRender()}else if(lwKeyOk()===was)return;else licWzRender();
+  const n=document.getElementById("lwSerial");if(n){n.focus();n.setSelectionRange(v.length,v.length)}
+}
+// Домен файла запроса и «бесплатная версия»: другой выбор — другой файл запроса
+function licWzReqSet(k,v){lw[k]=v;lw.req=null;lw.err="";licWzRender()}
+// Шаг 1 «Без интернета»: файл запроса активации домена, без номера (Axxon One: «Create an activation request»). Сервер кладёт
+// в него код всех серверов домена; бесплатная версия — с edition: free
+function licWzReq(){
+  if(!lw.reqDom){lw.err=i18n("Выбрать домен.");licWzRender();return}
+  const me=lw;lw.err="";lw.busy=true;licWzRender();
+  API.post("/licenses/activation-request",{domainId:lw.reqDom,...(lw.reqFree?{edition:"free"}:{})}).then(r=>{if(lw!==me)return;lw.busy=false;lw.req={name:r.name,url:r.url};licWzRender();licDownload(r.url,r.name)},
+    e=>{if(lw!==me)return;lw.busy=false;lw.err=licErrText(e);licWzRender()});
+}
+function licWzReqAgain(){if(lw.req)licDownload(lw.req.url,lw.req.name)}
+// «Активировать ключ»: POST /licenses/keys серийным номером или файлом; ключ сразу в списке, мастер идёт к доменам
+function licWzActivate(){
+  if(!lw||lw.kid||!lwKeyOk()||lw.busy)return;
+  const me=lw;lw.busy=true;lw.err="";licWzRender();
+  API.post("/licenses/keys",lw.src==="serial"?{serial:lw.serial.trim()}:lw.src==="free"?{edition:"free"}:{fileId:lw.file.id})
+    .then(k=>licKeysLoad(true).then(()=>{if(lw!==me)return;lw.busy=false;lw.kid=k.id;lw.ver=lwKey()?.version||"";lw.isNew=true;lw.step=1;
+      // Ключ по файлу запроса домена — для этого домена: мастер сразу отмечает его
+      if(lw.src==="offline"){const i=domains.findIndex(d=>d.id===lw.reqDom);if(i>=0)lw.doms.add(i)}
+      licWzRender()}),
+      e=>{if(lw!==me)return;lw.busy=false;lw.err=licErrText(e);licWzRender()});
 }
 function licWzDom(i){i=+i;if(lw.doms.has(i))lw.doms.delete(i);else lw.doms.add(i);licWzRender()}
 function licWzDomQ(v){
@@ -40400,22 +40757,40 @@ function licWzLim(c,i,v){
   const t=lwTotals()[c],live=document.getElementById("lwLive-"+c);if(live)live.innerHTML=lwLiveHtml(c,t);
   const n=document.getElementById("lwNext");if(n)n.disabled=!lwLimOk();
 }
-function lwParsedHtml(){
-  const exp=new Intl.DateTimeFormat("ru-RU",{day:"numeric",month:"long",year:"numeric"}).format(new Date(Date.now()+LIC_NEW.days*864e5));
-  return`<div class="lw-parsed"><div class="lw-ph">${i18n("Что в ключе")}</div><dl class="wz-kv"><dt>${i18n("Тип")}</dt><dd>${escHtml(LIC_NEW.product)}</dd><dt>${i18n("Действует до")}</dt><dd>${escHtml(exp)}</dd>
-    <dt>${i18n("Лицензии")}</dt><dd>${Object.entries(LIC_NEW.f).map(([c,t])=>`${escHtml(i18n(licFeatName(c)))} ${t}`).join(", ")}</dd></dl>
-    <p class="sub">${i18n("В макете консоль не проверяет ключ. Консоль показывает, что сервер прочтёт из ключа.")}</p></div>`;
+// Выбор файла ключа: кнопка-подпись над скрытым полем файла
+function lwPickHtml(label){
+  const f=lw.file;
+  return`<div class="lw-file"><label class="btn${lw.busy?" dis":""}">${lu("paperclip")}${i18n(f?"Выбрать другой файл…":label)}<input type="file" hidden accept=".lic,.key,.txt" ${onEv("change",["licWzPick",onEv.files])}></label>
+    <span class="${f?"":"sub"}">${f?`${escHtml(f.name)}${f.busy?` · ${i18n("загружается…")}`:""}`:i18n("Файл не выбран")}</span></div>`;
+}
+// Активация без интернета: 1) файл запроса домена, 2) сайт активации на другом компьютере, 3) файл ключа
+function lwOffHtml(){
+  const r=lw.req,opts=domains.map(d=>`<option value="${escHtml(d.id)}"${d.id===lw.reqDom?" selected":""}>${escHtml(locName(d))}</option>`).join("");
+  return`<ol class="lw-off">
+    <li><b>${i18n("Скачать файл запроса")}</b>
+      <label class="lw-lab" for="lwReqDom">${i18n("Домен")}</label><select id="lwReqDom" ${lw.busy?"disabled":""} ${onEv("change",["licWzReqSet","reqDom",onEv.value])}>${opts}</select>
+      <label class="lw-nl lw-req-free"><input type="checkbox" ${lw.reqFree?"checked":""} ${lw.busy?"disabled":""} ${onEv("change",["licWzReqSet","reqFree",onEv.checked])}>${i18n("Бесплатная версия")}</label>
+      <div class="lw-file">${r?`<span>${lu("file-check")}${escHtml(r.name)}</span><button type="button" class="lk lk-act" ${onEv("click",["licWzReqAgain"])}>${i18n("Скачать снова")}</button>`
+        :`<button type="button" class="btn" ${lw.busy?"disabled":""} ${onEv("click",["licWzReq"])}>${lu("download")}${i18n("Скачать файл запроса")}</button>`}</div>
+      <p class="sub">${i18n("Серийный номер не нужен. Сервер добавит в файл код всех серверов домена, поэтому все серверы домена должны быть на связи.")}</p></li>
+    <li><b>${i18n("Получить файл ключа")}</b><p class="sub">${i18n(lw.reqFree?"На компьютере с интернетом открыть сайт активации Axxon One, нажать «Activate Free», загрузить файл запроса и скачать файл ключа.":"Отдать файл запроса поставщику или загрузить его на сайт активации Axxon One на компьютере с интернетом. Скачать файл ключа.")}</p></li>
+    <li><b>${i18n("Выбрать файл ключа")}</b>${lwPickHtml("Выбрать файл ключа…")}</li></ol>`;
 }
 function lwKeyHtml(k){
   if(k){const L=licData({...k,doms:licDoms(k)});
-    return`<dl class="wz-kv"><dt>${i18n("Ключ")}</dt><dd>${escHtml(licKeyName(L))}</dd><dt>${i18n("Тип")}</dt><dd>${escHtml(k.product)}</dd>
-      <dt>${i18n("Лицензии")}</dt><dd>${L.feats.map(f=>`${escHtml(i18n(f.n))} ${f.total}`).join(", ")}</dd></dl>
-      <p class="sub">${i18n("Здесь ключ заменить нельзя. Чтобы заменить ключ, нажать «Заменить ключ…» в карточке. Домены и лимиты останутся.")}</p>`}
-  const opt=(v,t,sub)=>`<label class="rl-opt ${lw.src===v?"on":""}"><input type="radio" name="lwSrc" ${lw.src===v?"checked":""} ${onEv("change",["licWzSet","src",v])}><span><b>${i18n(t)}</b><small>${i18n(sub)}</small></span></label>`;
-  return`<div class="rl-opts">${opt("file","Файл ключа","Файл .key от поставщика. Этот способ работает и без интернета.")}${opt("serial","Серийный номер","Сервер активирует ключ через интернет.")}</div>
-    ${lw.src==="file"?`<div class="lw-file"><button type="button" class="btn" ${onEv("click",["licWzFile"])}>${lu("paperclip")}${i18n(lw.file?"Выбрать другой файл…":"Выбрать файл…")}</button><span class="${lw.file?"":"sub"}">${lw.file?escHtml(lw.file):i18n("Файл не выбран")}</span></div>`
-      :`<label class="lw-lab" for="lwSerial">${i18n("Серийный номер")}</label><input id="lwSerial" class="lw-serial" value="${escHtml(lw.serial)}" placeholder="12345-6789" autocomplete="off" spellcheck="false" ${onEv("input",["licWzSerial",onEv.value])} ${onEv("change",["licWzRender"])}><p class="sub">${i18n("Формат: пять цифр, дефис, четыре цифры.")}</p>`}
-    <div id="lwParsed">${lwKeyOk()?lwParsedHtml():""}</div>`;
+    const exp=L.exp?new Intl.DateTimeFormat("ru-RU",{day:"numeric",month:"long",year:"numeric"}).format(L.exp):i18n("бессрочно");
+    return`${lw.isNew?`<div class="nt ok" role="status">${i18n("Сервер активировал ключ. Ключ уже в списке ключей. Назначить домены и лимиты можно сейчас или позже.")}</div>`:""}
+      <dl class="wz-kv"><dt>${i18n("Ключ")}</dt><dd>${escHtml(licKeyName(L))} ${licEdChip(L)}</dd><dt>${i18n("Тип")}</dt><dd>${escHtml(k.product)}</dd><dt>${i18n("Действует до")}</dt><dd>${escHtml(exp)}</dd>
+      <dt>${i18n("Лицензии")}</dt><dd>${L.feats.map(f=>`${escHtml(i18n(f.n))} ${escHtml(licTot(f.total))}`).join(", ")||"—"}</dd></dl>
+      ${lw.isNew?"":`<p class="sub">${i18n("Здесь ключ заменить нельзя. Чтобы заменить ключ, нажать «Заменить ключ…» в карточке. Домены и лимиты останутся.")}</p>`}`}
+  const opt=([v,t,sub])=>`<label class="rl-opt ${lw.src===v?"on":""}"><input type="radio" name="lwSrc" ${lw.src===v?"checked":""} ${lw.busy?"disabled":""} ${onEv("change",["licWzSet","src",v])}><span><b>${i18n(t)}</b><small>${i18n(sub)}</small></span></label>`;
+  const body=lw.src==="file"?lwPickHtml("Выбрать файл…")
+    :lw.src==="serial"?`<label class="lw-lab" for="lwSerial">${i18n("Серийный номер")}</label><input id="lwSerial" class="lw-serial" value="${escHtml(lw.serial)}" autocomplete="off" spellcheck="false" ${onEv("input",["licWzSerial",onEv.value])}><p class="sub">${i18n("Номер — в письме поставщика.")}</p>`
+    :lw.src==="free"?`<p class="sub">${i18n("Нужен интернет на сервере. Без интернета выбрать способ «Без интернета» и отметить «Бесплатная версия».")}</p>`
+    :lwOffHtml();
+  return`<div class="rl-opts">${lwSrcs().map(opt).join("")}</div>${body}
+    ${lw.err?`<p class="lw-err" id="lwErr" role="alert">${escHtml(lw.err)}</p>`:""}
+    <p class="sub">${i18n("Сервер активирует ключ, когда вы нажмёте «Активировать ключ». Потом мастер предложит домены и лимиты.")}</p>`;
 }
 function lwDomsHtml(k){
   const rows=domains.map((d,i)=>{const cur=licKeyOf(i),on=lw.doms.has(i),own=!!k&&cur===k,ns=(d.servers||[]).length,cams=licDomUse(i).cameras||0;
@@ -40436,18 +40811,18 @@ function lwLiveHtml(c,t){
     else if(v===0)w.push(["i",`${n} ${i18n("не получит ни одной лицензии этой функции")}`]);
   });
   if(sum>t)w.push(["w",`${i18n("Сумма лимитов больше пула на")} ${sum-t}: ${i18n("если пул кончится, домен может не получить свой лимит целиком")}`]);
-  if(!nl&&sum<t)w.push(["i",`${i18n("Без ограничения нет ни одного домена")}: ${t-sum} ${i18n("лицензий пула никто не получит")}`]);
-  return`<div class="lw-tot">${i18n("Сумма лимитов")}: <b>${sum}</b> ${i18n("из")} ${t}${nl?` · ${i18n("без ограничения")}: ${nl} ${i18n(plural(nl,"домен|домена|доменов"))}`:""}</div>${w.length?`<ul class="lw-w">${w.map(([c,x])=>`<li class="lw-w-${c}">${x}</li>`).join("")}</ul>`:""}`;
+  if(!nl&&sum<t&&isFinite(t))w.push(["i",`${i18n("Без ограничения нет ни одного домена")}: ${t-sum} ${i18n("лицензий пула никто не получит")}`]);
+  return`<div class="lw-tot">${i18n("Сумма лимитов")}: <b>${sum}</b> ${i18n("из")} ${escHtml(licTot(t))}${nl?` · ${i18n("без ограничения")}: ${nl} ${i18n(plural(nl,"домен|домена|доменов"))}`:""}</div>${w.length?`<ul class="lw-w">${w.map(([c,x])=>`<li class="lw-w-${c}">${x}</li>`).join("")}</ul>`:""}`;
 }
 function lwLimHtml(tot){
   if(lw.doms.size<2)return`<div class="nt" role="note">${i18n("Ключ действует на один домен. Домен берёт весь пул, поэтому лимит не нужен. Лимиты появятся, когда ключ станет общим для нескольких доменов.")}</div>`;
   const ids=[...lw.doms].sort((a,b)=>a-b);
   return`<p class="sub lw-intro">${i18n("Лимит — это наибольшее число лицензий, которое домен может взять из пула. Без ограничения домен берёт все лицензии, которые есть в пуле.")}</p>`+
-    LIC_FEATS.filter(([c])=>tot[c]>0).map(([c,n])=>`<div class="lw-feat"><div class="lw-fh"><b>${escHtml(i18n(n))}</b><span class="sub">${i18n("в ключе")} ${tot[c]}</span></div>
+    Object.keys(tot).sort((a,b)=>licFeatOrder(a)-licFeatOrder(b)).map(c=>[c,licFeatName(c)]).map(([c,n])=>`<div class="lw-feat"><div class="lw-fh"><b>${escHtml(i18n(n))}</b><span class="sub">${i18n("в ключе")} ${escHtml(licTot(tot[c]))}</span></div>
       ${ids.map(i=>{const v=lwLim(c,i),u=licDomUse(i)[c]||0,dn=escHtml(locName(domains[i]));
         return`<div class="lw-row"><span class="lw-dn">${dn}</span><span class="sub lw-used">${i18n("занято")} ${u}</span>
           <label class="lw-nl"><input type="checkbox" ${v==null?"checked":""} ${onEv("change",["licWzNoLim",c,String(i)])}>${i18n("Без ограничения")}</label>
-          <span class="lw-in"${v==null?" hidden":""}><label class="sub" for="lwN-${c}-${i}">${i18n("не больше")}</label><input type="number" id="lwN-${c}-${i}" min="0" max="${tot[c]}" inputmode="numeric" class="lw-num" aria-label="${escHtml(`${dn}, ${i18n(n)}: ${i18n("лимит")}`)}" value="${v??""}" ${v==null?"disabled":""} ${onEv("input",["licWzLim",c,String(i),onEv.value])} ${onEv("change",["licWzRender"])}></span></div>`}).join("")}
+          <span class="lw-in"${v==null?" hidden":""}><label class="sub" for="lwN-${c}-${i}">${i18n("не больше")}</label><input type="number" id="lwN-${c}-${i}" min="0" max="${isFinite(tot[c])?tot[c]:""}" inputmode="numeric" class="lw-num" aria-label="${escHtml(`${dn}, ${i18n(n)}: ${i18n("лимит")}`)}" value="${v??""}" ${v==null?"disabled":""} ${onEv("input",["licWzLim",c,String(i),onEv.value])} ${onEv("change",["licWzRender"])}></span></div>`}).join("")}
       <div class="lw-live" id="lwLive-${c}">${lwLiveHtml(c,tot[c])}</div></div>`).join("");
 }
 // Что изменится — для проверки и для подтверждения
@@ -40465,7 +40840,7 @@ function lwRevHtml(k,tot){
   const lims=ids.length<2?i18n("не нужны, потому что ключ действует на один домен"):ids.map(i=>{const p=Object.keys(tot).filter(c=>tot[c]>0).map(c=>{const v=lwLim(c,i);return v==null?null:`${escHtml(i18n(licFeatName(c)))} ${i18n("не больше")} ${v}`}).filter(Boolean);
     return`<div><b>${escHtml(locName(domains[i]))}</b>: ${p.length?p.join("; "):i18n("без ограничения")}</div>`}).join("");
   const c=lwChanges(k,tot);
-  return`<dl class="wz-kv lw-rev"><dt>${i18n("Ключ")}</dt><dd>${k?escHtml(licKeyName(k)):`${escHtml(LIC_NEW.product)} · ${escHtml(lw.src==="file"?lw.file:lw.serial.trim())}`} ${k?"":chg(0,"Ключ")}</dd>
+  return`<dl class="wz-kv lw-rev"><dt>${i18n("Ключ")}</dt><dd>${escHtml(licKeyName(k))}</dd>
     <dt>${i18n("Домены")}</dt><dd>${ids.map(i=>escHtml(locName(domains[i]))).join(", ")} ${chg(1,"Домены")}</dd>
     <dt>${i18n("Лимиты")}</dt><dd>${lims} ${ids.length>1?chg(2,"Лимиты"):""}</dd></dl>
     ${c.length?`<div class="lw-cf${c.some(x=>x[0]==="w")?" lw-cf-lost":""}"><b>${i18n("Что изменится")}</b><ul>${c.map(([t,x])=>`<li>${x}</li>`).join("")}</ul></div>`:""}
@@ -40473,39 +40848,43 @@ function lwRevHtml(k,tot){
 }
 function licWzRender(){
   if(!lw)return;
-  const st=LW_STEPS[lw.step],k=lwKey(),tot=lwTotals(),last=lw.step===LW_STEPS.length-1;
+  const st=LW_STEPS[lw.step],k=lwKey(),tot=lwTotals(),last=lw.step===LW_STEPS.length-1,act=lw.step===0&&!lw.kid;
   const body=st.k==="key"?lwKeyHtml(k):st.k==="doms"?lwDomsHtml(k):st.k==="lim"?lwLimHtml(tot):lwRevHtml(k,tot);
-  const why=lw.step===0&&!lwKeyOk()?(lw.src==="file"?"Выбрать файл ключа":"Ввести серийный номер: 12345-6789"):lw.step===1&&!lw.doms.size?"Отметить хотя бы один домен":lw.step===2&&!lwLimOk()?"Ввести лимит или отметить «Без ограничения»":"";
-  const title=k?`${escHtml(licKeyName(k))}: ${i18n("домены и лимиты")}`:i18n("Новый ключ");
-  const fin=k?"Сохранить":"Активировать ключ";
-  wzPaintBm("licWz",st.k,"m",title,wzBarHtml(LW_STEPS,lw.step,lwReach,["licWzGo"]),`<div data-lw>${body}</div>`,
-    wzFootHtml({cancel:["wzCancel","licWz"],sum:why?`<span class="lic-warn">${escHtml(i18n(why))}</span>`:lwSum(),back:lw.step?["licWzGo",String(lw.step-1)]:null,
-      next:{id:"lwNext",label:i18n(last?fin:"Далее"),off:last?!lwReach(3):!lwReach(lw.step+1),on:last?["licWzApply"]:["licWzGo",String(lw.step+1)]}}));
+  const why=act&&!lwKeyOk()?{file:"Выбрать файл ключа",serial:"Ввести серийный номер",offline:"Выбрать файл ключа, который дал сайт активации"}[lw.src]
+    :lw.step===1&&!lw.doms.size?"Отметить хотя бы один домен":lw.step===2&&!lwLimOk()?"Ввести лимит или отметить «Без ограничения»":"";
+  const title=!k||lw.isNew?i18n("Новый ключ"):`${escHtml(licKeyName(k))}: ${i18n("домены и лимиты")}`;
+  const next=act?{id:"lwNext",label:i18n(lw.busy?"Сервер активирует ключ…":"Активировать ключ"),off:!lwKeyOk()||lw.busy||!!lw.file?.busy,on:["licWzActivate"]}
+    :{id:"lwNext",label:i18n(last?"Сохранить":"Далее"),off:last?!lwReach(3)||lw.busy:!lwReach(lw.step+1),on:last?["licWzApply"]:["licWzGo",String(lw.step+1)]};
+  wzPaintBm("licWz",st.k,"m",title,wzBarHtml(LW_STEPS,lw.step,lwReach,["licWzGo"]),`<div data-lw>${body}${lw.step&&lw.err?`<p class="lw-err" role="alert">${escHtml(lw.err)}</p>`:""}</div>`,
+    wzFootHtml({cancel:["wzCancel","licWz"],sum:why?`<span class="lic-warn">${escHtml(i18n(why))}</span>`:lwSum(),back:lw.step?["licWzGo",String(lw.step-1)]:null,next}));
   if(st.k==="doms")licWzDomQ(lw.q||"");
 }
+// Запись: PATCH домены и лимиты одним вызовом. Домены, которые уходят с ключа, — после подтверждения вводом числа
 function licWzApply(){
-  const k=lwKey(),ids=[...lw.doms].sort((a,b)=>a-b),removed=k?k.dom.filter(i=>!lw.doms.has(i)):[],st={...lw,doms:new Set(lw.doms)};
+  const k=lwKey();if(!k||lw.busy)return;
+  const ids=[...lw.doms].sort((a,b)=>a-b),removed=k.dom.filter(i=>!lw.doms.has(i)),lim=lw.lim;
   const go=()=>{
-    const snap=licSnap();let key=k;
-    if(!key){key={id:"k"+(++licSeq),product:LIC_NEW.product,serial:st.src==="serial"?st.serial.trim():"55120-7781",days:LIC_NEW.days,state:"active",dom:[],f:Object.fromEntries(Object.entries(LIC_NEW.f).map(([c,t])=>[c,[[],t]])),lim:{}};LIC_KEYS.push(key)}
-    removed.forEach(i=>{LIC_ORPHAN[i]=licDetach(i)});
-    ids.filter(i=>!key.dom.includes(i)).forEach(i=>{const u=licDetach(i);key.dom.push(i);Object.entries(key.f).forEach(([c,v])=>{v[0][key.dom.length-1]=u[c]||0});Object.values(key.lim).forEach(a=>{a[key.dom.length-1]=null})});
-    // Ключ, с которого ушли все домены, остаётся: его можно назначить снова
-    key.lim={};if(key.dom.length>1)Object.keys(key.f).forEach(c=>{const a=key.dom.map(i=>{const v=st.lim[c]?.[i];return v==null||v===""?null:+v});if(a.some(v=>v!=null))key.lim[c]=a});
-    lw=null;wzDrop("licWz");closeBulkModal();
-    if(domainFilter&&!key.dom.includes(domains.findIndex(d=>d.id===domainFilter)))pickDomain("");
-    licRepaint();
-    toastAction("licwz",k?`${licKeyName(key)}: ${i18n("домены и лимиты сохранены")}`:`${licKeyName(key)} ${i18n("активирован")}`,i18n("Отменить"),()=>{licRestore(snap);licRepaint()},10000);
-    setTimeout(()=>licGoKey(key.id),60);
+    const me=lw,snap=licSnap(k,ids);lw.busy=true;lw.err="";licWzRender();
+    API.patch(`/licenses/keys/${k.id}`,licPatchBody(k,ids,lim),k.version).then(()=>licKeysLoad(true)).then(()=>{
+      licSnapVer(snap);
+      if(lw===me){lw=null;wzDrop("licWz");closeBulkModal()}
+      if(domainFilter&&!ids.some(i=>domains[i].id===domainFilter))pickDomain("");
+      licRepaint();
+      toastAction("licwz",`${licKeyName(k)}: ${i18n("домены и лимиты сохранены")}`,i18n("Отменить"),()=>licRestore(snap),10000);
+      setTimeout(()=>licGoKey(k.id),60);
+    },e=>{if(lw===me){lw.busy=false;lw.err=licErrText(e);licWzRender()}else toast(problemText(e));licKeysLoad(true)});
   };
   if(removed.length)askConfirm(removed.length>1?"Снять домены с ключа?":"Снять домен с ключа?",licRmHtml(k,removed),"","Сохранить и снять",go,{html:true,typeCount:removed.length,countLabel:"Чтобы подтвердить, ввести число доменов, которые вы снимаете с ключа"});
   else go();
 }
-WZD.licWz={t:"Ключ лицензии",valid:s=>!s.kid||LIC_KEYS.some(k=>k.id===s.kid),gone:"Черновик устарел. Этого ключа больше нет",lost:"Выбранный ключ, домены и лимиты пропадут.",drop:"Не добавлять",
-  get:()=>document.querySelector("#bmodal.open [data-lw]")?lw:null,set:s=>{s.doms=new Set(s.doms||[]);lw=s},hide:()=>closeBulkModal(),
+// Черновик ключа: ключи ещё не прочтены — черновик не устарел; ключ изменили после открытия мастера — устарел
+function lwSame(s){const k=LIC_KEYS.find(x=>x.id===s.kid);if(!k)return false;const d=[...(s.doms||[])].map(Number).sort((a,b)=>a-b);
+  return JSON.stringify(d)===JSON.stringify(k.dom.slice().sort((a,b)=>a-b))&&JSON.stringify(s.lim||{})===JSON.stringify(licLimObj(k))}
+WZD.licWz={t:"Ключ лицензии",valid:s=>licKeysSt!=="ok"||!s.kid||LIC_KEYS.some(k=>k.id===s.kid&&(!s.ver||k.version===s.ver)),busy:()=>!!lw?.busy,gone:"Черновик устарел. Этого ключа больше нет",lost:"Выбранный способ, файл, домены и лимиты пропадут. Активированный ключ останется в списке ключей.",drop:"Не добавлять",
+  get:()=>document.querySelector("#bmodal.open [data-lw]")?lw:null,set:s=>{s.doms=new Set(s.doms||[]);s.busy=false;if(s.file?.busy)s.file=null;lw=s},hide:()=>closeBulkModal(),
   show:()=>{if(app!=="sys")goApp("sys");licWzRender()},
-  work:s=>!!(s.kid||s.file||(s.serial||"").trim()||(s.doms&&(s.doms.size??s.doms.length))),
-  where:s=>[s.step||0,LW_STEPS.length,LW_STEPS[s.step||0].t],sum:s=>escHtml(s.kid?(LIC_KEYS.find(k=>k.id===s.kid)?.serial||""):`${i18n("новый")} · ${LIC_NEW.product}`)};
+  work:s=>!!(s.isNew||s.file||s.req||(s.serial||"").trim()||(s.kid?!lwSame(s):s.doms&&(s.doms.size??s.doms.length))),
+  where:s=>[s.step||0,LW_STEPS.length,LW_STEPS[s.step||0].t],sum:s=>escHtml(s.kid?(LIC_KEYS.find(k=>k.id===s.kid)?.serial||""):i18n("новый ключ"))};
 // Найденная настройка подсвечивается на открывшейся странице: иначе переход
 // приводит на страницу и бросает искать глазами.
 function flashSetting(){
@@ -47588,7 +47967,7 @@ function navTitle(){
     else if(accSel.startsWith("grp:"))t=accGroupName(accSel.slice(4));
     else if(accSel.startsWith("ug:"))t=`${i18n("Группа пользователей")} «${accUGName(accSel.slice(3))}»`;
     else if(accSel.startsWith("cat:"))t=`${i18n("Каталог")} ${accCat(accSel.slice(4))?.n||""}`;
-    else t=i18n({roles:"Роли",users:"Пользователи",ugroups:"Группы пользователей",groups:"Папки устройств",cats:"Каталоги",streams:"Учётки потоков",check:"Проверка",compare:"Сравнение ролей"}[accSel]||"");
+    else t=i18n({roles:"Роли",users:"Пользователи",ugroups:"Группы пользователей",groups:"Папки устройств",cats:"Каталоги",keys:"Ключи доступа",check:"Проверка",compare:"Сравнение ролей"}[accSel]||"");
   }
   return t?`${sec} › ${t}`:sec;
 }
@@ -49049,7 +49428,7 @@ function closeBulkModal(){
   m.classList.remove("open");
 }
 // Окно создания долго заполнять: случайный клик мимо или Escape его не закрывают
-function bmBackdrop(){if(!document.querySelector("#bmodal .dc-box"))closeBulkModal()}
+function bmBackdrop(){if(!document.querySelector("#bmodal .dc-box")&&!document.querySelector("#bmodal [data-key-secret]"))closeBulkModal()}
 // ── Ассистент ───────────────────────────────────────────────────────────
 // Модель и проверка плана — на бэкенде, здесь только разговор и показ плана. Разговор держит клиент:
 // context возвращается как есть, секреты живут в памяти до конца разговора и никуда не сохраняются.
