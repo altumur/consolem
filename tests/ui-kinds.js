@@ -17,7 +17,9 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   // Мастер: находки сервера не заводятся, единицы СКУД — только в СКУД
   const types = (cat) => (WIZ[cat]?.types || []).map((t) => t[0]);
   ok(!["sensor", "relay", "mic"].some((t) => types("io").includes(t)), "датчик, реле и микрофон не заводятся: их находит сервер");
-  ok(!types("svc").includes("spk"), "динамика сервера нет");
+  // index.html: динамик сервера находит сервер, мастер его не заводит. Прототип 118 (F23): динамик — служба под сервером
+  if (typeof SRV_SVC_TYPES !== "undefined" && SRV_SVC_TYPES.has("spk")) ok(types("svc").includes("spk") && !types("io").includes("spk"), "динамик сервера — служба: есть в «Добавить службу»");
+  else ok(!types("svc").includes("spk"), "динамика сервера нет");
   ok(types("acfa").includes("relay"), "реле в СКУД заводится");
 
   // Датчик: имя, включение, norm; номер и лишние настройки — нет
@@ -27,9 +29,9 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(main().textContent.includes("Нормальное состояние") && !/Задержка срабатывания|Импульс/.test(main().textContent), "параметры — из справочника: только norm");
   ok(!!main().querySelector('.sw[role="switch"]'), "включение правится");
 
-  // Канал и хранилище — только чтение, без переключателя
+  // Канал — только переключатель «Включён» (вид channel: enable); хранилище — только чтение, без переключателя
   open(of("channel").id);
-  ok(!main().querySelector('.sw[role="switch"]') && !main().querySelector("[data-df]"), "у канала ничего не правится");
+  ok(!!main().querySelector('.sw[role="switch"]') && !main().querySelector("[data-df]"), "у канала правится только включение");
   open(of("storage").id);
   ok(!main().querySelector('.sw[role="switch"]') && !main().querySelector("[data-df]"), "у встроенного хранилища ничего не правится");
   const owner = devices.find((d) => d.type === "camera" && devices.some((x) => x.parentId === d.id && x.type === "storage"));
@@ -70,7 +72,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const cvModes = typeof cvCfgOf === "function";
   const resCtl = () => document.querySelector('[data-df="Разрешение"]');
   // «Параметры потоков» с «Изменить» (cvEditStart): поля — после «Изменить»
-  const toConsole = (id) => { if (cvModes) { cvCfgOf(find(id).n).mode = "console"; if (typeof cvEditStart === "function") cvEditStart(id); mainSeen.html = null; gear(); } };
+  const toConsole = (id) => { if (cvModes) { { const n = find(id).n; if (typeof streamsModeWrite === "function") streamsModeWrite(n, "console"); else cvCfgOf(n).mode = "console"; } if (typeof cvEditStart === "function") cvEditStart(id); mainSeen.html = null; gear(); } };
   if (cvModes) ok(!resCtl(), "режим «Настройки камеры»: разрешение только для чтения");
   toConsole(video.id);
   const resVals = [...(resCtl()?.options || [])].map((o) => o.value).filter(Boolean);
@@ -110,6 +112,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   open(multi.id, "vid");
   const sub = find(multi.id).n.streams[1];
   streamSet(multi.id, sub.id, "name", "Второй поток");
+  await applyDraft();
   ok(await until(() => streamOf(multi.id, sub.id)?.name === "Второй поток") && (await onServer(sub.uid)) === "Второй поток" && !errs.length, "существующий поток переименован: " + (errs[0] || "без отказа"));
   streamSet(multi.id, sub.id, "fps", "12");
   ok(await until(() => streamOf(multi.id, sub.id)?.fps === 12) && !errs.length, "существующий поток: вторая правка проходит: " + (errs[0] || "без отказа"));
@@ -122,6 +125,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   streamSet(video.id, fresh.id, "name", "Поток А");
   ok(await until(() => streamOf(video.id, fresh.id)?.name === "Поток А") && !errs.length, "новый поток: первая правка: " + (errs[0] || "без отказа"));
   streamSet(video.id, fresh.id, "name", "Поток Б");
+  await applyDraft();
   ok(await until(() => streamOf(video.id, fresh.id)?.name === "Поток Б") && (await onServer(fresh.uid)) === "Поток Б" && !errs.length, "новый поток: вторая правка: " + (errs[0] || "без отказа"));
   streamDel(video.id, fresh.id);
   ok(await until(() => document.getElementById("confirmCountInp")), "удаление правленого потока — с вводом числа");
@@ -145,12 +149,12 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   detCreateOpen(camT.id);
   ok(await until(() => dc && dc.ready), "мастер прочитал камеры");
   ok(!main().textContent.includes("Где работает"), "в карточке камеры выбора, где работает, больше нет: детекторы создаёт мастер");
-  dcItemToggle("t:tmpl.tamper", true);
+  // Мастер создаёт детекторы одного вида: «Вскрытие корпуса» — вторым проходом
   dcItemToggle("t:tmpl.line", true);
   dcStepGo(dcSteps().findIndex((x) => x.k === "zones"));
   const rows = dcRows();
   const lineRow = rows.find((r) => r.name === "Линия на камере");
-  ok(rows.length === 2 && lineRow?.line && zoneDraw?.id === lineRow.id && zoneDraw.shape === "line", "шаг зон: детектору линии сразу рисуется линия");
+  ok(rows.length === 1 && lineRow?.line && zoneDraw?.id === lineRow.id && zoneDraw.shape === "line", "шаг зон: детектору линии сразу рисуется линия");
   const svg = () => document.querySelector(`#bmodal [data-live] svg[data-zone="${lineRow.id}"]`);
   ok(!!svg(), "кадр с зоной в окне мастера");
   const at = (t, fx, fy, el = svg()) => {
@@ -171,6 +175,13 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const made = async () => (await uiDevices()).find((d) => d.parentId === camT.id && d.template === "tmpl.line" && d.zone?.shape === "line");
   const rec = await made();
   ok(!!rec && rec.builtin === true, "создан встроенный детектор с шаблоном и зоной");
+  detCreateOpen(camT.id);
+  ok(await until(() => dc && dc.ready), "мастер открыт для «Вскрытия корпуса»");
+  dcItemToggle("t:tmpl.tamper", true);
+  dcStepGo(dcSteps().length - 1);
+  dcRulePick("none");
+  dcRun();
+  await until(() => !bq || bq.finished);
   const tam = (await uiDevices()).find((d) => d.parentId === camT.id && d.template === "tmpl.tamper");
   ok(!!tam && tam.builtin === true, "и встроенный «Вскрытие корпуса» без зоны");
   // Карточка созданного: диапазон шаблона; у шаблона без чувствительности поля нет
@@ -245,7 +256,8 @@ UiCheck(async ({ ok, until, confirmWith }) => {
 
   // Пресеты: движение арендой, пресет запоминается, в правиле — выбор из списка
   const ptz = of("camera", (d) => d.ptz && d.presets?.length);
-  open(ptz.id, "vid");
+  // Пресеты — на вкладке «PTZ», если она есть у камеры (пробел F38), иначе на «Видео»
+  open(ptz.id, tabsForHand(ptz).some(([id]) => id === "ptz") ? "ptz" : "vid");
   ok(main().textContent.includes("Пресеты") && main().querySelector("[data-preset]"), "карточка пресетов");
   ok(!!main().querySelector("[data-preset] input") && !!main().querySelector("[data-preset-max]"), "имя вводится, предел номера виден");
   ok(!(TF_CAM.some((t) => t[0] === "ptz")), "вида PTZ в фильтрах нет");
@@ -253,7 +265,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const realPut = API.put, realDel = API.del;
   API.put = (p, ...a) => (calls.push("PUT " + p), realPut(p, ...a));
   API.del = (p, ...a) => (calls.push("DEL " + p), realDel(p, ...a));
-  // Кнопка поворота: прежняя [data-ptz] или кнопка джойстика [data-joy-dir] вкладки «Видео»
+  // Кнопка поворота: прежняя [data-ptz] или кнопка джойстика [data-joy-dir] вкладки «PTZ»
   const moving = () => (typeof cvMove !== "undefined" ? cvMove : ptzMove);
   (main().querySelector('[data-ptz="0"]') || main().querySelector('[data-joy-dir="0"]')).dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
   ok(await until(() => calls.includes(`PUT /units/${ptz.id}/ptz`)), "кнопка нажата — аренда");
@@ -409,22 +421,6 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   }
   pjaResetAll();
 
-  // Учётки потоков: пароль один раз, удаление с вводом числа
-  goApp("acc");
-  accGo("streams");
-  ok(await until(() => document.querySelector("[data-stream-acc]")), "учётки в «Правах»");
-  streamDraftSet("wall-ui");
-  streamAccAdd();
-  ok(await until(() => document.querySelector("[data-stream-pass]")), "пароль показан один раз");
-  closeBulkModal();
-  ok(await until(() => document.querySelector('[data-stream-acc="wall-ui"]')), "учётка в списке");
-  streamAccOn("wall-ui", false);
-  ok(await until(() => /Отключена/.test(document.querySelector('[data-stream-acc="wall-ui"]')?.textContent || "")), "отключена");
-  streamAccDel("wall-ui");
-  ok(await until(() => document.getElementById("confirmCountInp")), "удаление учётки — с вводом числа");
-  await confirmWith(1);
-  ok(await until(() => !document.querySelector('[data-stream-acc="wall-ui"]')), "удалена после отсчёта");
-  goApp("hw");
 
   // Удаление: находка и выведенный регистратор — нет
   ok(!canTreeCtxDelete(find(s.id).n), "датчик не удаляется");

@@ -452,7 +452,7 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
     window.CONSOLEM_TRACE.length = 0;
     const sentAt = sent.length;
     cardApply();
-    ok(await until(() => trace("POST", "/operations").length >= 1, 5000) && trace("POST", "/operations").filter((t) => t.path === "/operations").length === 1, "«Применить» — одна POST /operations");
+    ok(await until(() => trace("POST", "/operations").length >= 1, 5000) && trace("POST", "/operations").filter((t) => t.path.split("?")[0] === "/operations").length === 1, "«Применить» — одна POST /operations");
     const ob = opBodies[opBodies.length - 1] || {};
     ok((ob.items || []).length === 5 && ob.items[0].uid === SUI_UNIT && ob.items[1].uid === S1 && ob.items[1].patch?.name === "Мост 1" && ob.items[2].createUnit?.name === "Мост новый" &&
       ob.items[3].uid === S2 && ob.items[3].delete === true && ob.items[4].uid === ODD2 && ob.items[4].move === null &&
@@ -831,7 +831,7 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
     window.CONSOLEM_TRACE.length = 0;
     const xAt = xruns.length;
     cardApply();
-    ok(await until(() => trace("POST", "/operations").length >= 1, 5000) && trace("POST", "/operations").filter((t) => t.path === "/operations").length === 1, "«Применить» — одна POST /operations");
+    ok(await until(() => trace("POST", "/operations").length >= 1, 5000) && trace("POST", "/operations").filter((t) => t.path.split("?")[0] === "/operations").length === 1, "«Применить» — одна POST /operations");
     const pApplied = () => xruns.slice(xAt).find((m) => m.run === "draft" && m.step === "applied");
     ok(await until(pApplied, 10000) && pApplied().ok, "страница получила applied.steps и показала итог: " + JSON.stringify(pApplied()));
     await until(() => !bq || bq.finished, 5000);

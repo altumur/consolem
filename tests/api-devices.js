@@ -17,6 +17,7 @@
     ["Схемы видов:", "mechanism"],
     ["Потоки:", "profile:vms.stream/1"],
     ["Разрешение:", "profile:vms.stream/1"],
+    ["Адрес RTSP у потока", "profile:vms.stream/1"],
     ["Живое видео", "video"],
     ["Переразместить", "video"],
     ["Пресеты", "video"],
@@ -36,6 +37,10 @@
     ["recordMask", "profile:vms.detector/1"],
     ["analyticsKind", "profile:vms.detector/1"],
     ["Свойства детектора и поддетектора", "profile:vms.detector/1"],
+    ["Списки лиц и номеров у детектора", "profile:vms.detector/1"],
+    ["Записи списков лиц и номеров", "mechanism"],
+    ["Счётчик посетителей", "profile:vms.detector/1"],
+    ["Файл нейросети", "profile:vms.detector/1"],
     ["Источник:", "profile:vms.pos/1"],
     ["Правило: событие text", "profile:vms.pos/1"],
     ["Единица СКУД", "profile:vms.acs/1"],
@@ -191,13 +196,14 @@
     const back = await env.ok("POST", `/operations/${op.id}/revert`);
     assert.eq((await env.finished(back.id)).ok, 1, "откат выполнен");
     assert.status(await env.call("GET", U(id)), 404, "NOT_FOUND", "созданного нет");
-    assert.status(await env.call("POST", "/operations", { idempotencyKey: key(), items: [{ uid: cam.id, createUnit: { kind: "det", name: "x" }, patch: { name: "y" } }], expectedVersions: { [cam.id]: cam.version } }), 422, "VALIDATION_FAILED", "createUnit вместе с patch");
+    assert.status(await env.call("POST", "/operations", { idempotencyKey: key(), items: [{ uid: cam.id, createUnit: { kind: "det", name: "x" }, patch: { name: "y" } }], expectedVersions: { [cam.id]: (await get(env, cam.id)).version } }), 422, "VALIDATION_FAILED", "createUnit вместе с patch");
   }, { needs: ["kind:det"] });
 
   test("Поиск в сети: найденное по одному в своём порядке, итог заменяет прежний; во время — 409; остановка", async () => {
     const env = await makeEnv();
     const did = d1.id;
-    const expect = FX.network.filter((c) => c.domainIds.includes(did)).map((c) => c.id);
+    // Без тела — все серверы области, IP-устройства (category нет — ip; с 0.36.0)
+    const expect = FX.network.filter((c) => c.domainIds.includes(did) && (c.category || "ip") === "ip").map((c) => c.id);
     const seen = [];
     const stop = ApiTest.subscribeForTest((m) => m.kind === "discovery" && m.entityId === did && seen.push(m.type));
     await ApiTest.settle();
@@ -218,6 +224,44 @@
     assert.eq(stopped.state, "stopped", "остановлен");
     assert.status(await env.call("DELETE", "/units/10009999-0000-4000-8000-000000000000/discovery"), 404, "NOT_FOUND");
   }, { needs: ["startDiscovery", "getDiscovery", "stopDiscovery"] });
+
+  test("Поиск в сети: сервер и категория в теле (с 0.36.0) — только сеть сервера и своя категория; чужой сервер — 422", async () => {
+    const env = await makeEnv();
+    const did = d1.id;
+    const own = FX.servers.filter((x) => x.domainId === did).map((x) => x.id);
+    const other = FX.servers.find((x) => x.domainId !== did);
+    const sees = (c, sid, cat) => c.domainIds.includes(did) && (c.category || "ip") === cat && (!sid || !c.serverIds || c.serverIds.includes(sid));
+    // Сервер, который видит не всё: фильтр заметен
+    const sid = own.find((s) => { const n = FX.network.filter((c) => sees(c, s, "ip")).length; return n > 0 && n < FX.network.filter((c) => sees(c, null, "ip")).length; });
+    const run = async (body) => {
+      const res = await env.call("POST", `/units/${did}/discovery`, body);
+      assert.status(res, 202);
+      return env.until(async () => { const x = await env.ok("GET", `/units/${did}/discovery`); return x.state === "done" && x; }, "поиск закончился");
+    };
+    if (sid) {
+      const byServer = await run({ serverId: sid });
+      assert.eq([byServer.serverId, byServer.candidates.map((c) => c.id)], [sid, FX.network.filter((c) => sees(c, sid, "ip")).map((c) => c.id)], "только сеть сервера");
+      assert.ok(byServer.candidates.every((c) => c.serverId === sid), "находку видит сервер поиска");
+    }
+    const cats = [...new Set(FX.network.filter((c) => c.domainIds.includes(did)).map((c) => c.category || "ip"))].filter((c) => c !== "ip");
+    for (const cat of cats) {
+      const x = await run({ category: cat });
+      assert.eq([x.category, x.candidates.map((c) => c.id)], [cat, FX.network.filter((c) => sees(c, null, cat)).map((c) => c.id)], `категория ${cat}`);
+      assert.ok(x.candidates.every((c) => c.category === cat), `у находок категория ${cat}`);
+    }
+    if (other) {
+      const foreign = await env.call("POST", `/units/${did}/discovery`, { serverId: other.id });
+      assert.status(foreign, 422, "VALIDATION_FAILED", "сервер другой области");
+      assert.eq(foreign.body.field, "/serverId", "поле отказа — сервер");
+    }
+    const badCat = await env.call("POST", `/units/${did}/discovery`, { category: "camera" });
+    assert.status(badCat, 422, "VALIDATION_FAILED", "неизвестная категория");
+    assert.eq(badCat.body.field, "/category", "поле отказа — категория");
+    const extra = await env.call("POST", `/units/${did}/discovery`, { domainId: did });
+    assert.status(extra, 422, "VALIDATION_FAILED", "чужое поле");
+    const plain = await run(undefined);
+    assert.eq([plain.serverId ?? null, plain.category ?? "ip", plain.candidates.map((c) => c.id)], [null, "ip", FX.network.filter((c) => sees(c, null, "ip")).map((c) => c.id)], "без тела — как раньше: все серверы, ip");
+  }, { needs: ["startDiscovery", "getDiscovery"] });
 
   /* ===== Виды, которые находит сервер ===== */
 
@@ -249,9 +293,24 @@
     const ok = await env.ok("PATCH", U(s.uid), { name: "Ворота", properties: { enabled: false, norm: "closed" } }, v(s));
     assert.eq([ok.name, ok.properties.enabled, ok.properties.norm], ["Ворота", false, "closed"], "имя, включение, norm");
     const ch = await ofKind(env, "channel");
-    field(await patch(env, ch, { name: "x" }), "NOT_SUPPORTED", "/name", "у канала ничего");
+    field(await patch(env, ch, { name: "x" }), "NOT_SUPPORTED", "/name", "имя канала не правится");
     const st = await ofKind(env, "storage", (u) => u.writable && u.writable.join() === "replication");
     assert.status(await props(env, st, { enabled: false }), 422, null, "у хранилища ничего");
+  });
+
+  kindTest("channel", "Канал ввода-вывода: включение правится (enable), номер и имя — нет", async () => {
+    const env = await makeEnv();
+    const ch = await ofKind(env, "channel");
+    // До 0.36.0 enabled канала было только для чтения: такой системе проверять нечего (запрос владельца 151202Z, п. 1)
+    const en = (((await env.ok("GET", "/kinds/channel")).schema || {}).properties || {}).enabled;
+    if (!en || en.readOnly) ApiTest.skip("enabled канала только для чтения");
+    assert.ok(!ch.writable || ch.writable.includes("enabled"), "Unit.writable не закрывает enabled");
+    const off = await env.ok("PATCH", U(ch.uid), { properties: { enabled: false } }, v(ch));
+    assert.eq(off.properties.enabled, false, "канал выключен");
+    const on = await env.ok("PATCH", U(ch.uid), { properties: { enabled: true } }, v(off));
+    assert.eq(on.properties.enabled, true, "канал включён");
+    field(await props(env, on, { channel: 9 }), "VALIDATION_FAILED", P("channel"), "номер не правится");
+    field(await patch(env, on, { name: "x" }), "NOT_SUPPORTED", "/name", "имя не правится");
   });
 
   test("Схемы видов: параметров pulse, debounce, gain, vol, acodec нет; у входа и выхода — norm", async () => {
@@ -363,6 +422,23 @@
     assert.eq(await failedOf(env, { kind: "stream", parentId: det.uid, name: "x", properties: {} }), [["PARENT_MISMATCH", "/parentId"]], "только у камеры");
     assert.eq(await failedOf(env, { kind: "stream", parentId: c.uid, properties: {} }), [["NAME_REQUIRED", "/name"]], "имя обязательно");
   }, { needs: ["createUnits", "patchUnit", "deleteUnit", "kind:stream"] });
+
+  test("Адрес RTSP у потока (vms.stream/1 1.3): необязательный, хранится и правится; у камеры остаётся свой", async () => {
+    const env = await makeEnv();
+    const [c, streams] = await camWith(env, (u, st) => u.properties.rtspUrl && st.some((s) => s.properties.rtspUrl));
+    // Тест не полагается на наш набор (запрос ngp 113736Z, п. 1): у чужой системы такой камеры может и не быть
+    if (!c) ApiTest.skip("в системе нет камеры с потоком со своим адресом");
+    const own = streams.find((s) => s.properties.rtspUrl);
+    assert.eq(/^rtsp:\/\//.test(own.properties.rtspUrl) && own.properties.rtspUrl !== c.properties.rtspUrl, true, "в наборе у второго потока свой адрес");
+    assert.eq(streams[0].properties.rtspUrl, undefined, "у основного поля нет: он идёт по адресу камеры");
+    const url = c.properties.rtspUrl.replace(/\d+$/, "103");
+    const [st] = await made(env, { kind: "stream", parentId: c.uid, name: "Третий", properties: { rtspUrl: url } });
+    assert.eq(st.properties.rtspUrl, url, "адрес при создании");
+    const next = await env.ok("PATCH", U(st.uid), { properties: { rtspUrl: url + "?tcp" } }, v(st));
+    assert.eq((await get(env, next.uid)).properties.rtspUrl, url + "?tcp", "адрес правится");
+    assert.eq((await get(env, c.uid)).properties.rtspUrl, c.properties.rtspUrl, "адрес камеры не меняется");
+    assert.status(await env.call("PATCH", U(st.uid), { properties: { rtspUrl: 5 } }, v(next)), 422, "VALIDATION_FAILED", "строка");
+  }, { needs: ["createUnits", "patchUnit", "kind:stream", "prop:stream.rtspUrl"], since: "1.3" });
 
   test("Разрешение: латинская x, из resOptions; нет списка — ввод руками; codec только чтение, у потока откат", async () => {
     const env = await makeEnv();
@@ -677,6 +753,48 @@
     field(await props(env, off, { analyticsKind: "robot" }), "VALIDATION_FAILED", P("analyticsKind"), "незнакомый код — отказ схемы");
   }, { needs: ["createUnits", "patchUnit", "kind:det", "kind:subdet"] });
 
+  // С 0.40.0 (vms.detector/1 1.3): серверные семейства Axxon One — значения analyticsKind; x-events {значение: [коды событий камеры]}
+  // у свойства analyticsKind говорит, какие события камеры поднимает детектор этого вида сверх other (пункты C5, F209, F210, F223)
+  const FAMILIES = ["neuralCounter", "pose", "ppe", "fight", "fireSmoke", "audio", "queue", "waterLevel", "barcode", "heatmap", "sceneChange", "unattendedMoney", "floatingObjects", "operatorControl"];
+  test("analyticsKind: семейства серверных детекторов (с 0.40.0) — значение с подписью, x-events называет события камеры; детектор каждого семейства создаётся", async () => {
+    const env = await makeEnv();
+    const ak = (await env.ok("GET", "/kinds/det")).schema.properties.analyticsKind;
+    const camEv = new Set((await env.ok("GET", "/kinds/camera")).events.map((e) => e.id));
+    const xe = ak["x-events"] || {};
+    for (const f of FAMILIES) {
+      assert.ok(ak.enum.includes(f), `${f} — значение analyticsKind`);
+      assert.ok(ak["x-enum-labels"] && ak["x-enum-labels"][f] && ak["x-enum-labels"][f].text, `${f} — подпись`);
+    }
+    Object.entries(xe).forEach(([a, evs]) => {
+      assert.ok(ak.enum.includes(a), `x-events: ${a} — значение analyticsKind`);
+      evs.forEach((e) => assert.ok(camEv.has(e), `x-events ${a}: ${e} — событие вида camera`));
+    });
+    assert.eq(xe.fireSmoke, ["fire", "smoke"], "дым и огонь — два события");
+    assert.eq(xe.sceneChange, ["tamper"], "изменение сцены — tamper");
+    for (const f of FAMILIES) {
+      const d = await addDet(env, camU, `Семейство ${f}`, { detectorKind: "other", analyticsKind: f });
+      assert.eq([d.properties.detectorKind, d.properties.analyticsKind], ["other", f], `${f}: детектор создан`);
+    }
+    return `семейств ${FAMILIES.length}, с событиями ${Object.values(xe).filter((e) => e.length).length}`;
+  }, { needs: ["createUnits", "kind:det", "kind:camera", "prop:det.analyticsKind"], layer: "profile:vms.detector/1", since: "1.3" });
+
+  test("analyticsKind: событие детектора семейства (с 0.40.0) — коды из x-events и other проходят, чужой код — 422 field eventId; match.detector пишет сервер", async () => {
+    const env = await makeEnv();
+    const ev = (deviceId, eventId) => env.call("POST", "/test/events", Object.assign({ type: "unit.event", deviceId, match: {} }, eventId ? { eventId } : {}));
+    const fs = await addDet(env, camU, "Дым и огонь", { detectorKind: "other", analyticsKind: "fireSmoke" });
+    for (const id of ["fire", "smoke", "other", null]) assert.status(await ev(fs.uid, id), 200, null, `fireSmoke: ${id || "без eventId"}`);
+    const bad = await ev(fs.uid, "pose");
+    assert.status(bad, 422, "VALIDATION_FAILED", "fireSmoke не поднимает pose");
+    assert.eq(bad.body.field, "eventId", "field — eventId");
+    const tr = await addDet(env, camU, "Трекер", { detectorKind: "other", analyticsKind: "tracker" });
+    assert.status(await ev(tr.uid, "fire"), 422, "VALIDATION_FAILED", "у трекера x-events нет — fire не проходит, как раньше");
+    const mo = await addDet(env, camU, "Движение", { detectorKind: "motion", analyticsKind: undefined });
+    assert.status(await ev(mo.uid, "fire"), 422, "VALIDATION_FAILED", "детектор не other — x-events не действует");
+    const hm = await addDet(env, camU, "Тепловая карта", { detectorKind: "other", analyticsKind: "heatmap" });
+    assert.status(await ev(hm.uid, null), 200, null, "heatmap: без eventId — other");
+    assert.status(await ev(hm.uid, "fire"), 422, "VALIDATION_FAILED", "heatmap: пустая строка x-events — только other");
+  }, { needs: ["createUnits", "kind:det", "kind:camera", "prop:det.analyticsKind", "testEvent"], layer: "profile:vms.detector/1", since: "1.3" });
+
   test("Поддетектор: под трекером и движением — создан, entity.created kind subdet; под другим видом — 422 NOT_SUPPORTED /parentId; abandoned только под трекером", async () => {
     const env = await makeEnv();
     const t = await addDet(env, camU, "Трекер", { detectorKind: "other", analyticsKind: "tracker" });
@@ -707,6 +825,86 @@
     const bad = await create(env, Object.assign(det(camU, "Новая линия", { detectorKind: "linecross" }), { children: [{ kind: "subdet", properties: sub(t, "enter").properties }] }));
     assert.eq(bad.failed.map((x) => [x.code, x.field]), [["NOT_SUPPORTED", "/children/0/parentId"]], "и под новой линией — отказ");
   }, { needs: ["createUnits", "kind:det", "kind:subdet"] });
+
+  // С 0.40.0 (vms.subdetector/1 1.1, пункт F223): контроль оператора принимает только dwell, enter, line; GET /units/{uid}/creatable
+  // у детектора отдаёт схему вида subdet с subdetectorKind, суженным под этот детектор
+  test("Поддетектор: контроль оператора (с 0.40.0) — dwell, enter, line созданы, другой вид — 422 NOT_SUPPORTED /properties/subdetectorKind; creatable сужает subdetectorKind", async () => {
+    const env = await makeEnv();
+    const oc = await addDet(env, camU, "Контроль оператора", { detectorKind: "other", analyticsKind: "operatorControl" });
+    for (const k of ["dwell", "enter", "line"]) {
+      const s = await addSub(env, oc, k, k === "dwell" ? { timeSec: 20 } : {});
+      assert.eq([s.parentId, s.properties.subdetectorKind], [oc.uid, k], `${k} под контролем оператора`);
+    }
+    const res = await create(env, sub(oc, "stop", { timeSec: 5 }));
+    assert.eq(res.failed.map((x) => [x.code, x.field]), [["NOT_SUPPORTED", P("subdetectorKind")]], "stop — отказ");
+    const kindsUnder = async (u) => {
+      const row = (await env.ok("GET", `/units/${u.uid}/creatable`)).items.find((x) => x.kind === "subdet") || {};
+      return row.schema?.properties?.subdetectorKind?.enum;
+    };
+    assert.eq(await kindsUnder(oc), ["line", "enter", "dwell"], "creatable: только допустимые, в порядке схемы вида");
+    const tr = await addDet(env, camU, "Трекер", { detectorKind: "other", analyticsKind: "tracker" });
+    const mo = await addDet(env, camU, "Движение", { detectorKind: "motion" });
+    const all = (await env.ok("GET", "/kinds/subdet")).schema.properties.subdetectorKind.enum;
+    assert.eq(await kindsUnder(tr), all, "трекер — все виды");
+    assert.eq(await kindsUnder(mo), all.filter((k) => k !== "abandoned"), "движение — все, кроме abandoned");
+    const ne = await addDet(env, camU, "Нейро", { detectorKind: "other", analyticsKind: "neural" });
+    assert.eq(await kindsUnder(ne), all.filter((k) => k !== "abandoned"), "нейросетевой трекер — все, кроме abandoned");
+    const under = (await env.ok("GET", `/units/${cam.id}/creatable`)).items;
+    assert.ok(under.every((x) => !("schema" in x)), "под камерой схему не сужают");
+  }, { needs: ["createUnits", "getCreatable", "kind:det", "kind:subdet", "prop:det.analyticsKind"], layer: "profile:vms.subdetector/1", since: "1.1" });
+
+  // С профиля vms.subdetector/1 1.2 (пункт F122): поддетекторы принимают номера, позы, СИЗ и штрихкод — все виды, кроме abandoned;
+  // детекторы лиц — только line, enter, dwell. creatable сужает subdetectorKind под каждым
+  test("Поддетектор: номера, позы, СИЗ, штрихкод и лица (с профиля 1.2) — созданы; у лиц только line, enter, dwell, другой вид — 422 NOT_SUPPORTED /properties/subdetectorKind; creatable сужает subdetectorKind", async () => {
+    const env = await makeEnv();
+    const kindsUnder = async (u) => {
+      const row = (await env.ok("GET", `/units/${u.uid}/creatable`)).items.find((x) => x.kind === "subdet") || {};
+      return row.schema?.properties?.subdetectorKind?.enum;
+    };
+    const all = (await env.ok("GET", "/kinds/subdet")).schema.properties.subdetectorKind.enum;
+    const full = [["Номера", { detectorKind: "lpr" }], ["Позы", { detectorKind: "other", analyticsKind: "pose" }],
+      ["СИЗ", { detectorKind: "other", analyticsKind: "ppe" }], ["Штрихкод", { detectorKind: "other", analyticsKind: "barcode" }]];
+    for (const [name, p] of full) {
+      const d = await addDet(env, camU, name, p);
+      const s = await addSub(env, d, "stop", { timeSec: 5 });
+      assert.eq([s.parentId, s.properties.subdetectorKind], [d.uid, "stop"], `stop под «${name}»`);
+      assert.eq(await kindsUnder(d), all.filter((k) => k !== "abandoned"), `«${name}»: все виды, кроме abandoned`);
+      assert.eq(await failedOf(env, sub(d, "abandoned", { timeSec: 30 })), [["NOT_SUPPORTED", P("subdetectorKind")]], `abandoned под «${name}»`);
+    }
+    for (const ak of ["faceTV", "faceVA", "faceVL"]) {
+      const env2 = await makeEnv();
+      // Выключен: на сервере набора уже есть детектор лиц, а виды лиц несовместимы (x-conflicts)
+      const f = await addDet(env2, camU, "Лица", { detectorKind: "other", analyticsKind: ak, enabled: false });
+      for (const k of ["line", "enter", "dwell"]) {
+        const s = await addSub(env2, f, k, k === "dwell" ? { timeSec: 20 } : {});
+        assert.eq([s.parentId, s.properties.subdetectorKind], [f.uid, k], `${k} под ${ak}`);
+      }
+      const res = await create(env2, sub(f, "exit"));
+      assert.eq(res.failed.map((x) => [x.code, x.field]), [["NOT_SUPPORTED", P("subdetectorKind")]], `exit под ${ak} — отказ`);
+      assert.eq(await kindsUnder(f), ["line", "enter", "dwell"], `creatable под ${ak}: только допустимые, в порядке схемы вида`);
+    }
+    const fight = await addDet(env, camU, "Драка", { detectorKind: "other", analyticsKind: "fight" });
+    const res = await create(env, sub(fight, "enter"));
+    assert.eq(res.failed.map((x) => [x.code, x.field, x.params.reason]), [["NOT_SUPPORTED", "/parentId", "noSubdetectors"]], "драка поддетекторов не принимает, как раньше");
+    const row = (await env.ok("GET", `/units/${fight.uid}/creatable`)).items.find((x) => x.kind === "subdet");
+    assert.eq(row && [row.allowed, row.reason], [false, "NOT_SUPPORTED"], "creatable под дракой: subdet — allowed false, NOT_SUPPORTED");
+  }, { needs: ["createUnits", "getCreatable", "kind:det", "kind:subdet", "prop:det.analyticsKind"], layer: "profile:vms.subdetector/1", since: "1.2" });
+
+  // С профиля vms.subdetector/1 1.3 (vms.detector/1 1.7, пункт F122): трекер людей (humanTracker, Human tracker VL в Axxon One) —
+  // значение analyticsKind с подписью, событий сверх other нет; принимает все виды поддетектора, кроме abandoned
+  test("Поддетектор: трекер людей (с 1.3) — значение analyticsKind humanTracker с подписью, x-events пуст; stop создан, abandoned — 422, creatable — все виды, кроме abandoned", async () => {
+    const env = await makeEnv();
+    const ak = (await env.ok("GET", "/kinds/det")).schema.properties.analyticsKind;
+    assert.ok(ak.enum.includes("humanTracker") && ak["x-enum-labels"]?.humanTracker?.text, "humanTracker — значение с подписью");
+    assert.eq((ak["x-events"] || {}).humanTracker || [], [], "событий сверх other нет");
+    const h = await addDet(env, camU, "Трекер людей", { detectorKind: "other", analyticsKind: "humanTracker" });
+    const s = await addSub(env, h, "stop", { timeSec: 5 });
+    assert.eq([s.parentId, s.properties.subdetectorKind], [h.uid, "stop"], "stop под трекером людей");
+    assert.eq(await failedOf(env, sub(h, "abandoned", { timeSec: 30 })), [["NOT_SUPPORTED", P("subdetectorKind")]], "abandoned под трекером людей");
+    const all = (await env.ok("GET", "/kinds/subdet")).schema.properties.subdetectorKind.enum;
+    const row = (await env.ok("GET", `/units/${h.uid}/creatable`)).items.find((x) => x.kind === "subdet") || {};
+    assert.eq(row.schema?.properties?.subdetectorKind?.enum, all.filter((k) => k !== "abandoned"), "creatable: все виды, кроме abandoned");
+  }, { needs: ["createUnits", "getCreatable", "kind:det", "kind:subdet", "prop:det.analyticsKind"], layer: "profile:vms.subdetector/1", since: "1.3" });
 
   test("Поддетектор: вид родителя сменили после создания — поддетектор правится; правило родителя — только при создании и при subdetectorKind в правке", async () => {
     const env = await makeEnv();
@@ -783,6 +981,317 @@
     assert.eq(NEW.filter((n) => n in gone.properties), [], "null снимает");
   }, { needs: ["createUnits", "patchUnit", "kind:det", "prop:det.scanWindow"] });
 
+  // Профиль vms.detector/1 1.4, пункт C1: параметры детектора по семействам. prop:det.objectSpeed в needs — знак, что сервер знает 1.4
+  test("Параметры детектора по семействам (1.4): без полей — как раньше; новые сохраняются; пределы и min выше max — 422; null снимает", async () => {
+    const env = await makeEnv();
+    const NEW = ["alarmEndSec", "analysisFps", "frameWidth", "abandonedSensitivity", "objectSpeed"];
+    const t = await addDet(env, camU, "Трекер 1.4", { detectorKind: "other", analyticsKind: "tracker", sensitivity: 60 });
+    assert.eq(NEW.filter((n) => n in t.properties), [], "без полей — ключей нет");
+    const good = { alarmEndSec: 30, analysisFps: 6.5, frameWidth: 640, abandonedSensitivity: 20, objectSpeed: { min: 10, max: 200 } };
+    const ok = await env.ok("PATCH", U(t.uid), { properties: good }, v(t));
+    assert.eq(NEW.map((n) => ok.properties[n]), NEW.map((n) => good[n]), "сохранены");
+    field(await props(env, ok, { alarmEndSec: 601 }), "VALIDATION_FAILED", P("alarmEndSec"), "задержка больше 600");
+    field(await props(env, ok, { analysisFps: 0 }), "VALIDATION_FAILED", P("analysisFps"), "0 кадров");
+    field(await props(env, ok, { frameWidth: 800 }), "VALIDATION_FAILED", P("frameWidth"), "ширина вне перечня");
+    field(await props(env, ok, { abandonedSensitivity: 0 }), "VALIDATION_FAILED", P("abandonedSensitivity"), "чувствительность 0");
+    field(await props(env, ok, { objectSpeed: { max: 501 } }), "VALIDATION_FAILED", P("objectSpeed/max"), "скорость выше 500");
+    const sp = await props(env, ok, { objectSpeed: { min: 300, max: 100 } });
+    field(sp, "VALIDATION_FAILED", P("objectSpeed/min"), "min выше max");
+    assert.eq(sp.body.params.reason, "minAboveMax", "reason скорости");
+    const gone = await env.ok("PATCH", U(ok.uid), { properties: Object.fromEntries(NEW.map((n) => [n, null])) }, v(ok));
+    assert.eq(NEW.filter((n) => n in gone.properties), [], "null снимает");
+  }, { needs: ["createUnits", "patchUnit", "kind:det", "prop:det.objectSpeed"], layer: "profile:vms.detector/1", since: "1.4" });
+
+  // Профиль vms.detector/1 1.5, пункт C17: checkLists и lists. kind:facelist в needs — знак, что система объявила списки
+  test("Списки лиц и номеров у детектора (1.5): детектор лиц — списки лиц, номеров — списки номеров; другой вид, чужой uid, другое семейство — 422; список удалён — uid уходит", async () => {
+    const env = await makeEnv();
+    const [f1, f2] = await env.pages("/units?kind=facelist&limit=100");
+    const [p1] = await env.pages("/units?kind=platelist&limit=100");
+    const L = (n) => `/properties/lists/${n}`;
+    // Выключенные: включённый детектор лиц того же сервера ответил бы 409 BUSY
+    const face = await addDet(env, camU, "Лица со списками", { detectorKind: "other", analyticsKind: "faceVA", enabled: false });
+    assert.eq(["lists", "checkLists"].filter((n) => n in face.properties), [], "без полей — ключей нет");
+    const ok = await env.ok("PATCH", U(face.uid), { properties: { checkLists: true, lists: [f1.uid, f2.uid] } }, v(face));
+    assert.eq([ok.properties.checkLists, ok.properties.lists], [true, [f1.uid, f2.uid]], "сохранены");
+    const wrong = await props(env, ok, { lists: [f1.uid, p1.uid] });
+    field(wrong, "VALIDATION_FAILED", L(1), "список номеров у детектора лиц");
+    assert.eq([wrong.body.params.reason, wrong.body.params.kind], ["wrongKind", "facelist"], "reason и ожидаемый вид");
+    const ghost = await props(env, ok, { lists: ["00000000-0000-4000-8000-000000000000"] });
+    field(ghost, "VALIDATION_FAILED", L(0), "нет такого uid");
+    assert.eq(ghost.body.params.reason, "unknownList", "reason неизвестного списка");
+    field(await props(env, ok, { lists: [cam.id] }), "VALIDATION_FAILED", L(0), "uid камеры вместо списка");
+    assert.eq(await failedOf(env, det(camU, "Новый с чужим списком", { detectorKind: "other", analyticsKind: "faceVL", enabled: false, lists: [p1.uid] })), [["VALIDATION_FAILED", L(0)]], "и при создании");
+    // Номера
+    const lpr = await addDet(env, camU, "Номера со списками", { detectorKind: "lpr", sensitivity: 10, checkLists: true, lists: [p1.uid] });
+    assert.eq(lpr.properties.lists, [p1.uid], "детектор номеров: список номеров");
+    field(await props(env, lpr, { lists: [f1.uid] }), "VALIDATION_FAILED", L(0), "список лиц у детектора номеров");
+    // Другие семейства списков не имеют
+    const mo = await addDet(env, camU, "Движение без списков", { detectorKind: "motion", sensitivity: 10 });
+    field(await props(env, mo, { lists: [f1.uid] }), "VALIDATION_FAILED", P("lists"), "детектор движения со списком");
+    const fam = await props(env, mo, { checkLists: true });
+    field(fam, "VALIDATION_FAILED", P("checkLists"), "детектор движения проверяет по спискам");
+    assert.eq(fam.body.params.reason, "notFamily", "reason семейства");
+    const off = await env.ok("PATCH", U(mo.uid), { properties: { checkLists: false } }, v(mo));
+    assert.eq(off.properties.checkLists, false, "checkLists: false — у любого семейства");
+    // checkLists без lists — все списки своего вида: не ошибка
+    const all = await addDet(env, camU, "Все списки", { detectorKind: "lpr", sensitivity: 10, checkLists: true });
+    assert.eq([all.properties.checkLists, "lists" in all.properties], [true, false], "checkLists: true без lists — сохранено");
+    const empty = await env.ok("PATCH", U(all.uid), { properties: { lists: [] } }, v(all));
+    assert.eq([empty.properties.checkLists, empty.properties.lists], [true, []], "пустой lists — не ошибка");
+    // Смена семейства (старый клиент шлёт detectorKind и analyticsKind: null) не отказывает; хранимые списки остаются как есть
+    const moved = await env.ok("PATCH", U(ok.uid), { properties: { detectorKind: "motion", analyticsKind: null } }, v(ok));
+    assert.eq([moved.properties.detectorKind, moved.properties.lists], ["motion", [f1.uid, f2.uid]], "семейство сменено, lists на месте");
+    await env.ok("PATCH", U(ok.uid), { properties: { detectorKind: "other", analyticsKind: "faceVA" } }, v(moved));
+    // Список удалён: uid уходит из lists, как любая ссылка x-ref. Консоль списки не удаляет: стенд на время даёт виду delete
+    const dropList = async (name, list) => {
+      const kind = await env.ok("GET", `/kinds/${name}`);
+      assert.status(await env.call("PUT", `/test/kinds/${name}`, Object.assign({}, kind, { capabilities: ["delete"] })), 200, null, "стенд дал виду delete");
+      const del = await env.call("DELETE", U(list.uid), undefined, v(list));
+      assert.ok([200, 202, 204].includes(del.status), "список удалён: " + del.status);
+      assert.status(await env.call("PUT", `/test/kinds/${name}`, kind), 200, null, "стенд вернул описание вида");
+      await ApiTest.settle();
+    };
+    await dropList("facelist", f1);
+    assert.eq((await get(env, face.uid)).properties.lists, [f2.uid], "uid удалённого списка снят из lists");
+    // Сужение до одного списка, и его удалили: пустой lists значил бы «все списки» — checkLists снимается, детектор не переходит на все
+    const narrow = await env.ok("PATCH", U(lpr.uid), { properties: { checkLists: true, lists: [p1.uid] } }, v(await get(env, lpr.uid)));
+    assert.eq([narrow.properties.checkLists, narrow.properties.lists], [true, [p1.uid]], "сужено до одного списка");
+    await dropList("platelist", p1);
+    const after = (await get(env, lpr.uid)).properties;
+    assert.eq([after.checkLists, after.lists], [false, []], "выбранный список удалён: lists пуст, checkLists снят");
+    // Без сужения (checkLists без lists) удаление списка детектор не меняет
+    assert.eq([(await get(env, all.uid)).properties.checkLists], [true], "детектор без lists: checkLists остался");
+    const cleared = await env.ok("PATCH", U(face.uid), { properties: { checkLists: null, lists: null } }, v(await get(env, face.uid)));
+    assert.eq(["lists", "checkLists"].filter((n) => n in cleared.properties), [], "null снимает");
+  }, { needs: ["createUnits", "patchUnit", "deleteUnit", "kind:det", "kind:facelist", "kind:platelist", "prop:det.lists"], layer: "profile:vms.detector/1", since: "1.5" });
+  // Профиль vms.detector/1 1.6, замечания det-760 и det-761: трекер для поддетектора «Оставленный предмет». prop:det.longTimeIdleSec в needs — знак, что сервер знает 1.6
+  test("Трекер для оставленных предметов (1.6): без полей — как раньше; новые сохраняются; время покоя вне 15–1800 — 422; null снимает", async () => {
+    const env = await makeEnv();
+    const NEW = ["autoSensitivity", "longTimeUnattended", "longTimeIdleSec"];
+    const t = await addDet(env, camU, "Трекер 1.6", { detectorKind: "other", analyticsKind: "tracker" });
+    assert.eq(NEW.filter((n) => n in t.properties), [], "без полей — ключей нет");
+    const good = { autoSensitivity: true, longTimeUnattended: true, longTimeIdleSec: 120 };
+    const ok = await env.ok("PATCH", U(t.uid), { properties: good }, v(t));
+    assert.eq(NEW.map((n) => ok.properties[n]), NEW.map((n) => good[n]), "сохранены");
+    field(await props(env, ok, { longTimeIdleSec: 14 }), "VALIDATION_FAILED", P("longTimeIdleSec"), "время покоя меньше 15");
+    field(await props(env, ok, { longTimeIdleSec: 1801 }), "VALIDATION_FAILED", P("longTimeIdleSec"), "время покоя больше 1800");
+    field(await props(env, ok, { autoSensitivity: "да" }), "VALIDATION_FAILED", P("autoSensitivity"), "не логическое");
+    const gone = await env.ok("PATCH", U(ok.uid), { properties: Object.fromEntries(NEW.map((n) => [n, null])) }, v(ok));
+    assert.eq(NEW.filter((n) => n in gone.properties), [], "null снимает");
+  }, { needs: ["createUnits", "patchUnit", "kind:det", "prop:det.longTimeIdleSec"], layer: "profile:vms.detector/1", since: "1.6" });
+
+  // Контракт 0.42.0: GET /units/{uid}/entries. Необязательный путь: система без listUnitEntries читает properties.entries, как в 0.41.0
+  test("Записи списков лиц и номеров (0.42.0): страницы по offset и по cursor, total, q, ids, entryCount; отказы", async () => {
+    const env = await makeEnv();
+    const lists = await env.pages("/units?kind=facelist,platelist&limit=100");
+    const faces = lists.find((l) => l.name === "Сотрудники"), plates = lists.find((l) => l.name === "Автопарк");
+    const E = (l, qs) => `/units/${l.uid}/entries${qs ? "?" + qs : ""}`;
+    // Страницы по offset: total — всех записей списка, offset — индекс первой записи страницы
+    const all = (await get(env, faces.uid)).properties.entries;
+    const p0 = await env.ok("GET", E(faces, "limit=100"));
+    assert.eq([p0.items.length, p0.total, p0.offset, typeof p0.nextCursor], [100, 240, 0, "string"], "первая страница");
+    const p2 = await env.ok("GET", E(faces, "limit=100&offset=200"));
+    assert.eq([p2.items.length, p2.total, p2.offset, "nextCursor" in p2], [40, 240, 200, false], "последняя страница: 40 записей, курсора нет");
+    assert.eq(p2.items, all.slice(200), "записи страницы — те же, что в properties.entries");
+    const dflt = await env.ok("GET", E(faces));
+    assert.eq([dflt.items.length, dflt.offset], [200, 0], "limit по умолчанию 200");
+    const past = await env.ok("GET", E(faces, "offset=5000"));
+    assert.eq([past.items, past.total, past.offset], [[], 240, 5000], "смещение за концом — пустые items, не ошибка");
+    // Обход по cursor даёт те же записи, что обход по offset
+    const byCursor = [];
+    let page = await env.ok("GET", E(faces, "limit=70"));
+    for (let n = 0; n < 10; n++) {
+      byCursor.push(...page.items);
+      if (!page.nextCursor) break;
+      page = await env.ok("GET", E(faces, `limit=70&cursor=${encodeURIComponent(page.nextCursor)}`));
+    }
+    const byOffset = [];
+    for (let o = 0; o < 240; o += 70) byOffset.push(...(await env.ok("GET", E(faces, `limit=70&offset=${o}`))).items);
+    assert.eq([byCursor.length, byCursor], [240, byOffset], "обход по cursor равен обходу по offset");
+    assert.eq(new Set(byCursor.map((x) => x.id)).size, 240, "id записей не повторяются");
+    // Поиск лиц: имя без учёта регистра, id целиком
+    const first = all[0];
+    const up = await env.ok("GET", E(faces, `q=${encodeURIComponent(first.name.toUpperCase())}&limit=1000`));
+    const lo = await env.ok("GET", E(faces, `q=${encodeURIComponent(first.name.toLowerCase())}&limit=1000`));
+    const want = all.filter((x) => x.name.toLowerCase().includes(first.name.toLowerCase()));
+    assert.eq([up.items.map((x) => x.id), lo.total], [want.map((x) => x.id), want.length], "q: регистр не важен");
+    assert.eq((await env.ok("GET", E(faces, "q=f-0102"))).items.map((x) => x.id), ["f-0102"], "q равен id");
+    assert.eq((await env.ok("GET", E(faces, "q=f-010"))).total, 0, "часть id — не совпадение");
+    const sp = await env.ok("GET", E(faces, "q=%20%20"));
+    assert.eq(sp.total, 240, "q из пробелов — без отбора");
+    const miss = await env.ok("GET", E(faces, "q=%D0%AF%D0%AF%D0%AF%D0%AF"));
+    assert.eq([miss.items, miss.total, miss.offset], [[], 0, 0], "ничего не нашлось");
+    const sub = await env.ok("GET", E(faces, `q=${encodeURIComponent(first.name.toLowerCase())}&limit=1&offset=${want.length - 1}`));
+    assert.eq([sub.total, sub.offset, sub.items.map((x) => x.id)], [want.length, want.length - 1, [want[want.length - 1].id]], "offset считают в отобранном наборе");
+    // Номера: кириллица и латиница, пробелы и дефисы
+    const pl = (await get(env, plates.uid)).properties.entries;
+    assert.eq((await env.ok("GET", E(plates))).total, 120, "в списке номеров 120 записей");
+    const norm = (v) => String(v).replace(/[\s-]+/g, "").toUpperCase().replace(/[АВЕКМНОРСТУХ]/g, (c) => "ABEKMHOPCTYX"["АВЕКМНОРСТУХ".indexOf(c)]);
+    const wantP = pl.filter((x) => norm(x.plate).includes("A123BC")).map((x) => x.id);
+    assert.ok(wantP.includes("p-0101"), "ожидание: А123ВС77 подходит");
+    for (const qq of ["A123BC", "а123вс", "a 123-bc", "А123ВС 77", "a123bc77"]) {
+      const r = await env.ok("GET", E(plates, `q=${encodeURIComponent(qq)}&limit=1000`));
+      const wantQ = pl.filter((x) => norm(x.plate).includes(norm(qq))).map((x) => x.id);
+      assert.eq([r.items.map((x) => x.id), r.total], [wantQ, wantQ.length], `номер по q «${qq}»`);
+      assert.ok(r.items.some((x) => x.id === "p-0101"), `«${qq}» находит p-0101`);
+      assert.eq(r.items.find((x) => x.id === "p-0101").plate, "А123ВС77", "plate записи без изменений");
+    }
+    assert.eq("plate" in (await env.ok("GET", E(faces, "limit=1"))).items[0], false, "у списка лиц plate нет");
+    assert.eq((await env.ok("GET", E(faces, "q=A123BC"))).total, 0, "у списка лиц номер не ищут");
+    // ids: в порядке списка, неизвестные пропущены
+    const ids = await env.ok("GET", E(faces, "ids=f-0103,f-0101,нет-такой"));
+    assert.eq([ids.items.map((x) => x.id), ids.total], [["f-0101", "f-0103"], 2], "ids: только названные, в порядке списка");
+    const tooMany = await env.call("GET", E(faces, "ids=" + Array.from({ length: 201 }, (_, i) => "x" + i).join(",")));
+    assert.status(tooMany, 422, "VALIDATION_FAILED");
+    assert.eq(tooMany.body.field, "ids", "field ids");
+    assert.eq((await env.ok("GET", E(faces, "ids=" + all.slice(0, 200).map((x) => x.id).join(",") + "&limit=1000"))).total, 200, "200 id — можно");
+    // Отказы
+    const both = await env.call("GET", E(faces, `limit=10&offset=10&cursor=${encodeURIComponent(p0.nextCursor)}`));
+    assert.status(both, 422, "VALIDATION_FAILED");
+    assert.eq([both.body.field, both.body.params.reason], ["offset", "withCursor"], "offset вместе с cursor");
+    assert.status(await env.call("GET", E(faces, "cursor=чужой")), 422, "INVALID_CURSOR");
+    assert.status(await env.call("GET", E(faces, `limit=100&q=zzz&cursor=${encodeURIComponent(p0.nextCursor)}`)), 422, "INVALID_CURSOR");
+    assert.status(await env.call("GET", E(faces, "limit=0")), 422, "VALIDATION_FAILED");
+    assert.status(await env.call("GET", E(faces, "offset=-1")), 422, "VALIDATION_FAILED");
+    const other = await env.call("GET", `/units/${cam.id}/entries`);
+    assert.status(other, 422, "NOT_SUPPORTED");
+    assert.eq(other.body.field, "/kind", "field /kind у камеры");
+    assert.status(await env.call("GET", "/units/00000000-0000-4000-8000-000000000000/entries"), 404, "NOT_FOUND");
+    // entryCount равен total без q
+    for (const l of lists) {
+      const u = await get(env, l.uid), n = (await env.ok("GET", E(l))).total;
+      assert.eq([u.properties.entryCount, u.properties.entryCount === (u.properties.entries || []).length], [n, true], `entryCount «${l.name}» равен total`);
+    }
+    assert.eq(lists.map((l) => l.properties.entryCount), lists.map((l) => (l.properties.entries || []).length), "entryCount и в перечне /units");
+  }, { needs: ["listUnitEntries", "kind:facelist", "kind:platelist"] });
+
+  // Контракт 0.43.0 (пробел F125): схема объекта детектора по семейству — чужие поля x-hidden, группы, x-ui-manual.
+  // x-ui-manual — отметка для интерфейса: детектор без такого поля создаётся и правится, как раньше
+  test("Схема объекта детектора по семейству (0.43.0): чужие поля скрыты, группы и подсказки, x-ui-manual без отказа", async () => {
+    const env = await makeEnv();
+    const kd = await env.ok("GET", "/kinds/det");
+    if (!kd.schemaPerUnit) return;
+    assert.ok(!kd.schema.required || !kd.schema.required.includes("humanSize"), "схема вида не требует humanSize");
+    const m = await addDet(env, camU, "Движение F125", { detectorKind: "motion", sensitivity: 10 });
+    const sm = await env.ok("GET", U(m.uid) + "/schema");
+    assert.ok(!sm.allOf && !sm.if, "схема объекта — без allOf и if");
+    assert.eq([!!sm.properties.plateWidth["x-hidden"], !!sm.properties.crowdMin["x-hidden"], !!sm.properties.sensitivity["x-hidden"]], [true, true, false], "у движения скрыты поля номеров и скопления");
+    assert.ok(sm.properties.sensitivity["x-ui-group"] && sm.properties.sensitivity["x-ui-group"].text && typeof sm.properties.sensitivity["x-ui-order"] === "number", "у поля группа и порядок");
+    const c = await addDet(env, camU, "Скопление F125", { detectorKind: "crowd", crowdMin: 5 });
+    const sc = await env.ok("GET", U(c.uid) + "/schema");
+    assert.eq([sc.properties.humanSize["x-ui-manual"], !!sc.properties.humanSize["x-hidden"], !!sm.properties.humanSize["x-ui-manual"]], [true, false, false], "humanSize — вручную у скопления, не у движения");
+    const p = await env.ok("PATCH", U(c.uid), { properties: { crowdMin: 6 } }, v(c));
+    assert.eq(p.properties.crowdMin, 6, "правка без humanSize — без отказа");
+  }, { needs: ["createUnits", "patchUnit", "getUnitSchema", "kind:camera", "kind:det", "prop:det.humanSize", "prop:det.crowdMin", "prop:det.plateWidth"], layer: "profile:vms.detector/1" });
+
+  // С профиля vms.detector/1 1.8 (пункт F121): счётчик посетителей — секторы zone (область 1) и zoneTo (область 2),
+  // счёт людей в помещении; события visitor.in, visitor.out, indoor.over из x-events
+  test("Счётчик посетителей (1.8): секторы zone и zoneTo, счёт людей в помещении; у другого семейства — 422 notCounter, зона линией — 422 shape; события входа и выхода", async () => {
+    const env = await makeEnv();
+    const ak = (await env.ok("GET", "/kinds/det")).schema.properties.analyticsKind;
+    assert.ok(ak.enum.includes("visitorsCounter") && ak["x-enum-labels"].visitorsCounter.text, "visitorsCounter — значение с подписью");
+    assert.eq(ak["x-events"].visitorsCounter, ["visitor.in", "visitor.out", "indoor.over"], "x-events: вход, выход, порог");
+    const camEv = new Set((await env.ok("GET", "/kinds/camera")).events.map((e) => e.id));
+    ["visitor.in", "visitor.out", "indoor.over"].forEach((e) => assert.ok(camEv.has(e), `${e} — событие вида camera`));
+    const a = { shape: "polygon", points: [[0.2, 0.2], [0.8, 0.2], [0.8, 0.5], [0.2, 0.5]] }, b = { points: [[0.2, 0.5], [0.8, 0.5], [0.8, 0.8], [0.2, 0.8]] };
+    const vc = await addDet(env, camU, "Счётчик", { detectorKind: "other", analyticsKind: "visitorsCounter", zone: a, zoneTo: b, indoorCount: true, indoorMax: 50, indoorStart: 3 });
+    assert.eq([vc.properties.zoneTo, vc.properties.indoorCount, vc.properties.indoorMax, vc.properties.indoorStart], [b, true, 50, 3], "создан с секторами и счётом");
+    // Смена секторов местами — обмен точками
+    const sw = await env.ok("PATCH", U(vc.uid), { properties: { zone: { shape: "polygon", points: b.points }, zoneTo: { points: a.points } } }, v(vc));
+    assert.eq([sw.properties.zone.points, sw.properties.zoneTo.points], [b.points, a.points], "секторы поменялись местами");
+    const line = await props(env, sw, { zone: { shape: "line", points: [[0.1, 0.5], [0.9, 0.5]] } });
+    field(line, "VALIDATION_FAILED", P("zone"), "зона счётчика линией");
+    assert.eq(line.body.params.reason, "shape", "reason: shape");
+    field(await props(env, sw, { zoneTo: { points: [[0, 0], [1, 1]] } }), "VALIDATION_FAILED", P("zoneTo/points"), "две точки — отказ схемы", 422);
+    field(await props(env, sw, { indoorMax: 100001 }), "VALIDATION_FAILED", P("indoorMax"), "порог выше 100000 — отказ схемы");
+    // Другое семейство
+    const mo = await addDet(env, camU, "Движение без секторов", { detectorKind: "motion", sensitivity: 10 });
+    for (const [name, val] of [["zoneTo", b], ["indoorCount", true], ["indoorMax", 10], ["indoorStart", 0]]) {
+      const r = await props(env, mo, { [name]: val });
+      field(r, "VALIDATION_FAILED", P(name), `${name} у детектора движения`);
+      assert.eq(r.body.params.reason, "notCounter", `${name}: reason notCounter`);
+    }
+    assert.eq(await failedOf(env, det(camU, "Трекер с сектором", { detectorKind: "other", analyticsKind: "tracker", zoneTo: b })), [["VALIDATION_FAILED", P("zoneTo")]], "и при создании");
+    // Смена семейства хранимые секторы не трогает
+    const moved = await env.ok("PATCH", U(sw.uid), { properties: { analyticsKind: "queue" } }, v(sw));
+    assert.eq(moved.properties.zoneTo, { points: a.points }, "семейство сменено, zoneTo на месте");
+    // События входа, выхода и порога; чужой код — 422
+    const vc2 = await addDet(env, camU, "Счётчик 2", { detectorKind: "other", analyticsKind: "visitorsCounter" });
+    for (const id of ["visitor.in", "visitor.out", "indoor.over", "other"]) assert.status(await env.call("POST", "/test/events", { type: "unit.event", deviceId: vc2.uid, eventId: id, match: {} }), 200, null, id);
+    assert.status(await env.call("POST", "/test/events", { type: "unit.event", deviceId: vc2.uid, eventId: "fire", match: {} }), 422, "VALIDATION_FAILED", "fire у счётчика — отказ");
+  }, { needs: ["createUnits", "patchUnit", "kind:det", "kind:camera", "prop:det.zoneTo", "testEvent"], layer: "profile:vms.detector/1", since: "1.8" });
+
+  // С профиля vms.detector/1 1.9 (пробел CX2): файл нейросети. neuralNet — у нейросетевого трекера, neuralFilter — у трекера объектов.
+  // Файлы и проверка пути — команды вида server neural.listModels и neural.checkModel (профиль vms.server/1 1.4)
+  test("Файл нейросети (1.9): neuralNet и neuralFilter; список и проверка файлов — команды сервера; отказы — нейрофильтр без файла, файл и процессор, сервер Windows", async () => {
+    const env = await makeEnv();
+    const kind = await env.ok("GET", "/kinds/det");
+    const nn = kind.schema.properties.neuralNet.properties, nf = kind.schema.properties.neuralFilter.properties;
+    assert.eq([nn.standard.enum, nn.processor.enum, nf.enabled.type], [["person", "personTop", "vehicle", "personVehicle"], ["cpu", "gpu", "npu"], "boolean"], "схема вида");
+    const servers = await env.list("/units?kind=server");
+    const linux = servers.find((s) => s.status.link === "online" && s.properties.os !== "windows" && s.properties.allocated !== false);
+    const windows = servers.find((s) => s.properties.os === "windows" && s.status.link === "online");
+    const call = (u, a, params) => env.call("POST", `/units/${u.uid}/actions/${a}`, { params: params || {} });
+    // Перечень и проверка пути
+    const list = await call(linux, "neural.listModels");
+    assert.status(list, 200, null, "neural.listModels");
+    const files = list.body.result.items;
+    assert.ok(files.length >= 3 && files.every((f) => f.path && f.name && f.size > 0 && f.modifiedAt), "файлы с путём, именем, размером и датой");
+    assert.eq(files.map((f) => f.name), files.map((f) => f.name).sort((a, b) => a.localeCompare(b)), "по имени");
+    const both = files.find((f) => f.processors && f.processors.includes("cpu") && f.processors.includes("gpu"));
+    const gpuOnly = files.find((f) => f.processors && !f.processors.includes("cpu"));
+    assert.ok(both && gpuOnly, "в перечне есть файл на CPU и GPU и файл без CPU");
+    const check = await call(linux, "neural.checkModel", { path: gpuOnly.path });
+    assert.status(check, 200, null, "neural.checkModel");
+    assert.eq(check.body.result, gpuOnly, "то же описание файла, что в перечне");
+    let bad = await call(linux, "neural.checkModel", { path: "/models/missing.ann" });
+    field(bad, "VALIDATION_FAILED", "/params/path", "файла нет");
+    assert.eq(bad.body.params.reason, "notFound", "reason notFound");
+    bad = await call(linux, "neural.checkModel", { path: "/models/model.onnx" });
+    field(bad, "VALIDATION_FAILED", "/params/path", "не *.ann");
+    assert.eq(bad.body.params.reason, "badFormat", "reason badFormat");
+    // Нейросетевой трекер: стандартная нейросеть, свой файл, процессор
+    const net = await addDet(env, camU, "Нейросеть", { detectorKind: "other", analyticsKind: "neural", neuralNet: { standard: "personTop", processor: "gpu" } });
+    assert.eq(net.properties.neuralNet, { standard: "personTop", processor: "gpu" }, "создан со стандартной нейросетью");
+    let r = await props(env, net, { neuralNet: { file: gpuOnly.path } });
+    assert.status(r, 200, null, "свой файл на GPU");
+    assert.eq(r.body.properties.neuralNet, { standard: "personTop", processor: "gpu", file: gpuOnly.path }, "слияние по полям: standard и processor остались");
+    // Файл не работает на выбранном процессоре
+    r = await props(env, r.body, { neuralNet: { processor: "cpu" } });
+    field(r, "VALIDATION_FAILED", "/properties/neuralNet/processor", "файл без CPU на CPU");
+    assert.eq([r.body.params.reason, r.body.params.processors], ["processor", gpuOnly.processors], "params.processors — процессоры файла");
+    r = await props(env, await env.ok("GET", U(net.uid)), { neuralNet: { file: null } });
+    assert.status(r, 200, null, "file: null — снова стандартная нейросеть");
+    assert.eq(r.body.properties.neuralNet.file ?? null, null, "файла нет");
+    assert.eq((await props(env, r.body, { neuralNet: { file: both.path, processor: "cpu" } })).status, 200, "файл на CPU и GPU — на CPU работает");
+    // Нейрофильтр у трекера объектов
+    const trk = await addDet(env, camU, "Трекер с нейрофильтром", { detectorKind: "other", analyticsKind: "tracker" });
+    field(await props(env, trk, { neuralFilter: { enabled: true } }), "VALIDATION_FAILED", "/properties/neuralFilter/file", "включён без файла");
+    assert.eq((await props(env, trk, { neuralFilter: { enabled: false } })).status, 200, "выключенному файл не нужен");
+    r = await props(env, await env.ok("GET", U(trk.uid)), { neuralFilter: { enabled: true, file: both.path, processor: "cpu" } });
+    assert.status(r, 200, null, "включён с файлом");
+    r = await props(env, r.body, { neuralFilter: { processor: "cpu", file: gpuOnly.path } });
+    field(r, "VALIDATION_FAILED", "/properties/neuralFilter/processor", "файл нейрофильтра не работает на процессоре");
+    assert.eq(r.body.params.processors, gpuOnly.processors, "params.processors");
+    assert.eq(await failedOf(env, det(camU, "Нейрофильтр без файла", { detectorKind: "other", analyticsKind: "tracker", neuralFilter: { enabled: true } })), [["VALIDATION_FAILED", "/properties/neuralFilter/file"]], "и при создании");
+    // Сервер Windows: списка и проверки нет, в схеме объекта нет поля file, запись file — 422 NOT_SUPPORTED
+    if (windows) {
+      for (const a of ["neural.listModels", "neural.checkModel"]) {
+        const res = await call(windows, a, a === "neural.checkModel" ? { path: both.path } : {});
+        field(res, "NOT_SUPPORTED", "/action", `${a} на сервере Windows`);
+        assert.eq(res.body.params.reason, "os", "reason os");
+      }
+      const wnet = await addDet(env, camU, "Нейросеть Windows", { detectorKind: "other", analyticsKind: "neural", serverId: windows.uid });
+      const wsch = await env.ok("GET", `/units/${wnet.uid}/schema`), lsch = await env.ok("GET", `/units/${net.uid}/schema`);
+      assert.ok(!("file" in wsch.properties.neuralNet.properties), "у детектора на сервере Windows поля file нет в схеме объекта");
+      assert.ok("standard" in wsch.properties.neuralNet.properties && "file" in lsch.properties.neuralNet.properties, "остальные поля на месте, на сервере Linux file есть");
+      const w = await props(env, wnet, { neuralNet: { file: both.path } });
+      field(w, "NOT_SUPPORTED", "/properties/neuralNet/file", "запись file на сервере Windows");
+      assert.eq((await props(env, wnet, { neuralNet: { standard: "vehicle" } })).status, 200, "стандартная нейросеть на сервере Windows — можно");
+      assert.eq(await failedOf(env, det(camU, "Нейрофильтр Windows", { detectorKind: "other", analyticsKind: "tracker", serverId: windows.uid, neuralFilter: { enabled: true, file: both.path } })), [["NOT_SUPPORTED", "/properties/neuralFilter/file"]], "и при создании");
+    }
+  }, { needs: ["createUnits", "patchUnit", "runUnitAction", "kind:det", "prop:det.analyticsKind", "kind:server", "prop:det.neuralNet", "prop:det.neuralFilter"], layer: "profile:vms.detector/1", since: "1.9" });
+
   test("Поддетектор 0.15.0: stripe — линия или ломаная; свой objectSize; диапазон multi; lostObjectType; свои extraZones; direction у a2a", async () => {
     const env = await makeEnv();
     const t = await addDet(env, camU, "Трекер 0.15", { detectorKind: "other", analyticsKind: "tracker" });
@@ -846,7 +1355,7 @@
     const op = await env.runOperation({ idempotencyKey: key(), items: [{ uid: t2.uid, delete: true }], expectedVersions: { [t2.uid]: t2.version } });
     assert.eq(op.ok, 1, "шаг delete детектора выполнен");
     assert.status(await env.call("GET", U(c.uid)), 404, "NOT_FOUND", "поддетектор ушёл с детектором");
-  }, { needs: ["createUnits", "deleteUnit", "createOperation", "revertOperation", "kind:det", "kind:subdet"] });
+  }, { needs: ["createUnits", "deleteUnit", "createOperation", "revertOperation", "kind:det", "kind:subdet", "cap:subdet:restore"] });
 
   test("План одной операцией: patch детектора, createUnit, patch и delete поддетектора — все шаги ok, в любом порядке; откат возвращает всё", async () => {
     const env = await makeEnv();
@@ -884,7 +1393,30 @@
       assert.eq([det2.sensitivity, "objectSize" in det2], [60, false], `порядок ${order}: откат вернул детектор`);
       assert.eq([kept.name, kept.properties.enabled !== false], ["Остаётся", true], `порядок ${order}: откат вернул поддетектор`);
     }
-  }, { needs: ["createUnits", "patchUnit", "deleteUnit", "createOperation", "revertOperation", "kind:det", "kind:subdet"] });
+  }, { needs: ["createUnits", "patchUnit", "deleteUnit", "createOperation", "revertOperation", "kind:det", "kind:subdet", "cap:subdet:restore"] });
+
+  // С 0.51.0 (запрос ngp 074420Z, delete-revert-scope): удаление откатывается только у вида с restore (UnitKind.capabilities).
+  // С restore — детектор возвращается целиком, с прежним uid и поддетекторами; без — шаг отката fail NOT_SUPPORTED
+  test("Удаление детектора det и откат: с restore у вида — возвращается целиком, с прежним uid; без restore — шаг отката fail NOT_SUPPORTED", async () => {
+    const env = await makeEnv();
+    // Трекер с поддетектором — если система заводит поддетекторы: откат возвращает и его; иначе — детектор движения
+    const subs = ApiTest.can("kind:subdet");
+    const t = await addDet(env, camU, "Для отката", subs ? { detectorKind: "other", analyticsKind: "tracker" } : { detectorKind: "motion", sensitivity: 5 });
+    const a = subs ? await addSub(env, t, "enter") : null;
+    assert.status(await env.call("DELETE", U(t.uid), undefined, v(await get(env, t.uid))), 204, null, "детектор удалён");
+    const del = (await env.ok("GET", "/operations")).items[0];
+    assert.eq(del.items.map((x) => x.targetId), [t.uid], "удаление — верх стопки");
+    const back = await env.finished((await env.ok("POST", `/operations/${del.id}/revert`)).id);
+    if (ApiTest.can("cap:det:restore")) {
+      assert.eq(back.items.map((x) => x.state), ["ok"], "откат выполнен");
+      const again = await get(env, t.uid);
+      assert.eq([again.uid, again.name, again.parentId, again.properties.detectorKind], [t.uid, t.name, t.parentId, t.properties.detectorKind], "тот же uid, имя, место, свойства");
+      if (a) assert.eq((await kidsOf(env, t.uid)).map((x) => x.uid), [a.uid], "поддетектор вернулся с прежним uid");
+    } else {
+      assert.eq(back.items.map((x) => [x.state, x.code]), [["fail", "NOT_SUPPORTED"]], "без restore шаг отката не выполнен");
+      assert.status(await env.call("GET", U(t.uid)), 404, "NOT_FOUND", "детектор не вернулся");
+    }
+  }, { needs: ["createUnits", "deleteUnit", "listOperations", "revertOperation", "kind:det"], layer: "mechanism" });
 
   test("/tree/children: у трекера hasChildren, дети в раскладках detectors и servers — вид subdet", async () => {
     const env = await makeEnv();
@@ -925,6 +1457,8 @@
 
   const ptzCam = async (env) => (await env.pages("/units?kind=camera&limit=1000")).find((u) => u.properties.ptz && u.status.link === "online" && (u.properties.presetMax == null || u.properties.presetMax >= 9));
   const presets = (u) => u.properties.presets || [];
+  // Номер и имя пресета: поля профиля 1.2 (savedOnDevice, pan, tilt, zoom) судит свой тест
+  const nn = (p) => p && { n: p.n, name: p.name };
 
   test("Пресеты: задать, переименовать, удалить, откат; камера без PTZ — 422 field /properties/ptz", async () => {
     const env = await makeEnv();
@@ -934,17 +1468,17 @@
     const put = (uid, n, body) => env.ok("PUT", `${U(uid)}/presets/${n}`, body);
     // PUT {} сохраняет положение и создаёт запись без подписи; ответ — объект камеры
     const pos = await put(c.uid, 9, {});
-    assert.eq([pos.uid, at(pos, 9)], [c.uid, { n: 9, name: "" }], "сохранённый без имени виден");
+    assert.eq([pos.uid, nn(at(pos, 9))], [c.uid, { n: 9, name: "" }], "сохранённый без имени виден");
     assert.ok(c.properties.presetMax >= 9, "предел в записи");
     const set = await put(c.uid, 9, { name: "Ворота" });
-    assert.eq(presets(set).at(-1), { n: 9, name: "Ворота" }, "имя задано, номера по порядку");
+    assert.eq(nn(presets(set).at(-1)), { n: 9, name: "Ворота" }, "имя задано, номера по порядку");
     assert.ok(set.version !== c.version, "версия объекта изменилась");
     const same = await put(c.uid, 9, {});
     assert.eq(at(same, 9).name, "Ворота", "без имени — положение, имя прежнее");
     const blank = await put(c.uid, 9, { name: "" });
-    assert.eq(at(blank, 9), { n: 9, name: "" }, "пустое снимает подпись, запись остаётся");
+    assert.eq(nn(at(blank, 9)), { n: 9, name: "" }, "пустое снимает подпись, запись остаётся");
     const made8 = await put(c.uid, 8, { name: "" });
-    assert.eq(at(made8, 8), { n: 8, name: "" }, "PUT {name} создаёт запись, пустое имя тоже");
+    assert.eq(nn(at(made8, 8)), { n: 8, name: "" }, "PUT {name} создаёт запись, пустое имя тоже");
     assert.status(await env.call("PUT", `${U(c.uid)}/presets/${c.properties.presetMax + 1}`, {}), 404, "NOT_FOUND", "выше предела");
     assert.status(await env.call("DELETE", `${U(c.uid)}/presets/${c.properties.presetMax + 1}`), 404, "NOT_FOUND", "и удаление");
     await env.ok("DELETE", `${U(c.uid)}/presets/8`);
@@ -979,9 +1513,220 @@
     assert.status(await env.call("PUT", `${U(c.uid)}/ptz`, { pan: 1, ttlSec: 1 }), 409, "DEVICE_OFFLINE", "без связи");
   }, { needs: ["putUnitPtz", "deleteUnitPtz", "implements:vms.ptz/1"] });
 
+  test("PTZ выключен (ptzEnabled: false) — аренда и положение пресета 422 field /properties/ptzEnabled; телеметрия через порт хранится", async () => {
+    const env = await makeEnv();
+    const c = await ptzCam(env);
+    const srv = (await env.pages("/units?kind=server&limit=10"))[0];
+    const r = await patch(env, c, { properties: { ptzEnabled: false, ptzSource: "port", ptzPort: { unitId: srv.uid, port: "COM1" }, ptzProtocol: "Pelco-D", ptzAddress: 3 } });
+    assert.status(r, 200);
+    const off = r.body;
+    assert.eq([off.properties.ptzEnabled, off.properties.ptzSource, off.properties.ptzPort, off.properties.ptzAddress], [false, "port", { unitId: srv.uid, port: "COM1" }, 3], "поля телеметрии хранятся");
+    field(await env.call("PUT", `${U(c.uid)}/ptz`, { pan: 0.5, ttlSec: 3 }), "NOT_SUPPORTED", P("ptzEnabled"), "аренда при выключенном");
+    field(await env.call("PUT", `${U(c.uid)}/presets/1`, {}), "NOT_SUPPORTED", P("ptzEnabled"), "положение при выключенном");
+    assert.status(await env.call("PUT", `${U(c.uid)}/presets/1`, { name: "Вход" }), 200, null, "подпись пресета — правка, ptzEnabled её не судит");
+    assert.status(await patch(env, await get(env, c.uid), { properties: { ptzAddress: 256 } }), 422, "VALIDATION_FAILED", "адрес до 255");
+    const on = await patch(env, await get(env, c.uid), { properties: { ptzEnabled: true } });
+    assert.status(on, 200);
+    assert.ok(Date.parse((await env.ok("PUT", `${U(c.uid)}/ptz`, { pan: 0.5, ttlSec: 3 })).expiresAt) > 0, "включён — аренда снова есть");
+  }, { needs: ["patchUnit", "putUnitPtz", "putUnitPreset", "implements:vms.ptz/1", "kind:server"], layer: "profile:vms.ptz/1", since: "1.1" });
+
+  test("Пресет: savedOnDevice и записанное положение (pan, tilt, zoom); диафрагма в аренде движения", async () => {
+    const env = await makeEnv();
+    const c = await ptzCam(env);
+    const at = (r, n) => presets(r).find((x) => x.n === n);
+    const inRange = (p) => ["pan", "tilt"].every((k) => p[k] == null || (p[k] >= -1 && p[k] <= 1)) && (p.zoom == null || (p.zoom >= 0 && p.zoom <= 1));
+    // Только имя: положение не записано — savedOnDevice не true, положения нет
+    const named = at(await env.ok("PUT", `${U(c.uid)}/presets/9`, { name: "Только имя" }), 9);
+    assert.ok(named.savedOnDevice !== true && named.pan == null, "запись только с именем — без положения");
+    // Движение с диафрагмой: поле iris принимается, вне диапазона — отказ
+    assert.ok(Date.parse((await env.ok("PUT", `${U(c.uid)}/ptz`, { pan: 0.5, iris: 0.5, ttlSec: 3 })).expiresAt) > 0, "iris в аренде");
+    assert.status(await env.call("PUT", `${U(c.uid)}/ptz`, { iris: 2, ttlSec: 3 }), 422, "VALIDATION_FAILED", "iris вне диапазона");
+    await env.advance(2);
+    assert.status(await env.call("DELETE", `${U(c.uid)}/ptz`), 204);
+    // Запомнить положение: savedOnDevice true, имя прежнее, положение в диапазоне
+    const saved = at(await env.ok("PUT", `${U(c.uid)}/presets/9`, {}), 9);
+    assert.eq([saved.name, saved.savedOnDevice], ["Только имя", true], "положение записано, имя прежнее");
+    assert.ok(inRange(saved), "pan, tilt от -1 до 1, zoom от 0 до 1");
+    // Подпись не трогает положение
+    const renamed = at(await env.ok("PUT", `${U(c.uid)}/presets/9`, { name: "Вход 2" }), 9);
+    assert.eq([renamed.savedOnDevice, renamed.pan, renamed.tilt, renamed.zoom], [saved.savedOnDevice, saved.pan, saved.tilt, saved.zoom], "имя не меняет положение");
+    await env.ok("DELETE", `${U(c.uid)}/presets/9`);
+  }, { needs: ["putUnitPreset", "deleteUnitPreset", "putUnitPtz", "deleteUnitPtz", "clock", "implements:vms.ptz/1"], layer: "profile:vms.ptz/1", since: "1.2" });
+
+  test("Туры PTZ (tours): сохранить, изменить, удалить; повтор id, второй тур с idleStartSec и пределы камеры — 422 field /properties/tours", async () => {
+    const env = await makeEnv();
+    const c = await ptzCam(env);
+    const st = (preset, dwellSec, speed) => Object.assign({ preset, dwellSec }, speed ? { speed } : {});
+    const a = { id: "a", name: "Вход и двор", steps: [st(1, 10, 50), st(2, 15)], order: "seq", pauseSec: 5, onManual: "pause", resumeSec: 20, resumeFrom: "first", idleStartSec: 120 };
+    const r = await patch(env, c, { properties: { tours: [a] } });
+    assert.status(r, 200);
+    assert.eq(r.body.properties.tours, [a], "тур хранится как есть");
+    const b = { id: "b", name: "Ночь", steps: [st(2, 30, 100)], onManual: "stop" };
+    const two = await patch(env, r.body, { properties: { tours: [a, b] } });
+    assert.status(two, 200);
+    assert.eq(two.body.properties.tours.map((t) => t.id), ["a", "b"], "второй тур добавлен, порядок как в запросе");
+    // Смысл туров (reason) — поле /properties/tours; ошибка схемы — путь до самого поля внутри tours
+    const bad = async (tours, reason, msg, at) => {
+      const res = await patch(env, await get(env, c.uid), { properties: { tours } });
+      if (reason) { field(res, "VALIDATION_FAILED", P("tours"), msg); assert.eq(res.body.params && res.body.params.reason, reason, `${msg}: причина`); return; }
+      field(res, "VALIDATION_FAILED", P(`tours/${at}`), msg);
+    };
+    await bad([a, Object.assign({}, b, { id: "a" })], "duplicateId", "повтор id");
+    await bad([a, Object.assign({}, b, { idleStartSec: 60 })], "idleTwice", "второй тур с запуском без оператора");
+    const cur = (await get(env, c.uid)).properties;
+    if (cur.tourStepsMax != null) await bad([Object.assign({}, b, { steps: Array.from({ length: cur.tourStepsMax + 1 }, (_, i) => st(1 + (i % 2), 5)) })], "tourStepsMax", "точек больше предела");
+    if (cur.tourMax != null) await bad(Array.from({ length: cur.tourMax + 1 }, (_, i) => Object.assign({}, b, { id: `t${i}` })), "tourMax", "туров больше предела");
+    await bad([Object.assign({}, b, { steps: [{ preset: 1 }] })], null, "точка без dwellSec", "0/steps/0/dwellSec");
+    await bad([Object.assign({}, b, { onManual: "resume" })], null, "onManual вне перечня", "0/onManual");
+    const one = await patch(env, await get(env, c.uid), { properties: { tours: [Object.assign({}, b, { name: "Ночь, долго" })] } });
+    assert.status(one, 200);
+    assert.eq(one.body.properties.tours, [Object.assign({}, b, { name: "Ночь, долго" })], "тур изменён, тур a удалён");
+    const none = await patch(env, one.body, { properties: { tours: [] } });
+    assert.eq(none.body.properties.tours, [], "пустой список — туров нет");
+  }, { needs: ["patchUnit", "implements:vms.ptz/1"], layer: "profile:vms.ptz/1", since: "1.3" });
+
+  // Пункт A10 (профиль vms.ptz/1 1.4): слежение Tag&Track Pro — обзорные камеры и точки калибровки
+  test("Tag&Track Pro (tagTrack): сохранить обзорную камеру с 6 точками; меньше 6 точек, точки на одной линии, сама камера, PTZ-камера и неизвестная камера — 422 с field", async () => {
+    const env = await makeEnv();
+    const c = await ptzCam(env);
+    const all = await env.pages("/units?kind=camera&limit=1000");
+    const ov = all.find((u) => !u.properties.ptz && u.uid !== c.uid);
+    const pt = (x, y, pan, tilt, zoom) => ({ x, y, pan, tilt, zoom });
+    const good = [pt(0.15, 0.2, -0.8, -0.1, 0.1), pt(0.5, 0.15, -0.3, -0.05, 0.2), pt(0.85, 0.2, 0.2, -0.1, 0.1), pt(0.2, 0.7, -0.7, 0.3, 0.3), pt(0.55, 0.8, -0.1, 0.4, 0.4), pt(0.9, 0.65, 0.5, 0.25, 0.3)];
+    const tt = (overviews, over) => Object.assign({ mode: "auto", objectTimeSec: 20, overviews }, over || {});
+    const set = async (value) => patch(env, await get(env, c.uid), { properties: { tagTrack: value } });
+    const saved = await set(tt([{ uid: ov.uid, points: good, checkedAt: "2026-11-20T09:30:00Z" }]));
+    assert.status(saved, 200);
+    assert.eq([saved.body.properties.tagTrack.mode, saved.body.properties.tagTrack.objectTimeSec, saved.body.properties.tagTrack.overviews[0].points.length], ["auto", 20, 6], "настройки сохранены");
+    const bad = async (value, at, reason, msg) => {
+      const res = await set(value);
+      field(res, "VALIDATION_FAILED", P(`tagTrack/overviews/0/${at}`), msg);
+      if (reason) assert.eq(res.body.params && res.body.params.reason, reason, `${msg}: причина`);
+    };
+    await bad(tt([{ uid: ov.uid, points: good.slice(0, 5) }]), "points", null, "пять точек");
+    await bad(tt([{ uid: ov.uid, points: good.concat([pt(0.3, 0.3, 0, 0, 0)]).concat(good.slice(0, 4)) }]), "points", null, "больше десяти точек");
+    await bad(tt([{ uid: ov.uid, points: good.map((p, i) => pt(0.1 * (i + 1), 0.1 * (i + 1), p.pan, p.tilt, p.zoom)) }]), "points", "collinear", "точки в кадре на одной линии");
+    await bad(tt([{ uid: ov.uid, points: good.map((p, i) => pt(p.x, p.y, -0.5 + 0.2 * i, 0.1 + 0.1 * i, p.zoom)) }]), "points", "collinear", "положения PTZ на одной линии");
+    await bad(tt([{ uid: c.uid, points: good }]), "uid", "self", "обзорная камера — сама камера");
+    const other = all.find((u) => u.properties.ptz && u.uid !== c.uid);
+    if (other) await bad(tt([{ uid: other.uid, points: good }]), "uid", "ptz", "обзорная камера — PTZ");
+    await bad(tt([{ uid: "9a9a9a9a-0000-4000-8000-000000000000", points: good }]), "uid", null, "камеры нет");
+    assert.eq((await get(env, c.uid)).properties.tagTrack.overviews[0].uid, ov.uid, "отказ ничего не менял");
+    assert.status(await set({ mode: "bogus" }), 422, "VALIDATION_FAILED", "порядок слежения вне перечня");
+    const off = await set({ mode: "off" });
+    assert.status(off, 200, null, "слежение выключено, обзорных камер нет");
+  }, { needs: ["patchUnit", "implements:vms.ptz/1", "prop:camera.tagTrack"], layer: "profile:vms.ptz/1", since: "1.4" });
+
+  test("Tag&Track Pro (tagTrack): новая камера (POST /units) — те же проверки, что у правки: неизвестная обзорная камера — 422, reason unknown; известная — камера создана", async () => {
+    const env = await makeEnv();
+    const ov = (await env.pages("/units?kind=camera&limit=1000")).find((u) => !u.properties.ptz);
+    const pt = (x, y, pan, tilt, zoom) => ({ x, y, pan, tilt, zoom });
+    const good = [pt(0.15, 0.2, -0.8, -0.1, 0.1), pt(0.5, 0.15, -0.3, -0.05, 0.2), pt(0.85, 0.2, 0.2, -0.1, 0.1), pt(0.2, 0.7, -0.7, 0.3, 0.3), pt(0.55, 0.8, -0.1, 0.4, 0.4), pt(0.9, 0.65, 0.5, 0.25, 0.3)];
+    const tt = (uid) => ({ mode: "auto", objectTimeSec: 20, overviews: [{ uid, points: good }] });
+    const res = await create(env, newCam({ tagTrack: tt("9a9a9a9a-0000-4000-8000-000000000000") }, { name: "Слежение — нет обзорной" }));
+    assert.eq(res.failed.map((x) => [x.code, x.field, (x.params || {}).reason]), [["VALIDATION_FAILED", P("tagTrack/overviews/0/uid"), "unknown"]], "обзорной камеры нет");
+    const [c] = await made(env, newCam({ tagTrack: tt(ov.uid) }, { name: "Слежение — есть обзорная" }));
+    assert.eq(c.properties.tagTrack.overviews[0].uid, ov.uid, "камера создана с обзорной камерой");
+  }, { needs: ["createUnits", "implements:vms.ptz/1", "prop:camera.tagTrack"], layer: "profile:vms.ptz/1", since: "1.4" });
+
+  test("Номер потока на устройстве (streamingId, F51): номер, занятый другим потоком камеры, меняется местами в той же правке; свободный номер — без обмена; номер не из списка — 422", async () => {
+    const env = await makeEnv();
+    const cam = "30000013-0000-4000-8000-000000000000";
+    const get = (n) => env.ok("GET", U(`${cam.slice(0, 9)}000${n}${cam.slice(13)}`));
+    const [a, b] = [await get(1), await get(2)];
+    assert.eq([a.properties.streamingId, b.properties.streamingId, a.properties.streamingIdOptions], [1, 2, [1, 2, 3, 4]], "исходные номера");
+    const done = await patch(env, a, { properties: { streamingId: 2 } });
+    assert.status(done, 200, undefined, "первому поставили номер второго");
+    assert.eq(done.body.properties.streamingId, 2, "в ответе — новый номер");
+    const b2 = await get(2);
+    assert.eq([(await get(1)).properties.streamingId, b2.properties.streamingId], [2, 1], "второй получил прежний номер первого");
+    assert.ok(b2.version !== b.version, "обмен поднял версию второго потока");
+    assert.status(await patch(env, b, { properties: { enabled: true } }), 412, "VERSION_MISMATCH", "правка второго потока по прежней версии");
+    assert.status(await patch(env, await get(1), { properties: { streamingId: 4 } }), 200, undefined, "свободный номер");
+    assert.eq([(await get(1)).properties.streamingId, (await get(2)).properties.streamingId], [4, 1], "обмена нет");
+    const bad = await patch(env, await get(1), { properties: { streamingId: 99 } });
+    assert.status(bad, 422, "VALIDATION_FAILED", "номера нет в streamingIdOptions");
+    assert.eq([bad.body.field, (bad.body.params || {}).reason], ["/properties/streamingId", "notOption"], "поле и причина отказа");
+    assert.status(await patch(env, await get(1), { properties: { streamingIdOptions: [9] } }), 422, "VALIDATION_FAILED", "streamingIdOptions — только чтение");
+  }, { needs: ["patchUnit", "kind:stream", "prop:stream.streamingId"], layer: "profile:vms.stream/1", since: "1.4" });
+
+  test("Шрифты сервера (fonts, F54): список шрифтов — только чтение", async () => {
+    const env = await makeEnv();
+    const s = (await env.pages("/units?kind=server&limit=1000"))[0];
+    assert.ok(Array.isArray(s.properties.fonts) && s.properties.fonts.includes("Arial"), "сервер отдаёт список шрифтов");
+    assert.status(await patch(env, s, { properties: { fonts: [] } }), 422, "VALIDATION_FAILED", "fonts — только чтение");
+  }, { needs: ["patchUnit", "kind:server", "prop:server.fonts"], layer: "profile:vms.server/1", since: "1.6" });
+
+  test("Надписи камеры 1.11 (F64, F54): до 100 надписей; height, fontName, underline и strikeout хранятся; прежние перечни font и style не меняются", async () => {
+    const env = await makeEnv();
+    const cam = await env.ok("GET", U("30000013-0000-4000-8000-000000000000"));
+    const text = (i) => ({ text: `Т${i}`, pos: [0.1, 0.1], height: 0.2, font: "Arial", fontName: "Tahoma", underline: true });
+    const mk = (n) => ({ properties: { overlayTexts: Array.from({ length: n }, (_, i) => text(i)) } });
+    assert.status(await patch(env, cam, mk(100)), 200, undefined, "100 надписей");
+    const now = await env.ok("GET", U(cam.uid));
+    const t0 = now.properties.overlayTexts[0];
+    assert.eq([now.properties.overlayTexts.length, t0.height, t0.fontName, t0.underline], [100, 0.2, "Tahoma", true], "сохранились height, fontName, underline");
+    assert.status(await patch(env, now, mk(101)), 422, "VALIDATION_FAILED", "101 надпись");
+    assert.status(await patch(env, now, { properties: { overlayTexts: [Object.assign(text(0), { height: 1.5 })] } }), 422, "VALIDATION_FAILED", "height больше 1");
+    assert.status(await patch(env, now, { properties: { overlayTexts: [Object.assign(text(0), { fontName: "F".repeat(65) })] } }), 422, "VALIDATION_FAILED", "fontName длиннее 64 знаков");
+    assert.status(await patch(env, now, { properties: { overlayTexts: [Object.assign(text(0), { style: "underline" })] } }), 422, "VALIDATION_FAILED", "underline — флажок, а не значение style");
+    assert.status(await patch(env, now, { properties: { overlayTexts: [Object.assign(text(0), { strikeout: true, style: "bold" })] } }), 200, undefined, "strikeout поверх bold");
+  }, { needs: ["patchUnit", "prop:camera.overlayTexts"], layer: "profile:vms.camera/1", since: "1.11" });
+
+  test("Калибровка «рыбьего глаза» (fisheyeCircles, A13): окружность вне 0–1 — 422", async () => {
+    const env = await makeEnv();
+    const cam = (await env.pages("/units?kind=camera&limit=1000")).find((u) => (u.properties.fisheyeCircles || []).length);
+    assert.ok(cam, "в наборе есть камера с калибровкой");
+    const c = (r) => ({ properties: { fisheyeCircles: [{ streamId: "main", x: 0.5, y: 0.5, r }] } });
+    assert.status(await patch(env, cam, c(0.27)), 200, undefined, "окружность в пределах кадра");
+    assert.status(await patch(env, await env.ok("GET", U(cam.uid)), c(1.2)), 422, "VALIDATION_FAILED", "r больше 1");
+  }, { needs: ["patchUnit", "prop:camera.fisheyeCircles"], layer: "profile:vms.camera/1", since: "1.11" });
+
+  test("Режим регистратора (1.12, запрос 151202Z, п. 3): streamsMode IP-сервера сервер копирует в камеры каналов; у камеры канала и у регистратора RTSP поле только для чтения", async () => {
+    const env = await makeEnv();
+    const nvr = await ofKind(env, "ipsrv", (u) => !obs(u).derived && u.properties.subtype === "nvr");
+    const chans = () => env.list(`/units?parentId=${nvr.uid}&kind=camera`);
+    assert.ok((await chans()).length > 1, "у регистратора несколько камер каналов");
+    const set = async (mode) => {
+      const now = await get(env, nvr.uid);
+      assert.status(await props(env, now, { streamsMode: mode }), 200, undefined, `регистратор: ${mode} — одной правкой`);
+      assert.eq([...new Set((await chans()).map((c) => c.properties.streamsMode))], [mode], `камеры каналов получили ${mode}`);
+    };
+    await set("console");
+    const [c] = await chans();
+    field(await props(env, c, { streamsMode: "device" }), "VALIDATION_FAILED", P("streamsMode"), "правка поля у камеры канала");
+    const [fresh] = await made(env, newCam({ streamsMode: "device" }, { parentId: nvr.uid, domainId: nvr.domainId }));
+    assert.eq((await get(env, fresh.uid)).properties.streamsMode, "console", "новая камера канала получила режим регистратора");
+    assert.status(await props(env, await get(env, c.uid), { streamsMode: "console" }), 200, undefined, "значение регистратора у камеры канала проходит");
+    await set("device");
+    const free = await ofKind(env, "camera", (u) => !u.parentId && u.properties.vendor !== "RTSP");
+    assert.status(await props(env, free, { streamsMode: "console" }), 200, undefined, "камера не под регистратором правит поле, как раньше");
+    const [rtsp] = await made(env, { kind: "ipsrv", name: "Регистратор RTSP", domainId: nvr.domainId, properties: { subtype: "nvr", vendor: "RTSP", ip: "10.7.7.7", port: 554 } });
+    field(await props(env, rtsp, { streamsMode: "console" }), "VALIDATION_FAILED", P("streamsMode"), "регистратор RTSP: флажок не включается");
+  }, { needs: ["patchUnit", "createUnits", "kind:ipsrv", "kind:camera"], layer: "profile:vms.camera/1", since: "1.12" });
+
+  test("Титры кассы (overlayFontStyle, overlayFontHeight, F54): начертание — из перечня; высота — 0,02–0,5", async () => {
+    const env = await makeEnv();
+    const p = (await env.pages("/units?kind=eventsrc&limit=1000")).find((u) => u.properties.overlayFontStyle);
+    assert.ok(p, "в наборе есть касса с начертанием титров");
+    assert.status(await patch(env, p, { properties: { overlayFontStyle: ["bold", "underline"], overlayFontHeight: 0.1 } }), 200, undefined, "начертание и высота титров");
+    assert.status(await patch(env, await env.ok("GET", U(p.uid)), { properties: { overlayFontStyle: ["shadow"] } }), 422, "VALIDATION_FAILED", "начертания shadow нет");
+    assert.status(await patch(env, await env.ok("GET", U(p.uid)), { properties: { overlayFontHeight: 0.9 } }), 422, "VALIDATION_FAILED", "высота больше 0,5");
+  }, { needs: ["patchUnit", "kind:eventsrc", "prop:eventsrc.overlayFontStyle"], layer: "profile:vms.pos/1", since: "1.5" });
+
   /* ===== Источник событий ===== */
 
   const pos = (over) => ({ kind: "eventsrc", name: "Касса", domainId: d1.id, properties: Object.assign({ vendor: "PosXml", model: "PosXml Device", ip: "10.3.3.3", port: 2600 }, over) });
+
+  test("Команда ptz.test (A12): PTZ-камера — 200; камера без PTZ — 422 NOT_SUPPORTED; PTZ выключен — 422 NOT_SUPPORTED", async () => {
+    const env = await makeEnv();
+    const run = (uid) => env.call("POST", `/units/${uid}/actions/ptz.test`, {});
+    assert.status(await run("30000013-0000-4000-8000-000000000000"), 200, undefined, "PTZ-камера");
+    assert.status(await run("30000051-0000-4000-8000-000000000000"), 422, "NOT_SUPPORTED", "камера без PTZ");
+    const cam = await env.ok("GET", "/units/30000013-0000-4000-8000-000000000000");
+    assert.status(await patch(env, cam, { properties: { ptzEnabled: false } }), 200, undefined, "выключили PTZ");
+    assert.status(await run(cam.uid), 422, "NOT_SUPPORTED", "PTZ выключен");
+  }, { needs: ["runUnitAction", "implements:vms.ptz/1"], layer: "profile:vms.ptz/1", since: "1.5" });
 
   test("Источник: 0.0.0.0 и :: — 422 field: /properties/ip; без сервера выбирает система и предупреждает; второй на порт не запустится", async () => {
     const env = await makeEnv();
@@ -1272,6 +2017,516 @@
     assert.eq(x.properties.extraArchives[0].labels, ["archive"], "метка строки записи");
     field(await props(env, x, { recordState: "ok" }), "VALIDATION_FAILED", P("recordState"), "состояние — status.observed, не свойство");
   }, { needs: ["patchUnit", "kind:camera", "testEvent"] });
+
+  // С профиля vms.detector/1 1.10 (пробелы C7, C9): калибровка перспективы нивелирными рейками; декодер и процессор из устройств сервера
+  test("Рейки, декодер и процессор (1.10): levelingRods — три рейки не на одной прямой, не трекер — 422; processor — из устройств сервера, enum в схеме объекта; decoder gpu и npu — только с устройством", async () => {
+    const env = await makeEnv();
+    const kind = await env.ok("GET", "/kinds/det"), lr = kind.schema.properties.levelingRods;
+    assert.eq([lr.maxItems, lr.items.required, kind.schema.properties.decoder.enum], [32, ["points", "heightM"], ["auto", "cpu", "gpu", "npu"]], "схема вида");
+    const rod = (x0, y0, x1, y1, h) => ({ points: [[x0, y0], [x1, y1]], heightM: h || 1.7 });
+    const good = [rod(0.2, 0.9, 0.2, 0.7), rod(0.8, 0.8, 0.8, 0.6), rod(0.5, 0.4, 0.5, 0.3, 1.8)];
+    const trk = await addDet(env, camU, "Трекер с рейками", { detectorKind: "other", analyticsKind: "tracker", objectCalibration: true, levelingRods: good });
+    assert.eq([trk.properties.objectCalibration, trk.properties.levelingRods], [true, good], "создан с тремя рейками");
+    let r = await props(env, trk, { levelingRods: good.slice(0, 2) });
+    field(r, "VALIDATION_FAILED", P("levelingRods"), "две рейки");
+    assert.eq(r.body.params.reason, "fewRods", "reason fewRods");
+    r = await props(env, trk, { levelingRods: [rod(0.1, 0.9, 0.1, 0.7), rod(0.5, 0.9, 0.5, 0.7), rod(0.9, 0.9, 0.9, 0.7)] });
+    field(r, "VALIDATION_FAILED", P("levelingRods"), "основания на одной прямой");
+    assert.eq(r.body.params.reason, "collinear", "reason collinear");
+    field(await props(env, trk, { levelingRods: [rod(0.2, 0.9, 0.2, 0.7, 11), good[1], good[2]] }), "VALIDATION_FAILED", P("levelingRods/0/heightM"), "высота рейки выше 10 м");
+    field(await props(env, trk, { levelingRods: [{ points: [[0.2, 0.9]], heightM: 1.7 }, good[1], good[2]] }), "VALIDATION_FAILED", P("levelingRods/0/points"), "у рейки одна точка");
+    assert.eq((await props(env, trk, { levelingRods: [] })).status, 200, "пустой список снимает рейки");
+    const mo = await addDet(env, camU, "Движение без реек", { detectorKind: "motion", sensitivity: 10 });
+    r = await props(env, mo, { levelingRods: good });
+    field(r, "VALIDATION_FAILED", P("levelingRods"), "рейки у детектора движения");
+    assert.eq(r.body.params.reason, "notCalibration", "reason notCalibration");
+    field(await props(env, mo, { objectCalibration: true }), "VALIDATION_FAILED", P("objectCalibration"), "калибровка у детектора движения");
+    // Семейство: у движения поле скрыто, у трекера — нет
+    const sm = await env.ok("GET", U(mo.uid) + "/schema"), st = await env.ok("GET", U(trk.uid) + "/schema");
+    assert.eq([!!sm.properties.levelingRods["x-hidden"], !!st.properties.levelingRods["x-hidden"], st.properties.levelingRods["x-ui-group"].text], [true, false, "Калибровка"], "x-hidden по семейству");
+    // Устройства сервера: processor — id из computeDevices, decoder gpu и npu — только если такое устройство есть
+    const servers = (await env.list("/units?kind=server")).filter((x) => x.status.link === "online" && x.properties.allocated !== false);
+    const dev = (x) => x.properties.computeDevices || [];
+    const withGpu = servers.find((x) => dev(x).some((d) => d.kind === "gpu")), noNpu = servers.find((x) => !dev(x).some((d) => d.kind === "npu"));
+    assert.ok(servers.every((x) => dev(x).some((d) => d.id === "cpu")), "у каждого сервера есть cpu");
+    assert.ok(withGpu && noNpu, "в наборе есть сервер с видеокартой и сервер без нейропроцессора");
+    const on = await addDet(env, camU, "Нейросеть на сервере", { detectorKind: "other", analyticsKind: "neural", serverId: withGpu.uid, processor: "gpu0", decoder: "gpu" });
+    assert.eq([on.properties.processor, on.properties.decoder], ["gpu0", "gpu"], "gpu0 и декодер gpu на сервере с видеокартой");
+    const sc = await env.ok("GET", U(on.uid) + "/schema");
+    assert.eq(sc.properties.processor.enum, dev(withGpu).map((d) => d.id), "enum у processor — id устройств сервера детектора");
+    r = await props(env, on, { processor: "tpu9" });
+    field(r, "VALIDATION_FAILED", P("processor"), "нет такого устройства");
+    assert.eq([r.body.params.reason, r.body.params.devices], ["unknownDevice", dev(withGpu).map((d) => d.id)], "reason и devices");
+    const other = await addDet(env, camU, "Нейросеть на другом сервере", { detectorKind: "other", analyticsKind: "neural", serverId: noNpu.uid, decoder: "cpu" });
+    r = await props(env, other, { decoder: "npu" });
+    field(r, "VALIDATION_FAILED", P("decoder"), "декодер npu без нейропроцессора");
+    assert.eq(r.body.params.reason, "noDevice", "reason noDevice");
+    assert.eq((await props(env, other, { decoder: "auto" })).status, 200, "auto — всегда");
+    assert.eq(await failedOf(env, det(camU, "Нейросеть без устройства", { detectorKind: "other", analyticsKind: "neural", serverId: noNpu.uid, processor: "npu" })), [["VALIDATION_FAILED", P("processor")]], "и при создании");
+  }, { needs: ["createUnits", "patchUnit", "getUnitSchema", "kind:det", "prop:det.analyticsKind", "kind:server", "prop:det.levelingRods", "prop:det.processor"], layer: "profile:vms.detector/1", since: "1.10" });
+
+  // С профиля vms.server/1 1.5 (пробел C9): computeDevices — только чтение
+  test("Вычислительные устройства сервера (1.5): computeDevices — id, вид, имя; только чтение", async () => {
+    const env = await makeEnv();
+    const kind = await env.ok("GET", "/kinds/server");
+    assert.eq([kind.schema.properties.computeDevices.readOnly, kind.schema.properties.computeDevices.items.properties.kind.enum], [true, ["cpu", "gpu", "intel", "npu"]], "схема вида");
+    const servers = await env.list("/units?kind=server");
+    const s = servers.find((x) => x.status.link === "online" && (x.properties.computeDevices || []).length > 1);
+    assert.ok(s, "есть сервер с несколькими устройствами");
+    assert.ok(s.properties.computeDevices.every((d) => d.id && d.kind && d.name), "у устройства id, вид и имя");
+    assert.eq(s.properties.computeDevices[0], { id: "cpu", kind: "cpu", name: "CPU" }, "первым — процессор");
+    assert.status(await env.call("PATCH", U(s.uid), { properties: { computeDevices: [] } }, v(s)), 422, "VALIDATION_FAILED", "только чтение");
+  }, { needs: ["patchUnit", "kind:server", "prop:server.computeDevices"], layer: "profile:vms.server/1", since: "1.5" });
+
+  // С профиля vms.detector/1 1.10 (пробел C18): поля детекторов лиц и номеров по семейству
+  test("Детекторы лиц и номеров (1.10): liveness, faceAttributes, repeatFilter, countries, vehicleAttributes — по семейству; чужое семейство — 422", async () => {
+    const env = await makeEnv();
+    const live = { algorithm: "photo2", threshold: 40 }, attrs = { ageGender: true, algorithm: "fast" }, rep = { enabled: true, similarity: 90, periodSec: 300 };
+    const face = await addDet(env, camU, "Лица", { detectorKind: "other", analyticsKind: "faceVA", liveness: live, faceAttributes: attrs, repeatFilter: rep });
+    assert.eq([face.properties.liveness, face.properties.faceAttributes, face.properties.repeatFilter], [live, attrs, rep], "детектор лиц создан");
+    const plate = await addDet(env, camU, "Номера", { detectorKind: "lpr", sensitivity: 10, countries: ["RU", "BY"], vehicleAttributes: true, repeatFilter: { enabled: true, periodSec: 60 } });
+    assert.eq([plate.properties.countries, plate.properties.vehicleAttributes], [["RU", "BY"], true], "детектор номеров создан");
+    // Чужое семейство
+    const cases = [[plate, { liveness: live }, "notFace"], [plate, { faceAttributes: attrs }, "notFace"], [face, { countries: ["RU"] }, "notPlate"], [face, { vehicleAttributes: true }, "notPlate"]];
+    for (const [d, set, reason] of cases) {
+      const r = await props(env, d, set);
+      field(r, "VALIDATION_FAILED", P(Object.keys(set)[0]), `${Object.keys(set)[0]} не у своего семейства`);
+      assert.eq(r.body.params.reason, reason, `reason ${reason}`);
+    }
+    const mo = await addDet(env, camU, "Движение без повторов", { detectorKind: "motion", sensitivity: 10 });
+    assert.eq((await props(env, mo, { repeatFilter: rep })).body.params.reason, "notRepeat", "repeatFilter у движения");
+    // Пределы схемы
+    field(await props(env, plate, { countries: ["ru"] }), "VALIDATION_FAILED", P("countries/0"), "код страны — две заглавные буквы");
+    field(await props(env, face, { liveness: { threshold: 0 } }), "VALIDATION_FAILED", P("liveness/threshold"), "порог живости 1–100");
+    field(await props(env, face, { repeatFilter: { periodSec: 0 } }), "VALIDATION_FAILED", P("repeatFilter/periodSec"), "период повторов от 1 с");
+    // x-hidden по семейству
+    const sf = await env.ok("GET", U(face.uid) + "/schema"), sp = await env.ok("GET", U(plate.uid) + "/schema");
+    assert.eq([!!sf.properties.liveness["x-hidden"], !!sf.properties.countries["x-hidden"], !!sp.properties.countries["x-hidden"], !!sp.properties.liveness["x-hidden"]], [false, true, false, true], "поля видны только своему семейству");
+  }, { needs: ["createUnits", "patchUnit", "getUnitSchema", "kind:det", "prop:det.analyticsKind", "prop:det.liveness", "prop:det.countries"], layer: "profile:vms.detector/1", since: "1.10" });
+
+  // С профиля vms.detector/1 1.10 (пробел C25): маскирование по людям — значение detectorKind privacy и поле камеры maskPeople
+  test("Маскирование по людям (1.10): detectorKind privacy, maskParts; у камеры maskPeople; maskParts у другого вида — 422", async () => {
+    const env = await makeEnv();
+    const kind = await env.ok("GET", "/kinds/det");
+    assert.ok(kind.schema.properties.detectorKind.enum.includes("privacy") && kind.schema.properties.detectorKind["x-enum-labels"].privacy.text, "privacy — значение detectorKind с подписью");
+    const pm = await addDet(env, camU, "Маска по людям", { detectorKind: "privacy", maskParts: ["head", "hands"], recordMask: true });
+    assert.eq([pm.properties.detectorKind, pm.properties.maskParts, pm.properties.recordMask], ["privacy", ["head", "hands"], true], "детектор создан");
+    field(await props(env, pm, { maskParts: ["head", "wings"] }), "VALIDATION_FAILED", P("maskParts/1"), "часть тела вне перечня");
+    const mo = await addDet(env, camU, "Движение без маски", { detectorKind: "motion", sensitivity: 10 });
+    const r = await props(env, mo, { maskParts: ["head"] });
+    field(r, "VALIDATION_FAILED", P("maskParts"), "maskParts у движения");
+    assert.eq(r.body.params.reason, "notPrivacy", "reason notPrivacy");
+    const sp = await env.ok("GET", U(pm.uid) + "/schema");
+    assert.eq([!!sp.properties.maskParts["x-hidden"], !!sp.properties.zoneTo["x-hidden"], !!sp.properties.sensitivity["x-hidden"]], [false, true, true], "у маскирования видны свои поля");
+    // Камера: поле отдельное от областей privacyMasks
+    const c = await get(env, camU.uid);
+    assert.ok((await env.ok("GET", "/kinds/camera")).schema.properties.privacyMasks, "privacyMasks камеры на месте");
+    const done = await env.ok("PATCH", U(c.uid), { properties: { maskPeople: true } }, v(c));
+    assert.eq([done.properties.maskPeople, done.properties.privacyMasks], [true, c.properties.privacyMasks], "maskPeople сохранён, области не тронуты");
+    field(await props(env, done, { maskPeople: "да" }), "VALIDATION_FAILED", P("maskPeople"), "maskPeople — логическое");
+  }, { needs: ["createUnits", "patchUnit", "getUnitSchema", "kind:det", "prop:det.recordMask", "kind:camera", "prop:det.maskParts", "prop:camera.maskPeople"], layer: "profile:vms.detector/1", since: "1.10" });
+
+  // С профиля vms.detector/1 1.10 (пробел C15): команда defaults вида det
+  test("Сброс детектора (1.10): defaults — all, visual, config; отдаёт записанные поля как null, ничего не меняет; применяется правкой", async () => {
+    const env = await makeEnv();
+    const act = (await env.ok("GET", "/kinds/det")).actions.find((a) => a.id === "defaults");
+    assert.eq([act.execution, act.scope, act.params.properties.mode.enum, !!act.group], ["instant", ["unit"], ["all", "visual", "config"], true], "описание команды");
+    const d = await addDet(env, camU, "Для сброса", { detectorKind: "motion", sensitivity: 17, minDurationSec: 3, zone: { shape: "rect", points: [[0.1, 0.1], [0.9, 0.9]] }, objectSize: { min: [0.02, 0.04], max: [0.5, 0.6] }, showTracks: true });
+    const run = (params) => env.call("POST", `/units/${d.uid}/actions/defaults`, { params });
+    const keys = async (params) => { const r = await run(params); assert.status(r, 200, null, `defaults ${JSON.stringify(params)}`); return r.body.result; };
+    const all = await keys({}), vis = await keys({ mode: "visual" }), cfg = await keys({ mode: "config" });
+    assert.eq(all.mode, "all", "нет mode — all");
+    assert.eq(Object.keys(vis.properties).sort(), ["objectSize", "zone"], "visual — то, что рисуют на кадре");
+    assert.eq(Object.keys(cfg.properties).sort(), ["minDurationSec", "showTracks"], "config — остальное записанное; чувствительность, вид и поток не сбрасываются");
+    assert.eq(Object.keys(all.properties).sort(), ["minDurationSec", "objectSize", "showTracks", "zone"], "all — оба набора");
+    assert.ok(Object.values(all.properties).every((x) => x === null), "значения — null");
+    assert.eq((await get(env, d.uid)).properties.minDurationSec, 3, "команда ничего не меняет");
+    field(await run({ mode: "everything" }), "VALIDATION_FAILED", "/params/mode", "незнакомый режим");
+    // Интерфейс применяет результат правкой: null снимает значение
+    const back = await env.ok("PATCH", U(d.uid), { properties: vis.properties }, v(await get(env, d.uid)));
+    assert.eq([back.properties.zone, back.properties.objectSize, back.properties.minDurationSec], [undefined, undefined, 3], "правка null сняла рисунки, настройки остались");
+    assert.eq(Object.keys((await keys({ mode: "visual" })).properties), [], "после сброса visual пуст");
+  }, { needs: ["createUnits", "patchUnit", "runUnitAction", "kind:det", "prop:det.objectSize", "prop:det.minDurationSec", "prop:det.showTracks"], layer: "profile:vms.detector/1", since: "1.10" });
+
+  // С профиля vms.detector/1 1.10 (пробел C22): событие det.triggered вида det и история сработок детектора в журнале
+  test("События детектора (1.10): det.triggered с концом; сервер пишет его в журнал с deviceId детектора; история — GET /journal с deviceMatch=exact", async () => {
+    const env = await makeEnv();
+    const ev = (await env.ok("GET", "/kinds/det")).events.find((e) => e.id === "det.triggered");
+    assert.ok(ev && ev.ends === true && ev.label.text, "у вида det есть событие det.triggered с концом");
+    assert.ok((await env.ok("GET", "/journal/kinds")).items.some((k) => k.id === "det.triggered"), "вид записи есть в /journal/kinds");
+    const a = await addDet(env, camU, "Детектор А", { detectorKind: "motion", sensitivity: 10 }), b = await addDet(env, camU, "Детектор Б", { detectorKind: "motion", sensitivity: 10 });
+    const fire = (u, match) => env.call("POST", "/test/events", { type: "unit.event", deviceId: u.uid, eventId: "det.triggered", match: match || {} });
+    assert.status(await fire(a, { event: "motion" }), 200, null, "событие детектора А");
+    assert.status(await fire(a), 200, null, "второе");
+    assert.status(await fire(b), 200, null, "событие детектора Б");
+    field(await env.call("POST", "/test/events", { type: "unit.event", deviceId: a.uid, eventId: "det.nope", match: {} }), "VALIDATION_FAILED", "eventId", "чужое событие — отказ");
+    const q = (u) => env.ok("GET", `/journal?deviceId=${u.uid}&deviceMatch=exact&kind=det.triggered&limit=50`);
+    const ja = await q(a), jb = await q(b);
+    assert.eq([ja.items.length, jb.items.length], [2, 1], "у каждого детектора — свои сработки");
+    assert.ok(ja.items.every((e) => e.deviceId === a.uid && e.kind === "det.triggered" && e.source === "det" && e.cameraId === camU.uid), "запись: deviceId детектора, вид, источник, камера");
+    assert.eq(ja.items.map((e) => (e.fields || {}).event || null).sort(), ["motion", null], "match события — в fields");
+    const cam = await env.ok("GET", `/journal?deviceId=${camU.uid}&kind=det.triggered&limit=50`);
+    assert.ok(cam.items.length >= 3, "в журнале камеры (related) сработки её детекторов видны");
+  }, { needs: ["createUnits", "testEvent", "listJournal", "listJournalKinds", "feature:journalSearch", "kind:det", "kind:camera"], layer: "profile:vms.detector/1", since: "1.10" });
+
+  // С профиля vms.detector/1 1.10 (пробелы D3, F230): каталог событий детекторов; x-events у семейств
+  test("Каталог событий детекторов (1.10): события камеры из каталога Axxon One, парные — ends; object.attributes у нейротрекера; x-events по семействам", async () => {
+    const env = await makeEnv();
+    const camEv = new Map((await env.ok("GET", "/kinds/camera")).events.map((e) => [e.id, e]));
+    for (const id of ["neural.triggered", "neural.similar", "object.attributes", "meta.match", "face.detected", "face.mask", "plate.recognized", "plate.unknown", "vehicle.recognized", "audio.lost", "audio.noise", "audio.signal", "audio.aggression", "audio.gunshot", "ppe.head", "ppe.legs", "person.sitting", "person.down", "hands.up", "shooter", "handrail", "people.close", "light.changed", "object.presence"])
+      assert.ok(camEv.has(id) && camEv.get(id).label.text, `${id} — событие камеры`);
+    const paired = ["object.presence", "meta.match", "face.mask", "audio.lost", "audio.noise", "audio.signal", "person.sitting", "person.down", "hands.up", "shooter", "handrail", "people.close"];
+    assert.eq(paired.filter((id) => camEv.get(id).ends !== true), [], "парные события — ends: true");
+    assert.ok(["neural.triggered", "object.attributes", "audio.gunshot"].every((id) => !camEv.get(id).ends), "одиночные — без ends");
+    const ak = (await env.ok("GET", "/kinds/det")).schema.properties.analyticsKind["x-events"];
+    assert.ok(ak.neural.includes("object.attributes") && ak.faceVA.includes("face.mask") && ak.pose.includes("person.down") && ak.audio.includes("audio.noise"), "x-events называет новые события");
+    const ids = (await env.ok("GET", "/kinds/camera")).events.map((e) => e.id);
+    assert.eq(ids.length, new Set(ids).size, "коды событий камеры не повторяются");
+    // Нейротрекер поднимает «Распознаны атрибуты»; события чужого семейства — отказ
+    const nt = await addDet(env, camU, "Нейротрекер", { detectorKind: "other", analyticsKind: "neural" });
+    const ev = (eventId) => env.call("POST", "/test/events", { type: "unit.event", deviceId: nt.uid, eventId, match: {} });
+    assert.status(await ev("object.attributes"), 200, null, "object.attributes у нейротрекера");
+    field(await ev("audio.noise"), "VALIDATION_FAILED", "eventId", "шум у нейротрекера");
+  }, { needs: ["createUnits", "testEvent", "kind:det", "prop:det.analyticsKind", "kind:camera"], layer: "profile:vms.detector/1", since: "1.10" });
+
+  // С профиля vms.subdetector/1 1.4 (пробел D3): события стандартных поддетекторов
+  test("Поддетектор: события стандартных поддетекторов (1.4) — вид subdet объявляет 18 событий, парные с ends; subdet.triggered остаётся", async () => {
+    const env = await makeEnv();
+    const ev = new Map((await env.ok("GET", "/kinds/subdet")).events.map((e) => [e.id, e]));
+    const ids = ["line", "loiter", "loiter.group", "loiter.short", "loiter.short.group", "loiter.long", "loiter.long.group", "stop", "stop.group", "abandoned", "move", "move.group", "enter", "enter.group", "exit", "exit.group", "multi", "a2a"].map((i) => "subdet." + i);
+    assert.eq(ids.filter((id) => !ev.has(id) || !ev.get(id).label.text), [], "все 18 событий объявлены");
+    assert.ok(ev.has("subdet.triggered"), "subdet.triggered остаётся");
+    assert.eq(["subdet.loiter.group", "subdet.move", "subdet.multi"].filter((id) => ev.get(id).ends !== true), [], "парные — ends: true");
+    assert.ok(["subdet.line", "subdet.enter", "subdet.a2a"].every((id) => !ev.get(id).ends), "одиночные — без ends");
+  }, { needs: ["kind:subdet"], layer: "profile:vms.subdetector/1", since: "1.4" });
+
+  /* ===== Пачка 3 пробелов против Axxon One: входы, платы ввода-вывода, замена IP-сервера, динамик, перенос, пульты, POS, зоны СКУД ===== */
+
+  const server1 = FX.servers.find((s) => s.domainId === d1.id && s.allocated && s.online);
+  const act = (env, u, id, params) => env.call("POST", `${U(u.uid)}/actions/${id}`, { params: params || {} });
+  const sameDomainCams = () => FX.devices.filter((x) => x.type === "camera" && x.domainId === d1.id);
+  // Несколько объектов — по одному запросу: следующий видит номера предыдущего
+  const madeEach = async (env, items) => {
+    const out = [];
+    for (const it of items) out.push((await made(env, it))[0]);
+    return out;
+  };
+
+  // Пробел A5: виртуальные входы. Вид sensor можно создать у IP-сервера; «Время сброса тревоги» 0–100 с; номер входа выдаёт сервер
+  test("Вход (A5): создаётся у IP-сервера, номер выдаёт сервер, alarmResetSec 0–100; у камеры — 422 NOT_SUPPORTED", async () => {
+    const env = await makeEnv();
+    const kind = await env.ok("GET", "/kinds/sensor");
+    assert.ok(kind.capabilities.includes("create") && kind.createParents.join() === "ipsrv", "create у sensor, родитель — ipsrv");
+    const [box] = await made(env, { kind: "ipsrv", name: "Виртуальные входы", domainId: d1.id, properties: { subtype: "io", vendor: "HttpListener", ip: "10.0.0.9", port: 8080 } });
+    const four = await madeEach(env, [1, 2, 3, 4].map((n) => ({ kind: "sensor", name: `Вход ${n}`, parentId: box.uid, properties: n === 2 ? { alarmResetSec: 30 } : {} })));
+    assert.eq(four.map((x) => x.properties.channel), [1, 2, 3, 4], "номера входов — по порядку");
+    assert.eq(four.map((x) => x.properties.alarmResetSec), [undefined, 30, undefined, undefined], "время сброса хранится как записано");
+    const s = await env.ok("PATCH", U(four[0].uid), { properties: { alarmResetSec: 100 } }, v(four[0]));
+    assert.eq(s.properties.alarmResetSec, 100, "правка");
+    for (const bad of [101, -1, 1.5]) field(await props(env, s, { alarmResetSec: bad }), "VALIDATION_FAILED", P("alarmResetSec"), `alarmResetSec = ${bad}`);
+    const cam1 = await ofKind(env, "camera");
+    assert.eq(await failedOf(env, { kind: "sensor", name: "Вход у камеры", parentId: cam1.uid, properties: {} }), [["NOT_SUPPORTED", "/kind"]], "у камеры входы находит сервер");
+  }, { needs: ["createUnits", "patchUnit", "kind:sensor", "prop:sensor.alarmResetSec", "cap:sensor:create"], layer: "mechanism" });
+
+  // Пробел A16: платы ввода-вывода Tibbo и AGRG. Настройки — у ipsrv с vendor Tibbo или AGRG; модели — allOf в описании вида
+  test("Плата ввода-вывода (A16): модели Tibbo и AGRG в описании вида, период опроса и допуски каналов только у платы", async () => {
+    const env = await makeEnv();
+    const kind = await env.ok("GET", "/kinds/ipsrv");
+    const models = (name) => ((kind.schema.allOf || []).find((x) => x.if && x.if.properties.vendor && x.if.properties.vendor.const === name && x.then.properties.model) || { then: { properties: { model: {} } } }).then.properties.model.examples || [];
+    assert.eq([models("Tibbo").includes("Fine TCP-TB041"), models("AGRG").includes("AGRG-IO-16/8-WD-DS")], [true, true], "модели Tibbo и AGRG");
+    const probed = (await env.ok("POST", "/kinds/ipsrv/actions/probe", { params: { ip: "10.0.0.5", port: 80, vendor: "Tibbo" } })).result;
+    assert.eq(probed.model, "Fine TCP-TB041", "определить модель платы — по списку вида");
+    const ranges = [{ channel: 1, temperature: { min: 15, max: 30 }, humidity: { min: 20, max: 60 } }, { channel: 2, temperature: { min: 10, max: 40 } }];
+    const [board] = await made(env, { kind: "ipsrv", name: "Плата Tibbo", domainId: d1.id, properties: { subtype: "io", vendor: "Tibbo", model: "Fine TCP-TB041", ip: "10.0.0.6", port: 80, pollPeriodMs: 1000, reportAllSensors: true, channelRanges: ranges } });
+    assert.eq([board.properties.pollPeriodMs, board.properties.reportAllSensors, board.properties.channelRanges], [1000, true, ranges], "хранится как записано");
+    const upd = await env.ok("PATCH", U(board.uid), { properties: { pollPeriodMs: 250 } }, v(board));
+    assert.eq(upd.properties.pollPeriodMs, 250, "период опроса правится");
+    field(await props(env, upd, { pollPeriodMs: 99 }), "VALIDATION_FAILED", P("pollPeriodMs"), "период меньше 100 мс");
+    field(await props(env, upd, { channelRanges: [{ channel: 1, humidity: { min: 0, max: 101 } }] }), "VALIDATION_FAILED", `${P("channelRanges")}/0/humidity/max`, "влажность больше 100 %");
+    field(await props(env, upd, { channelRanges: [{ channel: 0 }] }), "VALIDATION_FAILED", `${P("channelRanges")}/0/channel`, "канал 0");
+    const dup = await props(env, upd, { channelRanges: [{ channel: 1 }, { channel: 1 }] });
+    field(dup, "VALIDATION_FAILED", P("channelRanges"), "канал дважды");
+    assert.eq(dup.body.params.reason, "duplicateChannel", "причина — канал дважды");
+    const inv = await props(env, upd, { channelRanges: [{ channel: 1, temperature: { min: 30, max: 20 } }] });
+    assert.eq([inv.status, inv.body.params.reason], [422, "minAboveMax"], "нижняя граница выше верхней");
+    const nvr = await ofKind(env, "ipsrv", (u) => !obs(u).derived && u.properties.subtype === "nvr");
+    const no = await props(env, nvr, { pollPeriodMs: 500 });
+    field(no, "VALIDATION_FAILED", P("pollPeriodMs"), "у регистратора");
+    assert.eq(no.body.params.reason, "notIoBoard", "причина — не плата");
+    assert.eq(await failedOf(env, { kind: "ipsrv", name: "Не плата", domainId: d1.id, properties: { subtype: "io", vendor: "Dahua", ip: "10.0.0.8", port: 80, channelRanges: [] } }), [["VALIDATION_FAILED", P("channelRanges")]], "при создании то же");
+  }, { needs: ["createUnits", "patchUnit", "getKind", "runKindAction", "kind:ipsrv", "prop:ipsrv.pollPeriodMs"], layer: "mechanism" });
+
+  // Пробел A9: замена IP-сервера. Поля ip, port, vendor, model, identifier — x-immutable при обычной правке; команда replace меняет их, объект тот же
+  test("IP-сервер (A9): команда replace меняет адрес, модель и номер, камеры остаются; отказы — адрес 0.0.0.0, пустой запрос, занятый номер", async () => {
+    const env = await makeEnv();
+    const nvr = await ofKind(env, "ipsrv", (u) => !obs(u).derived && u.properties.subtype === "nvr");
+    const kids = await env.list(`/units?parentId=${nvr.uid}`);
+    assert.ok(kids.length > 0, "у регистратора есть дочерние объекты");
+    const desc = (await env.ok("GET", "/kinds/ipsrv")).actions.find((a) => a.id === "replace");
+    assert.ok(desc && desc.direct === true && desc.scope.join() === "unit", "команда replace в описании вида: direct, у объекта");
+    field(await props(env, nvr, { ip: "10.9.9.9" }), "VALIDATION_FAILED", P("ip"), "обычная правка адреса по-прежнему отказ");
+    const other = (await env.list("/units?kind=ipsrv")).find((u) => u.uid !== nvr.uid && u.properties.identifier);
+    const taken = await act(env, nvr, "replace", { identifier: other.properties.identifier });
+    assert.eq([taken.status, taken.body.code], [409, "IDENTIFIER_TAKEN"], "номер занят");
+    assert.status(await act(env, nvr, "replace", {}), 422, "VALIDATION_FAILED", "пустой запрос");
+    field(await act(env, nvr, "replace", { ip: "0.0.0.0" }), "VALIDATION_FAILED", "/params/ip", "адрес 0.0.0.0");
+    assert.status(await act(env, nvr, "replace", { port: 70000 }), 422, "VALIDATION_FAILED", "порт");
+    const res = await act(env, nvr, "replace", { ip: "10.8.8.8", port: 8000, model: "NVR5232", identifier: "7771", login: "root", password: "новый" });
+    assert.status(res, 200);
+    assert.eq(res.body.result.replaced, ["ip", "port", "model", "identifier", "login", "password"], "что изменилось");
+    assert.eq(res.body.result.children, kids.length, "дочерние объекты остались");
+    const after = await get(env, nvr.uid);
+    assert.eq([after.uid, after.properties.ip, after.properties.port, after.properties.model, after.properties.identifier, after.properties.login], [nvr.uid, "10.8.8.8", 8000, "NVR5232", "7771", "root"], "объект тот же, поля новые");
+    assert.ok(after.version !== nvr.version && after.secrets && after.secrets.password === true && !JSON.stringify(after).includes("новый"), "версия выросла, пароль скрыт");
+    assert.eq((await env.list(`/units?parentId=${nvr.uid}`)).map((x) => x.uid).sort(), kids.map((x) => x.uid).sort(), "те же дочерние объекты у того же регистратора");
+    assert.status(await act(env, after, "replace", { ip: "10.8.8.8" }), 422, "VALIDATION_FAILED", "то же значение — нечего менять");
+  }, { needs: ["createUnits", "patchUnit", "getKind", "runUnitAction", "kind:ipsrv", "action:ipsrv/replace"], layer: "mechanism" });
+
+  // Пробел A14: динамик. Профиль vms.talk/1 1.2
+  test("Динамик (A14, 1.2): аудиофайлы, режим, громкость, кодек, проверка звука; динамик сервера — один и без кодека", async () => {
+    const env = await makeEnv();
+    const files = [{ path: "C:\\audio\\alarm.wav", name: "alarm.wav", sizeBytes: 1024, extension: "wav" }, { path: "C:\\audio\\gong.mp3" }];
+    const [own] = await made(env, { kind: "spk", name: "Динамик сервера", parentId: server1.id, properties: { audioFiles: files, playbackMode: "server", volume: 80 } });
+    assert.eq([own.parentId, own.properties.audioFiles, own.properties.playbackMode, own.properties.volume], [server1.id, files, "server", 80], "динамик сервера создан");
+    const second = await create(env, { kind: "spk", name: "Второй", parentId: server1.id, properties: {} });
+    assert.eq(second.failed.map((x) => [x.code, x.field]), [["VALIDATION_FAILED", "/parentId"]], "у сервера один динамик");
+    const codec = await props(env, own, { audioCodec: "g711_with_bitrate" });
+    field(codec, "VALIDATION_FAILED", P("audioCodec"), "кодек у динамика сервера");
+    assert.eq(codec.body.params.reason, "serverSpeaker", "причина");
+    field(await props(env, own, { volume: 101 }), "VALIDATION_FAILED", P("volume"), "громкость 101");
+    field(await props(env, own, { volume: -1 }), "VALIDATION_FAILED", P("volume"), "громкость −1");
+    field(await props(env, own, { playbackMode: "both" }), "VALIDATION_FAILED", P("playbackMode"), "режим");
+    field(await props(env, own, { audioFiles: [{ name: "без пути" }] }), "VALIDATION_FAILED", `${P("audioFiles")}/0/path`, "файл без пути");
+    const ok = await act(env, own, "check", {});
+    assert.status(ok, 200);
+    assert.eq(ok.body.result, { file: "C:\\audio\\alarm.wav", mode: "server" }, "проигран первый файл");
+    assert.eq(obs(ok.body.unit).check.result.file, "C:\\audio\\alarm.wav", "итог — в status.observed.check");
+    const off = await env.ok("PATCH", U(own.uid), { properties: { playbackMode: "disabled" } }, v(ok.body.unit));
+    const refused = await act(env, off, "check", {});
+    assert.eq([refused.status, refused.body.code, refused.body.params.reason], [409, "DEVICE_REFUSED", "noMode"], "режим отключён");
+    const clean = await env.ok("PATCH", U(own.uid), { properties: { playbackMode: "client", audioFiles: [] } }, v(off));
+    assert.eq((await act(env, clean, "check", {})).body.params.reason, "noAudio", "нет файлов");
+    const spk = await ofKind(env, "spk", (u) => u.uid !== own.uid && u.parentId !== server1.id);
+    const ip = await env.ok("PATCH", U(spk.uid), { properties: { audioCodec: "g711_with_bitrate", bitrate: 64000, compression: "ulaw" } }, v(spk));
+    assert.eq([ip.properties.audioCodec, ip.properties.bitrate, ip.properties.compression], ["g711_with_bitrate", 64000, "ulaw"], "кодек динамика камеры");
+    field(await props(env, ip, { compression: "gsm" }), "VALIDATION_FAILED", P("compression"), "сжатие");
+    const mv = await env.call("POST", `${U(spk.uid)}/move`, { parentId: server1.id }, v(ip));
+    assert.eq([mv.status, mv.body.code], [422, "VALIDATION_FAILED"], "под сервер, где динамик уже есть, не перенести");
+  }, { needs: ["createUnits", "patchUnit", "moveUnit", "runUnitAction", "kind:spk", "prop:spk.playbackMode"], layer: "profile:vms.talk/1", since: "1.2" });
+
+  // Пробел A15: перенос микрофона, динамика, входа и выхода к другой камере
+  test("Перенос (A15): mic, spk, sensor, relay — к другой камере через POST /units/{uid}/move; микрофон уносит запись звука", async () => {
+    const env = await makeEnv();
+    const cams = sameDomainCams();
+    for (const kindName of ["mic", "spk", "sensor", "relay"]) {
+      assert.ok(((await env.ok("GET", `/kinds/${kindName}`)).capabilities || []).includes("move"), `${kindName}: возможность move`);
+      const u = (await env.list(`/units?kind=${kindName}`)).find((x) => cams.some((c) => c.id === x.parentId));
+      assert.ok(u, `${kindName} у камеры есть в наборе`);
+      const to = cams.find((c) => c.id !== u.parentId);
+      assert.status(await env.call("POST", `${U(u.uid)}/move`, { parentId: to.id }), 428, "PRECONDITION_REQUIRED", `${kindName}: без If-Match`);
+      const res = await env.call("POST", `${U(u.uid)}/move`, { parentId: to.id }, v(u));
+      assert.status(res, 200);
+      assert.eq([res.body.parentId, res.body.uid], [to.id, u.uid], `${kindName}: у другой камеры, тот же объект`);
+      assert.status(await env.call("POST", `${U(u.uid)}/move`, { parentId: u.uid }, v(res.body)), 422, "PARENT_MISMATCH", `${kindName}: под самого себя`);
+      assert.status(await env.call("POST", `${U(u.uid)}/move`, { parentId: u.parentId }, v(res.body)), 200, null, `${kindName}: назад`);
+    }
+    // Запись звука: камера писала этот микрофон — после переноса её пишет другая камера; обратный перенос возвращает всё как было
+    const mic = (await env.list("/units?kind=mic")).find((m) => cams.some((c) => c.id === m.parentId) && (cams.find((c) => c.id === m.parentId) || {}).audioDeviceId === m.uid);
+    assert.ok(mic, "в наборе есть микрофон, который камера пишет в архив");
+    const from = await get(env, mic.parentId);
+    const to = await get(env, cams.find((c) => c.id !== from.uid && !(c.audioDeviceId)).id);
+    const moved = await env.call("POST", `${U(mic.uid)}/move`, { parentId: to.uid }, v(mic));
+    assert.status(moved, 200);
+    assert.eq([(await get(env, from.uid)).properties.audioDeviceId, (await get(env, to.uid)).properties.audioDeviceId], [null, mic.uid], "запись звука ушла вместе с микрофоном");
+    assert.status(await env.call("POST", `${U(mic.uid)}/move`, { parentId: from.uid }, v(moved.body)), 200, null, "микрофон вернулся");
+    assert.eq([(await get(env, from.uid)).properties.audioDeviceId, (await get(env, to.uid)).properties.audioDeviceId], [mic.uid, null], "запись звука вернулась");
+  }, { needs: ["moveUnit", "kind:mic", "kind:spk", "kind:sensor", "kind:relay", "cap:mic:move"], layer: "mechanism" });
+
+  // Пробел F63: виды recognizer.ext и tracker.global под сервером — не в профиле, слой механизма
+  test("Внешний распознаватель и мультикамерный трекер (F63): виды под сервером, умолчания, пределы, пароль не отдаётся, источники очищаются при удалении детектора", async () => {
+    const env = await makeEnv();
+    const srvKind = await env.ok("GET", "/kinds/server");
+    assert.ok(srvKind.children.includes("recognizer.ext") && srvKind.children.includes("tracker.global"), "оба вида — дети сервера");
+    const rk = await env.ok("GET", "/kinds/recognizer.ext");
+    assert.eq(rk.parents, ["server"], "внешний распознаватель — при сервере");
+    const rec = await get(env, (await made(env, { kind: "recognizer.ext", name: "FaceCube+", parentId: server1.id, properties: { login: "operator", password: "secret" } }))[0].uid);
+    const rp = rk.schema.properties;
+    assert.eq([rp.enabled.default, rp.address.default, rp.port.default, rp.recognizerType.default, rp.listMinimalScore.default], [false, "127.0.0.1", 10111, 0, 0], "умолчания Axxon One — в схеме вида");
+    assert.ok(rec.properties.password === undefined || rec.properties.password === null || rec.properties.password === "", "пароль только на запись");
+    field(await props(env, rec, { port: 0 }), "VALIDATION_FAILED", P("port"), "порт от 1");
+    field(await props(env, rec, { port: 70000 }), "VALIDATION_FAILED", P("port"), "порт до 65535");
+    field(await props(env, rec, { listMinimalScore: 101 }), "VALIDATION_FAILED", P("listMinimalScore"), "оценка до 100");
+    field(await props(env, rec, { recognizerType: 5 }), "VALIDATION_FAILED", P("recognizerType"), "тип — из списка");
+    const camList = await env.pages("/units?kind=det&limit=1000");
+    const dets = camList.filter((u) => ["tracker", "neural"].includes(u.properties.analyticsKind || "")).slice(0, 2);
+    assert.ok(dets.length === 2, "в наборе есть два трекера");
+    const tr = (await made(env, { kind: "tracker.global", name: "Трекер здания", parentId: server1.id, properties: { sources: dets.map((d) => d.uid) } }))[0];
+    assert.eq(tr.properties.sources, dets.map((d) => d.uid), "трекер создан с источниками");
+    const one = await props(env, tr, { sources: [dets[0].uid] });
+    assert.status(one, 200, null, "список источников заменяется целиком");
+    assert.status(await env.call("DELETE", U(dets[0].uid), undefined, v(await get(env, dets[0].uid))), 204, null, "детектор удалён");
+    assert.eq((await get(env, tr.uid)).properties.sources, [], "удалённый детектор ушёл из источников");
+  }, { needs: ["createUnits", "patchUnit", "deleteUnit", "getKind", "kind:recognizer.ext", "kind:tracker.global", "kind:det"], layer: "mechanism" });
+
+  // С профиля vms.detector/1 1.12 (пробел F63): externalRecognizer — внешний сервер распознавания у детектора лиц
+  test("Внешний сервер распознавания у детектора лиц (1.12): ссылка на recognizer.ext, null — встроенный; у другого семейства — 422", async () => {
+    const env = await makeEnv();
+    const rec = (await made(env, { kind: "recognizer.ext", name: "FaceCube+", parentId: server1.id, properties: {} }))[0];
+    const face = await addDet(env, camU, "Лица", { detectorKind: "other", analyticsKind: "faceVA" });
+    assert.ok(face.properties.externalRecognizer == null, "по умолчанию — встроенный распознаватель");
+    const set = await props(env, face, { externalRecognizer: rec.uid });
+    assert.status(set, 200, null, "внешний распознаватель назначен");
+    assert.eq(set.body.properties.externalRecognizer, rec.uid, "значение сохранено");
+    const back = await props(env, set.body, { externalRecognizer: null });
+    assert.status(back, 200, null, "null возвращает встроенный");
+    const bad = await props(env, await get(env, face.uid), { externalRecognizer: face.uid });
+    field(bad, "VALIDATION_FAILED", P("externalRecognizer"), "ссылка — только на recognizer.ext");
+    assert.eq(bad.body.params.reason, "unknownRecognizer", "reason unknownRecognizer");
+    const mo = await addDet(env, camU, "Движение", { detectorKind: "motion", sensitivity: 10 });
+    const nf = await props(env, mo, { externalRecognizer: rec.uid });
+    field(nf, "VALIDATION_FAILED", P("externalRecognizer"), "поле только у детектора лиц");
+    assert.eq(nf.body.params.reason, "notFace", "reason notFace");
+    const sf = await env.ok("GET", U(face.uid) + "/schema"), sm = await env.ok("GET", U(mo.uid) + "/schema");
+    assert.eq([!!sf.properties.externalRecognizer["x-hidden"], !!sm.properties.externalRecognizer["x-hidden"]], [false, true], "поле видно только детектору лиц");
+  }, { needs: ["createUnits", "patchUnit", "getUnitSchema", "kind:det", "kind:recognizer.ext", "prop:det.externalRecognizer"], layer: "profile:vms.detector/1", since: "1.12" });
+
+  // Пробел F57: источник событий под IP-сервером
+  test("Текстовый источник под IP-сервером (F57): его заводит сервер по признаку модели hasTextEventSources; вручную под IP-сервер не создать", async () => {
+    const env = await makeEnv();
+    // Признака hasTextEventSources или связи видов нет у системы — проверять нечего (запрос владельца 151202Z, п. 1).
+    // Производитель и модель — из признака
+    const ek = await env.ok("GET", "/kinds/eventsrc"), ik = await env.ok("GET", "/kinds/ipsrv");
+    const trait = ((ik.schema || {}).allOf || []).find((x) => x.then && x.then.properties && x.then.properties.hasTextEventSources);
+    if (!trait || !(ek.parents || []).includes("ipsrv")) ApiTest.skip("у вида ipsrv нет признака модели hasTextEventSources");
+    assert.ok((ik.children || []).includes("eventsrc"), "виды разрешают связь");
+    assert.ok(!(ek.createParents || []).includes("ipsrv"), "оператор под IP-сервером источник не создаёт");
+    const tp = trait.if.properties, textModel = tp.model.const, textVendor = tp.vendor ? tp.vendor.const : "Dahua";
+    if (ApiTest.fixtureName === "demo") assert.eq([textVendor, textModel], ["Dahua", "NVR5216"], "признак задан у модели в справочнике");
+    const mk = (model, name) => made(env, { kind: "ipsrv", name, domainId: d1.id, properties: { subtype: "nvr", vendor: textVendor, model, ip: "10.4.4.4", port: 80 } }).then((x) => x[0]);
+    const withText = await mk(textModel, "Регистратор с кассой");
+    const kids = await env.pages(`/units?parentId=${withText.uid}&kind=eventsrc&limit=100`);
+    assert.ok(kids.length >= 1, "драйвер завёл источник");
+    if (ApiTest.fixtureName === "demo") assert.eq(kids.map((x) => x.name), ["Текстовый канал 1"], "имя источника в наборе demo");
+    // Модель без признака — модель набора demo
+    if (ApiTest.fixtureName === "demo") {
+      const plain = await mk("NVR5232", "Регистратор без кассы");
+      assert.eq((await env.pages(`/units?parentId=${plain.uid}&kind=eventsrc&limit=100`)).length, 0, "у модели без признака источников нет");
+      assert.status(await act(env, plain, "replace", { model: textModel, identifier: "9101" }), 200);
+      assert.eq((await env.pages(`/units?parentId=${plain.uid}&kind=eventsrc&limit=100`)).length, 1, "замена на такую модель завела источник");
+    }
+    const manual = await create(env, { kind: "eventsrc", name: "Вручную", parentId: withText.uid, properties: { vendor: "PosXml", model: "PosXml Device", ip: "10.3.3.4", port: 2600 } });
+    assert.ok(manual.failed.length === 1, "создание вручную под IP-сервером — отказ");
+  }, { needs: ["createUnits", "runUnitAction", "kind:eventsrc", "kind:ipsrv", "action:ipsrv/replace"], layer: "mechanism" });
+
+  // Пробелы A17 и F18: пульт CCTV. Профиль vms.input/1: вид input.keyboard при сервере, назначения кнопок проверяет сервер
+  const keyboard = (env, over) => made(env, { kind: "input.keyboard", name: "Пульт поста", parentId: server1.id, properties: Object.assign({ model: "axis", port: "USB" }, over) }).then((x) => x[0]);
+  test("Пульт (A17, F18): вид input.keyboard — модели с описанием, каталог действий и кнопки по модели в схеме; создание под сервером", async () => {
+    const env = await makeEnv();
+    const kind = await env.ok("GET", "/kinds/input.keyboard");
+    assert.eq(kind.parents, ["server"], "дочерний к серверу");
+    assert.ok(kind.implements.includes("vms.input/1") && (await env.ok("GET", "/kinds")).profiles.some((p) => p.id === "vms.input/1"), "профиль vms.input/1");
+    const model = kind.schema.properties.model;
+    assert.eq(model.enum.length, 10, "десять моделей Axxon One");
+    assert.ok(model.enum.every((m) => model["x-enum-labels"][m].text), "у каждой модели подпись");
+    assert.ok(/ch — CH VM-Desktop: подключение — USB[^;]*; кнопки не переназначаются/.test(model.description), "способы подключения и «кнопки не переназначаются» — в описании модели");
+    const cat = kind.schema.properties.actionCatalog.default;
+    assert.eq([cat.length, [...new Set(cat.map((a) => a.function))]], [51, ["global", "live", "archive", "alarms"]], "каталог: 51 действие в четырёх функциях");
+    assert.ok(cat.find((a) => a.id === "cams").defaultKey === "F4" && cat.find((a) => a.id === "esc").fixed === true, "клавиша по умолчанию и признак fixed");
+    const u = await keyboard(env, {});
+    assert.eq([u.parentId, u.properties.enabled, (u.status || {}).link, u.properties.bindings.play, u.properties.bindings.afalse], [server1.id, true, "online", "K4", "K5"], "создан: включён, на связи, назначения Axis по умолчанию");
+    const sch = await env.ok("GET", `${U(u.uid)}/schema`);
+    assert.ok(sch.properties.bindings.additionalProperties.enum.includes("Jog ←") && !sch.properties.bindings.readOnly, "схема объекта: кнопки Axis");
+    const hik = await keyboard(env, { model: "hik1100", port: "COM3" });
+    assert.eq(hik.properties.bindings.layprev, "F1", "кнопки по умолчанию переведены на модель (K1 → F1)");
+    assert.ok((await env.ok("GET", `${U(hik.uid)}/schema`)).properties.bindings.additionalProperties.enum.includes("Win"), "схема объекта: кнопки Hikvision");
+    assert.eq(await failedOf(env, { kind: "input.keyboard", name: "Без модели", parentId: server1.id, properties: {} }), [["VALIDATION_FAILED", P("model")]], "модель обязательна");
+    assert.eq(await failedOf(env, { kind: "input.keyboard", name: "Не из списка", parentId: server1.id, properties: { model: "nope" } }), [["VALIDATION_FAILED", P("model")]], "модель из списка");
+    field(await props(env, u, { model: "dahua" }), "VALIDATION_FAILED", P("model"), "модель после создания не меняется");
+    const cam1 = await ofKind(env, "camera");
+    assert.ok((await failedOf(env, { kind: "input.keyboard", name: "У камеры", parentId: cam1.uid, properties: { model: "axis" } })).length === 1, "у камеры пульта нет");
+  }, { needs: ["createUnits", "patchUnit", "getKind", "getUnitSchema", "kind:input.keyboard"], layer: "profile:vms.input/1" });
+
+  test("Пульт (A17): назначения bindings — кнопки модели, общая функция, одна кнопка на действие; сброс; чувствительность джойстика", async () => {
+    const env = await makeEnv();
+    const u = await keyboard(env, {});
+    const ref = async (patch) => env.call("PATCH", U(u.uid), { properties: patch }, v(await get(env, u.uid)));
+    const bad = async (patch, reason, where, msg) => {
+      const r = await ref(patch);
+      field(r, "VALIDATION_FAILED", `${P("bindings")}/${where}`, msg);
+      assert.eq(r.body.params.reason, reason, `${msg}: причина`);
+    };
+    const ok = await ref({ bindings: { pL: "1", pR: "2" } });
+    assert.status(ok, 200);
+    assert.eq([ok.body.properties.bindings.pL, ok.body.properties.bindings.pR, ok.body.properties.bindings.play], ["1", "2", "K4"], "назначения слиты с прежними");
+    await bad({ bindings: { foo: "K1" } }, "unknownAction", "foo", "действия нет в каталоге");
+    await bad({ bindings: { pU: "K1" } }, "globalButton", "pU", "K1 занята в «Общих» (layprev)");
+    await bad({ bindings: { pD: "1" } }, "duplicate", "pD", "1 уже у «Повернуть влево» в той же функции");
+    field(await ref({ bindings: { pU: "Z9" } }), "VALIDATION_FAILED", `${P("bindings")}/pU`, "кнопки нет у модели");
+    const good = await ref({ bindings: { afalse: "9", asusp: null } });
+    assert.status(good, 200);
+    assert.eq([good.body.properties.bindings.afalse, "asusp" in good.body.properties.bindings], ["9", false], "null снимает кнопку у действия");
+    const reset = await ref({ bindings: null });
+    assert.status(reset, 200);
+    assert.eq([reset.body.properties.bindings.pL, reset.body.properties.bindings.afalse, reset.body.properties.bindings.play], [undefined, "K5", "K4"], "bindings: null — назначения по умолчанию");
+    for (const x of [4, 101]) field(await ref({ joystickSensitivity: x }), "VALIDATION_FAILED", P("joystickSensitivity"), `чувствительность ${x}`);
+    assert.eq((await ref({ joystickSensitivity: 50 })).body.properties.joystickSensitivity, 50, "чувствительность 5–100");
+    assert.eq((await create(env, { kind: "input.keyboard", name: "Дубль", parentId: server1.id, properties: { model: "axis", bindings: { pL: "1", pR: "1" } } })).failed.map((x) => [x.code, x.field]), [["VALIDATION_FAILED", `${P("bindings")}/pR`]], "при создании то же");
+  }, { needs: ["createUnits", "patchUnit", "kind:input.keyboard"], layer: "profile:vms.input/1" });
+
+  test("Пульт (A17): модель с неизменяемыми кнопками (CH VM-Desktop) — назначения по умолчанию, правка и сброс — 422 fixed", async () => {
+    const env = await makeEnv();
+    const u = await keyboard(env, { model: "ch" });
+    assert.eq([u.properties.bindings.afalse, u.properties.bindings.tolive], ["C1", "B2"], "назначения модели");
+    assert.ok((await env.ok("GET", `${U(u.uid)}/schema`)).properties.bindings.readOnly === true, "схема объекта: bindings только для чтения");
+    for (const patch of [{ bindings: { afalse: "C2" } }, { bindings: null }]) {
+      const r = await env.call("PATCH", U(u.uid), { properties: patch }, v(u));
+      field(r, "VALIDATION_FAILED", P("bindings"), JSON.stringify(patch));
+    }
+    assert.eq((await create(env, { kind: "input.keyboard", name: "CH со своими", parentId: server1.id, properties: { model: "ch", bindings: { afalse: "C2" } } })).failed.map((x) => x.field), [P("bindings")], "при создании со своими назначениями — отказ");
+    assert.status(await env.call("PATCH", U(u.uid), { properties: { port: "USB2", joystickSensitivity: 70 } }, v(u)), 200, null, "порт и джойстик у такой модели правятся");
+  }, { needs: ["createUnits", "patchUnit", "getUnitSchema", "kind:input.keyboard"], layer: "profile:vms.input/1" });
+
+  // Пробелы C33 и C34: источник событий — типы терминала по драйверу, «Использовать настройки устройства», «Разрывать неиспользуемые соединения»
+  test("Источник событий (C33, C34, 1.3): типы терминала по драйверу в схеме объекта; streamsMode и breakUnusedConnections", async () => {
+    const env = await makeEnv();
+    assert.ok((await env.ok("GET", "/kinds/eventsrc")).schemaPerUnit === true, "схема eventsrc — на объект");
+    const [legacy] = await made(env, { kind: "eventsrc", name: "POS — POSLegacy", domainId: d1.id, properties: { vendor: "POSLegacy", model: "POSLegacy Device", ip: "10.1.2.3", port: 2555 } });
+    const sch = await env.ok("GET", `${U(legacy.uid)}/schema`);
+    const types = sch.properties.terminalType.examples;
+    assert.ok(types.length >= 60 && ["SUPERMAG UKM", "XML PROTOCOL", "BOUNDARY", "None"].every((x) => types.includes(x)), "у POSLegacy около 60 типов");
+    const [xml] = await made(env, pos({}));
+    assert.eq((await env.ok("GET", `${U(xml.uid)}/schema`)).properties.terminalType.examples, ["XML PROTOCOL"], "у PosXml — один тип");
+    const upd = await env.ok("PATCH", U(legacy.uid), { properties: { terminalType: "СВОЙ ТИП", breakUnusedConnections: true, streamsMode: "console" } }, v(legacy));
+    assert.eq([upd.properties.terminalType, upd.properties.breakUnusedConnections, upd.properties.streamsMode], ["СВОЙ ТИП", true, "console"], "значение вне списка принимается, как раньше; флажки хранятся");
+    field(await props(env, upd, { streamsMode: "both" }), "VALIDATION_FAILED", P("streamsMode"), "streamsMode");
+    field(await props(env, upd, { breakUnusedConnections: "yes" }), "VALIDATION_FAILED", P("breakUnusedConnections"), "breakUnusedConnections");
+  }, { needs: ["createUnits", "patchUnit", "getKind", "getUnitSchema", "kind:eventsrc", "prop:eventsrc.streamsMode"], layer: "profile:vms.pos/1", since: "1.3" });
+
+  // Пробел C35: виды СКУД «Зона» и «Группа зон»
+  test("СКУД (C35, 1.2): зона собирает считыватели, группа — зоны; повтор и чужой вид — 422; удалённая зона уходит из группы", async () => {
+    const env = await makeEnv();
+    const root = await ofKind(env, "acfa", (u) => !u.parentId);
+    const readers = await env.list(`/units?parentId=${root.uid}&kind=acfa_sensor`);
+    assert.ok(readers.length >= 2, "у системы СКУД есть считыватели");
+    const kids = (await env.ok("GET", "/kinds/acfa")).children;
+    assert.ok(kids.includes("acfa_zone") && kids.includes("acfa_zonegroup"), "виды зоны и группы — дочерние к системе СКУД");
+    const [zone] = await made(env, { kind: "acfa_zone", name: "Серверная зона", parentId: root.uid, properties: { readers: [readers[0].uid, readers[1].uid] } });
+    assert.eq([zone.parentId, zone.properties.readers], [root.uid, [readers[0].uid, readers[1].uid]], "зона создана со считывателями");
+    const dup = await props(env, zone, { readers: [readers[0].uid, readers[0].uid] });
+    field(dup, "VALIDATION_FAILED", P("readers"), "считыватель дважды");
+    assert.eq(dup.body.params.reason, "duplicate", "причина");
+    const lock = await ofKind(env, "acfa_lock");
+    field(await props(env, zone, { readers: [lock.uid] }), "VALIDATION_FAILED", P("readers"), "замок — не считыватель");
+    field(await props(env, zone, { readers: ["30009999-0000-4000-8000-000000000000"] }), "VALIDATION_FAILED", P("readers"), "неизвестный uid");
+    const [group] = await made(env, { kind: "acfa_zonegroup", name: "Группа этажа", parentId: root.uid, properties: { zones: [zone.uid] } });
+    assert.eq(group.properties.zones, [zone.uid], "группа собрана из зон");
+    field(await props(env, group, { zones: [readers[0].uid] }), "VALIDATION_FAILED", P("zones"), "в группу входят зоны");
+    assert.status(await env.call("DELETE", U(zone.uid), undefined, v(zone)), 204);
+    assert.eq((await get(env, group.uid)).properties.zones, [], "удалённая зона ушла из группы");
+    const left = await env.ok("PATCH", U(readers[0].uid), { name: "Считыватель 0" }, v(readers[0]));
+    assert.eq(left.name, "Считыватель 0", "считыватель остался");
+  }, { needs: ["createUnits", "patchUnit", "deleteUnit", "kind:acfa_zone", "kind:acfa_zonegroup"], layer: "profile:vms.acs/1", since: "1.2" });
+
 
   ApiTest.loaded("api-devices.js");
 })();

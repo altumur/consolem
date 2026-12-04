@@ -459,5 +459,26 @@
     assert.eq([rep(s).mode, (await cam()).recordMode], ["off", "always"], "mode: null — выключено, камера снова пишет сама");
   }, { needs: [...needs, "kind:camera"] });
 
+  // Пункт B12 (профиль 1.3, запрос 112713Z): прореживание всего, что сервер забирает с хранилища
+  test("Прореживание frameSkip (профиль 1.3): значение хранится, смена приходит в replication.changed; null — none; значение вне списка — 422; без поля — в ответе его нет, как раньше", async () => {
+    const env = await makeEnv();
+    let s = await get(env, S.off);
+    assert.ok(!("frameSkip" in rep(s)), "без поля — в ответе его нет: все кадры");
+    field(await setRep(env, s, { frameSkip: "15" }), "VALIDATION_FAILED", "/properties/replication/frameSkip", "значение вне списка");
+    const seen = [];
+    const stop = ApiTest.subscribeForTest((m) => m.type === "replication.changed" && seen.push(m), [S.off]);
+    await ApiTest.settle();
+    s = await okRep(env, s, { frameSkip: "keyframes" });
+    await ApiTest.settle();
+    stop();
+    assert.eq([rep(s).frameSkip, rep(s).mode, rep(s).speedLimitMbps], ["keyframes", "off", 0], "только опорные кадры, остальное как было");
+    assert.ok(seen.some((m) => m.entityId === S.off), "смена — в replication.changed");
+    s = await okRep(env, s, { frameSkip: "240" });
+    assert.eq(rep(s).frameSkip, "240", "1 опорный кадр в 240 с");
+    s = await okRep(env, s, { speedLimitMbps: 5 });
+    assert.eq([rep(s).frameSkip, rep(s).speedLimitMbps], ["240", 5], "правка предела не трогает прореживание");
+    assert.eq(rep(await okRep(env, s, { frameSkip: null })).frameSkip, "none", "null — все кадры");
+  }, { needs: [...needs, "kind:storage"], since: "1.3" });
+
   ApiTest.loaded("api-edge.js");
 })();

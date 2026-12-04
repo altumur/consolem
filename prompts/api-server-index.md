@@ -96,7 +96,7 @@
 - очередь — `apiQueue`, `opOnEvent`, `opsToItems`, `cardApiItems`;
 - быстрые групповые — `serversAssign`, `devicesCreate`, `devicesMutate`;
 - поиск — `discStart`, `discOnEvent`;
-- правила и опции — `appLoad`, `ruleEdit`, `settingSet`;
+- правила и опции — `appLoad`, `ruleEdit`, `optApply` (свойства домена `optDpPut`, политика входа `accPolicySet`);
 - права — `accSetSnapshot`, `accFromApi`, `accToApi`, `accRefresh`;
 - старт — `window.appReady=Promise.all([hwLoad(),appLoad()])…`.
 

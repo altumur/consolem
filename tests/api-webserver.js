@@ -3,6 +3,7 @@
    Patch по полям, поля нет — умолчание. Сертификат HTTPS — status.observed.webCertificate, только чтение; загружает его команда
    webcert.set (сертификат и закрытый ключ PEM), убирает — webcert.remove. Ключ сервер хранит у себя и нигде не отдаёт: ни в
    объекте, ни в ответе команды, ни в журнале, ни в операциях. Порты видео для браузера — status.observed.webReservedPorts.
+   С профиля 1.1 — и ONVIF-сервер: onvifPort (порт, нет поля — 8081, проверка портов — как у остальных) и onvifEnabled (только чтение).
    Встроенный сервер X.509 не разбирает: сведения берёт из заголовка openssl x509 -text перед блоком PEM, «ключ не подходит» —
    ключ стенда со словом mismatch вне блока. */
 (() => {
@@ -20,10 +21,14 @@
     assert.ok(S.store, "в системе есть сервер на связи без сертификата");
     return S;
   };
+  // Эталон профиля 1.0. Поля новых версий профиля (onvifPort, onvifEnabled — 1.1) прежние тесты не сравнивают: бэкенд
+  // с профилем 1.0 проходит их, как раньше. Новые поля проверяют тесты с since
   const DEF = { enabled: true, httpPort: 80, httpsPort: 443, urlPrefix: "/", cors: false, recompress: false, rtspPort: 554, rtspHttpPort: 8554 };
+  const NEW_FIELDS = ["onvifPort", "onvifEnabled"];
   const needs = ["patchUnit", "runUnitAction", "implements:vms.webserver/1"];
   const get = (env, uid) => env.ok("GET", U(uid));
-  const web = (u) => u.properties.webServer;
+  const web = (u) => { const w = Object.assign({}, u.properties.webServer); NEW_FIELDS.forEach((f) => delete w[f]); return w; };
+  const webAll = (u) => u.properties.webServer;
   const cert = (u) => u.status.observed.webCertificate;
   const setWeb = (env, u, webServer) => env.call("PATCH", U(u.uid), { properties: { webServer } }, v(u));
   const act = (env, uid, action, params) => env.call("POST", `${U(uid)}/actions/${action}`, { params });
@@ -192,6 +197,79 @@
     assert.eq(rules.length, before, "правило не сохранено");
     assert.ok(!JSON.stringify(rules).includes("secretKEYmarker"), "ключа нет в GET /rules");
   }, { needs: [...needs, "createRule", "listRules"] });
+
+  // С профиля 1.1 (пробел A21): ONVIF-сервер — onvifPort в webServer (нет поля — 8081, проверка портов как у остальных) и
+  // onvifEnabled (только чтение). Правка onvifPort перезапускает ONVIF-сервер: новая версия объекта, событие entity.changed
+  test("ONVIF-сервер (1.1): onvifPort — умолчание 8081, правка, отказы портов; onvifEnabled — только чтение", async () => {
+    const env = await makeEnv();
+    const S = await servers(env);
+    const sch = (await env.ok("GET", "/kinds/server")).schema.properties.webServer.properties;
+    assert.eq([sch.onvifPort.minimum, sch.onvifPort.maximum, sch.onvifPort.default, sch.onvifEnabled.readOnly], [1, 65535, 8081, true], "схема вида: порт 1–65535, умолчание 8081, флажок — только чтение");
+    let s = await get(env, S.store);
+    assert.eq([webAll(s).onvifPort, webAll(s).onvifEnabled], [8081, true], "нет поля — 8081; ONVIF-сервер работает");
+    const was = s.version;
+    let res = await setWeb(env, s, { onvifPort: 8090 });
+    assert.status(res, 200, null, "PATCH onvifPort");
+    s = res.body;
+    assert.eq([webAll(s).onvifPort, webAll(s).httpPort, s.version !== was], [8090, 80, true], "порт изменён, остальные — прежние; новая версия объекта");
+    // Те же отказы, что у других портов: повтор — PORT_TAKEN с полем, которое порт уже занимает; порты видео; предел
+    let bad = await setWeb(env, s, { onvifPort: 80 });
+    field(bad, "PORT_TAKEN", "/properties/webServer/onvifPort", "порт HTTP");
+    assert.eq(bad.body.params, { port: 80, other: "httpPort" }, "params: порт и поле, которое его занимает");
+    bad = await setWeb(env, s, { onvifPort: 9003 });
+    field(bad, "PORT_TAKEN", "/properties/webServer/onvifPort", "порт из диапазона видео");
+    assert.eq(bad.body.params.other, "webReservedPorts", "params.other — webReservedPorts");
+    bad = await setWeb(env, s, { httpPort: 8090 });
+    field(bad, "PORT_TAKEN", "/properties/webServer/onvifPort", "HTTP на порту ONVIF: отказ у поля, которое стоит позже в списке портов");
+    assert.eq(bad.body.params, { port: 8090, other: "httpPort" }, "params: занимает HTTP");
+    field(await setWeb(env, s, { onvifPort: 0 }), "VALIDATION_FAILED", "/properties/webServer/onvifPort", "порт 0");
+    field(await setWeb(env, s, { onvifPort: 65536 }), "VALIDATION_FAILED", "/properties/webServer/onvifPort", "порт больше 65535");
+    // Только чтение
+    field(await setWeb(env, s, { onvifEnabled: false }), "VALIDATION_FAILED", "/properties/webServer/onvifEnabled", "onvifEnabled — только чтение");
+    res = await setWeb(env, await get(env, S.store), null);
+    assert.eq([webAll(res.body).onvifPort, webAll(res.body).onvifEnabled], [8081, true], "null — снова умолчания");
+    // Умолчание onvifPort порт не занимает: прежний запрос не получает нового отказа (правка только добавляет)
+    assert.status(await setWeb(env, res.body, { httpPort: 8081 }), 200, null, "HTTP на 8081, пока onvifPort не записан");
+  }, { needs, layer: "profile:vms.webserver/1", since: "1.1" });
+
+  // С профиля 1.2 (пробел F81): файлы PEM на сервере — certificatePath и privateKeyPath вместо текста. Файлы стенда —
+  // stand.serverFiles набора: D:\Certs\fullchain.pem (цепочка), privkey.pem (ключ), old.crt (не PEM)
+  test("Сертификат (1.2): пути к файлам на сервере — проверка и загрузка, имя файла из пути; нет файла, не PEM, текст и путь вместе — 422 у поля пути; без путей — как раньше", async () => {
+    const env = await makeEnv();
+    const all = await env.list("/units?kind=server");
+    const linked = all.filter((u) => u.status && u.status.link === "online" && !(u.status.observed && u.status.observed.webCertificate));
+    let uid = null;
+    for (const u of linked) {
+      const r = await env.call("POST", `${U(u.uid)}/actions/files.list`, { params: { path: "D:\\Certs" } });
+      if (r.status === 200 && r.body.result.items.some((f) => f.name === "fullchain.pem")) { uid = u.uid; break; }
+    }
+    assert.ok(uid, "в наборе есть сервер на связи без сертификата с файлами D:\\Certs");
+    const paths = { certificatePath: "D:\\Certs\\fullchain.pem", privateKeyPath: "D:\\Certs\\privkey.pem" };
+    let res = await act(env, uid, "webcert.set", Object.assign({ check: true }, paths));
+    assert.status(res, 200, null, "check: true по путям");
+    assert.eq([res.body.result.chain, res.body.result.keyMatches, res.body.result.fileName], ["full", true, "fullchain.pem"], "сведения из файла, имя — из пути");
+    assert.eq(cert(await get(env, uid)), null, "проверка ничего не сохранила");
+    res = await act(env, uid, "webcert.set", paths);
+    assert.status(res, 200, null, "загрузить по путям");
+    assert.eq(cert(await get(env, uid)).fileName, "fullchain.pem", "сервер хранит сертификат");
+    const leak = (x, where) => assert.ok(!JSON.stringify(x).includes("demoSTANDkey"), `ключа из файла нет: ${where}`);
+    leak(res.body, "ответ команды");
+    leak(await get(env, uid), "GET /units/{uid}");
+    leak(await env.ok("GET", "/journal?limit=200"), "GET /journal");
+    const reason = (r, name, why, msg) => { field(r, "VALIDATION_FAILED", name, msg); assert.eq(r.body.params.reason, why, `${msg}: reason`); };
+    reason(await act(env, uid, "webcert.set", { certificatePath: "D:\\Certs\\nope.pem", privateKeyPath: paths.privateKeyPath }), "/params/certificatePath", "notFound", "нет файла сертификата");
+    reason(await act(env, uid, "webcert.set", { certificatePath: paths.certificatePath, privateKeyPath: "D:\\Certs\\nope.key" }), "/params/privateKeyPath", "notFound", "нет файла ключа");
+    reason(await act(env, uid, "webcert.set", { certificatePath: "D:\\Certs", privateKeyPath: paths.privateKeyPath }), "/params/certificatePath", "notFound", "папка вместо файла");
+    reason(await act(env, uid, "webcert.set", { certificate: certPem(env.now), certificatePath: paths.certificatePath, privateKey: keyPem() }), "/params/certificatePath", "both", "текст и путь вместе");
+    field(await act(env, uid, "webcert.set", { certificatePath: "D:\\Certs\\old.crt", privateKeyPath: paths.privateKeyPath }), "CERTIFICATE_INVALID", "/params/certificatePath", "файл не PEM — отказ у поля пути");
+    // Смешанно: сертификат текстом, ключ файлом
+    assert.status(await act(env, uid, "webcert.set", { certificate: certPem(env.now), privateKeyPath: paths.privateKeyPath, check: true }), 200, null, "текст сертификата и файл ключа");
+    // Прежний запрос без путей — тот же отказ, что раньше
+    field(await act(env, uid, "webcert.set", { certificate: certPem(env.now) }), "VALIDATION_FAILED", "/params/privateKey", "нет ни ключа, ни пути к нему");
+    field(await act(env, uid, "webcert.set", { privateKey: keyPem() }), "VALIDATION_FAILED", "/params/certificate", "нет ни сертификата, ни пути к нему");
+    const desc = (await env.ok("GET", "/kinds/server")).actions.find((a) => a.id === "webcert.set");
+    assert.eq([desc.params.properties.certificatePath.format, desc.params.properties.privateKeyPath.format], ["server-file", "server-file"], "метка format: server-file у путей");
+  }, { needs: [...needs, "action:server/files.list", "action:server/webcert.set/certificatePath"], layer: "profile:vms.webserver/1", since: "1.2" });
 
   ApiTest.loaded("api-webserver.js");
 })();

@@ -63,7 +63,9 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   planAddFound([good[0]]);
   ok(addPlan.rows.length === 2, "тот же адрес второй раз не добавляется");
   const sid = planServerId();
-  ok(addPlan.rows.every((x) => x.serverId === sid && planAllowedArchives(x.serverId, x.domainId).some((a) => a.id === x.r.arch || !x.r.arch)), "строки на выбранном сервере, архив — из его списка");
+  // Находка вкладки «В сети» встаёт на сервер поиска или на сервер, который её нашёл (devFoundServer, с переноса прототипа 84); страница без devFoundServer — на выбранный в строке «Сервер»
+  const rowSrv = (x) => (typeof devFoundServer === "function" && devFoundServer(x.src || x.r)) || sid;
+  ok(addPlan.rows.every((x) => x.serverId === rowSrv(x) && planAllowedArchives(x.serverId, x.domainId).some((a) => a.id === x.r.arch || !x.r.arch)), "строки на выбранном сервере, архив — из его списка");
   setDeviceTab("manual");
   Object.assign(wizd.manual, { type: "camera", ip: "10.7.7.1", port: "80", vendor: "Axis", model: "P3245-LV", user: "admin", pass: "pw1", name: "Ручная камера", identifier: "", short: "", rtsp: "" });
   planAddManual();
@@ -370,7 +372,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   pick(d1.id);
   goTab("cams");
   await until(() => lan.state === "done" && lan.net.length > 0);
-  const localArch = arch.find((a) => a.server && SERVER_DOMAIN[a.server] === d1.id && planServerList(d1.id).some((s) => s.id === a.server && s.online !== false));
+  const localArch = arch.find((a) => a.server && archMainOk(a) && SERVER_DOMAIN[a.server] === d1.id && planServerList(d1.id).some((s) => s.id === a.server && s.online !== false));
   const netRow = lan.net.find((r) => r.status !== "bad" && r.vendor);
   if (localArch && netRow) {
     lanPrefill(find(lan.owner).n, netRow);
@@ -473,8 +475,10 @@ UiCheck(async ({ ok, until, confirmWith }) => {
     planSetServer(sB);
     planAddFound([fr0]);
     const fr1 = addPlan.rows[addPlan.rows.length - 1];
-    ok(fr1.serverId === sB, "F7: строка встала на сервер из строки «Сервер»");
-    ok(planAllowedArchives(sB, fr1.domainId).some((x) => x.id === fr1.r.arch) || !fr1.r.arch, "F7: у строки архив, доступный серверу из строки «Сервер»");
+    // На вкладке «В сети» строки «Сервер» над вкладками нет (с переноса прототипа 84) — строка встаёт на сервер поиска или на тот, что её нашёл
+    const wantB = (typeof devFoundServer === "function" && devFoundServer(fr0)) || sB;
+    ok(fr1.serverId === wantB, "F7: строка встала на сервер из строки «Сервер»");
+    ok(planAllowedArchives(wantB, fr1.domainId).some((x) => x.id === fr1.r.arch) || !fr1.r.arch, "F7: у строки архив, доступный серверу из строки «Сервер»");
     ok(!planRowIssues(fr1).some((i) => /недоступен/.test(i.text)) && !fr1.archWas, "F7: без предупреждения об архиве, которого человек не выбирал");
     planClear();
     closeWizard();
@@ -519,7 +523,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(/всего 1/.test(document.getElementById("tt")?.textContent || ""), "U7: тост из таблицы — со счётом «всего»");
   lanSetQ(lk.ip);   // строка сети может оказаться не на первой странице
   const chk = document.querySelector("tr.lan-net input.ts-chk:disabled");
-  ok(chk && /плане/i.test(chk.title), "U6: у погашенной отметки строки плана есть причина: " + (chk && chk.title));
+  ok(chk && /плане/i.test((chk.title||chk.dataset.tip)), "U6: у погашенной отметки строки плана есть причина: " + (chk && (chk.title||chk.dataset.tip)));
   planClear();
   addPlan.rows = [];
   planTouch();
@@ -750,7 +754,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(s3Labels().slice(0, 5).join() === "Тип устройства,Производитель,Модель,IP-адрес,Порт", "форма: производитель и модель перед адресом — " + s3Labels().slice(0, 5));
   ok(!s3Labels().includes("RTSP"), "форма: отдельного поля RTSP нет");
   planAddManual();
-  ok(!hdPlan.hidden && hdPlan.textContent === "В плане: 1" && /Применить план/.test(hdPlan.title) && getComputedStyle(hdPlan).backgroundColor !== "rgba(0, 0, 0, 0)", "счётчик: «В плане: 1», подсветка, подсказка объясняет — " + hdPlan.title);
+  ok(!hdPlan.hidden && hdPlan.textContent === "В плане: 1" && /Применить план/.test((hdPlan.title||hdPlan.dataset.tip)) && getComputedStyle(hdPlan).backgroundColor !== "rgba(0, 0, 0, 0)", "счётчик: «В плане: 1», подсветка, подсказка объясняет — " + (hdPlan.title||hdPlan.dataset.tip));
   // Из другого раздела счётчик ведёт в «Оборудование» и открывает план
   closeWizard();
   goApp("log");
@@ -796,7 +800,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   let s3G = s3Cb("updateManual|group");
   const s3Plain = s3Cb("updateManual|model");
   ok(s3G.offsetHeight === s3Plain.offsetHeight && s3G.scrollWidth > s3G.clientWidth && getComputedStyle(s3G).textOverflow === "ellipsis", "папка: длинное имя в одну строку с многоточием, высота " + s3G.offsetHeight);
-  ok(s3G.title === folderPathName(s3F.id), "папка: полный путь в подсказке");
+  ok((s3G.title||s3G.dataset.tip) === folderPathName(s3F.id), "папка: полный путь в подсказке");
   comboClick(s3G);
   ok(combo && s3Opts().length === Math.min(COMBO_MAX, flatFolders().filter((f) => folderDomain(f.id) === wizd.domain).length + 1) && document.querySelector("#comboPop .combo-opt.cur") !== null, "папка: при открытии весь список папок домена ящика, текущая отмечена — " + s3Opts().length);
   const s3Rect = document.getElementById("comboPop").getBoundingClientRect();
@@ -829,6 +833,8 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   comboClose();
   ok(![...document.querySelectorAll("#wbd .dev-manual select option")].some((o) => flatFolders().some((f) => f.id === o.value) || arch.some((a) => a.id === o.value)), "форма: обычных списков папок и архивов нет");
   DEVICE_MODELS["Длинный список"] = Array.from({ length: 300 }, (_, i) => "M-" + i);
+  // Модели камеры берутся из справочника вида, а не из общего объединения
+  if (typeof DEVICE_CATALOG !== "undefined" && DEVICE_CATALOG.camera) DEVICE_CATALOG.camera["Длинный список"] = DEVICE_MODELS["Длинный список"];
   s3Cam("10.8.0.5", { vendor: "Длинный список", model: "M-1" });
   const s3M = s3Cb("updateManual|model");
   comboClick(s3M);
@@ -840,6 +846,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   await s3Leave(s3M);
   ok(wizd.manual.model === "Своя модель", "модель: своё значение сохранилось");
   delete DEVICE_MODELS["Длинный список"];
+  if (typeof DEVICE_CATALOG !== "undefined" && DEVICE_CATALOG.camera) delete DEVICE_CATALOG.camera["Длинный список"];
   // Перерисовка окна при открытом списке (события поиска): ввод не теряется
   s3Cam("10.8.0.6");
   s3Type(s3Cb("changeManualVendor"), "Hik");
@@ -861,14 +868,17 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   s3Key(s3Fg, "Enter");
   await until(() => !combo);
   ok(s3R.group === s3Other.id || !!folderById(s3R.group), "найденное: папка выбрана");
-  wizd.devSelected.add(s3R.id);
-  toggleBulkEdit(true);
-  ["updateBulkEditField|vendor", "updateBulkEditField|group", "updateBulkEditField|arch"].forEach((k) => ok(!!s3Cb(k), "массовая правка: поле с автокомплитом " + k));
-  comboClick(s3Cb("updateBulkEditField|group"));
-  ok(s3Opts()[0] === "— не менять —", "массовая правка: «не менять» на месте");
-  comboClose();
-  toggleBulkEdit(false);
-  wizd.devSelected.clear();
+  // Массовая правка найденных — только на страницах, где она осталась (в index.html её заменили групповые настройки плана, из прототипа 87)
+  if (typeof toggleBulkEdit === "function") {
+    wizd.devSelected.add(s3R.id);
+    toggleBulkEdit(true);
+    ["updateBulkEditField|vendor", "updateBulkEditField|group", "updateBulkEditField|arch"].forEach((k) => ok(!!s3Cb(k), "массовая правка: поле с автокомплитом " + k));
+    comboClick(s3Cb("updateBulkEditField|group"));
+    ok(s3Opts()[0] === "— не менять —", "массовая правка: «не менять» на месте");
+    comboClose();
+    toggleBulkEdit(false);
+    wizd.devSelected.clear();
+  }
 
   // Файл: регистр поправлен, производитель вне списка в план идёт и там же правится
   ok(Object.keys(DEVICE_MODELS).length > 300 && DEVICE_MODELS.RTSP && !Object.keys(DEVICE_MODELS).some((v) => /joystick|^Vendor Name$/i.test(v)), "драйвер-пак: весь список, без джойстиков — " + Object.keys(DEVICE_MODELS).length);
@@ -908,6 +918,112 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(!addPlan.rows.length, "файл: план применён целиком");
   const s3Got = addPlan.added.find((x) => x.ip === "10.8.1.2"), s3Made = s3Got && (await uiRec(s3Got.id));
   ok(s3Made && s3Made.vendor === "Bosch", "на сервере производитель из файла, регистр поправлен — " + (s3Made && s3Made.vendor));
+
+  // Групповые настройки строк плана (из прототипа 87): строки из файла, по адресу и из сети правятся одной панелью
+  if (typeof planBulkApply === "function") {
+    planClear();
+    setDeviceTab("csv");
+    wizd.csvRows = parseCsvDeviceRows(["10.8.5.1,80,Hikvision,DS-2CD2143G2,,", "10.8.5.2,80,Axis,P3245-LV,,"].join(String.fromCharCode(10)));
+    toggleCsvAll(true);
+    planAddCsv();
+    setDeviceTab("manual");
+    s3Cam("10.8.5.3", { vendor: "Hikvision", model: "DS-2CD2143G2", user: "", pass: "" });
+    planAddManual();
+    const pbFound = selectableDeviceResults().find((r) => r.status !== "bad" && !r.planned && !r.added);
+    if (pbFound) planAddFound([pbFound]);
+    wizStepGo(1);
+    const pbRows = addPlan.rows.slice();
+    ok(pbRows.length >= 3 && new Set(pbRows.map((x) => x.source)).size >= 2, "группа: в плане строки из разных источников — " + pbRows.map((x) => x.source).join(","));
+    ok(!!document.querySelector(".plan-bulk-bar") && pbRows.every((x) => document.querySelector(`.plan-row[data-pid="${x.pid}"] .plan-chk`)), "группа: полоса и флажок у каждой строки");
+    const pbGo = () => document.querySelector(".plan-bulk-go .btn");
+    ok(pbGo().disabled, "группа: без отметок кнопка «Задать для отмеченных» неактивна");
+    planPickAll(true);
+    ok(addPlan.sel.size === pbRows.length && !pbGo().disabled, "группа: «Отметить все» отмечает все строки");
+    pbGo().click();
+    ok(!!document.getElementById("planBulk") && pbGo().getAttribute("aria-expanded") === "true", "группа: кнопка открывает панель");
+    pbGo().click();
+    await until(() => !addPlan.bulk && !document.getElementById("planBulk"));
+    ok(!document.getElementById("planBulk") && pbGo().getAttribute("aria-expanded") === "false", "группа: второе нажатие кнопки закрывает панель");
+    const pbNoCred = pbRows.filter((x) => missingDeviceCredentials(x.r));
+    ok(pbNoCred.length >= 3, "группа: строки без логина и пароля — " + pbNoCred.length);
+    planPickBy("cred");
+    ok(addPlan.sel.size === pbNoCred.length && !!document.getElementById("planBulk"), "группа: «Без логина или пароля» отмечает их и открывает панель");
+    ok(document.getElementById("planBulkApply").disabled, "группа: пустая панель ничего не задаёт");
+    const pbR0 = pbNoCred[0], pbOk = planAllowedArchives(pbR0.serverId, pbR0.domainId)[0];
+    const pbAlien = arch.find((a) => archMainOk(a) && pbNoCred.some((x) => !planAllowedArchives(x.serverId, x.domainId).some((y) => y.id === a.id)));
+    const pbFolder = flatFolders().find((f) => folderDomain(f.id) === pbR0.domainId);
+    const pbVendors = new Map(pbNoCred.map((x) => [x.pid, [x.r.vendor, x.r.model, x.r.name]]));
+    // «Отмена» закрывает панель и не меняет строки
+    planBulkSet("user", "zzz");
+    document.querySelector("#planBulk .plan-bulk-ft .btn:not(.pri)").click();
+    await until(() => !addPlan.bulk && !document.getElementById("planBulk"));
+    ok(!addPlan.bulk && pbNoCred.every((x) => x.r.user !== "zzz"), "группа: «Отмена» закрывает панель, строки не меняются");
+    planBulkOpen("user");
+    ok(!addPlan.bulk.user, "группа: после «Отмены» панель открывается пустой");
+    planBulkSet("user", "admin");
+    planBulkSet("pass", "pw");
+    if (pbOk) planBulkSet("arch", pbOk.id);
+    planBulkSet("record", "always");
+    planBulkSet("group", pbFolder.id);
+    ok(!document.getElementById("planBulkApply").disabled, "группа: после ввода кнопка «Задать» активна");
+    planBulkApply();
+    ok(!addPlan.bulk && !document.getElementById("planBulk"), "группа: после «Задать» панель закрыта");
+    ok(pbNoCred.every((x) => x.r.user === "admin" && x.r.pass === "pw" && !missingDeviceCredentials(x.r)), "группа: логин и пароль у всех отмеченных");
+    ok(pbNoCred.every((x) => { const v = pbVendors.get(x.pid); return x.r.vendor === v[0] && x.r.model === v[1] && x.r.name === v[2]; }), "группа: пустые поля (производитель, модель, название) значения не меняют");
+    ok(pbNoCred.every((x) => !planRowIssues(x).some((i) => /логина и пароля/i.test(i.text))), "группа: предупреждение «Нет логина и пароля» ушло");
+    const pbCams = pbNoCred.filter((x) => planIsCam(x));
+    ok(pbCams.every((x) => x.r.group === pbFolder.id), "группа: папка у всех камер");
+    if (pbOk) {
+      const pbHit = pbCams.filter((x) => planAllowedArchives(x.serverId, x.domainId).some((a) => a.id === pbOk.id));
+      ok(pbHit.length && pbHit.every((x) => x.r.arch === pbOk.id && x.r.record === "always"), "группа: архив и режим записи у камер, чьему серверу архив доступен — " + pbHit.length);
+    }
+    if (pbAlien) {
+      planPickAll(true);
+      planBulkOpen();
+      planBulkSet("arch", pbAlien.id);
+      const pbBefore = new Map(addPlan.rows.map((x) => [x.pid, x.r.arch]));
+      planBulkApply();
+      const pbSkip = addPlan.rows.filter((x) => planIsCam(x) && !planAllowedArchives(x.serverId, x.domainId).some((a) => a.id === pbAlien.id));
+      ok(pbSkip.length && pbSkip.every((x) => x.r.arch === pbBefore.get(x.pid) && x.archSkip), "группа: чужой архив строка не берёт и прежний оставляет");
+      ok(pbSkip.every((x) => planRowIssues(x).some((i) => /недоступен серверу/.test(i.text))), "группа: строка говорит, что архив не подошёл");
+      planEdit(pbSkip[0].pid, "arch", pbBefore.get(pbSkip[0].pid) || "");
+      ok(!pbSkip[0].archSkip, "группа: правка архива в строке снимает предупреждение");
+    }
+    // Без архива режим записи не задаётся; папку другого домена строка не берёт
+    const pbCam = addPlan.rows.find((x) => planIsCam(x));
+    planEdit(pbCam.pid, "arch", "");
+    planPickAll(false);
+    planPick(pbCam.pid, true);
+    planBulkOpen();
+    planBulkSet("record", "motion");
+    const pbFar = flatFolders().find((f) => folderDomain(f.id) && folderDomain(f.id) !== pbCam.domainId);
+    if (pbFar) planBulkSet("group", pbFar.id);
+    const pbGroupWas = pbCam.r.group;
+    planBulkApply();
+    ok(pbCam.r.record !== "motion", "группа: строке без архива режим записи не задан — " + pbCam.r.record);
+    if (pbFar) {
+      ok(pbCam.r.group === pbGroupWas && pbCam.groupSkip && planRowIssues(pbCam).some((i) => /в другом домене/.test(i.text)), "группа: папку другого домена строка не берёт и говорит об этом");
+      planEdit(pbCam.pid, "group", pbGroupWas || "");
+      ok(!pbCam.groupSkip, "группа: правка папки в строке снимает предупреждение");
+    }
+    if (pbOk) { planEdit(pbCam.pid, "arch", pbOk.id); planEdit(pbCam.pid, "record", "always"); }
+    planPickAll(false);
+    ok(!addPlan.sel.size && !addPlan.bulk, "группа: снятые отметки закрывают панель");
+    // С одной строкой отметок нет, и старая панель не возвращается со следующей строкой
+    planPickAll(true);
+    planBulkOpen();
+    planBulkSet("pass", "old");
+    addPlan.rows.slice(1).forEach((x) => planRemove(x.pid));
+    ok(addPlan.rows.length === 1 && !addPlan.sel.size && !addPlan.bulk && !document.querySelector(".plan-chk") && !document.querySelector(".plan-bulk-bar"), "группа: с одной строкой нет полосы, флажка и отметок");
+    // Отправляем только строки из файла: найденное устройство нужно сценариям ниже
+    const pbSend = addPlan.rows.filter((x) => x.source === "csv" && !planRowIssues(x).some((i) => i.err));
+    planSend(pbSend, false);
+    await until(() => !addPlan.applying);
+    const pbGot = addPlan.added.find((a) => a.ip === "10.8.5.1"), pbMade = pbGot && (await uiRec(pbGot.id));
+    ok(pbMade && pbMade.login === "admin" && pbMade.hasPassword && pbMade.recordMode === "always" && (pbMade.folderIds || []).includes(pbFolder.id) && (!pbOk || pbMade.archiveId === pbOk.id), "группа: на сервере значения из панели — " + JSON.stringify(pbMade && { login: pbMade.login, archiveId: pbMade.archiveId, recordMode: pbMade.recordMode, folderIds: pbMade.folderIds }));
+    planClear();
+    wizStepGo(0);
+  }
 
   // Находки ревью: положение списка, тот же выбор, Enter, адрес, которого не видно, найденное со своим текстом
   wizStepGo(0);
@@ -1152,7 +1268,8 @@ UiCheck(async ({ ok, until, confirmWith }) => {
 
   // Смешанное «Писать сюда»: новое уходит в план, счётчик видит его сразу, без перерисовки плана
   planClear();
-  const lanSrv = d1.servers.find((x) => x.online !== false && serverArchives(x.id).length);
+  // Таблица хранилища: у сервера таблицы — только камеры системы, без строк из сети
+  const lanSrv = serverArchives(d1.servers.find((x) => x.online !== false && serverArchives(x.id).length).id)[0];
   pick(lanSrv.id);
   lanEnsure(find(lanSrv.id).n);
   await until(() => lan.state === "done" && lan.net.length > 0);
@@ -1169,4 +1286,79 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true, bubbles: true, cancelable: true }));
   ok(treeSel.size > treeN, "Ctrl+A отмечает дерево: " + treeSel.size);
   clearTreeSel();
+
+  // Запись камер в хранилище — черновик и план (прототип 85). Охрана — пропуск, а не absent: в index.html этого ещё нет
+  if (typeof lanDraftMode === "function") {
+    const A = arch.find((a) => archMainOk(a) && lanTargets(a).length && archCameras(a.id).length);
+    pick(A.id);
+    goTab("cams");
+    await until(() => document.querySelector("#lanCard .lan-rec"));
+    const aN = find(A.id).n;
+    const rowOf = (id) => lanRows(aN).find((r) => r.id === id);
+    lanSetChip("free");
+    // Камеры с первой страницы таблицы: проверки ниже смотрят их строки на экране
+    const shown = new Set([...document.querySelectorAll('#lanCard tr.lan-r[data-lk^="s:"]')].map((t) => t.dataset.lk));
+    const free = lanRows(aN).filter((r) => r.kind === "sys" && r.bind === "free" && !lanAction(aN, r).off && handCam(r.node) && shown.has(r.key));
+    ok(free.length >= 3, "есть свободные камеры для черновика: " + free.length);
+    const [c1, c2, c3] = free.map((r) => r.node);
+    // B4: правки строк ничего не пишут на сервер до «Применить»
+    const writes = [];
+    const spy = ["post", "put", "patch", "del"].map((m) => [m, API[m]]);
+    spy.forEach(([m, f]) => { API[m] = (...a) => { writes.push(m + " " + a[0]); return f.apply(API, a); }; });
+    try {
+      const top0 = document.querySelector("#lanCard .lan-tbl").getBoundingClientRect().top;
+      lanRecSet(rowOf(c1.id).key, "motion");
+      const d = cardDiff();
+      ok(d.some((r) => r.node === c1 && r.key === "rec" && r.to === "motion") && d.some((r) => r.node === c1 && r.key === "arch" && r.to === A.id), "строка: режим и хранилище — строки плана");
+      ok(camRecMotionDets(c1).length > 0 && (d.some((r) => r.add) || camDetectors(c1).some((x) => hwVer.has(x.id))), "«По движению»: детектор камеры в плане или уже есть");
+      ok(!camRecMotionRules(c1).length ? d.some((r) => r.recRule && r.node === c1) : true, "«По движению»: правило записи — строка плана");
+      // B6: камера с неприменённой правкой остаётся в своём отборе
+      ok(lanFilter(lanRows(aN)).some((r) => r.id === c1.id) && rowOf(c1.id).bind === "here", "отбор «Без записи»: камера на месте до «Применить»");
+      ok(document.querySelector(`#lanCard tr[data-lk="${rowOf(c1.id).key}"] .plan-tag`), "строка с правкой помечена «в плане»");
+      // B5: отметка строк не сдвигает таблицу; режим в полосе сразу меняет режим отмеченных
+      lanSetRows([rowOf(c2.id), rowOf(c3.id)], true);
+      ok(Math.abs(document.querySelector("#lanCard .lan-tbl").getBoundingClientRect().top - top0) < 1, "отметка строк не сдвигает таблицу");
+      ok(document.querySelector("#lanCard .lan-sel:not(.lan-sel-idle) select.lan-rec"), "полоса отмеченных: список режима");
+      lanSelSet("sched");
+      ok(lanRowMode(aN, rowOf(c2.id)) === "sched" && lanRowMode(aN, rowOf(c3.id)) === "sched", "режим из полосы — у отмеченных камер");
+      lanSetRows([rowOf(c2.id), rowOf(c3.id)], false);
+      // Расписание в строке — тоже строка плана
+      // Не то расписание, что подставила привязка (camReplicaSync — первое): выбор в строке должен его сменить
+      const sch = recSchedules().find((x) => x.id !== c2.recordScheduleId);
+      ok(document.querySelector(`#lanCard tr[data-lk="${rowOf(c2.id).key}"] select.lan-sch`), "«По расписанию»: в строке список расписаний");
+      lanSchedPick(c2.id, sch.id);
+      ok(cardDiff().some((r) => r.node === c2 && r.key === "recordScheduleId" && r.to === sch.id), "расписание — строка плана");
+      ok(!writes.length, "до «Применить» запросов на запись нет: " + writes.join(", "));
+      // Режим и снова «Не пишет» — камера как в снимке: ни сервера, ни расписания в плане
+      const c4 = free[3]?.node;
+      if (c4) {
+        lanRecSet(rowOf(c4.id).key, "sched");
+        lanRecSet(rowOf(c4.id).key, "");
+        ok(!cardDiff().some((r) => r.node === c4), "режим и «Не пишет»: у камеры нет строк плана");
+      }
+      // B3: «Сбросить» возвращает камеры
+      cardReset();
+      ok(!isRecording(c1) && !isRecording(c2) && !c2.recordScheduleId && !cardDiff().length, "«Сбросить»: камеры как до правки");
+    } finally {
+      spy.forEach(([m, f]) => { API[m] = f; });
+    }
+    // Одно «Применить»: камеры получают хранилище и режим одной операцией
+    lanRecSet(rowOf(c3.id).key, "always");
+    lanSchedPick(c2.id, recSchedules()[0].id);
+    lanRecSet(rowOf(c2.id).key, "sched");
+    cardApply();
+    await until(() => bq && bq.finished, 15000);
+    const u3 = await API.get(`/units/${c3.id}`), u2 = await API.get(`/units/${c2.id}`);
+    ok(u3.properties?.archiveId === A.id && u3.properties?.recordMode === "always", "«Применить»: сервер записал хранилище и режим: " + JSON.stringify(u3.properties?.recordMode));
+    ok(u2.properties?.recordMode === "sched" && !!u2.properties?.recordScheduleId, "«Применить»: режим и расписание — одной операцией");
+    ok(rowOf(c3.id).fbind === "here" && lanFilter(lanRows(aN)).every((r) => r.id !== c3.id), "после «Применить» камера ушла из «Без записи»");
+    // Вернуть камеры: «Не пишет» — тоже через план
+    lanDraftMode(aN, [rowOf(c2.id), rowOf(c3.id)], "");
+    ok(cardDiff().some((r) => r.node === c3 && r.key === "rec"), "«Не пишет» — строка плана");
+    cardApply();
+    await until(() => bq && bq.finished, 15000);
+    ok(!bq.fail && !isRecording(c2) && !isRecording(c3), "«Не пишет» применено: камеры не пишут, отказов нет — " + bq.fail);
+    lanSetChip("all");
+    goTab("gen");
+  }
 });

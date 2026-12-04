@@ -56,7 +56,7 @@ UiCheck(async ({ ok, sleep }) => {
   // Положение сохраняется: нажаты
   for (const s of ["srv", "arch"]) {
     click(s);
-    ok(btn().disabled && on() && btn().title === i18n("В этом срезе нет папок"), `срез ${s}: кнопка неактивна, положение видно, причина названа`);
+    ok(btn().disabled && on() && (btn().title||btn().dataset.tip) === i18n("В этом срезе нет папок"), `срез ${s}: кнопка неактивна, положение видно, причина названа`);
     btn().click();
     ok(slice === s && btn().disabled && on(), `срез ${s}: нажатие ничего не меняет`);
   }
@@ -170,7 +170,18 @@ UiCheck(async ({ ok, sleep }) => {
   }
   pickStatus("run");
   await settle();
-  ok(fs && !fs.flat && filtHitCount() <= LIM.idsMax, `«Камеры», «Работает»: ${filtHitCount()} — дерево: чужие ответы сервера не в счёт`);
+  // Дерево — пока найденных не больше LIM.idsMax, дальше плоский список; чужие ответы сервера в счёт не идут.
+  // Набор растёт (платы, службы), поэтому граница проверяется в обе стороны, а не «сейчас меньше предела»
+  ok(fs && fs.flat === filtHitCount() > LIM.idsMax, `«Камеры», «Работает»: ${filtHitCount()} — ${filtHitCount() > LIM.idsMax ? "плоский список за пределом " + LIM.idsMax : "дерево"}`);
+  // Под пределом — дерево, и счёт не берёт чужих ответов сервера. Фильтр по домену держит найденное под idsMax,
+  // какой бы ни был набор: проверка не пустеет, когда в наборе становится больше объектов
+  const all = filtHitCount(), dm = domains[0];
+  pickDomain(dm.id);
+  await settle();
+  ok(fs && !fs.flat && filtHitCount() > 0 && filtHitCount() <= LIM.idsMax && filtHitCount() < all,
+    `«Камеры», «Работает», домен «${dm.name}»: ${filtHitCount()} из ${all} — дерево, чужие ответы сервера не в счёт`);
+  pickDomain("");
+  await settle();
   pickStatus("");
   click("det");
   pickStatus("run");

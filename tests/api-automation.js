@@ -169,6 +169,29 @@
     assert.status(await env.call("POST", "/rules", sysRule([http({ method: "POST" })])), 201, null, "значение из enum");
   }, { needs: ["createRule"] });
 
+  // С 0.54.0 вариант «действие системы» в RuleAction открыт (запрос владельца 151202Z, п. 4): поля действия задаёт только
+  // каталог reference.ruleActions[].fields. Новое действие с новым полем приходит каталогом, без правки схемы контракта
+  test("Действие системы (0.54.0): новое действие и его поле — только каталогом; поле не из каталога — action.fieldNotDeclared; тип — по schema каталога", async () => {
+    const SMS = { source: "ntf", action: "sms", fields: [{ id: "phone", schema: { type: "string" } }, { id: "retries", optional: true, schema: { type: "integer" } }] };
+    const env = await makeEnv({ fixturePatch: { reference: { ruleActions: ref.ruleActions.concat(SMS) } } });
+    const sms = (extra) => sysRule([Object.assign({ source: "ntf", action: "sms", phone: "+70000000000" }, extra)]);
+    const ok = await env.call("POST", "/rules", sms({ retries: 2 }));
+    assert.status(ok, 201, null, "новое действие с полями из каталога сохраняется");
+    assert.eq([ok.body.steps[0].phone, ok.body.steps[0].retries], ["+70000000000", 2], "поля нового действия — в ответе как есть");
+    const stray = await env.call("POST", "/rules", sms({ volume: 5 }));
+    assert.status(stray, 422, "NOT_SUPPORTED", "поле не из каталога");
+    assert.eq([stray.body.field, issue(stray), stray.body.params.issue.params.field], ["steps", "action.fieldNotDeclared", "volume"], "поле volume");
+    const old = await env.call("POST", "/rules", sms({ subject: "s" }));
+    assert.eq([old.status, issue(old), old.body.params.issue.params.field], [422, "action.fieldNotDeclared", "subject"], "поле схемы до 0.54.0, но не из fields этого действия");
+    const typ = await env.call("POST", "/rules", sms({ retries: "два" }));
+    assert.status(typ, 422, "VALIDATION_FAILED", "значение не по типу schema каталога");
+    assert.status(await env.call("POST", "/rules", Object.assign(sms({ volume: 5 }), { enabled: false })), 201, null, "выключенное правило с полем не из каталога хранится");
+    // Шаг управления или команда объекта с source и action — не действие системы: открытый вариант не пропускает их мимо своей схемы
+    const off = (step) => Object.assign(sysRule([step]), { enabled: false });
+    assert.status(await env.call("POST", "/rules", off({ control: "check", what: "online", source: "ntf", action: "sms" })), 422, "VALIDATION_FAILED", "шаг check с source");
+    assert.status(await env.call("POST", "/rules", off({ type: "unitAction", action: "record", target: null, params: {}, source: "ntf" })), 422, "VALIDATION_FAILED", "команда объекта с source");
+  }, { needs: ["createRule"] });
+
   // Раскладка клиента: id раскладок — enum у schema поля layoutId. Система без client.layout — SKIP по needs, а не пустой PASS
   test("Поле действия по schema: раскладка клиента вне enum у layoutId — action.fieldNotDeclared", async () => {
     const lay = ref.ruleActions.find((a) => a.source === "client" && a.action === "layout");
@@ -905,6 +928,34 @@
     assert.eq((await n(plain)) - got[0] <= 1, true, "дальше — не чаще интервала");
   }, { needs: ["kind:camera", "clock"] });
 
+  // Профиль vms.server/1 1.4 (пробелы D5, D8, F257, F262): событие license.ok — пара к license.lost; sched.edge называет расписание
+  test("События сервера (1.4): license.ok — пара license.lost; sched.edge с scheduleId — правило слышит только своё расписание", async () => {
+    const env = await makeEnv();
+    const server = (await env.list("/units?kind=server")).find((s) => s.status && s.status.link === "online");
+    const desc = await env.ok("GET", "/kinds/server");
+    const ids = desc.events.map((e) => e.id);
+    assert.ok(ids.includes("license.ok") && ids.indexOf("license.ok") === ids.indexOf("license.lost") + 1, "license.ok стоит после license.lost");
+    const edge = desc.events.find((e) => e.id === "sched.edge");
+    assert.eq(Object.keys(edge.params.properties).sort(), ["edge", "scheduleId"], "у sched.edge — момент и расписание");
+    const scheds = await env.list("/schedules");
+    assert.ok(scheds.length >= 2, "в системе два расписания и больше");
+    const [a, b] = scheds;
+    const strig = (event, match) => ({ source: "unit", kinds: ["server"], event, target: dev(server.uid), match: match || {} });
+    const okRule = await env.ok("POST", "/rules", onEvent({ triggers: [strig("license.ok")] }));
+    const edgeA = await env.ok("POST", "/rules", onEvent({ triggers: [strig("sched.edge", { scheduleId: a.id, edge: "start" })] }));
+    const edgeAny = await env.ok("POST", "/rules", onEvent({ triggers: [strig("sched.edge", { edge: "start" })] }));
+    const n = async (r) => (await fireList(env, r.id)).length;
+    const was = [await n(okRule), await n(edgeA), await n(edgeAny)];
+    assert.status(await unitEvent(env, server.uid, "license.ok"), 200, null, "license.ok принято");
+    assert.eq(await n(okRule), was[0] + 1, "правило на license.ok запущено");
+    assert.status(await unitEvent(env, server.uid, "sched.edge", { edge: "start", scheduleId: b.id }), 200, null, "начало другого расписания");
+    assert.eq([await n(edgeA), await n(edgeAny)], [was[1], was[2] + 1], "правило на своё расписание не слышит чужое; правило без расписания слышит любое");
+    assert.status(await unitEvent(env, server.uid, "sched.edge", { edge: "end", scheduleId: a.id }), 200, null, "конец своего расписания");
+    assert.eq(await n(edgeA), was[1], "конец — не начало");
+    assert.status(await unitEvent(env, server.uid, "sched.edge", { edge: "start", scheduleId: a.id }), 200, null, "начало своего расписания");
+    assert.eq([await n(edgeA), await n(edgeAny)], [was[1] + 1, was[2] + 2], "правило на своё расписание запущено");
+  }, { needs: ["kind:server", "testEvent", "createRule", "listRules"], layer: "profile:vms.server/1", since: "1.4" });
+
   test("Новые события видов: объявлены в описаниях, принимаются /test/events, запускают правило; уточнение presence — строго", async () => {
     const env = await makeEnv();
     const camera = await env.ok("GET", "/kinds/camera");
@@ -914,7 +965,7 @@
     const lost = camera.events.find((e) => e.id === "device.lost");
     assert.eq(lost.params.properties.thresholdSec.enum, ["10", "30", "60", "300"], "уточнение порога обрыва");
     const plate = camera.events.find((e) => e.id === "plate.list");
-    assert.eq([plate.params.properties.presence.enum, camera.events.find((e) => e.id === "fire").ends], [["yes", "no"], true], "presence yes и no, огонь имеет конец");
+    assert.eq([plate.params.properties.presence.enum.filter((x) => x !== "none"), camera.events.find((e) => e.id === "fire").ends], [["yes", "no"], true], "presence: yes и no, огонь имеет конец (none — с 0.41.0, только у системы со списками)");
     const made = await env.ok("POST", "/rules", onEvent({ triggers: [trig("plate.list", camA.id, { presence: "yes" })] }));
     const n = async () => (await fireList(env, made.id)).length;
     const was = await n();
@@ -1012,7 +1063,8 @@
   test("Что система не объявила в reference.ruleFeatures, того включённое правило не получает: 422 NOT_SUPPORTED", async () => {
     const t2 = [trig("motion", camA.id), trig("linecross", camA.id)];
     const run0 = await makeEnv();
-    assert.ok((await run0.ok("GET", "/reference")).ruleFeatures.join() === "whenAny,condAny,every", "эталонный набор объявляет все три");
+    const r0f = (await run0.ok("GET", "/reference")).ruleFeatures;
+    assert.ok(["whenAny", "condAny", "every"].every((f) => (r0f || []).includes(f)), "эталонный набор объявляет все три");
     const env = await makeEnv({ fixturePatch: { reference: { ruleFeatures: [] } } });
     const expect = async (rule, field, feature, why) => {
       const res = await env.call("POST", "/rules", rule);
@@ -1239,6 +1291,20 @@
     assert.eq([t2.match, t2.target.gone], [{}, [cam.name]], "в gone — только камера");
   }, { needs: ["kind:camera", "kind:det", "deleteUnit"] });
 
+  test("Детектор семейства в правиле (с 0.40.0): fire детектора fireSmoke запускает правило камеры; сервер пишет в событие match.detector", async () => {
+    const env = await makeEnv();
+    const cams = (await env.pages("/units?kind=camera&limit=1000")).filter((u) => u.enabled !== false);
+    const camId = cams[0].uid;
+    const made = await env.ok("POST", "/units", { idempotencyKey: `fs-${Date.now()}`, items: [{ kind: "det", name: "Дым и огонь", parentId: camId, properties: { detectorKind: "other", analyticsKind: "fireSmoke" } }] });
+    const d = made.done[0].units[0];
+    const r = await env.ok("POST", "/rules", onEvent({ triggers: [trig("fire", camId)] }));
+    const n = (await fireList(env, r.id)).length;
+    assert.status(await unitEvent(env, d.uid, "fire"), 200, null, "детектор поднял fire");
+    const f = await fireList(env, r.id);
+    assert.eq(f.length, n + 1, "правило сработало");
+    assert.eq(f[f.length - 1].events[0].match.detector, d.uid, "в событии — detector");
+  }, { needs: ["kind:camera", "kind:det", "createUnits", "prop:det.analyticsKind", "testEvent"], layer: "profile:vms.detector/1", since: "1.3" });
+
   test("Один детектор в правиле (с 0.23.0): match.detector при сохранении — не детектор или детектор другой камеры — 422 VALIDATION_FAILED, field match.detector", async () => {
     const env = await makeEnv();
     const dets = (await env.pages("/units?kind=det&limit=1000")).filter((u) => u.properties?.detectorKind === "motion");
@@ -1260,6 +1326,328 @@
     const put = await env.call("PUT", `/rules/${ok.id}`, Object.assign({}, r, { triggers: [trig("motion", other.uid, { detector: d1.uid })] }), { "If-Match": `"${r.version}"` });
     assert.status(put, 422, "VALIDATION_FAILED", "PUT: детектор другой камеры");
   }, { needs: ["kind:camera", "kind:det", "putRule"] });
+
+  // Контракт 0.41.0, пункт C17: списки лиц (facelist) и номеров (platelist) — объекты только для чтения; события face.list и plate.list
+  // выбирают список и запись. layer: профиль vms.detector/1 1.5 — рядом с ним в наборе виды списков
+  const listsOf = (env, kind) => env.pages(`/units?kind=${kind}&limit=100`);
+  const matchBad = async (env, ev, match, field, what) => {
+    const r = await env.call("POST", "/rules", onEvent({ triggers: [trig(ev, camA.id, match)] }));
+    assert.status(r, 422, "VALIDATION_FAILED", what);
+    assert.eq(r.body.field, field, what + ": field");
+    return r;
+  };
+
+  test("Списки лиц и номеров в правиле (с 0.41.0): listId, entryId и presence none в событии face.list; правило ловит свой список и запись, без listId — любой", async () => {
+    const env = await makeEnv();
+    const ev = (await env.ok("GET", "/kinds/camera")).events.find((e) => e.id === "face.list");
+    assert.eq(ev.params.properties.listId["x-ref"], { kinds: ["facelist"] }, "listId — x-ref на списки лиц");
+    assert.eq([ev.params.properties.presence.enum, ev.params.properties.entryId.type], [["yes", "no", "none"], "string"], "presence: есть none; entryId — строка");
+    const [l1, l2] = await listsOf(env, "facelist");
+    const e0 = l1.properties.entries[0].id, e1 = l1.properties.entries[1].id;
+    const byList = await env.ok("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id, { listId: l1.uid })] }));
+    const byEntry = await env.ok("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id, { listId: l1.uid, entryId: e0 })] }));
+    const any = await env.ok("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id)] }));
+    const none = await env.ok("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id, { presence: "none" })] }));
+    const ids = [byList, byEntry, any, none].map((r) => r.id);
+    const count = async () => Promise.all(ids.map(async (id) => (await fireList(env, id)).length));
+    const step = async (match, want, what) => {
+      const was = await count();
+      assert.status(await unitEvent(env, camA.id, "face.list", match), 200, null, what);
+      assert.eq((await count()).map((n, i) => n - was[i]), want, what);
+    };
+    await step({ listId: l1.uid, entryId: e0, presence: "yes" }, [1, 1, 1, 0], "список 1, запись 0: правила списка, записи и без списка");
+    await step({ listId: l1.uid, entryId: e1, presence: "yes" }, [1, 0, 1, 0], "список 1, другая запись: правило записи молчит");
+    await step({ listId: l2.uid, entryId: l2.properties.entries[0].id, presence: "yes" }, [0, 0, 1, 0], "другой список: молчат правила первого списка");
+    await step({ presence: "none" }, [0, 0, 1, 1], "нет ни в одном списке: правило none и правило без listId");
+    const r = await env.ok("GET", `/rules/${byEntry.id}`);
+    assert.eq(r.triggers[0].match, { listId: l1.uid, entryId: e0 }, "правило хранит listId и entryId как есть");
+  }, { needs: ["kind:camera", "kind:facelist"], layer: "profile:vms.detector/1", since: "1.5" });
+
+  // С профиля vms.camera/1 1.8 (пробел D4, поля событий): возраст, пол, температура, живость и признаки автомобиля. Сравнение — на равенство
+  test("Поля событий face.list и plate.list (camera 1.8): age, gender, temperature, liveness; vehicleMake, vehicleColor, vehicleType; правило ловит по ним", async () => {
+    const env = await makeEnv();
+    const ev = (await env.ok("GET", "/kinds/camera")).events, fl = ev.find((e) => e.id === "face.list").params.properties, pl = ev.find((e) => e.id === "plate.list").params.properties;
+    assert.eq([fl.age.type, fl.gender.enum, fl.temperature.type, fl.liveness.type, !!fl.presence], ["integer", [1, 2], "number", "boolean", true], "face.list: новые поля, прежние на месте (listId — у систем со списками, тест C17)");
+    assert.eq([pl.vehicleMake.type, pl.vehicleColor.type, pl.vehicleType.enum], ["string", "string", ["car", "truck", "bus", "motorcycle"]], "plate.list: признаки автомобиля");
+    const young = await env.ok("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id, { age: 25, gender: 2 })] }));
+    const real = await env.ok("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id, { liveness: false })] }));
+    const suv = await env.ok("POST", "/rules", onEvent({ triggers: [trig("plate.list", camA.id, { vehicleColor: "black", vehicleType: "car" })] }));
+    const ids = [young, real, suv].map((r) => r.id);
+    const count = async () => Promise.all(ids.map(async (id) => (await fireList(env, id)).length));
+    const step = async (event, match, want, what) => {
+      const was = await count();
+      assert.status(await unitEvent(env, camA.id, event, match), 200, null, what);
+      assert.eq((await count()).map((n, i) => n - was[i]), want, what);
+    };
+    await step("face.list", { presence: "yes", age: 25, gender: 2, liveness: true }, [1, 0, 0], "мужчина 25 лет, живое лицо: правило по возрасту и полу");
+    await step("face.list", { presence: "yes", age: 26, gender: 2, liveness: false }, [0, 1, 0], "подмена лица: правило по живости");
+    await step("plate.list", { presence: "yes", vehicleColor: "black", vehicleType: "car", vehicleMake: "Lada" }, [0, 0, 1], "чёрный легковой: правило по признакам автомобиля");
+    await step("plate.list", { presence: "yes", vehicleColor: "white", vehicleType: "car" }, [0, 0, 0], "белый легковой: правило молчит");
+    assert.eq((await env.ok("GET", `/rules/${young.id}`)).triggers[0].match, { age: 25, gender: 2 }, "правило хранит поля как есть");
+  }, { needs: ["kind:camera"], layer: "profile:vms.camera/1", since: "1.8" });
+
+  test("Списки номеров в правиле (с 0.41.0): plate.list ловит свой список номеров; список лиц в plate.list — 422", async () => {
+    const env = await makeEnv();
+    const ev = (await env.ok("GET", "/kinds/camera")).events.find((e) => e.id === "plate.list");
+    assert.eq([ev.params.properties.listId["x-ref"], ev.params.properties.presence.enum], [{ kinds: ["platelist"] }, ["yes", "no", "none"]], "plate.list: x-ref на списки номеров, presence с none");
+    const [p1, p2] = await listsOf(env, "platelist");
+    const [f1] = await listsOf(env, "facelist");
+    const mine = await env.ok("POST", "/rules", onEvent({ triggers: [trig("plate.list", camA.id, { listId: p1.uid, entryId: p1.properties.entries[2].id })] }));
+    const n = (await fireList(env, mine.id)).length;
+    assert.status(await unitEvent(env, camA.id, "plate.list", { listId: p2.uid, presence: "yes" }), 200, null, "событие другого списка");
+    assert.status(await unitEvent(env, camA.id, "plate.list", { listId: p1.uid, entryId: p1.properties.entries[2].id, presence: "yes" }), 200, null, "событие своей записи");
+    assert.eq((await fireList(env, mine.id)).length, n + 1, "сработало только на своей записи");
+    const wrong = await matchBad(env, "plate.list", { listId: f1.uid }, "match.listId", "список лиц в событии номеров");
+    assert.eq([wrong.body.params.uid, wrong.body.params.reason, wrong.body.params.kind], [f1.uid, "wrongKind", "platelist"], "params: что не подошло, причина, нужный вид");
+    const ghost = await matchBad(env, "plate.list", { listId: "00000000-0000-4000-8000-000000000000" }, "match.listId", "нет такого списка");
+    assert.eq(ghost.body.params.reason, "unknownList", "reason неизвестного списка");
+  }, { needs: ["kind:camera", "kind:facelist", "kind:platelist"], layer: "profile:vms.detector/1", since: "1.5" });
+
+  test("Списки в правиле (с 0.41.0): match.listId, match.entryId и presence none при сохранении — 422 VALIDATION_FAILED с полем; PUT проверяет так же", async () => {
+    const env = await makeEnv();
+    const [l1, l2] = await listsOf(env, "facelist");
+    const ghost = "00000000-0000-4000-8000-000000000000";
+    await matchBad(env, "face.list", { listId: ghost }, "match.listId", "нет такого объекта");
+    await matchBad(env, "face.list", { listId: camA.id }, "match.listId", "объект не список");
+    await matchBad(env, "face.list", { entryId: l1.properties.entries[0].id }, "match.entryId", "запись без списка");
+    await matchBad(env, "face.list", { listId: l1.uid, entryId: l2.properties.entries[0].id }, "match.entryId", "запись другого списка");
+    await matchBad(env, "face.list", { listId: l1.uid, entryId: "нет-такой" }, "match.entryId", "нет такой записи");
+    const none = await matchBad(env, "face.list", { listId: l1.uid, presence: "none" }, "match.presence", "none вместе со списком");
+    assert.eq(none.body.params.reason, "noneWithList", "reason");
+    const ok = await env.ok("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id, { listId: l1.uid, entryId: l1.properties.entries[0].id, presence: "yes" })] }));
+    const r = await env.ok("GET", `/rules/${ok.id}`);
+    const put = await env.call("PUT", `/rules/${ok.id}`, body(r, { triggers: [trig("face.list", camA.id, { listId: ghost })] }), etag(r));
+    assert.status(put, 422, "VALIDATION_FAILED", "PUT: нет такого списка");
+    assert.eq(put.body.field, "match.listId", "PUT: field");
+    // Шаг ожидания события проверяется как триггер
+    const wait = await env.call("POST", "/rules", onEvent({ triggers: [trig("motion", camA.id)], steps: [{ control: "waitEvent", event: { source: "unit", kinds: ["camera"], event: "face.list", target: dev(camA.id), match: { listId: ghost } }, sec: 30, yes: [], no: [] }] }));
+    assert.status(wait, 422, "VALIDATION_FAILED", "шаг ожидания события");
+    assert.eq(wait.body.field, "match.listId", "шаг: field");
+  }, { needs: ["kind:camera", "kind:facelist", "putRule"], layer: "profile:vms.detector/1", since: "1.5" });
+
+  test("Список удалён (с 0.41.0): правило теряет match.listId и match.entryId, имя списка — в target.gone события; правило без списка не задето", async () => {
+    const env = await makeEnv();
+    const [l1, l2] = await listsOf(env, "facelist");
+    const mine = await env.ok("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id, { listId: l1.uid, entryId: l1.properties.entries[0].id, presence: "yes" })] }));
+    const other = await env.ok("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id, { listId: l2.uid })] }));
+    // Консоль списки не удаляет: вид не объявляет delete. Стенд снимает объект так, как это сделала бы синхронизация, — на время даёт виду delete
+    const kind = await env.ok("GET", "/kinds/facelist");
+    const refused = await env.call("DELETE", `/units/${l1.uid}`, undefined, { "If-Match": `"${l1.version}"` });
+    assert.status(refused, 422, "NOT_SUPPORTED", "у вида нет возможности delete");
+    assert.status(await env.call("PUT", "/test/kinds/facelist", Object.assign({}, kind, { capabilities: ["delete"] })), 200, null, "стенд дал виду delete");
+    const del = await env.call("DELETE", `/units/${l1.uid}`, undefined, { "If-Match": `"${l1.version}"` });
+    assert.ok([200, 202, 204].includes(del.status), "список удалён: " + del.status);
+    assert.status(await env.call("PUT", "/test/kinds/facelist", kind), 200, null, "стенд вернул описание вида");
+    await ApiTest.settle();
+    const t = (await env.ok("GET", `/rules/${mine.id}`)).triggers[0];
+    assert.eq([t.match, t.target.gone], [{ presence: "yes" }, [l1.name]], "listId и entryId сняты, presence остался, список — в gone");
+    const o = (await env.ok("GET", `/rules/${other.id}`)).triggers[0];
+    assert.eq([o.match, o.target.gone], [{ listId: l2.uid }, []], "правило другого списка не задето");
+  }, { needs: ["kind:camera", "kind:facelist", "deleteUnit"], layer: "profile:vms.detector/1", since: "1.5" });
+
+  // Пункт B11 (профиль vms.camera/1 1.9): конец записи — таймер, событие из фильтра или что раньше; min и event — как раньше
+  test("Запись record (профиль vms.camera/1 1.9): duration endEvent по фильтру endEvents, minOrEvent — таймер или событие; без minutes и без endEvents — правило не годится", async () => {
+    const env = await makeEnv();
+    // Система, у которой конец записи — только таймер (набор «один домен»), новых значений не объявляет
+    const rec = (await env.ok("GET", "/kinds/camera")).actions.find((a) => a.id === "record");
+    if (!((rec.params.properties.duration || {}).enum || []).includes("endEvent")) return "система не объявила duration endEvent";
+    const ev = [{ event: "motion" }];
+    const made = async (params, msg) => assert.status(await env.call("POST", "/rules", blank({ steps: [act("record", dev(cam.id), params)] })), 201, null, msg);
+    await made({ duration: "endEvent", endEvents: ev }, "по событию конца");
+    await made({ duration: "minOrEvent", minutes: 10, endEvents: ev, afterSec: 5 }, "таймер или событие");
+    await made({ duration: "minOrEvent", minutes: 10 }, "таймер или конец триггера");
+    await made({ duration: "min", minutes: 5 }, "таймер — как раньше");
+    const bad = async (params, field, msg) => {
+      const res = await env.call("POST", "/rules", blank({ steps: [act("record", dev(cam.id), params)] }));
+      assert.ok(res.status === 422, `${msg}: 422, а не ${res.status}`);
+      assert.eq([issue(res), res.body.params.issue.params.field], ["action.field", field], msg);
+    };
+    await bad({ duration: "endEvent" }, "endEvents", "endEvent без фильтра");
+    await bad({ duration: "minOrEvent", endEvents: ev }, "minutes", "minOrEvent без минут");
+  }, { needs: ["createRule", "kind:camera"], layer: "profile:vms.camera/1", since: "1.9" });
+
+  /* ----- Контракт 0.45.0: диапазон в match, переменные шаблона, команды и поля действий (пробелы D4, DX1, D10, DX2, D11, D14–D17) ----- */
+
+  const numericParam = (desc, event, name) => {
+    const t = (((desc.events || []).find((e) => e.id === event) || {}).params || { properties: {} }).properties[name];
+    return !!t && [].concat(t.type || []).some((x) => x === "integer" || x === "number");
+  };
+
+  // Пункт D4: значение match — число или диапазон {min, max}; диапазон только у числового поля события
+  test("Диапазон в match (0.45.0): {min, max} с любой границей запускает правило только на числе внутри; нечисловое поле, min больше max и границы не числа — 422 VALIDATION_FAILED", async () => {
+    const env = await makeEnv();
+    const desc = await env.ok("GET", "/kinds/camera");
+    if (!numericParam(desc, "face.list", "age")) return "система не объявила числовой age у face.list";
+    const make = (match) => env.ok("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id, match)] }));
+    const both = await make({ age: { min: 80, max: 95 } }), low = await make({ age: { min: 90 } }), high = await make({ age: { max: 75 } }), exact = await make({ age: 85 });
+    const n = async (r) => (await fireList(env, r.id)).length;
+    const fire = async (age) => {
+      const was = await Promise.all([both, low, high, exact].map(n));
+      assert.status(await unitEvent(env, camA.id, "face.list", { age }), 200, null, `face.list age ${age}`);
+      return (await Promise.all([both, low, high, exact].map(n))).map((x, i) => x - was[i]);
+    };
+    assert.eq(await fire(85), [1, 0, 0, 1], "85: в диапазоне 80–95 и равно 85");
+    assert.eq(await fire(80), [1, 0, 0, 0], "80: граница включена");
+    assert.eq(await fire(95), [1, 1, 0, 0], "95: верхняя граница включена, выше min 90");
+    assert.eq(await fire(96), [0, 1, 0, 0], "96: вне 80–95, выше min 90");
+    assert.eq(await fire(70), [0, 0, 1, 0], "70: только max 75");
+    // Поля нет в событии — не совпало; нечисло в поле, где ждут диапазон, — не совпало
+    const was = await Promise.all([both, low, high].map(n));
+    assert.status(await unitEvent(env, camA.id, "face.list", { presence: "yes" }), 200);
+    assert.status(await unitEvent(env, camA.id, "face.list", { age: "90" }), 200);
+    assert.eq((await Promise.all([both, low, high].map(n))).map((x, i) => x - was[i]), [0, 0, 0], "нет поля или строка — диапазон не совпал");
+    const bad = async (match, field, msg) => {
+      const res = await env.call("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id, match)] }));
+      assert.status(res, 422, "VALIDATION_FAILED", msg);
+      assert.eq([res.body.field, res.body.params.reason], [field, "range"], msg);
+    };
+    await bad({ presence: { min: 1 } }, "match.presence", "диапазон у строки");
+    await bad({ age: { min: 90, max: 10 } }, "match.age", "min больше max");
+    await bad({ age: { min: "80" } }, "match.age", "граница — строка");
+    const wait = await env.call("POST", "/rules", blank({ steps: [step, { control: "waitEvent", event: trig("face.list", camA.id, { presence: { min: 1 } }), sec: 30, yes: [], no: [] }] }));
+    assert.status(wait, 422, "VALIDATION_FAILED", "диапазон в шаге waitEvent");
+    assert.status(await env.call("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id, { age: {} })] })), 201, null, "{} — не диапазон, равенство как раньше");
+    // Пробный запуск понимает диапазон так же
+    const test = (age) => env.ok("POST", "/rules/test", { ruleId: null, rule: onEvent({ triggers: [trig("face.list", camA.id, { age: { min: 80, max: 95 } })] }), events: [{ source: "unit", event: "face.list", match: { age }, deviceId: camA.id }], at: null, branches: {}, log: false });
+    assert.ok((await test(85)).checks.some((c) => c.code === "event.came" && c.ok), "пробный запуск: 85 подошло");
+    assert.ok(!(await test(50)).checks.some((c) => c.code === "event.came"), "пробный запуск: 50 не подошло");
+  }, { needs: ["kind:camera", "testEvent", "createRule", "listRules", "testRule", "ruleFeature:matchRange"] });
+
+  test("Диапазон в match (0.58.0): система без признака matchRange — включённое правило с диапазоном 422 NOT_SUPPORTED rule.featureNotDeclared; равенство — как раньше", async () => {
+    const ref = await (await makeEnv()).ok("GET", "/reference");
+    const env = await makeEnv({ fixturePatch: { reference: { ruleFeatures: (ref.ruleFeatures || []).filter((f) => f !== "matchRange") } } });
+    const desc = await env.ok("GET", "/kinds/camera");
+    if (!numericParam(desc, "face.list", "age")) return "система не объявила числовой age у face.list";
+    const res = await env.call("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id, { age: { min: 80, max: 95 } })] }));
+    assert.status(res, 422, "NOT_SUPPORTED", "диапазон без признака");
+    assert.eq([res.body.params?.issue?.code, res.body.params?.issue?.params?.feature], ["rule.featureNotDeclared", "matchRange"], "причина — признак matchRange");
+    assert.status(await env.call("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id, { age: 85 })] })), 201, null, "равенство без признака — как раньше");
+  }, { needs: ["kind:camera", "createRule"] });
+
+  // Пункт DX1: каталог переменных шаблона
+  test("Переменные шаблона (0.45.0): reference.templateVars — имя и подпись; переменная каталога в тексте действия проходит, чужая — 422 RULE_INVALID action.unknownVar", async () => {
+    const env = await makeEnv();
+    const r = await env.ok("GET", "/reference");
+    if (!r.templateVars) return "система не объявила каталог переменных";
+    const names = r.templateVars.map((v) => v.name);
+    ["камера", "устройство", "событие", "время", "правило"].forEach((x) => assert.ok(names.includes(x), `пять прежних переменных в каталоге: ${x}`));
+    assert.ok(names.length >= 25 && new Set(names).size === names.length, "каталог: около 30 имён без повторов");
+    assert.ok(r.templateVars.every((v) => v.name && v.label && v.label.text), "у переменной — имя и подпись");
+    assert.ok(r.templateVars.some((v) => (v.events || []).includes("face.list")) && r.templateVars.some((v) => (v.kinds || []).includes("server")), "есть переменные по событиям и по видам");
+    // Действие с шаблоном: письмо; у системы без письма — тревога камеры (text — шаблон)
+    const mailed = r.ruleActions.some((x) => x.source === "ntf" && x.action === "email");
+    const mail = (subject) => blank({ steps: [mailed ? { source: "ntf", action: "email", to: "a@b.c", subject } : act("alarm", dev(camA.id), { text: subject })] });
+    assert.status(await env.call("POST", "/rules", mail("{камера}: {age}, {cpuUsage}, {dateTime@%Y-%m-%d@}")), 201, null, "переменные каталога");
+    const bad = await env.call("POST", "/rules", mail("Привет, {несуществует}"));
+    assert.status(bad, 422, "RULE_INVALID");
+    assert.eq([issue(bad), bad.body.params.issue.params.name], ["action.unknownVar", "несуществует"], "чужая переменная");
+  }, { needs: ["createRule", "getReference", "kind:camera"] });
+
+  // Пункты D10, DX2, D11, D16 (профиль vms.camera/1 1.10): команды камеры для правил
+  test("Команды камеры для правил (профиль vms.camera/1 1.10): export с агентом, режимами, файлом и отметками; export.stop; enable; disable без срока; alarm со случайной камерой", async () => {
+    const env = await makeEnv();
+    const acts = (await env.ok("GET", "/kinds/camera")).actions;
+    const byId = (id) => acts.find((a) => a.id === id);
+    if (!byId("export.stop") || !byId("enable")) return "система не объявила новые команды камеры";
+    const agent = (await env.list("/units?kind=export"))[0];
+    const sched = (await env.list("/schedules"))[0];
+    const made = async (action, params, msg) => assert.status(await env.call("POST", "/rules", blank({ steps: [act(action, dev(camA.id), params)] })), 201, null, msg);
+    const refused = async (action, params, field, msg) => {
+      const res = await env.call("POST", "/rules", blank({ steps: [act(action, dev(camA.id), params)] }));
+      assert.status(res, 422, "RULE_INVALID", msg);
+      assert.eq([issue(res), res.body.params.issue.params.field], ["action.field", field], msg);
+    };
+    await made("export", { mode: "clip", beforeSec: 5, afterSec: 20 }, "прежние поля export — как раньше");
+    await made("export", Object.assign({ mode: "clip", until: "time", archive: "Основной", offsetSec: 10, fileName: "{startTime}-{cameraName}", comment: "Тревога: {событие}", mask: "hide", bookmarks: true }, agent ? { exportAgent: agent.uid } : {}), "export: агент, файл, комментарий, маска, отметки");
+    await made("export", { mode: "clip", until: "schedule", scheduleId: sched.id, offsetSec: 172800 }, "export по расписанию");
+    await made("export", { mode: "clip", until: "endEvent", endEvents: [{ event: "motion" }] }, "export до события");
+    await refused("export", { mode: "clip", until: "schedule" }, "scheduleId", "по расписанию без расписания");
+    await refused("export", { mode: "clip", until: "endEvent" }, "endEvents", "до события без событий");
+    const badMask = await env.call("POST", "/rules", blank({ steps: [act("export", dev(camA.id), { mask: "blur" })] }));
+    assert.status(badMask, 422, "NOT_SUPPORTED", "значение mask вне перечня");
+    await made("export.stop", {}, "остановить экспорт");
+    await made("enable", {}, "включить камеру");
+    await made("disable", { minutes: 15 }, "disable с минутами — как раньше");
+    await made("disable", {}, "disable без срока");
+    await made("disable", { minutes: 0 }, "disable: 0 — без срока");
+    await made("alarm", { priority: "high", text: "Тревога", randomCamera: true, recordToArchive: true }, "alarm: случайная камера и запись в архив");
+    await made("alarm", { priority: "normal" }, "alarm без новых полей — как раньше");
+  }, { needs: ["kind:camera", "createRule", "listSchedules"], layer: "profile:vms.camera/1", since: "1.10" });
+
+  // Пункт D11 (профиль vms.detector/1 1.11) и вход
+  test("Включить и выключить детектор и вход из правила (профиль vms.detector/1 1.11): disable без срока и со сроком, enable", async () => {
+    const env = await makeEnv();
+    const det = (await env.list("/units?kind=det"))[0], sensor = (await env.list("/units?kind=sensor"))[0];
+    const dk = await env.ok("GET", "/kinds/det");
+    if (!dk.actions.some((a) => a.id === "disable" && a.ruleAction)) return "система не объявила disable у детектора";
+    const made = async (uid, action, params, msg) => assert.status(await env.call("POST", "/rules", blank({ steps: [act(action, dev(uid), params)] })), 201, null, msg);
+    await made(det.uid, "disable", {}, "детектор: выключить без срока");
+    await made(det.uid, "disable", { minutes: 30 }, "детектор: выключить на 30 минут");
+    await made(det.uid, "enable", {}, "детектор: включить");
+    if (sensor) {
+      await made(sensor.uid, "disable", {}, "вход: выключить без срока");
+      await made(sensor.uid, "disable", { minutes: 5 }, "вход: выключить на 5 минут");
+      await made(sensor.uid, "enable", {}, "вход: включить");
+    }
+    const tooLong = await env.call("POST", "/rules", blank({ steps: [act("disable", dev(det.uid), { minutes: -1 })] }));
+    assert.ok(tooLong.status === 422, "отрицательный срок — отказ");
+  }, { needs: ["kind:det", "createRule"], layer: "profile:vms.detector/1", since: "1.11" });
+
+  // Пункты D14, DX2 (профиль vms.talk/1 1.3): звук на устройстве
+  test("Звук на устройстве (профиль vms.talk/1 1.3): play с until time и endEvent, stop; без until — как раньше", async () => {
+    const env = await makeEnv();
+    const spk = (await env.list("/units?kind=spk"))[0];
+    const acts = (await env.ok("GET", "/kinds/spk")).actions;
+    if (!acts.some((a) => a.id === "stop")) return "система не объявила stop у динамика";
+    const made = async (action, params, msg) => assert.status(await env.call("POST", "/rules", blank({ steps: [act(action, dev(spk.uid), params)] })), 201, null, msg);
+    await made("play", { file: "alarm.wav" }, "play без until — как раньше");
+    await made("play", { file: "alarm.wav", until: "file" }, "до конца файла");
+    await made("play", { file: "alarm.wav", until: "time", seconds: 30 }, "30 секунд");
+    await made("play", { file: "siren.wav", until: "endEvent", endEvents: [{ event: "io.input", deviceId: spk.uid }] }, "до события");
+    await made("stop", {}, "остановить звук");
+    const bad = async (params, field, msg) => {
+      const res = await env.call("POST", "/rules", blank({ steps: [act("play", dev(spk.uid), params)] }));
+      assert.status(res, 422, "RULE_INVALID", msg);
+      assert.eq([issue(res), res.body.params.issue.params.field], ["action.field", field], msg);
+    };
+    await bad({ file: "a.wav", until: "time" }, "seconds", "время без секунд");
+    await bad({ file: "a.wav", until: "endEvent" }, "endEvents", "событие без событий");
+  }, { needs: ["kind:spk", "createRule"], layer: "profile:vms.talk/1", since: "1.3" });
+
+  // Пункты D14, D15, D17: действия клиента и письма
+  test("Действия клиента и письма (0.45.0): client.sound.stop, client.voice.stop, client.view — новые значения и поля карты, ntf.email — оповещатель, агент экспорта, вложение, «всё в одном письме»", async () => {
+    const env = await makeEnv();
+    const r = await env.ok("GET", "/reference");
+    const has = (a) => r.ruleActions.some((x) => x.source === a[0] && x.action === a[1]);
+    if (!has(["client", "sound.stop"])) return "система не объявила client.sound.stop";
+    const role = FX.access.roles[0];
+    if (!has(["client", "view"]) || !has(["ntf", "email"])) return "система не исполняет действия клиента и письмо";
+    const view = r.ruleActions.find((x) => x.source === "client" && x.action === "view").fields.find((f) => f.id === "view").schema.enum;
+    ["stopSlideshow", "search", "select", "map", "slideshow"].forEach((v) => assert.ok(view.includes(v), `view: ${v}`));
+    const made = async (step, msg) => {
+      const res = await env.call("POST", "/rules", blank({ steps: [step] }));
+      assert.status(res, 201, null, msg);
+      return res.body;
+    };
+    await made({ source: "client", action: "sound.stop", roleId: role.id }, "остановить звук на клиенте");
+    await made({ source: "client", action: "voice.stop", roleId: role.id }, "остановить голосовое оповещение");
+    await made({ source: "client", action: "view", view: "stopSlideshow", roleId: role.id }, "остановить слайд-шоу");
+    await made({ source: "client", action: "view", view: "search", roleId: role.id }, "результаты поиска");
+    const map = await made({ source: "client", action: "view", view: "map", roleId: role.id, mapId: role.id, monitorNo: 2, lat: 51.89722, lon: -8.47, zoom: 12 }, "карта с монитором и координатами");
+    assert.eq([map.steps[0].monitorNo, map.steps[0].lat, map.steps[0].zoom], [2, 51.89722, 12], "поля карты сохранены");
+    assert.status(await env.call("POST", "/rules", blank({ steps: [{ source: "client", action: "view", view: "map", roleId: role.id, lat: 100 }] })), 422, "VALIDATION_FAILED", "широта вне −90…90");
+    const mail = { source: "ntf", action: "email", to: "a@b.c", subject: "Тревога: {камера}", attach: "video" };
+    await made(mail, "письмо без новых полей — как раньше");
+    const email = (await env.list("/units?kind=email"))[0], agent = (await env.list("/units?kind=export"))[0];
+    if (email) {
+      const full = await made(Object.assign({}, mail, { notifier: email.uid, exportAgent: agent ? agent.uid : undefined, attachCameraId: camA.id, attachArchive: "Основной", videoSec: 30, videoOffsetSec: 10, oneLetter: true }), "письмо: оповещатель, агент, камера и архив вложения, длина и сдвиг, всё в одном письме");
+      assert.eq([full.steps[0].notifier, full.steps[0].videoSec, full.steps[0].oneLetter], [email.uid, 30, true], "поля письма сохранены");
+      const other = await env.call("POST", "/rules", blank({ steps: [Object.assign({}, mail, { notifier: camA.id })] }));
+      assert.status(other, 422, "RULE_INVALID", "оповещатель — не объект вида email");
+      assert.eq(issue(other), "action.noNotifier", "причина");
+    }
+    assert.status(await env.call("POST", "/rules", blank({ steps: [Object.assign({}, mail, { videoSec: 0 })] })), 422, "VALIDATION_FAILED", "длина видео меньше секунды");
+  }, { needs: ["createRule", "getReference", "kind:camera"] });
 
   ApiTest.loaded("api-automation.js");
 })();

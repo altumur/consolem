@@ -1,7 +1,7 @@
 <!-- Собрано tools/build_api.py из api/profiles/vms.timeline.json — руками не править -->
 # `vms.timeline/1` — Архив: шкала и записи
 
-Версия 1.0 · ведёт: mockup · смотрят правку: w2c
+Версия 1.0 · ведёт: mockup · смотрят правку: w2c, ngp
 
 Использует: —
 

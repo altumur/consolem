@@ -28,6 +28,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   treeRenameId=cam.id;treeRenameField="name";
   commitTreeRename(cam.id,"Главный вход 2");
   ok(cam.name==="Главный вход","до ответа имя прежнее, поле открыто: "+treeRenameId);
+  await applyDraft();
   ok(await until(()=>cam.name==="Главный вход 2"&&treeRenameId===null),"переименовано через PATCH");
   treeRenameId=cam.id;commitTreeRename(cam.id,"  ");
   ok(treeRenameId===cam.id,"пустое имя — поле остаётся");

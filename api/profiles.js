@@ -14,14 +14,18 @@
    - afterSet(unit, before, ctx) — после правки (before — обратная правка) и после создания (before — null);
    - dependents(unit, ctx) → {remove, detach} — что ещё затрагивает удаление: проверка занятости групповой операцией;
    - executor(unit, ctx) → uid сервера, который применяет изменение: сервер без связи — шаг операции SERVER_OFFLINE;
+   - unitSchema(unit, schema, ctx) → schema — схема объекта (GET /units/{uid}/schema) у вида со schemaPerUnit после того, как условия
+     решены по свойствам объекта: хук убирает или меняет то, что зависит от других объектов (у детектора — от системы сервера);
    - actions[id](unit, params, ctx) → {result} | {operation: {until}} | Problem — команда с поведением; operation — долгая:
      идёт до момента until по часам сервера.
    Сверх интерфейса плана:
    - beforeDelete(unit, params, ctx) → Problem|null, remove(unit, params, ctx) → {record} — своё удаление вместо каскада ядра
      (params.moveTo — у домена). record: true — в стопке отката шаг, который назад не вернуть (как у DELETE старых путей);
+   - afterMove(unit, was, ctx) — после переноса ядром: вид доводит связанные объекты (микрофон уносит запись звука камеры);
    - beforeMove(unit, parentId, params, ctx) → Problem|null, move(unit, parentId, params, ctx) → unit — свой перенос: сервер
      принимают в домен (parentId — домен) и исключают (null, params.domainId — в другой домен); ответ — объект после переноса
      (камера w2c — новая запись); moveBack(unit, ctx) → {parentId, params} — как вернуть объект туда, где он сейчас: откат переноса;
+     beforeMove без move — условие к переносу ядра (возможность move вида; родитель, цикл и домен проверяет ядро): папка;
    - actions[id] с scope kind (POST /kinds/{kind}/actions/{id}) зовутся без объекта: unit — черновик {uid: null, kind};
    - fixed — свойства, правку которых откат не возвращает;
    - treeHasChildren(unit, ctx) → true | undefined — стрелка узла дерева: true — у узла «может быть» дети (камера-кластер),
@@ -30,6 +34,10 @@
      выполнено, {code} — нет и почему (код строки cond.devices), undefined — условие не этого профиля. ruleCheck(what, unit,
      check, ctx) → boolean | undefined — шаг check правила: прошла проверка или нет, undefined — проверка не этого профиля.
      unit — запись движка правил (api/rule-engine.js, recOf): свойства и status.observed полями, id, type — вид; ctx — {units};
+   - KINDS[код вида] (не профиль) — хук вида стенда без профиля (демо-плагин набора): тот же интерфейс, сервер зовёт его после
+     хуков профилей вида. Хуки профилей главнее: сервер берёт первый хук с нужной функцией или командой (actions[id] или
+     actions["*"]), KINDS только добавляет то, чего у профилей вида нет. Так встроенный сервер изображает поведение плагина
+     (команда discover шлюза demo_gateway);
    - RULE_ACTIONS (не хук: список рядом с HOOKS) — действия профилей без объекта для движка правил: {source, action, fields —
      обязательные поля, tpl? — поля-шаблоны}. Проверки шага check система объявляет в reference.ruleChecks (обязательно с 0.32.0);
    - остальное в хуке — общий код старого и нового пути (nameProblem, assign, check, format…). */
@@ -202,6 +210,8 @@
   function assign(s, x, ctx) {
     const db = ctx.db;
     if (s.domainId !== x.domainId || s.allocated !== x.allocated) {
+      // Исключение и перенос в другой домен удаляют то, что создали на сервере (ownConfig, профиль 1.2): числа — 0, откат их не возвращает
+      if (s.allocated && (!x.allocated || x.domainId !== s.domainId) && s.ownConfig) s.ownConfig = Object.fromEntries(Object.keys(s.ownConfig).map((k) => [k, 0]));
       Object.assign(s, { domainId: x.domainId, allocated: x.allocated });
       ctx.bump(s);
       db.servers = db.servers.filter((r) => r !== s).concat(s);
@@ -220,7 +230,232 @@
   // Перенос ядра → приём: родитель — домен приёма (распределён), null — исключить: в свой домен или в params.domainId
   const assignOf = (u, parentId, params) => ({ domainId: parentId == null ? (params || {}).domainId || u.domainId : parentId, allocated: parentId != null, fingerprint: (params || {}).fingerprint });
 
+  // Свободное место диска (профиль 1.3, пробел F92): встроенный сервер считает его сам — размер диска без запаса под систему
+  // и другие файлы (у системного диска половина, у других 10 %) и без томов хранилищ этого сервера на диске. Раздел целиком — 0
+  function diskFree(sid, d, ctx) {
+    const arcs = new Set(ctx.db.archives.filter((a) => a.serverId === sid).map((a) => a.id));
+    const vols = ctx.db.volumes.filter((v) => arcs.has(v.archiveId) && v.disk === d.disk);
+    if (vols.some((v) => v.mode === "part")) return 0;
+    const left = Math.floor(d.sizeBytes * (d.system ? 0.5 : 0.9)) - vols.reduce((n, v) => n + (v.sizeBytes || 0), 0);
+    return Math.max(0, left);
+  }
+  // Версии, имя компьютера, состояние, журнал и сеть сервера (профиль 1.4, пробелы A22–A25): встроенный сервер отдаёт то, что не
+  // записано в самом объекте, — одно и то же при каждом запуске (от uid). Записанное в объекте старше: набор задаёт версии,
+  // состояние, систему; команды setLogLevel и clearLogs пишут уровень и размер журнала
+  const SERVER_DEFAULT = { os: "linux", version: "3.0.1.4710", clientVersion: "3.0.1.4710", driversPackVersion: "3.75.3", detectorPackVersion: "3.4.2", logLevel: "INFO", logLevelBase: "INFO", portRangeSize: 10 };
+  const SERVER_STATE = { active: "Работает", starting: "Запускается", stopped: "Остановлен", noLink: "Нет связи" };
+  const uidNum = (uid) => [...String(uid)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 0);
+  // Журнал, который сервер набрал сам: от 8 до 27 файлов по 48 МБ, самый старый — столько же суток до загрузки набора.
+  // От загрузки, а не от «сейчас»: при идущих часах два одинаковых чтения отдают одно и то же (запрос ngp 113736Z, п. 2)
+  const logOf = (p, uid, ctx) => {
+    if (p.logFiles !== undefined) return { logFiles: p.logFiles, logBytes: p.logBytes || 0, logOldestAt: p.logOldestAt === undefined ? null : p.logOldestAt };
+    const n = 8 + (uidNum(uid) % 20);
+    return { logFiles: n, logBytes: n * 48 * 1024 * 1024, logOldestAt: ctx.iso((ctx.loadedAt ? ctx.loadedAt() : ctx.now()) - n * 86400000) };
+  };
+  // Вычислительные устройства сервера (профиль 1.5, пробел C9). Записанное в объекте старше; иначе встроенный сервер отдаёт процессор,
+  // видеокарту из status.observed.gpu, графику Intel у каждого второго сервера и нейропроцессор у каждого пятого — по uid, как версии выше
+  const computeOf = (p, observed, uid) => {
+    if (Array.isArray(p.computeDevices)) return p.computeDevices;
+    const list = [{ id: "cpu", kind: "cpu", name: "CPU" }], g = observed && observed.gpu, n = uidNum(uid);
+    if (g) list.push(Object.assign({ id: "gpu0", kind: "gpu", name: g.model || "GPU" }, g.memoryBytes ? { memoryBytes: g.memoryBytes } : {}));
+    if (n % 2 === 0) list.push({ id: "intel", kind: "intel", name: "Intel UHD Graphics" });
+    if (n % 5 === 0) list.push({ id: "npu", kind: "npu", name: "NPU" });
+    return list;
+  };
+  // Шрифты сервера (профиль 1.6, пробел F54): записанное в объекте старше; иначе встроенный сервер отдаёт шрифты Windows
+  const SERVER_FONTS = ["Arial", "Segoe UI", "Verdana", "Courier New", "Consolas", "Tahoma", "Times New Roman"];
+  const serverFacts = (out, ctx) => {
+    const p = Object.assign({}, out.properties), link = (out.status || {}).link;
+    if (p.computeDevices === undefined) p.computeDevices = computeOf(p, (out.status || {}).observed, out.uid);
+    if (p.fonts === undefined) p.fonts = SERVER_FONTS.slice();
+    Object.entries(SERVER_DEFAULT).forEach(([k, v]) => p[k] === undefined && (p[k] = v));
+    if (p.hostname === undefined) p.hostname = `SRV-${String(out.uid).slice(1, 8)}`;
+    if (p.state === undefined) p.state = link === "offline" ? "noLink" : "active";
+    if (p.stateText === undefined) p.stateText = SERVER_STATE[p.state];
+    Object.assign(p, logOf(p, out.uid, ctx));
+    if (p.networkInterfaces === undefined) p.networkInterfaces = [{ name: "eth0", ip: p.ip }, { name: "eth1" }];
+    out.properties = p;
+  };
+  // Файлы нейросетей в папке моделей сервера (db.stand.neuralModels — другой перечень): путь, имя, размер, дата и то, что сервер
+  // прочитал из файла (процессоры, классы, вход). Встроенный сервер файлов не читает: перечень один на все серверы Linux
+  const MODELS = "/opt/AxxonSoft/AxxonOne/Models";
+  const NEURAL_MODELS = [
+    { name: "person_v3.ann", size: 25165824, modifiedAt: "2026-05-12T09:00:00Z", processors: ["cpu", "gpu"], classes: ["person"], input: "640x640" },
+    { name: "person_vehicle_v4.ann", size: 48234496, modifiedAt: "2026-07-03T12:30:00Z", processors: ["cpu", "gpu", "npu"], classes: ["person", "car", "truck", "bus"], input: "640x640" },
+    { name: "vehicle_v2.ann", size: 33554432, modifiedAt: "2026-03-21T08:15:00Z", processors: ["gpu", "npu"], classes: ["car", "truck", "bus", "motorcycle"], input: "960x544" },
+    { name: "neurofilter_lite.ann", size: 8388608, modifiedAt: "2026-08-30T17:45:00Z", processors: ["cpu"], classes: ["person", "car"], input: "320x320" },
+  ].map((m) => Object.assign({ path: `${MODELS}/${m.name}` }, m));
+  const modelsOf = (ctx) => (ctx.db.stand && ctx.db.stand.neuralModels) || NEURAL_MODELS;
+  const modelAt = (path, ctx) => modelsOf(ctx).find((m) => m.path === path) || null;
+  // Свой файл нейросети — только у сервера Linux: на сервере Windows списка и проверки нет. Нет поля os — Linux
+  const isWindows = (s) => !!s && s.os === "windows";
+  const modelsRefusal = (u, ctx) => (isWindows(props(u)) ? ctx.problem(422, "NOT_SUPPORTED", "Свои файлы нейросетей есть только на сервере Linux", { field: "/action", params: { reason: "os" } }) : null);
+
+  // Папки и файлы сервера (команда files.list, профиль 1.7, пробел F81). Стенд дисков не читает: дерево строится из набора и
+  // одно и то же при каждом вызове. Корни — диски сервера (у сервера Linux — и «/»); папки и файлы .afs томов — те же, что у
+  // findVolumes, и тома хранилищ сервера; папки агентов экспорта сервера; файлы нейросетей (neural.listModels); файлы
+  // stand.serverFiles. Диск под разделом хранилища (mode part) — без файловой системы: в нём пусто. Сетевые папки — дерево
+  // listFolders; пароль сервер сети судит только один: stand.serverFiles.wrongPassword
+  const FILES_AT = "2026-11-20T09:30:00Z";
+  const NET_SPACE = { freeBytes: 9 * TB, capacityBytes: 16 * TB }, UNIX_SPACE = { freeBytes: 180 * GB, capacityBytes: 480 * GB };
+  const filesStand = (ctx) => (ctx.db.stand && ctx.db.stand.serverFiles) || {};
+  const BAD_NAME = /[<>:"|?*\u0000-\u001f]/;
+  // Запись пути: {kind: win, drive, segs} | {kind: unix, segs} | {kind: net, sep, host, segs}; пустая — корни; null — не путь
+  function filePath(raw) {
+    const s = String(raw == null ? "" : raw);
+    if (!s) return { kind: "roots", segs: [] };
+    const okSegs = (segs) => !segs.some((x) => x === "." || x === ".." || BAD_NAME.test(x));
+    if (/^(\\\\|\/\/)/.test(s)) {
+      const m = /^(\\\\|\/\/)([^\\/]+)((?:[\\/]+[^\\/]+)*)[\\/]*$/.exec(s);
+      const segs = m ? m[3].split(/[\\/]+/).filter(Boolean) : [];
+      return m && okSegs([m[2]].concat(segs)) ? { kind: "net", sep: m[1] === "//" ? "/" : "\\", host: m[2], segs } : null;
+    }
+    const w = /^([A-Za-z]:)([\\/].*)?$/.exec(s);
+    if (w) {
+      const segs = (w[2] || "").split(/[\\/]+/).filter(Boolean);
+      return okSegs(segs) ? { kind: "win", drive: w[1].toUpperCase(), segs } : null;
+    }
+    if (s.startsWith("/")) {
+      const segs = s.split("/").filter(Boolean);
+      return okSegs(segs) ? { kind: "unix", segs } : null;
+    }
+    return null;
+  }
+  // Дерево сервера: корни {drive: узел}; узел — {name, path, type, children?, sizeBytes?, modifiedAt?, access, content?, space}
+  function filesTree(u, ctx) {
+    const sid = u.uid, s = ctx.byId("servers", sid) || {}, F = filesStand(ctx), at = F.modifiedAt || FILES_AT;
+    const vols = volumesAt("disk", sid, ctx), found = foundOnServer(sid, ctx) || [];
+    const part = new Set(vols.concat(found).filter((v) => v.mode === "part").map((v) => String(v.disk).toUpperCase()));
+    const node = (name, path, type, extra) => Object.assign({ name, path, type, access: "readWrite" }, type === "file" ? {} : { children: new Map() }, extra || {});
+    const roots = new Map();
+    (s.disks || []).forEach((d) => {
+      const name = String(d.disk).toUpperCase();
+      roots.set(name, node(name, `${name}\\`, "drive", { freeBytes: diskFree(sid, d, ctx), part: part.has(name), space: { freeBytes: diskFree(sid, d, ctx), capacityBytes: d.sizeBytes } }));
+    });
+    if (!isWindows(props(u))) roots.set("/", node("/", "/", "drive", { space: UNIX_SPACE }));
+    // Папка по пути: create — создать недостающие; диска нет или он под разделом — null
+    const folderAt = (raw, create) => {
+      const x = filePath(raw);
+      if (!x || (x.kind !== "win" && x.kind !== "unix")) return null;
+      let cur = roots.get(x.kind === "win" ? x.drive : "/");
+      if (!cur || cur.part) return null;
+      for (const seg of x.segs) {
+        if (cur.type === "file") return null;
+        const k = x.kind === "win" ? seg.toLowerCase() : seg;
+        if (!cur.children.has(k)) {
+          if (!create) return null;
+          cur.children.set(k, node(seg, x.kind === "win" ? `${cur.path.replace(/\\$/, "")}\\${seg}` : `${cur.path.replace(/\/$/, "")}/${seg}`, "folder", { modifiedAt: at, space: cur.space }));
+        }
+        cur = cur.children.get(k);
+      }
+      return cur;
+    };
+    const addFile = (dir, f) => {
+      const p = folderAt(dir, true), name = String(f.name || "");
+      if (!p || p.type === "file" || !name) return;
+      const size = f.sizeBytes != null ? f.sizeBytes : f.content != null ? String(f.content).length : 0;
+      const sep = p.path.startsWith("/") ? "/" : "\\";
+      p.children.set(sep === "\\" ? name.toLowerCase() : name, node(name, `${p.path.replace(/[\\/]$/, "")}${sep}${name}`, "file", Object.assign({ sizeBytes: size, modifiedAt: f.modifiedAt || at }, f.content != null ? { content: String(f.content) } : {})));
+    };
+    vols.concat(found).forEach((v) => {
+      if (v.mode === "dir" && v.dir) folderAt(v.dir, true);
+      if ((v.mode || "file") === "file" && v.dir && v.file) addFile(v.dir, { name: v.file, sizeBytes: v.sizeBytes });
+    });
+    ctx.units.byKind("export").forEach((x) => { const p = props(x); if (p.serverId === sid && p.path) folderAt(p.path, true); });
+    if (roots.has("/")) modelsOf(ctx).forEach((m) => addFile(m.path.replace(/\/[^/]*$/, ""), { name: m.name, sizeBytes: m.size, modifiedAt: m.modifiedAt }));
+    Object.entries(F.files || {}).forEach(([dir, list]) => (folderAt(dir, true) ? list.forEach((f) => addFile(dir, f)) : null));
+    (F.series || []).forEach((x) => {
+      const n = Math.max(0, Math.floor(x.count || 0)), width = String(n).length, t0 = Date.parse(at);
+      for (let i = 1; i <= n; i++) addFile(x.folder, { name: String(x.name || "file_{n}").replace("{n}", String(i).padStart(width, "0")), sizeBytes: (x.sizeBytes || 0) + i * 4096, modifiedAt: new Date(t0 - (n - i) * 600000).toISOString() });
+    });
+    (F.denied || []).forEach((p) => { const d = folderAt(p, true); if (d) d.access = "none"; });
+    return roots;
+  }
+  const fileItem = (n) => Object.assign({ name: n.name, path: n.path, type: n.type }, n.sizeBytes != null ? { sizeBytes: n.sizeBytes } : {}, n.modifiedAt ? { modifiedAt: n.modifiedAt } : {}, { access: n.access }, n.type === "drive" && n.freeBytes != null ? { freeBytes: n.freeBytes } : {});
+  // Узел дерева по пути (местному): {node} | {reason}; denied — у пути есть папка, которую служба сервера не читает
+  function fileAt(u, raw, ctx) {
+    const x = filePath(raw), roots = filesTree(u, ctx);
+    if (!x || x.kind === "net" || x.kind === "roots") return { reason: "format" };
+    let cur = roots.get(x.kind === "win" ? x.drive : "/");
+    if (!cur) return { reason: "notFound" };
+    for (const seg of x.segs) {
+      if (cur.access === "none") return { reason: "denied" };
+      if (cur.type === "file" || cur.part) return { reason: "notFound" };
+      cur = cur.children.get(x.kind === "win" ? seg.toLowerCase() : seg);
+      if (!cur) return { reason: "notFound" };
+    }
+    return { node: cur };
+  }
+  // Курсор files.list: сервер, папка, отбор и сдвиг. Другой сервер, другая папка или другой отбор — INVALID_CURSOR.
+  // Регистр пути не важен у Windows и сетевой папки, у пути Linux — важен
+  const filesScope = (uid, path, params) => JSON.stringify([uid, path.startsWith("/") && !path.startsWith("//") ? path : path.toLowerCase(), params.type || "", (params.extensions || []).map((e) => e.toLowerCase()).sort(), String(params.q || "").toLowerCase()]);
+  function filesList(u, params, ctx) {
+    const no = (reason, msg, field) => ctx.problem(422, "VALIDATION_FAILED", msg, { field: field || "path", params: { reason } });
+    const x = filePath(params.path);
+    if (!x) return no("format", "Путь не в записи сервера: D:\\папка, /папка или \\\\сервер\\папка");
+    if ((params.extensions || []).some((e) => !/^\.[^\\/.]+$/.test(e))) return no("format", "Окончание файла — точка и слово, например .ann", "extensions");
+    let path, parentPath, rows, space;
+    if (x.kind === "net") {
+      const F = filesStand(ctx);
+      if ((F.unreachable || []).some((h) => String(h).toLowerCase() === x.host.toLowerCase())) return ctx.problem(422, "CONNECTION_FAILED", "Сервер не подключился к сетевой папке: нет связи", { field: "path", params: { reason: "unreachable" } });
+      if (F.wrongPassword != null && params.password === F.wrongPassword) return ctx.problem(422, "CONNECTION_FAILED", "Сервер сетевой папки не принял пользователя и пароль", { field: "password", params: { reason: "auth" } });
+      // Правило записи — как у listFolders: путь папки — как в запросе, без косой черты в конце; имена ниже — как у сервера
+      // сети. Есть ли папка, сервер сети судит без учёта регистра
+      let at = x.sep + x.sep + x.host;
+      for (let i = 0; i < x.segs.length; i++) {
+        const hit = nasSub(at, x.sep, i, ctx).find((f) => f.name.toLowerCase() === x.segs[i].toLowerCase());
+        if (!hit) return no("notFound", "Такой папки нет");
+        at = hit.path;
+      }
+      path = String(params.path).trim().replace(/[\\/]+$/, "");
+      parentPath = x.segs.length ? path.slice(0, Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/"))) : "";
+      rows = nasSub(path, x.sep, x.segs.length, ctx).map((f) => ({ name: f.name, path: f.path, type: "folder", access: "readWrite" }));
+      // Место — у общей папки и ниже; у одного имени сервера сети места нет
+      space = x.segs.length ? NET_SPACE : null;
+    } else if (x.kind === "roots") {
+      path = "";
+      parentPath = null;
+      rows = [...filesTree(u, ctx).values()].map(fileItem);
+    } else {
+      const at = fileAt(u, params.path, ctx);
+      if (at.reason) return no(at.reason, at.reason === "denied" ? "У службы сервера нет права читать папку" : "Такой папки нет");
+      const n = at.node;
+      if (n.type === "file") return no("notFolder", "Это файл, а не папка");
+      if (n.access === "none") return no("denied", "У службы сервера нет права читать папку");
+      path = n.path;
+      parentPath = n.type === "drive" ? "" : n.path.startsWith("/") ? n.path.slice(0, n.path.lastIndexOf("/")) || "/" : n.path.slice(0, n.path.lastIndexOf("\\")) + (/^[A-Z]:\\[^\\]+$/.test(n.path) ? "\\" : "");
+      rows = n.part ? [] : [...n.children.values()].map(fileItem);
+      space = n.space;
+    }
+    const exts = (params.extensions || []).map((e) => e.toLowerCase()), q = String(params.q || "").toLowerCase();
+    const RANK = { drive: 0, folder: 1, file: 2 };
+    rows = rows.filter((r) => (params.type === "folder" ? r.type !== "file" : params.type === "file" ? r.type === "file" : true))
+      .filter((r) => r.type !== "file" || !exts.length || exts.some((e) => r.name.toLowerCase().endsWith(e)))
+      .filter((r) => !q || r.name.toLowerCase().includes(q))
+      .sort((a, b) => RANK[a.type] - RANK[b.type] || a.name.toLowerCase().localeCompare(b.name.toLowerCase(), "ru") || a.name.localeCompare(b.name));
+    // Курсор — сдвиг в том же порядке: папка и отбор те же, иначе чужой
+    const scope = filesScope(u.uid, path, params);
+    let from = 0;
+    if (params.cursor !== undefined) {
+      let c = null;
+      try { c = JSON.parse(decodeURIComponent(atob(params.cursor))); } catch (e) { c = null; }
+      if (!c || c.s !== scope || !Number.isInteger(c.o) || c.o < 0 || c.o > rows.length) return ctx.problem(422, "INVALID_CURSOR", "Курсор не от этой папки или устарел: читайте папку с начала", { field: "cursor" });
+      from = c.o;
+    }
+    const limit = params.limit || 200, to = from + limit;
+    const nextCursor = to < rows.length ? btoa(encodeURIComponent(JSON.stringify({ s: scope, o: to }))) : null;
+    return { result: Object.assign({ path, parentPath, items: rows.slice(from, to), nextCursor, total: rows.length }, space ? { space: clone(space) } : {}) };
+  }
+  const LOG_LEVELS = ["TRACE", "DEBUG", "INFO", "WARN", "ERROR"];
   const server = {
+    view(out, ctx) {
+      serverFacts(out, ctx);
+      const disks = out.status && out.status.observed && out.status.observed.disks;
+      if (!Array.isArray(disks)) return out;
+      out.status = Object.assign({}, out.status);
+      out.status.observed = Object.assign({}, out.status.observed, { disks: disks.map((d) => Object.assign({}, d, { freeBytes: diskFree(out.uid, d, ctx) })) });
+      return out;
+    },
     probe,
     assignCode,
     assign,
@@ -229,6 +464,34 @@
     executor: (u) => u.uid,
     actions: {
       probe: (u, params, ctx) => probe(params.targets || [], ctx),
+      // Уровень журнала сейчас: до перезапуска сервера, logLevelBase не меняется. Меняется только то, что сервер отдаёт
+      setLogLevel(u, params, ctx) {
+        if (!LOG_LEVELS.includes(params.level)) return ctx.problem(422, "VALIDATION_FAILED", "Нет такого уровня журнала", { field: "level" });
+        props(u).logLevel = params.level;
+        ctx.bump(u);
+        ctx.send("entity.changed", { kind: u.kind, entityId: u.uid, version: u.version });
+        return { result: { level: params.level } };
+      },
+      // Сервер удаляет файлы журнала: после очистки их нет. Запись в журнале аудита — как у любой команды (POST /units/{uid}/actions/…)
+      clearLogs(u, params, ctx) {
+        const was = logOf(props(u), u.uid, ctx);
+        Object.assign(props(u), { logFiles: 0, logBytes: 0, logOldestAt: null });
+        ctx.bump(u);
+        ctx.send("entity.changed", { kind: u.kind, entityId: u.uid, version: u.version });
+        return { result: { removed: was.logFiles, freedBytes: was.logBytes } };
+      },
+      "neural.listModels"(u, params, ctx) {
+        return modelsRefusal(u, ctx) || { result: { items: modelsOf(ctx).map(clone).sort((a, b) => a.name.localeCompare(b.name)) } };
+      },
+      "neural.checkModel"(u, params, ctx) {
+        const bad = modelsRefusal(u, ctx);
+        if (bad) return bad;
+        const m = modelAt(params.path, ctx);
+        if (m) return { result: clone(m) };
+        const reason = /\.ann$/i.test(params.path) ? "notFound" : "badFormat";
+        return ctx.problem(422, "VALIDATION_FAILED", reason === "notFound" ? "Файла нет" : "Файл не формата *.ann", { field: "path", params: { reason } });
+      },
+      "files.list": filesList,
     },
     beforeMove(u, parentId, params, ctx) {
       // Приём меняет состав домена: судит администратор домена, а не право на кластер
@@ -288,9 +551,6 @@
       if (!x.folders.length) delete x.folders;
       ctx.units.reindex(id);
     });
-    ctx.dropStreamGrants((g) => {
-      g.folderIds = g.folderIds.filter((x) => !gone.has(x));
-    });
     gone.forEach((id) => ctx.send("entity.deleted", { kind: "folder", entityId: id }));
     return { record: false };
   }
@@ -331,6 +591,10 @@
     dependents(u, ctx) {
       const gone = withSubfolders(u, ctx);
       return { remove: [...gone], detach: membersOf(gone, ctx) };
+    },
+    // Перенос папки с подпапками (возможность move): родителя, цикл и домен судит ядро, здесь — кто и при какой связи
+    beforeMove(u, parentId, params, ctx) {
+      return folderProblem(u.domainId, ctx);
     },
     beforeDelete(u, params, ctx) {
       const bad = folderProblem(u.domainId, ctx);
@@ -390,7 +654,8 @@
         const next = i >= 0 ? extra.splice(i, 1)[0] : null;
         if (next) Object.assign(d, { archiveId: next.archiveId, recordMode: next.recordMode, stream: next.stream });
         else Object.assign(d, { archiveId: null, recordMode: "none" });
-        ["replicaFrom", "replicaLagSec", "retentionDays", "minDepthDays"].forEach((k) => {
+        // Прореживание и дни записи (профиль 1.3) — свои у строки: переходят вместе с ней
+        ["replicaFrom", "replicaLagSec", "retentionDays", "minDepthDays", "decimation", "depthDays"].forEach((k) => {
           if (next && k in next) d[k] = next[k];
           else delete d[k];
         });
@@ -399,8 +664,11 @@
       }
       ctx.bump(d);
       ctx.changed("device", d);
+      // С 0.50.0: камера больше не пишет по движению — сервер снимает своё автоправило записи камеры
+      if (ctx.autoRulesCheck) ctx.autoRulesCheck(d.id);
     });
-    db.volumes.filter((v) => v.archiveId === a.id).forEach((v) => volumeRemove(ctx.legacy.unitOf(v), {}, ctx));
+    // Параметр удаления keepFiles (0.44.0) хранилище передаёт каждому своему тому
+    db.volumes.filter((v) => v.archiveId === a.id).forEach((v) => volumeRemove(ctx.legacy.unitOf(v), { keepFiles: !!(params || {}).keepFiles }, ctx));
     db.archives = db.archives.filter((x) => x !== a);
     // Вид — самого хранилища (archive.local, archive.network…), как у остальных событий ядра: объект уже снят со склада
     ctx.send("entity.deleted", { kind: ctx.evKind("archive", u), entityId: a.id });
@@ -420,6 +688,150 @@
     v = v || {};
     const missing = spec.address === "nas" ? !trimmed(v.disk) || !trimmed(v.login) : spec.address === "bucket" ? !trimmed(v.bucket) : false;
     return { result: { ok: !missing, code: missing ? "CONNECTION_FAILED" : null } };
+  }
+
+  // Тома с записями (команда findVolumes, профиль vms.volume/1 1.3): стенд дисков не сканирует, а строит список по дискам
+  // сервера и по пути NAS одним и тем же правилом — так список один и тот же при каждом вызове и на любом наборе.
+  // Диск без томов (чётный по счёту, не системный) — раздел SolidStore целиком; остальные — файл .afs и папка объектного.
+  // Тома, которые уже подключило какое-нибудь хранилище, и диски под разделом в список не входят
+  const FOUND_PERIODS = [["2026-03-14", "2026-11-02"], ["2025-09-01", "2026-02-28"], ["2026-06-20", "2026-11-11"]];
+  const TBY = 1024 ** 4, GBY = 1024 ** 3;
+  const foundAt = (from, to) => ({ recordsFrom: `${from}T00:00:00Z`, recordsTo: `${to}T23:59:59Z` });
+  const sameAddr = (x, f) => x.disk === f.disk && (x.mode || "file") === (f.mode || "file") && (x.dir || "") === (f.dir || "") && (x.file || "") === (f.file || "");
+  // Тома хранилищ одного адреса: на дисках сервера sid (address disk) или в NAS (address nas)
+  const volumesAt = (address, sid, ctx) => ctx.db.volumes.filter((x) => ctx.db.archives.some((y) => y.id === x.archiveId && ctx.specOf(y).address === address && (address !== "disk" || y.serverId === sid)));
+  // Файлы удалённых с keepFiles томов (0.44.0, профиль vms.volume/1 1.6): {address, serverId, item} — item как строка findVolumes.
+  // Ключ шифрования такого тома — отдельно (leftKeys, по адресу): в ответ findVolumes он не идёт
+  const leftOf = (ctx) => ctx.state.leftFiles || (ctx.state.leftFiles = []);
+  const leftKeys = (ctx) => ctx.state.leftKeys || (ctx.state.leftKeys = new Map());
+  const addrKey = (x) => [x.disk, x.mode || "file", x.dir || "", x.file || ""].join("|").toLowerCase();
+  // Оставленные файлы этого адреса хранилищ: свои строки вперёд, синтетические того же адреса — без повтора
+  function withLeft(list, address, test, ctx) {
+    const left = leftOf(ctx).filter((x) => x.address === address && test(x)).map((x) => clone(x.item));
+    return left.concat(list.filter((f) => !left.some((x) => sameAddr(x, f))));
+  }
+  function foundOnServer(sid, ctx) {
+    const s = ctx.byId("servers", sid);
+    if (!s) return null;
+    const vols = volumesAt("disk", sid, ctx);
+    const found = (s.disks || []).flatMap((d, i) => {
+      const on = vols.filter((x) => x.disk === d.disk);
+      if (on.some((x) => x.mode === "part")) return [];
+      const [from, to] = FOUND_PERIODS[i % FOUND_PERIODS.length], [from2, to2] = FOUND_PERIODS[(i + 1) % FOUND_PERIODS.length];
+      const srvOf = (j) => (i === 2 && j === 0) || (i === 3 && j === 2) ? "SRV-OLD" : s.name;
+      // Раздел SolidStore занимает диск целиком: на нём нет файловой системы, поэтому нет файлов .afs и папок
+      if (!d.system && !on.length && i % 2 === 0) return [Object.assign({ disk: d.disk, mode: "part", sizeBytes: d.sizeBytes, storage: "block" }, foundAt(from, to), { archiveName: "Архив 2025", serverName: srvOf(0) })];
+      return [
+        Object.assign({ disk: d.disk, mode: "file", dir: `${d.disk}\\Axxon`, file: "Архив 2024.afs", sizeBytes: Math.min(800 * GBY, d.sizeBytes), storage: "block" }, foundAt(from2, to2), { archiveName: "Архив 2024", serverName: srvOf(1) }),
+        Object.assign({ disk: d.disk, mode: "dir", dir: `${d.disk}\\AxxonArchive\\Объектный`, sizeBytes: Math.min(TBY, d.sizeBytes), storage: "object" }, foundAt(from, to), { archiveName: "Объектный", serverName: srvOf(2) }),
+      ].filter((f) => !on.some((x) => sameAddr(x, f)));
+    });
+    // Оставленные файлы на дисках сервера: том по тому же адресу их уже подключил, раздел занял диск — их нет
+    const busy = (x) => vols.some((y) => sameAddr(y, x.item) || (y.disk === x.item.disk && y.mode === "part"));
+    return withLeft(found, "disk", (x) => x.serverId === sid && !busy(x), ctx).map((f) => Object.assign(f, { recordsVisible: f.serverName === s.name }));
+  }
+  // В папке NAS: два файла .afs (блочное) и папка объектного хранилища; один файл записал другой сервер
+  function foundOnNas(path, sid, ctx) {
+    path = trimmed(path);
+    if (!path) return [];
+    const vols = volumesAt("nas", null, ctx), s = sid ? ctx.byId("servers", sid) : null;
+    const here = (x) => nasKey(x.item.disk) === nasKey(path) && !vols.some((y) => sameAddr(y, x.item));
+    return withLeft([
+      Object.assign({ disk: path, mode: "file", file: "vol1.afs", sizeBytes: 2 * TBY, storage: "block" }, foundAt("2026-01-05", "2026-11-11"), { archiveName: "Сетевое NAS", serverName: s ? s.name : "SRV-NAS" }),
+      Object.assign({ disk: path, mode: "file", file: "Архив 2024.afs", sizeBytes: TBY, storage: "block" }, foundAt("2024-03-01", "2024-12-30"), { archiveName: "Архив 2024", serverName: "SRV-OLD" }),
+      Object.assign({ disk: path, mode: "dir", dir: `${path}\\Объектный`, sizeBytes: 2 * TBY, storage: "object" }, foundAt("2025-10-01", "2026-11-11"), { archiveName: "Объектный NAS", serverName: s ? s.name : "SRV-NAS" }),
+    ].filter((f) => !vols.some((x) => sameAddr(x, f))), "nas", here, ctx).map((f) => (s ? Object.assign(f, { recordsVisible: f.serverName === s.name }) : f));
+  }
+  // Команда вида findVolumes: хранилища ещё нет, у локального — диски сервера, у сетевого — папка NAS
+  function archiveFind(kind, params, ctx) {
+    const address = archSpec(kind, ctx).address;
+    if (address === "disk") {
+      if (!trimmed(params.serverId)) return ctx.problem(422, "VALIDATION_FAILED", "Укажите сервер: тома ищут на его дисках", { field: "serverId" });
+      const items = foundOnServer(params.serverId, ctx);
+      if (!items) return ctx.problem(422, "VALIDATION_FAILED", "Такого сервера нет", { field: "serverId" });
+      // Папка, которую назвал человек (профиль 1.4): только тома в ней и в её подпапках. Адрес тома — путь файла .afs,
+      // папка объектного хранилища или корень диска раздела
+      const path = trimmed(params.path);
+      if (!path) return { result: { items } };
+      const nm = (x) => String(x || "").toLowerCase().replace(/\//g, "\\").replace(/\\+$/, ""), p = nm(path);
+      const at = (f) => nm(f.mode === "part" ? f.disk : f.mode === "file" ? `${f.dir}\\${f.file}` : f.dir) + "\\";
+      return { result: { items: items.filter((f) => at(f).startsWith(p + "\\")) } };
+    }
+    if (address !== "nas") return ctx.problem(422, "NOT_SUPPORTED", `У вида ${kind} нет поиска томов`, { field: "kind" });
+    if (!trimmed(params.disk)) return ctx.problem(422, "VALIDATION_FAILED", "Укажите путь к папке NAS", { field: "disk" });
+    if (!trimmed(params.login)) return ctx.problem(422, "VALIDATION_FAILED", "Укажите учётную запись NAS", { field: "login" });
+    if (params.serverId && !ctx.byId("servers", params.serverId)) return ctx.problem(422, "VALIDATION_FAILED", "Такого сервера нет", { field: "serverId" });
+    return { result: { items: foundOnNas(params.disk, params.serverId || null, ctx) } };
+  }
+  // Папки NAS (команда listFolders вида archive.network, профиль vms.volume/1 1.5, пробел F94): стенд в сеть не ходит.
+  // Дерево одно и то же при каждом вызове: у сервера NAS — общие папки, ниже — две ступени папок. Сверх того — папки,
+  // где уже лежат тома хранилищ NAS: так человек видит и занятую папку. Учётная запись обязательна, пароль стенд не судит
+  const NAS_SHARES = ["backup", "public", "vms"], NAS_TREE = [["Архив", "Камеры 2025", "Резерв"], ["Объектный", "Старое"]];
+  const nasKey = (x) => String(x || "").trim().replace(/\//g, "\\").replace(/\\+$/, "").toLowerCase();
+  function archiveFolders(kind, params, ctx) {
+    if (archSpec(kind, ctx).address !== "nas") return ctx.problem(422, "NOT_SUPPORTED", `У вида ${kind} нет папок NAS`, { field: "kind" });
+    const raw = trimmed(params.disk);
+    const m = /^(\\\\|\/\/)([^\\/]+)((?:[\\/][^\\/]+)*)[\\/]*$/.exec(raw || "");
+    if (!m) return ctx.problem(422, "VALIDATION_FAILED", "Путь к папке NAS: \\\\сервер\\папка или //сервер/папка", { field: "disk", params: { reason: "format" } });
+    if (!trimmed(params.login)) return ctx.problem(422, "VALIDATION_FAILED", "Укажите учётную запись NAS", { field: "login" });
+    if (params.serverId && !ctx.byId("servers", params.serverId)) return ctx.problem(422, "VALIDATION_FAILED", "Такого сервера нет", { field: "serverId" });
+    const sep = m[1] === "//" ? "/" : "\\", base = raw.replace(/[\\/]+$/, ""), segs = m[3].split(/[\\/]/).filter(Boolean).length;
+    return { result: { items: nasSub(base, sep, segs, ctx) } };
+  }
+  // Подпапки папки NAS base (segs — ступеней после имени сервера NAS): {name, path, archiveId?} по алфавиту. Общее у listFolders
+  // и files.list (профиль vms.server/1 1.7)
+  function nasSub(base, sep, segs, ctx) {
+    // Имена без учёта регистра: SMB не различает Vms и vms
+    const names = new Map((segs ? NAS_TREE[segs - 1] || [] : NAS_SHARES).map((x) => [x.toLowerCase(), x]));
+    // Папки томов NAS ниже этой: первая ступень пути после base
+    const vols = volumesAt("nas", null, ctx), key = nasKey(base) + "\\";
+    vols.forEach((v) => { const k = nasKey(v.disk); if (!k.startsWith(key)) return; const nm = String(v.disk).trim().replace(/\//g, "\\").replace(/\\+$/, "").slice(key.length).split("\\")[0]; if (nm && !names.has(nm.toLowerCase())) names.set(nm.toLowerCase(), nm); });
+    return [...names.values()].filter(Boolean).sort((a, b) => a.localeCompare(b, "ru")).map((name) => {
+      const path = base + sep + name, v = vols.find((x) => nasKey(x.disk) === nasKey(path));
+      return Object.assign({ name, path }, v ? { archiveId: v.archiveId } : {});
+    });
+  }
+  // Том с записями (attachExisting): адрес — из списка findVolumes этого хранилища, тип хранения — как у хранилища
+  function volumeAttachProblem(a, v, storage, ctx) {
+    const address = archSpec(a.kind, ctx).address;
+    const list = address === "disk" ? foundOnServer(a.parentId, ctx) || [] : address === "nas" ? foundOnNas(v.disk, null, ctx) : [];
+    const f = list.find((x) => sameAddr(v, x));
+    const no = (reason, msg) => ctx.problem(422, "VALIDATION_FAILED", msg, { field: "attachExisting", params: { reason } });
+    if (!f) return { bad: no("notFound", "По этому адресу нет тома с записями") };
+    if (f.storage !== (storage || "block")) return { bad: no("storageMismatch", f.storage === "object" ? "Это том объектного хранилища: блочное хранилище не может его подключить" : "Это том блочного хранилища: объектное хранилище не может его подключить") };
+    // Зашифрованный том на перенесённом диске (профиль vms.volume/1 1.6): ключ тот же — том читается; ключа нет — том
+    // подключён, но записи не читаются (keyRequired), пока человек не введёт ключ; ключ другой — 422
+    if (f.encrypted) {
+      const want = leftKeys(ctx).get(`${address}|${address === "disk" ? a.parentId : null}|${addrKey(f)}`) || null;
+      if (v.encryptionKey != null && want && v.encryptionKey.toLowerCase() !== want.toLowerCase()) return { bad: ctx.problem(422, "VALIDATION_FAILED", "Ключ шифрования не подходит к тому", { field: "encryptionKey", params: { reason: "keyMismatch" } }) };
+      return { found: f, want, locked: v.encryptionKey == null };
+    }
+    return { found: f };
+  }
+
+  // Репликация «архив → архив» по запросу (профиль vms.archive/1 1.2, пункты B13 и BX2): команда replicateFrom хранилища-цели —
+  // прямым вызовом или шагом правила. Источник — другое хранилище с replicaSource; камеры — те, что пишут в источник (cameraIds
+  // сужает список). Стенд записи не копирует: replication.started, затем сразу replication.done; сервер источника или цели без
+  // связи — replication.failed, reason no_link. Постоянная репликация («Всегда») — строка записи камеры с replicaFrom, как раньше
+  function archiveReplicate(u, params, ctx) {
+    const no = (field, reason, msg) => ctx.problem(422, "VALIDATION_FAILED", msg, { field, params: { reason } });
+    const src = ctx.units.get(params.sourceId);
+    if (!src || !ctx.kinds.profileOf(src.kind, "vms.archive/1")) return no("sourceId", "notFound", "Такого хранилища нет");
+    if (src.uid === u.uid) return no("sourceId", "same", "Источник и цель — одно хранилище");
+    if (!archSpec(src.kind, ctx).replicaSource) return ctx.problem(422, "NOT_SUPPORTED", `С хранилища вида ${src.kind} записи не забирают`, { field: "sourceId" });
+    if (params.from && params.to && Date.parse(params.from) >= Date.parse(params.to)) return no("to", "order", "Конец периода — позже начала");
+    const cams = ctx.db.devices.filter((d) => writes(d, src.uid)).map((d) => d.id);
+    const bad = (params.cameraIds || []).find((id) => !cams.includes(id));
+    if (bad) return no("cameraIds", "notInSource", "Камера не пишет в хранилище-источник");
+    const fields = Object.assign({ sourceId: src.uid }, params.from ? { from: params.from } : {}, params.to ? { to: params.to } : {});
+    ctx.unitEvent(u, "replication.started", fields, fields);
+    const down = [src, u].some((x) => { const s = x.parentId ? ctx.byId("servers", x.parentId) : null; return !!s && s.online === false; });
+    if (down) {
+      ctx.unitEvent(u, "replication.failed", Object.assign({ reason: "no_link" }, fields), Object.assign({ reason: "no_link" }, fields));
+      return { result: { state: "failed", reason: "no_link", cameras: (params.cameraIds || cams).length } };
+    }
+    ctx.unitEvent(u, "replication.done", fields, fields);
+    return { result: { state: "done", cameras: (params.cameraIds || cams).length } };
   }
 
   const archive = {
@@ -449,6 +861,9 @@
     remove: archiveRemove,
     actions: {
       check: (u, params, ctx) => archiveCheck(u.kind, params.volume, ctx),
+      findVolumes: (u, params, ctx) => archiveFind(u.kind, params, ctx),
+      listFolders: (u, params, ctx) => archiveFolders(u.kind, params, ctx),
+      replicateFrom: archiveReplicate,
     },
   };
 
@@ -471,6 +886,19 @@
     if ((rows || []).some((x) => (x.properties || {}).disk === v.disk)) return ctx.problem(409, "DISK_TAKEN", `Диск ${v.disk} занят другим томом этого хранилища`, { field: "disk" });
     return null;
   }
+  // Том больше свободного места диска (профиль vms.volume/1 1.8, пробел F92, контракт 0.56.0): 422 NO_SPACE, field
+  // /properties/sizeBytes, params {freeBytes, disk}. Только том на диске сервера в папке или файле: у раздела целиком (part)
+  // объём — весь диск, у сетевых и облачных томов диска сервера нет. Свободное место — как freeBytes диска (diskFree); у тома,
+  // который уже на диске (rec), к нему прибавлен его нынешний объём. Диск без размера — свободное место неизвестно: не проверяем
+  function volumeSpaceProblem(a, v, rec, ctx) {
+    if (!a || archSpec(a.kind, ctx).address !== "disk" || v.sizeBytes == null || (v.mode || (rec && rec.mode)) === "part") return null;
+    const sid = a.parentId, disk = v.disk || (rec && rec.disk);
+    const s = sid ? ctx.byId("servers", sid) : null, d = s && (s.disks || []).find((x) => x.disk === disk);
+    if (!d || !Number.isFinite(d.sizeBytes)) return null;
+    const free = diskFree(sid, d, ctx) + (rec && rec.disk === disk ? rec.sizeBytes || 0 : 0);
+    if (v.sizeBytes <= free) return null;
+    return ctx.problem(422, "NO_SPACE", `На диске ${disk} свободно меньше, чем объём тома`, { field: "/properties/sizeBytes", params: { freeBytes: free, disk } });
+  }
   // Меньшая квота стирает старое: применяется, только если подтверждение называет то же число
   function volumePatchProblem(rec, patch, ctx) {
     if ("confirmShrinkBytes" in patch && patch.confirmShrinkBytes !== patch.sizeBytes) return ctx.problem(422, "VALIDATION_FAILED", "Подтверждение не совпадает с новым объёмом", { field: "confirmShrinkBytes" });
@@ -491,10 +919,29 @@
     delete out.confirmShrinkBytes;
     return out;
   }
+  // Удаление тома (0.44.0, профиль vms.volume/1 1.6): keepFiles — сервер снимает том из конфигурации, а файлы записей (раздел
+  // SolidStore, файл .afs, папку NAS, объекты бакета) оставляет. Стенд запоминает их: новое хранилище находит их в findVolumes.
+  // Без keepFiles — файлы удалены, как раньше: и прежние оставленные файлы этого адреса тоже
   function volumeRemove(u, params, ctx) {
     const v = ctx.legacy.view(u);
+    const a = ctx.db.archives.find((x) => x.id === v.archiveId) || null;
+    const address = a ? ctx.specOf(a).address : null, sid = a ? a.serverId || null : null;
+    const same = (x) => x.address === address && (address !== "disk" || x.serverId === sid) && addrKey(x.item) === addrKey(v);
+    ctx.state.leftFiles = leftOf(ctx).filter((x) => !same(x));
+    const keyAt = (x) => `${address}|${address === "disk" ? sid : null}|${addrKey(x)}`;
+    leftKeys(ctx).delete(keyAt(v));
+    if ((params || {}).keepFiles && a && (address === "disk" || address === "nas")) {
+      const srv = sid ? ctx.byId("servers", sid) : null, at = ctx.iso(ctx.now());
+      const item = Object.assign({ disk: v.disk, mode: v.mode || "file" }, v.dir ? { dir: v.dir } : {}, v.file ? { file: v.file } : {},
+        { sizeBytes: v.sizeBytes || 0, storage: a.storage || "block", recordsFrom: v.recordsFrom || ctx.iso(ctx.now() - (a.retentionDays || 30) * 86400000), recordsTo: at,
+          archiveName: a.name, serverName: srv ? srv.name : "SRV-NAS" }, v.encrypted ? { encrypted: true } : {});
+      leftOf(ctx).push({ address, serverId: sid, item });
+      const key = v.encrypted ? ctx.secretOf(v.id, "encryptionKey") : null;
+      if (key) leftKeys(ctx).set(keyAt(item), key);
+    }
     ctx.db.volumes = ctx.db.volumes.filter((x) => x !== v);
     ctx.formatting.delete(v.id);
+    volumeWant(ctx).delete(v.id);
     ctx.send("entity.deleted", { kind: "volume", entityId: v.id });
     return { record: true };
   }
@@ -507,11 +954,39 @@
     const locked = ctx.lockedProblem([v.id], ctx.held);
     if (locked) return locked;
     v.state = "format";
+    // Записи стёрты: периода записей у тома больше нет
+    delete v.recordsFrom;
+    delete v.recordsTo;
     ctx.bump(v);
     const until = ctx.now() + ctx.FORMAT_MS;
     ctx.formatting.set(v.id, until);
     ctx.changed("volume", v);
     return { operation: { until, free: true } };
+  }
+  // Шифрование тома (профиль vms.volume/1 1.6, пункт B3): только том объектного хранения у вида хранилища с шифрованием
+  // (x-archive.encryption); шифруются записи после ключа, старые остаются как были. Ключ — 32 байта в hex (encryptionKey,
+  // только запись: в ответе — secrets.encryptionKey). Включить без ключа — 422. Том с keyRequired (перенесённый диск) ждёт свой ключ:
+  // другой — 422 keyMismatch. Ожидаемый ключ — volumeWant (uid тома → ключ; удалили том — ключа нет). У нового тома uid ещё нет:
+  // ключ ждёт в volumeWantNew (строка тома → ключ), afterSet создания переносит его к uid
+  const volumeWant = (ctx) => ctx.state.volumeWant || (ctx.state.volumeWant = new Map());
+  const volumeWantNew = (ctx) => ctx.state.volumeWantNew || (ctx.state.volumeWantNew = new WeakMap());
+  function volumeCryptProblem(a, rec, set, hasKey, ctx) {
+    const no = (field, reason, msg) => ctx.problem(422, "VALIDATION_FAILED", msg, { field, params: { reason } });
+    if (set.encrypted === true) {
+      const storage = a ? (a.storage || (a.properties || {}).storage) : null;
+      if (!a || !archSpec(a.kind, ctx).encryption || storage !== "object") return ctx.problem(422, "NOT_SUPPORTED", "Шифруется только том объектного хранилища с шифрованием", { field: "encrypted" });
+      if (set.encryptionKey == null && !hasKey) return no("encryptionKey", "keyRequired", "Для шифрования нужен ключ: введите свой или сгенерируйте");
+    }
+    const want = rec ? volumeWant(ctx).get(rec.id) : null;
+    if (set.encryptionKey != null && want && String(set.encryptionKey).toLowerCase() !== want.toLowerCase()) return no("encryptionKey", "keyMismatch", "Ключ шифрования не подходит к тому");
+    return null;
+  }
+  // Команда вида generateKey: новый ключ 32 байта (64 знака hex). Сервер его не хранит: ключ уходит в encryptionKey тома
+  function volumeKey() {
+    const b = new Uint8Array(32);
+    if (globalThis.crypto && globalThis.crypto.getRandomValues) globalThis.crypto.getRandomValues(b);
+    else b.forEach((x, i) => (b[i] = Math.floor(Math.random() * 256)));
+    return [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
   }
   // Адрес и объём тома откат не возвращает: записи на нём уже стёрты или лежат по новому адресу
   const VOLUME_FIXED = ["sizeBytes", "disk", "mode", "dir", "file", "bucket", "region", "path", "host", "port", "proto", "endpoint", "style", "account"];
@@ -540,13 +1015,57 @@
       const bad = volumeProblem(a, props(u), ctx, parent && parent.fresh ? (parent.rows || []).filter((x) => x.kind === u.kind) : []);
       if (bad) return bad;
       if (u.name === undefined) u.name = props(u).disk;
+      const attach = ((u.spec || {}).properties || {}).attachExisting === true;
+      const arch = parent ? { kind: parent.kind, storage: (parent.properties || {}).storage } : null;
+      // Секрет (encryptionKey) сервер уже снял со свойств: он — в строке запроса (spec)
+      const asked = Object.assign({}, props(u), ((u.spec || {}).properties || {}).encryptionKey != null ? { encryptionKey: u.spec.properties.encryptionKey } : {});
+      const crypt = attach ? null : volumeCryptProblem(arch, null, asked, false, ctx);
+      if (crypt) return crypt;
+      // Том с записями (attachExisting, профиль 1.3): сервер не форматирует его — «Готов», объём и период записей — тома
+      if (attach) {
+        const at = volumeAttachProblem(a, asked, (parent.properties || {}).storage, ctx);
+        if (at.bad) return at.bad;
+        Object.assign(props(u), { state: "ready", sizeBytes: at.found.sizeBytes, recordsFrom: at.found.recordsFrom, recordsTo: at.found.recordsTo });
+        // Зашифрованный том с перенесённого диска (1.6): без ключа — keyRequired, ключ ждёт volumeWant
+        if (at.found.encrypted) {
+          props(u).encrypted = true;
+          if (at.locked && at.want) {
+            observedOf(u).keyRequired = true;
+            volumeWantNew(ctx).set(u, at.want);
+          }
+        }
+        observedOf(u).usedPercent = 64;
+        statusOf(u).link = "online";
+        return null;
+      }
+      const space = volumeSpaceProblem(a, props(u), null, ctx);
+      if (space) return space;
       props(u).state = archSpec(a.kind, ctx).address === "disk" && props(u).mode === "part" ? "unfmt" : "ready";
       observedOf(u).usedPercent = 0;
       statusOf(u).link = "online";
       return null;
     },
-    beforeSet: (u, patch, whole, ctx) => volumePatchProblem(ctx.legacy.view(u), flat(patch), ctx),
+    beforeSet(u, patch, whole, ctx) {
+      const rec = ctx.legacy.view(u), set = flat(patch), a = ctx.db.archives.find((x) => x.id === rec.archiveId) || null;
+      const bad = volumePatchProblem(rec, set, ctx) || volumeCryptProblem(a && { kind: ctx.units.get(a.id) ? ctx.units.get(a.id).kind : `archive.${a.kind}`, storage: a.storage }, rec, set, !!ctx.secretOf(u.uid, "encryptionKey"), ctx);
+      if (bad) return bad;
+      // Том больше или на другом диске, или раздел стал папкой: место на диске (1.8). Уменьшение на том же месте не проверяем
+      const want = { sizeBytes: set.sizeBytes != null ? set.sizeBytes : rec.sizeBytes, disk: set.disk != null ? set.disk : rec.disk, mode: set.mode != null ? set.mode : rec.mode };
+      if (a && (want.sizeBytes > (rec.sizeBytes || 0) || want.disk !== rec.disk || (rec.mode === "part" && want.mode !== "part"))) {
+        const unit = ctx.units.get(a.id), space = volumeSpaceProblem({ kind: unit ? unit.kind : `archive.${a.kind}`, parentId: a.serverId || null }, want, rec, ctx);
+        if (space) return space;
+      }
+      // Верный ключ перенесённого тома: записи снова читаются
+      ctx.state.volumeOpen = set.encryptionKey != null && volumeWant(ctx).has(u.uid) ? u.uid : null;
+      return null;
+    },
     afterSet(u, before, ctx) {
+      if (!before && volumeWantNew(ctx).has(u)) volumeWant(ctx).set(u.uid, volumeWantNew(ctx).get(u));
+      if (ctx.state.volumeOpen === u.uid) {
+        ctx.state.volumeOpen = null;
+        volumeWant(ctx).delete(u.uid);
+        delete observedOf(u).keyRequired;
+      }
       if (!before || !before.properties) return;
       const rec = ctx.legacy.view(u);
       const set = Object.fromEntries(Object.keys(before.properties).map((k) => [k, rec[k]]));
@@ -559,10 +1078,18 @@
       const a = ctx.units.get(u.parentId);
       return (a && a.parentId) || null;
     },
-    beforeDelete: () => null,
+    // Последний том хранилища (0.44.0, 422 LAST_VOLUME): хранилище без томов не пишет — его удаляют целиком. Хранилище, которое
+    // удаляет тот же запрос (ctx.deleting), запрет снимает
+    beforeDelete(u, params, ctx) {
+      const v = ctx.legacy.view(u);
+      if (ctx.deleting && ctx.deleting.has(v.archiveId)) return null;
+      if (ctx.db.volumes.filter((x) => x.archiveId === v.archiveId).length > 1) return null;
+      return ctx.problem(422, "LAST_VOLUME", "Последний том хранилища удалить нельзя: удалите хранилище целиком", { field: "/uid" });
+    },
     remove: volumeRemove,
     actions: {
       format: (u, params, ctx) => volumeFormat(u, ctx),
+      generateKey: () => ({ result: { key: volumeKey() } }),
     },
   };
 
@@ -673,6 +1200,18 @@
       d.faultText = `Порт ${d.port} на этом сервере занят другим источником`;
     }
   }
+  // Текстовые источники под IP-сервером заводит драйвер по модели (у модели признак hasTextEventSources в справочнике вида ipsrv),
+  // оператор их не добавляет. Новому IP-серверу или заменённому на такую модель сервер создаёт один источник, если у него ещё нет
+  const hasTextSources = (vendor, model, ctx) => (((ctx.kinds.get("ipsrv") || {}).schema || {}).allOf || []).some((x) => {
+    const c = ((x.if || {}).properties) || {};
+    return c.vendor && c.vendor.const === vendor && c.model && c.model.const === model && (((x.then || {}).properties || {}).hasTextEventSources || {}).const === true;
+  });
+  function driverSources(u, ctx) {
+    const rec = recOf(u, ctx), p = props(u);
+    if (u.kind !== "ipsrv" || !hasTextSources(p.vendor, p.model, ctx) || ctx.db.devices.some((x) => x.parentId === rec.id && x.type === "eventsrc")) return;
+    const d = ctx.legacy.add("devices", { id: ctx.uuid("device"), type: "eventsrc", parentId: rec.id, domainId: rec.domainId, serverId: rec.serverId, name: "Текстовый канал 1", identifier: nextIdentifier(ctx), online: true, enabled: true, version: ctx.newVersion() });
+    ctx.send("entity.created", { kind: "device", entityId: d.id, version: d.version });
+  }
   // Что пропадает с записью: дочерние. Камеры регистратора остаются — снимается только запись устройства
   function goneWith(rec, ctx) {
     const gone = ctx.withChildren(rec.id);
@@ -770,6 +1309,70 @@
     return out;
   }
 
+  // Плата ввода-вывода (пункт A16): настройки есть только у ipsrv с vendor Tibbo или AGRG. Отказ — 422 VALIDATION_FAILED,
+  // field — первое поле, params.reason: notIoBoard (другое устройство), duplicateChannel (канал в списке дважды), minAboveMax (min больше max).
+  // Судим только то, что задаёт запрос; null снимает поле
+  const IO_VENDORS = ["Tibbo", "AGRG"];
+  const IO_FIELDS = ["pollPeriodMs", "reportAllSensors", "channelRanges"];
+  function ioProblem(type, vendor, set, ctx) {
+    const asked = IO_FIELDS.filter((k) => set[k] != null);
+    if (!asked.length) return null;
+    const bad = (field, reason, text, params) => ctx.problem(422, "VALIDATION_FAILED", text, { field, params: Object.assign({ reason }, params || {}) });
+    if (type !== "ipsrv" || !IO_VENDORS.includes(vendor)) return bad(asked[0], "notIoBoard", "Настройки платы ввода-вывода есть только у платы Tibbo или AGRG");
+    const rows = Array.isArray(set.channelRanges) ? set.channelRanges : [];
+    const dup = rows.find((x, i) => rows.findIndex((y) => y.channel === x.channel) !== i);
+    if (dup) return bad("channelRanges", "duplicateChannel", "Канал платы в списке один раз", { channel: dup.channel });
+    const inv = rows.find((x) => ["temperature", "humidity"].some((k) => x[k] && x[k].min > x[k].max));
+    return inv ? bad("channelRanges", "minAboveMax", "Нижняя граница больше верхней", { channel: inv.channel }) : null;
+  }
+  // Номер входа у нового входа (пункт A5): сервер выдаёт следующий после самого большого у родителя
+  const nextInput = (parent, ctx) => 1 + Math.max(0, ...ctx.units.byParent(parent.uid).filter((x) => x.kind === "sensor").map((x) => Number(props(x).channel) || 0));
+  // Замена IP-сервера с сохранением каналов и архива (пункт A9): объект тот же, меняются неизменяемые при обычной правке поля
+  const REPLACE_FIELDS = ["ip", "port", "vendor", "model", "identifier"];
+  function replaceDevice(u, params, ctx) {
+    const p = props(u);
+    const asked = REPLACE_FIELDS.filter((k) => params[k] != null && String(params[k]) !== String(p[k]));
+    const login = params.login != null && params.login !== p.login, pass = params.password != null;
+    if (!asked.length && !login && !pass) return ctx.problem(422, "VALIDATION_FAILED", "Нечего менять: укажите новый адрес, порт, производителя, модель, номер или вход", { field: "/params", params: { reason: "nothingToReplace" } });
+    if (params.ip != null && wildIp(params.ip)) return ctx.problem(422, "VALIDATION_FAILED", "Нужен адрес устройства", { field: "ip" });
+    if (asked.includes("identifier")) {
+      const taken = identifierProblem({ type: u.kind, identifier: params.identifier }, ctx);
+      if (taken) return taken;
+    }
+    asked.forEach((k) => { p[k] = params[k]; });
+    if (login) p.login = params.login;
+    if (pass) ctx.secret(u.uid, "password", params.password);
+    // Новый производитель — не плата ввода-вывода: её настройки снимаются
+    if (asked.includes("vendor") && !IO_VENDORS.includes(p.vendor)) IO_FIELDS.forEach((k) => delete p[k]);
+    // Новый производитель RTSP: регистратор не принимает настройки — режим device, его получают и камеры каналов (1.12)
+    if (u.kind === "ipsrv" && p.vendor === "RTSP" && p.streamsMode === "console") { p.streamsMode = "device"; channelModeCopy(u, ctx); }
+    ctx.bump(u);
+    ctx.units.reindex(u.uid);
+    ctx.send("entity.changed", { kind: u.kind, entityId: u.uid, version: u.version });
+    driverSources(u, ctx);
+    return { result: { replaced: asked.concat(login ? ["login"] : [], pass ? ["password"] : []), children: ctx.units.byParent(u.uid).length } };
+  }
+
+  // «Отправлять настройки устройству» регистратора (запрос владельца 151202Z, п. 3): streamsMode — свойство IP-сервера, одно
+  // на все его каналы. Камера канала — камера под IP-сервером: своё значение она получает от сервера, правка поля у неё —
+  // 422 VALIDATION_FAILED (значение регистратора проходит: так камера, которая пришла под регистратор позже, догоняет его).
+  // Правило одно — родитель ipsrv, без признака в схеме: камера удалённого регистратора (parentId null) правит поле, как
+  // раньше. Копия идёт мимо проверки правки: сервер пишет свойство сам и сообщает entity.changed
+  const channelOwner = (u, ctx) => {
+    const o = u && u.kind === "camera" && u.parentId ? ctx.units.get(u.parentId) : null;
+    return o && o.kind === "ipsrv" ? o : null;
+  };
+  const ownerMode = (o) => (props(o).streamsMode === "console" ? "console" : "device");
+  function channelModeCopy(o, ctx) {
+    const mode = ownerMode(o);
+    ctx.units.byParent(o.uid).forEach((c) => {
+      if (c.kind !== "camera" || props(c).streamsMode === mode) return;
+      props(c).streamsMode = mode;
+      ctx.bump(c);
+      ctx.units.reindex(c.uid);
+      ctx.send("entity.changed", { kind: c.kind, entityId: c.uid, version: c.version });
+    });
+  }
   const device = {
     // Помощники моста server.js: единица СКУД, запись в папки, связь, номер, что уходит с устройством, отложенные правки
     isUnit, folderable, offline, numberOf, goneWith, keptTick,
@@ -790,8 +1393,9 @@
       const s = specOf(u), p = props(u);
       if (u.folders && u.folders.length && !folderable(Object.assign({ parentId: u.parentId || (parent ? "new" : null) }, s), ctx)) return ctx.problem(422, "NOT_SUPPORTED", "Эта запись в папки не входит", { field: "folders" });
       const par = parent && !parent.fresh ? recOf(parent, ctx) : parent && parent.fresh ? { type: parent.kind, fresh: true } : null;
-      const bad = refsProblem(s, ctx) || posProblem(u.kind, s, ctx) || (u.kind === "relay" ? acsCreateProblem(s, par, ctx) : null) || identifierProblem(s, ctx);
+      const bad = refsProblem(s, ctx) || posProblem(u.kind, s, ctx) || ioProblem(u.kind, s.vendor, s, ctx) || (u.kind === "relay" ? acsCreateProblem(s, par, ctx) : null) || identifierProblem(s, ctx);
       if (bad) return bad;
+      if (u.kind === "sensor" && p.channel == null && parent && !parent.fresh) p.channel = nextInput(parent, ctx);
       if (["camera", "eventsrc", "acfa"].includes(u.kind) && !rowOf(u).candidateId) delete p.mac;
       if (!parent && NUMBERED.has(u.kind) && (p.identifier == null || p.identifier === "")) p.identifier = nextIdentifier(ctx);
       if (!("enabled" in p)) p.enabled = true;
@@ -800,16 +1404,25 @@
     },
     // Создан: источнику событий — сервер и порт; добавленное из найденного уходит из итога поиска
     afterSet(u, before, ctx) {
-      if (before) return;
+      if (before) {
+        if (u.kind === "ipsrv" && "streamsMode" in (before.properties || {})) channelModeCopy(u, ctx);
+        return;
+      }
+      // Камера канала: режим регистратора; присланное в POST значение сервер заменяет
+      const own = channelOwner(u, ctx);
+      if (own) props(u).streamsMode = ownerMode(own);
       const d = recOf(u, ctx);
       if (d.type === "eventsrc") placeSource(d, ctx);
+      driverSources(u, ctx);
       const cand = rowOf(u).candidateId;
       const job = cand ? ctx.db.discovery.find((y) => y.domainId === u.domainId) : null;
       if (job) job.candidateIds = job.candidateIds.filter((c) => c !== cand);
     },
     beforeSet(u, patch, whole, ctx) {
       const rec = recOf(u, ctx), set = flat(patch);
-      return silentProblem(rec, ctx) || fieldProblem(rec, set, ctx) || posProblem(rec.type, set, ctx) || refsProblem(set, ctx) || (rec.type === "storage" ? cardProblem(rec, set, ctx) : null);
+      const own = "streamsMode" in set ? channelOwner(u, ctx) : null;
+      if (own && (set.streamsMode === "console" ? "console" : "device") !== ownerMode(own)) return ctx.problem(422, "VALIDATION_FAILED", "Режим камеры канала задаёт регистратор", { field: "streamsMode", params: { keyword: "readOnly" } });
+      return silentProblem(rec, ctx) || fieldProblem(rec, set, ctx) || posProblem(rec.type, set, ctx) || ioProblem(rec.type, rec.vendor, set, ctx) || refsProblem(set, ctx) || (rec.type === "storage" ? cardProblem(rec, set, ctx) : null);
     },
     // Перед тем как правка применится (PATCH и шаг операции, не /units/validate): камера за NAT применяет её сама — правка
     // отложена, 409 SERVER_OFFLINE с kept; шаг операции не включает устройство с превышенной лицензией
@@ -843,6 +1456,27 @@
       probe: (u, params, ctx) => ({ result: probeModel(params, ctx) }),
       // Реле: замкнуть, разомкнуть, импульс (бывший POST /devices/{id}/operations/output)
       output: commandAction,
+      // IP-сервер: заменить устройство с сохранением каналов и архива (пункт A9)
+      replace: replaceDevice,
+    },
+    // Микрофон переехал к другой камере (пункт A15): запись звука идёт за ним. Если прежняя камера писала этот микрофон
+    // (audioDeviceId), она его больше не пишет (null — первый микрофон), а новая пишет его, пока сама не выбрала другой.
+    // Откат переноса зовёт этот же код: возвращает всё как было. Историю аудио хранит сам микрофон (его uid не меняется)
+    afterMove(u, was, ctx) {
+      if (u.kind !== "mic") return;
+      const from = was ? ctx.units.get(was) : null, to = u.parentId ? ctx.units.get(u.parentId) : null;
+      if (!from || from.kind !== "camera" || props(from).audioDeviceId !== u.uid) return;
+      const touch = (c) => {
+        ctx.bump(c);
+        ctx.units.reindex(c.uid);
+        ctx.send("entity.changed", { kind: c.kind, entityId: c.uid, version: c.version });
+      };
+      props(from).audioDeviceId = null;
+      touch(from);
+      if (to && to.kind === "camera" && props(to).audioDeviceId == null) {
+        props(to).audioDeviceId = u.uid;
+        touch(to);
+      }
     },
   };
 
@@ -1033,18 +1667,39 @@
     ctx.changed("device", rec);
     return null;
   }
-  // Правка строк записи не стирает поля сервера (состояние, причина, отставание replica): они переходят из прежней строки
+  // Правка строк записи не стирает поля сервера (состояние, причина, отставание replica, дни записи): они переходят из прежней строки
   // того же архива; строку только для чтения (архив на весь сервер) не хранят
   function keepRows(rec, patch) {
-    if (!patch.extraArchives) return patch;
-    const rows = patch.extraArchives.map((x) => {
+    if (!patch.extraArchives && !("archiveId" in patch)) return patch;
+    const rows = (patch.extraArchives || []).map((x) => {
       const was = (rec.extraArchives || []).find((y) => y.archiveId === x.archiveId);
       const row = Object.assign({}, x);
-      ["state", "reason", "replicaLagSec", "readOnly"].forEach((k) => delete row[k]);
-      if (was) ["state", "reason", "replicaLagSec"].forEach((k) => { if (k in was) row[k] = was[k]; });
+      ["state", "reason", "replicaLagSec", "depthDays", "readOnly"].forEach((k) => delete row[k]);
+      if (was) ["state", "reason", "replicaLagSec", "depthDays"].forEach((k) => { if (k in was) row[k] = was[k]; });
       return row;
     });
-    return Object.assign({}, patch, { extraArchives: rows });
+    const out = patch.extraArchives ? Object.assign({}, patch, { extraArchives: rows }) : Object.assign({}, patch);
+    // Основная запись сменила архив: дни записи (профиль 1.3) идут вместе с архивом — из строки в камеру и из камеры в строку
+    if ("archiveId" in patch && patch.archiveId !== rec.archiveId) {
+      const row = (rec.extraArchives || []).find((y) => y.archiveId === patch.archiveId);
+      out.depthDays = row && row.depthDays != null ? row.depthDays : null;
+      const old = rows.find((y) => y.archiveId === rec.archiveId);
+      if (old && rec.depthDays != null) old.depthDays = rec.depthDays;
+    }
+    return out;
+  }
+  // Правка /units сменила основной архив: дни записи (профиль 1.3) идут вместе с архивом — из прежней строки нового
+  // основного в камеру, из камеры в строку прежнего основного. Путь applyPatch делает то же в keepRows (afterSet там нет)
+  function moveDepth(d, was) {
+    if (!("archiveId" in was) || was.archiveId === d.archiveId) return;
+    const old = d.depthDays;
+    const src = (was.extraArchives || d.extraArchives || []).find((y) => y.archiveId === d.archiveId);
+    if (src && src.depthDays != null) d.depthDays = src.depthDays;
+    else delete d.depthDays;
+    const row = (d.extraArchives || []).find((y) => y.archiveId === was.archiveId);
+    if (row && old != null) {
+      d.extraArchives = d.extraArchives.map((y) => (y === row ? Object.assign({}, y, { depthDays: old }) : y));
+    }
   }
   // Строки незнакомых видов под камерой (w2c.example/rows и потомки): уходят вместе с ней
   function cameraRows(u, ctx) {
@@ -1081,6 +1736,15 @@
     return undefined;
   }
 
+  // Архив тревог оператора (профиль 1.9, пункт B1, в Axxon One — «архив по умолчанию»): один из архивов записи камеры —
+  // основной (archiveId) или строка extraArchives. Нет значения — основной. Проверка — только когда правка называет поле:
+  // правка архивов, которая снимает архив тревог, проходит, и значения больше нет (view)
+  const alarmArchives = (rec) => [rec.archiveId].concat((rec.extraArchives || []).map((x) => x.archiveId)).filter(Boolean);
+  function alarmArchiveProblem(rec, set, ctx) {
+    if (set.alarmArchiveId == null) return null;
+    const next = Object.assign({}, rec, "archiveId" in set ? { archiveId: set.archiveId } : {}, "extraArchives" in set ? { extraArchives: set.extraArchives } : {});
+    return alarmArchives(next).includes(set.alarmArchiveId) ? null : ctx.problem(422, "VALIDATION_FAILED", "Архив тревог — один из архивов записи камеры", { field: "alarmArchiveId" });
+  }
   const camera = {
     ruleCondition: cameraRuleCondition, ruleCheck: cameraRuleCheck,
     RECORD_FIELDS, SOURCE_GONE, recordingProblem, cardProblem, serverWideRows, serverWideChanged, replicaView, detKindsOf, hasBuiltIn,
@@ -1100,6 +1764,8 @@
         if (k in o) obs[k] = o[k];
         else delete obs[k];
       });
+      // Архив тревог (профиль 1.9): архива уже нет среди архивов записи камеры — значения нет, тревоги идут в основной
+      if (out.properties.alarmArchiveId != null && !alarmArchives(recOf(u, ctx)).includes(out.properties.alarmArchiveId)) delete out.properties.alarmArchiveId;
       out.status = Object.assign({}, out.status, { observed: obs });
       return out;
     },
@@ -1111,7 +1777,7 @@
     beforeCreate(u, parent, ctx) {
       const s = specOf(u);
       if (!parent && !hasAddress(s)) return ctx.problem(422, "VALIDATION_FAILED", "Нужен адрес камеры или производитель и модель", { field: "rtspUrl" });
-      const bad = recordingProblem({ type: "camera" }, s, ctx);
+      const bad = recordingProblem({ type: "camera" }, s, ctx) || alarmArchiveProblem({}, s, ctx);
       if (bad) return bad;
       const prof = profileProblem(Object.assign({}, s, rowProps(u)), ctx);
       return prof ? ctx.problem(422, prof.code, "Профиль при добавлении не подходит", { field: prof.field }) : null;
@@ -1128,6 +1794,13 @@
           const st = edgeStorageOf(u, ctx);
           if (st) edgeChanged(st, ctx);
         }
+        moveDepth(d, was);
+        // Архив тревог (профиль 1.9): правка сняла архив с камеры — значение снимается и с записи: архив, который вернули
+        // позже, архивом тревог сам не станет
+        if (props(u).alarmArchiveId != null && !alarmArchives(d).includes(props(u).alarmArchiveId)) delete props(u).alarmArchiveId;
+        // Стенд: правку параметра драйвера сервер передал камере — дальше камера сообщает на readConfig новое значение
+        const told = ((ctx.db.stand || {}).deviceConfig || {})[u.uid];
+        if (told) Object.keys(was).forEach((k) => delete told[k]);
         return syncMain(d, was);
       }
       applyProfile(d, Object.assign({}, rowProps(u), { vendor: d.vendor, model: d.model }), ctx);
@@ -1137,7 +1810,7 @@
     // камеры (ctx.plan — правки этого и следующих шагов): режим и источник в разных шагах — одна запись
     beforeSet(u, patch, whole, ctx) {
       const rec = recOf(u, ctx), set = flat(patch);
-      const bad = addressProblem(rec, set, ctx) || videoProblem(rec, set, ctx) || recordingProblem(rec, ctx.plan ? flat(ctx.plan) : set, ctx) || moveClash(rec, set, ctx);
+      const bad = addressProblem(rec, set, ctx) || videoProblem(rec, set, ctx) || recordingProblem(rec, ctx.plan ? flat(ctx.plan) : set, ctx) || moveClash(rec, set, ctx) || alarmArchiveProblem(rec, ctx.plan ? flat(ctx.plan) : set, ctx);
       // Правка приводится к виду записи (patch — копия зовущего): поля сервера в строках записи остаются
       if (!bad && patch.properties && patch.properties.extraArchives) patch.properties.extraArchives = keepRows(rec, { extraArchives: patch.properties.extraArchives }).extraArchives;
       return bad;
@@ -1148,8 +1821,20 @@
   // Разрешение — из вариантов устройства, если устройство их назвало и умолчания среди них нет. Варианты основного потока
   // хранит запись камеры (Device.resOptions), а не объект потока: основной поток — это Device.res
   const SUB_DEFAULT = { res: "640x360", fps: 25 };
+  // Кодек, битрейт и опорный кадр по умолчанию (профиль vms.camera/1 1.6): основной поток и остальные
+  const CODEC_DEFAULT = [
+    { codec: "H.264", codecProfile: "high", bitrateMode: "vbr", bitrateKbps: 4096, quality: 5, gopFrames: 50 },
+    { codec: "H.264", codecProfile: "main", bitrateMode: "vbr", bitrateKbps: 512, quality: 5, gopFrames: 50 },
+  ];
+  // Параметры потока, которые камера хранит у себя и сообщает на readConfig (кроме res и fps)
+  const STREAM_DEV = ["codec", "codecProfile", "bitrateMode", "bitrateKbps", "quality", "gopFrames"];
+  // Параметры драйвера камеры, которые камера хранит у себя: x-dev в схеме объекта
+  const camDevNames = (u, ctx) => {
+    const sch = ctx.kinds.unitSchema && ctx.kinds.unitSchema(u.kind, props(u));
+    return Object.entries((sch && sch.properties) || {}).filter(([, p]) => p && p["x-dev"]).map(([f]) => f);
+  };
   function streamDefault(p, i, camOpts) {
-    const d = Object.assign({}, i ? SUB_DEFAULT : MODEL_DEFAULT), opts = p.resOptions || (i ? null : camOpts);
+    const d = Object.assign({}, i ? SUB_DEFAULT : MODEL_DEFAULT, CODEC_DEFAULT[i ? 1 : 0]), opts = p.resOptions || (i ? null : camOpts);
     if (opts && opts.length && !opts.includes(d.res)) d.res = opts[0];
     return d;
   }
@@ -1209,6 +1894,15 @@
   // uid потока: uid камеры с номером потока во второй группе (30000013-0001-…)
   const streamUid = (cam, n) => `${cam.slice(0, 9)}${String(n).padStart(4, "0")}${cam.slice(13)}`;
   const streamNo = (uid) => parseInt(uid.slice(9, 13), 10) || 0;
+  // Номер потока на устройстве (vms.stream/1 1.4, пробел F51): номер — из streamingIdOptions потока. Номер другого потока
+  // камеры без своего прежнего номера отдать в обмен нечего — отказ
+  const sidProblem = (u, p, ctx) => {
+    if (!("streamingId" in p) || p.streamingId == null) return null;
+    const opts = props(u).streamingIdOptions, field = "/properties/streamingId";
+    if (Array.isArray(opts) && !opts.includes(p.streamingId)) return ctx.problem(422, "VALIDATION_FAILED", "Номера нет в streamingIdOptions потока", { field, params: { reason: "notOption" } });
+    const busy = props(u).streamingId == null && ctx.units.byParent(u.parentId).some((x) => x.kind === "stream" && x.uid !== u.uid && props(x).streamingId === p.streamingId);
+    return busy ? ctx.problem(422, "VALIDATION_FAILED", "Номер занят другим потоком камеры, а своего номера для обмена у потока нет", { field, params: { reason: "busy" } }) : null;
+  };
   const camOfStream = (u, ctx) => (u.parentId ? ctx.byId("devices", u.parentId) : null);
 
   const stream = {
@@ -1232,12 +1926,21 @@
     beforeSet(u, patch, whole, ctx) {
       const cam = camOfStream(u, ctx);
       const p = (patch && patch.properties) || {};
-      return resProblem(props(u).resOptions, p.res, ctx) || (cam ? ctx.lockedProblem([cam.id]) : null);
+      return sidProblem(u, p, ctx) || resProblem(props(u).resOptions, p.res, ctx) || (cam ? ctx.lockedProblem([cam.id]) : null);
     },
     // Размер кадра — по разрешению; основной поток — это Device.res и Device.fps камеры
     afterSet(u, before, ctx) {
       if (!before || !before.properties) return;
       const p = props(u);
+      // Номер потока на устройстве (профиль 1.4, пробел F51): номер, который уже у другого потока камеры, уходит тому в обмен на прежний
+      const was = before.properties.streamingId;
+      if ("streamingId" in before.properties && was != null && p.streamingId != null && p.streamingId !== was) {
+        ctx.units.byParent(u.parentId).filter((x) => x.kind === "stream" && x.uid !== u.uid && props(x).streamingId === p.streamingId).forEach((x) => {
+          props(x).streamingId = was;
+          ctx.bump(x);
+          ctx.send("entity.changed", { kind: x.kind, entityId: x.uid, version: x.version });
+        });
+      }
       if ("res" in before.properties) {
         delete p.width;
         delete p.height;
@@ -1245,7 +1948,7 @@
       }
       // Стенд: правку потока сервер передал камере — дальше камера сообщает на readConfig новое значение (stand.deviceConfig)
       const told = ((ctx.db.stand || {}).deviceConfig || {})[u.uid];
-      if (told) ["res", "fps"].forEach((k) => { if (k in before.properties) delete told[k]; });
+      if (told) ["res", "fps", ...STREAM_DEV].forEach((k) => { if (k in before.properties) delete told[k]; });
       const cam = camOfStream(u, ctx);
       const main = cam && streamsOf(cam)[0];
       if (!main || main.id !== p.streamId || !("res" in before.properties || "fps" in before.properties)) return;
@@ -1331,7 +2034,7 @@
     const out = sid ? akClash(p, null, null, ctx, sid) : [];
     return out.length || !kin.length ? out : kin.map(() => ({}));
   }
-  // С 0.12.0: пара min/max — меньшее не выше большего. objectSize — [ширина, высота], plateWidth — число. {field, params} или null
+  // С 0.12.0: пара min/max — меньшее не выше большего. objectSize — [ширина, высота], plateWidth — число; с профиля 1.4 и objectSpeed — число. {field, params} или null
   const aboveMax = (lo, hi) => (Array.isArray(lo) ? Array.isArray(hi) && lo.some((v, i) => v > hi[i]) : typeof lo === "number" && typeof hi === "number" && lo > hi);
   const rangeErr = (obj, name) => {
     const r = obj && obj[name];
@@ -1339,15 +2042,113 @@
   };
   // Новые настройки детектора (objectSize, plateWidth, analyticsKind) по записи целиком: {field, params} или null. analyticsKind
   // действует только при detectorKind: other; сервер не отказывает и не сбрасывает его, когда старый клиент меняет detectorKind
-  const settingsErr = (whole, set) => {
+  // С профиля 1.5 (контракт 0.41.0): lists — списки лиц (facelist) у детектора лиц, списки номеров (platelist) у детектора номеров
+  // (lpr); у остальных семейств списков нет. {field, params} или null. Список — объект склада нужного вида
+  const FACE_KINDS = ["faceTV", "faceVA", "faceVL"];
+  const listKind = (p) => (p.detectorKind === "lpr" ? "platelist" : p.detectorKind === "other" && FACE_KINDS.includes(p.analyticsKind) ? "facelist" : null);
+  const listsErr = (whole, ctx) => {
+    const lists = Array.isArray(whole.lists) ? whole.lists : [];
+    if (!lists.length && whole.checkLists !== true) return null;
+    const want = listKind(whole);
+    if (!want) return { field: lists.length ? "/properties/lists" : "/properties/checkLists", params: { reason: "notFamily" } };
+    for (let i = 0; i < lists.length; i++) {
+      const u = ctx.units.get(lists[i]);
+      if (!u || u.kind !== want) return { field: `/properties/lists/${i}`, params: { reason: u ? "wrongKind" : "unknownList", kind: want, uid: lists[i] } };
+    }
+    return null;
+  };
+  // С профиля 1.8: счётчик посетителей (analyticsKind: visitorsCounter) — секторы zone (область 1) и zoneTo
+  // (область 2), счёт людей в помещении. У другого семейства этих полей нет; zone у счётчика — rect или polygon, не линия.
+  // Судим только поля, которые задаёт запрос: смена семейства хранимые значения не трогает. {field, params} или null
+  const COUNTER_FIELDS = ["zoneTo", "indoorCount", "indoorMax", "indoorStart"];
+  const isCounter = (p) => p.detectorKind === "other" && !p.builtin && p.analyticsKind === "visitorsCounter";
+  const counterErr = (whole, set) => {
+    const asked = COUNTER_FIELDS.filter((k) => set[k] != null);
+    if (!asked.length && !(isCounter(whole) && set.zone != null)) return null;
+    if (!isCounter(whole)) return asked.length ? { field: `/properties/${asked[0]}`, params: { reason: "notCounter" } } : null;
+    const shape = (whole.zone || {}).shape;
+    return shape === "line" || shape === "polyline" ? { field: "/properties/zone", params: { reason: "shape" } } : null;
+  };
+  // С профиля 1.9 (пробел CX2): neuralNet у нейросетевого трекера (analyticsKind: neural) и neuralFilter у трекера объектов (tracker).
+  // Судим только то, что задаёт запрос (и смену вида аналитики): хранимые значения не трогаем. Три отказа:
+  // - включённый нейрофильтр без файла: 422 VALIDATION_FAILED, /properties/neuralFilter/file;
+  // - файл не работает на процессоре: 422 VALIDATION_FAILED, /properties/<блок>/processor, params.processors — процессоры файла
+  //   (файл из перечня сервера: neural.listModels; о файле вне перечня сервер ничего не знает и не судит);
+  // - свой файл на сервере Windows: 422 NOT_SUPPORTED, /properties/<блок>/file, params.reason os.
+  // Сервер детектора — свой serverId или сервер камеры. {code, field, params, text} или null
+  const NEURAL_BLOCKS = [["neuralNet", "neural"], ["neuralFilter", "tracker"]];
+  const neuralServer = (spec, cam, fresh, ctx) => {
+    const sid = detServerId(Object.assign({}, spec, { serverId: spec.serverId || (fresh && (fresh.properties || {}).serverId) || undefined }), cam, ctx);
+    return sid ? ctx.byId("servers", sid) : null;
+  };
+  const neuralErr = (whole, set, srv, ctx) => {
+    for (const [name, ak] of NEURAL_BLOCKS) {
+      const blk = whole[name], asked = set[name] && typeof set[name] === "object" ? set[name] : null;
+      if (!blk || typeof blk !== "object") continue;
+      const at = `/properties/${name}`;
+      if (asked && typeof asked.file === "string" && asked.file && srv && srv.os === "windows") return { code: "NOT_SUPPORTED", field: `${at}/file`, params: { reason: "os" }, text: "Свой файл нейросети есть только у сервера Linux" };
+      if (whole.detectorKind !== "other" || whole.builtin || whole.analyticsKind !== ak || !(asked || set.analyticsKind != null)) continue;
+      if (name === "neuralFilter" && blk.enabled === true && !blk.file) return { code: "VALIDATION_FAILED", field: `${at}/file`, params: { reason: "required" }, text: "Включённому нейрофильтру нужен файл" };
+      const m = blk.file ? modelAt(blk.file, ctx) : null;
+      if (m && m.processors && !m.processors.includes(blk.processor || "cpu")) return { code: "VALIDATION_FAILED", field: `${at}/processor`, params: { reason: "processor", processors: m.processors.slice() }, text: "Файл не работает на этом процессоре" };
+    }
+    return null;
+  };
+  // С профиля 1.10 (пробелы C7, C9, C18, C25): поля, которые судим, только когда их задаёт запрос (смена семейства хранимые не трогает).
+  // Все отказы — 422 VALIDATION_FAILED, field /properties/<поле>, params.reason:
+  // - levelingRods: fewRods (одна или две рейки), collinear (основания всех реек на одной прямой), notCalibration (не трекер);
+  // - decoder: noDevice (gpu, npu — у сервера детектора нет такого устройства); processor: unknownDevice (params.devices — id устройств);
+  // - externalRecognizer (с 1.12): notFace; unknownRecognizer — не recognizer.ext или служба другого сервера;
+  // - liveness, faceAttributes: notFace; countries, vehicleAttributes: notPlate; repeatFilter: notRepeat; maskParts: notPrivacy.
+  // Устройства — computeDevices сервера детектора; сервер не известен — устройства не судим. {code, field, params, text} или null
+  const CALIB_KINDS = ["tracker", "neural", "humanTracker", "pose"];
+  const isFaceDet = (p) => p.detectorKind === "other" && FACE_KINDS.includes(p.analyticsKind);
+  const calibOk = (p) => p.detectorKind === "other" && !p.builtin && CALIB_KINDS.includes(p.analyticsKind);
+  const B2_TEXT = {
+    fewRods: "Нужно не меньше трёх нивелирных реек", collinear: "Основания реек лежат на одной прямой", notCalibration: "Калибровка перспективы есть только у трекеров и детекторов поз",
+    noDevice: "У сервера детектора нет такого устройства для декодера", unknownDevice: "У сервера детектора нет такого устройства",
+    notFace: "Это поле есть только у детектора лиц", notPlate: "Это поле есть только у детектора номеров", notRepeat: "Фильтр повторов есть только у детекторов лиц и номеров",
+    notPrivacy: "Это поле есть только у маскирования по людям", unknownRecognizer: "Такого внешнего распознавателя нет на сервере детектора" };
+  const b2 = (name, reason, params) => ({ code: "VALIDATION_FAILED", field: `/properties/${name}`, params: Object.assign({ reason }, params || {}), text: B2_TEXT[reason] });
+  const computeServerDevices = (srv, ctx) => {
+    const su = srv && ctx.units.get(srv.id);
+    return su ? computeOf(props(su), (su.status || {}).observed, su.uid) : null;
+  };
+  const sameLine = (pts) => pts.every((q) => Math.abs((pts[1][0] - pts[0][0]) * (q[1] - pts[0][1]) - (pts[1][1] - pts[0][1]) * (q[0] - pts[0][0])) < 1e-9);
+  const detB2Err = (whole, set, srv, ctx) => {
+    const asked = (k) => set[k] != null;
+    if (asked("levelingRods") || asked("objectCalibration")) {
+      if (!calibOk(whole)) return b2(asked("levelingRods") ? "levelingRods" : "objectCalibration", "notCalibration");
+      const rods = Array.isArray(set.levelingRods) ? set.levelingRods : [];
+      if (rods.length && rods.length < 3) return b2("levelingRods", "fewRods");
+      if (rods.length >= 3 && sameLine(rods.map((r) => r.points[0]))) return b2("levelingRods", "collinear");
+    }
+    const devs = computeServerDevices(srv, ctx);
+    if (devs && asked("decoder") && (set.decoder === "gpu" || set.decoder === "npu") && !devs.some((d) => d.kind === set.decoder)) return b2("decoder", "noDevice", { decoder: set.decoder });
+    if (devs && asked("processor") && !devs.some((d) => d.id === set.processor)) return b2("processor", "unknownDevice", { devices: devs.map((d) => d.id) });
+    for (const k of ["liveness", "faceAttributes"]) if (asked(k) && !isFaceDet(whole)) return b2(k, "notFace");
+    for (const k of ["countries", "vehicleAttributes"]) if (asked(k) && whole.detectorKind !== "lpr") return b2(k, "notPlate");
+    if (asked("repeatFilter") && !isFaceDet(whole) && whole.detectorKind !== "lpr") return b2("repeatFilter", "notRepeat");
+    if (asked("maskParts") && whole.detectorKind !== "privacy") return b2("maskParts", "notPrivacy");
+    if (asked("externalRecognizer")) {
+      if (!isFaceDet(whole)) return b2("externalRecognizer", "notFace");
+      const r = ctx.units.get(set.externalRecognizer);
+      if (!r || r.kind !== "recognizer.ext" || (srv && r.parentId !== srv.id)) return b2("externalRecognizer", "unknownRecognizer");
+    }
+    return null;
+  };
+  const settingsErr = (whole, set, ctx) => {
     if (!whole) return null;
-    const bad = rangeErr(whole, "objectSize") || rangeErr(whole, "plateWidth") || frontEdgeErr(whole) || scanErr(whole.scanWindow);
+    // Списки судим, только когда запрос их задаёт: смена семейства (старый клиент шлёт detectorKind и analyticsKind: null) хранимые lists не трогает
+    const bad = rangeErr(whole, "objectSize") || rangeErr(whole, "plateWidth") || rangeErr(whole, "objectSpeed") || frontEdgeErr(whole) || scanErr(whole.scanWindow) || (set && (set.lists != null || set.checkLists != null) ? listsErr(whole, ctx) : null) || (set ? counterErr(whole, set) : null);
     if (bad) return bad;
     return set.analyticsKind != null && whole.detectorKind !== "other" ? { field: "/properties/analyticsKind", params: { reason: "notOther" } } : null;
   };
   const settingsProblem = (whole, set, ctx) => {
-    const e = settingsErr(whole, set);
-    const text = { minAboveMax: "Наименьшее значение выше наибольшего", frontEdge: "Передняя сторона: номер меньше числа точек зоны", stepAboveWindow: "Шаг окна больше самого окна" };
+    const e = settingsErr(whole, set, ctx);
+    const text = { minAboveMax: "Наименьшее значение выше наибольшего", frontEdge: "Передняя сторона: номер меньше числа точек зоны", stepAboveWindow: "Шаг окна больше самого окна",
+      notFamily: "Списки есть только у детектора лиц и детектора номеров", unknownList: "Такого списка нет", wrongKind: "Список не того вида: у детектора лиц — список лиц, у детектора номеров — список номеров",
+      notCounter: "Секторы и счёт людей в помещении есть только у счётчика посетителей", shape: "Зона счётчика посетителей — прямоугольник или многоугольник, не линия" };
     return e ? ctx.problem(422, "VALIDATION_FAILED", text[e.params.reason] || "Вид аналитики задают только при detectorKind: other", e) : null;
   };
   const detProblem = (rec, patch, ctx) => (rec.type === "det" ? zoneProblem(patch.zone, ctx) || sensProblem(rec, patch.sensitivity, null, ctx) : null);
@@ -1371,8 +2172,11 @@
   function detCreateProblem(spec, cam, ctx, fresh) {
     if (spec.type !== "det") return null;
     if (zoneProblem(spec.zone, ctx)) return { code: "VALIDATION_FAILED", field: "zone" };
-    const ne = settingsErr(spec, spec);
+    const ne = settingsErr(spec, spec, ctx);
     if (ne) return Object.assign({ code: "VALIDATION_FAILED" }, ne);
+    const srv = neuralServer(spec, cam, fresh, ctx);
+    const nn = neuralErr(spec, spec, srv, ctx) || detB2Err(spec, spec, srv, ctx);
+    if (nn) return nn;
     const fam = spec.enabled !== false ? freshClash(spec, cam, fresh, ctx) : [];
     if (fam.length) return { code: "BUSY", field: "analyticsKind", params: akParams(fam) };
     if (!spec.builtin || !cam) return null;
@@ -1395,12 +2199,21 @@
     return null;
   }
 
+  // С 0.40.0: события камеры, которые поднимает серверный детектор other сверх other — x-events {analyticsKind: [коды]}
+  // у свойства analyticsKind вида детектора (vms.detector/1 1.3). Нет строки — только other
+  const akEvents = (u, ctx) => {
+    const p = props(u), ak = (((ctx.kinds.get(u.kind) || {}).schema || {}).properties || {}).analyticsKind || {};
+    return (p.detectorKind === "other" && !p.builtin && p.analyticsKind && (ak["x-events"] || {})[p.analyticsKind]) || [];
+  };
+  const DET_VISUAL = ["zone", "extraZones", "zoneTo", "objectSize", "plateWidth", "humanSize", "speedCalibArea", "scanWindow", "levelingRods"];
+  const DET_KEEP = ["detectorKind", "analyticsKind", "builtin", "template", "serverId", "stream", "enabled", "labels", "alarmKinds", "sensitivity"];
   const detector = {
+    eventsOf: (u, ctx) => akEvents(u, ctx).slice(),
     detOption, zoneProblem, sensProblem, conflictWith, conflictParams, akClash, akParams, detProblem, clashProblem, createProblem: detCreateProblem,
     beforeCreate(u, parent, ctx) {
       const s = specOf(u);
       const bad = detCreateProblem(s, parent && !parent.fresh ? recOf(parent, ctx) : null, ctx, parent && parent.fresh ? parent : null);
-      const text = bad && bad.field === "analyticsKind" ? "На сервере уже работает детектор несовместимого вида" : "Детектор этой камеры так не заводится";
+      const text = bad && bad.text ? bad.text : bad && bad.field === "analyticsKind" ? "На сервере уже работает детектор несовместимого вида" : "Детектор этой камеры так не заводится";
       if (bad) return ctx.problem(bad.code === "BUSY" ? 409 : 422, bad.code, text, bad.params ? { field: bad.field, params: bad.params } : { field: bad.field });
       // Серверный детектор без меток считает на сервере с GPU
       if (!s.builtin && !("labels" in props(u))) props(u).labels = ["gpu"];
@@ -1408,7 +2221,34 @@
     },
     beforeSet(u, patch, whole, ctx) {
       const rec = recOf(u, ctx), set = flat(patch);
-      return detProblem(rec, set, ctx) || settingsProblem(whole, set, ctx) || clashProblem(rec, set, ctx, whole);
+      const srv = whole ? neuralServer({ serverId: "serverId" in set ? set.serverId : rec.serverId, parentId: rec.parentId }, null, null, ctx) : null;
+      const nn = whole ? neuralErr(whole, set, srv, ctx) || detB2Err(whole, set, srv, ctx) : null;
+      return detProblem(rec, set, ctx) || settingsProblem(whole, set, ctx) || (nn ? ctx.problem(422, nn.code, nn.text, { field: nn.field, params: nn.params }) : null) || clashProblem(rec, set, ctx, whole);
+    },
+    // С профиля 1.9: схема объекта (GET /units/{uid}/schema) у детектора на сервере Windows без поля file у neuralNet и neuralFilter:
+    // свой файл нейросети — только у сервера Linux
+    // С профиля 1.10: processor — enum из устройств сервера детектора (computeDevices у vms.server/1 1.5)
+    unitSchema(u, schema, ctx) {
+      const srv = neuralServer({ serverId: props(u).serverId, parentId: u.parentId }, null, null, ctx), devs = computeServerDevices(srv, ctx);
+      const win = !!srv && srv.os === "windows", pr = schema.properties && schema.properties.processor;
+      if (!win && !(devs && pr)) return schema;
+      const out = clone(schema);
+      if (devs && pr) out.properties.processor.enum = devs.map((d) => d.id);
+      if (win) NEURAL_BLOCKS.forEach(([name]) => out.properties && out.properties[name] && out.properties[name].properties && delete out.properties[name].properties.file);
+      return out;
+    },
+    // С профиля 1.10 (пробел C15): сброс настроек детектора к умолчаниям. Как camera defaults, команда ничего не меняет: отдаёт поля,
+    // записанные у детектора, и null — значение, к которому они вернутся (нет поля — умолчание детектора). Интерфейс применяет их
+    // правкой PATCH /units/{uid}. Режимы: visual — то, что рисуют на кадре; config — остальное; all — всё. Не сбрасываются вид, сервер, поток, включение, метки, тревожные виды, чувствительность
+    actions: {
+      defaults(u, params, ctx) {
+        const mode = params.mode || "all", keep = new Set(DET_KEEP), out = {};
+        Object.entries(props(u)).forEach(([k, v]) => {
+          if (v === undefined || keep.has(k)) return;
+          if (mode === "all" || (mode === "visual") === DET_VISUAL.includes(k)) out[k] = null;
+        });
+        return { result: { mode, properties: out } };
+      },
     },
     // Поддетекторы (с 0.12.0) уходят с детектором — как строки незнакомых видов под камерой; тоже без отката, как удаление детектора
     dependents: (u, ctx) => ({ remove: cameraRows(u, ctx), detach: [] }),
@@ -1417,13 +2257,32 @@
   /* ===== vms.subdetector/1 (с 0.12.0) — поддетектор: дочерний объект вида subdet под детектором-трекером или детектором движения ===== */
 
   // Что принимает поддетекторы: движение, трекер объектов, нейросетевой трекер. null — не принимает
-  const subHost = (p) => (p.detectorKind === "motion" ? "motion" : p.detectorKind === "other" && (p.analyticsKind === "tracker" || p.analyticsKind === "neural") ? p.analyticsKind : null);
+  // С 0.40.0 — и контроль оператора (operatorControl): у него только поддетекторы из SUB_ONLY
+  // С профиля vms.subdetector/1 1.2 (пункт F122) — и номера (lpr), позы (pose), СИЗ (ppe), штрихкод (barcode), лица (faceTV,
+  // faceVA, faceVL — один родитель face: только поддетекторы из SUB_ONLY)
+  // С профиля 1.3 — и трекер людей (humanTracker, vms.detector/1 1.7)
+  const SUB_FAMILIES = ["tracker", "neural", "operatorControl", "pose", "ppe", "barcode", "humanTracker"];
+  const SUB_FACES = ["faceTV", "faceVA", "faceVL"];
+  const subHost = (p) => {
+    if (p.detectorKind === "motion" || p.detectorKind === "lpr") return p.detectorKind;
+    if (p.detectorKind !== "other") return null;
+    if (SUB_FAMILIES.includes(p.analyticsKind)) return p.analyticsKind;
+    return SUB_FACES.includes(p.analyticsKind) ? "face" : null;
+  };
+  // Какие виды поддетектора принимает родитель вида host (null — любые из схемы вида subdet, кроме правил subProblem)
+  const SUB_ONLY = { operatorControl: ["dwell", "enter", "line"], face: ["line", "enter", "dwell"] };
+  // Допустимые subdetectorKind под родителем вида host: перечень схемы вида subdet без запрещённых родителем
+  const subKindsFor = (host, kind, ctx) => {
+    const all = ((((ctx.kinds.get(kind) || {}).schema || {}).properties || {}).subdetectorKind || {}).enum || [];
+    return all.filter((k) => (SUB_ONLY[host] ? SUB_ONLY[host].includes(k) : true) && (k !== "abandoned" || host === "tracker"));
+  };
   // Свойства поддетектора целиком (p) под родителя вида host. Блокировки родителя не берёт: над ним может идти операция плана
   // с тем же детектором (ctx.lockedProblem без ctx.held отказал бы своей же операции — запрос про шаги потоков).
   // host undefined — правило родителя не проверяется (правка, которая не трогает subdetectorKind)
   function subProblem(p, host, ctx) {
     const bad = (code, field, extra) => ctx.problem(422, code, extra.message, { field, params: extra.params });
     if (host !== undefined && p.subdetectorKind === "abandoned" && host !== "tracker") return bad("NOT_SUPPORTED", "/properties/subdetectorKind", { message: "Оставленный предмет есть только у трекера объектов" });
+    if (host && SUB_ONLY[host] && !SUB_ONLY[host].includes(p.subdetectorKind)) return bad("NOT_SUPPORTED", "/properties/subdetectorKind", { message: "Этот детектор не принимает поддетектор такого вида", params: { reason: "subdetectorKind", allowed: SUB_ONLY[host].slice() } });
     // line и stripe (с 0.15.0) — линия: line или polyline; остальные виды — область rect или polygon
     const shape = (p.zone || {}).shape, wantLine = p.subdetectorKind === "line" || p.subdetectorKind === "stripe", isLine = shape === "line" || shape === "polyline";
     if (wantLine !== isLine) return bad("VALIDATION_FAILED", "/properties/zone", { message: wantLine ? "Для линии нужна зона line или polyline" : "Нужна зона rect или polygon", params: { reason: "shape" } });
@@ -1442,6 +2301,24 @@
   }
   const subdetector = {
     subHost, subProblem,
+    // С 0.40.0: GET /units/{uid}/creatable — схема вида kind под родителем parent, суженная под него, или null (схема вида как есть).
+    // Поддетектор под детектором, который их принимает: subdetectorKind — только допустимые значения (vms.subdetector/1 1.1)
+    schemaUnder(kind, parent, ctx) {
+      if (!ctx.kinds.profileOf(kind, "vms.subdetector/1") || !parent || !ctx.kinds.profileOf(parent.kind, "vms.detector/1")) return null;
+      const host = subHost(props(parent));
+      const sc = (ctx.kinds.get(kind) || {}).schema;
+      const prop = ((sc || {}).properties || {}).subdetectorKind;
+      if (!host || !prop) return null;
+      const out = JSON.parse(JSON.stringify(sc));
+      out.properties.subdetectorKind.enum = subKindsFor(host, kind, ctx);
+      return out;
+    },
+    // С профиля 1.2: GET /units/{uid}/creatable — под детектором, который поддетекторов не принимает, строка вида subdet —
+    // allowed: false, reason NOT_SUPPORTED (как отказ noSubdetectors при создании)
+    refuseUnder(kind, parent, ctx) {
+      if (!ctx.kinds.profileOf(kind, "vms.subdetector/1") || !parent || !ctx.kinds.profileOf(parent.kind, "vms.detector/1")) return null;
+      return subHost(props(parent)) ? null : "NOT_SUPPORTED";
+    },
     beforeCreate(u, parent, ctx) {
       const host = parent ? subHost(parent.fresh ? parent.properties || {} : props(parent)) : null;
       if (!host) return ctx.problem(422, "NOT_SUPPORTED", "Этот детектор поддетекторов не принимает", { field: "/parentId", params: { reason: "noSubdetectors" } });
@@ -1477,10 +2354,38 @@
     return null;
   }
 
+  // Зона и группа зон СКУД (профиль 1.2, пункт C35): зона собирает считыватели, группа — зоны, и всё из одной системы СКУД
+  // (корень — объект acfa без родителя). Считыватель — acfa_sensor с шаблоном tmpl.reader. Отказ — 422 VALIDATION_FAILED,
+  // field /properties/<readers|zones>, params.reason: duplicate, unknown (объекта нет), notReader (не считыватель), notZone (не зона), otherSystem (из другой системы), params.uid
+  const ZONE_REFS = { acfa_zone: "readers", acfa_zonegroup: "zones" };
+  const acsRoot = (x, ctx) => {
+    for (let i = 0; x && i < 32; i++, x = x.parentId ? ctx.units.get(x.parentId) : null) if (x.kind === "acfa" && !x.parentId) return x.uid;
+    return null;
+  };
+  function acsZoneProblem(kind, parent, list, ctx) {
+    const field = ZONE_REFS[kind];
+    if (!field || !Array.isArray(list)) return null;
+    const bad = (reason, uid, text) => ctx.problem(422, "VALIDATION_FAILED", text, { field: `/properties/${field}`, params: { reason, uid } });
+    const root = parent ? acsRoot(parent, ctx) : null;
+    for (const [i, id] of list.entries()) {
+      const x = ctx.units.get(id);
+      if (list.indexOf(id) !== i) return bad("duplicate", id, "Объект в списке один раз");
+      if (!x) return bad("unknown", id, "Объекта нет");
+      if (kind === "acfa_zone" && props(x).model !== "tmpl.reader") return bad("notReader", id, "В зону входят только считыватели");
+      if (kind === "acfa_zonegroup" && x.kind !== "acfa_zone") return bad("notZone", id, "В группу входят только зоны");
+      if (acsRoot(x, ctx) !== root) return bad("otherSystem", id, "Объект из другой системы СКУД");
+    }
+    return null;
+  }
   const acs = {
     unitOptionsFor, createProblem: acsCreateProblem,
     beforeCreate(u, parent, ctx) {
-      return acsCreateProblem(specOf(u), parent && !parent.fresh ? recOf(parent, ctx) : parent ? { type: parent.kind, fresh: true } : null, ctx);
+      return acsCreateProblem(specOf(u), parent && !parent.fresh ? recOf(parent, ctx) : parent ? { type: parent.kind, fresh: true } : null, ctx)
+        || acsZoneProblem(u.kind, parent && !parent.fresh ? parent : null, props(u)[ZONE_REFS[u.kind]], ctx);
+    },
+    beforeSet(u, patch, whole, ctx) {
+      const f = ZONE_REFS[u.kind];
+      return f && patch.properties && f in patch.properties ? acsZoneProblem(u.kind, u.parentId ? ctx.units.get(u.parentId) : null, whole[f], ctx) : null;
     },
     // Команды единицы — из её operations (шаблон unitOptions): нет у единицы — 409 DEVICE_REFUSED
     actions: { "*": commandAction },
@@ -1531,7 +2436,34 @@
 
   /* ===== vms.talk/1 — разговор через динамик ===== */
 
+  // Динамик (профиль 1.2, пункт A14). Динамик самого сервера — вид spk с родителем server: он один у сервера и без кодека
+  // (кодек, битрейт и сжатие — у динамика IP-устройства). Отказ — 422 VALIDATION_FAILED, params.reason: onlyOne (у сервера уже есть
+  // динамик; field /parentId), serverSpeaker (field — поле кодека)
+  const CODEC_FIELDS = ["audioCodec", "bitrate", "compression"];
+  function speakerProblem(u, parent, set, ctx) {
+    if (!parent || parent.kind !== "server") return null;
+    if (ctx.units.byParent(parent.uid).some((x) => x.kind === "spk" && x.uid !== u.uid)) return ctx.problem(422, "VALIDATION_FAILED", "У сервера один динамик", { field: "/parentId", params: { reason: "onlyOne" } });
+    const f = CODEC_FIELDS.find((k) => set[k] != null);
+    return f ? ctx.problem(422, "VALIDATION_FAILED", "У динамика сервера нет кодека, битрейта и сжатия", { field: f, params: { reason: "serverSpeaker" } }) : null;
+  }
   const talk = {
+    beforeCreate: (u, parent, ctx) => speakerProblem(u, parent && !parent.fresh ? parent : null, props(u), ctx),
+    beforeSet: (u, patch, whole, ctx) => speakerProblem(u, u.parentId ? ctx.units.get(u.parentId) : null, flat(patch), ctx),
+    beforeMove: (u, parentId, params, ctx) => speakerProblem(u, parentId ? ctx.units.get(parentId) : null, props(u), ctx),
+    // Проверка звука: сервер проигрывает первый файл списка в режиме динамика. Итог — как у любой команды, в status.observed.check
+    actions: {
+      check(u, params, ctx) {
+        const p = props(u), mode = p.playbackMode || "disabled", files = p.audioFiles || [];
+        const no = (reason) => ctx.problem(409, "DEVICE_REFUSED", "Звук проверить нельзя", { params: { reason } });
+        if (p.enabled === false) return no("disabled");
+        if (mode === "disabled") return no("noMode");
+        if (!files.length) return no("noAudio");
+        const result = { file: files[0].path, mode };
+        observedOf(u).check = { at: ctx.iso(ctx.now()), result };
+        ctx.send("entity.changed", { kind: u.kind, entityId: u.uid, version: u.version, payload: { status: true } });
+        return { result: clone(result) };
+      },
+    },
     start(rec, ctx) {
       const owner = rec.parentId || rec.id;
       const far = otherCluster(rec, owner, ctx);
@@ -1545,18 +2477,95 @@
 
   /* ===== vms.ptz/1 — PTZ: аренда движения и пресеты; PTZ — свойство камеры ===== */
 
-  // Аренда — на человека и камеру (ctx.state.ptz). Встроенный сервер камерами не движет: только срок
+  // Аренда — на человека и камеру (ctx.state.ptz). Встроенный сервер камерами не движет: срок и положение по сумме движений
   const leasesOf = (ctx) => ctx.state.ptz || (ctx.state.ptz = new Map());
   const ptzKind = (rec, ctx) => ctx.kinds.profileOf(rec.type, "vms.ptz/1");
   function ptzProblem(rec, ctx) {
     if (!ptzKind(rec, ctx) || !rec.ptz) return ctx.problem(422, "NOT_SUPPORTED", "У камеры нет PTZ", { field: "ptz" });
+    // Профиль 1.1: PTZ выключен администратором — поворота нет, как у камеры без PTZ
+    if (rec.ptzEnabled === false) return ctx.problem(422, "NOT_SUPPORTED", "PTZ камеры выключен", { field: "ptzEnabled" });
     return rec.online === false ? ctx.problem(409, "DEVICE_OFFLINE", "Камера без связи") : null;
   }
   const presetCameraProblem = (rec, ctx) => (ptzKind(rec, ctx) ? null : ctx.problem(422, "NOT_SUPPORTED", "Пресеты бывают только у камеры", { field: "ptz" }));
   const presetNotFound = (ctx) => ctx.problem(404, "NOT_FOUND", "Пресет не найден(а)");
+  // Профиль 1.2: положение камеры на стенде — сумма движений по аренде (ctx.state.ptzPos, на камеру). Скорость 1 за 10 с
+  // даёт 1 по оси; поворот идёт по кругу от -1 до 1, наклон и зум упираются в края. Последняя аренда сменяет прежнюю
+  const PTZ_RATE = 0.1;
+  const posOf = (rec, ctx) => {
+    const m = ctx.state.ptzPos || (ctx.state.ptzPos = new Map());
+    if (!m.has(rec.id)) m.set(rec.id, { pan: 0, tilt: 0, zoom: 0, move: null });
+    return m.get(rec.id);
+  };
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const round2 = (v) => Math.round(v * 100) / 100 || 0;
+  // stop: аренда кончилась (DELETE своей аренды); без stop идущее движение продолжается с нынешнего момента
+  function ptzSettle(rec, ctx, stop) {
+    const s = posOf(rec, ctx), m = s.move;
+    if (m) {
+      const t = Math.min(m.until, ctx.now()), sec = Math.max(0, t - m.at) / 1000;
+      s.pan = ((((s.pan + (m.v.pan || 0) * PTZ_RATE * sec + 1) % 2) + 2) % 2) - 1;
+      s.tilt = clamp(s.tilt + (m.v.tilt || 0) * PTZ_RATE * sec, -1, 1);
+      s.zoom = clamp(s.zoom + (m.v.zoom || 0) * PTZ_RATE * sec, 0, 1);
+      if (stop || ctx.now() >= m.until) s.move = null;
+      else m.at = t;
+    }
+    return s;
+  }
+  // Профиль 1.3 (пробел F40): туры камеры — по записи целиком. Схема проверила поля; здесь — то, что схема не скажет:
+  // id без повторов, запуск без оператора (idleStartSec) — у одного тура, пределы камеры tourMax и tourStepsMax.
+  // Пресет точки не проверяется: его могли удалить позже, консоль показывает такую точку ошибкой
+  function toursProblem(set, whole, ctx) {
+    if (!whole || !("tours" in set) || !Array.isArray(whole.tours)) return null;
+    const list = whole.tours, bad = (text, reason, params) => ctx.problem(422, "VALIDATION_FAILED", text, { field: "/properties/tours", params: Object.assign({ reason }, params) });
+    const ids = list.map((t) => t.id), twice = ids.find((x, i) => ids.indexOf(x) !== i);
+    if (twice !== undefined) return bad("У двух туров один id", "duplicateId", { id: twice });
+    const idle = list.filter((t) => t.idleStartSec != null);
+    if (idle.length > 1) return bad("Запускаться сам, когда камерой не управляют, может только один тур", "idleTwice", { ids: idle.map((t) => t.id) });
+    if (whole.tourMax != null && list.length > whole.tourMax) return bad("Туров больше, чем позволяет камера", "tourMax", { max: whole.tourMax });
+    const long = whole.tourStepsMax != null ? list.find((t) => t.steps.length > whole.tourStepsMax) : null;
+    if (long) return bad("Точек в туре больше, чем позволяет камера", "tourStepsMax", { id: long.id, max: whole.tourStepsMax });
+    return null;
+  }
+
+  // Профиль 1.4 (пункт A10): tagTrack по записи целиком. Число точек (minItems, maxItems) и поля судит схема. Здесь: обзорная камера —
+  // существующий объект профиля vms.camera/1, не PTZ и не сама камера (field /properties/tagTrack/overviews/<i>/uid); точки не на
+  // одной линии — ни в кадре обзорной камеры (x, y), ни в положениях PTZ (pan, tilt): field …/points, params.reason collinear
+  const collinear = (pts) => {
+    let a = pts[0], b = pts[0], far = 0;
+    pts.forEach((p) => pts.forEach((q) => {
+      const dist = Math.hypot(p[0] - q[0], p[1] - q[1]);
+      if (dist > far) { far = dist; a = p; b = q; }
+    }));
+    return far < 1e-9 || pts.every((p) => Math.abs((b[0] - a[0]) * (a[1] - p[1]) - (a[0] - p[0]) * (b[1] - a[1])) / far < 1e-3);
+  };
+  function tagTrackProblem(set, self, whole, ctx) {
+    if (!whole || !("tagTrack" in set) || !whole.tagTrack || !Array.isArray(whole.tagTrack.overviews)) return null;
+    const bad = (i, at, text, reason, params) => ctx.problem(422, "VALIDATION_FAILED", text, { field: `/properties/tagTrack/overviews/${i}/${at}`, params: Object.assign({ reason }, params) });
+    const list = whole.tagTrack.overviews;
+    for (let i = 0; i < list.length; i++) {
+      const o = list[i], cam = ctx.units.get(o.uid);
+      if (o.uid === self.uid) return bad(i, "uid", "Обзорная камера — не сама камера", "self", { uid: o.uid });
+      if (!cam || !ctx.kinds.profileOf(cam.kind, "vms.camera/1")) return bad(i, "uid", `Обзорной камеры ${o.uid} нет`, "unknown", { uid: o.uid });
+      if ((cam.properties || {}).ptz) return bad(i, "uid", `«${cam.name}» — PTZ-камера: обзорной она быть не может`, "ptz", { uid: o.uid });
+      const pts = o.points || [];
+      if (collinear(pts.map((p) => [p.x, p.y]))) return bad(i, "points", "Точки в кадре обзорной камеры лежат на одной линии", "collinear", { space: "frame" });
+      if (collinear(pts.map((p) => [p.pan, p.tilt]))) return bad(i, "points", "Положения PTZ лежат на одной линии", "collinear", { space: "ptz" });
+    }
+    return null;
+  }
 
   const ptz = {
     problem: ptzProblem,
+    // Новая камера (POST /units): tagTrack — те же проверки, что у правки
+    beforeCreate: (u, parent, ctx) => tagTrackProblem(props(u), u, props(u), ctx),
+    beforeSet(u, patch, whole, ctx) {
+      return toursProblem(flat(patch), whole, ctx) || tagTrackProblem(flat(patch), u, whole, ctx);
+    },
+    // Команда ptz.test (пункт A12): камера поворачивается на один шаг и возвращается. Встроенный сервер камерой не движет:
+    // проверяет, что поворот возможен (есть PTZ, он включён, камера на связи), и отвечает сразу
+    actions: {
+      "ptz.test": (u, params, ctx) => ptzProblem(Object.assign({ id: u.uid, type: u.kind }, props(u), { online: (u.status || {}).link !== "offline" }), ctx) || { result: {} },
+    },
     // PUT presets/{n}: Problem | {same} — записи менять не надо | {presets} — новый состав (применяет сервер)
     put(rec, n, body, ctx) {
       // Имя устройству не идёт: связь и ptz его не судят
@@ -1568,10 +2577,17 @@
       if (!Number.isInteger(n) || n < 1) return ctx.problem(422, "VALIDATION_FAILED", "Номер пресета — с 1", { field: "n" });
       if (rec.presetMax != null && n > rec.presetMax) return presetNotFound(ctx);
       const had = (rec.presets || []).find((x) => x.n === n);
-      // Без имени — положение: встроенный сервер камерами не движет, запись появляется с пустым именем
-      if (!named && had) return { same: true };
-      const name = named ? String(body.name).trim() : "";
-      return { presets: (rec.presets || []).filter((x) => x.n !== n).map(clone).concat([{ n, name }]) };
+      let entry;
+      if (named) {
+        // Только имя: положение и savedOnDevice прежние; новой записи положения нет — savedOnDevice: false (профиль 1.2)
+        entry = had ? Object.assign(clone(had), { name: String(body.name).trim() }) : { n, name: String(body.name).trim(), savedOnDevice: false };
+      } else {
+        // Без имени — положение: камера записывает нынешнее положение стенда, имя прежнее, у новой записи пустое
+        const s = ptzSettle(rec, ctx);
+        entry = Object.assign(had ? clone(had) : { n, name: "" }, { savedOnDevice: true, pan: round2(s.pan), tilt: round2(s.tilt), zoom: round2(s.zoom) });
+        if (had && ["savedOnDevice", "pan", "tilt", "zoom"].every((k) => had[k] === entry[k])) return { same: true };
+      }
+      return { presets: (rec.presets || []).filter((x) => x.n !== n).map(clone).concat([entry]) };
     },
     // DELETE presets/{n}: запись снимается всегда; просьба камере забыть положение у встроенного сервера не моделируется
     drop(rec, n, ctx) {
@@ -1586,10 +2602,14 @@
       if (bad) return bad;
       const expiresAt = ctx.iso(ctx.now() + body.ttlSec * 1000);
       leasesOf(ctx).set(`${rec.id}:${me}`, expiresAt);
+      ptzSettle(rec, ctx).move = { me, at: ctx.now(), until: ctx.now() + body.ttlSec * 1000, v: { pan: body.pan, tilt: body.tilt, zoom: body.zoom } };
       return { status: 200, body: { expiresAt } };
     },
     release(rec, me, ctx) {
       leasesOf(ctx).delete(`${rec.id}:${me}`);
+      // Стоп только своей аренды: движение другого человека идёт дальше
+      const m = posOf(rec, ctx).move;
+      ptzSettle(rec, ctx, !m || m.me === me);
       return { status: 204, body: null };
     },
   };
@@ -1863,7 +2883,9 @@
     const arcs = new Set(active.map((c) => props(c).archiveId || null));
     const first = active[0] || cams[0];
     const archiveId = all && arcs.size === 1 ? [...arcs][0] : st.archiveId != null ? st.archiveId : first ? props(first).archiveId || null : null;
-    return { mode: all ? "all" : "off", archiveId, speedLimitMbps: st.speedLimitMbps || 0, excludedCameras: excluded };
+    // frameSkip (профиль 1.3, пункт B12): прореживание всего, что сервер забирает с хранилища; нет значения — все кадры (none),
+    // и в ответе поля нет, как до 1.3
+    return Object.assign({ mode: all ? "all" : "off", archiveId, speedLimitMbps: st.speedLimitMbps || 0 }, st.frameSkip ? { frameSkip: st.frameSkip } : {}, { excludedCameras: excluded });
   }
   // Сколько живёт запись на устройстве: объём / (около 43 ГБ в сутки на камеру); без объёма устройство не стирает (null)
   function edgeKeepMs(u, ctx) {
@@ -2143,6 +3165,9 @@
       if ("mode" in set && set.mode == null) set.mode = "off";   // mode: null — как replication: null, выключено
       if ("excludedCameras" in set && set.excludedCameras == null) set.excludedCameras = [];
       if ("speedLimitMbps" in set && set.speedLimitMbps == null) set.speedLimitMbps = 0;
+      if ("frameSkip" in set && set.frameSkip == null) set.frameSkip = "none";
+      // Смена прореживания (профиль 1.3) — тоже replication.changed, хотя камер она не трогает
+      ctx.state.edgeSkip = "frameSkip" in set && set.frameSkip !== (edgeRepOf(u, ctx).frameSkip || "none") ? u.uid : null;
       const bad = edgeProblem(u, set, ctx);
       if (bad) return bad;
       const cur = edgeRepOf(u, ctx);
@@ -2154,8 +3179,10 @@
       return null;
     },
     afterSet(u, before, ctx) {
-      const it = ctx.state.edgeIntent;
+      const it = ctx.state.edgeIntent, skip = ctx.state.edgeSkip;
       ctx.state.edgeIntent = null;
+      ctx.state.edgeSkip = null;
+      if (before && skip === u.uid && (!it || it.uid !== u.uid)) return edgeChanged(u, ctx);
       if (!before || !it || it.uid !== u.uid) return;
       edgeSync(u, ctx, it);
       edgeKick(u, ctx);
@@ -2182,14 +3209,19 @@
       const camOpts = recOf(u, ctx).resOptions;
       return { result: { streams: camStreamUnits(u, ctx).map((s, i) => Object.assign({ uid: s.uid, streamId: props(s).streamId }, streamDefault(props(s), i, camOpts))) } };
     },
+    // Камера сообщает то, что хранит сервер, кроме того, что задаёт стенд (stand.deviceConfig): ключ — uid потока или камеры.
+    // Поля нет у сервера и у стенда — камера его не сообщила
     readConfig(u, params, ctx) {
       const told = (ctx.db.stand || {}).deviceConfig || {};
+      const pick = (names, p, d) => Object.fromEntries(names.map((k) => [k, d[k] !== undefined ? d[k] : p[k]]));
+      const cp = props(u), cd = told[u.uid] || {};
       return {
         result: {
           streams: camStreamUnits(u, ctx).map((s) => {
             const p = props(s), d = told[s.uid] || {};
-            return stripUndefined({ uid: s.uid, streamId: p.streamId, res: d.res !== undefined ? d.res : p.res, fps: d.fps !== undefined ? d.fps : p.fps });
+            return stripUndefined(Object.assign({ uid: s.uid, streamId: p.streamId }, pick(["res", "fps", ...STREAM_DEV], p, d)));
           }),
+          properties: stripUndefined(pick(camDevNames(u, ctx), cp, cd)),
         },
       };
     },
@@ -2198,17 +3230,21 @@
   /* ===== vms.webserver/1 — веб-сервер и RTSP-сервер сервера ===== */
 
   // Умолчания свойства webServer: поля нет — значение отсюда, как в Axxon One 3.0 «Свойства веб-сервера»
-  const WEB_DEFAULT = { enabled: true, httpPort: 80, httpsPort: 443, urlPrefix: "/", cors: false, recompress: false, rtspPort: 554, rtspHttpPort: 8554 };
-  const WEB_PORTS = ["httpPort", "httpsPort", "rtspPort", "rtspHttpPort"];
+  // С профиля 1.1 — и ONVIF-сервер: onvifPort (нет поля — 8081) и onvifEnabled (только чтение: встроенный сервер ONVIF держит всегда)
+  const WEB_DEFAULT = { enabled: true, httpPort: 80, httpsPort: 443, urlPrefix: "/", cors: false, recompress: false, rtspPort: 554, rtspHttpPort: 8554, onvifPort: 8081, onvifEnabled: true };
+  const WEB_PORTS = ["httpPort", "httpsPort", "rtspPort", "rtspHttpPort", "onvifPort"];
   // Порты видео для браузера: 9001 и по одному на ядро. У встроенного сервера — 8 ядер у каждого сервера
   const WEB_CORES = 8;
   const webOf = (p) => Object.assign({}, WEB_DEFAULT, (p && p.webServer) || {});
   const webReserved = () => ({ from: 9001, to: 9001 + WEB_CORES });
   // Ключ лежит в секретах сервера (как пароли): в объекте и в ответах его нет
   const WEB_KEY = "webPrivateKey";
-  function webPortsProblem(w, ctx) {
+  // onvifPort (с 1.1) сверяется, только когда он записан в объекте: умолчание 8081 порт не занимает, иначе прежний запрос
+  // (httpPort: 8081 у сервера без onvifPort) получил бы новый отказ — это ломающая правка
+  function webPortsProblem(w, ctx, stored) {
     const res = webReserved(), seen = new Map();
     for (const k of WEB_PORTS) {
+      if (k === "onvifPort" && !(stored && stored.onvifPort != null)) continue;
       const p = w[k], at = `/properties/webServer/${k}`;
       if (p >= res.from && p <= res.to) return ctx.problem(422, "PORT_TAKEN", `Порты ${res.from}–${res.to} веб-сервер занимает под видео`, { field: at, params: { port: p, other: "webReservedPorts" } });
       if (seen.has(p)) return ctx.problem(422, "PORT_TAKEN", `Порт ${p} уже занимает ${seen.get(p)}`, { field: at, params: { port: p, other: seen.get(p) } });
@@ -2270,13 +3306,25 @@
       if (!patch.properties || !("webServer" in patch.properties)) return null;
       const merge = (a, b) => (b === null ? null : Object.entries(b || {}).reduce((o, [k, x]) => (x === null ? delete o[k] : (o[k] = x), o), Object.assign({}, a || {})));
       const next = (ctx.planSteps || []).slice(1).filter((p) => "webServer" in p).reduce((w, p) => merge(w, p.webServer), whole.webServer);
-      return webPortsProblem(webOf({ webServer: next }), ctx);
+      return webPortsProblem(webOf({ webServer: next }), ctx, next);
     },
     actions: {
       // Сертификат и ключ HTTPS: check — только проверка и сведения. Ключ — в секреты сервера; в журнал и ответы он не идёт
       "webcert.set"(u, params, ctx) {
+        // С профиля 1.2: файлы PEM на этом сервере (certificatePath, privateKeyPath) вместо текста. Сервер читает их сейчас;
+        // отказ по содержимому — у поля пути
+        const viaPath = {};
+        for (const [text, at] of [["certificate", "certificatePath"], ["privateKey", "privateKeyPath"]]) {
+          if (params[at] === undefined) continue;
+          if (params[text] !== undefined) return ctx.problem(422, "VALIDATION_FAILED", "Нужен текст PEM или путь к файлу, не оба", { field: at, params: { reason: "both" } });
+          const f = fileAt(u, params[at], ctx);
+          if (!f.node || f.node.type !== "file") return ctx.problem(422, "VALIDATION_FAILED", "На сервере нет такого файла", { field: at, params: { reason: "notFound" } });
+          params = Object.assign({}, params, { [text]: f.node.content || "" });
+          viaPath[text] = at;
+        }
+        if (viaPath.certificate && !params.certificateName) params = Object.assign({}, params, { certificateName: params.certificatePath.split(/[\\/]/).pop() });
         const bad = webCertProblem(params, ctx);
-        if (bad) return bad;
+        if (bad) return viaPath[bad.body.field] ? ctx.problem(bad.status, bad.body.code, bad.body.message, { field: viaPath[bad.body.field] }) : bad;
         const info = Object.assign(webCertInfo(params.certificate, ctx.now()), params.certificateName ? { fileName: params.certificateName } : {});
         if (params.check) return { result: info };
         info.uploadedAt = ctx.iso(ctx.now());
@@ -2299,12 +3347,158 @@
   // /scenarios, /relays зовут обработчики области в server.js (AREA_API); хуков записи объекта у этих профилей нет
   const discovery = {}, scenarios = {}, relays = {};
 
+  /* ===== vms.input/1 — пульт CCTV (пункты A17 и F18) ===== */
+
+  // Каталог действий и наборы кнопок моделей лежат в схеме вида (actionCatalog.default, allOf по model): один источник для клиента и сервера.
+  // Назначения bindings {действие: кнопка} судим внутри одного пульта. Отказ — 422 VALIDATION_FAILED, field /properties/bindings/<действие>,
+  // params.reason: unknownAction (действия нет в каталоге), unknownButton (кнопки нет у модели), globalButton (кнопка из функции global
+  // стоит и в другой функции; params.other — действие global), duplicate (в одной функции одна кнопка у двух действий; params.other —
+  // первое), fixed (у модели кнопки не переназначаются; field /properties/bindings). Список кнопок в params.button
+  const inputKind = (ctx) => (ctx.kinds.get("input.keyboard") || {}).schema || {};
+  const inputCatalog = (ctx) => (((inputKind(ctx).properties || {}).actionCatalog || {}).default || []);
+  const inputModel = (model, ctx) => {
+    const x = (inputKind(ctx).allOf || []).find((a) => ((((a.if || {}).properties || {}).model) || {}).const === model);
+    return x ? x.then.properties.bindings : null;
+  };
+  function bindingsProblem(model, bindings, ctx) {
+    const blk = inputModel(model, ctx), cat = new Map(inputCatalog(ctx).map((a, i) => [a.id, Object.assign({ at: i }, a)]));
+    const bad = (action, reason, text, params) => ctx.problem(422, "VALIDATION_FAILED", text, { field: `/properties/bindings/${action}`, params: Object.assign({ reason }, params || {}) });
+    const rows = Object.entries(bindings || {}).filter(([, b]) => b != null);
+    for (const [a, b] of rows) {
+      if (!cat.has(a)) return bad(a, "unknownAction", "Такого действия нет в каталоге", { button: b });
+      if (blk && !blk.additionalProperties.enum.includes(b)) return bad(a, "unknownButton", "У модели нет такой кнопки", { button: b });
+    }
+    const sorted = rows.sort((x, y) => cat.get(x[0]).at - cat.get(y[0]).at);
+    for (const [i, [a, b]] of sorted.entries()) {
+      const fn = cat.get(a).function;
+      const g = fn === "global" ? null : sorted.find(([c, d]) => d === b && cat.get(c).function === "global");
+      if (g) return bad(a, "globalButton", "Кнопка общей функции не назначается в другой", { button: b, other: g[0] });
+      const same = sorted.slice(0, i).find(([c, d]) => d === b && cat.get(c).function === fn);
+      if (same) return bad(a, "duplicate", "В одной функции одна кнопка — одно действие", { button: b, other: same[0] });
+    }
+    return null;
+  }
+  const input = {
+    // Новый пульт: назначения модели по умолчанию, на связи, включён. Свои назначения проверяет bindingsProblem
+    beforeCreate(u, parent, ctx) {
+      const p = props(u), blk = inputModel(p.model, ctx);
+      if (!blk) return null;
+      if (p.bindings == null) p.bindings = clone(blk.default || {});
+      else if (blk.readOnly) return ctx.problem(422, "VALIDATION_FAILED", "У модели кнопки не переназначаются", { field: "/properties/bindings", params: { reason: "fixed" } });
+      if (!("enabled" in p)) p.enabled = true;
+      statusOf(u).link = "online";
+      return bindingsProblem(p.model, p.bindings, ctx);
+    },
+    // Правка bindings: у модели с неизменяемыми кнопками — отказ (в том числе null); null у остальных — назначения по умолчанию
+    beforeSet(u, patch, whole, ctx) {
+      if (!patch.properties || !("bindings" in patch.properties)) return null;
+      const blk = inputModel(props(u).model, ctx);
+      if (blk && blk.readOnly) return ctx.problem(422, "VALIDATION_FAILED", "У модели кнопки не переназначаются", { field: "/properties/bindings", params: { reason: "fixed" } });
+      // Сброс: старые действия снимаются (null в Merge Patch), назначения модели ставятся
+      const reset = patch.properties.bindings === null;
+      const next = reset ? clone((blk && blk.default) || {}) : whole.bindings;
+      if (reset) patch.properties.bindings = Object.assign(Object.fromEntries(Object.keys(props(u).bindings || {}).map((k) => [k, null])), next);
+      return bindingsProblem(props(u).model, next, ctx);
+    },
+  };
+
+  /* ===== Опции домена — свойства вида domain (пункты B16, B20, D53, F56, F352, F383; ответ владельца 2026-11-16) ===== */
+
+  // Профили по группам опций: vms.domain.storage/1 (keep), vms.domain.ptz/1 (ptz), vms.domain.time/1 (ntp) сервер только
+  // хранит. Проверки — только когда правка трогает группу: прежние правки домена (имя) они не задевают.
+  // Отказ — 422 VALIDATION_FAILED, field — JSON Pointer поля, params.reason — почему
+  const optBad = (ctx, field, text, params) => ctx.problem(422, "VALIDATION_FAILED", text, { field, params: params || {} });
+  const optTouched = (patch, name) => !!(patch && patch.properties && patch.properties[name] !== undefined);
+  // vms.domain.alarms/1: тревога на весь домен — коды событий видов, как alarms.domain в /settings
+  function domainAlarmsProblem(p, ctx) {
+    const list = ((p || {}).alarm || {}).domainEvents;
+    if (!Array.isArray(list)) return null;
+    const known = ctx.eventCodes(), bad = list.find((k) => !known.has(k));
+    return bad === undefined ? null : optBad(ctx, "/properties/alarm/domainEvents", "Такого вида события нет", { value: bad });
+  }
+  const domainAlarms = {
+    beforeCreate: (u, parent, ctx) => domainAlarmsProblem(props(u), ctx),
+    beforeSet: (u, patch, whole, ctx) => (optTouched(patch, "alarm") ? domainAlarmsProblem(whole, ctx) : null),
+  };
+  // vms.domain.maps/1: zoomMin ≤ zoomDefault ≤ zoomMax у заданных полей
+  function domainMapProblem(p, ctx) {
+    const m = (p || {}).map || {};
+    const z = [m.zoomMin, m.zoomDefault, m.zoomMax].filter((x) => Number.isInteger(x));
+    return z.every((x, i) => !i || z[i - 1] <= x) ? null : optBad(ctx, "/properties/map", "Масштабы карты не по порядку: наименьший, при открытии, наибольший", { reason: "zoomOrder" });
+  }
+  const domainMaps = {
+    beforeCreate: (u, parent, ctx) => domainMapProblem(props(u), ctx),
+    beforeSet: (u, patch, whole, ctx) => (optTouched(patch, "map") ? domainMapProblem(whole, ctx) : null),
+  };
+  // vms.domain.export/1: область водяного знака и файлы шаблона (POST /files). Файл после записи сервер забирает себе
+  const EXPORT_FILES = { backgroundFileId: ["image/png"], watermarkFileId: ["image/png", "image/jpeg", "image/bmp"] };
+  const EXPORT_FILE_MAX = 1024 * 1024;
+  function domainExportProblem(given, p, ctx) {
+    const x = (p || {}).export || {};
+    const areaBad = (a) => !!a && (a.left >= a.right || a.top >= a.bottom);
+    if (areaBad(x.watermarkArea)) return optBad(ctx, "/properties/export/watermarkArea", "Левая и верхняя границы области — меньше правой и нижней", { reason: "area" });
+    // Места блоков PDF (комментарий, кадр, дата и время): те же границы, что у области знака
+    const block = Object.keys(x.blocks || {}).find((k) => areaBad(x.blocks[k]));
+    if (block) return optBad(ctx, `/properties/export/blocks/${block}`, "Левая и верхняя границы блока — меньше правой и нижней", { reason: "area" });
+    for (const [name, types] of Object.entries(EXPORT_FILES)) {
+      const id = (given || {})[name];
+      if (id == null) continue;
+      const field = `/properties/export/${name}`, f = ctx.fileOf(id);
+      if (!f) return optBad(ctx, field, "Такого файла нет", { id });
+      if (f.expired) return ctx.problem(410, "FILE_EXPIRED", "Срок файла вышел: загрузить файл заново", { field, params: { id } });
+      if (!types.includes(f.type)) return optBad(ctx, field, "Файл не того типа", { reason: "fileType", id, types: types.slice() });
+      if (f.size > EXPORT_FILE_MAX) return optBad(ctx, field, "Файл больше 1 МБ", { reason: "fileSize", id, limit: EXPORT_FILE_MAX });
+    }
+    return null;
+  }
+  const domainExport = {
+    beforeCreate: (u, parent, ctx) => domainExportProblem(props(u).export, props(u), ctx),
+    // Проверяются только присланные файлы: файл, который сервер уже забрал, правка других полей не трогает
+    beforeSet: (u, patch, whole, ctx) => (optTouched(patch, "export") ? domainExportProblem(patch.properties.export, whole, ctx) : null),
+    afterSet(u, before, ctx) {
+      const x = props(u).export || {};
+      Object.keys(EXPORT_FILES).forEach((name) => { if (x[name] != null) ctx.fileClaim(x[name]); });
+    },
+  };
+
+  /* ===== Демо-плагин demo_gateway — шлюз вызывных панелей под сервером (пункт F82; вид стенда без профиля) ===== */
+
+  // Что «находит» шлюз командой discover: список стенда, постоянный. Первая панель уже заведена в наборе demo под шлюзом
+  // (тот же ip и port) — по ней интерфейс показывает «Уже добавлено»
+  const GATEWAY_FOUND = [
+    { vendor: "Beward", model: "DKS15120", firmware: "3.2.1", ip: "192.168.1.201", port: 5060, mac: "00:1A:2B:3C:4D:01" },
+    { vendor: "Akuvox", model: "R20A", firmware: "20.30.2.115", ip: "192.168.1.202", port: 5060, mac: "0C:11:05:1A:2B:02" },
+    { vendor: "Hikvision", model: "DS-KV6113-WPE1", firmware: "2.2.45", ip: "192.168.1.203", port: 5060, mac: "BC:AD:28:3C:4D:03" },
+    { vendor: "Dahua", model: "VTO2202F-P", firmware: "4.300.0000000.4", ip: "192.168.1.204", port: 5060, mac: "3C:EF:8C:1A:2B:04" },
+  ];
+  // Сервер, где работает объект плагина: первый объект вида server вверх по цепочке родителей (шлюз → сервер). Сервера в цепочке
+  // нет — null, проверки связи нет. Свойства serverId у вида плагина нет: связь с системой — только parentId (запрос владельца 203506Z)
+  function hostServer(u, ctx) {
+    for (let p = u.parentId ? ctx.units.get(u.parentId) : null; p; p = p.parentId ? ctx.units.get(p.parentId) : null) if (p.kind === "server") return ctx.byId("servers", p.uid);
+    return null;
+  }
+  const gateway = {
+    actions: {
+      // Поиск устройств плагином на сервере шлюза: сервер без связи — 409 SERVER_OFFLINE, шлюз выключен — 409 DEVICE_REFUSED
+      discover(u, params, ctx) {
+        const s = hostServer(u, ctx);
+        if (offline(s)) return ctx.problem(409, "SERVER_OFFLINE", "Сервер не отвечает");
+        if (props(u).enabled === false) return ctx.problem(409, "DEVICE_REFUSED", "Шлюз выключен: устройства не найти", { params: { reason: "disabled" } });
+        return { result: { items: clone(GATEWAY_FOUND) } };
+      },
+    },
+  };
+  // Хуки видов стенда без профиля — по коду вида (демо-плагины набора): сервер зовёт их после хуков профилей вида
+  const KINDS = { "demo_gateway/GATEWAY": gateway };
+
   const HOOKS = {
+    "vms.domain.storage/1": {}, "vms.domain.ptz/1": {}, "vms.domain.time/1": {}, "vms.domain.video/1": {},
+    "vms.domain.alarms/1": domainAlarms, "vms.domain.maps/1": domainMaps, "vms.domain.export/1": domainExport,
     "vms.discovery/1": discovery, "vms.scenarios/1": scenarios, "vms.relays/1": relays,
     "core.domain/1": domain, "vms.server/1": server, "core.folder/1": folder, "vms.archive/1": archive, "vms.volume/1": volume,
     "vms.camera/1": camera, "vms.stream/1": stream, "vms.detector/1": detector, "vms.subdetector/1": subdetector, "vms.acs/1": acs,
     "vms.live/1": live, "vms.ptz/1": ptz, "vms.talk/1": talk, "vms.timeline/1": timeline, "vms.pos/1": pos, "vms.edge/1": edge,
-    "vms.webserver/1": webserver,
+    "vms.webserver/1": webserver, "vms.input/1": input,
   };
 
   // Действия правил без объекта из мира VMS (клиент консоли: раскладка, звук, голос, вид, программа) — движку правил
@@ -2313,12 +3507,14 @@
     { source: "client", action: "layout", fields: ["layoutId", "roleId"] },
     { source: "client", action: "sound", fields: ["file", "roleId"] },
     { source: "client", action: "voice", fields: ["roleId"] },
+    { source: "client", action: "sound.stop", fields: ["roleId"] },
+    { source: "client", action: "voice.stop", fields: ["roleId"] },
     { source: "client", action: "view", fields: ["view", "roleId"] },
     { source: "client", action: "program", fields: ["path", "roleId"] },
   ];
 
-  // DEVICE — хуки всех видов таблицы devices: сервер зовёт их первыми, затем хуки профилей вида
-  const api = { HOOKS, DEVICE: device, RULE_ACTIONS, flat, isProblem };
+  // DEVICE — хуки всех видов таблицы devices: сервер зовёт их первыми, затем хуки профилей вида, затем KINDS — хук вида по коду
+  const api = { HOOKS, DEVICE: device, KINDS, RULE_ACTIONS, flat, isProblem };
   if (typeof window !== "undefined") window.ConsolemProfiles = api;
   if (typeof module !== "undefined") module.exports = api;
 })();

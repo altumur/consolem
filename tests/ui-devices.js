@@ -101,11 +101,12 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   await confirmWith(1);
   ok(await until(() => camDetectors(cam).length === dets0, 30000), "детектор удалён по истечении отсчёта");
   ok((await API.raw("GET", "/units/" + det.id)).status === 404, "на сервере — нет");
-  // Вкладка «Сеть» сервера: поиск и добавление нового
-  const s = d1.servers.find((x) => x.online !== false && serverArchives(x.id).length);
+  // Поиск в сети и добавление нового — в таблице хранилища (у сервера таблицы — только камеры системы, без поиска в сети)
+  const s0 = d1.servers.find((x) => x.online !== false && serverArchives(x.id).length);
+  const s = serverArchives(s0.id)[0];
   pick(s.id);
   lanEnsure(find(s.id).n);
-  ok(lan.state === "searching", "поиск на вкладке «Сеть»");
+  ok(lan.state === "searching", "поиск в сети в таблице хранилища");
   ok(await until(() => lan.state === "done" && lan.net.length > 0), "найдено в сети: " + lan.net.length);
   const net = lan.net.find((r) => !lanRows(find(s.id).n).some((x) => x.kind === "sys" && x.ip === r.ip)) || lan.net[0];
   const key = "n:" + net.id;
@@ -115,7 +116,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(await until(() => devicePool.length === before2 + 1), "добавлено из «Сети»");
   const nd = devicePool[devicePool.length - 1];
   const rec = await uiRec(nd.id);
-  ok(rec.archiveId === lan.arch && rec.serverId === s.id, "на сервере: пишет в хранилище сервера, сервер — " + (rec.serverId === s.id));
+  ok(rec.archiveId === s.id && rec.serverId === s0.id, `на сервере: пишет в это хранилище (${rec.archiveId === s.id}), сервер хранилища (${rec.serverId === s0.id})`);
   // Введённое в «Найденных» и свёрнутый узел переживают перечитывание всего кэша
   let did = null, fr = null;
   for (const k of Object.keys(found)) {

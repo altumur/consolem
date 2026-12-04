@@ -1,10 +1,11 @@
 {
  "id": "vms.talk/1",
- "version": "1.0",
+ "version": "1.3",
  "label": "Разговор",
  "owner": "mockup",
  "reviewers": [
-  "w2c"
+  "w2c",
+  "ngp"
  ],
  "uses": [],
  "properties": {
@@ -29,13 +30,109 @@
     "readOnly": true
    },
    "meaning": "«Короткое имя»: Номер для показа в дереве («3.3.1») (только чтение)",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
+  },
+  "audioFiles": {
+   "schema": {
+    "type": "array",
+    "maxItems": 100,
+    "items": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "path"
+     ],
+     "properties": {
+      "path": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 1024,
+       "description": "Путь к файлу на сервере"
+      },
+      "name": {
+       "type": "string",
+       "maxLength": 255,
+       "description": "Имя файла для показа; нет — берётся из пути"
+      },
+      "sizeBytes": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "extension": {
+       "type": "string",
+       "maxLength": 16
+      }
+     }
+    }
+   },
+   "meaning": "Звуковые файлы динамика: `path` — путь на сервере, `name`, `sizeBytes`, `extension` — для показа. Действие правила `play` берёт файл из списка. Список заменяется целиком",
+   "since": "1.2"
+  },
+  "playbackMode": {
+   "schema": {
+    "type": "string",
+    "enum": [
+     "disabled",
+     "server",
+     "client"
+    ]
+   },
+   "meaning": "Где звучит файл: `server` — динамик сервера, `client` — у оператора, `disabled` — отключён. Нет поля — `disabled`. В Axxon One — «Режим воспроизведения»",
+   "since": "1.2"
+  },
+  "volume": {
+   "schema": {
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 100
+   },
+   "meaning": "Громкость, 0–100 %. Нет поля — 100",
+   "since": "1.2"
+  },
+  "audioCodec": {
+   "schema": {
+    "type": "string"
+   },
+   "meaning": "Кодек динамика IP-устройства. У динамика сервера кодека нет",
+   "since": "1.2"
+  },
+  "bitrate": {
+   "schema": {
+    "type": "integer",
+    "minimum": 0
+   },
+   "meaning": "Битрейт кодека, бит/с. Только у динамика IP-устройства",
+   "since": "1.2"
+  },
+  "compression": {
+   "schema": {
+    "type": "string",
+    "enum": [
+     "ulaw",
+     "alaw"
+    ]
+   },
+   "meaning": "Алгоритм сжатия G.711: `ulaw` или `alaw`. Только у динамика IP-устройства",
+   "since": "1.2"
   }
  },
  "apis": [
   "talk"
  ],
  "changes": [
+  {
+   "version": "1.3",
+   "what": "Пробелы D14, DX2 (контракт 0.45.0). Команда вида `spk` `play`: `until` (`file` — как раньше, `time`, `endEvent`), `seconds`, `endEvents`; новая команда `stop` — остановить звук, который запустило правило. `until: time` без `seconds` и `until: endEvent` без `endEvents` — правило с ошибкой (`action.field`). Прежние поля работают как раньше"
+  },
+  {
+   "version": "1.2",
+   "what": "Пробел A14 отчёта против Axxon One: поля динамика `audioFiles`, `playbackMode`, `volume`, `audioCodec`, `bitrate`, `compression`; команда вида `spk` `check` («Проверить звук»); динамик самого сервера — вид `spk` с родителем `server` (создаётся командой создания, у сервера не больше одного); перенос динамика к другой камере — возможность `move`. Прежние поля и типы не менялись"
+  },
+  {
+   "version": "1.1",
+   "what": "Запрос 154325Z, ответ w2c, п. 3 и 3.1: `absent: unsupported` у полей, которых у w2c нет: short. Нет значения — у сервера нет такой возможности: особый экран прячет поле, если его нельзя править. Поля и типы не менялись"
+  },
   {
    "version": "1.0",
    "what": "Профиль перенесён в файл из api/fixtures/demo.json и api/BACKEND.md, контракт 0.25.0. Поля до переноса — с 1.0; когда какое поле появилось в контракте — api/README.md, «Что добавлено в …»"

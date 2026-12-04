@@ -6,7 +6,8 @@
   // Виды плагинов и тестовые виды есть не в каждой системе (профиль «один домен» их не объявляет): тест, где вид назван
   // (литерал или CONTROLLER, SENSOR), получает needs "kind:<вид>" сам и без вида пропускается
   const PLUGIN_NEEDS = [[/CONTROLLER/, "kind:security_controller/CONTROLLER"], [/\bSENSOR\b|security_controller\/SENSOR/, "kind:security_controller/SENSOR"], [/test\.unknown|\bT\b|\bt[12]\(\)/, "kind:test.unknown"],
-    [/test\.perunit|\bPER\b/, "kind:test.perunit"], [/w2c\.example\/rows|\bROWS\b/, "kind:w2c.example/rows"], [/domain\.shared|\bDOC\b/, "kind:domain.shared"], [/KEYPAD/, "kind:security_controller/KEYPAD"]];
+    [/test\.perunit|\bPER\b/, "kind:test.perunit"], [/w2c\.example\/rows|\bROWS\b/, "kind:w2c.example/rows"], [/domain\.shared|\bDOC\b/, "kind:domain.shared"], [/KEYPAD/, "kind:security_controller/KEYPAD"],
+    [/GATEWAY/, "kind:demo_gateway/GATEWAY"], [/PANEL/, "kind:demo_gateway/PANEL"]];
   const test = (name, fn, opts) => {
     const text = name + String(fn), needs = ((opts && opts.needs) || []).slice();
     PLUGIN_NEEDS.forEach(([re, need]) => re.test(text) && !needs.includes(need) && needs.push(need));
@@ -16,6 +17,9 @@
   const CONTROLLER = "security_controller/CONTROLLER";
   const SENSOR = "security_controller/SENSOR";
   const KEYPAD = "security_controller/KEYPAD";
+  // Демо-плагин под сервером (пункт F82): шлюз вызывных панелей и панель под ним
+  const GATEWAY = "demo_gateway/GATEWAY";
+  const PANEL = "demo_gateway/PANEL";
   const kindPath = (kind) => `/kinds/${encodeURIComponent(kind)}`;
   const units = () => FX.units || [];
   const kindOf = (code) => (FX.kinds || []).find((k) => k.kind === code);
@@ -23,6 +27,9 @@
   const sorted = (list) => list.slice().sort();
   const uids = (list) => list.map((u) => u.uid);
   const dom1 = () => units().find((u) => u.kind === "domain").uid;
+  // Версия объекта — из API перед правкой, удалением и операцией, а не из набора: у чужой системы версия своя
+  const ver = async (env, uid) => (await env.ok("GET", `/units/${uid}`)).version;
+  const vers = async (env, list) => Object.fromEntries(await Promise.all(list.map(async (u) => [u.uid, await ver(env, u.uid)])));
   const query = (o) => Object.entries(o).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
 
   // Перечень страницами по limit: каждая страница не длиннее limit, без повторов
@@ -280,8 +287,10 @@
     [dom].concat(kids).forEach((n) => check(n, "домен"));
     const servers = kids.filter((n) => n.kind === "server");
     assert.ok(servers.length && servers.every((n) => n.implements.includes("vms.server/1")), "серверы — вид server");
-    const devs = kids.filter((n) => n.kind === "camera" || n.kind === "ipsrv");
-    assert.ok(devs.length && devs.every((n) => !("row" in n) && n.unit.uid === n.id), "устройство под доменом — вид устройства, строки row нет");
+    // Устройство без сервера под доменом — вид устройства, строки row нет (если такие есть: в наборе все устройства на серверах;
+    // заводит его отдельный тест ниже — так этому тесту не нужны createUnits и вид ipsrv)
+    const devs = kids.filter((n) => n.kind === "camera" || n.kind === "ipsrv" || n.kind === "acfa");
+    assert.ok(devs.every((n) => !("row" in n) && n.unit.uid === n.id), "устройство под доменом — вид устройства, строки row нет");
     assert.ok(!kids.some((n) => n.kind === "domain.shared"), "общие настройки домена (shape: document) — не узел");
     let server = null, under = [];
     for (const n of servers) {
@@ -306,6 +315,16 @@
     archives.forEach((n) => assert.ok(n.kind.startsWith("archive.") && n.implements.includes("vms.archive/1"), `хранилище ${n.name} — вид archive.*`));
   }, { needs: ["getTreeChildren", "listKinds", "layout:servers", "layout:archives"] });
 
+  // Вынесено из теста дерева выше (запрос владельца 151202Z, п. 1): прежний тест дерева не заводит объектов
+  test("/tree/children layout=servers: устройство без сервера (IP-сервер без serverId) — под доменом, вид устройства, строки row нет", async () => {
+    const env = await makeEnv();
+    const made = await env.ok("POST", "/units", { items: [{ kind: "ipsrv", domainId: dom1(), name: "IP-сервер без сервера", properties: { subtype: "sip", ip: "192.168.77.7", port: 5060, vendor: "SIP Device", model: "SIP Device" } }] });
+    assert.ok(made.done.length, "IP-сервер без serverId создан");
+    const kids = await env.pages(`/tree/children?layout=servers&parentId=${dom1()}`);
+    const devs = kids.filter((n) => n.kind === "camera" || n.kind === "ipsrv" || n.kind === "acfa");
+    assert.ok(devs.length && devs.every((n) => !("row" in n) && n.unit.uid === n.id), "устройство под доменом — вид устройства, строки row нет");
+  }, { needs: ["createUnits", "getTreeChildren", "layout:servers", "kind:ipsrv"] });
+
   test("/units/{uid}/creatable под контроллером — только SENSOR", async () => {
     const env = await makeEnv();
     const ctrl = ofKind(CONTROLLER)[0];
@@ -317,6 +336,68 @@
     assert.ok(!under.items.some((x) => x.kind === SENSOR), "датчика контроллера под камерой нет");
     assert.status(await env.call("GET", `/units/${UNKNOWN}/creatable`), 404, "NOT_FOUND", "нет объекта");
   }, { needs: ["getCreatable"] });
+
+  // Пункт F82: объект плагина под сервером — связь с системой только через parentId (parents и createParents вида), свойства
+  // serverId у вида плагина нет (запрос владельца 203506Z). Механизм — создание по createParents, отказ PARENT_MISMATCH и отбор
+  // ?parentId=. Место в раскладке servers (VMS) и поведение демо-плагина (хук стенда ConsolemProfiles.KINDS, api/BACKEND.md,
+  // «Хук вида без профиля») проверяет только встроенный сервер: стенд бэкенда (?api=) эти проверки пропускает
+  test("Плагин под сервером (F82): creatable сервера называет GATEWAY; в корень — 422 PARENT_MISMATCH; под сервером — создан, ?parentId= находит шлюзы сервера; PANEL — под шлюзом, не под сервером; встроенный сервер — в раскладке servers один раз под сервером", async () => {
+    const env = await makeEnv();
+    const gw = ofKind(GATEWAY)[0], srv = gw.parentId;
+    const can = await env.ok("GET", `/units/${srv}/creatable`);
+    assert.ok(can.items.some((x) => x.kind === GATEWAY && x.allowed), "под сервером создаётся шлюз");
+    assert.ok(!can.items.some((x) => x.kind === PANEL), "панели под сервером нет");
+    const res = await env.ok("POST", "/units", { items: [
+      { kind: GATEWAY, domainId: dom1(), properties: { ip: "10.9.0.1" } },
+      { kind: GATEWAY, parentId: srv, name: "Шлюз — проверка", properties: { ip: "10.9.0.3" } },
+    ] });
+    assert.eq(res.failed.map((x) => [x.index, x.code, x.field]), [[0, "PARENT_MISMATCH", "/parentId"]], "в корень — нет");
+    assert.eq(res.done.map((x) => x.index), [1], "под сервером — создан");
+    const made = res.done[0].units[0];
+    assert.eq(made.parentId, srv, "родитель — сервер");
+    const byParent = await env.pages(`/units?parentId=${srv}&kind=${encodeURIComponent(GATEWAY)}`);
+    assert.eq(sorted(uids(byParent)), sorted([gw.uid, made.uid]), "?parentId= находит шлюзы сервера");
+    const panels = await env.ok("POST", "/units", { items: [
+      { kind: PANEL, parentId: srv, properties: { ip: "10.9.0.10", port: 5060 } },
+      { kind: PANEL, parentId: made.uid, properties: { vendor: "Akuvox", model: "R20A", firmware: "20.30.2.115", ip: "10.9.0.11", port: 5060, mac: "0C:11:05:1A:2B:0B" } },
+    ] });
+    assert.eq(panels.failed.map((x) => [x.index, x.code, x.field]), [[0, "PARENT_MISMATCH", "/parentId"]], "панель под сервером — нет");
+    assert.eq(panels.done.map((x) => [x.index, x.units[0].parentId, x.units[0].properties.ip]), [[1, made.uid, "10.9.0.11"]], "панель под шлюзом — создана");
+    if (ApiTest.external) return "стенд бэкенда: место в раскладке servers не проверялось";
+    const under = await env.pages(`/tree/children?layout=servers&parentId=${srv}`);
+    assert.eq(under.filter((n) => n.id === made.uid).length, 1, "в раскладке servers — один раз под сервером");
+    const top = await env.pages(`/tree/children?layout=servers&parentId=${made.domainId}`);
+    assert.ok(!top.some((n) => n.id === made.uid), "под доменом шлюза нет");
+  }, { needs: ["getCreatable", "createUnits", "listUnits", "getTreeChildren"] });
+
+  test("Плагин под сервером (F82): команда discover шлюза — итог по схеме result команды, лишний параметр — 422; встроенный сервер — постоянный список с заведённой панелью, сервер без связи — 409 SERVER_OFFLINE, шлюз выключен — 409 DEVICE_REFUSED (reason disabled), команда без хука — прежний итог", async () => {
+    const env = await makeEnv();
+    const gw = ofKind(GATEWAY)[0];
+    const desc = ((await env.ok("GET", kindPath(GATEWAY))).actions || []).find((a) => a.id === "discover");
+    assert.ok(desc && desc.result, "у вида есть команда discover со схемой result");
+    const res = await env.ok("POST", actionPath(gw.uid, "discover"), { params: {} });
+    assert.eq(ConsolemContract.validate(desc.result, res.result, "", { dir: "read" }), [], "итог — по ActionDescriptor.result");
+    invalid(await env.call("POST", actionPath(gw.uid, "discover"), { params: { subnet: "10.0.0.0/8" } }), "/params/subnet", "additionalProperties", "параметров у discover нет");
+    if (ApiTest.external) return "стенд бэкенда: список находок и отказы — хук встроенного сервера, не проверялись";
+    const items = res.result.items;
+    assert.ok(Array.isArray(items) && items.length >= 3 && items.length <= 5, "3–5 устройств");
+    items.forEach((x) => assert.eq(Object.keys(x).sort(), ["firmware", "ip", "mac", "model", "port", "vendor"], `поля устройства ${x.ip}`));
+    assert.eq((await env.ok("POST", actionPath(gw.uid, "discover"), { params: {} })).result.items, items, "список постоянный");
+    const have = units().filter((u) => u.parentId === gw.uid && u.kind === PANEL);
+    assert.ok(have.length && have.every((p) => items.some((x) => x.ip === p.properties.ip && x.port === p.properties.port)), "уже заведённая панель — в списке (тот же ip и port)");
+    // Сервер без связи: шлюз, заведённый под ним
+    const off = units().find((u) => u.kind === "server" && u.domainId && (u.status || {}).link === "offline" && u.properties.allocated);
+    const made = (await env.ok("POST", "/units", { items: [{ kind: GATEWAY, parentId: off.uid, properties: {} }] })).done[0].units[0];
+    assert.status(await env.call("POST", actionPath(made.uid, "discover"), { params: {} }), 409, "SERVER_OFFLINE", "сервер без связи");
+    // Шлюз выключен
+    assert.status(await env.call("PATCH", unitPath(gw.uid), { properties: { enabled: false } }, { "If-Match": await env.etag(unitPath(gw.uid)) }), 200, null, "выключить шлюз");
+    const no = await env.call("POST", actionPath(gw.uid, "discover"), { params: {} });
+    assert.status(no, 409, "DEVICE_REFUSED", "шлюз выключен");
+    assert.eq((no.body.params || {}).reason, "disabled", "причина — disabled");
+    // Команда вида без хука: итог — постоянные значения по схеме result, списка нет
+    const ping = await env.ok("POST", actionPath(t1().uid, "ping"), { params: { count: 1 } });
+    assert.eq(Object.keys(ping.result), ["rttMs"], "ping — прежний итог");
+  }, { needs: ["getKind", "runUnitAction", "createUnits", "patchUnit", "kind:test.unknown"] });
 
   test("/units/{uid}/schema — схема объекта у вида со schemaPerUnit, у остальных — 422", async () => {
     const env = await makeEnv();
@@ -522,17 +603,28 @@
     const env = await makeEnv();
     const cases = [["server", "allocated"], ["volume", "state"], ["camera", "codec"], ["stream", "streamId"]];
     let n = 0;
+    const skipped = [];
     for (const [kind, name] of cases) {
-      const u = ofKind(kind).find((x) => x.properties && x.properties[name] !== undefined);
-      if (!u) continue;
+      // Объект вида — из API, а не из набора: uid у чужой системы свои. Вида или объекта с полем нет — вид пропускается
+      if (!ApiTest.can(`kind:${kind}`)) {
+        skipped.push(`${kind}: вида нет`);
+        continue;
+      }
+      const u = (await env.ok("GET", `/units?${query({ kind, limit: 100 })}`)).items.find((x) => x.properties && x.properties[name] !== undefined);
+      if (!u) {
+        skipped.push(`${kind}: нет объекта с ${name}`);
+        continue;
+      }
       const was = await env.ok("GET", unitPath(u.uid));
       invalid(await patch(env, u.uid, { properties: { [name]: null } }), `/properties/${name}`, "readOnly", `${kind}.${name}: null`);
       const now = await env.ok("GET", unitPath(u.uid));
       assert.eq([now.version, now.properties[name]], [was.version, was.properties[name]], `${kind}.${name}: не снято`);
       n++;
     }
-    assert.ok(n >= 3, `проверено видов: ${n}`);
-    return `видов ${n}`;
+    // Встроенный сервер на своём наборе проверяет не меньше трёх видов; чужая система — те, что у неё есть
+    if (!ApiTest.external) assert.ok(n >= 3, `проверено видов: ${n}`);
+    else if (!n) ApiTest.skip(`в системе нет объектов с этими полями: ${skipped.join(", ")}`);
+    return `видов ${n}${skipped.length ? `; пропущено: ${skipped.join(", ")}` : ""}`;
   }, { needs: ["patchUnit", "kind:camera"] });
 
   test("x-immutable после создания — 422", async () => {
@@ -611,12 +703,13 @@
   test("действие instant ARM — 200 result, status.observed.armed, событие", async () => {
     const env = await makeEnv();
     const ctrl = ofKind(CONTROLLER).find(online);
+    const v0 = await ver(env, ctrl.uid);
     let res;
     const seen = await events(async () => (res = await env.call("POST", actionPath(ctrl.uid, "ARM"), {})));
     assert.status(res, 200, null, "ARM");
     assert.eq([res.body.result, res.body.unit.uid, res.body.unit.status.observed.armed], [{}, ctrl.uid, true], "на охране");
     const got = await env.ok("GET", unitPath(ctrl.uid));
-    assert.eq([got.status.observed.armed, got.version], [true, ctrl.version], "состояние — в status.observed, версия настроек та же");
+    assert.eq([got.status.observed.armed, got.version], [true, v0], "состояние — в status.observed, версия настроек та же");
     const ev = seen.find((m) => m.type === "entity.changed" && m.entityId === ctrl.uid);
     assert.ok(ev && ev.kind === CONTROLLER && ev.version === ctrl.version, "entity.changed с kind вида");
     assert.eq((await env.ok("POST", actionPath(ctrl.uid, "DISARM"), {})).unit.status.observed.armed, false, "DISARM — снят с охраны");
@@ -672,7 +765,7 @@
     const env = await makeEnv();
     const u = t1(), ctrl = ofKind(CONTROLLER)[0], sensor = ofKind(SENSOR)[0];
     const items = [{ uid: u.uid, patch: { properties: { mode: "off" } } }, { uid: ctrl.uid, patch: { properties: { mode: "manual" } } }, { uid: sensor.uid, patch: { properties: { mode: "auto" } } }];
-    const expectedVersions = Object.fromEntries([u, ctrl, sensor].map((x) => [x.uid, x.version]));
+    const expectedVersions = await vers(env, [u, ctrl, sensor]);
     const op = await env.runOperation({ idempotencyKey: ApiTest.key(), items, expectedVersions });
     assert.eq(op.items.map((x) => [x.targetId, x.state, x.code]), [[u.uid, "ok", null], [ctrl.uid, "ok", null], [sensor.uid, "fail", "VALIDATION_FAILED"]], "у датчика нет поля mode — отказ строки");
     assert.eq([op.items[2].params.field, op.items[2].params.keyword], ["/properties/mode", "additionalProperties"], "указатель на поле");
@@ -689,12 +782,13 @@
     const items = [{ uid: ctrl.uid, action: "ARM" }, { uid: ctrl.uid, createUnit: { kind: SENSOR, properties: { zone: "Новая" } } }, { uid: u.uid, folders: [folder.uid] }, { uid: sensor.uid, delete: true },
       { uid: owner, createUnit: { kind: ROWS, properties: { slot: 5, channelType: "io" } } }];
     assert.status(await env.call("POST", "/operations", { idempotencyKey: ApiTest.key(), items, expectedVersions: {} }), 428, "PRECONDITION_REQUIRED", "нет версий для folders и delete");
-    const stale = await env.call("POST", "/operations", { idempotencyKey: ApiTest.key(), items, expectedVersions: { [u.uid]: "old", [sensor.uid]: sensor.version } });
+    const v = await vers(env, [u, sensor]);
+    const stale = await env.call("POST", "/operations", { idempotencyKey: ApiTest.key(), items, expectedVersions: { [u.uid]: v[u.uid] === "old" ? "old2" : "old", [sensor.uid]: v[sensor.uid] } });
     assert.status(stale, 412, "VERSION_MISMATCH", "чужая версия");
     assert.eq(stale.body.current.uid, u.uid, "current — объект, чья версия не совпала");
-    assert.status(await env.call("POST", "/operations", { idempotencyKey: ApiTest.key(), items: [{ uid: u.uid, patch: {}, delete: true }], expectedVersions: { [u.uid]: u.version } }), 422, "VALIDATION_FAILED", "в шаге два действия");
+    assert.status(await env.call("POST", "/operations", { idempotencyKey: ApiTest.key(), items: [{ uid: u.uid, patch: {}, delete: true }], expectedVersions: { [u.uid]: v[u.uid] } }), 422, "VALIDATION_FAILED", "в шаге два действия");
     // wait не делает мгновенной операцию с командой, созданием и удалением: 202, шаги по часам
-    const start = await env.call("POST", "/operations", { idempotencyKey: ApiTest.key(), items, expectedVersions: { [u.uid]: u.version, [sensor.uid]: sensor.version }, wait: true });
+    const start = await env.call("POST", "/operations", { idempotencyKey: ApiTest.key(), items, expectedVersions: v, wait: true });
     assert.status(start, 202, null, "POST /operations");
     assert.eq(start.body.state, "running", "с wait, но шаги не мгновенные — идёт по шагам");
     if (env.frozen) assert.status(await patch(env, u.uid, { name: "Пока идёт операция" }), 409, "BUSY", "объект операции занят");
@@ -724,7 +818,7 @@
     const env = await makeEnv({ fixturePatch: { kinds } });
     const items = [{ uid: s1.uid, patch: { name: "Мост 1" } }, { uid: ctrl.uid, createUnit: { kind: SENSOR, name: "Мост новый", properties: { zone: "Мост" } } },
       { uid: s2.uid, move: ctrl2.uid }, { uid: s1b.uid, delete: true }];
-    const res = await env.call("POST", "/operations", { idempotencyKey: ApiTest.key(), items, expectedVersions: { [s1.uid]: s1.version, [s2.uid]: s2.version, [s1b.uid]: s1b.version }, wait: false });
+    const res = await env.call("POST", "/operations", { idempotencyKey: ApiTest.key(), items, expectedVersions: await vers(env, [s1, s2, s1b]), wait: false });
     assert.status(res, 202, null, "POST /operations");
     const op = await env.finished(res.body.id);
     assert.eq(op.items.map((x) => [x.state, x.code || null]), [["ok", null], ["ok", null], ["ok", null], ["ok", null]], "все шаги выполнены");
@@ -741,7 +835,7 @@
     assert.status(await env.call("GET", unitPath(madeId)), 404, "NOT_FOUND", "созданного нет");
     assert.eq((await env.ok("GET", unitPath(s2.uid))).parentId, ctrl.uid, "датчик вернулся к контроллеру клавиатуры");
     assert.eq((await env.ok("GET", unitPath(s1b.uid))).parentId, ctrl2.uid, "удалённый датчик вернулся");
-  }, { needs: ["createOperation", "getOperation", "revertOperation"] });
+  }, { needs: ["createOperation", "getOperation", "revertOperation", `cap:${SENSOR}:restore`] });
 
   test("validate не пишет", async () => {
     const env = await makeEnv();
@@ -798,12 +892,13 @@
     const redo = await env.finished((await env.ok("POST", `/operations/${top.id}/redo`, {})).id);
     assert.eq(redo.items.map((x) => x.state), ["ok"], "удаление повторено");
     for (const x of [a, b]) assert.status(await env.call("GET", unitPath(x.uid)), 404, "NOT_FOUND", `${x.name} снова удалён`);
-  }, { needs: ["deleteUnit", "patchUnit", "revertOperation", "redoOperation"] });
+  }, { needs: ["deleteUnit", "patchUnit", "revertOperation", "redoOperation", `cap:${T}:restore`] });
 
   test("/objects/delete по uid любого вида: с дочерними, откат возвращает", async () => {
     const env = await makeEnv();
     const a = t1(), b = t2(), sensor = ofKind(SENSOR)[0], row = ofKind(ROWS)[0];
-    const res = await env.ok("POST", "/objects/delete", { idempotencyKey: ApiTest.key(), items: [{ id: a.uid, version: a.version }, { id: b.uid, version: b.version }, { id: sensor.uid, version: "stale" }, { id: row.uid, version: row.version }] });
+    const v = await vers(env, [a, b, sensor, row]);
+    const res = await env.ok("POST", "/objects/delete", { idempotencyKey: ApiTest.key(), items: [{ id: a.uid, version: v[a.uid] }, { id: b.uid, version: v[b.uid] }, { id: sensor.uid, version: v[sensor.uid] === "stale" ? "stale2" : "stale" }, { id: row.uid, version: v[row.uid] }] });
     assert.eq(sorted(res.done), sorted([a.uid, b.uid, row.uid]), "удалены: объект с дочерним и строка таблицы");
     assert.eq(res.failed, [{ id: sensor.uid, code: "VERSION_MISMATCH" }], "чужая версия — отказ строки");
     for (const x of [a, b, row]) assert.status(await env.call("GET", unitPath(x.uid)), 404, "NOT_FOUND", `${x.name} удалён`);
@@ -811,7 +906,7 @@
     const undo = await env.finished((await env.ok("POST", `/operations/${top.id}/revert`, {})).id);
     assert.eq(undo.items.map((x) => x.state), ["ok", "ok"], "оба удаления откачены");
     for (const x of [a, b, row]) assert.status(await env.call("GET", unitPath(x.uid)), 200, null, `${x.name} вернулся`);
-  }, { needs: ["deleteObjects", "revertOperation"] });
+  }, { needs: ["deleteObjects", "revertOperation", `cap:${T}:restore`, `cap:${ROWS}:restore`] });
 
   test("PUT /test/kinds добавляет поле — kinds.changed, новый ETag, PATCH с новым полем проходит", async () => {
     const env = await makeEnv();
@@ -935,6 +1030,98 @@
     assert.status(await patch(env, a.uid, { properties: { bufferMs: 500 } }), 200, null, "tp-100: буфер в пределах");
   }, { needs: ["getUnitSchema", "patchUnit"] });
 
+  // Параметры драйвера камеры — данные стенда в схеме вида (ответ на запрос mockup о параметрах драйвера, п. 6)
+  // Слой и версия (запрос ngp 113736Z, п. 3): ветки схемы камеры по драйверу с полями x-dev профиль называет с 1.4 (streamsMode)
+  test("Камера со своей схемой: параметры драйвера по driver, зависимое поле после PATCH, пределы ветки", async () => {
+    const env = await makeEnv();
+    const shown = (s) => Object.keys(s.properties).filter((f) => !s.properties[f]["x-hidden"] && (s.properties[f]["x-ui-tab"] || s.properties[f]["x-ui-group"])).sort();
+    const cams = ofKind("camera"), by = (d) => cams.find((u) => u.properties.driver === d);
+    // Набор one-domain несёт не все драйверы: сравнение — с теми, что есть
+    const nat = by("native"), onv = by("onvif"), ch = by("native-channel");
+    assert.ok(nat, "в наборе есть камера нативного драйвера");
+    const sn = await env.ok("GET", `/units/${nat.uid}/schema`);
+    assert.eq([sn.allOf, sn.if], [undefined, undefined], "в схеме объекта нет ни allOf, ни if");
+    if (onv) assert.ok(JSON.stringify(shown(sn)) !== JSON.stringify(shown(await env.ok("GET", `/units/${onv.uid}/schema`))), "у нативного драйвера и ONVIF разные наборы");
+    // У набора с регистраторами (demo) есть и камера канала: потеря её ветки не пройдёт молча
+    if (ofKind("ipsrv").length) assert.ok(ch, "в наборе с регистраторами есть камера канала");
+    if (ch) { const sc = shown(await env.ok("GET", `/units/${ch.uid}/schema`)); assert.ok(shown(sn).some((f) => !sc.includes(f)), "у камеры канала нет параметров устройства, которые задаёт регистратор"); }
+    // Зависимое поле: часть allOf открывает его, когда главный переключатель включён
+    const parts = (kindOf("camera").schema.allOf || []).flatMap(function all(p) { return [p].concat(((p.then || {}).allOf || []).flatMap(all)); });
+    const opens = (f) => parts.some((p) => p.if && p.if.properties && p.if.properties[f] && p.if.properties[f].const === true && Object.keys(p.if.properties).length === 1);
+    const sw = shown(sn).find((f) => sn.properties[f].type === "boolean" && !sn.properties[f].readOnly && opens(f) && nat.properties[f] !== true);
+    assert.ok(sw, "есть переключатель с зависимыми полями");
+    const before = shown(sn);
+    assert.status(await patch(env, nat.uid, { properties: { [sw]: true } }), 200, null, "переключатель включён");
+    const after = shown(await env.ok("GET", `/units/${nat.uid}/schema`));
+    const opened = after.filter((f) => !before.includes(f));
+    assert.ok(opened.length > 0, "схема объекта открыла зависимые поля");
+    const s2 = await env.ok("GET", `/units/${nat.uid}/schema`), num = opened.find((f) => s2.properties[f].maximum !== undefined);
+    if (num) invalid(await patch(env, nat.uid, { properties: { [num]: s2.properties[num].maximum + 1 } }), `/properties/${num}`, "maximum", "предел поля ветки");
+    // Регистратор — та же схема объекта
+    const ips = ofKind("ipsrv").find((u) => u.properties.driver);
+    if (ips) assert.ok(shown(await env.ok("GET", `/units/${ips.uid}/schema`)).length > 0, "у регистратора есть параметры драйвера");
+  }, { needs: ["getUnitSchema", "patchUnit", "kind:camera", "prop:camera.driver"], layer: "profile:vms.camera/1", since: "1.4" });
+
+  // Режим настроек устройства streamsMode (ответ владельца на запрос mockup 174207Z, п. 1; профиль vms.camera/1 1.4):
+  // device (и нет поля) — поля x-dev только для чтения в схеме объекта и в правке; console — правятся
+  test("Камера: streamsMode device — поля x-dev только для чтения, console — правятся", async () => {
+    const env = await makeEnv();
+    const cam = ofKind("camera").find((u) => u.properties.driver === "native" && u.properties.streamsMode !== "console");
+    assert.ok(cam, "в наборе есть камера нативного драйвера в режиме device");
+    const s = await env.ok("GET", `/units/${cam.uid}/schema`);
+    const dev = Object.keys(s.properties).filter((f) => s.properties[f]["x-dev"]);
+    assert.ok(dev.length > 0, "у камеры есть параметры x-dev");
+    assert.eq(dev.filter((f) => !s.properties[f].readOnly), [], "device: все поля x-dev только для чтения");
+    assert.ok(!s.properties.streamsMode.readOnly, "сам флажок правится");
+    const f = dev.find((x) => s.properties[x].type === "boolean");
+    assert.ok(f, "есть логическое поле x-dev");
+    const v = !(cam.properties[f] ?? s.properties[f].default);
+    invalid(await patch(env, cam.uid, { properties: { [f]: v } }), `/properties/${f}`, "readOnly", "device: правка поля x-dev");
+    assert.status(await patch(env, cam.uid, { properties: { streamsMode: "console", [f]: v } }), 200, null, "флажок и поле x-dev одной правкой");
+    const s2 = await env.ok("GET", `/units/${cam.uid}/schema`);
+    assert.eq(dev.filter((x) => s2.properties[x].readOnly), [], "console: поля x-dev правятся");
+    assert.status(await patch(env, cam.uid, { properties: { [f]: !v } }), 200, null, "console: правка поля x-dev");
+    assert.status(await patch(env, cam.uid, { properties: { streamsMode: "device" } }), 200, null, "назад в device");
+    invalid(await patch(env, cam.uid, { properties: { [f]: v } }), `/properties/${f}`, "readOnly", "device снова: правка поля x-dev");
+    invalid(await patch(env, cam.uid, { properties: { streamsMode: "camera" } }), "/properties/streamsMode", "enum", "незнакомое значение флажка");
+    // Вложенные ветки: переключатели x-dev открывают свои поля x-dev — и они только для чтения в режиме device
+    const sw = dev.filter((x) => s.properties[x].type === "boolean");
+    assert.status(await patch(env, cam.uid, { properties: Object.assign({ streamsMode: "console" }, Object.fromEntries(sw.map((x) => [x, true]))) }), 200, null, "console: переключатели x-dev включены");
+    assert.status(await patch(env, cam.uid, { properties: { streamsMode: "device" } }), 200, null, "снова device");
+    const s3 = await env.ok("GET", `/units/${cam.uid}/schema`);
+    const dev3 = Object.keys(s3.properties).filter((x) => s3.properties[x]["x-dev"]);
+    const nested = dev3.filter((x) => !dev.includes(x));
+    assert.ok(nested.length > 0, "переключатели открыли вложенные поля x-dev");
+    assert.eq(dev3.filter((x) => !s3.properties[x].readOnly), [], "device: вложенные поля x-dev тоже только для чтения");
+    const nf = nested[0], np = s3.properties[nf];
+    const nv = np.type === "boolean" ? true : Array.isArray(np.enum) ? np.enum[np.enum.length - 1] : np.minimum !== undefined ? np.minimum : np.default;
+    invalid(await patch(env, cam.uid, { properties: { [nf]: nv } }), `/properties/${nf}`, "readOnly", "device: правка вложенного поля x-dev");
+  }, { needs: ["getUnitSchema", "patchUnit", "kind:camera", "profileProp:vms.camera/1.streamsMode"], layer: "profile:vms.camera/1", since: "1.4" });
+
+  // Надписи на кадре overlayTexts (отчёт о пробелах, F37; профиль vms.camera/1 1.5): сервер хранит список как есть,
+  // пределы и цвет судит по схеме вида; null убирает надписи
+  test("Камера: overlayTexts — надписи на кадре хранятся, пределы и цвет по схеме", async () => {
+    const env = await makeEnv();
+    const cam = ofKind("camera").find((u) => u.properties.driver === "native");
+    assert.ok(cam, "в наборе есть камера нативного драйвера");
+    const s = await env.ok("GET", `/units/${cam.uid}/schema`);
+    const max = s.properties.overlayTexts.maxItems;
+    assert.ok(max >= 8, "в схеме объекта предел надписей не меньше 8 (профиль 1.5: 8; 1.11: 100)");
+    const one = { text: "Въезд", pos: [0.1, 0.2], font: "Verdana", style: "bold", size: 48, color: "#ffd60a", outline: true, outlineColor: "#000000", outlineW: 3, bg: true, bgColor: "#101010", bgClear: 50 };
+    const r = await patch(env, cam.uid, { properties: { overlayTexts: [one, { text: "Склад", pos: [0.5, 0.5] }] } });
+    assert.status(r, 200, null, "две надписи");
+    const u = await env.ok("GET", unitPath(cam.uid));
+    assert.eq(u.properties.overlayTexts, [one, { text: "Склад", pos: [0.5, 0.5] }], "сервер хранит надписи как есть");
+    invalid(await patch(env, cam.uid, { properties: { overlayTexts: [{ text: "x", pos: [0, 0], color: "red" }] } }), "/properties/overlayTexts/0/color", "pattern", "цвет не #rrggbb");
+    invalid(await patch(env, cam.uid, { properties: { overlayTexts: [{ text: "", pos: [0, 0] }] } }), "/properties/overlayTexts/0/text", "minLength", "пустой текст");
+    invalid(await patch(env, cam.uid, { properties: { overlayTexts: [{ text: "x", pos: [1.2, 0] }] } }), "/properties/overlayTexts/0/pos/0", "maximum", "место за краем кадра");
+    invalid(await patch(env, cam.uid, { properties: { overlayTexts: [{ text: "x", pos: [0, 0], font: "Comic" }] } }), "/properties/overlayTexts/0/font", "enum", "шрифт не из списка");
+    invalid(await patch(env, cam.uid, { properties: { overlayTexts: Array.from({ length: max + 1 }, (_, i) => ({ text: "n" + i, pos: [0, 0] })) } }), "/properties/overlayTexts", "maxItems", "надписей больше предела");
+    assert.eq((await env.ok("GET", unitPath(cam.uid))).properties.overlayTexts.length, 2, "отказ ничего не меняет");
+    assert.status(await patch(env, cam.uid, { properties: { overlayTexts: null } }), 200, null, "null убирает надписи");
+    assert.ok(!("overlayTexts" in (await env.ok("GET", unitPath(cam.uid))).properties), "после null поля нет");
+  }, { needs: ["getUnitSchema", "patchUnit", "kind:camera", "profileProp:vms.camera/1.overlayTexts"], layer: "profile:vms.camera/1", since: "1.5" });
+
   test("запись ядром: вид без описания и вид с профилем vms.* — 422 NOT_SUPPORTED, field=/kind", async () => {
     const odd = { uid: "30009003-0000-4000-8000-000000000000", kind: "vendor.gone/THING", parentId: null, domainId: dom1(), name: "Объект без описания", version: "1", properties: { a: 1 } };
     const env = await makeEnv({ fixturePatch: { units: units().concat(odd) } });
@@ -989,9 +1176,10 @@
     const env = await makeEnv();
     const a = t1(), b = t2(), other = ofKind(CONTROLLER)[0];
     // Операция A: сначала контроллер, затем дочерний b — его шаг ждёт, пока выполняется удаление родителя из операции B
-    const opA = await env.ok("POST", "/operations", { idempotencyKey: ApiTest.key(), expectedVersions: { [other.uid]: other.version, [b.uid]: b.version },
+    const v = await vers(env, [other, b, a]);
+    const opA = await env.ok("POST", "/operations", { idempotencyKey: ApiTest.key(), expectedVersions: { [other.uid]: v[other.uid], [b.uid]: v[b.uid] },
       items: [{ uid: other.uid, patch: { properties: { mode: "manual" } } }, { uid: b.uid, patch: { properties: { notes: "занят" } } }] });
-    const opB = await env.ok("POST", "/operations", { idempotencyKey: ApiTest.key(), expectedVersions: { [a.uid]: a.version }, items: [{ uid: a.uid, delete: true }] });
+    const opB = await env.ok("POST", "/operations", { idempotencyKey: ApiTest.key(), expectedVersions: { [a.uid]: v[a.uid] }, items: [{ uid: a.uid, delete: true }] });
     const doneB = await env.finished(opB.id);
     assert.eq([doneB.items[0].state, doneB.items[0].code, (doneB.items[0].params || {}).targetId], ["fail", "BUSY", b.uid], "удаление родителя — отказ: дочерний занят");
     const doneA = await env.finished(opA.id);
@@ -1075,7 +1263,16 @@
     const env = await makeEnv();
     const list = await env.ok("GET", "/kinds");
     const prof = Object.fromEntries(list.profiles.map((p) => [p.id, p.properties || []]));
-    const has = (id, names) => assert.eq(names.filter((n) => !prof[id].includes(n)), [], `${id}: нет свойств`);
+    // Список профиля у системы — поля, которые у неё есть (ответ на запрос ngp 193101Z): чужая система вправе отдать его
+    // короче файла профиля или не объявить профиль вовсе — тогда проверка этих полей пропускается. Встроенный сервер
+    // объявляет профили целиком
+    const notes = [];
+    const has = (id, names) => {
+      if (!prof[id]) return notes.push(`${id} не объявлен — пропущено`);
+      const missing = names.filter((n) => !prof[id].includes(n));
+      if (!ApiTest.external) assert.eq(missing, [], `${id}: нет свойств`);
+      else if (missing.length) notes.push(`${id}: у системы нет ${missing.join(", ")} — пропущено`);
+    };
     has("vms.archive/1", ["recordMode"]);
     has("vms.talk/1", ["channel", "enabled", "short"]);
     has("vms.acs/1", ["identifier", "ip", "unitOptions", "vendor", "operations", "properties"]);
@@ -1084,6 +1281,7 @@
       const own = list.items.filter((k) => (k.implements || []).includes(p.id));
       (p.properties || []).forEach((n) => assert.ok(!own.length || own.some((k) => n in ((k.schema || {}).properties || {})), `${p.id}: ${n} нет ни у одного вида`));
     });
+    return notes.join("; ");
   }, { needs: ["listKinds", "kind:camera"] });
 
   test("hasChildren объекта: потоки дочерними не считаются, дочерние объекты — считаются; как в узле дерева", async () => {
@@ -1141,6 +1339,22 @@
     const agent = (await env.ok("GET", "/units?kind=agent.agent")).items[0];
     assert.status(await env.call("POST", `/units/${agent.uid}/actions/check`, { params: {} }), 200);
   }, { needs: ["listKinds", "getTreeChildren", "runUnitAction", "kind:agent.agent", "layout:folders"], layer: "mechanism" });
+
+  // Параметры удаления (0.44.0): UnitKind.deleteOptions. Вид без него отказывает на любой параметр, кроме moveTo, на всех трёх путях
+  test("Параметры удаления (0.44.0): вид без deleteOptions — DELETE с параметром 422, field — имя параметра; options в /objects/delete и params шага delete — VALIDATION_FAILED; без параметров — как раньше", async () => {
+    const env = await makeEnv();
+    const [t1, t2] = ofKind("test.unknown");
+    assert.ok(!(kindOf("test.unknown") || {}).deleteOptions, "у вида нет deleteOptions");
+    const one = await env.call("DELETE", `/units/${t1.uid}?keepFiles=true`, undefined, { "If-Match": await env.etag(`/units/${t1.uid}`) });
+    assert.status(one, 422, "VALIDATION_FAILED", "DELETE с параметром");
+    assert.eq(one.body.field, "keepFiles", "field — имя параметра");
+    assert.status(await env.call("GET", `/units/${t1.uid}`), 200, null, "объект на месте");
+    const group = await env.ok("POST", "/objects/delete", { idempotencyKey: ApiTest.key(), items: [{ id: t1.uid, version: await ver(env, t1.uid), options: { keepFiles: true } }] });
+    assert.eq([group.done, group.failed], [[], [{ id: t1.uid, code: "VALIDATION_FAILED" }]], "/objects/delete с options");
+    const op = await env.runOperation({ idempotencyKey: ApiTest.key(), items: [{ uid: t2.uid, delete: true, params: { keepFiles: true } }], expectedVersions: await vers(env, [t2]) });
+    assert.eq(op.items.map((x) => [x.state, x.code]), [["fail", "VALIDATION_FAILED"]], "шаг delete с params");
+    assert.status(await env.call("DELETE", `/units/${t1.uid}`, undefined, { "If-Match": await env.etag(`/units/${t1.uid}`) }), 204, null, "без параметров — удалён, как раньше");
+  }, { needs: ["deleteUnit", "deleteObjects", "createOperation", "getUnit"] });
 
   ApiTest.loaded("api-units.js");
 })();

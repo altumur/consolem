@@ -71,6 +71,44 @@ UiCheck(async ({ ok, until, confirmWith, absent }) => {
   const strayT = triggerKind({ sub: "acs", kind: "pass" }), strayA = actionKind({ sub: "vms", action: "bell", ref: "x" });
   ok(strayT.label === "acs/pass" && strayA.label === "vms/bell", "незнакомый вид — с подписью-кодом: " + strayT.label + ", " + strayA.label);
   ok(stepBody({ sub: "vms", action: "bell", ref: "", tone: 3 }).tone === 3, "незнакомое поле действия не теряется");
+  // Поле, которое каталог действия называет сам, — без замены имени (after, rule, to): иначе after ушло бы как afterSec
+  {
+    const acts = RULE_REF.actions;
+    RULE_REF.actions = (acts || []).concat([{ source: "ntf", action: "katalog", fields: [{ id: "after" }, { id: "rule" }] }, { source: "client", action: "katalog", fields: [{ id: "to" }] }]);
+    try {
+      const out = stepBody({ sub: "ntf", action: "katalog", ref: "", after: 5, rule: "R" });
+      ok(out.after === 5 && out.rule === "R" && !("afterSec" in out) && !("ruleId" in out), "поля каталога after и rule уходят под своими именами: " + JSON.stringify(out));
+      const back = stepNode({ source: "ntf", action: "katalog", after: 5, rule: "R" });
+      ok(back.after === 5 && back.rule === "R", "и читаются под своими именами");
+      const cl = stepBody({ sub: "client", action: "katalog", ref: "", to: "всем" });
+      ok(cl.to === "всем" && !("roleId" in cl), "поле каталога to у client.* — не roleId: " + JSON.stringify(cl));
+      // Каталог называет оба имени: after и afterSec, у client.* — to и roleId. Прежний код слил бы их в одно поле
+      RULE_REF.actions = RULE_REF.actions.concat([{ source: "ntf", action: "oba", fields: [{ id: "after" }, { id: "afterSec" }] }, { source: "client", action: "oba", fields: [{ id: "to" }, { id: "roleId" }] }]);
+      const both = stepNode({ source: "ntf", action: "oba", afterSec: 7, after: 5 });
+      ok(both.afterSec === 7 && both.after === 5, "оба поля каталога (after и afterSec) читаются раздельно: " + JSON.stringify(both));
+      const bothOut = stepBody(both);
+      ok(bothOut.afterSec === 7 && bothOut.after === 5, "и уходят обратно раздельно: " + JSON.stringify(bothOut));
+      const cl2 = stepNode({ source: "client", action: "oba", to: "всем", roleId: "r1" });
+      ok(cl2.to === "всем" && cl2.roleId === "r1", "у client.* to и roleId из каталога — раздельно: " + JSON.stringify(cl2));
+      const cl2Out = stepBody(cl2);
+      ok(cl2Out.to === "всем" && cl2Out.roleId === "r1", "и уходят обратно раздельно: " + JSON.stringify(cl2Out));
+      // Диапазон в событии без признака matchRange — правило вне каталога
+      const feats = RULE_REF.features;
+      try {
+        RULE_REF.features = (feats || []).filter(f => f !== "matchRange");
+        const rr = { start: "event", when: [{ sub: "unit", kind: "x", ref: "", match: { speed: { min: 5 } } }], then: [] };
+        ok(/Диапазон в условии события|Range in the event condition/.test(ruleOutOfCat(rr) || ""), "диапазон без matchRange — правило вне каталога: " + ruleOutOfCat(rr));
+        RULE_REF.features = (feats || []).concat("matchRange");
+        ok(!/Диапазон|Range/.test(ruleOutOfCat(rr) || ""), "с matchRange — диапазон в каталоге");
+      } finally {
+        RULE_REF.features = feats;
+      }
+      const known = stepBody({ sub: "ntf", action: "email", ref: "", after: 7 });
+      ok(known.afterSec === 7 && !("after" in known), "у действия без такого поля в каталоге — прежняя замена after → afterSec");
+    } finally {
+      RULE_REF.actions = acts;
+    }
+  }
   const wasRef = { ...RULE_REF };
   Object.assign(RULE_REF, { starts: ["manual"], targets: { kinds: ["device"], fromEvent: false } });
   ruleNewOpen();

@@ -1,0 +1,49 @@
+{
+ "id": "vms.domain.ptz/1",
+ "version": "1.1",
+ "label": "Опции домена: управление PTZ",
+ "owner": "mockup",
+ "reviewers": [
+  "w2c",
+  "ngp"
+ ],
+ "uses": [],
+ "properties": {
+  "ptz": {
+   "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "idleSec": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 345600,
+      "default": 30
+     },
+     "showOwner": {
+      "type": "boolean",
+      "default": true
+     },
+     "joystickSensitivity": {
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 100,
+      "default": 50
+     }
+    }
+   },
+   "meaning": "Управление PTZ: `idleSec` (1–345 600 с, 30) — отдать управление после бездействия оператора, `showOwner` (да) — показывать, кто управляет, `joystickSensitivity` (5–100, 50) — чувствительность джойстика для пошаговых команд PTZ; у пульта своё значение старше",
+   "since": "1.0"
+  }
+ },
+ "changes": [
+  {
+   "version": "1.1",
+   "what": "Пункт F56: `ptz.joystickSensitivity` (5–100, 50), чувствительность джойстика по умолчанию для пультов (`vms.input/1` на него уже ссылается). Только добавление"
+  },
+  {
+   "version": "1.0",
+   "what": "Новый профиль, пробел F56 (ответ владельца 2026-11-16, п. 1.4): группа «Управление PTZ» — `ptz`. Чувствительность джойстика — у пульта (`vms.input/1`, `joystickSensitivity`). Сервер только хранит значения"
+  }
+ ]
+}

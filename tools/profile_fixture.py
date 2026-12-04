@@ -59,36 +59,59 @@ DEVICE_TYPES = ["camera", "det"]
 # Операции контракта, которых в профиле нет: второй домен, тома сверх первого, лицензии, поиск в сети.
 # Завести и удалить объект вида — UnitKind.capabilities: второго домена и второго тома в профиле нет, у видов домена и тома
 # сняты create и delete. Первый том хранилища заводит само хранилище — вместе с ним строкой tom, отдельно том не создаётся
-KIND_MISSING = {"domain": ["create", "delete"], "volume": ["create", "delete"]}
+KIND_MISSING = {"domain": ["create", "delete"], "volume": ["create", "delete"],
+                # Перенос микрофона, динамика, входа и выхода к другой камере (пункт A15) и динамик сервера (пункт A14): в профиле «один домен» их нет
+                "mic": ["move"], "spk": ["move", "create"], "sensor": ["move"], "relay": ["move"]}
 KIND_ONLY_WITH_PARENT = ["volume"]
 # Виды плагинов и тестовые виды: в профиле «один домен» их нет — система объявляет только свои (тесты с needs "kind:…" пропускаются)
 PLUGIN_KINDS = ["security_controller/CONTROLLER", "security_controller/SENSOR", "security_controller/KEYPAD", "test.unknown", "test.perunit", "w2c.example/rows", "domain.shared"]
 # Контракт 0.12.0: поддетекторы (вид subdet) и новые настройки детектора. Система объявляет, что поддерживает, схемой вида:
 # в профиле «один домен» вида subdet нет, у det нет и этих свойств, а трекеры (analyticsKind) не заводятся — как у w2c без них
 PLUGIN_KINDS += ["subdet"]
-DROP_PROPS = {"det": ["analyticsKind", "extraZones", "direction", "objectSize", "classes", "confidence", "minDurationSec", "plateWidth", "crowdMin", "crowdHoldSec", "stillSec",
+# Контракт 0.41.0: списки лиц и номеров (облако, пункт C17) — у профиля «один домен» их нет, у событий списка нет listId и entryId
+PLUGIN_KINDS += ["facelist", "platelist"]
+LIST_EVENT_PARAMS = ["listId", "entryId"]
+# Профили vms.input/1 (пульты CCTV, пункты A17 и F18) и vms.acs/1 1.2 (зона и группа зон СКУД, пункт C35): этих видов у профиля «один домен» нет
+PLUGIN_KINDS += ["input.keyboard", "acfa_zone", "acfa_zonegroup"]
+# Профиль vms.detector/1 1.12 (пункт F63): внешний распознаватель и мультикамерный трекер под сервером — у профиля «один домен» их нет
+PLUGIN_KINDS += ["recognizer.ext", "tracker.global"]
+# Демо-плагин «Шлюз вызывных панелей» под сервером (пункт F82): плагинов у профиля «один домен» нет
+PLUGIN_KINDS += ["demo_gateway/GATEWAY", "demo_gateway/PANEL"]
+DROP_PROPS = {"det": ["analyticsKind", "extraZones", "direction", "objectSize", "classes", "confidence", "minDurationSec", "plateWidth", "crowdMin", "crowdHoldSec", "stillSec", "externalRecognizer",
   # Контракт 0.13.0: запись и показ маски и треков — в профиле «один домен» их тоже нет
   "recordMask", "recordTracks", "showMask", "showTracks", "showTrackLifespan",
   # Контракт 0.15.0: свойства детектора по отчёту о пробелах против Axxon One
   "detectUnattendedObjects", "humanSize", "speedCalibArea", "cameraPosition", "similarSearch", "similarTrackSec", "minTriggers", "scanWindow",
   # Контракт 0.17.0: поля мета-детектора (без analyticsKind им не к чему относиться)
-  "metaQueries", "metaThreshold", "metaFrames", "metaFps", "metaSearch", "metaSkipSimilar", "metaDiff"]}
+  "metaQueries", "metaThreshold", "metaFrames", "metaFps", "metaSearch", "metaSkipSimilar", "metaDiff",
+  # Профиль vms.detector/1 1.4: параметры детектора по семействам (пункт C1)
+  "alarmEndSec", "analysisFps", "frameWidth", "abandonedSensitivity", "objectSpeed",
+  # Профиль vms.detector/1 1.5: сверка со списками лиц и номеров (пункт C17)
+  "checkLists", "lists",
+  # Профиль vms.detector/1 1.6: трекер для поддетектора «Оставленный предмет» (замечания det-760, det-761)
+  "autoSensitivity", "longTimeUnattended", "longTimeIdleSec",
+  # Профиль vms.detector/1 1.8: секторы и счёт людей в помещении у счётчика посетителей (пункт F121)
+  "zoneTo", "indoorCount", "indoorMax", "indoorStart"]}
 # Виды, чьи события и действия правил система профиля объявляет, хотя объектов этих видов у неё нет (вход датчика io.input,
 # текст источника, событие и команда единицы СКУД, выход реле) — редактор правил их предлагает. Каталог правил — из описаний
 # видов, поэтому описания остаются, но завести такой объект нельзя: без create и createParents, без x-ui-category (в мастере их нет)
 RULE_ONLY_KINDS = ["sensor", "relay", "eventsrc", "acfa", "acfa_sensor", "acfa_lock", "acfa_fence"]
-MISSING = ["startTalk", "listArchiveWatches", "createArchiveWatch", "patchArchiveWatch", "deleteArchiveWatch", "runDeviceOperation", "assistTurn", "createDomain", "deleteDomain", "createVolume", "deleteVolume", "listLicenses", "listLicenseKeys", "createLicenseKey", "getLicenseKey", "patchLicenseKey", "deleteLicenseKey", "getDiscovery", "startDiscovery", "stopDiscovery", "getDomainDiscovery", "startDomainDiscovery", "stopDomainDiscovery", "syncCatalog"]
+MISSING = ["startTalk", "listArchiveWatches", "createArchiveWatch", "patchArchiveWatch", "deleteArchiveWatch", "runDeviceOperation", "assistTurn", "createDomain", "deleteDomain", "createVolume", "deleteVolume", "listLicenses", "listLicenseKeys", "requestLicenseActivation", "getLicenseKeyFile", "createLicenseKey", "getLicenseKey", "patchLicenseKey", "deleteLicenseKey", "getDiscovery", "startDiscovery", "stopDiscovery", "getDomainDiscovery", "startDomainDiscovery", "stopDomainDiscovery", "syncCatalog", "listUnitEntries"]
 # Выгрузка первой генерации VMS (ADR-0117 § 8, доп. (1) п. 3): треки, маска, плеер, облако, титры событий — позже
 FEATURES = ["exportVideo", "exportFrame", "exportLiveFrame", "exportArea", "exportMultiCamera", "exportMultiPeriod", "exportSingleFile", "exportTranscode", "exportTitles", "exportAudio", "exportPassword"]
 # Поиск в журнале (контракт 0.8.0): q, списки и «скрыть», счётчики по полям
 FEATURES += ["journalSearch"]
 # Аудит в журнале (контракт 0.9.0): автор у каждой записи, запись на каждое изменение через API, prevCursor и offset
 FEATURES += ["journalAudit"]
+# Автоправило записи по движению по флагу autoRules (контракт 0.57.0): встроенный сервер его ведёт во всех наборах с камерами
+FEATURES += ["autoRules"]
+# Шаг createRule и OperationItem.rules по возможности ruleSteps (контракт 0.57.0)
+FEATURES += ["ruleSteps"]
 # «Автоматизация» по части каталога, как у w2c: этих действий система не исполняет, запись — только на минуты
 # Команды видов (UnitKind.actions, ruleOnly), которых в профиле нет; действия системы (reference.ruleActions) — ACTIONS_OFF: к ним
 # добавлены ntf.push и client.*, которых у профиля нет, но команды видов с теми же кодами (program сервера) остаются
 KIND_ACTIONS_OFF = ["alarmclose", "layout", "wall", "email", "tg", "http"]
-ACTIONS_OFF = KIND_ACTIONS_OFF + ["push", "sound", "voice", "view", "program"]
+ACTIONS_OFF = KIND_ACTIONS_OFF + ["push", "sound", "voice", "view", "program", "sound.stop", "voice.stop"]
 # Правило, сохранённое раньше и теперь вне каталога: остаётся выключенным, форма его показывает
 OUT_OF_CATALOG = "Вход на видеостене по движению"
 
@@ -288,7 +311,6 @@ def build(demo):
         return row
 
     fx["access"]["catalogs"] = []
-    fx["access"].pop("streamGrants", None)
     for g in fx["access"]["groups"]:
         g["source"] = None
     for u in fx["access"]["users"]:
@@ -325,6 +347,9 @@ def build(demo):
         for p in fx["profiles"]:
             if p["id"] == "vms.detector/1":
                 p["properties"] = [n for n in p["properties"] if n not in DROP_PROPS["det"]]
+            # vms.acs/1 1.2: списки считывателей и зон — у видов acfa_zone и acfa_zonegroup, которых у профиля нет (PLUGIN_KINDS)
+            if p["id"] == "vms.acs/1":
+                p["properties"] = [n for n in p["properties"] if n not in ("readers", "zones")]
         # Зависимости — только от профилей, которые остались в наборе
         ids = {p["id"] for p in fx["profiles"]}
         for p in fx["profiles"]:
@@ -455,6 +480,33 @@ def profile_kinds(kinds):
             k.pop("x-ui-category", None)
         for name in DROP_PROPS.get(k["kind"], []):
             ((k.get("schema") or {}).get("properties") or {}).pop(name, None)
+        # Части allOf схемы объекта (контракт 0.43.0, детектор): без снятых свойств; часть с условием по снятому свойству
+        # уходит целиком — условие не может стать верным
+        dropped, sch = set(DROP_PROPS.get(k["kind"], [])), k.get("schema") or {}
+        if dropped and "allOf" in sch:
+            keep = []
+            for part in sch["allOf"]:
+                cond = part.get("if") or {}
+                if (set(cond.get("properties") or {}) | set(cond.get("required") or [])) & dropped:
+                    continue
+                for node in (part, part.get("then") or {}, part.get("else") or {}):
+                    for name in dropped:
+                        (node.get("properties") or {}).pop(name, None)
+                    if "required" in node:
+                        node["required"] = [r for r in node["required"] if r not in dropped]
+                keep.append(part)
+            sch["allOf"] = keep
+        # Событие списка без самих списков: ни выбора списка и записи, ни «нет ни в одном списке» (контракт 0.41.0)
+        for e in k.get("events", []):
+            pr = ((e.get("params") or {}).get("properties") or {})
+            if e["id"] in ("face.list", "plate.list"):
+                for name in LIST_EVENT_PARAMS:
+                    pr.pop(name, None)
+                p = pr.get("presence")
+                if p:
+                    p["enum"] = [v for v in p["enum"] if v != "none"]
+                    p.get("x-enum-labels", {}).pop("none", None)
+                    p.pop("description", None)
         clean(k.get("schema"))
         out.append(k)
     return out
@@ -537,6 +589,12 @@ def via_units(build_fx):
     def run(demo):
         fx = build_fx(generic_legacy.with_tables(demo))
         fx["units"] = generic_legacy.units_from_tables(fx)
+        # Свойство с именем поля объекта (у сервера — version, версия программы) старая запись не несёт:
+        # её поле — поле объекта. Такие свойства берём из demo по uid
+        own = {u["uid"]: u.get("properties") or {} for u in demo.get("units", [])}
+        for u in fx["units"]:
+            for k in generic_legacy.UNIT_FIELDS & set(own.get(u["uid"], {})):
+                u["properties"][k] = copy.deepcopy(own[u["uid"]][k])
         for t in generic_legacy.OLD_TABLES:
             del fx[t]
         # Журнал demo набор не отбирает; его ссылки — на объекты склада (check_api.py), поэтому

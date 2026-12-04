@@ -19,18 +19,19 @@ DEVICE_TYPES = ("camera", "ipsrv", "channel", "mic", "spk", "sensor", "relay", "
 UNIT_FIELDS = {"id", "type", "kind", "parentId", "domainId", "name", "version"}
 # Состояние, которое система назначает или измеряет сама → status.observed (online → status.link)
 OBSERVED = {
-    "devices": ["fault", "faultText", "licenseExceeded", "recordState", "recordReason", "replicaLagSec", "armed", "disabledByRuleId",
+    "devices": ["fault", "faultText", "licenseExceeded", "recordState", "recordReason", "replicaLagSec", "depthDays", "armed", "disabledByRuleId",
                 "disabledByRuleAt", "archiveJobs", "direct", "recordingTarget", "detectorKinds", "derived"],
-    "servers": ["telemetry", "gpu", "disks", "class", "fingerprint", "webCertificate", "webReservedPorts"],
-    "domains": ["stateSummary"],
+    "servers": ["telemetry", "gpu", "disks", "class", "fingerprint", "webCertificate", "webReservedPorts", "ownConfig"],
+    "domains": ["stateSummary", "exportFonts"],
     "volumes": ["usedPercent", "shrinkPendingBytes", "heldBy", "incidentsLost", "incidentsAtRisk"],
     "archives": [],
     "folders": [],
 }
 # Поля записи, которые в склад не идут: потоки — отдельные объекты, папки — Unit.folders, hasPassword — Unit.secrets
 DROPPED = {"online", "streams", "folderIds", "hasPassword", "hasSecret", "deviceIds", "writableFields"}
-# Поля потока камеры, которые идут в свойства объекта stream (код потока — streamId)
-STREAM_FIELDS = ("res", "fps", "codec", "width", "height", "resOptions")
+# Поля потока камеры, которые не идут в свойства объекта stream: код потока — streamId, имя — Unit.name, связь — status.link.
+# Остальное (res, fps, codec, свой адрес rtspUrl…) — свойства объекта: обратное stream_record, ничего не теряется
+STREAM_OWN = ("id", "name", "online")
 # Флаги секретов записи → Unit.secrets
 SECRET_FLAGS = {"devices": (("password", "hasPassword"),), "volumes": (("password", "hasPassword"), ("secret", "hasSecret"))}
 
@@ -112,7 +113,7 @@ def units_from_tables(base):
             units[-1]["writable"] = copy.deepcopy(r["writableFields"])
         for n, s in enumerate(r.get("streams", []), 1):
             sp = {"streamId": s["id"]}
-            sp.update({k: copy.deepcopy(s[k]) for k in STREAM_FIELDS if k in s})
+            sp.update({k: copy.deepcopy(v) for k, v in s.items() if k not in STREAM_OWN})
             streams.append(unit(stream_uid(r["id"], n), "stream", r["id"], r["domainId"], s["name"], r["version"], sp, {"link": link(s)}))
     return units + streams
 
@@ -145,7 +146,8 @@ def record(u, t, kids, members):
     if t == "domains":
         return dict(head, name=u["name"], **props, **online, **observed, version=u["version"])
     if t == "servers":
-        return dict(head, name=u["name"], domainId=u["domainId"], **props, **online, **observed, version=u["version"])
+        # Версия программы сервера (свойство version, vms.server/1) и версия объекта — разные вещи: в старой записи остаётся версия объекта
+        return {**head, "name": u["name"], "domainId": u["domainId"], **props, **online, **observed, "version": u["version"]}
     if t == "folders":
         return dict(head, name=u["name"], domainId=u["domainId"], parentId=u["parentId"], deviceIds=members.get(u["uid"], []), version=u["version"])
     if t == "archives":

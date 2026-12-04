@@ -308,15 +308,15 @@ _REDO = "откат и повтор ведёт consolem: тост «Отмени
 BRIDGE_CLOSED = {
     "getMe": _ACCESS, "getAccess": _ACCESS, "applyAccess": _ACCESS, "syncCatalog": _ACCESS,
     "listAccessUsers": _ACCESS, "listAccessGroups": _ACCESS, "listAccessHistory": _ACCESS, "listAccessCellHistory": _ACCESS,
-    "listRoleObjects": _ACCESS, "listStreamAccounts": _ACCESS, "createStreamAccount": _ACCESS, "patchStreamAccount": _ACCESS,
-    "deleteStreamAccount": _ACCESS, "resetStreamAccountPassword": _ACCESS,
+    "listRoleObjects": _ACCESS, "listAccessKeys": _ACCESS, "createAccessKey": _ACCESS, "revokeAccessKey": _ACCESS,
+    "getAccessPolicy": _ACCESS, "patchAccessPolicy": _ACCESS, "unlockAccessUser": _ACCESS,
     "revertOperation": _REDO, "redoOperation": _REDO, "retryFailedOperation": _REDO,
     "pauseOperation": _OLD, "resumeOperation": _OLD,
     "listMaintenanceWindows": _OLD, "createMaintenanceWindow": _OLD, "getMaintenanceWindow": _OLD,
     "putMaintenanceWindow": _OLD, "deleteMaintenanceWindow": _OLD,
     "openUnitSetupUi": "адрес страницы берёт сам consolem",
     "getSettings": _SYSTEM, "patchSettings": _SYSTEM, "listLicenseKeys": _SYSTEM, "getLicenseKey": _SYSTEM, "createLicenseKey": _SYSTEM,
-    "patchLicenseKey": _SYSTEM, "deleteLicenseKey": _SYSTEM,
+    "patchLicenseKey": _SYSTEM, "deleteLicenseKey": _SYSTEM, "requestLicenseActivation": _SYSTEM, "getLicenseKeyFile": _SYSTEM,
     "exportJournal": "файл журнала — рамка не сохраняет файлы",
     "createRule": _AUTOMATION, "putRule": _AUTOMATION, "updateRules": _AUTOMATION, "reorderRules": _AUTOMATION,
     "listRuleFires": _AUTOMATION, "listRuleVersions": _AUTOMATION, "testRule": _AUTOMATION, "runRule": _AUTOMATION,
@@ -327,6 +327,7 @@ BRIDGE_CLOSED = {
     "putScenarios": "документ сценариев правит consolem",
     "startUnitLive": _LIVE, "moveUnitLive": _LIVE,
     "startUnitTalk": _VIDEO, "getUnitTimeline": _VIDEO, "getUnitPlayback": _VIDEO, "listUnitHolds": _VIDEO,
+    "listUnitEntries": "записи списков лиц и номеров читает страница консоли, мост их не просит",
     "createUnitHold": _VIDEO, "deleteHold": _VIDEO, "verifyHold": _VIDEO, "listUnitBookmarks": _VIDEO,
     "createUnitBookmark": _VIDEO, "fetchUnitArchive": _VIDEO, "putUnitPtz": _VIDEO, "deleteUnitPtz": _VIDEO,
     "putUnitPreset": _VIDEO, "deleteUnitPreset": _VIDEO, "getUnitRecordingDays": _VIDEO,
@@ -339,6 +340,7 @@ BRIDGE_CLOSED = {
     "stream": "поток — вместо него сообщение subscribe", "putStreamWatch": "поток — вместо него сообщение subscribe",
     "assistTurn": "ассистент — служебное",
     "testReset": _TEST, "testClock": _TEST, "testEvent": _TEST, "testStreamElsewhere": _TEST, "testPutKind": _TEST,
+    "testActAs": _TEST, "testWarmup": _TEST,
 }
 
 
@@ -447,7 +449,7 @@ def check_fixture(rep, spec, fx, label="Эталонный набор"):
         "domains": "Domain", "servers": "Server", "devices": "Device", "folders": "Folder",
         "archives": "Archive", "volumes": "Volume", "rules": "Rule", "ruleFires": "RuleFire", "ruleVersions": "RuleVersion",
         "schedules": "Schedule", "dayGroups": "DayGroup", "maintenanceWindows": "MaintenanceWindow",
-        "licenses": "License", "licenseKeys": "LicenseKey", "journal": "JournalEvent", "streamAccounts": "StreamAccount", "archiveWatches": "ArchiveWatch", "archiveScans": "ArchiveScan",
+        "licenses": "License", "licenseKeys": "LicenseKey", "journal": "JournalEvent", "archiveWatches": "ArchiveWatch", "archiveScans": "ArchiveScan",
     }
     singles = {"settings": "Settings", "reference": "Reference", "modes": "Modes"}
     problems = []
@@ -468,7 +470,9 @@ def check_fixture(rep, spec, fx, label="Эталонный набор"):
     for key, name in singles.items():
         validate(spec, {"$ref": f"#/components/schemas/{name}"}, fx.get(key), key, problems)
     cand = spec["components"]["schemas"]["DiscoveryCandidate"]
-    net_schema = dict(cand, properties=dict(cand["properties"], domainIds={"type": "array", "items": {"type": "string", "format": "uuid"}}))
+    net_schema = dict(cand, properties=dict(cand["properties"], domainIds={"type": "array", "items": {"type": "string", "format": "uuid"}},
+                                                         # С 0.36.0: какие серверы видят устройство (нет — все серверы домена); serverId находки сервер выводит из него
+                                                         serverIds={"type": "array", "items": {"type": "string", "format": "uuid"}}))
     for i, rec in enumerate(fx.get("network", [])):
         validate(spec, net_schema, rec, f"network[{i}]", problems)
     # modeManual — режим, включённый вручную ({ modeId, until } или null): состояние стенда, ответ — GET /modes/current
@@ -478,9 +482,15 @@ def check_fixture(rep, spec, fx, label="Эталонный набор"):
     for i, rec in enumerate(fx.get("layouts") or []):
         validate(spec, {"$ref": "#/components/schemas/TreeLayout"}, rec, f"layouts[{i}]", problems)
         total += 1
+    # accessKeys — ключи доступа к потоку (0.53.0): записи AccessKey без state — его считает сервер при чтении
+    key_schema = dict(schemas["AccessKey"], required=[r for r in schemas["AccessKey"]["required"] if r != "state"],
+                      properties={k: v for k, v in schemas["AccessKey"]["properties"].items() if k != "state"})
+    for i, rec in enumerate(fx.get("accessKeys") or []):
+        validate(spec, key_schema, rec, f"accessKeys[{i}]", problems)
+        total += 1
     # kinds, profiles, units — описания видов, профили, объекты склада: их проверяет check_units
     known = set(collections) | set(singles) | set(generic_legacy.OLD_TABLES) | {"access", "$comment", "version", "capturedAt", "timezone", "me", "network", "discovery", "modeManual", "stand", "scenarioDocs", "relays",
-                                                "kinds", "profiles", "units", "layouts"}
+                                                "kinds", "profiles", "units", "layouts", "accessKeys"}
     problems += [f"раздел {k} не описан в check_api.py" for k in fx if k not in known]
     rep.check(f"{label} соответствует схемам контракта", problems, f"{total} записей + access, settings, reference")
 
@@ -529,7 +539,8 @@ def check_fixture(rep, spec, fx, label="Эталонный набор"):
     for d in devices.values():
         w = f"device {d['name']} ({d['id']})"
         must(domains, d["domainId"], w, "домена")
-        must(devices, d["parentId"], w, "родителя")
+        # Родитель — устройство или сервер: динамик сервера и пульт (spk, input.keyboard) стоят под сервером
+        must({**devices, **servers}, d["parentId"], w, "родителя")
         must(servers, d.get("serverId"), w, "сервера")
         must(archives, d.get("archiveId"), w, "хранилища")
         must(devices, d.get("cameraId"), w, "камеры")
@@ -624,6 +635,10 @@ def check_fixture(rep, spec, fx, label="Эталонный набор"):
     for c in network.values():
         for d in c["domainIds"]:
             must(domains, d, f"network {c['name']}", "домена")
+        for sid in c.get("serverIds") or []:
+            must(servers, sid, f"network {c['name']}", "сервера")
+            if sid in servers and servers[sid].get("domainId") not in c["domainIds"]:
+                problems.append(f"network {c['name']}: сервер {sid} не из доменов устройства")
     for x in fx["discovery"]:
         must(domains, x["domainId"], "discovery", "домена")
         for c in x["candidateIds"]:
@@ -680,7 +695,7 @@ KIND_KEYWORDS = {"type", "enum", "const", "minimum", "maximum", "exclusiveMinimu
                  "items", "minItems", "maxItems", "required", "default", "readOnly", "writeOnly", "if", "then", "else", "dependentSchemas",
                  "description", "title", "properties", "additionalProperties", "deprecated", "allOf", "examples"}
 KIND_TYPES = {"string", "integer", "number", "boolean", "array", "object", "null"}
-KIND_FLAGS = ("x-search", "x-immutable", "x-unique", "x-ui-filter", "x-ui-advanced")
+KIND_FLAGS = ("x-search", "x-immutable", "x-unique", "x-ui-filter", "x-ui-advanced", "x-ui-manual")
 UUID_ANY = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4000-8000-[0-9a-f]{12}")
 # Первая цифра uid объектов склада: домен, сервер, устройство (и объекты незнакомых видов), папка, хранилище, том
 UNIT_PREFIXES = "123456"
@@ -1162,7 +1177,7 @@ def check_server(rep, spec):
 # Перечни объектов — /units, предметные API — по uid
 PAGED = ["/units", "/journal", "/operations", "/rules/{ruleId}/fires", "/archive-watches", "/archive-scans",
          "/access/users", "/access/groups", "/access/history", "/access/cell-history", "/access/roles/{roleId}/objects", "/tree/children", "/units/{uid}/discovery",
-         "/units/{uid}/timeline", "/units/{uid}/holds", "/units/{uid}/bookmarks"]
+         "/units/{uid}/timeline", "/units/{uid}/holds", "/units/{uid}/bookmarks", "/units/{uid}/entries"]
 
 
 def check_pages(rep, spec):

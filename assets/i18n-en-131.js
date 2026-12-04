@@ -1,0 +1,25 @@
+// Английский прототипа 131 (docs/TEXTS.md, «Как менять текст безопасно»): подключён после assets/i18n-en.js
+Object.assign(window.I18N_EN,{
+"Порты {от}–{до} пересекаются с сервером «{имя}» ({от2}–{до2}). Задать другой размер диапазона или другой порт сервера.":"Ports {от}–{до} overlap with the server “{имя}” ({от2}–{до2}). Set another range size or another server port.",
+"Порты {от}–{до} пересекаются с {N} сервером за адресом {ip}.":"Ports {от}–{до} overlap with {N} servers behind the address {ip}.",
+"Порты {от}–{до} пересекаются с {N} серверами за адресом {ip}.":"Ports {от}–{до} overlap with {N} servers behind the address {ip}.",
+"Серверы за адресом {ip}":"Servers behind the address {ip}",
+"{имя} (этот сервер)":"{имя} (this server)",
+"Внутренний адрес":"Internal address",
+"пересечение":"overlap",
+"На роутере {ip} перенаправить порты {от}–{до} на {внутренний}, те же порты.":"On the router {ip}, forward ports {от}–{до} to {внутренний}, the same ports.",
+"Лицензия разрешает только один сервер. Чтобы добавить сервер, нужна другая лицензия.":"The license allows only one server. To add a server, you need another license.",
+"В лицензии нет места для нового сервера: {used} из {total}. Сначала добавить сервер в лицензию.":"The license has no room for a new server: {used} of {total}. Add the server to the license first.",
+"В лицензии нет места для нового сервера. Сначала добавить сервер в лицензию.":"The license has no room for a new server. Add the server to the license first.",
+"В лицензии осталось мест: {n}. Отметить не больше {n}.":"The license has {n} places left. Mark no more than {n}.",
+"Открыть лицензии":"Open licenses",
+"Ждут связи ({N})":"Waiting for connection ({N})",
+"Сервер войдёт в домен, когда появится связь с ним.":"The server will join the domain when the connection appears.",
+"ждёт с {время}":"waiting since {время}",
+"Ждёт связи":"Waiting for connection",
+"Нет связи: войдёт в домен, когда появится связь":"No connection: the server will join the domain when the connection appears",
+"Добавлено серверов: {n} · ждут связи: {m}":"Servers added: {n} · waiting for connection: {m}",
+"Добавлено серверов: {n} · ждут связи: {m} · не добавлено: {k}":"Servers added: {n} · waiting for connection: {m} · not added: {k}",
+"Консоль отменила добавление сервера «{имя}»":"The console cancelled adding the server “{имя}”",
+"Сервер «{имя}» вошёл в домен «{домен}»":"The server “{имя}” joined the domain “{домен}”"
+});

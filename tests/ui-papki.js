@@ -38,7 +38,7 @@ UiCheck(async ({ ok, until, sleep }) => {
   // Серверы и Хранилища: папок нет, срез кнопка не переключает, состояние ждёт возврата
   for (const s of ["srv", "arch"]) {
     click(s);
-    ok(btn().disabled && (inRow ? on() : !on()) && btn().title === i18n("В этом срезе нет папок"), `срез ${s}: кнопка неактивна и говорит почему`);
+    ok(btn().disabled && (inRow ? on() : !on()) && (btn().title||btn().dataset.tip) === i18n("В этом срезе нет папок"), `срез ${s}: кнопка неактивна и говорит почему`);
     btn().click();
     ok(slice === s, `срез ${s}: нажатие не сменило срез`);
   }
@@ -56,14 +56,26 @@ UiCheck(async ({ ok, until, sleep }) => {
   click("acfa");
   ok(!typeFilts.size && curStatus() === "nosignal", "типы сняты, статус на месте");
 
-  // «Найдено» — то, что показано в срезе
+  // «Найдено» — то, что показано в срезе. Страница без прототипа 118 (index.html) не рисует динамик и пульты сервера (их находит
+  // сервер) и не ищет зоны СКУД, которые рисует в дереве: разницу считаем по набору, а не прощаем
+  const pageGaps = async (status, s) => {
+    if (typeof SRV_SVC_TYPES !== "undefined" || !fs || fs.flat) return 0;
+    let d = 0;
+    if (s === "all" || s === "cam") {
+      const hid = [...(await unitsAll({ kind: "spk" })), ...(await unitsAll({ kind: "input.keyboard" }))];
+      d -= hid.filter((u) => (u.status?.link === "offline") === (status === "nosignal")).length;
+    }
+    if (status === "run" && s === "acfa") d += (await unitsAll({ kind: "acfa_zone" })).length + (await unitsAll({ kind: "acfa_zonegroup" })).length;
+    return d;
+  };
   for (const status of ["nosignal", "run"]) {
     pickStatus(status);
     for (const s of ["all", "cam", "acfa", "srv", "arch", "det"]) {
       click(s);
       await settle();
       const n = Number((/Найдено: (\d+)/.exec(hint()) || [])[1]);
-      ok(n === shownObjects(), `${status}, срез ${s}: «Найдено» ${n}, в дереве ${shownObjects()}`);
+      const gap = await pageGaps(status, s);
+      ok(n + gap === shownObjects(), `${status}, срез ${s}: «Найдено» ${n}, в дереве ${shownObjects()}${gap ? ` (разница страницы без прототипа 118: ${gap})` : ""}`);
     }
   }
   pickStatus("");

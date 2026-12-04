@@ -5,6 +5,7 @@
   // Слой теста по началу имени; остальные тесты файла идут в слое файла
   const test = ApiTest.prefixLayers([
     ["PTZ — как в базе", "video"],
+    ["Ключи доступа", "video"],
   ]);
   const A = FX.access;
   const meId = FX.me.userId;
@@ -35,7 +36,6 @@
     list("user", from.users, to.users);
     list("group", from.groups, to.groups);
     list("catalog", from.catalogs, to.catalogs);
-    if (to.streamGrants && JSON.stringify(to.streamGrants) !== JSON.stringify(from.streamGrants)) out.push({ kind: "streamGrants", id: "grants", op: "set", value: { grants: to.streamGrants } });
     return out;
   };
   const apply = async (env, access, opts) => {
@@ -304,8 +304,9 @@
     const f = FX.folders[0];
     const made = await env.ok("POST", "/units", { idempotencyKey: ApiTest.key(), items: [{ kind: "folder", name: "Новая", domainId: FX.domains[0].id, parentId: null, properties: {} }] });
     assert.eq(made.failed.map((x) => x.code), ["PERMISSION_DENIED"], "создать");
-    assert.status(await env.call("PATCH", `/units/${f.id}`, { name: "Другая" }, { "If-Match": `"${f.version}"` }), 403, "PERMISSION_DENIED", "переименовать");
-    assert.status(await env.call("DELETE", `/units/${f.id}`, undefined, { "If-Match": `"${f.version}"` }), 403, "PERMISSION_DENIED", "удалить");
+    const fh = { "If-Match": await env.etag(`/units/${f.id}`) };
+    assert.status(await env.call("PATCH", `/units/${f.id}`, { name: "Другая" }, fh), 403, "PERMISSION_DENIED", "переименовать");
+    assert.status(await env.call("DELETE", `/units/${f.id}`, undefined, fh), 403, "PERMISSION_DENIED", "удалить");
     // Состав папки — тоже: PATCH {folders}, шаг folders и шаг patch только с folders (база: POST /folders/{id}/devices — 403)
     const g = FX.folders.find((x) => (x.deviceIds || []).length);
     const dev = await env.ok("GET", `/units/${g.deviceIds[0]}`);
@@ -320,46 +321,19 @@
     assert.eq((await env.ok("GET", `/units/${dev.uid}`)).folders, dev.folders, "папки объекта на месте");
   }, { needs: ["createUnits", "patchUnit", "deleteUnit", "createOperation", `implements:${FOLDER}`, "kind:camera"] });
 
-  test("Учётки потоков: доступ к камерам через Access; ссылки проверяются; удаление учётки, камеры и папки убирает доступ", async () => {
-    const env = await makeEnv();
-    const a = await env.access();
-    const g = a.streamGrants.find((x) => x.account === "videowall");
-    assert.ok(g && g.folderIds.length && g.deviceIds.length, "из набора");
-    const send = async (list) => {
-      const now = await env.access();
-      const d = { roles: now.roles, users: now.users, groups: now.groups, catalogs: now.catalogs };
-      if (list) d.streamGrants = list;
-      return apply(env, d, { base: now });
-    };
-    const res = await send([{ account: "videowall", all: true, folderIds: [], deviceIds: [] }]);
-    assert.status(res, 200);
-    assert.eq(res.body.access.streamGrants[0].all, true, "все камеры");
-    assert.eq((await (await send()).body.access).streamGrants.length, 1, "нет поля — не меняется");
-    assert.status(await send([{ account: "нет такой", all: true, folderIds: [], deviceIds: [] }]), 422, "VALIDATION_FAILED", "учётки нет");
-    const two = { account: "videowall", all: true, folderIds: [], deviceIds: [] };
-    assert.status(await send([two, two]), 422, "VALIDATION_FAILED", "повтор");
-    const notCam = FX.devices.find((x) => x.type !== "camera");
-    assert.status(await send([{ account: "videowall", all: false, folderIds: [], deviceIds: [notCam.id] }]), 422, "VALIDATION_FAILED", "не камера");
-    assert.status(await send([{ account: "videowall", all: false, folderIds: ["bfff9999-0000-4000-8000-000000000000"], deviceIds: [] }]), 422, "VALIDATION_FAILED", "папки нет");
-    assert.status(await send([g]), 200);
-    assert.status(await env.call("DELETE", `/units/${g.deviceIds[0]}`, undefined, { "If-Match": `"${(await env.ok("GET", `/units/${g.deviceIds[0]}`)).version}"` }), 204);
-    assert.eq((await env.access()).streamGrants[0].deviceIds, [], "камеры нет");
-    const v = (await env.access()).version;
-    assert.status(await env.call("DELETE", "/stream-accounts/videowall"), 204);
-    const after = await env.access();
-    assert.eq(after.streamGrants, [], "учётки нет — доступа нет");
-    assert.ok(after.version !== v, "версия снимка сдвинулась");
-  }, { needs: ["feature:streamGrants", "deleteUnit"] });
-
-  test("Учётки потоков: без возможности непустой список — 422 NOT_SUPPORTED", async () => {
-    const env = await makeEnv({ fixturePatch: { reference: { capabilities: { features: [] } }, access: { streamGrants: [], catalogs: [], groups: [] } } });
-    const now = await env.access();
-    now.users.forEach((u) => { u.webSessions = 0; u.mobileSessions = 0; u.catalogId = null; delete u.syncedGroupId; });
-    now.roles.forEach((r) => { r.loginSchedule = 0; r.supervision = { roleId: null, login: false, export: false }; r.global.depth = 0; r.global.restr = {}; if (!r.global.unr) r.global.ur = r.global.feat.includes("USERS_RIGHTS_SETUP") ? "ALL" : "NO"; });
-    const res = await apply(env, Object.assign({}, now, { streamGrants: [{ account: "videowall", all: true, folderIds: [], deviceIds: [] }] }), { base: await env.access() });
-    assert.status(res, 422, "NOT_SUPPORTED");
-    assert.eq(res.body.field, "streamGrants", "поле");
-  }, { needs: ["listStreamAccounts"] });
+  test("Перенос папки ведёт только «Администратор» — 403, папка на месте", async () => {
+    const adm = A.roles.find((r) => r.global.unr);
+    const reader = A.users.find((u) => u.enabled && !u.roleIds.includes(adm.id) && !A.groups.some((g) => g.memberIds.includes(u.id) && g.roleIds.includes(adm.id)));
+    const env = await makeEnv({ actAs: reader.login });
+    const f = FX.folders.find((x) => x.parentId);
+    // Версия — из API, а не из набора: у чужой системы версия своя
+    const fv = (await env.ok("GET", `/units/${f.id}`)).version;
+    const res = await env.call("POST", `/units/${f.id}/move`, { parentId: null }, { "If-Match": `"${fv}"` });
+    assert.status(res, 403, "PERMISSION_DENIED", "перенести");
+    assert.eq((await env.ok("GET", `/units/${f.id}`)).parentId, f.parentId, "родитель прежний");
+    const op = await env.runOperation({ idempotencyKey: ApiTest.key(), items: [{ uid: f.id, move: null }], expectedVersions: { [f.id]: fv } });
+    assert.eq(op.items.map((x) => [x.state, x.code]), [["fail", "PERMISSION_DENIED"]], "шаг move");
+  }, { needs: ["moveUnit", "createOperation", `implements:${FOLDER}`, "cap:folder:move"] });
 
   test("Права: без версии — 422, старая — 412; состояние синхронизации от клиента не берётся", async () => {
     const env = await makeEnv();
@@ -377,7 +351,7 @@
   }, { needs: ["feature:accessCatalogs"] });
 
   test("Части прав: возможности нет — 422 NOT_SUPPORTED с полем; значение по умолчанию проходит", async () => {
-    const env = await makeEnv({ fixturePatch: { reference: { capabilities: { features: [] } }, access: { catalogs: [], groups: [], streamGrants: [] } } });
+    const env = await makeEnv({ fixturePatch: { reference: { capabilities: { features: [] } }, access: { catalogs: [], groups: [] } } });
     const base = await env.access();
     const fresh = () => {
       const a = JSON.parse(JSON.stringify(base));
@@ -538,23 +512,82 @@
     assert.status(await env.call("POST", "/access/catalogs/bfff9999-0000-4000-8000-000000000000/sync", { groupId: null }), 404, "NOT_FOUND");
   }, { needs: ["syncCatalog"] });
 
-  test("Учётки потоков: создать, пароль один раз, отключить, новый пароль, удалить", async () => {
+  // Ключи доступа к потоку (0.53.0): своих прав нет, только поток; секрет — один раз
+  const KEY_OPS = ["listAccessKeys", "createAccessKey", "revokeAccessKey"];
+  const keyUser = () => {
+    const adm = A.roles.find((r) => r.global.unr);
+    return A.users.find((u) => u.enabled && u.id !== meId && !u.catalogId && !u.expiresDate && !u.roleIds.includes(adm.id) && !A.groups.some((g) => g.memberIds.includes(u.id) && g.roleIds.includes(adm.id)));
+  };
+  const keysOf = async (env, userId) => env.pages(`/access/keys?userId=${userId}`);
+  test("Ключи доступа: выпуск — секрет один раз, в списке без секрета; id годится для RTSP; имя занято — 409, пусто — 422 NAME_REQUIRED, срок в прошлом — 422; отзыв — 204, ключа нет, повтор — 404", async () => {
     const env = await makeEnv();
-    const was = (await env.list("/stream-accounts")).length;
-    const made = await env.call("POST", "/stream-accounts", { name: "wall-2" });
-    assert.status(made, 201);
-    assert.ok(made.body.password, "пароль в ответе");
-    const row = (await env.list("/stream-accounts")).find((x) => x.name === "wall-2");
-    assert.eq([row.disabled, row.password], [false, undefined], "в списке пароля нет");
-    assert.status(await env.call("POST", "/stream-accounts", { name: "WALL-2" }), 409, "NAME_TAKEN", "имя занято");
-    assert.status(await env.call("POST", "/stream-accounts", { name: "  " }), 422, "NAME_REQUIRED", "пустое");
-    assert.eq((await env.ok("PATCH", "/stream-accounts/wall-2", { disabled: true })).disabled, true, "отключена");
-    const next = await env.ok("POST", "/stream-accounts/wall-2/password", {});
-    assert.ok(next.password && next.password !== made.body.password, "новый пароль");
-    assert.status(await env.call("DELETE", "/stream-accounts/wall-2"), 204);
-    assert.eq((await env.list("/stream-accounts")).length, was, "удалена");
-    assert.status(await env.call("PATCH", "/stream-accounts/wall-2", { disabled: false }), 404, "NOT_FOUND");
-  }, { needs: ["listStreamAccounts"] });
+    const u = keyUser();
+    const was = (await keysOf(env, u.id)).length;
+    const res = await env.call("POST", `/access/users/${u.id}/keys`, { name: "Видеостена проверки" });
+    assert.status(res, 201);
+    const k = res.body;
+    assert.ok(typeof k.secret === "string" && k.secret.length >= 20, "секрет пришёл");
+    assert.ok(/^[A-Za-z][A-Za-z0-9_-]{2,63}$/.test(k.id), "id годится для имени RTSP: " + k.id);
+    assert.eq([k.userId, k.name, k.expiresAt, k.lastUsedAt, k.state], [u.id, "Видеостена проверки", null, null, "active"], "поля ключа");
+    const list = await keysOf(env, u.id);
+    assert.eq(list.length, was + 1, "ключ в списке");
+    const row = list.find((x) => x.id === k.id);
+    assert.ok(row && !("secret" in row), "в списке секрета нет");
+    assert.ok((await env.pages("/access/keys")).some((x) => x.id === k.id), "в общем списке есть");
+    assert.status(await env.call("POST", `/access/users/${u.id}/keys`, { name: "ВИДЕОСТЕНА ПРОВЕРКИ" }), 409, "NAME_TAKEN", "имя занято без учёта регистра");
+    assert.status(await env.call("POST", `/access/users/${u.id}/keys`, { name: "   " }), 422, "NAME_REQUIRED", "пустое имя");
+    const past = new Date(env.now - 3600000).toISOString().replace(/\.\d{3}Z$/, "Z");
+    const old = await env.call("POST", `/access/users/${u.id}/keys`, { name: "Прошлое", expiresAt: past });
+    assert.status(old, 422, "VALIDATION_FAILED", "срок в прошлом");
+    assert.eq(old.body.field, "expiresAt", "поле срока");
+    assert.status(await env.call("POST", "/access/users/9fff9999-0000-4000-8000-000000000000/keys", { name: "x" }), 404, "NOT_FOUND", "нет пользователя");
+    assert.status(await env.call("DELETE", `/access/keys/${k.id}`), 204);
+    assert.ok(!(await keysOf(env, u.id)).some((x) => x.id === k.id), "отозванного нет в списке");
+    assert.status(await env.call("DELETE", `/access/keys/${k.id}`), 404, "NOT_FOUND", "повтор");
+  }, { needs: KEY_OPS });
+
+  test("Ключи доступа: выпускает администратор или управляющий; ключ администратору — только администратор; без права себе не выпускает — 403; видит и отзывает только свои, чужой — 403", async () => {
+    const { env: menv, adm, man } = await managerEnv();
+    const u = keyUser();
+    const admin2 = A.users.find((x) => x.enabled && x.id !== meId && x.roleIds.includes(adm.id));
+    assert.status(await menv.call("POST", `/access/users/${u.id}/keys`, { name: "От управляющего" }), 201, undefined, "управляющий выпускает обычному");
+    if (admin2) assert.status(await menv.call("POST", `/access/users/${admin2.id}/keys`, { name: "Чужой" }), 403, "PERMISSION_DENIED", "ключ администратора — только администратор");
+    // Пользователь без USERS_RIGHTS_SETUP: ключи ему выпускает администратор, дальше — сессия этого пользователя на том же стенде
+    const reader = A.users.find((x) => x.enabled && x.id !== man.id && x.id !== meId && x.id !== u.id && !x.catalogId && !x.expiresDate && !x.roleIds.includes(adm.id) && !A.groups.some((g) => g.memberIds.includes(x.id) && g.roleIds.includes(adm.id)) && !x.roleIds.some((id) => A.roles.find((r) => r.id === id).global.feat.includes("USERS_RIGHTS_SETUP")));
+    const env = await makeEnv();
+    const mine = await env.ok("POST", `/access/users/${reader.id}/keys`, { name: "Ключ читателя" });
+    const other = await env.ok("POST", `/access/users/${u.id}/keys`, { name: "Ключ соседа" });
+    assert.eq((await env.ok("POST", "/test/act-as", { login: reader.login })).login, reader.login, "сессия читателя");
+    assert.status(await env.call("POST", `/access/users/${reader.id}/keys`, { name: "Сам себе" }), 403, "PERMISSION_DENIED", "без права себе не выпускает");
+    const seen = await env.pages("/access/keys");
+    assert.ok(seen.some((x) => x.id === mine.id) && seen.every((x) => x.userId === reader.id), "видит только свои");
+    assert.eq((await env.pages(`/access/keys?userId=${u.id}`)).length, 0, "чужой userId — пусто");
+    assert.status(await env.call("DELETE", `/access/keys/${other.id}`), 403, "PERMISSION_DENIED", "чужой ключ не отзывает");
+    assert.status(await env.call("DELETE", `/access/keys/${mine.id}`), 204, undefined, "свой ключ отзывает");
+  }, { needs: KEY_OPS.concat(["testActAs"]) });
+
+  test("Ключи доступа: предел maxPerUser — 422 LIMIT_EXCEEDED; срок прошёл — expired, ключ в списке; пользователь отключён — userDisabled", async () => {
+    const u = keyUser();
+    const env = await makeEnv();
+    const max = (await env.ok("GET", `/access/keys?userId=${u.id}`)).maxPerUser;
+    if (Number.isInteger(max)) {
+      for (let i = (await keysOf(env, u.id)).length; i < max; i++) await env.ok("POST", `/access/users/${u.id}/keys`, { name: `Предел ${i}` });
+      const over = await env.call("POST", `/access/users/${u.id}/keys`, { name: "Сверх предела" });
+      assert.status(over, 422, "LIMIT_EXCEEDED", "на пределе");
+      assert.eq(over.body.params && over.body.params.max, max, "params.max");
+      for (const k of await keysOf(env, u.id)) await env.ok("DELETE", `/access/keys/${k.id}`);
+    }
+    const soon = new Date(env.now + 5000).toISOString().replace(/\.\d{3}Z$/, "Z");
+    const k = await env.ok("POST", `/access/users/${u.id}/keys`, { name: "Короткий", expiresAt: soon });
+    assert.eq(k.state, "active", "пока работает");
+    await env.wait(6);
+    assert.eq((await keysOf(env, u.id)).find((x) => x.id === k.id).state, "expired", "срок прошёл — expired, в списке остаётся");
+    const k2 = await env.ok("POST", `/access/users/${u.id}/keys`, { name: "Отключение" });
+    const to = JSON.parse(JSON.stringify(await env.access()));
+    to.users = (await env.pages("/access/users")).map((x) => (x.id === u.id ? Object.assign({}, x, { enabled: false }) : x));
+    assert.status(await apply(env, to), 200, undefined, "пользователь отключён");
+    assert.eq((await keysOf(env, u.id)).find((x) => x.id === k2.id).state, "userDisabled", "ключ отключённого — userDisabled");
+  }, { needs: KEY_OPS });
 
   test("Роль на весь домен: запись одна, отказ одного кластера не откатывает прочие, расхождение видно, повтор", async () => {
     const names = (i) => (i % 2 ? `Кластер2/Сервер ${i}` : `Кластер1/Сервер ${i}`);
@@ -582,6 +615,202 @@
     assert.status(plain, 200);
     assert.ok(!plain.body.notApplied, "сама роль пишется одной записью");
   }, { needs: ["kind:camera"] });
+
+  /* Политика паролей и входа (0.46.0, пункты D23, D24, F306, F334): GET/PATCH /access/policy, блокировка пользователя.
+     Умолчания — прежнее поведение: тесты выше идут без правки политики */
+  const policyPatch = async (env, body, headers) => env.call("PATCH", "/access/policy", body, headers || { "If-Match": await env.etag("/access/policy") });
+  const newUser = (id, login, roleId, extra) => Object.assign({ id, login, name: login, email: "", enabled: true, roleIds: [roleId], roleUntil: {}, lastLoginDate: null, expiresDate: null, webSessions: 0, mobileSessions: 0, catalogId: null }, extra || {});
+  const plainRole = (a) => a.roles.find((r) => !r.global.unr);
+
+  test("Политика паролей (0.46.0): умолчания — как прежний справочник; PATCH с If-Match меняет политику, справочник её показывает, пароль проверяется по ней; 428, 412, повтор диапазона — 422", async () => {
+    const env = await makeEnv();
+    const P = await env.ok("GET", "/access/policy");
+    const ref = FX.reference.access.passwordPolicy;
+    const complexity = ref.letter && ref.digit && ref.notLogin ? "userAndPassword" : ref.letter && ref.digit ? "password" : "none";
+    assert.eq([P.pwdMinLength, P.pwdComplexity], [ref.minLength, complexity], "длина и сложность — как справочник");
+    assert.eq([P.pwdHistory, P.loginMinLength, P.loginMinDigits, P.loginNotRoleName, P.clientIpAllow], [0, 0, 0, false, []], "умолчания не дают новых отказов");
+    assert.status(await policyPatch(env, { pwdMinLength: 12 }, {}), 428, "PRECONDITION_REQUIRED", "без версии");
+    const range = { address: "10.0.0.0", prefix: 8 };
+    const res = await policyPatch(env, { pwdMinLength: 12, pwdComplexity: "none", clientIpAllow: [range], lockMinutes: 0 });
+    assert.status(res, 200);
+    assert.ok(res.body.version !== P.version && res.headers.etag === `"${res.body.version}"`, "новая версия в ETag");
+    assert.eq([res.body.pwdMinLength, res.body.pwdComplexity, res.body.clientIpAllow, res.body.lockMinutes, res.body.rememberMe], [12, "none", [range], 0, P.rememberMe], "заменены только присланные поля");
+    assert.eq((await env.ok("GET", "/reference")).access.passwordPolicy, { minLength: 12, letter: false, digit: false, notLogin: false }, "справочник показывает политику");
+    assert.status(await policyPatch(env, { singleLogon: true }, { "If-Match": `"${P.version}"` }), 412, "VERSION_MISMATCH", "старая версия");
+    const dup = await policyPatch(env, { clientIpAllow: [range, Object.assign({}, range)] });
+    assert.status(dup, 422, "VALIDATION_FAILED", "повтор диапазона");
+    assert.eq([dup.body.field, dup.body.params.reason], ["clientIpAllow/1", "duplicate"], "поле и причина");
+    assert.status(await policyPatch(env, { clientIpAllow: [{ address: "300.1.1.1", prefix: 8 }] }), 422, "VALIDATION_FAILED", "не IPv4");
+    assert.status(await policyPatch(env, { clientIpAllow: [{ address: "10.0.0.1", prefix: 33 }] }), 422, "VALIDATION_FAILED", "префикс больше 32");
+    // Пароль — по новой политике: 12 знаков без цифры проходят, 11 — нет
+    const a = await env.access();
+    const d = JSON.parse(JSON.stringify(a));
+    d.users.push(newUser(NEW_ID, "policy.user", plainRole(d).id, { password: "abcdefghijk" }));
+    const short = await apply(env, d, { base: a });
+    assert.status(short, 422, "PASSWORD_POLICY", "короче pwdMinLength");
+    d.users.find((u) => u.id === NEW_ID).password = "abcdefghijkl";
+    assert.status(await apply(env, d, { base: a }), 200, undefined, "сложность none: без цифры");
+  }, { needs: ["getAccessPolicy", "patchAccessPolicy"] });
+
+  test("Политика входа (0.59.0): двухфакторная аутентификация twoFactor — off по умолчанию; PATCH admins меняет только её; значение вне списка — 422", async () => {
+    const env = await makeEnv();
+    const P = await env.ok("GET", "/access/policy");
+    assert.eq(P.twoFactor ?? "off", "off", "по умолчанию — off (нет поля — тоже off)");
+    const res = await policyPatch(env, { twoFactor: "admins" });
+    assert.status(res, 200);
+    assert.eq([res.body.twoFactor, res.body.pwdMinLength, res.body.pwdage], ["admins", P.pwdMinLength, P.pwdage], "изменена только twoFactor");
+    assert.status(await policyPatch(env, { twoFactor: "all" }), 422, "VALIDATION_FAILED", "значение вне списка");
+  }, { needs: ["getAccessPolicy", "patchAccessPolicy"] });
+
+  test("Политика паролей (0.47.0): срок пароля один у политики и у устаревших опций sec.pwdage — правка одного меняет другое, версия и событие; длина без сложности не переписывает сложность справочника", async () => {
+    const env = await makeEnv({ fixturePatch: { reference: { access: { passwordPolicy: { minLength: 8, letter: true, digit: false, notLogin: false } } } } });
+    const P = await env.ok("GET", "/access/policy");
+    const S = await env.ok("GET", "/settings");
+    // Опции → политика
+    const age1 = (P.pwdage || 0) + 7;
+    assert.status(await env.call("PATCH", "/settings", { values: { "sec.pwdage": age1 } }, { "If-Match": `"${S.version}"` }), 200, undefined, "PATCH /settings");
+    const P1 = await env.ok("GET", "/access/policy");
+    assert.eq(P1.pwdage, age1, "политика — срок из опций");
+    assert.ok(P1.version !== P.version, "политика — новой версии");
+    // Политика → опции
+    const age2 = age1 + 5;
+    const S1 = await env.ok("GET", "/settings");
+    assert.status(await policyPatch(env, { pwdage: age2 }), 200, undefined, "PATCH /access/policy");
+    const S2 = await env.ok("GET", "/settings");
+    assert.eq(S2.values["sec.pwdage"], age2, "опции — срок из политики");
+    assert.ok(S2.version !== S1.version, "опции — новой версии");
+    // Только длина: сложность справочника (буква без цифры) остаётся
+    assert.status(await policyPatch(env, { pwdMinLength: 10 }), 200, undefined, "только длина");
+    assert.eq((await env.ok("GET", "/reference")).access.passwordPolicy, { minLength: 10, letter: true, digit: false, notLogin: false }, "справочник: длина новая, сложность прежняя");
+  }, { needs: ["getAccessPolicy", "patchAccessPolicy", "getSettings", "patchSettings"] });
+
+  test("Политика паролей: повтор пароля — по умолчанию разрешён; pwdHistory N — один из N последних — 422 PASSWORD_POLICY, reason history", async () => {
+    const env = await makeEnv();
+    const setPwd = async (password) => {
+      const a = await env.access();
+      const d = JSON.parse(JSON.stringify(a));
+      const u = d.users.find((x) => x.id === NEW_ID);
+      if (u) u.password = password;
+      else d.users.push(newUser(NEW_ID, "history.user", plainRole(d).id, { password }));
+      return apply(env, d, { base: a });
+    };
+    assert.status(await setPwd("Abcdef12"), 200);
+    assert.status(await setPwd("Abcdef12"), 200, undefined, "по умолчанию тот же пароль снова");
+    assert.status(await policyPatch(env, { pwdHistory: 2 }), 200);
+    assert.status(await setPwd("Zyxwvu98"), 200);
+    for (const old of ["Zyxwvu98", "Abcdef12"]) {
+      const again = await setPwd(old);
+      assert.status(again, 422, "PASSWORD_POLICY", `повтор ${old}`);
+      assert.eq([again.body.field, again.body.params.reason, again.body.params.id], ["password", "history", NEW_ID], "поле, причина, пользователь");
+    }
+    assert.status(await setPwd("Qwerty77"), 200, undefined, "новый пароль");
+  }, { needs: ["getAccessPolicy", "patchAccessPolicy"] });
+
+  test("Требования к логину (0.46.0, D24): по умолчанию любой логин; length, digits, roleName — 422 у нового пользователя; прежний не проверяется; у пользователя каталога — loginInvalid", async () => {
+    const env = await makeEnv();
+    const add = async (id, login) => {
+      const a = await env.access();
+      const d = JSON.parse(JSON.stringify(a));
+      d.users.push(newUser(id, login, plainRole(d).id));
+      return apply(env, d, { base: a });
+    };
+    const SHORT_ID = "9fff0001-0000-4000-8000-000000000002";
+    assert.status(await add(SHORT_ID, "a"), 200, undefined, "по умолчанию — и логин из одной буквы");
+    const before = (await env.ok("GET", "/access")).version;
+    assert.status(await policyPatch(env, { loginMinLength: 6, loginMinDigits: 2 }), 200);
+    assert.ok((await env.ok("GET", "/access")).version !== before, "признак каталога зависит от требований: версия снимка новая");
+    const cases = [["abc12", "length"], ["abcdef1", "digits"]];
+    for (const [login, reason] of cases) {
+      const res = await add(NEW_ID, login);
+      assert.status(res, 422, "VALIDATION_FAILED", login);
+      assert.eq([res.body.field, res.body.params.reason, res.body.params.id], ["login", reason, NEW_ID], `${login}: поле и причина`);
+    }
+    assert.status(await add(NEW_ID, "abcd12"), 200, undefined, "6 знаков и 2 цифры");
+    // Прежний пользователь требованиям не отвечает, но его правка проходит
+    const a = await env.access();
+    const d = JSON.parse(JSON.stringify(a));
+    d.users.find((u) => u.id === SHORT_ID).name = "Прежний";
+    assert.status(await apply(env, d, { base: a }), 200, undefined, "прежний пользователь");
+    assert.ok(!(await env.pages("/access/users")).find((u) => u.id === SHORT_ID).loginInvalid, "у своего пользователя признака нет");
+    assert.status(await policyPatch(env, { loginMinLength: 0, loginMinDigits: 0, loginNotRoleName: true }), 200);
+    const role = plainRole(a);
+    const clash = await add("9fff0001-0000-4000-8000-000000000003", role.name.toUpperCase());
+    assert.status(clash, 422, "VALIDATION_FAILED", "имя роли");
+    assert.eq(clash.body.params.reason, "roleName", "причина");
+    const cat = FX.access.users.find((u) => u.catalogId);
+    if (!cat) return;
+    assert.status(await policyPatch(env, { loginMinLength: 100 }), 200);
+    const users = await env.pages("/access/users");
+    assert.eq(users.find((u) => u.id === cat.id).loginInvalid, true, "пользователь каталога — признак, не отказ");
+    assert.ok(!users.find((u) => u.id === meId).loginInvalid, "у пользователя не из каталога признака нет");
+  }, { needs: ["getAccessPolicy", "patchAccessPolicy", "kind:camera"] });
+
+  test("Блокировка (0.46.0, D23): lockedUntil у заблокированного; unlock — null, новая версия снимка, история и аудит; повтор — 200 без изменений; 404; управляющий с «Администратора» не снимает — 403", async () => {
+    const until = new Date(Date.parse(FX.capturedAt) + 3600000).toISOString().replace(/\.\d{3}Z$/, "Z");
+    const adm = A.roles.find((r) => r.global.unr);
+    const target = A.users.find((u) => u.enabled && u.id !== meId && !u.catalogId && !u.roleIds.includes(adm.id) && !A.groups.some((g) => g.memberIds.includes(u.id) && g.roleIds.includes(adm.id)));
+    const admin2 = A.users.find((u) => u.enabled && u.id !== meId && u.roleIds.includes(adm.id));
+    const users = A.users.map((u) => (u.id === target.id || u.id === admin2.id ? Object.assign({}, u, { lockedUntil: until }) : u));
+    const env = await makeEnv({ fixturePatch: { access: { users } } });
+    const locked = (await env.pages("/access/users")).find((u) => u.id === target.id);
+    assert.ok(locked.lockedUntil && Date.parse(locked.lockedUntil) > env.now, "заблокирован до срока");
+    const was = (await env.ok("GET", "/access")).version;
+    const res = await env.call("POST", `/access/users/${target.id}/unlock`);
+    assert.status(res, 200);
+    assert.eq([res.body.id, res.body.lockedUntil], [target.id, null], "блокировки нет");
+    const now = (await env.ok("GET", "/access")).version;
+    assert.ok(now !== was && res.headers.etag === `"${now}"`, "новая версия снимка в ETag");
+    assert.eq((await env.pages("/access/users")).find((u) => u.id === target.id).lockedUntil, null, "в перечне — null");
+    const h = (await env.pages("/access/history"))[0];
+    assert.ok(h.userId === target.id && h.text.includes(target.login), "запись истории прав");
+    if (FX.reference.capabilities.features.includes("journalAudit") && FX.reference.capabilities.operations.includes("listJournal")) {
+      const j = await env.ok("GET", "/journal?kind=api.unlockAccessUser&limit=5");
+      assert.ok(j.items.some((x) => x.fields && x.fields.path === `/access/users/${target.id}/unlock`), "запись аудита");
+    }
+    const again = await env.call("POST", `/access/users/${target.id}/unlock`);
+    assert.status(again, 200, undefined, "повтор");
+    assert.eq((await env.ok("GET", "/access")).version, now, "без изменений версия та же");
+    assert.status(await env.call("POST", "/access/users/9fff9999-0000-4000-8000-000000000000/unlock"), 404, "NOT_FOUND");
+    // Управляющий: роль с USERS_RIGHTS_SETUP, человек не администратор
+    const roles = JSON.parse(JSON.stringify(A.roles));
+    const mgr = roles.find((r) => !r.global.unr && r.global.feat.includes("WEB_UI_LOGIN"));
+    mgr.global.feat.push("USERS_RIGHTS_SETUP");
+    mgr.global.ur = "ALL";
+    const man = A.users.find((u) => u.enabled && u.id !== meId && u.roleIds.includes(mgr.id) && !u.roleIds.includes(adm.id) && !u.catalogId);
+    const menv = await makeEnv({ actAs: man.login, fixturePatch: { access: { roles, users } } });
+    assert.status(await menv.call("POST", `/access/users/${admin2.id}/unlock`), 403, "PERMISSION_DENIED", "администратора — только администратор");
+    assert.status(await menv.call("POST", `/access/users/${target.id}/unlock`), 200, undefined, "управляющий снимает с обычного пользователя");
+  }, { needs: ["unlockAccessUser", "kind:camera"] });
+
+  test("Блокировка (0.47.0, D23): срок в прошлом — не заблокирован, unlock — 200 без изменений; блокировку без срока (9999-12-31T23:59:59Z) управляющий не снимает — 403, администратор снимает", async () => {
+    const past = new Date(Date.parse(FX.capturedAt) - 3600000).toISOString().replace(/\.\d{3}Z$/, "Z");
+    const NO_END = "9999-12-31T23:59:59Z";
+    const adm = A.roles.find((r) => r.global.unr);
+    const plain = A.users.filter((u) => u.enabled && u.id !== meId && !u.catalogId && !u.roleIds.includes(adm.id) && !A.groups.some((g) => g.memberIds.includes(u.id) && g.roleIds.includes(adm.id)));
+    const roles = JSON.parse(JSON.stringify(A.roles));
+    const mgr = roles.find((r) => !r.global.unr && r.global.feat.includes("WEB_UI_LOGIN"));
+    mgr.global.feat.push("USERS_RIGHTS_SETUP");
+    mgr.global.ur = "ALL";
+    const man = plain.find((u) => u.roleIds.includes(mgr.id));
+    const [old, ever] = plain.filter((u) => u.id !== man.id);
+    const users = A.users.map((u) => (u.id === old.id ? Object.assign({}, u, { lockedUntil: past }) : u.id === ever.id ? Object.assign({}, u, { lockedUntil: NO_END }) : u));
+    // Без срока: управляющий — 403, блокировка на месте
+    const menv = await makeEnv({ actAs: man.login, fixturePatch: { access: { roles, users } } });
+    assert.status(await menv.call("POST", `/access/users/${ever.id}/unlock`), 403, "PERMISSION_DENIED", "без срока — только администратор");
+    assert.eq((await menv.pages("/access/users")).find((u) => u.id === ever.id).lockedUntil, NO_END, "блокировка на месте");
+    const env = await makeEnv({ fixturePatch: { access: { roles, users } } });
+    // Срок прошёл: снимать нечего — версия снимка и история прежние
+    const was = (await env.ok("GET", "/access")).version;
+    const top = (await env.pages("/access/history"))[0];
+    const res = await env.call("POST", `/access/users/${old.id}/unlock`);
+    assert.status(res, 200, undefined, "срок в прошлом");
+    assert.eq((await env.ok("GET", "/access")).version, was, "без изменений версия та же");
+    assert.eq(((await env.pages("/access/history"))[0] || {}).id, (top || {}).id, "записи истории нет");
+    // Без срока: администратор снимает
+    const off = await env.call("POST", `/access/users/${ever.id}/unlock`);
+    assert.status(off, 200, undefined, "администратор снимает");
+    assert.eq(off.body.lockedUntil, null, "блокировки нет");
+  }, { needs: ["unlockAccessUser", "kind:camera"] });
 
   ApiTest.loaded("api-access.js");
 })();

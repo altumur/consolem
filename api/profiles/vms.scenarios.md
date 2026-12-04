@@ -1,7 +1,7 @@
 <!-- Собрано tools/build_api.py из api/profiles/vms.scenarios.json — руками не править -->
 # `vms.scenarios/1` — Сценарии между камерами
 
-Версия 1.0 · ведёт: mockup · смотрят правку: w2c
+Версия 1.0 · ведёт: mockup · смотрят правку: w2c, ngp
 
 Использует: —
 

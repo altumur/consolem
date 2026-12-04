@@ -27,6 +27,12 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   await edgeLoadAll();
   ok(await until(() => edgeLoad?.done), "встроенные хранилища загружены одним перечнем");
   const st = (uid) => find(uid).n;
+  // Черновик вкладки (из прототипа 124): правка репликации ждёт «Применить» в черновике вкладки (applyDraft), отказ сервера приходит операцией.
+  // Прототип, скопированный до переноса (нет draftApplyAll), пишет сразу — ветка «else»
+  const draftMode = typeof draftApplyAll === "function";
+  const dropDraft = (uid) => { if (draftMode && draftCount(uid)) { pick(uid, { force: true }); cardReset(); } };
+  const opsReject = (pred) => { const was = API.post; API.post = function (path, body, ...r) { return String(path).split("?")[0] === "/operations" && pred(body) ? Promise.reject({ status: 422, problem: { code: "VALIDATION_FAILED" } }) : was.call(this, path, body, ...r); }; return () => { API.post = was; }; };
+  const opsFor = (body, uid) => (body?.items || []).some((x) => (x.targetId || x.uid) === uid);
   // Страница хранилища камеры: два постоянных типа, выбран «Забирать всё»; состояние и носитель — с сервера
   open(S.all);
   ok(main().querySelectorAll(".er-types[role=radiogroup] .er-t").length === 2 && main().querySelector(".er-types .er-t.on")?.textContent.includes("Забирать всё"), "два постоянных типа, выбран «Забирать всё» — по replication.mode сервера");
@@ -35,10 +41,12 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(/Пропусков за 7 дней нет/.test(text()), "пропусков нет");
   // Тип «Выключена» уходит запросом, камера пишет сама; «Забирать всё» возвращает режим replica
   edgeSet(S.all, "type", "off");
+  await applyDraft();
   ok((await until(() => st(S.all).replication?.mode === "off")), "выключили: узел хранилища обновлён после PATCH");
   ok(await mode(S.all) === "off" && await camMode(CAM.all) === "always", "на сервере mode off, камера снова пишет в архив (recordMode always)");
   ok(await until(() => main().querySelector(".er-types .er-t.on")?.textContent.includes("Выключена")), "выбранный тип сменился на экране");
   edgeSet(S.all, "type", "all");
+  await applyDraft();
   ok(await until(() => st(S.all).replication?.mode === "all") && await camMode(CAM.all) === "replica", "«Забирать всё»: mode all, камере сервер поставил replica");
   // Прореживание при «Забирать всё»: итог, сводка хранилища и «Вручную» называют его
   edgeSkipSet(S.all, "key");
@@ -48,6 +56,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(await until(() => !main().querySelector(".es-mc") && /все записи в/.test(main().querySelector("[data-edge-summary]")?.textContent || "")), "все кадры: «все записи в», без пометки в сводке");
   // Предел скорости
   edgeSet(S.all, "speed", "40");
+  await applyDraft();
   ok(await until(() => st(S.all).replication?.speedLimitMbps === 40) && (await srv(S.all)).replication.speedLimitMbps === 40, "предел скорости сохранён на сервере");
 
   // Хранилище без постоянной репликации: ждёт правила. Проверки носителя видны всегда: правила и «Забрать период» тоже берут записи
@@ -71,18 +80,22 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(/ждёт запуска/.test(text()) && /в очереди/.test(text()) && /сервер забрал/.test(text()), "пропуск в очереди ждёт правила, прежний забран");
   // Тип «Забирать всё» с хранилища без выбранного архива: консоль берёт архив камеры
   edgeSet(S.off, "type", "all");
+  await applyDraft();
   ok(await until(() => st(S.off).replication?.mode === "all") && (await srv(S.off)).replication.archiveId === ARCH, "mode all, архив назначения — архив записи камеры");
   ok(await camMode(CAM.off) === "replica", "камера «Главный вход» теперь replica");
   ok(main().querySelectorAll(".er-ck").length === 2, "для «Забирать всё» показаны проверки носителя");
   edgeSet(S.off, "type", "off");
+  await applyDraft();
   ok(await until(() => st(S.off).replication?.mode === "off") && await camMode(CAM.off) === "always", "и обратно: камера снова пишет в архив");
 
   // Ошибка носителя: проверка красная
   open(S.card);
   edgeSet(S.card, "type", "all");
+  await applyDraft();
   ok(await until(() => st(S.card).replication?.mode === "all"), "включили репликацию у хранилища с ошибкой носителя");
   ok(await until(() => main().querySelector(".er-ck.bad") && /не видит носитель/.test(text())), "носитель с ошибкой — проверка с «!» и пояснением");
   edgeSet(S.card, "type", "off");
+  await applyDraft();
   await until(() => st(S.card).replication?.mode === "off");
 
   // Регистратор: состояние по камерам, исключённая камера, правила не затронуты
@@ -91,10 +104,12 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const box = (uid) => [...main().querySelectorAll(".er-cams tbody tr")].find((r) => r.textContent.includes(locName(find(uid).n)))?.querySelector("input[type=checkbox]");
   ok(box(NVR.cam9) && !box(NVR.cam9).checked && box(NVR.cam5).checked, "исключённая камера без флажка, остальные с флажком");
   edgeExclToggle(S.nvr, NVR.cam5);
+  await applyDraft();
   ok((await until(() => st(S.nvr).replication.excludedCameras.includes(NVR.cam5))), "камеру исключили: список на сервере");
   ok(await camMode(NVR.cam5) === "always" && await camMode(NVR.lift) === "replica", "исключённой сервер поставил always, остальным replica");
   ok(await until(() => box(NVR.cam5) && !box(NVR.cam5).checked), "флажок снят на экране");
   edgeExclToggle(S.nvr, NVR.cam5);
+  await applyDraft();
   ok(await until(() => !st(S.nvr).replication.excludedCameras.includes(NVR.cam5)) && await camMode(NVR.cam5) === "replica", "камеру вернули: replica");
   ok(/ждёт связи/.test(text()) || /забирает/.test(text()), "общее состояние регистратора — худшее из камер");
 
@@ -143,7 +158,10 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(rows().length >= 14, "строка на камеру: камеры с картой и все камеры регистратора");
   ok(/записи потеряны/.test(rows()[0].textContent), "проблемы наверху: первая строка — «записи потеряны»");
   ok(names.includes("Камера NVR 9") && rows().find((r) => /Камера NVR 9/.test(r.textContent)).textContent.includes("не входит"), "исключённая камера регистратора — «не входит»");
-  ok(rows().find((r) => /Лифт/.test(r.textContent)).textContent.includes("забирает"), "камера регистратора, которую сервер забирает сейчас, — «забирает»");
+  // Пропуск «Лифта» сервер забирает по настоящим часам (около 80 с): в самопроверке, где копии идут параллельно, забор мог уже кончиться
+  const liftNow = st(S.nvr).replicationStatus?.cameras?.find((c) => c.cameraId === NVR.lift)?.state;
+  const liftRow = rows().find((r) => /Лифт/.test(r.textContent)).textContent;
+  ok(liftNow === "running" ? liftRow.includes("забирает") : liftNow === "ok" && liftRow.includes("всё забрано"), "камера регистратора, которую сервер забирает сейчас, — «забирает»; забор кончился — «всё забрано»");
   ok(rows().find((r) => /Камера NVR 10/.test(r.textContent)).textContent.includes("нет связи"), "камера регистратора без связи — «нет связи»");
   const before = rows().length;
   eoFacet("state", "нет связи");
@@ -165,6 +183,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   edgeArchPickToggle(S.wait);
   ok(main().querySelector(".er-bulk.on") && /Отмечено 2/.test(main().querySelector(".er-bulk-n").textContent), "отметили два устройства");
   edgeArchBulk(ARCH, "off");
+  await applyDraft();
   ok((await until(() => st(S.wait).replication?.mode === "off")), "групповое «Выключена»: каждое хранилище — отдельный PATCH");
   ok(await mode(S.wait) === "off" && await camMode(id(30000038)) === "always", "камеру «Парковка» сервер вернул на always");
   // Часы сервера идут: пропуск камеры «Лифт» регистратора забран, сервер сообщил об этом событием, страница перечитала хранилище
@@ -173,11 +192,22 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   for (let i = 0; i < 22 && lift()?.state !== "ok"; i++) { await new Promise((r) => setTimeout(r, 5000)); await API.get(`/units/${CAM.off}`); }
   ok(lift()?.state === "ok" && lift().gaps.every((g) => g.result !== "queued"), "пропуск «Лифта» забран: replication.changed дошёл до открытой страницы, состояние камеры стало «ok» без чтения хранилища");
   // Ошибка правки: сервер отказал — консоль говорит об этом, настройка остаётся как была
-  const patchWas = API.patch;
-  API.patch = () => Promise.reject(Object.assign(new Error("x"), { status: 422 }));
-  edgeSet(S.wait, "type", "all");
-  ok(await until(() => document.getElementById("tt")?.textContent.trim()) && st(S.wait).replication.mode === "off", "отказ сервера: уведомление с причиной, настройка на экране не изменилась");
-  API.patch = patchWas;
+  if (draftMode) {
+    const back = opsReject((b) => opsFor(b, S.wait));
+    edgeSet(S.wait, "type", "all");
+    ok(st(S.wait).replication.mode === "all" && draftCount(S.wait) > 0, "правка в черновике: на экране «Забирать всё», на сервер ещё не ушла");
+    await applyDraft();
+    back();
+    closeBulkModal();
+    ok(/Операция не прошла/.test(document.getElementById("tt")?.textContent || "") && await mode(S.wait) === "off" && st(S.wait).replication.mode === "off", "отказ сервера при «Применить»: уведомление, на сервере и на экране прежнее");
+    dropDraft(S.wait);
+  } else {
+    const patchWas = API.patch;
+    API.patch = () => Promise.reject(Object.assign(new Error("x"), { status: 422 }));
+    edgeSet(S.wait, "type", "all");
+    ok(await until(() => document.getElementById("tt")?.textContent.trim()) && st(S.wait).replication.mode === "off", "отказ сервера: уведомление с причиной, настройка на экране не изменилась");
+    API.patch = patchWas;
+  }
 
   // Профиль vms.edge/1 и права: без профиля вкладок репликации нет, без права на replication редактор только для чтения
   const impl = KINDS.get("storage").implements;
@@ -218,14 +248,28 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(await until(() => pcalls.length >= 9) && pcalls.every((c) => c[1].edgeOnly === true), "забор у регистратора: по просьбе на камеру, все с edgeOnly (квоту не тратят)");
   ok(await until(() => /Сервер отказал для камер/.test(document.getElementById("tt")?.textContent || "") && document.getElementById("tt").textContent.includes(locName(find(NVR.lift).n))), "камера, которой сервер отказал, названа в уведомлении");
   API.post = postWas2;
-  const pw = API.patch;
-  API.patch = function (path, ...r) { return path.includes(S.wait) ? Promise.reject(new Error("x")) : pw.call(this, path, ...r); };
-  setSlice("arch");
-  open(ARCH, "edge");
-  edgeArchPickToggle(S.off); edgeArchPickToggle(S.wait);
-  edgeArchBulk(ARCH, "all");
-  ok(await until(() => /Сервер отказал: 1/.test(document.getElementById("tt")?.textContent || "")), "групповая настройка: в уведомлении число отказов");
-  API.patch = pw;
+  if (draftMode) {
+    const back = opsReject((b) => opsFor(b, S.wait));
+    setSlice("arch");
+    open(ARCH, "edge");
+    edgeArchPickToggle(S.off); edgeArchPickToggle(S.wait);
+    edgeArchBulk(ARCH, "all");
+    await applyDraft();
+    back();
+    closeBulkModal();
+    const tt = document.getElementById("tt")?.textContent || "";
+    ok(/Операция не прошла/.test(tt) && tt.includes(locName(st(S.wait))) && await mode(S.wait) === "off", "групповая настройка: отказ называет хранилище, на сервере прежнее — " + tt.slice(0, 200));
+    dropDraft(S.wait); dropDraft(S.off);
+  } else {
+    const pw = API.patch;
+    API.patch = function (path, ...r) { return path.includes(S.wait) ? Promise.reject(new Error("x")) : pw.call(this, path, ...r); };
+    setSlice("arch");
+    open(ARCH, "edge");
+    edgeArchPickToggle(S.off); edgeArchPickToggle(S.wait);
+    edgeArchBulk(ARCH, "all");
+    ok(await until(() => /Сервер отказал: 1/.test(document.getElementById("tt")?.textContent || "")), "групповая настройка: в уведомлении число отказов");
+    API.patch = pw;
+  }
 
   // Событие пришло, когда экран хранилищ закрыт: вкладки камеры потом читают хранилище заново, а не показывают старое
   open(CAM.off, "gen");

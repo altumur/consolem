@@ -8,6 +8,8 @@
     // Область и папка — профили механизма core.domain/1, core.folder/1 (с 0.28.0): их тесты — механизм
     ["Домен:", "mechanism"],
     ["Папка:", "mechanism"],
+    // Семейства лицензий детекторов (C19) — строки VMS и detectorKind: слой профиля детектора (ответ владельца на 170936Z, п. 4)
+    ["Лицензии детекторов", "profile:vms.detector/1"],
     ["Лицензии", "mechanism"],
   ]);
   const UNKNOWN_DOMAIN = "10009999-0000-4000-8000-000000000000";
@@ -17,8 +19,13 @@
   const inDomain = FX.servers.find((s) => s.allocated && s.domainId === d1.id && s.online);
   const offlineServer = FX.servers.find((s) => s.allocated && !s.online);
   const rootFolder = FX.folders.find((f) => f.domainId === d1.id && !f.parentId && FX.folders.some((x) => x.parentId === f.id));
+  // v — версия записи, которую тест прочёл из API; cur — версия записи набора: её читают из API перед правкой, удалением,
+  // переносом и операцией (у чужой системы версия своя и непрозрачная). «Версия не изменилась» — с прочитанной в начале теста
   const v = (rec) => ({ "If-Match": `"${rec.version}"` });
   const U = (uid) => `/units/${uid}`;
+  const ver = async (env, id) => (await env.ok("GET", U(id))).version;
+  const vers = async (env, ids) => Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await ver(env, id)])));
+  const cur = async (env, rec) => ({ "If-Match": await env.etag(U(rec.id || rec.uid)) });
   // Создание путём ядра: строка — UnitCreate; ответ — объекты строки или отказы строки [code, field]
   const create = (env, ...items) => env.ok("POST", "/units", { idempotencyKey: key(), items });
   async function made(env, spec) {
@@ -31,7 +38,7 @@
   // Устройства — объекты видов устройств набора
   const DEVICE_KINDS = [...new Set(FX.devices.map((d) => d.type))].sort().join(",");
   const deviceCount = async (env) => (await units(env, `kind=${DEVICE_KINDS}`)).length;
-  const move = (env, rec, parentId, params) => env.call("POST", `${U(rec.id)}/move`, Object.assign({ parentId }, params ? { params } : {}), v(rec));
+  const move = async (env, rec, parentId, params) => env.call("POST", `${U(rec.id)}/move`, Object.assign({ parentId }, params ? { params } : {}), await cur(env, rec));
 
   /* ===== Домены ===== */
 
@@ -66,6 +73,38 @@
     assert.eq(await refused(env, { kind: "domain", name: "  ", properties: {} }), [["NAME_REQUIRED", "/name"]], "имя пустое");
   }, { needs: ["createUnits", "cap:domain:create"] });
 
+  // С 0.38.0 вид называет правила имени (UnitKind.nameSchema): у домена — до 100 знаков, как у отображаемого имени Axxon One
+  test("Домен: вид называет правила имени — nameSchema.maxLength 100; имена доменов набора в него входят", async () => {
+    const env = await makeEnv();
+    const kind = (await env.list("/kinds")).find((k) => k.kind === "domain");
+    // nameSchema необязательно: нет поля — правил нет, проверять нечего (запрос владельца 151202Z, п. 1)
+    if (!("nameSchema" in kind)) ApiTest.skip("у вида domain нет nameSchema");
+    assert.eq(kind.nameSchema, { maxLength: 100 }, "nameSchema вида domain");
+    assert.ok(FX.domains.every((d) => [...String(d.name).trim()].length <= 100), "имена доменов набора не длиннее 100 знаков");
+  }, { needs: ["listKinds"] });
+
+  // С 0.52.0 сервер вправе отклонить имя вне nameSchema своего вида: 422 VALIDATION_FAILED, field /name, keyword — правило.
+  // «Вправе», а не «обязан»: сервер без проверки имя принимает — тест возвращает прежнее имя и сверяет только форму отказа
+  test("Домен: имя длиннее nameSchema.maxLength — если сервер отказывает, то 422 VALIDATION_FAILED /name, keyword maxLength; 100 знаков — можно", async () => {
+    const env = await makeEnv();
+    const kind = (await env.list("/kinds")).find((k) => k.kind === "domain");
+    const max = (kind.nameSchema || {}).maxLength;
+    if (!Number.isInteger(max)) ApiTest.skip("у вида domain нет nameSchema.maxLength");
+    const d = await env.ok("GET", U(FX.domains[0].id));
+    const long = await env.call("PATCH", U(d.uid), { name: "Д".repeat(max + 1) }, v(d));
+    if (long.status === 200) {
+      const back = await env.call("PATCH", U(d.uid), { name: d.name }, v(long.body));
+      assert.status(back, 200, undefined, "сервер без проверки имени: прежнее имя вернулось");
+    } else {
+      assert.status(long, 422, "VALIDATION_FAILED", `${max + 1} знаков — отказ`);
+      assert.eq([long.body.field, (long.body.params || {}).keyword], ["/name", "maxLength"], "поле и правило");
+    }
+    const cur = await env.ok("GET", U(d.uid));
+    const ok = await env.call("PATCH", U(d.uid), { name: "Д".repeat(max) }, v(cur));
+    assert.status(ok, 200, undefined, `${max} знаков — можно`);
+    assert.status(await env.call("PATCH", U(d.uid), { name: d.name }, v(ok.body)), 200, undefined, "прежнее имя");
+  }, { needs: ["listKinds", "getUnit", "patchUnit", "cap:domain:rename"] });
+
   // Свойство license жило в vms.domain/1 и снято с ним в 0.32.0: лицензии домена — License.* (/licenses, /licenses/keys)
   test("Домен: свойства license нет (снято в 0.32.0) — ни в схеме вида, ни у нового домена; PATCH license — 422", async () => {
     const env = await makeEnv();
@@ -79,17 +118,18 @@
 
   test("Домен: переименовать — PATCH с версией; чужое имя — 409, без версии — 428, старая версия — 412", async () => {
     const env = await makeEnv();
-    const res = await env.call("PATCH", U(d1.id), { name: "Центральный" }, v(d1));
+    const v0 = await ver(env, d1.id);
+    const res = await env.call("PATCH", U(d1.id), { name: "Центральный" }, v({ version: v0 }));
     assert.status(res, 200);
     assert.eq(res.body.name, "Центральный", "имя изменено");
-    assert.ok(res.body.version !== d1.version, "версия изменилась");
+    assert.ok(res.body.version !== v0, "версия изменилась");
     if (d2) {
       const taken = await env.call("PATCH", U(d1.id), { name: d2.name }, { "If-Match": res.headers.etag });
       assert.status(taken, 409, "NAME_TAKEN");
       assert.eq(taken.body.field, "/name", "field — указатель");
     }
     assert.status(await env.call("PATCH", U(d1.id), { name: "x" }), 428, "PRECONDITION_REQUIRED");
-    assert.status(await env.call("PATCH", U(d1.id), { name: "x" }, v(d1)), 412, "VERSION_MISMATCH");
+    assert.status(await env.call("PATCH", U(d1.id), { name: "x" }, v({ version: v0 })), 412, "VERSION_MISMATCH");
   }, { needs: ["patchUnit", `implements:${AREA}`, "cap:domain:rename"] });
 
   // Область и папку сервер узнаёт только по профилям механизма core.domain/1, core.folder/1 (с 0.32.0): профили vms.domain/1,
@@ -110,11 +150,12 @@
     const env = await makeEnv();
     const before = { servers: FX.servers.filter((s) => s.domainId === d1.id).length, folders: FX.folders.filter((f) => f.domainId === d1.id).length,
       devices: FX.devices.filter((d) => d.domainId === d1.id).length, archives: FX.archives.filter((a) => a.domainId === d1.id).length };
-    const empty = await env.call("DELETE", U(d1.id), undefined, v(d1));
+    const h = await cur(env, d1);
+    const empty = await env.call("DELETE", U(d1.id), undefined, h);
     assert.status(empty, 422, "DOMAIN_NOT_EMPTY", "без moveTo");
     assert.eq(empty.body.field, "/moveTo", "field — указатель на moveTo");
-    assert.status(await env.call("DELETE", `${U(d1.id)}?moveTo=${d1.id}`, undefined, v(d1)), 422, "DOMAIN_NOT_EMPTY", "в себя же");
-    assert.status(await env.call("DELETE", `${U(d1.id)}?moveTo=${d2.id}`, undefined, v(d1)), 204);
+    assert.status(await env.call("DELETE", `${U(d1.id)}?moveTo=${d1.id}`, undefined, h), 422, "DOMAIN_NOT_EMPTY", "в себя же");
+    assert.status(await env.call("DELETE", `${U(d1.id)}?moveTo=${d2.id}`, undefined, h), 204);
     assert.status(await env.call("GET", U(d1.id)), 404, "NOT_FOUND", "домена нет");
     const servers = await units(env, `kind=server&domainId=${d2.id}`);
     const moved = servers.filter((s) => FX.servers.find((x) => x.id === s.uid).domainId === d1.id);
@@ -134,17 +175,18 @@
     const fresh = await made(env, { kind: "domain", name: "Пустой", properties: {} });
     assert.status(await env.call("DELETE", U(fresh.uid), undefined, { "If-Match": `"${fresh.version}"` }), 204, null, "пустой");
     const only = await makeEnv({ fixturePatch: { domains: [d1], servers: [], devices: [], folders: [], archives: [], volumes: [], discovery: [] } });
-    assert.status(await only.call("DELETE", U(d1.id), undefined, v(d1)), 409, "LAST_DOMAIN");
+    assert.status(await only.call("DELETE", U(d1.id), undefined, await cur(only, d1)), 409, "LAST_DOMAIN");
   }, { needs: ["createUnits", "deleteUnit", "cap:domain:create", "cap:domain:delete"] });
 
   /* ===== Серверы ===== */
 
   test("Серверы: принять в домен и исключить — перенос (move): версия +1", async () => {
     const env = await makeEnv();
+    const v0 = await ver(env, unalloc.id);
     const res = await move(env, unalloc, d1.id, { fingerprint: unalloc.fingerprint });
     assert.status(res, 200);
     assert.eq([res.body.properties.allocated, res.body.domainId, res.body.parentId], [true, d1.id, null], "принят: распределён в домене, остаётся корнем");
-    assert.ok(res.body.version !== unalloc.version, "версия изменилась");
+    assert.ok(res.body.version !== v0, "версия изменилась");
     assert.ok((await units(env, `implements=vms.server/1&domainId=${d1.id}`)).some((u) => u.uid === unalloc.id && u.properties.allocated), "в списке серверов домена — распределённым");
     const back = await move(env, inDomain, null);
     assert.status(back, 200);
@@ -154,25 +196,216 @@
     assert.status(await move(env, unalloc2 || unalloc, folder.id), 422, "PARENT_MISMATCH", "сервер принимают только в домен");
   }, { needs: ["moveUnit", "implements:vms.server/1"] });
 
+  // Пробел F85: исключение удаляет то, что создали на сервере (status.observed.ownConfig, профиль 1.2), и закрывает вход через
+  // сервер сессии (Me.serverId, контракт 0.39.0). Откат возвращает сервер в домен, но не настройки
+  test("Серверы: ownConfig — исключение обнуляет числа, откат их не возвращает; Me.serverId — сервер сессии", async () => {
+    const env = await makeEnv();
+    const s = FX.servers.find((x) => x.allocated && x.ownConfig && Object.values(x.ownConfig).some((n) => n > 0));
+    assert.ok(s, "в наборе есть сервер с ownConfig");
+    const before = (await env.ok("GET", U(s.id))).status.observed.ownConfig;
+    assert.eq(Object.keys(before).sort(), ["groups", "layouts", "macros", "maps", "roles", "users"], "виды настроек");
+    assert.status(await move(env, s, null), 200);
+    const after = (await env.ok("GET", U(s.id))).status.observed.ownConfig;
+    assert.eq(Object.values(after).filter((n) => n !== 0), [], "после исключения все числа 0");
+    const op = (await env.ok("GET", "/operations")).items[0];
+    await env.finished((await env.ok("POST", `/operations/${op.id}/revert`, {})).id);
+    const back = await env.ok("GET", U(s.id));
+    assert.eq([back.properties.allocated, Object.values(back.status.observed.ownConfig).filter((n) => n !== 0)], [true, []], "откат: снова в домене, настройки не вернулись");
+    const me = await env.ok("GET", "/me");
+    if (FX.me.serverId) assert.eq(me.serverId, FX.me.serverId, "Me.serverId — сервер сессии из набора");
+    if (me.serverId) assert.ok((await env.ok("GET", U(me.serverId))).kind === "server", "Me.serverId — объект вида server");
+  }, { needs: ["moveUnit", "revertOperation", "implements:vms.server/1"], since: "1.2" });
+
   test("Серверы: групповой перенос — частичный успех; чужая версия и неизвестный сервер — отказ до выполнения", async () => {
     const env = await makeEnv();
     const op = await env.runOperation({ idempotencyKey: key(), items: [
       { uid: unalloc.id, move: d1.id, params: { fingerprint: unalloc.fingerprint } },
       { uid: offlineServer.id, move: UNKNOWN_DOMAIN },
-    ], expectedVersions: { [unalloc.id]: unalloc.version, [offlineServer.id]: offlineServer.version } });
+    ], expectedVersions: await vers(env, [unalloc.id, offlineServer.id]) });
     assert.eq(op.items.map((x) => [x.state, x.code]), [["ok", null], ["fail", "NOT_FOUND"]], "по шагам: неизвестный домен — отказ шага");
     assert.eq((await env.ok("GET", U(unalloc.id))).properties.allocated, true, "выполнено");
     // Устаревшая версия — вся операция 412: ничего не выполняется
-    const stale = await env.call("POST", "/operations", { idempotencyKey: key(), items: [{ uid: inDomain.id, move: null }], expectedVersions: { [inDomain.id]: "stale" } });
+    const staleV = (await ver(env, inDomain.id)) === "stale" ? "stale2" : "stale";
+    const stale = await env.call("POST", "/operations", { idempotencyKey: key(), items: [{ uid: inDomain.id, move: null }], expectedVersions: { [inDomain.id]: staleV } });
     assert.status(stale, 412, "VERSION_MISMATCH");
     assert.eq((await env.ok("GET", U(inDomain.id))).properties.allocated, true, "устаревшая версия — не тронут");
     const nobody = "20009999-0000-4000-8000-000000000000";
     assert.status(await env.call("POST", "/operations", { idempotencyKey: key(), items: [{ uid: nobody, move: d1.id }], expectedVersions: { [nobody]: "1" } }), 422, "VALIDATION_FAILED", "неизвестный сервер: объекта шага нет");
   }, { needs: ["createOperation", "implements:vms.server/1"] });
 
+  // Пункт F90 (контракт 0.62.0): приём недоступного сервера ждёт связи — флаг waitLink шага move. Без флага — как раньше
+  const offUnalloc = FX.servers.filter((s) => !s.allocated && s.online === false && s.domainId === d1.id && s.class !== "camera");
+  const fp = (s) => (s.fingerprint ? { fingerprint: s.fingerprint } : {});
+  test("Серверы: приём с waitLink (0.62.0) — сервер без связи: шаг ждёт (waitsFor link), остальные шаги выполнены, объект занят; отмена — cancel, сервер не принят; без waitLink — сразу, как раньше", async () => {
+    const [off, off2] = offUnalloc;
+    if (!off2) return "в наборе нет двух нераспределённых серверов без связи";
+    const env = await makeEnv();
+    const ev = await vers(env, [off.id, inDomain.id, off2.id]);
+    // waitLink и checkLicense — только у переноса
+    for (const flag of ["waitLink", "checkLicense"]) {
+      const bad = await env.call("POST", "/operations", { idempotencyKey: key(), items: [{ uid: inDomain.id, patch: { name: "x" }, [flag]: true }], expectedVersions: { [inDomain.id]: ev[inDomain.id] } });
+      assert.status(bad, 422, "VALIDATION_FAILED", `${flag} без move`);
+      assert.eq(bad.body.field, `/items/0/${flag}`, `${flag}: указатель`);
+    }
+    // С wait: мгновенный шаг выполнен в запросе, шаг приёма ждёт связи — 202, операция идёт
+    const res = await env.call("POST", "/operations", { idempotencyKey: key(), wait: true, items: [
+      { uid: off.id, move: d1.id, params: fp(off), waitLink: true },
+      { uid: inDomain.id, patch: { name: "Сервер — пока ждём" } },
+    ], expectedVersions: { [off.id]: ev[off.id], [inDomain.id]: ev[inDomain.id] } });
+    assert.status(res, 202, null, "шаг ждёт связи: 202");
+    const op = res.body;
+    assert.eq([op.state, op.items.map((x) => [x.state, x.waitsFor || null])], ["running", [["wait", "link"], ["ok", null]]], "операция идёт, шаг приёма ждёт связи, правка выполнена");
+    await env.wait(3);
+    const still = await env.ok("GET", `/operations/${op.id}`);
+    assert.eq([still.state, still.items[0].state, still.items[0].waitsFor, still.done], ["running", "wait", "link", 1], "связи нет — шаг всё ещё ждёт");
+    assert.eq((await env.ok("GET", U(off.id))).properties.allocated, false, "пока ждёт — не принят");
+    const busy = await env.call("POST", "/operations", { idempotencyKey: key(), items: [{ uid: off.id, patch: { name: "x" } }], expectedVersions: { [off.id]: ev[off.id] } });
+    assert.status(busy, 409, "BUSY", "сервер, который ждёт связи, занят");
+    const cancelled = await env.ok("POST", `/operations/${op.id}/cancel`, {});
+    assert.eq([cancelled.state, cancelled.items[0].state, "waitsFor" in cancelled.items[0], cancelled.items[1].state], ["done", "cancel", false, "ok"], "отмена: шаг приёма — cancel, правка осталась");
+    assert.eq((await env.ok("GET", U(off.id))).properties.allocated, false, "отменён — не принят");
+    // Тот же запрос без waitLink — как до 0.62.0: сервер без связи принят сразу
+    const old = await env.call("POST", "/operations", { idempotencyKey: key(), wait: true, items: [{ uid: off2.id, move: d1.id, params: fp(off2) }], expectedVersions: { [off2.id]: ev[off2.id] } });
+    assert.status(old, 200, null, "без waitLink: 200, операция законченная");
+    assert.eq([old.body.state, old.body.items.map((x) => [x.state, x.code, "waitsFor" in x])], ["done", [["ok", null, false]]], "шаг выполнен сразу");
+    assert.eq((await env.ok("GET", U(off2.id))).properties.allocated, true, "без waitLink — принят без связи");
+  }, { needs: ["createOperation", "getOperation", "cancelOperation", "implements:vms.server/1"] });
+
+  test("Серверы: приём с waitLink (0.62.0) — связь появилась (unit.link): шаг выполняется, operation.progress, сервер принят", async () => {
+    const [off] = offUnalloc;
+    if (!off) return "в наборе нет нераспределённого сервера без связи";
+    const env = await makeEnv();
+    const seen = [];
+    const stop = ApiTest.subscribeForTest((m) => seen.push(m));
+    await ApiTest.settle();
+    const res = await env.call("POST", "/operations", { idempotencyKey: key(), items: [{ uid: off.id, move: d1.id, params: fp(off), waitLink: true }], expectedVersions: await vers(env, [off.id]) });
+    assert.status(res, 202, null, "POST /operations");
+    await env.wait(3);
+    const waiting = await env.ok("GET", `/operations/${res.body.id}`);
+    assert.eq([waiting.state, waiting.items[0].state, waiting.items[0].waitsFor], ["running", "wait", "link"], "ждёт связи");
+    assert.eq(await env.ok("POST", "/test/events", { type: "unit.link", deviceId: off.id, online: true }), { applied: true }, "связь появилась");
+    const done = await env.finished(res.body.id);
+    assert.eq([done.items[0].state, done.items[0].code, "waitsFor" in done.items[0]], ["ok", null, false], "шаг выполнен");
+    const s = await env.ok("GET", U(off.id));
+    assert.eq([s.properties.allocated, s.domainId, s.status.link], [true, d1.id, "online"], "сервер на связи и принят");
+    await ApiTest.settle();
+    stop();
+    assert.ok(seen.some((m) => m.type === "operation.progress" && m.entityId === res.body.id && m.payload.item.state === "ok"), "operation.progress шага");
+  }, { needs: ["createOperation", "getOperation", "testEvent", "implements:vms.server/1"] });
+
+  // Пункт F89 (контракт 0.62.0): функция лицензии servers — серверы, принятые в домен; checkLicense шага move проверяет место
+  const licRow = async (env, dom) => (await env.list(`/licenses?domainId=${dom}`)).find((l) => l.kind === "servers");
+  // Домен ключа с функцией servers без места и домен с местом — по строкам /licenses?domainId=
+  async function licDomains(env) {
+    const doms = (await units(env, "kind=domain")).map((u) => u.uid);
+    const rows = await Promise.all(doms.map((d) => licRow(env, d)));
+    return {
+      full: doms.find((d, i) => rows[i] && rows[i].total != null && rows[i].used >= rows[i].total),
+      free: doms.find((d, i) => rows[i] && (rows[i].total == null || rows[i].used < rows[i].total)),
+    };
+  }
+  const licStep = (s, dom, extra) => ({ uid: s.id, move: dom, params: fp(s), ...extra });
+  const spareServers = FX.servers.filter((s) => !s.allocated && s.online !== false && s.class !== "camera");
+  test("Серверы: приём с checkLicense (0.62.0) — в домене без места в лицензии servers отказ LICENSE_EXCEEDED; камера w2c и уже принятый — без проверки; retry-failed после освобождения места — принят; без флага — принят, как раньше; /licenses считает серверы домена", async () => {
+    const env = await makeEnv();
+    const { full, free } = await licDomains(env);
+    if (!full || !free) return "в наборе нет домена с лицензией servers без места и домена с местом";
+    const [a, b, e] = spareServers;
+    if (!e) return "в наборе нет трёх нераспределённых серверов на связи";
+    const before = await licRow(env, full);
+    assert.eq(before.ownersTotal, before.used, "used — серверы, принятые в домен");
+    const run = async (items) => env.runOperation({ idempotencyKey: key(), items, expectedVersions: await vers(env, items.map((x) => x.uid)) });
+    const refused = await run([licStep(a, full, { checkLicense: true })]);
+    assert.eq([refused.items[0].state, refused.items[0].code, refused.items[0].params], ["fail", "LICENSE_EXCEEDED", { kind: "servers", used: before.used, total: before.total }], "места нет: отказ шага");
+    assert.eq((await env.ok("GET", U(a.id))).properties.allocated, false, "сервер не принят");
+    assert.eq((await licRow(env, full)).used, before.used, "занято не изменилось");
+    // Сервер вида camera (камера w2c) после приёма — камера: места сервера не занимает, проверки нет
+    const cam = FX.servers.find((s) => !s.allocated && s.class === "camera");
+    if (cam) {
+      const op = await run([licStep(cam, full, { checkLicense: true })]);
+      assert.eq(op.items.map((x) => [x.state, x.code]), [["ok", null]], "камера w2c принята и без места в лицензии");
+      assert.eq((await licRow(env, full)).used, before.used, "камера w2c места сервера не заняла");
+    }
+    // Уже принятый в этот домен сервер места не добавляет: проверки нет
+    const mine = (await units(env, `implements=vms.server/1&domainId=${full}`)).find((u) => u.properties.allocated && u.status.link === "online" && before.owners.includes(u.uid));
+    const fpOf = (u) => (u.properties.fingerprint ? { fingerprint: u.properties.fingerprint } : {});
+    let op = await run([{ uid: mine.uid, move: full, params: fpOf(mine), checkLicense: true }]);
+    assert.eq(op.items.map((x) => [x.state, x.code]), [["ok", null]], "уже принятый — без проверки");
+    // Место освободилось — retry-failed повторяет шаг move с тем же флагом
+    op = await run([{ uid: mine.uid, move: null }]);
+    assert.eq(op.items.map((x) => x.state), ["ok"], "сервер исключён");
+    assert.eq((await licRow(env, full)).used, before.used - 1, "место освободилось");
+    const again = await env.call("POST", `/operations/${refused.id}/retry-failed`, {});
+    assert.status(again, 202, null, "retry-failed");
+    const retried = await env.finished(again.body.id);
+    assert.eq(retried.items.map((x) => [x.state, x.code]), [["ok", null]], "повтор шага move — принят");
+    assert.eq([(await env.ok("GET", U(a.id))).properties.allocated, (await licRow(env, full)).used], [true, before.used], "сервер принят, место занято");
+    // Шаг move без новых флагов retry-failed не повторяет — как до 0.62.0
+    const lost = await run([licStep(b, UNKNOWN_DOMAIN)]);
+    assert.eq(lost.items.map((x) => [x.state, x.code]), [["fail", "NOT_FOUND"]], "перенос без флагов: отказ шага");
+    const oldRetry = await env.call("POST", `/operations/${lost.id}/retry-failed`, {});
+    assert.status(oldRetry, 202, null, "retry-failed шага без флагов");
+    assert.eq((await env.finished(oldRetry.body.id)).items.map((x) => [x.state, x.code]), [["fail", "NOT_SUPPORTED"]], "шаг move без флагов — NOT_SUPPORTED, как раньше");
+    // Тот же шаг без checkLicense — как до 0.62.0: лицензию перенос не проверяет
+    op = await run([licStep(b, full)]);
+    assert.eq(op.items.map((x) => [x.state, x.code]), [["ok", null]], "без флага — принят");
+    const after = await licRow(env, full);
+    assert.eq([after.used, after.owners.includes(b.id)], [before.used + 1, true], "занято в домене выросло, сервер — среди владельцев");
+    // Домен с местом — принят и с флагом
+    const freeBefore = await licRow(env, free);
+    op = await run([licStep(e, free, { checkLicense: true })]);
+    assert.eq(op.items.map((x) => [x.state, x.code]), [["ok", null]], "место есть — принят");
+    assert.eq((await licRow(env, free)).used, freeBefore.used + 1, "занято в домене выросло");
+    const sys = (await env.list("/licenses")).find((l) => l.kind === "servers");
+    const keys = await env.list("/licenses/keys");
+    assert.eq(sys.used, keys.flatMap((k) => k.features.filter((f) => f.code === "servers")).reduce((n, f) => n + f.used, 0), "система: сумма ключей");
+  }, { needs: ["createOperation", "getOperation", "retryFailedOperation", "listLicenses", "listLicenseKeys", "listUnits", "implements:vms.server/1"] });
+
+  test("Серверы: приём с checkLicense (0.62.0) — пул ключа занят: отказ LICENSE_EXCEEDED с занятым и всего по пулу, хотя в строке домена место есть", async () => {
+    const probe = await makeEnv();
+    const { free } = await licDomains(probe);
+    const keys = await probe.list("/licenses/keys");
+    const k = keys.find((x) => x.domainIds.includes(free) && x.features.some((f) => f.code === "servers"));
+    const s = spareServers[0];
+    if (!k || !s || !(FX.licenseKeys || []).some((x) => x.id === k.id)) return "в наборе нет ключа с функцией servers";
+    const pool = k.features.find((f) => f.code === "servers").used;
+    // Пул ключа — ровно занятое: строка домена без лимита показывает место, пул — нет
+    const licenseKeys = FX.licenseKeys.map((x) => (x.id !== k.id ? x : Object.assign({}, x, { features: x.features.map((f) => (f.code === "servers" ? Object.assign({}, f, { total: pool }) : f)) })));
+    const env = await makeEnv({ fixturePatch: { licenseKeys } });
+    const row = await licRow(env, free);
+    if (row.total != null && row.used >= row.total) return "в домене ключа нет места и по строке домена";
+    const op = await env.runOperation({ idempotencyKey: key(), items: [licStep(s, free, { checkLicense: true })], expectedVersions: await vers(env, [s.id]) });
+    assert.eq([op.items[0].state, op.items[0].code, op.items[0].params], ["fail", "LICENSE_EXCEEDED", { kind: "servers", used: pool, total: pool }], "пул занят: отказ, params — пул");
+    assert.eq((await env.ok("GET", U(s.id))).properties.allocated, false, "сервер не принят");
+  }, { needs: ["createOperation", "listLicenses", "listLicenseKeys", "implements:vms.server/1"] });
+
+  test("Серверы: приём с waitLink (0.62.0) — пауза и продолжение операции ожидание не снимают; связь появилась — шаг выполнен", async () => {
+    const [off] = offUnalloc;
+    if (!off) return "в наборе нет нераспределённого сервера без связи";
+    const env = await makeEnv();
+    const res = await env.call("POST", "/operations", { idempotencyKey: key(), items: [{ uid: off.id, move: d1.id, params: fp(off), waitLink: true }], expectedVersions: await vers(env, [off.id]) });
+    assert.status(res, 202, null, "POST /operations");
+    const paused = await env.ok("POST", `/operations/${res.body.id}/pause`, {});
+    assert.eq([paused.state, paused.items[0].state, paused.items[0].waitsFor], ["paused", "wait", "link"], "пауза: шаг ждёт связи");
+    await env.ok("POST", "/test/events", { type: "unit.link", deviceId: off.id, online: true });
+    await env.wait(3);
+    assert.eq((await env.ok("GET", `/operations/${res.body.id}`)).state, "paused", "на паузе шаг не выполняется и при связи");
+    await env.ok("POST", "/test/events", { type: "unit.link", deviceId: off.id, online: false });
+    const resumed = await env.ok("POST", `/operations/${res.body.id}/resume`, {});
+    assert.eq([resumed.state, resumed.items[0].state, resumed.items[0].waitsFor], ["running", "wait", "link"], "продолжение: шаг снова ждёт связи");
+    await env.wait(3);
+    assert.eq((await env.ok("GET", `/operations/${res.body.id}`)).state, "running", "связи нет — операция идёт");
+    await env.ok("POST", "/test/events", { type: "unit.link", deviceId: off.id, online: true });
+    const done = await env.finished(res.body.id);
+    assert.eq(done.items.map((x) => [x.state, x.code]), [["ok", null]], "связь появилась — шаг выполнен");
+    // unit.link — только у сервера: связь устройства меняет device.signal
+    const dev = FX.devices[0];
+    assert.status(await env.call("POST", "/test/events", { type: "unit.link", deviceId: dev.id, online: false }), 422, "NOT_SUPPORTED", "unit.link у устройства");
+  }, { needs: ["createOperation", "getOperation", "pauseOperation", "resumeOperation", "testEvent", "implements:vms.server/1"] });
+
   test("Серверы: повтор операции с тем же idempotencyKey — тот же ответ, второй раз не выполняется", async () => {
     const env = await makeEnv();
-    const body = { idempotencyKey: key(), items: [{ uid: unalloc.id, move: d1.id, params: { fingerprint: unalloc.fingerprint } }], expectedVersions: { [unalloc.id]: unalloc.version } };
+    const body = { idempotencyKey: key(), items: [{ uid: unalloc.id, move: d1.id, params: { fingerprint: unalloc.fingerprint } }], expectedVersions: await vers(env, [unalloc.id]) };
     const a = await env.ok("POST", "/operations", body);
     const b = await env.ok("POST", "/operations", body);
     assert.eq(b, a, "тот же ответ");
@@ -193,10 +426,13 @@
     const fresh = items.slice(2);
     assert.ok(fresh.some((x) => x.status === "dead") && fresh.some((x) => x.status === "found" && !x.serverId), "новые: часть отвечает, часть нет");
     assert.eq((await probe(targets)).body.result.items, items, "ответ повторяется");
-    // Предел адресов — Discovery.ipScanMax области (с 0.30.0); система без поиска в сети — предел стенда
+    // Предел адресов — Discovery.ipScanMax области (с 0.30.0); система без поиска в сети — предел стенда.
+    // С 0.54.0 поле необязательно: нет поля — предела нет, проверять нечего
     const max = ApiTest.can("getDiscovery") ? (await env.ok("GET", `${U(inDomain.domainId)}/discovery`)).ipScanMax : FX.stand.ipScanMax;
-    const many = Array.from({ length: max + 1 }, (_, i) => ({ ip: `10.78.${i >> 8}.${i & 255}`, port: 20111 }));
-    assert.status(await probe(many), 422, "IP_RANGE_TOO_LARGE");
+    if (Number.isInteger(max)) {
+      const many = Array.from({ length: max + 1 }, (_, i) => ({ ip: `10.78.${i >> 8}.${i & 255}`, port: 20111 }));
+      assert.status(await probe(many), 422, "IP_RANGE_TOO_LARGE");
+    }
   }, { needs: ["runUnitAction", "implements:vms.server/1"] });
 
   test("Серверы: завести по адресу — нераспределённый в домене; тот же адрес — ADDRESS_TAKEN; неверный — INVALID_IP", async () => {
@@ -214,7 +450,7 @@
     const env = await makeEnv();
     // Роль и сеть — необязательные возможности (capabilities.features)
     const props = Object.assign({}, ApiTest.can("feature:serverRoles") ? { role: "standby" } : {}, ApiTest.can("feature:serverNetwork") ? { netmask: "255.255.0.0" } : {});
-    const res = await env.call("PATCH", U(inDomain.id), { name: "Сервер — Главный", properties: props }, v(inDomain));
+    const res = await env.call("PATCH", U(inDomain.id), { name: "Сервер — Главный", properties: props }, await cur(env, inDomain));
     assert.status(res, 200);
     assert.eq([res.body.name].concat(Object.keys(props).map((k) => res.body.properties[k])), ["Сервер — Главный"].concat(Object.values(props)), "изменено: name " + Object.keys(props).join(" "));
     const role = await env.call("PATCH", U(inDomain.id), { properties: { role: "boss" } }, { "If-Match": res.headers.etag });
@@ -229,7 +465,7 @@
       { uid: inDomain.id, patch: { name: "Сервер — план" } },
       { uid: d1.id, patch: { name: "Домен — план" } },
       { uid: offlineServer.id, patch: { name: "не примется" } },
-    ], expectedVersions: { [inDomain.id]: inDomain.version, [d1.id]: d1.version, [offlineServer.id]: offlineServer.version } });
+    ], expectedVersions: await vers(env, [inDomain.id, d1.id, offlineServer.id]) });
     assert.eq(op.items.map((x) => [x.state, x.code]), [["ok", null], ["ok", null], ["fail", "SERVER_OFFLINE"]], "по шагам");
     assert.eq((await env.ok("GET", U(d1.id))).name, "Домен — план", "домен");
     // Смысл профиля судит шаг при выполнении: занятое имя домена — отказ шага. Папки сервера — как шаг folderIds базы: в
@@ -257,7 +493,7 @@
     assert.eq(now[now.length - 1], unalloc.id, "принятый — последним");
     const page = await env.ok("GET", "/units?implements=vms.server/1&limit=2");
     assert.ok(!page.items.some((u) => u.uid === unalloc.id), "на первой странице его нет");
-    const out = await env.runOperation({ idempotencyKey: key(), items: [{ uid: inDomain.id, move: null }], expectedVersions: { [inDomain.id]: inDomain.version } });
+    const out = await env.runOperation({ idempotencyKey: key(), items: [{ uid: inDomain.id, move: null }], expectedVersions: await vers(env, [inDomain.id]) });
     assert.eq(out.items[0].state, "ok", "исключён");
     now = await list();
     assert.eq(now.slice(-2), [unalloc.id, inDomain.id], "исключённый — тоже последним, как в базе");
@@ -278,9 +514,10 @@
   test("Папка: переименовать, очистить, задать состав (Unit.folders); устройство чужого домена — отказ", async () => {
     const env = await makeEnv();
     const f = FX.folders.find((x) => x.deviceIds.length > 2);
-    const res = await env.ok("PATCH", U(f.id), { name: "Переименованная" }, v(f));
+    const v0 = await ver(env, f.id);
+    const res = await env.ok("PATCH", U(f.id), { name: "Переименованная" }, v({ version: v0 }));
     assert.eq(res.name, "Переименованная", "переименована");
-    assert.ok(res.version !== f.version, "версия изменилась");
+    assert.ok(res.version !== v0, "версия изменилась");
     // Состав — у объектов: папки объекта целиком (шаг folders)
     const step = async (ids, fn) => {
       const all = await Promise.all(ids.map((id) => env.ok("GET", U(id))));
@@ -309,17 +546,46 @@
     const env = await makeEnv();
     const kids = FX.folders.filter((x) => x.parentId === rootFolder.id).map((x) => x.id);
     assert.status(await env.call("DELETE", U(rootFolder.id)), 428, "PRECONDITION_REQUIRED");
-    assert.status(await env.call("DELETE", U(rootFolder.id), undefined, v(rootFolder)), 204);
+    const h = await cur(env, rootFolder);
+    assert.status(await env.call("DELETE", U(rootFolder.id), undefined, h), 204);
     const left = (await units(env, "kind=folder")).map((x) => x.uid);
     assert.ok(!left.includes(rootFolder.id) && kids.every((k) => !left.includes(k)), "папка и подпапки удалены");
     assert.eq(await deviceCount(env), FX.devices.length, "устройства на месте");
-    assert.status(await env.call("DELETE", U(rootFolder.id), undefined, v(rootFolder)), 404, "NOT_FOUND", "второй раз");
+    assert.status(await env.call("DELETE", U(rootFolder.id), undefined, h), 404, "NOT_FOUND", "второй раз");
   }, { needs: ["deleteUnit", `implements:${FOLDER}`, "kind:camera"] });
+
+  // Перенос папки с подпапками (пробел F72 против Axxon One): возможность move вида папки. Родителя, цикл и домен судит ядро
+  test("Папка: перенести с подпапками в другую папку и в корень домена; под свою подпапку и в чужой домен — 422", async () => {
+    const env = await makeEnv();
+    const kids = FX.folders.filter((x) => x.parentId === rootFolder.id).map((x) => x.id);
+    const to = await made(env, { kind: "folder", name: "Куда", domainId: d1.id, properties: {} });
+    assert.status(await env.call("POST", `${U(rootFolder.id)}/move`, { parentId: to.uid }), 428, "PRECONDITION_REQUIRED", "без If-Match");
+    const v0 = await ver(env, rootFolder.id);
+    const res = await move(env, rootFolder, to.uid);
+    assert.status(res, 200, null, "в другую папку");
+    assert.eq([res.body.parentId, res.body.domainId], [to.uid, d1.id], "под новой папкой, в своём домене");
+    assert.ok(res.body.version !== v0 && res.headers.etag === `"${res.body.version}"`, "новая версия — в ETag");
+    const under = (await units(env, `parentId=${rootFolder.id}&kind=folder`)).map((x) => x.uid).sort();
+    assert.eq(under, kids.slice().sort(), "подпапки — с ней");
+    const tree = await env.pages(`/tree/children?layout=folders&parentId=${to.uid}`);
+    assert.ok(tree.some((n) => n.id === rootFolder.id), "в раскладке folders — под новой папкой");
+    const rec = { id: rootFolder.id, version: res.body.version };
+    if (kids.length) {
+      const cyc = await move(env, rec, kids[0]);
+      assert.status(cyc, 422, "PARENT_MISMATCH", "под свою подпапку");
+      assert.eq(cyc.body.field, "/parentId", "указатель — на родителя");
+    }
+    const alien = d2 && FX.folders.find((x) => x.domainId === d2.id);
+    if (alien) assert.status(await move(env, rec, alien.id), 422, "VALIDATION_FAILED", "папка другого домена");
+    const back = await move(env, rec, null);
+    assert.status(back, 200, null, "в корень");
+    assert.eq([back.body.parentId, back.body.domainId], [null, d1.id], "в корне своего домена");
+  }, { needs: ["moveUnit", "createUnits", "layout:folders", `implements:${FOLDER}`, "cap:folder:move"] });
 
   test("Метки сервера: PATCH; детектор просит метку, сервера нет — faultText", async () => {
     const env = await makeEnv();
     const s = FX.servers.find((x) => x.allocated && x.online);
-    const res = await env.ok("PATCH", U(s.id), { properties: { labels: ["hall"] } }, v(s));
+    const res = await env.ok("PATCH", U(s.id), { properties: { labels: ["hall"] } }, await cur(env, s));
     assert.eq(res.properties.labels, ["hall"], "метка на сервере");
     const c = FX.devices.find((d) => d.type === "camera" && d.domainId === s.domainId);
     const det = await made(env, { kind: "det", name: "Метка", domainId: c.domainId, parentId: c.id, properties: { detectorKind: "motion", labels: ["нет-такой"] } });
@@ -511,6 +777,522 @@
       assert.ok(["createLicenseKey", "patchLicenseKey", "deleteLicenseKey"].every((op) => audit.some((j) => j.kind === `api.${op}`)), "журнал аудита: добавить, назначить, снять");
     }
   }, { needs: ["listLicenseKeys", "createLicenseKey", "getLicenseKey", "patchLicenseKey", "deleteLicenseKey", "listLicenses", "listUnits"] });
+
+  // Пункт A32 отчёта о пробелах, запрос 135752Z и ответ владельца (контракт 0.60.0): файл запроса активации, редакция ключа, файл ключа
+  test("Лицензии 0.60.0: файл запроса активации — с номером и без (бесплатная версия), пустой номер — 422, номер существующего ключа — 409; edition — строка", async () => {
+    const env = await makeEnv();
+    const keys = await env.list(KEYS);
+    if (FX.licenseKeys && FX.licenseKeys.some((k) => k.edition)) assert.ok(keys.some((k) => typeof k.edition === "string"), "ключ набора с edition отдаёт её");
+    keys.filter((k) => "edition" in k).forEach((k) => assert.ok(typeof k.edition === "string" && k.edition.length > 0, `${k.id}: edition — непустая строка`));
+    const file = (b) => env.call("POST", "/licenses/activation-request", b);
+    // Без номера — запрос бесплатной версии: его делает любая система с этой операцией
+    const free = await file({});
+    assert.status(free, 201, null, "без номера — запрос бесплатной версии");
+    const f = free.body;
+    assert.ok(f.id && f.name && f.type && f.size > 0 && !isNaN(Date.parse(f.expiresAt)), "файл: id, имя, тип, размер, срок");
+    assert.ok(typeof f.url === "string" && f.url.length > 0, "ссылка на файл");
+    // Выдуманный номер: система, которая сверяет номера, вправе ответить unknownSerial
+    const withSerial = await file({ serial: "AX-PRO-ACT-0600" });
+    if (withSerial.status === 201) assert.ok(withSerial.body.id !== f.id && withSerial.body.url, "файл по номеру — другой, со ссылкой");
+    else {
+      assert.status(withSerial, 422, "VALIDATION_FAILED", "номер, которого система не знает");
+      assert.eq([withSerial.body.field, (withSerial.body.params || {}).reason], ["serial", "unknownSerial"], "поле и причина");
+    }
+    const empty = await file({ serial: " " });
+    assert.status(empty, 422, "VALIDATION_FAILED", "пустой номер");
+    assert.eq(empty.body.field, "serial", "поле — serial");
+    if (keys.length) {
+      const taken = await file({ serial: keys[0].serial });
+      assert.status(taken, 409, "IDENTIFIER_TAKEN", "ключ с этим номером уже есть");
+      assert.eq(taken.body.field, "serial", "поле — serial");
+    }
+  }, { needs: ["listLicenseKeys", "requestLicenseActivation"] });
+
+  // Запрос mockup по документации Axxon One 3.0 (контракт 0.61.0): обычный запрос активации без номера — по домену;
+  // бесплатная версия — edition: free, и в файле запроса, и через интернет без файла
+  test("Лицензии 0.61.0: файл запроса активации — по домену без номера, бесплатная версия через edition; нет домена — 422, edition с номером — 422", async () => {
+    const env = await makeEnv();
+    const file = (b) => env.call("POST", "/licenses/activation-request", b);
+    const byDomain = await file({ domainId: FX.domains[0].id });
+    // Сервер домена без связи — файл не собрать: система вправе ответить 409 SERVER_OFFLINE
+    if (byDomain.status === 201) assert.ok(byDomain.body.id && byDomain.body.url && byDomain.body.size > 0, "файл запроса домена: id, ссылка, размер");
+    else {
+      assert.status(byDomain, 409, "SERVER_OFFLINE", "сервер домена без связи");
+      assert.eq(byDomain.body.field, "domainId", "поле — domainId");
+    }
+    const noDomain = await file({ domainId: UNKNOWN_DOMAIN });
+    assert.status(noDomain, 422, "VALIDATION_FAILED", "домена нет");
+    assert.eq(noDomain.body.field, "domainId", "поле — domainId");
+    assert.status(await file({ edition: "free" }), 201, null, "запрос бесплатной версии — edition: free");
+    const both = await file({ edition: "free", serial: "AX-PRO-ACT-0610" });
+    assert.status(both, 422, "VALIDATION_FAILED", "бесплатная версия с номером");
+    assert.eq(both.body.field, "edition", "поле — edition");
+  }, { needs: ["requestLicenseActivation"] });
+
+  test("Лицензии 0.61.0: бесплатная версия через интернет — POST /licenses/keys {edition: free} без номера и файла; два способа сразу — 422", async () => {
+    const env = await makeEnv();
+    const made = await env.call("POST", KEYS, { edition: "free" });
+    assert.status(made, 201, null, "ключ бесплатной версии");
+    assert.eq([made.body.edition, made.body.domainIds], ["free", []], "edition free, доменов нет");
+    assert.ok(typeof made.body.serial === "string" && made.body.serial.length > 0, "номер ключа дал сервер");
+    assert.status(await env.call("POST", KEYS, { edition: "free", serial: "AX-PRO-ACT-0611" }), 422, "VALIDATION_FAILED", "редакция и номер сразу");
+    assert.status(await env.call("DELETE", K(made.body.id), undefined, { "If-Match": `"${made.body.version}"` }), 204, null, "ключ снят");
+  }, { needs: ["listLicenseKeys", "createLicenseKey", "deleteLicenseKey"] });
+
+  test("Лицензии 0.60.0: ссылка на файл ключа — url и срок; нет ключа — 404", async () => {
+    const env = await makeEnv();
+    const keys = await env.list(KEYS);
+    assert.ok(keys.length > 0, "в наборе есть ключи");
+    const link = await env.ok("GET", `${K(keys[0].id)}/file`);
+    assert.ok(typeof link.url === "string" && link.url.length > 0, "ссылка");
+    assert.ok(!isNaN(Date.parse(link.expiresAt)), "срок ссылки — дата");
+    assert.status(await env.call("GET", `${K("lk-net-takogo")}/file`), 404, "NOT_FOUND", "нет ключа");
+  }, { needs: ["listLicenseKeys", "getLicenseKeyFile"] });
+
+  // Профиль vms.server/1 1.4 (пробелы A22–A25): версии и состояние сервера, журнал, сеть. Серверы берутся из системы, а не номерами набора
+  const serverList = (env) => env.list("/units?kind=server");
+  const liveServer = async (env) => (await serverList(env)).find((s) => s.status && s.status.link === "online" && (s.properties || {}).allocated !== false);
+  const runCmd = (env, u, action, params) => env.call("POST", `${U(u.uid)}/actions/${action}`, { params: params || {} });
+
+  test("Версии и состояние сервера (1.4): только чтение, состояние уточняет связь, свойства нельзя править", async () => {
+    const env = await makeEnv();
+    const list = await serverList(env);
+    const props = ["version", "clientVersion", "driversPackVersion", "detectorPackVersion", "hostname", "state", "stateText"];
+    const sch = (await env.ok("GET", "/kinds/server")).schema.properties;
+    props.forEach((n) => assert.ok(sch[n] && sch[n].readOnly === true, `${n} — только чтение`));
+    assert.eq(sch.state.enum, ["active", "starting", "stopped", "noLink"], "состояния");
+    for (const s of list) {
+      const p = s.properties;
+      props.forEach((n) => assert.eq(typeof p[n], "string", `${s.name}: ${n} — строка`));
+      assert.ok(sch.state.enum.includes(p.state), `${s.name}: состояние ${p.state} — из перечня`);
+      if (s.status.link === "online") assert.ok(["active", "starting"].includes(p.state), `${s.name}: на связи — не noLink и не stopped`);
+      else assert.ok(["noLink", "stopped"].includes(p.state), `${s.name}: без связи — noLink или stopped`);
+    }
+    assert.ok(new Set(list.map((s) => s.properties.hostname)).size > 1, "имя компьютера у каждого своё");
+    const s = await liveServer(env);
+    const res = await env.call("PATCH", U(s.uid), { properties: { version: "9.9.9" } }, v(s));
+    assert.status(res, 422, "VALIDATION_FAILED", "версию правит только бэкенд");
+    assert.eq(res.body.field, "/properties/version", "поле отказа");
+    assert.status(await env.call("PATCH", U(s.uid), { properties: { state: "stopped" } }, v(s)), 422, "VALIDATION_FAILED", "состояние — только чтение");
+  }, { needs: ["listUnits", "patchUnit", "prop:server.version", "prop:server.state"], layer: "profile:vms.server/1", since: "1.4" });
+
+  test("Уровень журнала сервера (1.4): setLogLevel меняет уровень сейчас, не меняя уровень после перезапуска; clearLogs — удаление с вводом числа, запись в аудите", async () => {
+    const env = await makeEnv();
+    const kind = await env.ok("GET", "/kinds/server");
+    const set = kind.actions.find((a) => a.id === "setLogLevel"), clear = kind.actions.find((a) => a.id === "clearLogs");
+    assert.eq(set.params.properties.level.enum, ["TRACE", "DEBUG", "INFO", "WARN", "ERROR"], "setLogLevel: уровни");
+    assert.eq([clear.confirm.typeCount, clear.execution], [true, "instant"], "clearLogs: подтверждение вводом числа файлов, итог сразу");
+    ["logLevel", "logLevelBase", "logFiles", "logBytes", "logOldestAt"].forEach((n) => assert.ok(kind.schema.properties[n].readOnly === true, `${n} — только чтение`));
+    const s0 = await liveServer(env);
+    assert.ok(s0.properties.logFiles > 0 && s0.properties.logBytes > 0 && Date.parse(s0.properties.logOldestAt) < env.now, "у сервера есть журналы");
+    assert.eq(s0.properties.logLevel, s0.properties.logLevelBase, "до команды уровень сейчас — базовый");
+    let res = await runCmd(env, s0, "setLogLevel", { level: "DEBUG" });
+    assert.status(res, 200, null, "setLogLevel");
+    assert.eq(res.body.result, { level: "DEBUG" }, "result");
+    const s1 = await env.ok("GET", U(s0.uid));
+    assert.eq([s1.properties.logLevel, s1.properties.logLevelBase, s1.version !== s0.version], ["DEBUG", s0.properties.logLevelBase, true], "уровень сейчас сменился, после перезапуска — прежний; версия новая");
+    res = await runCmd(env, s1, "setLogLevel", { level: "LOUD" });
+    assert.status(res, 422, "VALIDATION_FAILED", "уровня LOUD нет");
+    assert.eq(res.body.field, "/params/level", "поле отказа");
+    assert.status(await env.call("PATCH", U(s1.uid), { properties: { logLevel: "ERROR" } }, v(s1)), 422, "VALIDATION_FAILED", "свойством уровень не меняют");
+    // Очистка: сервер удаляет файлы; итог — сколько удалено
+    res = await runCmd(env, s1, "clearLogs");
+    assert.status(res, 200, null, "clearLogs");
+    assert.eq([res.body.result.removed, res.body.result.freedBytes], [s0.properties.logFiles, s0.properties.logBytes], "result: сколько файлов и байт удалено");
+    const s2 = await env.ok("GET", U(s0.uid));
+    assert.eq([s2.properties.logFiles, s2.properties.logBytes, s2.properties.logOldestAt], [0, 0, null], "журналов нет");
+    assert.eq(s2.properties.logLevel, "DEBUG", "очистка уровень не трогает");
+    assert.eq((await runCmd(env, s2, "clearLogs")).body.result, { removed: 0, freedBytes: 0 }, "повторная очистка — 0");
+    // Запись в журнале аудита (возможность journalAudit)
+    if ((ApiTest.caps().features || []).includes("journalAudit")) {
+      const audit = await env.list("/journal?limit=1000&category=audit");
+      assert.ok(audit.some((j) => j.deviceId === s0.uid && j.fields && /\/actions\/clearLogs$/.test(j.fields.path)), "журнал аудита: очистка журналов сервера");
+    }
+    const off = (await serverList(env)).find((s) => s.status.link === "offline" && s.properties.allocated !== false);
+    if (off) assert.status(await runCmd(env, off, "clearLogs"), 409, "DEVICE_OFFLINE", "сервер без связи: команда не дойдёт");
+  }, { needs: ["listUnits", "patchUnit", "runUnitAction", "prop:server.logLevel"], layer: "profile:vms.server/1", since: "1.4" });
+
+  test("Сеть сервера (1.4): интерфейс, размер диапазона портов, публичный IP — правка, null снимает, пределы", async () => {
+    const env = await makeEnv();
+    const s = await liveServer(env);
+    const sch = (await env.ok("GET", "/kinds/server")).schema.properties;
+    assert.eq([sch.portRangeSize.minimum, sch.portRangeSize.maximum, sch.portRangeSize.default, sch.networkInterfaces.readOnly], [1, 1000, 10, true], "схема: размер диапазона 1–1000, перечень интерфейсов — только чтение");
+    assert.ok(s.properties.networkInterfaces.length > 0 && s.properties.networkInterfaces.every((n) => typeof n.name === "string"), "перечень интерфейсов компьютера");
+    assert.eq(s.properties.portRangeSize, 10, "нет поля — 10");
+    const nic = s.properties.networkInterfaces[s.properties.networkInterfaces.length - 1].name;
+    const res = await env.call("PATCH", U(s.uid), { properties: { networkInterface: nic, portRangeSize: 25, publicIp: "203.0.113.7" } }, v(s));
+    assert.status(res, 200, null, "PATCH сети");
+    assert.eq([res.body.properties.networkInterface, res.body.properties.portRangeSize, res.body.properties.publicIp, res.body.properties.port], [nic, 25, "203.0.113.7", s.properties.port], "поля записаны, базовый порт — прежний");
+    const cleared = await env.call("PATCH", U(s.uid), { properties: { networkInterface: null, publicIp: null, portRangeSize: null } }, v(res.body));
+    assert.status(cleared, 200, null, "null снимает");
+    assert.eq([cleared.body.properties.networkInterface ?? null, cleared.body.properties.publicIp ?? null, cleared.body.properties.portRangeSize], [null, null, 10], "интерфейс и IP сняты, диапазон — снова 10");
+    for (const n of [0, 1001]) {
+      const bad = await env.call("PATCH", U(s.uid), { properties: { portRangeSize: n } }, v(cleared.body));
+      assert.status(bad, 422, "VALIDATION_FAILED", `размер диапазона ${n}`);
+      assert.eq(bad.body.field, "/properties/portRangeSize", "поле отказа");
+    }
+    assert.status(await env.call("PATCH", U(s.uid), { properties: { networkInterfaces: [] } }, v(cleared.body)), 422, "VALIDATION_FAILED", "перечень интерфейсов — только чтение");
+  }, { needs: ["listUnits", "patchUnit", "prop:server.portRangeSize"], layer: "profile:vms.server/1", since: "1.4" });
+
+  // Пункт C19: счётчики лицензий по семействам детекторов — строки License с подписью, владельцы — детекторы семейства
+  test("Лицензии детекторов (C19): семейства детекторов — свои строки с подписью; с domainId владельцы — детекторы этого семейства в домене", async () => {
+    const env = await makeEnv();
+    const FAM = { lpr: ["lpr"], videoAnalytics: ["linecross", "abandoned", "disappeared", "crowd"], privacyMasking: ["privacy"] };
+    const sys = (await env.list("/licenses")).filter((l) => l.kind in FAM);
+    if (ApiTest.fixtureName === "demo") assert.eq(sys.map((l) => l.kind).sort(), Object.keys(FAM).sort(), "в наборе demo — три семейства");
+    assert.ok(sys.every((l) => l.label && l.label.text && Number.isInteger(l.used)), "у строки — подпись и счётчик");
+    const doms = (await units(env, "kind=domain")).map((u) => u.uid);
+    for (const dom of doms) {
+      for (const l of (await env.list(`/licenses?domainId=${dom}`)).filter((x) => x.kind in FAM)) {
+        assert.ok(l.owners.length <= l.ownersTotal, `${l.kind}: owners не больше ownersTotal`);
+        for (const uid of l.owners) {
+          const u = await env.ok("GET", U(uid));
+          assert.ok(u.domainId === dom && FAM[l.kind].includes(u.properties.detectorKind), `${l.kind}: владелец — детектор семейства в домене`);
+        }
+      }
+    }
+  }, { needs: ["listLicenses", "getUnit", "kind:det"], layer: "profile:vms.detector/1", since: "1.11" });
+
+  // Пункт A10 (профиль vms.ptz/1 1.4): строка лицензии Tag&Track Pro — занимают PTZ-камеры со включённым слежением
+  test("Лицензия Tag&Track Pro (A10): строка tagTrackPro с подписью; с domainId владельцы — PTZ-камеры со слежением в домене", async () => {
+    const env = await makeEnv();
+    const row = (await env.list("/licenses")).find((l) => l.kind === "tagTrackPro");
+    if (!row) return "система не объявила лицензию tagTrackPro";
+    assert.ok(row.label && row.label.text && Number.isInteger(row.used), "подпись и счётчик");
+    for (const dom of (await units(env, "kind=domain")).map((u) => u.uid)) {
+      const l = (await env.list(`/licenses?domainId=${dom}`)).find((x) => x.kind === "tagTrackPro");
+      if (!l) continue;
+      for (const uid of l.owners) {
+        const u = await env.ok("GET", U(uid));
+        assert.ok(u.domainId === dom && u.properties.ptz && u.properties.tagTrack && u.properties.tagTrack.mode !== "off", "владелец — PTZ-камера домена со включённым слежением");
+      }
+    }
+  }, { needs: ["listLicenses", "getUnit", "kind:camera"], layer: "profile:vms.ptz/1", since: "1.4" });
+
+  /* Опции домена — свойства вида domain (0.46.0; профили vms.domain.storage/1 … vms.domain.export/1 1.0): PATCH /units/{uid} домена, группы x-ui-group.
+     Пункты B16, B20, D53, F56, F352, F383 отчёта против Axxon One */
+  const domPatch = async (env, properties) => {
+    const u = await env.ok("GET", U(d1.id));
+    return env.call("PATCH", U(d1.id), { properties }, v(u));
+  };
+  const optField = async (env, properties, field, reason) => {
+    const res = await domPatch(env, properties);
+    assert.status(res, 422, "VALIDATION_FAILED", JSON.stringify(properties));
+    assert.eq(res.body.field, field, "поле");
+    if (reason) assert.eq(res.body.params.reason, reason, "причина");
+  };
+
+  // С 0.52.0 AccessPolicy.privacyMask снято (устарело в 0.47.0): у каждого домена своё значение, политика его не знает
+  test("Опции домена: маска приватности (профиль vms.domain.video/1) — privacyMask домена, по умолчанию mosaic; у каждого домена своё значение; вне перечня — 422", async () => {
+    const env = await makeEnv();
+    const prop = (await env.ok("GET", "/kinds")).items.find((k) => k.kind === "domain").schema.properties.privacyMask;
+    assert.eq([prop.enum, prop.default], [["mosaic", "black"], "mosaic"], "перечень и умолчание");
+    const before = {};
+    for (const d of FX.domains) before[d.id] = (await env.ok("GET", U(d.id))).properties.privacyMask || "mosaic";
+    const res = await domPatch(env, { privacyMask: "black" });
+    assert.status(res, 200);
+    assert.eq(res.body.properties.privacyMask, "black", "записано у домена");
+    for (const d of FX.domains)
+      if (d.id !== res.body.uid) assert.eq((await env.ok("GET", U(d.id))).properties.privacyMask || "mosaic", before[d.id], `домен ${d.name} — своё значение`);
+    assert.status(await domPatch(env, { privacyMask: "blur" }), 422, "VALIDATION_FAILED", "вид вне перечня");
+  }, { needs: ["getUnit", "patchUnit"], layer: "profile:vms.domain.video/1", since: "1.0" });
+
+  test("Опции домена: хранение данных (B16) — сроки, сетевая папка метаданных; пароль папки только на запись — secrets.keepMetaPassword; пределы — 422", async () => {
+    const env = await makeEnv();
+    const groups = (await env.ok("GET", "/kinds")).items.find((k) => k.kind === "domain").schema.properties;
+    assert.eq(groups.keep["x-ui-group"].text, "Хранение данных", "группа раздела «Опции»");
+    const res = await domPatch(env, { keep: { metaDays: 0, metaPath: "\\\\nas\\meta", metaUser: "svc", sysLogDays: 1000 }, keepMetaPassword: "Secret12" });
+    assert.status(res, 200);
+    assert.eq([res.body.properties.keep.metaDays, res.body.properties.keep.metaPath, res.body.properties.keep.metaUser, res.body.properties.keep.sysLogDays], [0, "\\\\nas\\meta", "svc", 1000], "значения записаны");
+    assert.eq(["keepMetaPassword" in res.body.properties, (res.body.secrets || {}).keepMetaPassword], [false, true], "пароль — только признак");
+    assert.eq(res.body.properties.keep.sysLogCleanHours, (await env.ok("GET", U(d1.id))).properties.keep.sysLogCleanHours, "правка сливается с прежним");
+    for (const keep of [{ sysLogDays: 0 }, { metaDays: 1001 }, { sysLogCleanHours: 1001 }]) await optField(env, { keep }, `/properties/keep/${Object.keys(keep)[0]}`);
+  }, { needs: ["getUnit", "patchUnit"], layer: "profile:vms.domain.storage/1", since: "1.0" });
+
+  test("Опции домена: обработка тревог (D53) — время на реакцию и на раскладке до 96 ч или «не задано» (null); тревога на весь домен — коды UnitKind.events, иначе 422", async () => {
+    const env = await makeEnv();
+    assert.status(await domPatch(env, { alarm: { reactMin: 5760, onLayoutMin: 0 } }), 200, undefined, "96 часов и 0");
+    const none = await domPatch(env, { alarm: { reactMin: null, onLayoutMin: null } });
+    assert.status(none, 200, undefined, "не задано");
+    assert.eq([none.body.properties.alarm.reactMin, none.body.properties.alarm.onLayoutMin].map((x) => x == null), [true, true], "значения сняты");
+    await optField(env, { alarm: { reactMin: 5761 } }, "/properties/alarm/reactMin");
+    await optField(env, { alarm: { reactMin: 1 } }, "/properties/alarm/reactMin");
+    await optField(env, { alarm: { onLayoutMin: 5761 } }, "/properties/alarm/onLayoutMin");
+    const code = (await env.ok("GET", "/kinds")).items.flatMap((k) => (k.events || []).filter((e) => e.alarm !== false).map((e) => e.id))[0];
+    const ok = await domPatch(env, { alarm: { domainEvents: [code], commentRequired: ["confirmed", "false"] } });
+    assert.status(ok, 200);
+    assert.eq([ok.body.properties.alarm.domainEvents, ok.body.properties.alarm.commentRequired], [[code], ["confirmed", "false"]], "записано");
+    await optField(env, { alarm: { domainEvents: ["нет такого"] } }, "/properties/alarm/domainEvents");
+    assert.status(await domPatch(env, { alarm: { commentRequired: ["maybe"] } }), 422, "VALIDATION_FAILED", "оценка вне списка");
+  }, { needs: ["getUnit", "patchUnit", "listKinds"], layer: "profile:vms.domain.alarms/1", since: "1.0" });
+
+  test("Опции домена: PTZ (F56) и время (F352, F383) — бездействие 1 с–96 ч, кто управляет; NTP: включение, период 15–10 080 мин, IP-устройства; пределы — 422", async () => {
+    const env = await makeEnv();
+    const res = await domPatch(env, { ptz: { idleSec: 345600, showOwner: false }, ntp: { enabled: true, server: "time.local", intervalMin: 15, devices: true } });
+    assert.status(res, 200);
+    const { ptz, ntp } = res.body.properties;
+    assert.eq([ptz.idleSec, ptz.showOwner, ntp.enabled, ntp.server, ntp.intervalMin, ntp.devices], [345600, false, true, "time.local", 15, true], "записано");
+    assert.status(await domPatch(env, { ptz: { idleSec: 1 } }), 200, undefined, "одна секунда");
+    await optField(env, { ptz: { idleSec: 0 } }, "/properties/ptz/idleSec");
+    await optField(env, { ptz: { idleSec: 345601 } }, "/properties/ptz/idleSec");
+    await optField(env, { ntp: { intervalMin: 14 } }, "/properties/ntp/intervalMin");
+    await optField(env, { ntp: { intervalMin: 10081 } }, "/properties/ntp/intervalMin");
+  }, { needs: ["getUnit", "patchUnit", "profile:vms.domain.time/1"], layer: "profile:vms.domain.ptz/1", since: "1.0" });
+
+  test("Опции домена: часовой пояс ntp.tz (vms.domain.time/1 1.1, запрос 151202Z, п. 5) — имя IANA до 64 знаков; правка не трогает другие поля ntp", async () => {
+    const env = await makeEnv();
+    const kind = await env.ok("GET", "/kinds/domain");
+    assert.eq(kind.schema.properties.ntp.properties.tz.type, "string", "поле tz в схеме домена");
+    const res = await domPatch(env, { ntp: { tz: "Asia/Yekaterinburg" } });
+    assert.status(res, 200);
+    assert.eq(res.body.properties.ntp.tz, "Asia/Yekaterinburg", "записано");
+    await optField(env, { ntp: { tz: "x".repeat(65) } }, "/properties/ntp/tz");
+  }, { needs: ["getUnit", "patchUnit", "profile:vms.domain.time/1"], layer: "profile:vms.domain.time/1", since: "1.1" });
+
+  test("Опции домена: PTZ (F56) — чувствительность джойстика 5–100, по умолчанию 50", async () => {
+    const env = await makeEnv();
+    assert.status(await domPatch(env, { ptz: { joystickSensitivity: 100 } }), 200, undefined, "верхний предел");
+    assert.status(await domPatch(env, { ptz: { joystickSensitivity: 5 } }), 200, undefined, "нижний предел");
+    await optField(env, { ptz: { joystickSensitivity: 4 } }, "/properties/ptz/joystickSensitivity");
+    await optField(env, { ptz: { joystickSensitivity: 101 } }, "/properties/ptz/joystickSensitivity");
+    const kind = await env.ok("GET", "/kinds/domain");
+    assert.eq(kind.schema.properties.ptz.properties.joystickSensitivity.default, 50, "умолчание");
+  }, { needs: ["getUnit", "patchUnit", "profile:vms.domain.ptz/1"], layer: "profile:vms.domain.ptz/1", since: "1.1" });
+
+  test("Опции домена: карты — поставщик, масштабы по порядку (иначе 422 zoomOrder), центр; ключ API только на запись — secrets.mapApiKey", async () => {
+    const env = await makeEnv();
+    const res = await domPatch(env, { map: { provider: "2gis", zoomMin: 2, zoomDefault: 10, zoomMax: 18, center: { lat: 55.75, lon: 37.62 } }, mapApiKey: "KEY-1" });
+    assert.status(res, 200);
+    assert.eq([res.body.properties.map.provider, res.body.properties.map.center, "mapApiKey" in res.body.properties, (res.body.secrets || {}).mapApiKey], ["2gis", { lat: 55.75, lon: 37.62 }, false, true], "записано, ключ скрыт");
+    await optField(env, { map: { zoomDefault: 1 } }, "/properties/map", "zoomOrder");
+    await optField(env, { map: { zoomMax: 20 } }, "/properties/map/zoomMax");
+    assert.status(await domPatch(env, { map: { provider: "bing" } }), 422, "VALIDATION_FAILED", "поставщик вне списка");
+    const renamed = await env.call("PATCH", U(d1.id), { name: "Домен с картой" }, v(await env.ok("GET", U(d1.id))));
+    assert.status(renamed, 200, undefined, "правка имени группу не проверяет");
+  }, { needs: ["getUnit", "patchUnit"], layer: "profile:vms.domain.maps/1", since: "1.0" });
+
+  test("Опции домена: шаблон экспорта (B20) — ориентация, шрифт, цвет, водяной знак; область — 422 area; файлы фона и знака — id из POST /files, тип и наличие проверяются", async () => {
+    const env = await makeEnv();
+    const res = await domPatch(env, { export: { orientation: "landscape", font: "Arial", fontSize: 36, color: "#1A2B3C", watermarkOpacity: 40, watermarkArea: { left: 10, top: 10, right: 90, bottom: 60 } } });
+    assert.status(res, 200);
+    assert.eq([res.body.properties.export.orientation, res.body.properties.export.fontSize, res.body.properties.export.color, res.body.properties.export.watermarkArea], ["landscape", 36, "#1A2B3C", { left: 10, top: 10, right: 90, bottom: 60 }], "записано");
+    await optField(env, { export: { watermarkArea: { left: 50, top: 0, right: 50, bottom: 100 } } }, "/properties/export/watermarkArea", "area");
+    await optField(env, { export: { fontSize: 5 } }, "/properties/export/fontSize");
+    await optField(env, { export: { color: "red" } }, "/properties/export/color");
+    await optField(env, { export: { backgroundFileId: "нет-такого" } }, "/properties/export/backgroundFileId");
+    if (!ApiTest.can("uploadFile")) return;
+    const png = await env.ok("POST", "/files?name=fon.png", new Blob(["PNG"], { type: "image/png" }), { "Content-Type": "image/png" });
+    const txt = await env.ok("POST", "/files?name=fon.txt", new Blob(["TXT"], { type: "text/plain" }), { "Content-Type": "text/plain" });
+    await optField(env, { export: { backgroundFileId: txt.id } }, "/properties/export/backgroundFileId", "fileType");
+    const set = await domPatch(env, { export: { backgroundFileId: png.id, watermarkFileId: png.id } });
+    assert.status(set, 200, undefined, "файлы PNG");
+    assert.eq([set.body.properties.export.backgroundFileId, set.body.properties.export.watermarkFileId], [png.id, png.id], "домен называет файл");
+    if (env.frozen) {
+      await env.advance(Math.ceil((Date.parse(png.expiresAt) - env.now) / 1000) + 60);
+      assert.status(await domPatch(env, { export: { backgroundFileId: png.id } }), 200, undefined, "срок прошёл, но сервер забрал файл себе");
+      assert.status(await domPatch(env, { export: { watermarkFileId: txt.id } }), 410, "FILE_EXPIRED", "срок файла, который никто не забрал, вышел");
+    }
+  }, { needs: ["getUnit", "patchUnit"], layer: "profile:vms.domain.export/1", since: "1.0" });
+
+  test("Опции домена: шаблон экспорта (B20) — начертание шрифта и места трёх блоков PDF (комментарий, кадр, дата и время); блок с левой границей не меньше правой — 422 area", async () => {
+    const env = await makeEnv();
+    const blocks = { comment: { left: 0, top: 0, right: 100, bottom: 10 }, frame: { left: 0, top: 10, right: 100, bottom: 90 }, time: { left: 70, top: 90, right: 100, bottom: 100 } };
+    const res = await domPatch(env, { export: { fontStyle: "boldItalic", blocks } });
+    assert.status(res, 200);
+    assert.eq([res.body.properties.export.fontStyle, res.body.properties.export.blocks.frame, res.body.properties.export.blocks.time], ["boldItalic", blocks.frame, blocks.time], "записано");
+    await optField(env, { export: { blocks: { time: { left: 90, top: 90, right: 80, bottom: 100 } } } }, "/properties/export/blocks/time", "area");
+    await optField(env, { export: { blocks: { frame: { left: 0, top: 0, right: 101, bottom: 50 } } } }, "/properties/export/blocks/frame/right");
+    assert.status(await domPatch(env, { export: { blocks: { title: blocks.frame } } }), 422, "VALIDATION_FAILED", "блока «title» нет");
+    assert.status(await domPatch(env, { export: { fontStyle: "underline" } }), 422, "VALIDATION_FAILED", "начертание вне списка");
+  }, { needs: ["getUnit", "patchUnit"], layer: "profile:vms.domain.export/1", since: "1.0" });
+
+  // С 1.1 (прототип 130): места блоков по умолчанию в схеме вида и шрифты сервера — status.observed.exportFonts домена
+  test("Шаблон экспорта 1.1: умолчание мест блоков — три блока в схеме вида, каждый внутри страницы; шрифты сервера — список строк; BMP годится для водяного знака", async () => {
+    const env = await makeEnv();
+    const blocks = (await env.ok("GET", "/kinds/domain")).schema.properties.export.properties.blocks;
+    assert.eq(Object.keys(blocks.default || {}).sort(), ["comment", "frame", "time"], "умолчание мест — три блока");
+    for (const [id, b] of Object.entries(blocks.default))
+      assert.ok(b.left >= 0 && b.top >= 0 && b.right <= 100 && b.bottom <= 100 && b.left < b.right && b.top < b.bottom, `блок ${id} внутри страницы`);
+    // Поле необязательное: нет его — консоль даёт ввести имя шрифта текстом
+    const fonts = ((await env.ok("GET", U(d1.id))).status.observed || {}).exportFonts;
+    if (fonts !== undefined) assert.ok(Array.isArray(fonts) && fonts.every((f) => typeof f === "string" && f.length > 0), "шрифты сервера — список непустых строк");
+    if (!ApiTest.can("uploadFile")) return;
+    const bmp = await env.ok("POST", "/files?name=znak.bmp", new Blob(["BM"], { type: "image/bmp" }), { "Content-Type": "image/bmp" });
+    assert.status(await domPatch(env, { export: { watermarkFileId: bmp.id } }), 200, undefined, "водяной знак BMP");
+  }, { needs: ["getUnit", "patchUnit"], layer: "profile:vms.domain.export/1", since: "1.1" });
+
+  test("Файлы 0.63.0: ссылка на свой загруженный файл — url, срок, имя, тип, размер; неизвестный — 404; срок вышел — 410 FILE_EXPIRED", async () => {
+    const env = await makeEnv();
+    const png = await env.ok("POST", "/files?name=fon.png", new Blob(["PNG"], { type: "image/png" }), { "Content-Type": "image/png" });
+    const res = await env.call("GET", `/files/${png.id}/link`);
+    assert.status(res, 200);
+    const link = res.body;
+    assert.ok(typeof link.url === "string" && link.url.length > 0, "ссылка");
+    assert.ok(!isNaN(Date.parse(link.expiresAt)), "срок ссылки — дата");
+    assert.eq([link.name, link.type, link.size], ["fon.png", "image/png", png.size], "имя, тип и размер — как у файла");
+    const h = res.headers || {}, cc = typeof h.get === "function" ? h.get("Cache-Control") : h["Cache-Control"] || h["cache-control"];
+    assert.ok(/no-store/.test(cc || ""), "ссылку не кэшируют: Cache-Control: no-store");
+    assert.status(await env.call("GET", "/files/net-takogo/link"), 404, "NOT_FOUND", "неизвестный файл");
+    if (env.frozen) {
+      await env.advance(Math.ceil((Date.parse(png.expiresAt) - env.now) / 1000) + 60);
+      assert.status(await env.call("GET", `/files/${png.id}/link`), 410, "FILE_EXPIRED", "срок файла вышел");
+    }
+  }, { needs: ["uploadFile", "getFileLink"], layer: "mechanism" });
+
+  test("Шаблон экспорта 1.1: файл фона, который забрал домен, ссылка отдаёт и после срока загрузки", async () => {
+    const env = await makeEnv();
+    const png = await env.ok("POST", "/files?name=fon.png", new Blob(["PNG"], { type: "image/png" }), { "Content-Type": "image/png" });
+    assert.status(await domPatch(env, { export: { backgroundFileId: png.id } }), 200, undefined, "домен забрал файл фона");
+    assert.status(await env.call("GET", `/files/${png.id}/link`), 200, undefined, "ссылка на файл домена");
+    if (env.frozen) {
+      await env.advance(Math.ceil((Date.parse(png.expiresAt) - env.now) / 1000) + 60);
+      assert.status(await env.call("GET", `/files/${png.id}/link`), 200, undefined, "файл домена — срок не выходит");
+    }
+  }, { needs: ["uploadFile", "getFileLink", "getUnit", "patchUnit"], layer: "profile:vms.domain.export/1", since: "1.1" });
+
+  // С профиля vms.server/1 1.7 (пробел F81): команда files.list — папки и файлы сервера так, как их видит служба сервера.
+  // Дерево стенда — stand.serverFiles набора (D:\Video — 450 файлов, D:\Certs, D:\Secret без права читать, C:\AxxonSoft\POS),
+  // тома и файлы нейросетей сервера; сетевые папки — те же, что у listFolders (\\nas09 — нет связи, пароль wrong — не принят)
+  const filesNeeds = ["runUnitAction", "kind:server", "action:server/files.list"];
+  // Сервер на связи, у которого есть папка D:\Video стенда
+  async function filesServer(env) {
+    const all = await env.list("/units?kind=server");
+    for (const u of all.filter((x) => x.status && x.status.link === "online")) {
+      const r = await env.call("POST", `${U(u.uid)}/actions/files.list`, { params: { path: "D:\\Video", limit: 1 } });
+      if (r.status === 200) return u;
+    }
+    return null;
+  }
+  const filesCall = (env, uid, params) => env.call("POST", `${U(uid)}/actions/files.list`, { params });
+  const filesOk = async (env, uid, params) => { const r = await filesCall(env, uid, params); assert.status(r, 200, null, `files.list ${JSON.stringify(params)}`); return r.body.result; };
+  const filesBad = async (env, uid, params, status, code, field, reason, msg) => {
+    const r = await filesCall(env, uid, params);
+    assert.status(r, status, code, msg);
+    assert.eq([r.body.field, (r.body.params || {}).reason], [field, reason], `${msg}: поле и причина`);
+    return r;
+  };
+  const byName = (a, b) => a.toLowerCase().localeCompare(b.toLowerCase(), "ru") || a.localeCompare(b);
+  const ordered = (items) => { const rank = { drive: 0, folder: 1, file: 2 }; return items.every((x, i) => !i || rank[items[i - 1].type] < rank[x.type] || (rank[items[i - 1].type] === rank[x.type] && byName(items[i - 1].name, x.name) <= 0)); };
+
+  test("Сервер: files.list (1.7) — корни с местом дисков, папка, порядок, место, отбор type, extensions и q; отказы пути format, notFound, notFolder, denied", async () => {
+    const env = await makeEnv();
+    const s = await filesServer(env);
+    assert.ok(s, "в наборе есть сервер на связи с папкой D:\\Video стенда");
+    const roots = await filesOk(env, s.uid, {});
+    assert.eq([roots.path, roots.parentPath, roots.nextCursor], ["", null, null], "корни: путь пустой, выше ничего нет");
+    const disks = (s.status.observed || {}).disks || [];
+    for (const d of disks) {
+      const r = roots.items.find((x) => x.name === d.disk);
+      assert.ok(r && r.type === "drive" && r.path === `${d.disk}\\`, `диск ${d.disk} в корнях`);
+      assert.eq(r.freeBytes, d.freeBytes, `место диска ${d.disk} — как status.observed.disks`);
+    }
+    assert.ok(roots.items.every((x) => x.type === "drive"), "в корнях только диски");
+    const dRoot = await filesOk(env, s.uid, { path: "D:" });
+    assert.eq([dRoot.path, dRoot.parentPath], ["D:\\", ""], "корень диска: D:\\, выше — корни");
+    assert.ok(dRoot.space && dRoot.space.capacityBytes > 0 && dRoot.space.freeBytes >= 0, "место файловой системы папки");
+    assert.ok(ordered(dRoot.items), "папки, затем файлы, по имени без учёта регистра");
+    assert.eq((dRoot.items.find((x) => x.name === "Secret") || {}).access, "none", "папку D:\\Secret служба сервера не читает");
+    const video = await filesOk(env, s.uid, { path: "d:/video/", limit: 5 });
+    assert.eq([video.path, video.parentPath, video.total, video.items.length], ["D:\\Video", "D:\\", 450, 5], "регистр и косая черта не важны; путь — в записи сервера");
+    assert.ok(video.items.every((x) => x.type === "file" && x.sizeBytes > 0 && x.modifiedAt && x.path === `D:\\Video\\${x.name}`), "файлы: размер, дата, полный путь");
+    // Отбор
+    const onlyFolders = await filesOk(env, s.uid, { path: "D:\\", type: "folder" });
+    assert.ok(onlyFolders.items.length && onlyFolders.items.every((x) => x.type === "folder"), "type: folder — только папки");
+    const certs = await filesOk(env, s.uid, { path: "D:\\Certs", type: "file" });
+    assert.eq(certs.items.map((x) => x.name), ["fullchain.pem", "old.crt", "privkey.pem"], "type: file — только файлы, по имени");
+    const pem = await filesOk(env, s.uid, { path: "D:\\Certs", extensions: [".PEM"] });
+    assert.eq(pem.items.map((x) => x.name), ["fullchain.pem", "privkey.pem"], "extensions без учёта регистра");
+    const pemD = await filesOk(env, s.uid, { path: "D:\\", extensions: [".pem"] });
+    assert.ok(pemD.items.some((x) => x.type === "folder") && pemD.items.every((x) => x.type !== "file"), "папки идут всегда, файлов .pem в корне нет");
+    const pos = await filesOk(env, s.uid, { path: "C:\\AxxonSoft\\POS", extensions: [".prl", ".txt"] });
+    assert.eq(pos.items.map((x) => x.name), ["pos_kassa.prl", "pos_xml.txt"], "файлы парсера кассы");
+    const q = await filesOk(env, s.uid, { path: "D:\\Video", q: "CAM_04" });
+    assert.eq([q.total, q.items.every((x) => x.name.toLowerCase().includes("cam_04"))], [10, true], "q — часть имени без учёта регистра");
+    // Файлы нейросетей — те же, что у neural.listModels
+    const models = await env.call("POST", `${U(s.uid)}/actions/neural.listModels`, { params: {} });
+    if (models.status === 200 && models.body.result.items.length) {
+      const m = models.body.result.items[0], dir = m.path.slice(0, m.path.lastIndexOf("/"));
+      const ann = await filesOk(env, s.uid, { path: dir, extensions: [".ann"] });
+      assert.eq(ann.items.filter((x) => x.type === "file").map((x) => x.path).sort(), models.body.result.items.map((x) => x.path).sort(), "папка моделей — файлы neural.listModels");
+    }
+    // Отказы пути
+    await filesBad(env, s.uid, { path: "abc" }, 422, "VALIDATION_FAILED", "/params/path", "format", "не путь");
+    await filesBad(env, s.uid, { path: "D:\\Nope" }, 422, "VALIDATION_FAILED", "/params/path", "notFound", "папки нет");
+    await filesBad(env, s.uid, { path: "Z:\\" }, 422, "VALIDATION_FAILED", "/params/path", "notFound", "диска нет");
+    await filesBad(env, s.uid, { path: "D:\\Certs\\old.crt" }, 422, "VALIDATION_FAILED", "/params/path", "notFolder", "это файл");
+    await filesBad(env, s.uid, { path: "D:\\Secret" }, 422, "VALIDATION_FAILED", "/params/path", "denied", "нет права читать");
+    await filesBad(env, s.uid, { path: "D:\\", extensions: ["pem"] }, 422, "VALIDATION_FAILED", "/params/extensions", "format", "окончание без точки");
+    assert.status(await filesCall(env, s.uid, { path: "D:\\", limit: 1001 }), 422, "VALIDATION_FAILED", "limit больше 1000");
+  }, { needs: filesNeeds, layer: "profile:vms.server/1", since: "1.7" });
+
+  test("Сервер: files.list (1.7) — страницы по cursor без повторов и пропусков; курсор другой папки, другого отбора и испорченный — 422 INVALID_CURSOR", async () => {
+    const env = await makeEnv();
+    const s = await filesServer(env);
+    assert.ok(s, "в наборе есть сервер на связи с папкой D:\\Video стенда");
+    const names = [];
+    let page = await filesOk(env, s.uid, { path: "D:\\Video" }), pages = 1;
+    assert.eq([page.items.length, page.total], [200, 450], "по умолчанию — 200 строк");
+    names.push(...page.items.map((x) => x.name));
+    while (page.nextCursor) {
+      page = await filesOk(env, s.uid, { path: "D:\\Video", cursor: page.nextCursor });
+      names.push(...page.items.map((x) => x.name));
+      pages++;
+    }
+    assert.eq([pages, names.length, new Set(names).size], [3, 450, 450], "три страницы, без повторов");
+    assert.eq(names, names.slice().sort(byName), "порядок по имени через все страницы");
+    const first = await filesOk(env, s.uid, { path: "D:\\Video", limit: 10 });
+    await filesBad(env, s.uid, { path: "D:\\Certs", cursor: first.nextCursor }, 422, "INVALID_CURSOR", "/params/cursor", undefined, "курсор другой папки");
+    await filesBad(env, s.uid, { path: "D:\\Video", q: "cam_1", cursor: first.nextCursor }, 422, "INVALID_CURSOR", "/params/cursor", undefined, "курсор с другим отбором");
+    await filesBad(env, s.uid, { path: "D:\\Video", cursor: "не-курсор" }, 422, "INVALID_CURSOR", "/params/cursor", undefined, "испорченный курсор");
+    const next = await filesOk(env, s.uid, { path: "D:\\Video", limit: 10, cursor: first.nextCursor });
+    assert.eq(next.items[0].name, names[10], "та же папка и отбор — следующая страница");
+  }, { needs: filesNeeds, layer: "profile:vms.server/1", since: "1.7" });
+
+  test("Сервер: files.list (1.7) — сетевые папки как у listFolders, неверный пароль — CONNECTION_FAILED auth, нет связи — unreachable; пароль не в ответе и не в журнале; сервер без связи, команда у чужого вида", async () => {
+    const env = await makeEnv();
+    const s = await filesServer(env);
+    assert.ok(s, "в наборе есть сервер на связи с папкой D:\\Video стенда");
+    const PASS = "pw-files-MARKER-7731";
+    const shares = await filesOk(env, s.uid, { path: "\\\\nas01", login: "svc", password: PASS });
+    assert.eq([shares.path, shares.parentPath], ["\\\\nas01", ""], "сервер сети: его общие папки");
+    assert.ok(["backup", "public", "vms", "exp"].every((n) => shares.items.some((x) => x.name === n && x.type === "folder")), "общие папки и папка exp");
+    if (ApiTest.can("runKindAction") && ApiTest.can("action:archive.network/listFolders")) {
+      // Одно правило записи с listFolders: путь — как в запросе (VMS), имена ниже — как у сервера сети
+      for (const disk of ["\\\\nas01\\vms", "\\\\NAS01\\VMS\\"]) {
+        const lf = await env.ok("POST", "/kinds/archive.network/actions/listFolders", { params: { disk, login: "svc" } });
+        const fl = await filesOk(env, s.uid, { path: disk, login: "svc", password: PASS });
+        assert.eq(fl.items.map((x) => x.path), lf.result.items.map((x) => x.path), `те же папки и та же запись пути, что у listFolders: ${disk}`);
+        assert.eq(fl.path, disk.replace(/\\+$/, ""), `путь папки — как в запросе: ${disk}`);
+      }
+    }
+    assert.ok(!("space" in shares) && "space" in (await filesOk(env, s.uid, { path: "\\\\nas01\\vms" })), "у одного имени сервера сети места нет, у общей папки — есть");
+    const slash = await filesOk(env, s.uid, { path: "//nas01/vms/" });
+    assert.eq([slash.path, slash.parentPath], ["//nas01/vms", "//nas01"], "запись //сервер/папка сохраняется, без косой черты в конце");
+    await filesBad(env, s.uid, { path: "\\\\nas01\\vms", login: "svc", password: "wrong" }, 422, "CONNECTION_FAILED", "/params/password", "auth", "неверный пароль");
+    await filesBad(env, s.uid, { path: "\\\\nas09\\share", login: "svc", password: PASS }, 422, "CONNECTION_FAILED", "/params/path", "unreachable", "нет связи с сервером сети");
+    await filesBad(env, s.uid, { path: "\\\\nas01\\nope", login: "svc", password: PASS }, 422, "VALIDATION_FAILED", "/params/path", "notFound", "нет такой общей папки");
+    // У местного пути login и password сервер не берёт
+    assert.status(await filesCall(env, s.uid, { path: "D:\\", login: "svc", password: "wrong" }), 200, null, "местный путь: пароль не судится");
+    // Пароль не хранится, не отдаётся, не пишется в журнал
+    const leak = (x, where) => assert.ok(!JSON.stringify(x).includes(PASS), `пароля нет: ${where}`);
+    leak(shares, "ответ команды");
+    leak(await env.ok("GET", "/journal?limit=200"), "GET /journal");
+    leak(await env.ok("GET", U(s.uid)), "GET /units/{uid}");
+    const desc = (await env.ok("GET", "/kinds/server")).actions.find((a) => a.id === "files.list");
+    assert.eq([desc.params.properties.password.writeOnly, (desc.right || {}).level, desc.scope, desc.direct], [true, "admin", ["unit"], true], "описание: пароль writeOnly, право admin, команда объекта, только прямым вызовом");
+    // direct: шагом операции нельзя — операция хранила бы пароль и повторяла бы его в retry-failed
+    if (ApiTest.can("createOperation")) {
+      const step = await env.call("POST", "/operations", { idempotencyKey: key(), items: [{ uid: s.uid, action: "files.list", params: { path: "\\\\nas01\\vms", login: "svc", password: PASS } }], expectedVersions: {} });
+      assert.status(step, 422, "NOT_SUPPORTED", "files.list шагом операции");
+      assert.eq([step.body.field, step.body.params.reason], ["/items/0/action", "direct"], "поле и причина: direct");
+    }
+    if (ApiTest.can("listOperations")) leak(await env.ok("GET", "/operations?limit=50"), "GET /operations");
+    // Сервер без связи — как любая команда объекта; у вида без команды — 404
+    const off = (await env.list("/units?kind=server")).find((u) => u.status && u.status.link === "offline");
+    if (off) assert.status(await filesCall(env, off.uid, {}), 409, "DEVICE_OFFLINE", "сервер без связи");
+    const cam = (await env.list("/units?kind=camera"))[0];
+    if (cam) assert.status(await filesCall(env, cam.uid, {}), 404, "NOT_FOUND", "у камеры команды files.list нет");
+  }, { needs: filesNeeds, layer: "profile:vms.server/1", since: "1.7" });
 
   ApiTest.loaded("api-domains.js");
 })();

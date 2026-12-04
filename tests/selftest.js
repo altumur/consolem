@@ -7,17 +7,18 @@
    Копии делят один фокус браузера: поле имени в дереве закрывается по blur, а его снимает любая соседняя копия, поставив
    курсор. Сценарии с таким полем (FOCUS_ALONE) идут по одному, после остальных: честная очередь, а не подмена focus.
    Там же ассистент: его сценарии сверяют, что ход не забирает курсор из строки поиска и поля под ответом.
+   Там же ui-nalozhenie-teksta.js: он сверяет, что поле надписи держит фокус после перерисовки.
    Там же ui-prompts.js: фокус ему не нужен, но срок вопроса в нём настоящий, две секунды, и в толпе копий он вышел бы раньше проверки.
    Сценарий, не отчитавшийся за LIMIT_SEC, — отказ со словом, где он остановился: отчёт приходит всегда.
    С ?api=<стенд> — против тестового стенда бэкенда: сценарии идут по одному, перед каждым — POST /test/reset
    с идущими часами (данные у стенда одни на всех). С ?report=<адрес> итог уходит туда POST-запросом. */
 (() => {
   const q = new URLSearchParams(location.search);
-  const SCENARIOS = ["ui-tree.js", "ui-spisok-poisk.js", "ui-stream.js", "ui-cluster.js", "ui-topology.js", "ui-between.js", "ui-hardware.js", "ui-domains.js", "ui-servers-add.js", "ui-storage.js", "ui-archive.js", "ui-devices.js", "ui-bulk.js", "ui-rule-links.js", "ui-rules.js", "ui-rezhimy.js", "ui-settings.js", "ui-assist.js", "ui-assist-service.js", "ui-start.js", "ui-kinds.js", "ui-okno-detektora.js", "ui-tochki-zony.js", "ui-gbt.js", "ui-pos.js", "ui-edge.js", "ui-webserver.js", "ui-onvif-server.js", "ui-jump.js", "ui-menus.js", "ui-papka-iz-dereva.js", "ui-ops.js", "ui-access.js", "ui-profile.js", "ui-live.js", "ui-view.js", "ui-prompts.js", "ui-plan.js", "ui-chat.js", "ui-unknown.js", "ui-ekran-po-profilyu.js", "ui-export.js", "ui-learn.js", "ui-bez-vms.js", "ui-setup-page.js", "ui-stranica-most.js"];
+  const SCENARIOS = ["ui-tree.js", "ui-spisok-poisk.js", "ui-stream.js", "ui-cluster.js", "ui-topology.js", "ui-between.js", "ui-hardware.js", "ui-domains.js", "ui-servers-add.js", "ui-storage.js", "ui-archive.js", "ui-devices.js", "ui-bulk.js", "ui-rule-links.js", "ui-rules.js", "ui-rezhimy.js", "ui-settings.js", "ui-assist.js", "ui-assist-service.js", "ui-start.js", "ui-kinds.js", "ui-okno-detektora.js", "ui-tochki-zony.js", "ui-gbt.js", "ui-pos.js", "ui-edge.js", "ui-webserver.js", "ui-onvif-server.js", "ui-server-card.js", "ui-odna-model-pravki.js", "ui-jump.js", "ui-menus.js", "ui-papka-iz-dereva.js", "ui-ops.js", "ui-access.js", "ui-profile.js", "ui-live.js", "ui-view.js", "ui-prompts.js", "ui-plan.js", "ui-chat.js", "ui-unknown.js", "ui-ekran-po-profilyu.js", "ui-export.js", "ui-learn.js", "ui-bez-vms.js", "ui-setup-page.js", "ui-stranica-most.js", "ui-diapazon-ip.js", "ui-nalozhenie-teksta.js", "ui-ptz-vkladka.js", "ui-ptz-preset-pos.js", "ui-kaskad-kanala.js", "ui-ptz-tury.js", "ui-rtsp-potoki.js", "ui-master-dobavleniya.js", "ui-katalog-modeley.js", "ui-derevo-sluzhby.js", "ui-pulty.js", "ui-chastichnaya-sistema.js"];
   // Сценарии не на эталонном наборе: страница сценария открывается с ?fixture=, стенд сбрасывается на него.
   // Отсюда же берёт наборы tools/check_ui.py
   const FIXTURE_OF = { "ui-profile.js": "one-domain", "ui-bez-vms.js": "agents" };
-  const FOCUS_ALONE = ["ui-hardware.js", "ui-domains.js", "ui-storage.js", "ui-live.js", "ui-view.js", "ui-prompts.js", "ui-assist.js", "ui-assist-service.js", "ui-plan.js", "ui-unknown.js", "ui-chat.js", "ui-learn.js", "ui-stranica-most.js"];
+  const FOCUS_ALONE = ["ui-hardware.js", "ui-domains.js", "ui-storage.js", "ui-live.js", "ui-view.js", "ui-prompts.js", "ui-assist.js", "ui-assist-service.js", "ui-plan.js", "ui-unknown.js", "ui-chat.js", "ui-learn.js", "ui-stranica-most.js", "ui-nalozhenie-teksta.js"];
   const LIMIT_SEC = 240;
   const load = (src) =>
     new Promise((resolve, reject) => {

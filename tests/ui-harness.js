@@ -1,4 +1,4 @@
-/* Помощники сценариев интерфейса (tests/ui-*.js): ok, until, sleep, confirmWith, absent и UiCheck(fn).
+/* Помощники сценариев интерфейса (tests/ui-*.js): ok, until, sleep, confirmWith, absent, applyDraft и UiCheck(fn).
    Сценарий выполняется на загруженной странице прототипа после старта (appReady). Итог — строки PASS/FAIL:
    tools/check_ui.py читает их из <script id="__ui">, самопроверка прототипа (?selftest) получает их
    сообщением от страницы-сценария. */
@@ -71,12 +71,26 @@
     const main = pageFile() === "index.html";
     ok(!main, main ? `на index.html нет ${what}: на основном макете это сбой, а не пропуск` : `${pageFile()}: нет ${what}, прототип старше функции — проверять нечего`);
   };
+  // Правки копятся в черновике вкладки (из прототипа 124): на сервер они уходят по «Применить всё». Сценарий, который ждёт
+  // записи на сервере, зовёт applyDraft() перед сверкой. На прототипе, скопированном до переноса (нет draftApplyAll),
+  // правка уже ушла — шаг ничего не делает.
+  // Раздел, выбор и вкладка возвращаются: «Применить всё» открывает объекты по очереди
+  const applyDraft = async () => {
+    if (typeof draftApplyAll !== "function") return false;
+    const was = [app, sel, tab];
+    await draftApplyAll();
+    if (app !== was[0]) goApp(was[0]);
+    if (was[1] && sel !== was[1] && find(was[1])) pick(was[1], { force: true });
+    if (sel === was[1] && tab !== was[2]) goTab(was[2]);
+    return true;
+  };
+  window.applyDraft = applyDraft;
   window.UiCheck = (fn) =>
     (window.UI_CHECK_STARTED = true) && window.appReady
       .then(() => (window.UI_RAW_CACHE ? null : window.uiCacheAll()))
       // Черновики мастеров лежат в localStorage: чужой сценарий самопроверки не должен оставить свой этому
       .then(() => { if (typeof WZD !== "undefined") { Object.keys(WZD).forEach(wzDrop); dcDrop(); } })
-      .then(() => fn({ ok, until, sleep, confirmWith, absent }))
+      .then(() => fn({ ok, until, sleep, confirmWith, absent, applyDraft }))
       .catch((e) => ok(false, "исключение: " + (e.message || JSON.stringify(e)) + " " + (e.stack || "").split("\n")[1]))
       .then(report);
 })();

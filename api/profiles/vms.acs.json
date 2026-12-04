@@ -1,10 +1,11 @@
 {
  "id": "vms.acs/1",
- "version": "1.1",
+ "version": "1.2",
  "label": "Единица СКУД с командами",
  "owner": "mockup",
  "reviewers": [
-  "w2c"
+  "w2c",
+  "ngp"
  ],
  "uses": [],
  "properties": {
@@ -159,6 +160,40 @@
    },
    "meaning": "«Производитель»",
    "since": "1.0"
+  },
+  "readers": {
+   "schema": {
+    "type": "array",
+    "maxItems": 64,
+    "items": {
+     "type": "string",
+     "format": "uuid",
+     "x-ref": {
+      "kinds": [
+       "acfa_sensor"
+      ]
+     }
+    }
+   },
+   "meaning": "Только у вида `acfa_zone` («Зона»): считыватели зоны — объекты `acfa_sensor` той же системы СКУД. Считыватель в списке один раз",
+   "since": "1.2"
+  },
+  "zones": {
+   "schema": {
+    "type": "array",
+    "maxItems": 64,
+    "items": {
+     "type": "string",
+     "format": "uuid",
+     "x-ref": {
+      "kinds": [
+       "acfa_zone"
+      ]
+     }
+    }
+   },
+   "meaning": "Только у вида `acfa_zonegroup` («Группа зон»): зоны группы — объекты `acfa_zone` той же системы СКУД. Зона в списке один раз",
+   "since": "1.2"
   }
  },
  "status": {
@@ -176,6 +211,10 @@
   }
  },
  "changes": [
+  {
+   "version": "1.2",
+   "what": "Пробел C35 отчёта против Axxon One: виды СКУД `acfa_zone` («Зона») и `acfa_zonegroup` («Группа зон») — дочерние к системе СКУД (`acfa`); поля `readers` и `zones`. Считыватель уже есть: `acfa_sensor` с шаблоном `tmpl.reader`. Прежние поля и типы не менялись"
+  },
   {
    "version": "1.1",
    "what": "Профиль по особому экрану: сняты login, password, port — карточка и мастер СКУД их не показывают, поля остаются в схеме вида и в «Все параметры». Отчёт: docs/contract-layers/2026-11-19-profili-po-ekranam.md.",

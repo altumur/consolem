@@ -1,10 +1,11 @@
 {
  "id": "vms.server/1",
- "version": "1.0",
+ "version": "1.7",
  "label": "Сервер",
  "owner": "mockup",
  "reviewers": [
-  "w2c"
+  "w2c",
+  "ngp"
  ],
  "uses": [
   {
@@ -34,21 +35,24 @@
     "type": "string"
    },
    "meaning": "DNS",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "gateway": {
    "schema": {
     "type": "string"
    },
    "meaning": "Шлюз",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "ip": {
    "schema": {
     "type": "string"
    },
    "meaning": "«IP»",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "labels": {
    "schema": {
@@ -65,14 +69,16 @@
     "type": "string"
    },
    "meaning": "Маска сети",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "port": {
    "schema": {
     "type": "integer"
    },
    "meaning": "«Порт»",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "role": {
    "schema": {
@@ -84,7 +90,261 @@
     ]
    },
    "meaning": "«Роль»: Основной, узел, резервный",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
+  },
+  "os": {
+   "schema": {
+    "type": "string",
+    "enum": [
+     "linux",
+     "windows"
+    ],
+    "readOnly": true
+   },
+   "meaning": "«Операционная система»: linux или windows, только чтение. Свой файл нейросети детектор берёт только на сервере Linux: у детектора на сервере Windows в схеме объекта нет поля file, запись file — 422 NOT_SUPPORTED. Нет поля — консоль считает сервер Linux",
+   "since": "1.4",
+   "absent": "unsupported"
+  },
+  "version": {
+   "schema": {
+    "type": "string",
+    "readOnly": true
+   },
+   "meaning": "«Версия сервера»: версия программы сервера, только чтение. Нет поля — бэкенд версию не знает, консоль поле не показывает. Консоль сравнивает version серверов одного домена и clientVersion с version сама",
+   "since": "1.4",
+   "absent": "unsupported"
+  },
+  "clientVersion": {
+   "schema": {
+    "type": "string",
+    "readOnly": true
+   },
+   "meaning": "«Версия клиента»: версия клиента Axxon One на компьютере сервера, только чтение",
+   "since": "1.4",
+   "absent": "unsupported"
+  },
+  "driversPackVersion": {
+   "schema": {
+    "type": "string",
+    "readOnly": true
+   },
+   "meaning": "«Версия Drivers Pack»: только чтение",
+   "since": "1.4",
+   "absent": "unsupported"
+  },
+  "detectorPackVersion": {
+   "schema": {
+    "type": "string",
+    "readOnly": true
+   },
+   "meaning": "«Версия DetectorPack»: только чтение",
+   "since": "1.4",
+   "absent": "unsupported"
+  },
+  "hostname": {
+   "schema": {
+    "type": "string",
+    "readOnly": true
+   },
+   "meaning": "«Имя компьютера»: только чтение",
+   "since": "1.4",
+   "absent": "unsupported"
+  },
+  "state": {
+   "schema": {
+    "type": "string",
+    "enum": [
+     "active",
+     "starting",
+     "stopped",
+     "noLink"
+    ],
+    "readOnly": true
+   },
+   "meaning": "«Состояние сервера»: active, starting, stopped, noLink, только чтение. Уточняет status.link: при link offline по state видно, остановлен сервер или нет сети. Нет поля — консоль показывает только связь",
+   "since": "1.4",
+   "absent": "unsupported"
+  },
+  "stateText": {
+   "schema": {
+    "type": "string",
+    "readOnly": true
+   },
+   "meaning": "«Состояние словами»: текст для показа, только чтение",
+   "since": "1.4",
+   "absent": "unsupported"
+  },
+  "logLevel": {
+   "schema": {
+    "type": "string",
+    "enum": [
+     "TRACE",
+     "DEBUG",
+     "INFO",
+     "WARN",
+     "ERROR"
+    ],
+    "readOnly": true
+   },
+   "meaning": "«Уровень журнала сейчас»: TRACE, DEBUG, INFO, WARN, ERROR, только чтение. Меняет команда вида server setLogLevel (параметр level); значение живёт до перезапуска сервера. Нет поля — консоль не показывает уровень и команды журнала",
+   "since": "1.4",
+   "absent": "unsupported"
+  },
+  "logLevelBase": {
+   "schema": {
+    "type": "string",
+    "enum": [
+     "TRACE",
+     "DEBUG",
+     "INFO",
+     "WARN",
+     "ERROR"
+    ],
+    "readOnly": true
+   },
+   "meaning": "«Уровень журнала после перезапуска»: только чтение. Команда setLogLevel его не меняет",
+   "since": "1.4",
+   "absent": "unsupported"
+  },
+  "logFiles": {
+   "schema": {
+    "type": "integer",
+    "readOnly": true,
+    "minimum": 0
+   },
+   "meaning": "«Файлов журнала»: только чтение. Команда clearLogs ставит 0",
+   "since": "1.4",
+   "absent": "unsupported"
+  },
+  "logBytes": {
+   "schema": {
+    "type": "integer",
+    "readOnly": true,
+    "minimum": 0
+   },
+   "meaning": "«Размер журнала»: байты, только чтение. Команда clearLogs ставит 0",
+   "since": "1.4",
+   "absent": "unsupported"
+  },
+  "logOldestAt": {
+   "schema": {
+    "type": [
+     "string",
+     "null"
+    ],
+    "readOnly": true,
+    "format": "date-time"
+   },
+   "meaning": "«Старейшая запись журнала»: только чтение; null — файлов нет",
+   "since": "1.4",
+   "absent": "unsupported"
+  },
+  "networkInterfaces": {
+   "schema": {
+    "type": "array",
+    "readOnly": true,
+    "items": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "name"
+     ],
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "ip": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "meaning": "«Сетевые интерфейсы»: [{name, ip?}] компьютера сервера, только чтение. Из них выбирают networkInterface",
+   "since": "1.4",
+   "absent": "unsupported"
+  },
+  "networkInterface": {
+   "schema": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "meaning": "«Сетевой интерфейс»: name из networkInterfaces. null или нет поля — все интерфейсы. Правка перезапускает сервер",
+   "since": "1.4",
+   "absent": "unsupported"
+  },
+  "portRangeSize": {
+   "schema": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 1000
+   },
+   "meaning": "«Размер диапазона портов»: 1–1000, нет поля — 10. Сервер занимает порты от port до port + portRangeSize − 1. Пересечение диапазонов проверяет консоль. Правка перезапускает сервер",
+   "since": "1.4",
+   "absent": "unsupported"
+  },
+  "publicIp": {
+   "schema": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "meaning": "«Публичный IP»: внешний адрес сервера за NAT. null или нет поля — внешнего адреса нет. Правка перезапускает сервер",
+   "since": "1.4",
+   "absent": "unsupported"
+  },
+  "computeDevices": {
+   "schema": {
+    "type": "array",
+    "readOnly": true,
+    "items": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "kind",
+      "name"
+     ],
+     "properties": {
+      "id": {
+       "type": "string"
+      },
+      "kind": {
+       "type": "string",
+       "enum": [
+        "cpu",
+        "gpu",
+        "intel",
+        "npu"
+       ]
+      },
+      "name": {
+       "type": "string"
+      },
+      "memoryBytes": {
+       "type": "integer",
+       "minimum": 0
+      }
+     }
+    }
+   },
+   "meaning": "«Вычислительные устройства»: [{id, kind, name, memoryBytes?}] компьютера сервера, только чтение: процессор, видеокарты, графика Intel, нейропроцессор. Из них выбирают `processor` детектора (`vms.detector/1` 1.10): у детектора на этом сервере `enum` у `processor` в схеме объекта — те же `id`. Нет поля — сервер не сообщает, консоль считает, что есть только `cpu`",
+   "since": "1.5",
+   "absent": "unsupported"
+  },
+  "fonts": {
+   "schema": {
+    "type": "array",
+    "items": {
+     "type": "string"
+    },
+    "readOnly": true
+   },
+   "meaning": "Шрифты, установленные на сервере. Надписи на кадре камер сервера (`overlayTexts`, `vms.camera/1`) и титры кассы (`overlayFont`, `vms.pos/1`) выбирают шрифт из этого списка. Только чтение. Нет поля — список неизвестен",
+   "since": "1.6"
   }
  },
  "status": {
@@ -113,11 +373,15 @@
       },
       "system": {
        "type": "boolean"
+      },
+      "freeBytes": {
+       "type": "integer",
+       "minimum": 0
       }
      }
     }
    },
-   "meaning": "диски сервера: на них ставятся тома локальных хранилищ",
+   "meaning": "диски сервера: на них ставятся тома локальных хранилищ. `freeBytes` (с 1.3) — свободное место диска сейчас: тома всех хранилищ на диске уже вычтены, раздел хранилища целиком оставляет 0. Нет поля — система не сообщает место: консоль не проверяет размер тома по диску",
    "since": "1.0"
   },
   "fingerprint": {
@@ -146,7 +410,50 @@
     }
    },
    "meaning": "видеокарта сервера: для серверных детекторов, метка `gpu`",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
+  },
+  "ownConfig": {
+   "schema": {
+    "type": "object",
+    "properties": {
+     "macros": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "layouts": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "maps": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "groups": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "roles": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "users": {
+      "type": "integer",
+      "minimum": 0
+     }
+    },
+    "required": [
+     "macros",
+     "layouts",
+     "maps",
+     "groups",
+     "roles",
+     "users"
+    ]
+   },
+   "meaning": "что создали на этом сервере: макросы (macros), раскладки (layouts), карты (maps), группы объектов (groups), роли (roles), пользователи (users). Исключение из домена и перенос в другой домен удаляют это: окно подтверждения называет числа. После исключения все числа 0, откат их не возвращает",
+   "since": "1.2",
+   "absent": "unsupported"
   },
   "telemetry": {
    "schema": {
@@ -167,10 +474,39 @@
     }
    },
    "meaning": "нагрузка сервера: процессор, память, сеть, диск",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   }
  },
  "changes": [
+  {
+   "version": "1.7",
+   "what": "Пробел F81 отчёта против Axxon One: команда вида `files.list` (`POST /units/{uid}/actions/files.list`, право admin, `direct`: только прямым вызовом — не шаг операции и не шаг правила, потому что в параметрах пароль) — папки и файлы на сервере, как их видит служба сервера: корни (диски, у сервера Linux — и «/»), папка по `path`, сетевая папка `\\\\сервер\\папка` с `login` и `password` (пароль сервер не хранит, не отдаёт и не пишет в журнал). Отбор `type`, `extensions`, `q`; страницы `limit` (1–1000, 200) и `cursor` → `nextCursor`, `total`; место `space`. Ошибки: 422 VALIDATION_FAILED, field /params/path, reason format, notFound, notFolder, denied; field /params/extensions, reason format; 422 CONNECTION_FAILED, reason auth (field /params/password) или unreachable; 422 INVALID_CURSOR, field /params/cursor; сервер без связи — 409 DEVICE_OFFLINE, как у любой команды объекта. Нет команды у вида — консоль не показывает выбор папки. Прежние поля и команды не менялись"
+  },
+  {
+   "version": "1.6",
+   "what": "Пробел F54: `fonts` — шрифты, установленные на сервере, только чтение; из них выбирают шрифт надписей камер и титров кассы. Встроенный сервер отдаёт список, если в объекте его нет"
+  },
+  {
+   "version": "1.5",
+   "what": "Пробел C9 отчёта против Axxon One: `computeDevices` — вычислительные устройства сервера (cpu, gpu0, intel, npu), только чтение; из них выбирают `processor` детектора (`vms.detector/1` 1.10). Прежние поля и типы не менялись"
+  },
+  {
+   "version": "1.4",
+   "what": "Пробелы A22–A25 отчёта против Axxon One: версии и состояние сервера (`version`, `clientVersion`, `driversPackVersion`, `detectorPackVersion`, `hostname`, `state`, `stateText`, `os` — только чтение); уровень и размер журналов (`logLevel`, `logLevelBase`, `logFiles`, `logBytes`, `logOldestAt` — только чтение; команды вида `setLogLevel`, `clearLogs`); сеть (`networkInterfaces`, `networkInterface`, `portRangeSize`, `publicIp`); события `license.ok` и `sched.edge` с `scheduleId`; команды `neural.listModels`, `neural.checkModel`"
+  },
+  {
+   "version": "1.3",
+   "what": "Пробел F92 отчёта против Axxon One: `freeBytes` у дисков в `status.disks` — свободное место диска. Консоль показывает его у поля размера тома и не даёт задать том больше. Отказ сервера на такой размер (`NO_SPACE`) — запрос владельцу контракта"
+  },
+  {
+   "version": "1.2",
+   "what": "Пробел F85 отчёта против Axxon One: `ownConfig` в status — что создали на сервере и что удалит исключение из домена (макросы, раскладки, карты, группы объектов, роли, пользователи). Нет поля — система не сообщает: окно называет только виды настроек. Контракт 0.39.0"
+  },
+  {
+   "version": "1.1",
+   "what": "Запрос 154325Z, ответ w2c, п. 3 и 3.1: `absent: unsupported` у полей, которых у w2c нет: ip, port, role, dns, gateway, netmask, telemetry, gpu. Нет значения — у сервера нет такой возможности: особый экран прячет поле, если его нельзя править. Поля и типы не менялись"
+  },
   {
    "version": "1.0",
    "what": "Профиль перенесён в файл из api/fixtures/demo.json и api/BACKEND.md, контракт 0.25.0. Поля до переноса — с 1.0; когда какое поле появилось в контракте — api/README.md, «Что добавлено в …»"

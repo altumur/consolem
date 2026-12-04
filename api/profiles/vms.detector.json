@@ -1,10 +1,11 @@
 {
  "id": "vms.detector/1",
- "version": "1.1",
+ "version": "1.13",
  "label": "Детектор",
  "owner": "mockup",
  "reviewers": [
-  "w2c"
+  "w2c",
+  "ngp"
  ],
  "uses": [
   {
@@ -21,6 +22,26 @@
   }
  ],
  "properties": {
+  "abandonedSensitivity": {
+   "schema": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 100
+   },
+   "meaning": "«Чувствительность к оставленным предметам»: С профиля 1.4. Трекер объектов (analyticsKind: tracker): чувствительность поиска оставленных предметов; действует, когда поиск идёт (detectUnattendedObjects). Нет поля — 9",
+   "since": "1.4",
+   "absent": "unsupported"
+  },
+  "alarmEndSec": {
+   "schema": {
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 600
+   },
+   "meaning": "«Задержка конца тревоги»: С профиля 1.4. Детектор движения, оставленные предметы, скопление: сколько секунд событие длится после того, как условие пропало; новое срабатывание за это время — то же событие. Нет поля — 10",
+   "since": "1.4",
+   "absent": "unsupported"
+  },
   "alarmKinds": {
    "schema": {
     "type": "array",
@@ -31,6 +52,16 @@
    "meaning": "«Тревожные виды»: Что считать тревогой у камеры и детектора: коды событий видов (UnitKind.events). Это о классе события, а не о жизни тревоги",
    "since": "1.0"
   },
+  "analysisFps": {
+   "schema": {
+    "type": "number",
+    "minimum": 0.1,
+    "maximum": 100
+   },
+   "meaning": "«Кадров в секунду»: С профиля 1.4. Детектор движения и трекеры: сколько кадров в секунду детектор разбирает. Больше — точнее для быстрых объектов, но нагрузка на сервер растёт. Нет поля — умолчание детектора: 12 у детектора движения и трекера объектов, 6 у нейросетевого трекера",
+   "since": "1.4",
+   "absent": "unsupported"
+  },
   "analyticsKind": {
    "schema": {
     "type": "string",
@@ -40,11 +71,28 @@
      "meta",
      "faceTV",
      "faceVA",
-     "faceVL"
+     "faceVL",
+     "neuralCounter",
+     "pose",
+     "ppe",
+     "fight",
+     "fireSmoke",
+     "audio",
+     "queue",
+     "waterLevel",
+     "barcode",
+     "heatmap",
+     "sceneChange",
+     "unattendedMoney",
+     "floatingObjects",
+     "operatorControl",
+     "humanTracker",
+     "visitorsCounter"
     ]
    },
-   "meaning": "С 0.12.0. Вид детектора вне перечня `detectorKind`; действует только при `detectorKind: other`. С 0.17.0: `meta` — мета-детектор, `faceVA`, `faceVL`, `faceTV` — детекторы лиц из пакетов распознавания лиц; `faceTV` — старый DetectorPack, с 3.11.1 его заменил детектор лиц VA. С 0.30.0 (версия профиля 1.1): несовместимые на одном сервере значения — расширение `x-conflicts {значение: [значения]}` у этого свойства в схеме вида; связь двусторонняя, достаточно строки у одного из значений. Клиент, который не знает `x-conflicts`, его пропускает. Прежнее место — `reference.analyticsConflicts` — снято в 0.32.0: несовместимые значения есть только в `x-conflicts` у `analyticsKind`",
-   "since": "1.0"
+   "meaning": "С 0.12.0. Вид детектора вне перечня `detectorKind`; действует только при `detectorKind: other`. С 0.17.0: `meta` — мета-детектор, `faceVA`, `faceVL`, `faceTV` — детекторы лиц из пакетов распознавания лиц; `faceTV` — старый DetectorPack, с 3.11.1 его заменил детектор лиц VA. С 0.30.0 (версия профиля 1.1): несовместимые на одном сервере значения — расширение `x-conflicts {значение: [значения]}` у этого свойства в схеме вида; связь двусторонняя, достаточно строки у одного из значений. Клиент, который не знает `x-conflicts`, его пропускает. Прежнее место — `reference.analyticsConflicts` — снято в 0.32.0: несовместимые значения есть только в `x-conflicts` у `analyticsKind`. С 0.40.0: серверные семейства Axxon One — neuralCounter, pose, ppe, fight, fireSmoke, audio, queue, waterLevel, barcode, heatmap, sceneChange, unattendedMoney, floatingObjects, operatorControl. Какие события камеры поднимает детектор этого вида сверх other — расширение `x-events {значение: [коды событий камеры]}` у этого свойства; значения нет в x-events — только other. operatorControl принимает поддетекторы dwell, enter, line (vms.subdetector/1). С профиля 1.7: humanTracker — трекер людей (в Axxon One — Human tracker VL): ведёт только людей и принимает поддетекторы (vms.subdetector/1 1.3); событий сверх other не поднимает. С профиля 1.8: visitorsCounter — счётчик посетителей (секторы zone и zoneTo, события visitor.in, visitor.out, indoor.over) С профиля 1.10 x-events у neural, meta, faceTV, faceVA, faceVL, pose, ppe, audio получили события из каталога Axxon One.",
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "builtin": {
    "schema": {
@@ -52,6 +100,14 @@
    },
    "meaning": "Детектор работает на камере. Заводит оператор, потока на сервер не требует",
    "since": "1.0"
+  },
+  "checkLists": {
+   "schema": {
+    "type": "boolean"
+   },
+   "meaning": "«Проверять по спискам»: С профиля 1.5. Детектор лиц (analyticsKind: faceTV, faceVA, faceVL) и детектор номеров (lpr): сверять найденное со списками. `checkLists: true` без `lists` или с пустым `lists` — со всеми синхронизированными списками своего вида (лица — `facelist`, номера — `platelist`), в том числе с теми, что появятся позже. Нет поля — false: детектор не сверяет",
+   "since": "1.5",
+   "absent": "unsupported"
   },
   "cameraPosition": {
    "schema": {
@@ -62,7 +118,8 @@
     ]
    },
    "meaning": "С 0.15.0. Трекеры: положение камеры; на потолке смещение поддетекторов по X и Y, на стене — по X. Нет поля — `wall`",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "classes": {
    "schema": {
@@ -78,7 +135,8 @@
     }
    },
    "meaning": "С 0.12.0. Нет поля — все классы",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "confidence": {
    "schema": {
@@ -87,7 +145,8 @@
     "maximum": 99
    },
    "meaning": "С 0.12.0. Нет поля — умолчание детектора",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "crowdHoldSec": {
    "schema": {
@@ -96,7 +155,8 @@
     "maximum": 600
    },
    "meaning": "«Держать скопление»: С 0.12.0. crowd. Нет поля — умолчание (10)",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "crowdMin": {
    "schema": {
@@ -105,7 +165,8 @@
     "maximum": 50
    },
    "meaning": "«Людей в скоплении»: С 0.12.0. crowd. Нет поля — умолчание детектора (4)",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "detectorKind": {
    "schema": {
@@ -117,10 +178,11 @@
      "disappeared",
      "crowd",
      "lpr",
+     "privacy",
      "other"
     ]
    },
-   "meaning": "Вид детектора. other — вид вне перечня, подпись — name из detectorOptions по template",
+   "meaning": "Вид детектора. other — вид вне перечня, подпись — name из detectorOptions по template С профиля 1.10 — значение privacy: маскирование по людям (maskParts, recordMask); событий не поднимает.",
    "since": "1.0"
   },
   "detectUnattendedObjects": {
@@ -128,7 +190,8 @@
     "type": "boolean"
    },
    "meaning": "С 0.15.0. Трекер: искать оставленные предметы для поддетекторов `abandoned`. Нет поля — поиск идёт, если есть поддетектор `abandoned`; `false` — выключен",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "direction": {
    "schema": {
@@ -140,7 +203,8 @@
     ]
    },
    "meaning": "С 0.12.0. Для линии. Нет поля — `both`",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "enabled": {
    "schema": {
@@ -208,7 +272,22 @@
     }
    },
    "meaning": "С 0.12.0. Зоны сверх `zone`: `in` — ещё зоны детектирования, `ex` — зоны исключения",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
+  },
+  "frameWidth": {
+   "schema": {
+    "type": "integer",
+    "enum": [
+     0,
+     640,
+     1280,
+     1920
+    ]
+   },
+   "meaning": "«Сжатие кадра»: С профиля 1.4. Детектор движения и трекеры: ширина кадра в пикселях, до которой сервер сжимает кадр перед анализом; высота — по пропорции кадра. 0 — без сжатия. Нет поля — 1280",
+   "since": "1.4",
+   "absent": "unsupported"
   },
   "humanSize": {
    "schema": {
@@ -221,7 +300,36 @@
     }
    },
    "meaning": "С 0.15.0. Размер среднего человека для калибровки. Нет поля — без калибровки",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
+  },
+  "indoorCount": {
+   "schema": {
+    "type": "boolean"
+   },
+   "meaning": "«Считать людей в помещении»: С профиля 1.8. Счётчик посетителей: вход прибавляет единицу, выход отнимает; число выше `indoorMax` — событие indoor.over. У другого семейства — 422, params.reason: notCounter. Нет поля — false",
+   "since": "1.8",
+   "absent": "unsupported"
+  },
+  "indoorMax": {
+   "schema": {
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 100000
+   },
+   "meaning": "«Порог людей в помещении»: С профиля 1.8. Счётчик посетителей, при `indoorCount`: людей больше — событие indoor.over. У другого семейства — 422, params.reason: notCounter. Нет поля — 10000",
+   "since": "1.8",
+   "absent": "unsupported"
+  },
+  "indoorStart": {
+   "schema": {
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 100000
+   },
+   "meaning": "«Людей в помещении сейчас»: С профиля 1.8. Счётчик посетителей, при `indoorCount`: число людей в момент настройки, от него идёт счёт; правка настроек сбрасывает счёт к нему. У другого семейства — 422, params.reason: notCounter. Нет поля — 0",
+   "since": "1.8",
+   "absent": "unsupported"
   },
   "labels": {
    "schema": {
@@ -233,6 +341,24 @@
    "meaning": "«Метки»: Где работает: метки серверов из reference.serverLabels. Сервер без метки запись не возьмёт",
    "since": "1.0"
   },
+  "lists": {
+   "schema": {
+    "type": "array",
+    "items": {
+     "type": "string",
+     "format": "uuid",
+     "x-ref": {
+      "kinds": [
+       "facelist",
+       "platelist"
+      ]
+     }
+    }
+   },
+   "meaning": "«Списки»: С профиля 1.5. Необязательное сужение: списки, по которым сверяет детектор вместо всех списков своего вида; нет поля или пустой массив — все списки своего вида (при `checkLists: true`). `x-ref` на виды `facelist` (детектор лиц) и `platelist` (детектор номеров), списки ведут в облаке (AxxonNet, AxxonData, Axxon Datacenter), консоль их только выбирает. Другой вид, неизвестный uid или семейство без списков (не лица и не номера) — 422 VALIDATION_FAILED, field /properties/lists (у семейства без списков) или /properties/lists/<индекс> (params.reason: unknownList или wrongKind). Список удалили — uid уходит из массива; если `checkLists` был `true` и `lists` опустел, сервер снимает и `checkLists` (пустой `lists` значит все списки). Запрос без `lists` и `checkLists` списки не судит: смена семейства хранимые значения не трогает",
+   "since": "1.5",
+   "absent": "unsupported"
+  },
   "metaDiff": {
    "schema": {
     "type": "integer",
@@ -240,7 +366,8 @@
     "maximum": 100
    },
    "meaning": "«Кадр отличается от предыдущего больше чем на»: С 0.17.0. meta, при metaSearch и metaSkipSimilar: насколько кадр должен отличаться от предыдущего, чтобы сервер сохранил его описание, в процентах. Нет поля — 25",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "metaFps": {
    "schema": {
@@ -249,7 +376,8 @@
     "maximum": 100
    },
    "meaning": "«Детектор проверяет, кадров в секунду»: С 0.17.0. meta: сколько кадров в секунду детектор сравнивает с запросом. Нет поля — 1",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "metaFrames": {
    "schema": {
@@ -258,7 +386,8 @@
     "maximum": 100
    },
    "meaning": "«Совпадение подряд не меньше»: С 0.17.0. meta: детектор срабатывает, когда столько кадров подряд совпадают с запросом. Нет поля — 15",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "metaQueries": {
    "schema": {
@@ -270,21 +399,24 @@
     }
    },
    "meaning": "С 0.17.0. Мета-детектор: текстовые описания сцены на любом языке. Без непустого запроса мета-детектор не создаёт событий",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "metaSearch": {
    "schema": {
     "type": "boolean"
    },
    "meaning": "«Сохранять описания кадров»: С 0.17.0. meta: сервер сохраняет текстовые описания кадров для поиска в архиве, даже по запросу, которого нет в metaQueries. Какие кадры пропускать, задают metaSkipSimilar и metaDiff. Нет поля — false",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "metaSkipSimilar": {
    "schema": {
     "type": "boolean"
    },
    "meaning": "«Пропускать похожие кадры»: С 0.17.0. meta, при metaSearch: сервер не сохраняет описание кадра, если кадр похож на предыдущий (порог — metaDiff). Нет поля — true",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "metaThreshold": {
    "schema": {
@@ -293,7 +425,8 @@
     "maximum": 100
    },
    "meaning": "«Совпадение с запросом не ниже»: С 0.17.0. meta: насколько кадр должен совпасть с запросом, в процентах. Слабые совпадения детектор пропускает. Нет поля — 20",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "minDurationSec": {
    "schema": {
@@ -302,7 +435,8 @@
     "maximum": 30
    },
    "meaning": "С 0.12.0. Движение. Нет поля — 0",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "minTriggers": {
    "schema": {
@@ -311,7 +445,8 @@
     "maximum": 100
    },
    "meaning": "«Срабатываний до трека»: С 0.15.0. Нейросетевой трекер: сколько раз подряд объект должен найтись, чтобы трекер завёл трек. Нет поля — 6",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "objectSize": {
    "schema": {
@@ -341,7 +476,29 @@
     "additionalProperties": false
    },
    "meaning": "С 0.12.0. Нет поля или части — без ограничения",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
+  },
+  "objectSpeed": {
+   "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "min": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 500
+     },
+     "max": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 500
+     }
+    }
+   },
+   "meaning": "«Скорость объекта»: С профиля 1.4. Трекеры и пересечение линии: условная скорость объекта Axxon One (доля кадра в секунду по ширине и высоте), от 0 до 500. min выше max — 422 VALIDATION_FAILED, field: /properties/objectSpeed/min, params.reason: minAboveMax. Нет поля или части — без ограничения",
+   "since": "1.4",
+   "absent": "unsupported"
   },
   "params": {
    "schema": {
@@ -368,21 +525,24 @@
     "additionalProperties": false
    },
    "meaning": "С 0.12.0. Номер. Нет поля — без ограничения",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "recordMask": {
    "schema": {
     "type": "boolean"
    },
-   "meaning": "С 0.13.0. Движение: писать маску движения в архив: клиент показывает её на кадре архива; поиск в архиве ищет по трекам, не по маске. Нет поля — `true`",
-   "since": "1.0"
+   "meaning": "С 0.13.0. Движение: писать маску движения в архив: клиент показывает её на кадре архива; поиск в архиве ищет по трекам, не по маске. Нет поля — `true` С профиля 1.10 поле действует и у маскирования по людям (detectorKind: privacy): маска попадает в архив.",
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "recordTracks": {
    "schema": {
     "type": "boolean"
    },
    "meaning": "С 0.13.0. Движение и трекеры: писать треки объектов в метаданные архива (поиск в архиве). Сервер разбирает видео: нагрузка растёт. Нет поля — `true`. Срок — `keep.metaDays` домена",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "scanWindow": {
    "schema": {
@@ -416,7 +576,8 @@
     "additionalProperties": false
    },
    "meaning": "С 0.15.0. Сканирующее окно нейросетевых детекторов. Шаг больше окна — `422 VALIDATION_FAILED`, `field: /properties/scanWindow/stepWidth` (`stepHeight`), `params.reason: \"stepAboveWindow\"`. Нет шага — шаг равен окну, нет поля — режим выключен",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "sensitivity": {
    "schema": {
@@ -443,28 +604,32 @@
     "type": "boolean"
    },
    "meaning": "С 0.13.0. Движение: клиент рисует маску движения на кадре. Нет поля — `true`",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "showTrackLifespan": {
    "schema": {
     "type": "boolean"
    },
    "meaning": "С 0.13.0. Клиент пишет над рамкой число секунд жизни трека; действует при `showTracks: true`. Нет поля — `false`",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "showTracks": {
    "schema": {
     "type": "boolean"
    },
    "meaning": "С 0.13.0. Движение и трекеры: клиент рисует рамки и пути объектов. Нет поля — `false`",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "similarSearch": {
    "schema": {
     "type": "boolean"
    },
    "meaning": "«Поиск похожих»: С 0.15.0. Нейросетевой трекер (analyticsKind: neural): трекер собирает признаки людей для поиска похожих и для мультикамерного трекера. Нагрузка на сервер растёт. Нет поля — false",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "similarTrackSec": {
    "schema": {
@@ -473,7 +638,8 @@
     "maximum": 3600
    },
    "meaning": "«Время обработки похожих треков»: С 0.15.0. Нейросетевой трекер: сколько секунд трекер собирает признаки трека. Нет поля — 0",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "speedCalibArea": {
    "schema": {
@@ -492,7 +658,8 @@
     }
    },
    "meaning": "С 0.15.0. Распознавание ТС: четырёхугольник калибровки скорости. Нет поля — скорость не оценивается",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "stillSec": {
    "schema": {
@@ -501,7 +668,8 @@
     "maximum": 1800
    },
    "meaning": "С 0.12.0. Оставленный предмет: сколько стоит без движения",
-   "since": "1.0"
+   "since": "1.0",
+   "absent": "unsupported"
   },
   "stream": {
    "schema": {
@@ -572,9 +740,379 @@
    },
    "meaning": "Зона детектора, у встроенного и серверного. Нет поля — вся картинка",
    "since": "1.0"
+  },
+  "autoSensitivity": {
+   "schema": {
+    "type": "boolean"
+   },
+   "meaning": "«Авточувствительность»: С профиля 1.6. Трекер объектов (analyticsKind: tracker): трекер сам подбирает чувствительность к движению и к оставленным предметам; sensitivity и abandonedSensitivity тогда не действуют. Нет поля — false, как раньше: действует ручная чувствительность",
+   "since": "1.6",
+   "absent": "unsupported"
+  },
+  "longTimeIdleSec": {
+   "schema": {
+    "type": "integer",
+    "minimum": 15,
+    "maximum": 1800
+   },
+   "meaning": "«Максимальное время покоя»: С профиля 1.6. Трекер объектов (analyticsKind: tracker), при longTimeUnattended: сколько секунд предмет лежит без движения, чтобы трекер счёл его надолго оставленным. Нет поля — 60",
+   "since": "1.6",
+   "absent": "unsupported"
+  },
+  "longTimeUnattended": {
+   "schema": {
+    "type": "boolean"
+   },
+   "meaning": "«Надолго оставленные предметы»: С профиля 1.6. Трекер объектов (analyticsKind: tracker): трекер ищет предметы, которые лежат без движения дольше longTimeIdleSec; действует, когда поиск оставленных предметов идёт (detectUnattendedObjects). Нет поля — false, как раньше",
+   "since": "1.6",
+   "absent": "unsupported"
+  },
+  "zoneTo": {
+   "schema": {
+    "type": "object",
+    "properties": {
+     "points": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 64,
+      "items": {
+       "type": "array",
+       "minItems": 2,
+       "maxItems": 2,
+       "items": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+       }
+      }
+     }
+    },
+    "required": [
+     "points"
+    ],
+    "additionalProperties": false
+   },
+   "meaning": "«Область 2»: С профиля 1.8. Счётчик посетителей (analyticsKind: visitorsCounter): второй сектор, многоугольник; зона `zone` (rect или polygon) — область 1. Из области 1 в область 2 — «Выход» (visitor.out), из области 2 в область 1 — «Вход» (visitor.in). Области — два отдельных многоугольника: сервер не проверяет, что они касаются и не пересекаются. Поменять секторы местами — поменять точки `zone` и `zoneTo`. У другого семейства — 422 VALIDATION_FAILED, field /properties/zoneTo, params.reason: notCounter; `zone` линией — field /properties/zone, params.reason: shape. Запрос без `zoneTo` его не судит: смена семейства хранимое значение не трогает",
+   "since": "1.8",
+   "absent": "unsupported"
+  },
+  "neuralNet": {
+   "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "standard": {
+      "type": "string",
+      "enum": [
+       "person",
+       "personTop",
+       "vehicle",
+       "personVehicle"
+      ]
+     },
+     "file": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "server-file",
+      "maxLength": 1000
+     },
+     "processor": {
+      "type": "string",
+      "enum": [
+       "cpu",
+       "gpu",
+       "npu"
+      ]
+     }
+    }
+   },
+   "meaning": "«Нейросеть»: С профиля 1.9. Нейросетевой трекер (analyticsKind: neural): `standard` (person, personTop, vehicle, personVehicle; нет поля — person), `file` (свой файл *.ann на сервере детектора; null или нет поля — стандартная нейросеть; только на сервере Linux — на сервере Windows поля нет в схеме объекта, запись — 422 NOT_SUPPORTED), `processor` (cpu, gpu, npu; нет поля — cpu). Файл, который не работает на процессоре, — 422 VALIDATION_FAILED, field /properties/neuralNet/processor, params.processors — процессоры файла. Файлы и проверку пути даёт сервер: команды вида server neural.listModels и neural.checkModel. Нет поля — детектор работает как раньше",
+   "since": "1.9",
+   "absent": "unsupported"
+  },
+  "neuralFilter": {
+   "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "enabled": {
+      "type": "boolean"
+     },
+     "file": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "server-file",
+      "maxLength": 1000
+     },
+     "processor": {
+      "type": "string",
+      "enum": [
+       "cpu",
+       "gpu",
+       "npu"
+      ]
+     }
+    }
+   },
+   "meaning": "«Нейрофильтр»: С профиля 1.9. Трекер объектов (analyticsKind: tracker): `enabled`, `file` (свой файл *.ann: стандартного файла у нейрофильтра нет; только на сервере Linux), `processor` (как у neuralNet). Включённый нейрофильтр без файла — 422 VALIDATION_FAILED, field /properties/neuralFilter/file; файл и процессор, как у neuralNet, — field /properties/neuralFilter/processor. Нет поля — нейрофильтра нет",
+   "since": "1.9",
+   "absent": "unsupported"
+  },
+  "objectCalibration": {
+   "schema": {
+    "type": "boolean"
+   },
+   "meaning": "«Калибровать объекты»: С профиля 1.10. Размеры объектов считать по нивелирным рейкам levelingRods, а не по рамкам objectSize. Нужны не меньше трёх реек, иначе детектор не работает (в Axxon One он не ведёт треки). Нет поля — false",
+   "since": "1.10",
+   "absent": "unsupported"
+  },
+  "levelingRods": {
+   "schema": {
+    "type": "array",
+    "maxItems": 32,
+    "items": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "points",
+      "heightM"
+     ],
+     "properties": {
+      "points": {
+       "type": "array",
+       "minItems": 2,
+       "maxItems": 2,
+       "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1
+        }
+       }
+      },
+      "heightM": {
+       "type": "number",
+       "minimum": 0.1,
+       "maximum": 10
+      }
+     }
+    }
+   },
+   "meaning": "«Нивелирные рейки»: С профиля 1.10. Калибровка перспективы: рейка — две точки на кадре [x, y] в долях кадра (первая — основание, вторая — верх) и настоящая высота объекта heightM в метрах, от 0,1 до 10. До 32 реек. Одна или две рейки — 422 VALIDATION_FAILED, field /properties/levelingRods, params.reason: fewRods; основания всех реек на одной прямой — params.reason: collinear. Поле у детектора вне трекеров — 422 VALIDATION_FAILED, params.reason: notCalibration. Нет поля или пустой список — реек нет",
+   "since": "1.10",
+   "absent": "unsupported"
+  },
+  "decoder": {
+   "schema": {
+    "type": "string",
+    "enum": [
+     "auto",
+     "cpu",
+     "gpu",
+     "npu"
+    ]
+   },
+   "meaning": "«Декодер видео»: С профиля 1.10. Чем сервер разжимает видео для детектора: auto — сервер выбирает сам (видеокарта в приоритете), cpu, gpu, npu. gpu или npu, когда у сервера детектора нет такого устройства (computeDevices у vms.server/1), — 422 VALIDATION_FAILED, field /properties/decoder, params.reason: noDevice. Нет поля — auto",
+   "since": "1.10",
+   "absent": "unsupported"
+  },
+  "processor": {
+   "schema": {
+    "type": "string",
+    "maxLength": 32
+   },
+   "meaning": "«Процессор нейросети»: С профиля 1.10. Устройство сервера, на котором работает нейросеть детектора: id из computeDevices сервера детектора (cpu, gpu0, gpu1, intel, npu). Список по серверу — в схеме объекта (GET /units/{uid}/schema): enum у processor. Устройства нет у сервера — 422 VALIDATION_FAILED, field /properties/processor, params.reason: unknownDevice, params.devices — id устройств сервера. Нет поля — cpu",
+   "since": "1.10",
+   "absent": "unsupported"
+  },
+  "liveness": {
+   "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "algorithm": {
+      "type": "string",
+      "enum": [
+       "none",
+       "photo1",
+       "photo2",
+       "photo3",
+       "complex"
+      ]
+     },
+     "threshold": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+     }
+    }
+   },
+   "meaning": "«Живость лица»: С профиля 1.10. Детектор лиц: algorithm — как сервер отличает живое лицо от фотографии, маски или экрана (none — не отличает; photo1 «Фото I», photo2 «Фото I, текстуры I», photo3 «Фото II, текстуры II», complex «Комплексный»), threshold — порог живости в процентах, от 1 до 100 (нет поля — 30): лицо с оценкой не выше порога — неживое. Событие face.list несёт liveness, только когда algorithm не none. У другого семейства — 422 VALIDATION_FAILED, params.reason: notFace. Нет поля — алгоритма нет",
+   "since": "1.10",
+   "absent": "unsupported"
+  },
+  "faceAttributes": {
+   "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "ageGender": {
+      "type": "boolean"
+     },
+     "algorithm": {
+      "type": "string",
+      "enum": [
+       "none",
+       "fast",
+       "accurate"
+      ]
+     }
+    }
+   },
+   "meaning": "«Атрибуты лица»: С профиля 1.10. Детектор лиц: ageGender — сохранять возраст и пол каждого лица (средняя ошибка возраста около 5 лет); algorithm — распознавание атрибутов лица: none, fast «Быстрое», accurate «Точное». Событие face.list несёт age и gender, только когда включён ageGender или algorithm не none. У другого семейства — 422 VALIDATION_FAILED, params.reason: notFace. Нет поля — атрибутов нет",
+   "since": "1.10",
+   "absent": "unsupported"
+  },
+  "countries": {
+   "schema": {
+    "type": "array",
+    "maxItems": 250,
+    "items": {
+     "type": "string",
+     "pattern": "^[A-Z]{2}$"
+    }
+   },
+   "meaning": "«Страны номеров»: С профиля 1.10. Детектор номеров: страны, номера которых сервер ищет, — двухбуквенные коды ISO 3166-1 (RU, BY, KZ). Пустой список или нет поля — все страны. У другого семейства — 422 VALIDATION_FAILED, params.reason: notPlate",
+   "since": "1.10",
+   "absent": "unsupported"
+  },
+  "vehicleAttributes": {
+   "schema": {
+    "type": "boolean"
+   },
+   "meaning": "«Признаки автомобиля»: С профиля 1.10. Детектор номеров: сервер определяет марку, цвет и тип автомобиля. Событие plate.list несёт vehicleMake, vehicleColor и vehicleType, только когда поле true. У другого семейства — 422 VALIDATION_FAILED, params.reason: notPlate. Нет поля — false",
+   "since": "1.10",
+   "absent": "unsupported"
+  },
+  "repeatFilter": {
+   "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "enabled": {
+      "type": "boolean"
+     },
+     "similarity": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+     },
+     "periodSec": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3600
+     }
+    }
+   },
+   "meaning": "«Фильтр повторов»: С профиля 1.10. Детекторы лиц и номеров: не повторять событие для того же лица или номера. enabled — фильтр включён; similarity — насколько лицо должно совпасть с прежним, чтобы считаться повтором, в процентах (только лица, нет поля — 85); periodSec — сколько секунд сервер помнит прежние (нет поля — 120). У другого семейства — 422 VALIDATION_FAILED, params.reason: notRepeat. Нет поля — фильтра нет",
+   "since": "1.10",
+   "absent": "unsupported"
+  },
+  "maskParts": {
+   "schema": {
+    "type": "array",
+    "maxItems": 8,
+    "items": {
+     "type": "string",
+     "enum": [
+      "body",
+      "feet",
+      "forearms",
+      "hands",
+      "head",
+      "hips",
+      "shins",
+      "shoulders"
+     ]
+    }
+   },
+   "meaning": "«Что закрывать маской»: С профиля 1.10. Маскирование по людям (detectorKind: privacy): какие части тела закрывать, когда сервер нашёл человека. Нет поля — только голова. Запись recordMask — писать ли маску в архив. У другого вида детектора — 422 VALIDATION_FAILED, params.reason: notPrivacy",
+   "since": "1.10",
+   "absent": "unsupported"
+  },
+  "externalRecognizer": {
+   "schema": {
+    "type": [
+     "string",
+     "null"
+    ],
+    "x-ref": {
+     "kinds": [
+      "recognizer.ext"
+     ]
+    }
+   },
+   "meaning": "«Внешний сервер распознавания»: С профиля 1.12. Детектор лиц: uid внешнего распознавателя (вид `recognizer.ext`) того же сервера, который сверяет лица в реальном времени вместо встроенного; null — встроенный. Распознаватель удалили — поле сбрасывается в null. Сервер проверяет: детектор — лиц (иначе 422, `params.reason: notFace`), а uid — внешний распознаватель (`recognizer.ext`) того же сервера (иначе 422, `params.reason: unknownRecognizer`). Выбор из списка распознавателей сервера — дело клиента. Axxon One: «Внешний сервер распознавания» (External recognition server, UseExternalRealtimeRecognition). Нет поля — встроенный распознаватель",
+   "since": "1.12",
+   "absent": "unsupported"
   }
  },
  "changes": [
+  {
+   "version": "1.13",
+   "what": "Пробел F81 отчёта против Axxon One: метка `format: server-file` у `neuralNet.file` и `neuralFilter.file` — путь файла на сервере объекта; консоль ставит у поля «Обзор…» (команда `files.list` сервера, `vms.server/1` 1.7). Сервер по метке не проверяет, значение и тип поля не менялись"
+  },
+  {
+   "version": "1.12",
+   "what": "Пробел F63: `externalRecognizer` — внешний сервер распознавания у детектора лиц (uid объекта вида `recognizer.ext`, новый вид под сервером). Прежние поля и типы не менялись"
+  },
+  {
+   "version": "1.11",
+   "what": "Пробел D11 (контракт 0.45.0). Команды вида `det` (не поля профиля): `disable` — выключить детектор, `minutes` необязательно, нет поля или 0 — без срока; `enable` — включить. Только для шага правила. Прежние поля и типы не менялись"
+  },
+  {
+   "version": "1.10",
+   "what": "Пробелы C7, C9, C18, C25, C15, C22, D3, F230, D4 отчёта против Axxon One: калибровка перспективы (`objectCalibration`, `levelingRods`); `decoder` и `processor` (устройства сервера — `computeDevices` у `vms.server/1` 1.5, enum у `processor` в схеме объекта); поля детекторов лиц и номеров по семейству (`liveness`, `faceAttributes`, `countries`, `vehicleAttributes`, `repeatFilter`); значение `detectorKind` `privacy` и `maskParts` (маскирование по людям; у камеры — `maskPeople`, `vms.camera/1` 1.8); команда `defaults` вида `det` (режимы all, visual, config); событие `det.triggered` вида `det` (история — `GET /journal` с `deviceId` детектора и `deviceMatch=exact`); `x-events` у neural, meta, faceTV, faceVA, faceVL, pose, ppe, audio. Отказы сервера: рейки (`fewRods`, `collinear`, `notCalibration`), декодер (`noDevice`), устройство (`unknownDevice`), чужое семейство (`notFace`, `notPlate`, `notRepeat`, `notPrivacy`). Нет поля — как раньше"
+  },
+  {
+   "version": "1.9",
+   "what": "Пробел CX2 отчёта против Axxon One: `neuralNet` (`standard`, `file`, `processor`) у нейросетевого трекера и `neuralFilter` (`enabled`, `file`, `processor`) у трекера объектов. Отказы сервера: нейрофильтр включён без файла, файл не работает на процессоре, свой файл на сервере Windows. Файлы и проверка пути — команды вида `server` `neural.listModels`, `neural.checkModel` (профиль `vms.server/1` 1.4)"
+  },
+  {
+   "version": "1.8",
+   "what": "Пункт отчёта о пробелах F121 «Счётчик посетителей»: значение analyticsKind visitorsCounter с событиями камеры visitor.in, visitor.out, indoor.over (x-events); необязательные zoneTo (область 2; zone — область 1), indoorCount, indoorMax, indoorStart. Сервер принимает их только у счётчика посетителей и проверяет, что zone — не линия. Нет поля — как раньше. Сброс счёта при правке настроек — к indoorStart, а не к 0, как пишет документация Axxon One (lexiro 569925): начальное число — то, от которого счёт идёт. Контракт не меняется"
+  },
+  {
+   "version": "1.7",
+   "what": "Пункт отчёта о пробелах F122: новое значение analyticsKind humanTracker с подписью «Трекер людей» (в Axxon One — Human tracker VL), x-events humanTracker: [] — только other. Поля и типы не менялись"
+  },
+  {
+   "version": "1.6",
+   "what": "Замечания полной проверки det-760 и det-761 (трекер для поддетектора «Оставленный предмет», прототип 110): необязательные autoSensitivity, longTimeUnattended, longTimeIdleSec — авточувствительность, надолго оставленные предметы и максимальное время покоя 15–1800 с. Нет поля — как раньше. Контракт не меняется"
+  },
+  {
+   "version": "1.5",
+   "what": "Пункт отчёта о пробелах C17 «Списки лиц и номеров», контракт 0.41.0 (запрос 2026-11-12-104207Z, ответ владельца, п. 1): необязательные checkLists и lists — проверять найденное по спискам лиц (facelist) или номеров (platelist). Списки — объекты видов facelist и platelist, только для чтения. Сервер проверяет вид и uid списков, семейство детектора (лица или номера). Нет поля — детектор не сверяет, как раньше"
+  },
+  {
+   "version": "1.4",
+   "what": "Пункт отчёта о пробелах C1 (запрос 2026-11-12-104207Z, п. 23): необязательные alarmEndSec, analysisFps, frameWidth, abandonedSensitivity, objectSpeed — задержка конца тревоги, кадров в секунду, сжатие кадра, вторая чувствительность трекера и скорость объекта. Нет поля — умолчание детектора, как раньше. Сервер проверяет у objectSpeed, что min не выше max. Контракт не меняется"
+  },
+  {
+   "version": "1.3",
+   "what": "Контракт 0.40.0, пункты отчёта о пробелах C5, F209, F210, F223 (запрос 2026-11-12-104207Z, п. 26): 14 новых значений analyticsKind и расширение x-events у этого свойства — какие события камеры поднимает детектор каждого вида. Поля и типы не менялись"
+  },
+  {
+   "version": "1.2",
+   "what": "Запрос 154325Z, ответ w2c, п. 3 и 3.1: `absent: unsupported` у полей, которых у w2c нет: analyticsKind, cameraPosition, classes, confidence, crowdHoldSec, crowdMin, detectUnattendedObjects, direction, extraZones, humanSize, minDurationSec, minTriggers, objectSize, plateWidth, scanWindow, similarSearch, similarTrackSec, speedCalibArea, stillSec, metaDiff, metaFps, metaFrames, metaQueries, metaSearch, metaSkipSimilar, metaThreshold, recordMask, recordTracks, showMask, showTrackLifespan, showTracks. Нет значения — у сервера нет такой возможности: особый экран прячет поле, если его нельзя править. Поля и типы не менялись"
+  },
   {
    "version": "1.1",
    "what": "Контракт 0.30.0: расширение x-conflicts у свойства analyticsKind — несовместимые виды серверных детекторов в схеме вида вместо reference.analyticsConflicts (устарел в 0.30.0, снят в 0.32.0; новое место — x-conflicts у analyticsKind). Поля не менялись"

@@ -55,6 +55,42 @@
     }
   }, { needs: ["kind:camera"] });
 
+  // С 0.51.0 (запрос ngp 174500Z, startup-503-retry): бэкенд, который запускается, отвечает на чтения индекса 503 с Retry-After;
+  // params.reason: starting и params.retryAfter (секунды) — необязательные, встроенный сервер их даёт. Прогрев стенда — POST /test/warmup
+  test("Прогрев: чтения индекса — 503 UPSTREAM_UNAVAILABLE, Retry-After, params.reason starting и retryAfter; после прогрева — обычный ответ", async () => {
+    const env = await makeEnv();
+    const u = (await env.ok("GET", "/units?limit=1")).items[0];
+    const warm = await env.ok("POST", "/test/warmup", { seconds: 3 });
+    assert.ok(Date.parse(warm.until) > env.now, "прогрев идёт до момента в будущем");
+    for (const path of ["/units?limit=1", `/units/${u.uid}`, `/units?q=${encodeURIComponent(u.name)}&limit=1`]) {
+      const res = await env.call("GET", path);
+      assert.status(res, 503, "UPSTREAM_UNAVAILABLE", path);
+      const p = res.body.params || {};
+      assert.eq(p.reason, "starting", `${path}: причина`);
+      assert.ok(Number.isInteger(p.retryAfter) && p.retryAfter >= 1 && p.retryAfter <= 3, `${path}: retryAfter — секунды до конца прогрева: ${p.retryAfter}`);
+      assert.eq(res.headers["retry-after"], String(p.retryAfter), `${path}: заголовок Retry-After`);
+    }
+    assert.status(await env.call("GET", "/me"), 200, null, "прочее читается и во время прогрева");
+    await env.wait(3);
+    assert.eq((await env.ok("GET", `/units/${u.uid}`)).uid, u.uid, "после прогрева — обычный ответ");
+    await env.ok("POST", "/test/warmup", { seconds: 0 });
+  }, { needs: ["listUnits", "getUnit", "getMe", "testWarmup"] });
+
+  // С 0.51.0 (запрос ngp 105437Z, operation-undo-scope): смена пользователя сессии стенда без сброса данных. Тест без камер —
+  // на любой системе; что от автора зависит стопка отмены, проверяет api-hardware.js
+  test("Стенд: act-as — запросы идут от другого пользователя (GET /me), данные не сброшены; неизвестный логин — 404 NOT_FOUND", async () => {
+    const env = await makeEnv();
+    const other = FX.access.users.find((x) => x.id !== FX.me.userId);
+    if (!other) ApiTest.skip("в наборе один пользователь");
+    const before = (await env.ok("GET", "/units?limit=1")).items.map((x) => [x.uid, x.version]);
+    assert.eq((await env.ok("POST", "/test/act-as", { login: other.login })).login, other.login, "ответ называет логин");
+    const me = await env.ok("GET", "/me");
+    assert.eq([me.userId, me.login], [other.id, other.login], "сессия — другой пользователь");
+    assert.eq((await env.ok("GET", "/units?limit=1")).items.map((x) => [x.uid, x.version]), before, "данные стенда те же");
+    assert.status(await env.call("POST", "/test/act-as", { login: "нет-такого" }), 404, "NOT_FOUND", "неизвестный логин");
+    assert.eq((await env.ok("GET", "/me")).login, other.login, "после отказа сессия прежняя");
+  }, { needs: ["listUnits", "getMe", "testActAs"] });
+
   test("Нет записи — 404 NOT_FOUND; нет операции — 404 NO_ROUTE", async () => {
     const env = await makeEnv();
     for (const [table, path] of TABLES) {
@@ -106,7 +142,7 @@
   // Справочники VMS — в описаниях видов и в ответах путей профилей; ruleChecks обязательно. Те же списки — REFERENCE_KEYS и
   // LIMIT_KEYS в tools/mechanism.py: меняя один, поменять и другой
   const REFERENCE_KEYS = ["ruleActions", "ruleConditions", "ruleChecks", "ruleControls", "ruleFeatures", "ruleStarts", "ruleTargets",
-    "ruleCrossDomainActions", "access", "limits", "capabilities"];
+    "ruleCrossDomainActions", "templateVars", "access", "limits", "capabilities"];
   const LIMIT_KEYS = ["pageMax", "idsMax", "selectMax", "watchMax", "scanPartsMax", "fileMaxBytes", "filesPerTurnMax", "fileTypes"];
   test("Справочник механизма: ключи reference и reference.limits — только механизма, ruleChecks есть", async () => {
     const env = await makeEnv();
@@ -127,8 +163,10 @@
       const pr = k.schema.properties;
       const vendors = (pr.vendor && pr.vendor.examples) || [];
       assert.ok(vendors.length > 0, `${k.kind}: vendor.examples — производители`);
-      for (const part of (k.schema.allOf || []).filter((x) => x.if && x.if.properties && x.if.properties.vendor)) {
-        const v = part.if.properties.vendor.const, m = part.then && part.then.properties && part.then.properties.model;
+      // Часть каталога — условие только по vendor и model в then. Ветка модели (условие vendor и model, поля модели)
+      // и ветка, что model не называет (каналы у RTSP), каталога не задают
+      for (const part of (k.schema.allOf || []).filter((x) => x.if && x.if.properties && x.if.properties.vendor && !x.if.properties.model && x.then && x.then.properties && x.then.properties.model)) {
+        const v = part.if.properties.vendor.const, m = part.then.properties.model;
         assert.ok(vendors.includes(v), `${k.kind}: модели ${v} — производитель из examples`);
         assert.ok(m && Array.isArray(m.examples) && m.examples.length > 0, `${k.kind}: модели ${v} — then.model.examples`);
         models++;
@@ -152,10 +190,10 @@
     assert.eq([put.kinds, put.maxItems], [doc.kinds, doc.maxItems], "PUT: то же в ответе");
   }, { needs: ["getScenarios", "putScenarios", "implements:vms.scenarios/1"], layer: "profile:vms.scenarios/1" });
 
-  test("Поиск в сети: ipScanMax у документа поиска — предел адресов одного поиска", async () => {
+  test("Поиск в сети: ipScanMax у документа поиска — предел адресов одного поиска; с 0.54.0 поле необязательно", async () => {
     const env = await makeEnv();
     const d = await env.ok("GET", `/units/${FX.domains[0].id}/discovery`);
-    assert.ok(Number.isInteger(d.ipScanMax) && d.ipScanMax > 0, "предел адресов одного поиска");
+    assert.ok(d.ipScanMax === undefined || (Number.isInteger(d.ipScanMax) && d.ipScanMax > 0), "предел адресов одного поиска — целое больше 0 или нет поля");
   }, { needs: ["getDiscovery", "implements:vms.discovery/1"], layer: "profile:vms.discovery/1" });
 
   test("Возможности системы: объявлены в справочниках, как в наборе; обязательный минимум есть", async () => {
@@ -187,15 +225,17 @@
     const srv = FX.servers.find((s) => s.allocated && s.online);
     for (const [feature, patch] of [["serverRoles", { role: "standby" }], ["serverNetwork", { dns: "10.0.0.53" }]]) {
       if (caps.features.includes(feature)) continue;
-      const res = await env.call("PATCH", `/units/${srv.id}`, { properties: patch }, { "If-Match": `"${srv.version}"` });
+      // Версия — из API, а не из набора: у чужой системы версия своя
+      const res = await env.call("PATCH", `/units/${srv.id}`, { properties: patch }, { "If-Match": await env.etag(`/units/${srv.id}`) });
       assert.status(res, 422, "NOT_SUPPORTED", feature);
       assert.eq(res.body.field, `/properties/${Object.keys(patch)[0]}`, `${feature}: поле`);
       notes.push(feature);
     }
     if (!caps.features.includes("archiveEncryption")) {
       const a = FX.archives[0];
-      assert.status(await env.call("PATCH", `/units/${a.id}`, { properties: { encrypted: true } }, { "If-Match": `"${a.version}"` }), 422, "NOT_SUPPORTED", "шифрование");
-      assert.eq((await env.ok("GET", `/units/${a.id}`)).version, a.version, "хранилище не изменилось");
+      const v0 = (await env.ok("GET", `/units/${a.id}`)).version;
+      assert.status(await env.call("PATCH", `/units/${a.id}`, { properties: { encrypted: true } }, { "If-Match": `"${v0}"` }), 422, "NOT_SUPPORTED", "шифрование");
+      assert.eq((await env.ok("GET", `/units/${a.id}`)).version, v0, "хранилище не изменилось");
       notes.push("archiveEncryption");
     }
     return notes.length ? `проверено: ${notes.join(", ")}` : "система поддерживает всё — проверять нечего";

@@ -34,11 +34,13 @@
   const MOMENT = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/;
 
   // Набор снят в capturedAt: каждая дата и каждый момент сдвигаются на «сейчас − capturedAt», даты — на
-  // целые сутки. Так «вошёл вчера» и «истекает через неделю» остаются правдой в любой день
+  // целые сутки. Так «вошёл вчера» и «истекает через неделю» остаются правдой в любой день. Момент года 9999 — «без срока»
+  // (AccessUser.lockedUntil): его не сдвигают
   function shiftTimes(node, ms) {
     const days = Math.round(ms / DAY);
     const walk = (v) => {
       if (typeof v === "string") {
+        if (MOMENT.test(v) && v.startsWith("9999-")) return v;
         if (MOMENT.test(v)) return new Date(Date.parse(v) + ms).toISOString().replace(/\.\d{3}Z$/, "Z");
         if (DATE.test(v)) return new Date(Date.parse(v + "T00:00:00Z") + days * DAY).toISOString().slice(0, 10);
         return v;
@@ -89,9 +91,9 @@
   const tableOf = (kind) =>
     DEVICE_TYPES.has(kind) ? "devices" : String(kind).startsWith("archive.") ? "archives" : { domain: "domains", server: "servers", folder: "folders", volume: "volumes" }[kind] || null;
   const OBSERVED = {
-    devices: ["fault", "faultText", "licenseExceeded", "recordState", "recordReason", "replicaLagSec", "armed", "disabledByRuleId", "disabledByRuleAt", "archiveJobs",
+    devices: ["fault", "faultText", "licenseExceeded", "recordState", "recordReason", "replicaLagSec", "depthDays", "armed", "disabledByRuleId", "disabledByRuleAt", "archiveJobs",
       "direct", "recordingTarget", "detectorKinds", "derived"],
-    servers: ["telemetry", "gpu", "disks", "class", "fingerprint", "webCertificate", "webReservedPorts"],
+    servers: ["telemetry", "gpu", "disks", "class", "fingerprint", "webCertificate", "webReservedPorts", "ownConfig"],
     domains: ["stateSummary"],
     volumes: ["usedPercent", "shrinkPendingBytes", "heldBy", "incidentsLost", "incidentsAtRisk"],
     archives: [],
@@ -530,6 +532,8 @@
       problem: (status, code, message, extra) => problem(status, code, message, extra),
       send: (type, fields) => send(type, fields),
       now: () => now(),
+      // Момент загрузки набора (POST /test/reset, запуск): от него — то, что не должно сдвигаться с каждым запросом
+      loadedAt: () => loadedAt,
       iso: (ms) => iso(ms),
       byId: (table, id) => byId(table, id),
       uuid: (kind) => uuid(kind),
@@ -546,9 +550,14 @@
       specOf: (a) => specOf(a),
       kindSpec: (kind) => kindSpec(kind),
       serverWideChanged: (a) => serverWideChanged(a),
-      dropStreamGrants: (fn) => dropStreamGrants(fn),
+      // С 0.50.0: хук сменил запись камеры (удаление хранилища) — своё автоправило камеры, которая больше не пишет по движению, снять
+      autoRulesCheck: (uid) => autoRulesCheck(uid),
       // Секрет объекта, которого нет в его свойствах (закрытый ключ веб-сервера): хранится с паролями, в ответах его нет; null — снять
       secret: (uid, name, value) => (value == null ? secrets.delete(secretKey(uid, name)) : secrets.set(secretKey(uid, name), value)),
+      // Значение секрета объекта (ключ шифрования тома, профиль vms.volume/1 1.6): хук сверяет его, в ответы оно не идёт
+      secretOf: (uid, name) => secrets.get(secretKey(uid, name)),
+      // Что ещё удаляет тот же запрос (POST /objects/delete, шаги delete операции): uid. Хранилище с томами — не «последний том»
+      get deleting() { return deletingNow; },
       // Устройства (DEVICE, vms.camera/1…): то, что старые пути делают с записью устройства
       applyPatch: (rec, patch) => applyPatch(rec, patch),
       withChildren: (id) => withChildren(id),
@@ -567,12 +576,27 @@
       unitEvent: (u, eventId, match, fields) => unitEvent(u, eventId, match, fields),
       // Ближайший запуск правила по расписанию с командой replicate на эту камеру (ISO) или null
       nextReplication: (cam) => nextReplication(cam),
+      // Коды событий видов, которые могут быть тревогой (как у alarms.domain в /settings): опции домена vms.domain.alarms/1
+      eventCodes: () => eventCodes(),
+      // Загруженный файл (POST /files) того, кто делает запрос, или файл, который сервер уже забрал себе (его видит любой
+      // администратор: другой администратор шлёт тот же шаблон экспорта): {id, name, type, size, expired} или null; claim — сервер
+      // забирает файл себе, срок больше не действует (шаблон экспорта домена, vms.domain.export/1)
+      fileOf: (id) => {
+        const x = files.get(id);
+        return x && (x.claimed || x.owner === me) ? { id: x.id, name: x.name, type: x.type, size: x.size, expired: !x.claimed && x.expiresAt <= now() } : null;
+      },
+      // С 0.63.0 файл, который забрало свойство объекта, отдаёт и ссылка GET /files/{fileId}/link (shown): его видит каждый,
+      // кто читает объект. Файл ключа лицензии сервер забирает сам (keyCreate) — по этой ссылке его нет
+      fileClaim: (id) => { const x = files.get(id); if (x) Object.assign(x, { claimed: true, shown: true }); },
     };
     // Хуки вида — по его профилям (implements), только те, что сервер знает. У устройств (таблица devices) первыми — общие
-    // хуки устройства (DEVICE: система, папки, ссылки, сервер-исполнитель, удаление), затем — профилей
+    // хуки устройства (DEVICE: система, папки, ссылки, сервер-исполнитель, удаление), затем — профилей. Последний — хук вида стенда
+    // без профиля по коду вида (Profiles.KINDS: демо-плагин набора); у остальных видов его нет. Хуки профилей главнее: actionRun
+    // и hookOf берут первый подходящий, KINDS только добавляет то, чего у профилей вида нет
     const hooksOf = (kind) => {
       const own = [...new Set(((kinds.get(kind) || {}).implements || []).map((p) => HOOKS[p]).filter(Boolean))];
-      return tableOf(kind) === "devices" && kinds.get(kind) ? [hDevice].concat(own) : own;
+      const mine = kinds.get(kind) && Object.hasOwn(Profiles.KINDS || {}, kind) ? [Profiles.KINDS[kind]] : [];
+      return (tableOf(kind) === "devices" && kinds.get(kind) ? [hDevice].concat(own) : own).concat(mine);
     };
     // Что уходит и что меняется с объектом — по всем его хукам (dependents): у камеры — дочерние, строки незнакомых видов
     // под ней, камеры, что пишут по её детекторам
@@ -591,16 +615,28 @@
     let planSteps = null;
     const hookOf = (kind, name) => hooksOf(kind).find((h) => h[name]) || null;
     let heldNow = null;
+    let deletingNow = null;
+    // Шаг операции: правила, которые удаление в шаге оставило без цели (rulesGone) или удалило (своё автоправило камеры, с 0.50.0), —
+    // id → {name, change}; вне шага null
+    let rulesHit = null;
     // Пароли — отдельно от записей: в ответах их нет, только hasPassword
     let secrets = new Map();
     const seq = {};
     let ops = new Map();
-    // Стопка повтора: отменённые операции, последняя отменённая — в конце
-    let redoStack = [];
+    // Стопки повтора — своя у каждого пользователя (с 0.51.0): логин → отменённые операции, последняя отменённая — в конце
+    let redoStacks = new Map();
     const answered = new Map();
+    // Прогрев стенда (POST /test/warmup): до этого момента по часам стенда чтения индекса отвечают 503 (reason: starting)
+    let warmUntil = 0;
+    const WARM_READS = new Set(["listUnits", "getUnit", "getTreeChildren", "getTreePaths"]);
+    // Момент загрузки набора: то, что сервер считает от «сейчас» сам (самый старый файл журнала сервера), считается от него —
+    // данные не меняются между двумя одинаковыми чтениями, хотя часы идут
+    let loadedAt = 0;
 
     function load(fixture) {
-      db = shiftTimes(clone(fixture), now() - Date.parse(fixture.capturedAt));
+      loadedAt = now();
+      warmUntil = 0;
+      db = shiftTimes(clone(fixture), loadedAt - Date.parse(fixture.capturedAt));
       // Расписания и особые дни — календарь (праздники, даты ярмарки): их даты не сдвигаются
       db.schedules = clone(fixture.schedules || []);
       db.dayGroups = clone(fixture.dayGroups || []);
@@ -610,9 +646,10 @@
       ruleRuns = [];
       prompts = [];
       secrets = new Map();
+      pwdUsed = new Map();
       files = new Map();
       ops = new Map();
-      redoStack = [];
+      redoStacks = new Map();
       expWork = new Map();
       formatting = new Map();
       applying = new Map();
@@ -621,6 +658,7 @@
       scanning = new Map();
       db.archiveWatches = db.archiveWatches || [];
       db.archiveScans = db.archiveScans || [];
+      db.accessKeys = db.accessKeys || [];
       db.stand = db.stand || {};
       // Склад — из units набора; старые разделы, если набор их принёс (fixturePatch тестов старых путей), заменяют объекты
       // своих таблиц. db.domains … db.volumes дальше — представления склада
@@ -1196,9 +1234,16 @@
       return () => clients.delete(clientId);
     }
 
-    // Пароль учётки потока: сервер его не хранит в открытую, отдаёт один раз
+    // Ключ доступа к потоку (0.53.0): id — имя в адресе потока, секрет — случайный, сервер отдаёт его один раз и хранит только хеш
     let secretSeq = 0;
-    const newSecret = () => `s-${(++secretSeq).toString(36)}-${(now() % 1679616).toString(36)}`;
+    const newSecret = () => {
+      const b = new Uint8Array(24);
+      if (typeof crypto !== "undefined" && crypto.getRandomValues) crypto.getRandomValues(b);
+      else b.forEach((x, i) => (b[i] = Math.floor(Math.random() * 256)));
+      return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    };
+    const KEYS_PER_USER = 5;
+    const newKeyId = () => `key-${(now() % 2176782336).toString(36)}${(++secretSeq).toString(36)}`;
 
     /* ===== Ответы ===== */
 
@@ -1334,17 +1379,6 @@
     /* ===== Устройства: создание и удаление ===== */
 
     // Вместе с дочерними; ссылки на него убираются из папок и из записи по детекторам
-    // Удалённое уходит из доступа учёток потоков, снимок прав меняется
-    function dropStreamGrants(fn) {
-      const list = db.access.streamGrants;
-      if (!list) return;
-      const was = JSON.stringify(list);
-      list.forEach(fn);
-      db.access.streamGrants = list.filter((g) => g.account);
-      if (JSON.stringify(db.access.streamGrants) === was) return;
-      bump(db.access);
-      send("entity.changed", { kind: "access", version: db.access.version });
-    }
     function removeDevice(id) {
       const gone = goneWith(byId("devices", id));
       // Строки незнакомых видов под камерой (w2c.example/rows и потомки) уходят с ней — dependents профиля vms.camera/1
@@ -1359,7 +1393,6 @@
       });
       const names = new Map(db.devices.filter((d) => gone.has(d.id)).map((d) => [d.id, d.name]));
       db.devices = db.devices.filter((d) => !gone.has(d.id));
-      dropStreamGrants((g) => { g.deviceIds = g.deviceIds.filter((x) => !gone.has(x)); });
       db.archiveWatches.filter((w) => gone.has(w.deviceId)).forEach(dropWatch);
       db.archiveScans.filter((x) => gone.has(x.deviceId)).forEach(dropScan);
       rulesGone(names);
@@ -1394,6 +1427,97 @@
       });
     }
 
+    // Новое правило (POST /rules, шаг createRule операции, автоправило записи): тело уже проверено. by — автор, по умолчанию
+    // тот, кто вошёл; автоправило пишет сервер (J_SYSTEM) с пометкой auto (Rule.auto, с 0.57.0)
+    function ruleAdd(body, by, auto) {
+      const at = iso(now()), who = by || myLogin();
+      const r = Object.assign({ id: uuid("rule") }, content(body), { createdAt: at, createdBy: who, changedAt: at, changedBy: who }, auto ? { auto: true } : {}, { mute: null,
+        order: Math.max(0, ...db.rules.map((x) => x.order)) + 1, version: newVersion() });
+      db.rules.push(r);
+      pushVersion(r, { code: "created", params: {} });
+      send("entity.created", { kind: "rule", entityId: r.id, version: r.version });
+      return r;
+    }
+
+    /* ── Автоправило записи по движению (с 0.49.0, как автоправила Axxon One; с 0.50.0 — только по флагу autoRules) ── */
+    // Запрос с флагом autoRules=true (POST /operations, POST /units, PATCH /units/{uid}): после каждой правки или создания
+    // камеры сервер судит, нужно ли ей автоправило, как Axxon One на каждом ChangeConfig. Камера пишет по движению
+    // (recordMode или строка extraArchives — motion), и её не пишет по движению ни одно включённое правило (её, папки, сервера,
+    // домена) — сервер создаёт своё правило «движение — запись». Камера не пишет по движению — сервер удаляет своё правило этой
+    // камеры. Без флага сервер автоправил не создаёт и по правке не удаляет: клиенты до 0.50.0 видят прежнее поведение.
+    // Своё правило — с пометкой auto (Rule.auto, с 0.57.0; «система» в createdBy и changedBy — подпись): правило, которое пользователь изменил, уже его,
+    // трогает. Удаление камеры и смена её записи при удалении хранилища снимают своё правило всегда (без флага такого правила
+    // нет). Итог — в rules шага или строки: created, removed
+    const recByMotion = (u) => !!u && !!kinds.profileOf(u.kind, "vms.camera/1") && ((u.properties || {}).recordMode === "motion" || ((u.properties || {}).extraArchives || []).some((x) => x && x.recordMode === "motion"));
+    // Флаг запроса: autoRules=true в строке запроса. С 0.57.0 — только у системы с возможностью autoRules: без неё флаг
+    // сервер пропускает (клиент создаёт правило сам)
+    // Шаг createRule и OperationItem.rules (created, broken) — по возможности ruleSteps (с 0.57.0, решение владельца на
+    // уведомление 170936Z, п. 2). Без неё шаг createRule — отказ NOT_SUPPORTED, правило клиент создаёт POST /rules
+    const ruleStepsOn = () => (caps().features || []).includes("ruleSteps");
+    const autoOn = (q) => !!q && (q.autoRules === true || q.autoRules === "true") && (caps().features || []).includes("autoRules");
+    // Автоправило камеры: пометка Rule.auto (с 0.57.0; её ставит сервер, правка пользователя снимает); одно событие motion
+    // ровно на эту камеру. «система» в createdBy и changedBy — подпись
+    const autoRuleOf = (r, uid) => r.auto === true && r.triggers.length === 1 && r.triggers[0].event === "motion" && !!r.triggers[0].target &&
+      r.triggers[0].target.include.length === 1 && !r.triggers[0].target.include[0].area && r.triggers[0].target.include[0].uid === uid;
+    // Правило пишет камеру по движению: включено, запуск по событию, motion этой камеры (и через папку, сервер, домен), шаг record
+    // на камере события или на цели, где камера есть
+    const recordsByMotion = (r, uid) => r.enabled && !r.logOnly && r.start === "event" && r.triggers.some((t) => engine.hears(t, "motion", uid) &&
+      r.steps.some((a) => a.type === "unitAction" && a.action === "record" && !!a.target && (a.target.fromEvent || engine.hears(Object.assign({}, t, { target: a.target }), "motion", uid))));
+    // Тело — как у правила, которое консоль создавала до 0.49.0: событие motion камеры → «Записывать» камеру события до конца
+    // события и 10 с после
+    function autoRuleBody(u) {
+      const ex = executorOf(u);
+      return { name: `${u.name} — запись по движению`, enabled: true, logOnly: false, logOnlySince: null, start: "event", runMode: "always", operatorMenu: false,
+        ratePerMinute: 6, windowSec: 0, runAt: null, repeat: "skip",
+        triggers: [{ source: "unit", kinds: ["camera"], event: "motion", target: { include: [{ uid: u.uid }], exclude: [], gone: [], fromEvent: false }, match: {} }],
+        conditions: [], steps: [{ type: "unitAction", action: "record", target: { include: [], exclude: [], gone: [], fromEvent: true }, params: { duration: "event", afterSec: 10 } }],
+        owner: myLogin(), purpose: "", serverId: ex ? ex.id : null, runAsRoleId: null, allowChain: true };
+    }
+    // Вернуть удалённое правило как было (откат шага): тот же id, новая версия
+    function ruleRestore(snap) {
+      if (byId("rules", snap.id)) return null;
+      const r = clone(snap);
+      bump(r);
+      db.rules.push(r);
+      pushVersion(r, { code: "created", params: {} });
+      send("entity.created", { kind: "rule", entityId: r.id, version: r.version });
+      return r;
+    }
+    // Снять свои автоправила камеры. Итог — [{id, name, change: removed, rule}]: rule — снимок для отката
+    const autoDrop = (uid) => db.rules.filter((r) => autoRuleOf(r, uid)).map((r) => {
+      const snap = clone(r);
+      removeRule(r);
+      return { id: r.id, name: r.name, change: "removed", rule: snap };
+    });
+    // Нужно ли камере автоправило — после правки или создания по запросу с флагом. back — что сделал откатываемый шаг
+    // (autoRules исходного шага): удалённое правило откат и повтор возвращают тем же. Итог — [{id, name, change, rule?}]
+    function autoRules(u, back) {
+      if (!u || !kinds.profileOf(u.kind, "vms.camera/1") || !caps().operations.includes("createRule")) return [];
+      if (!recByMotion(u)) return autoDrop(u.uid);
+      if (db.rules.some((r) => autoRuleOf(r, u.uid))) return [];
+      // Откат шага, который снял автоправило, возвращает его тем же, даже если камеру пишет и другое правило
+      const gone = (back || []).find((x) => x.change === "removed" && x.rule && autoRuleOf(x.rule, u.uid));
+      if (gone) {
+        const r = ruleRestore(gone.rule);
+        if (r) return [{ id: r.id, name: r.name, change: "created" }];
+      }
+      if (db.rules.some((r) => recordsByMotion(r, u.uid))) return [];
+      const body = autoRuleBody(u);
+      // Правило вне каталога системы (нет motion, record или его duration event, как у набора one-domain) сервер не создаёт
+      if (ruleProblem(body)) return [];
+      const r = ruleAdd(body, J_SYSTEM, true);
+      return [{ id: r.id, name: r.name, change: "created" }];
+    }
+    const autoView = (list) => list.map((x) => ({ id: x.id, name: x.name, change: x.change }));
+    // Автоправила объектов, которые запрос с флагом создал (POST /units, шаг createUnit): камера, созданная с записью по движению
+    const autoRulesMade = (made) => made.flatMap((u) => autoRules(u));
+    // Хук хранилища сменил запись камеры (удаление хранилища: основным — следующее, без него запись выключена): камера больше
+    // не пишет по движению — своё правило снимается. Внутри шага операции его называет шаг (rulesHit)
+    function autoRulesCheck(uid) {
+      const u = store.get(uid);
+      if (!u || recByMotion(u)) return;
+      autoDrop(uid).forEach((x) => { if (rulesHit) rulesHit.set(x.id, { name: x.name, change: "removed" }); });
+    }
     // Правило — с историей версий и своими расписаниями, если они больше нигде не используются;
     // журнал его запусков остаётся
     function removeRule(r) {
@@ -1512,8 +1636,13 @@
     }
     // Удалённый объект остаётся в цели битым элементом — по имени; исключение удалённого просто снимается.
     // В версиях истории — так же, иначе «Сравнить» покажет удаление как правку
-    function rulesGone(names) {
-      if (!names.size) return;
+    // eventsOnly — только ссылки событий (match), без целей: так вызывает удаление объектов, у которых нет старого пути цели.
+    // Возвращает затронутые правила; внутри шага операции они же — в rulesHit (с 0.48.0 шаг называет их в OperationItem.rules)
+    function rulesGone(names, eventsOnly) {
+      if (!names.size) return [];
+      // С 0.50.0: своё автоправило удалённой камеры сервер удаляет, а не оставляет без цели (removed, не broken)
+      [...names.keys()].forEach((uid) => autoDrop(uid).forEach((x) => { if (rulesHit) rulesHit.set(x.id, { name: x.name, change: "removed" }); }));
+      const hit = [];
       const fix = (t) => {
         if (!t) return t;
         const hit = t.include.filter((x) => !x.area && names.has(x.uid));
@@ -1521,16 +1650,18 @@
         return Object.assign({}, t, { include: t.include.filter((x) => !hit.includes(x)), exclude: t.exclude.filter((x) => !names.has(x)),
           gone: [...t.gone, ...hit.map((x) => names.get(x.uid))] });
       };
-      // С 0.18.0: событие одного детектора (match.detector) — удалённый детектор уходит в gone цели этого события
-      const byDetector = (t) => {
-        const d = t && t.match && t.match.detector;
+      // С 0.18.0: событие одного детектора (match.detector) — удалённый детектор уходит в gone цели этого события.
+      // С 0.41.0 так же список события списка (match.listId): уходят и listId, и entryId (запись принадлежит списку)
+      const byRef = (t, keys) => {
+        const d = t && t.match && t.match[keys[0]];
         if (!d || !names.has(d)) return;
-        delete t.match.detector;
+        keys.forEach((k) => delete t.match[k]);
         // Камеру события удалили вместе с детектором: в gone идёт только камера (её запишет fix цели)
         if (t.target && t.target.include.some((x) => !x.area && names.has(x.uid))) return;
         const g = t.target || { include: [], exclude: [], gone: [], fromEvent: false };
         t.target = Object.assign({}, g, { gone: [...g.gone, names.get(d)] });
       };
+      const byDetector = (t) => { byRef(t, ["detector"]); byRef(t, ["listId", "entryId"]); };
       const eachEvent = (c) => {
         c.triggers.forEach(byDetector);
         const walk = (l) => l.forEach((a) => { if (a.event) byDetector(a.event); walk(a.yes || []); walk(a.no || []); });
@@ -1539,13 +1670,16 @@
       db.rules.forEach((r) => {
         const was = JSON.stringify(r);
         eachEvent(r);
-        eachTarget(r, fix);
+        if (!eventsOnly) eachTarget(r, fix);
         if (JSON.stringify(r) === was) return;
         bump(r);
         runsStop(r.id);
         changed("rule", r);
+        hit.push(r);
+        if (rulesHit) rulesHit.set(r.id, { name: r.name, change: "broken" });
       });
-      db.ruleVersions.forEach((v) => { eachEvent(v.rule); eachTarget(v.rule, fix); });
+      db.ruleVersions.forEach((v) => { eachEvent(v.rule); if (!eventsOnly) eachTarget(v.rule, fix); });
+      return hit;
     }
     // Версия истории: что стало после изменения. undo убирает версию, которую отменяет, если она последняя
     // was — кто и когда менял правило и с какого дня оно «в наблюдении» до этой правки. «Отменить»
@@ -1595,7 +1729,11 @@
       const typeOk = (sch, v) => { const t = [].concat(sch.type || []); return !t.length || t.some((x) => is(x, v)); };
       const props = (a, n) => kinds.list().map((k) => (k.actions || []).find((x) => x.id === a.action && x.ruleAction)).filter(Boolean)
         .map((d) => ((d.params || {}).properties || {})[n]).filter(Boolean);
-      const bad = (a) => a.type === "unitAction" && Object.entries(a.params || {}).find(([n, v]) => { const l = props(a, n); return l.length && !l.some((x) => typeOk(x, v)); });
+      // Действие системы (с 0.54.0 вариант открыт): тип поля — по schema поля в каталоге reference.ruleActions
+      const sysProp = (a, n) => { const k = (db.reference.ruleActions || []).find((x) => x.source === a.source && x.action === a.action);
+        const f = k && (k.fields || []).find((x) => x.id === n); return f && f.schema ? [f.schema] : []; };
+      const bad = (a) => a.type === "unitAction" ? Object.entries(a.params || {}).find(([n, v]) => { const l = props(a, n); return l.length && !l.some((x) => typeOk(x, v)); })
+        : !!a.source && !!a.action && Object.entries(a).find(([n, v]) => { const l = v == null || v === "" ? [] : sysProp(a, n); return l.length && !l.some((x) => typeOk(x, v)); });
       let hit = null;
       const walk = (l) => l.some((a) => (hit = bad(a)) || walk(a.yes || []) || walk(a.no || []));
       return walk(c.steps) ? problem(422, "VALIDATION_FAILED", `Поле ${hit[0]} — не того типа, что в описании команды`, { field: "steps", params: { keyword: "type", param: hit[0] } }) : null;
@@ -1620,11 +1758,71 @@
       if (!hit) walk(c.steps);
       return hit;
     }
+    // С 0.41.0: match.listId, match.entryId и presence: none события списка (face.list, plate.list). Список — объект вида из x-ref
+    // параметра listId описания события, запись — элемент entries списка. Событие без параметра listId и пустые значения не судим.
+    // Удалённый позже список правило не роняет: rulesGone
+    function listProblem(c) {
+      const bad = (field, msg, params) => problem(422, "VALIDATION_FAILED", msg, { field, params });
+      const set = (v) => v != null && v !== "";
+      const paramsOf = (ev) => {
+        for (const k of kinds.list()) {
+          const e = (k.events || []).find((x) => x.id === ev);
+          if (e && e.params && (e.params.properties || {}).listId) return e.params.properties;
+        }
+        return null;
+      };
+      const check = (t) => {
+        const m = t && t.match, pr = m && t.event && paramsOf(t.event);
+        if (!pr) return null;
+        let list = null;
+        if (set(m.listId)) {
+          list = typeof m.listId === "string" ? store.get(m.listId) : null;
+          const want = (((pr.listId || {})["x-ref"] || {}).kinds || [])[0];
+          if (!list) return bad("match.listId", `Списка ${m.listId} нет`, { uid: m.listId, reason: "unknownList", kind: want });
+          if (!(((pr.listId || {})["x-ref"] || {}).kinds || []).includes(list.kind)) return bad("match.listId", `«${list.name}» — не тот вид списка: у этого события нужен ${want}`, { uid: m.listId, reason: "wrongKind", kind: want });
+        }
+        if (set(m.entryId)) {
+          if (!list) return bad("match.entryId", "Запись выбирают в списке: нужен match.listId", { reason: "needsList" });
+          if (!(props(list).entries || []).some((x) => x.id === m.entryId)) return bad("match.entryId", `В списке «${list.name}» нет записи ${m.entryId}`, { uid: list.uid, entryId: m.entryId });
+        }
+        if (m.presence === "none" && list) return bad("match.presence", "«Нет ни в одном списке» не сочетается с выбранным списком", { reason: "noneWithList" });
+        return null;
+      };
+      let hit = null;
+      (c.triggers || []).some((t) => (hit = check(t)));
+      const walk = (l) => (l || []).some((a) => (a.event && (hit = check(a.event))) || walk(a.yes) || walk(a.no));
+      if (!hit) walk(c.steps);
+      return hit;
+    }
+    // С 0.45.0 (пункт D4): значение match — число или диапазон {min, max}. Диапазон — только у поля, которое событие объявило числом
+    // (EventDescriptor.params, integer или number); границы — числа, min не больше max. Иначе 422 VALIDATION_FAILED, field match.<поле>
+    function rangeProblem(c) {
+      const numeric = (t, k) => kinds.list().some((kd) => (!(t.kinds || []).length || t.kinds.includes(kd.kind)) && (kd.events || []).some((e) => e.id === t.event &&
+        [].concat((((e.params || {}).properties || {})[k] || {}).type || []).some((x) => x === "integer" || x === "number")));
+      const check = (t) => {
+        for (const [k, v] of Object.entries((t && t.match) || {})) {
+          if (!engine.isRange(v)) continue;
+          const num = (x) => x == null || (typeof x === "number" && Number.isFinite(x));
+          if (!numeric(t, k) || !num(v.min) || !num(v.max) || (v.min != null && v.max != null && v.min > v.max))
+            return problem(422, "VALIDATION_FAILED", `Диапазон {min, max} у поля ${k}: нужно числовое поле события и min не больше max`, { field: `match.${k}`, params: { reason: "range", param: k } });
+        }
+        return null;
+      };
+      let hit = null;
+      (c.triggers || []).some((t) => (hit = check(t)));
+      const walk = (l) => (l || []).some((a) => (a.event && (hit = check(a.event))) || walk(a.yes) || walk(a.no));
+      if (!hit) walk(c.steps);
+      return hit;
+    }
     function ruleProblem(c) {
       if (!String(c.name || "").trim()) return problem(422, "NAME_REQUIRED", "Укажите название правила", { field: "name" });
-      const det = detectorProblem(c);
+      const det = detectorProblem(c) || listProblem(c) || rangeProblem(c);
       if (det) return det;
       if (c.runAsRoleId && !db.access.roles.some((x) => x.id === c.runAsRoleId)) return problem(422, "VALIDATION_FAILED", `Роли ${c.runAsRoleId} нет`, { field: "runAsRoleId" });
+      // С 0.54.0 вариант «действие системы» открыт: шаг с control или type — не действие системы, source и action ему не дают
+      // пройти мимо своей схемы (шаг управления, команда объекта)
+      const mixed = (l) => (l || []).find((a) => (a && a.source !== undefined && (a.control !== undefined || a.type !== undefined)) || (a && (mixed(a.yes) || mixed(a.no))));
+      if (mixed(c.steps)) return problem(422, "VALIDATION_FAILED", "Шаг с control или type — не действие системы: поле source ему не описано", { field: "steps", params: { keyword: "additionalProperties", param: "source" } });
       const typed = stepTypeProblem(c);
       if (typed) return typed;
       // Команда с секретом в params (ActionDescriptor.direct, webcert.set) — не шаг правила, и выключенного тоже: правило и его
@@ -1794,7 +1992,7 @@
       try {
         for (let n = 0; evQueue.length && n < EV_DRAIN_MAX; n++) {
           const { u, eventId, occurred, chain } = evQueue.shift();
-          const fits = (t) => Object.entries(t.match || {}).every(([k, v]) => k in occurred.match && JSON.stringify(occurred.match[k]) === JSON.stringify(v));
+          const fits = (t) => Object.entries(t.match || {}).every(([k, v]) => k in occurred.match && engine.same(v, occurred.match[k]));
           db.rules.filter((r) => !(chain && r.allowChain === false) && ruleHears(r, (t) => engine.hears(t, eventId, u.uid) && fits(t)))
             .forEach((r) => fireDo(ruleStart(r, { via: "event", events: [occurred], src: [u.uid] })));
         }
@@ -2111,7 +2309,8 @@
       if (!u) return false;
       return u.roleIds.some((r) => has(r) && live(u.roleUntil[r])) || a.groups.some((g) => g.memberIds.includes(id) && live(g.rolesUntil) && g.roleIds.some(has));
     }
-    const SERVER_USER = ["hasPassword", "passwordByAdmin"];
+    // lockedUntil (0.46.0) — блокировку ведёт сервер, снимает POST /access/users/{id}/unlock; loginInvalid сервер считает при чтении
+    const SERVER_USER = ["hasPassword", "passwordByAdmin", "lockedUntil", "loginInvalid"];
     const bare = (u) => { const c = clone(u); SERVER_USER.forEach((k) => delete c[k]); return c; };
     // Кто применяет: администратор — всё; управляющий — всё, кроме администратора, отказ на весь пакет.
     // Судится разница: строки, которых пакет не меняет, не проверяются
@@ -2125,7 +2324,6 @@
       const users = [...new Set([...wu.keys(), ...nu.keys()])].filter(userChanged);
       const groups = [...new Set([...wg.keys(), ...ng.keys()])].filter(groupChanged);
       const roles = [...new Set([...wr.keys(), ...nr.keys()])].filter(roleChanged);
-      if (!sameJson(was.streamGrants || [], next.streamGrants || []) && !managesUsers(was, me)) return problem(403, "PERMISSION_DENIED", "Нет права менять права");
       if (!users.length && !groups.length && !roles.length && !sameJson(was.catalogs, next.catalogs)) return problem(403, "PERMISSION_DENIED", "Нет права менять права");
       if (!users.length && !groups.length && !roles.length) return null;
       if (!managesUsers(was, me)) return problem(403, "PERMISSION_DENIED", "Нет права менять права");
@@ -2148,10 +2346,51 @@
       const bad = pwd.length < P.minLength || (P.letter && !/\p{L}/u.test(pwd)) || (P.digit && !/\d/.test(pwd)) || (P.notLogin && pwd.toLowerCase().includes(u.login.toLowerCase()));
       return bad ? problem(422, "PASSWORD_POLICY", "Пароль не подходит по политике", { field: "password", params: { id: u.id } }) : null;
     }
-    // Почту видят администратор и управляющий, остальные — только свою
+    /* Политика паролей и входа (0.46.0, GET/PATCH /access/policy): одна на систему, как пользователи. Набора с ней нет —
+       она собирается из reference.access.passwordPolicy и sec.pwdage опций, прочее — умолчания контракта: прежнее поведение.
+       Справочник её только показывает: правка политики переписывает reference.access.passwordPolicy, проверка пароля читает его.
+       Вход стенд не моделирует: блокировку, адреса клиентов, один вход и «Запомнить меня» он только хранит */
+    const POLICY_DEFAULTS = { pwdHistory: 0, pwdage: 0, lockAfterFails: 0, lockMinutes: 30, singleLogon: false, rememberMe: true, twoFactor: "off", clientIpAllow: [],
+      loginMinLength: 0, loginMinDigits: 0, loginNotRoleName: false };
+    function accessPolicy() {
+      if (db.accessPolicy) return db.accessPolicy;
+      const P = db.reference.access.passwordPolicy || {};
+      const age = ((db.settings || {}).values || {})["sec.pwdage"];
+      const complexity = P.letter && P.digit && P.notLogin ? "userAndPassword" : P.letter && P.digit ? "password" : "none";
+      db.accessPolicy = Object.assign({ version: newVersion() }, clone(POLICY_DEFAULTS), { pwdMinLength: P.minLength == null ? 8 : P.minLength, pwdComplexity: complexity },
+        Number.isInteger(age) && age >= 0 ? { pwdage: age } : {});
+      return db.accessPolicy;
+    }
+    // Пароли пользователей для проверки повтора (pwdHistory): только в памяти стенда, новые первыми. Бэкенд хранит хеши
+    let pwdUsed = new Map();
+    // Логин нового пользователя против требований политики: причина отказа или null. По умолчанию требований нет
+    function loginReason(login, roles) {
+      const P = accessPolicy(), s = String(login || "");
+      if (P.loginMinLength && s.length < P.loginMinLength) return "length";
+      if (P.loginMinDigits && (s.match(/\d/g) || []).length < P.loginMinDigits) return "digits";
+      if (P.loginNotRoleName && roles.some((r) => lower(r.name) === lower(s))) return "roleName";
+      return null;
+    }
+    // Почту видят администратор и управляющий, остальные — только свою. Логин пользователя каталога, который не отвечает
+    // требованиям политики, — признак loginInvalid, а не отказ: консоль этот логин не выбирает
+    // Ключи доступа: ключи удалённых пользователей уходят; state считает сервер
+    function keysLive() {
+      const ids = new Set(db.access.users.map((u) => u.id));
+      if (db.accessKeys.some((k) => !ids.has(k.userId))) db.accessKeys = db.accessKeys.filter((k) => ids.has(k.userId));
+      return db.accessKeys;
+    }
+    function keyView(k) {
+      const u = db.access.users.find((x) => x.id === k.userId) || {};
+      const t = now();
+      const off = !u.enabled || (u.expiresDate && Date.parse(u.expiresDate) <= t);
+      const state = off ? "userDisabled" : k.expiresAt && Date.parse(k.expiresAt) <= t ? "expired" : "active";
+      const { secretHash, ...rest } = k;
+      return Object.assign(clone(rest), { state });
+    }
     function accessView() {
       const a = clone(db.access);
       if (!holdsAdmin(a, me) && !managesUsers(a, me)) a.users.forEach((u) => { if (u.id !== me) u.email = ""; });
+      a.users.forEach((u) => { if (u.catalogId && loginReason(u.login, a.roles)) u.loginInvalid = true; });
       return a;
     }
     // Снимок: версия, роли без списка объектов, каталоги. Люди, группы, история и объекты роли — своими перечнями
@@ -2207,12 +2446,7 @@
     // Изменения поверх нынешнего: всё, чего нет в changes, остаётся как есть
     function accessNext(a, changes) {
       const next = { roles: clone(a.roles), users: clone(a.users), groups: clone(a.groups), catalogs: clone(a.catalogs) };
-      if (a.streamGrants) next.streamGrants = clone(a.streamGrants);
       for (const c of changes) {
-        if (c.kind === "streamGrants") {
-          next.streamGrants = clone(c.value.grants);
-          continue;
-        }
         if (c.kind === "roleObject") {
           const role = next.roles.find((r) => r.id === c.id);
           if (!role) return problem(422, "VALIDATION_FAILED", "Роли нет", { field: "changes" });
@@ -2236,21 +2470,6 @@
         else next[table].push(value);
       }
       return next;
-    }
-    function streamGrantProblem(a) {
-      const list = a.streamGrants || [];
-      if (!list.length) return null;
-      if (!db.reference.capabilities.features.includes("streamGrants")) return problem(422, "NOT_SUPPORTED", "Система этого не поддерживает: доступ учёток потоков", { field: "streamGrants" });
-      const bad = (what) => problem(422, "VALIDATION_FAILED", `Доступ учёток потоков: ${what}`, { field: "streamGrants" });
-      const seen = new Set();
-      for (const g of list) {
-        if (seen.has(g.account)) return bad(`учётка ${g.account} повторяется`);
-        seen.add(g.account);
-        if (!db.streamAccounts.some((x) => x.name === g.account)) return bad(`учётки ${g.account} нет`);
-        if (!g.folderIds.every((id) => db.folders.some((f) => f.id === id))) return bad("папки нет");
-        if (!g.deviceIds.every((id) => db.devices.some((d) => d.id === id && d.type === "camera"))) return bad("это не камера");
-      }
-      return null;
     }
     function accessProblem(a) {
       const dup = (list, key, code, what) => {
@@ -2286,7 +2505,7 @@
         const e = miss(g.roleIds.every((x) => roles.has(x)), "groups.roleIds") || miss(g.memberIds.every((x) => users.has(x)), "memberIds") || miss(!g.source || cats.has(g.source.catalogId), "source.catalogId");
         if (e) return e;
       }
-      const part = builtinProblem(a) || accessPartProblem(a) || streamGrantProblem(a);
+      const part = builtinProblem(a) || accessPartProblem(a);
       if (part) return part;
       // Защита от самоблокировки: бессрочный администратор остаётся, текущий свой доступ и вход не теряет
       if (!provenAdmins(a).length) return problem(409, "SELF_LOCKOUT", "Не останется ни одного включённого бессрочного администратора");
@@ -2307,17 +2526,30 @@
       if (!d) db.discovery.push((d = { domainId, state: "idle", progress: 0, startedAt: null, finishedAt: null, candidateIds: [] }));
       return d;
     }
-    function candidate(id) {
+    // С 0.36.0 находка называет сервер, который её видит (serverId): сервер поиска, иначе первый сервер области из serverIds сети стенда
+    function candidate(id, serverId, domainId) {
       const c = clone(db.network.find((x) => x.id === id));
+      const seen = c.serverIds;
       delete c.domainIds;
+      delete c.serverIds;
+      if (serverId && (!Array.isArray(seen) || seen.includes(serverId))) c.serverId = serverId;
+      else if (Array.isArray(seen) && domainId) {
+        const own = seen.find((sid) => (byId("servers", sid) || {}).domainId === domainId);
+        if (own) c.serverId = own;
+      }
       return c;
     }
+    // Что видит в сети поиск области (с 0.36.0): сервер — только его сеть (нет serverIds — сеть всех серверов области), категория — нет поля — ip
+    const discoverySees = (c, domainId, serverId, category) =>
+      c.domainIds.includes(domainId) && (c.category || "ip") === category && (!serverId || !Array.isArray(c.serverIds) || c.serverIds.includes(serverId));
     // С 0.30.0 ответ поиска называет предел адресов одного поиска (ipScanMax): число стенда (stand.ipScanMax)
     function discoveryView(domainId) {
       const d = db.discovery.find((x) => x.domainId === domainId);
       const ipScanMax = db.stand.ipScanMax;
       if (!d) return { domainId, state: "idle", progress: 0, startedAt: null, finishedAt: null, candidates: [], ipScanMax };
-      return { domainId, state: d.state, progress: d.progress, startedAt: d.startedAt || null, finishedAt: d.finishedAt || null, candidates: d.candidateIds.map(candidate), ipScanMax };
+      const where = d.serverId === undefined ? {} : { serverId: d.serverId || null };
+      if (d.category) where.category = d.category;
+      return Object.assign({ domainId, state: d.state, progress: d.progress, startedAt: d.startedAt || null, finishedAt: d.finishedAt || null, candidates: d.candidateIds.map((id) => candidate(id, d.serverId, domainId)), ipScanMax }, where);
     }
     function finishDiscovery(domainId, state) {
       searches.delete(domainId);
@@ -2333,7 +2565,7 @@
           const d = discoveryOf(domainId);
           d.candidateIds.push(id);
           d.progress = Math.round(((s.total - s.queue.length) / s.total) * 100);
-          send("discovery.progress", { kind: "discovery", entityId: domainId, payload: { progress: d.progress, candidate: candidate(id) } });
+          send("discovery.progress", { kind: "discovery", entityId: domainId, payload: { progress: d.progress, candidate: candidate(id, d.serverId, domainId) } });
           s.nextAt += DISCOVERY_STEP_MS;
           if (!s.queue.length) {
             finishDiscovery(domainId, "done");
@@ -2360,28 +2592,42 @@
     const stepMs = (i) => 90 + ((i * 53) % 141);
     // Почему операцию нельзя откатить: null — можно
     const undoing = (x) => (x.revertOf || x.redoOf) && x.state !== "done";
-    // Стопка отката — законченные операции с удачными шагами, не откачанные и не сами откаты. Откатить можно только
-    // верхнюю: самую новую по концу, при равенстве — созданную позже. Пока идёт откат, верхней нет
-    function undoTop() {
-      const all = [...ops.values()];
+    // Автор операции (Operation.actor, с 0.51.0): пользователь запроса, вне запроса (правило, расписание) — «система».
+    // Стопки отката и повтора — свои у каждого пользователя; «система» стопки не имеет: её операции никто не откатывает
+    const opActor = () => reqActor || J_SYSTEM;
+    const redoOf = (login) => {
+      if (!redoStacks.has(login)) redoStacks.set(login, []);
+      return redoStacks.get(login);
+    };
+    // Стопка отката пользователя — его законченные операции с удачными шагами, не откачанные и не сами откаты. Откатить можно
+    // только верхнюю: самую новую по концу, при равенстве — созданную позже. Пока идёт его откат или повтор, верхней нет
+    function undoTop(login) {
+      const all = [...ops.values()].filter((x) => x.actor === login);
       if (all.some(undoing)) return null;
       return all.filter((x) => x.state === "done" && !x.revertOf && !x.reverted && !x.noUndo && x.items.some((i) => i.state === "ok"))
         .reduce((top, x) => (!top || Date.parse(x.finishedAt) >= Date.parse(top.finishedAt) ? x : top), null);
     }
+    // Почему текущий пользователь не может откатить операцию: null — можно. Чужая — notOwn (с 0.51.0)
     const revertReason = (op) =>
-      op.revertOf ? "isRevert" : op.state !== "done" ? "running" : op.reverted ? "reverted" : op.noUndo || !op.items.some((x) => x.state === "ok") ? "empty" : now() - Date.parse(op.finishedAt) > UNDO_MS ? "expired" : undoTop() !== op ? "notLast" : null;
-    // Почему отменённую операцию нельзя повторить: null — можно. Очищенное и просроченное — stale
+      op.actor !== myLogin() ? "notOwn" : op.revertOf ? "isRevert" : op.state !== "done" ? "running" : op.reverted ? "reverted" : op.noUndo || !op.items.some((x) => x.state === "ok") ? "empty" : now() - Date.parse(op.finishedAt) > UNDO_MS ? "expired" : undoTop(op.actor) !== op ? "notLast" : null;
+    // Почему текущий пользователь не может повторить отменённую операцию: null — можно. Чужая — notOwn, очищенное и просроченное — stale
     function redoReason(op) {
-      if (!redoStack.includes(op.id) || now() - Date.parse(op.finishedAt) > UNDO_MS) return "stale";
-      return redoStack[redoStack.length - 1] !== op.id || [...ops.values()].some(undoing) ? "notLast" : null;
+      if (op.actor !== myLogin()) return "notOwn";
+      const stack = redoOf(op.actor);
+      if (!stack.includes(op.id) || now() - Date.parse(op.finishedAt) > UNDO_MS) return "stale";
+      return stack[stack.length - 1] !== op.id || [...ops.values()].some((x) => x.actor === op.actor && undoing(x)) ? "notLast" : null;
     }
+    // Чужую операцию останавливают и повторяют с правом на её объекты (с 0.51.0). Встроенный сервер судит право настройки
+    // оборудования, как у пресетов: администратор или функция DEVICES_SETUP. Своя операция — без проверки
+    const foreignOpProblem = (op) =>
+      op.actor === myLogin() || holdsAdmin(db.access, me) || hasFeat(db.access, me, "DEVICES_SETUP") ? null : problem(403, "PERMISSION_DENIED", "Чужую операцию останавливает и повторяет тот, у кого есть права на её объекты");
     // Одиночная правка — законченная операция из одного шага. Так откат идёт цепочкой назад и через правки
     // по одной. Ответ правки не меняется, id — из GET /operations
     function recordSingle(steps) {
       if (!steps.length) return;
-      const at = iso(now());
-      redoStack = [];
-      const op = { id: uuid("operation"), state: "done", createdAt: at, finishedAt: at, revertOf: null, redoOf: null, retryOf: null, single: true, nextAt: 0,
+      const at = iso(now()), actor = opActor();
+      redoOf(actor).length = 0;
+      const op = { id: uuid("operation"), actor, state: "done", createdAt: at, finishedAt: at, revertOf: null, redoOf: null, retryOf: null, single: true, nextAt: 0,
         items: steps.map((x, index) => Object.assign({ index, state: "ok", code: null, req: {} }, x)) };
       ops.set(op.id, op);
       trimOps();
@@ -2393,6 +2639,7 @@
     }
     const opView = (op) => ({
       id: op.id,
+      actor: op.actor,
       state: op.state,
       createdAt: op.createdAt,
       finishedAt: op.finishedAt,
@@ -2409,9 +2656,11 @@
       cancelled: op.items.filter((x) => x.state === "cancel").length,
       items: op.items.map((x) => {
         const out = { index: x.index, targetId: x.targetId, state: x.state, code: x.code };
+        if (linkWait(x)) out.waitsFor = "link";
         if (x.version !== undefined) out.version = x.version;
         if (x.createdId) out.createdId = x.createdId;
         if (x.params) out.params = x.params;
+        if (x.rules) out.rules = clone(x.rules);
         return out;
       }),
     });
@@ -2424,15 +2673,18 @@
     const stepProps = (x) => ((x.req.patch || {}).properties) || {};
     const holds = (x, id) => x.targetId === id || (x.req.folders || []).includes(id) || ((x.req.patch || {}).folders || []).includes(id) || stepProps(x).archiveId === id || (stepProps(x).extraArchives || []).some((e) => e.archiveId === id);
     const held = (id) => pending((x) => holds(x, id));
-    // То же для шага, который выполняется сейчас: сам он ждёт в своей операции, но объект не держит
-    const heldBy = (self) => (id) => pending((x) => x !== self && holds(x, id));
+    // То же для шага, который выполняется сейчас: сам он ждёт в своей операции, но объект не держит. Шаг своей операции, который
+    // ждёт этого шага (postponed: том ждёт шага хранилища), — тоже
+    const heldBy = (self, op) => (id) => pending((x) => x !== self && !(x.postponed && op && op.items.includes(x)) && holds(x, id));
 
     function startOperation(requests, extra) {
       // Новая правка очищает повтор; откат и повтор сами стопку не трогают
-      if (!extra || !(extra.revertOf || extra.redoOf)) redoStack = [];
+      const actor = opActor();
+      if (!extra || !(extra.revertOf || extra.redoOf)) redoOf(actor).length = 0;
       const op = Object.assign(
         {
           id: uuid("operation"),
+          actor,
           state: "running",
           createdAt: iso(now()),
           finishedAt: null,
@@ -2448,6 +2700,10 @@
       return op;
     }
 
+    // Шаг move с waitLink (с 0.62.0), объект которого без связи: ждёт связи и очереди не держит. Объекта нет — не ждёт (шаг упадёт NOT_FOUND)
+    const linkWait = (x) => x.state === "wait" && x.req.waitLink === true && ((store.get(x.req.uid) || {}).status || {}).link === "offline";
+    // Следующий шаг: по порядку, а шаг, который ждёт другого шага (postponed), — когда остальные выполнены. Шаг, который ждёт связи, — когда она появится
+    const nextStep = (op) => op.items.find((x) => x.state === "wait" && !x.postponed && !linkWait(x)) || op.items.find((x) => x.state === "wait" && !linkWait(x)) || null;
     // Шаг, который назад не вернуть (откат удаления, команды, секрета), — отказ NOT_SUPPORTED с причиной; остальное — шаг по uid
     function runItem(op, item) {
       if (item.req.undoable === false) return Object.assign(item, { state: "fail", code: "NOT_SUPPORTED" }, item.req.why ? { params: { reason: item.req.why } } : {});
@@ -2458,7 +2714,7 @@
       op.state = "done";
       op.finishedAt = iso(now());
       // Отмена, которая что-то вернула, открывает повтор
-      if (op.revertOf && op.items.some((x) => x.state === "ok")) redoStack.push(op.revertOf);
+      if (op.revertOf && op.items.some((x) => x.state === "ok")) redoOf(op.actor).push(op.revertOf);
       trimOps();
       const v = opView(op);
       send("operation.finished", { kind: "operation", entityId: op.id, payload: { state: v.state, ok: v.ok, failed: v.failed, cancelled: v.cancelled } });
@@ -2508,13 +2764,18 @@
         fired.push({ kind: "archiveScan", id });
       });
       ops.forEach((op) => {
+        // Операция спит, пока шаги ждут связи (nextAt — бесконечность: /test/clock её не ждёт). Связь появилась — шаг выполняется на этом такте
+        if (op.state === "running" && op.nextAt === Infinity && op.items.some((x) => x.state === "wait" && !linkWait(x))) op.nextAt = now();
         while (op.state === "running" && op.nextAt <= now()) {
-          const item = op.items.find((x) => x.state === "wait");
+          const item = nextStep(op);
           if (!item) {
-            finish(op, fired);
+            if (op.items.some(linkWait)) op.nextAt = Infinity;
+            else finish(op, fired);
             break;
           }
           runItem(op, item);
+          // Шаг ждёт другого шага этой операции (том — шага своего хранилища): без события и без срока
+          if (item.state === "wait") continue;
           const v = opView(op);
           send("operation.progress", { kind: "operation", entityId: op.id, payload: { item: v.items[item.index], done: v.done, total: v.total } });
           op.nextAt += stepMs(item.index + 1);
@@ -2965,6 +3226,23 @@
       return { status: 201, body: fileOut(f) };
     }
     const fileOut = (f) => ({ id: f.id, name: f.name, type: f.type, size: f.size, expiresAt: iso(f.expiresAt) });
+    // С 0.63.0: ссылка на загруженный файл — свой файл или файл, который забрало свойство объекта (фон и водяной знак
+    // шаблона экспорта; fileClaim). Файл ключа лицензии и чужой файл — 404. Стенд живёт в браузере, поэтому адрес — blob: на сами байты: тег img показывает картинку. Вне
+    // браузера (тесты в node) — stub://. Адрес blob: стенд держит один на файл: каждый вызов даёт новый срок, байты те же
+    const fileUrls = new Map();
+    function fileLink(id) {
+      const f = files.get(id);
+      if (!f || (f.owner !== me && !f.shown)) return notFound("Файл");
+      if (!f.claimed && f.expiresAt <= now()) return problem(410, "FILE_EXPIRED", "Срок файла вышел: загрузить файл заново", { params: { id } });
+      const ttl = (((db.stand || {}).exportReference || {}).limits || {}).linkTtlSec || 300;
+      let url = fileUrls.get(id);
+      if (!url) {
+        const blob = typeof Blob !== "undefined" && f.data instanceof Blob ? f.data : null;
+        url = blob && typeof URL !== "undefined" && URL.createObjectURL ? URL.createObjectURL(blob) : `stub://files/${f.id}/${encodeURIComponent(f.name)}`;
+        fileUrls.set(id, url);
+      }
+      return { status: 200, headers: { "Cache-Control": "no-store" }, body: { url, expiresAt: iso(now() + ttl * 1000), name: f.name, type: f.type, size: f.size } };
+    }
     // Файлы хода: только свои, срок не вышел (забранный файл срока не имеет). Ошибка — Problem, иначе null.
     // Стенд помнит файл и после срока, чтобы ответить 410, а не «такого нет»
     function fileIdsProblem(ids) {
@@ -2990,19 +3268,54 @@
       const online = (id) => { const d = store.get(id); return !d || !d.status || d.status.link !== "offline"; };
       const out = { id: k.id, serial: k.serial, product: k.product, expiresAt: k.expiresAt == null ? null : k.expiresAt, state, stateText: k.stateText == null ? null : k.stateText,
         features: k.features.map((f) => Object.assign({ code: f.code }, f.label ? { label: clone(f.label) } : {}, {
-          used: f.domains.reduce((s, d) => s + d.used, 0), total: f.total == null ? null : f.total,
-          domains: f.domains.map((d) => ({ domainId: d.domainId, used: d.used, limit: d.limit == null ? null : d.limit, observedAt: online(d.domainId) ? iso(now()) : d.observedAt || iso(now()) })) })),
+          used: f.domains.reduce((s, d) => s + licUsed(f.code, d), 0), total: f.total == null ? null : f.total,
+          domains: f.domains.map((d) => ({ domainId: d.domainId, used: licUsed(f.code, d), limit: d.limit == null ? null : d.limit, observedAt: online(d.domainId) ? iso(now()) : d.observedAt || iso(now()) })) })),
         domainIds: k.domainIds.slice(), version: k.version };
       if (k.fileId) out.fileId = k.fileId;
+      if (k.edition) out.edition = k.edition;
       return out;
     }
     const keyChanged = (k, reason) => send("license.changed", Object.assign({ kind: "licenseKey", entityId: k.id }, reason === "removed" ? {} : { version: k.version }, { payload: { reason } }));
     // Кто занимает функцию в домене: камеры — объекты с профилем vms.camera/1, СКУД — виды класса доступа acfa. Стенд
     // берёт первых по uid, сколько занято в домене (used): настоящая система знает владельцев сама
+    // Семейства детекторов (пункт C19): детекторы профиля vms.detector/1 по detectorKind
+    const detOf = (list) => (u) => kinds.profileOf(u.kind, "vms.detector/1") && list.includes((u.properties || {}).detectorKind);
+    const licServer = (u) => kinds.profileOf(u.kind, "vms.server/1") && ((u.status || {}).observed || {}).class !== "camera";
     const LIC_OWNERS = {
       cameras: (u) => kinds.profileOf(u.kind, "vms.camera/1"),
       acfa: (u) => kinds.accessClass(u.kind) === "acfa",
+      lpr: detOf(["lpr"]),
+      videoAnalytics: detOf(["linecross", "abandoned", "disappeared", "crowd"]),
+      privacyMasking: detOf(["privacy"]),
+      // Профиль vms.ptz/1 1.4 (пункт A10): занимает PTZ-камера, у которой слежение включено
+      tagTrackPro: (u) => kinds.profileOf(u.kind, "vms.ptz/1") && !!(u.properties || {}).tagTrack && (u.properties.tagTrack.mode || "off") !== "off",
+      // С 0.62.0 (пункт F89): сервер, принятый в домен. Сервер вида camera (камера w2c) места сервера не занимает: после приёма он — камера
+      servers: (u) => licServer(u) && (u.properties || {}).allocated === true,
     };
+    // Функции, у которых «занято» стенд считает по складу, а не берёт из набора (с 0.62.0): число меняется, когда сервер
+    // принимают в домен и исключают. Остальные функции — как в наборе
+    const LIC_LIVE = { servers: (dom) => kinds.implementers("vms.server/1").flatMap((k) => store.byKind(k)).filter((u) => u.domainId === dom && LIC_OWNERS.servers(u)).length };
+    const licUsed = (code, d) => (LIC_LIVE[code] ? LIC_LIVE[code](d.domainId) : d.used);
+    // Шаг move с checkLicense (с 0.62.0): функции, которые объект займёт в домене после переноса. Стенд знает одну — servers:
+    // сервер (не камера w2c), которого принимают в домен (родитель — домен). Уже занимает в этом домене — проверки нет. Места нет
+    // в строке домена (лимит домена или пул ключа против занятого в домене) или в пуле ключа (сумма доменов) — params отказа
+    // LICENSE_EXCEEDED ({kind, used, total}: строка домена или пул), иначе null
+    const LIC_GAINS = { servers: (u, par) => licServer(u) && !!par && par.kind === "domain" };
+    function licenseMoveProblem(u, parentId) {
+      const par = parentId == null ? null : store.get(parentId);
+      const dom = par ? (par.kind === "domain" ? par.uid : par.domainId) : null;
+      const k = dom && licenseKeys().find((x) => x.domainIds.includes(dom));
+      if (!k) return null;
+      for (const f of k.features) {
+        if (!LIC_GAINS[f.code] || !LIC_GAINS[f.code](u, par) || (u.domainId === dom && LIC_OWNERS[f.code](u))) continue;
+        const d = f.domains.find((x) => x.domainId === dom) || { domainId: dom, used: 0, limit: null };
+        const used = licUsed(f.code, d), total = d.limit != null ? d.limit : f.total == null ? null : f.total;
+        if (total != null && used >= total) return { kind: f.code, used, total };
+        const pool = f.domains.reduce((n, x) => n + licUsed(f.code, x), 0);
+        if (f.total != null && pool >= f.total) return { kind: f.code, used: pool, total: f.total };
+      }
+      return null;
+    }
     const OWNERS_MAX = 100;
     function licensesList(q) {
       if (q.domainId === undefined) {
@@ -3021,24 +3334,31 @@
       const k = licenseKeys().find((x) => x.domainIds.includes(q.domainId));
       if (!k) return items([]);
       return items(k.features.map((f) => {
-        const d = f.domains.find((x) => x.domainId === q.domainId) || { used: 0, limit: null };
-        const test = LIC_OWNERS[f.code];
-        const all = test ? [...store.all()].filter((u) => u.domainId === q.domainId && test(u)).map((u) => u.uid).sort().slice(0, d.used) : [];
-        return Object.assign({ kind: f.code }, f.label ? { label: clone(f.label) } : {}, { used: d.used, total: d.limit != null ? d.limit : f.total == null ? null : f.total,
+        const d = f.domains.find((x) => x.domainId === q.domainId) || { domainId: q.domainId, used: 0, limit: null };
+        const test = LIC_OWNERS[f.code], used = licUsed(f.code, d);
+        const all = test ? [...store.all()].filter((u) => u.domainId === q.domainId && test(u)).map((u) => u.uid).sort().slice(0, used) : [];
+        return Object.assign({ kind: f.code }, f.label ? { label: clone(f.label) } : {}, { used, total: d.limit != null ? d.limit : f.total == null ? null : f.total,
           owners: all.slice(0, OWNERS_MAX), ownersTotal: all.length });
       }));
     }
-    // Что стенд «прочёл» из ключа: серийный номер с DEMO — демо на 30 дней, иначе professional на год; 32 камеры и 4 точки СКУД
+    // Что стенд «прочёл» из ключа: серийный номер с DEMO — демо на 30 дней, иначе professional на год; 32 камеры и 4 точки СКУД.
+    // Номер с начала FREE- или файл ключа с имени free… (0.60.0) — бесплатная версия: edition free, без срока, 16 камер, без СКУД
     function keyRead(serial) {
+      if (/^(FREE-|FILE-FREE)/i.test(serial)) return { product: "free", edition: "free", expiresAt: null, state: "active", stateText: null,
+        features: [{ code: "cameras", label: { key: "license.cameras", text: "Камеры", lang: "ru" }, total: 16, domains: [] },
+          { code: "acfa", label: { key: "license.acfa", text: "Точки СКУД", lang: "ru" }, total: 0, domains: [] }] };
       const demo = /DEMO/i.test(serial);
       return { product: demo ? "demo" : "professional", expiresAt: iso(now() + (demo ? 30 : 365) * 86400000), state: "active", stateText: null,
         features: [{ code: "cameras", label: { key: "license.cameras", text: "Камеры", lang: "ru" }, total: demo ? 4 : 32, domains: [] },
           { code: "acfa", label: { key: "license.acfa", text: "Точки СКУД", lang: "ru" }, total: demo ? 0 : 4, domains: [] }] };
     }
     function keyCreate(body) {
-      const bySerial = body.serial !== undefined, byFile = body.fileId !== undefined;
-      if (bySerial === byFile) return problem(422, "VALIDATION_FAILED", "Нужно одно из двух: серийный номер или файл ключа", { field: bySerial ? "fileId" : "serial" });
-      let serial = bySerial ? String(body.serial).trim() : null, f = null;
+      const bySerial = body.serial !== undefined, byFile = body.fileId !== undefined, byEd = body.edition !== undefined;
+      if (bySerial + byFile + byEd !== 1) return problem(422, "VALIDATION_FAILED", "Нужно одно из трёх: серийный номер, файл ключа или редакция", { field: bySerial ? (byFile ? "fileId" : "edition") : byFile ? "edition" : "serial" });
+      // Бесплатная версия через интернет (0.61.0): стенд «получает» ключ сам, номер — FREE- и счётчик ключей
+      if (byEd && body.edition !== "free") return problem(422, "VALIDATION_FAILED", "Такой редакции сервер не знает", { field: "edition" });
+      if (byEd) body = { serial: `FREE-ONLINE-${(licenseKeys().length + 1).toString().padStart(4, "0")}-${now().toString(36).toUpperCase()}` };
+      let serial = bySerial || byEd ? String(body.serial).trim() : null, f = null;
       if (bySerial && !serial) return problem(422, "VALIDATION_FAILED", "Серийный номер пустой", { field: "serial" });
       if (byFile) {
         f = files.get(body.fileId);
@@ -3057,6 +3377,40 @@
       licenseKeys().push(k);
       keyChanged(k, "added");
       return one(keyOut(k), 201);
+    }
+    // Файл запроса активации (0.60.0): временный файл, как у POST /files. Стенд не знает номеров, которые начинаются с UNKNOWN.
+    // С 0.61.0 три вида: {domainId} — обычный запрос без номера, {serial} — на номер, {edition: free} — бесплатная версия;
+    // пустое тело — бесплатная версия, как в 0.60.0. Домен в файле — все его серверы: сервер без связи — 409 SERVER_OFFLINE.
+    // Сайт активации стенд не изображает: файл ключа человек загружает сам (POST /files)
+    function activationRequest(body) {
+      body = body || {};
+      if (body.serial !== undefined && (typeof body.serial !== "string" || !body.serial.trim())) return problem(422, "VALIDATION_FAILED", "Серийный номер пустой", { field: "serial" });
+      if (body.edition !== undefined && body.edition !== "free") return problem(422, "VALIDATION_FAILED", "Такой редакции сервер не знает", { field: "edition" });
+      if (body.edition !== undefined && body.serial !== undefined) return problem(422, "VALIDATION_FAILED", "Бесплатная версия — без серийного номера", { field: "edition" });
+      let dom = null;
+      if (body.domainId !== undefined) {
+        dom = store.get(body.domainId);
+        if (!dom || dom.kind !== "domain") return problem(422, "VALIDATION_FAILED", "Такого домена нет", { field: "domainId" });
+        const off = [...store.all()].find((u) => u.domainId === dom.uid && u.kind === "server" && u.status && u.status.link === "offline");
+        if (off || (dom.status && dom.status.link === "offline")) return problem(409, "SERVER_OFFLINE", "Сервер домена без связи: файл запроса не собрать", { field: "domainId", params: off ? { targetId: off.uid } : {} });
+      }
+      const free = body.edition === "free" || (body.serial === undefined && body.domainId === undefined);
+      const serial = body.serial === undefined ? null : body.serial.trim();
+      if (serial && /^UNKNOWN/i.test(serial)) return problem(422, "VALIDATION_FAILED", "Сервер не знает этот серийный номер", { field: "serial", params: { reason: "unknownSerial" } });
+      if (serial && licenseKeys().some((k) => k.serial === serial)) return problem(409, "IDENTIFIER_TAKEN", "Ключ с этим серийным номером уже есть", { field: "serial", params: { serial } });
+      const what = serial || (free ? "free" : "request");
+      const text = `ACTIVATION-REQUEST\nserial=${serial || (free ? "FREE" : "")}\ndomain=${dom ? dom.uid : ""}\nhid=STAND-${hashOf(me || "stand").toString(36).toUpperCase()}\n`;
+      const id = `f${(++fileSeq).toString(36)}${now().toString(36)}`;
+      const f = { id, name: `activation-${what}.req`, type: "application/octet-stream", size: text.length, data: text, owner: me, expiresAt: now() + FILE_TTL_MS, claimed: false };
+      files.set(id, f);
+      return { status: 201, body: Object.assign(fileOut(f), { url: `stub://files/${id}/${encodeURIComponent(f.name)}?t=stub-${newVersion()}` }) };
+    }
+    // Ссылка на файл ключа (0.60.0): у стенда — подставной адрес stub://, срок — limits.linkTtlSec экспорта или 5 минут
+    function keyFileLink(id) {
+      const k = licenseKeys().find((x) => x.id === id);
+      if (!k) return notFound("Ключ лицензии");
+      const ttl = (((db.stand || {}).exportReference || {}).limits || {}).linkTtlSec || 300;
+      return { status: 200, body: { url: `stub://licenses/${k.id}/${encodeURIComponent(k.serial)}.lic?t=stub-${newVersion()}`, expiresAt: iso(now() + ttl * 1000) } };
     }
     function keyPatch(id, body, headers) {
       const k = licenseKeys().find((x) => x.id === id);
@@ -3186,6 +3540,8 @@
       });
       keptSecrets(u).forEach((n) => (set[n] = true));
       const inherited = kinds.get(u.kind) ? inheritedOf(u, shown) : null;
+      // С 0.42.0: entryCount у списка лиц и номеров — число записей; считает сервер, а не хранит, чтобы не разойтись с entries
+      if (Array.isArray(props(u).entries) && ((kinds.get(u.kind) || {}).schema || {}).properties && kinds.get(u.kind).schema.properties.entryCount) shown.entryCount = props(u).entries.length;
       out.properties = shown;
       if (Object.keys(set).length) out.secrets = set;
       if (inherited && Object.keys(inherited).length) out.inherited = inherited;
@@ -3437,7 +3793,12 @@
       return kinds.creatable(u.kind).map((kind) => {
         const no = (reason) => ({ kind, allowed: false, reason });
         if (options && unitType(kind) && !options.some((o) => o.type === kind)) return no("NOT_SUPPORTED");
-        return { kind, allowed: true };
+        // С профиля vms.subdetector/1 1.2: родитель вида не примет — поддетектор под детектором, который их не принимает
+        const refused = hooksOf(kind).map((h) => h.refuseUnder && h.refuseUnder(kind, u, pctx)).find(Boolean);
+        if (refused) return no(refused);
+        // С 0.40.0: схема вида, суженная под этого родителя — поддетектор под детектором: только допустимые subdetectorKind
+        const schema = hooksOf(kind).map((h) => h.schemaUnder && h.schemaUnder(kind, u, pctx)).find(Boolean) || null;
+        return Object.assign({ kind, allowed: true }, schema ? { schema } : {});
       });
     }
     /* ----- Ядро: запись объектов ----- */
@@ -3554,6 +3915,22 @@
       return bad ? [hookErr(bad, "", undefined, u.kind)] : [];
     }
 
+    // Правила имени вида (UnitKind.nameSchema, с 0.38.0; сервер судит с 0.52.0): minLength, maxLength — в знаках Unicode после
+    // обрезки пробелов по краям, pattern. Имя вне правил — 422 VALIDATION_FAILED, field — путь имени, keyword — нарушенное правило
+    function nameSchemaErrs(kind, name, field) {
+      const ns = (kinds.get(kind) || {}).nameSchema;
+      if (!ns || typeof ns !== "object") return [];
+      const s = String(name ?? "").trim(), len = [...s].length;
+      if (Number.isInteger(ns.minLength) && len < ns.minLength) return [err("VALIDATION_FAILED", field, { keyword: "minLength", limit: ns.minLength })];
+      if (Number.isInteger(ns.maxLength) && len > ns.maxLength) return [err("VALIDATION_FAILED", field, { keyword: "maxLength", limit: ns.maxLength })];
+      if (typeof ns.pattern === "string") {
+        let re = null;
+        try { re = new RegExp(ns.pattern, "u"); } catch (e) {}
+        if (re && !re.test(s)) return [err("VALIDATION_FAILED", field, { keyword: "pattern", pattern: ns.pattern })];
+      }
+      return [];
+    }
+
     // Правка (UnitPatch: name, folders, properties — JSON Merge Patch) против описания вида. У документа (shape: document)
     // properties — запись целиком: проверяется как новое целое, а не как правка
     function unitPatchErrs(u, patch) {
@@ -3562,6 +3939,8 @@
       if (patch.name !== undefined && patch.name !== u.name) {
         if (!String(patch.name).trim()) return [err("NAME_REQUIRED", "/name")];
         if (!capOf(u.kind, "rename")) return [err("NOT_SUPPORTED", "/name", { capability: "rename" })];
+        const bad = nameSchemaErrs(u.kind, patch.name, "/name");
+        if (bad.length) return bad;
       }
       if (patch.folders) out.push(...folderChangeErrs(u, patch.folders));
       if (out.length) return out;
@@ -3712,6 +4091,10 @@
         if (!d || d.kind !== "domain") return [err("VALIDATION_FAILED", `${at}/domainId`, { keyword: "x-ref" })];
       } else if (spec.domainId && spec.domainId !== domainId) return [err("VALIDATION_FAILED", `${at}/domainId`, { keyword: "const", value: domainId })];
       if (spec.name !== undefined && !String(spec.name).trim()) return [err("NAME_REQUIRED", `${at}/name`)];
+      if (spec.name !== undefined) {
+        const bad = nameSchemaErrs(spec.kind, spec.name, `${at}/name`);
+        if (bad.length) return bad;
+      }
       out.push(...foldersErrs(spec.kind, domainId, spec.folders, at));
       // Папки ведёт центр домена: без связи с ним новый объект в папку не войдёт — как правка folders (memberProblem)
       if (!out.length && (spec.folders || []).length && domainDown(domainId)) out.push(Object.assign(err("SERVER_OFFLINE", `${at}/folders`), { status: 409 }));
@@ -3782,6 +4165,9 @@
       });
       // Ссылки на удалённое у остальных — снять; откат вернёт (snap[0].refs)
       snap[0].refs = refsCleanup(new Set(all.map((x) => x.uid)));
+      // С 0.41.0: удалённый список лиц и номеров уходит из событий правил в gone цели (match.listId, match.entryId снимаются);
+      // чужие uid byRef пропускает. Правила, как и при удалении детектора, откатом не возвращаются
+      rulesGone(new Map(all.map((x) => [x.uid, x.name])), true);
       return snap;
     }
     const nullable = (s) => [].concat((s || {}).type || []).includes("null");
@@ -3828,6 +4214,12 @@
           else u.properties[n] = v;
         });
         // Источник событий: cameraId — всегда первая камера overlays (снятая из списка камера не оставляет прежнего значения)
+        // С профиля vms.detector/1 1.5: пустой lists при checkLists — «все списки»; детектор, у которого сузили выбор и все выбранные
+        // списки удалили, не должен молча перейти на все — checkLists снимается (откат вернёт его вместе с lists)
+        if (names.includes("lists") && props(u).checkLists === true && Array.isArray(props(u).lists) && !props(u).lists.length && Array.isArray(before.lists) && before.lists.length) {
+          before.checkLists = true;
+          u.properties.checkLists = false;
+        }
         const ov = props(u).overlays;
         if (Array.isArray(ov) && names.length) {
           const want = ov.length ? ov[0].cameraId : null;
@@ -3887,6 +4279,26 @@
       refsRestore(snap[0].refs);
       return null;
     }
+    // Параметры удаления (0.44.0): по UnitKind.deleteOptions вида — плоская схема (boolean, string, enum). Из строки запроса
+    // boolean приходит строкой true / false. Незнакомый параметр (у вида без deleteOptions — любой) или значение не по схеме —
+    // 422 VALIDATION_FAILED, field — base + имя. Не передан — default схемы; нет default — параметра нет, как раньше
+    function deleteOptionsOf(kind, raw, fromQuery, base) {
+      const props = (((kinds.get(kind) || {}).deleteOptions) || {}).properties || {};
+      const out = {};
+      for (const [name, given] of Object.entries(raw || {})) {
+        const p = props[name];
+        const bad = (keyword) => ({ errs: [err("VALIDATION_FAILED", `${base}${esc(name)}`, { keyword })] });
+        if (!p) return bad("additionalProperties");
+        const v = fromQuery && p.type === "boolean" ? (given === "true" ? true : given === "false" ? false : given) : given;
+        if (p.type && typeof v !== p.type) return bad("type");
+        if (p.enum && !p.enum.includes(v)) return bad("enum");
+        out[name] = v;
+      }
+      Object.entries(props).forEach(([name, p]) => {
+        if (!(name in out) && p.default !== undefined) out[name] = clone(p.default);
+      });
+      return { options: out, errs: [] };
+    }
     // Удаление: возможность delete; объект и его потомки не заняты операцией (общее правило всех видов: том под format,
     // камера под шагом — 409 BUSY на любом пути удаления: DELETE, /objects/delete, шаг delete); у вида со своим удалением
     // (хук remove) — проверки хука (beforeDelete: последний домен, непустой без moveTo, занятость затронутого), без них —
@@ -3906,7 +4318,7 @@
     }
     // Перенос к другому родителю: возможность move, родитель — из UnitKind.parents, не свой потомок, в том же домене
     // У вида со своим переносом (хук move: сервер — приём в домен и исключение) родителя и параметры судит хук (beforeMove),
-    // у остальных параметров переноса нет
+    // у остальных параметров переноса нет, а beforeMove без move добавляет условие к проверкам ядра
     function unitMoveErrs(u, parentId, params) {
       const out = kindErrs(u.kind);
       if (out.length) return out;
@@ -3922,7 +4334,9 @@
       if (!kinds.parentsOk(u.kind, par ? par.kind : null)) return [err("PARENT_MISMATCH", "/parentId", { kind: u.kind, parentKind: par ? par.kind : null })];
       if (par && unitSubtree(u).some((x) => x.uid === par.uid)) return [err("PARENT_MISMATCH", "/parentId", { reason: "cycle" })];
       if (par && par.domainId !== u.domainId) return [err("VALIDATION_FAILED", "/parentId", { keyword: "domain" })];
-      return [];
+      // Перенос ядра, но с условием профиля (папка: только «Администратор» и при связи с доменом) — beforeMove без move
+      const held = hooksProblem(u.kind, "beforeMove", [u, parentId == null ? null : parentId, {}]);
+      return held ? [hookErr(held, "", "/params/", u.kind)] : [];
     }
     // Перенос со смыслом (хук move профиля). moveBack хука — как вернуть объект туда, где он сейчас: снимок до переноса — шаг
     // отката, снимок после — то, что откат сверяет (here). Объект сменился (камера w2c вместо сервера) или стоит, где стоял, —
@@ -3943,6 +4357,8 @@
       u.parentId = parentId == null ? null : parentId;
       store.reindex(u.uid);
       unitChanged(u, true);
+      // Смысл переноса у вида (хук afterMove): микрофон уносит запись звука у камеры (пункт A15)
+      hooksOf(u.kind).forEach((h) => h.afterMove && h.afterMove(u, was, pctx));
       return was;
     }
 
@@ -4055,25 +4471,33 @@
       return result;
     }
 
-    // Шаг операции по uid: patch, action (+params), delete, folders, createUnit, move (+params). Служебные шаги отката и повтора:
-    // restore (вернуть удалённое), unitRemove (снять созданное), move (вернуть родителя); expectUnit, expectParent — значения,
+    // Шаг операции по uid: patch, action (+params), delete, folders, createUnit, move (+params), createRule (с 0.48.0). Служебные
+    // шаги отката и повтора: restore (вернуть удалённое), unitRemove (снять созданное), ruleRemove (снять созданное правило),
+    // move (вернуть родителя); expectUnit, expectParent — значения,
     // которые шаг сверяет перед тем, как выполниться (чужая правка после — VERSION_MISMATCH). Смысл профиля — хуки (удаление,
     // перенос, команды, сервер-исполнитель). Отказ — по строке, params.field — указатель. Внутри шага занятость «кроме этой
     // операции» видят и хуки (heldNow)
     function runUnitItem(op, item) {
-      heldNow = heldBy(item);
+      heldNow = heldBy(item, op);
       coreMode = true;
       // План объекта: правки этого и следующих шагов по тому же uid, слитые (камера сверяет запись целиком)
       const later = item.req.patch ? op.items.slice(op.items.indexOf(item)).filter((x) => x.req.uid === item.req.uid && x.req.patch && x.req.patch.properties) : [];
       planNow = later.length > 1 ? { properties: Object.assign({}, ...later.map((x) => x.req.patch.properties)) } : null;
       planSteps = later.length > 1 ? later.map((x) => x.req.patch.properties) : null;
+      // Правила, которые удаление в шаге оставило без цели, шаг называет сам: change broken
+      rulesHit = new Map();
       try {
-        return runUnitStep(op, item);
+        const res = runUnitStep(op, item);
+        // broken — по возможности ruleSteps; removed — автоправило (autoRules)
+        const hits = [...rulesHit].filter(([, x]) => x.change !== "broken" || ruleStepsOn());
+        if (hits.length && item.state === "ok") item.rules = (item.rules || []).concat(hits.map(([id, x]) => ({ id, name: x.name, change: x.change })));
+        return res;
       } finally {
         heldNow = null;
         coreMode = false;
         planNow = null;
         planSteps = null;
+        rulesHit = null;
       }
     }
     function runUnitStep(op, item) {
@@ -4092,19 +4516,33 @@
         const made = store.get(r.unitRemove);
         if (!made) return fail("NOT_FOUND");
         const sub = unitSubtree(made).map((x) => x.uid);
-        if (made.version !== r.expect || lockedProblem(sub, heldBy(item))) return fail("NOT_SUPPORTED");
+        if (made.version !== r.expect || lockedProblem(sub, heldBy(item, op))) return fail("NOT_SUPPORTED");
         // На созданное уже ссылаются (камера пишет в созданное хранилище): снять его — снять и чужую настройку
         if (sub.some((id) => store.byRef(id).some((x) => !sub.includes(x.uid)))) return fail("NOT_SUPPORTED");
+        // Свои автоправила созданных камер снимает само удаление (rulesGone, с 0.50.0): шаг называет их removed
         const rem = hookOf(made.kind, "remove");
         if (rem) hookRemove(rem, made, {});
         else unitRemoveTree(made);
         item.before = {};
         return ok();
       }
+      // Откат шага createRule: правило снимается, если его не меняли после шага (иначе откат снял бы чужую правку)
+      if (r.ruleRemove) {
+        const rule = byId("rules", r.ruleRemove);
+        if (!rule) return fail("NOT_FOUND");
+        if (rule.version !== r.expect) return fail("NOT_SUPPORTED");
+        if (lockedProblem(touchedBy("rules", rule), heldBy(item, op))) return fail("BUSY");
+        removeRule(rule);
+        item.before = {};
+        return ok();
+      }
       const u = store.get(r.uid);
+      // Том, чей шаг ждал шага хранилища (postponed), ушёл вместе с хранилищем: шаг выполнен, назад его не вернуть
+      if (!u && item.postponed && r.delete) return Object.assign(ok(), { before: { deleted: true } });
       if (!u) return fail("NOT_FOUND");
       // Шаг createUnit меняет не цель, а создаёт под ней: судит вид создаваемого (хозяин строки может быть камерой)
-      const kindBad = r.createUnit || (r.folders && membersOnly(u, { folders: r.folders })) ? [] : kindErrs(u.kind);
+      // Шаг createRule тоже: правило не меняет объект шага
+      const kindBad = r.createUnit || r.createRule || (r.folders && membersOnly(u, { folders: r.folders })) ? [] : kindErrs(u.kind);
       if (kindBad.length) return failErr(kindBad[0]);
       if ((r.expectUnit && !sameUnitFields(u, r.expectUnit)) || (r.expectParent !== undefined && (u.parentId || null) !== r.expectParent) || (r.expectHere && !sameHere(u, r.expectHere))) return fail("VERSION_MISMATCH");
       // Изменение применяет сервер-исполнитель (хук executor): без связи — отказ. Папки — не запись на сервер устройства: их судит
@@ -4123,9 +4561,15 @@
         item.after = unitFieldsOf(u, patch);
         item.secret = touchesSecret(u, patch);
         unitChanged(u, true);
+        // Операция с флагом autoRules (с 0.50.0): нужно ли камере автоправило (откат и повтор шага передают autoBack)
+        const auto = r.autoRules ? autoRules(u, r.autoBack) : [];
+        if (auto.length) Object.assign(item, { autoRules: auto, rules: (item.rules || []).concat(autoView(auto)) });
       } else if (r.move !== undefined) {
         const errs = unitMoveErrs(u, r.move, r.params);
         if (errs.length) return failErr(errs[0]);
+        // С 0.62.0: флаг checkLicense — места в лицензии домена нет, объект остаётся, где был
+        const lic = r.checkLicense === true ? licenseMoveProblem(u, r.move) : null;
+        if (lic) return fail("LICENSE_EXCEEDED", lic);
         const mv = hookOf(u.kind, "move");
         if (mv) {
           const res = hookMove(mv, u, r.move, r.params);
@@ -4158,18 +4602,34 @@
         } else runAction(u, desc, r.params || {});
         item.before = {};
       } else if (r.delete) {
-        const errs = unitDeleteErrs(u, {});
+        // Параметры удаления (0.44.0) — в params шага, проверка — как у DELETE /units/{uid}
+        const opt = deleteOptionsOf(u.kind, r.params, false, "/params/");
+        if (opt.errs.length) return failErr(opt.errs[0]);
+        const errs = unitDeleteErrs(u, opt.options);
+        // Хранилище, которое удаляет следующий шаг этой операции, — не «последний том» у его томов, но только если шаг его правда
+        // удалит: шаг тома ждёт (postponed) и выполняется после шагов без ожидания. Хранилище удалено (том ушёл с ним) — шаг тома
+        // выполнен; не удалено или шаг отменили — LAST_VOLUME
+        if (errs.length && errs[0].code === "LAST_VOLUME" && !item.postponed) {
+          deletingNow = new Set(op.items.filter((x) => x !== item && x.req.delete && x.state === "wait").map((x) => x.req.uid));
+          let later;
+          try {
+            later = unitDeleteErrs(u, opt.options);
+          } finally {
+            deletingNow = null;
+          }
+          if (!later.length) return Object.assign(item, { postponed: true });
+        }
         if (errs.length) return failErr(errs[0]);
         const version = u.version;
         const rem = hookOf(u.kind, "remove");
         if (rem) {
           // Своё удаление (каскад профиля): откат его не возвращает, как удаление старых путей
-          hookRemove(rem, u, {});
+          hookRemove(rem, u, opt.options);
           item.before = { deleted: true };
           return ok(version);
         }
         // Потомок, над которым идёт другая операция (или другой шаг этой), — как у DELETE /units/{uid}: отказ BUSY
-        const locked = lockedProblem(unitSubtree(u).map((x) => x.uid), heldBy(item));
+        const locked = lockedProblem(unitSubtree(u).map((x) => x.uid), heldBy(item, op));
         if (locked) return fail("BUSY", locked.body.params);
         item.before = { restore: unitRemoveTree(u) };
         return ok(version);
@@ -4181,8 +4641,17 @@
       } else if (r.createUnit) {
         const errs = unitCreateErrs(r.createUnit, u, "");
         if (errs.length) return failErr(errs[0]);
-        const made = unitMake(r.createUnit, u)[0];
+        const all = unitMake(r.createUnit, u), made = all[0];
         Object.assign(item, { createdId: made.uid, createdVersion: made.version, before: { unitRemove: made.uid } });
+        const auto = r.autoRules ? autoRulesMade(all) : [];
+        if (auto.length) Object.assign(item, { autoRules: auto, rules: (item.rules || []).concat(autoView(auto)) });
+      } else if (r.createRule) {
+        // С 0.48.0: правило — шаг операции, проверки — как у POST /rules. Объект шага правило не меняет: версия шага — его версия
+        if (!caps().operations.includes("createRule") || !ruleStepsOn()) return fail("NOT_SUPPORTED", { field: "/createRule" });
+        const bad = ruleRightProblem(r.createRule) || ruleProblem(r.createRule);
+        if (bad) return fail(bad.body.code, Object.assign({}, bad.body.params || {}, bad.body.field ? { field: "/createRule/" + String(bad.body.field).split(".").join("/") } : {}));
+        const rule = ruleAdd(r.createRule);
+        Object.assign(item, { rules: [{ id: rule.id, name: rule.name, change: "created" }], before: { ruleRemove: rule.id, ruleVersion: rule.version } });
       } else return fail("NOT_SUPPORTED");
       return ok(u.version);
     }
@@ -4194,14 +4663,16 @@
         // Свойства, которые откат не возвращает (хук fixed: адрес и объём тома)
         const fixed = hooksOf(unitKindOf(x)).flatMap((h) => h.fixed || []);
         if (Object.keys(r.patch.properties || {}).some((n) => fixed.includes(n))) return { uid, undoable: false };
-        return { uid, patch: x.before.unitPatch, expectUnit: x.after, forward: r.patch };
+        return Object.assign({ uid, patch: x.before.unitPatch, expectUnit: x.after, forward: r.patch }, r.autoRules ? { autoRules: true } : {}, x.autoRules ? { autoBack: x.autoRules } : {});
       }
-      if (r.delete) return x.before.deleted ? { uid, undoable: false } : { uid, restore: x.before.restore };
+      // Удаление откатывается только у вида с restore (UnitKind.capabilities, с 0.51.0): объект возвращается целиком, с прежним uid
+      if (r.delete) return x.before.deleted || !((kinds.get(unitKindOf(x)) || {}).capabilities || []).includes("restore") ? { uid, undoable: false } : { uid, restore: x.before.restore };
       if (r.createUnit) return { uid, unitRemove: x.createdId, expect: x.createdVersion };
+      if (r.createRule) return { uid, ruleRemove: x.before.ruleRemove, expect: x.before.ruleVersion };
       if (r.move !== undefined && x.before.hookMove) {
         // Перенос со смыслом: назад — в прежнее место (у сервера — домен и распределён ли), если там, куда перенесли, он и стоит
         const b = x.before;
-        return b.back ? { uid, move: b.back.parentId, params: clone(b.back.params), expectHere: b.here, forward: { move: r.move, params: clone(r.params || {}) } } : { uid, undoable: false };
+        return b.back ? { uid, move: b.back.parentId, params: clone(b.back.params), expectHere: b.here, forward: Object.assign({ move: r.move, params: clone(r.params || {}) }, r.checkLicense === true ? { checkLicense: true } : {}, r.waitLink === true ? { waitLink: true } : {}) } : { uid, undoable: false };
       }
       if (r.move !== undefined) return { uid, move: x.before.parentId, expectParent: x.after.parentId };
       return { uid, undoable: false, why: r.folders ? "folders" : "action" };
@@ -4211,18 +4682,23 @@
     // Шаг повтора по удачному шагу отката: то же, что делал исходный шаг. Снятое откатом созданное заново не создаётся
     function unitRedo(x) {
       const r = x.req, uid = r.uid;
-      if (r.patch) return { uid, patch: r.forward, expectUnit: x.after };
+      // Повтор вернёт и автоправило, которое откат снял (тем же id)
+      if (r.patch) return Object.assign({ uid, patch: r.forward, expectUnit: x.after }, r.autoRules ? { autoRules: true } : {}, x.autoRules ? { autoBack: x.autoRules } : {});
       if (r.restore) return { uid, delete: true };
-      if (r.move !== undefined && r.forward) return x.before.here ? { uid, move: r.forward.move, params: clone(r.forward.params), expectHere: x.before.here } : { uid, undoable: false };
+      if (r.move !== undefined && r.forward) return x.before.here ? Object.assign({ uid, move: r.forward.move, params: clone(r.forward.params), expectHere: x.before.here }, r.forward.checkLicense ? { checkLicense: true } : {}, r.forward.waitLink ? { waitLink: true } : {}) : { uid, undoable: false };
       if (r.move !== undefined) return { uid, move: r.expectParent, expectParent: r.move };
       return { uid, undoable: false };
     }
-    // Шаг по uid в POST /operations: ровно одно действие; params — только у action и move. Цель — объект склада
-    const UNIT_STEP = ["patch", "action", "delete", "folders", "createUnit", "move"];
+    // Шаг по uid в POST /operations: ровно одно действие; params — только у action, move и (с 0.44.0) delete. Цель — объект склада.
+    // createRule — с 0.48.0
+    const UNIT_STEP = ["patch", "action", "delete", "folders", "createUnit", "move", "createRule"];
     function unitStepProblem(r, i) {
       const at = `/items/${i}`;
       if (UNIT_STEP.filter((k) => r[k] !== undefined).length !== 1) return problem(422, "VALIDATION_FAILED", `У шага ровно одно из ${UNIT_STEP.join(", ")}`, { field: at });
-      if (r.params !== undefined && r.action === undefined && r.move === undefined) return problem(422, "VALIDATION_FAILED", "params — только у action и move", { field: `${at}/params` });
+      if (r.params !== undefined && r.action === undefined && r.move === undefined && !r.delete) return problem(422, "VALIDATION_FAILED", "params — только у action, move и delete", { field: `${at}/params` });
+      // С 0.62.0: ждать связи и проверить лицензию — только у переноса
+      const onlyMove = ["waitLink", "checkLicense"].find((k) => r[k] === true && r.move === undefined);
+      if (onlyMove) return problem(422, "VALIDATION_FAILED", `${onlyMove} — только у шага move`, { field: `${at}/${onlyMove}` });
       // Объекта шага нет — как состав папки базы (/folders/{id}/devices): 422 на всю операцию, указатель — uid шага
       if (!store.get(r.uid)) return problem(422, "VALIDATION_FAILED", `Объекта ${r.uid} нет: операция не запущена, ничего не изменено`, { field: `${at}/uid`, params: { keyword: "x-ref", targetId: r.uid } });
       // Команда с секретом в params (ActionDescriptor.direct) — не шаг: операцию сервер хранит и отдаёт в GET /operations
@@ -4498,7 +4974,7 @@
     const notFound = (what) => problem(404, "NOT_FOUND", `${what} не найден(а)`);
     // Путь ядра /units/{uid}/…: вид объекта реализует профиль. field отказа — указатель: свойство объекта — /properties/…,
     // поле тела — /<имя> (тело — та же схема, что у старого пути), тип записи — /kind
-    const SUBJECT_POINTER = { type: "/kind", ptz: "/properties/ptz", direct: "/properties/direct" };
+    const SUBJECT_POINTER = { type: "/kind", ptz: "/properties/ptz", ptzEnabled: "/properties/ptzEnabled", direct: "/properties/direct" };
     function subject(uid, profile, fn) {
       const u = store.get(uid);
       if (!u) return notFound("Объект");
@@ -4570,14 +5046,27 @@
         const doc = scenarioDoc(p.id), st = (db.scenarioStatus || {})[p.id] || {};
         return items(doc.items.filter((x) => st[x.name]).map((x) => clone(st[x.name])));
       },
-      startDiscovery: (p) => {
+      startDiscovery: (p, q, body) => {
         if (!byId("domains", p.id)) return notFound("Домен");
+        // С 0.36.0 — необязательное тело DiscoveryStart: сервер и категория. Нет тела — все серверы области, IP-устройства. idempotencyKey (его кладёт мост) стенд не хранит: второй поиск — 409 BUSY
+        const b = body == null ? {} : body;
+        if (typeof b !== "object" || Array.isArray(b)) return problem(422, "VALIDATION_FAILED", "Тело — объект DiscoveryStart", { field: "/" });
+        const extra = Object.keys(b).find((k) => !["serverId", "category", "idempotencyKey"].includes(k));
+        if (extra) return problem(422, "VALIDATION_FAILED", `Поле ${extra} не входит в DiscoveryStart`, { field: `/${extra}` });
+        const serverId = b.serverId == null ? null : b.serverId;
+        if (serverId !== null) {
+          const srv = byId("servers", serverId);
+          if (!srv || srv.domainId !== p.id) return problem(422, "VALIDATION_FAILED", "serverId — сервер этой области", { field: "/serverId", params: { serverId } });
+        }
+        if (b.idempotencyKey !== undefined && !(typeof b.idempotencyKey === "string" && b.idempotencyKey.length >= 8)) return problem(422, "VALIDATION_FAILED", "idempotencyKey — строка от 8 знаков", { field: "/idempotencyKey" });
+        const category = b.category === undefined ? "ip" : b.category;
+        if (!["ip", "acfa", "textEvent"].includes(category)) return problem(422, "VALIDATION_FAILED", "category — ip, acfa или textEvent", { field: "/category" });
         const job = discoveryOf(p.id);
         if (job.state === "searching") return problem(409, "BUSY", "Поиск в сети домена уже идёт");
         // Новый поиск заменяет итог прежнего: найденное появляется по одному, как при настоящем опросе
-        Object.assign(job, { state: "searching", progress: 0, startedAt: iso(now()), finishedAt: null, candidateIds: [] });
+        Object.assign(job, { state: "searching", progress: 0, startedAt: iso(now()), finishedAt: null, candidateIds: [], serverId, category });
         // Первая находка — сразу, следующие — раз в 140 мс
-        searches.set(p.id, { queue: db.network.filter((c) => c.domainIds.includes(p.id)).map((c) => c.id), total: 0, nextAt: now() });
+        searches.set(p.id, { queue: db.network.filter((c) => discoverySees(c, p.id, serverId, category)).map((c) => c.id), total: 0, nextAt: now() });
         searches.get(p.id).total = searches.get(p.id).queue.length;
         if (!searches.get(p.id).total) finishDiscovery(p.id, "done");
         else tickDiscovery([]);
@@ -4615,7 +5104,10 @@
         "/me",
         () => {
           const u = db.access.users.find((x) => x.id === me);
-          return { status: 200, body: { userId: u.id, login: u.login, name: u.name, serverTime: iso(now()), timezone: db.timezone } };
+          // serverId — сервер, через который вошла сессия (с 0.39.0); у набора без него поля нет
+          const body = { userId: u.id, login: u.login, name: u.name, serverTime: iso(now()), timezone: db.timezone };
+          if (db.me.serverId) body.serverId = db.me.serverId;
+          return { status: 200, body };
         },
       ],
       ["GET", "/reference", () => ({ status: 200, body: clone(db.reference) })],
@@ -4638,12 +5130,45 @@
         const u = store.get(p.uid);
         return u ? one(unitView(u)) : notFound("Объект");
       }],
+      // С 0.42.0: записи списка лиц или номеров страницами. Список — синхронный снимок: total точный, смещение и курсор держат место
+      // по номеру в отобранном наборе. q — имя, id, у номеров ещё plate после приведения (пробелы и «-» долой, верхний регистр,
+      // кириллица, похожая на латиницу, — латиницей); ids — только эти записи в порядке списка
+      ["GET", "/units/{uid}/entries", (p, q) => {
+        const u = store.get(p.uid);
+        if (!u) return notFound("Объект");
+        if (u.kind !== "facelist" && u.kind !== "platelist") return problem(422, "NOT_SUPPORTED", `Записи есть только у списков лиц и номеров, а не у вида ${u.kind}`, { field: "/kind", params: { kind: u.kind } });
+        const limit = limitOf(q);
+        if (limit === null) return limitBad();
+        const idsList = q.ids === undefined ? [] : String(q.ids).split(",").map((s) => s.trim()).filter(Boolean);
+        const ids = idsList.length ? idsList : null; // пустой ids — без отбора, как пустой q
+        if (ids && ids.length > 200) return problem(422, "VALIDATION_FAILED", "ids — не больше 200 записей", { field: "ids" });
+        const off = q.offset === undefined ? 0 : Number(q.offset);
+        if (q.offset !== undefined && !(Number.isInteger(off) && off >= 0)) return problem(422, "VALIDATION_FAILED", "offset — целое число от 0", { field: "offset" });
+        if (q.offset !== undefined && q.cursor !== undefined) return problem(422, "VALIDATION_FAILED", "offset не сочетается с cursor", { field: "offset", params: { reason: "withCursor" } });
+        const text = String(q.q === undefined ? "" : q.q).trim();
+        // В области курсора — версия списка: курсор, взятый до синхронизации, получает 422 INVALID_CURSOR, а не пропуск или повтор записей
+        const scope = hashOf(`entries|${u.uid}|${u.version}|${text}|${ids ? ids.join(",") : ""}`).toString(36);
+        const cur = cursorRead(q, scope);
+        if (cur.bad) return cur.bad;
+        const LOOK = { А: "A", В: "B", Е: "E", К: "K", М: "M", Н: "H", О: "O", Р: "P", С: "C", Т: "T", У: "Y", Х: "X" };
+        const plateKey = (v) => String(v).replace(/[\s-]+/g, "").toUpperCase().replace(/[АВЕКМНОРСТУХ]/g, (c) => LOOK[c]);
+        const low = text.toLowerCase(), pk = plateKey(text);
+        const idSet = ids && new Set(ids);
+        const hit = (e) => (!idSet || idSet.has(e.id)) && (!text || String(e.name || "").toLowerCase().includes(low) || e.id === text || (u.kind === "platelist" && pk !== "" && e.plate != null && plateKey(e.plate).includes(pk)));
+        const rows = (props(u).entries || []).filter(hit);
+        const start = cur.at === null ? off : cur.at;
+        const body = { items: rows.slice(start, start + limit).map(clone), total: rows.length, offset: start };
+        if (start + limit < rows.length) body.nextCursor = cursorMake(scope, start + limit, cur.exp);
+        return { status: 200, body };
+      }],
       ["GET", "/units/{uid}/schema", (p) => {
         const u = store.get(p.uid);
         if (!u) return notFound("Объект");
         const k = kinds.get(u.kind);
         if (!k || !k.schemaPerUnit) return problem(422, "NOT_SUPPORTED", "Схема своя только у объектов вида со schemaPerUnit: у остальных — схема вида, GET /kinds/{kind}");
-        return { status: 200, body: kinds.unitSchema(u.kind, u.properties), headers: { ETag: `"${u.version}"` } };
+        // Схема, которая зависит от других объектов (у детектора — система сервера), — у хука профиля вида (unitSchema)
+        const schema = hooksOf(u.kind).reduce((acc, h) => (h.unitSchema ? h.unitSchema(u, acc, pctx) || acc : acc), kinds.unitSchema(u.kind, u.properties));
+        return { status: 200, body: schema, headers: { ETag: `"${u.version}"` } };
       }],
       ["POST", "/units/{uid}/setup-ui", (p, q, body, headers) => {
         const u = store.get(p.uid);
@@ -4660,7 +5185,10 @@
           const errs = unitCreateErrs(spec, null, "");
           if (errs.length) return failed.push(Object.assign({ index }, errOut(errs[0]), { errors: errs.map(errOut) }));
           const made = unitMake(spec, spec.parentId ? store.get(spec.parentId) : null);
-          done.push({ index, units: made.map((u) => unitView(u)) });
+          // Запрос с флагом autoRules (с 0.50.0): камера с записью по движению — сервер создаёт её автоправило и называет его
+          // в строке
+          const auto = autoOn(q) ? autoRulesMade(made) : [];
+          done.push(Object.assign({ index, units: made.map((u) => unitView(u)) }, auto.length ? { rules: autoView(auto) } : {}));
           recordSingle([{ targetId: made[0].uid, version: made[0].version, createdId: made[0].uid, createdVersion: made[0].version, before: { unitRemove: made[0].uid }, req: { uid: made[0].uid, createUnit: clone(spec) } }]);
         });
         return { status: 200, body: { done, failed } };
@@ -4693,7 +5221,10 @@
         if (held) return hookProblem(held, undefined, u.kind);
         const before = applyUnitPatch(u, patch);
         unitChanged(u, true);
-        recordSingle([{ targetId: u.uid, version: u.version, before: { unitPatch: before }, after: unitFieldsOf(u, patch), secret: touchesSecret(u, patch), req: { uid: u.uid, patch: clone(body) } }]);
+        // Флаг autoRules (с 0.50.0): автоправило — как у шага patch операции; ответ — объект, правило приходит событием и в rules
+        // одиночной правки (GET /operations)
+        const flag = autoOn(q), auto = flag ? autoRules(u) : [];
+        recordSingle([Object.assign({ targetId: u.uid, version: u.version, before: { unitPatch: before }, after: unitFieldsOf(u, patch), secret: touchesSecret(u, patch), req: Object.assign({ uid: u.uid, patch: clone(body) }, flag ? { autoRules: true } : {}) }, auto.length ? { autoRules: auto, rules: autoView(auto) } : {})]);
         return one(unitView(u));
       }],
       ["DELETE", "/units/{uid}", (p, q, body, headers) => {
@@ -4701,8 +5232,12 @@
         if (!u) return notFound("Объект");
         const bad = unitPrecondition(u, headers) || kindProblem(u.kind);
         if (bad) return bad;
-        // Параметры удаления — в запросе: moveTo у домена (куда перенести содержимое)
-        const params = q.moveTo !== undefined ? { moveTo: q.moveTo } : {};
+        // Параметры удаления — в запросе: moveTo у домена (куда перенести содержимое), остальные — по deleteOptions вида (0.44.0)
+        const raw = Object.assign({}, q);
+        delete raw.moveTo;
+        const opt = deleteOptionsOf(u.kind, raw, true, "");
+        if (opt.errs.length) return errsProblem(opt.errs, "Параметр удаления не подходит");
+        const params = Object.assign(opt.options, q.moveTo !== undefined ? { moveTo: q.moveTo } : {});
         const errs = unitDeleteErrs(u, params);
         if (errs.length) return errsProblem(errs, "Удалить нельзя");
         const version = u.version;
@@ -4947,18 +5482,36 @@
           const done = [];
           const failed = [];
           const steps = [];
-          body.items.forEach((x) => {
+          // Хранилище в этом же запросе — не «последний том» у его томов (0.44.0, LAST_VOLUME), но только если его правда удалили:
+          // такой том ждёт конца прохода. Хранилище удалено (том ушёл с ним) — том удалён; не удалено — LAST_VOLUME
+          const asked = new Set(body.items.map((x) => x.id));
+          const deferred = [];
+          const one = (x, last) => {
             // Объект склада — по uid, как DELETE /units/{uid}: вид со своим удалением (хук remove) — по хуку, в стопке шаг, который
             // назад не вернуть; остальные — каскадом ядра, откат возвращает их. Серверы и домены так не удаляют — NOT_FOUND
             const u = store.get(x.id);
+            if (!u && last) return done.push(x.id);
             if (u && (kinds.profileOf(u.kind, "vms.server/1") || isArea(u.kind))) return failed.push({ id: x.id, code: "NOT_FOUND" });
             if (u) {
               if (u.version !== x.version) return failed.push({ id: x.id, code: "VERSION_MISMATCH" });
-              const errs = unitDeleteErrs(u);
-              if (errs.length) return failed.push({ id: x.id, code: errs[0].code === "BUSY" ? "BUSY" : "NOT_SUPPORTED" });
+              // Параметры удаления строки (0.44.0) — по deleteOptions вида, как у DELETE /units/{uid}
+              const opt = deleteOptionsOf(u.kind, x.options, false, "/options/");
+              if (opt.errs.length) return failed.push({ id: x.id, code: "VALIDATION_FAILED" });
+              const errs = unitDeleteErrs(u, opt.options);
+              if (!last && errs.length && errs[0].code === "LAST_VOLUME") {
+                deletingNow = asked;
+                let later;
+                try {
+                  later = unitDeleteErrs(u, opt.options);
+                } finally {
+                  deletingNow = null;
+                }
+                if (!later.length) return deferred.push(x);
+              }
+              if (errs.length) return failed.push({ id: x.id, code: ["BUSY", "LAST_VOLUME"].includes(errs[0].code) ? errs[0].code : "NOT_SUPPORTED" });
               const rem = hookOf(u.kind, "remove");
               if (rem) {
-                if (hookRemove(rem, u, {}).record) steps.push({ targetId: u.uid, version: u.version, before: { deleted: true }, req: { uid: u.uid, delete: true } });
+                if (hookRemove(rem, u, opt.options).record) steps.push({ targetId: u.uid, version: u.version, before: { deleted: true }, req: { uid: u.uid, delete: true } });
                 return done.push(x.id);
               }
               if (lockedProblem(unitSubtree(u).map((y) => y.uid), held)) return failed.push({ id: x.id, code: "BUSY" });
@@ -4967,14 +5520,17 @@
               done.push(x.id);
               return steps.push({ targetId: u.uid, version: u.version, before: { restore: snap }, req: { uid: u.uid, delete: true } });
             }
-            // Правило — по id. Уже удалён вместе с родителем из этого же запроса — тоже удалён
+            // Правило — по id. Уже удалён вместе с родителем из этого же запроса — тоже удалён. Параметров удаления у правила нет
             const rule = byId("rules", x.id);
+            if (rule && x.options && Object.keys(x.options).length) return failed.push({ id: x.id, code: "VALIDATION_FAILED" });
             if (!rule) return done.includes(x.id) || wasRemoved.has(x.id) ? done.push(x.id) : failed.push({ id: x.id, code: "NOT_FOUND" });
             if (rule.version !== x.version) return failed.push({ id: x.id, code: "VERSION_MISMATCH" });
             if (lockedProblem(touchedBy("rules", rule), held)) return failed.push({ id: x.id, code: "BUSY" });
             removeRule(rule);
             done.push(x.id);
-          });
+          };
+          body.items.forEach((x) => one(x, false));
+          deferred.forEach((x) => one(x, true));
           wasRemoved.clear();
           recordSingle(steps);
           return { status: 200, body: { done, failed } };
@@ -4992,6 +5548,7 @@
           runsStop(r.id);
           RULE_CONTENT.forEach((k) => (r[k] = clone(body[k])));
           Object.assign(r, { changedAt: iso(now()), changedBy: myLogin() });
+          delete r.auto; // правку сделал пользователь: правило его (Rule.auto)
           bump(r);
           pushVersion(r, body.historyNote, was);
           changed("rule", r);
@@ -5010,6 +5567,13 @@
           Object.assign(s.values, clone(body.values));
           bump(s);
           send("entity.changed", { kind: "settings", version: s.version });
+          // Пока /settings устарел, но работает, срок пароля один: sec.pwdage — это AccessPolicy.pwdage (0.47.0)
+          const age = body.values["sec.pwdage"];
+          if (db.accessPolicy && Number.isInteger(age) && age >= 0 && db.accessPolicy.pwdage !== age) {
+            db.accessPolicy.pwdage = age;
+            bump(db.accessPolicy);
+            send("entity.changed", { kind: "accessPolicy", version: db.accessPolicy.version });
+          }
           return one(clone(s));
         },
       ],
@@ -5023,7 +5587,6 @@
           if (next.status) return next;
           const touched = rolesTouched(a, next);
           // Состояние синхронизации ведёт сервер: у существующих каталогов и групп — его значения
-          if (!next.streamGrants && a.streamGrants) next.streamGrants = clone(a.streamGrants);
           next.catalogs.forEach((c) => {
             const was = a.catalogs.find((x) => x.id === c.id);
             if (was) ["status", "lastSyncAt", "nextSyncAt", "durationSec", "message", "entries"].forEach((k) => (c[k] = clone(was[k])));
@@ -5049,12 +5612,20 @@
           });
           const why = accessProblem(next);
           if (why) return why;
+          // Требования политики к логину (0.46.0, пункт D24) — только у нового пользователя не из каталога; по умолчанию их нет
+          for (const u of next.users) {
+            if (u.catalogId || a.users.some((x) => x.id === u.id)) continue;
+            const reason = loginReason(u.login, next.roles);
+            if (reason) return problem(422, "VALIDATION_FAILED", "Логин не подходит по политике", { field: "login", params: { id: u.id, reason } });
+          }
+          const keep = accessPolicy().pwdHistory;
           for (const [id, pwd] of passwords) {
             const u = next.users.find((x) => x.id === id);
             if (!u) continue;
             if (u.catalogId) return problem(422, "VALIDATION_FAILED", "Пароль хранится в каталоге", { field: "password", params: { id } });
             const weak = policyProblem(u, pwd);
             if (weak) return weak;
+            if (keep && (pwdUsed.get(id) || []).slice(0, keep).includes(pwd)) return problem(422, "PASSWORD_POLICY", "Этот пароль уже был недавно", { field: "password", params: { id, reason: "history" } });
           }
           if (body.dryRun) return { status: 200, body: { applied: false, access: null }, headers: { ETag: etag(a) } };
           // Повтор на кластеры без изменений записей: версия снимка не меняется, меняется расхождение
@@ -5066,6 +5637,7 @@
             if (!passwords.has(u.id)) return;
             u.hasPassword = true;
             u.passwordByAdmin = admin || u.id === me;
+            pwdUsed.set(u.id, [passwords.get(u.id)].concat(pwdUsed.get(u.id) || []).slice(0, 24));
           });
           const actor = (a.users.find((u) => u.id === me) || {}).login || "";
           const at = iso(now());
@@ -5078,6 +5650,66 @@
           bump(a);
           send("entity.changed", { kind: "access", version: a.version });
           return { status: 200, body: Object.assign({ applied: true, access: accessSnapshot(), clusters: clusterNames().length }, spread.length ? { notApplied: spread } : {}), headers: { ETag: etag(a) } };
+        },
+      ],
+      [
+        "PATCH",
+        "/access/policy",
+        (p, q, body, headers) => {
+          const P = accessPolicy();
+          const bad = precondition(P, headers);
+          if (bad) return bad;
+          if (!holdsAdmin(db.access, me) && !managesUsers(db.access, me)) return problem(403, "PERMISSION_DENIED", "Нет права менять политику паролей и входа");
+          const seen = new Set();
+          for (const [i, r] of (body.clientIpAllow || []).entries()) {
+            const k = `${r.address}/${r.prefix}`;
+            if (seen.has(k)) return problem(422, "VALIDATION_FAILED", `Диапазон ${k} повторяется`, { field: `clientIpAllow/${i}`, params: { reason: "duplicate" } });
+            seen.add(k);
+          }
+          const loginWas = JSON.stringify([P.loginMinLength, P.loginMinDigits, P.loginNotRoleName]);
+          Object.assign(P, clone(body));
+          bump(P);
+          // Справочник показывает длину и сложность пароля из политики: меняется только то, что есть в теле
+          const ref = db.reference.access.passwordPolicy || (db.reference.access.passwordPolicy = {});
+          if ("pwdMinLength" in body) ref.minLength = P.pwdMinLength;
+          if ("pwdComplexity" in body) Object.assign(ref, { letter: P.pwdComplexity !== "none", digit: P.pwdComplexity !== "none", notLogin: P.pwdComplexity === "userAndPassword" });
+          // Срок пароля один на политику и устаревший /settings (sec.pwdage): опции — новой версии (0.47.0)
+          const S = db.settings;
+          if ("pwdage" in body && S && S.values && S.values["sec.pwdage"] !== P.pwdage) {
+            S.values["sec.pwdage"] = P.pwdage;
+            bump(S);
+            send("entity.changed", { kind: "settings", version: S.version });
+          }
+          // Признак loginInvalid у пользователей каталога зависит от требований к логину: снимок прав — новой версии
+          if (JSON.stringify([P.loginMinLength, P.loginMinDigits, P.loginNotRoleName]) !== loginWas) {
+            bump(db.access);
+            send("entity.changed", { kind: "access", version: db.access.version });
+          }
+          send("entity.changed", { kind: "accessPolicy", version: P.version });
+          return one(clone(P));
+        },
+      ],
+      [
+        "POST",
+        "/access/users/{id}/unlock",
+        (p) => {
+          const a = db.access;
+          const u = a.users.find((x) => x.id === p.id);
+          if (!u) return notFound("Пользователь");
+          if (!holdsAdmin(a, me) && !managesUsers(a, me)) return problem(403, "PERMISSION_DENIED", "Нет права менять права");
+          if (holdsAdmin(a, u.id) && !holdsAdmin(a, me)) return problem(403, "PERMISSION_DENIED", "Менять администратора может только администратор");
+          // Заблокирован — срок в будущем; момент в прошлом — не заблокирован: 200 без изменений. Блокировка без срока
+          // (lockMinutes 0, год 9999) — только администратору
+          const until = Date.parse(u.lockedUntil || "");
+          const locked = Number.isFinite(until) && until > now();
+          if (locked && new Date(until).getUTCFullYear() >= 9999 && !holdsAdmin(a, me)) return problem(403, "PERMISSION_DENIED", "Блокировку без срока снимает только администратор");
+          if (locked) {
+            u.lockedUntil = null;
+            a.history.unshift({ id: uuid("history"), at: iso(now()), actor: myLogin(), text: `снята блокировка пользователя ${u.login}`, userId: u.id });
+            bump(a);
+            send("entity.changed", { kind: "access", version: a.version });
+          }
+          return { status: 200, body: accessView().users.find((x) => x.id === u.id), headers: { ETag: etag(a) } };
         },
       ],
       [
@@ -5108,13 +5740,7 @@
         (p, q, body) => {
           const bad = ruleRightProblem(body) || ruleProblem(body);
           if (bad) return bad;
-          const at = iso(now());
-          const r = Object.assign({ id: uuid("rule") }, content(body), { createdAt: at, createdBy: myLogin(), changedAt: at, changedBy: myLogin(), mute: null,
-            order: Math.max(0, ...db.rules.map((x) => x.order)) + 1, version: newVersion() });
-          db.rules.push(r);
-          pushVersion(r, { code: "created", params: {} });
-          send("entity.created", { kind: "rule", entityId: r.id, version: r.version });
-          return one(ruleView(r), 201);
+          return one(ruleView(ruleAdd(body)), 201);
         },
       ],
       [
@@ -5136,6 +5762,7 @@
               if (next.enabled !== r.enabled || next.logOnly !== r.logOnly) runsStop(r.id);
               ["enabled", "logOnly", "logOnlySince"].forEach((k) => (r[k] = next[k]));
               Object.assign(r, { changedAt: iso(now()), changedBy: myLogin() });
+              delete r.auto; // правку сделал пользователь: правило его (Rule.auto)
             }
             if ("mute" in set) r.mute = set.mute ? { since: iso(now()), until: set.mute.until, by: myLogin(), reason: set.mute.reason || "" } : null;
             bump(r);
@@ -5445,6 +6072,7 @@
         },
       ],
       ["GET", "/access", () => one(accessSnapshot())],
+      ["GET", "/access/policy", () => one(clone(accessPolicy()))],
       ["GET", "/access/users", (p, q) => {
         const hit = (u) => !q.q || textHit(q.q, u.login, u.name, u.email);
         return pageList(q, "access/users", accessView().users.filter(hit), (u) => u.id, (u) => u);
@@ -5462,6 +6090,8 @@
       ["GET", "/licenses", (p, q) => licensesList(q)],
       ["GET", "/licenses/keys", () => items(licenseKeys().map(keyOut))],
       ["POST", "/licenses/keys", (p, q, body) => keyCreate(body)],
+      ["POST", "/licenses/activation-request", (p, q, body) => activationRequest(body)],
+      ["GET", "/licenses/keys/{id}/file", (p) => keyFileLink(p.id)],
       ["GET", "/licenses/keys/{id}", (p) => {
         const k = licenseKeys().find((x) => x.id === p.id);
         return k ? one(keyOut(k)) : notFound("Ключ лицензии");
@@ -5545,54 +6175,56 @@
           return { status: 204, body: null };
         },
       ],
-      ["GET", "/stream-accounts", () => items(db.streamAccounts.map(clone))],
+      // Ключи доступа к потоку (0.53.0, x-layer video): своих прав у ключа нет — камеры пользователя. Шлюза потоков у встроенного
+      // сервера нет: lastUsedAt — из набора, сеансов нет. Отозванный ключ уходит из списка; ключи удалённого пользователя — тоже
+      ["GET", "/access/keys", (p, q) => {
+        const all = holdsAdmin(db.access, me) || managesUsers(db.access, me);
+        const rows = keysLive().filter((k) => (all || k.userId === me) && (q.userId === undefined || k.userId === q.userId));
+        return pageList(q, "access/keys", rows, (k) => backRank(db.accessKeys, k), keyView, { total: rows.length, maxPerUser: KEYS_PER_USER });
+      }],
       [
         "POST",
-        "/stream-accounts",
+        "/access/users/{userId}/keys",
         (p, q, body) => {
+          const a = db.access;
+          const u = a.users.find((x) => x.id === p.userId);
+          if (!u) return notFound("Пользователь");
+          if (!holdsAdmin(a, me) && !managesUsers(a, me)) return problem(403, "PERMISSION_DENIED", "Выпускает ключи администратор или человек с правом на права пользователей");
+          if (holdsAdmin(a, u.id) && !holdsAdmin(a, me)) return problem(403, "PERMISSION_DENIED", "Ключ администратора выпускает только администратор");
           const name = String(body.name).trim();
-          if (!name) return problem(422, "NAME_REQUIRED", "Укажите имя учётки", { field: "name" });
-          if (db.streamAccounts.some((a) => a.name.toLowerCase() === name.toLowerCase())) return problem(409, "NAME_TAKEN", "Учётка с таким именем уже есть", { field: "name" });
-          db.streamAccounts.push({ name, disabled: false, at: iso(now()), by: myLogin() });
-          send("entity.changed", { kind: "streamAccounts" });
-          return { status: 201, body: { name, password: newSecret() } };
-        },
-      ],
-      [
-        "PATCH",
-        "/stream-accounts/{name}",
-        (p, q, body) => {
-          const a = db.streamAccounts.find((x) => x.name === p.name);
-          if (!a) return notFound("Учётка");
-          Object.assign(a, { disabled: body.disabled, at: iso(now()), by: myLogin() });
-          send("entity.changed", { kind: "streamAccounts" });
-          return { status: 200, body: clone(a) };
+          if (!name) return problem(422, "NAME_REQUIRED", "Укажите имя ключа", { field: "name" });
+          if ([...name].length > 100) return problem(422, "VALIDATION_FAILED", "Имя ключа — не длиннее 100 знаков", { field: "name", params: { keyword: "maxLength", limit: 100 } });
+          const exp = body.expiresAt == null ? null : body.expiresAt;
+          if (exp !== null && !(Date.parse(exp) > now())) return problem(422, "VALIDATION_FAILED", "Срок ключа — момент в будущем", { field: "expiresAt" });
+          const mine = keysLive().filter((k) => k.userId === u.id);
+          if (mine.some((k) => k.name.toLowerCase() === name.toLowerCase())) return problem(409, "NAME_TAKEN", "Ключ с таким именем у пользователя уже есть", { field: "name" });
+          if (mine.length >= KEYS_PER_USER) return problem(422, "LIMIT_EXCEEDED", `У пользователя уже ${KEYS_PER_USER} ключей`, { params: { limit: "maxPerUser", max: KEYS_PER_USER } });
+          const secret = newSecret();
+          const k = { id: newKeyId(), userId: u.id, name, createdAt: iso(now()), createdBy: myLogin(), expiresAt: exp, lastUsedAt: null, secretHash: hashOf(secret).toString(36) };
+          db.accessKeys.unshift(k);
+          send("entity.changed", { kind: "accessKeys" });
+          return { status: 201, body: Object.assign(keyView(k), { secret }) };
         },
       ],
       [
         "DELETE",
-        "/stream-accounts/{name}",
+        "/access/keys/{keyId}",
         (p) => {
-          if (!db.streamAccounts.some((x) => x.name === p.name)) return notFound("Учётка");
-          db.streamAccounts = db.streamAccounts.filter((x) => x.name !== p.name);
-          dropStreamGrants((g) => { if (g.account === p.name) g.account = ""; });
-          send("entity.changed", { kind: "streamAccounts" });
+          const a = db.access;
+          const k = keysLive().find((x) => x.id === p.keyId);
+          if (!k) return notFound("Ключ");
+          const own = k.userId === me;
+          if (!own && !holdsAdmin(a, me) && !managesUsers(a, me)) return problem(403, "PERMISSION_DENIED", "Чужой ключ отзывает администратор или человек с правом на права пользователей");
+          if (!own && holdsAdmin(a, k.userId) && !holdsAdmin(a, me)) return problem(403, "PERMISSION_DENIED", "Ключ администратора отзывает только администратор");
+          db.accessKeys = db.accessKeys.filter((x) => x !== k);
+          send("entity.changed", { kind: "accessKeys" });
           return { status: 204, body: null };
-        },
-      ],
-      [
-        "POST",
-        "/stream-accounts/{name}/password",
-        (p) => {
-          const a = db.streamAccounts.find((x) => x.name === p.name);
-          if (!a) return notFound("Учётка");
-          Object.assign(a, { at: iso(now()), by: myLogin() });
-          return { status: 200, body: { name: a.name, password: newSecret() } };
         },
       ],
       // Ассистент — заглушка с записанными ходами: модели у встроенного сервера нет. Поток — массивом сообщений,
       // клиент отдаёт их по одному, петля пишет строками data:
       ["POST", "/files", (p, q, body, headers) => fileUpload(q, body, headers)],
+      ["GET", "/files/{fileId}/link", (p) => fileLink(p.fileId)],
       ["POST", "/assist/turns", (p, q, body) => fileIdsProblem(body.fileIds) || { status: 200, body: assistStub(body), headers: { "Content-Type": "text/event-stream" } }],
       // Поток встроенного сервера — subscribe(); по HTTP его отдаёт петля (tests/loopback-sw.js) или бэкенд
       ["PUT", "/stream/{clientId}/watch", (p, q, body) => {
@@ -5638,14 +6270,21 @@
           if (early) return early;
           // Только команды — назад не вернуть: такая операция в стопку отката не попадает
           const commands = body.items.every((r) => r.action !== undefined);
-          const op = startOperation(body.items.map(clone), commands ? { noUndo: true } : undefined);
+          // Флаг autoRules (с 0.50.0) — у каждого шага: откат, повтор и retry-failed несут его дальше
+          const op = startOperation(body.items.map((r) => Object.assign(clone(r), autoOn(q) ? { autoRules: true } : {})), commands ? { noUndo: true } : undefined);
           // wait и все шаги мгновенные: шаги — сразу, ответ — законченная операция (200), опрашивать нечего
           if (body.wait && body.items.every(unitStepInstant)) {
-            op.items.forEach((item) => {
+            for (let item = nextStep(op); item; item = nextStep(op)) {
               runItem(op, item);
+              if (item.state === "wait") continue;
               const v = opView(op);
               send("operation.progress", { kind: "operation", entityId: op.id, payload: { item: v.items[item.index], done: v.done, total: v.total } });
-            });
+            }
+            // С 0.62.0: шаг ждёт связи (waitLink) — операция идёт дальше без запроса: 202, как без wait
+            if (op.items.some(linkWait)) {
+              op.nextAt = Infinity;
+              return { status: 202, body: opView(op) };
+            }
             finish(op);
             return { status: 200, body: opView(op) };
           }
@@ -5688,6 +6327,8 @@
           const op = opById(p.id);
           if (!op) return notFound("Операция");
           if (op.state === "done") return problem(409, "BUSY", "Операция уже завершена");
+          const deniedCancel = foreignOpProblem(op);
+          if (deniedCancel) return deniedCancel;
           op.items.forEach((x) => {
             if (x.state === "wait") Object.assign(x, { state: "cancel", code: null });
           });
@@ -5703,11 +6344,17 @@
           if (!op) return notFound("Операция");
           const failed = op.items.filter((x) => x.state === "fail");
           if (op.state !== "done" || !failed.length) return problem(409, "BUSY", "Повторять нечего: операция не завершена или неудачных шагов нет");
+          const deniedRetry = foreignOpProblem(op);
+          if (deniedRetry) return deniedRetry;
           // Повтор и откат — новые операции: занятый другой операцией объект они тоже не трогают
           const lockedRetry = lockedProblem(failed.map((x) => x.targetId));
           if (lockedRetry) return lockedRetry;
-          // Шаг повторяется теми же полями запроса; служебные шаги отката (restore, unitRemove…) — отказом
-          const again = (r) => ({ uid: r.uid, patch: r.patch, action: r.action, params: r.params, delete: r.delete, folders: r.folders, createUnit: r.createUnit });
+          // Шаг повторяется теми же полями запроса; служебные шаги отката (restore, unitRemove…) — отказом. С 0.62.0 и перенос
+          // (move с params, waitLink, checkLicense) — только шаг пользователя с одним из новых флагов: перенос без флагов, отката
+          // и повтора (сверка expectHere, expectParent) — отказом, как раньше
+          const userMove = (r) => r.move !== undefined && (r.waitLink === true || r.checkLicense === true) && !r.expectHere && r.expectParent === undefined && !r.forward;
+          const again = (r) => Object.assign({ uid: r.uid, patch: r.patch, action: r.action, params: r.params, delete: r.delete, folders: r.folders, createUnit: r.createUnit, createRule: r.createRule, autoRules: r.autoRules },
+            userMove(r) ? { move: r.move, waitLink: r.waitLink, checkLicense: r.checkLicense } : {});
           return { status: 202, body: opView(startOperation(failed.map((x) => stripUndefined(again(x.req))), { retryOf: op.id, noUndo: op.noUndo })) };
         },
       ],
@@ -5743,7 +6390,7 @@
           const done = undo.items.filter((x) => x.state === "ok").reverse();
           const locked = lockedProblem(done.map((x) => x.targetId).filter((id) => store.has(id)), held);
           if (locked) return locked;
-          redoStack.pop();
+          redoOf(op.actor).pop();
           const requests = done.map((x) => stripUndefined(unitRedo(x)));
           return { status: 202, body: opView(startOperation(requests, { redoOf: op.id })) };
         },
@@ -5793,6 +6440,18 @@
       ["POST", "/test/stream-elsewhere", () => {
         clients.forEach((c) => (c.elsewhere = true));
         return { status: 204, body: null };
+      }],
+      // С 0.51.0: сменить пользователя сессии без сброса данных — у каждого пользователя своя стопка отмены
+      ["POST", "/test/act-as", (p, q, body) => {
+        const u = db.access.users.find((x) => x.login === body.login);
+        if (!u) return problem(404, "NOT_FOUND", `Пользователя ${body.login} нет`);
+        me = u.id;
+        return { status: 200, body: { login: u.login } };
+      }],
+      // С 0.51.0: прогрев — seconds секунд по часам стенда чтения индекса отвечают 503 с Retry-After и reason: starting
+      ["POST", "/test/warmup", (p, q, body) => {
+        warmUntil = now() + body.seconds * 1000;
+        return { status: 200, body: { until: iso(warmUntil) } };
       }],
       [
         "POST",
@@ -5849,6 +6508,18 @@
             if (!kinds.profileOf(u.kind, "vms.pos/1")) return problem(422, "NOT_SUPPORTED", `Вид ${u.kind} не реализует vms.pos/1`, { field: "/kind", params: { kind: u.kind, profile: "vms.pos/1" } });
             return hPos.push(legacy.view(u), body, pctx);
           }
+          // С 0.62.0: связь сервера (профиль vms.server/1) — Unit.status.link. Связь — состояние, версия не растёт.
+          // Шаг move с waitLink, который ждал связи этого объекта, выполняется на следующем такте
+          if (body.type === "unit.link") {
+            const u = store.get(body.deviceId);
+            if (!u) return notFound("Объект");
+            // Только сервер: у устройства связь меняет device.signal (причина, встроенное хранилище)
+            if (!kinds.profileOf(u.kind, "vms.server/1")) return problem(422, "NOT_SUPPORTED", `Вид ${u.kind} не реализует vms.server/1: связь устройства — device.signal`, { field: "/kind", params: { kind: u.kind, profile: "vms.server/1" } });
+            if (typeof body.online !== "boolean") return problem(422, "VALIDATION_FAILED", "Нужно online", { field: "online" });
+            (u.status || (u.status = {})).link = body.online ? "online" : "offline";
+            send("entity.changed", { kind: u.kind, entityId: u.uid, version: u.version, payload: { status: true } });
+            return { status: 200, body: { applied: true } };
+          }
           if (body.type === "scenario.outcome") {
             if (!byId("domains", body.domainId)) return notFound("Домен");
             db.scenarioStatus = db.scenarioStatus || {};
@@ -5867,15 +6538,28 @@
             if (kinds.profileOf(u.kind, "vms.detector/1") && !((kinds.get(u.kind) || {}).events || []).some((e) => e.id === eventId)) {
               const cam = u.parentId ? store.get(u.parentId) : null;
               if (!cam || !kinds.profileOf(cam.kind, "vms.camera/1")) return problem(422, "VALIDATION_FAILED", "Детектор не под камерой", { field: "deviceId" });
-              if (eventId && eventId !== props(u).detectorKind) return problem(422, "VALIDATION_FAILED", `Детектор вида ${props(u).detectorKind} не поднимает событие ${eventId}`, { field: "eventId" });
-              eventId = props(u).detectorKind;
+              // С 0.40.0: детектор other с analyticsKind поднимает и события из x-events у analyticsKind вида (vms.detector/1 1.3)
+              const own = hDetector.eventsOf(u, pctx);
+              if (eventId && eventId !== props(u).detectorKind && !own.includes(eventId)) return problem(422, "VALIDATION_FAILED", `Детектор вида ${props(u).detectorKind} не поднимает событие ${eventId}`, { field: "eventId" });
+              eventId = eventId || props(u).detectorKind;
               match.detector = u.uid;
               if (eventId === "other" && props(u).template && !("template" in match)) match.template = props(u).template;
               u = cam;
             }
-            if (!((kinds.get(u.kind) || {}).events || []).some((e) => e.id === eventId)) return problem(422, "VALIDATION_FAILED", `У вида ${u.kind} нет события ${eventId}`, { field: "eventId" });
+            const evDecl = ((kinds.get(u.kind) || {}).events || []).find((e) => e.id === eventId);
+            if (!evDecl) return problem(422, "VALIDATION_FAILED", `У вида ${u.kind} нет события ${eventId}`, { field: "eventId" });
+            // С профиля vms.detector/1 1.10 (пробел C22): событие, которое объявил сам вид детектора (det.triggered), сервер пишет
+            // в журнал с deviceId детектора: история сработок — GET /journal?deviceId=<uid>&deviceMatch=exact&kind=det.triggered
+            if (kinds.profileOf(u.kind, "vms.detector/1")) {
+              const at = iso(now()), cam = u.parentId ? store.get(u.parentId) : null;
+              const j = { id: uuid("journal"), at, occurredAt: at, category: "info", level: jLevelOfSeverity(evDecl.severity), text: `${(evDecl.label || {}).text || eventId}: ${u.name}`, deviceId: u.uid, source: u.kind, kind: eventId };
+              if (cam) j.cameraId = cam.uid;
+              if (Object.keys(match).length) j.fields = clone(match);
+              journalAdd(j);
+              send("journal.event", { entityId: u.uid, payload: clone(j) });
+            }
             const ev = { source: "unit", event: eventId, match, deviceId: u.uid, at: iso(now()) };
-            const fits = (t) => Object.entries(t.match || {}).every(([k, v]) => k in match && JSON.stringify(match[k]) === JSON.stringify(v));
+            const fits = (t) => Object.entries(t.match || {}).every(([k, v]) => k in match && engine.same(v, match[k]));
             db.rules.filter((r) => ruleHears(r, (t) => engine.hears(t, eventId, u.uid) && fits(t)))
               .forEach((r) => fireDo(ruleStart(r, { via: "event", events: [ev], src: [u.uid] })));
             return { status: 200, body: { applied: true } };
@@ -6444,7 +7128,16 @@
       if (!route.test) tick();
       const key = method === "POST" && body && body.idempotencyKey ? `${method} ${path} ${body.idempotencyKey}` : null;
       answered.forEach((a, k) => now() - a.at >= IDEMPOTENCY_MS && answered.delete(k));
-      if (key && answered.has(key)) return clone(answered.get(key).res);
+      // С 0.51.0: тот же ключ с другим телом — 422 на ключ, ничего не выполняется. Тело — целиком, порядок ключей не важен
+      if (key && answered.has(key)) {
+        const was = answered.get(key);
+        return sameJson(was.body, body) ? clone(was.res) : problem(422, "VALIDATION_FAILED", "Этот idempotencyKey уже пришёл с другим телом запроса", { field: "/idempotencyKey" });
+      }
+      // Прогрев стенда (POST /test/warmup, с 0.51.0): чтения индекса отвечают 503 с Retry-After, как бэкенд, который запускается
+      if (!route.test && method === "GET" && warmUntil > now() && WARM_READS.has(operationId)) {
+        const sec = Math.max(1, Math.ceil((warmUntil - now()) / 1000));
+        return Object.assign(problem(503, "UPSTREAM_UNAVAILABLE", "Бэкенд запускается: индекс ещё не готов", { params: { reason: "starting", retryAfter: sec } }), { headers: { "Retry-After": String(sec) } });
+      }
       const audited = !route.test && method !== "GET" && !!operationId && !AUDIT_SKIP.has(operationId);
       if (!route.test) {
         reqActor = (db.access.users.find((u) => u.id === me) || {}).login || null;
@@ -6464,7 +7157,7 @@
         reqIp = null;
       }
       const out = { status: res.status, body: res.body === undefined ? null : res.body, headers: res.headers || {} };
-      if (key && res.status < 300) answered.set(key, { at: now(), res: clone(out) });
+      if (key && res.status < 300) answered.set(key, { at: now(), res: clone(out), body: clone(body) });
       return out;
     }
 

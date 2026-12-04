@@ -3,7 +3,8 @@ UiCheck(async ({ ok, until }) => {
   // Система объявила только часть контракта: форма поднимается, разделов без операций нет
   const stand = new URLSearchParams(location.search).get("api") || document.querySelector('meta[name="consolem-api"]');
   if (!stand) {
-    const drop = ["getSettings", "listRules", "listSchedules", "listDayGroups", "getModes", "getModeCurrent", "listMaintenanceWindows", "getAccess", "listJournal"];
+    // «Журнал» виден и без listJournal, если есть listOperations (запрос ngp 100935Z, п. 3): обе операции сняты
+    const drop = ["getSettings", "listRules", "listSchedules", "listDayGroups", "getModes", "getModeCurrent", "listMaintenanceWindows", "getAccess", "listJournal", "listOperations"];
     const f = document.createElement("iframe");
     f.style.cssText = "position:fixed;width:1200px;height:800px;left:-3000px";
     f.src = new URL(`index.html?drop=${drop.join(",")}`, document.baseURI).href;

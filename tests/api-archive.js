@@ -20,6 +20,8 @@
   const GB = 1024 ** 3;
   const v = (rec) => ({ "If-Match": `"${rec.version}"` });
   const U = (uid) => `/units/${uid}`;
+  // Версия записи набора — из API перед правкой и удалением (у чужой системы версия своя); v — для записей, прочитанных из API
+  const cur = async (env, rec) => ({ "If-Match": await env.etag(U(rec.uid || rec.id)) });
   const of = (kind) => FX.archives.find((a) => a.kind === kind);
   const edge = of("edge");
   const backup = of("backup");
@@ -77,7 +79,7 @@
     const local2 = await set(env, made, { recordMode: "always" });
     assert.eq(local2.properties.recordMode, "always", "режим правится");
     const a = FX.archives.find((x) => x.kind === "local");
-    field(await env.call("PATCH", U(a.id), { properties: { recordMode: "always" } }, v(a)), "VALIDATION_FAILED", P("recordMode"), "у локального поля нет");
+    field(await env.call("PATCH", U(a.id), { properties: { recordMode: "always" } }, await cur(env, a)), "VALIDATION_FAILED", P("recordMode"), "у локального поля нет");
     // «Авто»: null снимает поле, откат возвращает значение, откат «вернуть режим» — снова отсутствие поля
     assert.eq(archiveKind("edge").archiveModeDefault, "backup", "вид предлагает «при сбое»");
     const auto = await set(env, local2, { recordMode: null });
@@ -97,7 +99,7 @@
     assert.eq([row.recordMode, row.readOnly], ["backup", true], "строка");
     assert.ok(!(await get(env, cam.id)).properties.extraArchives, "у камеры другого сервера строки нет");
     field(await put(env, c, { extraArchives: [{ archiveId: edge.id, recordMode: "backup", stream: "main" }] }), "NOT_SUPPORTED", P("extraArchives"), "строку не посылают");
-    await env.ok("PATCH", U(edge.id), { properties: { recordMode: "always" } }, v(edge));
+    await env.ok("PATCH", U(edge.id), { properties: { recordMode: "always" } }, await cur(env, edge));
     const c2 = await get(env, c.uid);
     assert.eq(c2.properties.extraArchives.find((x) => x.archiveId === edge.id).recordMode, "always", "строка показывает режим архива");
     assert.ok(c2.version !== c.version, "видимое изменилось — версия тоже");
@@ -138,8 +140,8 @@
   test("Архив не принимает записи: новая привязка — отказ, инциденты всегда false", async () => {
     const env = await makeEnv();
     assert.eq(incidents.admits, false, "инциденты");
-    field(await env.call("PATCH", U(incidents.id), { properties: { admits: true } }, v(incidents)), "VALIDATION_FAILED", P("admits"), "инциденты всегда false");
-    const off = await env.ok("PATCH", U(local.id), { properties: { admits: false } }, v(local));
+    field(await env.call("PATCH", U(incidents.id), { properties: { admits: true } }, await cur(env, incidents)), "VALIDATION_FAILED", P("admits"), "инциденты всегда false");
+    const off = await env.ok("PATCH", U(local.id), { properties: { admits: false } }, await cur(env, local));
     assert.eq(off.properties.admits, false, "выключено");
     const free = FX.devices.find((d) => d.type === "camera" && d.serverId === local.serverId && d.archiveId !== local.id);
     if (free) field(await put(env, await get(env, free.id), { archiveId: local.id, recordMode: "always" }), "VALIDATION_FAILED", P("archiveId"), "новая камера");
@@ -152,7 +154,7 @@
     const env = await makeEnv();
     const vol = FX.volumes.find((x) => x.sizeBytes > 2 * GB && x.shrinkPendingBytes == null);
     const less = vol.sizeBytes - GB;
-    const patch = (properties, rec) => env.call("PATCH", U(vol.id), { properties }, v(rec || vol));
+    const patch = async (properties, rec) => env.call("PATCH", U(vol.id), { properties }, rec ? v(rec) : await cur(env, vol));
     field(await patch({ sizeBytes: less }), "VALIDATION_FAILED", P("sizeBytes"), "без подтверждения");
     field(await patch({ sizeBytes: less, confirmShrinkBytes: less + 1 }), "VALIDATION_FAILED", P("confirmShrinkBytes"), "другое число");
     const res = (await patch({ sizeBytes: less, confirmShrinkBytes: less })).body;
@@ -166,7 +168,7 @@
     const env = await makeEnv();
     const vol = FX.volumes.find((x) => x.shrinkPendingBytes != null);
     const n = vol.shrinkPendingBytes;
-    const res = await env.ok("PATCH", U(vol.id), { properties: { sizeBytes: n, confirmShrinkBytes: n } }, v(vol));
+    const res = await env.ok("PATCH", U(vol.id), { properties: { sizeBytes: n, confirmShrinkBytes: n } }, await cur(env, vol));
     assert.eq([res.properties.sizeBytes, "shrinkPendingBytes" in ((res.status || {}).observed || {})], [n, false], "подтверждено, ожидания нет");
     const off = await env.ok("PATCH", U(vol.id), { properties: { enabled: false } }, v(res));
     assert.eq([off.properties.enabled, off.properties.state], [false, "off"], "выключен");
@@ -175,6 +177,108 @@
     const on = (await get(env, vol.id)).properties;
     assert.eq([on.state, on.enabled ?? true], ["ready", true], "снова готов");
   }, { needs: ["patchUnit", "kind:volume"] });
+
+  test("Том: с записями (профиль 1.3) — findVolumes называет тома, attachExisting подключает без форматирования; без поля — как раньше; нет тома или не тот тип — 422", async () => {
+    const env = await makeEnv();
+    const srv = FX.servers.find((s) => s.allocated && s.online && s.disks.filter((d) => !d.system && !FX.volumes.some((x) => x.disk === d.disk && FX.archives.some((a) => a.id === x.archiveId && a.serverId === s.id))).length >= 2);
+    const find = async (kind, params) => (await env.ok("POST", `/kinds/${kind}/actions/findVolumes`, { params })).result.items;
+    const items = await find("archive.local", { serverId: srv.id });
+    assert.ok(items.length > 0 && items.every((f) => f.recordsFrom && f.recordsTo && f.archiveName && f.serverName && typeof f.recordsVisible === "boolean"), "тома с периодом, прежним хранилищем и сервером записи");
+    const usedAt = (f) => FX.volumes.some((x) => x.disk === f.disk && (x.mode || "file") === f.mode && (x.dir || "") === (f.dir || "") && (x.file || "") === (f.file || "") && FX.archives.some((a) => a.id === x.archiveId && a.serverId === srv.id));
+    assert.ok(!items.some(usedAt), "подключённых томов в списке нет");
+    const part = items.find((f) => f.mode === "part"), obj = items.find((f) => f.storage === "object");
+    const arch = (vol, storage) => ({ kind: "archive.local", parentId: srv.id, name: "С записями", properties: { storage: storage || "block", encrypted: false, retentionDays: 30, provider: null },
+      children: [{ kind: "volume", name: vol.disk, properties: Object.assign({ disk: vol.disk, sizeBytes: GB, mode: vol.mode }, vol.dir ? { dir: vol.dir } : {}, vol.file ? { file: vol.file } : {}, vol.attach ? { attachExisting: true } : {}) }] });
+    // Чужой адрес и не тот тип хранения — общий 422 с причиной
+    const bad = await create(env, arch({ disk: part.disk, mode: "dir", dir: "Z:\\Нет", attach: true }));
+    assert.eq([bad.failed[0].code, bad.failed[0].field, (bad.failed[0].params || {}).reason], ["VALIDATION_FAILED", "/children/0/properties/attachExisting", "notFound"], "нет тома по адресу");
+    const mis = await create(env, arch(Object.assign({}, obj, { attach: true }), "block"));
+    assert.eq([mis.failed[0].code, mis.failed[0].field, (mis.failed[0].params || {}).reason], ["VALIDATION_FAILED", "/children/0/properties/attachExisting", "storageMismatch"], "объектный том у блочного");
+    // С полем — «Готов», объём и период тома, поле не хранится
+    const made = await create(env, arch(Object.assign({}, part, { attach: true })));
+    assert.eq(made.failed.length, 0, "хранилище с томом создано");
+    const vol = made.done[0].units.find((u) => u.kind === "volume");
+    const got = await get(env, vol.uid);
+    assert.eq([got.properties.state, got.properties.sizeBytes, got.properties.recordsFrom, got.properties.recordsTo, "attachExisting" in got.properties], ["ready", part.sizeBytes, part.recordsFrom, part.recordsTo, false], "том с записями: не unfmt, период тома");
+    assert.ok(!(await find("archive.local", { serverId: srv.id })).some((f) => f.disk === part.disk), "подключённый том больше не найден");
+    // Без поля — раздел подключается неотформатированным, как раньше
+    const other = (await find("archive.local", { serverId: srv.id })).find((f) => f.mode === "part");
+    if (other) {
+      const plain = await create(env, arch(other));
+      assert.eq((await get(env, plain.done[0].units.find((u) => u.kind === "volume").uid)).properties.state, "unfmt", "без attachExisting — unfmt");
+    }
+    // Форматирование стирает записи и период
+    await env.ok("POST", `${U(vol.uid)}/actions/format`, { params: {} });
+    const fm = await get(env, vol.uid);
+    assert.eq(["recordsFrom" in fm.properties, "recordsTo" in fm.properties], [false, false], "после форматирования периода нет");
+    // NAS: путь и учётная запись обязательны; файлы .afs — блочные
+    assert.status(await env.call("POST", "/kinds/archive.network/actions/findVolumes", { params: { disk: "\\\\nas01\\vms" } }), 422, "VALIDATION_FAILED", "NAS без учётной записи");
+    const nas = await find("archive.network", { disk: "\\\\nas01\\old", login: "svc", serverId: srv.id });
+    assert.ok(nas.some((f) => f.file && f.storage === "block") && nas.some((f) => f.mode === "dir" && f.storage === "object"), "в папке NAS — файлы .afs и папка объектного");
+    assert.status(await env.call("POST", "/kinds/archive.local/actions/findVolumes", { params: {} }), 422, "VALIDATION_FAILED", "локальное без сервера");
+  }, { needs: ["createUnits", "runKindAction", "runUnitAction", "kind:volume", "kind:archive.local", "action:archive.local/findVolumes", "prop:volume.attachExisting"], since: "1.3" });
+
+  // Пробел F92: том с записями ищут в папке, которую назвал человек (профиль 1.4, параметр path)
+  test("Том: findVolumes с папкой (профиль 1.4) — только тома в папке и в подпапках; корень диска — все тома диска; без папки — как раньше", async () => {
+    const env = await makeEnv();
+    const srv = FX.servers.find((s) => s.allocated && s.online && s.disks.filter((d) => !d.system).length >= 2);
+    const find = async (params) => (await env.ok("POST", "/kinds/archive.local/actions/findVolumes", { params })).result.items;
+    const all = await find({ serverId: srv.id });
+    const f = all.find((x) => x.mode === "file"), disk = f.disk;
+    const inDir = await find({ serverId: srv.id, path: f.dir });
+    assert.ok(inDir.length > 0 && inDir.every((x) => x.mode === "file" && x.dir === f.dir), "в папке файла — только файлы этой папки");
+    const root = await find({ serverId: srv.id, path: disk + "\\" });
+    assert.eq(root.length, all.filter((x) => x.disk === disk).length, "корень диска — все тома этого диска");
+    assert.eq((await find({ serverId: srv.id, path: f.dir.toLowerCase() + "\\" })).length, inDir.length, "регистр и косая черта в конце не важны");
+    assert.eq((await find({ serverId: srv.id, path: disk })).length, root.length, "«D:» без косой черты — корень диска");
+    assert.eq((await find({ serverId: srv.id, path: f.dir.replace(/\\/g, "/") })).length, inDir.length, "прямая косая черта — тот же путь");
+    assert.eq((await find({ serverId: srv.id, path: disk + "\\Нет такой папки" })).length, 0, "пустая папка — пустой список");
+    assert.eq((await find({ serverId: srv.id, path: "" })).length, all.length, "пустой path — все тома, как раньше");
+  }, { needs: ["runKindAction", "kind:archive.local", "action:archive.local/findVolumes"], layer: "profile:vms.volume/1", since: "1.4" });
+
+  // Пробел F94: папки NAS по учётной записи (профиль 1.5, команда listFolders вида archive.network)
+  test("Том: listFolders (профиль 1.5) — общие папки NAS, подпапки по алфавиту, папка с томом хранилища — с archiveId, неверный путь и нет учётной записи — 422", async () => {
+    const env = await makeEnv();
+    const run = (params) => env.call("POST", "/kinds/archive.network/actions/listFolders", { params });
+    const list = async (params) => (await env.ok("POST", "/kinds/archive.network/actions/listFolders", { params })).result.items;
+    const shares = await list({ disk: "\\\\nas01", login: "svc" });
+    assert.ok(shares.length > 0 && shares.every((f) => f.path === "\\\\nas01\\" + f.name), "у сервера NAS — общие папки, путь — сервер и имя");
+    const sub = await list({ disk: "\\\\nas01\\vms\\", login: "svc", password: "x" });
+    assert.ok(sub.length > 0 && sub.every((f) => f.path === "\\\\nas01\\vms\\" + f.name), "подпапки: путь без косой черты в конце");
+    assert.eq(sub.map((f) => f.name), sub.map((f) => f.name).slice().sort((a, b) => a.localeCompare(b, "ru")), "по алфавиту");
+    assert.ok((await list({ disk: "//nas01/vms", login: "svc" })).every((f) => f.path.startsWith("//nas01/vms/")), "прямая косая черта — ответ в той же записи");
+    // Каждая папка, где лежит том хранилища NAS, — с archiveId хранилища, чей том там лежит; регистр пути не важен
+    const nasVols = FX.volumes.filter((v) => FX.archives.some((a) => a.id === v.archiveId && a.kind === "network") && /^\\\\[^\\]+\\.+/.test(v.disk || ""));
+    assert.ok(nasVols.length > 0, "в наборе есть тома NAS");
+    for (const v of nasVols) {
+      const at = v.disk.replace(/[\\]+$/, ""), parent = at.replace(/\\[^\\]+$/, "");
+      const hit = (await list({ disk: parent.toUpperCase(), login: "svc" })).find((f) => f.path.toLowerCase() === at.toLowerCase());
+      assert.ok(hit && FX.volumes.some((x) => x.archiveId === hit.archiveId && x.disk.replace(/[\\]+$/, "").toLowerCase() === at.toLowerCase()), `папка ${at} — с archiveId хранилища, чей том в ней`);
+    }
+    assert.ok((await list({ disk: "\\\\nas01\\vms", login: "svc" })).every((f) => !f.archiveId), "в папке без томов — без archiveId");
+    for (const disk of ["nas01\\vms", "D:\\Axxon", "\\\\", ""]) {
+      const r = await run({ disk, login: "svc" });
+      assert.status(r, 422, "VALIDATION_FAILED", `неверный путь «${disk}»`);
+      if (disk) assert.eq([r.body.field, (r.body.params || {}).reason], ["/params/disk", "format"], `неверный путь «${disk}»: поле и причина`);
+    }
+    for (const login of [undefined, "  "]) {
+      const r = await run(Object.assign({ disk: "\\\\nas01\\vms" }, login == null ? {} : { login }));
+      assert.status(r, 422, "VALIDATION_FAILED", "без учётной записи");
+      assert.ok(/login/.test(String(r.body.field)), `без учётной записи: поле login, а не ${r.body.field}`);
+    }
+    assert.status(await env.call("POST", "/kinds/archive.local/actions/listFolders", { params: { disk: "\\\\nas01", login: "svc" } }), 404, "NOT_FOUND", "у локального команды нет");
+  }, { needs: ["runKindAction", "kind:archive.network", "action:archive.network/listFolders"], layer: "profile:vms.volume/1", since: "1.5" });
+
+  test("Том: «только чтение» (профиль 1.2) — writeStopped хранится, состояние не меняется, откат возвращает запись", async () => {
+    const env = await makeEnv();
+    const vol = FX.volumes.find((x) => x.state === "ready" && x.enabled !== false && !x.writeStopped && x.shrinkPendingBytes == null);
+    const ro = await env.ok("PATCH", U(vol.id), { properties: { writeStopped: true } }, await cur(env, vol));
+    assert.eq([ro.properties.writeStopped, ro.properties.state, ro.properties.enabled ?? true], [true, "ready", true], "только чтение: том включён и готов");
+    assert.eq((await get(env, vol.id)).properties.writeStopped, true, "сервер хранит значение");
+    const back = await env.finished((await env.ok("POST", `/operations/${(await lastOp(env)).id}/revert`)).id);
+    assert.eq(back.ok, 1, "откатывается");
+    assert.eq((await get(env, vol.id)).properties.writeStopped ?? false, false, "запись снова идёт");
+  }, { needs: ["patchUnit", "kind:volume", "prop:volume.writeStopped"], since: "1.2" });
 
   // replica: источник — встроенное хранилище или другой архив этой камеры
   const devs = FX.devices;
@@ -370,6 +474,34 @@
     assert.ok(!("preRecordSec" in plain.properties.extraArchives[0]), "строка без поля — своя предзапись снята, строка берёт значение камеры");
   }, { needs: ["patchUnit", "kind:camera"] });
 
+  test("Прореживание и дни записи (профиль 1.3): decimation своё у камеры и строки; depthDays пишет сервер и переносит с архивом", async () => {
+    const env = await makeEnv();
+    const d = FX.devices.find((x) => x.type === "camera" && x.depthDays != null && (x.extraArchives || []).some((y) => y.depthDays != null && !y.readOnly));
+    assert.ok(d, "в наборе есть камера с днями записи у основной записи и у строки");
+    const c = await get(env, d.id);
+    const row = c.properties.extraArchives.find((y) => y.depthDays != null && !y.readOnly);
+    const mainDays = c.status.observed.depthDays, rowDays = row.depthDays;
+    const rows = (over) => c.properties.extraArchives.filter((y) => !y.readOnly).map((y) => {
+      const r = Object.assign({}, y);
+      ["state", "reason", "replicaLagSec", "depthDays", "readOnly"].forEach((k) => delete r[k]);
+      return y.archiveId === row.archiveId ? Object.assign(r, over) : r;
+    });
+    const res = await set(env, c, { decimation: "keyframes", extraArchives: rows({ decimation: "60s", depthDays: 999 }) });
+    const r1 = res.properties.extraArchives.find((y) => y.archiveId === row.archiveId);
+    assert.eq([res.properties.decimation, r1.decimation, r1.depthDays, res.status.observed.depthDays], ["keyframes", "60s", rowDays, mainDays], "прореживание своё у камеры и строки; дни записи от клиента сервер не берёт");
+    field(await put(env, res, { decimation: "15s" }), "VALIDATION_FAILED", P("decimation"), "незнакомое прореживание — отказ");
+    assert.status(await put(env, res, { depthDays: 1 }), 422, "VALIDATION_FAILED", "дни записи — поле сервера, не свойство камеры");
+    const plain = await set(env, res, { decimation: null });
+    assert.ok(!("decimation" in plain.properties), "null — все кадры, поля нет");
+    // Основной архив и строка меняются местами: дни записи идут вместе со своим архивом
+    const oldMain = plain.properties.archiveId, back = plain.properties.extraArchives.find((y) => y.archiveId === row.archiveId);
+    const swapRows = plain.properties.extraArchives.filter((y) => !y.readOnly && y.archiveId !== row.archiveId).map((y) => ({ archiveId: y.archiveId, recordMode: y.recordMode, stream: y.stream }))
+      .concat([{ archiveId: oldMain, recordMode: plain.properties.recordMode === "replica" ? "always" : plain.properties.recordMode, stream: plain.properties.stream || "main" }]);
+    const sw = await set(env, plain, { archiveId: row.archiveId, recordMode: back.recordMode === "replica" ? "always" : back.recordMode, replicaFrom: null, extraArchives: swapRows });
+    const was = sw.properties.extraArchives.find((y) => y.archiveId === oldMain);
+    assert.eq([sw.status.observed.depthDays, was && was.depthDays], [rowDays, mainDays], "дни записи перешли вместе с архивом");
+  }, { needs: ["patchUnit", "kind:camera", "prop:camera.decimation", "profileProp:vms.camera/1.depthDays"], layer: "profile:vms.camera/1", since: "1.3" });
+
   test("Микрофон записи: запись mic этой камеры, null — первый", async () => {
     const env = await makeEnv();
     const c = FX.devices.find((d) => d.type === "camera" && FX.devices.filter((x) => x.type === "mic" && x.parentId === d.id).length > 1);
@@ -467,6 +599,38 @@
     assert.ok(!("recordingTarget" in seen(off)) && !("serverId" in off.body.properties), "снято");
     field(await put({ serverId: server.id, copies: [] }, FX.devices.find((x) => x.type === "det").id), "NOT_SUPPORTED", "/kind", "не камера");
   }, { needs: ["putUnitRecordingTarget"] });
+
+  // Пункт B1 (профиль 1.9): архив тревог оператора — один из архивов записи камеры
+  test("Архив тревог alarmArchiveId (профиль 1.9): один из архивов записи камеры, другой — 422; правка архивов, которая снимает его, проходит, и значения нет; без поля — как раньше", async () => {
+    const env = await makeEnv();
+    const d = FX.devices.find((x) => x.type === "camera" && x.archiveId && (x.extraArchives || []).length);
+    let c = await get(env, d.id);
+    assert.ok(!("alarmArchiveId" in c.properties), "без поля — тревоги в основной архив");
+    const extra = d.extraArchives[0].archiveId;
+    const other = FX.archives.find((a) => a.id !== d.archiveId && !d.extraArchives.some((x) => x.archiveId === a.id)).id;
+    const no = await env.call("PATCH", U(d.id), { properties: { alarmArchiveId: other } }, v(c));
+    field(no, "VALIDATION_FAILED", P("alarmArchiveId"), "архив, куда камера не пишет");
+    c = await env.ok("PATCH", U(d.id), { properties: { alarmArchiveId: extra } }, v(c));
+    assert.eq(c.properties.alarmArchiveId, extra, "архив тревог — дополнительный архив камеры");
+    c = await env.ok("PATCH", U(d.id), { properties: { alarmArchiveId: d.archiveId } }, v(c));
+    assert.eq(c.properties.alarmArchiveId, d.archiveId, "или основной");
+    c = await env.ok("PATCH", U(d.id), { properties: { alarmArchiveId: extra } }, v(c));
+    const rows = d.extraArchives.filter((x) => x.archiveId !== extra).map((x) => JSON.parse(JSON.stringify(x)));
+    c = await env.ok("PATCH", U(d.id), { properties: { extraArchives: rows } }, v(c));
+    assert.ok(!("alarmArchiveId" in (await get(env, d.id)).properties), "архив сняли с камеры — архива тревог нет, тревоги в основной");
+  }, { needs: ["patchUnit", "prop:camera.alarmArchiveId"], since: "1.9" });
+
+  test("Архив тревог alarmArchiveId (профиль 1.9): архив сняли с камеры и вернули — архивом тревог он сам не становится", async () => {
+    const env = await makeEnv();
+    const d = FX.devices.find((x) => x.type === "camera" && x.archiveId && (x.extraArchives || []).length);
+    const extra = d.extraArchives[0].archiveId;
+    const all = JSON.parse(JSON.stringify(d.extraArchives));
+    let c = await env.ok("PATCH", U(d.id), { properties: { alarmArchiveId: extra } }, v(await get(env, d.id)));
+    c = await env.ok("PATCH", U(d.id), { properties: { extraArchives: all.filter((x) => x.archiveId !== extra) } }, v(c));
+    c = await env.ok("PATCH", U(d.id), { properties: { extraArchives: all } }, v(c));
+    assert.ok((c.properties.extraArchives || []).some((x) => x.archiveId === extra), "архив снова у камеры");
+    assert.ok(!("alarmArchiveId" in (await get(env, d.id)).properties), "архива тревог нет, тревоги в основной");
+  }, { needs: ["patchUnit", "prop:camera.alarmArchiveId"], since: "1.9" });
 
   ApiTest.loaded("api-archive.js");
 })();
