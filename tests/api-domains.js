@@ -233,6 +233,176 @@
     assert.status(await env.call("POST", "/operations", { idempotencyKey: key(), items: [{ uid: nobody, move: d1.id }], expectedVersions: { [nobody]: "1" } }), 422, "VALIDATION_FAILED", "неизвестный сервер: объекта шага нет");
   }, { needs: ["createOperation", "implements:vms.server/1"] });
 
+  // Пункт F90 (контракт 0.62.0): приём недоступного сервера ждёт связи — флаг waitLink шага move. Без флага — как раньше
+  const offUnalloc = FX.servers.filter((s) => !s.allocated && s.online === false && s.domainId === d1.id && s.class !== "camera");
+  const fp = (s) => (s.fingerprint ? { fingerprint: s.fingerprint } : {});
+  test("Серверы: приём с waitLink (0.62.0) — сервер без связи: шаг ждёт (waitsFor link), остальные шаги выполнены, объект занят; отмена — cancel, сервер не принят; без waitLink — сразу, как раньше", async () => {
+    const [off, off2] = offUnalloc;
+    if (!off2) return "в наборе нет двух нераспределённых серверов без связи";
+    const env = await makeEnv();
+    const ev = await vers(env, [off.id, inDomain.id, off2.id]);
+    // waitLink и checkLicense — только у переноса
+    for (const flag of ["waitLink", "checkLicense"]) {
+      const bad = await env.call("POST", "/operations", { idempotencyKey: key(), items: [{ uid: inDomain.id, patch: { name: "x" }, [flag]: true }], expectedVersions: { [inDomain.id]: ev[inDomain.id] } });
+      assert.status(bad, 422, "VALIDATION_FAILED", `${flag} без move`);
+      assert.eq(bad.body.field, `/items/0/${flag}`, `${flag}: указатель`);
+    }
+    // С wait: мгновенный шаг выполнен в запросе, шаг приёма ждёт связи — 202, операция идёт
+    const res = await env.call("POST", "/operations", { idempotencyKey: key(), wait: true, items: [
+      { uid: off.id, move: d1.id, params: fp(off), waitLink: true },
+      { uid: inDomain.id, patch: { name: "Сервер — пока ждём" } },
+    ], expectedVersions: { [off.id]: ev[off.id], [inDomain.id]: ev[inDomain.id] } });
+    assert.status(res, 202, null, "шаг ждёт связи: 202");
+    const op = res.body;
+    assert.eq([op.state, op.items.map((x) => [x.state, x.waitsFor || null])], ["running", [["wait", "link"], ["ok", null]]], "операция идёт, шаг приёма ждёт связи, правка выполнена");
+    await env.wait(3);
+    const still = await env.ok("GET", `/operations/${op.id}`);
+    assert.eq([still.state, still.items[0].state, still.items[0].waitsFor, still.done], ["running", "wait", "link", 1], "связи нет — шаг всё ещё ждёт");
+    assert.eq((await env.ok("GET", U(off.id))).properties.allocated, false, "пока ждёт — не принят");
+    const busy = await env.call("POST", "/operations", { idempotencyKey: key(), items: [{ uid: off.id, patch: { name: "x" } }], expectedVersions: { [off.id]: ev[off.id] } });
+    assert.status(busy, 409, "BUSY", "сервер, который ждёт связи, занят");
+    const cancelled = await env.ok("POST", `/operations/${op.id}/cancel`, {});
+    assert.eq([cancelled.state, cancelled.items[0].state, "waitsFor" in cancelled.items[0], cancelled.items[1].state], ["done", "cancel", false, "ok"], "отмена: шаг приёма — cancel, правка осталась");
+    assert.eq((await env.ok("GET", U(off.id))).properties.allocated, false, "отменён — не принят");
+    // Тот же запрос без waitLink — как до 0.62.0: сервер без связи принят сразу
+    const old = await env.call("POST", "/operations", { idempotencyKey: key(), wait: true, items: [{ uid: off2.id, move: d1.id, params: fp(off2) }], expectedVersions: { [off2.id]: ev[off2.id] } });
+    assert.status(old, 200, null, "без waitLink: 200, операция законченная");
+    assert.eq([old.body.state, old.body.items.map((x) => [x.state, x.code, "waitsFor" in x])], ["done", [["ok", null, false]]], "шаг выполнен сразу");
+    assert.eq((await env.ok("GET", U(off2.id))).properties.allocated, true, "без waitLink — принят без связи");
+  }, { needs: ["createOperation", "getOperation", "cancelOperation", "implements:vms.server/1"] });
+
+  test("Серверы: приём с waitLink (0.62.0) — связь появилась (unit.link): шаг выполняется, operation.progress, сервер принят", async () => {
+    const [off] = offUnalloc;
+    if (!off) return "в наборе нет нераспределённого сервера без связи";
+    const env = await makeEnv();
+    const seen = [];
+    const stop = ApiTest.subscribeForTest((m) => seen.push(m));
+    await ApiTest.settle();
+    const res = await env.call("POST", "/operations", { idempotencyKey: key(), items: [{ uid: off.id, move: d1.id, params: fp(off), waitLink: true }], expectedVersions: await vers(env, [off.id]) });
+    assert.status(res, 202, null, "POST /operations");
+    await env.wait(3);
+    const waiting = await env.ok("GET", `/operations/${res.body.id}`);
+    assert.eq([waiting.state, waiting.items[0].state, waiting.items[0].waitsFor], ["running", "wait", "link"], "ждёт связи");
+    assert.eq(await env.ok("POST", "/test/events", { type: "unit.link", deviceId: off.id, online: true }), { applied: true }, "связь появилась");
+    const done = await env.finished(res.body.id);
+    assert.eq([done.items[0].state, done.items[0].code, "waitsFor" in done.items[0]], ["ok", null, false], "шаг выполнен");
+    const s = await env.ok("GET", U(off.id));
+    assert.eq([s.properties.allocated, s.domainId, s.status.link], [true, d1.id, "online"], "сервер на связи и принят");
+    await ApiTest.settle();
+    stop();
+    assert.ok(seen.some((m) => m.type === "operation.progress" && m.entityId === res.body.id && m.payload.item.state === "ok"), "operation.progress шага");
+  }, { needs: ["createOperation", "getOperation", "testEvent", "implements:vms.server/1"] });
+
+  // Пункт F89 (контракт 0.62.0): функция лицензии servers — серверы, принятые в домен; checkLicense шага move проверяет место
+  const licRow = async (env, dom) => (await env.list(`/licenses?domainId=${dom}`)).find((l) => l.kind === "servers");
+  // Домен ключа с функцией servers без места и домен с местом — по строкам /licenses?domainId=
+  async function licDomains(env) {
+    const doms = (await units(env, "kind=domain")).map((u) => u.uid);
+    const rows = await Promise.all(doms.map((d) => licRow(env, d)));
+    return {
+      full: doms.find((d, i) => rows[i] && rows[i].total != null && rows[i].used >= rows[i].total),
+      free: doms.find((d, i) => rows[i] && (rows[i].total == null || rows[i].used < rows[i].total)),
+    };
+  }
+  const licStep = (s, dom, extra) => ({ uid: s.id, move: dom, params: fp(s), ...extra });
+  const spareServers = FX.servers.filter((s) => !s.allocated && s.online !== false && s.class !== "camera");
+  test("Серверы: приём с checkLicense (0.62.0) — в домене без места в лицензии servers отказ LICENSE_EXCEEDED; камера w2c и уже принятый — без проверки; retry-failed после освобождения места — принят; без флага — принят, как раньше; /licenses считает серверы домена", async () => {
+    const env = await makeEnv();
+    const { full, free } = await licDomains(env);
+    if (!full || !free) return "в наборе нет домена с лицензией servers без места и домена с местом";
+    const [a, b, e] = spareServers;
+    if (!e) return "в наборе нет трёх нераспределённых серверов на связи";
+    const before = await licRow(env, full);
+    assert.eq(before.ownersTotal, before.used, "used — серверы, принятые в домен");
+    const run = async (items) => env.runOperation({ idempotencyKey: key(), items, expectedVersions: await vers(env, items.map((x) => x.uid)) });
+    const refused = await run([licStep(a, full, { checkLicense: true })]);
+    assert.eq([refused.items[0].state, refused.items[0].code, refused.items[0].params], ["fail", "LICENSE_EXCEEDED", { kind: "servers", used: before.used, total: before.total }], "места нет: отказ шага");
+    assert.eq((await env.ok("GET", U(a.id))).properties.allocated, false, "сервер не принят");
+    assert.eq((await licRow(env, full)).used, before.used, "занято не изменилось");
+    // Сервер вида camera (камера w2c) после приёма — камера: места сервера не занимает, проверки нет
+    const cam = FX.servers.find((s) => !s.allocated && s.class === "camera");
+    if (cam) {
+      const op = await run([licStep(cam, full, { checkLicense: true })]);
+      assert.eq(op.items.map((x) => [x.state, x.code]), [["ok", null]], "камера w2c принята и без места в лицензии");
+      assert.eq((await licRow(env, full)).used, before.used, "камера w2c места сервера не заняла");
+    }
+    // Уже принятый в этот домен сервер места не добавляет: проверки нет
+    const mine = (await units(env, `implements=vms.server/1&domainId=${full}`)).find((u) => u.properties.allocated && u.status.link === "online" && before.owners.includes(u.uid));
+    const fpOf = (u) => (u.properties.fingerprint ? { fingerprint: u.properties.fingerprint } : {});
+    let op = await run([{ uid: mine.uid, move: full, params: fpOf(mine), checkLicense: true }]);
+    assert.eq(op.items.map((x) => [x.state, x.code]), [["ok", null]], "уже принятый — без проверки");
+    // Место освободилось — retry-failed повторяет шаг move с тем же флагом
+    op = await run([{ uid: mine.uid, move: null }]);
+    assert.eq(op.items.map((x) => x.state), ["ok"], "сервер исключён");
+    assert.eq((await licRow(env, full)).used, before.used - 1, "место освободилось");
+    const again = await env.call("POST", `/operations/${refused.id}/retry-failed`, {});
+    assert.status(again, 202, null, "retry-failed");
+    const retried = await env.finished(again.body.id);
+    assert.eq(retried.items.map((x) => [x.state, x.code]), [["ok", null]], "повтор шага move — принят");
+    assert.eq([(await env.ok("GET", U(a.id))).properties.allocated, (await licRow(env, full)).used], [true, before.used], "сервер принят, место занято");
+    // Шаг move без новых флагов retry-failed не повторяет — как до 0.62.0
+    const lost = await run([licStep(b, UNKNOWN_DOMAIN)]);
+    assert.eq(lost.items.map((x) => [x.state, x.code]), [["fail", "NOT_FOUND"]], "перенос без флагов: отказ шага");
+    const oldRetry = await env.call("POST", `/operations/${lost.id}/retry-failed`, {});
+    assert.status(oldRetry, 202, null, "retry-failed шага без флагов");
+    assert.eq((await env.finished(oldRetry.body.id)).items.map((x) => [x.state, x.code]), [["fail", "NOT_SUPPORTED"]], "шаг move без флагов — NOT_SUPPORTED, как раньше");
+    // Тот же шаг без checkLicense — как до 0.62.0: лицензию перенос не проверяет
+    op = await run([licStep(b, full)]);
+    assert.eq(op.items.map((x) => [x.state, x.code]), [["ok", null]], "без флага — принят");
+    const after = await licRow(env, full);
+    assert.eq([after.used, after.owners.includes(b.id)], [before.used + 1, true], "занято в домене выросло, сервер — среди владельцев");
+    // Домен с местом — принят и с флагом
+    const freeBefore = await licRow(env, free);
+    op = await run([licStep(e, free, { checkLicense: true })]);
+    assert.eq(op.items.map((x) => [x.state, x.code]), [["ok", null]], "место есть — принят");
+    assert.eq((await licRow(env, free)).used, freeBefore.used + 1, "занято в домене выросло");
+    const sys = (await env.list("/licenses")).find((l) => l.kind === "servers");
+    const keys = await env.list("/licenses/keys");
+    assert.eq(sys.used, keys.flatMap((k) => k.features.filter((f) => f.code === "servers")).reduce((n, f) => n + f.used, 0), "система: сумма ключей");
+  }, { needs: ["createOperation", "getOperation", "retryFailedOperation", "listLicenses", "listLicenseKeys", "listUnits", "implements:vms.server/1"] });
+
+  test("Серверы: приём с checkLicense (0.62.0) — пул ключа занят: отказ LICENSE_EXCEEDED с занятым и всего по пулу, хотя в строке домена место есть", async () => {
+    const probe = await makeEnv();
+    const { free } = await licDomains(probe);
+    const keys = await probe.list("/licenses/keys");
+    const k = keys.find((x) => x.domainIds.includes(free) && x.features.some((f) => f.code === "servers"));
+    const s = spareServers[0];
+    if (!k || !s || !(FX.licenseKeys || []).some((x) => x.id === k.id)) return "в наборе нет ключа с функцией servers";
+    const pool = k.features.find((f) => f.code === "servers").used;
+    // Пул ключа — ровно занятое: строка домена без лимита показывает место, пул — нет
+    const licenseKeys = FX.licenseKeys.map((x) => (x.id !== k.id ? x : Object.assign({}, x, { features: x.features.map((f) => (f.code === "servers" ? Object.assign({}, f, { total: pool }) : f)) })));
+    const env = await makeEnv({ fixturePatch: { licenseKeys } });
+    const row = await licRow(env, free);
+    if (row.total != null && row.used >= row.total) return "в домене ключа нет места и по строке домена";
+    const op = await env.runOperation({ idempotencyKey: key(), items: [licStep(s, free, { checkLicense: true })], expectedVersions: await vers(env, [s.id]) });
+    assert.eq([op.items[0].state, op.items[0].code, op.items[0].params], ["fail", "LICENSE_EXCEEDED", { kind: "servers", used: pool, total: pool }], "пул занят: отказ, params — пул");
+    assert.eq((await env.ok("GET", U(s.id))).properties.allocated, false, "сервер не принят");
+  }, { needs: ["createOperation", "listLicenses", "listLicenseKeys", "implements:vms.server/1"] });
+
+  test("Серверы: приём с waitLink (0.62.0) — пауза и продолжение операции ожидание не снимают; связь появилась — шаг выполнен", async () => {
+    const [off] = offUnalloc;
+    if (!off) return "в наборе нет нераспределённого сервера без связи";
+    const env = await makeEnv();
+    const res = await env.call("POST", "/operations", { idempotencyKey: key(), items: [{ uid: off.id, move: d1.id, params: fp(off), waitLink: true }], expectedVersions: await vers(env, [off.id]) });
+    assert.status(res, 202, null, "POST /operations");
+    const paused = await env.ok("POST", `/operations/${res.body.id}/pause`, {});
+    assert.eq([paused.state, paused.items[0].state, paused.items[0].waitsFor], ["paused", "wait", "link"], "пауза: шаг ждёт связи");
+    await env.ok("POST", "/test/events", { type: "unit.link", deviceId: off.id, online: true });
+    await env.wait(3);
+    assert.eq((await env.ok("GET", `/operations/${res.body.id}`)).state, "paused", "на паузе шаг не выполняется и при связи");
+    await env.ok("POST", "/test/events", { type: "unit.link", deviceId: off.id, online: false });
+    const resumed = await env.ok("POST", `/operations/${res.body.id}/resume`, {});
+    assert.eq([resumed.state, resumed.items[0].state, resumed.items[0].waitsFor], ["running", "wait", "link"], "продолжение: шаг снова ждёт связи");
+    await env.wait(3);
+    assert.eq((await env.ok("GET", `/operations/${res.body.id}`)).state, "running", "связи нет — операция идёт");
+    await env.ok("POST", "/test/events", { type: "unit.link", deviceId: off.id, online: true });
+    const done = await env.finished(res.body.id);
+    assert.eq(done.items.map((x) => [x.state, x.code]), [["ok", null]], "связь появилась — шаг выполнен");
+    // unit.link — только у сервера: связь устройства меняет device.signal
+    const dev = FX.devices[0];
+    assert.status(await env.call("POST", "/test/events", { type: "unit.link", deviceId: dev.id, online: false }), 422, "NOT_SUPPORTED", "unit.link у устройства");
+  }, { needs: ["createOperation", "getOperation", "pauseOperation", "resumeOperation", "testEvent", "implements:vms.server/1"] });
+
   test("Серверы: повтор операции с тем же idempotencyKey — тот же ответ, второй раз не выполняется", async () => {
     const env = await makeEnv();
     const body = { idempotencyKey: key(), items: [{ uid: unalloc.id, move: d1.id, params: { fingerprint: unalloc.fingerprint } }], expectedVersions: await vers(env, [unalloc.id]) };

@@ -2654,6 +2654,7 @@
       cancelled: op.items.filter((x) => x.state === "cancel").length,
       items: op.items.map((x) => {
         const out = { index: x.index, targetId: x.targetId, state: x.state, code: x.code };
+        if (linkWait(x)) out.waitsFor = "link";
         if (x.version !== undefined) out.version = x.version;
         if (x.createdId) out.createdId = x.createdId;
         if (x.params) out.params = x.params;
@@ -2697,8 +2698,10 @@
       return op;
     }
 
-    // Следующий шаг: по порядку, а шаг, который ждёт другого шага (postponed), — когда остальные выполнены
-    const nextStep = (op) => op.items.find((x) => x.state === "wait" && !x.postponed) || op.items.find((x) => x.state === "wait") || null;
+    // Шаг move с waitLink (с 0.62.0), объект которого без связи: ждёт связи и очереди не держит. Объекта нет — не ждёт (шаг упадёт NOT_FOUND)
+    const linkWait = (x) => x.state === "wait" && x.req.waitLink === true && ((store.get(x.req.uid) || {}).status || {}).link === "offline";
+    // Следующий шаг: по порядку, а шаг, который ждёт другого шага (postponed), — когда остальные выполнены. Шаг, который ждёт связи, — когда она появится
+    const nextStep = (op) => op.items.find((x) => x.state === "wait" && !x.postponed && !linkWait(x)) || op.items.find((x) => x.state === "wait" && !linkWait(x)) || null;
     // Шаг, который назад не вернуть (откат удаления, команды, секрета), — отказ NOT_SUPPORTED с причиной; остальное — шаг по uid
     function runItem(op, item) {
       if (item.req.undoable === false) return Object.assign(item, { state: "fail", code: "NOT_SUPPORTED" }, item.req.why ? { params: { reason: item.req.why } } : {});
@@ -2759,10 +2762,13 @@
         fired.push({ kind: "archiveScan", id });
       });
       ops.forEach((op) => {
+        // Операция спит, пока шаги ждут связи (nextAt — бесконечность: /test/clock её не ждёт). Связь появилась — шаг выполняется на этом такте
+        if (op.state === "running" && op.nextAt === Infinity && op.items.some((x) => x.state === "wait" && !linkWait(x))) op.nextAt = now();
         while (op.state === "running" && op.nextAt <= now()) {
           const item = nextStep(op);
           if (!item) {
-            finish(op, fired);
+            if (op.items.some(linkWait)) op.nextAt = Infinity;
+            else finish(op, fired);
             break;
           }
           runItem(op, item);
@@ -3243,8 +3249,8 @@
       const online = (id) => { const d = store.get(id); return !d || !d.status || d.status.link !== "offline"; };
       const out = { id: k.id, serial: k.serial, product: k.product, expiresAt: k.expiresAt == null ? null : k.expiresAt, state, stateText: k.stateText == null ? null : k.stateText,
         features: k.features.map((f) => Object.assign({ code: f.code }, f.label ? { label: clone(f.label) } : {}, {
-          used: f.domains.reduce((s, d) => s + d.used, 0), total: f.total == null ? null : f.total,
-          domains: f.domains.map((d) => ({ domainId: d.domainId, used: d.used, limit: d.limit == null ? null : d.limit, observedAt: online(d.domainId) ? iso(now()) : d.observedAt || iso(now()) })) })),
+          used: f.domains.reduce((s, d) => s + licUsed(f.code, d), 0), total: f.total == null ? null : f.total,
+          domains: f.domains.map((d) => ({ domainId: d.domainId, used: licUsed(f.code, d), limit: d.limit == null ? null : d.limit, observedAt: online(d.domainId) ? iso(now()) : d.observedAt || iso(now()) })) })),
         domainIds: k.domainIds.slice(), version: k.version };
       if (k.fileId) out.fileId = k.fileId;
       if (k.edition) out.edition = k.edition;
@@ -3255,6 +3261,7 @@
     // берёт первых по uid, сколько занято в домене (used): настоящая система знает владельцев сама
     // Семейства детекторов (пункт C19): детекторы профиля vms.detector/1 по detectorKind
     const detOf = (list) => (u) => kinds.profileOf(u.kind, "vms.detector/1") && list.includes((u.properties || {}).detectorKind);
+    const licServer = (u) => kinds.profileOf(u.kind, "vms.server/1") && ((u.status || {}).observed || {}).class !== "camera";
     const LIC_OWNERS = {
       cameras: (u) => kinds.profileOf(u.kind, "vms.camera/1"),
       acfa: (u) => kinds.accessClass(u.kind) === "acfa",
@@ -3263,7 +3270,33 @@
       privacyMasking: detOf(["privacy"]),
       // Профиль vms.ptz/1 1.4 (пункт A10): занимает PTZ-камера, у которой слежение включено
       tagTrackPro: (u) => kinds.profileOf(u.kind, "vms.ptz/1") && !!(u.properties || {}).tagTrack && (u.properties.tagTrack.mode || "off") !== "off",
+      // С 0.62.0 (пункт F89): сервер, принятый в домен. Сервер вида camera (камера w2c) места сервера не занимает: после приёма он — камера
+      servers: (u) => licServer(u) && (u.properties || {}).allocated === true,
     };
+    // Функции, у которых «занято» стенд считает по складу, а не берёт из набора (с 0.62.0): число меняется, когда сервер
+    // принимают в домен и исключают. Остальные функции — как в наборе
+    const LIC_LIVE = { servers: (dom) => kinds.implementers("vms.server/1").flatMap((k) => store.byKind(k)).filter((u) => u.domainId === dom && LIC_OWNERS.servers(u)).length };
+    const licUsed = (code, d) => (LIC_LIVE[code] ? LIC_LIVE[code](d.domainId) : d.used);
+    // Шаг move с checkLicense (с 0.62.0): функции, которые объект займёт в домене после переноса. Стенд знает одну — servers:
+    // сервер (не камера w2c), которого принимают в домен (родитель — домен). Уже занимает в этом домене — проверки нет. Места нет
+    // в строке домена (лимит домена или пул ключа против занятого в домене) или в пуле ключа (сумма доменов) — params отказа
+    // LICENSE_EXCEEDED ({kind, used, total}: строка домена или пул), иначе null
+    const LIC_GAINS = { servers: (u, par) => licServer(u) && !!par && par.kind === "domain" };
+    function licenseMoveProblem(u, parentId) {
+      const par = parentId == null ? null : store.get(parentId);
+      const dom = par ? (par.kind === "domain" ? par.uid : par.domainId) : null;
+      const k = dom && licenseKeys().find((x) => x.domainIds.includes(dom));
+      if (!k) return null;
+      for (const f of k.features) {
+        if (!LIC_GAINS[f.code] || !LIC_GAINS[f.code](u, par) || (u.domainId === dom && LIC_OWNERS[f.code](u))) continue;
+        const d = f.domains.find((x) => x.domainId === dom) || { domainId: dom, used: 0, limit: null };
+        const used = licUsed(f.code, d), total = d.limit != null ? d.limit : f.total == null ? null : f.total;
+        if (total != null && used >= total) return { kind: f.code, used, total };
+        const pool = f.domains.reduce((n, x) => n + licUsed(f.code, x), 0);
+        if (f.total != null && pool >= f.total) return { kind: f.code, used: pool, total: f.total };
+      }
+      return null;
+    }
     const OWNERS_MAX = 100;
     function licensesList(q) {
       if (q.domainId === undefined) {
@@ -3282,10 +3315,10 @@
       const k = licenseKeys().find((x) => x.domainIds.includes(q.domainId));
       if (!k) return items([]);
       return items(k.features.map((f) => {
-        const d = f.domains.find((x) => x.domainId === q.domainId) || { used: 0, limit: null };
-        const test = LIC_OWNERS[f.code];
-        const all = test ? [...store.all()].filter((u) => u.domainId === q.domainId && test(u)).map((u) => u.uid).sort().slice(0, d.used) : [];
-        return Object.assign({ kind: f.code }, f.label ? { label: clone(f.label) } : {}, { used: d.used, total: d.limit != null ? d.limit : f.total == null ? null : f.total,
+        const d = f.domains.find((x) => x.domainId === q.domainId) || { domainId: q.domainId, used: 0, limit: null };
+        const test = LIC_OWNERS[f.code], used = licUsed(f.code, d);
+        const all = test ? [...store.all()].filter((u) => u.domainId === q.domainId && test(u)).map((u) => u.uid).sort().slice(0, used) : [];
+        return Object.assign({ kind: f.code }, f.label ? { label: clone(f.label) } : {}, { used, total: d.limit != null ? d.limit : f.total == null ? null : f.total,
           owners: all.slice(0, OWNERS_MAX), ownersTotal: all.length });
       }));
     }
@@ -4515,6 +4548,9 @@
       } else if (r.move !== undefined) {
         const errs = unitMoveErrs(u, r.move, r.params);
         if (errs.length) return failErr(errs[0]);
+        // С 0.62.0: флаг checkLicense — места в лицензии домена нет, объект остаётся, где был
+        const lic = r.checkLicense === true ? licenseMoveProblem(u, r.move) : null;
+        if (lic) return fail("LICENSE_EXCEEDED", lic);
         const mv = hookOf(u.kind, "move");
         if (mv) {
           const res = hookMove(mv, u, r.move, r.params);
@@ -4617,7 +4653,7 @@
       if (r.move !== undefined && x.before.hookMove) {
         // Перенос со смыслом: назад — в прежнее место (у сервера — домен и распределён ли), если там, куда перенесли, он и стоит
         const b = x.before;
-        return b.back ? { uid, move: b.back.parentId, params: clone(b.back.params), expectHere: b.here, forward: { move: r.move, params: clone(r.params || {}) } } : { uid, undoable: false };
+        return b.back ? { uid, move: b.back.parentId, params: clone(b.back.params), expectHere: b.here, forward: Object.assign({ move: r.move, params: clone(r.params || {}) }, r.checkLicense === true ? { checkLicense: true } : {}, r.waitLink === true ? { waitLink: true } : {}) } : { uid, undoable: false };
       }
       if (r.move !== undefined) return { uid, move: x.before.parentId, expectParent: x.after.parentId };
       return { uid, undoable: false, why: r.folders ? "folders" : "action" };
@@ -4630,7 +4666,7 @@
       // Повтор вернёт и автоправило, которое откат снял (тем же id)
       if (r.patch) return Object.assign({ uid, patch: r.forward, expectUnit: x.after }, r.autoRules ? { autoRules: true } : {}, x.autoRules ? { autoBack: x.autoRules } : {});
       if (r.restore) return { uid, delete: true };
-      if (r.move !== undefined && r.forward) return x.before.here ? { uid, move: r.forward.move, params: clone(r.forward.params), expectHere: x.before.here } : { uid, undoable: false };
+      if (r.move !== undefined && r.forward) return x.before.here ? Object.assign({ uid, move: r.forward.move, params: clone(r.forward.params), expectHere: x.before.here }, r.forward.checkLicense ? { checkLicense: true } : {}, r.forward.waitLink ? { waitLink: true } : {}) : { uid, undoable: false };
       if (r.move !== undefined) return { uid, move: r.expectParent, expectParent: r.move };
       return { uid, undoable: false };
     }
@@ -4641,6 +4677,9 @@
       const at = `/items/${i}`;
       if (UNIT_STEP.filter((k) => r[k] !== undefined).length !== 1) return problem(422, "VALIDATION_FAILED", `У шага ровно одно из ${UNIT_STEP.join(", ")}`, { field: at });
       if (r.params !== undefined && r.action === undefined && r.move === undefined && !r.delete) return problem(422, "VALIDATION_FAILED", "params — только у action, move и delete", { field: `${at}/params` });
+      // С 0.62.0: ждать связи и проверить лицензию — только у переноса
+      const onlyMove = ["waitLink", "checkLicense"].find((k) => r[k] === true && r.move === undefined);
+      if (onlyMove) return problem(422, "VALIDATION_FAILED", `${onlyMove} — только у шага move`, { field: `${at}/${onlyMove}` });
       // Объекта шага нет — как состав папки базы (/folders/{id}/devices): 422 на всю операцию, указатель — uid шага
       if (!store.get(r.uid)) return problem(422, "VALIDATION_FAILED", `Объекта ${r.uid} нет: операция не запущена, ничего не изменено`, { field: `${at}/uid`, params: { keyword: "x-ref", targetId: r.uid } });
       // Команда с секретом в params (ActionDescriptor.direct) — не шаг: операцию сервер хранит и отдаёт в GET /operations
@@ -6221,6 +6260,11 @@
               const v = opView(op);
               send("operation.progress", { kind: "operation", entityId: op.id, payload: { item: v.items[item.index], done: v.done, total: v.total } });
             }
+            // С 0.62.0: шаг ждёт связи (waitLink) — операция идёт дальше без запроса: 202, как без wait
+            if (op.items.some(linkWait)) {
+              op.nextAt = Infinity;
+              return { status: 202, body: opView(op) };
+            }
             finish(op);
             return { status: 200, body: opView(op) };
           }
@@ -6285,8 +6329,12 @@
           // Повтор и откат — новые операции: занятый другой операцией объект они тоже не трогают
           const lockedRetry = lockedProblem(failed.map((x) => x.targetId));
           if (lockedRetry) return lockedRetry;
-          // Шаг повторяется теми же полями запроса; служебные шаги отката (restore, unitRemove…) — отказом
-          const again = (r) => ({ uid: r.uid, patch: r.patch, action: r.action, params: r.params, delete: r.delete, folders: r.folders, createUnit: r.createUnit, createRule: r.createRule, autoRules: r.autoRules });
+          // Шаг повторяется теми же полями запроса; служебные шаги отката (restore, unitRemove…) — отказом. С 0.62.0 и перенос
+          // (move с params, waitLink, checkLicense) — только шаг пользователя с одним из новых флагов: перенос без флагов, отката
+          // и повтора (сверка expectHere, expectParent) — отказом, как раньше
+          const userMove = (r) => r.move !== undefined && (r.waitLink === true || r.checkLicense === true) && !r.expectHere && r.expectParent === undefined && !r.forward;
+          const again = (r) => Object.assign({ uid: r.uid, patch: r.patch, action: r.action, params: r.params, delete: r.delete, folders: r.folders, createUnit: r.createUnit, createRule: r.createRule, autoRules: r.autoRules },
+            userMove(r) ? { move: r.move, waitLink: r.waitLink, checkLicense: r.checkLicense } : {});
           return { status: 202, body: opView(startOperation(failed.map((x) => stripUndefined(again(x.req))), { retryOf: op.id, noUndo: op.noUndo })) };
         },
       ],
@@ -6439,6 +6487,18 @@
             if (!u) return notFound("Объект");
             if (!kinds.profileOf(u.kind, "vms.pos/1")) return problem(422, "NOT_SUPPORTED", `Вид ${u.kind} не реализует vms.pos/1`, { field: "/kind", params: { kind: u.kind, profile: "vms.pos/1" } });
             return hPos.push(legacy.view(u), body, pctx);
+          }
+          // С 0.62.0: связь сервера (профиль vms.server/1) — Unit.status.link. Связь — состояние, версия не растёт.
+          // Шаг move с waitLink, который ждал связи этого объекта, выполняется на следующем такте
+          if (body.type === "unit.link") {
+            const u = store.get(body.deviceId);
+            if (!u) return notFound("Объект");
+            // Только сервер: у устройства связь меняет device.signal (причина, встроенное хранилище)
+            if (!kinds.profileOf(u.kind, "vms.server/1")) return problem(422, "NOT_SUPPORTED", `Вид ${u.kind} не реализует vms.server/1: связь устройства — device.signal`, { field: "/kind", params: { kind: u.kind, profile: "vms.server/1" } });
+            if (typeof body.online !== "boolean") return problem(422, "VALIDATION_FAILED", "Нужно online", { field: "online" });
+            (u.status || (u.status = {})).link = body.online ? "online" : "offline";
+            send("entity.changed", { kind: u.kind, entityId: u.uid, version: u.version, payload: { status: true } });
+            return { status: 200, body: { applied: true } };
           }
           if (body.type === "scenario.outcome") {
             if (!byId("domains", body.domainId)) return notFound("Домен");
