@@ -1,6 +1,6 @@
 {
  "id": "vms.domain.export/1",
- "version": "1.0",
+ "version": "1.1",
  "label": "Опции домена: шаблон экспорта",
  "owner": "mockup",
  "reviewers": [
@@ -205,15 +205,53 @@
          }
         }
        }
+      },
+      "default": {
+       "comment": {
+        "left": 6,
+        "top": 5,
+        "right": 94,
+        "bottom": 14
+       },
+       "frame": {
+        "left": 6,
+        "top": 17,
+        "right": 94,
+        "bottom": 82
+       },
+       "time": {
+        "left": 6,
+        "top": 85,
+        "right": 60,
+        "bottom": 92
+       }
       }
      }
     }
    },
-   "meaning": "Шаблон PDF: `orientation` (`portrait`, `landscape`), `font`, `fontSize` (6–36, 8), `color` (`#RRGGBB`), `fontStyle` (`regular`, `bold`, `italic`, `boldItalic`; `regular`), `backgroundFileId` (PNG до 1 МБ) и `watermarkFileId` (PNG, JPEG, BMP до 1 МБ) — `id` из `POST /files`, сервер забирает файл себе; `watermarkOpacity` (0–100 %, 0), `watermarkArea` `{left, top, right, bottom}` (%, 0, 0, 100, 100); `blocks` — места блоков `comment`, `frame`, `time` на странице, `{left, top, right, bottom}` в %. Проверки сервера — в описании полей вида: `422 VALIDATION_FAILED` (`fileType`, `fileSize`, `area`), `410 FILE_EXPIRED`",
+   "meaning": "Шаблон PDF: `orientation` (`portrait`, `landscape`), `font`, `fontSize` (6–36, 8), `color` (`#RRGGBB`), `fontStyle` (`regular`, `bold`, `italic`, `boldItalic`; `regular`), `backgroundFileId` (PNG до 1 МБ) и `watermarkFileId` (PNG, JPEG, BMP до 1 МБ) — `id` из `POST /files`, сервер забирает файл себе; `watermarkOpacity` (0–100 %, 0), `watermarkArea` `{left, top, right, bottom}` (%, 0, 0, 100, 100); `blocks` — места блоков `comment`, `frame`, `time` на странице, `{left, top, right, bottom}` в %; умолчание мест (с 1.1) — комментарий вверху, кадр посередине, дата и время внизу слева. Проверки сервера — в описании полей вида: `422 VALIDATION_FAILED` (`fileType`, `fileSize`, `area`), `410 FILE_EXPIRED`",
    "since": "1.0"
   }
  },
+ "status": {
+  "exportFonts": {
+   "schema": {
+    "type": "array",
+    "items": {
+     "type": "string",
+     "maxLength": 100
+    },
+    "maxItems": 200
+   },
+   "meaning": "Шрифты, которые сервер домена может поставить в PDF: из них выбирают `export.font`. Нет поля — консоль даёт ввести имя шрифта текстом",
+   "since": "1.1"
+  }
+ },
  "changes": [
+  {
+   "version": "1.1",
+   "what": "Пробел B20, прототип 130: у `export.blocks` есть умолчание — места трёх блоков, когда шаблон их не задал; состояние `exportFonts` — шрифты, которые сервер может поставить в PDF. Картинку фона и водяного знака консоль показывает по ссылке `GET /files/{fileId}/link` (контракт 0.63.0)"
+  },
   {
    "version": "1.0",
    "what": "Новый профиль, пробел B20 (ответ владельца 2026-11-16, п. 1.5; сводный ответ, раздел 5): группа «Шаблон экспорта» — `export`. Файлы фона и водяного знака — через `POST /files` и `id` файла: общий способ загрузки есть с 0.19.0. Места блоков (`blocks`) и начертание (`fontStyle`) — п. 21 сводного запроса"

@@ -585,7 +585,9 @@
         const x = files.get(id);
         return x && (x.claimed || x.owner === me) ? { id: x.id, name: x.name, type: x.type, size: x.size, expired: !x.claimed && x.expiresAt <= now() } : null;
       },
-      fileClaim: (id) => { const x = files.get(id); if (x) x.claimed = true; },
+      // С 0.63.0 файл, который забрало свойство объекта, отдаёт и ссылка GET /files/{fileId}/link (shown): его видит каждый,
+      // кто читает объект. Файл ключа лицензии сервер забирает сам (keyCreate) — по этой ссылке его нет
+      fileClaim: (id) => { const x = files.get(id); if (x) Object.assign(x, { claimed: true, shown: true }); },
     };
     // Хуки вида — по его профилям (implements), только те, что сервер знает. У устройств (таблица devices) первыми — общие
     // хуки устройства (DEVICE: система, папки, ссылки, сервер-исполнитель, удаление), затем — профилей. Последний — хук вида стенда
@@ -3224,6 +3226,23 @@
       return { status: 201, body: fileOut(f) };
     }
     const fileOut = (f) => ({ id: f.id, name: f.name, type: f.type, size: f.size, expiresAt: iso(f.expiresAt) });
+    // С 0.63.0: ссылка на загруженный файл — свой файл или файл, который забрало свойство объекта (фон и водяной знак
+    // шаблона экспорта; fileClaim). Файл ключа лицензии и чужой файл — 404. Стенд живёт в браузере, поэтому адрес — blob: на сами байты: тег img показывает картинку. Вне
+    // браузера (тесты в node) — stub://. Адрес blob: стенд держит один на файл: каждый вызов даёт новый срок, байты те же
+    const fileUrls = new Map();
+    function fileLink(id) {
+      const f = files.get(id);
+      if (!f || (f.owner !== me && !f.shown)) return notFound("Файл");
+      if (!f.claimed && f.expiresAt <= now()) return problem(410, "FILE_EXPIRED", "Срок файла вышел: загрузить файл заново", { params: { id } });
+      const ttl = (((db.stand || {}).exportReference || {}).limits || {}).linkTtlSec || 300;
+      let url = fileUrls.get(id);
+      if (!url) {
+        const blob = typeof Blob !== "undefined" && f.data instanceof Blob ? f.data : null;
+        url = blob && typeof URL !== "undefined" && URL.createObjectURL ? URL.createObjectURL(blob) : `stub://files/${f.id}/${encodeURIComponent(f.name)}`;
+        fileUrls.set(id, url);
+      }
+      return { status: 200, headers: { "Cache-Control": "no-store" }, body: { url, expiresAt: iso(now() + ttl * 1000), name: f.name, type: f.type, size: f.size } };
+    }
     // Файлы хода: только свои, срок не вышел (забранный файл срока не имеет). Ошибка — Problem, иначе null.
     // Стенд помнит файл и после срока, чтобы ответить 410, а не «такого нет»
     function fileIdsProblem(ids) {
@@ -6205,6 +6224,7 @@
       // Ассистент — заглушка с записанными ходами: модели у встроенного сервера нет. Поток — массивом сообщений,
       // клиент отдаёт их по одному, петля пишет строками data:
       ["POST", "/files", (p, q, body, headers) => fileUpload(q, body, headers)],
+      ["GET", "/files/{fileId}/link", (p) => fileLink(p.fileId)],
       ["POST", "/assist/turns", (p, q, body) => fileIdsProblem(body.fileIds) || { status: 200, body: assistStub(body), headers: { "Content-Type": "text/event-stream" } }],
       // Поток встроенного сервера — subscribe(); по HTTP его отдаёт петля (tests/loopback-sw.js) или бэкенд
       ["PUT", "/stream/{clientId}/watch", (p, q, body) => {

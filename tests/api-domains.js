@@ -1106,6 +1106,50 @@
     assert.status(await domPatch(env, { export: { fontStyle: "underline" } }), 422, "VALIDATION_FAILED", "начертание вне списка");
   }, { needs: ["getUnit", "patchUnit"], layer: "profile:vms.domain.export/1", since: "1.0" });
 
+  // С 1.1 (прототип 130): места блоков по умолчанию в схеме вида и шрифты сервера — status.observed.exportFonts домена
+  test("Шаблон экспорта 1.1: умолчание мест блоков — три блока в схеме вида, каждый внутри страницы; шрифты сервера — список строк; BMP годится для водяного знака", async () => {
+    const env = await makeEnv();
+    const blocks = (await env.ok("GET", "/kinds/domain")).schema.properties.export.properties.blocks;
+    assert.eq(Object.keys(blocks.default || {}).sort(), ["comment", "frame", "time"], "умолчание мест — три блока");
+    for (const [id, b] of Object.entries(blocks.default))
+      assert.ok(b.left >= 0 && b.top >= 0 && b.right <= 100 && b.bottom <= 100 && b.left < b.right && b.top < b.bottom, `блок ${id} внутри страницы`);
+    // Поле необязательное: нет его — консоль даёт ввести имя шрифта текстом
+    const fonts = ((await env.ok("GET", U(d1.id))).status.observed || {}).exportFonts;
+    if (fonts !== undefined) assert.ok(Array.isArray(fonts) && fonts.every((f) => typeof f === "string" && f.length > 0), "шрифты сервера — список непустых строк");
+    if (!ApiTest.can("uploadFile")) return;
+    const bmp = await env.ok("POST", "/files?name=znak.bmp", new Blob(["BM"], { type: "image/bmp" }), { "Content-Type": "image/bmp" });
+    assert.status(await domPatch(env, { export: { watermarkFileId: bmp.id } }), 200, undefined, "водяной знак BMP");
+  }, { needs: ["getUnit", "patchUnit"], layer: "profile:vms.domain.export/1", since: "1.1" });
+
+  test("Файлы 0.63.0: ссылка на свой загруженный файл — url, срок, имя, тип, размер; неизвестный — 404; срок вышел — 410 FILE_EXPIRED", async () => {
+    const env = await makeEnv();
+    const png = await env.ok("POST", "/files?name=fon.png", new Blob(["PNG"], { type: "image/png" }), { "Content-Type": "image/png" });
+    const res = await env.call("GET", `/files/${png.id}/link`);
+    assert.status(res, 200);
+    const link = res.body;
+    assert.ok(typeof link.url === "string" && link.url.length > 0, "ссылка");
+    assert.ok(!isNaN(Date.parse(link.expiresAt)), "срок ссылки — дата");
+    assert.eq([link.name, link.type, link.size], ["fon.png", "image/png", png.size], "имя, тип и размер — как у файла");
+    const h = res.headers || {}, cc = typeof h.get === "function" ? h.get("Cache-Control") : h["Cache-Control"] || h["cache-control"];
+    assert.ok(/no-store/.test(cc || ""), "ссылку не кэшируют: Cache-Control: no-store");
+    assert.status(await env.call("GET", "/files/net-takogo/link"), 404, "NOT_FOUND", "неизвестный файл");
+    if (env.frozen) {
+      await env.advance(Math.ceil((Date.parse(png.expiresAt) - env.now) / 1000) + 60);
+      assert.status(await env.call("GET", `/files/${png.id}/link`), 410, "FILE_EXPIRED", "срок файла вышел");
+    }
+  }, { needs: ["uploadFile", "getFileLink"], layer: "mechanism" });
+
+  test("Шаблон экспорта 1.1: файл фона, который забрал домен, ссылка отдаёт и после срока загрузки", async () => {
+    const env = await makeEnv();
+    const png = await env.ok("POST", "/files?name=fon.png", new Blob(["PNG"], { type: "image/png" }), { "Content-Type": "image/png" });
+    assert.status(await domPatch(env, { export: { backgroundFileId: png.id } }), 200, undefined, "домен забрал файл фона");
+    assert.status(await env.call("GET", `/files/${png.id}/link`), 200, undefined, "ссылка на файл домена");
+    if (env.frozen) {
+      await env.advance(Math.ceil((Date.parse(png.expiresAt) - env.now) / 1000) + 60);
+      assert.status(await env.call("GET", `/files/${png.id}/link`), 200, undefined, "файл домена — срок не выходит");
+    }
+  }, { needs: ["uploadFile", "getFileLink", "getUnit", "patchUnit"], layer: "profile:vms.domain.export/1", since: "1.1" });
+
   // С профиля vms.server/1 1.7 (пробел F81): команда files.list — папки и файлы сервера так, как их видит служба сервера.
   // Дерево стенда — stand.serverFiles набора (D:\Video — 450 файлов, D:\Certs, D:\Secret без права читать, C:\AxxonSoft\POS),
   // тома и файлы нейросетей сервера; сетевые папки — те же, что у listFolders (\\nas09 — нет связи, пароль wrong — не принят)

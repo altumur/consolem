@@ -847,10 +847,30 @@
           }
          }
         },
-        "description": "Размеры и места трёх блоков PDF, границы в % от ширины и высоты страницы: `comment` — комментарий экспорта, `frame` — кадр, `time` — дата и время кадра. Нет блока — сервер ставит его на место по умолчанию. `left` не меньше `right` или `top` не меньше `bottom` — `422 VALIDATION_FAILED`, `field` `/properties/export/blocks/<блок>`, `params.reason` `area`"
+        "description": "Размеры и места трёх блоков PDF, границы в % от ширины и высоты страницы: `comment` — комментарий экспорта, `frame` — кадр, `time` — дата и время кадра. Нет блока — сервер ставит его на место по умолчанию. `left` не меньше `right` или `top` не меньше `bottom` — `422 VALIDATION_FAILED`, `field` `/properties/export/blocks/<блок>`, `params.reason` `area`",
+        "default": {
+         "comment": {
+          "left": 6,
+          "top": 5,
+          "right": 94,
+          "bottom": 14
+         },
+         "frame": {
+          "left": 6,
+          "top": 17,
+          "right": 94,
+          "bottom": 82
+         },
+         "time": {
+          "left": 6,
+          "top": 85,
+          "right": 60,
+          "bottom": 92
+         }
+        }
        }
       },
-      "description": "Шаблон PDF выгрузки домена. Профиль vms.domain.export/1 1.0 (пункт B20)"
+      "description": "Шаблон PDF выгрузки домена. Профиль vms.domain.export/1 1.0 (пункт B20); места блоков по умолчанию — с 1.1"
      },
      "privacyMask": {
       "x-label": {
@@ -883,6 +903,25 @@
        }
       },
       "description": "Вид маски приватности в видео домена. Перенесено из AccessPolicy.privacyMask (устарело в 0.47.0, снято в 0.52.0). Профиль vms.domain.video/1"
+     }
+    }
+   },
+   "statusSchema": {
+    "type": "object",
+    "properties": {
+     "exportFonts": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "maxLength": 100
+      },
+      "maxItems": 200,
+      "x-label": {
+       "key": "field.domain.exportFonts",
+       "text": "Шрифты для PDF",
+       "lang": "ru"
+      },
+      "description": "Профиль vms.domain.export/1 1.1: шрифты, которые сервер домена может поставить в PDF. Нет поля — имя шрифта вводят текстом"
      }
     }
    }
@@ -27979,9 +28018,12 @@
     "text": "Опции домена: шаблон экспорта",
     "lang": "ru"
    },
-   "version": "1.0",
+   "version": "1.1",
    "properties": [
     "export"
+   ],
+   "status": [
+    "exportFonts"
    ]
   },
   {
@@ -28723,7 +28765,17 @@
     }
    },
    "status": {
-    "link": "online"
+    "link": "online",
+    "observed": {
+     "exportFonts": [
+      "Verdana",
+      "Arial",
+      "Tahoma",
+      "Roboto",
+      "Times New Roman",
+      "Courier New"
+     ]
+    }
    }
   },
   {
@@ -28744,7 +28796,16 @@
     }
    },
    "status": {
-    "link": "online"
+    "link": "online",
+    "observed": {
+     "exportFonts": [
+      "Verdana",
+      "Arial",
+      "Tahoma",
+      "Times New Roman",
+      "Courier New"
+     ]
+    }
    }
   },
   {
@@ -28765,7 +28826,17 @@
     }
    },
    "status": {
-    "link": "online"
+    "link": "online",
+    "observed": {
+     "exportFonts": [
+      "Verdana",
+      "Arial",
+      "Tahoma",
+      "Roboto",
+      "Times New Roman",
+      "Courier New"
+     ]
+    }
    }
   },
   {
@@ -28786,7 +28857,17 @@
     }
    },
    "status": {
-    "link": "offline"
+    "link": "offline",
+    "observed": {
+     "exportFonts": [
+      "Verdana",
+      "Arial",
+      "Tahoma",
+      "Roboto",
+      "Times New Roman",
+      "Courier New"
+     ]
+    }
    }
   },
   {
@@ -72464,6 +72545,7 @@
    "fileTypes": [
     "image/png",
     "image/jpeg",
+    "image/bmp",
     "application/pdf",
     "text/plain",
     "text/csv",
@@ -72533,6 +72615,7 @@
     "exportJournal",
     "listJournalKinds",
     "uploadFile",
+    "getFileLink",
     "assistTurn",
     "stream",
     "deleteObjects",
