@@ -57,13 +57,6 @@ function unitRun(id,op){
   unitAction(id,op).then(()=>toast(`${unitOpLabel(op)}: ${i18n("выполнено")}`)).catch(e=>toast(problemText(e,n)));
 }
 
-// ── Карточка периферии (mic, sensor, relay): тело вкладки ──
-// Тело вкладки «Основные» микрофона, датчика и реле в formBase (ключ base): реле-подобъект СКУД — карточка единицы,
-// иначе общая карточка «Устройство» — имя, тип, номер, вид микрофона, параметры устройства, перенос, «Тест» выхода
-function periphFormBase(n){
-  if(handOf(n,"relay")&&isUnitNode(n))return unitCardHtml(n);
-  return card("Устройство",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${devFld(n,"Имя","name",n.name)}${fldRo("Тип",i18n(LB[n.type]||n.type))}${devFld(n,"Номер","channel",n.ch??"—")}${handOf(n,"mic")?micTypeFieldHtml(n):""}</div>${devParamsHtml(n)}${mvFieldHtml(n)}${relayTestHtml(n)}`)
-}
 // ── Метки серверов и тревожные виды ───────────────────────────────────────
 const EVENT_RU={motion:"Движение",linecross:"Пересечение линии",abandoned:"Оставленный предмет",disappeared:"Исчезновение предмета",crowd:"Скопление людей",lpr:"Номер",silent:"Обрыв потока камеры","io.input":"Вход",text:"Текст источника",unit:"Единица СКУД"};
 function chipsHtml(all,cur,fn,...args){
