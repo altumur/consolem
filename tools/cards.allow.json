@@ -1495,6 +1495,30 @@
     {
       "from": "cards/export.js",
       "to": "spBtn"
+    },
+    {
+      "from": "cards/vms.pos.js",
+      "to": "deviceFoldersCardHtml"
+    },
+    {
+      "from": "cards/vms.pos.js",
+      "to": "liveFrameHtml"
+    },
+    {
+      "from": "cards/vms.pos.js",
+      "to": "POS_ENUM_RU"
+    },
+    {
+      "from": "cards/vms.pos.js",
+      "to": "POS_STYLES"
+    },
+    {
+      "from": "cards/vms.pos.js",
+      "to": "posDrivers"
+    },
+    {
+      "from": "cards/vms.pos.js",
+      "to": "spBtn"
     }
   ]
 }

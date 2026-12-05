@@ -2,6 +2,7 @@
   "shared": [
     "afterSelChange",
     "allNodes",
+    "allocatedServers",
     "API",
     "app",
     "applyFiltersFromState",
@@ -30,6 +31,7 @@
     "cardRegister",
     "childListCard",
     "chipsHtml",
+    "clockText",
     "closeBulkModal",
     "colorFull",
     "copyChipHtml",
@@ -229,6 +231,7 @@
     "unitsAll",
     "unitsCreate",
     "walk",
+    "walkAll",
     "xpropsEnsure",
     "xpropsVals"
   ]
