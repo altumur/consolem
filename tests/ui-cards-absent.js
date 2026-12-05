@@ -7,7 +7,7 @@
    Самопроверка (?selftest) тегов не убирает: каждый тег cards/ страницы есть в CARD_SCREEN, и его экран зарегистрирован.
    Новая карточка — строка в CARD_SCREEN: файл карточки → экран ядра, который она регистрирует. */
 UiCheck(async ({ ok, until }) => {
-  const CARD_SCREEN = { "cards/vms.camera.js": "camera", "cards/vms.server.js": "server" };
+  const CARD_SCREEN = { "cards/vms.camera.js": "camera", "cards/vms.server.js": "server", "cards/vms.detector.js": "det" };
   const main = () => document.getElementById("main");
   const cardTags = () => [...document.querySelectorAll("script[src]")].map((s) => s.getAttribute("src").split("?")[0])
     .filter((p) => /^(?:proto-\d+\/)?cards\//.test(p));
@@ -47,8 +47,10 @@ UiCheck(async ({ ok, until }) => {
   pick(n.id, { force: true, tab: "gen" });
   const shown = await until(() => sel === n.id && !!main().querySelector("[data-schema-card]"));
   ok(shown, `${scr} ${n.id}: карточку объекта показывает форма по схеме`);
-  // Форма — с значениями сервера (unitProps), а не пустая: у узла ручного экрана нет n.props формы по схеме
-  const srvVals = Object.values(unitProps.get(n.id) || {}).filter((v) => typeof v === "string" && v.trim()).map(String);
+  // Форма — с значениями сервера (unitProps), а не пустая: у узла ручного экрана нет n.props формы по схеме. Строки
+  // перечислений форма показывает подписью (у детектора все строки такие), поэтому сверяются и числа, и массивы — поле
+  // формы показывает их как есть: 60, ["gpu"]
+  const srvVals = Object.values(unitProps.get(n.id) || {}).map((v) => typeof v === "string" ? v.trim() && v : typeof v === "number" ? String(v) : Array.isArray(v) ? JSON.stringify(v) : "").filter(Boolean);
   const shownVals = [];
   for (const [t] of tabsFor(n)) {
     pick(n.id, { force: true, tab: t });

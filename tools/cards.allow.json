@@ -615,6 +615,438 @@
     {
       "from": "cards/vms.server.js",
       "to": "srvPortOf"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "accFlash"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "camDetectors"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "camStreams"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "DET_AK"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "DET_KIND_RU"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "DET_TYPES"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "detAkClash"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "detAkClashText"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "detBackCam"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "detKindPick"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "detKindText"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "detNodeOf"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "detOption"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "detServerId"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "detSrvOf"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "detTitle"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "detToCam"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "detUnitSchema"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dl"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dw"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "DW_FINE"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "DW_KINDS"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "DW_PMAX"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "DW_SIZE"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "DW_SUBC"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "DW_SUBK"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "DW_SUBN"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "DW_SUBP"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "DW_X"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "DW_Y"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwArcHtml"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwAreaName"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwBarHtml"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwC"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwChips"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwClass"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwD"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwDirHtml"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwEval"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwFineHtml"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwFinePut"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwFocusHov"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwFocusKey"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwGeoSvg"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwHas"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwHasSubs"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwHelp"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwKindOf"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwLayerAbove"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwLoaded"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwNoMax"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwNoMin"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwPaintGeo"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwPaintObj"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwPrevHtml"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwPtab"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwPtabSet"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwPtsOf"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwRefresh"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwRoot"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwRoRefuse"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwSceneSvg"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwSec"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwSensUi"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwSizeHtml"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwSoon"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwStateHtml"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwSubDel"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwSubNew"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwSubOf"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwSubOkLoad"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwSubOkOf"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwSubOn"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwSubsEnsure"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwSubToolDrop"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwSubUnits"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwSubX"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwWhenList"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dwXY"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "dz"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "gpuId"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "LST_T"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "lstCount"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "lstKindOfDet"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "lstNum"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "lstOf"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "lstStore"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "META_BASE"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "META_DEF"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "META_DRAFT"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "metaRebase"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "metaSaved"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "nn"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "NN_FILES"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "NN_PROC"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "NN_STDK"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "nnBase"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "nnD"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "nnFile"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "nnProblem"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "nnProcName"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "nnSlotOf"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "recExtList"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "recExtName"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "ruleUsersOfId"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "ruleUsesCardHtml"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "serverGpu"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "spBtn"
     }
   ]
 }
