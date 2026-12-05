@@ -16,6 +16,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
@@ -94,9 +95,16 @@ ok(layers.profile_file("vms.camera/1", "x/api") == "x/api/profiles/vms.camera.js
 ok(layers.profile_file("vms.camera/2") == "api/profiles/vms.camera.2.json", "I1: profile_file: vms.camera/2 — vms.camera.2.json")
 ok(layers.owner_of("vms.camera/2") == layers.DEFAULT_OWNER and layers.reviewers_of("vms.camera/2") == layers.DEFAULT_REVIEWERS, "I1: файла vms.camera.2.json нет — владелец и проверяющие по умолчанию")
 ok(layers.owner_of("vms.nope/1") == layers.DEFAULT_OWNER == "mockup", "owner_of: файла профиля нет — mockup")
-ok(layers.reviewers_of("vms.nope/1") == layers.DEFAULT_REVIEWERS == ["w2c"], "reviewers_of: файла профиля нет — w2c")
+ok(layers.reviewers_of("vms.nope/1") == layers.DEFAULT_REVIEWERS == ["w2c", "ngp"], "reviewers_of: файла профиля нет — w2c и ngp (решение владельца 2026-12-03)")
 ok(layers.reviewers_of("vms.nope/1") is not layers.DEFAULT_REVIEWERS, "reviewers_of: отдаёт копию, а не общий список")
-ok(layers.owner_of("vms.camera/1") == "mockup" and layers.reviewers_of("vms.camera/1") == ["w2c"], "owner_of, reviewers_of: файл api/profiles/vms.camera.json — берутся из него")
+with open(os.path.join(ROOT, "api", "profiles", "vms.camera.json"), encoding="utf-8") as f:
+    CAM = json.load(f)
+ok(layers.owner_of("vms.camera/1") == CAM["owner"] and layers.reviewers_of("vms.camera/1") == CAM["reviewers"], "owner_of, reviewers_of: файл api/profiles/vms.camera.json — берутся из него")
+with tempfile.TemporaryDirectory() as tmp_own:
+    os.makedirs(os.path.join(tmp_own, "profiles"))
+    with open(os.path.join(tmp_own, "profiles", "vms.own.json"), "w", encoding="utf-8") as f:
+        json.dump({"id": "vms.own/1", "owner": "team-a", "reviewers": ["team-b"]}, f)
+    ok(layers.owner_of("vms.own/1", tmp_own) == "team-a" and layers.reviewers_of("vms.own/1", tmp_own) == ["team-b"], "owner_of, reviewers_of: значения из файла, а не умолчание")
 marks = layers.leak_marks(SPEC)
 ok(isinstance(marks, dict) and set(marks) == set(layers.KNOWN_LEAKS), "leak_marks: пометки полей живого контракта = KNOWN_LEAKS")
 s = base()

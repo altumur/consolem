@@ -16335,7 +16335,7 @@
     "text": "Камера",
     "lang": "ru"
    },
-   "version": "1.12",
+   "version": "1.13",
    "uses": [
     {
      "id": "vms.archive/1",
@@ -25852,14 +25852,56 @@
     "implements": [
      "vms.camera/1"
     ],
-    "depth": true
+    "depth": true,
+    "fields": [
+     {
+      "id": "archiveId",
+      "optional": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "x-ref": {
+        "implements": [
+         "vms.archive/1"
+        ]
+       },
+       "x-label": {
+        "key": "ruleCheck.archiveId",
+        "text": "Архив",
+        "lang": "ru"
+       },
+       "description": "Архив, в котором искать запись. Нет значения — любой архив камеры"
+      }
+     }
+    ]
    },
    {
     "what": "safe",
     "implements": [
      "vms.camera/1"
     ],
-    "depth": true
+    "depth": true,
+    "fields": [
+     {
+      "id": "archiveId",
+      "optional": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "x-ref": {
+        "implements": [
+         "vms.archive/1"
+        ]
+       },
+       "x-label": {
+        "key": "ruleCheck.archiveId",
+        "text": "Архив",
+        "lang": "ru"
+       },
+       "description": "Архив, в котором искать запись. Нет значения — любой архив камеры"
+      }
+     }
+    ]
    },
    {
     "what": "armed",
@@ -26828,6 +26870,32 @@
     ],
     "kinds": [
      "server"
+    ],
+    "source": "axxonone"
+   },
+   {
+    "name": "successRecordCheck",
+    "label": {
+     "key": "templateVar.successRecordCheck",
+     "text": "Камеры, где проверка записи прошла: Сервер|Камера|Архив",
+     "lang": "ru"
+    },
+    "checks": [
+     "record",
+     "safe"
+    ],
+    "source": "axxonone"
+   },
+   {
+    "name": "failureRecordCheck",
+    "label": {
+     "key": "templateVar.failureRecordCheck",
+     "text": "Камеры, где проверка записи не прошла: Сервер|Камера|Архив",
+     "lang": "ru"
+    },
+    "checks": [
+     "record",
+     "safe"
     ],
     "source": "axxonone"
    }

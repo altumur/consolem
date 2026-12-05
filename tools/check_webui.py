@@ -25,7 +25,7 @@ import threading
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-WAIT_SEC = 900
+WAIT_SEC = 1500  # 2026-12-04: на машине с малой памятью самопроверка шла 895 с и не укладывалась в 900
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cli_paths  # noqa: E402
 

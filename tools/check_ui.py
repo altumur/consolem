@@ -9,11 +9,13 @@ Chrome: страница загружает данные со встроенно
 Запуск из корня репозитория:
   python3 tools/check_ui.py                       все сценарии
   python3 tools/check_ui.py --latency 300         с задержкой ответа, как по медленной сети
+  python3 tools/check_ui.py --jobs 2              два сценария сразу (каждый — свой Chrome, около 2 ГБ памяти); вывод — в прежнем порядке
+  python3 tools/check_ui.py --jobs auto           сколько сценариев сразу — по свободной памяти и ядрам машины (jobs_auto)
   python3 tools/check_ui.py tests/ui-domains.js   один сценарий
   python3 tools/check_ui.py --selftest            самопроверка прототипа (?selftest): те же сценарии изнутри страницы
   python3 tools/check_ui.py --page FILE.html      другой файл (прототип, скопированный с index.html)
   python3 tools/check_ui.py --tests DIR           сценарии и помощники из другой папки (по умолчанию tests)
-Перед сценариями — опоры карты кода (`tools/outline.py --check`): на index.html их потеря — отказ.
+Перед сценариями — проверка набора файлов (`tools/check_set.py`): метки ?v=, повтор имён, теги прототипа, опоры карты кода (на index.html их потеря — отказ).
 Код выхода 1, если хоть одна проверка не прошла.
 """
 import glob
@@ -24,7 +26,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
+import check_set
 import cli_paths
 import headless
 
@@ -53,11 +57,51 @@ def fixture_of():
     return dict(re.findall(r'"([\w.-]+)":\s*"([\w-]+)"', m.group(1))) if m else {}
 
 
-def run(scenario, query):
+# Правило 4 check_cards: сценарий «страница без карточки» идёт по разу на каждый тег карточки, без этого тега
+CARDS_ABSENT = "ui-cards-absent.js"
+CARD_TAG = re.compile(r'[ \t]*<script src="((?:proto-\d+/)?cards/[^"?]+)(?:\?v=[0-9a-fA-F]*)?"></script>\n?')
+# Сборщик ошибок страницы с самой загрузки: до кода страницы, в <head>
+ERRORS = ('<script>window.UI_CARD_ABSENT=%s;window.UI_ERRORS=[];'
+          'addEventListener("error",e=>UI_ERRORS.push(String(e.message||e.type)+" "+(e.filename||"").split("/").pop()+":"+(e.lineno||"")));'
+          'addEventListener("unhandledrejection",e=>UI_ERRORS.push("unhandledrejection: "+String(e.reason&&e.reason.message||e.reason)));</script>')
+
+
+def card_tags(page_text):
+    """Пути карточек страницы по порядку тегов: cards/… и proto-NN/cards/…."""
+    return [m.group(1) for m in CARD_TAG.finditer(page_text)]
+
+
+# --jobs auto: один сценарий — один Chrome, около 2 ГБ памяти; процессор он грузит мало (виртуальное время). Поэтому
+# предел — свободная память за вычетом запаса машине (редактор, сессии), а ядра — второй предел: не больше половины
+JOB_MEM_GB = 2.2
+JOB_SPARE_GB = 1.5
+
+
+def jobs_auto():
+    """(число сценариев сразу, строка-пояснение): считается заново при каждом запуске — добавили память или ядра, станет больше."""
+    cores = os.cpu_count() or 1
+    free = None
+    try:
+        with open("/proc/meminfo") as f:
+            free = int(re.search(r"MemAvailable:\s+(\d+) kB", f.read()).group(1)) / 1024 / 1024
+    except (OSError, AttributeError):
+        pass
+    if free is None:  # не Linux: память не узнать — по одному, как раньше
+        return 1, f"память не узнать, ядер {cores}"
+    n = max(1, min(int((free - JOB_SPARE_GB) // JOB_MEM_GB), cores // 2))
+    return n, f"свободно {free:.1f} ГБ, ядер {cores}"
+
+
+def run(scenario, query, absent=False, drop=None):
+    """absent — сценарий «страница без карточки»: в <head> сборщик ошибок, drop — путь карточки, чей тег убран."""
     with open(os.path.join(ROOT, PAGE), encoding="utf-8") as f:
         page = f.read()
     with open(scenario, encoding="utf-8") as f:
         code = f.read()
+    if absent:
+        if drop:
+            page = CARD_TAG.sub(lambda m: "" if m.group(1) == drop else m.group(0), page)
+        page = page.replace("<head>", "<head>" + ERRORS % json.dumps(drop), 1)
     page = page.replace("<head>", '<head><base href="file://%s/">' % ROOT, 1)
     page = page.replace("</body>", HELPERS + "<script>" + code + "</script></body>", 1)
     tmp = tempfile.mkdtemp(prefix="consolem-ui-")
@@ -111,18 +155,11 @@ def selftest(query):
     return 0 if state and state.group(1) == "pass" else 1
 
 
-def outline_check():
-    """Карта кода (tools/outline.py) опирается на соглашения страницы. Ушли — говорим сразу.
-    Основной макет без опор — отказ; прототип — только предупреждение: старые прототипы
-    сделаны до нынешних соглашений, и карта для них не обещана."""
-    page = os.path.join(ROOT, PAGE)
-    res = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "outline.py"), page, "--check"],
-                         capture_output=True, text=True)
-    print((res.stdout + res.stderr).rstrip())
-    main_page = os.path.realpath(page) == os.path.realpath(os.path.join(ROOT, "index.html"))
-    if res.returncode and not main_page:
-        print("   (прототип: предупреждение, не отказ)")
-    return 1 if res.returncode and main_page else 0
+def set_check():
+    """Набор файлов страницы (tools/check_set.py): метки ?v=, повтор имён, теги прототипа, опоры карты
+    кода (tools/outline.py --check), у разрезанного index.html — ещё join → split. Основной макет без
+    опор — отказ; прототип — только предупреждение: старые прототипы сделаны до нынешних соглашений."""
+    return check_set.main(os.path.join(ROOT, PAGE))
 
 
 def main():
@@ -132,24 +169,46 @@ def main():
         i = args.index("--latency")
         query = f"?latency={int(args[i + 1])}"
         del args[i:i + 2]
-    outline_bad = outline_check()
+    # Сценарии независимы: у каждого своя копия страницы и свой профиль Chrome. Предел — память машины, не сценарии
+    jobs = 1
+    if "--jobs" in args:
+        i = args.index("--jobs")
+        if args[i + 1] == "auto":
+            jobs, why = jobs_auto()
+            print(f"jobs auto: {jobs} ({why})")
+        else:
+            jobs = max(1, int(args[i + 1]))
+        del args[i:i + 2]
+    set_bad = set_check()
     if "--selftest" in args:
         res = selftest(query)
-        if outline_bad:  # самопроверка уже напечатала свой RESULT — последняя строка должна сказать правду
-            print("RESULT fail (карта кода: tools/outline.py --check)")
-        return max(res, outline_bad)
+        if set_bad:  # самопроверка уже напечатала свой RESULT — последняя строка должна сказать правду
+            print("RESULT fail (набор файлов: tools/check_set.py)")
+        return max(res, set_bad)
     # Сценарии — tests/ui-*.js, кроме самих помощников
     files = args or sorted(f for f in glob.glob(os.path.join(ROOT, TESTS, "ui-*.js")) if not f.endswith("ui-harness.js"))
     fixtures = fixture_of()
-    failed = outline_bad
+    failed = set_bad
+    with open(os.path.join(ROOT, PAGE), encoding="utf-8") as fp:
+        cards = card_tags(fp.read())
+    runs = []
     for f in files:
         fx = fixtures.get(os.path.basename(f))
-        lines = run(f, query + (("&" if query else "?") + "fixture=" + fx if fx else ""))
-        bad = [x for x in lines if not x.startswith("PASS")]
-        failed += len(bad)
-        print(f"== {os.path.relpath(f, ROOT)}{' ' + query if query else ''}: {len(lines) - len(bad)} из {len(lines)}")
-        for x in lines:
-            print("   " + x)
+        q = query + (("&" if query else "?") + "fixture=" + fx if fx else "")
+        absent = os.path.basename(f) == CARDS_ABSENT
+        for drop in (cards or [None]) if absent else [None]:
+            runs.append((f, q, absent, drop))
+    # Итог сценария печатается, как только готовы он и все сценарии до него: порядок вывода тот же, что при --jobs 1
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        done = [pool.submit(run, f, q, absent, drop) for f, q, absent, drop in runs]
+        for (f, q, absent, drop), fut in zip(runs, done):
+            lines = fut.result()
+            bad = [x for x in lines if not x.startswith("PASS")]
+            failed += len(bad)
+            without = f" без {drop}" if drop else ""
+            print(f"== {os.path.relpath(f, ROOT)}{without}{' ' + query if query else ''}: {len(lines) - len(bad)} из {len(lines)}", flush=True)
+            for x in lines:
+                print("   " + x)
     print(f"RESULT {'fail' if failed else 'pass'}")
     return 1 if failed else 0
 

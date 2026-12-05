@@ -53,6 +53,7 @@ import cli_paths
 import generic_legacy
 import layers
 import mechanism
+import page_set
 import profile_files
 
 API = cli_paths.opt("api", "api")
@@ -340,7 +341,7 @@ BRIDGE_CLOSED = {
     "stream": "поток — вместо него сообщение subscribe", "putStreamWatch": "поток — вместо него сообщение subscribe",
     "assistTurn": "ассистент — служебное",
     "testReset": _TEST, "testClock": _TEST, "testEvent": _TEST, "testStreamElsewhere": _TEST, "testPutKind": _TEST,
-    "testActAs": _TEST, "testWarmup": _TEST,
+    "testActAs": _TEST, "testWarmup": _TEST, "testPartial": _TEST,
 }
 
 
@@ -1096,9 +1097,15 @@ def check_capabilities(rep, spec, fixtures):
 # ===== 4–5. HTML прототипа =====
 
 def check_prototype(rep):
-    page = read(PROTOTYPE)
-    if page is None:
+    path = os.path.join(ROOT, PROTOTYPE)
+    if not os.path.exists(path):
         rep.fail("Прототип на месте", [f"нет {PROTOTYPE}"])
+        return
+    try:
+        # HTML и файлы кода страницы (js/, css/, cards/, proto-NN/): у разрезанной страницы код не в HTML
+        page = page_set.page_text(path)
+    except page_set.PageSetError as e:
+        rep.fail("Прототип на месте", [str(e)])
         return
     left = []
     stale = []

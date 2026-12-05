@@ -177,20 +177,41 @@ UiCheck(async ({ ok, until, confirmWith }) => {
     ok(!!avBlock(fa), "томов с записями нет — «Добавить в план» недоступна");
     avClose();
   }
+  // Выбор «Оставить файлы» уходит на сервер параметром keepFiles (UnitKind.deleteOptions, контракт 0.44.0): в DELETE — строкой запроса,
+  // в группе — items[].options. По умолчанию отмечен default схемы. Перехват запросов — только для проверки, ответ — настоящий
+  const sent = [];
+  const realDel = API.del, realPost = API.post;
+  API.del = (path, ...r) => (sent.push(["DELETE", path]), realDel.call(API, path, ...r));
+  API.post = (path, b, ...r) => (path === "/objects/delete" && sent.push(["POST", path, b]), realPost.call(API, path, b, ...r));
+  const radio = (v) => document.querySelector(`#confirmMsg input[name="delFiles"][value="${v}"]`);
+  // Вид без параметра keepFiles: выбора о файлах в окне нет
+  const volDo = KINDS.get("volume").deleteOptions;
+  delete KINDS.get("volume").deleteOptions;
+  deleteVolume(v2.id);
+  ok(document.getElementById("confirm").classList.contains("open") && !radio("keep") && !radio("drop"), "вид без deleteOptions.keepFiles — выбора о файлах нет");
+  document.getElementById("confirmCancel").click();
+  KINDS.get("volume").deleteOptions = volDo;
   // Удалить том
   deleteVolume(v2.id);
+  ok(radio("keep") && radio("drop") && radio("keep").checked && !radio("drop").checked, "по умолчанию отмечено «Оставить файлы», даже если default схемы — false");
+  radio("keep").checked = true;
   await confirmWith(1);
   ok(pendingDelHas(v2.id), "отсчёт с «Отменить»");
   // Том ищется по id: «Применить» хранилища возвращает его тома к снимку копиями
   ok(volById(v2.id) && (await API.raw("GET", "/units/" + v2.id)).status === 200, "во время отсчёта том ещё есть — и на сервере");
   ok(await until(() => !volById(v2.id), 30000), "том удалён по истечении отсчёта");
   ok((await API.raw("GET", "/units/" + v2.id)).status === 404, "на сервере — нет");
+  ok(sent.some(([m, p]) => m === "DELETE" && p === `/units/${v2.id}?keepFiles=true`), "DELETE тома с «Оставить» несёт keepFiles=true: " + JSON.stringify(sent.map((x) => x[1])));
+  ok(/оставила/.test(toastText()), "тост называет оставленные файлы: " + toastText());
   // Удалить хранилище, в которое пишут камеры
   const busy = arch.find((x) => archCameras(x.id).length >= 2);
   const cams = archCameras(busy.id).map((c) => c.id);
   deleteArchive(busy.id);
+  radio("drop").checked = true;
   await confirmWith(1);
   ok(await until(() => !archById(busy.id), 30000), "хранилище удалено");
+  ok(sent.some(([m, p]) => m === "DELETE" && p === `/units/${busy.id}?keepFiles=false`), "DELETE хранилища с «Удалить» несёт keepFiles=false: " + JSON.stringify(sent.map((x) => x[1])));
+  ok(/удалила/.test(toastText()), "тост называет удалённые файлы: " + toastText());
   const c = find(cams[0])?.n;
   ok(c && c.arch !== busy.id && (c.arch || c.rec === "none"), "камера осталась, запись: " + (c?.arch || c?.rec));
   ok((await uiRec(cams[0])).archiveId !== busy.id, "на сервере камера не ссылается на удалённое");
@@ -210,4 +231,17 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok((await uiRec(v3.id)).name === "Том — новое имя", "на сервере — новое имя тома");
   apiOnEvent({ type: "stream.reset" });
   ok(await until(() => archById(a2.id) !== a2 && archById(a2.id)?.name === "Хранилище — новое имя"), "после перечитывания имя то же");
+  // Групповое удаление (POST /objects/delete): keepFiles — в items[].options хранилища, у вида без параметра — без options
+  const ga = arch.find((x) => hwVer.has(x.id) && !pendingDelHas(x.id) && x.vols.length);
+  const gc = detCams().find((c) => hwVer.has(c.id) && !archCameras(ga.id).some((x) => x.id === c.id));
+  confirmDeleteNodes([ga.id, gc.id]);
+  ok(radio("keep") && radio("drop"), "в групповом удалении с хранилищем есть выбор о файлах");
+  radio("keep").checked = true;
+  sent.length = 0;
+  await confirmWith(2);
+  ok(await until(() => sent.some(([m]) => m === "POST"), 30000), "групповое удаление ушло");
+  const gi = sent.find(([m]) => m === "POST")?.[2]?.items || [];
+  ok(gi.find((x) => x.id === ga.id)?.options?.keepFiles === true && !gi.find((x) => x.id === gc.id)?.options, "items[].options.keepFiles=true у хранилища, у камеры options нет: " + JSON.stringify(gi));
+  ok(await until(() => !archById(ga.id), 30000), "хранилище группы удалено");
+  API.del = realDel; API.post = realPost;
 });

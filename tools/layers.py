@@ -24,7 +24,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 LAYER_EXTRA = ("video", "vms")
 DEFAULT_OWNER = "mockup"
-DEFAULT_REVIEWERS = ["w2c"]
+# Профиль без файла: проверяют обе команды бэкендов, как у профилей с файлом (решение владельца 2026-12-03, запрос 145015Z)
+DEFAULT_REVIEWERS = ["w2c", "ngp"]
 
 # Поля подсистем в общих схемах: путь поля (как в check_api.schema_removed) → кто его выносит.
 # Список только сокращается, как PENDING в check_api.py: новое поле подсистемы в общей схеме — не сюда,

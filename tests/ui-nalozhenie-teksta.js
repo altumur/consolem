@@ -107,6 +107,16 @@ UiCheck(async ({ ok, until, absent }) => {
   fs.focus(); fs.value = "Verdana"; fs.dispatchEvent(new Event("change", { bubbles: true }));
   ok(await until(() => FONT(list()[1]) === "Verdana" && document.activeElement?.id === fs.id && document.activeElement !== fs), "после смены шрифта фокус — на поле «Шрифт»");
   otSet(CAM, nid, "font", "Arial");
+  // Имя шрифта приходит с сервера (fonts сервера): текст пункта экранируется, разметкой не становится
+  {
+    const fonts = unitProps.get(unitProps.get(CAM)?.serverId)?.fonts;
+    ok(Array.isArray(fonts), "у сервера камеры есть список шрифтов");
+    const bad = '<img id="xssF9" src=x>';
+    fonts.push(bad); gear();
+    const fsel = await until(() => main().querySelector('.ot-row.on select[id$="-font"]')) && main().querySelector('.ot-row.on select[id$="-font"]');
+    ok(!document.getElementById("xssF9") && [...fsel.options].some((o) => o.text === bad), "имя шрифта с разметкой — текст пункта, не элемент страницы");
+    fonts.splice(fonts.indexOf(bad), 1); gear();
+  }
   otSet(CAM, nid, "color", "red\"><b>x");
   ok(list()[1].color === COLOR0, "цвет не по образцу #rrggbb не принят: умолчание схемы");
   otSet(CAM, nid, "color", "#ffd60a");

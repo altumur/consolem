@@ -131,4 +131,25 @@ UiCheck(async ({ ok, until, sleep }) => {
   ok(opts.filter(Boolean).every((id) => nodeDomainId(find(id)?.n) === dom), "backup camera list only own domain: " + opts.filter((id) => id && nodeDomainId(find(id)?.n) !== dom).length + " foreign of " + opts.length);
   drvEditCancel(c.uid, "Резервное отображение");
   }
+  // «Все параметры» системы без patchUnit: правимых полей нет ни на верхнем уровне, ни в подформах (находка F19 ревью)
+  {
+    pick(c0.uid, { force: true });
+    await until(() => sel === c0.uid);
+    goTab("gen");
+    formAllSet(true);
+    const live = () => [...main().querySelectorAll("[data-schema-card] input, [data-schema-card] select, [data-schema-card] textarea, [data-schema-card] [role=switch]")].filter((e) => !e.disabled && e.getAttribute("aria-disabled") !== "true");
+    ok(await until(() => main().querySelector("[data-schema-card]") && live().length > 0), "с patchUnit в «Все параметры» поля правятся: " + live().length);
+    const had = CAPS.operations.has("patchUnit");
+    CAPS.operations.delete("patchUnit");
+    try {
+      gear();
+      await sleep(20);
+      ok(main().querySelector("[data-schema-card]") && live().length === 0, "без patchUnit в «Все параметры» правимых полей нет: " + live().map((e) => e.outerHTML.slice(0, 80)).join(" | "));
+    } finally {
+      if (had) CAPS.operations.add("patchUnit");
+      formAllSet(false);
+      formAllByKind.set(tabMemKey(find(c0.uid).n), false);
+      gear();
+    }
+  }
 });

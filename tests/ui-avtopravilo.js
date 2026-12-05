@@ -111,13 +111,111 @@ UiCheck(async ({ ok, until }) => {
       fin = await API.get(`/operations/${op.id}`);
     }
     ok(fin.items[0].state === "fail" && fin.items[1].state === "ok", "шаг камеры не прошёл, шаг правила прошёл: " + fin.items.map((x) => x.state + (x.code ? " " + x.code : "")).join(", "));
-    camRecRulesDrop({ api: op.id });
+    // Шаг 0 — режим записи камеры (recIdx): он не прошёл
+    camRecRulesDrop({ api: op.id }, [0]);
     let left = true;
     for (let i = 0; i < 40 && left; i++) {
       await new Promise((r) => setTimeout(r, 200));
       left = (await API.get("/rules")).items.some((r) => r.name === name);
     }
-    ok(!left, "консоль удалила правило камеры, шаг которой не прошёл");
+    ok(!left, "консоль удалила правило камеры, шаг режима записи которой не прошёл");
+    return c;
+  };
+  // until не ждёт обещаний: условие с запросом к серверу — poll
+  const poll = async (fn, ms) => { for (let i = 0; i < ms / 200; i++) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 200)); } return false; };
+  const opWait = async (op) => {
+    let fin = op;
+    for (let i = 0; i < 60 && fin.items.some((x) => x.state === "wait" || x.state === "run"); i++) {
+      await new Promise((r) => setTimeout(r, 200));
+      fin = await API.get(`/operations/${op.id}`);
+    }
+    return fin;
+  };
+  // G1: режим записи применился, не прошёл другой шаг той же камеры (команда) — правило остаётся: без него камера в режиме
+  // «По движению» не пишет
+  const keepRun = async (c) => {
+    const name = "Проверка — правило при отказе другого шага камеры";
+    const v = (await API.get(`/units/${c.id}`)).version;
+    const fin = await opWait(await API.post("/operations", { idempotencyKey: opKey(), expectedVersions: { [c.id]: v }, items: [
+      { uid: c.id, patch: { properties: { recordMode: "motion" } } }, { uid: c.id, action: "noSuchCommand" }, { uid: c.id, createRule: camRecRuleBody([c.id], name) }] }));
+    ok(fin.items[0].state === "ok" && fin.items[1].state === "fail" && fin.items[2].state === "ok", "G1: режим записи и правило прошли, команда — нет: " + fin.items.map((x) => x.state + (x.code ? " " + x.code : "")).join(", "));
+    const q = { api: fin.id };
+    camRecRulesDrop(q, [0]);
+    const rows = await q.recDrop;
+    await new Promise((r) => setTimeout(r, 1500));
+    const mine = (await API.get("/rules")).items.filter((r) => r.name === name);
+    ok(Array.isArray(rows) && !rows.length && mine.length === 1, "G1: правило камеры осталось — её режим записи применился: правил " + mine.length);
+    if (mine.length) await API.post("/objects/delete", { idempotencyKey: opKey(), items: mine.map((r) => ({ id: r.id, version: r.version })) }).then((res) => res.done.forEach(ruleDrop));
+  };
+  // G3: одного из правил уже нет (404) — остальные всё равно удаляются
+  const goneRun = async (c) => {
+    const v = (await API.get(`/units/${c.id}`)).version;
+    const fin = await opWait(await API.post("/operations", { idempotencyKey: opKey(), expectedVersions: { [c.id]: v }, items: [
+      { uid: c.id, patch: { properties: { recordMode: "bogus" } } }, { uid: c.id, createRule: camRecRuleBody([c.id], "Проверка G3-a") }, { uid: c.id, createRule: camRecRuleBody([c.id], "Проверка G3-b") }] }));
+    ok(fin.items.map((x) => x.state).join() === "fail,ok,ok", "G3: режим записи не прошёл, оба правила созданы: " + fin.items.map((x) => x.state).join(", "));
+    const a = (await API.get("/rules")).items.find((r) => r.name === "Проверка G3-a");
+    await API.post("/objects/delete", { idempotencyKey: opKey(), items: [{ id: a.id, version: a.version }] });
+    const q = { api: fin.id };
+    camRecRulesDrop(q, [0]);
+    const rows = await q.recDrop;
+    const left = (await API.get("/rules")).items.filter((r) => /^Проверка G3-/.test(r.name)).map((r) => r.name);
+    ok(!left.length, "G3: правило G3-b удалено, хотя правила G3-a уже нет: осталось " + JSON.stringify(left));
+    ok(rows?.length === 1 && rows[0].recRule === "Проверка G3-b" && rows[0].node.id === c.id, "G3: итог — удалённое правило и его камера, без второго правила той же камере: " + JSON.stringify(rows?.map((x) => x.recRule)));
+    // Единственного правила камеры уже нет (404): камера всё равно в итоге — «Повторить неудачные» создаст ей правило
+    const v2 = (await API.get(`/units/${c.id}`)).version;
+    const fin2 = await opWait(await API.post("/operations", { idempotencyKey: opKey(), expectedVersions: { [c.id]: v2 }, items: [
+      { uid: c.id, patch: { properties: { recordMode: "bogus" } } }, { uid: c.id, createRule: camRecRuleBody([c.id], "Проверка G3-c") }] }));
+    const r3 = (await API.get("/rules")).items.find((r) => r.name === "Проверка G3-c");
+    await API.post("/objects/delete", { idempotencyKey: opKey(), items: [{ id: r3.id, version: r3.version }] });
+    const q2 = { api: fin2.id };
+    camRecRulesDrop(q2, [0]);
+    const rows2 = await q2.recDrop;
+    ok(rows2?.length === 1 && rows2[0].node.id === c.id && rows2[0].recRule === camRecRuleName(rows2[0].node), "правило уже удалено (404) — камера в итоге, повтор создаст правило «" + (rows2?.[0]?.recRule || "") + "»");
+  };
+  // G2: шаг режима записи не прошёл (сервер отказал), «Повторить неудачные» его применил — у камеры есть правило записи.
+  // step — правило создал шаг createRule, консоль его удалила (camRecRulesDrop) и создаёт заново; after — правило после
+  // операции (POST /rules) ждёт повтора без отказов. Отказ — подмена значения в первом запросе; повтор (retry-failed) — тот же
+  // шаг с исходным значением, как после того, как сервер снова на связи
+  const retryRun = async (mode, used) => {
+    CAPS.features.delete("autoRules");
+    (mode === "step" ? CAPS.features.add("ruleSteps") : CAPS.features.delete("ruleSteps"));
+    pick(A.id);
+    goTab("cams");
+    await until(() => document.querySelector("#lanCard .lan-rec"));
+    const aN = find(A.id).n;
+    const row = lanRows(aN).find((r) => r.kind === "sys" && (r.bind === "free" || r.bind === "here") && !lanAction(aN, r).off && handCam(r.node) && hwVer.has(r.node.id)
+      && lanRowMode(aN, r) !== "motion" && !used.has(r.node.id) && !camRecMotionRules(r.node).length);
+    ok(!!row, `G2 ${mode}: есть камера без записи по движению`);
+    if (!row) return;
+    const c = row.node, name = camRecRuleName(c);
+    used.add(c.id);
+    lanRecSet(row.key, "motion");
+    let orig = null;
+    const base = API.post;
+    API.post = async (path, body, ...a) => {
+      if (path === "/operations" && !orig) {
+        body = JSON.parse(JSON.stringify(body));
+        const it = body.items.find((x) => x.uid === c.id && x.patch?.properties?.recordMode);
+        if (it) { orig = JSON.parse(JSON.stringify(it)); it.patch.properties.recordMode = "bogus"; }
+      } else if (/\/retry-failed$/.test(path) && orig) {
+        const u = await API.get(`/units/${c.id}`);
+        return base("/operations", { idempotencyKey: opKey(), expectedVersions: { [c.id]: u.version }, items: [orig] });
+      }
+      return base(path, body, ...a);
+    };
+    try {
+      cardApply(true);
+      await until(() => bq && bq.finished, 8000);
+      ok(!!orig && bq.fail >= 1, `G2 ${mode}: первый прогон — шаг режима записи не прошёл: не ок ${bq.fail}`);
+      if (mode === "step") ok(await poll(async () => !(await API.get("/rules")).items.some((r) => r.name === name), 8000), "G2 step: консоль удалила правило камеры без режима записи");
+      await bq.recDrop;
+      const old = bq;
+      ok(typeof retryOk !== "function" || retryOk(bq), `G2 ${mode}: «Повторить неудачные» есть`);
+      retryFailed();
+      ok(await until(() => bq && bq !== old && bq.finished, 8000) && bq.fail === 0, `G2 ${mode}: повтор без отказов`);
+      ok((await API.get(`/units/${c.id}`)).properties?.recordMode === "motion", `G2 ${mode}: камера пишет по движению`);
+      ok(await poll(async () => (await API.get("/rules")).items.filter((r) => r.name === name).length === 1, 8000), `G2 ${mode}: у камеры одно правило записи по движению`);
+    } finally { API.post = base; closeBulkModal(); }
   };
   const had = ["autoRules", "ruleSteps"].filter((f) => CAPS.features.has(f));
   const used = new Set();
@@ -127,7 +225,11 @@ UiCheck(async ({ ok, until }) => {
     await onlyRuleRun(stepCam);
     await run("auto", used);
     await addRun();
-    await dropRun();
+    const dc = await dropRun();
+    await keepRun(dc);
+    await goneRun(dc);
+    await retryRun("step", used);
+    await retryRun("after", used);
   } finally {
     API.post = post;
     ["autoRules", "ruleSteps"].forEach((f) => (had.includes(f) ? CAPS.features.add(f) : CAPS.features.delete(f)));

@@ -629,6 +629,9 @@
     // Прогрев стенда (POST /test/warmup): до этого момента по часам стенда чтения индекса отвечают 503 (reason: starting)
     let warmUntil = 0;
     const WARM_READS = new Set(["listUnits", "getUnit", "getTreeChildren", "getTreePaths"]);
+    // Частичный ответ стенда (POST /test/partial, с 0.65.0): пока список не пустой, ответы 200 этих чтений несут unavailable
+    let partialGone = [];
+    const PARTIAL_READS = new Set(["listUnits", "getTreeChildren", "getTreePaths"]);
     // Момент загрузки набора: то, что сервер считает от «сейчас» сам (самый старый файл журнала сервера), считается от него —
     // данные не меняются между двумя одинаковыми чтениями, хотя часы идут
     let loadedAt = 0;
@@ -636,6 +639,7 @@
     function load(fixture) {
       loadedAt = now();
       warmUntil = 0;
+      partialGone = [];
       db = shiftTimes(clone(fixture), loadedAt - Date.parse(fixture.capturedAt));
       // Расписания и особые дни — календарь (праздники, даты ярмарки): их даты не сдвигаются
       db.schedules = clone(fixture.schedules || []);
@@ -6453,6 +6457,11 @@
         warmUntil = now() + body.seconds * 1000;
         return { status: 200, body: { until: iso(warmUntil) } };
       }],
+      // С 0.65.0 (запрос w2c 110522Z): часть источников не ответила — чтения списка и дерева несут unavailable; объекты стенд не прячет
+      ["POST", "/test/partial", (p, q, body) => {
+        partialGone = clone(body.unavailable);
+        return { status: 204, body: null };
+      }],
       [
         "POST",
         "/test/clock",
@@ -7156,6 +7165,7 @@
         reqActor = null;
         reqIp = null;
       }
+      if (!route.test && res.status === 200 && partialGone.length && PARTIAL_READS.has(operationId) && res.body) res.body = Object.assign({}, res.body, { unavailable: clone(partialGone) });
       const out = { status: res.status, body: res.body === undefined ? null : res.body, headers: res.headers || {} };
       if (key && res.status < 300) answered.set(key, { at: now(), res: clone(out), body: clone(body) });
       return out;

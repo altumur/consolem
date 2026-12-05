@@ -195,8 +195,12 @@
   // raw — ответ как есть: { status, body, headers }. Остальные методы отдают тело, ошибку — исключением.
   // withEtag — тело и версия: { body, etag }
   // stream — поток ответа на POST; завершающее сообщение ends(m). Поток без него — обрыв
-  // opts.onStarting — см. request
+  // opts.onStarting — см. request; opts.onPartial — см. PARTIAL_READ
   const STARTING_LIMIT_MS = 300000;
+  // Частичный ответ (с 0.65.0, запрос w2c 110522Z): ответ 200 списка объектов и дерева может нести unavailable — часть
+  // источников не ответила. Это не ошибка: тело идёт как обычно. onPartial(unavailable) — после каждого такого чтения,
+  // без пометки — onPartial(null): страница ставит и снимает плашку
+  const PARTIAL_READ = /^\/(units|tree\/children|tree\/paths)(\?|$)/;
   function wrap(rawSend, subscribe, streamRaw, opts) {
     // window.CONSOLEM_TRACE — журнал запросов для tools/check_scale.py: размер ответа и есть ли продолжение
     const raw = (method, path, body, headers) =>
@@ -233,6 +237,10 @@
             }
           }
           if (res.status >= 400) throw { status: res.status, problem: res.body };
+          if (opts.onPartial && method === "GET" && res.status === 200 && PARTIAL_READ.test(path)) {
+            const gone = res.body && Array.isArray(res.body.unavailable) && res.body.unavailable.length ? res.body.unavailable : null;
+            try { opts.onPartial(gone); } catch (e) { console.error("onPartial:", e); }
+          }
           return res;
         });
       return send();
