@@ -17,6 +17,7 @@
     "canMultiPick",
     "canWrite",
     "card",
+    "CARD_PW_FLD",
     "cardBase",
     "cardClone",
     "cardDiff",

@@ -1491,6 +1491,10 @@
     {
       "from": "cards/channel.js",
       "to": "ioKidsReady"
+    },
+    {
+      "from": "cards/export.js",
+      "to": "spBtn"
     }
   ]
 }
