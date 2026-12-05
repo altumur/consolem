@@ -19,6 +19,12 @@ UiCheck(async ({ ok, until, absent }) => {
   ok(threw(() => cardRegister("test.x/1", { screen: "x", tabs: () => [], tab: {}, foo: 1 })), "незнакомый ключ foo — исключение");
   ok(threw(() => cardRegister("vms.camera/1", { screen: "camera", tabs: () => [], tab: {} })), "повтор профиля vms.camera/1 — исключение");
   ok(threw(() => cardRegister("test.y/1", { tabs: () => [], tab: {} })), "без screen — исключение");
+  // screen — массив экранов (Р6, vms.acs/1): каждый экран получает ту же регистрацию; повтор любого экрана — исключение,
+  // и тогда ни один экран не зарегистрирован
+  ok(!threw(() => cardRegister("test.arr/1", { screen: ["test_a", "test_b"] })) && cardRegistered("test_a") && cardRegistered("test_b") && CARDS.get("test_a") === CARDS.get("test_b"), "screen-массив: оба экрана получают одну регистрацию");
+  ok(threw(() => cardRegister("test.arr2/1", { screen: ["test_c", "camera"] })) && !cardRegistered("test_c"), "screen-массив с уже зарегистрированным экраном — исключение, ни один экран не зарегистрирован");
+  ok(threw(() => cardRegister("test.arr3/1", { screen: [] })), "пустой screen-массив — исключение");
+  CARDS.delete("test_a"); CARDS.delete("test_b"); CARD_PROFILES.delete("test.arr/1");
   ok(cardRegistered("camera"), "экран camera зарегистрирован");
   ok(cardRegistered("server"), "экран server зарегистрирован");
   ok(cardRegistered("det"), "экран det зарегистрирован");
