@@ -931,20 +931,6 @@ function lanMore(k,items){
 }
 function lanRuleLinks(rs,k){return lanMore(k,rs.map(x=>`<button type="button" class="lk" ${onEv("click",onEv.stop,["ruleGoRule",x.id])}>«${escHtml(x.name)}»</button>`))}
 function lanArchGo(id){pick(id);if(sel===id)hwFlashLanding()}
-// Хранилище без вкладки «Устройства» (камеры сюда не пишут: инциденты и подобные виды) говорит об этом сверху карточки
-// и ведёт туда, куда камеры сервера пишут на самом деле, — чтобы пропажа вкладки не выглядела ошибкой
-function archNoCamsHtml(n){
-  if(!archNoCams(n))return"";
-  const sv=archServer(n),copies=archSpec(n).admits===false;
-  const go=sv?` <button type="button" class="as-link" ${onEv("click",["archNoCamsSrv",`${sv.id}`])}>${i18n("Хранилища сервера")} →</button>`:"";
-  // Про копии удержаний — только у вида, который камеры не принимает (инциденты). Вид без режимов записи от плагина
-  // или незнакомый вид получает только то, что точно: камеры сюда не пишут
-  const head=copies?`${i18n("Хранилище копий (тип «{k}»): сюда сервер копирует отрезки записи, которые оператор удержал.").replace("{k}",escHtml(archKindLabel(n)))}`:i18n("Камеры не записывают сюда видео.");
-  const tail=copies?i18n("Камеры записывают видео в хранилище записи, а не сюда. Там сервер стирает старую запись, а копии здесь остаются."):i18n("Камеры записывают видео в хранилище записи.");
-  return`<div class="nt arch-nocams" data-arch-nocams${copies?" data-arch-noadmit":""}><b>${head}</b>
-    <div>${tail}${go}</div></div>`;
-}
-function archNoCamsSrv(id){hwJumpFlash=true;pick(id,{tab:"disk"});hwJumpFlash=false}
 function lanRecWhyHtml(n,r,cur,aid,off){
   const c=r.node,out=[],warn=t=>`<div class="lan-why lan-why-warn">${lu("triangle-alert",12)} ${escHtml(t)}</div>`;
   if(off)out.push(`<div class="lan-why">${escHtml(off)}</div>`);

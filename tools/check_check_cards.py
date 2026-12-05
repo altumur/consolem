@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Проверка tools/check_cards.py на синтетических наборах: по одному набору на каждое правило
-независимости карточек (1, 2, 3, 5), список-исключение cards.allow.json, страница без cards/,
+независимости карточек (1, 2, 3, 5, 6), списки-исключения cards.allow.json, страница без cards/,
 слова кода (строки, комментарии, регулярные выражения, свойства «x.имя» и ключи «{имя: …}» — не
 ссылки; «${…}» в шаблоне и «...имя» — ссылки) и проброс кода выхода через check_set.py.
 
@@ -63,7 +63,7 @@ SRV = ("function srvTab(n){ return esc(n.name); }\n"
        "cardRegister(\"vms.server/1\", { tab: srvTab });\n")
 
 
-def make(d, core=CORE, cam=CAM, srv=SRV, start=START, shared=("cardRegister", "esc"), links=(), body=""):
+def make(d, core=CORE, cam=CAM, srv=SRV, start=START, shared=("cardRegister", "esc"), links=(), body="", assign=None):
     """Набор: js/core.js, cards/vms.camera.js, cards/vms.server.js, js/start.js; cards_api.json и
     cards.allow.json — в d. cam/srv = None — файла и тега нет."""
     paths = ["js/core.js"]
@@ -80,7 +80,10 @@ def make(d, core=CORE, cam=CAM, srv=SRV, start=START, shared=("cardRegister", "e
     put(d, "css/app.css", "body{margin:0}\n")
     put(d, "api/x.js", "var x = 1;\n")
     put(d, "cards_api.json", json.dumps({"shared": list(shared)}))
-    put(d, "cards.allow.json", json.dumps({"links": [{"from": f, "to": t} for f, t in links]}))
+    allow = {"links": [{"from": f, "to": t} for f, t in links]}
+    if assign is not None:
+        allow["assign"] = [{"from": f, "to": t} for f, t in assign]
+    put(d, "cards.allow.json", json.dumps(allow))
 
 
 def run(d, name="index.html"):
@@ -162,6 +165,41 @@ case("сцепка правила 5 из cards.allow.json — не отказ", 
 case("строка списка, сцепки которой больше нет: «убери строку»", 1,
      must=("убери строку", "cards/vms.camera.js", "srvTab"), links=[("cards/vms.camera.js", "srvTab")])
 
+# ── правило 6: карточка не присваивает let/var ядра ──
+CORE_ST = CORE + "let coreSt = 0;\nfunction coreStSet(v){ coreSt = v; }\n"
+SHARED_ST = ("cardRegister", "esc", "coreSt", "coreStSet")
+case("правило 6: карточка присваивает let ядра «coreSt = 1»", 1, must=("правило 6", "coreSt", "coreStSet"),
+     core=CORE_ST, shared=SHARED_ST, cam=CAM + "function camSt(){ coreSt = 1; }\n")
+case("правило 6: «coreSt++» и «coreSt ??= 2» — тоже присваивание", 1, must=("правило 6", "coreSt"),
+     core=CORE_ST, shared=SHARED_ST, cam=CAM + "function camSt(){ coreSt++; coreSt ??= 2; }\n")
+case("правило 6: чтение, свойство, сравнение, параметр стрелки, своё let и сеттер — не присваивание", 0, mustnot=("правило",),
+     core=CORE_ST, shared=SHARED_ST,
+     cam=CAM + "function camSt(o){ o.coreSt = 1; if (coreSt == 2 || coreSt === 3 || coreSt <= 4) return coreSt;"
+               " const f = coreSt => coreSt; let g = 0; { let coreSt = 5; g = coreSt; } coreStSet(f(g)); }\n")
+case("правило 6: let ядра, который присваивает само ядро, — не отказ", 0, mustnot=("правило",),
+     core=CORE_ST + "function coreTick(){ coreSt += 1; }\n", shared=SHARED_ST)
+case("правило 6: деструктуризация «[coreSt, x] = …» и «({coreSt} = …)» — присваивание", 1, must=("правило 6", "coreSt"),
+     core=CORE_ST, shared=SHARED_ST, cam=CAM + "function camSt(a){ let x; [coreSt, x] = a; }\n")
+case("правило 6: «({coreSt} = o)» — присваивание", 1, must=("правило 6", "coreSt"),
+     core=CORE_ST, shared=SHARED_ST, cam=CAM + "function camSt(o){ ({coreSt} = o); }\n")
+case("правило 6: «for (coreSt of list)» — присваивание", 1, must=("правило 6", "coreSt"),
+     core=CORE_ST, shared=SHARED_ST, cam=CAM + "function camSt(l){ for (coreSt of l) esc(coreSt); }\n")
+case("правило 6: var ядра — тоже", 1, must=("правило 6", "coreVar"),
+     core=CORE + "var coreVar = 0;\n", shared=("cardRegister", "esc", "coreVar"), cam=CAM + "function camSt(){ coreVar = 1; }\n")
+case("правило 6: «let a = 1, coreSt = 2», параметры по умолчанию, «++coreSt.n», «const [coreSt] = a», «for (const coreSt of l)» — не присваивание",
+     0, mustnot=("правило",), core=CORE_ST, shared=SHARED_ST,
+     cam=CAM + "function camA(){ let a = esc(1, 2), coreSt = 2; return a + coreSt; }\n"
+               "function camB(coreSt = 1){ return coreSt; }\n"
+               "const camC = (x, coreSt = 0) => x + coreSt;\n"
+               "const camO = { camM(coreSt = 3) { return coreSt; } };\n"
+               "function camD(o, a, l){ ++o.coreSt; o[coreSt] = 1; { const [coreSt] = a; esc(coreSt); } for (const coreSt of l) esc(coreSt); }\n")
+case("правило 6: после «let a = 1» на прошлой строке «coreSt = 2» без «;» — присваивание", 1, must=("правило 6", "coreSt"),
+     core=CORE_ST, shared=SHARED_ST, cam=CAM + "function camSt(){ let a = 1\n  coreSt = 2\n  return a; }\n")
+case("правило 6: присваивание из списка assign — не отказ", 0, mustnot=("правило",),
+     core=CORE_ST, shared=SHARED_ST, cam=CAM + "function camSt(){ coreSt = 1; }\n", assign=[("cards/vms.camera.js", "coreSt")])
+case("строка assign, присваивания которой больше нет: «убери строку»", 1, must=("assign", "убери строку", "coreSt"),
+     core=CORE_ST, shared=SHARED_ST, assign=[("cards/vms.camera.js", "coreSt")])
+
 # ── обработчики по имени в строке (onEv, rcRun, onEvParse, data-on-*): зовёт window[имя] ──
 case("правило 3: onEv(\"click\",[\"coreOnly\"]) — вызов функции ядра по имени в строке", 1,
      must=("правило 3", "coreOnly", "переименованием"), srv=SRV + "function srvMore(id){ return onEv(\"click\",[\"coreOnly\",id]); }\n")
@@ -205,9 +243,9 @@ for bad in ("cards/sub/x.js", "cards/x.mjs"):
         ok(c == 1 and "без подкаталогов" in out and bad in out, "тег %s — отказ «без подкаталогов» (%s)" % (bad, out.strip()[-200:]))
 
 # ── прототип нового вида: proto-NN/cards/… вместо cards/… ──
-def proto(d, cam=CAM, links=()):
+def proto(d, cam=CAM, links=(), **kw):
     """Прототип 7: страница index_07_x.html, своя копия карточки камеры в proto-7/cards/."""
-    make(d, links=links)
+    make(d, links=links, **kw)
     put(d, "proto-7/cards/vms.camera.js", cam)
     put(d, "index_07_x.html", html("js/core.js", "proto-7/cards/vms.camera.js", "cards/vms.server.js", "js/start.js"))
 
@@ -226,6 +264,16 @@ with tmpdir() as d:
     c, out = run(d, "index_07_x.html")
     ok(c == 0 and "предупреждение" in out and "srvTab" in out,
        "прототип: строки списка без сцепки — предупреждение, код 0 (%s)" % out.strip()[-200:])
+with tmpdir() as d:
+    proto(d, cam=CAM + "function camSt(){ coreSt = 1; }\n", core=CORE_ST, shared=SHARED_ST,
+          assign=[("cards/vms.camera.js", "coreSt")])
+    c, out = run(d, "index_07_x.html")
+    ok(c == 0 and "правило" not in out, "прототип: присваивание в proto-7/cards/ покрывает строка assign cards/… — код 0 (%s)" % out.strip()[-200:])
+with tmpdir() as d:
+    proto(d, core=CORE_ST, shared=SHARED_ST, assign=[("cards/vms.camera.js", "coreSt")])
+    c, out = run(d, "index_07_x.html")
+    ok(c == 0 and "предупреждение" in out and "assign" in out,
+       "прототип: строка assign без присваивания — предупреждение, код 0 (%s)" % out.strip()[-200:])
 
 # ── совет о ложном срабатывании называет и строку-литерал ──
 case("совет: строка, равная имени функции ядра, — переименование, не строка списка", 1,

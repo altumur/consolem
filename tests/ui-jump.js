@@ -1,6 +1,12 @@
 /* Сценарий интерфейса: поиск и путь приводят к объекту: цель — видимая строка дерева, прокрученная к ней,
-   при любом срезе. Запуск — tools/check_ui.py. */
+   при любом срезе. Запуск — tools/check_ui.py.
+   Части: целиком сценарий идёт около 2 минут и набирает около 4 ГБ, а это потолок Chrome (tools/headless.py). Поэтому
+   check_ui.py гоняет его четырьмя прогонами (метка ниже): часть i проверяет i-ю четверть устройств подряд (поиск,
+   родитель, шаги пути), свои срезы и, последняя, заключительные проверки. Без UI_PART (самопроверка ?selftest) —
+   весь сценарий одним прогоном. */
+// check_ui: частей 4
 UiCheck(async ({ ok, until }) => {
+  const [part, parts] = window.UI_PART || [0, 1];
   const serverOfDet = (d) => cameraTreeServer(d.parentId)?.id;
   let devices = (await uiDevices()).filter((d) => find(d.id));
   const shown = (id, on) => {
@@ -10,15 +16,18 @@ UiCheck(async ({ ok, until }) => {
       return el.offsetParent !== null && r.height > 0 && r.top >= box.top - 1 && r.bottom <= box.bottom + 1;
     });
   };
-  // «Папки» меняются только от нажатия: в раскладке по папкам у не встроенного детектора своей строки нет,
-  // подсвечена строка его камеры (в срезе «Детекторы» — и у встроенного). Во всех остальных случаях цель — строка самого объекта
-  const shownDev = (d) => d.type === "det" && (!d.builtin || slice === "det") && group() === "folder" ? shown(d.parentId, true) : shown(d.id);
+  // «Папки» меняются только от нажатия. В раскладке по папкам подсвечена строка камеры: вне среза «Детекторы» — у не
+  // встроенного детектора, в срезе «Детекторы» — у встроенного. Не встроенный детектор в срезе «Детекторы» — своя строка
+  // под камерой (срез оставляет камеры с вложенными детекторами). Во всех остальных случаях цель — строка самого объекта.
+  // Выделение камеры от прошлого шага не в счёт: часть сценария (UI_PART) начинает со свежей страницы
+  const shownDev = (d) => d.type === "det" && (d.builtin ? slice === "det" : slice !== "det") && group() === "folder" ? shown(d.parentId, true) : shown(d.id);
   const note = (bad, key, name) => (bad[key] = bad[key] || []).push(name);
   const report = (bad) => Object.entries(bad).map(([k, v]) => `${k}=${v.length} [${v.slice(0, 2).join(", ")}]`).join(" | ").slice(0, 1200);
   // Каждое устройство: поиск, затем его родитель и каждый шаг пути
   const noJump = {}, noParent = {}, noCrumb = {};
   const crumbs = new Set(), parents = new Set();
-  for (const d of devices) {
+  const lo = Math.floor((devices.length * part) / parts), hi = Math.floor((devices.length * (part + 1)) / parts);
+  for (const d of devices.slice(lo, hi)) {
     goApp("hw");
     jumpToNode(find(d.id).n);
     // Ветка могла ещё читаться: строка появляется после неё
@@ -33,7 +42,8 @@ UiCheck(async ({ ok, until }) => {
       if (sel !== d.parentId || !shown(d.parentId)) note(noParent, `${d.type}/${slice}`, d.name);
     }
   }
-  ok(!Object.keys(noJump).length, `поиск: все ${devices.length} устройств — видимая строка` + (Object.keys(noJump).length ? ": " + report(noJump) : ""));
+  const which = parts > 1 ? `устройства ${lo + 1}–${hi} из ${devices.length}` : `все ${devices.length} устройств`;
+  ok(!Object.keys(noJump).length, `поиск: ${which} — видимая строка` + (Object.keys(noJump).length ? ": " + report(noJump) : ""));
   ok(!Object.keys(noParent).length, "родитель в пути: видимая строка" + (Object.keys(noParent).length ? ": " + report(noParent) : ""));
   for (const id of crumbs) {
     if (!find(id)) continue;
@@ -45,7 +55,7 @@ UiCheck(async ({ ok, until }) => {
   ok(crumbs.size > 0 && !Object.keys(noCrumb).length, `шаги пути: ${crumbs.size}` + (Object.keys(noCrumb).length ? ": " + report(noCrumb) : ""));
   // При любом срезе: по одному устройству каждого вида
   const kinds = [...new Map(devices.map((d) => [d.type + (d.builtin ? ":b" : "") + (d.parentId ? ":c" : ""), d])).values()];
-  for (const s of Object.keys(SLICE_GROUPS)) {
+  for (const s of Object.keys(SLICE_GROUPS).filter((x, i) => i % parts === part)) {
     const bad = {};
     for (const d of kinds) {
       slice = s;
@@ -58,6 +68,7 @@ UiCheck(async ({ ok, until }) => {
     }
     ok(!Object.keys(bad).length, `срез ${s}: поиск ведёт к строке` + (Object.keys(bad).length ? ": " + report(bad) : ""));
   }
+  if (part !== parts - 1) return;
   // Длинная ветка: цель внизу дерева прокручена в окно
   const last = devices[devices.length - 1];
   document.getElementById("tree").scrollTop = 0;

@@ -870,23 +870,11 @@ function tabsForHand(n){
   // вкладка и открывается по умолчанию, параметры и тома — во второй.
   // Вид, на который камеры не привязываются (карта сервера, инциденты), — только параметры и тома.
   // «Встроенные хранилища» — карты и диски устройств сервера, откуда сервер забирает записи сюда
-  if(n.type==="archive")return archRowOk(n)||archSpec(n).recordModes.length?[["cams","Устройства"],...(edgeOn()&&archSpec(n).recordModes.includes("replica")?[["edge","Встроенные хранилища"]]:[]),["arch","Хранилище"]]:[["arch","Хранилище"]];
-  if(handOf(n,"storage")&&edgeOn())return[["rep","Репликация"],["gen","Хранилище"]];
-  if(n.type==="vol")return[];
   if(n.type==="norec"||n.type==="nofolder"||n.type==="gpu"||handOf(n,"det"))return[];
   if(n.type==="found"||n.type==="founddev")return[];
 
-  // У папки одно окно содержимого, как в Проводнике: вложенные — переключателем, а добавление — отдельным шагом
-  if(handOf(n,"folder"))return[];
   {const t=cardTabs(n);if(t)return t}
   // Регистратор (прототип 65): вкладки как у камеры. «Каналы» — таблица его камер и каналов вместо списка «Дочерние»
-  if(handOf(n,"channel"))return[["gen","Основные"],["kids","Дочерние"]];
-  if(handOf(n,"eventsrc"))return[["gen","Подключение"],["overlay","Титры"]];
-  if(handOf(n,"acfa"))return[["gen","Подключение"],["kids","Подобъекты"]];
-  if(handOf(n,"export"))return[["gen","Параметры"]];
-  if(handOf(n,"kbd"))return[["gen","Подключение"],["btn","Кнопки"]];
-  if(handOf(n,"email"))return[["gen","SMTP"],["params","Получатели"]];
-  if(handOf(n,"sms"))return[["gen","Шлюз"]];
   return[["gen","Основные"]];
 }
 // Вкладка карточки. Консоль запоминает вкладку, которую пользователь выбрал щелчком,

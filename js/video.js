@@ -381,14 +381,9 @@ function relayTest(id){
     .finally(()=>{periphBusy.delete(k);periphTestRefresh()});
 }
 // ── Динамик ──
-const spkAsked=new Set();
 let spkAdd=null;                                   // {id, v}: открытое поле пути файла; сбрасывается при смене объекта (periphWaitReset)
-// Свойства динамика читаются один раз: без них поля показали бы умолчание вместо значения сервера
-function spkLoad(n){
-  if(unitProps.has(n.id)||spkAsked.has(n.id))return;
-  spkAsked.add(n.id);
-  unitsByIds([n.id]).then(us=>{us.forEach(u=>{unitRec(u);hwVer.set(u.uid,u.version)});if(app==="hw"&&sel===n.id)gear()}).catch(()=>spkAsked.delete(n.id));
-}
+// Запись из карточки динамика — только через эту функцию: карточка не присваивает let ядра
+function spkAddSet(v){spkAdd=v}
 function spkDefault(p){return p?.default!==undefined?p.default:p?.enum?p.enum[0]:p?.type==="integer"&&p.maximum!==undefined?p.maximum:""}
 function spkSrvVal(n,k){
   const v=unitProps.get(n.id)?.[k];
@@ -398,41 +393,6 @@ function spkVal(n,k){
   const x=n.xprops;
   if(x&&Object.prototype.hasOwnProperty.call(x,k))return x[k]===null?(k==="audioFiles"?[]:""):x[k];
   return spkSrvVal(n,k);
-}
-// Значение, равное серверному, уходит из черновика: строки плана нет
-function spkSet(id,k,v){
-  const n=find(id)?.n;if(!n||!nodeProps(n)[k])return;
-  const x=n.xprops||(n.xprops={});
-  if(JSON.stringify(v)===JSON.stringify(spkSrvVal(n,k)))delete x[k];else x[k]=k==="audioCodec"&&v===""?null:v;
-  setD(true);
-}
-function spkOnServer(n){return handOf(find(n.id)?.p,"server")}
-function spkFields(n){
-  if(!handOf(n,"spk"))return"";
-  spkLoad(n);
-  if(!unitProps.has(n.id))return"";
-  const ps=nodeProps(n),pm=ps.playbackMode,pv=ps.volume,pc=ps.audioCodec,out=[];
-  if(pm&&canWrite(n,"playbackMode")){
-    const v=spkVal(n,"playbackMode");
-    out.push(`<div data-spk-mode${pfa(n,"playbackMode")}><label>${escHtml(propLabel(pm,"playbackMode"))}</label><select ${onEv("change",["spkSet",`${n.id}`,"playbackMode",onEv.value])}>${(pm.enum||[]).map(x=>`<option value="${escHtml(x)}" ${x===v?"selected":""}>${escHtml(sfEnumText(pm,x))}</option>`).join("")}</select></div>`);
-  }
-  if(pv&&canWrite(n,"volume")){
-    const lo=pv.minimum??0,hi=pv.maximum??100,u=pv["x-ui-unit"]||"";
-    out.push(`<div data-spk-vol${pfa(n,"volume")}><label>${escHtml(propLabel(pv,"volume"))}</label><div class="gb-in"><input id="spkVol" type="number" min="${lo}" max="${hi}" step="1" value="${escHtml(spkVal(n,"volume"))}" aria-describedby="spkVolNt" ${onEv("input",["spkVolSet",`${n.id}`,onEv.el])}>${u?`<span>${escHtml(i18n(u))}</span>`:""}</div><p class="sub" id="spkVolNt" aria-live="polite"></p></div>`);
-  }
-  if(pc&&!spkOnServer(n)&&canWrite(n,"audioCodec")){
-    out.push(`<div data-spk-codec${pfa(n,"audioCodec")}><label>${escHtml(propLabel(pc,"audioCodec"))}</label><input type="text" list="spkCodecs" value="${escHtml(spkVal(n,"audioCodec"))}" ${onEv("input",["spkSet",`${n.id}`,"audioCodec",onEv.value])}><datalist id="spkCodecs">${(pc.examples||[]).map(x=>`<option value="${escHtml(x)}"></option>`).join("")}</datalist></div>`);
-  }
-  return out.join("");
-}
-// Число вне пределов схемы в черновик не идёт: ошибка стоит под полем, прежнее значение остаётся
-function spkVolSet(id,el){
-  const n=find(id)?.n,p=n&&nodeProps(n).volume;if(!p)return;
-  const lo=p.minimum??0,hi=p.maximum??100,v=String(el.value).trim(),ok=/^\d+$/.test(v)&&+v>=lo&&+v<=hi;
-  const nt=document.getElementById("spkVolNt");
-  el.classList.toggle("dev-bad",!ok);el.setAttribute("aria-invalid",ok?"false":"true");
-  if(nt){nt.textContent=ok?"":i18n("Ввести число от {lo} до {hi}.").replace("{lo}",lo).replace("{hi}",hi);nt.classList.toggle("dev-addr-warn",!ok)}
-  if(ok)spkSet(id,"volume",Number(v));
 }
 const SPK_WHY={noAudio:"Добавить хотя бы один файл.",noMode:"Выбрать режим воспроизведения.",disabled:"Динамик выключен."};
 function spkTestHtml(n){
@@ -454,72 +414,6 @@ function spkTest(id){
 }
 function spkFiles(n){return spkVal(n,"audioFiles")||[]}
 function spkFileName(f){return f.name||String(f.path||"").split(/[\\/]/).filter(Boolean).pop()||String(f.path||"")}
-function spkPathLimits(n){
-  const p=nodeProps(n).audioFiles,pp=p?.items?.properties?.path||{};
-  return{max:p?.maxItems??100,lo:pp.minLength??1,hi:pp.maxLength??1024};
-}
-function spkFilesHtml(n){
-  const p=nodeProps(n).audioFiles;
-  if(!handOf(n,"spk")||!p||!unitProps.has(n.id))return"";
-  const rw=canWrite(n,"audioFiles"),files=spkFiles(n),lim=spkPathLimits(n),last=files.length-1;
-  const full=files.length>=lim.max;
-  const add=rw?`<button type="button" class="btn s" ${full?`disabled data-tip="${escHtml(i18n("В списке не больше {N} файлов.").replace("{N}",lim.max))}" `:""}${onEv("click",["spkAddOpen",`${n.id}`])}>${lu("plus",14)} ${i18n("Добавить файл")}</button>`:"";
-  const btn=(label,call,off,why)=>`<button type="button" class="btn s" ${off?`disabled data-tip="${escHtml(i18n(why))}" `:""}${onEv("click",call)}>${i18n(label)}</button>`;
-  return listCard({
-    key:"spkf:"+n.id,
-    title:propLabel(p,"audioFiles"),
-    items:files.map((f,i)=>({f,i})),
-    text:x=>[spkFileName(x.f),x.f.path],
-    row:x=>`<div class="it spk-file" data-spk-file="${x.i}"><span>${ic("spk")}</span><span>${escHtml(spkFileName(x.f))}<small>${escHtml(x.f.path)}</small></span>${rw?`<span class="spk-file-act">${btn("Выше",["spkFileMove",`${n.id}`,x.i,-1],x.i===0,"Файл уже первый.")}${btn("Ниже",["spkFileMove",`${n.id}`,x.i,1],x.i===last,"Файл уже последний.")}${btn("Удалить",["spkFileDel",`${n.id}`,x.i])}</span>`:""}</div>`,
-    empty:"Файлов нет. Добавить файл, чтобы правило могло проиграть звук.",
-    ph:"Имя или путь файла…",
-    unit:"файл|файла|файлов",
-    tools:add,
-    extra:spkAdd?.id===n.id?spkAddHtml(n):""
-  });
-}
-function spkFileMove(id,i,d){
-  const n=find(id)?.n;if(!n)return;
-  const a=spkFiles(n).slice(),j=i+d;if(j<0||j>=a.length)return;
-  [a[i],a[j]]=[a[j],a[i]];spkSet(id,"audioFiles",a);gear();
-}
-function spkFileDel(id,i){
-  const n=find(id)?.n;if(!n)return;
-  const a=spkFiles(n).slice();a.splice(i,1);spkSet(id,"audioFiles",a);gear();
-}
-// Поле пути: одна строка, длина и число файлов — из схемы. Нельзя — кнопка «Добавить» неактивна с причиной
-function spkAddWhy(n,v){
-  const lim=spkPathLimits(n),s=String(v).trim();
-  if(s.length<lim.lo)return"Ввести путь к файлу на сервере.";
-  if(s.length>lim.hi)return i18n("Путь не длиннее {N} знаков.").replace("{N}",lim.hi);
-  if(spkFiles(n).some(f=>f.path===s))return"Файл с таким путём уже есть.";
-  if(spkFiles(n).length>=lim.max)return i18n("В списке не больше {N} файлов.").replace("{N}",lim.max);
-  return"";
-}
-function spkAddHtml(n){
-  const lim=spkPathLimits(n),why=spkAddWhy(n,spkAdd.v);
-  return`<div class="spk-add" data-spk-add><label for="spkPath">${i18n("Путь к файлу на сервере")}</label>
-    <div class="spk-add-row"><input id="spkPath" type="text" data-spk-path maxlength="${lim.hi}" autocomplete="off" value="${escHtml(spkAdd.v)}" ${onEv("input",["spkAddInput",`${n.id}`,onEv.el])} ${onEv("keydown",["spkAddKey",onEv.event,`${n.id}`])}>
-      <button type="button" class="btn s pri" data-spk-ok ${why?`disabled data-tip="${escHtml(i18n(why))}" `:""}${onEv("click",["spkAddDo",`${n.id}`])}>${i18n("Добавить")}</button>
-      <button type="button" class="btn s" ${onEv("click",["spkAddClose"])}>${i18n("Отменить")}</button></div></div>`;
-}
-function spkAddOpen(id){spkAdd={id,v:""};gear();setTimeout(()=>document.querySelector("[data-spk-path]")?.focus(),30)}
-function spkAddClose(){spkAdd=null;gear()}
-function spkAddInput(id,el){
-  const n=find(id)?.n;if(!n||!spkAdd)return;
-  spkAdd.v=el.value;
-  const why=spkAddWhy(n,el.value),ok=document.querySelector("[data-spk-ok]");
-  if(ok){ok.disabled=!!why;if(why)ok.dataset.tip=i18n(why);else delete ok.dataset.tip}
-}
-function spkAddKey(e,id){
-  if(e.key==="Enter"){e.preventDefault();spkAddDo(id)}
-  else if(e.key==="Escape"){e.preventDefault();spkAddClose()}
-}
-function spkAddDo(id){
-  const n=find(id)?.n;if(!n||!spkAdd||spkAddWhy(n,spkAdd.v))return;
-  spkSet(id,"audioFiles",[...spkFiles(n),{path:spkAdd.v.trim()}]);
-  spkAdd=null;gear();
-}
 // Строка плана «Аудиофайлы»: сколько было и что добавили, убрали, как поменяли порядок
 function spkFilesCount(list){const k=(list||[]).length;return`${k} ${i18n(plural(k,"файл|файла|файлов"))}`}
 function spkFilesDiffText(from,to){
@@ -655,27 +549,6 @@ function ioKidsCascade(ch,on){
 // Входы и выходы канала прочитаны: ветка пришла и строк-заглушек (_row) нет
 function ioKidsReady(ch){return!(ch._more&&!(ch.devices||[]).length)&&!(ch.devices||[]).some(k=>k._row&&typeIn(k,["sensor","relay"]))}
 const ioKidsBusy=new Map(),ioKidsFail=new Set();   // id канала → чтение детей; каналы, чьих детей прочитать не удалось
-// Одно чтение на канал. Не удалось — канал в ioKidsFail до смены выбранного объекта: карточка не читает снова сама
-function ioKidsEnsure(ch){
-  if(ioKidsReady(ch)||ioKidsFail.has(ch.id))return Promise.resolve();
-  if(ioKidsBusy.has(ch.id))return ioKidsBusy.get(ch.id);
-  const id=ch.id,br=ch._more&&!(ch.devices||[]).length?treeLoad(treeLayout(),id):Promise.resolve();
-  const pr=br.then(()=>{const n=find(id)?.n;return Promise.all((n?.devices||[]).filter(k=>k._row&&typeIn(k,["sensor","relay"])).map(k=>hwFull(k.id)))})
-    .then(()=>{const n=find(id)?.n;if(!n||!ioKidsReady(n))throw new Error("kids")})
-    .catch(()=>{ioKidsFail.add(id)})
-    .finally(()=>ioKidsBusy.delete(id));
-  ioKidsBusy.set(id,pr);return pr;
-}
-// Переключатель канала: пока входы и выходы не прочитаны, он занят; не прочитаны — неактивен с причиной.
-// Так снимок «до» карточки уже держит детей, и каскад не превращает их в новые объекты плана
-function ioChSwitchHtml(n){
-  const h=enabledToggleHtml(n);if(!h)return"";
-  const hint=t=>`<p class="sub" data-io-cascade-hint>${i18n(t)}</p>`;
-  if(ioKidsReady(n))return h+hint("Канал включает и выключает свои входы и выходы.");
-  const fail=ioKidsFail.has(n.id),on=n.enabled!==false;
-  const why=fail?"Консоль не прочитала входы и выходы канала. Выбрать канал снова.":"Консоль читает входы и выходы канала…";
-  return`<div class="ln ln-sw"><div>${i18n("Включён")}</div><div class="sw ${on?"on":""} ${fail?"dis":""}" role="switch" aria-checked="${on}" aria-disabled="true" ${fail?"":`data-loading aria-busy="true" `}data-tip="${escHtml(i18n(why))}"></div></div>`+hint(why);
-}
 // Событие сервера о входе или выходе канала с черновиком (открытым или отложенным во вкладке): правка каскада
 // остаётся, база тронутого ключа не сдвигается (как hwFresh, прототип 124); нетронутый вход берёт значение сервера и в снимок
 function ioKidKeep(n){
@@ -1030,8 +903,6 @@ function expOpen(o){
   expGrantLoad().then(expRepaint);expCheckSoon();
 }
 function expNew(){expOpen({})}
-// «Кадр»: в архиве — кадр записи на моменте, в живом — живой кадр
-function vwFrameExp(id){expFromCam(id,lv?.id===id&&lv.pb?"frame":"live")}
 function expFromCam(id,mode){
   const v=lv&&lv.id===id?lv:null,m=v?pbMoment(v):null,now=Date.now(),nm=expCamName(id);
   if(mode==="live")return expOpen({entry:"live",cams:[id],format:"jpg",from:`${i18n("живое видео · кадр")} «${nm}»`});
@@ -1647,12 +1518,6 @@ function liveFrameHtml(n,inner=""){
   const off=n?.online===false;
   return`<div class="vid live-frame" data-live="${escHtml(n?.id||"")}" ${off?"":"data-live-auto=\"1\""}>${off?"":liveSceneSvg()}${inner}<span class="live-note"></span>${liveActsHtml()}</div>`;
 }
-// Закладка «Просмотр»: одна камера, старт и стоп рукой. Выбор потока и сети не хранится
-// Вкладка «Просмотр»: один проигрыватель для живого и архива. Шкала — сразу под видео, щелчок по шкале — архив,
-// «Смотреть живое» — назад. События, отметки, удержания и реле — вкладками в панели (VW_LAYOUT: "a" — под шкалой,
-// "b" — справа от видео). Разметка постоянна, данные пишет viewFill — как раньше
-const VW_LAYOUT="a";
-let vwTab="ev";
 // Размер видео: ручка под кадром. Высота меняет ширину (16:9); шире раздела видео не станет — min(100%,…).
 // vwH — высота в пикселях, null — размер по окну. Размер общий для всех камер до перезагрузки страницы
 let vwH=null;
@@ -1704,12 +1569,6 @@ document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;
   if(vwCal){e.preventDefault();e.vwTook=true;vwCalClose(true);return}
   const k=document.querySelector("#main [data-vw-keys-box]:not([hidden])");if(k){e.preventDefault();e.vwTook=true;vwKeysToggle(false);return}
   const p=document.querySelector("#main .vw-player.vw-max");if(p){e.preventDefault();e.vwTook=true;vwMaxSet(p,false)}});
-function vwTabSet(k){
-  vwTab=k;
-  document.querySelectorAll("#main [data-vw-tab]").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.vwTab===k)));
-  document.querySelectorAll("#main [data-vw-pane]").forEach(p=>p.hidden=p.dataset.vwPane!==k);
-}
-function vwMarkGo(){vwTabSet("marks");const i=document.querySelector("#main [data-mark-note]");if(i){i.focus();i.closest(".vw-pane")?.scrollIntoView({block:"nearest",behavior:"smooth"})}}
 function vwGoLive(){
   const v=lv;if(!v)return;
   v.tlHeadMs=null;v.scrub=null;
@@ -2096,10 +1955,6 @@ function vwCounts(v){
 // Потоки камеры: первый — основной, Device.res и Device.fps — это он
 function camStreams(n){return n?.streams?.length?n.streams:[{id:"main",name:"Основной"}]}
 function camStreamName(n,id){return camStreams(n).find(s=>s.id===id)?.name||id}
-function resInput(opts,cur,on){
-  return opts?.length?`<select ${onEv("change",on)}>${[...new Set(["",cur||"",...opts])].map(o=>`<option value="${escHtml(o)}" ${o===(cur||"")?"selected":""}>${escHtml(o||"—")}</option>`).join("")}</select>`
-    :`<input value="${escHtml(cur||"")}" placeholder="1920x1080" ${onEv("change",on)}>`;
-}
 const cvCfg=new Map();
 // Сервер принимает это свойство потока: оно есть в схеме вида stream и не только для чтения. Нет — поле остаётся заглушкой
 // страницы (сервер с профилем vms.stream/1 1.1 и раньше)

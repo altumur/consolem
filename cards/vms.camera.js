@@ -1,7 +1,9 @@
 if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Карточка камеры (vms.camera/1, vms.ptz/1) ──
 // Ручной экран «camera»: вкладки, карточка объекта, черновик и план, PTZ, маска приватности, надписи на кадре, «рыбий глаз»,
-// периферия, доступ. Из ядра карточка берёт только имена tools/cards_api.json (долг — tools/cards.allow.json); ядро
+// периферия, доступ. Поток (vms.stream/1) вынесен в составе этой карточки (Р1, docs/split-plan.md, раздел 5): узла дерева
+// у потока нет, его записи (streamRec) рисует карточка камеры (cvStreamColHtml), своего файла у него нет.
+// Из ядра карточка берёт только имена tools/cards_api.json (долг — tools/cards.allow.json); ядро
 // обращается к ней только через cardRegister в конце файла. Без этого файла камеру показывает форма по схеме.
 // ── Вкладка «PTZ»: поворотное устройство камеры (пробел F38) ──
 // Всё о повороте — на одной вкладке: управление (видео, джойстик, пресеты, туры), «Поворотное устройство»
@@ -1185,7 +1187,7 @@ document.addEventListener("mousemove",e=>{
   r.q=q;pmPaintGeo(m);
 });
 // Как поиск по настройкам: раздел «Опции», страница «Безопасность», опция sec.mask подсвечена
-function pmOptGo(){goApp("sys");sys="sec";settingHighlight="sec.mask";paint()}
+function pmOptGo(){goApp("sys");sys="sec";settingHighlightSet("sec.mask");paint()}
 function pmTool(id,t){const n=pmNode(id);if(!n)return;pmFocus(n);camPm.pt=null;camPm.tool=camPm.tool===t?null:t;camPm.poly=null;camPm.rect=null;camPm.view=false;if(camPm.tool)camPm.sel=null;pmRepaint(n);pmStageEl()?.focus({preventScroll:true})}
 function pmView(id){const n=pmNode(id);if(!n)return;pmFocus(n);camPm.view=!camPm.view;camPm.tool=null;camPm.poly=null;camPm.rect=null;camPm.sel=null;camPm.pt=null;pmRepaint(n)}
 function pmSel(id,aid){const n=pmNode(id);if(!n)return;pmFocus(n);camPm.view=false;camPm.tool=null;camPm.poly=null;camPm.rect=null;camPm.pt=null;camPm.sel=camPm.sel===aid?null:aid;pmRepaint(n);pmStageEl()?.focus({preventScroll:true})}
@@ -2839,6 +2841,8 @@ function periphToTree(cid){
 // ── Вкладка «Доступ» в карточке камеры («Оборудование») ──
 // Обратный вопрос: кто видит эту камеру и почему. Считается по действующим
 // ролям каждого пользователя.
+// Галочка «Только те, кто видит»: состояние вкладки, ядро его не читает
+let accCamOnly=true;
 function accCamOnlySet(on){accCamOnly=on;gear()}
 function accCamAccessHtml(n){
   accData();accGroupCache.clear();accObjGroupCache.clear();accObjCache.clear();
@@ -2880,6 +2884,55 @@ function camDetectorsHtml(n){
     head:addBtn
   });
 }
+// ── Карточка камеры: повтор чтения лицензий (Tag-n-Track) ──
+function licRetry(){licLoad().then(()=>paint());paint()}
+// ── Карточка камеры: «Кадр» в плеере — выгрузка кадра ──
+// «Кадр»: в архиве — кадр записи на моменте, в живом — живой кадр
+function vwFrameExp(id){expFromCam(id,lv?.id===id&&lv.pb?"frame":"live")}
+// ── Карточка камеры: вкладки панели плеера на «Просмотре» ──
+// Закладка «Просмотр»: одна камера, старт и стоп рукой. Выбор потока и сети не хранится
+// Вкладка «Просмотр»: один проигрыватель для живого и архива. Шкала — сразу под видео, щелчок по шкале — архив,
+// «Смотреть живое» — назад. События, отметки, удержания и реле — вкладками в панели (VW_LAYOUT: "a" — под шкалой,
+// "b" — справа от видео). Разметка постоянна, данные пишет viewFill — как раньше
+const VW_LAYOUT="a";
+let vwTab="ev";
+function vwTabSet(k){
+  vwTab=k;
+  document.querySelectorAll("#main [data-vw-tab]").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.vwTab===k)));
+  document.querySelectorAll("#main [data-vw-pane]").forEach(p=>p.hidden=p.dataset.vwPane!==k);
+}
+function vwMarkGo(){vwTabSet("marks");const i=document.querySelector("#main [data-mark-note]");if(i){i.focus();i.closest(".vw-pane")?.scrollIntoView({block:"nearest",behavior:"smooth"})}}
+// ── Карточка камеры: поле разрешения потока ──
+function resInput(opts,cur,on){
+  return opts?.length?`<select ${onEv("change",on)}>${[...new Set(["",cur||"",...opts])].map(o=>`<option value="${escHtml(o)}" ${o===(cur||"")?"selected":""}>${escHtml(o||"—")}</option>`).join("")}</select>`
+    :`<input value="${escHtml(cur||"")}" placeholder="1920x1080" ${onEv("change",on)}>`;
+}
+// ── Карточка камеры: размещение и тревоги; удаление потока ──
+function placeCardHtml(n){
+  return card("Размещение и тревоги",`<label class="sub">${i18n("Метки серверов: где работает")}</label>${chipsHtml(refLabels,n.labels,"listToggle",`${n.id}`,"labels")}
+    <label class="sub" style="display:block;margin-top:10px">${i18n("Что считать тревогой")}</label>${chipsHtml(refEvents,n.alarmKinds,"listToggle",`${n.id}`,"alarmKinds")}`);
+}
+function streamDel(id,sid){
+  const n=find(id)?.n,s=camStreams(n).find(x=>x.id===sid);if(!s)return;
+  // Новый поток ещё не создан на сервере: он просто уходит из черновика
+  if(s._new){n.streams=n.streams.filter(x=>x.id!==sid);setD(true);gear();return}
+  const key=`camstream:${id}/${sid}`;
+  if(pendingDelHas(key)){toast("Консоль удалит поток после отсчёта. Чтобы отменить, нажать «Отменить» в уведомлении");return}
+  // Удаление: подтверждение, затем отсчёт с «Отменить»; после отсчёта поток уходит из черновика карточки, и «Применить» удалит
+  // его (camCallRun). До «Применить» поток вернут «Отменить» в блоке и «Сбросить»
+  askConfirm("Удалить поток?",`<ul class="bk-del"><li>${i18n("Консоль удалит поток")} «${escHtml(s.name)}» ${i18n("после «Применить»")}</li><li>${i18n("Камера и основной поток останутся")}</li><li>${i18n("До «Применить» поток вернут «Отменить» в блоке и «Сбросить» внизу")}</li></ul>`,"",i18n("Удалить"),()=>scheduleDelete([key],{label:`${i18n("Поток")} «${s.name}»`,cancel:paint,commit:()=>{
+    const n2=find(id)?.n;if(!n2||!(n2.streams||[]).some(x=>x.id===sid)){paint();return}
+    if(!camCardOpenFor(id)){toast(`${i18n("Консоль не удалила поток")} «${s.name}». ${i18n("Карточка камеры закрыта. Чтобы удалить, открыть камеру и удалить снова")}`);paint();return}
+    n2.streams=n2.streams.filter(x=>x.id!==sid);setD(true);paint();
+    toast(`${i18n("Консоль удалит поток")} «${s.name}» ${i18n("после «Применить»")}. ${i18n("До «Применить» поток вернут «Отменить» в блоке и «Сбросить» внизу")}`);
+  }}),{html:true,typeCount:1});
+}
+// ── Карточка камеры: порядок и подписи типов периферии ──
+// Порядок и подписи типов в карточке «Периферия».
+const MARK_TYPE_ORDER=["camera","ipsrv","channel","relay","sensor","mic","spk","eventsrc","storage"];
+const MARK_TYPE_RU={camera:"Камеры",ipsrv:"IP-серверы",channel:"Каналы",relay:"Реле",sensor:"Датчики",mic:"Микрофоны",spk:"Динамики",eventsrc:"Источники событий",storage:"Встроенные хранилища"};
+function markTypeLabel(t){return i18n(MARK_TYPE_RU[t]||LB[t]||t)}
+function markTypeRank(t){const i=MARK_TYPE_ORDER.indexOf(t);return i<0?99:i}
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
 cardRegister("vms.camera/1",{screen:"camera",tabs:camTabs,form:camForm,base:camFormBase,text:{diff:camText},
   check:{begin:camCheckBegin,err:camCheckErr,end:camCheckEnd},

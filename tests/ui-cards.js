@@ -7,7 +7,9 @@
    тело карточки — окно детектора (ключ base); без регистрации — форма по схеме, а детектор остаётся в дереве и в срезе.
    Домен (core.domain/1): вкладки (tabs) и тело вкладок (base); без регистрации — форма по схеме, а срез «Хранилища» домена
    (cardCoreView) ядро рисует и без карточки. IP-сервер (профиля нет, экран ipsrv): вкладки (tabs), карточка со строкой
-   режима настройки (form) и тело вкладок (base); без регистрации — форма по схеме. Экран без карточки — канал ввода-вывода. */
+   режима настройки (form) и тело вкладок (base); без регистрации — форма по схеме. Хранилище (vms.archive/1): вкладки (tabs)
+   и тело вкладок (base); без регистрации — форма по схеме. Карточки серии 2026-12-05 (канал ввода-вывода и другие ручные экраны)
+   — общей проверкой seriesCard в конце. Узел без карточки — узел формы по схеме: экрана у него нет. */
 UiCheck(async ({ ok, until, absent }) => {
   if (typeof cardRegister !== "function") { absent("cardRegister"); return; }
   const main = () => document.getElementById("main");
@@ -17,22 +19,28 @@ UiCheck(async ({ ok, until, absent }) => {
   ok(threw(() => cardRegister("test.x/1", { screen: "x", tabs: () => [], tab: {}, foo: 1 })), "незнакомый ключ foo — исключение");
   ok(threw(() => cardRegister("vms.camera/1", { screen: "camera", tabs: () => [], tab: {} })), "повтор профиля vms.camera/1 — исключение");
   ok(threw(() => cardRegister("test.y/1", { tabs: () => [], tab: {} })), "без screen — исключение");
+  // screen — массив экранов (Р6, vms.acs/1): каждый экран получает ту же регистрацию; повтор любого экрана — исключение,
+  // и тогда ни один экран не зарегистрирован
+  ok(!threw(() => cardRegister("test.arr/1", { screen: ["test_a", "test_b"] })) && cardRegistered("test_a") && cardRegistered("test_b") && CARDS.get("test_a") === CARDS.get("test_b"), "screen-массив: оба экрана получают одну регистрацию");
+  ok(threw(() => cardRegister("test.arr2/1", { screen: ["test_c", "camera"] })) && !cardRegistered("test_c"), "screen-массив с уже зарегистрированным экраном — исключение, ни один экран не зарегистрирован");
+  ok(threw(() => cardRegister("test.arr3/1", { screen: [] })), "пустой screen-массив — исключение");
+  CARDS.delete("test_a"); CARDS.delete("test_b"); CARD_PROFILES.delete("test.arr/1");
   ok(cardRegistered("camera"), "экран camera зарегистрирован");
   ok(cardRegistered("server"), "экран server зарегистрирован");
   ok(cardRegistered("det"), "экран det зарегистрирован");
   ok(cardRegistered("domain"), "экран domain зарегистрирован");
   ok(cardRegistered("ipsrv"), "экран ipsrv зарегистрирован");
-  ok(!cardRegistered("channel"), "экран channel не зарегистрирован (его рисует ядро)");
+  ok(cardRegistered("archive"), "экран archive зарегистрирован");
 
   let cam = null, srv = null, dom = null, fld = null;
-  walkAll((n) => { if (!cam && handCam(n)) cam = n; if (!srv && handOf(n, "server") && !isUnallocated(n.id)) srv = n; if (!dom && handOf(n, "domain")) dom = n; if (!fld && handOf(n, "channel")) fld = n; });
-  ok(!!cam && !!srv && !!dom && !!fld, "в наборе есть камера, сервер, домен и канал ввода-вывода");
+  walkAll((n) => { if (!cam && handCam(n)) cam = n; if (!srv && handOf(n, "server") && !isUnallocated(n.id)) srv = n; if (!dom && handOf(n, "domain")) dom = n; if (!fld && isSchemaNode(n)) fld = n; });
+  ok(!!cam && !!srv && !!dom && !!fld, "в наборе есть камера, сервер, домен и узел формы по схеме");
   if (!cam || !srv || !dom || !fld) return;
   ok(!!cardFor(cam) && cardFor(cam) === CARDS.get("camera"), "cardFor(камера) — регистрация камеры");
   ok(cardFor(srv) === CARDS.get("server"), "cardFor(сервер) — регистрация сервера");
   ok(cardFor(dom) === CARDS.get("domain"), "cardFor(домен) — регистрация домена");
-  ok(cardFor(fld) === null, "cardFor(канал) — null");
-  ok(!cardMissing(cam) && !cardMissing(srv) && !cardMissing(dom) && !cardMissing(fld), "cardMissing: у камеры, сервера и домена карточка есть; канал — не экран карточки");
+  ok(cardFor(fld) === null, "cardFor(узел формы по схеме) — null");
+  ok(!cardMissing(cam) && !cardMissing(srv) && !cardMissing(dom) && !cardMissing(fld), "cardMissing: у камеры, сервера и домена карточка есть; узел формы по схеме — не экран карточки");
   ok(JSON.stringify(cardTabs(cam)) === JSON.stringify(tabsFor(cam)), "вкладки камеры — из регистрации (cardTabs = tabsFor)");
   ok(JSON.stringify(cardTabs(srv)) === JSON.stringify(tabsFor(srv)), "вкладки сервера — из регистрации (cardTabs = tabsFor)");
 
@@ -177,4 +185,66 @@ UiCheck(async ({ ok, until, absent }) => {
   }
   pick(ips.id, { force: true, tab: "gen" });
   ok(await until(() => sel === ips.id && tab === "gen" && ipsCard()), "с регистрацией — снова карточка IP-сервера");
+
+  // ── Хранилище: вкладки и тело вкладок (tabs, base); без регистрации — форма по схеме ──
+  // Хранилища дерево показывает в срезе «Хранилища»: узел — из arch после среза
+  const wasA = slice;
+  setSlice("arch");
+  try {
+    const arc = arch.map((a) => find(a.id)?.n).find((n) => n && n.type === "archive" && !isSchemaNode(n));
+    ok(!!arc, "в наборе есть хранилище");
+    if (!arc) return;
+    const arcCard = () => /addVolume/.test(main().innerHTML) && !main().querySelector("[data-schema-card]");
+    ok(cardFor(arc) === CARDS.get("archive") && !cardMissing(arc), "cardFor(хранилище) — регистрация хранилища");
+    ok(JSON.stringify(cardTabs(arc)) === JSON.stringify(tabsFor(arc)), "вкладки хранилища — из регистрации (cardTabs = tabsFor)");
+    pick(arc.id, { force: true, tab: "arch" });
+    ok(await until(() => sel === arc.id && tab === "arch" && arcCard()), "с регистрацией карточку хранилища рисует карточка: тома и «+ Том»");
+    const regA = CARDS.get("archive");
+    try {
+      CARDS.delete("archive");
+      ok(cardMissing(arc) && arc.type === "archive", "без регистрации: cardMissing(хранилище) — истина, экран archive сохраняется");
+      ok(JSON.stringify(tabsFor(arc)) === JSON.stringify(baseTabs(arc)), "без регистрации вкладки хранилища — вкладки базовой формы");
+      pick(arc.id, { force: true, tab: "gen" });
+      ok(await until(() => sel === arc.id && !!main().querySelector("[data-schema-card]") && !/addVolume/.test(main().innerHTML)), "без регистрации карточку хранилища показывает базовая форма по схеме вида");
+    } finally {
+      CARDS.set("archive", regA);
+    }
+    pick(arc.id, { force: true, tab: "arch" });
+    ok(await until(() => sel === arc.id && tab === "arch" && arcCard()), "с регистрацией — снова карточка хранилища");
+  } finally { setSlice(wasA); }
+  // ── Карточки серии 2026-12-05: вкладки (tabs, если есть) и тело вкладок (base); без регистрации — форма по схеме ──
+  const seriesCard = async (scr, t, n) => {
+    ok(!!n, `в наборе есть объект экрана ${scr}`);
+    if (!n) return;
+    const hand = () => sel === n.id && tab === t && !main().querySelector("[data-schema-card]") && main().textContent.trim() !== "";
+    ok(cardFor(n) === CARDS.get(scr) && !!cardFor(n) && !cardMissing(n), `cardFor(${scr}) — регистрация экрана ${scr}`);
+    ok(JSON.stringify(cardTabs(n) || tabsFor(n)) === JSON.stringify(tabsFor(n)), `вкладки ${scr} — из регистрации (cardTabs = tabsFor)`);
+    pick(n.id, { force: true, tab: t });
+    ok(await until(hand), `${scr} ${n.id}: с регистрацией вкладку ${t} рисует карточка`);
+    const reg = CARDS.get(scr);
+    try {
+      CARDS.delete(scr);
+      ok(cardMissing(n) && handOf(n, scr), `без регистрации: cardMissing(${scr}) — истина, экран ${scr} сохраняется`);
+      ok(JSON.stringify(tabsFor(n)) === JSON.stringify(baseTabs(n)), `без регистрации вкладки ${scr} — вкладки базовой формы`);
+      pick(n.id, { force: true, tab: "gen" });
+      ok(await until(() => sel === n.id && !!main().querySelector("[data-schema-card]")), `без регистрации карточку ${scr} показывает базовая форма по схеме вида`);
+    } finally {
+      CARDS.set(scr, reg);
+    }
+    pick(n.id, { force: true, tab: t });
+    ok(await until(hand), `${scr}: с регистрацией — снова карточка`);
+  };
+  const firstOf = (scr) => { let x = null; walkAll((n) => { if (!x && handOf(n, scr)) x = n; }); return x; };
+  await seriesCard("channel", "kids", firstOf("channel"));
+  await seriesCard("export", "gen", firstOf("export"));
+  await seriesCard("email", "params", firstOf("email"));
+  await seriesCard("sms", "gen", firstOf("sms"));
+  await seriesCard("eventsrc", "overlay", firstOf("eventsrc"));
+  await seriesCard("kbd", "btn", firstOf("kbd"));
+  await seriesCard("spk", "gen", firstOf("spk"));
+  await seriesCard("storage", "rep", firstOf("storage"));
+  await seriesCard("folder", "gen", domains.flatMap((d) => domainFolders(d.id)).map((f) => find(f.id)?.n).find((x) => x && handOf(x, "folder")) || null); // папок walkAll не обходит — узел из папок доменов
+  for (const scr of ["mic", "sensor", "relay"]) await seriesCard(scr, "gen", firstOf(scr)); // периферия — три регистрации одной карточки (Р7)
+  for (const [scr, t] of [["acfa", "kids"], ["acfa_sensor", "gen"], ["acfa_lock", "gen"], ["acfa_fence", "gen"]]) await seriesCard(scr, t, firstOf(scr)); // vms.acs/1 — один профиль на четыре экрана (Р6)
+  { const w = slice; setSlice("arch"); try { await seriesCard("vol", "gen", arch.flatMap((a) => archVols(a)).map((v) => find(v.id)?.n).find((x) => x && handOf(x, "vol")) || null); } finally { setSlice(w); } } // томов walkAll не обходит — узел из среза «Хранилища»
 });

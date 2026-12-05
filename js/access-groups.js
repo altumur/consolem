@@ -1654,6 +1654,8 @@ const SETTINGS=[
   {id:"xp.wmB",page:"export",card:"Водяной знак",label:"Область — нижний край",type:"num",unit:"%",min:0,max:100,def:100,help:"Сервер ставит знак в центр этой области."}
 ];
 let settingHighlight=null;
+// Запись из карточки — только через эту функцию: карточка не присваивает let ядра
+function settingHighlightSet(v){settingHighlight=v}
 // ЗАГЛУШКА: значения опций домена по доменам. Старт — значение сервера (общее) или значение по умолчанию; у
 // некоторых доменов — свои значения, чтобы был виден случай «разные значения».
 const OPT_STUB_DIFF=[{},{"sec.integrity":"all"},{"xp.color":"gray"},{"xp.font":"Arial"}];

@@ -280,7 +280,8 @@ function typeIn(n,list){return!!n&&(list.has?list.has(n.type):list.includes(n.ty
 // Карточка профиля — файл cards/<имя>.js (docs/split-plan.md, раздел 5). Экран остаётся в ядре (SCREEN_OF_PROFILE): тип узла,
 // правила, проигрыватель, мастер видят объект, есть карточка или нет. Карточка рисует карточку объекта и отвечает ядру на
 // вопросы его мест — ядро зовёт её только через эти функции. Ключи — места ядра, а не устройство профиля:
-//   screen — экран ядра; tabs(n) — вкладки; form(n,tab) — карточка объекта целиком; base(n,tab) — тело вкладки в formBase;
+//   screen — экран ядра или массив экранов (один профиль — несколько экранов, как vms.acs/1: контроллер, датчик, замок,
+//   шлейф; каждый экран получает ту же регистрацию); tabs(n) — вкладки; form(n,tab) — карточка объекта целиком; base(n,tab) — тело вкладки в formBase;
 //   text.diff(n,prop,from,to,p) → {label,fromT,toT} — строка плана для свойства; check.begin/err/end — проверка правки сервером;
 //   plan.rows/commit/restore/leave/callOf/callRun/streams/dirty/sendOff — план и черновик; plan.block(n) → причина, почему
 //   правку объекта нельзя применить ("" — можно); plan.note(n,d) → разметка заметки под таблицей плана; plan.item(n,r) → шаг
@@ -300,7 +301,7 @@ function typeIn(n,list){return!!n&&(list.has?list.has(n.type):list.includes(n.ty
 // Экраны ядра поверх узла с карточкой рисует ядро, есть карточка или нет (cardCoreView): нераспределённый сервер, домен и
 // сервер в срезе «Хранилища».
 // Экраны, чью карточку объекта рисует карточка из cards/: без регистрации — базовая форма по схеме вида на unitProps (cardMissing)
-const CARD_SCREENS=new Set(["camera","server","det","domain","ipsrv"]);
+const CARD_SCREENS=new Set(["camera","server","det","domain","ipsrv","archive","channel","export","email","sms","eventsrc","kbd","spk","vol","storage","acfa","acfa_sensor","acfa_lock","acfa_fence","mic","sensor","relay","folder"]);
 const CARD_KEYS=new Set(["screen","tabs","form","base","text","check","plan","ops","acts","frame","drv","has"]);
 const CARDS=new Map();   // экран → регистрация
 const CARD_PROFILES=new Set();
@@ -308,8 +309,11 @@ function cardRegister(profile,spec){
   const bad=Object.keys(spec||{}).filter(k=>!CARD_KEYS.has(k));
   if(bad.length)throw new Error(`cardRegister ${profile}: незнакомые ключи ${bad.join(", ")}`);
   if(!spec.screen)throw new Error(`cardRegister ${profile}: нет screen`);
-  if(CARD_PROFILES.has(profile)||CARDS.has(spec.screen))throw new Error(`cardRegister ${profile}: профиль или экран ${spec.screen} уже зарегистрирован`);
-  CARD_PROFILES.add(profile);CARDS.set(spec.screen,spec);
+  const scr=[].concat(spec.screen);
+  if(!scr.length||scr.some(s=>!s))throw new Error(`cardRegister ${profile}: нет screen`);
+  const dup=CARD_PROFILES.has(profile)?scr[0]:scr.find(s=>CARDS.has(s));
+  if(dup)throw new Error(`cardRegister ${profile}: профиль или экран ${dup} уже зарегистрирован`);
+  CARD_PROFILES.add(profile);scr.forEach(s=>CARDS.set(s,spec));
 }
 function cardRegistered(screen){return CARDS.has(screen)}
 function cardFor(n){return!n||isSchemaNode(n)?null:CARDS.get(n.type)||null}

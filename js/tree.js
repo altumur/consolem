@@ -1619,10 +1619,5 @@ function hwFlashLanding(){
   },40);
 }
 function fld(l,v,tp="text"){v=cardFldOrig(l,v);const d=cardFldVal(l,v);return `<div><label>${i18n(l)}</label><input type="${tp}" value="${escHtml(d??"")}" data-df="${escHtml(l)}" data-orig="${escHtml(v??"")}" ${onEv("input",["cardFld",onEv.el])}></div>`}
-// Поле карточки с «Обзор…» (выбор файла или папки на сервере). spec нет — обычное поле; pw — поле пароля
-function fldSp(l,v,spec,key,hint,pw){
-  v=cardFldOrig(l,v);const d=cardFldVal(l,v),b=spec?spBtn(spec):"",isPw=l===CARD_PW_FLD;
-  return`<div><label>${i18n(l)}</label><div class="gb-in"><input type="${isPw?"password":"text"}" ${isPw?'autocomplete="new-password"':""} ${isPw&&pw?`placeholder="${i18n("задан. Чтобы изменить, ввести новый")}"`:""} value="${escHtml(d??"")}" data-df="${escHtml(l)}" data-orig="${escHtml(v??"")}" data-sp="${escHtml(key)}" ${onEv("input",["cardFld",onEv.el])}>${b}</div>${hint?`<div class="bk-hint">${i18n(hint)}</div>`:""}</div>`;
-}
 function fldRo(l,v){return `<div><label>${i18n(l)}</label><input type="text" value="${escHtml(v??"")}" readonly disabled></div>`}
 function sl(l,a,cur){cur=cardFldOrig(l,cur);const d=cardFldVal(l,cur);return `<div><label>${i18n(l)}</label><select data-df="${escHtml(l)}" data-orig="${escHtml(cur??"")}" ${onEv("change",["cardFld",onEv.el])}>${a.map(x=>`<option value="${escHtml(x)}" ${x===d?"selected":""}>${escHtml(i18n(x))}</option>`).join("")}</select></div>`}

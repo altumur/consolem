@@ -2,22 +2,6 @@
   "links": [
     {
       "from": "cards/vms.camera.js",
-      "to": "optVal"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "settingHighlight"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "SETTINGS"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "accCamOnly"
-    },
-    {
-      "from": "cards/vms.camera.js",
       "to": "accData"
     },
     {
@@ -27,14 +11,6 @@
     {
       "from": "cards/vms.camera.js",
       "to": "accEffWhyHtml"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "accFlash"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "accGo"
     },
     {
       "from": "cards/vms.camera.js",
@@ -67,10 +43,6 @@
     {
       "from": "cards/vms.camera.js",
       "to": "accRank"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "accRevealDomain"
     },
     {
       "from": "cards/vms.camera.js",
@@ -119,10 +91,6 @@
     {
       "from": "cards/vms.camera.js",
       "to": "WASH_DRV_GROUP"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "detCreateOpen"
     },
     {
       "from": "cards/vms.camera.js",
@@ -178,14 +146,6 @@
     },
     {
       "from": "cards/vms.camera.js",
-      "to": "facetHit"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "facetRowsHtml"
-    },
-    {
-      "from": "cards/vms.camera.js",
       "to": "isRtspVendor"
     },
     {
@@ -207,10 +167,6 @@
     {
       "from": "cards/vms.camera.js",
       "to": "csGeoHtml"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "deviceFoldersCardHtml"
     },
     {
       "from": "cards/vms.camera.js",
@@ -247,14 +203,6 @@
     {
       "from": "cards/vms.camera.js",
       "to": "detTitle"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "ruleUsesFor"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "ruleFromDevice"
     },
     {
       "from": "cards/vms.camera.js",
@@ -334,14 +282,6 @@
     },
     {
       "from": "cards/vms.camera.js",
-      "to": "licRetry"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "listCard"
-    },
-    {
-      "from": "cards/vms.camera.js",
       "to": "nodeOffByField"
     },
     {
@@ -402,23 +342,11 @@
     },
     {
       "from": "cards/vms.camera.js",
-      "to": "resInput"
-    },
-    {
-      "from": "cards/vms.camera.js",
       "to": "talkToggle"
     },
     {
       "from": "cards/vms.camera.js",
-      "to": "VW_LAYOUT"
-    },
-    {
-      "from": "cards/vms.camera.js",
       "to": "vwCtlHtml"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "vwFrameExp"
     },
     {
       "from": "cards/vms.camera.js",
@@ -434,10 +362,6 @@
     },
     {
       "from": "cards/vms.camera.js",
-      "to": "vwMarkGo"
-    },
-    {
-      "from": "cards/vms.camera.js",
       "to": "vwSizeDown"
     },
     {
@@ -447,14 +371,6 @@
     {
       "from": "cards/vms.camera.js",
       "to": "vwSizeReset"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "vwTab"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "vwTabSet"
     },
     {
       "from": "cards/vms.camera.js",
@@ -487,14 +403,6 @@
     {
       "from": "assets/tour-demos.js",
       "to": "ttRepaint"
-    },
-    {
-      "from": "cards/vms.server.js",
-      "to": "accFlash"
-    },
-    {
-      "from": "cards/vms.server.js",
-      "to": "accGo"
     },
     {
       "from": "cards/vms.server.js",
@@ -538,19 +446,7 @@
     },
     {
       "from": "cards/vms.server.js",
-      "to": "g7Html"
-    },
-    {
-      "from": "cards/vms.server.js",
-      "to": "gpuId"
-    },
-    {
-      "from": "cards/vms.server.js",
       "to": "isRecording"
-    },
-    {
-      "from": "cards/vms.server.js",
-      "to": "lanForTab"
     },
     {
       "from": "cards/vms.server.js",
@@ -562,19 +458,11 @@
     },
     {
       "from": "cards/vms.server.js",
-      "to": "licGoAll"
-    },
-    {
-      "from": "cards/vms.server.js",
       "to": "licKeyName"
     },
     {
       "from": "cards/vms.server.js",
       "to": "licOfDomain"
-    },
-    {
-      "from": "cards/vms.server.js",
-      "to": "licPageOn"
     },
     {
       "from": "cards/vms.server.js",
@@ -586,23 +474,7 @@
     },
     {
       "from": "cards/vms.server.js",
-      "to": "listCard"
-    },
-    {
-      "from": "cards/vms.server.js",
-      "to": "openW"
-    },
-    {
-      "from": "cards/vms.server.js",
-      "to": "ruleUsesFor"
-    },
-    {
-      "from": "cards/vms.server.js",
       "to": "serverArchives"
-    },
-    {
-      "from": "cards/vms.server.js",
-      "to": "serverGpu"
     },
     {
       "from": "cards/vms.server.js",
@@ -611,14 +483,6 @@
     {
       "from": "cards/vms.server.js",
       "to": "spHas"
-    },
-    {
-      "from": "cards/vms.server.js",
-      "to": "srvPortOf"
-    },
-    {
-      "from": "cards/vms.detector.js",
-      "to": "accFlash"
     },
     {
       "from": "cards/vms.detector.js",
@@ -654,10 +518,6 @@
     },
     {
       "from": "cards/vms.detector.js",
-      "to": "detKindPick"
-    },
-    {
-      "from": "cards/vms.detector.js",
       "to": "detKindText"
     },
     {
@@ -679,10 +539,6 @@
     {
       "from": "cards/vms.detector.js",
       "to": "detTitle"
-    },
-    {
-      "from": "cards/vms.detector.js",
-      "to": "detToCam"
     },
     {
       "from": "cards/vms.detector.js",
@@ -938,10 +794,6 @@
     },
     {
       "from": "cards/vms.detector.js",
-      "to": "gpuId"
-    },
-    {
-      "from": "cards/vms.detector.js",
       "to": "LST_T"
     },
     {
@@ -1042,27 +894,7 @@
     },
     {
       "from": "cards/vms.detector.js",
-      "to": "serverGpu"
-    },
-    {
-      "from": "cards/vms.detector.js",
       "to": "spBtn"
-    },
-    {
-      "from": "cards/core.domain.js",
-      "to": "DOMAIN_TAB_NEEDS"
-    },
-    {
-      "from": "cards/core.domain.js",
-      "to": "addDomain"
-    },
-    {
-      "from": "cards/core.domain.js",
-      "to": "canDeleteDomain"
-    },
-    {
-      "from": "cards/core.domain.js",
-      "to": "deleteDomain"
     },
     {
       "from": "cards/core.domain.js",
@@ -1078,14 +910,6 @@
     },
     {
       "from": "cards/core.domain.js",
-      "to": "openAddServers"
-    },
-    {
-      "from": "cards/core.domain.js",
-      "to": "unallocId"
-    },
-    {
-      "from": "cards/core.domain.js",
       "to": "licBar"
     },
     {
@@ -1098,23 +922,11 @@
     },
     {
       "from": "cards/core.domain.js",
-      "to": "licGoAll"
-    },
-    {
-      "from": "cards/core.domain.js",
-      "to": "licGoDomLic"
-    },
-    {
-      "from": "cards/core.domain.js",
       "to": "licKeyName"
     },
     {
       "from": "cards/core.domain.js",
       "to": "licOfDomain"
-    },
-    {
-      "from": "cards/core.domain.js",
-      "to": "licPageOn"
     },
     {
       "from": "cards/core.domain.js",
@@ -1170,23 +982,11 @@
     },
     {
       "from": "cards/core.domain.js",
-      "to": "flHolder"
-    },
-    {
-      "from": "cards/core.domain.js",
       "to": "flNewFolder"
     },
     {
       "from": "cards/core.domain.js",
       "to": "folderCardHtml"
-    },
-    {
-      "from": "cards/core.domain.js",
-      "to": "lanCardHtml"
-    },
-    {
-      "from": "cards/core.domain.js",
-      "to": "listCard"
     },
     {
       "from": "cards/core.domain.js",
@@ -1211,14 +1011,6 @@
     {
       "from": "cards/ipsrv.js",
       "to": "bulkBack"
-    },
-    {
-      "from": "cards/ipsrv.js",
-      "to": "bulkScopeFlip"
-    },
-    {
-      "from": "cards/ipsrv.js",
-      "to": "bulkScopeSnap"
     },
     {
       "from": "cards/ipsrv.js",
@@ -1262,31 +1054,11 @@
     },
     {
       "from": "cards/ipsrv.js",
-      "to": "deviceFoldersCardHtml"
-    },
-    {
-      "from": "cards/ipsrv.js",
       "to": "edgeStorage"
     },
     {
       "from": "cards/ipsrv.js",
       "to": "edgeStorageCardHtml"
-    },
-    {
-      "from": "cards/ipsrv.js",
-      "to": "facetHit"
-    },
-    {
-      "from": "cards/ipsrv.js",
-      "to": "facetRowsHtml"
-    },
-    {
-      "from": "cards/ipsrv.js",
-      "to": "folderPathName"
-    },
-    {
-      "from": "cards/ipsrv.js",
-      "to": "foldersOfDevice"
     },
     {
       "from": "cards/ipsrv.js",
@@ -1338,14 +1110,6 @@
     },
     {
       "from": "cards/ipsrv.js",
-      "to": "listQ"
-    },
-    {
-      "from": "cards/ipsrv.js",
-      "to": "listSearchHtml"
-    },
-    {
-      "from": "cards/ipsrv.js",
       "to": "NORM_RU"
     },
     {
@@ -1362,23 +1126,493 @@
     },
     {
       "from": "cards/ipsrv.js",
-      "to": "ruleUsesFor"
-    },
-    {
-      "from": "cards/ipsrv.js",
-      "to": "tsChk"
-    },
-    {
-      "from": "cards/ipsrv.js",
-      "to": "tsHead"
-    },
-    {
-      "from": "cards/ipsrv.js",
-      "to": "tsOn"
-    },
-    {
-      "from": "cards/ipsrv.js",
       "to": "tsSetKey"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "addVolume"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "ARCH_AUTO_HINT"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "ARCH_STORAGE"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archAddr"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archById"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archCameras"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archDomain"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archIsNetwork"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archKindLabel"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archModeOpts"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archNoCams"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archRowOk"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archServer"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archSize"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archSpec"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archUsed"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archUsedOff"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archVols"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "edgeArchHtml"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "edgeOn"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "volDesc"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "volLabel"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "volStateText"
+    },
+    {
+      "from": "cards/channel.js",
+      "to": "ioKidsBusy"
+    },
+    {
+      "from": "cards/channel.js",
+      "to": "ioKidsFail"
+    },
+    {
+      "from": "cards/channel.js",
+      "to": "ioKidsReady"
+    },
+    {
+      "from": "cards/export.js",
+      "to": "spBtn"
+    },
+    {
+      "from": "cards/vms.pos.js",
+      "to": "liveFrameHtml"
+    },
+    {
+      "from": "cards/vms.pos.js",
+      "to": "POS_ENUM_RU"
+    },
+    {
+      "from": "cards/vms.pos.js",
+      "to": "POS_STYLES"
+    },
+    {
+      "from": "cards/vms.pos.js",
+      "to": "posDrivers"
+    },
+    {
+      "from": "cards/vms.pos.js",
+      "to": "spBtn"
+    },
+    {
+      "from": "cards/vms.input.js",
+      "to": "kbBind"
+    },
+    {
+      "from": "cards/vms.input.js",
+      "to": "kbCapOff"
+    },
+    {
+      "from": "cards/vms.input.js",
+      "to": "kbCapStop"
+    },
+    {
+      "from": "cards/vms.input.js",
+      "to": "kbCatalog"
+    },
+    {
+      "from": "cards/vms.input.js",
+      "to": "kbDefault"
+    },
+    {
+      "from": "cards/vms.input.js",
+      "to": "kbFill"
+    },
+    {
+      "from": "cards/vms.input.js",
+      "to": "kbNode"
+    },
+    {
+      "from": "cards/vms.input.js",
+      "to": "kbOnKey"
+    },
+    {
+      "from": "cards/vms.input.js",
+      "to": "kbS"
+    },
+    {
+      "from": "cards/vms.input.js",
+      "to": "kbSame"
+    },
+    {
+      "from": "cards/vms.input.js",
+      "to": "optDpSync"
+    },
+    {
+      "from": "cards/vms.talk.js",
+      "to": "mvFieldHtml"
+    },
+    {
+      "from": "cards/vms.talk.js",
+      "to": "spkAdd"
+    },
+    {
+      "from": "cards/vms.talk.js",
+      "to": "spkFileName"
+    },
+    {
+      "from": "cards/vms.talk.js",
+      "to": "spkFiles"
+    },
+    {
+      "from": "cards/vms.talk.js",
+      "to": "spkSrvVal"
+    },
+    {
+      "from": "cards/vms.talk.js",
+      "to": "spkTestHtml"
+    },
+    {
+      "from": "cards/vms.talk.js",
+      "to": "spkVal"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "archAddr"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "archById"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "archKindLabel"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "archServer"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "archSpec"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "archVols"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "deleteVolume"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "protoRecText"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "volById"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "volDelWhy"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "volFieldsHtml"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "volFormatEnd"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "volFormatting"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "volRec"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "volSet"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "volSpec"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "volStateText"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "actionKind"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "arch"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "ARCH_MODE_RU"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "archById"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "archIsNetwork"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "archRowOk"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "EDGE_RULE_TPL"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "EDGE_SKIP"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "EDGE_SKIP_OPTS"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "EDGE_TYPES"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeActHits"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeCams"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeDays"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeDaysText"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeFresh"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeIsNvr"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeLoadAll"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeOn"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeOwner"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgePatch"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgePull"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeRep"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeRepActs"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeRepLabel"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeRulesFor"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeRulesOn"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeSkip"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeStat"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeStatChip"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeSummary"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeTplOk"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeType"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeWord"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "ipsrvCameras"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "recordModeLabel"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "refMake"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "RULE_TPL"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "ruleClone"
+    },
+    {
+      "from": "cards/vms.acs.js",
+      "to": "acfaServerOn"
+    },
+    {
+      "from": "cards/periph.js",
+      "to": "micTypeFieldHtml"
+    },
+    {
+      "from": "cards/periph.js",
+      "to": "mvFieldHtml"
+    },
+    {
+      "from": "cards/periph.js",
+      "to": "relayTestHtml"
+    },
+    {
+      "from": "cards/core.folder.js",
+      "to": "folderCardHtml"
+    }
+  ],
+  "assign": [
+    {
+      "from": "cards/vms.camera.js",
+      "to": "dirty"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "sys"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "tab"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "domainFilter"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "selMode"
+    },
+    {
+      "from": "cards/vms.camera.js",
+      "to": "treeAnchor"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "sys"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "tab"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "domainFilter"
+    },
+    {
+      "from": "cards/vms.detector.js",
+      "to": "hwJumpFlash"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "hwJumpFlash"
     }
   ]
 }

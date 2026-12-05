@@ -132,7 +132,6 @@ const ARCH_STORAGE=[["block","Блочное"],["object","Объектное"]];
 const VOL_STATES={ready:"Готов",format:"Форматируется",open:"Открывается",off:"Выключен",maint:"Обслуживание",broken:"Нужно форматировать или восстановить",unfmt:"Не отформатирован",error:"Ошибка"};
 // Размер тома вводят числом в гигабайтах; храним строкой, как и прежние тома.
 function gbOf(size){return Math.round(sizeTb(size)*1024)}
-function gbStr(n){n=Math.max(1,Math.round(Number(n)||0));return n>=1024?fmtTb(n/1024):n+" "+i18n("ГБ")}
 // Пробел F92: размер тома — число и единица, ГБ или ТБ. ТБ — с одним знаком после запятой.
 // Меньше 1 ГБ строка сохраняет как есть: поле показывает ошибку, а не подставляет 1 ГБ.
 const VOL_BIG_TB=30;
@@ -203,7 +202,6 @@ function archKindTag(a){
   if(archAddr(a)==="bucket")return a.provider==="azure"?"Azure":a.provider==="minio"?"MinIO":a.provider==="s3c"?i18n("S3-совм."):"S3";
   return i18n(ARCH_TAG[k]||k);
 }
-function archCanEncrypt(a){return !!archSpec(a).encryption&&(archAddr(a)==="bucket"||a.storage==="object")}
 // Диски сервера: системный C: и диски под запись.
 function serverDisks(sid){return(SERVER_DISKS[sid]||[]).map(d=>({...d}))}
 // Чем занят диск: раздел хранилища занимает его целиком, папки и файлы — нет.
@@ -654,13 +652,12 @@ function journalLoad(){
   },()=>{logLoaded=null});
 }
 // Итог — true, если прочитаны. Отказ запоминается (licErr): строка, которая ждёт лицензий, показывает его и не повторяет запрос
-// сама — иначе отказ сервера дал бы цикл «запрос → перерисовка → запрос». Повтор — заход в раздел или «Повторить» (licRetry)
+// сама — иначе отказ сервера дал бы цикл «запрос → перерисовка → запрос». Повтор — заход в раздел или «Повторить» (licRetry в карточке камеры)
 function licLoad(){
   if(licLoaded)return licLoaded;
   licErr=null;
   return licLoaded=Promise.resolve(can("listLicenses")?API.get("/licenses"):{items:[]}).then(l=>{licenses=l.items;licReady=true;return true},e=>{licErr=e||{};licLoaded=null;return false});
 }
-function licRetry(){licLoad().then(()=>paint());paint()}
 // ── Разделы приложения от системы ──────────────────────────────────────────
 // Разделы рельса объявляет система: GET /reference → capabilities.sections (AppSection {id, label?, icon?}, контракт 0.27.0),
 // в порядке рельса. APP_SECTION — раздел консоли → код раздела у системы. Раздел виден, если система его объявила и

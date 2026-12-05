@@ -1315,15 +1315,6 @@ function volFormatEnd(id,ok,e){
   toast(`${i18n("Сервер не отформатировал том")}${v?.disk?` «${v.disk}»`:""}. ${devErrSentence(problemText(e,v))}`);
   API.get(`/units/${id}`).then(u=>{hwApplyUnit(u);if(sel===id||sel===v?.archId)gear()}).catch(()=>{});
 }
-// Почему «Форматировать» сейчас нельзя: том уже форматируется или у сервера тома нет связи (запрос 111531Z, сверх запроса).
-// Связь может пропасть и в момент нажатия: тогда отказ приходит итогом операции
-// Команду format вид тома объявил, а система исполняет команды объектов
-function volFormatCan(n){return can("runUnitAction")&&(!KINDS.size||!!unitActDesc(n.id,"format"))}
-function volFormatWhy(n){
-  if(n.state==="format"||volFormatting.has(n.id))return"Сервер уже форматирует том.";
-  const s=archServer(archById(n.archId));
-  return s?.online===false?"Нет связи с сервером тома. Форматировать том можно, когда связь вернётся.":"";
-}
 function hwApplyFolder(r){
   const f=folderById(r.id);if(!f)return;
   f.name=r.name;

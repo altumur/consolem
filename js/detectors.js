@@ -1562,6 +1562,8 @@ function detSorted(rows){
 }
 // back — камера, с вкладки которой пришли: ссылка «назад» в карточке ведёт туда, а не в список
 let detBackCam=null;
+// Запись из карточки детектора — только через эту функцию: карточка не присваивает let ядра
+function detBackSet(v){detBackCam=v}
 // «Добавить на сервер…» из меню строки: сначала выбираем сервер, чтобы мастер взял его
 function detSrvAdd(id){if(sel!==id)pick(id);openW("detsrv")}
 function detOpen(id,back){
