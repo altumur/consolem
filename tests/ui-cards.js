@@ -242,5 +242,6 @@ UiCheck(async ({ ok, until, absent }) => {
   await seriesCard("eventsrc", "overlay", firstOf("eventsrc"));
   await seriesCard("kbd", "btn", firstOf("kbd"));
   await seriesCard("spk", "gen", firstOf("spk"));
+  await seriesCard("storage", "rep", firstOf("storage"));
   { const w = slice; setSlice("arch"); try { await seriesCard("vol", "gen", arch.flatMap((a) => archVols(a)).map((v) => find(v.id)?.n).find((x) => x && handOf(x, "vol")) || null); } finally { setSlice(w); } } // томов walkAll не обходит — узел из среза «Хранилища»
 });

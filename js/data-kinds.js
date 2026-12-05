@@ -301,7 +301,7 @@ function typeIn(n,list){return!!n&&(list.has?list.has(n.type):list.includes(n.ty
 // Экраны ядра поверх узла с карточкой рисует ядро, есть карточка или нет (cardCoreView): нераспределённый сервер, домен и
 // сервер в срезе «Хранилища».
 // Экраны, чью карточку объекта рисует карточка из cards/: без регистрации — базовая форма по схеме вида на unitProps (cardMissing)
-const CARD_SCREENS=new Set(["camera","server","det","domain","ipsrv","archive","channel","export","email","sms","eventsrc","kbd","spk","vol"]);
+const CARD_SCREENS=new Set(["camera","server","det","domain","ipsrv","archive","channel","export","email","sms","eventsrc","kbd","spk","vol","storage"]);
 const CARD_KEYS=new Set(["screen","tabs","form","base","text","check","plan","ops","acts","frame","drv","has"]);
 const CARDS=new Map();   // экран → регистрация
 const CARD_PROFILES=new Set();

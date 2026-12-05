@@ -311,8 +311,8 @@ function edgeSkipStripHtml(o){
   return`<span class="es-strip" aria-hidden="true">${cells.join("")}</span>`;
 }
 function edgeSkipHtml(st){
-  const o=edgeSkip(st),rw=canWrite(st,"replication"),dis=rw?"":"disabled";
-  const sel=`<div class="es-row"><label for="esSel">${i18n("Какие кадры забирать")}</label><select id="esSel" ${dis} ${rw?onEv("change",["edgeSkipSet",st.id,onEv.value]):""}>${EDGE_SKIP_OPTS.map(x=>`<option value="${x.id}" ${x.id===o.id?"selected":""}>${i18n(x.name)}</option>`).join("")}</select></div>`;
+  const o=edgeSkip(st),edgeRw=canWrite(st,"replication"),dis=edgeRw?"":"disabled";
+  const sel=`<div class="es-row"><label for="esSel">${i18n("Какие кадры забирать")}</label><select id="esSel" ${dis} ${edgeRw?onEv("change",["edgeSkipSet",st.id,onEv.value]):""}>${EDGE_SKIP_OPTS.map(x=>`<option value="${x.id}" ${x.id===o.id?"selected":""}>${i18n(x.name)}</option>`).join("")}</select></div>`;
   return`${sel}
     <div class="es-viz">${edgeSkipStripHtml(o)}<div class="es-scale"><span>${i18n("0 с")}</span><span>${i18n("2 мин")}</span><span>${i18n("4 мин")}</span></div>
       <div class="er-legend"><span><i class="es-a"></i>${i18n("все кадры")}</span><span><i class="es-k"></i>${i18n("только опорный кадр")}</span><span><i class="es-s"></i>${i18n("кадров нет")}</span><span class="sub">${i18n("Одно деление равно 2 секундам.")}</span></div></div>
@@ -320,10 +320,10 @@ function edgeSkipHtml(st){
 }
 // Карточка «Что забирать»: общее для всех способов — кадры, проверки устройства и куда каждый способ кладёт записи
 function edgeSharedHtml(st){
-  const w=edgeWord(st),p=edgeRep(st),a=archById(p.arch),cams=edgeCams(st),noMain=cams.filter(c=>!c.arch).length,rules=edgeRulesOn()?edgeRulesFor(st):[];
+  const w=edgeWord(st),p=edgeRep(st),a=archById(p.arch),cams=edgeCams(st),noMain=cams.filter(c=>!c.arch).length,edgeRuleList=edgeRulesOn()?edgeRulesFor(st):[];
   const scope=`<div class="es-scope"><span>${i18n("Настройка действует на все способы ниже:")}</span><span class="es-chip">${i18n("Постоянная репликация")}</span><span class="es-chip">${i18n("По правилам")}</span><span class="es-chip">${i18n("Вручную")}</span></div>`;
   const where=[["Постоянная репликация",p.type==="all"?escHtml(a?locName(a):"—"):`<span class="sub">${i18n("выключена")}</span>`],
-    ["По правилам",rules.length?i18n("архив, который задаёт действие правила"):`<span class="sub">${i18n("правил нет")}</span>`],
+    ["По правилам",edgeRuleList.length?i18n("архив, который задаёт действие правила"):`<span class="sub">${i18n("правил нет")}</span>`],
     ["Вручную",`${i18n("основной архив каждой камеры")}${noMain?` <span class="sub">${i18n("Камер без основной записи:")} ${noMain}.</span>`:""}`]];
   const tbl=`<table class="er-tbl es-where"><colgroup><col style="width:38%"><col></colgroup><thead><tr><th>${i18n("Способ")}</th><th>${i18n("Куда сервер кладёт записи")}</th></tr></thead><tbody>${where.map(([k,v])=>`<tr><td>${i18n(k)}</td><td>${v}</td></tr>`).join("")}</tbody></table>`;
   return`${scope}<p class="sub">${i18n("Сервер забирает записи")} ${w.from}. ${i18n("Живой поток в архив сервер не прореживает.")}</p>${edgeSkipHtml(st)}${tbl}${edgeChecksHtml(st)}`;
@@ -454,12 +454,12 @@ function edgeRulesHtml(st){
 }
 // Редактор репликации одного встроенного хранилища
 function edgeRepEditHtml(st){
-  const p=edgeRep(st),nvr=edgeIsNvr(st),o=edgeOwner(st),id=st.id,rw=canWrite(st,"replication"),dis=rw?"":"disabled";
-  const types=`<div class="er-types" role="radiogroup" aria-label="${i18n("Постоянная репликация")}">${EDGE_TYPES.map(t=>`<button type="button" role="radio" aria-checked="${p.type===t.id}" class="er-t ${p.type===t.id?"on":""}" ${dis} ${rw?onEv("click",["edgeSet",id,"type",t.id]):""}>
+  const p=edgeRep(st),nvr=edgeIsNvr(st),o=edgeOwner(st),id=st.id,edgeRw=canWrite(st,"replication"),dis=edgeRw?"":"disabled";
+  const types=`<div class="er-types" role="radiogroup" aria-label="${i18n("Постоянная репликация")}">${EDGE_TYPES.map(t=>`<button type="button" role="radio" aria-checked="${p.type===t.id}" class="er-t ${p.type===t.id?"on":""}" ${dis} ${edgeRw?onEv("click",["edgeSet",id,"type",t.id]):""}>
       <b>${i18n(t.name)}</b>${edgeStripHtml(t.strip)}<small>${i18n(nvr?t.nvr:t.cam)}</small>${t.fit?`<small class="er-fit">${i18n("Когда выбрать:")} ${i18n(t.fit)}</small>`:""}${t.ax?`<small class="er-ax">${escHtml(t.ax)}</small>`:""}</button>`).join("")}</div>${edgeLegendHtml()}`;
   const targets=edgeTargets(o);
-  const archSel=`<div><label>${i18n("Куда забирать")}</label><select ${dis} ${rw?onEv("change",["edgeSet",id,"arch",onEv.value]):""}>${targets.map(a=>`<option value="${escHtml(a.id)}" ${a.id===p.arch?"selected":""}>${escHtml(locName(a))}</option>`).join("")}${p.arch&&!targets.some(a=>a.id===p.arch)?`<option value="${escHtml(p.arch)}" selected>${escHtml(locName(archById(p.arch)||{name:p.arch}))}</option>`:""}</select></div>`;
-  const num=(l,k,min,max)=>`<div><label>${i18n(l)}</label><input type="number" min="${min}" max="${max}" value="${p[k]}" ${dis} ${rw?onEv("change",["edgeSet",id,k,onEv.value]):""}></div>`;
+  const archSel=`<div><label>${i18n("Куда забирать")}</label><select ${dis} ${edgeRw?onEv("change",["edgeSet",id,"arch",onEv.value]):""}>${targets.map(a=>`<option value="${escHtml(a.id)}" ${a.id===p.arch?"selected":""}>${escHtml(locName(a))}</option>`).join("")}${p.arch&&!targets.some(a=>a.id===p.arch)?`<option value="${escHtml(p.arch)}" selected>${escHtml(locName(archById(p.arch)||{name:p.arch}))}</option>`:""}</select></div>`;
+  const num=(l,k,min,max)=>`<div><label>${i18n(l)}</label><input type="number" min="${min}" max="${max}" value="${p[k]}" ${dis} ${edgeRw?onEv("change",["edgeSet",id,k,onEv.value]):""}></div>`;
   const off=p.type==="off";
   const adv=`<details class="er-adv"><summary>${i18n("Предел скорости")}${p.speed?`: ${p.speed} ${i18n("Мбит/с")}`:` ${i18n("не задан")}`}</summary><div class="g">${num("Предел скорости, Мбит/с","speed",0,1000)}<div class="bk-hint er-wide">${i18n("Значение 0 снимает предел. Предел оставляет канал живому видео других камер.")}</div></div></details>`;
   return`${types}
@@ -610,6 +610,19 @@ function edgeStorageCardHtml(owner){
   if(!fs)return card("Встроенное хранилище",body);
   const m=drvMain(fs),on=!m||!!drvVal(owner,...m);
   return drvGroupCardHtml(owner,DRV_EDGE,fs,on?body:`<p class="sub">${i18n("Консоль не берёт записи с карты памяти. Чтобы смотреть эти записи и забирать их в хранилище, включить встроенное хранилище.")}</p>`);
+}
+// ── Карточка встроенного хранилища (vms.edge/1): вкладки и тело вкладок ──
+// Вкладки встроенного хранилища: «Репликация» и «Хранилище», когда репликация доступна (edgeOn); иначе — «Основные»
+function edgeTabs(n){return edgeOn()?[["rep","Репликация"],["gen","Хранилище"]]:[["gen","Основные"]]}
+// Тело вкладок встроенного хранилища в formBase (ключ base): «Репликация» и форма хранилища — имя, объём, режим, камера
+function edgeFormBase(n){
+  if(tab==="rep")return edgeRepScreenHtml(n);
+  const owner=find(n.id)?.p;
+  const sizeF=canWrite(n,"sizeBytes")?`<div data-card-size><label>${i18n("Объём")}</label><div class="gb-in"><input type="number" min="1" step="1" value="${gbOf(n.size)||""}" ${onEv("input",["storageSet",`${n.id}`,"size",onEv.value])}><span>${i18n("ГБ")}</span></div></div>`:fldRo("Объём",n.size||"—");
+  const modeF=canWrite(n,"recordMode")?`<div data-card-mode${pfa(n,"recordMode")}><label>${i18n("Когда писать")}</label><select ${onEv("change",["storageSet",`${n.id}`,"rec",onEv.value])}>${["backup","always"].map(m=>`<option value="${m}" ${n.rec===m?"selected":""}>${i18n(ARCH_MODE_RU[m])}</option>`).join("")}</select></div>`:"";
+  return card("Встроенное хранилище",`${bdg(n)}<div class="g" style="margin-top:10px">${devFld(n,"Имя","name",locName(n))}${sizeF}${modeF}</div>
+    <p class="sub">${i18n(canWrite(n,"sizeBytes")?"Карта этой камеры. Консоль добавляет её сама, в списке архивов её нет. Чтобы брать записи с карты, выбрать режим «Репликация» и источник «Встроенное хранилище».":"Карта памяти или диск внутри устройства. Записи с него можно переносить в архив сервера. Для этого выбрать режим «Репликация» на вкладке «Архив» камеры.")}</p>`)+
+    (owner&&handCam(owner)?card("Камера",`<div class="it" ${onEv("click",["pick",`${owner.id}`])}><span>${ic("camera")}</span><span>${escHtml(locName(owner))}<small>${i18n(recordModeLabel(owner.rec))}</small></span></div>`):"");
 }
 // ── Вкладка архива «Встроенные хранилища»: устройства его сервера с картой или диском ──
 // Все встроенные хранилища — одним перечнем GET /units?kind=storage: в дереве они видны только в раскрытой ветке
