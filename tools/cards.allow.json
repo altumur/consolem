@@ -1519,6 +1519,70 @@
     {
       "from": "cards/vms.pos.js",
       "to": "spBtn"
+    },
+    {
+      "from": "cards/vms.input.js",
+      "to": "kbBind"
+    },
+    {
+      "from": "cards/vms.input.js",
+      "to": "kbCapOff"
+    },
+    {
+      "from": "cards/vms.input.js",
+      "to": "kbCapStop"
+    },
+    {
+      "from": "cards/vms.input.js",
+      "to": "kbCatalog"
+    },
+    {
+      "from": "cards/vms.input.js",
+      "to": "kbDefault"
+    },
+    {
+      "from": "cards/vms.input.js",
+      "to": "kbFill"
+    },
+    {
+      "from": "cards/vms.input.js",
+      "to": "kbNode"
+    },
+    {
+      "from": "cards/vms.input.js",
+      "to": "kbOnKey"
+    },
+    {
+      "from": "cards/vms.input.js",
+      "to": "kbS"
+    },
+    {
+      "from": "cards/vms.input.js",
+      "to": "kbSame"
+    },
+    {
+      "from": "cards/vms.input.js",
+      "to": "listQ"
+    },
+    {
+      "from": "cards/vms.input.js",
+      "to": "listSearchHtml"
+    },
+    {
+      "from": "cards/vms.input.js",
+      "to": "optDpLoad"
+    },
+    {
+      "from": "cards/vms.input.js",
+      "to": "optDpSync"
+    },
+    {
+      "from": "cards/vms.input.js",
+      "to": "optVal"
+    },
+    {
+      "from": "cards/vms.input.js",
+      "to": "SETTINGS"
     }
   ]
 }
