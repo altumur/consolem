@@ -24,6 +24,16 @@ UiCheck(async ({ ok, until, absent }) => {
   ok(!cardMissing(cam) && !cardMissing(srv), "cardMissing: у камеры карточка есть; сервер — не экран карточки");
   ok(JSON.stringify(cardTabs(cam)) === JSON.stringify(tabsFor(cam)), "вкладки камеры — из регистрации (cardTabs = tabsFor)");
 
+  // drv.after: как прежний код ядра — «рыбий глаз» или время камеры, а если их блок пуст — блок PTZ; омыватель — поверх всего
+  {
+    const keep = fcSecHtml;
+    try {
+      fcSecHtml = () => "";
+      const flds = [["panomorphFitToFrame", {}], ["ptzX", { "x-ui-group": { key: PTZ_DRV_GROUP } }]];
+      ok(cardFn(cam, "drv.after")(cam, "g", flds) === ptzDrvAfterHtml(cam), "drv.after: пустой блок «рыбьего глаза» в группе PTZ — блок PTZ, как прежде");
+    } finally { fcSecHtml = keep; }
+  }
+
   // ── Без регистрации камеры ──
   const reg = CARDS.get("camera");
   goApp("hw");
@@ -35,6 +45,11 @@ UiCheck(async ({ ok, until, absent }) => {
     pick(cam.id, { force: true, tab: "gen" });
     ok(await until(() => sel === cam.id && !!main().querySelector("[data-schema-card]")), "без регистрации карточку камеры показывает базовая форма по схеме вида");
     ok(cardText(cam, "overlayTexts", []) === null && cardForm(cam, "ptz") === null, "без регистрации cardText и cardForm — null");
+    // «Каналы» регистратора: PTZ самой камеры (свойство ptz профиля) ядро видит и без карточки
+    let ipsPtzCam = null;
+    walkAll((x) => { if (!ipsPtzCam && handCam(x) && ipsrvOwnerNode(x) && x.ptz && !nodeFieldOff(x, "ptz")) ipsPtzCam = x; });
+    ok(!!ipsPtzCam, "в наборе есть камера регистратора с PTZ");
+    if (ipsPtzCam) ok(IPS_DIMS.find((d) => d[0] === "ptz")[2](ipsPtzCam) === "есть", "без регистрации столбец PTZ «Каналов» — «есть» у камеры с ptz");
     // Общая уборка черновика — в ядре: «Сбросить» у сервера закрывает его блоки и забывает черновик веб-сервера и журнала
     pick(srv.id, { force: true });
     await until(() => sel === srv.id);

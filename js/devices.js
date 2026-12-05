@@ -784,7 +784,9 @@ function ipsGenHtml(n){
   return ident+conn+csGeoHtml(n)+drvSecsHtml(n,"gen")+comp+csWrap("folders",deviceFoldersCardHtml(n));
 }
 // Вкладка «Каналы»: видеоканалы — таблицей с отметкой строк (отметка общая с деревом: treeSel), фильтр — по образцу
-const IPS_DIMS=[["st","состояние",c=>c.enabled===false?"Выключена":devErr(c)?"Нет сигнала":"Работает",i18n],["loc","расположение",c=>{const fs=foldersOfDevice(c.id);return fs.length?locName(fs[0]):i18n("Без расположения")}],["rec","запись",c=>isRecording(c)?recordModeLabel(c.rec):"Не пишется",i18n],["res","разрешение",c=>c.res||""],["ptz","PTZ",c=>c._row?"":cardHas(c,"ptz")?"есть":"нет",i18n]];
+// Камера канала поворачивается: ответ карточки камеры (и телеметрия через другое устройство); без карточки — свойство ptz профиля
+function ipsPtz(c){return cardFor(c)?cardHas(c,"ptz"):!!c.ptz&&!nodeFieldOff(c,"ptz")}
+const IPS_DIMS=[["st","состояние",c=>c.enabled===false?"Выключена":devErr(c)?"Нет сигнала":"Работает",i18n],["loc","расположение",c=>{const fs=foldersOfDevice(c.id);return fs.length?locName(fs[0]):i18n("Без расположения")}],["rec","запись",c=>isRecording(c)?recordModeLabel(c.rec):"Не пишется",i18n],["res","разрешение",c=>c.res||""],["ptz","PTZ",c=>c._row?"":ipsPtz(c)?"есть":"нет",i18n]];
 const ipsF=new Map(),ipsMore=new Map();
 function ipsFOf(id){if(!ipsF.has(id))ipsF.set(id,{});return ipsF.get(id)}
 function ipsFacet(d,v){const f=ipsFOf(sel);if(f[d]===v)delete f[d];else f[d]=v;const snap=bulkScopeSnap();gear();bulkScopeFlip(snap)}
@@ -994,7 +996,7 @@ function ipsChanHtml(n){
     // Включена ли камера, видно по переключателю: здесь — только сигнал
     const e=devErr(c),st=off?`<span class="cs-empty">${i18n("выключена")}</span>`:e?`<span class="bd off" data-tip="${escHtml(devErrText(c))}">${i18n("Нет сигнала")}</span>`:`<span class="bd">${i18n("Есть сигнал")}</span>`;
     const fs=foldersOfDevice(c.id),loc=fs.length?`<span data-tip="${escHtml(fs.map(x=>folderPathName(x.id)).join("\n"))}">${escHtml(locName(fs[0]))}${fs.length>1?` <span class="sub">+${fs.length-1}</span>`:""}</span>`:`<span class="cs-empty">${i18n("не задано")}</span>`;
-    return`<tr class="${off?"off":""} ${tsOn(c.id)?"ts-on":""}" ${onEv("click",["pick",`${c.id}`])}><td class="lan-chk">${tsChk(c.id,locName(c))}</td><td class="ips-no">${escHtml(vch)}</td><td class="ips-nm" data-tip="${escHtml(locName(c))}">${escHtml(locName(c))}${!c._row&&cardHas(c,"ptz")?`<span class="ips-ptz" role="img" data-tip="${i18n("Камера поворачивается (PTZ)")}" aria-label="${i18n("Камера поворачивается (PTZ)")}">${lu("move",12)}</span>`:""}<small>${escHtml(c.short??"")}</small></td><td class="ips-st">${st}</td><td>${loc}</td><td>${stream}</td><td>${c._row?"":rec}</td>
+    return`<tr class="${off?"off":""} ${tsOn(c.id)?"ts-on":""}" ${onEv("click",["pick",`${c.id}`])}><td class="lan-chk">${tsChk(c.id,locName(c))}</td><td class="ips-no">${escHtml(vch)}</td><td class="ips-nm" data-tip="${escHtml(locName(c))}">${escHtml(locName(c))}${!c._row&&ipsPtz(c)?`<span class="ips-ptz" role="img" data-tip="${i18n("Камера поворачивается (PTZ)")}" aria-label="${i18n("Камера поворачивается (PTZ)")}">${lu("move",12)}</span>`:""}<small>${escHtml(c.short??"")}</small></td><td class="ips-st">${st}</td><td>${loc}</td><td>${stream}</td><td>${c._row?"":rec}</td>
       <td class="ips-sw" ${onEv("click",onEv.stop)}><div class="sw ${off?"":"on"}" role="switch" aria-checked="${!off}" aria-label="${escHtml(i18n("Включена")+" "+locName(c))}" ${onEv("click",["ipsRowSw",`${c.id}`,onEv.el])}></div></td></tr>`};
   const sel2=k?`<div class="ips-sel"><span>${i18n("Отмечено")} <b>${k}</b> ${i18n("из")} ${cams.length}</span>
       <button type="button" class="btn s" ${onEv("click",["ipsChanEnable",`${n.id}`,true])}>${i18n("Включить")}</button><button type="button" class="btn s" ${onEv("click",["ipsChanEnable",`${n.id}`,false])}>${i18n("Выключить")}</button>

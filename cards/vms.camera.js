@@ -2225,10 +2225,8 @@ function camCheckEnd(n){if(ttErrs.has(n.id)&&cvCalib?.id!==n.id&&document.queryS
 // Под группой параметров драйвера: «рыбий глаз», время камеры, патрулирование и пресеты, омыватель
 function camDrvAfter(n,g,flds){
   if(flds.some(([,p])=>p["x-ui-group"]?.key===WASH_DRV_GROUP))return washAfterHtml(n,flds);
-  if(flds.some(([f])=>f==="panomorphFitToFrame"))return fcSecHtml(n);
-  if(flds.some(([f])=>f==="natRemap"))return camTimeHtml(n);
-  if(flds.some(([,p])=>p["x-ui-group"]?.key===PTZ_DRV_GROUP))return ptzDrvAfterHtml(n);
-  return"";
+  const a=flds.some(([f])=>f==="panomorphFitToFrame")?fcSecHtml(n):flds.some(([f])=>f==="natRemap")?camTimeHtml(n):"";
+  return a||(flds.some(([,p])=>p["x-ui-group"]?.key===PTZ_DRV_GROUP)?ptzDrvAfterHtml(n):"");
 }
 // Ушли с камеры: значения потоков возвращаются
 function camLeave(id){const n=find(id)?.n;if(n&&cvSnap.has(id))cvRestore(n,cvSnap.get(id));cvSnap.delete(id)}
