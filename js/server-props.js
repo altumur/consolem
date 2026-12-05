@@ -142,7 +142,6 @@ function form(n){
   {const h=cardForm(n,tab);if(h!=null)return h}
   if(tab==="lists"&&handOf(n,"domain"))return listsTabHtml(n);
   return tab==="topo"&&(handOf(n,"domain")||handOf(n,"server"))?g7Html(n):formBase(n)+ruleUsesFor(n)}
-function storageSet(id,k,v){const n=find(id)?.n;if(!n)return;n[k]=k==="size"?gbStr(v):v;setD(true);if(k!=="size")gear()}
 function formBase(n){
   if(!(lanSrvTab(n)&&(tab==="cams"||tab==="disk")))lan.away=true;
   if(isSchemaNode(n))return schemaFormHtml(n,tab);
