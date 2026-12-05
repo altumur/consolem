@@ -443,6 +443,8 @@ function dwEval(c,k){
 }
 function dwClock(t){return new Date(DW_T0+t*1000).toLocaleTimeString("ru-RU",{hour12:false})}
 // ── Карточка ──
+// Тело карточки детектора в formBase (ключ base регистрации): окно детектора его камеры
+function detFormBase(n){return detWindowHtml(find(n.id)?.p,n)}
 function detWindowHtml(cam,d){
   const k=dwKindOf(d),c=dwC(d);
   if(dw.id!==d.id+k){dw.id=d.id+k;dw.freeze=false;dw.sel=null;dw.tool=null;dw.subSel=null;dw.subNew=false;dw.pt=null;dw.poly=null}
@@ -924,8 +926,8 @@ function nnProblem(d,k){
   if(f&&!f.proc.includes(c.proc)){const p=f.proc.map(nnProcName).join(", ");return{t:`${i18n("Файл")} ${f.name} ${i18n("работает только на")} ${p}. ${i18n("Выбрать другой процессор или другой файл.")}`,fix:f.proc[0]}}
   return null;
 }
-function nnSet(id,path,v){
-  const c=nnD(id),ks=path.split(".");let o=c;ks.slice(0,-1).forEach(x=>o=o[x]);o[ks[ks.length-1]]=v;
+function nnSet(id,key,v){
+  const c=nnD(id),ks=key.split(".");let o=c;ks.slice(0,-1).forEach(x=>o=o[x]);o[ks[ks.length-1]]=v;
   gear();
 }
 function nnProc(id,p){nnSet(id,"proc",p)}
@@ -940,7 +942,7 @@ function nnPickA(id,slot,v){
 }
 // Файл из окна выбора на сервере: путь вручную, как если бы человек ввёл его сам
 function nnCurFile(id,slot){return nnD(id)[slot].file||""}
-function nnBrowsed(id,slot,path){nnPickA(id,slot,"@path");nnPath(id,slot,path);gear()}
+function nnBrowsed(id,slot,file){nnPickA(id,slot,"@path");nnPath(id,slot,file);gear()}
 function nnScan(id){nn.scan[id]=Date.now();toast("Сервер обновил список файлов в папке моделей. Заглушка: список не изменился.");gear()}
 // Путь вручную: поле пути и «Проверить файл». Проверка — заглушка: файл есть, если он в NN_FILES
 function nnPath(id,slot,v){
@@ -1982,9 +1984,9 @@ function dwSubFilter(v){
 }
 function dwSubKey(id,e){
   const r=dwRoot()?.querySelector("[data-dw-new]");if(!r)return;
-  const vis=[...r.querySelectorAll(".dw-new-c:not([hidden])")],i=vis.findIndex(el=>el.classList.contains("act"));
-  if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();if(!vis.length)return;const j=Math.max(0,Math.min(vis.length-1,i+(e.key==="ArrowDown"?1:-1)));vis.forEach(el=>el.classList.remove("act"));vis[j].classList.add("act");vis[j].scrollIntoView({block:"nearest"})}
-  else if(e.key==="Enter"){e.preventDefault();const el=vis[i]||vis[0];if(el)dwSubAdd(id,el.dataset.kind)}
+  const els=[...r.querySelectorAll(".dw-new-c:not([hidden])")],i=els.findIndex(el=>el.classList.contains("act"));
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();if(!els.length)return;const j=Math.max(0,Math.min(els.length-1,i+(e.key==="ArrowDown"?1:-1)));els.forEach(el=>el.classList.remove("act"));els[j].classList.add("act");els[j].scrollIntoView({block:"nearest"})}
+  else if(e.key==="Enter"){e.preventDefault();const el=els[i]||els[0];if(el)dwSubAdd(id,el.dataset.kind)}
   else if(e.key==="Escape"){e.preventDefault();dwSubNewOpen()}
 }
 function dwSubDel(id,sid){

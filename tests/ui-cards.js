@@ -3,7 +3,8 @@
    Ядро находит карточку по экрану узла (cardFor). Экран остаётся в ядре: без регистрации узел камеры сохраняет экран
    (handCam), видим правилам, а карточку объекта показывает форма по схеме (cardMissing). Регистрация снимается на время
    проверки и возвращается в finally. Сервер (vms.server/1): без регистрации — тоже форма по схеме, а экраны ядра поверх
-   сервера (нераспределённый сервер, срез «Хранилища» — cardCoreView) ядро рисует и без карточки. */
+   сервера (нераспределённый сервер, срез «Хранилища» — cardCoreView) ядро рисует и без карточки. Детектор (vms.detector/1):
+   тело карточки — окно детектора (ключ base); без регистрации — форма по схеме, а детектор остаётся в дереве и в срезе. */
 UiCheck(async ({ ok, until, absent }) => {
   if (typeof cardRegister !== "function") { absent("cardRegister"); return; }
   const main = () => document.getElementById("main");
@@ -15,6 +16,7 @@ UiCheck(async ({ ok, until, absent }) => {
   ok(threw(() => cardRegister("test.y/1", { tabs: () => [], tab: {} })), "без screen — исключение");
   ok(cardRegistered("camera"), "экран camera зарегистрирован");
   ok(cardRegistered("server"), "экран server зарегистрирован");
+  ok(cardRegistered("det"), "экран det зарегистрирован");
   ok(!cardRegistered("domain"), "экран domain не зарегистрирован (его рисует ядро)");
 
   let cam = null, srv = null, dom = null;
@@ -100,4 +102,25 @@ UiCheck(async ({ ok, until, absent }) => {
   }
   pick(srv.id, { force: true, tab: "gen" });
   ok(await until(() => sel === srv.id && tab === "gen" && !main().querySelector("[data-schema-card]")), "с регистрацией — снова ручная карточка сервера");
+
+  // ── Детектор: окно детектора — тело карточки (base); без регистрации — форма по схеме ──
+  let det = null;
+  walkAll((n) => { if (!det && handOf(n, "det") && !isSchemaNode(n)) det = n; });
+  ok(!!det, "в наборе есть детектор");
+  if (!det) return;
+  ok(cardFor(det) === CARDS.get("det") && !cardMissing(det), "cardFor(детектор) — регистрация детектора");
+  pick(det.id, { force: true });
+  ok(await until(() => sel === det.id && !!main().querySelector("[data-dw]")), "с регистрацией карточку детектора рисует окно детектора");
+  const regD = CARDS.get("det");
+  try {
+    CARDS.delete("det");
+    ok(cardMissing(det) && handOf(det, "det"), "без регистрации: cardMissing(детектор) — истина, экран det сохраняется");
+    ok(JSON.stringify(tabsFor(det)) === JSON.stringify(baseTabs(det)), "без регистрации вкладки детектора — вкладки базовой формы");
+    pick(det.id, { force: true });
+    ok(await until(() => sel === det.id && !!main().querySelector("[data-schema-card]") && !main().querySelector("[data-dw]")), "без регистрации карточку детектора показывает базовая форма по схеме вида");
+  } finally {
+    CARDS.set("det", regD);
+  }
+  pick(det.id, { force: true });
+  ok(await until(() => sel === det.id && !!main().querySelector("[data-dw]")), "с регистрацией — снова окно детектора");
 });

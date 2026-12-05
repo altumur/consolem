@@ -728,10 +728,6 @@ function formBase(n){
   if(handOf(n,"sms"))return card("SMS-шлюз",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${fld("Имя",n.name)}${fld("Шлюз / API",n.gateway)}</div>
     <p class="sub">Системный объект сервера. Вызывается из правил автоматизации для SMS-оповещений.</p>`);
   {const f=cardFn(n,"base");if(f)return f(n,tab)}
-  if(handOf(n,"det")){
-    const cam=find(n.id)?.p;
-    return detWindowHtml(cam,n);
-  }
   if(handOf(n,"acfa_lock")||handOf(n,"acfa_sensor")||handOf(n,"acfa_fence")||(handOf(n,"relay")&&isUnitNode(n)))return unitCardHtml(n);
   if(handOf(n,"storage")&&tab==="rep")return edgeRepScreenHtml(n);
   if(handOf(n,"storage")){
