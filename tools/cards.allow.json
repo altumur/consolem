@@ -1859,6 +1859,18 @@
     {
       "from": "cards/vms.acs.js",
       "to": "openW"
+    },
+    {
+      "from": "cards/periph.js",
+      "to": "micTypeFieldHtml"
+    },
+    {
+      "from": "cards/periph.js",
+      "to": "mvFieldHtml"
+    },
+    {
+      "from": "cards/periph.js",
+      "to": "relayTestHtml"
     }
   ]
 }

@@ -137,6 +137,7 @@
     "isSchemaNode",
     "isSvc",
     "isUnallocated",
+    "isUnitNode",
     "kids",
     "KIND_PROFILES",
     "kindCan",
