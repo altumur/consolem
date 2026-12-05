@@ -1502,7 +1502,6 @@ function protoRecText(r){return`${i18n("записи с")} ${r.from} ${i18n("п�
 // Вид и сервер домена можно выбрать любые.
 let an=null;
 function domainArchKinds(){return refArchKinds.filter(x=>!x.serverRequired)}
-function canDomainArch(){return canCreateKind("archive")&&domainArchKinds().length>0}
 function addArchive(ownerId){
   const f=find(ownerId);if(!f)return;
   const n=f.n,from=n.type==="archive"?n:n.type==="vol"?archById(n.archId):null;

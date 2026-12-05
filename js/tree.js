@@ -1533,22 +1533,6 @@ function goTab(tabId){
   if(slice==="arch"&&n&&!tabsFor(n).some(([id])=>id===tabId))setSlice("all");
   tab=tabId;gear();
 }
-// Адрес вынесен из подписи в чип: с сервером чаще всего идут работать мимо
-// конфигуратора, и адрес нужен в буфере, а не под курсором.
-function domainServersCard(n){
-  return lnkHost(n.id)+listCard({
-    key:"srvs:"+n.id,
-    title:"Серверы домена",
-    items:n.servers,
-    text:s=>[locName(s),s.ip],
-    // Чип стоит последним: его ширина постоянна, поэтому и он сам, и правый край
-    // плашки состояния перед ним держат вертикаль во всём списке.
-    row:s=>`<div class="it" ${onEv("click",["pick",`${s.id}`])}><span>${ic("server")}</span><span>${escHtml(locName(s))}</span>${bdg(s)}${copyChipHtml(s.ip,"IP-адрес")}</div>`,
-    empty:"Нет серверов",
-    ph:"Имя или IP сервера…",
-    unit:"сервер|сервера|серверов"
-  });
-}
 function pick(id,opts){
   if(treeRenameId&&treeRenameId!==id){
     const el=document.querySelector(".nm-inp");

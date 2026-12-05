@@ -61,19 +61,6 @@ function domainFolderCount(did){
   let n=0;walkFolders(f=>{if(folderDomain(f.id)===did)n++});
   return n;
 }
-// Число папок домена для показа. Перечень папок дочитан (hwDone.folders) — число по кэшу полное. Нет — известное, со
-// знаком «+», как у срезов: прочитанное в кэше или корневые папки домена по словам сервера (parentCount ветки «Папки»,
-// если её читали; вложенные сервер не считает). Ничего не известно — без числа, «Ещё не прочитано». Читать ради числа
-// все папки домена незачем
-function domainFolderInfo(did){
-  const n=domainFolderCount(did);
-  if(hwDone.folders)return{text:String(n),title:""};
-  // Числа соседних плиток карточки — без разрядов, это тоже
-  const root=treeBr.get("folders|"+did)?.count||0;
-  if(!n&&!root)return{text:"—",title:i18n("Консоль ещё не прочитала папки домена")};
-  if(root>n)return{text:`${root}+`,title:`${i18n("Корневых папок")}: ${root}. ${i18n("Сервер не считает вложенные папки.")}`};
-  return{text:`${n}+`,title:`${i18n("Консоль прочитала пока")} ${n} ${i18n(plural(n,"папку|папки|папок"))}. ${i18n("Их может быть больше.")}`};
-}
 function canDeleteDomain(){return domains.length>1}
 // Перенос содержимого удаляемого домена делает сервер (DELETE /units/{uid}?moveTo=):
 // серверы становятся нераспределёнными в выбранном домене, папки, устройства и
