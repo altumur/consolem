@@ -428,6 +428,14 @@ function mailFormBase(n){
   return card("SMTP",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${fld("Имя",n.name)}${sl("Режим",["Облачный AxxonNet","SMTP сервер"],n.mode)}${fld("SMTP сервер",n.smtp)}${fld("Порт",n.port,"number")}</div>
     <div class="ln"><div>SSL</div><div class="sw ${n.ssl?"on":""}" ${onEv("click",["swToggle",onEv.el])}></div></div>`)
 }
+// ── Карточка SMS-шлюза (sms): вкладки и тело вкладок ──
+// Вкладки SMS-шлюза: «Шлюз»
+function smsTabs(n){return[["gen","Шлюз"]];}
+// Тело вкладки SMS-шлюза в formBase (ключ base)
+function smsFormBase(n){
+return card("SMS-шлюз",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${fld("Имя",n.name)}${fld("Шлюз / API",n.gateway)}</div>
+  <p class="sub">Системный объект сервера. Вызывается из правил автоматизации для SMS-оповещений.</p>`);
+}
 // ── Метки серверов и тревожные виды ───────────────────────────────────────
 const EVENT_RU={motion:"Движение",linecross:"Пересечение линии",abandoned:"Оставленный предмет",disappeared:"Исчезновение предмета",crowd:"Скопление людей",lpr:"Номер",silent:"Обрыв потока камеры","io.input":"Вход",text:"Текст источника",unit:"Единица СКУД"};
 function chipsHtml(all,cur,fn,...args){
@@ -614,8 +622,6 @@ function formBase(n){
     // Пробел A37: сервер корневого объекта СКУД — только чтение (x-immutable): его выбирают при добавлении
     const acfaSv=acfaServerOn()?(n.srvId?serverById(n.srvId):null):undefined;
     return card("Подключение",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${fld("Имя",n.name)}${pfw(n,"vendor",fld("Производитель",n.vendor))}${pfw(n,"model",fld("Модель",n.model))}${pfw(n,"ip",fld("IP",n.ip))}${fldRo("MAC",n.mac||"—")}${acfaSv===undefined?"":pfw(n,"serverId",fldRo("Сервер",acfaSv?locName(acfaSv):"—").replace("<div>",`<div data-tip="${i18n("Сервер выбирают, когда добавляют объект. Потом сервер изменить нельзя.")}">`))}</div>${acfaSv===null?`<p class="sub" data-acfa-nosrv>${i18n("У объекта нет сервера. Сервер выбирают, когда добавляют объект. Потом сервер изменить нельзя.")}</p>`:""}`)+deviceFoldersCardHtml(n)}
-  if(handOf(n,"sms"))return card("SMS-шлюз",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${fld("Имя",n.name)}${fld("Шлюз / API",n.gateway)}</div>
-    <p class="sub">Системный объект сервера. Вызывается из правил автоматизации для SMS-оповещений.</p>`);
   {const f=cardFn(n,"base");if(f)return f(n,tab)}
   if(handOf(n,"acfa_lock")||handOf(n,"acfa_sensor")||handOf(n,"acfa_fence")||(handOf(n,"relay")&&isUnitNode(n)))return unitCardHtml(n);
   if(handOf(n,"storage")&&tab==="rep")return edgeRepScreenHtml(n);

@@ -177,6 +177,8 @@ document.addEventListener("keydown",e=>{
 // открытого объекта) и то, что человек раскрыл раньше (TREE_OPEN_LS).
 // ── Почта регистрируется из ядра (до выноса в cards/email.js) ──
 cardRegister("email",{screen:"email",tabs:mailTabs,base:mailFormBase});
+// ── SMS-шлюз регистрируется из ядра (до выноса в cards/sms.js) ──
+cardRegister("sms",{screen:"sms",tabs:smsTabs,base:smsFormBase});
 window.appReady=capsLoad().then(()=>Promise.all([hwLoad(),appLoad()])).then(autoLoad).then(async()=>{
   sel=domains[0]?.id||null;appSel.srvs=sel;
   // Короткое дерево при первом входе; дальше — как оставил пользователь.

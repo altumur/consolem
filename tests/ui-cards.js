@@ -232,4 +232,5 @@ UiCheck(async ({ ok, until, absent }) => {
   await seriesCard("channel", "kids", firstOf("channel"));
   await seriesCard("export", "gen", firstOf("export"));
   await seriesCard("email", "params", firstOf("email"));
+  await seriesCard("sms", "gen", firstOf("sms"));
 });
