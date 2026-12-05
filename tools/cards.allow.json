@@ -202,10 +202,6 @@
     },
     {
       "from": "cards/vms.camera.js",
-      "to": "deviceFoldersCardHtml"
-    },
-    {
-      "from": "cards/vms.camera.js",
       "to": "ipsCamConnHtml"
     },
     {
@@ -1098,10 +1094,6 @@
     },
     {
       "from": "cards/core.domain.js",
-      "to": "flHolder"
-    },
-    {
-      "from": "cards/core.domain.js",
       "to": "flNewFolder"
     },
     {
@@ -1174,23 +1166,11 @@
     },
     {
       "from": "cards/ipsrv.js",
-      "to": "deviceFoldersCardHtml"
-    },
-    {
-      "from": "cards/ipsrv.js",
       "to": "edgeStorage"
     },
     {
       "from": "cards/ipsrv.js",
       "to": "edgeStorageCardHtml"
-    },
-    {
-      "from": "cards/ipsrv.js",
-      "to": "folderPathName"
-    },
-    {
-      "from": "cards/ipsrv.js",
-      "to": "foldersOfDevice"
     },
     {
       "from": "cards/ipsrv.js",
@@ -1371,10 +1351,6 @@
     {
       "from": "cards/export.js",
       "to": "spBtn"
-    },
-    {
-      "from": "cards/vms.pos.js",
-      "to": "deviceFoldersCardHtml"
     },
     {
       "from": "cards/vms.pos.js",
@@ -1715,10 +1691,6 @@
     {
       "from": "cards/vms.acs.js",
       "to": "acfaServerOn"
-    },
-    {
-      "from": "cards/vms.acs.js",
-      "to": "deviceFoldersCardHtml"
     },
     {
       "from": "cards/periph.js",
