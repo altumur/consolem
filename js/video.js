@@ -382,6 +382,8 @@ function relayTest(id){
 }
 // ── Динамик ──
 let spkAdd=null;                                   // {id, v}: открытое поле пути файла; сбрасывается при смене объекта (periphWaitReset)
+// Запись из карточки динамика — только через эту функцию: карточка не присваивает let ядра
+function spkAddSet(v){spkAdd=v}
 function spkDefault(p){return p?.default!==undefined?p.default:p?.enum?p.enum[0]:p?.type==="integer"&&p.maximum!==undefined?p.maximum:""}
 function spkSrvVal(n,k){
   const v=unitProps.get(n.id)?.[k];
