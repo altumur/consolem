@@ -1583,6 +1583,38 @@
     {
       "from": "cards/vms.input.js",
       "to": "SETTINGS"
+    },
+    {
+      "from": "cards/vms.talk.js",
+      "to": "listCard"
+    },
+    {
+      "from": "cards/vms.talk.js",
+      "to": "mvFieldHtml"
+    },
+    {
+      "from": "cards/vms.talk.js",
+      "to": "spkAdd"
+    },
+    {
+      "from": "cards/vms.talk.js",
+      "to": "spkFileName"
+    },
+    {
+      "from": "cards/vms.talk.js",
+      "to": "spkFiles"
+    },
+    {
+      "from": "cards/vms.talk.js",
+      "to": "spkSrvVal"
+    },
+    {
+      "from": "cards/vms.talk.js",
+      "to": "spkTestHtml"
+    },
+    {
+      "from": "cards/vms.talk.js",
+      "to": "spkVal"
     }
   ]
 }
