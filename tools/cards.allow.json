@@ -1683,6 +1683,170 @@
     {
       "from": "cards/vms.volume.js",
       "to": "volStateText"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "actionKind"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "arch"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "ARCH_MODE_RU"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "archById"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "archIsNetwork"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "archRowOk"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "EDGE_RULE_TPL"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "EDGE_SKIP"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "EDGE_SKIP_OPTS"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "EDGE_TYPES"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeActHits"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeCams"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeDays"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeDaysText"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeFresh"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeIsNvr"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeLoadAll"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeOn"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeOwner"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgePatch"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgePull"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeRep"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeRepActs"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeRepLabel"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeRulesFor"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeRulesOn"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeSkip"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeStat"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeStatChip"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeSummary"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeTplOk"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeType"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "edgeWord"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "ipsrvCameras"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "recordModeLabel"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "refMake"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "RULE_TPL"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "ruleClone"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "ruleGoApp"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "ruleGoRule"
+    },
+    {
+      "from": "cards/vms.edge.js",
+      "to": "ruleNewOpen"
     }
   ]
 }
