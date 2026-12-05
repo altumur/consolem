@@ -16,11 +16,4 @@ function rulePresetOpts(a){
   if(n?.presetMax)return Array.from({length:n.presetMax},(_,i)=>{const p=list.find(x=>x.n===i+1);return[String(i+1),p?.name?`${i+1} · ${p.name}`:String(i+1)]});
   return list.length?list.map(p=>[String(p.n),p.name?`${p.n} · ${p.name}`:String(p.n)]):null;
 }
-// Источник событий: сервер, камера титров, слова
-function sourceServerHtml(n){
-  const list=allocatedServers(nodeDomainId(n));
-  return`<div><label>${i18n("Сервер")}</label><select ${onEv("change",["sourceSetServer",`${n.id}`,onEv.value])}>${n.srvId?"":`<option value="" selected>${i18n("Выберет система")}</option>`}${list.map(s=>`<option value="${s.id}" ${s.id===n.srvId?"selected":""}>${escHtml(locName(s))}</option>`).join("")}</select></div>`;
-}
-function sourceSetServer(id,v){const n=find(id)?.n;if(!n||!v)return;n.srvId=v;setD(true);gear()}
-function overlayCameras(n){const out=[],did=nodeDomainId(n);walkAll(x=>{if(handCam(x)&&nodeDomainId(x)===did)out.push(x)});return out}
 function colorFull(c){return/^#[0-9a-f]{3}$/i.test(c||"")?"#"+[...c.slice(1)].map(x=>x+x).join(""):c||"#000000"}
