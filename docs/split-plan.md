@@ -385,6 +385,19 @@ cardRegister("vms.camera/1", { tabs:[…], tab:{ view:camViewHtml, … }, bulk:{
 - **Долга и общего нет:** обе карточки берут из ядра только имена `tools/cards_api.json`.
 - **Снимок** совпал с эталоном после регистрации и после переноса.
 
+### POS-устройство — одиннадцатая карточка (сделано 2026-12-05)
+
+Профиль vms.pos/1, экран `eventsrc`: `cardRegister("vms.pos/1",{screen:"eventsrc",tabs,base})`, файл `cards/vms.pos.js`.
+
+- **Что в карточке.** Вкладки «Подключение» и «Титры» (`posTabs`, `posFormBase` — бывшая ветвь `formBase`): сервер источника, драйвер, протокол, камеры; просмотр титров, вид, счёт, показ, слова, сырые строки. Ещё — сервер источника и камеры титров из `js/camera-frame.js` (`sourceServerHtml`, `sourceSetServer`, `overlayCameras`). 78 объявлений, 375 строк.
+- **Что осталось в ядре и почему.**
+  - План и протокол: `posFmt`, `posMergeProto`, `posProtoSet`, `POS_PROTO_KEYS`. Их зовут черновик (`cardFmt`, `cardDiff`, `cardApply`) и очередь (`keyToApi`).
+  - Список драйверов (`posDrivers`) — его зовёт мастер добавления.
+  - Замена вкладки `words` → `overlay`.
+- **Ложная сцепка.** Локальное `ws` в `posBounds`, `posHi`, `posWordsCard` совпадало с шагом мастера `ws` в ядре: переименовано в `posWs` во всех трёх функциях целиком, в коммите регистрации.
+- **Списки.** Общее +3: `walkAll`, `clockText`, `allocatedServers`. Долг +6: код POS в ядре (`POS_ENUM_RU`, `POS_STYLES`, `posDrivers`), папки (`deviceFoldersCardHtml`), камера (`liveFrameHtml`), окно выбора файла (`spBtn`).
+- **Снимок** совпал с эталоном после регистрации и после переноса.
+
 ## 6. Скрипт разреза: tools/split.py
 
 - Вход: страница (`index.html` или прототип) и карта `tools/split_map.json`. В карте — файлы в порядке подключения, у каждого заголовок раздела, с которого он начинается, а также список переносимых функций и CSS.
