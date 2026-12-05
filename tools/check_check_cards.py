@@ -178,6 +178,23 @@ case("правило 6: чтение, свойство, сравнение, па
                " const f = coreSt => coreSt; let g = 0; { let coreSt = 5; g = coreSt; } coreStSet(f(g)); }\n")
 case("правило 6: let ядра, который присваивает само ядро, — не отказ", 0, mustnot=("правило",),
      core=CORE_ST + "function coreTick(){ coreSt += 1; }\n", shared=SHARED_ST)
+case("правило 6: деструктуризация «[coreSt, x] = …» и «({coreSt} = …)» — присваивание", 1, must=("правило 6", "coreSt"),
+     core=CORE_ST, shared=SHARED_ST, cam=CAM + "function camSt(a){ let x; [coreSt, x] = a; }\n")
+case("правило 6: «({coreSt} = o)» — присваивание", 1, must=("правило 6", "coreSt"),
+     core=CORE_ST, shared=SHARED_ST, cam=CAM + "function camSt(o){ ({coreSt} = o); }\n")
+case("правило 6: «for (coreSt of list)» — присваивание", 1, must=("правило 6", "coreSt"),
+     core=CORE_ST, shared=SHARED_ST, cam=CAM + "function camSt(l){ for (coreSt of l) esc(coreSt); }\n")
+case("правило 6: var ядра — тоже", 1, must=("правило 6", "coreVar"),
+     core=CORE + "var coreVar = 0;\n", shared=("cardRegister", "esc", "coreVar"), cam=CAM + "function camSt(){ coreVar = 1; }\n")
+case("правило 6: «let a = 1, coreSt = 2», параметры по умолчанию, «++coreSt.n», «const [coreSt] = a», «for (const coreSt of l)» — не присваивание",
+     0, mustnot=("правило",), core=CORE_ST, shared=SHARED_ST,
+     cam=CAM + "function camA(){ let a = esc(1, 2), coreSt = 2; return a + coreSt; }\n"
+               "function camB(coreSt = 1){ return coreSt; }\n"
+               "const camC = (x, coreSt = 0) => x + coreSt;\n"
+               "const camO = { camM(coreSt = 3) { return coreSt; } };\n"
+               "function camD(o, a, l){ ++o.coreSt; o[coreSt] = 1; { const [coreSt] = a; esc(coreSt); } for (const coreSt of l) esc(coreSt); }\n")
+case("правило 6: после «let a = 1» на прошлой строке «coreSt = 2» без «;» — присваивание", 1, must=("правило 6", "coreSt"),
+     core=CORE_ST, shared=SHARED_ST, cam=CAM + "function camSt(){ let a = 1\n  coreSt = 2\n  return a; }\n")
 case("правило 6: присваивание из списка assign — не отказ", 0, mustnot=("правило",),
      core=CORE_ST, shared=SHARED_ST, cam=CAM + "function camSt(){ coreSt = 1; }\n", assign=[("cards/vms.camera.js", "coreSt")])
 case("строка assign, присваивания которой больше нет: «убери строку»", 1, must=("assign", "убери строку", "coreSt"),
@@ -226,9 +243,9 @@ for bad in ("cards/sub/x.js", "cards/x.mjs"):
         ok(c == 1 and "без подкаталогов" in out and bad in out, "тег %s — отказ «без подкаталогов» (%s)" % (bad, out.strip()[-200:]))
 
 # ── прототип нового вида: proto-NN/cards/… вместо cards/… ──
-def proto(d, cam=CAM, links=()):
+def proto(d, cam=CAM, links=(), **kw):
     """Прототип 7: страница index_07_x.html, своя копия карточки камеры в proto-7/cards/."""
-    make(d, links=links)
+    make(d, links=links, **kw)
     put(d, "proto-7/cards/vms.camera.js", cam)
     put(d, "index_07_x.html", html("js/core.js", "proto-7/cards/vms.camera.js", "cards/vms.server.js", "js/start.js"))
 
@@ -247,6 +264,16 @@ with tmpdir() as d:
     c, out = run(d, "index_07_x.html")
     ok(c == 0 and "предупреждение" in out and "srvTab" in out,
        "прототип: строки списка без сцепки — предупреждение, код 0 (%s)" % out.strip()[-200:])
+with tmpdir() as d:
+    proto(d, cam=CAM + "function camSt(){ coreSt = 1; }\n", core=CORE_ST, shared=SHARED_ST,
+          assign=[("cards/vms.camera.js", "coreSt")])
+    c, out = run(d, "index_07_x.html")
+    ok(c == 0 and "правило" not in out, "прототип: присваивание в proto-7/cards/ покрывает строка assign cards/… — код 0 (%s)" % out.strip()[-200:])
+with tmpdir() as d:
+    proto(d, core=CORE_ST, shared=SHARED_ST, assign=[("cards/vms.camera.js", "coreSt")])
+    c, out = run(d, "index_07_x.html")
+    ok(c == 0 and "предупреждение" in out and "assign" in out,
+       "прототип: строка assign без присваивания — предупреждение, код 0 (%s)" % out.strip()[-200:])
 
 # ── совет о ложном срабатывании называет и строку-литерал ──
 case("совет: строка, равная имени функции ядра, — переименование, не строка списка", 1,

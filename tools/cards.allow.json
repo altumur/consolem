@@ -1608,19 +1608,11 @@
     },
     {
       "from": "cards/vms.detector.js",
-      "to": "sel"
-    },
-    {
-      "from": "cards/vms.detector.js",
       "to": "hwJumpFlash"
     },
     {
       "from": "cards/vms.archive.js",
       "to": "hwJumpFlash"
-    },
-    {
-      "from": "cards/vms.pos.js",
-      "to": "sel"
     }
   ]
 }
