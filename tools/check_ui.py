@@ -10,6 +10,7 @@ Chrome: страница загружает данные со встроенно
   python3 tools/check_ui.py                       все сценарии
   python3 tools/check_ui.py --latency 300         с задержкой ответа, как по медленной сети
   python3 tools/check_ui.py --jobs 2              два сценария сразу (каждый — свой Chrome, около 2 ГБ памяти); вывод — в прежнем порядке
+  python3 tools/check_ui.py --jobs auto           сколько сценариев сразу — по свободной памяти и ядрам машины (jobs_auto)
   python3 tools/check_ui.py tests/ui-domains.js   один сценарий
   python3 tools/check_ui.py --selftest            самопроверка прототипа (?selftest): те же сценарии изнутри страницы
   python3 tools/check_ui.py --page FILE.html      другой файл (прототип, скопированный с index.html)
@@ -68,6 +69,27 @@ ERRORS = ('<script>window.UI_CARD_ABSENT=%s;window.UI_ERRORS=[];'
 def card_tags(page_text):
     """Пути карточек страницы по порядку тегов: cards/… и proto-NN/cards/…."""
     return [m.group(1) for m in CARD_TAG.finditer(page_text)]
+
+
+# --jobs auto: один сценарий — один Chrome, около 2 ГБ памяти; процессор он грузит мало (виртуальное время). Поэтому
+# предел — свободная память за вычетом запаса машине (редактор, сессии), а ядра — второй предел: не больше половины
+JOB_MEM_GB = 2.2
+JOB_SPARE_GB = 1.5
+
+
+def jobs_auto():
+    """(число сценариев сразу, строка-пояснение): считается заново при каждом запуске — добавили память или ядра, станет больше."""
+    cores = os.cpu_count() or 1
+    free = None
+    try:
+        with open("/proc/meminfo") as f:
+            free = int(re.search(r"MemAvailable:\s+(\d+) kB", f.read()).group(1)) / 1024 / 1024
+    except (OSError, AttributeError):
+        pass
+    if free is None:  # не Linux: память не узнать — по одному, как раньше
+        return 1, f"память не узнать, ядер {cores}"
+    n = max(1, min(int((free - JOB_SPARE_GB) // JOB_MEM_GB), cores // 2))
+    return n, f"свободно {free:.1f} ГБ, ядер {cores}"
 
 
 def run(scenario, query, absent=False, drop=None):
@@ -151,7 +173,11 @@ def main():
     jobs = 1
     if "--jobs" in args:
         i = args.index("--jobs")
-        jobs = max(1, int(args[i + 1]))
+        if args[i + 1] == "auto":
+            jobs, why = jobs_auto()
+            print(f"jobs auto: {jobs} ({why})")
+        else:
+            jobs = max(1, int(args[i + 1]))
         del args[i:i + 2]
     set_bad = set_check()
     if "--selftest" in args:
