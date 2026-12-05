@@ -175,8 +175,6 @@ document.addEventListener("keydown",e=>{
 
 // Старт: данные с сервера, затем первая отрисовка. Раскрыто — по treeOpenDefault (небольшие домены и домен
 // открытого объекта) и то, что человек раскрыл раньше (TREE_OPEN_LS).
-// ── Том хранилища регистрируется из ядра (до выноса в cards/vms.volume.js) ──
-cardRegister("vms.volume/1",{screen:"vol",tabs:volTabs,base:volFormBase});
 window.appReady=capsLoad().then(()=>Promise.all([hwLoad(),appLoad()])).then(autoLoad).then(async()=>{
   sel=domains[0]?.id||null;appSel.srvs=sel;
   // Короткое дерево при первом входе; дальше — как оставил пользователь.
