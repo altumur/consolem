@@ -796,44 +796,6 @@ function camRecSelectHtml(n){
     recModes().map(([v,l])=>`<option value="${v}" ${cur===v?"selected":""} ${v==="replica"&&!has?"disabled":""}>${i18n(l)}</option>`).join("")}</select></div>`;
 }
 function ipsrvCameras(n){return(n?.devices||[]).filter(d=>handCam(d))}
-function nvrCanReplicate(n){
-  const cams=ipsrvCameras(n);
-  return!!edgeStorage(n)||(!!cams.length&&cams.every(c=>!!edgeStorage(c)));
-}
-// "" — значения у камер совпадают, "__mixed__" — разные
-function mixedOf(list,fn){
-  if(!list.length)return"";
-  const v=list.map(fn);
-  return v.every(x=>x===v[0])?v[0]:"__mixed__";
-}
-function setNvrArch(id,v){
-  const f=find(id);if(!f)return;
-  const cams=ipsrvCameras(f.n);
-  if(v==="__mixed__")return;
-  cams.forEach(c=>{
-    pinCamServer(c);
-    c.arch=v||null;
-    if(!v)c.rec="none";
-    else if(!c.rec||c.rec==="none")c.rec="always";
-    bindArchServer(c);
-  });
-  treeMatchCache.clear();searchMatchCache.clear();setD(true);
-  toast(v?`${i18n("Архив назначен камерам:")} ${cams.length}`:i18n("Запись выключена для всех камер регистратора"));
-  paint();
-}
-function setNvrRec(id,v){
-  const f=find(id);if(!f)return;
-  if(v==="__mixed__")return;
-  const cams=ipsrvCameras(f.n);
-  cams.forEach(c=>{
-    camRecModeSet(c,c,v);
-    if(v!=="none"&&!c.arch){pinCamServer(c);c.arch=archChoicesFor(c)[0]?.id||null;bindArchServer(c)}
-    camReplicaSync(c);
-  });
-  treeMatchCache.clear();searchMatchCache.clear();setD(true);
-  toast(`${i18n("Режим записи задан камерам:")} ${cams.length}`);
-  paint();
-}
 // Поля хранилища и тома пишутся в объект сразу — как и остальные карточки.
 function archFld(id,label,k,v,type,hint){
   return`<div><label>${i18n(label)}</label><input type="${type||"text"}" value="${escHtml(v??"")}" ${onEv("input",["archSet",`${id}`,`${k}`,onEv.value,true])}>${hint?`<div class="bk-hint">${i18n(hint)}</div>`:""}</div>`;
@@ -1941,26 +1903,6 @@ function archOwnerLine(a){
   if(dm)return`${i18n("Сетевое хранилище домена")} <button type="button" class="as-link" ${onEv("click",["pick",`${dm.id}`])}>${escHtml(locName(dm))}</button> — ${i18n("доступно любому серверу домена. Запись не привязана к одному серверу.")}`;
   return i18n("Владелец не задан");
 }
-function nvrRecCardHtml(n){
-  const cams=ipsrvCameras(n),edge=edgeStorage(n),canRep=nvrCanReplicate(n);
-  const arc=mixedOf(cams,c=>c.arch||""),mode=mixedOf(cams,c=>c.rec||"none");
-  const mixOpt=v=>v==="__mixed__"?`<option value="__mixed__" selected>${i18n("— разные —")}</option>`:"";
-  const archSel=`<div><label>${i18n("Архив")}</label><select ${onEv("change",["setNvrArch",`${n.id}`,onEv.value])}>${mixOpt(arc)}<option value="" ${arc===""?"selected":""}>${i18n("Не задан")}</option>${
-    archChoicesForAll(cams).map(a=>`<option value="${a.id}" ${a.id===arc?"selected":""}>${escHtml(locName(a))}</option>`).join("")}</select></div>`;
-  const modeSel=`<div><label>${i18n("Режим")}</label><select ${onEv("change",["setNvrRec",`${n.id}`,onEv.value])}>${mixOpt(mode)}${
-    recModes().map(([v,l])=>`<option value="${v}" ${mode===v?"selected":""} ${v==="replica"&&!canRep?"disabled":""}>${i18n(l)}</option>`).join("")}</select></div>`;
-  const note=edge
-    ?`<div class="nt">${i18n("У регистратора есть встроенный архив")} (${escHtml(edge.size||"—")}). ${i18n("В режиме «Репликация» сервер возьмёт записи с регистратора. Одна настройка действует для всех его камер. Отдельный поток с каждой камеры не нужен.")}</div>`
-    :`<p class="sub">${i18n("У регистратора нет встроенного архива, поэтому репликация недоступна. Камеры записывают видео на сервер потоком.")}</p>`;
-  const table=`<table><tr><th>${i18n("Камера")}</th><th>${i18n("Архив")}</th><th>${i18n("Режим")}</th></tr>${
-    cams.map(c=>`<tr ${onEv("click",["pick",`${c.id}`])} style="cursor:pointer"><td>${escHtml(locName(c))}</td><td>${escHtml(c.arch?locName(arch.find(a=>a.id===c.arch)||{name:"—"}):"—")}</td><td>${i18n(recordModeLabel(c.rec))}</td></tr>`).join("")
-    ||`<tr><td class="empty" colspan="3">${i18n("У регистратора нет камер")}</td></tr>`}</table>`;
-  return card("Запись камер регистратора",`${note}<div class="g" style="margin-top:10px">${archSel}${modeSel}</div>
-    ${archChoicesNote(n)}
-    <p class="sub">${i18n("Консоль применяет настройку сразу ко всем камерам регистратора. Для одной камеры можно задать другое значение в её карточке на вкладке «Архив».")}</p>`,
-    `<span class="sub" style="font-weight:400">${cams.length}</span>`)+
-    edgeStorageCardHtml(n)+card("Камеры регистратора",table);
-}
 // Камера под сервером пишет только на этот сервер: в его хранилища или в
 // сетевые хранилища домена. Хранилище другого сервера её туда не переносит.
 // Камера без сервера (без записи или на сетевом хранилище) выбирает любое.
@@ -1973,7 +1915,6 @@ function archReach(n){
 // Основным: вид, где камера пишет постоянно; резерв, карта сервера и инциденты основными не бывают
 function archChoicesFor(n){return archReach(n).filter(archMainOk)}
 function archRowChoices(n){return archReach(n).filter(archRowOk)}
-function archChoicesForAll(nodes){return arch.filter(a=>nodes.every(n=>archChoicesFor(n).includes(a)))}
 function archForeignReason(n,a){
   if(!a||archChoicesFor(n).includes(a))return null;
   const s=cameraTreeServer(n.id);
