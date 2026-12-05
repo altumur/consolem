@@ -1479,6 +1479,18 @@
     {
       "from": "cards/vms.archive.js",
       "to": "volStateText"
+    },
+    {
+      "from": "cards/channel.js",
+      "to": "ioKidsBusy"
+    },
+    {
+      "from": "cards/channel.js",
+      "to": "ioKidsFail"
+    },
+    {
+      "from": "cards/channel.js",
+      "to": "ioKidsReady"
     }
   ]
 }
