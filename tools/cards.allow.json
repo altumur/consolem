@@ -2,14 +2,6 @@
   "links": [
     {
       "from": "cards/vms.camera.js",
-      "to": "settingHighlight"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "accCamOnly"
-    },
-    {
-      "from": "cards/vms.camera.js",
       "to": "accData"
     },
     {
