@@ -1191,6 +1191,194 @@
     {
       "from": "cards/core.domain.js",
       "to": "lstOn"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "arch"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "archChoicesFor"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "archChoicesNote"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "bindArchServer"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "bulkBack"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "bulkScopeFlip"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "bulkScopeSnap"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "camConnVal"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "camRecModeSet"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "camReplicaSync"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "camStreams"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "cardNoAddr"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "catalogModels"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "comboModelHtml"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "comboVendorHtml"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "csGeoHtml"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "devErrText"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "deviceFoldersCardHtml"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "edgeStorage"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "edgeStorageCardHtml"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "facetHit"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "facetRowsHtml"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "folderPathName"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "foldersOfDevice"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "ipsGoTab"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "ipsLim"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "ipsModeSet"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "ipsPtz"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "ipsReplaceErr"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "ipsrvCameras"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "ipsrvCameraVideoChannel"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "ipsSendOn"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "ipsSrvErr"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "IPSUB"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "isRecording"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "isRtspVendor"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "listQ"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "listSearchHtml"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "NORM_RU"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "pinCamServer"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "recModes"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "recordModeLabel"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "ruleUsesFor"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "tsChk"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "tsHead"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "tsOn"
+    },
+    {
+      "from": "cards/ipsrv.js",
+      "to": "tsSetKey"
     }
   ]
 }
