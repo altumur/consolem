@@ -282,10 +282,6 @@
     },
     {
       "from": "cards/vms.camera.js",
-      "to": "licRetry"
-    },
-    {
-      "from": "cards/vms.camera.js",
       "to": "nodeOffByField"
     },
     {
@@ -346,23 +342,11 @@
     },
     {
       "from": "cards/vms.camera.js",
-      "to": "resInput"
-    },
-    {
-      "from": "cards/vms.camera.js",
       "to": "talkToggle"
     },
     {
       "from": "cards/vms.camera.js",
-      "to": "VW_LAYOUT"
-    },
-    {
-      "from": "cards/vms.camera.js",
       "to": "vwCtlHtml"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "vwFrameExp"
     },
     {
       "from": "cards/vms.camera.js",
@@ -378,10 +362,6 @@
     },
     {
       "from": "cards/vms.camera.js",
-      "to": "vwMarkGo"
-    },
-    {
-      "from": "cards/vms.camera.js",
       "to": "vwSizeDown"
     },
     {
@@ -391,14 +371,6 @@
     {
       "from": "cards/vms.camera.js",
       "to": "vwSizeReset"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "vwTab"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "vwTabSet"
     },
     {
       "from": "cards/vms.camera.js",
