@@ -8,7 +8,7 @@ if(document.getElementById("learnRefused"))throw new Error("Учебный ре�
 function smsTabs(n){return[["gen","Шлюз"]];}
 // Тело вкладки SMS-шлюза в formBase (ключ base)
 function smsFormBase(n){
-return card("SMS-шлюз",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${fld("Имя",n.name)}${fld("Шлюз / API",n.gateway)}</div>
+  return card("SMS-шлюз",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${fld("Имя",n.name)}${fld("Шлюз / API",n.gateway)}</div>
   <p class="sub">Системный объект сервера. Вызывается из правил автоматизации для SMS-оповещений.</p>`);
 }
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
