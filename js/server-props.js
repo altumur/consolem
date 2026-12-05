@@ -57,6 +57,13 @@ function unitRun(id,op){
   unitAction(id,op).then(()=>toast(`${unitOpLabel(op)}: ${i18n("выполнено")}`)).catch(e=>toast(problemText(e,n)));
 }
 
+// ── Карточка периферии (mic, sensor, relay): тело вкладки ──
+// Тело вкладки «Основные» микрофона, датчика и реле в formBase (ключ base): реле-подобъект СКУД — карточка единицы,
+// иначе общая карточка «Устройство» — имя, тип, номер, вид микрофона, параметры устройства, перенос, «Тест» выхода
+function periphFormBase(n){
+  if(handOf(n,"relay")&&isUnitNode(n))return unitCardHtml(n);
+  return card("Устройство",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${devFld(n,"Имя","name",n.name)}${fldRo("Тип",i18n(LB[n.type]||n.type))}${devFld(n,"Номер","channel",n.ch??"—")}${handOf(n,"mic")?micTypeFieldHtml(n):""}</div>${devParamsHtml(n)}${mvFieldHtml(n)}${relayTestHtml(n)}`)
+}
 // ── Метки серверов и тревожные виды ───────────────────────────────────────
 const EVENT_RU={motion:"Движение",linecross:"Пересечение линии",abandoned:"Оставленный предмет",disappeared:"Исчезновение предмета",crowd:"Скопление людей",lpr:"Номер",silent:"Обрыв потока камеры","io.input":"Вход",text:"Текст источника",unit:"Единица СКУД"};
 function chipsHtml(all,cur,fn,...args){
@@ -209,8 +216,9 @@ function formBase(n){
       `<button type="button" class="ch-act" data-tip="Обновить список" ${onEv("click",["refreshUnalloc",`${n.domainId}`])}>${lu("refresh-cw")}Обновить</button>`);
   }
   {const f=cardFn(n,"base");if(f)return f(n,tab)}
-  if(handOf(n,"relay")&&isUnitNode(n))return unitCardHtml(n);
-  return card("Устройство",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${devFld(n,"Имя","name",n.name)}${fldRo("Тип",i18n(LB[n.type]||n.type))}${devFld(n,"Номер","channel",n.ch??"—")}${handOf(n,"mic")?micTypeFieldHtml(n):""}</div>${devParamsHtml(n)}${mvFieldHtml(n)}${relayTestHtml(n)}`)}
+  // Общая карточка «Устройство» — в карточке периферии (periphFormBase). Все ручные экраны с узлом — карточки cards/, а экран
+  // без регистрации уходит в базовую форму выше (cardMissing): сюда узел не доходит, запасной путь — та же базовая форма
+  return baseFormHtml(n,tab)}
 
 // ── Порт сервера и лицензия домена: общее карточки сервера, домена и «Опций» ──
 function srvPortOf(s){return Number(s.port??kindProps(nodeKind(s)).port?.default??20111)}

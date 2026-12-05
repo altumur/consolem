@@ -243,6 +243,7 @@ UiCheck(async ({ ok, until, absent }) => {
   await seriesCard("kbd", "btn", firstOf("kbd"));
   await seriesCard("spk", "gen", firstOf("spk"));
   await seriesCard("storage", "rep", firstOf("storage"));
+  for (const scr of ["mic", "sensor", "relay"]) await seriesCard(scr, "gen", firstOf(scr)); // периферия — три регистрации одной карточки (Р7)
   for (const [scr, t] of [["acfa", "kids"], ["acfa_sensor", "gen"], ["acfa_lock", "gen"], ["acfa_fence", "gen"]]) await seriesCard(scr, t, firstOf(scr)); // vms.acs/1 — один профиль на четыре экрана (Р6)
   { const w = slice; setSlice("arch"); try { await seriesCard("vol", "gen", arch.flatMap((a) => archVols(a)).map((v) => find(v.id)?.n).find((x) => x && handOf(x, "vol")) || null); } finally { setSlice(w); } } // томов walkAll не обходит — узел из среза «Хранилища»
 });
