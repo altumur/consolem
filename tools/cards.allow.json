@@ -178,14 +178,6 @@
     },
     {
       "from": "cards/vms.camera.js",
-      "to": "facetHit"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "facetRowsHtml"
-    },
-    {
-      "from": "cards/vms.camera.js",
       "to": "isRtspVendor"
     },
     {
@@ -335,10 +327,6 @@
     {
       "from": "cards/vms.camera.js",
       "to": "licRetry"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "listCard"
     },
     {
       "from": "cards/vms.camera.js",
@@ -550,10 +538,6 @@
     },
     {
       "from": "cards/vms.server.js",
-      "to": "lanForTab"
-    },
-    {
-      "from": "cards/vms.server.js",
       "to": "licCamFeat"
     },
     {
@@ -583,10 +567,6 @@
     {
       "from": "cards/vms.server.js",
       "to": "licTot"
-    },
-    {
-      "from": "cards/vms.server.js",
-      "to": "listCard"
     },
     {
       "from": "cards/vms.server.js",
@@ -1182,14 +1162,6 @@
     },
     {
       "from": "cards/core.domain.js",
-      "to": "lanCardHtml"
-    },
-    {
-      "from": "cards/core.domain.js",
-      "to": "listCard"
-    },
-    {
-      "from": "cards/core.domain.js",
       "to": "lstOn"
     },
     {
@@ -1211,14 +1183,6 @@
     {
       "from": "cards/ipsrv.js",
       "to": "bulkBack"
-    },
-    {
-      "from": "cards/ipsrv.js",
-      "to": "bulkScopeFlip"
-    },
-    {
-      "from": "cards/ipsrv.js",
-      "to": "bulkScopeSnap"
     },
     {
       "from": "cards/ipsrv.js",
@@ -1271,14 +1235,6 @@
     {
       "from": "cards/ipsrv.js",
       "to": "edgeStorageCardHtml"
-    },
-    {
-      "from": "cards/ipsrv.js",
-      "to": "facetHit"
-    },
-    {
-      "from": "cards/ipsrv.js",
-      "to": "facetRowsHtml"
     },
     {
       "from": "cards/ipsrv.js",
@@ -1338,14 +1294,6 @@
     },
     {
       "from": "cards/ipsrv.js",
-      "to": "listQ"
-    },
-    {
-      "from": "cards/ipsrv.js",
-      "to": "listSearchHtml"
-    },
-    {
-      "from": "cards/ipsrv.js",
       "to": "NORM_RU"
     },
     {
@@ -1363,18 +1311,6 @@
     {
       "from": "cards/ipsrv.js",
       "to": "ruleUsesFor"
-    },
-    {
-      "from": "cards/ipsrv.js",
-      "to": "tsChk"
-    },
-    {
-      "from": "cards/ipsrv.js",
-      "to": "tsHead"
-    },
-    {
-      "from": "cards/ipsrv.js",
-      "to": "tsOn"
     },
     {
       "from": "cards/ipsrv.js",
@@ -1459,14 +1395,6 @@
     {
       "from": "cards/vms.archive.js",
       "to": "edgeOn"
-    },
-    {
-      "from": "cards/vms.archive.js",
-      "to": "lanCardHtml"
-    },
-    {
-      "from": "cards/vms.archive.js",
-      "to": "listCard"
     },
     {
       "from": "cards/vms.archive.js",
@@ -1562,14 +1490,6 @@
     },
     {
       "from": "cards/vms.input.js",
-      "to": "listQ"
-    },
-    {
-      "from": "cards/vms.input.js",
-      "to": "listSearchHtml"
-    },
-    {
-      "from": "cards/vms.input.js",
       "to": "optDpLoad"
     },
     {
@@ -1583,10 +1503,6 @@
     {
       "from": "cards/vms.input.js",
       "to": "SETTINGS"
-    },
-    {
-      "from": "cards/vms.talk.js",
-      "to": "listCard"
     },
     {
       "from": "cards/vms.talk.js",
