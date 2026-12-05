@@ -97,8 +97,8 @@ function spkAddHtml(n){
       <button type="button" class="btn s pri" data-spk-ok ${why?`disabled data-tip="${escHtml(i18n(why))}" `:""}${onEv("click",["spkAddDo",`${n.id}`])}>${i18n("Добавить")}</button>
       <button type="button" class="btn s" ${onEv("click",["spkAddClose"])}>${i18n("Отменить")}</button></div></div>`;
 }
-function spkAddOpen(id){spkAdd={id,v:""};gear();setTimeout(()=>document.querySelector("[data-spk-path]")?.focus(),30)}
-function spkAddClose(){spkAdd=null;gear()}
+function spkAddOpen(id){spkAddSet({id,v:""});gear();setTimeout(()=>document.querySelector("[data-spk-path]")?.focus(),30)}
+function spkAddClose(){spkAddSet(null);gear()}
 function spkAddInput(id,el){
   const n=find(id)?.n;if(!n||!spkAdd)return;
   spkAdd.v=el.value;
@@ -112,7 +112,7 @@ function spkAddKey(e,id){
 function spkAddDo(id){
   const n=find(id)?.n;if(!n||!spkAdd||spkAddWhy(n,spkAdd.v))return;
   spkSet(id,"audioFiles",[...spkFiles(n),{path:spkAdd.v.trim()}]);
-  spkAdd=null;gear();
+  spkAddSet(null);gear();
 }
 // ── Карточка динамика (vms.talk/1): тело вкладки ──
 // Тело вкладки динамика в formBase (ключ base): имя, номер, режим, громкость, параметры, перенос, «Тест», файлы

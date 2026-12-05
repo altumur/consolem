@@ -1187,7 +1187,7 @@ document.addEventListener("mousemove",e=>{
   r.q=q;pmPaintGeo(m);
 });
 // Как поиск по настройкам: раздел «Опции», страница «Безопасность», опция sec.mask подсвечена
-function pmOptGo(){goApp("sys");sys="sec";settingHighlight="sec.mask";paint()}
+function pmOptGo(){goApp("sys");sys="sec";settingHighlightSet("sec.mask");paint()}
 function pmTool(id,t){const n=pmNode(id);if(!n)return;pmFocus(n);camPm.pt=null;camPm.tool=camPm.tool===t?null:t;camPm.poly=null;camPm.rect=null;camPm.view=false;if(camPm.tool)camPm.sel=null;pmRepaint(n);pmStageEl()?.focus({preventScroll:true})}
 function pmView(id){const n=pmNode(id);if(!n)return;pmFocus(n);camPm.view=!camPm.view;camPm.tool=null;camPm.poly=null;camPm.rect=null;camPm.sel=null;camPm.pt=null;pmRepaint(n)}
 function pmSel(id,aid){const n=pmNode(id);if(!n)return;pmFocus(n);camPm.view=false;camPm.tool=null;camPm.poly=null;camPm.rect=null;camPm.pt=null;camPm.sel=camPm.sel===aid?null:aid;pmRepaint(n);pmStageEl()?.focus({preventScroll:true})}
@@ -2841,6 +2841,8 @@ function periphToTree(cid){
 // ── Вкладка «Доступ» в карточке камеры («Оборудование») ──
 // Обратный вопрос: кто видит эту камеру и почему. Считается по действующим
 // ролям каждого пользователя.
+// Галочка «Только те, кто видит»: состояние вкладки, ядро его не читает
+let accCamOnly=true;
 function accCamOnlySet(on){accCamOnly=on;gear()}
 function accCamAccessHtml(n){
   accData();accGroupCache.clear();accObjGroupCache.clear();accObjCache.clear();
