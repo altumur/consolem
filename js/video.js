@@ -693,6 +693,15 @@ function ioCascadeNotes(out,n){
   if(!handOf(n,"channel"))return;
   out.forEach(r=>{if(r.node!==n&&r.key==="enabled"&&typeIn(r.node,["sensor","relay"]))r.note="Вслед за каналом"});
 }
+// ── Карточка канала ввода-вывода (channel): вкладки и тело вкладок ──
+// Вкладки канала: «Основные» и «Дочерние» — датчики и реле канала
+function ioChTabs(n){return[["gen","Основные"],["kids","Дочерние"]];}
+// Тело вкладок канала в formBase (ключ base): «Дочерние» — список датчиков и реле, «Основные» — переключатель, имя и номер канала
+function ioChFormBase(n){
+  if(tab==="kids")return childListCard(n,{key:"io",title:"Датчики и реле",filter:d=>handOf(d,"sensor")||handOf(d,"relay"),empty:"Нет датчиков и реле"});
+  if(!ioKidsReady(n)&&!ioKidsFail.has(n.id)&&!ioKidsBusy.has(n.id))ioKidsEnsure(n).then(()=>{if(sel===n.id)gear()});
+  return card("Канал",`${bdg(n)}${ioChSwitchHtml(n)}<div class="g" style="margin-top:10px">${devFld(n,"Имя","name",n.name)}${fldRo("Номер канала",n.ch??"—")}</div>`)+childListCard(n)
+}
 // ── Реле вручную ──────────────────────────────────────────────────────────
 function relaySet(id,state,pulseMs){
   const n=lv?.kids?.find(d=>d.id===id),body=pulseMs?{state,pulseMs}:{state};
