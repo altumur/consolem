@@ -28,7 +28,7 @@ FUNC_RE = r"^(?:async\s+)?function\s*\*?\s*%s\s*\("
 LINK_RE = re.compile(r'^(\s*)<link rel="stylesheet" href="(css/[^"?]+)(?:\?v=[0-9a-fA-F]+)?">$')
 SCRIPT_RE = re.compile(r'^(\s*)<script src="(js/[^"?]+)(?:\?v=[0-9a-fA-F]+)?"></script>$')
 # карточка в группе тегов js/: склейка оставляет строку на месте, разрывая встроенный скрипт
-CARDS_SRC_RE = re.compile(r'^\s*<script src="(cards/[^"]+)"[^>]*></script>\s*$')
+CARDS_SRC_RE = re.compile(r'^\s*<script src="(cards/[^"?]+)(?:\?v=[^"]*)?"[^>]*></script>\s*$')  # путь — без метки ?v=
 # файл прототипа в группе тегов js/ — отказ склейки; assets/… рядом с группой — обычное дело
 FOREIGN_SRC_RE = re.compile(r'^\s*<script src="(proto-[^/"]+/[^"]+)"[^>]*></script>\s*$')
 # метка ?v= на пути кода основного набора в кавычках: js/, css/, cards/ (proto-NN/, assets/, api/ — без меток)
