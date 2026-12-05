@@ -573,16 +573,6 @@ function contextServer(){
 // Нагрузка показывается на странице своего сервера, а не в шапке: там она
 // подписана именем сервера и не опрашивается, пока её никто не смотрит.
 function syncHeaderLoad(){}
-function serverLoadHtml(s){
-  const offline=s.online===false;
-  const v=x=>offline?"—":x+"%";
-  return`<div class="mx" style="margin-top:10px">
-    <div class="mc"><span>${i18n("ЦПУ")}</span><b>${v(s.cpu??0)}</b></div>
-    <div class="mc"><span>${i18n("ОЗУ")}</span><b>${v(s.ram??s.cpu??0)}</b></div>
-    <div class="mc"><span>${i18n("Сеть")}</span><b>${v(s.net??0)}</b></div>
-    <div class="mc"><span>${i18n("Диск")}</span><b>${v(s.disk??0)}</b></div>
-  </div>${offline?`<p class="sub"${unitFieldAbsentOff(nodeKind(s),s.id,"telemetry")?"":pfa(s,"telemetry")}>${i18n("Нет связи с сервером. Показатели недоступны.")}</p>`:""}`;
-}
 // Запрос один на все разделы — тот, что набран в шапке.
 // Отбор ассистента сужает дерево, как запрос: дерево фильтрует по q. Пустой запрос при отборе — метка, а не слово
 const ASST_Q="\u0000asst";

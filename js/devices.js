@@ -815,18 +815,6 @@ function ipsChanEnsure(n){
     if((got.length||gotBr.length)&&sel===n.id)gear();
   });
 }
-// Вкладка «Службы» сервера читает службы этого сервера сама: Email, SMS и экспорт — по serverId, динамик сервера и
-// пульт — по parentId. Пока ответа нет, вкладка пишет «Консоль читает службы сервера…», а не «Нет служб»
-const srvSvcRead=new Map();   // id сервера → "busy" | "done"
-function srvSvcEnsure(n){
-  if(srvSvcRead.has(n.id))return;
-  srvSvcRead.set(n.id,"busy");
-  const k1=[...SVC_TYPES].flatMap(kindsOfScreen).join(","),k2=[...SRV_SVC_TYPES].flatMap(kindsOfScreen).join(",");
-  Promise.all([k1?unitsAll({serverId:n.id,kind:k1}):[],k2?unitsAll({parentId:n.id,kind:k2}):[]])
-    .then(([a,b])=>hwAddUnits([...a,...b].filter(u=>!INFRA_SCREENS.has(handScreen(u.kind)))))
-    .catch(()=>{})
-    .finally(()=>{srvSvcRead.set(n.id,"done");if(sel===n.id&&tab==="svc")gear()});
-}
 // ── Плата ввода-вывода: опрос и допуски каналов (A16) ──
 // Вкладка — по схеме вида: поля с x-ui-tab «tab.ipsrv.io» дают ветки allOf (сейчас — по производителю платы). Подпись — в списке вкладок tabsForHand (карта кода читает её оттуда), как текст x-ui-tab схемы
 const IPS_IO_KEY="tab.ipsrv.io";
