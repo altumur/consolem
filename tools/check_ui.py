@@ -9,6 +9,7 @@ Chrome: страница загружает данные со встроенно
 Запуск из корня репозитория:
   python3 tools/check_ui.py                       все сценарии
   python3 tools/check_ui.py --latency 300         с задержкой ответа, как по медленной сети
+  python3 tools/check_ui.py --jobs 2              два сценария сразу (каждый — свой Chrome, около 2 ГБ памяти); вывод — в прежнем порядке
   python3 tools/check_ui.py tests/ui-domains.js   один сценарий
   python3 tools/check_ui.py --selftest            самопроверка прототипа (?selftest): те же сценарии изнутри страницы
   python3 tools/check_ui.py --page FILE.html      другой файл (прототип, скопированный с index.html)
@@ -24,6 +25,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 import check_set
 import cli_paths
@@ -145,6 +147,12 @@ def main():
         i = args.index("--latency")
         query = f"?latency={int(args[i + 1])}"
         del args[i:i + 2]
+    # Сценарии независимы: у каждого своя копия страницы и свой профиль Chrome. Предел — память машины, не сценарии
+    jobs = 1
+    if "--jobs" in args:
+        i = args.index("--jobs")
+        jobs = max(1, int(args[i + 1]))
+        del args[i:i + 2]
     set_bad = set_check()
     if "--selftest" in args:
         res = selftest(query)
@@ -157,16 +165,22 @@ def main():
     failed = set_bad
     with open(os.path.join(ROOT, PAGE), encoding="utf-8") as fp:
         cards = card_tags(fp.read())
+    runs = []
     for f in files:
         fx = fixtures.get(os.path.basename(f))
         q = query + (("&" if query else "?") + "fixture=" + fx if fx else "")
         absent = os.path.basename(f) == CARDS_ABSENT
         for drop in (cards or [None]) if absent else [None]:
-            lines = run(f, q, absent, drop)
+            runs.append((f, q, absent, drop))
+    # Итог сценария печатается, как только готовы он и все сценарии до него: порядок вывода тот же, что при --jobs 1
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        done = [pool.submit(run, f, q, absent, drop) for f, q, absent, drop in runs]
+        for (f, q, absent, drop), fut in zip(runs, done):
+            lines = fut.result()
             bad = [x for x in lines if not x.startswith("PASS")]
             failed += len(bad)
             without = f" без {drop}" if drop else ""
-            print(f"== {os.path.relpath(f, ROOT)}{without}{' ' + query if query else ''}: {len(lines) - len(bad)} из {len(lines)}")
+            print(f"== {os.path.relpath(f, ROOT)}{without}{' ' + query if query else ''}: {len(lines) - len(bad)} из {len(lines)}", flush=True)
             for x in lines:
                 print("   " + x)
     print(f"RESULT {'fail' if failed else 'pass'}")
