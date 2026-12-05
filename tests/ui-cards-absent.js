@@ -49,8 +49,10 @@ UiCheck(async ({ ok, until }) => {
   ok(shown, `${scr} ${n.id}: карточку объекта показывает форма по схеме`);
   // Форма — с значениями сервера (unitProps), а не пустая: у узла ручного экрана нет n.props формы по схеме. Строки
   // перечислений форма показывает подписью (у детектора все строки такие), поэтому сверяются и числа, и массивы — поле
-  // формы показывает их как есть: 60, ["gpu"]
-  const srvVals = Object.values(unitProps.get(n.id) || {}).map((v) => typeof v === "string" ? v.trim() && v : typeof v === "number" ? String(v) : Array.isArray(v) ? JSON.stringify(v) : "").filter(Boolean);
+  // формы показывает их как есть: 60, ["gpu"]. Свойства-объекты (у домена все: keep, ntp) форма раскрывает в поля —
+  // сверяются и значения внутри них: 90, "pool.ntp.org"
+  const leaf = (v) => typeof v === "string" ? [v.trim() && v] : typeof v === "number" ? [String(v)] : Array.isArray(v) ? [JSON.stringify(v)] : v && typeof v === "object" ? Object.values(v).flatMap(leaf) : [];
+  const srvVals = Object.values(unitProps.get(n.id) || {}).flatMap(leaf).filter(Boolean);
   const shownVals = [];
   for (const [t] of tabsFor(n)) {
     pick(n.id, { force: true, tab: t });

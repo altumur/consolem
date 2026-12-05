@@ -1047,6 +1047,150 @@
     {
       "from": "cards/vms.detector.js",
       "to": "spBtn"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "DOMAIN_TAB_NEEDS"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "addDomain"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "canDeleteDomain"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "deleteDomain"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "domainDeviceCount"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "domainFolderCount"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "lnkHost"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "openAddServers"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "unallocId"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "licBar"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "licCamFeat"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "licDomRest"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "licGoAll"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "licGoDomLic"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "licKeyName"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "licOfDomain"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "licPageOn"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "licShortState"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "licStateChip"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "licTot"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "srvLicReason"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "archCameras"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "archCreateBtn"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "archDiskLabel"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "archIcon"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "archKindTag"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "archSize"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "archVols"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "domainArchKinds"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "domainArchives"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "flHolder"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "flNewFolder"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "folderCardHtml"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "lanCardHtml"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "listCard"
+    },
+    {
+      "from": "cards/core.domain.js",
+      "to": "lstOn"
     }
   ]
 }
