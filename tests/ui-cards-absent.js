@@ -7,7 +7,7 @@
    Самопроверка (?selftest) тегов не убирает: каждый тег cards/ страницы есть в CARD_SCREEN, и его экран зарегистрирован.
    Новая карточка — строка в CARD_SCREEN: файл карточки → экран ядра, который она регистрирует. */
 UiCheck(async ({ ok, until }) => {
-  const CARD_SCREEN = { "cards/vms.camera.js": "camera", "cards/vms.server.js": "server", "cards/vms.detector.js": "det", "cards/core.domain.js": "domain", "cards/ipsrv.js": "ipsrv", "cards/vms.archive.js": "archive", "cards/channel.js": "channel", "cards/export.js": "export" };
+  const CARD_SCREEN = { "cards/vms.camera.js": "camera", "cards/vms.server.js": "server", "cards/vms.detector.js": "det", "cards/core.domain.js": "domain", "cards/ipsrv.js": "ipsrv", "cards/vms.archive.js": "archive", "cards/channel.js": "channel", "cards/export.js": "export", "cards/email.js": "email", "cards/sms.js": "sms" };
   const main = () => document.getElementById("main");
   const cardTags = () => [...document.querySelectorAll("script[src]")].map((s) => s.getAttribute("src").split("?")[0])
     .filter((p) => /^(?:proto-\d+\/)?cards\//.test(p));
