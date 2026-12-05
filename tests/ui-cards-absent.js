@@ -47,6 +47,16 @@ UiCheck(async ({ ok, until }) => {
   pick(n.id, { force: true, tab: "gen" });
   const shown = await until(() => sel === n.id && !!main().querySelector("[data-schema-card]"));
   ok(shown, `${scr} ${n.id}: карточку объекта показывает форма по схеме`);
+  // Форма — с значениями сервера (unitProps), а не пустая: у узла ручного экрана нет n.props формы по схеме
+  const srvVals = Object.values(unitProps.get(n.id) || {}).filter((v) => typeof v === "string" && v.trim()).map(String);
+  const shownVals = [];
+  for (const [t] of tabsFor(n)) {
+    pick(n.id, { force: true, tab: t });
+    await until(() => sel === n.id && tab === t && !!main().querySelector("[data-schema-card]"));
+    main().querySelectorAll("[data-schema-card] input:not([data-base-name])").forEach((i) => { if (i.type !== "checkbox" && i.value.trim()) shownVals.push(i.value); });
+  }
+  ok(shownVals.some((v) => srvVals.includes(v)), `${scr} ${n.id}: поля формы на вкладках показывают значения сервера (заполнено ${shownVals.length})`);
+  ok(!main().querySelector("[data-form-back]"), `${scr} ${n.id}: кнопки «Вернуться к настройке» нет — настройки без карточки нет`);
   ok(handOf(find(n.id).n, scr), `${scr} ${n.id}: после открытия узел сохраняет экран ${scr}`);
   ok(!window.UI_ERRORS.length, `после открытия ошибок нет${window.UI_ERRORS.length ? ": " + errs() : ""}`);
 });

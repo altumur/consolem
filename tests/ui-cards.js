@@ -31,9 +31,9 @@ UiCheck(async ({ ok, until, absent }) => {
     CARDS.delete("camera");
     ok(cardMissing(cam) && cardFor(cam) === null, "без регистрации: cardMissing(камера) — истина");
     ok(handCam(cam), "без регистрации камера сохраняет экран (handCam)");
-    ok(JSON.stringify(tabsFor(cam)) === JSON.stringify(schemaTabs(cam)), "без регистрации вкладки камеры — вкладки формы по схеме");
+    ok(JSON.stringify(tabsFor(cam)) === JSON.stringify(baseTabs(cam)), "без регистрации вкладки камеры — вкладки базовой формы (все параметры вида)");
     pick(cam.id, { force: true, tab: "gen" });
-    ok(await until(() => sel === cam.id && !!main().querySelector("[data-schema-card]")), "без регистрации карточку камеры показывает форма по схеме");
+    ok(await until(() => sel === cam.id && !!main().querySelector("[data-schema-card]")), "без регистрации карточку камеры показывает базовая форма по схеме вида");
     ok(cardText(cam, "overlayTexts", []) === null && cardForm(cam, "ptz") === null, "без регистрации cardText и cardForm — null");
   } finally {
     CARDS.set("camera", reg);

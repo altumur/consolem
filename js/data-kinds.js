@@ -257,7 +257,7 @@ function typeIn(n,list){return!!n&&(list.has?list.has(n.type):list.includes(n.ty
 //   plan.rows/commit/restore/leave/callOf/callRun/streams/dirty/sendOff — план и черновик; ops.<группа> — копирование настроек;
 //   acts.ctx(n,act,items) — пункты правого клика; frame.sync/stop — живой кадр; drv.after(n,group,fs) — что под группой
 //   параметров драйвера; has.<что>(n) — есть ли у объекта возможность.
-// Экраны, чью карточку объекта рисует карточка из cards/: без регистрации — форма по схеме (cardMissing)
+// Экраны, чью карточку объекта рисует карточка из cards/: без регистрации — базовая форма по схеме вида на unitProps (cardMissing)
 const CARD_SCREENS=new Set(["camera"]);
 const CARD_KEYS=new Set(["screen","tabs","form","base","text","check","plan","ops","acts","frame","drv","has"]);
 const CARDS=new Map();   // экран → регистрация

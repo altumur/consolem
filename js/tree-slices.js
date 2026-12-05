@@ -856,9 +856,9 @@ function learnUI(){
 function tabsFor(n){
   // Своя страница подсистемы заменяет вкладки вида, вкладки механизма остаются (у объекта по схеме их нет)
   if(suiPage(n))return[["gen","Настройка"]].concat(isSchemaNode(n)?[]:tabsForHand(n).filter(([id])=>SUI_MECH_TABS.has(id)));
-  if(isSchemaNode(n)||cardMissing(n))return schemaTabs(n);
-  // Базовая форма — вкладки по x-ui-tab схемы вида, как у незнакомого вида
-  if(cardFormAll(n))return baseTabs(n);
+  if(isSchemaNode(n))return schemaTabs(n);
+  // Базовая форма — вкладки по x-ui-tab схемы вида, как у незнакомого вида; без карточки экрана (cardMissing) — она же
+  if(cardMissing(n)||cardFormAll(n))return baseTabs(n);
   return tabsForHand(n);
 }
 function tabsForHand(n){

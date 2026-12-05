@@ -864,7 +864,9 @@ function archEncToggle(el,id){archSet(id,"enc",!el.classList.contains("on"))}
 function archAdmitsToggle(el,id){const a=archById(id);if(!a)return;if(el.classList.contains("on"))a.admits=false;else delete a.admits;setD(true);gear()}
 function formBase(n){
   if(!(lanSrvTab(n)&&(tab==="cams"||tab==="disk")))lan.away=true;
-  if(isSchemaNode(n)||cardMissing(n))return schemaFormHtml(n,tab);
+  if(isSchemaNode(n))return schemaFormHtml(n,tab);
+  // Карточка экрана не загружена: значения узла — в unitProps, поэтому базовая форма, а не форма по схеме на n.props
+  if(cardMissing(n))return baseFormHtml(n,tab);
   if(lanTabOpen(n)&&n.type!=="archive"&&!handOf(n,"domain")&&!(lanSrvTab(n)&&tab==="disk"))return lanSrvTab(n)?lanForTab(n,"cams"):lanCardHtml(n);
   if(n.type==="found")return foundCardHtml(n.domainId);
   if(n.type==="founddev")return foundDeviceCardHtml(n);

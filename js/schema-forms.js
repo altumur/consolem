@@ -705,7 +705,7 @@ function baseTabs(n){
 function baseHeadHtml(n,first,extra,newer){
   const back=baseChanged(n).length;
   return`<div class="nt base-head" data-base-head><span>${i18n("Все параметры вида")} «${escHtml(kindText(nodeKind(n)))}». ${i18n("Режим для опытных.")}${first?` ${i18n(detUnitSchema(n)?"Здесь свойства этого детектора по его схеме. Сервер проверяет правку до плана.":"Здесь все свойства вида по его схеме. Сервер проверяет правку до плана.")}${extra?` ${i18n("Метка «сверх профиля» стоит у свойств, которых нет в профиле вида.")}`:""}${newer?` ${i18n("Метка «новое в версии профиля» стоит у свойств, которые сервер добавил в профиль после версии, которую знает консоль. Настройка эти свойства не показывает.")}`:""}`:""}</span>`+
-    `<button type="button" class="btn s" data-form-back${back?` disabled data-tip="${escHtml(i18n(FORM_BACK_WHY))}"`:""} ${onEv("click",["formAllSet",false])}>${lu("arrow-left",14)}${i18n("Вернуться к настройке")}</button></div>`;
+    (cardMissing(n)?"</div>":`<button type="button" class="btn s" data-form-back${back?` disabled data-tip="${escHtml(i18n(FORM_BACK_WHY))}"`:""} ${onEv("click",["formAllSet",false])}>${lu("arrow-left",14)}${i18n("Вернуться к настройке")}</button></div>`);
 }
 function baseFormHtml(n,tabId){
   // Объект по схеме со своей страницей: форма по схеме на n.props — черновик тот же, что у страницы
