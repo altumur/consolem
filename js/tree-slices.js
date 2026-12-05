@@ -871,7 +871,6 @@ function tabsForHand(n){
   // Вид, на который камеры не привязываются (карта сервера, инциденты), — только параметры и тома.
   // «Встроенные хранилища» — карты и диски устройств сервера, откуда сервер забирает записи сюда
   if(handOf(n,"storage")&&edgeOn())return[["rep","Репликация"],["gen","Хранилище"]];
-  if(n.type==="vol")return[];
   if(n.type==="norec"||n.type==="nofolder"||n.type==="gpu"||handOf(n,"det"))return[];
   if(n.type==="found"||n.type==="founddev")return[];
 
