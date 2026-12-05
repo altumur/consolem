@@ -398,6 +398,19 @@ cardRegister("vms.camera/1", { tabs:[…], tab:{ view:camViewHtml, … }, bulk:{
 - **Списки.** Общее +3: `walkAll`, `clockText`, `allocatedServers`. Долг +6: код POS в ядре (`POS_ENUM_RU`, `POS_STYLES`, `posDrivers`), папки (`deviceFoldersCardHtml`), камера (`liveFrameHtml`), окно выбора файла (`spBtn`).
 - **Снимок** совпал с эталоном после регистрации и после переноса.
 
+### Пульт CCTV — двенадцатая карточка (сделано 2026-12-05)
+
+Профиль vms.input/1, экран `kbd`: `cardRegister("vms.input/1",{screen:"kbd",tabs,base})`, файл `cards/vms.input.js`.
+
+- **Что в карточке.** Вкладки «Подключение» и «Кнопки» (`kbTabs`, `kbFormBase` — бывшая ветвь `formBase`, зовёт `kbHtml`): подключение пульта, раскладка, каталог действий с поиском, сброс, захват кнопки на экране (`kbCapStart`, `kbPress`, `kbAssign`). 37 объявлений, 204 строки.
+- **Что осталось в ядре и почему.**
+  - Модель привязок (`kbBind`, `kbCatalog`, `kbDefault`, `kbS`) — её читают строки плана и захват клавиш.
+  - Строки плана и ошибки проверки (`kbPlanRows`, `kbErrText`) — их зовут формы по схеме.
+  - Захват клавиш (`kbOnKey`, `kbCapOff`) — их зовёт `pick`.
+  - Мастер добавления пульта (`kbWiz…`).
+- **Списки.** Общее +6: `canDeleteNode`, `comboHtml`, `kindText`, `nodeStatus`, `schemaErrs`, `schemaErrRaw`. Долг +16: код пульта в ядре — 10; «Опции» — `SETTINGS`, `optVal`, `optDpLoad`, `optDpSync` (Р5); списки — `listQ`, `listSearchHtml` (уже долг IP-сервера).
+- **Снимок** совпал с эталоном после регистрации и после переноса, вместе с планом правки кнопки.
+
 ## 6. Скрипт разреза: tools/split.py
 
 - Вход: страница (`index.html` или прототип) и карта `tools/split_map.json`. В карте — файлы в порядке подключения, у каждого заголовок раздела, с которого он начинается, а также список переносимых функций и CSS.
