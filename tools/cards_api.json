@@ -87,11 +87,9 @@
     "fldRo",
     "fontOpts",
     "formBase",
-    "fs",
     "gear",
     "goApp",
     "goTab",
-    "group",
     "handCam",
     "handOf",
     "hasNoSignal",
@@ -147,7 +145,6 @@
     "selMode",
     "setD",
     "sfText",
-    "srv",
     "streamAdd",
     "streamDel",
     "streamRec",
@@ -165,7 +162,6 @@
     "unitProps",
     "unitsAll",
     "unitsCreate",
-    "vis",
     "webPlanForget",
     "xpropsEnsure"
   ]

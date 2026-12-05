@@ -126,10 +126,6 @@
     },
     {
       "from": "cards/vms.camera.js",
-      "to": "dz"
-    },
-    {
-      "from": "cards/vms.camera.js",
       "to": "detFromCam"
     },
     {
@@ -302,10 +298,6 @@
     },
     {
       "from": "cards/vms.camera.js",
-      "to": "rw"
-    },
-    {
-      "from": "cards/vms.camera.js",
       "to": "rwCardsHtml"
     },
     {
@@ -343,10 +335,6 @@
     {
       "from": "cards/vms.camera.js",
       "to": "licRetry"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "lw"
     },
     {
       "from": "cards/vms.camera.js",

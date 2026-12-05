@@ -54,6 +54,8 @@ WORD = re.compile(r"[\w$]+")
 WORD_FULL = re.compile(r"\s*([\w$]+)\s*")
 CALL_IN_STR = re.compile(r"(?<![\w$.])([\w$]+)\s*\(")
 QUOTED_IN_STR = re.compile(r"""\\?["']([\w$]+)\\?["']""")
+# Значение атрибута разметки, который не бывает обработчиком: role="group", class="…", aria-label="…" — не ссылка
+MARKUP_ATTR = re.compile(r"""\b(?:role|class|id|type|name|for|lang|dir|aria-[\w-]+)\s*=\s*\\?$""")
 DATA_ON = re.compile(r"""\bdata-on-[\w-]+\s*=\s*(?:'([^']*)'|"([^"]*)")""")
 ADVICE = ("ложное срабатывание от локального имени (параметр, переменная) лечи переименованием, а не строкой "
           "в tools/cards.allow.json: строка спрячет и будущий настоящий вызов. Строка, равная имени функции ядра "
@@ -166,7 +168,8 @@ def str_names(s, funcs):
     if m:
         return [(m.group(1), m.start(1))] if m.group(1) in funcs else []
     out = [(x.group(1), x.start(1)) for x in CALL_IN_STR.finditer(s) if x.group(1) in funcs]
-    out += [(x.group(1), x.start(1)) for x in QUOTED_IN_STR.finditer(s) if x.group(1) in funcs]
+    out += [(x.group(1), x.start(1)) for x in QUOTED_IN_STR.finditer(s) if x.group(1) in funcs
+            and not MARKUP_ATTR.search(s, 0, x.start())]
     return out
 
 

@@ -175,6 +175,10 @@ case("правило 2: строка-имя функции карточки в �
      start=START + "function open(n){ return window[\"camTab\"](n); }\n")
 case("строка, равная имени не-функции (const REG), — не ссылка", 0, mustnot=("правило",),
      srv=SRV + "function srvMore(){ return [\"REG\", 'REG()']; }\n")
+case("значение атрибута разметки role=\"coreOnly\", class, aria-… — не обработчик, не ссылка", 0, mustnot=("правило",),
+     srv=SRV + "function srvMore(){ return `<span role=\"coreOnly\" class='coreOnly' aria-label=\"coreOnly\">x</span>`; }\n")
+case("data-on-click=\"coreOnly\" рядом с role — ссылка", 1, must=("правило 3", "coreOnly"),
+     srv=SRV + "function srvMore(){ return `<span role=\"group\" data-on-click='[[\"coreOnly\"]]'>x</span>`; }\n")
 case("строка-текст со словом-функцией без скобок и кавычек — не ссылка", 0, mustnot=("правило",),
      srv=SRV + "function srvMore(){ return \"нажми coreOnly здесь\"; }\n")
 

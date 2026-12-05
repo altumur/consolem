@@ -116,9 +116,9 @@ function ptzCancel(id){
 // Значение блока в черновик: равное значению сервера уходит из черновика. Порт выбран впервые — протокол идёт вместе
 // с ним: у протокола нет умолчания, а устройство на линии без него не ответит. Адрес без поля — 1
 function ptzPut(n,k,v){
-  const f=PTZ_PROP_OF[k],x=n.xprops||(n.xprops={}),srv=(unitProps.get(n.id)||{})[f]??PTZ_DEF[f]??null;
+  const f=PTZ_PROP_OF[k],x=n.xprops||(n.xprops={}),fromSrv=(unitProps.get(n.id)||{})[f]??PTZ_DEF[f]??null;
   const val=k==="port"?ptzPortVal(v):v;
-  x[f]=val;if(JSON.stringify(val??null)===JSON.stringify(srv))delete x[f];
+  x[f]=val;if(JSON.stringify(val??null)===JSON.stringify(fromSrv))delete x[f];
   if(k==="port"&&val&&drvVals(n).ptzProtocol==null){const p0=ptzSchema(n,"ptzProtocol").examples?.[0];if(p0)x.ptzProtocol=p0}
 }
 function ptzSet(id,k,v){const n=find(id)?.n;if(!n)return;ptzPut(n,k,v);setD(true);gear()}
@@ -415,9 +415,9 @@ function cvSimStep(id,s,dt){
   }
   if(!s.go)return false;
   const g=s.go,near=(v,max)=>Math.sign(v)*Math.min(Math.abs(v),Math.max(max*.08,Math.min(max,Math.abs(v)*4))*dt);
-  const dp=cvSimWrap(g.p-s.p),dtl=g.t-s.t,dz=Math.log(g.z/s.z);
-  s.p=(s.p+near(dp,CV_SIM.goPan)+360)%360;s.t+=near(dtl,CV_SIM.goTilt);s.z*=Math.exp(near(dz,CV_SIM.goZoom));s.f*=Math.max(0,1-dt*3);
-  if(Math.abs(dp)<.05&&Math.abs(dtl)<.05&&Math.abs(dz)<.002){s.p=g.p;s.t=g.t;s.z=g.z;s.f=0;s.go=null}
+  const dp=cvSimWrap(g.p-s.p),dtl=g.t-s.t,dZoom=Math.log(g.z/s.z);
+  s.p=(s.p+near(dp,CV_SIM.goPan)+360)%360;s.t+=near(dtl,CV_SIM.goTilt);s.z*=Math.exp(near(dZoom,CV_SIM.goZoom));s.f*=Math.max(0,1-dt*3);
+  if(Math.abs(dp)<.05&&Math.abs(dtl)<.05&&Math.abs(dZoom)<.002){s.p=g.p;s.t=g.t;s.z=g.z;s.f=0;s.go=null}
   return true;
 }
 // Панорама: здание со входом на азимуте 0°, парковка около 125°, дорога, деревья. Кадр — линейная проекция угла
@@ -921,9 +921,9 @@ function ttOf(n){
 }
 // Правка рабочего вида → черновик карточки. Значение, равное значению сервера, из черновика уходит
 function ttCommit(n){
-  const st=ttOf(n),w=ttToWire(st),srv=unitProps.get(n.id)?.tagTrack;
+  const st=ttOf(n),w=ttToWire(st),fromSrv=unitProps.get(n.id)?.tagTrack;
   xpropsEnsure(n);
-  if(JSON.stringify(w)===JSON.stringify(ttToWire(ttFromWire(srv))))delete n.xprops.tagTrack;else n.xprops.tagTrack=w;
+  if(JSON.stringify(w)===JSON.stringify(ttToWire(ttFromWire(fromSrv))))delete n.xprops.tagTrack;else n.xprops.tagTrack=w;
   ttState.set(n.id,{key:JSON.stringify(ttWireNow(n)??null),st});
   ttErrs.delete(n.id);
   setD(true);
@@ -932,7 +932,7 @@ function ttCommit(n){
 const ttSchema=n=>nodeProps(n).tagTrack?.properties||{};
 const ttErrs=new Map();   // uid камеры → [{uid: обзорная камера, at: uid | points, text}]
 // Отказ сервера у обзорной камеры или у её точек — текстом на карточке и в калибровке
-function ttErrLines(n,cam){return(ttErrs.get(n.id)||[]).filter(e=>e.uid===cam).map(e=>`<div class="tt-card-t cv-bad" role="alert" data-tt-err="${e.at}">${escHtml(e.text)}</div>`).join("")}
+function ttErrLines(n,peer){return(ttErrs.get(n.id)||[]).filter(e=>e.uid===peer).map(e=>`<div class="tt-card-t cv-bad" role="alert" data-tt-err="${e.at}">${escHtml(e.text)}</div>`).join("")}
 function ttErrText(n,e){
   const m=/^\/properties\/tagTrack\/overviews\/(\d+)\/(uid|points)/.exec(e.field||"");
   if(!m)return null;
@@ -1472,8 +1472,8 @@ function otShotAt(n){if(!otShots.has(n.id))otShots.set(n.id,Date.now());return n
 // Окно надписи по тексту: размер букв в единицах кадра (DW_Y — высота кадра), ширина — оценка по средней ширине буквы шрифта
 const OT_W={"Arial":.55,"Segoe UI":.54,"Verdana":.63,"Courier New":.6,"Consolas":.55};
 function otFs(a){return a.height*DW_Y/1.3}
-function otBox(a){const fs=otFs(a),pad=fs*.25,w=Math.max(1,(a.text||" ").length)*fs*(OT_W[otFont(a)]||.56)*(/bold/.test(a.style)?1.07:1)+pad*2;
-  return{x:a.pos[0]*DW_X,y:a.pos[1]*DW_Y,w,h:fs*1.3,fs,pad}}
+function otBox(a){const fsz=otFs(a),pad=fsz*.25,w=Math.max(1,(a.text||" ").length)*fsz*(OT_W[otFont(a)]||.56)*(/bold/.test(a.style)?1.07:1)+pad*2;
+  return{x:a.pos[0]*DW_X,y:a.pos[1]*DW_Y,w,h:fsz*1.3,fs:fsz,pad}}
 function otFits(a){const b=otBox(a);return b.x+b.w<=DW_X+.01&&b.y+b.h<=DW_Y+.01}
 // Значения вида проверены: цвет — #rrggbb, шрифт и начертание — из списков (значения уходят в атрибуты style и SVG)
 const OT_HEX=/^#[0-9a-f]{6}$/i;
@@ -1789,23 +1789,23 @@ function ttSet(id,k,v){
   if(k==="freq"){const p=ttSchema(n).objectTimeSec||{};const q=Math.round(+v);st.freq=Number.isFinite(q)&&String(v).trim()!==""?Math.max(p.minimum??1,Math.min(p.maximum??600,q)):st.freq}else st.mode=v;
   ttCommit(n);ttRepaint(n);
 }
-function ttOvAdd(id,cam){
-  const n=find(id)?.n;if(!n||!cam)return;const st=ttOf(n);if(st.ovs.some(o=>o.cam===cam))return;
-  ttCalibStart(n,{cam,tested:false,pts:[]},true);
+function ttOvAdd(id,peer){
+  const n=find(id)?.n;if(!n||!peer)return;const st=ttOf(n);if(st.ovs.some(o=>o.cam===peer))return;
+  ttCalibStart(n,{cam:peer,tested:false,pts:[]},true);
 }
-function ttOvDel(id,cam){
-  const n=find(id)?.n,st=n&&ttOf(n),o=st?.ovs.find(x=>x.cam===cam);if(!o)return;
-  const key=`tt:${id}/${cam}`,c=find(cam)?.n,nm=c?.name||cam;
+function ttOvDel(id,peer){
+  const n=find(id)?.n,st=n&&ttOf(n),o=st?.ovs.find(x=>x.cam===peer);if(!o)return;
+  const key=`tt:${id}/${peer}`,c=find(peer)?.n,nm=c?.name||peer;
   if(pendingDelHas(key)){toast("Консоль отвяжет камеру после отсчёта. Чтобы отменить, нажать «Отменить» в уведомлении");return}
   askConfirm("Отвязать обзорную камеру?",`<ul class="bk-del"><li>${i18n("Консоль отвяжет камеру")} «${escHtml(nm)}» ${i18n("от PTZ-камеры после «Применить»")}</li><li>${i18n("Консоль удалит точки калибровки")}: ${o.pts.length}</li><li>${i18n("Камера")} «${escHtml(nm)}», ${i18n("её видео и детекторы останутся")}</li><li>${i18n("До «Применить» камеру вернёт «Сбросить» внизу")}</li></ul>`,"",i18n("Отвязать"),()=>scheduleDelete([key],{label:`${i18n("Обзорная камера")} «${nm}»`,when:"консоль отвяжет через",cancel:paint,commit:()=>{
-    const n2=find(id)?.n,st2=n2&&ttOf(n2);if(!st2||!st2.ovs.some(x=>x.cam===cam)){paint();return}
+    const n2=find(id)?.n,st2=n2&&ttOf(n2);if(!st2||!st2.ovs.some(x=>x.cam===peer)){paint();return}
     if(!camCardOpenFor(id)){toast(`${i18n("Консоль не отвязала камеру")} «${nm}». ${i18n("Карточка камеры закрыта. Чтобы отвязать, открыть камеру и отвязать снова")}`);paint();return}
-    st2.ovs=st2.ovs.filter(x=>x.cam!==cam);ttCommit(n2);paint();
+    st2.ovs=st2.ovs.filter(x=>x.cam!==peer);ttCommit(n2);paint();
     toast(`${i18n("Консоль отвяжет камеру")} «${nm}» ${i18n("после «Применить»")}`);
   }}),{html:true,typeCount:1,countLabel:"Чтобы подтвердить, ввести число камер, которые консоль отвяжет"});
 }
 // ── Калибровка: на месте карточек. Слева кадр PTZ (навести центр: тянуть по кадру или стрелки), справа обзорный ──
-function ttCalibOpen(id,cam){const n=find(id)?.n,o=n&&ttOf(n).ovs.find(x=>x.cam===cam);if(o)ttCalibStart(n,JSON.parse(JSON.stringify(o)),false)}
+function ttCalibOpen(id,peer){const n=find(id)?.n,o=n&&ttOf(n).ovs.find(x=>x.cam===peer);if(o)ttCalibStart(n,JSON.parse(JSON.stringify(o)),false)}
 function ttCalibStart(n,o,isNew){
   cvCalib={id:n.id,isNew,o,sel:-1,test:false,hit:null};cvCalib.orig=JSON.stringify(o.pts);
   ttRepaint(n);requestAnimationFrame(()=>{const s=document.querySelector("#main .tt-sec");s?.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});s?.querySelector(".tt-ed")?.classList.add("tt-in")});
@@ -1902,7 +1902,7 @@ function ttPadKey(id,kind,v){
 }
 function ttCalibClose(){
   const x=ttCE();if(!x){cvCalib=null;paint();return}
-  const cam=x.e.o.cam,go=()=>{cvCalib=null;ttRepaint(x.n);requestAnimationFrame(()=>{const li=document.querySelector(`#main [data-tt-ov-row="${CSS.escape(cam)}"]`);li?.scrollIntoView({block:"nearest"});li?.classList.add("acc-flash")})};
+  const peer=x.e.o.cam,go=()=>{cvCalib=null;ttRepaint(x.n);requestAnimationFrame(()=>{const li=document.querySelector(`#main [data-tt-ov-row="${CSS.escape(peer)}"]`);li?.scrollIntoView({block:"nearest"});li?.classList.add("acc-flash")})};
   if((JSON.stringify(x.e.o.pts)===x.e.orig&&!x.e.isNew)||(x.e.isNew&&!x.e.o.pts.length)){go();return}
   askConfirm("Закрыть без правок?",i18n("Консоль не добавит калибровку в план"),"",i18n("Закрыть"),go,{cancelLabel:"Вернуться"});
 }
@@ -1944,9 +1944,9 @@ function ttTick(now){
       if(c.dataset.ttPtz){const id=c.dataset.ttPtz,n=find(id)?.n;if(!n)return;const s=cvSimOf(id);
         const top=lv?.id===id&&lv.stub&&lv.state==="live"&&!!liveEl?.srcObject&&!!document.querySelector("#main canvas[data-cv-sim]:not([hidden])");
         if(!top)cvSimStep(id,s,dt);cvSimDraw(c,n,s,now);return}
-      const cam=c.dataset.ttOv||c.dataset.ttThumb,n=find(cam)?.n||{name:""};
-      cvSimDraw(c,n,ttOvView(cam),now);
-      const ptz=find(c.dataset.ttPtzid)?.n,o=c.dataset.ttOv?cvCalib?.o:ptz&&ttOf(ptz).ovs.find(x=>x.cam===cam);if(!o)return;
+      const peer=c.dataset.ttOv||c.dataset.ttThumb,n=find(peer)?.n||{name:""};
+      cvSimDraw(c,n,ttOvView(peer),now);
+      const ptz=find(c.dataset.ttPtzid)?.n,o=c.dataset.ttOv?cvCalib?.o:ptz&&ttOf(ptz).ovs.find(x=>x.cam===peer);if(!o)return;
       if(c.dataset.ttThumb)ttDotsDraw(g,W,H,o.pts,ttCheck(o.pts).bad);
     });
   }finally{requestAnimationFrame(ttTick)}
@@ -2223,11 +2223,11 @@ function camCheckBegin(n){ttErrs.delete(n.id)}
 function camCheckErr(n,e){return/^\/properties\/tagTrack\//.test(e.field||"")?ttErrText(n,e):null}
 function camCheckEnd(n){if(ttErrs.has(n.id)&&cvCalib?.id!==n.id&&document.querySelector("#main [data-tt-body]"))ttRepaint(n)}
 // Под группой параметров драйвера: «рыбий глаз», время камеры, патрулирование и пресеты, омыватель
-function camDrvAfter(n,g,fs){
-  if(fs.some(([,p])=>p["x-ui-group"]?.key===WASH_DRV_GROUP))return washAfterHtml(n,fs);
-  if(fs.some(([f])=>f==="panomorphFitToFrame"))return fcSecHtml(n);
-  if(fs.some(([f])=>f==="natRemap"))return camTimeHtml(n);
-  if(fs.some(([,p])=>p["x-ui-group"]?.key===PTZ_DRV_GROUP))return ptzDrvAfterHtml(n);
+function camDrvAfter(n,g,flds){
+  if(flds.some(([,p])=>p["x-ui-group"]?.key===WASH_DRV_GROUP))return washAfterHtml(n,flds);
+  if(flds.some(([f])=>f==="panomorphFitToFrame"))return fcSecHtml(n);
+  if(flds.some(([f])=>f==="natRemap"))return camTimeHtml(n);
+  if(flds.some(([,p])=>p["x-ui-group"]?.key===PTZ_DRV_GROUP))return ptzDrvAfterHtml(n);
   return"";
 }
 // Ушли с камеры: значения потоков возвращаются
@@ -2236,9 +2236,9 @@ function camLeave(id){const n=find(id)?.n;if(n&&cvSnap.has(id))cvRestore(n,cvSna
 function camSendOff(id){if(csEditOn(id,"streams")||cvSnap.has(id))cvEditCancel(id)}
 // Правый клик: сброс к умолчаниям модели и загрузка настроек с устройства (Axxon One: Reset). Недоступный пункт называет причину
 function camCtx(n,act,edit){
-  const rw=camResetWhy(n),lw=camLoadWhy(n),id=n.id;
-  edit.push(tctxItem(tctxWhy(i18n("Сбросить к умолчаниям…"),rw),act("camResetOpen",id),`<span class="tctx-ic">${lu("rotate-ccw",14)}</span>`,!!rw));
-  edit.push(tctxItem(tctxWhy(i18n("Загрузить настройки с устройства…"),lw),act("camLoadOpen",id),`<span class="tctx-ic">${lu("download",14)}</span>`,!!lw));
+  const resetWhy=camResetWhy(n),loadWhy=camLoadWhy(n),id=n.id;
+  edit.push(tctxItem(tctxWhy(i18n("Сбросить к умолчаниям…"),resetWhy),act("camResetOpen",id),`<span class="tctx-ic">${lu("rotate-ccw",14)}</span>`,!!resetWhy));
+  edit.push(tctxItem(tctxWhy(i18n("Загрузить настройки с устройства…"),loadWhy),act("camLoadOpen",id),`<span class="tctx-ic">${lu("download",14)}</span>`,!!loadWhy));
 }
 function camViewHtml(n){
   const streams=camStreams(n).map(s=>`<option value="${escHtml(s.id)}" ${s.online===false?"disabled":""}>${escHtml(s.name)}${s.res&&!kindFieldOff("stream","res")?` · ${escHtml(s.res)}`:""}${s.online===false?` · ${i18n("нет сигнала")}`:""}</option>`).join("");
@@ -2458,7 +2458,7 @@ function csModeLine(n,tabId){
   if(!["vid","ptz","io","det","rec"].includes(tabId))return"";
   const rtsp=camRtsp(n);
   if(rtsp)return tabId==="vid"?`<div class="cs-mode">${lu("lock",14)}<span>${i18n("Консоль показывает параметры потоков так, как их сообщила камера. У камеры RTSP их меняют в веб-интерфейсе камеры.")}</span></div>`:"";
-  const dev=tabId==="vid"||[...drvGroups(n,tabId).values()].some(fs=>fs.some(([,p])=>p["x-dev"]));
+  const dev=tabId==="vid"||[...drvGroups(n,tabId).values()].some(flds=>flds.some(([,p])=>p["x-dev"]));
   if(!dev)return"";
   const ips=ipsrvOwnerNode(n);
   if(ips){const on=drvSend(n),late=ipsSendOn(ips)&&!on;
@@ -2473,7 +2473,7 @@ function csModeLine(n,tabId){
 function cvSendPreview(n){
   const c=cvCfgOf(n),out=camStreams(n).map((s,i)=>{const p=c.streams[s.id]||{},res=(cvStreamRes(n,s,i)||"—").replace(/x/g,"×"),fps=cvStreamFps(n,s,i);
     return`<b>${escHtml(s.name)}</b>: ${escHtml(`${s.codec||p.codec||"—"}, ${res}, ${fps?`${fps} ${i18n("к/с")}`:"—"}, ${p.brc==="cbr"?i18n("постоянный"):i18n("переменный, до")} ${cvKbpsText(p.kbps)}`)}`});
-  drvGroups(n,"vid").forEach((fs,g)=>{const d=fs.filter(([,p])=>p["x-dev"]);
+  drvGroups(n,"vid").forEach((flds,g)=>{const d=flds.filter(([,p])=>p["x-dev"]);
     if(d.length)out.push(`<b>${escHtml(i18n(g))}</b>: ${escHtml(d.map(([f,p])=>`${propLabel(p,f)} ${sfText(p,drvVal(n,f,p))}`).join(", "))}`)});
   return out;
 }
@@ -2553,9 +2553,9 @@ function camPlanRows(n,out){
     toT:i18n(b.act==="reset"?"консоль запишет значения в камеру":"консоль возьмёт значения камеры")});
   if(b?.cv){
     const cur=cvCfgOf(n).streams,names=new Map(camStreams(n).map(x=>[x.id,x.name]));
-    const srv=new Set((n.streams||[]).map(x=>x.id));   // объект потока: поля, которые сервер принимает, идут строкой PATCH потока (camStreamsDiff)
+    const fromSrv=new Set((n.streams||[]).map(x=>x.id));   // объект потока: поля, которые сервер принимает, идут строкой PATCH потока (camStreamsDiff)
     Object.entries(cur).forEach(([sid,o])=>{const w=b.cv[sid];if(!w||!names.has(sid))return;   // новый поток — строка «Добавить: поток»
-      Object.keys(CV_KEY_RU).forEach(k=>{if(srv.has(sid)&&cvSrvOk(CV_SRV[k]))return;if(JSON.stringify(o[k])!==JSON.stringify(w[k]))out.push({node:n,stub:"cv",label:`«${names.get(sid)}»: ${i18n(CV_KEY_RU[k])}`,fromT:cvValText(k,w[k]),toT:cvValText(k,o[k])})})});
+      Object.keys(CV_KEY_RU).forEach(k=>{if(fromSrv.has(sid)&&cvSrvOk(CV_SRV[k]))return;if(JSON.stringify(o[k])!==JSON.stringify(w[k]))out.push({node:n,stub:"cv",label:`«${names.get(sid)}»: ${i18n(CV_KEY_RU[k])}`,fromT:cvValText(k,w[k]),toT:cvValText(k,o[k])})})});
   }
 }
 // «Применить»: заглушки остаются как есть, база плана забывается
@@ -2630,8 +2630,8 @@ function camSrvCv(n,rows){
 }
 // Сервер не сообщил кодек потока (профиль до 1.6): поток берёт значения страницы, его строки окна — заглушка
 function camCvFill(n,t,stub){camStreams(n).forEach((s,i)=>{if(!t.cv[s.id]){t.cv[s.id]=stub(s,i);t.cvStub[s.id]=true}})}
-function camResetTarget(n,srv){
-  const out={streams:camSrvStreams(n,srv?.streams),cv:camSrvCv(n,srv?.streams),cvStub:{},drv:{},drvStub:false};
+function camResetTarget(n,fromSrv){
+  const out={streams:camSrvStreams(n,fromSrv?.streams),cv:camSrvCv(n,fromSrv?.streams),cvStub:{},drv:{},drvStub:false};
   camCvFill(n,out,(s,i)=>{const d=CAM_DEF_CV[Math.min(i,1)];return{codec:"H.264",profile:i?"Main":"High",brc:"vbr",kbps:d.kbps,quality:"5",gop:d.gop}});
   camDevFields(n).forEach(([f,p])=>{if("default"in p)out.drv[f]=p.default});
   return out;
@@ -2650,10 +2650,10 @@ function camDevStub(n){
   }
   return camDevRep.get(n.id);
 }
-function camDevReported(n,srv){
-  const out={streams:camSrvStreams(n,srv?.streams),cv:camSrvCv(n,srv?.streams),cvStub:{},drv:{},drvStub:false};
+function camDevReported(n,fromSrv){
+  const out={streams:camSrvStreams(n,fromSrv?.streams),cv:camSrvCv(n,fromSrv?.streams),cvStub:{},drv:{},drvStub:false};
   camCvFill(n,out,s=>({...(camDevStub(n).cv[s.id]||{})}));
-  const told=srv?.properties;
+  const told=fromSrv?.properties;
   if(told&&typeof told==="object")camDevFields(n).forEach(([f])=>{if(told[f]!==undefined)out.drv[f]=told[f]});
   else{out.drv={...camDevStub(n).drv};out.drvStub=true}
   return out;
@@ -2686,16 +2686,16 @@ async function camActOpen(id,act){
   const n=find(id)?.n;if(!n||!handCam(n))return;
   const reset=act==="reset",why=reset?camResetWhy(n):camLoadWhy(n);if(why){toast(why);return}
   if([...csEdit].some(k=>k.startsWith(id+":"))){toast("Закончить правку блоков карточки: нажать «Добавить в план» или «Отменить»");return}
-  let srv;
+  let fromSrv;
   // Ответ — операция (долгая команда): консоль ждёт её итог, значений у операции нет
-  try{const r=await API.post(`/units/${id}/actions/${CAM_ACT_CMD[act]}`,{idempotencyKey:opKey(),params:{}});srv=isOpReply(r)?(await opSettle(r),{}):r?.result||{}}
+  try{const r=await API.post(`/units/${id}/actions/${CAM_ACT_CMD[act]}`,{idempotencyKey:opKey(),params:{}});fromSrv=isOpReply(r)?(await opSettle(r),{}):r?.result||{}}
   catch(e){toast(`${i18n(reset?"Сбросить к умолчаниям":"Загрузить настройки с устройства")}: ${problemText(e,n)}`);return}
   // Пока сервер отвечал, могли открыть другой объект, начать правку блока или потерять связь: проверить заново
   const n2=find(id)?.n;if(sel!==id||!n2)return;
   const why2=reset?camResetWhy(n2):camLoadWhy(n2);if(why2){toast(why2);return}
   if([...csEdit].some(k=>k.startsWith(id+":"))){toast("Закончить правку блоков карточки: нажать «Добавить в план» или «Отменить»");return}
-  camActLast={id,act,srv};
-  const rows=camTargetRows(n2,reset?camResetTarget(n2,srv):camDevReported(n2,srv)),modeOff=reset&&!drvSend(n2);
+  camActLast={id,act,srv:fromSrv};
+  const rows=camTargetRows(n2,reset?camResetTarget(n2,fromSrv):camDevReported(n2,fromSrv)),modeOff=reset&&!drvSend(n2);
   const all=modeOff?[{label:i18n("Отправлять настройки устройству"),fromT:i18n("выключено"),toT:i18n("включено")},...rows]:rows;
   const intro=reset?`<p>${i18n("Консоль заменит настройки камеры значениями по умолчанию для модели")} «${escHtml(camModelText(n2))}». ${i18n("Затем консоль запишет эти значения в камеру.")}</p>`
     :`<p>${i18n("Камера сообщила свои настройки. Консоль заменит ими свои значения. Камера не изменится.")}</p>`;
@@ -2715,7 +2715,7 @@ async function camActOpen(id,act){
 }
 function camActAdd(id,act){
   const n=find(id)?.n;closeBulkModal();if(!n||camActLast?.id!==id||camActLast.act!==act)return;
-  const reset=act==="reset",srv=camActLast.srv,rows=camTargetRows(n,reset?camResetTarget(n,srv):camDevReported(n,srv));
+  const reset=act==="reset",fromSrv=camActLast.srv,rows=camTargetRows(n,reset?camResetTarget(n,fromSrv):camDevReported(n,fromSrv));
   camActLast=null;
   // Сброс пишет значения в камеру: нужен режим «Отправлять настройки устройству». У камеры регистратора режим ставит
   // сервер по регистратору (профиль vms.camera/1 1.12), поэтому консоль просит включить его у регистратора
@@ -2737,8 +2737,8 @@ function washToSend(id){
   // Камера регистратора: переключатель у регистратора, строка режима на вкладке говорит об этом
   document.querySelector("#main .cs-mode")?.scrollIntoView({block:"center",behavior:"smooth"})
 }
-function washAfterHtml(n,fs){
-  const have=new Set(presetRows(n).map(p=>p.n)),cmds=fs.map(([f])=>[Number(f.replace(/\D/g,"")),drvVal(n,f,{})]).filter(([,c])=>c);
+function washAfterHtml(n,flds){
+  const have=new Set(presetRows(n).map(p=>p.n)),cmds=flds.map(([f])=>[Number(f.replace(/\D/g,"")),drvVal(n,f,{})]).filter(([,c])=>c);
   const miss=cmds.filter(([no])=>!have.has(no));
   return`<p class="sub">${i18n("Камера выполняет команду HTTP-CGI, когда переходит в пресет с этим номером.")}</p>`
     +(drvSend(n)?"":`<p class="nt">${lu("triangle-alert",14)}<span>${i18n("Включить «Отправлять настройки устройству» вверху вкладки. Иначе камера не получит команды.")} <button type="button" class="lk" ${onEv("click",["washToSend",`${n.id}`])}>${i18n("Перейти к переключателю")}</button></span></p>`)
@@ -2845,12 +2845,12 @@ function accCamAccessHtml(n){
   const dom=deviceDomain(n.id);
   if(!dom)return`<div class="nt">${i18n("Камера не в домене. Консоль не вычисляет права на неё")}</div>`;
   const rows=accUsers().map(u=>({u,e:accEff(u,n.id,dom)}));
-  const vis=rows.filter(x=>accUserActive(x.u)&&accVisible("cam",x.e.lv));
-  const items=(accCamOnly?vis:rows).sort((a,b)=>accRank("cam",b.e.lv)-accRank("cam",a.e.lv)||a.u.login.localeCompare(b.u.login));
+  const visRows=rows.filter(x=>accUserActive(x.u)&&accVisible("cam",x.e.lv));
+  const items=(accCamOnly?visRows:rows).sort((a,b)=>accRank("cam",b.e.lv)-accRank("cam",a.e.lv)||a.u.login.localeCompare(b.u.login));
   window._accCam=items;
   const gs=accObjGroups(n.id,dom);
   const roleRows=accRoles().map(r=>({r,x:accRoleCam(r,n.id,dom)}));
-  return`<div class="nt">${i18n("Папки камеры:")} ${gs.map(id=>`<button type="button" class="lk" ${onEv("click",["goApp","acc"],["accGo",`grp:${id}`,"rights"])}>${escHtml(accGroupName(id))}</button>`).join(", ")}. ${i18n("Видят")} <b>${vis.length}</b> ${i18n("из")} ${rows.length} ${plural(rows.length,"пользователя|пользователей|пользователей")}</div>
+  return`<div class="nt">${i18n("Папки камеры:")} ${gs.map(id=>`<button type="button" class="lk" ${onEv("click",["goApp","acc"],["accGo",`grp:${id}`,"rights"])}>${escHtml(accGroupName(id))}</button>`).join(", ")}. ${i18n("Видят")} <b>${visRows.length}</b> ${i18n("из")} ${rows.length} ${plural(rows.length,"пользователя|пользователей|пользователей")}</div>
     ${card("Кто видит камеру",`<div class="acc-bar" style="margin-bottom:8px"><label class="acc-chk"><input type="checkbox" ${accCamOnly?"checked":""} ${onEv("change",["accCamOnlySet",onEv.checked])}> ${i18n("Только те, кто видит")}</label></div>
       ${items.length?`<table class="acc-tbl"><tr><th>${i18n("Пользователь")}</th><th>${i18n("Доступ")}</th><th>${i18n("Откуда")}</th><th></th></tr>${items.map((x,i)=>`<tr class="${accUserActive(x.u)?"":"off"}"><td><button type="button" class="lk" ${onEv("click",["goApp","acc"],["accGo",`user:${x.u.id}`,"access"])}>${escHtml(x.u.login)}</button> <span class="sub">${escHtml(x.u.name)}</span>${accUserActive(x.u)?"":` ${accUserStateHtml(x.u)}`}</td>
         <td><span class="acc-lv ${accVisible("cam",x.e.lv)?"":"no"}">${accLv("cam",x.e.lv)}</span></td><td class="sub">${x.e.best?`${i18n("роль")} «${escHtml(x.e.best.r.n)}»: `:""}${accSrcText(x.e.best)}</td>
