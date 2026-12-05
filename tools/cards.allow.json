@@ -562,10 +562,6 @@
     },
     {
       "from": "cards/vms.server.js",
-      "to": "openW"
-    },
-    {
-      "from": "cards/vms.server.js",
       "to": "ruleUsesFor"
     },
     {
@@ -1006,18 +1002,6 @@
     },
     {
       "from": "cards/core.domain.js",
-      "to": "addDomain"
-    },
-    {
-      "from": "cards/core.domain.js",
-      "to": "canDeleteDomain"
-    },
-    {
-      "from": "cards/core.domain.js",
-      "to": "deleteDomain"
-    },
-    {
-      "from": "cards/core.domain.js",
       "to": "domainDeviceCount"
     },
     {
@@ -1027,10 +1011,6 @@
     {
       "from": "cards/core.domain.js",
       "to": "lnkHost"
-    },
-    {
-      "from": "cards/core.domain.js",
-      "to": "openAddServers"
     },
     {
       "from": "cards/core.domain.js",
@@ -1739,10 +1719,6 @@
     {
       "from": "cards/vms.acs.js",
       "to": "deviceFoldersCardHtml"
-    },
-    {
-      "from": "cards/vms.acs.js",
-      "to": "openW"
     },
     {
       "from": "cards/periph.js",
