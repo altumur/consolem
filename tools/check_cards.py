@@ -11,12 +11,13 @@
               (cardRegister — тоже имя ядра: оно в списке общего, как любое другое);
   правило 5 — имя верхнего уровня карточки повторяет имя ядра или другой карточки (повтор между
               файлами ловит и check_set.py; здесь — с приставкой «правило 5», в терминах карточек);
-  правило 6 — карточка присваивает let или var ядра («имя = …», «имя += …», «имя++», «[имя, x] = …»,
-              «({имя} = …)», «for (имя of …)»). В ES-модуле импорт только для чтения: читать состояние ядра
-              можно, писать — только через функцию владельца (<имя>Set(v) в файле переменной, в списке общего).
-              Не присваивание: своё объявление («let имя = …», «let a = 1, имя = 2»), параметр по умолчанию
-              («function f(имя = 1)», «(имя = 1) => …»), свойство («x.имя = …», «++имя.x»). Пропуски: вложенная
-              деструктуризация, запись через window[…] и eval.
+  правило 6 — карточка присваивает let или var ядра («имя = …», «имя += …», «имя++», «(имя) = …»,
+              «[имя, x] = …», «({a: [имя]} = …)», «for (имя of …)», «for ([имя] of …)», «window.имя = …»).
+              В ES-модуле импорт только для чтения: читать состояние ядра можно, писать — только через функцию
+              владельца (<имя>Set(v) в файле переменной, в списке общего). Не присваивание: своё объявление
+              («let имя = …», «let a = 1, имя = 2», «const {имя = 1} = o»), параметр по умолчанию
+              («function f(имя = 1)», «({имя = 1}) => …»), свойство («x.имя = …», «++имя.x»). Пропуски: образец
+              сразу за «)» или «]» («if (c) [имя] = x»), запись через window["…"] и eval.
 Правило 4 (страница работает без карточки) — сценарий в браузере; появится с первой карточкой.
 
 Сцепки, которые пока терпим, — tools/cards.allow.json {"links": [{"from": файл, "to": имя}]}: такая
@@ -91,14 +92,22 @@ DATA_ON = re.compile(r"""\bdata-on-[\w-]+\s*=\s*(?:'([^']*)'|"([^"]*)")""")
 ASSIGN = re.compile(r"(?<![\w$.])([A-Za-z_$][\w$]*)\s*(?:[-+*/%&|^]|\*\*|<<|>>>?|\?\?|&&|\|\|)?=(?![=>])"
                     r"|(?:\+\+|--)\s*([A-Za-z_$][\w$]*)(?![\w$])(?!\s*(?:\.|\?\.|\[))"
                     r"|(?<![\w$.])([A-Za-z_$][\w$]*)\s*(?:\+\+|--)")
+# «(имя) = …» — то же присваивание в скобках (не «f(имя) = …»: так не пишут)
+PAREN_ASSIGN = re.compile(r"(?<![\w$)\]])\(\s*([A-Za-z_$][\w$]*)\s*\)\s*(?:[-+*/%&|^]|\*\*|<<|>>>?|\?\?|&&|\|\|)?=(?![=>])")
+# «window.имя = …», «globalThis.имя = …», «self.имя = …»: у var — запись в переменную ядра, у let — новое свойство окна
+# рядом с переменной (тоже ошибка). «window["имя"]» не видно: строки убраны
+GLOBAL_ASSIGN = re.compile(r"(?<![\w$.])(?:window|globalThis|self)\s*\.\s*([A-Za-z_$][\w$]*)\s*"
+                           r"(?:[-+*/%&|^]|\*\*|<<|>>>?|\?\?|&&|\|\|)?=(?![=>])")
 # «for (имя of …)», «for (имя in …)» без let/const/var — присваивание
 FOR_IN_OF = re.compile(r"\bfor\s*(?:await\s*)?\(\s*([A-Za-z_$][\w$]*)\s+(?:of|in)\b")
-# Деструктуризация: «[a, b] = …» (не «x[i] = …») и «({a, b: c} = …)»
-DESTRUCT = re.compile(r"(?<![\w$)\]])\[([^\[\]{}()]*)\]\s*=(?![=>])|\(\s*\{([^{}()]*)\}\s*=(?![=>])")
+# Конец образца деструктуризации: «] = …», «} = …» и «] of …», «} in …» (в for). Начало образца ищем по скобкам
+PATTERN_END = re.compile(r"[\]}](?=\s*(?:=(?![=>])|(?:of|in)\b))")
+FOR_HEAD = re.compile(r"\bfor\s*(?:await\s*)?\(\s*$")
 # Своё объявление в карточке: «let имя = …», «const имя = …», «var имя = …» — не присваивание имени ядра
 LOCAL_DECL = re.compile(r"\b(?:let|const|var)\s+$")
 DECL_START = re.compile(r"\s*(?:let|const|var)\b")
 PARAMS_OWNER = re.compile(r"(?:\bfunction\s*\*?\s*[\w$]*|(?<![\w$.])(?!(?:if|for|while|switch|catch|with|return)\b)[A-Za-z_$][\w$]*)\s*$")
+IDENT = re.compile(r"[A-Za-z_$][\w$]*")
 OPEN, CLOSE = "([{", ")]}"
 
 
@@ -131,48 +140,146 @@ def _declared(code, pos):
     return bool(DECL_START.match(code, b + 1))
 
 
-def _param_default(code, pos):
-    """«function f(имя = 1)», «(имя = 1) => …», «метод(имя = 1) {…}» — параметр по умолчанию, не присваивание."""
-    b = _back_to_open(code, pos)
-    if b < 0 or code[b] != "(":
-        return False
-    depth, k = 0, b
-    while k < len(code):
+def _close_of(code, b):
+    """Позиция скобки, которая закрывает открывающую в b (или конец текста)."""
+    depth = 0
+    for k in range(b, len(code)):
         if code[k] in OPEN:
             depth += 1
         elif code[k] in CLOSE:
             depth -= 1
             if depth == 0:
-                break
-        k += 1
-    after = code[k + 1:k + 40]
+                return k
+    return len(code)
+
+
+def _open_of(code, e):
+    """Позиция скобки, которую закрывает скобка в e, или -1."""
+    depth = 0
+    for k in range(e, -1, -1):
+        if code[k] in CLOSE:
+            depth += 1
+        elif code[k] in OPEN:
+            depth -= 1
+            if depth == 0:
+                return k
+    return -1
+
+
+def _param_list(code, b):
+    """Скобка «(» в b открывает список параметров: «function f(…) {», «(…) => …», «метод(…) {…}»."""
+    after = code[_close_of(code, b) + 1:][:40]
     if re.match(r"\s*=>", after):
         return True
     return bool(re.match(r"\s*\{", after) and PARAMS_OWNER.search(code, 0, b))
 
 
-def assign_sites(code):
-    """[(имя, позиция)] присваиваний в коде без строк и комментариев (правило 6). Пропуски: вложенная
-    деструктуризация, присваивание через eval/window[…], объявление через запятую на разных уровнях скобок."""
+def _binding(code, pos):
+    """Имя в pos объявляют, а не присваивают: «let имя», «let a = 1, имя = 2», параметр по умолчанию
+    «function f(имя = 1)», образец объявления или параметра «const {имя = 1} = o», «function f({a: [имя]}) {}».
+    Подъём — через скобки «[» и «{» образца до объявления, списка параметров или начала инструкции."""
+    if _declared(code, pos):
+        return True
+    start = pos
+    while True:
+        b = _back_to_open(code, start)
+        if b < 0 or code[b] == ";":
+            return False
+        if code[b] == "(":
+            return _param_list(code, b)
+        if _declared(code, b):
+            return True
+        start = b
+
+
+def _split_top(s, sep):
+    """Куски s по знаку sep вне скобок."""
+    out, depth, cur = [], 0, 0
+    for k, c in enumerate(s):
+        if c in OPEN:
+            depth += 1
+        elif c in CLOSE:
+            depth -= 1
+        elif c == sep and depth == 0:
+            out.append(s[cur:k])
+            cur = k + 1
+    out.append(s[cur:])
+    return out
+
+
+def _default_cut(s):
+    """Элемент образца без значения по умолчанию: «имя = 1» → «имя» (не «==», «=>»)."""
+    depth = 0
+    for k, c in enumerate(s):
+        if c in OPEN:
+            depth += 1
+        elif c in CLOSE:
+            depth -= 1
+        elif c == "=" and depth == 0 and s[k + 1:k + 2] not in ("=", ">") and s[k - 1:k] not in ("=", "!", "<", ">"):
+            return s[:k]
+    return s
+
+
+def _pattern_targets(code, b, e):
+    """[(имя, позиция)] целей образца code[b..e] («[…]» или «{…}»), вложенные образцы — тоже. Ключ «{k: цель}»,
+    значение по умолчанию и свойство «o.x», «a[i]» — не цели."""
+    out, inner, base = [], code[b + 1:e], b + 1
+    off = 0
+    for part in _split_top(inner, ","):
+        start = base + off
+        off += len(part) + 1
+        el = _default_cut(part)
+        if code[b] == "{":
+            kv = _split_top(el, ":")
+            if len(kv) > 1:
+                start += len(el) - len(kv[-1])
+                el = kv[-1]
+        s = el.strip()
+        if s.startswith("..."):
+            s = s[3:].strip()
+        if not s:
+            continue
+        k = start + el.index(s)
+        if s[0] in "[{":
+            out += _pattern_targets(code, k, _close_of(code, k))
+        elif IDENT.fullmatch(s):
+            out.append((s, k))
+    return out
+
+
+def assign_sites(code, names=None):
+    """[(имя, позиция)] присваиваний в коде без строк и комментариев (правило 6); names — только эти имена.
+    Пропуски: образец сразу за «)» или «]» («if (c) [a] = x» — так же пишут «f()[i] = x»), присваивание
+    через eval и «window["имя"]»."""
+    want = (lambda n: True) if names is None else (lambda n: n in names)
     out = []
     for m in ASSIGN.finditer(code):
         g = 1 if m.group(1) else 2 if m.group(2) else 3
         name, pos = m.group(g), m.start(g)
-        if g == 1 and (_declared(code, pos) or _param_default(code, pos)):
+        if not want(name) or g == 1 and _binding(code, pos):
             continue
         out.append((name, pos))
-    out += [(m.group(1), m.start(1)) for m in FOR_IN_OF.finditer(code)]
-    for m in DESTRUCT.finditer(code):
-        if LOCAL_DECL.search(code, 0, m.start()):
+    for rx in (PAREN_ASSIGN, GLOBAL_ASSIGN, FOR_IN_OF):
+        out += [(m.group(1), m.start(1)) for m in rx.finditer(code) if want(m.group(1))]
+    # Деструктуризация: «[a, b] = …», «({a, b: [c]} = …)», «for ([a, b] of …)». Вложенный образец разбирает внешний
+    for m in PATTERN_END.finditer(code):
+        e = m.start()
+        b = _open_of(code, e)
+        if b < 0:
             continue
-        for part in (m.group(1) if m.group(1) is not None else m.group(2)).split(","):
-            part = part.split("=")[0]
-            if ":" in part:
-                part = part.split(":", 1)[1]
-            w = re.match(r"\s*(?:\.\.\.)?\s*([A-Za-z_$][\w$]*)\s*$", part)
-            if w:
-                out.append((w.group(1), m.start()))
-    return sorted(out, key=lambda x: x[1])
+        p = b - 1
+        while p >= 0 and code[p] in " \t\r\n":
+            p -= 1
+        prev = code[p] if p >= 0 else ""
+        in_for = bool(FOR_HEAD.search(code, 0, b))
+        if code[b] == "[" and prev and (prev.isalnum() or prev in "_$)]") and not in_for:
+            continue  # «x[i] = …», «f()[i] = …» — свойство
+        if code[b] == "{" and prev != "(" and not in_for:
+            continue  # «{a} = …» без скобок — блок, а не образец; вложенный «{…} = {}» разбирает внешний образец
+        if _binding(code, b):
+            continue
+        out += [(nm, k) for nm, k in _pattern_targets(code, b, e) if want(nm)]
+    return sorted(set(out), key=lambda x: x[1])
 ADVICE = ("ложное срабатывание от локального имени (параметр, переменная) лечи переименованием, а не строкой "
           "в tools/cards.allow.json: строка спрячет и будущий настоящий вызов. Строка, равная имени функции ядра "
           "(\"group\", \"open\"), — тоже ложное срабатывание: переименуй функцию или собери строку иначе")
@@ -452,9 +559,7 @@ def check(page, api=API, allow=ALLOW):
                 continue
             code = code_only(t)
             nl = [i for i, ch in enumerate(t) if ch == "\n"]
-            for name, pos in assign_sites(code):
-                if name not in mine:
-                    continue
+            for name, pos in assign_sites(code, mine):
                 line = bisect.bisect_left(nl, pos) + 1
                 found6.setdefault((norm(p), name), "правило 6: %s:%d присваивает %s — переменную ядра (%s:%d); запись "
                                   "в состояние ядра — через функцию владельца (%sSet), её — в список общего"
