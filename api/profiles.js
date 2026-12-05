@@ -3249,10 +3249,10 @@
   // Умолчания свойства webServer: поля нет — значение отсюда, как в Axxon One 3.0 «Свойства веб-сервера»
   // С профиля 1.1 — и ONVIF-сервер: onvifPort (нет поля — 8081) и onvifEnabled (только чтение: встроенный сервер ONVIF держит всегда)
   const WEB_DEFAULT = { enabled: true, httpPort: 80, httpsPort: 443, urlPrefix: "/", cors: false, recompress: false, rtspPort: 554, rtspHttpPort: 8554, onvifPort: 8081, onvifEnabled: true };
-  const WEB_PORTS = ["httpPort", "httpsPort", "rtspPort", "rtspHttpPort", "onvifPort"];
+  const WEB_PORT_KEYS = ["httpPort", "httpsPort", "rtspPort", "rtspHttpPort", "onvifPort"];
   // Порты видео для браузера: 9001 и по одному на ядро. У встроенного сервера — 8 ядер у каждого сервера
   const WEB_CORES = 8;
-  const webOf = (p) => Object.assign({}, WEB_DEFAULT, (p && p.webServer) || {});
+  const webCfgOf = (p) => Object.assign({}, WEB_DEFAULT, (p && p.webServer) || {});
   const webReserved = () => ({ from: 9001, to: 9001 + WEB_CORES });
   // Ключ лежит в секретах сервера (как пароли): в объекте и в ответах его нет
   const WEB_KEY = "webPrivateKey";
@@ -3260,7 +3260,7 @@
   // (httpPort: 8081 у сервера без onvifPort) получил бы новый отказ — это ломающая правка
   function webPortsProblem(w, ctx, stored) {
     const res = webReserved(), seen = new Map();
-    for (const k of WEB_PORTS) {
+    for (const k of WEB_PORT_KEYS) {
       if (k === "onvifPort" && !(stored && stored.onvifPort != null)) continue;
       const p = w[k], at = `/properties/webServer/${k}`;
       if (p >= res.from && p <= res.to) return ctx.problem(422, "PORT_TAKEN", `Порты ${res.from}–${res.to} веб-сервер занимает под видео`, { field: at, params: { port: p, other: "webReservedPorts" } });
@@ -3310,7 +3310,7 @@
   const webserver = {
     // Поля webServer, которых нет, — умолчания; порты видео — из числа ядер
     view(out) {
-      out.properties = Object.assign({}, out.properties, { webServer: webOf(out.properties) });
+      out.properties = Object.assign({}, out.properties, { webServer: webCfgOf(out.properties) });
       const obs = Object.assign({}, (out.status || {}).observed);
       if (!("webCertificate" in obs)) obs.webCertificate = null;
       obs.webReservedPorts = webReserved();
@@ -3323,7 +3323,7 @@
       if (!patch.properties || !("webServer" in patch.properties)) return null;
       const merge = (a, b) => (b === null ? null : Object.entries(b || {}).reduce((o, [k, x]) => (x === null ? delete o[k] : (o[k] = x), o), Object.assign({}, a || {})));
       const next = (ctx.planSteps || []).slice(1).filter((p) => "webServer" in p).reduce((w, p) => merge(w, p.webServer), whole.webServer);
-      return webPortsProblem(webOf({ webServer: next }), ctx, next);
+      return webPortsProblem(webCfgOf({ webServer: next }), ctx, next);
     },
     actions: {
       // Сертификат и ключ HTTPS: check — только проверка и сведения. Ключ — в секреты сервера; в журнал и ответы он не идёт

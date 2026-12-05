@@ -468,8 +468,6 @@ function cardDiff(){
   ioCascadeNotes(out,n);
   posMergeProto(out,n);
   cardFns("plan.rows").forEach(f=>f(n,out));
-  webPlanRows(n,out);
-  srvPlanRows(n,out);
   camRecRulePlanRows(n,out);
   // Своя страница подсистемы, шаг 2: шаги моста — последние строки
   bridgeDraftRows(n,out);
@@ -486,10 +484,10 @@ function cardRestoreNode(live,snap){
     live.devices.forEach(d=>cardRestoreNode(d,sk.get(d.id)));
   }
 }
-// Общее всех карточек объекта: открытые блоки, снимки параметров драйвера, места и переключателей, черновики веб-сервера
-// и журнала сервера верны только для этого черновика — после «Сбросить» или «Применить» уходят (у камеры — ещё plan.restore)
+// Общее всех карточек объекта: открытые блоки, снимки параметров драйвера, места и переключателей верны только для этого
+// черновика — после «Сбросить» или «Применить» уходят (черновики блоков карточки — её plan.restore)
 function cardDraftForget(id){
-  drvSnap.delete(id);csPlaceSnap.delete(id);csSwSnap.delete(id);webPlanForget(id);
+  drvSnap.delete(id);csPlaceSnap.delete(id);csSwSnap.delete(id);
   csBlkSnap.forEach((v,k)=>{if(k.startsWith(id+":"))csBlkSnap.delete(k)});
   [...csEdit].forEach(k=>{if(k.startsWith(id+":"))csEdit.delete(k)});
 }
@@ -679,7 +677,7 @@ function cardPlanBlock(){
   if(bq&&!bq.finished)return why("Групповая операция ещё не закончена. Подождать её конца");
   if(busyRefuse(id))return i18n("Консоль выполняет групповую операцию над объектом. Подождать её конца");
   const n=find(id).n;
-  {const wb=webPlanBlock(n)||srvNetBlock(n)||ipsReplaceBlock(n)||camAddrBlock(n);if(wb)return why(wb)}
+  {const wb=cardFn(n,"plan.block")?.(n)||ipsReplaceBlock(n)||camAddrBlock(n);if(wb)return why(wb)}
   {const eb=cardEditBlock();if(eb)return why(eb)}
   return"";
 }
@@ -726,14 +724,12 @@ function cardPlanOpen(){
     `${conf.length?`<div class="nt bk-warn" data-plan-conf-note>${lu("triangle-alert")} ${i18n("Пока шла правка, параметры с отметкой изменили не в этой вкладке. Для каждой такой строки выбрать «Оставить моё» или «Взять с сервера». Без выбора консоль не отправит строку, и правка останется в черновике.")}</div>`:""}
      <table class="bk-table"><thead><tr><th>#</th><th>${i18n("Параметр")}</th><th>${i18n(conf.length?"Было при правке":"Было")}</th>${conf.length?`<th>${i18n("Сейчас на сервере")}</th>`:""}<th>${i18n("Станет")}</th>${conf.length?"<th></th>":""}</tr></thead><tbody>${rows}</tbody></table>
      ${off?`<div class="nt bk-warn">${lu("triangle-alert")} ${i18n("сервер")} «${escHtml(locName(s))}» ${i18n("без связи. Консоль не применит изменения, в отчёте у них будет статус «не применено»")}</div>`:""}
-     <p class="sub" style="margin:10px 0 0">${i18n(d.some(r=>!r.stub&&!cardCallOf(r)&&!webCallOf(r)&&!ipsReplaceOf(r))?"Как изменение выборки: консоль отправляет изменения на сервер одной операцией. Итог будет в отчёте. После применения можно нажать «Отменить».":"Итог будет в отчёте. «Отменить» после применения нет: на сервере нет операции, которую можно отменить.")}</p>
+     <p class="sub" style="margin:10px 0 0">${i18n(d.some(r=>!r.stub&&!cardCallOf(r)&&!ipsReplaceOf(r))?"Как изменение выборки: консоль отправляет изменения на сервер одной операцией. Итог будет в отчёте. После применения можно нажать «Отменить».":"Итог будет в отчёте. «Отменить» после применения нет: на сервере нет операции, которую можно отменить.")}</p>
      ${handCam(n)&&d.some(r=>["arch","rec","archx","recDets","recordScheduleId"].includes(r.key))?camRecGaps(n).map(g=>`<div class="nt bk-warn" data-plan-rec-gap="${g.k}">${lu("triangle-alert")} ${escHtml(g.text)}</div>`).join(""):""}
      ${[...(cardDraft.cams?.keys()||[])].filter(id=>d.some(r=>r.node?.id===id)).map(id=>find(id)?.n).filter(Boolean).flatMap(c=>camRecGaps(c).map(g=>`<div class="nt bk-warn" data-plan-rec-gap="${g.k}">${lu("triangle-alert")} «${escHtml(locName(c))}»: ${escHtml(g.text)}</div>`)).join("")}
      ${d.some(ipsReplaceOf)?`<p class="sub" data-plan-replace>${i18n("Замену устройства «Отменить» после применения не вернёт: прежний адрес, порт и модель нужно задать заново.")}</p>`:""}
      ${d.some(r=>r.recRule)?`<p class="sub" data-plan-rule>${autoRulesOn()?i18n("Правило записи по движению сервер создаст сам после правки камеры. «Отменить» после применения удалит и правило."):[d.some(r=>r.recRule&&recRuleOwn(r,d,n))?i18n("Правило записи по движению консоль создаст шагом операции. Если изменение камеры не применится, консоль удалит правило. «Отменить» после применения удалит и правило."):"",d.some(r=>r.recRule&&!recRuleOwn(r,d,n))?i18n("Правило записи по движению консоль создаст после операции, если все изменения применятся. «Отменить» после применения это правило не удалит."):""].filter(Boolean).join(" ")}</p>`:""}
-     ${d.some(cardCallOf)?`<p class="sub" data-plan-rt>${i18n("«Сервер записи» и потоки консоль запишет отдельными запросами до операции. «Отменить» после применения их не вернёт.")}</p>`:""}
-     ${webPlanNote(n,d)}
-     ${srvPlanNote(n,d)}${srvRestartNote(n,d)}
+     ${cardFns("plan.note").map(f=>f(n,d)).join("")}
      ${d.some(r=>r.stub==="act")?`<p class="sub" data-plan-act>${i18n("Первая строка только называет действие. Консоль отправит на сервер строки ниже.")}</p>`:""}
      ${d.some(r=>r.stub&&r.stub!=="act")?`<p class="sub" data-plan-stub>${i18n("Заглушка: консоль пока не отправляет на сервер кодек и битрейт потоков, туры и Tag&Track Pro. «Применить» оставит их как есть.")}</p>`:""}`,
     `<button type="button" class="btn" ${onEv("click",["closeBulkModal"])}>${i18n("Назад")}</button><button type="button" class="btn pri" data-plan-apply${kGo?"":` disabled data-tip="${escHtml(i18n("Сначала выбрать для строк с отметкой: «Оставить моё» или «Взять с сервера»"))}"`} ${onEv("click",["closeBulkModal"],["cardApplyCheck"])}>${i18n("Применить")} (${kGo})</button>`,"bbox-wide");
@@ -832,7 +828,7 @@ function cardApply(ok){
   // Только строки правила без своего шага (система без autoRules и ruleSteps): операции нет, правило — запрос POST /rules
   if(!d.length&&!recRules.length&&recAfter.length){cardRestore();camRecRulesAfter(recAfter);paint();return}
   // Не шаги операции: заглушки (остаются как есть) и отдельные запросы — «Сервер записи» и потоки (camCallRun)
-  const isLoc=r=>!!r.stub||cardCallOf(r)||webCallOf(r)||ipsReplaceOf(r),api=d.filter(r=>!isLoc(r)),loc=d.filter(isLoc);
+  const isLoc=r=>!!r.stub||cardCallOf(r)||ipsReplaceOf(r),api=d.filter(r=>!isLoc(r)),loc=d.filter(isLoc);
   const items=cardApiItems(n,api);
   // Шаг, у которого схема вида выбросила все поля (opItem, kindHasProp), на сервер не идёт: строка плана — отказ.
   // Если строки и шаги не идут один к одному, отказ — всему «Применить», черновик остаётся
@@ -869,7 +865,7 @@ function cardApply(ok){
     const label=r=>r.add||r.streamAdd||r.streamDel||r.recRule?r.label:`${r.label}: ${r.toT}`;
     // Заглушки и отдельные запросы — шаги с o.call: очередь выполняет их до операции (apiQueue). Заглушка — сразу «выполнено»
     const mk=r=>({...mkOp(r.node||n,label(r),r.folders?"folder":"param"),state:"wait",msg:"",done:false,tempId:r.add?.id,
-      call:r.stub?()=>Promise.resolve():webCallOf(r)?()=>webCallRun(n,r):ipsReplaceOf(r)?()=>ipsReplaceRun(n,r):isLoc(r)?()=>cardCallRun(n,r):undefined});
+      call:r.stub?()=>Promise.resolve():ipsReplaceOf(r)?()=>ipsReplaceRun(n,r):isLoc(r)?()=>cardCallRun(n,r):undefined});
     const apiOps=api.map(mk),locOps=loc.map(mk),ruleOps=recRules.map(mk),own=api.filter(r=>!r.bridge),k=d.length+recRules.length,step={label:`«${locName(n)}»: ${k} ${plural(k,"изменение|изменения|изменений")}`,ops:[...locOps,...apiOps,...ruleOps]};
     // Строки одного шага (planMergeLead): ход шага — у ведущей строки, остальные идут за ней (op.also)
     const leadOps=apiOps.filter((o,i)=>{

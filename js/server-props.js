@@ -628,8 +628,8 @@ function webSrvHtml(n){
     <p class="sub web-hint">${i18n("Имя пользователя для RTSP начинается с латинской буквы и содержит только латинские буквы, цифры и символы / - _ . : +")}</p>
     <p class="sub web-hint" data-rtsp-advice>${i18n("Для программы (видеостены, регистратора) заведите служебного пользователя с ролью «только просмотр». Тогда программа не получит больше камер, чем нужно, и не зависит от пароля человека.")}${can("listAccessKeys")?` ${i18n("Выпустите этому пользователю ключ доступа. В адресе RTSPS стоят идентификатор и секрет ключа, а не имя и пароль пользователя. Ключ можно отозвать отдельно.")} <button type="button" class="lk" ${onEv("click",["setApp","acc"],["accGo","keys"])}>${i18n("Ключи доступа")}</button>`:""}</p>`);
   // Правило 2 версии профиля: настройки веб-, RTSP- и ONVIF-сервера — поле webServer, сертификат — webCertificate
-  const ws=h=>pfw(n,"webServer",h);
-  return`<div class="web-tab">${ws(main)}${pfw(n,"webCertificate",webCertHtml(n,err,dis))}${ws(video)}${ws(rtsp)}${ws(onvifCardHtml(n,err))}</div>`;
+  const wsWrap=h=>pfw(n,"webServer",h);
+  return`<div class="web-tab">${wsWrap(main)}${pfw(n,"webCertificate",webCertHtml(n,err,dis))}${wsWrap(video)}${wsWrap(rtsp)}${wsWrap(onvifCardHtml(n,err))}</div>`;
 }
 // Камеры сервера, у которых поток в MJPEG: ONVIF-сервер их не отдаёт. Список — запрос /units?serverId, все страницы;
 // кодек — что отдаёт камера (properties.codec) или что задала консоль на вкладке «Видео» (заглушка cvCfg)
@@ -854,8 +854,6 @@ function form(n){
   {const h=cardForm(n,tab);if(h!=null)return h}
   if(handOf(n,"ipsrv")&&!isSchemaNode(n))return`<div class="cs-cq">${ipsModeLine(n,tab)}${csTabWrap(n,formBase(n)+(tab==="gen"?ruleUsesFor(n):""))}</div>`;
   if(tab==="lists"&&handOf(n,"domain"))return listsTabHtml(n);
-  // Вкладка «Общие» сервера: три блока и больше — оглавление «На этой странице» (правило 3)
-  if(tab==="gen"&&handOf(n,"server")&&!isSchemaNode(n)&&!isUnallocated(n.id))return`<div class="cs-cq">${csTabWrap(n,formBase(n)+ruleUsesFor(n),true)}</div>`;
   return tab==="topo"&&(handOf(n,"domain")||handOf(n,"server"))?g7Html(n):formBase(n)+ruleUsesFor(n)}
 // Переключатель карточки: вид меняется сразу, значение уходит с «Применить»
 function swToggle(el){el.classList.toggle("on");setD(true)}
@@ -865,6 +863,17 @@ function archAdmitsToggle(el,id){const a=archById(id);if(!a)return;if(el.classLi
 function formBase(n){
   if(!(lanSrvTab(n)&&(tab==="cams"||tab==="disk")))lan.away=true;
   if(isSchemaNode(n))return schemaFormHtml(n,tab);
+  // Экраны ядра поверх сервера (cardCoreView): нераспределённый сервер, вкладки среза «Хранилища»
+  if(cardCoreView(n)){
+    if(isUnallocated(n.id)){
+      const domId=unallocDomainOf(n.id),domName=domains.find(d=>d.id===domId)?.name||"—";
+      return card("Нераспределённый сервер",`<div class="g">${fld("Имя",n.name)}${pfw(n,"ip",fld("IP",n.ip||""))}${pfw(n,"port",fld("Порт",n.port||20111,"number"))}</div>
+        <p class="sub">Домен: <b>${domName}</b></p>
+        <button type="button" class="btn pri" style="margin-top:12px;width:100%" ${onEv("click",["addToDomain",`${n.id}`,`${domId}`])}>${i18n("Добавить в домен")}</button>`);
+    }
+    if(tab==="stor")return archTableCard(n);
+    if(tab==="edges")return eoHtml(n);
+  }
   // Карточка экрана не загружена: значения узла — в unitProps, поэтому базовая форма, а не форма по схеме на n.props
   if(cardMissing(n))return baseFormHtml(n,tab);
   if(lanTabOpen(n)&&n.type!=="archive"&&!handOf(n,"domain")&&!(lanSrvTab(n)&&tab==="disk"))return lanSrvTab(n)?lanForTab(n,"cams"):lanCardHtml(n);
@@ -1030,63 +1039,6 @@ function formBase(n){
         <button type="button" class="btn s danger" data-needs="kind:domain/delete" ${onEv("click",["deleteDomain",`${n.id}`])} ${canDeleteDomain()?"":"disabled data-tip=\""+i18n("Последний домен удалить нельзя")+"\""}>${i18n("Удалить домен")}</button>
       </div>`);
   }
-  if(handOf(n,"server")){
-    if(isUnallocated(n.id)){
-      const domId=unallocDomainOf(n.id),domName=domains.find(d=>d.id===domId)?.name||"—";
-      return card("Нераспределённый сервер",`<div class="g">${fld("Имя",n.name)}${pfw(n,"ip",fld("IP",n.ip||""))}${pfw(n,"port",fld("Порт",n.port||20111,"number"))}</div>
-        <p class="sub">Домен: <b>${domName}</b></p>
-        <button type="button" class="btn pri" style="margin-top:12px;width:100%" ${onEv("click",["addToDomain",`${n.id}`,`${domId}`])}>${i18n("Добавить в домен")}</button>`);
-    }
-    if(tab==="stor")return archTableCard(n);
-    if(tab==="edges")return eoHtml(n);
-    if(tab==="disk"){
-      const on=serverArchives(n.id);
-      return listCard({
-        key:"sarc:"+n.id,
-        title:"Хранилища сервера",
-        items:on,
-        text:a=>[locName(a),...archVols(a).map(v=>v.disk),archSize(a)],
-        row:a=>`<div class="it" ${onEv("click",["pick",`${a.id}`])}><span>${archIcon(a)}</span><span>${escHtml(locName(a))}<small>${escHtml(archKindTag(a))} · ${escHtml(archDiskLabel(a))} · ${archSize(a)}${archUsedOff(a)?"":` · ${i18n("занято")} ${archUsed(a)}`}${nodeFieldOff(a,"retentionDays")?"":` · ${a.days} ${i18n("дн.")}`} · ${archCameras(a.id).length} ${i18n("камер")}</small></span></div>`,
-        empty:"Хранилищ нет. Камеры сервера не записывают видео",
-        ph:"Имя или путь…",
-        unit:"хранилище|хранилища|хранилищ",
-        head:archCreateBtn(n)
-      })+
-      `<p class="sub">${i18n("Хранилище — это объект сервера: срок хранения, шифрование и тома. Камеры привязывают к хранилищу. Исключения по сроку задают в карточке камеры на вкладке «Архив».")}</p>`+
-      // Вид «Запись» таблицы устройств: как камеры сервера пишут в хранилища (раньше — переключатель на вкладке «Устройства»)
-      lanForTab(n,"rec");
-    }
-    if(tab==="web"&&webHas(n))return webSrvHtml(n);
-    if(tab==="net")return srvNetHtml(n);
-    if(tab==="svc"){
-      srvSvcEnsure(n);
-      return childListCard(n,{
-        key:"svc",
-        title:"Службы сервера",
-        filter:d=>isSvc(d),
-        empty:srvSvcRead.get(n.id)==="busy"?"Консоль читает службы сервера…":"Нет служб",
-        ph:"Имя или тип службы…",
-        unit:"служба|службы|служб",
-        head:`<button class="btn s btn-icon" aria-label="${i18n("Добавить службу")}" data-tip="${i18n("Добавить службу")}" ${onEv("click",["openW","svc"])}>${lu("plus")}</button>`
-      })+
-      `<p class="sub">${i18n("Email, SMS, агент экспорта, динамик сервера и пульт. В дереве они стоят в группе «Службы».")}</p>`;
-    }
-    const svc=(n.devices||[]).filter(d=>isSvc(d)).length;
-    const recCams=serverCameras(n.id).filter(isRecording);
-    return csSumAt(card("Общие",`${bdg(n)}${n.online===false?` <span class="sub">${i18n("нет связи")}</span>`:` <span class="sub">${i18n("ведёт запись и службы")}</span>`}
-      <div class="g" style="margin-top:10px">${fld("Имя",locName(n))}${pfw(n,"ip",fld("IP",n.ip))}${can("feature:serverRoles")?pfw(n,"role",sl("Роль",[n.role||"Узел","Резервный"])):""}</div>
-      ${pfw(n,"telemetry",serverLoadHtml(n))}
-      <div${pfa(n,"labels")}><label class="sub" style="display:block;margin-top:10px">${i18n("Метки сервера")}</label>${chipsHtml(refLabels,n.labels,"listToggle",`${n.id}`,"labels")}
-      <div class="g" style="margin-top:6px"><div><input placeholder="${i18n("Новая метка")}" aria-label="${i18n("Новая метка")}" ${onEv("change",["serverLabelAdd",`${n.id}`,onEv.value])}></div></div></div>
-      <div class="mx" style="margin-top:10px">
-        <button type="button" class="mc" ${onEv("click",["goTab","svc"])}><span>${i18n("Службы сервера")}</span><b>${svc}</b></button>
-        <button type="button" class="mc" ${onEv("click",["goTab","disk"])}><span>${i18n("Камер пишется")}</span><b>${recCams.length}</b></button>
-        ${pfw(n,"gpu",serverGpu(n)?`<button type="button" class="mc" ${onEv("click",["pick",`${gpuId(n.id)}`])}><span>${i18n("Видеоускоритель")}</span><b>${escHtml(serverGpu(n).model)}</b></button>`:`<div class="mc"><span>${i18n("Видеоускоритель")}</span><b>${i18n("нет")}</b></div>`)}
-        ${webTileHtml(n)}
-        <div class="mc"><span>${i18n("Ошибки")}</span><b>0</b></div>
-      </div>
-      <p class="sub" style="margin-top:10px">${i18n("Домен:")} <b>${locName(domainOf(n.id)||{name:"—"})}</b></p>
-      <p class="sub">${i18n("Устройства не привязаны к серверу. Они находятся в разделе")} <button class="lk" ${onEv("click",["goApp","hw"])}>${i18n("Устройства")}</button>. ${i18n("Камера получает сервер только через архив, на который идёт запись.")}</p>`),srvStateText(n))+srvVerHtml(n)+srvLogHtml(n)}
   if(handOf(n,"ipsrv")){
     if(tab==="rec")return nvrRecCardHtml(n);
     if(tab==="chan")return ipsChanHtml(n);
@@ -1147,6 +1099,72 @@ function formBase(n){
     return card("Динамик",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${devFld(n,"Имя","name",n.name)}${devFld(n,"Номер","channel",n.ch??"—")}${spkFields(n)}</div>${devParamsHtml(n)}${mvFieldHtml(n)}${spkTestHtml(n)}`)+spkFilesHtml(n);
   return card("Устройство",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${devFld(n,"Имя","name",n.name)}${fldRo("Тип",i18n(LB[n.type]||n.type))}${devFld(n,"Номер","channel",n.ch??"—")}${handOf(n,"mic")?micTypeFieldHtml(n):""}</div>${devParamsHtml(n)}${mvFieldHtml(n)}${relayTestHtml(n)}`)}
 
+// ── Карточка сервера: ответы ядру (cardRegister) ──
+// Вкладки, карточка объекта и тело вкладки в formBase — регистрация vms.server/1 (js/data-kinds.js, «Карточки профилей»).
+// Нераспределённый сервер и вкладки среза «Хранилища» — экраны ядра (cardCoreView): их рисуют tabsForHand и formBase
+function srvTabs(n){return[["gen","Общие"],["cams","Устройства"],["svc","Службы"],["disk","Хранилище и запись"]].concat(can("feature:serverNetwork")||srvNetHas(n)?[["net","Сеть"]]:[],webHas(n)?[["web","Веб, RTSP, ONVIF"]]:[],[["topo","Топология"]])}
+// Вкладка «Общие» сервера: три блока и больше — оглавление «На этой странице» (правило 3)
+function srvForm(n,tab){
+  if(tab==="gen"&&!isUnallocated(n.id))return`<div class="cs-cq">${csTabWrap(n,formBase(n)+ruleUsesFor(n),true)}</div>`;
+  return tab==="topo"?g7Html(n):formBase(n)+ruleUsesFor(n);
+}
+// План: строки веб-сервера и журнала; правку нельзя применить — ошибка веб-сервера или сети; заметки под таблицей;
+// шаг операции — у строки веб-сервера
+function srvCardRows(n,out){webPlanRows(n,out);srvPlanRows(n,out)}
+function srvCardBlock(n){return webPlanBlock(n)||srvNetBlock(n)}
+function srvCardNote(n,d){return webPlanNote(n,d)+srvPlanNote(n,d)+srvRestartNote(n,d)}
+function srvCardItem(n,r){return r.webKey?webItem(n,r):null}
+// Тело вкладки в formBase
+function srvFormBase(n,tab){
+    if(tab==="disk"){
+      const on=serverArchives(n.id);
+      return listCard({
+        key:"sarc:"+n.id,
+        title:"Хранилища сервера",
+        items:on,
+        text:a=>[locName(a),...archVols(a).map(v=>v.disk),archSize(a)],
+        row:a=>`<div class="it" ${onEv("click",["pick",`${a.id}`])}><span>${archIcon(a)}</span><span>${escHtml(locName(a))}<small>${escHtml(archKindTag(a))} · ${escHtml(archDiskLabel(a))} · ${archSize(a)}${archUsedOff(a)?"":` · ${i18n("занято")} ${archUsed(a)}`}${nodeFieldOff(a,"retentionDays")?"":` · ${a.days} ${i18n("дн.")}`} · ${archCameras(a.id).length} ${i18n("камер")}</small></span></div>`,
+        empty:"Хранилищ нет. Камеры сервера не записывают видео",
+        ph:"Имя или путь…",
+        unit:"хранилище|хранилища|хранилищ",
+        head:archCreateBtn(n)
+      })+
+      `<p class="sub">${i18n("Хранилище — это объект сервера: срок хранения, шифрование и тома. Камеры привязывают к хранилищу. Исключения по сроку задают в карточке камеры на вкладке «Архив».")}</p>`+
+      // Вид «Запись» таблицы устройств: как камеры сервера пишут в хранилища (раньше — переключатель на вкладке «Устройства»)
+      lanForTab(n,"rec");
+    }
+    if(tab==="web"&&webHas(n))return webSrvHtml(n);
+    if(tab==="net")return srvNetHtml(n);
+    if(tab==="svc"){
+      srvSvcEnsure(n);
+      return childListCard(n,{
+        key:"svc",
+        title:"Службы сервера",
+        filter:d=>isSvc(d),
+        empty:srvSvcRead.get(n.id)==="busy"?"Консоль читает службы сервера…":"Нет служб",
+        ph:"Имя или тип службы…",
+        unit:"служба|службы|служб",
+        head:`<button class="btn s btn-icon" aria-label="${i18n("Добавить службу")}" data-tip="${i18n("Добавить службу")}" ${onEv("click",["openW","svc"])}>${lu("plus")}</button>`
+      })+
+      `<p class="sub">${i18n("Email, SMS, агент экспорта, динамик сервера и пульт. В дереве они стоят в группе «Службы».")}</p>`;
+    }
+    const svc=(n.devices||[]).filter(d=>isSvc(d)).length;
+    const recCams=serverCameras(n.id).filter(isRecording);
+    return csSumAt(card("Общие",`${bdg(n)}${n.online===false?` <span class="sub">${i18n("нет связи")}</span>`:` <span class="sub">${i18n("ведёт запись и службы")}</span>`}
+      <div class="g" style="margin-top:10px">${fld("Имя",locName(n))}${pfw(n,"ip",fld("IP",n.ip))}${can("feature:serverRoles")?pfw(n,"role",sl("Роль",[n.role||"Узел","Резервный"])):""}</div>
+      ${pfw(n,"telemetry",serverLoadHtml(n))}
+      <div${pfa(n,"labels")}><label class="sub" style="display:block;margin-top:10px">${i18n("Метки сервера")}</label>${chipsHtml(refLabels,n.labels,"listToggle",`${n.id}`,"labels")}
+      <div class="g" style="margin-top:6px"><div><input placeholder="${i18n("Новая метка")}" aria-label="${i18n("Новая метка")}" ${onEv("change",["serverLabelAdd",`${n.id}`,onEv.value])}></div></div></div>
+      <div class="mx" style="margin-top:10px">
+        <button type="button" class="mc" ${onEv("click",["goTab","svc"])}><span>${i18n("Службы сервера")}</span><b>${svc}</b></button>
+        <button type="button" class="mc" ${onEv("click",["goTab","disk"])}><span>${i18n("Камер пишется")}</span><b>${recCams.length}</b></button>
+        ${pfw(n,"gpu",serverGpu(n)?`<button type="button" class="mc" ${onEv("click",["pick",`${gpuId(n.id)}`])}><span>${i18n("Видеоускоритель")}</span><b>${escHtml(serverGpu(n).model)}</b></button>`:`<div class="mc"><span>${i18n("Видеоускоритель")}</span><b>${i18n("нет")}</b></div>`)}
+        ${webTileHtml(n)}
+        <div class="mc"><span>${i18n("Ошибки")}</span><b>0</b></div>
+      </div>
+      <p class="sub" style="margin-top:10px">${i18n("Домен:")} <b>${locName(domainOf(n.id)||{name:"—"})}</b></p>
+      <p class="sub">${i18n("Устройства не привязаны к серверу. Они находятся в разделе")} <button class="lk" ${onEv("click",["goApp","hw"])}>${i18n("Устройства")}</button>. ${i18n("Камера получает сервер только через архив, на который идёт запись.")}</p>`),srvStateText(n))+srvVerHtml(n)+srvLogHtml(n)
+}
 // ── Версии сервера и состояние лицензии: поля vms.server/1 с сервера ──
 // Версии, имя компьютера и состояние сервер отдаёт в properties (профиль vms.server/1 1.4+). Консоль берёт их из полного
 // объекта (unitProps), а не считает сама. Нет поля — нет и строки (правило 5); нет значения state — состояние по связи.
@@ -1234,12 +1252,12 @@ function srvLogHtml(n){
   const hasFiles=p.logFiles!==undefined,hasBytes=p.logBytes!==undefined,hasOld="logOldestAt" in p;
   if(!levels.length&&!hasFiles&&!hasBytes&&!hasOld&&!clrA)return"";
   const dis=off?`disabled data-tip="${escHtml(i18n("Нет связи с сервером"))}"`:"";
-  const lv=srvLogDraft.get(n.id)??cur,tmp=cur!==undefined&&base!==undefined&&cur!==base;
-  const opts=(levels.includes(lv)?levels:[...levels,lv]).map(v=>`<option value="${v}" ${lv===v?"selected":""}>${v}${v===base?` · ${escHtml(i18n("после перезапуска"))}`:""}</option>`).join("");
-  const what=SRV_LOG_WHAT[lv]||"";
+  const lvl=srvLogDraft.get(n.id)??cur,tmp=cur!==undefined&&base!==undefined&&cur!==base;
+  const opts=(levels.includes(lvl)?levels:[...levels,lvl]).map(v=>`<option value="${v}" ${lvl===v?"selected":""}>${v}${v===base?` · ${escHtml(i18n("после перезапуска"))}`:""}</option>`).join("");
+  const what=SRV_LOG_WHAT[lvl]||"";
   // Нет связи — своё примечание, но временный уровень не прячем: он всё ещё действует до перезапуска
   const offNote=off?`<div class="nt" data-log-off>${i18n("Нет связи с сервером. Изменить уровень журнала и очистить журналы можно, когда связь вернётся.")}</div>`:"";
-  const tmpNote=tmp?`<div class="nt" role="status" data-log-note>${i18n("Сервер пишет журнал на уровне")} <b>${escHtml(cur)}</b> ${i18n("до перезапуска. После перезапуска сервер вернётся к уровню")} <b>${escHtml(base)}</b>.${cur==="TRACE"||cur==="DEBUG"?` ${i18n("На этом уровне журнал быстро растёт и занимает диск.")}`:""}${off||!setA||lv===base?"":` <button type="button" class="lk" ${onEv("click",["srvLogSet",`${n.id}`,base])}>${i18n("Вернуть уровень")} ${escHtml(base)}</button>`}</div>`:"";
+  const tmpNote=tmp?`<div class="nt" role="status" data-log-note>${i18n("Сервер пишет журнал на уровне")} <b>${escHtml(cur)}</b> ${i18n("до перезапуска. После перезапуска сервер вернётся к уровню")} <b>${escHtml(base)}</b>.${cur==="TRACE"||cur==="DEBUG"?` ${i18n("На этом уровне журнал быстро растёт и занимает диск.")}`:""}${off||!setA||lvl===base?"":` <button type="button" class="lk" ${onEv("click",["srvLogSet",`${n.id}`,base])}>${i18n("Вернуть уровень")} ${escHtml(base)}</button>`}</div>`:"";
   const files=Number(p.logFiles)||0,busy=srvLogRun.has(n.id)||SRV_LOG_CLR.has(n.id);
   const tip=off?"Нет связи с сервером":!files?"Журналов нет":"";
   const clearBtn=clrA?`<div class="ln" style="margin-top:10px"><button type="button" class="btn s" data-log-clear ${busy?`data-loading aria-busy="true" aria-disabled="true" data-tip="${escHtml(i18n("Консоль очищает журналы сервера"))}"`:tip?`disabled data-tip="${escHtml(i18n(tip))}"`:""} ${onEv("click",["srvLogClear",`${n.id}`])}>${i18n("Очистить журналы сервера…")}</button></div>`:"";

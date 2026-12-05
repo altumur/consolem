@@ -2526,6 +2526,8 @@ function camStreamsDiff(live,snap,out){
 // Строки плана, которые «Применить» отправляет отдельными запросами, а не шагами операции. «Сервер записи» в /operations нет.
 // Потоки: шаг createUnit потока сервер отклоняет BUSY всегда, patch и delete потока — когда шаг по камере стоит позже в той же
 // операции (хуки потока проверяют блокировку камеры без своей операции) — запрос api/requests/2026-11-10-103516Z-mockup-stream-steps-in-operations-request.md
+// Заметка под таблицей плана: строки камеры — отдельные запросы до операции
+function camPlanNote(n,d){return d.some(camCallOf)?`<p class="sub" data-plan-rt>${i18n("«Сервер записи» и потоки консоль запишет отдельными запросами до операции. «Отменить» после применения их не вернёт.")}</p>`:""}
 function camCallOf(r){return r.key==="recordingTarget"||!!(r.streamSet||r.streamAdd||r.streamDel)}
 function camCallRun(n,r){
   if(r.key==="recordingTarget")return API.put(`/units/${n.id}/recording-target`,{serverId:r.to?.serverId||null,copies:r.to?.copies||[]}).then(u=>{hwApplyUnit(u);treeMatchCache.clear();searchMatchCache.clear();renderTreeSoon()});
@@ -2881,6 +2883,6 @@ function camDetectorsHtml(n){
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
 cardRegister("vms.camera/1",{screen:"camera",tabs:camTabs,form:camForm,base:camFormBase,text:{diff:camText},
   check:{begin:camCheckBegin,err:camCheckErr,end:camCheckEnd},
-  plan:{rows:camPlanRows,commit:camPlanCommit,restore:camPlanRestore,leave:camLeave,callOf:camCallOf,callRun:camCallRun,streams:camStreamsDiff,dirty:cvDirty,sendOff:camSendOff},
+  plan:{rows:camPlanRows,commit:camPlanCommit,restore:camPlanRestore,leave:camLeave,callOf:camCallOf,callRun:camCallRun,note:camPlanNote,streams:camStreamsDiff,dirty:cvDirty,sendOff:camSendOff},
   ops:{osd:{canGet:otCanGet,max:otMax,server:otServer,norm:otNorm,wire:otWire,schema:otSchema,copyText:otCopyText,of:otOf}},
   acts:{ctx:camCtx},frame:{sync:edSync,stop:ptzStop},drv:{after:camDrvAfter},has:{ptz:ptzHas}});

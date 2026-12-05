@@ -282,20 +282,25 @@ function typeIn(n,list){return!!n&&(list.has?list.has(n.type):list.includes(n.ty
 // вопросы его мест — ядро зовёт её только через эти функции. Ключи — места ядра, а не устройство профиля:
 //   screen — экран ядра; tabs(n) — вкладки; form(n,tab) — карточка объекта целиком; base(n,tab) — тело вкладки в formBase;
 //   text.diff(n,prop,from,to,p) → {label,fromT,toT} — строка плана для свойства; check.begin/err/end — проверка правки сервером;
-//   plan.rows/commit/restore/leave/callOf/callRun/streams/dirty/sendOff — план и черновик; ops.<группа> — копирование настроек;
+//   plan.rows/commit/restore/leave/callOf/callRun/streams/dirty/sendOff — план и черновик; plan.block(n) → причина, почему
+//   правку объекта нельзя применить ("" — можно); plan.note(n,d) → разметка заметки под таблицей плана; plan.item(n,r) → шаг
+//   операции для строки плана или null (строку собирает ядро); ops.<группа> — копирование настроек;
 //   acts.ctx(n,act,items) — пункты правого клика; frame.sync/stop — живой кадр; drv.after(n,group,fs) — что под группой
 //   параметров драйвера; has.<что>(n) — есть ли у объекта возможность.
 // Кого ядро зовёт:
 //   - только карточку узла (cardFn, cardOp, cardHas — по экрану n.type): tabs, form, base, text, check, ops, acts, drv, has,
-//     plan.streams, plan.dirty, plan.sendOff;
+//     plan.streams, plan.dirty, plan.sendOff, plan.block, plan.item;
 //   - все зарегистрированные карточки подряд (cardFns), для любого узла: plan.rows(n,out), plan.commit(id), plan.restore(id),
-//     plan.leave(id), plan.callOf(r), frame.sync(), frame.stop(). Такая функция сама проверяет, что узел, id или строка плана —
-//     её: чужой узел — ничего не делает (plan.rows не пишет строк, plan.callOf — ложь); frame.* трогает только свою
+//     plan.leave(id), plan.callOf(r), plan.note(n,d), frame.sync(), frame.stop(). Такая функция сама проверяет, что узел, id
+//     или строка плана — её: чужой узел — ничего не делает (plan.rows не пишет строк, plan.callOf — ложь, plan.note — "",
+//     хотя в плане объекта бывают строки других объектов: камеры на вкладке «Устройства» сервера); frame.* трогает только свою
 //     разметку и своё состояние — их нет, ничего не делает. plan.callRun ядро зовёт у той карточки, чей plan.callOf вернул истину.
-//   Общая уборка черновика (открытые блоки, снимки драйвера и мест, черновики веб-сервера) — в ядре (cardDraftForget),
-//   а не в plan.restore: без карточки она тоже нужна.
+//   Общая уборка черновика (открытые блоки, снимки драйвера и мест) — в ядре (cardDraftForget), а не в plan.restore: без
+//   карточки она тоже нужна. Черновик своих блоков (веб-сервер и журнал сервера) карточка убирает в plan.restore.
+// Экраны ядра поверх узла с карточкой рисует ядро, есть карточка или нет (cardCoreView): нераспределённый сервер, сервер
+// в срезе «Хранилища».
 // Экраны, чью карточку объекта рисует карточка из cards/: без регистрации — базовая форма по схеме вида на unitProps (cardMissing)
-const CARD_SCREENS=new Set(["camera"]);
+const CARD_SCREENS=new Set(["camera","server"]);
 const CARD_KEYS=new Set(["screen","tabs","form","base","text","check","plan","ops","acts","frame","drv","has"]);
 const CARDS=new Map();   // экран → регистрация
 const CARD_PROFILES=new Set();
@@ -309,6 +314,8 @@ function cardRegister(profile,spec){
 function cardRegistered(screen){return CARDS.has(screen)}
 function cardFor(n){return!n||isSchemaNode(n)?null:CARDS.get(n.type)||null}
 function cardMissing(n){return!!n&&!isSchemaNode(n)&&CARD_SCREENS.has(n.type)&&!CARDS.has(n.type)}
+// Нераспределённый сервер (домен ещё не принял его) и сервер в срезе «Хранилища» (таблица хранилищ места) — экраны ядра
+function cardCoreView(n){return!!n&&handOf(n,"server")&&(isUnallocated(n.id)||archScope(n))}
 // Функция карточки узла по пути «plan.rows» или null; у всех карточек — список
 function cardFn(n,path){const [a,b]=path.split("."),c=cardFor(n),f=b?c?.[a]?.[b]:c?.[a];return typeof f==="function"?f:null}
 function cardFns(path){const [a,b]=path.split(".");return[...CARDS.values()].map(c=>b?c[a]?.[b]:c[a]).filter(f=>typeof f==="function")}

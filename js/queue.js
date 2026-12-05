@@ -159,7 +159,7 @@ function cardApiItemsOwn(n,d){
       }
       if(r.node&&r.node!==n)return null;
       if(r.schemaProp){items.push(xp(r));continue}
-      if(r.webKey){items.push(webItem(n,r));continue}
+      {const it=cardFn(n,"plan.item")?.(n,r);if(it){items.push(it);continue}}
       if(n.type==="archive"&&r.volAdd){const{id,archId,name,_unit,_new,...p}=r.volAdd;items.push({uid:n.id,createUnit:volToUnit(volSpec(n,p),nodeKind(n))});continue}
       if(n.type==="archive"&&r.key==="vols"){const vs=volsToItems(r.from,r.to);if(!vs)return null;items.push(...vs);continue}
       const set=srvRowToApi(n,r);if(!set)return null;

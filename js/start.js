@@ -175,6 +175,9 @@ document.addEventListener("keydown",e=>{
 
 // Старт: данные с сервера, затем первая отрисовка. Раскрыто — по treeOpenDefault (небольшие домены и домен
 // открытого объекта) и то, что человек раскрыл раньше (TREE_OPEN_LS).
+// ── Сервер регистрируется из ядра (до выноса в cards/vms.server.js) ──
+cardRegister("vms.server/1",{screen:"server",tabs:srvTabs,form:srvForm,base:srvFormBase,
+  plan:{rows:srvCardRows,restore:webPlanForget,callOf:webCallOf,callRun:webCallRun,block:srvCardBlock,note:srvCardNote,item:srvCardItem}});
 window.appReady=capsLoad().then(()=>Promise.all([hwLoad(),appLoad()])).then(autoLoad).then(async()=>{
   sel=domains[0]?.id||null;appSel.srvs=sel;
   // Короткое дерево при первом входе; дальше — как оставил пользователь.

@@ -857,8 +857,9 @@ function tabsFor(n){
   // Своя страница подсистемы заменяет вкладки вида, вкладки механизма остаются (у объекта по схеме их нет)
   if(suiPage(n))return[["gen","Настройка"]].concat(isSchemaNode(n)?[]:tabsForHand(n).filter(([id])=>SUI_MECH_TABS.has(id)));
   if(isSchemaNode(n))return schemaTabs(n);
-  // Базовая форма — вкладки по x-ui-tab схемы вида, как у незнакомого вида; без карточки экрана (cardMissing) — она же
-  if(cardMissing(n)||cardFormAll(n))return baseTabs(n);
+  // Базовая форма — вкладки по x-ui-tab схемы вида, как у незнакомого вида; без карточки экрана (cardMissing) — она же,
+  // кроме экранов ядра поверх узла (cardCoreView): их вкладки — в tabsForHand
+  if(cardMissing(n)&&!cardCoreView(n)||cardFormAll(n))return baseTabs(n);
   return tabsForHand(n);
 }
 function tabsForHand(n){
@@ -866,7 +867,6 @@ function tabsForHand(n){
   if(handOf(n,"domain"))return[["flds","Папки"],["gen","Общие"],["cams","Устройства"],["srvs","Серверы"],["lists","Списки"],["lic","Лицензии"],["topo","Топология"]].filter(([id])=>id==="lists"?lstOn():needsMet(DOMAIN_TAB_NEEDS[id]));
   if(n.type==="unalloc")return[];
   if(handOf(n,"server")&&isUnallocated(n.id))return[["gen","Общие"],["topo","Топология"]];
-  if(handOf(n,"server"))return[["gen","Общие"],["cams","Устройства"],["svc","Службы"],["disk","Хранилище и запись"]].concat(can("feature:serverNetwork")||srvNetHas(n)?[["net","Сеть"]]:[],webHas(n)?[["web","Веб, RTSP, ONVIF"]]:[],[["topo","Топология"]]);
   // Хранилище открывают ради камер, что в него пишут: «Устройства» — первая
   // вкладка и открывается по умолчанию, параметры и тома — во второй.
   // Вид, на который камеры не привязываются (карта сервера, инциденты), — только параметры и тома.

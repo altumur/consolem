@@ -2,7 +2,8 @@
    Ключи регистрации — места ядра (tabs, tab, text, plan, ops, acts, frame); незнакомый ключ и повтор профиля — исключение.
    Ядро находит карточку по экрану узла (cardFor). Экран остаётся в ядре: без регистрации узел камеры сохраняет экран
    (handCam), видим правилам, а карточку объекта показывает форма по схеме (cardMissing). Регистрация снимается на время
-   проверки и возвращается в finally. */
+   проверки и возвращается в finally. Сервер (vms.server/1): без регистрации — тоже форма по схеме, а экраны ядра поверх
+   сервера (нераспределённый сервер, срез «Хранилища» — cardCoreView) ядро рисует и без карточки. */
 UiCheck(async ({ ok, until, absent }) => {
   if (typeof cardRegister !== "function") { absent("cardRegister"); return; }
   const main = () => document.getElementById("main");
@@ -13,16 +14,19 @@ UiCheck(async ({ ok, until, absent }) => {
   ok(threw(() => cardRegister("vms.camera/1", { screen: "camera", tabs: () => [], tab: {} })), "повтор профиля vms.camera/1 — исключение");
   ok(threw(() => cardRegister("test.y/1", { tabs: () => [], tab: {} })), "без screen — исключение");
   ok(cardRegistered("camera"), "экран camera зарегистрирован");
-  ok(!cardRegistered("server"), "экран server не зарегистрирован (его рисует ядро)");
+  ok(cardRegistered("server"), "экран server зарегистрирован");
+  ok(!cardRegistered("domain"), "экран domain не зарегистрирован (его рисует ядро)");
 
-  let cam = null, srv = null;
-  walkAll((n) => { if (!cam && handCam(n)) cam = n; if (!srv && handOf(n, "server")) srv = n; });
-  ok(!!cam && !!srv, "в наборе есть камера и сервер");
-  if (!cam || !srv) return;
+  let cam = null, srv = null, dom = null;
+  walkAll((n) => { if (!cam && handCam(n)) cam = n; if (!srv && handOf(n, "server") && !isUnallocated(n.id)) srv = n; if (!dom && handOf(n, "domain")) dom = n; });
+  ok(!!cam && !!srv && !!dom, "в наборе есть камера, сервер и домен");
+  if (!cam || !srv || !dom) return;
   ok(!!cardFor(cam) && cardFor(cam) === CARDS.get("camera"), "cardFor(камера) — регистрация камеры");
-  ok(cardFor(srv) === null, "cardFor(сервер) — null");
-  ok(!cardMissing(cam) && !cardMissing(srv), "cardMissing: у камеры карточка есть; сервер — не экран карточки");
+  ok(cardFor(srv) === CARDS.get("server"), "cardFor(сервер) — регистрация сервера");
+  ok(cardFor(dom) === null, "cardFor(домен) — null");
+  ok(!cardMissing(cam) && !cardMissing(srv) && !cardMissing(dom), "cardMissing: у камеры и сервера карточка есть; домен — не экран карточки");
   ok(JSON.stringify(cardTabs(cam)) === JSON.stringify(tabsFor(cam)), "вкладки камеры — из регистрации (cardTabs = tabsFor)");
+  ok(JSON.stringify(cardTabs(srv)) === JSON.stringify(tabsFor(srv)), "вкладки сервера — из регистрации (cardTabs = tabsFor)");
 
   // drv.after: как прежний код ядра — «рыбий глаз» или время камеры, а если их блок пуст — блок PTZ; омыватель — поверх всего
   {
@@ -57,10 +61,43 @@ UiCheck(async ({ ok, until, absent }) => {
     ok(cardDraft?.id === srv.id, "у сервера есть черновик карточки");
     csEdit.add(srv.id + ":t"); webStore.set(srv.id, {}); srvLogDraft.set(srv.id, {});
     cardRestore();
-    ok(!csEdit.has(srv.id + ":t") && !webStore.has(srv.id) && !srvLogDraft.has(srv.id), "без регистрации камеры «Сбросить» у сервера убирает его черновик (cardRestore ядра)");
+    ok(!csEdit.has(srv.id + ":t") && !webStore.has(srv.id) && !srvLogDraft.has(srv.id), "без регистрации камеры «Сбросить» у сервера убирает его черновик (уборка ядра и plan.restore сервера)");
   } finally {
     CARDS.set("camera", reg);
   }
   pick(cam.id, { force: true, tab: "vid" });
   ok(await until(() => sel === cam.id && tab === "vid" && !main().querySelector("[data-schema-card]")), "с регистрацией — снова ручная карточка камеры, вкладка «Видео»");
+
+  // ── Без регистрации сервера ──
+  let unalloc = null;
+  domains.forEach((d) => { if (!unalloc && d.unallocServers.length) unalloc = d.unallocServers[0]; });
+  ok(!!unalloc, "в наборе есть нераспределённый сервер");
+  const regS = CARDS.get("server");
+  try {
+    CARDS.delete("server");
+    ok(cardMissing(srv) && !cardCoreView(srv), "без регистрации: cardMissing(сервер) — истина");
+    ok(handOf(srv, "server"), "без регистрации сервер сохраняет экран");
+    ok(JSON.stringify(tabsFor(srv)) === JSON.stringify(baseTabs(srv)), "без регистрации вкладки сервера — вкладки базовой формы");
+    pick(srv.id, { force: true, tab: "gen" });
+    ok(await until(() => sel === srv.id && !!main().querySelector("[data-schema-card]")), "без регистрации карточку сервера показывает базовая форма по схеме вида");
+    ok(cardFn(srv, "plan.block") === null && cardFns("plan.note").length === 1, "без регистрации ключей сервера нет: plan.block — null, plan.note — только у камеры");
+    // Экраны ядра поверх сервера — без карточки как прежде
+    if (unalloc) {
+      ok(cardCoreView(unalloc), "нераспределённый сервер — экран ядра (cardCoreView)");
+      ok(JSON.stringify(tabsFor(unalloc)) === JSON.stringify([["gen", "Общие"], ["topo", "Топология"]]), "без регистрации у нераспределённого сервера вкладки «Общие» и «Топология»");
+      pick(unalloc.id, { force: true, tab: "gen" });
+      ok(await until(() => sel === unalloc.id && /addToDomain/.test(main().innerHTML) && !main().querySelector("[data-schema-card]")), "без регистрации нераспределённый сервер показывает «Добавить в домен», а не форму по схеме");
+    }
+    const was = slice;
+    setSlice("arch");
+    try {
+      ok(cardCoreView(srv) && tabsFor(srv)[0][0] === "stor", "срез «Хранилища»: сервер — экран ядра, первая вкладка «Хранилища»");
+      pick(srv.id, { force: true, tab: "stor" });
+      ok(await until(() => sel === srv.id && tab === "stor" && /Хранилища сервера/.test(main().textContent) && !main().querySelector("[data-schema-card]")), "без регистрации вкладку «Хранилища» сервера рисует ядро");
+    } finally { setSlice(was); }
+  } finally {
+    CARDS.set("server", regS);
+  }
+  pick(srv.id, { force: true, tab: "gen" });
+  ok(await until(() => sel === srv.id && tab === "gen" && !main().querySelector("[data-schema-card]")), "с регистрацией — снова ручная карточка сервера");
 });
