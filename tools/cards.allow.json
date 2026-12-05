@@ -2,15 +2,7 @@
   "links": [
     {
       "from": "cards/vms.camera.js",
-      "to": "optVal"
-    },
-    {
-      "from": "cards/vms.camera.js",
       "to": "settingHighlight"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "SETTINGS"
     },
     {
       "from": "cards/vms.camera.js",
@@ -1414,19 +1406,7 @@
     },
     {
       "from": "cards/vms.input.js",
-      "to": "optDpLoad"
-    },
-    {
-      "from": "cards/vms.input.js",
       "to": "optDpSync"
-    },
-    {
-      "from": "cards/vms.input.js",
-      "to": "optVal"
-    },
-    {
-      "from": "cards/vms.input.js",
-      "to": "SETTINGS"
     },
     {
       "from": "cards/vms.talk.js",
