@@ -461,16 +461,16 @@ function spkPathLimits(n){
 function spkFilesHtml(n){
   const p=nodeProps(n).audioFiles;
   if(!handOf(n,"spk")||!p||!unitProps.has(n.id))return"";
-  const rw=canWrite(n,"audioFiles"),files=spkFiles(n),lim=spkPathLimits(n),last=files.length-1;
+  const spkRw=canWrite(n,"audioFiles"),files=spkFiles(n),lim=spkPathLimits(n),last=files.length-1;
   const full=files.length>=lim.max;
-  const add=rw?`<button type="button" class="btn s" ${full?`disabled data-tip="${escHtml(i18n("В списке не больше {N} файлов.").replace("{N}",lim.max))}" `:""}${onEv("click",["spkAddOpen",`${n.id}`])}>${lu("plus",14)} ${i18n("Добавить файл")}</button>`:"";
+  const add=spkRw?`<button type="button" class="btn s" ${full?`disabled data-tip="${escHtml(i18n("В списке не больше {N} файлов.").replace("{N}",lim.max))}" `:""}${onEv("click",["spkAddOpen",`${n.id}`])}>${lu("plus",14)} ${i18n("Добавить файл")}</button>`:"";
   const btn=(label,call,off,why)=>`<button type="button" class="btn s" ${off?`disabled data-tip="${escHtml(i18n(why))}" `:""}${onEv("click",call)}>${i18n(label)}</button>`;
   return listCard({
     key:"spkf:"+n.id,
     title:propLabel(p,"audioFiles"),
     items:files.map((f,i)=>({f,i})),
     text:x=>[spkFileName(x.f),x.f.path],
-    row:x=>`<div class="it spk-file" data-spk-file="${x.i}"><span>${ic("spk")}</span><span>${escHtml(spkFileName(x.f))}<small>${escHtml(x.f.path)}</small></span>${rw?`<span class="spk-file-act">${btn("Выше",["spkFileMove",`${n.id}`,x.i,-1],x.i===0,"Файл уже первый.")}${btn("Ниже",["spkFileMove",`${n.id}`,x.i,1],x.i===last,"Файл уже последний.")}${btn("Удалить",["spkFileDel",`${n.id}`,x.i])}</span>`:""}</div>`,
+    row:x=>`<div class="it spk-file" data-spk-file="${x.i}"><span>${ic("spk")}</span><span>${escHtml(spkFileName(x.f))}<small>${escHtml(x.f.path)}</small></span>${spkRw?`<span class="spk-file-act">${btn("Выше",["spkFileMove",`${n.id}`,x.i,-1],x.i===0,"Файл уже первый.")}${btn("Ниже",["spkFileMove",`${n.id}`,x.i,1],x.i===last,"Файл уже последний.")}${btn("Удалить",["spkFileDel",`${n.id}`,x.i])}</span>`:""}</div>`,
     empty:"Файлов нет. Добавить файл, чтобы правило могло проиграть звук.",
     ph:"Имя или путь файла…",
     unit:"файл|файла|файлов",
@@ -529,6 +529,11 @@ function spkFilesDiffText(from,to){
   const ka=[...a.keys()].filter(k=>b.has(k)),kb=[...b.keys()].filter(k=>a.has(k));
   if(ka.join("\n")!==kb.join("\n")||!out.length)out.push(i18n("Порядок файлов изменён"));
   return out.join("; ");
+}
+// ── Карточка динамика (vms.talk/1): тело вкладки ──
+// Тело вкладки динамика в formBase (ключ base): имя, номер, режим, громкость, параметры, перенос, «Тест», файлы
+function spkFormBase(n){
+  return card("Динамик",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${devFld(n,"Имя","name",n.name)}${devFld(n,"Номер","channel",n.ch??"—")}${spkFields(n)}</div>${devParamsHtml(n)}${mvFieldHtml(n)}${spkTestHtml(n)}`)+spkFilesHtml(n);
 }
 // ── Перенос к другой камере ──
 let mvPickState=null;                              // {id, q}: открытое меню выбора камеры; живёт только в меню
