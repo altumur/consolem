@@ -48,8 +48,18 @@ CARDS = "cards"             # у каждой карточки cards/<имя>.js
 STAMP_RE = re.compile(rb"""(\b(?:src|href)\s*=\s*["'](?:js|css|cards)/[^"'?#>\s]+)\?v=[0-9a-f]{0,8}(?=["'])""", re.I)
 
 
+def git_env():
+    """Окружение git с safe.directory=*: рабочий каталог на hgfs принадлежит другому пользователю, и без этого git
+    отказывает («dubious ownership»), а хук замка глотает ошибку и молча не берёт замок. Ключ добавляется к
+    GIT_CONFIG_* пользователя, а не затирает их (как у .claude/hooks/stamp.py)."""
+    env = dict(os.environ)
+    n = int(env.get("GIT_CONFIG_COUNT") or 0)
+    env.update({"GIT_CONFIG_COUNT": str(n + 1), "GIT_CONFIG_KEY_%d" % n: "safe.directory", "GIT_CONFIG_VALUE_%d" % n: "*"})
+    return env
+
+
 def git(cwd, *args, check=False):
-    r = subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True, timeout=20)
+    r = subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True, timeout=20, env=git_env())
     if check and r.returncode:
         raise RuntimeError(r.stderr.strip() or f"git {' '.join(args)}: код {r.returncode}")
     return r
@@ -110,7 +120,7 @@ def page_bytes(cwd, ref):
                 return f.read()
         except OSError:
             return None
-    r = subprocess.run(["git", "-C", cwd, "show", f"{ref}:{TARGET}"], capture_output=True, timeout=20)
+    r = subprocess.run(["git", "-C", cwd, "show", f"{ref}:{TARGET}"], capture_output=True, timeout=20, env=git_env())
     return r.stdout if r.returncode == 0 else None
 
 
@@ -432,6 +442,10 @@ def selftest():
         except FileExistsError:
             excl = True
         check("второй create_lock получает отказ", excl)
+        # Рабочий каталог на hgfs принадлежит другому пользователю: без safe.directory git отказывает, хук молчит
+        os.environ.pop("GIT_CONFIG_COUNT", None)
+        sd = git(a, "config", "--get-all", "safe.directory").stdout.split()
+        check("git скрипта видит safe.directory=* (hgfs: «dubious ownership»)", "*" in sd)
     ok = selftest_set(check) and ok
     print("RESULT " + ("pass" if ok else "fail"))
     return 0 if ok else 1
