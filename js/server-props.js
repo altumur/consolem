@@ -418,16 +418,6 @@ function unitRun(id,op){
 }
 function unitAddBtn(){return WIZ.acfa?`<button class="btn s btn-icon" aria-label="${i18n("Добавить единицу")}" data-tip="${i18n("Добавить единицу")}" ${onEv("click",["openW","unit"])}>${lu("plus")}</button>`:""}
 
-// ── Карточка почты (email): вкладки и тело вкладок ──
-// Вкладки почты: «SMTP» и «Получатели»
-function mailTabs(n){return[["gen","SMTP"],["params","Получатели"]];}
-// Тело вкладок почты в formBase (ключ base): «Получатели» и «SMTP»
-function mailFormBase(n){
-  if(tab==="params")return card("Получатели",`<div class="g">${fld("От кого",cpVal(n,"from"))}${fld("Получатели",cpVal(n,"to"))}</div>
-    <button class="btn s">Тест</button>`);
-  return card("SMTP",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${fld("Имя",n.name)}${sl("Режим",["Облачный AxxonNet","SMTP сервер"],n.mode)}${fld("SMTP сервер",n.smtp)}${fld("Порт",n.port,"number")}</div>
-    <div class="ln"><div>SSL</div><div class="sw ${n.ssl?"on":""}" ${onEv("click",["swToggle",onEv.el])}></div></div>`)
-}
 // ── Карточка SMS-шлюза (sms): вкладки и тело вкладок ──
 // Вкладки SMS-шлюза: «Шлюз»
 function smsTabs(n){return[["gen","Шлюз"]];}
@@ -520,8 +510,6 @@ function form(n){
   {const h=cardForm(n,tab);if(h!=null)return h}
   if(tab==="lists"&&handOf(n,"domain"))return listsTabHtml(n);
   return tab==="topo"&&(handOf(n,"domain")||handOf(n,"server"))?g7Html(n):formBase(n)+ruleUsesFor(n)}
-// Переключатель карточки: вид меняется сразу, значение уходит с «Применить»
-function swToggle(el){el.classList.toggle("on");setD(true)}
 function storageSet(id,k,v){const n=find(id)?.n;if(!n)return;n[k]=k==="size"?gbStr(v):v;setD(true);if(k!=="size")gear()}
 function formBase(n){
   if(!(lanSrvTab(n)&&(tab==="cams"||tab==="disk")))lan.away=true;

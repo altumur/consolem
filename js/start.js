@@ -175,8 +175,6 @@ document.addEventListener("keydown",e=>{
 
 // Старт: данные с сервера, затем первая отрисовка. Раскрыто — по treeOpenDefault (небольшие домены и домен
 // открытого объекта) и то, что человек раскрыл раньше (TREE_OPEN_LS).
-// ── Почта регистрируется из ядра (до выноса в cards/email.js) ──
-cardRegister("email",{screen:"email",tabs:mailTabs,base:mailFormBase});
 // ── SMS-шлюз регистрируется из ядра (до выноса в cards/sms.js) ──
 cardRegister("sms",{screen:"sms",tabs:smsTabs,base:smsFormBase});
 window.appReady=capsLoad().then(()=>Promise.all([hwLoad(),appLoad()])).then(autoLoad).then(async()=>{
