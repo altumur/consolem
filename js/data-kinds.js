@@ -41,8 +41,9 @@ function partNoteWords(g){
   return`${PART_WHAT[g.what]?i18n(PART_WHAT[g.what]):g.what} «${n?locName(n):g.id}»${g.reason?`: ${g.reason}`:""}`;
 }
 function partNoteHtml(){
-  if(!partGone)return`<div class="nt warn part-note" id="partNote" hidden></div>`;
-  return`<div class="nt warn part-note" id="partNote" role="status">
+  // Скрытая заготовка — без классов предупреждения: .bk-warn на странице значит «есть предупреждение» (tests/ui-start.js)
+  if(!partGone)return`<div class="part-note" id="partNote" hidden></div>`;
+  return`<div class="nt bk-warn part-note" id="partNote" role="status">${lu("triangle-alert")}
     <div class="part-head"><span>${i18n("Не все источники ответили. Список может быть неполным.")}</span>
     <button type="button" class="lk" data-part-more aria-expanded="${partOpen}" ${onEv("click",["partNoteToggle"])}>${i18n(partOpen?"Скрыть":"Что не ответило")}</button></div>
     ${partOpen?`<ul class="part-list">${partGone.map(g=>`<li data-part-row>${escHtml(partNoteWords(g))}</li>`).join("")}</ul>`:""}

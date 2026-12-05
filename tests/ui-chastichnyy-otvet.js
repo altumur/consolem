@@ -20,6 +20,7 @@ UiCheck(async ({ ok, until }) => {
   await until(() => shown(), "плашка над деревом");
   ok(note().closest("#aside") && note().nextElementSibling?.id === "tree", "плашка в левой панели, прямо над деревом");
   ok(/^Не все источники ответили\. Список может быть неполным\./.test(note().textContent.trim()), `текст плашки: ${note().textContent.trim()}`);
+  ok(note().classList.contains("bk-warn") && note().querySelector(":scope > svg.ic-svg"), "вид — предупреждение кита (.bk-warn) с иконкой, а не справка");
   ok(![...document.querySelectorAll("#tst .toast-t")].some((x) => /источник/i.test(x.textContent)), "не всплывающая ошибка");
 
   const btn = note().querySelector("[data-part-more]");
