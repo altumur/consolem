@@ -70,10 +70,6 @@ function listToggle(id,key,x){
   if(next.length)n[key]=next;else delete n[key];
   setD(true);paint();
 }
-function placeCardHtml(n){
-  return card("Размещение и тревоги",`<label class="sub">${i18n("Метки серверов: где работает")}</label>${chipsHtml(refLabels,n.labels,"listToggle",`${n.id}`,"labels")}
-    <label class="sub" style="display:block;margin-top:10px">${i18n("Что считать тревогой")}</label>${chipsHtml(refEvents,n.alarmKinds,"listToggle",`${n.id}`,"alarmKinds")}`);
-}
 function camArchRowLabel(id,i,x){
   const n=find(id)?.n,row=n?.archx?.[i-1];if(!row)return;
   const next=listToggled(row.labels,x);
@@ -112,21 +108,6 @@ function streamSet(id,sid,k,v){
   s[k]=val;
   if(sel===id&&cardDraft?.id===id)dirty=true;
   gear();
-}
-function streamDel(id,sid){
-  const n=find(id)?.n,s=camStreams(n).find(x=>x.id===sid);if(!s)return;
-  // Новый поток ещё не создан на сервере: он просто уходит из черновика
-  if(s._new){n.streams=n.streams.filter(x=>x.id!==sid);setD(true);gear();return}
-  const key=`camstream:${id}/${sid}`;
-  if(pendingDelHas(key)){toast("Консоль удалит поток после отсчёта. Чтобы отменить, нажать «Отменить» в уведомлении");return}
-  // Удаление: подтверждение, затем отсчёт с «Отменить»; после отсчёта поток уходит из черновика карточки, и «Применить» удалит
-  // его (camCallRun). До «Применить» поток вернут «Отменить» в блоке и «Сбросить»
-  askConfirm("Удалить поток?",`<ul class="bk-del"><li>${i18n("Консоль удалит поток")} «${escHtml(s.name)}» ${i18n("после «Применить»")}</li><li>${i18n("Камера и основной поток останутся")}</li><li>${i18n("До «Применить» поток вернут «Отменить» в блоке и «Сбросить» внизу")}</li></ul>`,"",i18n("Удалить"),()=>scheduleDelete([key],{label:`${i18n("Поток")} «${s.name}»`,cancel:paint,commit:()=>{
-    const n2=find(id)?.n;if(!n2||!(n2.streams||[]).some(x=>x.id===sid)){paint();return}
-    if(!camCardOpenFor(id)){toast(`${i18n("Консоль не удалила поток")} «${s.name}». ${i18n("Карточка камеры закрыта. Чтобы удалить, открыть камеру и удалить снова")}`);paint();return}
-    n2.streams=n2.streams.filter(x=>x.id!==sid);setD(true);paint();
-    toast(`${i18n("Консоль удалит поток")} «${s.name}» ${i18n("после «Применить»")}. ${i18n("До «Применить» поток вернут «Отменить» в блоке и «Сбросить» внизу")}`);
-  }}),{html:true,typeCount:1});
 }
 function lanTabOpen(n){
   if(!n)return false;

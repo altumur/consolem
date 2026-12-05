@@ -658,7 +658,6 @@ function licLoad(){
   licErr=null;
   return licLoaded=Promise.resolve(can("listLicenses")?API.get("/licenses"):{items:[]}).then(l=>{licenses=l.items;licReady=true;return true},e=>{licErr=e||{};licLoaded=null;return false});
 }
-function licRetry(){licLoad().then(()=>paint());paint()}
 // ── Разделы приложения от системы ──────────────────────────────────────────
 // Разделы рельса объявляет система: GET /reference → capabilities.sections (AppSection {id, label?, icon?}, контракт 0.27.0),
 // в порядке рельса. APP_SECTION — раздел консоли → код раздела у системы. Раздел виден, если система его объявила и

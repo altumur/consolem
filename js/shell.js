@@ -544,11 +544,6 @@ function selDescendantsRun(n,withParts){
   };
   visit(n,false);return out;
 }
-// Порядок и подписи типов в карточке «Периферия».
-const MARK_TYPE_ORDER=["camera","ipsrv","channel","relay","sensor","mic","spk","eventsrc","storage"];
-const MARK_TYPE_RU={camera:"Камеры",ipsrv:"IP-серверы",channel:"Каналы",relay:"Реле",sensor:"Датчики",mic:"Микрофоны",spk:"Динамики",eventsrc:"Источники событий",storage:"Встроенные хранилища"};
-function markTypeLabel(t){return i18n(MARK_TYPE_RU[t]||LB[t]||t)}
-function markTypeRank(t){const i=MARK_TYPE_ORDER.indexOf(t);return i<0?99:i}
 // Отметки строк меняют только разметку: кэш на это время прежний, производные карты (withFind) — одни на все строки
 function decorateTreeSel(){return withFind(decorateTreeSelRun)}
 function decorateTreeSelRun(){

@@ -903,8 +903,6 @@ function expOpen(o){
   expGrantLoad().then(expRepaint);expCheckSoon();
 }
 function expNew(){expOpen({})}
-// «Кадр»: в архиве — кадр записи на моменте, в живом — живой кадр
-function vwFrameExp(id){expFromCam(id,lv?.id===id&&lv.pb?"frame":"live")}
 function expFromCam(id,mode){
   const v=lv&&lv.id===id?lv:null,m=v?pbMoment(v):null,now=Date.now(),nm=expCamName(id);
   if(mode==="live")return expOpen({entry:"live",cams:[id],format:"jpg",from:`${i18n("живое видео · кадр")} «${nm}»`});
@@ -1520,12 +1518,6 @@ function liveFrameHtml(n,inner=""){
   const off=n?.online===false;
   return`<div class="vid live-frame" data-live="${escHtml(n?.id||"")}" ${off?"":"data-live-auto=\"1\""}>${off?"":liveSceneSvg()}${inner}<span class="live-note"></span>${liveActsHtml()}</div>`;
 }
-// Закладка «Просмотр»: одна камера, старт и стоп рукой. Выбор потока и сети не хранится
-// Вкладка «Просмотр»: один проигрыватель для живого и архива. Шкала — сразу под видео, щелчок по шкале — архив,
-// «Смотреть живое» — назад. События, отметки, удержания и реле — вкладками в панели (VW_LAYOUT: "a" — под шкалой,
-// "b" — справа от видео). Разметка постоянна, данные пишет viewFill — как раньше
-const VW_LAYOUT="a";
-let vwTab="ev";
 // Размер видео: ручка под кадром. Высота меняет ширину (16:9); шире раздела видео не станет — min(100%,…).
 // vwH — высота в пикселях, null — размер по окну. Размер общий для всех камер до перезагрузки страницы
 let vwH=null;
@@ -1577,12 +1569,6 @@ document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;
   if(vwCal){e.preventDefault();e.vwTook=true;vwCalClose(true);return}
   const k=document.querySelector("#main [data-vw-keys-box]:not([hidden])");if(k){e.preventDefault();e.vwTook=true;vwKeysToggle(false);return}
   const p=document.querySelector("#main .vw-player.vw-max");if(p){e.preventDefault();e.vwTook=true;vwMaxSet(p,false)}});
-function vwTabSet(k){
-  vwTab=k;
-  document.querySelectorAll("#main [data-vw-tab]").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.vwTab===k)));
-  document.querySelectorAll("#main [data-vw-pane]").forEach(p=>p.hidden=p.dataset.vwPane!==k);
-}
-function vwMarkGo(){vwTabSet("marks");const i=document.querySelector("#main [data-mark-note]");if(i){i.focus();i.closest(".vw-pane")?.scrollIntoView({block:"nearest",behavior:"smooth"})}}
 function vwGoLive(){
   const v=lv;if(!v)return;
   v.tlHeadMs=null;v.scrub=null;
@@ -1969,10 +1955,6 @@ function vwCounts(v){
 // Потоки камеры: первый — основной, Device.res и Device.fps — это он
 function camStreams(n){return n?.streams?.length?n.streams:[{id:"main",name:"Основной"}]}
 function camStreamName(n,id){return camStreams(n).find(s=>s.id===id)?.name||id}
-function resInput(opts,cur,on){
-  return opts?.length?`<select ${onEv("change",on)}>${[...new Set(["",cur||"",...opts])].map(o=>`<option value="${escHtml(o)}" ${o===(cur||"")?"selected":""}>${escHtml(o||"—")}</option>`).join("")}</select>`
-    :`<input value="${escHtml(cur||"")}" placeholder="1920x1080" ${onEv("change",on)}>`;
-}
 const cvCfg=new Map();
 // Сервер принимает это свойство потока: оно есть в схеме вида stream и не только для чтения. Нет — поле остаётся заглушкой
 // страницы (сервер с профилем vms.stream/1 1.1 и раньше)
