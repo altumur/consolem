@@ -655,27 +655,6 @@ function ioKidsCascade(ch,on){
 // Входы и выходы канала прочитаны: ветка пришла и строк-заглушек (_row) нет
 function ioKidsReady(ch){return!(ch._more&&!(ch.devices||[]).length)&&!(ch.devices||[]).some(k=>k._row&&typeIn(k,["sensor","relay"]))}
 const ioKidsBusy=new Map(),ioKidsFail=new Set();   // id канала → чтение детей; каналы, чьих детей прочитать не удалось
-// Одно чтение на канал. Не удалось — канал в ioKidsFail до смены выбранного объекта: карточка не читает снова сама
-function ioKidsEnsure(ch){
-  if(ioKidsReady(ch)||ioKidsFail.has(ch.id))return Promise.resolve();
-  if(ioKidsBusy.has(ch.id))return ioKidsBusy.get(ch.id);
-  const id=ch.id,br=ch._more&&!(ch.devices||[]).length?treeLoad(treeLayout(),id):Promise.resolve();
-  const pr=br.then(()=>{const n=find(id)?.n;return Promise.all((n?.devices||[]).filter(k=>k._row&&typeIn(k,["sensor","relay"])).map(k=>hwFull(k.id)))})
-    .then(()=>{const n=find(id)?.n;if(!n||!ioKidsReady(n))throw new Error("kids")})
-    .catch(()=>{ioKidsFail.add(id)})
-    .finally(()=>ioKidsBusy.delete(id));
-  ioKidsBusy.set(id,pr);return pr;
-}
-// Переключатель канала: пока входы и выходы не прочитаны, он занят; не прочитаны — неактивен с причиной.
-// Так снимок «до» карточки уже держит детей, и каскад не превращает их в новые объекты плана
-function ioChSwitchHtml(n){
-  const h=enabledToggleHtml(n);if(!h)return"";
-  const hint=t=>`<p class="sub" data-io-cascade-hint>${i18n(t)}</p>`;
-  if(ioKidsReady(n))return h+hint("Канал включает и выключает свои входы и выходы.");
-  const fail=ioKidsFail.has(n.id),on=n.enabled!==false;
-  const why=fail?"Консоль не прочитала входы и выходы канала. Выбрать канал снова.":"Консоль читает входы и выходы канала…";
-  return`<div class="ln ln-sw"><div>${i18n("Включён")}</div><div class="sw ${on?"on":""} ${fail?"dis":""}" role="switch" aria-checked="${on}" aria-disabled="true" ${fail?"":`data-loading aria-busy="true" `}data-tip="${escHtml(i18n(why))}"></div></div>`+hint(why);
-}
 // Событие сервера о входе или выходе канала с черновиком (открытым или отложенным во вкладке): правка каскада
 // остаётся, база тронутого ключа не сдвигается (как hwFresh, прототип 124); нетронутый вход берёт значение сервера и в снимок
 function ioKidKeep(n){
@@ -692,15 +671,6 @@ function ioKids(ch){return(ch.devices||[]).filter(k=>typeIn(k,["sensor","relay"]
 function ioCascadeNotes(out,n){
   if(!handOf(n,"channel"))return;
   out.forEach(r=>{if(r.node!==n&&r.key==="enabled"&&typeIn(r.node,["sensor","relay"]))r.note="Вслед за каналом"});
-}
-// ── Карточка канала ввода-вывода (channel): вкладки и тело вкладок ──
-// Вкладки канала: «Основные» и «Дочерние» — датчики и реле канала
-function ioChTabs(n){return[["gen","Основные"],["kids","Дочерние"]];}
-// Тело вкладок канала в formBase (ключ base): «Дочерние» — список датчиков и реле, «Основные» — переключатель, имя и номер канала
-function ioChFormBase(n){
-  if(tab==="kids")return childListCard(n,{key:"io",title:"Датчики и реле",filter:d=>handOf(d,"sensor")||handOf(d,"relay"),empty:"Нет датчиков и реле"});
-  if(!ioKidsReady(n)&&!ioKidsFail.has(n.id)&&!ioKidsBusy.has(n.id))ioKidsEnsure(n).then(()=>{if(sel===n.id)gear()});
-  return card("Канал",`${bdg(n)}${ioChSwitchHtml(n)}<div class="g" style="margin-top:10px">${devFld(n,"Имя","name",n.name)}${fldRo("Номер канала",n.ch??"—")}</div>`)+childListCard(n)
 }
 // ── Реле вручную ──────────────────────────────────────────────────────────
 function relaySet(id,state,pulseMs){
