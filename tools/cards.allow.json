@@ -526,14 +526,6 @@
     },
     {
       "from": "cards/vms.server.js",
-      "to": "g7Html"
-    },
-    {
-      "from": "cards/vms.server.js",
-      "to": "gpuId"
-    },
-    {
-      "from": "cards/vms.server.js",
       "to": "isRecording"
     },
     {
@@ -582,19 +574,11 @@
     },
     {
       "from": "cards/vms.server.js",
-      "to": "serverGpu"
-    },
-    {
-      "from": "cards/vms.server.js",
       "to": "spBtn"
     },
     {
       "from": "cards/vms.server.js",
       "to": "spHas"
-    },
-    {
-      "from": "cards/vms.server.js",
-      "to": "srvPortOf"
     },
     {
       "from": "cards/vms.detector.js",
@@ -918,10 +902,6 @@
     },
     {
       "from": "cards/vms.detector.js",
-      "to": "gpuId"
-    },
-    {
-      "from": "cards/vms.detector.js",
       "to": "LST_T"
     },
     {
@@ -1022,15 +1002,7 @@
     },
     {
       "from": "cards/vms.detector.js",
-      "to": "serverGpu"
-    },
-    {
-      "from": "cards/vms.detector.js",
       "to": "spBtn"
-    },
-    {
-      "from": "cards/core.domain.js",
-      "to": "DOMAIN_TAB_NEEDS"
     },
     {
       "from": "cards/core.domain.js",
@@ -1059,10 +1031,6 @@
     {
       "from": "cards/core.domain.js",
       "to": "openAddServers"
-    },
-    {
-      "from": "cards/core.domain.js",
-      "to": "unallocId"
     },
     {
       "from": "cards/core.domain.js",
