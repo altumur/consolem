@@ -197,12 +197,10 @@ function formBase(n){
     })+
       `<p class="sub">${i18n("Эти камеры работают, но у них нет архива, поэтому у них нет сервера. Архив назначают в карточке камеры на вкладке «Архив».")}</p>`;
   }
-  if(handOf(n,"folder")){
-    if(tab==="tbl"&&tview==="acfa"){
-      const tn=tableNode();
-      return card("ACFA-устройства",acfaTableHtml(tn),`<button class="btn s btn-icon" aria-label="${i18n("Добавить")}" data-tip="${i18n("Добавить")}" ${onEv("click",["openW"])}>${lu("plus")}</button>`);
-    }
-    return folderCardHtml(n);
+  // Таблица СКУД в папке (срез «ОПС/СКД», вид таблицы) — экран ядра, а не карточки папки (core.folder/1)
+  if(handOf(n,"folder")&&tab==="tbl"&&tview==="acfa"){
+    const tn=tableNode();
+    return card("ACFA-устройства",acfaTableHtml(tn),`<button class="btn s btn-icon" aria-label="${i18n("Добавить")}" data-tip="${i18n("Добавить")}" ${onEv("click",["openW"])}>${lu("plus")}</button>`);
   }
   if(n.type==="unalloc"){
     return card("Найденные серверы",unallocServersHtml(n.domainId),

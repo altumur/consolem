@@ -463,6 +463,11 @@ function flStale(changes){
   });
 }
 function flGroupBy(f,devs){const m=new Map();devs.forEach(it=>flHomes(f,it).forEach(fid=>(m.get(fid)||m.set(fid,[]).get(fid)).push(it.n.id)));return m}
+// ── Карточка папки (core.folder/1): вкладки и тело вкладок ──
+// У папки одно окно содержимого, как в Проводнике: вложенные — переключателем, а добавление — отдельным шагом
+function flTabs(n){return[]}
+// Тело карточки папки в formBase (ключ base): содержимое папки (folderCardHtml — его зовёт и карточка домена)
+function flFormBase(n){return folderCardHtml(n)}
 // ── Папка объекта из дерева ──
 // Папку меняли на экране папки («Переместить в…», «Добавить ещё в…») и в карточке объекта.
 // Меню строки дерева даёт то же двумя пунктами. Список папок длинный, поэтому с поиском.

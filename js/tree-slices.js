@@ -873,8 +873,6 @@ function tabsForHand(n){
   if(n.type==="norec"||n.type==="nofolder"||n.type==="gpu"||handOf(n,"det"))return[];
   if(n.type==="found"||n.type==="founddev")return[];
 
-  // У папки одно окно содержимого, как в Проводнике: вложенные — переключателем, а добавление — отдельным шагом
-  if(handOf(n,"folder"))return[];
   {const t=cardTabs(n);if(t)return t}
   // Регистратор (прототип 65): вкладки как у камеры. «Каналы» — таблица его камер и каналов вместо списка «Дочерние»
   return[["gen","Основные"]];
