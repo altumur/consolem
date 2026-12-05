@@ -8,7 +8,7 @@
    Новая карточка — строка в CARD_SCREEN: файл карточки → экран ядра, который она регистрирует, или массив экранов (один
    профиль на несколько экранов, cardRegister со screen-массивом): сценарий проверяет каждый экран. */
 UiCheck(async ({ ok, until }) => {
-  const CARD_SCREEN = { "cards/vms.camera.js": "camera", "cards/vms.server.js": "server", "cards/vms.detector.js": "det", "cards/core.domain.js": "domain", "cards/ipsrv.js": "ipsrv", "cards/vms.archive.js": "archive", "cards/channel.js": "channel", "cards/export.js": "export", "cards/email.js": "email", "cards/sms.js": "sms", "cards/vms.pos.js": "eventsrc", "cards/vms.input.js": "kbd", "cards/vms.talk.js": "spk", "cards/vms.volume.js": "vol", "cards/vms.edge.js": "storage" };
+  const CARD_SCREEN = { "cards/vms.camera.js": "camera", "cards/vms.server.js": "server", "cards/vms.detector.js": "det", "cards/core.domain.js": "domain", "cards/ipsrv.js": "ipsrv", "cards/vms.archive.js": "archive", "cards/channel.js": "channel", "cards/export.js": "export", "cards/email.js": "email", "cards/sms.js": "sms", "cards/vms.pos.js": "eventsrc", "cards/vms.input.js": "kbd", "cards/vms.talk.js": "spk", "cards/vms.volume.js": "vol", "cards/vms.edge.js": "storage", "cards/vms.acs.js": ["acfa", "acfa_sensor", "acfa_lock", "acfa_fence"] };
   const main = () => document.getElementById("main");
   const cardTags = () => [...document.querySelectorAll("script[src]")].map((s) => s.getAttribute("src").split("?")[0])
     .filter((p) => /^(?:proto-\d+\/)?cards\//.test(p));

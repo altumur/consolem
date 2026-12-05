@@ -1847,6 +1847,18 @@
     {
       "from": "cards/vms.edge.js",
       "to": "ruleNewOpen"
+    },
+    {
+      "from": "cards/vms.acs.js",
+      "to": "acfaServerOn"
+    },
+    {
+      "from": "cards/vms.acs.js",
+      "to": "deviceFoldersCardHtml"
+    },
+    {
+      "from": "cards/vms.acs.js",
+      "to": "openW"
     }
   ]
 }
