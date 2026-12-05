@@ -837,46 +837,5 @@ function detZoneCardHtml(cam,d){
     </div>`,
     `<span class="sub" style="font-weight:400">${escHtml(detKindText(d,cam))}</span>`);
 }
-// Параметры детектора: где работает, вид, чувствительность по диапазону шаблона, поток и настройки серверного
-// noSensFld — чувствительность показывает окно детектора своим ползунком: поля здесь нет
-// basic — только имя, размещение, тип и чувствительность: остальное в «Тонкой настройке» и «Все параметры»
-function detFieldsHtml(cam,d,nameLb,noSensFld,basic){
-  const opt=detOption(cam,d),draft=!hwVer.has(d.id),opts=cam?.detectorOptions||[];
-  const place=draft&&opts.length?`<div><label>${i18n("Размещение")}</label><select ${onEv("change",["detPlace",`${cam.id}`,`${d.id}`,onEv.value])}><option value="" ${d.template?"":"selected"}>${i18n("Серверный")}</option>${opts.map(o=>`<option value="${escHtml(o.template)}" ${o.template===d.template?"selected":""}>${escHtml(i18n("Встроенный"))}: ${escHtml(o.name)}</option>`).join("")}</select></div>`
-    :pfw(d,"builtin",fldRo("Размещение",i18n(d.builtin?"Встроенный":"Серверный")));
-  const kind=d.builtin?fldRo("Тип",detKindText(d,cam)):sl("Тип",DET_TYPES,d.kind||DET_TYPES[0]);
-  const noSens=!!opt&&opt.sensitivityMin==null;
-  const sens=noSens||noSensFld?"":pfw(d,"sensitivity",fld(opt?`Чувствительность`:"Чувствительность",d.sens||""));
-  const streams=!d.builtin&&cam?pfw(d,"stream",sl("Поток",camStreams(cam).map(s=>s.id),d.stream||camStreams(cam)[0].id)):"";
-  if(basic)return`<div class="g">${fld(nameLb,locName(d))}${place}${kind}${sens}</div>
-    ${opt&&!noSens&&!noSensFld?`<p class="sub">${i18n("Чувствительность")}: ${opt.sensitivityMin}–${opt.sensitivityMax}</p>`:""}${cam?detServerNoteHtml(cam,d):""}`;
-  return`<div class="g">${fld(nameLb,locName(d))}${place}${kind}${sens}${streams}</div>
-    ${opt&&!noSens&&!noSensFld?`<p class="sub">${i18n("Чувствительность")}: ${opt.sensitivityMin}–${opt.sensitivityMax}</p>`:""}
-    ${d.builtin?"":`<div style="margin-top:10px"${pfa(d,"params")}>${fld("Настройки детектора",d.params||"")}</div><div${pfa(d,"labels")}><label class="sub" style="display:block;margin-top:10px">${i18n("Метки серверов: где считать")}</label>${chipsHtml(refLabels,d.labels,"listToggle",`${d.id}`,"labels")}</div>`}
-    <label class="sub" style="display:block;margin-top:10px">${i18n("Что считать тревогой")}</label>${chipsHtml(refEvents,d.alarmKinds,"listToggle",`${d.id}`,"alarmKinds")}
-    <div class="ln ln-sw"${pfa(d,"enabled")}><div>${i18n("Включён")}</div><div class="sw ${d.enabled!==false?"on":""}" role="switch" aria-checked="${d.enabled!==false}" data-det-on="${escHtml(d.id)}" ${onEv("click",["detEnable",`${d.id}`])}></div></div>`;
-}
-function detEnable(id){
-  const n=find(id)?.n;if(!n)return;
-  const cl=n.enabled===false?detAkClash(n.analyticsKind,n.id):[];
-  if(cl.length){toast(`${i18n("Консоль не включит детектор")}. ${detAkClashText(n.analyticsKind,cl)}`);return}
-  if(n.enabled===false)delete n.enabled;else n.enabled=false;
-  setD(true);gear();
-}
-// Новый детектор: на сервере или встроенный — из того, что умеет камера
-function detPlace(camId,detId,v){
-  const cam=find(camId)?.n,d=camDetectors(cam).find(x=>x.id===detId);if(!d)return;
-  const o=(cam.detectorOptions||[]).find(x=>x.template===v);
-  if(o){d.template=o.template;d.builtin=true;d.kind=DET_KIND_RU[o.kind]||o.kind;if(o.sensitivityMin==null)delete d.sens;else d.sens=String(o.sensitivityMin)}
-  else{delete d.template;delete d.builtin;d.kind=DET_TYPES[0];d.sens="12"}
-  setD(true);gear();
-}
-function detServerNoteHtml(cam,d){
-  const sid=detServerId(cam,d),sv=sid?servers.find(x=>x.id===sid):null;
-  if(d.builtin)return"";
-  if(!sv)return`<p class="sub">${i18n("Система выберет сервер по меткам.")}</p>`;
-  const g=serverGpu(sv);
-  return`<p class="sub">${i18n("Считается на сервере")} <b>${escHtml(locName(sv))}</b>${g?` · <button class="lk" ${onEv("click",["goApp","hw"],["setSrvView","cam"],["pick",`${gpuId(sv.id)}`])}>${escHtml(g.model)} →</button>`:` · ${i18n("без видеоускорителя, расчёт на процессоре")}`}</p>`;
-}
 // ── Нужны при загрузке этого файла: перенесены при разрезе (tools/split_map.json). Ниже код не добавлять ──
 function kindLabel(k){return i18n(KIND_PLURAL[k]||LB[k]||k)}
