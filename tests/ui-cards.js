@@ -7,7 +7,8 @@
    тело карточки — окно детектора (ключ base); без регистрации — форма по схеме, а детектор остаётся в дереве и в срезе.
    Домен (core.domain/1): вкладки (tabs) и тело вкладок (base); без регистрации — форма по схеме, а срез «Хранилища» домена
    (cardCoreView) ядро рисует и без карточки. IP-сервер (профиля нет, экран ipsrv): вкладки (tabs), карточка со строкой
-   режима настройки (form) и тело вкладок (base); без регистрации — форма по схеме. Экран без карточки — канал ввода-вывода. */
+   режима настройки (form) и тело вкладок (base); без регистрации — форма по схеме. Хранилище (vms.archive/1): вкладки (tabs)
+   и тело вкладок (base); без регистрации — форма по схеме. Экран без карточки — канал ввода-вывода. */
 UiCheck(async ({ ok, until, absent }) => {
   if (typeof cardRegister !== "function") { absent("cardRegister"); return; }
   const main = () => document.getElementById("main");
@@ -22,6 +23,7 @@ UiCheck(async ({ ok, until, absent }) => {
   ok(cardRegistered("det"), "экран det зарегистрирован");
   ok(cardRegistered("domain"), "экран domain зарегистрирован");
   ok(cardRegistered("ipsrv"), "экран ipsrv зарегистрирован");
+  ok(cardRegistered("archive"), "экран archive зарегистрирован");
   ok(!cardRegistered("channel"), "экран channel не зарегистрирован (его рисует ядро)");
 
   let cam = null, srv = null, dom = null, fld = null;
@@ -177,4 +179,31 @@ UiCheck(async ({ ok, until, absent }) => {
   }
   pick(ips.id, { force: true, tab: "gen" });
   ok(await until(() => sel === ips.id && tab === "gen" && ipsCard()), "с регистрацией — снова карточка IP-сервера");
+
+  // ── Хранилище: вкладки и тело вкладок (tabs, base); без регистрации — форма по схеме ──
+  // Хранилища дерево показывает в срезе «Хранилища»: узел — из arch после среза
+  const wasA = slice;
+  setSlice("arch");
+  try {
+    const arc = arch.map((a) => find(a.id)?.n).find((n) => n && n.type === "archive" && !isSchemaNode(n));
+    ok(!!arc, "в наборе есть хранилище");
+    if (!arc) return;
+    const arcCard = () => /addVolume/.test(main().innerHTML) && !main().querySelector("[data-schema-card]");
+    ok(cardFor(arc) === CARDS.get("archive") && !cardMissing(arc), "cardFor(хранилище) — регистрация хранилища");
+    ok(JSON.stringify(cardTabs(arc)) === JSON.stringify(tabsFor(arc)), "вкладки хранилища — из регистрации (cardTabs = tabsFor)");
+    pick(arc.id, { force: true, tab: "arch" });
+    ok(await until(() => sel === arc.id && tab === "arch" && arcCard()), "с регистрацией карточку хранилища рисует карточка: тома и «+ Том»");
+    const regA = CARDS.get("archive");
+    try {
+      CARDS.delete("archive");
+      ok(cardMissing(arc) && arc.type === "archive", "без регистрации: cardMissing(хранилище) — истина, экран archive сохраняется");
+      ok(JSON.stringify(tabsFor(arc)) === JSON.stringify(baseTabs(arc)), "без регистрации вкладки хранилища — вкладки базовой формы");
+      pick(arc.id, { force: true, tab: "gen" });
+      ok(await until(() => sel === arc.id && !!main().querySelector("[data-schema-card]") && !/addVolume/.test(main().innerHTML)), "без регистрации карточку хранилища показывает базовая форма по схеме вида");
+    } finally {
+      CARDS.set("archive", regA);
+    }
+    pick(arc.id, { force: true, tab: "arch" });
+    ok(await until(() => sel === arc.id && tab === "arch" && arcCard()), "с регистрацией — снова карточка хранилища");
+  } finally { setSlice(wasA); }
 });

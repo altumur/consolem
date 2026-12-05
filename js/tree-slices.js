@@ -870,7 +870,6 @@ function tabsForHand(n){
   // вкладка и открывается по умолчанию, параметры и тома — во второй.
   // Вид, на который камеры не привязываются (карта сервера, инциденты), — только параметры и тома.
   // «Встроенные хранилища» — карты и диски устройств сервера, откуда сервер забирает записи сюда
-  if(n.type==="archive")return archRowOk(n)||archSpec(n).recordModes.length?[["cams","Устройства"],...(edgeOn()&&archSpec(n).recordModes.includes("replica")?[["edge","Встроенные хранилища"]]:[]),["arch","Хранилище"]]:[["arch","Хранилище"]];
   if(handOf(n,"storage")&&edgeOn())return[["rep","Репликация"],["gen","Хранилище"]];
   if(n.type==="vol")return[];
   if(n.type==="norec"||n.type==="nofolder"||n.type==="gpu"||handOf(n,"det"))return[];
