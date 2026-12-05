@@ -231,4 +231,5 @@ UiCheck(async ({ ok, until, absent }) => {
   const firstOf = (scr) => { let x = null; walkAll((n) => { if (!x && handOf(n, scr)) x = n; }); return x; };
   await seriesCard("channel", "kids", firstOf("channel"));
   await seriesCard("export", "gen", firstOf("export"));
+  await seriesCard("email", "params", firstOf("email"));
 });

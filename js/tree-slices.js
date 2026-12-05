@@ -882,7 +882,6 @@ function tabsForHand(n){
   if(handOf(n,"eventsrc"))return[["gen","Подключение"],["overlay","Титры"]];
   if(handOf(n,"acfa"))return[["gen","Подключение"],["kids","Подобъекты"]];
   if(handOf(n,"kbd"))return[["gen","Подключение"],["btn","Кнопки"]];
-  if(handOf(n,"email"))return[["gen","SMTP"],["params","Получатели"]];
   if(handOf(n,"sms"))return[["gen","Шлюз"]];
   return[["gen","Основные"]];
 }
