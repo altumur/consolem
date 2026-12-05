@@ -5,7 +5,8 @@
 прочие файлы кода страницы (js/…). Единица проверки — файл: он может регистрировать несколько
 профилей. Отказ, если:
   правило 1 — карточка ссылается на имя верхнего уровня другой карточки;
-  правило 2 — ядро ссылается на имя карточки (ядро спрашивает карточки только через cardRegister);
+  правило 2 — ядро ссылается на имя карточки (ядро спрашивает карточки только через cardRegister); ядро здесь —
+              и прочие скрипты страницы (assets/, api/): показ обучения тоже не должен звать карточку напрямую;
   правило 3 — карточка берёт из ядра имя, которого нет в tools/cards_api.json {"shared": [...]}
               (cardRegister — тоже имя ядра: оно в списке общего, как любое другое);
   правило 5 — имя верхнего уровня карточки повторяет имя ядра или другой карточки (повтор между
@@ -56,6 +57,26 @@ CALL_IN_STR = re.compile(r"(?<![\w$.])([\w$]+)\s*\(")
 QUOTED_IN_STR = re.compile(r"""\\?["']([\w$]+)\\?["']""")
 # Значение атрибута разметки, который не бывает обработчиком: role="group", class="…", aria-label="…" — не ссылка
 MARKUP_ATTR = re.compile(r"""\b(?:role|class|id|type|name|for|lang|dir|aria-[\w-]+)\s*=\s*\\?$""")
+# Прочие скрипты страницы (assets/, api/ …): не набор, но их код делит с картой ту же глобальную область — правило 2
+OTHER_SRC = re.compile(r"""<script\b[^>]*\bsrc\s*=\s*["']([^"'?#>\s]+\.js)(?:\?[^"']*)?["']""", re.I)
+
+
+def other_scripts(page, set_paths):
+    """[(путь, текст)]: локальные скрипты страницы вне набора (assets/tour.js, api/server.js), по порядку тегов."""
+    base = os.path.dirname(os.path.abspath(page))
+    with open(page, encoding="utf-8") as f:
+        html = page_set.COMMENT_RE.sub("", f.read())
+    out = []
+    for m in OTHER_SRC.finditer(html):
+        rel = m.group(1)
+        full = os.path.join(base, rel)
+        if rel in set_paths or "://" in rel or rel.startswith("//") or not os.path.isfile(full) or rel in [p for p, _ in out]:
+            continue
+        with open(full, encoding="utf-8") as f:
+            out.append((rel, f.read()))
+    return out
+
+
 DATA_ON = re.compile(r"""\bdata-on-[\w-]+\s*=\s*(?:'([^']*)'|"([^"]*)")""")
 ADVICE = ("ложное срабатывание от локального имени (параметр, переменная) лечи переименованием, а не строкой "
           "в tools/cards.allow.json: строка спрячет и будущий настоящий вызов. Строка, равная имени функции ядра "
@@ -247,6 +268,7 @@ def check(page, api=API, allow=ALLOW):
     cards = [(p, t) for p, t in files if CARD_RE.match(p)]
     core = [(p, t) for p, t in files if not CARD_RE.match(p)]
     found = {}  # (from, имя) → строка отказа; первая по порядку
+    others = set()  # прочие скрипты страницы, которые проверка прочла (assets/, api/)
 
     def hit(frm, name, msg):
         found.setdefault((norm(frm), name), msg)
@@ -296,6 +318,12 @@ def check(page, api=API, allow=ALLOW):
                 continue
             for name, line in refs(t, only_cards, only_cards & funcs):
                 rule2(p, name, line)
+        for p, t in other_scripts(page, {q for q, _ in src}):
+            others.add(norm(p))
+            if not only_cards.intersection(WORD.findall(t)):
+                continue
+            for name, line in refs(t, only_cards, only_cards & funcs):
+                rule2(p, name, line)
         # разметка страницы: data-on-* в HTML — тоже ядро
         for p, t in src:
             if p.endswith((".html", ".htm")):
@@ -307,7 +335,7 @@ def check(page, api=API, allow=ALLOW):
         errors.append("   " + ADVICE)
     errors = bad + errors
     stale = []
-    on_page = {norm(p) for p, _ in cards}
+    on_page = {norm(p) for p, _ in cards} | others
     for x in links:
         # строка карточки, которой на странице нет (цельный прототип, набор без cards/), — не её дело
         if norm(x["from"]) in on_page and (norm(x["from"]), x["to"]) not in found:

@@ -182,6 +182,19 @@ case("data-on-click=\"coreOnly\" рядом с role — ссылка", 1, must=(
 case("строка-текст со словом-функцией без скобок и кавычек — не ссылка", 0, mustnot=("правило",),
      srv=SRV + "function srvMore(){ return \"нажми coreOnly здесь\"; }\n")
 
+# ── правило 2 и для скриптов страницы вне набора (assets/, api/): показ обучения зовёт функцию карточки ──
+with tmpdir() as d:
+    make(d, body='<script src="assets/tour.js"></script>\n')
+    put(d, "assets/tour.js", "const tourStep = () => camTab({});\n")
+    c, out = run(d)
+    ok(c == 1 and "правило 2" in out and "assets/tour.js:1" in out and "camTab" in out,
+       "правило 2: скрипт страницы вне набора (assets/tour.js) зовёт camTab — отказ (%s)" % out.strip()[:200])
+with tmpdir() as d:
+    make(d, body='<script src="assets/tour.js"></script>\n', links=(("assets/tour.js", "camTab"),))
+    put(d, "assets/tour.js", "const tourStep = () => camTab({});\n")
+    c, out = run(d)
+    ok(c == 0, "правило 2: та же сцепка строкой долга {from: assets/tour.js, to: camTab} — проходит (%s)" % out.strip()[:200])
+
 # ── в cards/ — только .js без подкаталогов ──
 for bad in ("cards/sub/x.js", "cards/x.mjs"):
     with tmpdir() as d:
