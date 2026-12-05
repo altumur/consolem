@@ -418,17 +418,6 @@ function unitRun(id,op){
 }
 function unitAddBtn(){return WIZ.acfa?`<button class="btn s btn-icon" aria-label="${i18n("Добавить единицу")}" data-tip="${i18n("Добавить единицу")}" ${onEv("click",["openW","unit"])}>${lu("plus")}</button>`:""}
 
-// ── Карточка агента экспорта (export): вкладки и тело вкладок ──
-// Вкладки агента экспорта: «Параметры»
-function expTabs(n){return[["gen","Параметры"]];}
-// Тело вкладки агента экспорта в formBase (ключ base): папки, формат, вход в сетевую папку
-function expFormBase(n){
-  // Папки агента: «Обзор…» открывает окно выбора папки на сервере агента (serverId); у агента без сервера окно спрашивает сервер
-  const kd=nodeKind(n),sp=(l,v,key,spec,hint)=>pfw(n,key,fldSp(l,v,{mode:"folder",allowNew:true,sid:String(n.srvId||""),net:{user:`exp:${n.id}:user`,pass:`exp:${n.id}:pass`},...spec},`exp:${n.id}:${key}`,hint));
-  return card("Экспорт видео",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${fld("Имя",n.name)}${sp("Папка для видео",n.path,"path",{})}${sp("Папка для кадров",n.framesPath,"framesPath",{},"Если поле пустое, агент кладёт кадры в папку для видео.")}${sl("Формат",["MP4","AVI"],n.format)}</div>
-  ${pfw(n,"login",`<div class="g exp-net" style="margin-top:10px"><div class="g-full"><b>${i18n("Вход в сетевую папку")}</b><div class="bk-hint">${i18n("Нужен, если папка сетевая: \\\\сервер\\папка.")}</div></div>${fldSp("Пользователь сетевой папки",n.user,null,`exp:${n.id}:user`)}${fldSp("Пароль сетевой папки",n.pass,null,`exp:${n.id}:pass`,"",n.hasPassword)}</div>`)}
-  <p class="sub">Используется в правилах автоматизации: при срабатывании экспортирует фрагмент в указанную папку на сервере.</p>`);
-}
 // ── Метки серверов и тревожные виды ───────────────────────────────────────
 const EVENT_RU={motion:"Движение",linecross:"Пересечение линии",abandoned:"Оставленный предмет",disappeared:"Исчезновение предмета",crowd:"Скопление людей",lpr:"Номер",silent:"Обрыв потока камеры","io.input":"Вход",text:"Текст источника",unit:"Единица СКУД"};
 function chipsHtml(all,cur,fn,...args){
