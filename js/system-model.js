@@ -203,7 +203,6 @@ function archKindTag(a){
   if(archAddr(a)==="bucket")return a.provider==="azure"?"Azure":a.provider==="minio"?"MinIO":a.provider==="s3c"?i18n("S3-совм."):"S3";
   return i18n(ARCH_TAG[k]||k);
 }
-function archCanEncrypt(a){return !!archSpec(a).encryption&&(archAddr(a)==="bucket"||a.storage==="object")}
 // Диски сервера: системный C: и диски под запись.
 function serverDisks(sid){return(SERVER_DISKS[sid]||[]).map(d=>({...d}))}
 // Чем занят диск: раздел хранилища занимает его целиком, папки и файлы — нет.

@@ -505,8 +505,6 @@ function form(n){
 // Переключатель карточки: вид меняется сразу, значение уходит с «Применить»
 function swToggle(el){el.classList.toggle("on");setD(true)}
 function storageSet(id,k,v){const n=find(id)?.n;if(!n)return;n[k]=k==="size"?gbStr(v):v;setD(true);if(k!=="size")gear()}
-function archEncToggle(el,id){archSet(id,"enc",!el.classList.contains("on"))}
-function archAdmitsToggle(el,id){const a=archById(id);if(!a)return;if(el.classList.contains("on"))a.admits=false;else delete a.admits;setD(true);gear()}
 function formBase(n){
   if(!(lanSrvTab(n)&&(tab==="cams"||tab==="disk")))lan.away=true;
   if(isSchemaNode(n))return schemaFormHtml(n,tab);
