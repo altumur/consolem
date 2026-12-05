@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Проверка tools/check_cards.py на синтетических наборах: по одному набору на каждое правило
-независимости карточек (1, 2, 3, 5), список-исключение cards.allow.json, страница без cards/,
+независимости карточек (1, 2, 3, 5, 6), списки-исключения cards.allow.json, страница без cards/,
 слова кода (строки, комментарии, регулярные выражения, свойства «x.имя» и ключи «{имя: …}» — не
 ссылки; «${…}» в шаблоне и «...имя» — ссылки) и проброс кода выхода через check_set.py.
 
@@ -63,7 +63,7 @@ SRV = ("function srvTab(n){ return esc(n.name); }\n"
        "cardRegister(\"vms.server/1\", { tab: srvTab });\n")
 
 
-def make(d, core=CORE, cam=CAM, srv=SRV, start=START, shared=("cardRegister", "esc"), links=(), body=""):
+def make(d, core=CORE, cam=CAM, srv=SRV, start=START, shared=("cardRegister", "esc"), links=(), body="", assign=None):
     """Набор: js/core.js, cards/vms.camera.js, cards/vms.server.js, js/start.js; cards_api.json и
     cards.allow.json — в d. cam/srv = None — файла и тега нет."""
     paths = ["js/core.js"]
@@ -80,7 +80,10 @@ def make(d, core=CORE, cam=CAM, srv=SRV, start=START, shared=("cardRegister", "e
     put(d, "css/app.css", "body{margin:0}\n")
     put(d, "api/x.js", "var x = 1;\n")
     put(d, "cards_api.json", json.dumps({"shared": list(shared)}))
-    put(d, "cards.allow.json", json.dumps({"links": [{"from": f, "to": t} for f, t in links]}))
+    allow = {"links": [{"from": f, "to": t} for f, t in links]}
+    if assign is not None:
+        allow["assign"] = [{"from": f, "to": t} for f, t in assign]
+    put(d, "cards.allow.json", json.dumps(allow))
 
 
 def run(d, name="index.html"):
@@ -161,6 +164,24 @@ case("сцепка правила 5 из cards.allow.json — не отказ", 
      cam=CAM + "function coreOnly(){ return 2; }\n", links=[("cards/vms.camera.js", "coreOnly")])
 case("строка списка, сцепки которой больше нет: «убери строку»", 1,
      must=("убери строку", "cards/vms.camera.js", "srvTab"), links=[("cards/vms.camera.js", "srvTab")])
+
+# ── правило 6: карточка не присваивает let/var ядра ──
+CORE_ST = CORE + "let coreSt = 0;\nfunction coreStSet(v){ coreSt = v; }\n"
+SHARED_ST = ("cardRegister", "esc", "coreSt", "coreStSet")
+case("правило 6: карточка присваивает let ядра «coreSt = 1»", 1, must=("правило 6", "coreSt", "coreStSet"),
+     core=CORE_ST, shared=SHARED_ST, cam=CAM + "function camSt(){ coreSt = 1; }\n")
+case("правило 6: «coreSt++» и «coreSt ??= 2» — тоже присваивание", 1, must=("правило 6", "coreSt"),
+     core=CORE_ST, shared=SHARED_ST, cam=CAM + "function camSt(){ coreSt++; coreSt ??= 2; }\n")
+case("правило 6: чтение, свойство, сравнение, параметр стрелки, своё let и сеттер — не присваивание", 0, mustnot=("правило",),
+     core=CORE_ST, shared=SHARED_ST,
+     cam=CAM + "function camSt(o){ o.coreSt = 1; if (coreSt == 2 || coreSt === 3 || coreSt <= 4) return coreSt;"
+               " const f = coreSt => coreSt; let g = 0; { let coreSt = 5; g = coreSt; } coreStSet(f(g)); }\n")
+case("правило 6: let ядра, который присваивает само ядро, — не отказ", 0, mustnot=("правило",),
+     core=CORE_ST + "function coreTick(){ coreSt += 1; }\n", shared=SHARED_ST)
+case("правило 6: присваивание из списка assign — не отказ", 0, mustnot=("правило",),
+     core=CORE_ST, shared=SHARED_ST, cam=CAM + "function camSt(){ coreSt = 1; }\n", assign=[("cards/vms.camera.js", "coreSt")])
+case("строка assign, присваивания которой больше нет: «убери строку»", 1, must=("assign", "убери строку", "coreSt"),
+     core=CORE_ST, shared=SHARED_ST, assign=[("cards/vms.camera.js", "coreSt")])
 
 # ── обработчики по имени в строке (onEv, rcRun, onEvParse, data-on-*): зовёт window[имя] ──
 case("правило 3: onEv(\"click\",[\"coreOnly\"]) — вызов функции ядра по имени в строке", 1,

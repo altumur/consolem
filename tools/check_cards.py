@@ -10,12 +10,18 @@
   правило 3 — карточка берёт из ядра имя, которого нет в tools/cards_api.json {"shared": [...]}
               (cardRegister — тоже имя ядра: оно в списке общего, как любое другое);
   правило 5 — имя верхнего уровня карточки повторяет имя ядра или другой карточки (повтор между
-              файлами ловит и check_set.py; здесь — с приставкой «правило 5», в терминах карточек).
+              файлами ловит и check_set.py; здесь — с приставкой «правило 5», в терминах карточек);
+  правило 6 — карточка присваивает let или var ядра («имя = …», «имя += …», «имя++»). В ES-модуле импорт
+              только для чтения: читать состояние ядра можно, писать — только через функцию владельца
+              (<имя>Set(v) в файле переменной, в списке общего). «let имя = …» и «const имя = …» в карточке —
+              своё объявление, не присваивание.
 Правило 4 (страница работает без карточки) — сценарий в браузере; появится с первой карточкой.
 
 Сцепки, которые пока терпим, — tools/cards.allow.json {"links": [{"from": файл, "to": имя}]}: такая
 сцепка не отказ, а строка списка, сцепки которой больше нет, — отказ «убери строку» (список только
 сокращается). Одна строка {"from": карточка, "to": имя} покрывает и правило 3, и правило 5 этой пары.
+Присваивания, которые пока терпим (правило 6), — там же, {"assign": [{"from": карточка, "to": имя}]}; этот
+список тоже только сокращается. Ключа «assign» нет — список пуст.
 
 Ссылка на имя верхнего уровня другого файла (имена — page_set.top_names) видна так:
   — слово кода: текст без строк, комментариев и регулярных выражений (лексер outline.py), код внутри
@@ -78,6 +84,13 @@ def other_scripts(page, set_paths):
 
 
 DATA_ON = re.compile(r"""\bdata-on-[\w-]+\s*=\s*(?:'([^']*)'|"([^"]*)")""")
+# Правило 6: присваивание имени в коде (строки и комментарии уже убраны): «имя = …», «имя ??= …», «++имя», «имя--».
+# Не присваивание: «x.имя = …» (свойство), «имя == …», «имя => …» (параметр стрелочной функции)
+ASSIGN = re.compile(r"(?<![\w$.])([A-Za-z_$][\w$]*)\s*(?:[-+*/%&|^]|\*\*|<<|>>>?|\?\?|&&|\|\|)?=(?![=>])"
+                    r"|(?:\+\+|--)\s*([A-Za-z_$][\w$]*)(?![\w$])"
+                    r"|(?<![\w$.])([A-Za-z_$][\w$]*)\s*(?:\+\+|--)")
+# Своё объявление в карточке: «let имя = …», «const имя = …», «var имя = …» — не присваивание имени ядра
+LOCAL_DECL = re.compile(r"\b(?:let|const|var)\s+$")
 ADVICE = ("ложное срабатывание от локального имени (параметр, переменная) лечи переименованием, а не строкой "
           "в tools/cards.allow.json: строка спрячет и будущий настоящий вызов. Строка, равная имени функции ядра "
           "(\"group\", \"open\"), — тоже ложное срабатывание: переименуй функцию или собери строку иначе")
@@ -249,12 +262,29 @@ def load_json(path, key):
         raise CardsError("не прочитать %s: %s (нужно {\"%s\": [...]})" % (shown(path), e, key))
 
 
+def load_optional(path, key):
+    """Список по ключу key или [], если файла или ключа нет."""
+    if not os.path.exists(path):
+        return []
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError) as e:
+        raise CardsError("не прочитать %s: %s" % (shown(path), e))
+    val = data.get(key, []) if isinstance(data, dict) else []
+    if not isinstance(val, list):
+        raise CardsError("не прочитать %s: «%s» — не список" % (shown(path), key))
+    return val
+
+
 def check(page, api=API, allow=ALLOW):
     """(есть ли карточки, отказы [строка], предупреждения [строка])."""
     shared = set(load_json(api, "shared"))
     links = load_json(allow, "links")
+    assigns = load_optional(allow, "assign")
     try:
         allowed = {(norm(x["from"]), x["to"]) for x in links}
+        allowed6 = {(norm(x["from"]), x["to"]) for x in assigns}
     except (TypeError, KeyError):
         raise CardsError("не прочитать %s: строка списка — {\"from\": файл, \"to\": имя}" % shown(allow))
     files, seen = [], set()
@@ -268,6 +298,7 @@ def check(page, api=API, allow=ALLOW):
     cards = [(p, t) for p, t in files if CARD_RE.match(p)]
     core = [(p, t) for p, t in files if not CARD_RE.match(p)]
     found = {}  # (from, имя) → строка отказа; первая по порядку
+    found6 = {}  # правило 6: (карточка, имя) → строка отказа; первая по порядку
     others = set()  # прочие скрипты страницы, которые проверка прочла (assets/, api/)
 
     def hit(frm, name, msg):
@@ -275,13 +306,15 @@ def check(page, api=API, allow=ALLOW):
 
     if cards:
         decl = {}  # имя → [(файл, строка)] по порядку файлов
-        core_names, card_names, funcs, own = {}, {}, set(), {}
+        core_names, card_names, funcs, own, core_vars = {}, {}, set(), {}, set()
         for p, t in files:
             for name, kind, line in page_set.top_names(p, t):
                 (card_names if CARD_RE.match(p) else core_names).setdefault(name, (p, line))
                 decl.setdefault(name, []).append((p, line))
                 if kind == "function":
                     funcs.add(name)
+                if kind in ("let", "var") and not CARD_RE.match(p):
+                    core_vars.add(name)
                 if CARD_RE.match(p):
                     own.setdefault(p, set()).add(name)
         for p, _ in cards:
@@ -330,7 +363,24 @@ def check(page, api=API, allow=ALLOW):
                 for name, line in markup_refs(t, only_cards & funcs):
                     rule2(p, name, line)
 
+        # правило 6: карточка не присваивает let/var ядра (сначала дешёвый поиск по сырому тексту)
+        for p, t in cards:
+            mine = core_vars - own[p]
+            if not mine.intersection(WORD.findall(t)):
+                continue
+            code = code_only(t)
+            nl = [i for i, ch in enumerate(t) if ch == "\n"]
+            for m in ASSIGN.finditer(code):
+                name = m.group(1) or m.group(2) or m.group(3)
+                if name not in mine or (m.group(1) and LOCAL_DECL.search(code, 0, m.start())):
+                    continue
+                line = bisect.bisect_left(nl, m.start()) + 1
+                found6.setdefault((norm(p), name), "правило 6: %s:%d присваивает %s — переменную ядра (%s:%d); запись "
+                                  "в состояние ядра — через функцию владельца (%sSet), её — в список общего"
+                                  % (p, line, name, core_names[name][0], core_names[name][1], name))
+
     errors = [msg for key, msg in found.items() if key not in allowed]
+    errors += [msg for key, msg in found6.items() if key not in allowed6]
     if errors:
         errors.append("   " + ADVICE)
     errors = bad + errors
@@ -340,6 +390,10 @@ def check(page, api=API, allow=ALLOW):
         # строка карточки, которой на странице нет (цельный прототип, набор без cards/), — не её дело
         if norm(x["from"]) in on_page and (norm(x["from"]), x["to"]) not in found:
             stale.append("в tools/cards.allow.json сцепки %s → %s больше нет: убери строку %s"
+                          % (x["from"], x["to"], json.dumps({"from": x["from"], "to": x["to"]}, ensure_ascii=False)))
+    for x in assigns:
+        if norm(x["from"]) in on_page and (norm(x["from"]), x["to"]) not in found6:
+            stale.append("в tools/cards.allow.json (assign) присваивания %s → %s больше нет: убери строку %s"
                           % (x["from"], x["to"], json.dumps({"from": x["from"], "to": x["to"]}, ensure_ascii=False)))
     warnings = ["в tools/cards_api.json имя %s, а в ядре его нет" % nm for nm in sorted(shared - set(core_names))] if cards else []
     # Прототип мог убрать сцепку, которая в основном макете ещё есть: строка списка у него — не отказ
