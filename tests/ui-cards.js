@@ -4,7 +4,9 @@
    (handCam), видим правилам, а карточку объекта показывает форма по схеме (cardMissing). Регистрация снимается на время
    проверки и возвращается в finally. Сервер (vms.server/1): без регистрации — тоже форма по схеме, а экраны ядра поверх
    сервера (нераспределённый сервер, срез «Хранилища» — cardCoreView) ядро рисует и без карточки. Детектор (vms.detector/1):
-   тело карточки — окно детектора (ключ base); без регистрации — форма по схеме, а детектор остаётся в дереве и в срезе. */
+   тело карточки — окно детектора (ключ base); без регистрации — форма по схеме, а детектор остаётся в дереве и в срезе.
+   Домен (core.domain/1): вкладки (tabs) и тело вкладок (base); без регистрации — форма по схеме, а срез «Хранилища» домена
+   (cardCoreView) ядро рисует и без карточки. Экран без карточки — канал ввода-вывода. */
 UiCheck(async ({ ok, until, absent }) => {
   if (typeof cardRegister !== "function") { absent("cardRegister"); return; }
   const main = () => document.getElementById("main");
@@ -17,16 +19,18 @@ UiCheck(async ({ ok, until, absent }) => {
   ok(cardRegistered("camera"), "экран camera зарегистрирован");
   ok(cardRegistered("server"), "экран server зарегистрирован");
   ok(cardRegistered("det"), "экран det зарегистрирован");
-  ok(!cardRegistered("domain"), "экран domain не зарегистрирован (его рисует ядро)");
+  ok(cardRegistered("domain"), "экран domain зарегистрирован");
+  ok(!cardRegistered("channel"), "экран channel не зарегистрирован (его рисует ядро)");
 
-  let cam = null, srv = null, dom = null;
-  walkAll((n) => { if (!cam && handCam(n)) cam = n; if (!srv && handOf(n, "server") && !isUnallocated(n.id)) srv = n; if (!dom && handOf(n, "domain")) dom = n; });
-  ok(!!cam && !!srv && !!dom, "в наборе есть камера, сервер и домен");
-  if (!cam || !srv || !dom) return;
+  let cam = null, srv = null, dom = null, fld = null;
+  walkAll((n) => { if (!cam && handCam(n)) cam = n; if (!srv && handOf(n, "server") && !isUnallocated(n.id)) srv = n; if (!dom && handOf(n, "domain")) dom = n; if (!fld && handOf(n, "channel")) fld = n; });
+  ok(!!cam && !!srv && !!dom && !!fld, "в наборе есть камера, сервер, домен и канал ввода-вывода");
+  if (!cam || !srv || !dom || !fld) return;
   ok(!!cardFor(cam) && cardFor(cam) === CARDS.get("camera"), "cardFor(камера) — регистрация камеры");
   ok(cardFor(srv) === CARDS.get("server"), "cardFor(сервер) — регистрация сервера");
-  ok(cardFor(dom) === null, "cardFor(домен) — null");
-  ok(!cardMissing(cam) && !cardMissing(srv) && !cardMissing(dom), "cardMissing: у камеры и сервера карточка есть; домен — не экран карточки");
+  ok(cardFor(dom) === CARDS.get("domain"), "cardFor(домен) — регистрация домена");
+  ok(cardFor(fld) === null, "cardFor(канал) — null");
+  ok(!cardMissing(cam) && !cardMissing(srv) && !cardMissing(dom) && !cardMissing(fld), "cardMissing: у камеры, сервера и домена карточка есть; канал — не экран карточки");
   ok(JSON.stringify(cardTabs(cam)) === JSON.stringify(tabsFor(cam)), "вкладки камеры — из регистрации (cardTabs = tabsFor)");
   ok(JSON.stringify(cardTabs(srv)) === JSON.stringify(tabsFor(srv)), "вкладки сервера — из регистрации (cardTabs = tabsFor)");
 
@@ -123,4 +127,29 @@ UiCheck(async ({ ok, until, absent }) => {
   }
   pick(det.id, { force: true });
   ok(await until(() => sel === det.id && !!main().querySelector("[data-dw]")), "с регистрацией — снова окно детектора");
+
+  // ── Домен: вкладки и тело вкладок (tabs, base); без регистрации — форма по схеме, срез «Хранилища» — ядро ──
+  const domGen = () => /deleteDomain/.test(main().innerHTML) && !main().querySelector("[data-schema-card]");
+  ok(JSON.stringify(cardTabs(dom)) === JSON.stringify(tabsFor(dom)), "вкладки домена — из регистрации (cardTabs = tabsFor)");
+  pick(dom.id, { force: true, tab: "gen" });
+  ok(await until(() => sel === dom.id && tab === "gen" && domGen()), "с регистрацией карточку домена рисует карточка: «Удалить домен»");
+  const regM = CARDS.get("domain");
+  try {
+    CARDS.delete("domain");
+    ok(cardMissing(dom) && handOf(dom, "domain"), "без регистрации: cardMissing(домен) — истина, экран domain сохраняется");
+    ok(!cardCoreView(dom) && JSON.stringify(tabsFor(dom)) === JSON.stringify(baseTabs(dom)), "без регистрации вкладки домена — вкладки базовой формы");
+    pick(dom.id, { force: true, tab: "gen" });
+    ok(await until(() => sel === dom.id && !!main().querySelector("[data-schema-card]") && !/deleteDomain/.test(main().innerHTML)), "без регистрации карточку домена показывает базовая форма по схеме вида");
+    const was = slice;
+    setSlice("arch");
+    try {
+      ok(cardCoreView(dom) && tabsFor(dom)[0][0] === "stor", "срез «Хранилища»: домен — экран ядра, первая вкладка «Хранилища»");
+      pick(dom.id, { force: true, tab: "stor" });
+      ok(await until(() => sel === dom.id && tab === "stor" && /Хранилища домена/.test(main().textContent) && !main().querySelector("[data-schema-card]")), "без регистрации вкладку «Хранилища» домена рисует ядро");
+    } finally { setSlice(was); }
+  } finally {
+    CARDS.set("domain", regM);
+  }
+  pick(dom.id, { force: true, tab: "gen" });
+  ok(await until(() => sel === dom.id && tab === "gen" && domGen()), "с регистрацией — снова карточка домена");
 });

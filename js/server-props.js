@@ -630,63 +630,6 @@ function formBase(n){
     return card("Найденные серверы",unallocServersHtml(n.domainId),
       `<button type="button" class="ch-act" data-tip="Обновить список" ${onEv("click",["refreshUnalloc",`${n.domainId}`])}>${lu("refresh-cw")}Обновить</button>`);
   }
-  if(handOf(n,"domain")){
-    if(tab==="flds")return folderCardHtml(flHolder(n.id));
-    if(tab==="cams")return lanCardHtml(n);
-    // Ключ лицензии и его серийный номер — в карточке ключа (License.*): свойство домена license снято в 0.32.0
-    if(tab==="lic")return domLicHtml(n)+(licOfDomain(n)&&!licOfDomain(n).none?"":card("Лицензии",`<p class="sub">Лицензии выдаются на домен (кластер) и расходуются устройствами независимо от того, на каком сервере ведётся запись.</p>`))+
-      listCard({
-        key:"lic:"+n.id,
-        title:"Серверы домена",
-        items:n.servers,
-        text:s=>[locName(s),s.ip],
-        row:s=>`<div class="it" ${onEv("click",["pick",`${s.id}`])}><span>${ic("server")}</span><span>${escHtml(locName(s))}<small>${escHtml(s.ip||"")} · ${i18n("Не ограничено")}</small></span></div>`,
-        empty:"Нет серверов",
-        ph:"Имя или IP сервера…",
-        unit:"сервер|сервера|серверов"
-      });
-    if(tab==="stor")return archTableCard(n);
-    if(tab==="edges")return eoHtml(n);
-    if(tab==="srvs")return domainServersCard(n)+
-      (canCreateKind("archive")?`<p class="sub" data-arch-where>${i18n(n.servers.length?"Хранилище на дисках тоже создают здесь. В окне выбрать вид и сервер.":"Хранилищу на дисках нужен сервер. Сначала добавить сервер.")}</p>`:"")+
-      (!domainArchives(n.id).length&&!canDomainArch()?"":listCard({
-        key:"darc:"+n.id,
-        title:"Сетевые хранилища домена",
-        items:domainArchives(n.id),
-        text:a=>[locName(a),...archVols(a).map(v=>v.disk),archSize(a)],
-        row:a=>`<div class="it" ${onEv("click",["pick",`${a.id}`])}><span>${archIcon(a)}</span><span>${escHtml(locName(a))}<small>${escHtml(archKindTag(a))} · ${escHtml(archDiskLabel(a))} · ${archSize(a)} · ${archCameras(a.id).length} ${i18n("камер")}</small></span></div>`,
-        empty:"Сетевых хранилищ нет",
-        ph:"Имя или путь…",
-        unit:"хранилище|хранилища|хранилищ",
-        head:archCreateBtn(n)
-      }));
-    const hw=n.servers.reduce((a,s)=>a+(s.devices||[]).filter(x=>!handOf(x,"det")).length,0);// службы серверов домена
-    const unN=(n.unallocServers||[]).length,arcN=domainArchives(n.id).length;
-    const fldN=domainFolderInfo(n.id),devN=domainDeviceCount(n);
-    // Плитки и кнопки VMS — по тем же условиям, что вкладки области (DOMAIN_TAB_NEEDS): у оркестратора их нет
-    const onSrv=needsMet(DOMAIN_TAB_NEEDS.srvs),onCam=needsMet(DOMAIN_TAB_NEEDS.cams),onLic=needsMet(DOMAIN_TAB_NEEDS.lic);
-    // Заголовок блока — подпись вида области (у VMS «Домен», у оркестратора «Рабочее пространство»)
-    const areaLabel=KINDS.get(nodeKind(n))?.label;
-    return card(areaLabel?textOf(areaLabel):"Домен",`${bdg(n)}
-      <div class="g" style="margin-top:10px">${fldEdit("Имя",n.id,"name",locName(n))}</div>
-      <div class="mx" style="margin-top:10px">
-        ${onSrv?`<button type="button" class="mc" ${onEv("click",["goTab","srvs"])}><span>${i18n("Серверов")}</span><b>${n.servers.length}</b></button>
-        <button type="button" class="mc" ${onEv("click",["pick",`${unallocId(n.id)}`])}><span>${i18n("Нераспределённых")}</span><b>${unN}</b></button>
-        <button type="button" class="mc" ${onEv("click",["goTab","srvs"])}><span>${i18n("Служб на серверах")}</span><b>${hw}</b></button>
-        <button type="button" class="mc" ${onEv("click",["goTab","srvs"])}><span>${i18n("Сетевых хранилищ")}</span><b>${arcN}</b></button>`:""}
-        <button type="button" class="mc" ${onEv("click",["setSlice","cam"],["setGroup","folder"],["pick",`${n.id}`])}${fldN.title?` data-tip="${escHtml(fldN.title)}"`:""}><span>${i18n("Папок")}</span><b>${fldN.text}</b></button>
-        ${onCam?`<button type="button" class="mc" ${onEv("click",["setSlice","cam"],["setGroup","folder"],["pick",`${n.id}`])}><span>${i18n("Устройств")}</span><b>${devN}</b></button>`:""}
-        ${onLic?domLicTiles(n):""}
-      </div>`)+
-      card("Действия",`<div class="dom-acts">
-        ${onSrv?(why=>`<button type="button" class="btn s" ${why?`disabled data-tip="${escHtml(why)}"`:onEv("click",["openAddServers",`${n.id}`])}>${lu("plus")}${i18n("Серверы")}</button>`)(srvLicReason(n.id)):""}
-        <button type="button" class="btn s" ${onEv("click",["goTab","flds"],["flNewFolder"])}>${lu("plus")}${i18n("Папка")}</button>
-        ${needsMet(["implements:vms.archive/1"])?archCreateBtn(n):""}
-        <span style="flex:1"></span>
-        <button type="button" class="btn s" data-needs="kind:domain/create" ${onEv("click",["addDomain"])}>${lu("plus")}${i18n("Домен")}</button>
-        <button type="button" class="btn s danger" data-needs="kind:domain/delete" ${onEv("click",["deleteDomain",`${n.id}`])} ${canDeleteDomain()?"":"disabled data-tip=\""+i18n("Последний домен удалить нельзя")+"\""}>${i18n("Удалить домен")}</button>
-      </div>`);
-  }
   if(handOf(n,"ipsrv")){
     if(tab==="rec")return nvrRecCardHtml(n);
     if(tab==="chan")return ipsChanHtml(n);
@@ -743,6 +686,65 @@ function formBase(n){
     return card("Динамик",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${devFld(n,"Имя","name",n.name)}${devFld(n,"Номер","channel",n.ch??"—")}${spkFields(n)}</div>${devParamsHtml(n)}${mvFieldHtml(n)}${spkTestHtml(n)}`)+spkFilesHtml(n);
   return card("Устройство",`${bdg(n)}${enabledToggleHtml(n)}<div class="g" style="margin-top:10px">${devFld(n,"Имя","name",n.name)}${fldRo("Тип",i18n(LB[n.type]||n.type))}${devFld(n,"Номер","channel",n.ch??"—")}${handOf(n,"mic")?micTypeFieldHtml(n):""}</div>${devParamsHtml(n)}${mvFieldHtml(n)}${relayTestHtml(n)}`)}
 
+// ── Карточка домена (core.domain/1): вкладки и тело вкладок ──
+// Вкладки домена; «Списки» и «Топологию» рисует ядро (form), срез «Хранилища» — тоже ядро (cardCoreView)
+function domTabs(n){return[["flds","Папки"],["gen","Общие"],["cams","Устройства"],["srvs","Серверы"],["lists","Списки"],["lic","Лицензии"],["topo","Топология"]].filter(([id])=>id==="lists"?lstOn():needsMet(DOMAIN_TAB_NEEDS[id]));}
+// Тело вкладок домена в formBase (ключ base)
+function domFormBase(n){
+  if(tab==="flds")return folderCardHtml(flHolder(n.id));
+  if(tab==="cams")return lanCardHtml(n);
+  // Ключ лицензии и его серийный номер — в карточке ключа (License.*): свойство домена license снято в 0.32.0
+  if(tab==="lic")return domLicHtml(n)+(licOfDomain(n)&&!licOfDomain(n).none?"":card("Лицензии",`<p class="sub">Лицензии выдаются на домен (кластер) и расходуются устройствами независимо от того, на каком сервере ведётся запись.</p>`))+
+    listCard({
+      key:"lic:"+n.id,
+      title:"Серверы домена",
+      items:n.servers,
+      text:s=>[locName(s),s.ip],
+      row:s=>`<div class="it" ${onEv("click",["pick",`${s.id}`])}><span>${ic("server")}</span><span>${escHtml(locName(s))}<small>${escHtml(s.ip||"")} · ${i18n("Не ограничено")}</small></span></div>`,
+      empty:"Нет серверов",
+      ph:"Имя или IP сервера…",
+      unit:"сервер|сервера|серверов"
+    });
+  if(tab==="srvs")return domainServersCard(n)+
+    (canCreateKind("archive")?`<p class="sub" data-arch-where>${i18n(n.servers.length?"Хранилище на дисках тоже создают здесь. В окне выбрать вид и сервер.":"Хранилищу на дисках нужен сервер. Сначала добавить сервер.")}</p>`:"")+
+    (!domainArchives(n.id).length&&!canDomainArch()?"":listCard({
+      key:"darc:"+n.id,
+      title:"Сетевые хранилища домена",
+      items:domainArchives(n.id),
+      text:a=>[locName(a),...archVols(a).map(v=>v.disk),archSize(a)],
+      row:a=>`<div class="it" ${onEv("click",["pick",`${a.id}`])}><span>${archIcon(a)}</span><span>${escHtml(locName(a))}<small>${escHtml(archKindTag(a))} · ${escHtml(archDiskLabel(a))} · ${archSize(a)} · ${archCameras(a.id).length} ${i18n("камер")}</small></span></div>`,
+      empty:"Сетевых хранилищ нет",
+      ph:"Имя или путь…",
+      unit:"хранилище|хранилища|хранилищ",
+      head:archCreateBtn(n)
+    }));
+  const hw=n.servers.reduce((a,s)=>a+(s.devices||[]).filter(x=>!handOf(x,"det")).length,0);// службы серверов домена
+  const unN=(n.unallocServers||[]).length,arcN=domainArchives(n.id).length;
+  const fldN=domainFolderInfo(n.id),devN=domainDeviceCount(n);
+  // Плитки и кнопки VMS — по тем же условиям, что вкладки области (DOMAIN_TAB_NEEDS): у оркестратора их нет
+  const onSrv=needsMet(DOMAIN_TAB_NEEDS.srvs),onCam=needsMet(DOMAIN_TAB_NEEDS.cams),onLic=needsMet(DOMAIN_TAB_NEEDS.lic);
+  // Заголовок блока — подпись вида области (у VMS «Домен», у оркестратора «Рабочее пространство»)
+  const areaLabel=KINDS.get(nodeKind(n))?.label;
+  return card(areaLabel?textOf(areaLabel):"Домен",`${bdg(n)}
+    <div class="g" style="margin-top:10px">${fldEdit("Имя",n.id,"name",locName(n))}</div>
+    <div class="mx" style="margin-top:10px">
+      ${onSrv?`<button type="button" class="mc" ${onEv("click",["goTab","srvs"])}><span>${i18n("Серверов")}</span><b>${n.servers.length}</b></button>
+      <button type="button" class="mc" ${onEv("click",["pick",`${unallocId(n.id)}`])}><span>${i18n("Нераспределённых")}</span><b>${unN}</b></button>
+      <button type="button" class="mc" ${onEv("click",["goTab","srvs"])}><span>${i18n("Служб на серверах")}</span><b>${hw}</b></button>
+      <button type="button" class="mc" ${onEv("click",["goTab","srvs"])}><span>${i18n("Сетевых хранилищ")}</span><b>${arcN}</b></button>`:""}
+      <button type="button" class="mc" ${onEv("click",["setSlice","cam"],["setGroup","folder"],["pick",`${n.id}`])}${fldN.title?` data-tip="${escHtml(fldN.title)}"`:""}><span>${i18n("Папок")}</span><b>${fldN.text}</b></button>
+      ${onCam?`<button type="button" class="mc" ${onEv("click",["setSlice","cam"],["setGroup","folder"],["pick",`${n.id}`])}><span>${i18n("Устройств")}</span><b>${devN}</b></button>`:""}
+      ${onLic?domLicTiles(n):""}
+    </div>`)+
+    card("Действия",`<div class="dom-acts">
+      ${onSrv?(why=>`<button type="button" class="btn s" ${why?`disabled data-tip="${escHtml(why)}"`:onEv("click",["openAddServers",`${n.id}`])}>${lu("plus")}${i18n("Серверы")}</button>`)(srvLicReason(n.id)):""}
+      <button type="button" class="btn s" ${onEv("click",["goTab","flds"],["flNewFolder"])}>${lu("plus")}${i18n("Папка")}</button>
+      ${needsMet(["implements:vms.archive/1"])?archCreateBtn(n):""}
+      <span style="flex:1"></span>
+      <button type="button" class="btn s" data-needs="kind:domain/create" ${onEv("click",["addDomain"])}>${lu("plus")}${i18n("Домен")}</button>
+      <button type="button" class="btn s danger" data-needs="kind:domain/delete" ${onEv("click",["deleteDomain",`${n.id}`])} ${canDeleteDomain()?"":"disabled data-tip=\""+i18n("Последний домен удалить нельзя")+"\""}>${i18n("Удалить домен")}</button>
+    </div>`);
+}
 // ── Порт сервера и лицензия домена: общее карточки сервера, домена и «Опций» ──
 function srvPortOf(s){return Number(s.port??kindProps(nodeKind(s)).port?.default??20111)}
 // Лицензия домена: карточка домена и карточка сервера берут тот же ключ, что и раздел «Опции» → «Лицензии»

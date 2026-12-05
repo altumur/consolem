@@ -297,10 +297,10 @@ function typeIn(n,list){return!!n&&(list.has?list.has(n.type):list.includes(n.ty
 //     разметку и своё состояние — их нет, ничего не делает. plan.callRun ядро зовёт у той карточки, чей plan.callOf вернул истину.
 //   Общая уборка черновика (открытые блоки, снимки драйвера и мест) — в ядре (cardDraftForget), а не в plan.restore: без
 //   карточки она тоже нужна. Черновик своих блоков (веб-сервер и журнал сервера) карточка убирает в plan.restore.
-// Экраны ядра поверх узла с карточкой рисует ядро, есть карточка или нет (cardCoreView): нераспределённый сервер, сервер
-// в срезе «Хранилища».
+// Экраны ядра поверх узла с карточкой рисует ядро, есть карточка или нет (cardCoreView): нераспределённый сервер, домен и
+// сервер в срезе «Хранилища».
 // Экраны, чью карточку объекта рисует карточка из cards/: без регистрации — базовая форма по схеме вида на unitProps (cardMissing)
-const CARD_SCREENS=new Set(["camera","server","det"]);
+const CARD_SCREENS=new Set(["camera","server","det","domain"]);
 const CARD_KEYS=new Set(["screen","tabs","form","base","text","check","plan","ops","acts","frame","drv","has"]);
 const CARDS=new Map();   // экран → регистрация
 const CARD_PROFILES=new Set();
@@ -314,8 +314,8 @@ function cardRegister(profile,spec){
 function cardRegistered(screen){return CARDS.has(screen)}
 function cardFor(n){return!n||isSchemaNode(n)?null:CARDS.get(n.type)||null}
 function cardMissing(n){return!!n&&!isSchemaNode(n)&&CARD_SCREENS.has(n.type)&&!CARDS.has(n.type)}
-// Нераспределённый сервер (домен ещё не принял его) и сервер в срезе «Хранилища» (таблица хранилищ места) — экраны ядра
-function cardCoreView(n){return!!n&&handOf(n,"server")&&(isUnallocated(n.id)||archScope(n))}
+// Нераспределённый сервер (домен ещё не принял его), домен и сервер в срезе «Хранилища» (таблица хранилищ места) — экраны ядра
+function cardCoreView(n){return!!n&&(archScope(n)||handOf(n,"server")&&isUnallocated(n.id))}
 // Функция карточки узла по пути «plan.rows» или null; у всех карточек — список
 function cardFn(n,path){const [a,b]=path.split("."),c=cardFor(n),f=b?c?.[a]?.[b]:c?.[a];return typeof f==="function"?f:null}
 function cardFns(path){const [a,b]=path.split(".");return[...CARDS.values()].map(c=>b?c[a]?.[b]:c[a]).filter(f=>typeof f==="function")}
