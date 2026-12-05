@@ -110,7 +110,7 @@ function posRawLines(n){return(posRaw.get(n.id)?.items||[]).map(x=>x.text)}
 // Чек в предпросмотре: строки от кассы → границы чека → подсветка. Совпадение — посимвольно, как на сервере
 function posHas(line,w,cs){return cs?line.includes(w):line.toLowerCase().includes(w.toLowerCase())}
 function posBounds(n,lines){
-  const cs=posVal(n,"ignoreCase")===false,find1=(ws,from)=>lines.findIndex((t,i)=>i>=from&&ws.some(w=>w&&posHas(t,w,cs)));
+  const cs=posVal(n,"ignoreCase")===false,find1=(posWs,from)=>lines.findIndex((t,i)=>i>=from&&posWs.some(w=>w&&posHas(t,w,cs)));
   const start=n.receiptStartWords||[],end=n.receiptEndWords||[];
   const s=start.length?find1(start,0):-1,e=end.length&&!posByStart(n)?find1(end,Math.max(0,s)):-1;
   return{s,e};
@@ -122,14 +122,14 @@ function posLines(n,lines){
   return out;
 }
 function posHi(n,t){
-  const ws=(n.words||[]).filter(w=>w.msg),cs=w=>!!w.caseSensitive;
+  const posWs=(n.words||[]).filter(w=>w.msg),cs=w=>!!w.caseSensitive;
   const bgOf=w=>w.bgEnabled===false?"transparent":colorFull(w.bg);
-  const whole=ws.find(w=>w.wholeLine&&posHas(t,w.msg,cs(w)));
+  const whole=posWs.find(w=>w.wholeLine&&posHas(t,w.msg,cs(w)));
   if(whole)return`<mark style="color:${colorFull(whole.color)};background:${bgOf(whole)}">${escHtml(t)}</mark>`;
   // Совпадения ищем в простом тексте, HTML собираем один раз: иначе следующее слово найдётся внутри разметки предыдущего.
   // При наложении побеждает слово выше в списке
   const own=new Array(t.length).fill(null);
-  ws.forEach(w=>{
+  posWs.forEach(w=>{
     const hay=cs(w)?t:t.toLowerCase(),nd=cs(w)?w.msg:w.msg.toLowerCase();
     for(let at=hay.indexOf(nd);at>=0;at=hay.indexOf(nd,at+nd.length))
       if(own.slice(at,at+nd.length).every(x=>!x))own.fill(w,at,at+nd.length);
@@ -295,10 +295,10 @@ function posShowCard(n){
   return card("Показ чека",`<div class="g">${pfw(n,"overlayDelayMs",fld("Задержка, мс","","number"))}</div>${pfw(n,"overlayDurationSec",posDurHtml())}`);
 }
 function posWordsCard(n){
-  const ws=n.words||[];
+  const posWs=n.words||[];
   return card("Подсветка слов",`<table class="ca-tbl pos-wtbl"><colgroup><col><col style="width:46px"><col style="width:74px"><col style="width:38px"></colgroup>
     <thead><tr><th>${i18n("Слово")}</th><th>${i18n("Цвет")}</th><th>${i18n("Фон")}</th><th></th></tr></thead><tbody>
-    ${ws.map((w,i)=>{const bg=w.bgEnabled!==false;return`<tr data-word="${i}"><td><input value="${escHtml(w.msg)}" aria-label="${i18n("Слово")}" ${onEv("change",["wordSet",`${n.id}`,i,"msg",onEv.value])}>
+    ${posWs.map((w,i)=>{const bg=w.bgEnabled!==false;return`<tr data-word="${i}"><td><input value="${escHtml(w.msg)}" aria-label="${i18n("Слово")}" ${onEv("change",["wordSet",`${n.id}`,i,"msg",onEv.value])}>
         <div class="pos-wopt"><label class="chk" data-tip="${i18n("Различать заглавные и строчные буквы")}"><input type="checkbox" ${w.caseSensitive?"checked":""} ${onEv("change",["wordFlag",`${n.id}`,i,"caseSensitive"])}> ${i18n("С учётом регистра")}</label>
         <label class="chk" data-tip="${i18n("Выделить цветом всю строку чека, в которой есть слово")}"><input type="checkbox" ${w.wholeLine?"checked":""} ${onEv("change",["wordFlag",`${n.id}`,i,"wholeLine"])}> ${i18n("Вся строка")}</label></div></td>
       <td><input type="color" class="pos-sw" value="${escHtml(colorFull(w.color))}" aria-label="${i18n("Цвет текста")}" data-tip="${i18n("Выбрать цвет текста")}" ${onEv("change",["wordSet",`${n.id}`,i,"color",onEv.value])}></td>
@@ -397,6 +397,14 @@ function wordsEdit(id,fn){const n=find(id)?.n;if(!n)return;n.words=fn((n.words||
 function wordSet(id,i,k,v){wordsEdit(id,l=>{if(l[i])l[i][k]=k==="msg"?String(v).trim():v;return l})}
 function wordAdd(id){wordsEdit(id,l=>l.concat({msg:`${i18n("Слово")} ${l.length+1}`,color:"#ff4444",bg:"#000000"}))}
 function wordDel(id,i){wordsEdit(id,l=>l.filter((w,j)=>j!==i))}
+// ── Карточка POS-устройства (vms.pos/1): вкладки и тело вкладок ──
+// Вкладки источника событий: «Подключение» и «Титры»
+function posTabs(n){return[["gen","Подключение"],["overlay","Титры"]];}
+// Тело вкладок источника событий в formBase (ключ base): «Титры» и «Подключение»
+function posFormBase(n){
+  if(tab==="overlay")return posTitlesHtml(n);
+  return posConnHtml(n)
+}
 // ── Единицы СКУД ──────────────────────────────────────────────────────────
 function unitOptionsOf(n){for(let p=n;p;p=find(p.id)?.p)if(p.unitOptions)return p.unitOptions;return[]}
 function unitOption(n){return n?unitOptionsOf(find(n.id)?.p||n).find(o=>o.model===n.model&&o.type===n.type)||null:null}
@@ -586,9 +594,6 @@ function formBase(n){
     return card("Найденные серверы",unallocServersHtml(n.domainId),
       `<button type="button" class="ch-act" data-tip="Обновить список" ${onEv("click",["refreshUnalloc",`${n.domainId}`])}>${lu("refresh-cw")}Обновить</button>`);
   }
-  if(handOf(n,"eventsrc")){
-    if(tab==="overlay")return posTitlesHtml(n);
-    return posConnHtml(n)}
   if(handOf(n,"acfa")){
     const nested=!!find(n.id)?.p;
     // Виды подобъектов — из описания вида: контроллер, датчик, замок, шлейф, зона, группа зон. Вид без своей подписи в LB (зона,

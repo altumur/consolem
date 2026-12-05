@@ -879,7 +879,6 @@ function tabsForHand(n){
   if(handOf(n,"folder"))return[];
   {const t=cardTabs(n);if(t)return t}
   // Регистратор (прототип 65): вкладки как у камеры. «Каналы» — таблица его камер и каналов вместо списка «Дочерние»
-  if(handOf(n,"eventsrc"))return[["gen","Подключение"],["overlay","Титры"]];
   if(handOf(n,"acfa"))return[["gen","Подключение"],["kids","Подобъекты"]];
   if(handOf(n,"kbd"))return[["gen","Подключение"],["btn","Кнопки"]];
   return[["gen","Основные"]];
