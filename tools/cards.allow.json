@@ -1615,6 +1615,74 @@
     {
       "from": "cards/vms.talk.js",
       "to": "spkVal"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "archAddr"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "archById"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "archKindLabel"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "archServer"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "archSpec"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "archVols"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "deleteVolume"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "protoRecText"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "volById"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "volDelWhy"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "volFieldsHtml"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "volFormatEnd"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "volFormatting"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "volRec"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "volSet"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "volSpec"
+    },
+    {
+      "from": "cards/vms.volume.js",
+      "to": "volStateText"
     }
   ]
 }

@@ -8,7 +8,7 @@
    Новая карточка — строка в CARD_SCREEN: файл карточки → экран ядра, который она регистрирует, или массив экранов (один
    профиль на несколько экранов, cardRegister со screen-массивом): сценарий проверяет каждый экран. */
 UiCheck(async ({ ok, until }) => {
-  const CARD_SCREEN = { "cards/vms.camera.js": "camera", "cards/vms.server.js": "server", "cards/vms.detector.js": "det", "cards/core.domain.js": "domain", "cards/ipsrv.js": "ipsrv", "cards/vms.archive.js": "archive", "cards/channel.js": "channel", "cards/export.js": "export", "cards/email.js": "email", "cards/sms.js": "sms", "cards/vms.pos.js": "eventsrc", "cards/vms.input.js": "kbd", "cards/vms.talk.js": "spk" };
+  const CARD_SCREEN = { "cards/vms.camera.js": "camera", "cards/vms.server.js": "server", "cards/vms.detector.js": "det", "cards/core.domain.js": "domain", "cards/ipsrv.js": "ipsrv", "cards/vms.archive.js": "archive", "cards/channel.js": "channel", "cards/export.js": "export", "cards/email.js": "email", "cards/sms.js": "sms", "cards/vms.pos.js": "eventsrc", "cards/vms.input.js": "kbd", "cards/vms.talk.js": "spk", "cards/vms.volume.js": "vol" };
   const main = () => document.getElementById("main");
   const cardTags = () => [...document.querySelectorAll("script[src]")].map((s) => s.getAttribute("src").split("?")[0])
     .filter((p) => /^(?:proto-\d+\/)?cards\//.test(p));
@@ -47,6 +47,8 @@ UiCheck(async ({ ok, until }) => {
     walkAll((x) => { if (!n && handOf(x, scr)) n = x; });
     // Хранилища дерево показывает только в срезе «Хранилища»: walkAll их не обходит — узел берётся из arch после среза
     if (!n && scr === "archive") { goApp("hw"); setSlice("arch"); n = arch.map((a) => find(a.id)?.n).find((x) => handOf(x, scr)) || null; }
+    // Томов walkAll тоже не обходит: узел — из томов хранилищ после среза «Хранилища»
+    if (!n && scr === "vol") { goApp("hw"); setSlice("arch"); n = arch.flatMap((a) => archVols(a)).map((v) => find(v.id)?.n).find((x) => handOf(x, scr)) || null; }
     ok(!!n, `в наборе есть объект экрана ${scr}, и handOf(n, "${scr}") без карточки — истина`);
     if (!n) return;
     goApp("hw");
