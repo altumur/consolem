@@ -257,6 +257,15 @@ function typeIn(n,list){return!!n&&(list.has?list.has(n.type):list.includes(n.ty
 //   plan.rows/commit/restore/leave/callOf/callRun/streams/dirty/sendOff — план и черновик; ops.<группа> — копирование настроек;
 //   acts.ctx(n,act,items) — пункты правого клика; frame.sync/stop — живой кадр; drv.after(n,group,fs) — что под группой
 //   параметров драйвера; has.<что>(n) — есть ли у объекта возможность.
+// Кого ядро зовёт:
+//   - только карточку узла (cardFn, cardOp, cardHas — по экрану n.type): tabs, form, base, text, check, ops, acts, drv, has,
+//     plan.streams, plan.dirty, plan.sendOff;
+//   - все зарегистрированные карточки подряд (cardFns), для любого узла: plan.rows(n,out), plan.commit(id), plan.restore(id),
+//     plan.leave(id), plan.callOf(r), frame.sync(), frame.stop(). Такая функция сама проверяет, что узел, id или строка плана —
+//     её: чужой узел — ничего не делает (plan.rows не пишет строк, plan.callOf — ложь); frame.* трогает только свою
+//     разметку и своё состояние — их нет, ничего не делает. plan.callRun ядро зовёт у той карточки, чей plan.callOf вернул истину.
+//   Общая уборка черновика (открытые блоки, снимки драйвера и мест, черновики веб-сервера) — в ядре (cardDraftForget),
+//   а не в plan.restore: без карточки она тоже нужна.
 // Экраны, чью карточку объекта рисует карточка из cards/: без регистрации — базовая форма по схеме вида на unitProps (cardMissing)
 const CARD_SCREENS=new Set(["camera"]);
 const CARD_KEYS=new Set(["screen","tabs","form","base","text","check","plan","ops","acts","frame","drv","has"]);
