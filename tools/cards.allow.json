@@ -487,6 +487,134 @@
     {
       "from": "assets/tour-demos.js",
       "to": "ttRepaint"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "accFlash"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "accGo"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "archCameras"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "archCreateBtn"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "archDiskLabel"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "archIcon"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "archKindTag"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "archSize"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "archUsed"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "archUsedOff"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "archVols"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "cvCfg"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "g7Html"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "gpuId"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "isRecording"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "lanForTab"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "licCamFeat"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "licDomRest"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "licGoAll"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "licKeyName"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "licOfDomain"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "licPageOn"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "licShortState"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "licTot"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "listCard"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "openW"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "ruleUsesFor"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "serverArchives"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "serverGpu"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "spBtn"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "spHas"
+    },
+    {
+      "from": "cards/vms.server.js",
+      "to": "srvPortOf"
     }
   ]
 }
