@@ -175,8 +175,6 @@ document.addEventListener("keydown",e=>{
 
 // Старт: данные с сервера, затем первая отрисовка. Раскрыто — по treeOpenDefault (небольшие домены и домен
 // открытого объекта) и то, что человек раскрыл раньше (TREE_OPEN_LS).
-// ── СКУД регистрируется из ядра на четыре экрана (до выноса в cards/vms.acs.js) ──
-cardRegister("vms.acs/1",{screen:["acfa","acfa_sensor","acfa_lock","acfa_fence"],tabs:acsTabs,base:acsFormBase});
 window.appReady=capsLoad().then(()=>Promise.all([hwLoad(),appLoad()])).then(autoLoad).then(async()=>{
   sel=domains[0]?.id||null;appSel.srvs=sel;
   // Короткое дерево при первом входе; дальше — как оставил пользователь.
