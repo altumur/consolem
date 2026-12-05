@@ -7,7 +7,7 @@
    Самопроверка (?selftest) тегов не убирает: каждый тег cards/ страницы есть в CARD_SCREEN, и его экран зарегистрирован.
    Новая карточка — строка в CARD_SCREEN: файл карточки → экран ядра, который она регистрирует. */
 UiCheck(async ({ ok, until }) => {
-  const CARD_SCREEN = { "cards/vms.camera.js": "camera", "cards/vms.server.js": "server", "cards/vms.detector.js": "det", "cards/core.domain.js": "domain", "cards/ipsrv.js": "ipsrv" };
+  const CARD_SCREEN = { "cards/vms.camera.js": "camera", "cards/vms.server.js": "server", "cards/vms.detector.js": "det", "cards/core.domain.js": "domain", "cards/ipsrv.js": "ipsrv", "cards/vms.archive.js": "archive" };
   const main = () => document.getElementById("main");
   const cardTags = () => [...document.querySelectorAll("script[src]")].map((s) => s.getAttribute("src").split("?")[0])
     .filter((p) => /^(?:proto-\d+\/)?cards\//.test(p));
@@ -41,6 +41,8 @@ UiCheck(async ({ ok, until }) => {
   // Объект экрана: экран остаётся (ядро видит его как прежде), карточка объекта — форма по схеме
   let n = null;
   walkAll((x) => { if (!n && handOf(x, scr)) n = x; });
+  // Хранилища дерево показывает только в срезе «Хранилища»: walkAll их не обходит — узел берётся из arch после среза
+  if (!n && scr === "archive") { goApp("hw"); setSlice("arch"); n = arch.map((a) => find(a.id)?.n).find((x) => handOf(x, scr)) || null; }
   ok(!!n, `в наборе есть объект экрана ${scr}, и handOf(n, "${scr}") без карточки — истина`);
   if (!n) return;
   goApp("hw");

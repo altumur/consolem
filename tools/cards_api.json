@@ -202,6 +202,7 @@
     "streamDel",
     "streamRec",
     "SVC_TYPES",
+    "swCol",
     "sys",
     "tab",
     "tctxItem",

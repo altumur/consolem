@@ -1379,6 +1379,106 @@
     {
       "from": "cards/ipsrv.js",
       "to": "tsSetKey"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "addVolume"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "ARCH_AUTO_HINT"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "ARCH_STORAGE"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archAddr"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archById"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archCameras"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archDomain"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archIsNetwork"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archKindLabel"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archModeOpts"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archNoCams"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archRowOk"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archServer"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archSize"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archSpec"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archUsed"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archUsedOff"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "archVols"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "edgeArchHtml"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "edgeOn"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "lanCardHtml"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "listCard"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "volDesc"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "volLabel"
+    },
+    {
+      "from": "cards/vms.archive.js",
+      "to": "volStateText"
     }
   ]
 }
