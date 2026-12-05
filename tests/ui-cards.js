@@ -35,6 +35,14 @@ UiCheck(async ({ ok, until, absent }) => {
     pick(cam.id, { force: true, tab: "gen" });
     ok(await until(() => sel === cam.id && !!main().querySelector("[data-schema-card]")), "без регистрации карточку камеры показывает базовая форма по схеме вида");
     ok(cardText(cam, "overlayTexts", []) === null && cardForm(cam, "ptz") === null, "без регистрации cardText и cardForm — null");
+    // Общая уборка черновика — в ядре: «Сбросить» у сервера закрывает его блоки и забывает черновик веб-сервера и журнала
+    pick(srv.id, { force: true });
+    await until(() => sel === srv.id);
+    setD(true);
+    ok(cardDraft?.id === srv.id, "у сервера есть черновик карточки");
+    csEdit.add(srv.id + ":t"); webStore.set(srv.id, {}); srvLogDraft.set(srv.id, {});
+    cardRestore();
+    ok(!csEdit.has(srv.id + ":t") && !webStore.has(srv.id) && !srvLogDraft.has(srv.id), "без регистрации камеры «Сбросить» у сервера убирает его черновик (cardRestore ядра)");
   } finally {
     CARDS.set("camera", reg);
   }

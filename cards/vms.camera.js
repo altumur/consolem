@@ -2562,18 +2562,15 @@ function camPlanRows(n,out){
 function camPlanCommit(id){
   // После применённого сброса камера сообщает то, что консоль в неё записала (заглушка camDevStub; сервер без полей профиля vms.camera/1 1.6)
   const n=find(id)?.n;if(n&&camPlanBase.get(id)?.act==="reset")camDevRep.set(id,{cv:cardClone({v:cvCfgOf(n).streams}).v,drv:{}});
-  camPlanBase.delete(id);webPlanForget(id);
+  camPlanBase.delete(id);
 }
 // «Сбросить» и уход с черновиком: заглушки — к значениям до плана, открытые блоки камеры закрываются
 function camPlanRestore(id){
   const n=find(id)?.n,b=camPlanBase.get(id);
-  drvSnap.delete(id);
   if(n&&b?.cv){const cur=cvCfgOf(n).streams;Object.keys(b.cv).forEach(sid=>{cur[sid]=b.cv[sid]})}
   if(cvCalib?.id===id)cvCalib=null;
   ttErrs.delete(id);
-  camPlanBase.delete(id);cvSnap.delete(id);csPlaceSnap.delete(id);csSwSnap.delete(id);webPlanForget(id);
-  csBlkSnap.forEach((v,k)=>{if(k.startsWith(id+":"))csBlkSnap.delete(k)});
-  [...csEdit].forEach(k=>{if(k.startsWith(id+":"))csEdit.delete(k)});
+  camPlanBase.delete(id);cvSnap.delete(id);
 }
 // ── Камера: сброс к умолчаниям и загрузка настроек с устройства ──
 // Axxon One: кнопка Reset в карточке устройства → «Reset parameters to default values» или «Download configuration from device» → Apply.

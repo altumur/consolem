@@ -486,6 +486,13 @@ function cardRestoreNode(live,snap){
     live.devices.forEach(d=>cardRestoreNode(d,sk.get(d.id)));
   }
 }
+// Общее всех карточек объекта: открытые блоки, снимки параметров драйвера, места и переключателей, черновики веб-сервера
+// и журнала сервера верны только для этого черновика — после «Сбросить» или «Применить» уходят (у камеры — ещё plan.restore)
+function cardDraftForget(id){
+  drvSnap.delete(id);csPlaceSnap.delete(id);csSwSnap.delete(id);webPlanForget(id);
+  csBlkSnap.forEach((v,k)=>{if(k.startsWith(id+":"))csBlkSnap.delete(k)});
+  [...csEdit].forEach(k=>{if(k.startsWith(id+":"))csEdit.delete(k)});
+}
 function cardRestore(){
   if(!cardDraft)return;
   const n=find(cardDraft.id)?.n;if(n){cardRestoreNode(n,cardDraft.snap);if(cardDraft.folders)cardSetFolders(n.id,cardDraft.folders)}
@@ -496,6 +503,7 @@ function cardRestore(){
   // Значения в блоках камеры верны только для этого черновика: после «Сбросить» или «Применить» открытые блоки закрываются,
   // заглушки (параметры драйвера, кодек и битрейт потоков, туры) возвращаются к значениям до плана
   cardFns("plan.restore").forEach(f=>f(cardDraft.id));
+  cardDraftForget(cardDraft.id);
   cardDraft=null;cardBase=null;dirty=false;
   treeMatchCache.clear();searchMatchCache.clear();
 }
