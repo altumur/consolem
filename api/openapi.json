@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Конфигуратор — API",
-    "version": "0.64.0",
+    "version": "0.65.0",
     "description": "Контракт конфигуратора: всё, что интерфейс читает и меняет. Источник истины: встроенный сервер прототипа (api/server.js) и бэкенд отвечают по нему. Договорённости — api/README.md: версии записей (ETag / If-Match, 428, 412), ошибки application/problem+json с машинным code, групповые операции с частичным успехом и idempotencyKey, поток событий SSE. Система может поддерживать не весь контракт: что она умеет — GET /reference → capabilities; остальные операции отвечают 404 NO_ROUTE, неподдержанные виды устройств и настройки — 422 NOT_SUPPORTED. Операции с тегом test-support есть только на тестовом стенде. Форма работает с одним адресом входа, другой — только если этот недоступен. Список операций, откат и память idempotencyKey у каждого адреса свои: после 5xx и смены адреса запись сперва перечитывается. Версия одной записи на разных адресах может отличаться: 412 и перечитывание. У изменений чужого кластера at — время, когда их увидели.",
     "license": {
       "name": "Внутренний документ",
@@ -4651,6 +4651,14 @@
                       "type": "integer",
                       "minimum": 0,
                       "description": "Сколько детей у раскрытого родителя, одно чтение на узел. У папки — сумма по членам"
+                    },
+                    "unavailable": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "$ref": "#/components/schemas/SourceUnavailable"
+                      },
+                      "description": "С 0.65.0 (запрос w2c 110522Z): часть источников не ответила, ответ неполный. items и total — только то, что пришло; nextCursor — как обычно. Поле есть на каждой странице, пока источник молчит. Это не ошибка: повторять запрос не нужно. Нет поля — ответили все"
                     }
                   },
                   "additionalProperties": false,
@@ -4720,6 +4728,14 @@
                       "items": {
                         "$ref": "#/components/schemas/TreePath"
                       }
+                    },
+                    "unavailable": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "$ref": "#/components/schemas/SourceUnavailable"
+                      },
+                      "description": "С 0.65.0 (запрос w2c 110522Z): часть источников не ответила, ответ неполный. items и total — только то, что пришло; nextCursor — как обычно. Поле есть на каждой странице, пока источник молчит. Это не ошибка: повторять запрос не нужно. Нет поля — ответили все"
                     }
                   }
                 }
@@ -6014,6 +6030,14 @@
                     "total": {
                       "type": "integer",
                       "minimum": 0
+                    },
+                    "unavailable": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "$ref": "#/components/schemas/SourceUnavailable"
+                      },
+                      "description": "С 0.65.0 (запрос w2c 110522Z): часть источников не ответила, ответ неполный. items и total — только то, что пришло; nextCursor — как обычно. Поле есть на каждой странице, пока источник молчит. Это не ошибка: повторять запрос не нужно. Нет поля — ответили все"
                     }
                   }
                 }
@@ -8741,6 +8765,43 @@
             "$ref": "#/components/responses/Problem"
           },
           "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/test/partial": {
+      "post": {
+        "operationId": "testPartial",
+        "tags": [
+          "test-support"
+        ],
+        "summary": "Стенд: частичный ответ списка объектов и дерева",
+        "description": "Только тестовый стенд (с 0.65.0, запрос w2c 110522Z). Пока список не пустой, ответы 200 на GET /units (и поиск q, и ids), GET /tree/children и GET /tree/paths несут unavailable — этот список, как бэкенд, у которого часть источников не ответила. Стенд объекты не прячет: items и total те же, что без пометки. GET /units/{uid} пометку не несёт. Пустой список и POST /test/reset — пометки нет. Без ключа служебных операций — 404 TEST_SUPPORT_OFF",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestPartialRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Готово"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
             "$ref": "#/components/responses/Problem"
           },
           "default": {
@@ -21702,6 +21763,47 @@
           }
         },
         "x-layer": "video"
+      },
+      "SourceUnavailable": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "what",
+          "id"
+        ],
+        "description": "С 0.65.0 (запрос w2c 110522Z): источник, который не ответил на чтение списка объектов или дерева. Что именно — бэкенд называет сам",
+        "properties": {
+          "what": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Что не ответило, словом бэкенда (server, cluster, domain…). Без перечисления: незнакомое слово клиент показывает как есть"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Чей это источник: uid объекта или другой номер бэкенда"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Словами для оператора. Нет — причину бэкенд не знает"
+          }
+        }
+      },
+      "TestPartialRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "unavailable"
+        ],
+        "properties": {
+          "unavailable": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceUnavailable"
+            },
+            "description": "Что стенд назовёт не ответившим. Пустой список — все отвечают"
+          }
+        }
       }
     }
   }

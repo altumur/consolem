@@ -2996,6 +2996,8 @@ window.I18N_EN={
 "в то же время":"at the same time",
 "Кто":"Who",
 "Бэкенд запускается, повторяем через":"Backend is starting, retrying in",
+"Не все источники ответили. Список может быть неполным.":"Not all sources answered. The list can be incomplete.",
+"Что не ответило":"What did not answer",
 "бэкенд ещё запускается, повторите позже":"backend is still starting, try again later",
 "это операция другого пользователя: отменить и повторить можно только свои":"this is another user's operation: you can undo and redo only your own",
 "Случилось":"Occurred",

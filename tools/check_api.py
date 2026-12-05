@@ -341,7 +341,7 @@ BRIDGE_CLOSED = {
     "stream": "поток — вместо него сообщение subscribe", "putStreamWatch": "поток — вместо него сообщение subscribe",
     "assistTurn": "ассистент — служебное",
     "testReset": _TEST, "testClock": _TEST, "testEvent": _TEST, "testStreamElsewhere": _TEST, "testPutKind": _TEST,
-    "testActAs": _TEST, "testWarmup": _TEST,
+    "testActAs": _TEST, "testWarmup": _TEST, "testPartial": _TEST,
 }
 
 

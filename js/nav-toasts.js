@@ -1301,7 +1301,7 @@ function aside(){
       <div class="filt-tags" id="filtTags">${tagsHtml()}</div>
       <div class="filt-hint" id="filtHint" aria-live="polite">${filtHintHtml()}</div>
       ${filtPopHtml()}
-    </div></div><div class="tree" id="tree" ${onEv("contextmenu",["treeRowCtx",onEv.event])}></div>
+    </div></div>${partNoteHtml()}<div class="tree" id="tree" ${onEv("contextmenu",["treeRowCtx",onEv.event])}></div>
     <div class="sel-bar" id="selBar" role="toolbar" aria-label="${i18n("Отмеченные объекты")}" hidden></div></div>`:"";
   const srvScope="";
   // Дерево и избранное наполняются после перестройки панели, поэтому и
@@ -1310,7 +1310,7 @@ function aside(){
   const ast=akey===asideSeen.key?viewState(host):null;
   const ahtml=(app==="hw"
     ?`${gearScope}${gearBody}<div class="fav-wrap" id="favWrap"></div>`
-    :`${srvScope}<div class="box">${asideAdd()}</div><div class="tree" id="tree"></div>`);
+    :`${srvScope}<div class="box">${asideAdd()}</div>${partNoteHtml()}<div class="tree" id="tree"></div>`);
   const askip=akey===asideSeen.key&&ahtml===asideSeen.html;
   if(!askip){paintBusy++;try{host.innerHTML=ahtml}finally{paintBusy--}asideSeen.key=akey;asideSeen.html=ahtml}
   document.documentElement.style.setProperty("--aw",asideW+"px");

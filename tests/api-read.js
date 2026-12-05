@@ -76,6 +76,32 @@
     await env.ok("POST", "/test/warmup", { seconds: 0 });
   }, { needs: ["listUnits", "getUnit", "getMe", "testWarmup"] });
 
+  // С 0.65.0 (запрос w2c 110522Z, partial-units-tree): часть источников не ответила — ответ 200 с необязательным unavailable
+  // у GET /units, /tree/children, /tree/paths. Это не ошибка. Частичный ответ стенда — POST /test/partial
+  test("Частичный ответ: unavailable у списка объектов, поиска, детей и цепочек дерева; у GET /units/{uid} нет; пустой список — нет", async () => {
+    const env = await makeEnv();
+    const u = (await env.ok("GET", "/units?limit=1")).items[0];
+    const layout = ((await env.ok("GET", "/kinds")).layouts || [])[0];
+    const gone = [{ what: "server", id: "srv-x", reason: "Нет связи" }, { what: "cluster", id: "c-2" }];
+    const reads = [
+      "/units?limit=1",
+      `/units?q=${encodeURIComponent(u.name)}&limit=1`,
+      `/units?ids=${u.uid}`,
+      ...(layout ? [`/tree/children?layout=${layout.id}`, `/tree/paths?layout=${layout.id}&ids=${u.uid}`] : []),
+    ];
+    for (const path of reads) assert.eq((await env.ok("GET", path)).unavailable, undefined, `${path}: без пометки поля нет`);
+    assert.status(await env.call("POST", "/test/partial", { unavailable: gone }), 204, null, "пометка включена");
+    for (const path of reads) {
+      const b = await env.ok("GET", path);
+      assert.eq(JSON.stringify(b.unavailable), JSON.stringify(gone), `${path}: unavailable — что не ответило`);
+      assert.ok(Array.isArray(b.items), `${path}: items есть`);
+    }
+    assert.eq((await env.ok("GET", `/units/${u.uid}`)).unavailable, undefined, "объект по uid пометки не несёт");
+    assert.status(await env.call("POST", "/test/partial", { unavailable: [{ what: "server" }] }), 422, "VALIDATION_FAILED", "без id — отказ");
+    assert.status(await env.call("POST", "/test/partial", { unavailable: [] }), 204, null, "пометка снята");
+    for (const path of reads) assert.eq((await env.ok("GET", path)).unavailable, undefined, `${path}: снова без пометки`);
+  }, { needs: ["listUnits", "getUnit", "listKinds", "getTreeChildren", "getTreePaths", "testPartial"] });
+
   // С 0.51.0 (запрос ngp 105437Z, operation-undo-scope): смена пользователя сессии стенда без сброса данных. Тест без камер —
   // на любой системе; что от автора зависит стопка отмены, проверяет api-hardware.js
   test("Стенд: act-as — запросы идут от другого пользователя (GET /me), данные не сброшены; неизвестный логин — 404 NOT_FOUND", async () => {

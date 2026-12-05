@@ -650,6 +650,11 @@ td.fl-nm>.fl-nm-ic{display:inline-flex;vertical-align:middle;margin-right:8px}
 .nt{padding:10px;background:var(--one-info-bg);border:1px solid var(--one-info-icon);border-radius:var(--one-radius-container);color:var(--x-link);margin-bottom:12px;font-size:12px}
 .nt.err{background:var(--one-danger-bg);border-color:var(--one-danger);color:var(--one-danger-text)}
 .nt.ok{background:var(--one-success-bg);border-color:var(--one-success-icon);color:var(--one-success-text)}
+.nt.warn{background:var(--one-warning-bg);border-color:var(--one-warning-icon);color:var(--one-warning-text)}
+/* Часть источников не ответила (запрос w2c 110522Z): плашка над деревом, перечень по кнопке */
+.part-note{margin:0 8px 8px}
+.part-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.part-head .lk{flex:none;white-space:nowrap;color:inherit;text-decoration:underline}
+.part-list{margin:8px 0 0;padding-left:16px}
 /* Своя страница подсистемы: место в карточке и док рамки вне #main (раздел «Своя страница подсистемы: рамка и протокол setup/1»).
    Высота места меняется плавно; док ниже меню и модальных окон (z-index от 19) */
 .sui-slot{box-sizing:border-box;display:flex;align-items:center;justify-content:center;min-height:80px;margin-bottom:12px;border:1px solid var(--one-border);border-radius:var(--one-radius-container);transition:height .2s ease}

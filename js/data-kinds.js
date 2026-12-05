@@ -26,13 +26,40 @@ function apiStarting(sec){
   toastList.filter(t=>t.text.startsWith(head)).forEach(toastDrop);
   toast(`${head} ${sec} ${i18n("с")}`);
 }
+// Часть источников не ответила (запрос w2c 110522Z, контракт 0.65.0): ответ списка объектов или дерева с unavailable — не
+// ошибка. Плашка над деревом стоит, пока чтения приходят с пометкой; чтение без неё плашку снимает. Перечень — по кнопке
+let partGone=null,partOpen=false;
+const PART_WHAT={server:"Сервер",cluster:"Кластер",domain:"Домен",volume:"Том",archive:"Архив"};
+function apiPartial(gone){
+  const key=g=>JSON.stringify(g||null);
+  if(key(gone)===key(partGone))return;
+  partGone=gone;if(!gone)partOpen=false;
+  partNotePaint();
+}
+function partNoteWords(g){
+  const n=find(g.id)?.n;
+  return`${PART_WHAT[g.what]?i18n(PART_WHAT[g.what]):g.what} «${n?locName(n):g.id}»${g.reason?`: ${g.reason}`:""}`;
+}
+function partNoteHtml(){
+  if(!partGone)return`<div class="nt warn part-note" id="partNote" hidden></div>`;
+  return`<div class="nt warn part-note" id="partNote" role="status">
+    <div class="part-head"><span>${i18n("Не все источники ответили. Список может быть неполным.")}</span>
+    <button type="button" class="lk" data-part-more aria-expanded="${partOpen}" ${onEv("click",["partNoteToggle"])}>${i18n(partOpen?"Скрыть":"Что не ответило")}</button></div>
+    ${partOpen?`<ul class="part-list">${partGone.map(g=>`<li data-part-row>${escHtml(partNoteWords(g))}</li>`).join("")}</ul>`:""}
+  </div>`;
+}
+function partNotePaint(){
+  const el=document.getElementById("partNote");
+  if(el)el.outerHTML=partNoteHtml();
+}
+function partNoteToggle(){partOpen=!partOpen;partNotePaint()}
 const API=(()=>{
   const q=new URLSearchParams(location.search),latency=+q.get("latency")||0;
   // Учебный режим (раздел «Обучение») — всегда на встроенном сервере: настоящая система в нём не участвует.
   // Без сервера показа страница сюда не доходит (отказ показа в начале кода); проверка здесь — вторая, на случай правки выше
   const base=window.Tour?.demo?null:q.get("api")||pageMeta("consolem-api");
   if(window.Tour?.demo&&typeof ConsolemServer==="undefined")throw new Error("Учебный режим: нет сервера показа");
-  if(base)return ConsolemApi.create({baseUrl:base,latency,onUnauthorized:apiUnauthorized,onStarting:apiStarting});
+  if(base)return ConsolemApi.create({baseUrl:base,latency,onUnauthorized:apiUnauthorized,onStarting:apiStarting,onPartial:apiPartial});
   const all=window.CONSOLEM_FIXTURES||{demo:window.CONSOLEM_FIXTURE};
   // ?drop=op1,op2 — система, которая не объявила эти операции: так проверяется запуск без необязательного
   const drop=new Set((q.get("drop")||"").split(",").filter(Boolean));
@@ -40,7 +67,7 @@ const API=(()=>{
   const fixture=drop.size?JSON.parse(JSON.stringify(fx)):fx;
   if(drop.size){const c=fixture.reference.capabilities;c.operations=c.operations.filter(o=>!drop.has(o))}
   // learn — каталог обучения этой страницы: по нему заглушка ассистента отвечает учебными ссылками (answer.learn)
-  return ConsolemApi.create({server:ConsolemServer.create({fixture,fixtures:all,openapi:window.CONSOLEM_OPENAPI,learn:()=>window.Tour?.catalog?.()||null}),latency,onStarting:apiStarting});
+  return ConsolemApi.create({server:ConsolemServer.create({fixture,fixtures:all,openapi:window.CONSOLEM_OPENAPI,learn:()=>window.Tour?.catalog?.()||null}),latency,onStarting:apiStarting,onPartial:apiPartial});
 })();
 // Что умеет система — GET /reference → capabilities. Неподдержанное интерфейс
 // не показывает: пункты меню и кнопки — по can(), разметка с data-needs —
