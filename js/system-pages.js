@@ -583,6 +583,13 @@ function kbWizFields(){
 function wizKbModelSet(){wizd.kbErr=null;wd()}
 function wizKbPortSet(v){wizd.vals=wizd.vals||{};wizd.vals.wizKbPort=v;if(wizd.kbErr)delete wizd.kbErr.port}
 
+// ── Карточка пульта CCTV (vms.input/1): вкладки и тело вкладок ──
+// Вкладки пульта: «Подключение» и «Кнопки»
+function kbTabs(n){return[["gen","Подключение"],["btn","Кнопки"]];}
+// Тело вкладок пульта в formBase (ключ base): «Подключение» и «Кнопки»
+function kbFormBase(n){
+  return kbHtml(n);
+}
 // ── Лицензии по ключам: GET /licenses/keys; мастер, снятие доменов и удаление — PATCH и DELETE (прототип 132, запрос 175416Z, п. 4) ──
 // Ключ Axxon One действует на один домен или на несколько. Домены одного ключа берут лицензии из общего пула;
 // лицензии разных ключей не складываются. Поэтому карточка — у ключа, а в ней — домены ключа и доля каждого.

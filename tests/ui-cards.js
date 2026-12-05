@@ -234,4 +234,5 @@ UiCheck(async ({ ok, until, absent }) => {
   await seriesCard("email", "params", firstOf("email"));
   await seriesCard("sms", "gen", firstOf("sms"));
   await seriesCard("eventsrc", "overlay", firstOf("eventsrc"));
+  await seriesCard("kbd", "btn", firstOf("kbd"));
 });
