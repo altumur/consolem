@@ -637,6 +637,19 @@ function csIdentDrvEdit(id,mode){
   if(mode==="cancel")drvPut(n,g,ss[g]);
   delete ss[g];setD(true);
 }
+// ── Карточка IP-сервера (ipsrv): вкладки и тело вкладок ──
+// Вкладки IP-сервера: «Плата ввода-вывода», «Архив» и «Источники событий» — когда они есть у устройства
+function ipsTabs(n){return[["gen","Подключение"],["chan","Каналы"]].concat(ipsIoProps(n).length?[["iob","Плата ввода-вывода"]]:[],ipsrvCameras(n).length?[["rec","Архив"]]:[],ipsEvsOn(n)?[["evs","Источники событий"]]:[]);}
+// Карточка IP-сервера (ключ form): строка режима настройки над вкладкой, «Правила автоматизации» на «Подключении»
+function ipsForm(n,tab){return`<div class="cs-cq">${ipsModeLine(n,tab)}${csTabWrap(n,formBase(n)+(tab==="gen"?ruleUsesFor(n):""))}</div>`}
+// Тело вкладок IP-сервера в formBase (ключ base)
+function ipsFormBase(n){
+  if(tab==="rec")return nvrRecCardHtml(n);
+  if(tab==="chan")return ipsChanHtml(n);
+  if(tab==="iob")return ipsIoHtml(n);
+  if(tab==="evs")return ipsEvsHtml(n);
+  return ipsGenHtml(n)
+}
 // ── Окно регистратора (прототип 65): только параметры самого устройства ──────────────────────────────────────
 // Как IP-сервер в Axxon One (doc 292019): идентификация, адрес и порт, учётные данные, прошивка и драйвер,
 // обмен с устройством и «Отправлять настройки устройству». Признак есть только у регистратора: его камеры и каналы
@@ -786,7 +799,7 @@ function ipsGenHtml(n){
 // Вкладка «Каналы»: видеоканалы — таблицей с отметкой строк (отметка общая с деревом: treeSel), фильтр — по образцу
 // Камера канала поворачивается: ответ карточки камеры (и телеметрия через другое устройство); без карточки — свойство ptz профиля
 function ipsPtz(c){return cardFor(c)?cardHas(c,"ptz"):!!c.ptz&&!nodeFieldOff(c,"ptz")}
-const IPS_DIMS=[["st","состояние",c=>c.enabled===false?"Выключена":devErr(c)?"Нет сигнала":"Работает",i18n],["loc","расположение",c=>{const fs=foldersOfDevice(c.id);return fs.length?locName(fs[0]):i18n("Без расположения")}],["rec","запись",c=>isRecording(c)?recordModeLabel(c.rec):"Не пишется",i18n],["res","разрешение",c=>c.res||""],["ptz","PTZ",c=>c._row?"":ipsPtz(c)?"есть":"нет",i18n]];
+const IPS_DIMS=[["st","состояние",c=>c.enabled===false?"Выключена":devErr(c)?"Нет сигнала":"Работает",i18n],["loc","расположение",c=>{const dvFls=foldersOfDevice(c.id);return dvFls.length?locName(dvFls[0]):i18n("Без расположения")}],["rec","запись",c=>isRecording(c)?recordModeLabel(c.rec):"Не пишется",i18n],["res","разрешение",c=>c.res||""],["ptz","PTZ",c=>c._row?"":ipsPtz(c)?"есть":"нет",i18n]];
 const ipsF=new Map(),ipsMore=new Map();
 function ipsFOf(id){if(!ipsF.has(id))ipsF.set(id,{});return ipsF.get(id)}
 function ipsFacet(d,v){const f=ipsFOf(sel);if(f[d]===v)delete f[d];else f[d]=v;const snap=bulkScopeSnap();gear();bulkScopeFlip(snap)}
@@ -897,19 +910,19 @@ function ipsIoHtml(n){
     return`<div class="dev-model-sw"><span class="cs-send" ${onEv("click",["ipsIoAll",`${n.id}`])}><span class="sw ${on?"on":""}" role="switch" tabindex="0" aria-checked="${on}" aria-label="${escHtml(t)}" ${onEv("keydown",["devSendKey",onEv.event,"ipsIoAll",`${n.id}`])}></span><span class="cs-send-t">${escHtml(t)}</span></span>
       <p class="sub" aria-live="polite">${i18n(on?"Включено: сервер пишет в журнал показания всех датчиков после каждого опроса.":"Выключено: сервер пишет в журнал только показания вне допуска.")}</p></div>`})():"";
   const dims=ipsRgDims(n),q=(listQ.ipsrg||"").trim().toLowerCase(),chs=ipsKids(n,"channel").slice().sort((a,b)=>(a.ch??0)-(b.ch??0));
-  const found=chs.filter(c=>!q||[locName(c),c.ch].join(" ").toLowerCase().includes(q));
+  const chHits=chs.filter(c=>!q||[locName(c),c.ch].join(" ").toLowerCase().includes(q));
   const cell=(c,[dim,,lim])=>{
     const pr=ipsRgPair(n,c.ch,dim),err=ipsRgErr(lim,pr.min,pr.max),stop=onEv("click",onEv.stop);
     const inp=b=>`<input type="number" step="any" data-rg="${dim}" class="${err?"dev-bad":""}" aria-invalid="${err?"true":"false"}" aria-label="${escHtml(`${i18n(dims.find(x=>x[0]===dim)[1])}, ${i18n(b==="min"?"от":"до")} · ${locName(c)}`)}" value="${escHtml(pr[b])}" ${stop} ${onEv("input",["ipsRgEdit",`${n.id}`,c.ch,dim,b,onEv.el])}>`;
     return`<td><div class="ips-rg">${inp("min")}<span aria-hidden="true">—</span>${inp("max")}</div><p class="sub ips-rg-err" data-rgd="${dim}" aria-live="polite">${escHtml(err)}</p></td>`;
   };
-  const rows=found.map(c=>`<tr><td class="ips-no">${escHtml(String(c.ch??"—"))}</td><td class="ips-nm" data-tip="${escHtml(locName(c))}">${escHtml(locName(c))}</td>${dims.map(d=>cell(c,d)).join("")}</tr>`).join("");
+  const rows=chHits.map(c=>`<tr><td class="ips-no">${escHtml(String(c.ch??"—"))}</td><td class="ips-nm" data-tip="${escHtml(locName(c))}">${escHtml(locName(c))}</td>${dims.map(d=>cell(c,d)).join("")}</tr>`).join("");
   const rng=ipsIoProp(n,"channelRanges")?`<div class="card" data-sec="rng"><div class="ch">${i18n("Допуски каналов")} <span class="sub">${chs.length}</span></div><div class="cb">
     <div class="ips-bar">${listSearchHtml("ipsrg","Имя или номер канала…","list")}</div>
     <div class="ips-ch-wrap"><table class="lan-tbl ips-ch ips-rgt"><colgroup><col style="width:72px"><col><col style="width:200px"><col style="width:200px"></colgroup>
       <thead><tr><th class="ips-no">${i18n("Канал")}</th><th>${i18n("Имя")}</th>${dims.map(d=>`<th>${i18n(d[1])}</th>`).join("")}</tr></thead>
       <tbody>${rows||`<tr><td class="empty" colspan="4">${i18n(chs.length?"Ничего не найдено":"У платы нет каналов")}</td></tr>`}</tbody></table></div>
-    <div class="ips-foot">${i18n("Показано")} ${found.length} ${i18n("из")} ${chs.length}. ${i18n("Если поля пустые, сервер не проверяет канал.")}</div></div></div>`:"";
+    <div class="ips-foot">${i18n("Показано")} ${chHits.length} ${i18n("из")} ${chs.length}. ${i18n("Если поля пустые, сервер не проверяет канал.")}</div></div></div>`:"";
   return`${poll||all?`<div class="card" data-sec="poll"><div class="ch">${i18n("Опрос")}</div><div class="cb">${poll}${all}</div></div>`:""}${rng}`;
 }
 // ── Источники событий IP-сервера (F57): текстовый источник — дочерний объект IP-сервера, его заводит драйвер по модели ──
@@ -952,7 +965,7 @@ function ipsInputReset(cid,el){
 }
 function ipsInputsHtml(n){
   const all=ipsKids(n,"sensor"),q=(listQ.ipsin||"").trim().toLowerCase();
-  const found=all.filter(c=>!q||[locName(c),c.ch].join(" ").toLowerCase().includes(q)).sort((a,b)=>(a._new?1:0)-(b._new?1:0)||(a.ch??0)-(b.ch??0));
+  const chHits=all.filter(c=>!q||[locName(c),c.ch].join(" ").toLowerCase().includes(q)).sort((a,b)=>(a._new?1:0)-(b._new?1:0)||(a.ch??0)-(b.ch??0));
   const row=c=>{
     const off=c.enabled===false,wait=c._row&&!c._new,nd=devParamDef(c,"norm"),rg=devParamRange(c,"alarmResetSec"),bad=!!devParamErr(c,"alarmResetSec",cpVal(c,"alarmResetSec"));
     const stop=onEv("click",onEv.stop);
@@ -967,23 +980,23 @@ function ipsInputsHtml(n){
     <div class="ips-bar">${listSearchHtml("ipsin","Имя или номер входа…","list")}${add}</div>
     <div class="ips-ch-wrap"><table class="lan-tbl ips-ch ips-in"><colgroup><col style="width:72px"><col><col style="width:200px"><col style="width:150px"><col style="width:90px"></colgroup>
       <thead><tr><th class="ips-no">${i18n("Номер")}</th><th>${i18n("Имя")}</th><th>${i18n("Нормальное состояние")}</th><th>${i18n("Сброс тревоги, с")}</th><th class="ips-sw">${i18n("Включён")}</th></tr></thead>
-      <tbody>${found.map(row).join("")||`<tr><td class="empty" colspan="5">${i18n(all.length?"Ничего не найдено":"Входов нет")}</td></tr>`}</tbody></table></div>
-    <p class="sub ips-rg-err" id="ipsInErr" aria-live="polite">${(()=>{const c=found.find(x=>!(x._row&&!x._new)&&devParamErr(x,"alarmResetSec",cpVal(x,"alarmResetSec")));return c?escHtml(`«${locName(c)}»: ${devParamErr(c,"alarmResetSec",cpVal(c,"alarmResetSec"))}`):""})()}</p>
-    <div class="ips-foot">${i18n("Показано")} ${found.length} ${i18n("из")} ${all.length}</div></div></div>`;
+      <tbody>${chHits.map(row).join("")||`<tr><td class="empty" colspan="5">${i18n(all.length?"Ничего не найдено":"Входов нет")}</td></tr>`}</tbody></table></div>
+    <p class="sub ips-rg-err" id="ipsInErr" aria-live="polite">${(()=>{const c=chHits.find(x=>!(x._row&&!x._new)&&devParamErr(x,"alarmResetSec",cpVal(x,"alarmResetSec")));return c?escHtml(`«${locName(c)}»: ${devParamErr(c,"alarmResetSec",cpVal(c,"alarmResetSec"))}`):""})()}</p>
+    <div class="ips-foot">${i18n("Показано")} ${chHits.length} ${i18n("из")} ${all.length}</div></div></div>`;
 }
 function ipsChanHtml(n){
   ipsChanEnsure(n);
   const cams=ipsrvCameras(n),q=(listQ.ipsch||"").trim().toLowerCase(),f=ipsFOf(n.id),on=Object.values(f).some(Boolean);
   const scope=cams.filter(c=>!q||[locName(c),c.short,ipsrvCameraVideoChannel(c,n)].join(" ").toLowerCase().includes(q));
-  const found=scope.filter(c=>facetHit(IPS_DIMS,c,f)).sort((a,b)=>(+ipsrvCameraVideoChannel(a,n)||0)-(+ipsrvCameraVideoChannel(b,n)||0)),ids=found.map(c=>c.id);
+  const chHits=scope.filter(c=>facetHit(IPS_DIMS,c,f)).sort((a,b)=>(+ipsrvCameraVideoChannel(a,n)||0)-(+ipsrvCameraVideoChannel(b,n)||0)),ids=chHits.map(c=>c.id);
   const facets=facetRowsHtml(IPS_DIMS,scope,f,"ipsFacet",ipsMore.get(n.id)||new Set(),"ipsFacetMore");
   const said=IPS_DIMS.filter(([d])=>f[d]).map(([d,,,lab])=>lab?lab(f[d]):f[d]).join(" · ");
   const k=cams.filter(c=>tsOn(c.id)).length,enOn=cams.filter(c=>c.enabled!==false).length;
-  const row=c=>{const vch=ipsrvCameraVideoChannel(c,n),off=c.enabled===false,an=arch.find(a=>a.id===c.arch)?.name||"",rec=isRecording(c)?`<span data-tip="${escHtml(an)}">${i18n(recordModeLabel(c.rec))} · ${escHtml(an)}</span>`:`<span class="cs-empty">${i18n("не пишется")}</span>`;
+  const row=c=>{const vch=ipsrvCameraVideoChannel(c,n),off=c.enabled===false,arName=arch.find(a=>a.id===c.arch)?.name||"",rec=isRecording(c)?`<span data-tip="${escHtml(arName)}">${i18n(recordModeLabel(c.rec))} · ${escHtml(arName)}</span>`:`<span class="cs-empty">${i18n("не пишется")}</span>`;
     const s0=c._row?null:camStreams(c)[0]||{},stream=c._row?`<span class="cs-empty">${i18n("Загрузка…")}</span>`:`<span data-tip="${escHtml(s0.codec||c.codec||"")}">${escHtml([(s0.res||c.res||"").replace(/x/g,"×"),(s0.fps||c.fps)&&`${s0.fps||c.fps} ${i18n("к/с")}`].filter(Boolean).join(" · ")||"—")}</span>`;
     // Включена ли камера, видно по переключателю: здесь — только сигнал
     const e=devErr(c),st=off?`<span class="cs-empty">${i18n("выключена")}</span>`:e?`<span class="bd off" data-tip="${escHtml(devErrText(c))}">${i18n("Нет сигнала")}</span>`:`<span class="bd">${i18n("Есть сигнал")}</span>`;
-    const fs=foldersOfDevice(c.id),loc=fs.length?`<span data-tip="${escHtml(fs.map(x=>folderPathName(x.id)).join("\n"))}">${escHtml(locName(fs[0]))}${fs.length>1?` <span class="sub">+${fs.length-1}</span>`:""}</span>`:`<span class="cs-empty">${i18n("не задано")}</span>`;
+    const dvFls=foldersOfDevice(c.id),loc=dvFls.length?`<span data-tip="${escHtml(dvFls.map(x=>folderPathName(x.id)).join("\n"))}">${escHtml(locName(dvFls[0]))}${dvFls.length>1?` <span class="sub">+${dvFls.length-1}</span>`:""}</span>`:`<span class="cs-empty">${i18n("не задано")}</span>`;
     return`<tr class="${off?"off":""} ${tsOn(c.id)?"ts-on":""}" ${onEv("click",["pick",`${c.id}`])}><td class="lan-chk">${tsChk(c.id,locName(c))}</td><td class="ips-no">${escHtml(vch)}</td><td class="ips-nm" data-tip="${escHtml(locName(c))}">${escHtml(locName(c))}${!c._row&&ipsPtz(c)?`<span class="ips-ptz" role="img" data-tip="${i18n("Камера поворачивается (PTZ)")}" aria-label="${i18n("Камера поворачивается (PTZ)")}">${lu("move",12)}</span>`:""}<small>${escHtml(c.short??"")}</small></td><td class="ips-st">${st}</td><td>${loc}</td><td>${stream}</td><td>${c._row?"":rec}</td>
       <td class="ips-sw" ${onEv("click",onEv.stop)}><div class="sw ${off?"":"on"}" role="switch" aria-checked="${!off}" aria-label="${escHtml(i18n("Включена")+" "+locName(c))}" ${onEv("click",["ipsRowSw",`${c.id}`,onEv.el])}></div></td></tr>`};
   const sel2=k?`<div class="ips-sel"><span>${i18n("Отмечено")} <b>${k}</b> ${i18n("из")} ${cams.length}</span>
@@ -991,11 +1004,11 @@ function ipsChanHtml(n){
       <button type="button" class="btn pri s" ${onEv("click",["bulkBack"])}>${i18n("Настроить отмеченные")} →</button><button type="button" class="lk lk-act" ${onEv("click",["tsSetKey","ipsch","all",false])}>${i18n("Снять")}</button></div>`:"";
   const vid=cams.length?`<div class="card" data-sec="vch" data-cs-sum="${enOn} ${i18n("из")} ${cams.length} ${i18n("включены")}"><div class="ch">${i18n("Видеоканалы")} <span class="sub">${cams.length}</span></div><div class="cb">
     <div class="ips-bar">${listSearchHtml("ipsch","Имя или номер канала…","list")}</div>
-    <div class="bk-sum bk-scope"><div class="bk-scope-h"><span class="bk-scope-l">${i18n("Показать")}</span><button type="button" data-fk="all" class="stchip ${on?"":"on"}" ${onEv("click",["ipsFacetClear"])}><span class="stchip-lab">${i18n("все")}</span><span class="stchip-cnt">${scope.length}</span></button>${facets?`<span class="sub bk-scope-or" data-fk="or">${i18n("или уточните")}:</span>`:""}</div>${facets}${on||q?`<div class="bk-scope-sum on" data-fk="sum">${i18n("Показано")} <b>${found.length} ${i18n("из")} ${cams.length}</b>${said?`: ${escHtml(said)}`:""}</div>`:""}</div>
+    <div class="bk-sum bk-scope"><div class="bk-scope-h"><span class="bk-scope-l">${i18n("Показать")}</span><button type="button" data-fk="all" class="stchip ${on?"":"on"}" ${onEv("click",["ipsFacetClear"])}><span class="stchip-lab">${i18n("все")}</span><span class="stchip-cnt">${scope.length}</span></button>${facets?`<span class="sub bk-scope-or" data-fk="or">${i18n("или уточните")}:</span>`:""}</div>${facets}${on||q?`<div class="bk-scope-sum on" data-fk="sum">${i18n("Показано")} <b>${chHits.length} ${i18n("из")} ${cams.length}</b>${said?`: ${escHtml(said)}`:""}</div>`:""}</div>
     ${sel2}
     <div class="ips-ch-wrap"><table class="lan-tbl ips-ch"><colgroup><col style="width:36px"><col style="width:60px"><col><col style="width:98px"><col style="width:122px"><col style="width:130px"><col style="width:110px"><col style="width:88px"></colgroup>
       <thead><tr><th class="lan-chk">${tsHead("ipsch",ids,ids)}</th><th class="ips-no">${i18n("Канал")}</th><th>${i18n("Камера")}</th><th class="ips-st">${i18n("Состояние")}</th><th>${i18n("Расположение")}</th><th>${i18n("Основной поток")}</th><th>${i18n("Запись")}</th><th class="ips-sw">${i18n("Включена")}</th></tr></thead>
-      <tbody>${found.map(row).join("")||`<tr><td class="empty" colspan="8">${i18n("Ничего не найдено")}</td></tr>`}</tbody></table></div>
+      <tbody>${chHits.map(row).join("")||`<tr><td class="empty" colspan="8">${i18n("Ничего не найдено")}</td></tr>`}</tbody></table></div>
     <div class="ips-foot">${i18n("Строка открывает окно камеры. Каждая включённая камера занимает лицензию видеоканала. Настроить отмеченные камеры вместе: видео, архив, детекторы и расположение.")}</div></div></div>`:"";
   // Каналы ввода-вывода (модуль ввода-вывода, пульт): у канала — входы и выходы; камеры к ним привязывают в окне входа
   const ch=ipsKids(n,"channel");

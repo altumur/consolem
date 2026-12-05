@@ -500,7 +500,6 @@ function lanTabOpen(n){
 function form(n){
   if(suiPage(n)&&tab==="gen")return suiCardHtml(n);
   {const h=cardForm(n,tab);if(h!=null)return h}
-  if(handOf(n,"ipsrv")&&!isSchemaNode(n))return`<div class="cs-cq">${ipsModeLine(n,tab)}${csTabWrap(n,formBase(n)+(tab==="gen"?ruleUsesFor(n):""))}</div>`;
   if(tab==="lists"&&handOf(n,"domain"))return listsTabHtml(n);
   return tab==="topo"&&(handOf(n,"domain")||handOf(n,"server"))?g7Html(n):formBase(n)+ruleUsesFor(n)}
 // Переключатель карточки: вид меняется сразу, значение уходит с «Применить»
@@ -630,12 +629,6 @@ function formBase(n){
     return card("Найденные серверы",unallocServersHtml(n.domainId),
       `<button type="button" class="ch-act" data-tip="Обновить список" ${onEv("click",["refreshUnalloc",`${n.domainId}`])}>${lu("refresh-cw")}Обновить</button>`);
   }
-  if(handOf(n,"ipsrv")){
-    if(tab==="rec")return nvrRecCardHtml(n);
-    if(tab==="chan")return ipsChanHtml(n);
-    if(tab==="iob")return ipsIoHtml(n);
-    if(tab==="evs")return ipsEvsHtml(n);
-    return ipsGenHtml(n)}
   if(handOf(n,"channel")){
     if(tab==="kids")return childListCard(n,{key:"io",title:"Датчики и реле",filter:d=>handOf(d,"sensor")||handOf(d,"relay"),empty:"Нет датчиков и реле"});
     if(!ioKidsReady(n)&&!ioKidsFail.has(n.id)&&!ioKidsBusy.has(n.id))ioKidsEnsure(n).then(()=>{if(sel===n.id)gear()});

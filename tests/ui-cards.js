@@ -6,7 +6,8 @@
    сервера (нераспределённый сервер, срез «Хранилища» — cardCoreView) ядро рисует и без карточки. Детектор (vms.detector/1):
    тело карточки — окно детектора (ключ base); без регистрации — форма по схеме, а детектор остаётся в дереве и в срезе.
    Домен (core.domain/1): вкладки (tabs) и тело вкладок (base); без регистрации — форма по схеме, а срез «Хранилища» домена
-   (cardCoreView) ядро рисует и без карточки. Экран без карточки — канал ввода-вывода. */
+   (cardCoreView) ядро рисует и без карточки. IP-сервер (профиля нет, экран ipsrv): вкладки (tabs), карточка со строкой
+   режима настройки (form) и тело вкладок (base); без регистрации — форма по схеме. Экран без карточки — канал ввода-вывода. */
 UiCheck(async ({ ok, until, absent }) => {
   if (typeof cardRegister !== "function") { absent("cardRegister"); return; }
   const main = () => document.getElementById("main");
@@ -20,6 +21,7 @@ UiCheck(async ({ ok, until, absent }) => {
   ok(cardRegistered("server"), "экран server зарегистрирован");
   ok(cardRegistered("det"), "экран det зарегистрирован");
   ok(cardRegistered("domain"), "экран domain зарегистрирован");
+  ok(cardRegistered("ipsrv"), "экран ipsrv зарегистрирован");
   ok(!cardRegistered("channel"), "экран channel не зарегистрирован (его рисует ядро)");
 
   let cam = null, srv = null, dom = null, fld = null;
@@ -152,4 +154,27 @@ UiCheck(async ({ ok, until, absent }) => {
   }
   pick(dom.id, { force: true, tab: "gen" });
   ok(await until(() => sel === dom.id && tab === "gen" && domGen()), "с регистрацией — снова карточка домена");
+
+  // ── IP-сервер: вкладки, карточка и тело вкладок (tabs, form, base); без регистрации — форма по схеме ──
+  let ips = null;
+  walkAll((n) => { if (!ips && handOf(n, "ipsrv") && !isSchemaNode(n) && ipsrvCameras(n).length) ips = n; });
+  ok(!!ips, "в наборе есть IP-сервер с камерами");
+  if (!ips) return;
+  const ipsCard = () => !!main().querySelector(".cs-cq") && !main().querySelector("[data-schema-card]");
+  ok(cardFor(ips) === CARDS.get("ipsrv") && !cardMissing(ips), "cardFor(IP-сервер) — регистрация IP-сервера");
+  ok(JSON.stringify(cardTabs(ips)) === JSON.stringify(tabsFor(ips)), "вкладки IP-сервера — из регистрации (cardTabs = tabsFor)");
+  pick(ips.id, { force: true, tab: "gen" });
+  ok(await until(() => sel === ips.id && tab === "gen" && ipsCard()), "с регистрацией карточку IP-сервера рисует карточка (строка режима настройки и вкладка «Подключение»)");
+  const regI = CARDS.get("ipsrv");
+  try {
+    CARDS.delete("ipsrv");
+    ok(cardMissing(ips) && handOf(ips, "ipsrv"), "без регистрации: cardMissing(IP-сервер) — истина, экран ipsrv сохраняется");
+    ok(JSON.stringify(tabsFor(ips)) === JSON.stringify(baseTabs(ips)), "без регистрации вкладки IP-сервера — вкладки базовой формы");
+    pick(ips.id, { force: true, tab: "gen" });
+    ok(await until(() => sel === ips.id && !!main().querySelector("[data-schema-card]") && !main().querySelector(".cs-cq")), "без регистрации карточку IP-сервера показывает базовая форма по схеме вида");
+  } finally {
+    CARDS.set("ipsrv", regI);
+  }
+  pick(ips.id, { force: true, tab: "gen" });
+  ok(await until(() => sel === ips.id && tab === "gen" && ipsCard()), "с регистрацией — снова карточка IP-сервера");
 });
