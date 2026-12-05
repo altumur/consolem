@@ -22,14 +22,6 @@
     },
     {
       "from": "cards/vms.camera.js",
-      "to": "accFlash"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "accGo"
-    },
-    {
-      "from": "cards/vms.camera.js",
       "to": "accGroupCache"
     },
     {
@@ -59,10 +51,6 @@
     {
       "from": "cards/vms.camera.js",
       "to": "accRank"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "accRevealDomain"
     },
     {
       "from": "cards/vms.camera.js",
@@ -111,10 +99,6 @@
     {
       "from": "cards/vms.camera.js",
       "to": "WASH_DRV_GROUP"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "detCreateOpen"
     },
     {
       "from": "cards/vms.camera.js",
@@ -227,14 +211,6 @@
     {
       "from": "cards/vms.camera.js",
       "to": "detTitle"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "ruleUsesFor"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "ruleFromDevice"
     },
     {
       "from": "cards/vms.camera.js",
@@ -466,14 +442,6 @@
     },
     {
       "from": "cards/vms.server.js",
-      "to": "accFlash"
-    },
-    {
-      "from": "cards/vms.server.js",
-      "to": "accGo"
-    },
-    {
-      "from": "cards/vms.server.js",
       "to": "archCameras"
     },
     {
@@ -526,10 +494,6 @@
     },
     {
       "from": "cards/vms.server.js",
-      "to": "licGoAll"
-    },
-    {
-      "from": "cards/vms.server.js",
       "to": "licKeyName"
     },
     {
@@ -538,19 +502,11 @@
     },
     {
       "from": "cards/vms.server.js",
-      "to": "licPageOn"
-    },
-    {
-      "from": "cards/vms.server.js",
       "to": "licShortState"
     },
     {
       "from": "cards/vms.server.js",
       "to": "licTot"
-    },
-    {
-      "from": "cards/vms.server.js",
-      "to": "ruleUsesFor"
     },
     {
       "from": "cards/vms.server.js",
@@ -563,10 +519,6 @@
     {
       "from": "cards/vms.server.js",
       "to": "spHas"
-    },
-    {
-      "from": "cards/vms.detector.js",
-      "to": "accFlash"
     },
     {
       "from": "cards/vms.detector.js",
@@ -602,10 +554,6 @@
     },
     {
       "from": "cards/vms.detector.js",
-      "to": "detKindPick"
-    },
-    {
-      "from": "cards/vms.detector.js",
       "to": "detKindText"
     },
     {
@@ -627,10 +575,6 @@
     {
       "from": "cards/vms.detector.js",
       "to": "detTitle"
-    },
-    {
-      "from": "cards/vms.detector.js",
-      "to": "detToCam"
     },
     {
       "from": "cards/vms.detector.js",
@@ -1014,23 +958,11 @@
     },
     {
       "from": "cards/core.domain.js",
-      "to": "licGoAll"
-    },
-    {
-      "from": "cards/core.domain.js",
-      "to": "licGoDomLic"
-    },
-    {
-      "from": "cards/core.domain.js",
       "to": "licKeyName"
     },
     {
       "from": "cards/core.domain.js",
       "to": "licOfDomain"
-    },
-    {
-      "from": "cards/core.domain.js",
-      "to": "licPageOn"
     },
     {
       "from": "cards/core.domain.js",
@@ -1227,10 +1159,6 @@
     {
       "from": "cards/ipsrv.js",
       "to": "recordModeLabel"
-    },
-    {
-      "from": "cards/ipsrv.js",
-      "to": "ruleUsesFor"
     },
     {
       "from": "cards/ipsrv.js",
@@ -1655,18 +1583,6 @@
     {
       "from": "cards/vms.edge.js",
       "to": "ruleClone"
-    },
-    {
-      "from": "cards/vms.edge.js",
-      "to": "ruleGoApp"
-    },
-    {
-      "from": "cards/vms.edge.js",
-      "to": "ruleGoRule"
-    },
-    {
-      "from": "cards/vms.edge.js",
-      "to": "ruleNewOpen"
     },
     {
       "from": "cards/vms.acs.js",
