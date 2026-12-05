@@ -10,11 +10,14 @@ Chrome: страница загружает данные со встроенно
   python3 tools/check_ui.py                       все сценарии
   python3 tools/check_ui.py --latency 300         с задержкой ответа, как по медленной сети
   python3 tools/check_ui.py --jobs 2              два сценария сразу (каждый — свой Chrome, около 2 ГБ памяти); вывод — в прежнем порядке
-  python3 tools/check_ui.py --jobs auto           сколько сценариев сразу — по свободной памяти и ядрам машины (jobs_auto)
+  python3 tools/check_ui.py --jobs auto           сколько сценариев сразу — по свободной памяти и ядрам машины (jobs_auto);
+                                                  долгие — первыми, память каждому — по замеру прошлых запусков (COST_FILE)
   python3 tools/check_ui.py tests/ui-domains.js   один сценарий
   python3 tools/check_ui.py --selftest            самопроверка прототипа (?selftest): те же сценарии изнутри страницы
   python3 tools/check_ui.py --page FILE.html      другой файл (прототип, скопированный с index.html)
   python3 tools/check_ui.py --tests DIR           сценарии и помощники из другой папки (по умолчанию tests)
+Сценарий с меткой «// check_ui: частей N» идёт N прогонами: прогон i видит window.UI_PART = [i, N] и проверяет
+свою долю (tests/ui-jump.js). Без метки и в самопроверке (?selftest) UI_PART нет — сценарий идёт целиком.
 Перед сценариями — проверка набора файлов (`tools/check_set.py`): метки ?v=, повтор имён, теги прототипа, опоры карты кода (на index.html их потеря — отказ).
 Код выхода 1, если хоть одна проверка не прошла.
 """
@@ -26,7 +29,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from concurrent.futures import ThreadPoolExecutor
+import threading
+import time
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
 import check_set
 import cli_paths
@@ -71,10 +76,18 @@ def card_tags(page_text):
     return [m.group(1) for m in CARD_TAG.finditer(page_text)]
 
 
-# --jobs auto: один сценарий — один Chrome, около 2 ГБ памяти; процессор он грузит мало (виртуальное время). Поэтому
-# предел — свободная память за вычетом запаса машине (редактор, сессии), а ядра — второй предел: не больше половины
+# --jobs auto: один сценарий — один Chrome; процессор он грузит мало (виртуальное время). Поэтому предел — свободная
+# память за вычетом запаса машине (редактор, сессии), а ядра — второй предел: не больше половины. Памяти прогону
+# отводится его пик в прошлый раз с запасом (COST_FILE); прогону без замера — JOB_MEM_GB. Замер 2026-12-05 (103
+# прогона): у ста — 0,5–0,9 ГБ, у трёх — 1,0–1,3 ГБ, ui-jump.js целиком — 4 ГБ (отсюда его части).
 JOB_MEM_GB = 2.2
 JOB_SPARE_GB = 1.5
+JOB_MEM_MARGIN = 1.25
+JOB_MEM_MIN_GB = 0.6
+# Замер прогонов на этой машине: время и пик памяти (PSS всех процессов его Chrome). Файл — во временной папке машины:
+# он не общий и не в git, его нет — все прогоны без замера, порядок — как в списке
+COST_FILE = os.path.join(tempfile.gettempdir(), "consolem-check-ui-cost.json")
+PARTS = re.compile(r"^// check_ui: частей (\d+)", re.M)
 
 
 def jobs_auto():
@@ -88,12 +101,73 @@ def jobs_auto():
         pass
     if free is None:  # не Linux: память не узнать — по одному, как раньше
         return 1, f"память не узнать, ядер {cores}"
-    n = max(1, min(int((free - JOB_SPARE_GB) // JOB_MEM_GB), cores // 2))
-    return n, f"свободно {free:.1f} ГБ, ядер {cores}"
+    n = max(1, cores // 2)
+    return n, f"до {n}, память {max(free - JOB_SPARE_GB, 0):.1f} ГБ: свободно {free:.1f} ГБ, ядер {cores}", free - JOB_SPARE_GB
 
 
-def run(scenario, query, absent=False, drop=None):
-    """absent — сценарий «страница без карточки»: в <head> сборщик ошибок, drop — путь карточки, чей тег убран."""
+def cost_load():
+    try:
+        with open(COST_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def cost_save(cost):
+    try:
+        tmp = COST_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(cost, f, ensure_ascii=False, indent=1, sort_keys=True)
+        os.replace(tmp, COST_FILE)
+    except OSError:
+        pass
+
+
+def run_key(scenario, drop, part):
+    return f"{os.path.relpath(scenario, ROOT)}|{drop or ''}|{part[0] if part else ''}"
+
+
+class PeakMem:
+    """Пик памяти Chrome одного прогона: сумма PSS процессов, в чьей строке запуска есть его временная папка (Linux)."""
+
+    def __init__(self, mark):
+        self.mark, self.peak, self.stop = mark.encode(), 0, threading.Event()
+        self.on = os.path.isdir("/proc")
+        if self.on:
+            self.t = threading.Thread(target=self.loop, daemon=True)
+            self.t.start()
+
+    def sample(self):
+        total = 0
+        for pid in os.listdir("/proc"):
+            if not pid.isdigit():
+                continue
+            try:
+                with open(f"/proc/{pid}/cmdline", "rb") as f:
+                    if self.mark not in f.read():
+                        continue
+                with open(f"/proc/{pid}/smaps_rollup") as f:
+                    total += sum(int(l.split()[1]) for l in f if l.startswith("Pss:"))
+            except (OSError, ValueError, IndexError):
+                pass
+        self.peak = max(self.peak, total)
+
+    def loop(self):
+        while not self.stop.wait(0.5):
+            self.sample()
+
+    def done(self):
+        """Пик в ГБ или None (не Linux)."""
+        if not self.on:
+            return None
+        self.stop.set()
+        self.t.join()
+        return self.peak / 1024 / 1024
+
+
+def run(scenario, query, absent=False, drop=None, part=None):
+    """absent — сценарий «страница без карточки»: в <head> сборщик ошибок, drop — путь карточки, чей тег убран;
+    part — (i, N): прогон i из N частей сценария. Итог — (строки сценария, секунд, пик памяти в ГБ или None)."""
     with open(os.path.join(ROOT, PAGE), encoding="utf-8") as f:
         page = f.read()
     with open(scenario, encoding="utf-8") as f:
@@ -102,9 +176,12 @@ def run(scenario, query, absent=False, drop=None):
         if drop:
             page = CARD_TAG.sub(lambda m: "" if m.group(1) == drop else m.group(0), page)
         page = page.replace("<head>", "<head>" + ERRORS % json.dumps(drop), 1)
+    if part:
+        page = page.replace("<head>", "<head><script>window.UI_PART=%s;</script>" % json.dumps(list(part)), 1)
     page = page.replace("<head>", '<head><base href="file://%s/">' % ROOT, 1)
     page = page.replace("</body>", HELPERS + "<script>" + code + "</script></body>", 1)
     tmp = tempfile.mkdtemp(prefix="consolem-ui-")
+    t0, mem = time.time(), PeakMem(tmp)
     try:
         path = os.path.join(tmp, "page.html")
         with open(path, "w", encoding="utf-8") as f:
@@ -115,9 +192,10 @@ def run(scenario, query, absent=False, drop=None):
              f"--user-data-dir={tmp}/profile", "--window-size=1600,1000", "--virtual-time-budget=180000", "--dump-dom", "file://" + path + query],
             timeout=300, env=dict(os.environ, TZ=TZ))
     finally:
+        gb = mem.done()
         shutil.rmtree(tmp, ignore_errors=True)
     m = re.search(r'<script type="text/plain" id="__ui">(.*?)</script>', res.stdout, re.S)
-    return json.loads(m.group(1)) if m else ["FAIL  сценарий не дошёл до конца"]
+    return (json.loads(m.group(1)) if m else ["FAIL  сценарий не дошёл до конца"]), time.time() - t0, gb
 
 
 def selftest_missing(log):
@@ -170,12 +248,12 @@ def main():
         query = f"?latency={int(args[i + 1])}"
         del args[i:i + 2]
     # Сценарии независимы: у каждого своя копия страницы и свой профиль Chrome. Предел — память машины, не сценарии
-    jobs = 1
+    jobs, budget = 1, None
     if "--jobs" in args:
         i = args.index("--jobs")
         if args[i + 1] == "auto":
-            jobs, why = jobs_auto()
-            print(f"jobs auto: {jobs} ({why})")
+            jobs, why, budget = jobs_auto()
+            print(f"jobs auto: {why}")
         else:
             jobs = max(1, int(args[i + 1]))
         del args[i:i + 2]
@@ -196,19 +274,55 @@ def main():
         fx = fixtures.get(os.path.basename(f))
         q = query + (("&" if query else "?") + "fixture=" + fx if fx else "")
         absent = os.path.basename(f) == CARDS_ABSENT
+        with open(f, encoding="utf-8") as fp:
+            m = PARTS.search(fp.read())
+        n = int(m.group(1)) if m else 1
         for drop in (cards or [None]) if absent else [None]:
-            runs.append((f, q, absent, drop))
-    # Итог сценария печатается, как только готовы он и все сценарии до него: порядок вывода тот же, что при --jobs 1
-    with ThreadPoolExecutor(max_workers=jobs) as pool:
-        done = [pool.submit(run, f, q, absent, drop) for f, q, absent, drop in runs]
-        for (f, q, absent, drop), fut in zip(runs, done):
-            lines = fut.result()
+            for i in range(n):
+                runs.append((f, q, absent, drop, (i, n) if n > 1 else None))
+    cost = cost_load()
+    key = lambda r: run_key(r[0], r[3], r[4])
+    # Сначала долгие (без замера — первыми: их время неизвестно), чтобы последним не остался один долгий прогон
+    order = sorted(range(len(runs)), key=lambda k: -cost.get(key(runs[k]), {}).get("sec", 1e9))
+    need = lambda k: max(cost[key(runs[k])]["gb"] * JOB_MEM_MARGIN, JOB_MEM_MIN_GB) if cost.get(key(runs[k]), {}).get("gb") else JOB_MEM_GB
+    results, shown = {}, 0
+
+    def flush():
+        # Итог сценария печатается, как только готовы он и все прогоны до него: порядок вывода тот же, что при --jobs 1
+        nonlocal shown, failed
+        while shown < len(runs) and shown in results:
+            (f, q, absent, drop, part), lines = runs[shown], results[shown]
             bad = [x for x in lines if not x.startswith("PASS")]
             failed += len(bad)
             without = f" без {drop}" if drop else ""
-            print(f"== {os.path.relpath(f, ROOT)}{without}{' ' + query if query else ''}: {len(lines) - len(bad)} из {len(lines)}", flush=True)
+            part_s = f", часть {part[0] + 1} из {part[1]}" if part else ""
+            print(f"== {os.path.relpath(f, ROOT)}{without}{part_s}{' ' + query if query else ''}: {len(lines) - len(bad)} из {len(lines)}", flush=True)
             for x in lines:
                 print("   " + x)
+            shown += 1
+
+    # Прогон стартует, если свободно место (jobs) и, при --jobs auto, хватает памяти по замеру; один прогон идёт всегда
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        running, used = {}, 0.0
+        while order or running:
+            for k in list(order):
+                if len(running) >= jobs:
+                    break
+                if running and budget is not None and used + need(k) > budget:
+                    continue
+                order.remove(k)
+                f, q, absent, drop, part = runs[k]
+                running[pool.submit(run, f, q, absent, drop, part)] = (k, need(k))
+                used += need(k)
+            fin, _ = wait(running, return_when=FIRST_COMPLETED)
+            for fut in fin:
+                k, gb_need = running.pop(fut)
+                used -= gb_need
+                lines, sec, gb = fut.result()
+                results[k] = lines
+                cost[key(runs[k])] = {"sec": round(sec, 1), **({"gb": round(gb, 2)} if gb else {})}
+            flush()
+    cost_save(cost)
     print(f"RESULT {'fail' if failed else 'pass'}")
     return 1 if failed else 0
 
