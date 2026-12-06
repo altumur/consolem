@@ -1,8 +1,3 @@
 {
-  "assign": [
-    {
-      "from": "js/detector-wizard.js",
-      "to": "an"
-    }
-  ]
+  "assign": []
 }

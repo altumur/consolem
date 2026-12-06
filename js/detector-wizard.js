@@ -179,7 +179,7 @@ const WZD={
     show:()=>planHeadOpen(),work:s=>s.rows.length+s.links.length>0,
     where:()=>[1,DEV_STEPS.length,DEV_STEPS[1].t],sum:s=>`${i18n("в плане")} ${s.rows.length+s.links.length}`},
   arch:{t:"Новое хранилище",lost:"Консоль не сохранит выбранный вид и настройки хранилища.",
-    get:()=>an,set:s=>{an=s;if(s.needKey&&!s.vol?.secret&&!s.vol?.pass)s.step=Math.min(s.step||0,2)},hide:()=>{an=null;closeBulkModal()},show:()=>{if(app!=="hw"&&!setApp("hw"))return;renderArchNew()},
+    get:()=>an,set:s=>{anSet(s);if(s.needKey&&!s.vol?.secret&&!s.vol?.pass)s.step=Math.min(s.step||0,2)},hide:()=>{anSet(null);closeBulkModal()},show:()=>{if(app!=="hw"&&!setApp("hw"))return;renderArchNew()},
     pack:s=>({...s,needKey:!!(s.vol?.secret||s.vol?.pass)}),
     work:s=>!!(s.step||s.name.trim()),
     where:s=>[s.step||0,AN_STEPS.length,AN_STEPS[s.step||0].t],sum:s=>escHtml(s.name.trim()||i18n(archKindName(s.kind)))},

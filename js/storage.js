@@ -678,7 +678,7 @@ function volFieldsHtml(a,v,set){
         v.mode==="part"?i18n("занимает весь диск. Неотформатированный диск форматируют отдельно кнопкой «Форматировать» у тома"):i18n("на диске с файловой системой. Для FAT32 — не больше 4 ГБ"))}
       ${v.mode==="part"?pfw("volume","sizeBytes",fldRo("Объём",d?.size||v.size)):dir("сервер создаёт файл тома в этой папке")+gb("Размер файла","не меньше 1 ГБ")}</div>`;
   }
-  if(k==="nas")return`<div class="g" style="margin-top:10px">${inp("Пользователь","user","text","домен\\имя или компьютер\\имя")}${inp("Пароль","pass","password")}${nasPathField({val:v.disk,on:[...set,"disk"],own:a.id,kind:"archive."+a.kind,sid:a.server,scope:set[0]==="anSet"?"an:new":set[0]==="avVol"?"av:new":"vol:"+v.id,saved:set[0]==="volSet"?volSavedDisk(v)||"":"",attr:vf("disk"),hint:"\\\\nas01\\vms или //nas01/vms"})}${gb("Размер файла","том сетевого хранилища — это всегда файл")}</div>`;
+  if(k==="nas")return`<div class="g" style="margin-top:10px">${inp("Пользователь","user","text","домен\\имя или компьютер\\имя")}${inp("Пароль","pass","password")}${nasPathField({val:v.disk,on:[...set,"disk"],own:a.id,kind:"archive."+a.kind,sid:a.server,scope:set[0]==="anPut"?"an:new":set[0]==="avVol"?"av:new":"vol:"+v.id,saved:set[0]==="volSet"?volSavedDisk(v)||"":"",attr:vf("disk"),hint:"\\\\nas01\\vms или //nas01/vms"})}${gb("Размер файла","том сетевого хранилища — это всегда файл")}</div>`;
   const p=a.provider||"s3";
   if(p==="azure")return`<div class="g" style="margin-top:10px">${inp("Учётная запись хранилища","account")}${inp("Ключ доступа","secret","password")}${inp("Контейнер","bucket","text","создаётся заранее в портале Azure")}${inp("Путь в контейнере","path")}${gb("Объём")}</div>`;
   const keys=`${inp("Access key ID","keyId")}${inp("Secret access key","secret","password")}`;
@@ -1257,6 +1257,7 @@ function protoRecText(r){return`${i18n("записи с")} ${r.from} ${i18n("п�
 // Диалог один. Откуда нажали, то и подставлено: сервер, хранилище с его владельцем, домен.
 // Вид и сервер домена можно выбрать любые.
 let an=null;
+function anSet(v){return an=v}
 function domainArchKinds(){return refArchKinds.filter(x=>!x.serverRequired)}
 function addArchive(ownerId){
   const f=find(ownerId);if(!f)return;
@@ -1297,7 +1298,7 @@ function anPickFound(key){anPickFoundQuiet(key);renderArchNew()}
 function anFoundOn(){return an.vsrc==="found"&&kindOf(an.kind).address!=="bucket"&&foundOn("archive."+an.kind)}
 // Тома с записями в папке NAS мастера: путь и пользователь — поля тома, тип хранения — шага «Настройка»
 function anNasList(peek){return protoFoundNas("archive."+an.kind,an.vol,an.server,an.storage,peek)}
-function anSet(k,v,quiet){
+function anPut(k,v,quiet){
   if(!an)return;
   if(k in{kind:1,provider:1,name:1,days:1,storage:1,enc:1,recordMode:1,server:1}){
     an[k]=k==="days"?Math.max(0,Number(v)||0):v;
@@ -1360,7 +1361,7 @@ function anBlockVol(){
 }
 function anBlock(){return anBlockKind()||anBlockVol()}
 function anBlockStep(k){return k==="kind"?anBlockKind():k==="vol"?anBlockVol():""}
-function anSetEnc(v){anSet("enc",v==="1")}
+function anSetEnc(v){anPut("enc",v==="1")}
 function archNewCancel(){wzCancel("arch")}
 function anGo(i){an.step=+i;renderArchNew()}
 function anBarHtml(){return wzBarHtml(AN_STEPS,an.step,i=>AN_STEPS.slice(0,i).every(x=>!anBlockStep(x.k)),["anGo"],true)}
@@ -1383,29 +1384,29 @@ function anServerField(spec,addr){
   const opt=(v,l)=>`<option value="${v}" ${an.server===v?"selected":""}>${escHtml(l)}</option>`;
   const first=spec.serverRequired?(an.server?"":opt("",i18n("Выберите сервер…"))):opt("",i18n("Весь домен"));
   const where=!an.server?(spec.serverRequired?"":"Любой сервер домена может использовать хранилище."):addr==="disk"?"":spec.serverRequired?"Только этот сервер будет записывать в хранилище.":"Только этот сервер будет записывать в хранилище. Чтобы записывали все серверы, выбрать «Весь домен».";
-  return`<div class="g an-srv"><div><label>${i18n("Сервер")}</label><select ${onEv("change",["anSet","server",onEv.value])}>${first}${list.map(x=>opt(x.id,locName(x)+(hasNoSignal(x)?" — "+i18n("нет связи"):""))).join("")}</select></div></div>${where?`<div class="an-srv bk-hint" data-arch-where>${i18n(where)}</div>`:""}`;
+  return`<div class="g an-srv"><div><label>${i18n("Сервер")}</label><select ${onEv("change",["anPut","server",onEv.value])}>${first}${list.map(x=>opt(x.id,locName(x)+(hasNoSignal(x)?" — "+i18n("нет связи"):""))).join("")}</select></div></div>${where?`<div class="an-srv bk-hint" data-arch-where>${i18n(where)}</div>`:""}`;
 }
 function renderArchNew(){
   if(!an)return;
   const dom=domains.find(d=>d.id===an.domain),a=anDraft();
   const srv=an.server?find(an.server)?.n:null,owner=srv||dom;
   const spec=kindOf(an.kind),addr=spec.address,kindList=refArchKinds,st=AN_STEPS[an.step]||AN_STEPS[0];
-  const kinds=kindList.map(({kind:k})=>`<label class="an-kind ${an.kind===k?"on":""}"><input type="radio" name="anKind" ${an.kind===k?"checked":""} ${onEv("change",["anSet","kind",`${k}`])}><span><b>${i18n(archKindName(k))}</b><small>${i18n(archKindDesc(k))}</small></span></label>`).join("");
-  const provs=addr==="bucket"?`<div class="bk-chips an-provs">${CLOUD_PROVIDERS.map(([p,l])=>`<button type="button" class="stchip ${an.provider===p?"on":""}" ${onEv("click",["anSet","provider",`${p}`])}><span class="stchip-lab">${i18n(l)}</span></button>`).join("")}</div>`:"";
+  const kinds=kindList.map(({kind:k})=>`<label class="an-kind ${an.kind===k?"on":""}"><input type="radio" name="anKind" ${an.kind===k?"checked":""} ${onEv("change",["anPut","kind",`${k}`])}><span><b>${i18n(archKindName(k))}</b><small>${i18n(archKindDesc(k))}</small></span></label>`).join("");
+  const provs=addr==="bucket"?`<div class="bk-chips an-provs">${CLOUD_PROVIDERS.map(([p,l])=>`<button type="button" class="stchip ${an.provider===p?"on":""}" ${onEv("click",["anPut","provider",`${p}`])}><span class="stchip-lab">${i18n(l)}</span></button>`).join("")}</div>`:"";
   const canEnc=spec.encryption&&(addr==="bucket"||an.storage==="object");
   const defName=addr==="bucket"?cloudLabel(an.provider):i18n(an.kind==="local"?"Хранилище":archKindName(an.kind));
   const body=st.k==="kind"?`<div class="an-step">${anServerField(spec,addr)}
     <div class="an-kinds ${kindList.length===2?"an-kinds-2":""}">${kinds}</div>${provs}</div>`
   :st.k==="set"?`<div class="g an-step">
-      <div><label>${i18n("Имя")}</label><input value="${escHtml(an.name)}" placeholder="${escHtml(defName)}" ${onEv("input",["anSet","name",onEv.value,true])}></div>
-      <div><label>${i18n("Глубина, дней")}</label><input type="number" value="${an.days}" ${onEv("input",["anSet","days",onEv.value,true])}><div class="bk-hint">${i18n("0 — без ограничения")}</div></div>
-      ${spec.archiveModes.length?`<div><label>${i18n("Когда писать")}</label><select ${onEv("change",["anSet","recordMode",onEv.value])}>${archModeOpts(spec,anMode(spec))}</select>${anMode(spec)?"":`<small class="sub" data-arch-auto>${i18n(ARCH_AUTO_HINT)}</small>`}</div>`:""}
-      ${addr==="bucket"?fldRo("Тип хранения",i18n("Облачное")):spec.serverWide?"":`<div><label>${i18n("Тип хранения")}</label><select ${onEv("change",["anSet","storage",onEv.value])}>${archStorages().map(([v,l])=>`<option value="${v}" ${an.storage===v?"selected":""}>${i18n(l)}</option>`).join("")}</select><div class="bk-hint">${i18n(an.storage==="object"?"объём тома можно изменить без перезапуска, том можно зашифровать":"задержка меньше при большой нагрузке")}</div></div>`}
+      <div><label>${i18n("Имя")}</label><input value="${escHtml(an.name)}" placeholder="${escHtml(defName)}" ${onEv("input",["anPut","name",onEv.value,true])}></div>
+      <div><label>${i18n("Глубина, дней")}</label><input type="number" value="${an.days}" ${onEv("input",["anPut","days",onEv.value,true])}><div class="bk-hint">${i18n("0 — без ограничения")}</div></div>
+      ${spec.archiveModes.length?`<div><label>${i18n("Когда писать")}</label><select ${onEv("change",["anPut","recordMode",onEv.value])}>${archModeOpts(spec,anMode(spec))}</select>${anMode(spec)?"":`<small class="sub" data-arch-auto>${i18n(ARCH_AUTO_HINT)}</small>`}</div>`:""}
+      ${addr==="bucket"?fldRo("Тип хранения",i18n("Облачное")):spec.serverWide?"":`<div><label>${i18n("Тип хранения")}</label><select ${onEv("change",["anPut","storage",onEv.value])}>${archStorages().map(([v,l])=>`<option value="${v}" ${an.storage===v?"selected":""}>${i18n(l)}</option>`).join("")}</select><div class="bk-hint">${i18n(an.storage==="object"?"объём тома можно изменить без перезапуска, том можно зашифровать":"задержка меньше при большой нагрузке")}</div></div>`}
       ${spec.encryption?`<div data-needs="feature:archiveEncryption"><label>${i18n("Шифрование")}</label><select ${canEnc?"":"disabled"} ${onEv("change",["anSetEnc",onEv.value])}><option value="0">${i18n("Нет")}</option><option value="1" ${an.enc&&canEnc?"selected":""}>AES-256-GCM</option></select>${canEnc?"":`<div class="bk-hint">${i18n("только у объектного хранилища")}</div>`}</div>`:""}
     </div>`
   :st.k==="vol"?`<div class="an-step"><p class="sub dc-note">${i18n("Другие тома добавляют кнопкой «＋ Том» в карточке хранилища.")}</p>
     ${addr!=="bucket"&&foundOn("archive."+an.kind)?protoSrcHtml(an.vsrc||"new",["anSrc"]):""}
-    ${anFoundOn()?anFoundHtml(a,addr):addr==="disk"&&!an.server?`<div class="bk-hint">${i18n("Сначала выбрать сервер. У каждого сервера свои диски.")}</div>`:addr==="disk"&&!an.vol.disk?`<div class="nt err">${i18n("На сервере нет свободных дисков. На каждом диске уже есть раздел хранилища.")}</div>`:volFieldsHtml(a,an.vol,["anSet"])}</div>`
+    ${anFoundOn()?anFoundHtml(a,addr):addr==="disk"&&!an.server?`<div class="bk-hint">${i18n("Сначала выбрать сервер. У каждого сервера свои диски.")}</div>`:addr==="disk"&&!an.vol.disk?`<div class="nt err">${i18n("На сервере нет свободных дисков. На каждом диске уже есть раздел хранилища.")}</div>`:volFieldsHtml(a,an.vol,["anPut"])}</div>`
   :anEndHtml(spec,addr,defName,owner);
   wzPaintBm("arch",st.k,{kind:"l",set:"m",vol:"m",end:"m"}[st.k],`${i18n("Новое хранилище")}${owner?" · "+escHtml(locName(owner)):""}`,anBarHtml(),body,anFootHtml());
   wzSave("arch");
@@ -1414,9 +1415,9 @@ function anNasPath(){foundDropErrors();anFoundDefault();renderArchNew()}
 // Шаг «Первый том», вариант «Том с записями»
 function anFoundHtml(a,addr){
   if(addr==="nas"){
-    const v=an.vol,inp=(l,k,t,h)=>`<div${k==="user"||k==="pass"?pfa("volume",k==="user"?"login":"password"):""}><label>${i18n(l)}</label><input type="${t||"text"}" data-nas="${k}" value="${escHtml(v[k]??"")}" ${onEv("input",["anSet",k,onEv.value,true])} ${k==="disk"||k==="user"||k==="pass"?onEv("change",["anNasPath"]):""}>${h?`<div class="bk-hint">${i18n(h)}</div>`:""}</div>`;
+    const v=an.vol,inp=(l,k,t,h)=>`<div${k==="user"||k==="pass"?pfa("volume",k==="user"?"login":"password"):""}><label>${i18n(l)}</label><input type="${t||"text"}" data-nas="${k}" value="${escHtml(v[k]??"")}" ${onEv("input",["anPut",k,onEv.value,true])} ${k==="disk"||k==="user"||k==="pass"?onEv("change",["anNasPath"]):""}>${h?`<div class="bk-hint">${i18n(h)}</div>`:""}</div>`;
     const list=anNasList(),wait=protoNasEntry("archive."+an.kind,v,an.server);
-    return`<div class="g" style="margin-top:10px">${inp("Пользователь","user","text","домен\\имя или компьютер\\имя")}${inp("Пароль","pass","password")}${nasPathField({val:v.disk,on:["anSet","disk"],change:["anNasPath"],check:false,kind:"archive."+an.kind,sid:an.server,scope:"an-found",hint:"папка, где лежат файлы томов .afs"})}</div>
+    return`<div class="g" style="margin-top:10px">${inp("Пользователь","user","text","домен\\имя или компьютер\\имя")}${inp("Пароль","pass","password")}${nasPathField({val:v.disk,on:["anPut","disk"],change:["anNasPath"],check:false,kind:"archive."+an.kind,sid:an.server,scope:"an-found",hint:"папка, где лежат файлы томов .afs"})}</div>
       <div class="an-vol-h">${i18n("Тома с записями в папке")}<span class="sub">${list.length} ${i18n(plural(list.length,"том|тома|томов"))}</span></div>
       ${list.length?`<div class="an-founds">${list.map(f=>protoFoundRow(f,an.found===f.key,["anPickFound"],an.server?locName(find(an.server)?.n||{}):"",v.disk)).join("")}</div>`:foundWait(wait)||`<div class="bk-hint">${i18n(String(v.disk||"").trim()&&String(v.user||"").trim()?"В папке нет томов с записями этого типа.":"Указать путь к папке и пользователя. Сервер покажет тома в папке.")}</div>`}
       ${protoFoundNote()}`;
@@ -1966,7 +1967,7 @@ function setCamArch(id,v){
   treeMatchCache.clear();searchMatchCache.clear();setD(true);paint();
 }
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
-onReg({addArchive,addVolume,anCheck,anGo,anNasPath,anPath,anPickFound,anSet,anSetEnc,anSrc,archNewCancel,avClose,
+onReg({addArchive,addVolume,anCheck,anGo,anNasPath,anPath,anPickFound,anPut,anSetEnc,anSrc,archNewCancel,avClose,
   avCreate,avNas,avNasPath,avPath,avPick,avSrc,avVol,camArchRowAdd,camArchRowAsk,camArchRowMenu,camArchRowSet,
   camRecDetGo,camRecMotionFix,camRecRuleNew,camRecSchedPick,camRecSchOpen,camRecSet,createArchive,deleteArchive,
   deleteVolume,edgeArchBulk,edgeArchPickAll,edgeArchPickToggle,edgeOpen,edgeRulesGo,edgeStorage,eoFacet,eoFacetClear,

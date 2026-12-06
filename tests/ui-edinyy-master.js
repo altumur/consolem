@@ -70,7 +70,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const bucketKind = refArchKinds.find((k) => k.address === "bucket");
   ok(!!bucketKind, "в наборе есть вид с бакетом");
   if (bucketKind) {
-    anSet("kind", bucketKind.kind);
+    anPut("kind", bucketKind.kind);
     an.name = "Проба";
     an.vol.secret = "S3-секрет";
     an.vol.bucket = "b";

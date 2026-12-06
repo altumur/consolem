@@ -102,7 +102,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(an.domain === dom.id && !an.server && !kindOf(an.kind).serverRequired, "с домена: вид без сервера, весь домен");
   ok(dlg().querySelectorAll(".an-kind").length === refArchKinds.length, "с домена: все виды");
   ok(/Весь домен/.test(dlg().querySelector(".an-srv select").textContent), "с домена: есть «Весь домен»");
-  anSet("kind", "local");
+  anPut("kind", "local");
   ok(anBlock() === i18n("Выберите сервер") && document.querySelector("#bmFoot .btn.pri").disabled, "локальному нужен сервер: «Далее» погашена");
   ok(!/Весь домен/.test(dlg().querySelector(".an-srv select").textContent), "у локального нет «Весь домен»");
   anGo(2);
@@ -120,7 +120,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
 
   // После создания раздел тот же, новое выбрано, строка видна и моргает
   const made = async (name) => {
-    anSet("name", name, true);
+    anPut("name", name, true);
     anGo(AN_STEPS.length - 1);
     document.getElementById("anCreate").click();
     return until(() => find(sel)?.n.name === name);
@@ -133,9 +133,9 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   };
   pick(dom.id, { force: true });
   addArchive(dom.id);
-  anSet("kind", "local");
+  anPut("kind", "local");
   const bare = dom.servers.find((s) => !isUnallocated(s.id) && !serverArchives(s.id).length && serverDisks(s.id).length);
-  anSet("server", bare.id);
+  anPut("server", bare.id);
   ok(!anBlock(), "сервер выбран, создать можно: " + anBlock());
   ok(await made("Проба локальное"), "локальное создано");
   await landed("локальное с домена", "Проба локальное");
@@ -144,8 +144,8 @@ UiCheck(async ({ ok, until, confirmWith }) => {
 
   pick(dom.id, { force: true });
   addArchive(dom.id);
-  anSet("disk", "\\\\nas77\\vms", true);
-  anSet("user", "vms", true);
+  anPut("disk", "\\\\nas77\\vms", true);
+  anPut("user", "vms", true);
   ok(await made("Проба сетевое"), "сетевое создано");
   await landed("сетевое с домена", "Проба сетевое");
   const netMade = find(sel).n;
@@ -189,9 +189,9 @@ UiCheck(async ({ ok, until, confirmWith }) => {
 
   // Смена сервера не стирает поля сетевого; нераспределённый сервер открывает диалог
   addArchive(dom.id);
-  anSet("disk", "\\\\nas78\\vms", true);
-  anSet("user", "vms", true);
-  anSet("server", owner.id);
+  anPut("disk", "\\\\nas78\\vms", true);
+  anPut("user", "vms", true);
+  anPut("server", owner.id);
   ok(an.vol.disk === "\\\\nas78\\vms" && an.vol.user === "vms", "смена сервера: путь и пользователь на месте");
   await dropArch();
   const loose = domains.flatMap((d) => d.unallocServers || [])[0];

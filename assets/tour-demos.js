@@ -284,7 +284,7 @@ Tour.add({
       { say: "С домена подставлены весь домен и сетевой вид, но можно выбрать любой вид.", at: q("#bmBody .an-srv select") },
       { say: "Выбираем локальное хранилище.", at: byText("#bmBody .an-kind", /Локальное/), act: "click" },
       { say: "Локальному нужен сервер. «Весь домен» из списка исчез, а «Далее» не работает, пока сервер не выбран.", at: () => (an?.kind === "local" ? document.querySelector("#bmBody .an-srv select") : null) },
-      { say: "Выбрали сервер: идём дальше, к его настройкам.", before: () => anSet("server", emptySrv().id), at: () => (an?.server ? document.querySelector("#bmFoot .btn.pri") : null), act: "click" },
+      { say: "Выбрали сервер: идём дальше, к его настройкам.", before: () => anPut("server", emptySrv().id), at: () => (an?.server ? document.querySelector("#bmFoot .btn.pri") : null), act: "click" },
       { say: "Имя и глубина хранения.", at: () => (an?.step === 1 ? document.querySelector("#bmFoot .btn.pri") : null), act: "click" },
       { say: "Первый том: диски этого сервера.", at: () => (an?.step === 2 ? document.querySelector("#bmFoot .btn.pri") : null), act: "click" },
       { say: "Проверяем и создаём.", at: () => (an?.step === 3 ? document.getElementById("anCreate") : null), act: "click" },
