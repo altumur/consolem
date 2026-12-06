@@ -282,6 +282,92 @@ with tmpdir() as d:
        "модули: повтор имени верхнего уровня — отказ без «SyntaxError» (мост ведёт имя по одному владельцу) (%s)" % errs)
     put(d, "js/b.js", good)
 
+# ── помехи ES-модулям (tools/check_strict.mjs; docs/esm-plan.md, раздел 1 и помехи 6–9) ──
+import shutil as _shutil  # noqa: E402
+if not _shutil.which("node"):
+    print("пропуск: нет Node.js — помехи ES-модулям не проверены")
+else:
+    with tmpdir() as d:
+        make(d)
+        stamp_page = lambda: subprocess.run([sys.executable, os.path.join(ROOT, "tools", "stamp.py"), os.path.join(d, "index.html")], capture_output=True, text=True)
+        stamp_page()
+        page = os.path.join(d, "index.html")
+        e, info = check_set.strict_errors(page, os.path.join(d, "strict.allow.json"))
+        ok(e == [] and info == [], "помехи: чистый набор — нет (%s)" % e)
+        CASES = (
+            ("with", "function h(o){ with (o) { return x; } }", "with"),
+            ("восьмеричное число", "const OCT = 017;", "восьмеричное"),
+            ("восьмеричная escape", 'const OCS = "\\101";', "восьмеричное"),
+            ("arguments.callee", "function h(){ return arguments.callee; }", "arguments.callee"),
+            ("this при загрузке", "const T = this;", "this при загрузке"),
+            ("this в IIFE при загрузке — не помеха метода", "const T2 = (function(){ return 1; })();", None),
+            ("eval", "function h(s){ return eval(s); }", "eval"),
+            ("new Function", "const H = new Function('return 1');", "new Function"),
+            ("document.write", "function h(){ document.write('x'); }", "document.write"),
+            ("строка в setTimeout", "setTimeout('f()', 10);", "setTimeout"),
+            ("document.currentScript", "const CS = document.currentScript;", "currentScript"),
+            ("запись необъявленного имени", "function h(){ zzNowhere = 1; }", "ReferenceError"),
+            ("функция из блока вне блока", "function h(c){ if (c) { function inner(){ return 1; } } return inner(); }", "только в блоке"),
+            ("имя набора через globalThis", "function h(){ return globalThis.g(); }", "помеха 7"),
+            ("имя набора через window", "function h(){ return window.A; }", "помеха 7"),
+            ("свойство window не из списка", "window.zzMine = 1;", "WINDOW_SET"),
+            ("window[выражение]", "function h(n){ return window[n](); }", "onFn"),
+            ("on…= в HTML из кода", "function h(){ return '<b onclick=\"f()\">x</b>'; }", "onclick"),
+            ("не модуль: await как имя", "function h(){ var await = 1; return await; }", "ES-модуль"),
+            ("window.open браузера — не помеха", "function h(){ return window.open('x'); }", None),
+            ("свойство из списка WINDOW_SET — не помеха", "window.appReady = Promise.resolve();", None),
+            ("локальная запись — не помеха", "function h(){ let q; q = 1; return q; }", None),
+            ("window.X.y = … — не запись свойства window", "function h(){ if (window.Tour) window.Tour.refused = 1; }", None),
+        )
+        for what, line, want in CASES:
+            put(d, "js/b.js", B + line + "\n")
+            stamp_page()
+            e, info = check_set.strict_errors(page, os.path.join(d, "strict.allow.json"))
+            if want is None:
+                ok(e == [], "помехи: %s (%s)" % (what, e))
+            else:
+                ok(len(e) >= 1 and any(want in x for x in e) and any("js/b.js:" in x for x in e), "помехи: %s — отказ (%s)" % (what, e[:1]))
+        # typeof имени другого файла — справка, не отказ
+        put(d, "js/b.js", B + "function h(){ return typeof f === 'function' && f(); }\n")
+        stamp_page()
+        e, info = check_set.strict_errors(page, os.path.join(d, "strict.allow.json"))
+        ok(e == [] and any("typeof" in x and "js/b.js" in x for x in info), "помехи: typeof имени другого файла — справка, не отказ (%s)" % info)
+        # терпимое: строка списка снимает отказ; строка без помехи — «убери строку»
+        put(d, "js/b.js", B + "window.zzMine = 1;\n")
+        stamp_page()
+        put(d, "strict.allow.json", json.dumps({"strict": [{"from": "js/b.js", "to": "windowSet:zzMine"}]}))
+        e, _ = check_set.strict_errors(page, os.path.join(d, "strict.allow.json"))
+        ok(e == [], "помехи: строка tools/strict.allow.json снимает отказ (%s)" % e)
+        put(d, "js/b.js", B)
+        stamp_page()
+        e, _ = check_set.strict_errors(page, os.path.join(d, "strict.allow.json"))
+        ok(len(e) == 1 and "убери строку" in e[0], "помехи: строка списка без помехи — «убери строку» (%s)" % e)
+        os.remove(os.path.join(d, "strict.allow.json"))
+        # разметка страницы: встроенный <script> без src и on…= — отказ; import map, application/json — нет
+        good = get(d, "index.html")
+        for what, extra, want in (("встроенный <script>", "<script>var q = 1;</script>", "встроенный <script>"),
+                                  ("атрибут onclick в разметке", '<button onclick="f()">x</button>', "onclick"),
+                                  ("<script type=application/json> — не код", '<script type="application/json">{"a":1}</script>', None)):
+            put(d, "index.html", good.replace("<body>", "<body>\n" + extra))
+            e, _ = check_set.strict_errors(page, os.path.join(d, "strict.allow.json"))
+            ok((e == []) if want is None else any(want in x for x in e), "разметка: %s (%s)" % (what, e))
+        put(d, "index.html", good)
+        ok(check_set.strict_errors(page, os.path.join(d, "strict.allow.json"))[0] == [] and 'type="importmap"' in good,
+           "разметка: import map (tools/stamp.py) — не встроенный код")
+        # check_set.main: у index.html отказ, у прототипа предупреждение
+        put(d, "js/b.js", B + "window.zzMine = 1;\n")
+        stamp_page()
+        c, out = run(d, strict=os.path.join(d, "strict.allow.json"))
+        ok(c == 1 and "WINDOW_SET" in out, "check_set: помеха у index.html — отказ")
+        proto_html = proto.with_proto_map(get(d, "index.html").replace("js/b.js?v=", "proto-6/js/b.js?x="), 6)[0]
+        proto_html = __import__("re").sub(r'(proto-6/js/b\.js)\?x=[0-9a-f]+', r"\1", proto_html)
+        put(d, "proto-6/js/b.js", B + "window.zzMine = 1;\n")
+        put(d, "js/b.js", B)
+        stamp_page()
+        put(d, "index_06_x.html", proto.with_proto_map(__import__("re").sub(r'\?v=[0-9a-f]+', "", get(d, "index.html")).replace('src="js/b.js"', 'src="proto-6/js/b.js"'), 6)[0])
+        c, out = run(d, "index_06_x.html", strict=os.path.join(d, "strict.allow.json"))
+        ok(c == 0 and "WINDOW_SET" in out and "предупреждение" in out, "check_set: помеха у прототипа — предупреждение, код 0 (%s)" % out.strip()[-300:])
+
 # ── цельные страницы ──
 with tmpdir() as d:
     put(d, "index.html", "<!DOCTYPE html><html><body><script>function f(){}\nconst A=1;</script></body></html>\n")

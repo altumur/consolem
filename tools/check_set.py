@@ -33,6 +33,16 @@
     смотрит. Терпимое — tools/loads.allow.json {"read": [{"from": файл, "to": имя}]}, только сокращается. Разбор без
     областей видимости: локальное имя, совпавшее с именем другого файла, лечи переименованием;
   — файл пуска js/start.js — последний: его имён не берёт ни один другой файл набора;
+  — помехи ES-модулям (docs/esm-plan.md, раздел 1 и помехи 6–9; tools/check_strict.mjs, разбор acorn из tools/vendor/ с
+    областями видимости): каждый файл набора — node --check копии как модуля (.mjs); with, восьмеричные числа,
+    arguments.callee, this при загрузке, eval, new Function, document.write, строка в setTimeout, document.currentScript,
+    присваивание необъявленному имени, функция из блока вне блока; имя набора через window/globalThis/self (кроме
+    window.open, window.find браузера), запись свойства window не из явного списка WINDOW_SET (appReady, appReadyDone,
+    _accEff, _accCam, _bkPreview, i18n; обработчики on… браузера), window[выражение] (кроме запасного пути onFn до шага 6);
+    атрибут on…= в HTML, который собирает код; встроенный <script> страницы без src (кроме import map и данных) и
+    атрибут on…= в разметке. У index.html отказ, у прототипа предупреждение. Терпимое — tools/strict.allow.json
+    {"strict": [{"from": файл, "to": "вид:имя"}]}, только сокращается. typeof имени другого файла — справка: у модулей
+    имя импортировано, проверка всегда истинна. Нет Node.js — справка «пропущено»;
   — мост имён набора (docs/esm-plan.md, шаг 4; assets/app-scope.js), только у index.html: сценарии tests/ui-*.js, обвязка и
     темы обучения assets/tour-demos.js — в обёртке «with (appScope) { … }» (ставит python3 tools/scope_wrap.py --write);
     их запись в имя набора — только в let/var с сеттером <имя>Set (подмена function без сеттера, запись в const — отказ);
@@ -425,6 +435,85 @@ def scope_errors(page, allow=SCOPE_ALLOW, root=None):
     return errors + stale, []
 
 
+STRICT_ALLOW = os.path.join(TOOLS, "strict.allow.json")
+STRICT_WHY = {
+    "module": "не разбирается как ES-модуль (node --check копии .mjs): строгий синтаксис",
+    "with": "with — в модуле SyntaxError", "octal": "восьмеричное число или escape — в модуле SyntaxError",
+    "callee": "arguments.callee/caller — в строгом режиме TypeError",
+    "thisTop": "this при загрузке вне функции — у модуля undefined",
+    "eval": "eval — под CSP консоли запрещён, у модуля не видит имён", "newFunction": "new Function — под CSP консоли запрещён",
+    "documentWrite": "document.write — у модуля (отложенного) затрёт страницу",
+    "stringTimer": "строка в setTimeout/setInterval — это eval: под CSP запрещено",
+    "currentScript": "document.currentScript — у модуля null",
+    "undeclaredWrite": "присваивание имени, которого нет нигде, — у модуля ReferenceError",
+    "blockFunction": "функция объявлена в блоке, а нужна после него — в строгом режиме видна только в блоке",
+    "windowName": "имя набора через window/globalThis/self — у модуля его в window нет (помеха 7): зови имя прямо",
+    "windowSet": "свойство window, которого нет в явном списке WINDOW_SET tools/check_strict.mjs (помеха 8): новое — туда, с причиной",
+    "windowDynamic": "window[выражение] — имя набора по строке только через реестр onFn (docs/esm-plan.md, шаг 1)",
+    "inlineOn": "атрибут on…= в HTML, который собирает код, — под CSP консоли не выполнится: data-on-*",
+}
+# Встроенный <script> страницы без src, кроме import map и данных (type="importmap", application/json, text/plain), и
+# атрибут on…= в разметке — под CSP консоли не выполнятся (раздел 1 плана: «нет встроенных <script>, атрибутов on…=»)
+INLINE_SCRIPT_RE = re.compile(r"<script\b([^>]*)>", re.I)
+MARKUP_ON_RE = re.compile(r"""<[a-zA-Z][^>]*?\s(on[a-z]+)\s*=""")
+
+
+def strict_errors(page, allow=STRICT_ALLOW):
+    """(отказы, справки): помехи ES-модулям в коде набора (docs/esm-plan.md, раздел 1 и помехи 6–9; tools/check_strict.mjs)
+    и в разметке страницы. Терпимое — tools/strict.allow.json {"strict": [{"from": файл, "to": "вид:имя"}]}, только
+    сокращается. Нет Node.js — справка «пропущено», не отказ."""
+    import shutil as _sh
+    src = page_set.sources(page)
+    html = src[0][1]
+    files = [p for p, _ in src[1:] if p.endswith(".js")]
+    root = os.path.dirname(os.path.abspath(page))
+    found, info = {}, []
+    code = page_set.COMMENT_RE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), html)
+    for m in INLINE_SCRIPT_RE.finditer(code):
+        a = m.group(1)
+        if re.search(r"\bsrc\s*=", a, re.I) or __import__("outline").not_js("<script%s>" % a):
+            continue
+        found.setdefault((os.path.basename(page), "inlineScript:%d" % (code.count("\n", 0, m.start()) + 1)),
+                         "%s:%d встроенный <script> без src — под CSP консоли не выполнится: код — файлом набора"
+                         % (os.path.basename(page), code.count("\n", 0, m.start()) + 1))
+    for m in MARKUP_ON_RE.finditer(re.sub(r"<script\b[^>]*>.*?</script>", lambda x: re.sub(r"[^\n]", " ", x.group(0)), code, flags=re.S | re.I)):
+        line = code.count("\n", 0, m.start()) + 1
+        found.setdefault((os.path.basename(page), "inlineOn:%d" % line),
+                         "%s:%d атрибут %s= в разметке — под CSP консоли не выполнится: data-on-*" % (os.path.basename(page), line, m.group(1)))
+    node = _sh.which("node")
+    if not node:
+        info.append("помехи ES-модулям в коде: пропущено — нет Node.js (tools/check_strict.mjs)")
+    elif files:
+        res = subprocess.run([node, os.path.join(TOOLS, "check_strict.mjs"), root] + files, capture_output=True, text=True, timeout=300)
+        try:
+            rows = json.loads(res.stdout)
+        except ValueError:
+            return ["tools/check_strict.mjs не дал отчёта: %s" % (res.stderr.strip()[-400:] or res.stdout[-400:])], info
+        typeofs = [r for r in rows if r["kind"] == "typeofOther"]
+        if typeofs:
+            n = len(typeofs)
+            word = "место" if n % 10 == 1 and n % 100 != 11 else "места" if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14 else "мест"
+            info.append("typeof имени другого файла: %d %s (%s) — у модулей имя импортировано, проверка всегда истинна: "
+                        "снять на шаге 6" % (n, word, ", ".join("%s:%d %s" % (r["file"], r["line"], r["name"]) for r in typeofs[:4])
+                                             + (" …" if len(typeofs) > 4 else "")))
+        for r in rows:
+            if r["kind"] == "typeofOther":
+                continue
+            found.setdefault((check_cards.norm(r["file"]), "%s:%s" % (r["kind"], r["name"])),
+                             "%s:%d %s — %s" % (r["file"], r["line"], r["name"], STRICT_WHY.get(r["kind"], r["kind"])))
+    try:
+        rows = check_cards.load_optional(allow, "strict")
+    except check_cards.CardsError as e:
+        return ["Ошибка: %s" % e], info
+    allowed = {(check_cards.norm(x["from"]), x["to"]) for x in rows}
+    errors = [msg for key, msg in found.items() if key not in allowed]
+    on_page = {check_cards.norm(p) for p in files} | {os.path.basename(page)}
+    errors += ["в tools/strict.allow.json помехи %s → %s больше нет: убери строку %s"
+               % (x["from"], x["to"], json.dumps({"from": x["from"], "to": x["to"]}, ensure_ascii=False))
+               for x in rows if check_cards.norm(x["from"]) in on_page and (check_cards.norm(x["from"]), x["to"]) not in found]
+    return errors, info
+
+
 def stamp_errors(page):
     out = []
     for rel, old, new in stamp.stale(page):
@@ -535,7 +624,7 @@ def roundtrip_errors(page):
     return ["набор не склеивается и не режется обратно (join → split): %s" % err] if err else []
 
 
-def main(page, roundtrip=True, outline=True, cards=None, writes=WRITES_ALLOW, loads=LOADS_ALLOW, scope=SCOPE_ALLOW):
+def main(page, roundtrip=True, outline=True, cards=None, writes=WRITES_ALLOW, loads=LOADS_ALLOW, scope=SCOPE_ALLOW, strict=STRICT_ALLOW):
     """0 — набор в порядке, 1 — отказ. roundtrip/outline отключают тяжёлые проверки (для тестов);
     cards — {"api": путь, "allow": путь} вместо tools/cards_api.json и tools/cards.allow.json (для тестов);
     writes, loads — пути вместо tools/writes.allow.json и tools/loads.allow.json (для тестов)."""
@@ -573,6 +662,16 @@ def main(page, roundtrip=True, outline=True, cards=None, writes=WRITES_ALLOW, lo
             elif not lerr:
                 print("при загрузке значений других файлов не читает никто (терпим строк в tools/loads.allow.json: %d)"
                       % len(check_cards.load_optional(loads, "read")))
+            terr, tinfo = strict_errors(page, strict)
+            if terr and stamp.is_main(page):
+                refuse(terr)
+            elif terr:
+                print("\n".join(terr) + "\n   (прототип: предупреждение, не отказ)")
+            else:
+                print("помехи ES-модулям (строгий режим, window, CSP): нет (терпим строк в tools/strict.allow.json: %d)"
+                      % len(check_cards.load_optional(strict, "strict")))
+            for x in tinfo:
+                print("справка: " + x)
             if stamp.is_main(page):
                 serr, _ = scope_errors(page, scope)
                 refuse(serr)
