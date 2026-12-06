@@ -609,6 +609,7 @@ let bulkPlanCh=null;
 function bulkPlanRun(){bulkRun(bulkPlanCh,{undo:true})}
 function bulkPlanOf(ch){bulkPlanCh=ch;bulkShowPlan(ch,null,"closeBulkModal();bulkPlanRun()")}
 let bulkFamSkip=0;
+function bulkFamSkipSet(v){return bulkFamSkip=v}
 function bulkQuick(v){
   bulkFamSkip=0;
   const ch=bulkChanges({enabled:v});

@@ -108,11 +108,13 @@ function inFolders(n){return!!n&&!n.derived&&!CAPS.found.has(n.type)&&!CAPS.unit
 // Поле карточки: правится или только для чтения
 // Поле объекта по имени свойства k: метка правила 2 версии профиля (pfw) — у всех таких полей сразу
 function devFld(n,l,k,v,tp){return pfw(n,k,canWrite(n,k)?fld(l,v,tp):fldRo(l,v))}
-function can(need){
+// let с сеттером: инструмент скорости (tools/check_perf.mjs, «поиск: Enter — сразу») подменяет её на время шага (решение Э6)
+let can=function(need){
   if(need.startsWith("type:"))return CAPS.deviceTypes.has(need.slice(5));
   if(need.startsWith("feature:"))return CAPS.features.has(need.slice(8));
   return CAPS.operations.has(need);
-}
+};
+function canSet(f){return can=f}
 // Последний справочник GET /reference: списки, которые пришли из описаний видов, перечитываются по нему и после GET /kinds
 let REF_LAST=null;
 async function capsLoad(){

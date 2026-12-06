@@ -2,6 +2,7 @@ if(document.getElementById("learnRefused"))throw new Error("Учебный ре�
 // ── Добавить детекторы: по шагам, каждый шаг — одно решение ──────
 // Ничего не создаётся до «Создать»: одна операция POST /operations, шаг create на камеру и детектор
 let dc=null;
+function dcSet(v){return dc=v}
 function detCams(){
   const out=[],seen=new Set();
   walkSliceObjects(n=>{if(handCam(n)&&!seen.has(n.id)&&!blockedId(n.id)){seen.add(n.id);out.push(n)}});

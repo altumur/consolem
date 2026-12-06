@@ -1,7 +1,11 @@
 // Тема — одна кнопка в шапке; выбор запоминается (ключ кита kit-theme).
 try{const t=localStorage.getItem("kit-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}
 let uiLang="ru";
+function uiLangSet(v){return uiLang=v}
 function i18n(s){if(uiLang==="ru"||s==null||s==="")return s;return (window.I18N_EN&&window.I18N_EN[s])||s;}
+// Перевод — явно в window: его берёт подпись видео-заглушки api/whep-stub.js (window.i18n), а в ES-модуле функция в window
+// сама не попадёт (docs/esm-plan.md, помехи 8 и 9). Других имён набора в window не кладём: код вне набора берёт их через мост
+window.i18n=i18n;
 // Учебный режим (?demo, раздел «Обучение») идёт только на встроенном сервере и с отдельным хранилищем. Нет обучения в сборке,
 // сервер показа не загрузился (в том числе из-за CSP) или localStorage не подменился (assets/tour.js) — отказ показа: страница
 // дальше не выполняется, к API не обращается, учебные параметры не снимает и в рабочий режим сама не уходит. Выход — кнопкой

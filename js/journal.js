@@ -18,6 +18,10 @@ function pjFacetsOn(){return pjSearchOn()&&can("listJournalFacets")}
 // Условия: наборы ключей — уровень, код вида, uid объекта, логин; n… — «скрыть такие»
 function pjQ0(){return{range:"24h",from:null,to:null,cats:null,kinds:null,objs:null,users:null,nkinds:null,nobjs:null,nusers:null,text:"",showDebug:false}}
 let pjQ=pjQ0(),pjRes=null,pjBusy=null,pjSeq=0,pjSelId=null,pjSelEv=null,pjList=null,pjTextT=0,pjKinds=null,pjKindsP=null,pjReveal=null,pjNearMode="obj";
+function pjQSet(v){return pjQ=v}
+function pjResSet(v){return pjRes=v}
+function pjSelIdSet(v){return pjSelId=v}
+function pjSelEvSet(v){return pjSelEv=v}
 const pjNear=new Map(),pjAsked=new Set(),pjPending=new Set();
 const pjEsc=escHtml;
 const pjNum=n=>Number(n).toLocaleString(uiLang==="en"?"en-US":"ru-RU");
@@ -438,6 +442,7 @@ function pjTreeOps(){
 // «объект», «пользователь», «событие», «категория» со счётчиками; выбор становится чипом.
 // Ячейка «Объект» или «Пользователь» в строке — тоже чип: «только такие».
 let pjaIn="",pjaTexts=[],pjaSugOpen=false,pjaAt=0,pjaItems=[],pjaFocus=false;
+function pjaInSet(v){return pjaIn=v}
 const PJA_KEY="consolem.journal.saved",PJA_RKEY="consolem.journal.recent";
 function pjaSaved(){try{return JSON.parse(localStorage.getItem(PJA_KEY)||"[]")}catch(e){return[]}}
 // false — браузер не дал записать (приватное окно, запрет хранилища)

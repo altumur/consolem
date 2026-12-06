@@ -1967,6 +1967,7 @@ function accEffDigest(u,rows){
   return`<div class="eff-digest"><div><b>${escHtml(u.login)}</b> ${i18n("видит")} <b>${seen.length}</b> ${i18n("из")} ${rows.length} ${plural(rows.length,"объекта|объектов|объектов")}${ex?` · <button type="button" class="lk lk-act" ${onEv("click",["accEffPick","src","Исключение"])}>${i18n("исключение даёт итог")}: ${ex}</button>`:""}</div>${roles?`<ul>${roles}</ul>`:""}</div>`;
 }
 var accEffFacetsOpen=false;
+function accEffFacetsOpenSet(v){return accEffFacetsOpen=v}
 // Панель фильтра открывается и закрывается по высоте: содержимое ниже не прыгает.
 function accEffFacetsToggle(){
   const old=document.querySelector("#main .eff-facets"),hOld=old?.offsetHeight||0,html=old?.innerHTML||"";

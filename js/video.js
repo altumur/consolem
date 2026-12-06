@@ -834,6 +834,11 @@ function holdVerify(id){
 let EXP_REF=null,expSel="new",expRows=null,expGrantV=null,expD=null,expChk=null,expChkSeq=0,expChkT=0,expPick=null,expPickSeq=0,expDays={},expDets={},expCrop=null;
 function expSelSet(v){return expSel=v}
 function EXP_REFSet(v){return EXP_REF=v}
+function expRowsSet(v){return expRows=v}
+function expGrantVSet(v){return expGrantV=v}
+function expDSet(v){return expD=v}
+function expChkSet(v){return expChk=v}
+function expPickSet(v){return expPick=v}
 const EXP_TITLE={dateTime:"Дата и время",shortName:"Короткое имя камеры",cameraName:"Имя камеры",coordinates:"Координаты камеры",user:"Имя пользователя",bookmark:"Закладка"};
 const EXP_CODEC={source:"По умолчанию",mpeg4:"MPEG4",mjpeg:"MJPEG",h264:"H.264"};
 const EXP_HIDE={none:"Не скрывать",hide:"Скрыть",invert:"Инвертировать и скрыть"};

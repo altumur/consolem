@@ -13,6 +13,7 @@ function DET_TRIG_OWNSet(v){return DET_TRIG_OWN=v}
 function DET_TYPESSet(v){return DET_TYPES=v}
 function refDetKindsSet(v){return refDetKinds=v}
 function refStorageSet(v){return refStorage=v}
+function refRuleCrossSet(v){return refRuleCross=v}
 function archStorages(){return ARCH_STORAGE.filter(x=>refStorage.includes(x[0]))}
 function autoRef(ref,kinds){
   kinds=kinds||KINDS;

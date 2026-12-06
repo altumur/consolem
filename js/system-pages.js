@@ -398,6 +398,8 @@ const LIC_PRODUCTS={demo:"Demo",free:"Free",start:"Start",professional:"Professi
 // lim[код] = [лимит домена 1, домена 2…], null — без ограничения. Всего null (без предела) — Infinity.
 // hid — домены ключа, которых нет в дереве: PATCH их сохраняет. api — ключ как есть, для отмены
 let LIC_KEYS=[],licKeysSt=null,licKeysErr="",licKeysP=null,licOwn={},licLoadN=0,licDomSig="";
+function licKeysStSet(v){return licKeysSt=v}
+function licKeysPSet(v){return licKeysP=v}
 const LIC_LABELS={},LIC_NAMES={},licOpen=new Set();
 function licFromApi(k){
   const dom=[],seen=[];
@@ -691,6 +693,7 @@ function licUndel(back,s){
 // ещё edition: free), затем файл ключа с сайта активации
 const LW_STEPS=[{k:"key",t:"Ключ"},{k:"doms",t:"Домены"},{k:"lim",t:"Лимиты"},{k:"rev",t:"Проверка"}];
 let lw=null;
+function lwSet(v){return lw=v}
 function lwKey(){return lw.kid?LIC_KEYS.find(k=>k.id===lw.kid)||null:null}
 function lwTotals(){const k=lwKey();return k?Object.fromEntries(Object.entries(k.f).filter(([c,v])=>v[1]>0).map(([c,v])=>[c,v[1]])):{}}
 function lwKeyOk(){return!!lw.kid||lw.src==="free"||(lw.src==="serial"?!!lw.serial.trim():!!lw.file?.id)}

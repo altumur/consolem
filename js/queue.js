@@ -671,6 +671,7 @@ function removeToastAction(key){const e=document.getElementById("ttu-"+key);if(e
 // микрофонов, служб сервера — получатели только того же типа. Дальше обычный
 // план и очередь.
 let cp=null,cpPlan=null;
+function cpSet(v){return cp=v}
 const CP_NO=new Set(["domain","server","unalloc","folder","archive","vol","gpu","norec","nofolder","found","founddev","det","storage"]);
 function cpCanCopy(n){return!!n&&app==="hw"&&!typeIn(n,CP_NO)}
 function bulkCopyBtn(n){

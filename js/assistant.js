@@ -6,6 +6,9 @@ if(document.getElementById("learnRefused"))throw new Error("Учебный ре�
 // Прототип 22: разговоров много, asst — открытый сейчас. Ход принадлежит своему разговору: закрытие панели, переход
 // и другой разговор его не снимают. Лента — log плюс живые поля последнего хода.
 let asst=null,asstChats=[],asstDockOpen=false,asstHist=false,asstVariant="auto",asstWidth=400,asstSeq=0,asstLiveWas="",asstScrollEnd=false;
+function asstSet(v){return asst=v}
+function asstChatsSet(v){return asstChats=v}
+function asstHistSet(v){return asstHist=v}
 const ASST_STORE="consolem-proto22-chats",ASST_VAR_KEY="consolem-proto22-pos",ASST_W_KEY="consolem-proto22-width";
 // Меньше этого форма начинает ломаться: «Авто» кладёт панель поверх
 const ASST_FORM_MIN=700,ASST_W_MIN=320,ASST_W_MAX=720;
@@ -22,6 +25,8 @@ const ASST_CODE_KEY="consolem-assist-code";
 // Просьба о пароле: и слова просьбы, и ответ на вопрос о пароле — сам пароль
 const ASST_PASS=/парол|(?<![а-яё])пасс(?![а-яё])|секрет|passw|\bpwd\b|secret/i;
 let asstCodeNow=null,asstCodeWanted=false;
+function asstCodeNowSet(v){return asstCodeNow=v}
+function asstCodeWantedSet(v){return asstCodeWanted=v}
 function asstServiceUrl(){return asstServiceUrlOf(location.search,location.hostname,pageMeta,!!window.Tour?.demo)}
 // Адрес службы по адресу страницы, её меткам (meta(name)) и учебному режиму: отдельной функцией, чтобы проверить любой адрес
 function asstServiceUrlOf(search,host,meta,demo){

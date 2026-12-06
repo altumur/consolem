@@ -5,6 +5,7 @@ if(document.getElementById("learnRefused"))throw new Error("Учебный ре�
 const jumpSources=[];
 function registerJumpSource(fn){jumpSources.push(fn)}
 let goSel=0,goHits=[],goNav=false;
+function goNavSet(v){return goNav=v}
 registerJumpSource(()=>appsShown().map(a=>({kind:"Раздел",title:appLabel(a.id),sub:i18n("Раздел консоли"),icon:"svcs",
   go(){goApp(a.id)}})));
 registerJumpSource(()=>slicesFor(TREE_LAYOUTS).map(id=>({kind:"Срез",title:SLICE_SW[id]?i18n(SLICE_SW[id]):sliceLabel(id),sub:sliceLabel(id),icon:sliceIcon(id),
@@ -177,6 +178,7 @@ function treeShownKeys(){
 // Запрос — через 250 мс от последней клавиши: waited — сколько из них уже прошло (пауза набора, goTypeSoon). Таймер,
 // заведённый для того же текста, не переносится: повторный вызов списка (goSearch после перерисовки) его не откладывает
 let goNetT=0,goNetQ="",goNetFor="";
+function goNetQSet(v){return goNetQ=v}
 function goNet(q,waited=0){
   if(goNetT&&goNetFor===q)return;
   clearTimeout(goNetT);goNetT=0;

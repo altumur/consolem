@@ -2685,6 +2685,7 @@ function camResetOpen(id){camActOpen(id,"reset")}
 function camLoadOpen(id){camActOpen(id,"load")}
 // Ответ сервера, по которому открыто окно: «Добавить в план» берёт значения из него, а не спрашивает заново
 let camActLast=null;
+function camActLastSet(v){return camActLast=v}
 async function camActOpen(id,act){
   const n=find(id)?.n;if(!n||!handCam(n))return;
   const reset=act==="reset",why=reset?camResetWhy(n):camLoadWhy(n);if(why){toast(why);return}

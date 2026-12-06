@@ -605,6 +605,7 @@ function ruleFireRun(r){return API.post(`/rules/${r.id}/run`,{idempotencyKey:opK
 // ── Опции, лицензии, журнал — с сервера ───────────────────────────────────
 // Время с сервера — в UTC; показывается в часовом поясе системы (GET /me)
 let sysTz="Europe/Moscow";
+function sysTzSet(v){return sysTz=v}
 function clockText(iso,sec){
   const p=new Intl.DateTimeFormat("ru-RU",{timeZone:sysTz,hour:"2-digit",minute:"2-digit",second:sec?"2-digit":undefined,hourCycle:"h23"}).formatToParts(new Date(iso));
   const g=k=>p.find(x=>x.type===k)?.value;
@@ -650,6 +651,9 @@ async function appLoad(){
 }
 // Журнал и лицензии при старте не нужны: читаются при заходе в раздел
 let logLoaded=null,licLoaded=null,licReady=false,licErr=null;
+function licLoadedSet(v){return licLoaded=v}
+function licReadySet(v){return licReady=v}
+function licErrSet(v){return licErr=v}
 function journalLoad(){
   if(logLoaded)return logLoaded;
   return logLoaded=Promise.resolve(can("listJournal")?API.get("/journal"):{items:[]}).then(jr=>{

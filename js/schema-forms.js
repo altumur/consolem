@@ -200,6 +200,7 @@ async function schemaCreate(){
 // ── Команды объекта: ActionDescriptor из /kinds → POST /units/{uid}/actions/{id} ──
 // Параметры — форма по ActionDescriptor.params; confirm.typeCount — подтверждение вводом числа; итог — по result
 let actd=null;
+function actdSet(v){return actd=v}
 // Действие только для правил (ruleOnly) вызовом не идёт — сервер отвечает 404: кнопки у него нет
 function unitActDesc(uid,id){const n=find(uid)?.n;return(KINDS.get(nodeKind(n))?.actions||[]).find(a=>a.id===id&&!a.ruleOnly)||null}
 function unitActionsHtml(n){
