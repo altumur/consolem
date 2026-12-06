@@ -13,7 +13,8 @@
     не равна тегам (подмена файлов у ES-модулей, tools/proto.py) (чинит python3 tools/proto.py sync NN); цельный
     прототип пропускается;
   — опоры карты кода (tools/outline.py --check): у index.html отказ, у прототипа предупреждение;
-  — разрезанный index.html: склейка --join и разрез обратно должны дать те же байты (tools/split.py);
+  — разрезанный index.html: склейка --join и разрез обратно должны дать те же байты (tools/split.py); у страницы
+    ES-модулей круг не проверяется — модули не склеить;
     у прототипа нового вида круг не проверяется (--join собирает только набор js/ основного вида);
   — независимость карточек cards/ (tools/check_cards.py: правила 1, 2, 3, 5, 6), у разрезанной страницы;
   — реестр обработчиков: строки onReg({…}) файлов совпадают с набором (tools/onreg.py; чинит
@@ -689,7 +690,9 @@ def main(page, roundtrip=True, outline=True, cards=None, writes=WRITES_ALLOW, lo
             fatal, lines = outline_errors(page)
             print("\n".join(lines))
             bad = bad or int(fatal)
-        if roundtrip and split_page and stamp.is_main(page):
+        if roundtrip and split_page and stamp.is_main(page) and page_set.module_tags(page_set._read(page)):
+            print("join → split: у страницы ES-модулей не проверяется — модули не склеить (docs/esm-plan.md, шаг 5, часть Г)")
+        elif roundtrip and split_page and stamp.is_main(page):
             refuse(roundtrip_errors(page))
         elif roundtrip and split_page:
             # split.py --join собирает только набор js/ основного вида: тег proto-NN/ или cards/ в группе

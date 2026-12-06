@@ -281,6 +281,8 @@ with tmpdir() as d:
     ok(len(errs) == 1 and "aState" in errs[0] and "законно" in errs[0] and "SyntaxError" not in errs[0],
        "модули: повтор имени верхнего уровня — отказ без «SyntaxError» (мост ведёт имя по одному владельцу) (%s)" % errs)
     put(d, "js/b.js", good)
+    c, out = run(d, roundtrip=True, strict=os.path.join(d, "no-strict.json"))
+    ok("join → split: у страницы ES-модулей не проверяется" in out, "модули: круг join → split не проверяется — модули не склеить (%s)" % out.strip()[-120:])
 
 # ── помехи ES-модулям (tools/check_strict.mjs; docs/esm-plan.md, раздел 1 и помехи 6–9) ──
 import shutil as _shutil  # noqa: E402

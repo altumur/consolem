@@ -8,6 +8,10 @@
 «// ── Заголовок ──»; малые встроенные скрипты остаются в HTML. Самопроверка
 join(split(x)) == x выполняется до записи: при расхождении или устаревшей карте — SplitError,
 код выхода 1, ничего не записано.
+
+Только обычные скрипты. Страницу ES-модулей (теги js/ с type="module", после шага 6 плана, docs/esm-plan.md) склейка
+не берёт: import/export внутри одного встроенного <script> не работают, а повторы имён между модулями законны —
+SplitError с причиной. Судьба --join после шага 6 — docs/esm-plan.md, шаг 5, часть Г.
 """
 import argparse
 import json
@@ -310,9 +314,17 @@ def _put_back(body, moves, blocks, marks=None):
     return body
 
 
+MODULE_TAG_RE = re.compile(r"""<script\b[^>]*\btype\s*=\s*["']?module\b""", re.I)
+
+
 def join_files(files, mp=None):
     moves = (mp or {}).get("move", [])
-    html = _get(files, "index.html", "склейка").split("\n")
+    text = _get(files, "index.html", "склейка")
+    if MODULE_TAG_RE.search(re.sub(r"<!--.*?-->", "", text, flags=re.S)):
+        raise SplitError("страница ES-модулей (теги type=\"module\"): модули не склеить в один встроенный <script> — "
+                         "import/export в нём не работают, повторы имён между модулями законны. --join — только для набора "
+                         "обычных скриптов (docs/esm-plan.md, шаг 5, часть Г)")
+    html = text.split("\n")
     out, i, first = [], 0, True
     while i < len(html):
         m = LINK_RE.match(html[i])

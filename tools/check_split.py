@@ -257,6 +257,18 @@ try:
 except split.SplitError as e:
     ok("proto-11/x.js" in str(e) and "основного вида" in str(e), "proto-11/x.js в группе: SplitError (%s)" % e)
 
+# ── страница ES-модулей: --join отказывает с причиной (docs/esm-plan.md, шаг 5, часть Г) ──
+try:
+    split.join_files({"index.html": '<!DOCTYPE html>\n<script type="module" src="js/a.js"></script>\n', "js/a.js": "export const a = 1;\n"})
+    ok(False, "join: страница ES-модулей — SplitError")
+except split.SplitError as e:
+    ok("ES-модулей" in str(e) and "--join" in str(e), "join: страница ES-модулей — SplitError с причиной (%s)" % str(e)[:90])
+try:
+    r = split.join_files({"index.html": '<!DOCTYPE html>\n<!-- <script type="module" src="js/x.js"></script> -->\n'})
+    ok(True, "join: тег модуля в комментарии — не страница модулей")
+except split.SplitError as e:
+    ok(False, "join: тег модуля в комментарии — не страница модулей (%s)" % e)
+
 # ── метки ?v=: одна функция снятия (split.bare_stamps) знает js/, css/, cards/ ──
 st = ('<link rel="stylesheet" href="css/app.css?v=0c1d2e3f">\n<script src="js/b.js?v=1a2f"></script>\n'
       '<script src="cards/vms.camera.js?v=abcdef01"></script>\n<script src="assets/i18n-en.js?v=12"></script>\n'
