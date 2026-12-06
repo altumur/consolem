@@ -472,7 +472,9 @@ def registered_tabs(mp, tabs):
                 if k not in seen:
                     seen.add(k)
                     uniq.append((k, lab))
-        notes = ["карточка " + prof] + (["часть вкладок — по условию"] if cond else [])
+        body = "\n".join(mp.lines[u[0] - 1:u[1]])
+        none = not uniq and re.search(r"\{\s*return\s*\[\s*\]\s*;?\s*\}", body)  # вкладок нет по замыслу: return[]
+        notes = ["карточка " + prof] + (["часть вкладок — по условию"] if cond else []) + (["без вкладок"] if none else [])
         out.append(([screen], "; ".join(notes), uniq))
     return out
 
@@ -780,6 +782,11 @@ def check(mp):
                        "сменился вид списка вкладок [\"id\",\"Подпись\"]?")
         elif not by_type:
             bad.append("в tabsForHand нет строк «if(n.type===…)return[[…]]» — обзор не покажет вкладки по типам")
+        # Функция вкладок карточки (cardRegister …tabs:имя) без списка [["id","Подпись"]] — вкладки ушли в таблицу или вид списка сменился
+        empty = [t[0][0] for t in by_type if not t[2] and t[1].startswith("карточка ") and "без вкладок" not in t[1]]
+        if empty:
+            bad.append("функция вкладок карточки без списка [[\"id\",\"Подпись\"]]: экраны " + ", ".join(empty)
+                       + " — обзор не покажет их вкладки")
         if blind:
             bad.append("в tabsForHand строки с return без списка [[\"id\",\"Подпись\"]]: "
                        + ", ".join(mp.loc(i) for i in blind[:5]) + " — обзор не покажет их вкладки")

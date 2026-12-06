@@ -208,9 +208,9 @@ def checks(tmp):
     broken(re.sub(r'\["([\w-]+)","', r"['\1','", text), "вкладки в одинарных кавычках", "вкладок")
     broken(re.sub(r"\btab(\s*===?\s*[\"'])", r"curTab\1", text), "вкладки проверяются не через tab===",
            "где рисуется, только")
-    # Вкладки камеры и домена: с части 07 домен узнаётся по профилю (handOf(n,"domain")), у камеры список начинается с «(»
-    t = re.sub(r'(if\((?:n\.type==="(camera|domain)"|handOf\(n,"(camera|domain)"\))\)return)[\[(].*',
-               lambda m: f'{m.group(1)} TAB_TABLE.{m.group(2) or m.group(3)}(n);', text)
+    # Вкладки камеры и домена — в карточках (cardRegister …tabs:camTabs, domTabs): список ушёл в таблицу
+    t = re.sub(r'(function (camTabs|domTabs)\(n\)\{return).*', lambda m: f'{m.group(1)} TAB_TABLE.{m.group(2)}(n)}}', text)
+    ok(t != text and t.count("TAB_TABLE.") == 2, "порча вкладок камеры и домена применилась")
     broken(t, "вкладки камеры и домена ушли в таблицу", "без списка")
     broken(before_paint(text, "function zzOpen(){return `<div>${x}</div>;}"), "незакрытая шаблонная строка",
            "лексер сбился")
