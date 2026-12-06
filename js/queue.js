@@ -513,7 +513,7 @@ function delRefuse(id){
 }
 function pendDelNoteHtml(n){
   const p=pendingOf(n.id);if(!p)return"";
-  const k=typeof draftCount==="function"?draftCount(n.id):0;
+  const k=draftCount(n.id);
   return`<div class="nt bk-warn pend-del-note" role="status" data-pend-del><span>${i18n("Консоль удалит объект через")} <b class="pend-left" data-for="${escHtml(n.id)}">${pendingLeft(p)}${p.paused?" · "+i18n("пауза"):""}</b> ${i18n("с")}. ${i18n("Изменить объект нельзя")}.${k?` ${i18n("Неприменённые правки пропадут")}: ${k}.`:""}</span> <button type="button" class="btn s" ${onEv("click",["cancelDelete",p.key])}>${i18n("Отменить удаление")}</button></div>`;
 }
 function pendingLabel(id){const p=pendingOf(id);return p?`${i18n("удаляется")} · ${pendingLeft(p)}${p.paused?" · "+i18n("пауза"):""}`:""}

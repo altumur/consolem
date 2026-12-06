@@ -358,7 +358,7 @@ const CARD_FLD_PROP={"Имя пользователя":"user","Пароль":"pa
 // Подпись поля пароля сетевой папки: план показывает точки, а не пароль
 const CARD_PW_FLD="Пароль сетевой папки";
 function cardFmt(k,v){
-  const pf=typeof posFmt==="function"&&v!==undefined&&v!==null?posFmt(k,v):null;if(pf!==null)return pf;
+  const pf=v!==undefined&&v!==null?posFmt(k,v):null;if(pf!==null)return pf;
   if(k==="zone"&&!v)return zoneText(v);
   if(k==="enabled")return v===false?i18n("выкл"):i18n("вкл");
   if(k==="writeStopped")return v===true?i18n("вкл"):i18n("выкл");
@@ -646,7 +646,7 @@ async function draftApplyAll(){
   toast(`${i18n("Применено у объектов")}: ${done}${left?`. ${i18n("Остались в черновике")}: ${left}`:""}${why?`. ${why}`:""}`);
 }
 function cardFootHtml(){
-  if(typeof dwFootHtml==="function"){const x=dwFootHtml();if(x)return x}
+  {const x=dwFootHtml();if(x)return x}
   const d=cardDraft&&cardDraft.id===sel?cardDiff():[],oth=app==="hw"?draftOthersHtml():"";
   if(!d.length&&oth)return`<div class="main-actions bk-foot card-foot" id="cardFoot">${oth}</div>`;
   if(!d.length||(suiFrame?.readOnly&&suiFrame.uid===sel)||pendingDelHas(sel))return`<div id="cardFoot" hidden></div>`;

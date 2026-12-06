@@ -131,19 +131,12 @@ onEv.stop=[".stop"];onEv.prevent=[".prevent"];onEv.self=[".self"];onEv.ifValue=[
 onEv.key=(...keys)=>[".key",...keys];
 // Реестр обработчиков по имени (docs/esm-plan.md, Э1): функцию, которую зовут строкой (onEv, data-on-*, rcRun,
 // spec.onChoose), файл регистрирует сам строкой onReg({…}) в конце файла — её пишет python3 tools/onreg.py --write.
-// У ES-модуля функции в window не попадают, поэтому диспетчер берёт их отсюда. Пока файлы — обычные скрипты,
-// имя без регистрации ещё находится в window: onFn тогда пишет ошибку в консоль, а клик работает.
+// У ES-модуля функции в window не попадают, поэтому диспетчер берёт их только отсюда: имя без регистрации — undefined.
 // ON_FN — var без значения, реестр создаёт первый onReg: у ES-модулей другой файл может выполниться раньше js/boot.js,
 // а var, в отличие от const, есть и до своей строки (docs/esm-plan.md, шаг 3)
 var ON_FN;
 function onReg(fns){ON_FN??=new Map();for(const k of Object.keys(fns))ON_FN.set(k,fns[k])}
-function onFn(name){
-  const fn=ON_FN?.get(name);
-  if(fn)return fn;
-  const w=window[name];
-  if(typeof w==="function")console.error(`Обработчик ${name} не в реестре: python3 tools/onreg.py --write`);
-  return w;
-}
+function onFn(name){return ON_FN?.get(name)}
 // Старт (docs/esm-plan.md, шаг 3). При загрузке файл не читает значения другого файла (const, let, var, class) и не
 // пополняет его таблицу: у ES-модулей файлы выполняются не в порядке тегов. Такой код файл отдаёт в onStart(()=>…):
 // пуск (js/start.js) зовёт эти функции первым делом, когда все файлы уже выполнены. Порядок функций между собой

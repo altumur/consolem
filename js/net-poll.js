@@ -609,7 +609,7 @@ function openNode(id,opts={}){
   if(!f){if(typeof id==="string"&&!id.includes(":"))hwEnsure([id]).then(()=>{if(find(id))openNode(id,opts)}).catch(()=>{});return}
   if(opts.app&&opts.app!==app&&!appVisible(opts.app))return;   // раздел не объявлен — к объекту не идём, о черновике не спрашиваем
   // Переход из поиска к устройству уводит из «Автоматизации»: черновик правила не теряем молча.
-  if(app==="rules"&&(opts.app||app)!=="rules"&&typeof ruleGuard==="function"&&ruleGuard(()=>openNode(id,opts)))return;
+  if(app==="rules"&&(opts.app||app)!=="rules"&&ruleGuard(()=>openNode(id,opts)))return;
   selCtxSet(null);
   appSet(opts.app||app||"hw");
   tabSet(opts.tab||archSliceTab(f.n)||tabKeep(f.n));

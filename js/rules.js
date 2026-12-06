@@ -1187,7 +1187,7 @@ function ruleLeaveAsk(go,onStay){
 }
 // true — переход задержан вопросом; сам переход повторит go(). onStay — если остались.
 function ruleGuard(go,onStay){
-  if(typeof schGuard==="function"&&schGuard(go,onStay))return true;
+  if(schGuard(go,onStay))return true;
   if(!ruleDiffLive().length)return false;
   ruleLeaveAsk(go,onStay);return true;
 }

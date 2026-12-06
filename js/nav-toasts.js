@@ -325,8 +325,8 @@ const ESC_LAYERS=[
   // но раньше самого мастера
   {pr:100,is:()=>document.getElementById("bmodal")?.classList.contains("open")&&!(document.querySelector("#bmodal .dc-box")&&(document.getElementById("confirm")?.classList.contains("open")||schDlgIsOpen())),off:bmBackdrop},
   {pr:200,is:()=>document.getElementById("confirm")?.classList.contains("open"),off:closeConfirm},
-  {pr:300,is:()=>typeof schCopyLayer==="function"&&!!schCopyLayer(),off(){const e=schCopyLayer();e.copy=null;schRepaint(e.k)}},
-  {pr:400,is:()=>typeof schDlgIsOpen==="function"&&schDlgIsOpen(),off:()=>schDlgCancel()},
+  {pr:300,is:()=>!!schCopyLayer(),off(){const e=schCopyLayer();e.copy=null;schRepaint(e.k)}},
+  {pr:400,is:()=>schDlgIsOpen(),off:()=>schDlgCancel()},
   {pr:500,is:()=>wizOpen()&&wizd?.mode==="device-add"&&(wizd.csvFiltPop||wizd.modePop||wizd.devFieldsPop),
    off(){wizd.csvFiltPop=wizd.modePop=wizd.devFieldsPop=false;wizd.tplFilter="";renderDeviceWizard()}},
   // Колонка фильтра «В сети» — после меню: Esc закрывает её плавно, как воронка
@@ -509,7 +509,7 @@ function setApp(a){
     return false;
   }
   // Черновик правила не теряем молча: уйти из «Автоматизации» можно только ответив.
-  if(app==="rules"&&a!=="rules"&&typeof ruleGuard==="function"&&ruleGuard(()=>setApp(a)))return false;
+  if(app==="rules"&&a!=="rules"&&ruleGuard(()=>setApp(a)))return false;
   const was=app;
   domainPopSet(false);
   if(a==="dev"||a==="srvs"){                 // старые адреса разделов
@@ -523,7 +523,7 @@ function setApp(a){
   sectionLoad(a);
   paint();
   // Ссылка из другого раздела («Автоматизация» в карточке детектора) — место прихода моргает.
-  if(a==="rules"&&was!=="rules"&&typeof ruleFromLink==="function"&&ruleFromLink())ruleFlashLanding();
+  if(a==="rules"&&was!=="rules"&&ruleFromLink())ruleFlashLanding();
   return true;
 }
 // Переход в раздел по ссылке и поиску по разделам: охрана — в setApp

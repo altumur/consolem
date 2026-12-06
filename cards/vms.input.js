@@ -133,7 +133,7 @@ function kbConnHtml(n){
   if(kbS.cap){kbS.cap=null;kbS.hit=null;kbCapOff()}   // ушли с вкладки «Кнопки» — захват кончился
   const ps=nodeProps(n),err=schemaErrs.get(n.id)||{},x=n.xprops||{},srv=unitProps.get(n.id)||{},has=f=>Object.prototype.hasOwnProperty.call(x,f);
   const port=has("port")?x.port:srv.port,joy=has("joystickSensitivity")?x.joystickSensitivity:srv.joystickSensitivity;
-  const st=typeof SETTINGS!=="undefined"?SETTINGS.find(s=>s.id==="ptz.joy"):null,dm=domainOf(find(n.id)?.p?.id);
+  const st=SETTINGS.find(s=>s.id==="ptz.joy"),dm=domainOf(find(n.id)?.p?.id);
   if(st&&dm){optDpSync();optDpLoad([dm])}
   const dv=st&&dm&&unitProps.has(dm.id)?optVal(st,dm):null;
   const jp=ps.joystickSensitivity||{},unit=jp["x-ui-unit"]?`, ${jp["x-ui-unit"]}`:"";
