@@ -296,6 +296,21 @@ with tmpdir() as d:
     put(d, "js/a.js", a.replace("function aRun(){ return bVal + 1; }", "function aRun(){ return bVal + bShow(); }"))
     c, out = run(d, strict=os.path.join(d, "no-strict.json"))
     ok(c == 1 and "импорты устарели в js/a.js" in out, "связи модулей: новое слово кода без импорта — отказ у index.html (%s)" % out.strip()[-160:])
+    put(d, "js/a.js", a)
+
+# ── Слушатели при загрузке — через onListen (js/boot.js): у модулей файлы выполняются не в порядке тегов ──
+with tmpdir() as d:
+    page = esm_synth.write(d, False)
+    a = get(d, "js/a.js")
+    ok(check_set.listen_errors(page) == [], "слушатели: в синтетическом наборе слушателей при загрузке нет")
+    put(d, "js/a.js", a + 'document.addEventListener("click",()=>{},true);\naddEventListener("keydown",()=>{});\n')
+    le = check_set.listen_errors(page)
+    ok(len(le) == 2 and all("onListen" in x and "js/a.js:" in x for x in le), "слушатели: document. и без цели при загрузке — отказ (%s)" % le)
+    put(d, "js/a.js", a + '(()=>{window.addEventListener("resize",()=>{})})();\n')
+    ok(len(check_set.listen_errors(page)) == 1, "слушатели: в IIFE — тоже при загрузке")
+    put(d, "js/a.js", a + 'function aBind(el){el.addEventListener("click",()=>{});document.addEventListener("click",()=>{})}\n'
+        'onListen(import.meta.url,document,"click",()=>{},true);\n// document.addEventListener("x",f)\n')
+    ok(check_set.listen_errors(page) == [], "слушатели: в теле функции, через onListen и в комментарии — не отказ")
 
 # ── помехи ES-модулям (tools/check_strict.mjs; docs/esm-plan.md, раздел 1 и помехи 6–9) ──
 import shutil as _shutil  # noqa: E402
@@ -530,7 +545,7 @@ with tmpdir() as d:
     for code, what in (("const q=()=>zzC;", "стрелка-значение"), ("function h(x=zzC){ return x; }", "параметр по умолчанию"),
                        ("const q={m(){ return zzC; }, get n(){ return zzL; }};", "методы объекта"),
                        ("class Q{ m(){ return zzC; } }", "метод класса"), ("setTimeout(()=>zzC.push(1));", "отложенный вызов"),
-                       ("document.addEventListener('x',()=>{ zzL; });", "слушатель"), ("onStart(()=>{ zzC.push(1); });", "onStart"),
+                       ("onListen(import.meta.url,document,'x',()=>{ zzL; });", "слушатель"), ("onStart(()=>{ zzC.push(1); });", "onStart"),
                        ("const q=zzF;", "ссылка на функцию"), ("const q=zzF();", "вызов функции"), ("const q={zzC:1};", "ключ объекта"),
                        ("const q=o.zzC;", "свойство"), ("const s='zzC'+`zzL`;", "строки"), ("// zzC\n", "комментарий"),
                        ("const q={on:[1].map(x=>x)};\nfunction h(){ return zzC; }", "стрелка-выражение не захватывает следующую строку")):
@@ -608,6 +623,11 @@ with tmpdir() as d:
                        ("const ww = () => f.contentWindow; ok(ww()?.zzG());", "окно iframe из функции")):
         c, out = srun(W(code))
         ok(c == 1 and "берёт zzG через окно" in out or "берёт zzM через окно" in out, "мост: %s — отказ (%s)" % (what, out.strip()[:200]))
+    for code, what in (('const s = (0, eval)("zzM");', "(0, eval)(\"имя\")"), ("ok(eval('zzG'));", "eval('имя')")):
+        c, out = srun(W(code))
+        ok(c == 1 and "через eval" in out and ("берёт zzM" in out or "берёт zzG" in out), "мост: %s — отказ (%s)" % (what, out.strip()[:200]))
+    c, out = srun(W('ok(appScope.zzM); const t = (0, eval)("1+1"); // eval("zzG")'))
+    ok(c == 0, "мост: appScope.имя, eval выражения, eval в комментарии — не отказ (%s)" % out.strip()[-200:])
     c, out = srun(W("const w = f.contentWindow; ok(w.appScope.zzG() && w.appReady && w.localStorage);"))
     ok(c == 0, "мост: окно iframe через его appScope, свойства окна браузера — не отказ (%s)" % out.strip()[-200:])
     c, out = srun(W("ok(1);"), files=(("assets/tour.js", "if (window.zzG) window.zzG();\n"),))

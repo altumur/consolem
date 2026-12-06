@@ -65,7 +65,7 @@ def fixture_of():
 
 # Правило 4 check_cards: сценарий «страница без карточки» идёт по разу на каждый тег карточки, без этого тега
 CARDS_ABSENT = "ui-cards-absent.js"
-CARD_TAG = re.compile(r'[ \t]*<script src="((?:proto-\d+/)?cards/[^"?]+)(?:\?v=[0-9a-fA-F]*)?"></script>\n?')
+CARD_TAG = re.compile(r'[ \t]*<script (?:type="module" )?src="((?:proto-\d+/)?cards/[^"?]+)(?:\?v=[0-9a-fA-F]*)?"></script>\n?')
 # Сборщик ошибок страницы с самой загрузки: до кода страницы, в <head>
 ERRORS = ('<script>window.UI_CARD_ABSENT=%s;window.UI_ERRORS=[];'
           'addEventListener("error",e=>UI_ERRORS.push(String(e.message||e.type)+" "+(e.filename||"").split("/").pop()+":"+(e.lineno||"")));'

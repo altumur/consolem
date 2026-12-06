@@ -122,6 +122,9 @@ NOT_METHOD = {"if", "for", "while", "switch", "catch", "with", "function", "retu
 FN_HEAD = re.compile(r"\bfunction\b\s*\*?\s*[\w$]*\s*\(")
 CLASS_HEAD = re.compile(r"(?<![\w$.])class\b[^{;]*\{")
 START_FILE = "js/start.js"
+BOOT_FILE = "js/boot.js"  # первый тег: свои слушатели при загрузке вешает сам (onListen — его)
+# addEventListener на window, document или без цели (window) — не свойство другого объекта
+LISTEN = re.compile(r'(?<![\w$.])(?:(?:document|window)\.)?addEventListener\(')
 
 
 def _brackets(code):
@@ -257,6 +260,26 @@ def load_marks(code):
     for a, b in later:
         marks[a:b + 1] = bytes(b + 1 - a)
     return marks
+
+
+def listen_errors(page):
+    """Слушатель на window или document, который файл (кроме js/boot.js) вешает при загрузке без onListen: у ES-модулей
+    файлы выполняются не в порядке тегов, а порядок слушателей одного события на одной цели — порядок вызова."""
+    out = []
+    for p, t in page_set.sources(page)[1:]:
+        if not p.endswith(".js") or check_cards.norm(p) == BOOT_FILE:
+            continue
+        code = check_cards.code_only(esm_imports.blank(t))
+        if "addEventListener" not in code:
+            continue
+        marks = load_marks(code)
+        for m in LISTEN.finditer(code):
+            if marks[m.start()]:
+                out.append("%s:%d при загрузке вешает слушатель без onListen: у ES-модулей файлы выполняются не в порядке "
+                           "тегов, а порядок слушателей одного события — порядок вызова (stopImmediatePropagation, "
+                           "defaultPrevented); пиши onListen(import.meta.url, цель, тип, fn, opt) — пуск повесит его в "
+                           "порядке тегов (js/boot.js)" % (p, code.count("\n", 0, m.start()) + 1))
+    return out
 
 
 def load_errors(page, allow=LOADS_ALLOW):
@@ -419,6 +442,14 @@ def scope_errors(page, allow=SCOPE_ALLOW, root=None):
                 if nm in kinds and nm not in BROWSER:
                     found.setdefault((rel, nm), "%s:%d берёт %s через окно (%s): в ES-модуле имени набора в window нет — "
                                      "appScope.%s или «with (appScope)» (docs/esm-plan.md, шаг 4)" % (rel, line_of(code, m.start()), nm, m.group(0).strip(), nm))
+        # Имя набора строкой в eval: непрямой eval — глобальная область, мимо «with (appScope)»; у модулей там имени нет
+        # или есть другое (eval("open") — window.open)
+        for m in EVAL_NAME_RE.finditer(text):
+            nm = m.group(2)
+            if nm in kinds and code[m.start()] == text[m.start()]:
+                found.setdefault((rel, nm), "%s:%d берёт %s через eval (%s): eval строки видит глобальную область, а не мост; "
+                                 "в ES-модуле имени набора там нет — appScope.%s (docs/esm-plan.md, шаг 4)"
+                                 % (rel, line_of(text, m.start()), nm, m.group(0).strip(), nm))
     # 5. Инструменты на CDP: код страницы — через inScope (tools/page_eval.mjs)
     for f in sorted(glob.glob(os.path.join(root, "tools", "*.mjs"))):
         rel = os.path.relpath(f, root)
@@ -435,6 +466,8 @@ def scope_errors(page, allow=SCOPE_ALLOW, root=None):
     return errors + stale, []
 
 
+# eval("имя") и (0, eval)("имя"): строка — одно имя
+EVAL_NAME_RE = re.compile(r'(?<![\w$.])eval\s*\)?\s*\(\s*(["\'`])([A-Za-z_$][\w$]*)\1\s*\)')
 STRICT_ALLOW = os.path.join(TOOLS, "strict.allow.json")
 STRICT_WHY = {
     "module": "не разбирается как ES-модуль (node --check копии .mjs): строгий синтаксис",
@@ -636,6 +669,13 @@ def main(page, outline=True, cards=None, writes=WRITES_ALLOW, loads=LOADS_ALLOW,
             elif not lerr:
                 print("при загрузке значений других файлов не читает никто (терпим строк в tools/loads.allow.json: %d)"
                       % len(check_cards.load_optional(loads, "read")))
+            lis = listen_errors(page)
+            if lis and stamp.is_main(page):
+                refuse(lis)
+            elif lis:
+                print("\n".join(lis) + "\n   (прототип: предупреждение, не отказ)")
+            else:
+                print("слушатели при загрузке: через onListen, в порядке тегов (js/boot.js)")
             terr, tinfo = strict_errors(page, strict)
             if terr and stamp.is_main(page):
                 refuse(terr)

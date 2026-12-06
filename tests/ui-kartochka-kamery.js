@@ -139,7 +139,7 @@ UiCheck(async ({ ok, until, sleep, absent }) => {
   // F3 (шаг по найденному в дереве) под открытым окном карты не меняет выбор: иначе «Готово» потеряло бы точку (находка F13 ревью).
   // Здесь sel — помощник сценария, выбор страницы читается из её глобальной области
   {
-    const curSel = () => (0, eval)("sel");
+    const curSel = () => appScope.sel;
     const selWas = curSel(), qWas = treeQ;
     treeQ = "Вход";
     const on = filtStepOn() && hitList().length > 1;

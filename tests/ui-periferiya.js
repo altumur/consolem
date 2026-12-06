@@ -174,7 +174,7 @@ UiCheck(async ({ ok, until }) => {
   await apply();
   ok(find(M).p.id === newP.id, "микрофон у новой камеры в кэше");
   ok((await API.get(`/units/${M}`)).parentId === newP.id, "микрофон у новой камеры на сервере");
-  const openSet = (0, eval)("open");
+  const openSet = appScope.open;
   ok(await until(() => path(M).slice(0, -1).every((x) => openSet.has(x.id))), "путь к новой камере раскрыт");
   ok(await until(() => document.querySelector(`#tree .n[data-pick="${M}"]`)), "строка микрофона на новом месте в дереве");
   // меню строки: пункт и выбор
