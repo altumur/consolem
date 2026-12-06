@@ -35,6 +35,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { APP_WAIT, inScope } from "./page_eval.mjs";
 
 const [planPath, outDir] = process.argv.slice(2);
 if (!planPath || !outDir) { console.error("Запуск: node tools/shot.mjs <plan.json> <папка-для-png>"); process.exit(2); }
@@ -56,7 +57,7 @@ await new Promise((r) => (ws.onopen = r));
 let id = 0; const wait = new Map();
 ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id && wait.has(m.id)) (wait.get(m.id)(m), wait.delete(m.id)); };
 const cmd = (method, params = {}) => new Promise((r) => { const i = ++id; wait.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
-const ev = async (x) => { const m = await cmd("Runtime.evaluate", { expression: x, awaitPromise: true, returnByValue: true }); if (m.result?.exceptionDetails) return "ERR " + (m.result.exceptionDetails.exception?.description || m.result.exceptionDetails.text); return m.result?.result?.value; };
+const ev = async (x) => { const m = await cmd("Runtime.evaluate", { expression: inScope(x), awaitPromise: true, returnByValue: true }); if (m.result?.exceptionDetails) return "ERR " + (m.result.exceptionDetails.exception?.description || m.result.exceptionDetails.text); return m.result?.result?.value; };
 await cmd("Page.enable"); await cmd("Runtime.enable");
 const HELP = `window.__sl=ms=>new Promise(r=>setTimeout(r,ms));
 window.__own=(t,root=document)=>{for(const e of root.querySelectorAll('body *')){if(!e.offsetParent)continue;for(const n of e.childNodes)if(n.nodeType===3&&n.textContent.includes(t))return e}return null};
@@ -75,6 +76,7 @@ for (const s of plan.shots) {
   await cmd("Emulation.setDeviceMetricsOverride", { width: s.w, height: s.h, deviceScaleFactor: 2, mobile: false });
   await cmd("Page.navigate", { url });
   await sleep(500);
+  await ev(APP_WAIT);
   const ready = await ev(`new Promise(r=>{const t=setInterval(()=>{try{if(${READY}){clearInterval(t);r(true)}}catch(e){}},100);setTimeout(()=>{clearInterval(t);r(false)},20000)})`);
   await ev(HELP + (plan.prelude || ""));
   const res = await ev(`(async()=>{${s.js}})()`);

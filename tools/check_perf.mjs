@@ -26,6 +26,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { inScope } from "./page_eval.mjs";
 
 // ── Пределы, мс ────────────────────────────────────────────────────────────
 // Цель после починки, по мерке «интерфейс отвечает»: столько оператор ждёт, не теряя нити. Откуда числа:
@@ -625,7 +626,7 @@ function send(s, method, params = {}, ms = TIMEOUT_MS) {
   });
 }
 async function ev(s, expr, ms) {
-  const r = await send(s, "Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true }, ms);
+  const r = await send(s, "Runtime.evaluate", { expression: inScope(expr), awaitPromise: true, returnByValue: true }, ms);
   if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception?.description || r.exceptionDetails.text || "").split("\n")[0]);
   return r.result.value;
 }
@@ -864,7 +865,7 @@ async function calibrate(s) {
 // Страница, старт до «тихо». measure — вернуть итог старта
 async function openPage(s, measure) {
   await send(s, "Page.enable");
-  s.scriptId = (await send(s, "Page.addScriptToEvaluateOnNewDocument", { source: INSTR })).identifier;
+  s.scriptId = (await send(s, "Page.addScriptToEvaluateOnNewDocument", { source: inScope(INSTR) })).identifier;
   const url = "file://" + path.join(ROOT, PAGE) + (FIXTURE ? "?fixture=" + encodeURIComponent(FIXTURE) : "");
   const td0 = { td: await taskMs(s), self: 0 };
   await send(s, "Page.navigate", { url });

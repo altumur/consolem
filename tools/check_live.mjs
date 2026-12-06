@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { APP_WAIT, inScope } from "./page_eval.mjs";
 
 const [chrome, root, pagePath = "index.html"] = process.argv.slice(2);
 const PORT = 9400 + (process.pid % 400);
@@ -37,7 +38,7 @@ ws.onmessage = (e) => {
   if (m.id && wait.has(m.id)) (wait.get(m.id)(m.result), wait.delete(m.id));
 };
 const cmd = (method, params = {}) => new Promise((r) => { const i = ++id; wait.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
-const ev = async (x) => (await cmd("Runtime.evaluate", { expression: x, awaitPromise: true, returnByValue: true })).result?.value;
+const ev = async (x) => (await cmd("Runtime.evaluate", { expression: inScope(x), awaitPromise: true, returnByValue: true })).result?.value;
 const until = async (x, ms = 15000) => { for (let i = 0; i < ms / 100; i++) { if (await ev(x)) return true; await sleep(100); } return false; };
 const box = (sel) => ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e||e.hidden)return null;e.scrollIntoView({block:"center"});const r=e.getBoundingClientRect();return r.width?{x:r.x+r.width/2,y:r.y+r.height/2}:null})()`);
 async function click(sel) {
@@ -53,7 +54,7 @@ async function click(sel) {
 const video = () => ev(`(()=>{const v=document.querySelector("#main video");return v?{w:v.videoWidth,h:v.videoHeight,t:v.currentTime,paused:v.paused}:null})()`);
 
 try {
-  await ev("window.appReady");
+  await ev(APP_WAIT);
   await sleep(500);
   await ev(`window.uiCam=devicePool.find(n=>n.type==="camera"&&n.online!==false&&!n._row)||devicePool.find(n=>n.type==="camera"&&n.online!==false);pick(uiCam.id,{force:true});null`);
   await until(`!uiCam._row&&sel===uiCam.id`);
