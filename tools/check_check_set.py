@@ -638,6 +638,11 @@ with tmpdir() as d:
                        ('send(s, "Page.addScriptToEvaluateOnNewDocument", { source: INSTR });', "addScriptToEvaluateOnNewDocument")):
         c, out = srun(W("ok(1);"), files=(("tools/zz.mjs", code + "\n"),))
         ok(c == 1 and "tools/zz.mjs:1 — " in out and "%s без inScope" % what in out, "мост: инструмент на CDP, %s без inScope — отказ (%s)" % (what, out.strip()[:200]))
+    for code, what in (("const f = (0, eval)(code);", "(0, eval)(код)"), ("window.eval(code);", "window.eval(код)")):
+        c, out = srun(W("ok(1);"), files=(("tools/zz.mjs", code + "\n"),))
+        ok(c == 1 and "tools/zz.mjs:1 — непрямой eval без inScope" in out, "мост: инструмент, %s — отказ (%s)" % (what, out.strip()[:200]))
+    c, out = srun(W("ok(1);"), files=(("tools/zz.mjs", 'const a = (0, eval)(inSc(code)), b = (0, eval)(inScope(x)); // (0, eval)(y)\n'),))
+    ok(c == 0, "мост: непрямой eval через inSc/inScope и в комментарии — не отказ (%s)" % out.strip()[-200:])
     c, out = srun(W("ok(1);"), files=(("tools/zz.mjs", 'cmd("Runtime.evaluate", { expression: inScope(x) });\n'),))
     ok(c == 0, "мост: инструмент на CDP через inScope — код 0 (%s)" % out.strip()[-200:])
     allow = os.path.join(d, "s.allow.json")

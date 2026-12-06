@@ -370,6 +370,9 @@ def _declared(code):
                 break
     return out
 # Код страницы из инструментов на CDP — только через мост: inScope из tools/page_eval.mjs
+# Непрямой eval кода страницы в инструменте: (0, eval)(…), window.eval(…), globalThis.eval(…) — глобальная область, мимо «with»
+# inScope вокруг кода замера; код внутри — через мост: inScope(…) или своя обёртка inSc(…) (tools/check_perf.mjs)
+EVAL_TOOL_RE = re.compile(r"(?:\(\s*0\s*,\s*eval\s*\)|(?<![\w$])(?:window|globalThis|self)\.eval)\s*\((?!\s*(?:inScope|inSc)\()")
 CDP_RE = re.compile(r"""["'](Runtime\.evaluate|Page\.addScriptToEvaluateOnNewDocument)["']\s*,\s*\{\s*(?:expression|source)\s*:(?!\s*inScope\()""")
 
 
@@ -454,6 +457,12 @@ def scope_errors(page, allow=SCOPE_ALLOW, root=None):
     for f in sorted(glob.glob(os.path.join(root, "tools", "*.mjs"))):
         rel = os.path.relpath(f, root)
         text = read(rel)
+        code = check_cards.code_only(text)
+        for m in EVAL_TOOL_RE.finditer(code):
+            found.setdefault((rel, "eval:%d" % line_of(code, m.start())),
+                             "%s:%d — непрямой eval без inScope(…): он исполняет код в глобальной области, мимо «with» вокруг кода "
+                             "страницы; имена набора — только через мост (tools/page_eval.mjs; docs/esm-plan.md, шаг 4)"
+                             % (rel, line_of(code, m.start())))
         for m in CDP_RE.finditer(text):
             found.setdefault((rel, m.group(1)), "%s:%d — %s без inScope(…): имена набора в коде страницы — только через мост "
                              "(tools/page_eval.mjs; docs/esm-plan.md, шаг 4)" % (rel, line_of(text, m.start()), m.group(1)))
