@@ -158,7 +158,7 @@
         p
           .then(() =>
             Promise.race([
-              API.raw("POST", "/test/reset", { fixture: FIXTURE_OF[name] || "demo", freezeClock: false }),
+              appScope.API.raw("POST", "/test/reset", { fixture: FIXTURE_OF[name] || "demo", freezeClock: false }),
               new Promise((resolve, reject) => setTimeout(() => reject(new Error(`POST /test/reset не ответил за ${LIMIT_SEC} с, перед ${name}`)), LIMIT_SEC * 1000)),
             ])
           )
@@ -166,13 +166,14 @@
             if (r.status !== 200) throw new Error(`POST /test/reset → ${r.status}: у стенда нет служебных операций`);
             return frame(name);
           }),
-      Promise.resolve()
+      // Имена набора — через мост (у ES-модулей они не глобальные); мост готов после appWait
+      window.appWait()
     )
       // Стенд с набором запуска (<meta name="consolem-fixture">, tools/serve_api.mjs --page) — вернуть его: иначе
       // после самопроверки стенд остаётся на demo, пока его не перезапустят
       .then(() => {
         const back = document.querySelector('meta[name="consolem-fixture"]')?.content;
-        if (back && back !== "demo") return API.raw("POST", "/test/reset", { fixture: back, freezeClock: false }).catch(() => {});
+        if (back && back !== "demo") return appScope.API.raw("POST", "/test/reset", { fixture: back, freezeClock: false }).catch(() => {});
       })
       .catch((e) => {
       SCENARIOS.filter((n) => !results[n]).forEach((n) => (results[n] = [`FAIL  ${e.message}`]));
