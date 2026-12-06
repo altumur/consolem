@@ -627,8 +627,6 @@
 - `python3 tools/check_stamp_hook.py` — хук меток `.claude/hooks/stamp.py` во временных git-репозиториях;
 - `python3 tools/index_lock.py --selftest` — замок и хук замка.
 
-Самотесты шага 7 `split_window.py run` — этот список плюс `check_outline.py` и `check_api.py` (`SELFTESTS` в `tools/split_window.py`): новая проверка инструмента здесь — строка и там.
-
 Самотесты проходят в обеих раскладках: `index.html` ветки цельный или разрезанный (проштампованный и закоммиченный). Копию набора и цельный текст они берут из `tools/testcopy.py`, а не режут `index.html` сами.
 
 **Когда запускать:** `check_set.py` — сам в `check_ui.py`. `stamp.py` — сам в хуке меток; руками — без Claude Code, перед коммитом, который правит `js/`, `css/` или `cards/`.
