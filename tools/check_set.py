@@ -19,6 +19,9 @@
   — независимость карточек cards/ (tools/check_cards.py: правила 1, 2, 3, 5, 6), у разрезанной страницы;
   — реестр обработчиков: строки onReg({…}) файлов совпадают с набором (tools/onreg.py; чинит
     python3 tools/onreg.py --write): у index.html отказ, у прототипа предупреждение;
+  — связи ES-модулей (страница с тегами type="module"): блок import/export каждого файла совпадает с кодом
+    (tools/esm_imports.py; чинит python3 tools/esm_imports.py --write): нет блока или он устарел — у index.html отказ,
+    у прототипа предупреждение. Проверки записи, чтения при загрузке и моста читают файл без этого блока;
   — запись в чужую переменную (docs/esm-plan.md, решение Э2): файл ядра js/ присваивает let или var другого
     файла ядра — в ES-модуле импорт только для чтения. Запись — через сеттер владельца <имя>Set(v) рядом
     с переменной. Виды записи и пропуски — как у правила 6 check_cards.py (оно же следит за карточками;
@@ -67,6 +70,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check_cards  # noqa: E402
+import esm_imports  # noqa: E402
 import onreg  # noqa: E402
 import page_set  # noqa: E402
 import proto  # noqa: E402
@@ -82,7 +86,7 @@ SCOPE_ALLOW = os.path.join(TOOLS, "scope.allow.json")
 
 def write_errors(page, allow=WRITES_ALLOW):
     """(отказы, предупреждения): файл ядра присваивает let/var другого файла ядра (решение Э2)."""
-    files = [(p, t) for p, t in page_set.sources(page)[1:] if p.endswith(".js") and not check_cards.CARD_RE.match(p)]
+    files = [(p, esm_imports.blank(t)) for p, t in page_set.sources(page)[1:] if p.endswith(".js") and not check_cards.CARD_RE.match(p)]
     owner = {}
     for p, t in files:
         for nm, kind, line in page_set.top_names(p, t):
@@ -263,7 +267,7 @@ def load_marks(code):
 def load_errors(page, allow=LOADS_ALLOW):
     """(отказы, предупреждения): инструкция верхнего уровня читает при загрузке const/let/var/class другого файла
     набора; другой файл берёт имя файла пуска js/start.js (docs/esm-plan.md, шаг 3)."""
-    files = [(p, t) for p, t in page_set.sources(page)[1:] if p.endswith(".js")]
+    files = [(p, esm_imports.blank(t)) for p, t in page_set.sources(page)[1:] if p.endswith(".js")]
     owner, everyone, own = {}, {}, {}
     for p, t in files:
         for nm, kind, line in page_set.top_names(p, t):
@@ -356,7 +360,7 @@ def scope_errors(page, allow=SCOPE_ALLOW, root=None):
     Корень — каталог страницы: сценарии tests/, обучение assets/, инструменты tools/*.mjs."""
     import scope_wrap
     root = root or os.path.dirname(os.path.abspath(page))
-    files = [(p, t) for p, t in page_set.sources(page)[1:] if p.endswith(".js")]
+    files = [(p, esm_imports.blank(t)) for p, t in page_set.sources(page)[1:] if p.endswith(".js")]
     kinds, own = {}, {}
     fn_let = set()
     for p, t in files:
@@ -684,6 +688,14 @@ def main(page, roundtrip=True, outline=True, cards=None, writes=WRITES_ALLOW, lo
                 refuse(reg)
             elif reg:
                 print("\n".join(reg) + "\n   (прототип: предупреждение, не отказ)")
+            if page_set.module_tags(page_set._read(page)):
+                mod = esm_imports.errors(page)
+                if mod and stamp.is_main(page):
+                    refuse(mod)
+                elif mod:
+                    print("\n".join(mod) + "\n   (прототип: предупреждение, не отказ)")
+                else:
+                    print("связи модулей: import и export файлов совпадают с кодом (tools/esm_imports.py)")
         else:
             page_set.sources(page)
         if outline:

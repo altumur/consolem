@@ -284,6 +284,21 @@ with tmpdir() as d:
     c, out = run(d, roundtrip=True, strict=os.path.join(d, "no-strict.json"))
     ok("join → split: у страницы ES-модулей не проверяется" in out, "модули: круг join → split не проверяется — модули не склеить (%s)" % out.strip()[-120:])
 
+# ── ES-модули: блок связей пишет tools/esm_imports.py, check_set сверяет (docs/esm-plan.md, шаг 6) ──
+import esm_imports  # noqa: E402
+with tmpdir() as d:
+    page = esm_synth.write(d, False)
+    esm_imports.write(page)
+    ok(esm_imports.errors(page) == [], "связи модулей: после --write блоки совпадают с кодом")
+    le, _ = check_set.load_errors(page, os.path.join(d, "no-loads.json"))
+    ok(le == [], "связи модулей: строка import — не чтение при загрузке (%s)" % le)
+    c, out = run(d, strict=os.path.join(d, "no-strict.json"))
+    ok("связи модулей: import и export файлов совпадают с кодом" in out, "связи модулей: check_set сверяет блок (%s)" % out.strip()[-160:])
+    a = get(d, "js/a.js")
+    put(d, "js/a.js", a.replace("function aRun(){ return bVal + 1; }", "function aRun(){ return bVal + bShow(); }"))
+    c, out = run(d, strict=os.path.join(d, "no-strict.json"))
+    ok(c == 1 and "импорты устарели в js/a.js" in out, "связи модулей: новое слово кода без импорта — отказ у index.html (%s)" % out.strip()[-160:])
+
 # ── помехи ES-модулям (tools/check_strict.mjs; docs/esm-plan.md, раздел 1 и помехи 6–9) ──
 import shutil as _shutil  # noqa: E402
 if not _shutil.which("node"):
