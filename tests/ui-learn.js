@@ -265,6 +265,10 @@ UiCheck(async ({ ok, until }) => {
   const show = new URL(Tour.url(T0.id, T0.chapters[1].id, work));
   ok(show.origin + show.pathname === "https://console.example.test/backend/" && [...show.searchParams.keys()].every((k) => ["tour", "ch", "demo", "play", "lang"].includes(k)) && show.searchParams.get("ch") === T0.chapters[1].id && !show.hash, "адрес показа: путь страницы и только tour, ch, demo, play: " + show.search);
   ok([...new URL(Tour.url(T0.id, null, work)).searchParams.keys()].sort().join() === "all,demo,play,tour", "вся тема: tour, all, demo, play");
+  // Интерфейс на английском — адрес показа несёт lang=en (выход возвращает язык, отказ показа — на нём); uiLang — через мост
+  uiLang = "en";
+  ok(new URL(Tour.url(T0.id, null, work)).searchParams.get("lang") === "en", "интерфейс на английском: адрес показа с lang=en");
+  uiLang = "ru";
   // Весь путь в этой же вкладке: рабочий адрес с assist, fixture и своим параметром → предупреждение → показ без них → выход на тот же адрес
   const wq = `fixture=demo&assist=${encodeURIComponent("https://svc.example.test")}&latency=0&keep=1`;
   const wf = open(wq, false);
@@ -322,6 +326,13 @@ UiCheck(async ({ ok, until }) => {
   rf.contentDocument.querySelector("#learnRefused button")?.click();
   ok(await until(() => rf.contentWindow?.appReady && !/demo/.test(rf.contentWindow.location.search) && !rf.contentDocument.getElementById("learnRefused"), 60000), "«Вернуться к работе»: обычная страница");
   rf.remove();
+  // Отказ на языке показа: lang=en — английский текст по словарю assets/i18n-en.js
+  const ef = open(`tour=${T0.id}&ch=${T0.chapters[0].id}&demo=&demoFail=server&lang=en`, false);
+  await until(() => ef.contentDocument?.querySelector('#learnRefused[data-why="server"]'), 30000);
+  const eBox = ef.contentDocument?.querySelector('#learnRefused[data-why="server"]');
+  ok(eBox && /The demo did not start/.test(eBox.textContent) && /Back to work/.test(eBox.textContent) && !/[А-Яа-яЁё]/.test(eBox.textContent),
+    "отказ с lang=en — по-английски: " + (eBox?.textContent || "").slice(0, 120));
+  ef.remove();
 
   // Учебный режим: внешней службы ассистента нет ни из ?assist=, ни из метки consolem-assist. Разговор идёт на заглушке
   const SVC = "https://assist.example.test";

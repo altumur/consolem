@@ -5,7 +5,8 @@ if(document.getElementById("learnRefused"))throw new Error("Учебный ре�
 // не видели #learnRefused в своей первой строке и выполнялись дальше, а на стенде WebUI (сервера показа нет) один из
 // них падал при загрузке раньше js/boot.js — отказа не было вовсе. Здесь отказ рисуется до всех файлов, и каждый файл
 // набора останавливается на первой строке, как при обычных скриптах. Модуль ничего не берёт у других файлов: при его
-// выполнении их значения ещё не готовы. Перевод не нужен: язык при загрузке всегда русский (uiLang в js/boot.js).
+// выполнении их значения ещё не готовы. Язык отказа — из адреса показа (lang=en ставит assets/tour.js, когда интерфейс
+// не на русском), перевод — словарь assets/i18n-en.js: обычный скрипт, он выполнен раньше модулей.
 // Тема — до всех файлов и до отказа: отказ рисуется в выбранной теме. Выбор запоминается (ключ кита kit-theme),
 // кнопка — в шапке (js/boot.js)
 try{const t=localStorage.getItem("kit-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}
@@ -22,6 +23,7 @@ if(/[?&]demo\b/.test(location.search)&&!/[?&]selftest(-run)?\b/.test(location.se
 }
 // Отказ показа поверх страницы. Код страницы до него не дошёл: только DOM, без onEv и без данных
 function learnRefuse(why){
+  const en=new URLSearchParams(location.search).get("lang")==="en",tr=s=>(en&&window.I18N_EN?.[s])||s;
   const say={storage:"Браузер не дал отделить учебные записи от ваших настроек и черновиков. Поэтому консоль не запустила показ.",
     server:"Консоль не загрузила учебный сервер. Показ работает только на учебных данных, поэтому консоль не запустила показ.",
     nolearn:"В этой консоли нет раздела «Обучение». Поэтому консоль не запустила показ."}[why]||"";
@@ -33,9 +35,9 @@ function learnRefuse(why){
   document.head.append(st);
   const box=document.createElement("div");box.className="lrn-refuse";box.id="learnRefused";box.dataset.why=why;box.setAttribute("role","alert");
   const pane=document.createElement("div"),h=document.createElement("h1"),p1=document.createElement("p"),p2=document.createElement("p"),b=document.createElement("button");
-  h.textContent="Показ не запущен";p1.textContent=say;
-  p2.textContent="Настоящая система не изменилась. Консоль не обращалась к ней.";
-  b.type="button";b.textContent="Вернуться к работе";
+  h.textContent=tr("Показ не запущен");p1.textContent=tr(say);
+  p2.textContent=tr("Настоящая система не изменилась. Консоль не обращалась к ней.");
+  b.type="button";b.textContent=tr("Вернуться к работе");
   b.addEventListener("click",()=>{
     if(window.Tour){location.replace(window.Tour.exitUrl());return}
     const u=new URL(location.href);["tour","demo","play","all","demoFail"].forEach(k=>u.searchParams.delete(k));u.hash="";location.replace(u.href);
