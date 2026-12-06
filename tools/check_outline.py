@@ -240,7 +240,9 @@ def checks(tmp):
     mp = outline.Map(src, lines)
     for name in outline.MUST_DEFINE:
         u = mp.named().get(name)
-        ok(bool(u) and re.match(r"(?:async\s+)?function\s+%s\b" % name, lines[u[0] - 1].lstrip())
+        # «let gear = function» — подменяемая сценариями функция (docs/esm-plan.md, решение Э6)
+        ok(bool(u) and re.match(r"(?:(?:async\s+)?function\s+%s\b|let\s+%s\s*=\s*(?:async\s+)?function\b)" % (name, name),
+                                lines[u[0] - 1].lstrip())
            and ends_on_brace(lines, u[0], u[1]), f"-d {name}: начинается объявлением и кончается своей скобкой"
            + (f" ({u[0]}-{u[1]})" if u else ""))
     fns = [u for u in mp.units if u[2] and re.match(r"(?:async\s+)?function", lines[u[0] - 1].lstrip())]
