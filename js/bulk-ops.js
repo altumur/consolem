@@ -293,7 +293,7 @@ function bulkMarkSoloCams(){
   const cams=bulkSoloCams(bulkScopeNodes().filter(bulkSolo));if(!cams.length)return;
   const was=[...treeSel].map(id=>[id,selWhere.get(id)??null]);
   treeSel.clear();cams.forEach(c=>{treeSel.add(c.id);expandTo(c.id)});
-  bulkFilt={kind:"",srv:"",model:""};treeAnchor=cams[0].id;
+  bulkFilt={kind:"",srv:"",model:""};treeAnchorSet(cams[0].id);
   afterSelChange(cams[0].id);
   toastAction("bkcams",`${i18n("Отмечено камер")}: ${cams.length}`,i18n("Отменить"),()=>{treeSel.clear();was.forEach(([id,c])=>treeSel.add(id,c));afterSelChange(null)},8000);
 }
@@ -422,7 +422,7 @@ function bulkDetHtml(nodes,st){
 // неотмеченную и отмечал её заново.
 function bulkRemove(id){
   treeSel.delete(id);
-  if(treeAnchor===id)treeAnchor=null;
+  if(treeAnchor===id)treeAnchorSet(null);
   if(sel===id&&treeSel.size)selSet([...treeSel][0]);
   afterSelChange(null);
 }

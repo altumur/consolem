@@ -937,7 +937,7 @@ function dzEnd(quiet){
   const k=dz?.drawn||0,back=dz?.back,ids=dz?.ids||[];dz=null;zoneDraw=null;
   // Снимаем только то, что прошло очередь: отмеченное вне её остаётся
   if(selMode)ids.forEach(id=>treeSel.delete(id));else treeSel.clear();
-  if(!treeSel.size){treeAnchor=null;selMode=false}
+  if(!treeSel.size){treeAnchorSet(null);selMode=false}
   if(!quiet)toast(`${i18n("Зоны")}: ${i18n("нарисовано")} ${k}`);
   if(back)detToCam(back);else detKindPick(null);
 }

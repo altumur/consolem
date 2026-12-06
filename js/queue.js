@@ -586,7 +586,7 @@ function scheduleDelete(ids,opts={}){
   p.timer=setTimeout(()=>commitDelete(key),delay);
   pendingDel.set(key,p);
   if(!pendingTicker)pendingTicker=setInterval(tickPending,1000);
-  treeSel.clear();treeAnchor=null;bulkPeek=false;
+  treeSel.clear();treeAnchorSet(null);bulkPeek=false;
   if(ids.includes(treeRenameId)){treeRenameId=null;treeRenameField="name";treeRenameDraft=null}
   renderTree();gear();
   toastAction(key,`${opts.label||`${ids.length} ${plural(ids.length,"объект|объекта|объектов")}`} — ${i18n(opts.when||"удаление через")}`,i18n("Отменить"),()=>cancelDelete(key),null,{pause:()=>pausePending(key),resume:()=>resumePending(key),danger:true,ms:delay});

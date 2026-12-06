@@ -631,6 +631,7 @@ const treeSel=new (class extends Set{
   clear(){selWhere.clear();if(this.size)treeSelVer++;super.clear()}
 })();
 let treeAnchor=null;
+function treeAnchorSet(v){return treeAnchor=v}
 const statusFilts=new Set();
 const STATUS_FILTERS_RU=[["run","Работает"],["nosignal","Нет сигнала"],["off","Выключено"],["license","Лицензия превышена"]];
 const STATUS_FILTERS_EN=[["run","Running"],["nosignal","No signal"],["off","Off"],["license","License exceeded"]];

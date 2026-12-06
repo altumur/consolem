@@ -1648,12 +1648,12 @@ function detKindIds(k){
 // Галочка вида — как галочка папки: отмечает всё, что под ней.
 function detKindChk(k){
   const ids=detKindIds(k);if(!ids.length){toast("Здесь нечего отметить");return}
-  if(!selMode){treeSel.clear();treeAnchor=null}
+  if(!selMode){treeSel.clear();treeAnchorSet(null)}
   selMode=true;
   const all=ids.every(id=>treeSel.has(id));
   ids.forEach(id=>{if(all)treeSel.delete(id);else treeSel.add(id,null)});
   if(k&&!all)open.add("detk:"+k);
-  treeAnchor=ids[0];
+  treeAnchorSet(ids[0]);
   afterSelChange(all?null:ids[0]);
 }
 function detKindPick(k){

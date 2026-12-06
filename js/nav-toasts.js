@@ -743,8 +743,8 @@ function treeRowHi(id,ctx){
 function resetTreeSel(id,ctx){
   treeSel.clear();
   const f=id?find(id):null;
-  if(f&&canMultiPick(f.n)){treeSel.add(id,ctx);treeAnchor=id}
-  else treeAnchor=id||null;
+  if(f&&canMultiPick(f.n)){treeSel.add(id,ctx);treeAnchorSet(id)}
+  else treeAnchorSet(id||null);
 }
 function visibleMultiIds(){
   return[...document.querySelectorAll("#tree .n[data-pick]")].map(el=>el.dataset.pick).filter(id=>{
@@ -761,7 +761,7 @@ function applyShiftRange(id,ctx){
   if(!from)from=ids.includes(sel)?sel:id;
   const a=at(from,from===sel?selCtx:selWhere.get(from)),b=at(id,ctx);
   treeSel.clear();
-  if(a<0||b<0){treeSel.add(id,ctx);treeAnchor=from||id;return}
+  if(a<0||b<0){treeSel.add(id,ctx);treeAnchorSet(from||id);return}
   const lo=Math.min(a,b),hi=Math.max(a,b);
   rows.slice(lo,hi+1).forEach(el=>{if(!treeSel.has(el.dataset.pick))treeSel.add(el.dataset.pick,el.dataset.ctx)});
 }
@@ -1320,7 +1320,7 @@ onReg({aside,bmBackdrop,clearFilterTag,clearTreeQ,clearTreeSel,closeConfirm,clos
 // Корневые устройства лежат в общем пуле, вложенные — под родительским объектом
 function clearTreeSel(){
   // Снять всё — то же, что снять последнюю отметку: режим выбора закрывается.
-  treeSel.clear();treeAnchor=null;
+  treeSel.clear();treeAnchorSet(null);
   selMode=false;
   bulkPeek=false;
   renderTree();gear();

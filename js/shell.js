@@ -395,11 +395,11 @@ function bulkSelKey(){return[...treeSel].sort().join(",")}
 function setSelMode(on){
   on=!!on;if(selMode===on)return;
   selMode=on;bulkPeek=false;
-  if(!on&&treeSel.size>1){treeSel.clear();treeAnchor=null}
+  if(!on&&treeSel.size>1){treeSel.clear();treeAnchorSet(null)}
   if(!on&&treeSel.size===1&&!treeSel.has(sel))resetTreeSel(sel,selCtx);
   // Открытый домен или сервер — место, откуда начинают отмечать, а не первый
   // отмеченный объект.
-  if(on&&treeSel.size===1){const o=find([...treeSel][0])?.n;if(o&&bulkSolo(o)){treeSel.clear();treeAnchor=null}}
+  if(on&&treeSel.size===1){const o=find([...treeSel][0])?.n;if(o&&bulkSolo(o)){treeSel.clear();treeAnchorSet(null)}}
   renderTree();gear();
 }
 function toggleSelMode(){setSelMode(!selMode)}
@@ -412,11 +412,11 @@ function toggleSelMode(){setSelMode(!selMode)}
 const tsReg={};
 function tsSet(ids,on){
   // Открытая папка или сервер — место, а не первый объект выборки.
-  if(!selMode){treeSel.clear();treeAnchor=null}
+  if(!selMode){treeSel.clear();treeAnchorSet(null)}
   ids.forEach(id=>{if(!on){treeSel.delete(id);return}if(!blockedId(id)&&canMultiPick(find(id)?.n))treeSel.add(id,null)});
   selMode=treeSel.size>0;
   bulkPeek=bulkActive();
-  if(treeSel.size)treeAnchor=[...treeSel].pop();else treeAnchor=null;
+  if(treeSel.size)treeAnchorSet([...treeSel].pop());else treeAnchorSet(null);
   renderTree();gear();
 }
 function tsOn(id){return selMode&&treeSel.has(id)}
@@ -644,7 +644,7 @@ function selChkClick(id,ctx){
   // Открытые домен, сервер, папка или хранилище — это обычно место, откуда
   // начинают отмечать, а не первый объект выборки: галочка у другой строки
   // начинает выборку с неё.
-  if(entering&&treeSel.size===1&&!treeSel.has(id)){const o=find([...treeSel][0])?.n;if(o&&bulkSolo(o)){treeSel.clear();treeAnchor=null}}
+  if(entering&&treeSel.size===1&&!treeSel.has(id)){const o=find([...treeSel][0])?.n;if(o&&bulkSolo(o)){treeSel.clear();treeAnchorSet(null)}}
   // Сервер, папка, домен — как родитель в дереве с галочками: галочка берёт
   // его вместе со всем, что под ним (службы сервера и начинку камер — нет,
   // как и раньше). Сам объект без содержимого — Ctrl+клик по строке.
@@ -654,7 +654,7 @@ function selChkClick(id,ctx){
     const at=x=>cc&&(handCam(x)||handOf(x,"ipsrv"))?cc:null;
     if(full){treeSel.delete(id);d.forEach(x=>treeSel.delete(x.id))}
     else{treeSel.add(id,ctx||null);d.forEach(x=>{if(!blockedId(x.id))treeSel.add(x.id,at(x))});open.add(id)}
-    treeAnchor=id;
+    treeAnchorSet(id);
     afterSelChange(full?null:id,ctx);return;
   }
   // Первый клик по галочке открытого объекта только включает режим: объект
@@ -666,7 +666,7 @@ function selChkClick(id,ctx){
     const on=selShownAt(id,ctx),aid=ctx?.startsWith("arch:")?ctx.slice(5):null;
     const all=[f.n,...selDescendants(f.n).filter(x=>!aid||!handCam(x)||x.arch===aid)];
     all.forEach(x=>on?treeSel.delete(x.id):treeSel.add(x.id,ctx||null));
-    treeAnchor=id;
+    treeAnchorSet(id);
     afterSelChange(on?null:id,ctx);return;
   }
   if(selRowPick(f.n)){selToggle(id,ctx);return}
@@ -681,7 +681,7 @@ function selChkClick(id,ctx){
 function selToggle(id,ctx){
   const f=find(id);if(!f||!canMultiPick(f.n))return;
   if(selShownAt(id,ctx))treeSel.delete(id);else{if(blockedId(id)){toast("Консоль выполняет операцию над объектом, поэтому его нельзя отметить");return}treeSel.add(id,ctx)}
-  treeAnchor=id;
+  treeAnchorSet(id);
   afterSelChange(id,ctx);
 }
 function afterSelChange(id,ctx){
@@ -693,7 +693,7 @@ function afterSelChange(id,ctx){
   // выборка ничего не ждёт («Отметьте объекты» — только при входе кнопкой).
   // Карточка последнего объекта остаётся открытой, но в выборку он не
   // возвращается: иначе следующая галочка отметила бы и его.
-  if(emptied){selMode=false;treeAnchor=null}
+  if(emptied){selMode=false;treeAnchorSet(null)}
   if(bulkActive())tabSet(bulkTabFix(tab));
   setD(false);
   renderTree();gear();

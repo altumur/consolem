@@ -1251,7 +1251,7 @@ function pickDomain(id){
   }
   renderDomainMenu();
   if(id)open.add(id);
-  treeSel.clear();treeAnchor=null;
+  treeSel.clear();treeAnchorSet(null);
   if(app==="hw"){applyFiltersFromState();aside()}
   else{treeMatchCache.clear();searchMatchCache.clear();paint()}
   document.getElementById("domainBtn")?.focus({preventScroll:true});
@@ -1493,7 +1493,7 @@ function setSlice(v){
   treeMatchCache.clear();searchMatchCache.clear();
   // Срезы показывают одни и те же объекты, поэтому выборка переживает смену среза.
   // Вне режима выбора в treeSel лежит только открытый объект: он отметкой не считается.
-  if(!selMode){treeSel.clear();treeAnchor=null}
+  if(!selMode){treeSel.clear();treeAnchorSet(null)}
   archTbl.kind="all";open.delete(AS_NOREC);
   keepSelectionInSlice();
   treeOpenRestore();
@@ -1566,7 +1566,7 @@ function pick(id,opts){
   const ctx=normalizeTreeCtx(opts?.ctx);
   if(range&&canMultiPick(f.n)){
     const ids=visibleMultiIds();
-    if(!treeAnchor||!ids.includes(treeAnchor))treeAnchor=ids.includes(sel)?sel:id;
+    if(!treeAnchor||!ids.includes(treeAnchor))treeAnchorSet(ids.includes(sel)?sel:id);
     applyShiftRange(id,ctx);
   }else if(additive&&canMultiPick(f.n)){
     const ids=visibleMultiIds();
@@ -1576,7 +1576,7 @@ function pick(id,opts){
     if(!fresh&&!treeSel.size&&ids.includes(sel)&&!bulkSolo(find(sel)?.n||{}))treeSel.add(sel,selCtx);
     if(selShownAt(id,ctx)&&treeSel.size>1)treeSel.delete(id);
     else treeSel.add(id,ctx);
-    treeAnchor=id;
+    treeAnchorSet(id);
   }else if(selMode&&treeSel.size>1)bulkPeek=true;
   else resetTreeSel(id,ctx);
   selCtx=ctx;
