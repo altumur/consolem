@@ -333,6 +333,63 @@ with tmpdir() as d:
        and "js/b.js:1 присваивает" in out,
        "запись карточки — дело правила 6 check_cards.py, а не этой проверки (%s)" % out.strip()[-200:])
 
+# ── чтение при загрузке (шаг 3): инструкция верхнего уровня читает const/let/var/class другого файла — отказ ──
+with tmpdir() as d:
+    LA = ("const zzC=[1];\nlet zzL=1;\nvar zzV=1;\nclass ZzK{}\nconst zzLu=(n)=>n;\nfunction zzF(){ return zzC; }\n"
+          "function zzLSet(v){return zzL=v}\n")
+    none = os.path.join(d, "none.allow.json")
+
+    def lrun(b, allow=none, html=HTML):
+        make(d, html=html, a=LA, b=b)
+        STAMP(d)
+        return run(d, loads=allow)
+
+    c, out = lrun("function g(){ return zzC; }\n")
+    ok(c == 0 and "при загрузке значений других файлов не читает никто" in out, "чтение в теле функции: код 0 (%s)" % out.strip()[-200:])
+    for code, what in (("const q=zzC.length;", "const"), ("const q=zzL+1;", "let"), ("const q=zzV;", "var"),
+                       ("const q=new ZzK();", "class"), ("const q=zzLu(1);", "вызов стрелки const"),
+                       ("zzC.push(2);", "пополнение таблицы"), ("{const i=zzC.length;}", "блок"),
+                       ("(()=>{ zzC.push(1); })();", "IIFE-стрелка"), ("(function(){ zzC.push(1); })();", "IIFE"),
+                       ("[1].forEach(()=>{ zzC.push(1); });", "forEach"), ("const q=[1].map(x=>x+zzL);", "map, стрелка-выражение"),
+                       ("const q=[1].reduce((s,x)=>s+zzL,0);", "reduce"), ("const q={k:zzC};", "значение ключа"),
+                       ("const q={zzC};", "краткая запись {имя}")):
+        c, out = lrun(code + "\n")
+        ok(c == 1 and "js/b.js:1 при загрузке читает" in out and "onStart" in out, "%s при загрузке — отказ с местом (%s)" % (what, out.strip()[:160]))
+    for code, what in (("const q=()=>zzC;", "стрелка-значение"), ("function h(x=zzC){ return x; }", "параметр по умолчанию"),
+                       ("const q={m(){ return zzC; }, get n(){ return zzL; }};", "методы объекта"),
+                       ("class Q{ m(){ return zzC; } }", "метод класса"), ("setTimeout(()=>zzC.push(1));", "отложенный вызов"),
+                       ("document.addEventListener('x',()=>{ zzL; });", "слушатель"), ("onStart(()=>{ zzC.push(1); });", "onStart"),
+                       ("const q=zzF;", "ссылка на функцию"), ("const q=zzF();", "вызов функции"), ("const q={zzC:1};", "ключ объекта"),
+                       ("const q=o.zzC;", "свойство"), ("const s='zzC'+`zzL`;", "строки"), ("// zzC\n", "комментарий"),
+                       ("const q={on:[1].map(x=>x)};\nfunction h(){ return zzC; }", "стрелка-выражение не захватывает следующую строку")):
+        c, out = lrun(code + "\n")
+        ok(c == 0, "%s — не чтение при загрузке (%s)" % (what, out.strip()[-160:]))
+    allow = os.path.join(d, "l.allow.json")
+    put(d, "l.allow.json", json.dumps({"read": [{"from": "js/b.js", "to": "zzC"}]}))
+    c, out = lrun("zzC.push(2);\n", allow)
+    ok(c == 0 and "терпим строк в tools/loads.allow.json: 1" in out, "чтение из списка терпимых: код 0 (%s)" % out.strip()[-200:])
+    c, out = lrun("onStart(()=>zzC.push(2));\n", allow)
+    ok(c == 1 and "больше нет: убери строку" in out, "чтения из списка больше нет — отказ «убери строку» (%s)" % out.strip()[-200:])
+    make(d, html=HTML.replace('<script src="js/b.js"></script>', '<script src="js/b.js"></script>\n<script src="cards/vms.zz.js"></script>'),
+         a=LA, b="function g(){ return 1; }\n")
+    put(d, "cards/vms.zz.js", "zzC.push(2);\n")
+    STAMP(d)
+    c, out = run(d, loads=none)
+    ok(c == 1 and "cards/vms.zz.js:1 при загрузке читает zzC" in out,
+       "и карточка при загрузке значений ядра не читает: правило для всех файлов (%s)" % out.strip()[:160])
+    # Пуск — последним: имён js/start.js не берёт никто
+    SH = HTML.replace('<script src="js/b.js"></script>', '<script src="js/b.js"></script>\n<script src="js/start.js"></script>')
+    make(d, html=SH, a=LA, b="function g(){ return zzS; }\n")
+    put(d, "js/start.js", "const zzS=1;\nstartRun();\n")
+    put(d, "cards/vms.zz.js", "\n")
+    STAMP(d)
+    c, out = run(d, loads=none)
+    ok(c == 1 and "js/b.js:1 берёт zzS из файла пуска js/start.js" in out, "имя файла пуска в другом файле — отказ (%s)" % out.strip()[:200])
+    put(d, "js/b.js", "function g(){ return 1; }\n")
+    STAMP(d)
+    c, out = run(d, loads=none)
+    ok(c == 0, "пуск зовёт другие файлы, его не берёт никто: код 0 (%s)" % out.strip()[-200:])
+
 # ── --help: справка и код 0, а не имя страницы или сборка ──
 import ast  # noqa: E402
 for tool_name in ("stamp.py", "check_set.py", "check_cards.py", "page_set.py", "build_webui.py"):

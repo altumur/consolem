@@ -23,6 +23,14 @@
     только сокращается: строка без записи — отказ «убери строку» (у прототипа — предупреждение).
     Разбор без областей видимости: локальное имя, совпавшее с переменной другого файла, лечи переименованием.
 
+  — чтение при загрузке (docs/esm-plan.md, шаг 3): инструкция верхнего уровня файла набора (не тело функции, стрелки,
+    метода или класса; IIFE и синхронные обратные вызовы forEach, map… — тоже загрузка) берёт const, let, var или class
+    другого файла — у ES-модулей другой файл может быть ещё не выполнен. Вызов и ссылка на function не в счёт (функция
+    модуля готова до выполнения файлов): что тело такой функции не читает при загрузке чужих значений, проверка не
+    смотрит. Терпимое — tools/loads.allow.json {"read": [{"from": файл, "to": имя}]}, только сокращается. Разбор без
+    областей видимости: локальное имя, совпавшее с именем другого файла, лечи переименованием;
+  — файл пуска js/start.js — последний: его имён не берёт ни один другой файл набора.
+
   python3 tools/check_set.py [СТРАНИЦА]    по умолчанию index.html
 Код выхода 1, если есть отказ.
 """
@@ -44,6 +52,7 @@ import stamp  # noqa: E402
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 PROTO_RE = re.compile(r"^index_(\d+)(?:_.*)?\.html$")
 WRITES_ALLOW = os.path.join(TOOLS, "writes.allow.json")
+LOADS_ALLOW = os.path.join(TOOLS, "loads.allow.json")
 
 
 def write_errors(page, allow=WRITES_ALLOW):
@@ -76,6 +85,211 @@ def write_errors(page, allow=WRITES_ALLOW):
                       "а не строкой в tools/writes.allow.json")
     on_page = {check_cards.norm(p) for p, _ in files}
     stale = ["в tools/writes.allow.json записи %s → %s больше нет: убери строку %s"
+             % (x["from"], x["to"], json.dumps({"from": x["from"], "to": x["to"]}, ensure_ascii=False))
+             for x in rows if check_cards.norm(x["from"]) in on_page and (check_cards.norm(x["from"]), x["to"]) not in found]
+    if stale and not stamp.is_main(page):
+        return errors, stale
+    return errors + stale, []
+
+
+SYNC_CB = {"map", "forEach", "filter", "reduce", "reduceRight", "some", "every", "find", "findIndex", "findLast",
+           "findLastIndex", "flatMap", "sort", "toSorted", "from", "replace", "replaceAll"}
+NOT_METHOD = {"if", "for", "while", "switch", "catch", "with", "function", "return", "typeof", "await", "yield"}
+FN_HEAD = re.compile(r"\bfunction\b\s*\*?\s*[\w$]*\s*\(")
+CLASS_HEAD = re.compile(r"(?<![\w$.])class\b[^{;]*\{")
+START_FILE = "js/start.js"
+
+
+def _brackets(code):
+    """(пары, глубина): позиция открывающей скобки → позиция закрывающей; глубина скобок в каждой позиции."""
+    pairs, stack, depth = {}, [], [0] * (len(code) + 1)
+    for k, c in enumerate(code):
+        depth[k] = len(stack)
+        if c in "([{":
+            stack.append(k)
+        elif c in ")]}" and stack:
+            pairs[stack.pop()] = k
+    depth[len(code)] = len(stack)
+    return pairs, depth
+
+
+def _back(code, k):
+    """Позиция первого не пробела левее k (или -1)."""
+    k -= 1
+    while k >= 0 and code[k] in " \t\r\n":
+        k -= 1
+    return k
+
+
+def _fwd(code, k):
+    while k < len(code) and code[k] in " \t\r\n":
+        k += 1
+    return k
+
+
+def _word_before(code, k):
+    """Слово, которое кончается в k включительно: (начало, слово)."""
+    e = k + 1
+    while k >= 0 and (code[k].isalnum() or code[k] in "_$"):
+        k -= 1
+    return k + 1, code[k + 1:e]
+
+
+def _runs_now(code, pairs, start, end):
+    """Функция-выражение code[start:end] выполняется сразу: IIFE или синхронный обратный вызов (forEach, map…)."""
+    p = _back(code, start)
+    if p >= 0 and code[p] == "(" and pairs.get(p) is not None:
+        q = _fwd(code, end + 1)
+        if q < len(code) and code[q] == "(" or (pairs[p] == q and _fwd(code, q + 1) < len(code) and code[_fwd(code, q + 1)] == "("):
+            return True  # (function(){…})(), (()=>{…})(), (function(){…}())
+    if p >= 0 and code[p] == ",":  # не первый аргумент: найти скобку вызова
+        d, k = 0, p - 1
+        while k >= 0:
+            c = code[k]
+            if c in ")]}":
+                d += 1
+            elif c in "([{":
+                if d == 0:
+                    break
+                d -= 1
+            k -= 1
+        p = k
+    if p < 0 or code[p] != "(":
+        return False
+    w = _back(code, p)
+    a, word = _word_before(code, w)
+    return word in SYNC_CB and _back(code, a) >= 0 and code[_back(code, a)] == "."
+
+
+def load_marks(code):
+    """bytearray длины code: 1 — код выполняется при загрузке (верхний уровень, блок, IIFE, синхронный обратный
+    вызов на загрузке), 0 — тело функции, стрелки, метода или класса, которое выполнится позже."""
+    pairs, depth = _brackets(code)
+    rev = {c: o for o, c in pairs.items()}
+    n = len(code)
+    later = []  # (начало, конец включительно)
+    for m in FN_HEAD.finditer(code):
+        op = m.end() - 1
+        cl = pairs.get(op)
+        if cl is None:
+            continue
+        b = _fwd(code, cl + 1)
+        if b < n and code[b] == "{" and b in pairs:
+            start = m.start()
+            a = _back(code, start)
+            if a >= 4 and code[a - 4:a + 1] == "async":
+                start = a - 4
+            if not _runs_now(code, pairs, start, pairs[b]):
+                later.append((start, pairs[b]))
+    k = code.find("=>")
+    while k >= 0:
+        p = _back(code, k)
+        if p >= 0 and code[p] == ")":
+            start = rev.get(p, p)
+        else:
+            start, _ = _word_before(code, p)
+        b = _fwd(code, k + 2)
+        if b < n and code[b] == "{" and b in pairs:
+            end = pairs[b]
+        else:  # стрелка-выражение: до «,» «;» или закрывающей скобки на своей глубине (на верхнем уровне — и до конца строки)
+            end, top = b, depth[k] == 0
+            while end < n:
+                c = code[end]
+                if c in "([{" and end in pairs:
+                    end = pairs[end] + 1
+                    continue
+                if c in ")]},;" or (top and c == "\n"):
+                    break
+                end += 1
+            end -= 1
+        if not _runs_now(code, pairs, start, end):
+            later.append((start, end))
+        k = code.find("=>", k + 2)
+    for b, e in pairs.items():  # метод: «имя(…){», «get имя(…){», «[ключ](…){»
+        if code[b] != "{":
+            continue
+        p = _back(code, b)
+        if p < 0 or code[p] != ")":
+            continue
+        later_m = None
+        w = _back(code, rev.get(p, 0))  # перед скобкой параметров
+        if w < 0:
+            continue
+        if code[w] == "]":
+            later_m = w
+        else:
+            a, word = _word_before(code, w)
+            if word and word not in NOT_METHOD and not word[0].isdigit():
+                _, prev = _word_before(code, _back(code, a))
+                if prev != "function":
+                    later_m = a
+        if later_m is not None:
+            later.append((later_m, e))
+    for m in CLASS_HEAD.finditer(code):
+        b = m.end() - 1
+        if b in pairs:
+            later.append((b, pairs[b]))
+    marks = bytearray(b"\x01") * n
+    for a, b in later:
+        marks[a:b + 1] = bytes(b + 1 - a)
+    return marks
+
+
+def load_errors(page, allow=LOADS_ALLOW):
+    """(отказы, предупреждения): инструкция верхнего уровня читает при загрузке const/let/var/class другого файла
+    набора; другой файл берёт имя файла пуска js/start.js (docs/esm-plan.md, шаг 3)."""
+    files = [(p, t) for p, t in page_set.sources(page)[1:] if p.endswith(".js")]
+    owner, everyone, own = {}, {}, {}
+    for p, t in files:
+        for nm, kind, line in page_set.top_names(p, t):
+            own.setdefault(p, set()).add(nm)
+            everyone.setdefault(nm, (p, line, kind))
+            if kind != "function":
+                owner.setdefault(nm, (p, line, kind))
+    try:
+        rows = check_cards.load_optional(allow, "read")
+    except check_cards.CardsError as e:
+        return ["Ошибка: %s" % e], []
+    allowed = {(check_cards.norm(x["from"]), x["to"]) for x in rows}
+    found = {}  # (файл, имя) → строка отказа; первая по порядку
+    for p, t in files:
+        theirs = {nm for nm, (q, _, _) in owner.items() if q != p} - own.get(p, set())  # повторный var — своё имя
+        if not theirs & set(check_cards.WORD.findall(t)):
+            continue
+        code = check_cards.code_only(t)
+        marks = load_marks(code)
+        nl = [i for i, ch in enumerate(code) if ch == "\n"]
+        for m in check_cards.WORD.finditer(code):
+            w = m.group(0)
+            if w not in theirs or not marks[m.start()]:
+                continue
+            b = _back(code, m.start())
+            if b >= 0 and (code[b] == "." and code[max(0, b - 2):b + 1] != "..." or code[b] == "#"):
+                continue  # свойство x.имя, закрытое поле
+            f = _fwd(code, m.end())
+            if f < len(code) and code[f] == ":" and (b < 0 or code[b] in "{,") and code[f:f + 2] != "::":
+                continue  # ключ объекта {имя: …}
+            q, ql, kind = owner[w]
+            found.setdefault((check_cards.norm(p), w), "%s:%d при загрузке читает %s — %s %s:%d; у ES-модулей другой файл может "
+                             "быть ещё не выполнен: функция вместо значения, значение при старте (onStart) или литерал владельца "
+                             "(docs/esm-plan.md, шаг 3)" % (p, bisect.bisect_left(nl, m.start()) + 1, w, kind, q, ql))
+    errors = [msg for key, msg in found.items() if key not in allowed]
+    if errors:
+        errors.append("   ложное срабатывание от локального имени (параметр, переменная) лечи переименованием, "
+                      "а не строкой в tools/loads.allow.json")
+    start = [(p, t) for p, t in files if check_cards.norm(p) == START_FILE]
+    if start:
+        sp = start[0][0]
+        mine = {nm for nm, (q, _, _) in everyone.items() if q == sp}
+        for p, t in files:
+            if p == sp:
+                continue
+            for nm, line in check_cards.refs(t, mine):
+                errors.append("%s:%d берёт %s из файла пуска %s: пуск должен оставаться последним (у ES-модулей его никто не "
+                              "импортирует) — перенеси %s в другой файл (docs/esm-plan.md, шаг 3)" % (p, line, nm, sp, nm))
+                break
+    on_page = {check_cards.norm(p) for p, _ in files}
+    stale = ["в tools/loads.allow.json чтения %s → %s при загрузке больше нет: убери строку %s"
              % (x["from"], x["to"], json.dumps({"from": x["from"], "to": x["to"]}, ensure_ascii=False))
              for x in rows if check_cards.norm(x["from"]) in on_page and (check_cards.norm(x["from"]), x["to"]) not in found]
     if stale and not stamp.is_main(page):
@@ -168,10 +382,10 @@ def roundtrip_errors(page):
     return ["набор не склеивается и не режется обратно (join → split): %s" % err] if err else []
 
 
-def main(page, roundtrip=True, outline=True, cards=None, writes=WRITES_ALLOW):
+def main(page, roundtrip=True, outline=True, cards=None, writes=WRITES_ALLOW, loads=LOADS_ALLOW):
     """0 — набор в порядке, 1 — отказ. roundtrip/outline отключают тяжёлые проверки (для тестов);
     cards — {"api": путь, "allow": путь} вместо tools/cards_api.json и tools/cards.allow.json (для тестов);
-    writes — путь вместо tools/writes.allow.json (для тестов)."""
+    writes, loads — пути вместо tools/writes.allow.json и tools/loads.allow.json (для тестов)."""
     bad = 0
 
     def refuse(lines):
@@ -199,6 +413,13 @@ def main(page, roundtrip=True, outline=True, cards=None, writes=WRITES_ALLOW):
             elif not werr:
                 print("запись в чужие переменные: новых нет (терпим строк в tools/writes.allow.json: %d)"
                       % len(check_cards.load_optional(writes, "assign")))
+            lerr, lwarn = load_errors(page, loads)
+            refuse(lerr)
+            if lwarn:
+                print("\n".join(lwarn) + "\n   (прототип: предупреждение, не отказ)")
+            elif not lerr:
+                print("при загрузке значений других файлов не читает никто (терпим строк в tools/loads.allow.json: %d)"
+                      % len(check_cards.load_optional(loads, "read")))
             reg = onreg.errors(page)
             if reg and stamp.is_main(page):
                 refuse(reg)
