@@ -592,7 +592,7 @@ function pushRecent(id){recent=recent.filter(x=>x!==id);recent.unshift(id);if(re
 function setFocus(id,keepSel){if(!keepSel){const s=servers.find(x=>x.id===id);selSet(s?.devices?.find(d=>treeKind(d)===tview)?.id||id)}expandTo(sel);paint()}
 function clearGearFilters(keepSearch=false){
   typeFilts.clear();statusFilts.clear();
-  if(!keepSearch){searchFields.clear();treeQ="";strictIdSearch=false;domainFilter="";domainPop=false}
+  if(!keepSearch){searchFields.clear();treeQ="";strictIdSearch=false;domainFilterSet("");domainPop=false}
 }
 // В быстром поиске показываем папку объекта (для доменов/серверов — сам узел)
 function jumpScope(n){

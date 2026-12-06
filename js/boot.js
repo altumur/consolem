@@ -618,6 +618,7 @@ function syncViews(){
 }
 let detSel=null,sview="cam",selFolder=null,logFilt="all",asideW=asideWidthDefault(),recent=[],treeQ="",strictIdSearch=false,filtPop=false,typesExpanded=false,treeRenameId=null,treeRenameField="name";
 let domainFilter="",domainPop=false;
+function domainFilterSet(v){return domainFilter=v}
 // Галочка стоит на конкретном вхождении объекта: камера есть и под сервером,
 // и под хранилищем — это одно устройство, но отмечено оно там, где щёлкнули.
 // selWhere помнит контекст строки; null — место не задано (основное вхождение).

@@ -999,7 +999,7 @@ function accGuard(mutate){
 }
 
 // ── Навигация ──
-function accRevealDomain(dom){if(domainFilter&&dom)domainFilter=dom}
+function accRevealDomain(dom){if(domainFilter&&dom)domainFilterSet(dom)}
 function accGo(s,t){
   accTipClose();
   if(accFromLink()){accFlashLanding();navMark()}

@@ -41,7 +41,7 @@ function addDomain(){
   closeTreeCtx();
   return unitsCreate([{kind:kindToCreate("domain",null),name:freeDomainName(),properties:{}}]).then(([u])=>{
     const d=createDomain(unitRec(u));
-    if(domainFilter){domainFilter=d.id;if(accSel.startsWith("grp:"))accSel="grp:"+d.id}
+    if(domainFilter){domainFilterSet(d.id);if(accSel.startsWith("grp:"))accSel="grp:"+d.id}
     resetTreeSel(d.id);
     selSet(d.id);tabSet("gen");setD(false);editClear();
     treeRenameId=d.id;treeRenameField="name";treeRenameDraft=null;
@@ -94,7 +94,7 @@ function deleteDomain(id){
     delete unallocPick[id];
     treeMatchCache.clear();searchMatchCache.clear();
     const next=to||domains[0].id;
-    if(domainFilter===id)domainFilter=next;
+    if(domainFilter===id)domainFilterSet(next);
     if(accSel.startsWith("grp:")&&!accGroupRow(accSel.slice(4)))accSel="grp:"+next;
     resetTreeSel(next);tabSet(tabOpen(find(next)?.n));selSet(next);setD(false);editClear();expandTo(next);
     aside();

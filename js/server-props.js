@@ -221,13 +221,13 @@ function licShortState(L){
 function licGoAll(domId,keyId){
   if(!licPageOn()){toast(i18n("Система не показывает ключи лицензий, поэтому раздела «Лицензии» нет."));return}
   navMark();goApp("sys");sys="lic";tabSet("gen");
-  if(domId!==undefined)domainFilter=domId||"";
+  if(domId!==undefined)domainFilterSet(domId||"");
   renderDomainMenu();paint();
   if(keyId)licGoKey(keyId);
 }
 // Обратный переход: из общего раздела — на вкладку «Лицензии» самого домена
 function licGoDomLic(id){
-  navMark();goApp("hw");domainFilter=id;selSet(id);tabSet("lic");open.add(id);
+  navMark();goApp("hw");domainFilterSet(id);selSet(id);tabSet("lic");open.add(id);
   renderDomainMenu();applyFiltersFromState();paint();hwFlashLanding();
 }
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write

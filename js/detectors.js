@@ -721,7 +721,7 @@ function dwArcDays(d){const st=SETTINGS.find(x=>x.id==="keep.metaDays"),dm=dwArc
 function dwArcGoKeep(id){
   const d=dwArcDomain(id);
   navMark();goApp("sys");sys="keep";tabSet("gen");
-  if(d)domainFilter=d.id;
+  if(d)domainFilterSet(d.id);
   renderDomainMenu();paint();
   accFlash(()=>[...document.querySelectorAll('#main .op-row[data-set="keep.metaDays"], #main .hd h1, #main h1, [data-go="opt:keep"]')].filter((e,i,a)=>a.indexOf(e)===i));
 }

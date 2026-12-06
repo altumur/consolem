@@ -1232,8 +1232,8 @@ function syncDomainChrome(){
   const label=button.querySelector(".domain-switch-label");if(label)label.textContent=domainLabel();
 }
 function domainCount(id){
-  const previous=domainFilter;domainFilter=id;
-  try{return countFiltered()}finally{domainFilter=previous}
+  const previous=domainFilter;domainFilterSet(id);
+  try{return countFiltered()}finally{domainFilterSet(previous)}
 }
 function toggleDomainPop(e){
   if(e)e.stopPropagation();
@@ -1243,7 +1243,7 @@ function toggleDomainPop(e){
 }
 function pickDomain(id){
   if(id&&!domains.some(d=>d.id===id))return;
-  domainFilter=id;domainPop=false;
+  domainFilterSet(id);domainPop=false;
   if(id&&accSel.startsWith("grp:")&&accGroupRow(accSel.slice(4))?.dom!==id)accSel="grp:"+id;
   if(app==="acc"){
     accUserSel.clear();accMemSel.clear();accGSel.clear();accSelMe=false;
