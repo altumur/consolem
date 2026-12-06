@@ -390,6 +390,80 @@ with tmpdir() as d:
     c, out = run(d, loads=none)
     ok(c == 0, "пуск зовёт другие файлы, его не берёт никто: код 0 (%s)" % out.strip()[-200:])
 
+# ── мост имён набора (шаг 4): сценарии, обучение и инструменты берут имена набора через appScope ──
+import scope_wrap  # noqa: E402
+with tmpdir() as d:
+    MA = ("let zzM=1;\nfunction zzMSet(v){return zzM=v}\nlet zzN=1;\nconst zzK=1;\nfunction zzG(){ return 1; }\n"
+          "let zzT=function(){ return 1; };\nfunction zzTSet(f){return zzT=f}\nlet open=new Set();\n")
+    none = os.path.join(d, "none.allow.json")
+    W = lambda body: "/* сценарий */\nwith (appScope) {\nUiCheck(async ({ ok }) => {\n%s\n});\n}\n" % body
+
+    def srun(scen=None, b="function g(){ return 1; }\n", files=(), allow=none):
+        make(d, a=MA, b=b)
+        for sub in ("tests", "assets", "tools"):
+            shutil.rmtree(os.path.join(d, sub), ignore_errors=True)
+        if scen is not None:
+            put(d, "tests/ui-zz.js", scen)
+        for rel, text in files:
+            put(d, rel, text)
+        STAMP(d)
+        return run(d, scope=allow)
+
+    c, out = srun(W("zzM = 2; zzM += 1; ok(zzM === 3 && zzK && zzG() && open.size === 0);"))
+    ok(c == 0 and "мост имён набора: сценарии, обучение и инструменты — через appScope" in out,
+       "мост: чтение и запись в let с сеттером — код 0 (%s)" % out.strip()[-200:])
+    c, out = srun("UiCheck(async ({ ok }) => { ok(zzM); });\n")
+    ok(c == 1 and "tests/ui-zz.js без обёртки «with (appScope)" in out and "scope_wrap.py --write" in out,
+       "мост: сценарий без обёртки — отказ с командой (%s)" % out.strip()[:200])
+    for code, name, what in (("zzN = 2;", "zzN", "let без сеттера"), ("zzK = 2;", "zzK", "const"),
+                             ("zzG = () => 0;", "zzG", "подмена function без сеттера"), ("zzN++;", "zzN", "++")):
+        c, out = srun(W(code))
+        ok(c == 1 and "tests/ui-zz.js:4 пишет в %s" % name in out and "без сеттера %sSet" % name in out,
+           "мост: запись сценария %s — отказ с местом (%s)" % (what, out.strip()[:200]))
+    c, out = srun(W("ok(true);"), files=(("tests/ui-yy.js", W("zzG = () => 0;")),))
+    ok(c == 1 and "функцию js/a.js:5" in out, "мост: подмена function называет функцию и место объявления (%s)" % out.strip()[:200])
+    for code, what in (("const keep = zzT; zzT = () => 0; zzT = keep;", "подмена функции Э6 с сеттером"),
+                       ("let zzN = 1, zzK = 2; zzN = 3; zzK++;", "свои let с именами набора"),
+                       ("const o = {}; o.zzN = 2; o.zzK = 3;", "свойства объекта"),
+                       ("window.open('x'); const f = document.body; f.zzN = 1;", "window.open браузера")):
+        c, out = srun(W(code))
+        ok(c == 0, "мост: %s — не отказ (%s)" % (what, out.strip()[-200:]))
+    c, out = srun(W("ok(true);"), b="function g(){ zzTSet(() => 0); zzMSet(2); }\n")
+    ok(c == 1 and "js/b.js:1 зовёт zzTSet — сеттер подменяемой функции zzT" in out and "zzMSet" not in out,
+       "мост: код набора зовёт сеттер подменяемой функции — отказ; сеттер переменной — нет (%s)" % out.strip()[:200])
+    for code, what in (("ok(window.zzG());", "window.имя"), ("ok(globalThis.zzM);", "globalThis.имя"),
+                       ("ok(f.contentWindow.zzG());", "contentWindow.имя"), ("const w = f.contentWindow; ok(w.zzG());", "окно iframe в переменной"),
+                       ("const ww = () => f.contentWindow; ok(ww()?.zzG());", "окно iframe из функции")):
+        c, out = srun(W(code))
+        ok(c == 1 and "берёт zzG через окно" in out or "берёт zzM через окно" in out, "мост: %s — отказ (%s)" % (what, out.strip()[:200]))
+    c, out = srun(W("const w = f.contentWindow; ok(w.appScope.zzG() && w.appReady && w.localStorage);"))
+    ok(c == 0, "мост: окно iframe через его appScope, свойства окна браузера — не отказ (%s)" % out.strip()[-200:])
+    c, out = srun(W("ok(1);"), files=(("assets/tour.js", "if (window.zzG) window.zzG();\n"),))
+    ok(c == 1 and "assets/tour.js:1 берёт zzG через окно" in out, "мост: обучение зовёт имя набора через window — отказ (%s)" % out.strip()[:200])
+    c, out = srun(W("ok(1);"), files=(("assets/tour-demos.js", "Tour.add({ steps: () => zzG() });\n"),))
+    ok(c == 1 and "assets/tour-demos.js без обёртки" in out, "мост: темы обучения без обёртки — отказ (%s)" % out.strip()[:200])
+    for code, what in (('cmd("Runtime.evaluate", { expression: x, awaitPromise: true });', "Runtime.evaluate"),
+                       ('send(s, "Page.addScriptToEvaluateOnNewDocument", { source: INSTR });', "addScriptToEvaluateOnNewDocument")):
+        c, out = srun(W("ok(1);"), files=(("tools/zz.mjs", code + "\n"),))
+        ok(c == 1 and "tools/zz.mjs:1 — " in out and "%s без inScope" % what in out, "мост: инструмент на CDP, %s без inScope — отказ (%s)" % (what, out.strip()[:200]))
+    c, out = srun(W("ok(1);"), files=(("tools/zz.mjs", 'cmd("Runtime.evaluate", { expression: inScope(x) });\n'),))
+    ok(c == 0, "мост: инструмент на CDP через inScope — код 0 (%s)" % out.strip()[-200:])
+    allow = os.path.join(d, "s.allow.json")
+    put(d, "s.allow.json", json.dumps({"scope": [{"from": "tests/ui-zz.js", "to": "zzN"}]}))
+    c, out = srun(W("zzN = 2;"), allow=allow)
+    ok(c == 0 and "терпим строк в tools/scope.allow.json: 1" in out, "мост: запись из списка терпимых — код 0 (%s)" % out.strip()[-200:])
+    c, out = srun(W("zzM = 2;"), allow=allow)
+    ok(c == 1 and "больше нет: убери строку" in out, "мост: обхода из списка больше нет — отказ «убери строку» (%s)" % out.strip()[-200:])
+    # scope_wrap.py: обёртка — под шапкой-комментарием, текст внутри не сдвигается, повторная обёртка не нужна
+    src = "/* шапка\n   сценария */\n// check_ui: частей 2\nUiCheck(async ({ ok }) => {\n  ok(zzM);\n});\n"
+    w = scope_wrap.wrap(src)
+    ok(w == "/* шапка\n   сценария */\n// check_ui: частей 2\nwith (appScope) {\nUiCheck(async ({ ok }) => {\n  ok(zzM);\n});\n}\n"
+       and scope_wrap.body(w) and not scope_wrap.body(src), "scope_wrap: обёртка под шапкой, тело не сдвинуто (%r)" % w)
+    ok(not scope_wrap.body(w + "zzM;\n") and not scope_wrap.body("const q = 1;\n" + w[w.index("with"):]),
+       "scope_wrap: код после или до обёртки — файл не обёрнут")
+    ok(scope_wrap.body("if (!window.appScope) window.appScope = Object.create(null);\nwith (appScope) {\nx();\n}\n"),
+       "scope_wrap: над обёрткой обвязки — запасной мост, это не код мимо моста")
+
 # ── --help: справка и код 0, а не имя страницы или сборка ──
 import ast  # noqa: E402
 for tool_name in ("stamp.py", "check_set.py", "check_cards.py", "page_set.py", "build_webui.py"):

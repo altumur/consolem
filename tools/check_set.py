@@ -29,12 +29,22 @@
     модуля готова до выполнения файлов): что тело такой функции не читает при загрузке чужих значений, проверка не
     смотрит. Терпимое — tools/loads.allow.json {"read": [{"from": файл, "to": имя}]}, только сокращается. Разбор без
     областей видимости: локальное имя, совпавшее с именем другого файла, лечи переименованием;
-  — файл пуска js/start.js — последний: его имён не берёт ни один другой файл набора.
+  — файл пуска js/start.js — последний: его имён не берёт ни один другой файл набора;
+  — мост имён набора (docs/esm-plan.md, шаг 4; assets/app-scope.js), только у index.html: сценарии tests/ui-*.js, обвязка и
+    темы обучения assets/tour-demos.js — в обёртке «with (appScope) { … }» (ставит python3 tools/scope_wrap.py --write);
+    их запись в имя набора — только в let/var с сеттером <имя>Set (подмена function без сеттера, запись в const — отказ);
+    код набора не зовёт сеттер подменяемой функции (Э6: подменяют только сценарии и инструменты); имя набора через
+    window, globalThis или окно iframe (contentWindow, переменная с ним) в tests/ и assets/ — отказ, кроме имён браузера
+    (window.open, window.find); инструмент tools/*.mjs вычисляет код страницы (Runtime.evaluate,
+    Page.addScriptToEvaluateOnNewDocument) только через inScope из tools/page_eval.mjs. Терпимое —
+    tools/scope.allow.json {"scope": [{"from": файл, "to": имя}]}, только сокращается. Разбор без областей видимости:
+    свои let/const/var сценария не в счёт, параметр с именем набора лечи переименованием.
 
   python3 tools/check_set.py [СТРАНИЦА]    по умолчанию index.html
 Код выхода 1, если есть отказ.
 """
 import bisect
+import glob
 import json
 import os
 import re
@@ -53,6 +63,7 @@ TOOLS = os.path.dirname(os.path.abspath(__file__))
 PROTO_RE = re.compile(r"^index_(\d+)(?:_.*)?\.html$")
 WRITES_ALLOW = os.path.join(TOOLS, "writes.allow.json")
 LOADS_ALLOW = os.path.join(TOOLS, "loads.allow.json")
+SCOPE_ALLOW = os.path.join(TOOLS, "scope.allow.json")
 
 
 def write_errors(page, allow=WRITES_ALLOW):
@@ -297,6 +308,120 @@ def load_errors(page, allow=LOADS_ALLOW):
     return errors + stale, []
 
 
+# Мост имён набора (docs/esm-plan.md, шаг 4, assets/app-scope.js). Имена набора, совпавшие со свойствами window браузера:
+# window.open, window.find — браузер, а не набор (счёт Chrome 2026-12-06: из 1250 свойств окна совпали только эти)
+BROWSER = {"open", "find"}
+WIN_RE = re.compile(r"(?:(?<![\w$.])(?:window|globalThis|self)|\.contentWindow)\s*\??\.\s*([A-Za-z_$][\w$]*)")
+WIN_VAR_RE = re.compile(r"(?<![\w$.])([A-Za-z_$][\w$]*)\s*=\s*(?:\(\s*\)\s*=>\s*)?[\w$.?()\[\]]*\.contentWindow\b")
+DECL_RE = re.compile(r"(?<![\w$.])(?:let|const|var|function)\s+([A-Za-z_$][\w$]*)")
+DECL_LIST_RE = re.compile(r"(?<![\w$.])(?:let|const|var)\s+([^;\n]*)")
+
+
+def _declared(code):
+    """Имена, которые файл объявляет сам (let/const/var, в том числе «let a = 1, b», и function): локальное имя
+    сценария, совпавшее с именем набора, — не запись в набор."""
+    out = set(DECL_RE.findall(code))
+    for m in DECL_LIST_RE.finditer(code):
+        s, d, k = m.group(1), 0, 0
+        for i, ch in enumerate(s + ","):
+            d += {"(": 1, "[": 1, "{": 1, ")": -1, "]": -1, "}": -1}.get(ch, 0)
+            if ch == "," and d == 0:
+                w = re.match(r"\s*([A-Za-z_$][\w$]*)", s[k:i])
+                if w:
+                    out.add(w.group(1))
+                k = i + 1
+            if d < 0:
+                break
+    return out
+# Код страницы из инструментов на CDP — только через мост: inScope из tools/page_eval.mjs
+CDP_RE = re.compile(r"""["'](Runtime\.evaluate|Page\.addScriptToEvaluateOnNewDocument)["']\s*,\s*\{\s*(?:expression|source)\s*:(?!\s*inScope\()""")
+
+
+def scope_errors(page, allow=SCOPE_ALLOW, root=None):
+    """(отказы, предупреждения): код вне набора берёт имена набора мимо моста (docs/esm-plan.md, шаг 4).
+    Корень — каталог страницы: сценарии tests/, обучение assets/, инструменты tools/*.mjs."""
+    import scope_wrap
+    root = root or os.path.dirname(os.path.abspath(page))
+    files = [(p, t) for p, t in page_set.sources(page)[1:] if p.endswith(".js")]
+    kinds, own = {}, {}
+    fn_let = set()
+    for p, t in files:
+        names = page_set.top_names(p, t)
+        for nm, kind, line in names:
+            kinds.setdefault(nm, kind)
+            own.setdefault(nm, (p, line))
+        fn_let |= {nm for nm in page_set.fn_names(p, t, names) if dict((n, k) for n, k, _ in names).get(nm) == "let"}
+    try:
+        rows = check_cards.load_optional(allow, "scope")
+    except check_cards.CardsError as e:
+        return ["Ошибка: %s" % e], []
+    allowed = {(x["from"], x["to"]) for x in rows}
+    found = {}
+
+    def line_of(text, pos):
+        return text.count("\n", 0, pos) + 1
+
+    def read(rel):
+        with open(os.path.join(root, rel), encoding="utf-8") as f:
+            return f.read()
+    # 1. Сценарии, обвязка и темы обучения — в обёртке «with (appScope) { … }»
+    wrapped = [rel for rel in scope_wrap.files(root)]
+    for rel in wrapped:
+        if not scope_wrap.body(read(rel)):
+            found.setdefault((rel, "with"), "%s без обёртки «with (appScope) { … }»: имена набора — только через мост "
+                             "(python3 tools/scope_wrap.py --write; docs/esm-plan.md, шаг 4)" % rel)
+    # 2. Запись сценария или обучения в имя набора — только в let/var с сеттером <имя>Set (мост переводит запись в сеттер)
+    for rel in wrapped:
+        text = read(rel)
+        code = check_cards.code_only(text)
+        mine = _declared(code)
+        for nm, pos in check_cards.assign_sites(code, set(kinds) - mine):
+            if kinds[nm] in ("let", "var") and nm + "Set" in kinds:
+                continue
+            q, ql = own[nm]
+            what = "функцию" if kinds[nm] == "function" or nm in fn_let else "%s" % kinds[nm]
+            found.setdefault((rel, nm), "%s:%d пишет в %s — %s %s:%d без сеттера %sSet: в ES-модуле мост пишет только через сеттер "
+                             "владельца; подмена функции — let с сеттером рядом с объявлением (docs/esm-plan.md, Э2 и Э6)"
+                             % (rel, line_of(code, pos), nm, what, q, ql, nm))
+    # 3. Сеттер подменяемой функции (Э6) зовут только сценарии и инструменты, не код набора
+    setters = {nm + "Set": nm for nm in fn_let if nm + "Set" in kinds}
+    for p, t in files:
+        for nm, line in check_cards.refs(t, set(setters)):
+            if own[nm][0] == p and own[nm][1] == line:
+                continue  # объявление сеттера
+            found.setdefault((check_cards.norm(p), nm), "%s:%d зовёт %s — сеттер подменяемой функции %s: подменяют только сценарии "
+                             "и инструменты (docs/esm-plan.md, Э6); код набора зовёт саму функцию" % (p, line, nm, setters[nm]))
+    # 4. Имя набора через window, окно iframe (contentWindow) — мимо моста; имена браузера (window.open) — не в счёт
+    others = [os.path.relpath(f, root) for d in ("tests", "assets") for f in glob.glob(os.path.join(root, d, "*.js"))]
+    for rel in sorted(others):
+        text = read(rel)
+        code = check_cards.code_only(text)
+        wins = set(WIN_VAR_RE.findall(code))
+        rx = [WIN_RE]
+        if wins:
+            rx.append(re.compile(r"(?<![\w$.])(?:%s)\s*(?:\(\s*\))?\s*\??\.\s*([A-Za-z_$][\w$]*)" % "|".join(map(re.escape, sorted(wins)))))
+        for r in rx:
+            for m in r.finditer(code):
+                nm = m.group(1)
+                if nm in kinds and nm not in BROWSER:
+                    found.setdefault((rel, nm), "%s:%d берёт %s через окно (%s): в ES-модуле имени набора в window нет — "
+                                     "appScope.%s или «with (appScope)» (docs/esm-plan.md, шаг 4)" % (rel, line_of(code, m.start()), nm, m.group(0).strip(), nm))
+    # 5. Инструменты на CDP: код страницы — через inScope (tools/page_eval.mjs)
+    for f in sorted(glob.glob(os.path.join(root, "tools", "*.mjs"))):
+        rel = os.path.relpath(f, root)
+        text = read(rel)
+        for m in CDP_RE.finditer(text):
+            found.setdefault((rel, m.group(1)), "%s:%d — %s без inScope(…): имена набора в коде страницы — только через мост "
+                             "(tools/page_eval.mjs; docs/esm-plan.md, шаг 4)" % (rel, line_of(text, m.start()), m.group(1)))
+    errors = [msg for key, msg in found.items() if key not in allowed]
+    if errors:
+        errors.append("   ложное срабатывание от локального имени лечи переименованием, а не строкой в tools/scope.allow.json")
+    stale = ["в tools/scope.allow.json обхода моста %s → %s больше нет: убери строку %s"
+             % (x["from"], x["to"], json.dumps({"from": x["from"], "to": x["to"]}, ensure_ascii=False))
+             for x in rows if (x["from"], x["to"]) not in found]
+    return errors + stale, []
+
+
 def stamp_errors(page):
     out = []
     for rel, old, new in stamp.stale(page):
@@ -382,7 +507,7 @@ def roundtrip_errors(page):
     return ["набор не склеивается и не режется обратно (join → split): %s" % err] if err else []
 
 
-def main(page, roundtrip=True, outline=True, cards=None, writes=WRITES_ALLOW, loads=LOADS_ALLOW):
+def main(page, roundtrip=True, outline=True, cards=None, writes=WRITES_ALLOW, loads=LOADS_ALLOW, scope=SCOPE_ALLOW):
     """0 — набор в порядке, 1 — отказ. roundtrip/outline отключают тяжёлые проверки (для тестов);
     cards — {"api": путь, "allow": путь} вместо tools/cards_api.json и tools/cards.allow.json (для тестов);
     writes, loads — пути вместо tools/writes.allow.json и tools/loads.allow.json (для тестов)."""
@@ -420,6 +545,12 @@ def main(page, roundtrip=True, outline=True, cards=None, writes=WRITES_ALLOW, lo
             elif not lerr:
                 print("при загрузке значений других файлов не читает никто (терпим строк в tools/loads.allow.json: %d)"
                       % len(check_cards.load_optional(loads, "read")))
+            if stamp.is_main(page):
+                serr, _ = scope_errors(page, scope)
+                refuse(serr)
+                if not serr:
+                    print("мост имён набора: сценарии, обучение и инструменты — через appScope (терпим строк в tools/scope.allow.json: %d)"
+                          % len(check_cards.load_optional(scope, "scope")))
             reg = onreg.errors(page)
             if reg and stamp.is_main(page):
                 refuse(reg)
