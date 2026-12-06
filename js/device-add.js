@@ -3397,12 +3397,12 @@ function paint(){if(xpZoom&&(app!=="sys"||sys!=="export"))xpZoomClose();ruleIdxD
   syncHeaderLoad();
 }
 function upd(){paint()}
-const rsz=document.getElementById("rsz");let drag=false;
-rsz.onmousedown=e=>{drag=true;rsz.classList.add("on");e.preventDefault()};
-window.onmousemove=e=>{if(!drag)return;
+const rsz=document.getElementById("rsz");let asideDrag=false;
+rsz.onmousedown=e=>{asideDrag=true;rsz.classList.add("on");e.preventDefault()};
+window.onmousemove=e=>{if(!asideDrag)return;
   const left=document.getElementById("aside")?.getBoundingClientRect().left||0;
   setAsideWidth(e.clientX-left,false);if(filtPop)placeFiltPop();if(domainPop)placeDomainPop()};
-window.onmouseup=()=>{if(drag)setAsideWidth(asideW,true);drag=false;rsz.classList.remove("on")};
+window.onmouseup=()=>{if(asideDrag)setAsideWidth(asideW,true);asideDrag=false;rsz.classList.remove("on")};
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({addSplitMenu,changeManualChannels,changeManualInputs,changeManualType,changeManualVendor,chooseAdd,comboBlur,
   comboClick,comboInput,comboKey,comboPick,comboPop,csvDrop,
