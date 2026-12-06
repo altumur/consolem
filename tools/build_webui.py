@@ -4,7 +4,8 @@
 Консоль отдаёт страницу под CSP «script-src 'self'; object-src 'none'; base-uri 'none'» (запрос w2c,
 api/requests/2026-10-29-184430Z-w2c-webui-csp-request.md): код — только файлами со своего адреса, встроенный
 <script> и атрибуты onclick="…" не выполняются. Поэтому:
-  - главный встроенный <script> index.html → app.js (у разрезанной страницы — склейка js/ и cards/ по порядку тегов), встроенный <style> (у разрезанной — css/) и assets/one-psim/bridge.css
+  - главный встроенный <script> index.html → app.js (у разрезанной страницы — склейка js/ и cards/ по порядку тегов;
+    у страницы ES-модулей — файлы js/ и cards/ как есть, ниже), встроенный <style> (у разрезанной — css/) и assets/one-psim/bridge.css
     (с его @import) → app.css;
   - обычная страница работает без встроенного сервера и наборов (api/server.js, fixture.js, contract.js, rule-engine.js):
     они лежат в demo/ и грузятся только в учебном режиме раздела «Обучение» (?demo, assets/tour.js);
@@ -14,6 +15,12 @@ api/requests/2026-10-29-184430Z-w2c-webui-csp-request.md): код — тольк
   - у ссылок на файлы — ?v=<начало SHA-256>, чтобы браузер не взял старый файл из кэша;
   - import map index.html (встроенный <script type="importmap">, его пишет tools/stamp.py) из страницы уходит: под этой
     CSP встроенная map не выполняется (опыт 2026-12-06, docs/esm-plan.md, шаг 5), а app.js — один обычный скрипт;
+  - страница ES-модулей (теги js/ и cards/ с type="module", после шага 6): модули не склеить — файлы набора идут в сборку
+    как есть, под своими путями (js/x.js, cards/y.js), теги — type="module" с одной меткой сборки ?v=<B> (начало SHA-256
+    всех файлов набора), и та же метка дописана к каждому относительному import в файлах («from "./x.js"» →
+    «from "./x.js?v=<B>"», import(), export … from). Без import map адрес import и адрес тега совпадают — модуль
+    выполняется один раз (опыт под CSP: метка в import — один экземпляр, встроенная map — два). Мост
+    assets/app-scope.js берёт пространства тех же адресов (import(s.src));
   - learn-catalog.json — каталог учебных глав для бэкенда VMS (запрос w2c, ADR-VMS-0004): его пишет
     node tools/learn_catalog.mjs из тех же tour.js и tour-demos.js, что идут в сборку (нужен Node.js). Без обучения —
     тот же файл с available:false и пустым topics: потребитель видит, что запустить материал здесь нельзя.
@@ -124,6 +131,52 @@ def replace_code_tags(page, app_tag):
 IMPORT_MAP_RE = re.compile(r"""[ \t]*<script\b[^>]*\btype\s*=\s*["']importmap["'][^>]*>.*?</script>[ \t]*\n?""", re.I | re.S)
 
 
+# Относительный import в модуле набора: «from "./x.js"», «import "./x.js"», «import("./x.js")», «export … from "./x.js"»
+MODULE_SPEC_RE = re.compile(r"""(\bfrom\s*|\bimport\s*\(?\s*)(["'])(\.{1,2}/[^"'?\n]+?\.js)(\?[^"'\n]*)?\2""")
+
+
+def module_files(page, tags, base):
+    """Файлы набора страницы ES-модулей для сборки: {путь: текст с меткой сборки в import}, метка сборки, новые теги.
+    Метка — от всех файлов набора (путь и текст), поэтому одна на сборку: адрес import из любого файла и адрес тега
+    одного модуля совпадают."""
+    import hashlib as _h
+    mods = set(page_set.module_tags(page))
+    js = [r for k, r in tags if k == "js"]
+    plain = [r for r in js if r not in mods]
+    if plain:
+        sys.exit(f"{PAGE}: теги набора — часть модули, часть нет ({', '.join(plain)}): сборка модулей берёт только type=\"module\"")
+    src = {r: read_at(base, r) for r in js}
+    h = _h.sha256()
+    for r in sorted(src):
+        h.update(r.encode() + b"\0" + src[r].encode("utf-8") + b"\0")
+    ver = h.hexdigest()[:12]
+    out, bad = {}, []
+    for r, text in src.items():
+        def sub(m):
+            spec = m.group(3)
+            tgt = os.path.normpath(os.path.join(os.path.dirname(r), spec)).replace(os.sep, "/")
+            if tgt not in src:
+                bad.append(f"{r}: import {spec} — {tgt} нет в тегах страницы")
+            return f"{m.group(1)}{m.group(2)}{spec}?v={ver}{m.group(2)}"
+        out[r] = MODULE_SPEC_RE.sub(sub, text)
+    if bad:
+        sys.exit(f"{PAGE}: модули набора импортируют файлы без тега:\n  " + "\n  ".join(bad))
+    return out, ver
+
+
+def replace_module_tags(page, ver):
+    """Теги js/ и cards/ страницы модулей — те же теги с меткой сборки; теги css уходят (стили — app.css)."""
+    def sub(m):
+        tag = page_set.code_tags(m.group(0))
+        if not tag:
+            return m.group(0)
+        if tag[0][0] == "css":
+            return ""
+        return f'<script type="module" src="{tag[0][1]}?v={ver}"></script>\n'
+
+    return re.sub(r"[ \t]*<(?:script|link)\b[^>]*>(?:</script>)?[ \t]*\n?", sub, page)
+
+
 def strip_import_map(page):
     """Страница без import map: под CSP консоли встроенный <script type="importmap"> заблокирован (нарушение политики),
     а склейке app.js он не нужен."""
@@ -164,7 +217,19 @@ def build(out, learn=True):
     scripts = {**SCRIPTS, **LEARN_SCRIPTS} if learn else SCRIPTS
     page = read(PAGE)
     tags = page_set.code_tags(page)
-    if tags:
+    modules = bool(page_set.module_tags(page))
+    mod_files, mod_ver = {}, None
+    if modules:
+        # ES-модули (после шага 6): файлы набора — как есть, с меткой сборки в import; app.js нет
+        base = os.path.dirname(os.path.join(ROOT, PAGE))
+        style = "\n".join(read_at(base, r) for k, r in tags if k == "css")
+        if not any(k == "css" for k, _ in tags):
+            sys.exit(f"{PAGE}: у разрезанной страницы нужны теги и js, и css")
+        mod_files, mod_ver = module_files(page, tags, base)
+        app = None
+        m = None
+        s0 = s1 = None
+    elif tags:
         # Разрезанная страница: код — файлы js/ и css/ (cards/) по порядку тегов, встроенных блоков нет
         base = os.path.dirname(os.path.join(ROOT, PAGE))
         style = "\n".join(read_at(base, r) for k, r in tags if k == "css")
@@ -195,7 +260,11 @@ def build(out, learn=True):
         sys.exit(f"{PAGE}: не нашли подключение assets/one-psim/bridge.css")
     css = f"/* Собрано tools/build_webui.py из {PAGE} и assets/one-psim — руками не править */\n" + style + "\n/* ── assets/one-psim/bridge.css ── */\n" + inline_css("assets/one-psim/bridge.css")
     files["app.css"] = (css.encode("utf-8"), "стили: встроенный <style> index.html и дизайн-система assets/one-psim")
-    files["app.js"] = ((f"/* Собрано tools/build_webui.py из {PAGE} — руками не править */\n" + app).encode("utf-8"), "интерфейс: код index.html")
+    if modules:
+        for r, text in mod_files.items():
+            files[r] = (text.encode("utf-8"), "интерфейс: модуль набора index.html (import — с меткой сборки)")
+    else:
+        files["app.js"] = ((f"/* Собрано tools/build_webui.py из {PAGE} — руками не править */\n" + app).encode("utf-8"), "интерфейс: код index.html")
     for src in sorted(inline_css.files):
         with open(os.path.join(ROOT, src), "rb") as f:
             files["fonts/" + os.path.basename(src)] = (f.read(), "шрифт интерфейса (Inter)")
@@ -225,11 +294,12 @@ def build(out, learn=True):
             files["demo/" + name] = (read(f"{API}/{name}").encode("utf-8"), "сервер показа раздела «Обучение»: только в учебном режиме, с API консоли не работает")
             demo_files.append("demo/" + name)
     # Шапка: подключения файлов сборки вместо макетных, адреса API и входа
-    app_tag = f'<script src="app.js?v={ver("app.js")}"></script>'
-    if tags:
-        page = replace_code_tags(page, app_tag)
+    if modules:
+        page = replace_module_tags(page, mod_ver)
+    elif tags:
+        page = replace_code_tags(page, f'<script src="app.js?v={ver("app.js")}"></script>')
     else:
-        page = page[:s0] + app_tag + page[s1 + len("</script>"):]
+        page = page[:s0] + f'<script src="app.js?v={ver("app.js")}"></script>' + page[s1 + len("</script>"):]
         page = page.replace(m.group(0), "\n", 1)
     page = page.replace(link, f'<link rel="stylesheet" href="app.css?v={ver("app.css")}">', 1)
     page = re.sub(r"<!-- API: контракт.*?-->\n", "", page)
@@ -252,7 +322,7 @@ def build(out, learn=True):
 
     if os.path.isdir(out):
         shutil.rmtree(out)
-    order = ["index.html", "app.js", "app.css", "client.js", "whep-stub.js", "openapi.js", "i18n-en.js", "app-scope.js", "assets/stub-piece.mp4"] + sorted(n for n in files if n.startswith("fonts/"))
+    order = ["index.html"] + (list(mod_files) if modules else ["app.js"]) + ["app.css", "client.js", "whep-stub.js", "openapi.js", "i18n-en.js", "app-scope.js", "assets/stub-piece.mp4"] + sorted(n for n in files if n.startswith("fonts/"))
     order += [n for n in ("tour.js", "tour-demos.js") if n in files] + ["learn-catalog.json"] + demo_files
     assert sorted(order) == sorted(files), (order, sorted(files))
     manifest = []
@@ -307,9 +377,10 @@ def check_refs(files):
     css = files["app.css"][0].decode("utf-8")
     for m in re.finditer(r"""url\(\s*["']?(%s)""" % LOCAL_FILE, css, re.I):
         need("app.css", m.group(1))
-    app = files["app.js"][0].decode("utf-8")
-    for m in re.finditer(r"""["'`]((?:assets|%s|%s|fonts|js|css|cards)/%s)["'`]""" % (re.escape(API), re.escape(TESTS), FILE), app):
-        need("app.js", m.group(1))
+    code = {n: d.decode("utf-8") for n, (d, _) in files.items() if n == "app.js" or re.match(r"(?:js|cards)/[^/]+\.js$", n)}
+    for n, app in code.items():
+        for m in re.finditer(r"""["'`]((?:assets|%s|%s|fonts|js|css|cards)/%s)["'`]""" % (re.escape(API), re.escape(TESTS), FILE), app):
+            need(n, m.group(1))
     return out
 
 
