@@ -1600,6 +1600,7 @@ function pick(id,opts){
 // «Правах»: место, куда пришли, моргает — заголовок, вкладка и строка дерева.
 // Клик в самом дереве не моргает: там и так видно, куда щёлкнул.
 let hwJumpFlash=false;
+function hwJumpFlashSet(v){return hwJumpFlash=v}
 function hwFromLink(){
   if(app!=="hw")return false;
   if(hwJumpFlash)return true;

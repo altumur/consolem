@@ -1208,7 +1208,7 @@ function ruleGoDevice(id){
   if(dcCustom())dcMin();
   if(ruleGuard(()=>ruleGoDevice(id)))return;
   if(!setApp("hw"))return;
-  hwJumpFlash=true;pick(id);hwJumpFlash=false;
+  hwJumpFlashSet(true);pick(id);hwJumpFlashSet(false);
 }
 
 // ── Создание ──
@@ -1326,7 +1326,7 @@ function ruleNewRender(){
   // Мастер открыт с готовым шаблоном — прокрутить к нему, иначе выбор скрыт под прокруткой
   if(rnw.reveal&&st.k==="tpl"){rnw.reveal=false;setTimeout(()=>document.querySelector("#bmBody .rl-opt.on")?.scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"}),320)}
 }
-function ruleNewReturn(b){if(!find(b.id)||!setApp("hw"))return;hwJumpFlash=true;pick(b.id,{tab:b.tab});hwJumpFlash=false}
+function ruleNewReturn(b){if(!find(b.id)||!setApp("hw"))return;hwJumpFlashSet(true);pick(b.id,{tab:b.tab});hwJumpFlashSet(false)}
 const RULE_NEW_STEPS=[{k:"start",t:"Как запускается"},{k:"tpl",t:"С чего начать"}];
 function ruleNewGo(i){rnw.step=+i;ruleNewRender()}
 // Монотонный счётчик: номер правила не переиспользуется, даже если прежнее удалено
@@ -2291,7 +2291,7 @@ function ruleGoArchive(id,t){
   if(ruleGuard(()=>ruleGoArchive(id,t)))return;
   const n=find(id)?.n;if(!n)return;
   if(!setApp("hw"))return;
-  hwJumpFlash=true;pick(id);hwJumpFlash=false;
+  hwJumpFlashSet(true);pick(id);hwJumpFlashSet(false);
   if(sel!==id)return;             // переход не состоялся (другой вопрос, блокировка) — вкладку и тост не показываем
   tabSet("rec");paint();              // вкладку подсветит вспышка, запущенная pick
   toast(`${i18n("Архив камеры")} «${locName(n)}» ${i18n("на")} ${t}`);

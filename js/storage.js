@@ -488,7 +488,7 @@ function edgeFresh(){
   unitsAll({implements:"vms.edge/1"}).then(rows=>{rows.forEach(u=>{if(hwVer.has(u.uid))hwApplyUnit(u)});ruleIdxDrop();edgeLoadRepaint()}).catch(()=>{});
 }
 // Переход на страницу хранилища по ссылке: место, куда пришли, моргает (как flOpen)
-function edgeOpen(id){hwJumpFlash=true;pick(id,{tab:"rep"});hwJumpFlash=false}
+function edgeOpen(id){hwJumpFlashSet(true);pick(id,{tab:"rep"});hwJumpFlashSet(false)}
 // Вкладки камеры читают только хранилище этой камеры или её регистратора, а не все хранилища системы
 const edgeOwnDone=new Set();
 function edgeLoadOwn(owner){

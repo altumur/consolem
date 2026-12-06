@@ -614,7 +614,7 @@ function archTblKind(k,did){archTbl.kind=k;resetPage("astor:"+did);renderTree();
 function archRowKey(id,e){
   if(e.key!=="Enter"||e.target.closest("button,a"))return;
   e.preventDefault();
-  hwJumpFlash=true;pick(id);hwJumpFlash=false;
+  hwJumpFlashSet(true);pick(id);hwJumpFlashSet(false);
 }
 function archThHtml(k,label,num){
   const on=archTbl.sort===k;

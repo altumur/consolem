@@ -333,7 +333,7 @@ function flClick(id,e){
   }
   fl.anchor=id;flSetCur(id);
 }
-function flOpen(id){hwJumpFlash=true;pick(id,handOf(find(id)?.n,"domain")?{tab:"flds"}:undefined);hwJumpFlash=false}
+function flOpen(id){hwJumpFlashSet(true);pick(id,handOf(find(id)?.n,"domain")?{tab:"flds"}:undefined);hwJumpFlashSet(false)}
 function flOpenCur(){const f=flHolder(fl.owner),s=f?flSelItems(f):[];if(s.length===1)flOpen(s[0].n.id)}
 function flUp(){
   const f=flHolder(fl.owner);if(!f||handOf(f,"domain"))return;

@@ -1568,7 +1568,7 @@ function detBackSet(v){detBackCam=v}
 function detSrvAdd(id){if(sel!==id)pick(id);openW("detsrv")}
 function detOpen(id,back){
   detBackCam=back||null;
-  hwJumpFlash=true;pick(id);hwJumpFlash=false;
+  hwJumpFlashSet(true);pick(id);hwJumpFlashSet(false);
 }
 function detFromCam(id){detOpen(id,find(id)?.p?.id)}
 // Камера в дереве стоит в каждой своей папке: строка без контекста не подсвечивается
@@ -1576,7 +1576,7 @@ function camTreeCtx(id){
   const own=treeFoldersOf(id),fd=own.find(x=>x.id===selFolder)||own[0];
   return group()==="folder"&&fd?"f:"+fd.id:null;
 }
-function detToCam(id){hwJumpFlash=true;pick(id,{tab:"det",ctx:camTreeCtx(id)});hwJumpFlash=false}
+function detToCam(id){hwJumpFlashSet(true);pick(id,{tab:"det",ctx:camTreeCtx(id)});hwJumpFlashSet(false)}
 // В узкой колонке — одно состояние, самое важное
 function detStateWord(d){
   const st=nodeStatus(d);
@@ -1590,7 +1590,7 @@ function detSubToggle(id){
   if(dl.subOpen.has(id))dl.subOpen.delete(id);else{dl.subOpen.add(id);dl.subJust=id;dwSubsEnsure(id).then(()=>{if(slice==="det"&&detListOn())gear()})}
   gear();setTimeout(()=>{if(dl.subJust===id)dl.subJust=null},400);
 }
-function detSubOpen(did,sid){hwJumpFlash=true;dwSubPick(did,sid);dw.subFlash=true;hwJumpFlash=false}
+function detSubOpen(did,sid){hwJumpFlashSet(true);dwSubPick(did,sid);dw.subFlash=true;hwJumpFlashSet(false)}
 function detSubRowsHtml(d){
   const subs=dwSubUnits(d);
   if(!subs.length)return`<tr class="gtbl-r dl-r dl-sr"><td class="lan-chk"></td><td colspan="${detCols().length}"><span class="dl-sr-in sub">${i18n(d._more===false?"Поддетекторов нет":"Загрузка…")}</span></td></tr>`;

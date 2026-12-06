@@ -261,9 +261,9 @@ function goPick(i){
     treeQ="";strictIdSearch=false;searchMatchCache.clear();
     const inp=document.getElementById("gq");if(inp)inp.value="";
   }
-  hwJumpFlash=true;
+  hwJumpFlashSet(true);
   t.go();
-  hwJumpFlash=false;
+  hwJumpFlashSet(false);
   updateFiltChrome();
 }
 function goClose(){

@@ -1003,8 +1003,8 @@ async function bridgeNavigate(msg,f=suiFrame){
     const go=()=>{
       if(!bridgeLive(f)){res(null);return}
       if(!goApp("hw")){res(bridgeFail(id,0,"CANCELLED"));return}
-      hwJumpFlash=true;
-      try{pick(uid,{...(tb?{tab:tb}:{}),force:true,csOk:true})}finally{hwJumpFlash=false}
+      hwJumpFlashSet(true);
+      try{pick(uid,{...(tb?{tab:tb}:{}),force:true,csOk:true})}finally{hwJumpFlashSet(false)}
       res(null);
     };
     // Вопросы «Изменения не применены» и «Вы не сохранили изменения» — диалоги рамки: открытый диалог consolem они не
