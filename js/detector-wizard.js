@@ -874,7 +874,7 @@ function dcRuleCreate(gs,rule,custom){
   const word=i18n(custom.then.length===2&&first.action==="record"&&custom.then[1].action==="alarm"?"Запись и тревога":first.ctl?ctlKind(first).label:actionKind(first).short||actionKind(first).label);
   const body=g=>ruleBody({name:`${[...new Set(g.names)].join(", ")} — ${word.toLowerCase()}`,on:true,watch:rule.watch,repeat:"skip",start:"event",run:{mode:"always",modes:[]},cond:ruleClone(custom.cond),menu:false,rate:6,within:0,sched:null,
     when:[dcRuleWhen(g)],then:ruleClone(custom.then),owner:ACC_ME,purpose:"",created:{by:ACC_ME,at:now},changed:{by:ACC_ME,at:now},server:dcRuleServer(g.cams),runAs:"system",chain:true});
-  Promise.allSettled(gs.map(g=>API.post("/rules",body(g)).then(async x=>{ruleSet(x);await ruleHistLoad(x.id);return x}))).then(res=>{
+  Promise.allSettled(gs.map(g=>API.post("/rules",body(g)).then(async x=>{ruleSave(x);await ruleHistLoad(x.id);return x}))).then(res=>{
     const ok=res.filter(x=>x.status==="fulfilled").map(x=>x.value),bad=res.find(x=>x.status==="rejected");
     if(bad)toast(problemText(bad.reason));
     if(ok.length)toastAction("dcrule",`${i18n(ok.length>1?"Правил создано":"Правило создано")}: ${ok.length>1?ok.length:`«${ok[0].name}»`}${rule.watch?` · ${i18n("только журнал")}`:""}`,i18n("Открыть"),()=>ruleGoRule(ok[0].id),12000);
@@ -890,7 +890,7 @@ function dcRuleAdd(gs,id){
   });
   if(!added){toast("Камеры уже есть в этом правиле");return}
   API.put(`/rules/${r.id}`,ruleBody(next),autoVer.get(r.id)).then(async y=>{
-    ruleSet(y);await ruleHistLoad(y.id);
+    ruleSave(y);await ruleHistLoad(y.id);
     toastAction("dcrule",`${i18n("Камер добавлено к правилу")} «${y.name}»: ${added}`,i18n("Открыть"),()=>ruleGoRule(y.id),12000);
   }).catch(e=>toast(problemText(e)));
 }

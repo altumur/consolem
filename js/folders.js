@@ -646,7 +646,7 @@ function moveLanding(places){
     if(found().length<sels.length&&performance.now()-t0<MOVE_LAND_MS){setTimeout(wait,100);return}
     const els=found();if(!els.length)return;
     els[0].scrollIntoView({block:"nearest"});
-    accFlash(found,true);flashKeepSet(sels);
+    accFlash(found,true);flashKeepFor(sels);
   };
   setTimeout(wait,40);
 }

@@ -74,7 +74,7 @@ function camRecRuleBody(ids,name){
     when:[{sub:"det",kind:"motion",ref:refMake([...ids],[]),match:{}}],then:[{sub:"rec",action:"record",ref:"$src",dur:"event",after:10}],
     owner:ACC_ME,purpose:"",created:{by:ACC_ME,at:now},changed:{by:ACC_ME,at:now},server:dcRuleServer(ids),runAs:"system",chain:true});
 }
-function camRecRuleCreate(ids,name){return API.post("/rules",camRecRuleBody(ids,name)).then(async x=>{ruleSet(x);await ruleHistLoad(x.id);return x})}
+function camRecRuleCreate(ids,name){return API.post("/rules",camRecRuleBody(ids,name)).then(async x=>{ruleSave(x);await ruleHistLoad(x.id);return x})}
 // Шаг createRule прошёл, а шаг режима записи его камеры — нет: правило осталось бы у камеры, которая не пишет по движению. Сервер
 // шаги не связывает, поэтому консоль после операции удаляет такое правило сама (так сервер с autoRules не создаёт правило без
 // правки). recIdx — номера шагов операции, которые меняют режим записи камеры (recordMode, extraArchives): отказ другого шага

@@ -642,12 +642,12 @@ function accFlashLanding(){
     renderTreeFlush();
     const at2=[".hd h1",".hd .tabs .tab.on",".acc-subnav .acc-pill.on","#tree .n.on"],els=()=>at2.map(q=>document.querySelector(q)).filter(Boolean);
     document.querySelector("#tree .n.on")?.scrollIntoView({block:"nearest"});
-    if(els().length){accFlash(els,true);flashKeepSet(at2)}
+    if(els().length){accFlash(els,true);flashKeepFor(at2)}
   },40);
 }
 // Вспышка места прихода переживает перерисовку: paintInto заменяет заголовок, вкладку и строку дерева, и новые
 // элементы получают ту же вспышку с того же мига. Ушли на другую страницу (mainKey) или вспышка кончилась — не трогаем
-function flashKeepSet(sels){flashKeep={sels,key:mainKey(),t0:performance.now()+30}}
+function flashKeepFor(sels){flashKeep={sels,key:mainKey(),t0:performance.now()+30}}
 function flashReapply(){
   const k=flashKeep;if(!k)return;
   const t=performance.now()-k.t0;
@@ -1385,16 +1385,16 @@ function accBulkBar(found){
       <button type="button" class="btn s" data-tip="${n?`${i18n("выбранных")} ${n}`:`${i18n("всех найденных")} ${found.length}`}" ${onEv("click",["accUserExport"])}>${i18n("Экспорт CSV")}</button>${b("Удалить…","accUserDelete()","danger")}</div></div>`;
 }
 // Перерисовка на месте: страница не прыгает и поиск не теряет фокус.
-function accSelSet(){return accSel.startsWith("role:")?accMemSel:accSel.startsWith("ug:")?accGSel:accUserSel}
+function accSelCur(){return accSel.startsWith("role:")?accMemSel:accSel.startsWith("ug:")?accGSel:accUserSel}
 function accSelHead(){
-  const sel=accSelSet(),h=document.getElementById("accPageChk");
+  const sel=accSelCur(),h=document.getElementById("accPageChk");
   if(!h)return;
   const rows=[...document.querySelectorAll("#main tr[data-uid]")].filter(tr=>tr.querySelector("input.acc-rowchk:not(:disabled)"));
   const k=rows.filter(tr=>sel.has(tr.dataset.uid)).length;
   h.checked=rows.length>0&&k===rows.length;h.indeterminate=k>0&&k<rows.length;
 }
 function accSelPaint(){
-  const sel=accSelSet(),bar=document.getElementById("accBulkBar");
+  const sel=accSelCur(),bar=document.getElementById("accBulkBar");
   if(bar)bar.outerHTML=accSel.startsWith("role:")?accMemBar(accSelRole(),listFound(accMemO)):accSel.startsWith("ug:")?accGmBar(accUG(accSel.slice(3)),listFound(accGmO)):accBulkBar(listFound(accUserO));
   document.querySelectorAll("#main tr[data-uid]").forEach(tr=>{const on=sel.has(tr.dataset.uid);tr.classList.toggle("sel",on);const c=tr.querySelector("input.acc-rowchk");if(c)c.checked=on});
   accSelHead();
@@ -1655,7 +1655,7 @@ function accGroupsTabHtml(r,ro){
   return`${r.g.unr?`<div class="nt">${i18n("Это встроенная роль. У неё есть все права, поэтому консоль не проверяет права на папки")}</div>`:""}
     ${card(`${i18n("Права роли на папки устройств")} · ${accDomName(domainFilter)}`,accMatrixHtml(rows,i18n("Папка"),"role:"+r.id),`<span class="ch-cams-cnt">${i18n("задано для")} <b>${n}</b> ${plural(n,"папки|папок|папок")}</span>`)}`;
 }
-function accFocSet(i,j){accFoc.r=i;accFoc.c=j}
+function accFocAt(i,j){accFoc.r=i;accFoc.c=j}
 function accMatrixHtml(rows,first,scope){
   if(accFoc.scope!==scope+"|"+domainFilter)accFoc={r:0,c:0,scope:scope+"|"+domainFilter};
   accFoc.r=Math.min(accFoc.r,rows.length-1);
@@ -1669,7 +1669,7 @@ function accMatrixHtml(rows,first,scope){
     else if(v){txt=accLv(f,v);const h=accInh(row.rid,row.gid,f,row.dom);const gn=accGroupName(row.gid);title=`${i18n("Своё значение папки устройств")} «${gn}»`;if(h.k==="grp"&&h.v!==v){cls="ovr";title=`${i18n("Своё значение папки устройств")} «${gn}». ${i18n("Для неё действует это значение, а не значение")} «${accLv(f,h.v)}» ${i18n("из папки устройств выше")}, «${accGroupName(h.g)}»`}}
     else{const h=accInh(row.rid,row.gid,f,row.dom);cls=h.k==="grp"?"inh":"def";txt=(h.k==="grp"?"↑ ":"")+accLv(f,h.v);
       title=h.k==="grp"?`${i18n("У папки устройств")} «${accGroupName(row.gid)}» ${i18n("своего значения нет. Значение взято из папки устройств выше")}, «${accGroupName(h.g)}»`:i18n("Значение нигде не задано. Действует право по умолчанию")}
-    return`<td class="c ${cls} ${chg?"chg":""} ${row.ro?"ro":""}" role="gridcell" tabindex="${i===accFoc.r&&j===accFoc.c?0:-1}" data-mx="${i}:${j}" ${onEv("mouseenter",["accTipShow",onEv.el,i,j])} ${onEv("mouseleave",["accTipLeave"])} aria-label="${escHtml(row.label)}, ${i18n(ft)}: ${txt}" ${onEv("click",["accCellClick",onEv.event,i,j])} ${onEv("keydown",["accCellKey",onEv.event,i,j])} ${onEv("focus",["accFocSet",i,j])}>${txt}</td>`}).join("")}</tr>`).join("");
+    return`<td class="c ${cls} ${chg?"chg":""} ${row.ro?"ro":""}" role="gridcell" tabindex="${i===accFoc.r&&j===accFoc.c?0:-1}" data-mx="${i}:${j}" ${onEv("mouseenter",["accTipShow",onEv.el,i,j])} ${onEv("mouseleave",["accTipLeave"])} aria-label="${escHtml(row.label)}, ${i18n(ft)}: ${txt}" ${onEv("click",["accCellClick",onEv.event,i,j])} ${onEv("keydown",["accCellKey",onEv.event,i,j])} ${onEv("focus",["accFocAt",i,j])}>${txt}</td>`}).join("")}</tr>`).join("");
   const lg=(cls,txt,t)=>`<span class="acc-lg-i"><span class="acc-lg ${cls}">${txt.replace("Полный",i18n("Полный"))}</span>${i18n(t)}</span>`;
   return`<div class="acc-legend">${lg("","Полный","своё значение папки устройств")}${lg("inh","↑ Полный","своего значения нет, значение взято из папки устройств выше")}${lg("def","Полный","значение нигде не задано, действует право по умолчанию")}${lg("ovr","Полный","своё значение вместо значения папки устройств выше")}</div>
     <p class="acc-hint">${i18n("Если камера есть в нескольких папках устройств, камера получает наибольшее значение из этих папок. Архивы, видеостены, плагины и правила автоматизации не входят в папки устройств. Для них есть «По умолчанию» и «Исключения». Чтобы узнать источник значения, навести указатель на ячейку. Чтобы изменить значение или перейти к источнику, нажать на ячейку. Клавиши: стрелки — переход, Пробел — следующее значение, Enter — источник значения")}</p>
@@ -2169,7 +2169,7 @@ function accMemSelAll(on){
 // «Добавить пользователей…»: окно с поиском и галочками для роли. Список
 // может быть на сотни строк, поэтому он прокручивается, а при вводе
 // перерисовывается только он — поле поиска фокус не теряет.
-function accAdSet(k,v){accAd[k]=v;typeLater("accAd",accAdLive,k!=="q"||!String(v||"").trim())}
+function accAdPut(k,v){accAd[k]=v;typeLater("accAd",accAdLive,k!=="q"||!String(v||"").trim())}
 function accAdUntil(v){accAd.until=v;accAdCheck()}
 function accAdOpen(rid){
   const r=accRole(rid);if(!r)return;
@@ -2177,7 +2177,7 @@ function accAdOpen(rid){
   accAd={rid,q:"",chip:"all",sel:new Set(),until:""};
   accDrawer("accAdd",`${i18n("Добавить пользователей в роль")} «${r.n}»`,true);
   document.getElementById("accAddSt").innerHTML="";document.getElementById("accAddN").textContent="";
-  document.getElementById("accAddBd").innerHTML=`<div class="sq lst-sq" style="margin:0 0 8px"><span class="sq-lead">${IC_FIND}</span><input type="text" placeholder="${i18n("Логин или имя…")}" autocomplete="off" ${onEv("input",["accAdSet","q",onEv.value])}></div>
+  document.getElementById("accAddBd").innerHTML=`<div class="sq lst-sq" style="margin:0 0 8px"><span class="sq-lead">${IC_FIND}</span><input type="text" placeholder="${i18n("Логин или имя…")}" autocomplete="off" ${onEv("input",["accAdPut","q",onEv.value])}></div>
     <div class="acc-filts" id="accAdChips" style="margin-bottom:8px"></div>
     <div class="acc-ad-h"><span class="sub" id="accAdCnt"></span><button type="button" class="lk lk-act" id="accAdAll" ${onEv("click",["accAdAll"])}></button></div>
     <div class="acc-ulist tall" id="accAdUl"></div>
@@ -2194,7 +2194,7 @@ function accAdLive(){
   const a=accAd;if(!a)return;
   const pool=accAdPool(),list=accAdFound();
   document.getElementById("accAdChips").innerHTML=[["all","Все",pool.length],["none","Без ролей",pool.filter(u=>!accUserRoles(u,false).length).length],["ldap","LDAP",pool.filter(u=>u.ldap).length]]
-    .map(([id,t,n])=>`<button type="button" class="acc-filt ${a.chip===id?"on":""}" ${onEv("click",["accAdSet","chip",id])}>${i18n(t)} <b>${n}</b></button>`).join("");
+    .map(([id,t,n])=>`<button type="button" class="acc-filt ${a.chip===id?"on":""}" ${onEv("click",["accAdPut","chip",id])}>${i18n(t)} <b>${n}</b></button>`).join("");
   document.getElementById("accAdUl").innerHTML=list.length?list.map(u=>`<label class="acc-chk"><input type="checkbox" ${a.sel.has(u.id)?"checked":""} ${onEv("change",["accAdPick",`${u.id}`,onEv.checked])}>
     <span>${escHtml(u.login)}${u.ldap?` <span class="acc-chip sm">LDAP</span>`:""} <span class="sub">— ${escHtml(u.name)}${accUserRoles(u,false).length?" · "+accUserRoles(u,false).map(id=>escHtml(accRoleName(id))).join(", "):""}</span></span></label>`).join("")
     :`<p class="sub">${i18n(pool.length?"Ничего не найдено":"Все остальные пользователи уже в этой роли")}</p>`;
@@ -2362,11 +2362,11 @@ function accUserAccessHtml(u){
 function accUserHistoryHtml(u){return accHistoryRows(e=>e.user===u.id,"acchist:"+u.id)}
 
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
-onReg({accAdAll,accAdApply,accAdOpen,accAdPick,accAdSet,accAdUntil,accAssign,accBkDate,accBkRid,accBulkApply,
+onReg({accAdAll,accAdApply,accAdOpen,accAdPick,accAdPut,accAdUntil,accAssign,accBkDate,accBkRid,accBulkApply,
   accBulkBar,accBulkMenu,accBulkOn,accBulkOpen,accBulkRemove,accCellClick,accCellKey,accCellSrcGo,accCompareWith,
   accDeleteRole,accDeleteUser,accDepthSet,accEffClear,accEffFacet,accEffFacetAll,accEffFacetMore,accEffFacetsToggle,
   accEffFlatSet,accEffOpenAll,accEffPick,accEffToggle,accEffViewSet,accEffWhy,accExAddObj,accExDrop,accExPick,
-  accExPickType,accExSet,accFeat,accFlash,accFocSet,accGmExport,accGo,accJumpDef,accJumpGrp,accJumpGrpRights,
+  accExPickType,accExSet,accFeat,accFlash,accFocAt,accGmExport,accGo,accJumpDef,accJumpGrp,accJumpGrpRights,
   accJumpObj,accJumpRoleGroups,accKeyDraftSet,accKeyFiltSet,accKeyIssue,accKeyRevoke,accKeySecretClose,accKeysLoad,
   accMemExport,accMemPage,accMemPick,accMemSelAll,accMenuClose,accOvNoteClose,accOvReset,accPlan,accPwdOpen,accPwGen,
   accPwSave,accPwSet,accPwShow,accRestr,accRetry,accRevealDomain,accRevert,accSetCell,accSetExpires,accSetOwnField,

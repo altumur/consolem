@@ -25,7 +25,7 @@ UiCheck(async ({ ok, until, sleep }) => {
     press(el("confirmOk"));
   };
   const MAIL = { source: "ntf", action: "email", to: "a@object.local", subject: "Итог", body: "x" };
-  const ruleSet = async (set, id = ASK) => API.post("/rules/update", { idempotencyKey: opKey(), items: [{ ruleId: id, version: (await API.get(`/rules/${id}`)).version, set }] });
+  const ruleSave = async (set, id = ASK) => API.post("/rules/update", { idempotencyKey: opKey(), items: [{ ruleId: id, version: (await API.get(`/rules/${id}`)).version, set }] });
   const ruleNew = (name, steps) => API.post("/rules", { name, enabled: true, logOnly: false, logOnlySince: null, start: "manual", runMode: "manual", operatorMenu: false, ratePerMinute: 60, windowSec: 0, runAt: null, repeat: "skip", triggers: [], conditions: [], allowChain: true, owner: "", purpose: "", serverId: null, runAsRoleId: null, steps });
   const ruleRun = (id) => API.post(`/rules/${id}/run`, { idempotencyKey: opKey() });
   const beeps = [];
@@ -189,13 +189,13 @@ UiCheck(async ({ ok, until, sleep }) => {
   open();
   promptEvent = () => {};
   const rule = await API.get(`/rules/${ASK}`);
-  await ruleSet({ enabled: false });
+  await ruleSave({ enabled: false });
   ok((await open0()).length === 0, "выключение сняло запуск");
   press(btn(row("ask"), "yes"));
   ok(await until(() => !row("ask")), "404: строка снята");
   ok(/Запуск снят: вопрос больше не действует|Запуск отменён\. Вопрос больше не действует/.test(notes()), "словами: " + notes());
   promptEvent = event;
-  await ruleSet({ enabled: true });
+  await ruleSave({ enabled: true });
   ok(rule.enabled, "правило возвращено");
   esc();
   ok(await until(() => rules.find((x) => x.id === ASK).on), "и в форме включено");
@@ -204,10 +204,10 @@ UiCheck(async ({ ok, until, sleep }) => {
   await runByForm(ASK);
   ok(await until(() => count() === 1), "вопрос для снятия потоком");
   open();
-  await ruleSet({ enabled: false });
+  await ruleSave({ enabled: false });
   ok(await until(() => !row("ask")), "снят потоком: строка ушла");
   ok(/Запуск снят|Запуск отменён/.test(notes()), "словами: " + notes());
-  await ruleSet({ enabled: true });
+  await ruleSave({ enabled: true });
   ok(await until(() => rules.find((x) => x.id === ASK).on), "правило включено снова");
   esc();
 
@@ -269,7 +269,7 @@ UiCheck(async ({ ok, until, sleep }) => {
   ok(/Отвечает роль «Охрана»: у вас её нет/.test(r3.textContent), "словами: " + r3.textContent.replace(/\s+/g, " "));
   ok(!btn(r3, "yes") && !btn(r3, "no"), "кнопок нет");
   ok(/Вопрос охране/.test(row("ask").textContent), "правило видно");
-  await ruleSet({ enabled: false }, GUARD);
+  await ruleSave({ enabled: false }, GUARD);
   ok(await until(() => !row("ask")), "запуск снят, строка ушла");
   esc();
 
@@ -293,13 +293,13 @@ UiCheck(async ({ ok, until, sleep }) => {
 
   // «Только журнал» не поднимает вопроса: ни в списке, ни в счётчике, запуск идёт сроком
   const n0 = PROMPT.seq;
-  await ruleSet({ logOnly: true });
+  await ruleSave({ logOnly: true });
   ok(await until(() => rules.find((x) => x.id === ASK).watch), "правило в «Только журнал»");
   await runByForm(ASK);
   await sleep(100);
   ok((await lastFire(ASK)).result === "waiting" && (await open0()).length === 0, "запуск ждёт срока, вопроса нет");
   ok(count() === 0 && PROMPT.list.length === 0 && PROMPT.seq === n0, "ни строки, ни счётчика, потоком ничего не пришло");
-  await ruleSet({ logOnly: false });
+  await ruleSave({ logOnly: false });
 
   // Потеря потока: список перечитан
   await ruleRun(ESC);

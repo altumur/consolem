@@ -274,7 +274,7 @@ function ruleBody(n){
 }
 // Ответ сервера → правило в кэше. Открыт черновик этого правила — нетронутые поля берут новое значение,
 // правки пользователя остаются поверх (как у карточки «Оборудования»)
-function ruleSet(x,oldId){
+function ruleSave(x,oldId){
   const n=ruleNode(x),id=oldId||x.id,i=rules.findIndex(r=>r.id===id);
   if(ruleDraft&&ruleDraft.id===x.id&&ruleDraft.snap&&i>=0){
     const live=rules[i],old=ruleDraft.snap,J=JSON.stringify;
@@ -490,7 +490,7 @@ async function autoLoad(){
   SCHEDS.length=0;sc.items.forEach(x=>schSet(x));
   // Черновик правила переживает перечитывание: «до» — запись сервера, правки — поверх
   const dr=ruleDraft&&rules.find(r=>r.id===ruleDraft.id),drLive=dr?ruleClone(dr):null;
-  rules.length=0;rl.items.forEach(x=>ruleSet(x));
+  rules.length=0;rl.items.forEach(x=>ruleSave(x));
   if(drLive&&ruleDraft){
     const r=rules.find(x=>x.id===drLive.id);
     if(!r){if(drLive._new)rules.push(drLive);else ruleDraftSet(null)}
@@ -538,9 +538,9 @@ async function autoFlush(){
   const d=[...autoDirty];autoDirty.clear();
   try{
     for(const k of d){
-      if(k.startsWith("rule:")){const id=k.slice(5);if(!rules.some(r=>r.id===id))continue;ruleSet(await API.get(`/rules/${id}`));await ruleHistLoad(id)}
+      if(k.startsWith("rule:")){const id=k.slice(5);if(!rules.some(r=>r.id===id))continue;ruleSave(await API.get(`/rules/${id}`));await ruleHistLoad(id)}
       else if(k.startsWith("fires:"))await firesLoad(k.slice(6));
-      else if(k==="rule"){const l=await API.get("/rules");const keep=new Set(l.items.map(x=>x.id));rules.filter(r=>!r._new&&!keep.has(r.id)).map(r=>r.id).forEach(ruleDrop);l.items.forEach(x=>{if(autoVer.get(x.id)!==x.version)ruleSet(x)})}
+      else if(k==="rule"){const l=await API.get("/rules");const keep=new Set(l.items.map(x=>x.id));rules.filter(r=>!r._new&&!keep.has(r.id)).map(r=>r.id).forEach(ruleDrop);l.items.forEach(x=>{if(autoVer.get(x.id)!==x.version)ruleSave(x)})}
       else if(k==="schedule"){const l=await API.get("/schedules");SCHEDS.length=0;l.items.forEach(x=>schSet(x))}
       else if(k==="dayGroup"){const l=await API.get("/day-groups");DAY_GROUPS.length=0;l.items.forEach(grpSet)}
       else if(k==="modes"){modesApply(await API.get("/modes"));await modeCurLoad()}
@@ -552,7 +552,7 @@ async function autoFlush(){
 // Быстрые групповые по правилам: состояние, приглушение — один запрос, частичный успех
 async function rulesUpdate(items){
   const res=await API.post("/rules/update",{idempotencyKey:opKey(),items:items.map(x=>Object.assign({ruleId:x.ruleId,version:autoVer.get(x.ruleId)},x))});
-  res.done.forEach(x=>ruleSet(x));
+  res.done.forEach(x=>ruleSave(x));
   await Promise.all(res.done.map(x=>ruleHistLoad(x.id)));
   return res;
 }

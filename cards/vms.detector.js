@@ -287,13 +287,13 @@ function dwAreasHtml(id,k,c){
   return rows+line+empty+`<div class="dw-row">${k!=="linecross"?`<button type="button" class="btn s" ${onEv("click",["dwTool","in"])}>${lu("plus",14)}${i18n("Зона")}</button>`:""}${dwHas(detNodeOf(id),"extraZones")?`<button type="button" class="btn s" ${onEv("click",["dwTool","ex"])}>${lu("plus",14)}${i18n("Исключение")}</button>`:""}${k==="linecross"?`<button type="button" class="btn s" ${onEv("click",["dwTool","line"])}>${c.line?i18n("Нарисовать линию заново"):lu("plus",14)+i18n("Нарисовать линию")}</button>`:""}</div>`;
 }
 // «Изменить размер у детектора»: вкладка «Детектор», прокрутка к разделу «Размер объекта» и вспышка на нём.
-// Вспышка переживает перерисовку окна (flashKeepSet → flashReapply): по http запись детектора по событию потока
+// Вспышка переживает перерисовку окна (flashKeepFor → flashReapply): по http запись детектора по событию потока
 // приходит через доли секунды и заменяет раздел
 function dwSizeGo(){
   dwPtabSet("det");
   const q="#dwRight [data-dw-size-sec]";
   accFlash(()=>{const el=document.querySelector(q);if(el){const r=el.closest(".dw-right");r.scrollTop=el.offsetTop-r.offsetTop-8}return el?[el]:[]},true);
-  flashKeepSet([q]);
+  flashKeepFor([q]);
 }
 function dwSubsHtml(id,k,c){
   const E=dwEval(c,k);

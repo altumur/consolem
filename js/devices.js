@@ -746,7 +746,7 @@ function ipsFolderAsk(fid,id){
   askConfirm(i18n("Добавить регистратор в папку"),`<p>${i18n("Консоль добавит регистратор")} «${escHtml(locName(o))}» ${i18n("в папку")} «${escHtml(folderPathName(fid))}».</p>
     <p>${i18n("Камеры регистратора не берут его папку: они могут стоять в других местах. Отметить камеры, которые стоят там же.")}</p>
     <div class="ips-fa-tools">${cams.length>=CBX_MIN?`<input type="search" id="ipsFaSrch" placeholder="${escHtml(i18n("Имя или номер канала…"))}" aria-label="${escHtml(i18n("Найти камеру"))}" ${onEv("input",["ipsFaQ",onEv.value])}>`:""}
-      <span class="ips-fa-l">${i18n("Отметить")}:</span><button type="button" class="lk lk-act" ${onEv("click",["ipsFaSet","none"])}>${i18n("без расположения")}</button><button type="button" class="lk lk-act" ${onEv("click",["ipsFaSet","all"])}>${i18n("все")}</button><button type="button" class="lk lk-act" ${onEv("click",["ipsFaSet","off"])}>${i18n("ни одной")}</button></div>
+      <span class="ips-fa-l">${i18n("Отметить")}:</span><button type="button" class="lk lk-act" ${onEv("click",["ipsFaPick","none"])}>${i18n("без расположения")}</button><button type="button" class="lk lk-act" ${onEv("click",["ipsFaPick","all"])}>${i18n("все")}</button><button type="button" class="lk lk-act" ${onEv("click",["ipsFaPick","off"])}>${i18n("ни одной")}</button></div>
     <div class="ips-fa-list" id="ipsFaList"></div><div class="ips-fa-foot" id="ipsFaFoot"></div>`,"",i18n("Добавить"),ipsFaApply,{html:true,rawTitle:true,onCancel:()=>{ipsFa=null}});
   ipsFa={fid,id,q:"",pick};      // после askConfirm: он снимает состояние прежнего диалога
   ipsFaPaint();
@@ -767,7 +767,7 @@ function ipsFaPaint(){
 }
 function ipsFaQ(v){if(!ipsFa)return;ipsFa.q=v||"";ipsFaPaint()}
 function ipsFaTog(id,on){if(!ipsFa)return;if(on)ipsFa.pick.add(id);else ipsFa.pick.delete(id);ipsFaPaint()}
-function ipsFaSet(how){
+function ipsFaPick(how){
   if(!ipsFa)return;const f=folderById(ipsFa.fid);if(!f)return;const free=ipsFaCams().filter(c=>!f.items.includes(c.id));
   ipsFa.pick=new Set(how==="off"?[]:free.filter(c=>how==="all"||!cardFolders(c.id).length).map(c=>c.id));ipsFaPaint();
 }
@@ -1282,6 +1282,6 @@ function foundDeviceCardHtml(n){
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({addAllUnalloc,addDeviceToFolderPick,addPickedUnalloc,camConnDetect,camConnSet,camGeoCancel,camGeoDone,
   camGeoMap,camMicType,csAll,csBlkCancel,csBlkEdit,csEditCancel,csEditSet,csGo,csSecToggle,drvEditCancel,drvEditDone,
-  drvEditStart,findCamsOnServer,foundCardField,foundPlanOpen,geoOff,geoPick,geoQKey,geoResKey,geoSearch,ipsFaQ,
-  ipsFaSet,ipsFaTog,ipsFolderPick,ipsGoTab,lanDomMore,lanFacetClear,lanFacetMore,lanFacetSet,lanReset,
+  drvEditStart,findCamsOnServer,foundCardField,foundPlanOpen,geoOff,geoPick,geoQKey,geoResKey,geoSearch,ipsFaPick,
+  ipsFaQ,ipsFaTog,ipsFolderPick,ipsGoTab,lanDomMore,lanFacetClear,lanFacetMore,lanFacetSet,lanReset,
   removeDeviceFromFolder,toggleUnallocAll,toggleUnallocPick});

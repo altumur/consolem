@@ -46,7 +46,7 @@ function bulkScopeNodes(){
   bulkFilt={kind:"",srv:"",model:""};return all;
 }
 // Повторный клик по чипу снимает его; «Все» снимает весь фильтр.
-function bulkFiltSet(patch){
+function bulkFiltPatch(patch){
   bulkScopeNodes();
   const next={...bulkFilt};
   Object.entries(patch).forEach(([d,v])=>{next[d]=next[d]===v&&Object.keys(patch).length===1?"":v});
@@ -55,7 +55,7 @@ function bulkFiltSet(patch){
   bulkFilt=next;bulkDraft={};tabSet(bulkTabFix(tab));gear();
   if(had)toast("Консоль сбросила черновик. Изменение теперь для других объектов");
 }
-function bulkFiltClear(){bulkFiltSet({kind:"",srv:"",model:""})}
+function bulkFiltClear(){bulkFiltPatch({kind:"",srv:"",model:""})}
 function bulkFiltLabel(){
   return BULK_DIMS.filter(([d])=>bulkFilt[d]).map(([d,,,lab])=>lab(bulkFilt[d])).join(" · ");
 }
@@ -109,7 +109,7 @@ function bulkScopeHtml(all){
     // имеют, и чип «модель не указана» был бы про них, а не про модель.
     const ent=countBy(all.filter(n=>bulkMatch(n,bulkFilt,d)&&(d!=="model"||modelOf(n))),fn);
     if(ent.length<2&&!bulkFilt[d])return"";
-    return`<div class="bk-sum-row bk-facet"><span class="bk-facet-l" data-fk="row:${d}">${i18n(label.toLowerCase())}</span>${ent.map(([k,c])=>`<button type="button" data-fk="${d}:${escHtml(k)}" class="stchip bk-chip ${bulkFilt[d]===k?"on":""}" ${onEv("click",["bulkFiltSet",{[d]:k}])}><span class="stchip-lab">${escHtml(lab(k))}</span><span class="stchip-cnt">${c}</span></button>`).join("")}</div>`;
+    return`<div class="bk-sum-row bk-facet"><span class="bk-facet-l" data-fk="row:${d}">${i18n(label.toLowerCase())}</span>${ent.map(([k,c])=>`<button type="button" data-fk="${d}:${escHtml(k)}" class="stchip bk-chip ${bulkFilt[d]===k?"on":""}" ${onEv("click",["bulkFiltPatch",{[d]:k}])}><span class="stchip-lab">${escHtml(lab(k))}</span><span class="stchip-cnt">${c}</span></button>`).join("")}</div>`;
   }).join("");
   // «Применить к» — продолжение фразы: всем отмеченным или их части по типу,
   // серверу, модели. Под чипами — итог: кто получит изменения, кто нет.
@@ -401,7 +401,7 @@ function bulkRecHtml(nodes){
 }
 function bulkVidHtml(nodes,st){
   if(st.models.length>1)return card("Видео",`<div class="nt">${i18n("Выбрано моделей")}: ${st.models.length}. ${i18n("Параметры видео доступны, если выбраны камеры одной модели.")}</div>
-    <div class="bk-keep">${st.models.map(([k,c])=>`<button type="button" class="btn s" data-tip="${i18n("Выборка не изменится. Изменение получат только камеры этой модели")}" ${onEv("click",["bulkFiltSet",{kind:"camera",model:k}])}>${i18n("Править только")} ${escHtml(k)} (${c})</button>`).join("")}</div>`);
+    <div class="bk-keep">${st.models.map(([k,c])=>`<button type="button" class="btn s" data-tip="${i18n("Выборка не изменится. Изменение получат только камеры этой модели")}" ${onEv("click",["bulkFiltPatch",{kind:"camera",model:k}])}>${i18n("Править только")} ${escHtml(k)} (${c})</button>`).join("")}</div>`);
   const resD=countBy(nodes,n=>n._f?.["Разрешение"]||"—"),fpsD=countBy(nodes,n=>n._f?.["к/с"]||"—");
   // Варианты — пересечение resOptions выборки; у кого списка нет, тому разрешение вводят руками
   const opts=nodes.every(n=>n.resOptions?.length)?nodes[0].resOptions.filter(o=>nodes.every(n=>n.resOptions.includes(o))):null;
@@ -412,7 +412,7 @@ function bulkDetHtml(nodes,st){
   const kinds=countBy(nodes.flatMap(n=>camDetectors(n).map(d=>d.kind||DET_TYPES[0])),k=>k);
   const have=`<p class="sub">${kinds.length?`${i18n("Есть детекторы")}: ${kinds.map(([k,c])=>`${escHtml(i18n(k))} ×${c}`).join(" · ")}`:i18n("У выбранных камер нет детекторов.")}</p>`;
   if(st.models.length>1)return card("Детекторы",`<div class="nt">${i18n("Выбрано моделей")}: ${st.models.length}. ${i18n("Консоль добавляет детекторы сразу всем камерам одной модели.")}</div>
-    <div class="bk-keep">${st.models.map(([k,c])=>`<button type="button" class="btn s" data-tip="${i18n("Выборка не изменится. Изменение получат только камеры этой модели")}" ${onEv("click",["bulkFiltSet",{kind:"camera",model:k}])}>${i18n("Править только")} ${escHtml(k)} (${c})</button>`).join("")}</div>${have}`);
+    <div class="bk-keep">${st.models.map(([k,c])=>`<button type="button" class="btn s" data-tip="${i18n("Выборка не изменится. Изменение получат только камеры этой модели")}" ${onEv("click",["bulkFiltPatch",{kind:"camera",model:k}])}>${i18n("Править только")} ${escHtml(k)} (${c})</button>`).join("")}</div>${have}`);
   const kind=bulkDraft.addDet||"";
   const missing=kind?nodes.filter(n=>!camDetectors(n).some(d=>(d.kind||DET_TYPES[0])===kind)).length:0;
   return card("Детекторы",`<div class="g">${bkSelect("Добавить детектор всем","addDet",DET_TYPES.map(k=>[k,i18n(k)]),null,kind?`<div class="bk-hint">${i18n("нет у")} ${missing} ${i18n("из")} ${nodes.length} — ${i18n("добавится только им")}</div>`:"")}</div>${have}
@@ -717,7 +717,7 @@ function closeBulkModal(){
   m.classList.remove("open");
 }
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
-onReg({bkPreviewSet,bulkAddToDomain,bulkAddToDomainMenu,bulkExcludeServers,bulkExportCsv,bulkFiltClear,bulkFiltSet,
+onReg({bkPreviewSet,bulkAddToDomain,bulkAddToDomainMenu,bulkExcludeServers,bulkExportCsv,bulkFiltClear,bulkFiltPatch,
   bulkFolderMenu,bulkGoTab,bulkKeepScope,bulkMarkSoloCams,bulkMenu,bulkPlanRun,bulkQuick,bulkQuickFolder,bulkRemove,
   bulkRenameDialog,bulkRenameToPlan,bulkResetDraft,bulkSet,closeBulkModal});
 // ── Нужны при загрузке этого файла: перенесены при разрезе (tools/split_map.json). Ниже код не добавлять ──

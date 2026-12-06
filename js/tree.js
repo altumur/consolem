@@ -1459,7 +1459,7 @@ function treeReveal(){
     const row=treeRowOf(sel);if(!row)return;
     row.scrollIntoView({block:"center"});
     accFlash(()=>{const r=treeRowOf(sel);return r?[r]:null},true);
-    flashKeepSet(["#tree .n.on"]);
+    flashKeepFor(["#tree .n.on"]);
   },40);
 }
 // «Развернуть всё» и «Развернуть всё внутри» убраны: в большой конфигурации (сотни тысяч устройств) они читали
@@ -1625,7 +1625,7 @@ function hwFlashLanding(){
   setTimeout(()=>{
     renderTreeFlush();
     document.querySelector("#tree .n.on")?.scrollIntoView({block:"nearest"});
-    if(HW_FLASH_AT.some(q=>document.querySelector(q))){accFlash(()=>HW_FLASH_AT.map(q=>document.querySelector(q)).filter(Boolean),true);flashKeepSet(HW_FLASH_AT)}
+    if(HW_FLASH_AT.some(q=>document.querySelector(q))){accFlash(()=>HW_FLASH_AT.map(q=>document.querySelector(q)).filter(Boolean),true);flashKeepFor(HW_FLASH_AT)}
   },40);
 }
 function fld(l,v,tp="text"){v=cardFldOrig(l,v);const d=cardFldVal(l,v);return `<div><label>${i18n(l)}</label><input type="${tp}" value="${escHtml(d??"")}" data-df="${escHtml(l)}" data-orig="${escHtml(v??"")}" ${onEv("input",["cardFld",onEv.el])}></div>`}

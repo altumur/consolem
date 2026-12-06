@@ -92,8 +92,8 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   goApp("acc");
   accUserDlgOpen();
   const pwd = "Vr9-секрет-пароль";
-  accUdSet("login", "wz-proba");
-  accUdSet("pwd", pwd);
+  accUdPut("login", "wz-proba");
+  accUdPut("pwd", pwd);
   wzSave("accUd");
   ok(!!draft("accUd"), "пользователь: черновик записан");
   ok(!JSON.stringify(localStorage).includes(pwd), "пользователь: пароля нет в localStorage");
@@ -125,8 +125,8 @@ UiCheck(async ({ ok, until, confirmWith }) => {
 
   // Черновик после перезагрузки: секретов нет, мастер не падает
   accUserDlgOpen();
-  accUdSet("login", "wz-reload");
-  accUdSet("pwd", pwd);
+  accUdPut("login", "wz-reload");
+  accUdPut("pwd", pwd);
   wzClose("accUd");
   delete wzMem.accUd;
   wzResume("accUd");

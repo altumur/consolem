@@ -1164,7 +1164,7 @@ function ruleApply(){
     // Пока шёл ответ, могли открыть черновик другого правила: закрыть только свой
     if(ruleDraft===d)ruleDraft=null;
     const tmpId=r.id;
-    ruleSet(x,r.id);
+    ruleSave(x,r.id);
     if(wasNew)await schOwnerBind(tmpId,x.id);
     await ruleHistLoad(x.id);
     paint();
@@ -1173,7 +1173,7 @@ function ruleApply(){
       if(ruleDraft&&ruleDraft.id===x.id)ruleDraft=null;
       // «Отменить» — обратный запрос: новое правило удаляется, прежнее получает содержимое «до» (новой версией)
       const back=wasNew?API.post("/objects/delete",{idempotencyKey:opKey(),items:[{id:x.id,version:autoVer.get(x.id)}]}).then(res=>{if(res.done.length){delete ruleFires[x.id];ruleDrop(x.id)}else throw{problem:{code:res.failed[0].code}}})
-        :API.put(`/rules/${x.id}`,Object.assign(ruleBody(snap),{historyNote:{code:"undo",params:{number:hv}}}),autoVer.get(x.id)).then(y=>{ruleSet(y);return ruleHistLoad(y.id)});
+        :API.put(`/rules/${x.id}`,Object.assign(ruleBody(snap),{historyNote:{code:"undo",params:{number:hv}}}),autoVer.get(x.id)).then(y=>{ruleSave(y);return ruleHistLoad(y.id)});
       back.then(()=>{paint();toast("Изменение отменено")}).catch(e=>toast(problemText(e)));
     },10000);
   }).catch(e=>{toast(problemText(e));paint()}).finally(()=>{ruleSaving=false;if(ruleApplyNext){ruleApplyNext=false;ruleApply()}});
@@ -2081,9 +2081,9 @@ function ruleFiltOk(r,f){
   return f==="on"?r.on&&!r.watch:f==="watch"?r.on&&r.watch:f==="off"?!r.on:f==="err"?ruleIssues(r).length>0:f==="nofire"?!ruleRealFires(r.id).length:f==="muted"?!!ruleMuteNow(r):true;
 }
 function ruleChipsHtml(){
-  return`<div class="rl-chips" role="toolbar" aria-label="${i18n("Фильтр правил")}">${RULE_FILTS.map(([k,l])=>`<button type="button" class="stchip ${ruleFilt===k?"on":""}" ${onEv("click",["ruleFiltSet",`${k}`])}><span class="stchip-lab">${i18n(l)}</span><span class="stchip-cnt">${rules.filter(r=>ruleFiltOk(r,k)).length}</span></button>`).join("")}</div>`;
+  return`<div class="rl-chips" role="toolbar" aria-label="${i18n("Фильтр правил")}">${RULE_FILTS.map(([k,l])=>`<button type="button" class="stchip ${ruleFilt===k?"on":""}" ${onEv("click",["ruleFiltPick",`${k}`])}><span class="stchip-lab">${i18n(l)}</span><span class="stchip-cnt">${rules.filter(r=>ruleFiltOk(r,k)).length}</span></button>`).join("")}</div>`;
 }
-function ruleFiltSet(k){ruleFilt=k;paint()}
+function ruleFiltPick(k){ruleFilt=k;paint()}
 // Аside строится при смене раздела, а счётчики чипов меняются с каждой правкой.
 function ruleAsideSync(){
   const b=document.querySelector("#aside > .box");if(!b)return;
@@ -2264,7 +2264,7 @@ function ruleFireRow(r,f){
 }
 function ruleFiresCard(r,fires){
   const key="fires:"+r.id,items=fires.filter(f=>ruleFireIn(f,ruleTraceFilt));
-  const chips=fires.length?`<div class="rl-chips" role="toolbar" aria-label="${i18n("Фильтр запусков")}">${RULE_TRACE_FILTS.map(([k,l])=>`<button type="button" class="stchip ${ruleTraceFilt===k?"on":""}" ${onEv("click",["ruleTraceFiltSet",`${k}`])}><span class="stchip-lab">${i18n(l)}</span><span class="stchip-cnt">${fires.filter(f=>ruleFireIn(f,k)).length}</span></button>`).join("")}</div>`:"";
+  const chips=fires.length?`<div class="rl-chips" role="toolbar" aria-label="${i18n("Фильтр запусков")}">${RULE_TRACE_FILTS.map(([k,l])=>`<button type="button" class="stchip ${ruleTraceFilt===k?"on":""}" ${onEv("click",["ruleTraceFiltPick",`${k}`])}><span class="stchip-lab">${i18n(l)}</span><span class="stchip-cnt">${fires.filter(f=>ruleFireIn(f,k)).length}</span></button>`).join("")}</div>`:"";
   // «Повторить» — под таблицей, для раскрытой записи, где что-то не выполнилось.
   const bad=items.filter(f=>ruleTraceOpen.has(ruleTraceKey(r,f))&&!f.watch&&f.steps.some(ruleRetryable)),rw=ruleRetryWhy(r);
   const retry=bad.map(f=>{const n=f.steps.filter(ruleRetryable).length;
@@ -2282,7 +2282,7 @@ function ruleFiresCard(r,fires){
       extra:retry
     }));
 }
-function ruleTraceFiltSet(k){ruleTraceFilt=k;resetPage("fires:"+rule);paint()}
+function ruleTraceFiltPick(k){ruleTraceFilt=k;resetPage("fires:"+rule);paint()}
 function ruleTraceToggle(k){
   if(ruleTraceOpen.has(k))ruleTraceOpen.delete(k);else ruleTraceOpen.add(k);
   paint();
@@ -2530,10 +2530,10 @@ function raApply(){
   t.ref=refMake([...p.inc,cam.id],p.ex);
   const camName=locName(cam);raCancel();
   API.put(`/rules/${next.id}`,ruleBody(next),autoVer.get(next.id)).then(async y=>{
-    ruleSet(y);await ruleHistLoad(y.id);gear();
+    ruleSave(y);await ruleHistLoad(y.id);gear();
     const hv=((ruleHist[y.id]||[]).slice(-1)[0]||{}).v;
     toastAction("rundo:"+y.id+":"+(ruleUndoSeqSet(ruleUndoSeq+1)),`«${camName}» ${i18n("добавлена к правилу")} «${y.name}»`,i18n("Отменить"),()=>{
-      API.put(`/rules/${y.id}`,Object.assign(ruleBody(was),{historyNote:{code:"undo",params:{number:hv}}}),autoVer.get(y.id)).then(z=>{ruleSet(z);return ruleHistLoad(z.id)}).then(()=>{gear();toast("Изменение отменено")}).catch(e=>toast(problemText(e)));
+      API.put(`/rules/${y.id}`,Object.assign(ruleBody(was),{historyNote:{code:"undo",params:{number:hv}}}),autoVer.get(y.id)).then(z=>{ruleSave(z);return ruleHistLoad(z.id)}).then(()=>{gear();toast("Изменение отменено")}).catch(e=>toast(problemText(e)));
     },10000);
   }).catch(e=>toast(problemText(e)));
 }
@@ -2692,7 +2692,7 @@ function ruleOrderMove(id,d){
   // Весь список перенумеровывается подряд: одинаковые order у соседей не дают переставить одну пару.
   const prev=l.map(x=>[x.id,x.order]),vals=l.map(ruleOrd).sort((x,y)=>x-y).map((v,i,a)=>(a[i]=i&&v<=a[i-1]?a[i-1]+1:v));
   const nl=[...l],at=l.indexOf(r);nl.splice(at,1);nl.splice(at+d,0,r);
-  const send=pairs=>API.post("/rules/reorder",{items:pairs.map(([ruleId,order])=>({ruleId,version:autoVer.get(ruleId),order}))}).then(res=>{res.items.forEach(x=>ruleSet(x))});
+  const send=pairs=>API.post("/rules/reorder",{items:pairs.map(([ruleId,order])=>({ruleId,version:autoVer.get(ruleId),order}))}).then(res=>{res.items.forEach(x=>ruleSave(x))});
   send(nl.map((x,i)=>[x.id,vals[i]])).then(()=>{
     paint();
     toastAction("rord:"+id+":"+(ruleUndoSeqSet(ruleUndoSeq+1)),`${i18n("Порядок на событие")}: «${r.name}» ${i18n(d<0?"выполняется раньше":"выполняется позже")}`,i18n("Отменить"),()=>{
@@ -2892,11 +2892,11 @@ function scenDelRun(name){
 onReg({addCond,addItem,addTrigger,condKindSet,condSched,condSchedEdit,condSet,delAction,delCond,delTrigger,escAdd,
   escDel,escSet,moveStep,raApply,raCancel,raNew,raOpen,raQ,raSet,rpApplyGate,ruleApply,ruleAuditOpen,ruleCheckBr,
   ruleCheckEdit,ruleCheckLog,ruleCheckOpen,ruleCheckRow,ruleCheckRun,ruleCheckSet,ruleCheckTime,ruleCompOpen,
-  ruleEveryOn,ruleEveryRnd,ruleEverySet,ruleFiltSet,ruleGoArchive,ruleGoDevice,ruleGoRule,ruleLabelToggle,
+  ruleEveryOn,ruleEveryRnd,ruleEverySet,ruleFiltPick,ruleGoArchive,ruleGoDevice,ruleGoRule,ruleLabelToggle,
   ruleMuteApply,ruleMuteKey,ruleMuteOpen,ruleMuteOpt,ruleMuteSetTo,ruleMuteUntil,ruleMuteWhy,ruleNewCreate,ruleNewGo,
   ruleNewOpen,ruleNewSet,ruleOpen,ruleOrderMove,rulePickDone,rulePickRef,rulePickType,rulePkAll,rulePkClear,
   rulePkClick,rulePkDrop,rulePkEx,rulePkFold,rulePkFoldersToggle,rulePkKey,rulePkSrc,rulePkTok,rulePkWinKey,rulePlan,
-  ruleReset,ruleSegFocus,ruleSegKey,ruleSetManual,ruleTplIns,ruleTplType,ruleTraceFiltSet,ruleTraceRetry,
+  ruleReset,ruleSegFocus,ruleSegKey,ruleSetManual,ruleTplIns,ruleTplType,ruleTraceFiltPick,ruleTraceRetry,
   ruleTraceToggle,ruleVarMenu,scenCamFind,scenCamSet,scenCancel,scenDelAsk,scenEdit,scenNew,scenPick,scenSave,scenSet,
   setActionField,setCondLogic,setCtlField,setCtlParam,setRuleField,setRuleState,setStepKind,setTriggerExtra,
   setTriggerField,setTriggerKind,setWevExtra,setWevField,setWevKind,setWhenLogic});

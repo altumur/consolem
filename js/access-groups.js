@@ -555,7 +555,7 @@ function accCgApply(){
 }
 // Новый каталог: в макете только форма, подключения к серверу нет.
 // Поле подключения каталога; число без значения — порт LDAPS по умолчанию
-function accCtSet(k,num,v){accCt[k]=num?+v||636:v;accCt.touch.add(k);accCtLive();accCtChrome()}
+function accCtPut(k,num,v){accCt[k]=num?+v||636:v;accCt.touch.add(k);accCtLive();accCtChrome()}
 function accCtSsl(el){accCt.ssl=!accCt.ssl;el.classList.toggle("on")}
 const ACC_CT=[["conn","Подключение"],["read","Чтение каталога"],["end","Проверка"]];
 const ACC_CT_F={conn:["n","server"],read:["bind","baseDn"],end:[]};
@@ -577,11 +577,11 @@ function accCtChrome(){
 }
 function accCtRender(){
   const d=accCt;if(!d)return;
-  const st=ACC_CT[d.step][0],f=(k,t,type)=>`<div class="acc-wz-f"><label>${i18n(t)}</label><input type="${type||"text"}" value="${escHtml(d[k])}" autocomplete="off" ${onEv("input",["accCtSet",k,type==="number",onEv.value])}><div class="fld-err" id="accCtE_${k}"></div></div>`;
+  const st=ACC_CT[d.step][0],f=(k,t,type)=>`<div class="acc-wz-f"><label>${i18n(t)}</label><input type="${type||"text"}" value="${escHtml(d[k])}" autocomplete="off" ${onEv("input",["accCtPut",k,type==="number",onEv.value])}><div class="fld-err" id="accCtE_${k}"></div></div>`;
   const body=st==="conn"?`${f("n","Название")}${f("server","Сервер")}${f("port","Порт","number")}
     <div class="acc-wz-f"><div class="ln ln-sw">${accSw(d.ssl,"accCtSsl(this)",false,"SSL")}<div>SSL</div></div></div>`
   :st==="read"?`${f("bind","Учётная запись для чтения")}
-    <div class="acc-wz-f"><label>${i18n("Пароль")}</label><input type="password" value="${escHtml(d.pass)}" autocomplete="new-password" ${onEv("input",["accCtSet","pass",false,onEv.value])}></div>
+    <div class="acc-wz-f"><label>${i18n("Пароль")}</label><input type="password" value="${escHtml(d.pass)}" autocomplete="new-password" ${onEv("input",["accCtPut","pass",false,onEv.value])}></div>
     ${f("baseDn","Base DN")}`
   :`<p class="acc-hint">${i18n("Расписание и список групп настраивают после добавления. По умолчанию синхронизация идёт каждый день в 03:00")}</p>
     <dl class="wz-kv"><dt>${i18n("Название")}</dt><dd>${escHtml(d.n.trim())}</dd><dt>${i18n("Сервер")}</dt><dd>${escHtml(d.server.trim())}:${d.port}${d.ssl?" · SSL":""}</dd><dt>${i18n("Учётная запись для чтения")}</dt><dd>${escHtml(d.bind.trim())}</dd><dt>Base DN</dt><dd>${escHtml(d.baseDn.trim())}</dd></dl>`;
@@ -660,7 +660,7 @@ function accPlanGroups(out){
 
 // ── Сравнение ролей ──
 function accCmpSet(i,v){accCmp[i]=v;accUI()}
-function accCmpOnlySet(on){accCmpOnly=on;accUI()}
+function accCmpOnlyPick(on){accCmpOnly=on;accUI()}
 function accCmpUI(){
   const rs=accRoles();
   if(!accRole(accCmp[0]))accCmp[0]=rs[0]?.id;if(!accRole(accCmp[1])||accCmp[1]===accCmp[0])accCmp[1]=rs.find(r=>r.id!==accCmp[0])?.id;
@@ -692,7 +692,7 @@ function accCmpUI(){
     const shown=rows.filter(r=>!accCmpOnly||r.diff),nd=rows.filter(r=>r.diff).length;
     let last="";
     const trs=shown.map(r=>`${r.sec!==last?`<tr class="acc-cmp-sec"><td colspan="3">${last=r.sec,escHtml(r.sec)}</td></tr>`:""}<tr class="${r.diff?"diff":""}"><th scope="row">${escHtml(r.label).replace(/^(\s+)/,m=>"&nbsp;".repeat(m.length*2))}</th><td>${escHtml(r.va)}</td><td>${escHtml(r.vb)}</td></tr>`).join("");
-    body=`<div class="acc-bar"><label class="acc-chk"><input type="checkbox" ${accCmpOnly?"checked":""} ${onEv("change",["accCmpOnlySet",onEv.checked])}> ${i18n("Только различия")} (${nd})</label></div>
+    body=`<div class="acc-bar"><label class="acc-chk"><input type="checkbox" ${accCmpOnly?"checked":""} ${onEv("change",["accCmpOnlyPick",onEv.checked])}> ${i18n("Только различия")} (${nd})</label></div>
       ${card("Сравнение",shown.length?`<table class="acc-tbl acc-cmp"><tr><th></th><th>${escHtml(a.n)}</th><th>${escHtml(b.n)}</th></tr>${trs}</table>`:`<p class="sub">${i18n("Роли совпадают")}</p>`)}`;
   }
   paintMain(mainHd(cr,`${i18n("Сравнение ролей")}`,"",`<div class="acc-cmp-sel">${sel(0)}<span class="sub">${i18n("и")}</span>${sel(1)}</div>`,accActsHtml())+`<div class="sc">${body}</div>`);
@@ -887,7 +887,7 @@ function accWzLive(){
   const pr=document.getElementById("accPwdRules");if(pr)pr.innerHTML=accPwdRulesHtmlOf(accWz.pwd,accWz.login);
   accWzChrome();
 }
-function accWzSet(k,v){accWz[k]=v;accWz.tried.add(k);accWzLive()}
+function accWzPut(k,v){accWz[k]=v;accWz.tried.add(k);accWzLive()}
 // Мастер новой роли
 function accWzBack(){accWz.step--;accWzRender()}
 function accWzGo(i){accWz.step=+i;accWzRender()}
@@ -940,7 +940,7 @@ function accWzNext(){
 }
 function accWzRole(){
   const w=accWz,sup=w.sup;
-  return`<div class="acc-wz-f"><label>${i18n("Имя роли")}</label><input type="text" value="${escHtml(w.name)}" placeholder="${i18n("Например, Диспетчер")}" ${onEv("input",["accWzSet","name",onEv.value])}>${accErr("name")}</div>
+  return`<div class="acc-wz-f"><label>${i18n("Имя роли")}</label><input type="text" value="${escHtml(w.name)}" placeholder="${i18n("Например, Диспетчер")}" ${onEv("input",["accWzPut","name",onEv.value])}>${accErr("name")}</div>
     ${accWzBaseHtml()}
     <div class="acc-wz-f"><label>${i18n("Комментарий")}</label><input type="text" value="${escHtml(w.comment)}" ${onEv("input",["accWzField","comment",onEv.value])}></div>
     ${can("feature:accessLoginSchedule")?`<div class="acc-wz-f"><label>${i18n("Расписание входа")}</label><select ${onEv("change",["accWzTz",onEv.value])}>${ACC_TZ_CODES.map(c=>`<option value="${c}" ${c===w.tz?"selected":""}>${accTzText(c)}</option>`).join("")}</select>
@@ -994,16 +994,16 @@ function accWzUser(){
   const w=accWz;
   const mode=`<div class="acc-seg">${[["none","Пока никому"],["pick","Группы и пользователи"],["new","Новый пользователь"]].map(([k,t])=>`<button type="button" class="${w.who===k?"on":""}" ${onEv("click",["accWzWho",k])}>${i18n(t)}</button>`).join("")}</div>`;
   const head=accWzSameHtml()+mode;
-  const until=lbl=>`<div class="acc-wz-f" style="margin-top:12px"><label>${i18n(lbl)}</label><div class="acc-pwd"><input type="date" value="${w.until}" style="max-width:200px" ${onEv("change",["accWzSet","until",onEv.value])}><span class="sub" style="align-self:center">${i18n("пусто — бессрочно")}</span></div>${accErr("until")}</div>`;
+  const until=lbl=>`<div class="acc-wz-f" style="margin-top:12px"><label>${i18n(lbl)}</label><div class="acc-pwd"><input type="date" value="${w.until}" style="max-width:200px" ${onEv("change",["accWzPut","until",onEv.value])}><span class="sub" style="align-self:center">${i18n("пусто — бессрочно")}</span></div>${accErr("until")}</div>`;
   if(w.who==="none")return head+`<p class="acc-hint" style="margin-top:12px">${i18n("Консоль создаст роль без пользователей. Пользователей можно добавить потом на странице роли: «Назначения» → «Добавить пользователей…». Или через группу пользователей")}</p>`;
   if(w.who==="new")return head+`<div class="g" style="margin-top:14px">
-      <div><label>${i18n("Логин")}</label><input type="text" value="${escHtml(w.login)}" autocomplete="off" ${onEv("input",["accWzSet","login",onEv.value])}>${accErr("login")}</div>
+      <div><label>${i18n("Логин")}</label><input type="text" value="${escHtml(w.login)}" autocomplete="off" ${onEv("input",["accWzPut","login",onEv.value])}>${accErr("login")}</div>
       <div><label>${i18n("Имя")}</label><input type="text" value="${escHtml(w.uname)}" ${onEv("input",["accWzField","uname",onEv.value])}></div>
-      <div><label>E-mail</label><input type="text" value="${escHtml(w.email)}" ${onEv("input",["accWzSet","email",onEv.value])}>${accErr("email")}</div>
+      <div><label>E-mail</label><input type="text" value="${escHtml(w.email)}" ${onEv("input",["accWzPut","email",onEv.value])}>${accErr("email")}</div>
       <div><label>${i18n("Состояние")}</label><div class="ln ln-sw" style="padding:6px 0">${accSw(w.on,"accWzOnToggle()",false,"Включён")}<div>${i18n(w.on?"Включён":"Выключен")}</div></div></div>
-      <div><label>${i18n("Учётная запись действует до")}</label><input type="date" value="${w.expires}" ${onEv("change",["accWzSet","expires",onEv.value])}>${accErr("expires")}</div>
+      <div><label>${i18n("Учётная запись действует до")}</label><input type="date" value="${w.expires}" ${onEv("change",["accWzPut","expires",onEv.value])}>${accErr("expires")}</div>
     </div>
-    ${accPwdFieldHtml(w,"accWzSet('pwd',this.value)","accPwdGen('wz')","accPwdShow('wz')",accErr)}${until("Роль действует до")}`;
+    ${accPwdFieldHtml(w,"accWzPut('pwd',this.value)","accPwdGen('wz')","accPwdShow('wz')",accErr)}${until("Роль действует до")}`;
   const ug=w.pk.tab==="groups";
   return head+`<div class="wz-cols" style="margin-top:12px"><div class="wz-col wz-col-fill">
     <div class="acc-filts" id="accWzPkT" style="margin:0 0 8px">${accWzTabsHtml()}</div>
@@ -1192,7 +1192,7 @@ function accUserDlgOpen(){
 }
 function accUdErrs(){const u=accUd;return{login:accLoginIssue(u.login),email:accEmailIssue(u.email),pwd:accPwdIssue(u.pwd,u.login),until:u.until&&accDays(u.until)<0?"Срок уже прошёл":null,expires:u.expires&&accDays(u.expires)<0?"Срок уже прошёл":null}}
 function accUdErr(k){const e=accUd.touch.has(k)?accUdErrs()[k]:"";return`<div class="fld-err" id="accE_${k}">${e?i18n(e):""}</div>`}
-function accUdSet(k,v){accUd[k]=v;accUd.touch.add(k);const e=accUdErrs();["login","email","pwd","until","expires"].forEach(x=>{const el=document.getElementById("accE_"+x);if(el)el.textContent=accUd.touch.has(x)&&e[x]?i18n(e[x]):""});const pr=document.getElementById("accPwdRules");if(pr)pr.innerHTML=accPwdRulesHtmlOf(accUd.pwd,accUd.login);accUdChrome()}
+function accUdPut(k,v){accUd[k]=v;accUd.touch.add(k);const e=accUdErrs();["login","email","pwd","until","expires"].forEach(x=>{const el=document.getElementById("accE_"+x);if(el)el.textContent=accUd.touch.has(x)&&e[x]?i18n(e[x]):""});const pr=document.getElementById("accPwdRules");if(pr)pr.innerHTML=accPwdRulesHtmlOf(accUd.pwd,accUd.login);accUdChrome()}
 // Карточка нового пользователя
 function accUdRole(id,on){on?accUd.roles.add(id):accUd.roles.delete(id);accUdChrome()}
 function accUdField(k,v){accUd[k]=v}
@@ -1217,16 +1217,16 @@ function accUdRender(){
   const st=ACC_UD[u.step][0];
   const roles=()=>accRoles().map(r=>`<label class="acc-chk"><input type="checkbox" ${u.roles.has(r.id)?"checked":""} ${onEv("change",["accUdRole",r.id,onEv.checked])}> <span>${escHtml(r.n)} <span class="sub">— ${escHtml(accSummary(r.g))}</span></span></label>`).join("");
   const body=st==="acct"?`<div class="g">
-      <div><label>${i18n("Логин")}</label><input type="text" value="${escHtml(u.login)}" autocomplete="off" ${onEv("input",["accUdSet","login",onEv.value])}>${accUdErr("login")}</div>
+      <div><label>${i18n("Логин")}</label><input type="text" value="${escHtml(u.login)}" autocomplete="off" ${onEv("input",["accUdPut","login",onEv.value])}>${accUdErr("login")}</div>
       <div><label>${i18n("Имя")}</label><input type="text" value="${escHtml(u.uname)}" ${onEv("input",["accUdField","uname",onEv.value])}></div>
-      <div><label>E-mail</label><input type="text" value="${escHtml(u.email)}" ${onEv("input",["accUdSet","email",onEv.value])}>${accUdErr("email")}</div>
+      <div><label>E-mail</label><input type="text" value="${escHtml(u.email)}" ${onEv("input",["accUdPut","email",onEv.value])}>${accUdErr("email")}</div>
       <div><label>${i18n("Состояние")}</label><div class="ln ln-sw" style="padding:6px 0">${accSw(u.on,"accUdOnToggle()",false,"Включён")}<div>${i18n(u.on?"Включён":"Выключен")}</div></div></div>
-      <div><label>${i18n("Учётная запись действует до")}</label><input type="date" value="${u.expires}" ${onEv("change",["accUdSet","expires",onEv.value])}>${accUdErr("expires")}</div>
+      <div><label>${i18n("Учётная запись действует до")}</label><input type="date" value="${u.expires}" ${onEv("change",["accUdPut","expires",onEv.value])}>${accUdErr("expires")}</div>
       ${can("feature:accessSessions")?`<div><label>${i18n("Лимит подключений: веб / мобильные")}</label><div class="acc-pwd"><input type="number" min="0" max="99" value="${u.web}" ${onEv("change",["accUdLimit",onEv.el,"web"])}><input type="number" min="0" max="99" value="${u.mobile}" ${onEv("change",["accUdLimit",onEv.el,"mobile"])}></div></div>`:""}
     </div>
-    ${accPwdFieldHtml(u,"accUdSet('pwd',this.value)","accPwdGen('ud')","accPwdShow('ud')",accUdErr)}`
+    ${accPwdFieldHtml(u,"accUdPut('pwd',this.value)","accPwdGen('ud')","accPwdShow('ud')",accUdErr)}`
   :st==="roles"?`<div class="acc-ulist">${roles()}</div>
-    <div class="acc-wz-f" style="margin-top:12px"><label>${i18n("Роли действуют до")}</label><div class="acc-pwd"><input type="date" value="${u.until}" style="max-width:200px" ${onEv("change",["accUdSet","until",onEv.value])}><span class="sub" style="align-self:center">${i18n("пусто — бессрочно")}</span></div>${accUdErr("until")}</div>`
+    <div class="acc-wz-f" style="margin-top:12px"><label>${i18n("Роли действуют до")}</label><div class="acc-pwd"><input type="date" value="${u.until}" style="max-width:200px" ${onEv("change",["accUdPut","until",onEv.value])}><span class="sub" style="align-self:center">${i18n("пусто — бессрочно")}</span></div>${accUdErr("until")}</div>`
   :`${u.roles.size?"":`<div class="nt">${i18n("Без ролей пользователь не сможет войти. Роли можно назначить позже в карточке")}</div>`}
     <p class="acc-hint">${i18n("Консоль добавит всё это в черновик. Чтобы отправить на сервер, нажать «Применить…» в шапке.")}</p>
     <dl class="wz-kv"><dt>${i18n("Логин")}</dt><dd>${escHtml(u.login.trim())}</dd>
@@ -1695,12 +1695,12 @@ function optVal(st,d){
 }
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({accBulkFromGroup,accBulkGrpMenu,accBulkToGroup,accCatAt,accCatDay,accCatMembers,accCatPick,accCatPwdOpen,
-  accCatPwdSet,accCatSched,accCatSet,accCgApply,accCgGo,accCgName,accCgRole,accCgUntil,accCmpOnlySet,accCmpSet,
-  accCtApply,accCtGo,accCtOpen,accCtSet,accCtSsl,accDrawerClose,accFlashExov,accGmAll,accGmApply,accGmOpen,accGmPage,
+  accCatPwdSet,accCatSched,accCatSet,accCgApply,accCgGo,accCgName,accCgRole,accCgUntil,accCmpOnlyPick,accCmpSet,
+  accCtApply,accCtGo,accCtOpen,accCtPut,accCtSsl,accDrawerClose,accFlashExov,accGmAll,accGmApply,accGmOpen,accGmPage,
   accGmPick,accGmPickU,accGmRemove,accGmSelAll,accGmSet,accImField,accImpApply,accImpCheck,accImpFile,accImpFilt,
   accImpOpen,accImpPick,accImpStep,accImpTpl,accImpType,accPwdGen,accPwdShow,accSyncRun,accUdApply,accUdField,accUdGo,
-  accUdLimit,accUdOnToggle,accUdRole,accUdSet,accUgApply,accUgdComment,accUGDelete,accUGDetach,accUgdName,
+  accUdLimit,accUdOnToggle,accUdPut,accUdRole,accUgApply,accUgdComment,accUGDelete,accUGDetach,accUgdName,
   accUGFiltSet,accUGMenu,accUgOpen,accUgOpenBulk,accUGRoleAdd,accUGRoleRemove,accUGUntil,accUserDlgOpen,
   accUserFromGroup,accUserToGroup,accWzAssignedClear,accWzBack,accWzBase,accWzFeat,accWzField,accWzG,accWzGo,accWzGrp,
   accWzNext,accWzOnToggle,accWzOpen,accWzPick,accWzPkAll,accWzPkChip,accWzPkClear,accWzPkQ,accWzPkSel,accWzPkTab,
-  accWzSame,accWzSet,accWzSup,accWzSupRole,accWzTz,accWzWho});
+  accWzPut,accWzSame,accWzSup,accWzSupRole,accWzTz,accWzWho});

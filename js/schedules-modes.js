@@ -1354,13 +1354,13 @@ function ruleHistFromNote(r,fv){
 // Вкладки карточки правила: настройка, журнал запусков, паспорт и история версий
 const RULE_TABS=[["cfg","Настройка"],["runs","Запуски"],["pass","Паспорт"],["hist","История"]];
 function ruleTabsHtml(r){
-  return RULE_TABS.map(([id,x])=>`<button type="button" role="tab" aria-selected="${ruleTab===id}" tabindex="${ruleTab===id?0:-1}" data-fk="tab:${id}" class="tab ${ruleTab===id?"on":""}" ${onEv("keydown",["ruleTabKey",onEv.event])} ${onEv("click",["ruleTabSet",`${id}`])}>${i18n(x)}${id==="hist"||id==="runs"?` <span class="acc-tabcnt">${((id==="hist"?ruleHist:ruleFires)[r.id]||[]).length}</span>`:""}</button>`).join("");
+  return RULE_TABS.map(([id,x])=>`<button type="button" role="tab" aria-selected="${ruleTab===id}" tabindex="${ruleTab===id?0:-1}" data-fk="tab:${id}" class="tab ${ruleTab===id?"on":""}" ${onEv("keydown",["ruleTabKey",onEv.event])} ${onEv("click",["ruleTabPick",`${id}`])}>${i18n(x)}${id==="hist"||id==="runs"?` <span class="acc-tabcnt">${((id==="hist"?ruleHist:ruleFires)[r.id]||[]).length}</span>`:""}</button>`).join("");
 }
-function ruleTabSet(t){ruleTab=t;paint();document.querySelector(".hd .tabs .tab.on")?.focus({preventScroll:true})}
+function ruleTabPick(t){ruleTab=t;paint();document.querySelector(".hd .tabs .tab.on")?.focus({preventScroll:true})}
 function ruleTabKey(e){
   const d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0;if(!d)return;
   e.preventDefault();const ids=RULE_TABS.map(x=>x[0]),i=ids.indexOf(ruleTab);
-  ruleTabSet(ids[(i+d+ids.length)%ids.length]);
+  ruleTabPick(ids[(i+d+ids.length)%ids.length]);
 }
 function ruleHistCard(r){
   const h=ruleHist[r.id]||[];
@@ -1737,7 +1737,7 @@ onReg({grpAdd,grpDelAsk,grpRename,grpRuleAdd,grpRuleDel,grpRuleSet,hdModeGo,hdMo
   modeRename,modeSched,modeSwAt,modeSwGo,modeSwTerm,modeToggleRule,ruleBulkApply,ruleBulkToggle,ruleCtx,ruleDeleteAsk,
   ruleDeleteAskSel,ruleDuplicate,ruleFromDevice,ruleGoRole,ruleHistCompare,ruleHistRestore,ruleModeSwitch,ruleMore,
   ruleMuteOpenSel,ruleOpenSch,ruleOvFails,ruleOvFilt,ruleRunNow,ruleSchedAt,ruleSchedDay,ruleSelClear,ruleSelToggle,
-  ruleSumToggle,ruleTabKey,ruleTabSet,ruleToggleChain,ruleToggleMenu,ruleToggleOne,ruleWideRun,rwApplyGate,schAstro,
+  ruleSumToggle,ruleTabKey,ruleTabPick,ruleToggleChain,ruleToggleMenu,ruleToggleOne,ruleWideRun,rwApplyGate,schAstro,
   schBarDown,schCalMonth,schCalPick,schCancelPage,schCopyAll,schCopyGo,schCopyOpen,schCopyTick,schCycLen,schCycStart,
   schDateAdd,schDateDel,schDateSet,schDelAsk,schDlgCancel,schDlgOpen,schDlgToLib,schDup,schGoDays,schGoGroup,schIvAdd,
   schIvDel,schIvSet,schLsAdd,schLsAll,schLsDay,schLsDel,schLsTime,schMore,schNew,schOvrMove,schOvrPick,schOvrSet,
