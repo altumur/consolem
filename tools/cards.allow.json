@@ -478,10 +478,6 @@
     },
     {
       "from": "cards/vms.server.js",
-      "to": "spBtn"
-    },
-    {
-      "from": "cards/vms.server.js",
       "to": "spHas"
     },
     {
@@ -893,10 +889,6 @@
       "to": "ruleUsesCardHtml"
     },
     {
-      "from": "cards/vms.detector.js",
-      "to": "spBtn"
-    },
-    {
       "from": "cards/core.domain.js",
       "to": "domainDeviceCount"
     },
@@ -983,10 +975,6 @@
     {
       "from": "cards/core.domain.js",
       "to": "flNewFolder"
-    },
-    {
-      "from": "cards/core.domain.js",
-      "to": "folderCardHtml"
     },
     {
       "from": "cards/core.domain.js",
@@ -1233,10 +1221,6 @@
       "to": "ioKidsReady"
     },
     {
-      "from": "cards/export.js",
-      "to": "spBtn"
-    },
-    {
       "from": "cards/vms.pos.js",
       "to": "liveFrameHtml"
     },
@@ -1251,10 +1235,6 @@
     {
       "from": "cards/vms.pos.js",
       "to": "posDrivers"
-    },
-    {
-      "from": "cards/vms.pos.js",
-      "to": "spBtn"
     },
     {
       "from": "cards/vms.input.js",
@@ -1563,10 +1543,6 @@
     {
       "from": "cards/periph.js",
       "to": "relayTestHtml"
-    },
-    {
-      "from": "cards/core.folder.js",
-      "to": "folderCardHtml"
     }
   ],
   "assign": [

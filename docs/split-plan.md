@@ -499,16 +499,17 @@ cardRegister("vms.camera/1", { tabs:[…], tab:{ view:camViewHtml, … }, bulk:{
 
 | | До | После |
 |---|---|---|
-| Сцепок в долге (`links`) | 469 | 392 |
-| Имён ядра в долге | 379 | 326 |
-| Имён в общем (`tools/cards_api.json`) | 254 | 297 |
+| Сцепок в долге (`links`) | 469 | 386 |
+| Имён ядра в долге | 379 | 324 |
+| Имён в общем (`tools/cards_api.json`) | 254 | 299 |
 | Терпимых присваиваний (`assign`, правило 6) | — | 11 строк, 14 мест |
 
 - **Критерий общего (решение владельца — узкий вариант).** В общее идёт только платформа, и только межмодульное имя: его, кроме своего файла, зовёт другой файл ядра, или его берут две карточки и больше. В общем теперь:
   - таблицы, списки, поиск и фасеты (`listCard`, `listQ`, `listSearchHtml`, `facetHit`, `facetRowsHtml`, `ts…`, `bulkScope…`, `lanCardHtml`, `lanForTab`);
   - модель системы (`DOMAIN_TAB_NEEDS`, `gpuId`, `serverGpu`, `unallocId`, `srvPortOf`, `g7Html`);
   - мастера и действия домена (`openW`, `openAddServers`, `addDomain`, `canDeleteDomain`, `deleteDomain`);
-  - папки (`folderPathName`, `foldersOfDevice`, `flHolder`, `deviceFoldersCardHtml`);
+  - папки (`folderPathName`, `foldersOfDevice`, `flHolder`, `deviceFoldersCardHtml`, `folderCardHtml`);
+  - окно выбора файла на сервере (`spBtn`);
   - опции (`SETTINGS`, `optVal`, `optDpLoad`);
   - переходы между разделами (`licGo…`, `licPageOn`, `accGo`, `accFlash`, `accRevealDomain`, `ruleGoRule`, `ruleGoApp`, `ruleNewOpen`, `ruleFromDevice`, `ruleUsesFor`, `detCreateOpen`, `detToCam`, `detKindPick`).
 
