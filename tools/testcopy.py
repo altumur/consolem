@@ -18,6 +18,8 @@ cards/, с метками ?v=). Самотесты должны проходит
   tmpdir(prefix)         — временный каталог в CONSOLEM_TMP, если задана, иначе системный
 
   python3 tools/testcopy.py    — какая раскладка у index.html и сколько файлов в наборе
+  python3 tools/testcopy.py --whole ФАЙЛ — цельный текст набора в ФАЙЛ (как whole_text): сравнить цельный прототип с
+                                 нынешним набором (diff ФАЙЛ index_NN_….html); страница не для запуска
 """
 import os
 import shutil
@@ -168,6 +170,11 @@ def drop_copy(d, root=ROOT):
 if __name__ == "__main__":
     if any(a in ("-h", "--help") for a in sys.argv[1:]):
         print(__doc__)
+        sys.exit(0)
+    if sys.argv[1:2] == ["--whole"] and len(sys.argv) == 3:
+        with open(sys.argv[2], "w", encoding="utf-8", newline="\n") as f:
+            f.write(whole_text())
+        print("цельный текст набора: %s" % sys.argv[2])
         sys.exit(0)
     print("index.html: %s" % ("разрезан" if is_split() else "цельный"))
     print("набор: %d файлов" % len(set_files()))
