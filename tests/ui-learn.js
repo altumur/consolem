@@ -328,7 +328,8 @@ UiCheck(async ({ ok, until }) => {
   ok(await until(() => af.contentWindow?.appReady && af.contentDocument.querySelector(".tour-mode"), 60000), "учебный режим с ?assist= открылся");
   const aw = af.contentWindow;
   if (aw?.asstServiceUrl) {
-    ok(aw.asstServiceUrl() === "" && aw.asstMode(null) === "off", "учебный режим: ?assist= не включает службу");
+    // asstMode — «let asstMode = function» (подменяемая функция, Э6): в свойства окна не попадает, берём из его области имён
+    ok(aw.asstServiceUrl() === "" && aw.eval("asstMode")(null) === "off", "учебный режим: ?assist= не включает службу");
     const m = aw.document.createElement("meta");
     m.name = "consolem-assist";
     m.content = SVC;
