@@ -6,40 +6,6 @@ function i18n(s){if(uiLang==="ru"||s==null||s==="")return s;return (window.I18N_
 // Перевод — явно в window: его берёт подпись видео-заглушки api/whep-stub.js (window.i18n), а в ES-модуле функция в window
 // сама не попадёт (docs/esm-plan.md, помехи 8 и 9). Других имён набора в window не кладём: код вне набора берёт их через мост
 window.i18n=i18n;
-// Учебный режим (?demo, раздел «Обучение») идёт только на встроенном сервере и с отдельным хранилищем. Нет обучения в сборке,
-// сервер показа не загрузился (в том числе из-за CSP) или localStorage не подменился (assets/tour.js) — отказ показа: страница
-// дальше не выполняется, к API не обращается, учебные параметры не снимает и в рабочий режим сама не уходит. Выход — кнопкой
-if(/[?&]demo\b/.test(location.search)&&!/[?&]selftest(-run)?\b/.test(location.search)){
-  const why=!window.Tour?"nolearn":window.Tour.refused||(window.Tour.serverMissing()?"server":"");
-  if(why){
-    if(window.Tour)window.Tour.refused=why;
-    learnRefuse(why);
-    throw new Error(`Учебный режим: показ не запущен (${why})`);
-  }
-}
-// Отказ показа поверх страницы. Код страницы до него не дошёл: только DOM, без onEv и без данных
-function learnRefuse(why){
-  const say={storage:"Браузер не дал отделить учебные записи от ваших настроек и черновиков. Поэтому консоль не запустила показ.",
-    server:"Консоль не загрузила учебный сервер. Показ работает только на учебных данных, поэтому консоль не запустила показ.",
-    nolearn:"В этой консоли нет раздела «Обучение». Поэтому консоль не запустила показ."}[why]||"";
-  const st=document.createElement("style");
-  st.textContent=`.lrn-refuse{position:fixed;inset:0;z-index:100005;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--bg,#0f1419);color:var(--tx,#e4e9ef);font:14px/1.45 Inter,"Segoe UI",sans-serif}
-.lrn-refuse>div{max-width:520px;padding:20px 24px;border:1px solid var(--ln,#2d3743);border-radius:10px;background:var(--p,#1a2129)}
-.lrn-refuse h1{margin:0 0 8px;font-size:18px}.lrn-refuse p{margin:0 0 12px}
-.lrn-refuse button{font:inherit;font-weight:600;padding:6px 14px;border-radius:6px;border:1px solid currentColor;background:none;color:inherit;cursor:pointer}`;
-  document.head.append(st);
-  const box=document.createElement("div");box.className="lrn-refuse";box.id="learnRefused";box.dataset.why=why;box.setAttribute("role","alert");
-  const card=document.createElement("div"),h=document.createElement("h1"),p1=document.createElement("p"),p2=document.createElement("p"),b=document.createElement("button");
-  h.textContent=i18n("Показ не запущен");p1.textContent=i18n(say);
-  p2.textContent=i18n("Настоящая система не изменилась. Консоль не обращалась к ней.");
-  b.type="button";b.textContent=i18n("Вернуться к работе");
-  b.addEventListener("click",()=>{
-    if(window.Tour){location.replace(window.Tour.exitUrl());return}
-    const u=new URL(location.href);["tour","demo","play","all","demoFail"].forEach(k=>u.searchParams.delete(k));u.hash="";location.replace(u.href);
-  });
-  card.append(h,p1,p2,b);box.append(card);
-  (document.body||document.documentElement).append(box);
-}
 function locName(n){
   if(!n)return"";
   if(typeof n==="string")return i18n(n);
@@ -149,7 +115,7 @@ function startRun(){startDone=true;listenRun();const q=START_FNS||[];START_FNS=n
 // Порядок слушателей одного события на одной цели — порядок их вызова: от него зависят stopImmediatePropagation
 // (недоступная кнопка гасит щелчок раньше всех), defaultPrevented (меню правой кнопки — после onEv) и «раньше
 // обработчиков страницы». У ES-модулей файлы выполняются не в порядке тегов (js/boot.js — последним из ядра),
-// поэтому пуск вешает отложенные слушатели в порядке тегов, раньше функций onStart. js/boot.js — первый тег:
+// поэтому пуск вешает отложенные слушатели в порядке тегов, раньше функций onStart. js/boot.js — первый тег ядра (перед ним js/learn-guard.js, без слушателей):
 // свои слушатели он вешает сам, при загрузке. Слушатель при загрузке без onListen — отказ tools/check_set.py.
 // LISTEN_Q — var, как START_FNS: onListen зовут и до выполнения js/boot.js
 var LISTEN_Q;
@@ -783,7 +749,6 @@ import {path} from "./automation-server.js";
 import {revealSel} from "./net-poll.js";
 import {escHtml,setD,toast} from "./nav-toasts.js";
 import {renderTree,renderTreeSoon,revealAtSet,setSlice,treeBr,treeLayout,treeLoad} from "./tree.js";
-import {card} from "./export-template.js";
 import {ws} from "./journal.js";
 import {paint,planHeadSync} from "./device-add.js";
 import {promptsMount} from "./assistant.js";
@@ -795,16 +760,16 @@ export {_lastApp,_lastAppSet,app,applyStaticUi,APPS_LIST,appSet,ASIDE_MIN,asideW
   GROUP_HINT,GROUP_HINT_EN,GROUP_HINT_RU,GROUP_IC,GROUP_LAYOUT,GROUP_RU,groupBy,i18n,IC,ic,IC_NOSIG_BADGE,
   IC_OVERLAY_R,IC_RULETMP_BADGE,icmMade,icmSheet,iconizeWarn,ict,IPSUB,isDefaultDeviceName,isLaySlice,kindsViewHas,
   layBranch,layElsewhere,layExpand,layMiss,layNode,layNodes,layoutDeclared,LAYOUTS_BASE,layoutsApply,layoutsHave,
-  layPlace,layReach,layUp,LB,LB_EN,LB_RU,learnRefuse,LISTEN_Q,listenRun,locName,logCats,logCatsEN,logCatsRU,logFilt,
-  logFiltSet,LU,lu,normSlice,ON_FN,onEv,onEvParse,onFn,onListen,onReg,onStart,open,OPT_GROUPS,propsIpsOpen,recent,
-  recentSet,role,roleSet,rule,ruleSet,ruleTab,ruleTabSet,SEARCH_FIELDS,SEARCH_FIELDS_BASE,searchFields,
-  searchMatchCache,sel,selFolder,selFolderSet,selOver,selOverSet,selSet,selWhere,setAsideWidth,setGroupAll,setUiLang,
-  SLICE,slice,SLICE_ALIAS,SLICE_EN,SLICE_GROUPS,SLICE_IC,SLICE_LAYOUTS,SLICE_RU,SLICE_SW,SLICE_SW_EN,SLICE_SW_RU,
-  SLICE_VIEW,sliceGroups,sliceGroupsOf,sliceIcon,sliceLabel,sliceLayoutOf,sliceSet,slicesFor,sliceShown,slicesSig,
-  SRV_SVC_TYPES,STAR_OFF,STAR_ON,START_FNS,startDone,startRun,STATUS_FILTERS,STATUS_FILTERS_EN,STATUS_FILTERS_RU,
-  statusFilts,strictIdSearch,strictIdSearchSet,svgIc,SVIEW,sview,SVIEW_EN,SVIEW_IC,SVIEW_RU,SVIEW_SW,SVIEW_SW_EN,
-  SVIEW_SW_RU,sviewSet,syncLocalePack,syncViews,SYS,sys,sysOpts,sysOptsEN,sysOptsRU,sysSet,tab,tabSet,tblFilt,TF_ACFA,
-  TF_CAM,TF_SVC,TREE_LAYOUTS,TREE_TAG_ORDER,TREE_TAGABLE,treeAnchor,treeAnchorSet,treeMatchCache,treeQ,treeQSet,
+  layPlace,layReach,layUp,LB,LB_EN,LB_RU,LISTEN_Q,listenRun,locName,logCats,logCatsEN,logCatsRU,logFilt,logFiltSet,LU,
+  lu,normSlice,ON_FN,onEv,onEvParse,onFn,onListen,onReg,onStart,open,OPT_GROUPS,propsIpsOpen,recent,recentSet,role,
+  roleSet,rule,ruleSet,ruleTab,ruleTabSet,SEARCH_FIELDS,SEARCH_FIELDS_BASE,searchFields,searchMatchCache,sel,
+  selFolder,selFolderSet,selOver,selOverSet,selSet,selWhere,setAsideWidth,setGroupAll,setUiLang,SLICE,slice,
+  SLICE_ALIAS,SLICE_EN,SLICE_GROUPS,SLICE_IC,SLICE_LAYOUTS,SLICE_RU,SLICE_SW,SLICE_SW_EN,SLICE_SW_RU,SLICE_VIEW,
+  sliceGroups,sliceGroupsOf,sliceIcon,sliceLabel,sliceLayoutOf,sliceSet,slicesFor,sliceShown,slicesSig,SRV_SVC_TYPES,
+  STAR_OFF,STAR_ON,START_FNS,startDone,startRun,STATUS_FILTERS,STATUS_FILTERS_EN,STATUS_FILTERS_RU,statusFilts,
+  strictIdSearch,strictIdSearchSet,svgIc,SVIEW,sview,SVIEW_EN,SVIEW_IC,SVIEW_RU,SVIEW_SW,SVIEW_SW_EN,SVIEW_SW_RU,
+  sviewSet,syncLocalePack,syncViews,SYS,sys,sysOpts,sysOptsEN,sysOptsRU,sysSet,tab,tabSet,tblFilt,TF_ACFA,TF_CAM,
+  TF_SVC,TREE_LAYOUTS,TREE_TAG_ORDER,TREE_TAGABLE,treeAnchor,treeAnchorSet,treeMatchCache,treeQ,treeQSet,
   treeRenameField,treeRenameFieldSet,treeRenameId,treeRenameIdSet,treeSel,treeSelVer,treeTags,TVIEW,tview,TVIEW_EN,
   TVIEW_IC,TVIEW_RU,TVIEW_SW,TVIEW_SW_EN,TVIEW_SW_RU,tviewSet,TW_OPEN,TW_SHUT,TYPE_FILTERS,TYPE_FILTERS_BASE,
   TYPE_PAUSE_MS,TYPE_PREVIEW,TYPE_WINDOWS,typeAtPause,typeDrop,typeFilts,typeFlush,typeFlushAll,typeFocused,typeLater,

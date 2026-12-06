@@ -122,7 +122,7 @@ NOT_METHOD = {"if", "for", "while", "switch", "catch", "with", "function", "retu
 FN_HEAD = re.compile(r"\bfunction\b\s*\*?\s*[\w$]*\s*\(")
 CLASS_HEAD = re.compile(r"(?<![\w$.])class\b[^{;]*\{")
 START_FILE = "js/start.js"
-BOOT_FILE = "js/boot.js"  # первый тег: свои слушатели при загрузке вешает сам (onListen — его)
+BOOT_FILE = "js/boot.js"  # первый тег ядра (перед ним только js/learn-guard.js без слушателей): свои слушатели при загрузке вешает сам (onListen — его)
 # addEventListener на window, document или без цели (window) — не свойство другого объекта
 LISTEN = re.compile(r'(?<![\w$.])(?:(?:document|window)\.)?addEventListener\(')
 
