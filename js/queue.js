@@ -1006,10 +1006,11 @@ import {arch,archById,archCameras,archDomain,archServer,devicePool,folderAddDevi
 import {cam,DET_TYPES,find,ipsrvOwnerNode,path,srv,walk,walkAll} from "./automation-server.js";
 import {cardDraft,draftCount,draftDelNote,volSrvRefresh} from "./drafts.js";
 import {hasNoSignal} from "./net-poll.js";
-import {aside,askConfirm,closeTreeCtx,crumbTitle,escHtml,setD,toast,treeRenameDraftSet} from "./nav-toasts.js";
+import {aside,askConfirm,closeTreeCtx,crumbTitle,escHtml,setD,toast} from "./nav-toasts.js";
 import {renderTree,renderTreeSoon} from "./tree.js";
 import {canMultiPick,resetTreeSel,treeIconHtml} from "./tree-rows.js";
 import {expandTo} from "./tree-nav.js";
+import {treeRenameDraftSet} from "./tree-menu.js";
 import {found,gear,plural,tabOpen} from "./tree-slices.js";
 import {camDetectors,detTitle,fl,kindLabel} from "./folders.js";
 import {dw,facetHit,scopeBlockHtml} from "./detectors.js";

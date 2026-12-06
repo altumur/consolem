@@ -307,10 +307,11 @@ import {domainNameError} from "./drafts.js";
 import {canToggleEnabled,domainServerCount,hasNoSignal,hasSliceContext,hasTreeIn,infraNoSignalLabel,ipsTreeKids,
   isSrvSvc,matchesStatus,matchesType,nodeStatus,ruleTmpTitle,selfInView,serverDeviceCount,sliceParentClass,
   sliceParentCount,statusMarkHtml,treeKids,treeKind} from "./net-poll.js";
-import {autoExpand,displayNameHtml,draftNameOf,escHtml,fieldText,hlText,matchesSearch,qval,searchScopeFields,
-  treeRenameDraft} from "./nav-toasts.js";
+import {autoExpand,displayNameHtml,escHtml,fieldText,hlText,matchesSearch,qval,
+  searchScopeFields} from "./nav-toasts.js";
 import {filtDoneAll,sliceUnread,treeCount,treeMoreRow,treeTail} from "./tree.js";
-import {treeCtxAttr,vis} from "./export-template.js";
+import {draftNameOf,treeCtxAttr,treeRenameDraft} from "./tree-menu.js";
+import {vis} from "./export-template.js";
 import {arow,dwTreeDet,gpurow,norow,recordedCameraAny,recordedCameraRows,serverOtherDevices} from "./tree-slices.js";
 import {cutBuf} from "./folders.js";
 export {applyShiftRange,archCtxTab,canMultiPick,childSelCtx,detHostMark,detHostRow,detHostRowSet,drow,

@@ -808,7 +808,7 @@ import {archCtxTab,canMultiPick,childSelCtx,normalizeTreeCtx,resetTreeSel,selCtx
   selShownIn,visibleMultiIds} from "./tree-rows.js";
 import {expandTo,treeKeyNav} from "./tree-nav.js";
 import {canTreeCtx,openTreeCtx,rcDetKind,tctxItem,tctxNewTabIcon,tctxPlusIcon,tctxSep,
-  tctxStarIcon} from "./export-template.js";
+  tctxStarIcon} from "./tree-menu.js";
 import {gear,learnSel,learnSelSet,learnTitle} from "./tree-slices.js";
 import {csDirtyList,csLeaveAsk} from "./devices.js";
 import {cutBuf,cutClear,treeCut,treePaste} from "./folders.js";

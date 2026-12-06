@@ -2971,7 +2971,8 @@ import {applyFiltersFromState,askConfirm,escHtml,goApp,renderDomainMenu,setD,toa
 import {fld,fldRo,mainSeen,pick,renderTreeSoon} from "../js/tree.js";
 import {canMultiPick} from "../js/tree-rows.js";
 import {expandTo} from "../js/tree-nav.js";
-import {bdg,card,renameWhy,tctxItem} from "../js/export-template.js";
+import {renameWhy,tctxItem} from "../js/tree-menu.js";
+import {bdg,card} from "../js/export-template.js";
 import {dwSubLite,gear,plural} from "../js/tree-slices.js";
 import {listCard,nodeOffByField,periphStateWord} from "../js/tables.js";
 import {camConnHtml,camConnVal,camRtsp,cardNoAddr,csChanged,csDirtyList,csDl,csEdit,csEditBtns,csEditOn,csEditSet,

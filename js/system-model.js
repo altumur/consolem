@@ -893,7 +893,7 @@ import {cam,domainOf,find,findMemo,fireAdd,hwIdxGet,idxGuard,ipsrvOwnerNode,path
 import {cardBase,domainById} from "./drafts.js";
 import {escHtml,qval,setD,toast} from "./nav-toasts.js";
 import {fs,paintMain,renderTreeSoon} from "./tree.js";
-import {tctxItem,tctxPlusIcon} from "./export-template.js";
+import {tctxItem,tctxPlusIcon} from "./tree-menu.js";
 import {gear,learnShown,plural} from "./tree-slices.js";
 import {camDetectors} from "./folders.js";
 import {wzDock,wzSave} from "./detector-wizard.js";

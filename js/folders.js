@@ -859,7 +859,8 @@ import {fs,hwJumpFlashSet,mainSeen,pick,renderTreeFlush,renderTreeSoon,restoreVi
   viewState} from "./tree.js";
 import {NOT_PICKABLE,selCtx} from "./tree-rows.js";
 import {openCamDets} from "./tree-nav.js";
-import {card,folderAdded,folderCreate,tctxFolderIcon,tctxItem} from "./export-template.js";
+import {tctxFolderIcon,tctxItem} from "./tree-menu.js";
+import {card,folderAdded,folderCreate} from "./export-template.js";
 import {folderDeviceIds,found,gear,pageNo,pagerHtml,pageSize,pageSlice,plural,resetPage,
   tabTypeKeep} from "./tree-slices.js";
 import {colHandleHtml,colResetHtml,colTblCls,colTblStyle,colThStyle,DEV_COLS,DEV_FOLDER_COLS,listFound,listQ,

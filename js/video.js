@@ -1987,7 +1987,8 @@ import {cardDiff,cardDraft,cardEnsureBase,hwReloading,TAB_DRAFT} from "./drafts.
 import {canToggleEnabled,openNode} from "./net-poll.js";
 import {askConfirm,closeTreeCtx,escHtml,hlText,mainHd,matchesText,qval,setApp,setD,toast} from "./nav-toasts.js";
 import {fs,g7ClusterOf,g7ShortName,hwFlashLanding,paintMain,pick,renderTreeSoon} from "./tree.js";
-import {card,tctxItem} from "./export-template.js";
+import {tctxItem} from "./tree-menu.js";
+import {card} from "./export-template.js";
 import {gear,plural} from "./tree-slices.js";
 import {fl,moveLanding} from "./folders.js";
 import {lagText} from "./server-props.js";

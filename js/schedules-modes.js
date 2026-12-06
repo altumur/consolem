@@ -1756,7 +1756,8 @@ import {AUTO_PEND,autoDirty,autoFlush,autoVer,cam,find,grpBody,grpSet,isUnalloca
 import {askConfirm,closeTreeCtx,escHtml,hlText,mainHd,matchesText,setApp,toast} from "./nav-toasts.js";
 import {hwJumpFlash,paintInto,paintMain,pick,renderTree,treeTail} from "./tree.js";
 import {treeCntHtml} from "./tree-rows.js";
-import {card,tctxDanger,tctxItem,tctxSep,vis} from "./export-template.js";
+import {tctxDanger,tctxItem,tctxSep} from "./tree-menu.js";
+import {card,vis} from "./export-template.js";
 import {plural,resetPage} from "./tree-slices.js";
 import {listQ} from "./tables.js";
 import {dw} from "./detectors.js";

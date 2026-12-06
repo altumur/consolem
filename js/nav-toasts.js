@@ -683,88 +683,6 @@ function displayNameHtml(n,q){
   if(!handOf(n,"server")&&sh!=null&&sh!=="")return `${ds!=null?`<i class="nm-draft">${hlText(String(sh),qName)}</i>`:hlText(String(sh),qName)}. ${nm}`;
   return nm;
 }
-// Набранное, но не сохранённое имя: перерисовка строит поле заново, и текст берётся отсюда, а не из объекта
-let treeRenameDraft=null;
-function treeRenameDraftSet(v){return treeRenameDraft=v}
-// Занятое имя видно сразу, а не после нажатия Enter: подсвечиваем по вводу.
-function treeRenameInput(el,id){
-  treeRenameDraft={id,field:treeRenameField,v:el.value};
-  const n=find(id)?.n;
-  if(!n||!handOf(n,"domain")||treeRenameField!=="name")return;
-  const err=domainNameError(el.value,id);
-  el.classList.toggle("dup",!!err);el.dataset.tip=err;
-}
-function treeRenameKey(e,id){
-  e.stopPropagation();
-  if(e.key==="Enter"){e.preventDefault();e.target.blur()}
-  else if(e.key==="Escape"){e.preventDefault();cancelTreeRename()}
-}
-let treeRenamePending=false;
-// Переименование — PATCH /units/{uid} для объекта любого вида: имя сверху, короткое имя — свойство; ответ — объект
-const RENAME_API=new Set(["device","domain","server","folder","archive","vol"]);
-function renamePatch(field,v){return field==="name"?{name:v}:{properties:{[field]:v}}}
-// Прототип 124: имя из дерева — строка черновика. У домена имя — правка поля (edits), у остальных — поле карточки
-// «Имя» или «Короткое имя» (cardDraft.fields): дерево и карточка правят одно поле одного черновика
-const DRAFT_NAME_FLD={name:"Имя",short:"Короткое имя"};
-function treeDraftRename(n,field,v,kind){
-  const rec=draftFor(n),cur=String(n[field]??"");
-  if(kind==="domain"&&field==="name"){const key=editKey(n.id,"name");if(v===cur)delete edits[key];else edits[key]=v}
-  else{
-    const l=DRAFT_NAME_FLD[field],fs=rec.draft.fields,was=fs[l],from=was?was.from:cur;
-    if(v===from)delete fs[l];else fs[l]={from,to:v,base0:was?was.base0:n[field]};
-  }
-  if(sel===n.id&&cardDraft?.id===n.id){dirtySet(true);cardFootRefresh()}
-  if(!draftCount(n.id))return;
-  toastAction("tree-ren",`${i18n(field==="short"?"Короткое имя в плане":"Имя в плане")}: «${v}»`,i18n("Показать план"),()=>{pick(n.id);if(cardDraft?.id===n.id)cardPlan()},8000);
-}
-// Имя из черновика вкладки, если оно там есть: дерево показывает его курсивом
-function draftNameOf(n,field){
-  const d=cardDraft&&cardDraft.id===n.id?cardDraft:TAB_DRAFT.get(n.id)?.draft;
-  if(field==="name"&&handOf(n,"domain")){const v=edits[editKey(n.id,"name")];if(v!=null)return v}
-  const f=d?.fields?.[DRAFT_NAME_FLD[field]];return f?f.to:null;
-}
-function commitTreeRename(id,val){
-  if(treeRenameId!==id)return;
-  if(pendingDelHas(id)){treeRenameIdSet(null);treeRenameFieldSet("name");treeRenameDraft=null;renderTree();delRefuse(id);return}
-  const f=find(id);
-  // Объект API: имя уходит в черновик вкладки (прототип 124), на сервер — по «Применить»
-  const kind=isApiDevice(f?.n)?"device":typeIn(f?.n,RENAME_API)&&hwVer.has(id)?f.n.type:null;
-  if(kind&&!(kind!=="device"&&treeRenameField==="short")){
-    if(treeRenamePending)return;
-    const field=treeRenameField==="short"?"short":"name",v=String(val||"").trim();
-    const err=field!=="name"?"":!v?i18n("Укажите имя"):kind==="domain"?domainNameError(v,id):"";
-    if(err){toast(err);requestAnimationFrame(()=>{const el=document.querySelector(".nm-inp");if(el){el.focus();el.select&&el.select()}});return}
-    if(busyRefuse(id)){treeRenameIdSet(null);treeRenameFieldSet("name");renderTree();return}
-    // Прототип 124: имя — в черновик вкладки, в то же поле, что и у карточки. Сервер получит его по «Применить»
-    treeDraftRename(f.n,field,v,kind);
-    treeRenameIdSet(null);treeRenameFieldSet("name");treeRenameDraft=null;
-    treeMatchCache.clear();searchMatchCache.clear();renderTree();
-    if(sel===id)gear();
-    return;
-  }
-  if(treeRenameField==="short"){
-    if(f)f.n.short=String(val||"").trim();
-    treeRenameIdSet(null);treeRenameFieldSet("name");renderTree();
-    if(sel===id)gear();
-    return;
-  }
-  const name=String(val||"").trim();
-  const err=!name?i18n("Укажите имя"):(handOf(f?.n,"domain")?domainNameError(name,id):"");
-  if(err){toast(err);requestAnimationFrame(()=>{const el=document.querySelector(".nm-inp");if(el){el.focus();el.select&&el.select()}});return}
-  if(f)f.n.name=name;
-  treeRenameIdSet(null);treeRenameFieldSet("name");renderTree();
-  if(sel===id)gear();
-}
-// Уход фокуса сохраняет имя. Перерисовка заменяет поле, и Chrome шлёт blur полю, которое уходит из разметки: это
-// не уход человека, поле остаётся открытым (renderTree ставит фокус в новое поле)
-function treeRenameBlur(id,val){
-  if(paintBusy)return;
-  commitTreeRename(id,val);
-}
-function cancelTreeRename(){
-  if(!treeRenameId)return;
-  treeRenameIdSet(null);treeRenameFieldSet("name");renderTree();
-}
 // Когда действует запрос или фильтр, ветки с попаданиями раскрываются сами:
 // иначе результат поиска приходится искать второй раз, уже мышкой.
 function autoExpand(){return!!qval()||!!typeFilts.size||!!statusFilts.size||!!asstPick}
@@ -1203,18 +1121,16 @@ function aside(){
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({aside,bmBackdrop,clearFilterTag,clearTreeQ,clearTreeSel,closeConfirm,closeJump,closeTreeCtx,crumbsMenu,
   domainMenuKey,goApp,goClick,goKey,goPick,goSearch,goType,jumpType,resetAllFilters,runConfirmOk,setApp,statusMenuKey,
-  toast:function(...a){return toast.apply(this,a)},toggleFiltPop,toggleRail,toggleTheme,toggleUserMenu,treeRenameBlur,
-  treeRenameInput,treeRenameKey,typeCount});
+  toast:function(...a){return toast.apply(this,a)},toggleFiltPop,toggleRail,toggleTheme,toggleUserMenu,typeCount});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {_lastAppSet,app,appSet,asideW,dirtySet,domainFilter,domainPop,domainPopSet,FIELD_LABELS,filtPop,filtPopSet,
   group,i18n,ic,IPSUB,LB,locName,logCats,lu,onEv,onReg,open,recent,rule,ruleSet,SEARCH_FIELDS,searchFields,
   searchMatchCache,sel,selFolder,selSet,setGroupAll,slice,SLICE_SW,sliceGroups,sliceIcon,sliceLabel,sliceSet,
   slicesFor,STATUS_FILTERS,statusFilts,strictIdSearch,strictIdSearchSet,syncViews,sysOpts,sysSet,tabSet,TREE_LAYOUTS,
-  treeAnchorSet,treeMatchCache,treeQ,treeQSet,treeRenameField,treeRenameFieldSet,treeRenameId,treeRenameIdSet,treeSel,
-  treeTags,TYPE_FILTERS,TYPE_PAUSE_MS,TYPE_PREVIEW,typeAtPause,typeDrop,typeFilts,typeFlush,typeLater,typePending,
-  typesExpanded,typesExpandedSet} from "./boot.js";
-import {API,can,domains,handCam,handOf,handScreen,hwVer,INFRA_SCREENS,isSchemaNode,KINDS,partNoteHtml,schemaOf,
-  servers,typeIn} from "./data-kinds.js";
+  treeAnchorSet,treeMatchCache,treeQ,treeQSet,treeSel,treeTags,TYPE_FILTERS,TYPE_PAUSE_MS,TYPE_PREVIEW,typeAtPause,
+  typeDrop,typeFilts,typeFlush,typeLater,typePending,typesExpanded,typesExpandedSet} from "./boot.js";
+import {API,can,domains,handCam,handOf,handScreen,INFRA_SCREENS,isSchemaNode,KINDS,partNoteHtml,schemaOf,servers,
+  typeIn} from "./data-kinds.js";
 import {hwAddFound,hwEnsure,nodeFieldOff,problemText,schemaSearchText,treeKeepQ} from "./schema-forms.js";
 import {suiFrame,suiPost,suiTheme} from "./subsystem-pages.js";
 import {appEnsureShown,appLabel,appsShown,appVisible,arch,archById,archDomain,archOwner,archServer,detServerId,
@@ -1223,18 +1139,18 @@ import {appEnsureShown,appLabel,appsShown,appVisible,arch,archById,archDomain,ar
   walkFolders} from "./system-model.js";
 import {autoFull,autoFullP,cam,domainOf,expRefEnsure,find,findMemo,ipsrvOwnerNode,isUnallocated,norecNode,path,srv,
   walkAll} from "./automation-server.js";
-import {cardBase,cardDraft,cardDraftSet,cardFootRaf,cardFootRafSet,cardFootRefresh,cardPlan,domainNameError,
-  draftCount,draftFor,editKey,edits,TAB_DRAFT} from "./drafts.js";
+import {cardBase,cardDraft,cardDraftSet,cardFootRaf,cardFootRafSet,cardFootRefresh} from "./drafts.js";
 import {clearGearFilters,detSliceHit,DEV_ERR,devErrIc,hasNoSignal,inSlice,jumpScope,matchesStatus,pushRecent,
   selfInView,treeKind} from "./net-poll.js";
 import {asideSeen,asstPick,asstPickClear,asstPickDrop,asstPickLabel,curStatus,domainCount,domainLabel,favs,
   filtHintHtml,filtHintPaint,filtKeyNow,filtSync,fs,goFav,hwFlashLanding,hwJumpFlashSet,isFav,paintBusy,paintBusySet,
-  panelHeadHtml,pick,renderFavs,renderTree,renderTreeFlush,renderTreeSoon,restoreView,selfOrDet,setSlice,sliceAllRead,
+  panelHeadHtml,renderFavs,renderTree,renderTreeFlush,renderTreeSoon,restoreView,selfOrDet,setSlice,sliceAllRead,
   sliceCntsPaint,sliceFoundAll,sliceNum,statusCount,statusLabel,syncDomainChrome,treeOpenFollow,treeSoonClear,
   treeSoonQ,viewState} from "./tree.js";
 import {selCtxSet,treeIconHtml} from "./tree-rows.js";
 import {bindTreeDbl,expandTo,revealPlan,revealSel} from "./tree-nav.js";
-import {mainFull,setMainFull,tctxItem} from "./export-template.js";
+import {draftNameOf,tctxItem} from "./tree-menu.js";
+import {mainFull,setMainFull} from "./export-template.js";
 import {archSliceOpen,archSliceTab,gear,learnLink,learnShown,learnTopics,plural,tabKeep,
   tabsFor} from "./tree-slices.js";
 import {ipsFaSet} from "./devices.js";
@@ -1247,29 +1163,27 @@ import {accCats,settingHighlightSet,SETTINGS} from "./access-groups.js";
 import {logGo,pjRes,wizd} from "./journal.js";
 import {toggleDeviceFiltPop} from "./found-filter.js";
 import {addSplitMenu,deviceIdentifierValue,isGbtVendor,modelNoCreds,paint,renderDeviceWizard} from "./device-add.js";
-import {bulkActive,bulkPeek,bulkPeekSet,busyRefuse,rcCloseMark,selMode,selModeSet,setSelMode} from "./shell.js";
+import {bulkActive,bulkPeek,bulkPeekSet,rcCloseMark,selMode,selModeSet,setSelMode} from "./shell.js";
 import {bulkOpenMenuAt,closeBulkModal} from "./bulk-ops.js";
 import {asstClose,asstDockOpen,asstFromSearch,asstHist,asstHistToggle,PROMPT,promptPanel} from "./assistant.js";
-import {delRefuse,HW_NOT_DEVICE,isApiDevice,pendingDelHas,toastAction} from "./queue.js";
+import {HW_NOT_DEVICE} from "./queue.js";
 export {applyFiltersFromState,applyStrictIdFilter,appSel,appSwitchHtml,aside,asideAdd,askAddWithoutCredentials,
-  askConfirm,ASST_Q,autoExpand,bmBackdrop,cancelTreeRename,choiceMenuKey,clearFilterTag,clearTreeQ,clearTreeSel,
-  closeConfirm,closeDomainPop,closeFiltPop,closeJump,closeTreeCtx,closeUserMenu,commitTreeRename,confirmCancelCb,
-  confirmOkCb,contextServer,countFiltered,credentialsWarnHtml,crumbsHtml,crumbsMenu,crumbTitle,displayNameHtml,
-  domainMenuKey,domainPopHtml,DRAFT_NAME_FLD,draftNameOf,ESC_LAYERS,escapeLayer,escHtml,escLayerAdd,expandSubtree,
-  fieldText,filtChromePaint,filterTags,filtHitCount,filtHitIds,filtPopHtml,firstFolderOf,firstMatching,fitCrumbs,
-  fromWrongLayout,goApp,goClick,goClose,goHits,goInput,goKey,goNav,goNavSet,goNet,goNetFor,goNetQ,goNetQSet,goNetT,
-  goPick,goRowHtml,goSearch,goSel,goSoonFlush,goSoonV,goTargets,goType,goTypeRun,goTypeSoon,hasActiveFilters,
-  hiddenByFilterNoteHtml,hlText,jumpList,jumpMemo,jumpNodeTarget,jumpSources,jumpToNode,jumpType,LAYOUT_EN,LAYOUT_MAP,
-  LAYOUT_RU,mainHd,matchesSearch,matchesText,matchWords,missingDeviceCredentials,missingManualCredentials,normText,
-  objectTitle,onDomainOutside,onFiltOutside,onUserOutside,openJump,placeChoicePop,placeDomainPop,placeFiltPop,
-  placeUserMenu,pruneStatusFilts,queryVariants,queryWords,qval,RAIL_KEY,railHidden,refreshFiltPop,registerJumpSource,
-  RENAME_API,renamePatch,renderDomainMenu,renderRail,resetAllFilters,runConfirmOk,searchAll,searchHitFields,
-  searchScopeFields,sectionLoad,selectionHiddenByFilter,setApp,setD,setTheme,setTreeQ,skipCredentialsWarn,
-  statusCntFull,statusCntText,statusFiltAllowed,statusMenuKey,syncGoInput,syncHeaderLoad,syncRail,syncSelectionOld,
-  tagsHtml,toast,TOAST_MS,TOAST_SHOWN,toastDrop,toastHost,toastList,toastPaint,toastSet,toggleFiltPop,toggleRail,
-  toggleSearchField,toggleTheme,toggleTreeTag,toggleTypeFilt,toggleTypesMore,toggleUserMenu,treeDraftRename,
-  treeRenameBlur,treeRenameDraft,treeRenameDraftSet,treeRenameInput,treeRenameKey,treeRenamePending,treeShownKeys,
-  typeCount,typesWithObjects,updateFiltChrome,visibleTypes,walkSliceObjects,wizOpen};
+  askConfirm,ASST_Q,autoExpand,bmBackdrop,choiceMenuKey,clearFilterTag,clearTreeQ,clearTreeSel,closeConfirm,
+  closeDomainPop,closeFiltPop,closeJump,closeTreeCtx,closeUserMenu,confirmCancelCb,confirmOkCb,contextServer,
+  countFiltered,credentialsWarnHtml,crumbsHtml,crumbsMenu,crumbTitle,displayNameHtml,domainMenuKey,domainPopHtml,
+  ESC_LAYERS,escapeLayer,escHtml,escLayerAdd,expandSubtree,fieldText,filtChromePaint,filterTags,filtHitCount,
+  filtHitIds,filtPopHtml,firstFolderOf,firstMatching,fitCrumbs,fromWrongLayout,goApp,goClick,goClose,goHits,goInput,
+  goKey,goNav,goNavSet,goNet,goNetFor,goNetQ,goNetQSet,goNetT,goPick,goRowHtml,goSearch,goSel,goSoonFlush,goSoonV,
+  goTargets,goType,goTypeRun,goTypeSoon,hasActiveFilters,hiddenByFilterNoteHtml,hlText,jumpList,jumpMemo,
+  jumpNodeTarget,jumpSources,jumpToNode,jumpType,LAYOUT_EN,LAYOUT_MAP,LAYOUT_RU,mainHd,matchesSearch,matchesText,
+  matchWords,missingDeviceCredentials,missingManualCredentials,normText,objectTitle,onDomainOutside,onFiltOutside,
+  onUserOutside,openJump,placeChoicePop,placeDomainPop,placeFiltPop,placeUserMenu,pruneStatusFilts,queryVariants,
+  queryWords,qval,RAIL_KEY,railHidden,refreshFiltPop,registerJumpSource,renderDomainMenu,renderRail,resetAllFilters,
+  runConfirmOk,searchAll,searchHitFields,searchScopeFields,sectionLoad,selectionHiddenByFilter,setApp,setD,setTheme,
+  setTreeQ,skipCredentialsWarn,statusCntFull,statusCntText,statusFiltAllowed,statusMenuKey,syncGoInput,syncHeaderLoad,
+  syncRail,syncSelectionOld,tagsHtml,toast,TOAST_MS,TOAST_SHOWN,toastDrop,toastHost,toastList,toastPaint,toastSet,
+  toggleFiltPop,toggleRail,toggleSearchField,toggleTheme,toggleTreeTag,toggleTypeFilt,toggleTypesMore,toggleUserMenu,
+  treeShownKeys,typeCount,typesWithObjects,updateFiltChrome,visibleTypes,walkSliceObjects,wizOpen};
 // ── Нужны при загрузке этого файла: перенесены при разрезе (tools/split_map.json). Ниже код не добавлять ──
 // Корневые устройства лежат в общем пуле, вложенные — под родительским объектом
 function clearTreeSel(){

@@ -1262,7 +1262,7 @@ import {CARD_SKIP,cardClone,cardFolders,cardRestoreNode} from "./drafts.js";
 import {aside,askConfirm,clearTreeQ,escHtml,goClose,toast} from "./nav-toasts.js";
 import {asstPick,asstPickSet,asstPickShown,fs,hwFlashLanding} from "./tree.js";
 import {expandTo} from "./tree-nav.js";
-import {renameWhy} from "./export-template.js";
+import {renameWhy} from "./tree-menu.js";
 import {gear,learnMins,learnParse,learnShown,plural,tabOpen} from "./tree-slices.js";
 import {expChk,expFromAssist,expShown,tlClock,tlDate} from "./video.js";
 import {ruleDiffOf,ruleSummary} from "./rules.js";

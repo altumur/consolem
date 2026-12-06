@@ -1116,8 +1116,8 @@ import {filtDoneAll,filtHintPaint,fs,G7,g7Start,g7Stop,groupCntHtml,hwJumpFlashS
   volsEnsure} from "./tree.js";
 import {drow,nrow,rowOn,svcrow,treeChevron,treeCntHtml,treeExpandMeta,treeNameCell,treeRowIcon,treeRowMeta,
   treeRowPick,treeStatusSlot} from "./tree-rows.js";
-import {card,cardMoreBtn,detDeleteBtn,favCardBtn,fullCardBtn,inspectorAddBtn,lanHost,treeCtxAttr,
-  vis} from "./export-template.js";
+import {treeCtxAttr} from "./tree-menu.js";
+import {card,cardMoreBtn,detDeleteBtn,favCardBtn,fullCardBtn,inspectorAddBtn,lanHost,vis} from "./export-template.js";
 import {lan,lanDomainOf,lanRepaint,listCard,repaintTbl} from "./tables.js";
 import {csOpenTabs,redrawUnalloc} from "./devices.js";
 import {camDetectors,flDomainTab,flUpBtn} from "./folders.js";

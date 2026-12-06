@@ -1704,7 +1704,8 @@ import {aside,askConfirm,closeTreeCtx,ESC_LAYERS,escHtml,escLayerAdd,goApp,hasAc
   renderDomainMenu,setD,toast,walkSliceObjects} from "./nav-toasts.js";
 import {fs,hwJumpFlashSet,pick,renderTree,renderTreeSoon,sliceCntPaint,treeTail} from "./tree.js";
 import {rowOn,treeChevron,treeCntHtml,treeExpandMeta,treeRowPick,treeStatusSlot} from "./tree-rows.js";
-import {card,tctxDanger,tctxItem,tctxSep} from "./export-template.js";
+import {tctxDanger,tctxItem,tctxSep} from "./tree-menu.js";
+import {card} from "./export-template.js";
 import {dwSubLite,dwTreeDet,folderDeviceIds,found,gear,pageLast,pageNo,pagerHtml,pageSize,pgAvg,
   plural} from "./tree-slices.js";
 import {listCard,listQ,listSearchHtml} from "./tables.js";

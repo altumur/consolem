@@ -738,7 +738,8 @@ import {askConfirm,closeTreeCtx,crumbTitle,escHtml,mainHd,toast} from "./nav-toa
 import {domainLabel} from "./tree.js";
 import {treeIconHtml} from "./tree-rows.js";
 import {expandTo} from "./tree-nav.js";
-import {bdg,card,fullCardBtn,renameWhy,tctxItem,tctxSep,tctxStarIcon} from "./export-template.js";
+import {renameWhy,tctxItem,tctxSep,tctxStarIcon} from "./tree-menu.js";
+import {bdg,card,fullCardBtn} from "./export-template.js";
 import {gear,plural} from "./tree-slices.js";
 import {listCard} from "./tables.js";
 import {camDetectors,detOption,kindLabel} from "./folders.js";

@@ -461,29 +461,6 @@ function inspectorAddBtn(n){
   return`<button class="btn s" ${onEv("click",act)}>${lu("plus")}${lb}</button>`;
 }
 function canWizardAdd(n){return n&&(handOf(n,"domain")||handOf(n,"server"))}
-function canTreeCtx(n){
-  if(!n)return false;
-  if(handOf(n,"det"))return true;
-  if(handOf(n,"domain")||handOf(n,"server")||n.type==="unalloc"||handOf(n,"folder")||n.type==="archive"||n.type==="vol")return true;
-  return inTreeView(n);
-}
-// Объект вида дерева: вид tview или служба (email, SMS, агент экспорта) в срезе, который её показывает («Все», «Серверы»).
-// Щелчок в дереве tview не меняет (меняет только openNode), поэтому служба в срезе сверяется по срезу
-function inTreeView(n){const k=treeKind(n);return k===tview||(k==="sys"&&inSlice(n))}
-function canTreeCtxAdd(n){
-  if(handOf(n,"domain"))return true;
-  if(handOf(n,"folder"))return true;
-  if(handOf(n,"server"))return !isUnallocated(n.id);
-  return false;
-}
-function canTreeCtxDelete(n){
-  if(!n)return false;
-  if(n.type==="archive"||n.type==="vol")return false;   // у хранилища и тома своё удаление
-  if(!canDeleteNode(n))return false;
-  if(isSchemaNode(n))return true;
-  if(handOf(n,"ipsrv")||handCam(n)||handOf(n,"acfa")||isUnitNode(n))return true;
-  return isSvc(n);
-}
 // Папка хранит ссылки: очистка папки не удаляет сами объекты
 function clearFolder(folderId){
   closeTreeCtx();
@@ -565,251 +542,44 @@ function refreshUnalloc(domainId){
     toast("Список серверов обновлён");paint();
   }).catch(e=>toast(problemText(e)));
 }
-function tctxSep(){return`<div class="tctx-sep" role="separator"></div>`}
-function tctxStarIcon(){return`<span class="tctx-ic tctx-star" aria-hidden="true">${STAR_ON}</span>`}
-function tctxPlusIcon(){return`<span class="tctx-ic tctx-plus" aria-hidden="true">${lu("plus")}</span>`}
-function tctxFolderIcon(){return`<span class="tctx-ic" aria-hidden="true">${lu("folder",14)}</span>`}
-function tctxSearchIcon(){return`<span class="tctx-ic tctx-search" aria-hidden="true">${lu("search")}</span>`}
-function tctxNewTabIcon(){return`<span class="tctx-ic tctx-newtab" aria-hidden="true">${lu("square-arrow-out-up-right")}</span>`}
-function tctxItem(label,action,icon,disabled,cls,tip){
-  const ic=icon||`<span class="tctx-ic"></span>`,c=cls?` class="${cls}"`:"";
-  if(disabled)return `<button type="button" role="menuitem"${c} disabled${tip?` data-tip="${escHtml(tip)}"`:""}>${ic}<span class="tctx-lbl">${label}</span></button>`;
-  return `<button type="button" role="menuitem"${c} ${onEv("click",action)}>${ic}<span class="tctx-lbl">${label}</span></button>`;
-}
-// Опасное действие: красное, всегда последней группой меню.
-function tctxDanger(label,action,disabled){return tctxItem(label,action,null,disabled,"tctx-danger")}
-function ctxRename(id,field){
-  closeTreeCtx();
-  if(delRefuse(id))return;
-  resetTreeSel(id);
-  treeRenameIdSet(id);treeRenameFieldSet(field==="short"?"short":"name");treeRenameDraftSet(null);if(sel!==id)tabSet(tabOpen(find(id)?.n));selSet(id);setD(false);expandTo(id);renderTree();gear();
-}
-// Почему объект нельзя переименовать (запрос 111532Z, п. 1): Unit.writable объекта — есть ли там name (для короткого
-// имени — short); без writable — возможность вида rename и операция patchUnit (запрос 195811Z). "" — можно
-function renameWhy(n,field){
-  if(!n)return"";
-  if(!can("patchUnit"))return"Сервер не принимает изменения объектов";
-  const f=field==="short"?"short":"name",w=n.writableFields||unitAbsentMeta.get(n.id)?.writable;
-  if(Array.isArray(w))return w.includes(f)?"":f==="short"?"Сервер не меняет короткое имя этого объекта":"Сервер не меняет имя этого объекта";
-  const k=nodeKind(n);
-  return KINDS.has(k)&&!kindCan(k,"rename")?"Сервер не меняет имена объектов этого вида":"";
-}
-function canRenameShort(n){
-  return n&&!handOf(n,"domain")&&!handOf(n,"server")&&n.type!=="unalloc"&&!handOf(n,"det")&&!handOf(n,"folder")&&inTreeView(n);
-}
-// Правая кнопка по строке: метка data-rc, обработчик один — у #tree (data-on-contextmenu → treeRowCtx), а не onEv в каждой
-// строке. Порядок тот же: перехват onEv на документе доходит до #tree сразу за строкой, раньше rcOnContext
-function treeCtxAttr(id){return" data-rc"}
-function treeRowCtx(e){
-  const row=e.target?.closest?.("#tree>.n[data-rc]");
-  if(row)treeCtx(e,row.dataset.pick,row);
-}
-function openTreeCtx(n,xy){
-  const menu=document.getElementById("tctx");if(!menu)return;
-  const multi=treeSel.size>1&&treeSel.has(n.id);
-  const groups=[];
-  const sliceItems=!multi&&rcSliceItems(n);
-  if(sliceItems)groups.push(...sliceItems);
-  else if(multi){
-    const k=bulkSelNodes().length;
-    groups.push([
-      tctxItem(`${i18n("Изменить выбранные")} (${k})`,`closeTreeCtx();tabFirst()`,`<span class="tctx-ic">${SEL_IC}</span>`),
-      tctxItem(`${i18n("Включить")} (${k})`,`closeTreeCtx();bulkQuick('on')`),
-      tctxItem(`${i18n("Выключить")} (${k})`,`closeTreeCtx();bulkQuick('off')`)]);
-    // Папка сразу у всех отмеченных строк
-    const fids=bulkSelNodes().filter(canFolderPick).map(x=>x.id);
-    const fgrp=fids.length&&tfFolders(fids).length?[
-      tctxItem(`${i18n("Переместить в папку…")} (${fids.length})`,["tfOpen",onEv.el,fids,"move"],tctxFolderIcon()),
-      tctxItem(`${i18n("Добавить в папку…")} (${fids.length})`,["tfOpen",onEv.el,fids,"add"],tctxFolderIcon())]:[];
-    groups.push([
-      ...fgrp,
-      tctxItem(`${i18n("В избранное")} (${k})`,`favSelected()`,tctxStarIcon()),
-      tctxItem(i18n("Экспорт выборки в CSV"),`closeTreeCtx();bulkExportCsv()`),
-      tctxItem(i18n("Снять выделение"),`closeTreeCtx();clearTreeSel()`)]);
-    if(can("deleteObjects"))groups.push([tctxDanger(`${i18n("Удалить")}… (${k})`,`deleteSelected()`)]);
-  }else{
-    // Правый клик не переходит к объекту: карточка на экране остаётся. Действия, которым нужен
-    // объект на экране, сначала открывают его — act().
-    const id=n.id,act=(fn,...args)=>["ctxThen",id,fn,...args];
-    groups.push(rcGoItems(id));
-
-    // Строка дерева раскрывается по своему ключу: его знает строка, а не объект
-    const treeId=document.querySelector(`#tree .n[data-pick="${id}"][data-tid]`)?.dataset.tid;
-    if(treeId)groups.push([tctxItem(i18n("Свернуть всё внутри"),["treeCollapseBelow",treeId])]);
-
-    const add=[];
-    if(n.type==="unalloc"){
-      const k=unallocAddable(n.domainId).length;
-      if(k){const why=srvLicWhy(n.domainId,unallocAddable(n.domainId));add.push(tctxItem(`${i18n("Добавить все в домен")} (${k})`,act("addAllUnalloc",n.domainId),tctxPlusIcon(),!!why,"",why))}
-      add.push(srvAddItem(n.domainId,act("openAddServers",n.domainId)));
-    }else if(n.type==="archive"){
-      add.push(tctxItem(i18n("Добавить устройства…"),act("planOpen"),tctxPlusIcon()));
-      if(canCreateKind("volume"))add.push(tctxItem(i18n("Добавить том"),act("addVolume",id),tctxPlusIcon()));
-      if(canCreateKind("archive"))add.push(tctxItem(i18n("Создать хранилище…"),act("addArchive",id),tctxPlusIcon()));
-    }else if(handOf(n,"domain")){
-      if(needsMet(DOMAIN_TAB_NEEDS.cams))add.push(tctxItem(i18n("Добавить устройства…"),act("planOpen"),tctxPlusIcon()));
-      if(needsMet(DOMAIN_TAB_NEEDS.srvs))add.push(srvAddItem(id,act("openAddServers",id)));
-      if(canCreateKind("folder"))add.push(tctxItem(i18n("Создать папку"),act("addSubfolder",null,id),tctxPlusIcon()));
-      if(canCreateKind("archive"))add.push(tctxItem(i18n("Создать хранилище…"),act("addArchive",id),tctxPlusIcon()));
-    }else if(handOf(n,"server")&&!isUnallocated(id)){
-      add.push(tctxItem(i18n("Добавить устройства…"),act("planOpen"),tctxPlusIcon()));
-      if(WIZ.svc)add.push(tctxItem(addTreeLabel(n),act("openW","svc"),tctxPlusIcon()));
-      if(canCreateKind("archive"))add.push(tctxItem(i18n("Создать хранилище…"),act("addArchive",id),tctxPlusIcon()));
-    }else if(handOf(n,"folder")){
-      if(needsMet(DOMAIN_TAB_NEEDS.cams))add.push(tctxItem(i18n("Добавить устройства…"),act("planOpen"),tctxPlusIcon()));
-      if(canCreateKind("folder"))add.push(tctxItem(i18n("Создать подпапку"),act("addSubfolder",id),tctxPlusIcon()));
-      // Папку с подпапками — в другую папку или в корень домена
-      if(canFolderMove(n))add.push(tctxItem(i18n("Переместить папку…"),["tfFoldOpen",onEv.el,`${id}`],tctxFolderIcon()));
-    }else if(canTreeCtxAdd(n))add.push(tctxItem(addTreeLabel(n),act("openW"),tctxPlusIcon()));
-    if(WIZ.acfa&&typeIn(n,["acfa","acfa_lock","camera","ipsrv"]))add.push(tctxItem(i18n("Добавить единицу СКУД"),act("openW","unit"),tctxPlusIcon()));
-    // Пункты экрана камеры — только у узла ручного экрана: камера без vms.camera/1 — форма по схеме
-    if(n.type==="camera"&&!isSchemaNode(n))add.push(tctxItem(i18n("Добавить детекторы…"),["rcRun","detCreateOpen",id],tctxPlusIcon()));
-    groups.push(add);
-
-    const edit=[];
-    // Вырезать и вставить — тот же перенос, что пункты «Переместить…», клавишами Ctrl+X и Ctrl+V
-    if(canFolderPick(n)||canFolderMove(n))edit.push(tctxItem(`${i18n("Вырезать")}<span class="tctx-key">Ctrl+X</span>`,["ctxCut",`${id}`],`<span class="tctx-ic">${lu("scissors",14)}</span>`));
-    {const pw=cutBuf?pasteWhy(id):null;if(cutBuf)edit.push(tctxItem(tctxWhy(`${i18n("Вставить сюда")}<span class="tctx-key">Ctrl+V</span>`,pw),["ctxPaste",`${id}`],`<span class="tctx-ic">${lu("clipboard-list",14)}</span>`,!!pw))}
-    // Папка объекта — из меню строки, а не только из карточки
-    if(canFolderPick(n)){
-      edit.push(tctxItem(i18n("Переместить в папку…"),["tfOpen",onEv.el,`${id}`,"move"],tctxFolderIcon()));
-      edit.push(tctxItem(i18n("Добавить в папку…"),["tfOpen",onEv.el,`${id}`,"add"],tctxFolderIcon()));
-    }
-    if(mvCan(n))edit.push(tctxItem(i18n("Перенести к камере…"),["mvOpen",onEv.el,`${id}`],`<span class="tctx-ic">${lu("move",14)}</span>`));
-    if(handOf(n,"server")&&isUnallocated(id)){
-      const did=unallocDomainOf(id);
-      if(did)edit.push(tctxItem(i18n("Добавить в домен"),act("addToDomain",id,did)));
-    }else if(n.type!=="unalloc"){
-      const canRename=handOf(n,"domain")||handOf(n,"server")||handOf(n,"folder")||n.type==="archive"||(!handOf(n,"det")&&inTreeView(n));
-      // Недоступный пункт называет причину: writable объекта, возможность вида rename, операция patchUnit (запрос 111532Z, п. 1)
-      if(canRename){const why=renameWhy(n,"name");edit.push(tctxItem(tctxWhy(i18n("Переименовать"),why),act("ctxRename",id),"",!!why))}
-      if(canRenameShort(n)){const why=renameWhy(n,"short");edit.push(tctxItem(tctxWhy(i18n("Изменить короткое имя"),why),act("ctxRename",id,"short"),"",!!why))}
-    }
-    if(n.type==="camera"&&!isSchemaNode(n))edit.push(tctxItem(i18n("Применить настройки к другим…"),act("openCopyDialog",id),`<span class="tctx-ic">${SEL_IC}</span>`));
-    {const fa=formAllCtxItem(n,act);if(fa)edit.push(fa)}
-    // Сброс к умолчаниям модели и загрузка настроек с устройства (Axxon One: Reset). Недоступный пункт называет причину
-    cardFn(n,"acts.ctx")?.(n,act,edit);
-    if(rulePresetFor(n))edit.push(tctxItem(i18n(handOf(n,"relay")?"Создать правило с этим реле…":"Создать правило по событию…"),act("ruleFromDevice",id)));
-    if(canFav(n))edit.push(tctxItem(isFav(id)?i18n("Убрать из избранного"):i18n("В избранное"),["toggleFav",id,sel===id&&selCtx?selCtx:null],tctxStarIcon()));
-    if(n.type==="unalloc")edit.push(tctxItem(i18n("Обновить"),act("refreshUnalloc",n.domainId)));
-    groups.push(edit);
-
-    const del=[];
-    if(handOf(n,"server")&&!isUnallocated(id)&&domainOf(id))del.push(tctxDanger(i18n("Исключить из домена"),act("excludeFromDomain",id)));
-    if(handOf(n,"folder")){
-      del.push(tctxDanger(i18n("Убрать все объекты"),act("clearFolder",id)));
-      if(canDeleteKind("folder"))del.push(tctxDanger(i18n("Удалить папку"),act("deleteFolder",id)));
-    }
-    if(n.type==="archive"&&canDeleteKind("archive"))del.push(tctxDanger(i18n("Удалить хранилище"),act("deleteArchive",id)));
-    if(n.type==="vol"&&canDeleteKind("volume")){
-      const vw=volDelWhy(volById(id));
-      del.push(tctxDanger(tctxWhy(i18n("Удалить том"),vw),act("deleteVolume",id),!!vw));
-    }
-    if(handOf(n,"domain")&&canDeleteKind("domain"))del.push(tctxDanger(i18n("Удалить домен"),act("deleteDomain",id),!canDeleteDomain()));
-    if(canTreeCtxDelete(n))del.push(tctxDanger(i18n("Удалить"),act("deleteTreeNode",id)));
-    groups.push(del);
-  }
-  rcShow(groups.filter(g=>g.length).map(g=>g.join("")).join(tctxSep()),xy);
-}
-function rcGoItems(id){
-  return[...(sel===id?[]:[tctxItem(i18n("Открыть"),["rcOpenNode",id],null,false,"tctx-default")]),
-    tctxItem(i18n("Открыть в новой вкладке"),`ctxOpenNewTab('${id}')`,tctxNewTabIcon())];
-}
-// В срезе показаны только его объекты: контейнер в «Детекторах» и «Хранилищах» предлагает только их.
-function rcSliceItems(n){
-  const id=n.id;
-  // «Все параметры» — общая форма вида, как в меню openTreeCtx: в каждом коротком меню среза, где у объекта она есть
-  const fa=formAllCtxItem(n,(fn,...args)=>["ctxThen",id,fn,...args]),faG=fa?[fa]:[];
-  if(handOf(n,"det")){
-    const cam=find(id)?.p;
-    // Создать поддетектор — первым пунктом после «Открыть»: в дереве нет постоянной строки «Создать…»
-    return[rcGoItems(id),
-      [...(dwHasSubs(n)?[tctxItem(i18n("Создать поддетектор…"),["rcRun","dwSubCreate",id],tctxPlusIcon())]:[]),
-       ...(rulePresetFor(n)?[tctxItem(i18n("Создать правило по событию…"),["rcRun","ruleFromDevice",id])]:[]),
-       ...faG],
-      canFav(n)?[tctxItem(isFav(id)?i18n("Убрать из избранного"):i18n("В избранное"),["toggleFav",id,sel===id&&selCtx?selCtx:null],tctxStarIcon())]:[],
-      cam?[tctxDanger(`${i18n("Удалить")}…`,["rcRun","deleteDetector",cam.id,id])]:[]];
-  }
-  if(slice==="det"&&handCam(n))return[rcGoItems(id),[tctxItem(i18n("Добавить детекторы…"),["rcRun","detCreateOpen",id],tctxPlusIcon())],faG];
-  if(slice==="det"&&typeIn(n,["domain","server","folder","nofolder","unalloc"]))
-    return[rcGoItems(id),[tctxItem(i18n("Добавить детекторы…"),["rcRun","detCreateOpen"],tctxPlusIcon())].concat(WIZ.detsrv&&handOf(n,"server")?[tctxItem(i18n("Добавить на сервер…"),["rcRun","detSrvAdd",id],tctxPlusIcon())]:[]),faG];
-  if(slice==="arch"&&(handOf(n,"domain")||handOf(n,"server"))){
-    const own=handOf(n,"server")?serverArchives(id):[];
-    // Кнопки «Исключить из домена» внизу карточки нет: пункт есть в «Ещё» на всех срезах с карточкой сервера, и в этом тоже
-    const excl=handOf(n,"server")&&!isUnallocated(id)&&domainOf(id)?[tctxDanger(i18n("Исключить из домена"),["rcRun","excludeFromDomain",id])]:[];
-    return[rcGoItems(id),
-      canCreateKind("archive")?[tctxItem(i18n("Создать хранилище…"),["rcRun","addArchive",id],tctxPlusIcon())]:[],
-      faG,
-      [...(own.length===1?[tctxDanger(`${i18n("Удалить хранилище")} «${escHtml(locName(own[0]))}»…`,["rcRun","deleteArchive",own[0].id])]:[]),...excl]];
-  }
-  return null;
-}
-function rcDetKind(k,xy,el){
-  const here=detListOn()&&dl.kind===k;
-  rcShow([...(here?[]:[tctxItem(i18n("Открыть"),["rcRun","detKindPick",k],null,false,"tctx-default"),tctxSep()]),
-    tctxItem(i18n("Добавить детекторы…"),["rcDetAdd",k],tctxPlusIcon())].join(""),xy);
-  rcMark(el);
-}
-function rcDetAdd(k){closeTreeCtx();if(dl.kind!==k){dl.kind=k;if(detListOn())paint()}detCreateOpen()}
-function rcRun(fn,...args){closeTreeCtx();onFn(fn)(...args)}
-function treeCtx(e,id,row){
-  if(rcNative(e))return;
-  e.preventDefault();e.stopPropagation();
-  if(app!=="hw")return;
-  const f=find(id);if(!f||!canTreeCtx(f.n))return;
-  openTreeCtx(f.n,rcPoint(e));
-  rcMark(row||e.currentTarget?.closest?.(".n")||e.currentTarget);
-  if(rcByKey(e))rcFocusFirst();
-}
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
-onReg({addSubfolder,card,cardMore,clearFolder,ctxRename,deleteFolder,deleteTreeNode,rcDetAdd,rcRun,refreshUnalloc,
-  toggleMainFull,togglePropsIpsOpen,treeCtx,treeRowCtx,vis,xpApply,xpBlocksDefault,xpBoxNum,xpColorText,xpDomSet,
-  xpDown,xpFile,xpFileOff,xpFileUndo,xpFocus,xpKey,xpPick,xpReset,xpSet,xpZoomClose,xpZoomKey,xpZoomMask,xpZoomOpen});
+onReg({addSubfolder,card,cardMore,clearFolder,deleteFolder,deleteTreeNode,refreshUnalloc,toggleMainFull,
+  togglePropsIpsOpen,vis,xpApply,xpBlocksDefault,xpBoxNum,xpColorText,xpDomSet,xpDown,xpFile,xpFileOff,xpFileUndo,
+  xpFocus,xpKey,xpPick,xpReset,xpSet,xpZoomClose,xpZoomKey,xpZoomMask,xpZoomOpen});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
-import {app,CHEV_BTN,group,i18n,ic,locName,lu,onEv,onFn,onListen,onReg,open,OPT_GROUPS,propsIpsOpen,searchMatchCache,
-  sel,selFolder,selFolderSet,selSet,slice,STAR_OFF,STAR_ON,sys,sysOpts,tabSet,treeMatchCache,treeRenameFieldSet,
-  treeRenameIdSet,treeSel,tview,TW_OPEN,TW_SHUT,uiLang,WIZ} from "./boot.js";
-import {API,can,canCreateKind,canDeleteKind,canDeleteNode,cardFn,domains,folderNode,handCam,handOf,hwApplyUnit,hwVer,
-  isSchemaNode,isUnitNode,kindCan,KINDS,kindToCreate,nodeKind,typeIn,unitRec,unitsAll,unitsCreate,
-  unitsStepsNow} from "./data-kinds.js";
-import {folderClear,formAllCtxItem,hwApplyFolder,hwApplyServer,hwRemoveFolder,nodeFieldOff,problemText,schemaAddBtn,
-  unitAbsentMeta,unitProps} from "./schema-forms.js";
+import {app,CHEV_BTN,group,i18n,ic,locName,lu,onEv,onListen,onReg,open,OPT_GROUPS,propsIpsOpen,searchMatchCache,sel,
+  selFolder,selFolderSet,selSet,slice,STAR_OFF,STAR_ON,sys,sysOpts,tabSet,treeMatchCache,treeRenameFieldSet,
+  treeRenameIdSet,TW_OPEN,TW_SHUT,uiLang} from "./boot.js";
+import {API,can,domains,folderNode,handCam,handOf,hwApplyUnit,hwVer,isSchemaNode,KINDS,kindToCreate,nodeKind,unitRec,
+  unitsAll,unitsCreate,unitsStepsNow} from "./data-kinds.js";
+import {folderClear,hwApplyFolder,hwApplyServer,hwRemoveFolder,nodeFieldOff,problemText,schemaAddBtn,unitAbsentMeta,
+  unitProps} from "./schema-forms.js";
 import {bridgeT} from "./subsystem-pages.js";
-import {DOMAIN_TAB_NEEDS,folderById,folderDomain,folderParent,folders,foldersOfDevice,needsMet,serverArchives,
-  srvAddItem,srvLicWhy,volById} from "./system-model.js";
-import {ACFA_NODE_IDS,cam,domainOf,find,hwIdxDrop,isUnallocated,kids,resetUnallocDisplay,unallocDomainOf,
+import {DOMAIN_TAB_NEEDS,folderById,folderDomain,folderParent,folders,foldersOfDevice,
+  needsMet} from "./system-model.js";
+import {ACFA_NODE_IDS,cam,find,hwIdxDrop,isUnallocated,kids,resetUnallocDisplay,
   unallocId} from "./automation-server.js";
-import {canDeleteDomain,draftDelSentence} from "./drafts.js";
-import {DEV_ERR,devErr,filtKey,infraNoSignalLabel,inSlice,isSignalOnly,isSvc,nodeStatus,selfInView,
-  treeKind} from "./net-poll.js";
-import {askConfirm,closeDomainPop,closeTreeCtx,displayNameHtml,escHtml,mainHd,matchesSearch,setD,toast,
-  treeRenameDraftSet} from "./nav-toasts.js";
-import {canFav,fs,isFav,paintMain,pick,renderTree} from "./tree.js";
-import {resetTreeSel,selCtx} from "./tree-rows.js";
+import {draftDelSentence} from "./drafts.js";
+import {DEV_ERR,devErr,filtKey,infraNoSignalLabel,isSignalOnly,isSvc,nodeStatus,selfInView} from "./net-poll.js";
+import {askConfirm,closeDomainPop,closeTreeCtx,displayNameHtml,escHtml,mainHd,matchesSearch,setD,
+  toast} from "./nav-toasts.js";
+import {canFav,fs,isFav,paintMain,pick} from "./tree.js";
+import {selCtx} from "./tree-rows.js";
 import {expandTo} from "./tree-nav.js";
-import {folderDeviceIds,gear,plural,tabOpen} from "./tree-slices.js";
-import {tctxWhy,unallocAddable} from "./devices.js";
-import {canFolderMove,canFolderPick,cutBuf,pasteWhy,tfFolders} from "./folders.js";
-import {detListOn,dl,dwHasSubs} from "./detectors.js";
-import {detCreateOpen} from "./detector-wizard.js";
-import {mvCan} from "./video.js";
+import {canTreeCtx,canTreeCtxDelete,openTreeCtx,treeRenameDraftSet} from "./tree-menu.js";
+import {folderDeviceIds,gear,plural} from "./tree-slices.js";
 import {form} from "./server-props.js";
-import {rulePresetFor} from "./schedules-modes.js";
 import {OPT_OBSERVED,optSame,optShownDomains} from "./access-groups.js";
 import {flashSetting,optDpLoad,optPaint,optScopeLine} from "./system-pages.js";
-import {volDelWhy} from "./storage.js";
 import {deviceIdentifierValue,paint} from "./device-add.js";
-import {bulkSelNodes,busyRefuse,rcByKey,rcFocusFirst,rcMark,rcNative,rcPoint,rcShow,SEL_IC} from "./shell.js";
+import {busyRefuse} from "./shell.js";
 import {asstFileSize,bulkBusyGuard} from "./assistant.js";
-import {confirmDeleteNodes,delRefuse,pendingDelHas,scheduleDelete} from "./queue.js";
-export {addSubfolder,addTreeLabel,bdg,canInspectorAdd,canRenameShort,canTreeCtx,canTreeCtxAdd,canTreeCtxDelete,
-  canWizardAdd,card,cardMore,cardMoreBtn,clearFolder,ctxRename,deleteFolder,deleteTreeNode,detDeleteBtn,favCardBtn,
-  folderAdded,folderCreate,fullCardBtn,inspectorAddBtn,inTreeView,ipsrvObjTreeHtml,lanHost,mainFull,openTreeCtx,
-  rcDetAdd,rcDetKind,rcGoItems,rcRun,rcSliceItems,refreshUnalloc,renameWhy,setMainFull,tctxDanger,tctxFolderIcon,
-  tctxItem,tctxNewTabIcon,tctxPlusIcon,tctxSearchIcon,tctxSep,tctxStarIcon,toggleMainFull,togglePropsIpsOpen,treeCtx,
-  treeCtxAttr,treeRowCtx,vis,XP_BLOCK_IDS,XP_BLOCKS_10,XP_BOX_N,XP_FILE,XP_FILE_MAX,XP_STYLE_N,xpApply,xpBlocksDef,
-  xpBlocksDefault,xpBox,xpBoxNum,xpBoxSet,xpBusy,xpColorText,xpCur,xpDiff,xpDomain,xpDomId,xpDomSet,xpDown,xpDraft,
-  xpDrafts,xpErr,xpFile,xpFileHtml,xpFileOff,xpFileUndo,xpFileUrl,xpFocus,xpFonts,xpFontText,xpFootHtml,xpFormHtml,
-  xpImgErr,xpImgWatch,xpKey,xpLink,xpLinkAsk,xpLinkBad,xpLinkExp,xpNum,xpPick,xpPosHtml,xpPosText,xpPre,xpProblem,
-  xpReset,xpRoot,xpSchema,xpSel,xpSel1,xpSet,xpSheetHtml,xpSrv,xpUI,xpUrl,xpZoom,xpZoomClose,xpZoomKey,xpZoomMask,
-  xpZoomOpen,xpZoomPaint};
+import {confirmDeleteNodes,pendingDelHas,scheduleDelete} from "./queue.js";
+export {addSubfolder,addTreeLabel,bdg,canInspectorAdd,canWizardAdd,card,cardMore,cardMoreBtn,clearFolder,deleteFolder,
+  deleteTreeNode,detDeleteBtn,favCardBtn,folderAdded,folderCreate,fullCardBtn,inspectorAddBtn,ipsrvObjTreeHtml,
+  lanHost,mainFull,refreshUnalloc,setMainFull,toggleMainFull,togglePropsIpsOpen,vis,XP_BLOCK_IDS,XP_BLOCKS_10,
+  XP_BOX_N,XP_FILE,XP_FILE_MAX,XP_STYLE_N,xpApply,xpBlocksDef,xpBlocksDefault,xpBox,xpBoxNum,xpBoxSet,xpBusy,
+  xpColorText,xpCur,xpDiff,xpDomain,xpDomId,xpDomSet,xpDown,xpDraft,xpDrafts,xpErr,xpFile,xpFileHtml,xpFileOff,
+  xpFileUndo,xpFileUrl,xpFocus,xpFonts,xpFontText,xpFootHtml,xpFormHtml,xpImgErr,xpImgWatch,xpKey,xpLink,xpLinkAsk,
+  xpLinkBad,xpLinkExp,xpNum,xpPick,xpPosHtml,xpPosText,xpPre,xpProblem,xpReset,xpRoot,xpSchema,xpSel,xpSel1,xpSet,
+  xpSheetHtml,xpSrv,xpUI,xpUrl,xpZoom,xpZoomClose,xpZoomKey,xpZoomMask,xpZoomOpen,xpZoomPaint};

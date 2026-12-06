@@ -3443,7 +3443,8 @@ import {aside,askAddWithoutCredentials,askConfirm,escHtml,hlText,matchWords,miss
   syncHeaderLoad,toast,wizOpen} from "./nav-toasts.js";
 import {fld,fs,hwFlashLanding,mainSeen,renderFavs,renderTree,renderTreeSoon,restoreView,syncDomainChrome,
   viewState} from "./tree.js";
-import {lanHost,refreshUnalloc,tctxItem,tctxPlusIcon,vis,xpZoom,xpZoomClose} from "./export-template.js";
+import {tctxItem,tctxPlusIcon} from "./tree-menu.js";
+import {lanHost,refreshUnalloc,vis,xpZoom,xpZoomClose} from "./export-template.js";
 import {found,gear,learnUI,pagerHtml,pageSlice,plural,resetPage} from "./tree-slices.js";
 import {buildDeviceCsvText,lan,lanBindOf,lanDomainOf,lanIsFolder,lanNetRow,lanOpenWizard,lanPrefill,lanSysDevices,
   lanTargets,listFound,listQ,listSearchHtml,resolveGroupIdFromName} from "./tables.js";
