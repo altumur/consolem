@@ -144,6 +144,10 @@ with tempfile.TemporaryDirectory(prefix="check-stamp-hook-", dir=TMP) as base:
     after = get(a, "index.html")
     ok(c == 0 and after != before and fresh(a), "Edit js/a.js: метки обновлены (%s)" % out.strip())
     ok(bare(after) == bare(before), "Edit js/a.js: в index.html изменились только метки")
+    import hashlib
+    ha = hashlib.sha256(get(a, "js/a.js").encode()).hexdigest()[:8]
+    ok('"./js/a.js": "./js/a.js?v=%s"' % ha in after and 'src="js/a.js?v=%s"' % ha in after,
+       "Edit js/a.js: строка import map получила ту же метку, что тег (docs/esm-plan.md, шаг 5)")
     ok(js and "index.html" in json.dumps(js, ensure_ascii=False), "Edit js/a.js: хук говорит, что index.html обновлён")
     c, out, js = hook("post", edit(a, os.path.join(a, "js/a.js")))
     ok(c == 0 and get(a, "index.html") == after and not out.strip(), "повтор после той же правки: ничего не меняет и молчит")

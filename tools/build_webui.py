@@ -12,6 +12,8 @@ api/requests/2026-10-29-184430Z-w2c-webui-csp-request.md): код — тольк
     (относительно страницы: страница /backend/, API /backend/api/…), по 401 уходит на
     <meta name="consolem-login" content="../">;
   - у ссылок на файлы — ?v=<начало SHA-256>, чтобы браузер не взял старый файл из кэша;
+  - import map index.html (встроенный <script type="importmap">, его пишет tools/stamp.py) из страницы уходит: под этой
+    CSP встроенная map не выполняется (опыт 2026-12-06, docs/esm-plan.md, шаг 5), а app.js — один обычный скрипт;
   - learn-catalog.json — каталог учебных глав для бэкенда VMS (запрос w2c, ADR-VMS-0004): его пишет
     node tools/learn_catalog.mjs из тех же tour.js и tour-demos.js, что идут в сборку (нужен Node.js). Без обучения —
     тот же файл с available:false и пустым topics: потребитель видит, что запустить материал здесь нельзя.
@@ -119,6 +121,15 @@ def replace_code_tags(page, app_tag):
     return page
 
 
+IMPORT_MAP_RE = re.compile(r"""[ \t]*<script\b[^>]*\btype\s*=\s*["']importmap["'][^>]*>.*?</script>[ \t]*\n?""", re.I | re.S)
+
+
+def strip_import_map(page):
+    """Страница без import map: под CSP консоли встроенный <script type="importmap"> заблокирован (нарушение политики),
+    а склейке app.js он не нужен."""
+    return IMPORT_MAP_RE.sub("", page)
+
+
 def inline_css(rel, seen=()):
     """CSS-файл с @import, развёрнутыми на место; пути url() — относительно корня сборки."""
     css = read(rel)
@@ -222,6 +233,7 @@ def build(out, learn=True):
         page = page.replace(m.group(0), "\n", 1)
     page = page.replace(link, f'<link rel="stylesheet" href="app.css?v={ver("app.css")}">', 1)
     page = re.sub(r"<!-- API: контракт.*?-->\n", "", page)
+    page = strip_import_map(page)
     for src, target in scripts.items():
         tag = f'<script src="{src}"></script>'
         if target and target[0] not in files:

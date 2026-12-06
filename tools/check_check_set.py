@@ -100,6 +100,58 @@ with tmpdir() as d:
     subprocess.run([sys.executable, os.path.join(ROOT, "tools", "stamp.py"), os.path.join(d, "index.html")], capture_output=True, text=True)
     ok(run(d)[0] == 0, "после stamp.py снова код 0")
 
+# ── import map: stamp.py пишет её по тегам js/ (не css/), check_set сверяет как метку ──
+with tmpdir() as d:
+    make(d)
+    page = os.path.join(d, "index.html")
+    subprocess.run([sys.executable, os.path.join(ROOT, "tools", "stamp.py"), page], capture_output=True, text=True)
+    html = get(d, "index.html")
+    maps = stamp.import_maps(html)
+    ha, hb = stamp.file_hash(os.path.join(d, "js/a.js")), stamp.file_hash(os.path.join(d, "js/b.js"))
+    ok(len(maps) == 1 and maps[0][2] == {"./js/a.js": "./js/a.js?v=" + ha, "./js/b.js": "./js/b.js?v=" + hb},
+       "import map: строка на каждый файл js/ с той же меткой, что у тега; css/ и api/ — нет (%s)" % (maps and maps[0][2]))
+    ok(html.index('type="importmap"') < html.index('src="js/a.js') and html.index('type="importmap"') > html.index('src="api/x.js'),
+       "import map — перед первым тегом js/, после прочих скриптов страницы")
+    ok(html.count("\n") == HTML.count("\n") + 6, "import map — по строке на файл (4 строки обвязки + 2 файла)")
+    rc = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "stamp.py"), page], capture_output=True, text=True)
+    ok(get(d, "index.html") == html and "свежие" in rc.stdout, "повторный stamp.py map не меняет (%s)" % rc.stdout.strip())
+    # map не равна тегам — отказ, как устаревшая метка; stamp.py пишет её заново
+    for what, spoil in (("устарела строка", lambda h: h.replace('"./js/b.js?v=' + hb, '"./js/b.js?v=00000000')),
+                        ("строки нет", lambda h: h.replace('"./js/a.js": "./js/a.js?v=%s",\n' % ha, "")),
+                        ("лишняя строка", lambda h: h.replace('{"imports": {\n', '{"imports": {\n"./js/zz.js": "./js/zz.js?v=12345678",\n')),
+                        ("map нет", lambda h: h[:h.index('<script type="importmap">')] + h[h.index("</script>", h.index("importmap")) + 10:]),
+                        ("не JSON", lambda h: h.replace('{"imports": {', '{"imports": {,'))):
+        bad = spoil(html)
+        ok(bad != html, "import map: %s — порча собрана" % what)
+        put(d, "index.html", bad)
+        c, out = run(d)
+        ok(c == 1 and "import map" in out and "stamp.py" in out, "import map: %s — отказ check_set с подсказкой (%s)" % (what, out.strip().split("\n")[0]))
+        rc = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "stamp.py"), page, "--check"], capture_output=True, text=True)
+        ok(rc.returncode == 1 and "import map" in rc.stdout, "import map: %s — stamp.py --check код 1" % what)
+        subprocess.run([sys.executable, os.path.join(ROOT, "tools", "stamp.py"), page], capture_output=True, text=True)
+        ok(get(d, "index.html") == html, "import map: %s — stamp.py пишет её заново, как была" % what)
+    # две map — отказ: какая из них верна, не решить
+    put(d, "index.html", html.replace("<body>", '<body>\n<script type="importmap">{"imports": {}}</script>'))
+    c, out = run(d)
+    ok(c == 1 and "import map" in out, "две import map — отказ (%s)" % out.strip())
+    # map в комментарии — не map
+    put(d, "index.html", html.replace("<body>", '<body>\n<!-- <script type="importmap">{"imports": {}}</script> -->'))
+    ok(run(d)[0] == 0, "import map в комментарии не считается")
+    # правка только меток (и map) — не правка ядра: index_lock снимает метки и в значениях map
+    import index_lock
+    ok(index_lock.unstamp(html.encode()) == index_lock.unstamp(html.replace(hb, "0badf00d").encode())
+       and b'"./js/b.js": "./js/b.js"' in index_lock.unstamp(html.encode()),
+       "index_lock.unstamp: метка в значении import map — тоже метка (правка только меток не берёт замок ядра)")
+    ok(index_lock.unstamp_piece(b'"./js/b.js?v=1234abcd",') == b'"./js/b.js",', "index_lock.unstamp_piece: кусок строки map без метки")
+    ok(split.bare_stamps('"./cards/x.js": "./cards/x.js?v=1234abcd"') == '"./cards/x.js": "./cards/x.js"',
+       "split.bare_stamps: снимает метку в значении import map (конфликт только в map снимает stamp.py)")
+    # конфликт только в строках map — снимает stamp.py
+    a_line = '"./js/a.js": "./js/a.js?v=%s",' % ha
+    put(d, "index.html", html.replace(a_line + "\n", "<<<<<<< HEAD\n" + a_line.replace(ha, "11111111") + "\n=======\n"
+                                      + a_line.replace(ha, "22222222") + "\n>>>>>>> 1a2b3c4 (Карточка)\n"))
+    rc = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "stamp.py"), page], capture_output=True, text=True)
+    ok(rc.returncode == 0 and get(d, "index.html") == html, "конфликт только в строках import map — stamp.py снял (%s)" % rc.stdout.strip())
+
 # ── конфликт меток после rebase: stamp.py снимает, если стороны равны без ?v=; иначе отказ ──
 def conflict(ours, theirs, base=None):
     lines = ["<<<<<<< HEAD"] + ours + (["||||||| base"] + base if base is not None else []) + ["======="] + theirs + [">>>>>>> 1a2b3c4 (Карточка)"]
@@ -123,7 +175,7 @@ with tmpdir() as d:
         got = get(d, "index.html")
         ok(rc.returncode == 0 and "<<<<<<<" not in got and "=======" not in got and ">>>>>>>" not in got,
            "stamp.py: конфликт только в метках (%s) снят (%s)" % (what, rc.stdout.strip()))
-        ok(stamp.stale(os.path.join(d, "index.html")) == [] and split.bare_stamps(got) == HTML,
+        ok(stamp.stale(os.path.join(d, "index.html")) == [] and split.bare_stamps(got) == split.bare_stamps(stamp.stamped(os.path.join(d, "index.html"), HTML)[0]),
            "stamp.py: после снятия конфликта (%s) метки свежие, остальной текст как без конфликта" % what)
     bad = HTML.replace(TAG_A + '"></script>\n', conflict([TAG_A + '?v=11111111"></script>'],
                                                           [TAG_A + '?v=22222222"></script>', '<script src="js/c.js"></script>']))

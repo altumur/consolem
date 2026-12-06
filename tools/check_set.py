@@ -4,7 +4,7 @@
 Отказы:
   — маркеры конфликта git в странице (прямой отказ, до остальных проверок; конфликт только в метках
     снимает python3 tools/stamp.py);
-  — устаревшая метка ?v= (только index.html; чинит python3 tools/stamp.py);
+  — устаревшая метка ?v= и import map, которая не равна тегам (только index.html; чинит python3 tools/stamp.py);
   — повтор const/let/class между файлами набора (SyntaxError при загрузке) и function (у классических
     скриптов молча побеждает последний);
   — прототип нового вида: список тегов кода не равен списку index.html с заменой на proto-NN/…
@@ -425,9 +425,9 @@ def scope_errors(page, allow=SCOPE_ALLOW, root=None):
 def stamp_errors(page):
     out = []
     for rel, old, new in stamp.stale(page):
-        out.append("устарела метка %s: %s, нужна %s" % (rel, "?v=" + old if old else "нет", "?v=" + new))
+        out.append(stamp.change_text(rel, old, new))
     if out:
-        out.append("   python3 tools/stamp.py — переписать метки")
+        out.append("   python3 tools/stamp.py — переписать метки и import map")
     return out
 
 

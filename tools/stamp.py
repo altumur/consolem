@@ -3,13 +3,21 @@
 js/, css/ или cards/ — первые 8 знаков sha256 байт файла. Новый index.html просит новые адреса, и
 браузер не берёт старый код из кэша. У прототипов меток нет: инструмент ничего не делает.
 
+Import map с теми же метками (docs/esm-plan.md, шаг 5): встроенный <script type="importmap"> перед первым тегом
+js/ или cards/ — по строке на файл набора js/ и cards/ в порядке тегов, «"./js/x.js": "./js/x.js?v=<метка>"». У ES-модуля
+своих меток в import нет: «import … from "./x.js"» внутри модуля просит адрес без метки, а тег — с меткой; без map
+браузер выполнил бы файл дважды (два экземпляра состояния). Map — то же, что теги: её пишет только stamp.py, по
+тегам; устаревшая, лишняя строка или map, которой нет, — то же, что устаревшая метка (check_set.py — отказ).
+Пока скрипты обычные, map ничего не делает. Под CSP «script-src 'self'» (WebUI) встроенная map не выполняется —
+сборка tools/build_webui.py её убирает (опыт 2026-12-06: docs/esm-plan.md, шаг 5).
+
   python3 tools/stamp.py [СТРАНИЦА]          записать метки (по умолчанию index.html)
   python3 tools/stamp.py [СТРАНИЦА] --check  только проверить: код 1 и список устаревших
 
-Правят только метки: остальное в строке остаётся как было. Файлы api/, assets/ — без метки.
+Правят только метки и import map: остальное в строке остаётся как было. Файлы api/, assets/ — без метки.
 
 Конфликт меток после git rebase/merge: если в index.html маркеры конфликта (<<<<<<< ======= >>>>>>>) и
-стороны каждого куска равны без ?v=, stamp.py берёт одну сторону и ставит метки заново (затем
+стороны каждого куска равны без ?v= (и в import map), stamp.py берёт одну сторону и ставит метки и map заново (затем
 git add index.html и git rebase --continue). Конфликт не только в метках — отказ, код 1, файл не меняется.
 """
 import hashlib
@@ -25,6 +33,79 @@ import split  # noqa: E402
 STAMPED = re.compile(r"(?:js|css|cards)/")
 ATTR_RE = {"script": re.compile(r"""(\bsrc\s*=\s*["'])(%s)(?:\?[^"']*)?(["'])""" % page_set.CODE_PATH, re.I),
            "link": re.compile(r"""(\bhref\s*=\s*["'])(%s)(?:\?[^"']*)?(["'])""" % page_set.CODE_PATH, re.I)}
+
+
+# Import map страницы: встроенный <script type="importmap">…</script> (вне комментариев)
+IMAP_RE = re.compile(r"""<script\b[^>]*\btype\s*=\s*["']importmap["'][^>]*>(.*?)</script>""", re.I | re.S)
+# Модули набора — файлы js/ и cards/ (css/ — не модуль)
+MODULE_PATH = re.compile(r"(?:js|cards)/")
+IMAP_LABEL = "import map: "
+
+
+def import_map_text(entries, indent=""):
+    """Текст import map: по строке на файл, [(ключ, адрес)] по порядку. Ключ и адрес — пути от страницы с «./»."""
+    rows = ['%s"./%s": "./%s"' % (indent, k, v) for k, v in entries]
+    return "\n".join(['%s<script type="importmap">' % indent, '%s{"imports": {' % indent]
+                     + [r + ("," if i < len(rows) - 1 else "") for i, r in enumerate(rows)]
+                     + ["%s}}" % indent, "%s</script>" % indent])
+
+
+def import_maps(html):
+    """[(начало, конец, {ключ: адрес} или None — не разобрать)] import map страницы вне комментариев."""
+    import json
+    comments = [m.span() for m in page_set.COMMENT_RE.finditer(html)]
+    out = []
+    for m in IMAP_RE.finditer(html):
+        if any(a <= m.start() < b for a, b in comments):
+            continue
+        try:
+            data = json.loads(m.group(1))
+            imp = data.get("imports") if isinstance(data, dict) else None
+            imp = imp if isinstance(imp, dict) else None
+        except ValueError:
+            imp = None
+        out.append((m.start(), m.end(), imp))
+    return out
+
+
+def _with_map(html, entries, changes):
+    """Текст страницы с import map по entries [(путь, путь?v=…)]; changes пополняется строками map, которые
+    расходятся: (IMAP_LABEL + ключ, было или None, стало или None)."""
+    maps = import_maps(html)
+    if len(maps) > 1:
+        raise page_set.PageSetError("в странице %d import map — нужна одна (её пишет tools/stamp.py)" % len(maps))
+    want = {"./" + k: "./" + v for k, v in entries}
+    old = maps[0][2] if maps else {}
+    if old is None:
+        old = {}
+        changes.append((IMAP_LABEL + "не разобрать JSON", None, None))
+
+    def ver(v):
+        return v.split("?v=", 1)[1] if isinstance(v, str) and "?v=" in v else (None if v is None else "")
+    for k, v in want.items():
+        if old.get(k) != v:
+            changes.append((IMAP_LABEL + k, ver(old.get(k)), ver(v)))
+    for k in old:
+        if k not in want:
+            changes.append((IMAP_LABEL + k, ver(old[k]), None))
+    if maps:
+        a, b = maps[0][:2]
+        ls = html.rfind("\n", 0, a) + 1
+        indent = html[ls:a] if not html[ls:a].strip() else ""
+        return html[:a] + import_map_text(entries, indent)[len(indent):] + html[b:]
+    if not entries:
+        return html
+    # map нет: перед строкой первого тега js/ или cards/
+    first = None
+    for m in page_set.TAG_RE.finditer(html):
+        s = page_set.SRC_RE.search(m.group(2)) if m.group(1).lower() == "script" else None
+        if s and MODULE_PATH.match(s.group(1)) and not any(a <= m.start() < b for a, b in
+                                                           [x.span() for x in page_set.COMMENT_RE.finditer(html)]):
+            first = m.start()
+            break
+    ls = html.rfind("\n", 0, first) + 1
+    indent = html[ls:first] if not html[ls:first].strip() else ""
+    return html[:ls] + import_map_text(entries, indent) + "\n" + html[ls:]
 
 
 CONFLICT_RE = re.compile(r"^(?:<{7}|>{7})(?: |$)|^={7}$|^\|{7}(?: |$)", re.M)
@@ -74,7 +155,8 @@ def file_hash(path):
 
 
 def stamped(page, html=None, read=None):
-    """(новый текст страницы, [(путь, было, стало)]) — было None, если метки не было. html — текст
+    """(новый текст страницы, [(путь, было, стало)]) — было None, если метки не было; строки import map — с путём
+    «import map: ./js/x.js» (стало None — лишняя строка). html — текст
     страницы вместо файла (например, после снятия конфликта); read(путь) — байты файла кода вместо файла
     рядом со страницей (например, из индекса git перед коммитом), None — файла нет."""
     if html is None:
@@ -86,6 +168,7 @@ def stamped(page, html=None, read=None):
     base = os.path.dirname(os.path.abspath(page))
     comments = [m.span() for m in page_set.COMMENT_RE.finditer(html)]
     changes = []
+    entries = []  # [(путь, путь?v=…)] модулей набора по порядку тегов — для import map
 
     def tag(m):
         if any(a <= m.start() < b for a, b in comments):
@@ -111,10 +194,22 @@ def stamped(page, html=None, read=None):
         old = re.search(r"\?v=([^\"']*)", am.group(0))
         if (old.group(1) if old else None) != new.split("=")[1]:
             changes.append((rel, old.group(1) if old else None, new.split("=")[1]))
+        if name == "script" and MODULE_PATH.match(rel) and rel not in dict(entries):
+            entries.append((rel, new))
         attrs2 = attrs[:am.start()] + am.group(1) + new + am.group(3) + attrs[am.end():]
         return "<%s%s>" % (m.group(1), attrs2)
 
-    return page_set.TAG_RE.sub(tag, html), changes
+    text = page_set.TAG_RE.sub(tag, html)
+    return _with_map(text, entries, changes), changes
+
+
+def change_text(rel, old, new):
+    """Строка о расхождении: устаревшая метка или строка import map."""
+    if rel.startswith(IMAP_LABEL) and new is None and old is None:
+        return "import map не разобрать (не JSON): stamp.py напишет её заново"
+    if rel.startswith(IMAP_LABEL) and new is None:
+        return "лишняя строка %s (тега такого файла нет)" % rel
+    return "устарела метка %s: %s, нужна %s" % (rel, "?v=" + old if old else "нет", "?v=" + new)
 
 
 def stale(page):
@@ -145,14 +240,15 @@ def main(argv):
         text, changes = stamped(page, orig)
         if check:
             for rel, old, new in changes:
-                print("устарела метка %s: %s, нужна %s" % (rel, old or "нет", new))
+                print(change_text(rel, old, new))
             if changes:
-                print("python3 tools/stamp.py — переписать метки")
+                print("python3 tools/stamp.py — переписать метки и import map")
             return 1 if changes else 0
         if changes:
             with open(page, "w", encoding="utf-8", newline="") as f:
                 f.write(text)
-        print("метки: изменено %d" % len(changes) if changes else "метки свежие")
+        nmap = sum(1 for r, _, _ in changes if r.startswith(IMAP_LABEL))
+        print("метки: изменено %d, строк import map: %d" % (len(changes) - nmap, nmap) if changes else "метки свежие")
     except (OSError, UnicodeDecodeError) as e:
         print("Ошибка: не прочитать %s: %s" % (page, e))
         return 1

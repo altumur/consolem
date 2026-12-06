@@ -61,8 +61,18 @@ def load(path):
         return f.read().replace("\r\n", "\n").split("\n")
 
 
+# <script type="…"> не код: import map (tools/stamp.py), JSON, text/plain. Код — без type, text/javascript, module
+SCRIPT_TYPE = re.compile(r"""\btype\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""", re.I)
+
+
+def not_js(tag):
+    """Открывающий <script …> с type, который не код (importmap, application/json, text/plain)."""
+    m = SCRIPT_TYPE.search(tag)
+    return bool(m) and next(g for g in m.groups() if g is not None).strip().lower() not in ("", "text/javascript", "module")
+
+
 def regions(lines, path):
-    """Номера строк (с 1) блоков <style> и встроенных <script> без src."""
+    """Номера строк (с 1) блоков <style> и встроенных <script> без src (import map и прочие не-JS type — не код)."""
     if is_js(path):
         return [], [(1, len(lines))]
     css, js, open_css, open_js = [], [], None, None
@@ -71,7 +81,7 @@ def regions(lines, path):
         if open_css is None and open_js is None:
             if re.match(r"<style[\s>]", t) and "</style>" not in t:
                 open_css = i
-            elif re.match(r"<script(\s[^>]*)?>", t) and "src=" not in t and "</script>" not in t:
+            elif re.match(r"<script(\s[^>]*)?>", t) and "src=" not in t and "</script>" not in t and not not_js(t):
                 open_js = i
         elif open_css is not None and t.startswith("</style>"):
             css.append((open_css + 1, i - 1))

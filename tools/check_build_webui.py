@@ -62,6 +62,9 @@ with tempfile.TemporaryDirectory(prefix="check-build-", dir=TMP) as tmp:
         page = rd(os.path.join(os_, "index.html"))
         ok(not re.search(r'(?:js|css|cards)/[\w.-]+', page), "в собранной странице нет тегов js/, css/, cards/")
         ok(page.count('<script src="app.js?v=') == 1 and page.count('href="app.css?v=') == 1, "по одному тегу app.js и app.css с меткой ?v=")
+        src_map = 'type="importmap"' in rd(os.path.join(split, "index.html"))
+        ok(src_map and "importmap" not in page and "importmap" not in rd(os.path.join(ow, "index.html")),
+           "import map набора (tools/stamp.py) в собранных страницах нет: под CSP консоли встроенная map заблокирована")
         tags = page_set.code_tags(rd(os.path.join(split, "index.html")))
         concat = "".join(rd(os.path.join(split, p)) for k, p in tags if k == "js")
         ok(len(concat) > 1000 and rd(os.path.join(os_, "app.js")).endswith("\n" + concat), "app.js разрезанной = склейка js/*.js по порядку тегов")
