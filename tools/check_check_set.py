@@ -8,6 +8,7 @@
 """
 import contextlib
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -288,6 +289,49 @@ with tmpdir() as d:
     onreg.write(os.path.join(d, "index.html"))
     ok(get(d, "js/a.js").split("\n")[1:3] == [onreg.MARK, "onReg({zzOnA});"],
        "строка onReg — выше строки «Ниже код не добавлять» (%r)" % get(d, "js/a.js"))
+
+    # подменяемая функция «let x = function» (решение Э6) — тоже функция для реестра
+    put(d, "js/a.js", "let zzOnA=function(){ return '[[\"zzOnB\"]]'; };\nfunction zzOnASet(f){return zzOnA=f}\n")
+    put(d, "js/b.js", "let zzOnB=function(){ return 2; };\nfunction zzOnBSet(f){return zzOnB=f}\n")
+    onreg.write(os.path.join(d, "index.html"))
+    ok(get(d, "js/b.js").endswith(onreg.MARK + "\nonReg({zzOnB});\n"),
+       "onreg.py: «let zzOnB = function», названная строкой, — в строке onReg своего файла (%r)" % get(d, "js/b.js")[-80:])
+
+# ── запись в чужую переменную (решение Э2): файл ядра присваивает let/var другого файла — отказ ──
+with tmpdir() as d:
+    WA = "let zzW=1;\nvar zzV=1;\nfunction zzWSet(v){return zzW=v}\nfunction own(){ zzW=2; zzW++; }\n"
+    none = os.path.join(d, "none.allow.json")
+
+    def wrun(b, allow=none):
+        make(d, a=WA, b=b)
+        STAMP(d)
+        return run(d, writes=allow)
+
+    c, out = wrun("function g(){ zzWSet(2); return zzW + zzV; }\n")
+    ok(c == 0 and "запись в чужие переменные: новых нет" in out, "запись через сеттер и чтение: код 0 (%s)" % out.strip()[-200:])
+    for code, what in (("zzW = 2;", "="), ("zzW += 2;", "+="), ("zzW++;", "++"), ("--zzW;", "--"),
+                       ("[zzW] = [2];", "[имя] = …"), ("({a: zzW} = {a: 2});", "({a: имя} = …)"),
+                       ("for (zzW of [1]) ;", "for (имя of …)"), ("zzV = 2;", "var другого файла")):
+        c, out = wrun("function g(){ %s }\n" % code)
+        ok(c == 1 and "js/b.js:1 присваивает" in out and "Set(v)" in out, "%s — отказ с местом и сеттером (%s)" % (what, out.strip()[:160]))
+    for code, what in (("o.zzW = 2;", "свойство o.zzW"), ("zzW.x = 2;", "свойство zzW.x"), ("let zzW = 2;", "своё объявление"),
+                       ("const q = zzW === 2;", "сравнение")):
+        c, out = wrun("function g(o){ %s }\n" % code)
+        ok(c == 0, "%s — не запись чужой переменной (%s)" % (what, out.strip()[-160:]))
+    allow = os.path.join(d, "w.allow.json")
+    put(d, "w.allow.json", json.dumps({"assign": [{"from": "js/b.js", "to": "zzW"}]}))
+    c, out = wrun("function g(){ zzW = 2; }\n", allow)
+    ok(c == 0 and "терпим строк в tools/writes.allow.json: 1" in out, "запись из списка терпимых: код 0 (%s)" % out.strip()[-200:])
+    c, out = wrun("function g(){ zzWSet(2); }\n", allow)
+    ok(c == 1 and "больше нет: убери строку" in out, "записи из списка больше нет — отказ «убери строку» (%s)" % out.strip()[-200:])
+    make(d, a=WA, b="function g(){ zzW = 2; }\n")
+    put(d, "cards/vms.zz.js", "function zzCard(){ zzW = 3; }\n")
+    put(d, "index.html", HTML.replace('<script src="js/b.js"></script>', '<script src="js/b.js"></script>\n<script src="cards/vms.zz.js"></script>'))
+    STAMP(d)
+    c, out = run(d, writes=none)
+    ok("cards/vms.zz.js:1 присваивает zzW — переменную js/a.js" not in out and "правило 6: cards/vms.zz.js:1" in out
+       and "js/b.js:1 присваивает" in out,
+       "запись карточки — дело правила 6 check_cards.py, а не этой проверки (%s)" % out.strip()[-200:])
 
 # ── --help: справка и код 0, а не имя страницы или сборка ──
 import ast  # noqa: E402

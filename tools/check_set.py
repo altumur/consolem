@@ -14,11 +14,20 @@
     у прототипа нового вида круг не проверяется (--join собирает только набор js/ основного вида);
   — независимость карточек cards/ (tools/check_cards.py: правила 1, 2, 3, 5, 6), у разрезанной страницы;
   — реестр обработчиков: строки onReg({…}) файлов совпадают с набором (tools/onreg.py; чинит
-    python3 tools/onreg.py --write): у index.html отказ, у прототипа предупреждение.
+    python3 tools/onreg.py --write): у index.html отказ, у прототипа предупреждение;
+  — запись в чужую переменную (docs/esm-plan.md, решение Э2): файл ядра js/ присваивает let или var другого
+    файла ядра — в ES-модуле импорт только для чтения. Запись — через сеттер владельца <имя>Set(v) рядом
+    с переменной. Виды записи и пропуски — как у правила 6 check_cards.py (оно же следит за карточками;
+    запись ядра в имя карточки — правило 2). Сценарии tests/ не в счёт: их запись переводит мост (шаг 4).
+    Записи, которые пока терпим, — tools/writes.allow.json {"assign": [{"from": файл, "to": имя}]}; список
+    только сокращается: строка без записи — отказ «убери строку» (у прототипа — предупреждение).
+    Разбор без областей видимости: локальное имя, совпавшее с переменной другого файла, лечи переименованием.
 
   python3 tools/check_set.py [СТРАНИЦА]    по умолчанию index.html
 Код выхода 1, если есть отказ.
 """
+import bisect
+import json
 import os
 import re
 import subprocess
@@ -34,6 +43,44 @@ import stamp  # noqa: E402
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 PROTO_RE = re.compile(r"^index_(\d+)(?:_.*)?\.html$")
+WRITES_ALLOW = os.path.join(TOOLS, "writes.allow.json")
+
+
+def write_errors(page, allow=WRITES_ALLOW):
+    """(отказы, предупреждения): файл ядра присваивает let/var другого файла ядра (решение Э2)."""
+    files = [(p, t) for p, t in page_set.sources(page)[1:] if p.endswith(".js") and not check_cards.CARD_RE.match(p)]
+    owner = {}
+    for p, t in files:
+        for nm, kind, line in page_set.top_names(p, t):
+            owner.setdefault(nm, (p, line, kind))
+    try:
+        rows = check_cards.load_optional(allow, "assign")
+    except check_cards.CardsError as e:
+        return ["Ошибка: %s" % e], []
+    allowed = {(check_cards.norm(x["from"]), x["to"]) for x in rows}
+    found = {}  # (файл, имя) → строка отказа; первая по порядку
+    for p, t in files:
+        theirs = {nm for nm, (q, _, k) in owner.items() if q != p and k in ("let", "var")}
+        words = set(check_cards.WORD.findall(t))
+        if not theirs & words:
+            continue
+        nl = [i for i, ch in enumerate(t) if ch == "\n"]
+        for nm, pos in check_cards.assign_sites(check_cards.code_only(t), theirs & words):
+            q, ql, _ = owner[nm]
+            found.setdefault((check_cards.norm(p), nm), "%s:%d присваивает %s — переменную %s:%d; запись из другого файла — "
+                             "через сеттер владельца %sSet(v) рядом с переменной (docs/esm-plan.md, Э2)"
+                             % (p, bisect.bisect_left(nl, pos) + 1, nm, q, ql, nm))
+    errors = [msg for key, msg in found.items() if key not in allowed]
+    if errors:
+        errors.append("   ложное срабатывание от локального имени (параметр, переменная) лечи переименованием, "
+                      "а не строкой в tools/writes.allow.json")
+    on_page = {check_cards.norm(p) for p, _ in files}
+    stale = ["в tools/writes.allow.json записи %s → %s больше нет: убери строку %s"
+             % (x["from"], x["to"], json.dumps({"from": x["from"], "to": x["to"]}, ensure_ascii=False))
+             for x in rows if check_cards.norm(x["from"]) in on_page and (check_cards.norm(x["from"]), x["to"]) not in found]
+    if stale and not stamp.is_main(page):
+        return errors, stale
+    return errors + stale, []
 
 
 def stamp_errors(page):
@@ -121,9 +168,10 @@ def roundtrip_errors(page):
     return ["набор не склеивается и не режется обратно (join → split): %s" % err] if err else []
 
 
-def main(page, roundtrip=True, outline=True, cards=None):
+def main(page, roundtrip=True, outline=True, cards=None, writes=WRITES_ALLOW):
     """0 — набор в порядке, 1 — отказ. roundtrip/outline отключают тяжёлые проверки (для тестов);
-    cards — {"api": путь, "allow": путь} вместо tools/cards_api.json и tools/cards.allow.json (для тестов)."""
+    cards — {"api": путь, "allow": путь} вместо tools/cards_api.json и tools/cards.allow.json (для тестов);
+    writes — путь вместо tools/writes.allow.json (для тестов)."""
     bad = 0
 
     def refuse(lines):
@@ -144,6 +192,13 @@ def main(page, roundtrip=True, outline=True, cards=None):
             refuse(name_errors(page))
             refuse(proto_errors(page))
             bad = check_cards.main(page, **(cards or {})) or bad
+            werr, wwarn = write_errors(page, writes)
+            refuse(werr)
+            if wwarn:
+                print("\n".join(wwarn) + "\n   (прототип: предупреждение, не отказ)")
+            elif not werr:
+                print("запись в чужие переменные: новых нет (терпим строк в tools/writes.allow.json: %d)"
+                      % len(check_cards.load_optional(writes, "assign")))
             reg = onreg.errors(page)
             if reg and stamp.is_main(page):
                 refuse(reg)

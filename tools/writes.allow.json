@@ -1,0 +1,100 @@
+{
+  "assign": [
+    {
+      "from": "js/access-groups.js",
+      "to": "accAd"
+    },
+    {
+      "from": "js/access-groups.js",
+      "to": "accCmpOnly"
+    },
+    {
+      "from": "js/access-roles.js",
+      "to": "flashKeep"
+    },
+    {
+      "from": "js/assistant.js",
+      "to": "bulkFilt"
+    },
+    {
+      "from": "js/automation-server.js",
+      "to": "rule"
+    },
+    {
+      "from": "js/automation-server.js",
+      "to": "ruleTab"
+    },
+    {
+      "from": "js/detector-wizard.js",
+      "to": "accCt"
+    },
+    {
+      "from": "js/detector-wizard.js",
+      "to": "accUd"
+    },
+    {
+      "from": "js/detector-wizard.js",
+      "to": "accWz"
+    },
+    {
+      "from": "js/detector-wizard.js",
+      "to": "an"
+    },
+    {
+      "from": "js/drafts.js",
+      "to": "accSel"
+    },
+    {
+      "from": "js/nav-toasts.js",
+      "to": "ipsFa"
+    },
+    {
+      "from": "js/nav-toasts.js",
+      "to": "rule"
+    },
+    {
+      "from": "js/rules.js",
+      "to": "rule"
+    },
+    {
+      "from": "js/rules.js",
+      "to": "ruleTab"
+    },
+    {
+      "from": "js/schedules-modes.js",
+      "to": "rule"
+    },
+    {
+      "from": "js/schedules-modes.js",
+      "to": "ruleFilt"
+    },
+    {
+      "from": "js/schedules-modes.js",
+      "to": "ruleTab"
+    },
+    {
+      "from": "js/schedules-modes.js",
+      "to": "ruleTraceFilt"
+    },
+    {
+      "from": "js/shell.js",
+      "to": "accFoc"
+    },
+    {
+      "from": "js/shell.js",
+      "to": "accSel"
+    },
+    {
+      "from": "js/shell.js",
+      "to": "rule"
+    },
+    {
+      "from": "js/shell.js",
+      "to": "ruleTab"
+    },
+    {
+      "from": "js/tree.js",
+      "to": "accSel"
+    }
+  ]
+}
