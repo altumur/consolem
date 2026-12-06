@@ -1,5 +1,5 @@
-// Тема — одна кнопка в шапке; выбор запоминается (ключ кита kit-theme).
-try{const t=localStorage.getItem("kit-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}
+if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
+// Тема (kit-theme) ставится в js/learn-guard.js: он выполняется первым, до всех файлов набора
 let uiLang="ru";
 function uiLangSet(v){return uiLang=v}
 function i18n(s){if(uiLang==="ru"||s==null||s==="")return s;return (window.I18N_EN&&window.I18N_EN[s])||s;}
