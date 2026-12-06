@@ -21,7 +21,7 @@ function archNoCamsHtml(n){
   return`<div class="nt arch-nocams" data-arch-nocams${copies?" data-arch-noadmit":""}><b>${head}</b>
     <div>${tail}${go}</div></div>`;
 }
-function archNoCamsSrv(id){hwJumpFlash=true;pick(id,{tab:"disk"});hwJumpFlash=false}
+function archNoCamsSrv(id){hwJumpFlashSet(true);pick(id,{tab:"disk"});hwJumpFlashSet(false)}
 // ── Карточка хранилища: Метки серверов и тревожные виды ──
 function archEncToggle(el,id){archSet(id,"enc",!el.classList.contains("on"))}
 function archAdmitsToggle(el,id){const a=archById(id);if(!a)return;if(el.classList.contains("on"))a.admits=false;else delete a.admits;setD(true);gear()}

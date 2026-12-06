@@ -1187,7 +1187,7 @@ document.addEventListener("mousemove",e=>{
   r.q=q;pmPaintGeo(m);
 });
 // Как поиск по настройкам: раздел «Опции», страница «Безопасность», опция sec.mask подсвечена
-function pmOptGo(){goApp("sys");sys="sec";settingHighlightSet("sec.mask");paint()}
+function pmOptGo(){goApp("sys");sysSet("sec");settingHighlightSet("sec.mask");paint()}
 function pmTool(id,t){const n=pmNode(id);if(!n)return;pmFocus(n);camPm.pt=null;camPm.tool=camPm.tool===t?null:t;camPm.poly=null;camPm.rect=null;camPm.view=false;if(camPm.tool)camPm.sel=null;pmRepaint(n);pmStageEl()?.focus({preventScroll:true})}
 function pmView(id){const n=pmNode(id);if(!n)return;pmFocus(n);camPm.view=!camPm.view;camPm.tool=null;camPm.poly=null;camPm.rect=null;camPm.sel=null;camPm.pt=null;pmRepaint(n)}
 function pmSel(id,aid){const n=pmNode(id);if(!n)return;pmFocus(n);camPm.view=false;camPm.tool=null;camPm.poly=null;camPm.rect=null;camPm.pt=null;camPm.sel=camPm.sel===aid?null:aid;pmRepaint(n);pmStageEl()?.focus({preventScroll:true})}
@@ -1199,7 +1199,7 @@ function pmSave(id){const n=pmNode(id);if(!n||!pmDirty(n)||!pmSchema(n))return;
   draftFor(n);
   n.privacyMasks=d.map(a=>({points:a.pts.map(p=>p.slice())}));
   pmDrafts.delete(id);
-  if(sel===id&&cardDraft?.id===id)dirty=true;
+  if(sel===id&&cardDraft?.id===id)dirtySet(true);
   if(camPm.id===id){camPm.sel=null;camPm.pt=null}
   toast(k?`${i18n("Маска приватности в плане")}: ${k} ${i18n(plural(k,"область|области|областей"))}`:i18n("Снятие маски приватности в плане"));
   gear();
@@ -2442,8 +2442,8 @@ function camTimeHtml(n){
 }
 function camTimeOpen(id){
   const d=dwArcDomain(id);
-  navMark();goApp("sys");sys="ntp";tab="gen";
-  if(d)domainFilter=d.id;
+  navMark();goApp("sys");sysSet("ntp");tabSet("gen");
+  if(d)domainFilterSet(d.id);
   renderDomainMenu();paint();
   accFlash(()=>[...document.querySelectorAll('#main .op-row[data-set="ntp.devices"], #main .hd h1, #main h1, [data-go="opt:ntp"]')].filter((e,i,a)=>a.indexOf(e)===i));
 }
@@ -2831,10 +2831,10 @@ function periphToTree(cid){
   const n=periphCam(cid);if(!n)return;
   const list=periphItems(n).filter(d=>periphIds(n).has(d.id)&&canMultiPick(d));
   if(!list.length){toast("Консоль не отмечает эти объекты в дереве");return}
-  selMode=true;treeSel.clear();
+  selModeSet(true);treeSel.clear();
   list.forEach(d=>{treeSel.add(d.id,null);expandTo(d.id)});
   open.add(n.id);
-  treeAnchor=list[0].id;
+  treeAnchorSet(list[0].id);
   afterSelChange(list[0].id,null);
 }
 

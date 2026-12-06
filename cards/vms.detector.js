@@ -829,7 +829,7 @@ function detBackIsCam(cam){return slice!=="det"||detBackCam===cam?.id}
 function detBack(){
   const cam=find(sel)?.p;
   if(cam&&detBackIsCam(cam))detToCam(cam.id);
-  else{detBackSet(null);hwJumpFlash=true;detKindPick(dl.kind);hwJumpFlash=false}
+  else{detBackSet(null);hwJumpFlashSet(true);detKindPick(dl.kind);hwJumpFlashSet(false)}
 }
 function detBackHtml(cam){
   if(dz||!cam)return"";

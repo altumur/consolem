@@ -651,8 +651,8 @@ function srvRestartNote(n,d){
 }
 function srvLogGoKeep(id){
   const d=domainOf(id);
-  navMark();goApp("sys");sys="keep";tab="gen";
-  if(d)domainFilter=d.id;
+  navMark();goApp("sys");sysSet("keep");tabSet("gen");
+  if(d)domainFilterSet(d.id);
   renderDomainMenu();paint();
   accFlash(()=>[...document.querySelectorAll('#main .op-row[data-set="keep.sysLogDays"], #main .hd h1, #main h1, [data-go="opt:keep"]')].filter((e,i,a)=>a.indexOf(e)===i));
 }

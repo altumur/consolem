@@ -1544,51 +1544,5 @@
       "from": "cards/periph.js",
       "to": "relayTestHtml"
     }
-  ],
-  "assign": [
-    {
-      "from": "cards/vms.camera.js",
-      "to": "dirty"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "sys"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "tab"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "domainFilter"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "selMode"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "treeAnchor"
-    },
-    {
-      "from": "cards/vms.server.js",
-      "to": "sys"
-    },
-    {
-      "from": "cards/vms.server.js",
-      "to": "tab"
-    },
-    {
-      "from": "cards/vms.server.js",
-      "to": "domainFilter"
-    },
-    {
-      "from": "cards/vms.detector.js",
-      "to": "hwJumpFlash"
-    },
-    {
-      "from": "cards/vms.archive.js",
-      "to": "hwJumpFlash"
-    }
   ]
 }
