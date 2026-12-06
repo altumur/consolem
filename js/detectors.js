@@ -1487,7 +1487,7 @@ function detListOn(){return app==="hw"&&slice==="det"&&["domain","server","unall
 function detEnter(){
   dl.kind=null;
   if(handOf(find(sel)?.n,"det"))return;
-  const d=scopedDomains()[0];if(d)sel=d.id;
+  const d=scopedDomains()[0];if(d)selSet(d.id);
 }
 function detRows(){
   const out=[],seen=new Set();

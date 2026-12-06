@@ -568,7 +568,7 @@ function archStaysInSlice(n){return!!n&&(typeIn(n,["domain","archive","vol"])||(
 function archKeepSel(f){
   if(f&&(archScope(f.n)||f.n.type==="archive"||f.n.type==="vol"))return;
   const sv=f?srv(sel):null;
-  sel=(sv&&!isUnallocated(sv.id)?sv.id:scopedDomains()[0]?.id)||domains[0]?.id||sel;
+  selSet((sv&&!isUnallocated(sv.id)?sv.id:scopedDomains()[0]?.id)||domains[0]?.id||sel);
 }
 function archCreateBtn(n){return canCreateKind("archive")?`<button type="button" class="btn s" ${onEv("click",["addArchive",`${n.id}`])}>${lu("plus")}${i18n("Создать хранилище…")}</button>`:""}
 function archTblItems(n){

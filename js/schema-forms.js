@@ -1418,7 +1418,7 @@ function apiOnEvent(m){
 // Поток потерян: перечитывается только то, что есть в кэше. Весь перечень не читается никогда
 function apiReload(){
   return Promise.all([hwReload(),appLoad()]).then(autoLoad).then(()=>accShown&&accLoad()).then(()=>treeNeed()).then(()=>{
-    if(sel&&!find(sel)&&!hwVer.has(sel))sel=domains[0]?.id||null;
+    if(sel&&!find(sel)&&!hwVer.has(sel))selSet(domains[0]?.id||null);
     watchSoon();paint();promptsLoad();
   });
 }

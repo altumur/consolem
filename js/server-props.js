@@ -227,7 +227,7 @@ function licGoAll(domId,keyId){
 }
 // Обратный переход: из общего раздела — на вкладку «Лицензии» самого домена
 function licGoDomLic(id){
-  navMark();goApp("hw");domainFilter=id;sel=id;tabSet("lic");open.add(id);
+  navMark();goApp("hw");domainFilter=id;selSet(id);tabSet("lic");open.add(id);
   renderDomainMenu();applyFiltersFromState();paint();hwFlashLanding();
 }
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write

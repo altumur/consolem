@@ -1493,7 +1493,7 @@ function createArchive(){
   const v=a.vols[0];
   an=null;closeBulkModal();if(rec)FOUND_VOLS.clear();
   if(archAddr(a)==="disk"&&a.server){VOL_SRV_DIRTY.add(a.server);volSrvRefresh()}
-  open.add(a.server||a.domain);expandTo(a.id);archSliceOpen(a);resetTreeSel(a.id);sel=a.id;tabSet("arch");setD(true);
+  open.add(a.server||a.domain);expandTo(a.id);archSliceOpen(a);resetTreeSel(a.id);selSet(a.id);tabSet("arch");setD(true);
   toast(rec?i18n("Хранилище создано. Сервер подключил том с записями без форматирования"):v.state==="unfmt"?i18n("Хранилище создано. Раздел не отформатирован. Отформатировать его у тома, когда вы будете готовы"):i18n("Хранилище создано"));
   {const done=revealPlan();paint();revealSel(done);hwFlashLanding()}
   }).catch(e=>{was.busy=false;const t=foundAttachText(e);if(t&&an){an.found=null;renderArchNew()}toast(t||problemText(e))});
@@ -1511,7 +1511,7 @@ function avOpen(a){FOUND_VOLS.clear();av={archId:a.id,src:"new",found:null,path:
 let volTmp=0;
 function avToPlan(a,vol){
   const n=find(a.id)?.n||a;
-  sel=a.id;tabSet("arch");open.add(a.id);
+  selSet(a.id);tabSet("arch");open.add(a.id);
   cardEnsureBase(n);
   const v=Object.assign(cardClone(vol),{id:`new-vol-${++volTmp}`,archId:a.id,_new:true});delete v._unit;
   v.name=volLabelOf(a,v);
@@ -1656,7 +1656,7 @@ function deleteVolume(id){
       const i=a.vols.indexOf(v);if(i>=0){a.vols.splice(i,1);hwIdxDrop()}
       hwVer.delete(id);
       if(archAddr(a)==="disk"&&a.server){VOL_SRV_DIRTY.add(a.server);volSrvRefresh()}
-      if(sel===id){sel=a.id;tabSet("arch")}
+      if(sel===id){selSet(a.id);tabSet("arch")}
       setD(false);
       toast(delFilesToast(a,keep,"Том удалён"));
       paint();
@@ -1677,7 +1677,7 @@ function deleteArchive(id){
     "Удалить",()=>{const keep=delFilesKeep();scheduleDelete([id],{label:`«${locName(a)}»`,commit:()=>{
       // Камеры, что писали сюда, сервер переводит на следующее хранилище или выключает им запись
       API.del(`/units/${id}${delFilesQuery(keep)}`,hwVer.get(id)).then(()=>hwReload()).then(()=>{
-      if(sel===id){const to=a.server||a.domain||sel;tabSet(tabOpen(find(to)?.n));sel=to}
+      if(sel===id){const to=a.server||a.domain||sel;tabSet(tabOpen(find(to)?.n));selSet(to)}
       open.delete(id);setD(false);treeMatchCache.clear();searchMatchCache.clear();
       toast(delFilesToast(a,keep,"Хранилище удалено"));
       paint();

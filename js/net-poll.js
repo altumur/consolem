@@ -589,7 +589,7 @@ function revealPlan(){
   return true;
 }
 function pushRecent(id){recent=recent.filter(x=>x!==id);recent.unshift(id);if(recent.length>8)recent.pop()}
-function setFocus(id,keepSel){if(!keepSel){const s=servers.find(x=>x.id===id);sel=s?.devices?.find(d=>treeKind(d)===tview)?.id||id}expandTo(sel);paint()}
+function setFocus(id,keepSel){if(!keepSel){const s=servers.find(x=>x.id===id);selSet(s?.devices?.find(d=>treeKind(d)===tview)?.id||id)}expandTo(sel);paint()}
 function clearGearFilters(keepSearch=false){
   typeFilts.clear();statusFilts.clear();
   if(!keepSearch){searchFields.clear();treeQ="";strictIdSearch=false;domainFilter="";domainPop=false}
@@ -615,7 +615,7 @@ function openNode(id,opts={}){
   tabSet(opts.tab||archSliceTab(f.n)||tabKeep(f.n));
   if(opts.view)tview=opts.view;
   else if(!handOf(f.n,"server")&&!handOf(f.n,"domain")&&f.n.type!=="unalloc")tview=treeKind(f.n)||tview;
-  clearGearFilters();filtPop=false;treeKeepQ(id);expandTo(id);archSliceOpen(f.n);sel=id;pushRecent(id);
+  clearGearFilters();filtPop=false;treeKeepQ(id);expandTo(id);archSliceOpen(f.n);selSet(id);pushRecent(id);
   {const done=revealPlan();paint();revealSel(done)}
 }
 function goAddServer(domainId){

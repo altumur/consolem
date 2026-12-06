@@ -791,7 +791,7 @@ function excludeFromDomainRun(serverId){
   serversAssign([{s,domainId:dom.id,allocated:false}]).then(res=>{
     if(!res.done.length){toast(problemText(res.failed[0]?.code,s));return}
     hwApplyServer(res.done[0]);
-    open.add(dom.id);open.add(unallocId(dom.id));sel=s.id;
+    open.add(dom.id);open.add(unallocId(dom.id));selSet(s.id);
     resetUnallocDisplay(dom.id);
     toast(i18n("Консоль исключила сервер «{сервер}» из домена «{домен}»").replace("{сервер}",locName(s)).replace("{домен}",locName(dom)));paint();
     if(ME_SERVER===serverId)sessionClosedByExclude(s);
@@ -911,7 +911,7 @@ function placeInDomain(r){
   const row=unallocDisplayCache[d.id]?.find(x=>x.id===r.id);
   if(row){row.added=true;row.name=s.name;row.ip=s.ip||"";row.online=s.online!==false}
   else unallocDisplayCache[d.id].push(unallocRowFrom(s,true));
-  if(prevSel===r.id)sel=unallocId(d.id);
+  if(prevSel===r.id)selSet(unallocId(d.id));
   treeMatchCache.clear();searchMatchCache.clear();
   paint();
   if(document.getElementById("wiz")?.classList.contains("open")&&wizd.mode==="server-add")wd();

@@ -180,7 +180,7 @@ async function asstFoundPick(){
   if(asst!==a)return;
   treeSel.clear();ids.forEach(id=>find(id)&&treeSel.add(id));
   selMode=treeSel.size>1;bulkPeek=false;treeAnchor=ids[0];
-  if(treeSel.size===1){tabSet(tabOpen(find(ids[0])?.n));sel=ids[0]}
+  if(treeSel.size===1){tabSet(tabOpen(find(ids[0])?.n));selSet(ids[0])}
   aside();gear();
   toast(`${i18n("Отмечено")}: ${treeSel.size}`);
 }

@@ -1520,11 +1520,11 @@ function keepSelectionInSlice(){
   const f=find(sel);
   if(slice==="arch"){archKeepSel(f);return}
   // Своя раскладка: открытый объект остаётся открытым, даже если его строки в ней нет
-  if(isLaySlice()){if(!f)sel=domains[0]?.id||sel;return}
+  if(isLaySlice()){if(!f)selSet(domains[0]?.id||sel);return}
   const KEEP=["domain","unalloc","server","folder","archive","vol","norec","nofolder","gpu","found","founddev","det"];
   if(f&&(typeIn(f.n,KEEP)||selfInView(f.n)))return;
   const hit=firstMatching();
-  if(hit)sel=hit.id;else sel=domains[0]?.id||sel;
+  if(hit)selSet(hit.id);else selSet(domains[0]?.id||sel);
 }
 function setView(v){setSlice(v==="sys"?"srv":v)}
 function setSrvView(v){setSlice(v==="sys"?"srv":"cam")}
@@ -1583,7 +1583,7 @@ function pick(id,opts){
   if(selCtx&&selCtx.startsWith("f:"))selFolder=selCtx.slice(2);
   if(handOf(f.n,"folder"))selFolder=id;
   else{const own=foldersOfDevice(path(id)[0].id);if(own.length&&!own.some(x=>x.id===selFolder))selFolder=own[0].id}
-  const flTab=flDomainTab(f.n);pushRecent(id);sel=id;detHostRow=null;tabSet(opts?.tab||archCtxTab(f.n,selCtx)||archSliceTab(f.n)||flTab||(slice==="det"&&handCam(f.n)?"det":tabKeep(f.n)));setD(false);editKeepDrafts();expandTo(id,selCtx);archSliceOpen(f.n);if(opts?.archKind)archTbl.kind=opts.archKind;
+  const flTab=flDomainTab(f.n);pushRecent(id);selSet(id);detHostRow=null;tabSet(opts?.tab||archCtxTab(f.n,selCtx)||archSliceTab(f.n)||flTab||(slice==="det"&&handCam(f.n)?"det":tabKeep(f.n)));setD(false);editKeepDrafts();expandTo(id,selCtx);archSliceOpen(f.n);if(opts?.archKind)archTbl.kind=opts.archKind;
   if(multi&&canMultiPick(f.n)){
     bulkPeek=false;
     // Ctrl/Shift-выбор включает режим галочек: выборка должна быть видна.

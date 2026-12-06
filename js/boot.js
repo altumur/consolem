@@ -473,6 +473,7 @@ function isDefaultDeviceName(v){return!v||v==="Авто"||v==="По умолча
 function defaultDevViewMode(){return innerHeight<=800?"compact":"standard"}
 let deviceSearchTimer=null,deviceSearchInterval=null;
 let app="hw",_lastApp=null,sel="d1",tab="gen",dirty=false,rule="overview",ruleTab="cfg",role="adm",sys="ntp",tview="cam";
+function selSet(v){return sel=v}
 function tabSet(v){return tab=v}
 const APPS_LIST=[{id:"hw",label:"Оборудование",ic:"sec_hw"},{id:"rules",label:"Автоматизация",ic:"sec_rules"},
   {id:"acc",label:"Права",ic:"sec_acc"},{id:"sys",label:"Опции",ic:"sec_sys"},

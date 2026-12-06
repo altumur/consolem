@@ -571,11 +571,11 @@ function licOwnNames(){
 }
 function licGoKey(id){const el=document.querySelector(`[data-lic="${CSS.escape(id)}"]`);if(!el)return;el.scrollIntoView({block:"start",behavior:"smooth"});accFlash(()=>[el.querySelector(".lic-hd")])}
 function licLoadKey(id){toast(i18n("В макете ключ заменить нельзя. В системе нужно выбрать файл ключа или ввести серийный номер, затем активировать ключ. Домены и лимиты останутся."))}
-function licGoHw(id){navMark();goApp("hw");domainFilter=id;sel=id;tabSet("gen");open.add(id);renderDomainMenu();applyFiltersFromState();paint();hwFlashLanding()}
+function licGoHw(id){navMark();goApp("hw");domainFilter=id;selSet(id);tabSet("gen");open.add(id);renderDomainMenu();applyFiltersFromState();paint();hwFlashLanding()}
 // Камеры ключа: один домен — фильтр на него; общий ключ — все домены, открыты домены ключа
 function licShowCams(kid,over){
   const k=licKeys().find(x=>x.id===kid);if(!k||!k.doms.length)return;
-  navMark();goApp("hw");domainFilter=k.doms.length===1?k.doms[0].id:"";sel=k.doms[0].id;tabSet("gen");k.doms.forEach(d=>open.add(d.id));renderDomainMenu();
+  navMark();goApp("hw");domainFilter=k.doms.length===1?k.doms[0].id:"";selSet(k.doms[0].id);tabSet("gen");k.doms.forEach(d=>open.add(d.id));renderDomainMenu();
   statusFilts.clear();if(over)statusFilts.add("license");
   applyFiltersFromState();paint();hwFlashLanding();
 }

@@ -316,7 +316,7 @@ function bulkExcludeServersRun(list){
     const done=back.filter(b=>res.done.some(r=>r.id===b.s.id));
     done.forEach(({d})=>{open.add(d.id);open.add(unallocId(d.id));resetUnallocDisplay(d.id)});
     treeSel.clear();treeMatchCache.clear();searchMatchCache.clear();
-    sel=list[0].id;afterSelChange(null);paint();
+    selSet(list[0].id);afterSelChange(null);paint();
     if(!done.length){toast(problemText(res.failed[0]?.code));return}
     const mineDone=done.find(b=>b.s.id===ME_SERVER);
     if(mineDone){sessionClosedByExclude(mineDone.s);return}
@@ -423,7 +423,7 @@ function bulkDetHtml(nodes,st){
 function bulkRemove(id){
   treeSel.delete(id);
   if(treeAnchor===id)treeAnchor=null;
-  if(sel===id&&treeSel.size)sel=[...treeSel][0];
+  if(sel===id&&treeSel.size)selSet([...treeSel][0]);
   afterSelChange(null);
 }
 function bulkListCard(nodes){

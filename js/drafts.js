@@ -43,7 +43,7 @@ function addDomain(){
     const d=createDomain(unitRec(u));
     if(domainFilter){domainFilter=d.id;if(accSel.startsWith("grp:"))accSel="grp:"+d.id}
     resetTreeSel(d.id);
-    sel=d.id;tabSet("gen");setD(false);editClear();
+    selSet(d.id);tabSet("gen");setD(false);editClear();
     treeRenameId=d.id;treeRenameField="name";treeRenameDraft=null;
     if(domainFilter)aside();
     paint();
@@ -96,7 +96,7 @@ function deleteDomain(id){
     const next=to||domains[0].id;
     if(domainFilter===id)domainFilter=next;
     if(accSel.startsWith("grp:")&&!accGroupRow(accSel.slice(4)))accSel="grp:"+next;
-    resetTreeSel(next);tabSet(tabOpen(find(next)?.n));sel=next;setD(false);editClear();expandTo(next);
+    resetTreeSel(next);tabSet(tabOpen(find(next)?.n));selSet(next);setD(false);editClear();expandTo(next);
     aside();
     toast("Домен удалён");paint();
     }).catch(e=>{toast(problemText(e,d));paint()});

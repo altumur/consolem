@@ -621,7 +621,7 @@ function commitDelete(key){
   unitsDelete(p.ids.filter(id=>hwVer.has(id)),p.options).then(res=>hwReload().then(()=>res)).then(res=>{
     const n=res.done.length;
     p.ids.forEach(id=>open.delete(id));if(selFolder&&!folderById(selFolder))selFolder=null;
-    if(!find(sel)){const b=p.back&&(find(p.back)||folderById(p.back))?p.back:domains[0]?.id;tabSet(tabOpen(find(b||sel)?.n));sel=b||sel;resetTreeSel(sel);expandTo(sel)}
+    if(!find(sel)){const b=p.back&&(find(p.back)||folderById(p.back))?p.back:domains[0]?.id;tabSet(tabOpen(find(b||sel)?.n));selSet(b||sel);resetTreeSel(sel);expandTo(sel)}
     if(res.failed.length)toast(`${i18n("Удалено объектов")}: ${n} · ${i18n("не удалено")}: ${res.failed.length} — ${problemText(res.failed[0].code)}`);
     else toast(n===1?(kinds.has("folder")||kinds.has("archive")||kinds.has("vol")?"Объект удалён":"Устройство удалено"):`${i18n("Удалено объектов")}: ${n}`);
     paint();

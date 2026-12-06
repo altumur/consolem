@@ -75,7 +75,7 @@ function jumpToNode(n){
   if(handOf(n,"folder")&&group()!=="folder"&&sliceGroups().includes("folder"))setGroupAll("folder");
   treeKeepQ(n.id);treeMatchCache.clear();searchMatchCache.clear();
   treeOpenFollow();
-  sel=n.id;selCtx=null;tabSet(archSliceTab(n)||tabKeep(n));setD(false);expandTo(n.id);archSliceOpen(n);
+  selSet(n.id);selCtx=null;tabSet(archSliceTab(n)||tabKeep(n));setD(false);expandTo(n.id);archSliceOpen(n);
   // Найденный контейнер раскрывается со всем содержимым: искали его целиком.
   expandSubtree(n);
   pushRecent(n.id);
@@ -507,7 +507,7 @@ function setApp(a){
   if(a==="dev"||a==="srvs"){                 // старые адреса разделов
     slice=a==="srvs"?"srv":"cam";syncViews();a="hw";
   }
-  if(a==="hw"&&!find(sel))sel=domains[0]?.id||sel;
+  if(a==="hw"&&!find(sel))selSet(domains[0]?.id||sel);
   // Вход в «Автоматизацию» без выбранного правила (его удалили, ничего не выбирали) открывает «Обзор».
   if(a==="rules"&&was!=="rules"&&!ruleSpecial(rule)&&!rules.some(r=>r.id===rule))rule="overview";
   app=a;
@@ -931,7 +931,7 @@ function hiddenByFilterNoteHtml(){
 }
 function syncSelectionOld(){
   const KEEP=["domain","unalloc","server","folder","archive","norec","nofolder","gpu","det","found","founddev"];
-  const f=find(sel);if(!f||(!typeIn(f.n,KEEP)&&!selfInView(f.n))){const hit=firstMatching();if(hit){sel=hit.id;tabSet("gen")}}
+  const f=find(sel);if(!f||(!typeIn(f.n,KEEP)&&!selfInView(f.n))){const hit=firstMatching();if(hit){selSet(hit.id);tabSet("gen")}}
 }
 function applyFiltersFromState(){
   treeMatchCache.clear();searchMatchCache.clear();updateFiltChrome();renderTree();gear();

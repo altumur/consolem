@@ -63,7 +63,7 @@ function navRecord(){
 function navApply(loc){
   navLock=true;
   try{
-    app=loc.app;sel=loc.sel;tabSet(loc.tab);slice=loc.slice;selFolder=loc.selFolder;detSel=loc.detSel;
+    app=loc.app;selSet(loc.sel);tabSet(loc.tab);slice=loc.slice;selFolder=loc.selFolder;detSel=loc.detSel;
     rule=loc.rule;ruleTab=loc.ruleTab||"cfg";sys=loc.sys;logFilt=loc.logFilt;learnSel=loc.learnSel||"home";expSel=loc.expSel||"new";accSel=loc.accSel;accTab=loc.accTab;domainFilter=loc.domainFilter||"";domainPop=false;
     syncViews();treeOpenFollow();sview=loc.sview;tview=loc.tview;   // syncViews ставит виды по срезу, шаг их уточняет
     // Шаг «выборка» возвращает её состав; шаг объекта при живой выборке
@@ -687,8 +687,8 @@ function selToggle(id,ctx){
 function afterSelChange(id,ctx){
   bulkPeek=false;
   const emptied=selMode&&!treeSel.size;
-  if(id){sel=id;selCtx=normalizeTreeCtx(ctx||null);const t=archCtxTab(find(id)?.n||{},selCtx);if(t&&treeSel.size<=1)tabSet(t)}
-  if(treeSel.size===1)sel=[...treeSel][0];
+  if(id){selSet(id);selCtx=normalizeTreeCtx(ctx||null);const t=archCtxTab(find(id)?.n||{},selCtx);if(t&&treeSel.size<=1)tabSet(t)}
+  if(treeSel.size===1)selSet([...treeSel][0]);
   // Сняли последнюю отметку сами — режим выбора и панель снизу уходят: пустая
   // выборка ничего не ждёт («Отметьте объекты» — только при входе кнопкой).
   // Карточка последнего объекта остаётся открытой, но в выборку он не
