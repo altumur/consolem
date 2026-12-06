@@ -1558,8 +1558,8 @@ import {askConfirm,escHtml,jumpToNode,qval,toast} from "./nav-toasts.js";
 import {archEnsure,folderEnsure,fs,pick,renderTreeFlush,renderTreeSoon,streamClientSet,treeChanged,treeNeed,treeReset,
   volsDone,watchLastSet,watchMissed,watchMissedSet,watchOpened,watchSoon} from "./tree.js";
 import {tctxItem} from "./tree-menu.js";
-import {card,vis} from "./export-template.js";
-import {discOnEvent,found,foundSeededSet,gear,resetPage,tabKeep,tabMemKey} from "./tree-slices.js";
+import {card} from "./export-template.js";
+import {discOnEvent,found,foundSeededSet,gear,resetPage,tabKeep,tabMemKey,vis} from "./tree-slices.js";
 import {listBodyHtml,listFound,listQ} from "./tables.js";
 import {discLoad,discRead,drvEveryProps,drvGroupOf,drvOn,drvSolve,drvValText,ipsRgText,tctxWhy} from "./devices.js";
 import {detKindText,fl,flCntDrop,MOVE_LAND_MS} from "./folders.js";

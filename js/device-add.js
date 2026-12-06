@@ -3444,8 +3444,8 @@ import {aside,askAddWithoutCredentials,askConfirm,escHtml,hlText,matchWords,miss
 import {fld,fs,hwFlashLanding,mainSeen,renderFavs,renderTree,renderTreeSoon,restoreView,syncDomainChrome,
   viewState} from "./tree.js";
 import {tctxItem,tctxPlusIcon} from "./tree-menu.js";
-import {lanHost,refreshUnalloc,vis,xpZoom,xpZoomClose} from "./export-template.js";
-import {found,gear,learnUI,pagerHtml,pageSlice,plural,resetPage} from "./tree-slices.js";
+import {lanHost,refreshUnalloc,xpZoom,xpZoomClose} from "./export-template.js";
+import {found,gear,learnUI,pagerHtml,pageSlice,plural,resetPage,vis} from "./tree-slices.js";
 import {buildDeviceCsvText,lan,lanBindOf,lanDomainOf,lanIsFolder,lanNetRow,lanOpenWizard,lanPrefill,lanSysDevices,
   lanTargets,listFound,listQ,listSearchHtml,resolveGroupIdFromName} from "./tables.js";
 import {drvSolve} from "./devices.js";

@@ -1684,8 +1684,8 @@ import {domainOf,find,idxGuardFlush,ipsrvCameraVideoChannel,ipsrvOwnerNode,path,
   walkAll,withFind} from "./automation-server.js";
 import {cardDraft,cardFldOrig,cardFldVal,cardLeaveAsk,cardLeaveNeedsAsk,domainById,draftPark,
   editKeepDrafts} from "./drafts.js";
-import {detSliceHit,DEV_ERR,devErr,deviceStatusDotKind,hasSliceContext,inSlice,matchesStatus,matchesType,pushRecent,
-  ruleTmpTitle,selfInView,sliceParentCount,statusIs} from "./net-poll.js";
+import {DEV_ERR,devErr,deviceStatusDotKind,matchesStatus,matchesType,pushRecent,ruleTmpTitle,
+  statusIs} from "./net-poll.js";
 import {applyFiltersFromState,aside,autoExpand,closeDomainPop,closeFiltPop,closeTreeCtx,countFiltered,escHtml,
   fieldText,filtChromePaint,filtHitCount,filtHitIds,firstMatching,fitCrumbs,goApp,hasActiveFilters,matchesSearch,qval,
   renderDomainMenu,setD,toast,updateFiltChrome,walkSliceObjects} from "./nav-toasts.js";
@@ -1696,8 +1696,8 @@ import {expandTo,revealPlan,revealSel,rowLevel,treeRowOf,treeRowsEls} from "./tr
 import {canTreeCtx,commitTreeRename,treeCtxAttr,treeRenameDraft} from "./tree-menu.js";
 import {setMainFull} from "./export-template.js";
 import {archDomDoneSet,archDomRead,archKeepSel,archSliceOpen,archSliceTab,archTbl,archTblTried,archUnlinkedAsked,
-  AS_NOREC,gear,layFindSync,layFs,learnSel,plural,tabKeep,tabOpen,tabsFor,treeDev,treeHw,treeLearn,treeOpts,
-  treeServers} from "./tree-slices.js";
+  AS_NOREC,detSliceHit,gear,hasSliceContext,inSlice,layFindSync,layFs,learnSel,plural,selfInView,sliceParentCount,
+  tabKeep,tabOpen,tabsFor,treeDev,treeHw,treeLearn,treeOpts,treeServers} from "./tree-slices.js";
 import {csDirtyList,csGo,csLeave,csLeaveAsk} from "./devices.js";
 import {flCntDrop,flDomainTab,zoneDrawSet} from "./folders.js";
 import {detAll,detEnter,detLoad,detLoadState,dwSubPick,isSubdetKind} from "./detectors.js";

@@ -342,82 +342,6 @@ function matchesStatus(n){
   if(!statusFilts.size)return true;
   return[...statusFilts].some(id=>statusIs(n,id));              // ИЛИ по выбранным
 }
-// В какой срез попадает объект. treeKind знает три рода — камеры, ACFA и
-// службы; срез «Все» берёт их все, остальные по одному, а срез «Серверы»
-// показывает не устройства, а состав сервера.
-function inSlice(n){
-  if(slice==="arch")return n.type==="archive"||n.type==="vol"||(handOf(n,"server")&&!isUnallocated(n.id));
-  if(slice==="det")return handCam(n)||handOf(n,"det");
-  const k=treeKind(n);
-  if(!k)return false;
-  if(slice==="cam")return k==="cam";
-  if(slice==="acfa")return k==="acfa";
-  // «Все» — всё, что живёт на сервере: камеры в его архивах и службы.
-  // «Серверы» — опись самого сервера, камеры туда не разворачиваются.
-  return slice==="all"?(k==="cam"||k==="sys"):k==="sys";
-}
-function selfInView(n){
-  if(handOf(n,"domain")||n.type==="unalloc"||handOf(n,"folder"))return false;
-  // «Детекторы» при статусе: статус у детектора, камера показана только ради своих детекторов
-  if(slice==="det"&&handCam(n)&&statusFilts.size)return false;
-  // Встроенное хранилище — дочерняя строка камеры или канала регистратора:
-  // видно, у кого есть карта памяти или диск, без захода в карточку.
-  return matchesDomain(n)&&inSlice(n)&&matchesType(n)&&matchesStatus(n);
-}
-function filtKey(){return[...typeFilts].sort().join(",")+"|"+[...searchFields].sort().join(",")+"|"+[...statusFilts].sort().join(",")+"|"+strictIdSearch+"|"+domainFilter}
-function hasTreeIn(n){
-  if(treeHidQ(n))return false;
-  const key=slice+"|"+group()+"|"+filtKey()+"|"+n.id;if(treeMatchCache.has(key))return treeMatchCache.get(key);
-  // Встроенный детектор работает на камере и стоит под ней; серверный — под GPU и в срезе «Детекторы»
-  if(handOf(n,"det")&&slice!=="det")return!!n.builtin&&(slice==="all"||slice==="cam")&&matchesDomain(n)&&matchesStatus(n)&&matchesType(n);
-  const hit=selfInView(n)||kids(n).some(hasTreeIn);
-  treeMatchCache.set(key,hit);return hit;
-}
-// Прототип 65: регистратор в папке показывает только камеры этой папки; камера, чей регистратор лежит в той же папке,
-// стоит под ним, а не второй строкой
-function ipsTreeKids(n,ctx,k){
-  if(!handOf(n,"ipsrv")||!ctx||!String(ctx).startsWith("f:"))return k;
-  const f=folderById(String(ctx).slice(2));if(!f)return k;
-  // Камера этой папки стоит здесь. Камера другой папки стоит там, поэтому здесь её нет.
-  // Камера без своей папки других мест не имеет: она остаётся под регистратором, иначе пропадёт из дерева
-  return k.filter(d=>!handCam(d)||f.items.includes(d.id)||!foldersOfDevice(d.id).length);
-}
-function ipsUnderOwnerIn(d,f){if(!handCam(d))return false;const o=ipsrvOwnerNode(d);return!!o&&f.items.includes(o.id)}
-// Внешний распознаватель и мультикамерный трекер — объекты среза «Детекторы», в дереве оборудования их нет (F63)
-function treeKids(n){return(n.devices||[]).filter(d=>(!handOf(d,"det")||d.builtin)&&!detSrvObj(d)&&hasTreeIn(d))}
-function hasTreeKids(n){return treeKids(n).length>0}
-// Число объектов среза под каждым родителем, независимо от раскрытия ветвей.
-// Set не даёт считать объект дважды при нескольких вхождениях в папки.
-const sliceBranchCounts=new Map();
-function hasSliceContext(){return["cam","acfa","arch","det"].includes(slice)}
-function sliceParentCount(id){return sliceBranchCounts.get(id)?.size||0}
-function sliceParentClass(id){return hasSliceContext()&&!sliceParentCount(id)&&!sliceUnread(id)?" n-slice-empty":""}
-function retainEmptySliceParents(){return hasSliceContext()&&!qval()&&!typeFilts.size&&!statusFilts.size}
-function detSliceHit(n,p,q){return(handOf(n,"det")||detSrvObj(n))&&(matchesSearch(n,q)||(handCam(p)&&matchesSearch(p,q)))}
-function prepareSliceBranches(){
-  sliceBranchCounts.clear();
-  if(!hasSliceContext())return;
-  const q=qval();
-  const add=(id,target)=>{if(!id)return;if(!sliceBranchCounts.has(id))sliceBranchCounts.set(id,new Set());sliceBranchCounts.get(id).add(target)};
-  walkSliceObjects((n,p)=>{
-    if(slice==="arch"){
-      if(n.type!=="archive"||!matchesStatus(n)||!matchesSearch(n,q))return;
-      add(archDomainId(n),n.id);add(n.server,n.id);return;
-    }
-    if(typeIn(n,["domain","server","unalloc","folder"]))return;
-    if(slice==="det"?!matchesStatus(n)||!detSliceHit(n,p,q):!selfInView(n)||!matchesSearch(n,q))return;
-    const ancestry=path(n.id),camera=ancestry.find(x=>handCam(x)),sv=cameraTreeServer(n.id);
-    add(deviceDomain(n.id)||domainOf(sv?.id)?.id,n.id);add(sv?.id,n.id);
-    ancestry.slice(0,-1).forEach(parent=>add(parent.id,n.id));
-    const own=treeFoldersOf(n.id);
-    own.forEach(f=>folderPath(f.id).forEach(parent=>add(parent.id,n.id)));
-    if(!own.length)add(nofolderId(deviceDomain(n.id)),n.id);
-    if(camera){if(isRecording(camera))add(camera.arch,n.id);else if(!camera._row||camera._nr)add(norecId(deviceDomain(camera.id)),n.id)}
-  });
-  if(slice==="cam")servers.forEach(s=>gpuCameras(s.id).forEach(({cam})=>{
-    if(selfInView(cam)&&matchesSearch(cam,q))add(gpuId(s.id),cam.id);
-  }));
-}
 function addCtx(){return srv(sel)}
 function pushRecent(id){recentSet(recent.filter(x=>x!==id));recent.unshift(id);if(recent.length>8)recent.pop()}
 function setFocus(id,keepSel){if(!keepSel){const s=servers.find(x=>x.id===id);selSet(s?.devices?.find(d=>treeKind(d)===tview)?.id||id)}expandTo(sel);paint()}
@@ -506,21 +430,19 @@ function applyDeepLink(){
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({ctxOpenNewTab,jumpTo,openAddServers,openFindServerByIp,openNode,toggleNodeEnabled});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
-import {app,appSet,detSrvObj,domainFilter,domainFilterSet,domainPopSet,filtPopSet,group,i18n,locName,lu,normSlice,
-  onEv,onListen,onReg,recent,recentSet,searchFields,searchMatchCache,sel,selSet,setGroupAll,slice,SLICE_GROUPS,
-  sliceGroups,sliceSet,sliceShown,SRV_SVC_TYPES,statusFilts,strictIdSearch,strictIdSearchSet,syncViews,SYS,sysOpts,
-  sysSet,tab,tabSet,treeMatchCache,treeQSet,tview,tviewSet,typeFilts} from "./boot.js";
+import {app,appSet,detSrvObj,domainFilterSet,domainPopSet,filtPopSet,group,i18n,locName,lu,normSlice,onEv,onListen,
+  onReg,recent,recentSet,searchFields,searchMatchCache,sel,selSet,setGroupAll,slice,SLICE_GROUPS,sliceGroups,sliceSet,
+  sliceShown,SRV_SVC_TYPES,statusFilts,strictIdSearchSet,syncViews,SYS,sysOpts,sysSet,tab,tabSet,treeMatchCache,
+  treeQSet,tview,tviewSet,typeFilts} from "./boot.js";
 import {API,can,canCreateKind,canWrite,domains,handCam,handOf,isSchemaNode,screenActionOn,servers,typeIn,
   unitRec} from "./data-kinds.js";
-import {formAllByKind,hwEnsure,hwReadAt,hwReadAtSet,nodeFieldOff,pfa,treeHidQ,treeKeepQ} from "./schema-forms.js";
-import {appVisible,archDomainId,clockText,deviceDomain,folderById,folderPath,foldersOfDevice,gpuCameras,gpuId,
-  isRecording,lnkLoad,matchesDomain,nofolderId,rules,srvLicLoad,treeFoldersOf} from "./system-model.js";
-import {ACFA_NODE_IDS,cam,cameraTreeServer,domainOf,find,ipsrvOwnerNode,isUnallocated,kids,norecId,path,srv,
-  unallocDisplayList,unallocDomainOf,unallocId} from "./automation-server.js";
+import {formAllByKind,hwEnsure,hwReadAt,hwReadAtSet,nodeFieldOff,pfa,treeKeepQ} from "./schema-forms.js";
+import {appVisible,clockText,foldersOfDevice,lnkLoad,rules,srvLicLoad} from "./system-model.js";
+import {ACFA_NODE_IDS,domainOf,find,isUnallocated,srv,unallocDisplayList,unallocDomainOf,
+  unallocId} from "./automation-server.js";
 import {CARD_PROP,cardDraft,cardFmt,domainById,hwReloading,TAB_DRAFT} from "./drafts.js";
-import {applyFiltersFromState,closeJump,closeTreeCtx,escHtml,goApp,matchesSearch,qval,setD,toast,
-  walkSliceObjects} from "./nav-toasts.js";
-import {renderTreeSoon,sl,sliceUnread} from "./tree.js";
+import {applyFiltersFromState,closeJump,closeTreeCtx,escHtml,goApp,setD,toast} from "./nav-toasts.js";
+import {renderTreeSoon,sl} from "./tree.js";
 import {selCtxSet} from "./tree-rows.js";
 import {expandTo,revealPlan,revealSel} from "./tree-nav.js";
 import {archSliceOpen,archSliceTab,gear,resetPage,tabKeep,tabMemKey} from "./tree-slices.js";
@@ -532,12 +454,10 @@ import {pjDeepLink,wizd} from "./journal.js";
 import {openW,paint,srvKey,wd} from "./device-add.js";
 import {busyIds} from "./shell.js";
 export {addContext,addCtx,allocatedServers,applyDeepLink,bulkCanToggle,canToggleEnabled,clearGearFilters,
-  ctxOpenNewTab,detSliceHit,DEV_ERR,devErr,devErrIc,devErrText,deviceStatusDotHtml,deviceStatusDotKind,devIsIp,
-  domainFresh,domainLostHtml,domainSelectHtml,domainServerCount,domainSummaryHtml,enabledToggleHtml,filtKey,
-  goAddServer,hasNoSignal,hasSliceContext,hasTreeIn,hasTreeKids,infraNoSignalLabel,inSlice,intToIp,ioChannelCascade,
-  ioChannelRows,ioChFresh,IP_SCAN_LIMIT,ipHash,ipsTreeKids,ipsUnderOwnerIn,ipToInt,isSignalOnly,isSrvSvc,isSvc,
-  jumpScope,jumpTo,matchesStatus,matchesType,nodeDeepLink,nodeStatus,objectStateNotesHtml,objectStatusNotesHtml,
-  objectStatusNotesRest,openAddServers,openFindServerByIp,openNode,parseIpTargets,prepareSliceBranches,probeLabel,
-  probeServer,pushRecent,retainEmptySliceParents,ruleTmpTitle,selfInView,serverDeviceCount,setFocus,sliceBranchCounts,
-  sliceParentClass,sliceParentCount,statusIs,statusMarkHtml,statusOf,stTipEl,stTipFor,stTipHide,stTipParts,stTipShow,
-  stTipT,toggleNodeEnabled,treeKids,treeKind};
+  ctxOpenNewTab,DEV_ERR,devErr,devErrIc,devErrText,deviceStatusDotHtml,deviceStatusDotKind,devIsIp,domainFresh,
+  domainLostHtml,domainSelectHtml,domainServerCount,domainSummaryHtml,enabledToggleHtml,goAddServer,hasNoSignal,
+  infraNoSignalLabel,intToIp,ioChannelCascade,ioChannelRows,ioChFresh,IP_SCAN_LIMIT,ipHash,ipToInt,isSignalOnly,
+  isSrvSvc,isSvc,jumpScope,jumpTo,matchesStatus,matchesType,nodeDeepLink,nodeStatus,objectStateNotesHtml,
+  objectStatusNotesHtml,objectStatusNotesRest,openAddServers,openFindServerByIp,openNode,parseIpTargets,probeLabel,
+  probeServer,pushRecent,ruleTmpTitle,serverDeviceCount,setFocus,statusIs,statusMarkHtml,statusOf,stTipEl,stTipFor,
+  stTipHide,stTipParts,stTipShow,stTipT,toggleNodeEnabled,treeKind};

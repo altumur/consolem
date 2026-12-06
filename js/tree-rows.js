@@ -304,15 +304,14 @@ import {archNoCams,domainArchives,serverArchives,serverCameras,serverGpu,treeFol
 import {cameraTreeServer,find,ipsrvOwnerNode,kids,serverlessDevices,showTreeIdTag,
   unallocNode} from "./automation-server.js";
 import {domainNameError} from "./drafts.js";
-import {canToggleEnabled,domainServerCount,hasNoSignal,hasSliceContext,hasTreeIn,infraNoSignalLabel,ipsTreeKids,
-  isSrvSvc,matchesStatus,matchesType,nodeStatus,ruleTmpTitle,selfInView,serverDeviceCount,sliceParentClass,
-  sliceParentCount,statusMarkHtml,treeKids,treeKind} from "./net-poll.js";
+import {canToggleEnabled,domainServerCount,hasNoSignal,infraNoSignalLabel,isSrvSvc,matchesStatus,matchesType,
+  nodeStatus,ruleTmpTitle,serverDeviceCount,statusMarkHtml,treeKind} from "./net-poll.js";
 import {autoExpand,displayNameHtml,escHtml,fieldText,hlText,matchesSearch,qval,
   searchScopeFields} from "./nav-toasts.js";
 import {filtDoneAll,sliceUnread,treeCount,treeMoreRow,treeTail} from "./tree.js";
 import {draftNameOf,treeCtxAttr,treeRenameDraft} from "./tree-menu.js";
-import {vis} from "./export-template.js";
-import {arow,dwTreeDet,gpurow,norow,recordedCameraAny,recordedCameraRows,serverOtherDevices} from "./tree-slices.js";
+import {arow,dwTreeDet,gpurow,hasSliceContext,hasTreeIn,ipsTreeKids,norow,recordedCameraAny,recordedCameraRows,
+  selfInView,serverOtherDevices,sliceParentClass,sliceParentCount,treeKids,vis} from "./tree-slices.js";
 import {cutBuf} from "./folders.js";
 export {applyShiftRange,archCtxTab,canMultiPick,childSelCtx,detHostMark,detHostRow,detHostRowSet,drow,
   normalizeTreeCtx,NOT_PICKABLE,nrow,resetTreeSel,rowOn,sameCtx,selCtx,selCtxSet,selRowPick,selShownAt,selShownIn,

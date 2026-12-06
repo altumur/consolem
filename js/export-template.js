@@ -381,12 +381,6 @@ function ipsrvObjTreeHtml(root){
   return`<div class="ipsrv-otree"><div class="ipsrv-otree-h"><span>Объект</span><span>ID</span></div>${row(root,0,true)}</div>`;
 }
 
-function vis(n,q){
-  if(handOf(n,"det")&&slice!=="det")return false;
-  const key=slice+"|"+group()+"|"+filtKey()+"|"+q+"|"+n.id;if(searchMatchCache.has(key))return searchMatchCache.get(key);
-  const hit=selfInView(n)&&matchesSearch(n,q)||kids(n).some(k=>vis(k,q));
-  searchMatchCache.set(key,hit);return hit;
-}
 function addTreeLabel(n){
   if(!n||handOf(n,"domain")||n.type==="unalloc")return i18n("Добавить серверы");
   if(handOf(n,"server"))return i18n("Добавить службу");
@@ -544,10 +538,10 @@ function refreshUnalloc(domainId){
 }
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({addSubfolder,card,cardMore,clearFolder,deleteFolder,deleteTreeNode,refreshUnalloc,toggleMainFull,
-  togglePropsIpsOpen,vis,xpApply,xpBlocksDefault,xpBoxNum,xpColorText,xpDomSet,xpDown,xpFile,xpFileOff,xpFileUndo,
-  xpFocus,xpKey,xpPick,xpReset,xpSet,xpZoomClose,xpZoomKey,xpZoomMask,xpZoomOpen});
+  togglePropsIpsOpen,xpApply,xpBlocksDefault,xpBoxNum,xpColorText,xpDomSet,xpDown,xpFile,xpFileOff,xpFileUndo,xpFocus,
+  xpKey,xpPick,xpReset,xpSet,xpZoomClose,xpZoomKey,xpZoomMask,xpZoomOpen});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
-import {app,CHEV_BTN,group,i18n,ic,locName,lu,onEv,onListen,onReg,open,OPT_GROUPS,propsIpsOpen,searchMatchCache,sel,
+import {app,CHEV_BTN,i18n,ic,locName,lu,onEv,onListen,onReg,open,OPT_GROUPS,propsIpsOpen,searchMatchCache,sel,
   selFolder,selFolderSet,selSet,slice,STAR_OFF,STAR_ON,sys,sysOpts,tabSet,treeMatchCache,treeRenameFieldSet,
   treeRenameIdSet,TW_OPEN,TW_SHUT,uiLang} from "./boot.js";
 import {API,can,domains,folderNode,handCam,handOf,hwApplyUnit,hwVer,isSchemaNode,KINDS,kindToCreate,nodeKind,unitRec,
@@ -557,12 +551,10 @@ import {folderClear,hwApplyFolder,hwApplyServer,hwRemoveFolder,nodeFieldOff,prob
 import {bridgeT} from "./subsystem-pages.js";
 import {DOMAIN_TAB_NEEDS,folderById,folderDomain,folderParent,folders,foldersOfDevice,
   needsMet} from "./system-model.js";
-import {ACFA_NODE_IDS,cam,find,hwIdxDrop,isUnallocated,kids,resetUnallocDisplay,
-  unallocId} from "./automation-server.js";
+import {ACFA_NODE_IDS,cam,find,hwIdxDrop,isUnallocated,resetUnallocDisplay,unallocId} from "./automation-server.js";
 import {draftDelSentence} from "./drafts.js";
-import {DEV_ERR,devErr,filtKey,infraNoSignalLabel,isSignalOnly,isSvc,nodeStatus,selfInView} from "./net-poll.js";
-import {askConfirm,closeDomainPop,closeTreeCtx,displayNameHtml,escHtml,mainHd,matchesSearch,setD,
-  toast} from "./nav-toasts.js";
+import {DEV_ERR,devErr,infraNoSignalLabel,isSignalOnly,isSvc,nodeStatus} from "./net-poll.js";
+import {askConfirm,closeDomainPop,closeTreeCtx,displayNameHtml,escHtml,mainHd,setD,toast} from "./nav-toasts.js";
 import {canFav,fs,isFav,paintMain,pick} from "./tree.js";
 import {selCtx} from "./tree-rows.js";
 import {expandTo} from "./tree-nav.js";
@@ -577,9 +569,9 @@ import {asstFileSize,bulkBusyGuard} from "./assistant.js";
 import {confirmDeleteNodes,pendingDelHas,scheduleDelete} from "./queue.js";
 export {addSubfolder,addTreeLabel,bdg,canInspectorAdd,canWizardAdd,card,cardMore,cardMoreBtn,clearFolder,deleteFolder,
   deleteTreeNode,detDeleteBtn,favCardBtn,folderAdded,folderCreate,fullCardBtn,inspectorAddBtn,ipsrvObjTreeHtml,
-  lanHost,mainFull,refreshUnalloc,setMainFull,toggleMainFull,togglePropsIpsOpen,vis,XP_BLOCK_IDS,XP_BLOCKS_10,
-  XP_BOX_N,XP_FILE,XP_FILE_MAX,XP_STYLE_N,xpApply,xpBlocksDef,xpBlocksDefault,xpBox,xpBoxNum,xpBoxSet,xpBusy,
-  xpColorText,xpCur,xpDiff,xpDomain,xpDomId,xpDomSet,xpDown,xpDraft,xpDrafts,xpErr,xpFile,xpFileHtml,xpFileOff,
-  xpFileUndo,xpFileUrl,xpFocus,xpFonts,xpFontText,xpFootHtml,xpFormHtml,xpImgErr,xpImgWatch,xpKey,xpLink,xpLinkAsk,
-  xpLinkBad,xpLinkExp,xpNum,xpPick,xpPosHtml,xpPosText,xpPre,xpProblem,xpReset,xpRoot,xpSchema,xpSel,xpSel1,xpSet,
-  xpSheetHtml,xpSrv,xpUI,xpUrl,xpZoom,xpZoomClose,xpZoomKey,xpZoomMask,xpZoomOpen,xpZoomPaint};
+  lanHost,mainFull,refreshUnalloc,setMainFull,toggleMainFull,togglePropsIpsOpen,XP_BLOCK_IDS,XP_BLOCKS_10,XP_BOX_N,
+  XP_FILE,XP_FILE_MAX,XP_STYLE_N,xpApply,xpBlocksDef,xpBlocksDefault,xpBox,xpBoxNum,xpBoxSet,xpBusy,xpColorText,xpCur,
+  xpDiff,xpDomain,xpDomId,xpDomSet,xpDown,xpDraft,xpDrafts,xpErr,xpFile,xpFileHtml,xpFileOff,xpFileUndo,xpFileUrl,
+  xpFocus,xpFonts,xpFontText,xpFootHtml,xpFormHtml,xpImgErr,xpImgWatch,xpKey,xpLink,xpLinkAsk,xpLinkBad,xpLinkExp,
+  xpNum,xpPick,xpPosHtml,xpPosText,xpPre,xpProblem,xpReset,xpRoot,xpSchema,xpSel,xpSel1,xpSet,xpSheetHtml,xpSrv,xpUI,
+  xpUrl,xpZoom,xpZoomClose,xpZoomKey,xpZoomMask,xpZoomOpen,xpZoomPaint};

@@ -1087,37 +1087,121 @@ function pagerHtml(key,total,how,unit,more){
       ${sizeSel}
     </div>`;
 }
+// ── Что видно в срезе ─────────────────────────────────────────────────────
+// В какой срез попадает объект. treeKind знает три рода — камеры, ACFA и
+// службы; срез «Все» берёт их все, остальные по одному, а срез «Серверы»
+// показывает не устройства, а состав сервера.
+function inSlice(n){
+  if(slice==="arch")return n.type==="archive"||n.type==="vol"||(handOf(n,"server")&&!isUnallocated(n.id));
+  if(slice==="det")return handCam(n)||handOf(n,"det");
+  const k=treeKind(n);
+  if(!k)return false;
+  if(slice==="cam")return k==="cam";
+  if(slice==="acfa")return k==="acfa";
+  // «Все» — всё, что живёт на сервере: камеры в его архивах и службы.
+  // «Серверы» — опись самого сервера, камеры туда не разворачиваются.
+  return slice==="all"?(k==="cam"||k==="sys"):k==="sys";
+}
+function selfInView(n){
+  if(handOf(n,"domain")||n.type==="unalloc"||handOf(n,"folder"))return false;
+  // «Детекторы» при статусе: статус у детектора, камера показана только ради своих детекторов
+  if(slice==="det"&&handCam(n)&&statusFilts.size)return false;
+  // Встроенное хранилище — дочерняя строка камеры или канала регистратора:
+  // видно, у кого есть карта памяти или диск, без захода в карточку.
+  return matchesDomain(n)&&inSlice(n)&&matchesType(n)&&matchesStatus(n);
+}
+function filtKey(){return[...typeFilts].sort().join(",")+"|"+[...searchFields].sort().join(",")+"|"+[...statusFilts].sort().join(",")+"|"+strictIdSearch+"|"+domainFilter}
+function hasTreeIn(n){
+  if(treeHidQ(n))return false;
+  const key=slice+"|"+group()+"|"+filtKey()+"|"+n.id;if(treeMatchCache.has(key))return treeMatchCache.get(key);
+  // Встроенный детектор работает на камере и стоит под ней; серверный — под GPU и в срезе «Детекторы»
+  if(handOf(n,"det")&&slice!=="det")return!!n.builtin&&(slice==="all"||slice==="cam")&&matchesDomain(n)&&matchesStatus(n)&&matchesType(n);
+  const hit=selfInView(n)||kids(n).some(hasTreeIn);
+  treeMatchCache.set(key,hit);return hit;
+}
+// Прототип 65: регистратор в папке показывает только камеры этой папки; камера, чей регистратор лежит в той же папке,
+// стоит под ним, а не второй строкой
+function ipsTreeKids(n,ctx,k){
+  if(!handOf(n,"ipsrv")||!ctx||!String(ctx).startsWith("f:"))return k;
+  const f=folderById(String(ctx).slice(2));if(!f)return k;
+  // Камера этой папки стоит здесь. Камера другой папки стоит там, поэтому здесь её нет.
+  // Камера без своей папки других мест не имеет: она остаётся под регистратором, иначе пропадёт из дерева
+  return k.filter(d=>!handCam(d)||f.items.includes(d.id)||!foldersOfDevice(d.id).length);
+}
+function ipsUnderOwnerIn(d,f){if(!handCam(d))return false;const o=ipsrvOwnerNode(d);return!!o&&f.items.includes(o.id)}
+// Внешний распознаватель и мультикамерный трекер — объекты среза «Детекторы», в дереве оборудования их нет (F63)
+function treeKids(n){return(n.devices||[]).filter(d=>(!handOf(d,"det")||d.builtin)&&!detSrvObj(d)&&hasTreeIn(d))}
+function hasTreeKids(n){return treeKids(n).length>0}
+// Число объектов среза под каждым родителем, независимо от раскрытия ветвей.
+// Set не даёт считать объект дважды при нескольких вхождениях в папки.
+const sliceBranchCounts=new Map();
+function hasSliceContext(){return["cam","acfa","arch","det"].includes(slice)}
+function sliceParentCount(id){return sliceBranchCounts.get(id)?.size||0}
+function sliceParentClass(id){return hasSliceContext()&&!sliceParentCount(id)&&!sliceUnread(id)?" n-slice-empty":""}
+function retainEmptySliceParents(){return hasSliceContext()&&!qval()&&!typeFilts.size&&!statusFilts.size}
+function detSliceHit(n,p,q){return(handOf(n,"det")||detSrvObj(n))&&(matchesSearch(n,q)||(handCam(p)&&matchesSearch(p,q)))}
+function prepareSliceBranches(){
+  sliceBranchCounts.clear();
+  if(!hasSliceContext())return;
+  const q=qval();
+  const add=(id,target)=>{if(!id)return;if(!sliceBranchCounts.has(id))sliceBranchCounts.set(id,new Set());sliceBranchCounts.get(id).add(target)};
+  walkSliceObjects((n,p)=>{
+    if(slice==="arch"){
+      if(n.type!=="archive"||!matchesStatus(n)||!matchesSearch(n,q))return;
+      add(archDomainId(n),n.id);add(n.server,n.id);return;
+    }
+    if(typeIn(n,["domain","server","unalloc","folder"]))return;
+    if(slice==="det"?!matchesStatus(n)||!detSliceHit(n,p,q):!selfInView(n)||!matchesSearch(n,q))return;
+    const ancestry=path(n.id),camera=ancestry.find(x=>handCam(x)),sv=cameraTreeServer(n.id);
+    add(deviceDomain(n.id)||domainOf(sv?.id)?.id,n.id);add(sv?.id,n.id);
+    ancestry.slice(0,-1).forEach(parent=>add(parent.id,n.id));
+    const own=treeFoldersOf(n.id);
+    own.forEach(f=>folderPath(f.id).forEach(parent=>add(parent.id,n.id)));
+    if(!own.length)add(nofolderId(deviceDomain(n.id)),n.id);
+    if(camera){if(isRecording(camera))add(camera.arch,n.id);else if(!camera._row||camera._nr)add(norecId(deviceDomain(camera.id)),n.id)}
+  });
+  if(slice==="cam")servers.forEach(s=>gpuCameras(s.id).forEach(({cam})=>{
+    if(selfInView(cam)&&matchesSearch(cam,q))add(gpuId(s.id),cam.id);
+  }));
+}
+function vis(n,q){
+  if(handOf(n,"det")&&slice!=="det")return false;
+  const key=slice+"|"+group()+"|"+filtKey()+"|"+q+"|"+n.id;if(searchMatchCache.has(key))return searchMatchCache.get(key);
+  const hit=selfInView(n)&&matchesSearch(n,q)||kids(n).some(k=>vis(k,q));
+  searchMatchCache.set(key,hit);return hit;
+}
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({archGroupOpen,archGroupPick,archRowKey,archSort,archTblKind,archUnlinkedMore,learnLink,learnPlay,learnToggle,
-  learnTree,optGo,setPage,setPageSize,tabFirst,tabGo});
+  learnTree,optGo,setPage,setPageSize,tabFirst,tabGo,vis});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
-import {app,DEVICE_STATUS_LABELS,domainFilter,group,i18n,ic,ict,isLaySlice,layBranch,layNode,layReach,locName,lu,onEv,
-  onReg,open,OPT_GROUPS,sel,selSet,setUiLang,slice,sliceLayoutOf,statusFilts,sys,sysOpts,sysSet,tab,tabSet,treeQ,
-  treeRenameId,tview,TW_OPEN,TW_SHUT,typeFilts,uiLang} from "./boot.js";
+import {app,detSrvObj,DEVICE_STATUS_LABELS,domainFilter,group,i18n,ic,ict,isLaySlice,layBranch,layNode,layReach,
+  locName,lu,onEv,onReg,open,OPT_GROUPS,searchFields,searchMatchCache,sel,selSet,setUiLang,slice,sliceLayoutOf,
+  statusFilts,strictIdSearch,sys,sysOpts,sysSet,tab,tabSet,treeMatchCache,treeQ,treeRenameId,tview,TW_OPEN,TW_SHUT,
+  typeFilts,uiLang} from "./boot.js";
 import {API,can,canCreateKind,cardCoreView,cardMissing,cardTabs,domains,handCam,handOf,handScreen,INFRA_SCREENS,
-  isSchemaNode,KINDS,LIM,nodeKind,schemaTabs,typeIn,unitRec} from "./data-kinds.js";
+  isSchemaNode,KINDS,LIM,nodeKind,schemaTabs,servers,typeIn,unitRec} from "./data-kinds.js";
 import {archAdd,baseFormHtml,baseTabs,cardFormAll,discSync,hwDone,hwFull,kindFieldOff,nodeFieldOff,problemText,
   schemaRootBtn,treeHidQ,unitFieldAbsentOff,xpropsEnsure} from "./schema-forms.js";
 import {SUI_MECH_TABS,suiFailed,suiFailHtml,suiPage} from "./subsystem-pages.js";
 import {arch,archCameras,archCamIds,archCamsLoad,archDomainId,archIcon,archIconKey,archKindLabel,archKindTag,
-  archOwner,archSize,archUsed,archVols,DEVICE_DOMAIN,deviceDomain,devicePool,domainArchives,domainFolders,gpuCameras,
-  gpuNode,nofolderNode,scopedDomains,serverArchives,treeFolderNodes,treeFoldersOf,treeHidQIn,unfolderedDevices,
+  archOwner,archSize,archUsed,archVols,DEVICE_DOMAIN,deviceDomain,devicePool,domainArchives,domainFolders,folderById,
+  folderPath,foldersOfDevice,gpuCameras,gpuId,gpuNode,isRecording,matchesDomain,nofolderId,nofolderNode,scopedDomains,
+  serverArchives,treeFolderNodes,treeFoldersOf,treeHidQIn,unfolderedDevices,
   unrecordedCameras} from "./system-model.js";
 import {cam,cameraTreeServer,DET_TYPES,domainOf,find,findMemo,ipsrvOwnerNode,isUnallocated,kids,norecId,norecList,
-  norecNode,srv,walk,walkAll} from "./automation-server.js";
+  norecNode,path,srv,walk,walkAll} from "./automation-server.js";
 import {cardEnsureBase,cardFootHtml,cardOpFailHtml} from "./drafts.js";
-import {canToggleEnabled,domainFresh,hasSliceContext,hasTreeIn,ipsUnderOwnerIn,isSvc,matchesStatus,nodeStatus,
-  objectStatusNotesHtml,prepareSliceBranches,retainEmptySliceParents,selfInView,sliceParentClass,sliceParentCount,
-  treeKids} from "./net-poll.js";
+import {canToggleEnabled,domainFresh,isSvc,matchesStatus,matchesType,nodeStatus,objectStatusNotesHtml,
+  treeKind} from "./net-poll.js";
 import {askConfirm,autoExpand,crumbsHtml,displayNameHtml,escHtml,hasActiveFilters,hiddenByFilterNoteHtml,hlText,
-  mainHd,matchesSearch,matchesText,objectTitle,qval,setApp,toast} from "./nav-toasts.js";
+  mainHd,matchesSearch,matchesText,objectTitle,qval,setApp,toast,walkSliceObjects} from "./nav-toasts.js";
 import {filtDoneAll,filtHintPaint,fs,G7,g7Start,g7Stop,groupCntHtml,hwJumpFlashSet,paintMain,pick,renderTree,
   renderTreeSoon,sliceUnread,treeBr,treeCount,treeFlat,treeLayout,treeLoad,treeMoreRow,treeTail,treeUnread,volsDone,
   volsEnsure} from "./tree.js";
 import {drow,nrow,rowOn,svcrow,treeChevron,treeCntHtml,treeExpandMeta,treeNameCell,treeRowIcon,treeRowMeta,
   treeRowPick,treeStatusSlot} from "./tree-rows.js";
 import {treeCtxAttr} from "./tree-menu.js";
-import {card,cardMoreBtn,detDeleteBtn,favCardBtn,fullCardBtn,inspectorAddBtn,lanHost,vis} from "./export-template.js";
+import {card,cardMoreBtn,detDeleteBtn,favCardBtn,fullCardBtn,inspectorAddBtn,lanHost} from "./export-template.js";
 import {lan,lanDomainOf,lanRepaint,listCard,repaintTbl} from "./tables.js";
 import {csOpenTabs,redrawUnalloc} from "./devices.js";
 import {camDetectors,flDomainTab,flUpBtn} from "./folders.js";
@@ -1140,15 +1224,17 @@ export {addFolderRow,ARCH_SORT,archCreateBtn,archDomDone,archDomDoneSet,archDomL
   archGroupPick,archGroupRow,archKeepSel,archNoLink,archOwnerCell,archRowKey,archScope,archSliceGroup,archSliceMem,
   archSliceOpen,archSliceTab,archSort,archStateHtml,archStaysInSlice,archTableCard,archTbl,archTblEnsure,archTblItems,
   archTblKind,archTblTried,archThHtml,archTreeRow,archTrouble,archUnlinked,archUnlinkedAsked,archUnlinkedMore,
-  archUnlinkedMoreRow,archUnlinkedRead,archUnlinkedRow,archUsedOff,archUsedPct,arow,AS_NOREC,candRow,dfrow,
-  discOnEvent,discStart,domainTreeDeviceCount,dwSubLite,dwTreeDet,dwTreeSubRow,fdevrow,fndrow,folderCount,
-  folderDeviceIds,folderHasTreeIn,found,FOUND_KEEP,foundAll,foundDeviceMatches,foundId,foundInView,foundNode,
-  foundPending,foundRowById,foundSeeded,foundSeededSet,foundTag,frow,gcamrow,gdetrow,gear,gearSet,gpurow,
-  groupCamsByIpsrv,LAY_FIND_MAX,layDomRow,layFind,layFindSync,layFs,layFsKey,layHit,layKidsHtml,layKinds,layRowHtml,
-  learnCount,learnCrumbs,learnFromHash,learnLink,learnMins,learnOpen,learnParse,learnPlay,learnPlayBtn,learnSel,
-  learnSelect,learnSelSet,learnShown,learnTitle,learnToggle,learnTopics,learnTree,learnUI,nfrow,norow,nvrrow,optGo,
-  optLastQ,PAGE_SIZES,pageCur,pageGroups,pageLast,pageNo,pageNums,pageRepaint,pagerHtml,pageSize,pageSlice,pgAvg,
-  pgFix,pgHold,pgMark,pgS,pgU,plural,recordedCameraAny,recordedCameraRows,resetPage,scamrow,seedFound,
-  serverOtherDevices,setPage,setPageSize,sliceBranchRow,svcgroupId,svcsrow,tabFirst,tabGo,tabKeep,tableNode,
-  tabMemByType,tabMemKey,tabMemKeyF,tabMemLast,tabMemPick,tabOpen,tabsFor,tabsForHand,tabTypeKeep,treeArchives,
-  treeDetectors,treeDev,treeHw,treeLay,treeLearn,treeOpts,treeServers};
+  archUnlinkedMoreRow,archUnlinkedRead,archUnlinkedRow,archUsedOff,archUsedPct,arow,AS_NOREC,candRow,detSliceHit,
+  dfrow,discOnEvent,discStart,domainTreeDeviceCount,dwSubLite,dwTreeDet,dwTreeSubRow,fdevrow,filtKey,fndrow,
+  folderCount,folderDeviceIds,folderHasTreeIn,found,FOUND_KEEP,foundAll,foundDeviceMatches,foundId,foundInView,
+  foundNode,foundPending,foundRowById,foundSeeded,foundSeededSet,foundTag,frow,gcamrow,gdetrow,gear,gearSet,gpurow,
+  groupCamsByIpsrv,hasSliceContext,hasTreeIn,hasTreeKids,inSlice,ipsTreeKids,ipsUnderOwnerIn,LAY_FIND_MAX,layDomRow,
+  layFind,layFindSync,layFs,layFsKey,layHit,layKidsHtml,layKinds,layRowHtml,learnCount,learnCrumbs,learnFromHash,
+  learnLink,learnMins,learnOpen,learnParse,learnPlay,learnPlayBtn,learnSel,learnSelect,learnSelSet,learnShown,
+  learnTitle,learnToggle,learnTopics,learnTree,learnUI,nfrow,norow,nvrrow,optGo,optLastQ,PAGE_SIZES,pageCur,
+  pageGroups,pageLast,pageNo,pageNums,pageRepaint,pagerHtml,pageSize,pageSlice,pgAvg,pgFix,pgHold,pgMark,pgS,pgU,
+  plural,prepareSliceBranches,recordedCameraAny,recordedCameraRows,resetPage,retainEmptySliceParents,scamrow,
+  seedFound,selfInView,serverOtherDevices,setPage,setPageSize,sliceBranchCounts,sliceBranchRow,sliceParentClass,
+  sliceParentCount,svcgroupId,svcsrow,tabFirst,tabGo,tabKeep,tableNode,tabMemByType,tabMemKey,tabMemKeyF,tabMemLast,
+  tabMemPick,tabOpen,tabsFor,tabsForHand,tabTypeKeep,treeArchives,treeDetectors,treeDev,treeHw,treeKids,treeLay,
+  treeLearn,treeOpts,treeServers,vis};

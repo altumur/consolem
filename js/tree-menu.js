@@ -313,13 +313,13 @@ import {DOMAIN_TAB_NEEDS,needsMet,serverArchives,srvAddItem,srvLicWhy,volById} f
 import {cam,domainOf,find,isUnallocated,unallocDomainOf} from "./automation-server.js";
 import {canDeleteDomain,cardDraft,cardFootRefresh,cardPlan,domainNameError,draftCount,draftFor,editKey,edits,
   TAB_DRAFT} from "./drafts.js";
-import {inSlice,isSvc,treeKind} from "./net-poll.js";
+import {isSvc,treeKind} from "./net-poll.js";
 import {closeTreeCtx,escHtml,setD,toast} from "./nav-toasts.js";
 import {canFav,fs,isFav,paintBusy,pick,renderTree} from "./tree.js";
 import {resetTreeSel,selCtx} from "./tree-rows.js";
 import {expandTo} from "./tree-nav.js";
 import {addTreeLabel} from "./export-template.js";
-import {gear,tabOpen} from "./tree-slices.js";
+import {gear,inSlice,tabOpen} from "./tree-slices.js";
 import {tctxWhy,unallocAddable} from "./devices.js";
 import {canFolderMove,canFolderPick,cutBuf,pasteWhy,tfFolders} from "./folders.js";
 import {detListOn,dl,dwHasSubs} from "./detectors.js";

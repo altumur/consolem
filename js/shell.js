@@ -799,7 +799,7 @@ import {appLabel,archById,archCameras,archDomainId,deviceDomain,devicePool,folde
   isRecording,rules,scopedDomains,serverCameras,srvAddItem,unfolderedDevices} from "./system-model.js";
 import {find,findMemo,isUnallocated,kids,norecList,walk,withFind} from "./automation-server.js";
 import {cardDiff,cardDraft,cardLeaveAsk,cardLeaveNeedsAsk,domainById,draftsParked} from "./drafts.js";
-import {isSvc,openNode,selfInView} from "./net-poll.js";
+import {isSvc,openNode} from "./net-poll.js";
 import {closeTreeCtx,closeUserMenu,escapeLayer,escHtml,goClose,goSearch,hasActiveFilters,matchesSearch,qval,
   runConfirmOk,setD,toast,walkSliceObjects,wizOpen} from "./nav-toasts.js";
 import {canFav,favs,favSelected,hwFlashLanding,modalOpen,pick,renderTree,renderTreeSoon,sl,toggleFav,
@@ -809,7 +809,7 @@ import {archCtxTab,canMultiPick,childSelCtx,normalizeTreeCtx,resetTreeSel,selCtx
 import {expandTo,treeKeyNav} from "./tree-nav.js";
 import {canTreeCtx,openTreeCtx,rcDetKind,tctxItem,tctxNewTabIcon,tctxPlusIcon,tctxSep,
   tctxStarIcon} from "./tree-menu.js";
-import {gear,learnSel,learnSelSet,learnTitle} from "./tree-slices.js";
+import {gear,learnSel,learnSelSet,learnTitle,selfInView} from "./tree-slices.js";
 import {csDirtyList,csLeaveAsk} from "./devices.js";
 import {cutBuf,cutClear,treeCut,treePaste} from "./folders.js";
 import {detKindIds,dwSubCtx} from "./detectors.js";

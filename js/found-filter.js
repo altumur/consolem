@@ -409,8 +409,8 @@ import {arch,archDomainId,archMainOk,archSpec,domainArchives,folderDomain,SERVER
   serverArchives} from "./system-model.js";
 import {find,isUnallocated,srv} from "./automation-server.js";
 import {escHtml,matchWords,queryWords,toast} from "./nav-toasts.js";
-import {lanHost,vis} from "./export-template.js";
-import {candRow,discOnEvent,discStart,found} from "./tree-slices.js";
+import {lanHost} from "./export-template.js";
+import {candRow,discOnEvent,discStart,found,vis} from "./tree-slices.js";
 import {foundFieldsRepaint,lanIsArch,lanIsFolder,lanTargets} from "./tables.js";
 import {facetHit,facetRowsHtml} from "./detectors.js";
 import {deviceTarget,deviceTemplates,exactDeviceDuplicate,stopDeviceSearch,wizd,ws} from "./journal.js";
