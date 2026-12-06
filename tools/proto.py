@@ -3,6 +3,12 @@
 файлов набора, которые прототип меняет (docs/split-plan.md, раздел 7). Страница подключает их вместо
 общих: proto-NN/js/x.js вместо js/x.js. Меток ?v= у прототипа нет.
 
+Import map прототипа (docs/esm-plan.md, шаг 5): у ES-модулей тег не перехватит «import "./x.js"» из общего файла —
+подмену делает map страницы. Строки по порядку тегов index.html, по строке на файл js/ и cards/:
+  копия:  "./js/x.js": "./proto-NN/js/x.js"     — общий файл, который импортирует x, получит копию;
+  общий:  "./proto-NN/js/y.js": "./js/y.js"     — копия, которая импортирует соседа «./y.js», получит общий файл.
+Пока скрипты обычные, map ничего не делает. Её пишут proto.py new и sync, сверяет check_set.py (proto_errors).
+
   python3 tools/proto.py new [NN] тема [ФАЙЛ…] страница из index.html; теги ФАЙЛов → proto-NN/ФАЙЛ,
                                                файлы скопированы; без ФАЙЛов — копия набора целиком.
                                                Без NN — следующий свободный номер
@@ -28,6 +34,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import page_set  # noqa: E402
+import stamp  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOPIC_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
@@ -66,6 +73,29 @@ def expected_tags(proto_html, main_html, n=None):
         alt = next((p for p in have if re.fullmatch(pre + "/" + re.escape(path), p)), None)
         out.append((kind, alt or path))
     return out
+
+
+def map_entries(tags, n):
+    """[(ключ, адрес)] import map прототипа n по его тегам кода [(вид, путь)] (как expected_tags): копия proto-NN/P —
+    «P → proto-NN/P», общий P — «proto-NN/P → P». Только модули набора: js/ и cards/."""
+    d = proto_dir(n)
+    out = []
+    for kind, path in tags:
+        if kind != "js":
+            continue
+        if path.startswith(d + "/"):
+            base = path[len(d) + 1:]
+            if stamp.MODULE_PATH.match(base):
+                out.append((base, path))
+        elif stamp.MODULE_PATH.match(path):
+            out.append((d + "/" + path, path))
+    return out
+
+
+def with_proto_map(html, n):
+    """(текст страницы прототипа n с import map по её тегам, [расхождения])."""
+    changes = []
+    return stamp.with_map(html, map_entries(page_set.code_tags(html), n), changes), changes
 
 
 def orphans(proto_html, main_html, n):
@@ -178,7 +208,12 @@ def new(root, n, topic, files):
         dst = os.path.join(root, d, p)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.copyfile(os.path.join(root, p), dst)
-    _write(os.path.join(root, page), "\n".join(line(ln) for ln in main.split("\n")))
+    try:
+        # import map index.html (метки набора) — не про прототип: её место занимает map подмены файлов
+        text = with_proto_map("\n".join(line(ln) for ln in main.split("\n")), n)[0]
+    except page_set.PageSetError as e:
+        raise ProtoError("import map прототипа: %s" % e)
+    _write(os.path.join(root, page), text)
     print("создано: %s и %s/ (%s)" % (page, d, ", ".join(sorted(take))))
     print("дальше: строка в protos.html, коммит «Прототип %d: копия index.html» до правок" % n)
     return page
@@ -226,17 +261,23 @@ def sync(root, n):
         lines.insert(at, _unstamp(mtext[main_lines[p]]))
         added.append(p)
     text = "\n".join(lines)
+    try:
+        text, mapped = with_proto_map(text, n)
+    except page_set.PageSetError as e:
+        raise ProtoError("import map %s: %s" % (page, e))
     if text != html:
         _write(os.path.join(root, page), text)
     for p in added:
         print("добавлен тег %s" % p)
     for p in removed:
         print("убран тег %s (его нет в index.html)" % p)
+    if mapped:
+        print("import map прототипа переписана по тегам: строк поменялось %d" % len(mapped))
     if page_set.code_tags(text) != want:
         print("порядок тегов %s не совпадает с index.html — поправь руками" % page)
         return 1
-    if not added and not removed:
-        print("%s: теги уже как у index.html" % page)
+    if not added and not removed and not mapped:
+        print("%s: теги и import map уже как у index.html" % page)
     return 0
 
 

@@ -7,8 +7,9 @@
   — устаревшая метка ?v= и import map, которая не равна тегам (только index.html; чинит python3 tools/stamp.py);
   — повтор const/let/class между файлами набора (SyntaxError при загрузке) и function (у классических
     скриптов молча побеждает последний);
-  — прототип нового вида: список тегов кода не равен списку index.html с заменой на proto-NN/…
-    (чинит python3 tools/proto.py sync NN); цельный прототип пропускается;
+  — прототип нового вида: список тегов кода не равен списку index.html с заменой на proto-NN/…, или его import map
+    не равна тегам (подмена файлов у ES-модулей, tools/proto.py) (чинит python3 tools/proto.py sync NN); цельный
+    прототип пропускается;
   — опоры карты кода (tools/outline.py --check): у index.html отказ, у прототипа предупреждение;
   — разрезанный index.html: склейка --join и разрез обратно должны дать те же байты (tools/split.py);
     у прототипа нового вида круг не проверяется (--join собирает только набор js/ основного вида);
@@ -464,7 +465,15 @@ def proto_errors(page):
     want = proto.expected_tags(html, main, n)
     got = page_set.code_tags(html)
     if got == want:
-        return []
+        try:
+            mapped = proto.with_proto_map(html, n)[1]
+        except page_set.PageSetError as e:
+            return ["import map прототипа: %s" % e]
+        if not mapped:
+            return []
+        return (["import map прототипа не равна его тегам (подмена файлов proto-%d/ у ES-модулей — через map, "
+                 "docs/esm-plan.md, шаг 5):" % n] + ["   " + stamp.change_text(*c) for c in mapped[:10]]
+                + (["   … ещё %d" % (len(mapped) - 10)] if len(mapped) > 10 else []) + ["   python3 tools/proto.py sync %d" % n])
     bad = proto.orphans(html, main, n)
     out = ["теги кода прототипа не совпадают с index.html (с заменой на %s/…):" % proto.proto_dir(n)]
     out += ["   нет тега %s" % p for _, p in want if (_, p) not in got]

@@ -236,7 +236,7 @@ with tmpdir() as d:
     ok(rc.returncode == 1 and "Ошибка" in rc.stdout and "Traceback" not in rc.stderr, "stamp.py: страницы нет — «Ошибка», код 1 без трассировки")
 
 # ── прототип нового вида ──
-PROTO = HTML.replace("js/a.js", "proto-5/js/a.js")
+PROTO = proto.with_proto_map(HTML.replace("js/a.js", "proto-5/js/a.js"), 5)[0]
 with tmpdir() as d:
     make(d)
     subprocess.run([sys.executable, os.path.join(ROOT, "tools", "stamp.py"), os.path.join(d, "index.html")], capture_output=True, text=True)
@@ -249,9 +249,22 @@ with tmpdir() as d:
     put(d, "index_05_test.html", PROTO.replace('<script src="js/b.js"></script>\n', ""))
     c, out = run(d, "index_05_test.html")
     ok(c == 1 and "js/b.js" in out and "proto.py sync 5" in out, "прототип без тега из index.html: код 1, имя тега и подсказка proto.py sync")
-    put(d, "index_05_test.html", PROTO.replace("proto-5/js/a.js", "js/a.js"))
+    same = proto.with_proto_map(HTML, 5)[0]
+    put(d, "index_05_test.html", same)
     c2, _ = run(d, "index_05_test.html")
     ok(c2 == 0, "прототип с теми же тегами, что у index.html: код 0")
+    # import map прототипа (docs/esm-plan.md, шаг 5): копия — «js/a.js → proto-5/js/a.js», общий — «proto-5/js/b.js → js/b.js»
+    m = __import__("stamp").import_maps(PROTO)
+    ok(len(m) == 1 and m[0][2] == {"./js/a.js": "./proto-5/js/a.js", "./proto-5/js/b.js": "./js/b.js"},
+       "import map прототипа: копия подменяет общий файл, общий — соседа копии (%s)" % (m and m[0][2]))
+    ok(__import__("stamp").import_maps(same)[0][2] == {"./proto-5/js/a.js": "./js/a.js", "./proto-5/js/b.js": "./js/b.js"},
+       "import map прототипа без копий: только обратные строки proto-5/… → общий файл")
+    for what, bad in (("без map", HTML.replace("js/a.js", "proto-5/js/a.js")),
+                      ("строки копии нет", PROTO.replace('"./js/a.js": "./proto-5/js/a.js",\n', "")),
+                      ("строка ведёт не туда", PROTO.replace('"./proto-5/js/b.js": "./js/b.js"', '"./proto-5/js/b.js": "./proto-5/js/b.js"'))):
+        put(d, "index_05_test.html", bad)
+        c, out = run(d, "index_05_test.html")
+        ok(c == 1 and "import map прототипа" in out and "proto.py sync 5" in out, "прототип: %s — отказ с подсказкой proto.py sync (%s)" % (what, out.strip().split("\n")[0]))
 
 # ── цельные страницы ──
 with tmpdir() as d:

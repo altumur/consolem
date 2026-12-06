@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Проверка tools/proto.py — прототип нового вида: страница index_NN_<тема>.html и каталог proto-NN/
-с копиями только меняемых файлов набора; sync; promote-diff по файлам; expected_tags для check_set.
+с копиями только меняемых файлов набора; sync; promote-diff по файлам; expected_tags для check_set; import map
+прототипа на ES-модулях в Chrome (подмена файла и обратная подмена у соседей копии).
 
 Синтетический набор и копия репозитория (git worktree) во временном каталоге с разрезанным
 index.html: рабочий каталог не меняется.
@@ -280,6 +281,68 @@ with tmpdir() as d:
     finally:
         if root:
             testcopy.drop_copy(root)
+
+
+# ── import map прототипа на ES-модулях в Chrome (docs/esm-plan.md, шаг 5) ──
+# Набор из модулей: a импортирует b, b импортирует c, карточка k импортирует ядро. Прототип копирует b и k: общий a
+# должен получить копию b, копия b — общий c, копия k — общий a; каждый модуль выполняется один раз, по file://.
+import json as _json  # noqa: E402
+import re as _re  # noqa: E402
+
+MOD = {
+    "js/a.js": 'import { b } from "./b.js";\nexport const a = "a+" + b;\n',
+    "js/b.js": 'import { c } from "./c.js";\nexport const b = "b-общий+" + c;\n',
+    "js/c.js": 'export const c = "c";\n',
+    "cards/k.js": 'import { a } from "../js/a.js";\nexport const k = "k-общий+" + a;\n',
+}
+PROBE = ('const R = (globalThis.R ||= {}); const u = import.meta.url.replace(/^.*?(proto-\\d+\\/)?((?:js|cards)\\/[^?]*).*$/, "$1$2");\n'
+         'R[u] = (R[u] || 0) + 1;\n')
+MOD_HTML = ('<!DOCTYPE html>\n<html><head><title>m</title></head><body>\n<pre id="out"></pre>\n'
+            '<script type="module" src="js/c.js"></script>\n<script type="module" src="js/b.js"></script>\n'
+            '<script type="module" src="js/a.js"></script>\n<script type="module" src="cards/k.js"></script>\n'
+            '<script type="module" src="js/zz-out.js"></script>\n</body></html>\n')
+OUT_JS = ('import { a } from "./a.js";\nimport { k } from "../cards/k.js";\n'
+          'document.getElementById("out").textContent = JSON.stringify({ a, k, runs: globalThis.R });\n')
+chrome = shutil.which("google-chrome") or shutil.which("chromium")
+if not chrome:
+    print("пропуск: нет Chrome — import map прототипа на модулях не проверена")
+else:
+    with tmpdir() as d:
+        put(d, "index.html", MOD_HTML)
+        put(d, "protos.html", "<table></table>\n")
+        for rel, text in MOD.items():
+            put(d, rel, PROBE + text)
+        put(d, "js/zz-out.js", OUT_JS)
+        c = proto.main(["new", "7", "moduli", "js/b.js", "cards/k.js"], root=d)
+        ok(c == 0 and os.path.isfile(os.path.join(d, "index_07_moduli.html")), "модули: proto.py new 7 — страница и proto-7/")
+        put(d, "proto-7/js/b.js", get(d, "proto-7/js/b.js").replace("b-общий", "b-прототип"))
+        put(d, "proto-7/cards/k.js", get(d, "proto-7/cards/k.js").replace("k-общий", "k-прототип"))
+
+        def page(name):
+            r = subprocess.run([chrome, "--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run",
+                                "--allow-file-access-from-files", "--user-data-dir=%s/profile-%s" % (d, name),
+                                "--virtual-time-budget=5000", "--dump-dom", "file://" + os.path.join(d, name)],
+                               capture_output=True, text=True, timeout=120)
+            m = _re.search(r'<pre id="out">(.*?)</pre>', r.stdout, _re.S)
+            try:
+                return _json.loads(m.group(1).replace("&quot;", '"')) if m and m.group(1) else None
+            except ValueError:
+                return None
+        got = page("index_07_moduli.html")
+        ok(got and got["a"] == "a+b-прототип+c" and got["k"] == "k-прототип+a+b-прототип+c",
+           "модули: общий js/a.js получил копию proto-7/js/b.js, копия b — общий c, копия карточки — общий a (%s)" % got)
+        ok(got and all(v == 1 for v in got["runs"].values()) and "proto-7/js/b.js" in got["runs"] and "js/b.js" not in got["runs"]
+           and "proto-7/js/c.js" not in got["runs"] and "proto-7/js/a.js" not in got["runs"],
+           "модули: каждый файл выполнен один раз, общий b не выполнялся, соседи копии — общие (%s)" % (got and got["runs"]))
+        main = page("index.html")
+        ok(main and main["a"] == "a+b-общий+c" and all(v == 1 for v in main["runs"].values()),
+           "модули: index.html без map — общие файлы, каждый один раз (%s)" % main)
+        # без map прототипа тег копии не перехватит import из общего файла: два b, общий a видит общий b
+        html = get(d, "index_07_moduli.html")
+        put(d, "index_07_bez-map.html", _re.sub(r'<script type="importmap">.*?</script>\n', "", html, flags=_re.S))
+        bare = page("index_07_bez-map.html")
+        ok(bare and bare["a"] == "a+b-общий+c", "модули: без map прототипа общий a берёт общий b — подмена не действует (%s)"
+           % (bare and bare["a"]))
 
 print("\n%s" % ("все проверки прошли" if not failed else "не прошло: %d" % failed))
 sys.exit(1 if failed else 0)

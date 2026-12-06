@@ -37,8 +37,9 @@ ATTR_RE = {"script": re.compile(r"""(\bsrc\s*=\s*["'])(%s)(?:\?[^"']*)?(["'])"""
 
 # Import map страницы: встроенный <script type="importmap">…</script> (вне комментариев)
 IMAP_RE = re.compile(r"""<script\b[^>]*\btype\s*=\s*["']importmap["'][^>]*>(.*?)</script>""", re.I | re.S)
-# Модули набора — файлы js/ и cards/ (css/ — не модуль)
+# Модули набора — файлы js/ и cards/ (css/ — не модуль); у прототипа и его копии proto-NN/js/, proto-NN/cards/
 MODULE_PATH = re.compile(r"(?:js|cards)/")
+MODULE_TAG = re.compile(r"(?:proto-\d+/)?(?:js|cards)/")
 IMAP_LABEL = "import map: "
 
 
@@ -68,9 +69,11 @@ def import_maps(html):
     return out
 
 
-def _with_map(html, entries, changes):
-    """Текст страницы с import map по entries [(путь, путь?v=…)]; changes пополняется строками map, которые
-    расходятся: (IMAP_LABEL + ключ, было или None, стало или None)."""
+def with_map(html, entries, changes):
+    """Текст страницы с import map по entries [(ключ, адрес)] — пути от страницы без «./» (у index.html — «js/x.js» →
+    «js/x.js?v=…», у прототипа — подмена файлов, tools/proto.py); changes пополняется строками map, которые
+    расходятся: (IMAP_LABEL + ключ, адрес было или None, адрес стало или None). Map нет — она встаёт перед строкой первого тега
+    js/ или cards/ (и proto-NN/js/, proto-NN/cards/)."""
     maps = import_maps(html)
     if len(maps) > 1:
         raise page_set.PageSetError("в странице %d import map — нужна одна (её пишет tools/stamp.py)" % len(maps))
@@ -80,14 +83,12 @@ def _with_map(html, entries, changes):
         old = {}
         changes.append((IMAP_LABEL + "не разобрать JSON", None, None))
 
-    def ver(v):
-        return v.split("?v=", 1)[1] if isinstance(v, str) and "?v=" in v else (None if v is None else "")
     for k, v in want.items():
         if old.get(k) != v:
-            changes.append((IMAP_LABEL + k, ver(old.get(k)), ver(v)))
+            changes.append((IMAP_LABEL + k, old.get(k) if isinstance(old.get(k), str) else None, v))
     for k in old:
         if k not in want:
-            changes.append((IMAP_LABEL + k, ver(old[k]), None))
+            changes.append((IMAP_LABEL + k, str(old[k]), None))
     if maps:
         a, b = maps[0][:2]
         ls = html.rfind("\n", 0, a) + 1
@@ -99,10 +100,12 @@ def _with_map(html, entries, changes):
     first = None
     for m in page_set.TAG_RE.finditer(html):
         s = page_set.SRC_RE.search(m.group(2)) if m.group(1).lower() == "script" else None
-        if s and MODULE_PATH.match(s.group(1)) and not any(a <= m.start() < b for a, b in
+        if s and MODULE_TAG.match(s.group(1)) and not any(a <= m.start() < b for a, b in
                                                            [x.span() for x in page_set.COMMENT_RE.finditer(html)]):
             first = m.start()
             break
+    if first is None:
+        raise page_set.PageSetError("в странице нет тега js/ или cards/: import map поставить не перед чем")
     ls = html.rfind("\n", 0, first) + 1
     indent = html[ls:first] if not html[ls:first].strip() else ""
     return html[:ls] + import_map_text(entries, indent) + "\n" + html[ls:]
@@ -200,15 +203,20 @@ def stamped(page, html=None, read=None):
         return "<%s%s>" % (m.group(1), attrs2)
 
     text = page_set.TAG_RE.sub(tag, html)
-    return _with_map(text, entries, changes), changes
+    return with_map(text, entries, changes), changes
 
 
 def change_text(rel, old, new):
     """Строка о расхождении: устаревшая метка или строка import map."""
-    if rel.startswith(IMAP_LABEL) and new is None and old is None:
-        return "import map не разобрать (не JSON): stamp.py напишет её заново"
-    if rel.startswith(IMAP_LABEL) and new is None:
-        return "лишняя строка %s (тега такого файла нет)" % rel
+    if rel.startswith(IMAP_LABEL):
+        key = rel[len(IMAP_LABEL):]
+        if new is None and old is None:
+            return "import map не разобрать (не JSON): её пишут заново по тегам"
+        if new is None:
+            return "лишняя строка import map %s → %s (тега такого файла нет)" % (key, old)
+        if old is None:
+            return "в import map нет строки %s → %s" % (key, new)
+        return "строка import map %s → %s, нужна → %s" % (key, old, new)
     return "устарела метка %s: %s, нужна %s" % (rel, "?v=" + old if old else "нет", "?v=" + new)
 
 
