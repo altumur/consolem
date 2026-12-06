@@ -108,12 +108,12 @@ UiCheck(async ({ ok, until, sleep, absent }) => {
   }
   // Ступень 1 не меняет тип узла (С4): страница у вида с ручным экраном оставляет узел ручным
   {
-    const was = window.screenPageStep;
-    window.screenPageStep = () => "page";
+    const was = screenPageStep;
+    screenPageStep = () => "page";
     try {
       ok(screenFor("camera") === "page" && !isSchemaKind("camera") && screenType("camera") === "camera", "своя страница (ступень 1) не меняет тип узла: камера остаётся ручным экраном");
     } finally {
-      window.screenPageStep = was;
+      screenPageStep = was;
     }
   }
   // Карточка: камера набора, отданная как test.camera-like, и как test.camera2
@@ -516,8 +516,8 @@ UiCheck(async ({ ok, until, sleep, absent }) => {
   // С ответа на запрос ngp 193101Z (п. 1, profileMissing) список сервера — поля, которые есть у системы: та же версия с
   // неполным списком (vms.detector/1 1.1 в наборах large, xl, one-domain) тоже прячет недостающие поля. Прототип,
   // скопированный раньше (profileOlderMissing), — по-старому: та же версия ничего не прячет
-  const byList = typeof window.profileMissing === "function";
-  const missOf = (id) => (byList ? window.profileMissing(id) : window.profileOlderMissing(id));
+  const byList = typeof profileMissing === "function";
+  const missOf = (id) => (byList ? profileMissing(id) : window.profileOlderMissing(id));
   if (typeof profHideRefresh !== "function") absent("profHideRefresh");
   else {
     let pos = null;

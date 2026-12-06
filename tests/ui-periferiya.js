@@ -8,8 +8,8 @@ UiCheck(async ({ ok, until }) => {
   const rows = () => cardDiff().map((r) => `${r.label}: ${r.fromT} → ${r.toT}`);
   const open = (uid) => { pick(uid, { force: true }); goTab("gen"); };
   const msgs = [];
-  const toast0 = window.toast;
-  window.toast = (m) => { msgs.push(String(m)); return toast0(m); };
+  const toast0 = toast;
+  toast = (m) => { msgs.push(String(m)); return toast0(m); };
   const posts = [];
   const post0 = API.post;
   API.post = (p, ...a) => { posts.push([p, a[0]]); return post0(p, ...a); };
@@ -269,13 +269,13 @@ UiCheck(async ({ ok, until }) => {
   }
   // Входы и выходы канала не прочитаны: переключатель занят до чтения; чтение не удалось — неактивен с причиной, без цикла
   {
-    const C3 = id(30000072), c3 = find(C3).n, keep = c3.devices, tl0 = window.treeLoad;
+    const C3 = id(30000072), c3 = find(C3).n, keep = c3.devices, tl0 = treeLoad;
     const unread = () => { c3.devices = []; c3._more = true; hwIdxDrop(); };
     let gears = 0;
-    const g0 = window.gear;
-    window.gear = (...a) => { gears++; return g0(...a); };
+    const g0 = gear;
+    gear = (...a) => { gears++; return g0(...a); };
     unread();
-    window.treeLoad = () => Promise.reject(new Error("тест: ветка не прочитана"));
+    treeLoad = () => Promise.reject(new Error("тест: ветка не прочитана"));
     open(C3);
     ok(await until(() => main().querySelector(".ln-sw .sw.dis")), "чтение не удалось: переключатель неактивен");
     ok(/Консоль не прочитала входы и выходы канала\./.test(main().textContent), "причина под переключателем");
@@ -284,10 +284,10 @@ UiCheck(async ({ ok, until }) => {
     ok(gears < 3, "без цикла перерисовки: gear " + gears);
     main().querySelector(".ln-sw .sw").click();
     ok(find(C3).n.enabled !== false && !cardDraft, "неактивный переключатель канал не меняет");
-    window.gear = g0;
+    gear = g0;
     // Чтение идёт: переключатель занят; дочитали — снимок «до» уже с детьми, каскад без «Добавить»
     let release;
-    window.treeLoad = (...a) => new Promise((r) => { release = r; }).then(() => { c3.devices = keep; delete c3._more; hwIdxDrop(); });
+    treeLoad = (...a) => new Promise((r) => { release = r; }).then(() => { c3.devices = keep; delete c3._more; hwIdxDrop(); });
     open(id(30000031));
     unread();
     open(C3);
@@ -296,7 +296,7 @@ UiCheck(async ({ ok, until }) => {
     ok(!cardDraft, "занятый переключатель канал не меняет");
     release();
     ok(await until(() => main().querySelector(".ln-sw .sw:not([data-loading]):not(.dis)")), "дочитали: переключатель свободен");
-    window.treeLoad = tl0;
+    treeLoad = tl0;
     sw().click();
     const r3 = cardDiff();
     ok(r3.length > 1 && r3.every((r) => r.key === "enabled") && !rows().some((x) => /Добавить/.test(x)), "каскад после чтения — только «Включено»: " + rows().join(" | "));
@@ -342,6 +342,6 @@ UiCheck(async ({ ok, until }) => {
     ok(opItems.length === 1 && /createUnit|create/.test(JSON.stringify(opItems[0])), "G7: вторая операция шлёт один шаг создания: " + opItems.length);
     ok(await srvIns() === before + 3, "G7: на сервере входов " + (await srvIns()) + ", ожидали " + (before + 3));
   }
-  window.toast = toast0;
+  toast = toast0;
   API.post = post0;
 });

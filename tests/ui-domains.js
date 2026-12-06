@@ -134,7 +134,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   treeRenameId=null;
   const sub=nf.folders[0];
   // Удаление папки не перечитывает всё: черновик «Прав» и прочее введённое остаются
-  let reloads=0;const reload0=window.apiReload;window.apiReload=()=>{reloads++;reload0()};
+  let reloads=0;const reload0=apiReload;apiReload=()=>{reloads++;reload0()};
   const ed0=ACC.ed;
   deleteFolder(nf.id);
   ok(document.getElementById("confirmOk").disabled,"«Удалить» неактивна, пока не введено число");
@@ -144,7 +144,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(await until(()=>!folderById(nf.id)),"по истечении — удалена");
   ok((await API.raw("GET", "/units/" + nf.id)).status===404,"на сервере — нет");
   await new Promise(r=>setTimeout(r,400));
-  window.apiReload=reload0;
+  apiReload=reload0;
   ok(reloads===0&&ACC.ed===ed0,"без полного перечитывания: черновик «Прав» тот же (перечитываний "+reloads+")");
   ok(!hwVer.has(nf.id)&&!hwVer.has(sub.id)&&!folderById(sub.id),"папка и подпапка ушли из кэша");
   // «Камера-коробка» и обычный сервер одним приёмом: в итоге оба, как база (шаг называет созданную камеру, createdId) —

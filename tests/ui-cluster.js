@@ -50,8 +50,8 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const pickBtn = (s) => document.querySelector(`[data-rec-pick="${s.id}"]`);
   const copyRows = () => [...document.querySelectorAll("[data-rec-copy]")].map((x) => x.dataset.recCopy);
   // Камера набора со своим сервером: запись с сервера вернула бы ей writableFields, а карточка приёмника — у камеры без него
-  const pinned = window.serverPinned;
-  window.serverPinned = () => false;
+  const pinned = serverPinned;
+  serverPinned = () => false;
   await API.put(`/units/${cam.id}/recording-target`, { serverId: null, copies: [] }).then((r) => { hwApplyUnit(r); gear(); });
   ok(!document.getElementById("recCopies"), "нет приёмника — копий нет");
   await recTargetSet(cam.id, office.id);
@@ -104,7 +104,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(!/изменил|Изменено другим/i.test(document.getElementById("tt")?.textContent || "") && !cardDraft, "чужой правкой не считается");
   ok(/кластер Склады/.test(document.querySelector(`[data-rec-copy="${gate.id}"]`).textContent), "у копии кластер рядом с сервером");
   await API.put(`/units/${cam.id}/recording-target`, { serverId: null, copies: [] }).then((r) => { hwApplyUnit(r); gear(); });
-  window.serverPinned = pinned;
+  serverPinned = pinned;
   cam.writableFields = was;
   if (was === undefined) delete cam.writableFields;
   // Камера за NAT: кнопки движения выключены, «Запомнить здесь» тоже, подпись пресета можно

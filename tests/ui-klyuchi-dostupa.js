@@ -71,12 +71,12 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   // Без права на чужие ключи — пояснение вместо списка
   {
     const f = accMeManagesUsers;
-    window.accMeManagesUsers = () => false;
+    accMeManagesUsers = () => false;
     accGo("user:" + G, "keys");
     ok(!!document.querySelector("#main [data-keys-foreign]") && !document.querySelector("#main [data-key]"), "без права — пояснение, чужих ключей нет");
     accGo("keys");
     ok(/ваши ключи/.test(main()), "раздел без права — «ваши ключи»");
-    window.accMeManagesUsers = f;
+    accMeManagesUsers = f;
     accGo("user:" + G, "keys");
   }
   const srv = await API.get("/access/keys", { userId: G });

@@ -6,8 +6,8 @@ UiCheck(async ({ ok, sleep }) => {
   await sleep(50);
   const tree = document.getElementById("tree");
   const calls = [];
-  const was = window.treeMore;
-  window.treeMore = (id) => { calls.push(id); return Promise.resolve(); };
+  const was = treeMore;
+  treeMore = (id) => { calls.push(id); return Promise.resolve(); };
   const row = document.createElement("div");
   row.className = "n n-more n-more-go";
   row.dataset.more = "probe";
@@ -18,5 +18,5 @@ UiCheck(async ({ ok, sleep }) => {
   tree.dispatchEvent(new Event("scroll"));
   ok(calls.includes("probe"), "прокрутка колесом дочитывает ветку");
   row.remove();
-  window.treeMore = was;
+  treeMore = was;
 });

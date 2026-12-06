@@ -104,8 +104,8 @@ UiCheck(async ({ ok, until, confirmWith }) => {
 
   // Поток правится сколько угодно раз, как в базе: версия каждого потока ведётся (If-Match), отказов нет
   const errs = [];
-  const realToast = window.toast;
-  window.toast = (m, ...a) => { if (/ошибка|изменился|PRECONDITION|не найден/i.test(String(m))) errs.push(String(m)); return realToast(m, ...a); };
+  const realToast = toast;
+  toast = (m, ...a) => { if (/ошибка|изменился|PRECONDITION|не найден/i.test(String(m))) errs.push(String(m)); return realToast(m, ...a); };
   const streamOf = (camId, sid) => (find(camId)?.n.streams || []).find((x) => x.id === sid);
   const onServer = async (uid) => (await API.get(`/units/${uid}`)).name;
   const multi = devices.find((d) => d.type === "camera" && (find(d.id)?.n.streams || []).length > 1);
@@ -137,7 +137,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   await planApply();
   const goneOnServer = async (uid) => { try { await API.get(`/units/${uid}`); return false; } catch { return true; } };
   ok((await goneOnServer(fresh.uid)) && !errs.length, "правленый поток удалён на сервере: " + (errs[0] || "без отказа"));
-  window.toast = realToast;
+  toast = realToast;
 
   // Детекторы: новый создаёт мастер — встроенный из того, что умеет камера; линия рисуется мышью в кадре мастера и уходит на сервер
   const camD = devices.find((d) => d.detectorOptions && devices.some((x) => x.parentId === d.id && x.type === "det" && x.detectorKind === "linecross" && x.builtin));

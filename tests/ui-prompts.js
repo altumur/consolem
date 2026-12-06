@@ -171,30 +171,30 @@ UiCheck(async ({ ok, until, sleep }) => {
   esc();
 
   // Поток опоздал: нажатие приходит на закрытый вопрос. 409 BUSY — слово, строка снимается
-  const event = window.promptEvent;
+  const event = promptEvent;
   await runByForm(ASK);
   ok(await until(() => count() === 1), "вопрос для 409 BUSY");
   open();
-  window.promptEvent = () => {};
+  promptEvent = () => {};
   await API.post(`/rule-prompts/${row("ask").dataset.prompt}/answer`, { answer: "yes" });
   press(btn(row("ask"), "yes"));
   ok(await until(() => !row("ask")), "409 BUSY: строка снята");
   ok(/уже ответил другой оператор: ваш ответ не засчитан|Другой оператор уже ответил на вопрос\. Консоль не учла ваш ответ/.test(notes()), "словами: " + notes());
-  window.promptEvent = event;
+  promptEvent = event;
   esc();
 
   // 404: запуск снят, поток опоздал
   await runByForm(ASK);
   ok(await until(() => count() === 1), "вопрос для 404");
   open();
-  window.promptEvent = () => {};
+  promptEvent = () => {};
   const rule = await API.get(`/rules/${ASK}`);
   await ruleSet({ enabled: false });
   ok((await open0()).length === 0, "выключение сняло запуск");
   press(btn(row("ask"), "yes"));
   ok(await until(() => !row("ask")), "404: строка снята");
   ok(/Запуск снят: вопрос больше не действует|Запуск отменён\. Вопрос больше не действует/.test(notes()), "словами: " + notes());
-  window.promptEvent = event;
+  promptEvent = event;
   await ruleSet({ enabled: true });
   ok(rule.enabled, "правило возвращено");
   esc();
@@ -249,13 +249,13 @@ UiCheck(async ({ ok, until, sleep }) => {
   ok(await until(() => count() === 1), "вопрос для 409 NOT_RUNNABLE");
   open();
   clearInterval(PROMPT.timer);
-  window.promptEvent = () => {};
+  promptEvent = () => {};
   await sleep(2200);
   ok(!(await open0()).length, "на сервере срок вышел");
   press(btn(row("ask"), "yes"));
   ok(await until(() => !row("ask")), "409 NOT_RUNNABLE: строка снята");
   ok(/Срок вышел: ответ не действует|Срок истёк\. Ответ не действует/.test(notes()), "словами: " + notes());
-  window.promptEvent = event;
+  promptEvent = event;
   esc();
 
   // Вопрос чужой роли: без кнопок, словами, в счётчик не идёт

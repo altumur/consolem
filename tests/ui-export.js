@@ -12,7 +12,7 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
   // Справочник сброшен во время чтения (expRefReset — новое чтение /reference): ответ старого чтения справочник не ставит.
   // Заказ, начатый до ответа, получает умолчания справочника, и консоль сразу проверяет его заново (expCheckSoon)
   if (can("getExportReference")) {
-    const wasD = expD, realCheck = window.expCheckSoon, realGet = API.get;
+    const wasD = expD, realCheck = expCheckSoon, realGet = API.get;
     let checks = 0;
     // Предел файла в справочнике — не 4000 (умолчание формы без справочника): иначе не видно, лёг ли он в заказ
     const MB = 2500;
@@ -24,7 +24,7 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
     expRefReset();
     expD = expDraftNew({ cams: [cam.id] });
     const draft = expD, before = { maxmb: draft.adv.maxmb, font: draft.adv.font };
-    window.expCheckSoon = function () { checks++; return realCheck.apply(this, arguments); };
+    expCheckSoon = function () { checks++; return realCheck.apply(this, arguments); };
     try {
       const first = expRefEnsure();
       expRefReset();
@@ -38,7 +38,7 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
       ok(before.maxmb === 4000 && before.font === "" && L.maxFileMbDefault === MB && !!f0, "заказ до ответа — без умолчаний справочника, в справочнике они есть: " + JSON.stringify(before) + ", maxFileMbDefault " + L.maxFileMbDefault + ", шрифтов " + (EXP_REF.fonts || []).length);
       ok(expD === draft && draft.adv.maxmb === want.maxmb && draft.adv.font === want.font, "умолчания справочника легли в заказ: " + JSON.stringify({ maxmb: draft.adv.maxmb, font: draft.adv.font }) + ", ждём " + JSON.stringify(want));
       ok(checks > 0, "консоль проверяет заказ заново после умолчаний справочника: " + checks);
-    } finally { window.expCheckSoon = realCheck; expD = wasD; API.get = realGet; expRefReset(); }
+    } finally { expCheckSoon = realCheck; expD = wasD; API.get = realGet; expRefReset(); }
     goApp("exp");
     await expRefEnsure();
   }

@@ -159,14 +159,14 @@ UiCheck(async ({ ok, until }) => {
   q.unread = false;
 
   // Контекст заглушки службе не уходит
-  const realMode = window.asstMode, realTurn = window.asstServiceTurn;
+  const realMode = asstMode, realTurn = asstServiceTurn;
   let sent = null;
-  window.asstMode = () => "on";
-  window.asstServiceTurn = (a, body) => { sent = body; return Promise.resolve(); };
+  asstMode = () => "on";
+  asstServiceTurn = (a, body) => { sent = body; return Promise.resolve(); };
   say("Главный вход");
   ok(sent && !("context" in sent), "контекст другого режима не ушёл");
-  window.asstMode = realMode;
-  window.asstServiceTurn = realTurn;
+  asstMode = realMode;
+  asstServiceTurn = realTurn;
   ok(await until(() => !q.busy), "ход закончился");
 
   // Ход другого разговора не уводит курсор и не трогает дерево
@@ -314,8 +314,8 @@ UiCheck(async ({ ok, until }) => {
   ok(/не услышана|не услышал речь/.test(el("tt").textContent), "тишина названа");
   rec8.onend();
   // Отказ в пароле в службу снимает микрофон: просьба не возвращается в поле
-  const modeWas = window.asstMode;
-  window.asstMode = () => "on";
+  const modeWas = asstMode;
+  asstMode = () => "on";
   el("asstMicBtn").click();
   const rec9 = recs[8];
   rec9.say("задай пароль на камере", false);
@@ -323,7 +323,7 @@ UiCheck(async ({ ok, until }) => {
   ok(rec9.aborted && !asstMic && voice.text === "", "отказ в пароле снял микрофон");
   rec9.say("задай пароль на камере", true);
   ok(voice.text === "", "просьба о пароле не вернулась в поле");
-  window.asstMode = modeWas;
+  asstMode = modeWas;
   voice.err = "";
   // Панель вопросов, смена разговора: красная кнопка только у слушающего разговора
   asstRender();

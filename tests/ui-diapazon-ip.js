@@ -131,15 +131,15 @@ UiCheck(async ({ ok, until, absent }) => {
 
   // Enter в поле адреса: один верный адрес — «Определить»
   let detected = 0;
-  const realDetect = window.detectManualModel;
-  window.detectManualModel = () => { detected++; };
+  const realDetect = detectManualModel;
+  detectManualModel = () => { detected++; };
   set("devManIp", "192.168.1.99");
   document.getElementById("devManIp").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
   ok(detected === 1, "Enter в поле адреса запускает «Определить»");
   put("devManIp", "192.168.1.999");
   document.getElementById("devManIp").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
   ok(detected === 1, "Enter с неверным адресом «Определить» не запускает");
-  window.detectManualModel = realDetect;
+  detectManualModel = realDetect;
   set("devManIp", "");
 
   // Строка плана проверяет адрес и порт так же, как форма

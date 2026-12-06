@@ -344,10 +344,10 @@ UiCheck(async ({ ok, until, absent }) => {
   planBulkSet("ip", "10.116.9.10");
   ok(!document.getElementById("planBulkApply").disabled, "F15: «Задать» активна с адресом");
   const toasts = [];
-  const toast0 = window.toast;
-  window.toast = (t, ...a) => { toasts.push(String(t)); return toast0.call(window, t, ...a); };
+  const toast0 = toast;
+  toast = (t, ...a) => { toasts.push(String(t)); return toast0.call(window, t, ...a); };
   planBulkApply();
-  window.toast = toast0;
+  toast = toast0;
   const orderIps = addPlan.rows.filter((x) => x.source !== "found").map((x) => x.r.ip);
   ok(orderIps.join() === "10.116.9.10,10.116.9.11,10.116.9.12,10.116.9.13", "F15: адреса по порядку плана у «По адресу» и файла: " + orderIps.join());
   ok(addPlan.rows.filter((x) => x.source === "found").map((x) => x.r.ip).join() === foundIps.join(), "F15: адреса найденных не изменились: " + foundIps.join());
