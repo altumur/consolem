@@ -63,7 +63,7 @@ function navRecord(){
 function navApply(loc){
   navLock=true;
   try{
-    app=loc.app;sel=loc.sel;tab=loc.tab;slice=loc.slice;selFolder=loc.selFolder;detSel=loc.detSel;
+    app=loc.app;sel=loc.sel;tabSet(loc.tab);slice=loc.slice;selFolder=loc.selFolder;detSel=loc.detSel;
     rule=loc.rule;ruleTab=loc.ruleTab||"cfg";sys=loc.sys;logFilt=loc.logFilt;learnSel=loc.learnSel||"home";expSel=loc.expSel||"new";accSel=loc.accSel;accTab=loc.accTab;domainFilter=loc.domainFilter||"";domainPop=false;
     syncViews();treeOpenFollow();sview=loc.sview;tview=loc.tview;   // syncViews ставит виды по срезу, шаг их уточняет
     // Шаг «выборка» возвращает её состав; шаг объекта при живой выборке
@@ -687,14 +687,14 @@ function selToggle(id,ctx){
 function afterSelChange(id,ctx){
   bulkPeek=false;
   const emptied=selMode&&!treeSel.size;
-  if(id){sel=id;selCtx=normalizeTreeCtx(ctx||null);const t=archCtxTab(find(id)?.n||{},selCtx);if(t&&treeSel.size<=1)tab=t}
+  if(id){sel=id;selCtx=normalizeTreeCtx(ctx||null);const t=archCtxTab(find(id)?.n||{},selCtx);if(t&&treeSel.size<=1)tabSet(t)}
   if(treeSel.size===1)sel=[...treeSel][0];
   // Сняли последнюю отметку сами — режим выбора и панель снизу уходят: пустая
   // выборка ничего не ждёт («Отметьте объекты» — только при входе кнопкой).
   // Карточка последнего объекта остаётся открытой, но в выборку он не
   // возвращается: иначе следующая галочка отметила бы и его.
   if(emptied){selMode=false;treeAnchor=null}
-  if(bulkActive())tab=bulkTabFix(tab);
+  if(bulkActive())tabSet(bulkTabFix(tab));
   setD(false);
   renderTree();gear();
 }
@@ -777,7 +777,7 @@ function bulkBack(){
   // черновик карточки (режимы камер с вкладки хранилища) не уходит в карточку выборки молча
   if(cardDraft&&cardDiff().length){cardLeaveAsk(()=>bulkBack());return}
   navMark();
-  bulkPeek=false;tab=bulkTabFix(bulkLastTab);
+  bulkPeek=false;tabSet(bulkTabFix(bulkLastTab));
   paint();
 }
 

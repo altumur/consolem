@@ -642,7 +642,7 @@ function formAllSet(v){
   if(!hasAllForm(n))return;
   if(!v&&baseChanged(n).length){toast(FORM_BACK_WHY);return}
   formAllByKind.set(tabMemKey(n),!!v);formAllSave();
-  tab=tabKeep(n);gear();
+  tabSet(tabKeep(n));gear();
 }
 // Пункт меню «Ещё» (и меню строки дерева): «Все параметры» открывает базовую форму, «Вернуться к настройке» — свою.
 // Пока в базовой форме есть неприменённые изменения, вернуться нельзя: пункт называет причину

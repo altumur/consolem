@@ -220,14 +220,14 @@ function licShortState(L){
 // Раздел «Опции» → «Лицензии» со всеми доменами и ключами. Ключ назван — консоль прокручивает к нему и моргает им.
 function licGoAll(domId,keyId){
   if(!licPageOn()){toast(i18n("Система не показывает ключи лицензий, поэтому раздела «Лицензии» нет."));return}
-  navMark();goApp("sys");sys="lic";tab="gen";
+  navMark();goApp("sys");sys="lic";tabSet("gen");
   if(domId!==undefined)domainFilter=domId||"";
   renderDomainMenu();paint();
   if(keyId)licGoKey(keyId);
 }
 // Обратный переход: из общего раздела — на вкладку «Лицензии» самого домена
 function licGoDomLic(id){
-  navMark();goApp("hw");domainFilter=id;sel=id;tab="lic";open.add(id);
+  navMark();goApp("hw");domainFilter=id;sel=id;tabSet("lic");open.add(id);
   renderDomainMenu();applyFiltersFromState();paint();hwFlashLanding();
 }
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write

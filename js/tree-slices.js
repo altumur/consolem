@@ -746,7 +746,7 @@ function norow(d,l){
 }
 function treeServers(){return scopedDomains().map(d=>drow(d)).join("")}
 // Пункт «Опций» и раздел журнала в дереве
-function optGo(id){sys=id;tab="gen";paint()}
+function optGo(id){sys=id;tabSet("gen");paint()}
 // logGo — в разделе «Журнал: экран, панель слева и поле в шапке»
 let optLastQ="";
 function treeOpts(){const q=qval();if(q!==optLastQ){optLastQ=q;if(app==="sys")queueMicrotask(sysUI)}
@@ -892,7 +892,7 @@ function tabMemKey(n){return n?nodeKind(n)||n.type:null}
 // Вкладки базовой формы помнятся отдельно: выбор в ней не стирает вкладку настройки (из прототипа 77)
 function tabMemKeyF(n){return n?(cardFormAll(n)?"all:":"")+tabMemKey(n):null}
 function tabGo(id){
-  tab=id;
+  tabSet(id);
   const n=find(sel)?.n,t=n&&tabsFor(n).find(([k])=>k===id);
   const m={id,label:t?t[1]:null};
   tabMemLast=m;
@@ -901,7 +901,7 @@ function tabGo(id){
   gear();
 }
 // Первая вкладка без смены запомненной (пункт «Изменить выбранные» в меню дерева)
-function tabFirst(){tab="gen";gear()}
+function tabFirst(){tabSet("gen");gear()}
 function tabMemPick(n,m){
   if(!n||!m)return null;
   const sf=/^sf\d+$/.test(m.id);
@@ -936,8 +936,8 @@ function gear(){
   if(n.type==="archive")volsEnsure(n).then(()=>{}).catch(()=>{});
   if(handOf(n,"domain"))domainFresh(n);
   if(handOf(n,"server"))serverArchives(n.id).forEach(a=>volsEnsure(a).catch(()=>{}));
-  if(handOf(n,"eventsrc")&&tab==="words")tab="overlay"; // прежняя вкладка «Подсветка» теперь внутри «Титров»
-  if(tabs.length&&!tabs.some(([id])=>id===tab))tab=tabs[0][0];
+  if(handOf(n,"eventsrc")&&tab==="words")tabSet("overlay"); // прежняя вкладка «Подсветка» теперь внутри «Титров»
+  if(tabs.length&&!tabs.some(([id])=>id===tab))tabSet(tabs[0][0]);
   const csOpen=(n.type==="camera"||handOf(n,"ipsrv"))&&!isSchemaNode(n)?csOpenTabs(n):new Set();
   const tabsH=tabs.map(([id,x])=>`<button class="tab ${tab===id?"on":""}" data-tab="${id}" ${onEv("click",["tabGo",id])}>${i18n(x)}${csOpen.has(id)?`<span class="tab-dot" role="img" data-tip="${i18n("На этой вкладке вы не закончили правку блока")}" aria-label="${i18n("На этой вкладке вы не закончили правку блока")}"></span>`:""}</button>`).join("");
   // Слева направо — вход добавления устройств (он один, остальное — стрелкой рядом);

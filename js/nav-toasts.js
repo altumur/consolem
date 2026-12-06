@@ -30,7 +30,7 @@ registerJumpSource(()=>logCats.map(c=>({kind:"Журнал",title:c.n,sub:i18n("
 registerJumpSource(()=>{                          // закладки выбранного объекта
   const f=find(sel);if(!f)return[];
   return tabsFor(f.n).map(([id,label])=>({kind:"Закладка",title:i18n(label),sub:locName(f.n),icon:f.n.type,
-    go(){goApp("hw");tab=id;paint()}}));
+    go(){goApp("hw");tabSet(id);paint()}}));
 });
 registerJumpSource(()=>favs.map((f,i)=>({  // избранное — тоже цели перехода
   kind:"Избранное",title:f.name,sub:find(f.id)?sliceLabel(f.slice):i18n("удалён"),
@@ -75,7 +75,7 @@ function jumpToNode(n){
   if(handOf(n,"folder")&&group()!=="folder"&&sliceGroups().includes("folder"))setGroupAll("folder");
   treeKeepQ(n.id);treeMatchCache.clear();searchMatchCache.clear();
   treeOpenFollow();
-  sel=n.id;selCtx=null;tab=archSliceTab(n)||tabKeep(n);setD(false);expandTo(n.id);archSliceOpen(n);
+  sel=n.id;selCtx=null;tabSet(archSliceTab(n)||tabKeep(n));setD(false);expandTo(n.id);archSliceOpen(n);
   // Найденный контейнер раскрывается со всем содержимым: искали его целиком.
   expandSubtree(n);
   pushRecent(n.id);
@@ -931,7 +931,7 @@ function hiddenByFilterNoteHtml(){
 }
 function syncSelectionOld(){
   const KEEP=["domain","unalloc","server","folder","archive","norec","nofolder","gpu","det","found","founddev"];
-  const f=find(sel);if(!f||(!typeIn(f.n,KEEP)&&!selfInView(f.n))){const hit=firstMatching();if(hit){sel=hit.id;tab="gen"}}
+  const f=find(sel);if(!f||(!typeIn(f.n,KEEP)&&!selfInView(f.n))){const hit=firstMatching();if(hit){sel=hit.id;tabSet("gen")}}
 }
 function applyFiltersFromState(){
   treeMatchCache.clear();searchMatchCache.clear();updateFiltChrome();renderTree();gear();

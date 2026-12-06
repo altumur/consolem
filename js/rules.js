@@ -1199,7 +1199,7 @@ function ruleOpen(id,flash){
   if(!(ruleDraft&&ruleDraft.id===id)&&ruleGuard(()=>ruleOpen(id,flash)))return;
   unhide();
   if(id!==rule){ruleTab=ruleTraceKeep?"runs":"cfg";if(ruleTraceKeep)ruleTraceKeep=false;else ruleTraceFilt="all"}   // вкладка и фильтр трассы — не чужие; переход к запускам — на «Запуски»
-  rule=id;tab="gen";paint();
+  rule=id;tabSet("gen");paint();
   if(flash)ruleFlashLanding();
 }
 // Переход к устройству из правила: «Оборудование» открывается с подсветкой, как
@@ -1373,7 +1373,7 @@ function ruleNewCreate(){
   treeMatchCache.clear();searchMatchCache.clear();
   if(!ruleFiltOk(r,ruleFilt))ruleFilt="all";
   closeBulkModal();
-  rule=r.id;ruleTab="cfg";tab="gen";paint();
+  rule=r.id;ruleTab="cfg";tabSet("gen");paint();
   ruleFlashNew();
 }
 // Правило открыто не кликом по дереву, а ссылкой или действием (новое, копия,
@@ -2293,7 +2293,7 @@ function ruleGoArchive(id,t){
   if(!setApp("hw"))return;
   hwJumpFlash=true;pick(id);hwJumpFlash=false;
   if(sel!==id)return;             // переход не состоялся (другой вопрос, блокировка) — вкладку и тост не показываем
-  tab="rec";paint();              // вкладку подсветит вспышка, запущенная pick
+  tabSet("rec");paint();              // вкладку подсветит вспышка, запущенная pick
   toast(`${i18n("Архив камеры")} «${locName(n)}» ${i18n("на")} ${t}`);
 }
 // Почему повторять нельзя: тот же перечень, что у «Запустить сейчас», плюс «Только журнал».

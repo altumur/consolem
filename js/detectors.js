@@ -720,7 +720,7 @@ function dwArcDomain(id){
 function dwArcDays(d){const st=SETTINGS.find(x=>x.id==="keep.metaDays"),dm=dwArcDomain(d.id);let v;try{v=st&&dm?optVal(st,dm):undefined}catch(e){}return st?optText(st,v??st.def):""}
 function dwArcGoKeep(id){
   const d=dwArcDomain(id);
-  navMark();goApp("sys");sys="keep";tab="gen";
+  navMark();goApp("sys");sys="keep";tabSet("gen");
   if(d)domainFilter=d.id;
   renderDomainMenu();paint();
   accFlash(()=>[...document.querySelectorAll('#main .op-row[data-set="keep.metaDays"], #main .hd h1, #main h1, [data-go="opt:keep"]')].filter((e,i,a)=>a.indexOf(e)===i));

@@ -612,7 +612,7 @@ function openNode(id,opts={}){
   if(app==="rules"&&(opts.app||app)!=="rules"&&typeof ruleGuard==="function"&&ruleGuard(()=>openNode(id,opts)))return;
   selCtx=null;
   app=opts.app||app||"hw";
-  tab=opts.tab||archSliceTab(f.n)||tabKeep(f.n);
+  tabSet(opts.tab||archSliceTab(f.n)||tabKeep(f.n));
   if(opts.view)tview=opts.view;
   else if(!handOf(f.n,"server")&&!handOf(f.n,"domain")&&f.n.type!=="unalloc")tview=treeKind(f.n)||tview;
   clearGearFilters();filtPop=false;treeKeepQ(id);expandTo(id);archSliceOpen(f.n);sel=id;pushRecent(id);

@@ -607,7 +607,7 @@ function clearFolder(folderId){
     folderClear(f).then(r=>{
       hwApplyFolder(r);
       treeMatchCache.clear();searchMatchCache.clear();
-      sel=folderId;tab="gen";setD(false);
+      sel=folderId;tabSet("gen");setD(false);
       toast(i18n("Папка очищена"));paint();
     }).catch(e=>toast(problemText(e)));
   },{typeCount:count});
@@ -631,7 +631,7 @@ function addSubfolder(parentId,domainId){
   const did=parent?folderDomain(parent.id):(domainId||domains[0].id);
   folderCreate(i18n("Новая папка"),parent,did).then(r=>{
     const f=folderAdded(r,parent,did);
-    sel=f.id;selFolder=f.id;tab="gen";setD(false);expandTo(f.id);
+    sel=f.id;selFolder=f.id;tabSet("gen");setD(false);expandTo(f.id);
     treeRenameId=f.id;treeRenameField="name";treeRenameDraft=null;
     paint();
   }).catch(e=>toast(problemText(e)));
@@ -648,7 +648,7 @@ function deleteFolder(id){
     const parent=folderParent(id);
     API.del(`/units/${id}`,hwVer.get(id)).then(()=>{
     hwRemoveFolder(id);
-    sel=(parent||folders[0])?.id||sel;tab="gen";setD(false);
+    sel=(parent||folders[0])?.id||sel;tabSet("gen");setD(false);
     toast(i18n("Папка удалена"));paint();
     }).catch(e=>toast(problemText(e)));
   }}),{typeCount:1});
@@ -672,7 +672,7 @@ function refreshUnalloc(domainId){
     list.map(unitRec).forEach(hwApplyServer);
     resetUnallocDisplay(domainId);
     const ua=unallocId(domainId);
-    sel=ua;tab="gen";setD(false);
+    sel=ua;tabSet("gen");setD(false);
     treeMatchCache.clear();searchMatchCache.clear();
     toast("Список серверов обновлён");paint();
   }).catch(e=>toast(problemText(e)));
@@ -694,7 +694,7 @@ function ctxRename(id,field){
   closeTreeCtx();
   if(delRefuse(id))return;
   resetTreeSel(id);
-  treeRenameId=id;treeRenameField=field==="short"?"short":"name";treeRenameDraft=null;if(sel!==id)tab=tabOpen(find(id)?.n);sel=id;setD(false);expandTo(id);renderTree();gear();
+  treeRenameId=id;treeRenameField=field==="short"?"short":"name";treeRenameDraft=null;if(sel!==id)tabSet(tabOpen(find(id)?.n));sel=id;setD(false);expandTo(id);renderTree();gear();
 }
 // Почему объект нельзя переименовать (запрос 111532Z, п. 1): Unit.writable объекта — есть ли там name (для короткого
 // имени — short); без writable — возможность вида rename и операция patchUnit (запрос 195811Z). "" — можно

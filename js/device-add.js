@@ -3211,7 +3211,7 @@ function unitAdd(){
   if(model)node.model=model;
   devicesCreate([{node,domainId:nodeDomainId(parent),parentId:parent.id,folderId:null}]).then(res=>{
     if(!res.done.length){toast(problemText(res.failed[0]?.code));return}
-    open.add(parent.id);sel=res.done[0].devices[0].id;tab="gen";treeMatchCache.clear();searchMatchCache.clear();
+    open.add(parent.id);sel=res.done[0].devices[0].id;tabSet("gen");treeMatchCache.clear();searchMatchCache.clear();
     wzDrop("obj");
     document.getElementById("wiz").classList.remove("open");toast(name+" добавлен");paint();
   }).catch(e=>toast(problemText(e))).finally(()=>{w.adding=false});
@@ -3379,7 +3379,7 @@ function wnx(){
       if(kb&&(fld==="model"||fld==="port")){w.kbErr={[fld]:sfErrText(KINDS.get("input.keyboard")?.schema,f)};if(wizd===w)wd();return}
       toast(problemText(f?.code));return}
     const nid=res.done[0].devices[0].id;
-    open.add(parent.id);sel=nid;tab=kb?"btn":"gen";treeMatchCache.clear();searchMatchCache.clear();
+    open.add(parent.id);sel=nid;tabSet(kb?"btn":"gen");treeMatchCache.clear();searchMatchCache.clear();
     wzDrop("obj");
     document.getElementById("wiz").classList.remove("open");toast(kb?`${i18n("Консоль подключила пульт")} «${name}»`:name+" добавлен");paint();
   }).catch(e=>toast(problemText(e))).finally(()=>{w.adding=false});

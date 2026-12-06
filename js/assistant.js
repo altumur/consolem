@@ -180,7 +180,7 @@ async function asstFoundPick(){
   if(asst!==a)return;
   treeSel.clear();ids.forEach(id=>find(id)&&treeSel.add(id));
   selMode=treeSel.size>1;bulkPeek=false;treeAnchor=ids[0];
-  if(treeSel.size===1){tab=tabOpen(find(ids[0])?.n);sel=ids[0]}
+  if(treeSel.size===1){tabSet(tabOpen(find(ids[0])?.n));sel=ids[0]}
   aside();gear();
   toast(`${i18n("Отмечено")}: ${treeSel.size}`);
 }
@@ -1068,7 +1068,7 @@ function asstPlanToTree(a,p,fromLink){
     // Черновик этого плана уже есть — с правками человека он остаётся
     if(bulkDraft.planOf!==p)bulkDraft={plan,planVer:ver,planOf:p};
     if(ids[0]){treeAnchor=ids[0];ids.forEach(id=>find(id)&&expandTo(id))}
-    tab=["rec","pre","arch"].some(k=>plan[k])&&bulkTabs(bulkFieldNodes()).some(([t])=>t==="rec")?"rec":"gen";
+    tabSet(["rec","pre","arch"].some(k=>plan[k])&&bulkTabs(bulkFieldNodes()).some(([t])=>t==="rec")?"rec":"gen");
     aside();gear();
     // Записи дочитаны: подписи полей плана — по их видам
     asstRender();

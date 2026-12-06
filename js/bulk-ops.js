@@ -51,7 +51,7 @@ function bulkFiltSet(patch){
   Object.entries(patch).forEach(([d,v])=>{next[d]=next[d]===v&&Object.keys(patch).length===1?"":v});
   if(JSON.stringify(next)===JSON.stringify(bulkFilt))return;
   const had=Object.keys(bulkDraft).length;
-  bulkFilt=next;bulkDraft={};tab=bulkTabFix(tab);gear();
+  bulkFilt=next;bulkDraft={};tabSet(bulkTabFix(tab));gear();
   if(had)toast("Консоль сбросила черновик. Изменение теперь для других объектов");
 }
 function bulkFiltClear(){bulkFiltSet({kind:"",srv:"",model:""})}
@@ -200,7 +200,7 @@ const BULK_UNITS={camera:"камера|камеры|камер",archive:"хра�
   acfa:"контроллер|контроллера|контроллеров"};
 function bulkCardHtml(){
   const sel=bulkSelNodes(),scope=bulkScopeNodes(),nodes=scope.filter(n=>!bulkSolo(n)),st=bulkStats(nodes),tabs=bulkTabs(nodes);
-  if(!tabs.some(([id])=>id===tab))tab=tabs[0][0];
+  if(!tabs.some(([id])=>id===tab))tabSet(tabs[0][0]);
   bulkLastTab=tab;
   const tabsH=tabs.map(([id,x])=>`<button class="tab ${tab===id?"on":""}" data-tab="${id}" ${onEv("click",["tabGo",id])}>${i18n(x)}</button>`).join("");
   const allCams=nodes.length>0&&nodes.every(n=>handCam(n));
@@ -632,7 +632,7 @@ function bulkFolderMenu(e){
   bulkOpenMenuAt(e.currentTarget,items.join(""));
 }
 function bulkGoTab(t,focusId){
-  tab=t;gear();
+  tabSet(t);gear();
   requestAnimationFrame(()=>{const el=focusId?document.getElementById(focusId):document.querySelector("#main .sc select,#main .sc input");el?.focus()});
 }
 function bulkOpenMenuAt(btn,html){

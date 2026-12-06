@@ -943,7 +943,7 @@ function g7Click(id){
   hwJumpFlash=true;
   pick(id,{force:true});
   hwJumpFlash=false;
-  tab="topo";gear();
+  tabSet("topo");gear();
 }
 // ── Поиск и фильтр волнами ──────────────────────────────────────────────
 // Индекса нет: запрос с фильтром смотрит ограниченную часть вида, страница бывает пустой. Форма спрашивает сама, пока
@@ -1501,7 +1501,7 @@ function setSlice(v){
   filtSync();
   if(v==="det")detEnter();
   // Тот же объект — та же вкладка; другой объект — по памяти вкладок
-  {const n=find(sel)?.n;tab=archSliceTab(n)||(n&&sel===prevSel&&!tabForced&&tabsFor(n).some(([k])=>k===tab)?tab:tabOpen(n))}
+  {const n=find(sel)?.n;tabSet(archSliceTab(n)||(n&&sel===prevSel&&!tabForced&&tabsFor(n).some(([k])=>k===tab)?tab:tabOpen(n)))}
   aside();gear();
 }
 function setGroup(g){
@@ -1531,7 +1531,7 @@ function setSrvView(v){setSlice(v==="sys"?"srv":"cam")}
 function goTab(tabId){
   const n=find(sel)?.n;
   if(slice==="arch"&&n&&!tabsFor(n).some(([id])=>id===tabId))setSlice("all");
-  tab=tabId;gear();
+  tabSet(tabId);gear();
 }
 function pick(id,opts){
   if(treeRenameId&&treeRenameId!==id){
@@ -1583,7 +1583,7 @@ function pick(id,opts){
   if(selCtx&&selCtx.startsWith("f:"))selFolder=selCtx.slice(2);
   if(handOf(f.n,"folder"))selFolder=id;
   else{const own=foldersOfDevice(path(id)[0].id);if(own.length&&!own.some(x=>x.id===selFolder))selFolder=own[0].id}
-  const flTab=flDomainTab(f.n);pushRecent(id);sel=id;detHostRow=null;tab=opts?.tab||archCtxTab(f.n,selCtx)||archSliceTab(f.n)||flTab||(slice==="det"&&handCam(f.n)?"det":tabKeep(f.n));setD(false);editKeepDrafts();expandTo(id,selCtx);archSliceOpen(f.n);if(opts?.archKind)archTbl.kind=opts.archKind;
+  const flTab=flDomainTab(f.n);pushRecent(id);sel=id;detHostRow=null;tabSet(opts?.tab||archCtxTab(f.n,selCtx)||archSliceTab(f.n)||flTab||(slice==="det"&&handCam(f.n)?"det":tabKeep(f.n)));setD(false);editKeepDrafts();expandTo(id,selCtx);archSliceOpen(f.n);if(opts?.archKind)archTbl.kind=opts.archKind;
   if(multi&&canMultiPick(f.n)){
     bulkPeek=false;
     // Ctrl/Shift-выбор включает режим галочек: выборка должна быть видна.

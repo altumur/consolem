@@ -1500,7 +1500,7 @@ function ruleDuplicate(id){
   ruleDraft={id:r.id,snap:null};
   treeMatchCache.clear();searchMatchCache.clear();
   if(!ruleFiltOk(r,ruleFilt))ruleFilt="all";        // копия выключена — под фильтром «Работают» её не было бы видно
-  rule=r.id;ruleTab="cfg";tab="gen";paint();
+  rule=r.id;ruleTab="cfg";tabSet("gen");paint();
   ruleFlashLanding();
 }
 

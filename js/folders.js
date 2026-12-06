@@ -735,7 +735,7 @@ function addDetector(camId){
   const f=find(camId);if(!f||!handCam(f.n))return;
   const d={id:"det"+Date.now(),type:"det",name:i18n("Новый детектор"),kind:DET_TYPES[0],sens:"12",online:true,devices:[]};
   (f.n.devices||(f.n.devices=[])).push(d);hwIdxDrop();
-  detSel=d.id;tab="det";setD(true);
+  detSel=d.id;tabSet("det");setD(true);
   if(slice==="det")openCamDets(f.n,null);
   toast(i18n("Детектор добавлен"));applyFiltersFromState();
 }
