@@ -50,6 +50,7 @@ LOGIN_URL = "../"
 # Подключаемые скрипты index.html: что из них идёт в сборку и под каким именем
 SCRIPTS = {
     "assets/i18n-en.js": ("i18n-en.js", "английские подписи интерфейса"),
+    "assets/app-scope.js": ("app-scope.js", "мост имён приложения для обучения и самопроверки; appWait — ожидание старта"),
     f"{API}/openapi.js": ("openapi.js", "контракт API: интерфейс берёт из него, какие поля записи можно менять и какую операцию требует каждая кнопка"),
     f"{API}/client.js": ("client.js", "клиент API: запросы, If-Match, поток событий SSE, 401 → вход"),
     f"{API}/whep-stub.js": ("whep-stub.js", "подставной WHEP стенда: отвечает только на адрес stub://, настоящий бэкенд такого адреса не выдаёт"),
@@ -239,7 +240,7 @@ def build(out, learn=True):
 
     if os.path.isdir(out):
         shutil.rmtree(out)
-    order = ["index.html", "app.js", "app.css", "client.js", "whep-stub.js", "openapi.js", "i18n-en.js", "assets/stub-piece.mp4"] + sorted(n for n in files if n.startswith("fonts/"))
+    order = ["index.html", "app.js", "app.css", "client.js", "whep-stub.js", "openapi.js", "i18n-en.js", "app-scope.js", "assets/stub-piece.mp4"] + sorted(n for n in files if n.startswith("fonts/"))
     order += [n for n in ("tour.js", "tour-demos.js") if n in files] + ["learn-catalog.json"] + demo_files
     assert sorted(order) == sorted(files), (order, sorted(files))
     manifest = []

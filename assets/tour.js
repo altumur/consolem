@@ -609,9 +609,11 @@
     sha256,
     // Вызов в конце файла с темами: темы уже известны, страница — после загрузки данных
     start() {
-      (window.appReady || Promise.resolve()).then(() => {
+      // Ожидание и имя набора — через мост (assets/app-scope.js): в ES-модулях learnFromHash не в window
+      (window.appWait ? window.appWait() : Promise.resolve(window.appReady)).then(() => {
         mount();
-        window.learnFromHash?.();
+        const s = window.appScope || window;
+        if (typeof s.learnFromHash === "function") s.learnFromHash();
       });
     },
   };

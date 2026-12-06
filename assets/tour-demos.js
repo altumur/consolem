@@ -3,6 +3,7 @@
    Подписи — о том, что делает функция и зачем она нужна. Никаких «раньше было»: человек видит продукт впервые.
    ID темы и главы (ch.id) — латиницей, [a-z][a-z0-9-]*, навсегда: по ним ссылаются адрес показа, каталог (Tour.catalog) и ассистент
    (answer.learn). Перестановка, переименование и новая соседняя глава ID не меняют; ID удалённой главы другой главе не дают. */
+with (appScope) {
 const tourQ = (sel) => () => document.querySelector(sel);
 const tourText = (sel, re) => () => [...document.querySelectorAll(sel)].find((e) => re.test(e.textContent));
 
@@ -897,3 +898,4 @@ Tour.add({
 });
 
 Tour.start();
+}

@@ -31,6 +31,8 @@ function build() {
     document: { querySelector: () => null },
     console: { error: (...a) => errors.push(a.join(" ")), warn: () => {}, log: () => {} },
     TextEncoder, URL, URLSearchParams,
+    // Мост имён набора пуст: набора нет, темы при загрузке его имён не читают (assets/app-scope.js)
+    appScope: Object.create(null),
   };
   ctx.window = ctx;
   vm.createContext(ctx);
