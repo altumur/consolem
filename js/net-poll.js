@@ -567,11 +567,11 @@ function revealSearch(has){
   // Своя раскладка, где узла цели нет, — не перебирается: её место знает только сервер (layExpand), ответ тут не ждут
   const hit=[slice,...slicesFor(TREE_LAYOUTS)].some(s=>!(isLaySlice(s)&&s!==was&&!layNode(s.slice(4),sel))&&[...sliceGroupsOf(s)].sort((a,b)=>(b===pref)-(a===pref)).some(g=>{
     const gw=groupBy[s];
-    slice=s;groupBy[s]=g;syncViews();
+    sliceSet(s);groupBy[s]=g;syncViews();
     if(look()){if(sliceGroupsOf(s).includes("folder"))setGroupAll(g);return true}
     groupBy[s]=gw;return false;
   }));
-  if(!hit){slice=was;syncViews();look()}
+  if(!hit){sliceSet(was);syncViews();look()}
   treeHtmlKeep(html);
   return hit?"hit":"miss";
 }
@@ -665,7 +665,7 @@ function applyDeepLink(){
   // Новые ссылки: #node=…&slice=…&group=…&tab=…; старые (app=dev|srvs&view=…)
   // читаются тем же кодом — адрес, разосланный коллегам, не должен протухать.
   const sl=normSlice(p.get("slice")||({dev:"cam",srvs:"srv"}[p.get("app")||""])||(p.get("view")==="sys"?"srv":p.get("view"))||null);
-  if(sl&&SLICE_GROUPS[sl]&&sliceShown(sl)){slice=sl;syncViews()}
+  if(sl&&SLICE_GROUPS[sl]&&sliceShown(sl)){sliceSet(sl);syncViews()}
   const g=p.get("group");
   if(g&&sliceGroups().includes(g)&&sliceGroups().includes("folder"))setGroupAll(g);
   {const fn=find(id)?.n;if(fn&&p.get("form"))formAllByKind.set(tabMemKey(fn),p.get("form")==="all")}

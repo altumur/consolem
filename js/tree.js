@@ -1280,11 +1280,11 @@ let sliceCountMemo=null;
 function sliceCountsAll(ids){
   ids=ids.filter(id=>id!=="srv"&&!isLaySlice(id));// «Серверы» — по перечню серверов (sliceSrvCount), без прохода кэша
   const q=qval(),prev=slice,out=new Map(ids.map(id=>[id,0]));
-  const visit=(x,p,only)=>{let m;for(const id of only){slice=id;if(id==="det"?detSliceHit(x,p,q):sliceCounts(x,id)&&(m===undefined?(m=matchesSearch(x,q)):m))out.set(id,out.get(id)+1)}};
+  const visit=(x,p,only)=>{let m;for(const id of only){sliceSet(id);if(id==="det"?detSliceHit(x,p,q):sliceCounts(x,id)&&(m===undefined?(m=matchesSearch(x,q)):m))out.set(id,out.get(id)+1)}};
   try{
     walkAll((n,p)=>{if(matchesDomain(n))visit(n,p,ids)});
     if(out.has("arch"))arch.forEach(a=>{const p=archOwner(a);if(matchesDomain(a))visit(a,p,["arch"])});
-  }finally{slice=prev}
+  }finally{sliceSet(prev)}
   return out;
 }
 function withSliceCounts(ids,fn){
@@ -1295,15 +1295,15 @@ function withSliceCounts(ids,fn){
 // «Серверы» считает серверы, а не службы: перечень серверов страница читает на старте до конца — число полное, с поиском
 // и фильтрами — сколько серверов проходит отбор (как строка сервера в этом срезе: srow)
 function sliceSrvCount(){
-  const q=qval(),prev=slice;slice="srv";let n=0;
-  try{servers.forEach(s=>{if(matchesDomain(s)&&matchesStatus(s)&&matchesSearch(s,q))n++})}finally{slice=prev}
+  const q=qval(),prev=slice;sliceSet("srv");let n=0;
+  try{servers.forEach(s=>{if(matchesDomain(s)&&matchesStatus(s)&&matchesSearch(s,q))n++})}finally{sliceSet(prev)}
   return n;
 }
 function sliceCount(id){
   if(id==="srv")return sliceSrvCount();
   if(sliceCountMemo?.has(id))return sliceCountMemo.get(id);
-  const prev=slice,q=qval();slice=id;let n=0;
-  try{walkSliceObjects((x,p)=>{if(id==="det"?detSliceHit(x,p,q):sliceCounts(x,id)&&matchesSearch(x,q))n++})}finally{slice=prev}
+  const prev=slice,q=qval();sliceSet(id);let n=0;
+  try{walkSliceObjects((x,p)=>{if(id==="det"?detSliceHit(x,p,q):sliceCounts(x,id)&&matchesSearch(x,q))n++})}finally{sliceSet(prev)}
   return n;
 }
 // Сервер в «Камерах» и «Хранилищах» — строка-место, как папка: в дереве он есть (inSlice), в число среза не входит
@@ -1487,7 +1487,7 @@ function setSlice(v){
   treeOpenSave();
   // Вкладку, которую задал прежний срез («Архив» в «Хранилищах», «Детекторы» в «Детекторах»), а не человек, не переносим
   const prevSel=sel,prevN=find(sel)?.n,tabForced=!!prevN&&(tab===archSliceTab(prevN)||(slice==="det"&&handCam(prevN)&&tab==="det"));
-  slice=v;syncViews();
+  sliceSet(v);syncViews();
   // При смене среза сохраняем запрос, поля поиска и статус. Типы у каждого среза свои — их снимаем.
   typeFilts.clear();filtPop=false;closeDomainPop();typesExpanded=false;
   treeMatchCache.clear();searchMatchCache.clear();

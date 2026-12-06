@@ -479,6 +479,7 @@ const APPS_LIST=[{id:"hw",label:"Оборудование",ic:"sec_hw"},{id:"rul
   {id:"acc",label:"Права",ic:"sec_acc"},{id:"sys",label:"Опции",ic:"sec_sys"},
   {id:"exp",label:"Экспорт",ic:"sec_exp"},{id:"log",label:"Журнал",ic:"sec_log"},{id:"learn",label:"Обучение",ic:"sec_learn"}];
 let slice="all";
+function sliceSet(v){return slice=v}
 // Группировка общая на все срезы: кнопку «Папки» человек нажимает сам, выбор среза её не трогает. В Детекторах «выключено» — виды.
 
 const groupBy={all:"folder",cam:"folder",acfa:"folder",srv:"folder",arch:"folder",det:"folder"};

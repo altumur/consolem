@@ -63,7 +63,7 @@ function navRecord(){
 function navApply(loc){
   navLock=true;
   try{
-    app=loc.app;selSet(loc.sel);tabSet(loc.tab);slice=loc.slice;selFolder=loc.selFolder;detSel=loc.detSel;
+    app=loc.app;selSet(loc.sel);tabSet(loc.tab);sliceSet(loc.slice);selFolder=loc.selFolder;detSel=loc.detSel;
     rule=loc.rule;ruleTab=loc.ruleTab||"cfg";sys=loc.sys;logFilt=loc.logFilt;learnSel=loc.learnSel||"home";expSel=loc.expSel||"new";accSel=loc.accSel;accTab=loc.accTab;domainFilter=loc.domainFilter||"";domainPop=false;
     syncViews();treeOpenFollow();sview=loc.sview;tview=loc.tview;   // syncViews ставит виды по срезу, шаг их уточняет
     // Шаг «выборка» возвращает её состав; шаг объекта при живой выборке

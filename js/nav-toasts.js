@@ -63,14 +63,14 @@ function jumpToNode(n){
   goApp("hw");
   if(!handOf(n,"domain")&&!handOf(n,"server")&&n.type!=="unalloc"&&!handOf(n,"folder")&&n.type!=="archive"&&n.type!=="vol"){
     const k=treeKind(n);
-    if(k&&!inSlice(n))slice=k==="sys"?"srv":k;
+    if(k&&!inSlice(n))sliceSet(k==="sys"?"srv":k);
     syncViews();
   }
   // В дереве среза «Детекторы» нет строк камер: переход к камере ведёт туда, где её строка есть
-  if(handCam(n)&&slice==="det"){slice="cam";syncViews()}
-  if(handOf(n,"det")&&!n.builtin&&slice!=="all"&&slice!=="det"){slice="det";syncViews()}
-  if(handOf(n,"det")&&n.builtin&&slice!=="all"&&slice!=="cam"&&slice!=="det"){slice="cam";syncViews()}
-  if((n.type==="archive"||n.type==="vol")&&!["all","cam","srv","arch"].includes(slice)){slice="srv";syncViews()}
+  if(handCam(n)&&slice==="det"){sliceSet("cam");syncViews()}
+  if(handOf(n,"det")&&!n.builtin&&slice!=="all"&&slice!=="det"){sliceSet("det");syncViews()}
+  if(handOf(n,"det")&&n.builtin&&slice!=="all"&&slice!=="cam"&&slice!=="det"){sliceSet("cam");syncViews()}
+  if((n.type==="archive"||n.type==="vol")&&!["all","cam","srv","arch"].includes(slice)){sliceSet("srv");syncViews()}
   if(handOf(n,"server")&&group()!=="server"&&sliceGroups().includes("server"))setGroupAll("server");
   if(handOf(n,"folder")&&group()!=="folder"&&sliceGroups().includes("folder"))setGroupAll("folder");
   treeKeepQ(n.id);treeMatchCache.clear();searchMatchCache.clear();
@@ -505,7 +505,7 @@ function setApp(a){
   const was=app;
   domainPop=false;
   if(a==="dev"||a==="srvs"){                 // старые адреса разделов
-    slice=a==="srvs"?"srv":"cam";syncViews();a="hw";
+    sliceSet(a==="srvs"?"srv":"cam");syncViews();a="hw";
   }
   if(a==="hw"&&!find(sel))selSet(domains[0]?.id||sel);
   // Вход в «Автоматизацию» без выбранного правила (его удалили, ничего не выбирали) открывает «Обзор».
