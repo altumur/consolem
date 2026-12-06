@@ -177,19 +177,6 @@ let ACC_PWD={minLength:8,letter:true,digit:true,notLogin:true};
 function accTzText(c){return ACC_TZ[c]!=null?i18n(ACC_TZ[c]):String(c)}
 let ACC_STALE=90;      // дней без входа — учётная запись считается забытой
 let ACC_SOON=7;        // дней до конца срока — предупреждаем заранее
-// Значки раздела — в том же стиле, что и у объектов «Оборудования».
-Object.assign(IC,{
-  acc_role:lu("user"),
-  acc_admin:lu("shield-check"),
-  acc_user:lu("id-card"),
-  acc_check:lu("triangle-alert"),
-  acc_ok:lu("circle-check"),
-  videowall:lu("tv"),
-  plugin:lu("puzzle"),
-  macro:lu("zap"),
-  acc_group:lu("users"),
-  acc_cat:lu("book-user"),
-});
 // Флажки-фильтры включены по умолчанию: человек открывает вкладку, чтобы
 // увидеть исключения и то, что пользователь видит, а не весь домен.
 let ACC=null,accSel="roles",accTab="global",accObjOnly=true;
@@ -204,8 +191,6 @@ function accAdSet(v){return accAd=v}
 function accBkSet(v){return accBk=v}
 function accSelMeSet(v){return accSelMe=v}
 const accSetting={};
-// Пользователей много — их ветка начинается свёрнутой; корни папок раскрыты.
-open.add("acc-x:users");
 function accClone(x){return JSON.parse(JSON.stringify(x))}
 function accNoRights(){const o={unr:false,feat:[],ur:"NO",map:"FORBID",alert:"FORBID",bm:"NO",depth:0,restr:{}};ACC_DEFS.forEach(([k,,kind])=>o[k]=ACC_LV[kind]?.[0]?.[0]);return o}
 // Шаблон — из справочника; чего система не объявила, в роль не попадает

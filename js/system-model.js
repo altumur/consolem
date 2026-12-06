@@ -788,7 +788,6 @@ function srvLicOpen(){
 }
 // F90: серверы, которые ждут связи. uid → {opId, uid, domainId, since}. Источник — операции GET /operations: шаг в wait с
 // waitsFor "link" (читается при открытии, дальше — события operation.progress и operation.finished). Ждущий сервер занят.
-LU.clock=LU.clock||'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>';
 const lnkWait=new Map();
 let lnkBusy=false,lnkAt=0;
 function lnkHas(uid){return lnkWait.has(uid)}

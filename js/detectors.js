@@ -39,7 +39,6 @@ const DW_SUBK=[
   ["abandoned","Оставленный предмет","Предмет лежит в области без движения дольше заданного времени. Есть только у трекера объектов."],
   ["mask","Маскирование треков","Детектор не ведёт объекты в области. Поддетектор не создаёт событий."]];
 const DW_SUBN=Object.fromEntries(DW_SUBK.map(([k,n])=>[k,n]));
-LU["list-tree"]='<path d="M21 12h-8"/><path d="M21 6H8"/><path d="M21 18h-8"/><path d="M3 6v4c0 1.1.9 2 2 2h3"/><path d="M3 10v6c0 1.1.9 2 2 2h3"/>';
 // Виды поддетектора — из GET /units/{uid}/creatable (schema вида subdet, суженная под детектор, контракт 0.40.0).
 // Ответа ещё нет или сервер схему не сузил — прежнее правило: «Оставленный предмет» только у трекера.
 // Строка subdet с allowed: false (профиль vms.subdetector/1 1.2) — пустой перечень: детектор поддетекторов не принимает
@@ -1453,9 +1452,10 @@ function dwPtsOf(c,kd,id){
 function dwCalOn(d){return!!d&&!d.builtin&&dwKindOf(d)==="lpr"&&dwHas(d,"speedCalibArea")}
 // Кнопка панели «Нарисовать» (bar) включает и выключает рисование, как другие кнопки панели; кнопка в «Тонкой настройке» начинает заново
 function dwCalDraw(id,bar){const d=detNodeOf(id);if(!dwCalOn(d)||dwRoRefuse(id))return;if(bar&&dw.tool==="cal"){dw.tool=null;dw.poly=null;gear();return}dw.sel=null;dw.pt=null;dw.tool="cal";dw.poly={type:"cal",pts:[]};gear()}
-// Esc отменяет рисование — слой ESC_LAYERS после диалогов и всплывающих окон: открытый диалог закрывается первым
+// Esc отменяет рисование — слой ESC_LAYERS после диалогов и всплывающих окон (до сужения дерева, pr 1600):
+// открытый диалог закрывается первым
 const DW_ESC={is:()=>!!dwRoot()&&!!(dw.poly||dw.tool),off(){dw.poly=null;dw.tool=null;gear()}};
-{const i=ESC_LAYERS.findIndex(x=>String(x.is).includes("treeQ"));ESC_LAYERS.splice(i<0?ESC_LAYERS.length:i,0,DW_ESC)}
+onStart(()=>escLayerAdd(1550,DW_ESC));
 // Открыт слой выше окна детектора (диалог, меню, список): клавиши окна молчат
 function dwLayerAbove(){const i=ESC_LAYERS.indexOf(DW_ESC);return ESC_LAYERS.slice(0,i).some(x=>{try{return x.is()}catch(err){return false}})}
 // ── Срез «Детекторы»: главный объект — детектор ──────────────────────────────

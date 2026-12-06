@@ -1132,7 +1132,7 @@ document.addEventListener("keydown",e=>{
 });
 function spOpenNow(){return!!SP&&document.getElementById("spwin")?.classList.contains("open")}
 // Окно лежит выше окна подтверждения, мастера и окна камеры: Esc закрывает только его
-ESC_LAYERS.unshift({is:spOpenNow,off:spCancel});
+onStart(()=>escLayerAdd(10,{is:spOpenNow,off:spCancel}));
 // Выбор: путь — в поле тем же событием, что ввод (input, потом change); логин и пароль сетевой папки — в их поля
 function spSet(inp,v){
   if(!inp||inp.value===v)return;

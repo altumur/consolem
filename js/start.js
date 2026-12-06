@@ -181,6 +181,8 @@ window.appReady=capsLoad().then(()=>Promise.all([hwLoad(),appLoad()])).then(auto
   // Короткое дерево при первом входе; дальше — как оставил пользователь.
   treeOpenLoad();
   treeOpenRestore();
+  // «Доступ»: пользователей много — их ветка начинается свёрнутой (у веток acc-x: open — свёрнута); корни папок раскрыты
+  open.add("acc-x:users");
   domains.forEach(d=>open.add("accg:"+d.id));
   apiStreamSet(API.subscribe(apiOnEvent,apiReload));
   await treeNeed();

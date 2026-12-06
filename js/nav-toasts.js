@@ -315,34 +315,39 @@ function goKey(e){
 }
 // Escape снимает верхний слой и останавливается: гасить всё разом означало
 // закрыть заодно то, к чему человек как раз возвращался.
+// Слои Escape: escapeLayer закрывает первый открытый. Место слоя задаёт приоритет pr (меньше — раньше), а не порядок
+// файлов: слой другого файла добавляет escLayerAdd(pr, слой…) при старте (onStart). Занято: 10 выбор пути, 20 окно
+// «Указать на карте», 250 окна «Доступа», 1550 рисование в окне детектора
 const ESC_LAYERS=[
   // окно подтверждения лежит поверх мастера, а выпадающее меню мастера — под ним,
   // но раньше самого мастера
-  {is:()=>document.getElementById("bmodal")?.classList.contains("open")&&!(document.querySelector("#bmodal .dc-box")&&(document.getElementById("confirm")?.classList.contains("open")||schDlgIsOpen())),off:bmBackdrop},
-  {is:()=>document.getElementById("confirm")?.classList.contains("open"),off:closeConfirm},
-  {is:()=>typeof schCopyLayer==="function"&&!!schCopyLayer(),off(){const e=schCopyLayer();e.copy=null;schRepaint(e.k)}},
-  {is:()=>typeof schDlgIsOpen==="function"&&schDlgIsOpen(),off:()=>schDlgCancel()},
-  {is:()=>wizOpen()&&wizd?.mode==="device-add"&&(wizd.csvFiltPop||wizd.modePop||wizd.devFieldsPop),
+  {pr:100,is:()=>document.getElementById("bmodal")?.classList.contains("open")&&!(document.querySelector("#bmodal .dc-box")&&(document.getElementById("confirm")?.classList.contains("open")||schDlgIsOpen())),off:bmBackdrop},
+  {pr:200,is:()=>document.getElementById("confirm")?.classList.contains("open"),off:closeConfirm},
+  {pr:300,is:()=>typeof schCopyLayer==="function"&&!!schCopyLayer(),off(){const e=schCopyLayer();e.copy=null;schRepaint(e.k)}},
+  {pr:400,is:()=>typeof schDlgIsOpen==="function"&&schDlgIsOpen(),off:()=>schDlgCancel()},
+  {pr:500,is:()=>wizOpen()&&wizd?.mode==="device-add"&&(wizd.csvFiltPop||wizd.modePop||wizd.devFieldsPop),
    off(){wizd.csvFiltPop=wizd.modePop=wizd.devFieldsPop=false;wizd.tplFilter="";renderDeviceWizard()}},
   // Колонка фильтра «В сети» — после меню: Esc закрывает её плавно, как воронка
-  {is:()=>wizOpen()&&wizd?.mode==="device-add"&&wizd.devFiltPop&&!wizd.devFiltClosing,off:()=>toggleDeviceFiltPop()},
-  {is:wizOpen,off(){}},   // окно создания долго заполнять: случайный Escape его не закрывает
-  {is:()=>document.getElementById("jump")?.classList.contains("open"),off:closeJump},
-  {is:()=>document.getElementById("tctx")?.classList.contains("open"),off:closeTreeCtx},
-  {is:()=>document.getElementById("upop")?.classList.contains("open"),off:closeUserMenu},
-  {is:()=>filtPop,off:()=>closeFiltPop()},
-  {is:()=>domainPop,off:()=>closeDomainPop()},
-  {is:()=>PROMPT.open,off:()=>promptPanel(false)},
-  {is:()=>document.getElementById("gopop")?.classList.contains("open"),
+  {pr:600,is:()=>wizOpen()&&wizd?.mode==="device-add"&&wizd.devFiltPop&&!wizd.devFiltClosing,off:()=>toggleDeviceFiltPop()},
+  {pr:700,is:wizOpen,off(){}},   // окно создания долго заполнять: случайный Escape его не закрывает
+  {pr:800,is:()=>document.getElementById("jump")?.classList.contains("open"),off:closeJump},
+  {pr:900,is:()=>document.getElementById("tctx")?.classList.contains("open"),off:closeTreeCtx},
+  {pr:1000,is:()=>document.getElementById("upop")?.classList.contains("open"),off:closeUserMenu},
+  {pr:1100,is:()=>filtPop,off:()=>closeFiltPop()},
+  {pr:1200,is:()=>domainPop,off:()=>closeDomainPop()},
+  {pr:1300,is:()=>PROMPT.open,off:()=>promptPanel(false)},
+  {pr:1400,is:()=>document.getElementById("gopop")?.classList.contains("open"),
    off(){goClose();document.getElementById("gq")?.blur()}},
   // Панель ассистента закрывает Esc только из неё самой: ход и разговор живут дальше
-  {is:()=>asstDockOpen&&!!document.activeElement?.closest?.("#asstDock"),off(){asstHist?asstHistToggle():asstClose()}},
+  {pr:1500,is:()=>asstDockOpen&&!!document.activeElement?.closest?.("#asstDock"),off(){asstHist?asstHistToggle():asstClose()}},
   // Список убран, а дерево осталось сужённым — Esc снимает и сужение.
-  {is:()=>!!treeQ.trim(),off(){clearTreeQ()}},
-  {is:()=>treeSel.size>1,off:clearTreeSel},
-  {is:()=>selMode,off:()=>setSelMode(false)},
-  {is:()=>mainFull,off:()=>setMainFull(false)}
+  {pr:1600,is:()=>!!treeQ.trim(),off(){clearTreeQ()}},
+  {pr:1700,is:()=>treeSel.size>1,off:clearTreeSel},
+  {pr:1800,is:()=>selMode,off:()=>setSelMode(false)},
+  {pr:1900,is:()=>mainFull,off:()=>setMainFull(false)}
 ];
+// Слои одного вызова — в своём порядке, после слоёв с тем же pr
+function escLayerAdd(pr,...ls){for(const l of ls){l.pr=pr;const i=ESC_LAYERS.findIndex(x=>x.pr>pr);ESC_LAYERS.splice(i<0?ESC_LAYERS.length:i,0,l)}}
 function wizOpen(){return!!document.getElementById("wiz")?.classList.contains("open")}
 function escapeLayer(){
   const l=ESC_LAYERS.find(x=>{try{return x.is()}catch(err){return false}});

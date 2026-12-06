@@ -904,11 +904,11 @@ function licWzApply(){
 // Черновик ключа: ключи ещё не прочтены — черновик не устарел; ключ изменили после открытия мастера — устарел
 function lwSame(s){const k=LIC_KEYS.find(x=>x.id===s.kid);if(!k)return false;const d=[...(s.doms||[])].map(Number).sort((a,b)=>a-b);
   return JSON.stringify(d)===JSON.stringify(k.dom.slice().sort((a,b)=>a-b))&&JSON.stringify(s.lim||{})===JSON.stringify(licLimObj(k))}
-WZD.licWz={t:"Ключ лицензии",valid:s=>licKeysSt!=="ok"||!s.kid||LIC_KEYS.some(k=>k.id===s.kid&&(!s.ver||k.version===s.ver)),busy:()=>!!lw?.busy,gone:"Черновик устарел. Этого ключа больше нет",lost:"Выбранный способ, файл, домены и лимиты пропадут. Активированный ключ останется в списке ключей.",drop:"Не добавлять",
+onStart(()=>wzdAdd("licWz",{t:"Ключ лицензии",valid:s=>licKeysSt!=="ok"||!s.kid||LIC_KEYS.some(k=>k.id===s.kid&&(!s.ver||k.version===s.ver)),busy:()=>!!lw?.busy,gone:"Черновик устарел. Этого ключа больше нет",lost:"Выбранный способ, файл, домены и лимиты пропадут. Активированный ключ останется в списке ключей.",drop:"Не добавлять",
   get:()=>document.querySelector("#bmodal.open [data-lw]")?lw:null,set:s=>{s.doms=new Set(s.doms||[]);s.busy=false;if(s.file?.busy)s.file=null;lw=s},hide:()=>closeBulkModal(),
   show:()=>{if(app!=="sys")goApp("sys");licWzRender()},
   work:s=>!!(s.isNew||s.file||s.req||(s.serial||"").trim()||(s.kid?!lwSame(s):s.doms&&(s.doms.size??s.doms.length))),
-  where:s=>[s.step||0,LW_STEPS.length,LW_STEPS[s.step||0].t],sum:s=>escHtml(s.kid?(LIC_KEYS.find(k=>k.id===s.kid)?.serial||""):i18n("новый ключ"))};
+  where:s=>[s.step||0,LW_STEPS.length,LW_STEPS[s.step||0].t],sum:s=>escHtml(s.kid?(LIC_KEYS.find(k=>k.id===s.kid)?.serial||""):i18n("новый ключ"))}));
 // Найденная настройка подсвечивается на открывшейся странице: иначе переход
 // приводит на страницу и бросает искать глазами.
 function flashSetting(){

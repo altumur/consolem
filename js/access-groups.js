@@ -1579,7 +1579,8 @@ function accImpApply(){
   accDrawerClose("accImp");accEdited();
   toast(`${i18n("В черновик: создано")} ${A}, ${i18n("обновлено")} ${B}`);
 }
-ESC_LAYERS.splice(2,0,
+// Окна раздела — после окна подтверждения (pr 200), до окошка «Копировать в…» расписания (300)
+onStart(()=>escLayerAdd(250,
   {is:()=>!!document.getElementById("accMenu"),off(){accMenuClose();accRefocus()}},
   {is:accWzIsOpen,off(){}},
   {is:()=>accDrawerOpen("accUd"),off(){}},
@@ -1589,9 +1590,9 @@ ESC_LAYERS.splice(2,0,
   {is:()=>accDrawerOpen("accUg"),off(){}},
   {is:()=>accDrawerOpen("accGm"),off:()=>accDrawerClose("accGm")},
   {is:()=>accDrawerOpen("accCg"),off(){}},
-  {is:()=>accDrawerOpen("accCt"),off(){}});
-// Окно «Указать на карте» (прототип 121) — верхний слой: ставится после вставок по номеру места выше
-ESC_LAYERS.unshift({is:()=>!!document.getElementById("geodlg")?.classList.contains("open"),off:()=>camGeoCancel()});
+  {is:()=>accDrawerOpen("accCt"),off(){}}));
+// Окно «Указать на карте» (прототип 121) — над всеми окнами, кроме выбора пути (pr 10)
+onStart(()=>escLayerAdd(20,{is:()=>!!document.getElementById("geodlg")?.classList.contains("open"),off:()=>camGeoCancel()}));
 // Настройки описаны списком, а не разметкой: то же описание рисует страницу
 // и даёт поиску цели, поэтому найденная настройка не может разойтись с той,
 // что на экране.

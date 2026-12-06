@@ -221,6 +221,8 @@ const WZD={
     pack:s=>({...s,step:0,res:null}),
     where:s=>[s.step,ACC_IMP.length,ACC_IMP[s.step][1]],sum:s=>escHtml(s.file||"")},
 };
+// Мастер другого файла — wzdAdd(id, описание) при старте (onStart). Ключ встаёт в конец: док перебирает WZD по порядку
+function wzdAdd(id,spec){WZD[id]=spec}
 // lock — камера, с вкладки которой открыли: шага выбора камер нет
 function detCreateOpen(lock){
   const saved=dc||dcPeek();
