@@ -105,6 +105,11 @@ try:
     ok(tn == [("q", "var", 1), ("r", "var", 1), ("x", "const", 2), ("y", "const", 2), ("b", "const", 2), ("d", "const", 2),
               ("k", "const", 2), ("m", "const", 2), ("s", "let", 3), ("t", "let", 3), ("fn", "function", 4), ("after", "let", 5)],
        "top_names: два оператора в строке, [x,y], переименование, вложенность, по умолчанию, rest, строки с запятыми (%s)" % tn)
+    t = ("function f(){}\nlet g=function(a){};\nlet h = async function(){};\nlet i=(a,b)=>a;\nlet j=a=>a;\n"
+         "let k=1,m=function(){};\nlet s=\"let n=function\";\nlet p=q(function(){});\n")
+    fn = page_set.fn_names("v.js", t)
+    ok(sorted(fn) == ["f", "g", "h", "i", "j", "m"] and fn["g"] == 2 and fn["m"] == 6,
+       "fn_names: function и let со значением-функцией (Э6); let со строкой и вызовом — не функция (%s)" % fn)
 
     # Цельная страница — цельный текст index.html ветки (сам файл или склейка набора, tools/testcopy.py):
     # index.html ветки бывает и цельным, и разрезанным

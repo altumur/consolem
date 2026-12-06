@@ -33,8 +33,9 @@
   — имя функции в строке (обработчик, который зовут через window[имя]: onEv("click",["имя",…]),
     rcRun("имя"), spec.onChoose:["имя"], data-on-click='[["имя"]]' в тексте шаблона): строка или
     кусок текста шаблона целиком из одного имени, «имя(» внутри строки (строки для onEvParse вида
-    "closeTreeCtx();pick('id')") и имя в кавычках внутри строки. Только имена function — const, let,
-    var и class в строках не ищем: так почти нет ложных срабатываний;
+    "closeTreeCtx();pick('id')") и имя в кавычках внутри строки. Только имена function (и «let x = function»
+    подменяемой функции, решение Э6; page_set.fn_names) — const, прочие let, var и class в строках не ищем: так
+    почти нет ложных срабатываний;
   — разметка страницы: атрибуты data-on-* в HTML (index.html или прототип) — ядро, правило 2.
 Пропуски: «window.X=…», «window["…"+x]», имя, собранное из частей, стрелочная функция в const,
 вызванная по имени в строке; код в прочих атрибутах и во встроенных <script> HTML.
@@ -497,11 +498,11 @@ def check(page, api=API, allow=ALLOW):
         decl = {}  # имя → [(файл, строка)] по порядку файлов
         core_names, card_names, funcs, own, core_vars = {}, {}, set(), {}, set()
         for p, t in files:
-            for name, kind, line in page_set.top_names(p, t):
+            tn = page_set.top_names(p, t)
+            funcs |= set(page_set.fn_names(p, t, tn))  # и «let x = function»: подменяемая функция (Э6)
+            for name, kind, line in tn:
                 (card_names if CARD_RE.match(p) else core_names).setdefault(name, (p, line))
                 decl.setdefault(name, []).append((p, line))
-                if kind == "function":
-                    funcs.add(name)
                 if kind in ("let", "var") and not CARD_RE.match(p):
                     core_vars.add(name)
                 if CARD_RE.match(p):

@@ -12,6 +12,7 @@ check_api.py, build_webui.py, check_cards.py, proto.py. Цельная стра�
   is_split(page)    — у страницы есть теги кода
   page_text(page)   — склейка sources через перевод строки
   top_names(path, text) — [(имя, вид, строка)] верхнего уровня JS-файла
+  fn_names(path, text)  — {имя: строка} функций верхнего уровня: function и «let x = function»/«let x = (…) =>»
 """
 import os
 import re
@@ -259,6 +260,27 @@ def top_names(path, text):
             st = end + 1
             while st < len(code) and code[st] in " \t;\n":
                 st += 1
+    return out
+
+
+# «let x = function (…) {…}», «let x = async function», «let x = (…) => …», «let x = a => …» — функция, которую
+# подменяют сценарии (docs/esm-plan.md, решение Э6): для реестра обработчиков и строк-имён это тоже функция
+LET_FN_RE = r"(?:(?<![\w$.])let\s+|,\s*)%s\s*=\s*(?:async\s+)?(?:function\b|\([^()]*\)\s*=>|[A-Za-z_$][\w$]*\s*=>)"
+
+
+def fn_names(path, text, names=None):
+    """{имя: строка} функций верхнего уровня: function и let со значением-функцией (решение Э6).
+    names — готовый список top_names(path, text), чтобы не разбирать файл дважды."""
+    out = {}
+    code = None
+    for nm, kind, line in names if names is not None else top_names(path, text):
+        if kind == "function":
+            out.setdefault(nm, line)
+        elif kind == "let":
+            if code is None:
+                code = _mask(text.replace("\r\n", "\n"))
+            if re.search(LET_FN_RE % re.escape(nm), code):
+                out.setdefault(nm, line)
     return out
 
 
