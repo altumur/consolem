@@ -50,7 +50,7 @@ LABEL_MSG = ("Макет: подпись кнопки-значка снимае�
 KEEP_UNTRACKED = ("index.html.fn", ".superpowers/")
 WINDOW_PATHS = ("index.html", "js", "css")
 # Самотесты шага 7: держать в согласии с api/TESTS.md §13 («Проверки самих инструментов») и check_outline, check_api
-SELFTESTS = [["tools/check_page_set.py"], ["tools/check_check_set.py"], ["tools/check_check_cards.py"],
+SELFTESTS = [["tools/check_page_set.py"], ["tools/check_check_set.py"], ["tools/check_esm_imports.py"], ["tools/check_check_cards.py"],
              ["tools/check_split.py"], ["tools/check_proto.py"], ["tools/check_build_webui.py"], ["tools/check_testcopy.py"],
              ["tools/check_page_tools.py"], ["tools/check_stamp_hook.py"], ["tools/index_lock.py", "--selftest"],
              ["tools/check_outline.py"], ["tools/check_api.py"]]
