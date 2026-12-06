@@ -932,10 +932,11 @@ import {bridgeDraftRows,bridgeT,bridgeVersions,suiDraftOf,suiFlush,suiFootBlock,
 import {ARCH_MODE_RU,archAddr,archById,deviceDomain,devicePool,domainArchives,flatFolders,folderAddDevice,folderById,
   folderDomain,folderPathName,ruleItems,volById,volDesc,volLabel,volSizeProblem,walkFolders} from "./system-model.js";
 import {find,hwIdxDrop,IDX_KEYS,resetUnallocDisplay,srv,walk} from "./automation-server.js";
-import {expandTo,hasNoSignal,ioChannelRows,ioChFresh} from "./net-poll.js";
+import {hasNoSignal,ioChannelRows,ioChFresh} from "./net-poll.js";
 import {aside,askConfirm,closeTreeCtx,escHtml,goApp,setD,toast,treeRenameDraftSet} from "./nav-toasts.js";
 import {fs,pick} from "./tree.js";
 import {resetTreeSel} from "./tree-rows.js";
+import {expandTo} from "./tree-nav.js";
 import {found,gear,plural,tabOpen} from "./tree-slices.js";
 import {LAN_DEC} from "./tables.js";
 import {camAddrBlock,csBlkSnap,csEdit,csPlaceSnap,csSwSnap,drvEveryProps,drvOn,drvSnap,ipsReplaceBlock,ipsReplaceOf,

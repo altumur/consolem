@@ -1225,15 +1225,16 @@ import {autoFull,autoFullP,cam,domainOf,expRefEnsure,find,findMemo,ipsrvOwnerNod
   walkAll} from "./automation-server.js";
 import {cardBase,cardDraft,cardDraftSet,cardFootRaf,cardFootRafSet,cardFootRefresh,cardPlan,domainNameError,
   draftCount,draftFor,editKey,edits,TAB_DRAFT} from "./drafts.js";
-import {clearGearFilters,detSliceHit,DEV_ERR,devErrIc,expandTo,hasNoSignal,inSlice,jumpScope,matchesStatus,pushRecent,
-  revealPlan,revealSel,selfInView,treeKind} from "./net-poll.js";
+import {clearGearFilters,detSliceHit,DEV_ERR,devErrIc,hasNoSignal,inSlice,jumpScope,matchesStatus,pushRecent,
+  selfInView,treeKind} from "./net-poll.js";
 import {asideSeen,asstPick,asstPickClear,asstPickDrop,asstPickLabel,curStatus,domainCount,domainLabel,favs,
   filtHintHtml,filtHintPaint,filtKeyNow,filtSync,fs,goFav,hwFlashLanding,hwJumpFlashSet,isFav,paintBusy,paintBusySet,
   panelHeadHtml,pick,renderFavs,renderTree,renderTreeFlush,renderTreeSoon,restoreView,selfOrDet,setSlice,sliceAllRead,
   sliceCntsPaint,sliceFoundAll,sliceNum,statusCount,statusLabel,syncDomainChrome,treeOpenFollow,treeSoonClear,
   treeSoonQ,viewState} from "./tree.js";
 import {selCtxSet,treeIconHtml} from "./tree-rows.js";
-import {bindTreeDbl,mainFull,setMainFull,tctxItem} from "./export-template.js";
+import {bindTreeDbl,expandTo,revealPlan,revealSel} from "./tree-nav.js";
+import {mainFull,setMainFull,tctxItem} from "./export-template.js";
 import {archSliceOpen,archSliceTab,gear,learnLink,learnShown,learnTopics,plural,tabKeep,
   tabsFor} from "./tree-slices.js";
 import {ipsFaSet} from "./devices.js";

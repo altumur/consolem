@@ -853,11 +853,12 @@ import {domainFolders,flatFolders,folderById,folderDeviceNodes,folderDomain,fold
   foldersOfDevice,nodeDomainId,nofolderId,nofolderNode,unfolderedDevices,walkFolders} from "./system-model.js";
 import {cam,DET_TYPES,find,hwIdxDrop,walk} from "./automation-server.js";
 import {cardDraft,cardFolders,cardSetFolders,domainById,draftDelSentence,draftFor} from "./drafts.js";
-import {nodeStatus,openCamDets} from "./net-poll.js";
+import {nodeStatus} from "./net-poll.js";
 import {applyFiltersFromState,askConfirm,closeTreeCtx,escHtml,hlText,setD,toast} from "./nav-toasts.js";
 import {fs,hwJumpFlashSet,mainSeen,pick,renderTreeFlush,renderTreeSoon,restoreView,treeBr,treeLayout,treeLoad,
   viewState} from "./tree.js";
 import {NOT_PICKABLE,selCtx} from "./tree-rows.js";
+import {openCamDets} from "./tree-nav.js";
 import {card,folderAdded,folderCreate,tctxFolderIcon,tctxItem} from "./export-template.js";
 import {folderDeviceIds,found,gear,pageNo,pagerHtml,pageSize,pageSlice,plural,resetPage,
   tabTypeKeep} from "./tree-slices.js";

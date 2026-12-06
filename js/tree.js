@@ -1684,8 +1684,8 @@ import {domainOf,find,idxGuardFlush,ipsrvCameraVideoChannel,ipsrvOwnerNode,path,
   walkAll,withFind} from "./automation-server.js";
 import {cardDraft,cardFldOrig,cardFldVal,cardLeaveAsk,cardLeaveNeedsAsk,domainById,draftPark,
   editKeepDrafts} from "./drafts.js";
-import {detSliceHit,DEV_ERR,devErr,deviceStatusDotKind,expandTo,hasSliceContext,inSlice,matchesStatus,matchesType,
-  pushRecent,revealPlan,revealSel,ruleTmpTitle,selfInView,sliceParentCount,statusIs,treeRowOf} from "./net-poll.js";
+import {detSliceHit,DEV_ERR,devErr,deviceStatusDotKind,hasSliceContext,inSlice,matchesStatus,matchesType,pushRecent,
+  ruleTmpTitle,selfInView,sliceParentCount,statusIs} from "./net-poll.js";
 import {applyFiltersFromState,aside,autoExpand,closeDomainPop,closeFiltPop,closeTreeCtx,commitTreeRename,
   countFiltered,escHtml,fieldText,filtChromePaint,filtHitCount,filtHitIds,firstMatching,fitCrumbs,goApp,
   hasActiveFilters,matchesSearch,qval,renderDomainMenu,setD,toast,treeRenameDraft,updateFiltChrome,
@@ -1693,7 +1693,8 @@ import {applyFiltersFromState,aside,autoExpand,closeDomainPop,closeFiltPop,close
 import {applyShiftRange,archCtxTab,canMultiPick,detHostMark,detHostRow,detHostRowSet,normalizeTreeCtx,resetTreeSel,
   rowOn,selCtx,selCtxSet,selShownAt,treeCntHtml,treeNameCell,treeRowIcon,treeRowMeta,treeRowPick,
   visibleMultiIds} from "./tree-rows.js";
-import {canTreeCtx,rowLevel,setMainFull,treeCtxAttr,treeRowsEls} from "./export-template.js";
+import {expandTo,revealPlan,revealSel,rowLevel,treeRowOf,treeRowsEls} from "./tree-nav.js";
+import {canTreeCtx,setMainFull,treeCtxAttr} from "./export-template.js";
 import {archDomDoneSet,archDomRead,archKeepSel,archSliceOpen,archSliceTab,archTbl,archTblTried,archUnlinkedAsked,
   AS_NOREC,gear,layFindSync,layFs,learnSel,plural,tabKeep,tabOpen,tabsFor,treeDev,treeHw,treeLearn,treeOpts,
   treeServers} from "./tree-slices.js";

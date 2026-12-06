@@ -387,110 +387,6 @@ function vis(n,q){
   const hit=selfInView(n)&&matchesSearch(n,q)||kids(n).some(k=>vis(k,q));
   searchMatchCache.set(key,hit);return hit;
 }
-function toggleDom(id,e){e.stopPropagation();if(open.has(id))open.delete(id);else open.add(id);renderTree()}
-function toggleNode(id,e){e.stopPropagation();if(open.has(id))open.delete(id);else open.add(id);renderTree()}
-function toggleSrv(id,e){e.stopPropagation();if(open.has(id))open.delete(id);else open.add(id);renderTree()}
-function treeToggleId(id){
-  if(open.has(id))open.delete(id);else open.add(id);
-  if(id===FAV_NODE)renderFavs();else renderTree();
-}
-// Ходить по дереву с клавиатуры: ↓↑ — соседняя строка, → — раскрыть или войти
-// внутрь, ← — свернуть или выйти к родителю. Строки берём из разметки, а не из
-// модели: в дереве есть псевдоузлы (найденные, GPU, «без записи»), и порядок на
-// экране знает только она.
-function treeRowsEls(){return[...document.querySelectorAll("#tree .n[data-pick]")].filter(el=>!el.classList.contains("n-add"))}
-function rowLevel(el){return parseFloat(el?.style.getPropertyValue("--l"))||0}
-function treeRowIndex(rows){
-  let i=rows.findIndex(el=>el.dataset.pick===String(sel)&&sameCtx(el.dataset.ctx));
-  return i<0?rows.findIndex(el=>el.dataset.pick===String(sel)):i;
-}
-function treePickEl(el){if(el)pick(el.dataset.pick,{ctx:el.dataset.ctx})}
-function treeKeyNav(key){
-  const rows=treeRowsEls();if(!rows.length)return;
-  const i=treeRowIndex(rows);
-  if(key==="ArrowDown"||key==="ArrowUp"){
-    if(i<0){treePickEl(rows[0]);return}
-    const j=i+(key==="ArrowDown"?1:-1);
-    if(j>=0&&j<rows.length)treePickEl(rows[j]);
-    return;
-  }
-  const row=rows[i];if(!row)return;
-  const tid=row.dataset.tid;
-  if(key==="ArrowRight"){
-    if(tid&&!open.has(tid)){treeToggleId(tid);return}
-    treePickEl(rows[i+1]);
-    return;
-  }
-  if(tid&&open.has(tid)){treeToggleId(tid);return}
-  // ← у свёрнутой строки — к родителю: им считаем ближайшую строку выше с
-  // меньшим уровнем, по тем же причинам, по которым порядок берём с экрана.
-  const lv=rowLevel(row);
-  for(let j=i-1;j>=0;j--){
-    if(rowLevel(rows[j])<lv){treePickEl(rows[j]);return}
-  }
-}
-function treeDblToggle(id,kind,e){
-  e.stopPropagation();
-  ({dom:toggleDom,srv:toggleSrv,node:toggleNode}[kind]||toggleNode)(id,e);
-}
-function bindTreeDbl(){
-  const treeEl=document.getElementById("tree");
-  if(!treeEl||treeEl._dblBound)return;
-  treeEl._dblBound=true;
-  treeActsBind(treeEl);
-  let treePickTimer=null;
-  treeEl.addEventListener("mousedown",e=>{
-    if(e.button!==0)return;   // правая кнопка не меняет выбор: только показывает меню
-    if(!(e.shiftKey||e.ctrlKey||e.metaKey))return;
-    if(e.target.closest(".tw"))return;
-    if(e.target.closest(".n-add"))return;
-    if(e.target.closest(".nm-inp"))return;
-    const row=e.target.closest(".n[data-pick]");
-    if(!row)return;
-    const id=row.dataset.pick,f=find(id);
-    if(!f||!selRowPick(f.n))return;
-    e.preventDefault();
-    clearTimeout(treePickTimer);treePickTimer=null;
-    pick(id,{range:e.shiftKey,additive:!e.shiftKey&&(e.ctrlKey||e.metaKey),ctx:row.dataset.ctx});
-  });
-  treeEl.addEventListener("click",e=>{
-    if(e.target.closest(".tw"))return;
-    if(e.target.closest(".n-add"))return;
-    if(e.target.closest(".nm-inp"))return;
-    if(e.shiftKey||e.ctrlKey||e.metaKey)return;
-    // Строка вида детекторов: сама объектом не является, её галочка отмечает детекторы вида.
-    const kr=e.target.closest(".n[data-detk]");
-    if(kr){const k=kr.dataset.detk==="*"?null:kr.dataset.detk;if(selMode||e.target.closest(".n-chk"))detKindChk(k);else detKindPick(k);return}
-    const row=e.target.closest(".n[data-pick]");
-    if(!row)return;
-    const id=row.dataset.pick,ctx=row.dataset.ctx;
-    clearTimeout(treePickTimer);treePickTimer=null;
-    // Галочка — всегда выбор; в режиме выбора и вся строка работает как галочка,
-    // раскрытие остаётся на стрелке.
-    // Очередь зон: несохранённую зону молча не теряем, галочка сначала спросит, а строка идёт через pick
-    if(e.target.closest(".n-chk")){e.stopPropagation();if(dz)dzAsk(()=>{dzSet(null);zoneDrawSet(null);selChkClick(id,ctx)});else selChkClick(id,ctx);return}
-    if(selMode&&app==="hw"&&!dz){
-      const f=find(id);
-      if(f&&(canMultiPick(f.n)||selDescendants(f.n).length)){selChkClick(id,ctx);return}
-    }
-    // Выбор — сразу: ожидание второго клика делало отклик вязким на ровном
-    // месте. Повторный клик по уже выбранной строке раскрывает её.
-    // В срезе «Хранилища» сворачивает только стрелка, а повторный клик не сбрасывает вкладку и правки.
-    if(slice==="arch"&&sel===id&&sameCtx(ctx)&&archTbl.kind!=="net")return;
-    if(slice!=="arch"&&sel===id&&sameCtx(ctx)&&row.dataset.tid)treeToggleId(row.dataset.tid);
-    else pick(id,{ctx});
-  });
-  treeEl.addEventListener("dblclick",e=>{
-    if(e.target.closest(".tw"))return;
-    if(e.target.closest(".n-add"))return;
-    if(e.target.closest(".nm-inp"))return;
-    const row=e.target.closest(".n[data-pick]");
-    if(!row||row.classList.contains("n-add"))return;
-    // Второй клик уже раскрыл строку (обработчик click выше); здесь остаётся
-    // только погасить выделение текста, которое делает двойной клик.
-    e.preventDefault();
-  });
-}
 function addTreeLabel(n){
   if(!n||handOf(n,"domain")||n.type==="unalloc")return i18n("Добавить серверы");
   if(handOf(n,"server"))return i18n("Добавить службу");
@@ -867,9 +763,8 @@ function treeCtx(e,id,row){
 }
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({addSubfolder,card,cardMore,clearFolder,ctxRename,deleteFolder,deleteTreeNode,rcDetAdd,rcRun,refreshUnalloc,
-  toggleDom,toggleMainFull,toggleNode,togglePropsIpsOpen,toggleSrv,treeCtx,treeRowCtx,treeToggleId,vis,xpApply,
-  xpBlocksDefault,xpBoxNum,xpColorText,xpDomSet,xpDown,xpFile,xpFileOff,xpFileUndo,xpFocus,xpKey,xpPick,xpReset,xpSet,
-  xpZoomClose,xpZoomKey,xpZoomMask,xpZoomOpen});
+  toggleMainFull,togglePropsIpsOpen,treeCtx,treeRowCtx,vis,xpApply,xpBlocksDefault,xpBoxNum,xpColorText,xpDomSet,
+  xpDown,xpFile,xpFileOff,xpFileUndo,xpFocus,xpKey,xpPick,xpReset,xpSet,xpZoomClose,xpZoomKey,xpZoomMask,xpZoomOpen});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {app,CHEV_BTN,group,i18n,ic,locName,lu,onEv,onFn,onListen,onReg,open,OPT_GROUPS,propsIpsOpen,searchMatchCache,
   sel,selFolder,selFolderSet,selSet,slice,STAR_OFF,STAR_ON,sys,sysOpts,tabSet,treeMatchCache,treeRenameFieldSet,
@@ -885,37 +780,36 @@ import {DOMAIN_TAB_NEEDS,folderById,folderDomain,folderParent,folders,foldersOfD
 import {ACFA_NODE_IDS,cam,domainOf,find,hwIdxDrop,isUnallocated,kids,resetUnallocDisplay,unallocDomainOf,
   unallocId} from "./automation-server.js";
 import {canDeleteDomain,draftDelSentence} from "./drafts.js";
-import {DEV_ERR,devErr,expandTo,filtKey,infraNoSignalLabel,inSlice,isSignalOnly,isSvc,nodeStatus,selfInView,
+import {DEV_ERR,devErr,filtKey,infraNoSignalLabel,inSlice,isSignalOnly,isSvc,nodeStatus,selfInView,
   treeKind} from "./net-poll.js";
 import {askConfirm,closeDomainPop,closeTreeCtx,displayNameHtml,escHtml,mainHd,matchesSearch,setD,toast,
   treeRenameDraftSet} from "./nav-toasts.js";
-import {canFav,FAV_NODE,fs,isFav,paintMain,pick,renderFavs,renderTree,treeActsBind} from "./tree.js";
-import {canMultiPick,resetTreeSel,sameCtx,selCtx,selRowPick} from "./tree-rows.js";
-import {archTbl,folderDeviceIds,gear,plural,tabOpen} from "./tree-slices.js";
+import {canFav,fs,isFav,paintMain,pick,renderTree} from "./tree.js";
+import {resetTreeSel,selCtx} from "./tree-rows.js";
+import {expandTo} from "./tree-nav.js";
+import {folderDeviceIds,gear,plural,tabOpen} from "./tree-slices.js";
 import {tctxWhy,unallocAddable} from "./devices.js";
-import {canFolderMove,canFolderPick,cutBuf,pasteWhy,tfFolders,zoneDrawSet} from "./folders.js";
-import {detKindChk,detKindPick,detListOn,dl,dwHasSubs} from "./detectors.js";
-import {detCreateOpen,dz,dzAsk,dzSet} from "./detector-wizard.js";
-import {lv,mvCan} from "./video.js";
+import {canFolderMove,canFolderPick,cutBuf,pasteWhy,tfFolders} from "./folders.js";
+import {detListOn,dl,dwHasSubs} from "./detectors.js";
+import {detCreateOpen} from "./detector-wizard.js";
+import {mvCan} from "./video.js";
 import {form} from "./server-props.js";
 import {rulePresetFor} from "./schedules-modes.js";
 import {OPT_OBSERVED,optSame,optShownDomains} from "./access-groups.js";
 import {flashSetting,optDpLoad,optPaint,optScopeLine} from "./system-pages.js";
 import {volDelWhy} from "./storage.js";
 import {deviceIdentifierValue,paint} from "./device-add.js";
-import {bulkSelNodes,busyRefuse,rcByKey,rcFocusFirst,rcMark,rcNative,rcPoint,rcShow,SEL_IC,selChkClick,selDescendants,
-  selMode} from "./shell.js";
+import {bulkSelNodes,busyRefuse,rcByKey,rcFocusFirst,rcMark,rcNative,rcPoint,rcShow,SEL_IC} from "./shell.js";
 import {asstFileSize,bulkBusyGuard} from "./assistant.js";
 import {confirmDeleteNodes,delRefuse,pendingDelHas,scheduleDelete} from "./queue.js";
-export {addSubfolder,addTreeLabel,bdg,bindTreeDbl,canInspectorAdd,canRenameShort,canTreeCtx,canTreeCtxAdd,
-  canTreeCtxDelete,canWizardAdd,card,cardMore,cardMoreBtn,clearFolder,ctxRename,deleteFolder,deleteTreeNode,
-  detDeleteBtn,favCardBtn,folderAdded,folderCreate,fullCardBtn,inspectorAddBtn,inTreeView,ipsrvObjTreeHtml,lanHost,
-  mainFull,openTreeCtx,rcDetAdd,rcDetKind,rcGoItems,rcRun,rcSliceItems,refreshUnalloc,renameWhy,rowLevel,setMainFull,
-  tctxDanger,tctxFolderIcon,tctxItem,tctxNewTabIcon,tctxPlusIcon,tctxSearchIcon,tctxSep,tctxStarIcon,toggleDom,
-  toggleMainFull,toggleNode,togglePropsIpsOpen,toggleSrv,treeCtx,treeCtxAttr,treeDblToggle,treeKeyNav,treePickEl,
-  treeRowCtx,treeRowIndex,treeRowsEls,treeToggleId,vis,XP_BLOCK_IDS,XP_BLOCKS_10,XP_BOX_N,XP_FILE,XP_FILE_MAX,
-  XP_STYLE_N,xpApply,xpBlocksDef,xpBlocksDefault,xpBox,xpBoxNum,xpBoxSet,xpBusy,xpColorText,xpCur,xpDiff,xpDomain,
-  xpDomId,xpDomSet,xpDown,xpDraft,xpDrafts,xpErr,xpFile,xpFileHtml,xpFileOff,xpFileUndo,xpFileUrl,xpFocus,xpFonts,
-  xpFontText,xpFootHtml,xpFormHtml,xpImgErr,xpImgWatch,xpKey,xpLink,xpLinkAsk,xpLinkBad,xpLinkExp,xpNum,xpPick,
-  xpPosHtml,xpPosText,xpPre,xpProblem,xpReset,xpRoot,xpSchema,xpSel,xpSel1,xpSet,xpSheetHtml,xpSrv,xpUI,xpUrl,xpZoom,
-  xpZoomClose,xpZoomKey,xpZoomMask,xpZoomOpen,xpZoomPaint};
+export {addSubfolder,addTreeLabel,bdg,canInspectorAdd,canRenameShort,canTreeCtx,canTreeCtxAdd,canTreeCtxDelete,
+  canWizardAdd,card,cardMore,cardMoreBtn,clearFolder,ctxRename,deleteFolder,deleteTreeNode,detDeleteBtn,favCardBtn,
+  folderAdded,folderCreate,fullCardBtn,inspectorAddBtn,inTreeView,ipsrvObjTreeHtml,lanHost,mainFull,openTreeCtx,
+  rcDetAdd,rcDetKind,rcGoItems,rcRun,rcSliceItems,refreshUnalloc,renameWhy,setMainFull,tctxDanger,tctxFolderIcon,
+  tctxItem,tctxNewTabIcon,tctxPlusIcon,tctxSearchIcon,tctxSep,tctxStarIcon,toggleMainFull,togglePropsIpsOpen,treeCtx,
+  treeCtxAttr,treeRowCtx,vis,XP_BLOCK_IDS,XP_BLOCKS_10,XP_BOX_N,XP_FILE,XP_FILE_MAX,XP_STYLE_N,xpApply,xpBlocksDef,
+  xpBlocksDefault,xpBox,xpBoxNum,xpBoxSet,xpBusy,xpColorText,xpCur,xpDiff,xpDomain,xpDomId,xpDomSet,xpDown,xpDraft,
+  xpDrafts,xpErr,xpFile,xpFileHtml,xpFileOff,xpFileUndo,xpFileUrl,xpFocus,xpFonts,xpFontText,xpFootHtml,xpFormHtml,
+  xpImgErr,xpImgWatch,xpKey,xpLink,xpLinkAsk,xpLinkBad,xpLinkExp,xpNum,xpPick,xpPosHtml,xpPosText,xpPre,xpProblem,
+  xpReset,xpRoot,xpSchema,xpSel,xpSel1,xpSet,xpSheetHtml,xpSrv,xpUI,xpUrl,xpZoom,xpZoomClose,xpZoomKey,xpZoomMask,
+  xpZoomOpen,xpZoomPaint};
