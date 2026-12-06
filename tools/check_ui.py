@@ -166,23 +166,6 @@ class PeakMem:
         return self.peak / 1024 / 1024
 
 
-_SET_NAMES = None
-
-
-def set_names():
-    """Имена верхнего уровня набора страницы (js/, cards/): мост assets/app-scope.js под check_ui ведёт через себя
-    их чтение и запись уже на обычных скриптах — как будет у ES-модулей (docs/esm-plan.md, шаг 4). У цельного
-    прототипа набора нет — список пуст, мост пропускает имена в глобальную область."""
-    global _SET_NAMES
-    if _SET_NAMES is None:
-        out = []
-        for rel, text in page_set.sources(os.path.join(ROOT, PAGE))[1:]:
-            if rel.endswith(".js"):
-                out += [nm for nm, _, _ in page_set.top_names(rel, text)]
-        _SET_NAMES = sorted(set(out))
-    return _SET_NAMES
-
-
 def run(scenario, query, absent=False, drop=None, part=None):
     """absent — сценарий «страница без карточки»: в <head> сборщик ошибок, drop — путь карточки, чей тег убран;
     part — (i, N): прогон i из N частей сценария. Итог — (строки сценария, секунд, пик памяти в ГБ или None)."""
@@ -196,9 +179,6 @@ def run(scenario, query, absent=False, drop=None, part=None):
         page = page.replace("<head>", "<head>" + ERRORS % json.dumps(drop), 1)
     if part:
         page = page.replace("<head>", "<head><script>window.UI_PART=%s;</script>" % json.dumps(list(part)), 1)
-    names = set_names()
-    if names:
-        page = page.replace("<head>", "<head><script>window.UI_SET_NAMES=%s;</script>" % json.dumps(names), 1)
     page = page.replace("<head>", '<head><base href="file://%s/">' % ROOT, 1)
     page = page.replace("</body>", HELPERS + "<script>" + code + "</script></body>", 1)
     tmp = tempfile.mkdtemp(prefix="consolem-ui-")
@@ -256,7 +236,7 @@ def selftest(query):
 
 def set_check():
     """Набор файлов страницы (tools/check_set.py): метки ?v=, повтор имён, теги прототипа, опоры карты
-    кода (tools/outline.py --check), у разрезанного index.html — ещё join → split. Основной макет без
+    кода (tools/outline.py --check), у страницы ES-модулей — связи модулей (tools/esm_imports.py). Основной макет без
     опор — отказ; прототип — только предупреждение: старые прототипы сделаны до нынешних соглашений."""
     return check_set.main(os.path.join(ROOT, PAGE))
 

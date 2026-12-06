@@ -5,63 +5,31 @@
    - Запись «x = v» — через сеттер владельца xSet(v) (решение Э2), подмена функции «toast = f» — через toastSet (Э6).
      Сеттера нет (const, function, let без сеттера) — ошибка с текстом, а не молчание.
    - Имени нет на странице (тег карточки убран) — «typeof x» даёт "undefined", как без моста.
-   Откуда мост берёт имена:
-   - модули (после шага 6): пространства имён тегов script[type=module] — import() того же адреса даёт тот же экземпляр
-     модуля; без eval, поэтому и под CSP «script-src 'self'» (стенд WebUI);
-   - обычные скрипты под tools/check_ui.py: список имён window.UI_SET_NAMES, значения — через (0, eval). Так сценарии
-     уже сейчас идут через мост и подчиняются его правилам: запись без сеттера — ошибка;
-   - иначе (обычная страница, ?selftest, WebUI на обычных скриптах): мост пуст, имена берёт глобальная область, как раньше.
-   Готовность: DOMContentLoaded (у модулей — ещё их пространства имён). Модули выполняются отложенно, после обычных
-   скриптов, поэтому до готовности имя набора через мост не читают: под check_ui такое чтение — ошибка, как будет у модулей.
+   Откуда мост берёт имена: пространства имён тегов script[type=module] — import() того же адреса даёт тот же экземпляр
+   модуля; без eval, поэтому и под CSP «script-src 'self'» (стенд WebUI). Модуль отдаёт мосту то, что экспортирует: блок
+   связей файла (tools/esm_imports.py) экспортирует все имена верхнего уровня. Страница без модулей: мост пуст, «with»
+   пропускает имена в глобальную область, appScope.имя — свойство window (режим обычных скриптов ушёл на шаге 6).
+   Готовность: DOMContentLoaded и пространства имён модулей. Модули выполняются отложенно, после обычных скриптов,
+   поэтому до готовности имени набора через мост нет.
    appWait() — ожидание приложения, одно для обвязки, обучения и инструментов, при обычных скриптах и при модулях:
    готовность моста, затем window.appReady (js/start.js). */
 (() => {
   if (window.appScope) return;
   const ID = /^[A-Za-z_$][\w$]*$/;
-  const names = Array.isArray(window.UI_SET_NAMES) ? new Set(window.UI_SET_NAMES) : null;
-  const EMU = {};
   let ready = false, spaces = null;
   const known = new Map();
-  const getters = new Map();
-  const emuGet = (n) => {
-    let g = getters.get(n);
-    if (!g) getters.set(n, (g = (0, eval)(`() => ${n}`)));
-    return g();
-  };
-  // Владелец имени: пространство модуля, EMU (обычные скрипты под check_ui) или null — имя не набора
+  // Владелец имени: пространство модуля или null — имя не набора (или имени нет на странице: тег карточки убран)
   function owner(n) {
     if (typeof n !== "string" || !ID.test(n)) return null;
     if (known.has(n)) return known.get(n);
-    let o = null;
-    if (spaces) o = spaces.find((ns) => n in ns) || null;
-    else if (names && names.has(n)) {
-      if (!ready)
-        throw new Error(`мост appScope: имя набора «${n}» прочитано до готовности страницы — у ES-модулей его ещё нет; ` +
-          "читай его в функции, которую зовут после appWait() (docs/esm-plan.md, шаг 4)");
-      try {
-        emuGet(n);
-        o = EMU;
-      } catch (e) {
-        if (!(e instanceof ReferenceError)) throw e; // имени нет на странице: тег карточки убран
-      }
-    }
+    const o = (spaces && spaces.find((ns) => n in ns)) || null;
     if (ready) known.set(n, o);
     return o;
   }
-  // Пустой мост (обычные скрипты без списка имён): «with» пропускает имена в глобальную область, а прямое обращение
-  // appScope.имя (окно iframe, обучение) берёт свойство window (функции и var набора), а let и const — через (0, eval),
-  // как сценарий брал их прежде (aw.eval("asstMode")). Под CSP без eval такое чтение let — отказ браузера, как и прежде
-  const empty = () => !names && !spaces;
-  const emptyGet = (n) => {
-    if (n in window || !ID.test(n)) return window[n];
-    try {
-      return emuGet(n);
-    } catch (e) {
-      if (e instanceof ReferenceError) return undefined;
-      throw e;
-    }
-  };
-  const value = (o, n) => (o === EMU ? emuGet(n) : o[n]);
+  // Пустой мост (страница без модулей): «with» пропускает имена в глобальную область, appScope.имя — свойство window
+  const empty = () => !spaces;
+  const emptyGet = (n) => window[n];
+  const value = (o, n) => o[n];
   const scope = new Proxy(Object.create(null), {
     has: (_, n) => !!owner(n),
     get: (_, n) => {
