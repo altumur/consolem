@@ -174,7 +174,8 @@ document.addEventListener("keydown",e=>{
 },true);
 
 // Старт: данные с сервера, затем первая отрисовка. Раскрыто — по treeOpenDefault (небольшие домены и домен
-// открытого объекта) и то, что человек раскрыл раньше (TREE_OPEN_LS).
+// открытого объекта) и то, что человек раскрыл раньше (TREE_OPEN_LS). Сначала — то, что файлы отложили до старта (onStart).
+startRun();
 window.appReady=capsLoad().then(()=>Promise.all([hwLoad(),appLoad()])).then(autoLoad).then(async()=>{
   selSet(domains[0]?.id||null);appSel.srvs=sel;
   // Короткое дерево при первом входе; дальше — как оставил пользователь.
