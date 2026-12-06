@@ -266,6 +266,22 @@ with tmpdir() as d:
         c, out = run(d, "index_05_test.html")
         ok(c == 1 and "import map прототипа" in out and "proto.py sync 5" in out, "прототип: %s — отказ с подсказкой proto.py sync (%s)" % (what, out.strip().split("\n")[0]))
 
+# ── ES-модули: повтор имён заменяет связывание по import/export (page_set.graph; docs/esm-plan.md, шаг 5) ──
+import esm_synth  # noqa: E402
+with tmpdir() as d:
+    page = esm_synth.write(d, True)
+    ok(check_set.name_errors(page) == [], "модули: набор без ошибок связывания — name_errors пуст")
+    b = os.path.join(d, "js/b.js")
+    good = get(d, "js/b.js")
+    put(d, "js/b.js", good.replace("{ aRun }", "{ aRun, aGone }"))
+    errs = check_set.name_errors(page)
+    ok(any("aGone" in e and "не экспортирует" in e for e in errs), "модули: import несуществующего имени — отказ (%s)" % errs)
+    put(d, "js/b.js", good + "let aState = 5;\n")
+    errs = check_set.name_errors(page)
+    ok(len(errs) == 1 and "aState" in errs[0] and "законно" in errs[0] and "SyntaxError" not in errs[0],
+       "модули: повтор имени верхнего уровня — отказ без «SyntaxError» (мост ведёт имя по одному владельцу) (%s)" % errs)
+    put(d, "js/b.js", good)
+
 # ── цельные страницы ──
 with tmpdir() as d:
     put(d, "index.html", "<!DOCTYPE html><html><body><script>function f(){}\nconst A=1;</script></body></html>\n")

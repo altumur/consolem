@@ -20,6 +20,12 @@
               сразу за «)» или «]» («if (c) [имя] = x»), запись через window["…"] и eval.
 Правило 4 (страница работает без карточки) — сценарий в браузере; появится с первой карточкой.
 
+ES-модули (страница с тегами type="module", docs/esm-plan.md, шаг 5): связь — import, а не слово кода
+(page_set.graph). Правило 1 — карточка импортирует из другой карточки; правило 2 — ядро импортирует из карточки
+(карточку грузит её тег, ядро её не импортирует: спрашивает только через cardRegister); правило 3 — карточка
+импортирует из ядра имя не из tools/cards_api.json и не из долга cards.allow.json (links). Имена-строки обработчиков,
+разметка и прочие скрипты страницы — как у обычных скриптов. Правила 5 и 6 — те же.
+
 Сцепки, которые пока терпим, — tools/cards.allow.json {"links": [{"from": файл, "to": имя}]}: такая
 сцепка не отказ, а строка списка, сцепки которой больше нет, — отказ «убери строку» (список только
 сокращается). Одна строка {"from": карточка, "to": имя} покрывает и правило 3, и правило 5 этой пары.
@@ -467,6 +473,19 @@ def load_optional(path, key):
     return val
 
 
+def link_refs(graph, p, t, names, funcs):
+    """[(имя, строка)] — связи файла p с именами names (и имена-строки функций funcs). Обычные скрипты — слова кода
+    (refs); модули — import файла p (graph — page_set.graph страницы), строки — как у обычных скриптов."""
+    if graph is None or graph["mode"] != "modules":
+        return refs(t, names, funcs)
+    out = refs(t, frozenset(), funcs) if funcs else []
+    ln = graph["lines"].get(p, {})
+    for nm in graph["edges"].get(p, {}):
+        if nm in names:
+            out.append((nm, ln.get(nm, 1)))
+    return sorted(out, key=lambda x: x[1])
+
+
 def check(page, api=API, allow=ALLOW):
     """(есть ли карточки, отказы [строка], предупреждения [строка])."""
     shared = set(load_json(api, "shared"))
@@ -487,6 +506,8 @@ def check(page, api=API, allow=ALLOW):
            for p, _ in src if IN_CARDS.match(p) and not CARD_RE.match(p)]
     cards = [(p, t) for p, t in files if CARD_RE.match(p)]
     core = [(p, t) for p, t in files if not CARD_RE.match(p)]
+    # ES-модули: связи — import (page_set.graph); обычные скрипты — слова кода, как раньше
+    graph = page_set.graph(page, refs) if cards and page_set.module_tags(src[0][1]) else None
     found = {}  # (from, имя) → строка отказа; первая по порядку
     found6 = {}  # правило 6: (карточка, имя) → строка отказа; первая по порядку
     others = set()  # прочие скрипты страницы, которые проверка прочла (assets/, api/)
@@ -522,7 +543,7 @@ def check(page, api=API, allow=ALLOW):
         # правила 1 и 3: ссылки карточки
         wanted = set(core_names) | set(card_names)
         for p, t in cards:
-            for name, line in refs(t, wanted - own[p], funcs - own[p]):
+            for name, line in link_refs(graph, p, t, wanted - own[p], funcs - own[p]):
                 theirs = [f for f, _ in decl[name] if CARD_RE.match(f) and f != p]
                 if theirs:
                     hit(p, name, "правило 1: %s:%d ссылается на %s — имя карточки %s; карточки не опираются друг "
@@ -539,7 +560,7 @@ def check(page, api=API, allow=ALLOW):
         for p, t in core:
             if not only_cards.intersection(WORD.findall(t)):
                 continue
-            for name, line in refs(t, only_cards, only_cards & funcs):
+            for name, line in link_refs(graph, p, t, only_cards, only_cards & funcs):
                 rule2(p, name, line)
         for p, t in other_scripts(page, {q for q, _ in src}):
             others.add(norm(p))
@@ -547,6 +568,22 @@ def check(page, api=API, allow=ALLOW):
                 continue
             for name, line in refs(t, only_cards, only_cards & funcs):
                 rule2(p, name, line)
+        # модули: import файла без имён («import * as k», «import "./k.js"») — тоже связь с файлом
+        if graph is not None and graph["mode"] == "modules":
+            for p, _ in files:
+                for q, line in graph["deps"].get(p, {}).items():
+                    named = any(o == q and not n.startswith("*") for n, o in graph["edges"].get(p, {}).items())
+                    if named or q == p:
+                        continue
+                    if CARD_RE.match(q) and not CARD_RE.match(p):
+                        hit(p, "*" + q, "правило 2: %s:%d импортирует карточку %s целиком — ядро спрашивает карточки "
+                                        "только через cardRegister" % (p, line, q))
+                    elif CARD_RE.match(q):
+                        hit(p, "*" + q, "правило 1: %s:%d импортирует карточку %s целиком — карточки не опираются друг "
+                                        "на друга" % (p, line, q))
+                    elif CARD_RE.match(p):
+                        hit(p, "*" + q, "правило 3: %s:%d импортирует %s целиком — карточка берёт из ядра только имена "
+                                        "из tools/cards_api.json, поимённо" % (p, line, q))
         # разметка страницы: data-on-* в HTML — тоже ядро
         for p, t in src:
             if p.endswith((".html", ".htm")):

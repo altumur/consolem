@@ -6,7 +6,9 @@
     снимает python3 tools/stamp.py);
   — устаревшая метка ?v= и import map, которая не равна тегам (только index.html; чинит python3 tools/stamp.py);
   — повтор const/let/class между файлами набора (SyntaxError при загрузке) и function (у классических
-    скриптов молча побеждает последний);
+    скриптов молча побеждает последний); у ES-модулей (теги type="module") — ещё связывание по import/export
+    (page_set.graph): import имени, которого нет в export файла, import из файла без тега, export дважды, одно имя в
+    export двух файлов, import своего же имени, смесь модулей и обычных скриптов;
   — прототип нового вида: список тегов кода не равен списку index.html с заменой на proto-NN/…, или его import map
     не равна тегам (подмена файлов у ES-модулей, tools/proto.py) (чинит python3 tools/proto.py sync NN); цельный
     прототип пропускается;
@@ -433,7 +435,24 @@ def stamp_errors(page):
 
 
 def name_errors(page):
-    """Имена верхнего уровня, объявленные в двух файлах набора (один и тот же файл дважды — не повтор)."""
+    """Имена верхнего уровня, объявленные в двух файлах набора (один и тот же файл дважды — не повтор). У ES-модулей
+    (теги type="module", docs/esm-plan.md, шаг 5) повтор имён — не SyntaxError, а то, что ломает связывание
+    (page_set.graph): import имени, которого файл не экспортирует, import из файла без тега, export дважды, одно имя
+    экспортируют два файла, import имени, которое файл объявляет сам, смесь модулей и обычных скриптов. Повтор имён
+    верхнего уровня у модулей — тоже отказ: мост appScope, реестр обработчиков и проверки этого файла ведут имя по
+    одному владельцу."""
+    html = page_set._read(page)
+    modules = bool(page_set.module_tags(html))
+    if modules:
+        return page_set.graph(page)["errors"] + [
+            x.replace("— SyntaxError при загрузке", "— у модулей законно, но мост appScope и проверки ведут имя по одному "
+                      "владельцу: дай имени приставку файла").replace("— побеждает последняя, молча", "— у модулей законно, но "
+                      "мост appScope и проверки ведут имя по одному владельцу: дай имени приставку файла")
+            for x in _dup_names(page)]
+    return _dup_names(page)
+
+
+def _dup_names(page):
     seen, out, done = {}, [], set()
     for path, text in page_set.sources(page):
         if not path.endswith(".js") or path in done:

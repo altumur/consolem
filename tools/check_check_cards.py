@@ -321,5 +321,57 @@ with tmpdir() as d:
         c = check_set.main(os.path.join(d, "index.html"), roundtrip=False, outline=False)
     ok(c == 0 and "карточек нет" in out.getvalue(), "check_set.py: набор без cards/ — «карточек нет», код 0 (%s)" % out.getvalue().strip()[-200:])
 
+# ── ES-модули: правила 1–3 по import, итог тот же, что у обычных скриптов (docs/esm-plan.md, шаг 5) ──
+import re as _re  # noqa: E402
+import esm_synth  # noqa: E402
+
+
+def keys(errors):
+    out = set()
+    for e in errors:
+        m = _re.match(r"правило (\d): (\S+?):\d+ (?:ссылается на|берёт из ядра|импортирует) (\S+)", e)
+        if m:
+            out.add((m.group(2), m.group(3), int(m.group(1))))
+    return out
+
+
+with tmpdir() as d:
+    res = {}
+    for mode in (False, True):
+        sub = os.path.join(d, "m" if mode else "t")
+        page = esm_synth.write(sub, mode)
+        _, errors, _ = check_cards.check(page, os.path.join(sub, "tools/cards_api.json"), os.path.join(sub, "tools/cards.allow.json"))
+        res[mode] = keys(errors)
+    ok(res[False] == esm_synth.WANT, "обычные скрипты: отказы правил 1–3 синтетического набора (%s)" % sorted(res[False]))
+    ok(res[True] == res[False], "модули: те же отказы правил 1–3, по import (%s)" % sorted(res[True]))
+    # долг cards.allow.json (links) у модулей — тот же список разрешённых импортов; строка без связи — «убери строку»
+    for mode in (False, True):
+        sub = os.path.join(d, "l" + str(mode))
+        page = esm_synth.write(sub, mode, links=[(f, n) for f, n, _ in esm_synth.WANT] + [("cards/c2.js", "aRun")])
+        _, errors, _ = check_cards.check(page, os.path.join(sub, "tools/cards_api.json"), os.path.join(sub, "tools/cards.allow.json"))
+        ok(not keys(errors) and len(errors) == 1 and "c2.js → aRun больше нет" in errors[0],
+           "%s: долг links покрывает связи, лишняя строка — «убери строку» (%s)" % ("модули" if mode else "обычные скрипты", errors))
+    # модули: локальное имя, совпавшее с именем ядра, — не связь (у слов кода было бы ложное срабатывание)
+    sub = os.path.join(d, "loc")
+    page = esm_synth.write(sub, True)
+    c2 = os.path.join(sub, "cards/c2.js")
+    with open(c2, "a", encoding="utf-8") as f:
+        f.write("export function c2Local(bVal){ return bVal * 2; }\n")
+    _, errors, _ = check_cards.check(page, os.path.join(sub, "tools/cards_api.json"), os.path.join(sub, "tools/cards.allow.json"))
+    ok(("cards/c2.js", "bVal", 3) not in keys(errors), "модули: параметр bVal в карточке — не связь (связь — только import)")
+    # модули: import без имён — тоже связь с файлом
+    for what, rel, line, rule in (("ядро импортирует карточку целиком", "js/a.js", 'import * as c1 from "../cards/c1.js";\n', "правило 2"),
+                                  ("карточка импортирует карточку без имён", "cards/c2.js", 'import "./c1.js";\n', "правило 1"),
+                                  ("карточка импортирует ядро целиком", "cards/c2.js", 'import * as core from "../js/b.js";\n', "правило 3")):
+        sub = os.path.join(d, "ns" + rule[-1])
+        page = esm_synth.write(sub, True)
+        p = os.path.join(sub, rel)
+        with open(p, encoding="utf-8") as f:
+            t = f.read()
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(line + t)
+        _, errors, _ = check_cards.check(page, os.path.join(sub, "tools/cards_api.json"), os.path.join(sub, "tools/cards.allow.json"))
+        ok(any(rule in e and "целиком" in e for e in errors), "модули: %s — %s (%s)" % (what, rule, [e for e in errors if "целиком" in e]))
+
 print("\n%s" % ("все проверки прошли" if not failed else "не прошло: %d" % failed))
 sys.exit(1 if failed else 0)
