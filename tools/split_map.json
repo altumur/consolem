@@ -134,8 +134,12 @@
    "from": "Очередь на сервере"
   },
   {
-   "file": "js/start.js",
+   "file": "js/long-list.js",
    "from": "Длинный список — с поиском (CLAUDE.md, «Правила интерфейса»)"
+  },
+  {
+   "file": "js/start.js",
+   "from": "Пуск"
   }
  ],
  "move": [
