@@ -2105,7 +2105,9 @@ function ruleRowHtml(r,q){
   return`<div class="n ${rule===r.id?"on":""} ${idle?"rl-idle":""} ${pend?"pending":""} ${ruleSel.has(r.id)?"mark":""}" data-go="rule:${r.id}" ${onEv("click",["ruleOpen",`${r.id}`])} ${onEv("contextmenu",["ruleCtx",onEv.event,`${r.id}`])} data-tip="${escHtml(tip)}"><span class="tw"></span><span class="n-chk rl-chk ${ruleSel.has(r.id)?"on":""}" role="checkbox" aria-checked="${ruleSel.has(r.id)}" aria-label="${i18n("Отметить")}" tabindex="0" ${onEv("click",onEv.stop,["ruleSelToggle",`${r.id}`])} ${onEv("keydown",onEv.key(" ","Enter"),onEv.prevent,onEv.stop,["ruleSelToggle",r.id,true])}></span><span class="ici ${st==="err"?"rl-err":""}">${ruleIcon(r)}</span><span class="nm">${hlText(r.name,q)}</span>${ruleMuteNow(r)?`<span class="rl-mute" role="img" aria-label="${i18n("Приглушено")}" data-tip="${i18n("Приглушено до")} ${ruleMuteTill(ruleMuteNow(r))}">${RULE_IC.mute}</span>`:""}${pend?`<span class="pending-chip" data-for="rule:${r.id}">${pendingLabel("rule:"+r.id)}</span>`:""}${chip}${treeTail({tags:last?`<span class="rl-last" data-tip="${i18n("Последний запуск")}">${last}</span>`:"",cnt:treeCntHtml(f.length),rowAct:menu})}</div>`;
 }
 // Значки — SVG, а не символы Unicode: наследуют цвет темы и одинаковы на всех системах.
-const RULE_IC={ov:lu("layout-dashboard"),modes:lu("clock"),sched:lu("calendar-days"),maint:lu("wrench"),mute:lu("bell-off")};
+// Значки — при старте (onStart): lu берёт LU из js/boot.js
+let RULE_IC={};
+onStart(()=>{RULE_IC={ov:lu("layout-dashboard"),modes:lu("clock"),sched:lu("calendar-days"),maint:lu("wrench"),mute:lu("bell-off")}});
 function ruleMuteIc(){return`<span class="rl-ic" aria-hidden="true">${RULE_IC.mute}</span>`}
 function ruleSpecial(id){return id==="overview"||id==="modes"||id==="between"||id==="schdays"||String(id).startsWith("sch:")}
 function treeRules(){
@@ -2249,12 +2251,12 @@ function ruleDevLink(ref,modal,t){
   return`<button type="button" class="lk" ${onEv("click",go,["ruleGoDevice",n.id])}>${escHtml(locName(n))}</button>`
     +(handCam(n)&&t?` <button type="button" class="lk" ${onEv("click",go,["ruleGoArchive",n.id,t])}>${i18n("Архив на")} ${escHtml(t)}</button>`:"");
 }
-const RULE_STEP_SYM={waiting:[lu("clock"),"ждёт ответа"],ok:[lu("check"),"выполнено"],fail:[lu("x"),"не выполнено"],skip:[lu("minus"),"пропущено"],would:[lu("eye"),"выполнилось бы"]};
+const RULE_STEP_SYM={waiting:["clock","ждёт ответа"],ok:["check","выполнено"],fail:["x","не выполнено"],skip:["minus","пропущено"],would:["eye","выполнилось бы"]};
 function ruleTraceHtml(f,modal){
   const li=(sym,cls,label,inner,pad)=>`<li${pad?` style="margin-left:${pad*18}px"`:""}><span class="rl-sym ${cls}" role="img" aria-label="${escHtml(label)}" data-tip="${escHtml(label)}">${sym}</span><span>${inner}</span></li>`;
   const ev=f.ev.length?`<div class="rl-th">${i18n("Событие")}</div><ul class="rl-tl">${f.ev.map(e=>li(lu("zap"),"",i18n("Событие"),`${escHtml(e.label)} · ${ruleDevLink(e.ref,modal,e.t)} · <span class="sub">${escHtml(e.t)}</span>`)).join("")}</ul>`:"";
   const ch=f.checks.length?`<div class="rl-th">${i18n("Проверки")}</div><ul class="rl-tl">${f.checks.map(c=>li(lu(c.ok?"check":"x"),c.ok?"ok":"fail",i18n(c.ok?"пройдена":"не пройдена"),`${escHtml(c.label)}${c.why?` — ${escHtml(c.why)}`:""}`)).join("")}</ul>`:"";
-  const st=`<div class="rl-th">${i18n("Действия")}</div>`+(f.steps.length?`<ul class="rl-tl">${f.steps.map(s=>{const[sym,lab]=RULE_STEP_SYM[s.st];
+  const st=`<div class="rl-th">${i18n("Действия")}</div>`+(f.steps.length?`<ul class="rl-tl">${f.steps.map(s=>{const[ic,lab]=RULE_STEP_SYM[s.st],sym=lu(ic);
     return li(sym,s.st,i18n(lab),`${s.skip?`<span class="rl-why">${escHtml(s.label)}</span>`:escHtml(s.label)}${s.ref?` · ${ruleDevLink(s.ref,modal,f.t)}`:""}${s.why?` — <span class="rl-why">${escHtml(s.why)}</span>`:""}${s.note?` — <span class="rl-why">${escHtml(s.note)}</span>`:""}`,s.depth)}).join("")}</ul>`:`<p class="sub">${i18n("Действий нет")}</p>`);
   return`<div class="rl-tr">${f.watch&&f.by!=="test"?`<p class="sub">${i18n("Правило было в состоянии «Только журнал». Правило не выполнило действия.")}</p>`:""}${ev}${ch}${st}</div>`;
 }

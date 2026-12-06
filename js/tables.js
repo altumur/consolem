@@ -7,7 +7,9 @@ if(document.getElementById("learnRefused"))throw new Error("Учебный ре�
 // ли здесь нужный инструмент, — короткий список просто умещается на одну
 // страницу. Запрос помнится по списку, поэтому уход в объект и возврат
 // обратно не сбрасывают отбор.
-const IC_FIND=lu("search",16);
+// Значок — при старте (onStart): lu берёт LU из js/boot.js, а при загрузке он может быть ещё не выполнен
+let IC_FIND="";
+onStart(()=>{IC_FIND=lu("search",16)});
 const listQ={};
 // Запрос — сразу, перерисовка списка — после паузы в наборе (typeLater)
 function listSetQ(key,v,how){
@@ -67,12 +69,11 @@ function childListCard(n,o={}){
 function nodeOffByField(d){return d.enabled===false&&!nodeFieldOff(d,"enabled")}
 function periphStateWord(d){return nodeOffByField(d)?"выключен":d.online===false?"нет сигнала":"работает"}
 // ── Копирование в буфер ────────────────────────────────────────────────────
-const IC_COPY=lu("copy",16);
 function copyChipHtml(text,label){
   const v=String(text||"").trim();
   if(!v)return"";
   const title=`${i18n("Скопировать")} ${label?i18n(label).toLowerCase():""}`.trim();
-  return`<button type="button" class="cp" data-cp="${escHtml(v)}" data-tip="${escHtml(title)}" aria-label="${escHtml(title+": "+v)}" ${onEv("click",onEv.stop,["copyChip",onEv.el])}><span class="cp-val">${escHtml(v)}</span><span class="cp-ic">${IC_COPY}</span></button>`;
+  return`<button type="button" class="cp" data-cp="${escHtml(v)}" data-tip="${escHtml(title)}" aria-label="${escHtml(title+": "+v)}" ${onEv("click",onEv.stop,["copyChip",onEv.el])}><span class="cp-val">${escHtml(v)}</span><span class="cp-ic">${lu("copy",16)}</span></button>`;
 }
 function copyChip(el){
   const v=el?.dataset.cp;if(!v)return;

@@ -9,7 +9,6 @@ const ACC_WD=["пн","вт","ср","чт","пт","сб","вс"];
 const ACC_GTABS=[["gmem","Состав"],["grl","Роли"],["ghist","История"]];
 const ACC_CTABS=[["cconn","Подключение"],["csch","Расписание"],["cgrp","Группы каталога"]];
 const ACC_GFILT=[["all","Все"],["manual","Вручную"],["dir","Из каталога"],["noroles","Без ролей"],["nomem","Без участников"],["err","Ошибка синхронизации"]];
-const ACC_LOCK=lu("lock",16);
 function accCats(st){return(st||accSt()).cats||[]}
 function accCat(id,st){return accCats(st).find(c=>c.id===id)||null}
 function accBoth(fn){[accSrv(),accSt()].forEach(fn)}
@@ -172,7 +171,7 @@ function accGmHtml(g){
       <td class="sub">${dir?i18n("из каталога"):i18n("вручную")}</td><td class="sub">${others||"—"}</td><td>${accUserStateHtml(u)}</td></tr>`};
   const head=dir?`<button type="button" class="btn s" ${g.src.status==="run"?"disabled":""} data-needs="syncCatalog" ${onEv("click",["accSyncRun",`${g.src.cat}`,`${g.id}`])}>${i18n(g.src.status==="run"?"Идёт синхронизация…":"Синхронизировать сейчас")}</button>`
     :`<button type="button" class="btn s pri" ${onEv("click",["accGmOpen",`${g.id}`])}>${i18n("Добавить пользователей…")}</button>`;
-  const lock=dir?`<div class="nt acc-lock">${ACC_LOCK}<div class="acc-lock-t">${i18n("Состав управляется синхронизацией с")} «${escHtml(g.src.dn)}» ${i18n("каталога")} ${escHtml(cat?.n||g.src.cat)}. ${i18n("Последняя синхронизация:")} ${accSyncAgo(g.src.at)}. ${i18n("Чтобы изменить состав, изменить группу в каталоге")}</div></div>
+  const lock=dir?`<div class="nt acc-lock">${lu("lock",16)}<div class="acc-lock-t">${i18n("Состав управляется синхронизацией с")} «${escHtml(g.src.dn)}» ${i18n("каталога")} ${escHtml(cat?.n||g.src.cat)}. ${i18n("Последняя синхронизация:")} ${accSyncAgo(g.src.at)}. ${i18n("Чтобы изменить состав, изменить группу в каталоге")}</div></div>
     ${g.src.status==="err"?`<div class="nt err">${i18n("Ошибка синхронизации:")} ${escHtml(g.src.msg)}</div>`:""}`:"";
   setTimeout(accSelHead,0);
   accGmO={key:"accgm:"+g.id,how:"acc",title:`${i18n("Участники")}: ${us.length}`,items:us,text:u=>[u.login,u.name],head,row,

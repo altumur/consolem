@@ -620,7 +620,7 @@ let revealAt=0;
 function revealAtSet(v){return revealAt=v}
 // Какие папки и серверы пусты для вкладки, дерево узнаёт заранее: читает её объекты отбором по типу.
 // Иначе стрелка есть у всех непрочитанных веток, а после нажатия пустая ветка просто сереет.
-const SLICE_READ={cam:TF_CAM,acfa:TF_ACFA,det:[["det"]]},SLICE_READ_MAX=5000;
+const SLICE_READ_MAX=5000;
 const sliceReads=new Map();
 function sliceReadKey(){return slice+"|"+treeLayout()}
 // Статус дочитан и нарисован деревом: всё найденное уже здесь, непрочитанная ветка для него пуста.
@@ -629,12 +629,12 @@ function sliceReadKey(){return slice+"|"+treeLayout()}
 function filtDoneAll(){return!!fs&&!fs.pick&&fs.done&&!fs.failed&&!fs.flat}
 function sliceUnread(id){return treeUnread(id)&&!sliceReads.get(sliceReadKey())?.done&&!(statusFilts.size&&filtDoneAll())}
 async function sliceRead(){
-  const key=sliceReadKey(),layout=treeLayout();
-  if(!SLICE_READ[slice]||sliceReads.has(key)||!can("getTreePaths"))return;
+  const key=sliceReadKey(),layout=treeLayout(),types={cam:TF_CAM,acfa:TF_ACFA,det:[["det"]]}[slice];
+  if(!types||sliceReads.has(key)||!can("getTreePaths"))return;
   // Типы экранов вкладки → виды этих экранов (kind=: ограниченный проход, как type у /devices базы — порядок строк дерева тот же).
   // «Камеры» показывают и виды без ручного экрана (их чипы — в TYPE_FILTERS.cam): без них папка только с такими объектами
   // после чтения вкладки выглядела бы пустой. Считается при вызове: виды читаются после разбора страницы
-  const kinds=new Set(SLICE_READ[slice].flatMap(x=>kindsOfScreen(x[0])));
+  const kinds=new Set(types.flatMap(x=>kindsOfScreen(x[0])));
   if(slice==="cam")TYPE_FILTERS.cam.forEach(([k])=>{if(KINDS.has(k)&&isSchemaKind(k))kinds.add(k)});
   if(slice==="acfa")acfaKinds().forEach(k=>kinds.add(k));
   const run={done:false},kind=[...kinds].join(",");

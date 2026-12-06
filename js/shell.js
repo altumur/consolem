@@ -390,7 +390,9 @@ function focusGo(){if(pjaFocusGo())return;const el=document.getElementById("gq")
 let selMode=false,bulkPeek=false;
 function bulkPeekSet(v){return bulkPeek=v}
 function selModeSet(v){return selMode=v}
-const SEL_IC=lu("square-check",13);
+// Значок — при старте (onStart): lu берёт LU из js/boot.js
+let SEL_IC="";
+onStart(()=>{SEL_IC=lu("square-check",13)});
 function bulkSelNodes(){return[...treeSel].map(id=>find(id)?.n).filter(n=>n&&canMultiPick(n))}
 function bulkActive(){const k=bulkSelNodes().length;return app==="hw"&&(k>1||k===1&&!!bulkDraft.planOf)}
 function bulkSelKey(){return[...treeSel].sort().join(",")}

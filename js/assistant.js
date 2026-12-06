@@ -9,7 +9,6 @@ let asst=null,asstChats=[],asstDockOpen=false,asstHist=false,asstVariant="auto",
 const ASST_STORE="consolem-proto22-chats",ASST_VAR_KEY="consolem-proto22-pos",ASST_W_KEY="consolem-proto22-width";
 // Меньше этого форма начинает ломаться: «Авто» кладёт панель поверх
 const ASST_FORM_MIN=700,ASST_W_MIN=320,ASST_W_MAX=720;
-const ASST_ICON=lu("message-square");
 const ASST_END=new Set(["question","plan","refused","answer","found","error"]);
 const asstEnds=m=>ASST_END.has(m.type);
 /* ----- Служба ассистента демо-страницы -----
@@ -438,7 +437,7 @@ function asstHeadSync(){
   const un=asstChats.filter(c=>c.unread&&!c.busy),st=un.map(c=>asstState(c)[0]);
   const run=asstChats.filter(c=>c.busy).length;
   const[cls,word]=st.includes("wait")?["wait","Ждёт ответа"]:st.includes("err")?["err","Ошибка ассистента"]:st.includes("ready")?["ready",un.length>1?`Готовы ответы: ${un.length}`:"Готов ответ"]:run?["run","Отвечает…"]:["","Ассистент"];
-  const label=i18n(word),html=`${cls==="run"?`<i class="asst-spin" aria-hidden="true"></i>`:ASST_ICON}<span>${escHtml(label)}</span>`;
+  const label=i18n(word),html=`${cls==="run"?`<i class="asst-spin" aria-hidden="true"></i>`:lu("message-square")}<span>${escHtml(label)}</span>`;
   if(b._h!==html){b.innerHTML=html;b._h=html}
   b.className=`hd-asst ${cls}`;
   b.setAttribute("aria-expanded",String(asstDockOpen));

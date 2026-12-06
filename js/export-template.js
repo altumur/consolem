@@ -551,11 +551,9 @@ function favCardBtn(n){
 // Во весь экран — чтобы длинная форма или таблица не жались в остаток окна.
 // Та же кнопка возвращает обратно, и Escape тоже.
 let mainFull=false;
-const FULL_IC_ON=lu("maximize-2",13);
-const FULL_IC_OFF=lu("minimize-2",13);
 function fullCardBtn(){
   const lb=mainFull?i18n("Свернуть панель"):i18n("Развернуть панель на весь экран");
-  return`<button type="button" class="btn s full-btn${mainFull?" on":""}" data-tip="${lb} (Esc)" aria-label="${lb}" aria-pressed="${mainFull}" ${onEv("click",["toggleMainFull"])}>${mainFull?FULL_IC_OFF:FULL_IC_ON}</button>`;
+  return`<button type="button" class="btn s full-btn${mainFull?" on":""}" data-tip="${lb} (Esc)" aria-label="${lb}" aria-pressed="${mainFull}" ${onEv("click",["toggleMainFull"])}>${lu(mainFull?"minimize-2":"maximize-2",13)}</button>`;
 }
 function setMainFull(v){
   v=!!v;if(mainFull===v)return;

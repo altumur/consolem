@@ -128,7 +128,6 @@ function archModeOpts(spec,cur){return[["","Авто"],...spec.archiveModes.map(
 // При создании: выбор человека, «Авто» — пустая строка; ещё не выбирал — то, что предлагает вид
 function anMode(spec){return an.recordMode??spec.archiveModeDefault??""}
 const CLOUD_PROVIDERS=[["s3","Amazon S3"],["s3c","S3-совместимое"],["minio","MinIO"],["wasabi","Wasabi"],["huawei","Huawei Cloud"],["lyve","Seagate Lyve Cloud"],["azure","Microsoft Azure"]];
-const ARCH_STORAGE=[["block","Блочное"],["object","Объектное"]];
 const VOL_STATES={ready:"Готов",format:"Форматируется",open:"Открывается",off:"Выключен",maint:"Обслуживание",broken:"Нужно форматировать или восстановить",unfmt:"Не отформатирован",error:"Ошибка"};
 // Размер тома вводят числом в гигабайтах; храним строкой, как и прежние тома.
 function gbOf(size){return Math.round(sizeTb(size)*1024)}

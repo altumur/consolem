@@ -245,7 +245,7 @@ function goSearch(v){
 }
 function goRowHtml(t,i,q){
   if(t.ask)return`<div class="gores goask ${i===goSel&&goNav?"on":""}" id="goAsk" data-i="${i}" ${onEv("mousedown",onEv.prevent,["goPick",i])}>
-    ${ASST_ICON}<div class="gomain"><div class="gott">${i18n("Спросить ассистента")}</div><div class="gosub">${escHtml(t.title)}</div></div>
+    ${lu("message-square")}<div class="gomain"><div class="gott">${i18n("Спросить ассистента")}</div><div class="gosub">${escHtml(t.title)}</div></div>
     <span class="gokind">${i18n("Новый разговор")}</span></div>`;
   return`<div class="gores ${i===goSel?"on":""}" data-i="${i}" ${onEv("mousedown",onEv.prevent,["goPick",i])}>
     ${ic(t.icon)}<div class="gomain"><div class="gott">${hlText(t.title,q)}</div><div class="gosub">${hlText(t.sub||"",q)}</div></div>

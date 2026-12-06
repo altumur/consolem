@@ -6,6 +6,7 @@ if(document.getElementById("learnRefused"))throw new Error("Учебный ре�
 const autoVer=new Map();let modesVer=null;
 const AUTO_KINDS=new Set(["rule","ruleFire","schedule","dayGroup","modes","objectMode"]);
 // Типы хранения — что система умеет, из справочника; подпись — своя
+const ARCH_STORAGE=[["block","Блочное"],["object","Объектное"]];
 let refStorage=ARCH_STORAGE.map(x=>x[0]),refLabels=[],refEvents=[],refDetKinds=[],DET_TYPES=[],DET_TRIG_OWN=[],refRuleCross=null;
 function refEventsSet(v){return refEvents=v}
 function DET_TRIG_OWNSet(v){return DET_TRIG_OWN=v}
