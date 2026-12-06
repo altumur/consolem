@@ -44,7 +44,7 @@ function addDomain(){
     if(domainFilter){domainFilterSet(d.id);if(accSel.startsWith("grp:"))accSel="grp:"+d.id}
     resetTreeSel(d.id);
     selSet(d.id);tabSet("gen");setD(false);editClear();
-    treeRenameIdSet(d.id);treeRenameFieldSet("name");treeRenameDraft=null;
+    treeRenameIdSet(d.id);treeRenameFieldSet("name");treeRenameDraftSet(null);
     if(domainFilter)aside();
     paint();
     requestAnimationFrame(()=>{const el=document.querySelector(".nm-inp");if(el){el.focus();el.select&&el.select()}});
@@ -153,6 +153,9 @@ function cancelEdits(){editClear();setD(false);paint();toast("Отменено")
 // внизу — «Сбросить · Показать план». План перечисляет «было → станет», дальше
 // та же очередь и отчёт: сервер без связи не примет правку, и это будет видно.
 let cardBase=null,cardDraft=null,cardFootRaf=0;
+function cardFootRafSet(v){return cardFootRaf=v}
+function cardDraftSet(v){return cardDraft=v}
+function cardBaseSet(v){return cardBase=v}
 const CARD_SKIP=new Set(["devices","online","cpu","ram","net","disk","bytes","shrink","replicaLagSec","depthDays","recordState","recordReason","writableFields","web","webCert","webRes"]);
 function cardClone(n){try{return JSON.parse(JSON.stringify(n))}catch(e){return{}}}
 // ── Прототип 124: объект черновика удалён, полное перечитывание ──
@@ -267,6 +270,7 @@ const TAB_DRAFT=new Map();
 // Полное перечитывание (hwReload) пишет в кэш запись сервера как есть, без черновиков: правки и базу возвращает только
 // draftKeepAfter. Иначе свежий узел строки без полей считался бы правкой, а снимок терял бы поля (G4)
 let hwReloading=false;
+function hwReloadingSet(v){return hwReloading=v}
 function draftOwn(id){if(hwReloading)return null;return cardBase&&cardBase.id===id?cardBase:TAB_DRAFT.get(id)?.base||null}
 // Выполнить fn на черновике rec, как будто его объект открыт: cardDiff и другие читают cardBase и cardDraft
 function withDraft(rec,fn){

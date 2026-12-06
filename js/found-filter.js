@@ -394,6 +394,7 @@ function lanArchFixed(){
 const REC_MODES_ALL=[["none","Нет"],["always","Всегда"],["motion","По движению"],["sched","По расписанию"],["replica","Репликация"],["backup","Резерв при сбое"]];
 // Что система умеет — enum recordMode видов камеры (autoRefLists); backup бывает только в строке дополнительного архива
 let refRecModes=REC_MODES_ALL.map(x=>x[0]);
+function refRecModesSet(v){return refRecModes=v}
 function recModes(){return REC_MODES_ALL.filter(([v])=>v!=="backup"&&refRecModes.includes(v))}
 function recModesOf(a){const m=archSpec(a).recordModes;return REC_MODES_ALL.filter(([v])=>m.includes(v)&&refRecModes.includes(v))}
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write

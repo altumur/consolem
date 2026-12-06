@@ -454,6 +454,7 @@ function edgeStorageCardHtml(owner){
 // ── Вкладка архива «Встроенные хранилища»: устройства его сервера с картой или диском ──
 // Все встроенные хранилища — одним перечнем GET /units?kind=storage: в дереве они видны только в раскрытой ветке
 let edgeLoad=null; // {done}
+function edgeLoadSet(v){return edgeLoad=v}
 // После загрузки хранилищ — перерисовать, только если на экране то, что их показывает
 function edgeLoadRepaint(){
   const n=find(sel)?.n;if(app!=="hw"||!n)return;

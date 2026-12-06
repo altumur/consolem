@@ -126,7 +126,7 @@ function accUGroupsUI(){
 
 // ── Карточка группы ──
 function accUGroupUI(g){
-  if(!ACC_GTABS.some(t=>t[0]===accTab))accTab="gmem";
+  if(!ACC_GTABS.some(t=>t[0]===accTab))accTabSet("gmem");
   const cat=g.src?accCat(g.src.cat):null,cnt={gmem:g.members.length,grl:g.roles.length},isNew=!accUG(g.id,accSrv());
   const tabsH=ACC_GTABS.map(([id,x])=>`<button class="tab ${accTab===id?"on":""}" ${onEv("click",["accTabGo",id,id==="gmem"?`accgm:${g.id}`:null,id==="gmem"])}>${i18n(x)}${cnt[id]!=null?` <span class="acc-tabcnt ${id==="grl"&&!g.roles.length?"warn":""}">${cnt[id]}</span>`:""}</button>`).join("");
   const cr=`<button type="button" class="cr-link" ${onEv("click",["accGo","roles"])}>${i18n("Права")}</button><span class="cr-sep">/</span><button type="button" class="cr-link" ${onEv("click",["accGo","ugroups"])}>${i18n("Группы пользователей")}</button>`;
@@ -289,6 +289,7 @@ function accUGUntil(gid,v){
 
 // ── Новая группа и переименование ──
 let accUgd=null;
+function accUgdSet(v){return accUgd=v}
 function accUgdName(v){accUgd.name=v;accUgLive()}
 function accUgdComment(v){accUgd.comment=v}
 function accUgOpen(gid,members){
@@ -405,7 +406,7 @@ function accCatDiff(cid){
   return!a||!b||accCanon(accCatConn(a))!==accCanon(accCatConn(b))||accCanon(a.schedule)!==accCanon(b.schedule);
 }
 function accCatUI(c){
-  if(!ACC_CTABS.some(t=>t[0]===accTab))accTab="cgrp";
+  if(!ACC_CTABS.some(t=>t[0]===accTab))accTabSet("cgrp");
   const att=accGroupsAll().filter(g=>g.src?.cat===c.id);
   const tabsH=ACC_CTABS.map(([id,x])=>`<button class="tab ${accTab===id?"on":""}" ${onEv("click",["accTabGo",id])}>${i18n(x)}${id==="cgrp"?` <span class="acc-tabcnt">${att.length}</span>`:""}</button>`).join("");
   const cr=accCatsCr()+`<span class="cr-sep">/</span><button type="button" class="cr-link" ${onEv("click",["accGo","cats"])}>${i18n("Каталоги")}</button>`;
@@ -487,6 +488,7 @@ function accCatPick(cid,idx,el){
 }
 // «Подключить группу каталога»: название, предпросмотр людей, роли и срок.
 let accCg=null;
+function accCgSet(v){return accCg=v}
 function accCgName(v){accCg.name=v;const e=document.getElementById("accCgE"),why=accCgErr();if(e)e.textContent=why?i18n(why):"";accCgChrome()}
 function accCgUntil(v){accCg.until=v;accCgFoot()}
 const ACC_CG=[["who","Кто попадёт"],["roles","Роли группы"]];
@@ -759,7 +761,7 @@ function accCheckUI(){
 // в «Оборудовании» — это та же папка.
 function accGroupUI(gid){
   const g=accGroupRow(gid);
-  if(!["rights","members"].includes(accTab))accTab="rights";
+  if(!["rights","members"].includes(accTab))accTabSet("rights");
   const tabsH=[["rights","Права ролей"],["members","Состав"]].map(([id,x])=>`<button class="tab ${accTab===id?"on":""}" ${onEv("click",["accTabGo",id])}>${i18n(x)}</button>`).join("");
   const chain=accChain(gid,g.dom).reverse();
   const cr=`<button type="button" class="cr-link" ${onEv("click",["accGo","roles"])}>${i18n("Права")}</button><span class="cr-sep">/</span>`+chain.slice(0,-1).map(id=>`<button type="button" class="cr-link" ${onEv("click",["accGo",`grp:${id}`])}>${escHtml(accGroupRow(id).name)}</button><span class="cr-sep">/</span>`).join("");
@@ -800,7 +802,7 @@ function accDrawerClose(id){
   wzFitSt.delete(el.querySelector(".wz-win"));
   // Тело очищаем: иначе одинаковые id полей двух окон мешали бы живой проверке.
   document.getElementById(id+"Bd").innerHTML="";
-  if(id==="accWiz")accWz=null;if(id==="accUd")accUd=null;if(id==="accBulk")accBk=null;if(id==="accImp")accIm=null;if(id==="accAdd")accAd=null;if(id==="accUg")accUgd=null;if(id==="accGm")accGm=null;if(id==="accCg")accCg=null;if(id==="accCt")accCt=null;
+  if(id==="accWiz")accWz=null;if(id==="accUd")accUd=null;if(id==="accBulk")accBkSet(null);if(id==="accImp")accIm=null;if(id==="accAdd")accAd=null;if(id==="accUg")accUgd=null;if(id==="accGm")accGm=null;if(id==="accCg")accCg=null;if(id==="accCt")accCt=null;
 }
 function accPwdRulesOf(pwd,login){
   const l=login.trim().toLowerCase();
@@ -1259,6 +1261,7 @@ const ACC_CSV_ALIAS={login:["login","логин"],name:["name","имя","фио"
   account_until:["account_until","срок","срок_учетной_записи"],web_limit:["web_limit","лимит_веб"],mobile_limit:["mobile_limit","лимит_мобильных"],
   source:["source","источник"],last_login:["last_login","последний_вход"]};
 let accIm=null;
+function accImSet(v){return accIm=v}
 function accImNorm(s){return String(s).replace(/^\ufeff/,"").trim().toLowerCase().replace(/ё/g,"е").replace(/[\s-]+/g,"_")}
 // Разделитель: тот, при котором в первых строках одинаковое число столбцов больше
 // одного; при равенстве — «;». Запятая внутри названия («Охрана, пост 01») не

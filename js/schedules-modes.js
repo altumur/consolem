@@ -284,6 +284,7 @@ function ruleSumHtml(r){
 function ruleSumToggle(){ruleSumOpen=!ruleSumOpen;paint()}
 // Сообщение для экранного диктора: объявляется один раз после перерисовки.
 let ruleLiveMsg="";
+function ruleLiveMsgSet(v){return ruleLiveMsg=v}
 function ruleLiveTake(){const m=ruleLiveMsg;ruleLiveMsg="";return m}
 function ruleMore(e,id){
   e.stopPropagation();
@@ -307,6 +308,7 @@ function ruleIdleNote(r){
 // где расписание выбирают (k="d"): режимы, условие «Время», окна обслуживания. Правка идёт в
 // копии; «Сохранить» кладёт её в библиотеку сразу, с «Отменить» в уведомлении.
 let schEd=null,schDlg=null,schLast=null
+function schLastSet(v){return schLast=v}
 const schDlgSeen={key:null};
 function schE(k){return k==="d"?schDlg:schEd}
 function schEdNew(s,k,o={}){
@@ -978,8 +980,10 @@ function schDaysUI(){
 // Данные — GET /modes и GET /modes/current; ручное включение — POST /modes/current.
 const UMODES=[];
 let umCur={id:null,src:"schedule",until:null,by:""};   // действующий режим: id — режим или null («Обычная работа»), src — schedule | manual
+function umCurSet(v){return umCur=v}
 const UM_PALETTE=["var(--one-palette-teal)","var(--one-palette-purple)","var(--one-palette-magenta)","var(--one-palette-amber)","var(--one-palette-green)"];
 let umReady=false;   // autoLoad прочитал режимы
+function umReadySet(v){return umReady=v}
 function umList(){return UMODES.filter(m=>!m._pend)}
 function umById(id){return umList().find(m=>m.id===id)}
 function umManNow(){return umCur.src==="manual"&&umCur.until&&umCur.until>new Date()?umCur:null}
@@ -1433,8 +1437,8 @@ function ruleFailFires(r){return ruleRealFires(r.id).filter(f=>ruleFireIn(f,"fai
 function ruleLk(r){return`<button type="button" class="lk" ${onEv("click",["ruleOpen",`${r.id}`,true])}>${escHtml(r.name)}</button>`}
 // Правило с фильтром трассы «С отказами»: открывается карточка на вкладке «Запуски».
 function ruleOvFails(id){
-  ruleTraceFilt="fail";ruleTraceKeep=true;resetPage("fires:"+id);listQ["fires:"+id]="";ruleTab="runs";
-  ruleOpen(id,true);ruleTraceKeep=false;
+  ruleTraceFilt="fail";ruleTraceKeepSet(true);resetPage("fires:"+id);listQ["fires:"+id]="";ruleTab="runs";
+  ruleOpen(id,true);ruleTraceKeepSet(false);
 }
 // Фильтр дерева: остаёмся на «Обзоре», место прихода — активный чип фильтра.
 function ruleOvFilt(k){
@@ -1497,7 +1501,7 @@ function ruleDuplicate(id){
   r.order=Math.max(0,...rules.map(ruleOrd))+1;
   Object.assign(r,{id:ruleNewId(),name:`${src.name} (${i18n("копия")})`,on:false,owner:ACC_ME,created:{by:ACC_ME,at:now},changed:{by:ACC_ME,at:now},_new:true});
   rules.push(r);ruleFires[r.id]=[];
-  ruleDraft={id:r.id,snap:null};
+  ruleDraftSet({id:r.id,snap:null});
   treeMatchCache.clear();searchMatchCache.clear();
   if(!ruleFiltOk(r,ruleFilt))ruleFilt="all";        // копия выключена — под фильтром «Работают» её не было бы видно
   rule=r.id;ruleTab="cfg";tabSet("gen");paint();
@@ -1578,6 +1582,7 @@ function ruleBulkApply(mode){
 // Смена состояния сразу, без черновика: правила в списке не открыты, править в них нечего.
 // «Включить» ставит «Работает»; «Выключить» watch не трогает — у выключаемого он остаётся как был.
 let ruleUndoSeq=0;
+function ruleUndoSeqSet(v){return ruleUndoSeq=v}
 // Снимок черновика («до») тоже получает новое состояние: иначе сброс или отмена вернёт старое.
 function ruleSetMode(ids,mode){
   const prev=ids.map(id=>{const r=rules.find(x=>x.id===id);return[id,r.on,!!r.watch]});
@@ -1631,11 +1636,11 @@ function ruleDeleteAsk(ids){
     "",i18n("Удалить"),()=>ruleDeleteSchedule(list.map(r=>r.id)),{html:true,typeCount:n});
 }
 function ruleDeleteSchedule(ids){
-  const key="del"+(++pendingSeq),delay=ids.length>3?15000:10000;
+  const key="del"+(pendingSeqSet(pendingSeq+1)),delay=ids.length>3?15000:10000;
   const p={key,ids:ids.map(id=>"rule:"+id),rules:ids,deadline:Date.now()+delay,delay,timer:null,paused:false,left:0,commit:()=>ruleDeleteCommit(p.rules),back:null};
   p.timer=setTimeout(()=>commitDelete(key),delay);
   pendingDel.set(key,p);
-  if(!pendingTicker)pendingTicker=setInterval(tickPending,1000);
+  if(!pendingTicker)pendingTickerSet(setInterval(tickPending,1000));
   ids.forEach(id=>ruleSel.delete(id));
   renderTree();ruleAsideSync();
   const n=ids.length,name=n===1?`«${rules.find(x=>x.id===ids[0])?.name||""}»`:`${n} ${i18n(plural(n,"правило|правила|правил"))}`;

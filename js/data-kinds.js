@@ -13,6 +13,7 @@ const pageMeta=name=>document.querySelector(`meta[name="${name}"]`)?.content||""
 // 401 — сессии нет: на страницу входа консоли (один раз, остальные ответы уже не важны).
 // Без адреса входа (стенд с ?api=) — тостом
 let apiLoggedOut=false;
+function apiLoggedOutSet(v){return apiLoggedOut=v}
 function apiUnauthorized(){
   if(apiLoggedOut)return;apiLoggedOut=true;
   const login=pageMeta("consolem-login");
@@ -121,7 +122,7 @@ async function capsLoad(){
   autoRef(ref);
   accRefApply(ref.access);
   CAPS.operations=new Set(c.operations);CAPS.features=new Set(c.features);
-  CAPS_SECTIONS=Array.isArray(c.sections)?c.sections:null;
+  CAPS_SECTIONSSet(Array.isArray(c.sections)?c.sections:null);
   // Системе без /kinds остаются виды устройств справочника; с /kinds каталоги — из описаний видов (kindsApply)
   refDeviceTypes=c.deviceTypes?new Set(c.deviceTypes):null;refWritable=c.writableFields||null;
   CAPS.deviceTypes=new Set(c.deviceTypes||[]);CAPS.found=new Set(c.foundDeviceTypes||[]);CAPS.units=new Set(c.unitTypes||[]);CAPS.writable=c.writableFields||{};
@@ -400,7 +401,7 @@ async function kindsRescreen(){
   const n=await hwFull(open[0].id).catch(e=>{console.error("kindsRescreen: hwFull",e);return null});
   if(!carry)return null;
   if(!n)return rescreenNote(open[0],[...carry.carried,...carry.dropped],[],true);
-  cardBase={id:n.id,snap:cardClone(n),folders:cardFolders(n.id)};
+  cardBaseSet({id:n.id,snap:cardClone(n),folders:cardFolders(n.id)});
   const hand=!isSchemaNode(n);
   Object.entries(carry.props).forEach(([f,v])=>{
     if(!hand)(n.props||(n.props={}))[f]=v;
@@ -469,17 +470,17 @@ let refWritable=null;
 function kindsRefApply(){
   const arch=[...KINDS.values()].filter(k=>handScreen(k.kind)==="archive"&&k["x-archive"]);
   if(arch.length){
-    refArchKinds=arch.map(k=>Object.assign({},k["x-archive"],{kind:String(k.kind).replace(/^archive\./,"")}));
+    refArchKindsSet(arch.map(k=>Object.assign({},k["x-archive"],{kind:String(k.kind).replace(/^archive\./,"")})));
     const st=[...new Set(arch.flatMap(k=>k.schema?.properties?.storage?.enum||[]))];
-    if(st.length)refStorage=st;
+    if(st.length)refStorageSet(st);
   }
   const det=[...new Set([...KINDS.values()].filter(k=>(k.implements||[]).includes("vms.detector/1")).flatMap(k=>k.schema?.properties?.detectorKind?.enum||[]))];
-  if(det.length)refDetKinds=det;
+  if(det.length)refDetKindsSet(det);
   // Виды серверных детекторов объявляет сервер. other — вид вне перечня: без шаблона камеры у него нет подписи
-  DET_TYPES=refDetKinds.filter(k=>k!=="other").map(k=>DET_KIND_RU[k]||k);
+  DET_TYPESSet(refDetKinds.filter(k=>k!=="other").map(k=>DET_KIND_RU[k]||k));
   // Виды детекторов, у которых есть своё событие в правилах: событие с тем же кодом объявил вид (UnitKind.events) и не снял
   // с правил (rule:false). Остальные — событие other с уточнением detectorKind, как в базе
-  DET_TRIG_OWN=refDetKinds.filter(k=>k!=="other"&&[...KINDS.values()].some(x=>(x.events||[]).some(e=>e.id===k&&e.rule!==false)));
+  DET_TRIG_OWNSet(refDetKinds.filter(k=>k!=="other"&&[...KINDS.values()].some(x=>(x.events||[]).some(e=>e.id===k&&e.rule!==false))));
 }
 function kindsApply(){
   const dev=[...KINDS.keys()].filter(k=>!INFRA_SCREENS.has(handScreen(k)));
@@ -532,10 +533,13 @@ function kindsApply(){
 function searchFieldApi(k){return k==="id"?"identifier":k}
 // Пределы контракта — из reference.limits, не вшиваются
 let refScenKinds=null;
+function refScenKindsSet(v){return refScenKinds=v}
 const LIM={pageMax:1000,idsMax:200,selectMax:500,watchMax:200};
 const servers=[],domains=[];
 // Индекс кэша для find и сторож индекса — у hwIdxBuild
 let hwIdx=null,hwIdxGen=0;
+function hwIdxGenSet(v){return hwIdxGen=v}
+function hwIdxSet(v){return hwIdx=v}
 const IDX_GUARD={on:/[?&]selftest\b/.test(location.search),ok:null,bad:[],n:0,k:0};
 try{
   let uc;

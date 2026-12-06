@@ -853,7 +853,7 @@ function closeWizard(){
   const df=document.querySelector("#wiz .df"),foot=document.getElementById("wizFoot");
   if(df)df.classList.remove("device-footer");
   if(foot)foot.innerHTML="";
-  if(deviceSearchTimer){clearTimeout(deviceSearchTimer);deviceSearchTimer=null}
+  if(deviceSearchTimer){clearTimeout(deviceSearchTimer);deviceSearchTimerSet(null)}
   stopDeviceSearch();
   document.removeEventListener("mousedown",onDeviceFiltOutside);
   // План остался: счётчик в шапке и метки «В плане» в таблице за окном должны это показывать
@@ -864,7 +864,7 @@ function closeWizard(){
   }
 }
 function stopDeviceSearch(){
-  if(deviceSearchInterval){clearInterval(deviceSearchInterval);deviceSearchInterval=null}
+  if(deviceSearchInterval){clearInterval(deviceSearchInterval);deviceSearchIntervalSet(null)}
 }
 function abortDeviceSearch(){
   if(wizd.devState!=="searching")return;

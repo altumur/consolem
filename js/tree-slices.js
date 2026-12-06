@@ -97,6 +97,7 @@ function foundRowById(did,rid){return foundAll(did).find(r=>r.id===rid)||null}
 // Что человек ввёл в строке «Найденных» (имя, логин, пароль…), при перечитывании остаётся
 const FOUND_KEEP=["added","addedId","user","pass","name","short","identifier","arch","group","record","lat","lon","azimuth"];
 let foundSeeded=false;
+function foundSeededSet(v){return foundSeeded=v}
 function seedFound(disc){
   disc.filter(d=>d.candidates.length).forEach(d=>{
     const was=new Map((found[d.domainId]||[]).map(x=>[x.id,x]));
@@ -761,6 +762,7 @@ function treeOpts(){const q=qval();if(q!==optLastQ){optLastQ=q;if(app==="sys")qu
 // В сборке для консоли сервер показа грузится только при ?demo; с --without-learn движка и раздела нет.
 // Адрес в разделе — ID (Tour.ID): «home», тема «rules», глава «rules.simple». Номер в массиве — не адрес.
 let learnSel="home";
+function learnSelSet(v){return learnSel=v}
 const learnOpen=new Set();
 function learnTopics(){return window.Tour?.topics||[]}
 function learnShown(){return!!window.Tour&&(window.Tour.lazy||typeof ConsolemServer!=="undefined")}

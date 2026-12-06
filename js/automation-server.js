@@ -7,11 +7,16 @@ const autoVer=new Map();let modesVer=null;
 const AUTO_KINDS=new Set(["rule","ruleFire","schedule","dayGroup","modes","objectMode"]);
 // Типы хранения — что система умеет, из справочника; подпись — своя
 let refStorage=ARCH_STORAGE.map(x=>x[0]),refLabels=[],refEvents=[],refDetKinds=[],DET_TYPES=[],DET_TRIG_OWN=[],refRuleCross=null;
+function refEventsSet(v){return refEvents=v}
+function DET_TRIG_OWNSet(v){return DET_TRIG_OWN=v}
+function DET_TYPESSet(v){return DET_TYPES=v}
+function refDetKindsSet(v){return refDetKinds=v}
+function refStorageSet(v){return refStorage=v}
 function archStorages(){return ARCH_STORAGE.filter(x=>refStorage.includes(x[0]))}
 function autoRef(ref,kinds){
   kinds=kinds||KINDS;
   if(ref.storageTypes?.length)refStorage=ref.storageTypes;
-  if(ref.archiveKinds?.length)refArchKinds=ref.archiveKinds;
+  if(ref.archiveKinds?.length)refArchKindsSet(ref.archiveKinds);
   // Виды детектора с /kinds даёт kindsRefApply: справочник их не стирает
   if(ref.detectorKinds)refDetKinds=ref.detectorKinds;
   // Каталог «Автоматизации» — из справочника: что объявлено, то форма и предлагает. Варианты уточнения отдаёт
@@ -60,7 +65,7 @@ function autoRefLists(ref,kinds){
   Object.assign(DEVICE_MODELS,models);
   // Режимы записи камеры: enum recordMode видов vms.camera/1
   const rec=[...new Set(ks.filter(k=>im(k,"vms.camera/1")).flatMap(k=>props(k).recordMode?.enum||[]))];
-  if(rec.length)refRecModes=rec;
+  if(rec.length)refRecModesSet(rec);
   // Метки серверов: examples у labels.items видов vms.server/1
   const lb=[...new Set(ks.filter(k=>im(k,"vms.server/1")).flatMap(k=>props(k).labels?.items?.examples||[]))];
   refLabels=lb;
@@ -85,7 +90,7 @@ function autoRefLists(ref,kinds){
 // не больше 16 запросов (tests/scale-large.js). Система без getExportReference — справочника нет сразу, без запроса
 let expRefP=null,expRefDone=false;
 function expRefReset(){
-  expRefP=null;expRefDone=!can("getExportReference");EXP_REF=null;
+  expRefP=null;expRefDone=!can("getExportReference");EXP_REFSet(null);
   if(!expRefDone&&app==="exp")expRefEnsure();
 }
 // Ответ чтения, которое сбросил expRefReset (новое чтение /reference), справочник не ставит: ставит только последнее чтение.
@@ -95,7 +100,7 @@ function expRefEnsure(){
   if(expRefP)return expRefP;
   const p=expRefP=expRefLoad().then(ref=>{
     if(expRefP!==p)return;
-    EXP_REF=ref;expRefDone=true;
+    EXP_REFSet(ref);expRefDone=true;
     const filled=!!expD&&expNoRef.has(expD);
     expRefFill(expD);
     if(app==="exp")paint();
@@ -398,7 +403,7 @@ function fireNote(m){
   return"";
 }
 function fireNode(f,r){
-  const rec={id:f.id,t:clockText(f.at,true),seq:++ruleFireSeq,by:f.by,watch:f.logOnly,src:f.sourceDeviceIds.slice(),
+  const rec={id:f.id,t:clockText(f.at,true),seq:ruleFireSeqSet(ruleFireSeq+1),by:f.by,watch:f.logOnly,src:f.sourceDeviceIds.slice(),
     ev:f.events.map(e=>{const t=trigNode({...e,target:null});return{label:triggerBare(t),sub:t.sub,kind:t.kind,match:{...e.match},ref:e.deviceId||"",t:clockText(e.at,true)}}),
     checks:[],steps:[],res:f.result};
   const ctx={vars:r?ruleVarsOf(r,rec):{}};
@@ -471,7 +476,7 @@ function modesApply(M){
     off:{all:!!(m.off&&m.off.all),ids:((m.off&&m.off.ruleIds)||[]).slice()}})).map(pendKeep));
 }
 const modeBody=m=>({id:m.id,name:(m.name||"").trim(),scheduleId:m.sched||null,system:m.code||"",color:m.color||null,off:{all:!!m.off.all,ruleIds:m.off.ids.filter(x=>rules.some(r=>r.id===x))}});
-function modeCurApply(c){umCur={id:c.modeId,src:c.source,until:c.until?new Date(c.until):null,by:c.by||""};umRemindPlan()}
+function modeCurApply(c){umCurSet({id:c.modeId,src:c.source,until:c.until?new Date(c.until):null,by:c.by||""});umRemindPlan()}
 async function modeCurLoad(){const c=await API.get("/modes/current");const was=umCur.id+"|"+umCur.src;modeCurApply(c);hdModePaint();ruleIdxDrop();if(was!==umCur.id+"|"+umCur.src&&app==="rules")paint()}
 // Всё «Автоматизации» заново: при старте и когда поток потерян
 // При старте — правила и расписания: на них ссылаются карточки. Остальное — при заходе в раздел (autoFull)
@@ -488,7 +493,7 @@ async function autoLoad(){
   rules.length=0;rl.items.forEach(x=>ruleSet(x));
   if(drLive&&ruleDraft){
     const r=rules.find(x=>x.id===drLive.id);
-    if(!r){if(drLive._new)rules.push(drLive);else ruleDraft=null}
+    if(!r){if(drLive._new)rules.push(drLive);else ruleDraftSet(null)}
     else if(ruleDraft.snap){
       const was=ruleDraft.snap;ruleDraft.snap=ruleClone(r);
       new Set([...Object.keys(drLive),...Object.keys(was)]).forEach(k=>{
@@ -497,13 +502,13 @@ async function autoLoad(){
       });
     }
   }
-  if(!schLast||!SCHEDS.some(s=>s.id===schLast))schLast=(SCHEDS.find(s=>!s.builtin)||{}).id||null;
+  if(!schLast||!SCHEDS.some(s=>s.id===schLast))schLastSet((SCHEDS.find(s=>!s.builtin)||{}).id||null);
   // Режим виден в шапке консоли на любом экране: режимы и действующий режим читаются при старте
   if(can("getModes"))modesApply(await API.get("/modes"));
   if(can("getModeCurrent"))modeCurApply(await API.get("/modes/current"));
-  umReady=true;hdModePaint();
+  umReadySet(true);hdModePaint();
   Object.keys(ruleFires).forEach(k=>delete ruleFires[k]);Object.keys(ruleHist).forEach(k=>delete ruleHist[k]);
-  ruleFireSeq=0;
+  ruleFireSeqSet(0);
   // Раздел уже открывали: перечитывается то, что в нём было
   if(autoFullP){autoFullP=null;await autoFull()}
 }
@@ -583,7 +588,7 @@ function withFind(fn){
 // и родителя узла меняют только места с hwIdxDrop: индекс сбрасывается (поколение +1) и собирается заново при первом find.
 // Строки перечня (hwAddRow), созданные объекты, папки, хранилища и тома дописываются в готовый индекс точечно (hwIdxAdd…):
 // страница ветки или волна поиска — сотни строк, пересборка на каждую вернула бы квадрат
-function hwIdxDrop(){hwIdx=null;hwIdxGen++}
+function hwIdxDrop(){hwIdxSet(null);hwIdxGenSet(hwIdxGen+1)}
 // Поля узла со списками других узлов: черновик карточки (cardRestoreNode, cardKeepNode) кладёт в них копии — состав меняется
 const IDX_KEYS=new Set(["servers","unallocServers","vols","folders"]);
 function hwIdxBuild(){
@@ -592,7 +597,7 @@ function hwIdxBuild(){
   servers.forEach(s=>{if(!sv.has(s.id))sv.set(s.id,s)});
   walkFolders((f,p)=>fold.set(f.id,{n:f,p}));
   arch.forEach(a=>{if(!ar.has(a.id))ar.set(a.id,a);(a.vols||[]).forEach(v=>{if(!vol.has(v.id))vol.set(v.id,v)})});
-  return hwIdx={core,fold,ar,vol,sv};
+  return hwIdxSet({core,fold,ar,vol,sv});
 }
 // Сервер по id из общего списка servers (как servers.find) — по индексу
 function serverById(id){const o=hwIdxGet().sv.get(id)||null;return IDX_GUARD.on?idxGuard("serverById",id,o,()=>servers.find(x=>x.id===id)||null):o}
@@ -800,7 +805,7 @@ function excludeFromDomainRun(serverId){
 // Сервер сессии исключён: вход через него больше не действует (Axxon One выгружает интерфейс и просит войти снова).
 // В консоли VMS — на страницу входа; на стенде без адреса входа — окно, «Войти снова» перезагружает страницу
 function sessionClosedByExclude(s){
-  apiLoggedOut=true;
+  apiLoggedOutSet(true);
   const login=pageMeta("consolem-login");
   if(login){location.assign(new URL(login,location.href).href);return}
   const again=()=>location.reload();

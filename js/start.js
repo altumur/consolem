@@ -181,7 +181,7 @@ window.appReady=capsLoad().then(()=>Promise.all([hwLoad(),appLoad()])).then(auto
   treeOpenLoad();
   treeOpenRestore();
   domains.forEach(d=>open.add("accg:"+d.id));
-  apiStream=API.subscribe(apiOnEvent,apiReload);
+  apiStreamSet(API.subscribe(apiOnEvent,apiReload));
   await treeNeed();
   syncLocalePack();applyStaticUi();
   if(!applyDeepLink()){resetTreeSel(sel);paint();}

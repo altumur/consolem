@@ -1,6 +1,7 @@
 if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Карточка выборки ──────────────────────────────────────────────────────
 let bulkDraft={};
+function bulkDraftSet(v){return bulkDraft=v}
 const BULK_TABS_CAM=[["gen","Подключение"],["vid","Видео"],["rec","Архив"],["det","Детекторы"]];
 const BULK_TABS_ANY=[["gen","Основные"]];
 // Что можно вернуть одним обратным действием: такие правки идут без окна
@@ -201,7 +202,7 @@ const BULK_UNITS={camera:"камера|камеры|камер",archive:"хра�
 function bulkCardHtml(){
   const sel=bulkSelNodes(),scope=bulkScopeNodes(),nodes=scope.filter(n=>!bulkSolo(n)),st=bulkStats(nodes),tabs=bulkTabs(nodes);
   if(!tabs.some(([id])=>id===tab))tabSet(tabs[0][0]);
-  bulkLastTab=tab;
+  bulkLastTabSet(tab);
   const tabsH=tabs.map(([id,x])=>`<button class="tab ${tab===id?"on":""}" data-tab="${id}" ${onEv("click",["tabGo",id])}>${i18n(x)}</button>`).join("");
   const allCams=nodes.length>0&&nodes.every(n=>handCam(n));
   const unit=BULK_UNITS[sel[0]?.type]&&sel.every(n=>n.type===sel[0].type)?BULK_UNITS[sel[0].type]:"объект|объекта|объектов";

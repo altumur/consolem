@@ -13,7 +13,7 @@ registerJumpSource(()=>sysOpts.map(o=>({kind:"Опции",title:o.n,sub:i18n("С
   go(){goApp("sys");sysSet(o.id);paint()}})));
 registerJumpSource(()=>SETTINGS.map(st=>({kind:"Настройка",title:i18n(st.label),
   sub:(sysOpts.find(o=>o.id===st.page)||{}).n||"",icon:"svcs",
-  go(){goApp("sys");sysSet(st.page);settingHighlight=st.id;paint()}})));
+  go(){goApp("sys");sysSet(st.page);settingHighlightSet(st.id);paint()}})));
 registerJumpSource(()=>accRoles().map(r=>({kind:"Роль",title:r.n,sub:`${accRoleUsers(r.id).length} ${i18n("пользователей")}`,icon:"svcs",goId:"role:"+r.id,
   go(){goApp("acc");accGo("role:"+r.id)}})));
 registerJumpSource(()=>accUsers().map(u=>({kind:"Пользователь",title:u.login,sub:u.name,icon:"svcs",goId:"user:"+u.id,
@@ -82,7 +82,7 @@ function jumpToNode(n){
   // paint не перерисовывает шапку дерева: срез и «Папки» должны показать, куда пришли. До revealSel: он прокручивает к строке.
   // Шапку и дерево рисует сама paint (aside вместо отдельной перерисовки дерева): дерево перехода рисуется один раз
   const done=revealPlan();
-  if(headWas!==`${app}|${slice}|${group()}`)_lastApp=null;
+  if(headWas!==`${app}|${slice}|${group()}`)_lastAppSet(null);
   paint();revealSel(done);hwFlashLanding();
   if(wasFiltered)toast(i18n("Консоль сбросила фильтры, чтобы показать результаты поиска"));
 }
@@ -488,8 +488,8 @@ function setD(v){
   // план, как правка выборки. Черновик начинается с первой правки открытого
   // объекта; снимок «до» снят при показе карточки.
   if(v&&app==="hw"&&cardBase&&cardBase.id===sel&&!(bulkActive()&&!bulkPeek)){
-    if(!cardDraft)cardDraft={id:sel,snap:cardBase.snap,folders:cardBase.folders,fields:{}};
-    cancelAnimationFrame(cardFootRaf);cardFootRaf=requestAnimationFrame(cardFootRefresh);
+    if(!cardDraft)cardDraftSet({id:sel,snap:cardBase.snap,folders:cardBase.folders,fields:{}});
+    cancelAnimationFrame(cardFootRaf);cardFootRafSet(requestAnimationFrame(cardFootRefresh));
   }
 }
 const appSel={dev:null,srvs:"d1"};
@@ -510,7 +510,7 @@ function setApp(a){
   if(a==="hw"&&!find(sel))selSet(domains[0]?.id||sel);
   // Вход в «Автоматизацию» без выбранного правила (его удалили, ничего не выбирали) открывает «Обзор».
   if(a==="rules"&&was!=="rules"&&!ruleSpecial(rule)&&!rules.some(r=>r.id===rule))rule="overview";
-  app=a;
+  appSet(a);
   closeUserMenu();
   sectionLoad(a);
   paint();
@@ -679,6 +679,7 @@ function displayNameHtml(n,q){
 // сервер и его GPU). Контекст строки различает эти вхождения,
 // чтобы подсвечивалась и раскрывалась именно та ветка, по которой кликнули.
 let selCtx=null;
+function selCtxSet(v){return selCtx=v}
 function treeRowPick(id,ctx){return ` data-pick="${id}"`+(ctx?` data-ctx="${ctx}"`:"")+(cutBuf&&cutBuf.ids.includes(id)?" data-cut":"")}
 function normalizeTreeCtx(ctx){
   // Камера стоит и под сервером («srv:»), и под хранилищем («arch:») —
@@ -694,6 +695,7 @@ function sameCtx(ctx){
   return(chosen||"")===(normalizeTreeCtx(ctx)||"");
 }
 let detHostRow=null;
+function detHostRowSet(v){return detHostRow=v}
 function detHostMark(){
   if(!detHostRow||find(sel)?.p?.id!==detHostRow)return;
   const q=`#tree .n[data-pick="${detHostRow}"]`;
@@ -794,6 +796,7 @@ function treeAttrTags(n,q){
 }
 // Набранное, но не сохранённое имя: перерисовка строит поле заново, и текст берётся отсюда, а не из объекта
 let treeRenameDraft=null;
+function treeRenameDraftSet(v){return treeRenameDraft=v}
 // Занятое имя видно сразу, а не после нажатия Enter: подсвечиваем по вводу.
 function treeRenameInput(el,id){
   treeRenameDraft={id,field:treeRenameField,v:el.value};
@@ -1068,7 +1071,7 @@ function visibleTypes(){
 function toggleTypesMore(e){
   if(e)e.stopPropagation();
   if(typesExpanded)return;
-  typesExpanded=true;
+  typesExpandedSet(true);
   refreshFiltPop(false);
   requestAnimationFrame(()=>placeFiltPop());
 }
@@ -1302,7 +1305,7 @@ function aside(){
     ?`${gearScope}${gearBody}<div class="fav-wrap" id="favWrap"></div>`
     :`${srvScope}<div class="box">${asideAdd()}</div>${partNoteHtml()}<div class="tree" id="tree"></div>`);
   const askip=akey===asideSeen.key&&ahtml===asideSeen.html;
-  if(!askip){paintBusy++;try{host.innerHTML=ahtml}finally{paintBusy--}asideSeen.key=akey;asideSeen.html=ahtml}
+  if(!askip){paintBusySet(paintBusy+1);try{host.innerHTML=ahtml}finally{paintBusySet(paintBusy-1)}asideSeen.key=akey;asideSeen.html=ahtml}
   document.documentElement.style.setProperty("--aw",asideW+"px");
   renderTree();renderFavs();
   if(!askip)restoreView(host,ast);
@@ -1326,8 +1329,8 @@ function clearTreeSel(){
   renderTree();gear();
 }
 function closeTreeCtx(){
-  tfPickState=null;                                // Выбор папки живёт только в открытом меню
-  mvPickState=null;                                // Выбор камеры — тоже
+  tfPickStateSet(null);                                // Выбор папки живёт только в открытом меню
+  mvPickStateSet(null);                                // Выбор камеры — тоже
   const m=document.getElementById("tctx");
   // Меню открыла стрелка «Добавить устройства»: фокус из меню возвращается на неё
   const back=m&&addSplitMenu.from&&m.contains(document.activeElement)?addSplitMenu.from:null;

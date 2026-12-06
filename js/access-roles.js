@@ -10,8 +10,10 @@ if(document.getElementById("learnRefused"))throw new Error("Учебный ре�
 // Все правки — в черновик, на «сервер» они уходят только через «Применить…».
 // Кто вошёл — с сервера (GET /me): appLoad
 let ACC_ME="";
+function ACC_MESet(v){return ACC_ME=v}
 // Сервер, через который вошла сессия (Me.serverId, контракт 0.39.0): его исключение из домена закрывает сессию. null — система не сообщает
 let ME_SERVER=null;
+function ME_SERVERSet(v){return ME_SERVER=v}
 // Доступ к функциям — по группам, как их читает администратор, а не как они
 // лежат в EFeatureAccess.
 // Подписи и группы функций по коду. Что есть в системе — reference.access.features
@@ -191,9 +193,12 @@ Object.assign(IC,{
 // Флажки-фильтры включены по умолчанию: человек открывает вкладку, чтобы
 // увидеть исключения и то, что пользователь видит, а не весь домен.
 let ACC=null,accSel="roles",accTab="global",accObjOnly=true;
+function accTabSet(v){return accTab=v}
 let accFoc={r:0,c:0,scope:""},accMxRows=[],accUserFilt="all",accCmp=["op","gd"],accCmpOnly=true;
 // Список пользователей: выбранные строки, срезы «Роль» и «Источник», окна массовых правок.
 let accUserSel=new Set(),accMemSel=new Set(),accSelMe=false,accUserRoleFilt="",accUserSrcFilt="",accUserGrpFilt="",accUserO=null,accMemO=null,accBk=null,accAd=null;
+function accBkSet(v){return accBk=v}
+function accSelMeSet(v){return accSelMe=v}
 const accSetting={};
 // Пользователей много — их ветка начинается свёрнутой; корни папок раскрыты.
 open.add("acc-x:users");
@@ -343,8 +348,8 @@ async function accFetch(){
 async function accLoad(){
   if(accDenied||!can("getAccess"))return;
   accShown=true;
-  try{const a=await accFetch();accDown=false;if(!accPlanLines().length)accSetSnapshot(a);accLast=a}
-  catch(e){if(e?.status===403)accDenied=true;else accDown=true}
+  try{const a=await accFetch();accDownSet(false);if(!accPlanLines().length)accSetSnapshot(a);accLast=a}
+  catch(e){if(e?.status===403)accDeniedSet(true);else accDownSet(true)}
 }
 // «Ещё» в списке людей: кэш прав тоже неполный, правка уходит изменениями
 async function accUsersMore(){
@@ -417,6 +422,7 @@ function accNoSync(a){
 // Права изменились на сервере: синхронизация — переносится и в черновик; чужое
 // «Применить» при открытом черновике — только в снимок, черновик потом получит 412
 let accLast=null;
+function accLastSet(v){return accLast=v}
 const accSyncWait=new Map();
 function accRefresh(){
   return(accShown?accFetch():API.get("/access").then(accSkeleton)).then(a=>{
@@ -1007,7 +1013,7 @@ function accGo(s,t){
   accSel=s;if(t)accTab=t;
   accUserSel.clear();accMemSel.clear();accGSel.clear();accSelMe=false;
   if(t==="members"&&s.startsWith("role:"))resetPage("accmem:"+s.slice(5));
-  if(s.startsWith("role:"))role=s.slice(5);
+  if(s.startsWith("role:"))roleSet(s.slice(5));
   if(s.startsWith("grp:")){const g=accGroupRow(s.slice(4));if(g){accRevealDomain(g.dom);open.delete("acc-x:groups");accChain(g.id,g.dom).slice(1).forEach(id=>open.add("accg:"+id))}}
   if(s.startsWith("user:"))open.delete("acc-x:users");
   accMenuClose();paint();
@@ -1234,8 +1240,8 @@ function accKeysUI(){
 function accDownUI(){
   paintMain(mainHd("",i18n("Права"),ACC_SUB,"","")+`<div class="sc"><div class="nt err" data-acc-down>${i18n("Права сейчас недоступны")}</div></div>`);
   if(accRetrying)return;
-  accRetrying=true;
-  accFetch().then(a=>{accDown=false;accSetSnapshot(a);accLast=a;if(app==="acc")paint()}).catch(e=>{if(e?.status===403){accDenied=true;accDown=false;if(app==="acc")setApp("hw");else renderRail()}}).then(()=>{accRetrying=false});
+  accRetryingSet(true);
+  accFetch().then(a=>{accDownSet(false);accSetSnapshot(a);accLast=a;if(app==="acc")paint()}).catch(e=>{if(e?.status===403){accDeniedSet(true);accDownSet(false);if(app==="acc")setApp("hw");else renderRail()}}).then(()=>{accRetryingSet(false)});
 }
 function accUI(){
   if(accDown)return accDownUI();

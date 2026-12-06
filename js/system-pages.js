@@ -914,7 +914,7 @@ WZD.licWz={t:"Ключ лицензии",valid:s=>licKeysSt!=="ok"||!s.kid||LIC_
 function flashSetting(){
   if(!settingHighlight)return;
   const el=document.querySelector(`[data-set="${settingHighlight}"]`);
-  settingHighlight=null;
+  settingHighlightSet(null);
   if(!el)return;
   el.classList.add("set-flash");
   el.scrollIntoView&&el.scrollIntoView({block:"center"});

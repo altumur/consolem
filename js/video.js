@@ -426,6 +426,7 @@ function spkFilesDiffText(from,to){
 }
 // ── Перенос к другой камере ──
 let mvPickState=null;                              // {id, q}: открытое меню выбора камеры; живёт только в меню
+function mvPickStateSet(v){return mvPickState=v}
 // Виды, куда можно перенести: родители вида из GET /kinds, кроме сервера и СКУД
 function mvKinds(n){return(KINDS.get(nodeKind(n))?.parents||[]).filter(k=>k!=="server"&&!ACS_TYPES.has(k))}
 function mvCan(n){
@@ -831,6 +832,8 @@ function holdVerify(id){
 // сервер отдаёт с field — JSON Pointer по телу, они встают у своих полей, а вкладка с ошибкой помечена точкой.
 // Модель: камера заказа, части и права — по uid объекта; дни с записью — предметный путь /units/{uid}/recording-days
 let EXP_REF=null,expSel="new",expRows=null,expGrantV=null,expD=null,expChk=null,expChkSeq=0,expChkT=0,expPick=null,expPickSeq=0,expDays={},expDets={},expCrop=null;
+function expSelSet(v){return expSel=v}
+function EXP_REFSet(v){return EXP_REF=v}
 const EXP_TITLE={dateTime:"Дата и время",shortName:"Короткое имя камеры",cameraName:"Имя камеры",coordinates:"Координаты камеры",user:"Имя пользователя",bookmark:"Закладка"};
 const EXP_CODEC={source:"По умолчанию",mpeg4:"MPEG4",mjpeg:"MJPEG",h264:"H.264"};
 const EXP_HIDE={none:"Не скрывать",hide:"Скрыть",invert:"Инвертировать и скрыть"};

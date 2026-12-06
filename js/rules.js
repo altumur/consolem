@@ -437,7 +437,7 @@ function ruleCatFromKinds(){
   const extra=[...TRIGGER_KINDS,...ACTION_KINDS].filter(k=>k.gen).flatMap(k=>k.devTypes);
   [RULE_DEVTYPES,RULE_DEV_ANY].forEach(l=>extra.forEach(t=>{if(!l.includes(t))l.push(t)}));
   // Тревожные виды (настройки, камера, детектор) — коды событий всех видов, кроме alarm:false
-  refEvents=[...alarms];
+  refEventsSet([...alarms]);
   ruleIdxDrop();
 }
 
@@ -961,6 +961,7 @@ function ruleIcon(r){
 // не посмотрит «Показать план» и не применит. Снимок «до» нужен, чтобы
 // показать разницу и вернуть всё как было.
 let ruleDraft=null;   // {id, snap (копия правила до правок) | null для нового}
+function ruleDraftSet(v){return ruleDraft=v}
 function ruleClone(o){return JSON.parse(JSON.stringify(o))}
 function ruleNow(){const d=new Date(),p=n=>String(n).padStart(2,"0");return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`}
 function curRule(){return dcCustom()||rules.find(x=>x.id===rule)||null}
@@ -1168,7 +1169,7 @@ function ruleApply(){
     await ruleHistLoad(x.id);
     paint();
     const hv=((ruleHist[x.id]||[]).slice(-1)[0]||{}).v;
-    toastAction("rundo:"+x.id+":"+(++ruleUndoSeq),`${wasNew?i18n("Правило создано"):i18n("Правило применено")}: «${x.name}»`,i18n("Отменить"),()=>{
+    toastAction("rundo:"+x.id+":"+(ruleUndoSeqSet(ruleUndoSeq+1)),`${wasNew?i18n("Правило создано"):i18n("Правило применено")}: «${x.name}»`,i18n("Отменить"),()=>{
       if(ruleDraft&&ruleDraft.id===x.id)ruleDraft=null;
       // «Отменить» — обратный запрос: новое правило удаляется, прежнее получает содержимое «до» (новой версией)
       const back=wasNew?API.post("/objects/delete",{idempotencyKey:opKey(),items:[{id:x.id,version:autoVer.get(x.id)}]}).then(res=>{if(res.done.length){delete ruleFires[x.id];ruleDrop(x.id)}else throw{problem:{code:res.failed[0].code}}})
@@ -1276,6 +1277,7 @@ function ruleTplDeclared(t){
   return(b.when||[]).every(trig)&&(b.cond||[]).every(x=>condDeclared(condKind(x)))&&(b.then||[]).every(step);
 }
 let rnw={start:"event",tpl:"",preset:null};
+function rnwSet(v){return rnw=v}
 // preset.tpl — шаблон уже выбран: мастер открывается на шаге шаблонов («Создать правило репликации»).
 // preset — {start, when, then}: точки входа из других разделов приносят готовое
 // событие или действие, и шаблон тогда не обязателен.
@@ -1442,7 +1444,7 @@ function rulePkAreaInc(tok){
 function rulePickRef(slot,i){
   const it=ruleSlotItem(slot,i);if(!it)return;
   const dt0=ruleSlotKind(slot,it).devTypes,edge=ruleEdgeOnly(slot,it),dt=edge?[...dt0,"@edge"]:dt0,{inc,ex}=refParts(it.ref==="$src"?"":it.ref);
-  if(edge){if(edgeLoad?.failed)edgeLoad=null;edgeLoadAll()}       // неудачная загрузка — новая попытка при новом открытии
+  if(edge){if(edgeLoad?.failed)edgeLoadSet(null);edgeLoadAll()}       // неудачная загрузка — новая попытка при новом открытии
   const shut=new Set(),doms=rulePkDomains();
   doms.forEach((d,k)=>{if(k>0)shut.add("dom:"+d.id)});                    // раскрыт первый домен, остальные — по клику
   walkFolders(f=>{if((f.folders||[]).length)shut.add("fol:"+f.id)});       // вложенные папки свёрнуты
@@ -1881,9 +1883,9 @@ function delAction(ps){
 function moveStep(ps,d){
   const pp=ruleParsePath(ps),i=pp[pp.length-1],np=[...pp.slice(0,-1),i+d].join(".");
   let moved=false;
-  ruleLiveMsg=`${i18n("Пункт перемещён на позицию")} ${ruleNumPath([...pp.slice(0,-1),i+d])}`;
+  ruleLiveMsgSet(`${i18n("Пункт перемещён на позицию")} ${ruleNumPath([...pp.slice(0,-1),i+d])}`);
   ruleEdit(r=>{const l=ruleThenList(r,ps),j=i+d;if(!l||j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]];moved=true});
-  if(!moved){ruleLiveMsg="";return}
+  if(!moved){ruleLiveMsgSet("");return}
   // Пункт стал на новое место: фокус — на ту же кнопку по новому пути, а если она недоступна (край списка) — на парную.
   const q=k=>[...document.querySelectorAll("button[data-fk]")].find(x=>x.dataset.fk===k&&!x.disabled);
   (q(`mv:${np}:${d}`)||q(`mv:${np}:${-d}`))?.focus({preventScroll:true});
@@ -2073,6 +2075,7 @@ function addBarHtml(lp){
 }
 // ── Список ──
 let ruleFilt="all",ruleTraceKeep=false;
+function ruleTraceKeepSet(v){return ruleTraceKeep=v}
 const RULE_FILTS=[["all","Все"],["on","Работают"],["watch","Только журнал"],["off","Выключены"],["err","С ошибками"],["nofire","Не запускались"],["muted","Приглушены"]];
 function ruleFiltOk(r,f){
   return f==="on"?r.on&&!r.watch:f==="watch"?r.on&&r.watch:f==="off"?!r.on:f==="err"?ruleIssues(r).length>0:f==="nofire"?!ruleRealFires(r.id).length:f==="muted"?!!ruleMuteNow(r):true;
@@ -2529,7 +2532,7 @@ function raApply(){
   API.put(`/rules/${next.id}`,ruleBody(next),autoVer.get(next.id)).then(async y=>{
     ruleSet(y);await ruleHistLoad(y.id);gear();
     const hv=((ruleHist[y.id]||[]).slice(-1)[0]||{}).v;
-    toastAction("rundo:"+y.id+":"+(++ruleUndoSeq),`«${camName}» ${i18n("добавлена к правилу")} «${y.name}»`,i18n("Отменить"),()=>{
+    toastAction("rundo:"+y.id+":"+(ruleUndoSeqSet(ruleUndoSeq+1)),`«${camName}» ${i18n("добавлена к правилу")} «${y.name}»`,i18n("Отменить"),()=>{
       API.put(`/rules/${y.id}`,Object.assign(ruleBody(was),{historyNote:{code:"undo",params:{number:hv}}}),autoVer.get(y.id)).then(z=>{ruleSet(z);return ruleHistLoad(z.id)}).then(()=>{gear();toast("Изменение отменено")}).catch(e=>toast(problemText(e)));
     },10000);
   }).catch(e=>toast(problemText(e)));
@@ -2692,7 +2695,7 @@ function ruleOrderMove(id,d){
   const send=pairs=>API.post("/rules/reorder",{items:pairs.map(([ruleId,order])=>({ruleId,version:autoVer.get(ruleId),order}))}).then(res=>{res.items.forEach(x=>ruleSet(x))});
   send(nl.map((x,i)=>[x.id,vals[i]])).then(()=>{
     paint();
-    toastAction("rord:"+id+":"+(++ruleUndoSeq),`${i18n("Порядок на событие")}: «${r.name}» ${i18n(d<0?"выполняется раньше":"выполняется позже")}`,i18n("Отменить"),()=>{
+    toastAction("rord:"+id+":"+(ruleUndoSeqSet(ruleUndoSeq+1)),`${i18n("Порядок на событие")}: «${r.name}» ${i18n(d<0?"выполняется раньше":"выполняется позже")}`,i18n("Отменить"),()=>{
       send(prev).then(()=>{paint();toast("Изменение отменено")}).catch(e=>toast(problemText(e)));
     },10000);
   }).catch(e=>toast(problemText(e)));
@@ -2769,7 +2772,7 @@ function ruleMuteSetTo(ids,m){
     if(res.failed.length)toast(problemText(res.failed[0].code));
     const n=res.done.length;if(!n)return;
     const what=n===1?`«${res.done[0].name}»`:`${n} ${i18n(plural(n,"правило|правила|правил"))}`;
-    toastAction("rmute:"+ids.join(",")+":"+(++ruleUndoSeq),m?`${i18n("Приглушено до")} ${ruleMuteTill(m)}: ${what}`:`${what}: ${i18n("приглушение снято")}`,i18n("Отменить"),()=>{
+    toastAction("rmute:"+ids.join(",")+":"+(ruleUndoSeqSet(ruleUndoSeq+1)),m?`${i18n("Приглушено до")} ${ruleMuteTill(m)}: ${what}`:`${what}: ${i18n("приглушение снято")}`,i18n("Отменить"),()=>{
       rulesUpdate(prev.filter(([id])=>res.done.some(x=>x.id===id)).map(([ruleId,v])=>({ruleId,set:{mute:mute(v)}}))).then(()=>{paint();toast("Изменение отменено")}).catch(e=>toast(problemText(e)));
     },10000);
   }).catch(e=>toast(problemText(e)));
@@ -2784,7 +2787,7 @@ async function scenLoad(did){
   const[doc,st]=await Promise.all([API.get(`/units/${SCEN.did}/scenarios`),can("getScenariosStatus")?API.get(`/units/${SCEN.did}/scenarios/status`):{items:[]}]);
   SCEN.doc=doc;SCEN.status=st.items;
   // Виды событий сценариев — из документа (ScenarioDoc.kinds); старый бэкенд без поля — справочник
-  if(Array.isArray(doc.kinds))refScenKinds=doc.kinds;
+  if(Array.isArray(doc.kinds))refScenKindsSet(doc.kinds);
   await hwEnsure(doc.items.flatMap(x=>[x.when.deviceId,x.then.deviceId]));
   if(app==="rules"&&rule==="between")paint();
 }
@@ -2859,7 +2862,7 @@ function scenCamSet(side,id){SCEN.edit.row[side].deviceId=id;SCEN.found[side]=[]
 async function scenWrite(items,after,base=SCEN.doc){
   try{
     SCEN.doc=await API.put(`/units/${SCEN.did}/scenarios`,{items},base.version);
-    if(Array.isArray(SCEN.doc?.kinds))refScenKinds=SCEN.doc.kinds;
+    if(Array.isArray(SCEN.doc?.kinds))refScenKindsSet(SCEN.doc.kinds);
     SCEN.note="";after&&after();paint();
   }catch(e){
     if(e?.problem?.code!=="VERSION_MISMATCH"){toast(problemText(e));return}

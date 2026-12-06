@@ -281,14 +281,14 @@ function queueNext(){
 }
 function queueTick(){
   ruleIdxDrop();
-  clearTimeout(bqTimer);bqTimer=null;
+  clearTimeout(bqTimer);bqTimerSet(null);
   if(!bq||bq.finished)return;
   const nx=queueNext();
   if(!nx||bq.cancelled){queueFinish();return}
   const{s,o}=nx;
   bq.cur=s.label;
   o.state="run";renderRailStatus();syncQueueModal();
-  bqTimer=setTimeout(()=>{
+  bqTimerSet(setTimeout(()=>{
     if(!bq)return;
     const fail=opFail(o.n,o.kind);
     if(fail&&!(o.retry&&fail.transient&&Math.random()<0.7)){o.state="fail";o.msg=fail.msg;o.transient=!!fail.transient;bq.fail++}
@@ -297,7 +297,7 @@ function queueTick(){
     treeMatchCache.clear();searchMatchCache.clear();
     renderTreeSoon();renderRailStatus();syncQueueModal();
     queueTick();
-  },90+Math.random()*140);
+  },90+Math.random()*140));
 }
 function queueCancel(){
   if(!bq||bq.finished)return;
@@ -499,6 +499,8 @@ function saveReportCsv(){
 // Удаление уходит на сервер, поэтому вместо undo — отсчёт: объекты помечены,
 // в тосте «Отменить», пока курсор на тосте — отсчёт стоит.
 const pendingDel=new Map();let pendingSeq=0,pendingTicker=null;
+function pendingTickerSet(v){return pendingTicker=v}
+function pendingSeqSet(v){return pendingSeq=v}
 function pendingOf(id){for(const[k,p]of pendingDel)if(p.ids.includes(id))return p;return null}
 function pendingDelHas(id){return!!pendingOf(id)}
 function pendingLeft(p){return Math.max(0,Math.ceil((p.paused?p.left:p.deadline-Date.now())/1000))}
@@ -587,7 +589,7 @@ function scheduleDelete(ids,opts={}){
   pendingDel.set(key,p);
   if(!pendingTicker)pendingTicker=setInterval(tickPending,1000);
   treeSel.clear();treeAnchorSet(null);bulkPeekSet(false);
-  if(ids.includes(treeRenameId)){treeRenameIdSet(null);treeRenameFieldSet("name");treeRenameDraft=null}
+  if(ids.includes(treeRenameId)){treeRenameIdSet(null);treeRenameFieldSet("name");treeRenameDraftSet(null)}
   renderTree();gear();
   toastAction(key,`${opts.label||`${ids.length} ${plural(ids.length,"объект|объекта|объектов")}`} — ${i18n(opts.when||"удаление через")}`,i18n("Отменить"),()=>cancelDelete(key),null,{pause:()=>pausePending(key),resume:()=>resumePending(key),danger:true,ms:delay});
 }
@@ -942,7 +944,7 @@ function cpShowPlan(){
   const ids=cpPickedIds();
   cp=null;closeBulkModal();
   treeSel.clear();ids.forEach(id=>treeSel.add(id));
-  selModeSet(true);bulkPeekSet(false);bulkDraft=d;
+  selModeSet(true);bulkPeekSet(false);bulkDraftSet(d);
   ids.forEach(id=>expandTo(id));
   aside();tabSet("gen");gear();
   const ch=bulkChanges();

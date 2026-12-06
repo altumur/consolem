@@ -257,6 +257,7 @@ function restoreView(host,st){
 }
 // Идёт замена разметки в paintInto: blur в это время шлёт уходящее поле, а не человек
 let paintBusy=0;
+function paintBusySet(v){return paintBusy=v}
 // Вспышка места прихода, которую paintInto ставит заново новым элементам (flashReapply)
 const FLASH_MS=2400;
 let flashKeep=null;
@@ -519,7 +520,7 @@ async function folderEnsure(id,q=false){
   if(folderById(id))return;
   const r=unitRec(await API.get(`/units/${id}`));
   if(r.parentId)await folderEnsure(r.parentId,q);
-  hwAddQ=q;try{folderAdd([r])}finally{hwAddQ=false}
+  hwAddQSet(q);try{folderAdd([r])}finally{hwAddQSet(false)}
 }
 async function archEnsure(id){if(!archById(id))archAdd(unitRec(await API.get(`/units/${id}`)))}
 // Ветка дерева: узлы GET /tree/children. Виртуальные группы «Без папки» и «Без записи» — отбором GET /units
@@ -614,6 +615,7 @@ async function treeNeed(){
   }
 }
 let revealAt=0;
+function revealAtSet(v){return revealAt=v}
 // Какие папки и серверы пусты для вкладки, дерево узнаёт заранее: читает её объекты отбором по типу.
 // Иначе стрелка есть у всех непрочитанных веток, а после нажатия пустая ветка просто сереет.
 const SLICE_READ={cam:TF_CAM,acfa:TF_ACFA,det:[["det"]]},SLICE_READ_MAX=5000;
@@ -744,6 +746,10 @@ function treeChanged(m){
 }
 // Поток: раскрытые ветки и открытая карточка, не больше watchMax. Свежее важнее: при переполнении уходят старые
 let apiStream=null,streamClient=null,watchLast="",watchQ=false,watchOpened="",watchMissed=false;
+function apiStreamSet(v){return apiStream=v}
+function watchMissedSet(v){return watchMissed=v}
+function watchLastSet(v){return watchLast=v}
+function streamClientSet(v){return streamClient=v}
 function watchIds(){
   const out=[];
   if(sel&&hwVer.has(sel))out.push(sel);
@@ -1246,7 +1252,7 @@ function pickDomain(id){
   domainFilterSet(id);domainPopSet(false);
   if(id&&accSel.startsWith("grp:")&&accGroupRow(accSel.slice(4))?.dom!==id)accSel="grp:"+id;
   if(app==="acc"){
-    accUserSel.clear();accMemSel.clear();accGSel.clear();accSelMe=false;
+    accUserSel.clear();accMemSel.clear();accGSel.clear();accSelMeSet(false);
     accMenuClose();accTipClose();
   }
   renderDomainMenu();
@@ -1394,6 +1400,7 @@ const treeOpenBy=new Map();
 function treeOpenOwn(id){return!String(id).startsWith("acc")&&id!==FAV_NODE}
 function treeOpenKey(){return slice+"|"+group()}
 let treeOpenAllShown=false;
+function treeOpenAllShownSet(v){return treeOpenAllShown=v}
 // Закрытый домен хранится как «!id»: домен, которого при сохранении ещё не было, откроется, как положено новому.
 let treeOpenCur=null;
 function treeOpenSave(){if(!treeOpenAllShown)treeOpenBy.set(treeOpenCur||treeOpenKey(),[...[...open].filter(treeOpenOwn),...domains.filter(d=>!open.has(d.id)).map(d=>"!"+d.id)])}
@@ -1489,7 +1496,7 @@ function setSlice(v){
   const prevSel=sel,prevN=find(sel)?.n,tabForced=!!prevN&&(tab===archSliceTab(prevN)||(slice==="det"&&handCam(prevN)&&tab==="det"));
   sliceSet(v);syncViews();
   // При смене среза сохраняем запрос, поля поиска и статус. Типы у каждого среза свои — их снимаем.
-  typeFilts.clear();filtPopSet(false);closeDomainPop();typesExpanded=false;
+  typeFilts.clear();filtPopSet(false);closeDomainPop();typesExpandedSet(false);
   treeMatchCache.clear();searchMatchCache.clear();
   // Срезы показывают одни и те же объекты, поэтому выборка переживает смену среза.
   // Вне режима выбора в treeSel лежит только открытый объект: он отметкой не считается.
@@ -1544,8 +1551,8 @@ function pick(id,opts){
   closeTreeCtx();
   periphWaitReset(id);
   if(dz&&!dz.ids.includes(id)){
-    if(dzDrafted(dz.ids[dz.at])){dzAsk(()=>{dz=null;zoneDrawSet(null);pick(id,opts)});return}
-    dz=null;zoneDrawSet(null);
+    if(dzDrafted(dz.ids[dz.at])){dzAsk(()=>{dzSet(null);zoneDrawSet(null);pick(id,opts)});return}
+    dzSet(null);zoneDrawSet(null);
   }
   const f=find(id);
   if(!f){if(typeof id==="string"&&!id.includes(":"))hwEnsure([id]).then(()=>{if(find(id))pick(id,opts)}).catch(()=>{});return}
@@ -1579,11 +1586,11 @@ function pick(id,opts){
     treeAnchorSet(id);
   }else if(selMode&&treeSel.size>1)bulkPeekSet(true);
   else resetTreeSel(id,ctx);
-  selCtx=ctx;
+  selCtxSet(ctx);
   if(selCtx&&selCtx.startsWith("f:"))selFolderSet(selCtx.slice(2));
   if(handOf(f.n,"folder"))selFolderSet(id);
   else{const own=foldersOfDevice(path(id)[0].id);if(own.length&&!own.some(x=>x.id===selFolder))selFolderSet(own[0].id)}
-  const flTab=flDomainTab(f.n);pushRecent(id);selSet(id);detHostRow=null;tabSet(opts?.tab||archCtxTab(f.n,selCtx)||archSliceTab(f.n)||flTab||(slice==="det"&&handCam(f.n)?"det":tabKeep(f.n)));setD(false);editKeepDrafts();expandTo(id,selCtx);archSliceOpen(f.n);if(opts?.archKind)archTbl.kind=opts.archKind;
+  const flTab=flDomainTab(f.n);pushRecent(id);selSet(id);detHostRowSet(null);tabSet(opts?.tab||archCtxTab(f.n,selCtx)||archSliceTab(f.n)||flTab||(slice==="det"&&handCam(f.n)?"det":tabKeep(f.n)));setD(false);editKeepDrafts();expandTo(id,selCtx);archSliceOpen(f.n);if(opts?.archKind)archTbl.kind=opts.archKind;
   if(multi&&canMultiPick(f.n)){
     bulkPeekSet(false);
     // Ctrl/Shift-выбор включает режим галочек: выборка должна быть видна.

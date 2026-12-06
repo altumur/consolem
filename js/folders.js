@@ -467,6 +467,7 @@ function flGroupBy(f,devs){const m=new Map();devs.forEach(it=>flHomes(f,it).forE
 // Папку меняли на экране папки («Переместить в…», «Добавить ещё в…») и в карточке объекта.
 // Меню строки дерева даёт то же двумя пунктами. Список папок длинный, поэтому с поиском.
 let tfPickState=null;                              // {ids, how, q}
+function tfPickStateSet(v){return tfPickState=v}
 // Папки домена объекта: чужой домен папку не примет
 function tfFolders(ids){
   // Домен узла знает nodeDomainId: у службы сервера DEVICE_DOMAIN пуст, и deviceDomain вернул бы null.

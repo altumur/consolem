@@ -181,6 +181,7 @@ function volSizeLive(el){
 }
 function archKind(a){return a?.kind||(a?.server?"local":"network")}
 let refArchKinds=[];
+function refArchKindsSet(v){return refArchKinds=v}
 const ARCH_KIND_NONE={address:"disk",recordModes:[],archiveModes:[],admits:true};
 function kindOf(k){return refArchKinds.find(x=>x.kind===k)||{...ARCH_KIND_NONE,kind:k}}
 function archSpec(a){return kindOf(archKind(a))}
@@ -458,6 +459,7 @@ const rules=[]
 // Запуски считает сервер (трасса кодами), здесь — та же запись с подписями (fireNode): autoLoad.
 const ruleFires={};
 let ruleFireSeq=0;   // запись трассы однозначна по номеру, а не по времени: два запуска в одну секунду бывают
+function ruleFireSeqSet(v){return ruleFireSeq=v}
 // Настоящие запуски: пробный запуск (by:"test") журнал пополняет, но запуском не считается.
 function ruleRealFires(id){return(ruleFires[id]||[]).filter(f=>f.by!=="test")}
 function ruleClock(d){const p=n=>String(n).padStart(2,"0");return`${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`}
@@ -631,6 +633,9 @@ const LOG_KIND_RU={audit:"Аудит",alarm:"Тревога",info:"Инфо"};
 // Этап А: правила — ещё константы макета; на этапе Б appLoad читает и их
 // Разделы, которых нет: система их не объявила, а права могут быть закрыты конкретному человеку (403)
 let accDenied=false,accDown=false,accRetrying=false;
+function accRetryingSet(v){return accRetrying=v}
+function accDeniedSet(v){return accDenied=v}
+function accDownSet(v){return accDown=v}
 const ACC_EMPTY={version:"0",roles:[],users:[],groups:[],catalogs:[],history:[],cellHistory:[]};
 // Разделы на рельсе: что система объявила (appsFor), записи APPS_LIST
 function appsShown(){return appsFor(CAPS_SECTIONS,can).map(id=>APPS_LIST.find(a=>a.id===id))}
@@ -639,8 +644,8 @@ async function appLoad(){
   // 403 — раздела нет. Другой отказ (без связи с доменом это штатно) запуск не роняет: раздел говорит, что права недоступны, и спросит снова при заходе
   const access=()=>Promise.resolve(get("getAccess","/access",ACC_EMPTY)).then(a=>{accDown=false;return a}).catch(e=>{if(e?.status===403)accDenied=true;else accDown=true;return ACC_EMPTY});
   const [me,acc]=await Promise.all([API.get("/me"),access(),accPolicyLoad()]);
-  sysTz=me.timezone||sysTz;ACC_ME=me.login;ME_SERVER=me.serverId||null;promptClock(me.serverTime);
-  accSetSnapshot(accSkeleton(acc));accLast=accSkeleton(acc);
+  sysTz=me.timezone||sysTz;ACC_MESet(me.login);ME_SERVERSet(me.serverId||null);promptClock(me.serverTime);
+  accSetSnapshot(accSkeleton(acc));accLastSet(accSkeleton(acc));
   appEnsureShown();
 }
 // Журнал и лицензии при старте не нужны: читаются при заходе в раздел
@@ -667,6 +672,7 @@ function licLoad(){
 // Страницы «Опций» — по видам и операциям системы (SYS_PAGE_NEEDS): implements:<профиль> — есть вид этого профиля
 // (система без GET /kinds — страница видна, как раньше), op:<операция> — система её выполняет.
 let CAPS_SECTIONS=null;
+function CAPS_SECTIONSSet(v){return CAPS_SECTIONS=v}
 const APP_SECTION={hw:"objects",rules:"automation",acc:"access",log:"journal",sys:"settings",exp:"vms.export"};
 function appOn(id,c){
   return id==="rules"?c("listRules"):id==="acc"?c("getAccess")&&!accDenied:id==="log"?c("listJournal")||c("listOperations"):id==="exp"?c("createExport")||c("listExports"):id==="learn"?learnShown():true;
@@ -682,7 +688,7 @@ function appSectionOf(id){return(CAPS_SECTIONS||[]).find(s=>s?.id===APP_SECTION[
 function appLabel(id){return textOf(appSectionOf(id)?.label)||i18n(APPS_LIST.find(a=>a.id===id)?.label||id)}
 function appVisible(id){return appsFor(CAPS_SECTIONS,can).includes(id)}
 // Открытый раздел система не объявила (appLoad, apiReload) — открыт первый видимый
-function appEnsureShown(){const ids=appsFor(CAPS_SECTIONS,can);if(ids.length&&!ids.includes(app))app=ids[0]}
+function appEnsureShown(){const ids=appsFor(CAPS_SECTIONS,can);if(ids.length&&!ids.includes(app))appSet(ids[0])}
 function appsNoneUI(){paintMain(`<div class="nt" role="status" data-apps-none>${i18n("Система не объявила ни одного раздела.")}</div>`)}
 // Группы домена — по профилям vms.domain.*/1 (запрос владельца 151202Z, п. 5): система не объявила профиль — группы нет.
 // «Безопасность»: поля политики входа видны, только если система выполняет getAccessPolicy (страница остаётся: на ней и маска

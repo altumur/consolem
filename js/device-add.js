@@ -3388,7 +3388,7 @@ function wnx(){
 // перерисовывает карточку сразу, а дерево — вместе с прочими событиями пачки
 let paintTreeLater=false;
 function paintTreeSoon(){paintTreeLater=true;try{paint()}finally{paintTreeLater=false}}
-function paint(){if(xpZoom&&(app!=="sys"||sys!=="export"))xpZoomClose();ruleIdxDrop();renderRail();syncGoInput();if(_lastApp!==app){aside();_lastApp=app}else if(paintTreeLater)renderTreeSoon();else renderTree();syncDomainChrome();renderFavs();hdModePaint();
+function paint(){if(xpZoom&&(app!=="sys"||sys!=="export"))xpZoomClose();ruleIdxDrop();renderRail();syncGoInput();if(_lastApp!==app){aside();_lastAppSet(app)}else if(paintTreeLater)renderTreeSoon();else renderTree();syncDomainChrome();renderFavs();hdModePaint();
   const ui={hw:gear,dev:gear,srvs:gear,rules:rulesUI,acc:accUI,sys:sysUI,log:logUI,exp:expUI,learn:learnUI};
   (appsShown().length?ui[app]||gear:appsNoneUI)();
   pjaHdSync();

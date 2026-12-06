@@ -63,9 +63,9 @@ function navRecord(){
 function navApply(loc){
   navLock=true;
   try{
-    app=loc.app;selSet(loc.sel);tabSet(loc.tab);sliceSet(loc.slice);selFolderSet(loc.selFolder);detSelSet(loc.detSel);
-    rule=loc.rule;ruleTab=loc.ruleTab||"cfg";sysSet(loc.sys);logFiltSet(loc.logFilt);learnSel=loc.learnSel||"home";expSel=loc.expSel||"new";accSel=loc.accSel;accTab=loc.accTab;domainFilterSet(loc.domainFilter||"");domainPopSet(false);
-    syncViews();treeOpenFollow();sview=loc.sview;tview=loc.tview;   // syncViews ставит виды по срезу, шаг их уточняет
+    appSet(loc.app);selSet(loc.sel);tabSet(loc.tab);sliceSet(loc.slice);selFolderSet(loc.selFolder);detSelSet(loc.detSel);
+    rule=loc.rule;ruleTab=loc.ruleTab||"cfg";sysSet(loc.sys);logFiltSet(loc.logFilt);learnSelSet(loc.learnSel||"home");expSelSet(loc.expSel||"new");accSel=loc.accSel;accTabSet(loc.accTab);domainFilterSet(loc.domainFilter||"");domainPopSet(false);
+    syncViews();treeOpenFollow();sviewSet(loc.sview);tviewSet(loc.tview);   // syncViews ставит виды по срезу, шаг их уточняет
     // Шаг «выборка» возвращает её состав; шаг объекта при живой выборке
     // открывает объект поверх неё — выборка остаётся.
     if(app==="hw"&&loc.bulk&&loc.bsel){
@@ -75,7 +75,7 @@ function navApply(loc){
     }else if(app==="hw"&&selMode&&treeSel.size>1)bulkPeek=true;
     if(app==="hw"&&find(sel))expandTo(sel);
     closeUserMenu();closeTreeCtx();accMenuClose();accTipClose();
-    accUserSel.clear();accMemSel.clear();accSelMe=false;accDrawerClose("accBulk");accDrawerClose("accAdd");
+    accUserSel.clear();accMemSel.clear();accSelMeSet(false);accDrawerClose("accBulk");accDrawerClose("accAdd");
     if(loc.foc)accFoc={...loc.foc};
     paint();
     if(loc.sc!=null)requestAnimationFrame(()=>{const sc=document.querySelector("#main .sc");if(sc)sc.scrollTop=loc.sc});
@@ -689,7 +689,7 @@ function selToggle(id,ctx){
 function afterSelChange(id,ctx){
   bulkPeek=false;
   const emptied=selMode&&!treeSel.size;
-  if(id){selSet(id);selCtx=normalizeTreeCtx(ctx||null);const t=archCtxTab(find(id)?.n||{},selCtx);if(t&&treeSel.size<=1)tabSet(t)}
+  if(id){selSet(id);selCtxSet(normalizeTreeCtx(ctx||null));const t=archCtxTab(find(id)?.n||{},selCtx);if(t&&treeSel.size<=1)tabSet(t)}
   if(treeSel.size===1)selSet([...treeSel][0]);
   // Сняли последнюю отметку сами — режим выбора и панель снизу уходят: пустая
   // выборка ничего не ждёт («Отметьте объекты» — только при входе кнопкой).
@@ -703,7 +703,7 @@ function afterSelChange(id,ctx){
 function selectAllFiltered(){
   const all=selCandidates();if(!all.length){toast("В срезе нечего отметить");return}
   selMode=true;
-  selOver=false;
+  selOverSet(false);
   all.forEach(x=>treeSel.add(x.id));
   if(selOver)toast(`${i18n("Отмечено не больше")} ${LIM.selectMax}: ${i18n("остальное — следующей операцией. У каждой операции свой откат")}`);
   afterSelChange(all[0].id);
@@ -774,6 +774,7 @@ function bulkPeekCrumbHtml(){
   return`<span class="cr-it cr-sel-it"><button type="button" class="cr-link cr-sel" data-tip="${i18n("Вернуться к выборке. Консоль сохранила выборку")}" ${onEv("click",["bulkBack"])}>${SEL_IC}${i18n("Выборка")} (${n})</button><span class="cr-sep">/</span></span>`;
 }
 let bulkLastTab="gen";
+function bulkLastTabSet(v){return bulkLastTab=v}
 function bulkBack(){
   if(!bulkActive())return;
   // черновик карточки (режимы камер с вкладки хранилища) не уходит в карточку выборки молча

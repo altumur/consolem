@@ -796,6 +796,7 @@ function hwFill(L){
 // Папки и хранилища дописываются страницами: родителя может ещё не быть, тогда папка ждёт его чтения
 // Запись приносит поиск — метка _q у новых (hwAddRow, folderAdd; см. treeHidQ)
 let hwAddQ=false;
+function hwAddQSet(v){return hwAddQ=v}
 function folderAdd(list){
   const left=list.filter(r=>{
     // Папку, которую раньше принёс поиск, теперь принесла не она — метка _q снимается (hwAddQ — у hwAddRow)
@@ -814,6 +815,7 @@ function volAdd(r){const a=archById(r.archiveId);if(!a||a.vols.some(v=>v.id===r.
 // Дочитаны ли перечни до конца: нет — запись по чужому id читается отдельно
 const hwDone={folders:false,archives:false,volumes:false};
 let hwTotal=null,hwReadAt=0;
+function hwReadAtSet(v){return hwReadAt=v}
 async function hwLoad(){hwPut(await hwRead())}
 // Всё — GET /units по профилю, как в базе /domains, /servers, /folders, /archives, /volumes: домены и серверы до конца,
 // папки, хранилища и тома — первой страницей. Домены и серверы — одним перечнем (профили через запятую — ИЛИ): в базе это
@@ -868,7 +870,7 @@ function cardKeepNode(n,snap,live){
 function cardKeepAfter(k){
   if(!k||!cardBase||cardBase.id!==k.id)return;
   const n=find(k.id)?.n;
-  if(!n){cardDraft=null;cardBase=null;dirtySet(false);return}
+  if(!n){cardDraftSet(null);cardBaseSet(null);dirtySet(false);return}
   const snap=cardBase.snap,base=cardKeepNode(n,snap,k.live);
   Object.keys(snap).forEach(x=>delete snap[x]);Object.assign(snap,base);
   const was=cardBase.folders||[],srvF=cardFolders(k.id);
@@ -1362,8 +1364,8 @@ function apiOnEvent(m){
   if(m.kind==="rulePrompt"){promptEvent(m);return}
   if(m.type==="stream.hello"){
     // Поток уже держит список из запроса открытия. Браузер переподключается по старому адресу: разошёлся с актуальным — уйдёт PUT
-    streamClient=m.clientId;watchLast=watchOpened;watchSoon();
-    if(watchMissed){watchMissed=false;apiReload()}
+    streamClientSet(m.clientId);watchLastSet(watchOpened);watchSoon();
+    if(watchMissed){watchMissedSet(false);apiReload()}
     return;
   }
   if(m.type==="tree.changed"){treeChanged(m);return}
@@ -1372,7 +1374,7 @@ function apiOnEvent(m){
   // В модели kind события — вид объекта, а вид export — «Агент экспорта»: события выгрузки идут с kind exportJob
   if(m.kind==="exportJob"){expOnEvent(m);return}
   // Стенд сброшен — черновики и введённое в «Найденных» тоже; поток потерян — остаются
-  if(m.type==="test.reset"){cardDraft=null;cardBase=null;dirtySet(false);TAB_DRAFT.clear();try{sessionStorage.removeItem(DRAFT_KEY)}catch(e){}ruleDraft=null;AUTO_PEND.clear();Object.keys(found).forEach(k=>delete found[k]);foundSeeded=false;discRead.clear()}
+  if(m.type==="test.reset"){cardDraftSet(null);cardBaseSet(null);dirtySet(false);TAB_DRAFT.clear();try{sessionStorage.removeItem(DRAFT_KEY)}catch(e){}ruleDraftSet(null);AUTO_PEND.clear();Object.keys(found).forEach(k=>delete found[k]);foundSeededSet(false);discRead.clear()}
   if(m.type==="test.reset"){hwRowsDrop();promptsDrop()}
   if(m.type==="stream.reset"||m.type==="test.reset"){if(lv?.feedOn)liveFeedRead(lv);kindsChanged();apiReload();return}
   if(m.type==="kinds.changed"){kindsChanged(m);return}
@@ -1431,7 +1433,7 @@ async function hwReload(){
   for(let i=0;i<ids.length;i+=LIM.idsMax)rows.push(...(await API.get("/units",{ids:ids.slice(i,i+LIM.idsMax).join(",")})).items);
   for(let i=0;i<full.length;i+=16)recs.push(...await Promise.all(full.slice(i,i+16).map(id=>unitFullGet(id).catch(()=>null))));
   const keep=cardKeepBefore(),kept=draftKeepBefore();
-  hwReloading=true;
+  hwReloadingSet(true);
   try{
     hwPut(L);
     for(let left=rows;left.length;){
@@ -1441,7 +1443,7 @@ async function hwReload(){
       left=next;
     }
     recs.filter(Boolean).forEach(unitFullApply);
-  }finally{hwReloading=false}
+  }finally{hwReloadingSet(false)}
   remakeAcfa();treeMatchCache.clear();searchMatchCache.clear();
   draftKeepAfter(kept,keep);
   discRead.clear();

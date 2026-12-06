@@ -311,7 +311,7 @@ function ioChFresh(n,freshOn){
 // Итог домена живёт кругом вида: на карточке домена — свежий, отставание пишется временем
 function domainFresh(n){
   if(!can("getUnit")||Date.now()-hwReadAt<60000)return;
-  hwReadAt=Date.now();
+  hwReadAtSet(Date.now());
   API.get(`/units/${n.id}`).then(unitRec).then(r=>{const was=JSON.stringify(n.summary);n.summary=r.stateSummary||null;if(sel===n.id&&was!==JSON.stringify(n.summary)&&app==="hw")gear()}).catch(()=>{});
 }
 function domainLostHtml(n){return n.online===false?`<div class="nt bk-warn" id="domLost">${i18n("Нет связи с доменом. Консоль показывает только свои данные")}</div>`:""}
@@ -528,15 +528,15 @@ function openCamDets(cam,gs){
 // чём — срез и раскладка меняются на те, где она есть: карточка без строки в дереве теряет место
 function treeRowOf(id){return document.querySelector(`#tree .n.on[data-pick="${id}"]`)||document.querySelector(`#tree .n[data-pick="${id}"]`)}
 function revealSel(done){
-  revealAt=Date.now();
+  revealAtSet(Date.now());
   if(app!=="hw"||!sel||detListOn())return;
   // Детектор без своей строки стоит на строке камеры, а в дереве видов камеры нет: срез и раскладка остаются
   const fs=find(sel);
   if(handCam(fs?.n)&&slice==="det"&&group()==="kind")return;
   if(handOf(fs?.n,"det")&&fs.p&&!treeRowOf(sel)){
-    selCtx=camTreeCtx(fs.p.id);expandTo(fs.p.id,selCtx);detHostRow=fs.p.id;renderTree();
+    selCtxSet(camTreeCtx(fs.p.id));expandTo(fs.p.id,selCtx);detHostRowSet(fs.p.id);renderTree();
     if(treeRowOf(fs.p.id)){treeRowOf(fs.p.id).scrollIntoView({block:"nearest"});return}
-    detHostRow=null;
+    detHostRowSet(null);
   }
   // done — место уже нашёл revealPlan до перерисовки перехода
   if(!done){
@@ -562,7 +562,7 @@ function revealSearch(has){
   treeOpenSave();
   let html="";
   // Поиск строки перебирает срезы: перебор в память раскрытия не пишем, раскрытие цели — поверх памяти своего среза
-  const look=()=>{treeOpenAllShown=true;treeOpenFollow();treeOpenAllShown=false;treeMatchCache.clear();searchMatchCache.clear();expandTo(sel);archSliceOpen(find(sel)?.n);html=treeHtmlNow();return treeHtmlHas(html,sel)};
+  const look=()=>{treeOpenAllShownSet(true);treeOpenFollow();treeOpenAllShownSet(false);treeMatchCache.clear();searchMatchCache.clear();expandTo(sel);archSliceOpen(find(sel)?.n);html=treeHtmlNow();return treeHtmlHas(html,sel)};
   // Сначала текущая раскладка: «Папки» меняются, только если иначе строки не найти
   // Своя раскладка, где узла цели нет, — не перебирается: её место знает только сервер (layExpand), ответ тут не ждут
   const hit=[slice,...slicesFor(TREE_LAYOUTS)].some(s=>!(isLaySlice(s)&&s!==was&&!layNode(s.slice(4),sel))&&[...sliceGroupsOf(s)].sort((a,b)=>(b===pref)-(a===pref)).some(g=>{
@@ -585,10 +585,10 @@ function revealPlan(){
   const r=revealSearch(id=>{html=treeHtmlNow();return treeHtmlHas(html,id)});
   if(r===null&&html!==null)treeHtmlKeep(html);
   // Срез сменился — перерисовка перехода рисует всю панель (aside), как revealSel после смены среза
-  if(r==="hit")_lastApp=null;
+  if(r==="hit")_lastAppSet(null);
   return true;
 }
-function pushRecent(id){recent=recent.filter(x=>x!==id);recent.unshift(id);if(recent.length>8)recent.pop()}
+function pushRecent(id){recentSet(recent.filter(x=>x!==id));recent.unshift(id);if(recent.length>8)recent.pop()}
 function setFocus(id,keepSel){if(!keepSel){const s=servers.find(x=>x.id===id);selSet(s?.devices?.find(d=>treeKind(d)===tview)?.id||id)}expandTo(sel);paint()}
 function clearGearFilters(keepSearch=false){
   typeFilts.clear();statusFilts.clear();
@@ -610,11 +610,11 @@ function openNode(id,opts={}){
   if(opts.app&&opts.app!==app&&!appVisible(opts.app))return;   // раздел не объявлен — к объекту не идём, о черновике не спрашиваем
   // Переход из поиска к устройству уводит из «Автоматизации»: черновик правила не теряем молча.
   if(app==="rules"&&(opts.app||app)!=="rules"&&typeof ruleGuard==="function"&&ruleGuard(()=>openNode(id,opts)))return;
-  selCtx=null;
-  app=opts.app||app||"hw";
+  selCtxSet(null);
+  appSet(opts.app||app||"hw");
   tabSet(opts.tab||archSliceTab(f.n)||tabKeep(f.n));
-  if(opts.view)tview=opts.view;
-  else if(!handOf(f.n,"server")&&!handOf(f.n,"domain")&&f.n.type!=="unalloc")tview=treeKind(f.n)||tview;
+  if(opts.view)tviewSet(opts.view);
+  else if(!handOf(f.n,"server")&&!handOf(f.n,"domain")&&f.n.type!=="unalloc")tviewSet(treeKind(f.n)||tview);
   clearGearFilters();filtPopSet(false);treeKeepQ(id);expandTo(id);archSliceOpen(f.n);selSet(id);pushRecent(id);
   {const done=revealPlan();paint();revealSel(done)}
 }

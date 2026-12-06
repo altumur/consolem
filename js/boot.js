@@ -472,7 +472,13 @@ function isDefaultDeviceName(v){return!v||v==="Авто"||v==="По умолча
 // Низкий экран (ноутбук) — компактный вид списка найденных, высокий — стандартный; выбор человека важнее
 function defaultDevViewMode(){return innerHeight<=800?"compact":"standard"}
 let deviceSearchTimer=null,deviceSearchInterval=null;
+function deviceSearchIntervalSet(v){return deviceSearchInterval=v}
+function deviceSearchTimerSet(v){return deviceSearchTimer=v}
 let app="hw",_lastApp=null,sel="d1",tab="gen",dirty=false,rule="overview",ruleTab="cfg",role="adm",sys="ntp",tview="cam";
+function roleSet(v){return role=v}
+function tviewSet(v){return tview=v}
+function _lastAppSet(v){return _lastApp=v}
+function appSet(v){return app=v}
 function sysSet(v){return sys=v}
 function dirtySet(v){return dirty=v}
 function selSet(v){return sel=v}
@@ -580,7 +586,7 @@ function layExpand(id,reveal=false){
   const gone=()=>treeLayout()!==lay||sel!==id||app!=="hw";
   layPlace(lay,id).then(async up=>{
     if(gone())return;
-    if(up){up.forEach(p=>open.add(p));revealAt=Date.now();renderTreeSoon();return}
+    if(up){up.forEach(p=>open.add(p));revealAtSet(Date.now());renderTreeSoon();return}
     layMiss=lay+"|"+id;
     if(reveal)await layElsewhere(id,lay);
   }).catch(()=>{});
@@ -590,7 +596,7 @@ async function layElsewhere(id,from){
     if(LAYOUTS_BASE.includes(l.id)||l.id===from)continue;
     const up=await layPlace(l.id,id).catch(()=>undefined);
     if(sel!==id||app!=="hw"||treeLayout()!==from)return;
-    if(up){setSlice("lay:"+l.id);up.forEach(p=>open.add(p));revealAt=Date.now();renderTree();revealSel();return}
+    if(up){setSlice("lay:"+l.id);up.forEach(p=>open.add(p));revealAtSet(Date.now());renderTree();revealSel();return}
   }
   revealSel();
 }
@@ -619,6 +625,9 @@ function syncViews(){
   sview="cam";
 }
 let detSel=null,sview="cam",selFolder=null,logFilt="all",asideW=asideWidthDefault(),recent=[],treeQ="",strictIdSearch=false,filtPop=false,typesExpanded=false,treeRenameId=null,treeRenameField="name";
+function sviewSet(v){return sview=v}
+function typesExpandedSet(v){return typesExpanded=v}
+function recentSet(v){return recent=v}
 function logFiltSet(v){return logFilt=v}
 function detSelSet(v){return detSel=v}
 function filtPopSet(v){return filtPop=v}
@@ -635,6 +644,7 @@ function domainFilterSet(v){return domainFilter=v}
 // selWhere помнит контекст строки; null — место не задано (основное вхождение).
 const selWhere=new Map();
 let selOver=false;
+function selOverSet(v){return selOver=v}
 // treeSelVer — номер состава отметок: по нему дерево знает, что набор «не прятать» (treeKeepIds) устарел
 let treeSelVer=0;
 const treeSel=new (class extends Set{

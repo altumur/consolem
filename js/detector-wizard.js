@@ -197,15 +197,15 @@ const WZD={
     where:s=>[s.step,ACC_CT.length,ACC_CT[s.step][1]],sum:s=>escHtml(s.n.trim())},
   // Короткие мастера. Сохраняем при закрытии и при уходе со страницы
   rule:{t:"Новое правило",lost:"Консоль не сохранит выбранный запуск и шаблон.",drop:"Не создавать",
-    get:()=>document.querySelector("#bmodal.open [data-rnw]")?rnw:null,set:s=>{rnw={...s,back:null}},hide:()=>closeBulkModal(),show:()=>{if(app!=="rules"&&!setApp("rules"))return;ruleNewRender()},
+    get:()=>document.querySelector("#bmodal.open [data-rnw]")?rnw:null,set:s=>{rnwSet({...s,back:null})},hide:()=>closeBulkModal(),show:()=>{if(app!=="rules"&&!setApp("rules"))return;ruleNewRender()},
     work:s=>!!(s.step||s.tpl||s.preset||s.start!==ruleNewStartDef()),
     where:s=>[s.step||0,RULE_NEW_STEPS.length,RULE_NEW_STEPS[s.step||0].t],sum:s=>escHtml(i18n((RULE_STARTS.find(([id])=>id===s.start)||[])[1]||""))},
   accUg:{t:"Новая группа пользователей",lost:"Консоль не сохранит название и описание группы.",drop:"Не создавать",
-    get:()=>accDrawerOpen("accUg")&&accUgd&&!accUgd.gid?accUgd:null,set:s=>{accData();s.members=(s.members||[]).filter(id=>accUser(id));accUgd=s},hide:()=>accDrawerClose("accUg"),show:()=>accUgPaint(),
+    get:()=>accDrawerOpen("accUg")&&accUgd&&!accUgd.gid?accUgd:null,set:s=>{accData();s.members=(s.members||[]).filter(id=>accUser(id));accUgdSet(s)},hide:()=>accDrawerClose("accUg"),show:()=>accUgPaint(),
     work:s=>!!(s.name.trim()||s.comment.trim()||s.members?.length),
     where:()=>[0,1,""],sum:s=>escHtml(s.name.trim())},
   accCg:{t:"Подключение группы каталога",lost:"Консоль не сохранит название, роли и срок группы.",drop:"Не создавать",
-    get:()=>accDrawerOpen("accCg")?accCg:null,set:s=>{s.roles=new Set([...s.roles].filter(id=>accRole(id)));accCg=s},hide:()=>accDrawerClose("accCg"),show:()=>{accDrawer("accCg","Подключить группу каталога");accCgRender()},
+    get:()=>accDrawerOpen("accCg")?accCg:null,set:s=>{s.roles=new Set([...s.roles].filter(id=>accRole(id)));accCgSet(s)},hide:()=>accDrawerClose("accCg"),show:()=>{accDrawer("accCg","Подключить группу каталога");accCgRender()},
     valid:s=>{accData();return accCat(s.cid)?.avail[s.idx]?.dn===s.dn},gone:"Черновик устарел. Этой группы больше нет в каталоге",
     work:s=>!!(s.step||s.roles.size||s.until||s.name!==s.name0),
     where:s=>[s.step,ACC_CG.length,ACC_CG[s.step][1]],sum:s=>escHtml(s.name.trim())},
@@ -216,7 +216,7 @@ const WZD={
     pack:s=>({from:s.from,unit:s.unit,mode:s.mode,cat:s.cat,lockedCat:s.lockedCat,type:s.type,view:s.view,domain:s.domain,server:s.server,folder:s.folder,parentId:s.parentId,step:s.step,vals:s.vals}),
     where:s=>[(s.step||1)-1,OBJ_STEPS.length,OBJ_STEPS[(s.step||1)-1].t],sum:s=>escHtml(i18n(WIZ[s.cat]?.types.find(t=>t[0]===s.type)?.[1]||""))},
   accImp:{t:"Импорт пользователей из CSV",lost:"Вставленные строки пропадут.",drop:"Не создавать",
-    get:()=>accIm,set:s=>{accIm={...s,step:0,res:null}},hide:()=>accDrawerClose("accImp"),show:()=>{accDrawer("accImp","Импорт пользователей из CSV");accImpRender()},
+    get:()=>accIm,set:s=>{accImSet({...s,step:0,res:null})},hide:()=>accDrawerClose("accImp"),show:()=>{accDrawer("accImp","Импорт пользователей из CSV");accImpRender()},
     work:s=>!!s.text.trim(),
     pack:s=>({...s,step:0,res:null}),
     where:s=>[s.step,ACC_IMP.length,ACC_IMP[s.step][1]],sum:s=>escHtml(s.file||"")},
@@ -896,6 +896,7 @@ function dcRuleAdd(gs,id){
 }
 // ── Зоны по очереди: кадр у каждой камеры свой, поэтому зона рисуется в карточке детектора, камера за камерой ──
 let dz=null;
+function dzSet(v){return dz=v}
 function dzStart(rows,back){
   const cmp=(a,b)=>a.localeCompare(b,"ru",{numeric:true});
   const ids=rows.slice().sort((a,b)=>detNeedsLine(b.d)-detNeedsLine(a.d)||cmp(locName(a.cam||{name:""}),locName(b.cam||{name:""}))).map(x=>x.d.id);

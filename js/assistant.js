@@ -1066,7 +1066,7 @@ function asstPlanToTree(a,p,fromLink){
     treeSel.clear();ids.forEach(id=>treeSel.add(id));
     selModeSet(true);bulkPeekSet(false);bulkFilt={kind:"",srv:"",model:""};
     // Черновик этого плана уже есть — с правками человека он остаётся
-    if(bulkDraft.planOf!==p)bulkDraft={plan,planVer:ver,planOf:p};
+    if(bulkDraft.planOf!==p)bulkDraftSet({plan,planVer:ver,planOf:p});
     if(ids[0]){treeAnchorSet(ids[0]);ids.forEach(id=>find(id)&&expandTo(id))}
     tabSet(["rec","pre","arch"].some(k=>plan[k])&&bulkTabs(bulkFieldNodes()).some(([t])=>t==="rec")?"rec":"gen");
     aside();gear();
@@ -1157,6 +1157,7 @@ function bulkShowPlan(chIn,nodesIn,applyJs,backJs){
     `<button type="button" class="btn" ${onEv("click",backJs||["closeBulkModal"])}>${i18n("Назад")}</button><button type="button" class="btn pri" ${onEv("click",applyJs||[["closeBulkModal"],["bulkApply"]])} ${total?"":"disabled"}>${i18n("Применить")} (${total})</button>`,"bbox-wide");
 }
 let bq=null,bqTimer=null;
+function bqTimerSet(v){return bqTimer=v}
 function bqSet(v){return bq=v}
 function bulkApply(opts){
   const ch=bulkChanges();
@@ -1165,7 +1166,7 @@ function bulkApply(opts){
   // Версии плана ассистента: объект, изменённый после плана, — обычный отказ версии
   const p=bulkDraft.planOf;
   bulkRun(ch,Object.assign({},opts,bulkDraft.planVer?{ver:bulkDraft.planVer}:{}));
-  bulkDraft={};
+  bulkDraftSet({});
   if(p)asstPlanDone(p);
   gear();
 }
