@@ -112,7 +112,8 @@ UiCheck(async ({ ok, until, sleep }) => {
   await until(() => detRows().length > 2);
   const ids = detKindIds().slice(0, 3);
   ok(ids.length === 3, "есть три детектора");
-  ok(typeof detSelSet === "undefined" && typeof detBarHtml === "undefined", "своего выбора у детекторов нет");
+  // detSelSet теперь — сеттер переменной detSel (шаг 2 плана ES-модулей), а не свой выбор детекторов
+  ok(typeof detBarHtml === "undefined" && String(detSelSet) === "function detSelSet(v){return detSel=v}", "своего выбора у детекторов нет");
   detKindChk(detKindLabel(find(ids[0]).n, find(ids[0]).p));
   ok(selMode && treeSel.has(ids[0]), "галочка вида отмечает его детекторы");
   treeSel.clear();
