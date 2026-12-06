@@ -18,6 +18,8 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import check_set  # noqa: E402
+import esm_imports  # noqa: E402
+import page_set  # noqa: E402
 import onreg  # noqa: E402
 import proto  # noqa: E402
 import split  # noqa: E402
@@ -65,7 +67,6 @@ def make(d, html=HTML, a=A, b=B):
 def run(d, name="index.html", **kw):
     """check_set.main на странице d/name: (код, вывод). Опоры карты и склейка — не предмет этих тестов, выключены."""
     out = io.StringIO()
-    kw.setdefault("roundtrip", False)
     kw.setdefault("outline", False)
     with contextlib.redirect_stdout(out):
         code = check_set.main(os.path.join(d, name), **kw)
@@ -281,11 +282,8 @@ with tmpdir() as d:
     ok(len(errs) == 1 and "aState" in errs[0] and "законно" in errs[0] and "SyntaxError" not in errs[0],
        "модули: повтор имени верхнего уровня — отказ без «SyntaxError» (мост ведёт имя по одному владельцу) (%s)" % errs)
     put(d, "js/b.js", good)
-    c, out = run(d, roundtrip=True, strict=os.path.join(d, "no-strict.json"))
-    ok("join → split: у страницы ES-модулей не проверяется" in out, "модули: круг join → split не проверяется — модули не склеить (%s)" % out.strip()[-120:])
 
 # ── ES-модули: блок связей пишет tools/esm_imports.py, check_set сверяет (docs/esm-plan.md, шаг 6) ──
-import esm_imports  # noqa: E402
 with tmpdir() as d:
     page = esm_synth.write(d, False)
     esm_imports.write(page)
@@ -344,11 +342,11 @@ else:
                 ok(e == [], "помехи: %s (%s)" % (what, e))
             else:
                 ok(len(e) >= 1 and any(want in x for x in e) and any("js/b.js:" in x for x in e), "помехи: %s — отказ (%s)" % (what, e[:1]))
-        # typeof имени другого файла — справка, не отказ
+        # typeof имени другого файла — отказ (шаг 6: у модулей имя импортировано, проверка всегда истинна)
         put(d, "js/b.js", B + "function h(){ return typeof f === 'function' && f(); }\n")
         stamp_page()
         e, info = check_set.strict_errors(page, os.path.join(d, "strict.allow.json"))
-        ok(e == [] and any("typeof" in x and "js/b.js" in x for x in info), "помехи: typeof имени другого файла — справка, не отказ (%s)" % info)
+        ok(any("typeof" in x and "js/b.js" in x for x in e), "помехи: typeof имени другого файла — отказ (%s)" % e)
         # терпимое: строка списка снимает отказ; строка без помехи — «убери строку»
         put(d, "js/b.js", B + "window.zzMine = 1;\n")
         stamp_page()
@@ -413,39 +411,29 @@ with tmpdir() as d:
         ok(False, "набор index.html во временном каталоге (%s)" % e)
         d = None
     if d:
-        c, out = run(d, roundtrip=True, outline=True)
+        c, out = run(d, outline=True)
         ok(c == 1 and "stamp.py" in out, "разрез без меток: отказ по меткам")
         STAMP(d)
-        c, out = run(d, roundtrip=True, outline=True)
-        ok(c == 0, "разрез с метками: метки, имена, опоры карты, join → split — код 0 (%s)" % out.strip()[-300:])
+        c, out = run(d, outline=True)
+        ok(c == 0, "набор с метками: метки, имена, связи модулей, опоры карты — код 0 (%s)" % out.strip()[-300:])
         good = get(d, "index.html")
-        # карточка cards/ между js/queue.js и js/start.js, с меткой: круг сходится
+        # новая карточка: тег есть, блока связей нет — отказ «нет импортов»; esm_imports --write чинит
         q = [ln for ln in good.split("\n") if 'src="js/queue.js' in ln]
         ok(len(q) == 1, "в наборе есть тег js/queue.js")
         put(d, "cards/zz-card.js", "function zzCardOnly(){ return 1; }\n")
-        put(d, "index.html", good.replace(q[0] + "\n", q[0] + "\n" + q[0].split("<")[0] + '<script src="cards/zz-card.js"></script>\n', 1))
+        put(d, "index.html", good.replace(q[0] + "\n", q[0] + "\n" + q[0].split("<")[0] + '<script type="module" src="cards/zz-card.js"></script>\n', 1))
         STAMP(d)
         ok('src="cards/zz-card.js?v=' in get(d, "index.html"), "stamp.py ставит метку на cards/")
-        ok(check_set.roundtrip_errors(os.path.join(d, "index.html")) == [],
-           "cards/ между js/queue.js и js/start.js с меткой: join → split сходится (%s)"
-           % check_set.roundtrip_errors(os.path.join(d, "index.html")))
+        if page_set.module_tags(good):
+            c, out = run(d)
+            ok(c == 1 and "нет импортов" in out and "cards/zz-card.js" in out, "новая карточка без блока связей — отказ «нет импортов» (%s)"
+               % out.strip()[-200:])
+            esm_imports.write(os.path.join(d, "index.html"))
+            STAMP(d)
+            c, out = run(d)
+            ok(c == 0, "после esm_imports.py --write — код 0 (%s)" % out.strip()[-300:])
         put(d, "index.html", good)
         os.remove(os.path.join(d, "cards/zz-card.js"))
-        # новый файл js/ без строки в split_map.json — понятное сообщение
-        put(d, "js/zz-nomap.js", "function zzNoMap(){}\n")
-        put(d, "index.html", good.replace(q[0] + "\n", q[0] + "\n" + q[0].split("<")[0] + '<script src="js/zz-nomap.js"></script>\n', 1))
-        STAMP(d)
-        err = check_set.roundtrip_errors(os.path.join(d, "index.html"))
-        ok(len(err) == 1 and "нет строки в tools/split_map.json для js/zz-nomap.js" in err[0],
-           "файл js/ без строки в карте: «нет строки в tools/split_map.json» (%s)" % err)
-        put(d, "index.html", good)
-        os.remove(os.path.join(d, "js/zz-nomap.js"))
-        moved = [f for f in sorted(os.listdir(os.path.join(d, "js"))) if split.MOVED_HEAD in get(d, "js/" + f).split("\n")]
-        ok(bool(moved), "в разрезе есть файл с блоком перенесённых функций (%s)" % moved)
-        put(d, "js/" + moved[-1], get(d, "js/" + moved[-1]) + "\nfunction extraAtEnd(){}\n")
-        STAMP(d)
-        c, out = run(d, roundtrip=True, outline=False)
-        ok(c == 1 and "join → split" in out, "правка, ломающая join → split: код 1 (%s)" % out.strip()[-200:])
 
 # ── реестр обработчиков (tools/onreg.py): строка onReg у файла, чью функцию зовут строкой ──
 with tmpdir() as d:

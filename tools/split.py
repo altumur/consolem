@@ -2,7 +2,10 @@
 """Разрез страницы на css/app.css и js/*.js по карте и склейка обратно.
 
   python3 tools/split.py СТРАНИЦА --out КАТАЛОГ [--map ПУТЬ]   — разрезать
-  python3 tools/split.py --join КАТАЛОГ --out ФАЙЛ              — склеить обратно в цельную страницу
+
+Склейка — только библиотекой (join_files, join_set): её берут самотесты (tools/testcopy.py — цельный текст набора) и
+сверка разреза в tools/split_window.py. Команды --join больше нет (docs/esm-plan.md, шаг 6): набор — ES-модули, а цельные
+прототипы переносят в основной макет вручную, по diff страницы (скилл proto-promote).
 
 Режет блок <style> и большой (больше 1000 строк) встроенный <script> по заголовкам разделов
 «// ── Заголовок ──»; малые встроенные скрипты остаются в HTML. Самопроверка
@@ -11,7 +14,7 @@ join(split(x)) == x выполняется до записи: при расхо�
 
 Только обычные скрипты. Страницу ES-модулей (теги js/ с type="module", после шага 6 плана, docs/esm-plan.md) склейка
 не берёт: import/export внутри одного встроенного <script> не работают, а повторы имён между модулями законны —
-SplitError с причиной. Судьба --join после шага 6 — docs/esm-plan.md, шаг 5, часть Г.
+SplitError с причиной; цельный текст набора модулей для самотестов — tools/testcopy.py (classic).
 """
 import argparse
 import json
@@ -440,29 +443,25 @@ def read_set(d):
     return files
 
 
+def join_set(d, map_path=DEFAULT_MAP):
+    """Цельная страница из набора в каталоге d. Карта нужна, только если в наборе есть блок перенесённых функций."""
+    files = read_set(d)
+    has_moved = any(MOVED_HEAD in f.split("\n") for f in files.values())
+    if has_moved and not os.path.exists(map_path):
+        raise SplitError("в наборе есть блок перенесённых функций, а карты %s нет: склейке нужны before" % map_path)
+    return join_files(files, load_map(map_path) if has_moved else None)
+
+
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("page", nargs="?", help="страница для разреза")
-    ap.add_argument("--out", required=True, help="каталог (разрез) или файл (склейка)")
+    ap.add_argument("page", help="страница для разреза")
+    ap.add_argument("--out", required=True, help="каталог разреза")
     ap.add_argument("--map", default=DEFAULT_MAP)
-    ap.add_argument("--join", metavar="КАТАЛОГ", help="склеить набор из каталога в файл --out")
     a = ap.parse_args(argv)
     try:
-        if a.join:
-            files = read_set(a.join)
-            has_moved = any(MOVED_HEAD in f.split("\n") for f in files.values())
-            if has_moved and not os.path.exists(a.map):
-                raise SplitError("в наборе есть блок перенесённых функций, а карты %s нет: склейке нужны before" % a.map)
-            text = join_files(files, load_map(a.map) if has_moved else None)
-            with open(a.out, "w", encoding="utf-8", newline="\n") as f:
-                f.write(text)
-            print("склеено: %s" % a.out)
-        elif a.page:
-            files = split_page(outline.load(a.page), load_map(a.map))
-            _write(a.out, files)
-            print("записано файлов: %d в %s" % (len(files), a.out))
-        else:
-            ap.error("нужна страница или --join")
+        files = split_page(outline.load(a.page), load_map(a.map))
+        _write(a.out, files)
+        print("записано файлов: %d в %s" % (len(files), a.out))
     except SplitError as e:
         print("Ошибка: %s" % e, file=sys.stderr)
         return 1

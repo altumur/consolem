@@ -9,9 +9,9 @@
 //   eval, newFunction, documentWrite, stringTimer (строка в setTimeout/setInterval), currentScript,
 //   undeclaredWrite (присваивание имени, которого нет нигде: у модуля — ReferenceError),
 //   blockFunction (функция, объявленная в блоке, нужна вне блока: в строгом режиме видна только в блоке),
-//   typeofOther — не отказ, а справка: typeof имени другого файла набора («typeof f === "function" && f()»). У модулей
-//                 генератор шага 6 импортирует имя (typeof — ссылка на него), проверка станет всегда истинной: снять
-//                 на шаге 6 вместе с ним,
+//   typeofOther — typeof имени другого файла набора («typeof f === "function" && f()»): у модулей имя импортировано
+//                 (tools/esm_imports.py), проверка всегда истинна, а у let до выполнения владельца — ReferenceError
+//                 (шаг 6 снял все 10 мест — теперь отказ),
 //   windowName (window.X, globalThis.X, self.X для имени набора X: у модуля имени в window нет — помеха 7),
 //   windowSet (запись свойства window, которого нет в явном списке WINDOW_SET — помеха 8),
 //   windowDynamic (window[выражение]: имя набора по строке — только через реестр onFn),
@@ -34,8 +34,6 @@ export const WINDOW_SET = {
 };
 // Имена набора, которые совпадают со свойствами окна браузера: window.open, window.find — браузер, а не набор
 const BROWSER = new Set(["open", "find"]);
-// window[выражение]: запасной путь onFn реестра обработчиков, пока файлы — обычные скрипты; уходит на шаге 6
-const DYNAMIC_OK = { "js/boot.js": "onFn: запасной путь к window[имя] до шага 6 (docs/esm-plan.md, шаг 1)" };
 
 const ROOT = process.argv[2];
 const FILES = process.argv.slice(3);
@@ -172,7 +170,7 @@ function analyze(file, text, ast) {
         const o = n.object;
         if (o.type === "Identifier" && /^(window|globalThis|self)$/.test(o.name) && !resolve(o.name, sc)) {
           const nm = n.computed ? (n.property.type === "Literal" ? String(n.property.value) : null) : n.property.name;
-          if (nm == null) { if (!DYNAMIC_OK[file]) hit(n, "windowDynamic", o.name + "[" + text.slice(n.property.start, n.property.end) + "]"); }
+          if (nm == null) { hit(n, "windowDynamic", o.name + "[" + text.slice(n.property.start, n.property.end) + "]"); }
           else if (ctx.target) { if (!(nm in WINDOW_SET) && !/^on[a-z]+$/.test(nm)) hit(n, "windowSet", nm); }
           else if (nm in topOwner && !BROWSER.has(nm) && !(nm in WINDOW_SET)) hit(n, "windowName", nm);
         }

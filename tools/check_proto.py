@@ -206,8 +206,7 @@ with tmpdir() as d:
                and os.path.isfile(os.path.join(root, "proto-999/js/journal.js")),
                "new 999 test js/journal.js: страница и proto-999/js/journal.js (%s)" % out.strip())
             c, out = tool(root, "check_set.py", "index_999_test.html")
-            ok(c == 0 and "join → split: только у index.html" in out,
-               "check_set на прототипе: код 0, круг join → split явно пропущен (%s)" % out.strip()[-400:])
+            ok(c == 0, "check_set на прототипе: код 0 (%s)" % out.strip()[-400:])
             c, out = git(root, "add", "-A")
             c, out = git(root, "commit", "-q", "-m", "Прототип 999: копия index.html")
             _, base = git(root, "rev-parse", "HEAD")
@@ -215,9 +214,10 @@ with tmpdir() as d:
 
             # новый тег в index.html → прототип отстал → sync
             main = get(root, "index.html")
-            last = [ln for ln in main.split("\n") if '<script src="js/' in ln][-1]
+            last = [ln for ln in main.split("\n") if '<script ' in ln and 'src="js/' in ln][-1]
+            mt = 'type="module" ' if 'type="module"' in last else ""
             put(root, "js/zz-new.js", "function zzNewForProtoSync(){}\n")
-            put(root, "index.html", main.replace(last + "\n", last + "\n" + last.split("<")[0] + '<script src="js/zz-new.js"></script>\n', 1))
+            put(root, "index.html", main.replace(last + "\n", last + "\n" + last.split("<")[0] + '<script %ssrc="js/zz-new.js"></script>\n' % mt, 1))
             tool(root, "stamp.py", "index.html")
             c, out = tool(root, "check_set.py", "index_999_test.html")
             ok(c == 1 and "js/zz-new.js" in out and "proto.py sync 999" in out,

@@ -24,6 +24,7 @@ def ok(cond, what):
 
 
 try:
+    import page_set  # noqa: E402
     import split  # noqa: E402
 except ImportError as e:
     print("FAIL tools/split.py не импортируется: %s" % e)
@@ -336,7 +337,7 @@ try:
 except split.SplitError as e:
     ok("cards/x.js" in str(e) and "границ" in str(e), "cards/ не на границе файлов: SplitError (%s)" % e)
 
-# ── --join из командной строки: карта нужна, только если есть блок перенесённых функций ──
+# ── склейка набора из каталога (split.join_set): карта нужна, только если есть блок перенесённых функций ──
 SPLIT = os.path.join(ROOT, "tools", "split.py")
 
 
@@ -351,11 +352,16 @@ with tmpdir() as tmp:
         split._write(d, fs)
         out = os.path.join(d, "joined.html")
         nomap = os.path.join(d, "нет_карты.json")
-        rc, msg = cli("--join", d, "--out", out, "--map", nomap)
+        try:
+            got, msg = split.join_set(d, nomap), ""
+        except split.SplitError as e:
+            got, msg = None, str(e)
         if name == "без переносов":
-            ok(rc == 0 and open(out, encoding="utf-8").read() == text, "--join без блока переносов работает без файла карты")
+            ok(got == text, "join_set без блока переносов работает без файла карты")
         else:
-            ok(rc == 1 and "карты" in msg and "нет" in msg, "--join с блоком переносов и без карты: отказ с «карты … нет» (%s)" % msg.strip())
+            ok(got is None and "карты" in msg and "нет" in msg, "join_set с блоком переносов и без карты: отказ с «карты … нет» (%s)" % msg.strip())
+    rc, msg = cli("--join", tmp, "--out", os.path.join(tmp, "x.html"))
+    ok(rc != 0, "команды --join больше нет (docs/esm-plan.md, шаг 6): код %d" % rc)
 
 # ── запись: прежние файлы набора убираются, чужие остаются, ошибка — код 1 без трассировки ──
 with tmpdir() as tmp:
@@ -420,6 +426,8 @@ real = os.path.join(ROOT, "index.html")
 real_text = open(real, encoding="utf-8", newline="").read() if os.path.exists(real) else ""
 if not real_text:
     ok(False, "index.html не найден")
+elif page_set.module_tags(real_text):
+    ok(True, "index.html — набор ES-модулей: круг join → split не проверяется (модули не склеить; docs/esm-plan.md, шаг 6)")
 elif '<script src="js/' in real_text:
     try:
         names = check_set(ROOT)
@@ -456,10 +464,9 @@ else:
             rc2, msg2, d2 = run_split("two")
             ok(rc2 == 0 and snapshot(d2) == s1, "два разреза подряд дают одинаковые байты всех файлов")
             joined = os.path.join(tmp, "joined.html")
-            rc3, msg3 = cli("--join", d1, "--out", joined)
-            with open(real, "rb") as f1, open(joined, "rb") as f2b:
-                same = rc3 == 0 and f1.read() == f2b.read()
-            ok(same, "--join набора даёт байт в байт исходный index.html (%s)" % msg3.strip())
+            with open(real, encoding="utf-8", newline="") as f1:
+                same = split.join_set(d1) == f1.read()
+            ok(same, "склейка набора (join_set) даёт байт в байт исходный index.html")
         print("\nПрототипы index_*.html:")
         for fn in sorted(x for x in os.listdir(ROOT) if x.startswith("index_") and x.endswith(".html")):
             rc, msg = cli(os.path.join(ROOT, fn), "--out", os.path.join(tmp, "p_" + fn))

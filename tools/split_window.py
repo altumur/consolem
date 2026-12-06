@@ -321,7 +321,7 @@ def try_split(root):
             bad.append("index.html origin/main не режется: %s" % msg)
             return rebased, lines, bad, label
         joined = os.path.join(d, "joined.html")
-        rc, msg = py(d, "tools/split.py", "--join", setd, "--out", joined)
+        rc, msg = py(d, "-c", "import sys; sys.path.insert(0, 'tools'); import split; open(sys.argv[2], 'w', encoding='utf-8', newline='\\n').write(split.join_set(sys.argv[1]))", setd, joined)
         same = rc == 0 and open(joined, "rb").read() == open(page, "rb").read()
         nfiles = sum(len(fs) for _, _, fs in os.walk(setd))
         if not same:

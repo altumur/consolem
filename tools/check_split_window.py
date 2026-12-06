@@ -245,9 +245,9 @@ with tmpdir() as tmp:
     ok('<script src="js/boot.js?v=' in idx and "var v000_0" not in idx, "run: index.html в коммите разрезан и с метками")
     ok(sh(work, sys.executable, "tools/stamp.py", "--check", check=False).returncode == 0, "run: метки свежие (stamp.py --check)")
     j = os.path.join(tmp, "joined.html")
-    sh(work, sys.executable, "tools/split.py", "--join", work, "--out", j)
+    sh(work, sys.executable, "-c", "import sys; sys.path.insert(0, 'tools'); import split; open(sys.argv[2], 'w', encoding='utf-8', newline='\\n').write(split.join_set(sys.argv[1]))", work, j)
     with open(j, encoding="utf-8", newline="") as f:
-        ok(f.read() == git(work, "show", "HEAD~1:index.html").stdout, "run: split.py --join даёт index.html коммита правки")
+        ok(f.read() == git(work, "show", "HEAD~1:index.html").stdout, "run: склейка набора (split.join_set) даёт index.html коммита правки")
     ch = out(work, "show", "HEAD:CHANGES.md")
     ok("## Разрез index.html на набор файлов" in ch and "labelPass" in ch, "run: раздел в CHANGES.md, правка labelPass упомянута")
     ok("git push origin HEAD:main" in msg and "split_window.py verify" in msg, "run: команды владельцу — push и verify")

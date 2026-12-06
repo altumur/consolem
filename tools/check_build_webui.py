@@ -54,7 +54,7 @@ with tempfile.TemporaryDirectory(prefix="check-build-", dir=TMP) as tmp:
     try:
         with open(os.path.join(whole, "index.html"), "w", encoding="utf-8", newline="\n") as f:
             f.write(testcopy.whole_text())
-        testcopy.write_set(split)
+        testcopy.write_set(split, as_classic=True)  # раскладка обычных скриптов: склейка в app.js
         r = run(split, "tools/stamp.py", "index.html")
         ok(r.returncode == 0, "цельная страница и набор в копии, метки набора: " + (r.stdout + r.stderr)[-200:])
     except Exception as e:  # noqa: BLE001
@@ -80,6 +80,18 @@ with tempfile.TemporaryDirectory(prefix="check-build-", dir=TMP) as tmp:
             f.write('<script src="js/net-takogo.js"></script>\n')
         r = run(split, "tools/build_webui.py", "--out", os.path.join(tmp, "out-bad"))
         ok(r.returncode != 0, "тег на несуществующий js/ — сборка отказывает")
+    # настоящий index.html как есть: у набора ES-модулей — файлы как есть, теги type="module" с меткой сборки
+    real = os.path.join(tmp, "real")
+    shutil.copytree(ROOT, real, ignore=shutil.ignore_patterns(".git", "build", "index_*.html", ".superpowers", "node_modules"))
+    if page_set.module_tags(rd(os.path.join(real, "index.html"))):
+        r = run(real, "tools/build_webui.py", "--out", os.path.join(tmp, "out-real"))
+        ok(r.returncode == 0, "сборка настоящего index.html (ES-модули) прошла: %s" % (r.stdout + r.stderr)[-300:])
+        if r.returncode == 0:
+            built = rd(os.path.join(tmp, "out-real", "index.html"))
+            names = [x["name"] for x in __import__("json").load(open(os.path.join(tmp, "out-real", "MANIFEST.json"), encoding="utf-8"))]
+            ok('<script type="module" src="js/boot.js?v=' in built and "importmap" not in built and "app.js" not in names
+               and "js/boot.js" in names and "cards/vms.camera.js" in names,
+               "настоящий набор модулей: теги type=\"module\", файлы js/ и cards/ в MANIFEST.json, app.js и import map нет")
 
 # ── страница ES-модулей: файлы как есть, метка сборки в import, без import map; под CSP — один экземпляр ──
 import json as _json  # noqa: E402

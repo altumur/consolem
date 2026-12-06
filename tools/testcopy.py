@@ -5,10 +5,12 @@ index.html ветки бывает цельным (один встроенный
 cards/, с метками ?v=). Самотесты должны проходить в обеих, поэтому копию набора и цельный текст они
 берут отсюда, а не режут index.html сами:
 
-  whole_text(root)       — цельный текст index.html: сам файл или склейка split.py --join (без меток)
+  whole_text(root)       — цельный текст index.html: сам файл или склейка набора (split.join_files, без меток); у набора
+                           ES-модулей — склейка того же набора как обычных скриптов: без блоков связей tools/esm_imports.py
+                           и без type="module" (модули в один встроенный <script> не склеить, а самотестам нужен текст)
   whole_page(d, root)    — путь к цельной странице: index.html корня или склейка в d/index.html
   set_files(root)        — набор {путь: текст}: файлы разрезанного index.html как есть (метки сняты)
-                           или разрез цельного по tools/split_map.json
+                           или разрез цельного по tools/split_map.json; as_classic=True — набор модулей как обычные скрипты
   write_set(d, root)     — набор в каталог d (прежние js/*.js, которых нет в наборе, убираются)
   repo_copy(d, root)     — копия репозитория (git worktree add --detach … HEAD) с инструментами tools/
                            из рабочего каталога и набором; None, если копию сделать не вышло
@@ -26,6 +28,7 @@ import tempfile
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, TOOLS)
+import esm_imports  # noqa: E402
 import outline  # noqa: E402
 import page_set  # noqa: E402
 import split  # noqa: E402
@@ -62,6 +65,26 @@ def _map():
     return split.load_map(split.DEFAULT_MAP)
 
 
+def classic(files):
+    """Набор ES-модулей → тот же набор обычных скриптов (как до шага 6): файлы .js без блока связей
+    (tools/esm_imports.py), теги без type="module". Набор обычных скриптов — как есть."""
+    if not page_set.module_tags(files.get("index.html", "")):
+        return files
+    out = {p: (esm_imports.strip(t) if p.endswith(".js") else t) for p, t in files.items()}
+    out["index.html"] = files["index.html"].replace('<script type="module" src=', "<script src=")
+    return out
+
+
+def _read(root):
+    """{путь: текст}: index.html корня и файлы кода по его тегам (и с type="module" — split.read_set их не знает)."""
+    with open(index(root), encoding="utf-8", newline="") as f:
+        files = {"index.html": f.read()}
+    for _, rel in page_set.code_tags(files["index.html"]):
+        with open(os.path.join(root, rel), encoding="utf-8", newline="") as f:
+            files[rel] = f.read()
+    return files
+
+
 def whole_text(root=ROOT, inline_cards=True):
     """Цельный текст index.html. Разрезанный склеивается (split.join_files), метки ?v= склейка не хранит.
     Склейка оставляет строки cards/ разрывом встроенного скрипта (</script>, строки cards/, <script>);
@@ -70,7 +93,7 @@ def whole_text(root=ROOT, inline_cards=True):
     if not is_split(root):
         with open(index(root), encoding="utf-8", newline="") as f:
             return f.read()
-    text = split.join_files(split.read_set(root), _map())
+    text = split.join_files(classic(_read(root)), _map())
     if not inline_cards:
         return text
     lines, breaks = split._cut_cards(text.split("\n"))
@@ -78,7 +101,7 @@ def whole_text(root=ROOT, inline_cards=True):
         code = []
         for tag in tags:
             with open(os.path.join(root, split.CARDS_SRC_RE.match(tag).group(1)), encoding="utf-8", newline="") as f:
-                code += f.read().rstrip("\n").split("\n")
+                code += esm_imports.strip(f.read()).rstrip("\n").split("\n")
         lines[at - 1:at - 1] = code
     return "\n".join(lines)
 
@@ -93,10 +116,15 @@ def whole_page(d, root=ROOT):
     return p
 
 
-def set_files(root=ROOT):
-    """Набор index.html без меток ?v=: {путь: текст}. Цельный index.html режется по карте."""
+def set_files(root=ROOT, as_classic=False):
+    """Набор index.html без меток ?v=: {путь: текст}. Цельный index.html режется по карте. as_classic — набор ES-модулей
+    как обычные скрипты (classic): без блоков связей и type="module"."""
     if not is_split(root):
         return split.split_page(outline.load(index(root)), _map())
+    if as_classic:
+        files = classic(_read(root))
+        files["index.html"] = split.bare_stamps(files["index.html"])
+        return files
     files = split.read_set(root)
     files["index.html"] = split.bare_stamps(files["index.html"])
     for _, rel in page_set.code_tags(files["index.html"]):
@@ -106,8 +134,8 @@ def set_files(root=ROOT):
     return files
 
 
-def write_set(d, root=ROOT):
-    files = set_files(root)
+def write_set(d, root=ROOT, as_classic=False):
+    files = set_files(root, as_classic)
     split._write(d, files)
     return files
 

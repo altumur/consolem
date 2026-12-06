@@ -41,8 +41,8 @@ def with_card(d):
     p = os.path.join(d, "index.html")
     with open(p, encoding="utf-8") as f:
         page = f.read()
-    m = re.search(r'^([ \t]*)<script src="js/start\.js"></script>$', page, re.M)
-    page = page[:m.start()] + '%s<script src="cards/t.js"></script>\n' % m.group(1) + page[m.start():]
+    m = re.search(r'^([ \t]*)<script (type="module" )?src="js/start\.js"></script>$', page, re.M)
+    page = page[:m.start()] + '%s<script %ssrc="cards/t.js"></script>\n' % (m.group(1), m.group(2) or "") + page[m.start():]
     with open(p, "w", encoding="utf-8", newline="\n") as f:
         f.write(page)
 

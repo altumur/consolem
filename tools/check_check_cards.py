@@ -310,7 +310,7 @@ with tmpdir() as d:
     subprocess.run([sys.executable, os.path.join(ROOT, "tools", "stamp.py"), os.path.join(d, "index.html")], capture_output=True, text=True)
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
-        c = check_set.main(os.path.join(d, "index.html"), roundtrip=False, outline=False,
+        c = check_set.main(os.path.join(d, "index.html"), outline=False,
                            cards={"api": os.path.join(d, "cards_api.json"), "allow": os.path.join(d, "cards.allow.json")})
     ok(c == 1 and "правило 1" in out.getvalue(), "check_set.py: нарушение в карточке — код 1 (%s)" % out.getvalue().strip()[-200:])
 with tmpdir() as d:
@@ -318,7 +318,7 @@ with tmpdir() as d:
     subprocess.run([sys.executable, os.path.join(ROOT, "tools", "stamp.py"), os.path.join(d, "index.html")], capture_output=True, text=True)
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
-        c = check_set.main(os.path.join(d, "index.html"), roundtrip=False, outline=False)
+        c = check_set.main(os.path.join(d, "index.html"), outline=False)
     ok(c == 0 and "карточек нет" in out.getvalue(), "check_set.py: набор без cards/ — «карточек нет», код 0 (%s)" % out.getvalue().strip()[-200:])
 
 # ── ES-модули: правила 1–3 по import, итог тот же, что у обычных скриптов (docs/esm-plan.md, шаг 5) ──

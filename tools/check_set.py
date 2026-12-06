@@ -13,9 +13,6 @@
     не равна тегам (подмена файлов у ES-модулей, tools/proto.py) (чинит python3 tools/proto.py sync NN); цельный
     прототип пропускается;
   — опоры карты кода (tools/outline.py --check): у index.html отказ, у прототипа предупреждение;
-  — разрезанный index.html: склейка --join и разрез обратно должны дать те же байты (tools/split.py); у страницы
-    ES-модулей круг не проверяется — модули не склеить;
-    у прототипа нового вида круг не проверяется (--join собирает только набор js/ основного вида);
   — независимость карточек cards/ (tools/check_cards.py: правила 1, 2, 3, 5, 6), у разрезанной страницы;
   — реестр обработчиков: строки onReg({…}) файлов совпадают с набором (tools/onreg.py; чинит
     python3 tools/onreg.py --write): у index.html отказ, у прототипа предупреждение;
@@ -42,11 +39,10 @@
     arguments.callee, this при загрузке, eval, new Function, document.write, строка в setTimeout, document.currentScript,
     присваивание необъявленному имени, функция из блока вне блока; имя набора через window/globalThis/self (кроме
     window.open, window.find браузера), запись свойства window не из явного списка WINDOW_SET (appReady, appReadyDone,
-    _accEff, _accCam, _bkPreview, i18n; обработчики on… браузера), window[выражение] (кроме запасного пути onFn до шага 6);
+    _accEff, _accCam, _bkPreview, i18n; обработчики on… браузера), window[выражение], typeof имени другого файла;
     атрибут on…= в HTML, который собирает код; встроенный <script> страницы без src (кроме import map и данных) и
     атрибут on…= в разметке. У index.html отказ, у прототипа предупреждение. Терпимое — tools/strict.allow.json
-    {"strict": [{"from": файл, "to": "вид:имя"}]}, только сокращается. typeof имени другого файла — справка: у модулей
-    имя импортировано, проверка всегда истинна. Нет Node.js — справка «пропущено»;
+    {"strict": [{"from": файл, "to": "вид:имя"}]}, только сокращается. Нет Node.js — справка «пропущено»;
   — мост имён набора (docs/esm-plan.md, шаг 4; assets/app-scope.js), только у index.html: сценарии tests/ui-*.js, обвязка и
     темы обучения assets/tour-demos.js — в обёртке «with (appScope) { … }» (ставит python3 tools/scope_wrap.py --write);
     их запись в имя набора — только в let/var с сеттером <имя>Set (подмена function без сеттера, запись в const — отказ);
@@ -74,7 +70,6 @@ import esm_imports  # noqa: E402
 import onreg  # noqa: E402
 import page_set  # noqa: E402
 import proto  # noqa: E402
-import split  # noqa: E402
 import stamp  # noqa: E402
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
@@ -456,6 +451,8 @@ STRICT_WHY = {
     "windowSet": "свойство window, которого нет в явном списке WINDOW_SET tools/check_strict.mjs (помеха 8): новое — туда, с причиной",
     "windowDynamic": "window[выражение] — имя набора по строке только через реестр onFn (docs/esm-plan.md, шаг 1)",
     "inlineOn": "атрибут on…= в HTML, который собирает код, — под CSP консоли не выполнится: data-on-*",
+    "typeofOther": "typeof имени другого файла — у модулей имя импортировано, проверка всегда истинна (а у let до выполнения "
+                   "владельца — ReferenceError): зови имя прямо",
 }
 # Встроенный <script> страницы без src, кроме import map и данных (type="importmap", application/json, text/plain), и
 # атрибут on…= в разметке — под CSP консоли не выполнятся (раздел 1 плана: «нет встроенных <script>, атрибутов on…=»)
@@ -494,16 +491,7 @@ def strict_errors(page, allow=STRICT_ALLOW):
             rows = json.loads(res.stdout)
         except ValueError:
             return ["tools/check_strict.mjs не дал отчёта: %s" % (res.stderr.strip()[-400:] or res.stdout[-400:])], info
-        typeofs = [r for r in rows if r["kind"] == "typeofOther"]
-        if typeofs:
-            n = len(typeofs)
-            word = "место" if n % 10 == 1 and n % 100 != 11 else "места" if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14 else "мест"
-            info.append("typeof имени другого файла: %d %s (%s) — у модулей имя импортировано, проверка всегда истинна: "
-                        "снять на шаге 6" % (n, word, ", ".join("%s:%d %s" % (r["file"], r["line"], r["name"]) for r in typeofs[:4])
-                                             + (" …" if len(typeofs) > 4 else "")))
         for r in rows:
-            if r["kind"] == "typeofOther":
-                continue
             found.setdefault((check_cards.norm(r["file"]), "%s:%s" % (r["kind"], r["name"])),
                              "%s:%d %s — %s" % (r["file"], r["line"], r["name"], STRICT_WHY.get(r["kind"], r["kind"])))
     try:
@@ -610,27 +598,8 @@ def outline_errors(page):
     return (res.returncode != 0 and stamp.is_main(page)), lines
 
 
-def roundtrip_errors(page):
-    """Разрезанный index.html: --join и разрез обратно дают те же байты (split.roundtrip_errors, как
-    check_split.py; метки ?v= не в счёт, строки cards/ склейка оставляет на месте)."""
-    d = os.path.dirname(os.path.abspath(page))
-    try:
-        files = split.read_set(d)
-        mp = split.load_map(split.DEFAULT_MAP) if os.path.exists(split.DEFAULT_MAP) else None
-    except split.SplitError as e:
-        return ["набор не склеивается и не режется обратно (join → split): %s" % e]
-    if mp:
-        known = {e["file"] for e in mp["js"]}
-        miss = [p for p in files if p.startswith("js/") and p not in known]
-        if miss:
-            return ["нет строки в tools/split_map.json для %s: новый файл js/ — строка в карте "
-                    "(file и from — заголовок раздела, с которого файл начинается)" % ", ".join(miss)]
-    err = split.roundtrip_errors(files, mp)
-    return ["набор не склеивается и не режется обратно (join → split): %s" % err] if err else []
-
-
-def main(page, roundtrip=True, outline=True, cards=None, writes=WRITES_ALLOW, loads=LOADS_ALLOW, scope=SCOPE_ALLOW, strict=STRICT_ALLOW):
-    """0 — набор в порядке, 1 — отказ. roundtrip/outline отключают тяжёлые проверки (для тестов);
+def main(page, outline=True, cards=None, writes=WRITES_ALLOW, loads=LOADS_ALLOW, scope=SCOPE_ALLOW, strict=STRICT_ALLOW):
+    """0 — набор в порядке, 1 — отказ. outline=False отключает тяжёлую проверку (для тестов);
     cards — {"api": путь, "allow": путь} вместо tools/cards_api.json и tools/cards.allow.json (для тестов);
     writes, loads — пути вместо tools/writes.allow.json и tools/loads.allow.json (для тестов)."""
     bad = 0
@@ -702,14 +671,6 @@ def main(page, roundtrip=True, outline=True, cards=None, writes=WRITES_ALLOW, lo
             fatal, lines = outline_errors(page)
             print("\n".join(lines))
             bad = bad or int(fatal)
-        if roundtrip and split_page and stamp.is_main(page) and page_set.module_tags(page_set._read(page)):
-            print("join → split: у страницы ES-модулей не проверяется — модули не склеить (docs/esm-plan.md, шаг 5, часть Г)")
-        elif roundtrip and split_page and stamp.is_main(page):
-            refuse(roundtrip_errors(page))
-        elif roundtrip and split_page:
-            # split.py --join собирает только набор js/ основного вида: тег proto-NN/ или cards/ в группе
-            # <script src> — отказ склейки. Круг проверяют на index.html, прототип его не повторяет.
-            print("join → split: только у index.html — у прототипа нового вида не проверяется")
     except page_set.PageSetError as e:
         print("Ошибка: %s" % e)
         return 1
