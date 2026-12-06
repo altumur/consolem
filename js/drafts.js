@@ -432,7 +432,7 @@ function volsDiffRows(live,snap,owner,out){
   add.forEach(v=>out.push({node:live,volAdd:v,label:`${i18n("Новый том")} «${volLabel(v)}»`,fromT:"—",
     toT:volDesc(v)+(v.rec?" · "+i18n("с записями, без форматирования"):"")}));
 }
-function cardDiff(){
+let cardDiff=function(){
   if(!cardDraft)return[];
   const n=find(cardDraft.id)?.n;if(!n)return[];
   const out=[];cardDiffNode(n,cardDraft.snap,n,out);
@@ -463,7 +463,8 @@ function cardDiff(){
   // Своя страница подсистемы, шаг 2: шаги моста — последние строки
   bridgeDraftRows(n,out);
   return out;
-}
+};
+function cardDiffSet(f){return cardDiff=f}
 // Вернуть объект к снимку «до»: по ключам, начинку — по id, добавленное — убрать.
 function cardRestoreNode(live,snap){
   Object.keys(live).forEach(k=>{if(k!=="devices"&&!CARD_SKIP.has(k)&&!(k in snap)){delete live[k];if(IDX_KEYS.has(k))hwIdxDrop()}});

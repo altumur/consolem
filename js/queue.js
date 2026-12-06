@@ -113,12 +113,13 @@ function keyToApi(node,key,v){
   return{[k]:apiVal(k,v)};
 }
 // Шаги операции «Применить»: строки карточки, затем шаги моста страницы (r.bridge) — в конце, без проверок строк карточки
-function cardApiItems(n,d){
+let cardApiItems=function(n,d){
   const own=d.filter(r=>!r.bridge),br=bridgeApiItems(d);
   if(!br.length)return cardApiItemsOwn(n,d);
   const items=own.length?cardApiItemsOwn(n,own):[];
   return items?[...items,...br]:null;
-}
+};
+function cardApiItemsSet(f){return cardApiItems=f}
 // Строки плана с общим merge (кнопки пульта) — один шаг операции: сервер проверяет карту целиком, и обмен кнопками
 // не застревает на половине. Ход шага приходит первой из этих строк (ведущей), остальные берут её итог (apiOps)
 function planMergeLead(r,d){
@@ -190,7 +191,7 @@ let opEarly=[];
 const opWait=new Map();
 // Шаг с o.call — отдельный запрос (не шаг операции): очередь выполняет такие шаги по одному до операции, итог каждого — в
 // его строке. Очередь занята с первого шага, поэтому другая операция не начнётся между ними. call=null — операции нет
-function apiQueue(steps,title,opts,call,apiOps,noopOps){
+let apiQueue=function(steps,title,opts,call,apiOps,noopOps){
   startQueue(steps,title,Object.assign({},opts,{api:"pending"}));
   const q=bq;if(!q||q.api!=="pending")return;
   q.apiCall=call;
@@ -219,7 +220,8 @@ function apiQueue(steps,title,opts,call,apiOps,noopOps){
     return;
   }
   apiQueueCall(q,call);
-}
+};
+function apiQueueSet(f){return apiQueue=f}
 function apiQueueCall(q,call){
   opEarly=[];
   call().then(op=>{q.api=op.id;const early=opEarly;opEarly=[];early.forEach(opOnEvent);if(q.cancelled&&!q.finished&&bq===q)apiQueueOp("cancel").catch(e=>toast(problemText(e)))}).catch(e=>{

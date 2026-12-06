@@ -200,7 +200,8 @@ const PROFILES_KNOWN=new Set([...Object.keys(SCREEN_OF_PROFILE),"vms.live/1","vm
 const INFRA_SCREENS=new Set(["domain","server","folder","archive","vol","stream"]);
 // Ступень 1: "page" — своя страница подсистемы (setupUi.mode: iframe, знакомая версия протокола, вид в setupUi.kinds),
 // null — дальше ступени 2 и 3. mode: tab — не страница: ссылка «Страница плагина» в форме по схеме
-function screenPageStep(kind){const su=KINDS.get(kind)?.setupUi;return su&&su.mode==="iframe"&&(su.protocol||"setup/1")===SUI_PROTO&&(!su.kinds||su.kinds.includes(kind))?"page":null}
+let screenPageStep=function(kind){const su=KINDS.get(kind)?.setupUi;return su&&su.mode==="iframe"&&(su.protocol||"setup/1")===SUI_PROTO&&(!su.kinds||su.kinds.includes(kind))?"page":null};
+function screenPageStepSet(f){return screenPageStep=f}
 // Ступень 2: ручной экран вида или null
 function handScreenOf(kind){
   const k=KINDS.get(kind);
@@ -973,14 +974,15 @@ async function unitsByIds(ids){
   return out;
 }
 // Шаги по uid → {done: объекты после шага, failed: [{deviceId, code, params}]}
-async function unitsStepsNow(items){
+let unitsStepsNow=async function(items){
   if(!items.length)return{done:[],failed:[]};
   const ids=[...new Set(items.map(x=>x.uid))];
   const rows=await opRunRows(items,Object.fromEntries(ids.filter(id=>hwVer.has(id)).map(id=>[id,hwVer.get(id)])));
   const ok=new Set(),failed=[];
   rows.forEach(r=>{if(r.state==="ok")ok.add(r.x.uid);else failed.push({deviceId:r.x.uid,targetId:r.x.uid,code:r.code,params:r.params})});
   return{done:ok.size?await unitsByIds([...ok]):[],failed};
-}
+};
+function unitsStepsNowSet(f){return unitsStepsNow=f}
 // Удалить выбранное одним групповым запросом, как база: POST /objects/delete (до selectMax за раз, больше — пачками).
 // Каскад — у сервера; уже удалённый вместе с родителем из того же запроса — удалён. Итог — {done: uid, failed: [{id, code}]}
 // opts — параметры удаления по uid ({[uid]: {keepFiles}}, UnitKind.deleteOptions вида): уходят в items[].options
@@ -1030,7 +1032,8 @@ function opSettle(op){
 }
 // Команда вида без объекта (ActionDescriptor.scope ∋ kind; POST /kinds/{kind}/actions/{id}) → result: опрос модели и
 // серверов по адресу, проверка подключения хранилища — объекта ещё нет, исполняет система
-function kindAction(kind,id,params){return API.post(`/kinds/${encodeURIComponent(kind)}/actions/${encodeURIComponent(id)}`,Object.assign({idempotencyKey:opKey()},params?{params}:{})).then(r=>r?.result??r)}
+let kindAction=function(kind,id,params){return API.post(`/kinds/${encodeURIComponent(kind)}/actions/${encodeURIComponent(id)}`,Object.assign({idempotencyKey:opKey()},params?{params}:{})).then(r=>r?.result??r)};
+function kindActionSet(f){return kindAction=f}
 // Объявил ли вид команду для вида: есть в описании, scope ∋ kind, система её исполняет
 function kindActionOn(kind,id){return can("runKindAction")&&(KINDS.get(kind)?.actions||[]).some(a=>a.id===id&&(a.scope||["unit"]).includes("kind"))}
 // Завести и удалить объект вида: операция системы (createUnits, deleteUnit) и возможность вида (UnitKind.capabilities

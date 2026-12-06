@@ -982,7 +982,7 @@ function drvSend(n){const o=handCam(n)&&ipsrvOwnerNode(n);if(o)return ipsSendOn(
 // Замок в заголовке блока: настройки самой камеры, консоль их не меняет, пока «Отправлять настройки устройству» выключено
 function csLockHtml(){const t=i18n("Настройки самой камеры. Изменить их можно, когда включено «Отправлять настройки устройству».");return`<span class="cs-lock" role="img" data-tip="${escHtml(t)}" aria-label="${escHtml(t)}">${lu("lock",13)}</span>`}
 // Несохранённые правки блоков драйвера и «Параметров потоков» камеры: подписи блоков
-function csDirtyList(id,devOnly){
+let csDirtyList=function(id,devOnly){
   const n=find(id)?.n;if(!n||n.type!=="camera"||isSchemaNode(n))return[];
   const out=[],ss=drvSnap.get(id)||{},x=n.xprops||{};
   Object.entries(ss).forEach(([g,snap])=>{if((!devOnly||drvGroupDev(n,g))&&[...drvGroupProps(n,g).keys()].some(f=>JSON.stringify(x[f])!==JSON.stringify(snap[f])))out.push(i18n(g))});
@@ -990,7 +990,8 @@ function csDirtyList(id,devOnly){
   if(devOnly)devDrafts(n).forEach(f=>{const g=i18n(drvGroupOf(drvEveryProps(n).get(f)));if(!out.includes(g))out.push(g)});
   if(cardFn(n,"plan.dirty")?.(n))out.push(i18n("Параметры потоков"));
   return out;
-}
+};
+function csDirtyListSet(f){return csDirtyList=f}
 // Поля x-dev в черновике карточки. В режиме "device" сервер их правку отклонит: выключение режима их снимает (devDraftDrop)
 function devDrafts(n){const x=n?.xprops;if(!x||!drvOn(n))return[];const ps=drvEveryProps(n);return Object.keys(x).filter(f=>ps.get(f)?.["x-dev"])}
 function devDraftDrop(n){devDrafts(n).forEach(f=>delete n.xprops[f])}

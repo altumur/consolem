@@ -934,14 +934,15 @@ function expGrantLoad(){
 function expRepaint(){if(app==="exp")expUI()}
 function expTouched(){expCheckSoon();expRepaint()}
 // Проверка без запуска — при каждой правке, с паузой: ошибки, перекодирование, оценка и имена файлов — с сервера
-function expCheckSoon(){
+let expCheckSoon=function(){
   clearTimeout(expChkT);if(!expD||!can("checkExport"))return;
   if(!expD.cams.length){expChk=null;return}
   expChkT=setTimeout(()=>{
     const seq=++expChkSeq,d=expD;
     API.post("/exports/check",expBody(d)).then(r=>{if(seq===expChkSeq&&d===expD){expChk=r;expRepaint()}}).catch(e=>{if(seq===expChkSeq){expChk={ok:false,errors:[e?.problem||{code:"VALIDATION_FAILED",message:""}],files:[]};expRepaint()}});
   },250);
-}
+};
+function expCheckSoonSet(f){return expCheckSoon=f}
 // Поле формы: ключ из умолчаний живёт в adv, остальные — в самом заказе (правило монитора)
 // Поля супервизора проверяются по уходу из поля, а не на каждую паузу: система проверяет пароль, и неполный ввод может запереть учётную запись
 function expSupType(k,v){if(expD)expD[k]=v}

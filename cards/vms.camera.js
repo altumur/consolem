@@ -1338,12 +1338,13 @@ function fcText(n,l){
   const nm=id=>camStreams(n).find(x=>x.id===id)?.name||id;
   return l.map(c=>`«${nm(c.streamId)}»: ${i18n("центр")} ${fcNum(c.x)} × ${fcNum(c.y)}, ${i18n("радиус")} ${fcNum(c.r)}`).join("; ");
 }
-function fcSecHtml(n){
+let fcSecHtml=function(n){
   if(!fcSchema(n))return"";
   const o=fcOn(n);if(!o.pan)return"";
   if(o.fit)return`<div class="nt fc-note">${i18n("Круг виден, когда «Вписать в кадр» выключено.")}</div>`;
   return`<div class="fc" data-fc="${escHtml(n.id)}"><div class="fc-h">${i18n("Круг объектива")}</div><div data-fc-body>${fcBodyHtml(n)}</div></div>`;
-}
+};
+function fcSecHtmlSet(f){return fcSecHtml=f}
 function fcBodyHtml(n){
   const key=edKey("fc",n),sid=fcStream(n),c=fcCircle(n,sid),ro=fcRo(n),L=fcLim(n),has=fcList(n).some(x=>x.streamId===sid),streams=camStreams(n);
   const pick=streams.length>1?`<label class="fc-pick">${i18n("Поток")}: <select ${onEv("change",["fcStreamPick",n.id,onEv.value])}>${streams.map(x=>`<option value="${escHtml(x.id)}" ${x.id===sid?"selected":""}>${escHtml(x.name)}</option>`).join("")}</select></label>`:"";

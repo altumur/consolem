@@ -921,7 +921,7 @@ function tabKeep(n){
 // Вкладка объекта, который открывают вместо текущего: вкладка среза важнее памяти (как в pick).
 // Вызывать до смены sel: flDomainTab смотрит, откуда пришли.
 function tabOpen(n){return archSliceTab(n)||(n?flDomainTab(n):null)||(slice==="det"&&handCam(n)?"det":tabKeep(n))}
-function gear(){
+let gear=function(){
   if(dc?._vAct){dc._vAct=0;renderDetCreate();return}
   ruleIdxDrop();
   if(bulkActive()&&!bulkPeek){paintMain(bulkCardHtml());return}
@@ -952,7 +952,8 @@ function gear(){
   paintMain(mainHd(flUpBtn(n)+bulkPeekCrumbHtml()+crumbsHtml(sel),objectTitle(n),"",tabsH,addBtn,true)+pendDelNoteHtml(n)+`<div class="${scClass}${pendingDelHas(n.id)?" pend-ro":""}"${pendingDelHas(n.id)?" inert":""}>${hiddenByFilterNoteHtml()}${cardOpFailHtml(n)}${tab==="stor"?"":objectStatusNotesHtml(n)}${!all&&suiFailed(n)&&tab===tabs[0]?.[0]?suiFailHtml(n):""}${all?baseFormHtml(n,tab):form(n)}</div>`+cardFootHtml());
   if(n.type==="found")renderDeviceWizard();  // панель живёт в разметке, которую только что вставили
   if(!all&&tab==="topo"&&(handOf(n,"domain")||handOf(n,"server")))g7Start(n);else if(G7.raf)g7Stop();
-}
+};
+function gearSet(f){return gear=f}
 // Таблица строится по папке (раздел «Устройства») либо по серверу (службы)
 function tableNode(){
   const f=find(sel);if(!f)return null;

@@ -1418,12 +1418,13 @@ function apiOnEvent(m){
   }).catch(()=>{});
 }
 // Поток потерян: перечитывается только то, что есть в кэше. Весь перечень не читается никогда
-function apiReload(){
+let apiReload=function(){
   return Promise.all([hwReload(),appLoad()]).then(autoLoad).then(()=>accShown&&accLoad()).then(()=>treeNeed()).then(()=>{
     if(sel&&!find(sel)&&!hwVer.has(sel))selSet(domains[0]?.id||null);
     watchSoon();paint();promptsLoad();
   });
-}
+};
+function apiReloadSet(f){return apiReload=f}
 // Перечитать то, что есть в кэше: строки — строками, открытое полными записями
 async function hwReload(){
   const ids=hwCachedIds(),full=ids.filter(id=>!find(id)?.n?._row),disc=[...discRead];

@@ -263,7 +263,8 @@ function archById(id){const o=hwIdxGet().ar.get(id)||null;return IDX_GUARD.on?id
 // Камера без сервера (добавлена без него) подключается к серверу первого
 // своего хранилища — дальше сервер остаётся с ней и без записи.
 // Где serverId — наблюдение, а не настройка, сервер объявляет его только для чтения: форма не закрепляет его сама
-function serverPinned(n){return canWrite(n,"serverId")}
+let serverPinned=function(n){return canWrite(n,"serverId")};
+function serverPinnedSet(f){return serverPinned=f}
 function bindArchServer(n){
   if(!n||n.srvId||(!handCam(n)&&!handOf(n,"ipsrv"))||!serverPinned(n))return;
   const s=archServer(archById(n.arch));if(s)n.srvId=s.id;

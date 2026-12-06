@@ -383,7 +383,7 @@ function toastPaint(){
   if(!more){more=document.createElement("div");more.className="toast-more";h.insertBefore(more,h.firstChild)}
   more.textContent=`${i18n("ещё")} ${hid}`;more.setAttribute("aria-label",`${i18n("Скрытые уведомления")}: ${hid}`);
 }
-function toast(msg){
+let toast=function(msg){
   const text=i18n(msg),h=toastHost();
   let t=toastList.find(x=>x.text===text);
   if(t){t.n++;clearTimeout(t.timer);toastList.splice(toastList.indexOf(t),1);h.appendChild(t.el)}
@@ -396,7 +396,8 @@ function toast(msg){
   if(t.n>1){let c=t.el.querySelector(".toast-n");if(!c){c=document.createElement("span");c.className="toast-n";t.el.appendChild(c)}c.textContent=`×${t.n}`}
   t.timer=setTimeout(()=>toastDrop(t),TOAST_MS);
   toastPaint();
-}
+};
+function toastSet(f){return toast=f}
 let confirmOkCb=null,confirmCancelCb=null;
 function closeConfirm(){
   const c=confirmCancelCb;

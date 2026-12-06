@@ -47,13 +47,14 @@ function asstCodeDrop(){
 }
 // Кто отвечает в этом окне. off — службы нет, панель как без неё; fixture — снимок только набора demo;
 // nocode — служба просит код, а его нет; stub — посетитель сам ушёл на заглушку; on — служба
-function asstMode(a){
+let asstMode=function(a){
   const url=asstServiceUrl();if(!url)return"off";
   const fx=new URLSearchParams(location.search).get("fixture");
   if(fx&&fx!=="demo"&&window.CONSOLEM_FIXTURES?.[fx])return"fixture";
   if(asstCodeWanted&&!asstCodeGet(url))return"nocode";
   return a?.stub?"stub":"on";
-}
+};
+function asstModeSet(f){return asstMode=f}
 function asstSvcHtml(a,mode){
   // Отвечает модель — обычный случай, отдельной строки нет. Пишется только то, что отличается
   if(mode==="off"||mode==="on"&&!asstCodeGet(asstServiceUrl()))return"";
@@ -144,13 +145,14 @@ async function asstWorld(){
   if(licenses)world.licenses=licenses.items;
   return world;
 }
-async function asstServiceTurn(a,body){
+let asstServiceTurn=async function(a,body){
   const url=asstServiceUrl(),world=await asstWorld();
   if(a.abort.signal.aborted)throw{name:"AbortError"};
   // Вид объекта плана и отбора — по снимку: подписи полей и команд берутся из описания вида, даже пока дерево его не дочитало
   a.unitKinds=new Map(world.units.map(u=>[u.uid,u.kind]));
   await ConsolemApi.assistTurn(url,asstCodeGet(url),{...body,world},m=>asstEvent(a,m),{ends:asstEnds,signal:a.abort.signal});
-}
+};
+function asstServiceTurnSet(f){return asstServiceTurn=f}
 // Отбор ассистента (found): дерево показывает отобранное тегом над деревом, условия словами. Ничего не пишет.
 // ids — список готов; filter — AssistFoundFilter, фильтры GET /units, форма листает их сама. Выбрать разом — для групповой правки
 function asstFoundToTree(m){
@@ -656,11 +658,12 @@ function promptsDrop(){
   PROMPT.gone.clear();PROMPT.sent.clear();
   promptsRender();
 }
-function promptEvent(m){
+let promptEvent=function(m){
   if(!can("listRulePrompts"))return;
   if(m.type==="prompt.opened")promptsLoad();
   if(m.type==="prompt.closed")promptGone(m.entityId,m.payload||{});
-}
+};
+function promptEventSet(f){return promptEvent=f}
 function promptClosedWord(p,x,mine){
   const ans=x.answer?i18n(PROMPT_WORD[x.answer]||x.answer):"";
   if(x.reason==="answered")return mine?`${i18n("Ответ принят")}: ${ans}`:`${i18n("Ответил другой оператор")}${x.by?` (${x.by})`:""}: ${ans}`;

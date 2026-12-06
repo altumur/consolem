@@ -1117,7 +1117,8 @@ function accKeyUsedHtml(k){return k.lastUsedAt?`${accKeyDate(k.lastUsedAt)} ${cl
 // Администратор — как holdsAdmin сервера: действующая роль без ограничений, включён пользователь или нет
 function accKeyAdmin(u){const st=accSrv();return!!u&&accUserRoles(u,false,st).filter(id=>!accExpired(u,id,st)).some(id=>accRole(id,st)?.g.unr)}
 // Кто может выпускать: администратор или роль с правом «Настройка прав пользователей»; ключ администратора — только администратор
-function accMeManagesUsers(){const me=accMe(accSrv());return accKeyAdmin(me)||!!me&&accUserRoles(me,false,accSrv()).filter(id=>!accExpired(me,id,accSrv())).some(id=>(accRole(id,accSrv())?.g.feat||[]).includes("USERS_RIGHTS_SETUP"))}
+let accMeManagesUsers=function(){const me=accMe(accSrv());return accKeyAdmin(me)||!!me&&accUserRoles(me,false,accSrv()).filter(id=>!accExpired(me,id,accSrv())).some(id=>(accRole(id,accSrv())?.g.feat||[]).includes("USERS_RIGHTS_SETUP"))};
+function accMeManagesUsersSet(f){return accMeManagesUsers=f}
 // Фраза с числом: в словаре её нет, английский — здесь же
 function accKeyLimitText(n){return uiLang==="ru"?`У пользователя уже ${n} ${plural(n,"ключ|ключа|ключей")}. Отзовите ненужный ключ, чтобы выпустить новый.`:`The user already has ${n} ${n===1?"key":"keys"}. Revoke a key that you do not need, then issue a new key.`}
 function accKeyIssueWhy(u){

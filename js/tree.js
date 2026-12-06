@@ -560,7 +560,7 @@ function treeNodesKind(r){
   return Object.assign({},r,{items:r.items.map(x=>{const t=handScreen(x.kind);return t==="archive"||t==="folder"||t==="server"||t==="domain"?Object.assign({},x,{kind:t}):x})});
 }
 // Одна страница ветки. Пустая страница с живым nextCursor законна: читаем дальше, пока не наберётся или не кончится
-async function treeLoad(layout,id){
+let treeLoad=async function(layout,id){
   const key=layout+"|"+id;
   const b=treeBr.get(key)||{cursor:null,done:false,busy:false,count:null};
   if(b.busy||b.done)return;
@@ -584,7 +584,8 @@ async function treeLoad(layout,id){
   }catch(e){b.done=true;b.failed=true}
   // Ветку могли перечитать (tree.changed, «Повторить»): время начала скелетона — уже у нового чтения, его не трогаем
   finally{b.busy=false;if(treeBr.get(key)===b||!treeBr.get(key)?.busy)treeSkelAt.delete(key)}
-}
+};
+function treeLoadSet(f){return treeLoad=f}
 const volsDone=new Set();
 async function volsEnsure(a){
   if(hwDone.volumes||volsDone.has(a.id))return;
@@ -704,7 +705,7 @@ function groupCntHtml(id,n){
   const shown=hasSliceContext()?sliceParentCount(id):n;
   return treeUnread(id)?(shown?treeCntHtml(`${shown}+`):""):treeCntHtml(shown);
 }
-function treeMore(id,auto){
+let treeMore=function(id,auto){
   const layout=treeLayout(),b=treeBr.get(layout+"|"+id);
   if(!b||b.busy||b.done)return Promise.resolve();
   // Нажатие рисует сразу («Загрузка…» в строке), дочитанная страница — в кадр. Подгрузку прокруткой (auto) человек не
@@ -712,7 +713,8 @@ function treeMore(id,auto){
   const p=treeLoad(layout,id).then(()=>renderTreeSoon());
   if(auto)renderTreeSoon();else renderTree();
   return p;
-}
+};
+function treeMoreSet(f){return treeMore=f}
 // Прокрутка к концу дерева подгружает то же, что кнопка
 // Строка «Показать ещё» — в окне или чуть ниже него. Уже прокрученная вверх не в счёт: иначе каждая прокрутка ниже
 // неё — и восстановление прокрутки после перерисовки, — дочитывала бы страницу ветки, которую человек миновал (на

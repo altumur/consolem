@@ -144,12 +144,14 @@ function suiFail(why){
 // Новый адрес и новая загрузка: suiSync после gear() открывает страницу заново
 function suiRetry(){suiClose();gear()}
 // Единственная отправка странице: только окну рамки и только на её происхождение (у стенда — "*")
-function suiPost(type,data){
+let suiPost=function(type,data){
   const f=suiFrame;if(!f?.win)return;
   try{f.win.postMessage({proto:SUI_PROTO,type,...data},f.star?"*":f.origin)}catch(e){console.warn("suiPost",e)}
-}
+};
+function suiPostSet(f){return suiPost=f}
 // host шага 2: bridge — мост к механизму (раздел ниже)
-function suiHostInfo(){return{proto:SUI_PROTO,apply:SUI_APPLY,bridge:bridgeHostInfo(!!suiFrame?.readOnly)}}
+let suiHostInfo=function(){return{proto:SUI_PROTO,apply:SUI_APPLY,bridge:bridgeHostInfo(!!suiFrame?.readOnly)}};
+function suiHostInfoSet(f){return suiHostInfo=f}
 function suiTheme(){
   const cs=getComputedStyle(document.documentElement),tokens={};
   SUI_THEME_TOKENS.forEach(t=>{const v=cs.getPropertyValue(t).trim();if(v)tokens[t]=v});

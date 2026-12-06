@@ -652,7 +652,7 @@ function findWalk(id){
 // «Нераспределённые» — узел, который walkAll собирает заново: тот же, если тот же домен и тот же список серверов
 function findSameNode(a,b){return a===b||!!a&&!!b&&a.type==="unalloc"&&b.type==="unalloc"&&a.id===b.id&&a.servers===b.servers}
 function findSame(a,b){return!a||!b?!a===!b:findSameNode(a.n,b.n)&&findSameNode(a.p,b.p)}
-function find(id){
+let find=function(id){
   const X=hwIdxGet();
   let o=X.core.get(id);
   if(!o)o=X.fold.get(id);
@@ -668,7 +668,8 @@ function find(id){
     if(r)o={n:{id,type:"founddev",name:r.discoveredName||r.ip,row:r,domainId:did,online:true},p:foundNode(did)};
   }
   return o;
-}
+};
+function findSet(f){return find=f}
 function norecId(did){return"norec:"+did}
 function norecNode(did){return{id:norecId(did),type:"norec",name:"Без записи",domainId:did,online:true}}
 function norecList(did){return unrecordedCameras(did)}

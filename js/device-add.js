@@ -962,7 +962,7 @@ function changeManualVendor(vendor){
   else if(was&&!isGbtVendor(vendor)&&+m.port===GBT_PORT)m.port=80;
   renderDeviceWizard();
 }
-function detectManualModel(){
+let detectManualModel=function(){
   const m=wizd.manual;
   if(handOf(m,"acfa")||modelAddr(m)||modelNoAddr(m))return;   // у ACFA адреса нет: модель выбирают вручную; у модели со своим адресом модель уже названа
   if(!m.ip||!m.port||!m.vendor){toast("Указать IP, порт и производителя");return}
@@ -979,7 +979,8 @@ function detectManualModel(){
     m.model=r.model;
     renderDeviceWizard();toast("Модель устройства определена");
   }).catch(e=>toast(problemText(e)));
-}
+};
+function detectManualModelSet(f){return detectManualModel=f}
 function addManualDevice(){
   const m=wizd.manual,s=deviceTarget();
   if(!s){toast("Выберите папку");return}
@@ -2155,9 +2156,10 @@ function planSyncRow(row){
   }
   if(planInDrawer())renderDeviceWizardFooter();
 }
-function planIdTaken(id){
+let planIdTaken=function(id){
   return identifierTaken({devices:devicePool},id)||configuredDevices().some(n=>deviceIdentifierValue(n)===id);
-}
+};
+function planIdTakenSet(f){return planIdTaken=f}
 // Камеры лежат в devicePool: адрес, набранный руками или из файла, сверяем и с ними. В другом домене тот же адрес — другая сеть
 function planAddrInPool(row){
   if(row.source==="found"||row.source==="lan"||planNoAddr(row))return false;
