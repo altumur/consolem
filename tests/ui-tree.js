@@ -171,6 +171,39 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(await until(() => accUsersAll().length > 0), "люди — при заходе");
   goApp("hw");
 
+  // Выбор видимой строки меняет только отметку: строки остаются теми же, а итог — как у полной перерисовки
+  setSlice("all"); setGroup("server");
+  open.add(d.id); renderTree();
+  const trow = (id) => document.querySelector(`#tree .n[data-pick="${id}"]`);
+  ok(await until(() => ![...treeBr.values()].some((b) => b.busy) && !!trow(d.servers[1].id)), "строки серверов на месте");
+  const tlook = () => [...document.querySelectorAll("#tree .n")].map((r) => [...r.classList].sort().join(" ") + "|" + (r.dataset.pick || "") + "|" + r.textContent).join("\n");
+  const tFull = () => { const a = tlook(); treeSeen.key = null; renderTree(); return a === tlook(); };
+  const tOn = () => [...document.querySelectorAll("#tree .n.on")].map((r) => r.dataset.pick).join();
+  const [s0, s1] = d.servers;
+  pick(s0.id, { force: true });
+  await until(() => ![...treeBr.values()].some((b) => b.busy) && !treeSoonPending());
+  const keptRow = trow(s1.id);
+  pick(s1.id, { force: true });
+  ok(keptRow.isConnected && trow(s1.id) === keptRow, "выбор видимой строки: строки дерева не заменены");
+  ok(tOn() === s1.id, "выбор видимой строки: отмечена только она: " + tOn());
+  ok(treeSeen.html === treeHtmlNow(), "выбор видимой строки: разметка — нынешнего состояния");
+  ok(tFull(), "выбор видимой строки: дерево — как после полной перерисовки");
+  pick(s0.id, { additive: true }); pick(s1.id, { additive: true });
+  ok(tFull(), "выбор с Ctrl: дерево — как после полной перерисовки");
+  clearTreeSel();
+  // У тома строки нет ни в одном срезе: срез и раскладка остаются, прежняя отметка снята
+  const va = arch.find((a) => (a.vols || []).length);
+  ok(!!va, "том в наборе есть");
+  if (va) {
+    pick(va.id, { force: true });
+    await until(() => ![...treeBr.values()].some((b) => b.busy) && !treeSoonPending());
+    const at = slice + "|" + group(), opened = [...open].sort().join();
+    pick(va.vols[0].id, { force: true });
+    ok(sel === va.vols[0].id && slice + "|" + group() === at && tOn() === "", "выбор тома: срез и раскладка прежние, строка хранилища не отмечена");
+    ok([...open].filter((x) => x !== va.id).sort().join() === opened.split(",").filter((x) => x !== va.id).join(), "выбор тома: раскрытие прежнее");
+    ok(tFull(), "выбор тома: дерево — как после полной перерисовки");
+  }
+
   // Поиск в шапке спрашивает у сервера только устройства, как /devices базы: хранилища и тома не занимают 20 мест
   window.CONSOLEM_TRACE = [];
   goNetQ = "";

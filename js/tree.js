@@ -431,6 +431,34 @@ function treeHtmlKeep(html){
   const r=treeHtmlReady={html,key:treeReadyKey()};
   queueMicrotask(()=>{if(treeHtmlReady===r)treeHtmlReady=null});
 }
+// Выбор строки меняет в разметке дерева только отметку (классы on и mark) двух строк. Тогда строки остаются на месте и
+// меняются их классы: замена тысяч строк ради отметки на large — больше сотни миллисекунд разбора и раскладки.
+// true — готово; false — разметка отличается не только отметкой (или строк в DOM не столько), нужна полная замена.
+// Отметку on ставит и detHostMark прямо в DOM, поэтому on сверяется у всех строк, а не только у изменившихся
+const TREE_ROW='<div class="n ';
+function treeRowCls(s){return s.slice(0,s.indexOf('"')).split(/\s+/).filter(Boolean)}
+function treeRowBare(s){return treeRowCls(s).filter(c=>c!=="on"&&c!=="mark").join(" ")+s.slice(s.indexOf('"'))}
+function treeMarkOnly(treeEl,html,key){
+  const seen=treeSeen;
+  if(app!=="hw"||key!==seen.key||seen.el!==treeEl||!seen.html||seen.html===html)return false;
+  // Отметка меняет длину на несколько знаков. Разница больше — сменились строки (волна поиска, ветка): резать мегабайты незачем
+  if(Math.abs(seen.html.length-html.length)>32)return false;
+  const was=seen.html.split(TREE_ROW),now=html.split(TREE_ROW);
+  if(was.length!==now.length||was[0]!==now[0])return false;
+  const diff=[];
+  for(let i=1;i<now.length;i++)if(was[i]!==now[i]){if(treeRowBare(was[i])!==treeRowBare(now[i]))return false;diff.push(i)}
+  const rows=treeEl.querySelectorAll(".n");
+  if(rows.length!==now.length-1)return false;
+  for(const i of diff)if((rows[i-1].dataset.pick||"")!==(now[i].match(/ data-pick="([^"]*)"/)?.[1]||""))return false;
+  const on=new Set();
+  for(let i=1;i<now.length;i++)if(treeRowCls(now[i]).includes("on"))on.add(rows[i-1]);
+  treeEl.querySelectorAll(".n.on").forEach(el=>{if(!on.has(el))el.classList.remove("on")});
+  on.forEach(el=>el.classList.add("on"));
+  diff.forEach(i=>rows[i-1].classList.toggle("mark",treeRowCls(now[i]).includes("mark")));
+  seen.html=html;
+  flashReapply();
+  return true;
+}
 function treePaint(){const treeEl=document.getElementById("tree");if(!treeEl){ruleIdxDrop();return}
   // Строки выше появляются и пропадают: выбранная, если её было видно, из вида не уходит
   const on=treeEl.querySelector(".n.on"),bx=treeEl.getBoundingClientRect(),keep=on&&on.getBoundingClientRect().bottom>bx.top&&on.getBoundingClientRect().top<bx.bottom;
@@ -447,7 +475,8 @@ function treePaint(){const treeEl=document.getElementById("tree");if(!treeEl){ru
     const ready=pre||drop?null:treeHtmlReady;treeHtmlReady=null;
     const html=ready&&ready.key===treeReadyKey()?(ruleIdxDrop(),treeHtmlReadyCheck(ready.html)):treeHtmlNow();
     const flash=treeFlashKeep(treeEl);
-    paintInto(treeEl,html,`${app}|${slice}|${group()}`,treeSeen);
+    const key=`${app}|${slice}|${group()}`;
+    if(!treeMarkOnly(treeEl,html,key))paintInto(treeEl,html,key,treeSeen);
     treeActsBack(treeEl);
     treeFlashCarry(treeEl,flash);
     treeSkelPaint(treeEl);
@@ -1699,15 +1728,15 @@ export {acfaKinds,apiStream,apiStreamSet,archEnsure,asideSeen,asstFilterQuery,as
   sliceCntsPaint,sliceCount,sliceCountInfo,sliceCountMemo,sliceCounts,sliceCountsAll,sliceCountText,sliceDomOnly,
   sliceEstimate,sliceFoundAll,sliceNum,sliceRead,sliceReadDone,sliceReadKey,sliceReads,sliceSrvCount,sliceUnread,
   statusCount,statusLabel,streamClient,streamClientSet,SVCS_SRV_BATCH,svcsRead,syncDomainChrome,taskYield,
-  toggleDomainPop,toggleFav,toggleFolders,TREE_DOMAIN_BIG,TREE_IC,TREE_OPEN_LS,TREE_SKEL_DELAY,TREE_SKEL_MIN,
+  toggleDomainPop,toggleFav,toggleFolders,TREE_DOMAIN_BIG,TREE_IC,TREE_OPEN_LS,TREE_ROW,TREE_SKEL_DELAY,TREE_SKEL_MIN,
   TREE_SKEL_SHINE,TREE_SOON_LATE_MS,treeActs,treeActsAt,treeActsBack,treeActsBind,treeActsOff,treeActsPtr,treeAdd,
   treeBr,treeChanged,treeCollapseAll,treeCollapseBelow,treeCount,treeDomainBig,treeExpandSiblings,treeFlashAnim,
   treeFlashCarry,treeFlashKeep,treeFlat,treeFocusBack,treeFocusKeep,treeHtmlHas,treeHtmlKeep,treeHtmlNow,
-  treeHtmlReady,treeHtmlReadyCheck,treeLayout,treeLoad,treeLoadSet,treeMenuBtnHtml,treeMore,treeMoreRow,treeMoreSet,
-  treeNeed,treeNodesKind,treeOpenable,treeOpenAllShown,treeOpenAllShownSet,treeOpenBy,treeOpenCur,treeOpenDefault,
-  treeOpenFollow,treeOpenKey,treeOpenLoad,treeOpenOwn,treeOpenRestore,treeOpenSave,treeOpenStore,treeOpenT,treePaint,
-  treeRead,treeReadyKey,treeRenaming,treeReset,treeReveal,treeRowKey,treeRowOfId,treeRowsBelow,treeRowTip,treeSeen,
-  treeSkelAt,treeSkelHold,treeSkelHtml,treeSkelPaint,treeSoonArm,treeSoonAsk,treeSoonClear,treeSoonDisarm,
-  treeSoonPending,treeSoonQ,treeSoonRun,treeTail,treeUnread,treeVirtual,userScrollAt,userScrollMark,VIEW_SCROLLERS,
-  viewState,volsDone,volsEnsure,watchIds,watchLast,watchLastSet,watchMissed,watchMissedSet,watchOpened,watchQ,
-  watchReopen,watchSoon,withSliceCounts};
+  treeHtmlReady,treeHtmlReadyCheck,treeLayout,treeLoad,treeLoadSet,treeMarkOnly,treeMenuBtnHtml,treeMore,treeMoreRow,
+  treeMoreSet,treeNeed,treeNodesKind,treeOpenable,treeOpenAllShown,treeOpenAllShownSet,treeOpenBy,treeOpenCur,
+  treeOpenDefault,treeOpenFollow,treeOpenKey,treeOpenLoad,treeOpenOwn,treeOpenRestore,treeOpenSave,treeOpenStore,
+  treeOpenT,treePaint,treeRead,treeReadyKey,treeRenaming,treeReset,treeReveal,treeRowBare,treeRowCls,treeRowKey,
+  treeRowOfId,treeRowsBelow,treeRowTip,treeSeen,treeSkelAt,treeSkelHold,treeSkelHtml,treeSkelPaint,treeSoonArm,
+  treeSoonAsk,treeSoonClear,treeSoonDisarm,treeSoonPending,treeSoonQ,treeSoonRun,treeTail,treeUnread,treeVirtual,
+  userScrollAt,userScrollMark,VIEW_SCROLLERS,viewState,volsDone,volsEnsure,watchIds,watchLast,watchLastSet,
+  watchMissed,watchMissedSet,watchOpened,watchQ,watchReopen,watchSoon,withSliceCounts};

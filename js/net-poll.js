@@ -558,6 +558,8 @@ function revealSearch(has){
   // Папки устройства называет только полная запись: пока её нет, «не в папке» ещё ничего не значит и «Папки» не трогаем
   const id=sel,node=find(id)?.n;
   if(group()==="folder"&&node?._row&&!node._nf&&!foldersOfDevice(id).length){hwFull(id).then(()=>{if(sel===id&&app==="hw")revealSel()}).catch(()=>{});return"wait"}
+  // У тома строки нет ни в одном срезе (arow строк томов не рисует), кроме своих раскладок системы: перебирать нечего
+  if(node?.type==="vol"&&!slicesFor(TREE_LAYOUTS).some(s=>isLaySlice(s)&&layNode(s.slice(4),id)))return null;
   const was=slice,pref=groupBy.all;
   treeOpenSave();
   let html="";
