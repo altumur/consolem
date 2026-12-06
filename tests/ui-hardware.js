@@ -1,5 +1,6 @@
 /* Сценарии интерфейса: «Оборудование» — карточка устройства через операцию на сервере, «Отменить»,
    переименование в дереве, отказ сервера без связи. Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
   const cam=devicePool.find(n=>n.type==="camera"&&n.name==="Главный вход");
   ok(!!cam&&/^3/.test(cam.id),"камера из API, id — UUID: "+cam?.id);
@@ -86,3 +87,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(cardDiff().length===1&&cam3.rec===want,"черновик на месте: "+cardDiff().map(r=>r.label).join(", "));
   cardReset();
 });
+}

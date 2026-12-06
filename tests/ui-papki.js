@@ -1,6 +1,7 @@
 /* Сценарий прототипа 14: «Папки» меняются только от нажатия, статус переживает смену среза, «Найдено» считает показанное,
    службы видны и в раскладке по папкам.
    Запуск — python3 tools/check_ui.py tests/ui-papki.js */
+with (appScope) {
 UiCheck(async ({ ok, until, sleep }) => {
   const btn = () => document.getElementById("viewBtn");
   // Прототип 29: кнопка в ряду срезов (aria-pressed), неактивная показывает положение; основной — переключатель (aria-checked)
@@ -185,3 +186,4 @@ UiCheck(async ({ ok, until, sleep }) => {
   }
   d.online = true;
 });
+}

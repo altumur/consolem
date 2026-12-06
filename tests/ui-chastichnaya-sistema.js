@@ -6,6 +6,7 @@
    Е — итог форматирования тома по операции, сервер без связи (111531Z);
    Ж — «Переименовать» по writable и отказ NOT_SUPPORTED (111532Z).
    Возможности системы подменяются в CAPS.operations и возвращаются в finally. */
+with (appScope) {
 UiCheck(async ({ ok, until, sleep, confirmWith, absent }) => {
   if (typeof renameWhy !== "function") { absent("renameWhy"); return; }
   const main = () => document.getElementById("main");
@@ -214,3 +215,4 @@ UiCheck(async ({ ok, until, sleep, confirmWith, absent }) => {
     }
   }
 });
+}

@@ -1,6 +1,7 @@
 /* Сценарий интерфейса: поток при двух экземплярах консоли, ADR-0112 доп. (12) п. 2. PUT наблюдения пришёл не туда — 404:
    форма переоткрывает поток со списком в запросе и перечитывает кэш. На стенде второй экземпляр настоящий,
    POST /test/stream-elsewhere, на встроенном сервере служебных операций нет, 404 подставляется. Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until, sleep }) => {
   goApp("hw");
   ok(await until(() => streamClient), "поток открыт");
@@ -65,3 +66,4 @@ UiCheck(async ({ ok, until, sleep }) => {
   apiStream.reopen = realReopen;
   delete window.CONSOLEM_TRACE;
 });
+}

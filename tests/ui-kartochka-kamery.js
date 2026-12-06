@@ -3,6 +3,7 @@
    ONVIF» с NAT, режимом совместимости и строкой «Время камеры», окно «Указать на карте» у «Геолокации».
    Значения и пределы — из схем видов (KINDS, nodeProps), сеть тесту не нужна: без карты окно показывает текст вместо неё.
    index.html — из прототипа 121. Запуск: python3 tools/check_ui.py tests/ui-kartochka-kamery.js */
+with (appScope) {
 UiCheck(async ({ ok, until, sleep, absent }) => {
   if (typeof camIdentSw !== "function") return absent("переключателей камеры (camIdentSw, из прототипа 121)");
   const NAT = "30000013-0000-4000-8000-000000000000"; // «1. Главный вход», нативный драйвер, микрофон и динамик
@@ -155,3 +156,4 @@ UiCheck(async ({ ok, until, sleep, absent }) => {
   cardReset();
   ok(await until(() => !rows().length), "«Сбросить» очистил план");
 });
+}

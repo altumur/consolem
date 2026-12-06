@@ -1,4 +1,5 @@
 /* Сценарий интерфейса: домен шире кластера — приём с отпечатком, камера без закреплённого сервера, приёмник записи, камера за NAT, домен без серверов. */
+with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
   // Прототип с планом камеры (camPlanRows): правка ждёт «Применить» — сценарий применяет план и ждёт итога.
   // В index.html правка уже на сервере, и planApply ничего не делает
@@ -191,3 +192,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(/другого кластера/.test(problemText({ problem: { code: "OTHER_CLUSTER", params: { url: "x" } } })), "другой кластер: словами");
   ok(/не отвечает/.test(problemText({ problem: { code: "DEVICE_OFFLINE" } })), "камера не отвечает, а не сервер");
 });
+}

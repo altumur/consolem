@@ -3,6 +3,7 @@
    по maxPerUser, выпуск: секрет и адрес RTSPS один раз, в списке секрета нет; предел — кнопка выключена с причиной; отзыв с вводом
    числа и отсчётом с «Отменить»; окно секрета закрывает только «Готово», после него секрета в странице нет. Конец срока за 14 дней — метка и строка «Проверки». Без listAccessKeys — ни раздела, ни вкладки, ни ссылки в карточке
    RTSP-сервера; без createAccessKey и revokeAccessKey — нет кнопок. Запуск — tools/check_ui.py --page <файл> tests/ui-klyuchi-dostupa.js */
+with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
   if (typeof accKeysLoad !== "function") { ok(true, "ключей доступа на этой странице нет: проверять нечего"); return; }
   const G = "90000014-0000-4000-8000-000000000000";
@@ -140,3 +141,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
     ops.forEach((o) => CAPS.operations.add(o));
   }
 });
+}

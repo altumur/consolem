@@ -1,5 +1,6 @@
 /* Сценарии интерфейса: поиск в сети и мастер добавления (найденные, вручную), детекторы камеры, вкладка
    «Сеть». Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
   const pageErrors = [];
   window.addEventListener("error", (e) => pageErrors.push(e.message));
@@ -132,3 +133,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(fr2.name === "Камера — введено" && fr2.user === "admin" && fr2.pass === "secret", "введённое на месте");
   ok(!open.has(foundId(did)), "свёрнутое осталось свёрнутым");
 });
+}

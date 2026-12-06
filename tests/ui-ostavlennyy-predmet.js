@@ -2,6 +2,7 @@
    det-761; Axxon One doc 292178): что искать (lostObjectType), классы, свои исключения (extraZones, type: ex),
    предупреждение, если трекер не ищет оставленные предметы (detectUnattendedObjects), и поля трекера профиля
    vms.detector/1 1.6 (autoSensitivity, longTimeUnattended, longTimeIdleSec). Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until, sleep, absent }) => {
   // Перенесено из прототипа 110. Старая страница без поддетектора «Оставленный предмет» — absent
   if (typeof dwSubLost !== "function") { absent("поддетектора «Оставленный предмет» (dwSubLost)"); return; }
@@ -152,3 +153,4 @@ UiCheck(async ({ ok, until, sleep, absent }) => {
   await apply();
   ok(!(await uiRec(s2.id)).extraZones, "исключение снято на сервере");
 });
+}

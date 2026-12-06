@@ -1,5 +1,6 @@
 /* Сценарии интерфейса: выгрузка записей — удаление задания с отсчётом (задание помечено и закрыто на время отсчёта, один
    DELETE) и выбор камер заказа по профилю vms.camera/1 (вид плагина среди камер). Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until, sleep, confirmWith }) => {
   const cam = devicePool.find((n) => n.type === "camera" && n.online !== false && !!n.name);
 
@@ -219,3 +220,4 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
     expRepaint();
   }
 });
+}

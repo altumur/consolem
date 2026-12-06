@@ -4,6 +4,7 @@
    «Найденные устройства» — команда вида с итогом items[] и дочерний вид (children) — общее правило, без имени плагина:
    «Найти устройства», таблица с поиском, «Уже добавлено», «Добавить отмеченные: N» создаёт дочерние объекты сразу.
    Запуск — tools/check_ui.py */
+with (appScope) {
 UiCheck(async ({ ok, until, sleep }) => {
   if (typeof pluginAddOpen !== "function") { ok(true, "плагина на сервере на этой странице нет: проверять нечего"); return; }
   const S = "20000001-0000-4000-8000-000000000000";
@@ -339,3 +340,4 @@ UiCheck(async ({ ok, until, sleep }) => {
   const cam = [...find(S).n.devices || []].find((d) => !discAction(nodeKind(d)));
   if (cam) { pick(cam.id, { force: true }); ok(!card(), "у объекта без такой команды блока нет"); }
 });
+}

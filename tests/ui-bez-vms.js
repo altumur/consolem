@@ -4,6 +4,7 @@
    Сервер без layouts (старый бэкенд) — прежние шесть срезов: slicesFor(null). Набор — FIXTURE_OF в tests/selftest.js.
    Сценарий пришёл с прототипом 79 (index_79_mehanizm-bez-vms.html, удалён), теперь проверяет index.html.
    Охрана slicesFor, appsFor и autoRef — для прототипов, скопированных с index.html до переноса; на index.html она — сбой (absent). */
+with (appScope) {
 UiCheck(async ({ ok, until, absent }) => {
   if (typeof slicesFor !== "function") { absent("срезов от раскладок (slicesFor)"); return; }
   const tree = () => document.getElementById("tree");
@@ -286,3 +287,4 @@ UiCheck(async ({ ok, until, absent }) => {
     ok(!/охран/.test(why) && /не проверяет это условие/.test(why) && /agent\.busy/.test(why) && /Агент поддержки/.test(why), "cond.devices: notSupported — своим текстом, незнакомый код — как есть: " + why);
   } finally { autoRef(REF_LAST, KINDS); }
 });
+}

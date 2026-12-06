@@ -1,6 +1,7 @@
 /* Прототип 25, единый мастер создания: окно не закрывается случайно, черновик, отмена, пароль не в браузере, доведение до конца.
    Запуск:
    python tools/check_ui.py tests/ui-edinyy-master.js */
+with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
   const d = domains[0];
   const wiz = () => document.getElementById("wiz");
@@ -367,3 +368,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(!document.getElementById("bmodal").classList.contains("open"), "правило: крестик закрывает окно");
   wzDrop("rule");
 });
+}

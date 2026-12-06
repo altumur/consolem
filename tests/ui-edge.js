@@ -2,6 +2,7 @@
    Страница хранилища: постоянная репликация (PATCH replication, камерам режим ставит сервер), предел скорости, исключённые камеры
    регистратора, проверки носителя, ручной забор периода (archive-fetch), состояние и пропуски, правила репликации. Общий вид
    у сервера и домена, вкладка архива с групповой настройкой, строка в «Периферии», событие replication.changed. Запуск — tools/check_ui.py */
+with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
   const devices = await uiDevices();
   const main = () => document.getElementById("main");
@@ -278,3 +279,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   await new Promise((r) => setTimeout(r, 400));
   ok(!edgeOwnDone.has(CAM.off), "экран хранилищ закрыт: владелец снят с «уже прочитано», вкладка камеры прочитает заново");
 });
+}

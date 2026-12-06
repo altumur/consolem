@@ -3,6 +3,7 @@
    (savedOnDevice: false) рамка номера пунктиром и подсказка говорит, что положения нет; «Записать положение» пишет его без
    вопроса, и метка уходит. Кнопки «Диафрагма» шлют аренду с полем iris. На странице без вкладки «PTZ» сценарий ничего не
    проверяет. Запуск: python3 tools/check_ui.py tests/ui-ptz-preset-pos.js */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   if (typeof presetTip !== "function") { ok(true, "положения пресета на странице нет: прототип скопирован с index.html до F39"); return; }
   const CAM = "30000013-0000-4000-8000-000000000000";
@@ -39,3 +40,4 @@ UiCheck(async ({ ok, until }) => {
     window.dispatchEvent(new MouseEvent("mouseup"));
   } finally { API.put = put; }
 });
+}

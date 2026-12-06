@@ -1,5 +1,6 @@
 /* Сценарий интерфейса: добавление серверов одним окном — один вход, один список, два шага («Какие серверы», «Проверка»),
    сверка отпечатков и пачкой. На страницах без окна сценарий ничего не проверяет. */
+with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
   if (typeof openAddServers !== "function") {
     ok(true, "на этой странице окна ещё нет");
@@ -149,3 +150,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   // Под самопроверкой показа нет
   if (/[?&]selftest/.test(location.search)) ok(!document.querySelector(".tour-offer"), "под самопроверкой показа нет");
 });
+}

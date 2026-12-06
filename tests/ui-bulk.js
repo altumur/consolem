@@ -1,6 +1,7 @@
 /* Сценарии интерфейса: правка выборки одной операцией на сервере (выключить, режим записи, учётные данные,
    папка, детектор), пауза, исключение камер сервера без связи, групповое удаление с вводом числа и отсчётом.
    Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
   goApp("hw");
   const online = (c) => !hasNoSignal(srv(c.id));
@@ -115,3 +116,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const gen = cpChangesGeneric(cam, [cam2], new Set(["creds"])).find((s) => s.key === "creds");
   ok(!gen || gen.ops.every((o) => o.api && !("password" in o.api.set)), "«Применить к другим» — тоже без маски");
 });
+}

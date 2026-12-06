@@ -4,6 +4,7 @@
    A37: объект СКУД (вид acfa) и SIP-устройство (вид ipsrv) стоят под сервером: сервер выбирают в плане, «Применить» шлёт serverId,
    раскладка «По серверам» ставит их под сервер, карточка объекта СКУД показывает «Сервер».
    Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until, confirmWith, absent }) => {
   // ── A37: данные демо и раскладка «По серверам» — от набора и сервера, идут и на index.html ──
   const sipOld = "30000078-0000-4000-8000-000000000000";
@@ -321,3 +322,4 @@ UiCheck(async ({ ok, until, confirmWith, absent }) => {
   }
   API.post = realPost;
 });
+}

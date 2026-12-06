@@ -1,5 +1,6 @@
 /* Сценарии интерфейса: права — ссылки на «Оборудование», черновик и «Применить» пакетом, отказ сервера,
    удаление с вводом числа и отсчётом, синхронизация каталога. Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
   goApp("acc");
   const toastText = () => document.getElementById("tt")?.textContent || "";
@@ -285,3 +286,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(sent.retryClusters[0] === "Кластер2" && !sent.changes.length, "повтор идёт только на кластер");
   API.post = realPost;
 });
+}

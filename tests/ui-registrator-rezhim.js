@@ -1,6 +1,7 @@
 /* Сценарии интерфейса: «Отправлять настройки устройству» у регистратора (профиль vms.camera/1 1.12, запрос владельца 151202Z,
    п. 3). Переключатель пишет streamsMode только в черновик регистратора: план — один шаг patch регистратора, шагов камер нет.
    Режим камер ставит сервер, у камеры-канала streamsMode только для чтения. Запуск — tools/check_ui.py */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   const ips = [...unitProps.keys()].map((id) => find(id)?.n).find((n) => n && n.type === "ipsrv" && !isRtspVendor(n.vendor || "") && ipsrvCameras(n).length >= 2 && streamsModeOf(n) !== "console");
   ok(!!ips, "есть регистратор не RTSP с камерами, режим «device»");
@@ -54,3 +55,4 @@ UiCheck(async ({ ok, until }) => {
   ok(JSON.stringify(c0.xprops || {}) === had, "сброс канала без признака не пишет черновик камеры");
   ok(/Чтобы сбросить камеру к умолчаниям|To reset the camera to defaults/.test(document.getElementById("tst")?.textContent || ""), "подсказка: включить признак у регистратора");
 });
+}

@@ -1,5 +1,6 @@
 /* Сценарии интерфейса: домены, серверы, папки — создать, переименовать, добавить в домен и исключить,
    групповое исключение с «Отменить», опрос адресов, удаление с вводом числа и отсчётом. Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
   goApp("hw");
   // Блок «Общие» домена VMS: заголовок — подпись вида области («Домен»; у оркестратора — «Рабочее пространство», ui-bez-vms.js).
@@ -171,3 +172,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const srvs=(await uiRecs({kind:"server",domainId:d1.id})).filter(x=>!x.allocated).length;
   ok(domainById(d1.id).unallocServers.length===srvs&&srvs>=moved,"серверы перенесены нераспределёнными: "+srvs);
 });
+}

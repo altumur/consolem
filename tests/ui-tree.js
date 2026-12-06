@@ -1,4 +1,5 @@
 /* Сценарий интерфейса: кэш неполный, дерево и поиск по запросу на обычном наборе. Без дочитывания: так форма работает всегда. */
+with (appScope) {
 window.UI_RAW_CACHE = true;
 UiCheck(async ({ ok, until, confirmWith }) => {
   const d = domains[0];
@@ -187,3 +188,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   delete window.CONSOLEM_TRACE;
 });
 function accUsersAll() { return accSt().users; }
+}

@@ -1,6 +1,7 @@
 /* Прототип 19, раздел «Хранилища»: таблица, дерево, один диалог создания. Запуск:
    python tools/check_ui.py tests/ui-hranilishcha.js */
 // Без чтения кэша до конца: страница работает так, как у пользователя
+with (appScope) {
 window.UI_RAW_CACHE = true;
 UiCheck(async ({ ok, until, confirmWith }) => {
   const dom = scopedDomains()[0];
@@ -224,3 +225,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(slice !== "arch" && tab === "srvs", "вкладка вне среза: другой раздел, эта вкладка");
   setSlice("arch");
 });
+}

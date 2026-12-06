@@ -1,4 +1,5 @@
 /* Сценарий интерфейса: раздел «Обучение» и учебный режим. Запуск — tools/check_ui.py tests/ui-learn.js */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   // Сборка без обучения (tools/build_webui.py --without-learn): раздела нет, каталог сборки — пустой с признаком
   if (!window.Tour) {
@@ -269,10 +270,10 @@ UiCheck(async ({ ok, until }) => {
   const wf = open(wq, false);
   // appReady — обещание, оно истинно сразу. Темы заводит assets/tour-demos.js, последний скрипт страницы: под нагрузкой
   // запуск приложения кончается раньше, чем он выполнился. Ждать конца запуска и тем, иначе learnPlay не найдёт главу
-  ok(await until(() => wf.contentWindow?.appReadyDone && wf.contentWindow.learnPlay && wf.contentWindow.Tour?.find(T0.id), 60000), "рабочая страница открылась");
+  ok(await until(() => wf.contentWindow?.appReadyDone && wf.contentWindow.appScope.learnPlay && wf.contentWindow.Tour?.find(T0.id), 60000), "рабочая страница открылась");
   const ww = () => wf.contentWindow, wd = () => wf.contentDocument;
   const searchWas = ww().location.search;
-  ww().learnPlay(T0.id, T0.chapters[1].id);
+  ww().appScope.learnPlay(T0.id, T0.chapters[1].id);
   ok(wd().getElementById("confirm").classList.contains("open"), "в рабочей вкладке — предупреждение");
   wd().getElementById("confirmOk").click();
   ok(await until(() => ww()?.Tour?.demo && wd().querySelector(".tour-mode") && wd().querySelector(".tour-panel"), 60000), "та же вкладка: показ с полосой учебного режима");
@@ -280,7 +281,7 @@ UiCheck(async ({ ok, until }) => {
     const sq = new URLSearchParams(ww().location.search);
     ok([...sq.keys()].every((k) => ["tour", "ch", "demo", "play", "lang"].includes(k)) && !sq.has("assist") && !sq.has("fixture") && !sq.has("keep"), "в адрес показа не перешли assist, fixture и другие рабочие параметры: " + ww().location.search);
     ok(/Учебные данные/.test(wd().querySelector(".tour-mode").textContent), "полоса «Учебные данные» видна");
-    ok(ww().asstServiceUrl() === "", "в показе внешней службы нет");
+    ok(ww().appScope.asstServiceUrl() === "", "в показе внешней службы нет");
     wd().querySelector(".tour-mode button").click();
     ok(await until(() => ww()?.appReady && !ww().Tour.demo && ww().location.hash === "" && wd().querySelector("#tree .n.on"), 60000), "выход: обычная страница");
     ok(ww().location.search === searchWas && ww().location.pathname === new URL(wf.src).pathname, "выход вернул прежний рабочий адрес: " + ww().location.search);
@@ -327,16 +328,16 @@ UiCheck(async ({ ok, until }) => {
   const af = open(`tour=${T0.id}&ch=${T0.chapters[0].id}&demo=${T0.chapters[0].to}&assist=${encodeURIComponent(SVC)}`, false);
   ok(await until(() => af.contentWindow?.appReady && af.contentDocument.querySelector(".tour-mode"), 60000), "учебный режим с ?assist= открылся");
   const aw = af.contentWindow;
-  if (aw?.asstServiceUrl) {
+  if (aw?.appScope.asstServiceUrl) {
     // asstMode — «let asstMode = function» (подменяемая функция, Э6): в свойства окна не попадает, берём из его области имён
-    ok(aw.asstServiceUrl() === "" && aw.eval("asstMode")(null) === "off", "учебный режим: ?assist= не включает службу");
+    ok(aw.appScope.asstServiceUrl() === "" && aw.appScope.asstMode(null) === "off", "учебный режим: ?assist= не включает службу");
     const m = aw.document.createElement("meta");
     m.name = "consolem-assist";
     m.content = SVC;
     aw.document.head.append(m);
-    ok(aw.asstServiceUrl() === "", "учебный режим: метка consolem-assist не включает службу");
+    ok(aw.appScope.asstServiceUrl() === "", "учебный режим: метка consolem-assist не включает службу");
     aw.document.querySelectorAll(".tour-block,.tour-panel").forEach((e) => e.remove());
-    aw.asstOpen("");
+    aw.appScope.asstOpen("");
     const ta = aw.document.getElementById("asstText");
     ta.value = "сколько камер";
     ta.dispatchEvent(new aw.Event("input", { bubbles: true }));
@@ -352,3 +353,4 @@ UiCheck(async ({ ok, until }) => {
   if (openWas == null) localStorage.removeItem(TREE_OPEN_LS); else localStorage.setItem(TREE_OPEN_LS, openWas);
   goApp("hw");
 });
+}

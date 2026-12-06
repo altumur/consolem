@@ -1,4 +1,5 @@
 /* Сценарии интерфейса: виды устройств, которые находит сервер, карточки только для чтения. Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
   // Прототип с планом камеры (camPlanRows): правка ждёт «Применить» — сценарий применяет план и ждёт итога.
   // В index.html правка уже на сервере, и planApply ничего не делает
@@ -461,3 +462,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
     document.querySelector("#confirm .btn:not(.pri), #confirmCancel")?.click();
   }
 });
+}

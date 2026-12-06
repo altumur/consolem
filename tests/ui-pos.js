@@ -1,6 +1,7 @@
 /* Сценарии интерфейса: карточка POS-устройства (источник событий, контракт 0.5.0): камеры титров и зона на каждой, вид титров,
    разбор чека, подсветка слов с флажками, строки от кассы, приём и разбор данных. Всё — свойства вида eventsrc и
    GET /units/{uid}/pos/raw; устаревший cameraId сервер держит равным первой камере. Запуск — tools/check_ui.py */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   const devices = await uiDevices();
   const src = devices.find((d) => d.type === "eventsrc");
@@ -162,3 +163,4 @@ UiCheck(async ({ ok, until }) => {
     DEVICE_PATCH.add("overlays");
   }
 });
+}

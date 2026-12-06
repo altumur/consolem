@@ -1,4 +1,5 @@
 /* Сценарий интерфейса: закладка «Топология» у домена и сервера. Домен, кластер, сервер, устройств нет. */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   const d = domains[0];
   goApp("hw");
@@ -79,3 +80,4 @@ UiCheck(async ({ ok, until }) => {
   ok(!G7.g.nodes.some((n) => n.kind === "cluster") && G7.g.nodes.some((n) => n.kind === "server"), "один кластер — уровня нет, серверы на домене");
   goTab("gen");
 });
+}

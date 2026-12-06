@@ -1,6 +1,7 @@
 /* Сценарии интерфейса: хранилища и тома — создать с первым томом, добавить том, правка карточек хранилища
    и тома через операцию, черновик при чужой правке, форматирование, проверка подключения, удаление тома и
    хранилища с вводом числа и отсчётом. Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
   goApp("hw");
   const toastText = () => document.getElementById("tt")?.textContent || "";
@@ -245,3 +246,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(await until(() => !archById(ga.id), 30000), "хранилище группы удалено");
   API.del = realDel; API.post = realPost;
 });
+}

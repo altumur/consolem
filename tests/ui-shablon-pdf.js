@@ -1,5 +1,6 @@
 /* «Опции → Шаблон экспорта» (из прототипа 130, пробелы B20 и F87): черновик с «Применить» и «Сбросить», файлы через
    POST /files, ссылка на файл сервера, шрифты сервера, места блоков по умолчанию, домен без связи, окно «Шаблон экспорта». */
+with (appScope) {
 UiCheck(async ({ ok, until, sleep, absent }) => {
   if (typeof xpUI !== "function") return absent("страницы «Шаблон экспорта» (xpUI, из прототипа 130)");
   const open = async () => {
@@ -127,3 +128,4 @@ UiCheck(async ({ ok, until, sleep, absent }) => {
     xpDomSet(d.id);
   } else ok(true, "домена без связи в наборе нет — шаг пропущен");
 });
+}

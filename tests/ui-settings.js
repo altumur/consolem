@@ -1,4 +1,5 @@
 /* Сценарии интерфейса: опции, лицензии, журнал. Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   // Опции — свойства домена (профили vms.domain.*/1) и политика входа (/access/policy); устаревший /settings консоль не
   // вызывает (запрос владельца 151202Z, п. 5)
@@ -82,3 +83,4 @@ UiCheck(async ({ ok, until }) => {
   unspy.forEach((f) => f());
   ok(!calls.some((c) => / \/settings\b/.test(c)), "раздел «Опции» не вызывает /settings: " + calls.filter((c) => /settings/.test(c)).join(", "));
 });
+}

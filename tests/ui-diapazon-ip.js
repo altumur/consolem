@@ -6,6 +6,7 @@
    у источника событий адрес может быть именем хоста; у ACFA полей адреса нет; Enter в поле адреса — «Определить»;
    вставка «первый-последний» включает «Несколько устройств»; строка плана проверяет адрес и порт.
    Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until, absent }) => {
   // Охрана manualRangeIps — для прототипов, скопированных с index.html до переноса; на index.html она — сбой (absent)
   if (typeof manualRangeIps !== "function") { absent("режима «Несколько устройств» (manualRangeIps)"); return; }
@@ -169,3 +170,4 @@ UiCheck(async ({ ok, until, absent }) => {
   closeWizard();
   addPlan.rows = [];
 });
+}

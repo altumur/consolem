@@ -3,6 +3,7 @@
    создаёт сервер (Rule.auto). Без неё флага нет, правило создаёт консоль (у правила нет auto): с ruleSteps — шагом createRule
    операции, без ruleSteps — запросом POST /rules после операции. Камера — камера хранилища на вкладке
    «Камеры», режим «По движению» в строке таблицы. Запуск — tools/check_ui.py */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   if (typeof autoRulesOn !== "function") { ok(true, "возможности autoRules на этой странице нет: проверять нечего"); return; }
   // Хранилище на сервере на связи: шаги камер идут через сервер
@@ -235,3 +236,4 @@ UiCheck(async ({ ok, until }) => {
     ["autoRules", "ruleSteps"].forEach((f) => (had.includes(f) ? CAPS.features.add(f) : CAPS.features.delete(f)));
   }
 });
+}

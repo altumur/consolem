@@ -4,6 +4,7 @@
    «Отменить» и «Сбросить» возвращают значения, «Применить» пишет их на сервер. Блок параметров PTZ драйвера правится без
    «Отправлять настройки устройству» (полей x-dev в нём нет). На странице без вкладки «PTZ» сценарий ничего не проверяет.
    Запуск: python3 tools/check_ui.py tests/ui-ptz-vkladka.js */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   if (typeof camPtzHtml !== "function") { ok(true, "вкладки «PTZ» на странице нет: прототип скопирован с index.html до переноса"); return; }
   const CAM = "30000013-0000-4000-8000-000000000000"; // «1. Главный вход», PTZ
@@ -87,3 +88,4 @@ UiCheck(async ({ ok, until }) => {
   ok(srv.properties.ptzSource === "port" && srv.properties.ptzPort?.port === "COM1" && srv.properties.ptzProtocol === "Pelco-D", "телеметрия на сервере");
   ok(await until(() => main().querySelector(".ptz-off") && !main().querySelector("[data-preset]")), "PTZ выключен: управления нет, слова почему");
 });
+}

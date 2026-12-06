@@ -4,6 +4,7 @@
    F17 — «Каналы» у General Device (Axis, Bosch) и у RTSP из данных вида; F20 — Interop: адрес, порт 554 и 80;
    F26 — значок и строка плана об общем драйвере. На странице без ветки модели (index.html) сценарий себя пропускает.
    Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   if (typeof modelSchema !== "function") {
     ok(true, "ветки модели на этой странице нет: сценарий пропущен");
@@ -257,3 +258,4 @@ UiCheck(async ({ ok, until }) => {
   ok(!!cand, "в найденных есть Axis General Device");
   ok(cand && deviceResultCard(cand).includes("dev-warn-ic"), "карточка найденного устройства: значок общего драйвера");
 });
+}

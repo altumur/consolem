@@ -1,6 +1,7 @@
 /* Прототип 26: единый выбор на вкладках «Оборудования» и раскрытие дерева. Запуск:
    python tools/check_ui.py tests/ui-vybor.js */
 // Без чтения кэша до конца: страница работает так, как у пользователя
+with (appScope) {
 window.UI_RAW_CACHE = true;
 UiCheck(async ({ ok, until, sleep }) => {
   const tree = () => document.getElementById("tree");
@@ -162,3 +163,4 @@ UiCheck(async ({ ok, until, sleep }) => {
   setSlice("cam");
   ok(!selMode, "смена вкладки не включает режим выбора");
 });
+}

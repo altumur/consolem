@@ -3,6 +3,7 @@
    видов (AssistWorld: kinds, units), шаг плана — {uid, version, patch} (AssistPlanItem), отбор — фильтры GET /units. Метка ставится на время
    сценария: в index.html её нет. На стенде (?api=, сборка консоли) служба не работает, и это тоже проверяется.
    Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   const SVC = "https://assist.example.test", CODE = "k0d-DOSTUPA";
   const params = new URLSearchParams(location.search);
@@ -638,3 +639,4 @@ UiCheck(async ({ ok, until }) => {
   asstCodeWanted = false;
   window.fetch = realFetch;
 });
+}

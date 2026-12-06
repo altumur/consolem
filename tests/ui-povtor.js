@@ -2,6 +2,7 @@
    повтор отправляет её заново (POST /operations), а не /operations/pending/retry-failed (F8). Кнопка «Повторить» на
    карточке и «Повторить неудачные» в отчёте — по одному условию: без retryFailedOperation повтора шагов операции на сервере
    нет (F7). Запуск — tools/check_ui.py */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   goApp("hw");
   await until(() => !bq || bq.finished);
@@ -96,3 +97,4 @@ UiCheck(async ({ ok, until }) => {
     renderRailStatus();
   }
 });
+}

@@ -1,4 +1,5 @@
 /* Сценарий интерфейса: чат ассистента в своей панели. Запуск — tools/check_ui.py tests/ui-chat.js */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   const el = (id) => document.getElementById(id);
   const btn = () => el("hdAsst");
@@ -569,3 +570,4 @@ UiCheck(async ({ ok, until }) => {
   asstClose();
   localStorage.removeItem(ASST_STORE);
 });
+}

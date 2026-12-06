@@ -3,6 +3,7 @@
    прочитал capabilities из GET /reference и не показывает неподдержанное: второй домен, поиск в сети,
    лицензии, тома сверх первого, шифрование, роль и сеть сервера, прочие виды устройств. Поддержанное
    работает как обычно. Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   goApp("hw");
   const hidden = (el) => !!el && getComputedStyle(el).display === "none";
@@ -111,3 +112,4 @@ UiCheck(async ({ ok, until }) => {
   const nr = await API.post("/units", { items: [{ kind: "domain", name: "Второй", parentId: null, properties: {} }] }).then((r) => r.failed[0]?.code || (r.done.length ? "создан" : null), (e) => e?.problem?.code);
   ok(nr === "NOT_SUPPORTED", "POST /units домена — NOT_SUPPORTED: " + nr);
 });
+}

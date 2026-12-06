@@ -1,6 +1,7 @@
 /* Сценарий интерфейса: живое видео. Закладка «Просмотр» только у камер, клиент WHEP на подставном шлюзе: повторы и отбой V/08.3,
    выбор потока и сети, другая сеть, другой кластер, H.265, уход с закладки. Воспроизведение идёт в настоящем времени
    только на стенде (виртуальные часы check_ui ICE не ждут); мышью и с кадрами — tools/check_live.py. */
+with (appScope) {
 UiCheck(async ({ ok, until, sleep, confirmWith }) => {
   const stub = window.ConsolemWhepStub;
   const main = () => document.getElementById("main");
@@ -267,3 +268,4 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
     goTab("gen");
   }
 });
+}

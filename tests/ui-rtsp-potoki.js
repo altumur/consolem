@@ -3,6 +3,7 @@
    со своим адресом. На вкладке «Видео» у потока — поле «Адрес RTSP»; пустое поле — поток идёт по адресу камеры.
    На странице без свойства rtspUrl у вида stream сценарий ничего не проверяет.
    Запуск: python3 tools/check_ui.py tests/ui-rtsp-potoki.js */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   if (typeof rtspUrlsSplit !== "function" || !cvSrvOk("rtspUrl")) { ok(true, "адресов RTSP у потоков на странице нет: страница скопирована с index.html до пробела AX1"); return; }
   const CAM = "30000041-0000-4000-8000-000000000000"; // «Запасной вход»: потоки «Основной» и «Второй» (…/102)
@@ -47,3 +48,4 @@ UiCheck(async ({ ok, until }) => {
   const s = await streams();
   ok(s.some(([n, u]) => n === "Поток 2" && u === "rtsp://h/sub") && s.some(([n, u]) => n === "Поток 3" && u === "rtsp://h/third"), "«Поток 2» и «Поток 3» со своими адресами");
 });
+}

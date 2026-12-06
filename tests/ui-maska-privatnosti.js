@@ -5,6 +5,7 @@
    подсказки в правах роли. Маска — свойство камеры privacyMasks (контракт 0.17.0): «Добавить в план» кладёт её в черновик вкладки,
    на сервер — по «Применить» (из прототипа 124; на прототипе до переноса — «Сохранить маску» сразу).
    Запуск: python3 tools/check_ui.py tests/ui-maska-privatnosti.js */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   ok(typeof pmSecHtml === "function", "на странице есть раздел «Маска приватности»");
   if (typeof pmSecHtml !== "function") return;
@@ -197,3 +198,4 @@ UiCheck(async ({ ok, until }) => {
   ["Маска приватности", "Как видит оператор", "Открыть опцию «Маска приватности»", "Просмотр видео без масок приватности", ACC_FEAT_NOTE.ALLOW_SHOW_PRIVACY_VIDEO_IN_ARCHIVE, pmHint(find(CAM).n)]
     .forEach((t) => ok(!!window.I18N_EN?.[t], `английский текст есть: «${t.slice(0, 40)}»`));
 });
+}

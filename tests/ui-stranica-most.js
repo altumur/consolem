@@ -16,6 +16,7 @@
    просмотром: 403 сервера у команды и PERMISSION_DENIED моста у черновика).
    Мост шага 2 есть в index.html (перенесён из прототипа 81). В прототипе, сделанном до переноса (у него свой
    assets/i18n-en-NN.js), моста может не быть: там проверять нечего. */
+with (appScope) {
 UiCheck(async ({ ok, until, sleep, confirmWith }) => {
   // Прототип узнаём по имени его файла английских текстов: check_ui.py и самопроверка открывают страницу под другим именем
   const protoFile = [...document.querySelectorAll("script[src]")].map((x) => x.getAttribute("src")).find((x) => /i18n-en-\d+\.js$/.test(x));
@@ -950,3 +951,4 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
     window.CONSOLEM_TRACE = null;
   }
 });
+}

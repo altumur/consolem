@@ -1,4 +1,5 @@
 /* Сценарий интерфейса: «Автоматизация» → «Между камерами», документ V/07.5 отдельно от правил. */
+with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
   goApp("rules");
   const inTree = () => document.querySelector('#tree [data-go="rule:between"]');
@@ -48,3 +49,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   await confirmWith(1);
   ok(await until(() => SCEN.doc.items.length === 0, 15000), "снят после отсчёта");
 });
+}

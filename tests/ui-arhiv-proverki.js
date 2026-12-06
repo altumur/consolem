@@ -4,6 +4,7 @@
    архива больше нет — ошибка формы; обязательное поле без значения — ошибка. Переменные {successRecordCheck} и
    {failureRecordCheck} (templateVars[].checks) — только в ветках такой проверки: меню {…} и проверка неизвестных переменных.
    Правило сохраняется, сервер отдаёт params обратно. Запуск — tools/check_ui.py --page <файл> tests/ui-arhiv-proverki.js */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   if (typeof ckFields !== "function") { ok(true, "параметров шага check по каталогу на этой странице нет: проверять нечего"); return; }
   const CAM2 = "30000013-0000-4000-8000-000000000000";
@@ -97,3 +98,4 @@ UiCheck(async ({ ok, until }) => {
   ok(sv.steps[0].control === "check" && sv.steps[0].params?.archiveId === A.id, "params.archiveId на сервере: " + JSON.stringify(sv.steps[0].params));
   ok(ruleNode(sv).then[0].params.archiveId === A.id, "из записи — обратно в шаг");
 });
+}

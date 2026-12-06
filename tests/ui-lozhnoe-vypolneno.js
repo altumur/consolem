@@ -6,6 +6,7 @@
    Г — правка неприменённого входа «new-in-N» (объект под объектом с сервера) не уходит в очередь браузера (G8);
    Д — без шагов операции у объекта с сервера точная подсказка (новый том) не перекрыта общим «не может отправить».
    Подмены (writableFields, профили, схема вида) возвращаются в finally. */
+with (appScope) {
 UiCheck(async ({ ok, until, sleep }) => {
   if (typeof renameWhy !== "function" || typeof opsToItems !== "function") return;
   const main = () => document.getElementById("main");
@@ -175,3 +176,4 @@ UiCheck(async ({ ok, until, sleep }) => {
     }
   } finally { API.post = realPost; }
 });
+}

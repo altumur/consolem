@@ -2,6 +2,7 @@
    добавляют «+» на стороне и правым щелчком, удаляют правым щелчком и Delete; новую зону рисуют щелчками; список точек —
    у зоны в фокусе; поддетекторы — в срезе «Детекторы» и в списке «Все детекторы».
    Запуск: python tools/check_ui.py tests/ui-tochki-zony.js */
+with (appScope) {
 UiCheck(async ({ ok, until, sleep }) => {
   const MOTION = "30000016-0000-4000-8000-000000000000"; // движение: зона-прямоугольник, исключение, поддетектор «Вход у двери»
   const SUB = "30000016-0011-4000-8000-000000000000";
@@ -147,3 +148,4 @@ UiCheck(async ({ ok, until, sleep }) => {
   [...main().querySelectorAll(".dl-sr")].find((r) => /Вход у двери/.test(r.textContent)).click();
   ok(await until(() => main().querySelector(`[data-dw="${MOTION}"]`) && dw.subSel === SUB), "щелчок по строке открыл поддетектор в окне детектора");
 });
+}

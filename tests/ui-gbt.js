@@ -2,6 +2,7 @@
    [gbt://]deviceID[/порт видео]@serverID[-локальный IP[/внешний IP]] (Axxon One, «Connecting cameras via the GB/T28181
    protocol») и один SIP-сервер на все устройства GB/T сервера: сверка с GET /units?q=GBT28181&fields=vendor и строками
    плана, кнопка «Взять этот SIP-сервер». Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   const p = s => gbtParse(s).err || "ok";
   ok(p("34020000001320000008@34020000002000000001") === "ok", "строка из документации проходит");
@@ -41,3 +42,4 @@ UiCheck(async ({ ok, until }) => {
   m.port = 5070;
   ok(/один SIP-сервер/.test(gbtBlock(m)), "другой SIP-порт тоже не проходит");
 });
+}

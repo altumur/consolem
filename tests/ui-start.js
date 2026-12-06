@@ -1,4 +1,5 @@
 /* Сценарии интерфейса: запуск без необязательных операций и создание архива. Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   // Система объявила только часть контракта: форма поднимается, разделов без операций нет
   const stand = new URLSearchParams(location.search).get("api") || document.querySelector('meta[name="consolem-api"]');
@@ -58,3 +59,4 @@ UiCheck(async ({ ok, until }) => {
   ok(an.storage === "block" && !/Объектное/.test(document.getElementById("bmBody").textContent), "тип хранения из справочника");
   closeBulkModal();
 });
+}

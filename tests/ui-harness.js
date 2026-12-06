@@ -2,6 +2,12 @@
    Сценарий выполняется на загруженной странице прототипа после старта (appReady). Итог — строки PASS/FAIL:
    tools/check_ui.py читает их из <script id="__ui">, самопроверка прототипа (?selftest) получает их
    сообщением от страницы-сценария. */
+/* Мост имён набора (assets/app-scope.js, docs/esm-plan.md, шаг 4): обвязка и сценарии берут имена набора только
+   через «with (appScope) { … }» — в ES-модулях они не глобальные. Цельный прототип моста не знает: там мост пуст,
+   имена — из глобальной области, а приложение ждут по window.appReady, как раньше */
+if (!window.appScope) window.appScope = Object.create(null);
+if (!window.appWait) window.appWait = () => Promise.resolve(window.appReady);
+with (appScope) {
 (() => {
   const log = [];
   // Каждая проверка видна самопроверке сразу: сценарий, который не дошёл до конца, называет, где остановился
@@ -54,9 +60,11 @@
     cspCheck(root);
     if (root.querySelectorAll) root.querySelectorAll("*").forEach(cspCheck);
   };
-  new MutationObserver((list) =>
-    list.forEach((m) => (m.type === "attributes" ? cspCheck(m.target) : m.addedNodes.forEach(cspScan)))
-  ).observe(document.documentElement, { subtree: true, childList: true, attributes: true });
+  // До готовности приложения записи копятся: проверка берёт реестр обработчиков, а у ES-модулей его ещё нет
+  const cspSeen = (list) => list.forEach((m) => (m.type === "attributes" ? cspCheck(m.target) : m.addedNodes.forEach(cspScan)));
+  let cspWait = [];
+  new MutationObserver((list) => (cspWait ? cspWait.push(...list) : cspSeen(list))).observe(document.documentElement, { subtree: true, childList: true, attributes: true });
+  window.appWait().finally(() => { const l = cspWait; cspWait = null; cspSeen(l); });
   function report() {
     cspScan(document.documentElement);
     if (cspBad.size) ok(false, "разметка без кода в атрибутах: " + [...cspBad].slice(0, 6).join("; "));
@@ -90,7 +98,7 @@
   };
   window.applyDraft = applyDraft;
   window.UiCheck = (fn) =>
-    (window.UI_CHECK_STARTED = true) && window.appReady
+    (window.UI_CHECK_STARTED = true) && window.appWait()
       .then(() => (window.UI_RAW_CACHE ? null : window.uiCacheAll()))
       // Черновики мастеров лежат в localStorage: чужой сценарий самопроверки не должен оставить свой этому
       .then(() => { if (typeof WZD !== "undefined") { Object.keys(WZD).forEach(wzDrop); dcDrop(); } })
@@ -160,3 +168,4 @@ window.uiAccess = async () => {
   return Object.assign(a, { users, groups, history });
 };
 window.uiFolderIds = async (id) => (await uiUnitsAll({ folderId: id })).filter(uiIsDevice).map((u) => u.uid);
+}

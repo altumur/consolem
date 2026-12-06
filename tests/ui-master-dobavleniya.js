@@ -3,6 +3,7 @@
    «Расписания», панель «Задать для отмеченных», геопозиция, запись по расписанию, «Отправлять настройки устройству»,
    групповая правка «Первый ID» и «Первый IP-адрес», производитель без учёта регистра, фильтр по чипам и диапазону IP.
    Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until, absent }) => {
   // Охрана devSchedFlip — для прототипов, скопированных с index.html до переноса; на index.html она — сбой (absent)
   if (typeof devSchedFlip !== "function") { absent("мастера из прототипа 116 (devSchedFlip)"); return; }
@@ -384,3 +385,4 @@ UiCheck(async ({ ok, until, absent }) => {
   planClear();
   closeWizard();
 });
+}

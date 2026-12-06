@@ -3,6 +3,7 @@
    деревом «Не все источники ответили. Список может быть неполным.»; по кнопке — что не ответило. Плашка уходит, когда
    чтение пришло без unavailable. Частичный ответ — POST /test/partial у своего встроенного сервера со служебными операциями.
    Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   const server = ConsolemServer.create({ fixture: window.CONSOLEM_FIXTURE, openapi: window.CONSOLEM_OPENAPI, testSupport: true });
   const client = ConsolemApi.create({ server, onPartial: apiPartial });
@@ -42,3 +43,4 @@ UiCheck(async ({ ok, until }) => {
   await client.get(`/units/${u.uid}`);
   ok(!shown(), "чтение объекта по uid плашку не трогает");
 });
+}

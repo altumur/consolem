@@ -1,4 +1,5 @@
 /* Сценарии интерфейса: ассистент. Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   // Панель рядом с деревом: поверх она закрылась бы на плане настройки, а сценарий смотрит в неё
   asstVariantSet("side");
@@ -594,3 +595,4 @@ UiCheck(async ({ ok, until }) => {
   }
   ok(asstServiceUrlOf("", "localhost", metaOf({ "consolem-assist-public": PUB }), false) === "", "публичная метка на чужом адресе службу не включает");
 });
+}

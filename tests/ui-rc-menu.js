@@ -3,6 +3,7 @@
    На странице без единого правого клика (старые прототипы) сценарий молчит. У прототипов на основе 21
    своя таблица детекторов и свой мастер серверов: их ветки — по наличию функций.
    Запуск — python3 tools/check_ui.py tests/ui-rc-menu.js */
+with (appScope) {
 UiCheck(async ({ ok, sleep, until, confirmWith }) => {
   if (typeof rcOnContext !== "function") { ok(true, "на этой странице единого правого клика нет"); return; }
   const menuEl = () => document.getElementById("tctx");
@@ -163,3 +164,4 @@ UiCheck(async ({ ok, sleep, until, confirmWith }) => {
   await confirmWith(1);
   ok(await until(() => !camDetectors(camOfDet).some(x => x.id === det.id) && sel === camOfDet.id, 30000), "после удаления детектора открыта его камера");
 });
+}

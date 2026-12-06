@@ -3,6 +3,7 @@
    «рыбьего глаза», номер потока камеры (обмен номерами), начертание и высота титров POS, новые поля надписей на кадре.
    Пределы и умолчания — из схемы вида (nodeProps), список шрифтов — из fonts сервера камеры.
    index.html — из прототипа 120. Запуск: python3 tools/check_ui.py tests/ui-video-kamery.js */
+with (appScope) {
 UiCheck(async ({ ok, until, absent }) => {
   if (typeof fcSecHtml !== "function") return absent("круга объектива (fcSecHtml, из прототипа 120)");
   const CAM = "30000013-0000-4000-8000-000000000000"; // «1. Главный вход», два потока
@@ -215,3 +216,4 @@ UiCheck(async ({ ok, until, absent }) => {
   cardReset();
   ok(await until(() => !cardDiff().length && otOf(camN()).length === n0), "«Сбросить» убрал новую надпись");
 });
+}

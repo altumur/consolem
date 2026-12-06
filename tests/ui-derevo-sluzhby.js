@@ -4,6 +4,7 @@
    A16 — вкладка «Плата ввода-вывода» и допуски каналов; F24 — «Название модели» и фильтр «PTZ»;
    F28 — «Результат N из M», F3 и Shift+F3. На странице без этих мест (index.html) сценарий себя пропускает.
    Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until, sleep }) => {
   if (typeof ipsInputsHtml !== "function") {
     ok(true, "дерева и объектов IP-сервера прототипа 118 на этой странице нет: сценарий пропущен");
@@ -203,3 +204,4 @@ UiCheck(async ({ ok, until, sleep }) => {
   gq.value = "";
   gq.dispatchEvent(new Event("input", { bubbles: true }));
 });
+}

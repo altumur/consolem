@@ -1,5 +1,6 @@
 /* План добавления устройств. Один вход в шапке, три источника в один план, в системе ничего
    нет до «Применить», отказы — по строкам, повтор неудачных. */
+with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
   goApp("hw");
   const d1 = domains[0];
@@ -1362,3 +1363,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
     goTab("gen");
   }
 });
+}

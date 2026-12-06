@@ -10,6 +10,7 @@
    охват — сервер детектора.
    На странице без мета-детектора (старые копии) сценарий только отмечает, что проверять нечего.
    Запуск: python3 tools/check_ui.py tests/ui-meta-stopkadr-semeystva.js */
+with (appScope) {
 UiCheck(async ({ ok, until, sleep }) => {
   if (typeof metaPanelHtml !== "function") { ok(true, "мета-детектора на этой странице нет: проверять нечего"); return; }
   const META = "30000044-0072-4000-8000-000000000001"; // «Мета-детектор» на «16. Склад офиса»
@@ -116,3 +117,4 @@ UiCheck(async ({ ok, until, sleep }) => {
   ok(/Стоп-кадр/.test(box().querySelector(".lf-frz-tag")?.textContent || ""), "на кадре метка «Стоп-кадр»");
   dcFrz(); dcCancel?.();
 });
+}

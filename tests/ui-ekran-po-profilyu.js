@@ -5,6 +5,7 @@
    (замок, сервер); Г3 — вкладка «Репликация» на состоянии без ожидаемых полей; Д — версия профиля от сервера (прототип 82); Е — сервер старше консоли прячет поля (правило 2, из прототипа 83); Ж — поле absent без значения (ответ w2c на 154325Z, п. 3.1). Виды теста ставятся в KINDS на время
    проверки и снимаются в finally с kindsApply(). Сценарий пришёл с прототипом 78 (index_78_ekran-po-profilyu.html, удалён), теперь проверяет index.html.
    Охрана screenFor — для прототипов, скопированных с index.html до переноса; на index.html она — сбой (absent). */
+with (appScope) {
 UiCheck(async ({ ok, until, sleep, absent }) => {
   if (typeof screenFor !== "function") { absent("screenFor"); return; }
   const main = () => document.getElementById("main");
@@ -657,3 +658,4 @@ UiCheck(async ({ ok, until, sleep, absent }) => {
     }
   }
 });
+}

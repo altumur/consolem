@@ -5,6 +5,7 @@
    Данные — заглушка в памяти страницы (в контракте 0.13.0 полей нет).
    На странице без раздела (index.html до переноса) сценарий только отмечает, что проверять нечего.
    Запуск: python3 tools/check_ui.py tests/ui-fajl-nejroseti.js */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   if (typeof nnSecHtml !== "function") { ok(true, "раздела «Нейросеть» на этой странице нет: проверять нечего"); return; }
   const NEU = "30000027-0002-4000-8000-000000000000"; // «Нейросетевой трекер»
@@ -117,3 +118,4 @@ UiCheck(async ({ ok, until }) => {
   ok(!/Vehicle|Refresh the list/.test(document.body.innerText), "словарь не меняет общие переводы");
   setUiLang("ru");
 });
+}

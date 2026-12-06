@@ -1,4 +1,5 @@
 /* Сценарии интерфейса: виды хранилищ от сервера, камера и вид, том. Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
   const main = () => document.getElementById("main");
   const open = (id, t = "arch") => { pick(id, { force: true }); goTab(t); };
@@ -233,3 +234,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   open(one.id, "arch");
   ok(!main().querySelector("[data-arch-no-write]"), "предупреждения больше нет");
 });
+}
