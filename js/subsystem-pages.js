@@ -1087,3 +1087,5 @@ SUI_ON.confirm=function(d){
 // Пользователь перешёл на страницу (фокус ушёл в рамку): счёт отказов и пауза вопросов сняты
 function bridgeConfirmUnmute(){const f=suiFrame;if(f&&f.el&&document.activeElement===f.el){f.askNo=0;f.askMute=0}}
 window.addEventListener("blur",()=>{bridgeConfirmUnmute();setTimeout(bridgeConfirmUnmute,0)});
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({suiDock,suiPost:function(...a){return suiPost.apply(this,a)},suiRetry});

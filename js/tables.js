@@ -1259,3 +1259,8 @@ function lanCardBuild(n){
   // написано на кнопках в строке под ней.
   return`<div class="card" id="lanCard">${srvTab&&!camsV?`<div class="ch">${i18n("Запись камер сервера")}</div>`:""}<div class="cb">${lanNoCamHtml(n)}${head}${table}${lanDomNoteHtml(n)}</div></div>`;
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({clearTblFilt,colReset,copyChip,flSaveCsv,lanArchGo,lanBindKeys,lanBulk,lanDetGo,lanDetsGo,lanGroupSet,
+  lanMoreTog,lanParamSet,lanPick,lanPickAllOwner,lanPickNvr,lanPickPage,lanRecSet,lanRefresh,lanRuleFix,lanSaveCsv,
+  lanSchedPick,lanSelSet,lanSetArch,lanSetChip,lanSetQ,lanSetRec,lanSort,lanStreamsRetry,lanUnbindChecked,
+  lanUnbindKeys,listSetQ,setTblFilt});

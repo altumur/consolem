@@ -940,3 +940,6 @@ function goAddedServer(serverId){
   openNode(serverId,{app:"hw",view:"cam",tab:"gen"});
   hwFlashLanding();
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({addToDomain,cam,excludeFromDomain,expRefLoad,find:function(...a){return find.apply(this,a)},goAddedServer,kids,
+  path,serverById,srv:function(...a){return srv.apply(this,a)}});

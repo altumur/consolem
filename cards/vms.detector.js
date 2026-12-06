@@ -880,3 +880,10 @@ function detServerNoteHtml(cam,d){
 }
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
 cardRegister("vms.detector/1",{screen:"det",base:detFormBase});
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({detBack,detEnable,detPlace,dwAllGo,dwAreaDel,dwCtx,dwDown,dwDrawOff,dwExtRecSet,dwFocus,dwFocusNav,dwFreeze,
+  dwGripDown,dwGripKey,dwGripReset,dwLay,dwListsFilter,dwListsMark,dwListsMode,dwListsPick,dwListsSw,dwPtAdd,
+  dwPtDelBtn,dwPtPick,dwPtSet,dwSelect,dwSizeGo,dwSubAdd,dwSubClass,dwSubDir,dwSubExDel,dwSubExTool,dwSubFilter,
+  dwSubGrp,dwSubKey,dwSubLost,dwSubMode,dwSubName,dwSubNewOpen,dwSubSel,dwSubSet,dwSubSz,dwSubSzMode,dwSubZoneSel,
+  dwTool,dwUnattOn,dwVcOn,dwVcSet,dwVcSwapBtn,metaFix,metaQ,metaSet,nnBrowsed,nnCheck,nnCurFile,nnPath,nnPickA,nnProc,
+  nnScan,nnSet});

@@ -17,6 +17,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import check_set  # noqa: E402
+import onreg  # noqa: E402
 import proto  # noqa: E402
 import split  # noqa: E402
 import stamp  # noqa: E402
@@ -260,6 +261,33 @@ with tmpdir() as d:
         STAMP(d)
         c, out = run(d, roundtrip=True, outline=False)
         ok(c == 1 and "join → split" in out, "правка, ломающая join → split: код 1 (%s)" % out.strip()[-200:])
+
+# ── реестр обработчиков (tools/onreg.py): строка onReg у файла, чью функцию зовут строкой ──
+with tmpdir() as d:
+    # имена zzOn… — их нет в сценариях tests/ (поиск подмен берёт сценарии из репозитория)
+    ZA, ZB = "function zzOnA(){ return 1; }\n", "function zzOnB(){ return 2; }\n"
+    make(d, a="function zzOnA(){ return '[[\"zzOnB\"]]'; }\n", b=ZB)
+    STAMP(d)
+    c, out = run(d)
+    ok(c == 1 and "реестр обработчиков устарел в js/b.js" in out and "js/a.js" not in out,
+       "имя zzOnB строкой в a.js, строки onReg в b.js нет: отказ только по b.js (%s)" % out.strip()[-200:])
+    onreg.write(os.path.join(d, "index.html"))
+    ok(get(d, "js/b.js").endswith(ZB + onreg.MARK + "\nonReg({zzOnB});\n"),
+       "onreg.py --write: строка onReg({zzOnB}) в конце b.js (%r)" % get(d, "js/b.js")[-140:])
+    ok("onReg" not in get(d, "js/a.js"), "у a.js обработчиков по имени нет — строки нет")
+    STAMP(d)
+    c, out = run(d)
+    ok(c == 0, "после onreg.py --write и stamp.py: код 0 (%s)" % out.strip()[-200:])
+    put(d, "js/a.js", ZA)
+    STAMP(d)
+    c, out = run(d)
+    ok(c == 1 and "js/b.js" in out, "имя больше не зовут строкой — строка onReg устарела: отказ (%s)" % out.strip()[-200:])
+    onreg.write(os.path.join(d, "index.html"))
+    ok("onReg" not in get(d, "js/b.js") and get(d, "js/b.js") == ZB, "onreg.py --write убирает ненужную строку, файл как был")
+    put(d, "js/a.js", "function zzOnA(){ return 'x'; }\n// ── Нужны при загрузке ── Ниже код не добавлять ──\nfunction zzOnC(){ return '[[\"zzOnA\"]]'; }\n")
+    onreg.write(os.path.join(d, "index.html"))
+    ok(get(d, "js/a.js").split("\n")[1:3] == [onreg.MARK, "onReg({zzOnA});"],
+       "строка onReg — выше строки «Ниже код не добавлять» (%r)" % get(d, "js/a.js"))
 
 # ── --help: справка и код 0, а не имя страницы или сборка ──
 import ast  # noqa: E402

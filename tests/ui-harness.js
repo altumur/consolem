@@ -40,7 +40,11 @@
       if (/^on/.test(a.name)) cspBad.add(`<${el.tagName.toLowerCase()} ${a.name}>`);
       else if (a.name.startsWith("data-on-"))
         try {
-          JSON.parse(a.value).forEach(([n]) => n[0] !== "." && typeof window[n] !== "function" && cspBad.add(`${a.name}: нет функции ${n}`));
+          // Набор с реестром обработчиков (js/boot.js, ON_FN) — имя должно быть в реестре: в ES-модуле window[n] не будет.
+          // Цельный прототип реестра не знает — там, как раньше, window
+          JSON.parse(a.value).forEach(([n]) => n[0] !== "." && (typeof ON_FN !== "undefined"
+            ? typeof ON_FN.get(n) !== "function" && cspBad.add(`${a.name}: ${n} не в реестре обработчиков (python3 tools/onreg.py --write)`)
+            : typeof window[n] !== "function" && cspBad.add(`${a.name}: нет функции ${n}`)));
         } catch (e) {
           cspBad.add(`${a.name}: не JSON`);
         }

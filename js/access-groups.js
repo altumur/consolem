@@ -1690,3 +1690,14 @@ function optVal(st,d){
   if(st.pol)return accPolicy&&st.pol in accPolicy?optNorm(st,accPolicy[st.pol]):null;   // политика одна на систему: значение то же во всех доменах
   return optDomStore(d)[st.id];
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({accBulkFromGroup,accBulkGrpMenu,accBulkToGroup,accCatAt,accCatDay,accCatMembers,accCatPick,accCatPwdOpen,
+  accCatPwdSet,accCatSched,accCatSet,accCgApply,accCgGo,accCgName,accCgRole,accCgUntil,accCmpOnlySet,accCmpSet,
+  accCtApply,accCtGo,accCtOpen,accCtSet,accCtSsl,accDrawerClose,accFlashExov,accGmAll,accGmApply,accGmOpen,accGmPage,
+  accGmPick,accGmPickU,accGmRemove,accGmSelAll,accGmSet,accImField,accImpApply,accImpCheck,accImpFile,accImpFilt,
+  accImpOpen,accImpPick,accImpStep,accImpTpl,accImpType,accPwdGen,accPwdShow,accSyncRun,accUdApply,accUdField,accUdGo,
+  accUdLimit,accUdOnToggle,accUdRole,accUdSet,accUgApply,accUgdComment,accUGDelete,accUGDetach,accUgdName,
+  accUGFiltSet,accUGMenu,accUgOpen,accUgOpenBulk,accUGRoleAdd,accUGRoleRemove,accUGUntil,accUserDlgOpen,
+  accUserFromGroup,accUserToGroup,accWzAssignedClear,accWzBack,accWzBase,accWzFeat,accWzField,accWzG,accWzGo,accWzGrp,
+  accWzNext,accWzOnToggle,accWzOpen,accWzPick,accWzPkAll,accWzPkChip,accWzPkClear,accWzPkQ,accWzPkSel,accWzPkTab,
+  accWzSame,accWzSet,accWzSup,accWzSupRole,accWzTz,accWzWho});

@@ -1311,6 +1311,11 @@ function aside(){
   bindTreeDbl();
   if(app==="hw"&&filtPop){placeFiltPop();document.addEventListener("click",onFiltOutside);window.addEventListener("resize",placeFiltPop)}
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({aside,bmBackdrop,clearFilterTag,clearTreeQ,clearTreeSel,closeConfirm,closeJump,closeTreeCtx,crumbsMenu,
+  domainMenuKey,goApp,goClick,goKey,goPick,goSearch,goType,jumpType,resetAllFilters,runConfirmOk,setApp,statusMenuKey,
+  toast:function(...a){return toast.apply(this,a)},toggleFiltPop,toggleRail,toggleTheme,toggleUserMenu,treeRenameBlur,
+  treeRenameInput,treeRenameKey,typeCount});
 // ── Нужны при загрузке этого файла: перенесены при разрезе (tools/split_map.json). Ниже код не добавлять ──
 // Корневые устройства лежат в общем пуле, вложенные — под родительским объектом
 function clearTreeSel(){

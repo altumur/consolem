@@ -187,3 +187,5 @@ function edgeFormBase(n){
 }
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
 cardRegister("vms.edge/1",{screen:"storage",tabs:edgeTabs,base:edgeFormBase});
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({edgeExclToggle,edgePullAsk,edgeRuleNew,edgeSet,edgeSkipSet,storageSet});

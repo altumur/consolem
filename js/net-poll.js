@@ -672,3 +672,5 @@ function applyDeepLink(){
   openNode(id,{app:"hw",tab:p.get("tab")||"gen"});
   return true;
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({ctxOpenNewTab,jumpTo,openAddServers,openFindServerByIp,openNode,toggleNodeEnabled});

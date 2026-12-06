@@ -1235,3 +1235,9 @@ function bulkRun(ch,opts,nodesIn){
   // Все шаги ничего не меняют — серверу нечего делать, очередь браузера их просто отметит
   startQueue(steps,title,opts);
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({asstAgain,asstApply,asstBack,asstCancel,asstClose,asstCodeApply,asstCodeForget,asstCodeInput,asstCodeKey,
+  asstDecline,asstExample,asstExportOpen,asstFileDrop,asstFilePicked,asstFilePress,asstFoundOpen,asstFoundPick,
+  asstHistToggle,asstInput,asstKey,asstMicPress,asstNewPress,asstPlanOpen,asstSecret,asstSecretAdd,asstSendText,
+  asstSwitch,asstToggle,asstToStub,asstVariantSet,bulkApply,bulkShowPlan,promptAnswer,promptClosePress,
+  promptPanelToggle,promptSoundToggle});

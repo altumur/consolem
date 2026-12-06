@@ -125,6 +125,19 @@ onEv.value={$on:"value"};onEv.checked={$on:"checked"};onEv.files={$on:"files"};o
 onEv.data=k=>({$on:"data",k});
 onEv.stop=[".stop"];onEv.prevent=[".prevent"];onEv.self=[".self"];onEv.ifValue=[".ifValue"];
 onEv.key=(...keys)=>[".key",...keys];
+// Реестр обработчиков по имени (docs/esm-plan.md, Э1): функцию, которую зовут строкой (onEv, data-on-*, rcRun,
+// spec.onChoose), файл регистрирует сам строкой onReg({…}) в конце файла — её пишет python3 tools/onreg.py --write.
+// У ES-модуля функции в window не попадают, поэтому диспетчер берёт их отсюда. Пока файлы — обычные скрипты,
+// имя без регистрации ещё находится в window: onFn тогда пишет ошибку в консоль, а клик работает
+const ON_FN=new Map();
+function onReg(fns){for(const k of Object.keys(fns))ON_FN.set(k,fns[k])}
+function onFn(name){
+  const fn=ON_FN.get(name);
+  if(fn)return fn;
+  const w=window[name];
+  if(typeof w==="function")console.error(`Обработчик ${name} не в реестре: python3 tools/onreg.py --write`);
+  return w;
+}
 (()=>{
   const live=(el,ev,a)=>{
     if(!a||typeof a!=="object"||Array.isArray(a)||!("$on" in a))return a;
@@ -145,7 +158,7 @@ onEv.key=(...keys)=>[".key",...keys];
       if(name===".self"){if(ev.target!==el)return;continue}
       if(name===".key"){if(!args.includes(ev.key))return;continue}
       if(name===".ifValue"){if(!el.value)return;continue}
-      const fn=window[name];
+      const fn=onFn(name);
       if(typeof fn!=="function")throw new Error(`data-on-${type}: нет функции ${name}`);
       // onEv.now — событие, которое сейчас обрабатывается: по нему typeLater отличает настоящий ввод от вызова из кода
       const was=onEv.now;onEv.now=ev;
@@ -691,3 +704,5 @@ function setUiLang(v){
   setD(dirty);
 }
 
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({group,setUiLang});

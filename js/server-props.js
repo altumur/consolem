@@ -230,3 +230,5 @@ function licGoDomLic(id){
   navMark();goApp("hw");domainFilter=id;sel=id;tab="lic";open.add(id);
   renderDomainMenu();applyFiltersFromState();paint();hwFlashLanding();
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({camArchRowLabel,form,licGoAll,licGoDomLic,listToggle,streamAdd,unitPropSet,unitRun});

@@ -966,3 +966,9 @@ function opRedo(id){
     logOpsLoad();
   })).catch(e=>toast(problemText(e)));
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({cloudConnect,cloudOff,cloudSet,cloudSite,cloudTok,cloudTokKey,cloudUrl,cloudUrlKey,kbCapStop,kbWizRead,
+  licDelKey,licGoKey,licKeysRetry,licLoadKey,licRmAll,licRmDom,licSaveFile,licShowCams,licToggle,licWzActivate,
+  licWzApply,licWzDom,licWzDomQ,licWzGo,licWzLim,licWzNoLim,licWzOpen,licWzPick,licWzRender,licWzReq,licWzReqAgain,
+  licWzReqSet,licWzSerial,licWzSet,opRedo,opRevert,optAlign,optBool,optDur,optKind,optLimitOff,optReset,
+  optSearchClear,optSet,wizKbModelSet,wizKbPortSet});

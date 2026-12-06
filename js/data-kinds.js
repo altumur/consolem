@@ -1327,3 +1327,5 @@ function schemaFormHtml(n,tabId){
   if(first)out+=(kind===TRK_KIND?trkSourcesHtml(n):"")+unitActionsHtml(n)+discoverHtml(n)+schemaStateHtml(n);
   return out;
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({cardRegister,kindsRescreen,partNoteToggle,schemaName,schemaPluginOpen,sfInput,sfToggle,unitAction});

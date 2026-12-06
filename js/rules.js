@@ -2885,3 +2885,15 @@ function scenDelRun(name){
   const key="sdel:"+name,timer=setTimeout(()=>{removeToastAction(key);scenWrite(SCEN.doc.items.filter(x=>x.name!==name))},10000);
   toastAction(key,`«${name}» — ${i18n("удаление через")}`,i18n("Отменить"),()=>{clearTimeout(timer);toast("Удаление отменено")},10000);
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({addCond,addItem,addTrigger,condKindSet,condSched,condSchedEdit,condSet,delAction,delCond,delTrigger,escAdd,
+  escDel,escSet,moveStep,raApply,raCancel,raNew,raOpen,raQ,raSet,rpApplyGate,ruleApply,ruleAuditOpen,ruleCheckBr,
+  ruleCheckEdit,ruleCheckLog,ruleCheckOpen,ruleCheckRow,ruleCheckRun,ruleCheckSet,ruleCheckTime,ruleCompOpen,
+  ruleEveryOn,ruleEveryRnd,ruleEverySet,ruleFiltSet,ruleGoArchive,ruleGoDevice,ruleGoRule,ruleLabelToggle,
+  ruleMuteApply,ruleMuteKey,ruleMuteOpen,ruleMuteOpt,ruleMuteSetTo,ruleMuteUntil,ruleMuteWhy,ruleNewCreate,ruleNewGo,
+  ruleNewOpen,ruleNewSet,ruleOpen,ruleOrderMove,rulePickDone,rulePickRef,rulePickType,rulePkAll,rulePkClear,
+  rulePkClick,rulePkDrop,rulePkEx,rulePkFold,rulePkFoldersToggle,rulePkKey,rulePkSrc,rulePkTok,rulePkWinKey,rulePlan,
+  ruleReset,ruleSegFocus,ruleSegKey,ruleSetManual,ruleTplIns,ruleTplType,ruleTraceFiltSet,ruleTraceRetry,
+  ruleTraceToggle,ruleVarMenu,scenCamFind,scenCamSet,scenCancel,scenDelAsk,scenEdit,scenNew,scenPick,scenSave,scenSet,
+  setActionField,setCondLogic,setCtlField,setCtlParam,setRuleField,setRuleState,setStepKind,setTriggerExtra,
+  setTriggerField,setTriggerKind,setWevExtra,setWevField,setWevKind,setWhenLogic});

@@ -25,7 +25,7 @@ function streamsSwHtml(on,toggle,o={}){
   return`<span class="cs-send" ${onEv("click",toggle)}><span class="sw ${on?"on":""}${o.lock?" dis":""}" role="switch" tabindex="0"${o.key?` data-send-key="${escHtml(o.key)}"`:""} aria-checked="${on}" aria-label="${escHtml(o.aria||t)}" ${onEv("keydown",["devSendKey",onEv.event,...toggle])}></span><b>${t}</b></span>`;
 }
 function streamsHintHtml(on){return`<p class="sub dev-send-hint">${i18n(on?"Включено: консоль передаёт камере свои настройки. Если кто-то изменит настройки в веб-интерфейсе камеры, консоль заменит их своими.":"Выключено: консоль показывает настройки камеры и не меняет их.")}</p>`}
-function devSendKey(e,fn,...args){if(e.key===" "||e.key==="Enter"){e.preventDefault();window[fn](...args)}}
+function devSendKey(e,fn,...args){if(e.key===" "||e.key==="Enter"){e.preventDefault();onFn(fn)(...args)}}
 // Профиль найденных: «Как на устройстве» или «По умолчанию» (в Axxon One — UseConfigByWeb). «С другой камеры» найденным не нужен.
 // Строка плана запоминает профиль (row.devMode), planNode берёт его из строки
 function devFoundMode(){return wizd.foundMode==="default"?"default":"current"}
@@ -1718,7 +1718,7 @@ function comboCommit(el,spec,v){
   const text=comboLabel(spec,v);
   el.value=text;el.dataset.tip=text;el.dataset.cv=v;
   const[fn,...args]=spec.on;
-  window[fn](...args,v);
+  onFn(fn)(...args,v);
 }
 function comboPick(i){
   const c=combo,o=c&&c.list[i];if(!o)return;
@@ -3401,3 +3401,16 @@ window.onmousemove=e=>{if(!drag)return;
   const left=document.getElementById("aside")?.getBoundingClientRect().left||0;
   setAsideWidth(e.clientX-left,false);if(filtPop)placeFiltPop();if(domainPop)placeDomainPop()};
 window.onmouseup=()=>{if(drag)setAsideWidth(asideW,true);drag=false;rsz.classList.remove("on")};
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({addSplitMenu,changeManualChannels,changeManualInputs,changeManualType,changeManualVendor,chooseAdd,comboBlur,
+  comboClick,comboInput,comboKey,comboPick,comboPop,csvDrop,
+  detectManualModel:function(...a){return detectManualModel.apply(this,a)},devSendKey,downloadCsvExample,dropOver,
+  faPick,faPickAll,faSetChip,faSetQ,faToPlan,foundIdInput,gbtUseRef,geoBlur,goAddedDevice,handleCsvFiles,ipBulkKey,
+  ipClear,ipTextSet,manualFieldBlur,manualFieldKey,manualIdInput,manualRangePaste,openW,planAddCsv,planAddFound,
+  planAddManual,planAddOne,planApply,planBulkApply,planBulkBlur,planBulkClose,planBulkIdAuto,planBulkSet,
+  planBulkToggle,planClear,planDismissAdded,planEdit,planFromLanOne,planGoAdded,planHeadOpen,planIdInput,
+  planLinkRemove,planOpen,planPick,planPickAll,planPickBy,planRemove,planRetry,planSendToggle,planSetFolder,
+  planSetMode,planSetServer,planToggle,refreshUnallocInWizard,rowKind,runIpProbe,setCsvFilter,setCsvStatus,
+  setFoundMode,setManualIpMode,toggleCsvAll,toggleCsvFiltPop,toggleCsvRow,toggleCsvSelOnly,toggleDeviceSelected,
+  toggleDevPassVisibility,toggleIpPick,toggleIpPickAll,toggleIpRow,toggleSelectAllVisible,upd,updateManual,
+  updateManualChannelUrl,wizBack,wizCancel,wizParentSet,wizPlace,wizSendToggle,wizStepGo,wizSvcTakenRead,wnx});

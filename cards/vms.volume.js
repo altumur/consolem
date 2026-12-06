@@ -69,3 +69,5 @@ function volCheck(id){
 }
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
 cardRegister("vms.volume/1",{screen:"vol",tabs:volTabs,base:volFormBase});
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({formatVolume,volCheck,volEnabledToggle,volShrinkConfirm,volWriteToggle});

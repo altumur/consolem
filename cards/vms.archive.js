@@ -101,3 +101,5 @@ function archOwnerLine(a){
 }
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
 cardRegister("vms.archive/1",{screen:"archive",tabs:arcTabs,base:arcFormBase});
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({archAdmitsToggle,archEncToggle,archNoCamsSrv,archSet});

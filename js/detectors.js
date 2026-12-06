@@ -1683,3 +1683,8 @@ function treeDetKinds(){
     return`<div class="n srv ${detListOn()&&dl.kind===k?"on":""}" style="--l:0" data-detk="${escHtml(k)}" data-tid="${escHtml(key)}">${treeChevron(key,"node",true,op)}<span class="nm">${hlText(k,q)}</span>${treeTail({cnt:treeCntHtml(list.length),rowAct:" "})}</div>${kids}`;
   }).join("");
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({detFacet,detFacetClear,detFacetMore,detFromCam,detKindPick,detOpen,detSort,detSrvAdd,detSubOpen,detSubToggle,
+  detToCam,dwApply,dwArcGoKeep,dwArcSet,dwCalDraw,dwClass,dwDir,dwFineNum,dwFineQuad,dwFineRng,dwFineSet,dwFineSw,
+  dwFineToggle,dwFineWh,dwFocusHov,dwPer,dwPlan,dwPtabSet,dwPv,dwRevert,dwSet,dwSubBack,dwSubCreate,dwSubDel,
+  dwSubMenu,dwSubOn,dwSubPick,dwSubTreeDel,dwSubTreeOn,lstKindSet,lstPick});

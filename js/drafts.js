@@ -911,3 +911,6 @@ function cardApply(ok){
   paint();
 }
 
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({addDomain,cardApplyCheck,cardFld,cardPlan,cardReset,cardSrvKeep,cardSrvTake,deleteDomain,draftAllPlanOpen,
+  draftApplyAll,draftRestore,draftSave,onEditInput});

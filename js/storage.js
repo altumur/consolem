@@ -817,7 +817,7 @@ function spOpen(btn,spec){
   if(nas?!kindActionOn(spec.kind,"listFolders"):!spHas())return;
   const inp=btn.parentElement?.querySelector("[data-sp]");
   // Значение — из поля сейчас: spec.val задан при рисовании кнопки и мог устареть. spec.val — только когда поля нет или оно пусто
-  const cur=spec.cur&&typeof window[spec.cur[0]]==="function"?window[spec.cur[0]](...spec.cur.slice(1)):undefined;
+  const cur=spec.cur&&typeof onFn(spec.cur[0])==="function"?onFn(spec.cur[0])(...spec.cur.slice(1)):undefined;
   const val=String(inp?(inp.value.trim()||spec.val||""):(cur??spec.val??"")).trim();
   const sid=spec.sid||"";
   const p=SP={spec,at:Date.now(),inp,opener:btn,key:inp?.dataset.sp||spec.key||"",mode:spec.mode,src:spec.src||"files",sid,ask:!sid&&!nas,
@@ -1150,7 +1150,7 @@ function spChoose(){
   }
   const file=p.mode==="file";
   spClose();
-  if(spec.onChoose){const f=window[spec.onChoose[0]];if(typeof f==="function")f(...spec.onChoose.slice(1),path)}
+  if(spec.onChoose){const f=onFn(spec.onChoose[0]);if(typeof f==="function")f(...spec.onChoose.slice(1),path)}
   else spSet((p.key&&document.querySelector(`[data-sp="${CSS.escape(p.key)}"]`))||p.inp,path);
   spFocusBack(p);
   toast(i18n(file?"Выбран файл {путь}":"Выбрана папка {путь}").replace("{путь}",path));
@@ -1964,3 +1964,11 @@ function setCamArch(id,v){
   bindArchServer(f.n);
   treeMatchCache.clear();searchMatchCache.clear();setD(true);paint();
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({addArchive,addVolume,anCheck,anGo,anNasPath,anPath,anPickFound,anSet,anSetEnc,anSrc,archNewCancel,avClose,
+  avCreate,avNas,avNasPath,avPath,avPick,avSrc,avVol,camArchRowAdd,camArchRowAsk,camArchRowMenu,camArchRowSet,
+  camRecDetGo,camRecMotionFix,camRecRuleNew,camRecSchedPick,camRecSchOpen,camRecSet,createArchive,deleteArchive,
+  deleteVolume,edgeArchBulk,edgeArchPickAll,edgeArchPickToggle,edgeOpen,edgeRulesGo,edgeStorage,eoFacet,eoFacetClear,
+  eoFacetMore,eoRetry,nasPathLive,rwChip,rwClose,rwSave,rwScanDel,rwScanNew,rwSet,rwWatchDel,rwWatchEdit,
+  rwWatchToggle,setCamArch,setCamRec,spCancel,spChoose,spField,spFieldKey,spKey,spNetIn,spOpen,spOpenRow,spQ,
+  spRefresh,spRow,spServer,spType,spUp,volSet});

@@ -1621,3 +1621,7 @@ function hwFlashLanding(){
 function fld(l,v,tp="text"){v=cardFldOrig(l,v);const d=cardFldVal(l,v);return `<div><label>${i18n(l)}</label><input type="${tp}" value="${escHtml(d??"")}" data-df="${escHtml(l)}" data-orig="${escHtml(v??"")}" ${onEv("input",["cardFld",onEv.el])}></div>`}
 function fldRo(l,v){return `<div><label>${i18n(l)}</label><input type="text" value="${escHtml(v??"")}" readonly disabled></div>`}
 function sl(l,a,cur){cur=cardFldOrig(l,cur);const d=cardFldVal(l,cur);return `<div><label>${i18n(l)}</label><select data-df="${escHtml(l)}" data-orig="${escHtml(cur??"")}" ${onEv("change",["cardFld",onEv.el])}>${a.map(x=>`<option value="${escHtml(x)}" ${x===d?"selected":""}>${escHtml(i18n(x))}</option>`).join("")}</select></div>`}
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({favSelected,filtHint,filtMore,filtStep,g7Click,g7SetLevel,g7Tip,goFav,goTab,pick,pickDomain,pickStatus,
+  removeFav,setGroup,setSlice,setSrvView,toggleDomainPop,toggleFav,toggleFolders,treeCollapseAll,treeCollapseBelow,
+  treeMore:function(...a){return treeMore.apply(this,a)},treeReveal});

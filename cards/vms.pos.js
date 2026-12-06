@@ -384,3 +384,7 @@ function posFormBase(n){
 }
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
 cardRegister("vms.pos/1",{screen:"eventsrc",tabs:posTabs,base:posFormBase});
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({posAdvTog,posAreaAll,posAreaDown,posAreaNum,posCamAdd,posCamDel,posCamPick,posClear,posDriverSet,posDurMode,
+  posDurSet,posHeightSet,posListAdd,posListDel,posListKey,posPreset,posRawLoad,posRawSel,posRawUse,posSet,posStyleTog,
+  posTog,sourceSetServer,wordAdd,wordDel,wordFlag,wordSet});

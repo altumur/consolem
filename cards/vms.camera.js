@@ -2387,7 +2387,7 @@ function camKidsLoad(n){
 // Ячейка сетки: переключатель, затем подпись в одну строку. Переключатель стоит у левого края столбца, поэтому в обеих
 // строках столбца он на одной вертикали
 // Space и Enter на переключателе вызывают то же действие, что и щелчок
-function camKey(e,fn,...args){if(e.key===" "||e.key==="Enter"){e.preventDefault();window[fn](...args)}}
+function camKey(e,fn,...args){if(e.key===" "||e.key==="Enter"){e.preventDefault();onFn(fn)(...args)}}
 function camCell(label,on,call,tip,cls="",ro=false){
   const t=escHtml(i18n("Нажмите «Изменить», чтобы поменять."));
   // Просмотр: переключатель получает фокус с клавиатуры и показывает подсказку, но ничего не меняет
@@ -2939,3 +2939,16 @@ cardRegister("vms.camera/1",{screen:"camera",tabs:camTabs,form:camForm,base:camF
   plan:{rows:camPlanRows,commit:camPlanCommit,restore:camPlanRestore,leave:camLeave,callOf:camCallOf,callRun:camCallRun,note:camPlanNote,streams:camStreamsDiff,dirty:cvDirty,sendOff:camSendOff},
   ops:{osd:{canGet:otCanGet,max:otMax,server:otServer,norm:otNorm,wire:otWire,schema:otSchema,copyText:otCopyText,of:otOf}},
   acts:{ctx:camCtx},frame:{sync:edSync,stop:ptzStop},drv:{after:camDrvAfter},has:{ptz:ptzHas}});
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({accCamOnlySet,accCamWhy,camActAdd,camKey,camLoadOpen,camMainEdge,camMainPeriph,camResetOpen,camSwEnabled,
+  camSwSend,camTimeOpen,cvDirDown,cvEditCancel,cvEditDone,cvEditStart,cvHoldDown,cvJoyKey,cvKnobDown,cvName,cvPend,
+  cvPresetGo,cvPresetNew,cvPresetOverwrite,cvPtzFoldSet,cvSideTabKey,cvSideTabSet,cvSpeedSet,cvStepAdd,cvStepDel,
+  cvStepMove,cvStepSet,cvStreamKey,cvStreamSet,cvStubSet,cvTourClose,cvTourDel,cvTourIdleSet,cvTourMore,cvTourNew,
+  cvTourOpen,cvTourResume,cvTourSave,cvTourSetF,cvTourToggle,cvTourTrial,cvVidDown,drvSendKey,drvSendToggle,fcDown,
+  fcKey,fcMode,fcNumSet,fcReset,fcStreamPick,licRetry,otClear,otColorKey,otCopy,otDbl,otDel,otDown,otInlEnd,otInlKey,
+  otKey,otSel,otSet,otShot,otTool,otView,periphAll,periphBulkEnable,periphClear,periphEnable,periphFacet,
+  periphFacetClear,periphFacetMore,periphToggle,periphToTree,pmCancel,pmClear,pmCtx,pmDbl,pmDel,pmDown,pmKey,pmMode,
+  pmOptGo,pmSave,pmSel,pmShot,pmTool,pmView,presetAdd,presetDel,presetName,presetSave,ptzCancel,ptzConnect,ptzEdit,
+  ptzSet,ptzSetV,ptzStart,ptzTest,ptzToTours,streamDel,ttCalibClose,ttCalibOpen,ttCalibSave,ttOvAdd,ttOvClick,ttOvDel,
+  ttOvKey,ttPadKey,ttPtDel,ttPtGo,ttPtPick,ttPtRetake,ttPtzDown,ttSet,ttTestSet,vwFrameExp,vwMarkGo,vwTabSet,
+  washToSend});

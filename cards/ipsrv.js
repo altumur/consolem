@@ -377,3 +377,6 @@ function nvrRecCardHtml(n){
 function archChoicesForAll(nodes){return arch.filter(a=>nodes.every(n=>archChoicesFor(n).includes(a)))}
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
 cardRegister("ipsrv",{screen:"ipsrv",tabs:ipsTabs,form:ipsForm,base:ipsFormBase});
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({ipsChanEnable,ipsConnSet,ipsFacet,ipsFacetClear,ipsFacetMore,ipsInputAdd,ipsInputDrop,ipsInputReset,ipsIoAll,
+  ipsIoPoll,ipsRgEdit,ipsRowSw,ipsSendKey,ipsSendToggle,setNvrArch,setNvrRec});

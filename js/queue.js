@@ -983,3 +983,7 @@ function cpApplyGeneric(){
   bulkRun(ch,null,nodes);
 }
 
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({cancelDelete,cpAllDets,cpApplyGeneric,cpCancel,cpFacet,cpFacetClear,cpFacetMore,cpPick,cpPickAll,cpQ,cpRowDown,
+  cpShowPlan,cpToggleDet,cpToggleGroup,deleteSelected,devParamSet,openCopyDialog,openQueueModal,openReport,
+  queueCancel,queueDismiss,renderCopyDialog,reportFilterSet,retryFailed,saveReportCsv,showReportInTree});

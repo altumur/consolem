@@ -732,3 +732,6 @@ function srvFormBase(n,tab){
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
 cardRegister("vms.server/1",{screen:"server",tabs:srvTabs,form:srvForm,base:srvFormBase,
   plan:{rows:srvCardRows,restore:webPlanForget,callOf:webCallOf,callRun:webCallRun,block:srvCardBlock,note:srvCardNote,item:srvCardItem}});
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({onvifGoCam,serverLabelAdd,srvLogClear,srvLogGoKeep,srvLogSet,srvNetInput,webClearCert,webCommit,webFile,
+  webInput,webPathIn,webSrc,webToggle});

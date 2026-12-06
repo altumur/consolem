@@ -212,3 +212,5 @@ function kbFormBase(n){
 }
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
 cardRegister("vms.input/1",{screen:"kbd",tabs:kbTabs,base:kbFormBase});
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({kbCapStart,kbClear,kbDelete,kbFnPick,kbJoySet,kbMove,kbPickKey,kbPortSet,kbPress,kbReset,kbResetAll,kbRevert});

@@ -1727,3 +1727,14 @@ function ruleFromLink(){
   return!!t.closest(".lk,.cr-link,.ttu");
 }
 
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({grpAdd,grpDelAsk,grpRename,grpRuleAdd,grpRuleDel,grpRuleSet,hdModeGo,hdModeMenu,modeAdd,modeDelAsk,modeOffKind,
+  modeRename,modeSched,modeSwAt,modeSwGo,modeSwTerm,modeToggleRule,ruleBulkApply,ruleBulkToggle,ruleCtx,ruleDeleteAsk,
+  ruleDeleteAskSel,ruleDuplicate,ruleFromDevice,ruleGoRole,ruleHistCompare,ruleHistRestore,ruleModeSwitch,ruleMore,
+  ruleMuteOpenSel,ruleOpenSch,ruleOvFails,ruleOvFilt,ruleRunNow,ruleSchedAt,ruleSchedDay,ruleSelClear,ruleSelToggle,
+  ruleSumToggle,ruleTabKey,ruleTabSet,ruleToggleChain,ruleToggleMenu,ruleToggleOne,ruleWideRun,rwApplyGate,schAstro,
+  schBarDown,schCalMonth,schCalPick,schCancelPage,schCopyAll,schCopyGo,schCopyOpen,schCopyTick,schCycLen,schCycStart,
+  schDateAdd,schDateDel,schDateSet,schDelAsk,schDlgCancel,schDlgOpen,schDlgToLib,schDup,schGoDays,schGoGroup,schIvAdd,
+  schIvDel,schIvSet,schLsAdd,schLsAll,schLsDay,schLsDel,schLsTime,schMore,schNew,schOvrMove,schOvrPick,schOvrSet,
+  schRedo,schSave,schSetKind,schSetMode,schSetName,schSetView,schShare,schTpl,schTreeToggle,schUndo,schValid,umDlgAll,
+  umDlgCk,umDlgKind,umDlgQ,umDlgSave,umList,umOff,umRulesOpen});

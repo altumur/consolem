@@ -1960,3 +1960,13 @@ const cvCfg=new Map();
 // страницы (сервер с профилем vms.stream/1 1.1 и раньше)
 function cvSrvOk(f){const p=KINDS.get("stream")?.schema?.properties?.[f];return!!p&&!p.readOnly}
 
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({expAgain,expAreaReset,expCal,expCalDay,expCalMon,expCamAll,expCamGo,expCamsPop,expCamTog,expCancel,
+  expCancelForm,expCheckSoon:function(...a){return expCheckSoon.apply(this,a)},expCropCancel,expCropDown,expCropOk,
+  expCropStart,expDel,expFile,expFromCam,expFromMark,expGo,expGrab,expNew,expPeriodAdd,expPeriodDel,expPeriodSet,
+  expPick1,expPickClose,expPickQ,expPickTab,expRepaint,expRetry,expSet,expSupType,expTabGo,expTitleTog,expTracksPop,
+  expTrackTog,holdAsk,holdDrop,holdRecsCheck,holdsMore,holdVerify,liveMove,liveNetSet,liveOpen,liveStreamSet,
+  liveToggle,markAdd,markLenSet,markTypeSet,mvOpen,mvPick,mvSet,mvType,pbEvent,recCopyAdd,recCopyDrop,recCopyMove,
+  recCopySearch,recTargetSet,relaySet,relayTest,spkTest,talkToggle,tlFetch,tlMore,tlSource,vwCalDay,vwCalMon,
+  vwCalToday,vwCalToggle,vwDayStep,vwEvJump,vwFrame,vwFull,vwGoLive,vwKey,vwKeysToggle,vwMute,vwPP,vwRate,vwSizeDown,
+  vwSizeKey,vwSizeReset,vwSkip,vwTlDown,vwTlKey,vwVidClick,vwVidDbl,vwWin});

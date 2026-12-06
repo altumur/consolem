@@ -12,7 +12,9 @@
   — опоры карты кода (tools/outline.py --check): у index.html отказ, у прототипа предупреждение;
   — разрезанный index.html: склейка --join и разрез обратно должны дать те же байты (tools/split.py);
     у прототипа нового вида круг не проверяется (--join собирает только набор js/ основного вида);
-  — независимость карточек cards/ (tools/check_cards.py: правила 1, 2, 3, 5, 6), у разрезанной страницы.
+  — независимость карточек cards/ (tools/check_cards.py: правила 1, 2, 3, 5, 6), у разрезанной страницы;
+  — реестр обработчиков: строки onReg({…}) файлов совпадают с набором (tools/onreg.py; чинит
+    python3 tools/onreg.py --write): у index.html отказ, у прототипа предупреждение.
 
   python3 tools/check_set.py [СТРАНИЦА]    по умолчанию index.html
 Код выхода 1, если есть отказ.
@@ -24,6 +26,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check_cards  # noqa: E402
+import onreg  # noqa: E402
 import page_set  # noqa: E402
 import proto  # noqa: E402
 import split  # noqa: E402
@@ -141,6 +144,11 @@ def main(page, roundtrip=True, outline=True, cards=None):
             refuse(name_errors(page))
             refuse(proto_errors(page))
             bad = check_cards.main(page, **(cards or {})) or bad
+            reg = onreg.errors(page)
+            if reg and stamp.is_main(page):
+                refuse(reg)
+            elif reg:
+                print("\n".join(reg) + "\n   (прототип: предупреждение, не отказ)")
         else:
             page_set.sources(page)
         if outline:

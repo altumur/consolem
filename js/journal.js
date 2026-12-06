@@ -937,3 +937,8 @@ function deviceTemplates(){
   walk(n=>{if(handCam(n)&&n.model&&(!m||(n.vendor===m.vendor&&n.model===m.model)))out.push(n)},s.devices||[],s);
   return out;
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({abortDeviceSearch,closeWizard,goDeviceArchives,logGo,pjaBarDown,pjaCondsGo,pjaExample,pjaFocusOff,pjaFocusOn,
+  pjaKey,pjaLoadGo,pjaPeriodDel,pjaResetAll,pjaSave,pjaSugDown,pjaTextDel,pjaType,pjbFindSet,pjbMoreSet,pjbNot,
+  pjbOnly,pjbShutSet,pjbToggle,pjClear,pjCsv,pjFlip,pjPage,pjSetPageSize,pjSetRange,pjShowDebug,pjSum,pjToggle,pjUnEx,
+  setDeviceTab,setDeviceViewMode,toggleDeviceFieldsPop});

@@ -2354,3 +2354,14 @@ function accUserAccessHtml(u){
 }
 function accUserHistoryHtml(u){return accHistoryRows(e=>e.user===u.id,"acchist:"+u.id)}
 
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({accAdAll,accAdApply,accAdOpen,accAdPick,accAdSet,accAdUntil,accAssign,accBkDate,accBkRid,accBulkApply,
+  accBulkBar,accBulkMenu,accBulkOn,accBulkOpen,accBulkRemove,accCellClick,accCellKey,accCellSrcGo,accCompareWith,
+  accDeleteRole,accDeleteUser,accDepthSet,accEffClear,accEffFacet,accEffFacetAll,accEffFacetMore,accEffFacetsToggle,
+  accEffFlatSet,accEffOpenAll,accEffPick,accEffToggle,accEffViewSet,accEffWhy,accExAddObj,accExDrop,accExPick,
+  accExPickType,accExSet,accFeat,accFlash,accFocSet,accGmExport,accGo,accJumpDef,accJumpGrp,accJumpGrpRights,
+  accJumpObj,accJumpRoleGroups,accKeyDraftSet,accKeyFiltSet,accKeyIssue,accKeyRevoke,accKeySecretClose,accKeysLoad,
+  accMemExport,accMemPage,accMemPick,accMemSelAll,accMenuClose,accOvNoteClose,accOvReset,accPlan,accPwdOpen,accPwGen,
+  accPwSave,accPwSet,accPwShow,accRestr,accRetry,accRevealDomain,accRevert,accSetCell,accSetExpires,accSetOwnField,
+  accSettingOpen,accSetUntil,accSetUntil30,accSetUser,accSup,accTabGo,accTipLeave,accTipShow,accTreeToggle,
+  accUserDelete,accUserExport,accUserFiltSet,accUserMenu,accUserOn,accUserPage,accUserPick,accUserSelAll});

@@ -193,6 +193,8 @@
     "nodeStatus",
     "normText",
     "onEv",
+    "onFn",
+    "onReg",
     "open",
     "openAddServers",
     "openBulkModal",

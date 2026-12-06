@@ -715,6 +715,10 @@ function closeBulkModal(){
   if(dc&&!dc.min&&m.classList.contains("open")&&!m.querySelector(".dc-box")){renderDetCreate();return}
   m.classList.remove("open");
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({bkPreviewSet,bulkAddToDomain,bulkAddToDomainMenu,bulkExcludeServers,bulkExportCsv,bulkFiltClear,bulkFiltSet,
+  bulkFolderMenu,bulkGoTab,bulkKeepScope,bulkMarkSoloCams,bulkMenu,bulkPlanRun,bulkQuick,bulkQuickFolder,bulkRemove,
+  bulkRenameDialog,bulkRenameToPlan,bulkResetDraft,bulkSet,closeBulkModal});
 // ── Нужны при загрузке этого файла: перенесены при разрезе (tools/split_map.json). Ниже код не добавлять ──
 // Динамик сервера — служба, динамик камеры — её начинка: это разные устройства.
 function cpKind(n){return handOf(n,"spk")&&n.server?"spk:srv":n.type}

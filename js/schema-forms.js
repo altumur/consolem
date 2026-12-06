@@ -1526,3 +1526,6 @@ function permText(p){
   }
   return i18n("Нет прав на это действие");
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({discAdd,discAll,discFind,discPick,folderAdd,formAllSet,pluginAddOpen,pluginWizServer,schemaAddOpen,
+  schemaCreate,schemaWizKind,schemaWizName,trkSrcAdd,trkSrcDel,unitAct,unitActConfirm});

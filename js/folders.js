@@ -837,5 +837,9 @@ function detZoneCardHtml(cam,d){
     </div>`,
     `<span class="sub" style="font-weight:400">${escHtml(detKindText(d,cam))}</span>`);
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({bulkPeekOff,ctxCut,ctxPaste,deleteDetector,flClick,flDraftInput,flDraftKey,flFacetMore,flFiltClear,flFiltSet,
+  flFolderMenu,flMoreGo,flNested,flNewFolder,flOpen,flOpenCur,flRemoveSel,flRetry,flSortBy,flToFolder,flUp,tfFoldOpen,
+  tfKey,tfOpen,tfPick,tfType,zoneClear,zoneClose,zoneDown,zoneMode});
 // ── Нужны при загрузке этого файла: перенесены при разрезе (tools/split_map.json). Ниже код не добавлять ──
 function kindLabel(k){return i18n(KIND_PLURAL[k]||LB[k]||k)}

@@ -988,3 +988,8 @@ function dzBarHtml(cam,d){
     <button type="button" class="btn s" ${onEv("click",["dzAskEnd"])}>${i18n("Закончить")}</button></div>`;
 }
 
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({dcAll,dcCamToggle,dcCancel,dcDock,dcEnabled,dcFacet,dcFacetClear,dcFacetMore,dcFrz,dcGeo,dcGripDown,dcGripKey,
+  dcGripReset,dcItemToggle,dcMin,dcQ,dcRecLen,dcResume,dcRuleAdv,dcRulePick,dcRuleSet,dcRun,dcSetReset,dcStepGo,
+  dcWhatType,dcZoneCopy,dcZoneNext,dcZonePick,detCreateOpen,dzAskEnd,dzAskPrev,dzCopy,dzCopyApply,dzFromSel,dzNext,
+  dzSaveNext,wzCancel,wzClose,wzDocks,wzResume});

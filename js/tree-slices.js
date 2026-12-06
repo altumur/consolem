@@ -375,17 +375,17 @@ function serverOtherDevices(sid){
 function nvrrow(owner,cams,l,ctx){
   const q=qval();
   cams=cams.filter(hasTreeIn);
-  const vis=cams.filter(c=>!q||globalThis.vis(c,q));
+  const camsHit=cams.filter(c=>!q||vis(c,q));
   // Кроме камер у регистратора каналы с датчиками и реле — как в папках.
-  const rest=treeKids(owner).filter(d=>!handCam(d)&&(!q||globalThis.vis(d,q)));
+  const rest=treeKids(owner).filter(d=>!handCam(d)&&(!q||vis(d,q)));
   const selfHit=selfInView(owner)&&matchesSearch(owner,q);
-  if(!selfHit&&!vis.length&&!rest.length)return"";
-  const hasKids=!!(vis.length||rest.length),op=hasKids&&(open.has(owner.id)||autoExpand());
+  if(!selfHit&&!camsHit.length&&!rest.length)return"";
+  const hasKids=!!(camsHit.length||rest.length),op=hasKids&&(open.has(owner.id)||autoExpand());
   const edge=edgeStorage(owner);
   let h=`<div class="n srv ${rowOn(owner.id,ctx)}${sliceParentClass(owner.id)}" style="--l:${l}"${treeRowPick(owner.id,ctx)}${treeCtxAttr(owner.id)}${treeExpandMeta(owner.id,"srv",hasKids)}>
     ${treeChevron(owner.id,"srv",hasKids,op)}
     ${treeRowIcon(owner)}<span class="nm">${displayNameHtml(owner,q)}</span>${treeTail({tags:edge?`<span class="n-tail"><span class="cnt" data-tip="${i18n("Встроенное хранилище")}">${ic("storage")}</span></span>`:"",cnt:treeCntHtml(hasSliceContext()?sliceParentCount(owner.id):cams.length),acts:owner.id,ctx})}</div>`;
-  if(op)h+=(q?vis:cams).map(c=>scamrow(c,l+1,ctx)).join("")+rest.map(d=>nrow(d,l+1)).join("");
+  if(op)h+=(q?camsHit:cams).map(c=>scamrow(c,l+1,ctx)).join("")+rest.map(d=>nrow(d,l+1)).join("");
   return h;
 }
 function gdetrow(d,l,ctx,parentHit=false){
@@ -1084,3 +1084,6 @@ function pagerHtml(key,total,how,unit,more){
       ${sizeSel}
     </div>`;
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({archGroupOpen,archGroupPick,archRowKey,archSort,archTblKind,archUnlinkedMore,learnLink,learnPlay,learnToggle,
+  learnTree,optGo,setPage,setPageSize,tabFirst,tabGo});

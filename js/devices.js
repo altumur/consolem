@@ -1278,3 +1278,9 @@ function foundDeviceCardHtml(n){
       <button class="btn pri" style="margin-top:12px" ${r.status==="bad"?"disabled":""} ${onEv("click",["planAddOne",`${r.id}`])}>${i18n("В план")}</button>
       <p class="sub" style="margin-top:10px">Папка и архив по умолчанию — выбранные в панели найденных; здесь их можно переопределить для этого устройства.</p>`));
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({addAllUnalloc,addDeviceToFolderPick,addPickedUnalloc,camConnDetect,camConnSet,camGeoCancel,camGeoDone,
+  camGeoMap,camMicType,csAll,csBlkCancel,csBlkEdit,csEditCancel,csEditSet,csGo,csSecToggle,drvEditCancel,drvEditDone,
+  drvEditStart,findCamsOnServer,foundCardField,foundPlanOpen,geoOff,geoPick,geoQKey,geoResKey,geoSearch,ipsFaQ,
+  ipsFaSet,ipsFaTog,ipsFolderPick,ipsGoTab,lanDomMore,lanFacetClear,lanFacetMore,lanFacetSet,lanReset,
+  removeDeviceFromFolder,toggleUnallocAll,toggleUnallocPick});

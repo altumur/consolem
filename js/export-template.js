@@ -863,7 +863,7 @@ function rcDetKind(k,xy,el){
   rcMark(el);
 }
 function rcDetAdd(k){closeTreeCtx();if(dl.kind!==k){dl.kind=k;if(detListOn())paint()}detCreateOpen()}
-function rcRun(fn,...args){closeTreeCtx();window[fn](...args)}
+function rcRun(fn,...args){closeTreeCtx();onFn(fn)(...args)}
 function treeCtx(e,id,row){
   if(rcNative(e))return;
   e.preventDefault();e.stopPropagation();
@@ -985,3 +985,8 @@ function urow(l,domain){
     ${ict("unalloc")}<span class="nm">${displayNameHtml(ua,q)}</span>${treeTail({cnt:treeCntHtml(hasSliceContext()?sliceParentCount(ua.id):list.length)})}</div>`;
   if(op)h+=childHtml;
   return h}
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({addSubfolder,card,cardMore,clearFolder,ctxRename,deleteFolder,deleteTreeNode,rcDetAdd,rcRun,refreshUnalloc,
+  toggleDom,toggleMainFull,toggleNode,togglePropsIpsOpen,toggleSrv,treeCtx,treeRowCtx,treeToggleId,vis,xpApply,
+  xpBlocksDefault,xpBoxNum,xpColorText,xpDomSet,xpDown,xpFile,xpFileOff,xpFileUndo,xpFocus,xpKey,xpPick,xpReset,xpSet,
+  xpZoomClose,xpZoomKey,xpZoomMask,xpZoomOpen});

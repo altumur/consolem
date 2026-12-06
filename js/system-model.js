@@ -869,3 +869,5 @@ function lnkCancel(opId,uid){
     if(e?.status===409)lnkFinish(opId).then(()=>{if(lnkWait.get(uid)===w)toast(problemText(e))});else toast(problemText(e));
   });
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({archById,folderById,folderParent,lnkCancel,serverCameras,srvLicOpen,volById,volSizeLive});

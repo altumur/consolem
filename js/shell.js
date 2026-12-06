@@ -164,7 +164,7 @@ function rcMenuDown(e){if(!e.target.closest("input,textarea,select"))e.preventDe
 // Действие, которому нужен объект на экране: сначала открыть его, спросив о неприменённых правках.
 function ctxThen(id,fn,...args){
   closeTreeCtx();
-  const run=()=>window[fn](...args);
+  const run=()=>onFn(fn)(...args);
   if(sel===id&&!(treeSel.size>1&&!treeSel.has(id)))return run();
   // Несохранённые блоки драйвера и потоки камеры — свой вопрос; после него — вопрос о черновике карточки, затем действие
   const draftThen=()=>{if(cardLeaveNeedsAsk(id)){cardLeaveAsk(()=>{pick(id,{force:true,csOk:true});if(sel===id)run()});return}pick(id,{csOk:true});if(sel===id)run()};
@@ -781,3 +781,6 @@ function bulkBack(){
   paint();
 }
 
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({bulkBack,ctxThen,navMenu,navStep,rcCopy,rcFavDrop,rcFieldDo,rcMenuDown,rcOpenNode,selectAllFiltered,setSelMode,
+  tsSet,tsSetKey});

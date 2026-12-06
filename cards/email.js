@@ -18,3 +18,5 @@ function mailFormBase(n){
 function swToggle(el){el.classList.toggle("on");setD(true)}
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
 cardRegister("email",{screen:"email",tabs:mailTabs,base:mailFormBase});
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({swToggle});

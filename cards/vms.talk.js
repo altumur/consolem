@@ -121,3 +121,5 @@ function spkFormBase(n){
 }
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
 cardRegister("vms.talk/1",{screen:"spk",base:spkFormBase});
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({spkAddClose,spkAddDo,spkAddInput,spkAddKey,spkAddOpen,spkFileDel,spkFileMove,spkSet,spkVolSet});
