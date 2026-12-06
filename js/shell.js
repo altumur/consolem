@@ -64,7 +64,7 @@ function navApply(loc){
   navLock=true;
   try{
     appSet(loc.app);selSet(loc.sel);tabSet(loc.tab);sliceSet(loc.slice);selFolderSet(loc.selFolder);detSelSet(loc.detSel);
-    rule=loc.rule;ruleTab=loc.ruleTab||"cfg";sysSet(loc.sys);logFiltSet(loc.logFilt);learnSelSet(loc.learnSel||"home");expSelSet(loc.expSel||"new");accSel=loc.accSel;accTabSet(loc.accTab);domainFilterSet(loc.domainFilter||"");domainPopSet(false);
+    ruleSet(loc.rule);ruleTabSet(loc.ruleTab||"cfg");sysSet(loc.sys);logFiltSet(loc.logFilt);learnSelSet(loc.learnSel||"home");expSelSet(loc.expSel||"new");accSelSet(loc.accSel);accTabSet(loc.accTab);domainFilterSet(loc.domainFilter||"");domainPopSet(false);
     syncViews();treeOpenFollow();sviewSet(loc.sview);tviewSet(loc.tview);   // syncViews ставит виды по срезу, шаг их уточняет
     // Шаг «выборка» возвращает её состав; шаг объекта при живой выборке
     // открывает объект поверх неё — выборка остаётся.
@@ -76,7 +76,7 @@ function navApply(loc){
     if(app==="hw"&&find(sel))expandTo(sel);
     closeUserMenu();closeTreeCtx();accMenuClose();accTipClose();
     accUserSel.clear();accMemSel.clear();accSelMeSet(false);accDrawerClose("accBulk");accDrawerClose("accAdd");
-    if(loc.foc)accFoc={...loc.foc};
+    if(loc.foc)accFocSet({...loc.foc});
     paint();
     if(loc.sc!=null)requestAnimationFrame(()=>{const sc=document.querySelector("#main .sc");if(sc)sc.scrollTop=loc.sc});
   }finally{navLock=false}

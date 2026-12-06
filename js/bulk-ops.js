@@ -34,6 +34,7 @@ function bulkSoloKindsText(nodes){return bulkKinds(nodes.filter(bulkSolo)).map((
 function bulkKinds(nodes){return countBy(nodes,cpKind)}
 const BULK_DIMS=[["kind","Типы",cpKind,kindLabel],["srv","Серверы",n=>serverNameOf(n),x=>x],["model","Модели",n=>modelOf(n)||i18n("модель не указана"),x=>x]];
 let bulkFilt={kind:"",srv:"",model:""},bulkScopeSel="";
+function bulkFiltSet(v){return bulkFilt=v}
 function bulkFiltOn(){return!!(bulkFilt.kind||bulkFilt.srv||bulkFilt.model)}
 function bulkMatch(n,f,skip){return BULK_DIMS.every(([d,,fn])=>d===skip||!f[d]||fn(n)===f[d])}
 function bulkScopeNodes(){

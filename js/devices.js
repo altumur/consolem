@@ -734,6 +734,7 @@ function ipsFolderNote(n){
   return`<p class="sub">${i18n("Папка регистратора показывает, где стоит само устройство. Камеры регистратора не берут её: у каждой камеры своё расположение.")} ${none?`${i18n("Без расположения")}: <b>${none}</b> ${i18n("из")} ${cams.length}.`:""} <button type="button" class="lk" ${onEv("click",["ipsGoTab","chan"])}>${i18n("Задать расположение камер на вкладке «Каналы»")}</button></p>`;
 }
 let ipsFa=null;
+function ipsFaSet(v){return ipsFa=v}
 // Переход внутри окна моргает, как другие переходы по ссылке (образец — camRecDetGo)
 function ipsGoTab(tab){goTab(tab);hwFlashLanding()}
 function ipsFolderPick(el,id){const fid=el.value;el.value="";if(fid)ipsFolderAsk(fid,id)}

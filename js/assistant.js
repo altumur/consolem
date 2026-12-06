@@ -1067,7 +1067,7 @@ function asstPlanToTree(a,p,fromLink){
   asstPickSet({ids,total:ids.length,src:p,loaded:()=>{
     if(a.plan!==p)return;
     treeSel.clear();ids.forEach(id=>treeSel.add(id));
-    selModeSet(true);bulkPeekSet(false);bulkFilt={kind:"",srv:"",model:""};
+    selModeSet(true);bulkPeekSet(false);bulkFiltSet({kind:"",srv:"",model:""});
     // Черновик этого плана уже есть — с правками человека он остаётся
     if(bulkDraft.planOf!==p)bulkDraftSet({plan,planVer:ver,planOf:p});
     if(ids[0]){treeAnchorSet(ids[0]);ids.forEach(id=>find(id)&&expandTo(id))}

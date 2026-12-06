@@ -193,10 +193,14 @@ Object.assign(IC,{
 // Флажки-фильтры включены по умолчанию: человек открывает вкладку, чтобы
 // увидеть исключения и то, что пользователь видит, а не весь домен.
 let ACC=null,accSel="roles",accTab="global",accObjOnly=true;
+function accSelSet(v){return accSel=v}
 function accTabSet(v){return accTab=v}
 let accFoc={r:0,c:0,scope:""},accMxRows=[],accUserFilt="all",accCmp=["op","gd"],accCmpOnly=true;
+function accFocSet(v){return accFoc=v}
+function accCmpOnlySet(v){return accCmpOnly=v}
 // Список пользователей: выбранные строки, срезы «Роль» и «Источник», окна массовых правок.
 let accUserSel=new Set(),accMemSel=new Set(),accSelMe=false,accUserRoleFilt="",accUserSrcFilt="",accUserGrpFilt="",accUserO=null,accMemO=null,accBk=null,accAd=null;
+function accAdSet(v){return accAd=v}
 function accBkSet(v){return accBk=v}
 function accSelMeSet(v){return accSelMe=v}
 const accSetting={};
@@ -647,11 +651,11 @@ function accFlashLanding(){
 }
 // Вспышка места прихода переживает перерисовку: paintInto заменяет заголовок, вкладку и строку дерева, и новые
 // элементы получают ту же вспышку с того же мига. Ушли на другую страницу (mainKey) или вспышка кончилась — не трогаем
-function flashKeepFor(sels){flashKeep={sels,key:mainKey(),t0:performance.now()+30}}
+function flashKeepFor(sels){flashKeepSet({sels,key:mainKey(),t0:performance.now()+30})}
 function flashReapply(){
   const k=flashKeep;if(!k)return;
   const t=performance.now()-k.t0;
-  if(t>=FLASH_MS||k.key!==mainKey()){flashKeep=null;return}
+  if(t>=FLASH_MS||k.key!==mainKey()){flashKeepSet(null);return}
   k.sels.forEach(q=>{
     const el=document.querySelector(q);
     if(!el||el.classList.contains("acc-flash"))return;

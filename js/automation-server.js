@@ -283,7 +283,7 @@ function ruleSave(x,oldId){
   }else if(i>=0)rules[i]=n;else rules.push(n);
   if(oldId&&oldId!==x.id){
     ruleFires[x.id]=ruleFires[oldId]||[];delete ruleFires[oldId];ruleHist[x.id]=ruleHist[oldId]||[];delete ruleHist[oldId];
-    if(rule===oldId)rule=x.id;
+    if(rule===oldId)ruleSet(x.id);
   }
   autoVer.set(x.id,x.version);
   ruleIdxDrop();treeMatchCache.clear();searchMatchCache.clear();
@@ -292,7 +292,7 @@ function ruleSave(x,oldId){
 function ruleDrop(id){
   const i=rules.findIndex(r=>r.id===id);if(i<0)return;
   rules.splice(i,1);delete ruleHist[id];autoVer.delete(id);ruleIdxDrop();   // память «правила камеры» (ruleMemo) — без удалённого
-  if(!ruleSpecial(rule)&&rule===id){ruleTab="cfg";rule=(rules[Math.min(i,rules.length-1)]||{}).id||"overview"}
+  if(!ruleSpecial(rule)&&rule===id){ruleTabSet("cfg");ruleSet((rules[Math.min(i,rules.length-1)]||{}).id||"overview")}
 }
 // История версий: подписи пометок — по коду
 function verNote(n){

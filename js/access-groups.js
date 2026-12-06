@@ -390,6 +390,7 @@ function accSyncRun(cid,gid){
 
 // ── Каталоги ──
 let accCt=null;
+function accCtSet(v){return accCt=v}
 function accCatsCr(){return`<button type="button" class="cr-link" ${onEv("click",["accGo","roles"])}>${i18n("Права")}</button><span class="cr-sep">/</span><button type="button" class="cr-link" ${onEv("click",["accGo","ugroups"])}>${i18n("Группы пользователей")}</button>`}
 function accCatsUI(){
   const cats=accCats();
@@ -660,7 +661,7 @@ function accPlanGroups(out){
 
 // ── Сравнение ролей ──
 function accCmpSet(i,v){accCmp[i]=v;accUI()}
-function accCmpOnlyPick(on){accCmpOnly=on;accUI()}
+function accCmpOnlyPick(on){accCmpOnlySet(on);accUI()}
 function accCmpUI(){
   const rs=accRoles();
   if(!accRole(accCmp[0]))accCmp[0]=rs[0]?.id;if(!accRole(accCmp[1])||accCmp[1]===accCmp[0])accCmp[1]=rs.find(r=>r.id!==accCmp[0])?.id;
@@ -802,7 +803,7 @@ function accDrawerClose(id){
   wzFitSt.delete(el.querySelector(".wz-win"));
   // Тело очищаем: иначе одинаковые id полей двух окон мешали бы живой проверке.
   document.getElementById(id+"Bd").innerHTML="";
-  if(id==="accWiz")accWz=null;if(id==="accUd")accUd=null;if(id==="accBulk")accBkSet(null);if(id==="accImp")accIm=null;if(id==="accAdd")accAd=null;if(id==="accUg")accUgd=null;if(id==="accGm")accGm=null;if(id==="accCg")accCg=null;if(id==="accCt")accCt=null;
+  if(id==="accWiz")accWz=null;if(id==="accUd")accUd=null;if(id==="accBulk")accBkSet(null);if(id==="accImp")accIm=null;if(id==="accAdd")accAdSet(null);if(id==="accUg")accUgd=null;if(id==="accGm")accGm=null;if(id==="accCg")accCg=null;if(id==="accCt")accCt=null;
 }
 function accPwdRulesOf(pwd,login){
   const l=login.trim().toLowerCase();
@@ -850,6 +851,7 @@ function accPwdFieldHtml(w,setFn,genFn,toggleFn,errFn){
 // общее «Применить…» с последствиями.
 const ACC_WZ=[["role","Роль"],["rights","Права"],["user","Кому"],["plan","Проверка"]];
 let accWz=null;
+function accWzSet(v){return accWz=v}
 // Основа роли выбирается на первом шаге: пустая, встроенный шаблон или
 // существующая роль. При переданном id мастер сразу заполняется этой ролью.
 function accWzOpen(rid){
@@ -1180,6 +1182,7 @@ function accWzApply(){
 // ── Новый пользователь ──
 // Одно окно без шагов: учётная запись, пароль, роли. В черновик.
 let accUd=null;
+function accUdSet(v){return accUd=v}
 const ACC_UD=[["acct","Учётная запись"],["roles","Роли"],["end","Проверка"]];
 const ACC_UD_F={acct:["login","email","pwd","expires"],roles:["until"],end:[]};
 function accUserDlgOpen(){

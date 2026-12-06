@@ -475,6 +475,8 @@ let deviceSearchTimer=null,deviceSearchInterval=null;
 function deviceSearchIntervalSet(v){return deviceSearchInterval=v}
 function deviceSearchTimerSet(v){return deviceSearchTimer=v}
 let app="hw",_lastApp=null,sel="d1",tab="gen",dirty=false,rule="overview",ruleTab="cfg",role="adm",sys="ntp",tview="cam";
+function ruleTabSet(v){return ruleTab=v}
+function ruleSet(v){return rule=v}
 function roleSet(v){return role=v}
 function tviewSet(v){return tview=v}
 function _lastAppSet(v){return _lastApp=v}

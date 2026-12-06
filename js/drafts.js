@@ -41,7 +41,7 @@ function addDomain(){
   closeTreeCtx();
   return unitsCreate([{kind:kindToCreate("domain",null),name:freeDomainName(),properties:{}}]).then(([u])=>{
     const d=createDomain(unitRec(u));
-    if(domainFilter){domainFilterSet(d.id);if(accSel.startsWith("grp:"))accSel="grp:"+d.id}
+    if(domainFilter){domainFilterSet(d.id);if(accSel.startsWith("grp:"))accSelSet("grp:"+d.id)}
     resetTreeSel(d.id);
     selSet(d.id);tabSet("gen");setD(false);editClear();
     treeRenameIdSet(d.id);treeRenameFieldSet("name");treeRenameDraftSet(null);
@@ -95,7 +95,7 @@ function deleteDomain(id){
     treeMatchCache.clear();searchMatchCache.clear();
     const next=to||domains[0].id;
     if(domainFilter===id)domainFilterSet(next);
-    if(accSel.startsWith("grp:")&&!accGroupRow(accSel.slice(4)))accSel="grp:"+next;
+    if(accSel.startsWith("grp:")&&!accGroupRow(accSel.slice(4)))accSelSet("grp:"+next);
     resetTreeSel(next);tabSet(tabOpen(find(next)?.n));selSet(next);setD(false);editClear();expandTo(next);
     aside();
     toast("Домен удалён");paint();

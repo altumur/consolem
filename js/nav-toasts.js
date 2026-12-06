@@ -406,7 +406,7 @@ function closeConfirm(){
   if(c)c();                      // opts.onCancel: «Остаться» и закрытие окна
 }
 function askConfirm(title,msg,warn,okLabel,onOk,opts={}){
-  ipsFa=null;                    // окно поверх: состояние диалога папки регистратора сюда не переходит
+  ipsFaSet(null);                    // окно поверх: состояние диалога папки регистратора сюда не переходит
   document.getElementById("confirmTitle").textContent=opts.rawTitle?title:i18n(title);
   // asker — чей вопрос, строкой над заголовком (вопрос страницы подсистемы): страница не выдаст свой вопрос за вопрос consolem
   document.getElementById("confirmAsker")?.remove();
@@ -510,7 +510,7 @@ function setApp(a){
   }
   if(a==="hw"&&!find(sel))selSet(domains[0]?.id||sel);
   // Вход в «Автоматизацию» без выбранного правила (его удалили, ничего не выбирали) открывает «Обзор».
-  if(a==="rules"&&was!=="rules"&&!ruleSpecial(rule)&&!rules.some(r=>r.id===rule))rule="overview";
+  if(a==="rules"&&was!=="rules"&&!ruleSpecial(rule)&&!rules.some(r=>r.id===rule))ruleSet("overview");
   appSet(a);
   closeUserMenu();
   sectionLoad(a);

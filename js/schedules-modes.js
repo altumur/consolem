@@ -724,7 +724,7 @@ function schPageUI(){
   // Черновик держим, пока он не сохранён: новое (ещё не в библиотеке) или с правками.
   const keep=schEd&&schEd.k==="p"&&schEd.id===id&&(schEd.isNew||(!!schById(id)&&schDirty(schEd)));
   if(!keep){
-    if(!schById(id)||schById(id)._gone){id=schById(schLast)&&!schById(schLast)._gone?schLast:SCHEDS[0].id;rule="sch:"+id;renderTree()}
+    if(!schById(id)||schById(id)._gone){id=schById(schLast)&&!schById(schLast)._gone?schLast:SCHEDS[0].id;ruleSet("sch:"+id);renderTree()}
     const was=schEd&&schEd.id===id?schEd:null;
     schEd=schEdNew(schById(id),"p");
     if(was){schEd.month=was.month;schEd.day=was.day;["view","mode","copy","copySel","lpend","hist","fut"].forEach(f=>{schEd[f]=was[f]})}
@@ -755,7 +755,7 @@ function schNew(){
   if(ruleGuard(()=>schNew()))return;
   const s=schBlank();
   schEd=schEdNew(s,"p",{isNew:true});
-  rule="sch:"+s.id;ruleTab="cfg";paint();ruleFlashLanding();
+  ruleSet("sch:"+s.id);ruleTabSet("cfg");paint();ruleFlashLanding();
   setTimeout(()=>{const n=document.getElementById("schName-p");if(n){n.focus();n.select()}},60);
 }
 function schMore(ev,id){
@@ -819,7 +819,7 @@ function schSave(k){
     if(!x.owner&&data.own?.k==="rule"&&!autoVer.has(data.own.id))SCH_OWN_PEND.set(x.id,data.own.id);
     schSet(x);
     if(k==="d")schDlgHide();else{e.id=x.id;e.d.id=x.id;e.base=JSON.stringify(e.d);e.isNew=false}
-    if(rule==="sch:"+id)rule="sch:"+x.id;
+    if(rule==="sch:"+id)ruleSet("sch:"+x.id);
     if(schLast===id)schLast=x.id;
     modeCurLoad().catch(()=>{});ruleIdxDrop();treeMatchCache.clear();searchMatchCache.clear();
     if(cb)cb(x.id);
@@ -1356,7 +1356,7 @@ const RULE_TABS=[["cfg","Настройка"],["runs","Запуски"],["pass",
 function ruleTabsHtml(r){
   return RULE_TABS.map(([id,x])=>`<button type="button" role="tab" aria-selected="${ruleTab===id}" tabindex="${ruleTab===id?0:-1}" data-fk="tab:${id}" class="tab ${ruleTab===id?"on":""}" ${onEv("keydown",["ruleTabKey",onEv.event])} ${onEv("click",["ruleTabPick",`${id}`])}>${i18n(x)}${id==="hist"||id==="runs"?` <span class="acc-tabcnt">${((id==="hist"?ruleHist:ruleFires)[r.id]||[]).length}</span>`:""}</button>`).join("");
 }
-function ruleTabPick(t){ruleTab=t;paint();document.querySelector(".hd .tabs .tab.on")?.focus({preventScroll:true})}
+function ruleTabPick(t){ruleTabSet(t);paint();document.querySelector(".hd .tabs .tab.on")?.focus({preventScroll:true})}
 function ruleTabKey(e){
   const d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0;if(!d)return;
   e.preventDefault();const ids=RULE_TABS.map(x=>x[0]),i=ids.indexOf(ruleTab);
@@ -1396,7 +1396,7 @@ function ruleHistRestore(id,v){
   if(ruleGuard(()=>ruleHistRestore(id,v)))return;           // есть неприменённые правки — сначала вопрос
   const live=rules.find(x=>x.id===id);
   if(!ruleDiffOf(e.snap,ruleCurSnap(live)).length){toast("Версия совпадает с текущей");return}
-  ruleTab="cfg";
+  ruleTabSet("cfg");
   ruleEdit(x=>{
     const s=ruleClone(e.snap);delete s.id;delete s.created;delete s.changed;
     Object.keys(x).forEach(k=>{if(!RULE_HIST_KEEP.includes(k))delete x[k]});
@@ -1437,12 +1437,12 @@ function ruleFailFires(r){return ruleRealFires(r.id).filter(f=>ruleFireIn(f,"fai
 function ruleLk(r){return`<button type="button" class="lk" ${onEv("click",["ruleOpen",`${r.id}`,true])}>${escHtml(r.name)}</button>`}
 // Правило с фильтром трассы «С отказами»: открывается карточка на вкладке «Запуски».
 function ruleOvFails(id){
-  ruleTraceFilt="fail";ruleTraceKeepSet(true);resetPage("fires:"+id);listQ["fires:"+id]="";ruleTab="runs";
+  ruleTraceFiltSet("fail");ruleTraceKeepSet(true);resetPage("fires:"+id);listQ["fires:"+id]="";ruleTabSet("runs");
   ruleOpen(id,true);ruleTraceKeepSet(false);
 }
 // Фильтр дерева: остаёмся на «Обзоре», место прихода — активный чип фильтра.
 function ruleOvFilt(k){
-  ruleFilt=k;paint();
+  ruleFiltSet(k);paint();
   setTimeout(()=>{const el=document.querySelector("#aside .rl-chips .stchip.on");if(el)accFlash(()=>[el],true)},40);
 }
 function ruleOverviewUI(){
@@ -1482,7 +1482,7 @@ function ruleRunNow(){
     down.length&&!r.watch?`${i18n("Действие не выполнится")}: ${down.join("; ")}`:"","Запустить",()=>{
       ruleFireRun(r).then(rec=>{
         const n=ruleActSteps(rec).length,g=ruleStepGood(rec);
-        ruleTraceOpen.add(ruleTraceKey(r,rec));listQ["fires:"+r.id]="";ruleTraceFilt="all";ruleTab="runs";
+        ruleTraceOpen.add(ruleTraceKey(r,rec));listQ["fires:"+r.id]="";ruleTraceFiltSet("all");ruleTabSet("runs");
         paint();
         if(rec.res==="skip"){const c=rec.checks.find(x=>!x.ok);toast(`${i18n("Запуск пропущен")}: ${c?ruleCondTail(c):""}`);return}
         if(rec.res==="waiting"){toast(`${i18n("Правило запущено и ждёт ответ оператора")}: ${g} ${i18n("из")} ${n}`);return}
@@ -1503,8 +1503,8 @@ function ruleDuplicate(id){
   rules.push(r);ruleFires[r.id]=[];
   ruleDraftSet({id:r.id,snap:null});
   treeMatchCache.clear();searchMatchCache.clear();
-  if(!ruleFiltOk(r,ruleFilt))ruleFilt="all";        // копия выключена — под фильтром «Работают» её не было бы видно
-  rule=r.id;ruleTab="cfg";tabSet("gen");paint();
+  if(!ruleFiltOk(r,ruleFilt))ruleFiltSet("all");        // копия выключена — под фильтром «Работают» её не было бы видно
+  ruleSet(r.id);ruleTabSet("cfg");tabSet("gen");paint();
   ruleFlashLanding();
 }
 

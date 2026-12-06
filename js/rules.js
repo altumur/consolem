@@ -991,7 +991,7 @@ function ruleRestore(){
   else{                                   // нового правила «до» не было — его просто нет
     rules.splice(i,1);delete ruleFires[d.id];delete ruleHist[d.id];
     ruleUnqueue(d.id);
-    if(rule===d.id)rule=(rules[Math.min(i,rules.length-1)]||{}).id||"overview";
+    if(rule===d.id)ruleSet((rules[Math.min(i,rules.length-1)]||{}).id||"overview");
   }
   treeMatchCache.clear();searchMatchCache.clear();
 }
@@ -1199,8 +1199,8 @@ function ruleOpen(id,flash){
   // На правило, у которого сам черновик, спрашивать нечего.
   if(!(ruleDraft&&ruleDraft.id===id)&&ruleGuard(()=>ruleOpen(id,flash)))return;
   unhide();
-  if(id!==rule){ruleTab=ruleTraceKeep?"runs":"cfg";if(ruleTraceKeep)ruleTraceKeep=false;else ruleTraceFilt="all"}   // вкладка и фильтр трассы — не чужие; переход к запускам — на «Запуски»
-  rule=id;tabSet("gen");paint();
+  if(id!==rule){ruleTabSet(ruleTraceKeep?"runs":"cfg");if(ruleTraceKeep)ruleTraceKeep=false;else ruleTraceFilt="all"}   // вкладка и фильтр трассы — не чужие; переход к запускам — на «Запуски»
+  ruleSet(id);tabSet("gen");paint();
   if(flash)ruleFlashLanding();
 }
 // Переход к устройству из правила: «Оборудование» открывается с подсветкой, как
@@ -1375,7 +1375,7 @@ function ruleNewCreate(){
   treeMatchCache.clear();searchMatchCache.clear();
   if(!ruleFiltOk(r,ruleFilt))ruleFilt="all";
   closeBulkModal();
-  rule=r.id;ruleTab="cfg";tabSet("gen");paint();
+  ruleSet(r.id);ruleTabSet("cfg");tabSet("gen");paint();
   ruleFlashNew();
 }
 // Правило открыто не кликом по дереву, а ссылкой или действием (новое, копия,
@@ -2075,6 +2075,7 @@ function addBarHtml(lp){
 }
 // ── Список ──
 let ruleFilt="all",ruleTraceKeep=false;
+function ruleFiltSet(v){return ruleFilt=v}
 function ruleTraceKeepSet(v){return ruleTraceKeep=v}
 const RULE_FILTS=[["all","Все"],["on","Работают"],["watch","Только журнал"],["off","Выключены"],["err","С ошибками"],["nofire","Не запускались"],["muted","Приглушены"]];
 function ruleFiltOk(r,f){
@@ -2128,7 +2129,7 @@ function treeRules(){
 function rulesUI(){
   ruleAsideSync();
   if(rule==="overview"||(!ruleSpecial(rule)&&!curRule())){   // правила нет (удалили) — «Обзор», а не пустой экран
-    if(rule!=="overview"){rule="overview";renderTree()}
+    if(rule!=="overview"){ruleSet("overview");renderTree()}
     ruleOverviewUI();
     return;
   }
@@ -2217,6 +2218,7 @@ function ruleStateSegHtml(r){
 // строка раскрывается в событие, проверки и действия с причинами.
 const ruleTraceOpen=new Set();   // ключи «id|время» раскрытых записей
 let ruleTraceFilt="all";
+function ruleTraceFiltSet(v){return ruleTraceFilt=v}
 const RULE_TRACE_FILTS=[["all","Все"],["fail","С отказами"],["skip","Пропущенные"],["watch","Только журнал"]];
 function ruleTraceKey(r,f){return r.id+"|"+f.t+"|"+f.seq}
 function ruleFireIn(f,k){return k==="fail"?f.steps.some(s=>s.st==="fail"):k==="skip"?f.res==="skip":k==="watch"?!!f.watch&&f.by!=="test":true}
@@ -2445,7 +2447,7 @@ function ruleCheckRun(){
 function ruleCheckLog(){
   const r=curRule();if(!r||!rck||!rck.rec)return;
   const rec=rck.rec,ev=rck.apiEvs||[],at=rck.apiAt||null,br=rck.br||{};rck=null;
-  const done=x=>{ruleTraceOpen.add(ruleTraceKey(r,x));listQ["fires:"+r.id]="";ruleTraceFilt="all";ruleTab="runs";closeBulkModal();paint();toast("Проверка записана в журнал")};
+  const done=x=>{ruleTraceOpen.add(ruleTraceKey(r,x));listQ["fires:"+r.id]="";ruleTraceFilt="all";ruleTabSet("runs");closeBulkModal();paint();toast("Проверка записана в журнал")};
   // Журнал неприменённого нового правила — часть черновика: на сервер он уходит только у сохранённого
   if(r._new){(ruleFires[r.id]=ruleFires[r.id]||[]).unshift(rec);done(rec);return}
   API.post("/rules/test",{ruleId:r.id,rule:ruleBody(r),events:ev,at,branches:br,log:true}).then(f=>done(fireAdd(r.id,f))).catch(e=>toast(problemText(e)));

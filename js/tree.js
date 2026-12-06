@@ -261,6 +261,7 @@ function paintBusySet(v){return paintBusy=v}
 // Вспышка места прихода, которую paintInto ставит заново новым элементам (flashReapply)
 const FLASH_MS=2400;
 let flashKeep=null;
+function flashKeepSet(v){return flashKeep=v}
 // Восстанавливаем, только если на месте остаётся то же самое: при переходе к
 // другому объекту прокрутка предыдущего — чужая.
 function paintInto(host,html,key,seen){
@@ -1252,7 +1253,7 @@ function toggleDomainPop(e){
 function pickDomain(id){
   if(id&&!domains.some(d=>d.id===id))return;
   domainFilterSet(id);domainPopSet(false);
-  if(id&&accSel.startsWith("grp:")&&accGroupRow(accSel.slice(4))?.dom!==id)accSel="grp:"+id;
+  if(id&&accSel.startsWith("grp:")&&accGroupRow(accSel.slice(4))?.dom!==id)accSelSet("grp:"+id);
   if(app==="acc"){
     accUserSel.clear();accMemSel.clear();accGSel.clear();accSelMeSet(false);
     accMenuClose();accTipClose();
