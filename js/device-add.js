@@ -2904,7 +2904,7 @@ function openW(preset){
   }
   const unit=preset==="unit";
   const svcP=preset==="svc"||preset==="detsrv",deviceWizard=!serverOnly&&!svcP&&!unit&&c.view!=="sys";
-  wizd=unit?{mode:null,cat:null,lockedCat:"acfa",type:null,view:"acfa",unit:true,domain:nodeDomainId(n)||domains[0]?.id,parentId:n?.id||null}:deviceWizard?initDeviceWizard(c):{
+  wizdSet(unit?{mode:null,cat:null,lockedCat:"acfa",type:null,view:"acfa",unit:true,domain:nodeDomainId(n)||domains[0]?.id,parentId:n?.id||null}:deviceWizard?initDeviceWizard(c):{
       mode:serverOnly?"server-add":null,
       existing,cat:svcP?preset:null,lockedCat:svcP?preset:null,type:null,
       view:svcP?"sys":c.view,
@@ -2914,8 +2914,8 @@ function openW(preset){
       parentId:serverOnly?null:(c.parent?.id||null),
       serverOnly,
       ipPhase:null,ipText:"",ipRows:null,ipBad:[],ipMsg:"",ipPick:new Set(),ipFail:{}
-    };
-  ws=1;
+    });
+  wsSet(1);
   wizObjShow(deviceWizard,!!serverOnly);
   if(deviceWizard)refreshDeviceSearch();
 }
@@ -2952,13 +2952,13 @@ function chooseAdd(mode,cat,type){
 function wizBack(){
   if(wizd.mode==="server-add"){wizd.srvStep=0;wd();return}
   if(wizd.mode==="device-add"){wizd.planStep=0;renderDeviceWizard();return}
-  if(ws>1){ws--;wd()}
+  if(ws>1){wsSet(ws-1);wd()}
 }
 function wizStepGo(i){
   i=+i;
   if(wizd.mode==="server-add"){wizd.srvStep=i;wd();return}
   if(wizd.mode==="device-add"){wizd.planStep=i;renderDeviceWizard();return}
-  ws=i+1;wd();
+  wsSet(i+1);wd();
 }
 function wizCancel(){
   if(wizd?.mode==="server-add"){wzCancel("srv");return}
@@ -3338,7 +3338,7 @@ function wnx(){
   if(wizd.mode==="server-add"){if(wizd.srvStep)addProbedServers();else{wizd.srvStep=1;wd()}return}
   if(ws===1){
     if(!wizd.mode){toast("Выбрать, что нужно добавить");return}
-    ws=2;wd();return;
+    wsSet(2);wd();return;
   }
   if(wizd.unit){unitAdd();return}
   const svcFlow=wizd.view==="sys"||wizd.cat==="svc";

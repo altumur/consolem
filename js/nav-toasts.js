@@ -10,10 +10,10 @@ registerJumpSource(()=>appsShown().map(a=>({kind:"Раздел",title:appLabel(a
 registerJumpSource(()=>slicesFor(TREE_LAYOUTS).map(id=>({kind:"Срез",title:SLICE_SW[id]?i18n(SLICE_SW[id]):sliceLabel(id),sub:sliceLabel(id),icon:sliceIcon(id),
   go(){goApp("hw");setSlice(id)}})));
 registerJumpSource(()=>sysOpts.map(o=>({kind:"Опции",title:o.n,sub:i18n("Страница опций"),icon:"svcs",goId:"opt:"+o.id,
-  go(){goApp("sys");sys=o.id;paint()}})));
+  go(){goApp("sys");sysSet(o.id);paint()}})));
 registerJumpSource(()=>SETTINGS.map(st=>({kind:"Настройка",title:i18n(st.label),
   sub:(sysOpts.find(o=>o.id===st.page)||{}).n||"",icon:"svcs",
-  go(){goApp("sys");sys=st.page;settingHighlight=st.id;paint()}})));
+  go(){goApp("sys");sysSet(st.page);settingHighlight=st.id;paint()}})));
 registerJumpSource(()=>accRoles().map(r=>({kind:"Роль",title:r.n,sub:`${accRoleUsers(r.id).length} ${i18n("пользователей")}`,icon:"svcs",goId:"role:"+r.id,
   go(){goApp("acc");accGo("role:"+r.id)}})));
 registerJumpSource(()=>accUsers().map(u=>({kind:"Пользователь",title:u.login,sub:u.name,icon:"svcs",goId:"user:"+u.id,
@@ -146,7 +146,7 @@ function goTypeRun(late,v){
 // без нового прохода, отбор ассистента — как раньше, сразу
 let goSoonV=null;
 function goTypeSoon(v){
-  treeQ=v;if(!/^\d+$/.test(v.trim()))strictIdSearch=false;
+  treeQSet(v);if(!/^\d+$/.test(v.trim()))strictIdSearchSet(false);
   const key=filtKeyNow();
   if(!key||key===(fs?.key||"")||asstPick)return false;
   const prev=fs,inGq=document.activeElement?.id==="gq";
@@ -258,7 +258,7 @@ function goPick(i){
   // Переход запрос исчерпал: оставленный фильтр сузил бы дерево там, куда
   // только что пришли.
   if(!t.keepQuery){
-    treeQ="";strictIdSearch=false;searchMatchCache.clear();
+    treeQSet("");strictIdSearchSet(false);searchMatchCache.clear();
     const inp=document.getElementById("gq");if(inp)inp.value="";
   }
   hwJumpFlashSet(true);
@@ -483,7 +483,7 @@ function runConfirmOk(){
   if(cb)cb();
 }
 function setD(v){
-  dirty=v;
+  dirtySet(v);
   // В «Оборудовании» любая правка карточки — черновик: она применяется через
   // план, как правка выборки. Черновик начинается с первой правки открытого
   // объекта; снимок «до» снят при показе карточки.
@@ -503,7 +503,7 @@ function setApp(a){
   // Черновик правила не теряем молча: уйти из «Автоматизации» можно только ответив.
   if(app==="rules"&&a!=="rules"&&typeof ruleGuard==="function"&&ruleGuard(()=>setApp(a)))return false;
   const was=app;
-  domainPop=false;
+  domainPopSet(false);
   if(a==="dev"||a==="srvs"){                 // старые адреса разделов
     sliceSet(a==="srvs"?"srv":"cam");syncViews();a="hw";
   }
@@ -821,7 +821,7 @@ function treeDraftRename(n,field,v,kind){
     const l=DRAFT_NAME_FLD[field],fs=rec.draft.fields,was=fs[l],from=was?was.from:cur;
     if(v===from)delete fs[l];else fs[l]={from,to:v,base0:was?was.base0:n[field]};
   }
-  if(sel===n.id&&cardDraft?.id===n.id){dirty=true;cardFootRefresh()}
+  if(sel===n.id&&cardDraft?.id===n.id){dirtySet(true);cardFootRefresh()}
   if(!draftCount(n.id))return;
   toastAction("tree-ren",`${i18n(field==="short"?"Короткое имя в плане":"Имя в плане")}: «${v}»`,i18n("Показать план"),()=>{pick(n.id);if(cardDraft?.id===n.id)cardPlan()},8000);
 }
@@ -833,7 +833,7 @@ function draftNameOf(n,field){
 }
 function commitTreeRename(id,val){
   if(treeRenameId!==id)return;
-  if(pendingDelHas(id)){treeRenameId=null;treeRenameField="name";treeRenameDraft=null;renderTree();delRefuse(id);return}
+  if(pendingDelHas(id)){treeRenameIdSet(null);treeRenameFieldSet("name");treeRenameDraft=null;renderTree();delRefuse(id);return}
   const f=find(id);
   // Объект API: имя уходит в черновик вкладки (прототип 124), на сервер — по «Применить»
   const kind=isApiDevice(f?.n)?"device":typeIn(f?.n,RENAME_API)&&hwVer.has(id)?f.n.type:null;
@@ -842,17 +842,17 @@ function commitTreeRename(id,val){
     const field=treeRenameField==="short"?"short":"name",v=String(val||"").trim();
     const err=field!=="name"?"":!v?i18n("Укажите имя"):kind==="domain"?domainNameError(v,id):"";
     if(err){toast(err);requestAnimationFrame(()=>{const el=document.querySelector(".nm-inp");if(el){el.focus();el.select&&el.select()}});return}
-    if(busyRefuse(id)){treeRenameId=null;treeRenameField="name";renderTree();return}
+    if(busyRefuse(id)){treeRenameIdSet(null);treeRenameFieldSet("name");renderTree();return}
     // Прототип 124: имя — в черновик вкладки, в то же поле, что и у карточки. Сервер получит его по «Применить»
     treeDraftRename(f.n,field,v,kind);
-    treeRenameId=null;treeRenameField="name";treeRenameDraft=null;
+    treeRenameIdSet(null);treeRenameFieldSet("name");treeRenameDraft=null;
     treeMatchCache.clear();searchMatchCache.clear();renderTree();
     if(sel===id)gear();
     return;
   }
   if(treeRenameField==="short"){
     if(f)f.n.short=String(val||"").trim();
-    treeRenameId=null;treeRenameField="name";renderTree();
+    treeRenameIdSet(null);treeRenameFieldSet("name");renderTree();
     if(sel===id)gear();
     return;
   }
@@ -860,7 +860,7 @@ function commitTreeRename(id,val){
   const err=!name?i18n("Укажите имя"):(handOf(f?.n,"domain")?domainNameError(name,id):"");
   if(err){toast(err);requestAnimationFrame(()=>{const el=document.querySelector(".nm-inp");if(el){el.focus();el.select&&el.select()}});return}
   if(f)f.n.name=name;
-  treeRenameId=null;treeRenameField="name";renderTree();
+  treeRenameIdSet(null);treeRenameFieldSet("name");renderTree();
   if(sel===id)gear();
 }
 // Уход фокуса сохраняет имя. Перерисовка заменяет поле, и Chrome шлёт blur полю, которое уходит из разметки: это
@@ -871,7 +871,7 @@ function treeRenameBlur(id,val){
 }
 function cancelTreeRename(){
   if(!treeRenameId)return;
-  treeRenameId=null;treeRenameField="name";renderTree();
+  treeRenameIdSet(null);treeRenameFieldSet("name");renderTree();
 }
 // Когда действует запрос или фильтр, ветки с попаданиями раскрываются сами:
 // иначе результат поиска приходится искать второй раз, уже мышкой.
@@ -970,17 +970,17 @@ function syncGoInput(){
 }
 function applyStrictIdFilter(q){
   if(!/^\d+$/.test(q))return;
-  treeQ=q;strictIdSearch=true;
+  treeQSet(q);strictIdSearchSet(true);
   treeMatchCache.clear();searchMatchCache.clear();
   if(app!=="hw")goApp("hw");
   setMainFull(false);
   applyFiltersFromState();
 }
-function setTreeQ(v){treeQ=v;if(!/^\d+$/.test(v.trim()))strictIdSearch=false;searchMatchCache.clear();updateFiltChrome();renderTree()}
+function setTreeQ(v){treeQSet(v);if(!/^\d+$/.test(v.trim()))strictIdSearchSet(false);searchMatchCache.clear();updateFiltChrome();renderTree()}
 function clearTreeQ(e){
   e&&e.stopPropagation();
   typeDrop("gq");                                 // крестик и Esc — сразу: отложенный поиск после них не придёт
-  treeQ="";strictIdSearch=false;
+  treeQSet("");strictIdSearchSet(false);
   searchMatchCache.clear();updateFiltChrome();renderTree();
   goClose();
   const inp=document.getElementById("gq");
@@ -988,7 +988,7 @@ function clearTreeQ(e){
 }
 function clearFilterTag(id){
   if(id==="asst"){asstPickClear();return}
-  if(id==="strict-id")strictIdSearch=false;
+  if(id==="strict-id")strictIdSearchSet(false);
   else if(id.startsWith("type:"))typeFilts.delete(id.slice(5));
   else if(id.startsWith("field:"))searchFields.delete(id.slice(6));
   applyFiltersFromState();
@@ -1019,12 +1019,12 @@ function placeDomainPop(){
   menu.style.left=Math.max(8,Math.min(Math.round(r.right+8),innerWidth-width-8))+"px";
   menu.style.top=Math.max(8,Math.min(Math.round(b.top),innerHeight-menu.offsetHeight-8))+"px";
 }
-function closeFiltPop(){if(!filtPop)return;filtPop=false;aside()}
-function closeDomainPop(){if(!domainPop)return;domainPop=false;renderDomainMenu()}
+function closeFiltPop(){if(!filtPop)return;filtPopSet(false);aside()}
+function closeDomainPop(){if(!domainPop)return;domainPopSet(false);renderDomainMenu()}
 function toggleFiltPop(e){
   if(e)e.stopPropagation();
   closeDomainPop();
-  filtPop=!filtPop;aside();
+  filtPopSet(!filtPop);aside();
   if(filtPop)document.querySelector('#filtPop [aria-checked="true"]')?.focus({preventScroll:true});
 }
 function statusMenuKey(e){
@@ -1111,7 +1111,7 @@ function toggleTreeTag(id,e){
 }
 function resetAllFilters(){
   if(asstPick)asstPickDrop();
-  clearGearFilters();filtPop=false;applyFiltersFromState();aside();
+  clearGearFilters();filtPopSet(false);applyFiltersFromState();aside();
 }
 function onFiltOutside(e){
   if(!filtPop)return;
@@ -1321,8 +1321,8 @@ onReg({aside,bmBackdrop,clearFilterTag,clearTreeQ,clearTreeSel,closeConfirm,clos
 function clearTreeSel(){
   // Снять всё — то же, что снять последнюю отметку: режим выбора закрывается.
   treeSel.clear();treeAnchorSet(null);
-  selMode=false;
-  bulkPeek=false;
+  selModeSet(false);
+  bulkPeekSet(false);
   renderTree();gear();
 }
 function closeTreeCtx(){

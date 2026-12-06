@@ -1226,7 +1226,7 @@ function ensureFoundWizard(did){
   if(wizd&&wizd.mode==="device-add"&&wizd.foundDomain===did&&wizd.foundView===tview)return;
   stopDeviceSearch();                              // чужой поиск дописывал бы в этот список
   const d=domains.find(x=>x.id===did)||domains[0];
-  wizd=initDeviceWizard({node:null,domain:d,server:null,parent:null,view:tview});
+  wizdSet(initDeviceWizard({node:null,domain:d,server:null,parent:null,view:tview}));
   wizd.foundDomain=did;wizd.foundView=tview;
   wizd.devResults=foundAll(did);
   wizd.devState="done";

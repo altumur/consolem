@@ -102,7 +102,7 @@ function flBarHtml(f){
     ${devs.length>1?`<button type="button" class="btn s" ${onEv("click",["bulkPeekOff"])}>${i18n("Изменить параметры")}…</button>`:""}
   </div>`;
 }
-function bulkPeekOff(){bulkPeek=false;gear()}
+function bulkPeekOff(){bulkPeekSet(false);gear()}
 function flRowHtml(f,it){
   const n=it.n,id=n.id,name=locName(n),checked=tsOn(id);
   const open=`<button type="button" class="lk fl-name-t" ${onEv("click",onEv.stop,["flOpen",`${id}`])}>${escHtml(name)}</button>`;
@@ -735,7 +735,7 @@ function addDetector(camId){
   const f=find(camId);if(!f||!handCam(f.n))return;
   const d={id:"det"+Date.now(),type:"det",name:i18n("Новый детектор"),kind:DET_TYPES[0],sens:"12",online:true,devices:[]};
   (f.n.devices||(f.n.devices=[])).push(d);hwIdxDrop();
-  detSel=d.id;tabSet("det");setD(true);
+  detSelSet(d.id);tabSet("det");setD(true);
   if(slice==="det")openCamDets(f.n,null);
   toast(i18n("Детектор добавлен"));applyFiltersFromState();
 }
@@ -761,7 +761,7 @@ function deleteDetectorDraft(f,detId){
 }
 // Удалили детектор из его собственной карточки: открываем его камеру, а не пустое место.
 function detAfterDelete(camId,detId,was){
-  if(detSel===detId)detSel=null;
+  if(detSel===detId)detSelSet(null);
   if(was)detToCam(camId);else setD(true);
   toast(i18n("Детектор удалён"));applyFiltersFromState();
 }
@@ -782,6 +782,7 @@ function zoneShapeSvg(z){
 }
 // Рисование: прямоугольник и линия — протяжкой, полигон — щелчками, замыкается кнопкой или щелчком в первую точку
 let zoneDraw=null;
+function zoneDrawSet(v){return zoneDraw=v}
 const ZONE_SHAPES=[["rect","Прямоугольник"],["polygon","Полигон"],["line","Линия"]];
 function detNodeOf(id){if(typeof id==="string"&&id.startsWith(DC_V)){if(!dc)return null;dcVirtHit();return dcVirtNode(id.slice(DC_V.length))}return find(id)?.n||null}
 function zoneMode(id,shape){zoneDraw=zoneDraw?.id===id&&zoneDraw.shape===shape?null:{id,shape,pts:[]};if(String(id).startsWith("dc:"))renderDetCreate();else gear()}

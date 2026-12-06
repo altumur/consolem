@@ -106,7 +106,7 @@ function streamSet(id,sid,k,v){
   draftFor(n);
   const s=(n.streams||[]).find(x=>x.id===sid);if(!s)return gear();
   s[k]=val;
-  if(sel===id&&cardDraft?.id===id)dirty=true;
+  if(sel===id&&cardDraft?.id===id)dirtySet(true);
   gear();
 }
 function lanTabOpen(n){
@@ -220,7 +220,7 @@ function licShortState(L){
 // Раздел «Опции» → «Лицензии» со всеми доменами и ключами. Ключ назван — консоль прокручивает к нему и моргает им.
 function licGoAll(domId,keyId){
   if(!licPageOn()){toast(i18n("Система не показывает ключи лицензий, поэтому раздела «Лицензии» нет."));return}
-  navMark();goApp("sys");sys="lic";tabSet("gen");
+  navMark();goApp("sys");sysSet("lic");tabSet("gen");
   if(domId!==undefined)domainFilterSet(domId||"");
   renderDomainMenu();paint();
   if(keyId)licGoKey(keyId);

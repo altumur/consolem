@@ -44,7 +44,7 @@ function addDomain(){
     if(domainFilter){domainFilterSet(d.id);if(accSel.startsWith("grp:"))accSel="grp:"+d.id}
     resetTreeSel(d.id);
     selSet(d.id);tabSet("gen");setD(false);editClear();
-    treeRenameId=d.id;treeRenameField="name";treeRenameDraft=null;
+    treeRenameIdSet(d.id);treeRenameFieldSet("name");treeRenameDraft=null;
     if(domainFilter)aside();
     paint();
     requestAnimationFrame(()=>{const el=document.querySelector(".nm-inp");if(el){el.focus();el.select&&el.select()}});
@@ -166,7 +166,7 @@ function draftLive(){
 // Объекта больше нет (удалил я или другой пользователь) — его правки снимаются из черновика, и консоль об этом говорит
 function draftGoneAfter(pre){
   const gone=(pre||[]).filter(x=>!find(x.id)&&!folderById(x.id));if(!gone.length)return;
-  gone.forEach(x=>{TAB_DRAFT.delete(x.id);if(cardDraft?.id===x.id){cardDraft=null;cardBase=null;dirty=false}});
+  gone.forEach(x=>{TAB_DRAFT.delete(x.id);if(cardDraft?.id===x.id){cardDraft=null;cardBase=null;dirtySet(false)}});
   const k=gone.reduce((s,x)=>s+x.k,0);
   toast(gone.length===1?`${i18n("Объект удалён")}: «${gone[0].name}». ${i18n("Его правки сняты из черновика")}: ${k}`
     :`${i18n("Удалены объекты с правками в черновике")}: ${gone.length} (${gone.slice(0,3).map(x=>`«${x.name}»`).join(", ")}${gone.length>3?"…":""}). ${i18n("Правки сняты из черновика")}: ${k}`);
@@ -288,14 +288,14 @@ function draftPark(){
   const id=cardDraft.id;
   if(!cardDiff().length||!find(id)){cardRestore();return}
   TAB_DRAFT.set(id,{base:cardBase,draft:cardDraft});
-  cardDraft=null;cardBase=null;dirty=false;
+  cardDraft=null;cardBase=null;dirtySet(false);
 }
 // Прототип 124: правки edits (имя домена) — часть черновика объекта. Выбор другого объекта их не стирает: они ждут «Применить»
 // вместе с черновиком вкладки. Стираются правки объектов без черновика — как editClear в index.html
 function editKeepDrafts(){Object.keys(edits).forEach(k=>{const[id]=splitEditKey(k);if(!TAB_DRAFT.has(id)&&cardDraft?.id!==id)delete edits[k]})}
 function draftUnpark(id){
   const rec=TAB_DRAFT.get(id);if(!rec||cardDraft)return;
-  TAB_DRAFT.delete(id);cardBase=rec.base;cardDraft=rec.draft;dirty=true;
+  TAB_DRAFT.delete(id);cardBase=rec.base;cardDraft=rec.draft;dirtySet(true);
 }
 // Вопрос при уходе — только у своей страницы подсистемы: остальное откладывается в черновик вкладки
 function cardLeaveNeedsAsk(id){return!!cardDraft&&cardDraft.id!==id&&suiFrame?.uid===cardDraft.id&&cardDiff().length>0}
@@ -489,7 +489,7 @@ function cardRestore(){
   // заглушки (параметры драйвера, кодек и битрейт потоков, туры) возвращаются к значениям до плана
   cardFns("plan.restore").forEach(f=>f(cardDraft.id));
   cardDraftForget(cardDraft.id);
-  cardDraft=null;cardBase=null;dirty=false;
+  cardDraft=null;cardBase=null;dirtySet(false);
   treeMatchCache.clear();searchMatchCache.clear();
 }
 function cardReset(){cardOpFailOff(cardDraft?.id||sel);cardRestore();suiResetPage();paint();toast("Изменения сброшены")}

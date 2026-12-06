@@ -474,7 +474,7 @@ function bindTreeDbl(){
     // Галочка — всегда выбор; в режиме выбора и вся строка работает как галочка,
     // раскрытие остаётся на стрелке.
     // Очередь зон: несохранённую зону молча не теряем, галочка сначала спросит, а строка идёт через pick
-    if(e.target.closest(".n-chk")){e.stopPropagation();if(dz)dzAsk(()=>{dz=null;zoneDraw=null;selChkClick(id,ctx)});else selChkClick(id,ctx);return}
+    if(e.target.closest(".n-chk")){e.stopPropagation();if(dz)dzAsk(()=>{dz=null;zoneDrawSet(null);selChkClick(id,ctx)});else selChkClick(id,ctx);return}
     if(selMode&&app==="hw"&&!dz){
       const f=find(id);
       if(f&&(canMultiPick(f.n)||selDescendants(f.n).length)){selChkClick(id,ctx);return}
@@ -631,8 +631,8 @@ function addSubfolder(parentId,domainId){
   const did=parent?folderDomain(parent.id):(domainId||domains[0].id);
   folderCreate(i18n("Новая папка"),parent,did).then(r=>{
     const f=folderAdded(r,parent,did);
-    selSet(f.id);selFolder=f.id;tabSet("gen");setD(false);expandTo(f.id);
-    treeRenameId=f.id;treeRenameField="name";treeRenameDraft=null;
+    selSet(f.id);selFolderSet(f.id);tabSet("gen");setD(false);expandTo(f.id);
+    treeRenameIdSet(f.id);treeRenameFieldSet("name");treeRenameDraft=null;
     paint();
   }).catch(e=>toast(problemText(e)));
 }
@@ -694,7 +694,7 @@ function ctxRename(id,field){
   closeTreeCtx();
   if(delRefuse(id))return;
   resetTreeSel(id);
-  treeRenameId=id;treeRenameField=field==="short"?"short":"name";treeRenameDraft=null;if(sel!==id)tabSet(tabOpen(find(id)?.n));selSet(id);setD(false);expandTo(id);renderTree();gear();
+  treeRenameIdSet(id);treeRenameFieldSet(field==="short"?"short":"name");treeRenameDraft=null;if(sel!==id)tabSet(tabOpen(find(id)?.n));selSet(id);setD(false);expandTo(id);renderTree();gear();
 }
 // Почему объект нельзя переименовать (запрос 111532Z, п. 1): Unit.writable объекта — есть ли там name (для короткого
 // имени — short); без writable — возможность вида rename и операция patchUnit (запрос 195811Z). "" — можно

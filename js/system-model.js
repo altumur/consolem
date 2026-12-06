@@ -703,7 +703,7 @@ const DOMAIN_TAB_NEEDS={cams:["view:cam"],srvs:["implements:vms.server/1"],lic:[
 function sysOptsApply(){
   const en=uiLang==="en";
   sysOpts.splice(0,sysOpts.length,...sysOptsRU.filter(sysPageShown).map(o=>({...o,n:((en?sysOptsEN:sysOptsRU).find(x=>x.id===o.id)||o).n})));
-  if(!sysOpts.some(o=>o.id===sys)&&sysOpts.length)sys=sysOpts[0].id;
+  if(!sysOpts.some(o=>o.id===sys)&&sysOpts.length)sysSet(sysOpts[0].id);
 }
 // ── Лицензия на серверы и ожидание связи (прототип 131: F89, F90) ──
 // F89: лицензия servers по доменам. Одно чтение GET /licenses/keys: у ключа функция servers, по домену — used (живой счёт

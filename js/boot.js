@@ -473,6 +473,8 @@ function isDefaultDeviceName(v){return!v||v==="Авто"||v==="По умолча
 function defaultDevViewMode(){return innerHeight<=800?"compact":"standard"}
 let deviceSearchTimer=null,deviceSearchInterval=null;
 let app="hw",_lastApp=null,sel="d1",tab="gen",dirty=false,rule="overview",ruleTab="cfg",role="adm",sys="ntp",tview="cam";
+function sysSet(v){return sys=v}
+function dirtySet(v){return dirty=v}
 function selSet(v){return sel=v}
 function tabSet(v){return tab=v}
 const APPS_LIST=[{id:"hw",label:"Оборудование",ic:"sec_hw"},{id:"rules",label:"Автоматизация",ic:"sec_rules"},
@@ -617,7 +619,16 @@ function syncViews(){
   sview="cam";
 }
 let detSel=null,sview="cam",selFolder=null,logFilt="all",asideW=asideWidthDefault(),recent=[],treeQ="",strictIdSearch=false,filtPop=false,typesExpanded=false,treeRenameId=null,treeRenameField="name";
+function logFiltSet(v){return logFilt=v}
+function detSelSet(v){return detSel=v}
+function filtPopSet(v){return filtPop=v}
+function strictIdSearchSet(v){return strictIdSearch=v}
+function treeQSet(v){return treeQ=v}
+function treeRenameFieldSet(v){return treeRenameField=v}
+function treeRenameIdSet(v){return treeRenameId=v}
+function selFolderSet(v){return selFolder=v}
 let domainFilter="",domainPop=false;
+function domainPopSet(v){return domainPop=v}
 function domainFilterSet(v){return domainFilter=v}
 // Галочка стоит на конкретном вхождении объекта: камера есть и под сервером,
 // и под хранилищем — это одно устройство, но отмечено оно там, где щёлкнули.

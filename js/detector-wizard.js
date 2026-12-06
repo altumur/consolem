@@ -211,7 +211,7 @@ const WZD={
     where:s=>[s.step,ACC_CG.length,ACC_CG[s.step][1]],sum:s=>escHtml(s.name.trim())},
   obj:{t:"Добавление объекта",lost:"Консоль не сохранит выбранный тип и параметры.",drop:"Не создавать",
     get:()=>{if(!wizOpen()||!wizd||wizd.mode==="server-add"||wizd.mode==="device-add")return null;wizObjGrab();wizd.step=ws;return wizd},
-    set:s=>{s.drawn=0;s.resumed=true;if(s.parentId&&!find(s.parentId))s.parentId=null;wizd=s},hide:()=>closeWizard(),show:s=>{if(app!=="hw"&&!setApp("hw"))return;ws=s.step||1;wizObjShow()},
+    set:s=>{s.drawn=0;s.resumed=true;if(s.parentId&&!find(s.parentId))s.parentId=null;wizdSet(s)},hide:()=>closeWizard(),show:s=>{if(app!=="hw"&&!setApp("hw"))return;wsSet(s.step||1);wizObjShow()},
     work:s=>!!s.mode,
     pack:s=>({from:s.from,unit:s.unit,mode:s.mode,cat:s.cat,lockedCat:s.lockedCat,type:s.type,view:s.view,domain:s.domain,server:s.server,folder:s.folder,parentId:s.parentId,step:s.step,vals:s.vals}),
     where:s=>[(s.step||1)-1,OBJ_STEPS.length,OBJ_STEPS[(s.step||1)-1].t],sum:s=>escHtml(i18n(WIZ[s.cat]?.types.find(t=>t[0]===s.type)?.[1]||""))},
@@ -248,11 +248,11 @@ function dcSummary(d){
   const n=x=>x.size??x.length;
   return`${i18n("Видов")}: ${n(d.items)}${d.lock?"":` · ${i18n("камер")}: ${n(d.cams)}`}`;
 }
-function dcDrop(){dc=null;zoneDraw=null;try{localStorage.removeItem(DC_KEY)}catch(e){}dcDock()}
+function dcDrop(){dc=null;zoneDrawSet(null);try{localStorage.removeItem(DC_KEY)}catch(e){}dcDock()}
 // «×» закрывает окно, черновик остаётся в доке. Удаляет его только «Отмена»
 function dcMin(){
   if(!dc)return;
-  dc.min=true;zoneDraw=null;dcSave();
+  dc.min=true;zoneDrawSet(null);dcSave();
   if(!dcHasWork(dc))dc=null;
   closeBulkModal();liveSync();dcDock();paint();wzDockFlash(document.getElementById("dcDock"));
 }
@@ -308,7 +308,7 @@ function dcStepGo(i){
   i=+i;
   // Пробел F126: у выбранных детекторов нет событий — шага «Правило» нет, «Далее» и «Назад» идут через него
   const a=dcSteps();if(dc.noRule&&a[i]?.k==="rule")i+=i>dc.step?1:-1;
-  dc.step=Math.max(0,Math.min(i,a.length-1));zoneDraw=null;
+  dc.step=Math.max(0,Math.min(i,a.length-1));zoneDrawSet(null);
   if(dcStepKey()==="zones")dcZoneEnter();
   renderDetCreate();
 }
@@ -387,7 +387,7 @@ function dcNeedsLine(r){return r.line&&dcZoneOf(r.id)?.shape!=="line"}
 function dcZoneEnter(id){
   const rows=dcRows(),r=rows.find(x=>x.id===(id||dc.zoneAt))||rows[0];
   dc.zoneAt=r?.id||"";
-  zoneDraw=r&&!dcZoneOf(r.id)?{id:r.id,shape:r.line?"line":"rect",pts:[]}:null;
+  zoneDrawSet(r&&!dcZoneOf(r.id)?{id:r.id,shape:r.line?"line":"rect",pts:[]}:null);
 }
 function dcZonePick(id){dcZoneEnter(id);renderDetCreate()}
 function dcZoneSet(id,z){
@@ -907,7 +907,7 @@ function dzOn(id){return!!dz&&dz.ids[dz.at]===id}
 function dzGo(i){
   if(!dz)return;
   if(i>=dz.ids.length){dzEnd();return}
-  dz.at=Math.max(0,i);dz.draft=undefined;zoneDraw=null;
+  dz.at=Math.max(0,i);dz.draft=undefined;zoneDrawSet(null);
   detOpen(dz.ids[dz.at]);
 }
 function dzNext(){dzGo(dz.at+1)}
@@ -934,10 +934,10 @@ function dzAskPrev(){dzAsk(dzPrev)}
 function dzAskEnd(){dzAsk(dzEnd)}
 // quiet: итог покажет отчёт групповой операции
 function dzEnd(quiet){
-  const k=dz?.drawn||0,back=dz?.back,ids=dz?.ids||[];dz=null;zoneDraw=null;
+  const k=dz?.drawn||0,back=dz?.back,ids=dz?.ids||[];dz=null;zoneDrawSet(null);
   // Снимаем только то, что прошло очередь: отмеченное вне её остаётся
   if(selMode)ids.forEach(id=>treeSel.delete(id));else treeSel.clear();
-  if(!treeSel.size){treeAnchorSet(null);selMode=false}
+  if(!treeSel.size){treeAnchorSet(null);selModeSet(false)}
   if(!quiet)toast(`${i18n("Зоны")}: ${i18n("нарисовано")} ${k}`);
   if(back)detToCam(back);else detKindPick(null);
 }

@@ -592,7 +592,7 @@ function pushRecent(id){recent=recent.filter(x=>x!==id);recent.unshift(id);if(re
 function setFocus(id,keepSel){if(!keepSel){const s=servers.find(x=>x.id===id);selSet(s?.devices?.find(d=>treeKind(d)===tview)?.id||id)}expandTo(sel);paint()}
 function clearGearFilters(keepSearch=false){
   typeFilts.clear();statusFilts.clear();
-  if(!keepSearch){searchFields.clear();treeQ="";strictIdSearch=false;domainFilterSet("");domainPop=false}
+  if(!keepSearch){searchFields.clear();treeQSet("");strictIdSearchSet(false);domainFilterSet("");domainPopSet(false)}
 }
 // В быстром поиске показываем папку объекта (для доменов/серверов — сам узел)
 function jumpScope(n){
@@ -615,7 +615,7 @@ function openNode(id,opts={}){
   tabSet(opts.tab||archSliceTab(f.n)||tabKeep(f.n));
   if(opts.view)tview=opts.view;
   else if(!handOf(f.n,"server")&&!handOf(f.n,"domain")&&f.n.type!=="unalloc")tview=treeKind(f.n)||tview;
-  clearGearFilters();filtPop=false;treeKeepQ(id);expandTo(id);archSliceOpen(f.n);selSet(id);pushRecent(id);
+  clearGearFilters();filtPopSet(false);treeKeepQ(id);expandTo(id);archSliceOpen(f.n);selSet(id);pushRecent(id);
   {const done=revealPlan();paint();revealSel(done)}
 }
 function goAddServer(domainId){
@@ -659,7 +659,7 @@ function applyDeepLink(){
   const raw=location.hash.replace(/^#/,"");
   if(!raw)return false;
   const p=new URLSearchParams(raw),id=p.get("node");
-  const op=p.get("opt");if(op&&sysOpts.some(o=>o.id===op)){if(goApp("sys")){sys=op;paint()}return true}
+  const op=p.get("opt");if(op&&sysOpts.some(o=>o.id===op)){if(goApp("sys")){sysSet(op);paint()}return true}
   if(!id)return false;
   if(!find(id)){hwEnsure([id]).then(()=>{if(find(id))applyDeepLink()}).catch(()=>{});return false}
   // Новые ссылки: #node=…&slice=…&group=…&tab=…; старые (app=dev|srvs&view=…)

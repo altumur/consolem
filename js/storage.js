@@ -180,7 +180,7 @@ function camRecGapHtml(n,mode){
 let camRecFlash=null;
 function camRecFlashOn(id){camRecFlash=id}
 // Переход к детектору камеры: вкладка «Детекторы», детектор выбран
-function camRecDetGo(camId,detId){detSel=detId;goTab("det");hwFlashLanding()}   // переход по ссылке моргает, как другие
+function camRecDetGo(camId,detId){detSelSet(detId);goTab("det");hwFlashLanding()}   // переход по ссылке моргает, как другие
 // Полоса «Когда писать» под строкой хранилища: что запускает запись в выбранном режиме
 function camRecWhenHtml(n,x){
   const v=x.rec;
@@ -389,7 +389,7 @@ function edgePatch(id,set,done,quiet){
   const st=find(id)?.n;if(!st)return Promise.resolve();
   draftFor(st);
   st.replication={...(st.replication||{}),...set};
-  if(sel===id&&cardDraft?.id===id)dirty=true;
+  if(sel===id&&cardDraft?.id===id)dirtySet(true);
   if(done)done();
   if(!quiet)toast(i18n("Настройка репликации в плане"));
   gear();

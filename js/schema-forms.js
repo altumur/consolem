@@ -868,7 +868,7 @@ function cardKeepNode(n,snap,live){
 function cardKeepAfter(k){
   if(!k||!cardBase||cardBase.id!==k.id)return;
   const n=find(k.id)?.n;
-  if(!n){cardDraft=null;cardBase=null;dirty=false;return}
+  if(!n){cardDraft=null;cardBase=null;dirtySet(false);return}
   const snap=cardBase.snap,base=cardKeepNode(n,snap,k.live);
   Object.keys(snap).forEach(x=>delete snap[x]);Object.assign(snap,base);
   const was=cardBase.folders||[],srvF=cardFolders(k.id);
@@ -1148,7 +1148,7 @@ function hwRemoveFolder(id){
   hwIdxDrop();
   const gone=[id];walkFolders(x=>gone.push(x.id),f.folders||[]);
   gone.forEach(x=>{hwVer.delete(x);open.delete(x)});
-  if(gone.includes(selFolder))selFolder=null;
+  if(gone.includes(selFolder))selFolderSet(null);
   treeMatchCache.clear();searchMatchCache.clear();
   draftGoneAfter(pre);
 }
@@ -1372,7 +1372,7 @@ function apiOnEvent(m){
   // В модели kind события — вид объекта, а вид export — «Агент экспорта»: события выгрузки идут с kind exportJob
   if(m.kind==="exportJob"){expOnEvent(m);return}
   // Стенд сброшен — черновики и введённое в «Найденных» тоже; поток потерян — остаются
-  if(m.type==="test.reset"){cardDraft=null;cardBase=null;dirty=false;TAB_DRAFT.clear();try{sessionStorage.removeItem(DRAFT_KEY)}catch(e){}ruleDraft=null;AUTO_PEND.clear();Object.keys(found).forEach(k=>delete found[k]);foundSeeded=false;discRead.clear()}
+  if(m.type==="test.reset"){cardDraft=null;cardBase=null;dirtySet(false);TAB_DRAFT.clear();try{sessionStorage.removeItem(DRAFT_KEY)}catch(e){}ruleDraft=null;AUTO_PEND.clear();Object.keys(found).forEach(k=>delete found[k]);foundSeeded=false;discRead.clear()}
   if(m.type==="test.reset"){hwRowsDrop();promptsDrop()}
   if(m.type==="stream.reset"||m.type==="test.reset"){if(lv?.feedOn)liveFeedRead(lv);kindsChanged();apiReload();return}
   if(m.type==="kinds.changed"){kindsChanged(m);return}

@@ -63,8 +63,8 @@ function navRecord(){
 function navApply(loc){
   navLock=true;
   try{
-    app=loc.app;selSet(loc.sel);tabSet(loc.tab);sliceSet(loc.slice);selFolder=loc.selFolder;detSel=loc.detSel;
-    rule=loc.rule;ruleTab=loc.ruleTab||"cfg";sys=loc.sys;logFilt=loc.logFilt;learnSel=loc.learnSel||"home";expSel=loc.expSel||"new";accSel=loc.accSel;accTab=loc.accTab;domainFilterSet(loc.domainFilter||"");domainPop=false;
+    app=loc.app;selSet(loc.sel);tabSet(loc.tab);sliceSet(loc.slice);selFolderSet(loc.selFolder);detSelSet(loc.detSel);
+    rule=loc.rule;ruleTab=loc.ruleTab||"cfg";sysSet(loc.sys);logFiltSet(loc.logFilt);learnSel=loc.learnSel||"home";expSel=loc.expSel||"new";accSel=loc.accSel;accTab=loc.accTab;domainFilterSet(loc.domainFilter||"");domainPopSet(false);
     syncViews();treeOpenFollow();sview=loc.sview;tview=loc.tview;   // syncViews ставит виды по срезу, шаг их уточняет
     // Шаг «выборка» возвращает её состав; шаг объекта при живой выборке
     // открывает объект поверх неё — выборка остаётся.
@@ -388,6 +388,8 @@ function focusGo(){if(pjaFocusGo())return;const el=document.getElementById("gq")
 // справа и применение через план → очередь → отчёт. Обратимые правки одного
 // параметра идут без окна плана и с «Отменить» в тосте.
 let selMode=false,bulkPeek=false;
+function bulkPeekSet(v){return bulkPeek=v}
+function selModeSet(v){return selMode=v}
 const SEL_IC=lu("square-check",13);
 function bulkSelNodes(){return[...treeSel].map(id=>find(id)?.n).filter(n=>n&&canMultiPick(n))}
 function bulkActive(){const k=bulkSelNodes().length;return app==="hw"&&(k>1||k===1&&!!bulkDraft.planOf)}

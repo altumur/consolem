@@ -746,7 +746,7 @@ function norow(d,l){
 }
 function treeServers(){return scopedDomains().map(d=>drow(d)).join("")}
 // Пункт «Опций» и раздел журнала в дереве
-function optGo(id){sys=id;tabSet("gen");paint()}
+function optGo(id){sysSet(id);tabSet("gen");paint()}
 // logGo — в разделе «Журнал: экран, панель слева и поле в шапке»
 let optLastQ="";
 function treeOpts(){const q=qval();if(q!==optLastQ){optLastQ=q;if(app==="sys")queueMicrotask(sysUI)}

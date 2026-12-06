@@ -720,7 +720,7 @@ function dwArcDomain(id){
 function dwArcDays(d){const st=SETTINGS.find(x=>x.id==="keep.metaDays"),dm=dwArcDomain(d.id);let v;try{v=st&&dm?optVal(st,dm):undefined}catch(e){}return st?optText(st,v??st.def):""}
 function dwArcGoKeep(id){
   const d=dwArcDomain(id);
-  navMark();goApp("sys");sys="keep";tabSet("gen");
+  navMark();goApp("sys");sysSet("keep");tabSet("gen");
   if(d)domainFilterSet(d.id);
   renderDomainMenu();paint();
   accFlash(()=>[...document.querySelectorAll('#main .op-row[data-set="keep.metaDays"], #main .hd h1, #main h1, [data-go="opt:keep"]')].filter((e,i,a)=>a.indexOf(e)===i));
@@ -1649,7 +1649,7 @@ function detKindIds(k){
 function detKindChk(k){
   const ids=detKindIds(k);if(!ids.length){toast("Здесь нечего отметить");return}
   if(!selMode){treeSel.clear();treeAnchorSet(null)}
-  selMode=true;
+  selModeSet(true);
   const all=ids.every(id=>treeSel.has(id));
   ids.forEach(id=>{if(all)treeSel.delete(id);else treeSel.add(id,null)});
   if(k&&!all)open.add("detk:"+k);
@@ -1657,7 +1657,7 @@ function detKindChk(k){
   afterSelChange(all?null:ids[0]);
 }
 function detKindPick(k){
-  dl.kind=k;bulkPeek=bulkActive();
+  dl.kind=k;bulkPeekSet(bulkActive());
   const d=scopedDomains()[0];
   if(d&&!handOf(find(sel)?.n,"domain"))pick(d.id);else paint();
 }

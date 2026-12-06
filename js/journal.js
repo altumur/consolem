@@ -419,7 +419,7 @@ async function pjCsv(){
 // Ссылка #log открывает журнал, #log=ev:<id> — событие: период ±1 час, служебные видны, строка выбрана и моргает
 function pjDeepLink(){
   const m=/^#log(?:=ev:([0-9a-f-]{36}))?$/i.exec(location.hash);if(!m)return false;
-  logFilt="all";goApp("log");
+  logFiltSet("all");goApp("log");
   if(m[1]&&pjSearchOn())API.get("/journal",{around:m[1],limit:1}).then(l=>{
     const e=l.items.find(x=>x.id===m[1]);if(!e)return;const t=Date.parse(e.occurredAt||e.at);
     pjaClearText();pjQ={...pjQ0(),range:"custom",from:t-PJ_HOUR,to:t+PJ_HOUR,showDebug:true};pjSelId=e.id;pjSelEv=e;pjReveal=e.id;pjRefresh();
@@ -475,7 +475,7 @@ function pjaMount(){
   pjMountDet();
   if(pjaSugOpen)pjaSugPaint();
 }
-function pjaLoadGo(j){logFilt="all";pjaLoad(j);paint()}
+function pjaLoadGo(j){logFiltSet("all");pjaLoad(j);paint()}
 function pjaBarDown(e){if(e.target.closest("button"))return;e.preventDefault();pjaFocus=true;document.getElementById("pjaIn")?.focus()}
 function pjaFocusOn(){pjaFocus=true;pjaSugOpen=true;pjaAt=0;pjaSugPaint()}
 // Закрыть подсказки: поле сообщает об этом и чтению с экрана (aria-expanded)
@@ -574,7 +574,7 @@ function pjaExamples(){
     ...(cam?[{label:i18n("Тревоги камеры «{c}»").replace("{c}",pjObjName(cam)),set:{cats:["alarm"],objs:[cam],range:"7d"}}]:[])
   ];
 }
-function pjaExample(j){const e=pjaExamples()[j];if(!e)return;logFilt="all";pjaLoadQ({...e.set,texts:[]})}
+function pjaExample(j){const e=pjaExamples()[j];if(!e)return;logFiltSet("all");pjaLoadQ({...e.set,texts:[]})}
 // Набор условий из примера, сохранённого или недавнего поиска. Хранятся ключи значений: uid объекта, логин, код вида
 const PJA_F=["cats","kinds","objs","users","nkinds","nobjs","nusers"];
 function pjaLoadQ(q){pjaTexts=(q.texts||[]).slice();pjaIn="";
@@ -652,14 +652,14 @@ function pjbSec(title,f,find){
     ${shut?"":`<div id="pjbL-${f}">${pjbRows(f)}</div>`}</div>`;
 }
 function pjbToggle(f,v){
-  logFilt="all";
+  logFiltSet("all");
   if(f==="cats"){const eff=new Set(PJ_LEVELS.map(c=>c.id).filter(pjbCatOn));eff.has(v)?eff.delete(v):eff.add(v);
     const def=!eff.size||PJ_LEVELS.every(c=>eff.has(c.id)===(c.id!=="service"));pjQ={...pjQ,cats:def?null:eff,showDebug:false};pjRefresh();return}
   if(pjbEx(f,v)){pjUnEx(f,v);return}
   pjToggle(f,v);
 }
-function pjbNot(f,v){logFilt="all";pjSetVal(f,v,true)}
-function pjbOnly(f,v){logFilt="all";pjOnly(f,v)}
+function pjbNot(f,v){logFiltSet("all");pjSetVal(f,v,true)}
+function pjbOnly(f,v){logFiltSet("all");pjOnly(f,v)}
 function pjbShutSet(f){const s=new Set(pjbShut);s.has(f)?s.delete(f):s.add(f);pjbShut=s;const sn=pjbSnap();renderTree();pjbFlip(sn)}
 function pjbMoreSet(f,on){pjbMore={...pjbMore,[f]:on};pjbListSet(f)}
 // Поиск по значениям меняет только свой список: поле ввода остаётся в фокусе
@@ -744,9 +744,9 @@ function pjaGlobal(q){pjaIn="";pjaSugOpen=false;pjaFocus=false;pjQ.text=pjaTexts
 // Раздел виден и без журнала, если система объявила listOperations (запрос 100935Z, п. 3): тогда в нём только «Операции»
 function logNoJournal(){return!can("listJournal")}
 function logUI(){
-  if(logNoJournal()&&logFilt!=="ops"){logFilt="ops";logOpsLoad()}
+  if(logNoJournal()&&logFilt!=="ops"){logFiltSet("ops");logOpsLoad()}
   if(logFilt==="ops"){logOpsUI();return}
-  if(pjSearchOn())logFilt="all";
+  if(pjSearchOn())logFiltSet("all");
   pjRun();
   pjaHdSync();
   if(!pjRes){paintMain(`<div class="pj pj-nohd"><p class="pj-mu">${pjEsc(i18n("Консоль готовит журнал…"))}</p></div>`);return}
@@ -798,12 +798,14 @@ function pjaCondsGo(){const r=document.getElementById("pjaConds");if(!r)return;r
 // Глобальный поиск ведёт в «Журнал» по категориям прежнего журнала (logCats): категория становится условием
 const PJ_LOGCAT={audit:["audit"],alarm:["alarm","error"],info:["info"]};
 function logGo(id){
-  if(id==="ops"||logNoJournal()){logFilt="ops";logOpsLoad();paint();return}
-  if(pjSearchOn()){logFilt="all";const c=PJ_LOGCAT[id];pjQ={...pjQ,cats:c?new Set(c):null}}else logFilt=id;
+  if(id==="ops"||logNoJournal()){logFiltSet("ops");logOpsLoad();paint();return}
+  if(pjSearchOn()){logFiltSet("all");const c=PJ_LOGCAT[id];pjQ={...pjQ,cats:c?new Set(c):null}}else logFiltSet(id);
   paint();
 }
 
 let ws=1,wizd={};
+function wsSet(v){return ws=v}
+function wizdSet(v){return wizd=v}
 // Устройство попадает в общий пул и в выбранную папку расположения
 function wizardFolder(){
   const list=flatFolders();

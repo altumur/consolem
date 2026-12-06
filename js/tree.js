@@ -1238,12 +1238,12 @@ function domainCount(id){
 function toggleDomainPop(e){
   if(e)e.stopPropagation();
   if(filtPop)closeFiltPop();
-  domainPop=!domainPop;renderDomainMenu();
+  domainPopSet(!domainPop);renderDomainMenu();
   if(domainPop)document.querySelector('#domainPop [aria-checked="true"]')?.focus({preventScroll:true});
 }
 function pickDomain(id){
   if(id&&!domains.some(d=>d.id===id))return;
-  domainFilterSet(id);domainPop=false;
+  domainFilterSet(id);domainPopSet(false);
   if(id&&accSel.startsWith("grp:")&&accGroupRow(accSel.slice(4))?.dom!==id)accSel="grp:"+id;
   if(app==="acc"){
     accUserSel.clear();accMemSel.clear();accGSel.clear();accSelMe=false;
@@ -1269,7 +1269,7 @@ function statusCount(id){
 }
 function pickStatus(id){
   statusFilts.clear();if(id)statusFilts.add(id);
-  filtPop=false;
+  filtPopSet(false);
   applyFiltersFromState();aside();
   document.getElementById("filtBtn")?.focus({preventScroll:true});
 }
@@ -1489,7 +1489,7 @@ function setSlice(v){
   const prevSel=sel,prevN=find(sel)?.n,tabForced=!!prevN&&(tab===archSliceTab(prevN)||(slice==="det"&&handCam(prevN)&&tab==="det"));
   sliceSet(v);syncViews();
   // При смене среза сохраняем запрос, поля поиска и статус. Типы у каждого среза свои — их снимаем.
-  typeFilts.clear();filtPop=false;closeDomainPop();typesExpanded=false;
+  typeFilts.clear();filtPopSet(false);closeDomainPop();typesExpanded=false;
   treeMatchCache.clear();searchMatchCache.clear();
   // Срезы показывают одни и те же объекты, поэтому выборка переживает смену среза.
   // Вне режима выбора в treeSel лежит только открытый объект: он отметкой не считается.
@@ -1544,8 +1544,8 @@ function pick(id,opts){
   closeTreeCtx();
   periphWaitReset(id);
   if(dz&&!dz.ids.includes(id)){
-    if(dzDrafted(dz.ids[dz.at])){dzAsk(()=>{dz=null;zoneDraw=null;pick(id,opts)});return}
-    dz=null;zoneDraw=null;
+    if(dzDrafted(dz.ids[dz.at])){dzAsk(()=>{dz=null;zoneDrawSet(null);pick(id,opts)});return}
+    dz=null;zoneDrawSet(null);
   }
   const f=find(id);
   if(!f){if(typeof id==="string"&&!id.includes(":"))hwEnsure([id]).then(()=>{if(find(id))pick(id,opts)}).catch(()=>{});return}
@@ -1577,17 +1577,17 @@ function pick(id,opts){
     if(selShownAt(id,ctx)&&treeSel.size>1)treeSel.delete(id);
     else treeSel.add(id,ctx);
     treeAnchorSet(id);
-  }else if(selMode&&treeSel.size>1)bulkPeek=true;
+  }else if(selMode&&treeSel.size>1)bulkPeekSet(true);
   else resetTreeSel(id,ctx);
   selCtx=ctx;
-  if(selCtx&&selCtx.startsWith("f:"))selFolder=selCtx.slice(2);
-  if(handOf(f.n,"folder"))selFolder=id;
-  else{const own=foldersOfDevice(path(id)[0].id);if(own.length&&!own.some(x=>x.id===selFolder))selFolder=own[0].id}
+  if(selCtx&&selCtx.startsWith("f:"))selFolderSet(selCtx.slice(2));
+  if(handOf(f.n,"folder"))selFolderSet(id);
+  else{const own=foldersOfDevice(path(id)[0].id);if(own.length&&!own.some(x=>x.id===selFolder))selFolderSet(own[0].id)}
   const flTab=flDomainTab(f.n);pushRecent(id);selSet(id);detHostRow=null;tabSet(opts?.tab||archCtxTab(f.n,selCtx)||archSliceTab(f.n)||flTab||(slice==="det"&&handCam(f.n)?"det":tabKeep(f.n)));setD(false);editKeepDrafts();expandTo(id,selCtx);archSliceOpen(f.n);if(opts?.archKind)archTbl.kind=opts.archKind;
   if(multi&&canMultiPick(f.n)){
-    bulkPeek=false;
+    bulkPeekSet(false);
     // Ctrl/Shift-выбор включает режим галочек: выборка должна быть видна.
-    if(treeSel.size>1)selMode=true;
+    if(treeSel.size>1)selModeSet(true);
     renderTree();
     gear();return
   }

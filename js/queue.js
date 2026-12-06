@@ -249,7 +249,7 @@ function opOnEvent(m){
     if(it.rules?.length)(bq.rules||(bq.rules=[])).push(...it.rules);
     // Шаг create создал устройство — в кэш, как только сервер его отдаст
     // Выбранный в карточке новый детектор остаётся выбранным и под id сервера
-    if(it.createdId)API.get(`/units/${it.createdId}`).then(u=>{hwAddUnits([u]);if(o.tempId&&detSel===o.tempId){detSel=u.uid;if(app==="hw")gear()}if(o.dwTemp&&dw.subSel===o.dwTemp){dw.subSel=u.uid;if(app==="hw")gear()}renderTreeSoon()}).catch(()=>{});
+    if(it.createdId)API.get(`/units/${it.createdId}`).then(u=>{hwAddUnits([u]);if(o.tempId&&detSel===o.tempId){detSelSet(u.uid);if(app==="hw")gear()}if(o.dwTemp&&dw.subSel===o.dwTemp){dw.subSel=u.uid;if(app==="hw")gear()}renderTreeSoon()}).catch(()=>{});
     if(it.state==="ok"){o.state="ok";o.msg="";bq.ok++}
     else if(problemKept(it)){o.state="ok";o.kept=true;o.msg=i18n("Принято, применится");bq.ok++;keptNote(it.targetId)}
     else{o.state="fail";o.msg=foundAttachText({field:it.field||it.params?.field,params:it.params})||problemText(it.code,o.n);bq.fail++}
@@ -267,7 +267,7 @@ function apiQueueOp(path){return API.post(`/operations/${bq.api}/${path}`)}
 function startQueue(steps,title,opts){
   if(bq&&!bq.finished){toast("Групповая операция уже выполняется");return}
   const total=steps.reduce((s,x)=>s+x.ops.filter(o=>!o.done).length,0);
-  bq={steps,title,total,done:0,ok:0,fail:0,skipped:steps.reduce((s,x)=>s+x.ops.filter(o=>o.done).length,0),cancelled:false,finished:false,cur:"",started:Date.now(),undo:!!opts?.undo,quiet:!!opts?.undo,api:opts?.api||null,afterOk:opts?.afterOk||null,afterBad:opts?.afterBad||null};
+  bqSet({steps,title,total,done:0,ok:0,fail:0,skipped:steps.reduce((s,x)=>s+x.ops.filter(o=>o.done).length,0),cancelled:false,finished:false,cur:"",started:Date.now(),undo:!!opts?.undo,quiet:!!opts?.undo,api:opts?.api||null,afterOk:opts?.afterOk||null,afterBad:opts?.afterBad||null});
   // Открытая карточка занятого объекта показывает пометку и закрывает «Показать план»
   if(sel&&busyIds().has(sel)&&(app==="hw"||app==="dev"||app==="srvs"))gear();
   if(bq.api){const o=queueNext();if(o){o.o.state="run";bq.cur=o.s.label}renderRailStatus();renderTree();return}
@@ -331,7 +331,7 @@ function queueFinish(){
       // Откат на сервере — обратная операция: объекты возвращаются к «до»
       if(q.api){
         API.post(`/operations/${q.api}/revert`).then(op=>opFollow(op,p=>{
-          if(bq===q)bq=null;
+          if(bq===q)bqSet(null);
           treeMatchCache.clear();searchMatchCache.clear();renderRailStatus();paint();
           opRevertToast(op.id,p);
           q.afterUndo?.();   // отмена переноса: строка мигает на прежнем месте
@@ -340,7 +340,7 @@ function queueFinish(){
       }
       let k=0;q.steps.forEach(s=>s.ops.forEach(o=>{if(o.state==="ok"&&o.undo){try{o.undo();k++}catch(e){}}}));
       treeMatchCache.clear();searchMatchCache.clear();
-      if(bq===q)bq=null;
+      if(bq===q)bqSet(null);
       renderRailStatus();paint();
       toast(`${i18n("Возвращено")}: ${k}`);
     },10000);
@@ -355,7 +355,7 @@ function queueRulesRead(q){
     if(bq===q&&document.querySelector("#bmodal.open .bk-chips"))syncReport();
   }).catch(()=>{});
 }
-function queueDismiss(){if(bq&&bq.finished){bq=null;renderRailStatus()}}
+function queueDismiss(){if(bq&&bq.finished){bqSet(null);renderRailStatus()}}
 function railStatusHtml(){
   if(!bq)return"";
   const pct=bq.total?Math.round(bq.done/bq.total*100):100;
@@ -475,7 +475,7 @@ function retryFailed(){
   // Отменённый шаг повтор не берёт: шаг после очереди (правило после операции) тогда не выполняется
   const was=q0.steps.some(s=>s.ops.some(o=>o.state==="cancel"))?null:q0.afterOk,afterOk=()=>{was?.();Promise.resolve(q0.recDrop).then(rows=>{if(rows?.length)camRecRulesAfter(rows)})};
   const opts={afterOk,afterBad:id==="pending"?q0.afterBad:null};
-  bq=null;
+  bqSet(null);
   if(id||[...copy.keys()].some(o=>o.call)){apiQueue(steps,title+` · ${i18n("повтор")}`,opts,call,srv);openQueueModal();return}
   startQueue(steps,title+` · ${i18n("повтор")}`,opts);
   openQueueModal();
@@ -485,7 +485,7 @@ function showReportInTree(){
   const ids=reportRows().filter(reportMatch).map(r=>r.o.n.id);
   closeBulkModal();
   treeSel.clear();ids.forEach(id=>{if(find(id))treeSel.add(id)});
-  selMode=true;
+  selModeSet(true);
   ids.forEach(id=>expandTo(id));
   afterSelChange(ids[0]);
 }
@@ -586,8 +586,8 @@ function scheduleDelete(ids,opts={}){
   p.timer=setTimeout(()=>commitDelete(key),delay);
   pendingDel.set(key,p);
   if(!pendingTicker)pendingTicker=setInterval(tickPending,1000);
-  treeSel.clear();treeAnchorSet(null);bulkPeek=false;
-  if(ids.includes(treeRenameId)){treeRenameId=null;treeRenameField="name";treeRenameDraft=null}
+  treeSel.clear();treeAnchorSet(null);bulkPeekSet(false);
+  if(ids.includes(treeRenameId)){treeRenameIdSet(null);treeRenameFieldSet("name");treeRenameDraft=null}
   renderTree();gear();
   toastAction(key,`${opts.label||`${ids.length} ${plural(ids.length,"объект|объекта|объектов")}`} — ${i18n(opts.when||"удаление через")}`,i18n("Отменить"),()=>cancelDelete(key),null,{pause:()=>pausePending(key),resume:()=>resumePending(key),danger:true,ms:delay});
 }
@@ -620,7 +620,7 @@ function commitDelete(key){
   // запись камер) — его, поэтому перечитывается то, что есть в кэше
   unitsDelete(p.ids.filter(id=>hwVer.has(id)),p.options).then(res=>hwReload().then(()=>res)).then(res=>{
     const n=res.done.length;
-    p.ids.forEach(id=>open.delete(id));if(selFolder&&!folderById(selFolder))selFolder=null;
+    p.ids.forEach(id=>open.delete(id));if(selFolder&&!folderById(selFolder))selFolderSet(null);
     if(!find(sel)){const b=p.back&&(find(p.back)||folderById(p.back))?p.back:domains[0]?.id;tabSet(tabOpen(find(b||sel)?.n));selSet(b||sel);resetTreeSel(sel);expandTo(sel)}
     if(res.failed.length)toast(`${i18n("Удалено объектов")}: ${n} · ${i18n("не удалено")}: ${res.failed.length} — ${problemText(res.failed[0].code)}`);
     else toast(n===1?(kinds.has("folder")||kinds.has("archive")||kinds.has("vol")?"Объект удалён":"Устройство удалено"):`${i18n("Удалено объектов")}: ${n}`);
@@ -942,7 +942,7 @@ function cpShowPlan(){
   const ids=cpPickedIds();
   cp=null;closeBulkModal();
   treeSel.clear();ids.forEach(id=>treeSel.add(id));
-  selMode=true;bulkPeek=false;bulkDraft=d;
+  selModeSet(true);bulkPeekSet(false);bulkDraft=d;
   ids.forEach(id=>expandTo(id));
   aside();tabSet("gen");gear();
   const ch=bulkChanges();

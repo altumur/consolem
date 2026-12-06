@@ -179,7 +179,7 @@ async function asstFoundPick(){
   try{await hwEnsure(ids)}catch(e){toast(problemText(e));return}
   if(asst!==a)return;
   treeSel.clear();ids.forEach(id=>find(id)&&treeSel.add(id));
-  selMode=treeSel.size>1;bulkPeek=false;treeAnchorSet(ids[0]);
+  selModeSet(treeSel.size>1);bulkPeekSet(false);treeAnchorSet(ids[0]);
   if(treeSel.size===1){tabSet(tabOpen(find(ids[0])?.n));selSet(ids[0])}
   aside();gear();
   toast(`${i18n("Отмечено")}: ${treeSel.size}`);
@@ -1064,7 +1064,7 @@ function asstPlanToTree(a,p,fromLink){
   asstPickSet({ids,total:ids.length,src:p,loaded:()=>{
     if(a.plan!==p)return;
     treeSel.clear();ids.forEach(id=>treeSel.add(id));
-    selMode=true;bulkPeek=false;bulkFilt={kind:"",srv:"",model:""};
+    selModeSet(true);bulkPeekSet(false);bulkFilt={kind:"",srv:"",model:""};
     // Черновик этого плана уже есть — с правками человека он остаётся
     if(bulkDraft.planOf!==p)bulkDraft={plan,planVer:ver,planOf:p};
     if(ids[0]){treeAnchorSet(ids[0]);ids.forEach(id=>find(id)&&expandTo(id))}
@@ -1157,6 +1157,7 @@ function bulkShowPlan(chIn,nodesIn,applyJs,backJs){
     `<button type="button" class="btn" ${onEv("click",backJs||["closeBulkModal"])}>${i18n("Назад")}</button><button type="button" class="btn pri" ${onEv("click",applyJs||[["closeBulkModal"],["bulkApply"]])} ${total?"":"disabled"}>${i18n("Применить")} (${total})</button>`,"bbox-wide");
 }
 let bq=null,bqTimer=null;
+function bqSet(v){return bq=v}
 function bulkApply(opts){
   const ch=bulkChanges();
   if(!ch.length){toast("Нечего применять");return}

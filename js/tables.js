@@ -721,7 +721,7 @@ function lanWizard(n){
   if(!wizd||wizd.lanOwner!==n.id){
     if(!planInDrawer())stopDeviceSearch();   // поиск ящика не наш: таблица его не трогает
     const did=lanDomainOf(n);
-    wizd=initDeviceWizard({node:lanIsFolder(n)?n:null,domain:domainById(did),server:null,parent:null,view:"cam"});
+    wizdSet(initDeviceWizard({node:lanIsFolder(n)?n:null,domain:domainById(did),server:null,parent:null,view:"cam"}));
     wizd.lanOwner=n.id;wizd.foundDomain=null;wizd.devState="done";
     wizd.devViewMode="standard";   // переключателя вида в таблице нет: компактный вид по высоте экрана — только в мастере
     wizd.folder=lanIsFolder(n)?n.id:(domainFolders(did)[0]?.id||flatFolders()[0]?.id||null);
@@ -877,7 +877,7 @@ function lanSetRec(v){
 }
 // «Вручную» и «Из файла» добавляют устройства: на домене openW() открыл бы мастер серверов,
 // а у него нет состояния вкладок устройств (wizd.manual) — поэтому мастер устройств создаётся всегда.
-function lanOpenWizard(t){openW.objNew=true;openW();openW.objNew=false;if(wizd.mode!=="device-add"){wizd=initDeviceWizard(addContext())}setDeviceTab(t)}
+function lanOpenWizard(t){openW.objNew=true;openW();openW.objNew=false;if(wizd.mode!=="device-add"){wizdSet(initDeviceWizard(addContext()))}setDeviceTab(t)}
 // Куда и как писать — вопрос к «Писать сюда», поэтому поля стоят рядом с ним.
 function lanTargetHtml(n,archOnly){
   const targets=lanTargets(n);
@@ -1052,7 +1052,7 @@ function lanSchedPick(id,v){
 }
 // Переход по ссылке: pick спросит о черновике хранилища и откроет камеру сразу на «Детекторах»; моргает — только если пришли
 function lanDetsGo(id){pick(id,{tab:"det"});if(sel===id)hwFlashLanding()}
-function lanDetGo(id,detId){pick(id,{tab:"det"});if(sel===id){detSel=detId;gear();hwFlashLanding()}}
+function lanDetGo(id,detId){pick(id,{tab:"det"});if(sel===id){detSelSet(detId);gear();hwFlashLanding()}}
 // Режим отмеченных: общий, если у всех один, иначе null — «разные»
 function lanSelMode(n,rows){const ms=[...new Set(rows.map(r=>lanRowMode(n,r)))];return ms.length===1?ms[0]:null}
 function lanSelSet(v){
@@ -1190,7 +1190,7 @@ function lanPickAllOwner(on){lanPickAll(find(lan.owner).n,on)}
 // Таблице нужен свой мастер, пока она строится; открытый ящик остаётся хозяином wizd и после неё
 function lanCardHtml(n){
   const keep=planInDrawer()?wizd:null;
-  try{return lanCardBuild(n)}finally{if(keep)wizd=keep}
+  try{return lanCardBuild(n)}finally{if(keep)wizdSet(keep)}
 }
 function lanCardBuild(n){
   lanEnsure(n);lanWizard(n);lanPendCollect();
