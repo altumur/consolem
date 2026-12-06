@@ -452,7 +452,7 @@ function lanStopSearch(){if(lan.state==="searching")lan.state="idle"}
 // с настоящим опросом. Заменить нужно только источник строк.
 // Поиск в сети — только при операции startDiscovery (запрос 072855Z): без неё вкладка показывает камеры, которые уже
 // есть, без строк «найдено в сети» и без «Обновить»
-function lanSearch(){
+let lanSearch=function(){
   const n=find(lan.owner)?.n;if(!n)return;
   if(!can("startDiscovery")){lan.net=[];lan.state="done";lan.progress=100;return}
   const did=lanDomainOf(n)||domains[0]?.id;
@@ -465,7 +465,9 @@ function lanSearch(){
     if(d.state!=="searching"){lan.state="done";lan.progress=100}
     if(app==="hw"&&sel===lan.owner&&lanTabOpen(find(lan.owner)?.n))lanRepaint();
   }).catch(e=>{lan.state="done";toast(problemText(e))});
-}
+};
+// Подменяют сценарии (снимок карточек: поиск в сети зависит от настоящего времени) — let с сеттером (docs/esm-plan.md, Э6)
+function lanSearchSet(f){return lanSearch=f}
 // Пока идёт опрос, меняется одна карточка: перерисовывать из-за неё всю панель
 // значит каждые 140 мс сбрасывать прокрутку и курсор в поле.
 const lanSeen={html:null,el:null};
