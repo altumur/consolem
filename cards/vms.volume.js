@@ -71,3 +71,16 @@ function volCheck(id){
 cardRegister("vms.volume/1",{screen:"vol",tabs:volTabs,base:volFormBase});
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({formatVolume,volCheck,volEnabledToggle,volShrinkConfirm,volWriteToggle});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {i18n,locName,onEv,onReg} from "../js/boot.js";
+import {API,bytesText,can,cardRegister,hwApplyUnit,hwVer,KINDS,unitAction} from "../js/data-kinds.js";
+import {nodeFieldOff,pfa,problemText,unitActDesc,volFormatEnd,volFormatting} from "../js/schema-forms.js";
+import {archAddr,archById,archKindLabel,archServer,archSpec,archVols,volById,
+  volStateText} from "../js/system-model.js";
+import {askConfirm,escHtml,setD,toast} from "../js/nav-toasts.js";
+import {card} from "../js/export-template.js";
+import {gear} from "../js/tree-slices.js";
+import {swCol} from "../js/devices.js";
+import {protoRecText,volDelWhy,volFieldsHtml,volRec,volSpec} from "../js/storage.js";
+export {formatVolume,volCheck,volEnabledToggle,volFormatCan,volFormatWhy,volFormBase,volShrinkConfirm,volTabs,
+  volWriteToggle};

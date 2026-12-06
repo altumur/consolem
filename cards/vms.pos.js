@@ -388,3 +388,28 @@ cardRegister("vms.pos/1",{screen:"eventsrc",tabs:posTabs,base:posFormBase});
 onReg({posAdvTog,posAreaAll,posAreaDown,posAreaNum,posCamAdd,posCamDel,posCamPick,posClear,posDriverSet,posDurMode,
   posDurSet,posHeightSet,posListAdd,posListDel,posListKey,posPreset,posRawLoad,posRawSel,posRawUse,posSet,posStyleTog,
   posTog,sourceSetServer,wordAdd,wordDel,wordFlag,wordSet});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,i18n,locName,lu,onEv,onReg,sel,tab} from "../js/boot.js";
+import {API,can,cardRegister,handCam,nodeProps} from "../js/data-kinds.js";
+import {nodeFieldOff,pfa,pfw} from "../js/schema-forms.js";
+import {clockText,nodeDomainId} from "../js/system-model.js";
+import {cam,find,srv,walkAll} from "../js/automation-server.js";
+import {cardDraft,cardFld,cardFldOrig,cardFldVal} from "../js/drafts.js";
+import {allocatedServers,enabledToggleHtml} from "../js/net-poll.js";
+import {escHtml,setD,toast} from "../js/nav-toasts.js";
+import {fld,fldRo} from "../js/tree.js";
+import {bdg,card} from "../js/export-template.js";
+import {gear} from "../js/tree-slices.js";
+import {deviceFoldersCardHtml} from "../js/devices.js";
+import {liveFrameHtml} from "../js/video.js";
+import {colorFull,fontOpts} from "../js/camera-frame.js";
+import {POS_ENUM_RU,POS_STYLES,posDrivers} from "../js/server-props.js";
+import {spBtn} from "../js/storage.js";
+export {overlayCameras,overlaySetCam,POS_AREA0,POS_PRESETS,POS_RAW_LIMIT,POS_TERMINALS,posAdvOpen,posAdvTog,
+  posAreaAll,posAreaDown,posAreaNum,posAreaSet,posBillCard,posBounds,posByStart,posCamAdd,posCamDel,posCamPick,
+  posCamsHtml,posChk,posClear,posColFit,posColRO,posConnHtml,posCur,posCurMap,posDef,posDriverSet,posDurHtml,
+  posDurMode,posDurSet,posEdit,posFit,posFontHeight,posFormBase,posFrameHtml,posHas,posHeightHtml,posHeightSet,posHi,
+  posLines,posListAdd,posListDel,posListHtml,posListKey,posLookCard,posMulti,posNum,posOverlays,posPick,posPreset,
+  posPreviewCard,posProto,posRaw,posRawCard,posRawLast,posRawLines,posRawLoad,posRawSel,posRawUse,posSel,posSet,
+  posShowCard,posStyleHtml,posStyleTog,posTabs,posTitlesHtml,posTog,posTxtStyle,posVal,posWordsCard,sourceServerHtml,
+  sourceSetServer,wordAdd,wordDel,wordFlag,wordsEdit,wordSet};

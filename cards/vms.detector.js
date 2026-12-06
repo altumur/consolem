@@ -887,3 +887,43 @@ onReg({detBack,detEnable,detPlace,dwAllGo,dwAreaDel,dwCtx,dwDown,dwDrawOff,dwExt
   dwSubGrp,dwSubKey,dwSubLost,dwSubMode,dwSubName,dwSubNewOpen,dwSubSel,dwSubSet,dwSubSz,dwSubSzMode,dwSubZoneSel,
   dwTool,dwUnattOn,dwVcOn,dwVcSet,dwVcSwapBtn,metaFix,metaQ,metaSet,nnBrowsed,nnCheck,nnCurFile,nnPath,nnPickA,nnProc,
   nnScan,nnSet});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,i18n,locName,lu,onEv,onReg,sel,slice,TW_OPEN,TW_SHUT} from "../js/boot.js";
+import {can,cardRegister,DET_AK,DET_KIND_RU,detAkClash,detAkClashText,detSrvOf,hwVer,kindHasProp,KINDS,nodeKind,
+  servers,unitAction} from "../js/data-kinds.js";
+import {detUnitSchema,formAllSet,kindFieldOff,pfa,pfw,problemText} from "../js/schema-forms.js";
+import {detServerId,gpuId,nodeDomainId,serverGpu} from "../js/system-model.js";
+import {cam,DET_TYPES,find,refEvents,refLabels} from "../js/automation-server.js";
+import {cardFootRefresh} from "../js/drafts.js";
+import {escHtml,hlText,matchesText,normText,setD,toast} from "../js/nav-toasts.js";
+import {fld,fldRo,hwJumpFlashSet,renderTree,sl} from "../js/tree.js";
+import {gear,plural} from "../js/tree-slices.js";
+import {IC_FIND} from "../js/tables.js";
+import {camDetectors,detKindText,detNodeOf,detOption,detTitle} from "../js/folders.js";
+import {detBackCam,detBackSet,detKindPick,detToCam,dl,dw,DW_FINE,DW_KINDS,DW_PMAX,DW_SIZE,DW_SUBC,DW_SUBK,DW_SUBN,
+  DW_SUBP,DW_X,DW_Y,dwArcHtml,dwAreaName,dwBarHtml,dwC,dwChips,dwD,dwDirHtml,dwEval,dwFineHtml,dwFinePut,dwFocusKey,
+  dwGeoSvg,dwHas,dwHasSubs,dwHelp,dwKindOf,dwLayerAbove,dwLoaded,dwNoMax,dwNoMin,dwPaintGeo,dwPaintObj,dwPrevHtml,
+  dwPtab,dwPtabSet,dwPtsOf,dwRefresh,dwRoot,dwRoRefuse,dwSceneSvg,dwSec,dwSensUi,dwSizeHtml,dwSoon,dwStateHtml,
+  dwSubNew,dwSubOf,dwSubOkLoad,dwSubOkOf,dwSubsEnsure,dwSubToolDrop,dwSubUnits,dwSubX,dwWhenList,dwXY,LST_T,lstCount,
+  lstKindOfDet,lstNum,lstOf,lstStore,META_BASE,META_DEF,META_DRAFT,metaRebase,metaSaved,nn,NN_FILES,NN_PROC,NN_STDK,
+  nnBase,nnD,nnFile,nnProblem,nnProcName,nnSlotOf,recExtList,recExtName} from "../js/detectors.js";
+import {dz} from "../js/detector-wizard.js";
+import {camStreams} from "../js/video.js";
+import {chipsHtml} from "../js/server-props.js";
+import {ruleUsersOfId,ruleUsesCardHtml} from "../js/rules.js";
+import {accFlash,flashKeepFor} from "../js/access-roles.js";
+import {spBtn} from "../js/storage.js";
+import {serverNameOf} from "../js/bulk-ops.js";
+export {detBack,detBackHtml,detBackIsCam,detEnable,detFieldsHtml,detFormBase,detPlace,detServerNoteHtml,detWindowHtml,
+  DW_ALL_ONLY,DW_RW_KEY,DW_SUB_ONLY,dwAllCardHtml,dwAllGo,dwAreaDel,dwAreasHtml,dwArToggle,dwCalClose,dwCalCopy,dwCtx,
+  dwDown,dwDrawOff,dwExtRecSecHtml,dwExtRecSet,dwFocus,dwFocusHtml,dwFocusNav,dwFreeze,dwFreezeHtml,dwGripDown,
+  dwGripKey,dwGripReset,dwHintSet,dwHintText,dwHover,dwHoverBind,dwLand,dwLay,dwLayHtml,dwListsFilter,dwListsMark,
+  dwListsMode,dwListsPick,dwListsPickHtml,dwListsSecHtml,dwListsSw,dwLoop,dwLstHit,dwLstQ,dwPanelHtml,dwPolyClick,
+  dwPolyClose,dwPolyUndo,dwPtAdd,dwPtDel,dwPtDelBtn,dwPtIns,dwPtPick,dwPtSet,dwPtsHtml,dwRwAria,dwRwCss,dwRwNow,
+  dwRwSet,dwSelect,dwSizeGo,dwSizeSec,dwStart,dwStubHtml,dwSubAdd,dwSubBodyHtml,dwSubClass,dwSubDir,dwSubExDel,
+  dwSubExOk,dwSubExTool,dwSubFilter,dwSubGrp,dwSubKey,dwSubKinds,dwSubLost,dwSubMode,dwSubName,dwSubNewHtml,
+  dwSubNewOpen,dwSubPf,dwSubSel,dwSubSet,dwSubsHtml,dwSubSizeHtml,dwSubSz,dwSubSzMode,dwSubSzOk,dwSubXId,dwSubZoneSel,
+  dwSubZonesHtml,dwTagHtml,dwTool,dwToolsHtml,dwUnattOn,dwVcAreasHtml,dwVcCountHtml,dwVcNew,dwVcOn,dwVcSet,dwVcSwap,
+  dwVcSwapBtn,dwZKey,dwZoneFocus,faceClashHtml,META_LIM,metaEdit,metaFix,metaNum,metaOf,metaPanelHtml,metaQ,
+  metaQPaint,metaRange,metaSet,metaSw,NN_DIR,nnBrowsed,nnCardHtml,nnCheck,nnCurFile,nnErrHtml,nnField,nnPath,
+  nnPathHtml,nnPickA,nnProc,nnProcHtml,nnScan,nnSecHtml,nnSet,nnSrv,nnStdFile};

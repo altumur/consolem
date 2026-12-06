@@ -674,3 +674,44 @@ function applyDeepLink(){
 }
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({ctxOpenNewTab,jumpTo,openAddServers,openFindServerByIp,openNode,toggleNodeEnabled});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {_lastAppSet,app,appSet,detSrvObj,domainFilter,domainFilterSet,domainPopSet,filtPopSet,group,groupBy,i18n,IC,
+  ic,IC_NOSIG_BADGE,IC_RULETMP_BADGE,ict,isLaySlice,layExpand,layMiss,layNode,locName,lu,normSlice,onEv,onReg,open,
+  recent,recentSet,searchFields,searchMatchCache,sel,selSet,setGroupAll,slice,SLICE_GROUPS,sliceGroups,sliceGroupsOf,
+  sliceSet,slicesFor,sliceShown,SRV_SVC_TYPES,statusFilts,strictIdSearch,strictIdSearchSet,syncViews,SYS,sysOpts,
+  sysSet,tab,tabSet,TREE_LAYOUTS,treeMatchCache,treeQSet,tview,tviewSet,typeFilts} from "./boot.js";
+import {API,can,canCreateKind,canWrite,domains,handCam,handOf,isSchemaNode,kindText,nodeKind,screenActionOn,servers,
+  SVC_TYPES,typeIn,unitRec} from "./data-kinds.js";
+import {formAllByKind,hwEnsure,hwFull,hwReadAt,hwReadAtSet,nodeFieldOff,pfa,treeHidQ,
+  treeKeepQ} from "./schema-forms.js";
+import {appVisible,archById,archDomainId,archNoCams,archOwner,archServer,clockText,detServerId,deviceDomain,
+  folderById,folderDomain,folderPath,foldersOfDevice,gpuCameras,gpuId,isRecording,lnkLoad,matchesDomain,nofolderId,
+  rules,serverGpu,srvLicLoad,treeFoldersOf} from "./system-model.js";
+import {ACFA_NODE_IDS,cam,cameraTreeServer,domainOf,find,ipsrvOwnerNode,isUnallocated,kids,norecId,path,srv,
+  unallocDisplayList,unallocDomainOf,unallocId} from "./automation-server.js";
+import {CARD_PROP,cardDraft,cardFmt,domainById,hwReloading,TAB_DRAFT} from "./drafts.js";
+import {applyFiltersFromState,aside,closeJump,closeTreeCtx,detHostRowSet,escHtml,goApp,hasActiveFilters,matchesSearch,
+  qval,selCtx,selCtxSet,setD,toast,treeAttrTags,walkSliceObjects} from "./nav-toasts.js";
+import {fs,renderTree,renderTreeSoon,revealAtSet,sl,sliceUnread,treeHtmlHas,treeHtmlKeep,treeHtmlNow,treeLayout,
+  treeOpenAllShownSet,treeOpenFollow,treeOpenSave,treeTail} from "./tree.js";
+import {archSliceOpen,archSliceTab,archStaysInSlice,gear,resetPage,svcgroupId,tabKeep,
+  tabMemKey} from "./tree-slices.js";
+import {listQ} from "./tables.js";
+import {camTreeCtx,detListOn} from "./detectors.js";
+import {WZD,wzDrop,wzMem,wzPeek,wzStart} from "./detector-wizard.js";
+import {ioKids,ioKidsCascade,ioKidsReady} from "./video.js";
+import {ruleGuard} from "./rules.js";
+import {pjDeepLink,wizd} from "./journal.js";
+import {openW,paint,srvKey,wd} from "./device-add.js";
+import {busyIds} from "./shell.js";
+export {addContext,addCtx,allocatedServers,applyDeepLink,bulkCanToggle,canToggleEnabled,clearGearFilters,
+  ctxOpenNewTab,detSliceHit,DEV_ERR,devErr,devErrIc,devErrText,deviceStatusDotHtml,deviceStatusDotKind,devIsIp,
+  domainFresh,domainLostHtml,domainSelectHtml,domainServerCount,domainSummaryHtml,enabledToggleHtml,expandTo,filtKey,
+  goAddServer,hasNoSignal,hasSliceContext,hasTreeIn,hasTreeKids,infraNoSignalLabel,inSlice,intToIp,ioChannelCascade,
+  ioChannelRows,ioChFresh,IP_SCAN_LIMIT,ipHash,ipsTreeKids,ipsUnderOwnerIn,ipToInt,isSignalOnly,isSrvSvc,isSvc,
+  jumpScope,jumpTo,matchesStatus,matchesType,nodeDeepLink,nodeStatus,objectStateNotesHtml,objectStatusNotesHtml,
+  objectStatusNotesRest,openAddServers,openCamDets,openFindServerByIp,openNode,parseIpTargets,prepareSliceBranches,
+  probeLabel,probeServer,pushRecent,retainEmptySliceParents,revealPlan,revealSearch,revealSel,ruleTmpTitle,selfInView,
+  serverDeviceCount,setFocus,sliceBranchCounts,sliceParentClass,sliceParentCount,statusIs,statusMarkHtml,statusOf,
+  stTipEl,stTipFor,stTipHide,stTipParts,stTipShow,stTipT,toggleNodeEnabled,treeCntSlot,treeCountVal,treeIconHtml,
+  treeKids,treeKind,treeRowIcon,treeRowMeta,treeRowOf,treeStatusSlot};

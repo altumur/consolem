@@ -17,3 +17,11 @@ function rulePresetOpts(a){
   return list.length?list.map(p=>[String(p.n),p.name?`${p.n} · ${p.name}`:String(p.n)]):null;
 }
 function colorFull(c){return/^#[0-9a-f]{3}$/i.test(c||"")?"#"+[...c.slice(1)].map(x=>x+x).join(""):c||"#000000"}
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,sel} from "./boot.js";
+import {unitProps} from "./schema-forms.js";
+import {hwIdxGet} from "./automation-server.js";
+import {cardBase} from "./drafts.js";
+import {refNode} from "./rules.js";
+import {bulkActive,bulkPeek} from "./shell.js";
+export {allNodes,camCardOpenFor,colorFull,fontOpts,PTZ_DRV_GROUP,rulePresetOpts,serverFonts,WASH_DRV_GROUP};

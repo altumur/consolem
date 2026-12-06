@@ -1743,3 +1743,65 @@ onReg({grpAdd,grpDelAsk,grpRename,grpRuleAdd,grpRuleDel,grpRuleSet,hdModeGo,hdMo
   schIvDel,schIvSet,schLsAdd,schLsAll,schLsDay,schLsDel,schLsTime,schMore,schNew,schOvrMove,schOvrPick,schOvrSet,
   schRedo,schSave,schSetKind,schSetMode,schSetName,schSetView,schShare,schTpl,schTreeToggle,schUndo,schValid,umDlgAll,
   umDlgCk,umDlgKind,umDlgQ,umDlgSave,umList,umOff,umRulesOpen});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,CHEV_BTN,dirty,i18n,ic,locName,lu,onEv,onReg,open,rule,ruleSet,ruleTab,ruleTabSet,searchMatchCache,sel,
+  tabSet,treeMatchCache,TW_OPEN,TW_SHUT} from "./boot.js";
+import {API,can,domains,handCam,handOf,servers} from "./data-kinds.js";
+import {problemText} from "./schema-forms.js";
+import {ruleActs,ruleChecksFor,ruleDevDown,ruleFireRun,ruleFires,ruleItems,ruleRealFires,rules,ruleStepDevices,
+  ruleVarsOf} from "./system-model.js";
+import {AUTO_PEND,autoDirty,autoFlush,autoVer,cam,find,grpBody,grpSet,isUnallocated,kids,modeBody,modeCurApply,
+  modeCurLoad,modesApply,modesVer,path,refLabels,ruleDrop,rulesUpdate,SCH_OWN_PEND,schBody,
+  schSet} from "./automation-server.js";
+import {askConfirm,closeTreeCtx,escHtml,hlText,mainHd,matchesText,setApp,toast,treeCntHtml} from "./nav-toasts.js";
+import {hwJumpFlash,paintInto,paintMain,pick,renderTree,treeTail} from "./tree.js";
+import {card,tctxDanger,tctxItem,tctxSep,vis} from "./export-template.js";
+import {plural,resetPage} from "./tree-slices.js";
+import {listQ} from "./tables.js";
+import {dw} from "./detectors.js";
+import {chipsHtml,listToggled} from "./server-props.js";
+import {actionKind,actionLabelBare,ctlKind,curRule,raTrig,refBroken,refName,refNodes,RULE_DAYS,RULE_IC,RULE_WIDE,
+  ruleActSteps,ruleAsideSync,ruleClone,ruleCntOf,ruleDaysText,ruleDiffLive,ruleDiffOf,ruleDraft,ruleDraftSet,ruleEdit,
+  ruleFeat,ruleFilt,ruleFiltOk,ruleFiltSet,ruleFireIn,ruleFlashLanding,ruleGuard,ruleIdxDrop,ruleIssues,ruleMuteIc,
+  ruleMuteNow,ruleMuteOpen,ruleMuteTill,ruleNewId,ruleNewOpen,ruleNow,ruleOpen,ruleOrd,rulePlan,ruleRestore,
+  ruleSearchFields,ruleState,ruleStateName,ruleStepGood,ruleSummary,ruleTraceFiltSet,ruleTraceKeepSet,ruleTraceKey,
+  ruleTraceOpen,selHtml} from "./rules.js";
+import {ACC_LV,ACC_ME,accFlash,accJumpDef,accJumpObj,accNewId,accRoleLevel,accRoles,
+  accUsers} from "./access-roles.js";
+import {addSplitMenu,paint} from "./device-add.js";
+import {rcByKey,rcFocusFirst,rcMark,rcNative,rcPoint,rcShow} from "./shell.js";
+import {closeBulkModal,openBulkModal} from "./bulk-ops.js";
+import {cancelDelete,commitDelete,opKey,pausePending,pendingDel,pendingSeq,pendingSeqSet,pendingTicker,
+  pendingTickerSet,removeToastAction,resumePending,tickPending,toastAction} from "./queue.js";
+export {DAY_GROUPS,grpAdd,grpById,grpDelAsk,grpDelRun,grpEdit,grpHit,grpName,grpNext,grpRename,grpRuleAdd,grpRuleDel,
+  grpRuleHit,grpRuleHtml,grpRuleSet,grpRuleText,grpSeq,grpText,grpUses,hdModeGo,hdModeMenu,hdModePaint,MODE_REMIND,
+  MODE_TERM_MAX,MODE_TERMS,modeAdd,modeDelAsk,modeDelRun,modeEdit,modeOffKind,modeRename,modeSched,modeSw,modeSwAt,
+  modeSwErr,modeSwGo,modeSwPaint,modeSwTerm,modeSwUntil,modeToggleRule,RULE_HIST_KEEP,RULE_MODE_NAME,RULE_MODE_VERB,
+  RULE_SRV_STATUS,RULE_TABS,ruleBulkApply,ruleBulkToggle,ruleBulkVerdict,ruleChainHtml,ruleCondTail,ruleCtx,
+  ruleCurSnap,ruleDeleteAsk,ruleDeleteAskSel,ruleDeleteCommit,ruleDeleteSchedule,ruleDuplicate,ruleFailFires,
+  ruleFromDevice,ruleFromLink,ruleFromLog,ruleGoApp,ruleGoRole,ruleHist,ruleHistCard,ruleHistCompare,ruleHistFromNote,
+  ruleHistRestore,ruleIdleNote,ruleLiveMsg,ruleLiveMsgSet,ruleLiveTake,ruleLk,ruleMaintNow,ruleMenuHtml,ruleModeName,
+  ruleModesHtml,ruleModesUI,ruleModeSwitch,ruleMore,ruleMuteOpenSel,ruleOpenSch,ruleOverviewUI,ruleOvFails,ruleOvFilt,
+  rulePassportBody,rulePendingIds,rulePresetFor,ruleQuiet,ruleRateSkips,ruleRtVars,ruleRunAsName,ruleRunners,
+  ruleRunnersHtml,ruleRunNow,ruleSchedAt,ruleSchedBody,ruleSchedDay,ruleSel,ruleSelBarHtml,ruleSelClear,ruleSelToggle,
+  ruleServerName,ruleSetMode,ruleSrvStatusHtml,ruleStatusBand,ruleSumHtml,ruleSumOpen,ruleSumToggle,ruleTabKey,
+  ruleTabPick,ruleTabsHtml,ruleToggleChain,ruleToggleMenu,ruleToggleOne,ruleUndoSeq,ruleUndoSeqSet,ruleWideActs,
+  ruleWideGate,ruleWideGo,ruleWideList,ruleWideRun,ruleWindowNow,rwApplyGate,SCH_DAY_FULL,SCH_DOW_ACC,SCH_DOW_G,
+  SCH_KINDS,SCH_MON_SHORT,SCH_MONTHS,SCH_MONTHS_GEN,SCH_NAME_MAX,SCH_NTH,SCH_TPL,schActive,schAdd,schAstro,schAstroIv,
+  schBarDown,schBarHtml,schBase,schBaseText,schBlank,schById,schCalCard,schCalMonth,schCalNav,schCalPick,
+  schCancelPage,schCarry,schCopyAll,schCopyGo,schCopyHtml,schCopyLayer,schCopyMon,schCopyOpen,schCopyTick,schCrumb,
+  schCycleDay,schCycLen,schCycStart,schDate,schDateAdd,schDateDel,schDateSet,schDateShort,schDateText,schDay,
+  schDaysCal,schDaysUI,schDelAsk,schDelFinish,schDelRun,schDirty,schDlg,schDlgCancel,schDlgHide,schDlgIsOpen,
+  schDlgOpen,schDlgPaint,schDlgSeen,schDlgToLib,schDow,schDrag,schDup,schDur,schE,schEd,schEditorHtml,schEdNew,SCHEDS,
+  schEmpty,schErase,schErasing,schErr,schFill,schGoDays,schGoGroup,schGroups,schGuard,schHM,schIso,schIvAdd,schIvDel,
+  schIvList,schIvOut,schIvSet,schIvText,schKindBody,schLast,schLastSet,schLen,schListHtml,schListText,schLsAdd,
+  schLsAll,schLsDay,schLsDel,schLsPendDrop,schLsTime,schMainCard,schMin,schMiniHtml,schMinText,schMonthHtml,schMore,
+  schMut,schName,schNb,schNew,schNorm,schNotesHtml,schOvrCard,schOvrIv,schOvrMove,schOvrPick,schOvrSet,schOvrShadow,
+  schOvrText,schOwn,schOwnerBind,schOwnerPut,schOwnText,schPageId,schPageUI,schPc,schPickHtml,schRaw,schRedo,
+  schRepaint,schRO,schRowHtml,schRulerHtml,schSame,schSave,schSeq,schSetKind,schSetMode,schSetName,schSetView,
+  schShare,schSun,schSunDay,schText,schToday,schTpl,schTreeHtml,schTreeIsOpen,schTreeOpen,schTreeToggle,schUndo,
+  schUndoHtml,schUnion,schUseGo,schUses,schUsesHtml,schValid,schValidCard,schValidText,schW,schWeekText,schWhenText,
+  schWhyLines,UM_PALETTE,umActive,umById,umColor,umCur,umCurrent,umCurSet,umDlg,umDlgAll,umDlgCk,umDlgKind,umDlgMeta,
+  umDlgPaint,umDlgQ,umDlgSave,umDlgVis,umEndT,umHits,umHM,umList,umManNow,umName,umNowText,UMODES,umOff,umOffText,
+  umOverlapNow,umOverlapProblem,umOverlapText,umPostBack,umReady,umReadySet,umRemindPlan,umRemindT,umRules,
+  umRulesOpen,umSchedAt,umSetMan};

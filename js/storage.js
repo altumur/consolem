@@ -1974,3 +1974,77 @@ onReg({addArchive,addVolume,anCheck,anGo,anNasPath,anPath,anPickFound,anPut,anSe
   eoFacetMore,eoRetry,nasPathLive,rwChip,rwClose,rwSave,rwScanDel,rwScanNew,rwSet,rwWatchDel,rwWatchEdit,
   rwWatchToggle,setCamArch,setCamRec,spCancel,spChoose,spField,spFieldKey,spKey,spNetIn,spOpen,spOpenRow,spQ,
   spRefresh,spRow,spServer,spType,spUp,volSet});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,detSelSet,dirtySet,i18n,ic,locName,lu,onEv,onFn,onReg,onStart,open,rule,searchMatchCache,sel,selSet,tab,
+  tabSet,treeMatchCache,TYPE_PAUSE_MS,uiLang} from "./boot.js";
+import {API,archNode,bytesText,can,cardCallOf,DET_KIND_RU,domains,GB,handCam,handOf,handScreen,hwApplyUnit,hwVer,
+  kindAction,kindActionOn,KINDS,kindToCreate,nodeKind,profileKinds,servers,TB,unitAction,unitRec,unitsAll,unitsCreate,
+  volNode} from "./data-kinds.js";
+import {archServerTouched,hwEnsure,hwFullAll,hwReload,nodeFieldOff,pfa,pfw,problemKept,
+  problemText} from "./schema-forms.js";
+import {bridgeT} from "./subsystem-pages.js";
+import {anMode,arch,ARCH_AUTO_HINT,ARCH_MODE_RU,archAddr,archById,archCameras,archDomainId,archKind,archKindDesc,
+  archKindName,archKindTag,archMainOk,archModeOpts,archRowOk,archServer,archSpec,archVols,bindArchServer,camAddArch,
+  camArchs,camDropArch,clockText,CLOUD_PROVIDERS,cloudLabel,diskFreeTb,diskUse,domainArchives,fmtTb,gbOf,kindOf,
+  nodeDomainId,pinCamServer,refArchKinds,ruleActs,rules,scopedDomains,SERVER_DOMAIN,serverArchives,serverDisks,
+  serverPinned,sizeTb,volById,volLabel,volLabelOf,volNum,volSizeMsg,volSizeProblem,volSizeStr,
+  volUnit} from "./system-model.js";
+import {archStorages,cam,cameraTreeServer,DET_TYPES,domainOf,find,hwIdxDrop,ipsrvOwnerNode,isUnallocated,path,
+  refDetKinds,refEvents,refLabels,refStorage,ruleBody,ruleDrop,ruleHistLoad,ruleSave,serverById,srv,unallocDomainOf,
+  walk,walkAll} from "./automation-server.js";
+import {cardBase,cardClone,cardDraft,cardEnsureBase,draftFor,VOL_SRV_DIRTY,volSrvRefresh} from "./drafts.js";
+import {expandTo,hasNoSignal,revealPlan,revealSel} from "./net-poll.js";
+import {askConfirm,closeTreeCtx,escHtml,escLayerAdd,resetTreeSel,setD,toast} from "./nav-toasts.js";
+import {fldRo,fs,goTab,hwFlashLanding,hwJumpFlashSet,pick,renderTree} from "./tree.js";
+import {card} from "./export-template.js";
+import {archSliceOpen,gear,plural,tabOpen} from "./tree-slices.js";
+import {listQ,listSearchHtml} from "./tables.js";
+import {DRV_EDGE,drvEdgeMerged,drvGroupCardHtml,drvGroups,drvMain,drvVal,ipsReplaceOf} from "./devices.js";
+import {camDetectors,detTitle,fl} from "./folders.js";
+import {facetHit,facetRowsHtml} from "./detectors.js";
+import {dcRuleServer,wzBarHtml,wzCancel,wzDrop,wzFootHtml,wzPaintBm,wzSave,wzStart} from "./detector-wizard.js";
+import {camStreams,tlDate} from "./video.js";
+import {chipsHtml,lagText,listToggled,recStateHtml,recStateOwn} from "./server-props.js";
+import {actDeclared,ACTION_KINDS,refMake,refNodes,RULE_TPL,ruleClone,ruleGoRule,ruleIdxDrop,ruleMemo,ruleNewOpen,
+  ruleNewStartDef,ruleNow,ruleOpen,rulePickList,rulePk,ruleRefField,ruleSrvShort,ruleState,ruleStateName,
+  ruleTplDeclared,startDeclared} from "./rules.js";
+import {ruleGoApp,schBlank,schById,schDlgOpen,SCHEDS,schEmpty,schText} from "./schedules-modes.js";
+import {ACC_ME,accMenuOpen} from "./access-roles.js";
+import {REC_MODES_ALL,recModes,recModesOf} from "./found-filter.js";
+import {paint} from "./device-add.js";
+import {busyRefuse} from "./shell.js";
+import {closeBulkModal,openBulkModal} from "./bulk-ops.js";
+import {DET_FLD,opKey,pendingDelHas,scheduleDelete,toastAction,volFieldToApi} from "./queue.js";
+export {addArchive,addVolume,an,AN_STEPS,anArchive,anBarHtml,anBlock,anBlockKind,anBlockStep,anBlockVol,anCheck,
+  anChrome,anDraft,anEndHtml,anFootHtml,anFoundDefault,anFoundHtml,anFoundOn,anGo,anNasList,anNasPath,anPath,
+  anPickFound,anPickFoundQuiet,anPut,anReset,anServerField,anSet,anSetEnc,anSrc,archChoicesFor,archChoicesNote,
+  archDaysText,archForeignReason,archiveToUnit,archLiveVols,archNewCancel,archObjectFiles,archReach,archRowChoices,
+  autoRulesOn,av,avBlock,avClose,avCreate,avDefault,avFootHtml,avList,avNas,avNasPath,avOpen,avPaint,avPath,avPick,
+  avSrc,avToPlan,avVol,CAM_REC_START,camArchRowAdd,camArchRowAsk,camArchRowDel,camArchRowMenu,camArchRowSet,
+  camArchsCardHtml,camArchSelectHtml,camAutoDets,camIsMotionDet,camMotionDetEnsure,camRecActOk,camRecAddHtml,
+  camRecDetGo,camRecEvOk,camRecFlash,camRecFlashOn,camRecGap,camRecGapHtml,camRecGaps,camRecHit,camRecModeSet,
+  camRecMotionBind,camRecMotionDets,camRecMotionFix,camRecMotionRules,camRecRuleActs,camRecRuleBody,camRecRuleCreate,
+  camRecRuleEnsure,camRecRuleList,camRecRuleName,camRecRuleNew,camRecRuleOk,camRecRulePlanRows,camRecRules,
+  camRecRulesAfter,camRecRulesDrop,camRecRulesHtml,camRecSchedPick,camRecSchOpen,camRecSelectHtml,camRecSet,
+  camRecWhenHtml,camReplicaSync,cardSteps,CLOUD_REGIONS,createArchive,deleteArchive,deleteVolume,delFilesHtml,
+  delFilesKeep,delFilesQuery,delFilesToast,detKindRu,domainArchKinds,EDGE_RESULT,EDGE_RULE_TPL,EDGE_SKIP,
+  EDGE_SKIP_OPTS,EDGE_STATE,EDGE_TYPES,edgeActHits,edgeArchBulk,edgeArchHtml,edgeArchPickAll,edgeArchPickToggle,
+  edgeArchSel,edgeCams,edgeDays,edgeDaysText,edgeEvPend,edgeEvT,edgeFresh,edgeFreshAt,edgeGapText,edgeHm,edgeIsNvr,
+  edgeLeftText,edgeLoad,edgeLoadAll,edgeLoadOwn,edgeLoadRepaint,edgeLoadSet,edgeOfServer,edgeOn,edgeOnEvent,edgeOpen,
+  edgeOwnDone,edgeOwner,edgePatch,edgePatchNow,edgePeriphText,edgePull,edgeRefresh,edgeRep,edgeRepActs,edgeRepLabel,
+  edgeRulesFor,edgeRulesGo,edgeRulesOn,edgeSkip,edgeStat,edgeStatChip,edgeStorage,edgeStorageCardHtml,edgeSummary,
+  edgeTplOk,edgeType,edgeWord,EO_DIMS,EO_STATE,eoDetail,eoFacet,eoFacetClear,eoFacetMore,eoFilt,eoHtml,eoList,
+  eoRepWord,eoRetry,eoRules,eoSel,eoSrv,eoState,FOUND_VOLS,foundAttachText,foundByPath,foundDropErrors,foundEntry,
+  foundLoading,foundOf,foundOn,foundRepaint,foundWait,ipsrvCameras,isoDay,keepFilesOpt,NAS_PATH_RE,nasKey,nasPathBad,
+  nasPathField,nasPathLive,nasPathProblem,nasTakenBy,nasTakenText,protoFirst,protoFound,protoFoundAll,protoFoundLabel,
+  protoFoundNas,protoFoundNote,protoFoundRow,protoFoundWhat,protoLocalEntry,protoNasEntry,protoOtherSrv,protoPathHtml,
+  protoPathLater,protoPathT,protoRecText,protoSrcHtml,protoVolOf,REC_ROW_F,recDepthHtml,recEdge,recMicHtml,
+  recordModeLabel,recRuleOwn,recSchedHtml,recSchedules,renderArchNew,replicaReaches,replicaSources,replicaSrcHtml,
+  replicaStream,ruleStepsOn,rw,RW_KEEP,RW_START,rwArchOpts,rwCardsHtml,rwChip,rwClose,rwCommon,rwEd,rwFail,rwFld,
+  rwInp,rwKinds,rwLoad,rwMaskOpts,rwModal,rwOpen,rwOpt,rwReload,rwSave,rwScanDel,rwScanNew,rwSel,rwSet,rwWatchDel,
+  rwWatchEdit,rwWatchToggle,setCamArch,setCamRec,SP,SP_TYPES,spAbs,spAct,spBtn,spBytes,spCancel,spChoose,spClose,
+  spDate,spErrText,spField,spFieldHtml,spFieldKey,spFocusBack,spHas,spInp,spInto,spIsNet,spJoin,spKey,spLoad,spNameOk,
+  spNetEl,spNetIn,spOpen,spOpenNow,spOpenRow,spPaintAll,spPaintBar,spPaintField,spPaintFoot,spPaintHead,spPaintList,
+  spPaintNet,spPaintSum,spParams,spParentOf,spQ,spQs,spQT,spRefresh,spRow,spRowHtml,spScroll,spSepOf,spServer,
+  spServers,spSet,spShown,spSkeleton,spTarget,spTitle,spType,spUp,spValid,volApply,volDefaults,volDelWhy,
+  volFieldsHtml,volRec,volSavedDisk,volSet,volSpec,volTmp,volToProps,volToUnit};

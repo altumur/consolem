@@ -38,3 +38,16 @@ function ioChFormBase(n){
 }
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
 cardRegister("channel",{screen:"channel",tabs:ioChTabs,base:ioChFormBase});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {i18n,sel,tab} from "../js/boot.js";
+import {cardRegister,devFld,handOf,typeIn} from "../js/data-kinds.js";
+import {hwFull} from "../js/schema-forms.js";
+import {find} from "../js/automation-server.js";
+import {enabledToggleHtml} from "../js/net-poll.js";
+import {escHtml} from "../js/nav-toasts.js";
+import {fldRo,treeLayout,treeLoad} from "../js/tree.js";
+import {bdg,card} from "../js/export-template.js";
+import {gear} from "../js/tree-slices.js";
+import {childListCard} from "../js/tables.js";
+import {ioKidsBusy,ioKidsFail,ioKidsReady} from "../js/video.js";
+export {ioChFormBase,ioChSwitchHtml,ioChTabs,ioKidsEnsure};

@@ -1327,6 +1327,72 @@ onReg({aside,bmBackdrop,clearFilterTag,clearTreeQ,clearTreeSel,closeConfirm,clos
   domainMenuKey,goApp,goClick,goKey,goPick,goSearch,goType,jumpType,resetAllFilters,runConfirmOk,setApp,statusMenuKey,
   toast:function(...a){return toast.apply(this,a)},toggleFiltPop,toggleRail,toggleTheme,toggleUserMenu,treeRenameBlur,
   treeRenameInput,treeRenameKey,typeCount});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {_lastAppSet,app,appSet,asideW,dirtySet,domainFilter,domainPop,domainPopSet,FIELD_LABELS,filtPop,filtPopSet,
+  group,i18n,ic,IPSUB,LB,locName,logCats,lu,onEv,onReg,open,recent,rule,ruleSet,SEARCH_FIELDS,searchFields,
+  searchMatchCache,sel,selFolder,selSet,selWhere,setGroupAll,slice,SLICE_SW,sliceGroups,sliceIcon,sliceLabel,sliceSet,
+  slicesFor,STATUS_FILTERS,statusFilts,strictIdSearch,strictIdSearchSet,syncViews,sysOpts,sysSet,tabSet,TREE_LAYOUTS,
+  TREE_TAG_ORDER,treeAnchor,treeAnchorSet,treeMatchCache,treeQ,treeQSet,treeRenameField,treeRenameFieldSet,
+  treeRenameId,treeRenameIdSet,treeSel,treeTags,TYPE_FILTERS,TYPE_PAUSE_MS,TYPE_PREVIEW,typeAtPause,typeDrop,
+  typeFilts,typeFlush,typeLater,typePending,typesExpanded,typesExpandedSet} from "./boot.js";
+import {API,can,domains,handCam,handOf,handScreen,hwVer,INFRA_SCREENS,isSchemaNode,KINDS,partNoteHtml,schemaOf,
+  servers,typeIn} from "./data-kinds.js";
+import {hwAddFound,hwEnsure,nodeFieldOff,problemText,schemaSearchText,treeKeepQ} from "./schema-forms.js";
+import {suiFrame,suiPost,suiTheme} from "./subsystem-pages.js";
+import {appEnsureShown,appLabel,appsShown,appVisible,arch,archById,archDomain,archOwner,archServer,detServerId,
+  deviceDomain,flatFolders,folderById,folderDomain,folderFullName,folderPath,folderPathName,foldersOfDevice,gpuNode,
+  journalLoad,licLoad,licLoaded,logLoaded,matchesDomain,nofolderNode,rules,serverArchives,serverGpu,treeFoldersOf,
+  walkFolders} from "./system-model.js";
+import {autoFull,autoFullP,cam,cameraTreeServer,domainOf,expRefEnsure,find,findMemo,ipsrvOwnerNode,isUnallocated,
+  norecNode,path,showTreeIdTag,srv,walkAll} from "./automation-server.js";
+import {cardBase,cardDraft,cardDraftSet,cardFootRaf,cardFootRafSet,cardFootRefresh,cardPlan,domainNameError,
+  draftCount,draftFor,editKey,edits,TAB_DRAFT} from "./drafts.js";
+import {clearGearFilters,detSliceHit,DEV_ERR,devErrIc,expandTo,hasNoSignal,inSlice,jumpScope,matchesStatus,pushRecent,
+  revealPlan,revealSel,selfInView,treeIconHtml,treeKind} from "./net-poll.js";
+import {asideSeen,asstPick,asstPickClear,asstPickDrop,asstPickLabel,curStatus,domainCount,domainLabel,favs,
+  filtHintHtml,filtHintPaint,filtKeyNow,filtSync,fs,goFav,hwFlashLanding,hwJumpFlashSet,isFav,paintBusy,paintBusySet,
+  panelHeadHtml,pick,renderFavs,renderTree,renderTreeFlush,renderTreeSoon,restoreView,selfOrDet,setSlice,sliceAllRead,
+  sliceCntsPaint,sliceFoundAll,sliceNum,statusCount,statusLabel,syncDomainChrome,treeOpenFollow,treeSoonClear,
+  treeSoonQ,viewState} from "./tree.js";
+import {bindTreeDbl,mainFull,setMainFull,tctxItem} from "./export-template.js";
+import {archSliceOpen,archSliceTab,gear,learnLink,learnShown,learnTopics,plural,tabKeep,
+  tabsFor} from "./tree-slices.js";
+import {ipsFaSet} from "./devices.js";
+import {cutBuf,tfPickStateSet} from "./folders.js";
+import {expLoad,mvPickStateSet} from "./video.js";
+import {ruleAudit,ruleChipsHtml,ruleFlashLanding,ruleGuard,ruleOpen,ruleSpecial} from "./rules.js";
+import {ruleFromLink,ruleSelBarHtml,schCopyLayer,schDlgCancel,schDlgIsOpen,schRepaint} from "./schedules-modes.js";
+import {accGo,accGroupsAll,accLoad,accRoles,accRoleUsers,accShown,accUserFind,accUsers} from "./access-roles.js";
+import {accCats,settingHighlightSet,SETTINGS} from "./access-groups.js";
+import {logGo,pjRes,wizd} from "./journal.js";
+import {toggleDeviceFiltPop} from "./found-filter.js";
+import {addSplitMenu,deviceIdentifierValue,isGbtVendor,modelNoCreds,paint,renderDeviceWizard} from "./device-add.js";
+import {bulkActive,bulkPeek,bulkPeekSet,busyRefuse,rcCloseMark,selMode,selModeSet,setSelMode} from "./shell.js";
+import {bulkOpenMenuAt,closeBulkModal} from "./bulk-ops.js";
+import {asstClose,asstDockOpen,asstFromSearch,asstHist,asstHistToggle,PROMPT,promptPanel} from "./assistant.js";
+import {delRefuse,HW_NOT_DEVICE,isApiDevice,pendingDelHas,toastAction} from "./queue.js";
+export {applyFiltersFromState,applyShiftRange,applyStrictIdFilter,appSel,appSwitchHtml,archCtxTab,aside,asideAdd,
+  askAddWithoutCredentials,askConfirm,ASST_Q,autoExpand,bmBackdrop,cancelTreeRename,canMultiPick,childSelCtx,
+  choiceMenuKey,clearFilterTag,clearTreeQ,clearTreeSel,closeConfirm,closeDomainPop,closeFiltPop,closeJump,
+  closeTreeCtx,closeUserMenu,commitTreeRename,confirmCancelCb,confirmOkCb,contextServer,countFiltered,
+  credentialsWarnHtml,crumbsHtml,crumbsMenu,crumbTitle,detHostMark,detHostRow,detHostRowSet,displayNameHtml,
+  domainMenuKey,domainPopHtml,DRAFT_NAME_FLD,draftNameOf,ESC_LAYERS,escapeLayer,escHtml,escLayerAdd,expandSubtree,
+  fieldText,filtChromePaint,filterTags,filtHitCount,filtHitIds,filtPopHtml,firstFolderOf,firstMatching,fitCrumbs,
+  fromWrongLayout,goApp,goClick,goClose,goHits,goInput,goKey,goNav,goNavSet,goNet,goNetFor,goNetQ,goNetQSet,goNetT,
+  goPick,goRowHtml,goSearch,goSel,goSoonFlush,goSoonV,goTargets,goType,goTypeRun,goTypeSoon,hasActiveFilters,
+  hiddenByFilterNoteHtml,hlText,jumpList,jumpMemo,jumpNodeTarget,jumpSources,jumpToNode,jumpType,LAYOUT_EN,LAYOUT_MAP,
+  LAYOUT_RU,mainHd,matchesSearch,matchesText,matchWords,missingDeviceCredentials,missingManualCredentials,
+  normalizeTreeCtx,normText,NOT_PICKABLE,objectTitle,onDomainOutside,onFiltOutside,onUserOutside,openJump,
+  placeChoicePop,placeDomainPop,placeFiltPop,placeUserMenu,pruneStatusFilts,queryVariants,queryWords,qval,RAIL_KEY,
+  railHidden,refreshFiltPop,registerJumpSource,RENAME_API,renamePatch,renderDomainMenu,renderRail,resetAllFilters,
+  resetTreeSel,rowOn,runConfirmOk,sameCtx,searchAll,searchHitFields,searchScopeFields,sectionLoad,selCtx,selCtxSet,
+  selectionHiddenByFilter,selRowPick,selShownAt,selShownIn,setApp,setD,setTheme,setTreeQ,skipCredentialsWarn,
+  statusCntFull,statusCntText,statusFiltAllowed,statusMenuKey,syncGoInput,syncHeaderLoad,syncRail,syncSelectionOld,
+  tagsHtml,toast,TOAST_MS,TOAST_SHOWN,toastDrop,toastHost,toastList,toastPaint,toastSet,toggleFiltPop,toggleRail,
+  toggleSearchField,toggleTheme,toggleTreeTag,toggleTypeFilt,toggleTypesMore,toggleUserMenu,treeAttrTags,treeCntHtml,
+  treeDraftRename,treeNameCell,treeRenameBlur,treeRenameDraft,treeRenameDraftSet,treeRenameInput,treeRenameKey,
+  treeRenamePending,treeRowHi,treeRowPick,treeShownKeys,typeCount,typesWithObjects,updateFiltChrome,visibleMultiIds,
+  visibleTypes,walkSliceObjects,wizOpen};
 // ── Нужны при загрузке этого файла: перенесены при разрезе (tools/split_map.json). Ниже код не добавлять ──
 // Корневые устройства лежат в общем пуле, вложенные — под родительским объектом
 function clearTreeSel(){

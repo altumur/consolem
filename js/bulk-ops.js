@@ -722,6 +722,44 @@ function closeBulkModal(){
 onReg({bkPreviewSet,bulkAddToDomain,bulkAddToDomainMenu,bulkExcludeServers,bulkExportCsv,bulkFiltClear,bulkFiltPatch,
   bulkFolderMenu,bulkGoTab,bulkKeepScope,bulkMarkSoloCams,bulkMenu,bulkPlanRun,bulkQuick,bulkQuickFolder,bulkRemove,
   bulkRenameDialog,bulkRenameToPlan,bulkResetDraft,bulkSet,closeBulkModal});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {BULK_NAME_TEMPLATES,CHEV_BTN,i18n,ic,LB,locName,onEv,onReg,open,searchMatchCache,sel,selSet,selWhere,tab,
+  tabSet,treeAnchor,treeAnchorSet,treeMatchCache,treeSel} from "./boot.js";
+import {can,canDeleteNode,cardOp,DET_AK_CLASH,detAkClash,detSrvOf,domains,handCam,handOf,inFolders,
+  typeIn} from "./data-kinds.js";
+import {hwApplyServer,hwFullAll,problemText} from "./schema-forms.js";
+import {arch,archServer,bindArchServer,camArchs,devicePool,flatFolders,folderAddDevice,folderById,folderDomain,
+  folderPathName,foldersOfDevice,pinCamServer,srvLicWhy} from "./system-model.js";
+import {askFingerprints,DET_TYPES,domainOf,excludeLossHtml,hwIdxDrop,ipsrvOwnerNode,isUnallocated,resetUnallocDisplay,
+  serversAssign,sessionClosedByExclude,srv,unallocDomainOf,unallocId,withFind} from "./automation-server.js";
+import {domainById} from "./drafts.js";
+import {bulkCanToggle,expandTo,hasNoSignal,treeIconHtml} from "./net-poll.js";
+import {askConfirm,closeTreeCtx,crumbTitle,escHtml,mainHd,toast} from "./nav-toasts.js";
+import {domainLabel} from "./tree.js";
+import {bdg,card,fullCardBtn,renameWhy,tctxItem,tctxSep,tctxStarIcon} from "./export-template.js";
+import {gear,plural} from "./tree-slices.js";
+import {listCard} from "./tables.js";
+import {camDetectors,detOption,kindLabel} from "./folders.js";
+import {DW_ARC_F,DW_ARC_K,dwArcHas,dwArcOf,dwKindOf} from "./detectors.js";
+import {dc,renderDetCreate} from "./detector-wizard.js";
+import {accFlash,ME_SERVER} from "./access-roles.js";
+import {recModes} from "./found-filter.js";
+import {archChoicesFor,archForeignReason,camReplicaSync,recordModeLabel,replicaSources} from "./storage.js";
+import {paint} from "./device-add.js";
+import {afterSelChange,bulkLastTabSet,bulkSelKey,bulkSelNodes,SEL_IC,selDescendants} from "./shell.js";
+import {bulkRun,bulkShowPlan} from "./assistant.js";
+import {cpVal,devParams,toastAction} from "./queue.js";
+export {bkHint,bkInput,bkNone,bkPlanHint,bkPlanOne,bkPlanVals,bkPreviewSet,bkSelect,bkSetCls,BULK_DIMS,
+  BULK_REVERSIBLE,BULK_SOLO,BULK_SOLO_WHY,BULK_TABS_ANY,BULK_TABS_CAM,BULK_UNITS,bulkAddToDomain,bulkAddToDomainMenu,
+  bulkArcBusy,bulkArcHtml,bulkCanRename,bulkCardHtml,bulkChanges,bulkCollapsible,bulkDetHtml,bulkDraft,bulkDraftSet,
+  bulkExcludeServers,bulkExcludeServersRun,bulkExportCsv,bulkFamSkip,bulkFamSkipSet,bulkFieldNodes,bulkFilt,
+  bulkFiltClear,bulkFiltLabel,bulkFiltOn,bulkFiltPatch,bulkFiltSet,bulkFolderMenu,bulkFootHtml,bulkGenHtml,bulkGoTab,
+  bulkKeepScope,bulkKinds,bulkListCard,bulkMarkSoloCams,bulkMatch,bulkMenu,bulkName,bulkOpenMenuAt,bulkParamsHtml,
+  bulkPlanCh,bulkPlanOf,bulkPlanRun,bulkQuick,bulkQuickFolder,bulkRecHtml,bulkRemove,bulkRenameDialog,
+  bulkRenameToPlan,bulkResetDraft,bulkScopeFlip,bulkScopeHtml,bulkScopeNodes,bulkScopeSel,bulkScopeSnap,bulkSet,
+  bulkSolo,bulkSoloCams,bulkSoloHtml,bulkSoloKindsText,bulkStats,bulkTabFix,bulkTabs,bulkUnallocServers,bulkVidHtml,
+  canCreds,canFolder,closeBulkModal,countBy,cpKind,CREDS_TYPES,downloadText,KIND_PLURAL,mkOp,modelOf,openBulkModal,
+  opFail,paramPut,paramShow,serverNameOf,typeParams};
 // ── Нужны при загрузке этого файла: перенесены при разрезе (tools/split_map.json). Ниже код не добавлять ──
 // Динамик сервера — служба, динамик камеры — её начинка: это разные устройства.
 function cpKind(n){return handOf(n,"spk")&&n.server?"spk:srv":n.type}

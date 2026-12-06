@@ -173,3 +173,8 @@ document.addEventListener("keydown",e=>{
   cbxOpen(s,text?e.key:"");
 },true);
 
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {i18n,typeDrop,typeFlush,typeLater} from "./boot.js";
+import {escHtml,hlText,matchesText} from "./nav-toasts.js";
+export {cbx,CBX_MIN,cbxActive,cbxCat,cbxCatStep,cbxClose,cbxFits,cbxFollow,cbxItems,cbxKey,cbxOpen,cbxPaint,cbxPick,
+  cbxPlace,cbxStep,cbxType};

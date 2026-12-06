@@ -919,3 +919,50 @@ function cardApply(ok){
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({addDomain,cardApplyCheck,cardFld,cardPlan,cardReset,cardSrvKeep,cardSrvTake,deleteDomain,draftAllPlanOpen,
   draftApplyAll,draftRestore,draftSave,onEditInput});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,dirtySet,domainFilter,domainFilterSet,i18n,LB,locName,lu,onEv,onReg,open,searchMatchCache,sel,selSet,
+  tabSet,treeMatchCache,treeRenameFieldSet,treeRenameIdSet} from "./boot.js";
+import {API,bytesText,can,cardCallOf,cardCallRun,cardFn,cardFns,domains,handCam,handOf,hwApplyUnit,hwStreamsRead,
+  hwVer,isSchemaNode,KINDS,kindsLike,kindToCreate,opItem,opItems,opTarget,schemaOf,servers,unitRec,
+  unitsCreate} from "./data-kinds.js";
+import {cardKeepAfter,draftSrvSet,hwEnsure,hwFull,hwReload,problemText,schemaDiff,schemaDiffX,schemaValidate,
+  xpropsServer} from "./schema-forms.js";
+import {bridgeDraftRows,bridgeT,bridgeVersions,suiDraftOf,suiFlush,suiFootBlock,suiFrame,
+  suiResetPage} from "./subsystem-pages.js";
+import {ARCH_MODE_RU,archAddr,archById,deviceDomain,devicePool,domainArchives,flatFolders,folderAddDevice,folderById,
+  folderDomain,folderPathName,ruleItems,volById,volDesc,volLabel,volSizeProblem,walkFolders} from "./system-model.js";
+import {find,hwIdxDrop,IDX_KEYS,resetUnallocDisplay,srv,walk} from "./automation-server.js";
+import {expandTo,hasNoSignal,ioChannelRows,ioChFresh} from "./net-poll.js";
+import {aside,askConfirm,closeTreeCtx,escHtml,goApp,resetTreeSel,setD,toast,
+  treeRenameDraftSet} from "./nav-toasts.js";
+import {fs,pick} from "./tree.js";
+import {found,gear,plural,tabOpen} from "./tree-slices.js";
+import {LAN_DEC} from "./tables.js";
+import {camAddrBlock,csBlkSnap,csEdit,csPlaceSnap,csSwSnap,drvEveryProps,drvOn,drvSnap,ipsReplaceBlock,ipsReplaceOf,
+  ipsReplaceRows,ipsReplaceRun,unallocPick} from "./devices.js";
+import {zoneText} from "./folders.js";
+import {dwFootHtml} from "./detectors.js";
+import {ioCascadeNotes,mvLand,mvRows,periphTestRefresh,recTargetText} from "./video.js";
+import {POS_PROTO_KEYS,posFmt,posMergeProto,posProtoSet} from "./server-props.js";
+import {SCHEDS} from "./schedules-modes.js";
+import {accGroupRow,accSel,accSelSet} from "./access-roles.js";
+import {autoRulesOn,camRecGaps,camRecRuleBody,camRecRulePlanRows,camRecRulesAfter,camRecRulesDrop,cardSteps,edgeType,
+  FOUND_VOLS,nasKey,nasPathProblem,recordModeLabel,recRuleOwn,volSavedDisk} from "./storage.js";
+import {paint,recKey} from "./device-add.js";
+import {busyIds,busyRefuse,decorateTreeSel} from "./shell.js";
+import {closeBulkModal,mkOp,openBulkModal} from "./bulk-ops.js";
+import {bq} from "./assistant.js";
+import {apiQueue,cardApiItems,delRefuse,isApiTarget,keyToApi,opKey,pendingDelHas,planMergeLead,retryOk,scheduleDelete,
+  startQueue} from "./queue.js";
+export {addDomain,ARCHX_DIFF_F,archxDiffText,cancelEdits,canDeleteDomain,CARD_FLD_PROP,CARD_PROP,CARD_PW_FLD,
+  CARD_SKIP,cardApply,cardApplyBlock,cardApplyCheck,cardApplyHeld,cardBase,cardBaseSet,cardClone,cardDiff,
+  cardDiffNode,cardDiffSet,cardDraft,cardDraftForget,cardDraftSet,cardEditBlock,cardEnsureBase,cardFld,cardFldOrig,
+  cardFldVal,cardFmt,cardFolders,cardFootHtml,cardFootRaf,cardFootRafSet,cardFootRefresh,cardLeaveAsk,
+  cardLeaveNeedsAsk,cardOpFailHtml,cardOpFailOff,cardPlan,cardPlanBlock,cardPlanOpen,cardPlanReopen,
+  cardPlanValidateRows,cardReset,cardRestore,cardRestoreNode,cardSetFolders,cardSrvKeep,cardSrvTake,createDomain,
+  deleteDomain,domainById,domainDeviceCount,domainFolderCount,domainNameError,domainNameRule,domainNameTaken,
+  DRAFT_KEY,DRAFT_SECRET,draftAllBusy,draftAllPlanOpen,draftAllRows,draftApplyAll,draftCount,draftDelNote,
+  draftDelSentence,draftFor,draftGoneAfter,draftKeepAfter,draftKeepBefore,draftLive,draftLostAfter,draftOthersHtml,
+  draftOwn,draftPark,draftRestore,draftSave,draftSecret,draftsParked,draftUnpark,editClear,editError,editErrors,
+  editKeepDrafts,editKey,edits,editVal,fldEdit,freeDomainName,hwReloading,hwReloadingSet,onEditInput,saveEdits,
+  splitEditKey,TAB_DRAFT,VOL_SRV_DIRTY,volsDiffRows,volSrvMark,volSrvRefresh,withDraft};

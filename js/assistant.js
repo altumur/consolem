@@ -1250,3 +1250,49 @@ onReg({asstAgain,asstApply,asstBack,asstCancel,asstClose,asstCodeApply,asstCodeF
   asstHistToggle,asstInput,asstKey,asstMicPress,asstNewPress,asstPlanOpen,asstSecret,asstSecretAdd,asstSendText,
   asstSwitch,asstToggle,asstToStub,asstVariantSet,bulkApply,bulkShowPlan,promptAnswer,promptClosePress,
   promptPanelToggle,promptSoundToggle});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,i18n,lu,onEv,onReg,role,rule,searchMatchCache,selSet,tabSet,treeAnchorSet,treeMatchCache,treeSel,
+  uiLang} from "./boot.js";
+import {API,can,canWrite,handScreen,hwVer,kindHasProp,kindProps,KINDS,LIM,nodeKind,opItems,opTarget,pageMeta,
+  propLabel,servers,sfEnumText,textOf} from "./data-kinds.js";
+import {hwEnsure,hwFullAll,nodeCreate,problemText} from "./schema-forms.js";
+import {flatFolders,licenses,rules} from "./system-model.js";
+import {find,path,ruleContentNode,schNode} from "./automation-server.js";
+import {CARD_SKIP,cardClone,cardFolders,cardRestoreNode} from "./drafts.js";
+import {expandTo} from "./net-poll.js";
+import {aside,askConfirm,clearTreeQ,escHtml,goClose,toast} from "./nav-toasts.js";
+import {asstPick,asstPickSet,asstPickShown,fs,hwFlashLanding} from "./tree.js";
+import {renameWhy} from "./export-template.js";
+import {gear,learnMins,learnParse,learnShown,plural,tabOpen} from "./tree-slices.js";
+import {expChk,expFromAssist,expShown,tlClock,tlDate} from "./video.js";
+import {ruleDiffOf,ruleSummary} from "./rules.js";
+import {SCHEDS,schText} from "./schedules-modes.js";
+import {accRoles,localStamp} from "./access-roles.js";
+import {ws} from "./journal.js";
+import {bulkPeekSet,busyIds,selModeSet} from "./shell.js";
+import {bulkChanges,bulkDraft,bulkDraftSet,bulkFieldNodes,bulkFiltSet,bulkScopeNodes,bulkStats,bulkTabs,openBulkModal,
+  serverNameOf} from "./bulk-ops.js";
+import {apiQueue,hwKeyToApi,isApiDevice,isApiTarget,keyToApi,opKey,pendingDelHas,startQueue} from "./queue.js";
+export {asst,ASST_CODE_KEY,ASST_DOOR,ASST_DRAFT,ASST_END,ASST_FILE_MAX,ASST_FILE_MB,ASST_FLY_MS,ASST_FORM_MIN,
+  ASST_MIC_ERR,ASST_ONLY_NEW,ASST_PASS,ASST_STORE,ASST_TABLE,ASST_TOP,ASST_VAR_KEY,ASST_W_KEY,ASST_W_MAX,ASST_W_MIN,
+  asstActionText,asstActsHtml,asstAgain,asstApply,asstBack,asstCancel,asstChats,asstChatsSet,asstClose,asstCodeApply,
+  asstCoded,asstCodeDrop,asstCodeForget,asstCodeGet,asstCodeInput,asstCodeKey,asstCodeNow,asstCodeNowSet,asstCodeSave,
+  asstCodeWanted,asstCodeWantedSet,asstDay,asstDecline,asstDockOpen,asstDown,asstDraftEdits,asstDropInit,asstEnds,
+  asstEvent,asstExample,asstExportHtml,asstExportLanding,asstExportOpen,asstField,asstFieldText,asstFileAdd,
+  asstFileDrop,asstFilePicked,asstFilePress,asstFilesHtml,asstFileSize,asstFly,asstFlyEnd,asstFlyFrom,asstFlyText,
+  asstFocusBack,asstFoundCount,asstFoundHtml,asstFoundOpen,asstFoundPick,asstFoundToTree,asstFromSearch,asstGripInit,
+  asstHeadHtml,asstHeadSync,asstHist,asstHistHtml,asstHistSet,asstHistToggle,asstHoldSecret,asstInput,asstItemHtml,
+  asstKey,asstLayout,asstLearnHtml,asstLearnLinks,asstLiveItems,asstLiveWas,asstLoad,asstMic,asstMicBtnHtml,
+  asstMicCtor,asstMicDrop,asstMicOn,asstMicPress,asstMicStart,asstMicStop,asstMode,asstModeChanged,asstModeSet,
+  asstNewChat,asstNewPress,asstNewRule,asstOmit,asstOpen,asstOutside,asstPlanDone,asstPlanDraft,asstPlanDrop,
+  asstPlanHtml,asstPlanOpen,asstPlanToTree,asstPlanTreeNote,asstPos,asstPreferred,asstRefsOf,asstRefsPut,asstRender,
+  asstResultHtml,asstRulesApply,asstRulesHtml,asstRulesLoad,asstRulesViews,asstRuleView,asstSave,asstScrollEnd,
+  asstSecret,asstSecretAdd,asstSeen,asstSend,asstSendText,asstSeq,asstServiceError,asstServiceFail,asstServiceTurn,
+  asstServiceTurnSet,asstServiceUrl,asstServiceUrlOf,asstSet,asstSetHtml,asstState,asstSvcHtml,asstSwitch,
+  asstThreadHtml,asstToExport,asstToggle,asstToStub,asstUnitKind,asstVal,asstValText,asstVariant,asstVariantSet,
+  asstWhen,asstWhenAt,asstWidth,asstWidthClamp,asstWidthSet,asstWorld,asstWriteBody,bq,bqSet,bqTimer,bqTimerSet,
+  bulkApply,bulkBusyGuard,bulkRun,bulkShowPlan,learnResolve,opsToItems,PROMPT,PROMPT_SOUND_KEY,PROMPT_WORD,
+  promptAnswer,promptBeep,promptClock,promptClosedWord,promptClosePress,promptDrop,promptEvent,promptEventSet,
+  promptGone,promptLeft,promptLeftText,promptNote,promptNow,promptPanel,promptPanelToggle,promptRefused,
+  promptRoleName,promptRowHtml,promptRuleName,promptsDrop,promptsLoad,promptsMount,promptSoundToggle,promptsRender,
+  promptText,promptTick,promptTicker,promptTitle,RULE_WRITE,RULE_WRITE_DEF};

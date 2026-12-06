@@ -1090,3 +1090,64 @@ function pagerHtml(key,total,how,unit,more){
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({archGroupOpen,archGroupPick,archRowKey,archSort,archTblKind,archUnlinkedMore,learnLink,learnPlay,learnToggle,
   learnTree,optGo,setPage,setPageSize,tabFirst,tabGo});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,DEVICE_STATUS_LABELS,domainFilter,group,i18n,ic,ict,isLaySlice,layBranch,layNode,layReach,locName,lu,onEv,
+  onReg,open,OPT_GROUPS,sel,selSet,setUiLang,slice,sliceLayoutOf,statusFilts,sys,sysOpts,sysSet,tab,tabSet,treeQ,
+  treeRenameId,tview,TW_OPEN,TW_SHUT,typeFilts,uiLang} from "./boot.js";
+import {API,can,canCreateKind,cardCoreView,cardMissing,cardTabs,domains,handCam,handOf,handScreen,INFRA_SCREENS,
+  isSchemaNode,KINDS,LIM,nodeKind,schemaTabs,typeIn,unitRec} from "./data-kinds.js";
+import {archAdd,baseFormHtml,baseTabs,cardFormAll,discSync,hwDone,hwFull,kindFieldOff,nodeFieldOff,problemText,
+  schemaRootBtn,treeHidQ,unitFieldAbsentOff,xpropsEnsure} from "./schema-forms.js";
+import {SUI_MECH_TABS,suiFailed,suiFailHtml,suiPage} from "./subsystem-pages.js";
+import {arch,archCameras,archCamIds,archCamsLoad,archDomainId,archIcon,archIconKey,archKindLabel,archKindTag,
+  archOwner,archSize,archUsed,archVols,DEVICE_DOMAIN,deviceDomain,devicePool,domainArchives,domainFolders,gpuCameras,
+  gpuNode,nofolderNode,scopedDomains,serverArchives,treeFolderNodes,treeFoldersOf,treeHidQIn,unfolderedDevices,
+  unrecordedCameras} from "./system-model.js";
+import {cam,cameraTreeServer,DET_TYPES,domainOf,find,findMemo,ipsrvOwnerNode,isUnallocated,kids,norecId,norecList,
+  norecNode,srv,walk,walkAll} from "./automation-server.js";
+import {cardEnsureBase,cardFootHtml,cardOpFailHtml} from "./drafts.js";
+import {canToggleEnabled,domainFresh,hasSliceContext,hasTreeIn,ipsUnderOwnerIn,isSvc,matchesStatus,nodeStatus,
+  objectStatusNotesHtml,prepareSliceBranches,retainEmptySliceParents,selfInView,sliceParentClass,sliceParentCount,
+  treeKids,treeRowIcon,treeRowMeta,treeStatusSlot} from "./net-poll.js";
+import {askConfirm,autoExpand,crumbsHtml,displayNameHtml,escHtml,hasActiveFilters,hiddenByFilterNoteHtml,hlText,
+  mainHd,matchesSearch,matchesText,objectTitle,qval,rowOn,setApp,toast,treeCntHtml,treeNameCell,
+  treeRowPick} from "./nav-toasts.js";
+import {filtDoneAll,filtHintPaint,fs,G7,g7Start,g7Stop,groupCntHtml,hwJumpFlashSet,paintMain,pick,renderTree,
+  renderTreeSoon,sliceUnread,treeBr,treeCount,treeFlat,treeLayout,treeLoad,treeMoreRow,treeTail,treeUnread,volsDone,
+  volsEnsure} from "./tree.js";
+import {card,cardMoreBtn,detDeleteBtn,drow,favCardBtn,fullCardBtn,inspectorAddBtn,lanHost,nrow,svcrow,treeChevron,
+  treeCtxAttr,treeExpandMeta,vis} from "./export-template.js";
+import {lan,lanDomainOf,lanRepaint,listCard,repaintTbl} from "./tables.js";
+import {csOpenTabs,redrawUnalloc} from "./devices.js";
+import {camDetectors,flDomainTab,flUpBtn} from "./folders.js";
+import {detListHtml,detListOn,dw,DW_SUBC,DW_SUBN,dwHasSubs,dwLoaded,dwSubsEnsure,dwSubUnits,
+  treeDetKinds} from "./detectors.js";
+import {dc,renderDetCreate} from "./detector-wizard.js";
+import {form,lanTabOpen} from "./server-props.js";
+import {ruleIdxDrop} from "./rules.js";
+import {accFlash,accUI} from "./access-roles.js";
+import {accImpRender} from "./access-groups.js";
+import {optPageHits,sysUI} from "./system-pages.js";
+import {wizd} from "./journal.js";
+import {devEventMine,devSearchCheckEnd,wizFoundRow} from "./found-filter.js";
+import {edgeOn,edgeStorage} from "./storage.js";
+import {addSplitBtn,folderAddBtn,paint,renderDeviceWizard} from "./device-add.js";
+import {bulkActive,bulkPeek,bulkPeekCrumbHtml,navMark,tsBanner,tsChk,tsHead,tsOn} from "./shell.js";
+import {bulkCardHtml} from "./bulk-ops.js";
+import {bulkCopyBtn,pendDelNoteHtml,pendingDelHas} from "./queue.js";
+export {addFolderRow,ARCH_SORT,archCreateBtn,archDomDone,archDomDoneSet,archDomLoad,archDomRead,archGroupOpen,
+  archGroupPick,archGroupRow,archKeepSel,archNoLink,archOwnerCell,archRowKey,archScope,archSliceGroup,archSliceMem,
+  archSliceOpen,archSliceTab,archSort,archStateHtml,archStaysInSlice,archTableCard,archTbl,archTblEnsure,archTblItems,
+  archTblKind,archTblTried,archThHtml,archTreeRow,archTrouble,archUnlinked,archUnlinkedAsked,archUnlinkedMore,
+  archUnlinkedMoreRow,archUnlinkedRead,archUnlinkedRow,archUsedOff,archUsedPct,arow,AS_NOREC,candRow,dfrow,
+  discOnEvent,discStart,domainTreeDeviceCount,dwSubLite,dwTreeDet,dwTreeSubRow,fdevrow,fndrow,folderCount,
+  folderDeviceIds,folderHasTreeIn,found,FOUND_KEEP,foundAll,foundDeviceMatches,foundId,foundInView,foundNode,
+  foundPending,foundRowById,foundSeeded,foundSeededSet,foundTag,frow,gcamrow,gdetrow,gear,gearSet,gpurow,
+  groupCamsByIpsrv,LAY_FIND_MAX,layDomRow,layFind,layFindSync,layFs,layFsKey,layHit,layKidsHtml,layKinds,layRowHtml,
+  learnCount,learnCrumbs,learnFromHash,learnLink,learnMins,learnOpen,learnParse,learnPlay,learnPlayBtn,learnSel,
+  learnSelect,learnSelSet,learnShown,learnTitle,learnToggle,learnTopics,learnTree,learnUI,nfrow,norow,nvrrow,optGo,
+  optLastQ,PAGE_SIZES,pageCur,pageGroups,pageLast,pageNo,pageNums,pageRepaint,pagerHtml,pageSize,pageSlice,pgAvg,
+  pgFix,pgHold,pgMark,pgS,pgU,plural,recordedCameraAny,recordedCameraRows,resetPage,scamrow,seedFound,
+  serverOtherDevices,setPage,setPageSize,sliceBranchRow,svcgroupId,svcsrow,tabFirst,tabGo,tabKeep,tableNode,
+  tabMemByType,tabMemKey,tabMemKeyF,tabMemLast,tabMemPick,tabOpen,tabsFor,tabsForHand,tabTypeKeep,treeArchives,
+  treeDetectors,treeDev,treeHw,treeLay,treeLearn,treeOpts,treeServers};

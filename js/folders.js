@@ -843,5 +843,48 @@ function detZoneCardHtml(cam,d){
 onReg({bulkPeekOff,ctxCut,ctxPaste,deleteDetector,flClick,flDraftInput,flDraftKey,flFacetMore,flFiltClear,flFiltSet,
   flFolderMenu,flMoreGo,flNested,flNewFolder,flOpen,flOpenCur,flRemoveSel,flRetry,flSortBy,flToFolder,flUp,tfFoldOpen,
   tfKey,tfOpen,tfPick,tfType,zoneClear,zoneClose,zoneDown,zoneMode});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,detSel,detSelSet,i18n,ic,LB,locName,lu,onEv,onReg,open,searchMatchCache,sel,slice,tab,tabSet,
+  treeMatchCache,treeSel} from "./boot.js";
+import {API,can,DET_AK,domains,handCam,handOf,hwVer,inFolders,INFRA_SCREENS,kindCan,nodeKind,opRun,typeIn,
+  unitRec} from "./data-kinds.js";
+import {folderChange,hwApplyFolder,hwDone,hwFullAll,hwRemoveDevice,problemText} from "./schema-forms.js";
+import {domainFolders,flatFolders,folderById,folderDeviceNodes,folderDomain,folderParent,folderPath,folderPathName,
+  foldersOfDevice,nodeDomainId,nofolderId,nofolderNode,unfolderedDevices,walkFolders} from "./system-model.js";
+import {cam,DET_TYPES,find,hwIdxDrop,walk} from "./automation-server.js";
+import {cardDraft,cardFolders,cardSetFolders,domainById,draftDelSentence,draftFor} from "./drafts.js";
+import {nodeStatus,openCamDets} from "./net-poll.js";
+import {applyFiltersFromState,askConfirm,closeTreeCtx,escHtml,hlText,NOT_PICKABLE,selCtx,setD,
+  toast} from "./nav-toasts.js";
+import {fs,hwJumpFlashSet,mainSeen,pick,renderTreeFlush,renderTreeSoon,restoreView,treeBr,treeLayout,treeLoad,
+  viewState} from "./tree.js";
+import {card,folderAdded,folderCreate,tctxFolderIcon,tctxItem} from "./export-template.js";
+import {folderDeviceIds,found,gear,pageNo,pagerHtml,pageSize,pageSlice,plural,resetPage,
+  tabTypeKeep} from "./tree-slices.js";
+import {colHandleHtml,colResetHtml,colTblCls,colTblStyle,colThStyle,DEV_COLS,DEV_FOLDER_COLS,listFound,listQ,
+  listSearchHtml} from "./tables.js";
+import {detToCam,facetHit,facetRowsHtml} from "./detectors.js";
+import {dc,DC_V,dcVirtHit,dcVirtNode,dcZoneSet,dz,dzBarHtml,dzDrafted,dzOn,dzZone,
+  renderDetCreate} from "./detector-wizard.js";
+import {liveFrameHtml} from "./video.js";
+import {accFlash,flashKeepFor} from "./access-roles.js";
+import {faLoaded,folderAddBtn,paint} from "./device-add.js";
+import {bulkPeekSet,bulkSelNodes,busyRefuse,tsBanner,tsChk,tsFixInd,tsHead,tsOn,tsSet} from "./shell.js";
+import {bulkOpenMenuAt,bulkScopeFlip,bulkScopeSnap,cpKind,KIND_PLURAL,modelOf,serverNameOf} from "./bulk-ops.js";
+import {pendingDelHas,scheduleDelete,toastAction} from "./queue.js";
+import {CBX_MIN} from "./long-list.js";
+export {addDetector,bulkPeekOff,camDetectors,canFolderMove,canFolderPick,ctxCut,ctxPaste,cutBuf,cutClear,
+  deleteDetector,deleteDetectorDraft,detAfterDelete,detKindText,detNodeOf,detOption,detTitle,detZoneCardHtml,fl,
+  FL_CNT_BATCH,FL_DIMS,FL_FILT0,FL_MORE_REQ,FL_MORE_ROWS,flAsked,flAt,flBarHtml,flBr,flChange,flClick,flCntDrop,
+  flCntKnown,flCntRead,flCntText,flCounts,flDevCount,flDom,flDomainTab,flDomAll,flDraftCancel,flDraftCommit,
+  flDraftFocus,flDraftInput,flDraftKey,flDraftRowHtml,flEnsure,flFacetMore,flFacetsHtml,flFiltClear,flFiltSet,
+  flFocusFree,flFolderMenu,flFound,flFresh,flGroupBy,flHolder,flHomes,flItems,flLoad,flLoaded,flMatch,flMoreGo,
+  flMoreHtml,flMoreLeft,flNested,flNestNext,flNestOn,flNewFolder,flOnCard,flOpen,flOpenCur,flReadBranch,flReadMore,
+  flRemoveSel,flRepaint,flRetry,flRowHtml,flScope,flSelItems,flSetCur,flSortBy,flSortRows,flSt,flStale,flStBad,flStep,
+  flToFolder,flToolsHtml,flTotal,flUp,flUpBtn,flVisNeed,flWait,foldBrDrop,folderCardHtml,folderMove,folderMoveStep,
+  foldListHtml,foldMenuHtml,foldTargets,kindLabel,MOVE_LAND_MS,moveLanding,pasteWhy,tfFolders,tfFoldOpen,tfKey,
+  tfListHtml,tfMenuHtml,tfOpen,tfPick,tfPickState,tfPickStateSet,tfShown,tfType,treeCut,treeOpenHas,treePaste,
+  treeToFolder,ZONE_SHAPES,zoneClear,zoneClose,zoneDown,zoneDraw,zoneDrawSet,zoneMode,zonePoint,zoneSave,zoneShapeSvg,
+  zoneShow,zoneText};
 // ── Нужны при загрузке этого файла: перенесены при разрезе (tools/split_map.json). Ниже код не добавлять ──
 function kindLabel(k){return i18n(KIND_PLURAL[k]||LB[k]||k)}

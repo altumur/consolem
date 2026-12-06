@@ -214,3 +214,25 @@ function kbFormBase(n){
 cardRegister("vms.input/1",{screen:"kbd",tabs:kbTabs,base:kbFormBase});
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({kbCapStart,kbClear,kbDelete,kbFnPick,kbJoySet,kbMove,kbPickKey,kbPortSet,kbPress,kbReset,kbResetAll,kbRevert});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {i18n,locName,lu,onEv,onReg,tab} from "../js/boot.js";
+import {canDeleteNode,cardRegister,KINDS,kindText,nodeKind,nodeProps,propLabel,schemaErrRaw,schemaErrs,
+  textOf} from "../js/data-kinds.js";
+import {unitProps,xpropsEnsure,xpropsVals} from "../js/schema-forms.js";
+import {domainOf,find,srv} from "../js/automation-server.js";
+import {enabledToggleHtml,nodeStatus} from "../js/net-poll.js";
+import {askConfirm,escHtml,matchesText,setD} from "../js/nav-toasts.js";
+import {card} from "../js/export-template.js";
+import {gear} from "../js/tree-slices.js";
+import {listQ,listSearchHtml} from "../js/tables.js";
+import {drvChanged} from "../js/devices.js";
+import {optVal,SETTINGS} from "../js/access-groups.js";
+import {kbBind,kbCapOff,kbCatalog,kbDefault,kbFill,kbNode,kbOnKey,kbS,kbSame,optDpLoad,
+  optDpSync} from "../js/system-pages.js";
+import {comboHtml} from "../js/device-add.js";
+import {busyRefuse} from "../js/shell.js";
+import {pendingDelHas,scheduleDelete} from "../js/queue.js";
+export {KB_FN,kbAssign,kbBtnHtml,kbButtons,kbCapStart,kbClash,kbClear,kbConnHtml,kbCur,kbDelete,kbFixed,kbFlashRow,
+  kbFnList,kbFnName,kbFnPick,kbFormBase,kbHtml,kbJoyErr,kbJoySet,kbModelText,kbMove,kbPic,kbPickKey,kbPickList,
+  kbPortSet,kbPress,kbProblemHtml,kbPut,kbReset,kbResetAll,kbRevert,kbRow,kbServerErr,kbSrvB,kbStateHtml,kbTabs,
+  kbTopHtml};

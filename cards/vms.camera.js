@@ -2954,3 +2954,95 @@ onReg({accCamOnlySet,accCamWhy,camActAdd,camKey,camLoadOpen,camMainEdge,camMainP
   ptzSet,ptzSetV,ptzStart,ptzTest,ptzToTours,streamDel,ttCalibClose,ttCalibOpen,ttCalibSave,ttOvAdd,ttOvClick,ttOvDel,
   ttOvKey,ttPadKey,ttPtDel,ttPtGo,ttPtPick,ttPtRetake,ttPtzDown,ttSet,ttTestSet,vwFrameExp,vwMarkGo,vwTabSet,
   washToSend});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,dirty,dirtySet,domainFilterSet,i18n,ic,LB,locName,lu,onEv,onFn,onReg,open,searchMatchCache,sel,sysSet,tab,
+  tabSet,treeAnchorSet,treeMatchCache,treeSel,uiLang} from "../js/boot.js";
+import {API,can,canWrite,cardRegister,domains,handCam,handOf,hwApplyUnit,hwStreamsGet,hwVer,isOpReply,isSchemaNode,
+  KINDS,kindToCreate,nodeKind,nodeProps,opSettle,propLabel,sfText,streamRec,unitAction,unitsAll,
+  unitsCreate} from "../js/data-kinds.js";
+import {hwEnsure,KIND_PROFILES,kindFieldOff,nodeFieldOff,pfa,pfw,problemText,profileVer,profileVerCmp,unitProps,
+  xpropsEnsure} from "../js/schema-forms.js";
+import {arch,camArchs,deviceDomain,isRecording,licenses,licErr,licLoad,licLoaded,licReady,
+  nodeDomainId} from "../js/system-model.js";
+import {cameraTreeServer,DET_TYPES,find,ipsrvOwnerNode,refEvents,refLabels} from "../js/automation-server.js";
+import {cardBase,cardClone,cardDiff,cardDraft,cardFldOrig,cardFootRefresh,draftFor} from "../js/drafts.js";
+import {enabledToggleHtml,expandTo,hasNoSignal,toggleNodeEnabled} from "../js/net-poll.js";
+import {applyFiltersFromState,askConfirm,canMultiPick,escHtml,goApp,renderDomainMenu,setD,
+  toast} from "../js/nav-toasts.js";
+import {fld,fldRo,mainSeen,pick,renderTreeSoon} from "../js/tree.js";
+import {bdg,card,renameWhy,tctxItem} from "../js/export-template.js";
+import {dwSubLite,gear,plural} from "../js/tree-slices.js";
+import {listCard,nodeOffByField,periphStateWord} from "../js/tables.js";
+import {camConnHtml,camConnVal,camRtsp,cardNoAddr,csChanged,csDirtyList,csDl,csEdit,csEditBtns,csEditOn,csEditSet,
+  csGeoHtml,csHead,csIdentDrvFields,csIdentDrvRows,csLockHtml,csSwSnap,csSwTouchKid,csTabWrap,csWrap,devDraftDrop,
+  deviceFoldersCardHtml,drvChanged,drvConds,drvEditCancel,drvEveryProps,drvGroupDev,drvGroupOf,drvGroups,drvOn,
+  drvParams,drvSchema,drvSecsHtml,drvSend,drvSnap,drvSolve,drvSrvVal,drvVal,drvVals,drvValText,ipsCamConnHtml,
+  ipsModeSet,ipsSendOn,micTypeFieldHtml,streamsModeWrite,tctxWhy} from "../js/devices.js";
+import {camDetectors,detKindText,detTitle} from "../js/folders.js";
+import {detZoneText,DW_SUBC,DW_SUBN,DW_X,DW_Y,dwArcDomain,dwHasSubs,dwP,dwSceneSvg,dwSubUnits,dwXY,facetHit,
+  facetRowsHtml} from "../js/detectors.js";
+import {camStreams,cvCfg,cvSrvOk,expFromCam,liveActsHtml,liveEl,liveFrameHtml,liveStreamSet,lv,recTargetCardHtml,
+  vwCtlHtml,vwH} from "../js/video.js";
+import {allNodes,camCardOpenFor,colorFull,fontOpts,PTZ_DRV_GROUP,WASH_DRV_GROUP} from "../js/camera-frame.js";
+import {chipsHtml,formBase} from "../js/server-props.js";
+import {ruleUsesFor,selHtml} from "../js/rules.js";
+import {accData,accEff,accEffWhyHtml,accFlash,accGroupCache,accGroupName,accLv,accMenuOpen,accObjCache,
+  accObjGroupCache,accObjGroups,accRank,accRoleCam,accRoles,accSrcText,accSw,accUserActive,accUsers,accUserStateHtml,
+  accVisible} from "../js/access-roles.js";
+import {optVal,settingHighlightSet,SETTINGS} from "../js/access-groups.js";
+import {camArchsCardHtml,camRecRulesHtml,edgeLoadOwn,edgeOn,edgePeriphText,edgeStorage,edgeStorageCardHtml,recEdge,
+  recMicHtml,rwCardsHtml} from "../js/storage.js";
+import {deviceIdentifierValue,isRtspVendor,paint} from "../js/device-add.js";
+import {afterSelChange,navMark,selModeSet} from "../js/shell.js";
+import {closeBulkModal,openBulkModal} from "../js/bulk-ops.js";
+import {cp,cpCanCopy,openCopyDialog,opKey,pendingDelHas,renderCopyDialog,scheduleDelete} from "../js/queue.js";
+export {accCamAccessHtml,accCamOnly,accCamOnlySet,accCamWhy,CAM_ACT_CMD,CAM_CV_KEYS,CAM_DEF_CV,camActAdd,camActLast,
+  camActLastSet,camActOpen,camCallOf,camCallRun,camCell,camCheckBegin,camCheckEnd,camCheckErr,camCmdOn,camCtx,
+  camCvFill,camDetectorsHtml,camDevFields,camDevRep,camDevReported,camDevStub,camDrvAfter,camForm,camFormBase,
+  camGenLayout,camIdentSw,camIdentSwPut,camKey,camKidsAsked,camKidsLoad,camLeave,camLoadOpen,camLoadWhy,camMainDev,
+  camMainEdge,camMainPeriph,camModelText,camPlanBase,camPlanCommit,camPlanNote,camPlanRestore,camPlanRows,
+  camPlanTouch,camPm,camPtzHtml,camResetOpen,camResetTarget,camResetWhy,camSendOff,camSrvCv,camSrvRow,camSrvStreams,
+  camStreamKeyRu,camStreamPut,camStreamsDiff,camStreamText,camSwEnabled,camSwSend,camTabs,camTargetRows,camText,
+  camTimeHtml,camTimeOpen,camVideoHtml,camViewHtml,csModeLine,csSwTouch,CV_CODECS,CV_DIRS,CV_KEY_RU,CV_KEYS,
+  CV_PROFILES,CV_QUALITY,CV_SIM,CV_SRV,CV_SRV_DEF,CV_TOUR_KEYS,CV_ZKEYS,cvCalib,cvCfgOf,cvDefOf,cvDirDown,cvDirty,
+  cvDur,cvEditCancel,cvEditDone,cvEditStart,cvFromSrv,cvHoldDown,cvHoldEl,cvHoldWatch,cvJoyKey,cvKbpsText,cvKnob,
+  cvKnobDown,cvKnobMove,cvLeaseEnd,cvModeSet,cvMove,cvMp,cvName,cvOnVidHtml,cvOnVidWheel,cvParamPut,cvPend,
+  cvPresetFlash,cvPresetGo,cvPresetLabel,cvPresetListHtml,cvPresetNew,cvPresetOverwrite,cvPresetsHtml,cvPtzFold,
+  cvPtzFoldSet,cvPtzHtml,cvPut,cvRestore,cvRun,cvSay,cvScrollAt,cvSendPreview,cvSidBusy,cvSidePaint,cvSideTab,
+  cvSideTabKey,cvSideTabSet,cvSideTabsHtml,cvSidHtml,cvSimDraw,cvSimForget,cvSimGo,cvSimHtml,cvSimLast,cvSimOf,
+  cvSimPos,cvSimPre,cvSimPreOf,cvSimRemember,cvSimSnap,cvSimStep,cvSimTest,cvSimTick,cvSimWrap,cvSnap,cvSnapOf,
+  cvSpeed,cvSpeedSet,cvSrvKey,cvSrvNorm,cvStepAdd,cvStepDel,cvStepMove,cvStepSet,cvStepsMax,cvStop,cvStreamColHtml,
+  cvStreamFps,cvStreamKey,cvStreamPickHtml,cvStreamRes,cvStreamsCardHtml,cvStreamSet,cvStubSet,cvTE,cvTestT,cvToSrv,
+  cvToStreams,cvTourClamp,cvTourClose,cvTourCycle,cvTourDel,cvTourEdit,cvTourEditorHtml,cvTourEditSnap,
+  cvTourEditStart,cvTourFromWire,cvTourHalt,cvTourIdleHtml,cvTourIdleSet,cvTourLim,cvTourManual,cvTourMore,cvTourNew,
+  cvTourOfRun,cvTourOnScreen,cvTourOpen,cvTourOvHtml,cvTourOvSync,cvTourOvText,cvTourPaintRun,cvTourProblems,
+  cvTourResume,cvTourRunText,cvTourSave,cvToursCommit,cvToursCount,cvToursDiffText,cvTourSetF,cvToursHtml,cvToursMax,
+  cvToursOf,cvToursOn,cvToursRo,cvToursSchema,cvToursServer,cvToursSplit,cvToursSrc,cvTourStart,cvTourState,
+  cvTourSumText,cvToursWire,cvTourTick,cvTourToggle,cvTourTrial,cvTourWire,cvValText,cvVid,cvVidArrow,cvVidDown,
+  cvVidEnd,cvVidMove,cvWheelT,drvSendKey,drvSendToggle,ED_TRIES,ED_TRY_MS,edBackHtml,edCapHtml,edGrab,edKey,edLive,
+  edModeHtml,edModeSet,edShot,edShotPaint,edSync,edTime,edTry,edVid,edWant,fcBodyHtml,fcCircle,fcDown,fcFit,fcGeoSvg,
+  fcInscribed,fcKey,fcLim,fcList,fcMode,fcNode,fcNum,fcNumSet,fcOn,fcPaint,fcPut,fcRepaint,fcReset,fcRo,fcRoom,
+  fcSchema,fcSecHtml,fcSecHtmlSet,fcSet,fcSrc,fcStream,fcStreamPick,fcStreamSel,fcText,fcWire,licRetry,
+  MARK_TYPE_ORDER,MARK_TYPE_RU,markTypeLabel,markTypeRank,ot,OT_COLORS,OT_HEX,OT_KEY_RU,OT_KEYS,OT_NEW_COLOR,
+  OT_STYLE_RU,OT_W,otAdd,otBodyHtml,otBox,otCanGet,otChange,otClamp,otClear,otColorKey,otColorName,otCommit,otCopy,
+  otCopyText,otCount,otCur,otDbl,otDeco,otDef,otDel,otDiffText,otDown,otEdit,otFits,otFocus,otFont,otFontMax,
+  otFormHtml,otFs,otGeoSvg,otHas,otHeight,otHeightOfSize,otHint,otInlEnd,otInlKey,otKey,otMax,otNew,otNode,otNorm,
+  otNum,otOf,otPaintGeo,otRepaint,otRo,otSafe,otSchema,otSecHtml,otSel,otSeq,otServer,otSet,otShot,otShotAt,otShots,
+  otSize,otSizeOfHeight,otSrc,otStageEl,otStore,otStyles,otSum,otTextMax,otTool,otVal,otView,otWire,periphAll,
+  periphBulkEnable,periphCam,periphCardHtml,periphClear,periphEnable,periphFacet,periphFacetClear,periphFacetMore,
+  periphFilt,periphIds,periphItems,periphSel,periphShown,periphStateHtml,periphSummaryHtml,periphToggle,periphToTree,
+  periphTypes,PF_DIMS,placeCardHtml,PM_C,pmAdd,pmAreas,pmBodyHtml,pmCancel,pmClear,pmCtx,pmCur,pmDbl,pmDel,pmDirty,
+  pmDomain,pmDown,pmDrafts,pmEdit,pmFar,pmFocus,pmGeoSvg,pmHint,pmKey,pmLook,pmLookText,pmMaxAreas,pmMaxPts,pmMode,
+  pmName,pmNode,pmOptGo,pmPaintGeo,pmPolyClick,pmPolyClose,pmRectEnd,pmRepaint,pmSave,pmSavedOf,pmSchema,pmSecHtml,
+  pmSel,pmSending,pmShot,pmStageEl,pmSum,pmTool,pmView,presetAdd,presetDel,presetFree,presetName,presetPut,presetRows,
+  presetSave,presetTip,PTZ_DEF,PTZ_PAD,PTZ_PROP_OF,PTZ_PROPS,PTZ_RENEW_MS,PTZ_TTL,ptzCancel,ptzCardHtml,ptzConnect,
+  ptzDevCardHtml,ptzDevFrom,ptzDevOf,ptzDevOk,ptzDrvAfterHtml,ptzEdit,ptzEmptyHtml,ptzHas,ptzIrisOn,ptzLive,ptzMove,
+  ptzPadHtml,ptzPortKey,ptzPorts,ptzPortText,ptzPortVal,ptzProtoOpts,ptzPut,ptzSchema,ptzSet,ptzSetV,ptzSnap,
+  ptzSrcText,ptzSrvOf,ptzStart,ptzStop,ptzTake,ptzTest,ptzTestBtn,ptzTesting,ptzTestWhy,ptzToTours,ptzValText,
+  resInput,streamDel,TT_MIN,TT_MODES,TT_REC,TT_TILT_DEG,TT_VIEW_AT,ttAim,ttBodyHtml,ttCalibClose,ttCalibHtml,
+  ttCalibOpen,ttCalibRepaint,ttCalibSave,ttCalibStart,ttCandidates,ttCE,ttCheck,ttCommit,ttDeg,ttDotsDraw,ttDrag,
+  ttErrLines,ttErrs,ttErrText,ttFit,ttFromWire,ttLast,ttLicHtml,ttLimSync,ttMap,ttOf,ttOvAdd,ttOvAngle,ttOvClick,
+  ttOvDel,ttOverviewHtml,ttOvKey,ttOvStatus,ttOvView,ttPadKey,ttPlanText,ttPtDel,ttPtFromWire,ttPtGo,ttPtPick,
+  ttPtRetake,ttPtToWire,ttPtzDown,ttPtzMove,ttPtzUp,ttR4,ttReady,ttRepaint,ttSchema,ttSecHtml,ttSet,ttState,ttTestSet,
+  ttThumbAt,ttTick,ttToWire,ttViews,ttWireNow,ttWireText,VW_LAYOUT,vwFrameExp,vwMarkGo,vwTab,vwTabSet,washAfterHtml,
+  washToSend};

@@ -949,3 +949,47 @@ onReg({abortDeviceSearch,closeWizard,goDeviceArchives,logGo,pjaBarDown,pjaCondsG
   pjaKey,pjaLoadGo,pjaPeriodDel,pjaResetAll,pjaSave,pjaSugDown,pjaTextDel,pjaType,pjbFindSet,pjbMoreSet,pjbNot,
   pjbOnly,pjbShutSet,pjbToggle,pjClear,pjCsv,pjFlip,pjPage,pjSetPageSize,pjSetRange,pjShowDebug,pjSum,pjToggle,pjUnEx,
   setDeviceTab,setDeviceViewMode,toggleDeviceFieldsPop});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,defaultDevViewMode,deviceSearchInterval,deviceSearchIntervalSet,deviceSearchTimer,deviceSearchTimerSet,
+  dirty,i18n,ic,locName,logCats,logFilt,logFiltSet,lu,onEv,onReg,sel,selFolder,tab,uiLang} from "./boot.js";
+import {API,can,domains,handCam,handOf,LIM,textOf,typeIn} from "./data-kinds.js";
+import {hwEnsure,problemText} from "./schema-forms.js";
+import {arch,archDomainId,clockText,devicePool,flatFolders,folderAddDevice,folderById,folderDomain,LOG_KIND_RU,rules,
+  sysTz} from "./system-model.js";
+import {cam,cameraTreeServer,find,walk,walkAll} from "./automation-server.js";
+import {openNode} from "./net-poll.js";
+import {escHtml,goApp,goType,hlText,mainHd,matchesText,qval,toast} from "./nav-toasts.js";
+import {hwFlashLanding,paintMain,renderTree,setSrvView} from "./tree.js";
+import {lanHost} from "./export-template.js";
+import {gear,plural} from "./tree-slices.js";
+import {listCard} from "./tables.js";
+import {wzFitSt} from "./detector-wizard.js";
+import {lv} from "./video.js";
+import {ruleOpen} from "./rules.js";
+import {accData,accFlash,accGo,accUsers} from "./access-roles.js";
+import {logOps,logOpsLoad,opRow,opTitle} from "./system-pages.js";
+import {devSearchReadEnd,devStopOnServer,foundConnectionError,onDeviceFiltOutside,
+  wizArchList} from "./found-filter.js";
+import {addSelectedFoundDevices,catalogModels,catalogVendors,faS,modelAddr,paint,planHeadSync,
+  renderDeviceWizard} from "./device-add.js";
+export {abortDeviceSearch,addressDeviceDuplicate,assignDeviceFolder,closeWizard,configuredDevices,
+  deviceArchiveWarning,deviceTarget,deviceTemplates,deviceViewMode,devListToTop,exactDeviceDuplicate,goDeviceArchives,
+  goDeviceStep,initDeviceWizard,LOG_ROWS,logGo,logNoJournal,logOpsUI,logRow,logUI,PJ_CSV_MAX,PJ_DAY,PJ_DETECTOR,
+  PJ_HOUR,PJ_LEVEL,PJ_LEVELS,PJ_LOGCAT,PJ_MIN,PJ_MON,PJ_MONF,PJ_NF,PJ_OBJ_TYPE,PJ_RANGES,PJ_SIZE_KEY,PJ_SIZES,
+  PJ_SYSTEM,PJ_WD,PJA_F,PJA_KEY,PJA_NEG,PJA_PFX,PJA_PREFIX,PJA_RKEY,pjaApply,pjaAt,pjaBarDown,pjaBarHtml,pjaChipList,
+  pjaChips,pjaCk,pjaClearText,pjaCommitText,pjaCondsGo,pjaCondsHtml,pjAct,pjActorName,pjaDirty,pjaExample,pjaExamples,
+  pjaFacN,pjaFlashNew,pjaFocus,pjaFocusGo,pjaFocusOff,pjaFocusOn,pjaGlobal,pjaHdCache,pjaHdOn,pjaHdSync,pjaIn,
+  pjaInSet,pjaItems,pjaKey,pjaKindIds,pjaLoad,pjaLoadGo,pjaLoadQ,pjaMount,pjaName,pjaNone,pjaObjs,pjaPending,
+  pjaPeriodDel,pjaPick,pjaPopChip,pjaRecent,pjaRemember,pjaResetAll,pjaSave,pjaSaved,pjaSaveList,pjAsked,pjaSnap,
+  pjaSugDown,pjaSugHide,pjaSugItems,pjaSugOpen,pjaSugPaint,pjaTextDel,pjaTexts,pjaType,pjaUsers,pjBaseRange,pjbCatOn,
+  pjbEx,pjbFind,pjbFindSet,pjbFlip,pjbItems,pjbListSet,pjbMore,pjbMoreSet,pjbNot,pjbOn,pjbOnly,pjbRow,pjbRows,pjbSec,
+  pjbShut,pjbShutSet,pjbSnap,pjbToggle,pjBusy,pjClear,pjCsv,pjCsvBusy,pjCsvSave,pjDayDiff,pjDeepLink,pjDetailHtml,
+  pjEsc,pjFacetsOn,pjFacMaps,pjFlip,pjFmt,pjFmtDay,pjFmtFull,pjFmtSpan,pjFx,pjHl,pjIso,pjIsoTz,pjJoinQ,pjKey,
+  pjKindLevel,pjKindName,pjKinds,pjKindsLoad,pjKindsP,pjLevelName,pjLevelOf,pjList,pjListMake,pjMountDet,pjMountList,
+  pjNamesEnsure,pjNamesPaint,pjNear,pjNearHtml,pjNearMode,pjNum,pjObjName,pjObjNode,pjObjSrv,pjObjType,pjOffFmt,
+  pjOffMin,pjOffOf,pjOffText,pjOnly,pjOpenUser,pjPage,pjPageSize,pjPaint,pjParams,pjParts,pjPending,pjPgHtml,pjPgInfo,
+  pjPgPaint,pjPlural,pjQ,pjQ0,pjQSet,pjRangeName,pjRefresh,pjRes,pjResetAll,pjResSet,pjReveal,pjRevealStep,pjRuleName,
+  pjRun,pjSearchOn,pjSelEv,pjSelEvSet,pjSelId,pjSelIdSet,pjSelOk,pjSeq,pjSetPageSize,pjSetRange,pjSetVal,pjShowDebug,
+  pjSum,pjTerms,pjTextT,pjToggle,pjTreeOps,pjTreeRow,pjTzFmt,pjTzHead,pjTzName,pjTzOf,pjUnEx,proceedToDeviceStep2,
+  proceedWithDevice,removeFoundDevice,setDeviceTab,setDeviceViewMode,stopDeviceSearch,toggleDeviceFieldsPop,treeLog,
+  wizardFolder,wizd,wizdSet,ws,wsSet};

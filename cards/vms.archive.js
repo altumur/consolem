@@ -103,3 +103,20 @@ function archOwnerLine(a){
 cardRegister("vms.archive/1",{screen:"archive",tabs:arcTabs,base:arcFormBase});
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({archAdmitsToggle,archEncToggle,archNoCamsSrv,archSet});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {i18n,ic,locName,lu,onEv,onReg,tab} from "../js/boot.js";
+import {cardRegister} from "../js/data-kinds.js";
+import {kindFieldOff,nodeFieldOff,pfa,pfw} from "../js/schema-forms.js";
+import {ARCH_AUTO_HINT,archAddr,archById,archCameras,archDomain,archIsNetwork,archKindLabel,archModeOpts,archNoCams,
+  archRowOk,archServer,archSize,archSpec,archUsed,archVols,volDesc,volLabel,
+  volStateText} from "../js/system-model.js";
+import {ARCH_STORAGE} from "../js/automation-server.js";
+import {escHtml,setD} from "../js/nav-toasts.js";
+import {fldRo,hwJumpFlashSet,pick,renderTree} from "../js/tree.js";
+import {card} from "../js/export-template.js";
+import {archUsedOff,gear} from "../js/tree-slices.js";
+import {lanCardHtml,listCard} from "../js/tables.js";
+import {swCol} from "../js/devices.js";
+import {edgeArchHtml,edgeOn} from "../js/storage.js";
+export {arcFormBase,archAdmitsToggle,archCanEncrypt,archEncToggle,archFld,archNoCamsHtml,archNoCamsSrv,archNoWrite,
+  archOwnerLine,archSet,arcTabs};

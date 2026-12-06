@@ -1636,3 +1636,78 @@ function sl(l,a,cur){cur=cardFldOrig(l,cur);const d=cardFldVal(l,cur);return `<d
 onReg({favSelected,filtHint,filtMore,filtStep,g7Click,g7SetLevel,g7Tip,goFav,goTab,pick,pickDomain,pickStatus,
   removeFav,setGroup,setSlice,setSrvView,toggleDomainPop,toggleFav,toggleFolders,treeCollapseAll,treeCollapseBelow,
   treeMore:function(...a){return treeMore.apply(this,a)},treeReveal});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,domainFilter,domainFilterSet,domainPop,domainPopSet,filtPop,filtPopSet,group,GROUP_HINT,groupBy,i18n,IC,
+  ic,isLaySlice,layNode,layNodes,LAYOUTS_BASE,locName,lu,normSlice,onEv,onReg,open,rule,ruleTab,SEARCH_FIELDS_BASE,
+  searchFields,searchMatchCache,sel,selFolder,selFolderSet,selSet,selWhere,setGroupAll,slice,SLICE_GROUPS,SLICE_SW,
+  sliceGroups,sliceLabel,sliceLayoutOf,sliceSet,slicesFor,sliceShown,SRV_SVC_TYPES,STAR_OFF,STAR_ON,STATUS_FILTERS,
+  statusFilts,strictIdSearch,syncViews,tab,tabSet,TF_ACFA,TF_CAM,TF_SVC,TREE_LAYOUTS,treeAnchor,treeAnchorSet,
+  treeMatchCache,treeQ,treeRenameField,treeRenameId,treeSel,tview,TW_OPEN,TW_SHUT,TYPE_FILTERS,typeFilts,typePending,
+  typesExpandedSet} from "./boot.js";
+import {API,can,domains,handCam,handOf,handScreen,hwVer,IDX_GUARD,INFRA_SCREENS,isSchemaKind,KINDS,kindsOfScreen,LIM,
+  nodeKind,rowTrim,searchFieldApi,servers,SVC_TYPES,textOf,treeUnit,typeIn,unitRec,unitsAll,
+  unitsByIds} from "./data-kinds.js";
+import {archAdd,folderAdd,hwAddFound,hwAddQSet,hwAddRow,hwDone,hwEnsure,hwTotal,problemText,treeKeepQ,
+  volAdd} from "./schema-forms.js";
+import {bridgeWatchIds,suiSync} from "./subsystem-pages.js";
+import {arch,archById,archOwner,folderById,foldersOfDevice,matchesDomain,nodeDomainId} from "./system-model.js";
+import {domainOf,find,idxGuardFlush,ipsrvCameraVideoChannel,ipsrvOwnerNode,path,remakeAcfa,serverById,unallocDomainOf,
+  walkAll,withFind} from "./automation-server.js";
+import {cardDraft,cardFldOrig,cardFldVal,cardLeaveAsk,cardLeaveNeedsAsk,domainById,draftPark,
+  editKeepDrafts} from "./drafts.js";
+import {detSliceHit,DEV_ERR,devErr,deviceStatusDotKind,expandTo,hasSliceContext,inSlice,matchesStatus,matchesType,
+  pushRecent,revealPlan,revealSel,ruleTmpTitle,selfInView,sliceParentCount,statusIs,treeRowIcon,treeRowMeta,
+  treeRowOf} from "./net-poll.js";
+import {applyFiltersFromState,applyShiftRange,archCtxTab,aside,autoExpand,canMultiPick,closeDomainPop,closeFiltPop,
+  closeTreeCtx,commitTreeRename,countFiltered,detHostMark,detHostRow,detHostRowSet,escHtml,fieldText,filtChromePaint,
+  filtHitCount,filtHitIds,firstMatching,fitCrumbs,goApp,hasActiveFilters,matchesSearch,normalizeTreeCtx,qval,
+  renderDomainMenu,resetTreeSel,rowOn,selCtx,selCtxSet,selShownAt,setD,toast,treeCntHtml,treeNameCell,treeRenameDraft,
+  treeRowPick,updateFiltChrome,visibleMultiIds,walkSliceObjects} from "./nav-toasts.js";
+import {canTreeCtx,rowLevel,setMainFull,treeCtxAttr,treeRowsEls} from "./export-template.js";
+import {archDomDoneSet,archDomRead,archKeepSel,archSliceOpen,archSliceTab,archTbl,archTblTried,archUnlinkedAsked,
+  AS_NOREC,gear,layFindSync,layFs,learnSel,plural,tabKeep,tabOpen,tabsFor,treeDev,treeHw,treeLearn,treeOpts,
+  treeServers} from "./tree-slices.js";
+import {csDirtyList,csGo,csLeave,csLeaveAsk} from "./devices.js";
+import {flCntDrop,flDomainTab,zoneDrawSet} from "./folders.js";
+import {detAll,detEnter,detLoad,detLoadState,dwSubPick,isSubdetKind} from "./detectors.js";
+import {dz,dzAsk,dzDrafted,dzSet} from "./detector-wizard.js";
+import {expSel,liveSync,lv,periphWaitReset,treeExp} from "./video.js";
+import {ruleIdxDrop,treeRules} from "./rules.js";
+import {accFlash,accGroupRow,accMemSel,accMenuClose,accSel,accSelMeSet,accSelSet,accTab,accTipClose,accUserSel,
+  flashKeepFor,flashReapply,treeRoles} from "./access-roles.js";
+import {accGSel} from "./access-groups.js";
+import {kbCapOff,kbS} from "./system-pages.js";
+import {treeLog} from "./journal.js";
+import {paint} from "./device-add.js";
+import {bulkActive,bulkPeek,bulkPeekSet,bulkSelKey,decorateTreeSel,navRecord,renderSelBar,selMode,selModeSet,
+  tsFixInd} from "./shell.js";
+import {bulkScopeFlip,bulkScopeSnap,bulkSolo} from "./bulk-ops.js";
+import {asst,asstRender,bq} from "./assistant.js";
+import {opKey} from "./queue.js";
+export {acfaKinds,apiStream,apiStreamSet,archEnsure,asideSeen,asstFilterQuery,asstPick,asstPickClear,asstPickCount,
+  asstPickDrop,asstPickLabel,asstPickLoaded,asstPickSet,asstPickShown,canFav,curStatus,domainCount,domainLabel,
+  FAV_MAX,FAV_NODE,favAdd,favAddr,favIndex,favPanelHtml,favRowHtml,favs,FAVS_KEY,favSeen,favSelected,favStarHtml,
+  FILT_PAGE,filtChromeSoon,filtDoneAll,filtGo,filtHint,filtHintHtml,filtHintPaint,filtKeyNow,filtMore,filtOn,
+  filtPaint,filtPaintNow,filtParams,filtPaths,filtSeen,filtSliceKinds,filtStep,filtStepOn,filtStepPending,filtSync,
+  filtWave,FLASH_MS,flashKeep,flashKeepSet,fld,fldRo,focusSelector,folderEnsure,fs,G7,G7_KIND,g7Bad,g7Build,g7Click,
+  g7ClusterId,g7ClusterOf,g7Colors,g7DomainOf,g7Draw,g7Fit,g7Html,g7Level,g7R,g7RelaysLoad,g7SetLevel,g7ShortName,
+  g7Start,g7Stop,g7Tick,g7Tip,g7Tok,goFav,goTab,groupCntHtml,hitAt,hitKey,hitList,hitStep,HW_FLASH_AT,hwFlashLanding,
+  hwFromLink,hwJumpFlash,hwJumpFlashSet,isFav,keepSelectionInSlice,loadFavs,mainKey,mainSeen,modalOpen,paintBusy,
+  paintBusySet,paintInto,paintMain,panelHeadHtml,panelHeadHtmlRun,pick,PICK_SLICES,pickDomain,pickStatus,pickWave,
+  removeFav,renderFavs,renderTree,renderTreeFlush,renderTreeSoon,restoreView,revealAt,revealAtSet,rowActionsHtml,
+  saveFavs,selfOrDet,setGroup,setSlice,setSrvView,setView,sl,SLICE_READ_MAX,sliceAllRead,sliceCntAttr,sliceCntPaint,
+  sliceCntsPaint,sliceCount,sliceCountInfo,sliceCountMemo,sliceCounts,sliceCountsAll,sliceCountText,sliceDomOnly,
+  sliceEstimate,sliceFoundAll,sliceNum,sliceRead,sliceReadDone,sliceReadKey,sliceReads,sliceSrvCount,sliceUnread,
+  statusCount,statusLabel,streamClient,streamClientSet,SVCS_SRV_BATCH,svcsRead,syncDomainChrome,taskYield,
+  toggleDomainPop,toggleFav,toggleFolders,TREE_DOMAIN_BIG,TREE_IC,TREE_OPEN_LS,TREE_SKEL_DELAY,TREE_SKEL_MIN,
+  TREE_SKEL_SHINE,TREE_SOON_LATE_MS,treeActs,treeActsAt,treeActsBack,treeActsBind,treeActsOff,treeActsPtr,treeAdd,
+  treeBr,treeChanged,treeCollapseAll,treeCollapseBelow,treeCount,treeDomainBig,treeExpandSiblings,treeFlashAnim,
+  treeFlashCarry,treeFlashKeep,treeFlat,treeFocusBack,treeFocusKeep,treeHtmlHas,treeHtmlKeep,treeHtmlNow,
+  treeHtmlReady,treeHtmlReadyCheck,treeLayout,treeLoad,treeLoadSet,treeMenuBtnHtml,treeMore,treeMoreRow,treeMoreSet,
+  treeNeed,treeNodesKind,treeOpenable,treeOpenAllShown,treeOpenAllShownSet,treeOpenBy,treeOpenCur,treeOpenDefault,
+  treeOpenFollow,treeOpenKey,treeOpenLoad,treeOpenOwn,treeOpenRestore,treeOpenSave,treeOpenStore,treeOpenT,treePaint,
+  treeRead,treeReadyKey,treeRenaming,treeReset,treeReveal,treeRowKey,treeRowOfId,treeRowsBelow,treeRowTip,treeSeen,
+  treeSkelAt,treeSkelHold,treeSkelHtml,treeSkelPaint,treeSoonArm,treeSoonAsk,treeSoonClear,treeSoonDisarm,
+  treeSoonPending,treeSoonQ,treeSoonRun,treeTail,treeUnread,treeVirtual,userScrollAt,userScrollMark,VIEW_SCROLLERS,
+  viewState,volsDone,volsEnsure,watchIds,watchLast,watchLastSet,watchMissed,watchMissedSet,watchOpened,watchQ,
+  watchReopen,watchSoon,withSliceCounts};

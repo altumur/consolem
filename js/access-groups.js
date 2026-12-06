@@ -1707,3 +1707,60 @@ onReg({accBulkFromGroup,accBulkGrpMenu,accBulkToGroup,accCatAt,accCatDay,accCatM
   accUserFromGroup,accUserToGroup,accWzAssignedClear,accWzBack,accWzBase,accWzFeat,accWzField,accWzG,accWzGo,accWzGrp,
   accWzNext,accWzOnToggle,accWzOpen,accWzPick,accWzPkAll,accWzPkChip,accWzPkClear,accWzPkQ,accWzPkSel,accWzPkTab,
   accWzPut,accWzSame,accWzSup,accWzSupRole,accWzTz,accWzWho});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {CHEV_BTN,dirty,domainFilter,i18n,ic,LB,locName,lu,onEv,onReg,onStart,sel,sysOptsRU,
+  typeLater} from "./boot.js";
+import {API,can,domains,handCam} from "./data-kinds.js";
+import {problemText} from "./schema-forms.js";
+import {accPolicy,folderById} from "./system-model.js";
+import {find,srv} from "./automation-server.js";
+import {askConfirm,escHtml,escLayerAdd,mainHd,toast} from "./nav-toasts.js";
+import {domainLabel,paintMain,pick} from "./tree.js";
+import {card,vis} from "./export-template.js";
+import {folderDeviceIds,found,plural,resetPage} from "./tree-slices.js";
+import {IC_FIND,listCard,listFound,listQ} from "./tables.js";
+import {camGeoCancel} from "./devices.js";
+import {wzBarHtml,wzDrop,wzErrSum,wzFitSt,wzFootHtml,wzPaintDr,wzSave,wzSize,wzStart,
+  wzToolsHtml} from "./detector-wizard.js";
+import {ra} from "./rules.js";
+import {ACC_CSV_COLS,ACC_DEF_GROUPS,ACC_DEFS,ACC_FEAT_GROUPS,ACC_FEATURES,ACC_GF,ACC_GLOB,ACC_ME,ACC_NOFOLDER,ACC_PWD,
+  ACC_RESTR,ACC_SUB,ACC_TPL,ACC_TZ_CODES,accAcctExpired,accAcctSoon,accActsHtml,accAdminCount,accAdSet,accAgo,
+  accBkSet,accBulkIds,accCanon,accCanSignIn,accChain,accClone,accCmp,accCmpOnly,accCmpOnlySet,accCsvSave,accData,
+  accDays,accDefKey,accDepthText,accDirExpired,accDirSoon,accDirUntil,accDomName,accDropUsers,accEdited,
+  accExOverridden,accFieldName,accFlash,accFmt,accFmtT,accForbidsDef,accGo,accGroupName,accGroupRow,accGroups,
+  accGroupsAll,accGroupsOf,accGuard,accHasNo,accHasUnr,accHistoryRows,accIso,accIsOwn,accKeyDate,accKeys,accKeysOn,
+  accKeySoon,accListTabs,accLocalIso,accLogins,accLv,accMatrixHtml,accMeAdmin,accMenuClose,accMenuOpen,accNewId,
+  accNoRights,accNow,accObj,accObjDom,accObjects,accObjGroups,accPlanMeta,accProven,accRefocus,accRefresh,accResolve,
+  accResolveAll,accRole,accRoleName,accRoles,accRoleUsers,accSelect,accSelHead,accSelPage,accSelPaint,accSelToggle,
+  accSrv,accSt,accStale,accSummary,accSupText,accSw,accSyncWait,accTab,accTabSet,accTplOwn,accTzText,accUG,accUGName,
+  accUI,accUser,accUserActive,accUserRoles,accUsers,accUserSignIn,accUserStateHtml,accWho,
+  accWhoGen} from "./access-roles.js";
+import {optDpVal} from "./system-pages.js";
+import {pendingDelHas,scheduleDelete} from "./queue.js";
+export {ACC_CG,ACC_CSV_ALIAS,ACC_CT,ACC_CT_F,ACC_CT_LB,ACC_CTABS,ACC_GFILT,ACC_GTABS,ACC_IMP,ACC_IMP_CHIP,ACC_IMP_SEP,
+  ACC_TZN,ACC_UD,ACC_UD_F,ACC_WD,ACC_WZ,ACC_WZ_FIELDS,ACC_WZ_LB,accBoth,accBulkFromGroup,accBulkGrpMenu,
+  accBulkToGroup,accCat,accCatAt,accCatConn,accCatConnHtml,accCatDay,accCatDiff,accCatGrpHtml,accCatMembers,
+  accCatPick,accCatPwd,accCatPwdOpen,accCatPwdSet,accCats,accCatSched,accCatSchedHtml,accCatsCr,accCatSet,accCatsUI,
+  accCatUI,accCg,accCgApply,accCgChrome,accCgErr,accCgFoot,accCgGo,accCgName,accCgOpen,accCgRender,accCgRole,accCgSet,
+  accCgUntil,accCheckUI,accCmpOnlyPick,accCmpSet,accCmpUI,accCsvParse,accCsvSep,accCt,accCtApply,accCtChrome,
+  accCtErrs,accCtGo,accCtLive,accCtOpen,accCtPut,accCtRender,accCtSet,accCtSsl,accDrawer,accDrawerClose,accDrawerOpen,
+  accEmailIssue,accErr,accFlashExov,accGenPwd,accGLink,accGm,accGmAll,accGmApply,accGmBar,accGmFoot,accGmFound,
+  accGmHtml,accGmLive,accGmO,accGmOpen,accGmPage,accGmPick,accGmPickU,accGmPool,accGmRemove,accGmSelAll,accGmSet,
+  accGrlHtml,accGRoleChips,accGroupUI,accGSel,accGUntilText,accIm,accImField,accImNorm,accImpApply,accImpCheck,
+  accImpChkHtml,accImpDate,accImpDecode,accImpDoHtml,accImpFile,accImpFilt,accImpLive,accImpMutate,accImpOpen,
+  accImpPick,accImpRender,accImpRun,accImpSrcHtml,accImpStats,accImpStep,accImpTemplate,accImpTpl,accImpType,accImSet,
+  accIssues,accLoginIssue,accLoss,accLossHtml,accNextRun,accPlanGroups,accPwdFieldHtml,accPwdGen,accPwdIssue,
+  accPwdRender,accPwdRulesHtmlOf,accPwdRulesOf,accPwdShow,accPwdW,accSchedText,accSrcChip,accSyncAgo,accSyncHtml,
+  accSyncRun,accUd,accUdApply,accUdBarHtml,accUdBlocked,accUdChrome,accUdErr,accUdErrs,accUdField,accUdFootHtml,
+  accUdGo,accUdLimit,accUdOnToggle,accUdPut,accUdRender,accUdRole,accUdSet,accUgApply,accUgd,accUgdComment,
+  accUGDelete,accUGDetach,accUGDiff,accUgdName,accUgdSet,accUgErr,accUGFilt,accUGFiltSet,accUgLive,accUGMatch,
+  accUGMenu,accUgOpen,accUgOpenBulk,accUgPaint,accUGRemove,accUGRoleAdd,accUGRoleRemove,accUGroupsUI,accUGroupUI,
+  accUGUntil,accUserDlgOpen,accUserFromGroup,accUserToGroup,accViaHtml,accWz,accWzAllHtml,accWzApply,
+  accWzAssignedClear,accWzBack,accWzBarHtml,accWzBase,accWzBaseHtml,accWzBaseNote,accWzBaseText,accWzBlocked,
+  accWzChrome,accWzClose,accWzCntText,accWzErrs,accWzFeat,accWzField,accWzFill,accWzFiltHtml,accWzFootHtml,accWzFound,
+  accWzG,accWzGo,accWzGrp,accWzIsOpen,accWzListHtml,accWzLive,accWzNext,accWzOnToggle,accWzOpen,accWzPeople,accWzPick,
+  accWzPkAll,accWzPkChip,accWzPkClear,accWzPkFoot,accWzPkLive,accWzPkQ,accWzPkSel,accWzPkTab,accWzPlan,accWzPool,
+  accWzPut,accWzRender,accWzResolved,accWzRights,accWzRole,accWzSame,accWzSameHtml,accWzSameSrc,accWzSelHtml,accWzSet,
+  accWzSup,accWzSupRole,accWzTabsHtml,accWzTz,accWzUser,accWzWho,OPT_OBSERVED,OPT_PAGE_G,OPT_STUB_DIFF,optDomStore,
+  optDomVals,optNorm,optSame,optShownDomains,optVal,optWs,optWsSave,optWsStore,settingHighlight,settingHighlightSet,
+  SETTINGS,taken};

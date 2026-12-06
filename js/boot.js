@@ -767,3 +767,35 @@ function setUiLang(v){
 
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({group,setUiLang});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {API,can,domains,handOf,KINDS,LIM,textOf} from "./data-kinds.js";
+import {appSectionOf} from "./system-model.js";
+import {revealSel} from "./net-poll.js";
+import {escHtml,setD,toast} from "./nav-toasts.js";
+import {renderTree,renderTreeSoon,revealAtSet,setSlice,treeBr,treeLayout,treeLoad} from "./tree.js";
+import {card} from "./export-template.js";
+import {ws} from "./journal.js";
+import {paint,planHeadSync} from "./device-add.js";
+import {promptsMount} from "./assistant.js";
+export {_lastApp,_lastAppSet,app,applyStaticUi,APPS_LIST,appSet,ASIDE_MIN,asideW,asideWidthClamp,asideWidthDefault,
+  BULK_NAME_TEMPLATES,CATS,CHEV_BTN,CHEV_TREE,CSV_HEADER_TO_KEY,CSV_RECORD_KEY,csvRecordKey,defaultDevViewMode,
+  DET_SRV_KINDS,detSel,detSelSet,detSrvObj,DEV_VIEW_MODES,DEVICE_CATALOG,DEVICE_CSV_SPEC,DEVICE_MODELS,
+  DEVICE_STATUS_LABELS,deviceSearchInterval,deviceSearchIntervalSet,deviceSearchTimer,deviceSearchTimerSet,dirty,
+  dirtySet,domainFilter,domainFilterSet,domainPop,domainPopSet,FIELD_LABELS,filtPop,filtPopSet,GROUP,group,GROUP_EN,
+  GROUP_HINT,GROUP_HINT_EN,GROUP_HINT_RU,GROUP_IC,GROUP_LAYOUT,GROUP_RU,groupBy,i18n,IC,ic,IC_NOSIG_BADGE,
+  IC_OVERLAY_R,IC_RULETMP_BADGE,icmMade,icmSheet,iconizeWarn,ict,IPSUB,isDefaultDeviceName,isLaySlice,kindsViewHas,
+  layBranch,layElsewhere,layExpand,layMiss,layNode,layNodes,layoutDeclared,LAYOUTS_BASE,layoutsApply,layoutsHave,
+  layPlace,layReach,layUp,LB,LB_EN,LB_RU,learnRefuse,locName,logCats,logCatsEN,logCatsRU,logFilt,logFiltSet,LU,lu,
+  normSlice,ON_FN,onEv,onEvParse,onFn,onReg,onStart,open,OPT_GROUPS,propsIpsOpen,recent,recentSet,role,roleSet,rule,
+  ruleSet,ruleTab,ruleTabSet,SEARCH_FIELDS,SEARCH_FIELDS_BASE,searchFields,searchMatchCache,sel,selFolder,
+  selFolderSet,selOver,selOverSet,selSet,selWhere,setAsideWidth,setGroupAll,setUiLang,SLICE,slice,SLICE_ALIAS,
+  SLICE_EN,SLICE_GROUPS,SLICE_IC,SLICE_LAYOUTS,SLICE_RU,SLICE_SW,SLICE_SW_EN,SLICE_SW_RU,SLICE_VIEW,sliceGroups,
+  sliceGroupsOf,sliceIcon,sliceLabel,sliceLayoutOf,sliceSet,slicesFor,sliceShown,slicesSig,SRV_SVC_TYPES,STAR_OFF,
+  STAR_ON,START_FNS,startDone,startRun,STATUS_FILTERS,STATUS_FILTERS_EN,STATUS_FILTERS_RU,statusFilts,strictIdSearch,
+  strictIdSearchSet,svgIc,SVIEW,sview,SVIEW_EN,SVIEW_IC,SVIEW_RU,SVIEW_SW,SVIEW_SW_EN,SVIEW_SW_RU,sviewSet,
+  syncLocalePack,syncViews,SYS,sys,sysOpts,sysOptsEN,sysOptsRU,sysSet,tab,tabSet,tblFilt,TF_ACFA,TF_CAM,TF_SVC,
+  TREE_LAYOUTS,TREE_TAG_ORDER,TREE_TAGABLE,treeAnchor,treeAnchorSet,treeMatchCache,treeQ,treeQSet,treeRenameField,
+  treeRenameFieldSet,treeRenameId,treeRenameIdSet,treeSel,treeSelVer,treeTags,TVIEW,tview,TVIEW_EN,TVIEW_IC,TVIEW_RU,
+  TVIEW_SW,TVIEW_SW_EN,TVIEW_SW_RU,tviewSet,TW_OPEN,TW_SHUT,TYPE_FILTERS,TYPE_FILTERS_BASE,TYPE_PAUSE_MS,TYPE_PREVIEW,
+  TYPE_WINDOWS,typeAtPause,typeDrop,typeFilts,typeFlush,typeFlushAll,typeFocused,typeLater,typeLive,typePending,
+  typesExpanded,typesExpandedSet,typeWait,uiLang,uiLangSet,WARN_IC,WIZ,WIZ_KIND_TEXT};

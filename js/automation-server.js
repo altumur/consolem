@@ -951,3 +951,46 @@ function goAddedServer(serverId){
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({addToDomain,cam,excludeFromDomain,expRefLoad,find:function(...a){return find.apply(this,a)},goAddedServer,kids,
   path,serverById,srv:function(...a){return srv.apply(this,a)}});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,DEVICE_CATALOG,DEVICE_MODELS,i18n,locName,onReg,open,rule,ruleSet,ruleTabSet,searchMatchCache,sel,selSet,
+  treeMatchCache,uiLang} from "./boot.js";
+import {API,apiLoggedOutSet,can,detAkClashSet,detAkFamSet,domains,handCam,handOf,handScreen,hwIdx,hwIdxGen,
+  hwIdxGenSet,hwIdxSet,hwVer,IDX_GUARD,KINDS,opRun,pageMeta,servers,unitRec,unitsByIds} from "./data-kinds.js";
+import {hwAddUnits,hwApplyServer,hwEnsure,hwReloadSoon,problemText} from "./schema-forms.js";
+import {arch,archById,archOwner,clockText,DEVICE_DOMAIN,devicePool,folderDeviceNodes,gpuNode,lnkAdopt,nofolderNode,
+  refArchKindsSet,ruleFires,ruleFireSeq,ruleFireSeqSet,rules,ruleTplFill,ruleVarsOf,serverGpu,srvLicSoon,srvLicWhy,
+  sysTz,unrecordedCameras,walkFolders} from "./system-model.js";
+import {domainById} from "./drafts.js";
+import {openNode} from "./net-poll.js";
+import {askConfirm,escHtml,toast} from "./nav-toasts.js";
+import {fs,hwFlashLanding} from "./tree.js";
+import {foundNode,foundRowById,plural} from "./tree-slices.js";
+import {EXP_REF,EXP_REFSet,expCheckSoon,expD} from "./video.js";
+import {ACTION_KINDS,actionKind,actionLabelBare,CHECK_WHAT,ckDepth,condKind,condLabel,ctlBranches,REF_LAYOUT,
+  REF_MONITOR,refGone,refIsArea,refMake,refName,refToks,RULE_DEV_ANY,RULE_ESC_VIA,RULE_LAYOUTS,RULE_MONS,RULE_REF,
+  ruleClone,ruleDaysText,ruleDeviceIds,ruleDraft,ruleDraftSet,ruleIdxDrop,ruleIssues,ruleMuteTill,ruleRoleName,
+  ruleSpecial,TRIGGER_KINDS,triggerBare,triggerKind,triggerLabel} from "./rules.js";
+import {DAY_GROUPS,hdModePaint,RULE_MODE_NAME,ruleHist,SCHEDS,schIso,schLast,schLastSet,UM_PALETTE,umCur,umCurSet,
+  UMODES,umReadySet,umRemindPlan} from "./schedules-modes.js";
+import {localStamp,ME_SERVER} from "./access-roles.js";
+import {closeWizard,wizd} from "./journal.js";
+import {refRecModesSet} from "./found-filter.js";
+import {ipsrvCameras} from "./storage.js";
+import {modelCondMemo,modelMemo,paint,wd} from "./device-add.js";
+import {opKey} from "./queue.js";
+export {ACFA_NODE_IDS,ACT_IN,ACT_NUM,ACT_OUT,actCatFields,addToDomain,ARCH_STORAGE,archStorages,askFingerprints,
+  AUTO_KINDS,AUTO_PEND,autoDirty,autoEvent,autoFlush,autoFull,autoFullP,autoLoad,autoNum,autoRef,autoRefLists,
+  autoRest,autoT,autoVer,cam,cameraTreeServer,condBody,condNode,CTL_IN,CTL_OUT,DET_TRIG_OWN,DET_TRIG_OWNSet,DET_TYPES,
+  DET_TYPESSet,domainOf,ESC_VIA_TXT,excludeFromDomain,excludeFromDomainRun,excludeLossHtml,expNoRef,expRefDone,
+  expRefEnsure,expRefFill,expRefLoad,expRefP,expRefReset,find,findMemo,findSame,findSameNode,findSet,findWalk,fireAdd,
+  fireCheck,fireDev,fireLabel,fireNode,fireNote,firesLoad,fireWhy,goAddedServer,grpBody,grpNode,grpSet,
+  hasAncestorType,hwIdxAdd,hwIdxAddArch,hwIdxAddFolder,hwIdxAddVol,hwIdxBuild,hwIdxDrop,hwIdxGet,IDX_KEYS,idxGuard,
+  idxGuardBad,idxGuardDue,idxGuardFlush,idxGuardText,ipsrvBaseIdentifier,ipsrvCameraVideoChannel,ipsrvOwnerNode,
+  isUnallocated,ivCopy,kids,markAcfa,modeBody,modeCurApply,modeCurLoad,modesApply,modesVer,norecId,norecList,
+  norecNode,OWN_CFG,ownCfgSum,ownCfgWord,path,pendKeep,placeInDomain,refDetKinds,refDetKindsSet,refEnumName,refEvents,
+  refEventsSet,refFieldOpts,refLabels,refOf,refRuleCross,refRuleCrossSet,refStorage,refStorageSet,remakeAcfa,
+  resetUnallocDisplay,ruleBody,ruleContentNode,ruleDrop,ruleHistLoad,ruleNode,ruleSave,rulesUpdate,SCH_OWN_PEND,
+  schBody,schNode,schOwnerBody,schSet,serverById,serverlessDevices,serversAssign,serversAssignRun,SESSION_WARN,
+  sessionClosedByExclude,showTreeIdTag,srv,srvName,STEP_WHY,stepBody,stepNode,stepUnitBody,stepUnitNode,sysParts,
+  takeServer,targetOf,trigBody,trigCat,trigNode,unallocDisplayCache,unallocDisplayList,unallocDomainOf,unallocId,
+  unallocList,unallocNode,unallocRowFrom,verNote,walk,walkAll,withFind};

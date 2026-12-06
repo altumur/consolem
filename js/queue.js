@@ -992,3 +992,49 @@ function cpApplyGeneric(){
 onReg({cancelDelete,cpAllDets,cpApplyGeneric,cpCancel,cpFacet,cpFacetClear,cpFacetMore,cpPick,cpPickAll,cpQ,cpRowDown,
   cpShowPlan,cpToggleDet,cpToggleGroup,deleteSelected,devParamSet,openCopyDialog,openQueueModal,openReport,
   queueCancel,queueDismiss,renderCopyDialog,reportFilterSet,retryFailed,saveReportCsv,showReportInTree});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,detSel,detSelSet,i18n,LB,locName,logFilt,lu,onEv,onReg,open,searchMatchCache,sel,selFolder,selFolderSet,
+  selSet,tabSet,treeAnchorSet,treeMatchCache,treeRenameFieldSet,treeRenameId,treeRenameIdSet,treeSel,typeFocused,
+  typeLater} from "./boot.js";
+import {API,can,canDeleteNode,canWrite,cardFn,cardOp,DET_KIND_CODE,DEV_API,DEV_FLD_API,DEV_NUM,domains,
+  EMAIL_MODE_CODE,handCam,handOf,hwApplyUnit,hwVer,isSchemaNode,nodeKind,nodeProps,NORM_CODE,NORM_RU,ROLE_CODE,
+  SRV_FLD_API,TB,typeIn,unitsDelete} from "./data-kinds.js";
+import {hwAddUnits,hwReload,hwTouched,keptNote,nodeCreate,problemKept,problemText} from "./schema-forms.js";
+import {bridgeApiItems,bridgeT,suiQueueDone} from "./subsystem-pages.js";
+import {arch,archById,archCameras,archDomain,archServer,devicePool,folderAddDevice,folderById,folderPathName,folders,
+  foldersOfDevice,isRecording,lnkOnEvent,nodeDomainId,sizeTb,walkFolders} from "./system-model.js";
+import {cam,DET_TYPES,find,ipsrvOwnerNode,path,srv,walk,walkAll} from "./automation-server.js";
+import {cardDraft,draftCount,draftDelNote,volSrvRefresh} from "./drafts.js";
+import {expandTo,hasNoSignal,treeIconHtml} from "./net-poll.js";
+import {aside,askConfirm,canMultiPick,closeTreeCtx,crumbTitle,escHtml,resetTreeSel,setD,toast,
+  treeRenameDraftSet} from "./nav-toasts.js";
+import {renderTree,renderTreeSoon} from "./tree.js";
+import {found,gear,plural,tabOpen} from "./tree-slices.js";
+import {camDetectors,detTitle,fl,kindLabel} from "./folders.js";
+import {dw,facetHit,scopeBlockHtml} from "./detectors.js";
+import {expRepaint} from "./video.js";
+import {POS_PROTO_KEYS,posProtoSet} from "./server-props.js";
+import {ruleIdxDrop,ruleUsersOf} from "./rules.js";
+import {logOpsLoad,opRevertToast} from "./system-pages.js";
+import {archForeignReason,archLiveVols,archObjectFiles,camRecRulesAfter,delFilesHtml,delFilesKeep,foundAttachText,
+  ipsrvCameras,keepFilesOpt,recordModeLabel,volSpec,volToUnit} from "./storage.js";
+import {paint} from "./device-add.js";
+import {afterSelChange,blockedId,bulkPeekSet,busyIds,opFollow,selModeSet} from "./shell.js";
+import {bulkChanges,bulkDraftSet,bulkKinds,bulkScopeFlip,bulkScopeSnap,bulkSolo,canFolder,closeBulkModal,cpKind,
+  downloadText,mkOp,modelOf,openBulkModal,opFail,serverNameOf} from "./bulk-ops.js";
+import {bq,bqSet,bqTimer,bqTimerSet,bulkBusyGuard,bulkRun,bulkShowPlan} from "./assistant.js";
+export {apiQueue,apiQueueCall,apiQueueOp,apiQueueSet,apiVal,ARCH_API,ARCHIVE_PATCH,bulkCopyBtn,cancelDelete,
+  cardApiItems,cardApiItemsOwn,cardApiItemsSet,cardFldTarget,commitDelete,confirmDeleteNodes,cp,CP_DEFAULT,CP_FIELDS,
+  CP_NO,cpAllDets,cpApplyGeneric,cpArchScope,cpCancel,cpCanCopy,cpCandidates,cpCanGet,cpChangesGeneric,cpDetsColHtml,
+  cpDims,cpDomainName,cpFacet,cpFacetClear,cpFacetMore,cpFiltered,cpFiltOn,cpFolderNames,cpFootNote,cpGroups,cpLists,
+  cpModelLoss,cpOwner,cpOwnModel,cpPaintScope,cpPick,cpPickAll,cpPickedIds,cpPlan,cpQ,cpRowDown,cpRowNote,cpSet,
+  cpShift,cpShow,cpShowPlan,cpShowPlanGeneric,cpToggleDet,cpToggleGroup,cpVal,DEL_SOLO,deleteSelected,delRefuse,
+  DET_FLD,DEV_PARAM_HINT,DEV_PARAM_LB,DEVICE_PATCH,devParamDef,devParamErr,devParamRange,devParams,devParamSet,
+  devParamsHtml,DOMAIN_PATCH,fldToApi,HW_NOT_DEVICE,HW_PATCH,hwKeyToApi,isApiDevice,isApiTarget,keyToApi,opEarly,
+  openCopyDialog,openQueueModal,openReport,opKey,opKeySeq,opOnEvent,opTouched,opWait,patchOf,pausePending,
+  pendDelNoteHtml,pendingDel,pendingDelHas,pendingLabel,pendingLeft,pendingOf,pendingSeq,pendingSeqSet,pendingTicker,
+  pendingTickerSet,planMergeLead,queueCancel,queueDismiss,queueFinish,queueFootHtml,queueModalHtml,queueNext,
+  queueRulesRead,queueTick,railStatusHtml,removeToastAction,renderCopyDialog,renderRailStatus,reportFilter,
+  reportFilterSet,reportMatch,reportModalHtml,reportRows,reportRulesHtml,resumePending,retryFailed,retryOk,
+  saveReportCsv,scheduleDelete,SERVER_PATCH,showReportInTree,srvRowToApi,startQueue,syncQueueModal,syncReport,
+  tickPending,toastAction,VOL_API,volFieldToApi,volsToItems,VOLUME_PATCH};

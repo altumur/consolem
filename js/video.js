@@ -1975,3 +1975,59 @@ onReg({expAgain,expAreaReset,expCal,expCalDay,expCalMon,expCamAll,expCamGo,expCa
   recCopySearch,recTargetSet,relaySet,relayTest,spkTest,talkToggle,tlFetch,tlMore,tlSource,vwCalDay,vwCalMon,
   vwCalToday,vwCalToggle,vwDayStep,vwEvJump,vwFrame,vwFull,vwGoLive,vwKey,vwKeysToggle,vwMute,vwPP,vwRate,vwSizeDown,
   vwSizeKey,vwSizeReset,vwSkip,vwTlDown,vwTlKey,vwVidClick,vwVidDbl,vwWin});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,dirty,i18n,ic,locName,lu,onEv,onReg,open,searchMatchCache,sel,selFolder,treeMatchCache,TYPE_PAUSE_MS,
+  typeLater,uiLang} from "./boot.js";
+import {ACS_TYPES,API,can,canWrite,cardFns,domains,handCam,handOf,handScreen,hwApplyUnit,hwVer,INFRA_SCREENS,kindCan,
+  KINDS,LIM,nodeKind,nodeProps,NORM_CODE,rowTrim,servers,typeIn,unitAction,unitRec,unitsAll} from "./data-kinds.js";
+import {discReset,hwAddRow,hwEnsure,nodeFieldOff,problemText,unitProps} from "./schema-forms.js";
+import {arch,deviceDomain,flatFolders,folderById,nodeDomainId,serverPinned} from "./system-model.js";
+import {expNoRef,expRefDone,expRefEnsure,find,path,srvName,walkAll} from "./automation-server.js";
+import {cardDiff,cardDraft,cardEnsureBase,hwReloading,TAB_DRAFT} from "./drafts.js";
+import {canToggleEnabled,openNode} from "./net-poll.js";
+import {askConfirm,closeTreeCtx,escHtml,hlText,mainHd,matchesText,qval,setApp,setD,toast} from "./nav-toasts.js";
+import {fs,g7ClusterOf,g7ShortName,hwFlashLanding,paintMain,pick,renderTreeSoon} from "./tree.js";
+import {card,tctxItem} from "./export-template.js";
+import {gear,plural} from "./tree-slices.js";
+import {fl,moveLanding} from "./folders.js";
+import {lagText} from "./server-props.js";
+import {accSw} from "./access-roles.js";
+import {paint} from "./device-add.js";
+import {bulkOpenMenuAt} from "./bulk-ops.js";
+import {cpVal,pendingDelHas,scheduleDelete} from "./queue.js";
+import {CBX_MIN} from "./long-list.js";
+export {archHoldKinds,camStreamName,camStreams,cvCfg,cvSrvOk,eventMs,exp2,EXP_CODEC,EXP_DEF,EXP_HIDE,EXP_OVER,
+  EXP_PART,EXP_PART_CODE,EXP_REF,EXP_REFSet,EXP_STATE,EXP_TAB_OF,EXP_TITLE,expAgain,expAreaReset,expAreaText,
+  expAutoName,expBody,expCal,expCalDay,expCalHtml,expCalLoad,expCalMon,expCamAll,expCamGo,expCamName,expCamsPop,
+  expCamTog,expCancel,expCancelForm,expCheckSoon,expCheckSoonSet,expChk,expChk1,expChkSeq,expChkSet,expChkT,expCrop,
+  expCropCancel,expCropDown,expCropOk,expCropStart,expD,expDays,expDel,expDelRun,expDets,expDraftNew,expDraftOf,
+  expDSet,expDurText,expErrHtml,expErrs,expErrText,expFile,expFmt,expFormUI,expFrame,expFromAssist,expFromCam,
+  expFromMark,expGo,expGrab,expGrantLoad,expGrantV,expGrantVSet,expGroups,expJobHtml,expJobTitle,expLive,expLoad,
+  expMainHtml,expMb,expMulti,expNew,expNum,expOn,expOneFile,expOnEvent,expOpen,expPeriodAdd,expPeriodDel,expPeriodSet,
+  expPick,expPick1,expPickClose,expPickHtml,expPickLoad,expPickQ,expPickSeq,expPickSet,expPickTab,expPrintWait,
+  expRepaint,expRetry,expRetryAsk,expRow,expRowOf,expRows,expRowsSet,expSecText,expSections,expSel,expSelHtml,
+  expSelSet,expSet,expShown,expSupType,expTabGo,expTimeParse,expTimeText,expTitleTog,expTouched,expTracksHtml,
+  expTracksPop,expTrackTog,expUI,expUpsert,expWhen,HOLD_RESULT,HOLD_WORDS,holdAsk,holdDrop,holdLocal,holdRecsCheck,
+  holdRowHtml,holdsCardHtml,holdsHolder,holdsLoad,holdsMore,holdsRead,holdVerify,ioCascadeNotes,ioKidKeep,ioKids,
+  ioKidsBusy,ioKidsCascade,ioKidsFail,ioKidsReady,kindActionIds,LIVE_FEED_MAX,LIVE_ICE_WAIT,LIVE_OFFERS,LIVE_RETRY_MS,
+  LIVE_STUB_NOTE,LIVE_TOKEN_MARGIN,liveActsHtml,liveAsk,liveBody,liveBox,liveCanStart,liveClose,liveConn,liveDrop,
+  liveEl,liveFeedAdd,liveFeedHtml,liveFeedRead,liveFeedStart,liveFrameHtml,liveGo,liveH265Dynamic,liveH265Ok,
+  liveHangUp,liveJournal,liveMove,liveNeedsH265,liveNetSet,liveNew,liveOpen,livePlay,liveRefuse,liveRestart,liveSay,
+  liveSceneSvg,liveShow,liveStart,liveStop,liveStreamSet,liveSync,liveTitle,liveToggle,liveVideoEl,liveWordsOf,lv,
+  markAdd,markLen,markLenSet,marksCardHtml,marksLoad,markType,markTypeSet,mvCan,mvCur,mvFieldHtml,mvKinds,mvLabel,
+  mvLand,mvListHtml,mvMenuHtml,mvOpen,mvPick,mvPickState,mvPickStateSet,mvRows,mvSet,mvShown,mvSrv,mvTargets,mvType,
+  PB_RETRY_MS,PB_STUB_NOTE,pbDrop,pbEvent,pbFail,pbGoOn,pbHead,pbMoment,pbNextSpan,pbPiece,pbPlay,pbWords,periphBusy,
+  periphBusyAttr,periphSaved,periphTestRefresh,periphWaitReset,REC_COPY_SHOWN,recClusterKey,recCopiesHtml,recCopyAdd,
+  recCopyDrop,recCopyFind,recCopyListHtml,recCopyMove,recCopyPaint,recCopySearch,recServerLabel,recTakenWord,
+  recTargetCardHtml,recTargetPut,recTargetSet,recTargetText,RELAY_TEST_MS,relaySet,relayTest,relayTestHtml,
+  relayTestWhy,SPK_WHY,spkAdd,spkAddSet,spkDefault,spkFileName,spkFiles,spkFilesCount,spkFilesDiffText,spkSrvVal,
+  spkTest,spkTestHtml,spkVal,talk,TALK_OFFERS,talkEnd,talkSay,talkSpk,talkStart,talkToggle,TL_PAGE,TL_WINDOWS,tlClock,
+  tlDate,tlEvents,tlFetch,tlFixable,tlGoneWords,tlLoad,tlMore,tlNew,tlPos,tlSource,tlTake,tlWin,treeExp,viewEntity,
+  viewFill,viewKidsLoad,viewOpen,VW_KEYS,VW_MIN_H,VW_MINOR,VW_PREROLL,VW_RATES,VW_SKIP,VW_STEPS,VW_ZMAX,VW_ZMIN,vwAt,
+  vwBarEl,vwBarHtml,vwBig,vwBox,vwCal,vwCalBtnHtml,vwCalClose,vwCalDay,vwCalFocus,vwCalHtml,vwCalLoad,vwCalMon,
+  vwCalToday,vwCalToggle,vwClickT,vwCode,vwCounts,vwCtlHtml,vwCtlShow,vwDayGo,vwDays,vwDaySet,vwDayStart,vwDayStep,
+  vwDayText,vwEnsT,vwEnsureData,vwEvJump,vwFrame,vwFull,vwFullText,vwGoLive,vwH,vwHoverAt,vwHoverHide,vwHvOn,vwKey,
+  vwKeysHtml,vwKeysToggle,vwLoaded,vwMaxH,vwMaxSet,vwModeShow,vwMomentOf,vwMute,vwMuted,vwOnCtl,vwPP,vwRate,
+  vwRateStep,vwRateText,vwRelayHtml,vwRepeatSkip,vwRepT,vwSeekTo,vwShown,vwSizeApply,vwSizeDown,vwSizeKey,vwSizeReset,
+  vwSkip,vwTicksView,vwTime,vwTlDown,vwTlEvHtml,vwTlHtml,vwTlKey,vwVidClick,vwVidDbl,vwView,vwWin,vwYmd,vwZoomBy,
+  whepAuth,whepFetch,whepPost,whepRetryable,whepSessionUrl};

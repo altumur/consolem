@@ -26,3 +26,15 @@ window.appReady=capsLoad().then(()=>Promise.all([hwLoad(),appLoad()])).then(auto
 });
 // ?selftest — самопроверка прототипа через API (tests/selftest.js); ?selftest-run=… — страница одного её сценария
 if(/[?&]selftest(-run)?\b/.test(location.search)){const s=document.createElement("script");s.src="tests/selftest.js";document.body.appendChild(s)}
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {applyStaticUi,i18n,open,sel,selSet,startRun,syncLocalePack} from "./boot.js";
+import {API,capsLoad,domains} from "./data-kinds.js";
+import {apiOnEvent,apiReload,hwLoad} from "./schema-forms.js";
+import {appLoad} from "./system-model.js";
+import {autoLoad} from "./automation-server.js";
+import {draftRestore} from "./drafts.js";
+import {applyDeepLink} from "./net-poll.js";
+import {appSel,escHtml,resetTreeSel} from "./nav-toasts.js";
+import {apiStreamSet,treeNeed,treeOpenLoad,treeOpenRestore} from "./tree.js";
+import {paint} from "./device-add.js";
+import {asstLoad,promptsLoad,promptsMount} from "./assistant.js";

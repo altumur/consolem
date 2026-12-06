@@ -1688,3 +1688,60 @@ onReg({detFacet,detFacetClear,detFacetMore,detFromCam,detKindPick,detOpen,detSor
   detToCam,dwApply,dwArcGoKeep,dwArcSet,dwCalDraw,dwClass,dwDir,dwFineNum,dwFineQuad,dwFineRng,dwFineSet,dwFineSw,
   dwFineToggle,dwFineWh,dwFocusHov,dwPer,dwPlan,dwPtabSet,dwPv,dwRevert,dwSet,dwSubBack,dwSubCreate,dwSubDel,
   dwSubMenu,dwSubOn,dwSubPick,dwSubTreeDel,dwSubTreeOn,lstKindSet,lstPick});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,DET_SRV_KINDS,detSrvObj,domainFilterSet,group,i18n,ic,locName,lu,onEv,onReg,onStart,open,searchMatchCache,
+  sel,selFolder,selSet,slice,sysSet,tabSet,treeAnchorSet,treeMatchCache,treeSel,TW_OPEN,TW_SHUT,WIZ,
+  WIZ_KIND_TEXT} from "./boot.js";
+import {API,can,cardFns,DET_AK_CLASH,DET_KIND_CODE,domains,handOf,hwApplySchema,hwVer,kindCan,kindHasProp,KINDS,
+  kindToCreate,LIM,nodeKind,opItems,opTarget,profileKinds,servers,unitsAll} from "./data-kinds.js";
+import {hwAddRow,hwAddUnits,hwEnsure,hwFullAll,KIND_PROFILES,kindFieldOff,nodeFieldOff,pfa,problemText,profHideSet,
+  profileVer,profileVerCmp,treeHidQUp} from "./schema-forms.js";
+import {detServerId,DEVICE_DOMAIN,nodeDomainId,scopedDomains,treeFoldersOf} from "./system-model.js";
+import {cam,domainOf,find,kids,srv,walkAll} from "./automation-server.js";
+import {cardApply,cardDiff,cardDraft,cardFootRefresh,cardRestore} from "./drafts.js";
+import {detSliceHit,matchesStatus,nodeStatus,treeStatusSlot} from "./net-poll.js";
+import {aside,askConfirm,closeTreeCtx,ESC_LAYERS,escHtml,escLayerAdd,goApp,hasActiveFilters,hlText,mainHd,qval,
+  renderDomainMenu,rowOn,setD,toast,treeCntHtml,treeRowPick,walkSliceObjects} from "./nav-toasts.js";
+import {fs,hwJumpFlashSet,pick,renderTree,renderTreeSoon,sliceCntPaint,treeTail} from "./tree.js";
+import {card,tctxDanger,tctxItem,tctxSep,treeChevron,treeExpandMeta} from "./export-template.js";
+import {dwSubLite,dwTreeDet,folderDeviceIds,found,gear,pageLast,pageNo,pagerHtml,pageSize,pgAvg,
+  plural} from "./tree-slices.js";
+import {listCard,listQ,listSearchHtml} from "./tables.js";
+import {detKindText,detNodeOf,detOption,fl} from "./folders.js";
+import {dc,DC_V,dcPeek,dcVirtBase,dcVirtModel,dcVirtRoot,dcVirtSoon} from "./detector-wizard.js";
+import {camStreams,expTimeText} from "./video.js";
+import {ruleIdxDrop} from "./rules.js";
+import {accFlash} from "./access-roles.js";
+import {optVal,SETTINGS} from "./access-groups.js";
+import {optText} from "./system-pages.js";
+import {combo,COMBO_MAX,comboRender,openW,paint} from "./device-add.js";
+import {afterSelChange,blockedId,bulkActive,bulkPeekCrumbHtml,bulkPeekSet,busyRefuse,navMark,rcMark,rcShow,selMode,
+  selModeSet,tsBanner,tsChk,tsHead,tsOn} from "./shell.js";
+import {bulkScopeFlip,bulkScopeSnap,mkOp,modelOf,openBulkModal,serverNameOf} from "./bulk-ops.js";
+import {bq} from "./assistant.js";
+import {apiQueue,cardApiItems,cp,opKey,pendingDelHas,removeToastAction,toastAction} from "./queue.js";
+export {camTreeCtx,detAll,detBackCam,detBackSet,detCols,detEnter,detF,detFacet,detFacetClear,detFacetMore,
+  detFacetPaint,detFound,detFromCam,detKindChk,detKindIds,detKindLabel,detKindPick,detListHtml,detListOn,detLoad,
+  detLoadState,detNeedsLine,detOpen,detPlaceText,detRowHtml,detRows,detScope,detSort,detSorted,detSortKey,detSrvAdd,
+  detStateHtml,detStateWord,detSubOpen,detSubRowsHtml,detSubToggle,detToCam,detZoneText,dl,DL_COL,DL_DIMS,DL_SORT,dw,
+  DW_ALL,DW_ARC_F,DW_ARC_K,DW_CLS,DW_CODES,DW_DIR_RU,DW_ESC,DW_FINE,DW_FINE_KEY,DW_KINDS,DW_PIX,DW_PMAX,DW_SIZE,
+  DW_SRV,DW_SUB_OK,DW_SUBC,DW_SUBH,DW_SUBK,DW_SUBN,DW_SUBP,DW_T,DW_T0,DW_UI,DW_X,DW_Y,dwApply,dwArcDays,dwArcDomain,
+  dwArcGoKeep,dwArcHas,dwArcHtml,dwArcOf,dwArcSet,dwArcSw,dwAreaName,dwAt,dwBarHtml,dwBusy,dwC,dwCalDraw,dwCalOn,
+  dwCardRows,dwChanged,dwChecks,dwChips,dwClass,dwClock,dwClone,dwCls,dwCmpData,dwCmpHtml,dwCmpStripHtml,dwCopy,
+  dwCross,dwD,dwDetProps,dwDiffRows,dwDir,dwDirHtml,dwDirOk,dwDur,dwEval,dwFail,dwFineChanged,dwFineCount,
+  dwFineCountPaint,dwFineFieldHtml,dwFineGet,dwFineHtml,dwFineList,dwFineNum,dwFineOpenGet,dwFinePut,dwFineQuad,
+  dwFineRng,dwFineSet,dwFineSw,dwFineText,dwFineToggle,dwFineWh,dwFireColor,dwFireLabel,dwFiresIn,dwFocusHov,
+  dwFocusKey,dwFootHtml,dwFromUnit,dwGeoSvg,dwHas,dwHasSubs,dwHdSvg,dwHelp,dwHidden,dwIn,dwKindOf,dwLayerAbove,
+  dwLineSvg,dwListsText,dwLoaded,dwMasked,dwMidSvg,dwNoFrame,dwNoMax,dwNoMin,dwNum,dwObjFires,dwObjSvg,dwP,dwPaintGeo,
+  dwPaintObj,dwPer,dwPlan,dwPolyOf,dwPolySvg,dwPrevHtml,dwPropsPatch,dwPtab,dwPtabSet,dwPtsOf,dwPv,dwPwText,dwRange,
+  dwRebase,dwRefresh,dwRevert,dwRng,dwRoot,dwRoRefuse,dwRun,dwSaved,dwScene,dwSceneCache,dwSceneInner,dwSceneSvg,
+  dwSec,dwSensDef,dwSensUi,dwSet,dwSide,dwSig,dwSilSvg,dwSizeHtml,dwSoon,dwStateHtml,dwSteps,dwStripHtml,dwSubBack,
+  dwSubCreate,dwSubCtx,dwSubDel,dwSubFromUnit,dwSubHost,dwSubMenu,dwSubNew,dwSubOf,dwSubOkKey,dwSubOkLoad,dwSubOkOf,
+  dwSubOn,dwSubPick,dwSubProps,dwSubsEnsure,dwSubsOk,dwSubStep,dwSubToolDrop,dwSubTreeDel,dwSubTreeOn,dwSubUnits,
+  dwSubX,dwSync,dwThumb,dwTsp,dwVcProps,dwVcSec,dwWhenList,dwWhy,dwXY,facetHit,facetRowsHtml,isSubdetKind,
+  listsTabHtml,LST_COMBO_MS,LST_KINDS,LST_LAT,LST_PL,LST_SRC,LST_T,lstById,lstComboFetch,lstComboRows,lstCount,
+  lstEnsure,lstEnt,lstEntGet,lstEntLast,lstEntNm,lstEntOne,lstEntPath,lstEntriesCard,lstEntriesSrv,lstEntRow,
+  lstEntryOpts,lstEntText,lstKindOfDet,lstKindSet,lstNum,lstOf,lstOn,lstPick,lstPlateKeys,lstRowHtml,lstStore,
+  lstUsers,lstWhen,META_BASE,META_DEF,META_DRAFT,META_LBL,META_UNIT,metaDiffRows,metaDrop,metaPatch,metaQs,metaRebase,
+  metaSaved,metaVal,nn,NN_FILES,NN_PROC,NN_STDK,nnBase,nnCommit,nnD,nnDiffRows,nnFile,nnInit,nnPickText,nnProblem,
+  nnProcName,nnRevert,nnS,nnSlotOf,recExtList,recExtName,scopeBlockHtml,treeDetKinds};

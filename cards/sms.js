@@ -13,3 +13,9 @@ function smsFormBase(n){
 }
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
 cardRegister("sms",{screen:"sms",tabs:smsTabs,base:smsFormBase});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {cardRegister} from "../js/data-kinds.js";
+import {enabledToggleHtml} from "../js/net-poll.js";
+import {fld} from "../js/tree.js";
+import {bdg,card} from "../js/export-template.js";
+export {smsFormBase,smsTabs};

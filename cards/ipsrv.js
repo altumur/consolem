@@ -380,3 +380,37 @@ cardRegister("ipsrv",{screen:"ipsrv",tabs:ipsTabs,form:ipsForm,base:ipsFormBase}
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({ipsChanEnable,ipsConnSet,ipsFacet,ipsFacetClear,ipsFacetMore,ipsInputAdd,ipsInputDrop,ipsInputReset,ipsIoAll,
   ipsIoPoll,ipsRgEdit,ipsRowSw,ipsSendKey,ipsSendToggle,setNvrArch,setNvrRec});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {i18n,IPSUB,locName,lu,onEv,onReg,searchMatchCache,sel,tab,treeMatchCache,treeSel} from "../js/boot.js";
+import {cardRegister,devFld,handOf,kindCan,KINDS,nodeKind,NORM_RU,propLabel,typeIn} from "../js/data-kinds.js";
+import {hwFull,nodeFieldOff,pfa,xpropsEnsure,xpropsVals} from "../js/schema-forms.js";
+import {arch,bindArchServer,folderPathName,foldersOfDevice,isRecording,pinCamServer} from "../js/system-model.js";
+import {find,hwIdxDrop,ipsrvCameraVideoChannel,walk} from "../js/automation-server.js";
+import {cardClone,cardDraft,cardEnsureBase,cardFldVal} from "../js/drafts.js";
+import {devErr,devErrText,enabledToggleHtml,toggleNodeEnabled} from "../js/net-poll.js";
+import {escHtml,setD,toast} from "../js/nav-toasts.js";
+import {fldRo,treeLayout,treeLoad} from "../js/tree.js";
+import {bdg,card} from "../js/export-template.js";
+import {gear,plural} from "../js/tree-slices.js";
+import {childListCard,listQ,listSearchHtml} from "../js/tables.js";
+import {camConnVal,cardNoAddr,csChanged,csDl,csEditBtns,csEditOn,csGeoHtml,csHead,csIdentDrvFields,csIdentDrvRows,
+  csTabWrap,csWrap,deviceFoldersCardHtml,drvChanged,drvSchema,drvSecsHtml,drvVal,fldLbl,ipsLim,ipsModeSet,ipsPtz,
+  ipsReplaceErr,ipsSendOn,ipsSrvErr} from "../js/devices.js";
+import {facetHit,facetRowsHtml} from "../js/detectors.js";
+import {camStreams} from "../js/video.js";
+import {formBase} from "../js/server-props.js";
+import {ruleUsesFor} from "../js/rules.js";
+import {recModes} from "../js/found-filter.js";
+import {archChoicesFor,archChoicesNote,camRecModeSet,camReplicaSync,edgeStorage,edgeStorageCardHtml,ipsrvCameras,
+  recordModeLabel} from "../js/storage.js";
+import {catalogModels,comboModelHtml,comboVendorHtml,deviceIdentifierValue,devPassToggleBtn,isRtspVendor,
+  paint} from "../js/device-add.js";
+import {busyIds,busyRefuse,tsChk,tsHead,tsOn} from "../js/shell.js";
+import {bulkScopeFlip,bulkScopeSnap} from "../js/bulk-ops.js";
+import {cpVal,devParamDef,devParamErr,devParamRange} from "../js/queue.js";
+export {archChoicesForAll,IPS_DIMS,IPS_IO_KEY,ipsAddrText,ipsChanEnable,ipsChanEnsure,ipsChanHtml,ipsChanLast,
+  ipsConnSet,ipsEvsHtml,ipsEvsOn,ipsF,ipsFacet,ipsFacetClear,ipsFacetMore,ipsFOf,ipsForm,ipsFormBase,ipsGenHtml,
+  ipsInputAdd,ipsInputDrop,ipsInputReset,ipsInputsAllowed,ipsInputsHtml,ipsIoAll,ipsIoCount,ipsIoHtml,ipsIoPoll,
+  ipsIoProp,ipsIoProps,ipsKids,ipsLoading,ipsModeLine,ipsModelNameRow,ipsMore,ipsNewSeq,ipsRgDims,ipsRgEdit,ipsRgErr,
+  ipsRgList,ipsRgPair,ipsRgRaw,ipsRgSeen,ipsRowSw,ipsSendKey,ipsSendToggle,ipsTabs,mixedOf,nvrCanReplicate,
+  nvrRecCardHtml,setNvrArch,setNvrRec};

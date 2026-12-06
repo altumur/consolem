@@ -1267,3 +1267,59 @@ onReg({clearTblFilt,colReset,copyChip,flSaveCsv,lanArchGo,lanBindKeys,lanBulk,la
   lanMoreTog,lanParamSet,lanPick,lanPickAllOwner,lanPickNvr,lanPickPage,lanRecSet,lanRefresh,lanRuleFix,lanSaveCsv,
   lanSchedPick,lanSelSet,lanSetArch,lanSetChip,lanSetQ,lanSetRec,lanSort,lanStreamsRetry,lanUnbindChecked,
   lanUnbindKeys,listSetQ,setTblFilt});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,detSelSet,DEVICE_CSV_SPEC,DEVICE_STATUS_LABELS,i18n,ic,IPSUB,LB,locName,lu,onEv,onReg,onStart,
+  searchMatchCache,sel,sys,tblFilt,treeMatchCache,typeFocused,typeLater,uiLang} from "./boot.js";
+import {API,can,domains,handCam,handOf,hwVer,LIM,servers,textOf} from "./data-kinds.js";
+import {devicesCreate,devicesMutate,folderSetItems,nodeFieldOff,problemText,unitProps} from "./schema-forms.js";
+import {bridgeT} from "./subsystem-pages.js";
+import {arch,archById,archDomainId,archMainOk,archRowOk,archServer,bindArchServer,camAddArch,camArchs,camDropArch,
+  deviceDomain,devicePool,domainFolders,flatFolders,folderById,folderDomain,folderFullName,folderPath,folderPathName,
+  foldersOfDevice,SERVER_DOMAIN,serverArchives,setDevServer} from "./system-model.js";
+import {cameraTreeServer,domainOf,find,hwIdxDrop,ipsrvCameraVideoChannel,ipsrvOwnerNode,isUnallocated,serverById,srv,
+  walk} from "./automation-server.js";
+import {cardClone,cardDiff,cardDraft,cardRestoreNode,domainById} from "./drafts.js";
+import {addContext,isSvc} from "./net-poll.js";
+import {askAddWithoutCredentials,askConfirm,canMultiPick,escHtml,hlText,matchWords,missingDeviceCredentials,
+  queryWords,setD,toast} from "./nav-toasts.js";
+import {hwFlashLanding,pick,restoreView,viewState} from "./tree.js";
+import {bdg,card} from "./export-template.js";
+import {candRow,discStart,found,gear,pageRepaint,pagerHtml,pageSlice,pgAvg,plural,resetPage,
+  tableNode} from "./tree-slices.js";
+import {acfaTableHtml,LAN_REC_LAB,lanDevEnsure,lanDims,lanDomNoteHtml,lanFacetOn,lanFacetTab,lanFacetVals,
+  lanNoCamHtml,lanSrvTab} from "./devices.js";
+import {detTitle,fl,flFound,flHolder,flSt} from "./folders.js";
+import {facetHit,scopeBlockHtml} from "./detectors.js";
+import {camStreams} from "./video.js";
+import {chipsHtml,lanTabOpen} from "./server-props.js";
+import {ruleIdxDrop} from "./rules.js";
+import {schBlank,schById,schDlgOpen,schText} from "./schedules-modes.js";
+import {initDeviceWizard,setDeviceTab,stopDeviceSearch,wizd,wizdSet,ws} from "./journal.js";
+import {REC_MODES_ALL,recModes,recModesOf} from "./found-filter.js";
+import {archChoicesFor,autoRulesOn,camMotionDetEnsure,camRecGap,camRecModeSet,camRecMotionBind,camRecMotionDets,
+  camRecMotionRules,camRecRuleEnsure,camRecRuleList,camRecRuleName,camRecRuleOk,camReplicaSync,edgeStorage,
+  ipsrvCameras,recordModeLabel,recSchedules} from "./storage.js";
+import {comboHtml,deviceIdentifierValue,deviceNodeFromData,deviceResultCard,openW,paint,planAddedText,planFromLan,
+  planInDrawer,planRemark,planRepaint,renderDeviceWizard} from "./device-add.js";
+import {blockedId,tsBannerHtml,tsFixInd,tsOn,tsSet} from "./shell.js";
+import {modelOf,serverNameOf} from "./bulk-ops.js";
+import {toastAction} from "./queue.js";
+export {buildDeviceCsvText,childListCard,clearTblFilt,COL_ACT,COL_CHK,COL_DEF,COL_MAX,COL_MIN,COL_STEP,COL_STEP_BIG,
+  colApply,colEnsure,colFit,colHandleHtml,colKind,colMin,colReset,colResetHtml,colSet,colSync,colTblCls,colTblStyle,
+  colThStyle,colUser,colW,copyChip,copyChipHtml,csvEscapeCell,DEV_COLS,DEV_FOLDER_COLS,DEV_GROUPS,DEV_VIEW_CAMS,
+  devCellHtml,devColLabel,devCsvRowsText,devGroupVal,deviceCsvHeaders,deviceCsvLineFromObject,deviceCsvObjectFromNode,
+  devSortCmp,devStreamBy,devStreamTxt,exportRowsCsv,flSaveCsv,foundFieldsRepaint,IC_FIND,lan,LAN_CHIPS,LAN_COLS,
+  LAN_DEC,LAN_HW,LAN_REC_COLS,LAN_REC_SORT,lanAction,lanAddNew,lanArchGo,lanBind,lanBindKeys,lanBindOf,lanBulk,
+  lanBulkLabel,lanCamPending,lanCamsRowHtml,lanCamsView,lanCardBuild,lanCardHtml,lanCheckable,lanChecked,
+  lanCheckedKeys,lanCols,lanDetGo,lanDetsGo,lanDomainOf,lanDraftCams,lanDraftMode,lanEnsure,lanFarServer,lanFilter,
+  lanForTab,lanGroupHeadHtml,lanGroupSet,lanHasUnbind,lanHwDev,lanHwServer,lanInScope,lanIsArch,lanIsDomain,
+  lanIsFolder,lanIsPlace,lanMaterialize,lanModeName,lanMore,lanMoreOpen,lanMoreTog,lanNetRow,lanNetRowHtml,
+  lanNvrHeadHtml,lanOpenWizard,lanParamSet,lanPendCollect,lanPendIds,lanPick,lanPickable,lanPickAll,lanPickAllOwner,
+  lanPickNvr,lanPickPage,lanPrefill,lanQPaint,lanRecCellHtml,lanRecRowCells,lanRecSet,lanRecVals,lanRecWhyHtml,
+  lanRefresh,lanRepaint,lanRowArch,lanRowByKey,lanRowMode,lanRowRo,lanRows,lanRowsFlip,lanRowsSnap,lanRowX,lanRuleFix,
+  lanRuleLinks,lanSaveCsv,lanSchedHtml,lanSchedPick,lanSearch,lanSearchSet,lanSeen,lanSelBarHtml,lanSelMode,lanSelSet,
+  lanSetArch,lanSetCamMode,lanSetChip,lanSetQ,lanSetRec,lanSetRows,lanSmooth,lanSnap,lanSort,lanSrvKbds,
+  lanSrvOtherRow,lanStopSearch,lanStreamRd,lanStreamsEnsure,lanStreamsNote,lanStreamsRetry,lanStreamTok,lanSysDevices,
+  lanSysRowHtml,lanTargetHtml,lanTargets,lanUnbind,lanUnbindChecked,lanUnbindKeys,lanVideoDev,lanViewHtml,lanWizard,
+  legacyClipboard,listBodyHtml,listCard,listFound,listQ,listSearchHtml,listSetQ,matchTbl,nodeOffByField,
+  periphStateWord,repaintTbl,resolveGroupIdFromName,setTblFilt,tblFiltPaint,tblPageKey,writeClipboard};

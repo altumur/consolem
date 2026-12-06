@@ -997,3 +997,52 @@ onReg({dcAll,dcCamToggle,dcCancel,dcDock,dcEnabled,dcFacet,dcFacetClear,dcFacetM
   dcGripReset,dcItemToggle,dcMin,dcQ,dcRecLen,dcResume,dcRuleAdv,dcRulePick,dcRuleSet,dcRun,dcSetReset,dcStepGo,
   dcWhatType,dcZoneCopy,dcZoneNext,dcZonePick,detCreateOpen,dzAskEnd,dzAskPrev,dzCopy,dzCopyApply,dzFromSel,dzNext,
   dzSaveNext,wzCancel,wzClose,wzDocks,wzResume});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,i18n,ic,locName,lu,onEv,onReg,open,rule,searchMatchCache,treeAnchorSet,treeMatchCache,treeSel,typeFocused,
+  typeLater,WIZ} from "./boot.js";
+import {API,DET_AK,DET_AK_EV,DET_KIND_CODE,DET_KIND_RU,detAkClash,detAkClashText,detAkEvText,detAkOn,detSrvOf,handCam,
+  handOf,LIM,servers} from "./data-kinds.js";
+import {devicesMutate,hwAddRow,hwEnsure,hwFullAll,problemText} from "./schema-forms.js";
+import {archKindName,foldersOfDevice,nodeDomainId,ruleRefCovers,rules} from "./system-model.js";
+import {autoVer,cam,DET_TYPES,domainOf,find,ruleBody,ruleHistLoad,ruleSave,srv,walkAll} from "./automation-server.js";
+import {domainById} from "./drafts.js";
+import {hasNoSignal,openAddServers,treeIconHtml} from "./net-poll.js";
+import {askConfirm,crumbTitle,escHtml,matchesText,setApp,toast,walkSliceObjects,wizOpen} from "./nav-toasts.js";
+import {pick} from "./tree.js";
+import {plural} from "./tree-slices.js";
+import {camDetectors,detNodeOf,ZONE_SHAPES,zoneDraw,zoneDrawSet,zoneShapeSvg,zoneText} from "./folders.js";
+import {detKindPick,detNeedsLine,detOpen,detRows,detToCam,dl,DW_CODES,DW_SIZE,dwArcHtml,dwC,dwChips,dwClone,
+  dwDetProps,dwDiffRows,dwFineHtml,dwFromUnit,dwHas,dwHelp,dwKindOf,dwNoMax,dwNoMin,dwPwText,dwSec,dwSizeHtml,
+  dwWhenList,facetHit,facetRowsHtml} from "./detectors.js";
+import {liveFrameHtml,liveSync} from "./video.js";
+import {ACT_ADD,actDeclared,ACTION_KINDS,actionKind,actionLabel,addBarHtml,condRowHtml,ctlKind,detTrig,matchKey,
+  refMake,refParts,rnw,rnwSet,RULE_NEW_STEPS,RULE_STARTS,ruleActAdd,ruleArchOpts,ruleClone,ruleDiffLive,ruleEdit,
+  ruleFieldShown,ruleGoRule,ruleHasEnds,ruleIssues,ruleNewAct,ruleNewRender,ruleNewReturn,ruleNewStartDef,ruleNow,
+  ruleRefField,ruleSrcOk,srcDeclared,thenListHtml,triggerKind,triggerLabel} from "./rules.js";
+import {ACC_ME,accData,accRole,accUG,accUser} from "./access-roles.js";
+import {ACC_CG,ACC_CT,ACC_IMP,ACC_UD,ACC_WZ,accCat,accCg,accCgRender,accCgSet,accCt,accCtRender,accCtSet,accDrawer,
+  accDrawerClose,accDrawerOpen,accIm,accImpRender,accImSet,accUd,accUdRender,accUdSet,accUgd,accUgdSet,accUgPaint,
+  accWz,accWzRender,accWzSet} from "./access-groups.js";
+import {closeWizard,wizd,wizdSet,ws,wsSet} from "./journal.js";
+import {an,AN_STEPS,anSet,renderArchNew} from "./storage.js";
+import {addPlan,DEV_STEPS,OBJ_STEPS,paint,planClear,planHeadOpen,planInDrawer,SRV_STEPS,wizObjGrab,
+  wizObjShow} from "./device-add.js";
+import {blockedId,busyIds,selMode,selModeSet} from "./shell.js";
+import {bulkScopeNodes,bulkStats,closeBulkModal,mkOp,modelOf,openBulkModal,serverNameOf} from "./bulk-ops.js";
+import {bq,bulkRun} from "./assistant.js";
+import {toastAction} from "./queue.js";
+import {CBX_MIN} from "./long-list.js";
+export {dc,DC_COLS_KEY,DC_KEY,DC_SET_K,DC_STEPS,DC_V,dcActKey,dcActNew,dcAll,dcCamToggle,dcCancel,dcCols,dcColsSave,
+  dcColsStyle,dcCreateBody,dcCreateBody0,dcCustom,dcCustomRule,dcDims,dcDock,dcDrop,dcEnabled,dcFacet,dcFacetClear,
+  dcFacetMore,dcFiltered,dcFit,dcFitAt,dcFresh,dcFrz,dcFrzApply,dcFrzHtml,dcGeo,dcGripDown,dcGripHtml,dcGripKey,
+  dcGripReset,dcGripSet,dcGs,dcHasWork,dcItemName,dcItemRow,dcItemToggle,dcKindOfKey,dcLoad,dcMin,dcNeedsLine,
+  dcNoEvHtml,dcPeek,dcPickMiss,dcPlan,dcPrune,dcQ,dcQPaint,dcRecDefault,dcRecHtml,dcRecLen,dcResume,dcRows,dcRowsOf,
+  dcRuleAdd,dcRuleAdv,dcRuleCands,dcRuleCreate,dcRuleHtml,dcRuleOk,dcRulePick,dcRuleServer,dcRuleSet,dcRuleWhen,dcRun,
+  dcSave,dcSet,dcSetBody,dcSetFtHtml,dcSetFtPaint,dcSetHtml,dcSetPlanHtml,dcSetReset,dcSetRows,dcShapes,dcStepGo,
+  dcStepKey,dcSteps,dcSummary,dcTemplates,dcTrigs,dcUniverse,dcVirtBase,dcVirtHit,dcVirtModel,dcVirtNode,dcVirtRoot,
+  dcVirtSoon,dcWhatFilter,dcWhatType,dcWhy,dcZoneCopy,dcZoneEnter,dcZoneNext,dcZoneOf,dcZonePick,dcZoneSet,
+  dcZoneTargets,detCams,detCreateOpen,detNeedsLineKind,dz,dzAsk,dzAskEnd,dzAskPrev,dzBarHtml,dzCopy,dzCopyApply,
+  dzCopyScope,dzDrafted,dzEnd,dzFromSel,dzGo,dzNext,dzOn,dzPrev,dzSameShape,dzSave,dzSaveNext,dzSet,dzStart,dzZone,
+  renderDetCreate,WZ_SECRET,WZ_SIZES,wzBarHtml,wzCancel,wzCancelQuiet,wzClose,WZD,wzdAdd,wzDock,wzDockFlash,wzDocks,
+  wzDrop,wzErrSum,wzFit,wzFitSt,wzFootHtml,wzKey,wzMem,wzPack,wzPaintBm,wzPaintDr,wzPeek,wzResume,wzSave,wzSize,
+  wzStart,wzToolsHtml};

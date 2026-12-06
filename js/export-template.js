@@ -988,3 +988,56 @@ onReg({addSubfolder,card,cardMore,clearFolder,ctxRename,deleteFolder,deleteTreeN
   toggleDom,toggleMainFull,toggleNode,togglePropsIpsOpen,toggleSrv,treeCtx,treeRowCtx,treeToggleId,vis,xpApply,
   xpBlocksDefault,xpBoxNum,xpColorText,xpDomSet,xpDown,xpFile,xpFileOff,xpFileUndo,xpFocus,xpKey,xpPick,xpReset,xpSet,
   xpZoomClose,xpZoomKey,xpZoomMask,xpZoomOpen});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,CHEV_BTN,detSrvObj,group,i18n,ic,ict,locName,lu,onEv,onFn,onReg,open,OPT_GROUPS,propsIpsOpen,
+  searchMatchCache,sel,selFolder,selFolderSet,selSet,slice,STAR_OFF,STAR_ON,statusFilts,sys,sysOpts,tabSet,
+  treeMatchCache,treeRenameFieldSet,treeRenameId,treeRenameIdSet,treeSel,tview,TW_OPEN,TW_SHUT,uiLang,
+  WIZ} from "./boot.js";
+import {API,can,canCreateKind,canDeleteKind,canDeleteNode,cardFn,domains,folderNode,handCam,handOf,hwApplyUnit,hwVer,
+  isSchemaNode,isUnitNode,kindCan,KINDS,kindToCreate,nodeKind,typeIn,unitRec,unitsAll,unitsCreate,
+  unitsStepsNow} from "./data-kinds.js";
+import {folderClear,formAllCtxItem,hwApplyFolder,hwApplyServer,hwRemoveFolder,nodeFieldOff,problemText,schemaAddBtn,
+  treeHidQ,unitAbsentMeta,unitProps} from "./schema-forms.js";
+import {bridgeT} from "./subsystem-pages.js";
+import {DOMAIN_TAB_NEEDS,domainArchives,folderById,folderDomain,folderParent,folders,foldersOfDevice,needsMet,
+  serverArchives,serverCameras,serverGpu,srvAddItem,srvLicWhy,volById} from "./system-model.js";
+import {ACFA_NODE_IDS,cam,domainOf,find,hwIdxDrop,ipsrvOwnerNode,isUnallocated,kids,resetUnallocDisplay,
+  serverlessDevices,unallocDomainOf,unallocId,unallocNode} from "./automation-server.js";
+import {canDeleteDomain,draftDelSentence} from "./drafts.js";
+import {canToggleEnabled,DEV_ERR,devErr,domainServerCount,expandTo,filtKey,hasNoSignal,hasSliceContext,hasTreeIn,
+  infraNoSignalLabel,inSlice,ipsTreeKids,isSignalOnly,isSvc,matchesStatus,nodeStatus,selfInView,sliceParentClass,
+  sliceParentCount,treeKids,treeKind,treeRowIcon,treeRowMeta,treeStatusSlot} from "./net-poll.js";
+import {askConfirm,autoExpand,canMultiPick,closeDomainPop,closeTreeCtx,displayNameHtml,escHtml,mainHd,matchesSearch,
+  qval,resetTreeSel,sameCtx,selCtx,selRowPick,setD,toast,treeAttrTags,treeCntHtml,treeNameCell,treeRenameDraftSet,
+  treeRowHi,treeRowPick} from "./nav-toasts.js";
+import {canFav,FAV_NODE,filtDoneAll,fs,isFav,paintMain,pick,renderFavs,renderTree,sliceUnread,treeActsBind,treeCount,
+  treeMoreRow,treeTail} from "./tree.js";
+import {archTbl,arow,dwTreeDet,folderDeviceIds,gear,gpurow,norow,plural,recordedCameraAny,recordedCameraRows,
+  serverOtherDevices,tabOpen} from "./tree-slices.js";
+import {tctxWhy,unallocAddable} from "./devices.js";
+import {canFolderMove,canFolderPick,cutBuf,pasteWhy,tfFolders,zoneDrawSet} from "./folders.js";
+import {detKindChk,detKindPick,detListOn,dl,dwHasSubs} from "./detectors.js";
+import {detCreateOpen,dz,dzAsk,dzSet} from "./detector-wizard.js";
+import {lv,mvCan} from "./video.js";
+import {form} from "./server-props.js";
+import {rulePresetFor} from "./schedules-modes.js";
+import {OPT_OBSERVED,optSame,optShownDomains} from "./access-groups.js";
+import {flashSetting,optDpLoad,optPaint,optScopeLine} from "./system-pages.js";
+import {volDelWhy} from "./storage.js";
+import {deviceIdentifierValue,paint} from "./device-add.js";
+import {bulkSelNodes,busyRefuse,rcByKey,rcFocusFirst,rcMark,rcNative,rcPoint,rcShow,SEL_IC,selChkClick,selDescendants,
+  selMode} from "./shell.js";
+import {asstFileSize,bulkBusyGuard} from "./assistant.js";
+import {confirmDeleteNodes,delRefuse,pendingDelHas,scheduleDelete} from "./queue.js";
+export {addSubfolder,addTreeLabel,bdg,bindTreeDbl,canInspectorAdd,canRenameShort,canTreeCtx,canTreeCtxAdd,
+  canTreeCtxDelete,canWizardAdd,card,cardMore,cardMoreBtn,clearFolder,ctxRename,deleteFolder,deleteTreeNode,
+  detDeleteBtn,drow,favCardBtn,folderAdded,folderCreate,fullCardBtn,inspectorAddBtn,inTreeView,ipsrvObjTreeHtml,
+  lanHost,mainFull,nrow,openTreeCtx,rcDetAdd,rcDetKind,rcGoItems,rcRun,rcSliceItems,refreshUnalloc,renameWhy,rowLevel,
+  setMainFull,srow,svcrow,tctxDanger,tctxFolderIcon,tctxItem,tctxNewTabIcon,tctxPlusIcon,tctxSearchIcon,tctxSep,
+  tctxStarIcon,toggleDom,toggleMainFull,toggleNode,togglePropsIpsOpen,toggleSrv,treeChevron,treeCtx,treeCtxAttr,
+  treeDblToggle,treeExpandMeta,treeKeyNav,treePickEl,treeRowCtx,treeRowIndex,treeRowsEls,treeToggleId,urow,vis,
+  XP_BLOCK_IDS,XP_BLOCKS_10,XP_BOX_N,XP_FILE,XP_FILE_MAX,XP_STYLE_N,xpApply,xpBlocksDef,xpBlocksDefault,xpBox,
+  xpBoxNum,xpBoxSet,xpBusy,xpColorText,xpCur,xpDiff,xpDomain,xpDomId,xpDomSet,xpDown,xpDraft,xpDrafts,xpErr,xpFile,
+  xpFileHtml,xpFileOff,xpFileUndo,xpFileUrl,xpFocus,xpFonts,xpFontText,xpFootHtml,xpFormHtml,xpImgErr,xpImgWatch,
+  xpKey,xpLink,xpLinkAsk,xpLinkBad,xpLinkExp,xpNum,xpPick,xpPosHtml,xpPosText,xpPre,xpProblem,xpReset,xpRoot,xpSchema,
+  xpSel,xpSel1,xpSet,xpSheetHtml,xpSrv,xpUI,xpUrl,xpZoom,xpZoomClose,xpZoomKey,xpZoomMask,xpZoomOpen,xpZoomPaint};

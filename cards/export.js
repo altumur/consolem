@@ -23,3 +23,14 @@ function expFormBase(n){
 }
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
 cardRegister("export",{screen:"export",tabs:expTabs,base:expFormBase});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {i18n,onEv} from "../js/boot.js";
+import {cardRegister,nodeKind} from "../js/data-kinds.js";
+import {pfw} from "../js/schema-forms.js";
+import {CARD_PW_FLD,cardFldOrig,cardFldVal} from "../js/drafts.js";
+import {enabledToggleHtml} from "../js/net-poll.js";
+import {escHtml} from "../js/nav-toasts.js";
+import {fld,sl} from "../js/tree.js";
+import {bdg,card} from "../js/export-template.js";
+import {spBtn} from "../js/storage.js";
+export {expFormBase,expTabs,fldSp};

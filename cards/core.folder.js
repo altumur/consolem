@@ -11,3 +11,7 @@ function flTabs(n){return[]}
 function flFormBase(n){return folderCardHtml(n)}
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
 cardRegister("core.folder/1",{screen:"folder",tabs:flTabs,base:flFormBase});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {cardRegister} from "../js/data-kinds.js";
+import {folderCardHtml} from "../js/folders.js";
+export {flFormBase,flTabs};

@@ -880,3 +880,56 @@ function lnkCancel(opId,uid){
 }
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({archById,folderById,folderParent,lnkCancel,serverCameras,srvLicOpen,volById,volSizeLive});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,APPS_LIST,appSet,domainFilter,i18n,ic,kindsViewHas,locName,lu,onEv,onReg,sel,sys,sysOpts,sysOptsEN,
+  sysOptsRU,sysSet,tab,uiLang} from "./boot.js";
+import {API,can,canWrite,domains,handCam,handOf,hwVer,IDX_GUARD,inFolders,KINDS,LIM,profileKinds,REF_LAST,
+  SERVER_DISKS,servers,TB,textOf,typeIn,unitRec,unitsByIds} from "./data-kinds.js";
+import {hwAddRow,hwEnsure,hwReloadSoon,kindFieldOff,problemText,profHideSet,treeHidQ,treeKeepIds,
+  unitFieldAbsentOff} from "./schema-forms.js";
+import {bridgeT} from "./subsystem-pages.js";
+import {cam,domainOf,find,findMemo,fireAdd,hwIdxGet,idxGuard,ipsrvOwnerNode,path,placeInDomain,serverById,srv,
+  unallocDomainOf,walk,walkAll} from "./automation-server.js";
+import {cardBase,domainById} from "./drafts.js";
+import {escHtml,qval,setD,toast} from "./nav-toasts.js";
+import {fs,paintMain,renderTreeSoon} from "./tree.js";
+import {tctxItem,tctxPlusIcon} from "./export-template.js";
+import {gear,learnShown,plural} from "./tree-slices.js";
+import {camDetectors} from "./folders.js";
+import {wzDock,wzSave} from "./detector-wizard.js";
+import {licGoAll,srvPortOf} from "./server-props.js";
+import {actionKind,condKind,condLabel,ctlBranches,refBroken,refIsGroup,refNode,refNodes,RULE_DEVTYPES,ruleAncestors,
+  ruleDaysText,ruleMuteAt,ruleMuteTill,triggerKind} from "./rules.js";
+import {schActive,umCurrent,umHits,umSchedAt} from "./schedules-modes.js";
+import {ACC_MESet,accLastSet,accSetSnapshot,accSkeleton,ME_SERVERSet} from "./access-roles.js";
+import {sysUI} from "./system-pages.js";
+import {closeWizard,LOG_ROWS,logRow,wizd} from "./journal.js";
+import {recModesOf} from "./found-filter.js";
+import {an,camReplicaSync,protoRecText,volRec} from "./storage.js";
+import {srvDid,wd} from "./device-add.js";
+import {opBusyPaint,opRunning} from "./shell.js";
+import {promptClock} from "./assistant.js";
+import {opKey,opWait} from "./queue.js";
+export {ACC_EMPTY,accDenied,accDeniedSet,accDown,accDownSet,accPolicy,accPolicyLoad,accPolicyQueue,accPolicySet,
+  accPolicyVer,accRetrying,accRetryingSet,anMode,APP_SECTION,appEnsureShown,appLabel,appLoad,appOn,appSectionOf,
+  appsFor,appsNoneUI,appsShown,appVisible,arch,ARCH_ADDR_DESC,ARCH_AUTO_HINT,ARCH_DESC,ARCH_KIND_NONE,ARCH_LABEL,
+  ARCH_MODE_RU,ARCH_TAG,archAddr,archById,archCameras,archCamIds,archCamsLoad,archDiskLabel,archDomain,archDomainId,
+  archIcon,archIconKey,archIsNetwork,archKind,archKindDesc,archKindLabel,archKindName,archKindTag,archMainOk,
+  archModeOpts,archNoCams,archOwner,archRowOk,archServer,archSize,archSizeTb,archSpec,archUsed,archVols,archVolsOn,
+  bindArchServer,camAddArch,camArchs,camDropArch,camSrvId,camWritesTo,CAPS_SECTIONS,CAPS_SECTIONSSet,clockText,
+  CLOUD_PROVIDERS,cloudLabel,detectorsOnServer,detServerId,DEVICE_DOMAIN,deviceDomain,devicePool,diskFreeTb,diskUse,
+  DOMAIN_TAB_NEEDS,domainArchives,domainFolders,flatFolders,fmtTb,folderAddDevice,folderById,folderDeviceNodes,
+  folderDomain,folderFullName,folderParent,folderPath,folderPathName,folders,foldersOfDevice,gbOf,gpuCameras,gpuId,
+  gpuNode,isRecording,journalLoad,kindOf,licenses,licErr,licErrSet,licLoad,licLoaded,licLoadedSet,licReady,
+  licReadySet,lnkAdopt,lnkAt,lnkBlockHtml,lnkBusy,lnkCancel,lnkEnsure,lnkFinish,lnkHas,lnkHost,lnkLoad,lnkName,
+  lnkOnEvent,lnkPaint,lnkResolve,lnkRows,lnkSince,lnkWait,LOG_KIND_RU,logLoaded,matchesDomain,needsMet,nodeDomainId,
+  nofolderId,nofolderNode,pinCamServer,refArchKinds,refArchKindsSet,ruleActs,ruleChecksAbove,ruleChecksFor,ruleClock,
+  ruleCondCheck,ruleDevDown,ruleEventDevices,ruleFireRun,ruleFires,ruleFireSeq,ruleFireSeqSet,ruleItems,ruleListAt,
+  ruleOffNow,ruleParsePath,ruleRealFires,ruleRefCovers,ruleRefItems,rules,ruleStepDevices,ruleThenAt,ruleThenList,
+  ruleTimeIn,ruleTplCat,ruleTplCheckVars,ruleTplFill,ruleTplNames,ruleTplUnknown,ruleVarsOf,scopedDomains,
+  SERVER_DOMAIN,SERVER_GPU,serverArchives,serverCameras,serverDisks,serverGpu,serverPinned,serverPinnedSet,
+  setDevServer,sizeTb,srvAddItem,srvLic,srvLicAgain,srvLicFree,srvLicLoad,srvLicN,srvLicOpen,srvLicOver,srvLicP,
+  srvLicPaint,srvLicRead,srvLicReason,srvLicSoon,srvLicT,srvLicWhy,SYS_PAGE_NEEDS,sysOptsApply,sysPageShown,sysTz,
+  sysTzSet,TPL_VARS,treeFolderNodes,treeFoldersOf,treeHidQIn,unfolderedDevices,unrecordedCameras,VOL_BIG_TB,
+  VOL_STATES,volById,volDesc,volLabel,volLabelOf,volNum,volSizeLive,volSizeMsg,volSizeProblem,volSizeStr,volStateText,
+  volUnit,walkFolders};

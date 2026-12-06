@@ -975,3 +975,46 @@ onReg({cloudConnect,cloudOff,cloudSet,cloudSite,cloudTok,cloudTokKey,cloudUrl,cl
   licWzApply,licWzDom,licWzDomQ,licWzGo,licWzLim,licWzNoLim,licWzOpen,licWzPick,licWzRender,licWzReq,licWzReqAgain,
   licWzReqSet,licWzSerial,licWzSet,opRedo,opRevert,optAlign,optBool,optDur,optKind,optLimitOff,optReset,
   optSearchClear,optSet,wizKbModelSet,wizKbPortSet});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,domainFilter,domainFilterSet,i18n,locName,logFilt,lu,onEv,onReg,onStart,open,OPT_GROUPS,sel,selSet,
+  statusFilts,sys,sysOpts,tab,tabSet,WIZ} from "./boot.js";
+import {API,can,domains,handOf,handScreen,hwApplyUnit,hwVer,kindProps,KINDS,kindText,LIM,nodeKind,propLabel,textOf,
+  unitRec,unitsAll,unitsByIds,unitsStepsNow,wizKind} from "./data-kinds.js";
+import {problemText,unitProps} from "./schema-forms.js";
+import {accPolicy,accPolicySet,clockText} from "./system-model.js";
+import {cam,find,refEvents,srv,walkAll} from "./automation-server.js";
+import {applyFiltersFromState,askConfirm,escHtml,goApp,hlText,mainHd,matchesText,qval,renderDomainMenu,
+  toast} from "./nav-toasts.js";
+import {hwFlashLanding,paintMain,pickDomain} from "./tree.js";
+import {card,xpUI} from "./export-template.js";
+import {gear,plural} from "./tree-slices.js";
+import {drvSolve,drvUnitSchema} from "./devices.js";
+import {wzBarHtml,wzdAdd,wzDrop,wzFootHtml,wzPaintBm,wzStart} from "./detector-wizard.js";
+import {chipsHtml,EVENT_RU,listToggled} from "./server-props.js";
+import {accFlash} from "./access-roles.js";
+import {OPT_OBSERVED,OPT_PAGE_G,optDomStore,optNorm,optSame,optShownDomains,optVal,optWsSave,optWsStore,
+  settingHighlight,settingHighlightSet,SETTINGS} from "./access-groups.js";
+import {logUI,pjActorName,wizd,ws} from "./journal.js";
+import {spBtn} from "./storage.js";
+import {comboHtml,paint,wd} from "./device-add.js";
+import {navMark,opFollow} from "./shell.js";
+import {closeBulkModal} from "./bulk-ops.js";
+import {toastAction} from "./queue.js";
+import {cbx,CBX_MIN} from "./long-list.js";
+export {CLOUD_STUB,CLOUD_URL,cloudCard,cloudChip,cloudConnect,cloudForm,cloudOf,cloudOff,cloudProxyText,cloudSet,
+  cloudSite,cloudSt,cloudTok,cloudTokKey,cloudUI,cloudUrl,cloudUrlKey,cloudUrlNorm,flashSetting,kbActName,kbBind,
+  kbCapOff,kbCapStop,kbCatalog,kbDefault,kbErrText,kbFill,kbNode,kbOnKey,kbPlanRows,kbS,kbSame,kbWizFields,kbWizKind,
+  kbWizModel,kbWizNameDef,kbWizOn,kbWizRead,LIC_FEATS,LIC_KEYS,LIC_LABELS,LIC_NAMES,LIC_PRODUCTS,licBar,licCard,
+  licData,licDays,licDelKey,licDomList,licDomRow,licDoms,licDomSig,licDomUse,licDownload,licEdChip,licErrText,
+  licFeatName,licFeatOrder,licFeatRow,licFromApi,licGoHw,licGoKey,licIssues,licKeyName,licKeyOf,licKeys,licKeysErr,
+  licKeysLoad,licKeysP,licKeysPSet,licKeysRetry,licKeysSt,licKeysStSet,licLimObj,licLoadKey,licLoadN,licOpen,licOwn,
+  licOwnHtml,licOwnNames,licPatchBody,licRepaint,licRepaintAll,licRestore,licRmAll,licRmDom,licRmHtml,licSaveFile,
+  licShowCams,licShownKeys,licSnap,licSnapOne,licSnapVer,licStateChip,licSync,licToggle,licTot,licUI,licUndel,
+  licWrite,licWzActivate,licWzApply,licWzDom,licWzDomQ,licWzGo,licWzLim,licWzNoLim,licWzOpen,licWzPick,licWzRender,
+  licWzReq,licWzReqAgain,licWzReqSet,licWzSerial,licWzSet,logOps,logOpsLoad,lw,LW_STEPS,lwChanges,lwDomsHtml,lwKey,
+  lwKeyHtml,lwKeyOk,lwLim,lwLimHtml,lwLimOk,lwLiveHtml,lwOffHtml,lwPickHtml,lwReach,lwRevHtml,lwSame,lwSet,lwSrcs,
+  lwSum,lwTotals,lwUnit,opActsHtml,opChain,opRedo,opRevert,opRevertToast,opRoot,opRow,OPT_CUSTOM,OPT_DUR,OPT_NOTE,
+  optAlign,optApply,optBadges,optBool,optControl,optDpAsked,optDpGet,optDpLoad,optDpPatch,optDpPut,optDpQueue,
+  optDpReady,optDpSchema,optDpSync,optDpVal,optDur,optDurText,optDurUnit,optHit,opTitle,optKind,optLimitOff,
+  optPageHits,optPaint,optReset,optResetLink,optRow,optScopeLine,optSearchClear,optSet,optTargets,optText,
+  refEventLabel,sysUI,wizKbModelSet,wizKbPortSet};

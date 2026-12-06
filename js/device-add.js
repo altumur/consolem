@@ -3416,3 +3416,117 @@ onReg({addSplitMenu,changeManualChannels,changeManualInputs,changeManualType,cha
   setFoundMode,setManualIpMode,toggleCsvAll,toggleCsvFiltPop,toggleCsvRow,toggleCsvSelOnly,toggleDeviceSelected,
   toggleDevPassVisibility,toggleIpPick,toggleIpPickAll,toggleIpRow,toggleSelectAllVisible,upd,updateManual,
   updateManualChannelUrl,wizBack,wizCancel,wizParentSet,wizPlace,wizSendToggle,wizStepGo,wizSvcTakenRead,wnx});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {_lastApp,_lastAppSet,app,asideW,BULK_NAME_TEMPLATES,CHEV_BTN,CSV_HEADER_TO_KEY,csvRecordKey,DEV_VIEW_MODES,
+  DEVICE_CATALOG,DEVICE_MODELS,DEVICE_STATUS_LABELS,domainPop,filtPop,i18n,ic,isDefaultDeviceName,LB,locName,lu,onEv,
+  onFn,onReg,open,searchMatchCache,sel,selFolder,selSet,setAsideWidth,sys,tabSet,treeMatchCache,typeFocused,typeLater,
+  WIZ} from "./boot.js";
+import {ACS_TYPES,API,can,canAdd,canCreateKind,DET_KIND_RU,domains,handCam,handOf,hasStreams,hwStreamsRead,hwVer,
+  inFolders,kindAction,kindActionOn,kindHasProp,kindProps,KINDS,kindToCreate,nodeKind,NORM_RU,propLabel,
+  screenActionKind,screenActionOn,servers,sfEntries,sfErrText,sfFieldHtml,sfPointer,sfWidget,textOf,typeIn,unitRec,
+  unitsAll,unitsCreate,wizKind} from "./data-kinds.js";
+import {devicesCreate,folderChange,hwApplyServer,hwFullAll,pluginDomainOk,pluginKindsUnder,
+  problemText} from "./schema-forms.js";
+import {bridgeT} from "./subsystem-pages.js";
+import {appsNoneUI,appsShown,arch,archById,archDomainId,archKindLabel,archMainOk,bindArchServer,deviceDomain,
+  devicePool,DOMAIN_TAB_NEEDS,domainArchives,flatFolders,folderById,folderDomain,folderPathName,lnkHas,lnkHost,
+  needsMet,nodeDomainId,nofolderId,SERVER_DOMAIN,serverArchives,setDevServer,srvLicLoad,srvLicReason,
+  srvLicWhy} from "./system-model.js";
+import {askFingerprints,cam,find,ipsrvBaseIdentifier,ipsrvCameraVideoChannel,ipsrvOwnerNode,isUnallocated,path,
+  placeInDomain,resetUnallocDisplay,serverById,serversAssign,srv,unallocDisplayList,walk,
+  walkAll} from "./automation-server.js";
+import {cardDiff,cardDraft,domainById,draftsParked} from "./drafts.js";
+import {addContext,allocatedServers,intToIp,IP_SCAN_LIMIT,ipToInt,openAddServers,openNode,parseIpTargets,
+  probeLabel} from "./net-poll.js";
+import {aside,askAddWithoutCredentials,askConfirm,escHtml,hlText,matchWords,missingDeviceCredentials,
+  missingManualCredentials,normText,placeDomainPop,placeFiltPop,queryWords,renderRail,setApp,syncGoInput,
+  syncHeaderLoad,toast,wizOpen} from "./nav-toasts.js";
+import {fld,fs,hwFlashLanding,mainSeen,renderFavs,renderTree,renderTreeSoon,restoreView,syncDomainChrome,
+  viewState} from "./tree.js";
+import {lanHost,refreshUnalloc,tctxItem,tctxPlusIcon,vis,xpZoom,xpZoomClose} from "./export-template.js";
+import {found,gear,learnUI,pagerHtml,pageSlice,plural,resetPage} from "./tree-slices.js";
+import {buildDeviceCsvText,lan,lanBindOf,lanDomainOf,lanIsFolder,lanNetRow,lanOpenWizard,lanPrefill,lanSysDevices,
+  lanTargets,listFound,listQ,listSearchHtml,resolveGroupIdFromName} from "./tables.js";
+import {drvSolve} from "./devices.js";
+import {flReadBranch} from "./folders.js";
+import {lstById,lstComboFetch,lstComboRows,lstEntOne,lstEntPath,lstStore} from "./detectors.js";
+import {wzBarHtml,wzCancel,wzDock,wzDrop,wzFit,wzFitSt,wzSave,wzSize,wzStart,wzToolsHtml} from "./detector-wizard.js";
+import {cvSrvOk,expUI} from "./video.js";
+import {posDrivers,unitOptionsOf} from "./server-props.js";
+import {ruleGoRule,ruleGuard,ruleIdxDrop,rulesUI} from "./rules.js";
+import {hdModePaint,schById} from "./schedules-modes.js";
+import {accUI} from "./access-roles.js";
+import {taken} from "./access-groups.js";
+import {kbWizFields,kbWizNameDef,kbWizOn,kbWizRead,sysUI} from "./system-pages.js";
+import {addressDeviceDuplicate,closeWizard,configuredDevices,deviceArchiveWarning,deviceTarget,deviceTemplates,
+  deviceViewMode,devListToTop,initDeviceWizard,logUI,pjaHdSync,wizardFolder,wizd,wizdSet,ws,
+  wsSet} from "./journal.js";
+import {applyFoundAuth,devAddedActionsHtml,devClock,devErrSentence,devFilterBlockHtml,devFilterHot,deviceAddModes,
+  deviceAddParamsHtml,deviceFilterMatch,deviceSearchWhereHtml,deviceSelectedOnlyActive,deviceWizardTitle,
+  devRowActions,devSearchEta,foundConnectionError,foundModelField,foundVendorField,hasLinkedArchive,lanArchFixed,
+  listDeviceResults,onDeviceFiltOutside,refreshDeviceSearch,visibleDeviceResults,
+  wizArchList} from "./found-filter.js";
+import {autoRulesOn,camRecMotionRules,camRecRuleCreate,camRecRuleOk,recordModeLabel,recSchedules} from "./storage.js";
+import {cpKind,modelOf} from "./bulk-ops.js";
+import {bq} from "./assistant.js";
+import {cp,opKey,toastAction} from "./queue.js";
+export {acfaServerOn,addAllFoundDevices,addFoundDevice,addManualDevice,addPlan,addProbedServers,addrScheme,
+  addSelectedFoundDevices,addSplitBtn,addSplitItems,addSplitMenu,asideDrag,autopopulateIpsrvChildren,catalogHas,
+  catalogModels,catalogOf,catalogVendors,changeManualChannels,changeManualInputs,changeManualType,changeManualVendor,
+  chooseAdd,clearDeviceSelection,cloneIpsrvChildDevices,combo,COMBO_MAX,comboArchHtml,comboArchNote,comboBlur,
+  comboClick,comboClose,comboCommit,comboFind,comboFolderHtml,comboGroupHtml,comboHtml,comboInput,comboKey,comboLabel,
+  comboModelHtml,comboMove,comboOnScroll,comboOpen,comboOptions,comboPick,comboPlace,comboPop,comboRebind,comboRender,
+  comboSettle,comboVendorHtml,commitManualDevice,CSV_STATUS_LABELS,csvColMapFromHeader,csvDeviceNode,csvDrop,
+  csvFilterFieldHtml,csvImportableRows,csvListHtml,csvPick,csvPickedRows,csvRowFrom,csvRowHasImportRequired,
+  csvRowHtml,csvRowKind,csvSelChanged,csvSyncAll,csvVisibleRows,decodeCsvBuffer,detectManualModel,
+  detectManualModelSet,DEV_ID_MAX,DEV_ID_RULE,DEV_STEPS,devArchIdsFor,devCardFieldHtml,devDisabledFieldHtml,
+  devFootHtml,devFoundArch,devFoundMode,devFoundServer,devFoundToPlanBtnHtml,deviceCsvHtml,deviceFieldsBtnHtml,
+  deviceFilterFieldHtml,deviceFocusIconSvg,deviceFoundProfileHtml,deviceHeadActionsHtml,deviceIdentifierPreview,
+  deviceIdentifierValue,deviceIpsrvNodeFromCsvRow,deviceListStatusHtml,deviceManualHtml,deviceNodeFromData,
+  deviceResultCard,deviceSearchHtml,deviceSearchRefreshBtn,deviceSysHtml,devIdAttrs,devIdClean,devIdFilter,devIdFocus,
+  devIdMark,devIdNoteText,devPassFieldHtml,devPassIconSvg,devPassToggleBtn,devSelectedCount,devSendFocused,devSendKey,
+  devSendRefocus,devTabBackHtml,devWrapCls,discoveredDeviceCount,downloadCsvExample,dropOver,EVENTSRC_NAME_HINT,
+  faFolder,faLinked,faLoadAll,faLoaded,faPick,faPickAll,faQPaint,faRead,faRows,faS,faSetChip,faSetQ,faToPlan,
+  finishBulkDevices,folderAddBtn,foundDeviceTypeLabel,foundFootHtml,foundIdHighlight,foundIdInput,foundIdTaken,
+  foundRecordFieldHtml,foundRecordOptions,GBT_ONE_SIP,GBT_PORT,GBT_WAIT,gbtBlock,gbtCounts,gbtDefPort,gbtFormSid,
+  gbtIpOk,gbtIssue,gbtKey,gbtLoadSeq,gbtNoteHtml,gbtNotePaint,gbtParse,gbtPeersLoad,gbtPeersPending,gbtRef,gbtUseRef,
+  GEO_KEYS,GEO_LABEL,GEO_LIM,GEO_ROW_ERR,geoApply,geoBad,geoBlur,geoErr,geoInputHtml,geoKindOk,geoMark,geoRowErr,
+  geoStr,goAddedDevice,handleCsvFiles,identifierConflict,identifierTaken,importCsvDevices,inferCsvDeviceKind,
+  INPUTS_MAX,inputSensors,inputsErr,inputsNote,inputsOf,inputsRaw,IP_RANGE_MAX,ipBulkKey,ipBulkText,ipClear,ipPicked,
+  ipRowAddable,ipRowsAddable,ipTextSet,ipv4Num,ipv4Str,isAutoIdentifier,isGbtVendor,isRtspVendor,manualAddrChecked,
+  manualCheckPaint,manualErrHtml,manualFieldBlur,manualFieldErrors,manualFieldKey,manualHostOk,manualIdInput,
+  manualIdTaken,manualIpModeHtml,manualIsGbt,manualIsRange,manualIsRtsp,manualModels,manualNode,manualNormIp,
+  manualNormPort,manualPlanBlocked,manualRangeAllowed,manualRangeIps,manualRangePaste,manualRangeSumHtml,
+  manualRendering,manualShowAll,manualShownErrors,manualToPlanBtnHtml,manualToPlanState,MODEL_CORE,modelAddr,
+  modelAddrHintsHtml,modelAddrWarn,modelBase,modelBlockHtml,modelChanged,modelChannelCams,modelChannelsFieldHtml,
+  modelChannelsNote,modelChannelsOn,modelCondMemo,modelConds,modelFields,modelHidden,modelInputsFieldHtml,
+  modelInputsOn,modelMemo,modelNoAddr,modelNoCreds,modelNodeProps,modelPortSync,modelReset,modelSchema,
+  modelServerName,modelSolveProps,modelSwitchHtml,modelSwitchText,modelWarnHtml,modelWarnText,needsParent,
+  nextDeviceIdentifier,OBJ_STEPS,openW,paint,paintTreeLater,paintTreeSoon,parentOpts,parseCsvDeviceRows,PB_EMPTY,
+  PLAN_PICKS,planAddCsv,planAddedText,planAddFound,planAddManual,planAddManualRange,planAddOne,planAddrInPool,
+  planAddrKey,planAllowedArchives,planApply,planArchServer,planBtnCount,planBtnHint,planBulkAnim,planBulkAny,
+  planBulkApply,planBulkBarHtml,planBulkBlur,planBulkClose,planBulkHtml,planBulkIdAuto,planBulkIdErr,planBulkIds,
+  planBulkInvalid,planBulkIpErr,planBulkMotion,planBulkMoveServer,planBulkOpen,planBulkOrder,planBulkRecOptions,
+  planBulkSet,planBulkToggle,planByPid,planChannelsSync,planClear,planConnError,planDefaultServer,planDismissAdded,
+  planDone,planEdit,planFailIssue,planFailRows,planFindByAddr,planFixArch,planFolderBarHtml,planFootHtml,planFromLan,
+  planFromLanOne,planGoAdded,planHasGeo,planHasProfile,planHasStreams,planHeadOpen,planHeadSync,planIdBad,planIdInput,
+  planIdTaken,planIdTakenSet,planInDrawer,planInputsBad,planIsCam,planIsRtsp,planIssueHtml,planIssuesHtml,
+  planLinkRemove,planLinksApply,planLinksHtml,planMarkAdded,planNoAddr,planNode,planOkRows,planOpen,planPanelHtml,
+  planPick,planPickAll,planPickBy,planPlural,planPush,planRecRulesCreate,planRecSumHtml,planRemark,planRemove,
+  planRender,planRepaint,planRetry,planRowChannels,planRowHeadHtml,planRowHtml,planRowIssues,planRowServer,
+  planRowTitle,planRtspStreams,planSelKind,planSelPrune,planSelRows,planSend,planSendToggle,planSeq,planServerBarHtml,
+  planServerId,planServerList,planSetField,planSetFolder,planSetMode,planSetServer,planShowsAddr,planStreamsDefault,
+  planSyncRow,planSyncServer,planTabsHtml,planToggle,planTouch,planUnmark,planWarnText,posVendorSelectHtml,recApply,
+  recKey,recSchedFieldHtml,recShowsSched,refreshUnallocInWizard,renderDeviceWizard,renderDeviceWizardBody,
+  renderDeviceWizardFooter,renderDeviceWizardInline,renderServerAdd,resolveBulkName,rowKind,rsz,RTSP_CH_MAX,
+  RTSP_CH_RE,RTSP_URLS_MAX,rtspChannelCams,rtspChannelModel,rtspChannelsHtml,rtspChannelsOf,rtspChannelUrl,
+  rtspChannelUrls,rtspChPreview,rtspModelChannels,rtspUrlsHintHtml,rtspUrlsSplit,runIpProbe,schOk,
+  selectableDeviceResults,selectAllDeviceResults,selectedDeviceResults,setCsvFilter,setCsvStatus,setFoundMode,
+  setManualIpMode,splitCsvLine,SRV_STEPS,srvAddrHtml,srvCheckHtml,srvDid,srvHeadHtml,srvKey,srvListHtml,srvNetRows,
+  srvRowHtml,srvRowName,srvRowOffline,srvRows,streamsApply,streamsHintHtml,streamsSwHtml,SVC_ONE_PER_SERVER,
+  toggleCsvAll,toggleCsvFiltPop,toggleCsvRow,toggleCsvSelOnly,toggleDeviceSelected,toggleDevPassVisibility,
+  toggleIpPick,toggleIpPickAll,toggleIpRow,toggleSelectAllVisible,unitAdd,unitStepHtml,upd,updateManual,
+  updateManualChannelUrl,vendorKey,vendorKnownName,vendorNorm,wd,WIZ_OBJ_FIELDS,wizAddRows,wizardInlineHost,
+  wizardServerOptions,wizardTitle,wizBack,wizCancel,wizChromeSync,wizFiltPaint,wizLive,wizObjGrab,wizObjShow,
+  wizObjVal,wizParentSet,wizPlace,wizSendToggle,wizSpkModeDef,wizSpkModes,wizSpkVolErr,wizStepGo,wizSvcTaken,
+  wizSvcTakenRead,wnx};

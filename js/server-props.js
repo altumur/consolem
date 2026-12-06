@@ -232,3 +232,32 @@ function licGoDomLic(id){
 }
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({camArchRowLabel,form,licGoAll,licGoDomLic,listToggle,streamAdd,unitPropSet,unitRun});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {dirtySet,domainFilterSet,i18n,ic,LB,locName,lu,onEv,onReg,open,sel,selSet,sysOpts,sysSet,tab,tabSet,
+  tview} from "./boot.js";
+import {can,cardCoreView,cardFn,cardForm,cardMissing,devFld,domains,handOf,isSchemaNode,kindProps,nodeKind,
+  schemaFormHtml,servers,unitAction} from "./data-kinds.js";
+import {baseFormHtml,nodeFieldOff,pfa,pfw,problemText} from "./schema-forms.js";
+import {suiCardHtml,suiPage} from "./subsystem-pages.js";
+import {archSpec,detectorsOnServer,gpuCameras,unrecordedCameras} from "./system-model.js";
+import {find,isUnallocated,unallocDomainOf} from "./automation-server.js";
+import {cardDraft,draftFor} from "./drafts.js";
+import {enabledToggleHtml} from "./net-poll.js";
+import {applyFiltersFromState,escHtml,goApp,renderDomainMenu,setD,toast} from "./nav-toasts.js";
+import {fld,fldRo,g7Html,hwFlashLanding,treeUnread} from "./tree.js";
+import {bdg,card} from "./export-template.js";
+import {archTableCard,gear,tableNode} from "./tree-slices.js";
+import {childListCard,lan,lanCardHtml,lanForTab,listCard} from "./tables.js";
+import {acfaTableHtml,deviceFolderNote,foundCardHtml,foundDeviceCardHtml,lanSrvTab,
+  unallocServersHtml} from "./devices.js";
+import {flHolder,folderCardHtml} from "./folders.js";
+import {listsTabHtml} from "./detectors.js";
+import {ruleUsesFor} from "./rules.js";
+import {licData,licDays,licGoKey,licKeys,licTot} from "./system-pages.js";
+import {eoHtml} from "./storage.js";
+import {paint} from "./device-add.js";
+import {navMark} from "./shell.js";
+export {camArchRowLabel,chipsHtml,EVENT_RU,form,formBase,lagText,lanTabOpen,licCamFeat,licDomRest,licGoAll,
+  licGoDomLic,licOfDomain,licPageOn,licShortState,listToggle,listToggled,POS_BOOL,POS_ENUM_RU,POS_PROTO_KEYS,
+  POS_STYLES,posDrivers,posFmt,posMergeProto,posProtoSet,posProtoText,REC_STATE_RU,recStateHtml,recStateOwn,srvPortOf,
+  streamAdd,streamSet,UNIT_OPS,unitCardHtml,unitOpLabel,unitOption,unitOptionsOf,unitPropSet,unitRun};

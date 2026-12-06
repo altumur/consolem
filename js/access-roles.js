@@ -2362,3 +2362,78 @@ onReg({accAdAll,accAdApply,accAdOpen,accAdPick,accAdPut,accAdUntil,accAssign,acc
   accPwSave,accPwSet,accPwShow,accRestr,accRetry,accRevealDomain,accRevert,accSetCell,accSetExpires,accSetOwnField,
   accSettingOpen,accSetUntil,accSetUntil30,accSetUser,accSup,accTabGo,accTipLeave,accTipShow,accTreeToggle,
   accUserDelete,accUserExport,accUserFiltSet,accUserMenu,accUserOn,accUserPage,accUserPick,accUserSelAll});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,CHEV_BTN,domainFilter,domainFilterSet,i18n,ic,LB,locName,lu,onEv,onReg,open,role,roleSet,sel,TW_OPEN,
+  TW_SHUT,typeLater,uiLang} from "./boot.js";
+import {API,can,domains,handCam,handOf,isSchemaKind,kindCan,KINDS,LIM,nodeKind,servers,textOf} from "./data-kinds.js";
+import {nodeFieldOff,problemText} from "./schema-forms.js";
+import {accDenied,accDeniedSet,accDown,accDownSet,accRetrying,accRetryingSet,arch,archDomainId,clockText,deviceDomain,
+  domainFolders,folderDomain,rules,sysTz,walkFolders} from "./system-model.js";
+import {find,kids,srv,walk,walkAll} from "./automation-server.js";
+import {askConfirm,escHtml,goApp,hlText,mainHd,matchesText,qval,renderRail,setApp,toast,
+  treeCntHtml} from "./nav-toasts.js";
+import {domainLabel,FLASH_MS,flashKeep,flashKeepSet,fs,mainKey,paintMain,pick,renderTree,renderTreeFlush,
+  treeTail} from "./tree.js";
+import {card} from "./export-template.js";
+import {found,pageNo,pageSize,plural,resetPage} from "./tree-slices.js";
+import {copyChipHtml,IC_FIND,listCard,listFound,listQ,listSearchHtml} from "./tables.js";
+import {facetHit,facetRowsHtml} from "./detectors.js";
+import {lv} from "./video.js";
+import {form} from "./server-props.js";
+import {accBoth,accCat,accCatPwd,accCats,accCatsUI,accCatUI,accCheckUI,accCmpUI,accDrawer,accDrawerClose,
+  accEmailIssue,accGenPwd,accGmBar,accGmO,accGRoleChips,accGroupUI,accGSel,accGUntilText,accIssues,accPlanGroups,
+  accPwdFieldHtml,accPwdIssue,accPwdRulesHtmlOf,accSrcChip,accSyncHtml,accUGDiff,accUGroupsUI,accUGroupUI,
+  accViaHtml} from "./access-groups.js";
+import {paint} from "./device-add.js";
+import {navMark,rcCloseMark} from "./shell.js";
+import {closeBulkModal,openBulkModal} from "./bulk-ops.js";
+import {pendingDelHas,scheduleDelete} from "./queue.js";
+export {ACC,ACC_AGG,ACC_CSV_COLS,ACC_DEF_GROUPS,ACC_DEF_TEXT,ACC_DEFS,ACC_EFF_DIMS,ACC_EFF_KINDS,ACC_EFF_NOFOLDER,
+  ACC_FEAT_GROUPS,ACC_FEAT_NOTE,ACC_FEAT_SHORT,ACC_FEATURE_TEXT,ACC_FEATURES,ACC_FIELD_NAME,ACC_GF,ACC_GF_TEXT,
+  ACC_GLOB,ACC_GLOB_TEXT,ACC_JOINS,ACC_LV,ACC_LV_GENERIC,ACC_LV_HINT,ACC_LV_TEXT,ACC_ME,ACC_MESet,ACC_NOFOLDER,
+  ACC_PLUGIN_TEXT,ACC_PLUGINS,ACC_PWD,ACC_RESTR,ACC_RESTR_NOTE,ACC_RESTR_TEXT,ACC_RPERM,ACC_RTABS,ACC_SOON,
+  ACC_SPREAD_RU,ACC_STALE,ACC_SUB,ACC_TPL,ACC_TPL_NAME,ACC_TREE_USERS,ACC_TZ,ACC_TZ_CODES,ACC_UFILT_ALL,ACC_UTABS,
+  ACC_VIS,accAcctExpired,accAcctSoon,accActsHtml,accAd,accAdAll,accAdApply,accAdCheck,accAdFoot,accAdFound,accAdLive,
+  accAdminCount,accAdOpen,accAdPick,accAdPool,accAdPut,accAdSet,accAdUntil,accAgo,accApplying,accAssign,accAssignFn,
+  accBk,accBkDate,accBkRid,accBkSet,accBulkApply,accBulkBar,accBulkCheck,accBulkIds,accBulkMenu,accBulkOn,accBulkOpen,
+  accBulkRemove,accBulkRender,accBulkRun,accBulkTargets,accCamGroups,accCams,accCanon,accCanSignIn,accCardText,
+  accCellAt,accCellClick,accCellDiff,accCellDiffText,accCellKey,accCellSrc,accCellSrcGo,accChain,accChanges,
+  accClassesFromKinds,accClassOfUnit,accClone,accCmp,accCmpOnly,accCmpOnlySet,accCompareWith,accCsvFile,accCsvQ,
+  accCsvSave,accCursor,accData,accDays,accDefKey,accDefsHtml,accDeleteRole,accDeleteUser,accDepthSet,accDepthText,
+  accDescOwn,accDirExpired,accDirSoon,accDirUntil,accDomName,accDownUI,accDropUsers,accEdited,accEff,accEffBar,
+  accEffClear,accEffCounts,accEffDigest,accEffF,accEffFacet,accEffFacetAll,accEffFacetMore,accEffFacets,
+  accEffFacetsOpen,accEffFacetsOpenSet,accEffFacetsToggle,accEffFlat,accEffFlatSet,accEffFolderName,accEffGivers,
+  accEffIn,accEffMore,accEffMxHtml,accEffMxRows,accEffOpen,accEffOpenAll,accEffPick,accEffPlace,accEffRowCells,
+  accEffRowsFlip,accEffRowsOf,accEffRowsSnap,accEffSet,accEffSig,accEffSrcWord,accEffSummaryText,accEffTableHtml,
+  accEffTint,accEffToggle,accEffTreeHtml,accEffTreeModel,accEffTreeRepaint,accEffUid,accEffUnit,accEffUntil,
+  accEffView,accEffViewSet,accEffWhy,accEffWhyHtml,accExAdd,accExAddObj,accExCuts,accExDrop,accExObjs,accExOverridden,
+  accExPick,accExPickItems,accExPickList,accExPickType,accExpired,accExSet,accFeat,accFetch,accFieldName,accFlash,
+  accFlashCell,accFlashLanding,accFlashReq,accFmt,accFmtT,accFoc,accFocAt,accFocSet,accForbidsDef,accFromApi,
+  accFromLink,accGfRef,accGlobalHtml,accGMap,accGmExport,accGo,accGroupCache,accGroupName,accGroupRow,accGroups,
+  accGroupsAll,accGroupsOf,accGroupsTabHtml,accGroupsUI,accGuard,accGv,accGvSrv,accHasNo,accHasUnr,accHistoryRows,
+  accImpact,accInh,accIso,accIsOwn,accJoin,accJumpDef,accJumpGrp,accJumpGrpRights,accJumpObj,accJumpRoleGroups,
+  accKeyAdmin,accKeyCanRevoke,accKeyDate,accKeyDay,accKeyDays,accKeyDraft,accKeyDraftSet,accKeyEndOfDay,accKeyExpHtml,
+  accKeyFilt,accKeyFiltSet,accKeyHead,accKeyIssue,accKeyIssueWhy,accKeyLimitText,accKeyProblem,accKeyRevoke,
+  accKeyRowHtml,accKeys,accKeySecretClose,accKeySecretShow,accKeysLive,accKeysLoad,accKeysOf,accKeysOn,accKeySoon,
+  accKeysRepaint,accKeysStateHtml,accKeyStateHtml,accKeysUI,accKeyTable,accKeyText,accKeyUrl,accKeyUsedHtml,
+  accKindClasses,accLast,accLastSet,accListTabs,accLoad,accLocalIso,accLogins,accLogPlan,accLv,accMatrixHtml,accMax,
+  accMe,accMeAdmin,accMeId,accMeManagesUsers,accMeManagesUsersSet,accMemBar,accMembersHtml,accMemExport,accMemO,
+  accMemPage,accMemPick,accMemSel,accMemSelAll,accMenuClose,accMenuOpen,accMenuOutside,accMxRows,accNewId,accNoRights,
+  accNoSync,accNotApplied,accNow,accObj,accObjCache,accObjDom,accObjects,accObjectsHtml,accObjFields,accObjFieldsAll,
+  accObjGroupCache,accObjGroups,accObjIc,accObjKind,accObjOnly,accOvNote,accOvNoteClose,accOvNoteHtml,accOvReset,
+  accOwnOut,accPermLast,accPlan,accPlanLines,accPlanMeta,accProven,accPw,accPwdErr,accPwdOpen,accPwdPaint,accPwGen,
+  accPwSave,accPwSet,accPwShow,accRank,accRefA,accRefApply,accRefocus,accRefresh,accResolve,accResolveAll,accRestr,
+  accRetry,accRevealDomain,accRevert,accRole,accRoleActionsHtml,accRoleAtoms,accRoleCam,accRoleDiff,
+  accRoleHistoryHtml,accRoleLevel,accRoleName,accRoles,accRolesText,accRolesUI,accRoleUI,accRoleUsers,accSel,
+  accSelCur,accSelect,accSelHead,accSelMe,accSelMeSet,accSelPage,accSelPaint,accSelRole,accSelSet,accSelToggle,
+  accSelUsers,accSetCell,accSetExpires,accSetObj,accSetOwnField,accSetSnapshot,accSetting,accSettingOpen,accSetUntil,
+  accSetUntil30,accSetUser,accShown,accSkeleton,accSoon,accSplitOwn,accSpreadHtml,accSpreadRows,accSrcLink,
+  accSrcMenuItem,accSrcText,accSrv,accSrvRole,accSt,accStale,accSummary,accSup,accSupText,accSw,accSyncWait,accTab,
+  accTabGo,accTabSet,accTipClose,accTipH,accTipLeave,accTipShow,accTipT,accToApi,accTplOwn,accTreeToggle,accTzText,
+  accUFilt,accUG,accUGName,accUI,accUIBody,accUntil,accUntilInput,accUntils,accUser,accUserAccessHtml,accUserActive,
+  accUserCsvRow,accUserDelete,accUserDiff,accUserExport,accUserFilt,accUserFiltSet,accUserFind,accUserGenHtml,
+  accUserGrpFilt,accUserHistoryHtml,accUserKeysHtml,accUserMatch,accUserMatchAll,accUserMenu,accUserO,accUserOn,
+  accUserPage,accUserPick,accUserRoleFilt,accUserRoles,accUserRolesHtml,accUserRoleSrcs,accUserRSMatch,accUsers,
+  accUsersCsv,accUserSel,accUserSelAll,accUsersExport,accUserSignIn,accUsersMore,accUserSrcFilt,accUserStateHtml,
+  accUserStateText,accUsersUI,accUserUI,accUTabs,accVer,accVisible,accWho,accWhoGen,accWhy,accWhyGroup,accWhyOwnMeta,
+  flashKeepFor,flashReapply,KEY_SOON_DAYS,localStamp,ME_SERVER,ME_SERVERSet,stampIso,treeRoles};

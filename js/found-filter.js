@@ -401,3 +401,31 @@ function recModesOf(a){const m=archSpec(a).recordModes;return REC_MODES_ALL.filt
 onReg({changeFoundVendor,devFacet,devFacetClear,devFacetMore,refreshDeviceSearch,setDeviceFilter,setDeviceMode,
   setDeviceSearchWhere,setDeviceTemplate,setDeviceTplFilter,setDevIp,toggleDeviceFiltPop,toggleDeviceModePop,
   toggleDeviceSelectedOnly,updateFoundDevice});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {CHEV_BTN,DEVICE_STATUS_LABELS,i18n,locName,lu,onEv,onReg,typeLater,uiLang} from "./boot.js";
+import {API,domains} from "./data-kinds.js";
+import {problemText} from "./schema-forms.js";
+import {arch,archDomainId,archMainOk,archSpec,domainArchives,folderDomain,SERVER_DOMAIN,
+  serverArchives} from "./system-model.js";
+import {find,isUnallocated,srv} from "./automation-server.js";
+import {escHtml,matchWords,queryWords,toast} from "./nav-toasts.js";
+import {lanHost,vis} from "./export-template.js";
+import {candRow,discOnEvent,discStart,found} from "./tree-slices.js";
+import {foundFieldsRepaint,lanIsArch,lanIsFolder,lanTargets} from "./tables.js";
+import {facetHit,facetRowsHtml} from "./detectors.js";
+import {deviceTarget,deviceTemplates,exactDeviceDuplicate,stopDeviceSearch,wizd,ws} from "./journal.js";
+import {catalogModels,comboModelHtml,comboVendorHtml,devFoundArch,faFolder,geoKindOk,geoRowErr,identifierTaken,
+  ipv4Num,isAutoIdentifier,modelWarnHtml,planServerList,planSyncServer,recShowsSched,renderDeviceWizard,rowKind,schOk,
+  vendorNorm,wizFiltPaint} from "./device-add.js";
+import {bulkScopeFlip,bulkScopeSnap} from "./bulk-ops.js";
+export {activeTemplateModel,applyFoundAuth,changeFoundVendor,DEV_DIMS,DEV_SCOPE,DEV_SEARCH_CATS,devAddedActionsHtml,
+  devClock,devDoneIcon,devErrSentence,devEventMine,devFacet,devFacetClear,devFacetMore,devFacetOn,devFacetPaint,
+  devFilterBlockHtml,devFilterHot,devGoBtn,devGoIcon,deviceAddModes,deviceAddParamsHtml,deviceFilterMatch,
+  deviceProfileButtonLabel,deviceProfileFilterNoteHtml,deviceSearchWhereHtml,deviceSelectedOnlyActive,
+  deviceWizardTitle,devIpErrors,devRowActions,devRowsBase,devRowsInRange,devRowsSearched,devSchedFlip,
+  devSearchCheckEnd,devSearchEta,devSearchReadEnd,devSearchServers,devStopOnServer,foundConnectionError,
+  foundModelField,foundVendorField,hasLinkedArchive,lanArchFixed,lanArchScope,listDeviceResults,onDeviceFiltOutside,
+  pruneSelectionToVisible,REC_MODES_ALL,recModes,recModesOf,refRecModes,refRecModesSet,refreshDeviceSearch,
+  setDeviceFilter,setDeviceMode,setDeviceSearchWhere,setDeviceSelectedOnly,setDeviceTemplate,setDeviceTplFilter,
+  setDevIp,templateCameraLabel,toggleDeviceFiltPop,toggleDeviceModePop,toggleDeviceSelectedOnly,updateBulkAuth,
+  updateFoundDevice,visibleDeviceResults,wizArchList,wizFoundRow};

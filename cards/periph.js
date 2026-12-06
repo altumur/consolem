@@ -15,3 +15,14 @@ function periphFormBase(n){
 }
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
 cardRegister("mic",{screen:"mic",base:periphFormBase});cardRegister("sensor",{screen:"sensor",base:periphFormBase});cardRegister("relay",{screen:"relay",base:periphFormBase});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {i18n,LB} from "../js/boot.js";
+import {cardRegister,devFld,handOf,isUnitNode} from "../js/data-kinds.js";
+import {enabledToggleHtml} from "../js/net-poll.js";
+import {fldRo} from "../js/tree.js";
+import {bdg,card} from "../js/export-template.js";
+import {micTypeFieldHtml} from "../js/devices.js";
+import {mvFieldHtml,relayTestHtml} from "../js/video.js";
+import {unitCardHtml} from "../js/server-props.js";
+import {devParamsHtml} from "../js/queue.js";
+export {periphFormBase};

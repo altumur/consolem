@@ -1286,3 +1286,61 @@ onReg({addAllUnalloc,addDeviceToFolderPick,addPickedUnalloc,camConnDetect,camCon
   drvEditStart,findCamsOnServer,foundCardField,foundPlanOpen,geoOff,geoPick,geoQKey,geoResKey,geoSearch,ipsFaPick,
   ipsFaQ,ipsFaTog,ipsFolderPick,ipsGoTab,lanDomMore,lanFacetClear,lanFacetMore,lanFacetSet,lanReset,
   removeDeviceFromFolder,toggleUnallocAll,toggleUnallocPick});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,DEVICE_STATUS_LABELS,i18n,ic,LB,locName,lu,onEv,onReg,open,searchMatchCache,sel,tab,tblFilt,
+  treeMatchCache,tview,uiLang} from "./boot.js";
+import {API,can,canWrite,cardFn,cardFns,cardFor,cardHas,domains,handCam,handOf,hwApplyUnit,hwVer,inFolders,isOpReply,
+  isSchemaNode,kindAction,kindActionOn,KINDS,LIM,nodeKind,opSettle,propLabel,screenActionKind,servers,SF_GROUP,
+  sfEntries,sfEnumText,sfFieldHtml,sfReadOnly,sfText,textOf,unitRec,unitsAll,unitsByIds} from "./data-kinds.js";
+import {handScreenFields,hwAddUnits,hwEnsure,nodeFieldOff,pfa,pfw,problemText,profHideSet,unitProps,xpropsServer,
+  xpropsVals} from "./schema-forms.js";
+import {domainFolders,flatFolders,folderAddDevice,folderById,folderDomain,folderPathName,foldersOfDevice,srvLicReason,
+  srvLicWhy} from "./system-model.js";
+import {askFingerprints,find,hwIdxDrop,ipsrvCameraVideoChannel,ipsrvOwnerNode,isUnallocated,kids,placeInDomain,
+  serversAssign,srv,unallocDisplayList,walk} from "./automation-server.js";
+import {CARD_FLD_PROP,CARD_SKIP,cardBase,cardClone,cardDraft,cardFldOrig,cardFldVal,cardFolders,
+  domainById} from "./drafts.js";
+import {deviceStatusDotHtml,ioChannelCascade} from "./net-poll.js";
+import {applyFiltersFromState,askConfirm,closeConfirm,closeTreeCtx,escHtml,hlText,setD,toast} from "./nav-toasts.js";
+import {fldRo,fs,goTab,hwFlashLanding,mainSeen,pick,renderTreeSoon} from "./tree.js";
+import {card} from "./export-template.js";
+import {foundAll,foundPending,gear,pageGroups,pagerHtml,pageSlice,plural,resetPage,seedFound,
+  tabsForHand} from "./tree-slices.js";
+import {lan,LAN_HW,lanIsDomain,lanIsPlace,lanSysDevices,listCard,listFound,listSearchHtml,matchTbl,
+  periphStateWord} from "./tables.js";
+import {dwArcDomain} from "./detectors.js";
+import {allNodes,PTZ_DRV_GROUP,WASH_DRV_GROUP} from "./camera-frame.js";
+import {lanTabOpen} from "./server-props.js";
+import {accFlash} from "./access-roles.js";
+import {optVal,SETTINGS} from "./access-groups.js";
+import {initDeviceWizard,stopDeviceSearch,wizd,wizdSet} from "./journal.js";
+import {hasLinkedArchive,refreshDeviceSearch,setDeviceSearchWhere} from "./found-filter.js";
+import {edgeOn,ipsrvCameras,recEdge,rw} from "./storage.js";
+import {catalogModels,comboArchHtml,comboGroupHtml,comboModelHtml,comboVendorHtml,devPassToggleBtn,foundRecordOptions,
+  GEO_LIM,isRtspVendor,modelNoAddr,paint,planInDrawer,planOpen,wd,wizStepGo} from "./device-add.js";
+import {serverNameOf} from "./bulk-ops.js";
+import {opKey} from "./queue.js";
+import {CBX_MIN} from "./long-list.js";
+export {acfaTableHtml,addAllUnalloc,addDeviceToFolder,addDeviceToFolderPick,addPickedUnalloc,addUnallocServers,
+  camAddrBlock,camConnDetect,camConnHtml,camConnSet,camConnVal,camGeoCancel,camGeoClose,camGeoDone,camGeoMap,
+  camMicAsked,camMicLoad,camMicType,camRtsp,cardNoAddr,collectAcfaRows,CS_DL_F,CS_LOCK_SKIP,CS_SEC_FIELDS,CS_SW_XP,
+  csAll,csAnim,csBlkCancel,csBlkEdit,csBlkLock,csBlkSnap,csChanged,csClosed,csDirtyList,csDirtyListSet,csDl,csEdit,
+  csEditable,csEditBtns,csEditCancel,csEditOn,csEditSet,csFocus,csGeoHtml,csGo,csHead,csIdentDrv,csIdentDrvEdit,
+  csIdentDrvFields,csIdentDrvRows,csIdentDrvShown,csLeave,csLeaveAsk,csLockHtml,csOpenTabs,csPlaceSnap,csSearchInput,
+  csSecEl,csSecOf,csSecSet,csSecToggle,csSumOf,csSwRestore,csSwSnap,csSwTake,csSwTouchKid,csTabWrap,csTitleOf,csWrap,
+  devDraftDrop,devDrafts,deviceFolderNote,deviceFoldersCardHtml,discLoad,discRead,DRV_EDGE,DRV_IDENT,drvChanged,
+  drvChg,drvConds,drvEdgeMerged,drvEditCancel,drvEditDone,drvEditStart,drvEveryProps,drvGroupCardHtml,drvGroupDev,
+  drvGroupOf,drvGroupProps,drvGroups,drvHint,drvIf,drvKey,drvMain,drvOn,drvParams,drvPut,drvSchema,drvSchemaGot,
+  drvSchemaWait,drvSecsHtml,drvSend,drvSnap,drvSolve,drvSrvVal,drvTabOf,drvTake,drvTarget,drvUnitSchema,drvVal,
+  drvVals,drvValText,ensureFoundWizard,findCamsOnServer,fldLbl,folderOptionGroups,folderOptions,foundCardField,
+  foundCardHtml,foundDeviceCardHtml,foundPlanOpen,GEO_ARROW_PX,GEO_FALLBACK,GEO_LEAFLET,geoAz,geoBusy,geoDlgOpen,
+  geoFootPaint,geoGo,geoLib,geoLim,geoLoadLib,geoMap,geoMapInit,geoNum,geoOff,geoPick,geoQKey,geoRefocus,geoResKey,
+  geoResOpen,geoResShow,geoSearch,geoStart,geoText,IPS_ERR_FLD,IPS_REPL_FLD,ipsCamConnHtml,ipsFa,ipsFaApply,ipsFaCams,
+  ipsFaPaint,ipsFaPick,ipsFaQ,ipsFaSet,ipsFaTog,ipsFolderAsk,ipsFolderNote,ipsFolderPick,ipsGoTab,ipsLim,ipsModeSet,
+  ipsModeWrite,ipsPortLimits,ipsPtz,ipsReplaceBlock,ipsReplaceErr,ipsReplaceOf,ipsReplaceRows,ipsReplaceRun,ipsRgText,
+  ipsSendOn,ipsSrvErr,ipsSrvErrSet,LAN_BIND_LAB,LAN_DOM_PAGE,LAN_REC_LAB,LAN_STATE_ORDER,lanDevEnsure,lanDevRead,
+  lanDims,lanDomDone,lanDomMore,lanDomNoteHtml,lanDomPage,lanDomRead,lanDomState,lanFacetClear,lanFacetMore,
+  lanFacetOn,lanFacetSet,lanFacetTab,lanFacetVals,lanIpsrvs,lanNoCamHtml,lanPrime,lanReset,lanSrvTab,micTypeFieldHtml,
+  micTypeProp,micTypeSrv,micTypeVal,redrawUnalloc,removeDeviceFromFolder,streamsModeOf,streamsModeWrite,swCol,
+  swGroups,tctxWhy,toggleUnallocAll,toggleUnallocPick,unallocAddable,unallocBulkBar,unallocIpBtn,unallocIpFoot,
+  unallocKey,unallocPick,unallocPicked,unallocSel,unallocServersHtml,unallocShown};

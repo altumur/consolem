@@ -1338,3 +1338,52 @@ function schemaFormHtml(n,tabId){
 }
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({cardRegister,kindsRescreen,partNoteToggle,schemaName,schemaPluginOpen,sfInput,sfToggle,unitAction});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,DET_SRV_KINDS,FIELD_LABELS,i18n,layoutsApply,LB,locName,lu,onEv,onReg,open,SEARCH_FIELDS,
+  SEARCH_FIELDS_BASE,searchMatchCache,sel,SRV_SVC_TYPES,treeMatchCache,TYPE_FILTERS,TYPE_FILTERS_BASE,uiLang,WIZ,
+  WIZ_KIND_TEXT} from "./boot.js";
+import {actd,discoverHtml,draftSrvSet,hwApplyArchive,hwApplyDevice,hwApplyDomain,hwApplyFolder,hwApplyServer,
+  hwApplyVolume,hwFolderIds,hwFresh,hwFull,hwReparent,KIND_PROFILES,nodeCreate,pfw,problemText,profHideRefresh,swd,
+  swdSchema,TRK_KIND,trkSourcesHtml,unitAbsentMeta,unitActionsHtml,unitProps,xpropsVals} from "./schema-forms.js";
+import {SUI_PROTO} from "./subsystem-pages.js";
+import {arch,CAPS_SECTIONSSet,clockText,nodeDomainId,refArchKindsSet,ruleThenAt,SERVER_GPU,
+  sysOptsApply} from "./system-model.js";
+import {autoRef,autoRefLists,cam,DET_TRIG_OWNSet,DET_TYPESSet,expRefReset,find,hwIdxDrop,idxGuardFlush,isUnallocated,
+  kids,path,refDetKinds,refDetKindsSet,refStorageSet,remakeAcfa,srv,walkAll} from "./automation-server.js";
+import {cardBaseSet,cardClone,cardDiff,cardDraft,cardFolders,cardFootRaf,cardFootRefresh,cardRestore,
+  draftOwn} from "./drafts.js";
+import {aside,escHtml,setD,toast,toastDrop,toastList} from "./nav-toasts.js";
+import {fld,fldRo,fs,pick,renderTreeSoon,treeReset} from "./tree.js";
+import {archScope,gear,plural} from "./tree-slices.js";
+import {drvChanged,drvTarget} from "./devices.js";
+import {allNodes} from "./camera-frame.js";
+import {actionKind,curRule,ruleCatFromKinds,ruleParamSet} from "./rules.js";
+import {SCHEDS} from "./schedules-modes.js";
+import {accClassesFromKinds,accRefApply} from "./access-roles.js";
+import {wizd} from "./journal.js";
+import {autoRulesOn,spBtn} from "./storage.js";
+import {modelChanged,modelSchema} from "./device-add.js";
+import {opFollow} from "./shell.js";
+import {ARCHIVE_PATCH,cp,DEVICE_PATCH,DOMAIN_PATCH,opKey,SERVER_PATCH,VOLUME_PATCH} from "./queue.js";
+export {ACS_TYPES,API,apiLoggedOut,apiLoggedOutSet,apiPartial,apiStarting,apiUnauthorized,archNode,AUTO_RULES_PATHS,
+  autoRulesPath,bytesText,can,canAdd,canCreateKind,canDeleteKind,canDeleteNode,canSet,canWrite,CAPS,capsApply,
+  capsLoad,CARD_KEYS,CARD_PROFILES,CARD_SCREENS,cardCallOf,cardCallRun,cardCoreView,cardFn,cardFns,cardFor,cardForm,
+  cardHas,cardMissing,cardOp,cardRegister,cardRegistered,CARDS,cardTabs,cardText,CODE_SCREENS,CREATE_PROFILE,DET_AK,
+  DET_AK_CLASH,DET_AK_EV,DET_AK_OWN,DET_KIND_CODE,DET_KIND_RU,detAkClash,detAkClashSet,detAkClashText,detAkEvText,
+  detAkFamSet,detAkOn,detSchemaGot,detSrvOf,DEV_API,DEV_FLD,DEV_FLD_API,DEV_KEY,DEV_NUM,DEV_SKIP,DEV_WITH_KIDS,devFld,
+  deviceToUnit,devNode,domains,domNode,draftCarry,EMAIL_MODE_CODE,EMAIL_MODE_RU,folderNode,GB,HAND_SCREENS,handCam,
+  handOf,handScreen,handScreenOf,hasStreams,hwApplySchema,hwApplyUnit,hwIdx,hwIdxGen,hwIdxGenSet,hwIdxSet,
+  hwSetStreams,hwStreamsGet,hwStreamsRead,hwVer,IDX_GUARD,inFolders,INFRA_SCREENS,isOpReply,isSchemaKind,isSchemaNode,
+  isUnitNode,KEEP_SCHEMA,kindAction,kindActionOn,kindActionSet,kindCan,kindHasProp,kindProps,KINDS,kindsApply,
+  kindsBusy,kindsChanged,kindsEtag,kindsLike,kindsLoad,kindsOfScreen,kindsRefApply,kindsRescreen,kindsSlicesChanged,
+  kindText,kindToCreate,LIM,nodeKind,nodeProps,nodeRescreen,nodeToUnit,NORM_CODE,NORM_RU,OP_POLL_MS,opFailItem,opItem,
+  opItems,opRun,opRunRows,opSettle,opTarget,pageMeta,PART_WHAT,partGone,partNoteHtml,partNotePaint,partNoteToggle,
+  partNoteWords,partOpen,profileKinds,PROFILES_KNOWN,propLabel,REF_LAST,refDeviceTypes,refScenKinds,refScenKindsSet,
+  refWritable,rescreenNote,ROLE_CODE,ROLE_RU,ROW_PROPS,rowTrim,schemaErrRaw,schemaErrs,schemaFormHtml,schemaHeadHtml,
+  schemaName,schemaNode,schemaOf,schemaPluginLink,schemaPluginOpen,schemaStateHtml,schemaTabs,SCREEN_OF_PROFILE,
+  screenActionKind,screenActionOn,screenFor,screenPageStep,screenPageStepSet,screenType,searchFieldApi,SERVER_DISKS,
+  servers,setToPatch,SF_ATTR,SF_GROUP,SF_JSON,SF_MAIN,SF_OWNER_SCOPES,SF_WIDGETS,sfChanged,sfDefaults,sfEntries,
+  sfEnumText,sfErrText,sfFieldHtml,sfGroup,sfInput,sfNullable,sfParse,sfPointer,sfReadOnly,sfRef,sfRefName,sfRefOpts,
+  sfSub,sfSubForm,sfSubGet,sfSubSet,sfTab,sfTarget,sfText,sfToggle,sfType,sfWidget,SRV_FLD,SRV_FLD_API,srvNode,
+  streamRec,SVC_TYPES,TB,TEXT_KEYS,textOf,treeUnit,typeIn,unitAction,unitFullApply,unitFullGet,unitNode,unitRec,
+  unitsAll,unitsByIds,unitsCreate,unitsDelete,unitsStepsNow,unitsStepsNowSet,VOL_COPY,volNode,wizKind};

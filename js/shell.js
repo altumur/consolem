@@ -789,3 +789,48 @@ function bulkBack(){
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({bulkBack,ctxThen,navMenu,navStep,rcCopy,rcFavDrop,rcFieldDo,rcMenuDown,rcOpenNode,selectAllFiltered,setSelMode,
   tsSet,tsSetKey});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,appSet,detSel,detSelSet,domainFilter,domainFilterSet,domainPopSet,i18n,locName,logCats,logFilt,logFiltSet,
+  lu,onEv,onFn,onReg,onStart,open,rule,ruleSet,ruleTab,ruleTabSet,searchMatchCache,sel,selFolder,selFolderSet,selOver,
+  selOverSet,selSet,selWhere,slice,sliceSet,sview,sviewSet,syncViews,sys,sysOpts,sysSet,tab,tabSet,treeAnchorSet,
+  treeMatchCache,treeSel,tview,tviewSet} from "./boot.js";
+import {API,can,canCreateKind,domains,handCam,handOf,LIM} from "./data-kinds.js";
+import {appLabel,archById,archCameras,archDomainId,deviceDomain,devicePool,folderById,folderDomain,folders,gpuCameras,
+  isRecording,rules,scopedDomains,serverCameras,srvAddItem,unfolderedDevices} from "./system-model.js";
+import {find,findMemo,isUnallocated,kids,norecList,walk,withFind} from "./automation-server.js";
+import {cardDiff,cardDraft,cardLeaveAsk,cardLeaveNeedsAsk,domainById,draftsParked} from "./drafts.js";
+import {expandTo,isSvc,openNode,selfInView} from "./net-poll.js";
+import {archCtxTab,canMultiPick,childSelCtx,closeTreeCtx,closeUserMenu,escapeLayer,escHtml,goClose,goSearch,
+  hasActiveFilters,matchesSearch,normalizeTreeCtx,qval,resetTreeSel,runConfirmOk,selCtx,selCtxSet,selRowPick,
+  selShownAt,selShownIn,setD,toast,visibleMultiIds,walkSliceObjects,wizOpen} from "./nav-toasts.js";
+import {canFav,favs,favSelected,hwFlashLanding,modalOpen,pick,renderTree,renderTreeSoon,sl,toggleFav,
+  treeCollapseBelow,treeExpandSiblings,treeOpenFollow} from "./tree.js";
+import {canTreeCtx,openTreeCtx,rcDetKind,tctxItem,tctxNewTabIcon,tctxPlusIcon,tctxSep,tctxStarIcon,
+  treeKeyNav} from "./export-template.js";
+import {gear,learnSel,learnSelSet,learnTitle} from "./tree-slices.js";
+import {csDirtyList,csLeaveAsk} from "./devices.js";
+import {cutBuf,cutClear,treeCut,treePaste} from "./folders.js";
+import {detKindIds,dwSubCtx} from "./detectors.js";
+import {expJobTitle,expRowOf,expSel,expSelSet} from "./video.js";
+import {ruleDraft,ruleGuard} from "./rules.js";
+import {ruleCtx,schName} from "./schedules-modes.js";
+import {accFlash,accFoc,accFocSet,accGroupName,accMemSel,accMenuClose,accMenuOpen,accRole,accRoleName,accSel,
+  accSelMeSet,accSelSet,accTab,accTabSet,accTipClose,accUG,accUGName,accUser,accUserMenu,accUsers,
+  accUserSel} from "./access-roles.js";
+import {accCat,accDrawerClose,accUGMenu} from "./access-groups.js";
+import {pjaFocusGo} from "./journal.js";
+import {ipsrvCameras} from "./storage.js";
+import {paint} from "./device-add.js";
+import {bulkDraft,bulkSolo,bulkTabFix} from "./bulk-ops.js";
+import {asstToggle,bq} from "./assistant.js";
+import {deleteSelected,opWait,pendingDelHas,pendingLabel} from "./queue.js";
+export {afterSelChange,blockedId,bulkActive,bulkBack,bulkLastTab,bulkLastTabSet,bulkPeek,bulkPeekCrumbHtml,bulkPeekOn,
+  bulkPeekSet,bulkSelKey,bulkSelNodes,busyHit,busyIds,busyRefuse,ctxThen,decorateTreeSel,decorateTreeSelRun,focusGo,
+  NAV_MAX,navApply,navForce,navHist,navJump,navKey,navLastEv,navLoc,navLock,navMark,navMenu,navPos,navRecord,navStep,
+  navSync,navTitle,opBusyPaint,opFollow,opRunning,opSum,poolOnServer,RC_CONTROL,RC_LINKS,rcAcc,rcAsideEmpty,rcBack,
+  rcByKey,rcCardEmpty,rcCloseMark,rcCopy,rcCopyText,rcFavDrop,rcFavGone,rcFieldDo,rcFieldEl,rcFieldKind,rcFieldMenu,
+  rcFieldRange,rcFocusFirst,rcLink,rcMark,rcMarked,rcMenuDown,rcNative,rcObject,rcOnContext,rcOpenMenuEl,rcOpenNode,
+  rcPlace,rcPoint,rcSelBefore,rcSelectedText,rcShow,renderSelBar,SEL_IC,selBarFlash,selBarFlashT,selBarN,selBarOn,
+  selBarOutT,selCandidates,selChkClick,selDeep,selDescendants,selDescendantsRun,selectAllFiltered,selectAllVisible,
+  selMode,selModeSet,selToggle,setSelMode,toggleSelMode,tsBanner,tsBannerHtml,tsChk,tsFixInd,tsHead,tsIds,tsOn,tsReg,
+  tsSet,tsSetKey};

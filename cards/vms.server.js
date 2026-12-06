@@ -735,3 +735,44 @@ cardRegister("vms.server/1",{screen:"server",tabs:srvTabs,form:srvForm,base:srvF
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({onvifGoCam,serverLabelAdd,srvLogClear,srvLogGoKeep,srvLogSet,srvNetInput,webClearCert,webCommit,webFile,
   webInput,webPathIn,webSrc,webToggle});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,domainFilterSet,i18n,locName,lu,onEv,onReg,sel,SRV_SVC_TYPES,sysSet,tab,tabSet,
+  uiLang} from "../js/boot.js";
+import {API,can,cardRegister,handOf,handScreen,hwApplyUnit,INFRA_SCREENS,kindProps,KINDS,kindsOfScreen,nodeKind,
+  servers,SRV_FLD,SRV_FLD_API,SVC_TYPES,unitAction,unitsAll} from "../js/data-kinds.js";
+import {hwAddUnits,nodeFieldOff,pfa,pfw,problemText,unitFieldAbsentOff,unitProps} from "../js/schema-forms.js";
+import {bridgeT} from "../js/subsystem-pages.js";
+import {archCameras,archDiskLabel,archIcon,archKindTag,archSize,archUsed,archVols,gpuId,isRecording,SERVER_DOMAIN,
+  serverArchives,serverCameras,serverGpu} from "../js/system-model.js";
+import {cam,domainOf,find,isUnallocated,refLabels} from "../js/automation-server.js";
+import {cardFld,cardFldOrig,cardFldVal,cardFootRefresh} from "../js/drafts.js";
+import {isSvc,openNode} from "../js/net-poll.js";
+import {askConfirm,escHtml,goApp,renderDomainMenu,setD,toast} from "../js/nav-toasts.js";
+import {fld,g7Html,hwFlashLanding,pick,sl} from "../js/tree.js";
+import {bdg,card} from "../js/export-template.js";
+import {archCreateBtn,archUsedOff,gear,plural} from "../js/tree-slices.js";
+import {childListCard,copyChipHtml,lanForTab,listCard} from "../js/tables.js";
+import {csTabWrap} from "../js/devices.js";
+import {cvCfg} from "../js/video.js";
+import {chipsHtml,formBase,licCamFeat,licDomRest,licOfDomain,licPageOn,licShortState,
+  srvPortOf} from "../js/server-props.js";
+import {ruleUsesFor} from "../js/rules.js";
+import {accFlash} from "../js/access-roles.js";
+import {licKeyName,licTot} from "../js/system-pages.js";
+import {spBtn,spHas} from "../js/storage.js";
+import {paint} from "../js/device-add.js";
+import {navMark} from "../js/shell.js";
+import {removeToastAction,toastAction} from "../js/queue.js";
+export {csSumAt,licExpText,ONVIF_DP_MIN,ONVIF_MJ,onvifAddr,onvifAddrHtml,onvifBadge,onvifCardHtml,onvifDpOk,
+  onvifGoCam,onvifMjHtml,onvifMjpegCams,onvifMjpegOf,onvifPlanNote,onvifPortOk,onvifState,serverLabelAdd,
+  serverLoadHtml,SRV_LOG_CLR,SRV_LOG_WHAT,SRV_NET_KEYS,SRV_STATE,srvAct,srvCardBlock,srvCardItem,srvCardNote,
+  srvCardRows,srvForm,srvFormBase,srvIfaceFld,srvLogAgo,srvLogClear,srvLogClearRun,srvLogDraft,srvLogFiles,
+  srvLogGoKeep,srvLogHtml,srvLogLevels,srvLogRun,srvLogSet,srvLogSize,srvNetBlock,srvNetEdited,srvNetHas,srvNetHtml,
+  srvNetInput,srvOverErr,srvPeers,srvPeersHtml,srvPlanNote,srvPlanRows,srvProp,srvPubIpFld,srvPubIpNow,srvRangeEdited,
+  srvRangeErr,srvRangeFld,srvRangeHint,srvRangeLim,srvRangeNow,srvRangeOf,srvRestartKeys,srvRestartNote,srvStateText,
+  srvSvcEnsure,srvSvcRead,srvTabs,srvVerDomainBest,srvVerHtml,srvVerLic,srvVerWarn,verCmp,WEB_API,WEB_CERT_ERR,
+  WEB_DEF,WEB_FILE_MAX,WEB_LBL,WEB_PORTS,WEB_PROFILE,webAddrHtml,webApiVal,webCallOf,webCallRun,webCertHtml,
+  webCertNow,webCheck,webCheckSeq,webClearCert,webCommit,webDay,webErrors,webFile,webFromNode,webHas,webHttpsOn,
+  webInput,webItem,webOf,webPath,webPathIn,webPem,webPlanBlock,webPlanForget,webPlanNote,webPlanRows,webPortFld,
+  webPrefix,webRefresh,webSet,webSrc,webSrvHtml,webStatusText,webStore,webSwHtml,webTileHtml,webToggle,webUrls,
+  webValText};

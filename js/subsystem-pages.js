@@ -1091,3 +1091,32 @@ function bridgeConfirmUnmute(){const f=suiFrame;if(f&&f.el&&document.activeEleme
 window.addEventListener("blur",()=>{bridgeConfirmUnmute();setTimeout(bridgeConfirmUnmute,0)});
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({suiDock,suiPost:function(...a){return suiPost.apply(this,a)},suiRetry});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,i18n,locName,onEv,onReg,open,sel,tab,uiLang} from "./boot.js";
+import {API,can,hwApplyUnit,hwVer,isSchemaNode,KINDS,LIM,nodeKind,propLabel,schemaHeadHtml,schemaStateHtml,
+  screenPageStep,sfPointer,textOf} from "./data-kinds.js";
+import {cardFormAll,hwEnsure,problemText,unitActionsHtml,unitProps} from "./schema-forms.js";
+import {find,kids,path} from "./automation-server.js";
+import {cardBase,cardClone,cardDiff,cardDraft,cardEnsureBase,cardFootRefresh,cardLeaveAsk} from "./drafts.js";
+import {askConfirm,closeConfirm,confirmOkCb,escHtml,goApp,setD,toast} from "./nav-toasts.js";
+import {goTab,hwFlashLanding,hwJumpFlashSet,pick,watchSoon} from "./tree.js";
+import {gear,plural,tabsFor} from "./tree-slices.js";
+import {csDirtyList,csLeaveAsk} from "./devices.js";
+import {detListOn,dwPropsPatch} from "./detectors.js";
+import {ruleUsesFor} from "./rules.js";
+import {bulkActive,bulkPeek} from "./shell.js";
+import {opKey} from "./queue.js";
+export {BRIDGE_CALLS_MAX,BRIDGE_CONFIRM_MUTE,BRIDGE_CONFIRM_NO,BRIDGE_CREATE_KEYS,BRIDGE_JOURNAL,BRIDGE_KEYED,
+  BRIDGE_MESSAGES,BRIDGE_OPS,BRIDGE_RESET,BRIDGE_SCOPE_DEPTH,BRIDGE_SCOPED_ACT,BRIDGE_STEP_KEYS,BRIDGE_SUB_LIST_MAX,
+  BRIDGE_SUB_STR_MAX,BRIDGE_SUBS_MAX,BRIDGE_TEXT,BRIDGE_TEXT2,bridgeActDesc,bridgeApiItems,bridgeAppliedSteps,
+  bridgeAsk,bridgeAskCount,bridgeAsker,bridgeCall,bridgeConfirm,bridgeConfirmBad,bridgeConfirmOpen,
+  bridgeConfirmUnmute,bridgeDeleteAsk,bridgeDestName,bridgeDlgOpen,bridgeDraft,bridgeDraftRows,bridgeDrop,bridgeFail,
+  bridgeHidden,bridgeHostInfo,bridgeInScope,bridgeJournalScope,bridgeKindLabel,bridgeLive,bridgeMuted,bridgeName,
+  bridgeNavigate,bridgeNeedsVersion,bridgeOnEvent,bridgeOpsBuild,bridgeOpsShown,bridgePost,bridgeProblem,
+  bridgeQueueDone,bridgeRequest,bridgeStepsOf,bridgeStepText,bridgeStrs,bridgeSubs,bridgeSubscribe,bridgeSubsDrop,
+  bridgeT,bridgeUnitCreateBad,bridgeUnitGet,bridgeUnsubscribe,bridgeVal,bridgeVersions,bridgeWatchIds,SUI_APPLY,
+  SUI_FLUSH_MS,SUI_H0,SUI_HMAX,SUI_HMIN,SUI_MECH_TABS,SUI_ON,SUI_PROTO,SUI_READY_MS,SUI_THEME_TOKENS,suiCardHtml,
+  suiCardNode,suiClose,suiDiff,suiDock,suiDraftApply,suiDraftClean,suiDraftOf,suiErrors,suiErrsHtml,suiFail,suiFailed,
+  suiFailHtml,suiFlush,suiFootBlock,suiFrame,suiGen,suiHostInfo,suiHostInfoSet,suiInitLoad,suiInitMsg,suiInitSend,
+  suiKindOf,suiMerge,suiOn,suiOnMessage,suiOpen,suiOriginOf,suiPage,suiPatch,suiPlace,suiPost,suiPostSet,suiQueueDone,
+  suiReconcile,suiResetPage,suiRetry,suiRevert,suiRo,suiRoEl,suiSync,suiTheme,suiTimer,suiUnitOf,suiWarned};
