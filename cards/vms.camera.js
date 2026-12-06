@@ -2967,9 +2967,9 @@ import {arch,camArchs,deviceDomain,isRecording,licenses,licErr,licLoad,licLoaded
 import {cameraTreeServer,DET_TYPES,find,ipsrvOwnerNode,refEvents,refLabels} from "../js/automation-server.js";
 import {cardBase,cardClone,cardDiff,cardDraft,cardFldOrig,cardFootRefresh,draftFor} from "../js/drafts.js";
 import {enabledToggleHtml,expandTo,hasNoSignal,toggleNodeEnabled} from "../js/net-poll.js";
-import {applyFiltersFromState,askConfirm,canMultiPick,escHtml,goApp,renderDomainMenu,setD,
-  toast} from "../js/nav-toasts.js";
+import {applyFiltersFromState,askConfirm,escHtml,goApp,renderDomainMenu,setD,toast} from "../js/nav-toasts.js";
 import {fld,fldRo,mainSeen,pick,renderTreeSoon} from "../js/tree.js";
+import {canMultiPick} from "../js/tree-rows.js";
 import {bdg,card,renameWhy,tctxItem} from "../js/export-template.js";
 import {dwSubLite,gear,plural} from "../js/tree-slices.js";
 import {listCard,nodeOffByField,periphStateWord} from "../js/tables.js";

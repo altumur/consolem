@@ -1685,13 +1685,14 @@ import {domainOf,find,idxGuardFlush,ipsrvCameraVideoChannel,ipsrvOwnerNode,path,
 import {cardDraft,cardFldOrig,cardFldVal,cardLeaveAsk,cardLeaveNeedsAsk,domainById,draftPark,
   editKeepDrafts} from "./drafts.js";
 import {detSliceHit,DEV_ERR,devErr,deviceStatusDotKind,expandTo,hasSliceContext,inSlice,matchesStatus,matchesType,
-  pushRecent,revealPlan,revealSel,ruleTmpTitle,selfInView,sliceParentCount,statusIs,treeRowIcon,treeRowMeta,
-  treeRowOf} from "./net-poll.js";
-import {applyFiltersFromState,applyShiftRange,archCtxTab,aside,autoExpand,canMultiPick,closeDomainPop,closeFiltPop,
-  closeTreeCtx,commitTreeRename,countFiltered,detHostMark,detHostRow,detHostRowSet,escHtml,fieldText,filtChromePaint,
-  filtHitCount,filtHitIds,firstMatching,fitCrumbs,goApp,hasActiveFilters,matchesSearch,normalizeTreeCtx,qval,
-  renderDomainMenu,resetTreeSel,rowOn,selCtx,selCtxSet,selShownAt,setD,toast,treeCntHtml,treeNameCell,treeRenameDraft,
-  treeRowPick,updateFiltChrome,visibleMultiIds,walkSliceObjects} from "./nav-toasts.js";
+  pushRecent,revealPlan,revealSel,ruleTmpTitle,selfInView,sliceParentCount,statusIs,treeRowOf} from "./net-poll.js";
+import {applyFiltersFromState,aside,autoExpand,closeDomainPop,closeFiltPop,closeTreeCtx,commitTreeRename,
+  countFiltered,escHtml,fieldText,filtChromePaint,filtHitCount,filtHitIds,firstMatching,fitCrumbs,goApp,
+  hasActiveFilters,matchesSearch,qval,renderDomainMenu,setD,toast,treeRenameDraft,updateFiltChrome,
+  walkSliceObjects} from "./nav-toasts.js";
+import {applyShiftRange,archCtxTab,canMultiPick,detHostMark,detHostRow,detHostRowSet,normalizeTreeCtx,resetTreeSel,
+  rowOn,selCtx,selCtxSet,selShownAt,treeCntHtml,treeNameCell,treeRowIcon,treeRowMeta,treeRowPick,
+  visibleMultiIds} from "./tree-rows.js";
 import {canTreeCtx,rowLevel,setMainFull,treeCtxAttr,treeRowsEls} from "./export-template.js";
 import {archDomDoneSet,archDomRead,archKeepSel,archSliceOpen,archSliceTab,archTbl,archTblTried,archUnlinkedAsked,
   AS_NOREC,gear,layFindSync,layFs,learnSel,plural,tabKeep,tabOpen,tabsFor,treeDev,treeHw,treeLearn,treeOpts,

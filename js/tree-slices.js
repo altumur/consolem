@@ -1108,15 +1108,16 @@ import {cam,cameraTreeServer,DET_TYPES,domainOf,find,findMemo,ipsrvOwnerNode,isU
 import {cardEnsureBase,cardFootHtml,cardOpFailHtml} from "./drafts.js";
 import {canToggleEnabled,domainFresh,hasSliceContext,hasTreeIn,ipsUnderOwnerIn,isSvc,matchesStatus,nodeStatus,
   objectStatusNotesHtml,prepareSliceBranches,retainEmptySliceParents,selfInView,sliceParentClass,sliceParentCount,
-  treeKids,treeRowIcon,treeRowMeta,treeStatusSlot} from "./net-poll.js";
+  treeKids} from "./net-poll.js";
 import {askConfirm,autoExpand,crumbsHtml,displayNameHtml,escHtml,hasActiveFilters,hiddenByFilterNoteHtml,hlText,
-  mainHd,matchesSearch,matchesText,objectTitle,qval,rowOn,setApp,toast,treeCntHtml,treeNameCell,
-  treeRowPick} from "./nav-toasts.js";
+  mainHd,matchesSearch,matchesText,objectTitle,qval,setApp,toast} from "./nav-toasts.js";
 import {filtDoneAll,filtHintPaint,fs,G7,g7Start,g7Stop,groupCntHtml,hwJumpFlashSet,paintMain,pick,renderTree,
   renderTreeSoon,sliceUnread,treeBr,treeCount,treeFlat,treeLayout,treeLoad,treeMoreRow,treeTail,treeUnread,volsDone,
   volsEnsure} from "./tree.js";
-import {card,cardMoreBtn,detDeleteBtn,drow,favCardBtn,fullCardBtn,inspectorAddBtn,lanHost,nrow,svcrow,treeChevron,
-  treeCtxAttr,treeExpandMeta,vis} from "./export-template.js";
+import {drow,nrow,rowOn,svcrow,treeChevron,treeCntHtml,treeExpandMeta,treeNameCell,treeRowIcon,treeRowMeta,
+  treeRowPick,treeStatusSlot} from "./tree-rows.js";
+import {card,cardMoreBtn,detDeleteBtn,favCardBtn,fullCardBtn,inspectorAddBtn,lanHost,treeCtxAttr,
+  vis} from "./export-template.js";
 import {lan,lanDomainOf,lanRepaint,listCard,repaintTbl} from "./tables.js";
 import {csOpenTabs,redrawUnalloc} from "./devices.js";
 import {camDetectors,flDomainTab,flUpBtn} from "./folders.js";

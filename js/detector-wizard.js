@@ -1006,9 +1006,10 @@ import {devicesMutate,hwAddRow,hwEnsure,hwFullAll,problemText} from "./schema-fo
 import {archKindName,foldersOfDevice,nodeDomainId,ruleRefCovers,rules} from "./system-model.js";
 import {autoVer,cam,DET_TYPES,domainOf,find,ruleBody,ruleHistLoad,ruleSave,srv,walkAll} from "./automation-server.js";
 import {domainById} from "./drafts.js";
-import {hasNoSignal,openAddServers,treeIconHtml} from "./net-poll.js";
+import {hasNoSignal,openAddServers} from "./net-poll.js";
 import {askConfirm,crumbTitle,escHtml,matchesText,setApp,toast,walkSliceObjects,wizOpen} from "./nav-toasts.js";
 import {pick} from "./tree.js";
+import {treeIconHtml} from "./tree-rows.js";
 import {plural} from "./tree-slices.js";
 import {camDetectors,detNodeOf,ZONE_SHAPES,zoneDraw,zoneDrawSet,zoneShapeSvg,zoneText} from "./folders.js";
 import {detKindPick,detNeedsLine,detOpen,detRows,detToCam,dl,DW_CODES,DW_SIZE,dwArcHtml,dwC,dwChips,dwClone,

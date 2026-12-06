@@ -2920,9 +2920,9 @@ import {arch,archById,archOwner,archRowOk,archVols,camArchs,DEVICE_DOMAIN,device
 import {ACT_OUT,autoVer,cam,condBody,CTL_OUT,DET_TRIG_OWN,domainOf,find,fireAdd,fireNode,kids,path,refDetKinds,
   refEventsSet,refFieldOpts,refRuleCross,ruleBody,ruleDrop,ruleHistLoad,ruleSave,rulesUpdate,walk,
   walkAll} from "./automation-server.js";
-import {asideAdd,askConfirm,closeTreeCtx,escHtml,hlText,mainHd,matchesText,qval,setApp,toast,
-  treeCntHtml} from "./nav-toasts.js";
+import {asideAdd,askConfirm,closeTreeCtx,escHtml,hlText,mainHd,matchesText,qval,setApp,toast} from "./nav-toasts.js";
 import {hwJumpFlashSet,paintMain,pick,renderTree,sl,treeTail} from "./tree.js";
+import {treeCntHtml} from "./tree-rows.js";
 import {card} from "./export-template.js";
 import {folderDeviceIds,gear,plural,resetPage,tabsFor} from "./tree-slices.js";
 import {listBodyHtml,listQ} from "./tables.js";

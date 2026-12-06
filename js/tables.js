@@ -1280,9 +1280,10 @@ import {cameraTreeServer,domainOf,find,hwIdxDrop,ipsrvCameraVideoChannel,ipsrvOw
   walk} from "./automation-server.js";
 import {cardClone,cardDiff,cardDraft,cardRestoreNode,domainById} from "./drafts.js";
 import {addContext,isSvc} from "./net-poll.js";
-import {askAddWithoutCredentials,askConfirm,canMultiPick,escHtml,hlText,matchWords,missingDeviceCredentials,
-  queryWords,setD,toast} from "./nav-toasts.js";
+import {askAddWithoutCredentials,askConfirm,escHtml,hlText,matchWords,missingDeviceCredentials,queryWords,setD,
+  toast} from "./nav-toasts.js";
 import {hwFlashLanding,pick,restoreView,viewState} from "./tree.js";
+import {canMultiPick} from "./tree-rows.js";
 import {bdg,card} from "./export-template.js";
 import {candRow,discStart,found,gear,pageRepaint,pagerHtml,pageSlice,pgAvg,plural,resetPage,
   tableNode} from "./tree-slices.js";

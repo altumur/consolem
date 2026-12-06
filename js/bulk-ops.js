@@ -733,9 +733,10 @@ import {arch,archServer,bindArchServer,camArchs,devicePool,flatFolders,folderAdd
 import {askFingerprints,DET_TYPES,domainOf,excludeLossHtml,hwIdxDrop,ipsrvOwnerNode,isUnallocated,resetUnallocDisplay,
   serversAssign,sessionClosedByExclude,srv,unallocDomainOf,unallocId,withFind} from "./automation-server.js";
 import {domainById} from "./drafts.js";
-import {bulkCanToggle,expandTo,hasNoSignal,treeIconHtml} from "./net-poll.js";
+import {bulkCanToggle,expandTo,hasNoSignal} from "./net-poll.js";
 import {askConfirm,closeTreeCtx,crumbTitle,escHtml,mainHd,toast} from "./nav-toasts.js";
 import {domainLabel} from "./tree.js";
+import {treeIconHtml} from "./tree-rows.js";
 import {bdg,card,fullCardBtn,renameWhy,tctxItem,tctxSep,tctxStarIcon} from "./export-template.js";
 import {gear,plural} from "./tree-slices.js";
 import {listCard} from "./tables.js";

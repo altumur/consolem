@@ -127,25 +127,6 @@ function infraNoSignalLabel(n){
   return handOf(n,"domain")?i18n("Нет связи с доменом"):i18n("Нет связи с сервером");
 }
 function ruleTmpTitle(){return i18n("Отключено по правилу (временно)");}
-function treeIconHtml(n){
-  // Сервер/домен без сигнала — та же иконка + красный крестик (сетка не плывёт)
-  if((handOf(n,"server")||handOf(n,"domain"))&&hasNoSignal(n)){
-    const tip=infraNoSignalLabel(n);
-    return`<span class="ici ici-${n.type} ici-stmark ici-nosig" role="img" data-st="infra" data-st-id="${escHtml(n.id)}" aria-label="${tip}">${IC[n.type]||"•"}<span class="ici-overlay" aria-hidden="true">${IC_NOSIG_BADGE}</span></span>`;
-  }
-  if(handCam(n)&&n.ruleOff){
-    const rt=ruleTmpTitle();
-    return`<span class="ici ici-camera ici-stmark ici-ruletmp" role="img" data-st="ruletmp" data-st-id="${escHtml(n.id)}" aria-label="${rt}">${IC.camera||"•"}<span class="ici-overlay" aria-hidden="true">${IC_RULETMP_BADGE}</span></span>`;
-  }
-  return ic(n.type==="archive"&&archNoCams(n)?"asinc":n.type);
-}
-// В строке дерева — то же, простой знак маской (ict)
-function treeRowIcon(n){
-  if((handOf(n,"server")||handOf(n,"domain"))&&hasNoSignal(n)||handCam(n)&&n.ruleOff)return treeIconHtml(n);
-  // Знак объекта сервера (динамик сервера, пульт) называет вид: подпись из /kinds
-  if(isSrvSvc(n)){const t=escHtml(kindText(nodeKind(n)));return ict(n.type).replace('<span class="ici ',`<span role="img" data-tip="${t}" aria-label="${t}" class="ici `)}
-  return ict(n.type==="archive"&&archNoCams(n)?"asinc":n.type);
-}
 function nodeStatus(n){
   const isCam=handCam(n);
   // Правило 2 версии профиля: поля состояния нет в версии сервера — оно не меняет состояние объекта на экране
@@ -360,40 +341,6 @@ function statusIs(n,id){
 function matchesStatus(n){
   if(!statusFilts.size)return true;
   return[...statusFilts].some(id=>statusIs(n,id));              // ИЛИ по выбранным
-}
-function treeCountVal(n,shownLen){
-  if(hasSliceContext()&&typeIn(n,["server","domain","ipsrv"]))return sliceParentCount(n.id);
-  if(handOf(n,"server"))return hasNoSignal(n)?0:(shownLen||serverDeviceCount(n));
-  if(handOf(n,"domain"))return hasNoSignal(n)?0:(shownLen||domainServerCount(n));
-  if(handOf(n,"ipsrv"))return shownLen||serverDeviceCount(n);
-  return 0;
-}
-function treeCntSlot(n,shownLen,expanded){
-  // Фиксированная колонка числа — выравнивает статусы у устройств
-  const typed=!typeFilts.size||matchesType(n);
-  const stated=!statusFilts.size||matchesStatus(n);
-  let v=0;
-  if(!expanded&&((!typeFilts.size&&!statusFilts.size)||(typed&&stated)))v=treeCountVal(n,shownLen)||0;
-  return`<span class="n-cnt">${v||""}</span>`;
-}
-function treeStatusSlot(n){
-  const empty=`<span class="n-tail"></span>`;
-  const typed=!typeFilts.size||matchesType(n);
-  const stated=!statusFilts.size||matchesStatus(n);
-  if((typeFilts.size||statusFilts.size)&&!(typed&&stated))return empty;
-  if(handOf(n,"server")||handOf(n,"domain"))return empty;
-  if(handCam(n)&&n.ruleOff)return empty;
-  if(handOf(n,"ipsrv")||canToggleEnabled(n))return statusMarkHtml(n)||empty;
-  return empty;
-}
-// Причина «нет сигнала» словом — перед IP: значок стоит в колонке статуса,
-// а IP и счётчики остаются ровной колонкой.
-// Прототип 39: причину «нет сигнала» строка показывает только значком в колонке статуса (statusMarkHtml).
-// Слово — в окне у значка (stTip), в подсказке строки (treeRowTip) и в карточке.
-function treeRowMeta(n,q,shownLen,expanded,ctx,tagsX=""){
-  // Справа: теги (IP…) → число → статус — как на макете
-  const st=treeStatusSlot(n);
-  return treeTail({tags:tagsX+treeAttrTags(n,q),cnt:treeCntSlot(n,shownLen,expanded),status:st,acts:n.id,ctx});
 }
 // В какой срез попадает объект. treeKind знает три рода — камеры, ACFA и
 // службы; срез «Все» берёт их все, остальные по одному, а срез «Серверы»
@@ -677,25 +624,26 @@ function applyDeepLink(){
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({ctxOpenNewTab,jumpTo,openAddServers,openFindServerByIp,openNode,toggleNodeEnabled});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
-import {_lastAppSet,app,appSet,detSrvObj,domainFilter,domainFilterSet,domainPopSet,filtPopSet,group,groupBy,i18n,IC,
-  ic,IC_NOSIG_BADGE,IC_RULETMP_BADGE,ict,isLaySlice,layExpand,layMiss,layNode,locName,lu,normSlice,onEv,onListen,
-  onReg,open,recent,recentSet,searchFields,searchMatchCache,sel,selSet,setGroupAll,slice,SLICE_GROUPS,sliceGroups,
-  sliceGroupsOf,sliceSet,slicesFor,sliceShown,SRV_SVC_TYPES,statusFilts,strictIdSearch,strictIdSearchSet,syncViews,
-  SYS,sysOpts,sysSet,tab,tabSet,TREE_LAYOUTS,treeMatchCache,treeQSet,tview,tviewSet,typeFilts} from "./boot.js";
-import {API,can,canCreateKind,canWrite,domains,handCam,handOf,isSchemaNode,kindText,nodeKind,screenActionOn,servers,
-  SVC_TYPES,typeIn,unitRec} from "./data-kinds.js";
+import {_lastAppSet,app,appSet,detSrvObj,domainFilter,domainFilterSet,domainPopSet,filtPopSet,group,groupBy,i18n,
+  isLaySlice,layExpand,layMiss,layNode,locName,lu,normSlice,onEv,onListen,onReg,open,recent,recentSet,searchFields,
+  searchMatchCache,sel,selSet,setGroupAll,slice,SLICE_GROUPS,sliceGroups,sliceGroupsOf,sliceSet,slicesFor,sliceShown,
+  SRV_SVC_TYPES,statusFilts,strictIdSearch,strictIdSearchSet,syncViews,SYS,sysOpts,sysSet,tab,tabSet,TREE_LAYOUTS,
+  treeMatchCache,treeQSet,tview,tviewSet,typeFilts} from "./boot.js";
+import {API,can,canCreateKind,canWrite,domains,handCam,handOf,isSchemaNode,screenActionOn,servers,SVC_TYPES,typeIn,
+  unitRec} from "./data-kinds.js";
 import {formAllByKind,hwEnsure,hwFull,hwReadAt,hwReadAtSet,nodeFieldOff,pfa,treeHidQ,
   treeKeepQ} from "./schema-forms.js";
-import {appVisible,archById,archDomainId,archNoCams,archOwner,archServer,clockText,detServerId,deviceDomain,
-  folderById,folderDomain,folderPath,foldersOfDevice,gpuCameras,gpuId,isRecording,lnkLoad,matchesDomain,nofolderId,
-  rules,serverGpu,srvLicLoad,treeFoldersOf} from "./system-model.js";
+import {appVisible,archById,archDomainId,archOwner,archServer,clockText,detServerId,deviceDomain,folderById,
+  folderDomain,folderPath,foldersOfDevice,gpuCameras,gpuId,isRecording,lnkLoad,matchesDomain,nofolderId,rules,
+  serverGpu,srvLicLoad,treeFoldersOf} from "./system-model.js";
 import {ACFA_NODE_IDS,cam,cameraTreeServer,domainOf,find,ipsrvOwnerNode,isUnallocated,kids,norecId,path,srv,
   unallocDisplayList,unallocDomainOf,unallocId} from "./automation-server.js";
 import {CARD_PROP,cardDraft,cardFmt,domainById,hwReloading,TAB_DRAFT} from "./drafts.js";
-import {applyFiltersFromState,aside,closeJump,closeTreeCtx,detHostRowSet,escHtml,goApp,hasActiveFilters,matchesSearch,
-  qval,selCtx,selCtxSet,setD,toast,treeAttrTags,walkSliceObjects} from "./nav-toasts.js";
+import {applyFiltersFromState,aside,closeJump,closeTreeCtx,escHtml,goApp,hasActiveFilters,matchesSearch,qval,setD,
+  toast,walkSliceObjects} from "./nav-toasts.js";
 import {fs,renderTree,renderTreeSoon,revealAtSet,sl,sliceUnread,treeHtmlHas,treeHtmlKeep,treeHtmlNow,treeLayout,
-  treeOpenAllShownSet,treeOpenFollow,treeOpenSave,treeTail} from "./tree.js";
+  treeOpenAllShownSet,treeOpenFollow,treeOpenSave} from "./tree.js";
+import {detHostRowSet,selCtx,selCtxSet} from "./tree-rows.js";
 import {archSliceOpen,archSliceTab,archStaysInSlice,gear,resetPage,svcgroupId,tabKeep,
   tabMemKey} from "./tree-slices.js";
 import {listQ} from "./tables.js";
@@ -715,5 +663,4 @@ export {addContext,addCtx,allocatedServers,applyDeepLink,bulkCanToggle,canToggle
   objectStatusNotesRest,openAddServers,openCamDets,openFindServerByIp,openNode,parseIpTargets,prepareSliceBranches,
   probeLabel,probeServer,pushRecent,retainEmptySliceParents,revealPlan,revealSearch,revealSel,ruleTmpTitle,selfInView,
   serverDeviceCount,setFocus,sliceBranchCounts,sliceParentClass,sliceParentCount,statusIs,statusMarkHtml,statusOf,
-  stTipEl,stTipFor,stTipHide,stTipParts,stTipShow,stTipT,toggleNodeEnabled,treeCntSlot,treeCountVal,treeIconHtml,
-  treeKids,treeKind,treeRowIcon,treeRowMeta,treeRowOf,treeStatusSlot};
+  stTipEl,stTipFor,stTipHide,stTipParts,stTipShow,stTipT,toggleNodeEnabled,treeKids,treeKind,treeRowOf};

@@ -2370,10 +2370,10 @@ import {nodeFieldOff,problemText} from "./schema-forms.js";
 import {accDenied,accDeniedSet,accDown,accDownSet,accRetrying,accRetryingSet,arch,archDomainId,clockText,deviceDomain,
   domainFolders,folderDomain,rules,sysTz,walkFolders} from "./system-model.js";
 import {find,kids,srv,walk,walkAll} from "./automation-server.js";
-import {askConfirm,escHtml,goApp,hlText,mainHd,matchesText,qval,renderRail,setApp,toast,
-  treeCntHtml} from "./nav-toasts.js";
+import {askConfirm,escHtml,goApp,hlText,mainHd,matchesText,qval,renderRail,setApp,toast} from "./nav-toasts.js";
 import {domainLabel,FLASH_MS,flashKeep,flashKeepSet,fs,mainKey,paintMain,pick,renderTree,renderTreeFlush,
   treeTail} from "./tree.js";
+import {treeCntHtml} from "./tree-rows.js";
 import {card} from "./export-template.js";
 import {found,pageNo,pageSize,plural,resetPage} from "./tree-slices.js";
 import {copyChipHtml,IC_FIND,listCard,listFound,listQ,listSearchHtml} from "./tables.js";

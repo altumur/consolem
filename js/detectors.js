@@ -1699,11 +1699,12 @@ import {hwAddRow,hwAddUnits,hwEnsure,hwFullAll,KIND_PROFILES,kindFieldOff,nodeFi
 import {detServerId,DEVICE_DOMAIN,nodeDomainId,scopedDomains,treeFoldersOf} from "./system-model.js";
 import {cam,domainOf,find,kids,srv,walkAll} from "./automation-server.js";
 import {cardApply,cardDiff,cardDraft,cardFootRefresh,cardRestore} from "./drafts.js";
-import {detSliceHit,matchesStatus,nodeStatus,treeStatusSlot} from "./net-poll.js";
+import {detSliceHit,matchesStatus,nodeStatus} from "./net-poll.js";
 import {aside,askConfirm,closeTreeCtx,ESC_LAYERS,escHtml,escLayerAdd,goApp,hasActiveFilters,hlText,mainHd,qval,
-  renderDomainMenu,rowOn,setD,toast,treeCntHtml,treeRowPick,walkSliceObjects} from "./nav-toasts.js";
+  renderDomainMenu,setD,toast,walkSliceObjects} from "./nav-toasts.js";
 import {fs,hwJumpFlashSet,pick,renderTree,renderTreeSoon,sliceCntPaint,treeTail} from "./tree.js";
-import {card,tctxDanger,tctxItem,tctxSep,treeChevron,treeExpandMeta} from "./export-template.js";
+import {rowOn,treeChevron,treeCntHtml,treeExpandMeta,treeRowPick,treeStatusSlot} from "./tree-rows.js";
+import {card,tctxDanger,tctxItem,tctxSep} from "./export-template.js";
 import {dwSubLite,dwTreeDet,folderDeviceIds,found,gear,pageLast,pageNo,pagerHtml,pageSize,pgAvg,
   plural} from "./tree-slices.js";
 import {listCard,listQ,listSearchHtml} from "./tables.js";

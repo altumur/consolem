@@ -1994,8 +1994,9 @@ import {archStorages,cam,cameraTreeServer,DET_TYPES,domainOf,find,hwIdxDrop,ipsr
   walk,walkAll} from "./automation-server.js";
 import {cardBase,cardClone,cardDraft,cardEnsureBase,draftFor,VOL_SRV_DIRTY,volSrvRefresh} from "./drafts.js";
 import {expandTo,hasNoSignal,revealPlan,revealSel} from "./net-poll.js";
-import {askConfirm,closeTreeCtx,escHtml,escLayerAdd,resetTreeSel,setD,toast} from "./nav-toasts.js";
+import {askConfirm,closeTreeCtx,escHtml,escLayerAdd,setD,toast} from "./nav-toasts.js";
 import {fldRo,fs,goTab,hwFlashLanding,hwJumpFlashSet,pick,renderTree} from "./tree.js";
+import {resetTreeSel} from "./tree-rows.js";
 import {card} from "./export-template.js";
 import {archSliceOpen,gear,plural,tabOpen} from "./tree-slices.js";
 import {listQ,listSearchHtml} from "./tables.js";

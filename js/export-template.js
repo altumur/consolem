@@ -394,11 +394,6 @@ function treeToggleId(id){
   if(open.has(id))open.delete(id);else open.add(id);
   if(id===FAV_NODE)renderFavs();else renderTree();
 }
-function treeChevron(id,kind,hasKids,op){
-  if(!hasKids)return`<span class="tw"></span>`;
-  const fn={dom:"toggleDom",srv:"toggleSrv",node:"toggleNode"}[kind]||"toggleNode";
-  return`<span class="tw" ${onEv("click",[fn,id,onEv.event])}>${op?TW_OPEN:TW_SHUT}</span>`;
-}
 // Ходить по дереву с клавиатуры: ↓↑ — соседняя строка, → — раскрыть или войти
 // внутрь, ← — свернуть или выйти к родителю. Строки берём из разметки, а не из
 // модели: в дереве есть псевдоузлы (найденные, GPU, «без записи»), и порядок на
@@ -434,7 +429,6 @@ function treeKeyNav(key){
     if(rowLevel(rows[j])<lv){treePickEl(rows[j]);return}
   }
 }
-function treeExpandMeta(id,kind,hasKids){return hasKids?` data-tid="${id}" data-tkind="${kind}"`:""}
 function treeDblToggle(id,kind,e){
   e.stopPropagation();
   ({dom:toggleDom,srv:toggleSrv,node:toggleNode}[kind]||toggleNode)(id,e);
@@ -871,149 +865,33 @@ function treeCtx(e,id,row){
   rcMark(row||e.currentTarget?.closest?.(".n")||e.currentTarget);
   if(rcByKey(e))rcFocusFirst();
 }
-function nrow(n,l,ctx){
-  if(treeHidQ(n))return"";
-  const q=qval();
-  const det=handOf(n,"det");
-  if(det?!n.builtin:treeKind(n)!==tview)return"";
-  if(q&&!vis(n,q))return"";
-  if(!det&&!selfInView(n)&&!kids(n).some(hasTreeIn))return"";
-  // Детектор раскрывается до поддетекторов — как в срезе «Детекторы» (gdetrow)
-  const dt=det?dwTreeDet(n,ctx):null,ek=dt?dt.ok:n.id;
-  const k=dt?[]:ipsTreeKids(n,ctx,treeKids(n)),hasKids=dt?dt.sp:k.length>0||!!n._more,op=dt?dt.op:open.has(n.id)||(autoExpand()&&hasKids);
-  const shown=k.filter(d=>hasTreeIn(d)&&(!q||vis(d,q)));
-  const st=nodeStatus(n);
-  const childOff=canToggleEnabled(n)&&st.off;
-  let h=`<div class="n ${treeRowHi(n.id,ctx)} ${childOff?"off":""}${handOf(n,"ipsrv")?sliceParentClass(n.id):""}${treeRenameId===n.id?" renaming":""}" style="--l:${l}"${treeRowPick(n.id,ctx)}${treeCtxAttr(n.id)}${treeExpandMeta(ek,"node",hasKids)}>
-    ${treeChevron(ek,"node",hasKids,op)}
-    ${treeRowIcon(n)}<span class="nm">${treeNameCell(n,q)}</span>${dt?dt.badge:""}${treeRowMeta(n,q,shown.length,op,ctx,dt?dt.plus:"")}</div>`;
-  if(op)h+=dt?dt.kids(l+1):shown.map(x=>nrow(x,l+1,ctx)).join("")+treeMoreRow(n.id,l+1);
-  return h}
-function svcrow(n,l){
-  const q=qval();
-  if(!selfInView(n))return"";
-  // Объект плагина несёт найденные устройства (F82): дочерние объекты — под ним, строка раскрывается. Не прочитанные
-  // дети (_more) — стрелка и «Загрузка…», как у nrow; найденный поиском ребёнок оставляет и родителя
-  const kids=(n.devices||[]).filter(d=>!treeHidQ(d)&&selfInView(d)&&(!q||vis(d,q)));
-  if(!matchesSearch(n,q)&&!kids.length)return"";
-  const has=kids.length>0||!!n._more,op=has&&(open.has(n.id)||autoExpand());
-  return `<div class="n ${sel===n.id?"on":""}${treeRenameId===n.id?" renaming":""}" style="--l:${l}"${treeRowPick(n.id)}${treeCtxAttr(n.id)}${has?treeExpandMeta(n.id,"node",true):""}>
-    ${has?treeChevron(n.id,"node",true,op):`<span class="tw"></span>`}${treeRowIcon(n)}<span class="nm">${treeNameCell(n,q)}</span>${treeTail({tags:treeAttrTags(n,q),status:treeStatusSlot(n),acts:n.id})}</div>`+(op?kids.map(d=>svcrow(d,l+1)).join("")+treeMoreRow(n.id,l+1):"");
-}
-function srow(s,l=1,bare=false){
-  const q=qval();
-  if(bare){
-    if((statusFilts.size&&slice!=="srv")||!matchesStatus(s)||!matchesSearch(s,q))return"";
-    // Нераспределённые ещё не подключены к домену — всегда серым
-    let h=`<div class="n srv ${sel===s.id?"on":""} off${sliceParentClass(s.id)}${treeRenameId===s.id?" renaming":""}" style="--l:${l}"${treeRowPick(s.id)}${treeCtxAttr(s.id)}>
-      <span class="tw"></span>
-      ${treeRowIcon(s)}<span class="nm">${treeNameCell(s,q)}</span>${treeTail({tags:treeAttrTags(s,q),acts:s.id})}</div>`;
-    return h;
-  }
-  const offline=hasNoSignal(s);
-  const srvSlice=slice==="srv";        // опись сервера: архивы, GPU, службы
-  // Статус отбирает объекты среза: сервер без найденного показан только в «Серверах»
-  const srvHit=(srvSlice||!statusFilts.size)&&matchesStatus(s)&&matchesSearch(s,q);
-  // Нет сигнала — дочерние в дереве не показываем
-  const archs=offline?[]:serverArchives(s.id);
-  const devs=offline?[]:(s.devices||[]).filter(d=>!handOf(d,"det")&&!detSrvObj(d));
-  const gpu=offline||slice==="acfa"?null:serverGpu(s);
-  const svcs=devs.filter(d=>!q||matchesSearch(d,q)||vis(d,q));
-  // Камеры стоят под сервером (и без записи, и на сетевом хранилище);
-  // под хранилищем их в дереве нет — только счётчик.
-  const cams=offline?[]:serverCameras(s.id);
-  // Устройства сервера без камер: блок входов, SIP, источник событий. Регистратор с камерами стоит через них
-  const others=offline||srvSlice?[]:serverOtherDevices(s.id).filter(x=>!(handOf(x,"ipsrv")&&cams.some(c=>ipsrvOwnerNode(c)===x)));
-  // Свёрнутый сервер: строки внутри не строятся — нужно только знать, есть ли хоть одна (стрелка, серый сервер).
-  // Части те же и в том же порядке, проверка — до первой непустой строки
-  const want=open.has(s.id)||autoExpand(),ctxS="srv:"+s.id;
-  const kidsHtml=want?(srvSlice?"":recordedCameraRows(cams,l+1,ctxS))
-    +others.map(x=>nrow(x,l+1,ctxS)).join("")
-    +archs.map(a=>arow(a,l+1)).join("")
-    +(gpu?gpurow(s,l+1):"")+svcs.map(d=>svcrow(d,l+1)).join(""):"";
-  const anyKid=want?!!kidsHtml:(!srvSlice&&recordedCameraAny(cams,l+1,ctxS))||others.some(x=>nrow(x,l+1,ctxS)!=="")
-    ||archs.some(a=>arow(a,l+1)!=="")||(!!gpu&&gpurow(s,l+1)!=="")||svcs.some(d=>svcrow(d,l+1)!=="");
-  const unread=!offline&&!srvSlice&&sliceUnread(s.id);
-  // Непрочитанный сервер «может содержать что угодно» и стоит в дереве — но не после прохода по тексту: проход искал по
-  // всему срезу, найденное уже пришло. Иначе при одном найденном стоят все непрочитанные серверы, раскрытые отбором.
-  // Стрелка у найденного по имени сервера остаётся (hasKids): его можно раскрыть и прочитать
-  if(!srvHit&&!anyKid&&!(unread&&!(qval()&&filtDoneAll())))return"";
-  const cnt=srvSlice?devs.length:(treeCount(s.id)??cams.length);
-  const hasKids=anyKid||unread;
-  const op=hasKids&&want;
-  let h=`<div class="n srv ${sel===s.id?"on":""}${sliceParentClass(s.id)}${treeRenameId===s.id?" renaming":""}" style="--l:${l}"${treeRowPick(s.id)}${treeCtxAttr(s.id)}${treeExpandMeta(s.id,"srv",hasKids)}>
-    ${treeChevron(s.id,"srv",hasKids,op)}
-    ${treeRowIcon(s)}<span class="nm">${treeNameCell(s,q)}</span>${treeRowMeta(s,q,cnt,op)}</div>`;
-  if(op)h+=kidsHtml+treeMoreRow(s.id,l+1);
-  return h}
-function drow(d){
-  const q=qval();
-  // Без связи с доменом ответы несут только своё: показываем, что есть, чужое не считаем удалённым
-  const offline=false;
-  const selfHit=(slice==="srv"||!statusFilts.size)&&matchesStatus(d)&&matchesSearch(d,q);
-  // Свёрнутый домен: строки серверов и групп не строятся — только проверка, есть ли хоть одна (по порядку, до первой)
-  const want=open.has(d.id)||autoExpand(),nets=offline?[]:domainArchives(d.id);
-  // Устройство без сервера стоит прямо под доменом, после серверов и их групп
-  const loose=slice!=="srv"&&!offline?serverlessDevices(d.id).filter(n=>hasTreeIn(n)&&(!q||vis(n,q))):[];
-  const childHtml=want?(offline?"":d.servers.map(s=>srow(s,1)).filter(Boolean).join(""))+nets.map(a=>arow(a,1)).join(""):"";
-  const uaHtml=!want||offline?"":(slice==="srv"?urow(1,d):urow(1,d)+norow(d,1)+loose.map(n=>nrow(n,1)).join(""));
-  const anyKid=want?!!(childHtml||uaHtml):!offline&&(d.servers.some(s=>srow(s,1)!=="")||nets.some(a=>arow(a,1)!=="")
-    ||urow(1,d)!==""||slice!=="srv"&&(norow(d,1)!==""||loose.some(n=>nrow(n,1)!=="")));
-  if(!selfHit&&!anyKid)return"";
-  const hasKids=anyKid||(!offline&&sliceUnread(d.id));
-  const op=hasKids&&want;
-  let h=`<div class="n srv ${sel===d.id?"on":""}${sliceParentClass(d.id)}${treeRenameId===d.id?" renaming":""}"${treeRowPick(d.id)}${treeCtxAttr(d.id)}${treeExpandMeta(d.id,"dom",hasKids)}>
-    ${treeChevron(d.id,"dom",hasKids,op)}
-    ${treeRowIcon(d)}<span class="nm">${treeNameCell(d,q)}</span>${treeRowMeta(d,q,domainServerCount(d),op)}</div>`;
-  if(op){
-    if(d.online===false)h+=`<div class="n n-more" style="--l:1"><span class="tw"></span><span class="nm sub">${i18n("Нет связи с доменом. Консоль показывает только свои данные")}</span></div>`;
-    if(childHtml)h+=childHtml;
-    h+=uaHtml+treeMoreRow(d.id,1);
-  }
-  return h}
-function urow(l,domain){
-  const q=qval(),ua=unallocNode(domain),list=domain.unallocServers;
-  const selfHit=!q||matchesSearch(ua,q);
-  const childHtml=list.map(s=>srow(s,l+1,true)).filter(Boolean).join("");
-  if(statusFilts.size&&!childHtml)return"";
-  if(!selfHit&&!childHtml&&q)return"";
-  const op=open.has(ua.id)||autoExpand();
-  let h=`<div class="n srv ${sel===ua.id?"on":""}${sliceParentClass(ua.id)}" style="--l:${l}" data-pick="${ua.id}"${treeCtxAttr(ua.id)}${treeExpandMeta(ua.id,"dom",true)}>
-    ${treeChevron(ua.id,"dom",true,op)}
-    ${ict("unalloc")}<span class="nm">${displayNameHtml(ua,q)}</span>${treeTail({cnt:treeCntHtml(hasSliceContext()?sliceParentCount(ua.id):list.length)})}</div>`;
-  if(op)h+=childHtml;
-  return h}
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({addSubfolder,card,cardMore,clearFolder,ctxRename,deleteFolder,deleteTreeNode,rcDetAdd,rcRun,refreshUnalloc,
   toggleDom,toggleMainFull,toggleNode,togglePropsIpsOpen,toggleSrv,treeCtx,treeRowCtx,treeToggleId,vis,xpApply,
   xpBlocksDefault,xpBoxNum,xpColorText,xpDomSet,xpDown,xpFile,xpFileOff,xpFileUndo,xpFocus,xpKey,xpPick,xpReset,xpSet,
   xpZoomClose,xpZoomKey,xpZoomMask,xpZoomOpen});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
-import {app,CHEV_BTN,detSrvObj,group,i18n,ic,ict,locName,lu,onEv,onFn,onListen,onReg,open,OPT_GROUPS,propsIpsOpen,
-  searchMatchCache,sel,selFolder,selFolderSet,selSet,slice,STAR_OFF,STAR_ON,statusFilts,sys,sysOpts,tabSet,
-  treeMatchCache,treeRenameFieldSet,treeRenameId,treeRenameIdSet,treeSel,tview,TW_OPEN,TW_SHUT,uiLang,
-  WIZ} from "./boot.js";
+import {app,CHEV_BTN,group,i18n,ic,locName,lu,onEv,onFn,onListen,onReg,open,OPT_GROUPS,propsIpsOpen,searchMatchCache,
+  sel,selFolder,selFolderSet,selSet,slice,STAR_OFF,STAR_ON,sys,sysOpts,tabSet,treeMatchCache,treeRenameFieldSet,
+  treeRenameIdSet,treeSel,tview,TW_OPEN,TW_SHUT,uiLang,WIZ} from "./boot.js";
 import {API,can,canCreateKind,canDeleteKind,canDeleteNode,cardFn,domains,folderNode,handCam,handOf,hwApplyUnit,hwVer,
   isSchemaNode,isUnitNode,kindCan,KINDS,kindToCreate,nodeKind,typeIn,unitRec,unitsAll,unitsCreate,
   unitsStepsNow} from "./data-kinds.js";
 import {folderClear,formAllCtxItem,hwApplyFolder,hwApplyServer,hwRemoveFolder,nodeFieldOff,problemText,schemaAddBtn,
-  treeHidQ,unitAbsentMeta,unitProps} from "./schema-forms.js";
+  unitAbsentMeta,unitProps} from "./schema-forms.js";
 import {bridgeT} from "./subsystem-pages.js";
-import {DOMAIN_TAB_NEEDS,domainArchives,folderById,folderDomain,folderParent,folders,foldersOfDevice,needsMet,
-  serverArchives,serverCameras,serverGpu,srvAddItem,srvLicWhy,volById} from "./system-model.js";
-import {ACFA_NODE_IDS,cam,domainOf,find,hwIdxDrop,ipsrvOwnerNode,isUnallocated,kids,resetUnallocDisplay,
-  serverlessDevices,unallocDomainOf,unallocId,unallocNode} from "./automation-server.js";
+import {DOMAIN_TAB_NEEDS,folderById,folderDomain,folderParent,folders,foldersOfDevice,needsMet,serverArchives,
+  srvAddItem,srvLicWhy,volById} from "./system-model.js";
+import {ACFA_NODE_IDS,cam,domainOf,find,hwIdxDrop,isUnallocated,kids,resetUnallocDisplay,unallocDomainOf,
+  unallocId} from "./automation-server.js";
 import {canDeleteDomain,draftDelSentence} from "./drafts.js";
-import {canToggleEnabled,DEV_ERR,devErr,domainServerCount,expandTo,filtKey,hasNoSignal,hasSliceContext,hasTreeIn,
-  infraNoSignalLabel,inSlice,ipsTreeKids,isSignalOnly,isSvc,matchesStatus,nodeStatus,selfInView,sliceParentClass,
-  sliceParentCount,treeKids,treeKind,treeRowIcon,treeRowMeta,treeStatusSlot} from "./net-poll.js";
-import {askConfirm,autoExpand,canMultiPick,closeDomainPop,closeTreeCtx,displayNameHtml,escHtml,mainHd,matchesSearch,
-  qval,resetTreeSel,sameCtx,selCtx,selRowPick,setD,toast,treeAttrTags,treeCntHtml,treeNameCell,treeRenameDraftSet,
-  treeRowHi,treeRowPick} from "./nav-toasts.js";
-import {canFav,FAV_NODE,filtDoneAll,fs,isFav,paintMain,pick,renderFavs,renderTree,sliceUnread,treeActsBind,treeCount,
-  treeMoreRow,treeTail} from "./tree.js";
-import {archTbl,arow,dwTreeDet,folderDeviceIds,gear,gpurow,norow,plural,recordedCameraAny,recordedCameraRows,
-  serverOtherDevices,tabOpen} from "./tree-slices.js";
+import {DEV_ERR,devErr,expandTo,filtKey,infraNoSignalLabel,inSlice,isSignalOnly,isSvc,nodeStatus,selfInView,
+  treeKind} from "./net-poll.js";
+import {askConfirm,closeDomainPop,closeTreeCtx,displayNameHtml,escHtml,mainHd,matchesSearch,setD,toast,
+  treeRenameDraftSet} from "./nav-toasts.js";
+import {canFav,FAV_NODE,fs,isFav,paintMain,pick,renderFavs,renderTree,treeActsBind} from "./tree.js";
+import {canMultiPick,resetTreeSel,sameCtx,selCtx,selRowPick} from "./tree-rows.js";
+import {archTbl,folderDeviceIds,gear,plural,tabOpen} from "./tree-slices.js";
 import {tctxWhy,unallocAddable} from "./devices.js";
 import {canFolderMove,canFolderPick,cutBuf,pasteWhy,tfFolders,zoneDrawSet} from "./folders.js";
 import {detKindChk,detKindPick,detListOn,dl,dwHasSubs} from "./detectors.js";
@@ -1031,13 +909,13 @@ import {asstFileSize,bulkBusyGuard} from "./assistant.js";
 import {confirmDeleteNodes,delRefuse,pendingDelHas,scheduleDelete} from "./queue.js";
 export {addSubfolder,addTreeLabel,bdg,bindTreeDbl,canInspectorAdd,canRenameShort,canTreeCtx,canTreeCtxAdd,
   canTreeCtxDelete,canWizardAdd,card,cardMore,cardMoreBtn,clearFolder,ctxRename,deleteFolder,deleteTreeNode,
-  detDeleteBtn,drow,favCardBtn,folderAdded,folderCreate,fullCardBtn,inspectorAddBtn,inTreeView,ipsrvObjTreeHtml,
-  lanHost,mainFull,nrow,openTreeCtx,rcDetAdd,rcDetKind,rcGoItems,rcRun,rcSliceItems,refreshUnalloc,renameWhy,rowLevel,
-  setMainFull,srow,svcrow,tctxDanger,tctxFolderIcon,tctxItem,tctxNewTabIcon,tctxPlusIcon,tctxSearchIcon,tctxSep,
-  tctxStarIcon,toggleDom,toggleMainFull,toggleNode,togglePropsIpsOpen,toggleSrv,treeChevron,treeCtx,treeCtxAttr,
-  treeDblToggle,treeExpandMeta,treeKeyNav,treePickEl,treeRowCtx,treeRowIndex,treeRowsEls,treeToggleId,urow,vis,
-  XP_BLOCK_IDS,XP_BLOCKS_10,XP_BOX_N,XP_FILE,XP_FILE_MAX,XP_STYLE_N,xpApply,xpBlocksDef,xpBlocksDefault,xpBox,
-  xpBoxNum,xpBoxSet,xpBusy,xpColorText,xpCur,xpDiff,xpDomain,xpDomId,xpDomSet,xpDown,xpDraft,xpDrafts,xpErr,xpFile,
-  xpFileHtml,xpFileOff,xpFileUndo,xpFileUrl,xpFocus,xpFonts,xpFontText,xpFootHtml,xpFormHtml,xpImgErr,xpImgWatch,
-  xpKey,xpLink,xpLinkAsk,xpLinkBad,xpLinkExp,xpNum,xpPick,xpPosHtml,xpPosText,xpPre,xpProblem,xpReset,xpRoot,xpSchema,
-  xpSel,xpSel1,xpSet,xpSheetHtml,xpSrv,xpUI,xpUrl,xpZoom,xpZoomClose,xpZoomKey,xpZoomMask,xpZoomOpen,xpZoomPaint};
+  detDeleteBtn,favCardBtn,folderAdded,folderCreate,fullCardBtn,inspectorAddBtn,inTreeView,ipsrvObjTreeHtml,lanHost,
+  mainFull,openTreeCtx,rcDetAdd,rcDetKind,rcGoItems,rcRun,rcSliceItems,refreshUnalloc,renameWhy,rowLevel,setMainFull,
+  tctxDanger,tctxFolderIcon,tctxItem,tctxNewTabIcon,tctxPlusIcon,tctxSearchIcon,tctxSep,tctxStarIcon,toggleDom,
+  toggleMainFull,toggleNode,togglePropsIpsOpen,toggleSrv,treeCtx,treeCtxAttr,treeDblToggle,treeKeyNav,treePickEl,
+  treeRowCtx,treeRowIndex,treeRowsEls,treeToggleId,vis,XP_BLOCK_IDS,XP_BLOCKS_10,XP_BOX_N,XP_FILE,XP_FILE_MAX,
+  XP_STYLE_N,xpApply,xpBlocksDef,xpBlocksDefault,xpBox,xpBoxNum,xpBoxSet,xpBusy,xpColorText,xpCur,xpDiff,xpDomain,
+  xpDomId,xpDomSet,xpDown,xpDraft,xpDrafts,xpErr,xpFile,xpFileHtml,xpFileOff,xpFileUndo,xpFileUrl,xpFocus,xpFonts,
+  xpFontText,xpFootHtml,xpFormHtml,xpImgErr,xpImgWatch,xpKey,xpLink,xpLinkAsk,xpLinkBad,xpLinkExp,xpNum,xpPick,
+  xpPosHtml,xpPosText,xpPre,xpProblem,xpReset,xpRoot,xpSchema,xpSel,xpSel1,xpSet,xpSheetHtml,xpSrv,xpUI,xpUrl,xpZoom,
+  xpZoomClose,xpZoomKey,xpZoomMask,xpZoomOpen,xpZoomPaint};

@@ -854,10 +854,10 @@ import {domainFolders,flatFolders,folderById,folderDeviceNodes,folderDomain,fold
 import {cam,DET_TYPES,find,hwIdxDrop,walk} from "./automation-server.js";
 import {cardDraft,cardFolders,cardSetFolders,domainById,draftDelSentence,draftFor} from "./drafts.js";
 import {nodeStatus,openCamDets} from "./net-poll.js";
-import {applyFiltersFromState,askConfirm,closeTreeCtx,escHtml,hlText,NOT_PICKABLE,selCtx,setD,
-  toast} from "./nav-toasts.js";
+import {applyFiltersFromState,askConfirm,closeTreeCtx,escHtml,hlText,setD,toast} from "./nav-toasts.js";
 import {fs,hwJumpFlashSet,mainSeen,pick,renderTreeFlush,renderTreeSoon,restoreView,treeBr,treeLayout,treeLoad,
   viewState} from "./tree.js";
+import {NOT_PICKABLE,selCtx} from "./tree-rows.js";
 import {card,folderAdded,folderCreate,tctxFolderIcon,tctxItem} from "./export-template.js";
 import {folderDeviceIds,found,gear,pageNo,pagerHtml,pageSize,pageSlice,plural,resetPage,
   tabTypeKeep} from "./tree-slices.js";

@@ -76,7 +76,7 @@ function jumpToNode(n){
   if(handOf(n,"folder")&&group()!=="folder"&&sliceGroups().includes("folder"))setGroupAll("folder");
   treeKeepQ(n.id);treeMatchCache.clear();searchMatchCache.clear();
   treeOpenFollow();
-  selSet(n.id);selCtx=null;tabSet(archSliceTab(n)||tabKeep(n));setD(false);expandTo(n.id);archSliceOpen(n);
+  selSet(n.id);selCtxSet(null);tabSet(archSliceTab(n)||tabKeep(n));setD(false);expandTo(n.id);archSliceOpen(n);
   // Найденный контейнер раскрывается со всем содержимым: искали его целиком.
   expandSubtree(n);
   pushRecent(n.id);
@@ -683,125 +683,6 @@ function displayNameHtml(n,q){
   if(!handOf(n,"server")&&sh!=null&&sh!=="")return `${ds!=null?`<i class="nm-draft">${hlText(String(sh),qName)}</i>`:hlText(String(sh),qName)}. ${nm}`;
   return nm;
 }
-// Один и тот же объект попадает в дерево несколько раз (разные папки,
-// сервер и его GPU). Контекст строки различает эти вхождения,
-// чтобы подсвечивалась и раскрывалась именно та ветка, по которой кликнули.
-let selCtx=null;
-function selCtxSet(v){return selCtx=v}
-function treeRowPick(id,ctx){return ` data-pick="${id}"`+(ctx?` data-ctx="${ctx}"`:"")+(cutBuf&&cutBuf.ids.includes(id)?" data-cut":"")}
-function normalizeTreeCtx(ctx){
-  // Камера стоит и под сервером («srv:»), и под хранилищем («arch:») —
-  // это два разных места, контекст различает их.
-  return ctx||null;
-}
-function sameCtx(ctx){
-  const chosen=normalizeTreeCtx(selCtx);
-  if(!chosen&&ctx?.startsWith("srv:"))return cameraTreeServer(sel)?.id===ctx.slice(4);
-  // Место не задано (переход по ссылке): в раскладке по папкам отмечена строка в первой папке устройства
-  if(!chosen&&ctx?.startsWith("f:"))return treeFoldersOf(sel)[0]?.id===ctx.slice(2).split("|")[0];
-  if(!chosen&&ctx?.startsWith("nf:"))return true;
-  return(chosen||"")===(normalizeTreeCtx(ctx)||"");
-}
-let detHostRow=null;
-function detHostRowSet(v){return detHostRow=v}
-function detHostMark(){
-  if(!detHostRow||find(sel)?.p?.id!==detHostRow)return;
-  const q=`#tree .n[data-pick="${detHostRow}"]`;
-  (selCtx&&document.querySelector(`${q}[data-ctx="${selCtx}"]`)||document.querySelector(q))?.classList.add("on");
-}
-function rowOn(id,ctx){return sel===id&&sameCtx(ctx)?"on":""}
-// Отмечен ли объект именно в этой строке. Место не задано — галочка у
-// основного вхождения: камера с сервером отмечена под сервером, не под хранилищем.
-function selShownAt(id,ctx){
-  if(!treeSel.has(id))return false;
-  const w=selWhere.get(id)??null;
-  if(w!==null)return w===(normalizeTreeCtx(ctx)||null);
-  return!ctx?.startsWith("arch:")||!cameraTreeServer(id);
-}
-// Контекст, который получают строки внутри контейнера: камеры сервера и
-// хранилища различаются, остальное — без контекста.
-// Под хранилищем камера (и регистратор) нужны ради записи — открываем сразу
-// вкладку «Архив»; под сервером — обычная карточка.
-function archCtxTab(n,ctx){return ctx?.startsWith("arch:")&&(handCam(n)||handOf(n,"ipsrv"))?"rec":null}
-// Под хранилищем камер в дереве нет: его галочка отмечает их там, где они стоят.
-function childSelCtx(n){return handOf(n,"server")?"srv:"+n.id:null}
-// Отмечен ли объект внутри контейнера. Камера сервера стоит у него в
-// нескольких местах — в списке камер, под его GPU, в «Без записи» домена, —
-// и где бы её ни отметили, она внутри этого сервера: галочка сервера считает
-// её так же, как домен. Иначе камера, отмеченная под GPU, давала «частично»
-// домену, а сервер между ними оставался пустым. Место отметки различает
-// только строка самой камеры (selShownAt).
-function selShownIn(x,cc){return treeSel.has(x.id)}
-// Отметить можно любой объект дерева — камеру вместе с SMS-шлюзом, сервер,
-// папку, домен, хранилище, том. Галочка, которой нет, ставит в тупик: «а этот
-// почему нельзя?». Что из отмеченного можно править вместе, решает карточка
-// выборки, а не галочка. Не отмечаются только строки-списки, которые сами не
-// объекты: «Нераспределённые серверы», «Без записи», «Без папки», найденные,
-// GPU сервера — их галочка отмечает всё, что в них лежит.
-const NOT_PICKABLE=new Set(["unalloc","gpu","norec","nofolder","found","founddev"]);
-function canMultiPick(n){return!!n&&!NOT_PICKABLE.has(n.type)}
-// Что отмечает сама строка дерева. В «Детекторах» работают с детекторами: домен,
-// папка и камера там только отмечают детекторы, что под ними.
-function selRowPick(n){return canMultiPick(n)&&!(slice==="det"&&app==="hw"&&!handOf(n,"det"))}
-function treeRowHi(id,ctx){
-  const on=sel===id&&sameCtx(ctx),mark=selShownAt(id,ctx);
-  if(on&&mark)return"on mark";
-  if(on)return"on";
-  if(mark)return"mark";
-  return"";
-}
-function resetTreeSel(id,ctx){
-  treeSel.clear();
-  const f=id?find(id):null;
-  if(f&&canMultiPick(f.n)){treeSel.add(id,ctx);treeAnchorSet(id)}
-  else treeAnchorSet(id||null);
-}
-function visibleMultiIds(){
-  return[...document.querySelectorAll("#tree .n[data-pick]")].map(el=>el.dataset.pick).filter(id=>{
-    const f=find(id);return f&&selRowPick(f.n);
-  });
-}
-// Диапазон — по строкам, а не по id: камера может стоять в дереве дважды,
-// и галочка встаёт на первое её вхождение, попавшее в диапазон.
-function applyShiftRange(id,ctx){
-  const rows=[...document.querySelectorAll("#tree .n[data-pick]")].filter(el=>{const f=find(el.dataset.pick);return f&&selRowPick(f.n)});
-  const ids=rows.map(el=>el.dataset.pick);
-  const at=(x,c)=>{const i=rows.findIndex(el=>el.dataset.pick===x&&(el.dataset.ctx||null)===(c||null));return i<0?ids.indexOf(x):i};
-  let from=treeAnchor&&ids.includes(treeAnchor)?treeAnchor:null;
-  if(!from)from=ids.includes(sel)?sel:id;
-  const a=at(from,from===sel?selCtx:selWhere.get(from)),b=at(id,ctx);
-  treeSel.clear();
-  if(a<0||b<0){treeSel.add(id,ctx);treeAnchorSet(from||id);return}
-  const lo=Math.min(a,b),hi=Math.max(a,b);
-  rows.slice(lo,hi+1).forEach(el=>{if(!treeSel.has(el.dataset.pick))treeSel.add(el.dataset.pick,el.dataset.ctx)});
-}
-function treeNameCell(n,q){
-  if(treeRenameId===n.id){
-    const dr=treeRenameDraft,val=dr&&dr.id===n.id&&dr.field===treeRenameField?dr.v:treeRenameField==="short"?String(draftNameOf(n,"short")??n.short??""):(draftNameOf(n,"name")??n.name??"");
-    const err=handOf(n,"domain")&&treeRenameField==="name"?domainNameError(val,n.id):"";
-    return `<input class="nm-inp ${err?"dup":""}" value="${escHtml(val)}" data-tip="${escHtml(err)}" ${onEv("click",onEv.stop)} ${onEv("mousedown",onEv.stop)} ${onEv("input",["treeRenameInput",onEv.el,`${n.id}`])} ${onEv("keydown",["treeRenameKey",onEv.event,`${n.id}`])} ${onEv("blur",["treeRenameBlur",`${n.id}`,onEv.value])}>`;
-  }
-  return displayNameHtml(n,q);
-}
-function treeAttrTags(n,q){
-  if(!treeTags.size)return"";
-  const inner=TREE_TAG_ORDER.filter(f=>treeTags.has(f)).map(f=>{
-    if(f==="id"&&!showTreeIdTag(n))return"";
-    // Камера регистратора — канал, а не адрес: IP один, у самого регистратора.
-    // Прототип 39: канал и IP строка не показывает, они в подсказке строки (treeRowTip).
-    // IP появляется, только когда поиск нашёл объект по IP.
-    if(f==="ip"&&handCam(n)&&!n.ip&&ipsrvOwnerNode(n))return"";
-    const val=fieldText(n,f);if(!val)return"";
-    // IP не режем — иначе «съедается» слева; остальное можно укоротить
-    const trunc=f!=="ip"&&val.length>16;const shown=trunc?val.slice(0,14):val;
-    const inScope=searchScopeFields().includes(f);
-    const hit=!!q&&inScope&&val.toLowerCase().includes(q);
-    if(f==="ip"&&!hit)return"";
-    const body=hit?hlText(shown,q)+(trunc?"…":""):escHtml(shown)+(trunc?"…":"");
-    return`<span class="tag${f==="ip"?" tag-ip":""}${hit?" hit":""}" data-tip="${escHtml(FIELD_LABELS[f])}: ${escHtml(val)}">${body}</span>`;
-  }).join("");
-  return inner?`<span class="n-tags">${inner}</span>`:"";
-}
 // Набранное, но не сохранённое имя: перерисовка строит поле заново, и текст берётся отсюда, а не из объекта
 let treeRenameDraft=null;
 function treeRenameDraftSet(v){return treeRenameDraft=v}
@@ -1227,9 +1108,6 @@ function asideAdd(){return{
     <button type="button" class="btn s" data-tip="${i18n("Новый пользователь")}" ${onEv("click",["accUserDlgOpen"])}>${lu("plus")}${i18n("Пользователь")}</button>
     <button type="button" class="btn s" data-tip="${i18n("Новая группа пользователей")}" ${onEv("click",["accUgOpen"])}>${lu("plus")}${i18n("Группа")}</button>
   </div>`}[app]||""}
-function treeCntHtml(n){
-  return`<span class="n-cnt">${n||""}</span>`;
-}
 // Прототип 39: число статуса в меню полное, когда консоль прочитала срез целиком, поиск по срезу дошёл до конца или сервер нашёл все
 // объекты именно этого статуса (выбран он). Иначе — «N+», как у кнопок срезов: консоль прочитала пока часть устройств.
 function statusCntFull(id){
@@ -1330,35 +1208,36 @@ onReg({aside,bmBackdrop,clearFilterTag,clearTreeQ,clearTreeSel,closeConfirm,clos
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {_lastAppSet,app,appSet,asideW,dirtySet,domainFilter,domainPop,domainPopSet,FIELD_LABELS,filtPop,filtPopSet,
   group,i18n,ic,IPSUB,LB,locName,logCats,lu,onEv,onReg,open,recent,rule,ruleSet,SEARCH_FIELDS,searchFields,
-  searchMatchCache,sel,selFolder,selSet,selWhere,setGroupAll,slice,SLICE_SW,sliceGroups,sliceIcon,sliceLabel,sliceSet,
+  searchMatchCache,sel,selFolder,selSet,setGroupAll,slice,SLICE_SW,sliceGroups,sliceIcon,sliceLabel,sliceSet,
   slicesFor,STATUS_FILTERS,statusFilts,strictIdSearch,strictIdSearchSet,syncViews,sysOpts,sysSet,tabSet,TREE_LAYOUTS,
-  TREE_TAG_ORDER,treeAnchor,treeAnchorSet,treeMatchCache,treeQ,treeQSet,treeRenameField,treeRenameFieldSet,
-  treeRenameId,treeRenameIdSet,treeSel,treeTags,TYPE_FILTERS,TYPE_PAUSE_MS,TYPE_PREVIEW,typeAtPause,typeDrop,
-  typeFilts,typeFlush,typeLater,typePending,typesExpanded,typesExpandedSet} from "./boot.js";
+  treeAnchorSet,treeMatchCache,treeQ,treeQSet,treeRenameField,treeRenameFieldSet,treeRenameId,treeRenameIdSet,treeSel,
+  treeTags,TYPE_FILTERS,TYPE_PAUSE_MS,TYPE_PREVIEW,typeAtPause,typeDrop,typeFilts,typeFlush,typeLater,typePending,
+  typesExpanded,typesExpandedSet} from "./boot.js";
 import {API,can,domains,handCam,handOf,handScreen,hwVer,INFRA_SCREENS,isSchemaNode,KINDS,partNoteHtml,schemaOf,
   servers,typeIn} from "./data-kinds.js";
 import {hwAddFound,hwEnsure,nodeFieldOff,problemText,schemaSearchText,treeKeepQ} from "./schema-forms.js";
 import {suiFrame,suiPost,suiTheme} from "./subsystem-pages.js";
 import {appEnsureShown,appLabel,appsShown,appVisible,arch,archById,archDomain,archOwner,archServer,detServerId,
   deviceDomain,flatFolders,folderById,folderDomain,folderFullName,folderPath,folderPathName,foldersOfDevice,gpuNode,
-  journalLoad,licLoad,licLoaded,logLoaded,matchesDomain,nofolderNode,rules,serverArchives,serverGpu,treeFoldersOf,
+  journalLoad,licLoad,licLoaded,logLoaded,matchesDomain,nofolderNode,rules,serverArchives,serverGpu,
   walkFolders} from "./system-model.js";
-import {autoFull,autoFullP,cam,cameraTreeServer,domainOf,expRefEnsure,find,findMemo,ipsrvOwnerNode,isUnallocated,
-  norecNode,path,showTreeIdTag,srv,walkAll} from "./automation-server.js";
+import {autoFull,autoFullP,cam,domainOf,expRefEnsure,find,findMemo,ipsrvOwnerNode,isUnallocated,norecNode,path,srv,
+  walkAll} from "./automation-server.js";
 import {cardBase,cardDraft,cardDraftSet,cardFootRaf,cardFootRafSet,cardFootRefresh,cardPlan,domainNameError,
   draftCount,draftFor,editKey,edits,TAB_DRAFT} from "./drafts.js";
 import {clearGearFilters,detSliceHit,DEV_ERR,devErrIc,expandTo,hasNoSignal,inSlice,jumpScope,matchesStatus,pushRecent,
-  revealPlan,revealSel,selfInView,treeIconHtml,treeKind} from "./net-poll.js";
+  revealPlan,revealSel,selfInView,treeKind} from "./net-poll.js";
 import {asideSeen,asstPick,asstPickClear,asstPickDrop,asstPickLabel,curStatus,domainCount,domainLabel,favs,
   filtHintHtml,filtHintPaint,filtKeyNow,filtSync,fs,goFav,hwFlashLanding,hwJumpFlashSet,isFav,paintBusy,paintBusySet,
   panelHeadHtml,pick,renderFavs,renderTree,renderTreeFlush,renderTreeSoon,restoreView,selfOrDet,setSlice,sliceAllRead,
   sliceCntsPaint,sliceFoundAll,sliceNum,statusCount,statusLabel,syncDomainChrome,treeOpenFollow,treeSoonClear,
   treeSoonQ,viewState} from "./tree.js";
+import {selCtxSet,treeIconHtml} from "./tree-rows.js";
 import {bindTreeDbl,mainFull,setMainFull,tctxItem} from "./export-template.js";
 import {archSliceOpen,archSliceTab,gear,learnLink,learnShown,learnTopics,plural,tabKeep,
   tabsFor} from "./tree-slices.js";
 import {ipsFaSet} from "./devices.js";
-import {cutBuf,tfPickStateSet} from "./folders.js";
+import {tfPickStateSet} from "./folders.js";
 import {expLoad,mvPickStateSet} from "./video.js";
 import {ruleAudit,ruleChipsHtml,ruleFlashLanding,ruleGuard,ruleOpen,ruleSpecial} from "./rules.js";
 import {ruleFromLink,ruleSelBarHtml,schCopyLayer,schDlgCancel,schDlgIsOpen,schRepaint} from "./schedules-modes.js";
@@ -1371,28 +1250,25 @@ import {bulkActive,bulkPeek,bulkPeekSet,busyRefuse,rcCloseMark,selMode,selModeSe
 import {bulkOpenMenuAt,closeBulkModal} from "./bulk-ops.js";
 import {asstClose,asstDockOpen,asstFromSearch,asstHist,asstHistToggle,PROMPT,promptPanel} from "./assistant.js";
 import {delRefuse,HW_NOT_DEVICE,isApiDevice,pendingDelHas,toastAction} from "./queue.js";
-export {applyFiltersFromState,applyShiftRange,applyStrictIdFilter,appSel,appSwitchHtml,archCtxTab,aside,asideAdd,
-  askAddWithoutCredentials,askConfirm,ASST_Q,autoExpand,bmBackdrop,cancelTreeRename,canMultiPick,childSelCtx,
-  choiceMenuKey,clearFilterTag,clearTreeQ,clearTreeSel,closeConfirm,closeDomainPop,closeFiltPop,closeJump,
-  closeTreeCtx,closeUserMenu,commitTreeRename,confirmCancelCb,confirmOkCb,contextServer,countFiltered,
-  credentialsWarnHtml,crumbsHtml,crumbsMenu,crumbTitle,detHostMark,detHostRow,detHostRowSet,displayNameHtml,
+export {applyFiltersFromState,applyStrictIdFilter,appSel,appSwitchHtml,aside,asideAdd,askAddWithoutCredentials,
+  askConfirm,ASST_Q,autoExpand,bmBackdrop,cancelTreeRename,choiceMenuKey,clearFilterTag,clearTreeQ,clearTreeSel,
+  closeConfirm,closeDomainPop,closeFiltPop,closeJump,closeTreeCtx,closeUserMenu,commitTreeRename,confirmCancelCb,
+  confirmOkCb,contextServer,countFiltered,credentialsWarnHtml,crumbsHtml,crumbsMenu,crumbTitle,displayNameHtml,
   domainMenuKey,domainPopHtml,DRAFT_NAME_FLD,draftNameOf,ESC_LAYERS,escapeLayer,escHtml,escLayerAdd,expandSubtree,
   fieldText,filtChromePaint,filterTags,filtHitCount,filtHitIds,filtPopHtml,firstFolderOf,firstMatching,fitCrumbs,
   fromWrongLayout,goApp,goClick,goClose,goHits,goInput,goKey,goNav,goNavSet,goNet,goNetFor,goNetQ,goNetQSet,goNetT,
   goPick,goRowHtml,goSearch,goSel,goSoonFlush,goSoonV,goTargets,goType,goTypeRun,goTypeSoon,hasActiveFilters,
   hiddenByFilterNoteHtml,hlText,jumpList,jumpMemo,jumpNodeTarget,jumpSources,jumpToNode,jumpType,LAYOUT_EN,LAYOUT_MAP,
-  LAYOUT_RU,mainHd,matchesSearch,matchesText,matchWords,missingDeviceCredentials,missingManualCredentials,
-  normalizeTreeCtx,normText,NOT_PICKABLE,objectTitle,onDomainOutside,onFiltOutside,onUserOutside,openJump,
-  placeChoicePop,placeDomainPop,placeFiltPop,placeUserMenu,pruneStatusFilts,queryVariants,queryWords,qval,RAIL_KEY,
-  railHidden,refreshFiltPop,registerJumpSource,RENAME_API,renamePatch,renderDomainMenu,renderRail,resetAllFilters,
-  resetTreeSel,rowOn,runConfirmOk,sameCtx,searchAll,searchHitFields,searchScopeFields,sectionLoad,selCtx,selCtxSet,
-  selectionHiddenByFilter,selRowPick,selShownAt,selShownIn,setApp,setD,setTheme,setTreeQ,skipCredentialsWarn,
+  LAYOUT_RU,mainHd,matchesSearch,matchesText,matchWords,missingDeviceCredentials,missingManualCredentials,normText,
+  objectTitle,onDomainOutside,onFiltOutside,onUserOutside,openJump,placeChoicePop,placeDomainPop,placeFiltPop,
+  placeUserMenu,pruneStatusFilts,queryVariants,queryWords,qval,RAIL_KEY,railHidden,refreshFiltPop,registerJumpSource,
+  RENAME_API,renamePatch,renderDomainMenu,renderRail,resetAllFilters,runConfirmOk,searchAll,searchHitFields,
+  searchScopeFields,sectionLoad,selectionHiddenByFilter,setApp,setD,setTheme,setTreeQ,skipCredentialsWarn,
   statusCntFull,statusCntText,statusFiltAllowed,statusMenuKey,syncGoInput,syncHeaderLoad,syncRail,syncSelectionOld,
   tagsHtml,toast,TOAST_MS,TOAST_SHOWN,toastDrop,toastHost,toastList,toastPaint,toastSet,toggleFiltPop,toggleRail,
-  toggleSearchField,toggleTheme,toggleTreeTag,toggleTypeFilt,toggleTypesMore,toggleUserMenu,treeAttrTags,treeCntHtml,
-  treeDraftRename,treeNameCell,treeRenameBlur,treeRenameDraft,treeRenameDraftSet,treeRenameInput,treeRenameKey,
-  treeRenamePending,treeRowHi,treeRowPick,treeShownKeys,typeCount,typesWithObjects,updateFiltChrome,visibleMultiIds,
-  visibleTypes,walkSliceObjects,wizOpen};
+  toggleSearchField,toggleTheme,toggleTreeTag,toggleTypeFilt,toggleTypesMore,toggleUserMenu,treeDraftRename,
+  treeRenameBlur,treeRenameDraft,treeRenameDraftSet,treeRenameInput,treeRenameKey,treeRenamePending,treeShownKeys,
+  typeCount,typesWithObjects,updateFiltChrome,visibleTypes,walkSliceObjects,wizOpen};
 // ── Нужны при загрузке этого файла: перенесены при разрезе (tools/split_map.json). Ниже код не добавлять ──
 // Корневые устройства лежат в общем пуле, вложенные — под родительским объектом
 function clearTreeSel(){

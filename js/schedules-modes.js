@@ -1753,8 +1753,9 @@ import {ruleActs,ruleChecksFor,ruleDevDown,ruleFireRun,ruleFires,ruleItems,ruleR
 import {AUTO_PEND,autoDirty,autoFlush,autoVer,cam,find,grpBody,grpSet,isUnallocated,kids,modeBody,modeCurApply,
   modeCurLoad,modesApply,modesVer,path,refLabels,ruleDrop,rulesUpdate,SCH_OWN_PEND,schBody,
   schSet} from "./automation-server.js";
-import {askConfirm,closeTreeCtx,escHtml,hlText,mainHd,matchesText,setApp,toast,treeCntHtml} from "./nav-toasts.js";
+import {askConfirm,closeTreeCtx,escHtml,hlText,mainHd,matchesText,setApp,toast} from "./nav-toasts.js";
 import {hwJumpFlash,paintInto,paintMain,pick,renderTree,treeTail} from "./tree.js";
+import {treeCntHtml} from "./tree-rows.js";
 import {card,tctxDanger,tctxItem,tctxSep,vis} from "./export-template.js";
 import {plural,resetPage} from "./tree-slices.js";
 import {listQ} from "./tables.js";
