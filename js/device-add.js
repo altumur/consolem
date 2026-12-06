@@ -408,7 +408,7 @@ function geoMark(el,show){
   const p=el.parentElement?.querySelector(".dev-err");if(p)p.textContent=err;
 }
 function geoBlur(el){if(el&&el.isConnected)geoMark(el,true)}
-document.addEventListener("input",e=>{const el=e.target;if(el?.dataset?.geo&&el.classList.contains("dev-id-bad")&&!geoBad(el.dataset.geo,el.value))geoMark(el,false)});
+onListen(import.meta.url,document,"input",e=>{const el=e.target;if(el?.dataset?.geo&&el.classList.contains("dev-id-bad")&&!geoBad(el.dataset.geo,el.value))geoMark(el,false)});
 function devCardFieldHtml(r,lock,type){
   const id=lock?`<div class="dev-ro">${escHtml(deviceIdentifierPreview(r)||"—")}</div>`:`${(()=>{const t=foundIdTaken(r),nt=devIdNoteText(t,false);return`<input class="dev-inline-input${nt.err?" dev-id-bad":""}" data-found-id="${escHtml(r.id)}" aria-invalid="${nt.err?"true":"false"}" value="${escHtml(r.identifier||"")}" placeholder="Авто" ${devIdAttrs()} ${onEv("click",onEv.stop)} ${onEv("input",["foundIdInput",`${r.id}`,onEv.el])}><p class="dev-id-note${nt.err?" err":""}" aria-live="polite">${escHtml(nt.text)}</p>`})()}`;
   switch(type){
@@ -1775,7 +1775,7 @@ function comboBlur(el){
 const addPlan={rows:[],links:[],key:null,keySig:null,applying:false,last:null,added:[]};
 let planSeq=0;
 // Закрытие вкладки спрашивает и о неприменённых правках карточки, и об идущей операции (F53): браузер показывает своё окно
-window.addEventListener("beforeunload",e=>{if(!window.Tour?.demo&&(addPlan.rows.length||addPlan.links.length||(cardDraft&&cardDiff().length)||draftsParked().length||(bq&&!bq.finished))){e.preventDefault();e.returnValue=""}});
+onListen(import.meta.url,window,"beforeunload",e=>{if(!window.Tour?.demo&&(addPlan.rows.length||addPlan.links.length||(cardDraft&&cardDiff().length)||draftsParked().length||(bq&&!bq.finished))){e.preventDefault();e.returnValue=""}});
 // Набор строк изменился — прежний ключ запроса уже не про этот набор
 function planTouch(){addPlan.key=null;addPlan.keySig=null;addPlan.gbtMemo=null}
 // Счётчик на верхней панели: цифра сама по себе не говорит, что это несохранённый план
@@ -3419,8 +3419,8 @@ onReg({addSplitMenu,changeManualChannels,changeManualInputs,changeManualType,cha
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {_lastApp,_lastAppSet,app,asideW,BULK_NAME_TEMPLATES,CHEV_BTN,CSV_HEADER_TO_KEY,csvRecordKey,DEV_VIEW_MODES,
   DEVICE_CATALOG,DEVICE_MODELS,DEVICE_STATUS_LABELS,domainPop,filtPop,i18n,ic,isDefaultDeviceName,LB,locName,lu,onEv,
-  onFn,onReg,open,searchMatchCache,sel,selFolder,selSet,setAsideWidth,sys,tabSet,treeMatchCache,typeFocused,typeLater,
-  WIZ} from "./boot.js";
+  onFn,onListen,onReg,open,searchMatchCache,sel,selFolder,selSet,setAsideWidth,sys,tabSet,treeMatchCache,typeFocused,
+  typeLater,WIZ} from "./boot.js";
 import {ACS_TYPES,API,can,canAdd,canCreateKind,DET_KIND_RU,domains,handCam,handOf,hasStreams,hwStreamsRead,hwVer,
   inFolders,kindAction,kindActionOn,kindHasProp,kindProps,KINDS,kindToCreate,nodeKind,NORM_RU,propLabel,
   screenActionKind,screenActionOn,servers,sfEntries,sfErrText,sfFieldHtml,sfPointer,sfWidget,textOf,typeIn,unitRec,

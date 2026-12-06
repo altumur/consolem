@@ -488,7 +488,7 @@ function pjaSugHide(){pjaSugOpen=false;const s=document.getElementById("pjaSug")
   const i=document.getElementById("pjaIn");if(i){i.setAttribute("aria-expanded","false");i.removeAttribute("aria-activedescendant")}}
 function pjaFocusOff(){pjaFocus=false;setTimeout(()=>{if(!pjaFocus)pjaSugHide()},120)}
 // Щелчок вне строки поиска закрывает подсказки: список и панель не всегда забирают фокус у поля
-document.addEventListener("pointerdown",e=>{if(app!=="log"||!pjaSugOpen||e.target.closest?.(".pja-wrap"))return;
+onListen(import.meta.url,document,"pointerdown",e=>{if(app!=="log"||!pjaSugOpen||e.target.closest?.(".pja-wrap"))return;
   pjaFocus=false;pjaSugHide();document.getElementById("pjaIn")?.blur()},true);
 function pjaSugDown(e){e.preventDefault();const it=e.target.closest("[data-k]");if(it)pjaApply(+it.dataset.k)}
 function pjaType(v){pjaIn=v;pjaSugOpen=true;pjaAt=0;pjaSugPaint();clearTimeout(pjTextT);pjTextT=setTimeout(pjRefresh,250)}
@@ -951,7 +951,7 @@ onReg({abortDeviceSearch,closeWizard,goDeviceArchives,logGo,pjaBarDown,pjaCondsG
   setDeviceTab,setDeviceViewMode,toggleDeviceFieldsPop});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {app,defaultDevViewMode,deviceSearchInterval,deviceSearchIntervalSet,deviceSearchTimer,deviceSearchTimerSet,
-  dirty,i18n,ic,locName,logCats,logFilt,logFiltSet,lu,onEv,onReg,sel,selFolder,tab,uiLang} from "./boot.js";
+  dirty,i18n,ic,locName,logCats,logFilt,logFiltSet,lu,onEv,onListen,onReg,sel,selFolder,tab,uiLang} from "./boot.js";
 import {API,can,domains,handCam,handOf,LIM,textOf,typeIn} from "./data-kinds.js";
 import {hwEnsure,problemText} from "./schema-forms.js";
 import {arch,archDomainId,clockText,devicePool,flatFolders,folderAddDevice,folderById,folderDomain,LOG_KIND_RU,rules,

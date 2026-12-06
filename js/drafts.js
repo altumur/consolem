@@ -610,7 +610,7 @@ async function draftRestore(){
   // Объект удалён на сервере, пока вкладка перезагружалась, — его правки не возвращаются, и это отдельная причина
   if(back||lost||gone)toast(`${i18n("Консоль вернула черновик вкладки")}: ${back} ${i18n(plural(back,"объект|объекта|объектов"))}${gone?`. ${i18n("Удалены на сервере, правки не вернулись")}: ${gone} ${i18n(plural(gone,"объект|объекта|объектов"))}`:""}${lost?`. ${i18n("Не вернула правок")}: ${lost} (${i18n("потоки, новые объекты, пароли, своя страница подсистемы")})`:""}`);
 }
-window.addEventListener("pagehide",()=>{if(!window.Tour?.demo)draftSave()});
+onListen(import.meta.url,window,"pagehide",()=>{if(!window.Tour?.demo)draftSave()});
 // «Применить всё»: объекты по очереди тем же путём, что и карточка (cardApplyBlock — проверки плана, cardApplyCheck — сверка
 // и строки с расхождением в черновике). Вопрос по объекту останавливает обход: ответ относится к этому объекту.
 // Заглушка прототипа: в продукте — одна операция на все объекты (POST /operations с шагами разных uid)
@@ -920,8 +920,8 @@ function cardApply(ok){
 onReg({addDomain,cardApplyCheck,cardFld,cardPlan,cardReset,cardSrvKeep,cardSrvTake,deleteDomain,draftAllPlanOpen,
   draftApplyAll,draftRestore,draftSave,onEditInput});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
-import {app,dirtySet,domainFilter,domainFilterSet,i18n,LB,locName,lu,onEv,onReg,open,searchMatchCache,sel,selSet,
-  tabSet,treeMatchCache,treeRenameFieldSet,treeRenameIdSet} from "./boot.js";
+import {app,dirtySet,domainFilter,domainFilterSet,i18n,LB,locName,lu,onEv,onListen,onReg,open,searchMatchCache,sel,
+  selSet,tabSet,treeMatchCache,treeRenameFieldSet,treeRenameIdSet} from "./boot.js";
 import {API,bytesText,can,cardCallOf,cardCallRun,cardFn,cardFns,domains,handCam,handOf,hwApplyUnit,hwStreamsRead,
   hwVer,isSchemaNode,KINDS,kindsLike,kindToCreate,opItem,opItems,opTarget,schemaOf,servers,unitRec,
   unitsCreate} from "./data-kinds.js";

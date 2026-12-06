@@ -99,7 +99,7 @@ function navStep(d){
   if(pos<0||pos>=navHist.length)return;
   try{history.go(d)}catch(e){navJump(pos)}
 }
-window.addEventListener("popstate",e=>{
+onListen(import.meta.url,window,"popstate",e=>{
   const pos=e.state&&typeof e.state.nav==="number"?e.state.nav:null;
   if(pos!==null)navJump(Math.max(0,Math.min(navHist.length-1,pos)));
 });
@@ -321,10 +321,10 @@ function rcOnContext(e){
   if(byKey)rcFocusFirst();
 }
 // После слушателей onEv на документе: строка дерева и правила уже решили за себя.
-document.addEventListener("contextmenu",rcOnContext,true);
-addEventListener("mousedown",e=>{if(e.button===2)rcSelBefore=String(getSelection()||"").trim()},true);
+onListen(import.meta.url,document,"contextmenu",rcOnContext,true);
+onListen(import.meta.url,window,"mousedown",e=>{if(e.button===2)rcSelBefore=String(getSelection()||"").trim()},true);
 // Стрелки в открытом меню — раньше клавиатурной навигации по дереву.
-addEventListener("keydown",e=>{
+onListen(import.meta.url,window,"keydown",e=>{
   // Esc снимает меню раньше окна под ним и раньше поля поиска.
   if(e.key==="Escape"&&document.getElementById("tctx")?.classList.contains("open")){e.preventDefault();e.stopPropagation();closeTreeCtx();return}
   if(!["ArrowDown","ArrowUp","Home","End"].includes(e.key))return;
@@ -377,10 +377,10 @@ document.onkeydown=e=>{
     return;
   }
   if((e.key==="Delete"||e.key==="Backspace")&&treeSel.size>1&&app==="hw"&&!e.target.closest("input,textarea,select")){e.preventDefault();deleteSelected()}};
-document.addEventListener("mousedown",e=>{if(!e.target?.closest?.("#tctx"))closeTreeCtx()});
+onListen(import.meta.url,document,"mousedown",e=>{if(!e.target?.closest?.("#tctx"))closeTreeCtx()});
 // Клик мимо закрывает список поиска. Панель ассистента — отдельно: с ней работают, глядя на форму.
 // Кнопка окна может перерисовать его на mousedown и уйти из DOM: e.target уже вне #gojump, путь события — нет
-document.addEventListener("mousedown",e=>{if(!e.composedPath().some(x=>x.id==="gojump"))goClose()});
+onListen(import.meta.url,document,"mousedown",e=>{if(!e.composedPath().some(x=>x.id==="gojump"))goClose()});
 function focusGo(){if(pjaFocusGo())return;const el=document.getElementById("gq");if(!el)return;el.focus();el.select();goSearch(el.value)}
 // ── Прототип 06: групповые операции ──────────────────────────────────────
 // Выбор живёт в treeSel, которого хватало только на Ctrl/Shift. Здесь он
@@ -791,9 +791,9 @@ onReg({bulkBack,ctxThen,navMenu,navStep,rcCopy,rcFavDrop,rcFieldDo,rcMenuDown,rc
   tsSet,tsSetKey});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {app,appSet,detSel,detSelSet,domainFilter,domainFilterSet,domainPopSet,i18n,locName,logCats,logFilt,logFiltSet,
-  lu,onEv,onFn,onReg,onStart,open,rule,ruleSet,ruleTab,ruleTabSet,searchMatchCache,sel,selFolder,selFolderSet,selOver,
-  selOverSet,selSet,selWhere,slice,sliceSet,sview,sviewSet,syncViews,sys,sysOpts,sysSet,tab,tabSet,treeAnchorSet,
-  treeMatchCache,treeSel,tview,tviewSet} from "./boot.js";
+  lu,onEv,onFn,onListen,onReg,onStart,open,rule,ruleSet,ruleTab,ruleTabSet,searchMatchCache,sel,selFolder,
+  selFolderSet,selOver,selOverSet,selSet,selWhere,slice,sliceSet,sview,sviewSet,syncViews,sys,sysOpts,sysSet,tab,
+  tabSet,treeAnchorSet,treeMatchCache,treeSel,tview,tviewSet} from "./boot.js";
 import {API,can,canCreateKind,domains,handCam,handOf,LIM} from "./data-kinds.js";
 import {appLabel,archById,archCameras,archDomainId,deviceDomain,devicePool,folderById,folderDomain,folders,gpuCameras,
   isRecording,rules,scopedDomains,serverCameras,srvAddItem,unfolderedDevices} from "./system-model.js";

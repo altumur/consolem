@@ -227,7 +227,7 @@ function liveMove(){
     API.put(`/units/${v.id}/live`,{network:v.net}).then(()=>{if(lv===v)liveStart()}).catch(e=>{if(lv===v)liveRefuse(v,problemText(e,find(v.id)?.n))});
   });
 }
-window.addEventListener("pagehide",()=>{if(lv?.sess)liveHangUp(lv,lv.sess,true)});
+onListen(import.meta.url,window,"pagehide",()=>{if(lv?.sess)liveHangUp(lv,lv.sess,true)});
 // ── Закладка «Просмотр»: лента и титры при живом ──────────────────────────
 // Лента — журнал камеры с начала показа (−30 с), последние 30, дальше из потока: чтения по таймеру нет.
 // Показанное узнаётся по id. Время строки — occurredAt, нет поля — at. Титры — текстом поверх видео, в кадр не вжигаются.
@@ -1572,9 +1572,9 @@ function vwFullText(){
   const b=document.querySelector("#main [data-vw-full]");if(!b||b._on===on)return;b._on=on;
   const l=i18n(on?"Свернуть (F)":"На весь экран (F)");b.innerHTML=lu(on?"minimize-2":"maximize-2",18);b.dataset.tip=l;b.setAttribute("aria-label",l);
 }
-document.addEventListener("fullscreenchange",vwFullText);
+onListen(import.meta.url,document,"fullscreenchange",vwFullText);
 // Esc закрывает календарь, справку или «на всё окно»; взятый здесь Esc общие клавиши страницы уже не трогают (vwTook)
-document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;
+onListen(import.meta.url,document,"keydown",e=>{if(e.key!=="Escape")return;
   if(vwCal){e.preventDefault();e.vwTook=true;vwCalClose(true);return}
   const k=document.querySelector("#main [data-vw-keys-box]:not([hidden])");if(k){e.preventDefault();e.vwTook=true;vwKeysToggle(false);return}
   const p=document.querySelector("#main .vw-player.vw-max");if(p){e.preventDefault();e.vwTook=true;vwMaxSet(p,false)}});
@@ -1759,14 +1759,14 @@ function vwHoverAt(ms,center){
   tip.textContent=now?i18n("Сейчас · живое видео"):ms>Date.now()?i18n("Будущее"):`${vwTime(ms)}${rec?(about?` · ${about}`:""):` · ${i18n("нет записи")}`}`;
 }
 function vwHoverHide(){document.querySelectorAll("#main [data-vw-hv],#main [data-vw-tip]").forEach(e=>e.hidden=true)}
-document.addEventListener("pointermove",e=>{
+onListen(import.meta.url,document,"pointermove",e=>{
   if(lv?.drag)return;
   const bar=e.target.closest?.("#main [data-tl-bar]");
   if(!bar){if(vwHvOn){vwHvOn=false;vwHoverHide()}return}
   vwHoverAt(vwAt(e.clientX));
 });
 // Колесо над шкалой — масштаб вокруг головы; страница при этом не прокручивается
-document.addEventListener("wheel",e=>{
+onListen(import.meta.url,document,"wheel",e=>{
   if(!e.target.closest?.("#main [data-tl-bar]")||!lv?.tl||!e.deltaY)return;
   e.preventDefault();vwZoomBy(e.deltaY>0?1.25:0.8);
 },{passive:false});
@@ -1919,7 +1919,7 @@ function vwDayGo(v){
   if(!s){toast(i18n("В эти сутки записей нет"));return}
   vwSeekTo(v,Math.max(s.startMs,v.tl.from));
 }
-document.addEventListener("pointerdown",e=>{if(vwCal&&!e.target.closest?.(".vw-calw"))vwCalClose()});
+onListen(import.meta.url,document,"pointerdown",e=>{if(vwCal&&!e.target.closest?.(".vw-calw"))vwCalClose()});
 
 // Шкала: окно, подсистема и легенда — над полосой; список событий — в панели «События»
 function vwTlHtml(v,n){
@@ -1976,8 +1976,8 @@ onReg({expAgain,expAreaReset,expCal,expCalDay,expCalMon,expCamAll,expCamGo,expCa
   vwCalToday,vwCalToggle,vwDayStep,vwEvJump,vwFrame,vwFull,vwGoLive,vwKey,vwKeysToggle,vwMute,vwPP,vwRate,vwSizeDown,
   vwSizeKey,vwSizeReset,vwSkip,vwTlDown,vwTlKey,vwVidClick,vwVidDbl,vwWin});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
-import {app,dirty,i18n,ic,locName,lu,onEv,onReg,open,searchMatchCache,sel,selFolder,treeMatchCache,TYPE_PAUSE_MS,
-  typeLater,uiLang} from "./boot.js";
+import {app,dirty,i18n,ic,locName,lu,onEv,onListen,onReg,open,searchMatchCache,sel,selFolder,treeMatchCache,
+  TYPE_PAUSE_MS,typeLater,uiLang} from "./boot.js";
 import {ACS_TYPES,API,can,canWrite,cardFns,domains,handCam,handOf,handScreen,hwApplyUnit,hwVer,INFRA_SCREENS,kindCan,
   KINDS,LIM,nodeKind,nodeProps,NORM_CODE,rowTrim,servers,typeIn,unitAction,unitRec,unitsAll} from "./data-kinds.js";
 import {discReset,hwAddRow,hwEnsure,nodeFieldOff,problemText,unitProps} from "./schema-forms.js";

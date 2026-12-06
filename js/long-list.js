@@ -149,22 +149,22 @@ function cbxFollow(){
   cbxPlace();
   cbx.frame=requestAnimationFrame(cbxFollow);
 }
-document.addEventListener("mousedown",e=>{
+onListen(import.meta.url,document,"mousedown",e=>{
   const s=e.target.closest?.("select"),same=!!cbx&&cbx.sel===s;
   if(cbx&&!cbx.box.contains(e.target))cbxClose();
   if(e.button===0&&cbxFits(s)){e.preventDefault();if(same)s.focus();else cbxOpen(s)}
 },true);
 // Клик без мыши (detail 0): показ или сценарий
-document.addEventListener("click",e=>{
+onListen(import.meta.url,document,"click",e=>{
   const s=e.target.closest?.("select");
   if(e.detail===0&&cbxFits(s)&&!cbx)cbxOpen(s);
 },true);
 // Поле в одну строку: обрезанный текст виден целиком в подсказке
-document.addEventListener("mouseover",e=>{
+onListen(import.meta.url,document,"mouseover",e=>{
   const s=e.target.closest?.("select");
   if(s&&!s.multiple&&!s.classList.contains("sf-bad"))s.dataset.tip=s.selectedOptions[0]?.textContent||"";
 },true);
-document.addEventListener("keydown",e=>{
+onListen(import.meta.url,document,"keydown",e=>{
   const s=e.target;
   if(cbx||!cbxFits(s)||e.ctrlKey||e.metaKey)return;
   const text=e.key.length===1&&e.key!==" "&&!e.altKey;
@@ -174,7 +174,7 @@ document.addEventListener("keydown",e=>{
 },true);
 
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
-import {i18n,typeDrop,typeFlush,typeLater} from "./boot.js";
+import {i18n,onListen,typeDrop,typeFlush,typeLater} from "./boot.js";
 import {escHtml,hlText,matchesText} from "./nav-toasts.js";
 export {cbx,CBX_MIN,cbxActive,cbxCat,cbxCatStep,cbxClose,cbxFits,cbxFollow,cbxItems,cbxKey,cbxOpen,cbxPaint,cbxPick,
   cbxPlace,cbxStep,cbxType};

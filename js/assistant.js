@@ -283,7 +283,7 @@ function asstOutside(e){
   // Фокус не уводим на кнопку шапки: он уходит туда, куда кликнули
   asstDockOpen=false;asstHist=false;asstRender();
 }
-document.addEventListener("pointerdown",asstOutside,true);
+onListen(import.meta.url,document,"pointerdown",asstOutside,true);
 // Закрытие только прячет панель: разговор и ход живут
 function asstClose(){
   asstDockOpen=false;asstHist=false;
@@ -1251,7 +1251,7 @@ onReg({asstAgain,asstApply,asstBack,asstCancel,asstClose,asstCodeApply,asstCodeF
   asstSwitch,asstToggle,asstToStub,asstVariantSet,bulkApply,bulkShowPlan,promptAnswer,promptClosePress,
   promptPanelToggle,promptSoundToggle});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
-import {app,i18n,lu,onEv,onReg,role,rule,searchMatchCache,selSet,tabSet,treeAnchorSet,treeMatchCache,treeSel,
+import {app,i18n,lu,onEv,onListen,onReg,role,rule,searchMatchCache,selSet,tabSet,treeAnchorSet,treeMatchCache,treeSel,
   uiLang} from "./boot.js";
 import {API,can,canWrite,handScreen,hwVer,kindHasProp,kindProps,KINDS,LIM,nodeKind,opItems,opTarget,pageMeta,
   propLabel,servers,sfEnumText,textOf} from "./data-kinds.js";

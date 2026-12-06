@@ -373,20 +373,20 @@ function colFit(table,k){
 (()=>{
   let drag=null;
   const handle=e=>e.target.closest?.(".gtbl-col-resize");
-  document.addEventListener("pointerdown",e=>{
+  onListen(import.meta.url,document,"pointerdown",e=>{
     const h=handle(e);if(!h||e.button!==0)return;
     const table=h.closest("table"),kind=colEnsure(table);if(!kind)return;
     e.preventDefault();e.stopPropagation();
     const k=h.dataset.colK;drag={table,k,x:e.clientX,w:colW[kind][k],h};
     try{h.setPointerCapture(e.pointerId)}catch(_){}h.classList.add("on");document.body.classList.add("gtbl-col-resizing");
   },true);
-  document.addEventListener("pointermove",e=>{if(drag)colSet(drag.table,drag.k,drag.w+e.clientX-drag.x)});
+  onListen(import.meta.url,document,"pointermove",e=>{if(drag)colSet(drag.table,drag.k,drag.w+e.clientX-drag.x)});
   const end=()=>{if(!drag)return;const d=drag;d.h.classList.remove("on");drag=null;document.body.classList.remove("gtbl-col-resizing");colSync(colKind(d.table),d.k,false)};
-  document.addEventListener("pointerup",end);document.addEventListener("pointercancel",end);
+  onListen(import.meta.url,document,"pointerup",end);onListen(import.meta.url,document,"pointercancel",end);
   // Щелчок по ручке не сортирует столбец
-  document.addEventListener("click",e=>{if(handle(e))e.stopPropagation()},true);
-  document.addEventListener("dblclick",e=>{const h=handle(e);if(!h)return;e.preventDefault();e.stopPropagation();colFit(h.closest("table"),h.dataset.colK)},true);
-  document.addEventListener("keydown",e=>{
+  onListen(import.meta.url,document,"click",e=>{if(handle(e))e.stopPropagation()},true);
+  onListen(import.meta.url,document,"dblclick",e=>{const h=handle(e);if(!h)return;e.preventDefault();e.stopPropagation();colFit(h.closest("table"),h.dataset.colK)},true);
+  onListen(import.meta.url,document,"keydown",e=>{
     const h=handle(e);if(!h)return;
     const table=h.closest("table"),kind=colKind(table),k=h.dataset.colK;
     if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
@@ -398,7 +398,7 @@ function colFit(table,k){
   },true);
   // Обрезанная ячейка (…) показывает полное значение подсказкой data-tip; необрезанная подсказки не имеет.
   // Слушатель в окне, до подсказки кита: она ищет data-tip уже при наведении
-  window.addEventListener("pointerover",e=>{
+  onListen(import.meta.url,window,"pointerover",e=>{
     const c=e.target.closest?.("table.lan-tbl-cams :is(td,th), table.fl-tbl :is(td,th)");if(!c||c.colSpan>1)return;
     const cut=c.scrollWidth>c.clientWidth+1,t=c.textContent.replace(/\s+/g," ").trim();
     if(cut&&t){if(!c.dataset.tip||c.dataset.tipAuto){c.dataset.tip=t;c.dataset.tipAuto="1"}}
@@ -1268,7 +1268,7 @@ onReg({clearTblFilt,colReset,copyChip,flSaveCsv,lanArchGo,lanBindKeys,lanBulk,la
   lanSchedPick,lanSelSet,lanSetArch,lanSetChip,lanSetQ,lanSetRec,lanSort,lanStreamsRetry,lanUnbindChecked,
   lanUnbindKeys,listSetQ,setTblFilt});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
-import {app,detSelSet,DEVICE_CSV_SPEC,DEVICE_STATUS_LABELS,i18n,ic,IPSUB,LB,locName,lu,onEv,onReg,onStart,
+import {app,detSelSet,DEVICE_CSV_SPEC,DEVICE_STATUS_LABELS,i18n,ic,IPSUB,LB,locName,lu,onEv,onListen,onReg,onStart,
   searchMatchCache,sel,sys,tblFilt,treeMatchCache,typeFocused,typeLater,uiLang} from "./boot.js";
 import {API,can,domains,handCam,handOf,hwVer,LIM,servers,textOf} from "./data-kinds.js";
 import {devicesCreate,devicesMutate,folderSetItems,nodeFieldOff,problemText,unitProps} from "./schema-forms.js";

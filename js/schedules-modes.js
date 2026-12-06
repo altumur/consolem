@@ -324,7 +324,7 @@ function schMut(k,fn){const e=schE(k);if(!e||schRO(e))return;const was=JSON.stri
 function schUndo(k){const e=schE(k);if(!e||!(e.hist||[]).length)return;(e.fut||(e.fut=[])).push(JSON.stringify(e.d));e.d=JSON.parse(e.hist.pop());e.copy=null;schRepaint(k)}
 function schRedo(k){const e=schE(k);if(!e||!(e.fut||[]).length)return;e.hist.push(JSON.stringify(e.d));e.d=JSON.parse(e.fut.pop());e.copy=null;schRepaint(k)}
 // Ctrl+Z и Ctrl+Shift+Z (Ctrl+Y) вне полей ввода: окно расписания, если открыто, иначе страница
-document.addEventListener("keydown",ev=>{
+onListen(import.meta.url,document,"keydown",ev=>{
   if(!(ev.ctrlKey||ev.metaKey)||ev.altKey)return;
   const t=ev.target,typing=t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.isContentEditable);if(typing)return;
   if(document.getElementById("confirm")?.classList.contains("open"))return;   // под окном вопроса редактор не меняем
@@ -1744,8 +1744,8 @@ onReg({grpAdd,grpDelAsk,grpRename,grpRuleAdd,grpRuleDel,grpRuleSet,hdModeGo,hdMo
   schRedo,schSave,schSetKind,schSetMode,schSetName,schSetView,schShare,schTpl,schTreeToggle,schUndo,schValid,umDlgAll,
   umDlgCk,umDlgKind,umDlgQ,umDlgSave,umList,umOff,umRulesOpen});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
-import {app,CHEV_BTN,dirty,i18n,ic,locName,lu,onEv,onReg,open,rule,ruleSet,ruleTab,ruleTabSet,searchMatchCache,sel,
-  tabSet,treeMatchCache,TW_OPEN,TW_SHUT} from "./boot.js";
+import {app,CHEV_BTN,dirty,i18n,ic,locName,lu,onEv,onListen,onReg,open,rule,ruleSet,ruleTab,ruleTabSet,
+  searchMatchCache,sel,tabSet,treeMatchCache,TW_OPEN,TW_SHUT} from "./boot.js";
 import {API,can,domains,handCam,handOf,servers} from "./data-kinds.js";
 import {problemText} from "./schema-forms.js";
 import {ruleActs,ruleChecksFor,ruleDevDown,ruleFireRun,ruleFires,ruleItems,ruleRealFires,rules,ruleStepDevices,

@@ -406,7 +406,7 @@ function flDraftCommit(){
 }
 // Щелчок вне строки завершает ввод. Ловим click, а не mousedown: перерисовка между нажатием и отпусканием съела бы сам щелчок.
 // На window, с перехватом: раньше обработчиков разметки, иначе переход сбросит строку с уже набранным именем
-window.addEventListener("click",e=>{
+onListen(import.meta.url,window,"click",e=>{
   if(fl.draft==null||fl.draftBusy||e.target.closest?.("#flDraftRow,.fl-add-folder"))return;
   const row=document.getElementById("flDraftRow");
   // Строки на экране нет: человек ушёл с этого списка, создавать там папку уже незачем
@@ -714,7 +714,7 @@ function flRemoveSel(){
   fl.cur=null;
   flChange(changes,`${i18n("Убрано из папки")}: ${devs.length}`);
 }
-document.addEventListener("keydown",e=>{
+onListen(import.meta.url,document,"keydown",e=>{
   const card=document.getElementById("flCard");if(!card)return;
   if(document.getElementById("wiz")?.classList.contains("open")||document.getElementById("confirm")?.classList.contains("open"))return;
   const t=e.target;if(t.closest?.("input,select,textarea,[contenteditable]")&&e.key!=="Escape")return;
@@ -844,7 +844,7 @@ onReg({bulkPeekOff,ctxCut,ctxPaste,deleteDetector,flClick,flDraftInput,flDraftKe
   flFolderMenu,flMoreGo,flNested,flNewFolder,flOpen,flOpenCur,flRemoveSel,flRetry,flSortBy,flToFolder,flUp,tfFoldOpen,
   tfKey,tfOpen,tfPick,tfType,zoneClear,zoneClose,zoneDown,zoneMode});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
-import {app,detSel,detSelSet,i18n,ic,LB,locName,lu,onEv,onReg,open,searchMatchCache,sel,slice,tab,tabSet,
+import {app,detSel,detSelSet,i18n,ic,LB,locName,lu,onEv,onListen,onReg,open,searchMatchCache,sel,slice,tab,tabSet,
   treeMatchCache,treeSel} from "./boot.js";
 import {API,can,DET_AK,domains,handCam,handOf,hwVer,inFolders,INFRA_SCREENS,kindCan,nodeKind,opRun,typeIn,
   unitRec} from "./data-kinds.js";

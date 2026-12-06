@@ -197,6 +197,7 @@
     "normText",
     "onEv",
     "onFn",
+    "onListen",
     "onReg",
     "open",
     "openAddServers",

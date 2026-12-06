@@ -10,7 +10,7 @@ if(document.getElementById("learnRefused"))throw new Error("Учебный ре�
 const DW_SUB_ONLY={operatorControl:["line","enter","dwell"],face:["line","enter","dwell"]};
 function dwSubKinds(k,id){const ok=dwSubOkOf(detNodeOf(id));return DW_SUBK.filter(([x])=>ok?ok.includes(x):DW_SUB_ONLY[k]?DW_SUB_ONLY[k].includes(x):x!=="abandoned"||k==="tracker")}
 // ── Карточка детектора: Карточка ──
-addEventListener("resize",()=>dwRwAria());
+onListen(import.meta.url,window,"resize",()=>dwRwAria());
 // Тело карточки детектора в formBase (ключ base регистрации): окно детектора его камеры
 function detFormBase(n){return detWindowHtml(find(n.id)?.p,n)}
 function detWindowHtml(cam,d){
@@ -814,7 +814,7 @@ function dwPtAdd(id,kd,zid){
   dw.pt={b,i:j};gear();
 }
 // Клавиши окна детектора: Enter замыкает многоугольник, Backspace убирает его последнюю точку, Delete удаляет выбранную точку
-addEventListener("keydown",e=>{
+onListen(import.meta.url,window,"keydown",e=>{
   const d=dwRoot()?dwD():null;if(!d||dw.sent[d.id]||!(dw.poly||dw.pt))return;
   const t=e.target,typing=t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
   if(typing||dwLayerAbove())return;
@@ -888,7 +888,7 @@ onReg({detBack,detEnable,detPlace,dwAllGo,dwAreaDel,dwCtx,dwDown,dwDrawOff,dwExt
   dwTool,dwUnattOn,dwVcOn,dwVcSet,dwVcSwapBtn,metaFix,metaQ,metaSet,nnBrowsed,nnCheck,nnCurFile,nnPath,nnPickA,nnProc,
   nnScan,nnSet});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
-import {app,i18n,locName,lu,onEv,onReg,sel,slice,TW_OPEN,TW_SHUT} from "../js/boot.js";
+import {app,i18n,locName,lu,onEv,onListen,onReg,sel,slice,TW_OPEN,TW_SHUT} from "../js/boot.js";
 import {can,cardRegister,DET_AK,DET_KIND_RU,detAkClash,detAkClashText,detSrvOf,hwVer,kindHasProp,KINDS,nodeKind,
   servers,unitAction} from "../js/data-kinds.js";
 import {detUnitSchema,formAllSet,kindFieldOff,pfa,pfw,problemText} from "../js/schema-forms.js";

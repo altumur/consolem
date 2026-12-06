@@ -144,7 +144,23 @@ function onFn(name){return ON_FN?.get(name)}
 // START_FNS и startDone — var, как ON_FN выше: onStart зовут и до выполнения js/boot.js
 var START_FNS,startDone;
 function onStart(fn){if(startDone)fn();else(START_FNS??=[]).push(fn)}
-function startRun(){startDone=true;const q=START_FNS||[];START_FNS=null;q.forEach(f=>f())}
+function startRun(){startDone=true;listenRun();const q=START_FNS||[];START_FNS=null;q.forEach(f=>f())}
+// Слушатели на window и document, которые файл вешает при загрузке, — через onListen(import.meta.url, цель, тип, fn, opt).
+// Порядок слушателей одного события на одной цели — порядок их вызова: от него зависят stopImmediatePropagation
+// (недоступная кнопка гасит щелчок раньше всех), defaultPrevented (меню правой кнопки — после onEv) и «раньше
+// обработчиков страницы». У ES-модулей файлы выполняются не в порядке тегов (js/boot.js — последним из ядра),
+// поэтому пуск вешает отложенные слушатели в порядке тегов, раньше функций onStart. js/boot.js — первый тег:
+// свои слушатели он вешает сам, при загрузке. Слушатель при загрузке без onListen — отказ tools/check_set.py.
+// LISTEN_Q — var, как START_FNS: onListen зовут и до выполнения js/boot.js
+var LISTEN_Q;
+function onListen(url,target,type,fn,opt){if(startDone)target.addEventListener(type,fn,opt);else(LISTEN_Q??=[]).push({url,target,type,fn,opt})}
+function listenRun(){
+  const q=LISTEN_Q||[];LISTEN_Q=null;
+  const path=u=>String(u).split(/[?#]/)[0];
+  const tags=[...document.querySelectorAll("script[type=module][src]")].map(s=>path(s.src));
+  const at=x=>{const i=tags.indexOf(path(x.url));return i<0?tags.length:i};
+  q.map((x,i)=>({x,i,k:at(x)})).sort((a,b)=>a.k-b.k||a.i-b.i).forEach(({x})=>x.target.addEventListener(x.type,x.fn,x.opt));
+}
 (()=>{
   const live=(el,ev,a)=>{
     if(!a||typeof a!=="object"||Array.isArray(a)||!("$on" in a))return a;
@@ -763,6 +779,7 @@ onReg({group,setUiLang});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {API,can,domains,handOf,KINDS,LIM,textOf} from "./data-kinds.js";
 import {appSectionOf} from "./system-model.js";
+import {path} from "./automation-server.js";
 import {revealSel} from "./net-poll.js";
 import {escHtml,setD,toast} from "./nav-toasts.js";
 import {renderTree,renderTreeSoon,revealAtSet,setSlice,treeBr,treeLayout,treeLoad} from "./tree.js";
@@ -778,17 +795,17 @@ export {_lastApp,_lastAppSet,app,applyStaticUi,APPS_LIST,appSet,ASIDE_MIN,asideW
   GROUP_HINT,GROUP_HINT_EN,GROUP_HINT_RU,GROUP_IC,GROUP_LAYOUT,GROUP_RU,groupBy,i18n,IC,ic,IC_NOSIG_BADGE,
   IC_OVERLAY_R,IC_RULETMP_BADGE,icmMade,icmSheet,iconizeWarn,ict,IPSUB,isDefaultDeviceName,isLaySlice,kindsViewHas,
   layBranch,layElsewhere,layExpand,layMiss,layNode,layNodes,layoutDeclared,LAYOUTS_BASE,layoutsApply,layoutsHave,
-  layPlace,layReach,layUp,LB,LB_EN,LB_RU,learnRefuse,locName,logCats,logCatsEN,logCatsRU,logFilt,logFiltSet,LU,lu,
-  normSlice,ON_FN,onEv,onEvParse,onFn,onReg,onStart,open,OPT_GROUPS,propsIpsOpen,recent,recentSet,role,roleSet,rule,
-  ruleSet,ruleTab,ruleTabSet,SEARCH_FIELDS,SEARCH_FIELDS_BASE,searchFields,searchMatchCache,sel,selFolder,
-  selFolderSet,selOver,selOverSet,selSet,selWhere,setAsideWidth,setGroupAll,setUiLang,SLICE,slice,SLICE_ALIAS,
-  SLICE_EN,SLICE_GROUPS,SLICE_IC,SLICE_LAYOUTS,SLICE_RU,SLICE_SW,SLICE_SW_EN,SLICE_SW_RU,SLICE_VIEW,sliceGroups,
-  sliceGroupsOf,sliceIcon,sliceLabel,sliceLayoutOf,sliceSet,slicesFor,sliceShown,slicesSig,SRV_SVC_TYPES,STAR_OFF,
-  STAR_ON,START_FNS,startDone,startRun,STATUS_FILTERS,STATUS_FILTERS_EN,STATUS_FILTERS_RU,statusFilts,strictIdSearch,
-  strictIdSearchSet,svgIc,SVIEW,sview,SVIEW_EN,SVIEW_IC,SVIEW_RU,SVIEW_SW,SVIEW_SW_EN,SVIEW_SW_RU,sviewSet,
-  syncLocalePack,syncViews,SYS,sys,sysOpts,sysOptsEN,sysOptsRU,sysSet,tab,tabSet,tblFilt,TF_ACFA,TF_CAM,TF_SVC,
-  TREE_LAYOUTS,TREE_TAG_ORDER,TREE_TAGABLE,treeAnchor,treeAnchorSet,treeMatchCache,treeQ,treeQSet,treeRenameField,
-  treeRenameFieldSet,treeRenameId,treeRenameIdSet,treeSel,treeSelVer,treeTags,TVIEW,tview,TVIEW_EN,TVIEW_IC,TVIEW_RU,
-  TVIEW_SW,TVIEW_SW_EN,TVIEW_SW_RU,tviewSet,TW_OPEN,TW_SHUT,TYPE_FILTERS,TYPE_FILTERS_BASE,TYPE_PAUSE_MS,TYPE_PREVIEW,
-  TYPE_WINDOWS,typeAtPause,typeDrop,typeFilts,typeFlush,typeFlushAll,typeFocused,typeLater,typeLive,typePending,
-  typesExpanded,typesExpandedSet,typeWait,uiLang,uiLangSet,WARN_IC,WIZ,WIZ_KIND_TEXT};
+  layPlace,layReach,layUp,LB,LB_EN,LB_RU,learnRefuse,LISTEN_Q,listenRun,locName,logCats,logCatsEN,logCatsRU,logFilt,
+  logFiltSet,LU,lu,normSlice,ON_FN,onEv,onEvParse,onFn,onListen,onReg,onStart,open,OPT_GROUPS,propsIpsOpen,recent,
+  recentSet,role,roleSet,rule,ruleSet,ruleTab,ruleTabSet,SEARCH_FIELDS,SEARCH_FIELDS_BASE,searchFields,
+  searchMatchCache,sel,selFolder,selFolderSet,selOver,selOverSet,selSet,selWhere,setAsideWidth,setGroupAll,setUiLang,
+  SLICE,slice,SLICE_ALIAS,SLICE_EN,SLICE_GROUPS,SLICE_IC,SLICE_LAYOUTS,SLICE_RU,SLICE_SW,SLICE_SW_EN,SLICE_SW_RU,
+  SLICE_VIEW,sliceGroups,sliceGroupsOf,sliceIcon,sliceLabel,sliceLayoutOf,sliceSet,slicesFor,sliceShown,slicesSig,
+  SRV_SVC_TYPES,STAR_OFF,STAR_ON,START_FNS,startDone,startRun,STATUS_FILTERS,STATUS_FILTERS_EN,STATUS_FILTERS_RU,
+  statusFilts,strictIdSearch,strictIdSearchSet,svgIc,SVIEW,sview,SVIEW_EN,SVIEW_IC,SVIEW_RU,SVIEW_SW,SVIEW_SW_EN,
+  SVIEW_SW_RU,sviewSet,syncLocalePack,syncViews,SYS,sys,sysOpts,sysOptsEN,sysOptsRU,sysSet,tab,tabSet,tblFilt,TF_ACFA,
+  TF_CAM,TF_SVC,TREE_LAYOUTS,TREE_TAG_ORDER,TREE_TAGABLE,treeAnchor,treeAnchorSet,treeMatchCache,treeQ,treeQSet,
+  treeRenameField,treeRenameFieldSet,treeRenameId,treeRenameIdSet,treeSel,treeSelVer,treeTags,TVIEW,tview,TVIEW_EN,
+  TVIEW_IC,TVIEW_RU,TVIEW_SW,TVIEW_SW_EN,TVIEW_SW_RU,tviewSet,TW_OPEN,TW_SHUT,TYPE_FILTERS,TYPE_FILTERS_BASE,
+  TYPE_PAUSE_MS,TYPE_PREVIEW,TYPE_WINDOWS,typeAtPause,typeDrop,typeFilts,typeFlush,typeFlushAll,typeFocused,typeLater,
+  typeLive,typePending,typesExpanded,typesExpandedSet,typeWait,uiLang,uiLangSet,WARN_IC,WIZ,WIZ_KIND_TEXT};

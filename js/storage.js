@@ -1123,7 +1123,7 @@ function spFocusBack(p){
   setTimeout(()=>{if(!SP)find()?.focus()},80);
 }
 // Tab не уходит из окна: с последнего элемента — на первый, с первого назад — на последний
-document.addEventListener("keydown",e=>{
+onListen(import.meta.url,document,"keydown",e=>{
   if(e.key!=="Tab"||!spOpenNow())return;
   const f=[...document.getElementById("spwin").querySelectorAll("button:not([disabled]),input:not([disabled]),select:not([disabled])")].filter(x=>x.offsetParent!==null&&!x.closest("[hidden]"));
   if(!f.length)return;
@@ -1975,8 +1975,8 @@ onReg({addArchive,addVolume,anCheck,anGo,anNasPath,anPath,anPickFound,anPut,anSe
   rwWatchToggle,setCamArch,setCamRec,spCancel,spChoose,spField,spFieldKey,spKey,spNetIn,spOpen,spOpenRow,spQ,
   spRefresh,spRow,spServer,spType,spUp,volSet});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
-import {app,detSelSet,dirtySet,i18n,ic,locName,lu,onEv,onFn,onReg,onStart,open,rule,searchMatchCache,sel,selSet,tab,
-  tabSet,treeMatchCache,TYPE_PAUSE_MS,uiLang} from "./boot.js";
+import {app,detSelSet,dirtySet,i18n,ic,locName,lu,onEv,onFn,onListen,onReg,onStart,open,rule,searchMatchCache,sel,
+  selSet,tab,tabSet,treeMatchCache,TYPE_PAUSE_MS,uiLang} from "./boot.js";
 import {API,archNode,bytesText,can,cardCallOf,DET_KIND_RU,domains,GB,handCam,handOf,handScreen,hwApplyUnit,hwVer,
   kindAction,kindActionOn,KINDS,kindToCreate,nodeKind,profileKinds,servers,TB,unitAction,unitRec,unitsAll,unitsCreate,
   volNode} from "./data-kinds.js";

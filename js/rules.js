@@ -2017,7 +2017,7 @@ function ruleVarMenu(b){
   document.querySelectorAll(".rl-vmenu").forEach(x=>x.hidden=true);
   m.hidden=!open;
 }
-document.addEventListener("click",e=>{if(!e.target.closest||!e.target.closest(".rl-vb"))document.querySelectorAll(".rl-vmenu").forEach(x=>x.hidden=true)});
+onListen(import.meta.url,document,"click",e=>{if(!e.target.closest||!e.target.closest(".rl-vb"))document.querySelectorAll(".rl-vmenu").forEach(x=>x.hidden=true)});
 function ruleTplIns(ps,fid,id,tok){
   const el=document.getElementById(id);if(!el)return;
   const s=el.selectionStart??el.value.length,e=el.selectionEnd??s,pos=s+tok.length;
@@ -2905,8 +2905,8 @@ onReg({addCond,addItem,addTrigger,condKindSet,condSched,condSchedEdit,condSet,de
   setActionField,setCondLogic,setCtlField,setCtlParam,setRuleField,setRuleState,setStepKind,setTriggerExtra,
   setTriggerField,setTriggerKind,setWevExtra,setWevField,setWevKind,setWhenLogic});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
-import {app,CHEV_BTN,domainFilter,group,i18n,IC,ic,LB,locName,lu,onEv,onReg,onStart,open,rule,ruleSet,ruleTab,
-  ruleTabSet,searchMatchCache,sel,tab,tabSet,treeMatchCache,TW_OPEN,TW_SHUT,TYPE_PAUSE_MS,typeFocused,
+import {app,CHEV_BTN,domainFilter,group,i18n,IC,ic,LB,locName,lu,onEv,onListen,onReg,onStart,open,rule,ruleSet,
+  ruleTab,ruleTabSet,searchMatchCache,sel,tab,tabSet,treeMatchCache,TW_OPEN,TW_SHUT,TYPE_PAUSE_MS,typeFocused,
   typeLater} from "./boot.js";
 import {API,can,DET_KIND_CODE,DET_KIND_RU,domains,handCam,handOf,KINDS,kindsOfScreen,kindText,propLabel,REF_LAST,
   refScenKinds,refScenKindsSet,screenType,servers,sfDefaults,sfEntries,sfFieldHtml,sfReadOnly,sfRefName,sfRefOpts,

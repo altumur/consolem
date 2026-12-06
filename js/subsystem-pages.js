@@ -361,7 +361,7 @@ function suiOnMessage(e){
   if(!d||typeof d!=="object"||d.proto!==SUI_PROTO||!Object.prototype.hasOwnProperty.call(SUI_ON,d.type))return;
   SUI_ON[d.type](d);
 }
-window.addEventListener("message",suiOnMessage);
+onListen(import.meta.url,window,"message",suiOnMessage);
 // ── Своя страница подсистемы: мост к механизму (шаг 2) ──
 // Шаг 2 (api/SETUP-UI.md, «Шаг 2: мост к механизму»): страница просит консоль выполнить операцию контракта, call → result.
 // Что открыто, говорит разметка x-bridge операции в api/openapi.json: read и act консоль выполняет сразу своим токеном
@@ -1088,11 +1088,11 @@ SUI_ON.confirm=function(d){
 };
 // Пользователь перешёл на страницу (фокус ушёл в рамку): счёт отказов и пауза вопросов сняты
 function bridgeConfirmUnmute(){const f=suiFrame;if(f&&f.el&&document.activeElement===f.el){f.askNo=0;f.askMute=0}}
-window.addEventListener("blur",()=>{bridgeConfirmUnmute();setTimeout(bridgeConfirmUnmute,0)});
+onListen(import.meta.url,window,"blur",()=>{bridgeConfirmUnmute();setTimeout(bridgeConfirmUnmute,0)});
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({suiDock,suiPost:function(...a){return suiPost.apply(this,a)},suiRetry});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
-import {app,i18n,locName,onEv,onReg,open,sel,tab,uiLang} from "./boot.js";
+import {app,i18n,locName,onEv,onListen,onReg,open,sel,tab,uiLang} from "./boot.js";
 import {API,can,hwApplyUnit,hwVer,isSchemaNode,KINDS,LIM,nodeKind,propLabel,schemaHeadHtml,schemaStateHtml,
   screenPageStep,sfPointer,textOf} from "./data-kinds.js";
 import {cardFormAll,hwEnsure,problemText,unitActionsHtml,unitProps} from "./schema-forms.js";

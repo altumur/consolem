@@ -369,7 +369,7 @@ function cvVidEnd(){
 // дерева и списков, потому что браузер ждал бы его перед каждой прокруткой
 // Колесо, которое только что прокручивало страницу и доехало до кадра, прокручивает дальше, а не зумит
 let cvScrollAt=0;
-document.addEventListener("scroll",()=>{cvScrollAt=performance.now()},{capture:true,passive:true});
+onListen(import.meta.url,document,"scroll",()=>{cvScrollAt=performance.now()},{capture:true,passive:true});
 function cvOnVidWheel(e){
   const ov=e.currentTarget;if(!ov.isConnected||!e.deltaY)return;
   if(!cvWheelT&&performance.now()-cvScrollAt<300)return;
@@ -379,7 +379,7 @@ function cvOnVidWheel(e){
   cvRun(ov.dataset.cvOnvid,{zoom:(e.deltaY<0?1:-1)*Math.max(.3,cvSpeed/10)});
   cvWheelT=setTimeout(cvStop,350);
 }
-document.addEventListener("pointerover",e=>{
+onListen(import.meta.url,document,"pointerover",e=>{
   const ov=e.target.closest?.("#main [data-cv-onvid]");if(!ov||ov._cvWheel)return;
   ov._cvWheel=true;ov.addEventListener("wheel",cvOnVidWheel,{passive:false});
 },{passive:true});
@@ -1179,7 +1179,7 @@ function pmRepaint(n){
 }
 // Сторона к курсору у многоугольника и второй угол прямоугольника — по движению мыши над кадром
 // Один слушатель на документ: кадр после любой перерисовки (paint, pmRepaint) работает без своей привязки
-document.addEventListener("mousemove",e=>{
+onListen(import.meta.url,document,"mousemove",e=>{
   if((!camPm.poly&&!camPm.rect)||camPm.drag)return;
   const st=e.target.closest?.("[data-pm-stage]"),m=pmNode(camPm.id);if(!m)return;
   const q=st&&st.dataset.pmStage===camPm.id?dwXY(st,e):null,r=camPm.poly||camPm.rect;
@@ -2955,8 +2955,8 @@ onReg({accCamOnlySet,accCamWhy,camActAdd,camKey,camLoadOpen,camMainEdge,camMainP
   ttOvKey,ttPadKey,ttPtDel,ttPtGo,ttPtPick,ttPtRetake,ttPtzDown,ttSet,ttTestSet,vwFrameExp,vwMarkGo,vwTabSet,
   washToSend});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
-import {app,dirty,dirtySet,domainFilterSet,i18n,ic,LB,locName,lu,onEv,onFn,onReg,open,searchMatchCache,sel,sysSet,tab,
-  tabSet,treeAnchorSet,treeMatchCache,treeSel,uiLang} from "../js/boot.js";
+import {app,dirty,dirtySet,domainFilterSet,i18n,ic,LB,locName,lu,onEv,onFn,onListen,onReg,open,searchMatchCache,sel,
+  sysSet,tab,tabSet,treeAnchorSet,treeMatchCache,treeSel,uiLang} from "../js/boot.js";
 import {API,can,canWrite,cardRegister,domains,handCam,handOf,hwApplyUnit,hwStreamsGet,hwVer,isOpReply,isSchemaNode,
   KINDS,kindToCreate,nodeKind,nodeProps,opSettle,propLabel,sfText,streamRec,unitAction,unitsAll,
   unitsCreate} from "../js/data-kinds.js";

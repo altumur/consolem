@@ -289,7 +289,7 @@ function xpZoomOpen(){xpZoom=true;xpUI();requestAnimationFrame(()=>document.quer
 function xpZoomClose(){if(!xpZoom)return;xpZoom=false;document.getElementById("xpZoom")?.remove();if(app!=="sys"||sys!=="export")return;xpUI();requestAnimationFrame(()=>document.querySelector("#main .xp-zoom-btn")?.focus({preventScroll:true}))}
 function xpZoomKey(e){if(e.key==="Escape"&&!e.target.closest("select")){e.preventDefault();xpZoomClose()}}
 // Окно ловит Esc и Tab на всём документе: фокус мог уйти из окна, а Tab не выходит за окно (aria-modal)
-document.addEventListener("keydown",e=>{
+onListen(import.meta.url,document,"keydown",e=>{
   const w=xpZoom&&document.querySelector("#xpZoom .xp-zw");if(!w)return;
   if(e.key==="Escape"&&!w.contains(e.target)){e.preventDefault();xpZoomClose();return}
   if(e.key!=="Tab")return;
@@ -989,7 +989,7 @@ onReg({addSubfolder,card,cardMore,clearFolder,ctxRename,deleteFolder,deleteTreeN
   xpBlocksDefault,xpBoxNum,xpColorText,xpDomSet,xpDown,xpFile,xpFileOff,xpFileUndo,xpFocus,xpKey,xpPick,xpReset,xpSet,
   xpZoomClose,xpZoomKey,xpZoomMask,xpZoomOpen});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
-import {app,CHEV_BTN,detSrvObj,group,i18n,ic,ict,locName,lu,onEv,onFn,onReg,open,OPT_GROUPS,propsIpsOpen,
+import {app,CHEV_BTN,detSrvObj,group,i18n,ic,ict,locName,lu,onEv,onFn,onListen,onReg,open,OPT_GROUPS,propsIpsOpen,
   searchMatchCache,sel,selFolder,selFolderSet,selSet,slice,STAR_OFF,STAR_ON,statusFilts,sys,sysOpts,tabSet,
   treeMatchCache,treeRenameFieldSet,treeRenameId,treeRenameIdSet,treeSel,tview,TW_OPEN,TW_SHUT,uiLang,
   WIZ} from "./boot.js";

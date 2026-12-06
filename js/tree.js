@@ -725,11 +725,11 @@ function treeMoreSet(f){return treeMore=f}
 // и переход к домену под раскрытой «Без папки» соседа читал её страницу за страницей без конца. Клик мышью — не прокрутка
 let userScrollAt=0;
 const userScrollMark=()=>{userScrollAt=Date.now()};
-["wheel","touchmove"].forEach(t=>document.addEventListener(t,userScrollMark,{capture:true,passive:true}));
-document.addEventListener("keydown",e=>{if(/^(ArrowUp|ArrowDown|PageUp|PageDown|Home|End| )$/.test(e.key))userScrollMark()},true);
+["wheel","touchmove"].forEach(t=>onListen(import.meta.url,document,t,userScrollMark,{capture:true,passive:true}));
+onListen(import.meta.url,document,"keydown",e=>{if(/^(ArrowUp|ArrowDown|PageUp|PageDown|Home|End| )$/.test(e.key))userScrollMark()},true);
 // Нажатие на полосу прокрутки: точка за пределами содержимого элемента
-document.addEventListener("pointerdown",e=>{const el=e.target;if(el&&el.clientWidth&&e.offsetX>el.clientWidth)userScrollMark()},true);
-document.addEventListener("scroll",e=>{
+onListen(import.meta.url,document,"pointerdown",e=>{const el=e.target;if(el&&el.clientWidth&&e.offsetX>el.clientWidth)userScrollMark()},true);
+onListen(import.meta.url,document,"scroll",e=>{
   if(Date.now()-userScrollAt>1000)return;
   const el=e.target;if(!el||!el.querySelector||!el.getBoundingClientRect)return;
   const rows=el.querySelectorAll(el.id==="tree"?".n-more-go":"#tree .n-more-go");if(!rows.length)return;
@@ -893,8 +893,8 @@ function g7Start(n){
   g7Draw(ctx);
   G7.raf=requestAnimationFrame(loop);
 }
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&tab==="topo"&&G7.root&&document.getElementById("g7c")&&!G7.raf)g7Start(G7.root)});
-window.addEventListener("resize",()=>{if(tab==="topo"&&G7.root&&document.getElementById("g7c"))g7Start(G7.root)});
+onListen(import.meta.url,document,"visibilitychange",()=>{if(!document.hidden&&tab==="topo"&&G7.root&&document.getElementById("g7c")&&!G7.raf)g7Start(G7.root)});
+onListen(import.meta.url,window,"resize",()=>{if(tab==="topo"&&G7.root&&document.getElementById("g7c"))g7Start(G7.root)});
 function g7Fit(){const N=G7.g?.nodes;if(!N?.length)return;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;N.forEach(n=>{x0=Math.min(x0,n.x);x1=Math.max(x1,n.x);y0=Math.min(y0,n.y);y1=Math.max(y1,n.y)});
   G7.zoom=Math.min(2.2,Math.max(.15,Math.min(G7.w/((x1-x0)+80),G7.h/((y1-y0)+80))));G7.px=-(x0+x1)/2*G7.zoom;G7.py=-(y0+y1)/2*G7.zoom}
 function g7R(n){return n.id===G7.sel?9:n.kind==="domain"?8:n.kind==="cluster"?6.5:4.5}
@@ -1198,7 +1198,7 @@ function filtStepPending(){
 // Открыто окно поверх страницы: мастер и окна (.mask), подтверждение и окна .confirm (#confirm, #bmodal, #schdlg,
 // #geodlg), окно файлов (#spwin). Клавиши страницы под ним не действуют: выбор под окном потерял бы его правку
 function modalOpen(){return!!document.querySelector(".mask.open,.confirm.open,.sp-mask.open")}
-document.addEventListener("keydown",e=>{
+onListen(import.meta.url,document,"keydown",e=>{
   if(e.key!=="F3"||e.ctrlKey||e.metaKey||e.altKey||!filtStepOn())return;
   // Открытое окно или ввод в другом поле: F3 — не шаг по дереву
   if(modalOpen())return;
@@ -1638,12 +1638,12 @@ onReg({favSelected,filtHint,filtMore,filtStep,g7Click,g7SetLevel,g7Tip,goFav,goT
   treeMore:function(...a){return treeMore.apply(this,a)},treeReveal});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {app,domainFilter,domainFilterSet,domainPop,domainPopSet,filtPop,filtPopSet,group,GROUP_HINT,groupBy,i18n,IC,
-  ic,isLaySlice,layNode,layNodes,LAYOUTS_BASE,locName,lu,normSlice,onEv,onReg,open,rule,ruleTab,SEARCH_FIELDS_BASE,
-  searchFields,searchMatchCache,sel,selFolder,selFolderSet,selSet,selWhere,setGroupAll,slice,SLICE_GROUPS,SLICE_SW,
-  sliceGroups,sliceLabel,sliceLayoutOf,sliceSet,slicesFor,sliceShown,SRV_SVC_TYPES,STAR_OFF,STAR_ON,STATUS_FILTERS,
-  statusFilts,strictIdSearch,syncViews,tab,tabSet,TF_ACFA,TF_CAM,TF_SVC,TREE_LAYOUTS,treeAnchor,treeAnchorSet,
-  treeMatchCache,treeQ,treeRenameField,treeRenameId,treeSel,tview,TW_OPEN,TW_SHUT,TYPE_FILTERS,typeFilts,typePending,
-  typesExpandedSet} from "./boot.js";
+  ic,isLaySlice,layNode,layNodes,LAYOUTS_BASE,locName,lu,normSlice,onEv,onListen,onReg,open,rule,ruleTab,
+  SEARCH_FIELDS_BASE,searchFields,searchMatchCache,sel,selFolder,selFolderSet,selSet,selWhere,setGroupAll,slice,
+  SLICE_GROUPS,SLICE_SW,sliceGroups,sliceLabel,sliceLayoutOf,sliceSet,slicesFor,sliceShown,SRV_SVC_TYPES,STAR_OFF,
+  STAR_ON,STATUS_FILTERS,statusFilts,strictIdSearch,syncViews,tab,tabSet,TF_ACFA,TF_CAM,TF_SVC,TREE_LAYOUTS,
+  treeAnchor,treeAnchorSet,treeMatchCache,treeQ,treeRenameField,treeRenameId,treeSel,tview,TW_OPEN,TW_SHUT,
+  TYPE_FILTERS,typeFilts,typePending,typesExpandedSet} from "./boot.js";
 import {API,can,domains,handCam,handOf,handScreen,hwVer,IDX_GUARD,INFRA_SCREENS,isSchemaKind,KINDS,kindsOfScreen,LIM,
   nodeKind,rowTrim,searchFieldApi,servers,SVC_TYPES,textOf,treeUnit,typeIn,unitRec,unitsAll,
   unitsByIds} from "./data-kinds.js";

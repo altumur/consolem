@@ -165,8 +165,8 @@ function wzDock(){
     el.innerHTML=`<span class="dc-dock-t"><b>${i18n(d.t)}</b><small>${n>1?`${i18n("Шаг")} ${i+1} ${i18n("из")} ${n}: ${i18n(step)}`:""}${n>1&&sum?" · ":""}${sum}</small></span><button type="button" class="btn s pri" ${onEv("click",["wzResume",id])}>${i18n("Продолжить")}</button><button type="button" class="btn s btn-icon" data-tip="${i18n(d.drop||"Удалить черновик")}" aria-label="${i18n(d.drop||"Удалить черновик")}" ${onEv("click",["wzCancel",id])}>${lu("x")}</button>`;
   });
 }
-window.addEventListener("load",()=>wzDock());
-window.addEventListener("pagehide",()=>Object.keys(WZD).forEach(wzSave));
+onListen(import.meta.url,window,"load",()=>wzDock());
+onListen(import.meta.url,window,"pagehide",()=>Object.keys(WZD).forEach(wzSave));
 const WZD={
   srv:{t:"Добавление серверов",lost:"Консоль не сохранит выбранные серверы и введённые адреса.",
     get:()=>wizOpen()&&wizd?.mode==="server-add"?wizd:null,hide:()=>closeWizard(),
@@ -286,7 +286,7 @@ function dcDock(){
   const all=DC_STEPS.filter(x=>!(d.lock&&x.k==="cams")),i=Math.min(d.step,all.length-1);
   el.innerHTML=`<span class="dc-dock-t"><b>${i18n("Добавление детекторов")}</b><small>${i18n("Шаг")} ${i+1} ${i18n("из")} ${all.length}: ${i18n(all[i].t)} · ${dcSummary(d)}</small></span><button type="button" class="btn s pri" ${onEv("click",["dcResume"])}>${i18n("Продолжить")}</button><button type="button" class="btn s btn-icon" data-tip="${i18n("Удалить черновик")}" aria-label="${i18n("Удалить черновик")}" ${onEv("click",["dcCancel"])}>${lu("x")}</button>`;
 }
-window.addEventListener("load",dcDock);
+onListen(import.meta.url,window,"load",dcDock);
 // Камера могла пропасть, пока черновик лежал: выбрасываем то, чего больше нет
 function dcPrune(){
   const cams=[];walkAll(n=>{if(handCam(n))cams.push(n)});
@@ -567,7 +567,7 @@ function dcFit(was,key){
   // Фильтр на шаге камер не сжимает окно: чипы и поиск не уезжают из-под курсора
   wzFit(document.querySelector("#bmodal .dc-box"),was,key,{stick:true,grow:key==="cams"});
 }
-window.addEventListener("resize",()=>{if(dc&&!dc.min&&document.querySelector("#bmodal.open .dc-box"))dcFit(null,dcFitAt)});
+onListen(import.meta.url,window,"resize",()=>{if(dc&&!dc.min&&document.querySelector("#bmodal.open .dc-box"))dcFit(null,dcFitAt)});
 function dcAll(on){
   dcFiltered(detCams()).forEach(c=>{
     if(!on)dc.cams.delete(c.id);
@@ -998,8 +998,8 @@ onReg({dcAll,dcCamToggle,dcCancel,dcDock,dcEnabled,dcFacet,dcFacetClear,dcFacetM
   dcWhatType,dcZoneCopy,dcZoneNext,dcZonePick,detCreateOpen,dzAskEnd,dzAskPrev,dzCopy,dzCopyApply,dzFromSel,dzNext,
   dzSaveNext,wzCancel,wzClose,wzDocks,wzResume});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
-import {app,i18n,ic,locName,lu,onEv,onReg,open,rule,searchMatchCache,treeAnchorSet,treeMatchCache,treeSel,typeFocused,
-  typeLater,WIZ} from "./boot.js";
+import {app,i18n,ic,locName,lu,onEv,onListen,onReg,open,rule,searchMatchCache,treeAnchorSet,treeMatchCache,treeSel,
+  typeFocused,typeLater,WIZ} from "./boot.js";
 import {API,DET_AK,DET_AK_EV,DET_KIND_CODE,DET_KIND_RU,detAkClash,detAkClashText,detAkEvText,detAkOn,detSrvOf,handCam,
   handOf,LIM,servers} from "./data-kinds.js";
 import {devicesMutate,hwAddRow,hwEnsure,hwFullAll,problemText} from "./schema-forms.js";

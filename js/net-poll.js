@@ -225,14 +225,14 @@ function stTipShow(t){
   el.style.left=Math.round(left)+"px";el.style.top=Math.round(top)+"px";
 }
 function stTipHide(){clearTimeout(stTipT);stTipT=null;stTipFor=null;document.getElementById("stTip")?.classList.remove("open")}
-document.addEventListener("mouseover",e=>{
+onListen(import.meta.url,document,"mouseover",e=>{
   const t=e.target.closest?.("[data-st]");
   if(t){clearTimeout(stTipT);if(t!==stTipFor)stTipT=setTimeout(()=>stTipShow(t),stTipFor?0:250);return}
   if(e.target.closest?.("#stTip")){clearTimeout(stTipT);return}
   if(stTipFor||stTipT){clearTimeout(stTipT);stTipT=setTimeout(stTipHide,200)}
 });
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&stTipFor)stTipHide()},true);
-document.addEventListener("scroll",()=>{if(stTipFor)stTipHide()},true);
+onListen(import.meta.url,document,"keydown",e=>{if(e.key==="Escape"&&stTipFor)stTipHide()},true);
+onListen(import.meta.url,document,"scroll",()=>{if(stTipFor)stTipHide()},true);
 function statusMarkHtml(n){
   const e=devErr(n);
   if(e){const tip=`${i18n("Нет сигнала")}: ${i18n(DEV_ERR[e].t)}`;
@@ -676,10 +676,10 @@ function applyDeepLink(){
 onReg({ctxOpenNewTab,jumpTo,openAddServers,openFindServerByIp,openNode,toggleNodeEnabled});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {_lastAppSet,app,appSet,detSrvObj,domainFilter,domainFilterSet,domainPopSet,filtPopSet,group,groupBy,i18n,IC,
-  ic,IC_NOSIG_BADGE,IC_RULETMP_BADGE,ict,isLaySlice,layExpand,layMiss,layNode,locName,lu,normSlice,onEv,onReg,open,
-  recent,recentSet,searchFields,searchMatchCache,sel,selSet,setGroupAll,slice,SLICE_GROUPS,sliceGroups,sliceGroupsOf,
-  sliceSet,slicesFor,sliceShown,SRV_SVC_TYPES,statusFilts,strictIdSearch,strictIdSearchSet,syncViews,SYS,sysOpts,
-  sysSet,tab,tabSet,TREE_LAYOUTS,treeMatchCache,treeQSet,tview,tviewSet,typeFilts} from "./boot.js";
+  ic,IC_NOSIG_BADGE,IC_RULETMP_BADGE,ict,isLaySlice,layExpand,layMiss,layNode,locName,lu,normSlice,onEv,onListen,
+  onReg,open,recent,recentSet,searchFields,searchMatchCache,sel,selSet,setGroupAll,slice,SLICE_GROUPS,sliceGroups,
+  sliceGroupsOf,sliceSet,slicesFor,sliceShown,SRV_SVC_TYPES,statusFilts,strictIdSearch,strictIdSearchSet,syncViews,
+  SYS,sysOpts,sysSet,tab,tabSet,TREE_LAYOUTS,treeMatchCache,treeQSet,tview,tviewSet,typeFilts} from "./boot.js";
 import {API,can,canCreateKind,canWrite,domains,handCam,handOf,isSchemaNode,kindText,nodeKind,screenActionOn,servers,
   SVC_TYPES,typeIn,unitRec} from "./data-kinds.js";
 import {formAllByKind,hwEnsure,hwFull,hwReadAt,hwReadAtSet,nodeFieldOff,pfa,treeHidQ,
