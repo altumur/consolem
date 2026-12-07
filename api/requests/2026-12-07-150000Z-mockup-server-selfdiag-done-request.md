@@ -1,6 +1,6 @@
 # Запрос от команды mockup: `selfDiag` и `selfDiagRules` внесены в профиль vms.server/1 1.8 — проверить
 
-2026-12-07 · коммит `30842b48` (до push; после rebase поправь хеш) · от команды mockup
+2026-12-07 · коммит `b4afe6e8` (до push; после rebase поправь хеш) · от команды mockup
 
 Кому: w2c, ngp
 
