@@ -13,6 +13,9 @@ import { unitQuery } from "../core/units/queries";
 import { AddDialog, canAddUnder } from "../form/AddDialog";
 import { SchemaCard, schemaTabs } from "../form/SchemaCard";
 import { useUnitSchema } from "../form/useUnitSchema";
+import { usePageInvalid } from "../subsystem/openPage";
+import { PageFailed } from "../subsystem/PageFailed";
+import { usePage } from "../subsystem/usePage";
 import { StarButton, UnitMenu } from "../tree/UnitMenu";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
@@ -20,7 +23,11 @@ import { CardError } from "./CardError";
 import { cardFor } from "./cardFor";
 import { CARDS } from "./cards";
 import { FullScreenButton } from "./fullScreen";
+import { AllParams, PageTab, useAllParams } from "./PageTab";
 import { PlanDialog } from "./PlanDialog";
+
+// Своя страница заменяет вкладки вида; вкладки механизма остаются
+const MECHANISM_TABS = new Set(["acc"]);
 
 /** Открытый объект: путь, вкладки, карточка, «Показать план». */
 export function UnitPage({ uid }: { uid: string }) {
@@ -47,13 +54,20 @@ function UnitView({ unit }: { unit: Unit }) {
   const go = useNav((s) => s.go);
   const [adding, setAdding] = useState(false);
   const schema = useUnitSchema(unit);
-  const card = cardFor(system, unit, CARDS);
-  const tabs = card
+  const page = usePage(unit);
+  const all = useAllParams(page.open);
+  const card = all.on ? null : cardFor(system, unit, CARDS);
+  const ownTabs = card
     ? card.tabs(unit, system).map(({ id, label }) => ({ id, label: t(label) }))
     : schema
       ? schemaTabs(schema).map(({ id, label }) => ({ id, label: text(label ?? undefined) || t("card.main") }))
       : [];
+  const paged = page.open && !all.on;
+  const tabs = paged
+    ? [{ id: "gen", label: t("page.tab") }, ...(card ? ownTabs : []).filter((x) => MECHANISM_TABS.has(x.id))]
+    : ownTabs;
   const tab = tabs.find((x) => x.id === place.tab)?.id ?? tabs[0]?.id ?? "gen";
+  const onPage = paged && tab === "gen";
   const Card = card?.Card;
   return (
     <>
@@ -71,7 +85,7 @@ function UnitView({ unit }: { unit: Unit }) {
               {t("card.add")}
             </Button>
           )}
-          <UnitMenu unit={unit} />
+          <UnitMenu unit={unit} extra={all.menu} />
           <StarButton unit={unit} />
           <FullScreenButton />
         </div>
@@ -91,9 +105,22 @@ function UnitView({ unit }: { unit: Unit }) {
         </div>
       </div>
       <div className="sc">
-        <CardError key={`${unit.uid}|${tab}`}>
-          {Card ? <Card unit={unit} tab={tab} /> : schema && <SchemaCard unit={unit} schema={schema} tab={tab} />}
-        </CardError>
+        {page.failed !== null && (
+          <PageFailed
+            what={t(card ? "page.failedCard" : "page.failedSchema")}
+            reason={page.failed}
+            onRetry={page.retry}
+          />
+        )}
+        {page.open && (
+          <PageTab key={page.key} unit={unit} hidden={!onPage} onFail={page.fail} onAll={() => all.set(true)} />
+        )}
+        {all.on && <AllParams unit={unit} onBack={() => all.set(false)} />}
+        {!onPage && (
+          <CardError key={`${unit.uid}|${tab}`}>
+            {Card ? <Card unit={unit} tab={tab} /> : schema && <SchemaCard unit={unit} schema={schema} tab={tab} />}
+          </CardError>
+        )}
       </div>
       <CardFoot uid={unit.uid} />
       {adding && (
@@ -151,9 +178,11 @@ function Crumbs({ unit }: { unit: Unit }) {
 function CardFoot({ uid }: { uid: string }) {
   const t = useT();
   const all = useDrafts((s) => s.drafts);
+  const steps = useDrafts((s) => s.steps);
+  const invalid = usePageInvalid();
   const [open, setOpen] = useState(false);
-  const own = all[uid]?.edits.length ?? 0;
-  const total = Object.values(all).reduce((sum, d) => sum + d.edits.length, 0);
+  const own = (all[uid]?.edits.length ?? 0) + (steps[uid]?.length ?? 0);
+  const total = Object.values(all).reduce((sum, d) => sum + d.edits.length, 0) + Object.values(steps).flat().length;
   if (!total) return null;
   return (
     <div className="main-actions bk-foot card-foot" id="cardFoot">
@@ -161,6 +190,7 @@ function CardFoot({ uid }: { uid: string }) {
         {t("card.unapplied", { n: own })}
         {total > own && ` (${t("card.unappliedOther", { n: total - own })})`}
       </span>
+      {invalid && <span className="sub">{t("page.invalid")}</span>}
       <span className="tfoot-gap" />
       {own > 0 && (
         <Button
@@ -175,6 +205,7 @@ function CardFoot({ uid }: { uid: string }) {
       <Button
         small
         primary
+        disabled={invalid}
         onClick={() => {
           setOpen(true);
         }}

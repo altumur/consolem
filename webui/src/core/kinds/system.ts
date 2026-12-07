@@ -6,6 +6,7 @@ import type {
   ReferenceLimits,
   Text,
   TreeLayout,
+  Unit,
   UnitKind,
 } from "../api/gen/contract.schemas";
 
@@ -18,6 +19,8 @@ export interface App {
   /** Подпись и значок от системы заменяют свои */
   label?: Text | undefined;
   icon?: string | undefined;
+  /** Подсказка происхождения страницы раздела (AppSection.setupUi.origin) */
+  origin?: string | undefined;
 }
 export type KnownSlice = "all" | "cam" | "acfa" | "srv" | "arch" | "det";
 export type SliceId = KnownSlice | `lay:${string}`;
@@ -68,14 +71,25 @@ function appsOf({ sections }: Capabilities, can: System["can"]): App[] {
     const known = SECTIONS.get(code);
     const shown = known ? !known.needs.length || known.needs.some(can) : hasPage(setupUi) && can("openSectionSetupUi");
     const id: AppId = known?.app ?? `sec:${code}`;
-    if (shown && !apps.has(id)) apps.set(id, { id, label, icon });
+    if (shown && !apps.has(id)) apps.set(id, { id, label, icon, origin: setupUi?.origin });
   }
   return [...apps.values()];
 }
 
 // Незнакомый раздел виден, только если у него своя страница по знакомому протоколу
-function hasPage(page: AppSection["setupUi"]): boolean {
+function hasPage(page: AppSection["setupUi"] | UnitKind["setupUi"]): boolean {
   return page?.mode === "iframe" && (page.protocol ?? PAGE_PROTOCOL) === PAGE_PROTOCOL;
+}
+
+/** У объекта своя страница подсистемы: ступень 1 из трёх (api/SETUP-UI.md). */
+export function hasUnitPage({ kinds, can }: Pick<System, "kinds" | "can">, unit: Pick<Unit, "kind" | "capabilities">) {
+  const page = kinds.get(unit.kind)?.setupUi;
+  return (
+    hasPage(page) &&
+    (page?.kinds ?? [unit.kind]).includes(unit.kind) &&
+    unit.capabilities?.includes("setupUi") === true &&
+    can("openUnitSetupUi")
+  );
 }
 
 // ── Срезы дерева ──

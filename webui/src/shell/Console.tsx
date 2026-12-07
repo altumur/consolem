@@ -4,6 +4,7 @@ import { useT } from "../core/i18n/I18n";
 import { drafts } from "../core/draft/drafts";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
+import { SectionPage } from "../subsystem/SectionPage";
 import { Tree } from "../tree/Tree";
 import { Splitter } from "../ui/Splitter";
 import { Toasts } from "../ui/Toasts";
@@ -32,6 +33,7 @@ export function Console() {
   const current = apps.some((a) => a.id === place.app) ? place.app : (apps[0]?.id ?? "");
   const hardware = current === "hw";
   const section = SECTIONS[current];
+  const pageApp = current.startsWith("sec:") ? apps.find((a) => a.id === current) : undefined;
   const hasAside = hardware || !!section?.Aside;
   return (
     <div className="app">
@@ -68,7 +70,10 @@ export function Console() {
             setRailShown(!railShown);
           }}
         />
-        <main id="main">{hardware ? <Hardware uid={place.node} /> : section && <section.Main key={current} />}</main>
+        <main id="main">
+          {hardware ? <Hardware uid={place.node} /> : section && <section.Main key={current} />}
+          {pageApp && <SectionPage key={current} app={pageApp} />}
+        </main>
       </div>
       <ConnectionNotes />
       <Toasts>
@@ -90,7 +95,8 @@ function Hardware({ uid }: { uid: string | undefined }) {
 function useLeaveWarning() {
   useEffect(() => {
     const ask = (e: BeforeUnloadEvent) => {
-      if (Object.keys(drafts.getState().drafts).length) e.preventDefault();
+      const all = drafts.getState();
+      if (Object.keys(all.drafts).length || Object.keys(all.steps).length) e.preventDefault();
     };
     window.addEventListener("beforeunload", ask);
     return () => {

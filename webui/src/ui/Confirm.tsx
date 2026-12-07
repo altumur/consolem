@@ -1,9 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useT } from "../core/i18n/I18n";
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
 
 interface Props {
+  /** Кто спрашивает, если не консоль. Тогда фокус — на «Отмена»: набранное до окна не подтвердит действие */
+  asker?: string;
   title: ReactNode;
   /** Название действия на кнопке */
   action: string;
@@ -15,9 +17,10 @@ interface Props {
   children: ReactNode;
 }
 /** Вопрос перед действием. */
-export function Confirm({ title, action, danger = false, count, onConfirm, onClose, children }: Props) {
+export function Confirm({ asker, title, action, danger = false, count, onConfirm, onClose, children }: Props) {
   const t = useT();
   const [typed, setTyped] = useState("");
+  const cancel = useRef<HTMLButtonElement>(null);
   const ready = count === undefined || typed.trim() === String(count);
   const go = () => {
     if (!ready) return;
@@ -26,11 +29,19 @@ export function Confirm({ title, action, danger = false, count, onConfirm, onClo
   };
   return (
     <Dialog
-      title={title}
+      title={
+        <>
+          {asker !== undefined && <div className="sub">{asker}</div>}
+          {title}
+        </>
+      }
+      {...(asker !== undefined && { focus: cancel })}
       onClose={onClose}
       foot={
         <>
-          <Button onClick={onClose}>{t("common.cancel")}</Button>
+          <Button ref={cancel} onClick={onClose}>
+            {t("common.cancel")}
+          </Button>
           <Button primary={!danger} danger={danger} disabled={!ready} onClick={go}>
             {action}
           </Button>

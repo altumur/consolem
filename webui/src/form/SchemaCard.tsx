@@ -5,6 +5,7 @@ import { editUnit, useDrafts } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
 import { useText } from "../core/i18n/useText";
 import { useSystem } from "../core/kinds/SystemProvider";
+import { PluginLink } from "../subsystem/PluginLink";
 import { Commands } from "./Commands";
 import { asFields, entries, tabsOf, type FieldSchema, type Tab } from "./schema";
 import { SchemaFields } from "./SchemaFields";
@@ -54,7 +55,8 @@ export function SchemaCard({ unit, schema, tab }: { unit: Unit; schema: FieldSch
   );
 }
 
-function KindNote({ unit, kind }: { unit: Unit; kind: UnitKind | undefined }) {
+/** Что за вид и откуда он. */
+export function KindNote({ unit, kind }: { unit: Unit; kind: UnitKind | undefined }) {
   const t = useT();
   const text = useText();
   const { plugin, pluginVersion } = kind?.origin ?? {};
@@ -63,7 +65,8 @@ function KindNote({ unit, kind }: { unit: Unit; kind: UnitKind | undefined }) {
     <div className="nt">
       {t("card.kind")}: <b>{text(kind?.label) || unit.kind}</b>
       {name && ` · ${t("card.plugin", { name })}`}
-      {!kind && ` · ${t("card.noKind")}`}
+      {!kind && ` · ${t("card.noKind")}`} <span className="tfoot-gap" />
+      <PluginLink unit={unit} />
     </div>
   );
 }

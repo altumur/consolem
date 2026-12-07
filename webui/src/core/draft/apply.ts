@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { createOperation, getUnit, patchUnit, validateUnits } from "../api/gen/contract";
-import type { Operation, OperationRequest, Unit } from "../api/gen/contract.schemas";
+import type { Operation, OperationItem, OperationRequest, Unit } from "../api/gen/contract.schemas";
 import { createAction } from "../api/action";
 import { ApiError } from "../api/problem";
 import { ifMatch } from "../api/request";
@@ -8,7 +8,7 @@ import { unitKey } from "../units/queries";
 import type { System } from "../kinds/system";
 import { track } from "../ops/queue";
 import { plan, toPatch, type Draft, type PlanRow } from "./draft";
-import { dropDraft, setErrors } from "./drafts";
+import { drafts, dropDraft, dropEdits, dropSteps, setErrors, type DraftStep } from "./drafts";
 
 export interface UnitPlan {
   unit: Unit;
@@ -18,10 +18,18 @@ export interface Plan {
   units: UnitPlan[];
   /** Объектов больше нет: их правки сняты */
   gone: Draft[];
+  /** Шаги своих страниц подсистем */
+  steps: DraftStep[];
+}
+export interface StepOutcome extends Pick<DraftStep, "owner" | "step"> {
+  state: "ok" | "fail" | "cancel";
+  code?: string;
+  createdId?: string;
 }
 export interface Outcome {
   ok: UnitPlan[];
   failed: { unit: Unit; error: unknown }[];
+  steps: StepOutcome[];
   /** Что откатывает «Отменить» */
   operationId: string | null;
 }
@@ -39,7 +47,7 @@ export async function makePlan(client: QueryClient, all: Draft[]): Promise<Plan>
         client.setQueryData(unitKey(uid), unit);
         const rows = plan(draft, unit);
         if (rows.length) units.push({ unit, rows });
-        else dropDraft(uid);
+        else dropEdits(uid);
       } catch (e) {
         if (!(e instanceof ApiError && e.status === 404)) throw e;
         dropDraft(uid);
@@ -47,7 +55,8 @@ export async function makePlan(client: QueryClient, all: Draft[]): Promise<Plan>
       }
     }),
   );
-  return { units: units.sort((a, b) => a.unit.name.localeCompare(b.unit.name)), gone };
+  const steps = Object.values(drafts.getState().steps).flat();
+  return { units: units.sort((a, b) => a.unit.name.localeCompare(b.unit.name)), gone, steps };
 }
 
 /** Проверка сервером до записи. true — можно применять. */
@@ -66,11 +75,11 @@ export async function checkPlan(can: Can, units: UnitPlan[]): Promise<boolean> {
 /** Применить: одной операцией, чтобы откатить её одним «Отменить». Нет операций у системы — правкой каждого объекта. */
 export function createApply(client: QueryClient, can: Can) {
   const run = createAction<OperationRequest, Operation>((body) => createOperation(body));
-  return async (units: UnitPlan[], title: string): Promise<Outcome> => {
-    const out: Outcome = { ok: [], failed: [], operationId: null };
+  return async ({ units, steps }: Pick<Plan, "units" | "steps">, title: string): Promise<Outcome> => {
+    const out: Outcome = { ok: [], failed: [], steps: [], operationId: null };
     const settle = (at: UnitPlan, error: unknown) => {
       if (error === null) {
-        dropDraft(at.unit.uid);
+        dropEdits(at.unit.uid);
         out.ok.push(at);
       } else out.failed.push({ unit: at.unit, error });
       void client.invalidateQueries({ queryKey: unitKey(at.unit.uid) });
@@ -90,11 +99,20 @@ export function createApply(client: QueryClient, can: Can) {
     let operation: Operation;
     try {
       operation = await run({
-        items: units.map(({ unit, rows }) => ({ uid: unit.uid, patch: toPatch(rows) })),
-        expectedVersions: Object.fromEntries(units.map(({ unit }) => [unit.uid, unit.version])),
+        items: [
+          ...units.map(({ unit, rows }) => ({ uid: unit.uid, patch: toPatch(rows) })),
+          ...steps.map((s) => s.item),
+        ],
+        expectedVersions: versions(units, steps),
         wait: true,
       });
-      operation = await track(title, operation, new Map(units.map(({ unit }) => [unit.uid, unit.name])));
+      // Сервер принял операцию: второй раз эти шаги не нужны, даже если итог не прочитается
+      dropSteps(steps);
+      const names = [
+        ...steps.map((s) => [s.item.uid, s.label] as const),
+        ...units.map(({ unit }) => [unit.uid, unit.name] as const),
+      ];
+      operation = await track(title, operation, new Map(names));
     } catch (e) {
       // До запуска отклонена вся операция: поля называет указатель /items/{i}/patch/…
       const problem = e instanceof ApiError ? e.problem : null;
@@ -106,6 +124,8 @@ export function createApply(client: QueryClient, can: Can) {
       throw e;
     }
     for (const item of operation.items) {
+      const step = steps[item.index - units.length];
+      if (step) out.steps.push(stepOutcome(step, item));
       const at = units[item.index];
       if (!at) continue;
       const problem = item.code ? { code: item.code, ...(item.params && { params: item.params }) } : null;
@@ -114,6 +134,23 @@ export function createApply(client: QueryClient, can: Can) {
     }
     out.operationId = operation.ok > 0 ? operation.id : null;
     return out;
+  };
+}
+
+// Версия шага страницы — с момента вызова, она главнее прочитанной позже: чужая правка между ними — конфликт
+function versions(units: UnitPlan[], steps: DraftStep[]): Record<string, string> {
+  const own = Object.fromEntries(units.map(({ unit }) => [unit.uid, unit.version]));
+  for (const { item, version } of steps.toReversed()) if (version !== undefined) own[item.uid] = version;
+  return own;
+}
+
+function stepOutcome({ owner, step }: DraftStep, { state, code, createdId }: OperationItem): StepOutcome {
+  return {
+    owner,
+    step,
+    state: state === "ok" || state === "fail" ? state : "cancel",
+    ...(code && { code }),
+    ...(createdId && { createdId }),
   };
 }
 
