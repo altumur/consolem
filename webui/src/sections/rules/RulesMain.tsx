@@ -1,0 +1,61 @@
+import { useT } from "../../core/i18n/I18n";
+import { BetweenPage } from "./BetweenPage";
+import { RuleDialogs } from "./dialogs/RuleDialogs";
+import { contentOf } from "./model";
+import { ModesPage } from "./modes/ModesPage";
+import { NewRulePage } from "./NewRulePage";
+import { Overview } from "./Overview";
+import { useLists } from "./queries";
+import { RulePage } from "./RulePage";
+import { DaysPage } from "./schedule/DaysPage";
+import { SchedulePage } from "./schedule/SchedulePage";
+import { pageOption, type Page } from "./page";
+import { usePage } from "./view";
+
+/** Содержимое раздела «Автоматизация». */
+export function RulesMain() {
+  const { page } = usePage();
+  return (
+    <>
+      <PageBody key={pageOption(page)} page={page} />
+      <RuleDialogs />
+    </>
+  );
+}
+
+function PageBody({ page }: { page: Page }) {
+  const t = useT();
+  const { rules, schedules, loading } = useLists();
+  if (loading) return <div className="sc" aria-busy="true" />;
+  const gone = (
+    <div className="sc">
+      <div className="nt err" role="status">
+        {t("rules.gone")}
+      </div>
+    </div>
+  );
+  switch (page.type) {
+    case "overview":
+      return <Overview />;
+    case "modes":
+      return <ModesPage />;
+    case "days":
+      return <DaysPage />;
+    case "between":
+      return <BetweenPage />;
+    case "rule": {
+      const rule = rules.find((r) => r.id === page.id);
+      return rule ? <RulePage rule={rule} /> : gone;
+    }
+    case "new": {
+      const source = rules.find((r) => r.id === page.from);
+      return <NewRulePage start={page.start} template={page.from} copy={source && contentOf(source)} />;
+    }
+    case "schedule": {
+      const schedule = schedules.find((s) => s.id === page.id);
+      return schedule ? <SchedulePage schedule={schedule} /> : gone;
+    }
+    case "newSchedule":
+      return <SchedulePage schedule={null} copy={schedules.find((s) => s.id === page.from)} />;
+  }
+}

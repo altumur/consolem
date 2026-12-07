@@ -1,0 +1,118 @@
+import { useState } from "react";
+import { createRule } from "../../core/api/gen/contract";
+import type { RuleContent } from "../../core/api/gen/contract.schemas";
+import { useT } from "../../core/i18n/I18n";
+import { nav } from "../../core/nav/nav";
+import { useQueryClient } from "@tanstack/react-query";
+import { useSystem } from "../../core/kinds/SystemProvider";
+import { Button } from "../../ui/Button";
+import { toast } from "../../ui/toasts";
+import { TestDialog } from "./dialogs/TestDialog";
+import { ConfigTab } from "./editor/ConfigTab";
+import { RuleFoot } from "./editor/RuleFoot";
+import { useSave } from "./editor/useSave";
+import { emptyRule } from "./model";
+import { LeaveGuard, PageHead } from "./parts";
+import { PassportTab } from "./PassportTab";
+import { rulesQuery } from "./queries";
+import { Summary } from "./RulePage";
+import { useTemplates } from "./templates";
+import { pagePlace } from "./page";
+import { useRuleWords } from "./words";
+
+interface Props {
+  start: RuleContent["start"];
+  template: string;
+  /** Правило, которое дублируют */
+  copy: RuleContent | undefined;
+}
+/** Новое правило: черновик, на сервере появится по «Применить». */
+export function NewRulePage({ start, template, copy }: Props) {
+  const t = useT();
+  const client = useQueryClient();
+  const { can } = useSystem();
+  const templates = useTemplates();
+  const [blank] = useState(() => emptyRule(start, t("rules.newName")));
+  const [content, setContent] = useState<RuleContent>(() => {
+    if (copy) return { ...copy, name: t("rules.copyName", { name: copy.name }), ...OFF };
+    const tpl = templates.find((x) => x.id === template);
+    return tpl ? { ...blank, name: tpl.name, ...tpl.content } : blank;
+  });
+  const [tab, setTab] = useState<"cfg" | "pass">("cfg");
+  const [plan, setPlan] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const { save, error, clearError } = useSave();
+  const words = useRuleWords([content]);
+  const edit = (next: RuleContent) => {
+    clearError();
+    setContent(next);
+  };
+  const submit = async () => {
+    const saved = await save(() => createRule(content));
+    setPlan(false);
+    if (!saved) return;
+    client.setQueryData(rulesQuery.queryKey, (list) => list && [...list.filter((r) => r.id !== saved.id), saved]);
+    toast(t("rules.created"));
+    nav.setState({ guard: null });
+    nav.getState().go(pagePlace({ type: "rule", id: saved.id }));
+  };
+  return (
+    <>
+      <PageHead
+        title={content.name || t("rules.newName")}
+        sub={<Summary text={words.summary(content)} />}
+        actions={
+          can("testRule") && (
+            <Button small title={t("rules.test.hint")} onClick={() => setTesting(true)}>
+              {t("rules.test")}
+            </Button>
+          )
+        }
+      >
+        <div className="tabs" role="tablist">
+          {(["cfg", "pass"] as const).map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={id === tab}
+              className={id === tab ? "tab on" : "tab"}
+              onClick={() => setTab(id)}
+            >
+              {t(`rules.tab.${id}`)}
+            </button>
+          ))}
+        </div>
+      </PageHead>
+      <div className="sc">
+        {error?.place === "rule" && (
+          <div className="nt err" role="alert">
+            {error.text}
+          </div>
+        )}
+        {tab === "cfg" ? (
+          <ConfigTab content={content} rule={null} words={words} error={error} onChange={edit} />
+        ) : (
+          <PassportTab content={content} rule={null} error={error} onChange={edit} />
+        )}
+      </div>
+      <RuleFoot
+        was={blank}
+        content={content}
+        words={words}
+        open={plan}
+        onOpen={setPlan}
+        onReset={() => {
+          clearError();
+          setContent(blank);
+        }}
+        onApply={submit}
+        creating
+      />
+      <LeaveGuard dirty />
+      {testing && <TestDialog ruleId={null} content={content} fires={[]} onClose={() => setTesting(false)} />}
+    </>
+  );
+}
+// Новое правило само не запускается, пока его не включат
+const OFF = { enabled: false, logOnly: false, logOnlySince: null };

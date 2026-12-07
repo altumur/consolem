@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useT } from "../core/i18n/I18n";
 import { useNav } from "../core/nav/nav";
 import { Icon } from "../ui/Icon";
+import { ModeButton } from "../sections/rules/modes/ModeButton";
+import { PromptBell } from "../sections/rules/prompts/PromptBell";
 import { GlobalSearch } from "./GlobalSearch";
 import { QueueStatus } from "./QueueStatus";
 import { theme } from "../ui/theme";
@@ -52,6 +54,8 @@ export function Header({ railShown, onRail }: { railShown: boolean; onRail: () =
       <GlobalSearch />
       <QueueStatus />
       <span className="tfoot-gap" style={{ flex: 1 }} />
+      <ModeButton />
+      <PromptBell />
       <ThemeButton />
     </header>
   );
