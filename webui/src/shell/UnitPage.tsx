@@ -53,6 +53,7 @@ function UnitView({ unit }: { unit: Unit }) {
       : [];
   const tab = tabs.find((x) => x.id === place.tab)?.id ?? tabs[0]?.id ?? "gen";
   const Card = card?.Card;
+  const HeadActions = card?.HeadActions;
   return (
     <>
       <div className="hd">
@@ -69,6 +70,7 @@ function UnitView({ unit }: { unit: Unit }) {
               {t("card.add")}
             </Button>
           )}
+          {HeadActions && <HeadActions unit={unit} />}
         </div>
         <div className="tabs">
           {tabs.map(({ id, label }) => (

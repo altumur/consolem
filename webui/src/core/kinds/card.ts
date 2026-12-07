@@ -10,6 +10,8 @@ export interface ProfileCard {
   /** Вкладки объекта; пусто — объект показывает форма по схеме */
   tabs: (unit: Unit, system: System) => { id: string; label: MessageKey }[];
   Card: ComponentType<{ unit: Unit; tab: string }>;
+  /** Кнопки в шапке объекта */
+  HeadActions?: ComponentType<{ unit: Unit }>;
   /** Значения свойств в плане, которые по схеме не прочитать */
   planValues?: Readonly<Record<string, ComponentType<{ value: unknown }>>>;
 }

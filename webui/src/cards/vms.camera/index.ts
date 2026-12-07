@@ -1,5 +1,6 @@
 import type { ProfileCard } from "../../core/kinds/card";
 import { CameraCard } from "./CameraCard";
+import { CopyButton } from "./copy/CopyDialog";
 import { ExtraArchivesValue } from "./rec/ExtraArchivesValue";
 
 export const cameraCard: ProfileCard = {
@@ -10,5 +11,6 @@ export const cameraCard: ProfileCard = {
     { id: "rec", label: "cam.tab.rec" },
   ],
   Card: CameraCard,
+  HeadActions: CopyButton,
   planValues: { extraArchives: ExtraArchivesValue },
 };
