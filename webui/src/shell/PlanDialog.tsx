@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { revertOperation } from "../core/api/gen/contract";
 import { checkPlan, createApply, makePlan, type UnitPlan } from "../core/draft/apply";
 import type { PlanRow } from "../core/draft/draft";
-import { drafts } from "../core/draft/drafts";
+import { drafts, type DraftStep } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
 import { useProblemText } from "../core/i18n/useProblemText";
 import { useText } from "../core/i18n/useText";
@@ -13,6 +13,7 @@ import { asFields, type FieldSchema } from "../form/schema";
 import { useNames } from "../form/RefField";
 import { refOf } from "../form/schema";
 import { useValueText } from "../form/useValueText";
+import { applyWithPage, flushPage, tellPageErrors } from "../subsystem/openPage";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { toast } from "../ui/toasts";
@@ -30,6 +31,7 @@ export function PlanDialog({ onClose }: { onClose: () => void }) {
     staleTime: 0,
     gcTime: 0,
     queryFn: async () => {
+      if (!(await flushPage())) toast(t("page.noFlush"));
       const plan = await makePlan(client, Object.values(drafts.getState().drafts));
       return { plan, valid: await checkPlan(system.can, plan.units) };
     },
@@ -39,7 +41,10 @@ export function PlanDialog({ onClose }: { onClose: () => void }) {
     for (const { base } of prepared.data?.plan.gone ?? []) toast(t("plan.gone", { name: base.name }));
     if (prepared.error) toast(problemText(prepared.error));
     else if (prepared.data?.valid !== false) return;
-    else toast(t("plan.invalid"));
+    else {
+      tellPageErrors();
+      toast(t("plan.invalid"));
+    }
     onClose();
   });
   useEffect(() => {
@@ -56,11 +61,16 @@ export function PlanDialog({ onClose }: { onClose: () => void }) {
       toast(problemText(e));
     }
   };
-  const submit = async (units: UnitPlan[]) => {
+  const submit = async () => {
     setBusy(true);
     try {
-      const { ok, failed, operationId } = await apply(units, t("plan.title", { n: total }));
-      const n = ok.reduce((sum, u) => sum + u.rows.length, 0);
+      const {
+        ok,
+        failed,
+        steps: done,
+        operationId,
+      } = await applyWithPage(() => apply({ units, steps }, t("plan.title", { n: total })));
+      const n = ok.reduce((sum, u) => sum + u.rows.length, 0) + done.filter((s) => s.state === "ok").length;
       const first = failed[0];
       const refused = first
         ? [
@@ -68,11 +78,18 @@ export function PlanDialog({ onClose }: { onClose: () => void }) {
             ...(failed.length > 1 ? [t("plan.failedCount", { n: failed.length })] : []),
           ].join(". ")
         : "";
+      const badStep = done.find((s) => s.state !== "ok");
+      const refusedStep = badStep
+        ? t("plan.failed", {
+            name: steps.find((s) => s.owner === badStep.owner && s.step === badStep.step)?.label ?? "",
+            reason: problemText({ code: badStep.code ?? "" }),
+          })
+        : "";
       const action =
         operationId !== null && system.can("revertOperation")
           ? { label: t("common.undo"), run: () => void undo(operationId) }
           : undefined;
-      toast([n > 0 && t("plan.applied", { n }), refused].filter(Boolean).join(". "), action);
+      toast([n > 0 && t("plan.applied", { n }), refused, refusedStep].filter(Boolean).join(". "), action);
       onClose();
     } catch (e) {
       toast(problemText(e));
@@ -83,7 +100,8 @@ export function PlanDialog({ onClose }: { onClose: () => void }) {
   };
 
   const units = plan?.units ?? [];
-  const total = units.reduce((sum, u) => sum + u.rows.length, 0);
+  const steps = plan?.steps ?? [];
+  const total = units.reduce((sum, u) => sum + u.rows.length, steps.length);
   return (
     <Dialog
       wide
@@ -92,7 +110,7 @@ export function PlanDialog({ onClose }: { onClose: () => void }) {
       foot={
         <>
           <Button onClick={onClose}>{t("common.back")}</Button>
-          <Button primary busy={busy} disabled={!total} onClick={() => void submit(units)}>
+          <Button primary busy={busy} disabled={!total} onClick={() => void submit()}>
             {t("plan.apply", { n: total })}
           </Button>
         </>
@@ -102,7 +120,7 @@ export function PlanDialog({ onClose }: { onClose: () => void }) {
         t("common.loading")
       ) : total ? (
         <>
-          <PlanTable units={units} />
+          <PlanTable units={units} steps={steps} />
           <p className="sub" style={{ marginBlock: "10px 0" }}>
             {t("plan.note")}
           </p>
@@ -114,7 +132,7 @@ export function PlanDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-function PlanTable({ units }: { units: UnitPlan[] }) {
+function PlanTable({ units, steps }: { units: UnitPlan[]; steps: DraftStep[] }) {
   const t = useT();
   const many = units.length > 1;
   return (
@@ -131,6 +149,16 @@ function PlanTable({ units }: { units: UnitPlan[] }) {
         {units.flatMap((u) =>
           u.rows.map((row) => <Change key={`${u.unit.uid}${row.path.join("/")}`} plan={u} row={row} many={many} />),
         )}
+        {steps.map(({ owner, step, label, result }) => (
+          <tr key={`${owner}${step}`}>
+            {many && <td />}
+            <td>{label}</td>
+            <td className="bk-note">—</td>
+            <td>
+              <b>{result}</b>
+            </td>
+          </tr>
+        ))}
       </tbody>
     </table>
   );

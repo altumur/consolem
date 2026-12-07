@@ -1,13 +1,22 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
+import type { StreamMessage } from "../api/gen/contract.schemas";
 import { connection } from "../api/connection";
 import { listUnits, putStreamWatch } from "../api/gen/contract";
 import { openStream } from "../api/liveStream";
 import { useSystem } from "../kinds/SystemProvider";
 import { createLiveUpdates } from "./liveUpdates";
 
-type Watch = (ids: string[]) => void;
-const WatchContext = createContext<Watch>(() => undefined);
+type Listener = (m: StreamMessage) => void;
+interface LiveAccess {
+  /** Что на экране, важное — первым */
+  watch: (ids: string[]) => void;
+  /** Что сверх того просит своя страница подсистемы */
+  watchMore: (ids: string[]) => void;
+  /** Сообщения потока как есть */
+  listen: (fn: Listener) => () => void;
+}
+const LiveContext = createContext<LiveAccess | null>(null);
 
 /** Поток событий на всё время работы консоли. */
 export function Live({ children }: { children: ReactNode }) {
@@ -16,12 +25,27 @@ export function Live({ children }: { children: ReactNode }) {
   const { idsMax, watchMax } = limits;
   const watches = can("putStreamWatch");
   // Список переживает переоткрытие потока
-  const wanted = useRef<string[]>([]);
-  const send = useRef<Watch>(() => undefined);
-  const watch = useCallback<Watch>((ids) => {
-    wanted.current = ids;
-    send.current(ids);
-  }, []);
+  const wanted = useRef({ screen: [] as string[], more: [] as string[] });
+  const send = useRef<() => void>(() => undefined);
+  const listeners = useRef(new Set<Listener>());
+  const access = useMemo<LiveAccess>(
+    () => ({
+      watch: (screen) => {
+        wanted.current.screen = screen;
+        send.current();
+      },
+      watchMore: (more) => {
+        wanted.current.more = more;
+        send.current();
+      },
+      listen: (fn) => {
+        const all = listeners.current;
+        all.add(fn);
+        return () => all.delete(fn);
+      },
+    }),
+    [],
+  );
 
   useEffect(() => {
     const readUnits = async (ids: string[]) => (await listUnits({ ids: ids.join(",") })).items;
@@ -30,25 +54,35 @@ export function Live({ children }: { children: ReactNode }) {
       subscribe: connection().subscribe,
       putWatch: watches ? (clientId, ids) => putStreamWatch(clientId, { ids }) : null,
       watchMax,
-      onMessage: updates.push,
+      onMessage: (m) => {
+        updates.push(m);
+        for (const fn of listeners.current) fn(m);
+      },
       onMissed: updates.reload,
     });
-    send.current = (ids) => {
-      stream.watch(ids);
+    send.current = () => {
+      const { screen, more } = wanted.current;
+      stream.watch([...screen.slice(0, 1), ...more, ...screen.slice(1)]);
     };
-    stream.watch(wanted.current);
+    send.current();
     return () => {
       stream.close();
       updates.stop();
     };
   }, [client, idsMax, watchMax, watches]);
 
-  return <WatchContext value={watch}>{children}</WatchContext>;
+  return <LiveContext value={access}>{children}</LiveContext>;
+}
+
+export function useLive(): LiveAccess {
+  const access = useContext(LiveContext);
+  if (!access) throw new Error("useLive вне <Live>");
+  return access;
 }
 
 /** Что на экране: события объектов сервер шлёт только по этому списку. Важное — первым. */
 export function useWatch(ids: string[]) {
-  const watch = useContext(WatchContext);
+  const { watch } = useLive();
   useEffect(() => {
     watch(ids);
   }, [watch, ids]);

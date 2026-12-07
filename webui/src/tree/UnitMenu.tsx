@@ -14,7 +14,7 @@ import { useLinkItems } from "./rowMenu";
 import { useTreeView } from "./useTree";
 
 /** «Ещё» в шапке карточки. */
-export function UnitMenu({ unit }: { unit: Unit }) {
+export function UnitMenu({ unit, extra = [] }: { unit: Unit; extra?: MenuEntry[] }) {
   const t = useT();
   const system = useSystem();
   const links = useLinkItems(unit.uid);
@@ -22,7 +22,7 @@ export function UnitMenu({ unit }: { unit: Unit }) {
   const [removing, setRemoving] = useState(false);
   const ids = [unit.uid];
   const foldered = inFolders(system, unit.kind) && unit.domainId;
-  const items: MenuEntry[] = [...links];
+  const items: MenuEntry[] = [...links, ...extra];
   if (foldered || isMovableFolder(system, unit.kind))
     items.push({ id: "move", label: t("tree.menu.move"), onPick: () => setTask({ ids, how: "move" }) });
   if (foldered) items.push({ id: "add", label: t("tree.menu.addTo"), onPick: () => setTask({ ids, how: "add" }) });

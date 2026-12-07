@@ -12,12 +12,20 @@ const FILES = {
 
 export function apiFiles(repo: string, kind: keyof typeof FILES): Plugin {
   const read = (name: string) => fs.readFileSync(path.join(repo, "api", `${name}.js`));
+  // Тестовые страницы подсистем: встроенный сервер выдаёт их адресом api/plugins/… (api/SETUP-UI.md, правило стенда)
+  const pages = kind === "demo" ? ["setup-bridge.js", ...filesIn(path.join(repo, "api"), "plugins")] : [];
   const version = (name: string) => createHash("sha256").update(read(name)).digest("hex").slice(0, 12);
   return {
     name: "consolem-api-files",
     // pnpm dev: /api/server.js — прямо из api/ репозитория
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
+        const file = /^\/api\/([^?#]+)/.exec(req.url ?? "")?.[1] ?? "";
+        if (pages.includes(file)) {
+          res.setHeader("Content-Type", TYPES[path.extname(file)] ?? "application/octet-stream");
+          res.end(fs.readFileSync(path.join(repo, "api", file)));
+          return;
+        }
         const name = /^\/api\/([\w-]+)\.js(\?|$)/.exec(req.url ?? "")?.[1];
         if (!name || !FILES[kind].includes(name)) {
           next();
@@ -49,9 +57,27 @@ export function apiFiles(repo: string, kind: keyof typeof FILES): Plugin {
       for (const name of FILES[kind]) {
         this.emitFile({ type: "asset", fileName: `${jsDir(kind)}/${name}.js`, source: read(name) });
       }
+      for (const file of pages) {
+        this.emitFile({
+          type: "asset",
+          fileName: `api/${file}`,
+          source: fs.readFileSync(path.join(repo, "api", file)),
+        });
+      }
     },
   };
 }
 
 // У консоли под api/ отвечает сервер, поэтому свои файлы там не лежат
 const jsDir = (kind: keyof typeof FILES) => (kind === "console" ? "assets" : "api");
+
+const TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+};
+const filesIn = (root: string, dir: string) =>
+  fs
+    .readdirSync(path.join(root, dir), { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile() && path.extname(e.name) in TYPES)
+    .map((e) => path.relative(root, path.join(e.parentPath, e.name)).replaceAll(path.sep, "/"));

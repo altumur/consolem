@@ -1,15 +1,31 @@
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
-import type { ProblemError, Unit } from "../api/gen/contract.schemas";
-import { edit, pointerPath, type Draft, type Path } from "./draft";
+import type { OperationItemRequest, ProblemError, Unit } from "../api/gen/contract.schemas";
+import { edit, pointerPath, type Draft, type Edit, type Path } from "./draft";
 
+/** Шаг, который своя страница подсистемы положила в черновик своего объекта (api/SETUP-UI.md, шаг 2). */
+export interface DraftStep {
+  /** uid объекта страницы */
+  owner: string;
+  step: number;
+  /** operationId вызова */
+  op: string;
+  item: OperationItemRequest;
+  /** Версия объекта шага в момент вызова */
+  version?: string;
+  /** Строка плана: что делает шаг и что станет */
+  label: string;
+  result: string;
+}
 interface Drafts {
   drafts: Readonly<Record<string, Draft>>;
   /** Отказы проверки по объектам; правка поля снимает его отказ */
   errors: Readonly<Record<string, readonly ProblemError[]>>;
+  /** Шаги своих страниц по uid объекта страницы */
+  steps: Readonly<Record<string, readonly DraftStep[]>>;
 }
 /** Один черновик на вкладку браузера: правки всех объектов ждут «Применить». */
-export const drafts = createStore<Drafts>(() => ({ drafts: {}, errors: {} }));
+export const drafts = createStore<Drafts>(() => ({ drafts: {}, errors: {}, steps: {} }));
 export const useDrafts = <T>(pick: (s: Drafts) => T): T => useStore(drafts, pick);
 
 const without = <T>(all: Readonly<Record<string, T>>, uid: string) =>
@@ -25,9 +41,42 @@ export function editUnit(unit: Unit, path: Path, value: unknown) {
     };
   });
 }
-/** Сбросить правки объекта. */
-export function dropDraft(uid: string) {
+/** Все правки свойств сразу: своя страница подсистемы присылает черновик целиком. */
+export function replaceProperties(unit: Unit, edits: readonly Edit[]) {
+  drafts.setState((s) => {
+    const was = s.drafts[unit.uid];
+    const base = was?.base ?? unit;
+    const kept = was?.edits.filter((e) => e.path[0] !== "properties") ?? [];
+    const draft = edits.reduce<Draft | null>(
+      (d, { path, value }) => edit(d ?? undefined, base, path, value),
+      kept.length ? { base, edits: kept } : null,
+    );
+    return {
+      drafts: draft ? { ...s.drafts, [unit.uid]: draft } : without(s.drafts, unit.uid),
+      errors: without(s.errors, unit.uid),
+    };
+  });
+}
+/** Сбросить правки объекта; шаги его страницы остаются. */
+export function dropEdits(uid: string) {
   drafts.setState((s) => ({ drafts: without(s.drafts, uid), errors: without(s.errors, uid) }));
+}
+export function addSteps(owner: string, steps: readonly DraftStep[]) {
+  drafts.setState((s) => ({ steps: { ...s.steps, [owner]: [...(s.steps[owner] ?? []), ...steps] } }));
+}
+export function dropSteps(done: readonly DraftStep[]) {
+  drafts.setState((s) => ({
+    steps: Object.fromEntries(
+      Object.entries(s.steps)
+        .map(([owner, steps]) => [owner, steps.filter((x) => !done.includes(x))] as const)
+        .filter(([, steps]) => steps.length),
+    ),
+  }));
+}
+/** Сбросить черновик объекта. */
+export function dropDraft(uid: string) {
+  dropEdits(uid);
+  drafts.setState((s) => ({ steps: without(s.steps, uid) }));
 }
 export function setErrors(uid: string, errors: readonly ProblemError[]) {
   drafts.setState((s) => ({ errors: { ...s.errors, [uid]: errors } }));

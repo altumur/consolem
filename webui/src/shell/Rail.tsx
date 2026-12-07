@@ -3,7 +3,7 @@ import { useT } from "../core/i18n/I18n";
 import type { MessageKey } from "../core/i18n/languages";
 import { useText } from "../core/i18n/useText";
 import type { App, AppId, KnownApp } from "../core/kinds/system";
-import { Icon, type IconName } from "../ui/Icon";
+import { Icon, isIcon, type IconName } from "../ui/Icon";
 
 const KNOWN: Record<KnownApp, { label: MessageKey; icon: IconName }> = {
   hw: { label: "rail.hardware", icon: "monitor" },
@@ -15,8 +15,10 @@ const KNOWN: Record<KnownApp, { label: MessageKey; icon: IconName }> = {
 };
 const isKnown = (id: string): id is KnownApp => id in KNOWN;
 
+const pageIcon = (name = ""): IconName => (isIcon(name) ? name : "puzzle");
+
 export function appLabel(app: App, t: ReturnType<typeof useT>, text: ReturnType<typeof useText>): string {
-  return text(app.label) || (isKnown(app.id) ? t(KNOWN[app.id].label) : app.id);
+  return text(app.label) || (isKnown(app.id) ? t(KNOWN[app.id].label) : app.id.replace(/^sec:/, ""));
 }
 
 interface Props {
@@ -51,7 +53,7 @@ export function Rail({ apps, current, onOpen, domain, user }: Props) {
               }}
             >
               <span className="ici">
-                <Icon name={known?.icon ?? "list"} size={20} />
+                <Icon name={known?.icon ?? pageIcon(app.icon)} size={20} />
               </span>
               <span className="asw-lb">{appLabel(app, t, text)}</span>
             </button>

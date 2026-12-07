@@ -44,6 +44,37 @@ function profilesSpec() {
   return { openapi: "3.1.0", info: { title: "Профили", version: "1" }, paths: {}, components: { schemas } };
 }
 
+/** Операции моста своей страницы подсистемы (x-bridge): встроенного описания API у сборки для консоли нет. */
+function bridgeOps() {
+  const { paths } = JSON.parse(fs.readFileSync(path.join(api, "openapi.json"), "utf8"));
+  const ops = {};
+  for (const [at, item] of Object.entries(paths))
+    for (const [method, op] of Object.entries(item)) {
+      if (!op["x-bridge"] || at.startsWith("/test/")) continue;
+      const names = (where) =>
+        [...(item.parameters ?? []), ...(op.parameters ?? [])].filter((p) => p.in === where).map((p) => p.name);
+      ops[op.operationId] = {
+        level: op["x-bridge"],
+        method: method.toUpperCase(),
+        path: at,
+        pathParams: names("path"),
+        query: names("query"),
+        body: !!op.requestBody,
+      };
+    }
+  return `// Пишет pnpm gen: операции, которые консоль выполняет для своей страницы подсистемы (x-bridge)
+export interface BridgeOp {
+  level: "read" | "act" | "draft";
+  method: string;
+  path: string;
+  pathParams: string[];
+  query: string[];
+  body: boolean;
+}
+export const BRIDGE_OPS: ReadonlyMap<string, BridgeOp> = new Map(Object.entries<BridgeOp>(${JSON.stringify(ops, null, 2)}));
+`;
+}
+
 fs.rmSync(out, { recursive: true, force: true });
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "consolem-gen-"));
 try {
@@ -71,6 +102,7 @@ try {
   );
   // Запросов у профилей нет, нужны только типы (profiles.schemas.ts)
   fs.rmSync(path.join(out, "profiles.ts"), { force: true });
+  fs.writeFileSync(path.join(out, "bridgeOps.ts"), bridgeOps());
 
   if (check) {
     const files = (dir) =>

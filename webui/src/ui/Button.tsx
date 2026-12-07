@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, Ref } from "react";
 
 interface Props extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className" | "type"> {
   primary?: boolean;
@@ -7,6 +7,7 @@ interface Props extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className
   /** Идёт запрос: кнопка не нажимается, но не сереет */
   busy?: boolean;
   className?: string;
+  ref?: Ref<HTMLButtonElement>;
 }
 export function Button({ primary, danger, small, busy, className, onClick, children, ...rest }: Props) {
   const cls = ["btn", small && "s", primary && "pri", danger && "danger", className].filter(Boolean).join(" ");
