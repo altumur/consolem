@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Карточка выборки ──────────────────────────────────────────────────────
 let bulkDraft={};
 function bulkDraftSet(v){return bulkDraft=v}
@@ -764,6 +763,6 @@ export {bkHint,bkInput,bkNone,bkPlanHint,bkPlanOne,bkPlanVals,bkPreviewSet,bkSel
   bulkSolo,bulkSoloCams,bulkSoloHtml,bulkSoloKindsText,bulkStats,bulkTabFix,bulkTabs,bulkUnallocServers,bulkVidHtml,
   canCreds,canFolder,closeBulkModal,countBy,cpKind,CREDS_TYPES,downloadText,KIND_PLURAL,mkOp,modelOf,openBulkModal,
   opFail,paramPut,paramShow,serverNameOf,typeParams};
-// ── Нужны при загрузке этого файла: перенесены при разрезе (tools/split_map.json). Ниже код не добавлять ──
+// ── Нужны при загрузке этого файла: перенесены при разрезе 2026-12-05. Ниже код не добавлять ──
 // Динамик сервера — служба, динамик камеры — её начинка: это разные устройства.
 function cpKind(n){return handOf(n,"spk")&&n.server?"spk:srv":n.type}

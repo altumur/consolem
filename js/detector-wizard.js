@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Добавить детекторы: по шагам, каждый шаг — одно решение ──────
 // Ничего не создаётся до «Создать»: одна операция POST /operations, шаг create на камеру и детектор
 let dc=null;

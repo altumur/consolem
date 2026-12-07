@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Карточка POS-устройства (источник событий, профиль vms.pos/1) ───────────────────────────────────────────────────
 // Драйверы кассы — из вида eventsrc: kinds[eventsrc].schema.properties.vendor.examples
 function posDrivers(){return kindProps("eventsrc").vendor?.examples||[]}

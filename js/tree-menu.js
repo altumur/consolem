@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Меню строки дерева и переименование ───────────────────────────────────
 function canTreeCtx(n){
   if(!n)return false;

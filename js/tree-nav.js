@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Переходы по дереву ────────────────────────────────────────────────────
 // Раскрытие ветки, клавиши и щелчки по строкам, путь к объекту и поиск места, где его строка видна
 function toggleDom(id,e){e.stopPropagation();if(open.has(id))open.delete(id);else open.add(id);renderTree()}

@@ -97,7 +97,7 @@ def repo(base, name, html=HTML, nl="\n"):
     """Корень consolem с набором и инструментами tools/ (stamp.py и что он импортирует), один коммит."""
     d = os.path.join(base, name)
     os.makedirs(os.path.join(d, "tools"))
-    for f in ("stamp.py", "page_set.py", "split.py", "outline.py"):
+    for f in ("stamp.py", "page_set.py", "outline.py"):
         shutil.copy(os.path.join(ROOT, "tools", f), os.path.join(d, "tools", f))
     for rel, t in FILES.items():
         put(d, rel, t)
@@ -122,8 +122,8 @@ def fresh(d):
 
 def bare(t):
     sys.path.insert(0, os.path.join(ROOT, "tools"))
-    import split
-    return split.bare_stamps(t)
+    import stamp as stamp_tool
+    return stamp_tool.bare_stamps(t)
 
 
 ok(os.path.isfile(HOOK), "хук .claude/hooks/stamp.py есть")
@@ -176,8 +176,8 @@ with tempfile.TemporaryDirectory(prefix="check-stamp-hook-", dir=TMP) as base:
     hook("post", edit(a, os.path.join(a, "js/a.js")))
     ok(fresh(a) and get(a, "index_05_x.html") == proto_page, "страница прототипа не получает меток")
 
-    # shell в обход Edit: sed -i, git apply, git checkout, split.py — после команды метки свежие
-    for cmd in ("sed -i 's/4/5/' js/a.js", "git apply /tmp/x.patch", "git checkout -- js/b.js", "python3 tools/split.py index.html --out ."):
+    # shell в обход Edit: sed -i, git apply, git checkout — после команды метки свежие
+    for cmd in ("sed -i 's/4/5/' js/a.js", "git apply /tmp/x.patch", "git checkout -- js/b.js"):
         put(a, "js/a.js", "var a = %d;\n" % (len(cmd)))
         hook("post", bash(a, cmd))
         ok(fresh(a), "после «%s»: метки свежие" % cmd)

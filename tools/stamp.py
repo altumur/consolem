@@ -27,12 +27,20 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import page_set  # noqa: E402
-import split  # noqa: E402
 
 # Метки ставят на файлы страницы, а не прототипа: proto-NN/ — только у прототипов
 STAMPED = re.compile(r"(?:js|css|cards)/")
 ATTR_RE = {"script": re.compile(r"""(\bsrc\s*=\s*["'])(%s)(?:\?[^"']*)?(["'])""" % page_set.CODE_PATH, re.I),
            "link": re.compile(r"""(\bhref\s*=\s*["'])(%s)(?:\?[^"']*)?(["'])""" % page_set.CODE_PATH, re.I)}
+
+# метка ?v= на пути кода основного набора в кавычках: js/, css/, cards/ (proto-NN/, assets/, api/ — без меток);
+# и в значении import map — тот же путь с «./» («"./js/x.js?v=…"», tools/stamp.py)
+STAMP_RE = re.compile(r"""(["'](?:\./)?(?:js|css|cards)/[^"'?#>\s]+)\?v=[0-9a-fA-F]*(["'])""")
+
+
+def bare_stamps(text):
+    """Текст index.html без меток ?v= на тегах js/, css/, cards/ и в значениях import map: для сравнения без меток."""
+    return STAMP_RE.sub(r"\1\2", text or "")
 
 
 # Import map страницы: встроенный <script type="importmap">…</script> (вне комментариев)
@@ -138,7 +146,7 @@ def resolve_conflicts(text):
             j += 1
         if j == len(lines) or len(parts) not in (2, 3):
             raise page_set.PageSetError("маркеры конфликта в строке %d не разбираются: сведи конфликт руками" % (i + 1))
-        bare = {split.bare_stamps("\n".join(p)) for p in parts}
+        bare = {bare_stamps("\n".join(p)) for p in parts}
         if len(bare) != 1:
             raise page_set.PageSetError("конфликт не только в метках (строки %d–%d) — сведи руками, потом "
                                         "python3 tools/stamp.py" % (i + 1, j + 1))

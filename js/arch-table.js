@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Срез «Хранилища»: таблица хранилищ места, выбранного в дереве ─────────
 let archTbl={kind:"all",sort:"owner",desc:false};
 function archScope(n){return slice==="arch"&&!!n&&(handOf(n,"domain")||(handOf(n,"server")&&!isUnallocated(n.id)))}

@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Единая точка навигации ──────────────────────────────────────────────
 // Цели поставляют источники, а не один длинный if: добавить новый вид цели —
 // значит написать ещё один registerJumpSource, а не править поиск.
@@ -1130,7 +1129,7 @@ export {applyFiltersFromState,applyStrictIdFilter,appSel,appSwitchHtml,aside,asi
   statusCntFull,statusCntText,statusMenuKey,syncGoInput,syncHeaderLoad,syncRail,tagsHtml,toast,TOAST_MS,TOAST_SHOWN,
   toastDrop,toastHost,toastList,toastPaint,toastSet,toggleFiltPop,toggleRail,toggleTheme,toggleUserMenu,treeShownKeys,
   typeCount,updateFiltChrome,walkSliceObjects,wizOpen};
-// ── Нужны при загрузке этого файла: перенесены при разрезе (tools/split_map.json). Ниже код не добавлять ──
+// ── Нужны при загрузке этого файла: перенесены при разрезе 2026-12-05. Ниже код не добавлять ──
 // Корневые устройства лежат в общем пуле, вложенные — под родительским объектом
 function clearTreeSel(){
   // Снять всё — то же, что снять последнюю отметку: режим выбора закрывается.

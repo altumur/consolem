@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Журнал: поиск в большом журнале ──
 // Отбор, счётчики и каталог видов — на сервере (контракт 0.8.0, возможность journalSearch):
 // GET /journal (q, списки и «скрыть», level, actor, around), GET /journal/facets, GET /journal/kinds.

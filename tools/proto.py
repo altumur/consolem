@@ -155,7 +155,7 @@ def _pages(root, n):
 
 
 def _code_lines(html):
-    """{путь: номер строки} тегов кода; тег кода — один на строке (так их пишет split.py)."""
+    """{путь: номер строки} тегов кода; тег кода — один на строке (так они стоят в index.html)."""
     out = {}
     for i, ln in enumerate(html.split("\n")):
         tags = page_set.code_tags(ln)

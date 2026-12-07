@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Вкладка «Устройства» сервера и домена (F58, F61): все устройства одной таблицей, отбор — как в «Применить к…» ──
 // Блок отбора — scopeBlockHtml, общий с окном «Применить к…»: «Показать все N или уточните», строки типов, серверов, производителей, моделей
 function lanSrvTab(n){return!!n&&handOf(n,"server")&&!isUnallocated(n.id)}

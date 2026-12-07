@@ -22,7 +22,6 @@ import esm_imports  # noqa: E402
 import page_set  # noqa: E402
 import onreg  # noqa: E402
 import proto  # noqa: E402
-import split  # noqa: E402
 import stamp  # noqa: E402
 import testcopy  # noqa: E402
 
@@ -144,8 +143,8 @@ with tmpdir() as d:
        and b'"./js/b.js": "./js/b.js"' in index_lock.unstamp(html.encode()),
        "index_lock.unstamp: метка в значении import map — тоже метка (правка только меток не берёт замок ядра)")
     ok(index_lock.unstamp_piece(b'"./js/b.js?v=1234abcd",') == b'"./js/b.js",', "index_lock.unstamp_piece: кусок строки map без метки")
-    ok(split.bare_stamps('"./cards/x.js": "./cards/x.js?v=1234abcd"') == '"./cards/x.js": "./cards/x.js"',
-       "split.bare_stamps: снимает метку в значении import map (конфликт только в map снимает stamp.py)")
+    ok(stamp.bare_stamps('"./cards/x.js": "./cards/x.js?v=1234abcd"') == '"./cards/x.js": "./cards/x.js"',
+       "stamp.bare_stamps: снимает метку в значении import map (конфликт только в map снимает stamp.py)")
     # конфликт только в строках map — снимает stamp.py
     a_line = '"./js/a.js": "./js/a.js?v=%s",' % ha
     put(d, "index.html", html.replace(a_line + "\n", "<<<<<<< HEAD\n" + a_line.replace(ha, "11111111") + "\n=======\n"
@@ -176,7 +175,7 @@ with tmpdir() as d:
         got = get(d, "index.html")
         ok(rc.returncode == 0 and "<<<<<<<" not in got and "=======" not in got and ">>>>>>>" not in got,
            "stamp.py: конфликт только в метках (%s) снят (%s)" % (what, rc.stdout.strip()))
-        ok(stamp.stale(os.path.join(d, "index.html")) == [] and split.bare_stamps(got) == split.bare_stamps(stamp.stamped(os.path.join(d, "index.html"), HTML)[0]),
+        ok(stamp.stale(os.path.join(d, "index.html")) == [] and stamp.bare_stamps(got) == stamp.bare_stamps(stamp.stamped(os.path.join(d, "index.html"), HTML)[0]),
            "stamp.py: после снятия конфликта (%s) метки свежие, остальной текст как без конфликта" % what)
     bad = HTML.replace(TAG_A + '"></script>\n', conflict([TAG_A + '?v=11111111"></script>'],
                                                           [TAG_A + '?v=22222222"></script>', '<script src="js/c.js"></script>']))
@@ -428,7 +427,7 @@ with tmpdir() as d:
     try:
         testcopy.write_set(d)
         ok(True, "набор index.html во временном каталоге")
-    except (split.SplitError, OSError) as e:
+    except OSError as e:
         ok(False, "набор index.html во временном каталоге (%s)" % e)
         d = None
     if d:

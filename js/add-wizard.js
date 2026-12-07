@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Мастер добавления: окно, шаги, объект ──
 function folderAddBtn(){return!needsMet(DOMAIN_TAB_NEEDS.cams)?"":`<button type="button" class="btn pri s" ${onEv("click",["planOpen"])}>${lu("plus")}${i18n("Добавить в папку")}</button>`}
 function addSplitItems(n){

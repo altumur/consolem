@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Карточка почты (email) ──
 // Ручной экран «email» (профиля нет): вкладки «SMTP» (имя, режим, сервер, порт, SSL) и «Получатели». Из ядра карточка берёт
 // только имена tools/cards_api.json (долг — tools/cards.allow.json); ядро обращается к ней только через cardRegister в конце

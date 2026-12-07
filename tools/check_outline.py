@@ -183,7 +183,7 @@ def checks(tmp):
     ok(code == 0, "index.html: опоры карты на месте")
     if code:
         print(out)
-    # Порча и законный код — на цельном тексте: index.html ветки или склейка набора (split.py --join)
+    # Порча и законный код — на цельном тексте: на цельном тексте набора (tools/testcopy.py)
     src = testcopy.whole_page(tmp)
     text = open(src, encoding="utf-8").read()
     if src != os.path.join(ROOT, "index.html"):

@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Карточка сервера (vms.server/1, vms.webserver/1) ──
 // Ручной экран «server»: вкладки, карточка объекта, метки, службы, нагрузка, версии, журнал, сеть, веб-сервер, RTSP и
 // ONVIF-сервер, их план. Из ядра карточка берёт только имена tools/cards_api.json (долг — tools/cards.allow.json); ядро

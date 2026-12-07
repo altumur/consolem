@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Содержимое папки, как в Проводнике ───────────────────────────────────
 // Один список: подпапки сверху, устройства за ними. Щелчок по строке выбирает её,
 // открывает — двойной щелчок, Enter или имя-ссылка; Backspace и «Вверх» — на уровень выше.
@@ -875,5 +874,5 @@ export {addDetector,bulkPeekOff,camDetectors,canFolderMove,canFolderPick,ctxCut,
   foldTargets,kindLabel,MOVE_LAND_MS,moveLanding,pasteWhy,tfFolders,tfFoldOpen,tfKey,tfListHtml,tfMenuHtml,tfOpen,
   tfPick,tfPickState,tfPickStateSet,tfShown,tfType,treeCut,treeOpenHas,treePaste,treeToFolder,ZONE_SHAPES,zoneClear,
   zoneClose,zoneDown,zoneDraw,zoneDrawSet,zoneMode,zonePoint,zoneSave,zoneShapeSvg,zoneShow,zoneText};
-// ── Нужны при загрузке этого файла: перенесены при разрезе (tools/split_map.json). Ниже код не добавлять ──
+// ── Нужны при загрузке этого файла: перенесены при разрезе 2026-12-05. Ниже код не добавлять ──
 function kindLabel(k){return i18n(KIND_PLURAL[k]||LB[k]||k)}
