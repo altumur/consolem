@@ -1732,6 +1732,7 @@ function camReplicaSync(n){
     const can=replicaSources(n,x);
     if(can.length&&!can.some(s=>s.id===(x.replicaFrom||""))&&(!x.replicaFrom||archById(x.replicaFrom))){if(can[0].id)row.replicaFrom=can[0].id;else delete row.replicaFrom}
     if(row.replicaFrom===null)delete row.replicaFrom;
+    if(!row.replicaFrom)delete row.replicaOnDemand;
   });
   camArchs(n).forEach((x,i)=>{
     const row=rowOf(i);if(!row||x.rec!=="replica")return;
@@ -1880,6 +1881,8 @@ function repWhenChanged(n,x){
   return!!was&&was.rec==="replica"&&!!was.replicaOnDemand!==!!x.replicaOnDemand;
 }
 function replicaWhenHtml(n,x,i){
+  // Со встроенного хранилища «По запросу» задаёт само хранилище (replication.mode на его вкладке): сервер поле строки не учитывает
+  if(!x.replicaFrom)return`<div class="bk-hint" data-replica-when-edge>${i18n("Источник — встроенное хранилище. Когда забирать записи, задают на его вкладке «Репликация».")}</div>`;
   const od=!!x.replicaOnDemand;
   const sel=`<div class="ca-src" data-replica-when${x.main?pfa(n,"replicaOnDemand"):""}><label>${i18n("Когда забирать")}</label><select ${onEv("change",["camArchRowSet",`${n.id}`,i,"replicaOnDemand",onEv.value])}><option value="0" ${od?"":"selected"}>${i18n("Всегда")}</option><option value="1" ${od?"selected":""}>${i18n("По запросу")}</option></select></div>`;
   if(!od&&!repWhenChanged(n,x))return sel;
