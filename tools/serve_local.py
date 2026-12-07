@@ -4,7 +4,7 @@
   python3 tools/serve_local.py                   index.html
   python3 tools/serve_local.py index_43_….html   прототип (или путь к его файлу)
 
-Обычно его зовут serve.bat (Windows) и serve.sh (Linux, macOS) из корня: двойной щелчок, на serve.bat можно
+Обычно его зовут serve.bat (Windows), serve.command (macOS) и serve.sh (Linux, macOS) из корня: двойной щелчок, на serve.bat можно
 перетащить страницу прототипа. Двойной щелчок по index.html сам не работает: браузер не грузит ES-модули по file://.
 API встроен в страницу, поэтому другого сервера не нужно.
 
