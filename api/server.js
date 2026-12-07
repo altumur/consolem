@@ -3274,6 +3274,9 @@
       tagTrackPro: (u) => kinds.profileOf(u.kind, "vms.ptz/1") && !!(u.properties || {}).tagTrack && (u.properties.tagTrack.mode || "off") !== "off",
       // С 0.62.0 (пункт F89): сервер, принятый в домен. Сервер вида camera (камера w2c) места сервера не занимает: после приёма он — камера
       servers: (u) => licServer(u) && (u.properties || {}).allocated === true,
+      // Профиль vms.camera/1 1.14 (пункт F110): репликация архивов — камера, у которой основная запись или строка
+      // extraArchives в режиме replica (со встроенного хранилища или из другого архива)
+      archiveReplication: (u) => kinds.profileOf(u.kind, "vms.camera/1") && ((u.properties || {}).recordMode === "replica" || ((u.properties || {}).extraArchives || []).some((x) => x.recordMode === "replica")),
     };
     // Функции, у которых «занято» стенд считает по складу, а не берёт из набора (с 0.62.0): число меняется, когда сервер
     // принимают в домен и исключают. Остальные функции — как в наборе

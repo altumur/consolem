@@ -666,7 +666,7 @@
         if (next) Object.assign(d, { archiveId: next.archiveId, recordMode: next.recordMode, stream: next.stream });
         else Object.assign(d, { archiveId: null, recordMode: "none" });
         // Прореживание и дни записи (профиль 1.3) — свои у строки: переходят вместе с ней
-        ["replicaFrom", "replicaLagSec", "retentionDays", "minDepthDays", "decimation", "depthDays"].forEach((k) => {
+        ["replicaFrom", "replicaOnDemand", "replicaLagSec", "retentionDays", "minDepthDays", "decimation", "depthDays"].forEach((k) => {
           if (next && k in next) d[k] = next[k];
           else delete d[k];
         });
@@ -1493,8 +1493,10 @@
 
   /* ===== vms.camera/1 — камера: запись, архив на весь сервер, replica, профиль при добавлении, назначение записи ===== */
 
-  const RECORD_FIELDS = ["archiveId", "recordMode", "stream", "extraArchives", "replicaFrom", "recordScheduleId", "retentionDays", "minDepthDays", "audioDeviceId"];
+  const RECORD_FIELDS = ["archiveId", "recordMode", "stream", "extraArchives", "replicaFrom", "replicaOnDemand", "recordScheduleId", "retentionDays", "minDepthDays", "audioDeviceId"];
   const SOURCE_GONE = "Источник снят: запись ждёт";
+  // Репликация по запросу (профиль 1.14, пункты B13 и F110): запись ждёт команды replicateFrom хранилища-цели
+  const ON_DEMAND = "Репликация по запросу: сервер забирает записи только по команде";
   const archiveWrites = (d, id) => d.archiveId === id || (d.extraArchives || []).some((x) => x.archiveId === id);
   // Выводное поле камеры «детекторы»: виды встроенных и серверных (cameraId) детекторов, без повторов
   function detKindsOf(camId, ctx) {
@@ -1508,18 +1510,30 @@
     ctx.units.byParent(camId).concat(ctx.units.byRef(camId)).forEach((x) => x.kind === "det" && x.properties && x.properties.detectorKind && out.add(x.properties.detectorKind));
     return [...out];
   }
-  // replica: поля только у этого режима; источник сняли — запись ждёт, уже забранное живёт своим сроком
+  // replica: поля только у этого режима; источник сняли — запись ждёт, уже забранное живёт своим сроком. По запросу (профиль 1.14)
+  // с источником-архивом — запись ждёт команды, отставания нет; другое состояние сервера (источник снят, сбой) главнее
   function replicaView(out) {
     const has = (id) => out.archiveId === id || (out.extraArchives || []).some((x) => x.archiveId === id);
+    const onDemand = (x, st) => x.replicaOnDemand === true && x.replicaFrom && (x[st] === undefined || x[st] === "running");
     if (out.recordMode !== "replica") {
       delete out.replicaFrom;
+      delete out.replicaOnDemand;
       delete out.replicaLagSec;
     } else if (out.replicaFrom && !has(out.replicaFrom)) Object.assign(out, { recordState: "waiting", recordReason: SOURCE_GONE });
+    else if (onDemand(out, "recordState")) {
+      Object.assign(out, { recordState: "waiting", recordReason: ON_DEMAND });
+      delete out.replicaLagSec;
+    }
     (out.extraArchives || []).forEach((x) => {
       if (x.recordMode !== "replica") {
         delete x.replicaFrom;
+        delete x.replicaOnDemand;
         delete x.replicaLagSec;
       } else if (x.replicaFrom && !has(x.replicaFrom)) Object.assign(x, { state: "waiting", reason: SOURCE_GONE });
+      else if (onDemand(x, "state")) {
+        Object.assign(x, { state: "waiting", reason: ON_DEMAND });
+        delete x.replicaLagSec;
+      }
     });
   }
   // Архив на весь сервер работает со всеми его камерами: привязывать не надо, строка только для чтения
@@ -1571,7 +1585,7 @@
       const bad = archiveRowProblem(x, false, archiveWrites(rec, x.archiveId), ctx);
       if (bad) return bad;
     }
-    const rows = (next.archiveId ? [{ archiveId: next.archiveId, recordMode: next.recordMode, stream: next.stream, replicaFrom: next.replicaFrom, retentionDays: next.retentionDays, minDepthDays: next.minDepthDays }] : []).concat(next.extraArchives || []);
+    const rows = (next.archiveId ? [{ archiveId: next.archiveId, recordMode: next.recordMode, stream: next.stream, replicaFrom: next.replicaFrom, replicaOnDemand: next.replicaOnDemand, retentionDays: next.retentionDays, minDepthDays: next.minDepthDays }] : []).concat(next.extraArchives || []);
     return replicaProblem(rec, rows, ctx) || scheduleProblem(rec, next, rows, ctx) || depthProblem(rows, ctx) || micProblem(rec, patch, ctx);
   }
   // Режим sched без своего расписания записывать нечем. Снятое позже — запись ждёт
@@ -1742,10 +1756,13 @@
   }
   // Архивы, в которые камера пишет сейчас (контракт 0.64.0, проверки record и safe): основной — режим не none и запись
   // идёт; строка extraArchives — режим не none и state не опровергает запись; backup — только пока основная запись стоит
+  // Репликация «По запросу» (профиль 1.14): запись replica из другого архива с replicaOnDemand true сейчас не пишет
+  const ruleOnDemand = (x, from) => x.recordMode === "replica" && x.replicaOnDemand === true && !!from;
   const ruleWritingArchives = (n) => {
-    const mainNow = ruleRecording(n) && ruleRecordsNow(n), out = mainNow ? [n.archiveId] : [];
+    const mainNow = ruleRecording(n) && ruleRecordsNow(n) && !ruleOnDemand(n, n.replicaFrom), out = mainNow ? [n.archiveId] : [];
     (n.extraArchives || []).forEach((x) => {
       if (!x.archiveId || !x.recordMode || x.recordMode === "none") return;
+      if (ruleOnDemand(x, x.replicaFrom)) return;
       if (x.state !== undefined && x.state !== "running") return;
       if (x.recordMode === "backup" && (mainNow || !n.archiveId)) return;
       out.push(x.archiveId);
@@ -1778,13 +1795,13 @@
     RECORD_FIELDS, SOURCE_GONE, recordingProblem, cardProblem, serverWideRows, serverWideChanged, replicaView, detKindsOf, hasBuiltIn,
     archiveRowOf, hasAddress, addressProblem, profileProblem, applyProfile, mainStream, setTarget, keepRows, writes: archiveWrites,
     // Ответ ядра: строки архива на весь сервер (readOnly) — в properties.extraArchives, состояние записи и виды детекторов —
-    // в status.observed (recordState, recordReason, replicaLagSec, detectorKinds); у режима не replica источника в ответе нет
+    // в status.observed (recordState, recordReason, replicaLagSec, detectorKinds); у режима не replica источника и replicaOnDemand в ответе нет
     view(out, ctx) {
       const u = ctx.units.get(out.uid);
       if (!u) return out;
       const obs = Object.assign({}, (out.status || {}).observed);
       const o = cameraShow(Object.assign({}, out.properties, obs), recOf(u, ctx), ctx, () => detKindsByStore(u.uid, ctx));
-      ["extraArchives", "replicaFrom"].forEach((k) => {
+      ["extraArchives", "replicaFrom", "replicaOnDemand"].forEach((k) => {
         if (k in o) out.properties[k] = o[k];
         else delete out.properties[k];
       });

@@ -5752,6 +5752,11 @@
           "onDelete": "keep"
          }
         },
+        "replicaOnDemand": {
+         "type": "boolean",
+         "default": false,
+         "description": "Репликация по запросу (профиль vms.camera/1 1.14, пункты B13 и F110; в Axxon One — режим On demand). Действует, только когда recordMode — replica, а replicaFrom — другой архив камеры. false или нет поля — сервер забирает записи постоянно, как раньше. true — сервер забирает записи только по команде replicateFrom хранилища-цели (шаг правила или ручной вызов); тогда state — waiting, reason говорит причину, replicaLagSec нет. При другом режиме и при replicaFrom null поле хранится и не учитывается, отказа нет"
+        },
         "replicaLagSec": {
          "type": "integer",
          "minimum": 0,
@@ -6113,6 +6118,16 @@
        "onDelete": "keep"
       },
       "x-ui-widget": "ref"
+     },
+     "replicaOnDemand": {
+      "x-label": {
+       "key": "field.replicaOnDemand",
+       "text": "По запросу",
+       "lang": "ru"
+      },
+      "type": "boolean",
+      "default": false,
+      "description": "Репликация по запросу (профиль vms.camera/1 1.14, пункты B13 и F110; в Axxon One — режим On demand). Действует, только когда recordMode — replica, а replicaFrom — другой архив камеры. false или нет поля — сервер забирает записи постоянно, как раньше. true — сервер забирает записи только по команде replicateFrom хранилища-цели (шаг правила или ручной вызов); тогда status.observed.recordState — waiting, recordReason говорит причину, replicaLagSec нет. При другом режиме и при replicaFrom null поле хранится и не учитывается, отказа нет. Строка extraArchives — своё поле с тем же смыслом"
      },
      "res": {
       "x-label": {
@@ -27833,7 +27848,7 @@
     "text": "Камера",
     "lang": "ru"
    },
-   "version": "1.13",
+   "version": "1.14",
    "uses": [
     {
      "id": "vms.archive/1",
@@ -27905,6 +27920,7 @@
     "recordMode",
     "recordScheduleId",
     "replicaFrom",
+    "replicaOnDemand",
     "res",
     "resOptions",
     "retentionDays",
@@ -71374,6 +71390,16 @@
    },
    "used": 16,
    "total": 32
+  },
+  {
+   "kind": "archiveReplication",
+   "label": {
+    "key": "license.archiveReplication",
+    "text": "Репликация архивов",
+    "lang": "ru"
+   },
+   "used": 14,
+   "total": 32
   }
  ],
  "licenseKeys": [
@@ -71536,6 +71562,28 @@
        "domainId": "10000002-0000-4000-8000-000000000000",
        "used": 5,
        "limit": 5
+      }
+     ]
+    },
+    {
+     "code": "archiveReplication",
+     "label": {
+      "key": "license.archiveReplication",
+      "text": "Репликация архивов",
+      "lang": "ru"
+     },
+     "used": 14,
+     "total": 32,
+     "domains": [
+      {
+       "domainId": "10000001-0000-4000-8000-000000000000",
+       "used": 13,
+       "limit": null
+      },
+      {
+       "domainId": "10000002-0000-4000-8000-000000000000",
+       "used": 1,
+       "limit": null
       }
      ]
     }

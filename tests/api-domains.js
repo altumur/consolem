@@ -969,6 +969,23 @@
     }
   }, { needs: ["listLicenses", "getUnit", "kind:camera"], layer: "profile:vms.ptz/1", since: "1.4" });
 
+  // Пункт F110: лицензия на репликацию архивов — занимает камера с записью replica (основной или строкой extraArchives)
+  test("Лицензия на репликацию (F110): строка archiveReplication с подписью; с domainId владельцы — камеры домена с записью replica, ownersTotal — как used", async () => {
+    const env = await makeEnv();
+    const row = (await env.list("/licenses")).find((l) => l.kind === "archiveReplication");
+    if (!row) return "система не объявила лицензию archiveReplication";
+    assert.ok(row.label && row.label.text && Number.isInteger(row.used), "подпись и счётчик");
+    for (const dom of (await units(env, "kind=domain")).map((u) => u.uid)) {
+      const l = (await env.list(`/licenses?domainId=${dom}`)).find((x) => x.kind === "archiveReplication");
+      if (!l) continue;
+      assert.eq(l.ownersTotal, l.used, "владельцев столько, сколько занято");
+      for (const uid of l.owners) {
+        const p = (await env.ok("GET", U(uid))).properties;
+        assert.ok(p.recordMode === "replica" || (p.extraArchives || []).some((x) => x.recordMode === "replica"), "владелец — камера с записью replica");
+      }
+    }
+  }, { needs: ["listLicenses", "getUnit", "kind:camera"], layer: "profile:vms.camera/1", since: "1.14" });
+
   /* Опции домена — свойства вида domain (0.46.0; профили vms.domain.storage/1 … vms.domain.export/1 1.0): PATCH /units/{uid} домена, группы x-ui-group.
      Пункты B16, B20, D53, F56, F352, F383 отчёта против Axxon One */
   const domPatch = async (env, properties) => {
