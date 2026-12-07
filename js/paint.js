@@ -3,9 +3,9 @@
 // перерисовывает карточку сразу, а дерево — вместе с прочими событиями пачки
 let paintTreeLater=false;
 function paintTreeSoon(){paintTreeLater=true;try{paint()}finally{paintTreeLater=false}}
-function paint(){if(xpZoom&&(app!=="sys"||sys!=="export"))xpZoomClose();ruleIdxDrop();renderRail();syncGoInput();if(_lastApp!==app){aside();_lastAppSet(app)}else if(paintTreeLater)renderTreeSoon();else renderTree();syncDomainChrome();renderFavs();hdModePaint();
+function paint(){secLayout();if(xpZoom&&(app!=="sys"||sys!=="export"))xpZoomClose();ruleIdxDrop();renderRail();syncGoInput();if(_lastApp!==app){aside();_lastAppSet(app)}else if(paintTreeLater)renderTreeSoon();else renderTree();syncDomainChrome();renderFavs();hdModePaint();
   const ui={hw:gear,dev:gear,srvs:gear,rules:rulesUI,acc:accUI,sys:sysUI,log:logUI,exp:expUI,learn:learnUI};
-  (appsShown().length?ui[app]||gear:appsNoneUI)();
+  (appsShown().length?secOf(app)?secUI:ui[app]||gear:appsNoneUI)();
   pjaHdSync();
   syncHeaderLoad();
 }
@@ -20,6 +20,7 @@ window.onmouseup=()=>{if(asideDrag)setAsideWidth(asideW,true);asideDrag=false;rs
 onReg({upd});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {_lastApp,_lastAppSet,app,asideW,domainPop,filtPop,onReg,setAsideWidth,sys} from "./boot.js";
+import {secLayout,secOf,secUI} from "./section-pages.js";
 import {appsNoneUI,appsShown} from "./system-model.js";
 import {aside,placeDomainPop,placeFiltPop,renderRail,syncGoInput,syncHeaderLoad} from "./nav-toasts.js";
 import {renderFavs,renderTree,renderTreeSoon,syncDomainChrome} from "./tree.js";

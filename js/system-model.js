@@ -637,7 +637,7 @@ function accDeniedSet(v){return accDenied=v}
 function accDownSet(v){return accDown=v}
 const ACC_EMPTY={version:"0",roles:[],users:[],groups:[],catalogs:[],history:[],cellHistory:[]};
 // Разделы на рельсе: что система объявила (appsFor), записи APPS_LIST
-function appsShown(){return appsFor(CAPS_SECTIONS,can).map(id=>APPS_LIST.find(a=>a.id===id))}
+function appsShown(){return appsFor(CAPS_SECTIONS,can).map(id=>secRail(id)||APPS_LIST.find(a=>a.id===id))}
 async function appLoad(){
   const get=(op,path,empty)=>can(op)?API.get(path):empty;
   // 403 — раздела нет. Другой отказ (без связи с доменом это штатно) запуск не роняет: раздел говорит, что права недоступны, и спросит снова при заходе
@@ -668,7 +668,8 @@ function licLoad(){
 // ── Разделы приложения от системы ──────────────────────────────────────────
 // Разделы рельса объявляет система: GET /reference → capabilities.sections (AppSection {id, label?, icon?}, контракт 0.27.0),
 // в порядке рельса. APP_SECTION — раздел консоли → код раздела у системы. Раздел виден, если система его объявила и
-// прежнее условие раздела верно (operations, 403 на права). Незнакомый код консоль пропускает: экрана для него нет.
+// прежнее условие раздела верно (operations, 403 на права). Незнакомый код консоль пропускает: экрана для него нет. Если у
+// незнакомого раздела есть своя страница (setupUi, контракт 0.67.0), он виден как «sec:<код>» (js/section-pages.js).
 // CAPS_SECTIONS === null — система поля не прислала (бэкенд до 0.27.0): разделы по операциям, как раньше.
 // «Обучение» система не объявляет: это раздел макета, главы — про демо VMS, поэтому раздел виден только рядом с камерами.
 // Страницы «Опций» — по видам и операциям системы (SYS_PAGE_NEEDS): implements:<профиль> — есть вид этого профиля
@@ -682,12 +683,12 @@ function appOn(id,c){
 function appsFor(sections,c){
   if(sections==null)return APPS_LIST.map(a=>a.id).filter(id=>appOn(id,c));
   const appOf=Object.fromEntries(Object.entries(APP_SECTION).map(([a,code])=>[code,a])),out=[];
-  sections.forEach(s=>{const a=appOf[s?.id];if(a&&!out.includes(a)&&appOn(a,c))out.push(a)});
+  sections.forEach(s=>{const a=appOf[s?.id]||(secPageOk(s,c)?secAppId(s):null);if(a&&!out.includes(a)&&appOn(a,c))out.push(a)});
   if(learnShown()&&profileKinds("vms.camera/1").length)out.push("learn");
   return out;
 }
-function appSectionOf(id){return(CAPS_SECTIONS||[]).find(s=>s?.id===APP_SECTION[id])||null}
-function appLabel(id){return textOf(appSectionOf(id)?.label)||i18n(APPS_LIST.find(a=>a.id===id)?.label||id)}
+function appSectionOf(id){return secOf(id)||(CAPS_SECTIONS||[]).find(s=>s?.id===APP_SECTION[id])||null}
+function appLabel(id){return textOf(appSectionOf(id)?.label)||i18n(APPS_LIST.find(a=>a.id===id)?.label||secOf(id)?.id||id)}
 function appVisible(id){return appsFor(CAPS_SECTIONS,can).includes(id)}
 // Открытый раздел система не объявила (appLoad, apiReload) — открыт первый видимый
 function appEnsureShown(){const ids=appsFor(CAPS_SECTIONS,can);if(ids.length&&!ids.includes(app))appSet(ids[0])}
@@ -885,6 +886,7 @@ import {API,can,canWrite,domains,handCam,handOf,hwVer,IDX_GUARD,inFolders,KINDS,
   SERVER_DISKS,servers,TB,textOf,typeIn,unitRec,unitsByIds} from "./data-kinds.js";
 import {hwAddRow,hwEnsure,hwReloadSoon,kindFieldOff,problemText,profHideSet,treeHidQ,treeKeepIds,
   unitFieldAbsentOff} from "./schema-forms.js";
+import {secAppId,secOf,secPageOk,secRail} from "./section-pages.js";
 import {bridgeT} from "./subsystem-pages.js";
 import {cam,domainOf,find,findMemo,fireAdd,hwIdxGet,idxGuard,ipsrvOwnerNode,path,placeInDomain,serverById,srv,
   unallocDomainOf,walk,walkAll} from "./automation-server.js";

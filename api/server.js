@@ -3484,6 +3484,15 @@
       if (iframe) body.readOnly = !!rightProblem(u, { level: "edit" }, "");
       return { status: 200, body };
     }
+    // Страница раздела (AppSection.setupUi): адрес с разделом, языком и разовым ключом. Стенд — тестовая страница в api/plugins/<код раздела>
+    function sectionSetupUiLink(sectionId, headers) {
+      const sec = ((db.reference.capabilities || {}).sections || []).find((x) => x.id === sectionId);
+      if (!sec || !sec.setupUi) return notFound("Страница раздела");
+      const lang = String((headers || {})["accept-language"] || "ru").split(/[,;-]/)[0].trim().toLowerCase() || "ru";
+      const token = `${(++setupUiSeq).toString(36)}${now().toString(36)}`;
+      const q = new URLSearchParams({ section: sec.id, lang, t: token }).toString();
+      return { status: 200, body: { url: `api/plugins/${encodeURIComponent(sec.id)}/setup/index.html?${q}`, expiresAt: iso(now() + 5 * 60000), readOnly: false } };
+    }
     // Секреты старых путей сервер держит отдельно (secrets): пароль устройства и тома, секрет облачного тома
     const keptSecrets = (u) => {
       const t = tableOf(u.kind);
@@ -5160,6 +5169,7 @@
         const u = store.get(p.uid);
         return u ? setupUiLink(u, headers) : notFound("Объект");
       }],
+      ["POST", "/sections/{sectionId}/setup-ui", (p, q, body, headers) => sectionSetupUiLink(p.sectionId, headers)],
       ["GET", "/units/{uid}/creatable", (p) => {
         const u = store.get(p.uid);
         return u ? { status: 200, body: { items: creatableOf(u) } } : notFound("Объект");

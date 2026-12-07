@@ -170,12 +170,12 @@ UiCheck(async ({ ok, until }) => {
     try { old = appsShown().map((a) => a.id).join(); } finally { CAPS_SECTIONS = declared; }
     ok(appsFor(null, can).join() === old && /^hw,rules,acc,sys,log(,learn)?$/.test(old), "без sections — прежние разделы: " + old);
   }
-  ok(appsFor(CAPS_SECTIONS, can).join() === "hw,rules,acc,log", "разделы agents: " + appsFor(CAPS_SECTIONS, can).join());
+  ok(appsFor(CAPS_SECTIONS, can).join() === "hw,rules,acc,log,sec:agent.queue", "разделы agents: " + appsFor(CAPS_SECTIONS, can).join());
   ok(appsFor([{ id: "automation" }], () => false).length === 0, "раздел без своих операций не виден");
   ok(appsFor([{ id: "unknown.section" }, { id: "access" }], can).join() === "acc", "незнакомый код раздела пропущен");
   paint();
   const rail = [...document.querySelectorAll("#rail .asw")].map((b) => b.textContent.trim());
-  ok(rail.join() === "Агенты,Автоматизация,Права,Журнал", "рельс: " + rail.join());
+  ok(rail.join() === "Агенты,Автоматизация,Права,Журнал,Очередь задач", "рельс: " + rail.join());
   ok(!/Оборудование|Экспорт|Опции|Обучение/.test(document.getElementById("rail").textContent), "разделов VMS на рельсе нет");
   goApp("sys"); ok(app === "hw", "необъявленный раздел не открывается: " + app);
   // Внутренние переходы идут через ту же охрану: система без objects и settings — ни переход к объекту, ни ссылка
@@ -224,7 +224,70 @@ UiCheck(async ({ ok, until }) => {
       paint();
       ok(!document.querySelector("#rail .asw") && /Система не объявила ни одного раздела/.test(document.getElementById("main").textContent), "sections: [] — разделов нет, текст в рабочей области");
     } finally { CAPS_SECTIONS = declared; paint(); }
-    ok(document.querySelectorAll("#rail .asw").length === 4, "разделы вернулись");
+    ok(document.querySelectorAll("#rail .asw").length === 5, "разделы вернулись");
+  }
+
+  // Своя страница раздела (контракт 0.67.0, запрос w2c 200309Z): раздел agent.queue — незнакомый код с setupUi
+  {
+    const SEC = "sec:agent.queue", page = { id: "x.page", setupUi: { mode: "iframe" } };
+    ok(appsFor([page], can).join() === "sec:x.page" && appsFor([page], (op) => op !== "openSectionSetupUi").length === 0, "незнакомый раздел со страницей виден, только если система выдаёт адрес");
+    ok(appsFor([{ id: "x.page", setupUi: { mode: "iframe", protocol: "setup/9" } }], can).length === 0, "незнакомая версия протокола — раздел пропущен");
+    ok(appsFor([{ id: "access", setupUi: { mode: "iframe" } }], can).join() === "acc", "у известного кода — экран консоли");
+    const sent = [], realPost = suiPost, realRaw = API.raw, acts = [];
+    suiPost = (t, d) => { sent.push({ proto: "setup/1", type: t, ...d }); return realPost(t, d); };
+    API.raw = function (m, p, ...rest) { if (m !== "GET") acts.push(m + " " + p); return realRaw.call(this, m, p, ...rest); };
+    const pageSend = (d) => window.dispatchEvent(new MessageEvent("message", { data: { proto: "setup/1", ...d }, origin: suiFrame.star ? "null" : suiFrame.origin, source: suiFrame.win }));
+    let seq = 0;
+    const ask = (d) => { const id = "sec" + ++seq; pageSend({ id, ...d }); return id; };
+    const reply = (id) => sent.find((m) => m.type === "result" && m.id === id);
+    const call = async (op, params, body) => { const id = ask({ type: "call", op, params, ...(body ? { body } : {}) }); await until(() => !!reply(id), 10000); return reply(id) || {}; };
+    const dlg = () => document.getElementById("confirm");
+    try {
+      document.querySelector(`#rail .asw[data-a="${SEC}"]`).click();
+      ok(app === SEC && document.querySelector("#main .hd-ti")?.textContent === "Очередь задач" && navTitle() === "Очередь задач", "щелчок на рельсе открывает раздел");
+      ok(getComputedStyle(document.getElementById("aside")).display === "none", "дерева слева у раздела со страницей нет");
+      ok(await until(() => suiFrame?.ready, 15000) && suiFrame.section === "agent.queue" && suiFrame.url.includes("api/plugins/agent.queue/setup/index.html?section=agent.queue"), "страница раздела загрузилась: " + suiFrame?.why);
+      const frame = suiFrame, init = sent.find((m) => m.type === "init");
+      ok(init.section === "agent.queue" && !["uid", "kind", "unit", "draft"].some((k) => k in init) && init.lang === uiLang && !!init.theme, "init с section, без объекта и черновика: " + Object.keys(init).join());
+      const ops = init.host.bridge.ops;
+      ok(ops.listUnits === "read" && ops.runUnitAction === "act" && !Object.values(ops).includes("draft") && !ops.listJournal, "мост раздела — без черновика и журнала");
+      ok(!!document.querySelector("#suiDock:not(.sui-off)"), "рамка видна");
+      paint();
+      ok(suiFrame === frame && frame.el.isConnected, "перерисовка рамку не трогает");
+      const list = await call("listUnits", { kind: "agent.pipeline" });
+      ok(list.ok && list.body.items.length === 2, "read выполняется сразу");
+      const no = await call("patchUnit", { uid: PIPE }, { name: "x" });
+      ok(!no.ok && no.status === 0 && no.problem.code === "NOT_SUPPORTED", "draft — NOT_SUPPORTED");
+      const jr = await call("listJournal", {});
+      ok(!jr.ok && jr.status === 0 && jr.problem.code === "NOT_SUPPORTED", "журнал — NOT_SUPPORTED");
+      pageSend({ type: "change", patch: { name: "x" } }); pageSend({ type: "invalid", fields: ["/properties/x"] });
+      ok(suiFrame.invalid === null && !cardDraft, "change и invalid страницы раздела консоль пропускает");
+      acts.length = 0;
+      const id1 = ask({ type: "call", op: "runUnitAction", params: { uid: PIPE, action: "start" }, body: { params: {} } });
+      ok(await until(() => dlg().classList.contains("open")) && /Спрашивает страница раздела «Очередь задач»/.test(dlg().textContent) && /Страница раздела просит выполнить команду/.test(dlg().textContent), "act — вопрос консоли от имени раздела");
+      ok(!acts.length, "до ответа команда не ушла");
+      document.getElementById("confirmOk").click();
+      ok(await until(() => !!reply(id1)) && reply(id1).status >= 200 && acts.some((a) => a.includes("/actions/start")), "подтвердили — команда ушла: " + JSON.stringify(reply(id1) || null).slice(0, 120));
+      pageSend({ type: "height", px: 437 });
+      ok(suiFrame.h === 437 && document.querySelector("#main [data-sui-slot]").style.height === "437px", "height меняет место");
+      const sub = ask({ type: "subscribe", entityIds: [PIPE] });
+      ok(await until(() => !!reply(sub)) && reply(sub).ok, "subscribe");
+      ask({ type: "navigate", uid: PIPE });
+      ok(await until(() => app === "hw" && sel === PIPE) && !suiFrame && getComputedStyle(document.getElementById("aside")).display !== "none", "navigate — карточка объекта, рамка закрыта, дерево на месте");
+      // Страница не загрузилась: причина и «Загрузить страницу снова»
+      const realApiPost = API.post;
+      API.post = function (p, ...rest) { return p === "/sections/agent.queue/setup-ui" ? Promise.resolve({ url: "javascript:alert(1)" }) : realApiPost.call(this, p, ...rest); };
+      try {
+        goApp(SEC);
+        ok(await until(() => !!document.querySelector("#main [data-sui-fail]")) && /Страница раздела недоступна/.test(document.getElementById("main").textContent) && !document.querySelector("#suiDock iframe"), "сбой: причина на экране, рамки нет");
+      } finally { API.post = realApiPost; }
+      document.querySelector("#main [data-sui-retry]").click();
+      ok(await until(() => suiFrame?.ready, 15000) && !document.querySelector("#main [data-sui-fail]"), "«Загрузить страницу снова» — страница на месте");
+      // Система больше не объявляет раздел: открыт первый видимый, рамка закрыта
+      const declared = CAPS_SECTIONS;
+      CAPS_SECTIONS = declared.filter((s) => s.id !== "agent.queue");
+      try { appEnsureShown(); paint(); ok(app === "hw" && !suiFrame, "раздел пропал — открыт первый видимый: " + app); } finally { CAPS_SECTIONS = declared; }
+    } finally { suiPost = realPost; API.raw = realRaw; goApp("hw"); paint(); }
   }
 
   // Карточка рабочего пространства: область найдена по core.domain/1, вкладки VMS (устройства, серверы, лицензии,

@@ -44,6 +44,21 @@
     return `разделов ${ids.length}: ${ids.join(", ")}`;
   }, { needs: ["getReference"], layer: "mechanism" });
 
+  test("Страница раздела (0.67.0): POST /sections/{sectionId}/setup-ui — адрес на одно открытие; раздела или страницы нет — 404", async () => {
+    const env = await makeEnv();
+    const { sections } = (await env.ok("GET", "/reference")).capabilities;
+    const path = (id) => `/sections/${encodeURIComponent(id)}/setup-ui`;
+    const own = sections.filter((s) => s.setupUi);
+    for (const s of own) {
+      const a = await env.ok("POST", path(s.id), {});
+      assert.ok(Date.parse(a.expiresAt) > env.now, `${s.id}: срок адреса — в будущем`);
+      assert.ok((await env.ok("POST", path(s.id), {})).url !== a.url, `${s.id}: каждое открытие — новый адрес`);
+    }
+    for (const s of sections.filter((x) => !x.setupUi)) assert.status(await env.call("POST", path(s.id), {}), 404, "NOT_FOUND", `${s.id}: раздел без страницы`);
+    assert.status(await env.call("POST", path("no.such.section"), {}), 404, "NOT_FOUND", "нет раздела");
+    return `разделов со страницей ${own.length}`;
+  }, { needs: ["openSectionSetupUi"], layer: "mechanism" });
+
   test("Чтение одной записи: тело как в списке, версия в ETag", async () => {
     const env = await makeEnv();
     for (const [table, path] of TABLES) {
