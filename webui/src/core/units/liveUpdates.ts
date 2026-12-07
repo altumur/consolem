@@ -1,5 +1,6 @@
 import type { InfiniteData, QueryClient } from "@tanstack/react-query";
 import type { GetTreeChildren200, StreamMessage, TreeNode, Unit } from "../api/gen/contract.schemas";
+import { noteClosed } from "./closedPrompts";
 import { childrenKey, observedBrief, unitKey } from "./queries";
 
 interface Options {
@@ -10,6 +11,17 @@ interface Options {
   /** Сколько копим события, мс */
   delay?: number;
 }
+/** Записи, которые не объекты: вид события потока → ключ кэша */
+const RECORDS: Record<string, string> = {
+  rule: "rules",
+  ruleFire: "ruleFires",
+  schedule: "schedules",
+  dayGroup: "dayGroups",
+  modes: "modes",
+  objectMode: "modeCurrent",
+  rulePrompt: "rulePrompts",
+  scenarios: "scenarios",
+};
 type Branch = InfiniteData<GetTreeChildren200, string | null>;
 
 /** События потока → кэш объектов и дерева. Сотни событий за раз — одно обновление (правило 5). */
@@ -38,6 +50,11 @@ export function createLiveUpdates({ client, readUnits, idsMax, delay = 100 }: Op
     for (const m of batch)
       if (m.kind === "hold" || m.kind === "bookmark")
         void client.invalidateQueries({ queryKey: [`${m.kind}s`, m.payload?.["deviceId"]] });
+    batch.forEach(noteClosed);
+    const records = new Set(batch.flatMap((m) => RECORDS[m.kind ?? ""] ?? []));
+    for (const key of records) void client.invalidateQueries({ queryKey: [key] });
+    // Режим включает и выключает правила: от него зависит состояние правила (Rule.status)
+    if (records.has("modeCurrent") || records.has("modes")) void client.invalidateQueries({ queryKey: ["rules"] });
 
     const branches = new Set<string>();
     const changed = new Map<string, StreamMessage>();

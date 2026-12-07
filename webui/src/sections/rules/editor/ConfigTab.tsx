@@ -1,0 +1,135 @@
+import { useId } from "react";
+import type { Rule, RuleContent } from "../../../core/api/gen/contract.schemas";
+import { useT } from "../../../core/i18n/I18n";
+import { modeOf, modeSet, type RuleMode } from "../model";
+import { Card, NumberInput, Segment, SwitchLine } from "../parts";
+import { useIssueText, type RuleWords } from "../words";
+import { ConditionsCard } from "./ConditionsCard";
+import { RunAtCard } from "./RunAtCard";
+import { StepList } from "./StepList";
+import { TriggersCard } from "./TriggersCard";
+import type { SaveError } from "./useSave";
+
+export interface EditProps {
+  content: RuleContent;
+  /** null — правила на сервере ещё нет */
+  rule: Rule | null;
+  error: SaveError | null;
+  onChange: (content: RuleContent) => void;
+}
+/** Вкладка «Настройка»: правило, если, при условии, то. */
+export function ConfigTab({ content, rule, words, error, onChange }: EditProps & { words: RuleWords }) {
+  const t = useT();
+  const at = (place: SaveError["place"]) => (error?.place === place ? error.text : undefined);
+  return (
+    <>
+      <MainCard content={content} rule={rule} onChange={onChange} />
+      {content.start === "event" ? (
+        <TriggersCard content={content} rule={rule} words={words} error={at("triggers")} onChange={onChange} />
+      ) : (
+        <RunAtCard content={content} error={at("triggers")} onChange={onChange} />
+      )}
+      <ConditionsCard content={content} rule={rule} words={words} error={at("conditions")} onChange={onChange} />
+      <Card title={t("rules.then")} error={at("steps")}>
+        <StepList
+          steps={content.steps}
+          content={content}
+          words={words}
+          selfId={rule?.id ?? null}
+          onChange={(steps) => onChange({ ...content, steps })}
+        />
+      </Card>
+    </>
+  );
+}
+
+function MainCard({ content: c, rule, onChange }: Omit<EditProps, "error">) {
+  const t = useT();
+  const issueText = useIssueText();
+  const id = useId();
+  const mode = modeOf(c);
+  const status = rule?.status;
+  return (
+    <Card title={t("rules.rule")}>
+      <div className="g">
+        <div>
+          <label htmlFor={id}>{t("rules.f.name")}</label>
+          <input id={id} type="text" value={c.name} onChange={(e) => onChange({ ...c, name: e.target.value })} />
+        </div>
+        <div>
+          <label>{t("rules.f.limit")}</label>
+          <div className="rl-rate">
+            {t("rules.rate.before")}{" "}
+            <NumberInput
+              label={t("rules.f.rate")}
+              min={1}
+              max={600}
+              value={c.ratePerMinute}
+              onChange={(ratePerMinute) => onChange({ ...c, ratePerMinute })}
+            />{" "}
+            {t("rules.rate.after")}
+          </div>
+        </div>
+        <div>
+          <label htmlFor={`${id}r`}>{t("rules.f.repeat")}</label>
+          <select
+            id={`${id}r`}
+            value={c.repeat}
+            onChange={(e) => onChange({ ...c, repeat: e.target.value as RuleContent["repeat"] })}
+          >
+            {(["skip", "restart", "queue"] as const).map((x) => (
+              <option key={x} value={x}>
+                {t(`rules.repeat.${x}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label>{t("rules.f.valid")}</label>
+          <div className="rl-rate">
+            <NumberInput
+              label={t("rules.f.valid")}
+              min={10}
+              max={600}
+              value={c.validForSec ?? 30}
+              onChange={(validForSec) => onChange({ ...c, validForSec })}
+            />{" "}
+            {t("rules.valid.after")}
+          </div>
+        </div>
+      </div>
+      <p className="sub">{t("rules.rate.hint")}</p>
+      <div className="rl-st">
+        <label>{t("rules.f.state")}</label>
+        <Segment<RuleMode>
+          label={t("rules.stateOf")}
+          value={mode}
+          options={(["off", "watch", "work"] as const).map((m) => ({ id: m, label: t(`rules.mode.${m}`) }))}
+          onChange={(m) => onChange({ ...c, ...modeSet(m) })}
+        />
+        <p className="sub">{t(`rules.modeHint.${mode}`)}</p>
+      </div>
+      {status && status.state !== "off" && (
+        <p className="sub">
+          {t("rules.server", {
+            state: t(`rules.server.${status.state}`),
+            has: status.reason ? "yes" : "no",
+            reason: issueText(status.reason),
+          })}
+        </p>
+      )}
+      <SwitchLine
+        label={t("rules.f.menu")}
+        hint={t("rules.menuHint")}
+        on={c.operatorMenu}
+        onChange={(operatorMenu) => onChange({ ...c, operatorMenu })}
+      />
+      <SwitchLine
+        label={t("rules.f.chain")}
+        hint={t("rules.chainHint")}
+        on={c.allowChain}
+        onChange={(allowChain) => onChange({ ...c, allowChain })}
+      />
+    </Card>
+  );
+}

@@ -1,0 +1,215 @@
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { putRule } from "../../core/api/gen/contract";
+import type { Rule, RuleContent, RuleWrite } from "../../core/api/gen/contract.schemas";
+import { ifMatch } from "../../core/api/request";
+import { usePending } from "../../core/deletion/deletion";
+import { useT } from "../../core/i18n/I18n";
+import { useSystem } from "../../core/kinds/SystemProvider";
+import { Button } from "../../ui/Button";
+import { ButtonChevron } from "../../ui/Chevron";
+import { Menu } from "../../ui/Menu";
+import { toast } from "../../ui/toasts";
+import { RunDialog } from "./dialogs/RunDialog";
+import { TestDialog } from "./dialogs/TestDialog";
+import { ConfigTab } from "./editor/ConfigTab";
+import { RuleFoot } from "./editor/RuleFoot";
+import { FiresTab } from "./FiresTab";
+import { HistoryTab } from "./HistoryTab";
+import { contentOf } from "./model";
+import { LeaveGuard, PageHead } from "./parts";
+import { PassportTab } from "./PassportTab";
+import { firesQuery, useAct, versionsQuery } from "./queries";
+import { RuleIcon, useRuleMenu } from "./RuleRow";
+import { StatusBand } from "./StatusBand";
+import { useNow } from "./useNow";
+import { useSave } from "./editor/useSave";
+import { usePage } from "./view";
+import { useRuleWords } from "./words";
+
+interface Draft {
+  /** Правило, с которого начали правку: его версию сверит сервер */
+  base: Rule;
+  content: RuleContent;
+  /** Номер возвращаемой версии */
+  restored?: number;
+}
+const TABS = ["cfg", "runs", "pass", "hist"] as const;
+
+/** Карточка правила. */
+export function RulePage({ rule }: { rule: Rule }) {
+  const t = useT();
+  const { can } = useSystem();
+  const { tab: wanted, openTab } = usePage();
+  const tab = TABS.find((x) => x === wanted) ?? "cfg";
+  const now = useNow();
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [plan, setPlan] = useState(false);
+  const [dialog, setDialog] = useState<"test" | "run" | null>(null);
+  const act = useAct();
+  const { save, error, clearError } = useSave();
+  const content = draft?.content ?? contentOf(rule);
+  const was = contentOf(draft?.base ?? rule);
+  const dirty = JSON.stringify(content) !== JSON.stringify(was);
+  const words = useRuleWords([content, was]);
+  const menu = useRuleMenu(rule, now);
+  const pending = usePending(rule.id);
+  const fires = useQuery({ ...firesQuery(rule.id), enabled: can("listRuleFires") });
+  const versions = useQuery({ ...versionsQuery(rule.id), enabled: can("listRuleVersions") });
+
+  const edit = (next: RuleContent) => {
+    clearError();
+    setDraft((d) => ({ ...(d ?? { base: rule }), content: next }));
+  };
+  const reset = () => {
+    clearError();
+    setDraft(null);
+  };
+  const undo = (saved: Rule, to: RuleContent) =>
+    act(["rules"], () =>
+      putRule(rule.id, { ...to, historyNote: { code: "undo", params: {} } }, ifMatch(saved.version)),
+    );
+  const submit = async () => {
+    const base = draft?.base ?? rule;
+    const version = versions.data?.find((v) => v.number === draft?.restored);
+    const edited = version && JSON.stringify(contentOf(version.rule)) !== JSON.stringify(content);
+    const body: RuleWrite = {
+      ...content,
+      ...(version && { historyNote: { code: "restore", params: { number: version.number, edited: !!edited } } }),
+    };
+    const saved = await save(() => putRule(rule.id, body, ifMatch(base.version)));
+    setPlan(false);
+    if (!saved) return;
+    setDraft(null);
+    toast(t("rules.applied"), { label: t("common.undo"), run: () => void undo(saved, was) });
+  };
+
+  const counts = { cfg: undefined, pass: undefined, runs: fires.data?.length, hist: versions.data?.length };
+  const editable = can("putRule") && !pending;
+  return (
+    <>
+      <PageHead
+        title={
+          <span className="rl-h1">
+            <RuleIcon rule={rule} size={14} /> {rule.name}
+          </span>
+        }
+        sub={<Summary text={words.summary(content)} />}
+        actions={
+          <>
+            {can("testRule") && (
+              <Button small title={t("rules.test.hint")} onClick={() => setDialog("test")}>
+                {t("rules.test")}
+              </Button>
+            )}
+            {can("runRule") && (
+              <Button small title={t("rules.run.hint")} disabled={!rule.enabled} onClick={() => setDialog("run")}>
+                {t("rules.run")}
+              </Button>
+            )}
+            {menu.more.length > 0 && (
+              <Menu
+                items={menu.more}
+                button={
+                  <button type="button" className="btn s">
+                    {t("common.more")}
+                    <ButtonChevron />
+                  </button>
+                }
+              />
+            )}
+          </>
+        }
+      >
+        <div className="tabs" role="tablist">
+          {TABS.filter((x) => x !== "runs" || can("listRuleFires"))
+            .filter((x) => x !== "hist" || can("listRuleVersions"))
+            .map((id) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={id === tab}
+                className={id === tab ? "tab on" : "tab"}
+                onClick={() => openTab({ type: "rule", id: rule.id }, id)}
+              >
+                {t(`rules.tab.${id}`)}
+                {!!counts[id] && <span className="acc-tabcnt">{` ${counts[id]}`}</span>}
+              </button>
+            ))}
+        </div>
+      </PageHead>
+      <div className="sc">
+        <StatusBand rule={rule} now={now} />
+        {error?.place === "rule" && (
+          <div className="nt err" role="alert">
+            {error.text}
+          </div>
+        )}
+        {tab === "cfg" && (
+          <fieldset disabled={!editable} style={{ display: "contents" }}>
+            <ConfigTab content={content} rule={rule} words={words} error={error} onChange={edit} />
+          </fieldset>
+        )}
+        {tab === "runs" && <FiresTab rule={rule} fires={fires.data ?? []} words={words} />}
+        {tab === "pass" && (
+          <fieldset disabled={!editable} style={{ display: "contents" }}>
+            <PassportTab content={content} rule={rule} error={error} onChange={edit} />
+          </fieldset>
+        )}
+        {tab === "hist" && (
+          <HistoryTab
+            versions={versions.data ?? []}
+            onRestore={
+              editable
+                ? (v) => {
+                    setDraft({ base: rule, content: contentOf(v.rule), restored: v.number });
+                    setPlan(true);
+                  }
+                : null
+            }
+          />
+        )}
+      </div>
+      {dirty && (
+        <RuleFoot
+          was={was}
+          content={content}
+          words={words}
+          open={plan}
+          onOpen={setPlan}
+          onReset={reset}
+          onApply={submit}
+        />
+      )}
+      <LeaveGuard dirty={dirty} />
+      {dialog === "test" && (
+        <TestDialog ruleId={rule.id} content={content} fires={fires.data ?? []} onClose={() => setDialog(null)} />
+      )}
+      {dialog === "run" && <RunDialog rule={rule} words={words} onClose={() => setDialog(null)} />}
+    </>
+  );
+}
+
+const LONG = 150;
+/** Правило одной фразой: не больше двух строк, остальное — по кнопке. */
+export function Summary({ text }: { text: string }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const long = text.length > LONG;
+  return (
+    <>
+      <span className={long && !open ? "rl-clamp c2" : "rl-clamp"} title={text}>
+        {text}
+      </span>
+      {long && (
+        <>
+          {" "}
+          <button type="button" className="lk lk-act" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {t(open ? "rules.sum.less" : "rules.sum.more")}
+          </button>
+        </>
+      )}
+    </>
+  );
+}

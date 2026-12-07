@@ -1,0 +1,201 @@
+import { useMemo } from "react";
+import type { Reference, RuleContent, RuleStep, RuleTrigger, UnitKind } from "../../core/api/gen/contract.schemas";
+import { useT } from "../../core/i18n/I18n";
+import { useSystem } from "../../core/kinds/SystemProvider";
+import { useQuery } from "@tanstack/react-query";
+import { referenceQuery } from "../../core/kinds/queries";
+import { eventOptions, kindsWith } from "./catalog";
+import { FROM_EVENT, allSteps, isControl, isUnitStep } from "./model";
+import { useLists } from "./queries";
+
+const IDS = [
+  "mrec",
+  "door",
+  "night",
+  "line",
+  "plate",
+  "aclose",
+  "aconf",
+  "lost",
+  "off",
+  "tamp",
+  "vol",
+  "srv",
+  "rgap",
+  "revt",
+  "rheld",
+  "rarch",
+  "norec",
+  "rsch",
+  "test",
+  "gate",
+] as const;
+type Id = (typeof IDS)[number];
+const GROUPS = { guard: 7, state: 5, replica: 2, copies: 2 } as const;
+type Group = keyof typeof GROUPS;
+
+/** Группа шаблона: группы идут подряд, остаток — без группы. */
+function groupOf(i: number): Group | null {
+  let end = 0;
+  for (const [name, n] of Object.entries(GROUPS)) {
+    end += n;
+    if (i < end) return name as Group;
+  }
+  return null;
+}
+
+export interface Template {
+  id: Id;
+  group: Group | null;
+  name: string;
+  sub: string;
+  start: RuleContent["start"];
+  content: Partial<RuleContent>;
+}
+type Mail = "aconf" | "off" | "tamp" | "vol" | "srv" | "norec";
+const DAILY = [1, 2, 3, 4, 5, 6, 7];
+
+type Make = (tools: {
+  on: (event: string, match?: Record<string, unknown>) => RuleTrigger;
+  mail: (key: Mail, shot?: boolean) => RuleStep;
+  night: RuleContent["conditions"];
+}) => Partial<RuleContent>;
+const act = (action: string, params: Record<string, unknown> = {}, fromEvent = false): RuleStep => ({
+  type: "unitAction",
+  action,
+  target: fromEvent ? FROM_EVENT : null,
+  params,
+});
+const pulse = (pulseMs: number) => act("output", { state: true, pulseMs });
+
+// Устройства пустые: их выбирают в карточке, где видно, что подходит
+const MAKE: Record<Id, Make> = {
+  mrec: ({ on }) => ({ triggers: [on("motion")], steps: [act("record", { duration: "event", afterSec: 10 }, true)] }),
+  door: ({ on, night }) => ({
+    triggers: [on("io.input", { value: "active" })],
+    conditions: night,
+    steps: [pulse(5000)],
+  }),
+  night: ({ on, night }) => ({
+    triggers: [on("motion")],
+    conditions: night,
+    steps: [act("record", { duration: "min", minutes: 10 }, true), pulse(1000)],
+  }),
+  line: ({ on }) => ({
+    triggers: [on("linecross")],
+    steps: [act("alarm", { priority: "high" }, true), act("wall", {}, true)],
+  }),
+  plate: ({ on }) => ({ triggers: [on("plate.list", { presence: "yes" })], steps: [pulse(3000)] }),
+  aclose: ({ on }) => ({ triggers: [on("alarm.closed")], steps: [act("preset", {}, true)] }),
+  aconf: ({ on, mail }) => ({ triggers: [on("alarm.confirmed")], steps: [mail("aconf", true)] }),
+  lost: ({ on }) => ({ triggers: [on("silent")], steps: [act("record", { duration: "min", minutes: 15 })] }),
+  off: ({ on, mail }) => ({
+    triggers: [on("device.lost")],
+    steps: [
+      {
+        control: "waitEvent",
+        event: { ...on("device.restored"), target: FROM_EVENT },
+        sec: 300,
+        yes: [],
+        no: [mail("off")],
+      },
+    ],
+  }),
+  tamp: ({ on, mail }) => ({ triggers: [on("tamper")], steps: [mail("tamp", true)] }),
+  vol: ({ on, mail }) => ({ triggers: [on("volume.error")], steps: [mail("vol")] }),
+  srv: ({ on, mail }) => ({ triggers: [on("server.down")], steps: [mail("srv")] }),
+  norec: ({ mail }) => ({
+    runAt: { days: DAILY, time: "10:00", everyMin: 60 },
+    steps: [
+      {
+        control: "check",
+        what: "record",
+        target: null,
+        depthSec: 3600,
+        yes: [{ control: "abort" }],
+        no: [mail("norec")],
+      },
+    ],
+  }),
+  rgap: ({ on }) => ({ triggers: [on("device.restored")], steps: [act("replicate", { period: "offline" }, true)] }),
+  revt: ({ on }) => ({
+    triggers: [on("motion")],
+    steps: [act("replicate", { period: "event", beforeSec: 10, afterSec: 30 }, true)],
+  }),
+  rsch: () => ({
+    runAt: { days: DAILY, time: "01:00", everyMin: 1440 },
+    steps: [act("replicate", { period: "whole" })],
+  }),
+  test: () => ({ runAt: { days: [1], time: "10:00" }, steps: [pulse(1000)] }),
+  gate: () => ({ start: "manual", operatorMenu: true, steps: [pulse(3000)] }),
+  rheld: () => ({
+    runAt: { days: DAILY, time: "00:00", everyMin: 10, randomShift: true },
+    steps: [act("replicateFrom", { heldOnly: true, depthSec: 600 })],
+  }),
+  rarch: () => ({ runAt: { days: DAILY, time: "02:00" }, steps: [act("replicateFrom")] }),
+};
+
+/** Шаблоны нового правила: только те, чьи события и команды система объявила. */
+export function useTemplates(): Template[] {
+  const t = useT();
+  const { kinds } = useSystem();
+  const { schedules } = useLists();
+  const { data: reference } = useQuery(referenceQuery);
+  return useMemo(() => {
+    const events = eventOptions(kinds);
+    const on = (event: string, match: Record<string, unknown> = {}): RuleTrigger => ({
+      source: "unit",
+      kinds: events.find((o) => o.event.id === event)?.kinds ?? [],
+      event,
+      target: null,
+      match,
+    });
+    const mail = (key: Mail, shot = false): RuleStep => ({
+      source: "ntf",
+      action: "email",
+      to: "",
+      subject: t(`rules.tpl.${key}.subject`),
+      ...(shot && { attach: "snapshot" as const }),
+    });
+    const dark = schedules.find((s) => !s.builtin && !s.owner && s.name === t("rules.tpl.nightSchedule"));
+    const night = [{ kind: "time", scheduleId: dark?.id ?? "" }];
+    return IDS.map((id, i): Template => {
+      const content = MAKE[id]({ on, mail, night });
+      const start = content.start ?? (content.runAt ? "schedule" : "event");
+      return {
+        id,
+        group: groupOf(i),
+        name: t(`rules.tpl.${id}`),
+        sub: t(`rules.tpl.${id}.sub`),
+        start,
+        content: { ...content, ...(start === "manual" && { runMode: "manual" as const }) },
+      };
+    }).filter((tpl) => reference && declared(tpl.content, kinds, reference));
+  }, [kinds, reference, schedules, t]);
+}
+
+function declared(c: Partial<RuleContent>, kinds: ReadonlyMap<string, UnitKind>, ref: Reference): boolean {
+  const list = [...kinds.values()];
+  const hasEvent = (x: RuleTrigger) =>
+    list.some((k) => k.events?.some((e) => e.id === x.event && e.rule !== false)) &&
+    (!x.target?.fromEvent || ref.ruleTargets.fromEvent);
+  const hasStep = (s: RuleStep): boolean => {
+    if (isUnitStep(s))
+      return (
+        list.some((k) => k.actions?.some((a) => a.id === s.action && a.ruleAction)) &&
+        (!s.target?.fromEvent || ref.ruleTargets.fromEvent)
+      );
+    if (!isControl(s)) return ref.ruleActions.some((a) => a.source === s.source && a.action === s.action);
+    if (!ref.ruleControls.some((x) => x.control === s.control)) return false;
+    if (s.control === "waitEvent") return hasEvent(s.event);
+    if (s.control === "check")
+      return ref.ruleChecks.some((x) => x.what === s.what && kindsWith(kinds, x.implements)?.length !== 0);
+    return true;
+  };
+  return (
+    (c.triggers ?? []).every(hasEvent) &&
+    allSteps(c.steps ?? []).every(hasStep) &&
+    (c.conditions ?? []).every((x) => ref.ruleConditions.some((y) => y.kind === x.kind)) &&
+    (!c.runAt?.everyMin || ref.ruleFeatures?.includes("every") === true)
+  );
+}
