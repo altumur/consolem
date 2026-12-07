@@ -1,4 +1,4 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
+import "./learn-guard.js";   // первым: отказ учебного показа останавливает js/boot.js, а с ним каждый файл, который от него зависит
 // Тема (kit-theme) ставится в js/learn-guard.js: он выполняется первым, до всех файлов набора
 let uiLang="en";
 function uiLangSet(v){return uiLang=v}
