@@ -2,17 +2,11 @@ import type { Unit } from "../../core/api/gen/contract.schemas";
 import { shown } from "../../core/draft/draft";
 import { editUnit, useDrafts } from "../../core/draft/drafts";
 import { useT } from "../../core/i18n/I18n";
-import { useText } from "../../core/i18n/useText";
-import type { System } from "../../core/kinds/system";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { Chips } from "../../form/Chips";
 import { FieldList, pick } from "../../form/FieldList";
-import { asFields, type FieldSchema } from "../../form/schema";
-
-interface Option {
-  id: string;
-  label: string;
-}
+import type { FieldSchema } from "../../form/schema";
+import { serverLabels, useAlarmKinds } from "./serverLabels";
 
 /** «Размещение и тревоги»: метки серверов и что считать тревогой. */
 export function Placement({ unit, schema, editing }: { unit: Unit; schema: FieldSchema; editing: boolean }) {
@@ -59,21 +53,4 @@ export function Placement({ unit, schema, editing }: { unit: Unit; schema: Field
       }))}
     />
   );
-}
-
-/** Метки серверов, которые назвала система. */
-function serverLabels({ kinds }: System): Option[] {
-  const labels = [...kinds.values()]
-    .filter((k) => k.implements?.includes("vms.server/1"))
-    .flatMap((k) => asFields(k.schema).properties?.["labels"]?.items?.examples ?? []);
-  return [...new Set(labels.map(String))].map((id) => ({ id, label: id }));
-}
-
-/** События всех видов, которые можно считать тревогой. */
-function useAlarmKinds({ kinds }: System): Option[] {
-  const text = useText();
-  const found = new Map<string, string>();
-  for (const { events = [] } of kinds.values())
-    for (const e of events) if (e.alarm !== false && !found.has(e.id)) found.set(e.id, text(e.label) || e.id);
-  return [...found].map(([id, label]) => ({ id, label }));
 }

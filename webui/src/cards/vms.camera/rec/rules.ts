@@ -1,0 +1,36 @@
+import type { Rule, RuleStep, RuleTarget } from "../../../core/api/gen/contract.schemas";
+
+/** Где камера: она сама, её папки, сервер, домен. */
+export type Places = ReadonlySet<string>;
+
+const reaches = (target: RuleTarget | null | undefined, uid: string, places: Places) =>
+  !!target && !target.exclude.includes(uid) && target.include.some((i) => places.has(i.uid));
+
+// Действие бывает внутри вопроса или проверки: ветки «да» и «нет»
+const flat = (list: RuleStep[]): RuleStep[] =>
+  list.flatMap((s) => ("yes" in s ? [...flat(s.yes as RuleStep[]), ...flat(s.no as RuleStep[])] : [s]));
+
+// «Устройство из события»: действие получает камера, если на неё и событие
+const steps = (rule: Rule, action: string, uid: string, places: Places) =>
+  flat(rule.steps).some(
+    (s) =>
+      "action" in s &&
+      s.action === action &&
+      (s.target?.fromEvent === true
+        ? rule.triggers.some((t) => reaches(t.target, uid, places))
+        : reaches(s.target, uid, places)),
+  );
+
+/** Что правило делает с записью камеры: пишет, забирает с карты памяти или ничего. */
+export function recordAction(rule: Rule, uid: string, places: Places): "record" | "replicate" | null {
+  if (steps(rule, "record", uid, places)) return "record";
+  return steps(rule, "replicate", uid, places) ? "replicate" : null;
+}
+
+/** Правило пишет камеру по движению. */
+export const recordsMotion = (rule: Rule, uid: string, places: Places) =>
+  rule.enabled &&
+  !rule.logOnly &&
+  rule.start === "event" &&
+  rule.triggers.some((t) => t.event === "motion" && reaches(t.target, uid, places)) &&
+  steps(rule, "record", uid, places);

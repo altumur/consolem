@@ -16,6 +16,8 @@ import { useValueText } from "../form/useValueText";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { toast } from "../ui/toasts";
+import { cardFor } from "./cardFor";
+import { CARDS } from "./cards";
 
 /** План: что изменится во всех объектах черновика. Применяет и даёт отменить. */
 export function PlanDialog({ onClose }: { onClose: () => void }) {
@@ -24,7 +26,7 @@ export function PlanDialog({ onClose }: { onClose: () => void }) {
   const system = useSystem();
   const problemText = useProblemText();
   const [busy, setBusy] = useState(false);
-  const apply = useMemo(() => createApply(client, system.can), [client, system]);
+  const apply = useMemo(() => createApply(client, system), [client, system]);
   const prepared = useQuery({
     queryKey: ["plan"],
     staleTime: 0,
@@ -140,15 +142,17 @@ function Change({ plan: { unit }, row, many }: { plan: UnitPlan; row: PlanRow; m
   const t = useT();
   const text = useText();
   const valueText = useValueText();
-  const { kinds } = useSystem();
-  const schema = fieldAt(asFields(kinds.get(unit.kind)?.schema), row.path);
+  const system = useSystem();
+  const Value = cardFor(system, unit, CARDS)?.planValues?.[row.path[1] ?? ""];
+  const schema = fieldAt(asFields(system.kinds.get(unit.kind)?.schema), row.path);
   const values = [row.from, row.to, row.theirs?.value];
   const names = useNames(
     refOf(schema) ? (values.flat().filter((v) => typeof v === "string" && v !== "") as string[]) : [],
   );
   const named = (v: unknown): unknown =>
     Array.isArray(v) ? v.map(named) : typeof v === "string" ? (names.get(v) ?? v) : v;
-  const show = (v: unknown) => valueText(schema, named(v), unit.secrets?.[row.path.at(-1) ?? ""]);
+  const show = (v: unknown) =>
+    Value ? <Value value={v} /> : valueText(schema, named(v), unit.secrets?.[row.path.at(-1) ?? ""]);
   return (
     <tr>
       {many && <td>{unit.name}</td>}
@@ -156,7 +160,11 @@ function Change({ plan: { unit }, row, many }: { plan: UnitPlan; row: PlanRow; m
       <td className="bk-note">{show(row.from)}</td>
       <td>
         <b>{show(row.to)}</b>
-        {row.theirs && <div className="bk-bad">{t("plan.theirs", { value: show(row.theirs.value) })}</div>}
+        {row.theirs && (
+          <div className="bk-bad">
+            {t("plan.theirs")} {show(row.theirs.value)}
+          </div>
+        )}
       </td>
     </tr>
   );

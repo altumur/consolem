@@ -1,14 +1,12 @@
-import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
-import { listUnits } from "../../../core/api/gen/contract";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { isOf } from "../../../core/kinds/abilities";
 import { useSystem } from "../../../core/kinds/SystemProvider";
-import { unitKey } from "../../../core/units/queries";
 import { Player } from "../../../core/video/player";
 import { toast } from "../../../ui/toasts";
+import { useChildren, useStreams } from "../useChildren";
 import type { Actions } from "./Controls";
 import { PlayerBar } from "./PlayerBar";
 import { frameHeight, SizeHandle } from "./SizeHandle";
@@ -34,13 +32,8 @@ export function ViewTab({ unit }: { unit: Unit }) {
   const box = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const [maximized, toggleFull] = useFullscreen(box);
-  const children = useQuery({
-    queryKey: [...unitKey(uid), "children"],
-    enabled: system.can("listUnits"),
-    queryFn: () => listUnits({ parentId: uid, limit: 200 }),
-  });
-  const kids = children.data?.items ?? [];
-  const streams = kids.filter((k) => isOf(system, k.kind, "vms.stream/1")).sort((a, b) => a.uid.localeCompare(b.uid));
+  const kids = useChildren(uid);
+  const streams = useStreams(kids);
   const relays = kids.filter((k) => system.kinds.get(k.kind)?.actions?.some((a) => a.id === "output"));
   const speaker = kids.find(
     (k) =>
