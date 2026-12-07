@@ -1,8 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
-import type { StreamMessage } from "../api/gen/contract.schemas";
+import { createContext, useContext, useEffect, useEffectEvent, useMemo, useRef, type ReactNode } from "react";
 import { connection } from "../api/connection";
 import { listUnits, putStreamWatch } from "../api/gen/contract";
+import type { StreamMessage } from "../api/gen/contract.schemas";
 import { openStream } from "../api/liveStream";
 import { useSystem } from "../kinds/SystemProvider";
 import { createLiveUpdates } from "./liveUpdates";
@@ -41,7 +41,7 @@ export function Live({ children }: { children: ReactNode }) {
       listen: (fn) => {
         const all = listeners.current;
         all.add(fn);
-        return () => all.delete(fn);
+        return () => void all.delete(fn);
       },
     }),
     [],
@@ -78,6 +78,17 @@ export function useLive(): LiveAccess {
   const access = useContext(LiveContext);
   if (!access) throw new Error("useLive вне <Live>");
   return access;
+}
+
+/** Сообщения потока — экрану, которому мало обновлённого кэша. */
+export function useStreamMessages(onMessage: Listener) {
+  const { listen } = useLive();
+  const latest = useEffectEvent(onMessage);
+  useEffect(() => {
+    return listen((m) => {
+      latest(m);
+    });
+  }, [listen]);
 }
 
 /** Что на экране: события объектов сервер шлёт только по этому списку. Важное — первым. */

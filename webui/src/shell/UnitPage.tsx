@@ -19,6 +19,7 @@ import { usePage } from "../subsystem/usePage";
 import { StarButton, UnitMenu } from "../tree/UnitMenu";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
+import { Menu } from "../ui/Menu";
 import { CardError } from "./CardError";
 import { cardFor } from "./cardFor";
 import { CARDS } from "./cards";
@@ -69,6 +70,7 @@ function UnitView({ unit }: { unit: Unit }) {
   const tab = tabs.find((x) => x.id === place.tab)?.id ?? tabs[0]?.id ?? "gen";
   const onPage = paged && tab === "gen";
   const Card = card?.Card;
+  const HeadActions = card?.HeadActions;
   return (
     <>
       <div className="hd">
@@ -85,6 +87,7 @@ function UnitView({ unit }: { unit: Unit }) {
               {t("card.add")}
             </Button>
           )}
+          {HeadActions && <HeadActions unit={unit} />}
           <UnitMenu unit={unit} extra={all.menu} />
           <StarButton unit={unit} />
           <FullScreenButton />
@@ -152,23 +155,35 @@ function Crumbs({ unit }: { unit: Unit }) {
     queryFn: () => getTreePaths({ layout, ids: unit.uid }),
   });
   const chain = (path.data?.items[0]?.chains[0] ?? []).slice(0, -1);
+  const open = (node: string) => go({ ...place, app: "hw", node, tab: "gen" }, { link: true });
+  // Длинный путь: первый и последний шаг, середина — под «…»
+  const hidden = chain.length > 2 ? chain.slice(1, -1) : [];
+  const crumb = ({ id, name }: { id: string; name: string }) => (
+    <span className="cr-it" key={id}>
+      <button type="button" className="cr-link" onClick={() => open(id)}>
+        {name}
+      </button>
+      <span className="cr-sep">/</span>
+    </span>
+  );
   return (
     <nav className="cr hd-cr" aria-label={t("card.crumbs")}>
-      {chain.map(({ id, name }) => (
-        <span className="cr-it" key={id}>
-          <button
-            type="button"
-            className="cr-link"
-            onClick={() => {
-              go({ ...place, app: "hw", node: id, tab: "gen" }, { link: true });
-            }}
-          >
-            {name}
-          </button>
+      {chain.slice(0, 1).map(crumb)}
+      {hidden.length > 0 && (
+        <span className="cr-it cr-more">
+          <Menu
+            button={
+              <button type="button" className="cr-link cr-dots" aria-label={t("card.crumbsMore")}>
+                …
+              </button>
+            }
+            items={hidden.map(({ id, name }) => ({ id, label: name, onPick: () => open(id) }))}
+          />
           <span className="cr-sep">/</span>
         </span>
-      ))}
-      <span className="cr-it cr-last">
+      )}
+      {chain.slice(1).slice(-1).map(crumb)}
+      <span className="cr-it cr-last" title={unit.name}>
         <span className="cr-cur">{unit.name}</span>
       </span>
     </nav>

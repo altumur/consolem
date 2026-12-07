@@ -1,0 +1,115 @@
+import type { OperationItemRequest, Unit } from "../../../core/api/gen/contract.schemas";
+import { same } from "../../../core/draft/draft";
+
+/** Что копируют с камеры, по порядку в окне. */
+export const GROUPS = ["archive", "record", "video", "overlay", "enabled", "folders", "login"] as const;
+export type Group = (typeof GROUPS)[number];
+/** Чего камера не получит: группа или встроенные детекторы */
+export type Missed = Group | "detectors";
+
+export interface Choice {
+  source: Unit;
+  /** Основное хранилище источника */
+  archive: Unit | undefined;
+  groups: ReadonlySet<Group>;
+  detectors: Unit[];
+}
+/** Что изменится у одной камеры. */
+export interface Change {
+  to: Unit;
+  items: OperationItemRequest[];
+  groups: Group[];
+  detectors: Unit[];
+  missed: Missed[];
+}
+
+const DEFAULT_PRERECORD = 5;
+
+export function modelOf({ properties: { vendor, model } }: Unit): string {
+  return [vendor, model].filter((x) => typeof x === "string" && x !== "").join(" ");
+}
+
+/** Чего из выбранного камера получить не может. */
+export function missedBy({ source, archive, groups, detectors }: Choice, to: Unit): Missed[] {
+  const { serverId, archiveId } = to.properties;
+  const sameModel = modelOf(to) === modelOf(source);
+  // Хранилище сервера — только его камерам; сетевое сервера не имеет
+  const foreign = !archive || (archive.parentId !== null && !!serverId && archive.parentId !== serverId);
+  const mode = source.properties["recordMode"] ?? "none";
+  const unfit: Record<Missed, boolean> = {
+    archive: groups.has("archive") && foreign,
+    record: groups.has("record") && mode !== "none" && !archiveId && !(groups.has("archive") && !foreign),
+    video: groups.has("video") && !sameModel,
+    detectors: !sameModel && detectors.some((d) => d.properties["builtin"] === true),
+    folders: groups.has("folders") && to.domainId !== source.domainId,
+    overlay: false,
+    enabled: false,
+    login: false,
+  };
+  return ([...GROUPS, "detectors"] as const).filter((m) => unfit[m]);
+}
+
+/** Шаги операции для одной камеры: только то, что у неё другое. */
+export function changeOf(choice: Choice, to: Unit, has: Unit[]): Change {
+  const { source, groups } = choice;
+  const missed = missedBy(choice, to);
+  const from = source.properties;
+  const takes = (g: Group) => groups.has(g) && !missed.includes(g);
+  const mode = from["recordMode"] ?? "none";
+  const wanted: Partial<Record<Group, Record<string, unknown>>> = {
+    archive: {
+      archiveId: from["archiveId"],
+      // Камера без записи с новым хранилищем начинает писать
+      ...(!takes("record") && (to.properties["recordMode"] ?? "none") === "none" && { recordMode: "always" }),
+    },
+    record: {
+      recordMode: mode,
+      ...(mode !== "replica" && { preRecordSec: from["preRecordSec"] ?? DEFAULT_PRERECORD }),
+      ...(mode === "sched" && { recordScheduleId: from["recordScheduleId"] }),
+    },
+    video: { res: from["res"], fps: from["fps"] },
+    overlay: { overlayTexts: from["overlayTexts"] },
+    enabled: { enabled: from["enabled"] !== false },
+    login: { login: from["login"] },
+  };
+  const defaults: Record<string, unknown> = { enabled: true, recordMode: "none", preRecordSec: DEFAULT_PRERECORD };
+  const properties: Record<string, unknown> = {};
+  const changed: Group[] = [];
+  for (const group of GROUPS) {
+    if (!takes(group)) continue;
+    const other = Object.entries(wanted[group] ?? {}).filter(
+      ([name, value]) => value !== undefined && !same(value, to.properties[name] ?? defaults[name]),
+    );
+    if (other.length) changed.push(group);
+    Object.assign(properties, Object.fromEntries(other));
+  }
+  const mine = to.folders ?? [];
+  const folders = takes("folders") ? [...new Set([...mine, ...(source.folders ?? [])])] : mine;
+  if (folders.length > mine.length) changed.push("folders");
+
+  const detectors = choice.detectors.filter(
+    (d) =>
+      !(missed.includes("detectors") && d.properties["builtin"] === true) &&
+      !has.some((h) => h.name === d.name && h.properties["detectorKind"] === d.properties["detectorKind"]),
+  );
+  const patch = {
+    ...(Object.keys(properties).length > 0 && { properties }),
+    ...(folders.length > mine.length && { folders }),
+  };
+  return {
+    to,
+    missed,
+    groups: changed,
+    detectors,
+    items: [
+      ...(Object.keys(patch).length ? [{ uid: to.uid, patch }] : []),
+      ...detectors.map((d) => ({ uid: to.uid, createUnit: detectorFor(d, to) })),
+    ],
+  };
+}
+
+// Зону рисуют по кадру каждой камеры: она не копируется
+function detectorFor({ kind, name, properties }: Unit, to: Unit) {
+  const taken = ["detectorKind", "sensitivity", "builtin", "template"].filter((p) => properties[p] !== undefined);
+  return { kind, name, parentId: to.uid, properties: Object.fromEntries(taken.map((p) => [p, properties[p]])) };
+}

@@ -5,10 +5,24 @@ import type { HtmlTagDescriptor, Plugin } from "vite";
 
 // Файлы api/*.js подключаем как есть, обычными скриптами, в том же порядке, что и нынешняя консоль.
 const FILES = {
-  demo: ["openapi", "fixture", "contract", "rule-engine", "kinds", "units", "profiles", "server", "client"],
+  demo: [
+    "openapi",
+    "fixture",
+    "contract",
+    "rule-engine",
+    "kinds",
+    "units",
+    "profiles",
+    "server",
+    "client",
+    "whep-stub",
+  ],
   // В сборке для консоли встроенного сервера и наборов нет
   console: ["client"],
 };
+
+// Учебный кусок записи для whep-stub
+const PIECE = "assets/stub-piece.mp4";
 
 export function apiFiles(repo: string, kind: keyof typeof FILES): Plugin {
   const read = (name: string) => fs.readFileSync(path.join(repo, "api", `${name}.js`));
@@ -24,6 +38,11 @@ export function apiFiles(repo: string, kind: keyof typeof FILES): Plugin {
         if (pages.includes(file)) {
           res.setHeader("Content-Type", TYPES[path.extname(file)] ?? "application/octet-stream");
           res.end(fs.readFileSync(path.join(repo, "api", file)));
+          return;
+        }
+        if (kind === "demo" && req.url === `/${PIECE}`) {
+          res.setHeader("Content-Type", "video/mp4");
+          res.end(fs.readFileSync(path.join(repo, PIECE)));
           return;
         }
         const name = /^\/api\/([\w-]+)\.js(\?|$)/.exec(req.url ?? "")?.[1];
@@ -64,6 +83,8 @@ export function apiFiles(repo: string, kind: keyof typeof FILES): Plugin {
           source: fs.readFileSync(path.join(repo, "api", file)),
         });
       }
+      if (kind === "demo")
+        this.emitFile({ type: "asset", fileName: PIECE, source: fs.readFileSync(path.join(repo, PIECE)) });
     },
   };
 }

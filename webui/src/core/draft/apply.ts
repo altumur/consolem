@@ -83,8 +83,10 @@ export async function checkPlan(can: Can, units: UnitPlan[]): Promise<boolean> {
 }
 
 /** Применить: одной операцией, чтобы откатить её одним «Отменить». Нет операций у системы — правкой каждого объекта. */
-export function createApply(client: QueryClient, can: Can) {
-  const run = createAction<OperationRequest, Operation>((body) => createOperation(body));
+export function createApply(client: QueryClient, { can, feature }: Pick<System, "can" | "feature">) {
+  // Камера стала писать по движению — правило записи заводит сервер
+  const params = feature("autoRules") ? { autoRules: true } : undefined;
+  const run = createAction<OperationRequest, Operation>((body) => createOperation(body, params));
   return async ({ units, steps }: Pick<Plan, "units" | "steps">, title: string): Promise<Outcome> => {
     const out: Outcome = { ok: [], failed: [], steps: [], operationId: null };
     const settle = (at: UnitPlan, error: unknown) => {

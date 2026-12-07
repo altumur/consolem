@@ -34,6 +34,11 @@ export function createLiveUpdates({ client, readUnits, idsMax, delay = 100 }: Op
     }
     if (batch.some((m) => m.type === "kinds.changed")) void client.invalidateQueries({ queryKey: ["kinds"] });
 
+    // Удержание или отметку камеры добавили или сняли: их списки читают по камере
+    for (const m of batch)
+      if (m.kind === "hold" || m.kind === "bookmark")
+        void client.invalidateQueries({ queryKey: [`${m.kind}s`, m.payload?.["deviceId"]] });
+
     const branches = new Set<string>();
     const changed = new Map<string, StreamMessage>();
     for (const m of batch) {

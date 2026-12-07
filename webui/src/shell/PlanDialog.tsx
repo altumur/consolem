@@ -17,6 +17,8 @@ import { applyWithPage, flushPage, tellPageErrors } from "../subsystem/openPage"
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { toast } from "../ui/toasts";
+import { cardFor } from "./cardFor";
+import { CARDS } from "./cards";
 
 /** План: что изменится во всех объектах черновика. Применяет и даёт отменить. */
 export function PlanDialog({ onClose }: { onClose: () => void }) {
@@ -25,7 +27,7 @@ export function PlanDialog({ onClose }: { onClose: () => void }) {
   const system = useSystem();
   const problemText = useProblemText();
   const [busy, setBusy] = useState(false);
-  const apply = useMemo(() => createApply(client, system.can), [client, system]);
+  const apply = useMemo(() => createApply(client, system), [client, system]);
   const prepared = useQuery({
     queryKey: ["plan"],
     staleTime: 0,
@@ -168,15 +170,17 @@ function Change({ plan: { unit }, row, many }: { plan: UnitPlan; row: PlanRow; m
   const t = useT();
   const text = useText();
   const valueText = useValueText();
-  const { kinds } = useSystem();
-  const schema = fieldAt(asFields(kinds.get(unit.kind)?.schema), row.path);
+  const system = useSystem();
+  const Value = cardFor(system, unit, CARDS)?.planValues?.[row.path[1] ?? ""];
+  const schema = fieldAt(asFields(system.kinds.get(unit.kind)?.schema), row.path);
   const values = [row.from, row.to, row.theirs?.value];
   const names = useNames(
     refOf(schema) ? (values.flat().filter((v) => typeof v === "string" && v !== "") as string[]) : [],
   );
   const named = (v: unknown): unknown =>
     Array.isArray(v) ? v.map(named) : typeof v === "string" ? (names.get(v) ?? v) : v;
-  const show = (v: unknown) => valueText(schema, named(v), unit.secrets?.[row.path.at(-1) ?? ""]);
+  const show = (v: unknown) =>
+    Value ? <Value value={v} /> : valueText(schema, named(v), unit.secrets?.[row.path.at(-1) ?? ""]);
   return (
     <tr>
       {many && <td>{unit.name}</td>}
@@ -185,8 +189,14 @@ function Change({ plan: { unit }, row, many }: { plan: UnitPlan; row: PlanRow; m
       <td>
         <b>{show(row.to)}</b>
         {/* Список масок или туров: снаружи то же самое, изменилось внутри */}
-        {show(row.to) === show(row.from) && !schema.writeOnly && <span className="sub"> {t("plan.inside")}</span>}
-        {row.theirs && <div className="bk-bad">{t("plan.theirs", { value: show(row.theirs.value) })}</div>}
+        {!Value && show(row.to) === show(row.from) && !schema.writeOnly && (
+          <span className="sub"> {t("plan.inside")}</span>
+        )}
+        {row.theirs && (
+          <div className="bk-bad">
+            {t("plan.theirs")} {show(row.theirs.value)}
+          </div>
+        )}
       </td>
     </tr>
   );
