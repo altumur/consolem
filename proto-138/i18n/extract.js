@@ -4,7 +4,8 @@ const repo=process.argv[2],dir=__dirname;
 global.window={I18N_EN:{}};require(path.join(repo,"assets/i18n-en.js"));
 const src=fs.readFileSync(path.join(repo,"assets/i18n-en-138.js"),"utf8");
 const known=Object.assign({},window.I18N_EN,JSON.parse(src.match(/const D=(\{[\s\S]*?\n\});/)[1]));
-Object.assign(known,JSON.parse(fs.readFileSync(path.join(dir,"code.json"))));
+for(const f of ["code.json","code-extra.json"])Object.assign(known,JSON.parse(fs.readFileSync(path.join(dir,f))));
+for(const k of JSON.parse(fs.readFileSync(path.join(dir,"code-drop.json"))))known[k]="";
 const cyr=/[А-Яа-яЁё]/;
 const files=[...fs.readdirSync(path.join(repo,"js")).map(f=>"js/"+f),...fs.readdirSync(path.join(repo,"cards")).map(f=>"cards/"+f),
  "api/server.js","api/profiles.js","api/rule-engine.js","api/units.js","api/kinds.js","api/contract.js","api/client.js"].filter(f=>f.endsWith(".js"));
@@ -25,7 +26,7 @@ const segs=new Map();
 const extra=src=>{const s2=src.replace(/^\s*\/\/.*$/gm,"");const r=[];for(const re of [/"((?:[^"\\\n]|\\.)*)"/g,/'((?:[^'\\\n]|\\.)*)'/g]){let x;while(x=re.exec(s2))r.push(x[1])}{let x;const re=/\b(?:i18n|toast|card|lbl|tip)\(\s*(["'])((?:(?!\1)[^\\\n]|\\.)*)\1/g;while(x=re.exec(s2))r.push(x[2])}
  {let x;const re=/`([^`]*)`/g;while(x=re.exec(s2))r.push(x[1].replace(/\$\{(?:[^{}]|\{[^{}]*\})*\}/g,"\u0000VAR\u0000"))}return r};
 for(const f of files){const src=fs.readFileSync(path.join(repo,f),"utf8");for(let t of [...lits(src),...extra(src)]){
-  t=t.replace(/\\n/g,"\n").replace(/\\"/g,'"').replace(/\\'/g,"'").replace(/\\`/g,"`");
+  t=t.replace(/\\(.)/g,(m,c)=>c==="n"?"\n":c);
   const attrs=[];t.replace(/\s(?:title|placeholder|aria-label|data-tip|alt)=(?:\\?"([^"]*?)\\?"|'([^']*)')/g,(m,a,b)=>{attrs.push(a??b);return m});
   for(let seg of [...t.split(/<[^>]*>/),...attrs]){seg=seg.replace(/\u0000VAR\u0000/g,"{$}").trim();
    if(!cyr.test(seg)||known[seg]!==undefined)continue;

@@ -3299,8 +3299,10 @@ const C={
 "{$}: поле {$} не описано в контракте":"{$}: field {$} is not described in the contract",
 "{$}: поле «Вопрос оператору» пустое":"{$}: the \"Question to the operator\" field is empty",
 "{$}: уровней не больше {$}":"{$}: no more than {$} levels",
+"{$}\\AxxonArchive\\Объектный":"{$}\\AxxonArchive\\Object",
 "{$}\\\\AxxonArchive\\\\Объектный":"{$}\\\\AxxonArchive\\\\Object",
 "{$}\\\\Объектный":"{$}\\\\Object",
+"{$}\\Объектный":"{$}\\Object",
 "{$}_камер":"{$}_cameras",
 "{$}Обновить":"{$}Refresh",
 "{$}Остановить":"{$}Stop",
@@ -3310,7 +3312,6 @@ const C={
 "{путь}":"{путь}",
 "{сервер}":"{сервер}",
 "{файл}":"{файл}",
-"}\n// Одна выгрузка CSV: cols — [[заголовок, значение строки]], BOM для Excel; имя файла —":"}\n// One CSV export: cols — [[header, row value]], BOM for Excel; the file name —",
 "},\n      {key:\"video\",label:\"Видео\",value:":"},\n      {key:\"video\",label:\"Video\",value:",
 "«{$}» — PTZ-камера: обзорной она быть не может":"\"{$}\" is a PTZ camera: it cannot be an overview camera",
 "«{$}» — не тот вид списка: у этого события нужен {$}":"\"{$}\" is the wrong kind of list: this event needs {$}",
@@ -3761,6 +3762,7 @@ const C={
 "Если нет ответа — считать":"If no answer, treat as",
 "Если поле пустое, консоль снимет срок":"If the field is empty, the console removes the term",
 "Если поле пустое, сервер хранит метаданные на своём диске. Пример: \\\\\\\nas\\\\meta\\\\":"If the field is empty, the server keeps metadata on its own disk. Example: \\\\\\\nas\\\\meta\\\\",
+"Если поле пустое, сервер хранит метаданные на своём диске. Пример: \\\\nas\\meta\\":"If the field is empty, the server keeps metadata on its own disk. Example: \\\\nas\\meta\\",
 "Если поле пустое, срок не ограничен. Вне срока расписание не действует. Календарь показывает такие дни серым цветом.":"If the field is empty, the period is not limited. Outside the period the schedule is not active. The calendar shows such days in gray.",
 "Если пользователь входит второй раз под тем же именем, сервер закрывает первый вход.":"If a user signs in a second time under the same name, the server closes the first session.",
 "Если поток одной камеры оборвался, другая камера записывает видео 15 минут":"If the stream of one camera breaks, another camera records video for 15 minutes",
@@ -4901,7 +4903,9 @@ const C={
 "Путь в бакете":"Path in the bucket",
 "Путь в контейнере":"Path in the container",
 "Путь к папке NAS: \\\\\\\\сервер\\\\папка или //сервер/папка":"The NAS folder path: \\\\\\\\server\\\\folder or //server/folder",
+"Путь к папке NAS: \\\\сервер\\папка или //сервер/папка":"Path to the NAS folder: \\\\server\\folder or //server/folder",
 "Путь не в записи сервера: D:\\\\папка, /папка или \\\\\\\\сервер\\\\папка":"The path is not in the server format: D:\\\\folder, /folder or \\\\\\\\server\\\\folder",
+"Путь не в записи сервера: D:\\папка, /папка или \\\\сервер\\папка":"The path is not in the server format: D:\\folder, /folder or \\\\server\\folder",
 "Путь, диск или бакет…":"Path, disk or bucket…",
 "Путём: endpoint/бакет":"By path: endpoint/bucket",
 "Работа устройства не гарантируется":"The device is not guaranteed to work",
@@ -5290,6 +5294,7 @@ const C={
 "Том уже форматируется":"The volume is already being formatted",
 "Том хранилища":"Storage volume",
 "Том — файл заданного размера в папке NAS (SMB2/SMB3, NFS, CIFS, iSCSI). Пользователь — с префиксом домена или компьютера: домен\\\\имя. В Windows к одному NAS одновременно подключается один пользователь.":"A volume is a file of a set size in a NAS folder (SMB2/SMB3, NFS, CIFS, iSCSI). The user has a domain or computer prefix: domain\\\\name. In Windows, only one user can connect to one NAS at a time.",
+"Том — файл заданного размера в папке NAS (SMB2/SMB3, NFS, CIFS, iSCSI). Пользователь — с префиксом домена или компьютера: домен\\имя. В Windows к одному NAS одновременно подключается один пользователь.":"A volume is a file of a set size in a NAS folder (SMB2/SMB3, NFS, CIFS, iSCSI). Give the user with the domain or computer prefix: domain\\name. In Windows, only one user at a time connects to one NAS.",
 "Том — это бакет (у Azure — контейнер). Его создают заранее в консоли провайдера. Томов может быть несколько. Объём не ограничен, его можно изменить без перезапуска. Делать тома одного размера, иначе глубина архива будет меняться при записи по кругу.":"A volume is a bucket (a container in Azure). Create it beforehand in the provider console. There can be several volumes. The size is not limited and you can change it without a restart. Make volumes of the same size, or the archive depth will change during loop recording.",
 "Тома":"Volumes",
 "Томов":"Volumes",
@@ -6539,37 +6544,46 @@ const C={
 "← В сети":"← On the network",
 "↑ Полный":"↑ Full"
 };
+const KEEP=new Set(["Ночь","Охрана","Старший охраны","Монитор 1"]);
 Object.assign(window.I18N_EN,D);
-const SKIP=new Set(["key","$comment","examples"]),seen=new WeakSet();
+// KEEP — значения, которые код ищет по русскому тексту (шаблоны правил: расписание «Ночь», роли, монитор): в данных
+// остаются русскими, на экране их переводит наблюдатель. Ключи relays (кластеры по имени) переводятся вместе с именами серверов
+const SKIP=new Set(["key","$comment","examples"]),seen=new WeakSet(),has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k),
+  tr=v=>has(D,v)&&!KEEP.has(v)?D[v]:v;
 function walk(o){
   if(!o||typeof o!=="object"||seen.has(o))return;seen.add(o);
-  if(Array.isArray(o)){for(let i=0;i<o.length;i++){const v=o[i];if(typeof v==="string"){if(D[v]!==undefined)o[i]=D[v]}else walk(v)}return}
-  for(const k of Object.keys(o)){const v=o[k];if(typeof v==="string"){if(!SKIP.has(k)&&D[v]!==undefined)o[k]=D[v]}else if(!SKIP.has(k))walk(v)}
+  if(Array.isArray(o)){for(let i=0;i<o.length;i++){const v=o[i];if(typeof v==="string")o[i]=tr(v);else walk(v)}return}
+  for(const k of Object.keys(o)){const v=o[k];if(typeof v==="string"){if(!SKIP.has(k))o[k]=tr(v)}else if(!SKIP.has(k))walk(v)}
 }
-const fx=window.CONSOLEM_FIXTURES;if(fx)for(const n of Object.keys(fx))walk(fx[n]);
+const fx=window.CONSOLEM_FIXTURES;if(fx)for(const n of Object.keys(fx)){const f=fx[n];walk(f);
+  for(const dom of Object.values(f?.relays||{}))if(dom&&typeof dom==="object")for(const k of Object.keys(dom)){const t=tr(k);if(t!==k&&!has(dom,t)){dom[t]=dom[k];delete dom[k]}}}
 // Строки кода, которые интерфейс не пропускает через i18n(): точные — в словарь; с {$} (значение во время работы) — образцы;
 // формы числа «день|дня|дней» — по одной форме. На странице их переводит наблюдатель за текстом и подписями
 const EX=window.I18N_EN,PAT=[],W={},cyr=/[А-Яа-яЁё]/,esc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
 for(const k of Object.keys(C)){const v=C[k];
   if(k.includes("{$}")){PAT.push([new RegExp("^"+k.split("{$}").map(esc).join("(.+?)")+"$","s"),v.split("{$}")]);continue}
   if(EX[k]===undefined)EX[k]=v;
-  if(k.includes("|")){const a=k.split("|"),b=v.split("|");if(a.length===b.length)a.forEach((x,i)=>{x=x.trim();if(x&&cyr.test(x)){if(EX[x]===undefined)EX[x]=b[i].trim();if(!/\s/.test(x))W[x]=b[i].trim()}})}}
+  if(k.includes("|")){const a=k.split("|"),b=v.split("|");if(a.length===b.length)a.forEach((x,i)=>{x=x.trim();if(x&&cyr.test(x)){if(EX[x]===undefined)EX[x]=b[i].trim();if(!/\s/.test(x)&&!has(W,x))W[x]=b[i].trim()}})}}
 EX["пт"]="Fri";W["пт"]="Fri";["пн:Mon","вт:Tue","ср:Wed","чт:Thu","сб:Sat","вс:Sun"].forEach(x=>{const[a,b]=x.split(":");W[a]=b});
 PAT.sort((a,b)=>b[0].source.length-a[0].source.length);
+const ru=x=>cyr.test(x.replace(/\{[^{}]*\}/g,"")),CACHE=new Map();
 const SEPS=[/( · | → |: |; | — | – )/,/(, |\(|\)|«|»|“|”|")/];
-function trS(s,depth){const t=s.trim();if(!t||!cyr.test(t))return s;
-  if(t.includes("\n")&&depth<3)return s.split("\n").map(x=>trS(x,depth+1)).join("\n");let r=EX[t];
-  if(r===undefined&&depth<3)for(const[re,parts]of PAT){const m=re.exec(t);if(m){r=parts[0];for(let i=1;i<parts.length;i++)r+=trS(m[i],depth+1)+parts[i];break}}
-  if(r===undefined&&depth<3){const m=/^([^0-9A-Za-zА-Яа-яЁё«"(]+)(.+)$/s.exec(t);if(m){const x=trS(m[2],depth+1);if(x!==m[2])r=m[1]+x}}
+function trS(s,depth){const t=s.trim();if(!t||!ru(t))return s;
+  if(depth===0&&CACHE.has(s))return CACHE.get(s);const out=trS0(s,t,depth);if(depth===0){if(CACHE.size>20000)CACHE.clear();CACHE.set(s,out)}return out}
+function trS0(s,t,depth){
+  if(t.includes("\n")&&depth<3)return s.split("\n").map(x=>trS(x,depth+1)).join("\n");let r=has(EX,t)?EX[t]:undefined;
+  if(r===undefined&&depth<3)for(const[re,parts]of PAT){const m=re.exec(t);if(m){let x=parts[0];for(let i=1;i<parts.length;i++)x+=trS(m[i],depth+1)+parts[i];if(!ru(x)){r=x;break}}}
+  if(r===undefined&&depth<3){const m=/^([^0-9A-Za-zА-Яа-яЁё«"({]+)(.+)$/s.exec(t);if(m){const x=trS(m[2],depth+1);if(x!==m[2])r=m[1]+x}}
   if(r===undefined&&depth<3)for(const sep of SEPS){const parts=t.split(sep);if(parts.length<2)continue;
-    const j=parts.map((p,i)=>i%2?p:trS(p,depth+1)).join("");if(!cyr.test(j.replace(/\{[^{}]*\}/g,""))){r=j;break}}
-  if(r===undefined&&cyr.test(t)){const w=t.replace(/[А-Яа-яЁё]+/g,x=>W[x]??x);if(!cyr.test(w.replace(/\{[^{}]*\}/g,"")))r=w}
+    const j=parts.map((p,i)=>i%2?p:trS(p,depth+1)).join("");if(!ru(j)){r=j;break}}
+  if(r===undefined&&cyr.test(t)){const w=t.split(/(\{[^{}]*\})/).map((p,i)=>i%2?p:p.replace(/[А-Яа-яЁё]+/g,x=>has(W,x)?W[x]:x)).join("");if(!ru(w))r=w}
   if(r===undefined)return s;const i=s.indexOf(t);return s.slice(0,i)+r+s.slice(i+t.length)}
 const ATTRS=["title","placeholder","aria-label","data-tip","alt"],SKIPT=new Set(["SCRIPT","STYLE","TEXTAREA"]);
-function trText(n){const p=n.parentNode;if(!p||SKIPT.has(p.nodeName)||p.isContentEditable)return;const v=n.nodeValue;if(!cyr.test(v))return;const r=trS(v,0);if(r!==v)n.nodeValue=r}
+function trText(n){const p=n.parentNode;if(!p||SKIPT.has(p.nodeName)||p.isContentEditable)return;const v=n.nodeValue;if(!ru(v))return;const r=trS(v,0);if(r!==v)n.nodeValue=r}
 function trAttrs(el){for(const a of ATTRS){const v=el.getAttribute(a);if(v&&cyr.test(v)){const r=trS(v,0);if(r!==v)el.setAttribute(a,r)}}}
+function trInput(el){if(el.nodeName==="INPUT"&&(!el.type||el.type==="text")&&el.value&&ru(el.value)){const r=trS(el.value,0);if(r!==el.value){el.value=r;el.setAttribute("value",r)}}}
 function trTree(root){if(root.nodeType===3)return trText(root);if(root.nodeType!==1||SKIPT.has(root.nodeName))return;trAttrs(root);
-  const w=document.createTreeWalker(root,5);let n;while(n=w.nextNode()){if(n.nodeType===3)trText(n);else trAttrs(n)}}
+  const w=document.createTreeWalker(root,5);let n;while(n=w.nextNode()){if(n.nodeType===3)trText(n);else{trAttrs(n);trInput(n)}}if(root.nodeName==="INPUT")trInput(root)}
 new MutationObserver(ms=>{for(const m of ms){if(m.type==="childList")m.addedNodes.forEach(trTree);else if(m.type==="characterData")trText(m.target);else trAttrs(m.target)}})
   .observe(document.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:ATTRS});
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>trTree(document.documentElement));else trTree(document.documentElement);

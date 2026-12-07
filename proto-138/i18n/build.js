@@ -14,6 +14,8 @@ for(const[k,v]of Object.entries(D))if(ru(v)){console.error("Cyrillic in data val
 let dropped=0;
 for(const[k,v]of Object.entries(C)){const n=s=>(s.match(/\{\$\}/g)||[]).length;
   if(ru(v)||n(k)!==n(v)){console.error("drop code entry:",JSON.stringify(k).slice(0,80),"→",JSON.stringify(v).slice(0,80));delete C[k];dropped++}}
+const KEEP=fs.existsSync(path.join(dir,"keep.json"))?rd("keep.json"):[];
+for(const k of Object.keys(C))if(/\n\s*\/\/|^\s*\}\s*\n/.test(k))delete C[k]; // куски кода, а не текст
 const obj=o=>"{\n"+Object.keys(o).sort().map(k=>JSON.stringify(k)+":"+JSON.stringify(o[k])).join(",\n")+"\n}";
 const out=`// Английский прототипа 138 (только английский). Подключён после api/fixture.js. Собран из словарей перевода:
 // D — демо-данные: переводит строки наборов window.CONSOLEM_FIXTURES до пуска сервера (ключи свойств, key, $comment, examples
@@ -22,6 +24,7 @@ const out=`// Английский прототипа 138 (только англ
 (function(){
 const D=${obj(D)};
 const C=${obj(C)};
+const KEEP=new Set(${JSON.stringify(KEEP)});
 ${fs.readFileSync(path.join(dir,"runtime.js"),"utf8")}})();
 `;
 fs.writeFileSync(path.join(repo,"assets/i18n-en-138.js"),out);
