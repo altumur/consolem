@@ -574,7 +574,7 @@
     }
   }, { needs: ["runUnitAction", "listJournal", "action:archive.local/replicateFrom", "kind:archive.local"], since: "1.2" });
 
-  test("Хранилище: replicateFrom (профиль 1.3, F112) — heldOnly копирует удержания камер источника: holds в результате, pushed с archiveId цели в Hold.states; без heldOnly ответ прежний; depthSec вместе с from — 422 withPeriod", async () => {
+  test("Хранилище: replicateFrom (профиль 1.3, F112) — heldOnly копирует удержания камер источника: copiedHolds в результате, pushed с archiveId цели в Hold.states; без heldOnly ответ прежний; depthSec вместе с from — 422 withPeriod", async () => {
     const env = await makeEnv();
     const ARCH = ["local", "network", "cloud"];
     const writesTo = (aid) => FX.devices.filter((d) => d.archiveId === aid || (d.extraArchives || []).some((x) => x.archiveId === aid));
@@ -586,17 +586,17 @@
     const hold = await env.ok("POST", `/units/${cam.id}/holds`, { from: "2026-11-01T10:00:00Z", to: "2026-11-01T10:05:00Z" });
     const plain = await run({ sourceId: src.id, from: "2026-11-01T00:00:00Z" });
     assert.status(plain, 200, null, "без heldOnly — забор запущен");
-    assert.eq("holds" in plain.body.result, false, "без heldOnly в результате нет holds");
+    assert.eq("copiedHolds" in plain.body.result, false, "без heldOnly в результате нет copiedHolds");
     const no = await run({ sourceId: src.id, depthSec: 600, from: "2026-11-01T00:00:00Z" });
     assert.status(no, 422, "VALIDATION_FAILED", "глубина вместе с периодом");
     assert.eq([no.body.field, (no.body.params || {}).reason], ["/params/depthSec", "withPeriod"], "поле и причина");
     const res = await run({ sourceId: src.id, cameraIds: [cam.id], heldOnly: true, from: "2026-11-01T00:00:00Z", to: "2026-11-02T00:00:00Z" });
     assert.status(res, 200, null, "копия удержанных запущена");
-    assert.ok(res.body.result.holds >= 1, "в результате — число скопированных удержаний");
+    assert.ok(res.body.result.copiedHolds >= 1, "в результате — число скопированных удержаний");
     const h = (await env.list(`/units/${cam.id}/holds`)).find((x) => x.id === hold.id);
     assert.ok(h.states.some((s) => s.archiveId === dst.id && s.state === "pushed"), "у удержания — копия в хранилище-цели");
     const again = await run({ sourceId: src.id, cameraIds: [cam.id], heldOnly: true, from: "2026-11-01T00:00:00Z", to: "2026-11-02T00:00:00Z" });
-    assert.eq(again.body.result.holds, 0, "копию прежнего запуска сервер не повторяет");
+    assert.eq(again.body.result.copiedHolds, 0, "копию прежнего запуска сервер не повторяет");
     // Мимо отбора: снятое удержание, камера вне cameraIds, удержание вне периода
     const gone = await env.ok("POST", `/units/${cam.id}/holds`, { from: "2026-11-03T10:00:00Z", to: "2026-11-03T10:05:00Z" });
     await env.ok("DELETE", `/holds/${gone.id}`);
@@ -604,15 +604,15 @@
     const edge = await env.ok("POST", `/units/${cam.id}/holds`, { from: "2026-11-03T23:58:00Z", to: "2026-11-04T00:03:00Z" });
     const other = writesTo(src.id).find((d) => d.type === "camera" && d.id !== cam.id);
     const sel = await run({ sourceId: src.id, cameraIds: other ? [other.id] : [], heldOnly: true, from: "2026-11-04T00:00:00Z", to: "2026-11-05T00:00:00Z" });
-    assert.eq(sel.body.result.holds, 0, "камера вне cameraIds — удержание не скопировано");
+    assert.eq(sel.body.result.copiedHolds, 0, "камера вне cameraIds — удержание не скопировано");
     const win = await run({ sourceId: src.id, cameraIds: [cam.id], heldOnly: true, from: "2026-11-04T00:00:00Z", to: "2026-11-05T00:00:00Z" });
-    assert.eq(win.body.result.holds, 1, "в периоде — только удержание, которое его пересекает");
+    assert.eq(win.body.result.copiedHolds, 1, "в периоде — только удержание, которое его пересекает");
     const hs = await env.list(`/units/${cam.id}/holds`), copied = (id) => ((hs.find((x) => x.id === id) || {}).states || []).some((s) => s.archiveId === dst.id && s.state === "pushed");
     assert.eq([copied(edge.id), copied(late.id), copied(gone.id)], [true, false, false], "пересекает период — да; позже — нет; снятое — нет");
     for (const bad of [59, 604801]) assert.status(await run({ sourceId: src.id, heldOnly: true, depthSec: bad }), 422, "VALIDATION_FAILED", `глубина ${bad} вне пределов`);
     const deep = await run({ sourceId: src.id, heldOnly: true, depthSec: 600 });
     assert.status(deep, 200, null, "глубина без периода");
-    assert.ok(Number.isInteger(deep.body.result.holds), "глубина без периода — число скопированных удержаний");
+    assert.ok(Number.isInteger(deep.body.result.copiedHolds), "глубина без периода — число скопированных удержаний");
   }, { needs: ["runUnitAction", "listUnitHolds", "createUnitHold", "action:archive.local/replicateFrom", "kind:archive.local"], since: "1.3" });
 
   ApiTest.loaded("api-storage.js");

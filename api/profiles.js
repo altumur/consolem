@@ -848,7 +848,7 @@
     // и отмечает копию у удержания — состояние pushed с archiveId цели. Без heldOnly ответ прежний
     const held = params.heldOnly ? replicateHeld(u, src, params.cameraIds || cams, params, ctx) : null;
     ctx.unitEvent(u, "replication.done", fields, fields);
-    return { result: Object.assign({ state: "done", cameras: (params.cameraIds || cams).length }, held ? { holds: held.length } : {}) };
+    return { result: Object.assign({ state: "done", cameras: (params.cameraIds || cams).length }, held ? { copiedHolds: held.length } : {}) };
   }
   function replicateHeld(u, src, camIds, params, ctx) {
     // Удержание входит, если пересекает окно: отрезок, который начался до самой старой записи источника, ещё лежит
