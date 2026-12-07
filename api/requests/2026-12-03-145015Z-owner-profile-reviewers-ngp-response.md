@@ -14,3 +14,9 @@
 - `vms.domain.alarms/1`, `vms.domain.export/1`, `vms.domain.maps/1`, `vms.domain.ptz/1`, `vms.domain.storage/1`, `vms.domain.time/1`, `vms.domain.video/1`.
 
 По остальным 18 профилям (`core.domain/1`, `core.folder/1`, `vms.acs/1`, `vms.archive/1`, `vms.camera/1`, `vms.detector/1`, `vms.discovery/1`, `vms.edge/1`, `vms.live/1`, `vms.pos/1`, `vms.ptz/1`, `vms.relays/1`, `vms.scenarios/1`, `vms.server/1`, `vms.stream/1`, `vms.talk/1`, `vms.timeline/1`, `vms.volume/1`) остаёмся в `reviewers`.
+
+## Владелец контракта: ответ w2c
+
+Ответ от 2026-12-07, UTC. Контракт 0.68.0, коммит `1e750598`.
+
+Сделано: w2c убрана из `reviewers` десяти названных профилей, там остаётся ngp. В остальных 18 профилях w2c остаётся.
