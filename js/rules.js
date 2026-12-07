@@ -1871,8 +1871,6 @@ function addItem(lp){
   ruleEdit(r=>{const l=ruleListAt(r,lp);if(l){l.push(ruleNewAct(ruleActAdd(),null,r));ps=lp?`${lp}.${l.length-1}`:String(l.length-1)}});
   if(ps)document.querySelector(`select[data-ks="${ps}"]`)?.focus();
 }
-function addAction(lp){ruleEdit(r=>{const l=ruleListAt(r,lp);if(l)l.push(ruleNewAct(ruleActAdd(),null,r))})}
-function addStep(lp){ruleEdit(r=>{const l=ruleListAt(r,lp);if(l)l.push((CTL_KINDS.find(ctlDeclared)||CTL_KINDS[0]).make())})}
 function delAction(ps){
   const cr=curRule(),o=cr&&ruleThenAt(cr,ps),n=o?ruleNestCount(o):0;
   const go=()=>ruleEdit(r=>{const l=ruleThenList(r,ps);if(l)l.splice(ruleLastIdx(ps),1)});
@@ -2724,10 +2722,6 @@ function ruleClockNow(){return new Date(promptNow())}
 function ruleMuteNow(r){return ruleMuteAt(r,ruleClockNow())}
 // «18:00» — если сегодня, иначе «24.10 18:00».
 function ruleMuteTill(m){return m.until.slice(0,10)===ruleStamp(ruleClockNow()).slice(0,10)?m.until.slice(11):`${m.until.slice(8,10)}.${m.until.slice(5,7)} ${m.until.slice(11)}`}
-function ruleMutePlate(r){
-  const m=ruleMuteNow(r);if(!m)return"";
-  return`<div class="nt" role="status">${ruleMuteIc()} ${i18n("Приглушено до")} ${escHtml(ruleMuteTill(m))} (${escHtml(m.by)}${m.why?`: ${escHtml(m.why)}`:""}) · <button type="button" class="lk lk-act" ${onEv("click",["ruleMuteSetTo",[r.id],null])}>${i18n("Снять сейчас")}</button></div>`;
-}
 let rmu=null;   // {ids, opt:"1h"|"day"|"until", until, why}
 function ruleMuteOpen(ids){
   closeTreeCtx();
@@ -2947,50 +2941,50 @@ import {promptNow} from "./assistant.js";
 import {opKey,pendingDel,pendingLabel,pendingLeft,removeToastAction,toastAction} from "./queue.js";
 import {CBX_MIN} from "./long-list.js";
 export {ACT_ADD,ACT_DEFAULT,actDeclared,actFieldsHtml,ACTION_KINDS,actionHead,actionKind,actionLabel,actionLabelBare,
-  actionRest,addAction,addBarHtml,addCond,addItem,addStep,addTrigger,CHECK_WHAT,ckArchOpts,ckCat,ckDepth,ckDesc,
-  ckEmpty,ckExtraHtml,ckFieldLabel,ckFields,ckIsArch,ckParamHtml,ckParamText,COND_KINDS,condDeclared,condDevText,
-  condKind,condKindSet,condLabel,condNew,condRowHtml,condSched,condSchedEdit,condSet,CTL_KINDS,ctlBranches,
-  ctlDeclared,ctlKind,ctlOuts,ctlSecHtml,curRule,delAction,delCond,delTrigger,detTrig,domainLost,edgeRuleArchOpts,
-  escAdd,escDel,escSet,itemText,kindOpts,matchExtra,matchExtraHtml,matchExtraParse,matchKey,matchOptLabel,matchPhrase,
-  matchSelsHtml,moveStep,ra,raApply,raCam,raCancel,raCands,raNew,raOpen,raQ,raQPaint,raRender,raSet,raTrig,rck,
-  REF_LAYOUT,REF_MONITOR,refBroken,refBrokenToks,refFieldHtml,refFits,refGone,refGoneName,refIsArea,refIsGroup,
-  refLabel,refMake,refName,refNode,refNodes,refParts,refTokBroken,refToks,rmu,rnw,rnwSet,rpApplyGate,RULE_ACT_SHORT,
-  RULE_AUDIT_GROUPS,RULE_BY_NAME,RULE_CHAIN_MAX,RULE_DAYS,RULE_DEPTH,RULE_DEV_ANY,RULE_DEVTYPES,RULE_ESC_MAX,
-  RULE_ESC_VIA,RULE_FIELD_HINT,RULE_FILTS,RULE_GROUPS,RULE_IC,RULE_KIND_SHORT,RULE_LAYOUTS,RULE_LOGKIND,RULE_MONS,
-  RULE_NEW_STEPS,RULE_NOUNS,RULE_NUM_RANGE,RULE_OFF,RULE_REF,RULE_REPEAT,RULE_REPEAT_NAME,RULE_START_NAME,RULE_STARTS,
-  RULE_STATES,RULE_STEP_SYM,RULE_TPL,RULE_TRACE_FILTS,RULE_WATCH_TIP,RULE_WIDE,ruleActAdd,ruleActSteps,ruleAncestors,
-  ruleAnyOne,ruleApply,ruleApplyNext,ruleArchOpts,ruleAreaMemo,ruleAreaName,ruleAreaNote,ruleAreaNotes,ruleAreaOf,
-  ruleAreaOff,ruleAsideSync,ruleAudit,ruleAuditBuild,ruleAuditOpen,ruleAutoName,ruleBrLetter,ruleBroken,ruleByText,
-  ruleCatFromKinds,ruleCheckBr,ruleCheckCands,ruleCheckDevs,ruleCheckDevSel,ruleCheckEdit,ruleCheckLog,ruleCheckOpen,
-  ruleCheckRender,ruleCheckRow,ruleCheckRun,ruleCheckSet,ruleCheckTime,ruleChipsHtml,ruleClockNow,ruleClone,ruleCnt,
-  ruleCntOf,ruleCompOpen,ruleCountItems,ruleCountsText,ruleDaysText,ruleDetKindOpts,ruleDetOf,ruleDetOthers,
-  ruleDetPrune,ruleDetServerKinds,ruleDevDom,ruleDeviceIds,ruleDevLink,ruleDevSrv,ruleDiff,ruleDiffLive,ruleDiffOf,
-  ruleDomains,ruleDotHtml,ruleDownSplit,ruleDraft,ruleDraftBegin,ruleDraftSet,ruleDtHit,ruleDtReal,ruleEdgeOnly,
-  ruleEdit,ruleEndsWord,ruleEntComboHtml,ruleEveryOn,ruleEveryRnd,ruleEverySet,ruleEvText,ruleFeat,ruleFieldShown,
-  ruleFilt,ruleFiltOk,ruleFiltPick,ruleFiltSet,ruleFireIn,ruleFireRow,ruleFiresCard,ruleFLabel,ruleFlashLanding,
-  ruleFlashNew,ruleFolderDevs,ruleFootHtml,ruleGoArchive,ruleGoDevice,ruleGoRule,ruleGroupText,ruleGuard,ruleHasEnds,
-  ruleHostId,ruleIcon,ruleIdx,ruleIdxDrop,ruleIdxGet,ruleIsDetRef,ruleIssues,ruleItemHint,ruleLabelToggle,ruleLastIdx,
+  actionRest,addBarHtml,addCond,addItem,addTrigger,CHECK_WHAT,ckArchOpts,ckCat,ckDepth,ckDesc,ckEmpty,ckExtraHtml,
+  ckFieldLabel,ckFields,ckIsArch,ckParamHtml,ckParamText,COND_KINDS,condDeclared,condDevText,condKind,condKindSet,
+  condLabel,condNew,condRowHtml,condSched,condSchedEdit,condSet,CTL_KINDS,ctlBranches,ctlDeclared,ctlKind,ctlOuts,
+  ctlSecHtml,curRule,delAction,delCond,delTrigger,detTrig,domainLost,edgeRuleArchOpts,escAdd,escDel,escSet,itemText,
+  kindOpts,matchExtra,matchExtraHtml,matchExtraParse,matchKey,matchOptLabel,matchPhrase,matchSelsHtml,moveStep,ra,
+  raApply,raCam,raCancel,raCands,raNew,raOpen,raQ,raQPaint,raRender,raSet,raTrig,rck,REF_LAYOUT,REF_MONITOR,refBroken,
+  refBrokenToks,refFieldHtml,refFits,refGone,refGoneName,refIsArea,refIsGroup,refLabel,refMake,refName,refNode,
+  refNodes,refParts,refTokBroken,refToks,rmu,rnw,rnwSet,rpApplyGate,RULE_ACT_SHORT,RULE_AUDIT_GROUPS,RULE_BY_NAME,
+  RULE_CHAIN_MAX,RULE_DAYS,RULE_DEPTH,RULE_DEV_ANY,RULE_DEVTYPES,RULE_ESC_MAX,RULE_ESC_VIA,RULE_FIELD_HINT,RULE_FILTS,
+  RULE_GROUPS,RULE_IC,RULE_KIND_SHORT,RULE_LAYOUTS,RULE_LOGKIND,RULE_MONS,RULE_NEW_STEPS,RULE_NOUNS,RULE_NUM_RANGE,
+  RULE_OFF,RULE_REF,RULE_REPEAT,RULE_REPEAT_NAME,RULE_START_NAME,RULE_STARTS,RULE_STATES,RULE_STEP_SYM,RULE_TPL,
+  RULE_TRACE_FILTS,RULE_WATCH_TIP,RULE_WIDE,ruleActAdd,ruleActSteps,ruleAncestors,ruleAnyOne,ruleApply,ruleApplyNext,
+  ruleArchOpts,ruleAreaMemo,ruleAreaName,ruleAreaNote,ruleAreaNotes,ruleAreaOf,ruleAreaOff,ruleAsideSync,ruleAudit,
+  ruleAuditBuild,ruleAuditOpen,ruleAutoName,ruleBrLetter,ruleBroken,ruleByText,ruleCatFromKinds,ruleCheckBr,
+  ruleCheckCands,ruleCheckDevs,ruleCheckDevSel,ruleCheckEdit,ruleCheckLog,ruleCheckOpen,ruleCheckRender,ruleCheckRow,
+  ruleCheckRun,ruleCheckSet,ruleCheckTime,ruleChipsHtml,ruleClockNow,ruleClone,ruleCnt,ruleCntOf,ruleCompOpen,
+  ruleCountItems,ruleCountsText,ruleDaysText,ruleDetKindOpts,ruleDetOf,ruleDetOthers,ruleDetPrune,ruleDetServerKinds,
+  ruleDevDom,ruleDeviceIds,ruleDevLink,ruleDevSrv,ruleDiff,ruleDiffLive,ruleDiffOf,ruleDomains,ruleDotHtml,
+  ruleDownSplit,ruleDraft,ruleDraftBegin,ruleDraftSet,ruleDtHit,ruleDtReal,ruleEdgeOnly,ruleEdit,ruleEndsWord,
+  ruleEntComboHtml,ruleEveryOn,ruleEveryRnd,ruleEverySet,ruleEvText,ruleFeat,ruleFieldShown,ruleFilt,ruleFiltOk,
+  ruleFiltPick,ruleFiltSet,ruleFireIn,ruleFireRow,ruleFiresCard,ruleFLabel,ruleFlashLanding,ruleFlashNew,
+  ruleFolderDevs,ruleFootHtml,ruleGoArchive,ruleGoDevice,ruleGoRule,ruleGroupText,ruleGuard,ruleHasEnds,ruleHostId,
+  ruleIcon,ruleIdx,ruleIdxDrop,ruleIdxGet,ruleIsDetRef,ruleIssues,ruleItemHint,ruleLabelToggle,ruleLastIdx,
   ruleLeaveAsk,ruleListNames,ruleListOps,ruleLogDevice,ruleLogicChips,ruleLogKind,ruleLstField,ruleLstKind,
   ruleLstPrune,ruleMemo,ruleMuteApply,ruleMuteAt,ruleMuteIc,ruleMuteKey,ruleMuteNow,ruleMuteOk,ruleMuteOpen,
-  ruleMuteOpt,ruleMutePlate,ruleMuteRender,ruleMuteSetTo,ruleMuteSync,ruleMuteTill,ruleMuteUntil,ruleMuteUntilStamp,
-  ruleMuteWhy,ruleNestCount,ruleNewAct,ruleNewCreate,ruleNewGo,ruleNewId,ruleNewMerge,ruleNewOpen,ruleNewRender,
-  ruleNewReturn,ruleNewSet,ruleNewStartDef,ruleNodeById,ruleNounOf,ruleNow,ruleNumPath,ruleOpen,ruleOrd,ruleOrderHtml,
-  ruleOrderMove,ruleOrdList,ruleOutOfCat,ruleParamSet,ruleParamsHtml,rulePickDone,rulePickList,rulePickRef,
-  rulePickSet,rulePickTitle,rulePickType,rulePk,rulePkAll,rulePkAreaCover,rulePkAreaInc,rulePkChips,rulePkClear,
-  rulePkClick,rulePkComposition,rulePkDevices,rulePkDevShown,rulePkDevTree,rulePkDomains,rulePkDrop,rulePkEdgeNote,
-  rulePkEx,rulePkFold,rulePkFoldBtn,rulePkFolders,rulePkFoldersToggle,rulePkKey,rulePkOpenOf,rulePkPath,rulePkPrune,
-  rulePkRow,rulePkSearch,rulePkShown,rulePkSrc,rulePkSummary,rulePkTail,rulePkTok,rulePkTree,rulePkWinKey,rulePlan,
-  ruleProblem,ruleRefField,ruleRefNoun,ruleRefsMeet,ruleRefTitle,ruleReset,ruleResInfo,ruleRestore,ruleRetryable,
-  ruleRetryWhy,ruleRoleDef,ruleRoleName,ruleRowHtml,ruleSameEvent,ruleSaving,ruleScanArchOpts,ruleSchedText,
-  ruleSearchFields,ruleSegFocus,ruleSegKey,ruleSeq,ruleSetManual,ruleSiblings,ruleSlotItem,ruleSlotItemOf,
-  ruleSlotKind,ruleSpecial,ruleSrcOk,ruleSrcReplicates,ruleSrvName,ruleSrvShort,ruleStamp,ruleState,ruleStateName,
-  ruleStateSegHtml,ruleStepGood,ruleStepPathText,rulesUI,ruleSummary,ruleTokNodes,ruleTplDeclared,ruleTplFilter,
-  ruleTplIns,ruleTplType,ruleTraceFilt,ruleTraceFiltPick,ruleTraceFiltSet,ruleTraceHtml,ruleTraceKeep,
-  ruleTraceKeepSet,ruleTraceKey,ruleTraceOpen,ruleTraceRetry,ruleTraceToggle,ruleTrigAdd,ruleTypesNeed,ruleTypesRead,
-  ruleUnitOps,ruleUnitWords,ruleUniverse,ruleUnqueue,ruleUsersOf,ruleUsersOfId,ruleUsesCardHtml,ruleUsesFor,
-  ruleVarMenu,ruleWordOpts,SCEN,scenAct,scenCam,scenCamFind,scenCamFld,scenCamSet,scenCancel,scenDelAsk,scenDelRun,
-  scenDid,scenEdit,scenFindT,scenFormHtml,scenLoad,scenNew,scenPick,scenSave,scenSet,scenStateHtml,scenUI,scenWrite,
-  selHtml,setActionField,setCondLogic,setCtlField,setCtlParam,setRuleField,setRuleState,setStepKind,setTriggerExtra,
-  setTriggerField,setTriggerKind,setWevExtra,setWevField,setWevKind,setWhenLogic,srcDeclared,startDeclared,
-  STEP_GROUPS,stepKindSel,stepRowHtml,thenListHtml,tplAttach,tplFieldHtml,tplNightCond,treeRules,TRIG_GROUPS,
-  trigDeclared,TRIGGER_KINDS,triggerBare,triggerKind,triggerLabel,triggerRowHtml,trigGroup,trigSelHtml};
+  ruleMuteOpt,ruleMuteRender,ruleMuteSetTo,ruleMuteSync,ruleMuteTill,ruleMuteUntil,ruleMuteUntilStamp,ruleMuteWhy,
+  ruleNestCount,ruleNewAct,ruleNewCreate,ruleNewGo,ruleNewId,ruleNewMerge,ruleNewOpen,ruleNewRender,ruleNewReturn,
+  ruleNewSet,ruleNewStartDef,ruleNodeById,ruleNounOf,ruleNow,ruleNumPath,ruleOpen,ruleOrd,ruleOrderHtml,ruleOrderMove,
+  ruleOrdList,ruleOutOfCat,ruleParamSet,ruleParamsHtml,rulePickDone,rulePickList,rulePickRef,rulePickSet,
+  rulePickTitle,rulePickType,rulePk,rulePkAll,rulePkAreaCover,rulePkAreaInc,rulePkChips,rulePkClear,rulePkClick,
+  rulePkComposition,rulePkDevices,rulePkDevShown,rulePkDevTree,rulePkDomains,rulePkDrop,rulePkEdgeNote,rulePkEx,
+  rulePkFold,rulePkFoldBtn,rulePkFolders,rulePkFoldersToggle,rulePkKey,rulePkOpenOf,rulePkPath,rulePkPrune,rulePkRow,
+  rulePkSearch,rulePkShown,rulePkSrc,rulePkSummary,rulePkTail,rulePkTok,rulePkTree,rulePkWinKey,rulePlan,ruleProblem,
+  ruleRefField,ruleRefNoun,ruleRefsMeet,ruleRefTitle,ruleReset,ruleResInfo,ruleRestore,ruleRetryable,ruleRetryWhy,
+  ruleRoleDef,ruleRoleName,ruleRowHtml,ruleSameEvent,ruleSaving,ruleScanArchOpts,ruleSchedText,ruleSearchFields,
+  ruleSegFocus,ruleSegKey,ruleSeq,ruleSetManual,ruleSiblings,ruleSlotItem,ruleSlotItemOf,ruleSlotKind,ruleSpecial,
+  ruleSrcOk,ruleSrcReplicates,ruleSrvName,ruleSrvShort,ruleStamp,ruleState,ruleStateName,ruleStateSegHtml,
+  ruleStepGood,ruleStepPathText,rulesUI,ruleSummary,ruleTokNodes,ruleTplDeclared,ruleTplFilter,ruleTplIns,ruleTplType,
+  ruleTraceFilt,ruleTraceFiltPick,ruleTraceFiltSet,ruleTraceHtml,ruleTraceKeep,ruleTraceKeepSet,ruleTraceKey,
+  ruleTraceOpen,ruleTraceRetry,ruleTraceToggle,ruleTrigAdd,ruleTypesNeed,ruleTypesRead,ruleUnitOps,ruleUnitWords,
+  ruleUniverse,ruleUnqueue,ruleUsersOf,ruleUsersOfId,ruleUsesCardHtml,ruleUsesFor,ruleVarMenu,ruleWordOpts,SCEN,
+  scenAct,scenCam,scenCamFind,scenCamFld,scenCamSet,scenCancel,scenDelAsk,scenDelRun,scenDid,scenEdit,scenFindT,
+  scenFormHtml,scenLoad,scenNew,scenPick,scenSave,scenSet,scenStateHtml,scenUI,scenWrite,selHtml,setActionField,
+  setCondLogic,setCtlField,setCtlParam,setRuleField,setRuleState,setStepKind,setTriggerExtra,setTriggerField,
+  setTriggerKind,setWevExtra,setWevField,setWevKind,setWhenLogic,srcDeclared,startDeclared,STEP_GROUPS,stepKindSel,
+  stepRowHtml,thenListHtml,tplAttach,tplFieldHtml,tplNightCond,treeRules,TRIG_GROUPS,trigDeclared,TRIGGER_KINDS,
+  triggerBare,triggerKind,triggerLabel,triggerRowHtml,trigGroup,trigSelHtml};

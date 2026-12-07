@@ -913,7 +913,7 @@ function draftSrvSet(own,k,was,v){
   const m=own.srv||(own.srv={});
   if(JSON.stringify(v)===JSON.stringify(was))delete m[k];else m[k]={v:v===undefined?undefined:cardClone({v}).v};
 }
-const KEEP_DEVICE=new Set(["devices","_f"]),KEEP_ROW=new Set(["devices","_f","_more","_nf","_nr"]),KEEP_SERVER=new Set(["devices"]),KEEP_ARCH=new Set(["vols"]),KEEP_NONE=new Set();
+const KEEP_ROW=new Set(["devices","_f","_more","_nf","_nr"]),KEEP_SERVER=new Set(["devices"]),KEEP_ARCH=new Set(["vols"]),KEEP_NONE=new Set();
 // Запись сменила родителя: устройство назвало каналы — появился ipsrv, запись регистратора сняли — камера без родителя
 function hwReparent(n,parentId,domainId){
   const f=find(n.id),list=f?.p?f.p.devices:devicePool;
@@ -953,20 +953,6 @@ function hwApplyDomain(r){
   const put=(k,v)=>{if(base&&J(d[k])===J(base[k]))base[k]=v;d[k]=v};
   put("name",r.name);put("online",r.online);put("summary",r.stateSummary||null);
   hwVer.set(r.id,r.version);
-}
-// Созданные устройства (ответ сервера): родитель первым, дочерние — за ним
-function hwAddDevices(list,flds){
-  list.forEach(r=>{
-    if(find(r.id))return;
-    hwVer.set(r.id,r.version);
-    const n=devNode(r);
-    if(r.parentId){const p=find(r.parentId)?.n;if(p){(p.devices||(p.devices=[])).push(n);hwIdxAdd(n,p)}}
-    else if(SVC_TYPES.has(r.type)){servers.find(s=>s.id===r.serverId)?.devices.push(n);hwIdxDrop()}
-    else{devicePool.push(n);DEVICE_DOMAIN[r.id]=r.domainId;hwIdxAdd(n,null)}
-    hwFolderIds(r);
-  });
-  (flds||[]).forEach(hwApplyFolder);
-  remakeAcfa();treeMatchCache.clear();searchMatchCache.clear();
 }
 // Созданные объекты (ответ POST /units, шаг createUnit): родитель первым, дочерние — за ним
 function hwAddUnits(list){
@@ -1207,29 +1193,6 @@ function devicesMutate(nodes,mutate){
   mutate();
   treeMatchCache.clear();searchMatchCache.clear();
   return Promise.resolve({done:[],failed:[],drafted:true});
-}
-function devicesMutateNow(nodes,mutate){
-  const snaps=nodes.filter(Boolean).map(n=>[n,cardClone(n)]);
-  mutate();
-  const items=[];
-  snaps.forEach(([n,s])=>{
-    const set={};
-    new Set([...Object.keys(n),...Object.keys(s)]).forEach(k=>{
-      if(k==="devices"||k==="xprops"||k.startsWith("_")||CARD_SKIP.has(k)||JSON.stringify(n[k])===JSON.stringify(s[k]))return;
-      const one=keyToApi(n,k,n[k]);if(one)Object.assign(set,one);
-    });
-    cardRestoreNode(n,s);
-    if(Object.keys(set).length)items.push(opItem({targetId:n.id,set}));
-  });
-  if(!items.length)return Promise.resolve({done:[],failed:[]});
-  return unitsStepsNow(items).then(res=>{
-    res.done.forEach(hwApplyUnit);treeMatchCache.clear();searchMatchCache.clear();
-    // Принятое — не отказ: вызывающие считают failed отказами
-    const kept=res.failed.filter(problemKept);
-    kept.forEach(f=>keptNote(f.deviceId));
-    if(kept.length)toast(`${i18n("Принято, применится")}: ${kept.length}`);
-    return{...res,failed:res.failed.filter(f=>!problemKept(f))};
-  });
 }
 // Состав папки — PATCH папки, кэш — по ответу
 function folderSetItems(fid,ids){
@@ -1538,11 +1501,11 @@ import {app,dirtySet,domainFilter,i18n,locName,lu,onEv,onReg,open,searchMatchCac
   tabSet,treeMatchCache,treeSel,treeSelVer} from "./boot.js";
 import {ACS_TYPES,API,archNode,can,canAdd,canWrite,cardFn,cardMissing,cardText,detSchemaGot,DEV_FLD,DEV_FLD_API,
   devNode,domains,domNode,folderNode,handOf,handScreen,handScreenOf,hasStreams,hwApplyUnit,hwStreamsRead,hwVer,
-  INFRA_SCREENS,isOpReply,isSchemaKind,isSchemaNode,kindCan,KINDS,kindsChanged,kindText,LIM,nodeKind,nodeToUnit,
-  opItem,opRun,opSettle,PROFILES_KNOWN,propLabel,rowTrim,schemaErrRaw,schemaErrs,schemaFormHtml,schemaNode,schemaOf,
-  schemaTabs,SCREEN_OF_PROFILE,SERVER_DISKS,servers,SF_GROUP,SF_MAIN,sfChanged,sfDefaults,sfEntries,sfErrText,
-  sfFieldHtml,sfGroup,sfPointer,sfReadOnly,sfSubForm,sfSubGet,sfTab,sfText,srvNode,SVC_TYPES,TB,textOf,unitFullApply,
-  unitFullGet,unitNode,unitRec,unitsAll,unitsByIds,unitsStepsNow,volNode} from "./data-kinds.js";
+  INFRA_SCREENS,isOpReply,isSchemaKind,isSchemaNode,kindCan,KINDS,kindsChanged,kindText,LIM,nodeKind,nodeToUnit,opRun,
+  opSettle,PROFILES_KNOWN,propLabel,rowTrim,schemaErrRaw,schemaErrs,schemaFormHtml,schemaNode,schemaOf,schemaTabs,
+  SCREEN_OF_PROFILE,SERVER_DISKS,servers,SF_GROUP,SF_MAIN,sfChanged,sfDefaults,sfEntries,sfErrText,sfFieldHtml,
+  sfGroup,sfPointer,sfReadOnly,sfSubForm,sfSubGet,sfTab,sfText,srvNode,SVC_TYPES,TB,textOf,unitFullApply,unitFullGet,
+  unitNode,unitRec,unitsAll,unitsByIds,volNode} from "./data-kinds.js";
 import {bridgeOnEvent,suiErrors,suiFrame,suiOn} from "./subsystem-pages.js";
 import {accPolicy,accPolicyLoad,appLoad,arch,archById,archCamIds,archSpec,detServerId,DEVICE_DOMAIN,devicePool,
   flatFolders,fmtTb,folderById,folderParent,folderPath,folders,lnkLoad,nodeDomainId,SERVER_DOMAIN,SERVER_GPU,
@@ -1551,8 +1514,8 @@ import {AUTO_KINDS,AUTO_PEND,autoEvent,autoLoad,cam,domainOf,find,hwIdxAdd,hwIdx
   hwIdxDrop,IDX_KEYS,isUnallocated,kids,path,remakeAcfa,srv,takeServer,unallocDomainOf,walk,
   walkAll} from "./automation-server.js";
 import {CARD_SKIP,cardBase,cardBaseSet,cardClone,cardDiff,cardDraft,cardDraftSet,cardFldVal,cardFolders,
-  cardRestoreNode,cardSetFolders,domainById,DRAFT_KEY,draftFor,draftGoneAfter,draftKeepAfter,draftKeepBefore,
-  draftLive,draftOwn,editVal,hwReloadingSet,TAB_DRAFT} from "./drafts.js";
+  cardSetFolders,domainById,DRAFT_KEY,draftFor,draftGoneAfter,draftKeepAfter,draftKeepBefore,draftLive,draftOwn,
+  editVal,hwReloadingSet,TAB_DRAFT} from "./drafts.js";
 import {ioChFresh} from "./net-poll.js";
 import {askConfirm,escHtml,jumpToNode,qval,toast} from "./nav-toasts.js";
 import {archEnsure,folderEnsure,fs,pick,renderTreeFlush,renderTreeSoon,streamClientSet,treeChanged,treeNeed,treeReset,
@@ -1582,24 +1545,23 @@ import {bq,promptClock,promptEvent,promptsDrop,promptsLoad} from "./assistant.js
 import {apiVal,cardApiItems,HW_NOT_DEVICE,keyToApi,opKey,opOnEvent} from "./queue.js";
 export {actd,actdSet,apiOnEvent,apiReload,apiReloadSet,archAdd,archServerTouched,baseChanged,baseFormHtml,
   baseHeadHtml,baseNameHtml,baseSchemaOf,baseTabs,cardFormAll,cardKeepAfter,cardKeepBefore,cardKeepNode,DET_SHEET_RO,
-  detSheetLeadHtml,detUnitSchema,devicesCreate,devicesMutate,devicesMutateNow,discAction,discAdd,discAddable,
-  discAddBtn,discAll,discBody,discBusyTip,discFind,discFindBtn,discKey,discKid,discLanding,discMarked,discOff,
-  discoverHtml,discPick,discQKey,discReset,discRow,discSt,discSync,discText,discTok,draftRowSet,draftSnapKid,
-  draftSrvSet,folderAdd,folderChange,folderClear,folderRelocate,folderSetItems,FORM_ALL_KEY,FORM_BACK_WHY,
-  formAllByKind,formAllCtxItem,formAllSave,formAllSet,handScreenFields,hasAllForm,hasBaseForm,HW_EVENT_OLD,
-  hwAddDevices,hwAddFound,hwAddQ,hwAddQSet,hwAddRow,hwAddUnits,hwApplyArchive,hwApplyDevice,hwApplyDomain,
-  hwApplyFolder,hwApplyServer,hwApplyVolume,hwCachedIds,hwDone,hwEnsure,hwEventDevice,hwEventKind,hwFill,hwFolderIds,
-  hwFresh,hwFull,hwFullAll,hwFullBusy,hwLoad,hwPending,hwPut,hwRead,hwReadAt,hwReadAtSet,hwReload,hwReloadSoon,
-  hwReloadT,hwRemoveDevice,hwRemoveFolder,hwReparent,hwRowsDrop,hwRowsDropped,hwTotal,hwTouched,KEEP_ARCH,KEEP_DEVICE,
-  KEEP_NONE,KEEP_ROW,KEEP_SERVER,KEPT_WAIT,keptNote,KIND_PROFILES,kindExtraProps,kindFieldAbsent,kindFieldOff,
-  kindFieldOffCalc,kindHasBase,kindNewerProps,nodeCreate,nodeExtraProps,nodeFieldOff,nodeNewerProps,ownDraftRows,
-  permText,pfa,pfw,pluginAddOpen,pluginDomainOk,pluginKindsUnder,pluginLoad,pluginPaint,pluginServersOf,pluginTitle,
-  pluginWizServer,problemKept,problemText,profHideApply,profHideCompute,profHideKey,profHidePass,profHideRefresh,
-  profHideSet,PROFILE_ABSENT,PROFILE_ABSENT_ANY,profileKnown,profileMissing,profileNewerProps,profileProps,
-  profileScreenProps,profileServerNewer,profileServerOlder,profileStatusProps,profileVer,profileVerCmp,profKnownMap,
-  schemaAddBtn,schemaAddOpen,schemaCreate,schemaDiff,schemaDiffX,schemaKindsUnder,schemaRootBtn,schemaSearchText,
-  schemaValidate,schemaWizardHtml,schemaWizKind,schemaWizName,schemaWizRepaint,screenCoverage,sfEmpty,swd,swdSchema,
-  treeHidQ,treeHidQUp,treeKeepIds,treeKeepQ,treeKeepSig,TRK_ANALYTICS,TRK_KIND,trkCamReady,trkCandidates,trkLoading,
-  trkSourcesHtml,trkSrcAdd,trkSrcDel,trkSrcLoad,trkSrcSet,unitAbsentMeta,unitAct,unitActConfirm,unitActDesc,
-  unitActForm,unitActFormHtml,unitActionsHtml,unitActRun,unitFieldAbsentOff,unitProps,volAdd,volFormatEnd,
-  volFormatting,xpropsEnsure,xpropsServer,xpropsVals};
+  detSheetLeadHtml,detUnitSchema,devicesCreate,devicesMutate,discAction,discAdd,discAddable,discAddBtn,discAll,
+  discBody,discBusyTip,discFind,discFindBtn,discKey,discKid,discLanding,discMarked,discOff,discoverHtml,discPick,
+  discQKey,discReset,discRow,discSt,discSync,discText,discTok,draftRowSet,draftSnapKid,draftSrvSet,folderAdd,
+  folderChange,folderClear,folderRelocate,folderSetItems,FORM_ALL_KEY,FORM_BACK_WHY,formAllByKind,formAllCtxItem,
+  formAllSave,formAllSet,handScreenFields,hasAllForm,hasBaseForm,HW_EVENT_OLD,hwAddFound,hwAddQ,hwAddQSet,hwAddRow,
+  hwAddUnits,hwApplyArchive,hwApplyDevice,hwApplyDomain,hwApplyFolder,hwApplyServer,hwApplyVolume,hwCachedIds,hwDone,
+  hwEnsure,hwEventDevice,hwEventKind,hwFill,hwFolderIds,hwFresh,hwFull,hwFullAll,hwFullBusy,hwLoad,hwPending,hwPut,
+  hwRead,hwReadAt,hwReadAtSet,hwReload,hwReloadSoon,hwReloadT,hwRemoveDevice,hwRemoveFolder,hwReparent,hwRowsDrop,
+  hwRowsDropped,hwTotal,hwTouched,KEEP_ARCH,KEEP_NONE,KEEP_ROW,KEEP_SERVER,KEPT_WAIT,keptNote,KIND_PROFILES,
+  kindExtraProps,kindFieldAbsent,kindFieldOff,kindFieldOffCalc,kindHasBase,kindNewerProps,nodeCreate,nodeExtraProps,
+  nodeFieldOff,nodeNewerProps,ownDraftRows,permText,pfa,pfw,pluginAddOpen,pluginDomainOk,pluginKindsUnder,pluginLoad,
+  pluginPaint,pluginServersOf,pluginTitle,pluginWizServer,problemKept,problemText,profHideApply,profHideCompute,
+  profHideKey,profHidePass,profHideRefresh,profHideSet,PROFILE_ABSENT,PROFILE_ABSENT_ANY,profileKnown,profileMissing,
+  profileNewerProps,profileProps,profileScreenProps,profileServerNewer,profileServerOlder,profileStatusProps,
+  profileVer,profileVerCmp,profKnownMap,schemaAddBtn,schemaAddOpen,schemaCreate,schemaDiff,schemaDiffX,
+  schemaKindsUnder,schemaRootBtn,schemaSearchText,schemaValidate,schemaWizardHtml,schemaWizKind,schemaWizName,
+  schemaWizRepaint,screenCoverage,sfEmpty,swd,swdSchema,treeHidQ,treeHidQUp,treeKeepIds,treeKeepQ,treeKeepSig,
+  TRK_ANALYTICS,TRK_KIND,trkCamReady,trkCandidates,trkLoading,trkSourcesHtml,trkSrcAdd,trkSrcDel,trkSrcLoad,trkSrcSet,
+  unitAbsentMeta,unitAct,unitActConfirm,unitActDesc,unitActForm,unitActFormHtml,unitActionsHtml,unitActRun,
+  unitFieldAbsentOff,unitProps,volAdd,volFormatEnd,volFormatting,xpropsEnsure,xpropsServer,xpropsVals};

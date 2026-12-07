@@ -914,11 +914,8 @@ function dzGo(i){
   dz.at=Math.max(0,i);dz.draft=undefined;zoneDrawSet(null);
   detOpen(dz.ids[dz.at]);
 }
-function dzNext(){dzGo(dz.at+1)}
-function dzPrev(){dzGo(dz.at-1)}
 // Черновик: нарисованная зона до «Сохранить». undefined — черновика нет, null — зону убрали
 function dzDrafted(id){return dzOn(id)&&dz.draft!==undefined}
-function dzZone(d){return dzDrafted(d.id)?dz.draft:d.zone}
 function dzSave(then){
   const d=detNodeOf(dz?.ids[dz.at]);if(!d)return;
   const z=dz.draft;
@@ -928,14 +925,11 @@ function dzSave(then){
     dz.draft=undefined;then();
   }).catch(e=>toast(problemText(e)));
 }
-function dzSaveNext(){dzSave(dzNext)}
 // С черновиком не уходим молча: нарисованное теряется
 function dzAsk(then){
   if(!dzDrafted(dz?.ids[dz.at])){then();return}
   askConfirm("Зона не сохранена",i18n("Вы нарисовали зону, но не сохранили её."),i18n("Сохранить зону или остаться на этой камере."),i18n("Сохранить"),()=>dzSave(then));
 }
-function dzAskPrev(){dzAsk(dzPrev)}
-function dzAskEnd(){dzAsk(dzEnd)}
 // quiet: итог покажет отчёт групповой операции
 function dzEnd(quiet){
   const k=dz?.drawn||0,back=dz?.back,ids=dz?.ids||[];dz=null;zoneDrawSet(null);
@@ -945,58 +939,11 @@ function dzEnd(quiet){
   if(!quiet)toast(`${i18n("Зоны")}: ${i18n("нарисовано")} ${k}`);
   if(back)detToCam(back);else detKindPick(null);
 }
-// Зона — в долях кадра, поэтому ляжет на любую камеру, но сцена там другая: копия — только по явной просьбе
-function dzSameShape(a,z){return detNeedsLineKind(a)===(z.shape==="line")}
-function detNeedsLineKind(d){return d.kind==="Пересечение линии"}
-// Что сделает «Такую же остальным»: rest — получат зону, left — другая форма (линия или область), им зона нужна своя
-function dzCopyScope(d,z){
-  const after=dz.ids.slice(dz.at+1).map(detNodeOf).filter(Boolean),same=JSON.stringify(z);
-  return{rest:after.filter(n=>dzSameShape(n,z)&&JSON.stringify(n.zone||null)!==same),left:after.filter(n=>!dzSameShape(n,z))};
-}
-// План, как у карточки: что станет на каждом детекторе, применяется одной операцией
-function dzCopy(){
-  const d=detNodeOf(dz?.ids[dz.at]),z=d&&dzZone(d);if(!z)return;
-  if(bq&&!bq.finished){toast("Групповая операция ещё не закончена. Подождать её конца");return}
-  const{rest,left}=dzCopyScope(d,z),all=[...(dzDrafted(d.id)?[d]:[]),...rest];
-  if(!rest.length)return;
-  const cams=new Map(detRows().map(x=>[x.d.id,x.cam])),off=new Set(bulkStats(all).offline.map(n=>n.id));
-  const rows=all.map((n,i)=>`<tr><td class="bk-num">${i+1}</td><td>${escHtml(locName(cams.get(n.id)||{name:""}))}</td><td>${escHtml(locName(n))}</td><td class="bk-note">${escHtml(zoneText(n.zone))}${n.zone?` · ${i18n("заменится")}`:""}</td><td>${off.has(n.id)?`<span class="bk-mixed">${i18n("сервер без связи")}</span>`:`<b>${escHtml(zoneText(z))}</b>`}</td></tr>`).join("");
-  const live=all.length-off.size,what=i18n(plural(all.length,"детектор|детектора|детекторов"));
-  const nextText=left.length?`${i18n("Затем очередь продолжится")}: ${left.length} ${i18n(plural(left.length,"детектор|детектора|детекторов"))} ${i18n(z.shape==="line"?"с областью. Линия не подходит.":"с линией. Область не подходит.")}`:i18n("Очередь зон закончится здесь. Итог и кнопка «Отменить» будут в отчёте.");
-  openBulkModal(`${i18n("План")}: ${i18n("такая же зона")}, ${all.length} ${what}`,
-    `<table class="bk-table"><thead><tr><th>#</th><th>${i18n("Камера")}</th><th>${i18n("Детектор")}</th><th>${i18n("Было")}</th><th>${i18n("Станет")}</th></tr></thead><tbody>${rows}</tbody></table>
-     <div class="nt bk-warn">${lu("triangle-alert")} ${i18n("У камер разные кадры. Консоль поставит зону на то же место кадра, а не на тот же объект.")}</div>
-     <p class="sub" style="margin:10px 0 0">${nextText}</p>`,
-    `<button type="button" class="btn" ${onEv("click",["closeBulkModal"])}>${i18n("Назад")}</button><button type="button" class="btn pri" ${live?"":"disabled"} ${onEv("click",["closeBulkModal"],["dzCopyApply"])}>${i18n("Применить")} (${live})</button>`,"bbox-wide");
-}
-function dzCopyApply(){
-  const d=detNodeOf(dz?.ids[dz.at]),z=d&&dzZone(d);if(!z)return;
-  if(bq&&!bq.finished){toast("Групповая операция ещё не закончена. Подождать её конца");return}
-  const{rest,left}=dzCopyScope(d,z),all=[...(dzDrafted(d.id)?[d]:[]),...rest],v=ruleClone(z);
-  bulkRun([{label:"Зона",ops:all.map(n=>{const was=n.zone;return mkOp(n,"Зона","param",()=>{n.zone=ruleClone(v)},null,()=>{n.zone=was})})}],{undo:true},all);
-  dz.draft=undefined;dz.drawn+=all.length;
-  if(!left.length){dzEnd(true);return}
-  dz.ids=[...dz.ids.slice(0,dz.at+1),...left.map(n=>n.id)];
-  dzNext();
-}
-function dzBarHtml(cam,d){
-  if(!dzOn(d.id))return"";
-  const n=dz.ids.length,more=dz.at<n-1,draft=dzDrafted(d.id),z=dzZone(d),same=z?dzCopyScope(d,z).rest.length:0;
-  const save=`<button type="button" class="btn s pri" ${draft?"":"disabled"} ${onEv("click",["dzSaveNext"])}>${i18n(more?"Сохранить и дальше":"Сохранить и закончить")}</button>`;
-  const go=draft?save:d.zone?`<button type="button" class="btn s pri" ${onEv("click",["dzNext"])}>${i18n(more?"Дальше":"Готово")}</button>`:`<button type="button" class="btn s" ${onEv("click",["dzNext"])}>${i18n("Пропустить")}</button>${save}`;
-  return`<div class="dz-bar"><span class="dz-t"><b>${i18n("Зоны")}: ${dz.at+1} ${i18n("из")} ${n}</b> · ${escHtml(locName(cam))} · ${i18n("сохранено")} ${dz.drawn}</span>
-    <span class="tfoot-gap"></span>
-    ${same?`<button type="button" class="btn s" ${onEv("click",["dzCopy"])}>${i18n("Такую же остальным")} (${same})…</button>`:""}
-    <button type="button" class="btn s" ${dz.at?"":"disabled"} ${onEv("click",["dzAskPrev"])}>${i18n("Назад")}</button>
-    ${go}
-    <button type="button" class="btn s" ${onEv("click",["dzAskEnd"])}>${i18n("Закончить")}</button></div>`;
-}
 
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({dcAll,dcCamToggle,dcCancel,dcDock,dcEnabled,dcFacet,dcFacetClear,dcFacetMore,dcFrz,dcGeo,dcGripDown,dcGripKey,
   dcGripReset,dcItemToggle,dcMin,dcQ,dcRecLen,dcResume,dcRuleAdv,dcRulePick,dcRuleSet,dcRun,dcSetReset,dcStepGo,
-  dcWhatType,dcZoneCopy,dcZoneNext,dcZonePick,detCreateOpen,dzAskEnd,dzAskPrev,dzCopy,dzCopyApply,dzFromSel,dzNext,
-  dzSaveNext,wzCancel,wzClose,wzDocks,wzResume});
+  dcWhatType,dcZoneCopy,dcZoneNext,dcZonePick,detCreateOpen,dzFromSel,wzCancel,wzClose,wzDocks,wzResume});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {app,i18n,ic,locName,lu,onEv,onListen,onReg,open,rule,searchMatchCache,treeAnchorSet,treeMatchCache,treeSel,
   typeFocused,typeLater,WIZ} from "./boot.js";
@@ -1012,9 +959,9 @@ import {pick} from "./tree.js";
 import {treeIconHtml} from "./tree-rows.js";
 import {plural} from "./pager.js";
 import {camDetectors,detNodeOf,ZONE_SHAPES,zoneDraw,zoneDrawSet,zoneShapeSvg,zoneText} from "./folders.js";
-import {detKindPick,detNeedsLine,detOpen,detRows,detToCam,dl,DW_CODES,DW_SIZE,dwArcHtml,dwC,dwChips,dwClone,
-  dwDetProps,dwDiffRows,dwFineHtml,dwFromUnit,dwHas,dwHelp,dwKindOf,dwNoMax,dwNoMin,dwPwText,dwSec,dwSizeHtml,
-  dwWhenList,facetHit,facetRowsHtml} from "./detectors.js";
+import {detKindPick,detNeedsLine,detOpen,detToCam,dl,DW_CODES,DW_SIZE,dwArcHtml,dwC,dwChips,dwClone,dwDetProps,
+  dwDiffRows,dwFineHtml,dwFromUnit,dwHas,dwHelp,dwKindOf,dwNoMax,dwNoMin,dwPwText,dwSec,dwSizeHtml,dwWhenList,
+  facetHit,facetRowsHtml} from "./detectors.js";
 import {liveFrameHtml,liveSync} from "./video.js";
 import {ACT_ADD,actDeclared,ACTION_KINDS,actionKind,actionLabel,addBarHtml,condRowHtml,ctlKind,detTrig,matchKey,
   refMake,refParts,rnw,rnwSet,RULE_NEW_STEPS,RULE_STARTS,ruleActAdd,ruleArchOpts,ruleClone,ruleDiffLive,ruleEdit,
@@ -1029,8 +976,8 @@ import {an,AN_STEPS,anSet,renderArchNew} from "./storage.js";
 import {addPlan,DEV_STEPS,OBJ_STEPS,paint,planClear,planHeadOpen,planInDrawer,SRV_STEPS,wizObjGrab,
   wizObjShow} from "./device-add.js";
 import {blockedId,busyIds,selMode,selModeSet} from "./shell.js";
-import {bulkScopeNodes,bulkStats,closeBulkModal,mkOp,modelOf,openBulkModal,serverNameOf} from "./bulk-ops.js";
-import {bq,bulkRun} from "./assistant.js";
+import {bulkScopeNodes,closeBulkModal,mkOp,modelOf,openBulkModal,serverNameOf} from "./bulk-ops.js";
+import {bulkRun} from "./assistant.js";
 import {toastAction} from "./queue.js";
 import {CBX_MIN} from "./long-list.js";
 export {dc,DC_COLS_KEY,DC_KEY,DC_SET_K,DC_STEPS,DC_V,dcActKey,dcActNew,dcAll,dcCamToggle,dcCancel,dcCols,dcColsSave,
@@ -1042,8 +989,7 @@ export {dc,DC_COLS_KEY,DC_KEY,DC_SET_K,DC_STEPS,DC_V,dcActKey,dcActNew,dcAll,dcC
   dcSave,dcSet,dcSetBody,dcSetFtHtml,dcSetFtPaint,dcSetHtml,dcSetPlanHtml,dcSetReset,dcSetRows,dcShapes,dcStepGo,
   dcStepKey,dcSteps,dcSummary,dcTemplates,dcTrigs,dcUniverse,dcVirtBase,dcVirtHit,dcVirtModel,dcVirtNode,dcVirtRoot,
   dcVirtSoon,dcWhatFilter,dcWhatType,dcWhy,dcZoneCopy,dcZoneEnter,dcZoneNext,dcZoneOf,dcZonePick,dcZoneSet,
-  dcZoneTargets,detCams,detCreateOpen,detNeedsLineKind,dz,dzAsk,dzAskEnd,dzAskPrev,dzBarHtml,dzCopy,dzCopyApply,
-  dzCopyScope,dzDrafted,dzEnd,dzFromSel,dzGo,dzNext,dzOn,dzPrev,dzSameShape,dzSave,dzSaveNext,dzSet,dzStart,dzZone,
+  dcZoneTargets,detCams,detCreateOpen,dz,dzAsk,dzDrafted,dzEnd,dzFromSel,dzGo,dzOn,dzSave,dzSet,dzStart,
   renderDetCreate,WZ_SECRET,WZ_SIZES,wzBarHtml,wzCancel,wzCancelQuiet,wzClose,WZD,wzdAdd,wzDock,wzDockFlash,wzDocks,
   wzDrop,wzErrSum,wzFit,wzFitSt,wzFootHtml,wzKey,wzMem,wzPack,wzPaintBm,wzPaintDr,wzPeek,wzResume,wzSave,wzSize,
   wzStart,wzToolsHtml};

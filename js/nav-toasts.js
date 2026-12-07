@@ -356,7 +356,6 @@ function escapeLayer(){
   if(l)l.off();
 }
 function closeJump(){document.getElementById("jump").classList.remove("open")}
-function openJump(){document.getElementById("jump").classList.add("open");setTimeout(()=>document.getElementById("jq").focus(),50);jumpList()}
 function jumpType(){typeLater("jq",jumpList,!(document.getElementById("jq")?.value||"").trim())}
 function jumpList(){const q=(document.getElementById("jq")||{value:""}).value.toLowerCase(),list=document.getElementById("jlist");if(!list)return;
   if(!q){list.innerHTML=`<div class="srh">Недавние</div>`+recent.map(id=>{const f=find(id);if(!f)return"";const top=jumpScope(f.n);
@@ -364,7 +363,6 @@ function jumpList(){const q=(document.getElementById("jq")||{value:""}).value.to
   const r=[];walkAll(n=>{if(handOf(n,"det"))return;const hay=[n.short,n.name,n.ip,n.vendor,n.model,LB[n.type],n.subtype&&IPSUB[n.subtype]].filter(Boolean).join(" ").toLowerCase();if(hay.includes(q))r.push(n)});
   list.innerHTML=`<div class="srh">${r.length} результатов</div>`+r.slice(0,40).map(n=>{const top=jumpScope(n),p=path(n.id).slice(0,-1).map(x=>x.name).join(" / ");
     return `<div class="res" ${onEv("click",["jumpTo",`${n.id}`])}><span>${treeIconHtml(n)}</span><div style="flex:1;min-width:0"><div>${!handOf(n,"server")&&n.short!=null&&n.short!==""?`${n.short}. `:""}${n.name}</div><div class="pth">${handOf(n,"domain")||n.type==="unalloc"?LB[n.type]:`${top.name}${p?" / "+p:""} · ${LB[n.type]}`}</div></div></div>`}).join("")}
-function searchAll(q){if(q.length<2)return[];const r=[];walkAll(n=>{if(handOf(n,"det"))return;const hay=[n.short,n.name,n.ip,n.vendor,n.model,LB[n.type],n.subtype&&IPSUB[n.subtype]].filter(Boolean).join(" ").toLowerCase();if(hay.includes(q))r.push(n)});return r}
 // ── Тосты — стопка по образцу кита (§2.15b) ─────────────────────────────────
 // Сообщения стоят по центру над содержимым, новое — внизу. Видны два новых, остальные — строкой «ещё N».
 // Тот же текст не плодит тост: у существующего растёт счётчик «×N», отсчёт 2 с идёт заново, и тост
@@ -571,13 +569,6 @@ function setTheme(v){
   const sel=document.getElementById("themeSel");if(sel)sel.value=v==="light"?"light":"dark";
   if(suiFrame?.ready)suiPost("theme",{theme:suiTheme()});
 }
-function contextServer(){
-  const f=find(sel);if(!f)return null;
-  if(handOf(f.n,"domain")||f.n.type==="unalloc")return null;
-  const s=handOf(f.n,"server")?f.n:srv(sel);
-  if(!s||!handOf(s,"server")||isUnallocated(s.id))return null;
-  return s;
-}
 // Нагрузка показывается на странице своего сервера, а не в шапке: там она
 // подписана именем сервера и не опрашивается, пока её никто не смотрит.
 function syncHeaderLoad(){}
@@ -739,10 +730,6 @@ function hiddenByFilterNoteHtml(){
   return`<div class="nt" style="margin-bottom:12px">${i18n("Текущие фильтры скрывают объект. Сейчас дерево не показывает его.")}
     <button class="lk lk-act" style="margin-left:6px" ${onEv("click",["resetAllFilters"])}>${i18n("Сбросить фильтры")}</button></div>`;
 }
-function syncSelectionOld(){
-  const KEEP=["domain","unalloc","server","folder","archive","norec","nofolder","gpu","det","found","founddev"];
-  const f=find(sel);if(!f||(!typeIn(f.n,KEEP)&&!selfInView(f.n))){const hit=firstMatching();if(hit){selSet(hit.id);tabSet("gen")}}
-}
 function applyFiltersFromState(){
   treeMatchCache.clear();searchMatchCache.clear();updateFiltChrome();renderTree();gear();
 }
@@ -865,23 +852,6 @@ function typeCount(t){
   });
   return n;
 }
-function typesWithObjects(){
-  return(TYPE_FILTERS[slice]||[]).filter(([t])=>typeFilts.has(t)||typeCount(t)>0);
-}
-function visibleTypes(){
-  const all=typesWithObjects();
-  if(typesExpanded||all.length<=TYPE_PREVIEW)return all;
-  const shown=all.slice(0,TYPE_PREVIEW),ids=new Set(shown.map(x=>x[0]));
-  all.forEach(t=>{if(typeFilts.has(t[0])&&!ids.has(t[0])){shown.push(t);ids.add(t[0])}});
-  return shown;
-}
-function toggleTypesMore(e){
-  if(e)e.stopPropagation();
-  if(typesExpanded)return;
-  typesExpandedSet(true);
-  refreshFiltPop(false);
-  requestAnimationFrame(()=>placeFiltPop());
-}
 function refreshFiltPop(keepScroll){
   const tEl=document.getElementById("filtTypes");
   const tScroll=keepScroll&&tEl?tEl.scrollTop:0;
@@ -890,34 +860,6 @@ function refreshFiltPop(keepScroll){
     if(keepScroll){const ft=document.getElementById("filtTypes");if(ft)ft.scrollTop=tScroll}
     placeFiltPop();
   });
-}
-// Взаимоисключений между статусами больше нет: они складываются, а не спорят.
-function statusFiltAllowed(){return true}
-function pruneStatusFilts(){}
-function toggleTypeFilt(id,e){
-  if(e)e.stopPropagation();
-  if(typeFilts.has(id))typeFilts.delete(id);
-  else{
-    if(id==="server"){
-      typeFilts.clear();
-      statusFilts.delete("on");
-      statusFilts.delete("off");
-      statusFilts.delete("license");
-    }else typeFilts.delete("server");
-    typeFilts.add(id);
-  }
-  pruneStatusFilts();
-  applyFiltersFromState();refreshFiltPop(true);
-}
-function toggleSearchField(id,e){
-  if(e)e.stopPropagation();
-  if(searchFields.has(id))searchFields.delete(id);else searchFields.add(id);
-  applyFiltersFromState();refreshFiltPop(true);
-}
-function toggleTreeTag(id,e){
-  if(e)e.stopPropagation();
-  if(treeTags.has(id))treeTags.delete(id);else treeTags.add(id);
-  updateFiltChrome();renderTree();refreshFiltPop(true);
 }
 function resetAllFilters(){
   if(asstPick)asstPickDrop();
@@ -1127,8 +1069,8 @@ import {_lastAppSet,app,appSet,asideW,dirtySet,domainFilter,domainPop,domainPopS
   group,i18n,ic,IPSUB,LB,locName,logCats,lu,onEv,onReg,open,recent,rule,ruleSet,SEARCH_FIELDS,searchFields,
   searchMatchCache,sel,selFolder,selSet,setGroupAll,slice,SLICE_SW,sliceGroups,sliceIcon,sliceLabel,sliceSet,
   slicesFor,STATUS_FILTERS,statusFilts,strictIdSearch,strictIdSearchSet,syncViews,sysOpts,sysSet,tabSet,TREE_LAYOUTS,
-  treeAnchorSet,treeMatchCache,treeQ,treeQSet,treeSel,treeTags,TYPE_FILTERS,TYPE_PAUSE_MS,TYPE_PREVIEW,typeAtPause,
-  typeDrop,typeFilts,typeFlush,typeLater,typePending,typesExpanded,typesExpandedSet} from "./boot.js";
+  treeAnchorSet,treeMatchCache,treeQ,treeQSet,treeSel,TYPE_FILTERS,TYPE_PAUSE_MS,typeAtPause,typeDrop,typeFilts,
+  typeFlush,typeLater,typePending} from "./boot.js";
 import {API,can,domains,handCam,handOf,handScreen,INFRA_SCREENS,isSchemaNode,KINDS,partNoteHtml,schemaOf,servers,
   typeIn} from "./data-kinds.js";
 import {hwAddFound,hwEnsure,nodeFieldOff,problemText,schemaSearchText,treeKeepQ} from "./schema-forms.js";
@@ -1137,7 +1079,7 @@ import {appEnsureShown,appLabel,appsShown,appVisible,arch,archById,archDomain,ar
   deviceDomain,flatFolders,folderById,folderDomain,folderFullName,folderPath,folderPathName,foldersOfDevice,gpuNode,
   journalLoad,licLoad,licLoaded,logLoaded,matchesDomain,nofolderNode,rules,serverArchives,serverGpu,
   walkFolders} from "./system-model.js";
-import {autoFull,autoFullP,cam,domainOf,expRefEnsure,find,findMemo,ipsrvOwnerNode,isUnallocated,norecNode,path,srv,
+import {autoFull,autoFullP,cam,domainOf,expRefEnsure,find,findMemo,ipsrvOwnerNode,norecNode,path,srv,
   walkAll} from "./automation-server.js";
 import {cardBase,cardDraft,cardDraftSet,cardFootRaf,cardFootRafSet,cardFootRefresh} from "./drafts.js";
 import {clearGearFilters,DEV_ERR,devErrIc,hasNoSignal,jumpScope,matchesStatus,pushRecent,
@@ -1172,21 +1114,20 @@ import {asstClose,asstDockOpen,asstFromSearch,asstHist,asstHistToggle,PROMPT,pro
 import {HW_NOT_DEVICE} from "./queue.js";
 export {applyFiltersFromState,applyStrictIdFilter,appSel,appSwitchHtml,aside,asideAdd,askAddWithoutCredentials,
   askConfirm,ASST_Q,autoExpand,bmBackdrop,choiceMenuKey,clearFilterTag,clearTreeQ,clearTreeSel,closeConfirm,
-  closeDomainPop,closeFiltPop,closeJump,closeTreeCtx,closeUserMenu,confirmCancelCb,confirmOkCb,contextServer,
-  countFiltered,credentialsWarnHtml,crumbsHtml,crumbsMenu,crumbTitle,displayNameHtml,domainMenuKey,domainPopHtml,
-  ESC_LAYERS,escapeLayer,escHtml,escLayerAdd,expandSubtree,fieldText,filtChromePaint,filterTags,filtHitCount,
-  filtHitIds,filtPopHtml,firstFolderOf,firstMatching,fitCrumbs,fromWrongLayout,goApp,goClick,goClose,goHits,goInput,
-  goKey,goNav,goNavSet,goNet,goNetFor,goNetQ,goNetQSet,goNetT,goPick,goRowHtml,goSearch,goSel,goSoonFlush,goSoonV,
-  goTargets,goType,goTypeRun,goTypeSoon,hasActiveFilters,hiddenByFilterNoteHtml,hlText,jumpList,jumpMemo,
-  jumpNodeTarget,jumpSources,jumpToNode,jumpType,LAYOUT_EN,LAYOUT_MAP,LAYOUT_RU,mainHd,matchesSearch,matchesText,
-  matchWords,missingDeviceCredentials,missingManualCredentials,normText,objectTitle,onDomainOutside,onFiltOutside,
-  onUserOutside,openJump,placeChoicePop,placeDomainPop,placeFiltPop,placeUserMenu,pruneStatusFilts,queryVariants,
-  queryWords,qval,RAIL_KEY,railHidden,refreshFiltPop,registerJumpSource,renderDomainMenu,renderRail,resetAllFilters,
-  runConfirmOk,searchAll,searchHitFields,searchScopeFields,sectionLoad,selectionHiddenByFilter,setApp,setD,setTheme,
-  setTreeQ,skipCredentialsWarn,statusCntFull,statusCntText,statusFiltAllowed,statusMenuKey,syncGoInput,syncHeaderLoad,
-  syncRail,syncSelectionOld,tagsHtml,toast,TOAST_MS,TOAST_SHOWN,toastDrop,toastHost,toastList,toastPaint,toastSet,
-  toggleFiltPop,toggleRail,toggleSearchField,toggleTheme,toggleTreeTag,toggleTypeFilt,toggleTypesMore,toggleUserMenu,
-  treeShownKeys,typeCount,typesWithObjects,updateFiltChrome,visibleTypes,walkSliceObjects,wizOpen};
+  closeDomainPop,closeFiltPop,closeJump,closeTreeCtx,closeUserMenu,confirmCancelCb,confirmOkCb,countFiltered,
+  credentialsWarnHtml,crumbsHtml,crumbsMenu,crumbTitle,displayNameHtml,domainMenuKey,domainPopHtml,ESC_LAYERS,
+  escapeLayer,escHtml,escLayerAdd,expandSubtree,fieldText,filtChromePaint,filterTags,filtHitCount,filtHitIds,
+  filtPopHtml,firstFolderOf,firstMatching,fitCrumbs,fromWrongLayout,goApp,goClick,goClose,goHits,goInput,goKey,goNav,
+  goNavSet,goNet,goNetFor,goNetQ,goNetQSet,goNetT,goPick,goRowHtml,goSearch,goSel,goSoonFlush,goSoonV,goTargets,
+  goType,goTypeRun,goTypeSoon,hasActiveFilters,hiddenByFilterNoteHtml,hlText,jumpList,jumpMemo,jumpNodeTarget,
+  jumpSources,jumpToNode,jumpType,LAYOUT_EN,LAYOUT_MAP,LAYOUT_RU,mainHd,matchesSearch,matchesText,matchWords,
+  missingDeviceCredentials,missingManualCredentials,normText,objectTitle,onDomainOutside,onFiltOutside,onUserOutside,
+  placeChoicePop,placeDomainPop,placeFiltPop,placeUserMenu,queryVariants,queryWords,qval,RAIL_KEY,railHidden,
+  refreshFiltPop,registerJumpSource,renderDomainMenu,renderRail,resetAllFilters,runConfirmOk,searchHitFields,
+  searchScopeFields,sectionLoad,selectionHiddenByFilter,setApp,setD,setTheme,setTreeQ,skipCredentialsWarn,
+  statusCntFull,statusCntText,statusMenuKey,syncGoInput,syncHeaderLoad,syncRail,tagsHtml,toast,TOAST_MS,TOAST_SHOWN,
+  toastDrop,toastHost,toastList,toastPaint,toastSet,toggleFiltPop,toggleRail,toggleTheme,toggleUserMenu,treeShownKeys,
+  typeCount,updateFiltChrome,walkSliceObjects,wizOpen};
 // ── Нужны при загрузке этого файла: перенесены при разрезе (tools/split_map.json). Ниже код не добавлять ──
 // Корневые устройства лежат в общем пуле, вложенные — под родительским объектом
 function clearTreeSel(){

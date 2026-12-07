@@ -117,9 +117,6 @@ function editError(id,f,v){
   if(n&&handOf(n,"domain")&&f==="name")return domainNameError(v,id);
   return"";
 }
-function editErrors(){
-  return Object.keys(edits).map(k=>{const[id,f]=splitEditKey(k);return editError(id,f,edits[k])}).filter(Boolean);
-}
 function onEditInput(el,id,f){
   edits[editKey(id,f)]=el.value;
   const err=editError(id,f,el.value);
@@ -134,17 +131,6 @@ function fldEdit(label,id,f,cur,tp="text"){
     <input type="${tp}" class="${err?"bad":""}" value="${escHtml(v??"")}" ${onEv("input",["onEditInput",onEv.el,`${id}`,`${f}`])}>
     <div class="fld-err">${escHtml(err)}</div></div>`;
 }
-function saveEdits(){
-  const errs=editErrors();
-  if(errs.length){toast(errs[0]);return}
-  Object.keys(edits).forEach(k=>{
-    const[id,f]=splitEditKey(k),n=find(id)?.n;
-    if(n)n[f]=typeof edits[k]==="string"?edits[k].trim():edits[k];
-  });
-  editClear();treeMatchCache.clear();searchMatchCache.clear();
-  setD(false);paint();toast("Сохранено");
-}
-function cancelEdits(){editClear();setD(false);paint();toast("Отменено")}
 
 // ── Карточка объекта: черновик → план ─────────────────────────────────────
 // Одна модель применения на всё «Оборудование»: карточка одного объекта, как
@@ -958,15 +944,15 @@ import {closeBulkModal,mkOp,openBulkModal} from "./bulk-ops.js";
 import {bq} from "./assistant.js";
 import {apiQueue,cardApiItems,delRefuse,isApiTarget,keyToApi,opKey,pendingDelHas,planMergeLead,retryOk,scheduleDelete,
   startQueue} from "./queue.js";
-export {addDomain,ARCHX_DIFF_F,archxDiffText,cancelEdits,canDeleteDomain,CARD_FLD_PROP,CARD_PROP,CARD_PW_FLD,
-  CARD_SKIP,cardApply,cardApplyBlock,cardApplyCheck,cardApplyHeld,cardBase,cardBaseSet,cardClone,cardDiff,
-  cardDiffNode,cardDiffSet,cardDraft,cardDraftForget,cardDraftSet,cardEditBlock,cardEnsureBase,cardFld,cardFldOrig,
-  cardFldVal,cardFmt,cardFolders,cardFootHtml,cardFootRaf,cardFootRafSet,cardFootRefresh,cardLeaveAsk,
-  cardLeaveNeedsAsk,cardOpFailHtml,cardOpFailOff,cardPlan,cardPlanBlock,cardPlanOpen,cardPlanReopen,
-  cardPlanValidateRows,cardReset,cardRestore,cardRestoreNode,cardSetFolders,cardSrvKeep,cardSrvTake,createDomain,
-  deleteDomain,domainById,domainDeviceCount,domainFolderCount,domainNameError,domainNameRule,domainNameTaken,
-  DRAFT_KEY,DRAFT_SECRET,draftAllBusy,draftAllPlanOpen,draftAllRows,draftApplyAll,draftCount,draftDelNote,
-  draftDelSentence,draftFor,draftGoneAfter,draftKeepAfter,draftKeepBefore,draftLive,draftLostAfter,draftOthersHtml,
-  draftOwn,draftPark,draftRestore,draftSave,draftSecret,draftsParked,draftUnpark,editClear,editError,editErrors,
-  editKeepDrafts,editKey,edits,editVal,fldEdit,freeDomainName,hwReloading,hwReloadingSet,onEditInput,saveEdits,
-  splitEditKey,TAB_DRAFT,VOL_SRV_DIRTY,volsDiffRows,volSrvMark,volSrvRefresh,withDraft};
+export {addDomain,ARCHX_DIFF_F,archxDiffText,canDeleteDomain,CARD_FLD_PROP,CARD_PROP,CARD_PW_FLD,CARD_SKIP,cardApply,
+  cardApplyBlock,cardApplyCheck,cardApplyHeld,cardBase,cardBaseSet,cardClone,cardDiff,cardDiffNode,cardDiffSet,
+  cardDraft,cardDraftForget,cardDraftSet,cardEditBlock,cardEnsureBase,cardFld,cardFldOrig,cardFldVal,cardFmt,
+  cardFolders,cardFootHtml,cardFootRaf,cardFootRafSet,cardFootRefresh,cardLeaveAsk,cardLeaveNeedsAsk,cardOpFailHtml,
+  cardOpFailOff,cardPlan,cardPlanBlock,cardPlanOpen,cardPlanReopen,cardPlanValidateRows,cardReset,cardRestore,
+  cardRestoreNode,cardSetFolders,cardSrvKeep,cardSrvTake,createDomain,deleteDomain,domainById,domainDeviceCount,
+  domainFolderCount,domainNameError,domainNameRule,domainNameTaken,DRAFT_KEY,DRAFT_SECRET,draftAllBusy,
+  draftAllPlanOpen,draftAllRows,draftApplyAll,draftCount,draftDelNote,draftDelSentence,draftFor,draftGoneAfter,
+  draftKeepAfter,draftKeepBefore,draftLive,draftLostAfter,draftOthersHtml,draftOwn,draftPark,draftRestore,draftSave,
+  draftSecret,draftsParked,draftUnpark,editClear,editError,editKeepDrafts,editKey,edits,editVal,fldEdit,
+  freeDomainName,hwReloading,hwReloadingSet,onEditInput,splitEditKey,TAB_DRAFT,VOL_SRV_DIRTY,volsDiffRows,volSrvMark,
+  volSrvRefresh,withDraft};

@@ -740,7 +740,6 @@ const RULE_WRITE_DEF={enabled:true,logOnly:false,logOnlySince:null,start:"event"
 const ASST_DOOR={scenarios:"/rules",schedules:"/schedules"};
 const ASST_ONLY_NEW="План только создаёт расписание. Изменений нет";
 const ASST_TABLE={scenarios:["Новое правило","Правило"],schedules:["Новое расписание","Расписание"]};
-const asstOmit=(o,...k)=>Object.fromEntries(Object.entries(o).filter(([x])=>!k.includes(x)));
 // День записи в поясе системы: logOnlySince — дата, момент записи в поле не помещается
 const asstDay=iso=>localStamp(iso).slice(0,10);
 // Новое правило: включённое — только наблюдает, что бы ни пришло в плане; просили выключенным — выключенное
@@ -1286,10 +1285,10 @@ export {asst,ASST_CODE_KEY,ASST_DOOR,ASST_DRAFT,ASST_END,ASST_FILE_MAX,ASST_FILE
   asstHeadHtml,asstHeadSync,asstHist,asstHistHtml,asstHistSet,asstHistToggle,asstHoldSecret,asstInput,asstItemHtml,
   asstKey,asstLayout,asstLearnHtml,asstLearnLinks,asstLiveItems,asstLiveWas,asstLoad,asstMic,asstMicBtnHtml,
   asstMicCtor,asstMicDrop,asstMicOn,asstMicPress,asstMicStart,asstMicStop,asstMode,asstModeChanged,asstModeSet,
-  asstNewChat,asstNewPress,asstNewRule,asstOmit,asstOpen,asstOutside,asstPlanDone,asstPlanDraft,asstPlanDrop,
-  asstPlanHtml,asstPlanOpen,asstPlanToTree,asstPlanTreeNote,asstPos,asstPreferred,asstRefsOf,asstRefsPut,asstRender,
-  asstResultHtml,asstRulesApply,asstRulesHtml,asstRulesLoad,asstRulesViews,asstRuleView,asstSave,asstScrollEnd,
-  asstSecret,asstSecretAdd,asstSeen,asstSend,asstSendText,asstSeq,asstServiceError,asstServiceFail,asstServiceTurn,
+  asstNewChat,asstNewPress,asstNewRule,asstOpen,asstOutside,asstPlanDone,asstPlanDraft,asstPlanDrop,asstPlanHtml,
+  asstPlanOpen,asstPlanToTree,asstPlanTreeNote,asstPos,asstPreferred,asstRefsOf,asstRefsPut,asstRender,asstResultHtml,
+  asstRulesApply,asstRulesHtml,asstRulesLoad,asstRulesViews,asstRuleView,asstSave,asstScrollEnd,asstSecret,
+  asstSecretAdd,asstSeen,asstSend,asstSendText,asstSeq,asstServiceError,asstServiceFail,asstServiceTurn,
   asstServiceTurnSet,asstServiceUrl,asstServiceUrlOf,asstSet,asstSetHtml,asstState,asstSvcHtml,asstSwitch,
   asstThreadHtml,asstToExport,asstToggle,asstToStub,asstUnitKind,asstVal,asstValText,asstVariant,asstVariantSet,
   asstWhen,asstWhenAt,asstWidth,asstWidthClamp,asstWidthSet,asstWorld,asstWriteBody,bq,bqSet,bqTimer,bqTimerSet,

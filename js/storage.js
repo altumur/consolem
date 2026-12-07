@@ -395,13 +395,6 @@ function edgePatch(id,set,done,quiet){
   gear();
   return Promise.resolve(true);
 }
-function edgePatchNow(id,set,done,quiet){
-  const st=find(id)?.n;if(!st)return Promise.resolve();
-  return API.patch(`/units/${id}`,{properties:{replication:set}},hwVer.get(id))
-    .then(u=>{hwApplyUnit(u);return edgeRefresh(edgeCams(st).map(c=>c.id))})
-    .then(()=>{if(done)done();gear();return true})
-    .catch(e=>{if(!quiet)toast(problemText(e));gear();return false});
-}
 function edgePull(id,from,to){
   const st=find(id)?.n,a=Date.parse(from),b=Date.parse(to);if(!st)return;
   if(!(b>a)){toast(i18n("Конец периода должен быть позже начала."));return}
@@ -631,11 +624,6 @@ function eoHtml(n){
   const foot=`<p class="sub" style="margin-top:10px">${i18n("Чтобы изменить репликацию, нажать на камеру: откроется её встроенное хранилище. У камер регистратора хранилище одно — диск регистратора.")}</p>`;
   return card(title,intro+listSearchHtml("eo:"+n.id,"Камера, регистратор или сервер…")+scope+legend+tbl+foot);
 }
-function camRecSelectHtml(n){
-  const has=replicaSources(n,camArchs(n)[0]||{arch:n.arch}).length>0,cur=n.rec||"none";
-  return `<div><label>${i18n("Режим")}</label><select ${onEv("change",["setCamRec",`${n.id}`,onEv.value])}>${
-    recModes().map(([v,l])=>`<option value="${v}" ${cur===v?"selected":""} ${v==="replica"&&!has?"disabled":""}>${i18n(l)}</option>`).join("")}</select></div>`;
-}
 function ipsrvCameras(n){return(n?.devices||[]).filter(d=>handCam(d))}
 const CLOUD_REGIONS={s3:["eu-central-1","eu-west-1","us-east-1","us-west-1","ap-southeast-1"],wasabi:["eu-central-1","eu-west-1","us-east-1","us-west-1"],
   huawei:["ru-moscow-1","ap-southeast-1","cn-north-4"],lyve:["us-east-1","us-west-1","eu-west-1"]};
@@ -801,9 +789,6 @@ function spTitle(mode,sid){
 function spBtn(spec){
   if(spec.src==="nas"?!kindActionOn(spec.kind,"listFolders"):!spHas())return"";
   return`<button type="button" class="btn s" data-sp-btn${spec.key?` data-sp-k="${escHtml(spec.key)}"`:""} data-tip="${escHtml(spTitle(spec.mode,spec.sid))}" ${onEv("pointerdown",["spOpen",onEv.el,spec])} ${onEv("click",["spOpen",onEv.el,spec])}>${i18n("Обзор…")}</button>`;
-}
-function spFieldHtml(label,key,val,input,spec,extra=""){
-  return`<div><label>${i18n(label)}</label><div class="gb-in"><input data-sp="${escHtml(key)}" value="${escHtml(val||"")}" ${input} ${extra}>${spBtn(spec)}</div></div>`;
 }
 function spServers(){return servers.filter(s=>!isUnallocated(s.id))}
 function spInp(){const p=SP;if(!p)return null;return p.inp?.isConnected?p.inp:document.querySelector(`[data-sp="${CSS.escape(p.key)}"]`)}
@@ -1946,24 +1931,11 @@ function camArchRowSet(id,i,k,v){
   if((k==="rec"||k==="arch")&&camRecGaps(n).some(g=>!gapsWas.has(g.k)))camRecFlashOn(n.id);   // моргает только новое предупреждение
   treeMatchCache.clear();searchMatchCache.clear();setD(true);paint();
 }
-function camArchSelectHtml(n){
-  return `<div><label>${i18n("Архив")}</label><select ${onEv("change",["setCamArch",`${n.id}`,onEv.value])}><option value="" ${!n.arch?"selected":""}>${i18n("Не задан")}</option>${
-    archChoicesFor(n).map(a=>`<option value="${a.id}" ${a.id===n.arch?"selected":""}>${escHtml(locName(a))}</option>`).join("")}</select></div>`;
-}
 function setCamRec(id,v){
   const f=find(id);if(!f)return;
   f.n.rec=v;
   if(v!=="none"&&!f.n.arch){pinCamServer(f.n);f.n.arch=archChoicesFor(f.n)[0]?.id||null;bindArchServer(f.n)}
   camReplicaSync(f.n);
-  treeMatchCache.clear();searchMatchCache.clear();setD(true);paint();
-}
-function setCamArch(id,v){
-  const f=find(id);if(!f)return;
-  pinCamServer(f.n);
-  f.n.arch=v||null;
-  if(!v)f.n.rec="none";
-  else if(!f.n.rec||f.n.rec==="none")f.n.rec="always";
-  bindArchServer(f.n);
   treeMatchCache.clear();searchMatchCache.clear();setD(true);paint();
 }
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
@@ -1972,8 +1944,8 @@ onReg({addArchive,addVolume,anCheck,anGo,anNasPath,anPath,anPickFound,anPut,anSe
   camRecDetGo,camRecMotionFix,camRecRuleNew,camRecSchedPick,camRecSchOpen,camRecSet,createArchive,deleteArchive,
   deleteVolume,edgeArchBulk,edgeArchPickAll,edgeArchPickToggle,edgeOpen,edgeRulesGo,edgeStorage,eoFacet,eoFacetClear,
   eoFacetMore,eoRetry,nasPathLive,rwChip,rwClose,rwSave,rwScanDel,rwScanNew,rwSet,rwWatchDel,rwWatchEdit,
-  rwWatchToggle,setCamArch,setCamRec,spCancel,spChoose,spField,spFieldKey,spKey,spNetIn,spOpen,spOpenRow,spQ,
-  spRefresh,spRow,spServer,spType,spUp,volSet});
+  rwWatchToggle,spCancel,spChoose,spField,spFieldKey,spKey,spNetIn,spOpen,spOpenRow,spQ,spRefresh,spRow,spServer,
+  spType,spUp,volSet});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {app,detSelSet,dirtySet,i18n,ic,locName,lu,onEv,onFn,onListen,onReg,onStart,open,rule,searchMatchCache,sel,
   selSet,tab,tabSet,treeMatchCache,TYPE_PAUSE_MS,uiLang} from "./boot.js";
@@ -2014,7 +1986,7 @@ import {actDeclared,ACTION_KINDS,refMake,refNodes,RULE_TPL,ruleClone,ruleGoRule,
   ruleTplDeclared,startDeclared} from "./rules.js";
 import {ruleGoApp,schBlank,schById,schDlgOpen,SCHEDS,schEmpty,schText} from "./schedules-modes.js";
 import {ACC_ME,accMenuOpen} from "./access-roles.js";
-import {REC_MODES_ALL,recModes,recModesOf} from "./found-filter.js";
+import {REC_MODES_ALL,recModesOf} from "./found-filter.js";
 import {paint} from "./device-add.js";
 import {busyRefuse} from "./shell.js";
 import {closeBulkModal,openBulkModal} from "./bulk-ops.js";
@@ -2025,30 +1997,29 @@ export {addArchive,addVolume,an,AN_STEPS,anArchive,anBarHtml,anBlock,anBlockKind
   archDaysText,archForeignReason,archiveToUnit,archLiveVols,archNewCancel,archObjectFiles,archReach,archRowChoices,
   autoRulesOn,av,avBlock,avClose,avCreate,avDefault,avFootHtml,avList,avNas,avNasPath,avOpen,avPaint,avPath,avPick,
   avSrc,avToPlan,avVol,CAM_REC_START,camArchRowAdd,camArchRowAsk,camArchRowDel,camArchRowMenu,camArchRowSet,
-  camArchsCardHtml,camArchSelectHtml,camAutoDets,camIsMotionDet,camMotionDetEnsure,camRecActOk,camRecAddHtml,
-  camRecDetGo,camRecEvOk,camRecFlash,camRecFlashOn,camRecGap,camRecGapHtml,camRecGaps,camRecHit,camRecModeSet,
-  camRecMotionBind,camRecMotionDets,camRecMotionFix,camRecMotionRules,camRecRuleActs,camRecRuleBody,camRecRuleCreate,
-  camRecRuleEnsure,camRecRuleList,camRecRuleName,camRecRuleNew,camRecRuleOk,camRecRulePlanRows,camRecRules,
-  camRecRulesAfter,camRecRulesDrop,camRecRulesHtml,camRecSchedPick,camRecSchOpen,camRecSelectHtml,camRecSet,
-  camRecWhenHtml,camReplicaSync,cardSteps,CLOUD_REGIONS,createArchive,deleteArchive,deleteVolume,delFilesHtml,
-  delFilesKeep,delFilesQuery,delFilesToast,detKindRu,domainArchKinds,EDGE_RESULT,EDGE_RULE_TPL,EDGE_SKIP,
-  EDGE_SKIP_OPTS,EDGE_STATE,EDGE_TYPES,edgeActHits,edgeArchBulk,edgeArchHtml,edgeArchPickAll,edgeArchPickToggle,
-  edgeArchSel,edgeCams,edgeDays,edgeDaysText,edgeEvPend,edgeEvT,edgeFresh,edgeFreshAt,edgeGapText,edgeHm,edgeIsNvr,
-  edgeLeftText,edgeLoad,edgeLoadAll,edgeLoadOwn,edgeLoadRepaint,edgeLoadSet,edgeOfServer,edgeOn,edgeOnEvent,edgeOpen,
-  edgeOwnDone,edgeOwner,edgePatch,edgePatchNow,edgePeriphText,edgePull,edgeRefresh,edgeRep,edgeRepActs,edgeRepLabel,
-  edgeRulesFor,edgeRulesGo,edgeRulesOn,edgeSkip,edgeStat,edgeStatChip,edgeStorage,edgeStorageCardHtml,edgeSummary,
-  edgeTplOk,edgeType,edgeWord,EO_DIMS,EO_STATE,eoDetail,eoFacet,eoFacetClear,eoFacetMore,eoFilt,eoHtml,eoList,
-  eoRepWord,eoRetry,eoRules,eoSel,eoSrv,eoState,FOUND_VOLS,foundAttachText,foundByPath,foundDropErrors,foundEntry,
-  foundLoading,foundOf,foundOn,foundRepaint,foundWait,ipsrvCameras,isoDay,keepFilesOpt,NAS_PATH_RE,nasKey,nasPathBad,
-  nasPathField,nasPathLive,nasPathProblem,nasTakenBy,nasTakenText,protoFirst,protoFound,protoFoundAll,protoFoundLabel,
-  protoFoundNas,protoFoundNote,protoFoundRow,protoFoundWhat,protoLocalEntry,protoNasEntry,protoOtherSrv,protoPathHtml,
-  protoPathLater,protoPathT,protoRecText,protoSrcHtml,protoVolOf,REC_ROW_F,recDepthHtml,recEdge,recMicHtml,
-  recordModeLabel,recRuleOwn,recSchedHtml,recSchedules,renderArchNew,replicaReaches,replicaSources,replicaSrcHtml,
-  replicaStream,ruleStepsOn,rw,RW_KEEP,RW_START,rwArchOpts,rwCardsHtml,rwChip,rwClose,rwCommon,rwEd,rwFail,rwFld,
-  rwInp,rwKinds,rwLoad,rwMaskOpts,rwModal,rwOpen,rwOpt,rwReload,rwSave,rwScanDel,rwScanNew,rwSel,rwSet,rwWatchDel,
-  rwWatchEdit,rwWatchToggle,setCamArch,setCamRec,SP,SP_TYPES,spAbs,spAct,spBtn,spBytes,spCancel,spChoose,spClose,
-  spDate,spErrText,spField,spFieldHtml,spFieldKey,spFocusBack,spHas,spInp,spInto,spIsNet,spJoin,spKey,spLoad,spNameOk,
-  spNetEl,spNetIn,spOpen,spOpenNow,spOpenRow,spPaintAll,spPaintBar,spPaintField,spPaintFoot,spPaintHead,spPaintList,
-  spPaintNet,spPaintSum,spParams,spParentOf,spQ,spQs,spQT,spRefresh,spRow,spRowHtml,spScroll,spSepOf,spServer,
-  spServers,spSet,spShown,spSkeleton,spTarget,spTitle,spType,spUp,spValid,volApply,volDefaults,volDelWhy,
-  volFieldsHtml,volRec,volSavedDisk,volSet,volSpec,volTmp,volToProps,volToUnit};
+  camArchsCardHtml,camAutoDets,camIsMotionDet,camMotionDetEnsure,camRecActOk,camRecAddHtml,camRecDetGo,camRecEvOk,
+  camRecFlash,camRecFlashOn,camRecGap,camRecGapHtml,camRecGaps,camRecHit,camRecModeSet,camRecMotionBind,
+  camRecMotionDets,camRecMotionFix,camRecMotionRules,camRecRuleActs,camRecRuleBody,camRecRuleCreate,camRecRuleEnsure,
+  camRecRuleList,camRecRuleName,camRecRuleNew,camRecRuleOk,camRecRulePlanRows,camRecRules,camRecRulesAfter,
+  camRecRulesDrop,camRecRulesHtml,camRecSchedPick,camRecSchOpen,camRecSet,camRecWhenHtml,camReplicaSync,cardSteps,
+  CLOUD_REGIONS,createArchive,deleteArchive,deleteVolume,delFilesHtml,delFilesKeep,delFilesQuery,delFilesToast,
+  detKindRu,domainArchKinds,EDGE_RESULT,EDGE_RULE_TPL,EDGE_SKIP,EDGE_SKIP_OPTS,EDGE_STATE,EDGE_TYPES,edgeActHits,
+  edgeArchBulk,edgeArchHtml,edgeArchPickAll,edgeArchPickToggle,edgeArchSel,edgeCams,edgeDays,edgeDaysText,edgeEvPend,
+  edgeEvT,edgeFresh,edgeFreshAt,edgeGapText,edgeHm,edgeIsNvr,edgeLeftText,edgeLoad,edgeLoadAll,edgeLoadOwn,
+  edgeLoadRepaint,edgeLoadSet,edgeOfServer,edgeOn,edgeOnEvent,edgeOpen,edgeOwnDone,edgeOwner,edgePatch,edgePeriphText,
+  edgePull,edgeRefresh,edgeRep,edgeRepActs,edgeRepLabel,edgeRulesFor,edgeRulesGo,edgeRulesOn,edgeSkip,edgeStat,
+  edgeStatChip,edgeStorage,edgeStorageCardHtml,edgeSummary,edgeTplOk,edgeType,edgeWord,EO_DIMS,EO_STATE,eoDetail,
+  eoFacet,eoFacetClear,eoFacetMore,eoFilt,eoHtml,eoList,eoRepWord,eoRetry,eoRules,eoSel,eoSrv,eoState,FOUND_VOLS,
+  foundAttachText,foundByPath,foundDropErrors,foundEntry,foundLoading,foundOf,foundOn,foundRepaint,foundWait,
+  ipsrvCameras,isoDay,keepFilesOpt,NAS_PATH_RE,nasKey,nasPathBad,nasPathField,nasPathLive,nasPathProblem,nasTakenBy,
+  nasTakenText,protoFirst,protoFound,protoFoundAll,protoFoundLabel,protoFoundNas,protoFoundNote,protoFoundRow,
+  protoFoundWhat,protoLocalEntry,protoNasEntry,protoOtherSrv,protoPathHtml,protoPathLater,protoPathT,protoRecText,
+  protoSrcHtml,protoVolOf,REC_ROW_F,recDepthHtml,recEdge,recMicHtml,recordModeLabel,recRuleOwn,recSchedHtml,
+  recSchedules,renderArchNew,replicaReaches,replicaSources,replicaSrcHtml,replicaStream,ruleStepsOn,rw,RW_KEEP,
+  RW_START,rwArchOpts,rwCardsHtml,rwChip,rwClose,rwCommon,rwEd,rwFail,rwFld,rwInp,rwKinds,rwLoad,rwMaskOpts,rwModal,
+  rwOpen,rwOpt,rwReload,rwSave,rwScanDel,rwScanNew,rwSel,rwSet,rwWatchDel,rwWatchEdit,rwWatchToggle,setCamRec,SP,
+  SP_TYPES,spAbs,spAct,spBtn,spBytes,spCancel,spChoose,spClose,spDate,spErrText,spField,spFieldKey,spFocusBack,spHas,
+  spInp,spInto,spIsNet,spJoin,spKey,spLoad,spNameOk,spNetEl,spNetIn,spOpen,spOpenNow,spOpenRow,spPaintAll,spPaintBar,
+  spPaintField,spPaintFoot,spPaintHead,spPaintList,spPaintNet,spPaintSum,spParams,spParentOf,spQ,spQs,spQT,spRefresh,
+  spRow,spRowHtml,spScroll,spSepOf,spServer,spServers,spSet,spShown,spSkeleton,spTarget,spTitle,spType,spUp,spValid,
+  volApply,volDefaults,volDelWhy,volFieldsHtml,volRec,volSavedDisk,volSet,volSpec,volTmp,volToProps,volToUnit};

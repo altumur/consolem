@@ -462,7 +462,6 @@ let ruleFireSeq=0;   // запись трассы однозначна по но
 function ruleFireSeqSet(v){return ruleFireSeq=v}
 // Настоящие запуски: пробный запуск (by:"test") журнал пополняет, но запуском не считается.
 function ruleRealFires(id){return(ruleFires[id]||[]).filter(f=>f.by!=="test")}
-function ruleClock(d){const p=n=>String(n).padStart(2,"0");return`${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`}
 // Камера выключена правилом (строка — id правила) с ruleOffAt (время суток, сервер — disabledByRuleAt):
 // записи журнала до этого момента камера ещё работала.
 function ruleOffNow(n,t){return handCam(n)&&typeof n.ruleOff==="string"&&(!t||!n.ruleOffAt||t>=n.ruleOffAt)}
@@ -925,7 +924,7 @@ export {ACC_EMPTY,accDenied,accDeniedSet,accDown,accDownSet,accPolicy,accPolicyL
   gpuNode,isRecording,journalLoad,kindOf,licenses,licErr,licErrSet,licLoad,licLoaded,licLoadedSet,licReady,
   licReadySet,lnkAdopt,lnkAt,lnkBlockHtml,lnkBusy,lnkCancel,lnkEnsure,lnkFinish,lnkHas,lnkHost,lnkLoad,lnkName,
   lnkOnEvent,lnkPaint,lnkResolve,lnkRows,lnkSince,lnkWait,LOG_KIND_RU,logLoaded,matchesDomain,needsMet,nodeDomainId,
-  nofolderId,nofolderNode,pinCamServer,refArchKinds,refArchKindsSet,ruleActs,ruleChecksAbove,ruleChecksFor,ruleClock,
+  nofolderId,nofolderNode,pinCamServer,refArchKinds,refArchKindsSet,ruleActs,ruleChecksAbove,ruleChecksFor,
   ruleCondCheck,ruleDevDown,ruleEventDevices,ruleFireRun,ruleFires,ruleFireSeq,ruleFireSeqSet,ruleItems,ruleListAt,
   ruleOffNow,ruleParsePath,ruleRealFires,ruleRefCovers,ruleRefItems,rules,ruleStepDevices,ruleThenAt,ruleThenList,
   ruleTimeIn,ruleTplCat,ruleTplCheckVars,ruleTplFill,ruleTplNames,ruleTplUnknown,ruleVarsOf,scopedDomains,

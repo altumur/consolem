@@ -1959,7 +1959,6 @@ function vwCounts(v){
 }
 // Потоки камеры: первый — основной, Device.res и Device.fps — это он
 function camStreams(n){return n?.streams?.length?n.streams:[{id:"main",name:"Основной"}]}
-function camStreamName(n,id){return camStreams(n).find(s=>s.id===id)?.name||id}
 const cvCfg=new Map();
 // Сервер принимает это свойство потока: оно есть в схеме вида stream и не только для чтения. Нет — поле остаётся заглушкой
 // страницы (сервер с профилем vms.stream/1 1.1 и раньше)
@@ -1999,10 +1998,10 @@ import {paint} from "./device-add.js";
 import {bulkOpenMenuAt} from "./bulk-ops.js";
 import {cpVal,pendingDelHas,scheduleDelete} from "./queue.js";
 import {CBX_MIN} from "./long-list.js";
-export {archHoldKinds,camStreamName,camStreams,cvCfg,cvSrvOk,eventMs,exp2,EXP_CODEC,EXP_DEF,EXP_HIDE,EXP_OVER,
-  EXP_PART,EXP_PART_CODE,EXP_REF,EXP_REFSet,EXP_STATE,EXP_TAB_OF,EXP_TITLE,expAgain,expAreaReset,expAreaText,
-  expAutoName,expBody,expCal,expCalDay,expCalHtml,expCalLoad,expCalMon,expCamAll,expCamGo,expCamName,expCamsPop,
-  expCamTog,expCancel,expCancelForm,expCheckSoon,expCheckSoonSet,expChk,expChk1,expChkSeq,expChkSet,expChkT,expCrop,
+export {archHoldKinds,camStreams,cvCfg,cvSrvOk,eventMs,exp2,EXP_CODEC,EXP_DEF,EXP_HIDE,EXP_OVER,EXP_PART,
+  EXP_PART_CODE,EXP_REF,EXP_REFSet,EXP_STATE,EXP_TAB_OF,EXP_TITLE,expAgain,expAreaReset,expAreaText,expAutoName,
+  expBody,expCal,expCalDay,expCalHtml,expCalLoad,expCalMon,expCamAll,expCamGo,expCamName,expCamsPop,expCamTog,
+  expCancel,expCancelForm,expCheckSoon,expCheckSoonSet,expChk,expChk1,expChkSeq,expChkSet,expChkT,expCrop,
   expCropCancel,expCropDown,expCropOk,expCropStart,expD,expDays,expDel,expDelRun,expDets,expDraftNew,expDraftOf,
   expDSet,expDurText,expErrHtml,expErrs,expErrText,expFile,expFmt,expFormUI,expFrame,expFromAssist,expFromCam,
   expFromMark,expGo,expGrab,expGrantLoad,expGrantV,expGrantVSet,expGroups,expJobHtml,expJobTitle,expLive,expLoad,

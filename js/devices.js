@@ -5,7 +5,6 @@ function lanSrvTab(n){return!!n&&handOf(n,"server")&&!isUnallocated(n.id)}
 function lanFacetTab(n){return lanSrvTab(n)||lanIsDomain(n)}
 const LAN_REC_LAB={here:"Пишут сюда",free:"Без записи",other:"Пишут в другое"};
 const LAN_BIND_LAB={here:"В папке",free:"Без папки",other:"В другом домене",none:"Нет в системе"};
-const LAN_STATE_ORDER=["работает","нет сигнала","выключен"];
 function lanDims(n){
   const d=[["type","типы",r=>r.tlab]];
   if(lanIsDomain(n))d.push(["srv","серверы",r=>r.srvName]);
@@ -228,9 +227,6 @@ function unallocServersHtml(domainId){
 function deviceFolderNote(id){
   const fs=foldersOfDevice(id);
   return fs.length?fs.map(f=>folderPathName(f.id)).join(", "):i18n("Без папки");
-}
-function folderOptions(selected){
-  return `<option value="">${i18n("— выберите папку —")}</option>`+folderOptionGroups(selected);
 }
 function folderOptionGroups(selected){
   return domains.map(d=>{
@@ -1333,15 +1329,15 @@ export {acfaTableHtml,addAllUnalloc,addDeviceToFolder,addDeviceToFolderPick,addP
   drvChg,drvConds,drvEdgeMerged,drvEditCancel,drvEditDone,drvEditStart,drvEveryProps,drvGroupCardHtml,drvGroupDev,
   drvGroupOf,drvGroupProps,drvGroups,drvHint,drvIf,drvKey,drvMain,drvOn,drvParams,drvPut,drvSchema,drvSchemaGot,
   drvSchemaWait,drvSecsHtml,drvSend,drvSnap,drvSolve,drvSrvVal,drvTabOf,drvTake,drvTarget,drvUnitSchema,drvVal,
-  drvVals,drvValText,ensureFoundWizard,findCamsOnServer,fldLbl,folderOptionGroups,folderOptions,foundCardField,
-  foundCardHtml,foundDeviceCardHtml,foundPlanOpen,GEO_ARROW_PX,GEO_FALLBACK,GEO_LEAFLET,geoAz,geoBusy,geoDlgOpen,
-  geoFootPaint,geoGo,geoLib,geoLim,geoLoadLib,geoMap,geoMapInit,geoNum,geoOff,geoPick,geoQKey,geoRefocus,geoResKey,
-  geoResOpen,geoResShow,geoSearch,geoStart,geoText,IPS_ERR_FLD,IPS_REPL_FLD,ipsCamConnHtml,ipsFa,ipsFaApply,ipsFaCams,
-  ipsFaPaint,ipsFaPick,ipsFaQ,ipsFaSet,ipsFaTog,ipsFolderAsk,ipsFolderNote,ipsFolderPick,ipsGoTab,ipsLim,ipsModeSet,
-  ipsModeWrite,ipsPortLimits,ipsPtz,ipsReplaceBlock,ipsReplaceErr,ipsReplaceOf,ipsReplaceRows,ipsReplaceRun,ipsRgText,
-  ipsSendOn,ipsSrvErr,ipsSrvErrSet,LAN_BIND_LAB,LAN_DOM_PAGE,LAN_REC_LAB,LAN_STATE_ORDER,lanDevEnsure,lanDevRead,
-  lanDims,lanDomDone,lanDomMore,lanDomNoteHtml,lanDomPage,lanDomRead,lanDomState,lanFacetClear,lanFacetMore,
-  lanFacetOn,lanFacetSet,lanFacetTab,lanFacetVals,lanIpsrvs,lanNoCamHtml,lanPrime,lanReset,lanSrvTab,micTypeFieldHtml,
-  micTypeProp,micTypeSrv,micTypeVal,redrawUnalloc,removeDeviceFromFolder,streamsModeOf,streamsModeWrite,swCol,
-  swGroups,tctxWhy,toggleUnallocAll,toggleUnallocPick,unallocAddable,unallocBulkBar,unallocIpBtn,unallocIpFoot,
-  unallocKey,unallocPick,unallocPicked,unallocSel,unallocServersHtml,unallocShown};
+  drvVals,drvValText,ensureFoundWizard,findCamsOnServer,fldLbl,folderOptionGroups,foundCardField,foundCardHtml,
+  foundDeviceCardHtml,foundPlanOpen,GEO_ARROW_PX,GEO_FALLBACK,GEO_LEAFLET,geoAz,geoBusy,geoDlgOpen,geoFootPaint,geoGo,
+  geoLib,geoLim,geoLoadLib,geoMap,geoMapInit,geoNum,geoOff,geoPick,geoQKey,geoRefocus,geoResKey,geoResOpen,geoResShow,
+  geoSearch,geoStart,geoText,IPS_ERR_FLD,IPS_REPL_FLD,ipsCamConnHtml,ipsFa,ipsFaApply,ipsFaCams,ipsFaPaint,ipsFaPick,
+  ipsFaQ,ipsFaSet,ipsFaTog,ipsFolderAsk,ipsFolderNote,ipsFolderPick,ipsGoTab,ipsLim,ipsModeSet,ipsModeWrite,
+  ipsPortLimits,ipsPtz,ipsReplaceBlock,ipsReplaceErr,ipsReplaceOf,ipsReplaceRows,ipsReplaceRun,ipsRgText,ipsSendOn,
+  ipsSrvErr,ipsSrvErrSet,LAN_BIND_LAB,LAN_DOM_PAGE,LAN_REC_LAB,lanDevEnsure,lanDevRead,lanDims,lanDomDone,lanDomMore,
+  lanDomNoteHtml,lanDomPage,lanDomRead,lanDomState,lanFacetClear,lanFacetMore,lanFacetOn,lanFacetSet,lanFacetTab,
+  lanFacetVals,lanIpsrvs,lanNoCamHtml,lanPrime,lanReset,lanSrvTab,micTypeFieldHtml,micTypeProp,micTypeSrv,micTypeVal,
+  redrawUnalloc,removeDeviceFromFolder,streamsModeOf,streamsModeWrite,swCol,swGroups,tctxWhy,toggleUnallocAll,
+  toggleUnallocPick,unallocAddable,unallocBulkBar,unallocIpBtn,unallocIpFoot,unallocKey,unallocPick,unallocPicked,
+  unallocSel,unallocServersHtml,unallocShown};

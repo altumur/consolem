@@ -352,10 +352,6 @@ function resolveBulkName(r,templateKey){
     default:return"";
   }
 }
-function addAllFoundDevices(){
-  selectableDeviceResults().forEach(r=>wizd.devSelected.add(r.id));
-  addSelectedFoundDevices();
-}
 function addSelectedFoundDevices(){
   const list=selectedDeviceResults();if(!list.length){toast("Выберите устройства");return}
   list.forEach(applyFoundAuth);
@@ -3474,11 +3470,11 @@ import {autoRulesOn,camRecMotionRules,camRecRuleCreate,camRecRuleOk,recordModeLa
 import {cpKind,modelOf} from "./bulk-ops.js";
 import {bq} from "./assistant.js";
 import {cp,opKey,toastAction} from "./queue.js";
-export {acfaServerOn,addAllFoundDevices,addFoundDevice,addManualDevice,addPlan,addProbedServers,addrScheme,
-  addSelectedFoundDevices,addSplitBtn,addSplitItems,addSplitMenu,asideDrag,autopopulateIpsrvChildren,catalogHas,
-  catalogModels,catalogOf,catalogVendors,changeManualChannels,changeManualInputs,changeManualType,changeManualVendor,
-  chooseAdd,clearDeviceSelection,cloneIpsrvChildDevices,combo,COMBO_MAX,comboArchHtml,comboArchNote,comboBlur,
-  comboClick,comboClose,comboCommit,comboFind,comboFolderHtml,comboGroupHtml,comboHtml,comboInput,comboKey,comboLabel,
+export {acfaServerOn,addFoundDevice,addManualDevice,addPlan,addProbedServers,addrScheme,addSelectedFoundDevices,
+  addSplitBtn,addSplitItems,addSplitMenu,asideDrag,autopopulateIpsrvChildren,catalogHas,catalogModels,catalogOf,
+  catalogVendors,changeManualChannels,changeManualInputs,changeManualType,changeManualVendor,chooseAdd,
+  clearDeviceSelection,cloneIpsrvChildDevices,combo,COMBO_MAX,comboArchHtml,comboArchNote,comboBlur,comboClick,
+  comboClose,comboCommit,comboFind,comboFolderHtml,comboGroupHtml,comboHtml,comboInput,comboKey,comboLabel,
   comboModelHtml,comboMove,comboOnScroll,comboOpen,comboOptions,comboPick,comboPlace,comboPop,comboRebind,comboRender,
   comboSettle,comboVendorHtml,commitManualDevice,CSV_STATUS_LABELS,csvColMapFromHeader,csvDeviceNode,csvDrop,
   csvFilterFieldHtml,csvImportableRows,csvListHtml,csvPick,csvPickedRows,csvRowFrom,csvRowHasImportRequired,

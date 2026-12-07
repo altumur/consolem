@@ -68,21 +68,6 @@ function listDeviceResults(){
   if(deviceSelectedOnlyActive())return rows.filter(r=>wizd.devSelected.has(r.id));
   return rows;
 }
-function activeTemplateModel(){
-  if(wizd.devMode!=="template"||!wizd.templateId)return"";
-  const tpl=deviceTemplates().find(x=>x.id===wizd.templateId);
-  return tpl?.model||"";
-}
-function deviceProfileFilterNoteHtml(){
-  if(wizd.devMode!=="template"||!wizd.templateId)return"";
-  const selected=deviceTemplates().find(t=>t.id===wizd.templateId);
-  if(!selected)return"";
-  const label=templateCameraLabel(selected);
-  return `<div class="dev-profile-note" role="status">
-    <span>Показаны только результаты, соответствующие выбранному профилю <b>${escHtml(label)}</b>.</span>
-    <button type="button" class="lk lk-act" ${onEv("click",["setDeviceMode","current"])} data-tip="Сбросить профиль при добавлении">Сбросить профиль</button>
-  </div>`;
-}
 function pruneSelectionToVisible(){
   const vis=new Set(visibleDeviceResults().map(r=>r.id));
   [...wizd.devSelected].forEach(id=>{if(!vis.has(id))wizd.devSelected.delete(id)});
@@ -202,7 +187,6 @@ function deviceAddParamsHtml(){
     </div>
   </div>`;
 }
-function updateBulkAuth(key,value){wizd[key]=value}
 function refreshDeviceSearch(){
   if(wizd.devState==="searching")return;
   // Прежний поиск ещё останавливается — новый начнётся после события его конца
@@ -418,14 +402,13 @@ import {catalogModels,comboModelHtml,comboVendorHtml,devFoundArch,faFolder,geoKi
   ipv4Num,isAutoIdentifier,modelWarnHtml,planServerList,planSyncServer,recShowsSched,renderDeviceWizard,rowKind,schOk,
   vendorNorm,wizFiltPaint} from "./device-add.js";
 import {bulkScopeFlip,bulkScopeSnap} from "./bulk-ops.js";
-export {activeTemplateModel,applyFoundAuth,changeFoundVendor,DEV_DIMS,DEV_SCOPE,DEV_SEARCH_CATS,devAddedActionsHtml,
-  devClock,devDoneIcon,devErrSentence,devEventMine,devFacet,devFacetClear,devFacetMore,devFacetOn,devFacetPaint,
-  devFilterBlockHtml,devFilterHot,devGoBtn,devGoIcon,deviceAddModes,deviceAddParamsHtml,deviceFilterMatch,
-  deviceProfileButtonLabel,deviceProfileFilterNoteHtml,deviceSearchWhereHtml,deviceSelectedOnlyActive,
-  deviceWizardTitle,devIpErrors,devRowActions,devRowsBase,devRowsInRange,devRowsSearched,devSchedFlip,
-  devSearchCheckEnd,devSearchEta,devSearchReadEnd,devSearchServers,devStopOnServer,foundConnectionError,
-  foundModelField,foundVendorField,hasLinkedArchive,lanArchFixed,lanArchScope,listDeviceResults,onDeviceFiltOutside,
-  pruneSelectionToVisible,REC_MODES_ALL,recModes,recModesOf,refRecModes,refRecModesSet,refreshDeviceSearch,
-  setDeviceFilter,setDeviceMode,setDeviceSearchWhere,setDeviceSelectedOnly,setDeviceTemplate,setDeviceTplFilter,
-  setDevIp,templateCameraLabel,toggleDeviceFiltPop,toggleDeviceModePop,toggleDeviceSelectedOnly,updateBulkAuth,
-  updateFoundDevice,visibleDeviceResults,wizArchList,wizFoundRow};
+export {applyFoundAuth,changeFoundVendor,DEV_DIMS,DEV_SCOPE,DEV_SEARCH_CATS,devAddedActionsHtml,devClock,devDoneIcon,
+  devErrSentence,devEventMine,devFacet,devFacetClear,devFacetMore,devFacetOn,devFacetPaint,devFilterBlockHtml,
+  devFilterHot,devGoBtn,devGoIcon,deviceAddModes,deviceAddParamsHtml,deviceFilterMatch,deviceProfileButtonLabel,
+  deviceSearchWhereHtml,deviceSelectedOnlyActive,deviceWizardTitle,devIpErrors,devRowActions,devRowsBase,
+  devRowsInRange,devRowsSearched,devSchedFlip,devSearchCheckEnd,devSearchEta,devSearchReadEnd,devSearchServers,
+  devStopOnServer,foundConnectionError,foundModelField,foundVendorField,hasLinkedArchive,lanArchFixed,lanArchScope,
+  listDeviceResults,onDeviceFiltOutside,pruneSelectionToVisible,REC_MODES_ALL,recModes,recModesOf,refRecModes,
+  refRecModesSet,refreshDeviceSearch,setDeviceFilter,setDeviceMode,setDeviceSearchWhere,setDeviceSelectedOnly,
+  setDeviceTemplate,setDeviceTplFilter,setDevIp,templateCameraLabel,toggleDeviceFiltPop,toggleDeviceModePop,
+  toggleDeviceSelectedOnly,updateFoundDevice,visibleDeviceResults,wizArchList,wizFoundRow};

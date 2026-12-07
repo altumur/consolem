@@ -1374,7 +1374,6 @@ function dwBarHtml(){
   return`<span class="dw-live">${dw.freeze?`${lu("pause",12)}${i18n("Стоп-кадр")}`:`<i class="dw-rec"></i>${i18n("Живое видео")}`}</span><b data-dw-clock>${dwClock(dw.T)}</b>`;
 }
 function dwPer(v){dw.per=+v;dw.shown=-1;dwPv("cmp")}
-function dwTsp(v){dw.tsp=+v;gear()}
 function dwSet(id,key,v,el){
   const c=dwC(detNodeOf(id));if(v===""||v==null)return;v=+v;if(!Number.isFinite(v))return;
   // Целые — все значения, кроме долей кадра (размер объекта и ширина номера)
@@ -1741,10 +1740,10 @@ export {camTreeCtx,detAll,detBackCam,detBackSet,detCols,detEnter,detF,detFacet,d
   dwSec,dwSensDef,dwSensUi,dwSet,dwSide,dwSig,dwSilSvg,dwSizeHtml,dwSoon,dwStateHtml,dwSteps,dwStripHtml,dwSubBack,
   dwSubCreate,dwSubCtx,dwSubDel,dwSubFromUnit,dwSubHost,dwSubMenu,dwSubNew,dwSubOf,dwSubOkKey,dwSubOkLoad,dwSubOkOf,
   dwSubOn,dwSubPick,dwSubProps,dwSubsEnsure,dwSubsOk,dwSubStep,dwSubToolDrop,dwSubTreeDel,dwSubTreeOn,dwSubUnits,
-  dwSubX,dwSync,dwThumb,dwTsp,dwVcProps,dwVcSec,dwWhenList,dwWhy,dwXY,facetHit,facetRowsHtml,isSubdetKind,
-  listsTabHtml,LST_COMBO_MS,LST_KINDS,LST_LAT,LST_PL,LST_SRC,LST_T,lstById,lstComboFetch,lstComboRows,lstCount,
-  lstEnsure,lstEnt,lstEntGet,lstEntLast,lstEntNm,lstEntOne,lstEntPath,lstEntriesCard,lstEntriesSrv,lstEntRow,
-  lstEntryOpts,lstEntText,lstKindOfDet,lstKindSet,lstNum,lstOf,lstOn,lstPick,lstPlateKeys,lstRowHtml,lstStore,
-  lstUsers,lstWhen,META_BASE,META_DEF,META_DRAFT,META_LBL,META_UNIT,metaDiffRows,metaDrop,metaPatch,metaQs,metaRebase,
-  metaSaved,metaVal,nn,NN_FILES,NN_PROC,NN_STDK,nnBase,nnCommit,nnD,nnDiffRows,nnFile,nnInit,nnPickText,nnProblem,
-  nnProcName,nnRevert,nnS,nnSlotOf,recExtList,recExtName,scopeBlockHtml,treeDetKinds};
+  dwSubX,dwSync,dwThumb,dwVcProps,dwVcSec,dwWhenList,dwWhy,dwXY,facetHit,facetRowsHtml,isSubdetKind,listsTabHtml,
+  LST_COMBO_MS,LST_KINDS,LST_LAT,LST_PL,LST_SRC,LST_T,lstById,lstComboFetch,lstComboRows,lstCount,lstEnsure,lstEnt,
+  lstEntGet,lstEntLast,lstEntNm,lstEntOne,lstEntPath,lstEntriesCard,lstEntriesSrv,lstEntRow,lstEntryOpts,lstEntText,
+  lstKindOfDet,lstKindSet,lstNum,lstOf,lstOn,lstPick,lstPlateKeys,lstRowHtml,lstStore,lstUsers,lstWhen,META_BASE,
+  META_DEF,META_DRAFT,META_LBL,META_UNIT,metaDiffRows,metaDrop,metaPatch,metaQs,metaRebase,metaSaved,metaVal,nn,
+  NN_FILES,NN_PROC,NN_STDK,nnBase,nnCommit,nnD,nnDiffRows,nnFile,nnInit,nnPickText,nnProblem,nnProcName,nnRevert,nnS,
+  nnSlotOf,recExtList,recExtName,scopeBlockHtml,treeDetKinds};

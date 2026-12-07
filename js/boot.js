@@ -388,7 +388,6 @@ const SYS=new Set(["export","email","sms"]);
 // Типы узлов видов, которые стоят под сервером и не хранилище: динамик сервера, пульт. Заполняет kindsApply по /kinds
 const SRV_SVC_TYPES=new Set();
 const IPSUB={nvr:"NVR / видеорегистратор",io:"I/O (датчики/реле)",sip:"SIP / аудио",mic:"Микрофоны"};
-const CATS={video:{label:"Видео",icon:"◉"},io:{label:"Ввод-вывод",icon:"◇"},integ:{label:"Интеграции",icon:"◎"},svc:{label:"Службы",icon:"⚙"}};
 // Срез отвечает на вопрос «что показываем», группировка — «как разложено».
 // Оси независимы: у камер осмысленны обе раскладки, у ACFA только папки, у
 // служб и серверов только серверы. Новый срез добавляется строкой в пяти
@@ -410,7 +409,6 @@ function normSlice(v){return SLICE_ALIAS[v]||v}
 const GROUP_RU={folder:"По папкам",server:"По серверам"};
 const GROUP_EN={folder:"By folder",server:"By server"};
 const GROUP={...GROUP_RU};
-const GROUP_IC={folder:"folder",server:"server"};
 const GROUP_HINT_RU={kind:"Вид детектора → детекторы",folder:"Домен → папки → объекты",server:"Домен → серверы → камеры, хранилища и службы"};
 const GROUP_HINT_EN={kind:"Detector type → detectors",folder:"Domain → folders → objects",server:"Domain → servers → cameras, storage and services"};
 const GROUP_HINT={...GROUP_HINT_RU};
@@ -420,7 +418,6 @@ const TVIEW={...TVIEW_RU};
 const TVIEW_SW_RU={cam:"Камеры",acfa:"ACFA"};
 const TVIEW_SW_EN={cam:"Cameras",acfa:"ACFA"};
 const TVIEW_SW={...TVIEW_SW_RU};
-const TVIEW_IC={cam:"camera",acfa:"acfa"};
 // Раздел «Сервера»: камеры по серверам записи либо службы серверов
 const SVIEW_RU={cam:"Камеры по серверам",sys:"Службы серверов"};
 const SVIEW_EN={cam:"Cameras by server",sys:"Server services"};
@@ -428,7 +425,6 @@ const SVIEW={...SVIEW_RU};
 const SVIEW_SW_RU={cam:"Камеры",sys:"Службы"};
 const SVIEW_SW_EN={cam:"Cameras",sys:"Services"};
 const SVIEW_SW={...SVIEW_SW_RU};
-const SVIEW_IC={cam:"camera",sys:"svcs"};
 const TF_CAM=[["ipsrv","IP-сервер"],["eventsrc","Источник событий"],["camera","Камера"],["mic","Микрофон"],["spk","Динамик"],["channel","Канал"],["sensor","Датчик"],["relay","Реле"]];
 const TF_ACFA=[["acfa","ACFA-устройства"],["acfa_sensor","Датчики"],["acfa_lock","Замки"],["acfa_fence","Шлейфы"],["relay","Реле"]];
 const TF_SVC=[["email","Email-оповещатели"],["sms","SMS-оповещатели"],["export","Агенты экспорта"]];
@@ -442,7 +438,6 @@ const FIELD_LABELS={name:"Название",short:"Короткое имя",id:"
 const SEARCH_FIELDS_BASE=[["name","Название"],["short","Короткое имя"],["ip","IP"],["vendor","Производитель"],["model","Модель"],["id","ID"]];
 // Поля поиска: поля экрана плюс поля x-search всех видов с подписями из схем (kindsApply)
 const SEARCH_FIELDS=[...SEARCH_FIELDS_BASE];
-const TREE_TAGABLE=new Set(["id","ip","vendor","model"]);
 const TREE_TAG_ORDER=["vendor","model","id","ip"];
 const WIZ={
   video:{view:"cam",label:"Видео",types:[["camera","Камера","Прямое подключение"],["ipsrv-nvr","NVR / IP-сервер","Камеры и каналы под ним"]]},
@@ -678,8 +673,6 @@ const CSV_HEADER_TO_KEY=(()=>{const m={};DEVICE_CSV_SPEC.forEach(([k,l])=>{m[l.t
 // Режим записи из файла: значения консоли и Axxon One («No», «Always», «On motion»), без учёта регистра
 const CSV_RECORD_KEY={"нет":"none","всегда":"always","по движению":"motion","по детектору":"motion","по событию":"motion",none:"none",always:"always",motion:"motion",no:"none","on motion":"motion"};
 function csvRecordKey(v){return CSV_RECORD_KEY[String(v||"").trim().toLowerCase()]||""}
-const propsIpsOpen=new Set();
-const TYPE_PREVIEW=6;
 const typeFilts=new Set(),searchFields=new Set(),treeTags=new Set(["ip"]);
 // Что раскрыто при первом показе, задаёт старт (appReady): данные приходят с сервера
 const open=new Set();
@@ -753,24 +746,24 @@ import {ws} from "./journal.js";
 import {paint,planHeadSync} from "./device-add.js";
 import {promptsMount} from "./assistant.js";
 export {_lastApp,_lastAppSet,app,applyStaticUi,APPS_LIST,appSet,ASIDE_MIN,asideW,asideWidthClamp,asideWidthDefault,
-  BULK_NAME_TEMPLATES,CATS,CHEV_BTN,CHEV_TREE,CSV_HEADER_TO_KEY,CSV_RECORD_KEY,csvRecordKey,defaultDevViewMode,
+  BULK_NAME_TEMPLATES,CHEV_BTN,CHEV_TREE,CSV_HEADER_TO_KEY,CSV_RECORD_KEY,csvRecordKey,defaultDevViewMode,
   DET_SRV_KINDS,detSel,detSelSet,detSrvObj,DEV_VIEW_MODES,DEVICE_CATALOG,DEVICE_CSV_SPEC,DEVICE_MODELS,
   DEVICE_STATUS_LABELS,deviceSearchInterval,deviceSearchIntervalSet,deviceSearchTimer,deviceSearchTimerSet,dirty,
   dirtySet,domainFilter,domainFilterSet,domainPop,domainPopSet,FIELD_LABELS,filtPop,filtPopSet,GROUP,group,GROUP_EN,
-  GROUP_HINT,GROUP_HINT_EN,GROUP_HINT_RU,GROUP_IC,GROUP_LAYOUT,GROUP_RU,groupBy,i18n,IC,ic,IC_NOSIG_BADGE,
-  IC_OVERLAY_R,IC_RULETMP_BADGE,icmMade,icmSheet,iconizeWarn,ict,IPSUB,isDefaultDeviceName,isLaySlice,kindsViewHas,
-  layBranch,layElsewhere,layExpand,layMiss,layNode,layNodes,layoutDeclared,LAYOUTS_BASE,layoutsApply,layoutsHave,
-  layPlace,layReach,layUp,LB,LB_EN,LB_RU,LISTEN_Q,listenRun,locName,logCats,logCatsEN,logCatsRU,logFilt,logFiltSet,LU,
-  lu,normSlice,ON_FN,onEv,onEvParse,onFn,onListen,onReg,onStart,open,OPT_GROUPS,propsIpsOpen,recent,recentSet,role,
-  roleSet,rule,ruleSet,ruleTab,ruleTabSet,SEARCH_FIELDS,SEARCH_FIELDS_BASE,searchFields,searchMatchCache,sel,
-  selFolder,selFolderSet,selOver,selOverSet,selSet,selWhere,setAsideWidth,setGroupAll,setUiLang,SLICE,slice,
-  SLICE_ALIAS,SLICE_EN,SLICE_GROUPS,SLICE_IC,SLICE_LAYOUTS,SLICE_RU,SLICE_SW,SLICE_SW_EN,SLICE_SW_RU,SLICE_VIEW,
-  sliceGroups,sliceGroupsOf,sliceIcon,sliceLabel,sliceLayoutOf,sliceSet,slicesFor,sliceShown,slicesSig,SRV_SVC_TYPES,
-  STAR_OFF,STAR_ON,START_FNS,startDone,startRun,STATUS_FILTERS,STATUS_FILTERS_EN,STATUS_FILTERS_RU,statusFilts,
-  strictIdSearch,strictIdSearchSet,svgIc,SVIEW,sview,SVIEW_EN,SVIEW_IC,SVIEW_RU,SVIEW_SW,SVIEW_SW_EN,SVIEW_SW_RU,
-  sviewSet,syncLocalePack,syncViews,SYS,sys,sysOpts,sysOptsEN,sysOptsRU,sysSet,tab,tabSet,tblFilt,TF_ACFA,TF_CAM,
-  TF_SVC,TREE_LAYOUTS,TREE_TAG_ORDER,TREE_TAGABLE,treeAnchor,treeAnchorSet,treeMatchCache,treeQ,treeQSet,
-  treeRenameField,treeRenameFieldSet,treeRenameId,treeRenameIdSet,treeSel,treeSelVer,treeTags,TVIEW,tview,TVIEW_EN,
-  TVIEW_IC,TVIEW_RU,TVIEW_SW,TVIEW_SW_EN,TVIEW_SW_RU,tviewSet,TW_OPEN,TW_SHUT,TYPE_FILTERS,TYPE_FILTERS_BASE,
-  TYPE_PAUSE_MS,TYPE_PREVIEW,TYPE_WINDOWS,typeAtPause,typeDrop,typeFilts,typeFlush,typeFlushAll,typeFocused,typeLater,
-  typeLive,typePending,typesExpanded,typesExpandedSet,typeWait,uiLang,uiLangSet,WARN_IC,WIZ,WIZ_KIND_TEXT};
+  GROUP_HINT,GROUP_HINT_EN,GROUP_HINT_RU,GROUP_LAYOUT,GROUP_RU,groupBy,i18n,IC,ic,IC_NOSIG_BADGE,IC_OVERLAY_R,
+  IC_RULETMP_BADGE,icmMade,icmSheet,iconizeWarn,ict,IPSUB,isDefaultDeviceName,isLaySlice,kindsViewHas,layBranch,
+  layElsewhere,layExpand,layMiss,layNode,layNodes,layoutDeclared,LAYOUTS_BASE,layoutsApply,layoutsHave,layPlace,
+  layReach,layUp,LB,LB_EN,LB_RU,LISTEN_Q,listenRun,locName,logCats,logCatsEN,logCatsRU,logFilt,logFiltSet,LU,lu,
+  normSlice,ON_FN,onEv,onEvParse,onFn,onListen,onReg,onStart,open,OPT_GROUPS,recent,recentSet,role,roleSet,rule,
+  ruleSet,ruleTab,ruleTabSet,SEARCH_FIELDS,SEARCH_FIELDS_BASE,searchFields,searchMatchCache,sel,selFolder,
+  selFolderSet,selOver,selOverSet,selSet,selWhere,setAsideWidth,setGroupAll,setUiLang,SLICE,slice,SLICE_ALIAS,
+  SLICE_EN,SLICE_GROUPS,SLICE_IC,SLICE_LAYOUTS,SLICE_RU,SLICE_SW,SLICE_SW_EN,SLICE_SW_RU,SLICE_VIEW,sliceGroups,
+  sliceGroupsOf,sliceIcon,sliceLabel,sliceLayoutOf,sliceSet,slicesFor,sliceShown,slicesSig,SRV_SVC_TYPES,STAR_OFF,
+  STAR_ON,START_FNS,startDone,startRun,STATUS_FILTERS,STATUS_FILTERS_EN,STATUS_FILTERS_RU,statusFilts,strictIdSearch,
+  strictIdSearchSet,svgIc,SVIEW,sview,SVIEW_EN,SVIEW_RU,SVIEW_SW,SVIEW_SW_EN,SVIEW_SW_RU,sviewSet,syncLocalePack,
+  syncViews,SYS,sys,sysOpts,sysOptsEN,sysOptsRU,sysSet,tab,tabSet,tblFilt,TF_ACFA,TF_CAM,TF_SVC,TREE_LAYOUTS,
+  TREE_TAG_ORDER,treeAnchor,treeAnchorSet,treeMatchCache,treeQ,treeQSet,treeRenameField,treeRenameFieldSet,
+  treeRenameId,treeRenameIdSet,treeSel,treeSelVer,treeTags,TVIEW,tview,TVIEW_EN,TVIEW_RU,TVIEW_SW,TVIEW_SW_EN,
+  TVIEW_SW_RU,tviewSet,TW_OPEN,TW_SHUT,TYPE_FILTERS,TYPE_FILTERS_BASE,TYPE_PAUSE_MS,TYPE_WINDOWS,typeAtPause,typeDrop,
+  typeFilts,typeFlush,typeFlushAll,typeFocused,typeLater,typeLive,typePending,typesExpanded,typesExpandedSet,typeWait,
+  uiLang,uiLangSet,WARN_IC,WIZ,WIZ_KIND_TEXT};

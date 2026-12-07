@@ -27,7 +27,6 @@ function tctxSep(){return`<div class="tctx-sep" role="separator"></div>`}
 function tctxStarIcon(){return`<span class="tctx-ic tctx-star" aria-hidden="true">${STAR_ON}</span>`}
 function tctxPlusIcon(){return`<span class="tctx-ic tctx-plus" aria-hidden="true">${lu("plus")}</span>`}
 function tctxFolderIcon(){return`<span class="tctx-ic" aria-hidden="true">${lu("folder",14)}</span>`}
-function tctxSearchIcon(){return`<span class="tctx-ic tctx-search" aria-hidden="true">${lu("search")}</span>`}
 function tctxNewTabIcon(){return`<span class="tctx-ic tctx-newtab" aria-hidden="true">${lu("square-arrow-out-up-right")}</span>`}
 function tctxItem(label,action,icon,disabled,cls,tip){
   const ic=icon||`<span class="tctx-ic"></span>`,c=cls?` class="${cls}"`:"";
@@ -238,7 +237,6 @@ function treeRenameKey(e,id){
 let treeRenamePending=false;
 // Переименование — PATCH /units/{uid} для объекта любого вида: имя сверху, короткое имя — свойство; ответ — объект
 const RENAME_API=new Set(["device","domain","server","folder","archive","vol"]);
-function renamePatch(field,v){return field==="name"?{name:v}:{properties:{[field]:v}}}
 // Прототип 124: имя из дерева — строка черновика. У домена имя — правка поля (edits), у остальных — поле карточки
 // «Имя» или «Короткое имя» (cardDraft.fields): дерево и карточка правят одно поле одного черновика
 const DRAFT_NAME_FLD={name:"Имя",short:"Короткое имя"};
@@ -333,6 +331,6 @@ import {bulkSelNodes,busyRefuse,rcByKey,rcFocusFirst,rcMark,rcNative,rcPoint,rcS
 import {delRefuse,isApiDevice,pendingDelHas,toastAction} from "./queue.js";
 export {cancelTreeRename,canRenameShort,canTreeCtx,canTreeCtxAdd,canTreeCtxDelete,commitTreeRename,ctxRename,
   DRAFT_NAME_FLD,draftNameOf,inTreeView,openTreeCtx,rcDetAdd,rcDetKind,rcGoItems,rcRun,rcSliceItems,RENAME_API,
-  renamePatch,renameWhy,tctxDanger,tctxFolderIcon,tctxItem,tctxNewTabIcon,tctxPlusIcon,tctxSearchIcon,tctxSep,
-  tctxStarIcon,treeCtx,treeCtxAttr,treeDraftRename,treeRenameBlur,treeRenameDraft,treeRenameDraftSet,treeRenameInput,
-  treeRenameKey,treeRenamePending,treeRowCtx};
+  renameWhy,tctxDanger,tctxFolderIcon,tctxItem,tctxNewTabIcon,tctxPlusIcon,tctxSep,tctxStarIcon,treeCtx,treeCtxAttr,
+  treeDraftRename,treeRenameBlur,treeRenameDraft,treeRenameDraftSet,treeRenameInput,treeRenameKey,treeRenamePending,
+  treeRowCtx};

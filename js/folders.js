@@ -826,19 +826,6 @@ function zoneDown(el,e,id){
 function zoneClose(id){
   if(zoneDraw?.id===id&&zoneDraw.pts.length>=3)zoneSave(id,{shape:"polygon",points:zoneDraw.pts});
 }
-function detZoneCardHtml(cam,d){
-  const kind=d.kind||DET_TYPES[0],draw=zoneDraw?.id===d.id?zoneDraw:null,zv=dzZone(d);
-  const svg=`<svg class="zone-svg${draw?" on":""}" data-zone="${escHtml(d.id)}" viewBox="0 0 100 100" preserveAspectRatio="none" ${onEv("mousedown",["zoneDown",onEv.el,onEv.event,`${d.id}`])}><g>${draw?"":zoneShapeSvg(zv)}</g><g data-zone-draft></g></svg>`;
-  return dzBarHtml(cam,d)+card("Зона",`${liveFrameHtml(cam,svg)}
-    ${kind==="Пересечение линии"&&zv?.shape!=="line"?`<div class="nt">${i18n("Детектору линии нужна линия. Нарисовать её на кадре.")}</div>`:""}
-    <p class="sub">${draw?i18n(draw.shape==="polygon"?"Нажимать на кадр, чтобы поставить точки. Чтобы замкнуть контур, нажать на первую точку или на кнопку.":"Проведите мышью по кадру."):`${i18n("Зона")}: ${escHtml(zoneText(zv))}${dzDrafted(d.id)?` · <span class="dl-warn">${i18n("не сохранена")}</span>`:""}`}</p>
-    <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
-      ${ZONE_SHAPES.map(([s,l])=>`<button type="button" class="btn s${draw?.shape===s?" pri":""}" data-zone-shape="${s}" ${onEv("click",["zoneMode",`${d.id}`,`${s}`])}>${i18n(l)}</button>`).join("")}
-      ${draw?.shape==="polygon"?`<button type="button" class="btn s" data-zone-close disabled ${onEv("click",["zoneClose",`${d.id}`])}>${i18n("Замкнуть")}</button>`:""}
-      <button type="button" class="btn s" data-zone-clear ${onEv("click",["zoneClear",`${d.id}`])}>${i18n("Сбросить")}</button>
-    </div>`,
-    `<span class="sub" style="font-weight:400">${escHtml(detKindText(d,cam))}</span>`);
-}
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({bulkPeekOff,ctxCut,ctxPaste,deleteDetector,flClick,flDraftInput,flDraftKey,flFacetMore,flFiltClear,flFiltSet,
   flFolderMenu,flMoreGo,flNested,flNewFolder,flOpen,flOpenCur,flRemoveSel,flRetry,flSortBy,flToFolder,flUp,tfFoldOpen,
@@ -867,9 +854,7 @@ import {pageNo,pagerHtml,pageSize,pageSlice,plural,resetPage} from "./pager.js";
 import {colHandleHtml,colResetHtml,colTblCls,colTblStyle,colThStyle,DEV_COLS,DEV_FOLDER_COLS,listFound,listQ,
   listSearchHtml} from "./tables.js";
 import {detToCam,facetHit,facetRowsHtml} from "./detectors.js";
-import {dc,DC_V,dcVirtHit,dcVirtNode,dcZoneSet,dz,dzBarHtml,dzDrafted,dzOn,dzZone,
-  renderDetCreate} from "./detector-wizard.js";
-import {liveFrameHtml} from "./video.js";
+import {dc,DC_V,dcVirtHit,dcVirtNode,dcZoneSet,dz,dzOn,renderDetCreate} from "./detector-wizard.js";
 import {accFlash,flashKeepFor} from "./access-roles.js";
 import {faLoaded,folderAddBtn,paint} from "./device-add.js";
 import {bulkPeekSet,bulkSelNodes,busyRefuse,tsBanner,tsChk,tsFixInd,tsHead,tsOn,tsSet} from "./shell.js";
@@ -877,17 +862,16 @@ import {bulkOpenMenuAt,bulkScopeFlip,bulkScopeSnap,cpKind,KIND_PLURAL,modelOf,se
 import {pendingDelHas,scheduleDelete,toastAction} from "./queue.js";
 import {CBX_MIN} from "./long-list.js";
 export {addDetector,bulkPeekOff,camDetectors,canFolderMove,canFolderPick,ctxCut,ctxPaste,cutBuf,cutClear,
-  deleteDetector,deleteDetectorDraft,detAfterDelete,detKindText,detNodeOf,detOption,detTitle,detZoneCardHtml,fl,
-  FL_CNT_BATCH,FL_DIMS,FL_FILT0,FL_MORE_REQ,FL_MORE_ROWS,flAsked,flAt,flBarHtml,flBr,flChange,flClick,flCntDrop,
-  flCntKnown,flCntRead,flCntText,flCounts,flDevCount,flDom,flDomainTab,flDomAll,flDraftCancel,flDraftCommit,
-  flDraftFocus,flDraftInput,flDraftKey,flDraftRowHtml,flEnsure,flFacetMore,flFacetsHtml,flFiltClear,flFiltSet,
-  flFocusFree,flFolderMenu,flFound,flFresh,flGroupBy,flHolder,flHomes,flItems,flLoad,flLoaded,flMatch,flMoreGo,
-  flMoreHtml,flMoreLeft,flNested,flNestNext,flNestOn,flNewFolder,flOnCard,flOpen,flOpenCur,flReadBranch,flReadMore,
-  flRemoveSel,flRepaint,flRetry,flRowHtml,flScope,flSelItems,flSetCur,flSortBy,flSortRows,flSt,flStale,flStBad,flStep,
-  flToFolder,flToolsHtml,flTotal,flUp,flUpBtn,flVisNeed,flWait,foldBrDrop,folderCardHtml,folderMove,folderMoveStep,
-  foldListHtml,foldMenuHtml,foldTargets,kindLabel,MOVE_LAND_MS,moveLanding,pasteWhy,tfFolders,tfFoldOpen,tfKey,
-  tfListHtml,tfMenuHtml,tfOpen,tfPick,tfPickState,tfPickStateSet,tfShown,tfType,treeCut,treeOpenHas,treePaste,
-  treeToFolder,ZONE_SHAPES,zoneClear,zoneClose,zoneDown,zoneDraw,zoneDrawSet,zoneMode,zonePoint,zoneSave,zoneShapeSvg,
-  zoneShow,zoneText};
+  deleteDetector,deleteDetectorDraft,detAfterDelete,detKindText,detNodeOf,detOption,detTitle,fl,FL_CNT_BATCH,FL_DIMS,
+  FL_FILT0,FL_MORE_REQ,FL_MORE_ROWS,flAsked,flAt,flBarHtml,flBr,flChange,flClick,flCntDrop,flCntKnown,flCntRead,
+  flCntText,flCounts,flDevCount,flDom,flDomainTab,flDomAll,flDraftCancel,flDraftCommit,flDraftFocus,flDraftInput,
+  flDraftKey,flDraftRowHtml,flEnsure,flFacetMore,flFacetsHtml,flFiltClear,flFiltSet,flFocusFree,flFolderMenu,flFound,
+  flFresh,flGroupBy,flHolder,flHomes,flItems,flLoad,flLoaded,flMatch,flMoreGo,flMoreHtml,flMoreLeft,flNested,
+  flNestNext,flNestOn,flNewFolder,flOnCard,flOpen,flOpenCur,flReadBranch,flReadMore,flRemoveSel,flRepaint,flRetry,
+  flRowHtml,flScope,flSelItems,flSetCur,flSortBy,flSortRows,flSt,flStale,flStBad,flStep,flToFolder,flToolsHtml,
+  flTotal,flUp,flUpBtn,flVisNeed,flWait,foldBrDrop,folderCardHtml,folderMove,folderMoveStep,foldListHtml,foldMenuHtml,
+  foldTargets,kindLabel,MOVE_LAND_MS,moveLanding,pasteWhy,tfFolders,tfFoldOpen,tfKey,tfListHtml,tfMenuHtml,tfOpen,
+  tfPick,tfPickState,tfPickStateSet,tfShown,tfType,treeCut,treeOpenHas,treePaste,treeToFolder,ZONE_SHAPES,zoneClear,
+  zoneClose,zoneDown,zoneDraw,zoneDrawSet,zoneMode,zonePoint,zoneSave,zoneShapeSvg,zoneShow,zoneText};
 // ── Нужны при загрузке этого файла: перенесены при разрезе (tools/split_map.json). Ниже код не добавлять ──
 function kindLabel(k){return i18n(KIND_PLURAL[k]||LB[k]||k)}

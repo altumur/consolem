@@ -406,7 +406,6 @@ function setSelMode(on){
   if(on&&treeSel.size===1){const o=find([...treeSel][0])?.n;if(o&&bulkSolo(o)){treeSel.clear();treeAnchorSet(null)}}
   renderTree();gear();
 }
-function toggleSelMode(){setSelMode(!selMode)}
 // ── Отметка в таблицах ────────────────────────────────────────────────────
 // Таблица и дерево отмечают одно и то же — treeSel: отметил строку в таблице
 // папки или сервера — галочка встала в дереве, и наоборот. Галочка в таблице
@@ -836,5 +835,5 @@ export {afterSelChange,blockedId,bulkActive,bulkBack,bulkLastTab,bulkLastTabSet,
   rcFieldRange,rcFocusFirst,rcLink,rcMark,rcMarked,rcMenuDown,rcNative,rcObject,rcOnContext,rcOpenMenuEl,rcOpenNode,
   rcPlace,rcPoint,rcSelBefore,rcSelectedText,rcShow,renderSelBar,SEL_IC,selBarFlash,selBarFlashT,selBarN,selBarOn,
   selBarOutT,selCandidates,selChkClick,selDeep,selDescendants,selDescendantsRun,selectAllFiltered,selectAllVisible,
-  selMode,selModeSet,selToggle,setSelMode,toggleSelMode,tsBanner,tsBannerHtml,tsChk,tsFixInd,tsHead,tsIds,tsOn,tsReg,
-  tsSet,tsSetKey};
+  selMode,selModeSet,selToggle,setSelMode,tsBanner,tsBannerHtml,tsChk,tsFixInd,tsHead,tsIds,tsOn,tsReg,tsSet,
+  tsSetKey};

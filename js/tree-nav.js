@@ -43,10 +43,6 @@ function treeKeyNav(key){
     if(rowLevel(rows[j])<lv){treePickEl(rows[j]);return}
   }
 }
-function treeDblToggle(id,kind,e){
-  e.stopPropagation();
-  ({dom:toggleDom,srv:toggleSrv,node:toggleNode}[kind]||toggleNode)(id,e);
-}
 function bindTreeDbl(){
   const treeEl=document.getElementById("tree");
   if(!treeEl||treeEl._dblBound)return;
@@ -246,4 +242,4 @@ import {dz,dzAsk,dzSet} from "./detector-wizard.js";
 import {lv} from "./video.js";
 import {selChkClick,selDescendants,selMode} from "./shell.js";
 export {bindTreeDbl,expandTo,openCamDets,revealPlan,revealSearch,revealSel,rowLevel,toggleDom,toggleNode,toggleSrv,
-  treeDblToggle,treeKeyNav,treePickEl,treeRowIndex,treeRowOf,treeRowsEls,treeToggleId};
+  treeKeyNav,treePickEl,treeRowIndex,treeRowOf,treeRowsEls,treeToggleId};

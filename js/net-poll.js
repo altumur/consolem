@@ -52,25 +52,11 @@ function parseIpTargets(text){
   });
   return{targets:out,bad,over};
 }
-function ipHash(ip){let h=0;for(const ch of ip)h=(h*31+ch.charCodeAt(0))>>>0;return h}
-function probeServer(ip,port){
-  const s=servers.find(x=>handOf(x,"server")&&x.ip&&x.ip.toLowerCase()===ip.toLowerCase()&&((x.port||20111)===port));
-  if(s){
-    const dom=domainOf(s.id);
-    if(dom)return{status:"in-domain",server:s,domain:dom};
-    return{status:"found",server:s};
-  }
-  if(ipHash(ip+":"+port)%3===0)return{status:"dead"};
-  return{status:"found",server:null};
-}
 function probeLabel(r){
   if(r.status==="in-domain")return i18n("Уже в домене")+" «"+locName(r.domain)+"»";
   if(r.status==="dead")return i18n("Не отвечает");
   if(r.status==="bad")return i18n("Не распознано");
   return i18n("Найден");
-}
-function domainSelectHtml(id,selId){
-  return`<select id="${id}">${domains.map(d=>`<option value="${d.id}" ${d.id===(selId||domains[0].id)?"selected":""}>${d.name}</option>`).join("")}</select>`;
 }
 function allocatedServers(domainId){
   const d=domains.find(x=>x.id===domainId);
@@ -342,9 +328,7 @@ function matchesStatus(n){
   if(!statusFilts.size)return true;
   return[...statusFilts].some(id=>statusIs(n,id));              // ИЛИ по выбранным
 }
-function addCtx(){return srv(sel)}
 function pushRecent(id){recentSet(recent.filter(x=>x!==id));recent.unshift(id);if(recent.length>8)recent.pop()}
-function setFocus(id,keepSel){if(!keepSel){const s=servers.find(x=>x.id===id);selSet(s?.devices?.find(d=>treeKind(d)===tview)?.id||id)}expandTo(sel);paint()}
 function clearGearFilters(keepSearch=false){
   typeFilts.clear();statusFilts.clear();
   if(!keepSearch){searchFields.clear();treeQSet("");strictIdSearchSet(false);domainFilterSet("");domainPopSet(false)}
@@ -372,11 +356,6 @@ function openNode(id,opts={}){
   else if(!handOf(f.n,"server")&&!handOf(f.n,"domain")&&f.n.type!=="unalloc")tviewSet(treeKind(f.n)||tview);
   clearGearFilters();filtPopSet(false);treeKeepQ(id);expandTo(id);archSliceOpen(f.n);selSet(id);pushRecent(id);
   {const done=revealPlan();paint();revealSel(done)}
-}
-function goAddServer(domainId){
-  const id=unallocId(domainId);
-  if(!find(id))return;
-  openNode(id,{app:"hw",view:"cam",tab:"gen"});
 }
 // Опрос по адресу (команда probe вида сервера) и создание сервера система может не объявлять: коробка приходит сама
 function openFindServerByIp(domainId){
@@ -434,12 +413,12 @@ import {app,appSet,detSrvObj,domainFilterSet,domainPopSet,filtPopSet,group,i18n,
   onReg,recent,recentSet,searchFields,searchMatchCache,sel,selSet,setGroupAll,slice,SLICE_GROUPS,sliceGroups,sliceSet,
   sliceShown,SRV_SVC_TYPES,statusFilts,strictIdSearchSet,syncViews,SYS,sysOpts,sysSet,tab,tabSet,treeMatchCache,
   treeQSet,tview,tviewSet,typeFilts} from "./boot.js";
-import {API,can,canCreateKind,canWrite,domains,handCam,handOf,isSchemaNode,screenActionOn,servers,typeIn,
+import {API,can,canCreateKind,canWrite,domains,handCam,handOf,isSchemaNode,screenActionOn,typeIn,
   unitRec} from "./data-kinds.js";
 import {formAllByKind,hwEnsure,hwReadAt,hwReadAtSet,nodeFieldOff,pfa,treeKeepQ} from "./schema-forms.js";
 import {appVisible,clockText,foldersOfDevice,lnkLoad,rules,srvLicLoad} from "./system-model.js";
-import {ACFA_NODE_IDS,domainOf,find,isUnallocated,srv,unallocDisplayList,unallocDomainOf,
-  unallocId} from "./automation-server.js";
+import {ACFA_NODE_IDS,domainOf,find,isUnallocated,srv,unallocDisplayList,
+  unallocDomainOf} from "./automation-server.js";
 import {CARD_PROP,cardDraft,cardFmt,domainById,hwReloading,TAB_DRAFT} from "./drafts.js";
 import {applyFiltersFromState,closeJump,closeTreeCtx,escHtml,goApp,setD,toast} from "./nav-toasts.js";
 import {renderTreeSoon,sl} from "./tree.js";
@@ -456,11 +435,10 @@ import {ruleGuard} from "./rules.js";
 import {pjDeepLink,wizd} from "./journal.js";
 import {openW,paint,srvKey,wd} from "./device-add.js";
 import {busyIds} from "./shell.js";
-export {addContext,addCtx,allocatedServers,applyDeepLink,bulkCanToggle,canToggleEnabled,clearGearFilters,
-  ctxOpenNewTab,DEV_ERR,devErr,devErrIc,devErrText,deviceStatusDotHtml,deviceStatusDotKind,devIsIp,domainFresh,
-  domainLostHtml,domainSelectHtml,domainServerCount,domainSummaryHtml,enabledToggleHtml,goAddServer,hasNoSignal,
-  infraNoSignalLabel,intToIp,ioChannelCascade,ioChannelRows,ioChFresh,IP_SCAN_LIMIT,ipHash,ipToInt,isSignalOnly,
-  isSrvSvc,isSvc,jumpScope,jumpTo,matchesStatus,matchesType,nodeDeepLink,nodeStatus,objectStateNotesHtml,
-  objectStatusNotesHtml,objectStatusNotesRest,openAddServers,openFindServerByIp,openNode,parseIpTargets,probeLabel,
-  probeServer,pushRecent,ruleTmpTitle,serverDeviceCount,setFocus,statusIs,statusMarkHtml,statusOf,stTipEl,stTipFor,
-  stTipHide,stTipParts,stTipShow,stTipT,toggleNodeEnabled,treeKind};
+export {addContext,allocatedServers,applyDeepLink,bulkCanToggle,canToggleEnabled,clearGearFilters,ctxOpenNewTab,
+  DEV_ERR,devErr,devErrIc,devErrText,deviceStatusDotHtml,deviceStatusDotKind,devIsIp,domainFresh,domainLostHtml,
+  domainServerCount,domainSummaryHtml,enabledToggleHtml,hasNoSignal,infraNoSignalLabel,intToIp,ioChannelCascade,
+  ioChannelRows,ioChFresh,IP_SCAN_LIMIT,ipToInt,isSignalOnly,isSrvSvc,isSvc,jumpScope,jumpTo,matchesStatus,
+  matchesType,nodeDeepLink,nodeStatus,objectStateNotesHtml,objectStatusNotesHtml,objectStatusNotesRest,openAddServers,
+  openFindServerByIp,openNode,parseIpTargets,probeLabel,pushRecent,ruleTmpTitle,serverDeviceCount,statusIs,
+  statusMarkHtml,statusOf,stTipEl,stTipFor,stTipHide,stTipParts,stTipShow,stTipT,toggleNodeEnabled,treeKind};

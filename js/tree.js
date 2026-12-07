@@ -1224,7 +1224,6 @@ function sliceCountInfo(id){
   // «Прочитано до конца», а не «всего»: чтение среза идёт по видам его экранов, в срез по месту в дереве попадает чуть больше
   return{text:N,wide,title:`${i18n(f?"Консоль искала до конца и нашла":"Консоль прочитала срез до конца:")} ${objs}.`};
 }
-function sliceCountText(id){return sliceCountInfo(id).text}
 // Двойник оценки — data-wide (CSS ::after той же ширины, невидимый): ширина числа — большее из двух, без замеров
 function sliceCntAttr(k){return k.wide?` data-wide="${escHtml(k.wide)}"`:""}
 function sliceCntPaint(btn){
@@ -1395,7 +1394,6 @@ function keepSelectionInSlice(){
   const hit=firstMatching();
   if(hit)selSet(hit.id);else selSet(domains[0]?.id||sel);
 }
-function setView(v){setSlice(v==="sys"?"srv":v)}
 function setSrvView(v){setSlice(v==="sys"?"srv":"cam")}
 function goTab(tabId){
   const n=find(sel)?.n;
@@ -1557,16 +1555,16 @@ export {acfaKinds,apiStream,apiStreamSet,archEnsure,asideSeen,asstFilterQuery,as
   hitKey,hitList,hitStep,HW_FLASH_AT,hwFlashLanding,hwFromLink,hwJumpFlash,hwJumpFlashSet,isFav,keepSelectionInSlice,
   loadFavs,mainKey,mainSeen,modalOpen,paintBusy,paintBusySet,paintInto,paintMain,panelHeadHtml,panelHeadHtmlRun,pick,
   PICK_SLICES,pickDomain,pickStatus,pickWave,removeFav,renderFavs,renderTree,renderTreeFlush,renderTreeSoon,
-  restoreView,revealAt,revealAtSet,rowActionsHtml,saveFavs,selfOrDet,setGroup,setSlice,setSrvView,setView,sl,
-  SLICE_READ_MAX,sliceAllRead,sliceCntAttr,sliceCntPaint,sliceCntsPaint,sliceCount,sliceCountInfo,sliceCountMemo,
-  sliceCounts,sliceCountsAll,sliceCountText,sliceDomOnly,sliceEstimate,sliceFoundAll,sliceNum,sliceRead,sliceReadDone,
-  sliceReadKey,sliceReads,sliceSrvCount,sliceUnread,statusCount,statusLabel,streamClient,streamClientSet,
-  SVCS_SRV_BATCH,svcsRead,syncDomainChrome,taskYield,toggleDomainPop,toggleFav,toggleFolders,TREE_DOMAIN_BIG,TREE_IC,
-  TREE_OPEN_LS,TREE_ROW,TREE_SKEL_DELAY,TREE_SKEL_MIN,TREE_SKEL_SHINE,TREE_SOON_LATE_MS,treeActs,treeActsAt,
-  treeActsBack,treeActsBind,treeActsOff,treeActsPtr,treeAdd,treeBr,treeChanged,treeCollapseAll,treeCollapseBelow,
-  treeCount,treeDomainBig,treeExpandSiblings,treeFlashAnim,treeFlashCarry,treeFlashKeep,treeFlat,treeFocusBack,
-  treeFocusKeep,treeHtmlHas,treeHtmlKeep,treeHtmlNow,treeHtmlReady,treeHtmlReadyCheck,treeLayout,treeLoad,treeLoadSet,
-  treeMarkOnly,treeMenuBtnHtml,treeMore,treeMoreRow,treeMoreSet,treeNeed,treeNodesKind,treeOpenable,treeOpenAllShown,
+  restoreView,revealAt,revealAtSet,rowActionsHtml,saveFavs,selfOrDet,setGroup,setSlice,setSrvView,sl,SLICE_READ_MAX,
+  sliceAllRead,sliceCntAttr,sliceCntPaint,sliceCntsPaint,sliceCount,sliceCountInfo,sliceCountMemo,sliceCounts,
+  sliceCountsAll,sliceDomOnly,sliceEstimate,sliceFoundAll,sliceNum,sliceRead,sliceReadDone,sliceReadKey,sliceReads,
+  sliceSrvCount,sliceUnread,statusCount,statusLabel,streamClient,streamClientSet,SVCS_SRV_BATCH,svcsRead,
+  syncDomainChrome,taskYield,toggleDomainPop,toggleFav,toggleFolders,TREE_DOMAIN_BIG,TREE_IC,TREE_OPEN_LS,TREE_ROW,
+  TREE_SKEL_DELAY,TREE_SKEL_MIN,TREE_SKEL_SHINE,TREE_SOON_LATE_MS,treeActs,treeActsAt,treeActsBack,treeActsBind,
+  treeActsOff,treeActsPtr,treeAdd,treeBr,treeChanged,treeCollapseAll,treeCollapseBelow,treeCount,treeDomainBig,
+  treeExpandSiblings,treeFlashAnim,treeFlashCarry,treeFlashKeep,treeFlat,treeFocusBack,treeFocusKeep,treeHtmlHas,
+  treeHtmlKeep,treeHtmlNow,treeHtmlReady,treeHtmlReadyCheck,treeLayout,treeLoad,treeLoadSet,treeMarkOnly,
+  treeMenuBtnHtml,treeMore,treeMoreRow,treeMoreSet,treeNeed,treeNodesKind,treeOpenable,treeOpenAllShown,
   treeOpenAllShownSet,treeOpenBy,treeOpenCur,treeOpenDefault,treeOpenFollow,treeOpenKey,treeOpenLoad,treeOpenOwn,
   treeOpenRestore,treeOpenSave,treeOpenStore,treeOpenT,treePaint,treeRead,treeReadyKey,treeRenaming,treeReset,
   treeReveal,treeRowBare,treeRowCls,treeRowKey,treeRowOfId,treeRowsBelow,treeRowTip,treeSeen,treeSkelAt,treeSkelHold,

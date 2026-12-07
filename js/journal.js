@@ -7,7 +7,7 @@ if(document.getElementById("learnRefused"))throw new Error("Учебный ре�
 // Записи для проверки правила (ruleCheckCands) — первая страница журнала, LOG_ROWS
 const LOG_ROWS=[];
 function logRow(e){return[clockText(e.occurredAt||e.at,false),LOG_KIND_RU[e.category]||e.category,e.text]}
-const PJ_MIN=6e4,PJ_HOUR=36e5,PJ_DAY=864e5,PJ_CSV_MAX=50000,PJ_SIZES=[50,100,200],PJ_SIZE_KEY="consolem.journal.pageSize";
+const PJ_HOUR=36e5,PJ_DAY=864e5,PJ_CSV_MAX=50000,PJ_SIZES=[50,100,200],PJ_SIZE_KEY="consolem.journal.pageSize";
 let pjPageSize=(()=>{try{const n=+localStorage.getItem(PJ_SIZE_KEY);return PJ_SIZES.includes(n)?n:100}catch(e){return 100}})();
 // Группы записи (JournalLevel); служебные консоль скрывает, пока их не попросили
 const PJ_LEVELS=[{id:"alarm",n:"Тревога"},{id:"error",n:"Ошибка"},{id:"audit",n:"Аудит"},{id:"info",n:"Информация"},{id:"service",n:"Служебное"}];
@@ -826,11 +826,6 @@ function deviceTarget(){
   const f=wizardFolder();
   return f?{id:f.id,type:"folder",name:f.name,devices:devicePool}:null;
 }
-function assignDeviceFolder(deviceId,folderId){
-  const fid=folderId||wizd.folder;
-  if(!fid||!deviceId)return;
-  folderAddDevice(fid,deviceId);
-}
 function initDeviceWizard(c){
   faS.sel.clear();
   const w={
@@ -891,28 +886,6 @@ function setDeviceTab(tab){
   renderDeviceWizard();
   if(changed)devListToTop();
 }
-function goDeviceStep(step){
-  if(step===1){wizd.deviceStep=1;renderDeviceWizard();return}
-  proceedToDeviceStep2();
-}
-function removeFoundDevice(id){
-  const r=wizd.devResults.find(x=>x.id===id);
-  if(!r||r.added)return;
-  wizd.devResults=wizd.devResults.filter(x=>x.id!==id);
-  wizd.devSelected.delete(id);
-  renderDeviceWizard();
-}
-function proceedWithDevice(id){
-  const r=wizd.devResults.find(x=>x.id===id);
-  if(!r||r.added||r.status==="bad")return;
-  const err=foundConnectionError(r);
-  if(err){toast(err);return}
-  wizd.devSelected.clear();wizd.devSelected.add(id);
-  addSelectedFoundDevices();
-}
-function proceedToDeviceStep2(){
-  addSelectedFoundDevices();
-}
 function deviceViewMode(){
   return wizd.devViewMode||defaultDevViewMode();
 }
@@ -954,7 +927,7 @@ import {app,defaultDevViewMode,deviceSearchInterval,deviceSearchIntervalSet,devi
   dirty,i18n,ic,locName,logCats,logFilt,logFiltSet,lu,onEv,onListen,onReg,sel,selFolder,tab,uiLang} from "./boot.js";
 import {API,can,domains,handCam,handOf,LIM,textOf,typeIn} from "./data-kinds.js";
 import {hwEnsure,problemText} from "./schema-forms.js";
-import {arch,archDomainId,clockText,devicePool,flatFolders,folderAddDevice,folderById,folderDomain,LOG_KIND_RU,rules,
+import {arch,archDomainId,clockText,devicePool,flatFolders,folderById,folderDomain,LOG_KIND_RU,rules,
   sysTz} from "./system-model.js";
 import {cam,cameraTreeServer,find,walk,walkAll} from "./automation-server.js";
 import {openNode} from "./net-poll.js";
@@ -969,28 +942,25 @@ import {lv} from "./video.js";
 import {ruleOpen} from "./rules.js";
 import {accData,accFlash,accGo,accUsers} from "./access-roles.js";
 import {logOps,logOpsLoad,opRow,opTitle} from "./system-pages.js";
-import {devSearchReadEnd,devStopOnServer,foundConnectionError,onDeviceFiltOutside,
-  wizArchList} from "./found-filter.js";
-import {addSelectedFoundDevices,catalogModels,catalogVendors,faS,modelAddr,paint,planHeadSync,
-  renderDeviceWizard} from "./device-add.js";
-export {abortDeviceSearch,addressDeviceDuplicate,assignDeviceFolder,closeWizard,configuredDevices,
-  deviceArchiveWarning,deviceTarget,deviceTemplates,deviceViewMode,devListToTop,exactDeviceDuplicate,goDeviceArchives,
-  goDeviceStep,initDeviceWizard,LOG_ROWS,logGo,logNoJournal,logOpsUI,logRow,logUI,PJ_CSV_MAX,PJ_DAY,PJ_DETECTOR,
-  PJ_HOUR,PJ_LEVEL,PJ_LEVELS,PJ_LOGCAT,PJ_MIN,PJ_MON,PJ_MONF,PJ_NF,PJ_OBJ_TYPE,PJ_RANGES,PJ_SIZE_KEY,PJ_SIZES,
-  PJ_SYSTEM,PJ_WD,PJA_F,PJA_KEY,PJA_NEG,PJA_PFX,PJA_PREFIX,PJA_RKEY,pjaApply,pjaAt,pjaBarDown,pjaBarHtml,pjaChipList,
-  pjaChips,pjaCk,pjaClearText,pjaCommitText,pjaCondsGo,pjaCondsHtml,pjAct,pjActorName,pjaDirty,pjaExample,pjaExamples,
-  pjaFacN,pjaFlashNew,pjaFocus,pjaFocusGo,pjaFocusOff,pjaFocusOn,pjaGlobal,pjaHdCache,pjaHdOn,pjaHdSync,pjaIn,
-  pjaInSet,pjaItems,pjaKey,pjaKindIds,pjaLoad,pjaLoadGo,pjaLoadQ,pjaMount,pjaName,pjaNone,pjaObjs,pjaPending,
-  pjaPeriodDel,pjaPick,pjaPopChip,pjaRecent,pjaRemember,pjaResetAll,pjaSave,pjaSaved,pjaSaveList,pjAsked,pjaSnap,
-  pjaSugDown,pjaSugHide,pjaSugItems,pjaSugOpen,pjaSugPaint,pjaTextDel,pjaTexts,pjaType,pjaUsers,pjBaseRange,pjbCatOn,
-  pjbEx,pjbFind,pjbFindSet,pjbFlip,pjbItems,pjbListSet,pjbMore,pjbMoreSet,pjbNot,pjbOn,pjbOnly,pjbRow,pjbRows,pjbSec,
-  pjbShut,pjbShutSet,pjbSnap,pjbToggle,pjBusy,pjClear,pjCsv,pjCsvBusy,pjCsvSave,pjDayDiff,pjDeepLink,pjDetailHtml,
-  pjEsc,pjFacetsOn,pjFacMaps,pjFlip,pjFmt,pjFmtDay,pjFmtFull,pjFmtSpan,pjFx,pjHl,pjIso,pjIsoTz,pjJoinQ,pjKey,
-  pjKindLevel,pjKindName,pjKinds,pjKindsLoad,pjKindsP,pjLevelName,pjLevelOf,pjList,pjListMake,pjMountDet,pjMountList,
-  pjNamesEnsure,pjNamesPaint,pjNear,pjNearHtml,pjNearMode,pjNum,pjObjName,pjObjNode,pjObjSrv,pjObjType,pjOffFmt,
-  pjOffMin,pjOffOf,pjOffText,pjOnly,pjOpenUser,pjPage,pjPageSize,pjPaint,pjParams,pjParts,pjPending,pjPgHtml,pjPgInfo,
-  pjPgPaint,pjPlural,pjQ,pjQ0,pjQSet,pjRangeName,pjRefresh,pjRes,pjResetAll,pjResSet,pjReveal,pjRevealStep,pjRuleName,
-  pjRun,pjSearchOn,pjSelEv,pjSelEvSet,pjSelId,pjSelIdSet,pjSelOk,pjSeq,pjSetPageSize,pjSetRange,pjSetVal,pjShowDebug,
-  pjSum,pjTerms,pjTextT,pjToggle,pjTreeOps,pjTreeRow,pjTzFmt,pjTzHead,pjTzName,pjTzOf,pjUnEx,proceedToDeviceStep2,
-  proceedWithDevice,removeFoundDevice,setDeviceTab,setDeviceViewMode,stopDeviceSearch,toggleDeviceFieldsPop,treeLog,
-  wizardFolder,wizd,wizdSet,ws,wsSet};
+import {devSearchReadEnd,devStopOnServer,onDeviceFiltOutside,wizArchList} from "./found-filter.js";
+import {catalogModels,catalogVendors,faS,modelAddr,paint,planHeadSync,renderDeviceWizard} from "./device-add.js";
+export {abortDeviceSearch,addressDeviceDuplicate,closeWizard,configuredDevices,deviceArchiveWarning,deviceTarget,
+  deviceTemplates,deviceViewMode,devListToTop,exactDeviceDuplicate,goDeviceArchives,initDeviceWizard,LOG_ROWS,logGo,
+  logNoJournal,logOpsUI,logRow,logUI,PJ_CSV_MAX,PJ_DAY,PJ_DETECTOR,PJ_HOUR,PJ_LEVEL,PJ_LEVELS,PJ_LOGCAT,PJ_MON,
+  PJ_MONF,PJ_NF,PJ_OBJ_TYPE,PJ_RANGES,PJ_SIZE_KEY,PJ_SIZES,PJ_SYSTEM,PJ_WD,PJA_F,PJA_KEY,PJA_NEG,PJA_PFX,PJA_PREFIX,
+  PJA_RKEY,pjaApply,pjaAt,pjaBarDown,pjaBarHtml,pjaChipList,pjaChips,pjaCk,pjaClearText,pjaCommitText,pjaCondsGo,
+  pjaCondsHtml,pjAct,pjActorName,pjaDirty,pjaExample,pjaExamples,pjaFacN,pjaFlashNew,pjaFocus,pjaFocusGo,pjaFocusOff,
+  pjaFocusOn,pjaGlobal,pjaHdCache,pjaHdOn,pjaHdSync,pjaIn,pjaInSet,pjaItems,pjaKey,pjaKindIds,pjaLoad,pjaLoadGo,
+  pjaLoadQ,pjaMount,pjaName,pjaNone,pjaObjs,pjaPending,pjaPeriodDel,pjaPick,pjaPopChip,pjaRecent,pjaRemember,
+  pjaResetAll,pjaSave,pjaSaved,pjaSaveList,pjAsked,pjaSnap,pjaSugDown,pjaSugHide,pjaSugItems,pjaSugOpen,pjaSugPaint,
+  pjaTextDel,pjaTexts,pjaType,pjaUsers,pjBaseRange,pjbCatOn,pjbEx,pjbFind,pjbFindSet,pjbFlip,pjbItems,pjbListSet,
+  pjbMore,pjbMoreSet,pjbNot,pjbOn,pjbOnly,pjbRow,pjbRows,pjbSec,pjbShut,pjbShutSet,pjbSnap,pjbToggle,pjBusy,pjClear,
+  pjCsv,pjCsvBusy,pjCsvSave,pjDayDiff,pjDeepLink,pjDetailHtml,pjEsc,pjFacetsOn,pjFacMaps,pjFlip,pjFmt,pjFmtDay,
+  pjFmtFull,pjFmtSpan,pjFx,pjHl,pjIso,pjIsoTz,pjJoinQ,pjKey,pjKindLevel,pjKindName,pjKinds,pjKindsLoad,pjKindsP,
+  pjLevelName,pjLevelOf,pjList,pjListMake,pjMountDet,pjMountList,pjNamesEnsure,pjNamesPaint,pjNear,pjNearHtml,
+  pjNearMode,pjNum,pjObjName,pjObjNode,pjObjSrv,pjObjType,pjOffFmt,pjOffMin,pjOffOf,pjOffText,pjOnly,pjOpenUser,
+  pjPage,pjPageSize,pjPaint,pjParams,pjParts,pjPending,pjPgHtml,pjPgInfo,pjPgPaint,pjPlural,pjQ,pjQ0,pjQSet,
+  pjRangeName,pjRefresh,pjRes,pjResetAll,pjResSet,pjReveal,pjRevealStep,pjRuleName,pjRun,pjSearchOn,pjSelEv,
+  pjSelEvSet,pjSelId,pjSelIdSet,pjSelOk,pjSeq,pjSetPageSize,pjSetRange,pjSetVal,pjShowDebug,pjSum,pjTerms,pjTextT,
+  pjToggle,pjTreeOps,pjTreeRow,pjTzFmt,pjTzHead,pjTzName,pjTzOf,pjUnEx,setDeviceTab,setDeviceViewMode,
+  stopDeviceSearch,toggleDeviceFieldsPop,treeLog,wizardFolder,wizd,wizdSet,ws,wsSet};

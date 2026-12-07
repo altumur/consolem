@@ -149,47 +149,6 @@ function discOnEvent(m){
     if(app==="hw"&&sel===lan.owner&&lanTabOpen(owner))lanRepaint();
   }
 }
-function foundDeviceMatches(r,q){
-  return matchesText(q,r.discoveredName,r.name,r.ip,r.vendor,r.model,r.mac);
-}
-// Кандидат ещё не объект, но тип у него уже виден: камеру незачем показывать
-// в виде ACFA, где её всё равно не добавить как ACFA-устройство.
-function foundInView(r){return(handOf(r,"acfa")?"acfa":"cam")===tview}
-function fndrow(d,l){
-  if(statusFilts.size)return""; // У ещё не добавленных устройств нет рабочего статуса.
-  const q=qval(),node=foundNode(d.id);
-  const all=foundPending(d.id).filter(foundInView);
-  const vis=all.filter(r=>foundDeviceMatches(r,q));
-  const selfHit=matchesText(q,locName(node));
-  if(q&&!selfHit&&!vis.length)return"";
-  const hasKids=!!all.length;
-  const op=hasKids&&(open.has(node.id)||(autoExpand()&&!!vis.length));
-  let h=`<div class="n srv fld n-connect ${sel===node.id?"on":""}" style="--l:${l}"${treeRowPick(node.id)}${treeExpandMeta(node.id,"dom",hasKids)}>
-    ${treeChevron(node.id,"dom",hasKids,op)}
-    ${ic("connect")}<span class="nm">${locName(node)}</span>${treeTail({cnt:treeCntHtml(all.length)})}</div>`;
-  if(op)h+=(q?vis:all).map(r=>fdevrow(d.id,r,l+1)).join("");
-  return h;
-}
-// В дереве у найденного устройства ещё нет имени — его дадут при добавлении.
-// Поэтому строка говорит то, что о нём действительно известно: адрес, а справа
-// производитель и модель, по которым и решают, то ли это устройство.
-function foundTag(text,title,cls){
-  const v=String(text||"").trim();
-  if(!v)return"";
-  const trunc=v.length>18;
-  return`<span class="tag ${cls||""}" data-tip="${escHtml(title?title+": "+v:v)}">${escHtml(trunc?v.slice(0,16):v)}${trunc?"…":""}</span>`;
-}
-function fdevrow(did,r,l){
-  const q=qval(),id="fdev:"+did+":"+r.id;
-  const on=sel===id;
-  const title=DEVICE_STATUS_LABELS[r.status]||"";
-  const known=r.vendor||r.model
-    ?foundTag(r.vendor,"Производитель")+foundTag(r.model,"Модель")
-    :`<span class="tag" data-tip="Консоль не определила производителя и модель">не определено</span>`;
-  return`<div class="n ${on?"on":""}" style="--l:${l}"${treeRowPick(id)}>
-    <span class="tw"></span>${ic("camera")}<span class="nm nm-ip">${hlText(r.ip,q)}${r.port&&r.port!==80?`<span class="sub">:${r.port}</span>`:""}</span>
-    ${treeTail({tags:`<span class="n-tags">${known}</span>`,status:`<span class="n-tail"><span class="dev-dot ${escHtml(r.status)}" data-tip="${escHtml(title)}"></span></span>`})}</div>`;
-}
 function domainTreeDeviceCount(did){
   let n=0;
   devicePool.forEach(d=>{if(DEVICE_DOMAIN[d.id]===did&&hasTreeIn(d))n++});
@@ -211,10 +170,6 @@ function dfrow(d){
     h+=kidsHtml+treeMoreRow(d.id,1);
   }
   return h;
-}
-function addFolderRow(level,domainId){
-  return `<div class="n n-add" style="--l:${level}" ${onEv("click",onEv.stop,["addSubfolder",null,`${domainId}`])} data-tip="${i18n("Добавить папку")}">
-    <span class="tw"></span><span class="nm">${lu("plus")}${i18n("Папка")}</span></div>`;
 }
 function treeDev(){return scopedDomains().map(d=>dfrow(d)).join("")}
 // Одно дерево на весь раздел: срез решает, что показать, группировка — как
@@ -692,7 +647,6 @@ function ipsTreeKids(n,ctx,k){
 function ipsUnderOwnerIn(d,f){if(!handCam(d))return false;const o=ipsrvOwnerNode(d);return!!o&&f.items.includes(o.id)}
 // Внешний распознаватель и мультикамерный трекер — объекты среза «Детекторы», в дереве оборудования их нет (F63)
 function treeKids(n){return(n.devices||[]).filter(d=>(!handOf(d,"det")||d.builtin)&&!detSrvObj(d)&&hasTreeIn(d))}
-function hasTreeKids(n){return treeKids(n).length>0}
 // Число объектов среза под каждым родителем, независимо от раскрытия ветвей.
 // Set не даёт считать объект дважды при нескольких вхождениях в папки.
 const sliceBranchCounts=new Map();
@@ -734,9 +688,9 @@ function vis(n,q){
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({archGroupOpen,archGroupPick,archUnlinkedMore,optGo,vis});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
-import {app,detSrvObj,DEVICE_STATUS_LABELS,domainFilter,group,i18n,ic,ict,isLaySlice,layBranch,layNode,layReach,
-  locName,lu,onEv,onReg,open,OPT_GROUPS,searchFields,searchMatchCache,sel,slice,sliceLayoutOf,statusFilts,
-  strictIdSearch,sys,sysOpts,sysSet,tab,tabSet,treeMatchCache,treeQ,treeRenameId,tview,typeFilts} from "./boot.js";
+import {app,detSrvObj,domainFilter,group,i18n,ic,ict,isLaySlice,layBranch,layNode,layReach,locName,lu,onEv,onReg,open,
+  OPT_GROUPS,searchFields,searchMatchCache,sel,slice,sliceLayoutOf,statusFilts,strictIdSearch,sys,sysOpts,sysSet,tab,
+  tabSet,treeMatchCache,treeQ,treeRenameId,typeFilts} from "./boot.js";
 import {API,can,domains,handCam,handOf,handScreen,INFRA_SCREENS,KINDS,LIM,servers,typeIn,
   unitRec} from "./data-kinds.js";
 import {archAdd,hwDone,problemText,treeHidQ} from "./schema-forms.js";
@@ -766,14 +720,13 @@ import {wizd} from "./journal.js";
 import {devEventMine,devSearchCheckEnd,wizFoundRow} from "./found-filter.js";
 import {edgeStorage} from "./storage.js";
 import {paint,renderDeviceWizard} from "./device-add.js";
-export {addFolderRow,archDomDone,archDomDoneSet,archDomLoad,archDomRead,archGroupOpen,archGroupPick,archGroupRow,
-  archNoLink,archSliceOpen,archTreeRow,archUnlinked,archUnlinkedAsked,archUnlinkedMore,archUnlinkedMoreRow,
-  archUnlinkedRead,archUnlinkedRow,arow,AS_NOREC,candRow,detSliceHit,dfrow,discOnEvent,discStart,
-  domainTreeDeviceCount,dwSubLite,dwTreeDet,dwTreeSubRow,fdevrow,filtKey,fndrow,folderCount,folderDeviceIds,
-  folderHasTreeIn,found,FOUND_KEEP,foundAll,foundDeviceMatches,foundId,foundInView,foundNode,foundPending,
-  foundRowById,foundSeeded,foundSeededSet,foundTag,frow,gcamrow,gdetrow,gpurow,groupCamsByIpsrv,hasSliceContext,
-  hasTreeIn,hasTreeKids,inSlice,ipsTreeKids,ipsUnderOwnerIn,LAY_FIND_MAX,layDomRow,layFind,layFindSync,layFs,layFsKey,
-  layHit,layKidsHtml,layKinds,layRowHtml,nfrow,norow,nvrrow,optGo,optLastQ,prepareSliceBranches,recordedCameraAny,
-  recordedCameraRows,retainEmptySliceParents,scamrow,seedFound,selfInView,serverOtherDevices,sliceBranchCounts,
-  sliceBranchRow,sliceParentClass,sliceParentCount,svcgroupId,svcsrow,treeArchives,treeDetectors,treeDev,treeHw,
-  treeKids,treeLay,treeOpts,treeServers,vis};
+export {archDomDone,archDomDoneSet,archDomLoad,archDomRead,archGroupOpen,archGroupPick,archGroupRow,archNoLink,
+  archSliceOpen,archTreeRow,archUnlinked,archUnlinkedAsked,archUnlinkedMore,archUnlinkedMoreRow,archUnlinkedRead,
+  archUnlinkedRow,arow,AS_NOREC,candRow,detSliceHit,dfrow,discOnEvent,discStart,domainTreeDeviceCount,dwSubLite,
+  dwTreeDet,dwTreeSubRow,filtKey,folderCount,folderDeviceIds,folderHasTreeIn,found,FOUND_KEEP,foundAll,foundId,
+  foundNode,foundPending,foundRowById,foundSeeded,foundSeededSet,frow,gcamrow,gdetrow,gpurow,groupCamsByIpsrv,
+  hasSliceContext,hasTreeIn,inSlice,ipsTreeKids,ipsUnderOwnerIn,LAY_FIND_MAX,layDomRow,layFind,layFindSync,layFs,
+  layFsKey,layHit,layKidsHtml,layKinds,layRowHtml,nfrow,norow,nvrrow,optGo,optLastQ,prepareSliceBranches,
+  recordedCameraAny,recordedCameraRows,retainEmptySliceParents,scamrow,seedFound,selfInView,serverOtherDevices,
+  sliceBranchCounts,sliceBranchRow,sliceParentClass,sliceParentCount,svcgroupId,svcsrow,treeArchives,treeDetectors,
+  treeDev,treeHw,treeKids,treeLay,treeOpts,treeServers,vis};

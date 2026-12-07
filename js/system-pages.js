@@ -573,7 +573,6 @@ function licOwnNames(){
 }
 function licGoKey(id){const el=document.querySelector(`[data-lic="${CSS.escape(id)}"]`);if(!el)return;el.scrollIntoView({block:"start",behavior:"smooth"});accFlash(()=>[el.querySelector(".lic-hd")])}
 function licLoadKey(id){toast(i18n("В макете ключ заменить нельзя. В системе нужно выбрать файл ключа или ввести серийный номер, затем активировать ключ. Домены и лимиты останутся."))}
-function licGoHw(id){navMark();goApp("hw");domainFilterSet(id);selSet(id);tabSet("gen");open.add(id);renderDomainMenu();applyFiltersFromState();paint();hwFlashLanding()}
 // Камеры ключа: один домен — фильтр на него; общий ключ — все домены, открыты домены ключа
 function licShowCams(kid,over){
   const k=licKeys().find(x=>x.id===kid);if(!k||!k.doms.length)return;
@@ -1007,7 +1006,7 @@ export {CLOUD_STUB,CLOUD_URL,cloudCard,cloudChip,cloudConnect,cloudForm,cloudOf,
   kbCapOff,kbCapStop,kbCatalog,kbDefault,kbErrText,kbFill,kbNode,kbOnKey,kbPlanRows,kbS,kbSame,kbWizFields,kbWizKind,
   kbWizModel,kbWizNameDef,kbWizOn,kbWizRead,LIC_FEATS,LIC_KEYS,LIC_LABELS,LIC_NAMES,LIC_PRODUCTS,licBar,licCard,
   licData,licDays,licDelKey,licDomList,licDomRow,licDoms,licDomSig,licDomUse,licDownload,licEdChip,licErrText,
-  licFeatName,licFeatOrder,licFeatRow,licFromApi,licGoHw,licGoKey,licIssues,licKeyName,licKeyOf,licKeys,licKeysErr,
+  licFeatName,licFeatOrder,licFeatRow,licFromApi,licGoKey,licIssues,licKeyName,licKeyOf,licKeys,licKeysErr,
   licKeysLoad,licKeysP,licKeysPSet,licKeysRetry,licKeysSt,licKeysStSet,licLimObj,licLoadKey,licLoadN,licOpen,licOwn,
   licOwnHtml,licOwnNames,licPatchBody,licRepaint,licRepaintAll,licRestore,licRmAll,licRmDom,licRmHtml,licSaveFile,
   licShowCams,licShownKeys,licSnap,licSnapOne,licSnapVer,licStateChip,licSync,licToggle,licTot,licUI,licUndel,

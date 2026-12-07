@@ -203,8 +203,6 @@ function suiMerge(base,patch){
   Object.keys(patch).forEach(k=>{if(patch[k]===null)delete out[k];else out[k]=suiMerge(out[k],patch[k])});
   return out;
 }
-// Правка от base к next — как SetupBridge.diff
-function suiPatch(base,next){return suiDiff(base||{},next||{})}
 // Ключи правки, которые консоль не берёт (Р10): нет в схеме вида, readOnly, x-transient. console.warn — один раз на ключ
 const suiWarned=new Set();
 function suiDraftClean(n,patch){
@@ -1119,5 +1117,5 @@ export {BRIDGE_CALLS_MAX,BRIDGE_CONFIRM_MUTE,BRIDGE_CONFIRM_NO,BRIDGE_CREATE_KEY
   SUI_FLUSH_MS,SUI_H0,SUI_HMAX,SUI_HMIN,SUI_MECH_TABS,SUI_ON,SUI_PROTO,SUI_READY_MS,SUI_THEME_TOKENS,suiCardHtml,
   suiCardNode,suiClose,suiDiff,suiDock,suiDraftApply,suiDraftClean,suiDraftOf,suiErrors,suiErrsHtml,suiFail,suiFailed,
   suiFailHtml,suiFlush,suiFootBlock,suiFrame,suiGen,suiHostInfo,suiHostInfoSet,suiInitLoad,suiInitMsg,suiInitSend,
-  suiKindOf,suiMerge,suiOn,suiOnMessage,suiOpen,suiOriginOf,suiPage,suiPatch,suiPlace,suiPost,suiPostSet,suiQueueDone,
+  suiKindOf,suiMerge,suiOn,suiOnMessage,suiOpen,suiOriginOf,suiPage,suiPlace,suiPost,suiPostSet,suiQueueDone,
   suiReconcile,suiResetPage,suiRetry,suiRevert,suiRo,suiRoEl,suiSync,suiTheme,suiTimer,suiUnitOf,suiWarned};
