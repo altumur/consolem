@@ -515,11 +515,21 @@ const SLICE_LAYOUTS={all:["folders","servers"],cam:["folders","servers"],acfa:["
 const SLICE_VIEW={cam:"cam",acfa:"acfa"};
 const GROUP_LAYOUT={folder:"folders",server:"servers",kind:"detectors"};
 function layoutsHave(layouts,id){return layouts===null?LAYOUTS_BASE.includes(id):(layouts||[]).some(l=>l?.id===id)}
+// Раскладку серверов, хранилищ и детекторов экран рисует деревом VMS, только если система объявила их профиль. Без него
+// (сервер платформы без vms.server/1) это обычная раскладка: срез lay:<id> по узлам GET /tree/children, с объектами любых
+// видов (запрос w2c 083741Z, п. 3)
+const LAYOUT_PROFILE={servers:"vms.server/1",archives:"vms.archive/1",detectors:"vms.detector/1"};
+function profileDeclared(p){
+  if(!KINDS.size)return true;
+  for(const k of KINDS.values())if((k.implements||[]).includes(p))return true;
+  return false;
+}
+function layoutBase(id,layouts=TREE_LAYOUTS){return LAYOUTS_BASE.includes(id)&&(layouts===null||!LAYOUT_PROFILE[id]||profileDeclared(LAYOUT_PROFILE[id]))}
 function layoutDeclared(id){return layoutsHave(TREE_LAYOUTS,id)}
 function kindsViewHas(view){for(const k of KINDS.values())if((k["x-ui-category"]||[]).some(c=>c?.view===view))return true;return false}
 function slicesFor(layouts){
-  const base=Object.keys(SLICE_LAYOUTS).filter(s=>SLICE_LAYOUTS[s].some(id=>layoutsHave(layouts,id))&&(layouts===null||!SLICE_VIEW[s]||kindsViewHas(SLICE_VIEW[s])));
-  return[...base,...(layouts||[]).filter(l=>l?.id&&!LAYOUTS_BASE.includes(l.id)).map(l=>"lay:"+l.id)];
+  const base=Object.keys(SLICE_LAYOUTS).filter(s=>SLICE_LAYOUTS[s].some(id=>layoutsHave(layouts,id)&&layoutBase(id,layouts))&&(layouts===null||!SLICE_VIEW[s]||kindsViewHas(SLICE_VIEW[s])));
+  return[...base,...(layouts||[]).filter(l=>l?.id&&!layoutBase(l.id,layouts)).map(l=>"lay:"+l.id)];
 }
 function isLaySlice(s=slice){return String(s).startsWith("lay:")}
 function sliceLayoutOf(s=slice){return isLaySlice(s)&&TREE_LAYOUTS?TREE_LAYOUTS.find(l=>"lay:"+l.id===s)||null:null}
@@ -527,7 +537,7 @@ function sliceShown(s){return slicesFor(TREE_LAYOUTS).includes(s)}
 function sliceLabel(s){const l=sliceLayoutOf(s);return l?textOf(l.label)||l.id:s==="all"?textOf(appSectionOf("hw")?.label)||SLICE.all:SLICE[s]||""}
 function sliceIcon(s){const l=sliceLayoutOf(s);return l?l.icon||"folder":SLICE_IC[s]}
 function sliceGroupsOf(s){
-  const all=SLICE_GROUPS[s]||["folder"],g=all.filter(x=>!GROUP_LAYOUT[x]||layoutDeclared(GROUP_LAYOUT[x]));
+  const all=SLICE_GROUPS[s]||["folder"],g=all.filter(x=>!GROUP_LAYOUT[x]||layoutDeclared(GROUP_LAYOUT[x])&&layoutBase(GROUP_LAYOUT[x]));
   return g.length?g:all;
 }
 // Раскладки пришли (kindsLoad): срез lay:<id> — по одному на свою раскладку. Срез, которого больше нет, уходит на первый
@@ -536,7 +546,7 @@ let slicesSig="";
 function layoutsApply(layouts){
   TREE_LAYOUTS=Array.isArray(layouts)?layouts.filter(l=>l&&typeof l.id==="string"):null;
   Object.keys(SLICE_GROUPS).forEach(s=>{if(isLaySlice(s))delete SLICE_GROUPS[s]});
-  (TREE_LAYOUTS||[]).forEach(l=>{if(!LAYOUTS_BASE.includes(l.id))SLICE_GROUPS["lay:"+l.id]=["layout"]});
+  (TREE_LAYOUTS||[]).forEach(l=>{if(!layoutBase(l.id))SLICE_GROUPS["lay:"+l.id]=["layout"]});
   const shown=slicesFor(TREE_LAYOUTS);
   if(!shown.includes(slice)&&shown.length){slice=shown[0];syncViews()}
   const sig=shown.join()+"|"+(TREE_LAYOUTS||[]).map(l=>textOf(l.label)+"/"+textOf(l.hint)+"/"+(l.icon||"")).join();
@@ -598,7 +608,7 @@ function layExpand(id,reveal=false){
 }
 async function layElsewhere(id,from){
   for(const l of TREE_LAYOUTS||[]){
-    if(LAYOUTS_BASE.includes(l.id)||l.id===from)continue;
+    if(layoutBase(l.id)||l.id===from)continue;
     const up=await layPlace(l.id,id).catch(()=>undefined);
     if(sel!==id||app!=="hw"||treeLayout()!==from)return;
     if(up){setSlice("lay:"+l.id);up.forEach(p=>open.add(p));revealAtSet(Date.now());renderTree();revealSel();return}
@@ -753,18 +763,18 @@ export {_lastApp,_lastAppSet,app,applyStaticUi,APPS_LIST,appSet,ASIDE_MIN,asideW
   dirtySet,domainFilter,domainFilterSet,domainPop,domainPopSet,FIELD_LABELS,filtPop,filtPopSet,GROUP,group,GROUP_EN,
   GROUP_HINT,GROUP_HINT_EN,GROUP_HINT_RU,GROUP_LAYOUT,GROUP_RU,groupBy,i18n,IC,ic,IC_NOSIG_BADGE,IC_OVERLAY_R,
   IC_RULETMP_BADGE,icmMade,icmSheet,iconizeWarn,ict,IPSUB,isDefaultDeviceName,isLaySlice,kindsViewHas,layBranch,
-  layElsewhere,layExpand,layMiss,layNode,layNodes,layoutDeclared,LAYOUTS_BASE,layoutsApply,layoutsHave,layPlace,
-  layReach,layUp,LB,LB_EN,LB_RU,LISTEN_Q,listenRun,locName,logCats,logCatsEN,logCatsRU,logFilt,logFiltSet,LU,lu,
-  normSlice,ON_FN,onEv,onEvParse,onFn,onListen,onReg,onStart,open,OPT_GROUPS,recent,recentSet,role,roleSet,rule,
-  ruleSet,ruleTab,ruleTabSet,SEARCH_FIELDS,SEARCH_FIELDS_BASE,searchFields,searchMatchCache,sel,selFolder,
-  selFolderSet,selOver,selOverSet,selSet,selWhere,setAsideWidth,setGroupAll,setUiLang,SLICE,slice,SLICE_ALIAS,
-  SLICE_EN,SLICE_GROUPS,SLICE_IC,SLICE_LAYOUTS,SLICE_RU,SLICE_SW,SLICE_SW_EN,SLICE_SW_RU,SLICE_VIEW,sliceGroups,
-  sliceGroupsOf,sliceIcon,sliceLabel,sliceLayoutOf,sliceSet,slicesFor,sliceShown,slicesSig,SRV_SVC_TYPES,STAR_OFF,
-  STAR_ON,START_FNS,startDone,startRun,STATUS_FILTERS,STATUS_FILTERS_EN,STATUS_FILTERS_RU,statusFilts,strictIdSearch,
-  strictIdSearchSet,svgIc,SVIEW,sview,SVIEW_EN,SVIEW_RU,SVIEW_SW,SVIEW_SW_EN,SVIEW_SW_RU,sviewSet,syncLocalePack,
-  syncViews,SYS,sys,sysOpts,sysOptsEN,sysOptsRU,sysSet,tab,tabSet,tblFilt,TF_ACFA,TF_CAM,TF_SVC,TREE_LAYOUTS,
-  TREE_TAG_ORDER,treeAnchor,treeAnchorSet,treeMatchCache,treeQ,treeQSet,treeRenameField,treeRenameFieldSet,
-  treeRenameId,treeRenameIdSet,treeSel,treeSelVer,treeTags,TVIEW,tview,TVIEW_EN,TVIEW_RU,TVIEW_SW,TVIEW_SW_EN,
-  TVIEW_SW_RU,tviewSet,TW_OPEN,TW_SHUT,TYPE_FILTERS,TYPE_FILTERS_BASE,TYPE_PAUSE_MS,TYPE_WINDOWS,typeAtPause,typeDrop,
-  typeFilts,typeFlush,typeFlushAll,typeFocused,typeLater,typeLive,typePending,typesExpanded,typesExpandedSet,typeWait,
-  uiLang,uiLangSet,WARN_IC,WIZ,WIZ_KIND_TEXT};
+  layElsewhere,layExpand,layMiss,layNode,layNodes,LAYOUT_PROFILE,layoutBase,layoutDeclared,LAYOUTS_BASE,layoutsApply,
+  layoutsHave,layPlace,layReach,layUp,LB,LB_EN,LB_RU,LISTEN_Q,listenRun,locName,logCats,logCatsEN,logCatsRU,logFilt,
+  logFiltSet,LU,lu,normSlice,ON_FN,onEv,onEvParse,onFn,onListen,onReg,onStart,open,OPT_GROUPS,profileDeclared,recent,
+  recentSet,role,roleSet,rule,ruleSet,ruleTab,ruleTabSet,SEARCH_FIELDS,SEARCH_FIELDS_BASE,searchFields,
+  searchMatchCache,sel,selFolder,selFolderSet,selOver,selOverSet,selSet,selWhere,setAsideWidth,setGroupAll,setUiLang,
+  SLICE,slice,SLICE_ALIAS,SLICE_EN,SLICE_GROUPS,SLICE_IC,SLICE_LAYOUTS,SLICE_RU,SLICE_SW,SLICE_SW_EN,SLICE_SW_RU,
+  SLICE_VIEW,sliceGroups,sliceGroupsOf,sliceIcon,sliceLabel,sliceLayoutOf,sliceSet,slicesFor,sliceShown,slicesSig,
+  SRV_SVC_TYPES,STAR_OFF,STAR_ON,START_FNS,startDone,startRun,STATUS_FILTERS,STATUS_FILTERS_EN,STATUS_FILTERS_RU,
+  statusFilts,strictIdSearch,strictIdSearchSet,svgIc,SVIEW,sview,SVIEW_EN,SVIEW_RU,SVIEW_SW,SVIEW_SW_EN,SVIEW_SW_RU,
+  sviewSet,syncLocalePack,syncViews,SYS,sys,sysOpts,sysOptsEN,sysOptsRU,sysSet,tab,tabSet,tblFilt,TF_ACFA,TF_CAM,
+  TF_SVC,TREE_LAYOUTS,TREE_TAG_ORDER,treeAnchor,treeAnchorSet,treeMatchCache,treeQ,treeQSet,treeRenameField,
+  treeRenameFieldSet,treeRenameId,treeRenameIdSet,treeSel,treeSelVer,treeTags,TVIEW,tview,TVIEW_EN,TVIEW_RU,TVIEW_SW,
+  TVIEW_SW_EN,TVIEW_SW_RU,tviewSet,TW_OPEN,TW_SHUT,TYPE_FILTERS,TYPE_FILTERS_BASE,TYPE_PAUSE_MS,TYPE_WINDOWS,
+  typeAtPause,typeDrop,typeFilts,typeFlush,typeFlushAll,typeFocused,typeLater,typeLive,typePending,typesExpanded,
+  typesExpandedSet,typeWait,uiLang,uiLangSet,WARN_IC,WIZ,WIZ_KIND_TEXT};

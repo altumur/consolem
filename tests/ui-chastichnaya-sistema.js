@@ -39,9 +39,13 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
     if (fn) ok(!menuBtns(fn).some((x) => /Создать подпапку/.test(x.t)), "без createUnits в меню папки нет «Создать подпапку»");
   });
   // Камера удаляется отложенно через POST /objects/delete (deleteObjects), том — DELETE /units/{uid} (deleteUnit)
+  // Без deleteObjects камера удаляется по одной, DELETE /units/{uid} (запрос w2c 083741Z, п. 2); без обеих операций «Удалить» нет
+  await withoutOps(["deleteObjects", "deleteUnit"], async () => {
+    ok(!canDeleteNode(cam), "без deleteObjects и deleteUnit камеру удалить нельзя (canDeleteNode)");
+    ok(!menuBtns(cam).some((x) => /^Удалить/.test(x.t)), "без deleteObjects и deleteUnit в меню камеры нет «Удалить»");
+  });
   await withoutOps(["deleteObjects"], async () => {
-    ok(!canDeleteNode(cam), "без deleteObjects камеру удалить нельзя (canDeleteNode)");
-    ok(!menuBtns(cam).some((x) => /^Удалить/.test(x.t)), "без deleteObjects в меню камеры нет «Удалить»");
+    ok(canDeleteNode(cam), "без deleteObjects камеру удалить можно: DELETE /units/{uid}");
     ok(canDeleteKind("volume"), "без deleteObjects том удалить можно: его удаляет DELETE /units/{uid}");
   });
   await withoutOps(["deleteUnit"], async () => {

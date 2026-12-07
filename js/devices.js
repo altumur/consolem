@@ -62,6 +62,7 @@ function lanDomPage(n,more){
     for(const kind of kinds){
       const s=st.kinds[kind]||(st.kinds[kind]={cursor:null,done:false});
       const r=await API.get("/units",{limit:LAN_DOM_PAGE,domainId:n.id,kind,cursor:s.cursor});
+      if(r.unavailable?.length)st.gone=true;
       await hwEnsure(r.items.map(x=>x.parentId).filter(Boolean));
       lanPrime(r.items);hwAddUnits(r.items);
       // Отдать кадр между видами: разбор страницы не складывается в одну долгую задачу
@@ -75,6 +76,9 @@ function lanDomMore(){const n=find(lan.owner)?.n;if(n)lanDomPage(n,true)}
 function lanDomNoteHtml(n){
   if(!lanIsDomain(n))return"";
   const st=lanDomState(n);
+  return partTableHtml(st.gone)+lanDomMoreHtml(n,st);
+}
+function lanDomMoreHtml(n,st){
   if(st.busy)return`<p class="sub lan-dom-note">${i18n("Консоль читает устройства домена…")}</p>`;
   if(lanDomDone(n)||!Object.keys(st.kinds).length)return"";
   return`<p class="sub lan-dom-note">${i18n("В домене больше устройств, чем прочитано. Счётчики и отбор считают прочитанные.")} <button type="button" class="lk" ${onEv("click",["lanDomMore"])}>${i18n("Прочитать ещё")}</button></p>`;
@@ -1284,8 +1288,9 @@ onReg({addAllUnalloc,addDeviceToFolderPick,addPickedUnalloc,camConnDetect,camCon
 import {app,DEVICE_STATUS_LABELS,i18n,ic,LB,locName,lu,onEv,onReg,open,searchMatchCache,sel,tab,tblFilt,
   treeMatchCache,tview,uiLang} from "./boot.js";
 import {API,can,canWrite,cardFn,cardFns,cardFor,cardHas,domains,handCam,handOf,hwApplyUnit,hwVer,inFolders,isOpReply,
-  isSchemaNode,kindAction,kindActionOn,KINDS,LIM,nodeKind,opSettle,propLabel,screenActionKind,servers,SF_GROUP,
-  sfEntries,sfEnumText,sfFieldHtml,sfReadOnly,sfText,textOf,unitRec,unitsAll,unitsByIds} from "./data-kinds.js";
+  isSchemaNode,kindAction,kindActionOn,KINDS,LIM,nodeKind,opSettle,partTableHtml,propLabel,screenActionKind,servers,
+  SF_GROUP,sfEntries,sfEnumText,sfFieldHtml,sfReadOnly,sfText,textOf,unitRec,unitsAll,
+  unitsByIds} from "./data-kinds.js";
 import {handScreenFields,hwAddUnits,hwEnsure,nodeFieldOff,pfa,pfw,problemText,profHideSet,unitProps,xpropsServer,
   xpropsVals} from "./schema-forms.js";
 import {domainFolders,flatFolders,folderAddDevice,folderById,folderDomain,folderPathName,foldersOfDevice,srvLicReason,
@@ -1337,8 +1342,8 @@ export {acfaTableHtml,addAllUnalloc,addDeviceToFolder,addDeviceToFolderPick,addP
   ipsFaQ,ipsFaSet,ipsFaTog,ipsFolderAsk,ipsFolderNote,ipsFolderPick,ipsGoTab,ipsLim,ipsModeSet,ipsModeWrite,
   ipsPortLimits,ipsPtz,ipsReplaceBlock,ipsReplaceErr,ipsReplaceOf,ipsReplaceRows,ipsReplaceRun,ipsRgText,ipsSendOn,
   ipsSrvErr,ipsSrvErrSet,LAN_BIND_LAB,LAN_DOM_PAGE,LAN_REC_LAB,lanDevEnsure,lanDevRead,lanDims,lanDomDone,lanDomMore,
-  lanDomNoteHtml,lanDomPage,lanDomRead,lanDomState,lanFacetClear,lanFacetMore,lanFacetOn,lanFacetSet,lanFacetTab,
-  lanFacetVals,lanIpsrvs,lanNoCamHtml,lanPrime,lanReset,lanSrvTab,micTypeFieldHtml,micTypeProp,micTypeSrv,micTypeVal,
-  redrawUnalloc,removeDeviceFromFolder,streamsModeOf,streamsModeWrite,swCol,swGroups,tctxWhy,toggleUnallocAll,
-  toggleUnallocPick,unallocAddable,unallocBulkBar,unallocIpBtn,unallocIpFoot,unallocKey,unallocPick,unallocPicked,
-  unallocSel,unallocServersHtml,unallocShown};
+  lanDomMoreHtml,lanDomNoteHtml,lanDomPage,lanDomRead,lanDomState,lanFacetClear,lanFacetMore,lanFacetOn,lanFacetSet,
+  lanFacetTab,lanFacetVals,lanIpsrvs,lanNoCamHtml,lanPrime,lanReset,lanSrvTab,micTypeFieldHtml,micTypeProp,micTypeSrv,
+  micTypeVal,redrawUnalloc,removeDeviceFromFolder,streamsModeOf,streamsModeWrite,swCol,swGroups,tctxWhy,
+  toggleUnallocAll,toggleUnallocPick,unallocAddable,unallocBulkBar,unallocIpBtn,unallocIpFoot,unallocKey,unallocPick,
+  unallocPicked,unallocSel,unallocServersHtml,unallocShown};

@@ -660,6 +660,8 @@ let find=function(id){
   if(!o){const a=X.ar.get(id);if(a)o={n:a,p:archOwner(a)}}
   if(!o){const v=X.vol.get(id);if(v)o={n:v,p:archById(v.archId)}}
   if(IDX_GUARD.on&&idxGuardDue())o=idxGuard("find",id,o,()=>findWalk(id),findSame);
+  // Ничего не выбрано (областей нет, sel — null) — объекта нет (запрос w2c 083741Z, п. 1)
+  if(typeof id!=="string")return o;
   if(!o&&id.startsWith("gpu:")){const sv=servers.find(x=>x.id===id.slice(4));if(sv&&serverGpu(sv))o={n:gpuNode(sv),p:sv}}
   if(!o&&id.startsWith("norec:")){const d=domains.find(x=>x.id===id.slice(6));if(d)o={n:norecNode(d.id),p:d}}
   if(!o&&id.startsWith("nofolder:")){const d=domains.find(x=>x.id===id.slice(9));if(d)o={n:nofolderNode(d.id),p:d}}

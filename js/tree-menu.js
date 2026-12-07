@@ -82,7 +82,7 @@ function openTreeCtx(n,xy){
       tctxItem(`${i18n("В избранное")} (${k})`,`favSelected()`,tctxStarIcon()),
       tctxItem(i18n("Экспорт выборки в CSV"),`closeTreeCtx();bulkExportCsv()`),
       tctxItem(i18n("Снять выделение"),`closeTreeCtx();clearTreeSel()`)]);
-    if(can("deleteObjects"))groups.push([tctxDanger(`${i18n("Удалить")}… (${k})`,`deleteSelected()`)]);
+    if(canDeleteAny())groups.push([tctxDanger(`${i18n("Удалить")}… (${k})`,`deleteSelected()`)]);
   }else{
     // Правый клик не переходит к объекту: карточка на экране остаётся. Действия, которым нужен
     // объект на экране, сначала открывают его — act().
@@ -303,8 +303,8 @@ onReg({ctxRename,rcDetAdd,rcRun,treeCtx,treeRenameBlur,treeRenameInput,treeRenam
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {app,dirtySet,i18n,ic,locName,lu,onEv,onFn,onReg,searchMatchCache,sel,selSet,slice,STAR_ON,tabSet,
   treeMatchCache,treeRenameField,treeRenameFieldSet,treeRenameId,treeRenameIdSet,treeSel,tview,WIZ} from "./boot.js";
-import {can,canCreateKind,canDeleteKind,canDeleteNode,cardFn,handCam,handOf,hwVer,isSchemaNode,isUnitNode,kindCan,
-  KINDS,nodeKind,typeIn} from "./data-kinds.js";
+import {can,canCreateKind,canDeleteAny,canDeleteKind,canDeleteNode,cardFn,handCam,handOf,hwVer,isSchemaNode,
+  isUnitNode,kindCan,KINDS,nodeKind,typeIn} from "./data-kinds.js";
 import {formAllCtxItem,unitAbsentMeta} from "./schema-forms.js";
 import {DOMAIN_TAB_NEEDS,needsMet,serverArchives,srvAddItem,srvLicWhy,volById} from "./system-model.js";
 import {cam,domainOf,find,isUnallocated,unallocDomainOf} from "./automation-server.js";

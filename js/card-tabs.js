@@ -93,7 +93,7 @@ let gear=function(){
   xpropsEnsure(n);
   cardEnsureBase(n);
   const all=cardFormAll(n);
-  paintMain(mainHd(flUpBtn(n)+bulkPeekCrumbHtml()+crumbsHtml(sel),objectTitle(n),"",tabsH,addBtn,true)+pendDelNoteHtml(n)+`<div class="${scClass}${pendingDelHas(n.id)?" pend-ro":""}"${pendingDelHas(n.id)?" inert":""}>${hiddenByFilterNoteHtml()}${cardOpFailHtml(n)}${tab==="stor"?"":objectStatusNotesHtml(n)}${!all&&suiFailed(n)&&tab===tabs[0]?.[0]?suiFailHtml(n):""}${all?baseFormHtml(n,tab):form(n)}</div>`+cardFootHtml());
+  paintMain(mainHd(flUpBtn(n)+bulkPeekCrumbHtml()+crumbsHtml(sel),objectTitle(n),"",tabsH,addBtn,true)+pendDelNoteHtml(n)+`<div class="${scClass}${pendingDelHas(n.id)?" pend-ro":""}"${pendingDelHas(n.id)?" inert":""}>${hiddenByFilterNoteHtml()}${partCardHtml(n)}${cardOpFailHtml(n)}${tab==="stor"?"":objectStatusNotesHtml(n)}${!all&&suiFailed(n)&&tab===tabs[0]?.[0]?suiFailHtml(n):""}${all?baseFormHtml(n,tab):form(n)}</div>`+cardFootHtml());
   if(n.type==="found")renderDeviceWizard();  // панель живёт в разметке, которую только что вставили
   if(!all&&tab==="topo"&&(handOf(n,"domain")||handOf(n,"server")))g7Start(n);else if(G7.raf)g7Stop();
 };
@@ -113,7 +113,8 @@ function tableNode(){
 onReg({tabFirst,tabGo});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {i18n,onEv,onReg,sel,slice,tab,tabSet} from "./boot.js";
-import {cardCoreView,cardMissing,cardTabs,handCam,handOf,isSchemaNode,nodeKind,schemaTabs} from "./data-kinds.js";
+import {cardCoreView,cardMissing,cardTabs,handCam,handOf,isSchemaNode,nodeKind,partCardHtml,
+  schemaTabs} from "./data-kinds.js";
 import {baseFormHtml,baseTabs,cardFormAll,hwFull,problemText,schemaRootBtn,xpropsEnsure} from "./schema-forms.js";
 import {SUI_MECH_TABS,suiFailed,suiFailHtml,suiPage} from "./subsystem-pages.js";
 import {archCamsLoad,serverArchives} from "./system-model.js";

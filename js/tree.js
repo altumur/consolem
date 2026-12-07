@@ -577,7 +577,7 @@ async function svcsRead(did,cursor){
   return{items,nextCursor:st.at<srvs.length?JSON.stringify({at:st.at,c:null}):null};
 }
 async function treeRead(layout,id,cursor){
-  const viaFilter=(q,keep)=>API.get("/units",Object.assign(q,{cursor})).then(r=>({items:r.items.filter(u=>!INFRA_SCREENS.has(handScreen(u.kind))&&(!keep||keep(u))),nextCursor:r.nextCursor}));
+  const viaFilter=(q,keep)=>API.get("/units",Object.assign(q,{cursor})).then(r=>({items:r.items.filter(u=>!INFRA_SCREENS.has(handScreen(u.kind))&&(!keep||keep(u))),nextCursor:r.nextCursor,unavailable:r.unavailable}));
   if(id.startsWith("nofolder:"))return viaFilter({domainId:id.slice(9),noFolder:true});
   // Службы — по видам их экранов: отбора type у /units нет, без kind пришёл бы весь домен
   if(id.startsWith("svcs:"))return svcsRead(id.slice(5),cursor);
@@ -603,8 +603,9 @@ let treeLoad=async function(layout,id){
       await treeSkelHold(key);
       if(treeBr.get(key)!==b)return;
       await treeAdd(r.items,id,layout);
-      if(!LAYOUTS_BASE.includes(layout)){b.items=(b.items||[]).concat(r.items);r.items.forEach(x=>layNodes.set(layout+"|"+x.id,x))}
+      if(!layoutBase(layout)){b.items=(b.items||[]).concat(r.items);r.items.forEach(x=>layNodes.set(layout+"|"+x.id,x))}
       if(r.parentCount!=null)b.count=r.parentCount;
+      if(r.unavailable?.length)b.gone=true;
       b.cursor=r.nextCursor||null;b.done=!r.nextCursor;
       if(b.done||r.items.length)break;
     }
@@ -1494,7 +1495,7 @@ onReg({favSelected,filtHint,filtMore,filtStep,goFav,goTab,pick,pickDomain,pickSt
   treeMore:function(...a){return treeMore.apply(this,a)},treeReveal});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {app,domainFilter,domainFilterSet,domainPop,domainPopSet,filtPop,filtPopSet,group,GROUP_HINT,groupBy,i18n,IC,
-  ic,isLaySlice,layNode,layNodes,LAYOUTS_BASE,locName,lu,normSlice,onEv,onListen,onReg,open,rule,ruleTab,
+  ic,isLaySlice,layNode,layNodes,layoutBase,locName,lu,normSlice,onEv,onListen,onReg,open,rule,ruleTab,
   SEARCH_FIELDS_BASE,searchFields,searchMatchCache,sel,selFolder,selFolderSet,selSet,selWhere,setGroupAll,slice,
   SLICE_GROUPS,SLICE_SW,sliceGroups,sliceLabel,sliceLayoutOf,sliceSet,slicesFor,sliceShown,SRV_SVC_TYPES,STAR_OFF,
   STAR_ON,STATUS_FILTERS,statusFilts,strictIdSearch,syncViews,tab,tabSet,TF_ACFA,TF_CAM,TF_SVC,TREE_LAYOUTS,

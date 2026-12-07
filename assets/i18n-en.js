@@ -2855,6 +2855,8 @@ window.I18N_EN={
 "Бэкенд запускается, повторяем через":"Backend is starting, retrying in",
 "Не все источники ответили. Список может быть неполным.":"Not all sources answered. The list can be incomplete.",
 "Что не ответило":"What did not answer",
+"Источник объекта не ответил. Данные могут быть неполными.":"The source of the object did not answer. The data can be incomplete.",
+"Команды вида":"Kind commands",
 "бэкенд ещё запускается, повторите позже":"backend is still starting, try again later",
 "это операция другого пользователя: отменить и повторить можно только свои":"this is another user's operation: you can undo and redo only your own",
 "Случилось":"Occurred",

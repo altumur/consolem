@@ -276,7 +276,13 @@ function flCntText(x){
   const n=b&&b.count!=null?b.count:flCounts.get(x.id);
   return n!=null?`${n} ${word(n)}`:"…";
 }
+// Ветку папки сервер прочитал не целиком (unavailable) — предупреждение над списком
 function folderCardHtml(f){
+  const gone=[f.id,...(flNestOn(f)?folderSubIds(f):[])].some(id=>flBr(id)?.gone),h=folderCardBody(f);
+  return gone?h.replace('id="flCard">',m=>m+partTableHtml(true)):h;
+}
+function folderSubIds(f){const out=[];walkFolders(x=>out.push(x.id),f.folders||[]);return out}
+function folderCardBody(f){
   flEnsure(f);
   flLoad(f);
   const key="fld:"+f.id,items=flItems(f);
@@ -824,7 +830,7 @@ onReg({bulkPeekOff,ctxCut,ctxPaste,deleteDetector,flClick,flDraftInput,flDraftKe
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {app,detSel,detSelSet,i18n,ic,LB,locName,lu,onEv,onListen,onReg,open,searchMatchCache,sel,tab,treeMatchCache,
   treeSel} from "./boot.js";
-import {API,can,DET_AK,domains,handOf,hwVer,inFolders,INFRA_SCREENS,kindCan,nodeKind,opRun,typeIn,
+import {API,can,DET_AK,domains,handOf,hwVer,inFolders,INFRA_SCREENS,kindCan,nodeKind,opRun,partTableHtml,typeIn,
   unitRec} from "./data-kinds.js";
 import {folderChange,hwApplyFolder,hwDone,hwFullAll,hwRemoveDevice,problemText} from "./schema-forms.js";
 import {domainFolders,flatFolders,folderById,folderDeviceNodes,folderDomain,folderParent,folderPath,folderPathName,
@@ -861,9 +867,10 @@ export {bulkPeekOff,camDetectors,canFolderMove,canFolderPick,ctxCut,ctxPaste,cut
   flGroupBy,flHolder,flHomes,flItems,flLoad,flLoaded,flMatch,flMoreGo,flMoreHtml,flMoreLeft,flNested,flNestNext,
   flNestOn,flNewFolder,flOnCard,flOpen,flOpenCur,flReadBranch,flReadMore,flRemoveSel,flRepaint,flRetry,flRowHtml,
   flScope,flSelItems,flSetCur,flSortBy,flSortRows,flSt,flStale,flStBad,flStep,flToFolder,flToolsHtml,flTotal,flUp,
-  flUpBtn,flVisNeed,flWait,foldBrDrop,folderCardHtml,folderMove,folderMoveStep,foldListHtml,foldMenuHtml,foldTargets,
-  kindLabel,MOVE_LAND_MS,moveLanding,pasteWhy,tfFolders,tfFoldOpen,tfKey,tfListHtml,tfMenuHtml,tfOpen,tfPick,
-  tfPickState,tfPickStateSet,tfShown,tfType,treeCut,treeOpenHas,treePaste,treeToFolder,ZONE_SHAPES,zoneClear,
-  zoneClose,zoneDown,zoneDraw,zoneDrawSet,zoneMode,zonePoint,zoneSave,zoneShapeSvg,zoneShow,zoneText};
+  flUpBtn,flVisNeed,flWait,foldBrDrop,folderCardBody,folderCardHtml,folderMove,folderMoveStep,folderSubIds,
+  foldListHtml,foldMenuHtml,foldTargets,kindLabel,MOVE_LAND_MS,moveLanding,pasteWhy,tfFolders,tfFoldOpen,tfKey,
+  tfListHtml,tfMenuHtml,tfOpen,tfPick,tfPickState,tfPickStateSet,tfShown,tfType,treeCut,treeOpenHas,treePaste,
+  treeToFolder,ZONE_SHAPES,zoneClear,zoneClose,zoneDown,zoneDraw,zoneDrawSet,zoneMode,zonePoint,zoneSave,zoneShapeSvg,
+  zoneShow,zoneText};
 // ── Нужны при загрузке этого файла: перенесены при разрезе 2026-12-05. Ниже код не добавлять ──
 function kindLabel(k){return i18n(KIND_PLURAL[k]||LB[k]||k)}

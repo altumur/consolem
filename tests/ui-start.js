@@ -16,6 +16,28 @@ UiCheck(async ({ ok, until }) => {
     const fail = f.contentDocument.querySelector(".bk-warn");
     ok(!fail, "нет ошибки запуска" + (fail ? ": " + fail.textContent : ""));
     f.remove();
+
+    // Областей нет (запрос w2c 083741Z, п. 1): перечень объектов не объявлен — domains пуст, выбора нет, форма поднимается
+    const e = document.createElement("iframe");
+    e.style.cssText = "position:fixed;width:1200px;height:800px;left:-3000px";
+    e.src = new URL("index.html?drop=listUnits", document.baseURI).href;
+    document.body.appendChild(e);
+    ok(await until(() => e.contentWindow?.appReadyDone || e.contentDocument?.querySelector("body > .nt.bk-warn")), "запуск без областей закончился");
+    const bad = e.contentDocument.querySelector("body > .nt.bk-warn");
+    ok(!bad && e.contentWindow.appReadyDone, "без областей нет ошибки запуска" + (bad ? ": " + bad.textContent : ""));
+    ok(e.contentWindow.appScope.domains.length === 0 && !e.contentWindow.appScope.sel, "областей и выбора нет");
+    e.remove();
+  }
+  ok(!find(null) && !find(undefined), "find без id — объекта нет, не исключение");
+
+  // Предел выбора 0 (запрос w2c 083741Z, п. 5): пачки по selectMax не зациклятся — остаётся прежний предел
+  const get0 = API.get, was = LIM.selectMax;
+  API.get = (p, ...a) => (p === "/reference" ? get0(p, ...a).then((r) => ({ ...r, limits: { ...r.limits, selectMax: 0 } })) : get0(p, ...a));
+  try {
+    await capsLoad();
+    ok(LIM.selectMax === was && was >= 1, `selectMax: 0 не принят: ${LIM.selectMax}`);
+  } finally {
+    API.get = get0;
   }
 
   // Модули не выполнились (assets/load-guard.js): вместо пустой страницы — сообщение. Копия страницы без пуска

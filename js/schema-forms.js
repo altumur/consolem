@@ -204,14 +204,29 @@ function actdSet(v){return actd=v}
 function unitActDesc(uid,id){const n=find(uid)?.n;return(KINDS.get(nodeKind(n))?.actions||[]).find(a=>a.id===id&&!a.ruleOnly)||null}
 function unitActionsHtml(n){
   const disc=discAction(nodeKind(n));
-  const acts=(KINDS.get(nodeKind(n))?.actions||[]).filter(a=>!a.ruleOnly&&a!==disc);
+  // Команда вида (scope без unit) на адресе объекта — 404: у неё своя кнопка ниже (kindActionsHtml)
+  const acts=(KINDS.get(nodeKind(n))?.actions||[]).filter(a=>!a.ruleOnly&&a!==disc&&(a.scope||["unit"]).includes("unit"));
   if(!acts.length||!can("runUnitAction"))return"";
   const btns=acts.map(a=>`<button type="button" class="btn s" data-act="${escHtml(a.id)}" ${n.derived?"disabled":""} ${onEv("click",["unitAct",n.id,a.id])}>${escHtml(textOf(a.label)||a.id)}${a.execution==="longRunning"?` <span class="sub">${i18n("долго")}</span>`:""}</button>`).join(" ");
   return`<div class="card" data-schema-acts><div class="ch">${i18n("Команды")}</div><div class="cb"><div class="hd-act" style="flex-wrap:wrap;gap:6px">${btns}</div></div></div>`;
 }
-function unitAct(uid,id){
-  const a=unitActDesc(uid,id);if(!a)return;
-  actd={uid,id,desc:a,params:sfDefaults(a.params),errs:{}};
+// Команды вида (scope ∋ kind, POST /kinds/{kind}/actions/{id}) в карточке объекта вида (запрос w2c 083741Z, п. 2): объекта
+// в запросе нет, поэтому блок отдельный. Команда, которую вид даёт и объекту, уже есть среди команд объекта
+function kindActionsHtml(n){
+  const kind=nodeKind(n),unitToo=can("runUnitAction");
+  const acts=(KINDS.get(kind)?.actions||[]).filter(a=>!a.ruleOnly&&kindActionOn(kind,a.id)&&!(unitToo&&(a.scope||["unit"]).includes("unit")));
+  if(!acts.length)return"";
+  const btns=acts.map(a=>`<button type="button" class="btn s" data-kact="${escHtml(a.id)}" ${onEv("click",["kindAct",n.id,a.id])}>${escHtml(textOf(a.label)||a.id)}</button>`).join(" ");
+  return`<div class="card" data-schema-kacts><div class="ch">${i18n("Команды вида")}</div><div class="cb"><div class="hd-act" style="flex-wrap:wrap;gap:6px">${btns}</div></div></div>`;
+}
+function kindAct(uid,id){
+  const n=find(uid)?.n,kind=nodeKind(n);if(!n||!kindActionOn(kind,id))return;
+  unitActStart(uid,id,KINDS.get(kind).actions.find(a=>a.id===id),kind);
+}
+function unitAct(uid,id){const a=unitActDesc(uid,id);if(a)unitActStart(uid,id,a,null)}
+// kind — команда вида: заголовок называет вид, запрос идёт на адрес вида
+function unitActStart(uid,id,a,kind){
+  actd={uid,id,kind,desc:a,params:sfDefaults(a.params),errs:{}};
   if(Object.keys(a.params?.properties||{}).length){unitActForm();return}
   unitActConfirm();
 }
@@ -220,16 +235,16 @@ function unitActFormHtml(){
   return`<div class="g">${sfEntries(a.params).map(([f,p])=>sfFieldHtml("act",actd.id,f,p,actd.params[f],{ro:sfReadOnly(p,true),err:actd.errs[f],req:req.has(f),schema:a.params})).join("")}</div>
     ${actd.errs[""]?`<div class="nt bk-warn">${escHtml(actd.errs[""])}</div>`:""}${a.confirm?.text?`<p class="sub" style="margin:10px 0 0">${escHtml(textOf(a.confirm.text))}</p>`:""}`;
 }
+function unitActWho(){return actd.kind?kindText(actd.kind):locName(find(actd.uid)?.n||{})}
 function unitActForm(){
-  const n=find(actd.uid)?.n;
-  openBulkModal(`${escHtml(textOf(actd.desc.label)||actd.id)} — «${escHtml(locName(n||{}))}»`,unitActFormHtml(),
+  openBulkModal(`${escHtml(textOf(actd.desc.label)||actd.id)} — «${escHtml(unitActWho())}»`,unitActFormHtml(),
     `<button type="button" class="btn" ${onEv("click",["closeBulkModal"])}>${i18n("Отмена")}</button><button type="button" class="btn pri" id="actRun" ${onEv("click",["unitActConfirm"])}>${i18n("Выполнить")}</button>`);
 }
 function unitActConfirm(){
   if(!actd)return;
-  const a=actd.desc,n=find(actd.uid)?.n,lb=textOf(a.label)||a.id;
+  const a=actd.desc,lb=textOf(a.label)||a.id;
   if(a.confirm){
-    askConfirm(`${lb} — «${locName(n||{})}»?`,textOf(a.confirm.text)||i18n("Выполнить команду?"),"",lb,()=>unitActRun(),a.confirm.typeCount?{typeCount:1,countLabel:"Чтобы подтвердить, ввести число объектов команды",rawTitle:true,rawMsg:true}:{rawTitle:true,rawMsg:true});
+    askConfirm(`${lb} — «${unitActWho()}»?`,textOf(a.confirm.text)||i18n("Выполнить команду?"),"",lb,()=>unitActRun(),a.confirm.typeCount?{typeCount:1,countLabel:"Чтобы подтвердить, ввести число объектов команды",rawTitle:true,rawMsg:true}:{rawTitle:true,rawMsg:true});
     return;
   }
   unitActRun();
@@ -239,7 +254,7 @@ async function unitActRun(){
   const a=x.desc,lb=textOf(a.label)||a.id;
   try{
     const body={idempotencyKey:opKey()};if(a.params)body.params=cardClone(x.params);
-    const r=await API.post(`/units/${x.uid}/actions/${encodeURIComponent(x.id)}`,body);
+    const r=await API.post(`/${x.kind?`kinds/${encodeURIComponent(x.kind)}`:`units/${x.uid}`}/actions/${encodeURIComponent(x.id)}`,body);
     if(document.getElementById("actRun"))closeBulkModal();
     if(r?.unit)hwApplyUnit(r.unit);
     if(r&&"result"in r){
@@ -824,6 +839,8 @@ async function hwRead(){
   if(!can("listUnits"))return{domains:[],servers:[],folders:[],archives:[],volumes:[]};
   // Страница отбора бывает короче limit и пустой при живом nextCursor: первая страница — набранные 200 строк или конец
   const page=async(profile,key)=>{
+    // Профиль система не объявила — объектов его видов нет, запроса тоже (запрос w2c 083741Z, п. 3)
+    if(!profileDeclared(profile)){hwDone[key]=true;return[]}
     const out=[];let cursor=null;
     do{const r=await API.get("/units",{implements:profile,cursor});out.push(...r.items);cursor=r.nextCursor||null}while(cursor&&out.length<200);
     hwDone[key]=!cursor;return out.map(unitRec);
@@ -831,7 +848,7 @@ async function hwRead(){
   // Домены и серверы — в порядке ответа, как /domains и /servers базы: принятый в домен сервер — последним и после перечитывания
   const whole=async()=>{
     const out=[];let cursor=null;
-    do{const r=await API.get("/units",{implements:"core.domain/1,vms.server/1",limit:LIM.pageMax,cursor});out.push(...r.items);cursor=r.nextCursor||null}while(cursor);
+    do{const r=await API.get("/units",{implements:["core.domain/1",...(profileDeclared("vms.server/1")?["vms.server/1"]:[])].join(","),limit:LIM.pageMax,cursor});out.push(...r.items);cursor=r.nextCursor||null}while(cursor);
     return out;
   };
   const[ds,fl,ar,vl]=await Promise.all([whole(),page("core.folder/1","folders"),page("vms.archive/1","archives"),page("vms.volume/1","volumes")]);
@@ -1493,18 +1510,18 @@ function permText(p){
   return i18n("Нет прав на это действие");
 }
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
-onReg({discAdd,discAll,discFind,discPick,folderAdd,formAllSet,pluginAddOpen,pluginWizServer,schemaAddOpen,
+onReg({discAdd,discAll,discFind,discPick,folderAdd,formAllSet,kindAct,pluginAddOpen,pluginWizServer,schemaAddOpen,
   schemaCreate,schemaWizKind,schemaWizName,trkSrcAdd,trkSrcDel,unitAct,unitActConfirm});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
-import {app,dirtySet,domainFilter,i18n,locName,lu,onEv,onReg,open,searchMatchCache,sel,selFolder,selFolderSet,selSet,
-  tabSet,treeMatchCache,treeSel,treeSelVer} from "./boot.js";
+import {app,dirtySet,domainFilter,i18n,locName,lu,onEv,onReg,open,profileDeclared,searchMatchCache,sel,selFolder,
+  selFolderSet,selSet,tabSet,treeMatchCache,treeSel,treeSelVer} from "./boot.js";
 import {ACS_TYPES,API,archNode,can,canAdd,canWrite,cardFn,cardMissing,cardText,detSchemaGot,DEV_FLD,DEV_FLD_API,
   devNode,domains,domNode,folderNode,handOf,handScreen,handScreenOf,hasStreams,hwApplyUnit,hwStreamsRead,hwVer,
-  INFRA_SCREENS,isOpReply,isSchemaKind,isSchemaNode,kindCan,KINDS,kindsChanged,kindText,LIM,nodeKind,nodeToUnit,opRun,
-  opSettle,PROFILES_KNOWN,propLabel,rowTrim,schemaErrRaw,schemaErrs,schemaFormHtml,schemaNode,schemaOf,schemaTabs,
-  SCREEN_OF_PROFILE,SERVER_DISKS,servers,SF_GROUP,SF_MAIN,sfChanged,sfDefaults,sfEntries,sfErrText,sfFieldHtml,
-  sfGroup,sfPointer,sfReadOnly,sfSubForm,sfSubGet,sfTab,sfText,srvNode,SVC_TYPES,TB,textOf,unitFullApply,unitFullGet,
-  unitNode,unitRec,unitsAll,unitsByIds,volNode} from "./data-kinds.js";
+  INFRA_SCREENS,isOpReply,isSchemaKind,isSchemaNode,kindActionOn,kindCan,KINDS,kindsChanged,kindText,LIM,nodeKind,
+  nodeToUnit,opRun,opSettle,PROFILES_KNOWN,propLabel,rowTrim,schemaErrRaw,schemaErrs,schemaFormHtml,schemaNode,
+  schemaOf,schemaTabs,SCREEN_OF_PROFILE,SERVER_DISKS,servers,SF_GROUP,SF_MAIN,sfChanged,sfDefaults,sfEntries,
+  sfErrText,sfFieldHtml,sfGroup,sfPointer,sfReadOnly,sfSubForm,sfSubGet,sfTab,sfText,srvNode,SVC_TYPES,TB,textOf,
+  unitFullApply,unitFullGet,unitNode,unitRec,unitsAll,unitsByIds,volNode} from "./data-kinds.js";
 import {bridgeOnEvent,suiErrors,suiFrame,suiOn} from "./subsystem-pages.js";
 import {accPolicy,accPolicyLoad,appLoad,arch,archById,archCamIds,archSpec,detServerId,DEVICE_DOMAIN,devicePool,
   flatFolders,fmtTb,folderById,folderParent,folderPath,folders,lnkLoad,nodeDomainId,SERVER_DOMAIN,SERVER_GPU,
@@ -1552,15 +1569,16 @@ export {actd,actdSet,apiOnEvent,apiReload,apiReloadSet,archAdd,archServerTouched
   hwAddUnits,hwApplyArchive,hwApplyDevice,hwApplyDomain,hwApplyFolder,hwApplyServer,hwApplyVolume,hwCachedIds,hwDone,
   hwEnsure,hwEventDevice,hwEventKind,hwFill,hwFolderIds,hwFresh,hwFull,hwFullAll,hwFullBusy,hwLoad,hwPending,hwPut,
   hwRead,hwReadAt,hwReadAtSet,hwReload,hwReloadSoon,hwReloadT,hwRemoveDevice,hwRemoveFolder,hwReparent,hwRowsDrop,
-  hwRowsDropped,hwTotal,hwTouched,KEEP_ARCH,KEEP_NONE,KEEP_ROW,KEEP_SERVER,KEPT_WAIT,keptNote,KIND_PROFILES,
-  kindExtraProps,kindFieldAbsent,kindFieldOff,kindFieldOffCalc,kindHasBase,kindNewerProps,nodeCreate,nodeExtraProps,
-  nodeFieldOff,nodeNewerProps,ownDraftRows,permText,pfa,pfw,pluginAddOpen,pluginDomainOk,pluginKindsUnder,pluginLoad,
-  pluginPaint,pluginServersOf,pluginTitle,pluginWizServer,problemKept,problemText,profHideApply,profHideCompute,
-  profHideKey,profHidePass,profHideRefresh,profHideSet,PROFILE_ABSENT,PROFILE_ABSENT_ANY,profileKnown,profileMissing,
-  profileNewerProps,profileProps,profileScreenProps,profileServerNewer,profileServerOlder,profileStatusProps,
-  profileVer,profileVerCmp,profKnownMap,schemaAddBtn,schemaAddOpen,schemaCreate,schemaDiff,schemaDiffX,
-  schemaKindsUnder,schemaRootBtn,schemaSearchText,schemaValidate,schemaWizardHtml,schemaWizKind,schemaWizName,
-  schemaWizRepaint,screenCoverage,sfEmpty,swd,swdSchema,treeHidQ,treeHidQUp,treeKeepIds,treeKeepQ,treeKeepSig,
-  TRK_ANALYTICS,TRK_KIND,trkCamReady,trkCandidates,trkLoading,trkSourcesHtml,trkSrcAdd,trkSrcDel,trkSrcLoad,trkSrcSet,
-  unitAbsentMeta,unitAct,unitActConfirm,unitActDesc,unitActForm,unitActFormHtml,unitActionsHtml,unitActRun,
-  unitFieldAbsentOff,unitProps,volAdd,volFormatEnd,volFormatting,xpropsEnsure,xpropsServer,xpropsVals};
+  hwRowsDropped,hwTotal,hwTouched,KEEP_ARCH,KEEP_NONE,KEEP_ROW,KEEP_SERVER,KEPT_WAIT,keptNote,KIND_PROFILES,kindAct,
+  kindActionsHtml,kindExtraProps,kindFieldAbsent,kindFieldOff,kindFieldOffCalc,kindHasBase,kindNewerProps,nodeCreate,
+  nodeExtraProps,nodeFieldOff,nodeNewerProps,ownDraftRows,permText,pfa,pfw,pluginAddOpen,pluginDomainOk,
+  pluginKindsUnder,pluginLoad,pluginPaint,pluginServersOf,pluginTitle,pluginWizServer,problemKept,problemText,
+  profHideApply,profHideCompute,profHideKey,profHidePass,profHideRefresh,profHideSet,PROFILE_ABSENT,
+  PROFILE_ABSENT_ANY,profileKnown,profileMissing,profileNewerProps,profileProps,profileScreenProps,profileServerNewer,
+  profileServerOlder,profileStatusProps,profileVer,profileVerCmp,profKnownMap,schemaAddBtn,schemaAddOpen,schemaCreate,
+  schemaDiff,schemaDiffX,schemaKindsUnder,schemaRootBtn,schemaSearchText,schemaValidate,schemaWizardHtml,
+  schemaWizKind,schemaWizName,schemaWizRepaint,screenCoverage,sfEmpty,swd,swdSchema,treeHidQ,treeHidQUp,treeKeepIds,
+  treeKeepQ,treeKeepSig,TRK_ANALYTICS,TRK_KIND,trkCamReady,trkCandidates,trkLoading,trkSourcesHtml,trkSrcAdd,
+  trkSrcDel,trkSrcLoad,trkSrcSet,unitAbsentMeta,unitAct,unitActConfirm,unitActDesc,unitActForm,unitActFormHtml,
+  unitActionsHtml,unitActRun,unitActStart,unitActWho,unitFieldAbsentOff,unitProps,volAdd,volFormatEnd,volFormatting,
+  xpropsEnsure,xpropsServer,xpropsVals};

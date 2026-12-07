@@ -52,7 +52,24 @@ function partNoteHtml(){
 function partNotePaint(){
   const el=document.getElementById("partNote");
   if(el)el.outerHTML=partNoteHtml();
+  // Пометка карточки — на месте, без перерисовки формы; разметка #main уже не та, что запомнил paintMain
+  const c=document.getElementById("partCard");
+  if(c){const h=partCardHtml(find(c.dataset.for)?.n);if(c.outerHTML!==h){c.outerHTML=h;mainSeen.html=null}}
 }
+// Пометка в карточке и над таблицей (запрос w2c 083741Z, п. 4). Источник объекта не ответил: названа подсистема его вида
+// (origin.subsystem), он сам или то, в чём он лежит
+function partGoneOf(n){
+  if(!partGone||!n)return false;
+  const sub=KINDS.get(nodeKind(n))?.origin?.subsystem,ids=new Set(path(n.id).map(x=>x.id).concat(n.id));
+  return partGone.some(g=>g.id===sub||ids.has(g.id));
+}
+function partCardHtml(n){
+  const id=escHtml(n?.id||"");
+  if(!partGoneOf(n))return`<div id="partCard" data-for="${id}" hidden></div>`;
+  return`<div class="nt bk-warn" id="partCard" data-for="${id}" role="status">${lu("triangle-alert")} ${i18n("Источник объекта не ответил. Данные могут быть неполными.")}</div>`;
+}
+// Над таблицей — по её чтению, а не по последнему чтению страницы: дерево могли перечитать уже без пометки
+function partTableHtml(gone){return gone?`<div class="nt bk-warn" data-part-table role="status">${lu("triangle-alert")} ${i18n("Не все источники ответили. Список может быть неполным.")}</div>`:""}
 function partNoteToggle(){partOpen=!partOpen;partNotePaint()}
 const API=(()=>{
   const q=new URLSearchParams(location.search),latency=+q.get("latency")||0;
@@ -95,10 +112,12 @@ function canWrite(n,field){
 function isUnitNode(n){return!!n&&CAPS.units.has(n.type)&&(!CAPS.found.has(n.type)||typeIn(find(n.id)?.p,ACS_TYPES))}
 // Находки сервера и выведенный ipsrv не удаляются; единицу СКУД заводит и снимает оператор
 // Удаление объекта из дерева, карточки и выборки идёт отложенно, одним запросом POST /objects/delete (unitsDelete):
-// без операции deleteObjects «Удалить» нет (запрос 195811Z, п. 1). Хранилище, том, папка и домен удаляются
+// без операции deleteObjects — по одному, DELETE /units/{uid} (запрос w2c 083741Z, п. 2); нет и deleteUnit — «Удалить» нет
+// (запрос 195811Z, п. 1). Хранилище, том, папка и домен удаляются
 // DELETE /units/{uid} — их проверяет canDeleteKind по deleteUnit
+function canDeleteAny(){return can("deleteObjects")||can("deleteUnit")}
 function canDeleteNode(n){
-  if(!can("deleteObjects"))return false;
+  if(!canDeleteAny())return false;
   if(isSchemaNode(n))return!n.derived&&kindCan(nodeKind(n),"delete");
   return!!n&&!n.derived&&(!CAPS.found.has(n.type)||isUnitNode(n));
 }
@@ -119,7 +138,8 @@ let REF_LAST=null;
 async function capsLoad(){
   const ref=await API.get("/reference"),c=ref.capabilities;
   REF_LAST=ref;
-  Object.assign(LIM,ref.limits);
+  // Предел меньше 1 — не предел: выбор делят на части по selectMax, и при 0 цикл не кончится (запрос w2c 083741Z, п. 5)
+  Object.entries(ref.limits||{}).forEach(([k,v])=>{if(!(k in LIM)||v>=1)LIM[k]=v});
   autoRef(ref);
   accRefApply(ref.access);
   CAPS.operations=new Set(c.operations);CAPS.features=new Set(c.features);
@@ -989,6 +1009,24 @@ function unitsStepsNowSet(f){return unitsStepsNow=f}
 // opts — параметры удаления по uid ({[uid]: {keepFiles}}, UnitKind.deleteOptions вида): уходят в items[].options
 async function unitsDelete(ids,opts){
   const done=[],failed=[];
+  if(!can("deleteObjects")){
+    // Групповой операции нет — по одному. 404 — объект уже удалён (каскадом родителя из того же выбора); сбой связи
+    // останавливает проход: остальные — в отказах с той же причиной
+    let stop=null;
+    for(const id of ids){
+      if(stop){failed.push({id,code:stop});continue}
+      const q=new URLSearchParams(Object.entries(opts?.[id]||{})).toString();
+      try{await API.del(`/units/${encodeURIComponent(id)}${q?"?"+q:""}`,hwVer.get(id));done.push(id)}
+      catch(e){
+        if(e?.status===404){done.push(id);continue}
+        const code=e?.problem?.code||"UNKNOWN";
+        failed.push({id,code,params:e?.problem?.params});
+        if(!(e?.status>=400&&e.status<500))stop=code;
+      }
+    }
+    done.forEach(id=>hwVer.delete(id));
+    return{done,failed};
+  }
   for(let i=0;i<ids.length;i+=LIM.selectMax){
     const items=ids.slice(i,i+LIM.selectMax).map(id=>({id,version:hwVer.get(id),...(opts?.[id]?{options:opts[id]}:{})}));
     const r=await API.post("/objects/delete",{idempotencyKey:opKey(),items});
@@ -1332,7 +1370,7 @@ function schemaFormHtml(n,tabId){
     out+=`<div class="card" data-schema-card><div class="ch">${escHtml(g)}</div><div class="cb"><div class="g g-form">${enH}${lead}${body||(lead?"":`<span class="sub">${i18n("Полей нет")}</span>`)}</div></div></div>`;
     lead="";
   });
-  if(first)out+=(kind===TRK_KIND?trkSourcesHtml(n):"")+unitActionsHtml(n)+discoverHtml(n)+schemaStateHtml(n);
+  if(first)out+=(kind===TRK_KIND?trkSourcesHtml(n):"")+unitActionsHtml(n)+kindActionsHtml(n)+discoverHtml(n)+schemaStateHtml(n);
   return out;
 }
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
@@ -1342,8 +1380,9 @@ import {app,DET_SRV_KINDS,FIELD_LABELS,i18n,layoutsApply,LB,locName,lu,onEv,onRe
   SEARCH_FIELDS_BASE,searchMatchCache,sel,SRV_SVC_TYPES,treeMatchCache,TYPE_FILTERS,TYPE_FILTERS_BASE,uiLang,WIZ,
   WIZ_KIND_TEXT} from "./boot.js";
 import {actd,discoverHtml,draftSrvSet,hwApplyArchive,hwApplyDevice,hwApplyDomain,hwApplyFolder,hwApplyServer,
-  hwApplyVolume,hwFolderIds,hwFresh,hwFull,hwReparent,KIND_PROFILES,nodeCreate,pfw,problemText,profHideRefresh,swd,
-  swdSchema,TRK_KIND,trkSourcesHtml,unitAbsentMeta,unitActionsHtml,unitProps,xpropsVals} from "./schema-forms.js";
+  hwApplyVolume,hwFolderIds,hwFresh,hwFull,hwReparent,KIND_PROFILES,kindActionsHtml,nodeCreate,pfw,problemText,
+  profHideRefresh,swd,swdSchema,TRK_KIND,trkSourcesHtml,unitAbsentMeta,unitActionsHtml,unitProps,
+  xpropsVals} from "./schema-forms.js";
 import {SUI_PROTO} from "./subsystem-pages.js";
 import {arch,CAPS_SECTIONSSet,clockText,nodeDomainId,refArchKindsSet,ruleThenAt,SERVER_GPU,
   sysOptsApply} from "./system-model.js";
@@ -1352,7 +1391,7 @@ import {autoRef,autoRefLists,cam,DET_TRIG_OWNSet,DET_TYPESSet,expRefReset,find,h
 import {cardBaseSet,cardClone,cardDiff,cardDraft,cardFolders,cardFootRaf,cardFootRefresh,cardRestore,
   draftOwn} from "./drafts.js";
 import {aside,escHtml,setD,toast,toastDrop,toastList} from "./nav-toasts.js";
-import {fld,fldRo,fs,pick,renderTreeSoon,treeReset} from "./tree.js";
+import {fld,fldRo,fs,mainSeen,pick,renderTreeSoon,treeReset} from "./tree.js";
 import {archScope} from "./arch-table.js";
 import {gear} from "./card-tabs.js";
 import {plural} from "./pager.js";
@@ -1367,24 +1406,25 @@ import {modelChanged,modelSchema} from "./device-add.js";
 import {opFollow} from "./shell.js";
 import {ARCHIVE_PATCH,cp,DEVICE_PATCH,DOMAIN_PATCH,opKey,SERVER_PATCH,VOLUME_PATCH} from "./queue.js";
 export {ACS_TYPES,API,apiLoggedOut,apiLoggedOutSet,apiPartial,apiStarting,apiUnauthorized,archNode,AUTO_RULES_PATHS,
-  autoRulesPath,bytesText,can,canAdd,canCreateKind,canDeleteKind,canDeleteNode,canSet,canWrite,CAPS,capsApply,
-  capsLoad,CARD_KEYS,CARD_PROFILES,CARD_SCREENS,cardCallOf,cardCallRun,cardCoreView,cardFn,cardFns,cardFor,cardForm,
-  cardHas,cardMissing,cardOp,cardRegister,cardRegistered,CARDS,cardTabs,cardText,CODE_SCREENS,CREATE_PROFILE,DET_AK,
-  DET_AK_CLASH,DET_AK_EV,DET_AK_OWN,DET_KIND_CODE,DET_KIND_RU,detAkClash,detAkClashSet,detAkClashText,detAkEvText,
-  detAkFamSet,detAkOn,detSchemaGot,detSrvOf,DEV_API,DEV_FLD,DEV_FLD_API,DEV_KEY,DEV_NUM,DEV_SKIP,DEV_WITH_KIDS,devFld,
-  deviceToUnit,devNode,domains,domNode,draftCarry,EMAIL_MODE_CODE,EMAIL_MODE_RU,folderNode,GB,HAND_SCREENS,handCam,
-  handOf,handScreen,handScreenOf,hasStreams,hwApplySchema,hwApplyUnit,hwIdx,hwIdxGen,hwIdxGenSet,hwIdxSet,
-  hwSetStreams,hwStreamsGet,hwStreamsRead,hwVer,IDX_GUARD,inFolders,INFRA_SCREENS,isOpReply,isSchemaKind,isSchemaNode,
-  isUnitNode,KEEP_SCHEMA,kindAction,kindActionOn,kindActionSet,kindCan,kindHasProp,kindProps,KINDS,kindsApply,
-  kindsBusy,kindsChanged,kindsEtag,kindsLike,kindsLoad,kindsOfScreen,kindsRefApply,kindsRescreen,kindsSlicesChanged,
-  kindText,kindToCreate,LIM,nodeKind,nodeProps,nodeRescreen,nodeToUnit,NORM_CODE,NORM_RU,OP_POLL_MS,opFailItem,opItem,
-  opItems,opRun,opRunRows,opSettle,opTarget,pageMeta,PART_WHAT,partGone,partNoteHtml,partNotePaint,partNoteToggle,
-  partNoteWords,partOpen,profileKinds,PROFILES_KNOWN,propLabel,REF_LAST,refDeviceTypes,refScenKinds,refScenKindsSet,
-  refWritable,rescreenNote,ROLE_CODE,ROLE_RU,ROW_PROPS,rowTrim,schemaErrRaw,schemaErrs,schemaFormHtml,schemaHeadHtml,
-  schemaName,schemaNode,schemaOf,schemaPluginLink,schemaPluginOpen,schemaStateHtml,schemaTabs,SCREEN_OF_PROFILE,
-  screenActionKind,screenActionOn,screenFor,screenPageStep,screenPageStepSet,screenType,searchFieldApi,SERVER_DISKS,
-  servers,setToPatch,SF_ATTR,SF_GROUP,SF_JSON,SF_MAIN,SF_OWNER_SCOPES,SF_WIDGETS,sfChanged,sfDefaults,sfEntries,
-  sfEnumText,sfErrText,sfFieldHtml,sfGroup,sfInput,sfNullable,sfParse,sfPointer,sfReadOnly,sfRef,sfRefName,sfRefOpts,
-  sfSub,sfSubForm,sfSubGet,sfSubSet,sfTab,sfTarget,sfText,sfToggle,sfType,sfWidget,SRV_FLD,SRV_FLD_API,srvNode,
-  streamRec,SVC_TYPES,TB,TEXT_KEYS,textOf,treeUnit,typeIn,unitAction,unitFullApply,unitFullGet,unitNode,unitRec,
-  unitsAll,unitsByIds,unitsCreate,unitsDelete,unitsStepsNow,unitsStepsNowSet,VOL_COPY,volNode,wizKind};
+  autoRulesPath,bytesText,can,canAdd,canCreateKind,canDeleteAny,canDeleteKind,canDeleteNode,canSet,canWrite,CAPS,
+  capsApply,capsLoad,CARD_KEYS,CARD_PROFILES,CARD_SCREENS,cardCallOf,cardCallRun,cardCoreView,cardFn,cardFns,cardFor,
+  cardForm,cardHas,cardMissing,cardOp,cardRegister,cardRegistered,CARDS,cardTabs,cardText,CODE_SCREENS,CREATE_PROFILE,
+  DET_AK,DET_AK_CLASH,DET_AK_EV,DET_AK_OWN,DET_KIND_CODE,DET_KIND_RU,detAkClash,detAkClashSet,detAkClashText,
+  detAkEvText,detAkFamSet,detAkOn,detSchemaGot,detSrvOf,DEV_API,DEV_FLD,DEV_FLD_API,DEV_KEY,DEV_NUM,DEV_SKIP,
+  DEV_WITH_KIDS,devFld,deviceToUnit,devNode,domains,domNode,draftCarry,EMAIL_MODE_CODE,EMAIL_MODE_RU,folderNode,GB,
+  HAND_SCREENS,handCam,handOf,handScreen,handScreenOf,hasStreams,hwApplySchema,hwApplyUnit,hwIdx,hwIdxGen,hwIdxGenSet,
+  hwIdxSet,hwSetStreams,hwStreamsGet,hwStreamsRead,hwVer,IDX_GUARD,inFolders,INFRA_SCREENS,isOpReply,isSchemaKind,
+  isSchemaNode,isUnitNode,KEEP_SCHEMA,kindAction,kindActionOn,kindActionSet,kindCan,kindHasProp,kindProps,KINDS,
+  kindsApply,kindsBusy,kindsChanged,kindsEtag,kindsLike,kindsLoad,kindsOfScreen,kindsRefApply,kindsRescreen,
+  kindsSlicesChanged,kindText,kindToCreate,LIM,nodeKind,nodeProps,nodeRescreen,nodeToUnit,NORM_CODE,NORM_RU,
+  OP_POLL_MS,opFailItem,opItem,opItems,opRun,opRunRows,opSettle,opTarget,pageMeta,PART_WHAT,partCardHtml,partGone,
+  partGoneOf,partNoteHtml,partNotePaint,partNoteToggle,partNoteWords,partOpen,partTableHtml,profileKinds,
+  PROFILES_KNOWN,propLabel,REF_LAST,refDeviceTypes,refScenKinds,refScenKindsSet,refWritable,rescreenNote,ROLE_CODE,
+  ROLE_RU,ROW_PROPS,rowTrim,schemaErrRaw,schemaErrs,schemaFormHtml,schemaHeadHtml,schemaName,schemaNode,schemaOf,
+  schemaPluginLink,schemaPluginOpen,schemaStateHtml,schemaTabs,SCREEN_OF_PROFILE,screenActionKind,screenActionOn,
+  screenFor,screenPageStep,screenPageStepSet,screenType,searchFieldApi,SERVER_DISKS,servers,setToPatch,SF_ATTR,
+  SF_GROUP,SF_JSON,SF_MAIN,SF_OWNER_SCOPES,SF_WIDGETS,sfChanged,sfDefaults,sfEntries,sfEnumText,sfErrText,sfFieldHtml,
+  sfGroup,sfInput,sfNullable,sfParse,sfPointer,sfReadOnly,sfRef,sfRefName,sfRefOpts,sfSub,sfSubForm,sfSubGet,sfSubSet,
+  sfTab,sfTarget,sfText,sfToggle,sfType,sfWidget,SRV_FLD,SRV_FLD_API,srvNode,streamRec,SVC_TYPES,TB,TEXT_KEYS,textOf,
+  treeUnit,typeIn,unitAction,unitFullApply,unitFullGet,unitNode,unitRec,unitsAll,unitsByIds,unitsCreate,unitsDelete,
+  unitsStepsNow,unitsStepsNowSet,VOL_COPY,volNode,wizKind};

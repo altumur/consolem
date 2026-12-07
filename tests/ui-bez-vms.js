@@ -280,5 +280,101 @@ UiCheck(async ({ ok, until }) => {
     const why = fireWhy({ code: "cond.devices", params: { items: [{ deviceId: AGENT, code: "notSupported" }, { deviceId: AGENT, code: "agent.busy" }] } }, {});
     ok(!/охран/.test(why) && /не проверяет это условие/.test(why) && /agent\.busy/.test(why) && /Агент поддержки/.test(why), "cond.devices: notSupported — своим текстом, незнакомый код — как есть: " + why);
   } finally { autoRef(REF_LAST, KINDS); }
+
+  // ── Запрос w2c 083741Z: система объявила не всё ──
+  const withoutOps = async (ops, fn) => {
+    const was = ops.filter((o) => CAPS.operations.has(o));
+    ops.forEach((o) => CAPS.operations.delete(o));
+    try { return await fn(); } finally { was.forEach((o) => CAPS.operations.add(o)); }
+  };
+  const calls = [];
+  const real = { patch: API.patch, del: API.del, post: API.post, get: API.get };
+  ["patch", "del", "post"].forEach((m) => { API[m] = function (p) { calls.push(m + " " + p); return real[m].apply(this, arguments); }; });
+  try {
+    const open1 = async (id) => { goApp("hw"); await hwEnsure([id]); pick(id, { force: true, tab: "gen" }); await until(() => sel === id && !!document.querySelector("#main [data-schema-card]")); };
+    // П. 2: сохранение без createOperation — один PATCH
+    await withoutOps(["createOperation"], async () => {
+      await open1(AGENT);
+      const inp = document.querySelector("#main [data-sf-name]");
+      inp.value = "Агент через PATCH";
+      schemaName(inp);
+      calls.length = 0;
+      cardApply();
+      await until(() => bq?.finished);
+      ok(calls.filter((x) => x === `patch /units/${AGENT}`).length === 1 && !calls.some((x) => /operations/.test(x)), "без createOperation карточка сохраняется PATCH: " + calls.join());
+      ok(bq.fail === 0 && (await API.get(`/units/${AGENT}`)).name === "Агент через PATCH", "имя на сервере новое, шаг выполнен");
+      // Чужая правка: версия устарела — отказ шага, а не «выполнено»
+      const inp2 = (await open1(AGENT), document.querySelector("#main [data-sf-name]"));
+      inp2.value = "Не сохранится";
+      schemaName(inp2);
+      hwVer.set(AGENT, "устарела");
+      cardApply();
+      await until(() => bq?.finished);
+      ok(bq.fail > 0 && (await API.get(`/units/${AGENT}`)).name === "Агент через PATCH", "версия устарела — отказ, на сервере прежнее имя");
+      closeBulkModal();
+      const u = await API.get(`/units/${AGENT}`);
+      hwApplyUnit(u); hwVer.set(u.uid, u.version);
+    });
+    // П. 2: команды вида. «Проверить» дана и объекту, и виду: без команд объекта она видна как команда вида
+    await open1(AGENT);
+    ok(!document.querySelector("[data-schema-kacts]"), "команда уже есть у объекта — второй кнопки нет");
+    await withoutOps(["runUnitAction"], async () => {
+      gear();
+      const b = document.querySelector('[data-schema-kacts] [data-kact="check"]');
+      ok(!!b && !document.querySelector("[data-schema-acts]"), "команда вида — своим блоком карточки");
+      calls.length = 0;
+      b?.click();
+      ok(await until(() => calls.includes("post /kinds/agent.agent/actions/check")), "запрос идёт на адрес вида: " + calls.join());
+      ok(await until(() => toastList.some((t) => /Проверить: /.test(t.text))), "итог — уведомлением");
+    });
+    // П. 2: удаление без deleteObjects — по одному
+    await withoutOps(["deleteObjects"], async () => {
+      await hwEnsure([TOOL]);
+      calls.length = 0;
+      const r = await unitsDelete([TOOL]);
+      ok(r.done.length === 1 && !r.failed.length && calls.join() === `del /units/${TOOL}`, "удаление — DELETE /units/{uid}: " + calls.join());
+    });
+    // П. 4: пометка в карточке — по подсистеме вида; чужая подсистема карточку не помечает
+    const kd = KINDS.get("agent.agent"), org = kd.origin;
+    kd.origin = { subsystem: "orch" };
+    try {
+      await open1(AGENT);
+      const mark = () => { const el = document.getElementById("partCard"); return !!el && !el.hidden && /не ответил/.test(el.textContent); };
+      ok(!mark(), "все ответили — пометки нет");
+      apiPartial([{ what: "source", id: "orch" }]);
+      ok(mark(), "подсистема объекта не ответила — пометка в карточке");
+      gear();
+      ok(mark(), "перерисовка карточки пометку не теряет");
+      apiPartial([{ what: "source", id: "other" }]);
+      ok(!mark(), "не ответила чужая подсистема — пометки нет");
+      apiPartial(null);
+    } finally { if (org === undefined) delete kd.origin; else kd.origin = org; apiPartial(null); }
+    // П. 4: таблица папки помечена по своему чтению, хотя последнее чтение страницы — без пометки
+    const tf = folders[0], key = "folders|" + tf.id;
+    await treeLoad("folders", tf.id);
+    const br = treeBr.get(key), gone = br.gone;
+    br.gone = true;
+    ok(folderCardHtml(tf).includes("data-part-table"), "таблица папки — с предупреждением по своему чтению");
+    br.gone = gone;
+    ok(!folderCardHtml(tf).includes("data-part-table"), "чтение полное — предупреждения нет");
+
+    // П. 3: раскладка servers без vms.server/1 — общее дерево, а не дерево серверов VMS. Узлы — от раскладки agent.models
+    const was = TREE_LAYOUTS, wasSlice = slice;
+    API.get = function (p, q, ...a) { return real.get.call(this, p, q?.layout === "servers" ? { ...q, layout: "agent.models" } : q, ...a); };
+    try {
+      layoutsApply([...was, { id: "servers", label: { text: "По серверам" }, place: was.find((l) => l.id === "agent.models").place }]);
+      const sl = slicesFor(TREE_LAYOUTS);
+      ok(sl.includes("lay:servers") && !sl.includes("srv"), "без vms.server/1 раскладка servers — свой срез: " + sl.join());
+      ok(!layoutBase("servers") && layoutBase("folders"), "folders остаётся раскладкой экрана");
+      aside(); setSlice("lay:servers"); open.add(domains[0].id); renderTree();
+      ok(await until(() => !!row(MODEL)), "под областью — объекты любого вида, не vms.server/1");
+      ok(!tree().querySelector('[data-pick^="norec:"], [data-pick^="unalloc:"], [data-pick^="gpu:"]'), "служебных узлов VMS нет");
+    } finally { API.get = real.get; layoutsApply(was); aside(); setSlice(wasSlice); renderTree(); }
+    // Старт не спрашивает профили, которых система не объявила
+    const asked = [];
+    API.get = function (p, q, ...a) { if (p === "/units") asked.push(q?.implements); return real.get.call(this, p, q, ...a); };
+    try { await hwRead(); } finally { API.get = real.get; }
+    ok(!asked.some((x) => /vms\./.test(x || "")) && asked.some((x) => /core\.domain/.test(x || "")), "чтение старта — без профилей VMS: " + asked.join(" | "));
+  } finally { Object.assign(API, real); }
 });
 }

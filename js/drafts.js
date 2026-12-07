@@ -92,7 +92,7 @@ function deleteDomain(id){
     open.delete(id);delete found[id];resetUnallocDisplay(id);
     delete unallocPick[id];
     treeMatchCache.clear();searchMatchCache.clear();
-    const next=to||domains[0].id;
+    const next=to||domains[0]?.id||null;
     if(domainFilter===id)domainFilterSet(next);
     if(accSel.startsWith("grp:")&&!accGroupRow(accSel.slice(4)))accSelSet("grp:"+next);
     resetTreeSel(next);tabSet(tabOpen(find(next)?.n));selSet(next);setD(false);editClear();expandTo(next);
@@ -789,6 +789,22 @@ function volSrvRefresh(){
   const ids=[...VOL_SRV_DIRTY];VOL_SRV_DIRTY.clear();
   ids.forEach(id=>API.get(`/units/${id}`).then(u=>{hwApplyUnit(u);if(app==="hw")gear()}).catch(()=>{}));
 }
+// «Применить» без операций: все строки плана — один PATCH с If-Match, поэтому итог у строк общий. Отмены после него нет:
+// откат — это операция
+function cardPatchOne(n,rows,items){
+  const body={};
+  items.forEach(x=>{
+    if(x.folders)body.folders=x.folders;
+    if(x.patch?.name!==undefined)body.name=x.patch.name;
+    if(x.patch?.properties)body.properties=Object.assign(body.properties||{},x.patch.properties);
+  });
+  cardFns("plan.commit").forEach(f=>f(n.id));cardRestore();
+  let sent=null;
+  const send=()=>sent||(sent=API.patch(`/units/${encodeURIComponent(n.id)}`,body,hwVer.get(n.id)).then(u=>{hwApplyUnit(u);hwVer.set(u.uid,u.version)}));
+  const ops=rows.map(r=>({...mkOp(n,`${r.label}: ${r.toT}`,r.folders?"folder":"param"),state:"wait",msg:"",done:false,call:send}));
+  apiQueue([{label:`«${locName(n)}»: ${rows.length} ${plural(rows.length,"изменение|изменения|изменений")}`,ops}],`«${locName(n)}»`,{undo:false},null,[]);
+  paint();
+}
 function cardApply(ok){
   const all=cardDiff();if(!all.length)return;
   {const eb=cardEditBlock();if(eb){toast(eb);return}}
@@ -823,6 +839,8 @@ function cardApply(ok){
     return;
   }
   less.forEach(x=>{x.set.confirmShrinkBytes=x.set.sizeBytes});
+  // Система без POST /operations: карточка по схеме сохраняется одной правкой PATCH /units/{uid} (запрос w2c 083741Z, п. 2)
+  if(items&&!can("createOperation")&&can("patchUnit")&&isSchemaNode(n)&&!loc.length&&!bsteps.length&&!recRules.length&&!emptyAt.length&&items.every(x=>x.uid===n.id&&(x.patch||x.folders))){cardPatchOne(n,api,items);return}
   if(items)volSrvMark(n,d);
   const ruleItems=recRules.map(r=>autoRulesOn()?{targetId:r.node.id,set:keyToApi(r.node,"rec",r.node.rec)}:{uid:r.node.id,createRule:camRecRuleBody([r.node.id],r.recRule)});
   // Новый том создаёт только операция: без неё он остался бы в странице и не попал на сервер
@@ -948,11 +966,11 @@ export {addDomain,ARCHX_DIFF_F,archxDiffText,canDeleteDomain,CARD_FLD_PROP,CARD_
   cardApplyBlock,cardApplyCheck,cardApplyHeld,cardBase,cardBaseSet,cardClone,cardDiff,cardDiffNode,cardDiffSet,
   cardDraft,cardDraftForget,cardDraftSet,cardEditBlock,cardEnsureBase,cardFld,cardFldOrig,cardFldVal,cardFmt,
   cardFolders,cardFootHtml,cardFootRaf,cardFootRafSet,cardFootRefresh,cardLeaveAsk,cardLeaveNeedsAsk,cardOpFailHtml,
-  cardOpFailOff,cardPlan,cardPlanBlock,cardPlanOpen,cardPlanReopen,cardPlanValidateRows,cardReset,cardRestore,
-  cardRestoreNode,cardSetFolders,cardSrvKeep,cardSrvTake,createDomain,deleteDomain,domainById,domainDeviceCount,
-  domainFolderCount,domainNameError,domainNameRule,domainNameTaken,DRAFT_KEY,DRAFT_SECRET,draftAllBusy,
-  draftAllPlanOpen,draftAllRows,draftApplyAll,draftCount,draftDelNote,draftDelSentence,draftFor,draftGoneAfter,
-  draftKeepAfter,draftKeepBefore,draftLive,draftLostAfter,draftOthersHtml,draftOwn,draftPark,draftRestore,draftSave,
-  draftSecret,draftsParked,draftUnpark,editClear,editError,editKeepDrafts,editKey,edits,editVal,fldEdit,
-  freeDomainName,hwReloading,hwReloadingSet,onEditInput,splitEditKey,TAB_DRAFT,VOL_SRV_DIRTY,volsDiffRows,volSrvMark,
-  volSrvRefresh,withDraft};
+  cardOpFailOff,cardPatchOne,cardPlan,cardPlanBlock,cardPlanOpen,cardPlanReopen,cardPlanValidateRows,cardReset,
+  cardRestore,cardRestoreNode,cardSetFolders,cardSrvKeep,cardSrvTake,createDomain,deleteDomain,domainById,
+  domainDeviceCount,domainFolderCount,domainNameError,domainNameRule,domainNameTaken,DRAFT_KEY,DRAFT_SECRET,
+  draftAllBusy,draftAllPlanOpen,draftAllRows,draftApplyAll,draftCount,draftDelNote,draftDelSentence,draftFor,
+  draftGoneAfter,draftKeepAfter,draftKeepBefore,draftLive,draftLostAfter,draftOthersHtml,draftOwn,draftPark,
+  draftRestore,draftSave,draftSecret,draftsParked,draftUnpark,editClear,editError,editKeepDrafts,editKey,edits,
+  editVal,fldEdit,freeDomainName,hwReloading,hwReloadingSet,onEditInput,splitEditKey,TAB_DRAFT,VOL_SRV_DIRTY,
+  volsDiffRows,volSrvMark,volSrvRefresh,withDraft};
