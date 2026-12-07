@@ -6581,7 +6581,10 @@ function trS0(s,t,depth){
 const ATTRS=["title","placeholder","aria-label","data-tip","alt"],SKIPT=new Set(["SCRIPT","STYLE","TEXTAREA"]);
 function trText(n){const p=n.parentNode;if(!p||SKIPT.has(p.nodeName)||p.isContentEditable)return;const v=n.nodeValue;if(!ru(v))return;const r=trS(v,0);if(r!==v)n.nodeValue=r}
 function trAttrs(el){for(const a of ATTRS){const v=el.getAttribute(a);if(v&&cyr.test(v)){const r=trS(v,0);if(r!==v)el.setAttribute(a,r)}}}
-function trInput(el){if(el.nodeName==="INPUT"&&(!el.type||el.type==="text")&&el.value&&ru(el.value)){const r=trS(el.value,0);if(r!==el.value){el.value=r;el.setAttribute("value",r)}}}
+// Поле ввода: только значение по умолчанию из кода (имя правила из шаблона, тема письма) — несколько слов, поле не в фокусе;
+// текст, который человек набирает (поиск, фильтр), не трогать
+const TYPED=new Set();document.addEventListener("input",e=>{const v=e.target?.value;if(typeof v==="string"&&v){if(TYPED.size>500)TYPED.clear();TYPED.add(v.trim())}},true);
+function trInput(el){const v=el.value;if(v&&!TYPED.has(v.trim())&&el.nodeName==="INPUT"&&(!el.type||el.type==="text")&&v&&/\s/.test(v.trim())&&ru(v)&&el!==document.activeElement&&!el.matches("[type=search],[role=searchbox],[autocomplete=off]")){const r=trS(v,0);if(r!==v&&!ru(r)){el.value=r;el.setAttribute("value",r)}}}
 function trTree(root){if(root.nodeType===3)return trText(root);if(root.nodeType!==1||SKIPT.has(root.nodeName))return;trAttrs(root);
   const w=document.createTreeWalker(root,5);let n;while(n=w.nextNode()){if(n.nodeType===3)trText(n);else{trAttrs(n);trInput(n)}}if(root.nodeName==="INPUT")trInput(root)}
 new MutationObserver(ms=>{for(const m of ms){if(m.type==="childList")m.addedNodes.forEach(trTree);else if(m.type==="characterData")trText(m.target);else trAttrs(m.target)}})
