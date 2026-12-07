@@ -4,12 +4,15 @@ import { useT } from "../core/i18n/I18n";
 import { drafts } from "../core/draft/drafts";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
+import { groupPlace } from "../core/units/group";
 import { SectionPage } from "../subsystem/SectionPage";
+import { SessionClosed } from "../tree/servers/SessionClosed";
 import { Tree } from "../tree/Tree";
 import { Splitter } from "../ui/Splitter";
 import { Toasts } from "../ui/Toasts";
 import { DeleteToasts } from "./DeleteToasts";
 import { DomainSwitch } from "./DomainSwitch";
+import { GroupPage } from "./GroupPage";
 import { Header } from "./Header";
 import { asideWidth } from "./asideWidth";
 import { ConnectionNotes } from "./ConnectionNotes";
@@ -75,6 +78,7 @@ export function Console() {
           {pageApp && <SectionPage key={current} app={pageApp} />}
         </main>
       </div>
+      <SessionClosed />
       <ConnectionNotes />
       <Toasts>
         <DeleteToasts />
@@ -88,7 +92,9 @@ function Hardware({ uid }: { uid: string | undefined }) {
   const domains = useDomains();
   const domain = useDomainChoice();
   const open = uid ?? domain ?? domains.data?.[0]?.uid;
-  return open === undefined ? null : <UnitPage uid={open} />;
+  if (open === undefined) return null;
+  const group = groupPlace(open);
+  return group ? <GroupPage key={open} group={group} /> : <UnitPage uid={open} />;
 }
 
 /** Закрывают вкладку с непримененными правками — браузер спросит. */

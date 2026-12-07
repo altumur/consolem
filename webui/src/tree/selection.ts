@@ -36,6 +36,17 @@ export function check(rows: readonly Row[], row: NodeRow) {
   selection.setState({ ids, anchor: row.key });
 }
 
+/** Отметить или снять объекты списком. */
+export function mark(uids: readonly string[], on: boolean) {
+  selection.setState((s) => {
+    const ids = new Set(s.ids);
+    for (const uid of uids)
+      if (on) ids.add(uid);
+      else ids.delete(uid);
+    return { ids };
+  });
+}
+
 /** Shift+щелчок: всё от опорной строки до этой. */
 export function selectRange(rows: readonly Row[], row: NodeRow, current: string | null) {
   const anchor = selection.getState().anchor ?? current ?? row.key;

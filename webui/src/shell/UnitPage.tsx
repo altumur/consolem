@@ -89,20 +89,22 @@ function UnitView({ unit }: { unit: Unit }) {
           <StarButton unit={unit} />
           <FullScreenButton />
         </div>
-        <div className="tabs">
-          {tabs.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              className={id === tab ? "tab on" : "tab"}
-              onClick={() => {
-                go({ ...place, app: "hw", node: unit.uid, tab: id });
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        {(!card || tabs.length > 1) && (
+          <div className="tabs">
+            {tabs.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                className={id === tab ? "tab on" : "tab"}
+                onClick={() => {
+                  go({ ...place, app: "hw", node: unit.uid, tab: id });
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       <div className="sc">
         {page.failed !== null && (

@@ -1,0 +1,12 @@
+import { useEffect, useState } from "react";
+
+const MINUTE = 60_000;
+/** Время сейчас, с точностью до минуты. */
+export function useNow(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), MINUTE);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}
