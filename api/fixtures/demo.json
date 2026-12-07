@@ -50145,6 +50145,64 @@
    }
   },
   {
+   "uid": "30000013-0075-4000-8000-000000000002",
+   "kind": "det",
+   "parentId": "30000013-0000-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Маскирование людей — вход",
+   "version": "1",
+   "properties": {
+    "builtin": false,
+    "detectorKind": "privacy",
+    "enabled": true,
+    "maskParts": [
+     "head"
+    ]
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000013-0076-4000-8000-000000000002",
+   "kind": "det",
+   "parentId": "30000013-0000-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Маскирование людей — двор",
+   "version": "1",
+   "properties": {
+    "builtin": false,
+    "detectorKind": "privacy",
+    "enabled": true,
+    "maskParts": [
+     "head",
+     "body"
+    ]
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000013-0077-4000-8000-000000000002",
+   "kind": "det",
+   "parentId": "30000013-0000-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Маскирование людей — парковка",
+   "version": "1",
+   "properties": {
+    "builtin": false,
+    "detectorKind": "privacy",
+    "enabled": true,
+    "maskParts": [
+     "head"
+    ]
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
    "uid": "30000013-0074-4000-8000-000000000002",
    "kind": "det",
    "parentId": "30000013-0000-4000-8000-000000000000",
@@ -71293,7 +71351,7 @@
     "text": "Маскирование по людям",
     "lang": "ru"
    },
-   "used": 0,
+   "used": 2,
    "total": 2
   },
   {
@@ -71421,12 +71479,12 @@
       "text": "Маскирование по людям",
       "lang": "ru"
      },
-     "used": 0,
+     "used": 2,
      "total": 2,
      "domains": [
       {
        "domainId": "10000001-0000-4000-8000-000000000000",
-       "used": 0,
+       "used": 2,
        "limit": null
       },
       {
