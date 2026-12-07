@@ -1,18 +1,27 @@
 #!/usr/bin/env python3
 """Снимки с рамками — только после прохода за человека (скилл ui-walkthrough).
 
-PreToolUse (Bash): команда с `tools/shot.mjs <plan.json>` получает отказ, пока для страницы
-плана нет свежего отчёта о проходе. Отчёт — `<git-common-dir>/ui-walkthrough/<страница>.md`
-(вне дерева, общий для рабочих каталогов); рядом `<страница>.sha` — отпечаток файлов страницы
-на момент прохода. Отпечаток ставит сессия после прохода:
+PreToolUse (Bash): команда `node tools/shot.mjs <plan.json> …` получает отказ, пока для страницы
+плана нет отчёта о проходе с отпечатком. Страницы: `index.html` и прототипы `index_NN_….html`;
+другие страницы хук не трогает.
+
+Отчёт — `<git-common-dir>/ui-walkthrough/<страница>.md`: вне дерева, общий для рабочих каталогов
+(свой раздел дописывай, чужой не стирай). В нём на каждую цель строка `Вердикт: …` (можно
+`Вердикт агента: …`, `1. Вердикт: …`). Отпечаток файлов страницы на момент прохода ставит сессия:
 
     python3 .claude/hooks/walkthrough.py stamp index_NN_tema.html
 
-Файлы страницы: прототип нового вида — страница и её `proto-NN/`; цельный прототип — страница;
-`index.html` — `index.html`, `js/`, `css/`, `cards/`. Файлы изменились после прохода — отпечаток
-не совпал, отказ: пройди заново. В отчёте есть вердикт, кроме «настроил», — хук не отказывает,
-а напоминает показать тупики владельцу вместе со снимками.
-План не прочитан или страница не из этого репозитория — хук молчит.
+Он пишет `<страница>.<рабочий каталог>.sha` и требует: отчёт есть, в нём есть вердикт, отчёт
+не старше файлов страницы. Файлы страницы (те, что видит git): прототип — страница и её `proto-N/`;
+`index.html` — `index.html`, `js/`, `css/`, `cards/`.
+
+Что делает хук:
+  отчёта или отпечатка нет             — отказ: сначала проход;
+  план не читается                     — отказ: запиши план в файл и запусти снимки отдельной командой
+                                         из корня репозитория (иначе хук не знает страницу);
+  файлы изменились после прохода       — пропуск с напоминанием: в раунде правок снимки можно, перед
+                                         показом готового и перед переносом — пройти заново;
+  вердикт не «настроил» или его нет    — пропуск с напоминанием показать тупики владельцу.
 """
 import hashlib
 import json
@@ -22,7 +31,8 @@ import shlex
 import subprocess
 import sys
 
-VERDICT = re.compile(r"^\W*Вердикт\W*[:—-]\s*(.+)$", re.I | re.M)
+VERDICT = re.compile(r"^\W*(?:\d+\.\s*)?Вердикт[^:\n]*:\s*(.+)$", re.I | re.M)
+PAGE = re.compile(r"^index(_(\d+)[^/]*)?\.html$")
 
 
 def git(cwd, *args):
@@ -34,15 +44,12 @@ def git(cwd, *args):
 
 
 def page_files(root, page):
-    """Файлы, от которых зависит вид страницы, от корня репозитория."""
-    m = re.match(r"index_(\d+)", page)
-    dirs = [f"proto-{int(m.group(1))}"] if m else ["js", "css", "cards"]
-    files = [page] if os.path.isfile(os.path.join(root, page)) else []
-    for d in dirs:
-        for base, _, names in os.walk(os.path.join(root, d)):
-            for n in names:
-                files.append(os.path.relpath(os.path.join(base, n), root))
-    return sorted(files)
+    """Файлы, от которых зависит вид страницы, от корня репозитория; только те, что видит git."""
+    num = PAGE.match(page).group(2)
+    dirs = [f"proto-{int(num)}"] if num else ["js", "css", "cards"]
+    dirs = [d for d in dirs if os.path.isdir(os.path.join(root, d))]
+    out = git(root, "ls-files", "-co", "--exclude-standard", "--", page, *dirs)
+    return sorted(f for f in out.splitlines() if os.path.isfile(os.path.join(root, f)))
 
 
 def fingerprint(root, page):
@@ -62,26 +69,34 @@ def store(cwd):
     return os.path.join(common, "ui-walkthrough") if common else ""
 
 
-def plan_page(cmd, cwd):
-    """Имя страницы из плана снимков; "" — план не найден или не прочитан."""
+def sha_path(dst, root, page):
+    return os.path.join(dst, f"{page}.{os.path.basename(root)}.sha")
+
+
+def verdicts(report):
+    with open(report, encoding="utf-8", errors="replace") as f:
+        return [v.strip() for v in VERDICT.findall(f.read())]
+
+
+def plan_pages(cmd, cwd):
+    """Страницы планов всех запусков shot.mjs в команде; None на месте плана, который не прочитан."""
     try:
         tokens = shlex.split(cmd)
     except ValueError:
-        return ""
-    for i, t in enumerate(tokens[:-1]):
-        if not t.endswith("shot.mjs"):
+        return [None] if re.search(r"\bnode\s+\S*shot\.mjs\b", cmd) else []
+    pages = []
+    for i, t in enumerate(tokens):
+        if not t.endswith("shot.mjs") or i == 0 or os.path.basename(tokens[i - 1]) != "node":
             continue
-        path = os.path.join(cwd, os.path.expanduser(tokens[i + 1]))
         try:
-            with open(path, encoding="utf-8") as f:
+            with open(os.path.join(cwd, os.path.expanduser(tokens[i + 1])), encoding="utf-8") as f:
                 url = json.load(f).get("url") or ""
-        except (OSError, ValueError, AttributeError):
-            return ""
-        if re.match(r"https?:", url) and not re.match(r"https?://(localhost|127\.0\.0\.1|\[::1\])[:/]", url):
-            return ""
+        except (IndexError, OSError, ValueError, AttributeError):
+            pages.append(None)
+            continue
         page = re.sub(r"[?#].*$", "", re.sub(r"^https?://[^/]+", "", url)).strip("/")
-        return page or "index.html"
-    return ""
+        pages.append(os.path.basename(page) if page.endswith(".html") else (page or "index.html"))
+    return pages
 
 
 def stamp(page):
@@ -90,11 +105,29 @@ def stamp(page):
     if not root or not dst:
         sys.exit("walkthrough: нет репозитория")
     page = os.path.basename(page)
-    if not os.path.isfile(os.path.join(dst, page + ".md")):
-        sys.exit(f"walkthrough: нет отчёта {os.path.join(dst, page + '.md')} — сначала проход и отчёт")
-    with open(os.path.join(dst, page + ".sha"), "w") as f:
+    if not PAGE.match(page) or not os.path.isfile(os.path.join(root, page)):
+        sys.exit(f"walkthrough: нет страницы {page} (index.html или index_NN_….html в корне)")
+    report = os.path.join(dst, page + ".md")
+    if not os.path.isfile(report):
+        sys.exit(f"walkthrough: нет отчёта {report} — сначала проход и отчёт")
+    found = verdicts(report)
+    if not found:
+        sys.exit(f"walkthrough: в отчёте {report} нет строки «Вердикт: …» — на каждую цель своя строка")
+    newest = max((os.path.getmtime(os.path.join(root, f)) for f in page_files(root, page)), default=0)
+    if os.path.getmtime(report) < newest:
+        sys.exit(f"walkthrough: отчёт {report} старше файлов страницы — пройди заново и допиши отчёт")
+    with open(sha_path(dst, root, page), "w") as f:
         f.write(fingerprint(root, page))
-    print(f"walkthrough: отпечаток {page} записан")
+    print(f"walkthrough: отпечаток {page} записан; вердикты: {'; '.join(found)[:300]}")
+
+
+def answer(deny="", note=""):
+    out = {"hookEventName": "PreToolUse"}
+    if deny:
+        out.update(permissionDecision="deny", permissionDecisionReason=deny)
+    else:
+        out.update(additionalContext=note)
+    print(json.dumps({"hookSpecificOutput": out}, ensure_ascii=False))
 
 
 def hook():
@@ -104,39 +137,46 @@ def hook():
         return
     cwd = data.get("cwd") or os.getcwd()
     root, dst = git(cwd, "rev-parse", "--show-toplevel"), store(cwd)
-    page = plan_page(cmd, cwd)
-    if not root or not dst or not page or "/" in page or not os.path.isfile(os.path.join(root, page)):
+    pages = plan_pages(cmd, cwd)
+    if not root or not dst or not pages:
         return
-    report, sha = os.path.join(dst, page + ".md"), os.path.join(dst, page + ".sha")
-    how = (f"Загрузи скилл `ui-walkthrough` и пройди сценарий страницы {page} за человека, "
-           f"запиши отчёт в {report}, затем `python3 .claude/hooks/walkthrough.py stamp {page}` и повтори снимки.")
-    reason = ""
-    if not os.path.isfile(report):
-        reason = f"Снимки с рамками — после прохода за человека, а отчёта о проходе {page} нет. " + how
-    else:
+    if None in pages:
+        return answer(deny="Хук прохода за человека не прочитал план снимков и не знает страницу. Запиши plan.json в файл "
+                           "отдельной командой, затем запусти `node tools/shot.mjs <plan.json> <папка>` одной командой из "
+                           "корня репозитория, с путём к плану без переменных.")
+    notes = []
+    for page in dict.fromkeys(pages):
+        if not PAGE.match(page) or not os.path.isfile(os.path.join(root, page)):
+            continue
+        report = os.path.join(dst, page + ".md")
+        how = (f"Загрузи скилл `ui-walkthrough` и пройди сценарий страницы {page} за человека, допиши отчёт в {report} "
+               f"(на каждую цель строка «Вердикт: …»), затем `python3 .claude/hooks/walkthrough.py stamp {page}` и повтори снимки.")
         try:
-            with open(sha) as f:
+            with open(sha_path(dst, root, page)) as f:
                 old = f.read().strip()
         except OSError:
             old = ""
+        if not os.path.isfile(report) or not old:
+            return answer(deny=f"Снимки с рамками — после прохода за человека, а отчёта о проходе {page} "
+                               f"(или его отпечатка) нет. " + how)
         if old != fingerprint(root, page):
-            reason = f"Файлы страницы {page} изменились после прохода за человека (или отпечатка нет). " + how
-    if reason:
-        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
-                                                 "permissionDecisionReason": reason}}, ensure_ascii=False))
-        return
-    with open(report, encoding="utf-8", errors="replace") as f:
-        bad = [v.strip() for v in VERDICT.findall(f.read()) if not re.match(r"\W*настроил\b", v.strip(), re.I)]
-    if bad:
-        print(json.dumps({"hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "additionalContext": f"Проход за человека по {page}: есть вердикты, кроме «настроил» ({'; '.join(bad)[:300]}). "
-                                 f"Покажи владельцу тупики из {report} вместе со снимками; не называй сценарий рабочим."}},
-            ensure_ascii=False))
+            notes.append(f"Файлы страницы {page} изменились после прохода за человека. Раунд правок по слову владельца — "
+                         "снимки можно. Прототип снова готов к показу целиком или идёт перенос в основной — сначала "
+                         f"пройди заново и поставь отпечаток (`walkthrough.py stamp {page}`).")
+        found = verdicts(report)
+        bad = [v for v in found if not re.match(r"\W*настроил\b", v, re.I)]
+        if bad or not found:
+            what = f"есть вердикты, кроме «настроил» ({'; '.join(bad)[:300]})" if bad else "в отчёте нет строки «Вердикт: …»"
+            notes.append(f"Проход за человека по {page}: {what}. Покажи владельцу тупики из {report} вместе со снимками; "
+                         "не называй сценарий рабочим.")
+    if notes:
+        answer(note="\n".join(notes))
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 3 and sys.argv[1] == "stamp":
+    if len(sys.argv) > 1 and sys.argv[1] == "stamp":
+        if len(sys.argv) != 3:
+            sys.exit("Запуск: python3 .claude/hooks/walkthrough.py stamp <страница>")
         stamp(sys.argv[2])
     else:
         try:
