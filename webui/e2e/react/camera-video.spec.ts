@@ -1,0 +1,120 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "../stand.ts";
+
+test.use({ ui: "new" });
+const CAMERA = "30000013-0000-4000-8000-000000000000";
+const SUB = "30000013-0002-4000-8000-000000000000";
+
+interface Unit {
+  properties: Record<string, unknown>;
+}
+const read = async (url: string, uid: string) => (await (await fetch(`${url}/units/${uid}`)).json()) as Unit;
+async function sendOn(page: Page) {
+  await page.getByRole("switch", { name: "Отправлять настройки устройству" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Включить" }).click();
+}
+
+test("поток: параметры камеры под замком, пока консоль их не пишет", async ({ page, openApp }) => {
+  await openApp(`#node=${CAMERA}&tab=vid`);
+  const streams = page.getByRole("region", { name: "Параметры потоков" });
+  await expect(streams.getByRole("group").first()).toContainText("Основной");
+  await streams.getByRole("button", { name: "Изменить" }).click();
+  const main = streams.getByRole("group", { name: "Основной" });
+  await expect(main.getByLabel("Кодек", { exact: true })).toHaveCount(0);
+  await sendOn(page);
+  await expect(main.getByLabel("Кодек", { exact: true })).toBeVisible();
+});
+
+test("поток и камера: правка одним планом", async ({ page, openApp, stand }) => {
+  await openApp(`#node=${CAMERA}&tab=vid`);
+  await sendOn(page);
+  const streams = page.getByRole("region", { name: "Параметры потоков" });
+  await streams.getByRole("button", { name: "Изменить" }).click();
+  const sub = streams.getByRole("group", { name: "Второй" });
+  await sub.getByLabel("Кадров в секунду").fill("4");
+  await expect(sub.getByText("Меньше 6 к/с")).toBeVisible();
+  await streams.getByRole("button", { name: "Отменить" }).click();
+  await expect(sub.getByText("12 к/с")).toBeVisible();
+  await streams.getByRole("button", { name: "Изменить" }).click();
+  await sub.getByLabel("Кадров в секунду").fill("10");
+  await streams.getByRole("button", { name: "Добавить в план" }).click();
+  await page.getByRole("button", { name: /Показать план/ }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /Применить/ })
+    .click();
+  await expect(page.getByText("Применено: 2 изменения")).toBeVisible();
+  expect((await read(stand.url, SUB)).properties["fps"]).toBe(10);
+  expect((await read(stand.url, CAMERA)).properties["streamsMode"]).toBe("console");
+});
+
+test("маска приватности: прямоугольник на кадре", async ({ page, openApp, stand }) => {
+  await openApp(`#node=${CAMERA}&tab=vid`);
+  const mask = page.getByRole("region", { name: "Маска приватности" });
+  await mask.getByRole("button", { name: "Прямоугольник" }).click();
+  const frame = mask.getByRole("application");
+  await frame.scrollIntoViewIfNeeded();
+  const box = await frame.boundingBox();
+  if (!box) throw new Error("кадра нет");
+  await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.6, { steps: 4 });
+  await page.mouse.up();
+  await mask.getByRole("button", { name: "Добавить в план" }).click();
+  await page.getByRole("button", { name: "Показать план (1)" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Применить (1)" }).click();
+  await expect(page.getByText("Применено: 1 изменение")).toBeVisible();
+  const masks = (await read(stand.url, CAMERA)).properties["privacyMasks"] as { points: number[][] }[];
+  expect(masks).toHaveLength(1);
+  expect(masks[0]?.points).toHaveLength(4);
+});
+
+test("надпись на кадре: новая — в план", async ({ page, openApp, stand }) => {
+  await openApp(`#node=${CAMERA}&tab=vid`);
+  const text = page.getByRole("region", { name: "Наложение текста" });
+  await text.getByRole("button", { name: "Добавить надпись" }).click();
+  await text.getByRole("application").click({ position: { x: 60, y: 60 } });
+  await text.locator(".ot-inl").fill("Северный вход");
+  await text.locator(".ot-inl").press("Enter");
+  await page.getByRole("button", { name: "Показать план (1)" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Применить (1)" }).click();
+  await expect(page.getByText("Применено: 1 изменение")).toBeVisible();
+  const list = (await read(stand.url, CAMERA)).properties["overlayTexts"] as { text: string }[];
+  expect(list.map((x) => x.text)).toContain("Северный вход");
+});
+
+test("настройки с устройства: окно «Сейчас — Станет»", async ({ page, openApp }) => {
+  await openApp(`#node=${CAMERA}&tab=vid`);
+  await sendOn(page);
+  await page.locator(".cs-mode").getByRole("button", { name: "Ещё" }).click();
+  await page.getByRole("menuitem", { name: "Загрузить настройки с устройства" }).click();
+  await expect(page.getByRole("dialog").getByText("На камере")).toBeVisible();
+  await page.getByRole("button", { name: "Отменить" }).click();
+  await page.locator(".cs-mode").getByRole("button", { name: "Ещё" }).click();
+  await page.getByRole("menuitem", { name: "Сбросить к умолчаниям модели" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: /Добавить в план/ }).click();
+  await page.getByRole("button", { name: /Показать план/ }).click();
+  await dialog.getByRole("button", { name: /Применить/ }).click();
+  await expect(page.getByText(/^Применено: \d+ изменени.$/)).toBeVisible();
+});
+
+test("списки: детекторы ищут, периферию выключают, доступ объясняют", async ({ page, openApp }) => {
+  await openApp(`#node=${CAMERA}&tab=det`);
+  await page.getByPlaceholder("Имя или тип детектора…").fill("линии");
+  await expect(page.getByText("Детектор 10")).toBeVisible();
+  await expect(page.getByText("Детектор 12")).toHaveCount(0);
+  await page
+    .getByRole("tab", { name: "Периферия" })
+    .or(page.getByRole("button", { name: "Периферия" }))
+    .first()
+    .click();
+  const row = page.getByRole("row", { name: /Реле замка/ });
+  await expect(row.getByRole("switch")).toBeChecked();
+  await page
+    .getByRole("tab", { name: "Доступ" })
+    .or(page.getByRole("button", { name: "Доступ" }))
+    .first()
+    .click();
+  await expect(page.getByText(/Видят \d+ из \d+/)).toBeVisible();
+});

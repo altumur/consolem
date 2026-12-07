@@ -6,6 +6,32 @@ export const unitKey = (uid: string) => ["unit", uid] as const;
 /** Объект целиком: открытая карточка. */
 export const unitQuery = (uid: string) => queryOptions({ queryKey: unitKey(uid), queryFn: () => getUnit(uid) });
 
+/** Объекты под объектом, все виды. */
+export const childrenKey = (uid: string) => ["unit", uid, "children"] as const;
+export const childrenQuery = (uid: string) =>
+  queryOptions({
+    queryKey: childrenKey(uid),
+    queryFn: ({ client }) =>
+      allPages(async (page) => {
+        const read = await listUnits({ parentId: uid, limit: 1000, ...page });
+        // Каждый — ещё и сам по себе: поток событий обновляет объекты по одному
+        for (const u of read.items) client.setQueryData(unitKey(u.uid), u);
+        return read;
+      }),
+  });
+
+/** Список целиком: все страницы подряд. */
+export async function allPages<T>(read: (page: { cursor?: string }) => Promise<{ items: T[]; nextCursor?: string }>) {
+  const out: T[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await read(cursor === undefined ? {} : { cursor });
+    out.push(...page.items);
+    cursor = page.nextCursor;
+  } while (cursor !== undefined);
+  return out;
+}
+
 /** Ветка дерева: дети узла id в раскладке; id null — верхний уровень. */
 export interface BranchRef {
   layout: string;

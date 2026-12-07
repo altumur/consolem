@@ -184,6 +184,8 @@ function Change({ plan: { unit }, row, many }: { plan: UnitPlan; row: PlanRow; m
       <td className="bk-note">{show(row.from)}</td>
       <td>
         <b>{show(row.to)}</b>
+        {/* Список масок или туров: снаружи то же самое, изменилось внутри */}
+        {show(row.to) === show(row.from) && !schema.writeOnly && <span className="sub"> {t("plan.inside")}</span>}
         {row.theirs && <div className="bk-bad">{t("plan.theirs", { value: show(row.theirs.value) })}</div>}
       </td>
     </tr>

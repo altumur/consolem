@@ -1,0 +1,180 @@
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { listLicenses } from "../../../core/api/gen/contract";
+import type { Unit } from "../../../core/api/gen/contract.schemas";
+import { shown } from "../../../core/draft/draft";
+import { covers, editUnit, useDrafts } from "../../../core/draft/drafts";
+import { useT } from "../../../core/i18n/I18n";
+import { useSystem } from "../../../core/kinds/SystemProvider";
+import { useFieldError } from "../../../form/errorText";
+import { useNames } from "../../../form/RefField";
+import { Button } from "../../../ui/Button";
+import { Confirm } from "../../../ui/Confirm";
+import { Icon } from "../../../ui/Icon";
+import { NumberBox } from "./NumberBox";
+
+const PATH = ["properties", "tagTrack"];
+export const MODES = ["off", "manual", "auto", "userPriority", "ptzPriority"] as const;
+type Mode = (typeof MODES)[number];
+interface Overview {
+  uid: string;
+  points: unknown[];
+  checkedAt?: string | null;
+}
+export interface Tracking {
+  mode?: Mode;
+  objectTimeSec?: number;
+  overviews?: Overview[];
+}
+export function useTracking(unit: Unit): Tracking {
+  const draft = useDrafts((s) => s.drafts[unit.uid]);
+  return shown(unit, draft, PATH) ?? {};
+}
+/** Точек привязки меньше сервер не примет. */
+const MIN_POINTS = 6;
+export const bound = ({ overviews = [] }: Tracking) => overviews.filter((o) => o.points.length >= MIN_POINTS).length;
+
+/** Слежение Tag&Track Pro: порядок, время на объекте, обзорные камеры. */
+export function TagTrack({ unit }: { unit: Unit }) {
+  const t = useT();
+  const errorText = useFieldError();
+  const { can } = useSystem();
+  const tracking = useTracking(unit);
+  const errors = useDrafts((s) => s.errors[unit.uid])?.filter((e) => covers(e, PATH));
+  const { mode = "off", objectTimeSec = 10, overviews = [] } = tracking;
+  const locked = !can("patchUnit") || (unit.writable !== undefined && !unit.writable.includes("tagTrack"));
+  const inTurn = mode !== "off" && mode !== "manual";
+  const ready = bound(tracking);
+  const set = (change: Tracking) => editUnit(unit, PATH, { ...tracking, ...change });
+  return (
+    <>
+      <div className="tt-top">
+        <label className="tt-f">
+          {t("cam.track.mode")}
+          <select value={mode} disabled={locked} onChange={(e) => set({ mode: e.target.value as Mode })}>
+            {MODES.map((m) => (
+              <option key={m} value={m}>
+                {t(`cam.track.${m}`)}
+              </option>
+            ))}
+          </select>
+          <small>{t(`cam.track.${mode}.hint`)}</small>
+        </label>
+        <label className={inTurn ? "tt-f" : "tt-f dim"}>
+          {t("cam.track.time")}
+          <NumberBox
+            value={objectTimeSec}
+            min={1}
+            max={600}
+            unit={t("cam.ptz.secUnit")}
+            disabled={locked || !inTurn}
+            onChange={(sec) => set({ objectTimeSec: sec })}
+          />
+          <small>{t(inTurn ? "cam.track.timeHint" : "cam.track.timeOff")}</small>
+        </label>
+        {can("listLicenses") && <Licenses domainId={unit.domainId ?? null} />}
+      </div>
+      {errors?.map((e) => (
+        <p key={e.field} className="cv-bad" role="alert">
+          {errorText(e)}
+        </p>
+      ))}
+      {mode !== "off" && !ready && (
+        <p className="nt tt-note">
+          <Icon name="triangle-alert" />
+          {t(overviews.length ? "cam.track.notBound" : "cam.track.noOverview")}
+        </p>
+      )}
+      <div className="tt-ovh">
+        {t("cam.track.overviews")}
+        <span>{t("cam.track.bound", { n: ready, all: overviews.length })}</span>
+      </div>
+      <Overviews
+        overviews={overviews}
+        locked={locked}
+        onRemove={(uid) => set({ overviews: overviews.filter((o) => o.uid !== uid) })}
+      />
+    </>
+  );
+}
+
+function Licenses({ domainId }: { domainId: string | null }) {
+  const t = useT();
+  const { data } = useQuery({
+    queryKey: ["licenses", domainId],
+    queryFn: () => listLicenses(domainId === null ? {} : { domainId }),
+  });
+  if (!data) return null;
+  const license = data.items.find((l) => l.kind === "tagTrackPro");
+  return (
+    <div className="tt-f">
+      {t("cam.track.licenses")}
+      <p className={license ? "sub tt-lic" : "sub tt-lic bad"}>
+        {license
+          ? license.total === null
+            ? t("cam.track.licUsed", { used: license.used })
+            : t("cam.track.lic", { used: license.used, total: license.total })
+          : t("cam.track.noLic")}
+      </p>
+    </div>
+  );
+}
+
+interface OverviewsProps {
+  overviews: Overview[];
+  locked: boolean;
+  onRemove: (uid: string) => void;
+}
+function Overviews({ overviews, locked, onRemove }: OverviewsProps) {
+  const t = useT();
+  const names = useNames(overviews.map((o) => o.uid));
+  const [asked, setAsked] = useState<Overview | null>(null);
+  const nameOf = (o: Overview) => names.get(o.uid) ?? o.uid;
+  return (
+    <>
+      <ul className="tt-cards">
+        {overviews.map((o) => {
+          const ok = o.points.length >= MIN_POINTS;
+          return (
+            <li key={o.uid} className={ok ? "tt-card" : "tt-card off"}>
+              <div className="tt-card-b">
+                <div className="tt-card-h">
+                  <b>{nameOf(o)}</b>
+                  <span className={ok ? "tt-chip ok" : "tt-chip bad"}>
+                    {t(ok ? "cam.track.isBound" : "cam.track.isNotBound")}
+                  </span>
+                </div>
+                <div className="tt-card-t">
+                  {t(o.checkedAt ? "cam.track.checked" : "cam.track.unchecked", { n: o.points.length })}
+                </div>
+                {!locked && (
+                  <div className="tt-card-a">
+                    <Button small aria-label={t("cam.track.unbindOf", { name: nameOf(o) })} onClick={() => setAsked(o)}>
+                      {t("cam.track.unbind")}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {asked && (
+        <Confirm
+          danger
+          count={1}
+          title={t("cam.track.unbindAsk")}
+          action={t("cam.track.unbind")}
+          onConfirm={() => onRemove(asked.uid)}
+          onClose={() => setAsked(null)}
+        >
+          <ul className="bk-del">
+            <li>{t("cam.track.unbind1", { name: nameOf(asked) })}</li>
+            <li>{t("cam.track.unbind2", { n: asked.points.length })}</li>
+            <li>{t("cam.track.unbind3", { name: nameOf(asked) })}</li>
+          </ul>
+        </Confirm>
+      )}
+    </>
+  );
+}

@@ -64,6 +64,13 @@ const SHAPES = {
       <path d="M7 9h.01" />
     </>
   ),
+  minus: <path d="M5 12h14" />,
+  crosshair: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M22 12h-4M6 12H2M12 6V2M12 22v-4" />
+    </>
+  ),
   "hard-drive": (
     <>
       <path d="M10 16h.01" />
@@ -361,6 +368,22 @@ const SHAPES = {
       <path d="M9 21H3v-6" />
     </>
   ),
+  trash: (
+    <>
+      <path d="M10 11v6" />
+      <path d="M14 11v6" />
+      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+      <path d="M3 6h18" />
+      <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+    </>
+  ),
+  eye: (
+    <>
+      <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  "chevron-up": <path d="m18 15-6-6-6 6" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof SHAPES;
