@@ -58,6 +58,7 @@ LOGIN_URL = "../"
 
 # Подключаемые скрипты index.html: что из них идёт в сборку и под каким именем
 SCRIPTS = {
+    "assets/load-guard.js": ("load-guard.js", "сообщение, если модули интерфейса не загрузились"),
     "assets/i18n-en.js": ("i18n-en.js", "английские подписи интерфейса"),
     "assets/app-scope.js": ("app-scope.js", "мост имён приложения для обучения и самопроверки; appWait — ожидание старта"),
     f"{API}/openapi.js": ("openapi.js", "контракт API: интерфейс берёт из него, какие поля записи можно менять и какую операцию требует каждая кнопка"),
@@ -322,7 +323,7 @@ def build(out, learn=True):
 
     if os.path.isdir(out):
         shutil.rmtree(out)
-    order = ["index.html"] + (list(mod_files) if modules else ["app.js"]) + ["app.css", "client.js", "whep-stub.js", "openapi.js", "i18n-en.js", "app-scope.js", "assets/stub-piece.mp4"] + sorted(n for n in files if n.startswith("fonts/"))
+    order = ["index.html"] + (list(mod_files) if modules else ["app.js"]) + ["app.css", "client.js", "whep-stub.js", "openapi.js", "load-guard.js", "i18n-en.js", "app-scope.js", "assets/stub-piece.mp4"] + sorted(n for n in files if n.startswith("fonts/"))
     order += [n for n in ("tour.js", "tour-demos.js") if n in files] + ["learn-catalog.json"] + demo_files
     assert sorted(order) == sorted(files), (order, sorted(files))
     manifest = []

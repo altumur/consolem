@@ -18,6 +18,18 @@ UiCheck(async ({ ok, until }) => {
     f.remove();
   }
 
+  // Модули не выполнились (assets/load-guard.js): вместо пустой страницы — сообщение. Копия страницы без пуска
+  const guard = document.querySelector('script[src*="load-guard.js"]');
+  if (guard) {
+    ok(!document.getElementById("loadFailed"), "страница загрузилась — сообщения о сбое загрузки нет");
+    const g = document.createElement("iframe");
+    g.style.cssText = "position:fixed;width:1200px;height:800px;left:-3000px";
+    g.srcdoc = `<!doctype html><html><head><script src="${guard.src}"></scr` + `ipt><script type="module" src="${new URL("js/net-takogo-fayla.js", document.baseURI).href}"></scr` + `ipt></head><body></body></html>`;
+    document.body.appendChild(g);
+    ok(await until(() => g.contentDocument?.querySelector("#loadFailed button")), "модуль не загрузился — сообщение и кнопка «Обновить страницу»");
+    g.remove();
+  }
+
   // Права закрыты человеку: 403 на снимок — раздела нет, форма работает
   const get = API.get;
   API.get = (p, ...a) => (p === "/access" ? Promise.reject({ status: 403 }) : get(p, ...a));
