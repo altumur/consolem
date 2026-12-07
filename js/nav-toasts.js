@@ -449,36 +449,11 @@ function askConfirm(title,msg,warn,okLabel,onOk,opts={}){
   if(opts.asker)setTimeout(()=>document.getElementById("confirmCancel")?.focus(),40);
   else if(opts.typeCount!=null)setTimeout(()=>document.getElementById("confirmCountInp")?.focus(),40);
 }
-let skipCredentialsWarn=localStorage.getItem("skipCredentialsWarn")==="1";
-function credentialsWarnHtml(bulk){
-  const tail=`<p>Чтобы закончить настройку, выбрать ${bulk?"устройства":"устройство"} в дереве оборудования, ввести учётные данные и установить переключатель в положение «Включено».</p>`;
-  const opt=`<label class="confirm-opt"><input type="checkbox" id="confirmDontShow"> Больше не показывать</label>`;
-  if(bulk){
-    return `<p>Для части устройств вы не указали имя пользователя и пароль.</p><p>Консоль добавит эти устройства выключенными. Так устройства не заблокируют вход после неверной аутентификации.</p>${tail}${opt}`;
-  }
-  return `<p>Вы не указали имя пользователя и пароль.</p><p>Консоль добавит устройство выключенным. Так устройство не заблокирует вход после неверной аутентификации.</p>${tail}${opt}`;
-}
 function missingDeviceCredentials(r){
   // GB/T28181: логин и пароль драйвер не берёт — устройство включено сразу; так же модель, у которой ветка схемы скрыла логин и пароль
   if((r.type||"camera")==="camera"&&isGbtVendor(r.vendor))return false;
   if(modelNoCreds(r))return false;
   return!r.user||r.user==="Авто"||!r.pass;
-}
-function missingManualCredentials(m){
-  // GB/T28181: логин и пароль драйвер не берёт — устройство включено сразу; так же модель, у которой ветка схемы скрыла логин и пароль
-  if((m.type||"camera")==="camera"&&isGbtVendor(m.vendor))return false;
-  if(modelNoCreds(m))return false;
-  return!m.user||m.user==="Авто"||!m.pass;
-}
-function askAddWithoutCredentials(onContinue,bulk=false){
-  if(skipCredentialsWarn){onContinue();return;}
-  askConfirm("Добавление устройства",credentialsWarnHtml(bulk),"","Продолжить",()=>{
-    if(document.getElementById("confirmDontShow")?.checked){
-      skipCredentialsWarn=true;
-      try{localStorage.setItem("skipCredentialsWarn","1")}catch(e){}
-    }
-    onContinue();
-  },{html:true});
 }
 function runConfirmOk(){
   if(document.getElementById("confirmOk")?.disabled)return;
@@ -1113,22 +1088,21 @@ import {bulkActive,bulkPeek,bulkPeekSet,rcCloseMark,selMode,selModeSet,setSelMod
 import {bulkOpenMenuAt,closeBulkModal} from "./bulk-ops.js";
 import {asstClose,asstDockOpen,asstFromSearch,asstHist,asstHistToggle,PROMPT,promptPanel} from "./assistant.js";
 import {HW_NOT_DEVICE} from "./queue.js";
-export {applyFiltersFromState,applyStrictIdFilter,appSel,appSwitchHtml,aside,asideAdd,askAddWithoutCredentials,
-  askConfirm,ASST_Q,autoExpand,bmBackdrop,choiceMenuKey,clearFilterTag,clearTreeQ,clearTreeSel,closeConfirm,
-  closeDomainPop,closeFiltPop,closeJump,closeTreeCtx,closeUserMenu,confirmCancelCb,confirmOkCb,countFiltered,
-  credentialsWarnHtml,crumbsHtml,crumbsMenu,crumbTitle,displayNameHtml,domainMenuKey,domainPopHtml,ESC_LAYERS,
-  escapeLayer,escHtml,escLayerAdd,expandSubtree,fieldText,filtChromePaint,filterTags,filtHitCount,filtHitIds,
-  filtPopHtml,firstFolderOf,firstMatching,fitCrumbs,fromWrongLayout,goApp,goClick,goClose,goHits,goInput,goKey,goNav,
-  goNavSet,goNet,goNetFor,goNetQ,goNetQSet,goNetT,goPick,goRowHtml,goSearch,goSel,goSoonFlush,goSoonV,goTargets,
-  goType,goTypeRun,goTypeSoon,hasActiveFilters,hiddenByFilterNoteHtml,hlText,jumpList,jumpMemo,jumpNodeTarget,
-  jumpSources,jumpToNode,jumpType,LAYOUT_EN,LAYOUT_MAP,LAYOUT_RU,mainHd,matchesSearch,matchesText,matchWords,
-  missingDeviceCredentials,missingManualCredentials,normText,objectTitle,onDomainOutside,onFiltOutside,onUserOutside,
-  placeChoicePop,placeDomainPop,placeFiltPop,placeUserMenu,queryVariants,queryWords,qval,RAIL_KEY,railHidden,
-  refreshFiltPop,registerJumpSource,renderDomainMenu,renderRail,resetAllFilters,runConfirmOk,searchHitFields,
-  searchScopeFields,sectionLoad,selectionHiddenByFilter,setApp,setD,setTheme,setTreeQ,skipCredentialsWarn,
-  statusCntFull,statusCntText,statusMenuKey,syncGoInput,syncHeaderLoad,syncRail,tagsHtml,toast,TOAST_MS,TOAST_SHOWN,
-  toastDrop,toastHost,toastList,toastPaint,toastSet,toggleFiltPop,toggleRail,toggleTheme,toggleUserMenu,treeShownKeys,
-  typeCount,updateFiltChrome,walkSliceObjects,wizOpen};
+export {applyFiltersFromState,applyStrictIdFilter,appSel,appSwitchHtml,aside,asideAdd,askConfirm,ASST_Q,autoExpand,
+  bmBackdrop,choiceMenuKey,clearFilterTag,clearTreeQ,clearTreeSel,closeConfirm,closeDomainPop,closeFiltPop,closeJump,
+  closeTreeCtx,closeUserMenu,confirmCancelCb,confirmOkCb,countFiltered,crumbsHtml,crumbsMenu,crumbTitle,
+  displayNameHtml,domainMenuKey,domainPopHtml,ESC_LAYERS,escapeLayer,escHtml,escLayerAdd,expandSubtree,fieldText,
+  filtChromePaint,filterTags,filtHitCount,filtHitIds,filtPopHtml,firstFolderOf,firstMatching,fitCrumbs,
+  fromWrongLayout,goApp,goClick,goClose,goHits,goInput,goKey,goNav,goNavSet,goNet,goNetFor,goNetQ,goNetQSet,goNetT,
+  goPick,goRowHtml,goSearch,goSel,goSoonFlush,goSoonV,goTargets,goType,goTypeRun,goTypeSoon,hasActiveFilters,
+  hiddenByFilterNoteHtml,hlText,jumpList,jumpMemo,jumpNodeTarget,jumpSources,jumpToNode,jumpType,LAYOUT_EN,LAYOUT_MAP,
+  LAYOUT_RU,mainHd,matchesSearch,matchesText,matchWords,missingDeviceCredentials,normText,objectTitle,onDomainOutside,
+  onFiltOutside,onUserOutside,placeChoicePop,placeDomainPop,placeFiltPop,placeUserMenu,queryVariants,queryWords,qval,
+  RAIL_KEY,railHidden,refreshFiltPop,registerJumpSource,renderDomainMenu,renderRail,resetAllFilters,runConfirmOk,
+  searchHitFields,searchScopeFields,sectionLoad,selectionHiddenByFilter,setApp,setD,setTheme,setTreeQ,statusCntFull,
+  statusCntText,statusMenuKey,syncGoInput,syncHeaderLoad,syncRail,tagsHtml,toast,TOAST_MS,TOAST_SHOWN,toastDrop,
+  toastHost,toastList,toastPaint,toastSet,toggleFiltPop,toggleRail,toggleTheme,toggleUserMenu,treeShownKeys,typeCount,
+  updateFiltChrome,walkSliceObjects,wizOpen};
 // ── Нужны при загрузке этого файла: перенесены при разрезе 2026-12-05. Ниже код не добавлять ──
 // Корневые устройства лежат в общем пуле, вложенные — под родительским объектом
 function clearTreeSel(){

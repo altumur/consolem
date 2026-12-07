@@ -144,30 +144,6 @@ function resolveGroupIdFromName(name){
     ||all.find(f=>folderPathName(f.id).toLowerCase()===n)
     ||all.find(f=>f.name.toLowerCase()===n))?.id||"";
 }
-function deviceCsvObjectFromNode(n,tableRow){
-  const ipChild=!!(tableRow&&tableRow.ipChild);
-  const archName=arch.find(a=>a.id===n.arch)?.name||"";
-  const groupName=foldersOfDevice(n.id).map(f=>folderFullName(f.id))[0]||"";
-  const connEmpty=ipChild;
-  return{
-    ip:connEmpty?"":(n.ip||""),
-    port:connEmpty?"":String(n.port??""),
-    vendor:connEmpty?"":(n.vendor||""),
-    model:connEmpty?"":(n.model||""),
-    user:n.user||"",
-    pass:"",
-    identifier:deviceIdentifierValue(n)||"",
-    short:n.short??"",
-    name:n.name||"",
-    lat:n.lat??"",
-    lon:n.lon??"",
-    azimuth:n.azimuth??"",
-    archive:archName,
-    record:recordModeLabel(n.rec||"none"),
-    group:groupName,
-    rtspUrl:n._f?.RTSP||"",
-  };
-}
 function deviceCsvLineFromObject(o){return DEVICE_CSV_SPEC.map(([k])=>csvEscapeCell(o[k]??"")).join(",")}
 function buildDeviceCsvText(objects){
   const header=deviceCsvHeaders().map(csvEscapeCell).join(",");
@@ -696,22 +672,6 @@ function lanAction(n,r){
   return{label:i18n("Писать сюда"),fn:`lanBindKeys(['${r.key}'])`,pri:true};
 }
 function lanRowByKey(n,key){return lanRows(n).find(r=>r.key===key)||null}
-function lanMaterialize(n,r,opts={}){
-  // Строка из сети становится объектом там же, где её привязывают, и теми же
-  // полями, что заполняют в «Подключении устройств». Создаёт сервер.
-  if(r.kind!=="net")return Promise.resolve(r.id);
-  const src=lan.net.find(x=>"n:"+x.id===r.key);if(!src)return Promise.resolve(null);
-  const node=deviceNodeFromData(src,{id:n.id,type:"folder",devices:devicePool},{configMode:"current",disabled:!!opts.disabled});
-  if(!lanIsFolder(n)&&!lanIsDomain(n)&&!node.arch)node.arch=lan.arch;
-  if(handOf(n,"server")&&!node.srvId)node.srvId=n.id;
-  bindArchServer(node);
-  const fid=lanIsFolder(n)?n.id:src.group||null;
-  return devicesCreate([{node,domainId:lanDomainOf(n)||domains[0].id,folderId:fid,candidateId:src.id}]).then(res=>{
-    if(!res.done.length){toast(problemText(res.failed[0]?.code));return null}
-    lan.net=lan.net.filter(x=>x.id!==src.id);
-    return res.done[0].devices[0].id;
-  });
-}
 // Устройства, которых ещё нет в системе, показываем развёрнутыми — той же
 // карточкой, что и «Найденные устройства». Лишний шаг раскрытия тут нечем
 // оправдать: заполнять поля придётся всё равно, а пока они спрятаны, строка
@@ -747,22 +707,11 @@ function foundFieldsRepaint(){
   if(wizd&&wizd.lanOwner){gear();return}
   renderDeviceWizard();
 }
-function lanAddNew(key,opts={}){
-  const n=find(lan.owner)?.n,src=lanNetRow(key);
-  if(!n||!src)return;
-  if(!opts.allowNoCredentials&&missingDeviceCredentials(src)){
-    askAddWithoutCredentials(()=>lanAddNew(key,{allowNoCredentials:true,disabled:true}));
-    return;
-  }
-  lanBind(key,{disabled:!!opts.disabled}).then(id=>{if(id)toast(`«${locName(find(id).n)}» — ${i18n("добавлено")}`)}).catch(e=>toast(problemText(e)));
-}
-function lanBind(key,opts={}){
+function lanBind(key){
   const n=find(lan.owner)?.n;if(!n)return Promise.resolve(null);
   const r=lanRowByKey(n,key);if(!r)return Promise.resolve(null);
   const a=lanAction(n,r);if(a.off)return Promise.resolve(null);
   const done=id=>{lan.sel.delete(key);treeMatchCache.clear();searchMatchCache.clear();paint();return id};
-  // Новое из сети — создаётся сразу привязанным (хранилище, сервер, папка — в запросе)
-  if(r.kind==="net")return lanMaterialize(n,r,opts).then(id=>id&&done(id));
   if(lanIsDomain(n))return Promise.resolve(done(r.id));
   if(lanIsFolder(n)){const f=folderById(n.id);return folderSetItems(n.id,[...(f.items||[]),r.id]).then(()=>done(r.id))}
   const node=find(r.id)?.n;if(!node)return Promise.resolve(null);
@@ -1270,7 +1219,7 @@ onReg({clearTblFilt,colReset,copyChip,flSaveCsv,lanArchGo,lanBindKeys,lanBulk,la
 import {app,detSelSet,DEVICE_CSV_SPEC,DEVICE_STATUS_LABELS,i18n,ic,IPSUB,LB,locName,lu,onEv,onListen,onReg,onStart,
   searchMatchCache,sel,sys,tblFilt,treeMatchCache,typeFocused,typeLater,uiLang} from "./boot.js";
 import {API,can,domains,handCam,handOf,hwVer,LIM,servers,textOf} from "./data-kinds.js";
-import {devicesCreate,devicesMutate,folderSetItems,nodeFieldOff,problemText,unitProps} from "./schema-forms.js";
+import {devicesMutate,folderSetItems,nodeFieldOff,problemText,unitProps} from "./schema-forms.js";
 import {bridgeT} from "./subsystem-pages.js";
 import {arch,archById,archDomainId,archMainOk,archRowOk,archServer,bindArchServer,camAddArch,camArchs,camDropArch,
   deviceDomain,devicePool,domainFolders,flatFolders,folderById,folderDomain,folderFullName,folderPath,folderPathName,
@@ -1279,8 +1228,7 @@ import {cameraTreeServer,domainOf,find,hwIdxDrop,ipsrvCameraVideoChannel,ipsrvOw
   walk} from "./automation-server.js";
 import {cardClone,cardDiff,cardDraft,cardRestoreNode,domainById} from "./drafts.js";
 import {addContext,isSvc} from "./net-poll.js";
-import {askAddWithoutCredentials,askConfirm,escHtml,hlText,matchWords,missingDeviceCredentials,queryWords,setD,
-  toast} from "./nav-toasts.js";
+import {askConfirm,escHtml,hlText,matchWords,queryWords,setD,toast} from "./nav-toasts.js";
 import {hwFlashLanding,pick,restoreView,viewState} from "./tree.js";
 import {canMultiPick} from "./tree-rows.js";
 import {bdg,card} from "./export-template.js";
@@ -1299,8 +1247,8 @@ import {initDeviceWizard,setDeviceTab,stopDeviceSearch,wizd,wizdSet,ws} from "./
 import {REC_MODES_ALL,recModes,recModesOf} from "./found-filter.js";
 import {archChoicesFor,autoRulesOn,camMotionDetEnsure,camRecGap,camRecModeSet,camRecMotionBind,camRecMotionDets,
   camRecMotionRules,camRecRuleEnsure,camRecRuleList,camRecRuleName,camRecRuleOk,camReplicaSync,edgeStorage,
-  ipsrvCameras,recordModeLabel,recSchedules} from "./storage.js";
-import {deviceIdentifierValue,deviceNodeFromData,deviceResultCard} from "./device-add.js";
+  ipsrvCameras,recSchedules} from "./storage.js";
+import {deviceIdentifierValue,deviceResultCard} from "./device-add.js";
 import {comboHtml} from "./combo.js";
 import {planAddedText,planFromLan,planInDrawer,planRemark,planRepaint} from "./device-plan.js";
 import {openW,renderDeviceWizard} from "./add-wizard.js";
@@ -1311,19 +1259,19 @@ import {toastAction} from "./queue.js";
 export {buildDeviceCsvText,childListCard,clearTblFilt,COL_ACT,COL_CHK,COL_DEF,COL_MAX,COL_MIN,COL_STEP,COL_STEP_BIG,
   colApply,colEnsure,colFit,colHandleHtml,colKind,colMin,colReset,colResetHtml,colSet,colSync,colTblCls,colTblStyle,
   colThStyle,colUser,colW,copyChip,copyChipHtml,csvEscapeCell,DEV_COLS,DEV_FOLDER_COLS,DEV_GROUPS,DEV_VIEW_CAMS,
-  devCellHtml,devColLabel,devCsvRowsText,devGroupVal,deviceCsvHeaders,deviceCsvLineFromObject,deviceCsvObjectFromNode,
-  devSortCmp,devStreamBy,devStreamTxt,exportRowsCsv,flSaveCsv,foundFieldsRepaint,IC_FIND,lan,LAN_CHIPS,LAN_COLS,
-  LAN_DEC,LAN_HW,LAN_REC_COLS,LAN_REC_SORT,lanAction,lanAddNew,lanArchGo,lanBind,lanBindKeys,lanBindOf,lanBulk,
-  lanBulkLabel,lanCamPending,lanCamsRowHtml,lanCamsView,lanCardBuild,lanCardHtml,lanCheckable,lanChecked,
-  lanCheckedKeys,lanCols,lanDetGo,lanDetsGo,lanDomainOf,lanDraftCams,lanDraftMode,lanEnsure,lanFarServer,lanFilter,
-  lanForTab,lanGroupHeadHtml,lanGroupSet,lanHasUnbind,lanHwDev,lanHwServer,lanInScope,lanIsArch,lanIsDomain,
-  lanIsFolder,lanIsPlace,lanMaterialize,lanModeName,lanMore,lanMoreOpen,lanMoreTog,lanNetRow,lanNetRowHtml,
-  lanNvrHeadHtml,lanOpenWizard,lanParamSet,lanPendCollect,lanPendIds,lanPick,lanPickable,lanPickAll,lanPickAllOwner,
-  lanPickNvr,lanPickPage,lanPrefill,lanQPaint,lanRecCellHtml,lanRecRowCells,lanRecSet,lanRecVals,lanRecWhyHtml,
-  lanRefresh,lanRepaint,lanRowArch,lanRowByKey,lanRowMode,lanRowRo,lanRows,lanRowsFlip,lanRowsSnap,lanRowX,lanRuleFix,
-  lanRuleLinks,lanSaveCsv,lanSchedHtml,lanSchedPick,lanSearch,lanSearchSet,lanSeen,lanSelBarHtml,lanSelMode,lanSelSet,
-  lanSetArch,lanSetCamMode,lanSetChip,lanSetQ,lanSetRec,lanSetRows,lanSmooth,lanSnap,lanSort,lanSrvKbds,
-  lanSrvOtherRow,lanStopSearch,lanStreamRd,lanStreamsEnsure,lanStreamsNote,lanStreamsRetry,lanStreamTok,lanSysDevices,
-  lanSysRowHtml,lanTargetHtml,lanTargets,lanUnbind,lanUnbindChecked,lanUnbindKeys,lanVideoDev,lanViewHtml,lanWizard,
-  legacyClipboard,listBodyHtml,listCard,listFound,listQ,listSearchHtml,listSetQ,matchTbl,nodeOffByField,
-  periphStateWord,repaintTbl,resolveGroupIdFromName,setTblFilt,tblFiltPaint,tblPageKey,writeClipboard};
+  devCellHtml,devColLabel,devCsvRowsText,devGroupVal,deviceCsvHeaders,deviceCsvLineFromObject,devSortCmp,devStreamBy,
+  devStreamTxt,exportRowsCsv,flSaveCsv,foundFieldsRepaint,IC_FIND,lan,LAN_CHIPS,LAN_COLS,LAN_DEC,LAN_HW,LAN_REC_COLS,
+  LAN_REC_SORT,lanAction,lanArchGo,lanBind,lanBindKeys,lanBindOf,lanBulk,lanBulkLabel,lanCamPending,lanCamsRowHtml,
+  lanCamsView,lanCardBuild,lanCardHtml,lanCheckable,lanChecked,lanCheckedKeys,lanCols,lanDetGo,lanDetsGo,lanDomainOf,
+  lanDraftCams,lanDraftMode,lanEnsure,lanFarServer,lanFilter,lanForTab,lanGroupHeadHtml,lanGroupSet,lanHasUnbind,
+  lanHwDev,lanHwServer,lanInScope,lanIsArch,lanIsDomain,lanIsFolder,lanIsPlace,lanModeName,lanMore,lanMoreOpen,
+  lanMoreTog,lanNetRow,lanNetRowHtml,lanNvrHeadHtml,lanOpenWizard,lanParamSet,lanPendCollect,lanPendIds,lanPick,
+  lanPickable,lanPickAll,lanPickAllOwner,lanPickNvr,lanPickPage,lanPrefill,lanQPaint,lanRecCellHtml,lanRecRowCells,
+  lanRecSet,lanRecVals,lanRecWhyHtml,lanRefresh,lanRepaint,lanRowArch,lanRowByKey,lanRowMode,lanRowRo,lanRows,
+  lanRowsFlip,lanRowsSnap,lanRowX,lanRuleFix,lanRuleLinks,lanSaveCsv,lanSchedHtml,lanSchedPick,lanSearch,lanSearchSet,
+  lanSeen,lanSelBarHtml,lanSelMode,lanSelSet,lanSetArch,lanSetCamMode,lanSetChip,lanSetQ,lanSetRec,lanSetRows,
+  lanSmooth,lanSnap,lanSort,lanSrvKbds,lanSrvOtherRow,lanStopSearch,lanStreamRd,lanStreamsEnsure,lanStreamsNote,
+  lanStreamsRetry,lanStreamTok,lanSysDevices,lanSysRowHtml,lanTargetHtml,lanTargets,lanUnbind,lanUnbindChecked,
+  lanUnbindKeys,lanVideoDev,lanViewHtml,lanWizard,legacyClipboard,listBodyHtml,listCard,listFound,listQ,
+  listSearchHtml,listSetQ,matchTbl,nodeOffByField,periphStateWord,repaintTbl,resolveGroupIdFromName,setTblFilt,
+  tblFiltPaint,tblPageKey,writeClipboard};

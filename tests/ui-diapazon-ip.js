@@ -68,7 +68,7 @@ UiCheck(async ({ ok, until, absent }) => {
   ok(/Уже в плане: 1/.test(document.getElementById("devRangeSum").textContent), "итог называет адрес, который уже в плане");
   ok(document.getElementById("manualToPlan").textContent.includes("41"), "на кнопке — число адресов");
   const idInp = [...document.querySelectorAll(".dev-grid > div")].find((d) => d.querySelector("label")?.textContent === "ID")?.querySelector("input");
-  ok(!!idInp && idInp.disabled && !wizd.manualAddedId, "в режиме диапазона ID назначает консоль");
+  ok(!!idInp && idInp.disabled, "в режиме диапазона ID назначает консоль");
 
   const n1 = addPlan.rows.length;
   planAddManual();

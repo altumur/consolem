@@ -5,7 +5,7 @@
    F26 — значок и строка плана об общем драйвере. На странице без ветки модели (index.html) сценарий себя пропускает.
    Запуск — tools/check_ui.py. */
 with (appScope) {
-UiCheck(async ({ ok, until }) => {
+UiCheck(async ({ ok, until, confirmWith }) => {
   if (typeof modelSchema !== "function") {
     ok(true, "ветки модели на этой странице нет: сценарий пропущен");
     return;
@@ -81,21 +81,22 @@ UiCheck(async ({ ok, until }) => {
   updateManual("model", "Desktop capturer");
   m.ip = "gdigrab://desktop";
   m.kp.ffmpegOptions = "-draw_mouse 1 -framerate 15";
-  ok(!missingManualCredentials(m), "экран: логин и пароль не нужны, устройство включено");
+  ok(!missingDeviceCredentials(m), "экран: логин и пароль не нужны, устройство включено");
   const s = { id: wizd.server || "x", type: "folder", devices: devicePool };
   const node = manualNode(m, s, false, { devMode: "current", templateId: "" });
   ok(node.ip === "gdigrab://desktop" && node.port === undefined && node.kp.ffmpegOptions === "-draw_mouse 1 -framerate 15" && node.kp.captureFormat === "MJPEG", "узел экрана: адрес, без порта, свои поля модели");
   const body = nodeCreate(node);
   ok(body.ip === "gdigrab://desktop" && body.ffmpegOptions === "-draw_mouse 1 -framerate 15" && body.captureFormat === "MJPEG" && !("port" in body) && !("kp" in body), "запрос: поля модели как свойства вида");
-  addManualDevice();
-  ok(await until(() => !!wizd.manualAddedId, 30000), "экран добавлен без ошибки IPv4");
-  const got = (await API.get("/units", { ids: wizd.manualAddedId })).items[0];
+  planAddManual();
+  planApply();
+  if (document.getElementById("confirm")?.classList.contains("open")) await confirmWith();
+  ok(await until(() => !addPlan.applying && addPlan.added.length === 1, 30000), "экран добавлен без ошибки IPv4");
+  const got = (await API.get("/units", { ids: addPlan.added[0]?.id })).items[0];
   ok(got?.properties?.ip === "gdigrab://desktop" && got.properties.ffmpegOptions === "-draw_mouse 1 -framerate 15" && got.properties.vendor === "FFMPEG", "сервер сохранил адрес и «Дополнительные параметры»");
   // карточка камеры показывает те же поля драйвера (блок берёт поле, которое открыла ветка)
-  const cam = find(wizd.manualAddedId)?.n;
+  const cam = find(addPlan.added[0]?.id)?.n;
   const sch = cam && drvUnitSchema(cam);
   ok(!!sch?.properties?.ffmpegOptions && sch.properties.ffmpegOptions["x-hidden"] === false, "схема объекта сервера открывает «Дополнительные параметры» у камеры FFMPEG");
-  wizd.manualAddedId = null;
 
   // ── A3: RTP ──
   changeManualVendor("RTP stream device");

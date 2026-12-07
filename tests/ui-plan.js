@@ -907,7 +907,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   s3Key(s3Pv, "Enter");
   await until(() => !combo);
   ok(!planRowIssues(s3Row("10.8.1.3")).some((i) => i.err), "файл: производитель поправлен в плане, ошибки нет — " + s3Row("10.8.1.3").r.vendor);
-  ok(manualModels(s3Row("10.8.1.3").r.vendor).length || s3Row("10.8.1.3").r.model === "M1", "план: модель, которую нечем заменить, остаётся");
+  ok(DEVICE_MODELS[s3Row("10.8.1.3").r.vendor]?.length || s3Row("10.8.1.3").r.model === "M1", "план: модель, которую нечем заменить, остаётся");
   planEdit(s3Row("10.8.1.3").pid, "vendor", "RTSP");
   const s3Pid = addPlan.rows.find((x) => x.r.vendor === "RTSP").pid;
   const s3Rp = document.querySelector(`.plan-row[data-pid="${s3Pid}"]`);

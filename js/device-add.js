@@ -162,18 +162,6 @@ function identifierTaken(server,value,excludeNodeId){
   },server.devices||[],server);
   return taken;
 }
-function identifierConflict(list,server){
-  const s=server||deviceTarget();
-  const ids=new Set();
-  for(const r of list){
-    if(isAutoIdentifier(r.identifier))continue;
-    const id=String(r.identifier).trim();
-    if(ids.has(id))return`ID «${id}» указан несколько раз`;
-    ids.add(id);
-    if(identifierTaken(s,id))return`ID «${id}» уже используется`;
-  }
-  return"";
-}
 // ── ID и имя добавляемого устройства ──
 // ID устройства — до 50 знаков: цифры, латинские буквы и «_» (Axxon One: IdNameView.idValue_KeyPress).
 // Поле не принимает другие знаки, а занятый ID подсвечивает у самого поля, не тостом
@@ -204,8 +192,6 @@ function devIdMark(el,note){
   if(!p&&box){p=document.createElement("p");p.className="dev-id-note";p.setAttribute("aria-live","polite");box.appendChild(p)}
   if(p){p.textContent=note.text;p.classList.toggle("err",!!note.err)}
 }
-// Фокус в поле ID и выделение текста, как HighlightId в Axxon One
-function devIdFocus(el){if(!el)return;el.focus();try{el.select()}catch(e){}}
 function devIdAttrs(title){return`maxlength="${DEV_ID_MAX}" spellcheck="false" autocomplete="off" data-tip="${escHtml(title||i18n(DEV_ID_RULE))}"`}
 // Форма «По адресу»
 function manualIdTaken(){
@@ -230,11 +216,6 @@ function foundIdInput(id,el){
   const f=devIdFilter(el);
   r.identifier=f.value;
   devIdMark(el,devIdNoteText(foundIdTaken(r),f.cut));
-}
-function foundIdHighlight(r){
-  const el=document.querySelector(`[data-found-id="${CSS.escape(r.id)}"]`);
-  if(!el){toast(`ID «${foundIdTaken(r)}» уже используется`);return}
-  devIdMark(el,devIdNoteText(foundIdTaken(r),false));devIdFocus(el);
 }
 // Строка плана: повтор ID план и так называет в списке причин, поле подсвечено рядом
 function planIdBad(row){
@@ -290,34 +271,6 @@ function deviceNodeFromData(r,server,opts={}){
   if(opts.disabled)node.enabled=false;
   return node;
 }
-function addFoundDevice(id,bulk=false,opts={}){
-  const r=wizd.devResults.find(x=>x.id===id),s=deviceTarget();
-  if(!r||!s||r.status==="bad"||r.added)return false;
-  applyFoundAuth(r);
-  const conn=foundConnectionError(r);
-  if(conn){if(!bulk)toast(conn);return false}
-  if(!bulk&&foundIdTaken(r)){foundIdHighlight(r);return false}
-  const noCred=missingDeviceCredentials(r);
-  if(noCred&&!opts.allowNoCredentials){
-    if(!bulk)askAddWithoutCredentials(()=>addFoundDevice(id,false,{allowNoCredentials:true,disabled:true}));
-    return false;
-  }
-  const node=deviceNodeFromData(r,s,{configMode:"current",disabled:!!opts.disabled||(opts.allowNoCredentials&&noCred)});
-  const row={node,r,domainId:folderDomain(r.group||wizd.folder)||folderDomain(s.id),folderId:r.group||wizd.folder||null,candidateId:r.id};
-  if(bulk)return row;
-  wizAddRows([row]).then(()=>{paint();renderDeviceWizard()});
-  return true;
-}
-// Найденные устройства → POST /devices; строка мастера помечается «добавлено»
-// по ответу сервера: номер устройства выдаёт он
-function wizAddRows(rows){
-  return devicesCreate(rows).then(res=>{
-    res.done.forEach(d=>{const x=rows[d.index],dev=d.devices[0];x.r.added=true;x.r.addedId=dev.id;x.r.identifier=dev.identifier||x.r.identifier;wizd.devSelected.delete(x.r.id)});
-    if(res.failed.length)toast(`${i18n("Не добавлено")}: ${res.failed.length} — ${problemText(res.failed[0].code)}`);
-    open.add(deviceTarget()?.id);treeMatchCache.clear();searchMatchCache.clear();
-    return res.done.length;
-  }).catch(e=>{toast(problemText(e));return 0});
-}
 function goAddedDevice(id){closeWizard();openNode(id,{app:"hw",view:"cam",tab:"gen"});hwFlashLanding()}
 function selectableDeviceResults(){
   return visibleDeviceResults().filter(r=>!r.added&&!r.planned&&r.status!=="bad");
@@ -350,26 +303,6 @@ function resolveBulkName(r,templateKey){
     case"vendor-model-ip":return [vendor,model].filter(Boolean).join(" ")+(ip?` (${ip})`:"");
     default:return"";
   }
-}
-function addSelectedFoundDevices(){
-  const list=selectedDeviceResults();if(!list.length){toast("Выберите устройства");return}
-  list.forEach(applyFoundAuth);
-  const idErr=identifierConflict(list);
-  if(idErr){const bad=list.find(foundIdTaken);if(bad)foundIdHighlight(bad);else toast(idErr);return}
-  const connErr=list.find(r=>foundConnectionError(r));
-  if(connErr){toast(foundConnectionError(connErr));return}
-  if(list.some(missingDeviceCredentials)){
-    askAddWithoutCredentials(()=>finishBulkDevices(list,true),list.length>1);
-    return;
-  }
-  finishBulkDevices(list,false);
-}
-function finishBulkDevices(list,disableWithoutCreds=false){
-  const rows=list.map(r=>addFoundDevice(r.id,true,{allowNoCredentials:disableWithoutCreds,disabled:disableWithoutCreds&&missingDeviceCredentials(r)})).filter(Boolean);
-  wizAddRows(rows).then(count=>{
-    wizd.devSelected.clear();wizd.deviceStep=1;
-    paint();renderDeviceWizard();toast(`Добавлено устройств: ${count}`);
-  });
 }
 // ── Геопозиция: проверка широты, долготы и азимута (F25) ──
 // Число с точкой или запятой; широта −90…90, долгота −180…180, азимут 0…360. Пустое поле — «не задано»: в запрос оно не идёт.
@@ -548,7 +481,6 @@ function deviceSearchHtml(){
   </div>
   <div class="dev-list-area">${wizd.devFiltPop?`<aside class="dev-filt-side${wizd.appear==="filt"?" dfs-in":""}${wizd.devFiltClosing?" dfs-out":""}" id="devFiltSide" aria-label="${escHtml(i18n("Фильтр списка"))}">${devFilterBlockHtml()}</aside>`:""}<div class="dev-results-scroll"><div class="dev-results">${resultsHtml}</div></div></div>`;
 }
-function manualModels(vendor){return Object.hasOwn(DEVICE_MODELS,vendor||"")?DEVICE_MODELS[vendor]:[]}
 // ── Каталог по виду и ветка модели (F21, A2, A3, A4, F16, F17, F20, F26) ──
 // Производители и модели берутся из описания вида строки: «IP-устройство» — camera, «с хранилищем» — ipsrv, источник событий — eventsrc,
 // ACFA — acfa. Поля модели лежат в части allOf схемы вида: if {vendor, model} then {properties}. Консоль решает ветку тем же drvSolve,
@@ -702,7 +634,7 @@ function modelInputsFieldHtml(m,p,appear){
 // Число входов правят на ходу: меняем только подпись и рамку поля, чтобы курсор остался в поле
 function changeManualInputs(v){
   const m=wizd.manual;if(!m)return;
-  m.inputs=String(v).trim();wizd.manualAddedId=null;
+  m.inputs=String(v).trim();
   const err=inputsErr(m),el=document.getElementById("devManInputs"),nt=document.getElementById("devManInputsNote");
   if(el){el.classList.toggle("dev-bad",!!err);el.setAttribute("aria-invalid",err?"true":"false")}
   if(nt){nt.textContent=err||inputsNote(m);nt.classList.toggle("dev-addr-warn",!!err)}
@@ -759,7 +691,7 @@ function changeManualChannels(v){
   const m=wizd.manual,n=Math.max(1,Math.min(RTSP_CH_MAX,parseInt(v,10)||1));
   m.channels=n;
   if(manualIsRtsp(m)){if(n>1)m.model=rtspChannelModel(n);else if(rtspModelChannels(m.model))m.model=""}
-  wizd.manualAddedId=null;renderDeviceWizard();
+  renderDeviceWizard();
 }
 // Шаблон и правки каналов меняют только подсказки в списке: перерисовка окна сбросила бы фокус поля
 function rtspChPreview(){
@@ -922,7 +854,7 @@ function updateManual(key,value){
   // Модель N_channel_device, набранную руками, консоль понимает так же, как выбор в поле «Каналы»
   if(key==="model"&&manualIsRtsp(wizd.manual)){const n=rtspModelChannels(value);if(n&&n!==rtspChannelsOf(wizd.manual)){changeManualChannels(n);return}}
   // Другая модель — другая ветка схемы: поля модели, адрес и порт меняются, блок «Параметры модели» проявляется без сдвига соседей
-  if(key==="model"&&value!==was){modelReset(wizd.manual,manualIsRtsp(wizd.manual));wizd.appear="model";wizd.manualAddedId=null;renderDeviceWizard();return}
+  if(key==="model"&&value!==was){modelReset(wizd.manual,manualIsRtsp(wizd.manual));wizd.appear="model";renderDeviceWizard();return}
   if((key==="ip"||key==="port")&&manualIsGbt(wizd.manual))gbtNotePaint();
   if(key==="arch"&&!hasLinkedArchive(value))wizd.manual.record="none";
   if(key==="record")wizd.appear=value==="sched"?"sched":"";
@@ -934,7 +866,7 @@ function updateManual(key,value){
 }
 function changeManualType(type){
   const m=wizd.manual,pos=posDrivers();
-  m.type=type;wizd.manualAddedId=null;wizd.manualShow=new Set();wizd.manualStrict=false;
+  m.type=type;wizd.manualShow=new Set();wizd.manualStrict=false;
   // У каждого типа свой каталог (F21). Источник событий: производитель — драйвер кассы из вида eventsrc.
   // Производителя, которого нет в каталоге нового типа, консоль очищает вместе с моделью
   if(handOf(m,"eventsrc")){const v=pos.includes(m.vendor)?"":pos[0]||"";if(v){m.vendor=v;m.model=catalogModels("eventsrc",v)[0]||"";m.channels=1}}
@@ -976,22 +908,6 @@ let detectManualModel=function(){
   }).catch(e=>toast(problemText(e)));
 };
 function detectManualModelSet(f){return detectManualModel=f}
-function addManualDevice(){
-  const m=wizd.manual,s=deviceTarget();
-  if(!s){toast("Выберите папку");return}
-  if(wizd.devMode==="template"&&!wizd.templateId){toast("Выбрать камеру-источник профиля");return}
-  const gbtErr=gbtBlock(m);
-  if(gbtErr){toast(i18n(gbtErr));document.getElementById("devManIp")?.focus();return}
-  if(m.type==="camera"&&!m.rtsp&&(!m.vendor||!m.model)){toast("Указать производителя и модель или адрес RTSP");return}
-  if(modelInputsOn(m)&&inputsErr(m)){toast(inputsErr(m));document.getElementById("devManInputs")?.focus();return}
-  if(m.type!=="camera"&&!handOf(m,"acfa")&&(!m.ip||!m.vendor||!m.model)){toast("Заполните IP, производителя и модель");return}
-  if(handOf(m,"acfa")&&(!m.vendor||!m.model)){toast("Заполните производителя и модель");return}
-  const fe=manualFieldErrors(m,true),feKey=["ip","ipTo","port",...GEO_KEYS].find(k=>fe[k]);
-  if(feKey){manualShowAll();manualCheckPaint();toast(fe[feKey]);return}
-  if(manualIsRange(m)){toast(i18n("Ввести один адрес"));return}
-  if(missingManualCredentials(m)){askAddWithoutCredentials(()=>commitManualDevice(true));return}
-  commitManualDevice(false);
-}
 // Узел устройства по полям формы «По адресу»; s — сервер или папка, куда оно встанет
 // prof — профиль, снятый со строки плана ({devMode, templateId}); без него — тот, что выбран в окне
 function manualNode(m,s,disabled,prof){
@@ -1042,20 +958,6 @@ function manualNode(m,s,disabled,prof){
   streamsApply(node,m);
   if(handOf(s,"server"))setDevServer(node,s.id);else bindArchServer(node);
   return node;
-}
-function commitManualDevice(disabled){
-  const m=wizd.manual,s=deviceTarget();
-  if(!s)return;
-  if(manualIdTaken()){const el=document.getElementById("devManId");if(el){devIdMark(el,devIdNoteText(manualIdTaken(),false));devIdFocus(el)}else toast("ID уже используется");return}
-  const node=manualNode(m,s,disabled);
-  // Регистратор — IP-сервер, но папку в форме выбирают: её сохраняют, как у IP-сервера из файла
-  const fid=node.type==="camera"||rtspChannelsOf(m)>1?(m.group||wizd.folder||null):null;
-  devicesCreate([{node,domainId:folderDomain(m.group||wizd.folder)||folderDomain(s.id),folderId:fid}]).then(res=>{
-    if(!res.done.length){toast(problemText(res.failed[0]?.code));return}
-    open.add(s.id);treeMatchCache.clear();searchMatchCache.clear();wizd.manualAddedId=res.done[0].devices[0].id;
-    if(manualIsGbt(m))gbtPeersLoad();
-    paint();renderDeviceWizard();
-  }).catch(e=>toast(problemText(e)));
 }
 // ── Форма «По адресу»: диапазон IP и проверка адреса и порта ──
 // Как в Axxon One (web-configurator manually-add-camera): «Одно устройство» или «Несколько устройств» с первым и последним адресом,
@@ -1181,8 +1083,6 @@ function manualIpModeHtml(m){
 function deviceManualHtml(){
   const m=wizd.manual,camera=m.type==="camera",rtsp=manualIsRtsp(m),gbt=manualIsGbt(m),chN=rtspChannelsOf(m);
   if(gbt&&wizd.gbtPeers===undefined)gbtPeersLoad();
-  const idLocked=!!wizd.manualAddedId;
-  const idVal=idLocked?deviceIdentifierValue(cam(wizd.manualAddedId))||"—":m.identifier;
   const range=manualIsRange(m),acfa=handOf(m,"acfa"),fe=manualShownErrors(m),bad=k=>fe[k]?` class="dev-bad" aria-invalid="true"`:"";
   const ma=modelAddr(m),kind=rowKind(m),noAddr=modelNoAddr(m);
   const appear=wizd.appear;wizd.appear="";
@@ -1220,7 +1120,7 @@ function deviceManualHtml(){
       <div><label>Пароль</label><input disabled placeholder="${escHtml(i18n("Не нужно для GB/T"))}"></div>`
       :`${modelHidden(m,"login")?"":`<div><label>Имя пользователя</label><input value="${escHtml(m.user)}" placeholder="Авто" ${onEv("input",["updateManual","user",onEv.value])}></div>`}
       ${modelHidden(m,"password")?"":`<div><label>Пароль</label>${devPassFieldHtml(m.pass,false,"updateManual('pass',this.value)")}</div>`}`}
-      ${(()=>{const t=idLocked||range?"":manualIdTaken(),nt=devIdNoteText(t,false);return`<div class="dev-field"><label class="${nt.err?"dev-id-bad-lb":""}">ID</label><input id="devManId" class="${nt.err?"dev-id-bad":""}" aria-invalid="${nt.err?"true":"false"}" value="${escHtml(range?"":idVal)}" placeholder="Авто" ${devIdAttrs(range?i18n("Консоль назначит ID каждому устройству диапазона"):"")} ${idLocked||range?"readonly disabled":""} ${onEv("input",["manualIdInput",onEv.el])}><p class="dev-id-note${nt.err?" err":""}" aria-live="polite">${escHtml(nt.text)}</p></div>`})()}
+      ${(()=>{const t=range?"":manualIdTaken(),nt=devIdNoteText(t,false);return`<div class="dev-field"><label class="${nt.err?"dev-id-bad-lb":""}">ID</label><input id="devManId" class="${nt.err?"dev-id-bad":""}" aria-invalid="${nt.err?"true":"false"}" value="${escHtml(range?"":m.identifier)}" placeholder="Авто" ${devIdAttrs(range?i18n("Консоль назначит ID каждому устройству диапазона"):"")} ${range?"readonly disabled":""} ${onEv("input",["manualIdInput",onEv.el])}><p class="dev-id-note${nt.err?" err":""}" aria-live="polite">${escHtml(nt.text)}</p></div>`})()}
       <div><label>Короткое имя</label><input value="${escHtml(m.short)}" placeholder="Авто" ${onEv("input",["updateManual","short",onEv.value])}></div>
       ${handOf(m,"eventsrc")?`<div><label>Название</label><input disabled placeholder="${escHtml(i18n("Авто"))}" data-tip="${escHtml(i18n(EVENTSRC_NAME_HINT))}" aria-describedby="devManNameNote"><p class="dev-id-note" id="devManNameNote">${i18n(EVENTSRC_NAME_HINT)}</p></div>`
       :`<div><label>Название</label><input value="${escHtml(m.name)}" placeholder="По умолчанию" ${onEv("input",["updateManual","name",onEv.value])}></div>`}
@@ -1232,7 +1132,7 @@ function deviceManualHtml(){
       ${m.record==="motion"?`<p class="motion-note">${i18n(camRecRuleOk()&&!autoRulesOn()?"Консоль создаст детектор движения на сервере и правило записи. Камера будет писать, пока детектор видит движение, и ещё 10 секунд после. Предзапись — 3 секунды. Встроенный детектор можно выбрать в карточке камеры, когда устройство ответит.":camRecRuleOk()?"Консоль создаст детектор движения на сервере, а сервер — правило записи. Камера будет писать, пока детектор видит движение, и ещё 10 секунд после. Предзапись — 3 секунды. Встроенный детектор можно выбрать в карточке камеры, когда устройство ответит.":"Консоль создаст детектор движения на сервере. Создать правило записи в «Автоматизации», иначе запись не начнётся.")}</p>`:""}`:""}
       ${modelBlockHtml(m,appear)}
     </div>
-  </div>${wizd.manualAddedId?`<div class="nt ok">Устройство добавлено в конфигурацию</div>`:""}`;
+  </div>`;
 }
 function splitCsvLine(line){
   const out=[];let cur="",quote=false;
@@ -1383,21 +1283,6 @@ function csvDeviceNode(r,s,disabled,mode){
   if(mode&&handOf(s,"server"))setDevServer(n,s.id);   // регистратор из файла тоже встаёт на сервер строки
   return n;
 }
-function importCsvDevices(){
-  const valid=csvImportableRows(wizd.csvRows),s=deviceTarget();if(!s||!valid.length){toast("Нет правильных строк для импорта");return}
-  // Номера «Авто» — по порядку строк, как раньше: от номера регистратора считаются короткие имена его каналов
-  let next=+nextDeviceIdentifier(s)||1;
-  const rows=valid.map(r0=>{
-    const r=isAutoIdentifier(r0.identifier)?{...r0,identifier:String(next++)}:r0;
-    const n=csvDeviceNode(r,s);
-    return{node:n,r:r0,domainId:folderDomain(r.group||wizd.folder)||folderDomain(s.id),folderId:r.group||wizd.folder||null};
-  });
-  devicesCreate(rows).then(res=>{
-    res.done.forEach(d=>{const x=rows[d.index];x.r.added=true;x.r.addedId=d.devices[0].id});
-    open.add(s.id);treeMatchCache.clear();searchMatchCache.clear();paint();renderDeviceWizard();
-    toast(res.failed.length?`${i18n("Импортировано устройств")}: ${res.done.length} · ${i18n("не импортировано")}: ${res.failed.length}`:`Импортировано устройств: ${res.done.length}`);
-  }).catch(e=>toast(problemText(e)));
-}
 // Подсветка зоны, над которой тащат файл
 function dropOver(el,on){el.classList.toggle("over",on)}
 // Что есть в файле: готово, поправят в плане, в план не пойдёт. Значки — те же, что у найденных в сети
@@ -1506,7 +1391,6 @@ function devFoundToPlanBtnHtml(){
 }
 function devFootHtml(){
   const search=wizd.deviceTab==="search",m=wizd.manual;
-  if(!search&&wizd.manualAddedId)return`<div class="plan-left-ft dev-footer-manual"><div class="dev-action-btns dev-action-btns-inline">${devAddedActionsHtml(wizd.manualAddedId)}</div></div>`;
   const hasSw=search||!(manualIsRtsp(m)||handOf(m,"acfa")),on=wizd.streamsMode==="console";
   return`<div class="plan-left-ft dev-footer-manual dev-foot-col"><div class="dev-foot-row">${search?deviceFoundProfileHtml():deviceAddParamsHtml()}${hasSw?streamsSwHtml(on,["wizSendToggle"],{key:"wiz"}):""}${search?devFoundToPlanBtnHtml():manualToPlanBtnHtml("manualToPlan")}</div>${hasSw?streamsHintHtml(on):""}</div>`;
 }
@@ -1547,7 +1431,7 @@ function foundFootHtml(){
   if(wizd.deviceTab!=="search")
     return`${devTabBackHtml()}
       <span style="flex:1"></span>
-      ${wizd.deviceTab==="manual"?`${wizd.manualAddedId?devAddedActionsHtml(wizd.manualAddedId):manualToPlanBtnHtml("")}`:""}`;
+      ${wizd.deviceTab==="manual"?manualToPlanBtnHtml(""):""}`;
   // Управление списком — в его же строке; внизу — признак и «В план», как в ящике мастера
   return devFootHtml();
 }
@@ -1560,16 +1444,14 @@ onReg({changeManualChannels,changeManualInputs,changeManualType,changeManualVend
   toggleDevPassVisibility,toggleSelectAllVisible,updateManual,updateManualChannelUrl,wizSendToggle});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {CHEV_BTN,CSV_HEADER_TO_KEY,csvRecordKey,DEV_VIEW_MODES,DEVICE_CATALOG,DEVICE_MODELS,DEVICE_STATUS_LABELS,i18n,
-  ic,isDefaultDeviceName,LB,locName,lu,onEv,onFn,onListen,onReg,open,searchMatchCache,treeMatchCache,typeFocused,
-  typeLater} from "./boot.js";
+  ic,isDefaultDeviceName,LB,locName,lu,onEv,onFn,onListen,onReg,open,typeFocused,typeLater} from "./boot.js";
 import {can,canAdd,DET_KIND_RU,handCam,handOf,kindAction,kindActionOn,kindHasProp,KINDS,NORM_RU,propLabel,sfEntries,
   sfFieldHtml,sfWidget,textOf,typeIn,unitsAll} from "./data-kinds.js";
-import {devicesCreate,problemText} from "./schema-forms.js";
-import {arch,archMainOk,bindArchServer,folderDomain,SERVER_DOMAIN,setDevServer} from "./system-model.js";
+import {problemText} from "./schema-forms.js";
+import {arch,archMainOk,bindArchServer,SERVER_DOMAIN,setDevServer} from "./system-model.js";
 import {cam,find,ipsrvBaseIdentifier,ipsrvCameraVideoChannel,ipsrvOwnerNode,walk} from "./automation-server.js";
 import {allocatedServers,intToIp,ipToInt,openNode} from "./net-poll.js";
-import {askAddWithoutCredentials,escHtml,missingDeviceCredentials,missingManualCredentials,queryWords,toast,
-  wizOpen} from "./nav-toasts.js";
+import {escHtml,queryWords,toast,wizOpen} from "./nav-toasts.js";
 import {fs,hwFlashLanding,restoreView,viewState} from "./tree.js";
 import {vis} from "./tree-slices.js";
 import {plural} from "./pager.js";
@@ -1581,48 +1463,45 @@ import {schById} from "./schedules-modes.js";
 import {taken} from "./access-groups.js";
 import {addressDeviceDuplicate,closeWizard,configuredDevices,deviceArchiveWarning,deviceTarget,deviceTemplates,
   deviceViewMode,devListToTop,wizd,ws} from "./journal.js";
-import {applyFoundAuth,devAddedActionsHtml,devClock,devErrSentence,devFilterBlockHtml,devFilterHot,deviceAddModes,
-  deviceAddParamsHtml,deviceFilterMatch,deviceSearchWhereHtml,deviceSelectedOnlyActive,devRowActions,devSearchEta,
-  foundConnectionError,foundModelField,foundVendorField,hasLinkedArchive,lanArchFixed,listDeviceResults,
-  onDeviceFiltOutside,visibleDeviceResults,wizArchList} from "./found-filter.js";
+import {devClock,devErrSentence,devFilterBlockHtml,devFilterHot,deviceAddModes,deviceAddParamsHtml,deviceFilterMatch,
+  deviceSearchWhereHtml,deviceSelectedOnlyActive,devRowActions,devSearchEta,foundModelField,foundVendorField,
+  hasLinkedArchive,lanArchFixed,listDeviceResults,onDeviceFiltOutside,visibleDeviceResults,
+  wizArchList} from "./found-filter.js";
 import {autoRulesOn,camRecRuleOk,recordModeLabel,recSchedules} from "./storage.js";
 import {comboArchHtml,comboGroupHtml,comboModelHtml,comboVendorHtml} from "./combo.js";
 import {acfaServerOn,addPlan,planAddrKey,planByPid,planEdit,planFindByAddr,planFootHtml,planIdTaken,planIsCam,
   planIsRtsp,planRemark,planRender,planRepaint,planRowChannels,planServerBarHtml,planServerId,planSetField,planTouch,
   planWarnText,rtspUrlsHintHtml} from "./device-plan.js";
 import {manualRendering,renderDeviceWizard} from "./add-wizard.js";
-import {paint} from "./paint.js";
-export {addFoundDevice,addManualDevice,addrScheme,addSelectedFoundDevices,autopopulateIpsrvChildren,catalogHas,
-  catalogModels,catalogOf,catalogVendors,changeManualChannels,changeManualInputs,changeManualType,changeManualVendor,
-  clearDeviceSelection,cloneIpsrvChildDevices,commitManualDevice,CSV_STATUS_LABELS,csvColMapFromHeader,csvDeviceNode,
-  csvDrop,csvFilterFieldHtml,csvImportableRows,csvListHtml,csvPick,csvPickedRows,csvRowFrom,csvRowHasImportRequired,
-  csvRowHtml,csvRowKind,csvSelChanged,csvSyncAll,csvVisibleRows,decodeCsvBuffer,detectManualModel,
-  detectManualModelSet,DEV_ID_MAX,DEV_ID_RULE,devCardFieldHtml,devDisabledFieldHtml,devFootHtml,devFoundMode,
-  devFoundToPlanBtnHtml,deviceCsvHtml,deviceFieldsBtnHtml,deviceFilterFieldHtml,deviceFocusIconSvg,
-  deviceFoundProfileHtml,deviceHeadActionsHtml,deviceIdentifierPreview,deviceIdentifierValue,
-  deviceIpsrvNodeFromCsvRow,deviceListStatusHtml,deviceManualHtml,deviceNodeFromData,deviceResultCard,
-  deviceSearchHtml,deviceSearchRefreshBtn,devIdAttrs,devIdClean,devIdFilter,devIdFocus,devIdMark,devIdNoteText,
+export {addrScheme,autopopulateIpsrvChildren,catalogHas,catalogModels,catalogOf,catalogVendors,changeManualChannels,
+  changeManualInputs,changeManualType,changeManualVendor,clearDeviceSelection,cloneIpsrvChildDevices,
+  CSV_STATUS_LABELS,csvColMapFromHeader,csvDeviceNode,csvDrop,csvFilterFieldHtml,csvImportableRows,csvListHtml,
+  csvPick,csvPickedRows,csvRowFrom,csvRowHasImportRequired,csvRowHtml,csvRowKind,csvSelChanged,csvSyncAll,
+  csvVisibleRows,decodeCsvBuffer,detectManualModel,detectManualModelSet,DEV_ID_MAX,DEV_ID_RULE,devCardFieldHtml,
+  devDisabledFieldHtml,devFootHtml,devFoundMode,devFoundToPlanBtnHtml,deviceCsvHtml,deviceFieldsBtnHtml,
+  deviceFilterFieldHtml,deviceFocusIconSvg,deviceFoundProfileHtml,deviceHeadActionsHtml,deviceIdentifierPreview,
+  deviceIdentifierValue,deviceIpsrvNodeFromCsvRow,deviceListStatusHtml,deviceManualHtml,deviceNodeFromData,
+  deviceResultCard,deviceSearchHtml,deviceSearchRefreshBtn,devIdAttrs,devIdClean,devIdFilter,devIdMark,devIdNoteText,
   devPassFieldHtml,devPassIconSvg,devPassToggleBtn,devSelectedCount,devSendFocused,devSendKey,devSendRefocus,
-  devTabBackHtml,devWrapCls,discoveredDeviceCount,downloadCsvExample,dropOver,EVENTSRC_NAME_HINT,finishBulkDevices,
-  foundDeviceTypeLabel,foundFootHtml,foundIdHighlight,foundIdInput,foundIdTaken,foundRecordFieldHtml,
-  foundRecordOptions,GBT_ONE_SIP,GBT_PORT,GBT_WAIT,gbtBlock,gbtCounts,gbtDefPort,gbtFormSid,gbtIpOk,gbtIssue,gbtKey,
-  gbtLoadSeq,gbtNoteHtml,gbtNotePaint,gbtParse,gbtPeersLoad,gbtPeersPending,gbtRef,gbtUseRef,GEO_KEYS,GEO_LABEL,
-  GEO_LIM,GEO_ROW_ERR,geoApply,geoBad,geoBlur,geoErr,geoInputHtml,geoKindOk,geoMark,geoRowErr,geoStr,goAddedDevice,
-  handleCsvFiles,identifierConflict,identifierTaken,importCsvDevices,inferCsvDeviceKind,INPUTS_MAX,inputSensors,
-  inputsErr,inputsNote,inputsOf,inputsRaw,IP_RANGE_MAX,ipv4Num,ipv4Str,isAutoIdentifier,isGbtVendor,isRtspVendor,
-  manualAddrChecked,manualCheckPaint,manualErrHtml,manualFieldBlur,manualFieldErrors,manualFieldKey,manualHostOk,
-  manualIdInput,manualIdTaken,manualIpModeHtml,manualIsGbt,manualIsRange,manualIsRtsp,manualModels,manualNode,
-  manualNormIp,manualNormPort,manualPlanBlocked,manualRangeAllowed,manualRangeIps,manualRangePaste,manualRangeSumHtml,
-  manualShowAll,manualShownErrors,manualToPlanBtnHtml,manualToPlanState,MODEL_CORE,modelAddr,modelAddrHintsHtml,
-  modelAddrWarn,modelBase,modelBlockHtml,modelChanged,modelChannelCams,modelChannelsFieldHtml,modelChannelsNote,
-  modelChannelsOn,modelCondMemo,modelConds,modelFields,modelHidden,modelInputsFieldHtml,modelInputsOn,modelMemo,
-  modelNoAddr,modelNoCreds,modelNodeProps,modelPortSync,modelReset,modelSchema,modelServerName,modelSolveProps,
-  modelSwitchHtml,modelSwitchText,modelWarnHtml,modelWarnText,nextDeviceIdentifier,parseCsvDeviceRows,planHasProfile,
-  planHasStreams,planIdBad,planIdInput,planSendToggle,planSetMode,planStreamsDefault,posVendorSelectHtml,recApply,
-  recKey,recSchedFieldHtml,recShowsSched,renderDeviceWizardFooter,renderDeviceWizardInline,resolveBulkName,rowKind,
-  RTSP_CH_MAX,RTSP_CH_RE,rtspChannelCams,rtspChannelModel,rtspChannelsHtml,rtspChannelsOf,rtspChannelUrl,
-  rtspChannelUrls,rtspChPreview,rtspModelChannels,schOk,selectableDeviceResults,selectAllDeviceResults,
-  selectedDeviceResults,setCsvFilter,setCsvStatus,setFoundMode,setManualIpMode,splitCsvLine,streamsApply,
-  streamsHintHtml,streamsSwHtml,toggleCsvAll,toggleCsvFiltPop,toggleCsvRow,toggleCsvSelOnly,toggleDeviceSelected,
-  toggleDevPassVisibility,toggleSelectAllVisible,updateManual,updateManualChannelUrl,vendorKey,vendorKnownName,
-  vendorNorm,wizAddRows,wizardInlineHost,wizFiltPaint,wizSendToggle};
+  devTabBackHtml,devWrapCls,discoveredDeviceCount,downloadCsvExample,dropOver,EVENTSRC_NAME_HINT,foundDeviceTypeLabel,
+  foundFootHtml,foundIdInput,foundIdTaken,foundRecordFieldHtml,foundRecordOptions,GBT_ONE_SIP,GBT_PORT,GBT_WAIT,
+  gbtBlock,gbtCounts,gbtDefPort,gbtFormSid,gbtIpOk,gbtIssue,gbtKey,gbtLoadSeq,gbtNoteHtml,gbtNotePaint,gbtParse,
+  gbtPeersLoad,gbtPeersPending,gbtRef,gbtUseRef,GEO_KEYS,GEO_LABEL,GEO_LIM,GEO_ROW_ERR,geoApply,geoBad,geoBlur,geoErr,
+  geoInputHtml,geoKindOk,geoMark,geoRowErr,geoStr,goAddedDevice,handleCsvFiles,identifierTaken,inferCsvDeviceKind,
+  INPUTS_MAX,inputSensors,inputsErr,inputsNote,inputsOf,inputsRaw,IP_RANGE_MAX,ipv4Num,ipv4Str,isAutoIdentifier,
+  isGbtVendor,isRtspVendor,manualAddrChecked,manualCheckPaint,manualErrHtml,manualFieldBlur,manualFieldErrors,
+  manualFieldKey,manualHostOk,manualIdInput,manualIdTaken,manualIpModeHtml,manualIsGbt,manualIsRange,manualIsRtsp,
+  manualNode,manualNormIp,manualNormPort,manualPlanBlocked,manualRangeAllowed,manualRangeIps,manualRangePaste,
+  manualRangeSumHtml,manualShowAll,manualShownErrors,manualToPlanBtnHtml,manualToPlanState,MODEL_CORE,modelAddr,
+  modelAddrHintsHtml,modelAddrWarn,modelBase,modelBlockHtml,modelChanged,modelChannelCams,modelChannelsFieldHtml,
+  modelChannelsNote,modelChannelsOn,modelCondMemo,modelConds,modelFields,modelHidden,modelInputsFieldHtml,
+  modelInputsOn,modelMemo,modelNoAddr,modelNoCreds,modelNodeProps,modelPortSync,modelReset,modelSchema,
+  modelServerName,modelSolveProps,modelSwitchHtml,modelSwitchText,modelWarnHtml,modelWarnText,nextDeviceIdentifier,
+  parseCsvDeviceRows,planHasProfile,planHasStreams,planIdBad,planIdInput,planSendToggle,planSetMode,
+  planStreamsDefault,posVendorSelectHtml,recApply,recKey,recSchedFieldHtml,recShowsSched,renderDeviceWizardFooter,
+  renderDeviceWizardInline,resolveBulkName,rowKind,RTSP_CH_MAX,RTSP_CH_RE,rtspChannelCams,rtspChannelModel,
+  rtspChannelsHtml,rtspChannelsOf,rtspChannelUrl,rtspChannelUrls,rtspChPreview,rtspModelChannels,schOk,
+  selectableDeviceResults,selectAllDeviceResults,selectedDeviceResults,setCsvFilter,setCsvStatus,setFoundMode,
+  setManualIpMode,splitCsvLine,streamsApply,streamsHintHtml,streamsSwHtml,toggleCsvAll,toggleCsvFiltPop,toggleCsvRow,
+  toggleCsvSelOnly,toggleDeviceSelected,toggleDevPassVisibility,toggleSelectAllVisible,updateManual,
+  updateManualChannelUrl,vendorKey,vendorKnownName,vendorNorm,wizardInlineHost,wizFiltPaint,wizSendToggle};

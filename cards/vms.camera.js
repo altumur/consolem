@@ -252,7 +252,7 @@ function cvRun(id,body){
   cvTourManual(id);
   // Сменилась ось (зум колесом → фокус кнопкой): PUT сразу, без паузы в 200 мс — иначе камера ещё секунду делала бы прежнее
   if(cvMove&&cvMove.id===id){const axes=Object.keys(body).join()!==Object.keys(cvMove.body).join();cvMove.body=body;cvSay(body);if(axes||Date.now()-cvMove.sent>200)cvPut();return}
-  ptzStop();cvLeaseEnd();
+  cvLeaseEnd();
   cvMove={id,body,sent:0,timer:setInterval(cvPut,PTZ_RENEW_MS)};
   cvSay(body);cvPut();
   window.addEventListener("blur",cvStop,{once:true});
@@ -2111,42 +2111,10 @@ function cvName(id,sid,v){
   const n=find(id)?.n,s=(n?.streams||[]).find(x=>x.id===sid),val=String(v).trim();if(!s)return;
   if(val)s.name=val;setD(true);mainSeen.html=null;gear();
 }
-// ── Пресеты и движение для их настройки ───────────────────────────────────
+// ── Пресеты камеры и срок аренды движения ───────────────────────────────────
 // Камеру наводят по кадру и запоминают положение. Пока кнопка нажата, аренда продлевается раньше срока;
 // отпустили — стоп. Страницу закрыли или связь оборвалась — камера остановится по сроку
 const PTZ_TTL=3,PTZ_RENEW_MS=1500;
-const PTZ_PAD=[["▲","Вверх",{tilt:.5}],["▼","Вниз",{tilt:-.5}],["◀","Влево",{pan:-.5}],["▶","Вправо",{pan:.5}],["＋","Приблизить",{zoom:.5}],["－","Отдалить",{zoom:-.5}],["F+","Фокус ближе",{focus:.5}],["F−","Фокус дальше",{focus:-.5}]];
-let ptzMove=null;
-function ptzStart(id,i){
-  ptzStop();
-  const n=find(id)?.n,body={...PTZ_PAD[i][2],ttlSec:PTZ_TTL};
-  const put=()=>API.put(`/units/${id}/ptz`,body).catch(e=>{toast(problemText(e,n));ptzStop()});
-  ptzMove={id,timer:setInterval(put,PTZ_RENEW_MS)};
-  put();
-  window.addEventListener("mouseup",ptzStop,{once:true});
-}
-function ptzStop(){
-  if(!ptzMove)return;
-  clearInterval(ptzMove.timer);
-  const{id}=ptzMove;ptzMove=null;
-  API.del(`/units/${id}/ptz`).catch(()=>{});
-}
-function ptzPadHtml(n){
-  const noMove=n.online===false||n.direct===false;
-  return`<div class="ptz-pad">${PTZ_PAD.map(([t,l],i)=>`<button type="button" class="btn s" data-ptz="${i}" data-tip="${i18n(l)}" aria-label="${i18n(l)}" ${noMove?"disabled":""} ${onEv("mousedown",["ptzStart",`${n.id}`,i])}>${t}</button>`).join("")}</div>`;
-}
-function ptzCardHtml(n){
-  if(!n.ptz||nodeFieldOff(n,"ptz"))return"";
-  // Камера за NAT: положение пишет устройство в момент просьбы, а связи с ним нет. Движения и «Запомнить здесь» нет,
-  // подпись пресета идёт правкой: ADR-0111 доп. (1)
-  const list=presetRows(n),nat=n.direct===false,off=n.online===false||nat,full=presetFree(n)==null;
-  const rows=list.map(p=>`<tr data-preset="${p.n}"><td>${p.n}</td><td><input value="${escHtml(p.name)}" placeholder="${escHtml(`${i18n("Пресет")} ${p.n}`)}" aria-label="${i18n("Имя пресета")}" ${onEv("change",["presetName",`${n.id}`,p.n,onEv.value])}></td>
-    <td class="ca-x"><button type="button" class="btn s" data-preset-save ${off?"disabled":""} data-tip="${i18n(nat?"Камера за NAT. Связи с ней нет, поэтому здесь нельзя запомнить положение. Подпись можно":"Запомнить нынешнее положение камеры")}" data-needs="putUnitPreset" ${onEv("click",["presetSave",`${n.id}`,p.n])}>${i18n("Запомнить здесь")}</button> <button type="button" class="btn s" data-needs="deleteUnitPreset" ${onEv("click",["presetDel",`${n.id}`,p.n])}>${i18n("Удалить")}</button></td></tr>`).join("");
-  return card("Пресеты",`${ptzPadHtml(n)}
-    <p class="sub" ${nat?"data-preset-nat":""}>${i18n(nat?"Камера за NAT. Связи с ней нет, поэтому отсюда нельзя двигать камеру и запоминать положение. Подпись пресета можно":"Навести камеру по кадру выше. Держать кнопку, пока камера не придёт в нужное положение. Затем запомнить положение.")}</p>
-    ${list.length?`<table class="ca-tbl"><thead><tr><th>№</th><th>${i18n("Имя")}</th><th></th></tr></thead><tbody>${rows}</tbody></table>`:`<p class="sub">${i18n("Пресетов нет")}</p>`}
-    <div class="ca-foot"><button type="button" class="btn s" ${full?"disabled":""} ${full?`data-tip="${i18n("Все номера заняты")}"`:""} ${onEv("click",["presetAdd",`${n.id}`])}>${lu("plus")}${i18n("Пресет")}</button>${n.presetMax?`<span class="sub" data-preset-max>${i18n("номера до")} ${n.presetMax}</span>`:""}</div>`,`<span class="sub" style="font-weight:400">${list.length}</span>`);
-}
 function presetPut(id,no,body){
   const n=find(id)?.n;
   return API.put(`/units/${id}/presets/${no}`,body).then(r=>{hwApplyUnit(r);gear();return true}).catch(e=>{toast(problemText(e,n));gear();return false});
@@ -2158,12 +2126,6 @@ function presetFree(n){
   const list=presetRows(n);let no=1;
   while(list.some(p=>p.n===no))no++;
   return n.presetMax&&no>n.presetMax?null:no;
-}
-function presetAdd(id){
-  const n=find(id)?.n;if(!n)return;
-  const no=presetFree(n);if(no==null){toast("Все номера заняты");return}
-  // Кнопка заводит строку и положения не трогает: его пишет «Запомнить здесь»
-  cvSimForget(id,no);presetPut(id,no,{name:""});
 }
 function presetSave(id,no){if(find(id)?.n?.direct===false)return;const at=cvSimSnap(id);presetPut(id,no,{}).then(ok=>{if(!ok)return;cvSimRemember(id,no,at);toast(`${i18n("Пресет")} ${no}: ${i18n("положение запомнено")}`)})}
 function presetName(id,no,v){presetPut(id,no,{name:String(v).trim()})}
@@ -2938,7 +2900,7 @@ cardRegister("vms.camera/1",{screen:"camera",tabs:camTabs,form:camForm,base:camF
   check:{begin:camCheckBegin,err:camCheckErr,end:camCheckEnd},
   plan:{rows:camPlanRows,commit:camPlanCommit,restore:camPlanRestore,leave:camLeave,callOf:camCallOf,callRun:camCallRun,note:camPlanNote,streams:camStreamsDiff,dirty:cvDirty,sendOff:camSendOff},
   ops:{osd:{canGet:otCanGet,max:otMax,server:otServer,norm:otNorm,wire:otWire,schema:otSchema,copyText:otCopyText,of:otOf}},
-  acts:{ctx:camCtx},frame:{sync:edSync,stop:ptzStop},drv:{after:camDrvAfter},has:{ptz:ptzHas}});
+  acts:{ctx:camCtx},frame:{sync:edSync,stop:cvStop},drv:{after:camDrvAfter},has:{ptz:ptzHas}});
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({accCamOnlySet,accCamWhy,camActAdd,camKey,camLoadOpen,camMainEdge,camMainPeriph,camResetOpen,camSwEnabled,
   camSwSend,camTimeOpen,cvDirDown,cvEditCancel,cvEditDone,cvEditStart,cvHoldDown,cvJoyKey,cvKnobDown,cvName,cvPend,
@@ -2948,10 +2910,9 @@ onReg({accCamOnlySet,accCamWhy,camActAdd,camKey,camLoadOpen,camMainEdge,camMainP
   fcKey,fcMode,fcNumSet,fcReset,fcStreamPick,licRetry,otClear,otColorKey,otCopy,otDbl,otDel,otDown,otInlEnd,otInlKey,
   otKey,otSel,otSet,otShot,otTool,otView,periphAll,periphBulkEnable,periphClear,periphEnable,periphFacet,
   periphFacetClear,periphFacetMore,periphToggle,periphToTree,pmCancel,pmClear,pmCtx,pmDbl,pmDel,pmDown,pmKey,pmMode,
-  pmOptGo,pmSave,pmSel,pmShot,pmTool,pmView,presetAdd,presetDel,presetName,presetSave,ptzCancel,ptzConnect,ptzEdit,
-  ptzSet,ptzSetV,ptzStart,ptzTest,ptzToTours,streamDel,ttCalibClose,ttCalibOpen,ttCalibSave,ttOvAdd,ttOvClick,ttOvDel,
-  ttOvKey,ttPadKey,ttPtDel,ttPtGo,ttPtPick,ttPtRetake,ttPtzDown,ttSet,ttTestSet,vwFrameExp,vwMarkGo,vwTabSet,
-  washToSend});
+  pmOptGo,pmSave,pmSel,pmShot,pmTool,pmView,presetDel,presetName,ptzCancel,ptzConnect,ptzEdit,ptzSet,ptzSetV,ptzTest,
+  ptzToTours,streamDel,ttCalibClose,ttCalibOpen,ttCalibSave,ttOvAdd,ttOvClick,ttOvDel,ttOvKey,ttPadKey,ttPtDel,ttPtGo,
+  ttPtPick,ttPtRetake,ttPtzDown,ttSet,ttTestSet,vwFrameExp,vwMarkGo,vwTabSet,washToSend});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {app,dirty,dirtySet,domainFilterSet,i18n,ic,LB,locName,lu,onEv,onFn,onListen,onReg,open,searchMatchCache,sel,
   sysSet,tab,tabSet,treeAnchorSet,treeMatchCache,treeSel,uiLang} from "../js/boot.js";
@@ -3037,14 +2998,14 @@ export {accCamAccessHtml,accCamOnly,accCamOnlySet,accCamWhy,CAM_ACT_CMD,CAM_CV_K
   pmBodyHtml,pmCancel,pmClear,pmCtx,pmCur,pmDbl,pmDel,pmDirty,pmDomain,pmDown,pmDrafts,pmEdit,pmFar,pmFocus,pmGeoSvg,
   pmHint,pmKey,pmLook,pmLookText,pmMaxAreas,pmMaxPts,pmMode,pmName,pmNode,pmOptGo,pmPaintGeo,pmPolyClick,pmPolyClose,
   pmRectEnd,pmRepaint,pmSave,pmSavedOf,pmSchema,pmSecHtml,pmSel,pmSending,pmShot,pmStageEl,pmSum,pmTool,pmView,
-  presetAdd,presetDel,presetFree,presetName,presetPut,presetRows,presetSave,presetTip,PTZ_DEF,PTZ_PAD,PTZ_PROP_OF,
-  PTZ_PROPS,PTZ_RENEW_MS,PTZ_TTL,ptzCancel,ptzCardHtml,ptzConnect,ptzDevCardHtml,ptzDevFrom,ptzDevOf,ptzDevOk,
-  ptzDrvAfterHtml,ptzEdit,ptzEmptyHtml,ptzHas,ptzIrisOn,ptzLive,ptzMove,ptzPadHtml,ptzPortKey,ptzPorts,ptzPortText,
-  ptzPortVal,ptzProtoOpts,ptzPut,ptzSchema,ptzSet,ptzSetV,ptzSnap,ptzSrcText,ptzSrvOf,ptzStart,ptzStop,ptzTake,
-  ptzTest,ptzTestBtn,ptzTesting,ptzTestWhy,ptzToTours,ptzValText,resInput,streamDel,TT_MIN,TT_MODES,TT_REC,
-  TT_TILT_DEG,TT_VIEW_AT,ttAim,ttBodyHtml,ttCalibClose,ttCalibHtml,ttCalibOpen,ttCalibRepaint,ttCalibSave,
-  ttCalibStart,ttCandidates,ttCE,ttCheck,ttCommit,ttDeg,ttDotsDraw,ttDrag,ttErrLines,ttErrs,ttErrText,ttFit,
-  ttFromWire,ttLast,ttLicHtml,ttLimSync,ttMap,ttOf,ttOvAdd,ttOvAngle,ttOvClick,ttOvDel,ttOverviewHtml,ttOvKey,
-  ttOvStatus,ttOvView,ttPadKey,ttPlanText,ttPtDel,ttPtFromWire,ttPtGo,ttPtPick,ttPtRetake,ttPtToWire,ttPtzDown,
-  ttPtzMove,ttPtzUp,ttR4,ttReady,ttRepaint,ttSchema,ttSecHtml,ttSet,ttState,ttTestSet,ttThumbAt,ttTick,ttToWire,
-  ttViews,ttWireNow,ttWireText,VW_LAYOUT,vwFrameExp,vwMarkGo,vwTab,vwTabSet,washAfterHtml,washToSend};
+  presetDel,presetFree,presetName,presetPut,presetRows,presetSave,presetTip,PTZ_DEF,PTZ_PROP_OF,PTZ_PROPS,
+  PTZ_RENEW_MS,PTZ_TTL,ptzCancel,ptzConnect,ptzDevCardHtml,ptzDevFrom,ptzDevOf,ptzDevOk,ptzDrvAfterHtml,ptzEdit,
+  ptzEmptyHtml,ptzHas,ptzIrisOn,ptzLive,ptzPortKey,ptzPorts,ptzPortText,ptzPortVal,ptzProtoOpts,ptzPut,ptzSchema,
+  ptzSet,ptzSetV,ptzSnap,ptzSrcText,ptzSrvOf,ptzTake,ptzTest,ptzTestBtn,ptzTesting,ptzTestWhy,ptzToTours,ptzValText,
+  resInput,streamDel,TT_MIN,TT_MODES,TT_REC,TT_TILT_DEG,TT_VIEW_AT,ttAim,ttBodyHtml,ttCalibClose,ttCalibHtml,
+  ttCalibOpen,ttCalibRepaint,ttCalibSave,ttCalibStart,ttCandidates,ttCE,ttCheck,ttCommit,ttDeg,ttDotsDraw,ttDrag,
+  ttErrLines,ttErrs,ttErrText,ttFit,ttFromWire,ttLast,ttLicHtml,ttLimSync,ttMap,ttOf,ttOvAdd,ttOvAngle,ttOvClick,
+  ttOvDel,ttOverviewHtml,ttOvKey,ttOvStatus,ttOvView,ttPadKey,ttPlanText,ttPtDel,ttPtFromWire,ttPtGo,ttPtPick,
+  ttPtRetake,ttPtToWire,ttPtzDown,ttPtzMove,ttPtzUp,ttR4,ttReady,ttRepaint,ttSchema,ttSecHtml,ttSet,ttState,ttTestSet,
+  ttThumbAt,ttTick,ttToWire,ttViews,ttWireNow,ttWireText,VW_LAYOUT,vwFrameExp,vwMarkGo,vwTab,vwTabSet,washAfterHtml,
+  washToSend};

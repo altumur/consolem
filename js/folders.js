@@ -731,14 +731,6 @@ function detTitle(d){return locName(d)}
 // Что умеет камера: detectorOptions. Вид вне перечня подписан именем шаблона
 function detOption(cam,d){return(cam?.detectorOptions||[]).find(o=>o.template===d?.template)||null}
 function detKindText(d,cam){const o=detOption(cam||find(d.id)?.p,d);if(d.kind==="Другой"&&!o&&DET_AK[d.analyticsKind])return i18n(DET_AK[d.analyticsKind]);return d.kind==="Другой"&&o?o.name:i18n(d.kind||DET_TYPES[0])}
-function addDetector(camId){
-  const f=find(camId);if(!f||!handCam(f.n))return;
-  const d={id:"det"+Date.now(),type:"det",name:i18n("Новый детектор"),kind:DET_TYPES[0],sens:"12",online:true,devices:[]};
-  (f.n.devices||(f.n.devices=[])).push(d);hwIdxDrop();
-  detSelSet(d.id);tabSet("det");setD(true);
-  if(slice==="det")openCamDets(f.n,null);
-  toast(i18n("Детектор добавлен"));applyFiltersFromState();
-}
 function deleteDetector(camId,detId){
   const f=find(camId);if(!f)return;
   const d=camDetectors(f.n).find(x=>x.id===detId);if(!d)return;
@@ -830,9 +822,9 @@ onReg({bulkPeekOff,ctxCut,ctxPaste,deleteDetector,flClick,flDraftInput,flDraftKe
   flFolderMenu,flMoreGo,flNested,flNewFolder,flOpen,flOpenCur,flRemoveSel,flRetry,flSortBy,flToFolder,flUp,tfFoldOpen,
   tfKey,tfOpen,tfPick,tfType,zoneClear,zoneClose,zoneDown,zoneMode});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
-import {app,detSel,detSelSet,i18n,ic,LB,locName,lu,onEv,onListen,onReg,open,searchMatchCache,sel,slice,tab,tabSet,
-  treeMatchCache,treeSel} from "./boot.js";
-import {API,can,DET_AK,domains,handCam,handOf,hwVer,inFolders,INFRA_SCREENS,kindCan,nodeKind,opRun,typeIn,
+import {app,detSel,detSelSet,i18n,ic,LB,locName,lu,onEv,onListen,onReg,open,searchMatchCache,sel,tab,treeMatchCache,
+  treeSel} from "./boot.js";
+import {API,can,DET_AK,domains,handOf,hwVer,inFolders,INFRA_SCREENS,kindCan,nodeKind,opRun,typeIn,
   unitRec} from "./data-kinds.js";
 import {folderChange,hwApplyFolder,hwDone,hwFullAll,hwRemoveDevice,problemText} from "./schema-forms.js";
 import {domainFolders,flatFolders,folderById,folderDeviceNodes,folderDomain,folderParent,folderPath,folderPathName,
@@ -844,7 +836,6 @@ import {applyFiltersFromState,askConfirm,closeTreeCtx,escHtml,hlText,setD,toast}
 import {fs,hwJumpFlashSet,mainSeen,pick,renderTreeFlush,renderTreeSoon,restoreView,treeBr,treeLayout,treeLoad,
   viewState} from "./tree.js";
 import {NOT_PICKABLE,selCtx} from "./tree-rows.js";
-import {openCamDets} from "./tree-nav.js";
 import {tctxFolderIcon,tctxItem} from "./tree-menu.js";
 import {card,folderAdded,folderCreate} from "./export-template.js";
 import {folderDeviceIds,found} from "./tree-slices.js";
@@ -862,17 +853,17 @@ import {bulkPeekSet,bulkSelNodes,busyRefuse,tsBanner,tsChk,tsFixInd,tsHead,tsOn,
 import {bulkOpenMenuAt,bulkScopeFlip,bulkScopeSnap,cpKind,KIND_PLURAL,modelOf,serverNameOf} from "./bulk-ops.js";
 import {pendingDelHas,scheduleDelete,toastAction} from "./queue.js";
 import {CBX_MIN} from "./long-list.js";
-export {addDetector,bulkPeekOff,camDetectors,canFolderMove,canFolderPick,ctxCut,ctxPaste,cutBuf,cutClear,
-  deleteDetector,deleteDetectorDraft,detAfterDelete,detKindText,detNodeOf,detOption,detTitle,fl,FL_CNT_BATCH,FL_DIMS,
-  FL_FILT0,FL_MORE_REQ,FL_MORE_ROWS,flAsked,flAt,flBarHtml,flBr,flChange,flClick,flCntDrop,flCntKnown,flCntRead,
-  flCntText,flCounts,flDevCount,flDom,flDomainTab,flDomAll,flDraftCancel,flDraftCommit,flDraftFocus,flDraftInput,
-  flDraftKey,flDraftRowHtml,flEnsure,flFacetMore,flFacetsHtml,flFiltClear,flFiltSet,flFocusFree,flFolderMenu,flFound,
-  flFresh,flGroupBy,flHolder,flHomes,flItems,flLoad,flLoaded,flMatch,flMoreGo,flMoreHtml,flMoreLeft,flNested,
-  flNestNext,flNestOn,flNewFolder,flOnCard,flOpen,flOpenCur,flReadBranch,flReadMore,flRemoveSel,flRepaint,flRetry,
-  flRowHtml,flScope,flSelItems,flSetCur,flSortBy,flSortRows,flSt,flStale,flStBad,flStep,flToFolder,flToolsHtml,
-  flTotal,flUp,flUpBtn,flVisNeed,flWait,foldBrDrop,folderCardHtml,folderMove,folderMoveStep,foldListHtml,foldMenuHtml,
-  foldTargets,kindLabel,MOVE_LAND_MS,moveLanding,pasteWhy,tfFolders,tfFoldOpen,tfKey,tfListHtml,tfMenuHtml,tfOpen,
-  tfPick,tfPickState,tfPickStateSet,tfShown,tfType,treeCut,treeOpenHas,treePaste,treeToFolder,ZONE_SHAPES,zoneClear,
+export {bulkPeekOff,camDetectors,canFolderMove,canFolderPick,ctxCut,ctxPaste,cutBuf,cutClear,deleteDetector,
+  deleteDetectorDraft,detAfterDelete,detKindText,detNodeOf,detOption,detTitle,fl,FL_CNT_BATCH,FL_DIMS,FL_FILT0,
+  FL_MORE_REQ,FL_MORE_ROWS,flAsked,flAt,flBarHtml,flBr,flChange,flClick,flCntDrop,flCntKnown,flCntRead,flCntText,
+  flCounts,flDevCount,flDom,flDomainTab,flDomAll,flDraftCancel,flDraftCommit,flDraftFocus,flDraftInput,flDraftKey,
+  flDraftRowHtml,flEnsure,flFacetMore,flFacetsHtml,flFiltClear,flFiltSet,flFocusFree,flFolderMenu,flFound,flFresh,
+  flGroupBy,flHolder,flHomes,flItems,flLoad,flLoaded,flMatch,flMoreGo,flMoreHtml,flMoreLeft,flNested,flNestNext,
+  flNestOn,flNewFolder,flOnCard,flOpen,flOpenCur,flReadBranch,flReadMore,flRemoveSel,flRepaint,flRetry,flRowHtml,
+  flScope,flSelItems,flSetCur,flSortBy,flSortRows,flSt,flStale,flStBad,flStep,flToFolder,flToolsHtml,flTotal,flUp,
+  flUpBtn,flVisNeed,flWait,foldBrDrop,folderCardHtml,folderMove,folderMoveStep,foldListHtml,foldMenuHtml,foldTargets,
+  kindLabel,MOVE_LAND_MS,moveLanding,pasteWhy,tfFolders,tfFoldOpen,tfKey,tfListHtml,tfMenuHtml,tfOpen,tfPick,
+  tfPickState,tfPickStateSet,tfShown,tfType,treeCut,treeOpenHas,treePaste,treeToFolder,ZONE_SHAPES,zoneClear,
   zoneClose,zoneDown,zoneDraw,zoneDrawSet,zoneMode,zonePoint,zoneSave,zoneShapeSvg,zoneShow,zoneText};
 // ── Нужны при загрузке этого файла: перенесены при разрезе 2026-12-05. Ниже код не добавлять ──
 function kindLabel(k){return i18n(KIND_PLURAL[k]||LB[k]||k)}

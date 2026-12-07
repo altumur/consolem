@@ -1701,15 +1701,6 @@ function ruleFromDevice(id){
   if(!ruleGoApp())return;
   ruleNewOpen(p);
 }
-// Журнал не знает устройства, только текст: событие угадываем по нему, ref выберут в карточке.
-function ruleFromLog(text){
-  const t=String(text||"");
-  const w=/open|разомкн|дверь/i.test(t)?{sub:"vms",kind:"io.input",ref:"",match:{value:"active"}}
-    :/пересечение/i.test(t)?{sub:"det",kind:"linecross",ref:"",match:{}}
-    :{sub:"det",kind:"motion",ref:"",match:{}};
-  if(!ruleGoApp())return;
-  ruleNewOpen({start:"event",when:[w],note:`Консоль выбрала событие по тексту. Проверить: «${t}».`});
-}
 // Переход по ссылке из карточки, а не по рейке и дереву — как hwFromLink в «Оборудовании».
 function ruleFromLink(){
   if(ruleQuiet)return false;
@@ -1771,16 +1762,16 @@ export {DAY_GROUPS,grpAdd,grpById,grpDelAsk,grpDelRun,grpEdit,grpHit,grpName,grp
   modeSwErr,modeSwGo,modeSwPaint,modeSwTerm,modeSwUntil,modeToggleRule,RULE_HIST_KEEP,RULE_MODE_NAME,RULE_MODE_VERB,
   RULE_SRV_STATUS,RULE_TABS,ruleBulkApply,ruleBulkToggle,ruleBulkVerdict,ruleChainHtml,ruleCondTail,ruleCtx,
   ruleCurSnap,ruleDeleteAsk,ruleDeleteAskSel,ruleDeleteCommit,ruleDeleteSchedule,ruleDuplicate,ruleFailFires,
-  ruleFromDevice,ruleFromLink,ruleFromLog,ruleGoApp,ruleGoRole,ruleHist,ruleHistCard,ruleHistCompare,ruleHistRestore,
-  ruleIdleNote,ruleLiveMsg,ruleLiveMsgSet,ruleLiveTake,ruleLk,ruleMaintNow,ruleMenuHtml,ruleModesHtml,ruleModesUI,
-  ruleModeSwitch,ruleMore,ruleMuteOpenSel,ruleOpenSch,ruleOverviewUI,ruleOvFails,ruleOvFilt,rulePassportBody,
-  rulePendingIds,rulePresetFor,ruleQuiet,ruleRateSkips,ruleRtVars,ruleRunAsName,ruleRunners,ruleRunnersHtml,
-  ruleRunNow,ruleSchedAt,ruleSchedBody,ruleSchedDay,ruleSel,ruleSelBarHtml,ruleSelClear,ruleSelToggle,ruleServerName,
-  ruleSetMode,ruleSrvStatusHtml,ruleStatusBand,ruleSumHtml,ruleSumOpen,ruleSumToggle,ruleTabKey,ruleTabPick,
-  ruleTabsHtml,ruleToggleChain,ruleToggleMenu,ruleToggleOne,ruleUndoSeq,ruleUndoSeqSet,ruleWideActs,ruleWideGate,
-  ruleWideGo,ruleWideList,ruleWideRun,ruleWindowNow,rwApplyGate,SCH_DAY_FULL,SCH_DOW_G,SCH_KINDS,SCH_MON_SHORT,
-  SCH_MONTHS,SCH_MONTHS_GEN,SCH_NAME_MAX,SCH_NTH,SCH_TPL,schActive,schAdd,schAstro,schAstroIv,schBarDown,schBarHtml,
-  schBase,schBaseText,schBlank,schById,schCalCard,schCalMonth,schCalNav,schCalPick,schCancelPage,schCarry,schCopyAll,
+  ruleFromDevice,ruleFromLink,ruleGoApp,ruleGoRole,ruleHist,ruleHistCard,ruleHistCompare,ruleHistRestore,ruleIdleNote,
+  ruleLiveMsg,ruleLiveMsgSet,ruleLiveTake,ruleLk,ruleMaintNow,ruleMenuHtml,ruleModesHtml,ruleModesUI,ruleModeSwitch,
+  ruleMore,ruleMuteOpenSel,ruleOpenSch,ruleOverviewUI,ruleOvFails,ruleOvFilt,rulePassportBody,rulePendingIds,
+  rulePresetFor,ruleQuiet,ruleRateSkips,ruleRtVars,ruleRunAsName,ruleRunners,ruleRunnersHtml,ruleRunNow,ruleSchedAt,
+  ruleSchedBody,ruleSchedDay,ruleSel,ruleSelBarHtml,ruleSelClear,ruleSelToggle,ruleServerName,ruleSetMode,
+  ruleSrvStatusHtml,ruleStatusBand,ruleSumHtml,ruleSumOpen,ruleSumToggle,ruleTabKey,ruleTabPick,ruleTabsHtml,
+  ruleToggleChain,ruleToggleMenu,ruleToggleOne,ruleUndoSeq,ruleUndoSeqSet,ruleWideActs,ruleWideGate,ruleWideGo,
+  ruleWideList,ruleWideRun,ruleWindowNow,rwApplyGate,SCH_DAY_FULL,SCH_DOW_G,SCH_KINDS,SCH_MON_SHORT,SCH_MONTHS,
+  SCH_MONTHS_GEN,SCH_NAME_MAX,SCH_NTH,SCH_TPL,schActive,schAdd,schAstro,schAstroIv,schBarDown,schBarHtml,schBase,
+  schBaseText,schBlank,schById,schCalCard,schCalMonth,schCalNav,schCalPick,schCancelPage,schCarry,schCopyAll,
   schCopyGo,schCopyHtml,schCopyLayer,schCopyOpen,schCopyTick,schCrumb,schCycleDay,schCycLen,schCycStart,schDate,
   schDateAdd,schDateDel,schDateSet,schDateShort,schDateText,schDay,schDaysUI,schDelAsk,schDelFinish,schDelRun,
   schDirty,schDlg,schDlgCancel,schDlgHide,schDlgIsOpen,schDlgOpen,schDlgPaint,schDlgSeen,schDlgToLib,schDow,schDrag,

@@ -207,7 +207,6 @@ UiCheck(async ({ ok, until, absent }) => {
       hdModeGo(); ok(app === "hw" && rule === was.rule && tab === was.tab, "hdModeGo без «Автоматизации» — на месте: " + [app, rule, tab].join());
       ruleGoRule((rules[0] || {}).id || "overview"); ok(app === "hw" && rule === was.rule && tab === was.tab, "ruleGoRule без «Автоматизации» — на месте: " + [app, rule, tab].join());
       camRecSchOpen("x"); ok(app === "hw" && rule === was.rule, "camRecSchOpen без «Автоматизации» — на месте: " + [app, rule].join());
-      ruleFromLog("движение"); ok(app === "hw" && !document.querySelector("#bmodal.open"), "ruleFromLog без «Автоматизации» — мастер не открыт");
     } finally { closeBulkModal(); CAPS_SECTIONS = declared; setApp("hw"); }
   }
   ok(appLabel("hw") === "Агенты" && appLabel("rules") === "Автоматизация", "подпись раздела — label системы, без него — подпись консоли");

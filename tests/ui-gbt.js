@@ -3,7 +3,7 @@
    protocol») и один SIP-сервер на все устройства GB/T сервера: сверка с GET /units?q=GBT28181&fields=vendor и строками
    плана, кнопка «Взять этот SIP-сервер». Запуск — tools/check_ui.py. */
 with (appScope) {
-UiCheck(async ({ ok, until }) => {
+UiCheck(async ({ ok, until, confirmWith }) => {
   const p = s => gbtParse(s).err || "ok";
   ok(p("34020000001320000008@34020000002000000001") === "ok", "строка из документации проходит");
   ok(p("gbt://34020000001320000008/50200-50210@34020000002000000001-10.0.40.246/113.125.160.58") === "ok", "полная строка: порты видео, локальный и внешний IP");
@@ -18,17 +18,18 @@ UiCheck(async ({ ok, until }) => {
   changeManualVendor("GBT28181");
   const m = wizd.manual;
   ok(+m.port === 5060, "порт SIP по умолчанию 5060");
-  ok(!missingManualCredentials(m), "логин и пароль GB/T не нужны: устройство не добавляется выключенным");
+  ok(!missingDeviceCredentials(m), "логин и пароль GB/T не нужны: устройство не добавляется выключенным");
   ok(await until(() => Array.isArray(wizd.gbtPeers), 20000), "список устройств GB/T пришёл с сервера");
   ok(!!document.getElementById("gbtNote"), "подсказка формата под полем адреса");
 
   m.model = "GB28181 IPC"; m.ip = "34020000001320000008@34020000002000000001";
   ok(gbtBlock(m) === "", "первое устройство GB/T проходит");
-  addManualDevice();
-  ok(await until(() => !!wizd.manualAddedId, 30000), "первое устройство GB/T добавлено");
+  planAddManual();
+  planApply();
+  if (document.getElementById("confirm")?.classList.contains("open")) await confirmWith();
+  ok(await until(() => !addPlan.applying && addPlan.added.length === 1, 30000), "первое устройство GB/T добавлено");
   ok(await until(() => wizd.gbtPeers?.length === 1, 30000), "сервер вернул его в списке GB/T");
 
-  wizd.manualAddedId = null;
   m.ip = "34020000001320000009/50300@34020000002000000777";
   ok(/один SIP-сервер/.test(gbtBlock(m)), "другой SIP-сервер не проходит: " + gbtBlock(m));
   const n = addPlan.rows.length;

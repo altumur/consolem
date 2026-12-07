@@ -24,7 +24,7 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
     const inp = document.querySelector('input[data-df="Имя"]');
     inp.value = "Ч1"; inp.dispatchEvent(new Event("input"));
     // Короткое имя тоже правим — эта правка конфликта не имеет и должна уйти
-    setCamRec(cam.id, "motion");
+    camArchRowSet(cam.id, 0, "rec", "motion");
     ok(cardDiff().length === 2, "черновик: имя и запись");
     // «Другая вкладка» переименовала камеру
     const v = hwVer.get(cam.id);
@@ -59,7 +59,7 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
     const iv = document.querySelector('input[data-df="Имя"]'); ok(!iv || iv.value === "M5", "в карточке — имя с сервера: " + (iv ? iv.value : "поле закрыто") + "; заголовок: " + document.querySelector("#main h1, #main .hd")?.textContent.slice(0, 60));
 
     // Свойство объекта (режим записи): моя правка «всегда», с сервера пришло «никогда»
-    setCamRec(cam.id, "always");
+    camArchRowSet(cam.id, 0, "rec", "always");
     ok(cardDiff().some((x) => x.key === "rec"), "черновик: режим записи");
     await uiPatch(cam.id, { recordMode: "none" }, hwVer.get(cam.id));
     ok(await until(() => cardDiff().some((x) => x.srvId === "k:rec")), "расхождение по ключу rec: " + JSON.stringify(cardDiff().map((x) => [x.key, x.fromT, x.srvT, x.toT])));

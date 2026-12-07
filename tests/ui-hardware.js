@@ -9,7 +9,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   if(typeof csEditSet==="function")csEditSet(cam.id,"ident",true);
   const inp=document.querySelector('input[data-df="Имя"]');
   inp.value="Вход — пилот";inp.dispatchEvent(new Event("input"));
-  setCamRec(cam.id,"motion");
+  camArchRowSet(cam.id, 0, "rec", "motion");
   const d=cardDiff();ok(d.length===2,"черновик: 2 изменения — "+d.map(r=>r.label).join(", "));
   const v0=hwVer.get(cam.id);
   cardApply();
@@ -79,7 +79,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   await viaApi("чувствительность детектора из его карточки",async()=>(await uiRec(d0.id)).sensitivity===33);
   pick(cam.id,{force:true});
   // Черновик карточки переживает перечитывание всего кэша (удаление другого объекта, потеря потока)
-  setCamRec(cam.id,cam.rec==="motion"?"always":"motion");
+  camArchRowSet(cam.id, 0, "rec", cam.rec==="motion"?"always":"motion");
   const want=cam.rec;
   apiOnEvent({type:"stream.reset"});
   ok(await until(()=>find(cam.id)?.n!==cam),"кэш перечитан");

@@ -225,7 +225,7 @@ function planAddManual(){
   row.devMode=wizd.devMode||"current";row.templateId=wizd.templateId||"";
   // Следующую камеру вводят с теми же производителем, учётными данными и архивом
   Object.assign(m,{ip:"",name:"",short:"",identifier:"",rtsp:"",chUrls:{}});
-  wizd.manualAddedId=null;wizd.manualShow=new Set();wizd.manualStrict=false;
+  wizd.manualShow=new Set();wizd.manualStrict=false;
   planDone(1,0);
   document.getElementById("devManIp")?.focus();
 }
@@ -245,7 +245,7 @@ function planAddManualRange(m,r,sid){
     n++;
   }
   // Поля очищаем, только если что-то легло в план: диапазон целиком из повторов остаётся в форме
-  if(n){Object.assign(m,{ip:"",ipTo:"",name:"",short:"",identifier:""});wizd.manualAddedId=null;wizd.manualShow=new Set();wizd.manualStrict=false}
+  if(n){Object.assign(m,{ip:"",ipTo:"",name:"",short:"",identifier:""});wizd.manualShow=new Set();wizd.manualStrict=false}
   planDone(n,dup);
   document.getElementById("devManIp")?.focus();
 }

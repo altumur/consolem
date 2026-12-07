@@ -266,17 +266,24 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const realPut = API.put, realDel = API.del;
   API.put = (p, ...a) => (calls.push("PUT " + p), realPut(p, ...a));
   API.del = (p, ...a) => (calls.push("DEL " + p), realDel(p, ...a));
-  // Кнопка поворота: прежняя [data-ptz] или кнопка джойстика [data-joy-dir] вкладки «PTZ»
-  const moving = () => (typeof cvMove !== "undefined" ? cvMove : ptzMove);
-  (main().querySelector('[data-ptz="0"]') || main().querySelector('[data-joy-dir="0"]')).dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+  // Кнопка джойстика на вкладке «PTZ»
+  const moving = () => cvMove;
+  main().querySelector('[data-joy-dir="0"]').dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
   ok(await until(() => calls.includes(`PUT /units/${ptz.id}/ptz`)), "кнопка нажата — аренда");
   ok(!!moving(), "держим — продлевается");
   window.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
   ok(await until(() => calls.includes(`DEL /units/${ptz.id}/ptz`)) && !moving(), "отпустили — стоп");
+  // Кадр закрыли (перешли к другой камере), не отпустив кнопку: ядро зовёт frame.stop карточки
+  calls.length = 0;
+  main().querySelector('[data-joy-dir="0"]').dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+  ok(!!moving(), "кнопка снова нажата");
+  cardFns("frame.stop").forEach((f) => f());
+  ok(!moving() && calls.includes(`DEL /units/${ptz.id}/ptz`), "кадр закрыт — камера стоит");
+  window.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
   API.put = realPut;
   API.del = realDel;
   const count = ptz.presets.length;
-  presetAdd(ptz.id);
+  main().querySelector("[data-cv-preset-new]").click();
   ok(await until(() => presetRows(find(ptz.id).n).length === count + 1 && !!main().querySelector(`[data-preset="${count + 1}"]`)), "пресет добавлен строкой с первым свободным номером");
   ok(find(ptz.id).n.presets.length === count + 1 && presetFree(find(ptz.id).n) === count + 2, "без подписи — в Device.presets, номер занят");
   ok(main().querySelector(`[data-preset="${count + 1}"] input`).placeholder.includes(String(count + 1)), "без подписи показан номером");

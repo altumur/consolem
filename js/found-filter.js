@@ -309,15 +309,6 @@ function applyFoundAuth(r){
   if(!r.user&&wizd.bulkUser)r.user=wizd.bulkUser;
   if(!r.pass&&wizd.bulkPass)r.pass=wizd.bulkPass;
 }
-function foundConnectionError(r){
-  if(!r.ip)return"Укажите IP-адрес";
-  if(!r.port)return"Укажите порт";
-  if(r.status==="bad"||!r.vendor||!r.model)return"Указать производителя и модель";
-  if(!isAutoIdentifier(r.identifier)&&identifierTaken(deviceTarget(),r.identifier))return"ID уже используется";
-  if(recShowsSched(r)&&!schOk(r.recordScheduleId))return"Выбрать расписание записи";
-  if(geoKindOk(r.type))return geoRowErr(r);
-  return"";
-}
 function updateFoundDevice(id,key,value){
   const r=wizd.devResults.find(x=>x.id===id);if(!r)return;
   const was=recShowsSched(r);
@@ -396,9 +387,8 @@ import {lanHost} from "./export-template.js";
 import {candRow,discOnEvent,discStart,found,vis} from "./tree-slices.js";
 import {foundFieldsRepaint,lanIsArch,lanIsFolder,lanTargets} from "./tables.js";
 import {facetHit,facetRowsHtml} from "./detectors.js";
-import {deviceTarget,deviceTemplates,exactDeviceDuplicate,stopDeviceSearch,wizd,ws} from "./journal.js";
-import {catalogModels,geoKindOk,geoRowErr,identifierTaken,ipv4Num,isAutoIdentifier,modelWarnHtml,recShowsSched,
-  rowKind,schOk,vendorNorm,wizFiltPaint} from "./device-add.js";
+import {deviceTemplates,exactDeviceDuplicate,stopDeviceSearch,wizd,ws} from "./journal.js";
+import {catalogModels,ipv4Num,modelWarnHtml,recShowsSched,rowKind,vendorNorm,wizFiltPaint} from "./device-add.js";
 import {comboModelHtml,comboVendorHtml} from "./combo.js";
 import {devFoundArch,faFolder,planServerList,planSyncServer} from "./device-plan.js";
 import {renderDeviceWizard} from "./add-wizard.js";
@@ -408,8 +398,8 @@ export {applyFoundAuth,changeFoundVendor,DEV_DIMS,DEV_SCOPE,DEV_SEARCH_CATS,devA
   devFilterHot,devGoBtn,devGoIcon,deviceAddModes,deviceAddParamsHtml,deviceFilterMatch,deviceProfileButtonLabel,
   deviceSearchWhereHtml,deviceSelectedOnlyActive,deviceWizardTitle,devIpErrors,devRowActions,devRowsBase,
   devRowsInRange,devRowsSearched,devSchedFlip,devSearchCheckEnd,devSearchEta,devSearchReadEnd,devSearchServers,
-  devStopOnServer,foundConnectionError,foundModelField,foundVendorField,hasLinkedArchive,lanArchFixed,lanArchScope,
-  listDeviceResults,onDeviceFiltOutside,pruneSelectionToVisible,REC_MODES_ALL,recModes,recModesOf,refRecModes,
-  refRecModesSet,refreshDeviceSearch,setDeviceFilter,setDeviceMode,setDeviceSearchWhere,setDeviceSelectedOnly,
-  setDeviceTemplate,setDeviceTplFilter,setDevIp,templateCameraLabel,toggleDeviceFiltPop,toggleDeviceModePop,
-  toggleDeviceSelectedOnly,updateFoundDevice,visibleDeviceResults,wizArchList,wizFoundRow};
+  devStopOnServer,foundModelField,foundVendorField,hasLinkedArchive,lanArchFixed,lanArchScope,listDeviceResults,
+  onDeviceFiltOutside,pruneSelectionToVisible,REC_MODES_ALL,recModes,recModesOf,refRecModes,refRecModesSet,
+  refreshDeviceSearch,setDeviceFilter,setDeviceMode,setDeviceSearchWhere,setDeviceSelectedOnly,setDeviceTemplate,
+  setDeviceTplFilter,setDevIp,templateCameraLabel,toggleDeviceFiltPop,toggleDeviceModePop,toggleDeviceSelectedOnly,
+  updateFoundDevice,visibleDeviceResults,wizArchList,wizFoundRow};

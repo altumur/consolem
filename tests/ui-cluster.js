@@ -114,7 +114,6 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   pick(ptz.id, { force: true });
   await until(() => !ptz._row);
   ptz.direct = false;
-  ok(/disabled/.test(ptzCardHtml(ptz).split('data-ptz="0"')[1].slice(0, 200)), "движение выключено");
   // ADR-0111 доп. (1): положение не запомнить, подпись сохраняется. Настоящим кликом
   // Пресеты — на вкладке «PTZ», если она есть у камеры (пробел F38), иначе на «Видео»
   goTab(tabsForHand(ptz).some(([id]) => id === "ptz") ? "ptz" : "vid");
@@ -122,6 +121,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   if (!presetRows(ptz).length) await presetPut(ptz.id, 1, { name: "" });
   ptz.direct = false;
   gear();
+  ok(!!document.querySelector('#main [data-joy-dir="0"]') && document.querySelector('#main [data-joy-dir="0"]').disabled, "движение выключено");
   ok(await until(() => document.querySelector("[data-preset-save]")), "пресеты на вкладке «PTZ» или «Видео»");
   const saveBtn = document.querySelector("[data-preset-save]"), presetNo = Number(saveBtn.closest("[data-preset]").dataset.preset);
   ok(saveBtn.disabled, "«Запомнить здесь» неактивна");

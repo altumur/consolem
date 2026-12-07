@@ -1930,13 +1930,6 @@ function camArchRowSet(id,i,k,v){
   if((k==="rec"||k==="arch")&&camRecGaps(n).some(g=>!gapsWas.has(g.k)))camRecFlashOn(n.id);   // моргает только новое предупреждение
   treeMatchCache.clear();searchMatchCache.clear();setD(true);paint();
 }
-function setCamRec(id,v){
-  const f=find(id);if(!f)return;
-  f.n.rec=v;
-  if(v!=="none"&&!f.n.arch){pinCamServer(f.n);f.n.arch=archChoicesFor(f.n)[0]?.id||null;bindArchServer(f.n)}
-  camReplicaSync(f.n);
-  treeMatchCache.clear();searchMatchCache.clear();setD(true);paint();
-}
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({addArchive,addVolume,anCheck,anGo,anNasPath,anPath,anPickFound,anPut,anSetEnc,anSrc,archNewCancel,avClose,
   avCreate,avNas,avNasPath,avPath,avPick,avSrc,avVol,camArchRowAdd,camArchRowAsk,camArchRowMenu,camArchRowSet,
@@ -2016,9 +2009,9 @@ export {addArchive,addVolume,an,AN_STEPS,anArchive,anBarHtml,anBlock,anBlockKind
   protoSrcHtml,protoVolOf,REC_ROW_F,recDepthHtml,recEdge,recMicHtml,recordModeLabel,recRuleOwn,recSchedHtml,
   recSchedules,renderArchNew,replicaReaches,replicaSources,replicaSrcHtml,replicaStream,ruleStepsOn,rw,RW_KEEP,
   RW_START,rwArchOpts,rwCardsHtml,rwChip,rwClose,rwCommon,rwEd,rwFail,rwFld,rwInp,rwKinds,rwLoad,rwMaskOpts,rwModal,
-  rwOpen,rwOpt,rwReload,rwSave,rwScanDel,rwScanNew,rwSel,rwSet,rwWatchDel,rwWatchEdit,rwWatchToggle,setCamRec,SP,
-  SP_TYPES,spAbs,spAct,spBtn,spBytes,spCancel,spChoose,spClose,spDate,spErrText,spField,spFieldKey,spFocusBack,spHas,
-  spInp,spInto,spIsNet,spJoin,spKey,spLoad,spNameOk,spNetEl,spNetIn,spOpen,spOpenNow,spOpenRow,spPaintAll,spPaintBar,
-  spPaintField,spPaintFoot,spPaintHead,spPaintList,spPaintNet,spPaintSum,spParams,spParentOf,spQ,spQs,spQT,spRefresh,
-  spRow,spRowHtml,spScroll,spSepOf,spServer,spServers,spSet,spShown,spSkeleton,spTarget,spTitle,spType,spUp,spValid,
+  rwOpen,rwOpt,rwReload,rwSave,rwScanDel,rwScanNew,rwSel,rwSet,rwWatchDel,rwWatchEdit,rwWatchToggle,SP,SP_TYPES,spAbs,
+  spAct,spBtn,spBytes,spCancel,spChoose,spClose,spDate,spErrText,spField,spFieldKey,spFocusBack,spHas,spInp,spInto,
+  spIsNet,spJoin,spKey,spLoad,spNameOk,spNetEl,spNetIn,spOpen,spOpenNow,spOpenRow,spPaintAll,spPaintBar,spPaintField,
+  spPaintFoot,spPaintHead,spPaintList,spPaintNet,spPaintSum,spParams,spParentOf,spQ,spQs,spQT,spRefresh,spRow,
+  spRowHtml,spScroll,spSepOf,spServer,spServers,spSet,spShown,spSkeleton,spTarget,spTitle,spType,spUp,spValid,
   volApply,volDefaults,volDelWhy,volFieldsHtml,volRec,volSavedDisk,volSet,volSpec,volTmp,volToProps,volToUnit};

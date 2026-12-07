@@ -2337,7 +2337,7 @@ const RULE_LOGKIND=[
   [/пересечение/i,{sub:"det",kind:"linecross",match:{}}],
   [/движение/i,{sub:"det",kind:"motion",match:{}}],
   [/обрыв потока/i,{sub:"vms",kind:"silent",match:{}}]];
-// Журнал знает только текст — вид события по нему угадываем (грубо, как ruleFromLog).
+// Журнал знает только текст — вид события по нему угадываем (грубо).
 function ruleLogKind(text){const h=RULE_LOGKIND.find(([re])=>re.test(text));return h?h[1]:null}
 function ruleLogDevice(text){
   let hit=null;
