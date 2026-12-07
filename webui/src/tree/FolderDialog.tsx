@@ -15,8 +15,8 @@ import { toast } from "../ui/toasts";
 
 export interface FolderTask {
   ids: readonly string[];
-  /** move — вместо прежних папок, add — ещё и в эту */
-  how: "move" | "add";
+  /** move — вместо прежних папок, add — ещё и в эту, remove — убрать из этой */
+  how: "move" | "add" | "remove";
 }
 const start = createAction<OperationRequest, Operation>((body) => createOperation(body));
 
@@ -34,6 +34,7 @@ export function useFolderMove() {
         if (isOf(system, u.kind, "core.folder/1")) return u.parentId === target ? [] : [{ uid: u.uid, move: target }];
         const was = u.folders ?? [];
         if (how === "add" && was.includes(target)) return [];
+        if (how === "remove") return [{ uid: u.uid, folders: was.filter((f) => f !== target) }];
         return [{ uid: u.uid, folders: how === "add" ? [...was, target] : [target] }];
       });
       if (!steps.length) {

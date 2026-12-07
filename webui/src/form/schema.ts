@@ -8,6 +8,13 @@ export interface FieldSchema {
   properties?: Record<string, FieldSchema>;
   required?: string[];
   default?: unknown;
+  const?: unknown;
+  /** Несколько — готовые варианты, один — образец */
+  examples?: (string | number)[];
+  allOf?: FieldSchema[];
+  if?: FieldSchema;
+  then?: FieldSchema;
+  else?: FieldSchema;
   description?: string;
   format?: string;
   minimum?: number;
@@ -29,6 +36,8 @@ export interface FieldSchema {
   "x-future"?: boolean;
   "x-immutable"?: boolean;
   "x-transient"?: boolean;
+  /** Параметр самого устройства: консоль пишет его, только если отправляет настройки устройству */
+  "x-dev"?: boolean;
 }
 export type Entry = [name: string, schema: FieldSchema];
 
@@ -132,4 +141,28 @@ export function unknownFields(properties: Record<string, unknown>): FieldSchema 
         .map((name) => [name, { readOnly: true }]),
     ),
   };
+}
+
+/** Схема под значения объекта: ветки allOf и if/then/else. */
+export function solve(schema: FieldSchema, values: Readonly<Record<string, unknown>>): FieldSchema {
+  const { allOf = [], if: when, then, else: otherwise, ...own } = schema;
+  const branch = when && (holds(when, values) ? then : otherwise);
+  return [...allOf, ...(branch ? [branch] : [])].map((s) => solve(s, values)).reduce(merge, own);
+}
+function merge(a: FieldSchema, b: FieldSchema): FieldSchema {
+  const properties = { ...a.properties };
+  for (const [name, p] of Object.entries(b.properties ?? {})) properties[name] = { ...properties[name], ...p };
+  const required = [...new Set([...(a.required ?? []), ...(b.required ?? [])])];
+  return { ...a, ...b, properties, ...(required.length && { required }) };
+}
+function holds({ properties = {}, required = [] }: FieldSchema, values: Readonly<Record<string, unknown>>): boolean {
+  const set = (name: string) => values[name] !== undefined && values[name] !== null;
+  return (
+    required.every(set) &&
+    Object.entries(properties).every(([name, p]) => {
+      if (!set(name)) return true;
+      const v = values[name];
+      return (!("const" in p) || p.const === v) && (!p.enum || p.enum.some((x) => x === v));
+    })
+  );
 }

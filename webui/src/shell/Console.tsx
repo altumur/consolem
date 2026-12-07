@@ -13,6 +13,7 @@ import { Header } from "./Header";
 import { asideWidth } from "./asideWidth";
 import { ConnectionNotes } from "./ConnectionNotes";
 import { Rail } from "./Rail";
+import { SECTIONS } from "./sections";
 import { Unavailable } from "./Unavailable";
 import { UserMenu } from "./UserMenu";
 import { UnitPage } from "./UnitPage";
@@ -28,10 +29,12 @@ export function Console() {
   // Необъявленный раздел не открывается ни одним путём
   const current = apps.some((a) => a.id === place.app) ? place.app : (apps[0]?.id ?? "");
   const hardware = current === "hw";
+  const section = SECTIONS[current];
+  const hasAside = hardware || !!section?.Aside;
   return (
     <div className="app">
       <div
-        className={["ws", !hardware && "one", !railShown && "norail"].filter(Boolean).join(" ")}
+        className={["ws", !hasAside && "one", !railShown && "norail"].filter(Boolean).join(" ")}
         id="ws"
         style={{ "--aw": `${aside}px` } as CSSProperties}
       >
@@ -44,8 +47,8 @@ export function Console() {
             go({ app });
           }}
         />
-        {hardware && <Tree note={<Unavailable />} />}
-        {hardware && (
+        {hardware ? <Tree note={<Unavailable />} /> : section?.Aside && <section.Aside />}
+        {hasAside && (
           <Splitter
             label={t("tree.width")}
             min={asideWidth.min}
@@ -61,7 +64,7 @@ export function Console() {
             setRailShown(!railShown);
           }}
         />
-        <main id="main">{hardware && <Hardware uid={place.node} />}</main>
+        <main id="main">{hardware ? <Hardware uid={place.node} /> : section && <section.Main key={current} />}</main>
       </div>
       <ConnectionNotes />
       <Toasts>

@@ -16,7 +16,8 @@ import { useUnitSchema } from "../form/useUnitSchema";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { CardError } from "./CardError";
-import { cardFor } from "./cards";
+import { cardFor } from "./cardFor";
+import { CARDS } from "./cards";
 import { PlanDialog } from "./PlanDialog";
 
 /** Открытый объект: путь, вкладки, карточка, «Показать план». */
@@ -44,7 +45,7 @@ function UnitView({ unit }: { unit: Unit }) {
   const go = useNav((s) => s.go);
   const [adding, setAdding] = useState(false);
   const schema = useUnitSchema(unit);
-  const card = cardFor(system, unit);
+  const card = cardFor(system, unit, CARDS);
   const tabs = card
     ? card.tabs(unit, system).map(({ id, label }) => ({ id, label: t(label) }))
     : schema
