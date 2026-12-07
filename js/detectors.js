@@ -824,9 +824,26 @@ function dwPtabSet(v){
   const r=document.getElementById("dwRight");if(r)r.scrollTop=0;
 }
 function dwStateHtml(d){
-  const n=dwDiffRows(d).length;
-  if(!n)return`<span class="sub">${i18n("Детектор работает с этими настройками")}</span>`;
-  return`<span class="dw-dirty">${i18n("Не применено")}: ${n} ${i18n(plural(n,"изменение|изменения|изменений"))}</span>`;
+  const n=dwDiffRows(d).length,no=licDetNo(d);
+  const st=n?`<span class="dw-dirty">${i18n("Не применено")}: ${n} ${i18n(plural(n,"изменение|изменения|изменений"))}</span>`
+    :no?"":`<span class="sub">${i18n("Детектор работает с этими настройками")}</span>`;
+  return dwLicHtml(d,no)+st;
+}
+// Лицензия детектора (пункт C19): функция ключа, занято в домене, переход к лицензиям. Детектор без лицензии — ещё и заметка
+function dwLicHtml(d,no){
+  const i=licDetInfo(d);if(!i)return"";
+  const r=i.row,use=r?`${i18n("Занято")}: ${r.used} ${i18n("из")} ${licTot(r.cap==null?Infinity:r.cap)}`:i.wait?i18n("Загрузка…"):"";
+  const go=licPageOn()?`<button type="button" class="lk lk-act" ${onEv("click",["dwLicGo",`${d.id}`])}>${i18n("Открыть лицензии")}</button>`:"";
+  return(no?`<div class="nt err" role="status" data-dw-lic-no>${i18n("Нет свободной лицензии «{функция}», поэтому детектор не работает. Чтобы детектор работал, освободить лицензию или добавить ключ.").replace("{функция}",escHtml(i18n(i.name)))}</div>`:"")
+    +`<p class="dw-lic" data-dw-lic><span class="dw-lic-t"><span class="sub">${i18n("Лицензия")}</span> <b>${escHtml(i18n(i.name))}</b>${use?` · ${use}`:""}</span>${go}</p>`;
+}
+// Переход на страницу «Лицензии» домена детектора (правило «Моргание при переходе по ссылке»): моргают заголовок,
+// пункт «Лицензии» меню опций и карточка ключа домена (licGoKey прокручивает к ней)
+function dwLicGo(id){
+  const d=detNodeOf(id);if(!d)return;
+  const dom=nodeDomainId(d),key=LIC_KEYS.find(k=>k.api.domainIds.includes(dom));
+  licGoAll(dom,key?.id);
+  if(licPageOn())accFlash(()=>[...document.querySelectorAll('#main .hd h1, [data-go="opt:lic"]')]);
 }
 // ── План и «Применить»: как у карточки объекта (cardFootHtml → cardPlanOpen → очередь) ──
 const DW_DIR_RU={ab:"A → B",ba:"B → A",both:"В обе стороны"};
@@ -1578,7 +1595,7 @@ function detToCam(id){hwJumpFlashSet(true);pick(id,{tab:"det",ctx:camTreeCtx(id)
 // В узкой колонке — одно состояние, самое важное
 function detStateWord(d){
   const st=nodeStatus(d);
-  return i18n(st.license?"Лицензия":st.off||d.enabled===false?"Выключен":st.nosignal?"Нет сигнала":"Работает");
+  return i18n(st.license||licDetNo(d)?"Лицензия":st.off||d.enabled===false?"Выключен":st.nosignal?"Нет сигнала":"Работает");
 }
 function detStateHtml(d){return`<span class="bd ${detStateWord(d)===i18n("Работает")?"":"off"}">${detStateWord(d)}</span>`}
 // Раскрытые детекторы списка: под строкой детектора — строки его поддетекторов
@@ -1684,7 +1701,7 @@ function treeDetKinds(){
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({detFacet,detFacetClear,detFacetMore,detFromCam,detKindPick,detOpen,detSort,detSrvAdd,detSubOpen,detSubToggle,
   detToCam,dwApply,dwArcGoKeep,dwArcSet,dwCalDraw,dwClass,dwDir,dwFineNum,dwFineQuad,dwFineRng,dwFineSet,dwFineSw,
-  dwFineToggle,dwFineWh,dwFocusHov,dwPer,dwPlan,dwPtabSet,dwPv,dwRevert,dwSet,dwSubBack,dwSubCreate,dwSubDel,
+  dwFineToggle,dwFineWh,dwFocusHov,dwLicGo,dwPer,dwPlan,dwPtabSet,dwPv,dwRevert,dwSet,dwSubBack,dwSubCreate,dwSubDel,
   dwSubMenu,dwSubOn,dwSubPick,dwSubTreeDel,dwSubTreeOn,lstKindSet,lstPick});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {app,DET_SRV_KINDS,detSrvObj,domainFilterSet,group,i18n,ic,locName,lu,onEv,onReg,onStart,open,searchMatchCache,
@@ -1711,10 +1728,11 @@ import {listCard,listQ,listSearchHtml} from "./tables.js";
 import {detKindText,detNodeOf,detOption,fl} from "./folders.js";
 import {dc,DC_V,dcPeek,dcVirtBase,dcVirtModel,dcVirtRoot,dcVirtSoon} from "./detector-wizard.js";
 import {camStreams,expTimeText} from "./video.js";
+import {licGoAll,licPageOn} from "./server-props.js";
 import {ruleIdxDrop} from "./rules.js";
 import {accFlash} from "./access-roles.js";
 import {optVal,SETTINGS} from "./access-groups.js";
-import {optText} from "./system-pages.js";
+import {LIC_KEYS,licDetInfo,licDetNo,licTot,optText} from "./system-pages.js";
 import {combo,COMBO_MAX,comboRender} from "./combo.js";
 import {openW} from "./add-wizard.js";
 import {paint} from "./paint.js";
@@ -1735,16 +1753,16 @@ export {camTreeCtx,detAll,detBackCam,detBackSet,detCols,detEnter,detF,detFacet,d
   dwFineCountPaint,dwFineFieldHtml,dwFineGet,dwFineHtml,dwFineList,dwFineNum,dwFineOpenGet,dwFinePut,dwFineQuad,
   dwFineRng,dwFineSet,dwFineSw,dwFineText,dwFineToggle,dwFineWh,dwFireColor,dwFireLabel,dwFiresIn,dwFocusHov,
   dwFocusKey,dwFootHtml,dwFromUnit,dwGeoSvg,dwHas,dwHasSubs,dwHdSvg,dwHelp,dwHidden,dwIn,dwKindOf,dwLayerAbove,
-  dwLineSvg,dwListsText,dwLoaded,dwMasked,dwMidSvg,dwNoFrame,dwNoMax,dwNoMin,dwNum,dwObjFires,dwObjSvg,dwP,dwPaintGeo,
-  dwPaintObj,dwPer,dwPlan,dwPolyOf,dwPolySvg,dwPrevHtml,dwPropsPatch,dwPtab,dwPtabSet,dwPtsOf,dwPv,dwPwText,dwRange,
-  dwRebase,dwRefresh,dwRevert,dwRng,dwRoot,dwRoRefuse,dwRun,dwSaved,dwScene,dwSceneCache,dwSceneInner,dwSceneSvg,
-  dwSec,dwSensDef,dwSensUi,dwSet,dwSide,dwSig,dwSilSvg,dwSizeHtml,dwSoon,dwStateHtml,dwSteps,dwStripHtml,dwSubBack,
-  dwSubCreate,dwSubCtx,dwSubDel,dwSubFromUnit,dwSubHost,dwSubMenu,dwSubNew,dwSubOf,dwSubOkKey,dwSubOkLoad,dwSubOkOf,
-  dwSubOn,dwSubPick,dwSubProps,dwSubsEnsure,dwSubsOk,dwSubStep,dwSubToolDrop,dwSubTreeDel,dwSubTreeOn,dwSubUnits,
-  dwSubX,dwSync,dwThumb,dwVcProps,dwVcSec,dwWhenList,dwWhy,dwXY,facetHit,facetRowsHtml,isSubdetKind,listsTabHtml,
-  LST_COMBO_MS,LST_KINDS,LST_LAT,LST_PL,LST_SRC,LST_T,lstById,lstComboFetch,lstComboRows,lstCount,lstEnsure,lstEnt,
-  lstEntGet,lstEntLast,lstEntNm,lstEntOne,lstEntPath,lstEntriesCard,lstEntriesSrv,lstEntRow,lstEntryOpts,lstEntText,
-  lstKindOfDet,lstKindSet,lstNum,lstOf,lstOn,lstPick,lstPlateKeys,lstRowHtml,lstStore,lstUsers,lstWhen,META_BASE,
-  META_DEF,META_DRAFT,META_LBL,META_UNIT,metaDiffRows,metaDrop,metaPatch,metaQs,metaRebase,metaSaved,metaVal,nn,
-  NN_FILES,NN_PROC,NN_STDK,nnBase,nnCommit,nnD,nnDiffRows,nnFile,nnInit,nnPickText,nnProblem,nnProcName,nnRevert,nnS,
-  nnSlotOf,recExtList,recExtName,scopeBlockHtml,treeDetKinds};
+  dwLicGo,dwLicHtml,dwLineSvg,dwListsText,dwLoaded,dwMasked,dwMidSvg,dwNoFrame,dwNoMax,dwNoMin,dwNum,dwObjFires,
+  dwObjSvg,dwP,dwPaintGeo,dwPaintObj,dwPer,dwPlan,dwPolyOf,dwPolySvg,dwPrevHtml,dwPropsPatch,dwPtab,dwPtabSet,dwPtsOf,
+  dwPv,dwPwText,dwRange,dwRebase,dwRefresh,dwRevert,dwRng,dwRoot,dwRoRefuse,dwRun,dwSaved,dwScene,dwSceneCache,
+  dwSceneInner,dwSceneSvg,dwSec,dwSensDef,dwSensUi,dwSet,dwSide,dwSig,dwSilSvg,dwSizeHtml,dwSoon,dwStateHtml,dwSteps,
+  dwStripHtml,dwSubBack,dwSubCreate,dwSubCtx,dwSubDel,dwSubFromUnit,dwSubHost,dwSubMenu,dwSubNew,dwSubOf,dwSubOkKey,
+  dwSubOkLoad,dwSubOkOf,dwSubOn,dwSubPick,dwSubProps,dwSubsEnsure,dwSubsOk,dwSubStep,dwSubToolDrop,dwSubTreeDel,
+  dwSubTreeOn,dwSubUnits,dwSubX,dwSync,dwThumb,dwVcProps,dwVcSec,dwWhenList,dwWhy,dwXY,facetHit,facetRowsHtml,
+  isSubdetKind,listsTabHtml,LST_COMBO_MS,LST_KINDS,LST_LAT,LST_PL,LST_SRC,LST_T,lstById,lstComboFetch,lstComboRows,
+  lstCount,lstEnsure,lstEnt,lstEntGet,lstEntLast,lstEntNm,lstEntOne,lstEntPath,lstEntriesCard,lstEntriesSrv,lstEntRow,
+  lstEntryOpts,lstEntText,lstKindOfDet,lstKindSet,lstNum,lstOf,lstOn,lstPick,lstPlateKeys,lstRowHtml,lstStore,
+  lstUsers,lstWhen,META_BASE,META_DEF,META_DRAFT,META_LBL,META_UNIT,metaDiffRows,metaDrop,metaPatch,metaQs,metaRebase,
+  metaSaved,metaVal,nn,NN_FILES,NN_PROC,NN_STDK,nnBase,nnCommit,nnD,nnDiffRows,nnFile,nnInit,nnPickText,nnProblem,
+  nnProcName,nnRevert,nnS,nnSlotOf,recExtList,recExtName,scopeBlockHtml,treeDetKinds};

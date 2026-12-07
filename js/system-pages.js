@@ -560,9 +560,50 @@ function licToggle(key,kid){
   licOpen.add(key);
   const L=licKeys().find(x=>x.id===kid),need=(L?L.doms:[]).filter(d=>!licOwn[d.id]);
   const n=licLoadN;
-  if(need.length)Promise.all(need.map(d=>API.get("/licenses",{domainId:d.id}).then(r=>{if(n!==licLoadN)return;licOwn[d.id]=Object.fromEntries(r.items.map(x=>[x.kind,{owners:x.owners||[],total:x.ownersTotal??(x.owners||[]).length}]))},
+  if(need.length)Promise.all(need.map(d=>API.get("/licenses",{domainId:d.id}).then(r=>{if(n!==licLoadN)return;licOwn[d.id]=licOwnRows(r)},
     ()=>{if(n===licLoadN)licOwn[d.id]={}}))).then(licOwnNames).then(licRepaint);
   sysUI();
+}
+// Строка функции в домене: owners и total (ownersTotal) — кто занимает; used и cap — занято и сколько можно в домене (cap null — без предела)
+function licOwnRows(r){
+  return Object.fromEntries(r.items.map(x=>[x.kind,{owners:x.owners||[],total:x.ownersTotal??(x.owners||[]).length,used:x.used,cap:x.total==null?null:x.total,name:x.label?textOf(x.label):""}]));
+}
+// ── Лицензии детекторов (пункт C19) ──
+// Семейство детектора → функция ключа: правило сервера (api/BACKEND.md, «Лицензии детекторов»), контракт его не отдаёт.
+// Семейства, которого здесь нет, лицензия не касается. Кто занимает функцию, называет сервер: owners домена
+const LIC_DET_FEAT={lpr:"lpr",linecross:"videoAnalytics",abandoned:"videoAnalytics",disappeared:"videoAnalytics",crowd:"videoAnalytics",privacy:"privacyMasking"};
+const licOwnAsk=new Set(),licOwnAt={};
+// Владельцы меняются без действий с ключами: детектор создали, удалили, сменили семейство. Поэтому экран детекторов
+// перечитывает владельцев домена, когда прочтённым больше LIC_OWN_TTL мс; пока ответа нет, остаются прежние
+const LIC_OWN_TTL=30000;
+let licOwnPaintQ=false;
+// Ответы доменов приходят порознь — экран перерисовывается один раз за кадр
+function licOwnPaint(){if(licOwnPaintQ)return;licOwnPaintQ=true;requestAnimationFrame(()=>{licOwnPaintQ=false;licRepaintAll()})}
+// Владельцев функций домена читают раз на домен (кэш licOwn общий со страницей ключей) и снова — после LIC_OWN_TTL.
+// Имена владельцев здесь не нужны: детектору хватает uid. Не прочли — строки домена нет, и ложной тревоги нет
+function licOwnEnsure(domId){
+  if(!domId||licOwnAsk.has(domId)||!can("listLicenses"))return;
+  if(licOwn[domId]&&licOwnAt[domId]&&Date.now()-licOwnAt[domId]<LIC_OWN_TTL)return;
+  if(licOwn[domId]&&!licOwnAt[domId]){licOwnAt[domId]=Date.now();return}
+  licOwnAsk.add(domId);
+  const n=licLoadN;
+  API.get("/licenses",{domainId:domId}).then(r=>{if(n===licLoadN){licOwn[domId]=licOwnRows(r);licOwnAt[domId]=Date.now()}},()=>{if(n===licLoadN&&!licOwn[domId])licOwn[domId]={};licOwnAt[domId]=Date.now()})
+    .then(()=>{licOwnAsk.delete(domId);licOwnPaint()});
+}
+// Функция ключа, которую занимает детектор d, и её строка в домене. null — детектор лицензии не занимает; row null — строки ещё нет
+function licDetInfo(d){
+  const code=LIC_DET_FEAT[DET_KIND_CODE[d.kind]||d.kind];
+  if(!code)return null;
+  const dom=nodeDomainId(d);if(!dom)return null;
+  licOwnEnsure(dom);
+  const row=licOwn[dom]?.[code]||null;
+  return{code,dom,row,wait:!row&&licOwnAsk.has(dom),name:row?.name||licFeatName(code)};
+}
+// Без лицензии: в строке домена заняты все лицензии, а детектора среди владельцев нет. Список владельцев обрезан — за его границей молчим
+function licDetNo(d){
+  if(d.enabled===false)return false;
+  const r=licDetInfo(d)?.row;
+  return!!r&&r.cap!=null&&r.used>=r.cap&&r.total<=r.owners.length&&!r.owners.includes(d.id);
 }
 // Имена владельцев, которых нет в дереве (СКУД, детекторы): GET /units?ids — частями по idsMax
 function licOwnNames(){
@@ -976,10 +1017,10 @@ onReg({cloudConnect,cloudOff,cloudSet,cloudSite,cloudTok,cloudTokKey,cloudUrl,cl
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {app,domainFilter,domainFilterSet,i18n,locName,logFilt,lu,onEv,onReg,onStart,open,OPT_GROUPS,sel,selSet,
   statusFilts,sys,sysOpts,tab,tabSet,WIZ} from "./boot.js";
-import {API,can,domains,handOf,handScreen,hwApplyUnit,hwVer,kindProps,KINDS,kindText,LIM,nodeKind,propLabel,textOf,
-  unitRec,unitsAll,unitsByIds,unitsStepsNow,wizKind} from "./data-kinds.js";
+import {API,can,DET_KIND_CODE,domains,handOf,handScreen,hwApplyUnit,hwVer,kindProps,KINDS,kindText,LIM,nodeKind,
+  propLabel,textOf,unitRec,unitsAll,unitsByIds,unitsStepsNow,wizKind} from "./data-kinds.js";
 import {problemText,unitProps} from "./schema-forms.js";
-import {accPolicy,accPolicySet,clockText} from "./system-model.js";
+import {accPolicy,accPolicySet,clockText,nodeDomainId} from "./system-model.js";
 import {cam,find,refEvents,walkAll} from "./automation-server.js";
 import {applyFiltersFromState,askConfirm,escHtml,goApp,hlText,mainHd,matchesText,qval,renderDomainMenu,
   toast} from "./nav-toasts.js";
@@ -1005,11 +1046,12 @@ import {cbx,CBX_MIN} from "./long-list.js";
 export {CLOUD_STUB,CLOUD_URL,cloudCard,cloudChip,cloudConnect,cloudForm,cloudOf,cloudOff,cloudProxyText,cloudSet,
   cloudSite,cloudSt,cloudTok,cloudTokKey,cloudUI,cloudUrl,cloudUrlKey,cloudUrlNorm,flashSetting,kbActName,kbBind,
   kbCapOff,kbCapStop,kbCatalog,kbDefault,kbErrText,kbFill,kbNode,kbOnKey,kbPlanRows,kbS,kbSame,kbWizFields,kbWizKind,
-  kbWizModel,kbWizNameDef,kbWizOn,kbWizRead,LIC_FEATS,LIC_KEYS,LIC_LABELS,LIC_NAMES,LIC_PRODUCTS,licBar,licCard,
-  licData,licDays,licDelKey,licDomList,licDomRow,licDoms,licDomSig,licDomUse,licDownload,licEdChip,licErrText,
-  licFeatName,licFeatOrder,licFeatRow,licFromApi,licGoKey,licIssues,licKeyName,licKeyOf,licKeys,licKeysErr,
-  licKeysLoad,licKeysP,licKeysPSet,licKeysRetry,licKeysSt,licKeysStSet,licLimObj,licLoadKey,licLoadN,licOpen,licOwn,
-  licOwnHtml,licOwnNames,licPatchBody,licRepaint,licRepaintAll,licRestore,licRmAll,licRmDom,licRmHtml,licSaveFile,
+  kbWizModel,kbWizNameDef,kbWizOn,kbWizRead,LIC_DET_FEAT,LIC_FEATS,LIC_KEYS,LIC_LABELS,LIC_NAMES,LIC_OWN_TTL,
+  LIC_PRODUCTS,licBar,licCard,licData,licDays,licDelKey,licDetInfo,licDetNo,licDomList,licDomRow,licDoms,licDomSig,
+  licDomUse,licDownload,licEdChip,licErrText,licFeatName,licFeatOrder,licFeatRow,licFromApi,licGoKey,licIssues,
+  licKeyName,licKeyOf,licKeys,licKeysErr,licKeysLoad,licKeysP,licKeysPSet,licKeysRetry,licKeysSt,licKeysStSet,
+  licLimObj,licLoadKey,licLoadN,licOpen,licOwn,licOwnAsk,licOwnAt,licOwnEnsure,licOwnHtml,licOwnNames,licOwnPaint,
+  licOwnPaintQ,licOwnRows,licPatchBody,licRepaint,licRepaintAll,licRestore,licRmAll,licRmDom,licRmHtml,licSaveFile,
   licShowCams,licShownKeys,licSnap,licSnapOne,licSnapVer,licStateChip,licSync,licToggle,licTot,licUI,licUndel,
   licWrite,licWzActivate,licWzApply,licWzDom,licWzDomQ,licWzGo,licWzLim,licWzNoLim,licWzOpen,licWzPick,licWzRender,
   licWzReq,licWzReqAgain,licWzReqSet,licWzSerial,licWzSet,logOps,logOpsLoad,lw,LW_STEPS,lwChanges,lwDomsHtml,lwKey,
