@@ -1,0 +1,95 @@
+import { useId } from "react";
+import type { Unit, UnitKind } from "../core/api/gen/contract.schemas";
+import { shown } from "../core/draft/draft";
+import { editUnit, useDrafts } from "../core/draft/drafts";
+import { useT } from "../core/i18n/I18n";
+import { useText } from "../core/i18n/useText";
+import { useSystem } from "../core/kinds/SystemProvider";
+import { Commands } from "./Commands";
+import { asFields, entries, tabsOf, type FieldSchema, type Tab } from "./schema";
+import { SchemaFields } from "./SchemaFields";
+import { StateCard } from "./StateCard";
+
+/** Вкладки карточки по схеме. */
+export const schemaTabs = (schema: FieldSchema): Tab[] => tabsOf(entries(schema));
+const ENABLED = "enabled";
+
+/** Карточка объекта по схеме вида: поля, команды, состояние. Вид незнакомый — только просмотр. */
+export function SchemaCard({ unit, schema, tab }: { unit: Unit; schema: FieldSchema; tab: string }) {
+  const t = useT();
+  const text = useText();
+  const { kinds, can } = useSystem();
+  const kind = kinds.get(unit.kind);
+  const locked = !kind || !can("patchUnit");
+  const tabs = schemaTabs(schema);
+  const current = tabs.find((x) => x.id === tab) ?? tabs[0];
+  if (!current) return null;
+  const first = current === tabs[0];
+  const canRename = first && !locked && kind.capabilities?.includes("rename") === true;
+  return (
+    <>
+      {first && <KindNote unit={unit} kind={kind} />}
+      {current.groups.map(({ label, fields }, i) => {
+        // «Включён» — первым в первой карточке, до имени (docs/design-rules.md)
+        const lead = i === 0 && canRename;
+        const enabled = lead ? fields.filter(([name]) => name === ENABLED) : [];
+        const rest = fields.filter((f) => !enabled.includes(f));
+        return (
+          <section className="card" key={label?.key ?? label?.text ?? ""}>
+            <div className="ch">{text(label ?? undefined) || t("card.params")}</div>
+            <div className="cb">
+              <div className="g g-form">
+                <SchemaFields unit={unit} schema={schema} fields={enabled} locked={locked} />
+                {lead && <NameField unit={unit} />}
+                <SchemaFields unit={unit} schema={schema} fields={rest} locked={locked} />
+                {!lead && !fields.length && <span className="sub">{t("card.noFields")}</span>}
+              </div>
+            </div>
+          </section>
+        );
+      })}
+      {first && kind && <Commands unit={unit} kind={kind} />}
+      {first && <StateCard unit={unit} schema={asFields(kind?.statusSchema)} />}
+    </>
+  );
+}
+
+function KindNote({ unit, kind }: { unit: Unit; kind: UnitKind | undefined }) {
+  const t = useT();
+  const text = useText();
+  const { plugin, pluginVersion } = kind?.origin ?? {};
+  const name = [plugin, pluginVersion].filter(Boolean).join(" ");
+  return (
+    <div className="nt">
+      {t("card.kind")}: <b>{text(kind?.label) || unit.kind}</b>
+      {name && ` · ${t("card.plugin", { name })}`}
+      {!kind && ` · ${t("card.noKind")}`}
+    </div>
+  );
+}
+
+/** Имя объекта: правка — в черновик. */
+export function NameField({ unit }: { unit: Unit }) {
+  const t = useT();
+  const { kinds } = useSystem();
+  const maxLength = kinds.get(unit.kind)?.nameSchema?.maxLength;
+  const id = useId();
+  const draft = useDrafts((s) => s.drafts[unit.uid]);
+  const bad = useDrafts((s) => s.errors[unit.uid])?.some((e) => e.field === "/name") === true;
+  const value = shown(unit, draft, ["name"]);
+  return (
+    <div>
+      <label htmlFor={id}>{t("card.name")}</label>
+      <input
+        id={id}
+        type="text"
+        className={bad ? "bad sf-bad" : undefined}
+        maxLength={maxLength}
+        value={typeof value === "string" ? value : ""}
+        onChange={(e) => {
+          editUnit(unit, ["name"], e.target.value);
+        }}
+      />
+    </div>
+  );
+}

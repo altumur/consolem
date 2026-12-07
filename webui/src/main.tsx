@@ -3,12 +3,14 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "../../css/app.css";
 import "../../assets/one-psim/bridge.css";
+import { theme } from "./ui/theme";
 import { App } from "./shell/App";
 
 // Чтение свежее, пока поток не скажет иного; повторяет только запуск бэкенда (core/api/request.ts)
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: Infinity, retry: false, refetchOnWindowFocus: false } },
 });
+theme.restore();
 const root = document.getElementById("root");
 if (!root) throw new Error("Нет #root в index.html");
 createRoot(root).render(

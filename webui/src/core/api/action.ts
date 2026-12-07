@@ -5,11 +5,11 @@ import { ApiError } from "./problem";
  * Ответ пришёл (любой) или изменилось тело — следующий запрос с новым ключом.
  */
 export function createAction<B extends object, R>(
-  run: (body: B & { idempotencyKey: string }) => Promise<R>,
+  run: (body: Omit<B, "idempotencyKey"> & { idempotencyKey: string }) => Promise<R>,
   newKey: () => string = () => crypto.randomUUID(),
 ) {
   let pending: { text: string; key: string } | null = null;
-  return async (body: B): Promise<R> => {
+  return async (body: Omit<B, "idempotencyKey">): Promise<R> => {
     const text = JSON.stringify(body);
     const key: string = pending?.text === text ? pending.key : newKey();
     pending = { text, key };

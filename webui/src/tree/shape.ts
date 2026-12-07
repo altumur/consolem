@@ -34,8 +34,15 @@ export function treeShape(
       k["x-ui-category"]?.some((c) => (c.view as string | undefined) === view) ? [k.kind] : [],
     );
 
+  const inView = (node: TreeNode, view: string) =>
+    kinds
+      .get(node.kind)
+      ?.["x-ui-category"]?.some((c) => c.view === view && (!c.subtype || c.subtype === node.unit?.subtype)) === true;
+
   function shows(node: TreeNode, parent: TreeNode | null): boolean {
     if (kinds.get(node.kind)?.shape === "document") return false;
+    // Службы — в своей группе
+    if (parent?.kind === "nofolder" && slice === "all" && inView(node, "sys")) return false;
     // Начинка устройства идёт за ним
     if (!views || isPlace(node) || (parent && !isPlace(parent))) return true;
     const category = kinds.get(node.kind)?.["x-ui-category"];

@@ -1,0 +1,135 @@
+import { Combobox } from "@base-ui/react/combobox";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useDeferredValue, useState } from "react";
+import { useT } from "../core/i18n/I18n";
+import { listUnits } from "../core/api/gen/contract";
+import { Icon } from "../ui/Icon";
+import type { FieldSchema } from "./schema";
+import { refOf } from "./schema";
+
+interface Choice {
+  uid: string;
+  name: string;
+}
+interface Props {
+  schema: FieldSchema;
+  id: string;
+  /** uid выбранных; у одиночного — не больше одного */
+  value: string[];
+  multiple: boolean;
+  bad: boolean;
+  self: { uid: string; domainId: string | null } | null;
+  onChange: (value: string[]) => void;
+}
+
+/** Ссылка на объекты x-ref: поиск по серверу, весь перечень сюда не читаем. */
+export function RefField({ schema, id, value, multiple, bad, self, onChange }: Props) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const q = useDeferredValue(typed.trim());
+  const ref = refOf(schema);
+  const found = useQuery({
+    queryKey: ["ref", ref, self?.domainId, q],
+    enabled: open,
+    placeholderData: keepPreviousData,
+    staleTime: 10_000,
+    queryFn: () =>
+      listUnits({
+        limit: 100,
+        ...(ref?.implements && { implements: ref.implements.join(",") }),
+        ...(ref?.kinds && { kind: ref.kinds.join(",") }),
+        ...(ref?.scope === "domain" && self?.domainId && { domainId: self.domainId }),
+        ...(q && { q }),
+      }),
+  });
+  const names = useNames(value);
+  const chosen: Choice[] = value.map((uid) => ({ uid, name: names.get(uid) ?? uid }));
+  const list = (found.data?.items ?? []).filter((u) => u.uid !== self?.uid).map(({ uid, name }) => ({ uid, name }));
+  const common = {
+    items: list,
+    filter: null,
+    open,
+    onOpenChange: setOpen,
+    onInputValueChange: setTyped,
+    itemToStringLabel: (c: Choice) => c.name,
+    isItemEqualToValue: (a: Choice, b: Choice) => a.uid === b.uid,
+  };
+  const popup = (
+    <Combobox.Portal>
+      <Combobox.Positioner sideOffset={4} style={{ zIndex: 70 }}>
+        <Combobox.Popup className="cbx" style={{ position: "static", width: "var(--anchor-width)" }}>
+          <Combobox.Input className="cbx-q" placeholder={t("ui.searchInList")} />
+          <Combobox.Empty className="cbx-n">
+            {found.isFetching ? t("common.loading") : t("common.nothing")}
+          </Combobox.Empty>
+          <Combobox.List className="cbx-l">
+            {(c: Choice) => (
+              <Combobox.Item key={c.uid} value={c} className="cbx-o">
+                {c.name}
+              </Combobox.Item>
+            )}
+          </Combobox.List>
+        </Combobox.Popup>
+      </Combobox.Positioner>
+    </Combobox.Portal>
+  );
+  const trigger = (
+    <Combobox.Trigger id={id} className={bad ? "dev-tpl-btn bad sf-bad" : "dev-tpl-btn"}>
+      <span className="dev-tpl-val">{chosen.map((c) => c.name).join(", ") || "—"}</span>
+    </Combobox.Trigger>
+  );
+  if (multiple)
+    return (
+      <Combobox.Root
+        {...common}
+        multiple
+        value={chosen}
+        onValueChange={(next: Choice[]) => {
+          onChange(next.map((c) => c.uid));
+        }}
+      >
+        {trigger}
+        {popup}
+      </Combobox.Root>
+    );
+  return (
+    <div className="gb-in">
+      <Combobox.Root
+        {...common}
+        value={chosen[0] ?? null}
+        onValueChange={(next: Choice | null) => {
+          onChange(next ? [next.uid] : []);
+        }}
+      >
+        {trigger}
+        {popup}
+      </Combobox.Root>
+      {value.length > 0 && (
+        <button
+          type="button"
+          className="btn s"
+          aria-label={t("common.clear")}
+          onClick={() => {
+            onChange([]);
+          }}
+        >
+          <Icon name="x" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Имена объектов по uid; чего нет или не видно — нет и в ответе. */
+export function useNames(uids: string[]): ReadonlyMap<string, string> {
+  const ids = uids.join(",");
+  const { data } = useQuery({
+    queryKey: ["names", ids],
+    enabled: ids !== "",
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+    queryFn: async () => (await listUnits({ ids })).items.map((u) => [u.uid, u.name] as const),
+  });
+  return new Map(data);
+}

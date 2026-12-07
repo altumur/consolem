@@ -1,0 +1,180 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { createAction } from "../core/api/action";
+import { runUnitAction } from "../core/api/gen/contract";
+import type {
+  ActionDescriptor,
+  Operation,
+  ProblemError,
+  Unit,
+  UnitActionRequest,
+  UnitActionResult,
+  UnitKind,
+} from "../core/api/gen/contract.schemas";
+import { ApiError } from "../core/api/problem";
+import { finished } from "../core/draft/apply";
+import { useT } from "../core/i18n/I18n";
+import { useProblemText } from "../core/i18n/useProblemText";
+import { useText } from "../core/i18n/useText";
+import { useSystem } from "../core/kinds/SystemProvider";
+import { unitKey } from "../core/units/queries";
+import { Button } from "../ui/Button";
+import { Dialog } from "../ui/Dialog";
+import { toast } from "../ui/toasts";
+import { ParamsForm } from "./ParamsForm";
+import { asFields, defaults, entries } from "./schema";
+import { useValueText } from "./useValueText";
+
+/** Команды, которые дают объекту. Команды только для правил и команды вида сюда не входят. */
+export const unitActions = (kind: UnitKind): ActionDescriptor[] =>
+  (kind.actions ?? []).filter((a) => a["ruleOnly"] !== true && (a.scope ?? ["unit"]).includes("unit"));
+
+export function Commands({ unit, kind }: { unit: Unit; kind: UnitKind }) {
+  const t = useT();
+  const text = useText();
+  const { can } = useSystem();
+  const [asked, setAsked] = useState<ActionDescriptor | null>(null);
+  const run = useRunAction(unit);
+  const list = unitActions(kind);
+  if (!list.length || !can("runUnitAction")) return null;
+  return (
+    <section className="card">
+      <div className="ch">{t("card.commands")}</div>
+      <div className="cb">
+        <div className="hd-act" style={{ flexWrap: "wrap", gap: 6 }}>
+          {list.map((a) => (
+            <Button
+              key={a.id}
+              small
+              onClick={() => {
+                if (a.confirm || entries(asFields(a.params)).length) setAsked(a);
+                else void run(a, {});
+              }}
+            >
+              {text(a.label) || a.id}
+            </Button>
+          ))}
+        </div>
+      </div>
+      {asked && (
+        <CommandDialog
+          unit={unit}
+          action={asked}
+          run={run}
+          onClose={() => {
+            setAsked(null);
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+type Run = (action: ActionDescriptor, params: Record<string, unknown>) => Promise<readonly ProblemError[] | null>;
+
+/** Выполнить команду. null — принята; список — отказы по полям параметров. */
+export function useRunAction(unit: Unit): Run {
+  const t = useT();
+  const text = useText();
+  const valueText = useValueText();
+  const problemText = useProblemText();
+  const client = useQueryClient();
+  const { uid } = unit;
+  return async (action, params) => {
+    const name = text(action.label) || action.id;
+    const call = createAction<UnitActionRequest, UnitActionResult | Operation>((body) =>
+      runUnitAction(uid, action.id, body),
+    );
+    try {
+      const answer = await call(action.params ? { params } : {});
+      if ("result" in answer) {
+        const schema = asFields(action.result);
+        const parts = Object.entries(answer.result).map(([key, v]) => {
+          const field = schema.properties?.[key] ?? {};
+          return `${text(field["x-label"]) || key}: ${valueText(field, v)}`;
+        });
+        toast(parts.length ? `${name}. ${parts.join(", ")}` : t("card.done", { name }));
+        if (answer.unit) client.setQueryData(unitKey(uid), answer.unit);
+      } else {
+        const op = await finished(answer);
+        const failed = op.items.find((i) => i.state === "fail");
+        if (failed) throw new ApiError(422, { code: failed.code ?? "VALIDATION_FAILED", message: "" });
+        toast(t("card.done", { name }));
+      }
+      void client.invalidateQueries({ queryKey: unitKey(uid) });
+      return null;
+    } catch (e) {
+      toast(t("card.runFailed", { name, reason: problemText(e) }));
+      const problem = e instanceof ApiError ? e.problem : null;
+      return problem?.errors ?? (problem?.field ? [problem] : []);
+    }
+  };
+}
+
+function CommandDialog({
+  unit,
+  action,
+  run,
+  onClose,
+}: {
+  unit: Unit;
+  action: ActionDescriptor;
+  run: Run;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const text = useText();
+  const schema = asFields(action.params);
+  const [values, setValues] = useState(() => defaults(schema));
+  const [errors, setErrors] = useState<readonly ProblemError[]>([]);
+  const [count, setCount] = useState("");
+  const [busy, setBusy] = useState(false);
+  const locked = action.confirm?.typeCount === true && count !== "1";
+  const name = text(action.label) || action.id;
+  const start = async () => {
+    setBusy(true);
+    const refused = await run(action, values);
+    setBusy(false);
+    if (refused === null) onClose();
+    else setErrors(refused);
+  };
+  return (
+    <Dialog
+      title={`${name} — «${unit.name}»`}
+      onClose={onClose}
+      foot={
+        <>
+          <Button onClick={onClose}>{t("common.cancel")}</Button>
+          <Button primary busy={busy} disabled={locked} onClick={() => void start()}>
+            {entries(schema).length ? t("card.run") : name}
+          </Button>
+        </>
+      }
+    >
+      <div className="g">
+        <ParamsForm
+          schema={schema}
+          values={values}
+          errors={errors}
+          domainId={unit.domainId ?? null}
+          onChange={setValues}
+        />
+      </div>
+      {action.confirm?.text && <p className="sub">{text(action.confirm.text)}</p>}
+      {action.confirm?.typeCount && (
+        <div className="confirm-count">
+          <label>
+            {t("card.typeCount", { n: 1 })}
+            <input
+              inputMode="numeric"
+              value={count}
+              onChange={(e) => {
+                setCount(e.target.value.trim());
+              }}
+            />
+          </label>
+        </div>
+      )}
+    </Dialog>
+  );
+}

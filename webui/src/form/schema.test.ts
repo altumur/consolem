@@ -1,0 +1,41 @@
+import { expect, test } from "vitest";
+import { defaults, entries, isReadOnly, tabsOf, widgetOf } from "./schema";
+
+test("виджет: объявленный, иначе по типу; незнакомый — только чтение", () => {
+  expect(widgetOf({ type: "string" })).toBe("text");
+  expect(widgetOf({ type: ["integer", "null"] })).toBe("number");
+  expect(widgetOf({ type: "string", writeOnly: true })).toBe("password");
+  expect(widgetOf({ type: "array", items: { "x-ref": { implements: ["a/1"] } } })).toBe("refs");
+  expect(widgetOf({ type: "object", properties: { a: { type: "string" } } })).toBe("group");
+  expect(isReadOnly({ type: "string", "x-ui-widget": "из-будущего" })).toBe(true);
+  expect(isReadOnly({ type: "object" })).toBe(true);
+});
+
+test("задаётся при создании — потом только чтение", () => {
+  expect(isReadOnly({ type: "string", "x-immutable": true })).toBe(true);
+  expect(isReadOnly({ type: "string", "x-immutable": true }, true)).toBe(false);
+});
+
+test("порядок полей, вкладки, скрытые", () => {
+  const list = entries({
+    properties: {
+      b: { type: "string" },
+      a: { type: "string", "x-ui-order": 2, "x-ui-tab": { text: "Сеть" } },
+      c: { type: "string", "x-ui-order": 1 },
+      h: { type: "string", "x-hidden": true },
+    },
+  });
+  expect(list.map(([n]) => n)).toEqual(["c", "a", "b"]);
+  expect(tabsOf(list).map((t) => [t.id, t.groups[0]?.fields.map(([n]) => n)])).toEqual([
+    ["gen", ["c", "b"]],
+    ["sf1", ["a"]],
+  ]);
+});
+
+test("умолчания: без секретов и полей сервера", () => {
+  expect(
+    defaults({
+      properties: { a: { default: 1 }, b: { default: 2, readOnly: true }, c: { default: "x", writeOnly: true } },
+    }),
+  ).toEqual({ a: 1 });
+});

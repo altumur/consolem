@@ -62,7 +62,7 @@ export const test = base.extend<TestFixtures, { stand: Stand }>({
       const res = await fetch(`${stand.url}/test/reset`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fixture: "demo" }),
+        body: JSON.stringify({ fixture: "demo", freezeClock: false }),
       });
       if (!res.ok) throw new Error(`Стенд не сбросился: ${res.status} ${await res.text()}`);
       await page.goto(`${stand.url}/${ui === "old" ? "index.html" : "webui/dist/e2e/index.html"}${query}`);
