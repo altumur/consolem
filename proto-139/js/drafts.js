@@ -332,7 +332,7 @@ function cardFld(el){
 const CARD_PROP={norm:"Нормальное состояние",alarmResetSec:"Время сброса тревоги",overlays:"Камеры титров",overlayFont:"Шрифт титров",overlayFontSize:"Размер шрифта титров",overlayFontHeight:"Высота текста титров",overlayFontStyle:"Начертание титров",overlayColor:"Цвет текста титров",overlayBg:"Цвет фона титров",overlayBgTransparency:"Прозрачность фона титров",
   receiptStartWords:"Слова начала чека",receiptEndWords:"Слова конца чека",receiptSplit:"Как делить строки на чеки",ignoreCase:"Не учитывать регистр слов начала и конца",billsOnly:"Показывать только строки чека",eraseOnEnd:"Убирать строки после конца чека",
   protocol:"Протокол",comPort:"COM-порт",baudRate:"Скорость, бит/с",parity:"Чётность",udpMaxPacket:"Наибольший пакет, байт",encoding:"Кодировка",terminalType:"Тип терминала",parserFile:"Файл парсера",processing:"Обработка строк",timeoutMs:"Таймаут, мс",timeOffsetMs:"Сдвиг времени, мс",retalix:"Касса Retalix",words:"Подсветка слов",
-  decimation:"Прореживание",recordScheduleId:"Расписание записи",retentionDays:"Срок записи, дней",minDepthDays:"Глубина не меньше, дней",audioDeviceId:"Микрофон записи",replicaFrom:"Откуда забирать",size:"Объём",recordMode:"Когда писать",admits:"Принимает записи",zone:"Зона",labels:"Метки",alarmKinds:"Тревожные виды",enabled:"Включено",writeStopped:"Только чтение",rec:"Режим записи",arch:"Архив",archx:"Дополнительные архивы",pre:"Предзапись, с",srvId:"Сервер",
+  decimation:"Прореживание",recordScheduleId:"Расписание записи",retentionDays:"Срок записи, дней",minDepthDays:"Глубина не меньше, дней",audioDeviceId:"Микрофон записи",replicaOnDemand:"Когда забирать",replicaFrom:"Откуда забирать",size:"Объём",recordMode:"Когда писать",admits:"Принимает записи",zone:"Зона",labels:"Метки",alarmKinds:"Тревожные виды",enabled:"Включено",writeStopped:"Только чтение",rec:"Режим записи",arch:"Архив",archx:"Дополнительные архивы",pre:"Предзапись, с",srvId:"Сервер",
   recDets:"Запись по детекторам",replication:"Постоянная репликация",privacyMasks:"Маска приватности",name:"Имя",short:"Короткое имя",ip:"IP",port:"Порт",vendor:"Производитель",model:"Модель",
   days:"Глубина, дней",enc:"Шифрование",storage:"Тип хранения",vols:"Тома",kind:"Тип",sens:"Чувствительность",license:"Лицензия",
   codec:"Кодек",res:"Разрешение",fps:"к/с",stream:"Поток",recordingTarget:"Сервер записи",lat:"Широта",lon:"Долгота",azimuth:"Азимут",user:"Имя пользователя",pass:"Пароль"};
@@ -353,6 +353,7 @@ function cardFmt(k,v){
   if(k==="rec")return i18n(recordModeLabel(v));
   if(k==="recordScheduleId")return SCHEDS.find(s=>s.id===v)?.name||String(v);
   if(k==="audioDeviceId")return locName(find(v)?.n||{name:String(v)});
+  if(k==="replicaOnDemand")return i18n(v?"По запросу":"Всегда");
   if(k==="replicaFrom")return v?locName(archById(v)||{name:v}):i18n("Встроенное хранилище");
   if(k==="recordMode")return i18n(v?ARCH_MODE_RU[v]||v:"Авто");
   if(k==="admits")return v===false?i18n("нет"):i18n("да");
@@ -363,14 +364,14 @@ function cardFmt(k,v){
   // Прототип 124: постоянная репликация встроенного хранилища — строкой плана
   if(k==="privacyMasks"){const c=(v||[]).length;return c?`${c} ${i18n(plural(c,"область|области|областей"))}`:i18n("нет")}
   if(k==="replication"){const r=v||{},a=r.archiveId&&archById(r.archiveId);
-    return[i18n(edgeType(r.mode==="all"?"all":"off").name),a?`«${locName(a)}»`:"",r.speedLimitMbps?`${r.speedLimitMbps} ${i18n("Мбит/с")}`:"",r.excludedCameras?.length?`${i18n("исключено камер")}: ${r.excludedCameras.length}`:""].filter(Boolean).join(", ")}
+    return[i18n(edgeType(r.mode==="all"?"all":"off").name),a?`«${locName(a)}»`:"",r.speedLimitMbps?`${r.speedLimitMbps} ${i18n("Мбит/с")}`:"",r.frameSkip&&r.frameSkip!=="none"?`${i18n("прореживание кадров")}: ${i18n(edgeSkip({replication:r}).name).toLowerCase()}`:"",r.excludedCameras?.length?`${i18n("исключено камер")}: ${r.excludedCameras.length}`:""].filter(Boolean).join(", ")}
   if(k==="zone")return zoneText(v);
   if(Array.isArray(v))return v.length?`${v.length} ${i18n("шт.")}`:"—";
   if(typeof v==="object")return"…";
   return String(v);
 }
 // Что изменилось в строках дополнительных архивов камеры — по архивам и полям, а не «2 шт. → 2 шт.»
-const ARCHX_DIFF_F=[["rec","Когда писать"],["stream","Поток"],["replicaFrom","Откуда забирать"],["pre","Предзапись, с"],["retentionDays","Срок записи, дней"],["minDepthDays","Глубина не меньше, дней"],["decimation","Прореживание"]];
+const ARCHX_DIFF_F=[["rec","Когда писать"],["stream","Поток"],["replicaFrom","Откуда забирать"],["replicaOnDemand","Когда забирать"],["pre","Предзапись, с"],["retentionDays","Срок записи, дней"],["minDepthDays","Глубина не меньше, дней"],["decimation","Прореживание"]];
 function archxDiffText(from,to){
   const a=new Map((from||[]).filter(x=>!x.ro).map(x=>[x.arch,x])),b=new Map((to||[]).filter(x=>!x.ro).map(x=>[x.arch,x]));
   const f=[],t=[],name=id=>`«${locName(archById(id)||{name:String(id)})}»`;
@@ -935,8 +936,8 @@ import {ioCascadeNotes,mvLand,mvRows,periphTestRefresh,recTargetText} from "./vi
 import {POS_PROTO_KEYS,posFmt,posMergeProto,posProtoSet} from "./server-props.js";
 import {SCHEDS} from "./schedules-modes.js";
 import {accGroupRow,accSel,accSelSet} from "./access-roles.js";
-import {autoRulesOn,camRecGaps,camRecRuleBody,camRecRulePlanRows,camRecRulesAfter,camRecRulesDrop,cardSteps,edgeType,
-  FOUND_VOLS,nasKey,nasPathProblem,recordModeLabel,recRuleOwn,volSavedDisk} from "./storage.js";
+import {autoRulesOn,camRecGaps,camRecRuleBody,camRecRulePlanRows,camRecRulesAfter,camRecRulesDrop,cardSteps,edgeSkip,
+  edgeType,FOUND_VOLS,nasKey,nasPathProblem,recordModeLabel,recRuleOwn,volSavedDisk} from "./storage.js";
 import {recKey} from "./device-add.js";
 import {paint} from "./paint.js";
 import {busyIds,busyRefuse,decorateTreeSel} from "./shell.js";

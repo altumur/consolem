@@ -360,7 +360,7 @@ function isRecording(n){return handCam(n)&&!!n.arch&&n.rec&&n.rec!=="none"}
 function camArchs(n){
   if(!n||!handCam(n))return[];
   if(!n.arch)return(n.archx||[]).map(x=>({...x}));
-  return[{arch:n.arch,rec:n.rec||"none",stream:n.stream||"main",main:true,state:n.recordState,reason:n.recordReason,replicaFrom:n.replicaFrom,lag:n.replicaLagSec,retentionDays:n.retentionDays,minDepthDays:n.minDepthDays,pre:n.pre,decimation:n.decimation,depthDays:n.depthDays},...(n.archx||[]).map(x=>({...x}))];
+  return[{arch:n.arch,rec:n.rec||"none",stream:n.stream||"main",main:true,state:n.recordState,reason:n.recordReason,replicaFrom:n.replicaFrom,replicaOnDemand:n.replicaOnDemand,lag:n.replicaLagSec,retentionDays:n.retentionDays,minDepthDays:n.minDepthDays,pre:n.pre,decimation:n.decimation,depthDays:n.depthDays},...(n.archx||[]).map(x=>({...x}))];
 }
 function camWritesTo(n,aid){return camArchs(n).some(x=>x.arch===aid&&x.rec&&x.rec!=="none")}
 // Камеры хранилища: у строки кэша записи нет, поэтому — и то, что прочитано дверью archiveId
