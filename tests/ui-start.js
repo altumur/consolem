@@ -25,7 +25,10 @@ UiCheck(async ({ ok, until }) => {
     ok(await until(() => e.contentWindow?.appReadyDone || e.contentDocument?.querySelector("body > .nt.bk-warn")), "запуск без областей закончился");
     const bad = e.contentDocument.querySelector("body > .nt.bk-warn");
     ok(!bad && e.contentWindow.appReadyDone, "без областей нет ошибки запуска" + (bad ? ": " + bad.textContent : ""));
-    ok(e.contentWindow.appScope.domains.length === 0 && !e.contentWindow.appScope.sel, "областей и выбора нет");
+    // Мост appScope готов позже, чем пуск может закончиться (assets/app-scope.js): имена набора — после appWait().
+    // Без ожидания под нагрузкой (весь check_ui.py) domains через мост ещё undefined
+    if (e.contentWindow.appReadyDone) await e.contentWindow.appWait();
+    ok(e.contentWindow.appScope.domains?.length === 0 && !e.contentWindow.appScope.sel, "областей и выбора нет");
     e.remove();
   }
   ok(!find(null) && !find(undefined), "find без id — объекта нет, не исключение");
