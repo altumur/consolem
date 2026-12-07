@@ -1,0 +1,94 @@
+// Типы из контракта и профилей: pnpm gen пишет src/core/api/gen, pnpm gen:check сравнивает с тем, что лежит.
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { generate } from "orval";
+
+const webui = path.resolve(import.meta.dirname, "..");
+const api = path.resolve(process.env.CONSOLEM_API_DIR ?? path.join(webui, "../api"));
+const real = path.join(webui, "src/core/api/gen");
+const check = process.argv.includes("--check");
+// Пробная папка — рядом с настоящей: в файлах относительный путь к send.ts
+const out = check ? `${real}.check` : real;
+
+// «vms.domain.ptz/1» → VmsDomainPtz1
+const typeName = (id) => id.replace(/(?:^|[./])(\w)/g, (_, c) => c.toUpperCase());
+
+/** Профили как описание OpenAPI: у каждого — свойства объекта и наблюдаемое состояние. Все поля необязательны. */
+function profilesSpec() {
+  const schemas = {};
+  const profiles = fs
+    .readdirSync(path.join(api, "profiles"))
+    .filter((f) => f.endsWith(".json"))
+    .sort()
+    .map((f) => JSON.parse(fs.readFileSync(path.join(api, "profiles", f), "utf8")));
+  for (const p of profiles) {
+    const object = (fields) => ({
+      type: "object",
+      properties: Object.fromEntries(
+        Object.entries(fields ?? {}).map(([k, f]) => [k, { ...f.schema, description: f.meaning }]),
+      ),
+    });
+    schemas[`${typeName(p.id)}Properties`] = { ...object(p.properties), description: `${p.label}: ${p.id}` };
+    schemas[`${typeName(p.id)}Status`] = object(p.status);
+  }
+  const ref = (kind) => ({
+    type: "object",
+    required: profiles.map((p) => p.id),
+    properties: Object.fromEntries(
+      profiles.map((p) => [p.id, { $ref: `#/components/schemas/${typeName(p.id)}${kind}` }]),
+    ),
+  });
+  schemas.ProfileProperties = ref("Properties");
+  schemas.ProfileStatus = ref("Status");
+  return { openapi: "3.1.0", info: { title: "Профили", version: "1" }, paths: {}, components: { schemas } };
+}
+
+fs.rmSync(out, { recursive: true, force: true });
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "consolem-gen-"));
+try {
+  const spec = path.join(tmp, "profiles.json");
+  fs.writeFileSync(spec, JSON.stringify(profilesSpec()));
+  await generate(
+    {
+      input: { target: path.join(api, "openapi.json") },
+      output: {
+        mode: "split",
+        target: path.join(out, "contract.ts"),
+        client: "fetch",
+        urlEncodeParameters: true,
+        override: {
+          mutator: { path: path.join(webui, "src/core/api/send.ts"), name: "send" },
+          fetch: { includeHttpResponseReturnType: false },
+        },
+      },
+    },
+    webui,
+  );
+  await generate(
+    { input: { target: spec }, output: { mode: "split", target: path.join(out, "profiles.ts"), client: "fetch" } },
+    webui,
+  );
+  // Запросов у профилей нет, нужны только типы (profiles.schemas.ts)
+  fs.rmSync(path.join(out, "profiles.ts"), { force: true });
+
+  if (check) {
+    const files = (dir) =>
+      fs.existsSync(dir)
+        ? fs
+            .readdirSync(dir, { recursive: true, withFileTypes: true })
+            .filter((e) => e.isFile())
+            .map((e) => path.relative(dir, path.join(e.parentPath, e.name)))
+        : [];
+    const all = new Set([...files(real), ...files(out)]);
+    const read = (f) => (fs.existsSync(f) ? fs.readFileSync(f, "utf8") : null);
+    const stale = [...all].filter((f) => read(path.join(real, f)) !== read(path.join(out, f)));
+    if (stale.length) {
+      console.error(`Типы устарели (${stale.join(", ")}): контракт или профиль изменились. Запустите pnpm gen.`);
+      process.exitCode = 1;
+    } else console.log("Типы совпадают с контрактом и профилями.");
+  }
+} finally {
+  fs.rmSync(tmp, { recursive: true, force: true });
+  if (check) fs.rmSync(out, { recursive: true, force: true });
+}

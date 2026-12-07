@@ -16,8 +16,10 @@
     "build": "vite build",
     "storybook": "storybook dev -p 6006",
     "storybook:build": "storybook build -o dist/storybook --quiet",
-    "check": "pnpm format:check && pnpm types && pnpm lint && pnpm test && pnpm build",
-    "prepare": "cd .. && webui/node_modules/.bin/husky webui/.husky"
+    "check": "pnpm format:check && pnpm gen:check && pnpm types && pnpm lint && pnpm test && pnpm build",
+    "prepare": "cd .. && webui/node_modules/.bin/husky webui/.husky",
+    "gen": "node tools/gen.mjs",
+    "gen:check": "node tools/gen.mjs --check"
   },
   "lint-staged": {
     "*.{ts,tsx,js,mjs}": [
@@ -43,6 +45,7 @@
     "eslint-plugin-react-hooks": "7.1.1",
     "husky": "9.1.7",
     "lint-staged": "17.7.0",
+    "orval": "8.52.0",
     "prettier": "3.10.2",
     "storybook": "11.0.2",
     "typescript": "6.0.3",
