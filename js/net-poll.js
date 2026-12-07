@@ -433,7 +433,9 @@ import {WZD,wzDrop,wzMem,wzPeek,wzStart} from "./detector-wizard.js";
 import {ioKids,ioKidsCascade,ioKidsReady} from "./video.js";
 import {ruleGuard} from "./rules.js";
 import {pjDeepLink,wizd} from "./journal.js";
-import {openW,paint,srvKey,wd} from "./device-add.js";
+import {openW,wd} from "./add-wizard.js";
+import {srvKey} from "./server-add.js";
+import {paint} from "./paint.js";
 import {busyIds} from "./shell.js";
 export {addContext,allocatedServers,applyDeepLink,bulkCanToggle,canToggleEnabled,clearGearFilters,ctxOpenNewTab,
   DEV_ERR,devErr,devErrIc,devErrText,deviceStatusDotHtml,deviceStatusDotKind,devIsIp,domainFresh,domainLostHtml,

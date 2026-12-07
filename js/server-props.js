@@ -257,7 +257,7 @@ import {listsTabHtml} from "./detectors.js";
 import {ruleUsesFor} from "./rules.js";
 import {licData,licDays,licGoKey,licKeys,licTot} from "./system-pages.js";
 import {eoHtml} from "./storage.js";
-import {paint} from "./device-add.js";
+import {paint} from "./paint.js";
 import {navMark} from "./shell.js";
 export {camArchRowLabel,chipsHtml,EVENT_RU,form,formBase,lagText,lanTabOpen,licCamFeat,licDomRest,licGoAll,
   licGoDomLic,licOfDomain,licPageOn,licShortState,listToggle,listToggled,POS_BOOL,POS_ENUM_RU,POS_PROTO_KEYS,

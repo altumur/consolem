@@ -326,7 +326,7 @@ import {detCreateOpen} from "./detector-wizard.js";
 import {mvCan} from "./video.js";
 import {rulePresetFor} from "./schedules-modes.js";
 import {volDelWhy} from "./storage.js";
-import {paint} from "./device-add.js";
+import {paint} from "./paint.js";
 import {bulkSelNodes,busyRefuse,rcByKey,rcFocusFirst,rcMark,rcNative,rcPoint,rcShow,SEL_IC} from "./shell.js";
 import {delRefuse,isApiDevice,pendingDelHas,toastAction} from "./queue.js";
 export {cancelTreeRename,canRenameShort,canTreeCtx,canTreeCtxAdd,canTreeCtxDelete,commitTreeRename,ctxRename,

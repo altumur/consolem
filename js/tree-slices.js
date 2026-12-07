@@ -719,7 +719,8 @@ import {optPageHits,sysUI} from "./system-pages.js";
 import {wizd} from "./journal.js";
 import {devEventMine,devSearchCheckEnd,wizFoundRow} from "./found-filter.js";
 import {edgeStorage} from "./storage.js";
-import {paint,renderDeviceWizard} from "./device-add.js";
+import {renderDeviceWizard} from "./add-wizard.js";
+import {paint} from "./paint.js";
 export {archDomDone,archDomDoneSet,archDomLoad,archDomRead,archGroupOpen,archGroupPick,archGroupRow,archNoLink,
   archSliceOpen,archTreeRow,archUnlinked,archUnlinkedAsked,archUnlinkedMore,archUnlinkedMoreRow,archUnlinkedRead,
   archUnlinkedRow,arow,AS_NOREC,candRow,detSliceHit,dfrow,discOnEvent,discStart,domainTreeDeviceCount,dwSubLite,

@@ -229,7 +229,7 @@ import {drvChanged} from "../js/devices.js";
 import {optVal,SETTINGS} from "../js/access-groups.js";
 import {kbBind,kbCapOff,kbCatalog,kbDefault,kbFill,kbNode,kbOnKey,kbS,kbSame,optDpLoad,
   optDpSync} from "../js/system-pages.js";
-import {comboHtml} from "../js/device-add.js";
+import {comboHtml} from "../js/combo.js";
 import {busyRefuse} from "../js/shell.js";
 import {pendingDelHas,scheduleDelete} from "../js/queue.js";
 export {KB_FN,kbAssign,kbBtnHtml,kbButtons,kbCapStart,kbClash,kbClear,kbConnHtml,kbCur,kbDelete,kbFixed,kbFlashRow,

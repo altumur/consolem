@@ -996,7 +996,9 @@ import {OPT_OBSERVED,OPT_PAGE_G,optDomStore,optNorm,optSame,optShownDomains,optV
   settingHighlight,settingHighlightSet,SETTINGS} from "./access-groups.js";
 import {logUI,pjActorName,wizd,ws} from "./journal.js";
 import {spBtn} from "./storage.js";
-import {comboHtml,paint,wd} from "./device-add.js";
+import {comboHtml} from "./combo.js";
+import {wd} from "./add-wizard.js";
+import {paint} from "./paint.js";
 import {navMark,opFollow} from "./shell.js";
 import {closeBulkModal} from "./bulk-ops.js";
 import {toastAction} from "./queue.js";

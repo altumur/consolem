@@ -973,8 +973,9 @@ import {ACC_CG,ACC_CT,ACC_IMP,ACC_UD,ACC_WZ,accCat,accCg,accCgRender,accCgSet,ac
   accWz,accWzRender,accWzSet} from "./access-groups.js";
 import {closeWizard,wizd,wizdSet,ws,wsSet} from "./journal.js";
 import {an,AN_STEPS,anSet,renderArchNew} from "./storage.js";
-import {addPlan,DEV_STEPS,OBJ_STEPS,paint,planClear,planHeadOpen,planInDrawer,SRV_STEPS,wizObjGrab,
-  wizObjShow} from "./device-add.js";
+import {addPlan,planClear,planHeadOpen,planInDrawer} from "./device-plan.js";
+import {DEV_STEPS,OBJ_STEPS,SRV_STEPS,wizObjGrab,wizObjShow} from "./add-wizard.js";
+import {paint} from "./paint.js";
 import {blockedId,busyIds,selMode,selModeSet} from "./shell.js";
 import {bulkScopeNodes,closeBulkModal,mkOp,modelOf,openBulkModal,serverNameOf} from "./bulk-ops.js";
 import {bulkRun} from "./assistant.js";

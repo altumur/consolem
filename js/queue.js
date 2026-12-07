@@ -1022,7 +1022,7 @@ import {ruleIdxDrop,ruleUsersOf} from "./rules.js";
 import {logOpsLoad,opRevertToast} from "./system-pages.js";
 import {archForeignReason,archLiveVols,archObjectFiles,camRecRulesAfter,delFilesHtml,delFilesKeep,foundAttachText,
   ipsrvCameras,keepFilesOpt,recordModeLabel,volSpec,volToUnit} from "./storage.js";
-import {paint} from "./device-add.js";
+import {paint} from "./paint.js";
 import {afterSelChange,blockedId,bulkPeekSet,busyIds,opFollow,selModeSet} from "./shell.js";
 import {bulkChanges,bulkDraftSet,bulkKinds,bulkScopeFlip,bulkScopeSnap,bulkSolo,canFolder,closeBulkModal,cpKind,
   downloadText,mkOp,modelOf,openBulkModal,opFail,serverNameOf} from "./bulk-ops.js";

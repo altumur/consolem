@@ -1313,8 +1313,11 @@ import {optVal,SETTINGS} from "./access-groups.js";
 import {initDeviceWizard,stopDeviceSearch,wizd,wizdSet} from "./journal.js";
 import {hasLinkedArchive,refreshDeviceSearch,setDeviceSearchWhere} from "./found-filter.js";
 import {edgeOn,ipsrvCameras,recEdge,rw} from "./storage.js";
-import {catalogModels,comboArchHtml,comboGroupHtml,comboModelHtml,comboVendorHtml,devPassToggleBtn,foundRecordOptions,
-  GEO_LIM,isRtspVendor,modelNoAddr,paint,planInDrawer,planOpen,wd,wizStepGo} from "./device-add.js";
+import {catalogModels,devPassToggleBtn,foundRecordOptions,GEO_LIM,isRtspVendor,modelNoAddr} from "./device-add.js";
+import {comboArchHtml,comboGroupHtml,comboModelHtml,comboVendorHtml} from "./combo.js";
+import {planInDrawer,planOpen} from "./device-plan.js";
+import {wd,wizStepGo} from "./add-wizard.js";
+import {paint} from "./paint.js";
 import {serverNameOf} from "./bulk-ops.js";
 import {opKey} from "./queue.js";
 import {CBX_MIN} from "./long-list.js";

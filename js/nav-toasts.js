@@ -1107,7 +1107,9 @@ import {accGo,accGroupsAll,accLoad,accRoles,accRoleUsers,accShown,accUserFind,ac
 import {accCats,settingHighlightSet,SETTINGS} from "./access-groups.js";
 import {logGo,pjRes,wizd} from "./journal.js";
 import {toggleDeviceFiltPop} from "./found-filter.js";
-import {addSplitMenu,deviceIdentifierValue,isGbtVendor,modelNoCreds,paint,renderDeviceWizard} from "./device-add.js";
+import {deviceIdentifierValue,isGbtVendor,modelNoCreds} from "./device-add.js";
+import {addSplitMenu,renderDeviceWizard} from "./add-wizard.js";
+import {paint} from "./paint.js";
 import {bulkActive,bulkPeek,bulkPeekSet,rcCloseMark,selMode,selModeSet,setSelMode} from "./shell.js";
 import {bulkOpenMenuAt,closeBulkModal} from "./bulk-ops.js";
 import {asstClose,asstDockOpen,asstFromSearch,asstHist,asstHistToggle,PROMPT,promptPanel} from "./assistant.js";

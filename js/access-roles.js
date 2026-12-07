@@ -2386,7 +2386,7 @@ import {accBoth,accCat,accCatPwd,accCats,accCatsUI,accCatUI,accCheckUI,accCmpUI,
   accEmailIssue,accGenPwd,accGmBar,accGmO,accGRoleChips,accGroupUI,accGSel,accGUntilText,accIssues,accPlanGroups,
   accPwdFieldHtml,accPwdIssue,accPwdRulesHtmlOf,accSrcChip,accSyncHtml,accUGDiff,accUGroupsUI,accUGroupUI,
   accViaHtml} from "./access-groups.js";
-import {paint} from "./device-add.js";
+import {paint} from "./paint.js";
 import {navMark,rcCloseMark} from "./shell.js";
 import {closeBulkModal,openBulkModal} from "./bulk-ops.js";
 import {pendingDelHas,scheduleDelete} from "./queue.js";

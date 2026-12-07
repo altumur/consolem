@@ -105,7 +105,7 @@ import {paintMain,renderTree} from "./tree.js";
 import {treeCntHtml} from "./tree-rows.js";
 import {plural} from "./pager.js";
 import {accFlash} from "./access-roles.js";
-import {paint} from "./device-add.js";
+import {paint} from "./paint.js";
 import {navMark} from "./shell.js";
 export {learnCount,learnCrumbs,learnFromHash,learnLink,learnMins,learnOpen,learnParse,learnPlay,learnPlayBtn,learnSel,
   learnSelect,learnSelSet,learnShown,learnTitle,learnToggle,learnTopics,learnTree,learnUI,treeLearn};

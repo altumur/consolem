@@ -1538,7 +1538,7 @@ import {ACC_DEFS,accApplying,accClassOfUnit,accFlash,accKeys,accKeysLoad,accLast
 import {kbErrText,kbPlanRows} from "./system-pages.js";
 import {devErrSentence} from "./found-filter.js";
 import {edgeOnEvent,ipsrvCameras,rwReload} from "./storage.js";
-import {paint,paintTreeSoon} from "./device-add.js";
+import {paint,paintTreeSoon} from "./paint.js";
 import {busyHit,busyIds} from "./shell.js";
 import {closeBulkModal,openBulkModal} from "./bulk-ops.js";
 import {bq,promptClock,promptEvent,promptsDrop,promptsLoad} from "./assistant.js";

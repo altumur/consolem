@@ -1540,7 +1540,7 @@ import {accFlash,accGroupRow,accMemSel,accMenuClose,accSel,accSelMeSet,accSelSet
 import {accGSel} from "./access-groups.js";
 import {kbCapOff,kbS} from "./system-pages.js";
 import {treeLog} from "./journal.js";
-import {paint} from "./device-add.js";
+import {paint} from "./paint.js";
 import {bulkActive,bulkPeek,bulkPeekSet,bulkSelKey,decorateTreeSel,navRecord,renderSelBar,selMode,selModeSet,
   tsFixInd} from "./shell.js";
 import {bulkScopeFlip,bulkScopeSnap,bulkSolo} from "./bulk-ops.js";

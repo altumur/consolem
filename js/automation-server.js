@@ -977,7 +977,9 @@ import {localStamp,ME_SERVER} from "./access-roles.js";
 import {closeWizard,wizd} from "./journal.js";
 import {refRecModesSet} from "./found-filter.js";
 import {ipsrvCameras} from "./storage.js";
-import {modelCondMemo,modelMemo,paint,wd} from "./device-add.js";
+import {modelCondMemo,modelMemo} from "./device-add.js";
+import {wd} from "./add-wizard.js";
+import {paint} from "./paint.js";
 import {opKey} from "./queue.js";
 export {ACFA_NODE_IDS,ACT_IN,ACT_NUM,ACT_OUT,actCatFields,addToDomain,ARCH_STORAGE,archStorages,askFingerprints,
   AUTO_KINDS,AUTO_PEND,autoDirty,autoEvent,autoFlush,autoFull,autoFullP,autoLoad,autoNum,autoRef,autoRefLists,

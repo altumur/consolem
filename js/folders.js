@@ -856,7 +856,9 @@ import {colHandleHtml,colResetHtml,colTblCls,colTblStyle,colThStyle,DEV_COLS,DEV
 import {detToCam,facetHit,facetRowsHtml} from "./detectors.js";
 import {dc,DC_V,dcVirtHit,dcVirtNode,dcZoneSet,dz,dzOn,renderDetCreate} from "./detector-wizard.js";
 import {accFlash,flashKeepFor} from "./access-roles.js";
-import {faLoaded,folderAddBtn,paint} from "./device-add.js";
+import {faLoaded} from "./device-plan.js";
+import {folderAddBtn} from "./add-wizard.js";
+import {paint} from "./paint.js";
 import {bulkPeekSet,bulkSelNodes,busyRefuse,tsBanner,tsChk,tsFixInd,tsHead,tsOn,tsSet} from "./shell.js";
 import {bulkOpenMenuAt,bulkScopeFlip,bulkScopeSnap,cpKind,KIND_PLURAL,modelOf,serverNameOf} from "./bulk-ops.js";
 import {pendingDelHas,scheduleDelete,toastAction} from "./queue.js";

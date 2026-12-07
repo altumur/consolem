@@ -1716,7 +1716,9 @@ import {ruleIdxDrop} from "./rules.js";
 import {accFlash} from "./access-roles.js";
 import {optVal,SETTINGS} from "./access-groups.js";
 import {optText} from "./system-pages.js";
-import {combo,COMBO_MAX,comboRender,openW,paint} from "./device-add.js";
+import {combo,COMBO_MAX,comboRender} from "./combo.js";
+import {openW} from "./add-wizard.js";
+import {paint} from "./paint.js";
 import {afterSelChange,blockedId,bulkActive,bulkPeekCrumbHtml,bulkPeekSet,busyRefuse,navMark,rcMark,rcShow,selMode,
   selModeSet,tsBanner,tsChk,tsHead,tsOn} from "./shell.js";
 import {bulkScopeFlip,bulkScopeSnap,mkOp,modelOf,openBulkModal,serverNameOf} from "./bulk-ops.js";

@@ -938,7 +938,8 @@ import {SCHEDS} from "./schedules-modes.js";
 import {accGroupRow,accSel,accSelSet} from "./access-roles.js";
 import {autoRulesOn,camRecGaps,camRecRuleBody,camRecRulePlanRows,camRecRulesAfter,camRecRulesDrop,cardSteps,edgeType,
   FOUND_VOLS,nasKey,nasPathProblem,recordModeLabel,recRuleOwn,volSavedDisk} from "./storage.js";
-import {paint,recKey} from "./device-add.js";
+import {recKey} from "./device-add.js";
+import {paint} from "./paint.js";
 import {busyIds,busyRefuse,decorateTreeSel} from "./shell.js";
 import {closeBulkModal,mkOp,openBulkModal} from "./bulk-ops.js";
 import {bq} from "./assistant.js";

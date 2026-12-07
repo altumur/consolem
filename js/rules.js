@@ -2935,7 +2935,8 @@ import {ruleChainHtml,ruleFromDevice,ruleGoApp,ruleHist,ruleHistCard,ruleIdleNot
 import {ACC_ME,accFlash,accRoles,localStamp,stampIso} from "./access-roles.js";
 import {LOG_ROWS} from "./journal.js";
 import {detKindRu,edgeLoad,edgeLoadAll,edgeLoadSet,edgeRepActs,recEdge,rw} from "./storage.js";
-import {comboHtml,paint} from "./device-add.js";
+import {comboHtml} from "./combo.js";
+import {paint} from "./paint.js";
 import {closeBulkModal,openBulkModal,serverNameOf} from "./bulk-ops.js";
 import {promptNow} from "./assistant.js";
 import {opKey,pendingDel,pendingLabel,pendingLeft,removeToastAction,toastAction} from "./queue.js";

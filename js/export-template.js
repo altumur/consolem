@@ -543,7 +543,7 @@ import {plural} from "./pager.js";
 import {form} from "./server-props.js";
 import {OPT_OBSERVED,optSame,optShownDomains} from "./access-groups.js";
 import {flashSetting,optDpLoad,optPaint,optScopeLine} from "./system-pages.js";
-import {paint} from "./device-add.js";
+import {paint} from "./paint.js";
 import {busyRefuse} from "./shell.js";
 import {asstFileSize,bulkBusyGuard} from "./assistant.js";
 import {confirmDeleteNodes,pendingDelHas,scheduleDelete} from "./queue.js";

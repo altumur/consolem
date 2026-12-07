@@ -404,8 +404,9 @@ import {ruleUsesFor} from "../js/rules.js";
 import {recModes} from "../js/found-filter.js";
 import {archChoicesFor,archChoicesNote,camRecModeSet,camReplicaSync,edgeStorage,edgeStorageCardHtml,ipsrvCameras,
   recordModeLabel} from "../js/storage.js";
-import {catalogModels,comboModelHtml,comboVendorHtml,deviceIdentifierValue,devPassToggleBtn,isRtspVendor,
-  paint} from "../js/device-add.js";
+import {catalogModels,deviceIdentifierValue,devPassToggleBtn,isRtspVendor} from "../js/device-add.js";
+import {comboModelHtml,comboVendorHtml} from "../js/combo.js";
+import {paint} from "../js/paint.js";
 import {busyIds,busyRefuse,tsChk,tsHead,tsOn} from "../js/shell.js";
 import {bulkScopeFlip,bulkScopeSnap} from "../js/bulk-ops.js";
 import {cpVal,devParamDef,devParamErr,devParamRange} from "../js/queue.js";

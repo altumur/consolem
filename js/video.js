@@ -1994,7 +1994,7 @@ import {plural} from "./pager.js";
 import {fl,moveLanding} from "./folders.js";
 import {lagText} from "./server-props.js";
 import {accSw} from "./access-roles.js";
-import {paint} from "./device-add.js";
+import {paint} from "./paint.js";
 import {bulkOpenMenuAt} from "./bulk-ops.js";
 import {cpVal,pendingDelHas,scheduleDelete} from "./queue.js";
 import {CBX_MIN} from "./long-list.js";

@@ -37,5 +37,5 @@ import {applyDeepLink} from "./net-poll.js";
 import {appSel,escHtml} from "./nav-toasts.js";
 import {apiStreamSet,treeNeed,treeOpenLoad,treeOpenRestore} from "./tree.js";
 import {resetTreeSel} from "./tree-rows.js";
-import {paint} from "./device-add.js";
+import {paint} from "./paint.js";
 import {asstLoad,promptsLoad,promptsMount} from "./assistant.js";

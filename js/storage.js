@@ -1987,7 +1987,7 @@ import {actDeclared,ACTION_KINDS,refMake,refNodes,RULE_TPL,ruleClone,ruleGoRule,
 import {ruleGoApp,schBlank,schById,schDlgOpen,SCHEDS,schEmpty,schText} from "./schedules-modes.js";
 import {ACC_ME,accMenuOpen} from "./access-roles.js";
 import {REC_MODES_ALL,recModesOf} from "./found-filter.js";
-import {paint} from "./device-add.js";
+import {paint} from "./paint.js";
 import {busyRefuse} from "./shell.js";
 import {closeBulkModal,openBulkModal} from "./bulk-ops.js";
 import {DET_FLD,opKey,pendingDelHas,scheduleDelete,toastAction,volFieldToApi} from "./queue.js";

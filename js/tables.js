@@ -1301,8 +1301,11 @@ import {REC_MODES_ALL,recModes,recModesOf} from "./found-filter.js";
 import {archChoicesFor,autoRulesOn,camMotionDetEnsure,camRecGap,camRecModeSet,camRecMotionBind,camRecMotionDets,
   camRecMotionRules,camRecRuleEnsure,camRecRuleList,camRecRuleName,camRecRuleOk,camReplicaSync,edgeStorage,
   ipsrvCameras,recordModeLabel,recSchedules} from "./storage.js";
-import {comboHtml,deviceIdentifierValue,deviceNodeFromData,deviceResultCard,openW,paint,planAddedText,planFromLan,
-  planInDrawer,planRemark,planRepaint,renderDeviceWizard} from "./device-add.js";
+import {deviceIdentifierValue,deviceNodeFromData,deviceResultCard} from "./device-add.js";
+import {comboHtml} from "./combo.js";
+import {planAddedText,planFromLan,planInDrawer,planRemark,planRepaint} from "./device-plan.js";
+import {openW,renderDeviceWizard} from "./add-wizard.js";
+import {paint} from "./paint.js";
 import {blockedId,tsBannerHtml,tsFixInd,tsOn,tsSet} from "./shell.js";
 import {modelOf,serverNameOf} from "./bulk-ops.js";
 import {toastAction} from "./queue.js";

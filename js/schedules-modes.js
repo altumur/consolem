@@ -1760,7 +1760,8 @@ import {actionKind,actionLabelBare,ctlKind,curRule,raTrig,refBroken,refName,refN
   ruleTraceOpen,selHtml} from "./rules.js";
 import {ACC_LV,ACC_ME,accFlash,accJumpDef,accJumpObj,accNewId,accRoleLevel,accRoles,
   accUsers} from "./access-roles.js";
-import {addSplitMenu,paint} from "./device-add.js";
+import {addSplitMenu} from "./add-wizard.js";
+import {paint} from "./paint.js";
 import {rcByKey,rcFocusFirst,rcMark,rcNative,rcPoint,rcShow} from "./shell.js";
 import {closeBulkModal,openBulkModal} from "./bulk-ops.js";
 import {cancelDelete,commitDelete,opKey,pausePending,pendingDel,pendingSeq,pendingSeqSet,pendingTicker,

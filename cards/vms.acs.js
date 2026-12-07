@@ -40,5 +40,5 @@ import {bdg,card} from "../js/export-template.js";
 import {childListCard} from "../js/tables.js";
 import {deviceFoldersCardHtml} from "../js/devices.js";
 import {unitCardHtml} from "../js/server-props.js";
-import {acfaServerOn} from "../js/device-add.js";
+import {acfaServerOn} from "../js/device-plan.js";
 export {acsFormBase,acsTabs,unitAddBtn};

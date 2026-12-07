@@ -943,7 +943,10 @@ import {ruleOpen} from "./rules.js";
 import {accData,accFlash,accGo,accUsers} from "./access-roles.js";
 import {logOps,logOpsLoad,opRow,opTitle} from "./system-pages.js";
 import {devSearchReadEnd,devStopOnServer,onDeviceFiltOutside,wizArchList} from "./found-filter.js";
-import {catalogModels,catalogVendors,faS,modelAddr,paint,planHeadSync,renderDeviceWizard} from "./device-add.js";
+import {catalogModels,catalogVendors,modelAddr} from "./device-add.js";
+import {faS,planHeadSync} from "./device-plan.js";
+import {renderDeviceWizard} from "./add-wizard.js";
+import {paint} from "./paint.js";
 export {abortDeviceSearch,addressDeviceDuplicate,closeWizard,configuredDevices,deviceArchiveWarning,deviceTarget,
   deviceTemplates,deviceViewMode,devListToTop,exactDeviceDuplicate,goDeviceArchives,initDeviceWizard,LOG_ROWS,logGo,
   logNoJournal,logOpsUI,logRow,logUI,PJ_CSV_MAX,PJ_DAY,PJ_DETECTOR,PJ_HOUR,PJ_LEVEL,PJ_LEVELS,PJ_LOGCAT,PJ_MON,

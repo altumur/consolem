@@ -823,7 +823,7 @@ import {accFlash,accFoc,accFocSet,accGroupName,accMemSel,accMenuClose,accMenuOpe
 import {accCat,accDrawerClose,accUGMenu} from "./access-groups.js";
 import {pjaFocusGo} from "./journal.js";
 import {ipsrvCameras} from "./storage.js";
-import {paint} from "./device-add.js";
+import {paint} from "./paint.js";
 import {bulkDraft,bulkSolo,bulkTabFix} from "./bulk-ops.js";
 import {asstToggle,bq} from "./assistant.js";
 import {deleteSelected,opWait,pendingDelHas,pendingLabel} from "./queue.js";

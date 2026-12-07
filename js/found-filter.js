@@ -398,9 +398,11 @@ import {candRow,discOnEvent,discStart,found,vis} from "./tree-slices.js";
 import {foundFieldsRepaint,lanIsArch,lanIsFolder,lanTargets} from "./tables.js";
 import {facetHit,facetRowsHtml} from "./detectors.js";
 import {deviceTarget,deviceTemplates,exactDeviceDuplicate,stopDeviceSearch,wizd,ws} from "./journal.js";
-import {catalogModels,comboModelHtml,comboVendorHtml,devFoundArch,faFolder,geoKindOk,geoRowErr,identifierTaken,
-  ipv4Num,isAutoIdentifier,modelWarnHtml,planServerList,planSyncServer,recShowsSched,renderDeviceWizard,rowKind,schOk,
-  vendorNorm,wizFiltPaint} from "./device-add.js";
+import {catalogModels,geoKindOk,geoRowErr,identifierTaken,ipv4Num,isAutoIdentifier,modelWarnHtml,recShowsSched,
+  rowKind,schOk,vendorNorm,wizFiltPaint} from "./device-add.js";
+import {comboModelHtml,comboVendorHtml} from "./combo.js";
+import {devFoundArch,faFolder,planServerList,planSyncServer} from "./device-plan.js";
+import {renderDeviceWizard} from "./add-wizard.js";
 import {bulkScopeFlip,bulkScopeSnap} from "./bulk-ops.js";
 export {applyFoundAuth,changeFoundVendor,DEV_DIMS,DEV_SCOPE,DEV_SEARCH_CATS,devAddedActionsHtml,devClock,devDoneIcon,
   devErrSentence,devEventMine,devFacet,devFacetClear,devFacetMore,devFacetOn,devFacetPaint,devFilterBlockHtml,

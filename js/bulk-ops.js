@@ -749,7 +749,7 @@ import {dc,renderDetCreate} from "./detector-wizard.js";
 import {accFlash,ME_SERVER} from "./access-roles.js";
 import {recModes} from "./found-filter.js";
 import {archChoicesFor,archForeignReason,camReplicaSync,recordModeLabel,replicaSources} from "./storage.js";
-import {paint} from "./device-add.js";
+import {paint} from "./paint.js";
 import {afterSelChange,bulkLastTabSet,bulkSelKey,bulkSelNodes,SEL_IC,selDescendants} from "./shell.js";
 import {bulkRun,bulkShowPlan} from "./assistant.js";
 import {cpVal,devParams,toastAction} from "./queue.js";

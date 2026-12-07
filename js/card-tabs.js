@@ -134,7 +134,7 @@ import {dc,renderDetCreate} from "./detector-wizard.js";
 import {form} from "./server-props.js";
 import {ruleIdxDrop} from "./rules.js";
 import {edgeOn} from "./storage.js";
-import {addSplitBtn,folderAddBtn,renderDeviceWizard} from "./device-add.js";
+import {addSplitBtn,folderAddBtn,renderDeviceWizard} from "./add-wizard.js";
 import {bulkActive,bulkPeek,bulkPeekCrumbHtml} from "./shell.js";
 import {bulkCardHtml} from "./bulk-ops.js";
 import {bulkCopyBtn,pendDelNoteHtml,pendingDelHas} from "./queue.js";

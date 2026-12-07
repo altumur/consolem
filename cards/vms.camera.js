@@ -2995,7 +2995,8 @@ import {accData,accEff,accEffWhyHtml,accFlash,accGroupCache,accGroupName,accLv,a
 import {optVal,settingHighlightSet,SETTINGS} from "../js/access-groups.js";
 import {camArchsCardHtml,camRecRulesHtml,edgeLoadOwn,edgeOn,edgePeriphText,edgeStorage,edgeStorageCardHtml,recEdge,
   recMicHtml,rwCardsHtml} from "../js/storage.js";
-import {deviceIdentifierValue,isRtspVendor,paint} from "../js/device-add.js";
+import {deviceIdentifierValue,isRtspVendor} from "../js/device-add.js";
+import {paint} from "../js/paint.js";
 import {afterSelChange,navMark,selModeSet} from "../js/shell.js";
 import {closeBulkModal,openBulkModal} from "../js/bulk-ops.js";
 import {cp,cpCanCopy,openCopyDialog,opKey,pendingDelHas,renderCopyDialog,scheduleDelete} from "../js/queue.js";
