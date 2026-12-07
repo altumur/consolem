@@ -1,5 +1,16 @@
+import { channelCard } from "../cards/channel";
+import { periphCards } from "../cards/periph";
+import { acsCards } from "../cards/vms.acs";
 import { cameraCard } from "../cards/vms.camera";
+import { speakerCard } from "../cards/vms.talk";
 import type { ProfileCard } from "../core/kinds/card";
 
 // Новая карточка — строка здесь. Убрать строку — объект откроется формой по схеме
-export const CARDS: readonly ProfileCard[] = [cameraCard];
+export const CARDS: readonly ProfileCard[] = [
+  cameraCard,
+  channelCard,
+  ...acsCards,
+  // После СКУД: реле СКУД — её подобъект
+  ...periphCards,
+  speakerCard,
+];

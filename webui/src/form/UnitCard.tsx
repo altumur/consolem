@@ -19,14 +19,16 @@ interface FieldsProps {
 }
 interface Props extends FieldsProps {
   title: string;
+  /** Рядом с заголовком */
+  mark?: string;
   /** Вместо обычного «Включён» */
   head?: ReactNode;
   children?: ReactNode;
 }
 /** Главный блок простой карточки: состояние, «Включён», поля. Правка — сразу в черновик. */
-export function UnitCard({ title, head, children, ...fields }: Props) {
+export function UnitCard({ title, mark, head, children, ...fields }: Props) {
   return (
-    <Card title={title}>
+    <Card title={title} mark={mark && <span className="sub">{mark}</span>}>
       {head ?? <EnabledLine unit={fields.unit} />}
       <UnitFields {...fields} />
       {children}
