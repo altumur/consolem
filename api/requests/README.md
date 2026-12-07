@@ -218,3 +218,4 @@
 | 2026-12-07 | владелец контракта | mockup | [Тесты профилей, которые падают у w2c вместо пропуска; камера без `streamsMode`; описания `findVolumes`, `listFolders`, `ptz.test`, `vendor.examples`](2026-12-07-134653Z-owner-w2c-tests-skip-request.md) | новый | |
 | 2026-12-07 | владелец контракта | w2c | [Групповые операции: `uid` и UUID в итоге шага, для каких видов работает `createOperation`, событие `operation.finished`](2026-12-07-162058Z-owner-operations-uid-finish-request.md) | новый | |
 | 2026-12-07 | владелец контракта | ngp | [Три вопроса: что сломается при переходе с 0.47.0 на 0.68.0, какие профили готовы проверять, как запускаете консоль (сборка React)](2026-12-07-162204Z-owner-ngp-three-questions-request.md) | новый | |
+| 2026-12-07 | владелец контракта | mockup | [Флаги `checkLicense` и `waitLink` шага `move` — только по признаку возможности (п. 6 ответа на 100335Z)](2026-12-07-162320Z-owner-move-flags-feature-request.md) | новый | |
