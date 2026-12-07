@@ -13,11 +13,13 @@ import { unitQuery } from "../core/units/queries";
 import { AddDialog, canAddUnder } from "../form/AddDialog";
 import { SchemaCard, schemaTabs } from "../form/SchemaCard";
 import { useUnitSchema } from "../form/useUnitSchema";
+import { StarButton, UnitMenu } from "../tree/UnitMenu";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { CardError } from "./CardError";
 import { cardFor } from "./cardFor";
 import { CARDS } from "./cards";
+import { FullScreenButton } from "./fullScreen";
 import { PlanDialog } from "./PlanDialog";
 
 /** Открытый объект: путь, вкладки, карточка, «Показать план». */
@@ -69,6 +71,9 @@ function UnitView({ unit }: { unit: Unit }) {
               {t("card.add")}
             </Button>
           )}
+          <UnitMenu unit={unit} />
+          <StarButton unit={unit} />
+          <FullScreenButton />
         </div>
         <div className="tabs">
           {tabs.map(({ id, label }) => (

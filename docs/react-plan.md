@@ -333,8 +333,8 @@ webui/protos/136/src/cards/vms.camera/VideoTab.tsx
 | 2.2 ✔ | Виды, профили, возможности | `js/data-kinds.js`, `js/system-model.js` | наборы `demo`, `one-domain`, `agents` |
 | 2.3 ✔ | Кэш объектов и поток | `js/data-kinds.js`, `js/schema-forms.js` (`apiOnEvent`) | чужая правка видна; 100 событий — одно обновление |
 | 2.4 ✔ | Адрес и история | `js/shell.js`, `js/net-poll.js`, `js/nav-toasts.js` | прежние ссылки `#node=…&tab=…`, `#log`, `#learn` открывают то же |
-| 2.5 | Общие компоненты и их страница-витрина | `docs/design-rules.md`, `js/long-list.js`, `js/pager.js` | Storybook: снимки в двух темах и в обоих направлениях письма, работа с клавиатуры |
-| 2.6 | Оболочка: рельс, шапка, домены, тема, язык | `js/shell.js`, `js/boot.js`, `js/paint.js`, `js/learn-guard.js` (тема), `index.html` | сценарии и снимки; поправки справа налево — отдельный файл в `webui/` |
+| 2.5 ✔ | Общие компоненты и их страница-витрина | `docs/design-rules.md`, `js/long-list.js`, `js/pager.js` | Storybook: снимки в двух темах и в обоих направлениях письма, работа с клавиатуры |
+| 2.6 ✔ | Оболочка: рельс, шапка, домены, тема, язык | `js/shell.js`, `js/boot.js`, `js/paint.js`, `js/learn-guard.js` (тема), `index.html` | сценарии и снимки; поправки справа налево — отдельный файл в `webui/` |
 | 2.7 ✔ | Дерево: ветки по запросу, срезы, группировка, выбор | `js/tree*.js` | сценарии и скорость на `large` |
 | 2.8 ✔ | Поиск и фильтры | `js/tree.js`, `js/boot.js`, `js/found-filter.js` | ввод с паузой, Enter, Esc; скорость |
 | 2.9 ✔ | Меню строки, переименование, перенос, удаление с отсчётом | `js/tree-menu.js`, `js/queue.js` | П-критерии, отмена |

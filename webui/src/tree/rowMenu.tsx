@@ -14,7 +14,7 @@ import { toast } from "../ui/toasts";
 import { useFolderMove, type FolderTask } from "./FolderDialog";
 import type { NodeRow } from "./rows";
 import { clearSelection, useSelection } from "./selection";
-import type { useTreeView } from "./useTree";
+import { useTreeView } from "./useTree";
 
 /** Вырезанное в дереве: ждёт «Вставить». */
 const cut = createStore<{ ids: readonly string[] }>(() => ({ ids: [] }));
@@ -53,6 +53,29 @@ export function useCutPaste() {
   };
 }
 
+/** «Открыть в новой вкладке» и «Копировать ссылку». */
+function useLinks({ slice, group }: Pick<ReturnType<typeof useTreeView>, "slice" | "group">) {
+  const t = useT();
+  return (id: string) => {
+    const href = nodeLink({ node: id, slice, group, tab: "gen" });
+    const copy = async () => {
+      try {
+        await navigator.clipboard.writeText(new URL(href, location.href).href);
+        toast(t("tree.menu.copied"));
+      } catch {
+        toast(t("tree.menu.notCopied"));
+      }
+    };
+    return [
+      item("tab", t("tree.menu.newTab"), () => window.open(href, "_blank", "noopener")),
+      item("link", t("tree.menu.copyLink"), () => void copy()),
+    ];
+  };
+}
+export function useLinkItems(uid: string): MenuEntry[] {
+  return useLinks(useTreeView())(uid);
+}
+
 /** Меню строки. Отмечено несколько — действия над всеми. */
 export function useRowMenu({ slice, group }: ReturnType<typeof useTreeView>, act: RowActions) {
   const t = useT();
@@ -62,6 +85,7 @@ export function useRowMenu({ slice, group }: ReturnType<typeof useTreeView>, act
   const favorites = useFavorites();
   const place = useNav((s) => s.place);
   const clip = useCutPaste();
+  const links = useLinks({ slice, group });
 
   return (row: NodeRow): MenuEntry[] => {
     const { id, name, kind, unit } = row.node;
@@ -77,24 +101,10 @@ export function useRowMenu({ slice, group }: ReturnType<typeof useTreeView>, act
         [{ ...item("delete", t("tree.menu.deleteMany", { n: ids.length }), () => act.remove(ids)), danger: true }],
       );
     }
-    const href = nodeLink({ node: id, slice, group, tab: "gen" });
     const starred = favorites.some((f) => f.id === id);
     const foldered = inFolders(system, kind) && (unit?.domainId ?? null) !== null;
     return groups(
-      [
-        ...(place.node === id ? [] : [item("open", t("tree.menu.open"), () => act.open(row))]),
-        item("tab", t("tree.menu.newTab"), () => window.open(href, "_blank", "noopener")),
-        item("link", t("tree.menu.copyLink"), () => {
-          void navigator.clipboard.writeText(new URL(href, location.href).href).then(
-            () => {
-              toast(t("tree.menu.copied"));
-            },
-            () => {
-              toast(t("tree.menu.notCopied"));
-            },
-          );
-        }),
-      ],
+      [...(place.node === id ? [] : [item("open", t("tree.menu.open"), () => act.open(row))]), ...links(id)],
       row.open ? [item("collapse", t("tree.menu.collapse"), () => act.collapse(row))] : [],
       canAddUnder(system, kind) ? [item("add", t("card.add"), () => act.add(id))] : [],
       [

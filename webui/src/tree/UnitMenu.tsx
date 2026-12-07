@@ -1,0 +1,68 @@
+import { useState } from "react";
+import type { Unit } from "../core/api/gen/contract.schemas";
+import { toggleFavorite, useFavorites } from "../core/favorites";
+import { useT } from "../core/i18n/I18n";
+import { canDelete, inFolders, isMovableFolder } from "../core/kinds/abilities";
+import { useSystem } from "../core/kinds/SystemProvider";
+import { Button } from "../ui/Button";
+import { ButtonChevron } from "../ui/Chevron";
+import { Icon } from "../ui/Icon";
+import { Menu, type MenuEntry } from "../ui/Menu";
+import { DeleteDialog } from "./DeleteDialog";
+import { FolderDialog, type FolderTask } from "./FolderDialog";
+import { useLinkItems } from "./rowMenu";
+import { useTreeView } from "./useTree";
+
+/** «Ещё» в шапке карточки. */
+export function UnitMenu({ unit }: { unit: Unit }) {
+  const t = useT();
+  const system = useSystem();
+  const links = useLinkItems(unit.uid);
+  const [task, setTask] = useState<FolderTask | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const ids = [unit.uid];
+  const foldered = inFolders(system, unit.kind) && unit.domainId;
+  const items: MenuEntry[] = [...links];
+  if (foldered || isMovableFolder(system, unit.kind))
+    items.push({ id: "move", label: t("tree.menu.move"), onPick: () => setTask({ ids, how: "move" }) });
+  if (foldered) items.push({ id: "add", label: t("tree.menu.addTo"), onPick: () => setTask({ ids, how: "add" }) });
+  if (canDelete(system, unit.kind))
+    items.push(
+      { id: "gap", gap: true },
+      { id: "delete", label: t("tree.menu.delete"), danger: true, onPick: () => setRemoving(true) },
+    );
+  return (
+    <>
+      <Menu
+        button={
+          <Button small>
+            {t("common.more")}
+            <ButtonChevron />
+          </Button>
+        }
+        items={items}
+      />
+      {task && <FolderDialog task={task} onClose={() => setTask(null)} />}
+      {removing && <DeleteDialog ids={ids} onClose={() => setRemoving(false)} />}
+    </>
+  );
+}
+
+export function StarButton({ unit: { uid, name } }: { unit: Unit }) {
+  const t = useT();
+  const { slice } = useTreeView();
+  const on = useFavorites().some((f) => f.id === uid);
+  const label = t(on ? "tree.menu.unstar" : "tree.menu.star");
+  return (
+    <Button
+      small
+      className={on ? "fav-btn fav-only on" : "fav-btn fav-only"}
+      aria-pressed={on}
+      aria-label={label}
+      title={label}
+      onClick={() => toggleFavorite({ id: uid, name, slice })}
+    >
+      <Icon name="star" />
+    </Button>
+  );
+}

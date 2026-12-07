@@ -37,7 +37,9 @@ describe("словари", () => {
 
 test("стили src/: начало/конец вместо лево/право (правило 12)", () => {
   const src = path.resolve(import.meta.dirname, "../src");
-  const files = fs.readdirSync(src, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".css"));
+  const files = fs
+    .readdirSync(src, { recursive: true, encoding: "utf8" })
+    .filter((f) => f.endsWith(".css") && f !== "rtl.css");
   expect(files.filter((f) => SIDES.test(fs.readFileSync(path.join(src, f), "utf8")))).toEqual([]);
   for (const bad of ["a{left:0}", "a{margin-left: 4px}", "a{ text-align: right }"]) expect(bad).toMatch(SIDES);
   for (const ok of ["a{margin-inline-start:4px}", ".left{top:0}", "a{inset-inline-end:0}"])

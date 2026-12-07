@@ -33,6 +33,8 @@
   "card.crumbs": "Путь к объекту",
   "card.done": "«{name}»: выполнено",
   "card.draft": "не применено",
+  "card.full": "Развернуть панель на весь экран (Esc)",
+  "card.fullOff": "Свернуть панель",
   "card.gone": "Объекта больше нет",
   "card.kind": "Вид",
   "card.kindField": "Вид",

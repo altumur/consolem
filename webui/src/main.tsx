@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "../../css/app.css";
 import "../../assets/one-psim/bridge.css";
+import "./rtl.css";
 import { theme } from "./ui/theme";
 import { App } from "./shell/App";
 

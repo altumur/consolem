@@ -3,6 +3,7 @@ import type { Preview } from "@storybook/react-vite";
 import { I18n } from "../src/core/i18n/I18n";
 import "../../css/app.css";
 import "../../assets/one-psim/bridge.css";
+import "../src/rtl.css";
 
 const queryClient = new QueryClient();
 const preview: Preview = {

@@ -12,6 +12,7 @@ import { DomainSwitch } from "./DomainSwitch";
 import { Header } from "./Header";
 import { asideWidth } from "./asideWidth";
 import { ConnectionNotes } from "./ConnectionNotes";
+import { useFullScreen } from "./fullScreen";
 import { Rail } from "./Rail";
 import { SECTIONS } from "./sections";
 import { Unavailable } from "./Unavailable";
@@ -25,6 +26,7 @@ export function Console() {
   const t = useT();
   const [aside, setAside] = useState(asideWidth.read);
   const [railShown, setRailShown] = useState(true);
+  const full = useFullScreen();
   useLeaveWarning();
   // Необъявленный раздел не открывается ни одним путём
   const current = apps.some((a) => a.id === place.app) ? place.app : (apps[0]?.id ?? "");
@@ -34,7 +36,9 @@ export function Console() {
   return (
     <div className="app">
       <div
-        className={["ws", !hasAside && "one", !railShown && "norail"].filter(Boolean).join(" ")}
+        className={["ws", !hasAside && "one", !railShown && "norail", full && hardware && "full"]
+          .filter(Boolean)
+          .join(" ")}
         id="ws"
         style={{ "--aw": `${aside}px` } as CSSProperties}
       >
