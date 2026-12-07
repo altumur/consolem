@@ -1,6 +1,6 @@
 import type { InfiniteData, QueryClient } from "@tanstack/react-query";
 import type { GetTreeChildren200, StreamMessage, TreeNode, Unit } from "../api/gen/contract.schemas";
-import { branchKey, unitKey } from "./queries";
+import { observedBrief, unitKey } from "./queries";
 
 interface Options {
   client: QueryClient;
@@ -34,18 +34,21 @@ export function createLiveUpdates({ client, readUnits, idsMax, delay = 100 }: Op
     }
     if (batch.some((m) => m.type === "kinds.changed")) void client.invalidateQueries({ queryKey: ["kinds"] });
 
-    const branches = new Map<string, readonly unknown[]>();
+    const branches = new Set<string>();
     const changed = new Map<string, StreamMessage>();
     for (const m of batch) {
-      if (m.type === "tree.changed")
-        for (const id of m.parentIds ?? []) {
-          const key = branchKey(m.layout ?? "", id);
-          branches.set(key.join("|"), key);
-        }
+      if (m.type === "tree.changed") for (const id of m.parentIds ?? []) branches.add(`${m.layout ?? ""}|${id}`);
       if (m.type === "entity.changed" && m.entityId) changed.set(m.entityId, m);
       if (m.type === "entity.deleted" && m.entityId) void client.invalidateQueries({ queryKey: unitKey(m.entityId) });
     }
-    for (const queryKey of branches.values()) void client.invalidateQueries({ queryKey, exact: true });
+    if (branches.size)
+      void client.invalidateQueries({
+        queryKey: ["tree"],
+        // Группа «группа:область» меняется вместе с областью
+        predicate: ({ queryKey: [, layout, id] }) =>
+          branches.has(`${String(layout)}|${String(id)}`) ||
+          branches.has(`${String(layout)}|${String(id).replace(/^[a-z][\w.-]*:/i, "")}`),
+      });
 
     for (const [uid, m] of changed) {
       const open = client.getQueryData<Unit>(unitKey(uid));
@@ -112,8 +115,7 @@ function withUnit(node: TreeNode, unit: Unit | undefined): TreeNode {
   const brief = Object.fromEntries(
     Object.entries(node.unit.brief ?? {}).map(([key, value]) => [key, key in properties ? properties[key] : value]),
   );
-  const { fault, licenseExceeded } = (status?.observed ?? {}) as { fault?: string; licenseExceeded?: true };
-  const observed = { ...(fault && { fault }), ...(licenseExceeded && { licenseExceeded }) };
+  const observed = observedBrief(status?.observed);
   return {
     ...node,
     name,

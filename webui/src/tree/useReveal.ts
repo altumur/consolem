@@ -1,0 +1,88 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
+import { useStore } from "zustand";
+import { getTreePaths } from "../core/api/gen/contract";
+import type { TreeNode, TreePathStep } from "../core/api/gen/contract.schemas";
+import { useSystem } from "../core/kinds/SystemProvider";
+import { groupsOf, layoutOf, type Grouping, type SliceId, type System } from "../core/kinds/system";
+import { useNav } from "../core/nav/nav";
+import { refKey } from "./branchReader";
+import { groupId, treeShape } from "./shape";
+import { setOpen, treeState } from "./treeState";
+import type { useTreeView } from "./useTree";
+
+const NO_NAMES = { nofolder: "", svcs: "", norec: "" };
+
+/** «Показать в дереве»: раскрыть путь к объекту. Нет его в этом срезе — открыть срез, где он есть. */
+export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
+  const client = useQueryClient();
+  const system = useSystem();
+  const go = useNav((s) => s.go);
+  const place = useNav((s) => s.place);
+  const pinned = useStore(treeState, (s) => s.pinned);
+  const wish = useStore(treeState, (s) => s.wish);
+
+  const show = useCallback(
+    async (id: string) => {
+      for (const at of viewsFrom(system, slice, group)) {
+        const layout = layoutOf(at.slice, at.group);
+        const path = await client
+          .query({
+            queryKey: ["path", layout, id],
+            queryFn: () => getTreePaths({ layout, ids: id }),
+            staleTime: 0,
+          })
+          .catch(() => null);
+        const chain = path?.items[0]?.chains[0] ?? [];
+        const last = chain.at(-1);
+        const parent = chain.at(-2);
+        const shape = treeShape(system, at.slice, at.group, NO_NAMES);
+        if (!last || !shape.shows(stepNode(last, false), parent ? stepNode(parent, true) : null)) continue;
+        const { open, pins } = wayTo(system, chain, layout);
+        setOpen(`${at.slice}|${at.group}`, open, true);
+        if (at.slice !== slice || at.group !== group) go({ ...place, slice: at.slice, group: at.group });
+        treeState.setState((s) => ({ pinned: pins, wish: s.wish + 1 }));
+        return;
+      }
+    },
+    [client, system, slice, group, go, place],
+  );
+
+  return { pinned, wish, show };
+}
+
+function viewsFrom({ slices, layouts, kinds }: System, slice: SliceId, group: Grouping) {
+  const all = slices.flatMap((s) => groupsOf(s, layouts, kinds).map((g) => ({ slice: s, group: g })));
+  return [{ slice, group }, ...all.filter((v) => v.slice !== slice || v.group !== group)];
+}
+
+/** Что раскрыть на пути и какие строки поставить, если их страница ещё не прочитана. */
+function wayTo(system: System, chain: TreePathStep[], layout: string) {
+  const pins = new Map<string, TreeNode>();
+  const open: string[] = [];
+  chain.forEach((step, i) => {
+    const parent = chain[i - 1];
+    const inner = i < chain.length - 1;
+    const node = stepNode(step, inner);
+    if (inner) open.push(step.id);
+    // Сразу под областью объект бывает в группе, которую делает консоль
+    const own = i === 1 ? ownGroupOf(system, step, layout) : null;
+    const place = own && parent ? groupId(own, parent.id) : (parent?.id ?? null);
+    if (own && place) open.push(place);
+    pins.set(refKey({ layout, id: place }), node);
+  });
+  return { open, pins };
+}
+
+function ownGroupOf({ kinds }: System, step: TreePathStep, layout: string): string | null {
+  const kind = kinds.get(step.kind);
+  const has = (profile: string) => kind?.implements?.includes(profile) === true;
+  if (layout === "folders" && !has("core.folder/1"))
+    return kind?.["x-ui-category"]?.some((c) => c.view === "sys") ? "svcs" : "nofolder";
+  if (layout === "servers" && !has("vms.server/1") && !has("vms.archive/1")) return "norec";
+  return null;
+}
+
+function stepNode({ id, kind, name }: TreePathStep, hasChildren: boolean): TreeNode {
+  return { id, kind, name, parentId: null, hasChildren };
+}

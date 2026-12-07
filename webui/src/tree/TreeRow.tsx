@@ -1,0 +1,177 @@
+import { memo, useEffect, type CSSProperties, type MouseEvent } from "react";
+import { useT } from "../core/i18n/I18n";
+import { useSystem } from "../core/kinds/SystemProvider";
+import { Chevron } from "../ui/Chevron";
+import { Icon, type IconName } from "../ui/Icon";
+import { kindIcon } from "../ui/kindIcon";
+import { nodeStatus, nodeTitle, type Fault } from "./nodeStatus";
+import type { MoreRow, NodeRow, Row } from "./rows";
+
+export type Part = "toggle" | "check" | "row";
+interface Props {
+  row: Row;
+  id: string;
+  current: boolean;
+  marked: boolean;
+  onPart: (row: NodeRow, part: Part, e: MouseEvent) => void;
+  onMore: (row: MoreRow) => void;
+}
+
+// Строка — тот же объект, пока её ветка не перечитана: прокрутка не перерисовывает стоящие строки
+export const TreeRow = memo(function TreeRow({ row, id, current, marked, onPart, onMore }: Props) {
+  const t = useT();
+  if (row.type === "node") return <Node row={row} id={id} current={current} marked={marked} onPart={onPart} />;
+  if (row.type === "more") return <More row={row} onMore={onMore} />;
+  if (row.type === "note")
+    return (
+      <div className="n n-more" style={indent(row.level)}>
+        <span className="tw" />
+        <span className="nm sub">{t("tree.domainOffline")}</span>
+      </div>
+    );
+  return (
+    <div className="n n-skel" style={indent(row.level)}>
+      <span className="tw" />
+      <span className="sk sk-ic" />
+      <span className="sk" style={{ width: "40%" }} />
+    </div>
+  );
+});
+
+const indent = (level: number) => ({ "--l": level }) as CSSProperties;
+
+function Node({ row, id, current, marked, onPart }: Omit<Props, "row" | "onMore"> & { row: NodeRow }) {
+  const { node, level, expandable, open, count } = row;
+  const status = nodeStatus(node);
+  const { off, mark } = status;
+  const place = node.group === true || status.lost !== null || !node.unit?.brief;
+  const cls = ["n", place && "srv", node.kind === "folder" && "fld", current && "on", marked && "mark", off && "off"];
+  return (
+    <div
+      id={id}
+      className={cls.filter(Boolean).join(" ")}
+      style={indent(level)}
+      role="treeitem"
+      aria-level={level + 1}
+      aria-selected={current}
+      {...(expandable && { "aria-expanded": open })}
+      onClick={(e) => {
+        onPart(row, "row", e);
+      }}
+    >
+      <span
+        className="tw"
+        onClick={(e) => {
+          if (!expandable) return;
+          e.stopPropagation();
+          onPart(row, "toggle", e);
+        }}
+      >
+        {expandable && <Chevron open={open} />}
+      </span>
+      <Check row={row} marked={marked} onPart={onPart} />
+      <KindMark row={row} lost={status.lost} />
+      <span className="nm">{nodeTitle(node)}</span>
+      <span className="n-meta">
+        <span className="n-cnt">{!open && count ? count : null}</span>
+        {mark && mark !== "license" ? (
+          <FaultMark fault={mark} />
+        ) : (
+          <span className="n-tail">{mark && <License />}</span>
+        )}
+      </span>
+    </div>
+  );
+}
+
+function Check({ row, marked, onPart }: Pick<Props, "marked" | "onPart"> & { row: NodeRow }) {
+  const t = useT();
+  // Группа — не объект: место галочки пустое
+  if (row.node.group) return <span className="n-chk" style={{ visibility: "hidden" }} aria-hidden="true" />;
+  return (
+    <span
+      className={marked ? "n-chk on" : "n-chk"}
+      role="checkbox"
+      aria-checked={marked}
+      aria-label={t("tree.check", { name: row.node.name })}
+      onClick={(e) => {
+        e.stopPropagation();
+        onPart(row, "check", e);
+      }}
+    />
+  );
+}
+
+function KindMark({ row: { node, open }, lost }: { row: NodeRow; lost: "domain" | "server" | null }) {
+  const t = useT();
+  const { kinds } = useSystem();
+  const code = node.icon ?? kinds.get(node.kind)?.icon ?? node.kind;
+  const icon = kindIcon(code);
+  const name = icon === "folder" && open ? "folder-open" : icon;
+  const image = name ? <Icon name={name} /> : "•";
+  if (!lost) return <span className={`ici ici-${cssName(code)}`}>{image}</span>;
+  return (
+    <span
+      className={`ici ici-${cssName(code)} ici-stmark ici-nosig`}
+      role="img"
+      aria-label={t(lost === "domain" ? "tree.lost.domain" : "tree.lost.server")}
+    >
+      {image}
+      <span className="ici-overlay" aria-hidden="true">
+        <svg className="ici-overlay-svg" viewBox="0 0 10 10">
+          <circle cx="5" cy="5" r="4.65" fill="var(--one-danger)" />
+          <path
+            d="M3.4 3.4 6.6 6.6M6.6 3.4 3.4 6.6"
+            stroke="var(--one-accent-on)"
+            strokeWidth="1.35"
+            strokeLinecap="round"
+          />
+        </svg>
+      </span>
+    </span>
+  );
+}
+const cssName = (code: string) => code.replace(/[^\w-]/g, "_");
+
+const FAULT_ICON: Record<Fault, IconName> = { auth: "lock", conn: "unplug", drv: "cpu" };
+function FaultMark({ fault }: { fault: Fault }) {
+  const t = useT();
+  return (
+    <span className={`n-tail n-err e-${fault}`} role="img" aria-label={t(`tree.fault.${fault}`)}>
+      <Icon name={FAULT_ICON[fault]} size={12} />
+    </span>
+  );
+}
+function License() {
+  const t = useT();
+  return <i className="d warn" role="img" aria-label={t("tree.license")} />;
+}
+
+function More({ row, onMore }: { row: MoreRow; onMore: (row: MoreRow) => void }) {
+  const t = useT();
+  const { state } = row;
+  // Строка показалась на экране — читаем дальше сами
+  useEffect(() => {
+    if (state === "ready") onMore(row);
+  }, [state, row, onMore]);
+  if (state !== "failed")
+    return (
+      <div className="n n-skel" style={indent(row.level)}>
+        <span className="tw" />
+        <span className="sk sk-ic" />
+        <span className="sk" style={{ width: "40%" }} />
+      </div>
+    );
+  return (
+    <div
+      className="n n-more n-more-go"
+      style={indent(row.level)}
+      onClick={() => {
+        onMore(row);
+      }}
+    >
+      <span className="tw" />
+      <span className="nm sub">{t("tree.unread")}</span>
+    </div>
+  );
+}

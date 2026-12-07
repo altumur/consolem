@@ -67,6 +67,8 @@ export default tseslint.config(
     },
     rules: {
       ...reactHooks.configs.flat.recommended.rules,
+      // Замечание для React Compiler, его в сборке нет
+      "react-hooks/incompatible-library": "off",
       "import-x/no-cycle": ["error", { ignoreExternal: true }],
       "local/layers": "error",
       "no-eval": "error",

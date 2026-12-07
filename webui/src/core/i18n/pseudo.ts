@@ -2,11 +2,11 @@ import type { Messages } from "./languages";
 
 const HEBREW = "אבגדהוזחטיכלמנסעפצקרשת";
 
-/** Учебный язык: латинские буквы → еврейские, подстановки {…} не тронуты. Последний ключ пропущен нарочно. */
+/** Учебный язык: латинские буквы → еврейские, подстановки {…} не тронуты. Один ключ пропущен нарочно. */
 export function pseudoRtl(english: Messages): Messages {
   return Object.fromEntries(
     Object.entries(english)
-      .slice(0, -1)
+      .filter(([key]) => key !== "rail.sections")
       .map(([key, text]) => [key, translate(text)]),
   );
 }
