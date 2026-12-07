@@ -1151,8 +1151,11 @@ import {selCtxSet,treeIconHtml} from "./tree-rows.js";
 import {bindTreeDbl,expandTo,revealPlan,revealSel} from "./tree-nav.js";
 import {draftNameOf,tctxItem} from "./tree-menu.js";
 import {mainFull,setMainFull} from "./export-template.js";
-import {archSliceOpen,archSliceTab,detSliceHit,gear,inSlice,learnLink,learnShown,learnTopics,plural,selfInView,
-  tabKeep,tabsFor} from "./tree-slices.js";
+import {archSliceOpen,detSliceHit,inSlice,selfInView} from "./tree-slices.js";
+import {archSliceTab} from "./arch-table.js";
+import {learnLink,learnShown,learnTopics} from "./learn.js";
+import {gear,tabKeep,tabsFor} from "./card-tabs.js";
+import {plural} from "./pager.js";
 import {ipsFaSet} from "./devices.js";
 import {tfPickStateSet} from "./folders.js";
 import {expLoad,mvPickStateSet} from "./video.js";

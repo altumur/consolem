@@ -198,7 +198,7 @@ import {cameraTreeServer,find} from "../js/automation-server.js";
 import {askConfirm,escHtml,setD,toast} from "../js/nav-toasts.js";
 import {fldRo} from "../js/tree.js";
 import {bdg,card} from "../js/export-template.js";
-import {gear} from "../js/tree-slices.js";
+import {gear} from "../js/card-tabs.js";
 import {actionKind,refMake,RULE_TPL,ruleClone,ruleNewOpen} from "../js/rules.js";
 import {ruleGoApp} from "../js/schedules-modes.js";
 import {EDGE_RULE_TPL,EDGE_SKIP,EDGE_SKIP_OPTS,EDGE_TYPES,edgeActHits,edgeCams,edgeDays,edgeDaysText,edgeFresh,

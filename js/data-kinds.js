@@ -1354,7 +1354,9 @@ import {cardBaseSet,cardClone,cardDiff,cardDraft,cardFolders,cardFootRaf,cardFoo
   draftOwn} from "./drafts.js";
 import {aside,escHtml,setD,toast,toastDrop,toastList} from "./nav-toasts.js";
 import {fld,fldRo,fs,pick,renderTreeSoon,treeReset} from "./tree.js";
-import {archScope,gear,plural} from "./tree-slices.js";
+import {archScope} from "./arch-table.js";
+import {gear} from "./card-tabs.js";
+import {plural} from "./pager.js";
 import {drvChanged,drvTarget} from "./devices.js";
 import {allNodes} from "./camera-frame.js";
 import {actionKind,curRule,ruleCatFromKinds,ruleParamSet} from "./rules.js";

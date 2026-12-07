@@ -1559,7 +1559,9 @@ import {archEnsure,folderEnsure,fs,pick,renderTreeFlush,renderTreeSoon,streamCli
   volsDone,watchLastSet,watchMissed,watchMissedSet,watchOpened,watchSoon} from "./tree.js";
 import {tctxItem} from "./tree-menu.js";
 import {card} from "./export-template.js";
-import {discOnEvent,found,foundSeededSet,gear,resetPage,tabKeep,tabMemKey,vis} from "./tree-slices.js";
+import {discOnEvent,found,foundSeededSet,vis} from "./tree-slices.js";
+import {gear,tabKeep,tabMemKey} from "./card-tabs.js";
+import {resetPage} from "./pager.js";
 import {listBodyHtml,listFound,listQ} from "./tables.js";
 import {discLoad,discRead,drvEveryProps,drvGroupOf,drvOn,drvSolve,drvValText,ipsRgText,tctxWhy} from "./devices.js";
 import {detKindText,fl,flCntDrop,MOVE_LAND_MS} from "./folders.js";

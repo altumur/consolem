@@ -445,7 +445,10 @@ import {applyFiltersFromState,closeJump,closeTreeCtx,escHtml,goApp,setD,toast} f
 import {renderTreeSoon,sl} from "./tree.js";
 import {selCtxSet} from "./tree-rows.js";
 import {expandTo,revealPlan,revealSel} from "./tree-nav.js";
-import {archSliceOpen,archSliceTab,gear,resetPage,tabKeep,tabMemKey} from "./tree-slices.js";
+import {archSliceOpen} from "./tree-slices.js";
+import {archSliceTab} from "./arch-table.js";
+import {gear,tabKeep,tabMemKey} from "./card-tabs.js";
+import {resetPage} from "./pager.js";
 import {listQ} from "./tables.js";
 import {WZD,wzDrop,wzMem,wzPeek,wzStart} from "./detector-wizard.js";
 import {ioKids,ioKidsCascade,ioKidsReady} from "./video.js";

@@ -987,7 +987,8 @@ import {applyFiltersFromState,askConfirm,escHtml,goApp,hlText,mainHd,matchesText
   toast} from "./nav-toasts.js";
 import {hwFlashLanding,paintMain,pickDomain} from "./tree.js";
 import {card,xpUI} from "./export-template.js";
-import {gear,plural} from "./tree-slices.js";
+import {gear} from "./card-tabs.js";
+import {plural} from "./pager.js";
 import {drvSolve,drvUnitSchema} from "./devices.js";
 import {wzBarHtml,wzdAdd,wzDrop,wzFootHtml,wzPaintBm,wzStart} from "./detector-wizard.js";
 import {chipsHtml,EVENT_RU,listToggled} from "./server-props.js";

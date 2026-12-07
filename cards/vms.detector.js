@@ -897,7 +897,8 @@ import {cam,DET_TYPES,find,refEvents,refLabels} from "../js/automation-server.js
 import {cardFootRefresh} from "../js/drafts.js";
 import {escHtml,hlText,matchesText,normText,setD,toast} from "../js/nav-toasts.js";
 import {fld,fldRo,hwJumpFlashSet,renderTree,sl} from "../js/tree.js";
-import {gear,plural} from "../js/tree-slices.js";
+import {gear} from "../js/card-tabs.js";
+import {plural} from "../js/pager.js";
 import {IC_FIND} from "../js/tables.js";
 import {camDetectors,detKindText,detNodeOf,detOption,detTitle} from "../js/folders.js";
 import {detBackCam,detBackSet,detKindPick,detToCam,dl,dw,DW_FINE,DW_KINDS,DW_PMAX,DW_SIZE,DW_SUBC,DW_SUBK,DW_SUBN,

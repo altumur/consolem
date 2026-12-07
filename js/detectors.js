@@ -1706,8 +1706,9 @@ import {fs,hwJumpFlashSet,pick,renderTree,renderTreeSoon,sliceCntPaint,treeTail}
 import {rowOn,treeChevron,treeCntHtml,treeExpandMeta,treeRowPick,treeStatusSlot} from "./tree-rows.js";
 import {tctxDanger,tctxItem,tctxSep} from "./tree-menu.js";
 import {card} from "./export-template.js";
-import {detSliceHit,dwSubLite,dwTreeDet,folderDeviceIds,found,gear,pageLast,pageNo,pagerHtml,pageSize,pgAvg,
-  plural} from "./tree-slices.js";
+import {detSliceHit,dwSubLite,dwTreeDet,folderDeviceIds,found} from "./tree-slices.js";
+import {gear} from "./card-tabs.js";
+import {pageLast,pageNo,pagerHtml,pageSize,pgAvg,plural} from "./pager.js";
 import {listCard,listQ,listSearchHtml} from "./tables.js";
 import {detKindText,detNodeOf,detOption,fl} from "./folders.js";
 import {dc,DC_V,dcPeek,dcVirtBase,dcVirtModel,dcVirtRoot,dcVirtSoon} from "./detector-wizard.js";

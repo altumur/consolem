@@ -399,7 +399,7 @@ import {allocatedServers,enabledToggleHtml} from "../js/net-poll.js";
 import {escHtml,setD,toast} from "../js/nav-toasts.js";
 import {fld,fldRo} from "../js/tree.js";
 import {bdg,card} from "../js/export-template.js";
-import {gear} from "../js/tree-slices.js";
+import {gear} from "../js/card-tabs.js";
 import {deviceFoldersCardHtml} from "../js/devices.js";
 import {liveFrameHtml} from "../js/video.js";
 import {colorFull,fontOpts} from "../js/camera-frame.js";

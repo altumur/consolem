@@ -964,7 +964,8 @@ import {domainById} from "./drafts.js";
 import {openNode} from "./net-poll.js";
 import {askConfirm,escHtml,toast} from "./nav-toasts.js";
 import {fs,hwFlashLanding} from "./tree.js";
-import {foundNode,foundRowById,plural} from "./tree-slices.js";
+import {foundNode,foundRowById} from "./tree-slices.js";
+import {plural} from "./pager.js";
 import {EXP_REF,EXP_REFSet,expCheckSoon,expD} from "./video.js";
 import {ACTION_KINDS,actionKind,actionLabelBare,CHECK_WHAT,ckDepth,condKind,condLabel,ctlBranches,REF_LAYOUT,
   REF_MONITOR,refGone,refIsArea,refMake,refName,refToks,RULE_DEV_ANY,RULE_ESC_VIA,RULE_LAYOUTS,RULE_MONS,RULE_REF,

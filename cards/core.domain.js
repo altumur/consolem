@@ -149,7 +149,8 @@ import {canDeleteDomain,domainDeviceCount,domainFolderCount,fldEdit} from "../js
 import {escHtml} from "../js/nav-toasts.js";
 import {treeBr} from "../js/tree.js";
 import {bdg,card} from "../js/export-template.js";
-import {archCreateBtn,plural} from "../js/tree-slices.js";
+import {archCreateBtn} from "../js/arch-table.js";
+import {plural} from "../js/pager.js";
 import {copyChipHtml,lanCardHtml,listCard} from "../js/tables.js";
 import {flHolder,folderCardHtml} from "../js/folders.js";
 import {lstOn} from "../js/detectors.js";

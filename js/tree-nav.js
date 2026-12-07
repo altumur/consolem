@@ -238,7 +238,8 @@ import {aside,hasActiveFilters} from "./nav-toasts.js";
 import {FAV_NODE,fs,pick,renderFavs,renderTree,revealAtSet,treeActsBind,treeHtmlHas,treeHtmlKeep,treeHtmlNow,
   treeLayout,treeOpenAllShownSet,treeOpenFollow,treeOpenSave} from "./tree.js";
 import {canMultiPick,detHostRowSet,sameCtx,selCtx,selCtxSet,selRowPick} from "./tree-rows.js";
-import {archSliceOpen,archStaysInSlice,archTbl,svcgroupId} from "./tree-slices.js";
+import {archSliceOpen,svcgroupId} from "./tree-slices.js";
+import {archStaysInSlice,archTbl} from "./arch-table.js";
 import {zoneDrawSet} from "./folders.js";
 import {camTreeCtx,detKindChk,detKindPick,detListOn} from "./detectors.js";
 import {dz,dzAsk,dzSet} from "./detector-wizard.js";

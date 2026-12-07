@@ -223,7 +223,7 @@ import {domainOf,find,srv} from "../js/automation-server.js";
 import {enabledToggleHtml,nodeStatus} from "../js/net-poll.js";
 import {askConfirm,escHtml,matchesText,setD} from "../js/nav-toasts.js";
 import {card} from "../js/export-template.js";
-import {gear} from "../js/tree-slices.js";
+import {gear} from "../js/card-tabs.js";
 import {listQ,listSearchHtml} from "../js/tables.js";
 import {drvChanged} from "../js/devices.js";
 import {optVal,SETTINGS} from "../js/access-groups.js";

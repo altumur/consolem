@@ -2375,7 +2375,8 @@ import {domainLabel,FLASH_MS,flashKeep,flashKeepSet,fs,mainKey,paintMain,pick,re
   treeTail} from "./tree.js";
 import {treeCntHtml} from "./tree-rows.js";
 import {card} from "./export-template.js";
-import {found,pageNo,pageSize,plural,resetPage} from "./tree-slices.js";
+import {found} from "./tree-slices.js";
+import {pageNo,pageSize,plural,resetPage} from "./pager.js";
 import {copyChipHtml,IC_FIND,listCard,listFound,listQ,listSearchHtml} from "./tables.js";
 import {facetHit,facetRowsHtml} from "./detectors.js";
 import {lv} from "./video.js";

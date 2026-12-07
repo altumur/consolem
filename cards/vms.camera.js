@@ -2973,7 +2973,9 @@ import {canMultiPick} from "../js/tree-rows.js";
 import {expandTo} from "../js/tree-nav.js";
 import {renameWhy,tctxItem} from "../js/tree-menu.js";
 import {bdg,card} from "../js/export-template.js";
-import {dwSubLite,gear,plural} from "../js/tree-slices.js";
+import {dwSubLite} from "../js/tree-slices.js";
+import {gear} from "../js/card-tabs.js";
+import {plural} from "../js/pager.js";
 import {listCard,nodeOffByField,periphStateWord} from "../js/tables.js";
 import {camConnHtml,camConnVal,camRtsp,cardNoAddr,csChanged,csDirtyList,csDl,csEdit,csEditBtns,csEditOn,csEditSet,
   csGeoHtml,csHead,csIdentDrvFields,csIdentDrvRows,csLockHtml,csSwSnap,csSwTouchKid,csTabWrap,csWrap,devDraftDrop,

@@ -1717,7 +1717,8 @@ import {find,srv} from "./automation-server.js";
 import {askConfirm,escHtml,escLayerAdd,mainHd,toast} from "./nav-toasts.js";
 import {domainLabel,paintMain,pick} from "./tree.js";
 import {card} from "./export-template.js";
-import {folderDeviceIds,found,plural,resetPage,vis} from "./tree-slices.js";
+import {folderDeviceIds,found,vis} from "./tree-slices.js";
+import {plural,resetPage} from "./pager.js";
 import {IC_FIND,listCard,listFound,listQ} from "./tables.js";
 import {camGeoCancel} from "./devices.js";
 import {wzBarHtml,wzDrop,wzErrSum,wzFitSt,wzFootHtml,wzPaintDr,wzSave,wzSize,wzStart,

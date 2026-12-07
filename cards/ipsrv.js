@@ -391,7 +391,8 @@ import {devErr,devErrText,enabledToggleHtml,toggleNodeEnabled} from "../js/net-p
 import {escHtml,setD,toast} from "../js/nav-toasts.js";
 import {fldRo,treeLayout,treeLoad} from "../js/tree.js";
 import {bdg,card} from "../js/export-template.js";
-import {gear,plural} from "../js/tree-slices.js";
+import {gear} from "../js/card-tabs.js";
+import {plural} from "../js/pager.js";
 import {childListCard,listQ,listSearchHtml} from "../js/tables.js";
 import {camConnVal,cardNoAddr,csChanged,csDl,csEditBtns,csEditOn,csGeoHtml,csHead,csIdentDrvFields,csIdentDrvRows,
   csTabWrap,csWrap,deviceFoldersCardHtml,drvChanged,drvSchema,drvSecsHtml,drvVal,fldLbl,ipsLim,ipsModeSet,ipsPtz,

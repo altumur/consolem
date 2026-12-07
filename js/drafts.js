@@ -938,7 +938,9 @@ import {fs,pick} from "./tree.js";
 import {resetTreeSel} from "./tree-rows.js";
 import {expandTo} from "./tree-nav.js";
 import {treeRenameDraftSet} from "./tree-menu.js";
-import {found,gear,plural,tabOpen} from "./tree-slices.js";
+import {found} from "./tree-slices.js";
+import {gear,tabOpen} from "./card-tabs.js";
+import {plural} from "./pager.js";
 import {LAN_DEC} from "./tables.js";
 import {camAddrBlock,csBlkSnap,csEdit,csPlaceSnap,csSwSnap,drvEveryProps,drvOn,drvSnap,ipsReplaceBlock,ipsReplaceOf,
   ipsReplaceRows,ipsReplaceRun,unallocPick} from "./devices.js";

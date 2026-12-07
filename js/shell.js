@@ -809,7 +809,9 @@ import {archCtxTab,canMultiPick,childSelCtx,normalizeTreeCtx,resetTreeSel,selCtx
 import {expandTo,treeKeyNav} from "./tree-nav.js";
 import {canTreeCtx,openTreeCtx,rcDetKind,tctxItem,tctxNewTabIcon,tctxPlusIcon,tctxSep,
   tctxStarIcon} from "./tree-menu.js";
-import {gear,learnSel,learnSelSet,learnTitle,selfInView} from "./tree-slices.js";
+import {selfInView} from "./tree-slices.js";
+import {learnSel,learnSelSet,learnTitle} from "./learn.js";
+import {gear} from "./card-tabs.js";
 import {csDirtyList,csLeaveAsk} from "./devices.js";
 import {cutBuf,cutClear,treeCut,treePaste} from "./folders.js";
 import {detKindIds,dwSubCtx} from "./detectors.js";

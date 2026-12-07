@@ -3445,7 +3445,10 @@ import {fld,fs,hwFlashLanding,mainSeen,renderFavs,renderTree,renderTreeSoon,rest
   viewState} from "./tree.js";
 import {tctxItem,tctxPlusIcon} from "./tree-menu.js";
 import {lanHost,refreshUnalloc,xpZoom,xpZoomClose} from "./export-template.js";
-import {found,gear,learnUI,pagerHtml,pageSlice,plural,resetPage,vis} from "./tree-slices.js";
+import {found,vis} from "./tree-slices.js";
+import {learnUI} from "./learn.js";
+import {gear} from "./card-tabs.js";
+import {pagerHtml,pageSlice,plural,resetPage} from "./pager.js";
 import {buildDeviceCsvText,lan,lanBindOf,lanDomainOf,lanIsFolder,lanNetRow,lanOpenWizard,lanPrefill,lanSysDevices,
   lanTargets,listFound,listQ,listSearchHtml,resolveGroupIdFromName} from "./tables.js";
 import {drvSolve} from "./devices.js";

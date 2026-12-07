@@ -1999,7 +1999,9 @@ import {fldRo,fs,goTab,hwFlashLanding,hwJumpFlashSet,pick,renderTree} from "./tr
 import {resetTreeSel} from "./tree-rows.js";
 import {expandTo,revealPlan,revealSel} from "./tree-nav.js";
 import {card} from "./export-template.js";
-import {archSliceOpen,gear,plural,tabOpen} from "./tree-slices.js";
+import {archSliceOpen} from "./tree-slices.js";
+import {gear,tabOpen} from "./card-tabs.js";
+import {plural} from "./pager.js";
 import {listQ,listSearchHtml} from "./tables.js";
 import {DRV_EDGE,drvEdgeMerged,drvGroupCardHtml,drvGroups,drvMain,drvVal,ipsReplaceOf} from "./devices.js";
 import {camDetectors,detTitle,fl} from "./folders.js";

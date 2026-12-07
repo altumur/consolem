@@ -2924,7 +2924,9 @@ import {asideAdd,askConfirm,closeTreeCtx,escHtml,hlText,mainHd,matchesText,qval,
 import {hwJumpFlashSet,paintMain,pick,renderTree,sl,treeTail} from "./tree.js";
 import {treeCntHtml} from "./tree-rows.js";
 import {card} from "./export-template.js";
-import {folderDeviceIds,gear,plural,resetPage,tabsFor} from "./tree-slices.js";
+import {folderDeviceIds} from "./tree-slices.js";
+import {gear,tabsFor} from "./card-tabs.js";
+import {plural,resetPage} from "./pager.js";
 import {listBodyHtml,listQ} from "./tables.js";
 import {LST_KINDS,lstEntPath,lstEntryOpts,lstOf,nn} from "./detectors.js";
 import {dcCustom,dcMin,renderDetCreate,wzBarHtml,wzClose,wzDrop,wzFootHtml,wzPaintBm,

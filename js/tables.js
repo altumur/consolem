@@ -1285,8 +1285,9 @@ import {askAddWithoutCredentials,askConfirm,escHtml,hlText,matchWords,missingDev
 import {hwFlashLanding,pick,restoreView,viewState} from "./tree.js";
 import {canMultiPick} from "./tree-rows.js";
 import {bdg,card} from "./export-template.js";
-import {candRow,discStart,found,gear,pageRepaint,pagerHtml,pageSlice,pgAvg,plural,resetPage,
-  tableNode} from "./tree-slices.js";
+import {candRow,discStart,found} from "./tree-slices.js";
+import {gear,tableNode} from "./card-tabs.js";
+import {pageRepaint,pagerHtml,pageSlice,pgAvg,plural,resetPage} from "./pager.js";
 import {acfaTableHtml,LAN_REC_LAB,lanDevEnsure,lanDims,lanDomNoteHtml,lanFacetOn,lanFacetTab,lanFacetVals,
   lanNoCamHtml,lanSrvTab} from "./devices.js";
 import {detTitle,fl,flFound,flHolder,flSt} from "./folders.js";

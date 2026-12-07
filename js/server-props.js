@@ -244,9 +244,11 @@ import {find,isUnallocated,unallocDomainOf} from "./automation-server.js";
 import {cardDraft,draftFor} from "./drafts.js";
 import {enabledToggleHtml} from "./net-poll.js";
 import {applyFiltersFromState,escHtml,goApp,renderDomainMenu,setD,toast} from "./nav-toasts.js";
-import {fld,fldRo,g7Html,hwFlashLanding,treeUnread} from "./tree.js";
+import {fld,fldRo,hwFlashLanding,treeUnread} from "./tree.js";
+import {g7Html} from "./topology.js";
 import {bdg,card} from "./export-template.js";
-import {archTableCard,gear,tableNode} from "./tree-slices.js";
+import {archTableCard} from "./arch-table.js";
+import {gear,tableNode} from "./card-tabs.js";
 import {childListCard,lan,lanCardHtml,lanForTab,listCard} from "./tables.js";
 import {acfaTableHtml,deviceFolderNote,foundCardHtml,foundDeviceCardHtml,lanSrvTab,
   unallocServersHtml} from "./devices.js";

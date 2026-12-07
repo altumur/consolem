@@ -1758,7 +1758,8 @@ import {hwJumpFlash,paintInto,paintMain,pick,renderTree,treeTail} from "./tree.j
 import {treeCntHtml} from "./tree-rows.js";
 import {tctxDanger,tctxItem,tctxSep} from "./tree-menu.js";
 import {card} from "./export-template.js";
-import {plural,resetPage,vis} from "./tree-slices.js";
+import {vis} from "./tree-slices.js";
+import {plural,resetPage} from "./pager.js";
 import {listQ} from "./tables.js";
 import {dw} from "./detectors.js";
 import {chipsHtml,listToggled} from "./server-props.js";

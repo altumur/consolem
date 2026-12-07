@@ -47,7 +47,7 @@ import {enabledToggleHtml} from "../js/net-poll.js";
 import {escHtml} from "../js/nav-toasts.js";
 import {fldRo,treeLayout,treeLoad} from "../js/tree.js";
 import {bdg,card} from "../js/export-template.js";
-import {gear} from "../js/tree-slices.js";
+import {gear} from "../js/card-tabs.js";
 import {childListCard} from "../js/tables.js";
 import {ioKidsBusy,ioKidsFail,ioKidsReady} from "../js/video.js";
 export {ioChFormBase,ioChSwitchHtml,ioChTabs,ioKidsEnsure};

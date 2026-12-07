@@ -748,9 +748,12 @@ import {cam,domainOf,find,isUnallocated,refLabels} from "../js/automation-server
 import {cardFld,cardFldOrig,cardFldVal,cardFootRefresh} from "../js/drafts.js";
 import {isSvc,openNode} from "../js/net-poll.js";
 import {askConfirm,escHtml,goApp,renderDomainMenu,setD,toast} from "../js/nav-toasts.js";
-import {fld,g7Html,hwFlashLanding,pick,sl} from "../js/tree.js";
+import {fld,hwFlashLanding,pick,sl} from "../js/tree.js";
+import {g7Html} from "../js/topology.js";
 import {bdg,card} from "../js/export-template.js";
-import {archCreateBtn,archUsedOff,gear,plural} from "../js/tree-slices.js";
+import {archCreateBtn,archUsedOff} from "../js/arch-table.js";
+import {gear} from "../js/card-tabs.js";
+import {plural} from "../js/pager.js";
 import {childListCard,copyChipHtml,lanForTab,listCard} from "../js/tables.js";
 import {csTabWrap} from "../js/devices.js";
 import {cvCfg} from "../js/video.js";

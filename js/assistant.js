@@ -1263,7 +1263,9 @@ import {aside,askConfirm,clearTreeQ,escHtml,goClose,toast} from "./nav-toasts.js
 import {asstPick,asstPickSet,asstPickShown,fs,hwFlashLanding} from "./tree.js";
 import {expandTo} from "./tree-nav.js";
 import {renameWhy} from "./tree-menu.js";
-import {gear,learnMins,learnParse,learnShown,plural,tabOpen} from "./tree-slices.js";
+import {learnMins,learnParse,learnShown} from "./learn.js";
+import {gear,tabOpen} from "./card-tabs.js";
+import {plural} from "./pager.js";
 import {expChk,expFromAssist,expShown,tlClock,tlDate} from "./video.js";
 import {ruleDiffOf,ruleSummary} from "./rules.js";
 import {SCHEDS,schText} from "./schedules-modes.js";

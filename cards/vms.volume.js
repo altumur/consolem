@@ -79,7 +79,7 @@ import {archAddr,archById,archKindLabel,archServer,archSpec,archVols,volById,
   volStateText} from "../js/system-model.js";
 import {askConfirm,escHtml,setD,toast} from "../js/nav-toasts.js";
 import {card} from "../js/export-template.js";
-import {gear} from "../js/tree-slices.js";
+import {gear} from "../js/card-tabs.js";
 import {swCol} from "../js/devices.js";
 import {protoRecText,volDelWhy,volFieldsHtml,volRec,volSpec} from "../js/storage.js";
 export {formatVolume,volCheck,volEnabledToggle,volFormatCan,volFormatWhy,volFormBase,volShrinkConfirm,volTabs,

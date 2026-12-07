@@ -1304,8 +1304,9 @@ import {deviceStatusDotHtml,ioChannelCascade} from "./net-poll.js";
 import {applyFiltersFromState,askConfirm,closeConfirm,closeTreeCtx,escHtml,hlText,setD,toast} from "./nav-toasts.js";
 import {fldRo,fs,goTab,hwFlashLanding,mainSeen,pick,renderTreeSoon} from "./tree.js";
 import {card} from "./export-template.js";
-import {foundAll,foundPending,gear,pageGroups,pagerHtml,pageSlice,plural,resetPage,seedFound,
-  tabsForHand} from "./tree-slices.js";
+import {foundAll,foundPending,seedFound} from "./tree-slices.js";
+import {gear,tabsForHand} from "./card-tabs.js";
+import {pageGroups,pagerHtml,pageSlice,plural,resetPage} from "./pager.js";
 import {lan,LAN_HW,lanIsDomain,lanIsPlace,lanSysDevices,listCard,listFound,listSearchHtml,matchTbl,
   periphStateWord} from "./tables.js";
 import {dwArcDomain} from "./detectors.js";

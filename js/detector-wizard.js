@@ -1010,7 +1010,7 @@ import {hasNoSignal,openAddServers} from "./net-poll.js";
 import {askConfirm,crumbTitle,escHtml,matchesText,setApp,toast,walkSliceObjects,wizOpen} from "./nav-toasts.js";
 import {pick} from "./tree.js";
 import {treeIconHtml} from "./tree-rows.js";
-import {plural} from "./tree-slices.js";
+import {plural} from "./pager.js";
 import {camDetectors,detNodeOf,ZONE_SHAPES,zoneDraw,zoneDrawSet,zoneShapeSvg,zoneText} from "./folders.js";
 import {detKindPick,detNeedsLine,detOpen,detRows,detToCam,dl,DW_CODES,DW_SIZE,dwArcHtml,dwC,dwChips,dwClone,
   dwDetProps,dwDiffRows,dwFineHtml,dwFromUnit,dwHas,dwHelp,dwKindOf,dwNoMax,dwNoMin,dwPwText,dwSec,dwSizeHtml,
