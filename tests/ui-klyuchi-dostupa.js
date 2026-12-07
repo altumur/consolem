@@ -33,6 +33,16 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const cps = [...document.querySelectorAll("#bmodal.open [data-cp]")].map((x) => x.dataset.cp);
   const made = accKeysOf(G).find((k) => k.name === "Проба 134");
   ok(!!made && cps.includes(made.id) && cps.some((x) => /^rtsps:\/\//.test(x) && x.startsWith(`rtsps://${made.id}:`)), "идентификатор и адрес rtsps://<id>:<секрет>@…: " + cps.join(" | "));
+  ok(!!made && cps.some((x) => x.startsWith(`https://${made.id}:`) && /\/live\/media\/.+\/DeviceIpint\.N\/SourceEndpoint\.video:0:0$/.test(x)), "адрес https://<id>:<секрет>@…/live/media/… (прототип 135): " + cps.join(" | "));
+  {
+    const s = accKeySrv(), w0 = s.web;
+    s.web = { ...(w0 || {}), httpsPort: 8443, urlPrefix: "/axxon" };
+    const u = accKeyHttpsUrl({ id: "k", secret: "x" });
+    s.web = { ...(w0 || {}), enabled: false };
+    const off = accKeyHttpsUrl({ id: "k", secret: "x" });
+    s.web = w0;
+    ok(/^https:\/\/k:x@[^/]+:8443\/axxon\/live\/media\//.test(u || "") && off === null, "адрес HTTPS: порт и префикс веб-сервера; веб-сервер выключен — адреса нет: " + u + " | " + off);
+  }
   const secret = cps[1];
   ok(cps.some((x) => x.includes(":" + encodeURIComponent(secret) + "@")), "секрет в адресе — через encodeURIComponent");
   bmBackdrop();

@@ -5789,7 +5789,6 @@ window.I18N_EN={
 ,"Внешней программе нужен ключ доступа. Это видеостена, регистратор или плеер. Программа берёт поток по RTSPS или HTTPS. В адресе потока стоят идентификатор и секрет ключа, а не имя и пароль пользователя. Программа видит те же камеры, что и пользователь":"An external program needs an access key. This is a video wall, a recorder or a player. The program gets the stream over RTSPS or HTTPS. The stream address contains the key ID and secret, not the user name and password. The program sees the same cameras as the user"
 ,"Когда вы отзываете ключ, программа перестаёт получать видео не позже чем через минуту.":"When you revoke a key, the program stops getting video in one minute or less."
 ,"Консоль показывает секрет только один раз. Скопируйте секрет сейчас. После закрытия окна никто не увидит секрет.":"The console shows the secret only one time. Copy the secret now. After you close the window, nobody can see the secret."
-,"В адресе замените N на номер камеры, а ИМЯ-СЕРВЕРА на имя сервера заглавными буквами. Ключ работает только по RTSPS и HTTPS. По открытому RTSP сервер ключ не принимает.":"In the address, replace N with the camera number and SERVER-NAME with the server name in capital letters. The key works only over RTSPS and HTTPS. The server does not accept the key over plain RTSP."
 ,"Здесь консоль показывает все ключи доступа к потоку. Новый ключ выпускают в карточке пользователя, на вкладке «Ключи доступа».":"Here the console shows all stream access keys. To issue a new key, open the user card and the «Access keys» tab."
 ,"Здесь консоль показывает ваши ключи доступа к потоку. Ключи других пользователей видит администратор или пользователь с правом «Настройка прав пользователей».":"Here the console shows your stream access keys. An administrator or a user with the right «User rights setup» sees the keys of other users."
 ,"Ключи этого пользователя видит только администратор или пользователь с правом «Настройка прав пользователей».":"Only an administrator or a user with the right «User rights setup» sees the keys of this user."
@@ -5801,4 +5800,8 @@ window.I18N_EN={
 ,"У вас нет права выпускать или отзывать этот ключ.":"You have no right to issue or revoke this key."
 ,"Имя или идентификатор ключа…":"Key name or ID…"
 ,"Имя ключа, идентификатор или пользователь…":"Key name, ID or user…"
+,"Адрес потока по RTSPS":"Stream address over RTSPS"
+,"Адрес потока по HTTPS":"Stream address over HTTPS"
+,"Веб-сервер выключен. Чтобы получить адрес HTTPS, включите веб-сервер в карточке сервера.":"The web server is off. To get the HTTPS address, turn on the web server in the server card."
+,"В адресах замените N на номер камеры, а ИМЯ-СЕРВЕРА на имя сервера заглавными буквами. По HTTPS сервер отдаёт видео в формате MJPEG. Ключ работает только по RTSPS и HTTPS. По открытому RTSP и HTTP сервер ключ не принимает.":"In the addresses, replace N with the camera number and SERVER-NAME with the server name in capital letters. Over HTTPS, the server sends video in MJPEG format. The key works only over RTSPS and HTTPS. The server does not accept the key over plain RTSP or HTTP."
 };

@@ -1179,20 +1179,33 @@ function accKeyProblem(e){
   if(c==="PERMISSION_DENIED")return i18n("У вас нет права выпускать или отзывать этот ключ.");
   return problemText(e);
 }
-// Адрес потока с ключом — образец, как в карточке RTSP-сервера: адрес первого сервера, только RTSPS
+// Адрес потока с ключом — образец, как в карточке RTSP-сервера: адрес первого сервера
+function accKeySrv(){return servers.find(x=>x.ip&&!nodeFieldOff(x,"ip"))||servers[0]}
+function accKeyCam(){return`${i18n("ИМЯ-СЕРВЕРА")}/DeviceIpint.N/SourceEndpoint.video:0:0`}
+function accKeyCred(r){return`${encodeURIComponent(r.id)}:${encodeURIComponent(r.secret)}`}
 function accKeyUrl(r){
-  const s=servers.find(x=>x.ip&&!nodeFieldOff(x,"ip"))||servers[0],host=(s&&s.ip)||"localhost";
-  return`rtsps://${encodeURIComponent(r.id)}:${encodeURIComponent(r.secret)}@${host}/hosts/${i18n("ИМЯ-СЕРВЕРА")}/DeviceIpint.N/SourceEndpoint.video:0:0`;
+  const s=accKeySrv(),host=(s&&s.ip)||"localhost";
+  return`rtsps://${accKeyCred(r)}@${host}/hosts/${accKeyCam()}`;
+}
+// Прототип 135: адрес HTTP API веб-сервера по HTTPS — порт HTTPS и префикс из настроек веб-сервера (vms.webserver/1, умолчания 443 и «/»).
+// Веб-сервер выключен — адреса нет
+function accKeyHttpsUrl(r){
+  const s=accKeySrv(),w=s?.web||{};
+  if(w.enabled===false)return null;
+  const host=(s&&s.ip)||"localhost",port=w.httpsPort??443,pre=String(w.urlPrefix||"/").trim()||"/";
+  return`https://${accKeyCred(r)}@${host}${Number(port)===443?"":":"+port}${pre.endsWith("/")?pre:pre+"/"}live/media/${accKeyCam()}`;
 }
 // Окно с секретом закрывает только «Готово»: щелчок мимо окна и Escape его не закрывают. После закрытия секрета нет в странице
 function accKeySecretShow(r,u){
+  const https=accKeyHttpsUrl(r);
   openBulkModal(`${i18n("Ключ")} «${escHtml(r.name)}»`,`<div data-key-secret>
     <div class="nt bk-warn">${lu("triangle-alert")} ${i18n("Консоль показывает секрет только один раз. Скопируйте секрет сейчас. После закрытия окна никто не увидит секрет.")}</div>
     <div class="acc-key-sec"><span class="sub">${i18n("Пользователь")}</span><b>${escHtml(u.login)}</b>
       <span class="sub">${i18n("Идентификатор ключа")}</span>${copyChipHtml(r.id,"Идентификатор ключа")}
       <span class="sub">${i18n("Секрет")}</span><span data-key-secret-val>${copyChipHtml(r.secret,"Секрет")}</span>
-      <span class="sub">${i18n("Адрес потока камеры")}</span>${copyChipHtml(accKeyUrl(r),"Адрес")}</div>
-    <p class="sub">${i18n("В адресе замените N на номер камеры, а ИМЯ-СЕРВЕРА на имя сервера заглавными буквами. Ключ работает только по RTSPS и HTTPS. По открытому RTSP сервер ключ не принимает.")}</p></div>`,
+      <span class="sub">${i18n("Адрес потока по RTSPS")}</span>${copyChipHtml(accKeyUrl(r),"Адрес")}
+      <span class="sub">${i18n("Адрес потока по HTTPS")}</span>${https?`<span data-key-https>${copyChipHtml(https,"Адрес")}</span>`:`<span class="sub" data-key-https-off>${i18n("Веб-сервер выключен. Чтобы получить адрес HTTPS, включите веб-сервер в карточке сервера.")}</span>`}</div>
+    <p class="sub">${i18n("В адресах замените N на номер камеры, а ИМЯ-СЕРВЕРА на имя сервера заглавными буквами. По HTTPS сервер отдаёт видео в формате MJPEG. Ключ работает только по RTSPS и HTTPS. По открытому RTSP и HTTP сервер ключ не принимает.")}</p></div>`,
     `<button type="button" class="btn s pri" ${onEv("click",["accKeySecretClose"])}>${i18n("Готово")}</button>`);
 }
 function accKeySecretClose(){
@@ -2413,28 +2426,29 @@ export {ACC,ACC_AGG,ACC_CSV_COLS,ACC_DEF_GROUPS,ACC_DEF_TEXT,ACC_DEFS,ACC_EFF_DI
   accFromLink,accGfRef,accGlobalHtml,accGMap,accGmExport,accGo,accGroupCache,accGroupName,accGroupRow,accGroups,
   accGroupsAll,accGroupsOf,accGroupsTabHtml,accGroupsUI,accGuard,accGv,accGvSrv,accHasNo,accHasUnr,accHistoryRows,
   accImpact,accInh,accIso,accIsOwn,accJoin,accJumpDef,accJumpGrp,accJumpGrpRights,accJumpObj,accJumpRoleGroups,
-  accKeyAdmin,accKeyCanRevoke,accKeyDate,accKeyDay,accKeyDays,accKeyDraft,accKeyDraftSet,accKeyEndOfDay,accKeyExpHtml,
-  accKeyFilt,accKeyFiltSet,accKeyHead,accKeyIssue,accKeyIssueWhy,accKeyLimitText,accKeyProblem,accKeyRevoke,
-  accKeyRowHtml,accKeys,accKeySecretClose,accKeySecretShow,accKeysLive,accKeysLoad,accKeysOf,accKeysOn,accKeySoon,
-  accKeysRepaint,accKeysStateHtml,accKeyStateHtml,accKeysUI,accKeyTable,accKeyText,accKeyUrl,accKeyUsedHtml,
-  accKindClasses,accLast,accLastSet,accListTabs,accLoad,accLocalIso,accLogins,accLogPlan,accLv,accMatrixHtml,accMax,
-  accMe,accMeAdmin,accMeId,accMeManagesUsers,accMeManagesUsersSet,accMemBar,accMembersHtml,accMemExport,accMemO,
-  accMemPage,accMemPick,accMemSel,accMemSelAll,accMenuClose,accMenuOpen,accMenuOutside,accMxRows,accNewId,accNoRights,
-  accNoSync,accNotApplied,accNow,accObj,accObjCache,accObjDom,accObjects,accObjectsHtml,accObjFields,accObjFieldsAll,
-  accObjGroupCache,accObjGroups,accObjIc,accObjKind,accObjOnly,accOvNote,accOvNoteClose,accOvNoteHtml,accOvReset,
-  accOwnOut,accPermLast,accPlan,accPlanLines,accPlanMeta,accProven,accPw,accPwdErr,accPwdOpen,accPwdPaint,accPwGen,
-  accPwSave,accPwSet,accPwShow,accRank,accRefA,accRefApply,accRefocus,accRefresh,accResolve,accResolveAll,accRestr,
-  accRetry,accRevealDomain,accRevert,accRole,accRoleActionsHtml,accRoleAtoms,accRoleCam,accRoleDiff,
-  accRoleHistoryHtml,accRoleLevel,accRoleName,accRoles,accRolesText,accRolesUI,accRoleUI,accRoleUsers,accSel,
-  accSelCur,accSelect,accSelHead,accSelMe,accSelMeSet,accSelPage,accSelPaint,accSelRole,accSelSet,accSelToggle,
-  accSelUsers,accSetCell,accSetExpires,accSetObj,accSetOwnField,accSetSnapshot,accSetting,accSettingOpen,accSetUntil,
-  accSetUntil30,accSetUser,accShown,accSkeleton,accSoon,accSplitOwn,accSpreadHtml,accSpreadRows,accSrcLink,
-  accSrcMenuItem,accSrcText,accSrv,accSrvRole,accSt,accStale,accSummary,accSup,accSupText,accSw,accSyncWait,accTab,
-  accTabGo,accTabSet,accTipClose,accTipH,accTipLeave,accTipShow,accTipT,accToApi,accTplOwn,accTreeToggle,accTzText,
-  accUFilt,accUG,accUGName,accUI,accUIBody,accUntil,accUntilInput,accUntils,accUser,accUserAccessHtml,accUserActive,
-  accUserCsvRow,accUserDelete,accUserDiff,accUserExport,accUserFilt,accUserFiltSet,accUserFind,accUserGenHtml,
-  accUserGrpFilt,accUserHistoryHtml,accUserKeysHtml,accUserMatch,accUserMatchAll,accUserMenu,accUserO,accUserOn,
-  accUserPage,accUserPick,accUserRoleFilt,accUserRoles,accUserRolesHtml,accUserRoleSrcs,accUserRSMatch,accUsers,
-  accUsersCsv,accUserSel,accUserSelAll,accUsersExport,accUserSignIn,accUsersMore,accUserSrcFilt,accUserStateHtml,
-  accUserStateText,accUsersUI,accUserUI,accUTabs,accVer,accVisible,accWho,accWhoGen,accWhy,accWhyGroup,accWhyOwnMeta,
-  flashKeepFor,flashReapply,KEY_SOON_DAYS,localStamp,ME_SERVER,ME_SERVERSet,stampIso,treeRoles};
+  accKeyAdmin,accKeyCam,accKeyCanRevoke,accKeyCred,accKeyDate,accKeyDay,accKeyDays,accKeyDraft,accKeyDraftSet,
+  accKeyEndOfDay,accKeyExpHtml,accKeyFilt,accKeyFiltSet,accKeyHead,accKeyHttpsUrl,accKeyIssue,accKeyIssueWhy,
+  accKeyLimitText,accKeyProblem,accKeyRevoke,accKeyRowHtml,accKeys,accKeySecretClose,accKeySecretShow,accKeysLive,
+  accKeysLoad,accKeysOf,accKeysOn,accKeySoon,accKeysRepaint,accKeySrv,accKeysStateHtml,accKeyStateHtml,accKeysUI,
+  accKeyTable,accKeyText,accKeyUrl,accKeyUsedHtml,accKindClasses,accLast,accLastSet,accListTabs,accLoad,accLocalIso,
+  accLogins,accLogPlan,accLv,accMatrixHtml,accMax,accMe,accMeAdmin,accMeId,accMeManagesUsers,accMeManagesUsersSet,
+  accMemBar,accMembersHtml,accMemExport,accMemO,accMemPage,accMemPick,accMemSel,accMemSelAll,accMenuClose,accMenuOpen,
+  accMenuOutside,accMxRows,accNewId,accNoRights,accNoSync,accNotApplied,accNow,accObj,accObjCache,accObjDom,
+  accObjects,accObjectsHtml,accObjFields,accObjFieldsAll,accObjGroupCache,accObjGroups,accObjIc,accObjKind,accObjOnly,
+  accOvNote,accOvNoteClose,accOvNoteHtml,accOvReset,accOwnOut,accPermLast,accPlan,accPlanLines,accPlanMeta,accProven,
+  accPw,accPwdErr,accPwdOpen,accPwdPaint,accPwGen,accPwSave,accPwSet,accPwShow,accRank,accRefA,accRefApply,accRefocus,
+  accRefresh,accResolve,accResolveAll,accRestr,accRetry,accRevealDomain,accRevert,accRole,accRoleActionsHtml,
+  accRoleAtoms,accRoleCam,accRoleDiff,accRoleHistoryHtml,accRoleLevel,accRoleName,accRoles,accRolesText,accRolesUI,
+  accRoleUI,accRoleUsers,accSel,accSelCur,accSelect,accSelHead,accSelMe,accSelMeSet,accSelPage,accSelPaint,accSelRole,
+  accSelSet,accSelToggle,accSelUsers,accSetCell,accSetExpires,accSetObj,accSetOwnField,accSetSnapshot,accSetting,
+  accSettingOpen,accSetUntil,accSetUntil30,accSetUser,accShown,accSkeleton,accSoon,accSplitOwn,accSpreadHtml,
+  accSpreadRows,accSrcLink,accSrcMenuItem,accSrcText,accSrv,accSrvRole,accSt,accStale,accSummary,accSup,accSupText,
+  accSw,accSyncWait,accTab,accTabGo,accTabSet,accTipClose,accTipH,accTipLeave,accTipShow,accTipT,accToApi,accTplOwn,
+  accTreeToggle,accTzText,accUFilt,accUG,accUGName,accUI,accUIBody,accUntil,accUntilInput,accUntils,accUser,
+  accUserAccessHtml,accUserActive,accUserCsvRow,accUserDelete,accUserDiff,accUserExport,accUserFilt,accUserFiltSet,
+  accUserFind,accUserGenHtml,accUserGrpFilt,accUserHistoryHtml,accUserKeysHtml,accUserMatch,accUserMatchAll,
+  accUserMenu,accUserO,accUserOn,accUserPage,accUserPick,accUserRoleFilt,accUserRoles,accUserRolesHtml,
+  accUserRoleSrcs,accUserRSMatch,accUsers,accUsersCsv,accUserSel,accUserSelAll,accUsersExport,accUserSignIn,
+  accUsersMore,accUserSrcFilt,accUserStateHtml,accUserStateText,accUsersUI,accUserUI,accUTabs,accVer,accVisible,
+  accWho,accWhoGen,accWhy,accWhyGroup,accWhyOwnMeta,flashKeepFor,flashReapply,KEY_SOON_DAYS,localStamp,ME_SERVER,
+  ME_SERVERSet,stampIso,treeRoles};
