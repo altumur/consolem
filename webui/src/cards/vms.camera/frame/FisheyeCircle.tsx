@@ -7,8 +7,8 @@ import { useSystem } from "../../../core/kinds/SystemProvider";
 import type { FieldSchema } from "../../../form/schema";
 import { Button } from "../../../ui/Button";
 import { toast } from "../../../ui/toasts";
-import { FrameStage } from "./FrameStage";
-import { arrowStep, clamp, distance, HEIGHT, WIDTH, type Point } from "./geometry";
+import { FrameStage } from "../../../form/frame/FrameStage";
+import { arrowStep, clamp, distance, HEIGHT, WIDTH, type Point } from "../../../form/frame/geometry";
 
 const PATH = ["properties", "fisheyeCircles"];
 /** Круг изображения на кадре потока; r — доля ширины. */

@@ -11,8 +11,8 @@ import { Icon } from "../../../ui/Icon";
 import { box, fits, inFrame, look, sizeOf, type Caption, type Look } from "./caption";
 import { CaptionForm } from "./CaptionForm";
 import { CaptionShapes } from "./CaptionShapes";
-import { FrameStage } from "./FrameStage";
-import { arrowStep, WIDTH, type Point } from "./geometry";
+import { FrameStage } from "../../../form/frame/FrameStage";
+import { arrowStep, WIDTH, type Point } from "../../../form/frame/geometry";
 
 const PATH = ["properties", "overlayTexts"];
 const NEW_COLOR = "#000000";

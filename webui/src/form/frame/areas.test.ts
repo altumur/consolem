@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Point } from "./geometry";
-import { context, down, key, move, openMask, pickTool, up, type Mask } from "./mask";
+import { context, down, key, move, openAreas, pickTool, up, type Areas } from "./areas";
 
 const limits = { areas: 2, points: 4 };
 const square: Point[] = [
@@ -9,10 +9,10 @@ const square: Point[] = [
   [0.3, 0.3],
   [0.1, 0.3],
 ];
-const clicks = (m: Mask, points: Point[]) => points.reduce((s, p) => up(down(s, p, null, limits), limits), m);
+const clicks = (m: Areas, points: Point[]) => points.reduce((s, p) => up(down(s, p, null, limits), limits), m);
 
 test("многоугольник: точки щелчками, замкнуть у первой точки", () => {
-  const m = clicks(pickTool(openMask([]), "poly"), [
+  const m = clicks(pickTool(openAreas([]), "poly"), [
     [0.1, 0.1],
     [0.5, 0.1],
     [0.5, 0.5],
@@ -23,16 +23,16 @@ test("многоугольник: точки щелчками, замкнуть 
 });
 
 test("многоугольник: меньше трёх точек не замкнуть, правый щелчок убирает последнюю", () => {
-  const m = clicks(pickTool(openMask([]), "poly"), [
+  const m = clicks(pickTool(openAreas([]), "poly"), [
     [0.1, 0.1],
     [0.5, 0.1],
   ]);
   expect(key(m, "Enter", false, limits)?.refusal).toBe("fewPoints");
-  expect(context(m, null).started).toHaveLength(1);
+  expect(context(m, null, limits).started).toHaveLength(1);
 });
 
 test("прямоугольник: протянуть или щёлкнуть два угла", () => {
-  const start = down(pickTool(openMask([]), "rect"), [0.6, 0.6], null, limits);
+  const start = down(pickTool(openAreas([]), "rect"), [0.6, 0.6], null, limits);
   const dragged = up(move(start, [0.2, 0.2]), limits);
   expect(dragged.areas[0]).toEqual([
     [0.2, 0.2],
@@ -45,28 +45,28 @@ test("прямоугольник: протянуть или щёлкнуть д�
 });
 
 test("область тянут, у края кадра она останавливается", () => {
-  const m = move(down(openMask([square]), [0.2, 0.2], "0", limits), [0, 0.2]);
+  const m = move(down(openAreas([square]), [0.2, 0.2], "0", limits), [0, 0.2]);
   expect(m.areas[0]?.[0]).toEqual([0, 0.1]);
   expect(m.areas[0]?.[1]).toEqual([0.2, 0.1]);
 });
 
 test("точка: добавить на стороне, сдвинуть, убрать не меньше чем до трёх", () => {
-  const added = up(down(openMask([square]), [0.2, 0.05], "0+0", limits), limits);
+  const added = up(down(openAreas([square]), [0.2, 0.05], "0+0", limits), limits);
   expect(added.areas[0]?.[1]).toEqual([0.2, 0.05]);
-  const three = context(openMask([square]), "0:3");
+  const three = context(openAreas([square]), "0:3", limits);
   expect(three.areas[0]).toHaveLength(3);
-  expect(context(three, "0:0").refusal).toBe("fewPoints");
-  const picked = up(down(openMask([square]), [0.1, 0.1], "0:0", limits), limits);
+  expect(context(three, "0:0", limits).refusal).toBe("fewPoints");
+  const picked = up(down(openAreas([square]), [0.1, 0.1], "0:0", limits), limits);
   expect(down(picked, [0.15, 0.2], null, limits).areas[0]?.[0]).toEqual([0.15, 0.2]);
 });
 
 test("больше предела областей не добавить; Delete убирает выбранную", () => {
-  const full = clicks(pickTool(openMask([square, square]), "rect"), [
+  const full = clicks(pickTool(openAreas([square, square]), "rect"), [
     [0.5, 0.5],
     [0.9, 0.9],
   ]);
   expect(full).toMatchObject({ refusal: "manyAreas" });
   expect(full.areas).toHaveLength(2);
-  const chosen = up(down(openMask([square]), [0.2, 0.2], "0", limits), limits);
+  const chosen = up(down(openAreas([square]), [0.2, 0.2], "0", limits), limits);
   expect(key(chosen, "Delete", false, limits)?.areas).toEqual([]);
 });
