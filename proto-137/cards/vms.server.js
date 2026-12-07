@@ -763,7 +763,7 @@ import {ruleUsesFor} from "../js/rules.js";
 import {accFlash} from "../js/access-roles.js";
 import {licKeyName,licTot} from "../js/system-pages.js";
 import {spBtn,spHas} from "../js/storage.js";
-import {paint} from "../js/device-add.js";
+import {paint} from "../js/paint.js";
 import {navMark} from "../js/shell.js";
 import {removeToastAction,toastAction} from "../js/queue.js";
 export {csSumAt,licExpText,ONVIF_DP_MIN,ONVIF_MJ,onvifAddr,onvifAddrHtml,onvifBadge,onvifCardHtml,onvifDpOk,
