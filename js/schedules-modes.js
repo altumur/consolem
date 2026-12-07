@@ -1287,7 +1287,7 @@ function ruleToggleChain(){ruleEdit(r=>{r.chain=r.chain===false})}
 function ruleSchedBody(r){
   const s=r.sched||{days:[],at:""};
   return`<div class="rl-chips">${RULE_DAYS.map((d,i)=>`<button type="button" class="stchip ${s.days.includes(i+1)?"on":""}" aria-pressed="${s.days.includes(i+1)}" ${onEv("click",["ruleSchedDay",i+1])}><span class="stchip-lab">${i18n(d)}</span></button>`).join("")}</div>
-    <div class="g" style="margin-top:8px"><div><label>${i18n("Время запуска")}</label><input type="time" value="${escHtml(s.at||"")}" ${onEv("change",["ruleSchedAt",onEv.value])}></div></div>
+    <div class="g" style="margin-top:8px"><div><label>${i18n("Время запуска")}</label><input type="time" value="${escHtml(s.at||"")}" ${onEv("blur",["ruleSchedAt",onEv.value])} ${onEv("keydown",onEv.key("Enter"),["ruleSchedAt",onEv.value])}></div></div>
     ${ruleFeat("every")||s.every?`<label class="rl-flag"><input type="checkbox" ${s.every?"checked":""} ${onEv("change",["ruleEveryOn",onEv.checked])}> ${i18n("Повторять с интервалом")}</label>`:""}
     ${s.every?`<div class="rl-foot"><span class="rl-win">${i18n("каждые")} <input type="number" min="1" max="10080" value="${s.every}" aria-label="${i18n("Минут")}" ${onEv("change",["ruleEverySet",onEv.value])}> ${i18n("мин")}</span>
       <label class="rl-flag"><input type="checkbox" ${s.rnd?"checked":""} ${onEv("change",["ruleEveryRnd",onEv.checked])}> ${i18n("в случайный момент интервала")}</label></div>`:""}
@@ -1298,7 +1298,9 @@ function ruleSchedDay(d){
   ruleEdit(r=>{const s=r.sched=r.sched||{days:[],at:"10:00"},i=s.days.indexOf(d);
     if(i<0)s.days.push(d);else s.days.splice(i,1);s.days.sort((a,b)=>a-b)});
 }
-function ruleSchedAt(v){ruleEdit(r=>{r.sched=r.sched||{days:[1],at:v};r.sched.at=v})}
+// Время пишем по уходу из поля и по Enter, а не на каждое change: ruleEdit перерисовывает экран, поле теряет фокус,
+// и человек не может набрать минуты после часов
+function ruleSchedAt(v){if(!v||(curRule()?.sched?.at||"")===v)return;ruleEdit(r=>{r.sched=r.sched||{days:[1],at:v};r.sched.at=v})}
 
 // ── Паспорт ──
 function ruleServerName(id){

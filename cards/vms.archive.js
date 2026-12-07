@@ -65,7 +65,7 @@ function arcFormBase(n){
       unit:"том|тома|томов",
       head:`<button type="button" class="btn s" data-needs="kind:volume/create" ${onEv("click",["addVolume",`${n.id}`])}>${lu("plus")}${i18n("Том")}</button>`
     })+
-    `<p class="sub">${i18n(arcRules)}</p>`;
+    `<p class="sub">${i18n(arcRules)}</p>`+heldCopyHtml(n);
 }
 // ── Карточка хранилища: Общий вид встроенных хранилищ ──
 // Поля хранилища и тома пишутся в объект сразу — как и остальные карточки.
@@ -117,6 +117,7 @@ import {archUsedOff} from "../js/arch-table.js";
 import {gear} from "../js/card-tabs.js";
 import {lanCardHtml,listCard} from "../js/tables.js";
 import {swCol} from "../js/devices.js";
+import {heldCopyHtml} from "../js/rules.js";
 import {edgeArchHtml,edgeOn} from "../js/storage.js";
 export {arcFormBase,archAdmitsToggle,archCanEncrypt,archEncToggle,archFld,archNoCamsHtml,archNoCamsSrv,archNoWrite,
   archOwnerLine,archSet,arcTabs};
