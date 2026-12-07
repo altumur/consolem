@@ -1,6 +1,6 @@
 if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // Тема (kit-theme) ставится в js/learn-guard.js: он выполняется первым, до всех файлов набора
-let uiLang="ru";
+let uiLang="en";
 function uiLangSet(v){return uiLang=v}
 function i18n(s){if(uiLang==="ru"||s==null||s==="")return s;return (window.I18N_EN&&window.I18N_EN[s])||s;}
 // Перевод — явно в window: его берёт подпись видео-заглушки api/whep-stub.js (window.i18n), а в ES-модуле функция в window
