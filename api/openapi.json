@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Конфигуратор — API",
-    "version": "0.68.0",
+    "version": "0.69.0",
     "description": "Контракт конфигуратора: всё, что интерфейс читает и меняет. Источник истины: встроенный сервер прототипа (api/server.js) и бэкенд отвечают по нему. Договорённости — api/README.md: версии записей (ETag / If-Match, 428, 412), ошибки application/problem+json с машинным code, групповые операции с частичным успехом и idempotencyKey, поток событий SSE. Система может поддерживать не весь контракт: что она умеет — GET /reference → capabilities; остальные операции отвечают 404 NO_ROUTE, неподдержанные виды устройств и настройки — 422 NOT_SUPPORTED. Операции с тегом test-support есть только на тестовом стенде. Форма работает с одним адресом входа, другой — только если этот недоступен. Список операций, откат и память idempotencyKey у каждого адреса свои: после 5xx и смены адреса запись сперва перечитывается. Версия одной записи на разных адресах может отличаться: 412 и перечитывание. У изменений чужого кластера at — время, когда их увидели.",
     "license": {
       "name": "Внутренний документ",
@@ -4073,8 +4073,7 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             },
             "description": "Только этой камеры"
           },
@@ -4329,8 +4328,7 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             },
             "description": "Только этой камеры"
           },
@@ -8958,7 +8956,6 @@
           },
           "serverId": {
             "type": "string",
-            "format": "uuid",
             "description": "Сервер, через который вошла сессия: uid объекта вида server. Исключение этого сервера из домена (POST /units/{uid}/move, parentId null) завершает вход через него: клиент предупреждает об этом и после исключения ведёт администратора на страницу входа (index.html). Нет поля — система не называет сервер сессии. С 0.39.0",
             "x-layer": "vms.server/1"
           }
@@ -9036,7 +9033,6 @@
               },
               "detector": {
                 "type": "string",
-                "format": "uuid",
                 "description": "С 0.18.0. Один детектор: uid объекта профиля vms.detector/1, событие которого ловит правило; нет поля — любой детектор этого вида. С 0.23.0 сервер проверяет при сохранении правила (POST /rules, PUT /rules/{id}): объекта нет или он не детектор, а при цели события из одной камеры — детектор стоит на другой камере — 422 VALIDATION_FAILED, field: match.detector, params.uid. Детектор удалили позже — сервер убирает поле и ставит имя детектора в target.gone",
                 "x-layer": "vms.detector/1"
               }
@@ -9221,7 +9217,6 @@
               },
               "mapId": {
                 "type": "string",
-                "format": "uuid",
                 "description": "С 0.45.0. client.view, view map: карта, которую показать. Нет поля — карту выбирает оператор"
               },
               "monitorNo": {
@@ -9249,17 +9244,14 @@
               },
               "notifier": {
                 "type": "string",
-                "format": "uuid",
                 "description": "С 0.45.0. email: объект вида email (оповещатель), через который уходит письмо. Нет поля — первый объект вида email. Объекта нет или он другого вида — у включённого правила 422 RULE_INVALID, action.noNotifier"
               },
               "exportAgent": {
                 "type": "string",
-                "format": "uuid",
                 "description": "С 0.45.0. email: объект вида export (агент экспорта), который готовит вложение. Нет поля — вложение готовит сервер"
               },
               "attachCameraId": {
                 "type": "string",
-                "format": "uuid",
                 "description": "С 0.45.0. email: камера вложения. Нет поля — камера события"
               },
               "attachArchive": {
@@ -9440,7 +9432,6 @@
               "string",
               "null"
             ],
-            "format": "uuid",
             "description": "Домен, где живёт правило: сервер выбирает его. Цели только из другого домена у включённого правила — 422 VALIDATION_FAILED, field: serverId. null — домен целей. Цели из нескольких доменов — reference.ruleCrossDomainActions"
           },
           "runAsRoleId": {
@@ -9580,8 +9571,7 @@
           "sourceDeviceIds": {
             "type": "array",
             "items": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             },
             "description": "Устройства из событий — для целей fromEvent"
           },
@@ -9609,7 +9599,6 @@
                     "string",
                     "null"
                   ],
-                  "format": "uuid",
                   "description": "uid объекта события"
                 },
                 "at": {
@@ -9675,8 +9664,7 @@
                   "type": [
                     "string",
                     "null"
-                  ],
-                  "format": "uuid"
+                  ]
                 },
                 "action": {
                   "anyOf": [
@@ -9841,7 +9829,6 @@
           },
           "serverId": {
             "type": "string",
-            "format": "uuid",
             "description": "С 0.36.0, необязательно. Сервер области, который видит устройство в своей сети"
           }
         },
@@ -9865,7 +9852,6 @@
         "properties": {
           "domainId": {
             "type": "string",
-            "format": "uuid",
             "description": "Область поиска. Имя поля прежнее; на пути профиля GET /units/{uid}/discovery значение — uid объекта области (тот же uid, что в адресе)"
           },
           "state": {
@@ -9922,7 +9908,6 @@
               "string",
               "null"
             ],
-            "format": "uuid",
             "description": "С 0.36.0, необязательно. Сервер, с которого идёт последний поиск; null — все серверы области"
           },
           "category": {
@@ -9956,7 +9941,6 @@
               "string",
               "null"
             ],
-            "format": "uuid",
             "description": "Сервер области, с которого идёт поиск (у Axxon One — узел). Нет или null — все серверы области"
           },
           "category": {
@@ -10755,8 +10739,7 @@
             "description": "Когда случилось; at — когда записано"
           },
           "deviceId": {
-            "type": "string",
-            "format": "uuid"
+            "type": "string"
           },
           "source": {
             "type": "string",
@@ -10842,7 +10825,6 @@
           },
           "cameraId": {
             "type": "string",
-            "format": "uuid",
             "description": "Камера, про которую запись: сама, родитель единицы, камера источника событий. Заполнено в journal.event: по нему форма судит, чья строка, карточка источника может быть не прочитана"
           },
           "level": {
@@ -11742,8 +11724,7 @@
             "x-layer": "vms"
           },
           "deviceId": {
-            "type": "string",
-            "format": "uuid"
+            "type": "string"
           },
           "online": {
             "type": "boolean",
@@ -11786,7 +11767,6 @@
               "string",
               "null"
             ],
-            "format": "uuid",
             "description": "device.parent: новый родитель"
           },
           "value": {
@@ -11799,7 +11779,6 @@
           },
           "domainId": {
             "type": "string",
-            "format": "uuid",
             "description": "scenario.outcome: домен документа"
           },
           "name": {
@@ -11842,7 +11821,6 @@
           },
           "cameraId": {
             "type": "string",
-            "format": "uuid",
             "description": "edge.gap, edge.fail: камера регистратора, к которой относится пропуск или отказ"
           },
           "from": {
@@ -11898,7 +11876,6 @@
           },
           "deviceId": {
             "type": "string",
-            "format": "uuid",
             "description": "device.found: созданная запись"
           }
         },
@@ -12023,7 +12000,6 @@
           },
           "targetId": {
             "type": "string",
-            "format": "uuid",
             "description": "uid объекта шага"
           },
           "state": {
@@ -12053,7 +12029,6 @@
           },
           "createdId": {
             "type": "string",
-            "format": "uuid",
             "description": "Объект, который шаг создал: дочерний шага createUnit, объект одиночного POST /units; у переноса, после которого объекта шага больше нет, — объект, которым он стал (сервер вида camera, принятый в домен, — камера; запись сервера снята)"
           },
           "params": {
@@ -12372,8 +12347,7 @@
           "done": {
             "type": "array",
             "items": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             }
           },
           "failed": {
@@ -12387,8 +12361,7 @@
               ],
               "properties": {
                 "id": {
-                  "type": "string",
-                  "format": "uuid"
+                  "type": "string"
                 },
                 "code": {
                   "$ref": "#/components/schemas/ProblemCode"
@@ -12548,7 +12521,6 @@
               "string",
               "null"
             ],
-            "format": "uuid",
             "description": "Домен, где живёт правило: сервер выбирает его. Цели только из другого домена у включённого правила — 422 VALIDATION_FAILED, field: serverId. null — домен целей. Цели из нескольких доменов — reference.ruleCrossDomainActions"
           },
           "runAsRoleId": {
@@ -12882,7 +12854,6 @@
                 },
                 "serverId": {
                   "type": "string",
-                  "format": "uuid",
                   "description": "Сервер этого кластера, если он виден"
                 },
                 "roleId": {
@@ -12937,8 +12908,7 @@
                   "description": "Код области из каталога reference.ruleTargets.areas; нет поля — объект. Что входит в область — reference.ruleTargets.areaLayouts"
                 },
                 "uid": {
-                  "type": "string",
-                  "format": "uuid"
+                  "type": "string"
                 }
               }
             }
@@ -12946,8 +12916,7 @@
           "exclude": {
             "type": "array",
             "items": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             },
             "description": "uid объектов, исключённых из областей include"
           },
@@ -13373,7 +13342,6 @@
               "string",
               "null"
             ],
-            "format": "uuid",
             "description": "Домен, где живёт правило: сервер выбирает его. Цели только из другого домена у включённого правила — 422 VALIDATION_FAILED, field: serverId. null — домен целей. Цели из нескольких доменов — reference.ruleCrossDomainActions"
           },
           "runAsRoleId": {
@@ -13602,7 +13570,6 @@
               "string",
               "null"
             ],
-            "format": "uuid",
             "description": "Домен, где живёт правило: сервер выбирает его. Цели только из другого домена у включённого правила — 422 VALIDATION_FAILED, field: serverId. null — домен целей. Цели из нескольких доменов — reference.ruleCrossDomainActions"
           },
           "runAsRoleId": {
@@ -13941,7 +13908,6 @@
                     "string",
                     "null"
                   ],
-                  "format": "uuid",
                   "description": "uid объекта события"
                 }
               },
@@ -15158,8 +15124,7 @@
           "ids": {
             "type": "array",
             "items": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             },
             "description": "found: отобранные Unit.uid объектов любых видов по имени, без повторов, не больше reference.limits.selectMax. Отбирает бэкенд по объектам и описаниям видов, не модель. Отобрано больше и условия выражаются фильтром GET /units — filter вместо ids; не выражаются — первые и truncated. Найдено 0 — пустой массив"
           },
@@ -15419,7 +15384,6 @@
           },
           "deviceId": {
             "type": "string",
-            "format": "uuid",
             "description": "Камера со встроенным хранилищем или камера регистратора с ним"
           },
           "detectorKind": {
@@ -15447,7 +15411,6 @@
               "string",
               "null"
             ],
-            "format": "uuid",
             "description": "Архив этой камеры для найденного: обязателен при keep: hits"
           },
           "preSec": {
@@ -15531,8 +15494,7 @@
         "description": "Новый обход. Умолчания: start now, keep none, 5, 5 и 30 с, включён",
         "properties": {
           "deviceId": {
-            "type": "string",
-            "format": "uuid"
+            "type": "string"
           },
           "detectorKind": {
             "type": "string"
@@ -15558,7 +15520,6 @@
               "string",
               "null"
             ],
-            "format": "uuid",
             "description": "Архив этой камеры для найденного: обязателен при keep: hits"
           },
           "preSec": {
@@ -15640,7 +15601,6 @@
               "string",
               "null"
             ],
-            "format": "uuid",
             "description": "Архив этой камеры для найденного: обязателен при keep: hits"
           },
           "preSec": {
@@ -15764,12 +15724,10 @@
             "format": "uuid"
           },
           "deviceId": {
-            "type": "string",
-            "format": "uuid"
+            "type": "string"
           },
           "archiveId": {
             "type": "string",
-            "format": "uuid",
             "description": "Архив этой камеры: чью запись смотреть"
           },
           "detectorKind": {
@@ -15853,12 +15811,10 @@
         "description": "Новый скан",
         "properties": {
           "deviceId": {
-            "type": "string",
-            "format": "uuid"
+            "type": "string"
           },
           "archiveId": {
             "type": "string",
-            "format": "uuid",
             "description": "Архив этой камеры: чью запись смотреть"
           },
           "detectorKind": {
@@ -16782,8 +16738,7 @@
         ],
         "properties": {
           "deviceId": {
-            "type": "string",
-            "format": "uuid"
+            "type": "string"
           },
           "kind": {
             "type": "string",
@@ -16801,8 +16756,7 @@
         ],
         "properties": {
           "deviceId": {
-            "type": "string",
-            "format": "uuid"
+            "type": "string"
           },
           "action": {
             "type": "string",
@@ -17034,14 +16988,12 @@
               "string",
               "null"
             ],
-            "format": "uuid",
             "description": "Основной приёмник. null снимает назначение, copies тогда пусто"
           },
           "copies": {
             "type": "array",
             "items": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             },
             "description": "Дополнительные приёмники, без основного, порядок значимый. Копия — это кластер: на кластер один сервер. Повтор, несуществующий сервер, два сервера одного кластера, сервер кластера основного приёмника — 422 VALIDATION_FAILED, field: copies. Пусто — копий нет"
           }
@@ -17382,8 +17334,7 @@
             "description": "Ключ {камера}-{from}-{to}"
           },
           "deviceId": {
-            "type": "string",
-            "format": "uuid"
+            "type": "string"
           },
           "from": {
             "type": "string",
@@ -17534,8 +17485,7 @@
             "type": "string"
           },
           "deviceId": {
-            "type": "string",
-            "format": "uuid"
+            "type": "string"
           },
           "note": {
             "type": "string"
@@ -19661,7 +19611,8 @@
         "description": "Объект любого вида. properties — по схеме вида (UnitKind.schema); секреты в ответе не приходят",
         "properties": {
           "uid": {
-            "type": "string"
+            "type": "string",
+            "description": "Ключ объекта. С 0.69.0 — не обязательно UUID: строка до 512 знаков из латинских букв, цифр, «-» и «_». Одна на всю систему, у объекта не меняется и после удаления другому объекту не достаётся. Клиент её не разбирает"
           },
           "kind": {
             "type": "string"
@@ -20479,8 +20430,7 @@
               ],
               "properties": {
                 "cameraId": {
-                  "type": "string",
-                  "format": "uuid"
+                  "type": "string"
                 },
                 "state": {
                   "type": "string",
@@ -20534,7 +20484,6 @@
         "properties": {
           "cameraId": {
             "type": "string",
-            "format": "uuid",
             "description": "Только в общем списке хранилища регистратора"
           },
           "from": {

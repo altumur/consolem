@@ -244,7 +244,6 @@
        "string",
        "null"
       ],
-      "format": "uuid",
       "description": "Агент, который выполняет шаг",
       "x-ref": {
        "kinds": [
@@ -311,7 +310,6 @@
        "string",
        "null"
       ],
-      "format": "uuid",
       "description": "Модель, на которой работает агент",
       "x-ref": {
        "kinds": [
@@ -329,7 +327,6 @@
       "type": "array",
       "items": {
        "type": "string",
-       "format": "uuid",
        "x-ref": {
         "kinds": [
          "agent.tool"
@@ -735,7 +732,7 @@
  ],
  "units": [
   {
-   "uid": "10000001-0000-4000-8000-000000000000",
+   "uid": "orchestrator",
    "kind": "domain",
    "parentId": null,
    "domainId": null,
@@ -747,28 +744,28 @@
    }
   },
   {
-   "uid": "40000001-0000-4000-8000-000000000000",
+   "uid": "folder-support",
    "kind": "folder",
    "parentId": null,
-   "domainId": "10000001-0000-4000-8000-000000000000",
+   "domainId": "orchestrator",
    "name": "Поддержка",
    "version": "1",
    "properties": {}
   },
   {
-   "uid": "40000002-0000-4000-8000-000000000000",
+   "uid": "folder-analytics",
    "kind": "folder",
    "parentId": null,
-   "domainId": "10000001-0000-4000-8000-000000000000",
+   "domainId": "orchestrator",
    "name": "Аналитика",
    "version": "1",
    "properties": {}
   },
   {
-   "uid": "30000001-0000-4000-8000-000000000000",
+   "uid": "model-local",
    "kind": "agent.model",
    "parentId": null,
-   "domainId": "10000001-0000-4000-8000-000000000000",
+   "domainId": "orchestrator",
    "name": "Локальная модель",
    "version": "1",
    "properties": {
@@ -777,10 +774,10 @@
    }
   },
   {
-   "uid": "30000002-0000-4000-8000-000000000000",
+   "uid": "model_Cloud",
    "kind": "agent.model",
    "parentId": null,
-   "domainId": "10000001-0000-4000-8000-000000000000",
+   "domainId": "orchestrator",
    "name": "Облачная модель",
    "version": "1",
    "properties": {
@@ -789,10 +786,10 @@
    }
   },
   {
-   "uid": "30000011-0000-4000-8000-000000000000",
+   "uid": "tool-lookup",
    "kind": "agent.tool",
    "parentId": null,
-   "domainId": "10000001-0000-4000-8000-000000000000",
+   "domainId": "orchestrator",
    "name": "Запрос в справочник",
    "version": "1",
    "properties": {
@@ -800,10 +797,10 @@
    }
   },
   {
-   "uid": "30000012-0000-4000-8000-000000000000",
+   "uid": "tool-shell",
    "kind": "agent.tool",
    "parentId": null,
-   "domainId": "10000001-0000-4000-8000-000000000000",
+   "domainId": "orchestrator",
    "name": "Команда в оболочке",
    "version": "1",
    "properties": {
@@ -811,10 +808,10 @@
    }
   },
   {
-   "uid": "30000013-0000-4000-8000-000000000000",
+   "uid": "tool-kb",
    "kind": "agent.tool",
    "parentId": null,
-   "domainId": "10000001-0000-4000-8000-000000000000",
+   "domainId": "orchestrator",
    "name": "Поиск по базе знаний",
    "version": "1",
    "properties": {
@@ -822,62 +819,62 @@
    }
   },
   {
-   "uid": "30000021-0000-4000-8000-000000000000",
+   "uid": "agent-Support_1",
    "kind": "agent.agent",
    "parentId": null,
-   "domainId": "10000001-0000-4000-8000-000000000000",
+   "domainId": "orchestrator",
    "name": "Агент поддержки",
    "version": "1",
    "properties": {
-    "modelId": "30000001-0000-4000-8000-000000000000",
+    "modelId": "model-local",
     "toolIds": [
-     "30000011-0000-4000-8000-000000000000",
-     "30000013-0000-4000-8000-000000000000"
+     "tool-lookup",
+     "tool-kb"
     ],
     "prompt": "Ответить на обращение по базе знаний",
     "enabled": true
    },
    "folders": [
-    "40000001-0000-4000-8000-000000000000"
+    "folder-support"
    ],
    "status": {
     "link": "online"
    }
   },
   {
-   "uid": "30000022-0000-4000-8000-000000000000",
+   "uid": "agent-reports",
    "kind": "agent.agent",
    "parentId": null,
-   "domainId": "10000001-0000-4000-8000-000000000000",
+   "domainId": "orchestrator",
    "name": "Агент отчётов",
    "version": "1",
    "properties": {
-    "modelId": "30000002-0000-4000-8000-000000000000",
+    "modelId": "model_Cloud",
     "toolIds": [
-     "30000011-0000-4000-8000-000000000000",
-     "30000012-0000-4000-8000-000000000000"
+     "tool-lookup",
+     "tool-shell"
     ],
     "prompt": "Собрать недельный отчёт",
     "enabled": true
    },
    "folders": [
-    "40000002-0000-4000-8000-000000000000"
+    "folder-analytics"
    ],
    "status": {
     "link": "online"
    }
   },
   {
-   "uid": "30000023-0000-4000-8000-000000000000",
+   "uid": "agent-no-model",
    "kind": "agent.agent",
    "parentId": null,
-   "domainId": "10000001-0000-4000-8000-000000000000",
+   "domainId": "orchestrator",
    "name": "Агент без модели",
    "version": "1",
    "properties": {
     "modelId": null,
     "toolIds": [
-     "30000013-0000-4000-8000-000000000000"
+     "tool-kb"
     ],
     "prompt": "Разобрать входящие письма",
     "enabled": false
@@ -887,10 +884,10 @@
    }
   },
   {
-   "uid": "30000031-0000-4000-8000-000000000000",
+   "uid": "pipeline-inbox",
    "kind": "agent.pipeline",
    "parentId": null,
-   "domainId": "10000001-0000-4000-8000-000000000000",
+   "domainId": "orchestrator",
    "name": "Обработка обращения",
    "version": "1",
    "properties": {
@@ -899,34 +896,34 @@
    }
   },
   {
-   "uid": "30000041-0000-4000-8000-000000000000",
+   "uid": "step-1",
    "kind": "agent.step",
-   "parentId": "30000031-0000-4000-8000-000000000000",
-   "domainId": "10000001-0000-4000-8000-000000000000",
+   "parentId": "pipeline-inbox",
+   "domainId": "orchestrator",
    "name": "Принять",
    "version": "1",
    "properties": {
     "order": 1,
-    "agentId": "30000023-0000-4000-8000-000000000000"
+    "agentId": "agent-no-model"
    }
   },
   {
-   "uid": "30000042-0000-4000-8000-000000000000",
+   "uid": "step-2",
    "kind": "agent.step",
-   "parentId": "30000031-0000-4000-8000-000000000000",
-   "domainId": "10000001-0000-4000-8000-000000000000",
+   "parentId": "pipeline-inbox",
+   "domainId": "orchestrator",
    "name": "Ответить",
    "version": "1",
    "properties": {
     "order": 2,
-    "agentId": "30000021-0000-4000-8000-000000000000"
+    "agentId": "agent-Support_1"
    }
   },
   {
-   "uid": "30000032-0000-4000-8000-000000000000",
+   "uid": "pipeline-weekly",
    "kind": "agent.pipeline",
    "parentId": null,
-   "domainId": "10000001-0000-4000-8000-000000000000",
+   "domainId": "orchestrator",
    "name": "Недельный отчёт",
    "version": "1",
    "properties": {
@@ -935,39 +932,39 @@
    }
   },
   {
-   "uid": "30000043-0000-4000-8000-000000000000",
+   "uid": "step-3",
    "kind": "agent.step",
-   "parentId": "30000032-0000-4000-8000-000000000000",
-   "domainId": "10000001-0000-4000-8000-000000000000",
+   "parentId": "pipeline-weekly",
+   "domainId": "orchestrator",
    "name": "Собрать данные",
    "version": "1",
    "properties": {
     "order": 1,
-    "agentId": "30000022-0000-4000-8000-000000000000"
+    "agentId": "agent-reports"
    }
   },
   {
-   "uid": "30000044-0000-4000-8000-000000000000",
+   "uid": "step-4",
    "kind": "agent.step",
-   "parentId": "30000032-0000-4000-8000-000000000000",
-   "domainId": "10000001-0000-4000-8000-000000000000",
+   "parentId": "pipeline-weekly",
+   "domainId": "orchestrator",
    "name": "Составить отчёт",
    "version": "1",
    "properties": {
     "order": 2,
-    "agentId": "30000022-0000-4000-8000-000000000000"
+    "agentId": "agent-reports"
    }
   },
   {
-   "uid": "30000045-0000-4000-8000-000000000000",
+   "uid": "step-5",
    "kind": "agent.step",
-   "parentId": "30000032-0000-4000-8000-000000000000",
-   "domainId": "10000001-0000-4000-8000-000000000000",
+   "parentId": "pipeline-weekly",
+   "domainId": "orchestrator",
    "name": "Разослать",
    "version": "1",
    "properties": {
     "order": 3,
-    "agentId": "30000021-0000-4000-8000-000000000000"
+    "agentId": "agent-Support_1"
    }
   }
  ],
@@ -996,7 +993,7 @@
       "include": [
        {
         "area": "domain",
-        "uid": "10000001-0000-4000-8000-000000000000"
+        "uid": "orchestrator"
        }
       ],
       "exclude": [],
@@ -1854,7 +1851,7 @@
    "occurredAt": "2026-10-28T17:24:00Z",
    "fields": {},
    "actor": "система",
-   "deviceId": "30000021-0000-4000-8000-000000000000"
+   "deviceId": "agent-Support_1"
   },
   {
    "id": "c0000003-0000-4000-8000-000000000000",
@@ -1866,7 +1863,7 @@
    "occurredAt": "2026-10-28T16:50:00Z",
    "fields": {},
    "actor": "система",
-   "deviceId": "30000022-0000-4000-8000-000000000000"
+   "deviceId": "agent-reports"
   },
   {
    "id": "c0000004-0000-4000-8000-000000000000",
@@ -1878,7 +1875,7 @@
    "occurredAt": "2026-10-28T16:10:00Z",
    "fields": {},
    "actor": "система",
-   "deviceId": "30000031-0000-4000-8000-000000000000"
+   "deviceId": "pipeline-inbox"
   },
   {
    "id": "c0000005-0000-4000-8000-000000000000",
@@ -1903,7 +1900,7 @@
    "occurredAt": "2026-10-28T15:00:00Z",
    "fields": {},
    "actor": "система",
-   "deviceId": "30000021-0000-4000-8000-000000000000"
+   "deviceId": "agent-Support_1"
   },
   {
    "id": "c0000027-0000-4000-8000-000000000000",
@@ -1915,7 +1912,7 @@
    "occurredAt": "2026-10-27T17:40:00Z",
    "fields": {},
    "actor": "система",
-   "deviceId": "30000021-0000-4000-8000-000000000000"
+   "deviceId": "agent-Support_1"
   },
   {
    "id": "c0000013-0000-4000-8000-000000000000",
@@ -1940,7 +1937,7 @@
    "occurredAt": "2026-10-27T16:40:00Z",
    "fields": {},
    "actor": "система",
-   "deviceId": "30000023-0000-4000-8000-000000000000"
+   "deviceId": "agent-no-model"
   },
   {
    "id": "c0000012-0000-4000-8000-000000000000",
@@ -1965,7 +1962,7 @@
    "occurredAt": "2026-10-27T15:40:00Z",
    "fields": {},
    "actor": "система",
-   "deviceId": "30000022-0000-4000-8000-000000000000"
+   "deviceId": "agent-reports"
   },
   {
    "id": "c0000011-0000-4000-8000-000000000000",
@@ -1990,7 +1987,7 @@
    "occurredAt": "2026-10-27T14:40:00Z",
    "fields": {},
    "actor": "система",
-   "deviceId": "30000021-0000-4000-8000-000000000000"
+   "deviceId": "agent-Support_1"
   },
   {
    "id": "c0000010-0000-4000-8000-000000000000",
@@ -2015,7 +2012,7 @@
    "occurredAt": "2026-10-27T13:40:00Z",
    "fields": {},
    "actor": "система",
-   "deviceId": "30000023-0000-4000-8000-000000000000"
+   "deviceId": "agent-no-model"
   },
   {
    "id": "c000000f-0000-4000-8000-000000000000",
@@ -2040,7 +2037,7 @@
    "occurredAt": "2026-10-27T12:40:00Z",
    "fields": {},
    "actor": "система",
-   "deviceId": "30000022-0000-4000-8000-000000000000"
+   "deviceId": "agent-reports"
   },
   {
    "id": "c000000e-0000-4000-8000-000000000000",
@@ -2065,7 +2062,7 @@
    "occurredAt": "2026-10-27T11:40:00Z",
    "fields": {},
    "actor": "система",
-   "deviceId": "30000021-0000-4000-8000-000000000000"
+   "deviceId": "agent-Support_1"
   },
   {
    "id": "c000000d-0000-4000-8000-000000000000",
@@ -2090,7 +2087,7 @@
    "occurredAt": "2026-10-27T10:40:00Z",
    "fields": {},
    "actor": "система",
-   "deviceId": "30000023-0000-4000-8000-000000000000"
+   "deviceId": "agent-no-model"
   },
   {
    "id": "c000000c-0000-4000-8000-000000000000",
@@ -2115,7 +2112,7 @@
    "occurredAt": "2026-10-27T09:40:00Z",
    "fields": {},
    "actor": "система",
-   "deviceId": "30000022-0000-4000-8000-000000000000"
+   "deviceId": "agent-reports"
   },
   {
    "id": "c000000b-0000-4000-8000-000000000000",
@@ -2140,7 +2137,7 @@
    "occurredAt": "2026-10-27T08:40:00Z",
    "fields": {},
    "actor": "система",
-   "deviceId": "30000021-0000-4000-8000-000000000000"
+   "deviceId": "agent-Support_1"
   },
   {
    "id": "c000000a-0000-4000-8000-000000000000",

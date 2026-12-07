@@ -11,14 +11,14 @@ UiCheck(async ({ ok, until }) => {
   const level = (id) => parseFloat(row(id)?.style.getPropertyValue("--l")) || 0;
   const chip = (id) => document.querySelector(`.ph-choice[data-slice="${id}"]`);
   // Имена из набора agents
-  const MODEL = "30000001-0000-4000-8000-000000000000"; // «Локальная модель»
-  const AGENT = "30000021-0000-4000-8000-000000000000"; // «Агент поддержки», modelId — «Локальная модель»
-  const LOOSE = "30000023-0000-4000-8000-000000000000"; // «Агент без модели», modelId: null
-  const PIPE = "30000031-0000-4000-8000-000000000000"; // конвейер «Обработка обращения»
-  const STEP = "30000041-0000-4000-8000-000000000000"; // шаг «Принять» конвейера
-  const CLOUD = "30000002-0000-4000-8000-000000000000"; // «Облачная модель»
-  const REPORT = "30000022-0000-4000-8000-000000000000"; // «Агент отчётов», modelId — «Облачная модель»
-  const TOOL = "30000011-0000-4000-8000-000000000000"; // инструмент: нет ни в одной своей раскладке
+  const MODEL = "model-local"; // «Локальная модель»
+  const AGENT = "agent-Support_1"; // «Агент поддержки», modelId — «Локальная модель»
+  const LOOSE = "agent-no-model"; // «Агент без модели», modelId: null
+  const PIPE = "pipeline-inbox"; // конвейер «Обработка обращения»
+  const STEP = "step-1"; // шаг «Принять» конвейера
+  const CLOUD = "model_Cloud"; // «Облачная модель»
+  const REPORT = "agent-reports"; // «Агент отчётов», modelId — «Облачная модель»
+  const TOOL = "tool-lookup"; // инструмент: нет ни в одной своей раскладке
   // Строка-родитель: ближайшая строка выше с меньшим уровнем
   const parentOf = (id) => {
     const rows = [...tree().querySelectorAll(".n[data-pick]")], i = rows.indexOf(row(id));

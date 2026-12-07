@@ -78,6 +78,7 @@
 | 0.66.0 | Система без VMS (запрос w2c 083741Z): область `core.domain/1` обязательна у системы с деревом; `reference.limits.selectMax` не меньше 1 | механизм | `Reference.limits.selectMax` |
 | 0.67.0 | Своя страница раздела (запрос w2c 200309Z): `AppSection.setupUi`, `POST /sections/{sectionId}/setup-ui`, `init.section` протокола `setup/1` | механизм | `AppSection.setupUi`, `/sections/{sectionId}/setup-ui` |
 | 0.68.0 | Послабления по просьбам w2c. Механизм: предметные пути профиля необязательны, чужая операция — `404` у системы без списка операций, без каталога переменных имена не проверяются. `vms.ptz/1`: отказ на диафрагму | механизм; `vms.ptz/1` | `Profile.apis`, `/operations/{operationId}` (и `cancel`, `retry-failed`), `Reference.templateVars`, `RuleAction.text`, `PtzMove.iris` — описания |
+| 0.69.0 | `uid` объекта — не обязательно UUID. Ломающая правка. Механизм — правило и общие схемы; в профилях и `video` — только снят `format: uuid` у ссылок на объект | механизм; `vms.discovery/1`; `vms.scenarios/1`; `vms.edge/1`; `video`; `vms` | `Unit.uid`, `OperationItem`, `JournalEvent`, `RuleTarget`, `Rule*`, `RuleFire`, `ObjectsDeleteResult`, `Discovery*`, `Scenario*`, `ArchiveWatch*`, `ArchiveScan*`, `EdgeReplication*`, `Bookmark`, `Hold` и другие — `format` |
 
 ## Как дополнять
 
