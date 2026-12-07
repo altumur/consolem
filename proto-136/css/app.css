@@ -4024,7 +4024,8 @@ body.dw-resizing,body.dw-resizing *{cursor:col-resize!important;user-select:none
 /* Лицензия детектора (C19): заметка и строка — на всю ширину, состояние под ними */
 .dw-state .nt,.dw-state .dw-lic{flex:0 0 100%;margin:0}
 .dw-state .nt{margin-bottom:4px}
-.dw-lic{font-size:12px}
+.dw-lic{font-size:12px;display:flex;flex-wrap:wrap;column-gap:12px}
+.dw-lic .dw-lic-t,.dw-lic .lk{white-space:nowrap}
 .dw-dirty{color:var(--one-warning-text);font-size:12px;font-weight:600;margin-right:auto}
 .dw-f{margin-bottom:12px}
 .dw-f:last-child{margin-bottom:0}

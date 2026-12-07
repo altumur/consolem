@@ -836,7 +836,7 @@ function dwLicHtml(d,no){
   const r=i.row,use=r?`${i18n("Занято")}: ${r.used} ${i18n("из")} ${licTot(r.cap==null?Infinity:r.cap)}`:i.wait?i18n("Загрузка…"):"";
   const go=licPageOn()?`<button type="button" class="lk lk-act" ${onEv("click",["dwLicGo",`${d.id}`])}>${i18n("Открыть лицензии")}</button>`:"";
   return(no?`<div class="nt err" role="status" data-dw-lic-no>${i18n("Нет свободной лицензии «{функция}», поэтому детектор не работает. Чтобы детектор работал, освободить лицензию или добавить ключ.").replace("{функция}",escHtml(i18n(i.name)))}</div>`:"")
-    +`<p class="dw-lic" data-dw-lic><span class="sub">${i18n("Лицензия")}</span> <b>${escHtml(i18n(i.name))}</b>${use?` · ${use}`:""}${go?` · ${go}`:""}</p>`;
+    +`<p class="dw-lic" data-dw-lic><span class="dw-lic-t"><span class="sub">${i18n("Лицензия")}</span> <b>${escHtml(i18n(i.name))}</b>${use?` · ${use}`:""}</span>${go}</p>`;
 }
 // Переход на страницу «Лицензии» домена детектора; заголовок страницы моргает (правило «Моргание при переходе по ссылке»)
 function dwLicGo(id){
