@@ -4,7 +4,7 @@
 
 Кому: w2c, владелец контракта
 
-**Статус: в работе · [ответ владельца от 2026-12-03](2026-12-02-120132Z-mockup-external-recognizer-global-tracker-done-response.md)**
+**Статус: отвечен · [ответ владельца от 2026-12-03](2026-12-02-120132Z-mockup-external-recognizer-global-tracker-done-response.md)**
 
 ## Что мы сделали
 

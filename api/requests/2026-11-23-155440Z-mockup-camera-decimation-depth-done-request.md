@@ -4,7 +4,7 @@
 
 Кому: w2c, владелец контракта
 
-**Статус: в работе · [ответ владельца от 2026-12-03](2026-11-23-155440Z-mockup-camera-decimation-depth-done-response.md)**
+**Статус: отвечен · [ответ владельца от 2026-12-03](2026-11-23-155440Z-mockup-camera-decimation-depth-done-response.md)**
 
 ## Что мы сделали
 
