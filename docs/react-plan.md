@@ -382,7 +382,7 @@ webui/protos/136/src/cards/vms.camera/VideoTab.tsx
 | Ж | Автоматизация: правила, расписания, режимы, вопросы операторам | `js/rules`, `schedules-modes`, `automation-server` | ~6 000 | ядра | ждёт |
 | З | Права | `js/access-roles`, `access-groups` | ~4 200 | ядра | ждёт |
 | И | Опции, журнал, экспорт, шаблон PDF | `js/system-pages`, `system-model`, `journal`, `export-template`; экспорт в `js/video` | ~3 500 | ядра | ждёт |
-| К | Своя страница подсистемы и раздела | `js/subsystem-pages`, `section-pages`; протокол `api/SETUP-UI.md` | ~1 200 | ядра | ждёт |
+| К | Своя страница подсистемы и раздела | `js/subsystem-pages`, `section-pages`; протокол `api/SETUP-UI.md` | ~1 200 | ядра | переведён |
 | Л | Ассистент | `js/assistant` | ~1 300 | Д–И | ждёт |
 | М | Обучение | `js/learn*`, `assets/tour*.js` | ~1 700 | всех | ждёт |
 
