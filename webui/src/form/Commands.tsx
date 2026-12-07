@@ -12,7 +12,7 @@ import type {
   UnitKind,
 } from "../core/api/gen/contract.schemas";
 import { ApiError } from "../core/api/problem";
-import { finished } from "../core/draft/apply";
+import { track } from "../core/ops/queue";
 import { useT } from "../core/i18n/I18n";
 import { useProblemText } from "../core/i18n/useProblemText";
 import { useText } from "../core/i18n/useText";
@@ -96,7 +96,7 @@ export function useRunAction(unit: Unit): Run {
         toast(parts.length ? `${name}. ${parts.join(", ")}` : t("card.done", { name }));
         if (answer.unit) client.setQueryData(unitKey(uid), answer.unit);
       } else {
-        const op = await finished(answer);
+        const op = await track(name, answer);
         const failed = op.items.find((i) => i.state === "fail");
         if (failed) throw new ApiError(422, { code: failed.code ?? "VALIDATION_FAILED", message: "" });
         toast(t("card.done", { name }));

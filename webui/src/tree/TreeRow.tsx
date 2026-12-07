@@ -1,4 +1,6 @@
 import { memo, useEffect, type CSSProperties, type MouseEvent } from "react";
+import { usePending } from "../core/deletion/deletion";
+import { useDrafts } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { Chevron } from "../ui/Chevron";
@@ -6,6 +8,8 @@ import { Icon, type IconName } from "../ui/Icon";
 import { kindIcon } from "../ui/kindIcon";
 import { Marked } from "../ui/Marked";
 import { useTreeFilter } from "./filter";
+import { RenameField } from "./RenameField";
+import { useCut } from "./rowMenu";
 import { nodeStatus, nodeTitle, type Fault } from "./nodeStatus";
 import type { MoreRow, NodeRow, Row } from "./rows";
 
@@ -17,12 +21,15 @@ interface Props {
   marked: boolean;
   onPart: (row: NodeRow, part: Part, e: MouseEvent) => void;
   onMore: (row: MoreRow) => void;
+  /** Имя правят в строке */
+  onRename?: ((name: string | null) => void) | undefined;
 }
 
 // Строка — тот же объект, пока её ветка не перечитана: прокрутка не перерисовывает стоящие строки
-export const TreeRow = memo(function TreeRow({ row, id, current, marked, onPart, onMore }: Props) {
+export const TreeRow = memo(function TreeRow({ row, id, current, marked, onPart, onMore, onRename }: Props) {
   const t = useT();
-  if (row.type === "node") return <Node row={row} id={id} current={current} marked={marked} onPart={onPart} />;
+  if (row.type === "node")
+    return <Node row={row} id={id} current={current} marked={marked} onPart={onPart} onRename={onRename} />;
   if (row.type === "more") return <More row={row} onMore={onMore} />;
   if (row.type === "note")
     return (
@@ -42,9 +49,17 @@ export const TreeRow = memo(function TreeRow({ row, id, current, marked, onPart,
 
 const indent = (level: number) => ({ "--l": level }) as CSSProperties;
 
-function Node({ row, id, current, marked, onPart }: Omit<Props, "row" | "onMore"> & { row: NodeRow }) {
+function Node({ row, id, current, marked, onPart, onRename }: Omit<Props, "row" | "onMore"> & { row: NodeRow }) {
   const { node, level, expandable, open, count } = row;
+  const t = useT();
   const q = useTreeFilter((s) => s.q);
+  const draftName = useDrafts((s) => {
+    const edit = s.drafts[node.id]?.edits.find((e) => e.path[0] === "name");
+    return typeof edit?.value === "string" ? edit.value : undefined;
+  });
+  const edited = useDrafts((s) => node.id in s.drafts);
+  const pending = usePending(node.id);
+  const cut = useCut().includes(node.id);
   const status = nodeStatus(node);
   const { off, mark } = status;
   const place = node.group === true || status.lost !== null || !node.unit?.brief;
@@ -54,7 +69,7 @@ function Node({ row, id, current, marked, onPart }: Omit<Props, "row" | "onMore"
     (node.kind === "folder" || node.kind === "nofolder") && "fld",
     current && "on",
     marked && "mark",
-    off && "off",
+    (off || pending || cut) && "off",
   ];
   return (
     <div
@@ -82,10 +97,16 @@ function Node({ row, id, current, marked, onPart }: Omit<Props, "row" | "onMore"
       <Check row={row} marked={marked} onPart={onPart} />
       <KindMark row={row} lost={status.lost} />
       <span className="nm">
-        <Marked text={nodeTitle(node)} q={q} />
+        {onRename ? (
+          <RenameField name={draftName ?? node.name} onDone={onRename} />
+        ) : (
+          <Marked text={nodeTitle(draftName === undefined ? node : { ...node, name: draftName })} q={q} />
+        )}
       </span>
       <span className="n-meta">
         <span className="n-cnt">{!open && count ? count : null}</span>
+        {pending && <span className="sub">{t("delete.row", { n: Math.ceil(pending.leftMs / 1000) })}</span>}
+        {edited && !pending && <span className="sub">{t("card.draft")}</span>}
         {mark && mark !== "license" ? (
           <FaultMark fault={mark} />
         ) : (

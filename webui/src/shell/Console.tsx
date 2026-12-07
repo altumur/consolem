@@ -7,6 +7,7 @@ import { useNav } from "../core/nav/nav";
 import { Tree } from "../tree/Tree";
 import { Splitter } from "../ui/Splitter";
 import { Toasts } from "../ui/Toasts";
+import { DeleteToasts } from "./DeleteToasts";
 import { DomainSwitch } from "./DomainSwitch";
 import { Header } from "./Header";
 import { asideWidth } from "./asideWidth";
@@ -63,7 +64,9 @@ export function Console() {
         <main id="main">{hardware && <Hardware uid={place.node} />}</main>
       </div>
       <ConnectionNotes />
-      <Toasts />
+      <Toasts>
+        <DeleteToasts />
+      </Toasts>
     </div>
   );
 }

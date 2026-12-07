@@ -1,11 +1,12 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { createOperation, getOperation, getUnit, patchUnit, validateUnits } from "../api/gen/contract";
+import { createOperation, getUnit, patchUnit, validateUnits } from "../api/gen/contract";
 import type { Operation, OperationRequest, Unit } from "../api/gen/contract.schemas";
 import { createAction } from "../api/action";
 import { ApiError } from "../api/problem";
 import { ifMatch } from "../api/request";
 import { unitKey } from "../units/queries";
 import type { System } from "../kinds/system";
+import { track } from "../ops/queue";
 import { plan, toPatch, type Draft, type PlanRow } from "./draft";
 import { dropDraft, setErrors } from "./drafts";
 
@@ -65,7 +66,7 @@ export async function checkPlan(can: Can, units: UnitPlan[]): Promise<boolean> {
 /** Применить: одной операцией, чтобы откатить её одним «Отменить». Нет операций у системы — правкой каждого объекта. */
 export function createApply(client: QueryClient, can: Can) {
   const run = createAction<OperationRequest, Operation>((body) => createOperation(body));
-  return async (units: UnitPlan[]): Promise<Outcome> => {
+  return async (units: UnitPlan[], title: string): Promise<Outcome> => {
     const out: Outcome = { ok: [], failed: [], operationId: null };
     const settle = (at: UnitPlan, error: unknown) => {
       if (error === null) {
@@ -93,7 +94,7 @@ export function createApply(client: QueryClient, can: Can) {
         expectedVersions: Object.fromEntries(units.map(({ unit }) => [unit.uid, unit.version])),
         wait: true,
       });
-      operation = await finished(operation);
+      operation = await track(title, operation, new Map(units.map(({ unit }) => [unit.uid, unit.name])));
     } catch (e) {
       // До запуска отклонена вся операция: поля называет указатель /items/{i}/patch/…
       const problem = e instanceof ApiError ? e.problem : null;
@@ -119,14 +120,4 @@ export function createApply(client: QueryClient, can: Can) {
 function note(uid: string, e: unknown) {
   const problem = e instanceof ApiError ? e.problem : null;
   if (problem) setErrors(uid, problem.errors ?? [problem]);
-}
-
-/** Дождаться конца операции. */
-export async function finished(operation: Operation, pause = 400): Promise<Operation> {
-  let op = operation;
-  while (op.state === "running") {
-    await new Promise((ok) => setTimeout(ok, pause));
-    op = await getOperation(op.id);
-  }
-  return op;
 }

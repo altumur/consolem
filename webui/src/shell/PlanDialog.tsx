@@ -1,13 +1,14 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { revertOperation } from "../core/api/gen/contract";
-import { checkPlan, createApply, finished, makePlan, type UnitPlan } from "../core/draft/apply";
+import { checkPlan, createApply, makePlan, type UnitPlan } from "../core/draft/apply";
 import type { PlanRow } from "../core/draft/draft";
 import { drafts } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
 import { useProblemText } from "../core/i18n/useProblemText";
 import { useText } from "../core/i18n/useText";
 import { useSystem } from "../core/kinds/SystemProvider";
+import { track } from "../core/ops/queue";
 import { asFields, type FieldSchema } from "../form/schema";
 import { useNames } from "../form/RefField";
 import { refOf } from "../form/schema";
@@ -47,7 +48,7 @@ export function PlanDialog({ onClose }: { onClose: () => void }) {
 
   const undo = async (id: string) => {
     try {
-      const op = await finished(await revertOperation(id));
+      const op = await track(t("queue.revertTitle", { title: t("plan.title", { n: 1 }) }), await revertOperation(id));
       void client.invalidateQueries({ queryKey: ["unit"] });
       const failed = op.items.find((i) => i.state === "fail");
       toast(failed ? problemText({ code: failed.code ?? "" }) : t("plan.reverted"));
@@ -58,7 +59,7 @@ export function PlanDialog({ onClose }: { onClose: () => void }) {
   const submit = async (units: UnitPlan[]) => {
     setBusy(true);
     try {
-      const { ok, failed, operationId } = await apply(units);
+      const { ok, failed, operationId } = await apply(units, t("plan.title", { n: total }));
       const n = ok.reduce((sum, u) => sum + u.rows.length, 0);
       const first = failed[0];
       const refused = first

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useStore } from "zustand";
 import { useT } from "../core/i18n/I18n";
 import { Button } from "./Button";
@@ -5,12 +6,13 @@ import { hideToast, toasts } from "./toasts";
 
 const SHOWN = 2;
 
-export function Toasts() {
+export function Toasts({ children }: { children?: ReactNode }) {
   const t = useT();
   const list = useStore(toasts, (s) => s.list);
   const hidden = Math.max(0, list.length - SHOWN);
   return (
     <div id="tst" role="status" aria-live="polite">
+      {children}
       {hidden > 0 && <div className="toast-more">{t("ui.toastMore", { n: hidden })}</div>}
       {list.slice(-SHOWN).map(({ id, text, action }) => (
         <div key={id} className="toast-i" style={{ pointerEvents: "auto" }}>

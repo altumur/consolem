@@ -1,0 +1,48 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "../stand.ts";
+
+test.use({ ui: "new" });
+const row = (page: Page, name: string | RegExp) => page.getByRole("treeitem").filter({ hasText: name }).first();
+const exists = async (url: string, name: string) =>
+  ((await (await fetch(`${url}/units?kind=folder&limit=1000`)).json()) as { items: { name: string }[] }).items.some(
+    (u) => u.name === name,
+  );
+
+test("меню строки: переименовать — правка ждёт плана", async ({ page, openApp }) => {
+  await openApp();
+  await row(page, "Ночной обход").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Переименовать" }).click();
+  await page.keyboard.type("Обход");
+  await page.keyboard.press("Enter");
+  await expect(row(page, /^Обход/)).toContainText("не применено");
+});
+
+test("удаление: ввод числа, отсчёт, отмена и удаление", async ({ page, openApp, stand }) => {
+  await openApp();
+  const ask = async () => {
+    await row(page, "Инвентаризация").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Удалить…" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("button", { name: "Удалить" })).toBeDisabled();
+    await dialog.getByRole("textbox").fill("1");
+    await dialog.getByRole("button", { name: "Удалить" }).click();
+  };
+  await ask();
+  await expect(page.getByText(/удаление через \d+ с/)).toBeVisible();
+  await page.getByRole("button", { name: "Отменить" }).click();
+  await expect(page.getByText(/удаление через/)).toHaveCount(0);
+  expect(await exists(stand.url, "Инвентаризация")).toBe(true);
+  await ask();
+  await expect(page.getByText("«Инвентаризация» — удалено")).toBeVisible({ timeout: 15_000 });
+  await expect(row(page, "Инвентаризация")).toHaveCount(0);
+  expect(await exists(stand.url, "Инвентаризация")).toBe(false);
+});
+
+test("перенос папки: вырезать и вставить", async ({ page, openApp }) => {
+  await openApp();
+  await row(page, "Ночной обход").click({ button: "right" });
+  await page.getByRole("menuitem", { name: /Вырезать/ }).click();
+  await row(page, "Инвентаризация").click({ button: "right" });
+  await page.getByRole("menuitem", { name: /Вставить сюда/ }).click();
+  await expect(page.getByText("Перенесено объектов: 1")).toBeVisible();
+});
