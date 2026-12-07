@@ -4,6 +4,8 @@ import { useSystem } from "../core/kinds/SystemProvider";
 import { Chevron } from "../ui/Chevron";
 import { Icon, type IconName } from "../ui/Icon";
 import { kindIcon } from "../ui/kindIcon";
+import { Marked } from "../ui/Marked";
+import { useTreeFilter } from "./filter";
 import { nodeStatus, nodeTitle, type Fault } from "./nodeStatus";
 import type { MoreRow, NodeRow, Row } from "./rows";
 
@@ -42,10 +44,18 @@ const indent = (level: number) => ({ "--l": level }) as CSSProperties;
 
 function Node({ row, id, current, marked, onPart }: Omit<Props, "row" | "onMore"> & { row: NodeRow }) {
   const { node, level, expandable, open, count } = row;
+  const q = useTreeFilter((s) => s.q);
   const status = nodeStatus(node);
   const { off, mark } = status;
   const place = node.group === true || status.lost !== null || !node.unit?.brief;
-  const cls = ["n", place && "srv", node.kind === "folder" && "fld", current && "on", marked && "mark", off && "off"];
+  const cls = [
+    "n",
+    place && "srv",
+    (node.kind === "folder" || node.kind === "nofolder") && "fld",
+    current && "on",
+    marked && "mark",
+    off && "off",
+  ];
   return (
     <div
       id={id}
@@ -71,7 +81,9 @@ function Node({ row, id, current, marked, onPart }: Omit<Props, "row" | "onMore"
       </span>
       <Check row={row} marked={marked} onPart={onPart} />
       <KindMark row={row} lost={status.lost} />
-      <span className="nm">{nodeTitle(node)}</span>
+      <span className="nm">
+        <Marked text={nodeTitle(node)} q={q} />
+      </span>
       <span className="n-meta">
         <span className="n-cnt">{!open && count ? count : null}</span>
         {mark && mark !== "license" ? (

@@ -1,0 +1,99 @@
+import { useCallback, useEffect, useEffectEvent } from "react";
+import { useT } from "../core/i18n/I18n";
+import { useProblemText } from "../core/i18n/useProblemText";
+import { Icon } from "../ui/Icon";
+import type { NodeRow } from "./rows";
+import type { useFound } from "./useFound";
+
+type Found = NonNullable<ReturnType<typeof useFound>>;
+interface Props {
+  found: Found;
+  current: string | null;
+  onStep: (row: NodeRow) => void;
+  onShow: (row: NodeRow) => void;
+}
+/** Сколько найдено и шаг по найденному: F3, Shift+F3. */
+export function FoundBar({ found: { rows, hits, found }, current, onStep, onShow }: Props) {
+  const t = useT();
+  const list = rows.filter((r, i) => hits.has(r.node.id) && rows.findIndex((x) => x.node.id === r.node.id) === i);
+  const at = list.findIndex((r) => r.node.id === current);
+  const step = useCallback(
+    (by: 1 | -1) => {
+      const next = list[at < 0 ? (by > 0 ? 0 : list.length - 1) : (at + by + list.length) % list.length];
+      if (!next) return;
+      onStep(next);
+      onShow(next);
+    },
+    [list, at, onStep, onShow],
+  );
+  const onKey = useEffectEvent((e: KeyboardEvent) => {
+    if (e.key !== "F3") return;
+    e.preventDefault();
+    step(e.shiftKey ? -1 : 1);
+  });
+  useEffect(() => {
+    const listen = (e: KeyboardEvent) => {
+      onKey(e);
+    };
+    window.addEventListener("keydown", listen);
+    return () => {
+      window.removeEventListener("keydown", listen);
+    };
+  }, []);
+  const n = hits.size;
+  const text = found.isPending
+    ? t("tree.found.busy")
+    : found.hasNextPage
+      ? t("tree.found.more", { n })
+      : t("tree.found.all", { n });
+  const button = (by: 1 | -1) => {
+    const label = t(by > 0 ? "tree.found.next" : "tree.found.prev");
+    return (
+      <button
+        type="button"
+        className="filt-step"
+        disabled={!list.length}
+        aria-label={label}
+        title={label}
+        onClick={() => {
+          step(by);
+        }}
+      >
+        <Icon name={by > 0 ? "chevron-right" : "chevron-left"} size={12} />
+      </button>
+    );
+  };
+  return (
+    <div className="filt-hint" id="filtHint" aria-live="polite" style={{ padding: "4px 14px" }}>
+      <span className="filt-hint-t">{at >= 0 ? t("tree.found.at", { i: at + 1, n: list.length }) : text}</span>
+      <span className="filt-steps">
+        {button(-1)}
+        {button(1)}
+      </span>
+    </div>
+  );
+}
+
+/** Конец найденного: «Искать дальше», отказ или «Ничего не найдено». */
+export function FoundEnd({ found: { hits, found } }: { found: Found }) {
+  const t = useT();
+  const problemText = useProblemText();
+  if (found.isPending) return null;
+  if (found.hasNextPage || found.isFetchNextPageError)
+    return (
+      <button
+        type="button"
+        className="n n-more n-more-go"
+        onClick={() => {
+          if (!found.isFetching) void found.fetchNextPage();
+        }}
+      >
+        <span className="tw" />
+        <span className="nm sub">
+          {t(found.isFetchingNextPage ? "tree.found.busy" : found.error ? "tree.unread" : "tree.found.go")}
+        </span>
+      </button>
+    );
+  if (found.error) return <div className="sc sub">{problemText(found.error)}</div>;
+  return hits.size ? null : <div className="sc sub">{t("tree.found.none")}</div>;
+}

@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useStore } from "zustand";
+import { useDomainChoice } from "../core/domain/domain";
 import { useT } from "../core/i18n/I18n";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { groupsOf, type Grouping, type SliceId } from "../core/kinds/system";
@@ -36,14 +37,21 @@ export function useTreeRows({ slice, group, view }: ReturnType<typeof useTreeVie
   const [reader] = useState(() => createBranchReader(client));
   const branches = useSyncExternalStore(reader.subscribe, reader.get);
   const saved = useStore(treeState, (s) => s.open[view]);
+  const domain = useDomainChoice();
   const shape = useMemo(
     () =>
-      treeShape(system, slice, group, {
-        nofolder: t("tree.group.nofolder"),
-        svcs: t("tree.group.svcs"),
-        norec: t("tree.group.norec"),
-      }),
-    [system, slice, group, t],
+      treeShape(
+        system,
+        slice,
+        group,
+        {
+          nofolder: t("tree.group.nofolder"),
+          svcs: t("tree.group.svcs"),
+          norec: t("tree.group.norec"),
+        },
+        domain,
+      ),
+    [system, slice, group, t, domain],
   );
   // Область по умолчанию раскрыта
   const domains = useMemo(

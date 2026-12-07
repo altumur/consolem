@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useT } from "../core/i18n/I18n";
 import { useNav } from "../core/nav/nav";
 import { Icon } from "../ui/Icon";
+import { GlobalSearch } from "./GlobalSearch";
 import { theme } from "../ui/theme";
 
 export function Header({ railShown, onRail }: { railShown: boolean; onRail: () => void }) {
@@ -47,6 +48,7 @@ export function Header({ railShown, onRail }: { railShown: boolean; onRail: () =
           <Icon name="chevron-right" size={16} />
         </button>
       </div>
+      <GlobalSearch />
       <span className="tfoot-gap" style={{ flex: 1 }} />
       <ThemeButton />
     </header>

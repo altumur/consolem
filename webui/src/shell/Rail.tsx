@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useT } from "../core/i18n/I18n";
 import type { MessageKey } from "../core/i18n/languages";
 import { useText } from "../core/i18n/useText";
@@ -14,19 +15,28 @@ const KNOWN: Record<KnownApp, { label: MessageKey; icon: IconName }> = {
 };
 const isKnown = (id: string): id is KnownApp => id in KNOWN;
 
+export function appLabel(app: App, t: ReturnType<typeof useT>, text: ReturnType<typeof useText>): string {
+  return text(app.label) || (isKnown(app.id) ? t(KNOWN[app.id].label) : app.id);
+}
+
 interface Props {
   apps: App[];
   current: string;
   onOpen: (id: AppId) => void;
+  /** Выбор домена и меню пользователя */
+  domain?: ReactNode;
+  user?: ReactNode;
 }
-export function Rail({ apps, current, onOpen }: Props) {
+export function Rail({ apps, current, onOpen, domain, user }: Props) {
   const t = useT();
   const text = useText();
   return (
     <nav className="rail" id="rail" aria-label={t("rail.sections")}>
       <div className="rail-logo" role="img" aria-label="AxxonSoft" />
+      {domain}
       <div className="rail-tabs" role="tablist" aria-label={t("rail.sections")}>
-        {apps.map(({ id, label }) => {
+        {apps.map((app) => {
+          const { id } = app;
           const known = isKnown(id) ? KNOWN[id] : null;
           const on = id === current;
           return (
@@ -43,11 +53,12 @@ export function Rail({ apps, current, onOpen }: Props) {
               <span className="ici">
                 <Icon name={known?.icon ?? "list"} size={20} />
               </span>
-              <span className="asw-lb">{text(label) || (known ? t(known.label) : id)}</span>
+              <span className="asw-lb">{appLabel(app, t, text)}</span>
             </button>
           );
         })}
       </div>
+      {user}
     </nav>
   );
 }

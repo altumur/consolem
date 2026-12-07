@@ -8,29 +8,35 @@ import {
   useState,
   type KeyboardEvent,
   type MouseEvent,
+  type ReactNode,
 } from "react";
 import { useT } from "../core/i18n/I18n";
 import { useNav } from "../core/nav/nav";
 import { useWatch } from "../core/units/Live";
-import type { MoreRow, NodeRow } from "./rows";
+import type { MoreRow, NodeRow, Row } from "./rows";
 import { check, clearSelection, selectRange, toggle, useSelection } from "./selection";
+import { FoundBar, FoundEnd } from "./FoundBar";
 import { TreeHead } from "./TreeHead";
 import { TreeRow, type Part } from "./TreeRow";
 import { setOpen } from "./treeState";
+import { useFound } from "./useFound";
 import { useReveal } from "./useReveal";
 import { useTreeRows, useTreeView } from "./useTree";
 
 const ROW = 32;
 
 /** Дерево объектов: рисует только видимые строки. */
-export function Tree() {
+export function Tree({ note }: { note?: ReactNode }) {
   const t = useT();
   const tree = useTreeView();
   const { view } = tree;
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
   const reveal = useReveal(tree);
-  const { rows, more, branches } = useTreeRows(tree, reveal.pinned);
+  const whole = useTreeRows(tree, reveal.pinned);
+  const found = useFound(tree);
+  const rows: Row[] = found?.rows ?? whole.rows;
+  const { more, branches } = whole;
   // Без открытого объекта открыт первый
   const first = rows[0]?.type === "node" ? rows[0] : null;
   const selected = place.node ?? first?.node.id ?? null;
@@ -63,7 +69,7 @@ export function Tree() {
 
   // Пришли по ссылке или «Назад», а строки объекта не видно: раскрыть путь к ней
   const showHidden = useEffectEvent((id: string) => {
-    if (!rows.some((r) => r.type === "node" && r.node.id === id)) void reveal.show(id);
+    if (!found && !rows.some((r) => r.type === "node" && r.node.id === id)) void reveal.show(id);
   });
   const { node } = place;
   useEffect(() => {
@@ -84,11 +90,13 @@ export function Tree() {
     },
     [go, place],
   );
+  const fold = found?.fold;
   const flip = useCallback(
     (row: NodeRow) => {
-      setOpen(view, [row.node.id], !row.open);
+      if (fold) fold(row.key, !row.open);
+      else setOpen(view, [row.node.id], !row.open);
     },
-    [view],
+    [view, fold],
   );
   const onPart = useCallback(
     (row: NodeRow, part: Part, e: MouseEvent) => {
@@ -109,6 +117,12 @@ export function Tree() {
     [more],
   );
 
+  const show = useCallback(
+    (row: NodeRow) => {
+      list.scrollToIndex(rows.indexOf(row), { align: "center" });
+    },
+    [list, rows],
+  );
   function move(to: number) {
     const row = rows[to];
     if (row?.type !== "node") return;
@@ -152,6 +166,8 @@ export function Tree() {
             : null
         }
       />
+      {note}
+      {found && <FoundBar found={found} current={current?.node.id ?? null} onStep={pick} onShow={show} />}
       <div
         className={marked.size ? "tree selmode" : "tree"}
         id="tree"
@@ -182,6 +198,7 @@ export function Tree() {
             })}
           </div>
         </div>
+        {found && <FoundEnd found={found} />}
       </div>
     </aside>
   );

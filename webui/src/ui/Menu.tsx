@@ -10,40 +10,57 @@ export interface MenuItem {
   checked?: boolean;
   onPick: () => void;
 }
+/** Подзаголовок или черта между пунктами */
+export interface MenuGap {
+  id: string;
+  gap: true;
+  label?: ReactNode;
+}
+export type MenuEntry = MenuItem | MenuGap;
 interface Props {
+  side?: "bottom" | "inline-end" | "top";
   /** Кнопка, которая открывает меню */
   button: ReactElement;
-  items: MenuItem[];
+  items: MenuEntry[];
 }
 /** Меню кнопки. Стрелки, Home/End, первая буква и Esc — сами. */
-export function Menu({ button, items }: Props) {
+export function Menu({ button, items, side = "bottom" }: Props) {
   return (
     <Base.Root>
       <Base.Trigger render={button} />
-      <MenuPopup items={items} />
+      <MenuPopup items={items} side={side} />
     </Base.Root>
   );
 }
 
-export function MenuPopup({ items }: { items: MenuItem[] }) {
+export function MenuPopup({ items, side = "bottom" }: Pick<Props, "items" | "side">) {
   return (
     <Base.Portal>
-      <Base.Positioner sideOffset={4} style={{ zIndex: 70 }}>
+      <Base.Positioner side={side} align="start" sideOffset={4} style={{ zIndex: 70 }}>
         <Base.Popup className="tctx open" style={{ position: "static" }}>
-          {items.map(({ id, label, danger, disabled = false, onPick }) => (
-            <Base.Item
-              key={id}
-              className={danger ? "danger" : ""}
-              disabled={disabled}
-              render={<button type="button" />}
-              nativeButton
-              onClick={onPick}
-            >
-              {label}
-            </Base.Item>
+          {items.map((item) => (
+            <Entry key={item.id} item={item} />
           ))}
         </Base.Popup>
       </Base.Positioner>
     </Base.Portal>
+  );
+}
+
+function Entry({ item }: { item: MenuEntry }) {
+  if ("gap" in item)
+    return item.label ? <div className="tctx-head">{item.label}</div> : <Base.Separator className="tctx-sep" />;
+  const { label, danger, disabled = false, checked, onPick } = item;
+  const choice = checked !== undefined && { role: "menuitemradio", "aria-checked": checked };
+  return (
+    <Base.Item
+      className={[danger && "tctx-danger", checked && "on"].filter(Boolean).join(" ")}
+      disabled={disabled}
+      render={<button type="button" {...choice} />}
+      nativeButton
+      onClick={onPick}
+    >
+      {label}
+    </Base.Item>
   );
 }

@@ -2,6 +2,8 @@ import type { ListUnitsParams, TreeNode } from "../core/api/gen/contract.schemas
 import { layoutOf, type Grouping, type SliceId, type System } from "../core/kinds/system";
 import type { Section, TreeShape } from "./rows";
 
+export type KindsOf = System["kinds"];
+
 /** Группа, которой на сервере нет. */
 export type OwnGroup = "nofolder" | "svcs" | "norec";
 export const OWN_GROUPS: readonly OwnGroup[] = ["nofolder", "svcs", "norec"];
@@ -21,6 +23,7 @@ export function treeShape(
   slice: SliceId,
   grouping: Grouping,
   names: Record<OwnGroup, string>,
+  domain: string | null = null,
 ): TreeShape {
   const { kinds } = system;
   const layout = layoutOf(slice, grouping);
@@ -40,6 +43,8 @@ export function treeShape(
       ?.["x-ui-category"]?.some((c) => c.view === view && (!c.subtype || c.subtype === node.unit?.subtype)) === true;
 
   function shows(node: TreeNode, parent: TreeNode | null): boolean {
+    if (!parent && domain !== null && domain !== (is(node, "core.domain/1") ? node.id : node.unit?.domainId))
+      return false;
     if (kinds.get(node.kind)?.shape === "document") return false;
     // Службы — в своей группе
     if (parent?.kind === "nofolder" && slice === "all" && inView(node, "sys")) return false;

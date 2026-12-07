@@ -36,7 +36,17 @@ export const branchQuery = (ref: BranchRef) =>
     getNextPageParam: (page) => page.nextCursor ?? null,
   });
 
-function unitNode({ uid, kind, name, parentId, domainId, version, status, properties, hasChildren }: Unit): TreeNode {
+export function unitNode({
+  uid,
+  kind,
+  name,
+  parentId,
+  domainId,
+  version,
+  status,
+  properties,
+  hasChildren,
+}: Unit): TreeNode {
   return {
     id: uid,
     kind,

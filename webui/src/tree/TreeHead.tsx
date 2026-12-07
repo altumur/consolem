@@ -5,6 +5,7 @@ import type { KnownSlice, SliceId } from "../core/kinds/system";
 import type { MessageKey } from "../core/i18n/languages";
 import { useNav } from "../core/nav/nav";
 import { Icon } from "../ui/Icon";
+import { StatusChoice } from "./StatusChoice";
 import { collapseAll, setGroup } from "./treeState";
 import type { useTreeView } from "./useTree";
 
@@ -74,6 +75,7 @@ export function TreeHead({ tree: { slice, group, groups, view }, onCollapse, onR
               <Icon name="folder" />
               <span>{t("tree.folders")}</span>
             </button>
+            <StatusChoice />
             <button
               type="button"
               className="ph-tool"

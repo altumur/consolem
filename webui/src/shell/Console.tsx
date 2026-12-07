@@ -1,19 +1,27 @@
-import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
+import { useDomainChoice, useDomains } from "../core/domain/domain";
+import { useT } from "../core/i18n/I18n";
 import { drafts } from "../core/draft/drafts";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
-import { listUnits } from "../core/api/gen/contract";
 import { Tree } from "../tree/Tree";
+import { Splitter } from "../ui/Splitter";
 import { Toasts } from "../ui/Toasts";
+import { DomainSwitch } from "./DomainSwitch";
 import { Header } from "./Header";
+import { asideWidth } from "./asideWidth";
+import { ConnectionNotes } from "./ConnectionNotes";
 import { Rail } from "./Rail";
+import { Unavailable } from "./Unavailable";
+import { UserMenu } from "./UserMenu";
 import { UnitPage } from "./UnitPage";
 
 export function Console() {
   const { apps } = useSystem();
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
+  const t = useT();
+  const [aside, setAside] = useState(asideWidth.read);
   const [railShown, setRailShown] = useState(true);
   useLeaveWarning();
   // Необъявленный раздел не открывается ни одним путём
@@ -21,16 +29,31 @@ export function Console() {
   const hardware = current === "hw";
   return (
     <div className="app">
-      <div className={["ws", !hardware && "one", !railShown && "norail"].filter(Boolean).join(" ")} id="ws">
+      <div
+        className={["ws", !hardware && "one", !railShown && "norail"].filter(Boolean).join(" ")}
+        id="ws"
+        style={{ "--aw": `${aside}px` } as CSSProperties}
+      >
         <Rail
           apps={apps}
           current={current}
+          domain={<DomainSwitch />}
+          user={<UserMenu />}
           onOpen={(app) => {
             go({ app });
           }}
         />
-        {hardware && <Tree />}
-        {hardware && <div className="rsz" />}
+        {hardware && <Tree note={<Unavailable />} />}
+        {hardware && (
+          <Splitter
+            label={t("tree.width")}
+            min={asideWidth.min}
+            onWidth={setAside}
+            onDone={() => {
+              asideWidth.save(aside);
+            }}
+          />
+        )}
         <Header
           railShown={railShown}
           onRail={() => {
@@ -39,6 +62,7 @@ export function Console() {
         />
         <main id="main">{hardware && <Hardware uid={place.node} />}</main>
       </div>
+      <ConnectionNotes />
       <Toasts />
     </div>
   );
@@ -46,13 +70,9 @@ export function Console() {
 
 /** Без открытого объекта открыт первый домен, как в дереве. */
 function Hardware({ uid }: { uid: string | undefined }) {
-  const roots = useQuery({
-    queryKey: ["domains"],
-    enabled: uid === undefined,
-    queryFn: async () => (await listUnits({ implements: "core.domain/1" })).items,
-  });
-  const first = roots.data?.toSorted((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))[0]?.uid;
-  const open = uid ?? first;
+  const domains = useDomains();
+  const domain = useDomainChoice();
+  const open = uid ?? domain ?? domains.data?.[0]?.uid;
   return open === undefined ? null : <UnitPage uid={open} />;
 }
 
