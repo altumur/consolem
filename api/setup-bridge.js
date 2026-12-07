@@ -8,7 +8,8 @@
 
      SetupBridge.connect({fields, origin, onDraft, onApplied, onErrors, onRevert, onTheme, onFlush, autoHeight}) → Promise<Session>
        отправляет ready сразу, обещание сбывается на init от consolem.
-     Session: init, host, unit, readOnly, theme, draft; change(patch) → boolean; invalid(fields, message?); height(px).
+     Session: init, host, unit, section (код раздела у страницы раздела, иначе null; тогда unit нет, а change → false),
+       readOnly, theme, draft; change(patch) → boolean; invalid(fields, message?); height(px).
      Шаг 2 (мост к механизму): bridge — есть ли init.host.bridge; can(op) → "read" | "act" | "draft" | null;
        call(op, {params, body}) → Promise<{id, ok, status, body?, problem?, etag?}> — не бросает, срок ответа 30 с.
        subscribe({entityIds?, kinds?, types?}, onEvent(message)) → Promise<() => void> — функция отписки; отказ consolem
@@ -213,12 +214,14 @@
         session = {
           init: m,
           host: m.host,
+          section: typeof m.section === "string" && m.section ? m.section : null,
           unit: m.unit,
           readOnly: m.readOnly === true,
           theme: m.theme,
           draft: isObj(m.draft) ? m.draft : {},
           change(patch) {
-            if (session.readOnly) return false;
+            // У страницы раздела черновика нет
+            if (session.readOnly || session.section) return false;
             sendChange(patch);
             return true;
           },

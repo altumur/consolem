@@ -76,6 +76,7 @@
 | 0.64.0 | Параметры проверки шага `check` по каталогу и переменные по итогу проверки (запрос владельца 175158Z, пункты BX3 и F289): `RuleCheck.params`, `ruleChecks[].fields`, `templateVars[].checks`; данные VMS: `archiveId` у `record` и `safe`, переменные `successRecordCheck` и `failureRecordCheck`; хук проверок `record` и `safe` встроенного сервера — профиль `vms.camera/1` 1.13 (схемы профиля не менялись) | механизм | схемы `RuleCheck` (`params`), `Reference` (`ruleChecks[].fields`, `templateVars[].checks`) |
 | 0.65.0 | Частичный ответ списка объектов и дерева (запрос w2c 110522Z): необязательное `unavailable` у `listUnits`, `getTreeChildren`, `getTreePaths`; служебная операция стенда `POST /test/partial` | механизм | `SourceUnavailable`, `TestPartialRequest`, ответы `/units`, `/tree/children`, `/tree/paths`, `/test/partial` |
 | 0.66.0 | Система без VMS (запрос w2c 083741Z): область `core.domain/1` обязательна у системы с деревом; `reference.limits.selectMax` не меньше 1 | механизм | `Reference.limits.selectMax` |
+| 0.67.0 | Своя страница раздела (запрос w2c 200309Z): `AppSection.setupUi`, `POST /sections/{sectionId}/setup-ui`, `init.section` протокола `setup/1` | механизм | `AppSection.setupUi`, `/sections/{sectionId}/setup-ui` |
 
 ## Как дополнять
 

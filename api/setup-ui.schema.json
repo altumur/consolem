@@ -65,20 +65,16 @@
   "$defs": {
     "init": {
       "type": "object",
-      "description": "Первое сообщение consolem после ready: объект, черновик, тема, язык и что умеет consolem",
+      "description": "Первое сообщение consolem после ready. У страницы объекта всегда есть uid, kind, unit и draft, у страницы раздела (с 0.67.0) вместо них — section",
       "x-direction": "toPage",
       "x-step": 1,
       "additionalProperties": false,
       "required": [
         "proto",
         "type",
-        "uid",
-        "kind",
         "lang",
         "theme",
         "readOnly",
-        "unit",
-        "draft",
         "host"
       ],
       "properties": {
@@ -101,6 +97,10 @@
         "kind": {
           "type": "string",
           "description": "Код вида объекта"
+        },
+        "section": {
+          "type": "string",
+          "description": "Код раздела (AppSection.id): страница раздела, объекта и черновика у неё нет"
         },
         "lang": {
           "type": "string",
@@ -1134,6 +1134,26 @@
         "proto": "setup/1",
         "apply": "button"
       }
+    },
+    {
+      "proto": "setup/1",
+      "type": "init",
+      "lang": "ru",
+      "theme": {
+        "mode": "dark",
+        "tokens": {
+          "--one-canvas": "#0f1115",
+          "--one-fg": "#e6e8eb",
+          "--one-accent": "#3b82f6",
+          "--one-radius-control": "6px"
+        }
+      },
+      "readOnly": false,
+      "host": {
+        "proto": "setup/1",
+        "apply": "button"
+      },
+      "section": "agent.queue"
     },
     {
       "proto": "setup/1",

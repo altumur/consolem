@@ -2409,6 +2409,7 @@
     "getCreatable",
     "getUnitSchema",
     "openUnitSetupUi",
+    "openSectionSetupUi",
     "validateUnits"
    ],
    "features": [
@@ -2432,6 +2433,19 @@
     },
     {
      "id": "journal"
+    },
+    {
+     "id": "agent.queue",
+     "label": {
+      "key": "section.agent.queue",
+      "text": "Очередь задач",
+      "lang": "ru"
+     },
+     "icon": "plugin",
+     "setupUi": {
+      "mode": "iframe",
+      "protocol": "setup/1"
+     }
     }
    ]
   },

@@ -71,6 +71,14 @@ function suiPlace(){
 }
 // После каждой paintMain: страницы нет — рамку убрать; другой объект или язык — открыть заново; потом место
 function suiSync(){
+  // Страница раздела (js/section-pages.js): объекта и черновика нет, сверять нечего
+  const sec=secOf(app);
+  if(sec){
+    if(suiFrame&&(suiFrame.section!==sec.id||suiFrame.lang!==uiLang))suiClose();
+    if(!suiFrame)suiOpenSection(sec);
+    suiPlace();
+    return;
+  }
   const n=suiCardNode();
   if(!suiOn(n)){if(suiFrame)suiClose();return}
   if(suiFrame&&(suiFrame.uid!==n.id||suiFrame.lang!==uiLang))suiClose();
@@ -82,16 +90,25 @@ function suiSync(){
 function suiOriginOf(s){try{return new URL(String(s)).origin}catch(e){return null}}
 // Адрес страницы — всегда из POST /units/{uid}/setup-ui: бэкенд дописывает объект, язык и разовый ключ. Ответ для
 // прежнего объекта (другой sel или устаревший gen) — пропуск: рамки у нового объекта он не создаёт
-async function suiOpen(n){
-  const su=suiKindOf(n),uid=n.id,gen=++suiGen;
-  suiFrame={uid,kind:nodeKind(n),el:null,win:null,url:null,origin:null,star:false,lang:uiLang,state:"loading",ready:false,why:null,readOnly:false,
-    fields:null,invalid:null,pageDraft:{},unitVersion:hwVer.get(uid)??null,seq:0,flushWait:new Map(),applying:null,applyQ:null,gen,h:null};
-  const live=()=>!!suiFrame&&suiFrame.gen===gen&&sel===uid;
+function suiOpen(n){
+  const uid=n.id;
+  return suiOpenAt({uid,kind:nodeKind(n),section:null},suiKindOf(n),`/units/${encodeURIComponent(uid)}/setup-ui`,()=>sel===uid);
+}
+// Страница раздела: uid и вида нет, адрес — из POST /sections/{sectionId}/setup-ui
+function suiOpenSection(sec){
+  return suiOpenAt({uid:null,kind:null,section:sec.id},sec.setupUi,`/sections/${encodeURIComponent(sec.id)}/setup-ui`,()=>secOf(app)?.id===sec.id);
+}
+// own — чья рамка {uid, kind, section}, su — описание страницы, path — путь адреса, here — человек ещё на этом месте
+async function suiOpenAt(own,su,path,here0){
+  const uid=own.uid,gen=++suiGen;
+  suiFrame={...own,el:null,win:null,url:null,origin:null,star:false,lang:uiLang,state:"loading",ready:false,why:null,readOnly:false,
+    fields:null,invalid:null,pageDraft:{},unitVersion:uid?hwVer.get(uid)??null:null,seq:0,flushWait:new Map(),applying:null,applyQ:null,gen,h:null};
+  const live=()=>!!suiFrame&&suiFrame.gen===gen&&here0();
   // Срок ready считается с запроса адреса: зависший POST /setup-ui тоже кончается сбоем, а не вечной загрузкой
   clearTimeout(suiTimer);
   suiTimer=setTimeout(()=>{if(suiFrame&&suiFrame.gen===gen&&!suiFrame.ready)suiFail(i18n("Страница не ответила за 10 секунд"))},SUI_READY_MS);
   let link;
-  try{link=await API.post(`/units/${encodeURIComponent(uid)}/setup-ui`,{})}
+  try{link=await API.post(path,{})}
   catch(e){if(live())suiFail(problemText(e));return}
   if(!live())return;
   const raw=link&&typeof link.url==="string"?link.url.trim():"",bad=i18n("Сервер прислал адрес, который консоль не открывает");
@@ -138,10 +155,13 @@ function suiFail(why){
   suiFrame.el?.remove();
   Object.assign(suiFrame,{el:null,win:null,state:"failed",ready:false,why:String(why||"")});
   suiPlace();
-  if(suiCardNode()?.id===suiFrame.uid)gear();
+  if(suiFrame.section)suiSecPaint(suiFrame);
+  else if(suiCardNode()?.id===suiFrame.uid)gear();
 }
+// Экран раздела — заново, если человек ещё в нём
+function suiSecPaint(f){if(secOf(app)?.id===f.section)secUI()}
 // Новый адрес и новая загрузка: suiSync после gear() открывает страницу заново
-function suiRetry(){suiClose();gear()}
+function suiRetry(){suiClose();if(secOf(app))secUI();else gear()}
 // Единственная отправка странице: только окну рамки и только на её происхождение (у стенда — "*")
 let suiPost=function(type,data){
   const f=suiFrame;if(!f?.win)return;
@@ -149,7 +169,7 @@ let suiPost=function(type,data){
 };
 function suiPostSet(f){return suiPost=f}
 // host шага 2: bridge — мост к механизму (раздел ниже)
-let suiHostInfo=function(){return{proto:SUI_PROTO,apply:SUI_APPLY,bridge:bridgeHostInfo(!!suiFrame?.readOnly)}};
+let suiHostInfo=function(){return{proto:SUI_PROTO,apply:SUI_APPLY,bridge:bridgeHostInfo(!!suiFrame?.readOnly,!!suiFrame?.section)}};
 function suiHostInfoSet(f){return suiHostInfo=f}
 function suiTheme(){
   const cs=getComputedStyle(document.documentElement),tokens={};
@@ -324,6 +344,7 @@ const SUI_ON={
     clearTimeout(suiTimer);suiTimer=0;
     f.state="ready";f.ready=true;
     f.fields=Array.isArray(d.fields)?d.fields.filter(x=>typeof x==="string"&&x.startsWith("/properties/")):null;
+    if(f.section){suiPost("init",{section:f.section,lang:uiLang,theme:suiTheme(),readOnly:!!f.readOnly,host:suiHostInfo()});suiSecPaint(f);return}
     const n=find(f.uid)?.n;
     if(n&&!n._row)suiInitSend(n);else suiInitLoad(f);
     if(suiCardNode()?.id===f.uid)gear();else suiPlace();
@@ -331,12 +352,13 @@ const SUI_ON={
   // Правка страницы — весь черновик. Только просмотр — пропуск (Review Focus 5)
   change(d){
     const f=suiFrame;
-    if(!f.ready||f.readOnly||!d.patch||typeof d.patch!=="object"||Array.isArray(d.patch))return;
+    if(!f.ready||f.readOnly||f.section||!d.patch||typeof d.patch!=="object"||Array.isArray(d.patch))return;
     const n=find(f.uid)?.n;if(!n||n._row)return;
     suiDraftApply(n,d.patch);
   },
   invalid(d){
     const f=suiFrame;
+    if(f.section)return;
     const fields=Array.isArray(d.fields)?d.fields.filter(x=>typeof x==="string"):[];
     f.invalid=fields.length?{fields,message:typeof d.message==="string"?d.message:""}:null;
     cardFootRefresh();
@@ -398,16 +420,17 @@ function bridgeOpsBuild(specs){
   return out;
 }
 let BRIDGE_OPS=bridgeOpsBuild([{api:"config",spec:window.CONSOLEM_OPENAPI}]);
-// Операции для init.host.bridge.ops: размеченные и объявленные системой (can); только просмотр — без draft
-function bridgeOpsShown(readOnly){
+// Операции для init.host.bridge.ops: размеченные и объявленные системой (can); только просмотр — без draft;
+// страница раздела — без draft и без журнала
+function bridgeOpsShown(readOnly,section){
   const out={};
-  BRIDGE_OPS.forEach((d,op)=>{if(d.bridge&&can(op)&&!(readOnly&&d.bridge==="draft"))out[op]=d.bridge});
+  BRIDGE_OPS.forEach((d,op)=>{if(d.bridge&&can(op)&&!((readOnly||section)&&d.bridge==="draft")&&!(section&&BRIDGE_JOURNAL.has(op)))out[op]=d.bridge});
   return out;
 }
 // init.host.bridge: сообщения — только те, что консоль уже принимает (SUI_ON). Предел объектов подписок — на одно место
 // меньше предела наблюдения потока: это место занимает открытый объект
-function bridgeHostInfo(readOnly){
-  return{ops:bridgeOpsShown(readOnly),messages:BRIDGE_MESSAGES.filter(t=>typeof SUI_ON[t]==="function"),
+function bridgeHostInfo(readOnly,section){
+  return{ops:bridgeOpsShown(readOnly,section),messages:BRIDGE_MESSAGES.filter(t=>typeof SUI_ON[t]==="function"),
     limits:{calls:BRIDGE_CALLS_MAX,subscriptions:BRIDGE_SUBS_MAX,watch:Math.max(0,LIM.watchMax-1)}};
 }
 // Отказ: status 0 — отказ самого моста без запроса. extra — field, params, message
@@ -502,6 +525,7 @@ const BRIDGE_JOURNAL=new Set(["listJournal","listJournalFacets"]);
 const BRIDGE_SCOPE_DEPTH=32;
 // Объект входит в объект страницы: это он сам или его потомок (цепочка parentId с сервера). → {ok} или {fail}
 async function bridgeInScope(id,f,uid){
+  if(f.section)return{ok:false};   // у страницы раздела своего объекта нет
   let cur=uid==null?"":String(uid);
   for(let i=0;i<BRIDGE_SCOPE_DEPTH&&cur;i++){
     if(cur===f.uid)return{ok:true};
@@ -560,6 +584,8 @@ async function bridgeCall(msg,f=suiFrame){
   const id=msg.id,op=msg.op;
   const d=typeof op==="string"?BRIDGE_OPS.get(op):null;
   if(!d||!d.bridge||!can(op))return bridgeFail(id,0,"NOT_SUPPORTED");
+  // Страница раздела: черновика нет, своего объекта для журнала нет
+  if(f.section&&(d.bridge==="draft"||BRIDGE_JOURNAL.has(op)))return bridgeFail(id,0,"NOT_SUPPORTED",{message:i18n(d.bridge==="draft"?BRIDGE_TEXT2.SEC_DRAFT:BRIDGE_TEXT2.SEC_JOURNAL)});
   // Скрытая страница (на вкладке нет её места) только читает и получает события: act и draft — BUSY
   if(d.bridge!=="read"&&bridgeHidden(f))return bridgeFail(id,0,"BUSY",{message:i18n(BRIDGE_TEXT2.HIDDEN)});
   if(d.bridge==="draft")return bridgeDraft(msg,f);
@@ -584,7 +610,7 @@ async function bridgeCall(msg,f=suiFrame){
       if(!sc.ok){
         let name=x?.name;
         if(name==null){const g=await bridgeUnitGet(id,uid);if(g.fail)return g.fail;name=bridgeName(g.unit)}
-        q={lb:x?textOf(x.a.label)||x.a.id:i18n(op==="startDiscovery"?"Начать поиск в сети":"Остановить поиск в сети"),name,text:i18n(BRIDGE_TEXT2.FOREIGN)};
+        q={lb:x?textOf(x.a.label)||x.a.id:i18n(op==="startDiscovery"?"Начать поиск в сети":"Остановить поиск в сети"),name,text:i18n(f.section?BRIDGE_TEXT2.SEC_ACT:BRIDGE_TEXT2.FOREIGN)};
       }
     }
     if(q){
@@ -894,6 +920,9 @@ const BRIDGE_TEXT2={
   ACT:"Консоль не знает эту команду вида объекта, поэтому не знает, нужно ли подтверждение. Консоль не отправила команду.",
   HIDDEN:"Страница сейчас скрыта. Пока пользователь не видит страницу, она только читает данные и получает события.",
   FOREIGN:"Страница просит выполнить команду для объекта, который не входит в её объект. Выполнить команду?",
+  SEC_ACT:"Страница раздела просит выполнить команду. Выполнить команду?",
+  SEC_DRAFT:"У страницы раздела нет черновика, поэтому консоль не принимает изменения объектов.",
+  SEC_JOURNAL:"Страница раздела не читает журнал.",
   SCOPE:"Страница читает журнал только своего объекта и его дочерних объектов.",
   AUDIT:"Страница не читает записи аудита.",
   CANCEL:"Страница отменяет только операции, которые запустила сама.",
@@ -1001,6 +1030,7 @@ async function bridgeNavigate(msg,f=suiFrame){
   return new Promise(res=>{
     const go=()=>{
       if(!bridgeLive(f)){res(null);return}
+      if(!appVisible("hw")){res(bridgeFail(id,0,"NOT_SUPPORTED"));return}
       if(!goApp("hw")){res(bridgeFail(id,0,"CANCELLED"));return}
       hwJumpFlashSet(true);
       try{pick(uid,{...(tb?{tab:tb}:{}),force:true,csOk:true})}finally{hwJumpFlashSet(false)}
@@ -1013,7 +1043,8 @@ async function bridgeNavigate(msg,f=suiFrame){
       if(bridgeMuted(f)){res(bridgeFail(id,0,"BUSY",{message:i18n(BRIDGE_TEXT2.MUTED)}));return}
       open(()=>{bridgeAskCount(f,true);next()},()=>{bridgeAskCount(f,false);res(bridgeFail(id,0,"CANCELLED"))});
     };
-    const draft=()=>{if(!bridgeLive(f)){res(null);return}if(!(cardDraft&&cardDiff().length)){go();return}ask(cardLeaveAsk,go)};
+    const draft=()=>{if(!bridgeLive(f)){res(null);return}// Из раздела черновик карточки не теряется: pick его отложит (draftPark)
+      if(f.section||!(cardDraft&&cardDiff().length)){go();return}ask(cardLeaveAsk,go)};
     if(sel&&sel!==uid&&csDirtyList(sel).length){ask((y,no)=>csLeaveAsk(sel,y,no),draft);return}
     draft();
   });
@@ -1034,7 +1065,10 @@ function bridgeConfirm(msg,f=suiFrame){
   return bridgeAsk(f,msg.title,html,msg.okLabel||"Подтвердить",opts).finally(()=>{bridgeConfirmOpen=false});
 }
 // Строка шапки любого диалога рамки: кто спрашивает. Её ставит consolem, а не страница
-function bridgeAsker(f){return bridgeT("Спрашивает страница вида «{вид}».",{вид:bridgeKindLabel(f.kind)})}
+function bridgeAsker(f){
+  if(f.section)return bridgeT("Спрашивает страница раздела «{раздел}».",{раздел:appLabel(SEC_APP+f.section)});
+  return bridgeT("Спрашивает страница вида «{вид}».",{вид:bridgeKindLabel(f.kind)});
+}
 // Проверка сообщения confirm: поля по схеме; не так — VALIDATION_FAILED с полем
 function bridgeConfirmBad(d){
   if(typeof d.title!=="string"||!d.title)return"/title";
@@ -1093,6 +1127,8 @@ import {app,i18n,locName,onEv,onListen,onReg,open,sel,tab,uiLang} from "./boot.j
 import {API,can,hwApplyUnit,hwVer,isSchemaNode,KINDS,LIM,nodeKind,propLabel,schemaHeadHtml,schemaStateHtml,
   screenPageStep,sfPointer,textOf} from "./data-kinds.js";
 import {cardFormAll,hwEnsure,problemText,unitActionsHtml,unitProps} from "./schema-forms.js";
+import {SEC_APP,secOf,secUI} from "./section-pages.js";
+import {appLabel,appVisible} from "./system-model.js";
 import {find,kids,path} from "./automation-server.js";
 import {cardBase,cardClone,cardDiff,cardDraft,cardEnsureBase,cardFootRefresh,cardLeaveAsk} from "./drafts.js";
 import {askConfirm,closeConfirm,confirmOkCb,escHtml,goApp,setD,toast} from "./nav-toasts.js";
@@ -1116,5 +1152,6 @@ export {BRIDGE_CALLS_MAX,BRIDGE_CONFIRM_MUTE,BRIDGE_CONFIRM_NO,BRIDGE_CREATE_KEY
   SUI_FLUSH_MS,SUI_H0,SUI_HMAX,SUI_HMIN,SUI_MECH_TABS,SUI_ON,SUI_PROTO,SUI_READY_MS,SUI_THEME_TOKENS,suiCardHtml,
   suiCardNode,suiClose,suiDiff,suiDock,suiDraftApply,suiDraftClean,suiDraftOf,suiErrors,suiErrsHtml,suiFail,suiFailed,
   suiFailHtml,suiFlush,suiFootBlock,suiFrame,suiGen,suiHostInfo,suiHostInfoSet,suiInitLoad,suiInitMsg,suiInitSend,
-  suiKindOf,suiMerge,suiOn,suiOnMessage,suiOpen,suiOriginOf,suiPage,suiPlace,suiPost,suiPostSet,suiQueueDone,
-  suiReconcile,suiResetPage,suiRetry,suiRevert,suiRo,suiRoEl,suiSync,suiTheme,suiTimer,suiUnitOf,suiWarned};
+  suiKindOf,suiMerge,suiOn,suiOnMessage,suiOpen,suiOpenAt,suiOpenSection,suiOriginOf,suiPage,suiPlace,suiPost,
+  suiPostSet,suiQueueDone,suiReconcile,suiResetPage,suiRetry,suiRevert,suiRo,suiRoEl,suiSecPaint,suiSync,suiTheme,
+  suiTimer,suiUnitOf,suiWarned};

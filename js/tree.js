@@ -279,7 +279,7 @@ function paintInto(host,html,key,seen){
   flashReapply();
 }
 const mainSeen={key:null},asideSeen={key:null},treeSeen={key:null},favSeen={key:null};
-function mainKey(){return app==="learn"?`learn|${learnSel}`:app==="exp"?`exp|${expSel}`:app==="acc"?`acc|${accSel}|${accTab}`:app==="rules"?`rules|${rule}|${ruleTab}`:`${app}|${bulkActive()&&!bulkPeek?"bulk:"+bulkSelKey():sel}|${tab}`}
+function mainKey(){return secOf(app)?app:app==="learn"?`learn|${learnSel}`:app==="exp"?`exp|${expSel}`:app==="acc"?`acc|${accSel}|${accTab}`:app==="rules"?`rules|${rule}|${ruleTab}`:`${app}|${bulkActive()&&!bulkPeek?"bulk:"+bulkSelKey():sel}|${tab}`}
 function paintMain(html){
   const host=document.getElementById("main");
   const snap=bulkScopeSnap();
@@ -1506,6 +1506,7 @@ import {API,can,domains,handCam,handOf,handScreen,hwVer,IDX_GUARD,INFRA_SCREENS,
   unitsByIds} from "./data-kinds.js";
 import {archAdd,folderAdd,hwAddFound,hwAddQSet,hwAddRow,hwDone,hwEnsure,hwTotal,problemText,treeKeepQ,
   volAdd} from "./schema-forms.js";
+import {secOf} from "./section-pages.js";
 import {bridgeWatchIds,suiSync} from "./subsystem-pages.js";
 import {arch,archById,archOwner,folderById,foldersOfDevice,matchesDomain,nodeDomainId} from "./system-model.js";
 import {find,idxGuardFlush,ipsrvCameraVideoChannel,ipsrvOwnerNode,path,remakeAcfa,serverById,walkAll,

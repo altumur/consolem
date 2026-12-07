@@ -72,7 +72,7 @@
 
 | `type` | Когда | Поля |
 |---|---|---|
-| `init` | consolem получил `ready` | `uid`, `kind`, `lang` (`ru`, `en`…), `theme`, `readOnly`, `unit {uid, kind, name, version, properties, status?}`, `draft` (черновик, `{}` — нет), `host {proto, apply, bridge?}`; `bridge` — шаг 2 |
+| `init` | consolem получил `ready` | у страницы раздела — `section` вместо `uid`, `kind`, `unit`, `draft` (раздел «Страница раздела»); `uid`, `kind`, `lang` (`ru`, `en`…), `theme`, `readOnly`, `unit {uid, kind, name, version, properties, status?}`, `draft` (черновик, `{}` — нет), `host {proto, apply, bridge?}`; `bridge` — шаг 2 |
 | `draft` | черновик изменили вне страницы, например в «Все параметры» | `patch` — черновик целиком; `steps?` — шаг 2: шаги моста в черновике `[{step, op, label}]` |
 | `applied` | своё «Применить» прошло; шаг 2 — операция с шагами моста кончилась или сервер отказал ей | `unit` — новый объект; черновик пуст, а при отказе операции с шагами моста черновик остаётся; `steps?` — шаг 2: итог шагов моста `[{step, state, code?, createdId?}]` |
 | `errors` | бэкенд отверг правку в `POST /units/validate` | `problem` — `Problem` как есть: `code`, `message`, `field?`, `params?`, `current?`, `errors[]?` с указателем `field` |
@@ -365,6 +365,23 @@ consolem отвечает только той рамке, которая спр�
 ### Видео
 
 Живое видео (`startUnitLive`, `moveUnitLive`) мост не пропускает (решение владельца О5). Эти операции стоят в списке закрытых. Когда у API видео появится своё описание у системы, операциям этого описания нужна та же разметка `x-bridge`. До этого живой кадр страница берёт у своего сервера.
+
+## Страница раздела (с 0.67.0)
+
+Страница может работать и без выбранного объекта: рабочий стол подсистемы, очередь задач, сводка. Её объявляет раздел: `GET /reference` → `capabilities.sections[]` → `setupUi {mode: "iframe", protocol?, origin?}`. consolem показывает раздел на рельсе (`label`, `icon`) и открывает страницу на всю ширину, без дерева. Условия: код раздела не из таблицы кодов консоли, версия `protocol` знакома consolem, система объявила операцию `openSectionSetupUi`. Если условие не выполнено, раздел с незнакомым кодом consolem пропускает.
+
+Адрес consolem берёт из `POST /sections/{sectionId}/setup-ui`. Рамка, происхождение, правило стенда, срок `ready`, тема, язык и высота — как у страницы объекта. Если страница не загрузилась, consolem пишет причину и показывает кнопку «Загрузить страницу снова».
+
+Отличия от страницы объекта:
+
+- **`init`** несёт `section` (код раздела). Полей `uid`, `kind`, `unit` и `draft` нет. У библиотеки это `session.section`.
+- **Черновика и «Применить» нет.** consolem не отправляет `draft`, `applied`, `errors`, `revert` и `flush`, а `change` и `invalid` пропускает. Операций `draft` в `host.bridge.ops` нет, вызов получает `NOT_SUPPORTED`.
+- **Своего объекта нет**, поэтому любой объект для страницы чужой. `read` consolem выполняет сразу. `runUnitAction`, `runKindAction`, `startDiscovery` и `stopDiscovery` consolem всегда подтверждает своим диалогом. `cancelOperation` работает только для операций этой рамки.
+- **Журнал** (`listJournal`, `listJournalFacets`) страница не читает: `NOT_SUPPORTED`. Страница объекта тоже не читает журнал чужих объектов.
+- **`navigate`** открывает карточку объекта и закрывает рамку. Если система не объявила раздел `objects`, ответ — `NOT_SUPPORTED`.
+- **Строка диалогов** — «Спрашивает страница раздела «<подпись>».».
+
+Образец — [`plugins/agent.queue/setup/`](plugins/agent.queue/setup/index.html) набора `agents`.
 
 ## Свои команды страницы
 

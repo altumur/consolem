@@ -26437,6 +26437,7 @@
     "getCreatable",
     "getUnitSchema",
     "openUnitSetupUi",
+    "openSectionSetupUi",
     "validateUnits",
     "getAccessPolicy",
     "patchAccessPolicy",

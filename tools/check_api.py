@@ -316,6 +316,7 @@ BRIDGE_CLOSED = {
     "listMaintenanceWindows": _OLD, "createMaintenanceWindow": _OLD, "getMaintenanceWindow": _OLD,
     "putMaintenanceWindow": _OLD, "deleteMaintenanceWindow": _OLD,
     "openUnitSetupUi": "адрес страницы берёт сам consolem",
+    "openSectionSetupUi": "адрес страницы раздела берёт сам consolem",
     "getSettings": _SYSTEM, "patchSettings": _SYSTEM, "listLicenseKeys": _SYSTEM, "getLicenseKey": _SYSTEM, "createLicenseKey": _SYSTEM,
     "patchLicenseKey": _SYSTEM, "deleteLicenseKey": _SYSTEM, "requestLicenseActivation": _SYSTEM, "getLicenseKeyFile": _SYSTEM,
     "exportJournal": "файл журнала — рамка не сохраняет файлы",
