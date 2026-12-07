@@ -743,7 +743,8 @@ import {escHtml,setD,toast} from "./nav-toasts.js";
 import {renderTree,renderTreeSoon,revealAtSet,setSlice,treeBr,treeLayout,treeLoad} from "./tree.js";
 import {revealSel} from "./tree-nav.js";
 import {ws} from "./journal.js";
-import {paint,planHeadSync} from "./device-add.js";
+import {planHeadSync} from "./device-plan.js";
+import {paint} from "./paint.js";
 import {promptsMount} from "./assistant.js";
 export {_lastApp,_lastAppSet,app,applyStaticUi,APPS_LIST,appSet,ASIDE_MIN,asideW,asideWidthClamp,asideWidthDefault,
   BULK_NAME_TEMPLATES,CHEV_BTN,CHEV_TREE,CSV_HEADER_TO_KEY,CSV_RECORD_KEY,csvRecordKey,defaultDevViewMode,
