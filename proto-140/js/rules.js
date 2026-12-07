@@ -430,7 +430,8 @@ function ruleCatFromKinds(){
     const g=kindText(x.kinds[0]);
     if(!STEP_GROUPS.includes(g))STEP_GROUPS.splice(STEP_GROUPS.indexOf("Ход выполнения"),0,g);
     ACTION_KINDS.push({grp:g,sub:"unit",action:code,unit:true,gen:true,label:textOf(x.desc.label)||code,kinds:x.kinds,devTypes:types(x.kinds),
-      params:x.desc.params||null,def:x.desc.params?{args:sfDefaults(x.desc.params)}:{},fields:[{id:"ref",label:kindText(x.kinds[0])}]});
+      params:x.desc.params||null,def:x.desc.params?{args:sfDefaults(x.desc.params)}:{},fields:code==="replicateFrom"?[]:[{id:"ref",label:kindText(x.kinds[0])}]});
+    // replicateFrom (F112): цель, источник и камеры — свой редактор шага (hcStepHtml): выбор устройств хранилищ не находит
   });
   // Цели правил — и объекты видов из описаний: выбор, «любое устройство» незнакомого пункта
   const extra=[...TRIGGER_KINDS,...ACTION_KINDS].filter(k=>k.gen).flatMap(k=>k.devTypes);
@@ -910,6 +911,7 @@ function ruleProblem(r){
     if((path.length-1)/2>RULE_DEPTH)return"Шаги вложены больше чем на два уровня. Убрать лишние уровни";
     if(a.ctl){const p=ctlKind(a).check(a,r,ruleChecksAbove(r,path));if(p)return p;continue}
     const k=actionKind(a);
+    const hp=hcStepProblem(a,k);if(hp)return hp;
     const need=k.fields.filter(f=>!/необязательно/.test(f.label)&&f.req!==false&&(!f.on||f.on(a))).map(f=>f.id);
     const miss=need.find(id=>!String(a[id]??"").trim());
     if(miss)return`«${i18n(k.label)}»: ${miss==="ref"?"не выбрано устройство":`не заполнено поле «${i18n((k.fields.find(f=>f.id===miss)||{}).label||miss)}»`}`;
@@ -1264,7 +1266,10 @@ const RULE_TPL=[
   {id:"test",start:"sched",name:"Проверка реле раз в неделю",sub:"Каждый понедельник в 10:00 реле срабатывает на 1 секунду",
    make:()=>({sched:{days:[1],at:"10:00"},then:[{sub:"vms",action:"output",ref:"",state:"pulse",pulse_ms:1000}]})},
   {id:"gate",start:"manual",name:"Открыть шлагбаум",sub:"Кнопка в меню оператора включает реле на 3 секунды",
-   make:()=>({menu:true,then:[{sub:"vms",action:"output",ref:"",state:"pulse",pulse_ms:3000}]})}];
+   make:()=>({menu:true,then:[{sub:"vms",action:"output",ref:"",state:"pulse",pulse_ms:3000}]})},
+  // Пункт F112: копия удержанных записей до перезаписи кольцом — как макрос Axxon One «Cycle rules» с репликацией «On demand»
+  {id:"rheld",start:"sched",grp:"Защита записей",name:"Копировать удержанные записи",sub:"Каждые 10 минут сервер проверяет самые старые записи хранилища. Удержанные отрезки сервер копирует в другое хранилище до того, как запись по кольцу их сотрёт",
+   make:()=>({sched:{days:[1,2,3,4,5,6,7],at:"00:00",every:10,rnd:true},then:[{sub:"unit",action:"replicateFrom",ref:"",args:{sourceId:"",heldOnly:true,depthSec:600}}]})}];
 // Шаблон с тем, чего система не объявила, не предлагается
 function ruleTplDeclared(t){
   const b=t.make();
@@ -1348,8 +1353,10 @@ function ruleNewMerge(){
     const lab=word==="событие"?triggerLabel(pt):actionLabel(pt);
     if(i>=0){
       if(pt.ref){list[i].ref=pt.ref;notes.push(`«${refName(pt.ref)}» ${i18n("подставлено в")} ${i18n(word)} ${i+1}`)}
-      else notes.push(`${i18n("подходит")} ${i18n(word)} ${i+1}`);
-    }else{list.push(ruleClone(pt));notes.push(`${i18n(word)} «${lab}» ${i18n("добавлено")} ${i18n("как")} ${list.length}-е`)}
+      else if(!pt.argsNote)notes.push(`${i18n("подходит")} ${i18n(word)} ${i+1}`);
+      // Параметры команды из предустановки (источник копии удержанных, F112) — поверх параметров шаблона
+      if(pt.args){list[i].args=Object.assign({},list[i].args||{},pt.args);if(pt.argsNote)notes.push(pt.argsNote)}
+    }else{const c=ruleClone(pt);delete c.argsNote;list.push(c);notes.push(`${i18n(word)} «${lab}» ${i18n("добавлено")} ${i18n("как")} ${list.length}-е`)}
   };
   if(st==="event")(p.when||[]).forEach(pt=>put(when,pt,triggerKind,"событие"));
   else if((p.when||[]).length)notes.push(i18n("событие подходит только для правила по событию. Консоль не добавила событие"));
@@ -2047,6 +2054,7 @@ function actFieldsHtml(a,ps){
 // Параметры команды из описания вида — форма по ActionDescriptor.params (те же поля, что у кнопки команды в карточке);
 // значения — в пункте (args), правка — черновиком правила
 function ruleParamsHtml(a,ps,k){
+  if(k.gen&&k.action==="replicateFrom")return hcStepHtml(a,ps,k);
   if(!k.gen||!k.params||!Object.keys(k.params.properties||{}).length)return"";
   const req=new Set(k.params.required||[]),v=a.args||{};
   return`<div class="rl-f rl-params"><div class="g">${sfEntries(k.params).map(([f,p])=>sfFieldHtml("rule",ps,f,p,v[f],{ro:sfReadOnly(p,true),req:req.has(f),schema:k.params})).join("")}</div></div>`;
@@ -2885,9 +2893,160 @@ function scenDelRun(name){
   const key="sdel:"+name,timer=setTimeout(()=>{removeToastAction(key);scenWrite(SCEN.doc.items.filter(x=>x.name!==name))},10000);
   toastAction(key,`«${name}» — ${i18n("удаление через")}`,i18n("Отменить"),()=>{clearTimeout(timer);toast("Удаление отменено")},10000);
 }
+// ── Копии удержанных записей (пункт F112) ──
+// Правило копирует удержанные отрезки хранилища-источника в другое хранилище: шаг replicateFrom с heldOnly (vms.archive/1 1.3)
+// и запуск по расписанию «каждые N минут». Блок на вкладке «Хранилище» источника перечисляет такие правила и создаёт новое
+// из шаблона rheld; включают и правят правило в его карточке («Автоматизация»): блок ничего не пишет сам
+function heldCopySteps(r,archId){
+  const out=[],walk=x=>{if(Array.isArray(x))x.forEach(walk);else if(x&&typeof x==="object"){if(x.sub==="unit"&&x.action==="replicateFrom"&&x.args?.heldOnly&&x.args.sourceId===archId)out.push(x);Object.values(x).forEach(walk)}};
+  walk(r.then);return out;
+}
+function heldCopyRules(archId){return can("listRules")?rules.filter(r=>!r._new&&heldCopySteps(r,archId).length):[]}
+function heldCopyOk(){const t=RULE_TPL.find(x=>x.id==="rheld");return!!t&&startDeclared(t.start)&&ruleTplDeclared(t)}
+function heldCopyRowHtml(r,archId){
+  const st=heldCopySteps(r,archId)[0],to=st.ref?refName(st.ref):i18n("хранилище не выбрано"),dep=st.args.depthSec;
+  const every=r.start==="sched"&&r.sched?.every?`${i18n("каждые")} ${r.sched.every} ${i18n("мин")}`:i18n("не по расписанию");
+  return`<div class="it hc-row" data-held-rule="${escHtml(r.id)}" ${onEv("click",["ruleGoRule",`${r.id}`])}><span>${ruleIcon(r)}</span>
+    <span>${escHtml(r.name||i18n("Правило без названия"))}<small>${i18n("Копия в")} «${escHtml(to)}» · ${every} · ${i18n("глубина")} ${dep?escHtml(lagText(dep)):i18n("по периоду")}</small></span>
+    <span class="tag">${i18n(r.on?"Включено":"Выключено")}</span></div>`;
+}
+function heldCopyHtml(n){
+  if(!can("listRules")||!archSpec(n).replicaSource||archSpec(n).serverWide)return"";
+  const rs=heldCopyRules(n.id),ok=heldCopyOk()&&can("createRule");
+  return card("Копии удержанных записей",`<p class="sub hc-lead" data-held-copy>${i18n("Когда хранилище заполнено, сервер стирает самую старую запись. Правило копирует удержанные отрезки в другое хранилище до того, как сервер их сотрёт.")}</p>
+    ${rs.length?`<div class="hc-list">${rs.map(r=>heldCopyRowHtml(r,n.id)).join("")}</div>`:`<p class="sub" data-held-empty>${i18n("Правил нет. Удержанные отрезки остаются только в этом хранилище и в хранилище инцидентов.")}</p>`}
+    ${ok?`<div class="ca-foot"><button type="button" class="btn s" data-held-new ${onEv("click",["heldCopyNew",`${n.id}`])}>${lu("plus")}${i18n("Создать правило")}</button></div>`:""}`);
+}
+function heldCopyNew(archId){
+  const a=find(archId)?.n;if(!a||!heldCopyOk()||!ruleGoApp())return;
+  ruleNewOpen({start:"sched",tpl:"rheld",back:{id:archId,tab:"arch"},
+    then:[{sub:"unit",action:"replicateFrom",ref:"",args:{sourceId:archId,heldOnly:true,depthSec:600},argsNote:`${i18n("Хранилище-источник:")} «${locName(a)}».`}],
+    note:"Консоль подставила хранилище-источник. Хранилище для копий нужно выбрать в шаге правила."});
+}
+// ── Копии удержанных записей: шаг «Забрать записи из другого хранилища» (пункт F112) ──
+// Цель шага — хранилище в ref (refMake), источник, камеры, окно проверки — в args команды replicateFrom. Списки — из всех
+// хранилищ домена (arch), а не из кэша дерева: в кэше «Автоматизации» хранилищ нет. Камеры — те, что пишут в источник
+// (archCameras): другие сервер отклоняет (notInSource). Одна команда — один источник; ещё источник — ещё шаг с той же целью
+function hcTargetOk(x,k){return k.kinds.includes("archive."+x.kind)}
+function hcSourceOk(x){const sp=archSpec(x);return!!sp.replicaSource&&!sp.serverWide}
+function hcStepHtml(a,ps,k){
+  const v=a.args||{},tgt=refParts(a.ref||"").inc[0]||"",src=v.sourceId||"",byName=(x,y)=>locName(x).localeCompare(locName(y));
+  const sel=(id,opts,cur,fn,lab,tip)=>`<div class="hc-f"><label for="${id}">${i18n(lab)} *</label><select id="${id}" ${tip?`data-tip="${escHtml(i18n(tip))}"`:""} ${onEv("change",[fn,`${ps}`,onEv.value])}><option value="" ${cur?"":"selected"}>${i18n("Выберите…")}</option>${opts.sort(byName).map(x=>`<option value="${escHtml(x.id)}" ${x.id===cur?"selected":""}>${escHtml(locName(x))}</option>`).join("")}</select></div>`;
+  const pid="hc-"+String(ps).replace(/\./g,"-");
+  const cams=src?archCameras(src):[],pick=Array.isArray(v.cameraIds),chosen=new Set(v.cameraIds||[]);
+  const camHtml=!src?`<p class="sub">${i18n("Сначала выбрать хранилище-источник: консоль берёт список камер из него.")}</p>`
+    :!cams.length?`<p class="sub">${i18n("В это хранилище не пишет ни одна камера. Копировать нечего.")}</p>`
+    :`<div class="hc-seg" role="radiogroup">
+        <label class="chk"><input type="radio" name="${pid}-cm" ${pick?"":"checked"} ${onEv("change",["hcCamMode",`${ps}`,"all"])}> ${i18n("Все камеры источника")}${hcCamsAll(src)?` (${cams.length})`:""}</label>
+        <label class="chk"><input type="radio" name="${pid}-cm" ${pick?"checked":""} ${onEv("change",["hcCamMode",`${ps}`,"pick"])}> ${i18n("Только выбранные")}</label></div>
+      ${pick?hcCamsHtml(pid,ps,cams,chosen,src):""}`;
+  const win=v.from||v.to?"period":"depth";
+  const local=x=>x?holdLocal(Date.parse(x)):"";
+  return`<div class="rl-f rl-params hc-step" data-hc-step>
+    <div class="hc-row2">${sel(pid+"-src",arch.filter(x=>hcSourceOk(x)&&x.id!==tgt),src,"hcSource","Откуда забрать","Хранилище, где камеры пишут видео")}
+      ${sel(pid+"-to",arch.filter(x=>hcTargetOk(x,k)&&x.id!==src),tgt,"hcTarget","Куда копировать","Хранилище, куда сервер копирует записи")}</div>
+    <div class="hc-f"><label>${i18n("Камеры")}</label>${camHtml}</div>
+    <div class="ln ln-sw"><div>${i18n("Только удержанные записи")}</div><div class="sw ${v.heldOnly?"on":""}" role="switch" tabindex="0" aria-checked="${v.heldOnly?"true":"false"}" ${onEv("click",["hcHeld",`${ps}`])}></div></div>
+    <div class="hc-f"><label>${i18n("Что проверять")}</label><div class="hc-seg" role="radiogroup">
+      <label class="chk"><input type="radio" name="${pid}-w" ${win==="depth"?"checked":""} ${onEv("change",["hcWin",`${ps}`,"depth"])}> ${i18n("Самые старые записи")}</label>
+      <label class="chk"><input type="radio" name="${pid}-w" ${win==="period"?"checked":""} ${onEv("change",["hcWin",`${ps}`,"period"])}> ${i18n("Период")}</label></div></div>
+    ${win==="depth"?`<div class="hc-f hc-depth"><label for="${pid}-d">${i18n("Глубина проверки, мин")}</label><input id="${pid}-d" type="number" min="1" max="10080" step="1" value="${v.depthSec?Math.round(v.depthSec/60):""}" ${onEv("change",["hcDepth",`${ps}`,onEv.value])}>
+        <small class="sub">${i18n("Сервер проверяет записи от самой старой записи до этой глубины. Глубина должна быть не меньше интервала запуска правила.")}</small></div>`
+      :`<div class="hc-row2"><div class="hc-f"><label>${i18n("С")}</label><input type="datetime-local" value="${local(v.from)}" ${onEv("change",["hcPeriod",`${ps}`,"from",onEv.value])}></div>
+        <div class="hc-f"><label>${i18n("По")}</label><input type="datetime-local" value="${local(v.to)}" ${onEv("change",["hcPeriod",`${ps}`,"to",onEv.value])}></div></div>`}
+    ${tgt?`<div><button type="button" class="btn s" data-hc-add ${onEv("click",["hcAddSource",`${ps}`])}>${lu("plus")}${i18n("Добавить хранилище-источник")}</button>
+      <small class="sub">${i18n("Одно действие забирает записи из одного хранилища. Кнопка добавляет действие с той же целью.")}</small></div>`:""}
+  </div>`;
+}
+// Камер в источнике могут быть сотни: список с поиском, «Только отмеченные», отметка найденных разом и итог.
+// Запрос и флаг живут в hcQ по шагу: отметка камеры перерисовывает шаг, а запрос остаётся.
+const hcQ=new Map();
+function hcCamsHtml(pid,ps,cams,chosen,src){
+  hcCamsRead(src);
+  const all=hcCamsAll(src),st=hcCamQ(pid,src),n=chosen.size,big=!all||cams.length>=CBX_MIN;
+  const rows=cams.map(c=>{const show=hcCamShown(c,st,chosen);return`<label class="chk" data-name="${escHtml(locName(c))}" data-tip="${escHtml(locName(c))}" data-id="${escHtml(c.id)}" ${show?"":"hidden"}><input type="checkbox" ${chosen.has(c.id)?"checked":""} ${onEv("change",["hcCam",`${ps}`,`${c.id}`,onEv.checked])}> ${escHtml(locName(c))}</label>`}).join("");
+  const shown=cams.filter(c=>hcCamShown(c,st,chosen)).length;
+  return`${big?`<div class="hc-tools">
+      <input type="text" class="hc-q" placeholder="${i18n("Найти камеру…")}" aria-label="${i18n("Найти камеру")}" autocomplete="off" value="${escHtml(st.q)}" ${onEv("input",["hcCamType",`${pid}`,onEv.value,`${src}`])}>
+      <label class="chk"><input type="checkbox" ${st.only?"checked":""} ${onEv("change",["hcCamOnly",`${pid}`,`${src}`,onEv.checked])}> ${i18n("Только отмеченные")}</label>
+      <button type="button" class="btn s" ${onEv("click",["hcCamBulk",`${pid}`,`${ps}`,true,`${src}`])}>${i18n("Отметить показанные")}</button>
+      <button type="button" class="btn s" ${n?"":"disabled"} ${onEv("click",["hcCamBulk",`${pid}`,`${ps}`,false,`${src}`])}>${i18n("Снять отметки")}</button></div>`:""}
+    <div class="hc-cams" data-hc-cams="${pid}">${rows}<p class="sub hc-none" ${shown?"hidden":""}>${i18n("Ничего не найдено")}</p></div>
+    <p class="sub hc-count" data-hc-count="${pid}">${big?`${i18n("Показано")} <span data-hc-shown>${shown}</span> ${i18n("из")} ${all?cams.length:i18n("прочитанных")+" "+cams.length} · `:""}${i18n("Отмечено")} ${n}${all?` ${i18n("из")} ${cams.length}`:""}</p>
+    ${all?"":`<p class="sub">${i18n("Консоль показывает первые камеры источника. Поиск находит камеру среди всех камер источника на сервере.")}</p>`}
+    ${n?"":`<p class="sub hc-warn">${i18n("Отметить хотя бы одну камеру. Без камер правило ничего не копирует.")}</p>`}`;
+}
+// Запрос поиска живёт по месту шага и по источнику: другой источник на том же месте (смена источника, сдвиг шагов,
+// другое правило) начинает с пустого запроса
+function hcCamQ(pid,src){let st=hcQ.get(pid);if(!st||st.src!==src)hcQ.set(pid,st={q:"",only:false,src});return st}
+function hcCamShown(c,st,chosen){return(!st.only||chosen.has(c.id))&&(!st.q.trim()||matchesText(st.q.trim(),locName(c)))}
+function hcCamType(pid,v,src){const st=hcCamQ(pid,src);st.q=v;typeLater("hcCams",()=>hcCamsAll(src)||!String(v||"").trim()?hcCamFilter(pid):hcCamsFind(pid,src,v),!String(v||"").trim())}
+// Камеры источника — с сервера (/units?archiveId=, страницы по 200; archCamsLoad): в кэше консоли их может не быть.
+// Читаем не больше HC_CAM_PAGES страниц. Остальные камеры находит поиск: /units?archiveId=&q= на сервере
+const HC_CAM_PAGES=5,hcCamPages=new Map();
+function hcCamsAll(src){return!!archCamIds.get(src)?.done}
+function hcCamsRead(src){
+  // Дверь хранилища сбросили (hwPut чистит archCamIds) — читаем заново. Чтение уже идёт (таблица хранилища) — ждём его
+  if(!src||hcCamsAll(src)||(hcCamPages.has(src)&&archCamIds.has(src)))return;
+  hcCamPages.set(src,0);
+  (async()=>{
+    for(let i=0;i<HC_CAM_PAGES&&!hcCamsAll(src);i++){
+      for(let w=0;w<50&&archCamIds.get(src)?.busy;w++)await new Promise(f=>setTimeout(f,100));
+      await archCamsLoad(src,true);hcCamPages.set(src,i+1);
+    }
+    if(app==="rules")paint();
+  })();
+}
+async function hcCamsFind(pid,src,q){
+  try{
+    const r=await API.get("/units",{archiveId:src,q:q.trim(),limit:200});
+    await hwEnsure(r.items.map(x=>x.parentId));
+    const b=archCamIds.get(src);r.items.forEach(x=>{hwAddRow(x);b&&b.ids.add(x.uid)});
+  }catch(e){}
+  if(app!=="rules")return;
+  paint();
+  const q2=document.querySelector(`[data-hc-cams="${pid}"]`)?.parentElement.querySelector(".hc-q");if(q2){q2.focus();q2.setSelectionRange(q2.value.length,q2.value.length)}
+}
+function hcCamFilter(pid){
+  const host=document.querySelector(`[data-hc-cams="${pid}"]`);if(!host)return;
+  const st=hcQ.get(pid)||{q:"",only:false};let shown=0;
+  host.querySelectorAll("label[data-id]").forEach(el=>{const on=(!st.only||el.querySelector("input").checked)&&(!st.q.trim()||matchesText(st.q.trim(),el.dataset.name));el.hidden=!on;if(on)shown++});
+  const no=host.querySelector(".hc-none");if(no)no.hidden=shown>0;
+  const cnt=document.querySelector(`[data-hc-count="${pid}"] [data-hc-shown]`);if(cnt)cnt.textContent=shown;
+}
+function hcCamOnly(pid,src,on){const st=hcCamQ(pid,src);st.only=!!on;hcCamFilter(pid)}
+function hcCamBulk(pid,ps,on,src){
+  // Отбор — по данным (запрос и флаг), а не по скрытым строкам: фильтр строк идёт после паузы ввода
+  const st=hcCamQ(pid,src);
+  hcArgs(ps,g=>{const s=new Set(g.cameraIds||[]);if(on)archCameras(src).filter(c=>hcCamShown(c,st,s)).forEach(c=>s.add(c.id));else s.clear();g.cameraIds=[...s]});
+}
+function hcStepProblem(a,k){
+  if(!k.gen||k.action!=="replicateFrom")return"";
+  const g=a.args||{},lab=i18n(k.label);
+  if(!g.sourceId)return`«${lab}»: ${i18n("не выбрано хранилище, откуда забрать записи")}`;
+  if(!a.ref)return`«${lab}»: ${i18n("не выбрано хранилище, куда копировать записи")}`;
+  if(Array.isArray(g.cameraIds)&&!g.cameraIds.length)return`«${lab}»: ${i18n("не отмечена ни одна камера")}`;
+  return"";
+}
+function hcArgs(ps,fn){ruleEdit(r=>{const a=ruleThenAt(r,ps);if(!a)return;a.args=a.args||{};fn(a.args,a)})}
+function hcTarget(ps,v){hcArgs(ps,(g,a)=>{a.ref=v?refMake([v],[]):""})}
+function hcSource(ps,v){hcArgs(ps,g=>{g.sourceId=v;delete g.cameraIds})}
+function hcCamMode(ps,m){hcArgs(ps,g=>{if(m==="pick")g.cameraIds=[];else delete g.cameraIds})}
+function hcCam(ps,id,on){hcArgs(ps,g=>{const s=new Set(g.cameraIds||[]);if(on)s.add(id);else s.delete(id);g.cameraIds=[...s]})}
+function hcHeld(ps){hcArgs(ps,g=>{if(g.heldOnly)delete g.heldOnly;else g.heldOnly=true})}
+function hcWin(ps,m){hcArgs(ps,g=>{if(m==="depth"){delete g.from;delete g.to;g.depthSec=g.depthSec||600}else{delete g.depthSec;g.from=new Date(Date.now()-864e5).toISOString()}})}
+function hcDepth(ps,v){hcArgs(ps,g=>{const n=Math.round(+v);if(n>0)g.depthSec=Math.min(n,10080)*60;else delete g.depthSec})}
+function hcPeriod(ps,f,v){hcArgs(ps,g=>{const t=Date.parse(v);if(t)g[f]=new Date(t).toISOString();else delete g[f]})}
+function hcAddSource(ps){
+  ruleEdit(r=>{
+    const path=ruleParsePath(ps),l=ruleThenList(r,path),i=path[path.length-1],a=l&&l[i];if(!a)return;
+    const n=ruleClone(a);n.args=Object.assign({},a.args,{sourceId:""});delete n.args.cameraIds;l.splice(i+1,0,n);
+  });
+}
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({addCond,addItem,addTrigger,condKindSet,condSched,condSchedEdit,condSet,delAction,delCond,delTrigger,escAdd,
-  escDel,escSet,moveStep,raApply,raCancel,raNew,raOpen,raQ,raSet,rpApplyGate,ruleApply,ruleAuditOpen,ruleCheckBr,
+  escDel,escSet,hcAddSource,hcCam,hcCamBulk,hcCamMode,hcCamOnly,hcCamType,hcDepth,hcHeld,hcPeriod,hcSource,hcTarget,
+  hcWin,heldCopyNew,moveStep,raApply,raCancel,raNew,raOpen,raQ,raSet,rpApplyGate,ruleApply,ruleAuditOpen,ruleCheckBr,
   ruleCheckEdit,ruleCheckLog,ruleCheckOpen,ruleCheckRow,ruleCheckRun,ruleCheckSet,ruleCheckTime,ruleCompOpen,
   ruleEveryOn,ruleEveryRnd,ruleEverySet,ruleFiltPick,ruleGoArchive,ruleGoDevice,ruleGoRule,ruleLabelToggle,
   ruleMuteApply,ruleMuteKey,ruleMuteOpen,ruleMuteOpt,ruleMuteSetTo,ruleMuteUntil,ruleMuteWhy,ruleNewCreate,ruleNewGo,
@@ -2905,11 +3064,11 @@ import {API,can,DET_KIND_CODE,DET_KIND_RU,domains,handCam,handOf,KINDS,kindsOfSc
   refScenKinds,refScenKindsSet,screenType,servers,sfDefaults,sfEntries,sfFieldHtml,sfReadOnly,sfRefName,sfRefOpts,
   textOf,typeIn,unitRec} from "./data-kinds.js";
 import {hwAddRow,hwEnsure,problemText} from "./schema-forms.js";
-import {arch,archById,archOwner,archRowOk,archVols,camArchs,DEVICE_DOMAIN,deviceDomain,domainFolders,folderById,
-  folderDomain,folderPath,folderPathName,kindOf,nodeDomainId,ruleActs,ruleChecksAbove,ruleDevDown,ruleEventDevices,
-  ruleFires,ruleItems,ruleListAt,ruleParsePath,ruleRealFires,ruleRefCovers,ruleRefItems,rules,ruleStepDevices,
-  ruleThenAt,ruleThenList,ruleTplCheckVars,ruleTplFill,ruleTplUnknown,ruleVarsOf,SERVER_DOMAIN,TPL_VARS,
-  walkFolders} from "./system-model.js";
+import {arch,archById,archCameras,archCamIds,archCamsLoad,archOwner,archRowOk,archSpec,archVols,camArchs,
+  DEVICE_DOMAIN,deviceDomain,domainFolders,folderById,folderDomain,folderPath,folderPathName,kindOf,nodeDomainId,
+  ruleActs,ruleChecksAbove,ruleDevDown,ruleEventDevices,ruleFires,ruleItems,ruleListAt,ruleParsePath,ruleRealFires,
+  ruleRefCovers,ruleRefItems,rules,ruleStepDevices,ruleThenAt,ruleThenList,ruleTplCheckVars,ruleTplFill,
+  ruleTplUnknown,ruleVarsOf,SERVER_DOMAIN,TPL_VARS,walkFolders} from "./system-model.js";
 import {ACT_OUT,autoVer,cam,condBody,CTL_OUT,DET_TRIG_OWN,domainOf,find,fireAdd,fireNode,kids,path,refDetKinds,
   refEventsSet,refFieldOpts,refRuleCross,ruleBody,ruleDrop,ruleHistLoad,ruleSave,rulesUpdate,walk,
   walkAll} from "./automation-server.js";
@@ -2924,8 +3083,9 @@ import {listBodyHtml,listQ} from "./tables.js";
 import {LST_KINDS,lstEntPath,lstEntryOpts,lstOf,nn} from "./detectors.js";
 import {dcCustom,dcMin,renderDetCreate,wzBarHtml,wzClose,wzDrop,wzFootHtml,wzPaintBm,
   wzStart} from "./detector-wizard.js";
+import {holdLocal} from "./video.js";
 import {rulePresetOpts} from "./camera-frame.js";
-import {EVENT_RU,lanTabOpen,listToggled,unitOpLabel,unitOption} from "./server-props.js";
+import {EVENT_RU,lagText,lanTabOpen,listToggled,unitOpLabel,unitOption} from "./server-props.js";
 import {ruleChainHtml,ruleFromDevice,ruleGoApp,ruleHist,ruleHistCard,ruleIdleNote,ruleLiveMsgSet,ruleLiveTake,
   ruleMenuHtml,ruleModesHtml,ruleModesUI,ruleOverviewUI,rulePassportBody,rulePendingIds,rulePresetFor,ruleRtVars,
   ruleRunAsName,ruleSchedBody,ruleSel,ruleServerName,ruleSrvStatusHtml,ruleStatusBand,ruleSumHtml,ruleTabsHtml,
@@ -2944,26 +3104,29 @@ export {ACT_ADD,ACT_DEFAULT,actDeclared,actFieldsHtml,ACTION_KINDS,actionHead,ac
   actionRest,addBarHtml,addCond,addItem,addTrigger,CHECK_WHAT,ckArchOpts,ckCat,ckDepth,ckDesc,ckEmpty,ckExtraHtml,
   ckFieldLabel,ckFields,ckIsArch,ckParamHtml,ckParamText,COND_KINDS,condDeclared,condDevText,condKind,condKindSet,
   condLabel,condNew,condRowHtml,condSched,condSchedEdit,condSet,CTL_KINDS,ctlBranches,ctlDeclared,ctlKind,ctlOuts,
-  ctlSecHtml,curRule,delAction,delCond,delTrigger,detTrig,domainLost,edgeRuleArchOpts,escAdd,escDel,escSet,itemText,
-  kindOpts,matchExtra,matchExtraHtml,matchExtraParse,matchKey,matchOptLabel,matchPhrase,matchSelsHtml,moveStep,ra,
-  raApply,raCam,raCancel,raCands,raNew,raOpen,raQ,raQPaint,raRender,raSet,raTrig,rck,REF_LAYOUT,REF_MONITOR,refBroken,
-  refBrokenToks,refFieldHtml,refFits,refGone,refGoneName,refIsArea,refIsGroup,refLabel,refMake,refName,refNode,
-  refNodes,refParts,refTokBroken,refToks,rmu,rnw,rnwSet,rpApplyGate,RULE_ACT_SHORT,RULE_AUDIT_GROUPS,RULE_BY_NAME,
-  RULE_CHAIN_MAX,RULE_DAYS,RULE_DEPTH,RULE_DEV_ANY,RULE_DEVTYPES,RULE_ESC_MAX,RULE_ESC_VIA,RULE_FIELD_HINT,RULE_FILTS,
-  RULE_GROUPS,RULE_IC,RULE_KIND_SHORT,RULE_LAYOUTS,RULE_LOGKIND,RULE_MONS,RULE_NEW_STEPS,RULE_NOUNS,RULE_NUM_RANGE,
-  RULE_OFF,RULE_REF,RULE_REPEAT,RULE_REPEAT_NAME,RULE_START_NAME,RULE_STARTS,RULE_STATES,RULE_STEP_SYM,RULE_TPL,
-  RULE_TRACE_FILTS,RULE_WATCH_TIP,RULE_WIDE,ruleActAdd,ruleActSteps,ruleAncestors,ruleAnyOne,ruleApply,ruleApplyNext,
-  ruleArchOpts,ruleAreaMemo,ruleAreaName,ruleAreaNote,ruleAreaNotes,ruleAreaOf,ruleAreaOff,ruleAsideSync,ruleAudit,
-  ruleAuditBuild,ruleAuditOpen,ruleAutoName,ruleBrLetter,ruleBroken,ruleByText,ruleCatFromKinds,ruleCheckBr,
-  ruleCheckCands,ruleCheckDevs,ruleCheckDevSel,ruleCheckEdit,ruleCheckLog,ruleCheckOpen,ruleCheckRender,ruleCheckRow,
-  ruleCheckRun,ruleCheckSet,ruleCheckTime,ruleChipsHtml,ruleClockNow,ruleClone,ruleCnt,ruleCntOf,ruleCompOpen,
-  ruleCountItems,ruleCountsText,ruleDaysText,ruleDetKindOpts,ruleDetOf,ruleDetOthers,ruleDetPrune,ruleDetServerKinds,
-  ruleDevDom,ruleDeviceIds,ruleDevLink,ruleDevSrv,ruleDiff,ruleDiffLive,ruleDiffOf,ruleDomains,ruleDotHtml,
-  ruleDownSplit,ruleDraft,ruleDraftBegin,ruleDraftSet,ruleDtHit,ruleDtReal,ruleEdgeOnly,ruleEdit,ruleEndsWord,
-  ruleEntComboHtml,ruleEveryOn,ruleEveryRnd,ruleEverySet,ruleEvText,ruleFeat,ruleFieldShown,ruleFilt,ruleFiltOk,
-  ruleFiltPick,ruleFiltSet,ruleFireIn,ruleFireRow,ruleFiresCard,ruleFLabel,ruleFlashLanding,ruleFlashNew,
-  ruleFolderDevs,ruleFootHtml,ruleGoArchive,ruleGoDevice,ruleGoRule,ruleGroupText,ruleGuard,ruleHasEnds,ruleHostId,
-  ruleIcon,ruleIdx,ruleIdxDrop,ruleIdxGet,ruleIsDetRef,ruleIssues,ruleItemHint,ruleLabelToggle,ruleLastIdx,
+  ctlSecHtml,curRule,delAction,delCond,delTrigger,detTrig,domainLost,edgeRuleArchOpts,escAdd,escDel,escSet,
+  HC_CAM_PAGES,hcAddSource,hcArgs,hcCam,hcCamBulk,hcCamFilter,hcCamMode,hcCamOnly,hcCamPages,hcCamQ,hcCamsAll,
+  hcCamsFind,hcCamShown,hcCamsHtml,hcCamsRead,hcCamType,hcDepth,hcHeld,hcPeriod,hcQ,hcSource,hcSourceOk,hcStepHtml,
+  hcStepProblem,hcTarget,hcTargetOk,hcWin,heldCopyHtml,heldCopyNew,heldCopyOk,heldCopyRowHtml,heldCopyRules,
+  heldCopySteps,itemText,kindOpts,matchExtra,matchExtraHtml,matchExtraParse,matchKey,matchOptLabel,matchPhrase,
+  matchSelsHtml,moveStep,ra,raApply,raCam,raCancel,raCands,raNew,raOpen,raQ,raQPaint,raRender,raSet,raTrig,rck,
+  REF_LAYOUT,REF_MONITOR,refBroken,refBrokenToks,refFieldHtml,refFits,refGone,refGoneName,refIsArea,refIsGroup,
+  refLabel,refMake,refName,refNode,refNodes,refParts,refTokBroken,refToks,rmu,rnw,rnwSet,rpApplyGate,RULE_ACT_SHORT,
+  RULE_AUDIT_GROUPS,RULE_BY_NAME,RULE_CHAIN_MAX,RULE_DAYS,RULE_DEPTH,RULE_DEV_ANY,RULE_DEVTYPES,RULE_ESC_MAX,
+  RULE_ESC_VIA,RULE_FIELD_HINT,RULE_FILTS,RULE_GROUPS,RULE_IC,RULE_KIND_SHORT,RULE_LAYOUTS,RULE_LOGKIND,RULE_MONS,
+  RULE_NEW_STEPS,RULE_NOUNS,RULE_NUM_RANGE,RULE_OFF,RULE_REF,RULE_REPEAT,RULE_REPEAT_NAME,RULE_START_NAME,RULE_STARTS,
+  RULE_STATES,RULE_STEP_SYM,RULE_TPL,RULE_TRACE_FILTS,RULE_WATCH_TIP,RULE_WIDE,ruleActAdd,ruleActSteps,ruleAncestors,
+  ruleAnyOne,ruleApply,ruleApplyNext,ruleArchOpts,ruleAreaMemo,ruleAreaName,ruleAreaNote,ruleAreaNotes,ruleAreaOf,
+  ruleAreaOff,ruleAsideSync,ruleAudit,ruleAuditBuild,ruleAuditOpen,ruleAutoName,ruleBrLetter,ruleBroken,ruleByText,
+  ruleCatFromKinds,ruleCheckBr,ruleCheckCands,ruleCheckDevs,ruleCheckDevSel,ruleCheckEdit,ruleCheckLog,ruleCheckOpen,
+  ruleCheckRender,ruleCheckRow,ruleCheckRun,ruleCheckSet,ruleCheckTime,ruleChipsHtml,ruleClockNow,ruleClone,ruleCnt,
+  ruleCntOf,ruleCompOpen,ruleCountItems,ruleCountsText,ruleDaysText,ruleDetKindOpts,ruleDetOf,ruleDetOthers,
+  ruleDetPrune,ruleDetServerKinds,ruleDevDom,ruleDeviceIds,ruleDevLink,ruleDevSrv,ruleDiff,ruleDiffLive,ruleDiffOf,
+  ruleDomains,ruleDotHtml,ruleDownSplit,ruleDraft,ruleDraftBegin,ruleDraftSet,ruleDtHit,ruleDtReal,ruleEdgeOnly,
+  ruleEdit,ruleEndsWord,ruleEntComboHtml,ruleEveryOn,ruleEveryRnd,ruleEverySet,ruleEvText,ruleFeat,ruleFieldShown,
+  ruleFilt,ruleFiltOk,ruleFiltPick,ruleFiltSet,ruleFireIn,ruleFireRow,ruleFiresCard,ruleFLabel,ruleFlashLanding,
+  ruleFlashNew,ruleFolderDevs,ruleFootHtml,ruleGoArchive,ruleGoDevice,ruleGoRule,ruleGroupText,ruleGuard,ruleHasEnds,
+  ruleHostId,ruleIcon,ruleIdx,ruleIdxDrop,ruleIdxGet,ruleIsDetRef,ruleIssues,ruleItemHint,ruleLabelToggle,ruleLastIdx,
   ruleLeaveAsk,ruleListNames,ruleListOps,ruleLogDevice,ruleLogicChips,ruleLogKind,ruleLstField,ruleLstKind,
   ruleLstPrune,ruleMemo,ruleMuteApply,ruleMuteAt,ruleMuteIc,ruleMuteKey,ruleMuteNow,ruleMuteOk,ruleMuteOpen,
   ruleMuteOpt,ruleMuteRender,ruleMuteSetTo,ruleMuteSync,ruleMuteTill,ruleMuteUntil,ruleMuteUntilStamp,ruleMuteWhy,
