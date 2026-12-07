@@ -514,42 +514,26 @@ function licDomRow(L){
     <span class="sub">${ns} ${i18n(plural(ns,"сервер|сервера|серверов"))}${cam&&L.doms.length>1?` · ${i18n("камер")} ${cam.by[j]}`:""}${d.online===false?` · ${i18n("нет связи")}`:""}${lims.length?` · ${i18n("лимит")}: ${lims.join(", ")}`:""}</span>
     ${rm?`<button type="button" class="lic-rm" data-tip="${escHtml(i18n("Снять с ключа"))}" aria-label="${escHtml(`${i18n("Снять с ключа")}: ${locName(d)}`)}" ${onEv("click",["licRmDom",L.id,String(L.dom[j])])}>${lu("x",12)}</button>`:""}</span>`}).join("")}</div>`;
 }
-// ── Фильтр функций по состоянию (пункт F91): строки функций во всех ключах страницы ──
-// Заняты все — у функции есть предел и занят весь; остальные функции — «есть свободные», в том числе без предела
-const LIC_ST=[["full","Заняты все"],["free","Есть свободные"]];
-let licFilt="";
-function licFeatSt(f){return isFinite(f.total)&&f.used>=f.total?"full":"free"}
-function licFeatsShown(L){return licFilt?L.feats.filter(f=>licFeatSt(f)===licFilt):L.feats}
-function licFilter(v){licFilt=licFilt===v?"":v;sysUI()}
-function licFilterHtml(keys){
-  const rows=keys.flatMap(k=>licData(k).feats);
-  if(!rows.length)return"";
-  const cnt=c=>rows.filter(f=>licFeatSt(f)===c).length;
-  return`<div class="bk-sum bk-scope lic-scope"><div class="bk-scope-h"><span class="bk-scope-l">${i18n("Показать")}</span><button type="button" data-fk="all" class="stchip ${licFilt?"":"on"}" ${onEv("click",["licFilter",""])}><span class="stchip-lab">${i18n("все")}</span><span class="stchip-cnt">${rows.length}</span></button><span class="sub bk-scope-or" data-fk="or">${i18n("или уточните")}:</span></div>
-    <div class="bk-sum-row bk-facet"><span class="bk-facet-l" data-fk="row:state">${i18n("состояние")}</span>${LIC_ST.map(([c,t])=>`<button type="button" data-fk="state:${c}" class="stchip bk-chip ${licFilt===c?"on":""}" ${onEv("click",["licFilter",c])}><span class="stchip-lab">${i18n(t)}</span><span class="stchip-cnt">${cnt(c)}</span></button>`).join("")}</div>
-    ${licFilt?`<div class="bk-scope-sum on" data-fk="sum">${i18n("Показано")} <b>${cnt(licFilt)} ${i18n("из")} ${rows.length}</b>: ${i18n(LIC_ST.find(x=>x[0]===licFilt)[1])}</div>`:""}</div>`;
-}
 function licCard(K){
   const L=licData(K),ro=L.state==="offline",sh=optShownDomains(),shared=L.doms.length>1;
   const exp=L.exp?new Intl.DateTimeFormat("ru-RU",{day:"numeric",month:"long",year:"numeric"}).format(L.exp):i18n("бессрочно");
-  const outside=L.doms.filter(d=>!sh.includes(d)),feats=licFeatsShown(L);
+  const outside=L.doms.filter(d=>!sh.includes(d));
   const acts=L.none?(can("createLicenseKey")?`<button type="button" class="btn s pri" ${onEv("click",["licWzOpen","",String(L.dom[0])])}>${i18n("Добавить ключ…")}</button>`:"")
     :`${can("patchLicenseKey")?`<button type="button" class="btn s" ${ro?"disabled":""} ${onEv("click",["licWzOpen",L.id])}>${i18n(L.doms.length?"Домены и лимиты…":"Назначить домены…")}</button>`:""}<button type="button" class="btn s" ${ro?"disabled":""} ${onEv("click",["licLoadKey",L.id])}>${i18n("Заменить ключ…")}</button>`;
   const ed=L.edition&&L.edition!=="free"?`<div><span>${i18n("Редакция")}</span><b>${escHtml(L.edition)}</b></div>`:"";
   return`<div class="card lic-card lic-${L.state}" data-lic="${escHtml(L.id)}"><div class="ch lic-hd"><span class="lic-dn">${escHtml(licKeyName(L))}</span>${licEdChip(L)}${shared?`<span class="lic-st lic-st-mu">${i18n("Общий")} · ${L.doms.length} ${i18n(plural(L.doms.length,"домен|домена|доменов"))}</span>`:""}${licStateChip(L)}
       <span class="lic-acts">${acts}</span></div>
     <div class="cb">
-      ${licFilt&&!feats.length?`<p class="sub">${i18n("Нет функций, которые подходят под фильтр.")}</p>`:`
       ${L.none?"":`<div class="lic-meta"><div><span>${i18n("Тип")}</span><b>${escHtml(L.product)}</b></div>${ed}<div><span>${i18n("Серийный номер")}</span><b>${escHtml(L.serial)}</b></div>
         <div><span>${i18n("Действует до")}</span><b class="${L.state==="expiring"||L.state==="expired"?"lic-warn":""}">${escHtml(exp)}</b></div><div><span>${i18n("Серверов")}</span><b>${L.doms.reduce((a,d)=>a+(d.servers||[]).length,0)}</b></div></div>`}
       ${L.doms.length?licDomRow(L):`<div class="nt" role="note">${i18n(can("patchLicenseKey")?"Ключ не назначен ни одному домену, поэтому его лицензии никто не использует. Чтобы назначить домены, нажать «Назначить домены…».":"Ключ не назначен ни одному домену, поэтому его лицензии никто не использует.")}</div>`}
       ${L.none?`<div class="nt err" role="status">${i18n("У домена нет ключа, поэтому его камеры и детекторы не работают. Добавить ключ или назначить домену общий ключ.")}</div>`:""}
       ${shared?`<div class="nt" role="note">${outside.length?`${i18n("Ключ общий с")} ${outside.map(locName).join(", ")}: ${i18n("консоль показывает их долю бледнее, но эта доля занимает тот же пул.")}`:i18n("Домены берут лицензии из одного пула. Свободную лицензию получает домен, который первым подключит устройство. Лимит домена — это наибольшее число лицензий, которое домен может взять.")}</div>`:""}
       ${L.stateText?`<div class="nt err" role="status">${escHtml(i18n(L.stateText))}</div>`:""}
-      ${feats.length?`<table class="lic-tb"><colgroup><col class="lic-c1"><col class="lic-c2"><col class="lic-c3"><col class="lic-c4"><col class="lic-c5"></colgroup>
+      ${L.feats.length?`<table class="lic-tb"><colgroup><col class="lic-c1"><col class="lic-c2"><col class="lic-c3"><col class="lic-c4"><col class="lic-c5"></colgroup>
         <tr><th>${i18n("Функция")}</th><th>${i18n(shared?"Занято по доменам":"Занято")}</th><th class="lic-num">${i18n("Сколько")}</th><th class="lic-num">${i18n("Свободно")}</th><th></th></tr>
-        ${feats.map(f=>licFeatRow(L,f)).join("")}</table>`:""}
-      ${L.none?"":`<div class="lic-foot">${L.doms.length>1&&can("patchLicenseKey")?`<button type="button" class="btn s" ${ro?"disabled":""} ${onEv("click",["licRmAll",L.id])}>${i18n("Снять все домены…")}</button>`:""}${can("deleteLicenseKey")?`<button type="button" class="btn s danger" ${ro?`disabled data-tip="${escHtml(i18n("Нет связи с доменами ключа"))}"`:""} ${onEv("click",["licDelKey",L.id])}>${i18n("Удалить ключ…")}</button>`:""}</div>`}`}
+        ${L.feats.map(f=>licFeatRow(L,f)).join("")}</table>`:""}
+      ${L.none?"":`<div class="lic-foot">${L.doms.length>1&&can("patchLicenseKey")?`<button type="button" class="btn s" ${ro?"disabled":""} ${onEv("click",["licRmAll",L.id])}>${i18n("Снять все домены…")}</button>`:""}${can("deleteLicenseKey")?`<button type="button" class="btn s danger" ${ro?`disabled data-tip="${escHtml(i18n("Нет связи с доменами ключа"))}"`:""} ${onEv("click",["licDelKey",L.id])}>${i18n("Удалить ключ…")}</button>`:""}</div>`}
     </div></div>`;
 }
 function licUI(o){
@@ -568,7 +552,6 @@ function licUI(o){
   if(!LIC_KEYS.length)body+=`<div class="nt" role="note">${i18n("В системе нет ни одного ключа. Без ключа камеры не работают. Чтобы добавить ключ, нажать «Добавить ключ…».")}</div>`;
   if(iss.length)body+=`<div class="card lic-att"><div class="ch">${i18n("Требует внимания")}: ${iss.length}</div><div class="cb"><ul class="lic-iss">${iss.map(x=>`<li class="lic-l${x.lvl}"><button type="button" class="lk" ${onEv("click",["licGoKey",x.k.id])}>${escHtml(x.t)}</button></li>`).join("")}</ul></div></div>`;
   else body+=`<p class="sub">${i18n("Все ключи действуют. Свободные лицензии есть.")}</p>`;
-  if(LIC_KEYS.length)body+=licFilterHtml(keys);
   body+=keys.map(licCard).join("");
   paintMain(hd(`${i18n("Ключи")}: ${keys.filter(k=>!k.none).length} · ${doms.length>1?`${i18n("Домены")}: ${doms.length}`:escHtml(locName(doms[0]||{name:""}))}`)+`<div class="sc op-page">${body}</div>`);
 }
@@ -1018,9 +1001,9 @@ function opRedo(id){
 }
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({cloudConnect,cloudOff,cloudSet,cloudSite,cloudTok,cloudTokKey,cloudUrl,cloudUrlKey,kbCapStop,kbWizRead,
-  licDelKey,licFilter,licGoKey,licKeysRetry,licLoadKey,licRmAll,licRmDom,licSaveFile,licShowCams,licToggle,
-  licWzActivate,licWzApply,licWzDom,licWzDomQ,licWzGo,licWzLim,licWzNoLim,licWzOpen,licWzPick,licWzRender,licWzReq,
-  licWzReqAgain,licWzReqSet,licWzSerial,licWzSet,opRedo,opRevert,optAlign,optBool,optDur,optKind,optLimitOff,optReset,
+  licDelKey,licGoKey,licKeysRetry,licLoadKey,licRmAll,licRmDom,licSaveFile,licShowCams,licToggle,licWzActivate,
+  licWzApply,licWzDom,licWzDomQ,licWzGo,licWzLim,licWzNoLim,licWzOpen,licWzPick,licWzRender,licWzReq,licWzReqAgain,
+  licWzReqSet,licWzSerial,licWzSet,opRedo,opRevert,optAlign,optBool,optDur,optKind,optLimitOff,optReset,
   optSearchClear,optSet,wizKbModelSet,wizKbPortSet});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {app,domainFilter,domainFilterSet,i18n,locName,logFilt,lu,onEv,onReg,onStart,open,OPT_GROUPS,sel,selSet,
@@ -1054,18 +1037,17 @@ import {cbx,CBX_MIN} from "./long-list.js";
 export {CLOUD_STUB,CLOUD_URL,cloudCard,cloudChip,cloudConnect,cloudForm,cloudOf,cloudOff,cloudProxyText,cloudSet,
   cloudSite,cloudSt,cloudTok,cloudTokKey,cloudUI,cloudUrl,cloudUrlKey,cloudUrlNorm,flashSetting,kbActName,kbBind,
   kbCapOff,kbCapStop,kbCatalog,kbDefault,kbErrText,kbFill,kbNode,kbOnKey,kbPlanRows,kbS,kbSame,kbWizFields,kbWizKind,
-  kbWizModel,kbWizNameDef,kbWizOn,kbWizRead,LIC_DET_FEAT,LIC_FEATS,LIC_KEYS,LIC_LABELS,LIC_NAMES,LIC_PRODUCTS,LIC_ST,
-  licBar,licCard,licData,licDays,licDelKey,licDetInfo,licDetNo,licDomList,licDomRow,licDoms,licDomSig,licDomUse,
-  licDownload,licEdChip,licErrText,licFeatName,licFeatOrder,licFeatRow,licFeatsShown,licFeatSt,licFilt,licFilter,
-  licFilterHtml,licFromApi,licGoKey,licIssues,licKeyName,licKeyOf,licKeys,licKeysErr,licKeysLoad,licKeysP,licKeysPSet,
-  licKeysRetry,licKeysSt,licKeysStSet,licLimObj,licLoadKey,licLoadN,licOpen,licOwn,licOwnAsk,licOwnEnsure,licOwnHtml,
-  licOwnNames,licOwnRows,licPatchBody,licRepaint,licRepaintAll,licRestore,licRmAll,licRmDom,licRmHtml,licSaveFile,
-  licShowCams,licShownKeys,licSnap,licSnapOne,licSnapVer,licStateChip,licSync,licToggle,licTot,licUI,licUndel,
-  licWrite,licWzActivate,licWzApply,licWzDom,licWzDomQ,licWzGo,licWzLim,licWzNoLim,licWzOpen,licWzPick,licWzRender,
-  licWzReq,licWzReqAgain,licWzReqSet,licWzSerial,licWzSet,logOps,logOpsLoad,lw,LW_STEPS,lwChanges,lwDomsHtml,lwKey,
-  lwKeyHtml,lwKeyOk,lwLim,lwLimHtml,lwLimOk,lwLiveHtml,lwOffHtml,lwPickHtml,lwReach,lwRevHtml,lwSame,lwSet,lwSrcs,
-  lwSum,lwTotals,lwUnit,opActsHtml,opChain,opRedo,opRevert,opRevertToast,opRoot,opRow,OPT_CUSTOM,OPT_DUR,OPT_NOTE,
-  optAlign,optApply,optBadges,optBool,optControl,optDpAsked,optDpGet,optDpLoad,optDpPatch,optDpPut,optDpQueue,
-  optDpReady,optDpSchema,optDpSync,optDpVal,optDur,optDurText,optDurUnit,optHit,opTitle,optKind,optLimitOff,
-  optPageHits,optPaint,optReset,optResetLink,optRow,optScopeLine,optSearchClear,optSet,optTargets,optText,
-  refEventLabel,sysUI,wizKbModelSet,wizKbPortSet};
+  kbWizModel,kbWizNameDef,kbWizOn,kbWizRead,LIC_DET_FEAT,LIC_FEATS,LIC_KEYS,LIC_LABELS,LIC_NAMES,LIC_PRODUCTS,licBar,
+  licCard,licData,licDays,licDelKey,licDetInfo,licDetNo,licDomList,licDomRow,licDoms,licDomSig,licDomUse,licDownload,
+  licEdChip,licErrText,licFeatName,licFeatOrder,licFeatRow,licFromApi,licGoKey,licIssues,licKeyName,licKeyOf,licKeys,
+  licKeysErr,licKeysLoad,licKeysP,licKeysPSet,licKeysRetry,licKeysSt,licKeysStSet,licLimObj,licLoadKey,licLoadN,
+  licOpen,licOwn,licOwnAsk,licOwnEnsure,licOwnHtml,licOwnNames,licOwnRows,licPatchBody,licRepaint,licRepaintAll,
+  licRestore,licRmAll,licRmDom,licRmHtml,licSaveFile,licShowCams,licShownKeys,licSnap,licSnapOne,licSnapVer,
+  licStateChip,licSync,licToggle,licTot,licUI,licUndel,licWrite,licWzActivate,licWzApply,licWzDom,licWzDomQ,licWzGo,
+  licWzLim,licWzNoLim,licWzOpen,licWzPick,licWzRender,licWzReq,licWzReqAgain,licWzReqSet,licWzSerial,licWzSet,logOps,
+  logOpsLoad,lw,LW_STEPS,lwChanges,lwDomsHtml,lwKey,lwKeyHtml,lwKeyOk,lwLim,lwLimHtml,lwLimOk,lwLiveHtml,lwOffHtml,
+  lwPickHtml,lwReach,lwRevHtml,lwSame,lwSet,lwSrcs,lwSum,lwTotals,lwUnit,opActsHtml,opChain,opRedo,opRevert,
+  opRevertToast,opRoot,opRow,OPT_CUSTOM,OPT_DUR,OPT_NOTE,optAlign,optApply,optBadges,optBool,optControl,optDpAsked,
+  optDpGet,optDpLoad,optDpPatch,optDpPut,optDpQueue,optDpReady,optDpSchema,optDpSync,optDpVal,optDur,optDurText,
+  optDurUnit,optHit,opTitle,optKind,optLimitOff,optPageHits,optPaint,optReset,optResetLink,optRow,optScopeLine,
+  optSearchClear,optSet,optTargets,optText,refEventLabel,sysUI,wizKbModelSet,wizKbPortSet};
