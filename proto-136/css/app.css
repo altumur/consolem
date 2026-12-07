@@ -4021,6 +4021,10 @@ body.dw-resizing,body.dw-resizing *{cursor:col-resize!important;user-select:none
 .dw-name input{flex:1;min-width:0;font-weight:600;font-size:14px;border:0;background:transparent;padding:0}
 .dw-state{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .dw-state .sub{margin:0}
+/* Лицензия детектора (C19): заметка и строка — на всю ширину, состояние под ними */
+.dw-state .nt,.dw-state .dw-lic{flex:0 0 100%;margin:0}
+.dw-state .nt{margin-bottom:4px}
+.dw-lic{font-size:12px}
 .dw-dirty{color:var(--one-warning-text);font-size:12px;font-weight:600;margin-right:auto}
 .dw-f{margin-bottom:12px}
 .dw-f:last-child{margin-bottom:0}
