@@ -3,6 +3,7 @@
   "compilerOptions": {
     "types": ["node"],
     "allowJs": true,
+    "allowImportingTsExtensions": true,
     "checkJs": false
   },
   "include": ["*.config.ts", "eslint.config.js", "eslint", "tests", "tools", "e2e", ".storybook/main.ts"]

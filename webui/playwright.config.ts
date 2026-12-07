@@ -1,0 +1,21 @@
+import { defineConfig, devices } from "@playwright/test";
+import type { Options } from "./e2e/stand.ts";
+
+// Один сценарий — два интерфейса (docs/react-plan.md, раздел 5). Сборку нового делает pnpm e2e перед запуском.
+const view = { viewport: { width: 1440, height: 900 }, locale: "ru-RU" };
+export default defineConfig<Options>({
+  testDir: "e2e",
+  fullyParallel: true,
+  workers: 3,
+  timeout: 30_000,
+  forbidOnly: !!process.env["CI"],
+  reporter: "list",
+  use: { trace: "retain-on-failure" },
+  projects: [
+    // Старый интерфейс проверяем только в Chromium
+    { name: "old", use: { ...devices["Desktop Chrome"], ...view, ui: "old" }, testIgnore: "build/**" },
+    { name: "new-chromium", use: { ...devices["Desktop Chrome"], ...view, ui: "new" } },
+    { name: "new-firefox", use: { ...devices["Desktop Firefox"], ...view, ui: "new" } },
+    { name: "new-webkit", use: { ...devices["Desktop Safari"], ...view, ui: "new" } },
+  ],
+});

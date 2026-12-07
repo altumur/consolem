@@ -1,0 +1,57 @@
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import type { HtmlTagDescriptor, Plugin } from "vite";
+
+// Файлы api/*.js подключаем как есть, обычными скриптами, в том же порядке, что и нынешняя консоль.
+const FILES = {
+  demo: ["openapi", "fixture", "contract", "rule-engine", "kinds", "units", "profiles", "server", "client"],
+  // В сборке для консоли встроенного сервера и наборов нет
+  console: ["client"],
+};
+
+export function apiFiles(repo: string, kind: keyof typeof FILES): Plugin {
+  const read = (name: string) => fs.readFileSync(path.join(repo, "api", `${name}.js`));
+  const version = (name: string) => createHash("sha256").update(read(name)).digest("hex").slice(0, 12);
+  return {
+    name: "consolem-api-files",
+    // pnpm dev: /api/server.js — прямо из api/ репозитория
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const name = /^\/api\/([\w-]+)\.js(\?|$)/.exec(req.url ?? "")?.[1];
+        if (!name || !FILES[kind].includes(name)) {
+          next();
+          return;
+        }
+        res.setHeader("Content-Type", "text/javascript; charset=utf-8");
+        res.end(read(name));
+      });
+    },
+    transformIndexHtml: {
+      order: "post",
+      handler() {
+        const tags: HtmlTagDescriptor[] = FILES[kind].map((name) => ({
+          tag: "script",
+          attrs: { src: `./${jsDir(kind)}/${name}.js?v=${version(name)}` },
+          injectTo: "head",
+        }));
+        if (kind === "console") {
+          // Адреса — как у tools/build_webui.py: страница /backend/, API /backend/api/…, вход — на уровень выше
+          const meta = { "consolem-api": "api", "consolem-login": "../" };
+          for (const [name, content] of Object.entries(meta)) {
+            tags.unshift({ tag: "meta", attrs: { name, content }, injectTo: "head" });
+          }
+        }
+        return tags;
+      },
+    },
+    generateBundle() {
+      for (const name of FILES[kind]) {
+        this.emitFile({ type: "asset", fileName: `${jsDir(kind)}/${name}.js`, source: read(name) });
+      }
+    },
+  };
+}
+
+// У консоли под api/ отвечает сервер, поэтому свои файлы там не лежат
+const jsDir = (kind: keyof typeof FILES) => (kind === "console" ? "assets" : "api");
