@@ -982,17 +982,9 @@ function ruleEdit(fn){
   fn(r);
   if(r._auto)r.name=ruleAutoName(r);
   treeMatchCache.clear();searchMatchCache.clear();
-  if(rulePtrDown){rulePaintLater=true;return}
-  rulePaintLater=false;paint();
+  // Пока кнопка мыши нажата, экран — после клика (afterPress, js/boot.js): «Работает» срабатывал только со второго раза
+  afterPress(paint);
 }
-// Поле правила пишет значение при уходе из него (change, blur). Если человек ушёл из поля нажатием на кнопку,
-// перерисовка между нажатием и отпусканием заменяет кнопку, и клик пропадает: «Работает» срабатывал только со
-// второго раза. Пока кнопка мыши нажата, ruleEdit данные меняет сразу, а экран перерисовывает после клика.
-let rulePtrDown=false,rulePaintLater=false;
-function rulePtrUp(){rulePtrDown=false;setTimeout(()=>{if(rulePaintLater&&!rulePtrDown){rulePaintLater=false;paint()}},0)}
-onListen(import.meta.url,document,"pointerdown",e=>{if(e.button===0)rulePtrDown=true},true);
-onListen(import.meta.url,document,"pointerup",rulePtrUp,true);
-onListen(import.meta.url,document,"pointercancel",rulePtrUp,true);
 function ruleRestore(){
   if(!ruleDraft)return;
   const d=ruleDraft,i=rules.findIndex(x=>x.id===d.id);
@@ -3085,8 +3077,8 @@ onReg({addCond,addItem,addTrigger,condKindSet,condSched,condSchedEdit,condSet,de
   setActionField,setCondLogic,setCtlField,setCtlParam,setRuleField,setRuleState,setStepKind,setTriggerExtra,
   setTriggerField,setTriggerKind,setWevExtra,setWevField,setWevKind,setWhenLogic});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
-import {app,CHEV_BTN,domainFilter,group,i18n,IC,ic,LB,locName,lu,onEv,onListen,onReg,onStart,open,rule,ruleSet,
-  ruleTab,ruleTabSet,searchMatchCache,sel,tab,tabSet,treeMatchCache,TW_OPEN,TW_SHUT,TYPE_PAUSE_MS,typeFocused,
+import {afterPress,app,CHEV_BTN,domainFilter,group,i18n,IC,ic,LB,locName,lu,onEv,onListen,onReg,onStart,open,rule,
+  ruleSet,ruleTab,ruleTabSet,searchMatchCache,sel,tab,tabSet,treeMatchCache,TW_OPEN,TW_SHUT,TYPE_PAUSE_MS,typeFocused,
   typeLater} from "./boot.js";
 import {API,can,DET_KIND_CODE,DET_KIND_RU,domains,handCam,handOf,KINDS,kindsOfScreen,kindText,propLabel,REF_LAST,
   refScenKinds,refScenKindsSet,screenType,servers,sfDefaults,sfEntries,sfFieldHtml,sfReadOnly,sfRefName,sfRefOpts,
@@ -3160,23 +3152,22 @@ export {ACT_ADD,ACT_DEFAULT,actDeclared,actFieldsHtml,ACTION_KINDS,actionHead,ac
   ruleMuteOk,ruleMuteOpen,ruleMuteOpt,ruleMuteRender,ruleMuteSetTo,ruleMuteSync,ruleMuteTill,ruleMuteUntil,
   ruleMuteUntilStamp,ruleMuteWhy,ruleNestCount,ruleNewAct,ruleNewCreate,ruleNewGo,ruleNewId,ruleNewMerge,ruleNewOpen,
   ruleNewRender,ruleNewReturn,ruleNewSet,ruleNewStartDef,ruleNodeById,ruleNounOf,ruleNow,ruleNumPath,ruleOpen,ruleOrd,
-  ruleOrderHtml,ruleOrderMove,ruleOrdList,ruleOutOfCat,rulePaintLater,ruleParamSet,ruleParamsHtml,rulePickDone,
-  rulePickList,rulePickRef,rulePickSet,rulePickTitle,rulePickType,rulePk,rulePkAll,rulePkAreaCover,rulePkAreaInc,
-  rulePkChips,rulePkClear,rulePkClick,rulePkComposition,rulePkDevices,rulePkDevShown,rulePkDevTree,rulePkDomains,
-  rulePkDrop,rulePkEdgeNote,rulePkEx,rulePkFold,rulePkFoldBtn,rulePkFolders,rulePkFoldersToggle,rulePkKey,
-  rulePkOpenOf,rulePkPath,rulePkPrune,rulePkRow,rulePkSearch,rulePkShown,rulePkSrc,rulePkSummary,rulePkTail,rulePkTok,
-  rulePkTree,rulePkWinKey,rulePlan,ruleProblem,rulePtrDown,rulePtrUp,ruleRefField,ruleRefNoun,ruleRefsMeet,
-  ruleRefTitle,ruleReset,ruleResInfo,ruleRestore,ruleRetryable,ruleRetryWhy,ruleRoleDef,ruleRoleName,ruleRowHtml,
-  ruleSameEvent,ruleSaving,ruleScanArchOpts,ruleSchedText,ruleSearchFields,ruleSegFocus,ruleSegKey,ruleSeq,
-  ruleSetManual,ruleSiblings,ruleSlotItem,ruleSlotItemOf,ruleSlotKind,ruleSpecial,ruleSrcOk,ruleSrcReplicates,
-  ruleSrvName,ruleSrvShort,ruleStamp,ruleState,ruleStateName,ruleStateSegHtml,ruleStepGood,ruleStepPathText,rulesUI,
-  ruleSummary,ruleTokNodes,ruleTplDeclared,ruleTplFilter,ruleTplIns,ruleTplType,ruleTraceFilt,ruleTraceFiltPick,
-  ruleTraceFiltSet,ruleTraceHtml,ruleTraceKeep,ruleTraceKeepSet,ruleTraceKey,ruleTraceOpen,ruleTraceRetry,
-  ruleTraceToggle,ruleTrigAdd,ruleTypesNeed,ruleTypesRead,ruleUnitOps,ruleUnitWords,ruleUniverse,ruleUnqueue,
-  ruleUsersOf,ruleUsersOfId,ruleUsesCardHtml,ruleUsesFor,ruleVarMenu,ruleWordOpts,SCEN,scenAct,scenCam,scenCamFind,
-  scenCamFld,scenCamSet,scenCancel,scenDelAsk,scenDelRun,scenDid,scenEdit,scenFindT,scenFormHtml,scenLoad,scenNew,
-  scenPick,scenSave,scenSet,scenStateHtml,scenUI,scenWrite,selHtml,setActionField,setCondLogic,setCtlField,
-  setCtlParam,setRuleField,setRuleState,setStepKind,setTriggerExtra,setTriggerField,setTriggerKind,setWevExtra,
-  setWevField,setWevKind,setWhenLogic,srcDeclared,startDeclared,STEP_GROUPS,stepKindSel,stepRowHtml,thenListHtml,
-  tplAttach,tplFieldHtml,tplNightCond,treeRules,TRIG_GROUPS,trigDeclared,TRIGGER_KINDS,triggerBare,triggerKind,
-  triggerLabel,triggerRowHtml,trigGroup,trigSelHtml};
+  ruleOrderHtml,ruleOrderMove,ruleOrdList,ruleOutOfCat,ruleParamSet,ruleParamsHtml,rulePickDone,rulePickList,
+  rulePickRef,rulePickSet,rulePickTitle,rulePickType,rulePk,rulePkAll,rulePkAreaCover,rulePkAreaInc,rulePkChips,
+  rulePkClear,rulePkClick,rulePkComposition,rulePkDevices,rulePkDevShown,rulePkDevTree,rulePkDomains,rulePkDrop,
+  rulePkEdgeNote,rulePkEx,rulePkFold,rulePkFoldBtn,rulePkFolders,rulePkFoldersToggle,rulePkKey,rulePkOpenOf,
+  rulePkPath,rulePkPrune,rulePkRow,rulePkSearch,rulePkShown,rulePkSrc,rulePkSummary,rulePkTail,rulePkTok,rulePkTree,
+  rulePkWinKey,rulePlan,ruleProblem,ruleRefField,ruleRefNoun,ruleRefsMeet,ruleRefTitle,ruleReset,ruleResInfo,
+  ruleRestore,ruleRetryable,ruleRetryWhy,ruleRoleDef,ruleRoleName,ruleRowHtml,ruleSameEvent,ruleSaving,
+  ruleScanArchOpts,ruleSchedText,ruleSearchFields,ruleSegFocus,ruleSegKey,ruleSeq,ruleSetManual,ruleSiblings,
+  ruleSlotItem,ruleSlotItemOf,ruleSlotKind,ruleSpecial,ruleSrcOk,ruleSrcReplicates,ruleSrvName,ruleSrvShort,ruleStamp,
+  ruleState,ruleStateName,ruleStateSegHtml,ruleStepGood,ruleStepPathText,rulesUI,ruleSummary,ruleTokNodes,
+  ruleTplDeclared,ruleTplFilter,ruleTplIns,ruleTplType,ruleTraceFilt,ruleTraceFiltPick,ruleTraceFiltSet,ruleTraceHtml,
+  ruleTraceKeep,ruleTraceKeepSet,ruleTraceKey,ruleTraceOpen,ruleTraceRetry,ruleTraceToggle,ruleTrigAdd,ruleTypesNeed,
+  ruleTypesRead,ruleUnitOps,ruleUnitWords,ruleUniverse,ruleUnqueue,ruleUsersOf,ruleUsersOfId,ruleUsesCardHtml,
+  ruleUsesFor,ruleVarMenu,ruleWordOpts,SCEN,scenAct,scenCam,scenCamFind,scenCamFld,scenCamSet,scenCancel,scenDelAsk,
+  scenDelRun,scenDid,scenEdit,scenFindT,scenFormHtml,scenLoad,scenNew,scenPick,scenSave,scenSet,scenStateHtml,scenUI,
+  scenWrite,selHtml,setActionField,setCondLogic,setCtlField,setCtlParam,setRuleField,setRuleState,setStepKind,
+  setTriggerExtra,setTriggerField,setTriggerKind,setWevExtra,setWevField,setWevKind,setWhenLogic,srcDeclared,
+  startDeclared,STEP_GROUPS,stepKindSel,stepRowHtml,thenListHtml,tplAttach,tplFieldHtml,tplNightCond,treeRules,
+  TRIG_GROUPS,trigDeclared,TRIGGER_KINDS,triggerBare,triggerKind,triggerLabel,triggerRowHtml,trigGroup,trigSelHtml};

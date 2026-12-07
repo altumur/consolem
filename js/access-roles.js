@@ -937,7 +937,8 @@ function accRevert(){
     accData().ed=accClone(accData().srv);Object.keys(accCatPwd).forEach(k=>delete accCatPwd[k]);accOvNote=null;toast(i18n("Черновик сброшен"));accMenuClose();paint();
   },{rawMsg:true});
 }
-function accEdited(){accResolveAll();paint();accRefocus()}
+function accEdited(){accResolveAll();afterPress(accRepaint)}
+function accRepaint(){paint();accRefocus()}
 // История пишется при применении: что именно записали и кто.
 // Записи истории о применённом — для сервера: текст строки плана и кого она касается
 function accLogPlan(lines){
@@ -2363,8 +2364,8 @@ onReg({accAdAll,accAdApply,accAdOpen,accAdPick,accAdPut,accAdUntil,accAssign,acc
   accSettingOpen,accSetUntil,accSetUntil30,accSetUser,accSup,accTabGo,accTipLeave,accTipShow,accTreeToggle,
   accUserDelete,accUserExport,accUserFiltSet,accUserMenu,accUserOn,accUserPage,accUserPick,accUserSelAll});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
-import {app,CHEV_BTN,domainFilter,domainFilterSet,i18n,ic,LB,locName,lu,onEv,onReg,open,role,roleSet,sel,TW_OPEN,
-  TW_SHUT,typeLater,uiLang} from "./boot.js";
+import {afterPress,app,CHEV_BTN,domainFilter,domainFilterSet,i18n,ic,LB,locName,lu,onEv,onReg,open,role,roleSet,sel,
+  TW_OPEN,TW_SHUT,typeLater,uiLang} from "./boot.js";
 import {API,can,domains,handCam,handOf,isSchemaKind,kindCan,KINDS,LIM,nodeKind,servers,textOf} from "./data-kinds.js";
 import {nodeFieldOff,problemText} from "./schema-forms.js";
 import {accDenied,accDeniedSet,accDown,accDownSet,accRetrying,accRetryingSet,arch,archDomainId,clockText,deviceDomain,
@@ -2424,13 +2425,13 @@ export {ACC,ACC_AGG,ACC_CSV_COLS,ACC_DEF_GROUPS,ACC_DEF_TEXT,ACC_DEFS,ACC_EFF_DI
   accObjFields,accObjFieldsAll,accObjGroupCache,accObjGroups,accObjIc,accObjKind,accOvNote,accOvNoteClose,
   accOvNoteHtml,accOvReset,accOwnOut,accPermLast,accPlan,accPlanLines,accPlanMeta,accProven,accPw,accPwdErr,
   accPwdOpen,accPwdPaint,accPwGen,accPwSave,accPwSet,accPwShow,accRank,accRefA,accRefApply,accRefocus,accRefresh,
-  accResolve,accResolveAll,accRestr,accRetry,accRevealDomain,accRevert,accRole,accRoleActionsHtml,accRoleAtoms,
-  accRoleCam,accRoleDiff,accRoleHistoryHtml,accRoleLevel,accRoleName,accRoles,accRolesText,accRolesUI,accRoleUI,
-  accRoleUsers,accSel,accSelCur,accSelect,accSelHead,accSelMe,accSelMeSet,accSelPage,accSelPaint,accSelRole,accSelSet,
-  accSelToggle,accSelUsers,accSetCell,accSetExpires,accSetObj,accSetOwnField,accSetSnapshot,accSetting,accSettingOpen,
-  accSetUntil,accSetUntil30,accSetUser,accShown,accSkeleton,accSoon,accSplitOwn,accSpreadHtml,accSpreadRows,
-  accSrcLink,accSrcMenuItem,accSrcText,accSrv,accSrvRole,accSt,accStale,accSummary,accSup,accSupText,accSw,
-  accSyncWait,accTab,accTabGo,accTabSet,accTipClose,accTipH,accTipLeave,accTipShow,accTipT,accToApi,accTplOwn,
+  accRepaint,accResolve,accResolveAll,accRestr,accRetry,accRevealDomain,accRevert,accRole,accRoleActionsHtml,
+  accRoleAtoms,accRoleCam,accRoleDiff,accRoleHistoryHtml,accRoleLevel,accRoleName,accRoles,accRolesText,accRolesUI,
+  accRoleUI,accRoleUsers,accSel,accSelCur,accSelect,accSelHead,accSelMe,accSelMeSet,accSelPage,accSelPaint,accSelRole,
+  accSelSet,accSelToggle,accSelUsers,accSetCell,accSetExpires,accSetObj,accSetOwnField,accSetSnapshot,accSetting,
+  accSettingOpen,accSetUntil,accSetUntil30,accSetUser,accShown,accSkeleton,accSoon,accSplitOwn,accSpreadHtml,
+  accSpreadRows,accSrcLink,accSrcMenuItem,accSrcText,accSrv,accSrvRole,accSt,accStale,accSummary,accSup,accSupText,
+  accSw,accSyncWait,accTab,accTabGo,accTabSet,accTipClose,accTipH,accTipLeave,accTipShow,accTipT,accToApi,accTplOwn,
   accTreeToggle,accTzText,accUFilt,accUG,accUGName,accUI,accUIBody,accUntil,accUntilInput,accUntils,accUser,
   accUserAccessHtml,accUserActive,accUserCsvRow,accUserDelete,accUserDiff,accUserExport,accUserFilt,accUserFiltSet,
   accUserFind,accUserGenHtml,accUserGrpFilt,accUserHistoryHtml,accUserKeysHtml,accUserMatch,accUserMatchAll,
