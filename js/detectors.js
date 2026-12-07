@@ -725,7 +725,7 @@ function dwArcGoKeep(id){
 }
 function dwArcHtml(d,k,c){
   if(!DW_ARC_K.has(k)||!dwArcHas(d,"recordTracks"))return"";
-  const m=k==="motion"&&dwArcHas(d,"recordMask"),a=c.arc,noRec=!a.recordTracks;
+  const a=c.arc,noRec=!a.recordTracks;
   const rec=dwArcSw(d.id,c,"recordMask","Сервер записывает маску движения в архив. Оператор видит сетку маски при просмотре архива.")+dwArcSw(d.id,c,"recordTracks","Поиск в архиве по объектам ищет по этим трекам. Сервер разбирает видео, поэтому нагрузка на сервер растёт.");
   const warn=noRec?`<div class="nt dw-arc-nt" role="status">${i18n("Детектор не записывает треки. Поиск в архиве не найдёт объекты этой камеры.")}</div>`:"";
   // Мастер детекторов: детектора ещё нет, домена у него нет — срока хранения не показываем

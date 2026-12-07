@@ -40,7 +40,6 @@ UiCheck(async ({ ok, until }) => {
   // Ответ и уточнение — в поле под ответом, клавиатурой. Строка поиска — новая просьба, новый разговор
   const key = (e, k) => e.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
   const gq = el("gq"), typeQ = (t) => { gq.value = t; gq.dispatchEvent(new Event("input", { bubbles: true })); };
-  const enter = () => key(gq, "Enter");
   const field = () => el("asstText");
   const say = (t) => { const f = field(); f.focus(); f.value = t; f.dispatchEvent(new Event("input", { bubbles: true })); key(f, "Enter"); };
   const press = (e) => ["mousedown", "mouseup", "click"].forEach((type) => e.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window })));

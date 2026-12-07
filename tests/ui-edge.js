@@ -30,8 +30,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const st = (uid) => find(uid).n;
   // Черновик вкладки (из прототипа 124): правка репликации ждёт «Применить» в черновике вкладки (applyDraft), отказ сервера приходит операцией.
   // Прототип, скопированный до переноса (нет draftApplyAll), пишет сразу — ветка «else»
-  const draftMode = typeof draftApplyAll === "function";
-  const dropDraft = (uid) => { if (draftMode && draftCount(uid)) { pick(uid, { force: true }); cardReset(); } };
+  const dropDraft = (uid) => { if (draftCount(uid)) { pick(uid, { force: true }); cardReset(); } };
   const opsReject = (pred) => { const was = API.post; API.post = function (path, body, ...r) { return String(path).split("?")[0] === "/operations" && pred(body) ? Promise.reject({ status: 422, problem: { code: "VALIDATION_FAILED" } }) : was.call(this, path, body, ...r); }; return () => { API.post = was; }; };
   const opsFor = (body, uid) => (body?.items || []).some((x) => (x.targetId || x.uid) === uid);
   // Страница хранилища камеры: два постоянных типа, выбран «Забирать всё»; состояние и носитель — с сервера
@@ -193,7 +192,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   for (let i = 0; i < 22 && lift()?.state !== "ok"; i++) { await new Promise((r) => setTimeout(r, 5000)); await API.get(`/units/${CAM.off}`); }
   ok(lift()?.state === "ok" && lift().gaps.every((g) => g.result !== "queued"), "пропуск «Лифта» забран: replication.changed дошёл до открытой страницы, состояние камеры стало «ok» без чтения хранилища");
   // Ошибка правки: сервер отказал — консоль говорит об этом, настройка остаётся как была
-  if (draftMode) {
+  {
     const back = opsReject((b) => opsFor(b, S.wait));
     edgeSet(S.wait, "type", "all");
     ok(st(S.wait).replication.mode === "all" && draftCount(S.wait) > 0, "правка в черновике: на экране «Забирать всё», на сервер ещё не ушла");
@@ -202,12 +201,6 @@ UiCheck(async ({ ok, until, confirmWith }) => {
     closeBulkModal();
     ok(/Операция не прошла/.test(document.getElementById("tt")?.textContent || "") && await mode(S.wait) === "off" && st(S.wait).replication.mode === "off", "отказ сервера при «Применить»: уведомление, на сервере и на экране прежнее");
     dropDraft(S.wait);
-  } else {
-    const patchWas = API.patch;
-    API.patch = () => Promise.reject(Object.assign(new Error("x"), { status: 422 }));
-    edgeSet(S.wait, "type", "all");
-    ok(await until(() => document.getElementById("tt")?.textContent.trim()) && st(S.wait).replication.mode === "off", "отказ сервера: уведомление с причиной, настройка на экране не изменилась");
-    API.patch = patchWas;
   }
 
   // Профиль vms.edge/1 и права: без профиля вкладок репликации нет, без права на replication редактор только для чтения
@@ -249,7 +242,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(await until(() => pcalls.length >= 9) && pcalls.every((c) => c[1].edgeOnly === true), "забор у регистратора: по просьбе на камеру, все с edgeOnly (квоту не тратят)");
   ok(await until(() => /Сервер отказал для камер/.test(document.getElementById("tt")?.textContent || "") && document.getElementById("tt").textContent.includes(locName(find(NVR.lift).n))), "камера, которой сервер отказал, названа в уведомлении");
   API.post = postWas2;
-  if (draftMode) {
+  {
     const back = opsReject((b) => opsFor(b, S.wait));
     setSlice("arch");
     open(ARCH, "edge");
@@ -261,15 +254,6 @@ UiCheck(async ({ ok, until, confirmWith }) => {
     const tt = document.getElementById("tt")?.textContent || "";
     ok(/Операция не прошла/.test(tt) && tt.includes(locName(st(S.wait))) && await mode(S.wait) === "off", "групповая настройка: отказ называет хранилище, на сервере прежнее — " + tt.slice(0, 200));
     dropDraft(S.wait); dropDraft(S.off);
-  } else {
-    const pw = API.patch;
-    API.patch = function (path, ...r) { return path.includes(S.wait) ? Promise.reject(new Error("x")) : pw.call(this, path, ...r); };
-    setSlice("arch");
-    open(ARCH, "edge");
-    edgeArchPickToggle(S.off); edgeArchPickToggle(S.wait);
-    edgeArchBulk(ARCH, "all");
-    ok(await until(() => /Сервер отказал: 1/.test(document.getElementById("tt")?.textContent || "")), "групповая настройка: в уведомлении число отказов");
-    API.patch = pw;
   }
 
   // Событие пришло, когда экран хранилищ закрыт: вкладки камеры потом читают хранилище заново, а не показывают старое

@@ -6,7 +6,6 @@
    Запуск — tools/check_ui.py */
 with (appScope) {
 UiCheck(async ({ ok, until, sleep }) => {
-  if (typeof pluginAddOpen !== "function") { ok(true, "плагина на сервере на этой странице нет: проверять нечего"); return; }
   const S = "20000001-0000-4000-8000-000000000000";
   const click = (el) => el.dispatchEvent(new MouseEvent("click", { bubbles: true }));
   const typeIn = (el, v) => { el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); };
@@ -312,7 +311,6 @@ UiCheck(async ({ ok, until, sleep }) => {
   click(findBtn());
   ok(await until(() => /устройство отказало: объект выключен/.test(toast())), "причина отказа в тосте: " + toast());
   ok(await until(() => !discSt.has(dis.id) && !findBtn().hasAttribute("data-loading") && /^Нажать «Найти устройства»/.test(card().querySelector(".cb").textContent.trim())), "блок вышел из ожидания: снова «Нажать «Найти устройства»…»");
-  const rpOff = API.post;
   API.post = (pth, b) => /\/actions\//.test(pth) ? Promise.reject({ problem: { code: "SERVER_OFFLINE" } }) : rp3(pth, b);
   click(findBtn());
   ok(await until(() => new RegExp("сервер «" + locName(srv).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "» не отвечает").test(toast())), "при потере связи тост называет сервер: " + toast());
@@ -334,7 +332,7 @@ UiCheck(async ({ ok, until, sleep }) => {
   const panelName = locName(find(KID).n);
   setTreeQ(panelName);
   ok(await until(() => treeRow(KID) && treeRow(first.id) && treeRow(S)), "поиск по имени «" + panelName + "» находит панель в дереве вместе со шлюзом и сервером");
-  if (typeof setTreeQ === "function") setTreeQ("");
+  setTreeQ("");
 
   // ── 5. Блок общий: у вида без children или без команды с итогом items[] блока нет ──────
   const cam = [...find(S).n.devices || []].find((d) => !discAction(nodeKind(d)));

@@ -18,7 +18,7 @@ UiCheck(async ({ ok, until }) => {
   bulkRun(bulkChanges({ pre: "7" }, cams), undefined, cams);
   ok(await until(() => bq && bq.finished, 8000), "операция закончилась");
   ok(bq.api === "pending" && bq.apiErr?.problem?.code === "VERSION_MISMATCH" && bq.fail === 2, "сервер не принял операцию целиком: " + bq.api + " " + bq.apiErr?.problem?.code + " не ок " + bq.fail);
-  ok(typeof retryOk !== "function" || retryOk(bq), "повтор возможен: консоль отправит операцию заново");
+  ok(retryOk(bq), "повтор возможен: консоль отправит операцию заново");
   openReport();
   ok(/Повторить неудачные/.test(document.getElementById("bmFoot").textContent), "в отчёте — «Повторить неудачные»");
   const paths = [];

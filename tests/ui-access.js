@@ -21,7 +21,6 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   accPlan();
   await confirmWith(null);
   ok(await until(() => accVer !== v0), "применено, версия " + accVer);
-  const v1 = accVer;
   const a = await uiAccess();
   ok(a.users.find((x) => x.id === u.id).email === "olga@new.local", "на сервере — новый e-mail");
   ok(a.users.some((x) => x.id === nu.id && x.login === "tester" && x.roleIds[0] === op.id), "новый пользователь с UUID и ролью");

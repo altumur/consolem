@@ -6,10 +6,6 @@
    Запуск — tools/check_ui.py. */
 with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
-  if (typeof modelSchema !== "function") {
-    ok(true, "ветки модели на этой странице нет: сценарий пропущен");
-    return;
-  }
   const text = (sel) => document.querySelector(sel)?.textContent || "";
   const labels = () => [...document.querySelectorAll(".dev-manual label")].map((l) => l.textContent.trim());
   const comboList = (kind, vendor) => comboOptions({ src: vendor ? "model" : "vendor", ctx: { kind, vendor } }).map((o) => o.v);
@@ -111,8 +107,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   updateManual("model", "TestDevice");
   ok(labels().includes("Папка с видео") && !!document.querySelector('[data-sm="playOnce"]'), "Virtual: «Папка с видео» и «Проиграть файл один раз»");
   // Пробел A36 (прототип 126): у ветки Virtual поле ip скрыто, прототип прячет и порт; страница без этого пробела (index.html до переноса) их показывает
-  if (typeof modelNoAddr === "function") ok(!labels().includes("IP-адрес") && !document.getElementById("devManIp") && !document.getElementById("devManPort") && labels().includes("Пароль"), "Virtual: адреса и порта нет, логин и пароль на месте");
-  else ok(labels().includes("IP-адрес") && !!document.getElementById("devManPort") && labels().includes("Пароль"), "Virtual: адрес, порт, логин и пароль на месте");
+  ok(!labels().includes("IP-адрес") && !document.getElementById("devManIp") && !document.getElementById("devManPort") && labels().includes("Пароль"), "Virtual: адреса и порта нет, логин и пароль на месте");
   ok(/Выключено: камера проигрывает видео снова и снова/.test(text("[data-sm-hint=playOnce]")), "переключатель выключен: пояснение «Выключено…»");
   document.querySelector('[data-sm="playOnce"]').parentElement.click();
   ok(m.kp.playOnce === true && /Включено: камера проиграет видео один раз и остановится/.test(text("[data-sm-hint=playOnce]")), "переключатель включён: пояснение «Включено…»");

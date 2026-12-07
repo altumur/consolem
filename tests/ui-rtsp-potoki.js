@@ -5,7 +5,7 @@
    Запуск: python3 tools/check_ui.py tests/ui-rtsp-potoki.js */
 with (appScope) {
 UiCheck(async ({ ok, until }) => {
-  if (typeof rtspUrlsSplit !== "function" || !cvSrvOk("rtspUrl")) { ok(true, "адресов RTSP у потоков на странице нет: страница скопирована с index.html до пробела AX1"); return; }
+  if (!cvSrvOk("rtspUrl")) { ok(false, "у потоков нет адресов RTSP (cvSrvOk)"); return; }
   const CAM = "30000041-0000-4000-8000-000000000000"; // «Запасной вход»: потоки «Основной» и «Второй» (…/102)
   const main = () => document.getElementById("main");
   const btnIn = (el, t) => [...(el || document).querySelectorAll("button")].find((b) => b.textContent.trim().startsWith(t));

@@ -5,7 +5,6 @@ const BULK_TABS_CAM=[["gen","Подключение"],["vid","Видео"],["rec
 const BULK_TABS_ANY=[["gen","Основные"]];
 // Что можно вернуть одним обратным действием: такие правки идут без окна
 // плана и получают «Отменить» в тосте.
-const BULK_REVERSIBLE=new Set(["enabled","folderAdd","folderRemove","rec","pre"]);
 function bulkTabs(nodes){return nodes.length&&nodes.every(n=>handCam(n))?BULK_TABS_CAM:BULK_TABS_ANY}
 function bulkTabFix(t){const tabs=bulkTabs(bulkFieldNodes());return tabs.some(([id])=>id===t)?t:tabs[0][0]}
 // К чему применяется правка. Выборка может быть любой; фильтр — тип,
@@ -102,7 +101,6 @@ function bulkKeepScope(){
   toastAction("bkkeep",`${i18n("В выборке оставлено")}: ${keep.length}`,i18n("Отменить"),()=>{treeSel.clear();was.forEach(([id,c])=>treeSel.add(id,c));afterSelChange(null)},8000);
 }
 function bulkScopeHtml(all){
-  const esc=v=>JSON.stringify(v).replace(/"/g,"&quot;");
   const rows=BULK_DIMS.map(([d,label,fn,lab])=>{
     // Счётчик чипа — сколько их при остальных выбранных фильтрах.
     // Модель есть только у камер и устройств с моделью: реле и службы её не
@@ -439,27 +437,12 @@ function bulkListCard(nodes){
     unit:"объект|объекта|объектов"
   });
 }
-// Одна обратимая правка — строка «Изменится … · Применить» без окна; всё
-// остальное — «Показать план».
-// Всё через план — и правка выборки, и правка одного объекта: свёрнутой
-// строки «сразу, с «Отменить»» больше нет.
-function bulkCollapsible(ch){
-  return false;
-  if(ch.length!==1)return false;
-  const c=ch[0];
-  return(BULK_REVERSIBLE.has(c.key)||c.key.startsWith("p:"))&&!c.note&&!c.ops.some(o=>o.skip)&&!bulkStats(bulkScopeNodes()).offline.length;
-}
+// Всё через план — и правка выборки, и правка одного объекта
 function bulkFootHtml(){
   const ch=bulkChanges(),nodes=bulkFieldNodes();
   const n=ch.reduce((s,c)=>s+c.ops.length,0);
   if(!ch.length)return`<span class="sub bk-foot-text">${i18n("Ничего не изменено. Все поля имеют значение «— не менять —» или «— разные —»")}</span><span class="tfoot-gap"></span>
     <button type="button" class="btn s" disabled>${i18n("Сбросить")}</button><button type="button" class="btn s pri" disabled>${i18n("Показать план")}</button>`;
-  if(bulkCollapsible(ch)){
-    const c=ch[0];
-    return`<span class="sub bk-foot-text">${i18n("Изменится")}: <b>${escHtml(i18n(c.label))}</b> · ${c.ops.length} ${i18n("из")} ${nodes.length} ${i18n(plural(nodes.length,"объекта|объектов|объектов"))} · ${i18n("сразу, с «Отменить»")}</span><span class="tfoot-gap"></span>
-      <button type="button" class="btn s" ${onEv("click",["bulkResetDraft"])}>${i18n("Сбросить")}</button>
-      <button type="button" class="btn s pri" ${onEv("click",["bulkApply",{undo:true}])}>${i18n("Применить")} (${c.ops.length})</button>`;
-  }
   const text=`${i18n("Изменится")}: ${ch.length} ${i18n(plural(ch.length,"параметр|параметра|параметров"))} · ${n} ${i18n(plural(n,"операция|операции|операций"))} ${i18n("у")} ${nodes.length} ${i18n(plural(nodes.length,"объекта|объектов|объектов"))}`;
   return`<span class="sub bk-foot-text">${text}</span><span class="tfoot-gap"></span>
     <button type="button" class="btn s" ${onEv("click",["bulkResetDraft"])}>${i18n("Сбросить")}</button>
@@ -752,17 +735,17 @@ import {paint} from "./paint.js";
 import {afterSelChange,bulkLastTabSet,bulkSelKey,bulkSelNodes,SEL_IC,selDescendants} from "./shell.js";
 import {bulkRun,bulkShowPlan} from "./assistant.js";
 import {cpVal,devParams,toastAction} from "./queue.js";
-export {bkHint,bkInput,bkNone,bkPlanHint,bkPlanOne,bkPlanVals,bkPreviewSet,bkSelect,bkSetCls,BULK_DIMS,
-  BULK_REVERSIBLE,BULK_SOLO,BULK_SOLO_WHY,BULK_TABS_ANY,BULK_TABS_CAM,BULK_UNITS,bulkAddToDomain,bulkAddToDomainMenu,
-  bulkArcBusy,bulkArcHtml,bulkCanRename,bulkCardHtml,bulkChanges,bulkCollapsible,bulkDetHtml,bulkDraft,bulkDraftSet,
-  bulkExcludeServers,bulkExcludeServersRun,bulkExportCsv,bulkFamSkip,bulkFamSkipSet,bulkFieldNodes,bulkFilt,
-  bulkFiltClear,bulkFiltLabel,bulkFiltOn,bulkFiltPatch,bulkFiltSet,bulkFolderMenu,bulkFootHtml,bulkGenHtml,bulkGoTab,
-  bulkKeepScope,bulkKinds,bulkListCard,bulkMarkSoloCams,bulkMatch,bulkMenu,bulkName,bulkOpenMenuAt,bulkParamsHtml,
-  bulkPlanCh,bulkPlanOf,bulkPlanRun,bulkQuick,bulkQuickFolder,bulkRecHtml,bulkRemove,bulkRenameDialog,
-  bulkRenameToPlan,bulkResetDraft,bulkScopeFlip,bulkScopeHtml,bulkScopeNodes,bulkScopeSel,bulkScopeSnap,bulkSet,
-  bulkSolo,bulkSoloCams,bulkSoloHtml,bulkSoloKindsText,bulkStats,bulkTabFix,bulkTabs,bulkUnallocServers,bulkVidHtml,
-  canCreds,canFolder,closeBulkModal,countBy,cpKind,CREDS_TYPES,downloadText,KIND_PLURAL,mkOp,modelOf,openBulkModal,
-  opFail,paramPut,paramShow,serverNameOf,typeParams};
+export {bkHint,bkInput,bkNone,bkPlanHint,bkPlanOne,bkPlanVals,bkPreviewSet,bkSelect,bkSetCls,BULK_DIMS,BULK_SOLO,
+  BULK_SOLO_WHY,BULK_TABS_ANY,BULK_TABS_CAM,BULK_UNITS,bulkAddToDomain,bulkAddToDomainMenu,bulkArcBusy,bulkArcHtml,
+  bulkCanRename,bulkCardHtml,bulkChanges,bulkDetHtml,bulkDraft,bulkDraftSet,bulkExcludeServers,bulkExcludeServersRun,
+  bulkExportCsv,bulkFamSkip,bulkFamSkipSet,bulkFieldNodes,bulkFilt,bulkFiltClear,bulkFiltLabel,bulkFiltOn,
+  bulkFiltPatch,bulkFiltSet,bulkFolderMenu,bulkFootHtml,bulkGenHtml,bulkGoTab,bulkKeepScope,bulkKinds,bulkListCard,
+  bulkMarkSoloCams,bulkMatch,bulkMenu,bulkName,bulkOpenMenuAt,bulkParamsHtml,bulkPlanCh,bulkPlanOf,bulkPlanRun,
+  bulkQuick,bulkQuickFolder,bulkRecHtml,bulkRemove,bulkRenameDialog,bulkRenameToPlan,bulkResetDraft,bulkScopeFlip,
+  bulkScopeHtml,bulkScopeNodes,bulkScopeSel,bulkScopeSnap,bulkSet,bulkSolo,bulkSoloCams,bulkSoloHtml,
+  bulkSoloKindsText,bulkStats,bulkTabFix,bulkTabs,bulkUnallocServers,bulkVidHtml,canCreds,canFolder,closeBulkModal,
+  countBy,cpKind,CREDS_TYPES,downloadText,KIND_PLURAL,mkOp,modelOf,openBulkModal,opFail,paramPut,paramShow,
+  serverNameOf,typeParams};
 // ── Нужны при загрузке этого файла: перенесены при разрезе 2026-12-05. Ниже код не добавлять ──
 // Динамик сервера — служба, динамик камеры — её начинка: это разные устройства.
 function cpKind(n){return handOf(n,"spk")&&n.server?"spk:srv":n.type}

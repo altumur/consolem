@@ -250,10 +250,6 @@
     },
     {
       "from": "cards/vms.camera.js",
-      "to": "arch"
-    },
-    {
-      "from": "cards/vms.camera.js",
       "to": "camArchs"
     },
     {

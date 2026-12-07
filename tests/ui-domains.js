@@ -51,7 +51,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   cardReset();
   // Сервер: исключить и вернуть
   // Не сервер сессии (Me.serverId, пробел F85): его исключение закрывает сессию
-  const meSrv=typeof ME_SERVER!=="undefined"?ME_SERVER:null;
+  const meSrv=ME_SERVER;
   const d1=domains[0],s=d1.servers.find(x=>x.online!==false&&x.id!==meSrv);
   excludeFromDomain(s.id);
   if(document.getElementById("confirm").classList.contains("open"))await confirmWith(1);   // прототип с подтверждением числом
@@ -112,7 +112,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
     document.getElementById("wiz").classList.remove("open");
     const ns=servers[servers.length-1];
     ok(d1.servers.includes(ns)&&(await uiRec(ns.id)).allocated,"на сервере: в домене");
-  }else ok(true,"адрес не отвечает — добавлять нечего");
+  }else ok(false, "адрес не отвечает — добавлять нечего");
   // Папка: создать, очистить, удалить с вводом числа и отсчётом
   const root=folders.find(f=>f.domain===d1.id);
   addSubfolder(root.id);

@@ -3,7 +3,6 @@
    Страница без этих мест (нет mvCan) — сценарий выходит сразу. Запуск — tools/check_ui.py */
 with (appScope) {
 UiCheck(async ({ ok, until }) => {
-  if (typeof mvCan === "undefined") { ok(true, "на странице нет периферии 127: сценарий не нужен"); return; }
   const id = (n) => `${n}-0000-4000-8000-000000000000`;
   const main = () => document.getElementById("main");
   const rows = () => cardDiff().map((r) => `${r.label}: ${r.fromT} → ${r.toT}`);

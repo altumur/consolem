@@ -4,14 +4,12 @@
    Пределы и умолчания — из схемы вида (nodeProps), список шрифтов — из fonts сервера камеры.
    index.html — из прототипа 120. Запуск: python3 tools/check_ui.py tests/ui-video-kamery.js */
 with (appScope) {
-UiCheck(async ({ ok, until, absent }) => {
-  if (typeof fcSecHtml !== "function") return absent("круга объектива (fcSecHtml, из прототипа 120)");
+UiCheck(async ({ ok, until }) => {
   const CAM = "30000013-0000-4000-8000-000000000000"; // «1. Главный вход», два потока
   const OFF = "30000038-0000-4000-8000-000000000000"; // «Парковка», без связи
   const PAN = "30000333-0000-4000-8000-000000000000"; // «Панорама — холл»
   const POS = "30000082-0000-4000-8000-000000000000"; // «POS Retalix»
   const main = () => document.getElementById("main");
-  const txt = () => main().textContent;
   const btn = (root, t) => [...root.querySelectorAll("button")].find((b) => b.textContent.trim() === t);
   const nd = (id) => find(id).n;
   const rows = () => cardDiff();
@@ -61,7 +59,7 @@ UiCheck(async ({ ok, until, absent }) => {
   inputEv(sel(), "main");
   await until(() => fcStream(pn()) === "main");
   // Радиус: поле меняет черновик, в плане строка
-  const rMax = props().r.maximum ?? 1, rMin = props().r.minimum ?? 0;
+  const rMax = props().r.maximum ?? 1;
   const newR = +(Math.min(rMax, sMain.r + 0.05)).toFixed(2);
   inputEv(num("r"), String(newR));
   ok(await until(() => fcList(pn()).find((c) => c.streamId === "main")?.r === newR), "поле «Радиус» меняет черновик");
@@ -111,7 +109,6 @@ UiCheck(async ({ ok, until, absent }) => {
   cvEditStart(CAM); mainSeen.html = null; gear();
   ok(await until(() => main().querySelectorAll("[data-cv-sid]").length === 2), "«Параметры потоков» в правке: «Поток камеры» в каждом столбце");
   const sidSel = (i) => main().querySelectorAll("[data-cv-sid]")[i];
-  const sidOpts = nodeProps(cam()).streamingId;
   ok([...sidSel(0).options].map((o) => +o.value).join() === (cam().streams[0].streamingIdOptions || []).join(), "варианты номера — streamingIdOptions потока с сервера");
   ok(+sidSel(0).value === S0[0].sid && +sidSel(1).value === S0[1].sid, "выбраны номера с сервера");
   ok(!main().querySelector(".cv-sid-swap"), "пока номер свободен, предупреждения нет");

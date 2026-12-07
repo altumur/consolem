@@ -717,7 +717,7 @@ function accWhyOwnMeta(rid,gid,f,dom){
 function accWhyGroup(rid,gid,f,dom){
   const r=accRole(rid),gn=`«${escHtml(accGroupName(gid))}»`,own=accGv(rid,gid,f);
   if(r.g.unr)return`<p>${i18n("Это встроенная роль. У неё есть все права, поэтому консоль не проверяет значения папок устройств")}</p>`;
-  const h=accInh(rid,gid,f,dom),fn=i18n(accFieldName(f)).toLowerCase();
+  const h=accInh(rid,gid,f,dom);
   const up=()=>accSrcLink(rid,{k:"grp",g:h.g,dom},f,"«"+escHtml(accGroupName(h.g))+"»");
   const many=`<p class="sub">${i18n("Если камера есть ещё в одной папке устройств, камера получает наибольшее значение из этих папок")}</p>`;
   if(own&&h.k==="grp"&&h.v!==own)return`<p>${i18n("У папки устройств")} ${gn} ${i18n("своё значение")}: <b>${accLv(f,own)}</b>.</p><p>${i18n("В папке устройств выше")}, ${up()}, ${i18n("задано")} ${accLv(f,h.v)}. ${i18n("Для")} ${gn} ${i18n("и её содержимого действует своё значение. Действует значение папки устройств, ближайшей к объекту")}</p>${accWhyOwnMeta(rid,gid,f,dom)}`+many;

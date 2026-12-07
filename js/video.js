@@ -1862,7 +1862,7 @@ const vwYmd=x=>`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${S
 const vwDayStart=ms=>{const d=new Date(ms);d.setHours(0,0,0,0);return d.getTime()};
 function vwCalBtnHtml(v){
   if(!can("getUnitRecordingDays"))return"";
-  const t=v.tl,day=t.day,today=vwDayStart(Date.now());
+  const t=v.tl,day=t.day;
   const txt=vwDayText(t.vc||Date.now());
   return`<span class="vw-calw"><span class="vw-seg vw-dayb"><button type="button" class="vw-segb" data-tip="${i18n("Предыдущие сутки")}" aria-label="${i18n("Предыдущие сутки")}" ${onEv("click",["vwDayStep",-1])}>${lu("chevron-left",14)}</button><button type="button" class="vw-segb vw-calb" aria-haspopup="dialog" aria-expanded="${!!vwCal}" aria-pressed="${!!day}" data-tip="${i18n("Выбрать дату в календаре")}" ${onEv("click",["vwCalToggle"])}>${lu("calendar-days",14)}<span data-vw-calt>${escHtml(txt)}</span></button><button type="button" class="vw-segb" data-tip="${i18n("Следующие сутки")}" aria-label="${i18n("Следующие сутки")}" ${onEv("click",["vwDayStep",1])}>${lu("chevron-right",14)}</button></span>${vwCal?vwCalHtml(v):""}</span>`;
 }

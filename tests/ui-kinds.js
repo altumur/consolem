@@ -4,7 +4,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   // Прототип с планом камеры (camPlanRows): правка ждёт «Применить» — сценарий применяет план и ждёт итога.
   // В index.html правка уже на сервере, и planApply ничего не делает
   const planApply = async () => {
-    if (typeof camPlanRows !== "function" || !cardDraft || !cardDiff().length) return;
+    if (!cardDraft || !cardDiff().length) return;
     const was = bq;
     cardApply();
     await until(() => bq && bq !== was && bq.finished);
@@ -19,7 +19,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const types = (cat) => (WIZ[cat]?.types || []).map((t) => t[0]);
   ok(!["sensor", "relay", "mic"].some((t) => types("io").includes(t)), "датчик, реле и микрофон не заводятся: их находит сервер");
   // index.html: динамик сервера находит сервер, мастер его не заводит. Прототип 118 (F23): динамик — служба под сервером
-  if (typeof SRV_SVC_TYPES !== "undefined" && SRV_SVC_TYPES.has("spk")) ok(types("svc").includes("spk") && !types("io").includes("spk"), "динамик сервера — служба: есть в «Добавить службу»");
+  if (SRV_SVC_TYPES.has("spk")) ok(types("svc").includes("spk") && !types("io").includes("spk"), "динамик сервера — служба: есть в «Добавить службу»");
   else ok(!types("svc").includes("spk"), "динамика сервера нет");
   ok(types("acfa").includes("relay"), "реле в СКУД заводится");
 
@@ -52,11 +52,10 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(!/MAC-адрес/.test(deviceManualHtml()), "MAC вручную не вводится: он только из поиска");
   // Карточка с «Изменить» у блоков (csEditSet): поля «Подключения» — после «Изменить», поле RTSP — только у производителя
   // RTSP, как в окне добавления. Карточка без этого показывает поле RTSP сразу
-  const csMode = typeof csEditSet === "function";
   const rtspOf = (id) => {
-    if (csMode) { csEditSet(id, "conn", true); camConnSet(id, "Производитель", "RTSP"); }
+    csEditSet(id, "conn", true); camConnSet(id, "Производитель", "RTSP");
     const v = document.querySelector('[data-df="RTSP"]')?.value;
-    if (csMode) { cardRestore(); csEditSet(id, "conn", false); }
+    cardRestore(); csEditSet(id, "conn", false);
     return v;
   };
   const withUrl = of("camera", (d) => d.rtspUrl);
@@ -70,14 +69,13 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const video = of("camera", (d) => d.resOptions && d.online);
   open(video.id, "vid");
   // Вкладка «Видео» с режимом потоков (cvCfgOf): в «Настройках камеры» параметры только для чтения, правка — в «Настройках консоли»
-  const cvModes = typeof cvCfgOf === "function";
   const resCtl = () => document.querySelector('[data-df="Разрешение"]');
   // «Параметры потоков» с «Изменить» (cvEditStart): поля — после «Изменить»
-  const toConsole = (id) => { if (cvModes) { { const n = find(id).n; if (typeof streamsModeWrite === "function") streamsModeWrite(n, "console"); else cvCfgOf(n).mode = "console"; } if (typeof cvEditStart === "function") cvEditStart(id); mainSeen.html = null; gear(); } };
-  if (cvModes) ok(!resCtl(), "режим «Настройки камеры»: разрешение только для чтения");
+  const toConsole = (id) => { { const n = find(id).n; streamsModeWrite(n, "console"); } cvEditStart(id); mainSeen.html = null; gear(); };
+  ok(!resCtl(), "режим «Настройки камеры»: разрешение только для чтения");
   toConsole(video.id);
   const resVals = [...(resCtl()?.options || [])].map((o) => o.value).filter(Boolean);
-  ok(resCtl()?.tagName === "SELECT" && resVals.every((v) => video.resOptions.includes(v) || v === find(video.id).n.streams[0]?.res) && (cvModes || !/H\.265|4096|Битрейт/.test(main().textContent)), "разрешение — выбор из resOptions" + (cvModes ? "" : ", H.265 и битрейта нет"));
+  ok(resCtl()?.tagName === "SELECT" && resVals.every((v) => video.resOptions.includes(v) || v === find(video.id).n.streams[0]?.res), "разрешение — выбор из resOptions" + (""));
   ok(await until(() => lv?.id === video.id && lv.sess?.door.whepUrl, 60000), "живое видео запрошено через POST /devices/{id}/live, сессия у шлюза");
   ok(await until(() => /настоящего видео на стенде нет|На стенде нет настоящего видео/.test(main().textContent)), "подпись: подставной поток");
   const free = of("camera", (d) => !d.resOptions && !d.parentId);

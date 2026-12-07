@@ -7,11 +7,10 @@
    Ж — «Переименовать» по writable и отказ NOT_SUPPORTED (111532Z).
    Возможности системы подменяются в CAPS.operations и возвращаются в finally. */
 with (appScope) {
-UiCheck(async ({ ok, until, sleep, confirmWith, absent }) => {
-  if (typeof renameWhy !== "function") { absent("renameWhy"); return; }
+UiCheck(async ({ ok, until, sleep, confirmWith }) => {
   const main = () => document.getElementById("main");
   const toastText = () => document.getElementById("tt")?.textContent || "";
-  const toastClear = () => { if (typeof toastList !== "undefined") toastList.slice().forEach((t) => { try { t.el.remove(); } catch (e) {} }); if (typeof toastList !== "undefined") toastList.length = 0; const h = document.getElementById("tt"); if (h) h.textContent = ""; };
+  const toastClear = () => { toastList.slice().forEach((t) => { try { t.el.remove(); } catch (e) {} }); toastList.length = 0; const h = document.getElementById("tt"); if (h) h.textContent = ""; };
   const menuBtns = (n) => { openTreeCtx(n, { x: 10, y: 10 }); const b = [...document.querySelectorAll("#tctx button")].map((x) => ({ t: x.textContent, dis: x.disabled })); closeTreeCtx(); return b; };
   const withoutOps = async (ops, fn) => {
     const was = ops.filter((o) => CAPS.operations.has(o));
@@ -194,22 +193,19 @@ UiCheck(async ({ ok, until, sleep, confirmWith, absent }) => {
       API.patch = function (p) { return p === `/units/${f.id}` ? Promise.reject({ status: 422, problem: { code: "NOT_SUPPORTED", field: "/name" } }) : realPatch.apply(this, arguments); };
       toastClear();
       // Черновик вкладки (из прототипа 124): имя из дерева ложится в черновик, сервер получает его операцией по «Применить» — отказ приходит там
-      const realPost = API.post, draftMode = typeof draftApplyAll === "function";
-      if (draftMode) API.post = function (p) { return String(p).split("?")[0] === "/operations" ? Promise.reject({ status: 422, problem: { code: "NOT_SUPPORTED", field: "/name" } }) : realPost.apply(this, arguments); };
+      const realPost = API.post;
+      API.post = function (p) { return String(p).split("?")[0] === "/operations" ? Promise.reject({ status: 422, problem: { code: "NOT_SUPPORTED", field: "/name" } }) : realPost.apply(this, arguments); };
       try {
         ctxRename(f.id);
         ok(treeRenameId === f.id, "поле имени открыто");
         commitTreeRename(f.id, name0 + " (новое)");
-        if (draftMode) {
+        {
           ok(treeRenameId === null && fn.name === name0, "имя в черновике, на сервер не ушло");
           await applyDraft();
           const rep = document.getElementById("bmodal")?.textContent || "";
           ok(fn.name === name0 && /Сервер не меняет имя этого объекта/.test(rep + toastText()), "отказ при «Применить»: имя прежнее, причина в отчёте: «" + (rep + " | " + toastText()).slice(0, 300) + "»");
           closeBulkModal();
           if (draftCount(f.id)) { pick(f.id, { force: true }); cardReset(); }
-        } else {
-          ok(await until(() => treeRenameId === null, 3000), "отказ NOT_SUPPORTED закрывает поле");
-          ok(fn.name === name0 && /Сервер не меняет имя этого объекта/.test(toastText()), "имя прежнее, причина в уведомлении: «" + toastText() + "»");
         }
       } finally { API.patch = realPatch; API.post = realPost; }
     }

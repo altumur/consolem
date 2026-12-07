@@ -121,7 +121,6 @@ function autopopulateIpsrvChildren(node){
   ],node.id,prefix);
 }
 function deviceIpsrvNodeFromCsvRow(r,server){
-  const s=server||deviceTarget();
   const kind=inferCsvDeviceKind(r);
   const id="obj"+Date.now()+Math.floor(Math.random()*1000);
   const autoName=isDefaultDeviceName(r.name)?(r.model||"IP-сервер"):r.name;

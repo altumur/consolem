@@ -7,8 +7,6 @@
    Запуск: python3 tools/check_ui.py tests/ui-maska-privatnosti.js */
 with (appScope) {
 UiCheck(async ({ ok, until }) => {
-  ok(typeof pmSecHtml === "function", "на странице есть раздел «Маска приватности»");
-  if (typeof pmSecHtml !== "function") return;
   const CAM = "30000013-0000-4000-8000-000000000000"; // «1. Главный вход»
   const CAM2 = "30000041-0000-4000-8000-000000000000"; // «2а. Запасной вход»
   const main = () => document.getElementById("main");
@@ -25,7 +23,7 @@ UiCheck(async ({ ok, until }) => {
   const sum = () => main().querySelector("[data-pm-sum]")?.textContent || "";
   const btn = (t) => [...main().querySelectorAll(".pm-sec button")].find((b) => b.textContent.trim() === t);
   // Черновик вкладки (из прототипа 124): маска уходит в черновик вкладки кнопкой «Добавить в план», на сервер — по «Применить» (applyDraft); на прототипе до переноса — «Сохранить маску»
-  const SAVE = typeof draftApplyAll === "function" ? "Добавить в план" : "Сохранить маску";
+  const SAVE = "Добавить в план";
   const near = (a, b) => Math.abs(a - b) < 0.01;
   const selOn = (aid) => { if (camPm.sel !== aid) pmSel(CAM, aid); };
   const dbl = (fx, fy) => ov().dispatchEvent(new MouseEvent("dblclick", at(fx, fy, { detail: 2 })));

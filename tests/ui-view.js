@@ -64,7 +64,7 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
     ok(cvOnVidHtml(Object.assign({}, ptzCam, { direct: false })) === "", "за NAT поворота по кадру нет");
     await open(cam, "view");
     await until(() => lv.tl && !lv.tl.busy);
-  } else ok(true, "у набора нет PTZ-камеры на связи");
+  } else ok(false, "у набора нет PTZ-камеры на связи");
   API.put = put0;
 
   // Лента и титры: журнал при старте, дальше поток
@@ -329,7 +329,7 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
     vwSeekTo(lv, gapMs);
     ok(lv.tl.vc === nx.startMs, "разрыв: запись с начала следующей");
     ok(await until(() => lv.pb?.piece && lv.pb.piece.to > nx.startMs), "разрыв: кусок следующей записи");
-  } else ok(true, "в наборе нет разрыва в записи");
+  } else ok(false, "в наборе нет разрыва в записи");
 
   // Календарь: сутки с записью отмечены, будущие выбрать нельзя; выбор суток — запись с начала суток
   vwCalToggle();

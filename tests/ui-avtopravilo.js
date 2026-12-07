@@ -5,7 +5,6 @@
    «Камеры», режим «По движению» в строке таблицы. Запуск — tools/check_ui.py */
 with (appScope) {
 UiCheck(async ({ ok, until }) => {
-  if (typeof autoRulesOn !== "function") { ok(true, "возможности autoRules на этой странице нет: проверять нечего"); return; }
   // Хранилище на сервере на связи: шаги камер идут через сервер
   const A = arch.find((a) => archMainOk(a) && lanTargets(a).length && archCameras(a.id).length && !(srv(a.id) && hasNoSignal(srv(a.id))));
   ok(!!A, "есть хранилище с камерами на сервере на связи");
@@ -211,7 +210,7 @@ UiCheck(async ({ ok, until }) => {
       if (mode === "step") ok(await poll(async () => !(await API.get("/rules")).items.some((r) => r.name === name), 8000), "G2 step: консоль удалила правило камеры без режима записи");
       await bq.recDrop;
       const old = bq;
-      ok(typeof retryOk !== "function" || retryOk(bq), `G2 ${mode}: «Повторить неудачные» есть`);
+      ok(retryOk(bq), `G2 ${mode}: «Повторить неудачные» есть`);
       retryFailed();
       ok(await until(() => bq && bq !== old && bq.finished, 8000) && bq.fail === 0, `G2 ${mode}: повтор без отказов`);
       ok((await API.get(`/units/${c.id}`)).properties?.recordMode === "motion", `G2 ${mode}: камера пишет по движению`);

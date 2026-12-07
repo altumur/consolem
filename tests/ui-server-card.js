@@ -4,7 +4,6 @@
    сортировкой, группировкой и CSV. Страница без этих мест (нет srvNetHas) — сценарий выходит сразу. Запуск — tools/check_ui.py */
 with (appScope) {
 UiCheck(async ({ ok, until }) => {
-  if (typeof srvNetHas === "undefined") { ok(true, "нет карточки сервера с данными сервера: сценарий не нужен"); return; }
   const id = (n) => `${n}-0000-4000-8000-000000000000`;
   const S = id(20000002);
   const main = () => document.getElementById("main");
@@ -41,7 +40,7 @@ UiCheck(async ({ ok, until }) => {
   ok(!/255\.255\.255\.0|8\.8\.8\.8/.test(main().textContent), "в «Сети» нет прежних констант");
   // Страница с проверкой пересечения диапазонов (пробел A25): «Сервер — Логистика» в наборе стоит за тем же внешним адресом
   // и пересекается со «Складом». Здесь проверяется перезапуск, а не пересечение: Логистика на время уходит на другие порты
-  const L = typeof srvPeers === "function" ? servers.find((x) => x.id === id(20000009)) : null, lPort = L?.port;
+  const L = servers.find((x) => x.id === id(20000009)), lPort = L?.port;
   if (L) L.port = 20200;
   const range = main().querySelector('input[type="number"][data-df]');
   ok(!!range, "поле размера диапазона портов");

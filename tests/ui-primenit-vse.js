@@ -4,7 +4,6 @@
    засчитывает объект с вопросом. Страница без общего черновика — сценарий выходит сразу. Запуск — tools/check_ui.py */
 with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
-  if (typeof draftApplyAll !== "function") { ok(true, "страница старше общего черновика вкладки: сценарий не нужен"); return; }
   const toasts = () => toastList.map((t) => t.text).join(" | ");
   const recOf = (uid) => (cardDraft?.id === uid ? { base: cardBase, draft: cardDraft } : TAB_DRAFT.get(uid));
   const rowsOf = (uid) => { const r = recOf(uid); return r ? withDraft(r, () => cardDiff()) : []; };

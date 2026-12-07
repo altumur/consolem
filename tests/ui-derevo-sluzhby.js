@@ -6,13 +6,9 @@
    Запуск — tools/check_ui.py. */
 with (appScope) {
 UiCheck(async ({ ok, until, sleep }) => {
-  if (typeof ipsInputsHtml !== "function") {
-    ok(true, "дерева и объектов IP-сервера прототипа 118 на этой странице нет: сценарий пропущен");
-    return;
-  }
   const uid = (n) => `${n}-0000-4000-8000-000000000000`;
   const SPK = uid(30000327), KB = [uid(30000328), uid(30000329), uid(30000330)], ZONE = uid(30000325), TIBBO = uid(30000320), MOXA = uid(30000071);
-  const SRV_OFFICE = uid(20000001), SRV_SHOP = uid(20000004), ACFA_CTRL = uid(30000290);
+  const SRV_SHOP = uid(20000004), ACFA_CTRL = uid(30000290);
   const text = (sel) => document.querySelector(sel)?.textContent || "";
   const plain = (html) => String(html).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
   await hwEnsure([SPK, ...KB, ZONE, TIBBO, MOXA, ACFA_CTRL]);
@@ -38,7 +34,6 @@ UiCheck(async ({ ok, until, sleep }) => {
   // ── F23: «Динамик сервера» в «Добавить службу» ──
   ok(WIZ.svc.types.some((t) => t[0] === "spk" && t[1] === "Динамик сервера"), "«Добавить службу»: четвёртая карточка «Динамик сервера»");
   ok(canAdd("spk", false, "server") && !canAdd("spk", false, "ipsrv"), "динамик заводят под сервером, под IP-сервером — нет");
-  ok(typeof wizSvcTaken === "function", "мастер «Добавить службу» знает серверы, где динамик уже есть");
 
   // ── A5: «Число входов» у HttpListener ──
   lanOpenWizard("manual");

@@ -4,9 +4,7 @@
    групповая правка «Первый ID» и «Первый IP-адрес», производитель без учёта регистра, фильтр по чипам и диапазону IP.
    Запуск — tools/check_ui.py. */
 with (appScope) {
-UiCheck(async ({ ok, until, absent }) => {
-  // Охрана devSchedFlip — для прототипов, скопированных с index.html до переноса; на index.html она — сбой (absent)
-  if (typeof devSchedFlip !== "function") { absent("мастера из прототипа 116 (devSchedFlip)"); return; }
+UiCheck(async ({ ok, until }) => {
   const pageErrors = [];
   window.addEventListener("error", (e) => pageErrors.push(e.message));
   const click = () => new Event("click", { bubbles: true });
@@ -85,7 +83,7 @@ UiCheck(async ({ ok, until, absent }) => {
   ok(bySt.length > 0 && bySt.every((r) => r.status === f0.status), "чип поддержки: только статус «" + f0.status + "» — " + bySt.length);
   const stNames = [...new Set(devRowsSearched().map((r) => r.status))];
   if (stNames.length > 1) { devFacet("support", stNames.find((s) => s !== f0.status)); ok(visibleDeviceResults().every((r) => r.status !== f0.status), "другой статус — прежних нет (один выбор на ряд)"); }
-  else ok(true, "в наборе один статус — смену статуса не проверяю");
+  else ok(false, "в наборе один статус — смену статуса не проверяю");
   devFacetClear();
   // Два ряда вместе: производитель и модель
   devFacet("vendor", f0.vendor);

@@ -2,10 +2,6 @@
    сверка отпечатков и пачкой. На страницах без окна сценарий ничего не проверяет. */
 with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
-  if (typeof openAddServers !== "function") {
-    ok(true, "на этой странице окна ещё нет");
-    return;
-  }
   const d = domains[0];
   const wiz = () => document.getElementById("wiz").classList.contains("open");
   const wb = () => document.getElementById("wb");

@@ -4,7 +4,6 @@
    Страница без общего черновика или без периферии 127 — сценарий выходит сразу. Запуск — tools/check_ui.py */
 with (appScope) {
 UiCheck(async ({ ok, until }) => {
-  if (typeof draftSave !== "function" || typeof mvCan === "undefined") { ok(true, "на странице нет черновика вкладки или периферии 127: сценарий не нужен"); return; }
   const id = (n) => `${n}-0000-4000-8000-000000000000`;
   const M = id(30000014), CAM2 = id(30000041), S = id(30000028), EXP = id(30000001);
   const main = () => document.getElementById("main");

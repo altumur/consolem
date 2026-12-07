@@ -3,11 +3,9 @@
    setupUi), ступень 2 — ручной экран по SCREEN_OF_PROFILE (handScreenOf), ступень 3 — форма по схеме. Раздел А — выбор
    экрана; раздел Г — профиль снят с вида при открытой карточке (kinds.changed); Г2 — то же у других кодов ручных экранов
    (замок, сервер); Г3 — вкладка «Репликация» на состоянии без ожидаемых полей; Д — версия профиля от сервера (прототип 82); Е — сервер старше консоли прячет поля (правило 2, из прототипа 83); Ж — поле absent без значения (ответ w2c на 154325Z, п. 3.1). Виды теста ставятся в KINDS на время
-   проверки и снимаются в finally с kindsApply(). Сценарий пришёл с прототипом 78 (index_78_ekran-po-profilyu.html, удалён), теперь проверяет index.html.
-   Охрана screenFor — для прототипов, скопированных с index.html до переноса; на index.html она — сбой (absent). */
+   проверки и снимаются в finally с kindsApply(). Сценарий пришёл с прототипом 78 (index_78_ekran-po-profilyu.html, удалён), теперь проверяет index.html. */
 with (appScope) {
-UiCheck(async ({ ok, until, sleep, absent }) => {
-  if (typeof screenFor !== "function") { absent("screenFor"); return; }
+UiCheck(async ({ ok, until, sleep }) => {
   const main = () => document.getElementById("main");
   const clone = (x) => JSON.parse(JSON.stringify(x));
   // Описания на время проверки: прежние возвращаются, новые снимаются
@@ -166,10 +164,10 @@ UiCheck(async ({ ok, until, sleep, absent }) => {
       ok(u.kind === "test.camera-like" && u.properties.covProbe === "x", "новый объект — со своим видом и полями своей схемы: " + JSON.stringify({ kind: u.kind, covProbe: u.properties.covProbe }));
     });
     await withKinds([srvNoProbe, srvProbe], async () => {
-      ok(typeof screenActionOn === "function" && screenActionOn("server", "probe") === true, "опрос адресов: команду объявил вид плагина с vms.server/1");
+      ok(screenActionOn("server", "probe") === true, "опрос адресов: команду объявил вид плагина с vms.server/1");
     });
     await withKinds([srvNoProbe], async () => {
-      ok(typeof screenActionOn === "function" && screenActionOn("server", "probe") === false, "ни один вид экрана сервера не объявил probe");
+      ok(screenActionOn("server", "probe") === false, "ни один вид экрана сервера не объявил probe");
     });
     await withKinds([edge, storageNoEdge], async () => {
       ok(edgeOn() === true, "встроенное хранилище — по vms.edge/1, а не по коду storage");
@@ -195,7 +193,7 @@ UiCheck(async ({ ok, until, sleep, absent }) => {
       }
     }
     await withKinds([domMake, domNoCreate], async () => {
-      ok(kindsLike("domain").includes("acme.dom") && canCreateKind("domain") && typeof kindToCreate === "function" && kindToCreate("domain", null) === "acme.dom",
+      ok(kindsLike("domain").includes("acme.dom") && canCreateKind("domain") && kindToCreate("domain", null) === "acme.dom",
         "создать домен — видом, который умеет create");
     });
     // Нет createParents — под существующим объектом и в корне оператор вид не создаёт (контракт, UnitKind.createParents)
@@ -458,8 +456,7 @@ UiCheck(async ({ ok, until, sleep, absent }) => {
   // Консоль знает профили набора demo (api/fixture.js). Сервер новее — поле, которого консоль не знает, не входит в поля
   // своего экрана, «Все параметры» отмечают его «новое в версии профиля». Сервер той же версии с лишним полем, версия не по
   // формату, поле другого знакомого профиля экрана — без метки «новое»
-  if (typeof profileKnown !== "function") absent("profileKnown");
-  else {
+  {
     let cam = null;
     walkAll((n) => { if (!cam && handCam(n) && !isSchemaNode(n) && !n._row) cam = n; });
     if (!cam) ok(false, "в наборе нет камеры с полной записью: версию профиля проверить не на чем");
@@ -517,10 +514,8 @@ UiCheck(async ({ ok, until, sleep, absent }) => {
   // С ответа на запрос ngp 193101Z (п. 1, profileMissing) список сервера — поля, которые есть у системы: та же версия с
   // неполным списком (vms.detector/1 1.1 в наборах large, xl, one-domain) тоже прячет недостающие поля. Прототип,
   // скопированный раньше (profileOlderMissing), — по-старому: та же версия ничего не прячет
-  const byList = typeof profileMissing === "function";
-  const missOf = (id) => (byList ? profileMissing(id) : window.profileOlderMissing(id));
-  if (typeof profHideRefresh !== "function") absent("profHideRefresh");
-  else {
+  const missOf = (id) => (profileMissing(id));
+  {
     let pos = null;
     walkAll((n) => { if (!pos && !isSchemaNode(n) && (KINDS.get(nodeKind(n))?.implements || []).includes("vms.pos/1") && handScreenOf(nodeKind(n))) pos = n; });
     const pk = profileKnown("vms.pos/1"), pv = pk && profileVer(pk);
@@ -538,9 +533,8 @@ UiCheck(async ({ ok, until, sleep, absent }) => {
         ok(tagged("ip").length > 0 && tagged("ip").every((e) => !e.hidden) && profHideSet.size === 0, "сервер той же версии: поле ip кассы помечено и видно, набор скрытых полей пуст");
         // 1. Та же версия с неполным списком: не старше; поля прячет список сервера (193101Z), до него — ничего
         setPos(pv, ["ip", "vendor"]);
-        if (byList) ok(!profileServerOlder("vms.pos/1") && JSON.stringify(missOf("vms.pos/1").sort()) === '["ip","vendor"]' && tagged("ip").length > 0 && tagged("ip").every((e) => e.hidden) && tagged("port").every((e) => !e.hidden),
+        ok(!profileServerOlder("vms.pos/1") && JSON.stringify(missOf("vms.pos/1").sort()) === '["ip","vendor"]' && tagged("ip").length > 0 && tagged("ip").every((e) => e.hidden) && tagged("port").every((e) => !e.hidden),
           `сервер ${pv} без ip и vendor: та же версия, поля ip и vendor скрыты, port виден`);
-        else ok(!profileServerOlder("vms.pos/1") && profHideSet.size === 0 && tagged("ip").every((e) => !e.hidden), `сервер ${pv} без ip и vendor: не старше, поля видны`);
         // 2. Сервер младшей версии без ip и vendor: метки скрыты, nodeFieldOff — true, другие поля видны
         setPos(older, ["ip", "vendor"]);
         ok(profileServerOlder("vms.pos/1") && JSON.stringify(missOf("vms.pos/1").sort()) === '["ip","vendor"]', `сервер ${older}: недостающие поля — ip и vendor: ` + JSON.stringify(missOf("vms.pos/1")));
@@ -561,8 +555,7 @@ UiCheck(async ({ ok, until, sleep, absent }) => {
         });
         // 5. Версия не по формату — не старше; поле прячет только список сервера (193101Z)
         setPos("1", ["ip"]);
-        if (byList) ok(!profileServerOlder("vms.pos/1") && kindFieldOff(kind, "ip") && !kindFieldOff(kind, "port"), "версия «1» не по формату: не старше, скрыто только ip, которого нет в списке");
-        else ok(!profileServerOlder("vms.pos/1") && profHideSet.size === 0, "версия «1» не по формату: не старше, ничего не скрыто");
+        ok(!profileServerOlder("vms.pos/1") && kindFieldOff(kind, "ip") && !kindFieldOff(kind, "port"), "версия «1» не по формату: не старше, скрыто только ip, которого нет в списке");
         // 6. Сервер снова той же версии: hidden снят
         setPos(older, ["ip"]);
         restore();
@@ -580,8 +573,7 @@ UiCheck(async ({ ok, until, sleep, absent }) => {
   // Файл профиля помечает поле absent: "unsupported" (window.CONSOLEM_PROFILE_ABSENT). Ручной экран прячет такое поле
   // у объекта, если значения нет и править поле нельзя: mac камеры (x-immutable). Пустое поле, которое правится
   // (privacyMasks без Unit.writable), остаётся. Поле без метки не меняется. Unit.writable без поля — поле скрыто
-  if (typeof unitFieldAbsentOff !== "function") absent("unitFieldAbsentOff");
-  else {
+  {
     const marks = window.CONSOLEM_PROFILE_ABSENT || {};
     ok((marks["vms.camera/1"] || []).includes("mac") && (marks["vms.camera/1"] || []).includes("privacyMasks"), "CONSOLEM_PROFILE_ABSENT: у vms.camera/1 помечены mac и privacyMasks");
     let cam = null;
@@ -645,8 +637,8 @@ UiCheck(async ({ ok, until, sleep, absent }) => {
         } finally { KIND_PROFILES.set("vms.camera/1", wasCam); unitProps.set(cam.id, p0); unitAbsentMeta.set(cam.id, m0); profHidePass(document.body); }
       }
       // 8. Хранилище: у всех томов нет usedPercent — доли занятого нет (archUsedOff)
-      const ar = (typeof arch !== "undefined" ? arch : []).find((a) => archVols(a).length > 0 && archVols(a).every((v) => unitProps.has(v.id) && unitAbsentMeta.has(v.id)));
-      if (!ar) ok(true, "нет хранилища с прочитанными томами: archUsedOff не проверен");
+      const ar = (arch).find((a) => archVols(a).length > 0 && archVols(a).every((v) => unitProps.has(v.id) && unitAbsentMeta.has(v.id)));
+      if (!ar) ok(false, "нет хранилища с прочитанными томами: archUsedOff не проверен");
       else {
         const saved = archVols(ar).map((v) => [v.id, unitProps.get(v.id), unitAbsentMeta.get(v.id)]);
         try {

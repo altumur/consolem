@@ -90,7 +90,6 @@ const found={};
 function foundId(did){return"found:"+did}
 function foundNode(did){return{id:foundId(did),type:"found",name:"Найденные устройства",domainId:did,online:true}}
 function foundAll(did){return found[did]||[]}
-function foundPending(did){return foundAll(did).filter(r=>!r.added)}
 function foundRowById(did,rid){return foundAll(did).find(r=>r.id===rid)||null}
 // Итог последнего поиска в сети по доменам — с сервера (GET /units/{uid}/discovery)
 // Что человек ввёл в строке «Найденных» (имя, логин, пароль…), при перечитывании остаётся
@@ -724,9 +723,9 @@ export {archDomDone,archDomDoneSet,archDomLoad,archDomRead,archGroupOpen,archGro
   archSliceOpen,archTreeRow,archUnlinked,archUnlinkedAsked,archUnlinkedMore,archUnlinkedMoreRow,archUnlinkedRead,
   archUnlinkedRow,arow,AS_NOREC,candRow,detSliceHit,dfrow,discOnEvent,discStart,domainTreeDeviceCount,dwSubLite,
   dwTreeDet,dwTreeSubRow,filtKey,folderCount,folderDeviceIds,folderHasTreeIn,found,FOUND_KEEP,foundAll,foundId,
-  foundNode,foundPending,foundRowById,foundSeeded,foundSeededSet,frow,gcamrow,gdetrow,gpurow,groupCamsByIpsrv,
-  hasSliceContext,hasTreeIn,inSlice,ipsTreeKids,ipsUnderOwnerIn,LAY_FIND_MAX,layDomRow,layFind,layFindSync,layFs,
-  layFsKey,layHit,layKidsHtml,layKinds,layRowHtml,nfrow,norow,nvrrow,optGo,optLastQ,prepareSliceBranches,
-  recordedCameraAny,recordedCameraRows,retainEmptySliceParents,scamrow,seedFound,selfInView,serverOtherDevices,
-  sliceBranchCounts,sliceBranchRow,sliceParentClass,sliceParentCount,svcgroupId,svcsrow,treeArchives,treeDetectors,
-  treeDev,treeHw,treeKids,treeLay,treeOpts,treeServers,vis};
+  foundNode,foundRowById,foundSeeded,foundSeededSet,frow,gcamrow,gdetrow,gpurow,groupCamsByIpsrv,hasSliceContext,
+  hasTreeIn,inSlice,ipsTreeKids,ipsUnderOwnerIn,LAY_FIND_MAX,layDomRow,layFind,layFindSync,layFs,layFsKey,layHit,
+  layKidsHtml,layKinds,layRowHtml,nfrow,norow,nvrrow,optGo,optLastQ,prepareSliceBranches,recordedCameraAny,
+  recordedCameraRows,retainEmptySliceParents,scamrow,seedFound,selfInView,serverOtherDevices,sliceBranchCounts,
+  sliceBranchRow,sliceParentClass,sliceParentCount,svcgroupId,svcsrow,treeArchives,treeDetectors,treeDev,treeHw,
+  treeKids,treeLay,treeOpts,treeServers,vis};

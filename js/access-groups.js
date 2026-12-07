@@ -618,7 +618,6 @@ function accPlanGroups(out){
   const nm=g=>`«${escHtml(g.n)}»`,dt=t=>t?`${i18n("до")} ${accFmt(t)}`:i18n("бессрочно");
   const rn=ids=>ids.map(id=>`«${escHtml(accRoleName(id))}»`).join(", ")||i18n("без ролей");
   const lg=ids=>ids.map(id=>(accUser(id)||accUser(id,srv))?.login||id);
-  const cn=g=>escHtml(accCat(g.src?.cat)?.n||g.src?.cat||"");
   const put=(g,text,users)=>{accPlanMeta[out.length]={group:g.id,users:(users||[]).filter(x=>x.ids.length)};out.push(text)};
   const n1=n=>`${n} ${i18n(plural(n,"участник|участника|участников"))}`;
   egs.forEach(g=>{
@@ -1570,7 +1569,7 @@ function accImpMutate(st,r){
 function accImpApply(){
   const m=accIm;if(!m||!m.res)return;
   const list=m.res.rows.filter(r=>r.status==="new"||r.status==="upd");if(!list.length)return;
-  const A=m.res.cnt.new,B=m.res.cnt.upd,stamp=Date.now().toString(36);
+  const A=m.res.cnt.new,B=m.res.cnt.upd;
   let k=0;list.forEach(r=>{if(r.status==="new")r.uid=accNewId(),k++});
   const ok=accGuard(st=>list.forEach(r=>accImpMutate(st,r)));
   if(!ok)return;

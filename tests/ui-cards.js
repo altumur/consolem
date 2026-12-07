@@ -11,8 +11,7 @@
    и тело вкладок (base); без регистрации — форма по схеме. Карточки серии 2026-12-05 (канал ввода-вывода и другие ручные экраны)
    — общей проверкой seriesCard в конце. Узел без карточки — узел формы по схеме: экрана у него нет. */
 with (appScope) {
-UiCheck(async ({ ok, until, absent }) => {
-  if (typeof cardRegister !== "function") { absent("cardRegister"); return; }
+UiCheck(async ({ ok, until }) => {
   const main = () => document.getElementById("main");
   const threw = (fn) => { try { fn(); return false; } catch (e) { return true; } };
 

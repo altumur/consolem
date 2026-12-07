@@ -154,7 +154,7 @@ function ipsRgEdit(id,ch,dim,bound,el){
   const n=find(id)?.n;if(!n)return;
   const d=ipsRgDims(n).find(x=>x[0]===dim);
   const pair={...ipsRgPair(n,ch,dim),[bound]:el.value.trim()},err=ipsRgErr(d?.[2],pair.min,pair.max);
-  const row=el.closest("tr"),nt=row?.querySelector(".ips-rg-err");
+  const row=el.closest("tr");
   const raws=ipsRgRaw.get(id)||ipsRgRaw.set(id,{}).get(id);
   if(err){(raws[ch]||(raws[ch]={}))[dim]=pair}else if(raws[ch]){delete raws[ch][dim]}
   if(row){

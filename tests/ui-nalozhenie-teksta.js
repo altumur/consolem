@@ -6,8 +6,7 @@
    «Применить к другим…» с группой «Надписи на кадре» — шаг patch у камеры-получателя.
    Запуск: python3 tools/check_ui.py tests/ui-nalozhenie-teksta.js */
 with (appScope) {
-UiCheck(async ({ ok, until, absent }) => {
-  if (typeof otSecHtml !== "function") return absent("раздела «Наложение текста»");
+UiCheck(async ({ ok, until }) => {
   const CAM = "30000013-0000-4000-8000-000000000000"; // «1. Главный вход»
   const CAM2 = "30000041-0000-4000-8000-000000000000"; // «2а. Запасной вход»
   const main = () => document.getElementById("main");

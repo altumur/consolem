@@ -5,7 +5,7 @@
    раскладка «По серверам» ставит их под сервер, карточка объекта СКУД показывает «Сервер».
    Запуск — tools/check_ui.py. */
 with (appScope) {
-UiCheck(async ({ ok, until, confirmWith, absent }) => {
+UiCheck(async ({ ok, until, confirmWith }) => {
   // ── A37: данные демо и раскладка «По серверам» — от набора и сервера, идут и на index.html ──
   const sipOld = "30000078-0000-4000-8000-000000000000";
   const srvOf = (id) => srv(id)?.id || null;
@@ -15,10 +15,6 @@ UiCheck(async ({ ok, until, confirmWith, absent }) => {
   ok((await layer(srvOf(sipOld))).includes(sipOld) && !(await layer(DEVICE_DOMAIN[sipOld])).includes(sipOld), "раскладка «По серверам» ставит SIP-устройство под сервер, не под домен");
   ok(serverOtherDevices(srvOf(sipOld)).some((x) => x.id === sipOld), "дерево по серверам: SIP-устройство среди устройств сервера");
 
-  // A36 и A37 перенесены в index.html из прототипа 126: на index.html без modelNoAddr — отказ; прототип, скопированный
-  // раньше переноса, — пропуск с причиной (absent)
-  if (typeof modelNoAddr !== "function") return absent("модели без адреса (modelNoAddr, пробел A36)");
-  ok(true, "страница знает модель без адреса (modelNoAddr, пробел A36)");
 
   // ── A36: данные вида и форма «По адресу» ──
   ok(modelHidden({ type: "camera", vendor: "Virtual", model: "generic" }, "ip") && modelNoAddr({ type: "camera", vendor: "Virtual", model: "generic" }), "схема: у ветки Virtual ip скрыт, адреса и порта у устройства нет");
@@ -202,7 +198,7 @@ UiCheck(async ({ ok, until, confirmWith, absent }) => {
     ok(!acfaLabels().includes("Сервер"), "у дочернего объекта СКУД поля «Сервер» нет");
     const root = find(child.id)?.n && (() => { let p = find(child.id).n; while (p && p.parentId && find(p.parentId)?.n && find(p.parentId).n.type === "acfa") p = find(p.parentId).n; return p; })();
     ok(!!root && srvOf(child.id) === srvOf(root.id) && !!srvOf(child.id), "сервер дочернего объекта СКУД — сервер корня: " + srvOf(child.id) + " / " + (root && srvOf(root.id)));
-  } else ok(true, "в демо нет дочернего объекта acfa под acfa: проверка пропущена");
+  } else ok(false, "в демо нет дочернего объекта acfa под acfa: проверка пропущена");
 
   // ── Правки после ревью ──
   // Найденный объект СКУД: сервер строки доходит до объекта; строка без сервера не применится

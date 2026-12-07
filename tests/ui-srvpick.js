@@ -5,7 +5,6 @@
    что ввод, и попадает в черновик и в план; на сервер ничего не пишет до «Применить». Запуск — tools/check_ui.py */
 with (appScope) {
 UiCheck(async ({ ok, until }) => {
-  if (typeof spOpen !== "function") { ok(true, "окна выбора на сервере на этой странице нет: проверять нечего"); return; }
   const S = "20000001-0000-4000-8000-000000000000";
   const S2 = "20000002-0000-4000-8000-000000000000";
   const w = () => document.getElementById("spwin");
@@ -25,7 +24,6 @@ UiCheck(async ({ ok, until }) => {
   const dbl = (el) => el.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
   const upBtn = () => w().querySelector("[data-sp-bar] .btn.s");
   const pathNow = () => w().querySelector(".sp-path")?.textContent || "";
-  const into = async (name) => { dbl(row(name)); await until(() => loaded() && SP.path !== "" || SP?.path === ""); await settle(); };
   const toast = () => document.getElementById("tst")?.textContent || "";
 
   goApp("hw");

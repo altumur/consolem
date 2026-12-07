@@ -5,7 +5,6 @@
    Запуск: python3 tools/check_ui.py tests/ui-intervaly-nedeli.js */
 with (appScope) {
 UiCheck(async ({ ok, until }) => {
-  if (typeof schErase !== "function" || typeof schCopyGo !== "function") { ok(true, "редактора интервалов на странице нет"); return; }
   const SID = "f0000001-0001-4000-8000-000000000000"; // «Рабочие дни»: пн–пт 08:00–20:00
   const J = (x) => JSON.stringify(x);
   const E = () => schE("p");

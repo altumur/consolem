@@ -303,7 +303,7 @@ function xpZoomPaint(d,c,off){
   let host=document.getElementById("xpZoom");
   if(!xpZoom){host?.remove();return}
   if(!host){host=document.createElement("div");host.id="xpZoom";document.body.appendChild(host)}
-  const k=xpDiff(d).length,f=host.querySelector(".xp-zw"),had=f&&f.contains(document.activeElement);
+  const f=host.querySelector(".xp-zw"),had=f&&f.contains(document.activeElement);
   const sideTop=host.querySelector(".xp-zside")?.scrollTop||0,focusId=had?document.activeElement.id:"";
   xpPre="xz";const form=xpFormHtml(d,c,off);xpPre="xp";
   host.innerHTML=`<div class="xp-zmask" ${onEv("click",["xpZoomMask",onEv.event])}><div class="xp-zw" role="dialog" aria-modal="true" aria-label="${i18n("Шаблон экспорта")}" tabindex="-1" ${onEv("keydown",["xpZoomKey",onEv.event])}>

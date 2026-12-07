@@ -6,7 +6,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(!!cam&&/^3/.test(cam.id),"камера из API, id — UUID: "+cam?.id);
   goApp("hw");pick(cam.id);goTab("gen");
   // Карточка с «Изменить» у блоков: поле «Имя» — после «Изменить» у «Идентификации объекта»
-  if(typeof csEditSet==="function")csEditSet(cam.id,"ident",true);
+  csEditSet(cam.id,"ident",true);
   const inp=document.querySelector('input[data-df="Имя"]');
   inp.value="Вход — пилот";inp.dispatchEvent(new Event("input"));
   camArchRowSet(cam.id, 0, "rec", "motion");
@@ -38,7 +38,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const off=servers.find(s=>s.online===false&&!isUnallocated(s.id));
   const cam2=devicePool.find(n=>n.type==="camera"&&n.srvId===off.id);
   pick(cam2.id);goTab("gen");
-  if(typeof csEditSet==="function")csEditSet(cam2.id,"ident",true);
+  csEditSet(cam2.id,"ident",true);
   const inp2=document.querySelector('input[data-df="Имя"]');inp2.value="Не примется";inp2.dispatchEvent(new Event("input"));
   cardApply();
   ok(await until(()=>bq&&bq.finished),"операция над камерой сервера без связи завершилась");

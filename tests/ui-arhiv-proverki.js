@@ -6,7 +6,6 @@
    Правило сохраняется, сервер отдаёт params обратно. Запуск — tools/check_ui.py --page <файл> tests/ui-arhiv-proverki.js */
 with (appScope) {
 UiCheck(async ({ ok, until }) => {
-  if (typeof ckFields !== "function") { ok(true, "параметров шага check по каталогу на этой странице нет: проверять нечего"); return; }
   const CAM2 = "30000013-0000-4000-8000-000000000000";
   window.addEventListener("error", (e) => ok(false, "ошибка страницы: " + e.message));
   goApp("rules");

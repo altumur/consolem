@@ -6,7 +6,6 @@
    Запуск: python3 tools/check_ui.py tests/ui-ptz-vkladka.js */
 with (appScope) {
 UiCheck(async ({ ok, until }) => {
-  if (typeof camPtzHtml !== "function") { ok(true, "вкладки «PTZ» на странице нет: прототип скопирован с index.html до переноса"); return; }
   const CAM = "30000013-0000-4000-8000-000000000000"; // «1. Главный вход», PTZ
   const main = () => document.getElementById("main");
   const card = () => main().querySelector('[data-sec="ptzdev"]');

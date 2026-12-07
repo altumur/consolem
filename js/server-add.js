@@ -144,7 +144,7 @@ function srvRowHtml(r){
     <span style="flex:1;min-width:0">${escHtml(srvRowName(r))}${sub?`<small>${escHtml(sub)}</small>`:""}</span>${st}</div>`;
 }
 function srvListHtml(){
-  const did=srvDid(),how="unalloc:"+did,key=srvKey(),rows=srvRows();
+  const did=srvDid(),key=srvKey(),rows=srvRows();
   const probed=wizd.ipRows||[],netAll=srvNetRows(),page=pageSlice(key,rows);
   const pAddr=page.filter(r=>!r.net),pNet=page.filter(r=>r.net);
   const counts=["found","in-domain","dead"].map(k=>{

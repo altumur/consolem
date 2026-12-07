@@ -5,7 +5,6 @@
    проверяет. Запуск: python3 tools/check_ui.py tests/ui-ptz-preset-pos.js */
 with (appScope) {
 UiCheck(async ({ ok, until }) => {
-  if (typeof presetTip !== "function") { ok(true, "положения пресета на странице нет: прототип скопирован с index.html до F39"); return; }
   const CAM = "30000013-0000-4000-8000-000000000000";
   const main = () => document.getElementById("main");
   const pn = (no) => main().querySelector(`[data-cv-pl] [data-preset="${no}"] .cv-pn`);

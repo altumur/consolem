@@ -4,7 +4,6 @@
    Запуск: python3 tools/check_ui.py tests/ui-ptz-licenzii.js */
 with (appScope) {
 UiCheck(async ({ ok, until, sleep }) => {
-  if (typeof ttLicHtml !== "function" || typeof camPtzHtml !== "function") { ok(true, "раздела Tag-n-Track на вкладке «PTZ» нет: прототип старше функции"); return; }
   const CAM = "30000013-0000-4000-8000-000000000000"; // «1. Главный вход», PTZ
   const main = () => document.getElementById("main");
   const realGet = API.get;

@@ -101,7 +101,7 @@ UiCheck(async ({ ok, until }) => {
   await apply();
   // Каскад вниз (F68, из прототипа 127): выключенный канал выключает свои входы и выходы — выход выключен вместе с каналом
   // Выход включают на сервере под выключенным каналом — так проверка ниже одна в обоих режимах
-  if (typeof ioKidsCascade === "function") {
+  {
     ok(!(await srvOn(r.id)) && !(await srvOn(s.id)), "выход и вход выключены вместе с каналом");
     const u = await API.get(`/units/${r.id}`);
     await API.patch(`/units/${r.id}`, { properties: { enabled: true } }, `"${u.version}"`);

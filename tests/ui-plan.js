@@ -65,7 +65,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(addPlan.rows.length === 2, "тот же адрес второй раз не добавляется");
   const sid = planServerId();
   // Находка вкладки «В сети» встаёт на сервер поиска или на сервер, который её нашёл (devFoundServer, с переноса прототипа 84); страница без devFoundServer — на выбранный в строке «Сервер»
-  const rowSrv = (x) => (typeof devFoundServer === "function" && devFoundServer(x.src || x.r)) || sid;
+  const rowSrv = (x) => (devFoundServer(x.src || x.r)) || sid;
   ok(addPlan.rows.every((x) => x.serverId === rowSrv(x) && planAllowedArchives(x.serverId, x.domainId).some((a) => a.id === x.r.arch || !x.r.arch)), "строки на выбранном сервере, архив — из его списка");
   setDeviceTab("manual");
   Object.assign(wizd.manual, { type: "camera", ip: "10.7.7.1", port: "80", vendor: "Axis", model: "P3245-LV", user: "admin", pass: "pw1", name: "Ручная камера", identifier: "", short: "", rtsp: "" });
@@ -351,7 +351,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
     ok(addPlan.rows.length === 2 && planRowIssues(addPlan.rows[1]).some((i) => i.err), "F3: оба в плане, повтор адреса — ошибка второй строки");
     planRemove(addPlan.rows[0].pid);
     ok(!twins[0].planned && twins[1].planned === addPlan.rows[0].pid, "F3: «Убрать» снимает свою строку, а не чужую");
-  } else ok(true, "F3: двойников в наборе нет");
+  } else ok(false, "F3: двойников в наборе нет");
   planClear();
   closeWizard();
 
@@ -367,7 +367,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
     closeWizard();
     pick(foundId(d2.id));
     ok(addContext().domain === null && initDeviceWizard(addContext()).domain === d2.id, "F6: из «Найденных» домена 2 мастер — домена 2");
-  } else ok(true, "F5/F6: второго домена нет");
+  } else ok(false, "F5/F6: второго домена нет");
 
   // F7: хранилище привязано к серверу — строка из сети встаёт на этот сервер
   pick(d1.id);
@@ -382,7 +382,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
     const lr = addPlan.rows[addPlan.rows.length - 1];
     ok(lr.serverId === localArch.server && lr.r.arch === localArch.id && !lr.archWas, "F7: сервер — хранилища, архив не заменён");
     planRemove(lr.pid);
-  } else ok(true, "F7: нет подходящего хранилища сервера или строки сети");
+  } else ok(false, "F7: нет подходящего хранилища сервера или строки сети");
 
   // F8: регистратор из файла встаёт на сервер строки; у него нет предупреждения об архиве
   planOpen("csv");
@@ -461,7 +461,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
     ok((fr.folderId || null) === curFolder && shownFolder === (curFolder ? locName(folderById(curFolder)) : "Без папки"), "F5: папка строки совпадает с папкой формы: " + shownFolder);
     planClear();
     closeWizard();
-  } else ok(true, "F5: второго домена нет");
+  } else ok(false, "F5: второго домена нет");
 
   // F7: сервер в строке «Сервер» главнее привязки архива найденного
   if (online.length > 1) {
@@ -477,13 +477,13 @@ UiCheck(async ({ ok, until, confirmWith }) => {
     planAddFound([fr0]);
     const fr1 = addPlan.rows[addPlan.rows.length - 1];
     // На вкладке «В сети» строки «Сервер» над вкладками нет (с переноса прототипа 84) — строка встаёт на сервер поиска или на тот, что её нашёл
-    const wantB = (typeof devFoundServer === "function" && devFoundServer(fr0)) || sB;
+    const wantB = (devFoundServer(fr0)) || sB;
     ok(fr1.serverId === wantB, "F7: строка встала на сервер из строки «Сервер»");
     ok(planAllowedArchives(wantB, fr1.domainId).some((x) => x.id === fr1.r.arch) || !fr1.r.arch, "F7: у строки архив, доступный серверу из строки «Сервер»");
     ok(!planRowIssues(fr1).some((i) => /недоступен/.test(i.text)) && !fr1.archWas, "F7: без предупреждения об архиве, которого человек не выбирал");
     planClear();
     closeWizard();
-  } else ok(true, "F7: в домене один сервер");
+  } else ok(false, "F7: в домене один сервер");
   addPlan.rows = [];
   planTouch();
 
@@ -682,7 +682,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(document.querySelector("#tree .n.on") && !document.querySelector("#tree .n.on .tag-cloud") && serverArchives(d2Srv.id).includes(d2S3), "S3: строка хранилища в дереве без метки вида (вид — в подсказке), хранилище в списке сервера");
   ok(/^s3:\/\/vms-archive\//.test(archDiskLabel(d2S3)), "S3: в строке списка адрес бакета, а не код провайдера — " + archDiskLabel(d2S3));
   // Последний том не удаляют (как в Axxon One): окно тома не открывается, слова про бакет — в окне хранилища. Ветка else — для прототипов со старым поведением
-  const d2S3Last = typeof volDelWhy === "function" && !!volDelWhy(archVols(d2S3)[0]);
+  const d2S3Last = !!volDelWhy(archVols(d2S3)[0]);
   if (d2S3Last) {
     deleteVolume(archVols(d2S3)[0].id);
     ok(!document.getElementById("confirm").classList.contains("open"), "S3: последний том не удаляется — окно не открылось");
@@ -835,7 +835,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(![...document.querySelectorAll("#wbd .dev-manual select option")].some((o) => flatFolders().some((f) => f.id === o.value) || arch.some((a) => a.id === o.value)), "форма: обычных списков папок и архивов нет");
   DEVICE_MODELS["Длинный список"] = Array.from({ length: 300 }, (_, i) => "M-" + i);
   // Модели камеры берутся из справочника вида, а не из общего объединения
-  if (typeof DEVICE_CATALOG !== "undefined" && DEVICE_CATALOG.camera) DEVICE_CATALOG.camera["Длинный список"] = DEVICE_MODELS["Длинный список"];
+  if (DEVICE_CATALOG.camera) DEVICE_CATALOG.camera["Длинный список"] = DEVICE_MODELS["Длинный список"];
   s3Cam("10.8.0.5", { vendor: "Длинный список", model: "M-1" });
   const s3M = s3Cb("updateManual|model");
   comboClick(s3M);
@@ -847,7 +847,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   await s3Leave(s3M);
   ok(wizd.manual.model === "Своя модель", "модель: своё значение сохранилось");
   delete DEVICE_MODELS["Длинный список"];
-  if (typeof DEVICE_CATALOG !== "undefined" && DEVICE_CATALOG.camera) delete DEVICE_CATALOG.camera["Длинный список"];
+  if (DEVICE_CATALOG.camera) delete DEVICE_CATALOG.camera["Длинный список"];
   // Перерисовка окна при открытом списке (события поиска): ввод не теряется
   s3Cam("10.8.0.6");
   s3Type(s3Cb("changeManualVendor"), "Hik");
@@ -870,16 +870,6 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   await until(() => !combo);
   ok(s3R.group === s3Other.id || !!folderById(s3R.group), "найденное: папка выбрана");
   // Массовая правка найденных — только на страницах, где она осталась (в index.html её заменили групповые настройки плана, из прототипа 87)
-  if (typeof toggleBulkEdit === "function") {
-    wizd.devSelected.add(s3R.id);
-    toggleBulkEdit(true);
-    ["updateBulkEditField|vendor", "updateBulkEditField|group", "updateBulkEditField|arch"].forEach((k) => ok(!!s3Cb(k), "массовая правка: поле с автокомплитом " + k));
-    comboClick(s3Cb("updateBulkEditField|group"));
-    ok(s3Opts()[0] === "— не менять —", "массовая правка: «не менять» на месте");
-    comboClose();
-    toggleBulkEdit(false);
-    wizd.devSelected.clear();
-  }
 
   // Файл: регистр поправлен, производитель вне списка в план идёт и там же правится
   ok(Object.keys(DEVICE_MODELS).length > 300 && DEVICE_MODELS.RTSP && !Object.keys(DEVICE_MODELS).some((v) => /joystick|^Vendor Name$/i.test(v)), "драйвер-пак: весь список, без джойстиков — " + Object.keys(DEVICE_MODELS).length);
@@ -921,7 +911,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(s3Made && s3Made.vendor === "Bosch", "на сервере производитель из файла, регистр поправлен — " + (s3Made && s3Made.vendor));
 
   // Групповые настройки строк плана (из прототипа 87): строки из файла, по адресу и из сети правятся одной панелью
-  if (typeof planBulkApply === "function") {
+  {
     planClear();
     setDeviceTab("csv");
     wizd.csvRows = parseCsvDeviceRows(["10.8.5.1,80,Hikvision,DS-2CD2143G2,,", "10.8.5.2,80,Axis,P3245-LV,,"].join(String.fromCharCode(10)));
@@ -1288,8 +1278,8 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(treeSel.size > treeN, "Ctrl+A отмечает дерево: " + treeSel.size);
   clearTreeSel();
 
-  // Запись камер в хранилище — черновик и план (прототип 85). Охрана — пропуск, а не absent: в index.html этого ещё нет
-  if (typeof lanDraftMode === "function") {
+  // Запись камер в хранилище — черновик и план (прототип 85).
+  {
     const A = arch.find((a) => archMainOk(a) && lanTargets(a).length && archCameras(a.id).length);
     pick(A.id);
     goTab("cams");

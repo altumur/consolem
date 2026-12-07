@@ -4,7 +4,6 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const main = () => document.getElementById("main");
   const open = (id, t = "arch") => { pick(id, { force: true }); goTab(t); };
   const body = () => document.getElementById("bmBody").textContent;
-  const ref = await API.get("/reference");
   const list = await uiRecs({ implements: "vms.archive/1" });
   const of = (k) => arch.find((a) => a.kind === k);
 

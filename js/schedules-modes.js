@@ -607,7 +607,7 @@ function schOvrCard(e){
   const rest=lib.filter(g=>!s.ovr.some(o=>o.g===g.id));
   const list=[...s.ovr.map((o,i)=>({o,i,g:grpById(o.g),gid:o.g})),...rest.map(g=>({o:null,i:-1,g,gid:g.id}))];
   const rows=list.map(({o,i,g,gid})=>{
-    const next=g?grpNext(g,3):[],sh=o?schOvrShadow(s,i):0,dis=ro?"disabled":"";
+    const next=g?grpNext(g,3):[],sh=o?schOvrShadow(s,i):0;
     const sel=(opts,cur,on,lab)=>ro?`<div class="sch-val">${escHtml(i18n((opts.find(x=>String(x[0])===String(cur))||["",""])[1]))}</div>`:selHtml(opts,cur,on,lab);
     return`<div class="sch-ovr"><div class="rl-row">
       <div class="rl-f sch-og"><b>${g?escHtml(g.name):i18n("удалённая группа")}</b><span class="sub">${g?`${i18n("ближайшие")}: ${next.map(schDateShort).join(", ")||"—"}`:i18n("Группа удалена. Выбор для этой группы не действует.")}</span></div>
@@ -1204,7 +1204,7 @@ function umRemindPlan(){
 
 // Страница «Режимы»
 function ruleModesUI(){
-  const l=umList(),cur=umCurrent(),man=umManNow(),offNow=umRules(cur);
+  const cur=umCurrent(),man=umManNow(),offNow=umRules(cur);
   const back=man?umSchedAt(new Date(+man.until+1000)):null,sch=umSchedAt();
   const rows=UMODES.map(m=>{
     const s=m.sched&&schById(m.sched),a=umActive(m),u=umRules(m),dis=m._pend?"disabled":"";

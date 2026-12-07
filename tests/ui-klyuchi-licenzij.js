@@ -7,7 +7,6 @@
    Запуск — tools/check_ui.py --page <файл> tests/ui-klyuchi-licenzij.js */
 with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
-  if (typeof licKeysLoad !== "function") { ok(true, "страницы ключей через API на этой странице нет: проверять нечего"); return; }
   const D = (n) => `1000000${n}-0000-4000-8000-000000000000`;
   const di = (n) => domains.findIndex((d) => d.id === D(n));
   const main = () => document.getElementById("main")?.textContent || "";

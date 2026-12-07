@@ -4,7 +4,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   // Прототип с планом камеры (camPlanRows): правка ждёт «Применить» — сценарий применяет план и ждёт итога.
   // В index.html правка уже на сервере, и planApply ничего не делает
   const planApply = async () => {
-    if (typeof camPlanRows !== "function" || !cardDraft || !cardDiff().length) return;
+    if (!cardDraft || !cardDiff().length) return;
     const was = bq;
     cardApply();
     await until(() => bq && bq !== was && bq.finished);

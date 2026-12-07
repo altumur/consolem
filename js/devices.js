@@ -1232,7 +1232,6 @@ function ensureFoundWizard(did){
 function foundCardHtml(did){
   // Ящик открыт — wizd его: панель «Найденных» своего мастера под ним не заводит (потерялись бы форма, файл и выбор)
   if(!planInDrawer())ensureFoundWizard(did);
-  const pending=foundPending(did).length;
   return`<div class="card"><div class="cb"><div class="found-foot" id="foundFoot"></div><div id="foundPanel"></div></div></div>`+
     `<p class="sub">Здесь есть поиск в сети, ручной ввод и импорт из файла. Найденные устройства можно добавить все сразу или по одному из дерева. Пока устройство в этом списке, его нет в системе: у него нет идентификатора, папки и записи.</p>`;
 }
@@ -1299,7 +1298,7 @@ import {deviceStatusDotHtml,ioChannelCascade} from "./net-poll.js";
 import {applyFiltersFromState,askConfirm,closeConfirm,closeTreeCtx,escHtml,hlText,setD,toast} from "./nav-toasts.js";
 import {fldRo,fs,goTab,hwFlashLanding,mainSeen,pick,renderTreeSoon} from "./tree.js";
 import {card} from "./export-template.js";
-import {foundAll,foundPending,seedFound} from "./tree-slices.js";
+import {foundAll,seedFound} from "./tree-slices.js";
 import {gear,tabsForHand} from "./card-tabs.js";
 import {pageGroups,pagerHtml,pageSlice,plural,resetPage} from "./pager.js";
 import {lan,LAN_HW,lanIsDomain,lanIsPlace,lanSysDevices,listCard,listFound,listSearchHtml,matchTbl,

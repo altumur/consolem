@@ -1,4 +1,4 @@
-/* Помощники сценариев интерфейса (tests/ui-*.js): ok, until, sleep, confirmWith, absent, applyDraft и UiCheck(fn).
+/* Помощники сценариев интерфейса (tests/ui-*.js): ok, until, sleep, confirmWith, applyDraft и UiCheck(fn).
    Сценарий выполняется на загруженной странице прототипа после старта (appReady). Итог — строки PASS/FAIL:
    tools/check_ui.py читает их из <script id="__ui">, самопроверка прототипа (?selftest) получает их
    сообщением от страницы-сценария. */
@@ -75,20 +75,10 @@ with (appScope) {
     document.body.appendChild(el);
     if (window.parent !== window) window.parent.postMessage({ uiCheck: true, name: window.UI_CHECK_NAME || "", log }, "*");
   }
-  // Охрана сценария: на странице нет нужной функции. На index.html это сбой: функция там есть, а пропуск прятал бы её потерю.
-  // На прототипе, скопированном с index.html до переноса функции, — пропуск (строка PASS с причиной). Имя файла страницы —
-  // UI_PAGE_FILE (tools/check_ui.py кладёт страницу во временную папку) или последний шаг адреса (самопроверка, Pages: «/» — index.html)
-  const pageFile = () => window.UI_PAGE_FILE || decodeURIComponent(location.pathname.split("/").pop()) || "index.html";
-  const absent = (what) => {
-    const main = pageFile() === "index.html";
-    ok(!main, main ? `на index.html нет ${what}: на основном макете это сбой, а не пропуск` : `${pageFile()}: нет ${what}, прототип старше функции — проверять нечего`);
-  };
   // Правки копятся в черновике вкладки (из прототипа 124): на сервер они уходят по «Применить всё». Сценарий, который ждёт
-  // записи на сервере, зовёт applyDraft() перед сверкой. На прототипе, скопированном до переноса (нет draftApplyAll),
-  // правка уже ушла — шаг ничего не делает.
+  // записи на сервере, зовёт applyDraft() перед сверкой.
   // Раздел, выбор и вкладка возвращаются: «Применить всё» открывает объекты по очереди
   const applyDraft = async () => {
-    if (typeof draftApplyAll !== "function") return false;
     const was = [app, sel, tab];
     await draftApplyAll();
     if (app !== was[0]) goApp(was[0]);
@@ -102,7 +92,7 @@ with (appScope) {
       .then(() => (window.UI_RAW_CACHE ? null : window.uiCacheAll()))
       // Черновики мастеров лежат в localStorage: чужой сценарий самопроверки не должен оставить свой этому
       .then(() => { if (typeof WZD !== "undefined") { Object.keys(WZD).forEach(wzDrop); dcDrop(); } })
-      .then(() => fn({ ok, until, sleep, confirmWith, absent, applyDraft }))
+      .then(() => fn({ ok, until, sleep, confirmWith, applyDraft }))
       .catch((e) => ok(false, "исключение: " + (e.message || JSON.stringify(e)) + " " + (e.stack || "").split("\n")[1]))
       .then(report);
 })();

@@ -5,7 +5,6 @@
    с index.html до переноса (нет draftApplyAll), — сценарий выходит сразу. Запуск — tools/check_ui.py */
 with (appScope) {
 UiCheck(async ({ ok, until, sleep, confirmWith }) => {
-  if (typeof draftApplyAll !== "function") { ok(true, "страница старше общего черновика вкладки: сценарий не нужен"); return; }
   // «Главный вход» — по ID: часть про чужую правку меняет его имя на сервере
   const CAM_MAIN = "30000013-0000-4000-8000-000000000000";
   // Между частями — чистый черновик вкладки: каждая часть начинает с пустого
@@ -20,7 +19,7 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
   await (async () => {
     const cam = devicePool.find((n) => n.type === "camera" && n.id === CAM_MAIN);
     goApp("hw"); pick(cam.id); goTab("gen");
-    if (typeof csEditSet === "function") csEditSet(cam.id, "ident", true);
+    csEditSet(cam.id, "ident", true);
     const inp = document.querySelector('input[data-df="Имя"]');
     inp.value = "Ч1"; inp.dispatchEvent(new Event("input"));
     // Короткое имя тоже правим — эта правка конфликта не имеет и должна уйти
@@ -72,7 +71,7 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
     ok(cardDiff().length === 0 && cam.rec === "none", "«Взять с сервера»: правок нет, в кэше «никогда»");
     // Другой пользователь переименовал камеру на сервере, пока правка ждёт в черновике: расхождение видно в той же вкладке
     closeBulkModal(); paint();
-    if (typeof csEditSet === "function") csEditSet(cam.id, "ident", true);
+    csEditSet(cam.id, "ident", true);
     paint();
     const i3 = document.querySelector('input[data-df="Имя"]');
     i3.value = "Ч3"; i3.dispatchEvent(new Event("input"));
@@ -90,7 +89,7 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
     const cam = cams.find((n) => n.id === CAM_MAIN), cam2 = cams.find((n) => n !== cam && n.srvId === cam.srvId && servers.find((s) => s.id === n.srvId)?.online !== false) || cams.find((n) => n !== cam);
     const name0 = cam.name, name2 = cam2.name;
     goApp("hw"); pick(cam.id); goTab("gen");
-    if (typeof csEditSet === "function") csEditSet(cam.id, "ident", true);
+    csEditSet(cam.id, "ident", true);
     paint();
     const inp = document.querySelector('input[data-df="Имя"]');
     inp.value = "Ч1"; inp.dispatchEvent(new Event("input"));
@@ -171,9 +170,7 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
     await draftRestore();
     ok(draftCount(camB.id) === 1 && draftCount(camC.id) === 1 && cardFolders(camB.id).includes(fld.id) && camC.rec === recTo, "черновик вернулся: папка и режим записи");
     // «Применить всё»
-    const pre = draftAllRows().map((x) => [locName(x.n), x.id === camB.id ? "B" : x.id === camC.id ? "C" : "?", x.rows.map((r) => r.label + ":" + r.fromT + "→" + r.toT + (r.srvId ? "!" : ""))]);
     await draftApplyAll();
-    ok(true, "до: " + JSON.stringify(pre) + " | тосты: " + JSON.stringify(toastList.map((t) => t.text)) + " | bq: " + JSON.stringify(bq && { ok: bq.ok, fail: bq.fail, fin: bq.finished, msgs: bq.steps.flatMap((s) => s.ops).map((o) => o.state + " " + o.msg) }) + " | sel " + (sel === camB.id ? "B" : sel === camC.id ? "C" : sel));
     ok(await until(() => !draftAllRows().length && !draftAllBusy), "черновиков не осталось: " + draftAllRows().map((x) => locName(x.n)));
     const b = await API.get(`/units/${camB.id}`), c = await uiRec(camC.id);
     ok((b.folders || []).includes(fld.id) && srvFolders0.every((x) => (b.folders || []).includes(x)), "камера B на сервере в папке, прежние папки на месте: " + JSON.stringify(b.folders));

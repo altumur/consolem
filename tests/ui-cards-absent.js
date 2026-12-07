@@ -20,7 +20,7 @@ UiCheck(async ({ ok, until }) => {
     for (const p of cardTags()) {
       const scrs = [].concat(CARD_SCREEN[key(p)] || []);
       ok(scrs.length > 0, `${p}: строка в CARD_SCREEN (tests/ui-cards-absent.js)`);
-      for (const scr of scrs) ok(typeof cardRegistered === "function" && cardRegistered(scr), `${p}: экран ${scr} зарегистрирован`);
+      for (const scr of scrs) ok(cardRegistered(scr), `${p}: экран ${scr} зарегистрирован`);
     }
     ok(true, `карточек на странице: ${cardTags().length}`);
     return;
@@ -37,7 +37,7 @@ UiCheck(async ({ ok, until }) => {
   ok(!cardTags().includes(drop), `тега ${drop} на странице нет`);
   const scrs = [].concat(CARD_SCREEN[key(drop)] || []);
   ok(scrs.length > 0, `${drop}: строка в CARD_SCREEN (tests/ui-cards-absent.js) — экран, который карточка регистрирует`);
-  for (const scr of scrs) ok(typeof cardRegistered === "function" && !cardRegistered(scr), `без ${drop} экран ${scr} не зарегистрирован`);
+  for (const scr of scrs) ok(!cardRegistered(scr), `без ${drop} экран ${scr} не зарегистрирован`);
   for (const scr of scrs) await screenAbsent(scr);
   return;
 

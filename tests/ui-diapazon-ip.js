@@ -7,9 +7,7 @@
    вставка «первый-последний» включает «Несколько устройств»; строка плана проверяет адрес и порт.
    Запуск — tools/check_ui.py. */
 with (appScope) {
-UiCheck(async ({ ok, until, absent }) => {
-  // Охрана manualRangeIps — для прототипов, скопированных с index.html до переноса; на index.html она — сбой (absent)
-  if (typeof manualRangeIps !== "function") { absent("режима «Несколько устройств» (manualRangeIps)"); return; }
+UiCheck(async ({ ok, until }) => {
   // Разбор адресов
   ok(ipv4Num("192.168.1.10") === 3232235786, "адрес IPv4 в число");
   ok(ipv4Num("192.168.1.300") === null && ipv4Num("10.0.0") === null && ipv4Num("a.b.c.d") === null, "неверный IPv4 — null");

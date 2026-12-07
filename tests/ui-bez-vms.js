@@ -2,11 +2,9 @@
    из мира VMS. Срезы дерева идут от раскладок, которые объявила система (GET /kinds → layouts): у оркестратора нет камер,
    серверов, хранилищ и детекторов, поэтому их кнопок нет, а свои раскладки (agent.pipelines, agent.models) — срезы lay:<id>.
    Сервер без layouts (старый бэкенд) — прежние шесть срезов: slicesFor(null). Набор — FIXTURE_OF в tests/selftest.js.
-   Сценарий пришёл с прототипом 79 (index_79_mehanizm-bez-vms.html, удалён), теперь проверяет index.html.
-   Охрана slicesFor, appsFor и autoRef — для прототипов, скопированных с index.html до переноса; на index.html она — сбой (absent). */
+   Сценарий пришёл с прототипом 79 (index_79_mehanizm-bez-vms.html, удалён), теперь проверяет index.html. */
 with (appScope) {
-UiCheck(async ({ ok, until, absent }) => {
-  if (typeof slicesFor !== "function") { absent("срезов от раскладок (slicesFor)"); return; }
+UiCheck(async ({ ok, until }) => {
   const tree = () => document.getElementById("tree");
   const treeRowsText = () => tree()?.textContent || "";
   const row = (id) => tree()?.querySelector(`.n[data-pick="${id}"]`);
@@ -30,7 +28,6 @@ UiCheck(async ({ ok, until, absent }) => {
 
   // Старый бэкенд без layouts — прежние срезы и четыре раскладки
   ok(slicesFor(null).join() === "all,cam,acfa,srv,arch,det", "без layouts — прежние срезы: " + slicesFor(null).join());
-  ok(typeof layoutDeclared === "function", "layoutDeclared есть");
   ok(Array.isArray(TREE_LAYOUTS) && TREE_LAYOUTS.some((l) => l.id === "agent.models"), "TREE_LAYOUTS — из GET /kinds: " + (TREE_LAYOUTS || []).map((l) => l.id).join());
   ok(layoutDeclared("folders") && !layoutDeclared("servers") && layoutDeclared("agent.models"), "layoutDeclared — по объявленным раскладкам");
   ok(slicesFor(TREE_LAYOUTS).join() === "all,lay:agent.pipelines,lay:agent.models", "срезы набора agents: " + slicesFor(TREE_LAYOUTS).join());
@@ -164,7 +161,6 @@ UiCheck(async ({ ok, until, absent }) => {
   setSlice("all");
 
   // Разделы приложения объявляет система: GET /reference → capabilities.sections. Без поля — прежние разделы по операциям
-  if (typeof appsFor !== "function") { absent("разделов от системы (appsFor)"); return; }
   goApp("hw");
   // Старый бэкенд без sections: рельс — прежние разделы по операциям (appsShown при CAPS_SECTIONS = null)
   {
@@ -218,7 +214,7 @@ UiCheck(async ({ ok, until, absent }) => {
   await until(() => chip("all"));
   ok(chip("all")?.textContent.includes("Агенты"), "срез «все» — подписью раздела: " + chip("all")?.textContent);
   // Страницы «Опций» — по видам и операциям системы
-  ok(typeof sysPageShown === "function" && !sysPageShown({ id: "ptz" }) && !sysPageShown({ id: "export" }) && !sysPageShown({ id: "ntp" }) && sysPageShown({ id: "region" }), "страницы «Опций» VMS на agents не видны (и «Время»: нет профиля vms.domain.time/1), общие — видны");
+  ok(!sysPageShown({ id: "ptz" }) && !sysPageShown({ id: "export" }) && !sysPageShown({ id: "ntp" }) && sysPageShown({ id: "region" }), "страницы «Опций» VMS на agents не видны (и «Время»: нет профиля vms.domain.time/1), общие — видны");
   ok(!sysOpts.some((o) => ["keys", "ptz", "cloud", "maps", "alarm", "export", "lic"].includes(o.id)), "sysOpts без страниц VMS: " + sysOpts.map((o) => o.id).join());
   // Система объявила пустой список разделов: рельс пуст, рабочая область это говорит
   {
@@ -267,7 +263,6 @@ UiCheck(async ({ ok, until, absent }) => {
   // Справочники VMS и каталог правил — из описаний видов и каталога справочника (контракт 0.30.0, 0.31.0; ключи reference
   // сняты в 0.32.0). У оркестратора их нет: списков VMS нет, а редактор правил предлагает только объявленное — HTTP-запрос, запуск
   // правила и команды видов, без «Открыть раскладку». Страница со старым autoRef(ref) — проверять нечего
-  if (typeof autoRef !== "function" || autoRef.length < 2) { absent("справочников из описаний видов (autoRef(ref, kinds))"); return; }
   autoRef(REF_LAST, KINDS);
   try {
     const vmsLists = { DEVICE_MODELS: Object.keys(DEVICE_MODELS), refLabels, DET_AK_CLASH: Object.keys(DET_AK_CLASH), RULE_LAYOUTS, RULE_MONS, refScenKinds: refScenKinds || [], REF_LAYOUT: [...REF_LAYOUT], REF_MONITOR: [...REF_MONITOR] };

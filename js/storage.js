@@ -1559,7 +1559,7 @@ function avBlock(a){
 }
 function avPaint(){
   const a=av&&archById(av.archId);if(!a)return;
-  const nas=archAddr(a)==="nas",d=volDefaults(a),sname=(a.server?locName(find(a.server)?.n||{}):"");
+  const nas=archAddr(a)==="nas",sname=(a.server?locName(find(a.server)?.n||{}):"");
   let body=archAddr(a)!=="bucket"&&foundOn(nodeKind(a))?protoSrcHtml(av.src,["avSrc"]):"";
   if(av.src==="new")body+=av.vol?volFieldsHtml(a,av.vol,["avVol"])
     :`<div class="nt err an-found-note">${i18n("На сервере нет свободных дисков. На каждом диске уже есть том этого хранилища или раздел другого.")}</div>`;

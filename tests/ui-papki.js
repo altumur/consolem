@@ -57,26 +57,14 @@ UiCheck(async ({ ok, until, sleep }) => {
   click("acfa");
   ok(!typeFilts.size && curStatus() === "nosignal", "типы сняты, статус на месте");
 
-  // «Найдено» — то, что показано в срезе. Страница без прототипа 118 (index.html) не рисует динамик и пульты сервера (их находит
-  // сервер) и не ищет зоны СКУД, которые рисует в дереве: разницу считаем по набору, а не прощаем
-  const pageGaps = async (status, s) => {
-    if (typeof SRV_SVC_TYPES !== "undefined" || !fs || fs.flat) return 0;
-    let d = 0;
-    if (s === "all" || s === "cam") {
-      const hid = [...(await unitsAll({ kind: "spk" })), ...(await unitsAll({ kind: "input.keyboard" }))];
-      d -= hid.filter((u) => (u.status?.link === "offline") === (status === "nosignal")).length;
-    }
-    if (status === "run" && s === "acfa") d += (await unitsAll({ kind: "acfa_zone" })).length + (await unitsAll({ kind: "acfa_zonegroup" })).length;
-    return d;
-  };
+  // «Найдено» — то, что показано в срезе
   for (const status of ["nosignal", "run"]) {
     pickStatus(status);
     for (const s of ["all", "cam", "acfa", "srv", "arch", "det"]) {
       click(s);
       await settle();
       const n = Number((/Найдено: (\d+)/.exec(hint()) || [])[1]);
-      const gap = await pageGaps(status, s);
-      ok(n + gap === shownObjects(), `${status}, срез ${s}: «Найдено» ${n}, в дереве ${shownObjects()}${gap ? ` (разница страницы без прототипа 118: ${gap})` : ""}`);
+      ok(n === shownObjects(), `${status}, срез ${s}: «Найдено» ${n}, в дереве ${shownObjects()}`);
     }
   }
   pickStatus("");

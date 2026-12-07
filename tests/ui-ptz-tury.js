@@ -6,7 +6,6 @@
    Запуск: python3 tools/check_ui.py tests/ui-ptz-tury.js */
 with (appScope) {
 UiCheck(async ({ ok, until }) => {
-  if (typeof cvToursOn !== "function") { ok(true, "туров через API на странице нет: прототип скопирован с index.html до пробела F40"); return; }
   const CAM = "30000013-0000-4000-8000-000000000000"; // «1. Главный вход», PTZ, пресеты 1 и 2, тур «Обход входа»
   const main = () => document.getElementById("main");
   const btnIn = (el, t) => [...(el || document).querySelectorAll("button")].find((b) => b.textContent.trim().startsWith(t));

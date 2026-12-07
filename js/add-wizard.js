@@ -289,7 +289,6 @@ function wd(){
   }else{
     const svcFlow=wizd.view==="sys"||wizd.cat==="svc";
     const list=svcFlow?wizardServerOptions():[];
-    const s=svcFlow?list.find(x=>x.id===wizd.server):deviceTarget();
     const label=WIZ[wizd.cat]?.types.find(t=>t[0]===wizd.type)?.[1]||"Объект";
     h+=`<div class="wsec">Куда добавить</div>`;
     if(svcFlow)wizSvcTakenRead();

@@ -92,7 +92,7 @@ function toggleDeviceFiltPop(e){
   if(wizd.appear==="filt")wizd.appear="";
 }
 function onDeviceFiltOutside(e){
-  const filt=document.getElementById("devFiltWrap"),mode=document.getElementById("devModeWrap"),fields=document.getElementById("devFieldsWrap");
+  const mode=document.getElementById("devModeWrap"),fields=document.getElementById("devFieldsWrap");
   let changed=false;
   if(wizd.csvFiltPop&&!document.getElementById("csvFiltWrap")?.contains(e.target)){wizd.csvFiltPop=false;changed=true}
   if(wizd.modePop&&!(mode&&mode.contains(e.target))){wizd.modePop=false;wizd.tplFilter="";changed=true}

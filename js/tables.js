@@ -441,8 +441,6 @@ let lanSearch=function(){
     if(app==="hw"&&sel===lan.owner&&lanTabOpen(find(lan.owner)?.n))lanRepaint();
   }).catch(e=>{lan.state="done";toast(problemText(e))});
 };
-// Подменяют сценарии (снимок карточек: поиск в сети зависит от настоящего времени) — let с сеттером (docs/esm-plan.md, Э6)
-function lanSearchSet(f){return lanSearch=f}
 // Пока идёт опрос, меняется одна карточка: перерисовывать из-за неё всю панель
 // значит каждые 140 мс сбрасывать прокрутку и курсор в поле.
 const lanSeen={html:null,el:null};
@@ -1268,10 +1266,10 @@ export {buildDeviceCsvText,childListCard,clearTblFilt,COL_ACT,COL_CHK,COL_DEF,CO
   lanMoreTog,lanNetRow,lanNetRowHtml,lanNvrHeadHtml,lanOpenWizard,lanParamSet,lanPendCollect,lanPendIds,lanPick,
   lanPickable,lanPickAll,lanPickAllOwner,lanPickNvr,lanPickPage,lanPrefill,lanQPaint,lanRecCellHtml,lanRecRowCells,
   lanRecSet,lanRecVals,lanRecWhyHtml,lanRefresh,lanRepaint,lanRowArch,lanRowByKey,lanRowMode,lanRowRo,lanRows,
-  lanRowsFlip,lanRowsSnap,lanRowX,lanRuleFix,lanRuleLinks,lanSaveCsv,lanSchedHtml,lanSchedPick,lanSearch,lanSearchSet,
-  lanSeen,lanSelBarHtml,lanSelMode,lanSelSet,lanSetArch,lanSetCamMode,lanSetChip,lanSetQ,lanSetRec,lanSetRows,
-  lanSmooth,lanSnap,lanSort,lanSrvKbds,lanSrvOtherRow,lanStopSearch,lanStreamRd,lanStreamsEnsure,lanStreamsNote,
-  lanStreamsRetry,lanStreamTok,lanSysDevices,lanSysRowHtml,lanTargetHtml,lanTargets,lanUnbind,lanUnbindChecked,
-  lanUnbindKeys,lanVideoDev,lanViewHtml,lanWizard,legacyClipboard,listBodyHtml,listCard,listFound,listQ,
-  listSearchHtml,listSetQ,matchTbl,nodeOffByField,periphStateWord,repaintTbl,resolveGroupIdFromName,setTblFilt,
-  tblFiltPaint,tblPageKey,writeClipboard};
+  lanRowsFlip,lanRowsSnap,lanRowX,lanRuleFix,lanRuleLinks,lanSaveCsv,lanSchedHtml,lanSchedPick,lanSearch,lanSeen,
+  lanSelBarHtml,lanSelMode,lanSelSet,lanSetArch,lanSetCamMode,lanSetChip,lanSetQ,lanSetRec,lanSetRows,lanSmooth,
+  lanSnap,lanSort,lanSrvKbds,lanSrvOtherRow,lanStopSearch,lanStreamRd,lanStreamsEnsure,lanStreamsNote,lanStreamsRetry,
+  lanStreamTok,lanSysDevices,lanSysRowHtml,lanTargetHtml,lanTargets,lanUnbind,lanUnbindChecked,lanUnbindKeys,
+  lanVideoDev,lanViewHtml,lanWizard,legacyClipboard,listBodyHtml,listCard,listFound,listQ,listSearchHtml,listSetQ,
+  matchTbl,nodeOffByField,periphStateWord,repaintTbl,resolveGroupIdFromName,setTblFilt,tblFiltPaint,tblPageKey,
+  writeClipboard};

@@ -2163,7 +2163,7 @@ function rulesUI(){
   const thenBody=`${thenListHtml(r.then,"","",0)}${addBarHtml("")}
     <p class="sub">${i18n("Правило не управляет устройством само. Правило отправляет заявку, и заявку выполняет сервер, к которому подключено устройство. Поэтому в списке только те действия, которые этот сервер умеет выполнять.")}</p>`;
   const foot=ruleFootHtml();                        // подвал считает черновик — после него и «не применено»
-  const idle=ruleIdleNote(r),unapplied=ruleDraft&&ruleDraft.id===r.id&&ruleDiffLive().length>0;
+  const unapplied=ruleDraft&&ruleDraft.id===r.id&&ruleDiffLive().length>0;
   const pend=rulePendingIds().has(r.id),left=pend?[...pendingDel.values()].filter(p=>p.rules&&p.rules.includes(r.id)).map(pendingLeft)[0]:0;
   const runWhy=pend?"Консоль удалит правило после отсчёта":why.length?"Правило с ошибкой нельзя запустить":!r.on?"Правило выключено":unapplied?"Сначала применить изменения":"";
   const chkWhy=pend?"Консоль удалит правило после отсчёта":why.length?"Правило с ошибкой нельзя проверить":"";

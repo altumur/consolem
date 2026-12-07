@@ -61,7 +61,6 @@ function camPtzHtml(n){
   if(!ptzHas(n)&&!ed)return ptzEmptyHtml(n);
   let ctl="";
   if(ptzLive(n)&&n.ptz){
-    const cur=(lv?.id===n.id&&lv.stream)||camStreams(n)[0]?.id||"";
     const main=`<div class="card cv-main"><div class="ch cv-h"><span>${i18n("Управление")}</span>${bdg(n)}${ptzTestBtn(n)}</div>
       <div class="cb">${liveFrameHtml(n,cvSimHtml(n)+cvTourOvHtml(n)+cvOnVidHtml(n))}</div></div>`;
     const side=`<aside class="card cv-side" data-cv-side><div class="cv-side-in">${cvTourEdit?.id===n.id?"":cvPtzHtml(n)}${cvPresetsHtml(n)}</div></aside>`;
@@ -1994,7 +1993,7 @@ function cvDirty(n){const snap=cvSnap.get(n.id);return!!snap&&JSON.stringify(cvS
 function cvEditCancel(id){const n=find(id)?.n;if(n&&cvSnap.has(id))cvRestore(n,cvSnap.get(id));cvSnap.delete(id);setD(true);csEditSet(id,"streams",false)}
 function cvEditDone(id){cvSnap.delete(id);setD(true);csEditSet(id,"streams",false)}
 function cvStreamsCardHtml(n){
-  const c=cvCfgOf(n),con=drvSend(n),rtsp=camRtsp(n),objs=!!n.streams?.some(x=>x.uid),ed=(con||objs)&&csEditOn(n.id,"streams");
+  const c=cvCfgOf(n),con=drvSend(n),objs=!!n.streams?.some(x=>x.uid),ed=(con||objs)&&csEditOn(n.id,"streams");
   const acts=!con&&!objs||!can("patchUnit")?"":ed?`<button type="button" class="btn s" ${onEv("click",["cvEditCancel",`${n.id}`])}>${i18n("Отменить")}</button><button type="button" class="btn pri s" ${onEv("click",["cvEditDone",`${n.id}`])}>${i18n("Добавить в план")}</button>`
     :`<button type="button" class="btn s" ${onEv("click",["cvEditStart",`${n.id}`])}>${i18n("Изменить")}</button>`;
   const note=ed?`<div class="nt cv-push">${lu("triangle-alert",14)}${i18n("После изменения камера может перезапустить поток. Тогда видео и запись прервутся на несколько секунд.")}</div>`
@@ -2143,7 +2142,6 @@ function camTabs(n){return (can("startUnitLive")?[["view","Просмотр"]]:[
 function camForm(n,tab){return `<div class="cs-cq">${csModeLine(n,tab)}${csTabWrap(n,formBase(n)+(tab==="gen"?"":drvSecsHtml(n,tab)+(tab==="vid"?pmSecHtml(n)+otSecHtml(n):tab==="ptz"&&ptzHas(n)?ttSecHtml(n):"")+ruleUsesFor(n)))}</div>`;}
 // Тело вкладки в formBase
 function camFormBase(n,tab){
-  const a=arch.find(x=>x.id===n.arch)||null;
   if(tab==="view")return camViewHtml(n);
   if(tab==="vid")return camVideoHtml(n);
   if(tab==="ptz")return camPtzHtml(n);
@@ -2921,7 +2919,7 @@ import {API,can,canWrite,cardRegister,domains,handCam,handOf,hwApplyUnit,hwStrea
   unitsCreate} from "../js/data-kinds.js";
 import {hwEnsure,KIND_PROFILES,kindFieldOff,nodeFieldOff,pfa,pfw,problemText,profileVer,profileVerCmp,unitProps,
   xpropsEnsure} from "../js/schema-forms.js";
-import {arch,camArchs,deviceDomain,isRecording,licenses,licErr,licLoad,licLoaded,licReady,
+import {camArchs,deviceDomain,isRecording,licenses,licErr,licLoad,licLoaded,licReady,
   nodeDomainId} from "../js/system-model.js";
 import {cameraTreeServer,DET_TYPES,find,ipsrvOwnerNode,refEvents,refLabels} from "../js/automation-server.js";
 import {cardBase,cardClone,cardDiff,cardDraft,cardFldOrig,cardFootRefresh,draftFor} from "../js/drafts.js";

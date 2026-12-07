@@ -5,7 +5,6 @@
    RTSP-сервера; без createAccessKey и revokeAccessKey — нет кнопок. Запуск — tools/check_ui.py --page <файл> tests/ui-klyuchi-dostupa.js */
 with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
-  if (typeof accKeysLoad !== "function") { ok(true, "ключей доступа на этой странице нет: проверять нечего"); return; }
   const G = "90000014-0000-4000-8000-000000000000";
   const main = () => document.getElementById("main")?.textContent || "";
   window.addEventListener("error", (e) => ok(false, "ошибка страницы: " + e.message));

@@ -69,7 +69,7 @@ function optPageHits(o,q){const own=SETTINGS.filter(st=>st.page===o.id);return!q
 // Изменение: сразу на сервер (или в заглушку), тост с «Отменить»
 function optApply(st,targets,v){
   const before=targets.map(d=>[d,optVal(st,d)]);
-  const ws=OPT_PAGE_G(st.page)==="ws",srv=x=>Array.isArray(x)?x.slice():String(x);
+  const ws=OPT_PAGE_G(st.page)==="ws";
   const put=(d,x)=>{if(ws){optWsStore()[st.id]=x;optWsSave()}else if(st.dp)optDpPut(d,st,x);else if(!st.pol)optDomStore(d)[st.id]=x};
   targets.forEach(d=>put(d,v));
   if(st.pol)accPolicySet(st.pol,v);
@@ -980,7 +980,7 @@ import {API,can,domains,handOf,handScreen,hwApplyUnit,hwVer,kindProps,KINDS,kind
   unitRec,unitsAll,unitsByIds,unitsStepsNow,wizKind} from "./data-kinds.js";
 import {problemText,unitProps} from "./schema-forms.js";
 import {accPolicy,accPolicySet,clockText} from "./system-model.js";
-import {cam,find,refEvents,srv,walkAll} from "./automation-server.js";
+import {cam,find,refEvents,walkAll} from "./automation-server.js";
 import {applyFiltersFromState,askConfirm,escHtml,goApp,hlText,mainHd,matchesText,qval,renderDomainMenu,
   toast} from "./nav-toasts.js";
 import {hwFlashLanding,paintMain,pickDomain} from "./tree.js";
