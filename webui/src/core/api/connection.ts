@@ -1,20 +1,24 @@
+import type { Raw } from "./request";
+import { apiStatus } from "./status";
+
 // Связь с сервером: клиент api/client.js и, в сборке demo, встроенный сервер api/server.js. Оба — обычные скрипты,
 // страница подключает их раньше приложения (tools/vite-api-files.ts).
 
-interface RawResponse {
-  status: number;
-  body: unknown;
-  headers: Record<string, string>;
-}
 interface ApiClient {
-  raw(method: string, path: string, body?: unknown, headers?: Record<string, string>): Promise<RawResponse>;
+  raw: Raw;
+}
+interface ClientOptions {
+  baseUrl?: string;
+  server?: object;
+  latency: number;
+  onUnauthorized?: () => void;
 }
 interface Fixture {
   reference: { capabilities: { operations: string[] } };
 }
 declare global {
   interface Window {
-    ConsolemApi?: { create(opts: { baseUrl?: string; server?: object; latency: number }): ApiClient };
+    ConsolemApi?: { create(opts: ClientOptions): ApiClient };
     ConsolemServer?: {
       create(opts: { fixture: Fixture; fixtures: Record<string, Fixture>; openapi: unknown }): object;
     };
@@ -38,7 +42,12 @@ function connect(): ApiClient {
   const latency = Number(params.get("latency")) || 0;
   // eslint-disable-next-line no-restricted-syntax -- адрес API страница отдаёт только тегом meta
   const baseUrl = apiAddress(location.search, document.head.getElementsByTagName("meta"));
-  if (baseUrl) return ConsolemApi.create({ baseUrl, latency });
+  if (baseUrl) {
+    const onUnauthorized = () => {
+      apiStatus.setState({ loggedOut: true });
+    };
+    return ConsolemApi.create({ baseUrl, latency, onUnauthorized });
+  }
   const fixture = fixtures?.[params.get("fixture") ?? "demo"] ?? fixtures?.["demo"];
   if (!ConsolemServer || !fixtures || !fixture) throw new Error("Нет адреса API и встроенного сервера");
   // ?drop=op1,op2 — система, которая не объявила эти операции
