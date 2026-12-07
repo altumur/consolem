@@ -3,6 +3,9 @@ import { CameraCard } from "./CameraCard";
 
 export const cameraCard: ProfileCard = {
   for: "vms.camera/1",
-  tabs: () => [{ id: "gen", label: "cam.tab.gen" }],
+  tabs: (_, { can }) => [
+    ...(can("startUnitLive") ? [{ id: "view", label: "cam.tab.view" as const }] : []),
+    { id: "gen", label: "cam.tab.gen" },
+  ],
   Card: CameraCard,
 };

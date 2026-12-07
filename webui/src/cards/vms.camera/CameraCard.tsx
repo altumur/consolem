@@ -1,9 +1,17 @@
+import type { ComponentType } from "react";
 import type { Unit } from "../../core/api/gen/contract.schemas";
+import type { FieldSchema } from "../../form/schema";
 import { useUnitSchema } from "../../form/useUnitSchema";
 import { GenTab } from "./GenTab";
+import { ViewTab } from "./view/ViewTab";
 
-export function CameraCard({ unit }: { unit: Unit; tab: string }) {
+const TABS: Record<string, ComponentType<{ unit: Unit; schema: FieldSchema }>> = {
+  view: ViewTab,
+  gen: GenTab,
+};
+
+export function CameraCard({ unit, tab }: { unit: Unit; tab: string }) {
   const schema = useUnitSchema(unit);
-  if (!schema) return null;
-  return <GenTab unit={unit} schema={schema} />;
+  const Tab = TABS[tab];
+  return schema && Tab ? <Tab unit={unit} schema={schema} /> : null;
 }
