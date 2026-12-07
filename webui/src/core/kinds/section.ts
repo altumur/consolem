@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 
 /** Экран раздела рельса. */
 export interface SectionScreen {
@@ -6,4 +6,6 @@ export interface SectionScreen {
   Aside?: ComponentType;
   /** Содержимое <main> */
   Main: ComponentType;
+  /** Поле поиска в шапке вместо общего; общее раздел получает и может вернуть */
+  Search?: ComponentType<{ common: ReactNode }>;
 }
