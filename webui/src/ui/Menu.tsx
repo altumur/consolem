@@ -33,10 +33,24 @@ export function Menu({ button, items, side = "bottom" }: Props) {
   );
 }
 
-export function MenuPopup({ items, side = "bottom" }: Pick<Props, "items" | "side">) {
+/** Меню у места без своей кнопки: у ячейки таблицы. */
+export function MenuAt({ anchor, items, onClose }: { anchor: Element; items: MenuEntry[]; onClose: () => void }) {
+  return (
+    <Base.Root
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <MenuPopup items={items} anchor={anchor} />
+    </Base.Root>
+  );
+}
+
+export function MenuPopup({ items, side = "bottom", anchor }: Pick<Props, "items" | "side"> & { anchor?: Element }) {
   return (
     <Base.Portal>
-      <Base.Positioner side={side} align="start" sideOffset={4} style={{ zIndex: 70 }}>
+      <Base.Positioner anchor={anchor} side={side} align="start" sideOffset={4} style={{ zIndex: 70 }}>
         <Base.Popup className="tctx open" style={{ position: "static" }}>
           {items.map((item) => (
             <Entry key={item.id} item={item} />

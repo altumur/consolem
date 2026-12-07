@@ -28,12 +28,18 @@ interface KindClass {
   levels: readonly string[];
   levelLabels?: Readonly<Record<string, Text>> | undefined;
 }
-/** Классы доступа вида, главный — первый. Свой вид без экрана и без класса — класс своим кодом. */
+// У этих видов VMS прав на объект в базе нет
+const NO_RIGHTS = new Set(["ipsrv", "channel", "export", "email", "sms"]);
+const OWN_PROFILE = "vms.subdetector/1";
+/** Классы доступа вида, главный — первый. Незнакомый вид без класса — класс своим кодом. */
 export function kindClasses(kind: UnitKind | undefined): KindClass[] {
   if (!kind) return [];
   const label = kind.labelPlural ?? kind.label;
   if (kind.access) return [{ ...kind.access, label: kind.access.label ?? label }, ...(kind.access.also ?? [])];
-  const plain = !kind.implements?.length && (kind.shape as string | undefined) !== "document";
+  const plain =
+    !NO_RIGHTS.has(kind.kind) &&
+    (kind.implements ?? []).every((p) => p === OWN_PROFILE) &&
+    (kind.shape as string | undefined) !== "document";
   return plain && kind.parents.length ? [{ class: kind.kind, label, levels: GENERIC }] : [];
 }
 
@@ -209,3 +215,12 @@ export function combine(rules: Rules, cls: string, parts: Effective["parts"]): E
 /** Роль повлияла на итог. */
 export const matters = (rules: Rules, cls: string, { by, level }: Effective, part: Effective["parts"][number]) =>
   by === "admin" ? part.from === "admin" : by === "join" || rank(rules, cls, part.level) >= rank(rules, cls, level);
+
+/** Папки внутри этой, у которых своё, другое значение. */
+export function nestedOwn(folders: Folders, role: AccessRole, folder: string, cls: string): Folder[] {
+  const value = role.folderAccess[folder]?.[cls] ?? "";
+  return [...folders.values()].filter((f) => {
+    const own = role.folderAccess[f.id]?.[cls];
+    return f.id !== folder && own && own !== value && chain(folders, f.id).includes(folder);
+  });
+}

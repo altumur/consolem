@@ -21,3 +21,28 @@ export function Popover({ button, className, children }: Props) {
     </Base.Root>
   );
 }
+
+/** Панель у места без своей кнопки: у ячейки таблицы. */
+export function PopoverAt({
+  anchor,
+  className,
+  onClose,
+  children,
+}: Omit<Props, "button"> & { anchor: Element; onClose: () => void }) {
+  return (
+    <Base.Root
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <Base.Portal>
+        <Base.Positioner anchor={anchor} sideOffset={4} align="start" style={{ zIndex: 60 }}>
+          <Base.Popup className={`${className} open`} style={{ position: "static" }}>
+            {children}
+          </Base.Popup>
+        </Base.Positioner>
+      </Base.Portal>
+    </Base.Root>
+  );
+}

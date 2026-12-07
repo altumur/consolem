@@ -34,6 +34,11 @@ export function createLiveUpdates({ client, readUnits, idsMax, delay = 100 }: Op
     }
     if (batch.some((m) => m.type === "kinds.changed")) void client.invalidateQueries({ queryKey: ["kinds"] });
 
+    // Права меняются целиком, без номера объекта
+    for (const kind of ["access", "accessKeys"])
+      if (batch.some((m) => m.type === "entity.changed" && m.kind === kind))
+        void client.invalidateQueries({ queryKey: [kind] });
+
     const branches = new Set<string>();
     const changed = new Map<string, StreamMessage>();
     for (const m of batch) {
