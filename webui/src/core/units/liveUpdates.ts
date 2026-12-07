@@ -1,6 +1,6 @@
 import type { InfiniteData, QueryClient } from "@tanstack/react-query";
 import type { GetTreeChildren200, StreamMessage, TreeNode, Unit } from "../api/gen/contract.schemas";
-import { observedBrief, unitKey } from "./queries";
+import { childrenKey, observedBrief, unitKey } from "./queries";
 
 interface Options {
   client: QueryClient;
@@ -41,6 +41,9 @@ export function createLiveUpdates({ client, readUnits, idsMax, delay = 100 }: Op
       if (m.type === "entity.changed" && m.entityId) changed.set(m.entityId, m);
       if (m.type === "entity.deleted" && m.entityId) void client.invalidateQueries({ queryKey: unitKey(m.entityId) });
     }
+    for (const m of batch)
+      if (m.type === "tree.changed")
+        for (const id of m.parentIds ?? []) void client.invalidateQueries({ queryKey: childrenKey(id) });
     if (branches.size)
       void client.invalidateQueries({
         queryKey: ["tree"],

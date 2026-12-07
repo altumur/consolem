@@ -61,12 +61,14 @@ export function UnitField({
   const origin = unit.inherited?.[top];
   const bound = schema["x-bound-to"];
   const value = shown(unit, draft, path);
+  // Число и текст без значения остаются пустыми: умолчание вернулось бы в поле, которое стирают
+  const byDefault = path.length > 2 || typeof schema.default === "boolean" || schema.enum !== undefined;
   return (
     <Field
       name={name}
       label={label}
       schema={schema}
-      value={value === undefined && path.length > 2 ? schema.default : value}
+      value={value === undefined && byDefault ? schema.default : value}
       readOnly={locked || isReadOnly(schema) || (unit.writable !== undefined && !unit.writable.includes(top))}
       required={parent.required?.includes(name) ?? false}
       error={error && errorText(error)}

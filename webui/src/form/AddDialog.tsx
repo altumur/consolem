@@ -7,6 +7,7 @@ import { ApiError } from "../core/api/problem";
 import { useT } from "../core/i18n/I18n";
 import { useProblemText } from "../core/i18n/useProblemText";
 import { useText } from "../core/i18n/useText";
+import { isOf } from "../core/kinds/abilities";
 import type { System } from "../core/kinds/system";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { Button } from "../ui/Button";
@@ -31,10 +32,13 @@ export const canAddUnder = (system: System, kind: string) =>
 /** Новый объект по схеме вида. Создаёт сразу, без плана. */
 export function AddDialog({
   parent,
+  only,
   onClose,
   onCreated,
 }: {
   parent: Unit;
+  /** Создать только объект этого профиля */
+  only?: string;
   onClose: () => void;
   onCreated: (unit: Unit) => void;
 }) {
@@ -49,7 +53,7 @@ export function AddDialog({
         ? (await getCreatable(parent.uid)).items
         : kindsUnder(system, parent.kind).map((kind) => ({ kind, allowed: true, reason: undefined })),
   });
-  const items = offer.data ?? [];
+  const items = (offer.data ?? []).filter((x) => !only || isOf(system, x.kind, only));
   const allowed = items.filter((x) => x.allowed).map((x) => x.kind);
   if (allowed.length) return <AddForm parent={parent} kinds={allowed} onClose={onClose} onCreated={onCreated} />;
   const reason = offer.error ?? (items[0]?.reason && { code: items[0].reason });

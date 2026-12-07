@@ -47,7 +47,17 @@ export async function makePlan(client: QueryClient, all: Draft[]): Promise<Plan>
       }
     }),
   );
-  return { units: units.sort((a, b) => a.unit.name.localeCompare(b.unit.name)), gone };
+  return { units: parentsFirst(units), gone };
+}
+
+/** По имени, но объект — после своего родителя: правка камеры открывает поля её потоков, а сервер идёт по порядку. */
+export function parentsFirst(units: readonly UnitPlan[]): UnitPlan[] {
+  const byUid = new Map(units.map(({ unit }) => [unit.uid, unit]));
+  const depth = ({ parentId }: Unit): number => {
+    const parent = byUid.get(parentId ?? "");
+    return parent ? 1 + depth(parent) : 0;
+  };
+  return units.toSorted((a, b) => depth(a.unit) - depth(b.unit) || a.unit.name.localeCompare(b.unit.name));
 }
 
 /** Проверка сервером до записи. true — можно применять. */
