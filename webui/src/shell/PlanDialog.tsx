@@ -171,7 +171,9 @@ function Change({ plan: { unit }, row, many }: { plan: UnitPlan; row: PlanRow; m
   const text = useText();
   const valueText = useValueText();
   const system = useSystem();
-  const Value = cardFor(system, unit, CARDS)?.planValues?.[row.path[1] ?? ""];
+  const card = cardFor(system, unit, CARDS);
+  const Value = card?.planValues?.[row.path[1] ?? ""];
+  const label = card?.planLabel?.(row.path, system.kinds.get(unit.kind));
   const schema = fieldAt(asFields(system.kinds.get(unit.kind)?.schema), row.path);
   const values = [row.from, row.to, row.theirs?.value];
   const names = useNames(
@@ -184,7 +186,7 @@ function Change({ plan: { unit }, row, many }: { plan: UnitPlan; row: PlanRow; m
   return (
     <tr>
       {many && <td>{unit.name}</td>}
-      <td>{row.path[0] === "name" ? t("card.name") : text(schema["x-label"]) || row.path.at(-1)}</td>
+      <td>{label ?? (row.path[0] === "name" ? t("card.name") : text(schema["x-label"]) || row.path.at(-1))}</td>
       <td className="bk-note">{show(row.from)}</td>
       <td>
         <b>{show(row.to)}</b>

@@ -6,5 +6,5 @@ import type { System } from "../core/kinds/system";
 export function cardFor(system: System, unit: Unit, cards: readonly ProfileCard[]): ProfileCard | null {
   const profiles = system.kinds.get(unit.kind)?.implements ?? [];
   const card = cards.find((c) => c.for === `kind:${unit.kind}` || profiles.includes(c.for));
-  return card?.tabs(unit, system).length ? card : null;
+  return card?.tabs(unit, system, []).length ? card : null;
 }

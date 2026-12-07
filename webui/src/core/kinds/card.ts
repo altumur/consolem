@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
-import type { Unit } from "../api/gen/contract.schemas";
+import type { Unit, UnitKind } from "../api/gen/contract.schemas";
+import type { Path } from "../draft/draft";
 import type { MessageKey } from "../i18n/languages";
 import type { System } from "./system";
 
@@ -8,10 +9,14 @@ export interface ProfileCard {
   /** Профиль vms.camera/1 или код вида kind:ipsrv */
   for: string;
   /** Вкладки объекта; пусто — объект показывает форма по схеме */
-  tabs: (unit: Unit, system: System) => { id: string; label: MessageKey }[];
+  tabs: (unit: Unit, system: System, children: readonly Unit[]) => { id: string; label: MessageKey }[];
+  /** Вкладки зависят от объектов под объектом */
+  tabsByChildren?: true;
   Card: ComponentType<{ unit: Unit; tab: string }>;
   /** Кнопки в шапке объекта */
   HeadActions?: ComponentType<{ unit: Unit }>;
   /** Значения свойств в плане, которые по схеме не прочитать */
   planValues?: Readonly<Record<string, ComponentType<{ value: unknown }>>>;
+  /** Название места правки в плане, если по схеме его не прочитать */
+  planLabel?: (path: Path, kind: UnitKind | undefined) => string | undefined;
 }
