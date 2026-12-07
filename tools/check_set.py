@@ -491,6 +491,7 @@ STRICT_WHY = {
     "blockFunction": "функция объявлена в блоке, а нужна после него — в строгом режиме видна только в блоке",
     "windowName": "имя набора через window/globalThis/self — у модуля его в window нет (помеха 7): зови имя прямо",
     "windowSet": "свойство window, которого нет в явном списке WINDOW_SET tools/check_strict.mjs (помеха 8): новое — туда, с причиной",
+    "windowAlias": "псевдоним window — запись через него проверка не видит: пиши window прямо",
     "windowDynamic": "window[выражение] — имя набора по строке только через реестр onFn (docs/esm-plan.md, шаг 1)",
     "inlineOn": "атрибут on…= в HTML, который собирает код, — под CSP консоли не выполнится: data-on-*",
     "typeofOther": "typeof имени другого файла — у модулей имя импортировано, проверка всегда истинна (а у let до выполнения "
@@ -499,6 +500,17 @@ STRICT_WHY = {
 # Встроенный <script> страницы без src, кроме import map и данных (type="importmap", application/json, text/plain), и
 # атрибут on…= в разметке — под CSP консоли не выполнятся (раздел 1 плана: «нет встроенных <script>, атрибутов on…=»)
 INLINE_SCRIPT_RE = re.compile(r"<script\b([^>]*)>", re.I)
+# Обычные скрипты index.html (не модули): код макета среди них — только то, что обязано работать вне модулей. Новый
+# функционал — модуль js/ или cards/ (CLAUDE.md, «Новый функционал — новый модуль»). Новый обычный скрипт — строка сюда, с причиной
+PLAIN_SCRIPTS = {
+    "assets/load-guard.js": "сообщение, если модули не выполнились",
+    "assets/i18n-en.js": "словарь: нужен до модулей",
+    "assets/app-scope.js": "мост имён для кода вне набора",
+    "assets/tour.js": "учебный режим: подменяет хранилище и сервер до модулей",
+    "assets/tour-demos.js": "темы обучения: код вне набора, через мост",
+}
+PLAIN_OK_RE = re.compile(r"^(?:api/[\w.-]+\.js|assets/i18n-en-\d+\.js)$")  # тестовый сервер и клиент API; словарь прототипа
+SRC_RE = re.compile(r"""\bsrc\s*=\s*["']?([^"'\s>]+)""", re.I)
 MARKUP_ON_RE = re.compile(r"""<[a-zA-Z][^>]*?\s(on[a-z]+)\s*=""")
 
 
@@ -515,7 +527,17 @@ def strict_errors(page, allow=STRICT_ALLOW):
     code = page_set.COMMENT_RE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), html)
     for m in INLINE_SCRIPT_RE.finditer(code):
         a = m.group(1)
-        if re.search(r"\bsrc\s*=", a, re.I) or __import__("outline").not_js("<script%s>" % a):
+        s = SRC_RE.search(a)
+        if s and not re.search(r"""\btype\s*=\s*["']?module""", a, re.I):
+            rel = re.sub(r"^\./", "", re.split(r"[?#]", s.group(1))[0])
+            # js/, cards/, proto-NN/ без type="module" — отдельный отказ («теги набора — часть модули»)
+            if not page_set.code_tags("<script%s></script>" % a) \
+                    and rel not in PLAIN_SCRIPTS and not PLAIN_OK_RE.match(rel):
+                found.setdefault((os.path.basename(page), "plainScript:" + rel),
+                                 "%s:%d обычный <script src=\"%s\"> — новый код пишут модулем js/ или cards/ (type=\"module\"); "
+                                 "обязан работать вне модулей — строка в PLAIN_SCRIPTS tools/check_set.py, с причиной"
+                                 % (os.path.basename(page), code.count("\n", 0, m.start()) + 1, rel))
+        if s or __import__("outline").not_js("<script%s>" % a):
             continue
         found.setdefault((os.path.basename(page), "inlineScript:%d" % (code.count("\n", 0, m.start()) + 1)),
                          "%s:%d встроенный <script> без src — под CSP консоли не выполнится: код — файлом набора"

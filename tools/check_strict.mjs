@@ -15,6 +15,7 @@
 //   windowName (window.X, globalThis.X, self.X для имени набора X: у модуля имени в window нет — помеха 7),
 //   windowSet (запись свойства window, которого нет в явном списке WINDOW_SET — помеха 8),
 //   windowDynamic (window[выражение]: имя набора по строке — только через реестр onFn),
+//   windowAlias (w = window: запись через псевдоним проверка не увидит),
 //   inlineOn (атрибут on…= в HTML, который собирает код: под CSP консоли не выполнится).
 import fs from "node:fs";
 import os from "node:os";
@@ -30,6 +31,7 @@ export const WINDOW_SET = {
   _accEff: "«Доступ»: данные между вызовами (js/access-roles.js)",
   _accCam: "«Доступ»: данные между вызовами (js/access-roles.js)",
   _bkPreview: "массовые операции: данные между вызовами (js/bulk-ops.js)",
+  UiCheck: "проверка своей страницы подсистемы: перехват запуска сценария (js/data-kinds.js)",
   i18n: "перевод для api/whep-stub.js — явная выдача (js/boot.js, помеха 9)",
 };
 // Имена набора, которые совпадают со свойствами окна браузера: window.open, window.find — браузер, а не набор
@@ -102,6 +104,7 @@ function analyze(file, text, ast) {
     if (resolve(id.name, sc)) return;
     if (write && !(id.name in topOwner) && !imported.has(id.name)) hit(id, "undeclaredWrite", id.name);
   }
+  const isWindow = (x, sc) => x?.type === "Identifier" && /^(window|globalThis|self)$/.test(x.name) && !resolve(x.name, sc);
   function walk(n, sc, ctx) {
     if (!n || typeof n.type !== "string") return;
     const W = (x, c = ctx, s = sc) => walk(x, s, c);
@@ -158,7 +161,7 @@ function analyze(file, text, ast) {
         return;
       }
       case "CatchClause": { const s = { names: new Set(), parent: sc }; if (n.param) ids(n.param, s.names); W(n.body, ctx, s); return; }
-      case "VariableDeclaration": n.declarations.forEach((d) => { walkPattern(d.id, sc, ctx, false); W(d.init); }); return;
+      case "VariableDeclaration": n.declarations.forEach((d) => { if (d.id.type === "Identifier" && isWindow(d.init, sc)) hit(d, "windowAlias", d.id.name); walkPattern(d.id, sc, ctx, false); W(d.init); }); return;
       case "Identifier": ref(n, sc, ctx, false); return;
       case "UnaryExpression":
         if (n.operator === "typeof" && n.argument.type === "Identifier" && !resolve(n.argument.name, sc)
@@ -188,7 +191,7 @@ function analyze(file, text, ast) {
         if (typeof n.value === "string") { if (/\\(?:0\d|[1-7])/.test(n.raw)) hit(n, "octal", n.raw.slice(0, 30)); strLit(n.value, n); }
         return;
       case "TemplateLiteral": n.quasis.forEach((q) => strLit(q.value.cooked ?? q.value.raw, q)); n.expressions.forEach((x) => W(x)); return;
-      case "AssignmentExpression": walkPattern(n.left, sc, ctx, true); W(n.right); return;
+      case "AssignmentExpression": if (isWindow(n.right, sc)) hit(n, "windowAlias", text.slice(n.left.start, n.left.end)); walkPattern(n.left, sc, ctx, true); W(n.right); return;
       case "UpdateExpression": if (n.argument.type === "Identifier") ref(n.argument, sc, ctx, true); else walk(n.argument, sc, { ...ctx, target: true }); return;
       case "CallExpression": case "NewExpression": {
         const c = n.callee;
@@ -197,6 +200,14 @@ function analyze(file, text, ast) {
         if (c.type === "MemberExpression" && !c.computed && c.object.type === "Identifier" && c.object.name === "document" && /^write(ln)?$/.test(c.property.name)) hit(n, "documentWrite", "document." + c.property.name);
         if (c.type === "Identifier" && /^set(Timeout|Interval)$/.test(c.name) && n.arguments[0]
             && (n.arguments[0].type === "Literal" && typeof n.arguments[0].value === "string" || n.arguments[0].type === "TemplateLiteral")) hit(n, "stringTimer", c.name);
+        // Запись в window в обход «window.x = …»: Object.assign(window, …), Object.defineProperty(window, "x", …), Reflect.set
+        const a0 = n.arguments[0];
+        if (c.type === "MemberExpression" && !c.computed && c.object.type === "Identifier" && /^(Object|Reflect)$/.test(c.object.name)
+            && /^(assign|defineProperty|defineProperties|set)$/.test(c.property.name) && isWindow(a0, sc)) {
+          const a1 = n.arguments[1];
+          const nm = /^(defineProperty|set)$/.test(c.property.name) && a1?.type === "Literal" ? String(a1.value) : null;
+          if (!nm || !(nm in WINDOW_SET)) hit(n, "windowSet", nm || c.object.name + "." + c.property.name);
+        }
         W(c, /Function/.test(c.type) ? { ...ctx, runNow: true } : { ...ctx, target: false });
         n.arguments.forEach((a) => W(a, { ...ctx, target: false }));
         return;

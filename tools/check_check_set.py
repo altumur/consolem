@@ -341,6 +341,10 @@ else:
             ("имя набора через globalThis", "function h(){ return globalThis.g(); }", "помеха 7"),
             ("имя набора через window", "function h(){ return window.A; }", "помеха 7"),
             ("свойство window не из списка", "window.zzMine = 1;", "WINDOW_SET"),
+            ("Object.assign(window, …)", "Object.assign(window, {zzMine: 1});", "WINDOW_SET"),
+            ("Object.defineProperty(window, …)", "Object.defineProperty(window, 'zzMine', {value: 1});", "WINDOW_SET"),
+            ("псевдоним window", "const zzW = window;", "псевдоним window"),
+            ("Object.assign своего объекта — не помеха", "function h(o){ return Object.assign(o, {a: 1}); }", None),
             ("window[выражение]", "function h(n){ return window[n](); }", "onFn"),
             ("on…= в HTML из кода", "function h(){ return '<b onclick=\"f()\">x</b>'; }", "onclick"),
             ("не модуль: await как имя", "function h(){ var await = 1; return await; }", "ES-модуль"),
@@ -377,6 +381,8 @@ else:
         good = get(d, "index.html")
         for what, extra, want in (("встроенный <script>", "<script>var q = 1;</script>", "встроенный <script>"),
                                   ("атрибут onclick в разметке", '<button onclick="f()">x</button>', "onclick"),
+                                  ("обычный скрипт не из списка", '<script src="assets/zz.js"></script>', "PLAIN_SCRIPTS"),
+                                  ("обычный скрипт из списка — не помеха", '<script src="assets/tour.js"></script><script src="api/server.js"></script>', None),
                                   ("<script type=application/json> — не код", '<script type="application/json">{"a":1}</script>', None)):
             put(d, "index.html", good.replace("<body>", "<body>\n" + extra))
             e, _ = check_set.strict_errors(page, os.path.join(d, "strict.allow.json"))
