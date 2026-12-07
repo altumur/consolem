@@ -1636,6 +1636,13 @@
     assert.eq([issue(bad), bad.body.params.issue.params.name], ["action.unknownVar", "несуществует"], "чужая переменная");
   }, { needs: ["createRule", "getReference", "kind:camera"] });
 
+  // Решение владельца по просьбе w2c (ответ на 134301Z, п. 2)
+  test("Переменные шаблона (0.68.0): система не объявила reference.templateVars — незнакомая подстановка не отклоняется", async () => {
+    const env = await makeEnv({ fixturePatch: { reference: { templateVars: null } } });
+    if ((await env.ok("GET", "/reference")).templateVars) return "система объявила каталог переменных";
+    assert.status(await env.call("POST", "/rules", blank({ steps: [act("alarm", dev(camA.id), { text: "Привет, {несуществует}" })] })), 201, null, "подстановка остаётся текстом");
+  }, { needs: ["createRule", "getReference", "kind:camera"] });
+
   // Пункты D10, DX2, D11, D16 (профиль vms.camera/1 1.10): команды камеры для правил
   test("Команды камеры для правил (профиль vms.camera/1 1.10): export с агентом, режимами, файлом и отметками; export.stop; enable; disable без срока; alarm со случайной камерой", async () => {
     const env = await makeEnv();

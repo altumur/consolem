@@ -531,11 +531,12 @@
       }
       return out;
     }
-    // Переменные шаблона — каталог системы reference.templateVars (с 0.45.0, пункт DX1); нет каталога — пять переменных движка.
+    // Переменные шаблона — каталог системы reference.templateVars (с 0.45.0, пункт DX1); нет каталога — имена не проверяются (с 0.68.0).
     // У даты формат в имени: {dateTime@%Y-%m-%d@} — имя до «@»
     // С 0.64.0 переменная с checks есть только в ветках yes и no шага check с этой проверкой: chk — коды проверок над шагом
     const tplKnown = (chk) => new Set(TPL_VARS.concat((((world.reference() || {}).templateVars) || []).filter((v) => !v.checks || v.checks.some((w) => (chk || []).includes(w))).map((v) => v.name)));
     const tplUnknown = (s, chk) => {
+      if (!(world.reference() || {}).templateVars) return [];
       const known = tplKnown(chk);
       return [...String(s || "").matchAll(/\{([^{}]+)\}/g)].map((m) => m[1]).filter((k) => !known.has(k.split("@")[0]));
     };

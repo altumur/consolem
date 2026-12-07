@@ -3,11 +3,13 @@
    Headless Chrome по CDP: свой чистый профиль на каждый запуск, весь экран, PNG, deviceScaleFactor 2 — снимок резкий.
 
    Запуск из корня репозитория:  node tools/shot.mjs <plan.json> <папка-для-png>
-   Страницу отдаёт локальный сервер: python3 -m http.server 8765 (конфигурация «static» в .claude/launch.json).
+   Страницу отдаёт локальный сервер: конфигурация «static» в .claude/launch.json (preview_start) или python3 -m http.server.
+   Порт сервера — переменная SHOT_PORT, без неё 8765:  SHOT_PORT=8766 node tools/shot.mjs <plan.json> <папка>
+   Рабочих каталогов несколько — у каждого свой порт: на 8765 может отвечать сервер другого каталога.
    Chrome — из переменной CHROME, иначе /Applications/Google Chrome.app/…/Google Chrome.
 
    plan.json: {url, prelude?, ready?, shots:[{name, w, h, js}]}
-     url      — адрес страницы; без «http» — от http://localhost:8765/ (например "index_120_tema.html").
+     url      — адрес страницы; без «http» — от http://localhost:<SHOT_PORT или 8765>/ (например "index_120_tema.html").
      prelude  — JS перед каждым снимком (свои помощники плана).
      ready    — JS-условие готовности страницы; по умолчанию — дерево и серверы загружены (lanOpenWizard, servers.length).
      shots[]  — name (имя файла), w×h (экран: 1366×680 — ноутбук, 1920×950 — большой), js — async-тело: открыть
@@ -40,7 +42,9 @@ import { APP_WAIT, inScope } from "./page_eval.mjs";
 const [planPath, outDir] = process.argv.slice(2);
 if (!planPath || !outDir) { console.error("Запуск: node tools/shot.mjs <plan.json> <папка-для-png>"); process.exit(2); }
 const plan = JSON.parse(fs.readFileSync(planPath, "utf8"));
-const url = /^https?:/.test(plan.url) ? plan.url : "http://localhost:8765/" + plan.url.replace(/^\/+/, "");
+const port = process.env.SHOT_PORT || "8765";
+if (!/^\d+$/.test(port)) { console.error("SHOT_PORT — номер порта, а не «" + port + "»"); process.exit(2); }
+const url = /^https?:/.test(plan.url) ? plan.url : `http://localhost:${port}/` + plan.url.replace(/^\/+/, "");
 fs.mkdirSync(outDir, { recursive: true });
 const chrome = process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const PORT = 9800 + (process.pid % 150);

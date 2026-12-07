@@ -37,7 +37,7 @@ function arcFormBase(n){
     nas:"Том — файл заданного размера в папке NAS (SMB2/SMB3, NFS, CIFS, iSCSI). Пользователь — с префиксом домена или компьютера: домен\\имя. В Windows к одному NAS одновременно подключается один пользователь.",
     bucket:"Том — это бакет (у Azure — контейнер). Его создают заранее в консоли провайдера. Томов может быть несколько. Объём не ограничен, его можно изменить без перезапуска. Делать тома одного размера, иначе глубина архива будет меняться при записи по кругу."}[k];
   return archNoCamsHtml(n)+card("Параметры хранилища",`<div class="nt ${net?"":"ok"}">${archOwnerLine(n)}</div>
-    <div class="g" style="margin-top:10px">${archFld(n.id,"Имя","name",locName(n))}${pfw(n,"retentionDays",archFld(n.id,"Глубина, дней","days",n.days,"number","0 — без ограничения"))}
+    <div class="g" style="margin-top:10px">${archFld(n.id,"Имя","name",locName(n))}${pfw(n,"retentionDays",archFld(n.id,"Глубина, дней","days",n.days,"number","0 — без ограничения. Когда хранилище заполнено, сервер записывает новые записи поверх самых старых. Новый срок действует только на новые записи."))}
       ${fldRo("Тип",archKindLabel(n))}
       <div${pfa(n,"storage")}>${fldRo("Тип хранения",k==="bucket"?i18n("Облачное"):i18n((ARCH_STORAGE.find(x=>x[0]===n.storage)||ARCH_STORAGE[0])[1])).replace(/^<div>|<\/div>$/g,"")}<div class="bk-hint">${i18n("задают при создании, потом его нельзя изменить. Сервер размечает тома под этот тип")}</div></div>
       ${spec.archiveModes.length?`<div data-arch-mode${pfa(n,"recordMode")}><label>${i18n("Когда писать")}</label><select ${onEv("change",["archSet",`${n.id}`,"recordMode",onEv.value])}>${archModeOpts(spec,n.recordMode||"")}</select>${n.recordMode?"":`<small class="sub" data-arch-auto>${i18n(ARCH_AUTO_HINT)}</small>`}</div>`:""}
@@ -65,7 +65,7 @@ function arcFormBase(n){
       unit:"том|тома|томов",
       head:`<button type="button" class="btn s" data-needs="kind:volume/create" ${onEv("click",["addVolume",`${n.id}`])}>${lu("plus")}${i18n("Том")}</button>`
     })+
-    `<p class="sub">${i18n(arcRules)}</p>`;
+    `<p class="sub">${i18n(arcRules)}</p>`+heldCopyHtml(n);
 }
 // ── Карточка хранилища: Общий вид встроенных хранилищ ──
 // Поля хранилища и тома пишутся в объект сразу — как и остальные карточки.
@@ -117,6 +117,7 @@ import {archUsedOff} from "../js/arch-table.js";
 import {gear} from "../js/card-tabs.js";
 import {lanCardHtml,listCard} from "../js/tables.js";
 import {swCol} from "../js/devices.js";
+import {heldCopyHtml} from "../js/rules.js";
 import {edgeArchHtml,edgeOn} from "../js/storage.js";
 export {arcFormBase,archAdmitsToggle,archCanEncrypt,archEncToggle,archFld,archNoCamsHtml,archNoCamsSrv,archNoWrite,
   archOwnerLine,archSet,arcTabs};

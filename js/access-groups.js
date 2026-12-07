@@ -442,14 +442,15 @@ function accCatDay(cid,d,on){
   if(!days.length){toast(i18n("Выбрать минимум один день"));accUI();return}
   c.schedule.days=days.sort();accEdited();
 }
-// Время синхронизации: пустое не принимается — поле возвращается к прежнему
-function accCatAt(el,cid,was){if(el.value)accCatSched(cid,"at",el.value);else el.value=was}
+// Время синхронизации пишется по уходу из поля и по Enter, не на каждое change: перерисовка забирала фокус.
+// Пустое не принимается — поле возвращается к прежнему; то же время — без перерисовки
+function accCatAt(el,cid,was){if(!el.value){el.value=was;return}if(el.value!==(accCat(cid)?.schedule.at??was))accCatSched(cid,"at",el.value)}
 function accCatSchedHtml(c){
   const s=c.schedule;
   const days=s.every==="week"?`<div class="acc-wz-f"><label>${i18n("Дни недели")}</label><div class="acc-chips">${ACC_WD.map((t,i)=>`<label class="acc-chip pick ${s.days.includes(i+1)?"on":""}"><input type="checkbox" ${s.days.includes(i+1)?"checked":""} ${onEv("change",["accCatDay",c.id,i+1,onEv.checked])}> ${i18n(t)}</label>`).join("")}</div></div>`:"";
   return card("Расписание",`<div class="g acc-g3">
       <div><label>${i18n("Как часто")}</label><select ${onEv("change",["accCatSched",`${c.id}`,"every",onEv.value])}><option value="day" ${s.every==="day"?"selected":""}>${i18n("Каждый день")}</option><option value="week" ${s.every==="week"?"selected":""}>${i18n("По дням недели")}</option></select></div>
-      <div><label>${i18n("Время")}</label><input type="time" value="${s.at}" ${onEv("change",["accCatAt",onEv.el,c.id,s.at])}></div>
+      <div><label>${i18n("Время")}</label><input type="time" value="${s.at}" ${onEv("blur",["accCatAt",onEv.el,c.id,s.at])} ${onEv("keydown",onEv.key("Enter"),["accCatAt",onEv.el,c.id,s.at])}></div>
       <div><label>${i18n("Часовой пояс")}</label><select ${onEv("change",["accCatSched",`${c.id}`,"tz",onEv.value])}>${Object.entries(ACC_TZN).map(([k,t])=>`<option value="${k}" ${s.tz===k?"selected":""}>${i18n(t)} (${k})</option>`).join("")}</select></div></div>
     ${days}<div class="nt" style="margin:12px 0 0">${i18n("Синхронизация выполняется")} ${escHtml(accSchedText(s))}. ${i18n("Ближайшая:")} ${accFmtT(accNextRun(s))}</div>`);
 }

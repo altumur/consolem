@@ -1538,9 +1538,13 @@
     // Только имя: положение не записано — savedOnDevice не true, положения нет
     const named = at(await env.ok("PUT", `${U(c.uid)}/presets/9`, { name: "Только имя" }), 9);
     assert.ok(named.savedOnDevice !== true && named.pan == null, "запись только с именем — без положения");
-    // Движение с диафрагмой: поле iris принимается, вне диапазона — отказ
-    assert.ok(Date.parse((await env.ok("PUT", `${U(c.uid)}/ptz`, { pan: 0.5, iris: 0.5, ttlSec: 3 })).expiresAt) > 0, "iris в аренде");
-    assert.status(await env.call("PUT", `${U(c.uid)}/ptz`, { iris: 2, ttlSec: 3 }), 422, "VALIDATION_FAILED", "iris вне диапазона");
+    // Движение с диафрагмой: поле iris принимается, вне диапазона — отказ. С 0.68.0 без диафрагмы — 422 NOT_SUPPORTED, field /iris
+    const iris = await env.call("PUT", `${U(c.uid)}/ptz`, { pan: 0.5, iris: 0.5, ttlSec: 3 });
+    const noIris = iris.status === 422 && iris.body.code === "NOT_SUPPORTED";
+    if (noIris) assert.eq(iris.body.field, "/iris", "диафрагмы нет — поле отказа");
+    else { assert.status(iris, 200); assert.ok(Date.parse(iris.body.expiresAt) > 0, "iris в аренде"); }
+    if (noIris) await env.ok("PUT", `${U(c.uid)}/ptz`, { pan: 0.5, ttlSec: 3 });
+    else assert.status(await env.call("PUT", `${U(c.uid)}/ptz`, { iris: 2, ttlSec: 3 }), 422, "VALIDATION_FAILED", "iris вне диапазона");
     await env.advance(2);
     assert.status(await env.call("DELETE", `${U(c.uid)}/ptz`), 204);
     // Запомнить положение: savedOnDevice true, имя прежнее, положение в диапазоне

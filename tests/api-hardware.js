@@ -618,7 +618,7 @@
     const again = await env.call("POST", `/operations/${op.id}/retry-failed`);
     assert.status(again, 202, null, "retry-failed с правом");
     assert.eq([again.body.retryOf, again.body.actor], [op.id, otherAdmin()], "повтор — операция того, кто повторил");
-  }, { needs: ["createOperation", "cancelOperation", "retryFailedOperation", "testActAs", "kind:camera"] });
+  }, { needs: ["createOperation", "cancelOperation", "retryFailedOperation", "listOperations", "testActAs", "kind:camera"] });
 
   test("Повтор: чужая правка поля — шаг fail VERSION_MISMATCH, чужое цело; созданное не создаётся заново; не откатившееся не повторяется", async () => {
     const env = await makeEnv();

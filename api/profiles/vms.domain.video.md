@@ -1,7 +1,7 @@
 <!-- Собрано tools/build_api.py из api/profiles/vms.domain.video.json — руками не править -->
 # `vms.domain.video/1` — Опции домена: видео
 
-Версия 1.1 · ведёт: mockup · смотрят правку: w2c, ngp
+Версия 1.1 · ведёт: mockup · смотрят правку: ngp
 
 Использует: —
 

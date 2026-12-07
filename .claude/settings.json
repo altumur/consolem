@@ -40,6 +40,11 @@
             "type": "command",
             "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/stamp.py\" pre 2>/dev/null || true",
             "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/walkthrough.py\" 2>/dev/null || true",
+            "timeout": 15
           }
         ]
       }

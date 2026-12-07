@@ -1,4 +1,60 @@
 window.I18N_EN={
+// Копии удержанных записей (F112, из прототипа 140)
+"Сервер забирает все записи источника за период. Период пустой — сервер забирает всё, чего ещё не забрал.":"The server gets all source recordings for the period. If the period is empty, the server gets all recordings that it did not get before.",
+"Ночью копировать записи в другое хранилище":"Copy recordings to another storage at night",
+"Каждый день в 02:00 сервер забирает из хранилища-источника записи, которых ещё нет в другом хранилище":"Every day at 02:00, the server gets the recordings from the source storage that the other storage does not have yet",
+"Чтобы копировать все записи, а не только удержанные, создайте правило «Ночью копировать записи в другое хранилище». Тот же шаг правила без отметки «Только удержанные записи» забирает все записи источника.":"To copy all recordings, not only held recordings, create the rule “Copy recordings to another storage at night”. The same rule step without “Only held recordings” gets all source recordings.",
+"Копировать все записи ночью":"Copy all recordings at night",
+"камеры:":"cameras:",
+"камер:":"cameras:",
+"все камеры источника":"all source cameras",
+"только удержанные":"held only",
+"глубина":"depth",
+"период":"period",
+"В это хранилище не пишет ни одна камера. Копировать нечего.":"No camera records to this storage. There is nothing to copy.",
+"Все камеры источника":"All source cameras",
+"Выберите…":"Select…",
+"Глубина проверки, мин":"Check depth, min",
+"Добавить хранилище-источник":"Add source storage",
+"Когда хранилище заполнено, сервер стирает самую старую запись. Правило копирует удержанные отрезки в другое хранилище до того, как сервер их сотрёт.":"When the storage is full, the server erases the oldest recording. The rule copies the held segments to another storage before the server erases them.",
+"Консоль показывает первые камеры источника. Поиск находит камеру среди всех камер источника на сервере.":"The console shows the first source cameras. Search finds a camera among all source cameras on the server.",
+"Копия в":"Copy to",
+"Найти камеру…":"Find a camera…",
+"Одно действие забирает записи из одного хранилища. Кнопка добавляет действие с той же целью.":"One action gets recordings from one storage. The button adds an action with the same target.",
+"Отметить показанные":"Select shown",
+"Отметить хотя бы одну камеру. Без камер правило ничего не копирует.":"Select at least one camera. Without cameras the rule copies nothing.",
+"Правил нет. Удержанные отрезки остаются только в этом хранилище и в хранилище инцидентов.":"There are no rules. Held segments stay only in this storage and in the incident storage.",
+"Правило без названия":"Rule without a name",
+"Самые старые записи":"Oldest recordings",
+"Сервер проверяет записи от самой старой записи до этой глубины. Глубина должна быть не меньше интервала запуска правила.":"The server checks recordings from the oldest recording to this depth. The depth must be not less than the rule run interval.",
+"Сначала выбрать хранилище-источник: консоль берёт список камер из него.":"First select the source storage: the console gets the camera list from it.",
+"Снять отметки":"Clear selection",
+"Только выбранные":"Selected cameras only",
+"Только отмеченные":"Show selected only",
+"Только удержанные записи":"Only held recordings",
+"Хранилище-источник:":"Source storage:",
+"Что проверять":"What to check",
+"не выбрано хранилище, куда копировать записи":"the storage to copy recordings to is not selected",
+"не выбрано хранилище, откуда забрать записи":"the storage to get recordings from is not selected",
+"не отмечена ни одна камера":"no camera is selected",
+"не по расписанию":"not on schedule",
+"по периоду":"by period",
+"прочитанных":"read",
+"хранилище не выбрано":"storage is not selected",
+"Копии удержанных записей":"Copies of held recordings",
+"Откуда забрать":"Get from",
+"Куда копировать":"Copy to",
+"Хранилище, куда сервер копирует записи":"The storage where the server copies recordings",
+"Хранилище, где камеры пишут видео":"The storage where cameras record video",
+"Камеры":"Cameras",
+"С":"From",
+"По":"To",
+"Ничего не найдено":"Nothing found",
+"Копировать удержанные записи":"Copy held recordings",
+"Каждые 10 минут сервер проверяет самые старые записи хранилища. Удержанные отрезки сервер копирует в другое хранилище до того, как запись по кольцу их сотрёт":"Every 10 minutes the server checks the oldest recordings of the storage. The server copies held segments to another storage before ring recording erases them",
+"Защита записей":"Recording protection",
+"Консоль подставила хранилище-источник. Хранилище для копий нужно выбрать в шаге правила.":"The console set the source storage. Select the storage for copies in the rule step.",
+"Выключено":"Off",
 // Поддетектор «Оставленный предмет», поля трекера профиля vms.detector/1 1.6, чипы «Зоны на кадре», рисование из панели (из прототипа 110)
 "Нарисовать линию":"Draw the line",
 "Линия не нарисована: детектор не сработает. Нажать «Нарисовать линию» и протянуть линию A–B по кадру.":"The line is not drawn: the detector does not trigger. Click Draw the line and drag the line A–B across the frame.",
@@ -5687,4 +5743,52 @@ window.I18N_EN={
 ,"Перезапустить службу архива":"Restart the archive service"
 ,"Перезапустить службу детектора":"Restart the detector service"
 ,"Перезапустить службу статистики":"Restart the statistics service"
+// Запись и репликация (из прототипа 139)
+// Английский прототипа 139 (docs/TEXTS.md, «Как менять текст безопасно»): подключён после assets/i18n-en.js
+// Запись и репликация: «Когда забирать», «Забрать период…», постзапись, лицензия
+,"Когда забирать":"When to pull"
+,"По запросу":"On request"
+,"Нет лицензии на репликацию архивов.":"There is no license for archive replication."
+,"Источник — встроенное хранилище. Когда забирать записи, задают на его вкладке «Репликация».":"The source is the built-in storage. The time to pull recordings is set on its Replication tab."
+,"После смены режима сервер удалит записи прошлого периода в этом хранилище.":"After the mode change, the server deletes the recordings of the past period in this storage."
+,"Сервер забирает записи только по правилу или по кнопке «Забрать период».":"The server pulls recordings only by a rule or by the Pull a period button."
+,"Сервер забрал период. Камер:":"The server pulled the period. Cameras:"
+,"0 — без ограничения. Когда хранилище заполнено, сервер записывает новые записи поверх самых старых. Новый срок действует только на новые записи.":"0 means no limit. When the storage is full, the server writes new recordings over the oldest ones. A new term applies only to new recordings."
+,"Изменить в правиле":"Edit in the rule"
+,"запускает запись, пока детектор видит движение.":"starts recording while the detector sees motion."
+,"Запись идёт ещё {n} с после конца движения.":"Recording goes on for {n} s after the motion ends."
+,"Запись кончается вместе с движением.":"Recording ends when the motion ends."
+,"Сервер заберёт записи камеры из хранилища «{from}» в хранилище «{to}».":"The server will pull the camera recordings from the storage \"{from}\" to the storage \"{to}\"."
+,"Сервер не забрал период.":"The server did not pull the period."
+,"Сервер не забрал период: нет связи между серверами.":"The server did not pull the period: there is no link between the servers."
+// Шаг правила «Записывать»: события конца
+,"на заданное число минут":"for a set number of minutes"
+,"до события":"until an event"
+,"минуты или событие — что раньше":"minutes or an event, whichever comes first"
+,"Сколько":"How long"
+,"События конца":"End events"
+,"Событие конца":"End event"
+,"Ещё после конца, с":"More after the end, s"
+,"Камера этого шага":"The camera of this step"
+,"Выберите объект":"Select an object"
+,"Объект, чьё событие кончает запись":"The object whose event ends the recording"
+,"Вернуть камеру этого шага":"Use the camera of this step again"
+,"Убрать событие конца":"Remove the end event"
+,"Добавить событие конца":"Add an end event"
+,"Больше событий нельзя.":"You cannot add more events."
+,"Запись кончается на первом событии из списка.":"Recording ends on the first event of the list."
+,"Запись кончается на первом событии из списка. Если список пуст, запись кончается, когда кончится событие в «Если».":"Recording ends on the first event of the list. If the list is empty, recording ends when the event in \"If\" ends."
+,"«{event}» у «{object}»":"\"{event}\" of \"{object}\""
+,"до события: {ev}":"until an event: {ev}"
+,"до события: {ev} и ещё {n} с":"until an event: {ev} and {n} s more"
+,"{m} мин или до события: {ev}":"{m} min or until an event: {ev}"
+,"{m} мин или до события: {ev} и ещё {n} с":"{m} min or until an event: {ev} and {n} s more"
+,"{m} мин или пока идёт {w}":"{m} min or while the {w} lasts"
+,"{m} мин или пока идёт {w} и ещё {n} с":"{m} min or while the {w} lasts and {n} s more"
+,"Выберите хотя бы одно событие конца.":"Select at least one end event."
+,"Выберите объект для события «{event}».":"Select an object for the event \"{event}\"."
+,"«{step}»: число минут должно быть больше нуля.":"\"{step}\": the number of minutes must be greater than zero."
+,"прореживание кадров":"frame skipping"
+,"датчик":"sensor"
+,"У записи «По запросу» сервер забирает записи только по правилу или по кнопке «Забрать период», поэтому отставания у неё нет.":"For an On request record, the server pulls recordings only by a rule or by the Pull a period button, so it has no lag."
 };

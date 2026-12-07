@@ -40,8 +40,34 @@ with (appScope) {
   // не выполняется (index.html, onEv). Всё, что появилось за сценарий: ни одного on…, у data-on-… — JSON
   // со списком вызовов существующих функций. Строка в отчёте — только если что-то не так
   const cspBad = new Set();
+  // Обязательный список без вариантов — тупик формы: человек обязан выбрать, а выбрать нечего (шаг replicateFrom,
+  // 2026-12-07). Обязательное поле форма помечает звёздочкой в подписи: « *» у sfFieldHtml (js/data-kinds.js) и «*» в
+  // конце подписи у ручных редакторов. Проверка смотрит каждую такую подпись, что появилась за сценарий: рядом список
+  // (select или .sf-multi), он не выключен, и в нём нет ни одного варианта с непустым значением. То же поле позже
+  // появилось с вариантами (данные дочитались, другой объект) — запись снимается: в отчёт идёт только поле, которое
+  // сценарий ни разу не видел с вариантами. Законно пустой список (в наборе нет таких объектов) — строка с причиной
+  // в REQ_EMPTY_OK. Поля без звёздочки и ручные экраны без пометки проверка не видит: их смотрит проход за человека
+  // (скилл ui-walkthrough).
+  const REQ_EMPTY_OK = [
+    // [/подпись/, "причина"]
+  ];
+  const reqEmpty = new Map();
+  function reqCheck(lab) {
+    const text = lab.textContent.replace(/\s+/g, " ").trim();
+    if (!/( \*( |$)|\*$)/.test(text)) return;
+    const box = lab.parentElement;
+    if (!box) return;
+    for (const f of box.querySelectorAll("select, .sf-multi")) {
+      if (f.disabled || f.closest("[hidden]")) continue;
+      const n = f.matches("select") ? [...f.options].filter((o) => o.value !== "" && !o.disabled).length : f.querySelectorAll("input[type=checkbox]").length;
+      const key = text + " [" + ([...f.attributes].find((a) => /^data-(?!on-|tip)/.test(a.name) && a.value)?.value || f.tagName.toLowerCase()) + "]";
+      if (n) reqEmpty.delete(key);
+      else if (!REQ_EMPTY_OK.some(([re]) => re.test(text))) reqEmpty.set(key, text);
+    }
+  }
   function cspCheck(el) {
     if (el.nodeType !== 1) return;
+    if (el.tagName === "LABEL") reqCheck(el);
     for (const a of el.attributes) {
       if (/^on/.test(a.name)) cspBad.add(`<${el.tagName.toLowerCase()} ${a.name}>`);
       else if (a.name.startsWith("data-on-"))
@@ -68,6 +94,7 @@ with (appScope) {
   function report() {
     cspScan(document.documentElement);
     if (cspBad.size) ok(false, "разметка без кода в атрибутах: " + [...cspBad].slice(0, 6).join("; "));
+    if (reqEmpty.size) ok(false, "обязательный список без вариантов (тупик формы; законно пустой — в REQ_EMPTY_OK, tests/ui-harness.js): " + [...reqEmpty.keys()].slice(0, 6).join("; "));
     const el = document.createElement("script");
     el.type = "text/plain";
     el.id = "__ui";

@@ -1,7 +1,7 @@
 <!-- Собрано tools/build_api.py из api/profiles/vms.input.json — руками не править -->
 # `vms.input/1` — Пульт CCTV
 
-Версия 1.0 · ведёт: mockup · смотрят правку: w2c, ngp
+Версия 1.0 · ведёт: mockup · смотрят правку: ngp
 
 Использует: —
 

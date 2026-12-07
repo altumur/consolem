@@ -228,6 +228,8 @@ function stepUnitNode(a){
   Object.entries(p).forEach(([f,v])=>{
     if(a.action==="output"&&f==="state")return;
     const x=ACT_IN[f]||f;
+    // События конца записи: {event, deviceId} ↔ {event, ref} (пункт B11)
+    if(f==="endEvents"){n.endEvents=(v||[]).map(e=>({event:e.event,ref:e.deviceId||""}));return}
     n[x]=f==="monitorId"?REF_MONITOR.get(v)||"":v;
   });
   if(a.action==="output")n.state=p.state===false?"off":p.pulseMs?"pulse":"on";
@@ -239,6 +241,8 @@ function stepUnitBody(a){
     if(["sub","action","ref","args"].includes(f)||v===""||v==null)return;
     if(a.action==="output"&&f==="state")return;
     const x=ACT_OUT[f]||f;
+    // endEvents уходят только с duration endEvent и minOrEvent, пустой список — не уходит
+    if(x==="endEvents"){if((a.dur==="endEvent"||a.dur==="minOrEvent")&&(v||[]).length)params.endEvents=v.map(e=>({event:e.event,...(e.ref?{deviceId:e.ref}:{})}));return}
     params[x]=x==="monitorId"?REF_MONITOR.get(v)||v:ACT_NUM.includes(x)?autoNum(v):v;
   });
   if(a.action==="output"){params.state=a.state!=="off";if(a.state&&a.state!=="pulse")delete params.pulseMs}

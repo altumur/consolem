@@ -17,7 +17,7 @@ UiCheck(async ({ ok, until }) => {
     const ev = (t, mx, y) => new PointerEvent(t, { bubbles: true, button: 0, clientX: mx, clientY: y, pointerId: 1 });
     b[r0].dispatchEvent(ev("pointerdown", x(m0), a.top + a.height / 2));
     b[r0].onpointermove(ev("pointermove", x(m1), z.top + z.height / 2));
-    b[r0].onpointerup(ev("pointerup", x(m1), z.top + z.height / 2));
+    b[r0].dispatchEvent(ev("pointerup", x(m1), z.top + z.height / 2));   // событием, как у человека: afterPress (js/boot.js) ждёт pointerup
   };
   const set = (w) => schMut("p", (s) => { s.week = J(w) && JSON.parse(J(w)); });
 

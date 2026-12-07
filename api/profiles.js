@@ -831,18 +831,41 @@
     if (src.uid === u.uid) return no("sourceId", "same", "Источник и цель — одно хранилище");
     if (!archSpec(src.kind, ctx).replicaSource) return ctx.problem(422, "NOT_SUPPORTED", `С хранилища вида ${src.kind} записи не забирают`, { field: "sourceId" });
     if (params.from && params.to && Date.parse(params.from) >= Date.parse(params.to)) return no("to", "order", "Конец периода — позже начала");
+    // Профиль 1.3 (пункт F112): глубина проверки — окно от начала самой старой записи источника; с периодом from/to не сочетается
+    if (params.depthSec != null && (params.from || params.to)) return no("depthSec", "withPeriod", "Глубина проверки заменяет период «С» и «По»");
     const cams = ctx.db.devices.filter((d) => writes(d, src.uid)).map((d) => d.id);
     const bad = (params.cameraIds || []).find((id) => !cams.includes(id));
     if (bad) return no("cameraIds", "notInSource", "Камера не пишет в хранилище-источник");
-    const fields = Object.assign({ sourceId: src.uid }, params.from ? { from: params.from } : {}, params.to ? { to: params.to } : {});
+    const fields = Object.assign({ sourceId: src.uid }, params.from ? { from: params.from } : {}, params.to ? { to: params.to } : {},
+      params.heldOnly ? { heldOnly: true } : {}, params.depthSec != null ? { depthSec: params.depthSec } : {});
     ctx.unitEvent(u, "replication.started", fields, fields);
     const down = [src, u].some((x) => { const s = x.parentId ? ctx.byId("servers", x.parentId) : null; return !!s && s.online === false; });
     if (down) {
       ctx.unitEvent(u, "replication.failed", Object.assign({ reason: "no_link" }, fields), Object.assign({ reason: "no_link" }, fields));
       return { result: { state: "failed", reason: "no_link", cameras: (params.cameraIds || cams).length } };
     }
+    // Только удержанные (профиль 1.3, F112): сервер копирует удержания камер источника, которые пересекают окно проверки,
+    // и отмечает копию у удержания — состояние pushed с archiveId цели. Без heldOnly ответ прежний
+    const held = params.heldOnly ? replicateHeld(u, src, params.cameraIds || cams, params, ctx) : null;
     ctx.unitEvent(u, "replication.done", fields, fields);
-    return { result: { state: "done", cameras: (params.cameraIds || cams).length } };
+    return { result: Object.assign({ state: "done", cameras: (params.cameraIds || cams).length }, held ? { holds: held.length } : {}) };
+  }
+  function replicateHeld(u, src, camIds, params, ctx) {
+    // Удержание входит, если пересекает окно: отрезок, который начался до самой старой записи источника, ещё лежит
+    // в источнике и первым уйдёт по кольцу. Копию, сделанную раньше, сервер не повторяет и не считает
+    const at = ctx.iso(ctx.now()), from = params.from ? Date.parse(params.from) : -Infinity, to = params.to ? Date.parse(params.to) : Infinity;
+    return timeline.holdsAll(ctx).filter((h) => !h.releasedAt && camIds.includes(h.deviceId) && !(h.copies && h.copies[u.uid])).filter((h) => {
+      const t = Date.parse(h.from), e = Date.parse(h.to);
+      if (params.depthSec == null) return e > from && t < to;
+      const rec = ctx.byId("devices", h.deviceId), spans = rec ? camSpans(rec, ctx).filter((s) => !s.archiveId || s.archiveId === src.uid) : [];
+      if (!spans.length) return false;
+      const first = Math.min(...spans.map((s) => s.startMs));
+      return e > first && t < first + params.depthSec * 1000;
+    }).map((h) => {
+      (h.copies = h.copies || {})[u.uid] = at;
+      ctx.send("entity.changed", { kind: "hold", entityId: h.id, payload: { deviceId: h.deviceId } });
+      return h.id;
+    });
   }
 
   const archive = {
@@ -2693,7 +2716,11 @@
   const marksAll = (ctx) => ctx.db.bookmarks || (ctx.db.bookmarks = []);
   const holdShow = (h, ctx) => {
     const rec = ctx.byId("devices", h.deviceId), ids = [...new Set(camSpans(rec, ctx).map((s) => s.archiveId))];
-    return Object.assign(clone(h), { states: ids.map((archiveId) => ({ archiveId, state: ctx.db.stand.holdState || "here" })) });
+    // Копии из replicateFrom с heldOnly (vms.archive/1 1.3) — состояние pushed в хранилище-цели; поле copies наружу не идёт
+    const copies = Object.keys(h.copies || {}).filter((id) => !ids.includes(id)).map((archiveId) => ({ archiveId, state: "pushed" }));
+    const out = Object.assign(clone(h), { states: ids.map((archiveId) => ({ archiveId, state: ctx.db.stand.holdState || "here" })).concat(copies) });
+    delete out.copies;
+    return out;
   };
   // Запись удержаний, отметок и дозаписи чужого кластера не идёт: чтение есть, правка — нет
   const keepRefused = (rec, ctx) => otherCluster(rec, rec.id, ctx) || (ctx.db.stand.keepDenied ? ctx.problem(403, "PERMISSION_DENIED", "Нет права") : null);

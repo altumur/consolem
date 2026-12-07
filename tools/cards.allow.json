@@ -1402,10 +1402,6 @@
     },
     {
       "from": "cards/vms.edge.js",
-      "to": "EDGE_SKIP"
-    },
-    {
-      "from": "cards/vms.edge.js",
       "to": "EDGE_SKIP_OPTS"
     },
     {

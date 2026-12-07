@@ -316,7 +316,7 @@ function schEdNew(s,k,o={}){
 }
 function schDirty(e){return!!e&&(e.isNew||JSON.stringify(e.d)!==e.base)}
 function schRO(e){const s=schById(e.id);return!!(e.d.builtin||(s&&s._pend))}
-function schRepaint(k){if(k==="d")schDlgPaint();else paint()}
+function schRepaint(k){afterPress(k==="d"?schDlgPaint:paint)}
 // Шаг назад и шаг вперёд: каждая правка кладёт снимок до неё; новая правка стирает шаги вперёд.
 function schMut(k,fn){const e=schE(k);if(!e||schRO(e))return;const was=JSON.stringify(e.d);fn(e.d);if(JSON.stringify(e.d)!==was){(e.hist||(e.hist=[])).push(was);if(e.hist.length>100)e.hist.shift();e.fut=[]}schRepaint(k)}
 function schUndo(k){const e=schE(k);if(!e||!(e.hist||[]).length)return;(e.fut||(e.fut=[])).push(JSON.stringify(e.d));e.d=JSON.parse(e.hist.pop());e.copy=null;schRepaint(k)}
@@ -353,7 +353,9 @@ function schNorm(l){
   });
   l.splice(0,l.length,...out);
 }
-function schIvSet(k,p,j,n,v){schMut(k,s=>{const l=schIvList(s,p);if(l[j])l[j][n]=v})}
+// Поля времени пишут значение по уходу из поля и по Enter, не на каждое change: перерисовка забирала фокус,
+// и минуты после часов набрать было нельзя. То же значение или пустое — без правки и без перерисовки
+function schIvSet(k,p,j,n,v){const e=schE(k);if(!e||!v||schIvList(e.d,p)[j]?.[n]===v)return;schMut(k,s=>{const l=schIvList(s,p);if(l[j])l[j][n]=v})}
 function schIvDel(k,p,j){schMut(k,s=>{schIvList(s,p).splice(j,1)})}
 function schIvAdd(k,p){schMut(k,s=>{
   const l=schIvList(s,p),last=l[l.length-1];
@@ -389,8 +391,8 @@ function schLsDay(k,f,t,j,on,pi){schLsPendDrop(k,pi,on);schMut(k,s=>{const l=s.w
 function schLsAll(k,f,t,on,pi){schLsPendDrop(k,pi,on);schMut(k,s=>{s.week.forEach(l=>{const i=l.findIndex(x=>schSame(x,[f,t]));if(i>=0)l.splice(i,1);if(on){l.push([f,t]);schNorm(l)}})})}
 function schLsPendDrop(k,pi,on){const e=schE(k);if(on&&e&&e.lpend&&pi!=null&&e.lpend[pi])e.lpend.splice(pi,1)}
 function schLsTime(k,f,t,n,v,pi){
-  const e=schE(k);if(!e||!v)return;
-  if(pi!=null){const x=e.lpend[pi];if(x){x[n]=v;schRepaint(k)}return}
+  const e=schE(k);if(!e||!v||v===(n?t:f))return;
+  if(pi!=null){const x=e.lpend[pi];if(x&&x[n]!==v){x[n]=v;schRepaint(k)}return}
   schMut(k,s=>{s.week.forEach(l=>{const i=l.findIndex(x=>schSame(x,[f,t]));if(i>=0){l[i]=n?[f,v]:[v,t];schNorm(l)}})});
 }
 function schLsDel(k,f,t,pi){const e=schE(k);if(!e)return;if(pi!=null){e.lpend.splice(pi,1);schRepaint(k);return}schMut(k,s=>{s.week.forEach(l=>{const i=l.findIndex(x=>schSame(x,[f,t]));if(i>=0)l.splice(i,1)})})}
@@ -492,7 +494,7 @@ function schBarHtml(raw,carry,now,k,p,ro){
 function schRulerHtml(){return`<div class="sch-row sch-rul" aria-hidden="true"><span></span><div class="sch-rl">${[0,3,6,9,12,15,18,21,24].map(h=>`<span style="left:${h/24*100}%">${h}</span>`).join("")}</div><span></span></div>`}
 function schRowHtml(e,label,list,p,o={}){
   const ro=schRO(e),k=e.k;
-  const ivs=(list||[]).map((iv,j)=>`<span class="sch-iv"><input type="time" value="${escHtml(iv[0])}" ${ro?"disabled":""} aria-label="${escHtml(label)}: ${i18n("начало интервала")} ${j+1}" ${onEv("change",["schIvSet",`${k}`,`${p}`,j,0,onEv.value])}><span>–</span><input type="time" value="${escHtml(iv[1])}" ${ro?"disabled":""} aria-label="${escHtml(label)}: ${i18n("конец интервала")} ${j+1}" ${onEv("change",["schIvSet",`${k}`,`${p}`,j,1,onEv.value])}>${ro?"":`<button type="button" class="lk sch-x" data-tip="${i18n("Убрать интервал")}" aria-label="${i18n("Убрать интервал")}" ${onEv("click",["schIvDel",`${k}`,`${p}`,j])}>${lu("x",12)}</button>`}</span>`).join("");
+  const ivs=(list||[]).map((iv,j)=>`<span class="sch-iv"><input type="time" value="${escHtml(iv[0])}" ${ro?"disabled":""} aria-label="${escHtml(label)}: ${i18n("начало интервала")} ${j+1}" ${onEv("blur",["schIvSet",`${k}`,`${p}`,j,0,onEv.value])} ${onEv("keydown",onEv.key("Enter"),["schIvSet",`${k}`,`${p}`,j,0,onEv.value])}><span>–</span><input type="time" value="${escHtml(iv[1])}" ${ro?"disabled":""} aria-label="${escHtml(label)}: ${i18n("конец интервала")} ${j+1}" ${onEv("blur",["schIvSet",`${k}`,`${p}`,j,1,onEv.value])} ${onEv("keydown",onEv.key("Enter"),["schIvSet",`${k}`,`${p}`,j,1,onEv.value])}>${ro?"":`<button type="button" class="lk sch-x" data-tip="${i18n("Убрать интервал")}" aria-label="${i18n("Убрать интервал")}" ${onEv("click",["schIvDel",`${k}`,`${p}`,j])}>${lu("x",12)}</button>`}</span>`).join("");
   return`<div class="sch-row ${o.today?"today":""}">
     <div class="sch-lab">${escHtml(label)}${o.sub?`<small>${escHtml(o.sub)}</small>`:""}</div>
     ${schBarHtml((list||[]).map(schRaw),o.carry||[],o.now,k,p,ro)}
@@ -520,7 +522,7 @@ function schListHtml(e){
     const[f,t]=r.iv,all=r.days.length===7,pend=!!r.pend,pi=pend?r.pi:null;
     const cross=schRaw(r.iv)[1]>1440;
     return`<div class="sch-li ${pend?"pend":""}">
-      <span class="sch-iv"><input type="time" value="${escHtml(f)}" ${dis} aria-label="${i18n("Интервал")} ${n+1}: ${i18n("с")}" ${onEv("change",["schLsTime",`${k}`,f,t,0,onEv.value,pi])}><span>–</span><input type="time" value="${escHtml(t)}" ${dis} aria-label="${i18n("Интервал")} ${n+1}: ${i18n("до")}" ${onEv("change",["schLsTime",`${k}`,f,t,1,onEv.value,pi])}></span>
+      <span class="sch-iv"><input type="time" value="${escHtml(f)}" ${dis} aria-label="${i18n("Интервал")} ${n+1}: ${i18n("с")}" ${onEv("blur",["schLsTime",`${k}`,f,t,0,onEv.value,pi])} ${onEv("keydown",onEv.key("Enter"),["schLsTime",`${k}`,f,t,0,onEv.value,pi])}><span>–</span><input type="time" value="${escHtml(t)}" ${dis} aria-label="${i18n("Интервал")} ${n+1}: ${i18n("до")}" ${onEv("blur",["schLsTime",`${k}`,f,t,1,onEv.value,pi])} ${onEv("keydown",onEv.key("Enter"),["schLsTime",`${k}`,f,t,1,onEv.value,pi])}></span>
       <span class="sch-dur sub">${schDur(Math.min(schRaw(r.iv)[1]-schRaw(r.iv)[0],1440))}${cross?` · ${i18n("до следующего дня")}`:""}</span>
       <div class="sch-pdays">${RULE_DAYS.map((d,j)=>{const on=r.days.includes(j);return`<button type="button" class="sch-chip ${on?"on":""}" aria-pressed="${on}" ${dis} aria-label="${i18n(SCH_DAY_FULL[j])}" ${onEv("click",["schLsDay",`${k}`,f,t,j,!on,pi])}>${i18n(d)}</button>`}).join("")}
         <button type="button" class="sch-chip all ${all?"on":""}" aria-pressed="${all}" ${dis} ${onEv("click",["schLsAll",`${k}`,f,t,!all,pi])}>${i18n("Все")}</button></div>
@@ -1150,7 +1152,8 @@ function modeSwErr(u){return!u?"Указать время":u-Date.now()>MODE_TER
 // Окно перерисовывается целиком — фокус возвращаем на тот же переключатель (или поле времени)
 function modeSwTerm(v){modeSw.min=+v;if(!modeSw.min&&!modeSw.at){const d=new Date(Date.now()+60*60000);modeSw.at=umHM(d)}modeSwPaint();
   (modeSw.min?document.querySelector(`#bmBody input[name="msw"][value="${modeSw.min}"]`):document.getElementById("mswAt"))?.focus()}
-function modeSwAt(v){modeSw.at=v;modeSwPaint();document.getElementById("mswAt")?.focus()}
+// Время пишется по уходу из поля и по Enter; после Enter фокус остаётся в поле, после ухода — там, куда ушёл человек
+function modeSwAt(v,keep){if(!v||v===modeSw.at)return;modeSw.at=v;afterPress(modeSwPaint);if(keep)document.getElementById("mswAt")?.focus()}
 function modeSwPaint(){
   const w=modeSw,m=w.id==="none"?null:umById(w.id),u=modeSwUntil(),err=modeSwErr(u),l=umRules(m),cur=umCurrent(),back=u&&!err?umSchedAt(new Date(+u+1000)):null;
   const nm=x=>x.slice(0,4).map(r=>"«"+escHtml(r.name)+"»").join(", ")+(x.length>4?` ${i18n("и ещё")} ${x.length-4}`:"");
@@ -1158,7 +1161,7 @@ function modeSwPaint(){
   document.getElementById("bmBody").innerHTML=`<p>${i18n("Сейчас действует")} «${escHtml(umName(cur))}».${cur?` ${i18n("Он перестанет действовать.")}`:""}</p>
     <p>${!m?i18n("Все правила будут работать по своим условиям."):m.off.all?`${i18n("Режим выключит все правила")} (${l.length}). ${i18n("Новые правила тоже.")}`:`${i18n("Режим выключит")} ${l.length} ${i18n(plural(l.length,"правило|правила|правил"))}: ${nm(l)}. ${i18n("Остальные правила работают по своим условиям.")}`}</p>
     <fieldset class="msw"><legend>${i18n("На сколько")}</legend>${MODE_TERMS.map(([v,t])=>opt(v,t)).join("")}${opt(0,"До времени")}
-      ${w.min?"":`<input type="time" id="mswAt" value="${escHtml(w.at)}" aria-label="${i18n("До какого времени")}" ${onEv("change",["modeSwAt",onEv.value])}>`}</fieldset>
+      ${w.min?"":`<input type="time" id="mswAt" value="${escHtml(w.at)}" aria-label="${i18n("До какого времени")}" ${onEv("blur",["modeSwAt",onEv.value])} ${onEv("keydown",onEv.key("Enter"),["modeSwAt",onEv.value,true])}>`}</fieldset>
     ${err?`<div class="nt err" role="alert">${i18n(err)}</div>`:`<p role="status">${i18n("До")} <b>${schWhenText(u)}</b> ${i18n("действует")} «${escHtml(umName(m))}». ${i18n("Потом действует режим по расписанию")}: «${escHtml(umName(back))}».</p>`}
     <p class="sub">${i18n("Ручной режим действует не больше 8 часов, поэтому забытый режим кончится сам. За 10 минут до конца консоль напомнит и предложит продлить срок.")}</p>`;
   document.getElementById("bmFoot").innerHTML=`<button type="button" class="btn" ${onEv("click",["closeBulkModal"])}>${i18n("Отмена")}</button><button type="button" class="btn pri" ${err?"disabled":""} ${onEv("click",["modeSwGo"])}>${i18n("Включить")}</button>`;
@@ -1287,7 +1290,7 @@ function ruleToggleChain(){ruleEdit(r=>{r.chain=r.chain===false})}
 function ruleSchedBody(r){
   const s=r.sched||{days:[],at:""};
   return`<div class="rl-chips">${RULE_DAYS.map((d,i)=>`<button type="button" class="stchip ${s.days.includes(i+1)?"on":""}" aria-pressed="${s.days.includes(i+1)}" ${onEv("click",["ruleSchedDay",i+1])}><span class="stchip-lab">${i18n(d)}</span></button>`).join("")}</div>
-    <div class="g" style="margin-top:8px"><div><label>${i18n("Время запуска")}</label><input type="time" value="${escHtml(s.at||"")}" ${onEv("change",["ruleSchedAt",onEv.value])}></div></div>
+    <div class="g" style="margin-top:8px"><div><label>${i18n("Время запуска")}</label><input type="time" value="${escHtml(s.at||"")}" ${onEv("blur",["ruleSchedAt",onEv.value])} ${onEv("keydown",onEv.key("Enter"),["ruleSchedAt",onEv.value])}></div></div>
     ${ruleFeat("every")||s.every?`<label class="rl-flag"><input type="checkbox" ${s.every?"checked":""} ${onEv("change",["ruleEveryOn",onEv.checked])}> ${i18n("Повторять с интервалом")}</label>`:""}
     ${s.every?`<div class="rl-foot"><span class="rl-win">${i18n("каждые")} <input type="number" min="1" max="10080" value="${s.every}" aria-label="${i18n("Минут")}" ${onEv("change",["ruleEverySet",onEv.value])}> ${i18n("мин")}</span>
       <label class="rl-flag"><input type="checkbox" ${s.rnd?"checked":""} ${onEv("change",["ruleEveryRnd",onEv.checked])}> ${i18n("в случайный момент интервала")}</label></div>`:""}
@@ -1298,7 +1301,9 @@ function ruleSchedDay(d){
   ruleEdit(r=>{const s=r.sched=r.sched||{days:[],at:"10:00"},i=s.days.indexOf(d);
     if(i<0)s.days.push(d);else s.days.splice(i,1);s.days.sort((a,b)=>a-b)});
 }
-function ruleSchedAt(v){ruleEdit(r=>{r.sched=r.sched||{days:[1],at:v};r.sched.at=v})}
+// Время пишем по уходу из поля и по Enter, а не на каждое change: ruleEdit перерисовывает экран, поле теряет фокус,
+// и человек не может набрать минуты после часов
+function ruleSchedAt(v){if(!v||(curRule()?.sched?.at||"")===v)return;ruleEdit(r=>{r.sched=r.sched||{days:[1],at:v};r.sched.at=v})}
 
 // ── Паспорт ──
 function ruleServerName(id){
@@ -1723,7 +1728,7 @@ onReg({grpAdd,grpDelAsk,grpRename,grpRuleAdd,grpRuleDel,grpRuleSet,hdModeGo,hdMo
   schRedo,schSave,schSetKind,schSetMode,schSetName,schSetView,schShare,schTpl,schTreeToggle,schUndo,schValid,umDlgAll,
   umDlgCk,umDlgKind,umDlgQ,umDlgSave,umList,umOff,umRulesOpen});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
-import {app,CHEV_BTN,dirty,i18n,ic,locName,lu,onEv,onListen,onReg,open,rule,ruleSet,ruleTab,ruleTabSet,
+import {afterPress,app,CHEV_BTN,dirty,i18n,ic,locName,lu,onEv,onListen,onReg,open,rule,ruleSet,ruleTab,ruleTabSet,
   searchMatchCache,sel,tabSet,treeMatchCache,TW_OPEN,TW_SHUT} from "./boot.js";
 import {API,can,domains,handCam,handOf,servers} from "./data-kinds.js";
 import {problemText} from "./schema-forms.js";

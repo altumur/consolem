@@ -1186,6 +1186,34 @@ html[data-theme="light"] .lst-sq:focus-within{border-color:var(--one-editor-bord
 .rl-n{flex:none;min-width:34px;color:var(--mu);font-size:12px;text-transform:lowercase}
 .rl-f{flex:1 1 140px;min-width:0}
 .rl-f input,.rl-f select{width:100%}
+/* Шаг правила: поля команды — своей строкой и сеткой, переключатель — на всю ширину. Копии удержанных записей (F112):
+   блок в хранилище-источнике и свой редактор шага «Забрать записи из другого хранилища» */
+.rl-f.rl-params{flex:1 1 100%}
+.rl-params>.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px 16px;margin:0}
+.rl-params>.g>.ln-sw{grid-column:1/-1;justify-content:flex-start;gap:16px}
+.hc-list{display:flex;flex-direction:column;gap:4px;margin:8px 0}
+.ca-foot.hc-foot{display:flex;flex-wrap:wrap;gap:8px}
+.hc-row{display:grid;grid-template-columns:var(--ic) minmax(0,1fr) auto;align-items:center;gap:8px;cursor:pointer}
+.hc-row small{display:block;font-variant-numeric:tabular-nums}
+.rl-f.hc-step{display:flex;flex-direction:column;gap:12px;flex:1 1 100%;max-width:none}
+.hc-step>*{max-width:960px}
+.hc-row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px 16px}
+.hc-f>label{display:block;margin-bottom:4px}
+.hc-f select,.hc-f input[type=number],.hc-f input[type=datetime-local]{width:100%}
+.hc-depth input{max-width:160px}
+.hc-depth small{display:block;margin-top:4px}
+.hc-step input[type=radio],.hc-step input[type=checkbox]{width:16px;height:16px;min-width:16px;margin:0;padding:0;flex:none;appearance:auto;-webkit-appearance:auto;accent-color:var(--bl)}
+.hc-step label.chk{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hc-step>div>small.sub{display:block;margin-top:4px}
+.hc-seg{display:flex;flex-wrap:wrap;gap:4px 16px}
+.hc-cams{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px 16px;max-height:240px;overflow:auto;scrollbar-gutter:stable;margin-top:8px;padding:8px;border:1px solid var(--ln);border-radius:var(--one-radius-container)}
+.hc-count{margin:4px 0 0;font-variant-numeric:tabular-nums}
+.hc-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:8px}
+.hc-tools .hc-q{flex:1 1 220px;max-width:320px}
+.hc-cams>.hc-none{grid-column:1/-1;margin:0}
+.hc-cams>label[hidden]{display:none}
+.hc-warn{margin:4px 0 0}
+.hc-step>.ln-sw{justify-content:flex-start;gap:16px}
 select:not([multiple]){white-space:nowrap;overflow:hidden}:root select:not([multiple]){padding-right:28px}
 .rl-f:has(>select){flex:1 1 auto;max-width:100%}.rl-f>select{field-sizing:content;min-width:120px}
 .rl-mx summary{cursor:pointer;color:var(--mut,inherit);font-size:12px;white-space:nowrap}
@@ -1415,6 +1443,13 @@ select:not([multiple]){white-space:nowrap;overflow:hidden}:root select:not([mult
 .rl-seg button.on:disabled{background:var(--one-control-disabled);color:var(--one-fg-disabled)}
 .rl-rate{display:flex;align-items:center;gap:6px}
 .rl-rate input{width:80px}
+/* Шаг «Записывать»: строки «События конца» (пункт B11) */
+.rl-endev{flex:1 1 100%;order:9}
+.rl-endev .rl-endh{margin-bottom:4px}
+.rl-endev .rl-end{display:flex;gap:8px;align-items:center;margin:0 0 6px}
+.rl-endev .rl-end-ev{flex:1 1 220px;min-width:0}
+.rl-endev .rl-end-obj{flex:0 1 220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rl-endev .rl-end-foot{display:flex;gap:10px;align-items:center}
 /* Трасса запуска: строка-кнопка раскрывается в событие, проверки и действия. */
 .rl-fr{cursor:pointer}
 .rl-fr:hover td{background:var(--one-control-hover)}
