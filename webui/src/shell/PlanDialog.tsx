@@ -17,6 +17,8 @@ import { applyWithPage, flushPage, tellPageErrors } from "../subsystem/openPage"
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { toast } from "../ui/toasts";
+import { cardFor } from "./cardFor";
+import { CARDS } from "./cards";
 
 /** План: что изменится во всех объектах черновика. Применяет и даёт отменить. */
 export function PlanDialog({ onClose }: { onClose: () => void }) {
@@ -121,6 +123,10 @@ export function PlanDialog({ onClose }: { onClose: () => void }) {
       ) : total ? (
         <>
           <PlanTable units={units} steps={steps} />
+          {units.map(({ unit, rows }) => {
+            const Note = cardFor(system, unit, CARDS)?.PlanNote;
+            return Note && <Note key={unit.uid} unit={unit} rows={rows} />;
+          })}
           <p className="sub" style={{ marginBlock: "10px 0" }}>
             {t("plan.note")}
           </p>

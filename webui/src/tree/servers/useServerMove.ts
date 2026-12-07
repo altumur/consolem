@@ -4,6 +4,7 @@ import { createOperation } from "../../core/api/gen/contract";
 import type { Operation, OperationItemRequest, OperationRequest, Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useProblemText } from "../../core/i18n/useProblemText";
+import { nav } from "../../core/nav/nav";
 import { track } from "../../core/ops/queue";
 import { unallocId } from "../../core/units/group";
 
@@ -34,6 +35,10 @@ export function useServerMove() {
       });
       const title = t(domainId === null ? "server.exclude.title" : "server.accept.title");
       const op = await track(title, started, new Map(servers.map((s) => [s.uid, s.name])));
+      // Найденная камера после приёма — новый объект: открытая карточка прежнего переходит на него
+      const { place, go } = nav.getState();
+      const created = op.items.find((i) => i.targetId === place.node)?.createdId;
+      if (created) go({ ...place, node: created, tab: "gen" });
       const failed = op.items.find((i) => i.state === "fail");
       return { ok: op.ok, reason: failed ? problemText({ code: failed.code ?? "" }) : null };
     } catch (e) {
