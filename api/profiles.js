@@ -264,10 +264,21 @@
   };
   // Шрифты сервера (профиль 1.6, пробел F54): записанное в объекте старше; иначе встроенный сервер отдаёт шрифты Windows
   const SERVER_FONTS = ["Arial", "Segoe UI", "Verdana", "Courier New", "Consolas", "Tahoma", "Times New Roman"];
+  // Самодиагностика сервера (профиль 1.8, пробел A34): записанное в объекте старше; иначе встроенный сервер отдаёт включённую службу
+  // и пять правил Axxon One. Правила встроены в службу, правке не подлежат; действие null — правило только предупреждает
+  const SELF_DIAG_RULES = [
+    { id: "logs-space", name: "Мало места для журналов", when: "Свободное место на системном диске меньше 20 ГБ", action: "Очистить журналы" },
+    { id: "db-space", name: "Мало места для базы событий", when: "Свободное место на диске базы событий меньше 15 ГБ", action: "Удалить старые события" },
+    { id: "archive-frames", name: "Архив не получает кадры", when: "Служба архива не получает кадры", action: "Перезапустить службу архива" },
+    { id: "detector-frames", name: "Детектор не получает кадры", when: "Служба детектора не получает кадры", action: "Перезапустить службу детектора" },
+    { id: "stats-down", name: "Сервер статистики не отвечает", when: "Служба статистики не отвечает", action: "Перезапустить службу статистики" },
+  ];
   const serverFacts = (out, ctx) => {
     const p = Object.assign({}, out.properties), link = (out.status || {}).link;
     if (p.computeDevices === undefined) p.computeDevices = computeOf(p, (out.status || {}).observed, out.uid);
     if (p.fonts === undefined) p.fonts = SERVER_FONTS.slice();
+    if (p.selfDiag === undefined) p.selfDiag = true;
+    if (p.selfDiagRules === undefined) p.selfDiagRules = SELF_DIAG_RULES.map((r) => Object.assign({}, r));
     Object.entries(SERVER_DEFAULT).forEach(([k, v]) => p[k] === undefined && (p[k] = v));
     if (p.hostname === undefined) p.hostname = `SRV-${String(out.uid).slice(1, 8)}`;
     if (p.state === undefined) p.state = link === "offline" ? "noLink" : "active";
