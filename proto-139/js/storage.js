@@ -183,8 +183,8 @@ function camRecDetGo(camId,detId){detSelSet(detId);goTab("det");hwFlashLanding()
 // Полоса «Когда писать» под строкой хранилища: что запускает запись в выбранном режиме
 // Постзапись «По движению» — шаг «Записывать» правила, поля у камеры для неё нет: число секунд читается из правила, правка — в правиле
 function camRecAfterHtml(r){
-  const a=ruleActs(r).find(x=>x.it.action==="record"),n=a&&a.it.after!=null&&a.it.after!==""?+a.it.after:10;
-  return`<span data-rec-after>${i18n("Запись идёт ещё {n} с после конца движения.").replace("{n}",n)}</span> <button type="button" class="lk" ${onEv("click",["ruleGoRule",r.id])}>${i18n("Изменить в правиле")}</button>`;
+  const a=ruleActs(r).find(x=>x.it.action==="record"),n=a&&a.it.after!=null&&a.it.after!==""?+a.it.after:0;   // шага «Ещё после конца» нет — сервер берёт 0
+  return`<span data-rec-after>${n>0?i18n("Запись идёт ещё {n} с после конца движения.").replace("{n}",n):i18n("Запись кончается вместе с движением.")}</span> <button type="button" class="lk" ${onEv("click",["ruleGoRule",r.id])}>${i18n("Изменить в правиле")}</button>`;
 }
 function camRecWhenHtml(n,x){
   const v=x.rec;
@@ -395,6 +395,11 @@ function edgePatch(id,set,done,quiet){
   const st=find(id)?.n;if(!st)return Promise.resolve();
   draftFor(st);
   st.replication={...(st.replication||{}),...set};
+  // Значение, как в сохранённом виде («Все кадры» там, где поля нет): поле возвращается как было, плана и правки нет
+  if("frameSkip" in set){
+    const was=repBaseSnap(st)?.replication?.frameSkip;
+    if(edgeSkipId(was)===edgeSkipId(set.frameSkip)){if(was===undefined)delete st.replication.frameSkip;else st.replication.frameSkip=was}
+  }
   if(sel===id&&cardDraft?.id===id)dirtySet(true);
   if(done)done();
   if(!quiet)toast(i18n("Настройка репликации в плане"));
@@ -1852,20 +1857,27 @@ function rwCardsHtml(n){
   return out.join("");
 }
 function replicaSrcHtml(n,x,i){
-  if(x.rec!=="replica")return repLicNoteHtml(n);
+  if(x.rec!=="replica")return"";
   const can=replicaSources(n,x),gone=x.replicaFrom&&!can.some(s=>s.id===x.replicaFrom);
-  return`<div class="ca-src" data-replica-src${x.main?pfa(n,"replicaFrom"):""}><label>${i18n("Откуда забирать")}</label><select ${onEv("change",["camArchRowSet",`${n.id}`,i,"replicaFrom",onEv.value])}>${gone?`<option value="${escHtml(x.replicaFrom)}" selected>${i18n("источник снят")}</option>`:""}${can.map(s=>`<option value="${escHtml(s.id)}" ${s.id===(x.replicaFrom||"")?"selected":""}>${escHtml(s.name)}</option>`).join("")}</select></div>${replicaWhenHtml(n,x,i)}${repLicNoteHtml(n)}`;
+  return`<div class="ca-src" data-replica-src${x.main?pfa(n,"replicaFrom"):""}><label>${i18n("Откуда забирать")}</label><select ${onEv("change",["camArchRowSet",`${n.id}`,i,"replicaFrom",onEv.value])}>${gone?`<option value="${escHtml(x.replicaFrom)}" selected>${i18n("источник снят")}</option>`:""}${can.map(s=>`<option value="${escHtml(s.id)}" ${s.id===(x.replicaFrom||"")?"selected":""}>${escHtml(s.name)}</option>`).join("")}</select></div>${replicaWhenHtml(n,x,i)}`;
 }
 
 // ── Репликация архивов: когда забирать и лицензия ──
-// Лицензия «Репликация архивов» (licenses[].kind = archiveReplication): строки нет — проверки нет; свободных нет — режим «Репликация»
-// нельзя выбрать, строка, которая уже в этом режиме, остаётся как есть
-function repLicOff(){
-  const r=licenses.find(l=>l.kind==="archiveReplication");
-  return!!r&&r.total!=null&&r.total-(r.used||0)<=0;
+// Лицензия «Репликация архивов» (строка archiveReplication в GET /licenses?domainId=, как у детекторов — licOwnEnsure): строки нет или
+// не прочли — проверки нет; свободных нет — режим «Репликация» нельзя выбрать. Камера, у которой реплика уже сохранена, лицензию занимает:
+// её строки остаются как есть
+function repLicOff(n){
+  const dom=nodeDomainId(n);
+  if(!dom||!can("listLicenses"))return false;
+  const base=repBaseSnap(n);
+  if(base&&camArchs(base).some(o=>o.rec==="replica"))return false;
+  licOwnEnsure(dom);
+  const r=licOwn[dom]?.archiveReplication;
+  return!!r&&r.cap!=null&&r.used>=r.cap&&r.total<=r.owners.length&&!r.owners.includes(n.id);
 }
+// Одна заметка под таблицей хранилищ: лицензии нет, а строка могла бы стать репликой
 function repLicNoteHtml(n){
-  if(!repLicOff())return"";
+  if(!repLicOff(n)||!camArchs(n).some(x=>!x.ro&&replicaSources(n,x).length))return"";
   const go=licPageOn()?` <button type="button" class="lk lk-act" ${onEv("click",["camRepLicGo",`${n.id}`])}>${i18n("Открыть лицензии")}</button>`:"";
   return`<div class="bk-hint" data-rep-lic-no>${i18n("Нет лицензии на репликацию архивов.")}${go}</div>`;
 }
@@ -1875,9 +1887,11 @@ function camRepLicGo(id){
   if(licPageOn())accFlash(()=>[...document.querySelectorAll('#main .hd h1, [data-go="opt:lic"]')]);
 }
 // Строка камеры в этом режиме уже была на сервере? Тогда смена «Когда забирать» удалит записи прошлого периода (Axxon One)
+function repBaseSnap(n){return cardBase&&cardBase.id===n.id?cardBase.snap:TAB_DRAFT.get(n.id)?.base.snap}
+// Та же строка в сохранённом виде камеры: основная — по признаку main, дополнительная — по хранилищу
+function repBaseRow(n,x){const base=repBaseSnap(n);return base&&camArchs(base).find(o=>x.main?o.main:!o.main&&o.arch===x.arch)}
 function repWhenChanged(n,x){
-  const base=cardBase&&cardBase.id===n.id?cardBase.snap:TAB_DRAFT.get(n.id)?.base.snap;
-  const was=base&&camArchs(base).find(o=>o.arch===x.arch);
+  const was=repBaseRow(n,x);
   return!!was&&was.rec==="replica"&&!!was.replicaOnDemand!==!!x.replicaOnDemand;
 }
 function replicaWhenHtml(n,x,i){
@@ -1888,27 +1902,31 @@ function replicaWhenHtml(n,x,i){
   if(!od&&!repWhenChanged(n,x))return sel;
   const warn=repWhenChanged(n,x)?`<div class="nt bk-warn" data-replica-when-warn>${lu("triangle-alert")} ${i18n("После смены режима сервер удалит записи прошлого периода в этом хранилище.")}</div>`:"";
   if(!od)return sel+warn;
-  const emb=!x.replicaFrom,pull=`<button type="button" class="btn s" data-replica-pull ${emb?`disabled data-tip="${i18n("Источник — встроенное хранилище. Период забирают на его вкладке «Репликация».")}"`:""} ${onEv("click",["camPullAsk",`${n.id}`,i])}>${i18n("Забрать период…")}</button>`;
-  return sel+`<div class="bk-hint">${i18n("Сервер забирает записи только по правилу или по кнопке «Забрать период».")}</div>${pull}${emb?`<div class="bk-hint">${i18n("Источник — встроенное хранилище. Период забирают на его вкладке «Репликация».")}</div>`:""}${warn}`;
+  const pull=`<button type="button" class="btn s" data-replica-pull ${onEv("click",["camPullAsk",`${n.id}`,i])}>${i18n("Забрать период…")}</button>`;
+  return sel+`<div class="bk-hint">${i18n("Сервер забирает записи только по правилу или по кнопке «Забрать период».")}</div>${pull}${warn}`;
 }
 // «Забрать период…» у строки «По запросу»: команда replicateFrom хранилища строки, источник — другое хранилище камеры
 function camPullAsk(id,i){
   const n=find(id)?.n,x=n&&camArchs(n)[i];if(!x||!x.replicaFrom)return;
   const pad=v=>String(v).padStart(2,"0"),at=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:00`;
   const to=new Date();to.setMinutes(0,0,0);const from=new Date(+to-3600e3);
-  askConfirm("Забрать период",`<p>${i18n("Сервер заберёт записи камеры из хранилища")} «${escHtml(locName(archById(x.replicaFrom)||{name:x.replicaFrom}))}» ${i18n("в хранилище")} «${escHtml(locName(archById(x.arch)||{name:x.arch}))}».</p>
+  askConfirm("Забрать период",`<p>${i18n("Сервер заберёт записи камеры из хранилища «{from}» в хранилище «{to}».").replace("{from}",escHtml(locName(archById(x.replicaFrom)||{name:x.replicaFrom}))).replace("{to}",escHtml(locName(archById(x.arch)||{name:x.arch})))}</p>
     <div class="er-pull"><label for="cpFrom">${i18n("С")}</label><input id="cpFrom" type="datetime-local" value="${at(from)}"><label for="cpTo">${i18n("По")}</label><input id="cpTo" type="datetime-local" value="${at(to)}"></div>`,
     "","Забрать",()=>camPull(id,x.arch,x.replicaFrom,document.getElementById("cpFrom")?.value,document.getElementById("cpTo")?.value),{html:true});
 }
 // Команда replicateFrom хранилища строки, как «Забрать период» встроенного хранилища (edgePull): запрос, итог — уведомлением
+let camPullBusy=false;
 async function camPull(id,target,source,from,to){
   const a=Date.parse(from),b=Date.parse(to);
   if(!(b>a)){toast(i18n("Конец периода должен быть позже начала."));return}
+  if(camPullBusy)return;
+  camPullBusy=true;
   try{
     const r=await API.post(`/units/${target}/actions/replicateFrom`,{idempotencyKey:opKey(),params:{sourceId:source,cameraIds:[id],from:new Date(a).toISOString(),to:new Date(b).toISOString()}});
     const res=r?.result||{};
-    toast(res.state==="failed"?i18n("Сервер не забрал период: нет связи между серверами."):`${i18n("Сервер забрал период. Камер:")} ${res.cameras??1}.`);
+    toast(res.state!=="failed"?`${i18n("Сервер забрал период. Камер:")} ${res.cameras??1}.`:res.reason==="no_link"?i18n("Сервер не забрал период: нет связи между серверами."):`${i18n("Сервер не забрал период.")}${res.reason?` ${res.reason}`:""}`);
   }catch(e){toast(problemText(e))}
+  finally{camPullBusy=false}
 }
 // Срок, наименьшая глубина и предзапись — свои у каждой записи (как prerecord_sec привязки в Axxon One).
 // Пустой срок — как у хранилища; пустая предзапись дополнительной строки — как у камеры (основного хранилища).
@@ -1921,12 +1939,11 @@ function recDepthHtml(n,x,i,a){
   const inp=(l,k,ph,tip="")=>`<div${x.main&&REC_ROW_F[k]?pfa(n,REC_ROW_F[k]):""}><label>${i18n(l)}</label><input type="number" min="0" value="${x[k]??""}" placeholder="${escHtml(ph)}" ${tip?`data-tip="${escHtml(i18n(tip))}"`:""} data-rec-field="${k}" ${onEv("change",["camArchRowSet",`${n.id}`,i,k,onEv.value])}></div>`;
   const pre=x.rec==="replica"?"":x.main?inp("Предзапись, с","pre","5")
     :inp("Предзапись, с","pre",String(n.pre??5),`${i18n("Если поле пустое, хранилище берёт предзапись основного хранилища:")} ${n.pre??5} ${i18n("с")}`);
-  return`<div class="ca-depth" data-rec-depth>${inp("Срок, дней","retentionDays",a?String(a.days):"")}${inp("Глубина не меньше, дней","minDepthDays","")}${pre}</div><div class="bk-hint" data-rec-ret-hint>${i18n(RETENTION_TIP)}</div>`;
+  return`<div class="ca-depth" data-rec-depth>${inp("Срок, дней","retentionDays",a?String(a.days):"")}${inp("Глубина не меньше, дней","minDepthDays","")}${pre}</div>`;
 }
 function archDaysText(a,x){const d=x.retentionDays??a?.days;return d?d+" "+i18n("дн."):i18n("без ограничения")}
 // Хранилища и запись одной карточкой. Предзапись — в строке хранилища; rest — общие настройки записи камеры (микрофон, заметки)
 function camArchsCardHtml(n,rest=""){
-  if(!licReady&&!licLoaded)licLoad().then(()=>{if(app==="hw")paint()});   // лицензия «Репликация архивов»: без неё режим «Репликация» недоступен
   const list=camArchs(n),used=new Set(list.map(x=>x.arch));
   const free=(n.arch?archRowChoices(n):archChoicesFor(n)).filter(a=>!used.has(a.id));
   const rows=list.map((x,i)=>{
@@ -1937,12 +1954,12 @@ function camArchsCardHtml(n,rest=""){
     return`<tr><td><select ${onEv("change",["camArchRowSet",`${n.id}`,i,"arch",onEv.value])}>${opts.map(o=>`<option value="${o.id}" ${o.id===x.arch?"selected":""}>${escHtml(locName(o))} · ${escHtml(archKindTag(o))}</option>`).join("")}</select>
         ${x.main?`<div class="bk-hint ca-main">${i18n("основное")}${a&&!nodeFieldOff(n,"retentionDays")?` · ${archDaysText(a,x)}`:""}</div>`:`<div class="bk-hint">${a?archDaysText(a,x):""}</div>${chipsHtml(refLabels,x.labels,"camArchRowLabel",`${n.id}`,i)}`}${replicaSrcHtml(n,x,i)}${recDepthHtml(n,x,i,a)}${recStateHtml(x.main?recStateOwn(n,x):x)}</td>
       <td class="ca-fit" data-l="${i18n("Поток")}"${x.main?pfa(n,"stream"):""}><select data-tip="${escHtml(camStreams(n).find(s=>s.id===(x.stream||camStreams(n)[0].id))?.name||"")}" ${onEv("change",["camArchRowSet",`${n.id}`,i,"stream",onEv.value])}>${camStreams(n).filter(s=>x.rec!=="replica"||s.id===replicaStream(n,x,list)).map(s=>`<option value="${escHtml(s.id)}" ${s.id===(x.stream||camStreams(n)[0].id)?"selected":""}>${escHtml(s.name)}</option>`).join("")}</select></td>
-      <td class="ca-fit" data-l="${i18n("Режим записи")}"${x.main?pfa(n,"recordMode"):""}><select data-tip="${escHtml(i18n(recordModeLabel(xv)))}" ${onEv("change",["camArchRowSet",`${n.id}`,i,"rec",onEv.value])}>${recOpts.map(([v,l])=>`<option value="${v}" ${xv===v?"selected":""} ${(v==="replica"&&(!replicaSources(n,x).length||repLicOff()&&xv!=="replica"))||(v==="sched"&&!recSchedules().length&&!can("createSchedule"))?"disabled":""}>${i18n(l)}</option>`).join("")}${x.rec==="none"?`<option value="none" selected>${i18n("Нет")}</option>`:""}</select></td>
+      <td class="ca-fit" data-l="${i18n("Режим записи")}"${x.main?pfa(n,"recordMode"):""}><select data-tip="${escHtml(i18n(recordModeLabel(xv)))}" ${onEv("change",["camArchRowSet",`${n.id}`,i,"rec",onEv.value])}>${recOpts.map(([v,l])=>`<option value="${v}" ${xv===v?"selected":""} ${(v==="replica"&&(!replicaSources(n,x).length||repLicOff(n)&&xv!=="replica"))||(v==="sched"&&!recSchedules().length&&!can("createSchedule"))?"disabled":""}>${i18n(l)}</option>`).join("")}${x.rec==="none"?`<option value="none" selected>${i18n("Нет")}</option>`:""}</select></td>
       <td class="ca-x"><button type="button" class="btn s ca-more" data-tip="${i18n("Ещё")}" aria-label="${escHtml(`${i18n("Ещё")} · ${a?locName(a):x.arch}`)}" aria-haspopup="menu" ${onEv("click",["camArchRowMenu",onEv.el,`${n.id}`,i])}>${lu("ellipsis-vertical",14)}</button></td></tr>${x.main&&nodeFieldOff(n,"recordMode")?"":camRecWhenHtml(n,x)}`;
   }).join("");
   const add=free.length?`<select class="ca-add" ${onEv("change",onEv.ifValue,["camArchRowAdd",n.id,onEv.value])}><option value="">＋ ${i18n("Привязать к хранилищу")}…</option>${free.map(a=>`<option value="${a.id}">${escHtml(locName(a))} · ${escHtml(archKindTag(a))}</option>`).join("")}</select>`
     :`<span class="sub">${i18n(list.length?"Других доступных хранилищ нет":"Доступных хранилищ нет")}</span>`;
-  return card("Хранилища и запись",`${list.length?`<div class="ca-wrap"><table class="ca-tbl"><thead><tr><th>${i18n("Хранилище")}</th><th>${i18n("Поток")}</th><th>${i18n("Режим записи")}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+  return card("Хранилища и запись",`${list.length?`<div class="ca-wrap"><table class="ca-tbl"><thead><tr><th>${i18n("Хранилище")}</th><th>${i18n("Поток")}</th><th>${i18n("Режим записи")}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>${repLicNoteHtml(n)}${list.some(x=>!x.ro)?`<div class="bk-hint" data-rec-ret-hint>${i18n(RETENTION_TIP)}</div>`:""}`
       :`<div class="nt">${i18n("Камера не привязана к хранилищу, поэтому запись не идёт.")}</div>`}
     <div class="ca-foot">${add}</div>${archChoicesNote(n)}${rest?`<div class="ca-set" data-rec-set><div class="ca-set-h">${i18n("Настройки записи")}</div>${rest}</div>`:""}`,`<span class="sub" style="font-weight:400">${list.length}</span>`);
 }
@@ -1981,7 +1998,9 @@ function camArchRowSet(id,i,k,v){
   const row=n.arch&&i===0?n:(n.archx||[])[i-(n.arch?1:0)];if(!row)return;
   const gapsWas=new Set(camRecGaps(n).map(g=>g.k));
   if(k==="replicaFrom"){if(v)row.replicaFrom=v;else delete row.replicaFrom}
-  else if(k==="replicaOnDemand"){if(v==="1")row.replicaOnDemand=true;else if(row.replicaOnDemand!==undefined)row.replicaOnDemand=false}
+  // Назад на «Всегда» — как в сохранённом виде: строки дополнительных записей уходят целиком (нет поля — «Всегда»), у основной
+  // записи сервер держит старое значение, поэтому false нужен, только если там было true
+  else if(k==="replicaOnDemand"){if(v==="1")row.replicaOnDemand=true;else if(row===n&&repBaseRow(n,{main:true})?.replicaOnDemand)row.replicaOnDemand=false;else delete row.replicaOnDemand}
   else if(k==="retentionDays"||k==="minDepthDays"){if(v==="")delete row[k];else row[k]=Math.max(0,Number(v)||0)}
   // Предзапись основного хранилища — preRecordSec камеры (row === n); пустая у дополнительной строки — как у камеры
   else if(k==="pre"){if(v==="")delete row.pre;else row.pre=Math.max(0,Number(v)||0)}   // пустое у камеры — null, как прежнее поле: сервер берёт умолчание
@@ -2016,9 +2035,9 @@ import {bridgeT} from "./subsystem-pages.js";
 import {anMode,arch,ARCH_AUTO_HINT,ARCH_MODE_RU,archAddr,archById,archCameras,archDomainId,archKind,archKindDesc,
   archKindName,archKindTag,archMainOk,archModeOpts,archRowOk,archServer,archSpec,archVols,bindArchServer,camAddArch,
   camArchs,camDropArch,clockText,CLOUD_PROVIDERS,cloudLabel,diskFreeTb,diskUse,domainArchives,fmtTb,gbOf,kindOf,
-  licenses,licLoad,licLoaded,licReady,nodeDomainId,pinCamServer,refArchKinds,ruleActs,rules,scopedDomains,
-  SERVER_DOMAIN,serverArchives,serverDisks,serverPinned,sizeTb,volById,volLabel,volLabelOf,volNum,volSizeMsg,
-  volSizeProblem,volSizeStr,volUnit} from "./system-model.js";
+  nodeDomainId,pinCamServer,refArchKinds,ruleActs,rules,scopedDomains,SERVER_DOMAIN,serverArchives,serverDisks,
+  serverPinned,sizeTb,volById,volLabel,volLabelOf,volNum,volSizeMsg,volSizeProblem,volSizeStr,
+  volUnit} from "./system-model.js";
 import {archStorages,cam,cameraTreeServer,DET_TYPES,domainOf,find,hwIdxDrop,ipsrvOwnerNode,isUnallocated,path,
   refDetKinds,refEvents,refLabels,refStorage,ruleBody,ruleDrop,ruleHistLoad,ruleSave,serverById,srv,unallocDomainOf,
   walk,walkAll} from "./automation-server.js";
@@ -2045,6 +2064,7 @@ import {actDeclared,ACTION_KINDS,refMake,refNodes,RULE_TPL,ruleClone,ruleGoRule,
   ruleTplDeclared,startDeclared} from "./rules.js";
 import {ruleGoApp,schBlank,schById,schDlgOpen,SCHEDS,schEmpty,schText} from "./schedules-modes.js";
 import {ACC_ME,accFlash,accMenuOpen} from "./access-roles.js";
+import {licOwn,licOwnEnsure} from "./system-pages.js";
 import {REC_MODES_ALL,recModesOf} from "./found-filter.js";
 import {paint} from "./paint.js";
 import {busyRefuse} from "./shell.js";
@@ -2056,30 +2076,31 @@ export {addArchive,addVolume,an,AN_STEPS,anArchive,anBarHtml,anBlock,anBlockKind
   archDaysText,archForeignReason,archiveToUnit,archLiveVols,archNewCancel,archObjectFiles,archReach,archRowChoices,
   autoRulesOn,av,avBlock,avClose,avCreate,avDefault,avFootHtml,avList,avNas,avNasPath,avOpen,avPaint,avPath,avPick,
   avSrc,avToPlan,avVol,CAM_REC_START,camArchRowAdd,camArchRowAsk,camArchRowDel,camArchRowMenu,camArchRowSet,
-  camArchsCardHtml,camAutoDets,camIsMotionDet,camMotionDetEnsure,camPull,camPullAsk,camRecActOk,camRecAddHtml,
-  camRecAfterHtml,camRecDetGo,camRecEvOk,camRecFlash,camRecFlashOn,camRecGap,camRecGapHtml,camRecGaps,camRecHit,
-  camRecModeSet,camRecMotionBind,camRecMotionDets,camRecMotionFix,camRecMotionRules,camRecRuleActs,camRecRuleBody,
-  camRecRuleCreate,camRecRuleEnsure,camRecRuleList,camRecRuleName,camRecRuleNew,camRecRuleOk,camRecRulePlanRows,
-  camRecRules,camRecRulesAfter,camRecRulesDrop,camRecRulesHtml,camRecSchedPick,camRecSchOpen,camRecSet,camRecWhenHtml,
-  camReplicaSync,camRepLicGo,cardSteps,CLOUD_REGIONS,createArchive,deleteArchive,deleteVolume,delFilesHtml,
-  delFilesKeep,delFilesQuery,delFilesToast,detKindRu,domainArchKinds,EDGE_RESULT,EDGE_RULE_TPL,EDGE_SKIP_OPTS,
-  EDGE_STATE,EDGE_TYPES,edgeActHits,edgeArchBulk,edgeArchHtml,edgeArchPickAll,edgeArchPickToggle,edgeArchSel,edgeCams,
-  edgeDays,edgeDaysText,edgeEvPend,edgeEvT,edgeFresh,edgeFreshAt,edgeGapText,edgeHm,edgeIsNvr,edgeLeftText,edgeLoad,
-  edgeLoadAll,edgeLoadOwn,edgeLoadRepaint,edgeLoadSet,edgeOfServer,edgeOn,edgeOnEvent,edgeOpen,edgeOwnDone,edgeOwner,
-  edgePatch,edgePeriphText,edgePull,edgeRefresh,edgeRep,edgeRepActs,edgeRepLabel,edgeRulesFor,edgeRulesGo,edgeRulesOn,
-  edgeSkip,edgeSkipId,edgeStat,edgeStatChip,edgeStorage,edgeStorageCardHtml,edgeSummary,edgeTplOk,edgeType,edgeWord,
-  EO_DIMS,EO_STATE,eoDetail,eoFacet,eoFacetClear,eoFacetMore,eoFilt,eoHtml,eoList,eoRepWord,eoRetry,eoRules,eoSel,
-  eoSrv,eoState,FOUND_VOLS,foundAttachText,foundByPath,foundDropErrors,foundEntry,foundLoading,foundOf,foundOn,
-  foundRepaint,foundWait,ipsrvCameras,isoDay,keepFilesOpt,NAS_PATH_RE,nasKey,nasPathBad,nasPathField,nasPathLive,
-  nasPathProblem,nasTakenBy,nasTakenText,protoFirst,protoFound,protoFoundAll,protoFoundLabel,protoFoundNas,
-  protoFoundNote,protoFoundRow,protoFoundWhat,protoLocalEntry,protoNasEntry,protoOtherSrv,protoPathHtml,
-  protoPathLater,protoPathT,protoRecText,protoSrcHtml,protoVolOf,REC_ROW_F,recDepthHtml,recEdge,recMicHtml,
-  recordModeLabel,recRuleOwn,recSchedHtml,recSchedules,renderArchNew,replicaReaches,replicaSources,replicaSrcHtml,
-  replicaStream,replicaWhenHtml,repLicNoteHtml,repLicOff,repWhenChanged,RETENTION_TIP,ruleStepsOn,rw,RW_KEEP,RW_START,
-  rwArchOpts,rwCardsHtml,rwChip,rwClose,rwCommon,rwEd,rwFail,rwFld,rwInp,rwKinds,rwLoad,rwMaskOpts,rwModal,rwOpen,
-  rwOpt,rwReload,rwSave,rwScanDel,rwScanNew,rwSel,rwSet,rwWatchDel,rwWatchEdit,rwWatchToggle,SP,SP_TYPES,spAbs,spAct,
-  spBtn,spBytes,spCancel,spChoose,spClose,spDate,spErrText,spField,spFieldKey,spFocusBack,spHas,spInp,spInto,spIsNet,
-  spJoin,spKey,spLoad,spNameOk,spNetEl,spNetIn,spOpen,spOpenNow,spOpenRow,spPaintAll,spPaintBar,spPaintField,
-  spPaintFoot,spPaintHead,spPaintList,spPaintNet,spPaintSum,spParams,spParentOf,spQ,spQs,spQT,spRefresh,spRow,
-  spRowHtml,spScroll,spSepOf,spServer,spServers,spSet,spShown,spSkeleton,spTarget,spTitle,spType,spUp,spValid,
-  volApply,volDefaults,volDelWhy,volFieldsHtml,volRec,volSavedDisk,volSet,volSpec,volTmp,volToProps,volToUnit};
+  camArchsCardHtml,camAutoDets,camIsMotionDet,camMotionDetEnsure,camPull,camPullAsk,camPullBusy,camRecActOk,
+  camRecAddHtml,camRecAfterHtml,camRecDetGo,camRecEvOk,camRecFlash,camRecFlashOn,camRecGap,camRecGapHtml,camRecGaps,
+  camRecHit,camRecModeSet,camRecMotionBind,camRecMotionDets,camRecMotionFix,camRecMotionRules,camRecRuleActs,
+  camRecRuleBody,camRecRuleCreate,camRecRuleEnsure,camRecRuleList,camRecRuleName,camRecRuleNew,camRecRuleOk,
+  camRecRulePlanRows,camRecRules,camRecRulesAfter,camRecRulesDrop,camRecRulesHtml,camRecSchedPick,camRecSchOpen,
+  camRecSet,camRecWhenHtml,camReplicaSync,camRepLicGo,cardSteps,CLOUD_REGIONS,createArchive,deleteArchive,
+  deleteVolume,delFilesHtml,delFilesKeep,delFilesQuery,delFilesToast,detKindRu,domainArchKinds,EDGE_RESULT,
+  EDGE_RULE_TPL,EDGE_SKIP_OPTS,EDGE_STATE,EDGE_TYPES,edgeActHits,edgeArchBulk,edgeArchHtml,edgeArchPickAll,
+  edgeArchPickToggle,edgeArchSel,edgeCams,edgeDays,edgeDaysText,edgeEvPend,edgeEvT,edgeFresh,edgeFreshAt,edgeGapText,
+  edgeHm,edgeIsNvr,edgeLeftText,edgeLoad,edgeLoadAll,edgeLoadOwn,edgeLoadRepaint,edgeLoadSet,edgeOfServer,edgeOn,
+  edgeOnEvent,edgeOpen,edgeOwnDone,edgeOwner,edgePatch,edgePeriphText,edgePull,edgeRefresh,edgeRep,edgeRepActs,
+  edgeRepLabel,edgeRulesFor,edgeRulesGo,edgeRulesOn,edgeSkip,edgeSkipId,edgeStat,edgeStatChip,edgeStorage,
+  edgeStorageCardHtml,edgeSummary,edgeTplOk,edgeType,edgeWord,EO_DIMS,EO_STATE,eoDetail,eoFacet,eoFacetClear,
+  eoFacetMore,eoFilt,eoHtml,eoList,eoRepWord,eoRetry,eoRules,eoSel,eoSrv,eoState,FOUND_VOLS,foundAttachText,
+  foundByPath,foundDropErrors,foundEntry,foundLoading,foundOf,foundOn,foundRepaint,foundWait,ipsrvCameras,isoDay,
+  keepFilesOpt,NAS_PATH_RE,nasKey,nasPathBad,nasPathField,nasPathLive,nasPathProblem,nasTakenBy,nasTakenText,
+  protoFirst,protoFound,protoFoundAll,protoFoundLabel,protoFoundNas,protoFoundNote,protoFoundRow,protoFoundWhat,
+  protoLocalEntry,protoNasEntry,protoOtherSrv,protoPathHtml,protoPathLater,protoPathT,protoRecText,protoSrcHtml,
+  protoVolOf,REC_ROW_F,recDepthHtml,recEdge,recMicHtml,recordModeLabel,recRuleOwn,recSchedHtml,recSchedules,
+  renderArchNew,repBaseRow,repBaseSnap,replicaReaches,replicaSources,replicaSrcHtml,replicaStream,replicaWhenHtml,
+  repLicNoteHtml,repLicOff,repWhenChanged,RETENTION_TIP,ruleStepsOn,rw,RW_KEEP,RW_START,rwArchOpts,rwCardsHtml,rwChip,
+  rwClose,rwCommon,rwEd,rwFail,rwFld,rwInp,rwKinds,rwLoad,rwMaskOpts,rwModal,rwOpen,rwOpt,rwReload,rwSave,rwScanDel,
+  rwScanNew,rwSel,rwSet,rwWatchDel,rwWatchEdit,rwWatchToggle,SP,SP_TYPES,spAbs,spAct,spBtn,spBytes,spCancel,spChoose,
+  spClose,spDate,spErrText,spField,spFieldKey,spFocusBack,spHas,spInp,spInto,spIsNet,spJoin,spKey,spLoad,spNameOk,
+  spNetEl,spNetIn,spOpen,spOpenNow,spOpenRow,spPaintAll,spPaintBar,spPaintField,spPaintFoot,spPaintHead,spPaintList,
+  spPaintNet,spPaintSum,spParams,spParentOf,spQ,spQs,spQT,spRefresh,spRow,spRowHtml,spScroll,spSepOf,spServer,
+  spServers,spSet,spShown,spSkeleton,spTarget,spTitle,spType,spUp,spValid,volApply,volDefaults,volDelWhy,
+  volFieldsHtml,volRec,volSavedDisk,volSet,volSpec,volTmp,volToProps,volToUnit};

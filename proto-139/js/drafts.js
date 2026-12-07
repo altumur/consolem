@@ -347,13 +347,13 @@ function cardFmt(k,v){
   if(k==="zone"&&!v)return zoneText(v);
   if(k==="enabled")return v===false?i18n("выкл"):i18n("вкл");
   if(k==="writeStopped")return v===true?i18n("вкл"):i18n("выкл");
+  if(k==="replicaOnDemand")return i18n(v?"По запросу":"Всегда");
   if(k==="decimation")return i18n((LAN_DEC.find(d=>d[0]===(v||""))||[v,v])[1]);
   if(v===undefined||v===null||v==="")return"—";
   if(k==="enabled"||k==="enc"||k==="ssl")return v===false?i18n("выкл"):i18n("вкл");
   if(k==="rec")return i18n(recordModeLabel(v));
   if(k==="recordScheduleId")return SCHEDS.find(s=>s.id===v)?.name||String(v);
   if(k==="audioDeviceId")return locName(find(v)?.n||{name:String(v)});
-  if(k==="replicaOnDemand")return i18n(v?"По запросу":"Всегда");
   if(k==="replicaFrom")return v?locName(archById(v)||{name:v}):i18n("Встроенное хранилище");
   if(k==="recordMode")return i18n(v?ARCH_MODE_RU[v]||v:"Авто");
   if(k==="admits")return v===false?i18n("нет"):i18n("да");
