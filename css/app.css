@@ -1443,6 +1443,13 @@ select:not([multiple]){white-space:nowrap;overflow:hidden}:root select:not([mult
 .rl-seg button.on:disabled{background:var(--one-control-disabled);color:var(--one-fg-disabled)}
 .rl-rate{display:flex;align-items:center;gap:6px}
 .rl-rate input{width:80px}
+/* Шаг «Записывать»: строки «События конца» (пункт B11) */
+.rl-endev{flex:1 1 100%;order:9}
+.rl-endev .rl-endh{margin-bottom:4px}
+.rl-endev .rl-end{display:flex;gap:8px;align-items:center;margin:0 0 6px}
+.rl-endev .rl-end-ev{flex:1 1 220px;min-width:0}
+.rl-endev .rl-end-obj{flex:0 1 220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rl-endev .rl-end-foot{display:flex;gap:10px;align-items:center}
 /* Трасса запуска: строка-кнопка раскрывается в событие, проверки и действия. */
 .rl-fr{cursor:pointer}
 .rl-fr:hover td{background:var(--one-control-hover)}

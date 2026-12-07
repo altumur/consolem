@@ -9,7 +9,7 @@
 function gbStr(n){n=Math.max(1,Math.round(Number(n)||0));return n>=1024?fmtTb(n/1024):n+" "+i18n("ГБ")}
 // ── Карточка встроенного хранилища: Метки серверов и тревожные виды ──
 function storageSet(id,k,v){const n=find(id)?.n;if(!n)return;n[k]=k==="size"?gbStr(v):v;setD(true);if(k!=="size")gear()}
-// ── Карточка встроенного хранилища: Прореживание кадров при репликации (ЗАГЛУШКА до контракта: запрос api/requests/2026-11-16-112713Z-mockup-replication-frame-skip-request.md) ──
+// ── Карточка встроенного хранилища: Прореживание кадров при репликации ──
 // Полоса за 4 минуты: 120 делений по 2 секунды, в каждом один опорный кадр. a — все кадры деления, k — только опорный, s — ничего
 function edgeSkipStripHtml(o){
   const cells=[];for(let i=0;i<120;i++){const c=o.n===0?"a":o.n===2||(i*2)%o.n===0?"k":"s";cells.push(`<i class="es-${c}"></i>`)}
@@ -41,8 +41,7 @@ function edgePullCardHtml(st){
 }
 function edgeSkipSet(id,v){
   const st=find(id)?.n;if(!st)return;
-  EDGE_SKIP.set(id,v);gear();
-  toast(`${i18n("Прореживание кадров:")} ${i18n(edgeSkip(st).name).toLowerCase()}`);
+  edgePatch(id,{frameSkip:v==="key"?"keyframes":v},()=>toast(`${i18n("Прореживание кадров:")} ${i18n(edgeSkip(st).name).toLowerCase()}`),true);
 }
 // Хранилища сервера, куда камера может писать: на них сервер и кладёт забранное
 function edgeTargets(owner){
@@ -200,10 +199,9 @@ import {bdg,card} from "../js/export-template.js";
 import {gear} from "../js/card-tabs.js";
 import {actionKind,refMake,RULE_TPL,ruleClone,ruleNewOpen} from "../js/rules.js";
 import {ruleGoApp} from "../js/schedules-modes.js";
-import {EDGE_RULE_TPL,EDGE_SKIP,EDGE_SKIP_OPTS,EDGE_TYPES,edgeActHits,edgeCams,edgeDays,edgeDaysText,edgeFresh,
-  edgeIsNvr,edgeLoadAll,edgeOn,edgeOwner,edgePatch,edgePull,edgeRep,edgeRepActs,edgeRepLabel,edgeRulesFor,edgeRulesOn,
-  edgeSkip,edgeStat,edgeStatChip,edgeSummary,edgeTplOk,edgeType,edgeWord,ipsrvCameras,
-  recordModeLabel} from "../js/storage.js";
+import {EDGE_RULE_TPL,EDGE_SKIP_OPTS,EDGE_TYPES,edgeActHits,edgeCams,edgeDays,edgeDaysText,edgeFresh,edgeIsNvr,
+  edgeLoadAll,edgeOn,edgeOwner,edgePatch,edgePull,edgeRep,edgeRepActs,edgeRepLabel,edgeRulesFor,edgeRulesOn,edgeSkip,
+  edgeStat,edgeStatChip,edgeSummary,edgeTplOk,edgeType,edgeWord,ipsrvCameras,recordModeLabel} from "../js/storage.js";
 export {EDGE_SET_KEY,edgeChecksHtml,edgeExclToggle,edgeFormBase,edgeLegendHtml,edgeNvrCamsHtml,edgePullAsk,
   edgePullCardHtml,edgeRepEditHtml,edgeRepScreenHtml,edgeRuleNew,edgeRulesHtml,edgeSet,edgeSharedHtml,edgeSkipHtml,
   edgeSkipSet,edgeSkipStripHtml,edgeStatusHtml,edgeStripHtml,edgeTabs,edgeTargets,gbStr,storageSet};
