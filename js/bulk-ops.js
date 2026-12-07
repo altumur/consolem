@@ -1,11 +1,10 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Карточка выборки ──────────────────────────────────────────────────────
 let bulkDraft={};
+function bulkDraftSet(v){return bulkDraft=v}
 const BULK_TABS_CAM=[["gen","Подключение"],["vid","Видео"],["rec","Архив"],["det","Детекторы"]];
 const BULK_TABS_ANY=[["gen","Основные"]];
 // Что можно вернуть одним обратным действием: такие правки идут без окна
 // плана и получают «Отменить» в тосте.
-const BULK_REVERSIBLE=new Set(["enabled","folderAdd","folderRemove","rec","pre"]);
 function bulkTabs(nodes){return nodes.length&&nodes.every(n=>handCam(n))?BULK_TABS_CAM:BULK_TABS_ANY}
 function bulkTabFix(t){const tabs=bulkTabs(bulkFieldNodes());return tabs.some(([id])=>id===t)?t:tabs[0][0]}
 // К чему применяется правка. Выборка может быть любой; фильтр — тип,
@@ -33,6 +32,7 @@ function bulkSoloKindsText(nodes){return bulkKinds(nodes.filter(bulkSolo)).map((
 function bulkKinds(nodes){return countBy(nodes,cpKind)}
 const BULK_DIMS=[["kind","Типы",cpKind,kindLabel],["srv","Серверы",n=>serverNameOf(n),x=>x],["model","Модели",n=>modelOf(n)||i18n("модель не указана"),x=>x]];
 let bulkFilt={kind:"",srv:"",model:""},bulkScopeSel="";
+function bulkFiltSet(v){return bulkFilt=v}
 function bulkFiltOn(){return!!(bulkFilt.kind||bulkFilt.srv||bulkFilt.model)}
 function bulkMatch(n,f,skip){return BULK_DIMS.every(([d,,fn])=>d===skip||!f[d]||fn(n)===f[d])}
 function bulkScopeNodes(){
@@ -45,16 +45,16 @@ function bulkScopeNodes(){
   bulkFilt={kind:"",srv:"",model:""};return all;
 }
 // Повторный клик по чипу снимает его; «Все» снимает весь фильтр.
-function bulkFiltSet(patch){
+function bulkFiltPatch(patch){
   bulkScopeNodes();
   const next={...bulkFilt};
   Object.entries(patch).forEach(([d,v])=>{next[d]=next[d]===v&&Object.keys(patch).length===1?"":v});
   if(JSON.stringify(next)===JSON.stringify(bulkFilt))return;
   const had=Object.keys(bulkDraft).length;
-  bulkFilt=next;bulkDraft={};tab=bulkTabFix(tab);gear();
+  bulkFilt=next;bulkDraft={};tabSet(bulkTabFix(tab));gear();
   if(had)toast("Консоль сбросила черновик. Изменение теперь для других объектов");
 }
-function bulkFiltClear(){bulkFiltSet({kind:"",srv:"",model:""})}
+function bulkFiltClear(){bulkFiltPatch({kind:"",srv:"",model:""})}
 function bulkFiltLabel(){
   return BULK_DIMS.filter(([d])=>bulkFilt[d]).map(([d,,,lab])=>lab(bulkFilt[d])).join(" · ");
 }
@@ -101,14 +101,13 @@ function bulkKeepScope(){
   toastAction("bkkeep",`${i18n("В выборке оставлено")}: ${keep.length}`,i18n("Отменить"),()=>{treeSel.clear();was.forEach(([id,c])=>treeSel.add(id,c));afterSelChange(null)},8000);
 }
 function bulkScopeHtml(all){
-  const esc=v=>JSON.stringify(v).replace(/"/g,"&quot;");
   const rows=BULK_DIMS.map(([d,label,fn,lab])=>{
     // Счётчик чипа — сколько их при остальных выбранных фильтрах.
     // Модель есть только у камер и устройств с моделью: реле и службы её не
     // имеют, и чип «модель не указана» был бы про них, а не про модель.
     const ent=countBy(all.filter(n=>bulkMatch(n,bulkFilt,d)&&(d!=="model"||modelOf(n))),fn);
     if(ent.length<2&&!bulkFilt[d])return"";
-    return`<div class="bk-sum-row bk-facet"><span class="bk-facet-l" data-fk="row:${d}">${i18n(label.toLowerCase())}</span>${ent.map(([k,c])=>`<button type="button" data-fk="${d}:${escHtml(k)}" class="stchip bk-chip ${bulkFilt[d]===k?"on":""}" ${onEv("click",["bulkFiltSet",{[d]:k}])}><span class="stchip-lab">${escHtml(lab(k))}</span><span class="stchip-cnt">${c}</span></button>`).join("")}</div>`;
+    return`<div class="bk-sum-row bk-facet"><span class="bk-facet-l" data-fk="row:${d}">${i18n(label.toLowerCase())}</span>${ent.map(([k,c])=>`<button type="button" data-fk="${d}:${escHtml(k)}" class="stchip bk-chip ${bulkFilt[d]===k?"on":""}" ${onEv("click",["bulkFiltPatch",{[d]:k}])}><span class="stchip-lab">${escHtml(lab(k))}</span><span class="stchip-cnt">${c}</span></button>`).join("")}</div>`;
   }).join("");
   // «Применить к» — продолжение фразы: всем отмеченным или их части по типу,
   // серверу, модели. Под чипами — итог: кто получит изменения, кто нет.
@@ -200,8 +199,8 @@ const BULK_UNITS={camera:"камера|камеры|камер",archive:"хра�
   acfa:"контроллер|контроллера|контроллеров"};
 function bulkCardHtml(){
   const sel=bulkSelNodes(),scope=bulkScopeNodes(),nodes=scope.filter(n=>!bulkSolo(n)),st=bulkStats(nodes),tabs=bulkTabs(nodes);
-  if(!tabs.some(([id])=>id===tab))tab=tabs[0][0];
-  bulkLastTab=tab;
+  if(!tabs.some(([id])=>id===tab))tabSet(tabs[0][0]);
+  bulkLastTabSet(tab);
   const tabsH=tabs.map(([id,x])=>`<button class="tab ${tab===id?"on":""}" data-tab="${id}" ${onEv("click",["tabGo",id])}>${i18n(x)}</button>`).join("");
   const allCams=nodes.length>0&&nodes.every(n=>handCam(n));
   const unit=BULK_UNITS[sel[0]?.type]&&sel.every(n=>n.type===sel[0].type)?BULK_UNITS[sel[0].type]:"объект|объекта|объектов";
@@ -293,7 +292,7 @@ function bulkMarkSoloCams(){
   const cams=bulkSoloCams(bulkScopeNodes().filter(bulkSolo));if(!cams.length)return;
   const was=[...treeSel].map(id=>[id,selWhere.get(id)??null]);
   treeSel.clear();cams.forEach(c=>{treeSel.add(c.id);expandTo(c.id)});
-  bulkFilt={kind:"",srv:"",model:""};treeAnchor=cams[0].id;
+  bulkFilt={kind:"",srv:"",model:""};treeAnchorSet(cams[0].id);
   afterSelChange(cams[0].id);
   toastAction("bkcams",`${i18n("Отмечено камер")}: ${cams.length}`,i18n("Отменить"),()=>{treeSel.clear();was.forEach(([id,c])=>treeSel.add(id,c));afterSelChange(null)},8000);
 }
@@ -316,7 +315,7 @@ function bulkExcludeServersRun(list){
     const done=back.filter(b=>res.done.some(r=>r.id===b.s.id));
     done.forEach(({d})=>{open.add(d.id);open.add(unallocId(d.id));resetUnallocDisplay(d.id)});
     treeSel.clear();treeMatchCache.clear();searchMatchCache.clear();
-    sel=list[0].id;afterSelChange(null);paint();
+    selSet(list[0].id);afterSelChange(null);paint();
     if(!done.length){toast(problemText(res.failed[0]?.code));return}
     const mineDone=done.find(b=>b.s.id===ME_SERVER);
     if(mineDone){sessionClosedByExclude(mineDone.s);return}
@@ -400,7 +399,7 @@ function bulkRecHtml(nodes){
 }
 function bulkVidHtml(nodes,st){
   if(st.models.length>1)return card("Видео",`<div class="nt">${i18n("Выбрано моделей")}: ${st.models.length}. ${i18n("Параметры видео доступны, если выбраны камеры одной модели.")}</div>
-    <div class="bk-keep">${st.models.map(([k,c])=>`<button type="button" class="btn s" data-tip="${i18n("Выборка не изменится. Изменение получат только камеры этой модели")}" ${onEv("click",["bulkFiltSet",{kind:"camera",model:k}])}>${i18n("Править только")} ${escHtml(k)} (${c})</button>`).join("")}</div>`);
+    <div class="bk-keep">${st.models.map(([k,c])=>`<button type="button" class="btn s" data-tip="${i18n("Выборка не изменится. Изменение получат только камеры этой модели")}" ${onEv("click",["bulkFiltPatch",{kind:"camera",model:k}])}>${i18n("Править только")} ${escHtml(k)} (${c})</button>`).join("")}</div>`);
   const resD=countBy(nodes,n=>n._f?.["Разрешение"]||"—"),fpsD=countBy(nodes,n=>n._f?.["к/с"]||"—");
   // Варианты — пересечение resOptions выборки; у кого списка нет, тому разрешение вводят руками
   const opts=nodes.every(n=>n.resOptions?.length)?nodes[0].resOptions.filter(o=>nodes.every(n=>n.resOptions.includes(o))):null;
@@ -411,7 +410,7 @@ function bulkDetHtml(nodes,st){
   const kinds=countBy(nodes.flatMap(n=>camDetectors(n).map(d=>d.kind||DET_TYPES[0])),k=>k);
   const have=`<p class="sub">${kinds.length?`${i18n("Есть детекторы")}: ${kinds.map(([k,c])=>`${escHtml(i18n(k))} ×${c}`).join(" · ")}`:i18n("У выбранных камер нет детекторов.")}</p>`;
   if(st.models.length>1)return card("Детекторы",`<div class="nt">${i18n("Выбрано моделей")}: ${st.models.length}. ${i18n("Консоль добавляет детекторы сразу всем камерам одной модели.")}</div>
-    <div class="bk-keep">${st.models.map(([k,c])=>`<button type="button" class="btn s" data-tip="${i18n("Выборка не изменится. Изменение получат только камеры этой модели")}" ${onEv("click",["bulkFiltSet",{kind:"camera",model:k}])}>${i18n("Править только")} ${escHtml(k)} (${c})</button>`).join("")}</div>${have}`);
+    <div class="bk-keep">${st.models.map(([k,c])=>`<button type="button" class="btn s" data-tip="${i18n("Выборка не изменится. Изменение получат только камеры этой модели")}" ${onEv("click",["bulkFiltPatch",{kind:"camera",model:k}])}>${i18n("Править только")} ${escHtml(k)} (${c})</button>`).join("")}</div>${have}`);
   const kind=bulkDraft.addDet||"";
   const missing=kind?nodes.filter(n=>!camDetectors(n).some(d=>(d.kind||DET_TYPES[0])===kind)).length:0;
   return card("Детекторы",`<div class="g">${bkSelect("Добавить детектор всем","addDet",DET_TYPES.map(k=>[k,i18n(k)]),null,kind?`<div class="bk-hint">${i18n("нет у")} ${missing} ${i18n("из")} ${nodes.length} — ${i18n("добавится только им")}</div>`:"")}</div>${have}
@@ -422,8 +421,8 @@ function bulkDetHtml(nodes,st){
 // неотмеченную и отмечал её заново.
 function bulkRemove(id){
   treeSel.delete(id);
-  if(treeAnchor===id)treeAnchor=null;
-  if(sel===id&&treeSel.size)sel=[...treeSel][0];
+  if(treeAnchor===id)treeAnchorSet(null);
+  if(sel===id&&treeSel.size)selSet([...treeSel][0]);
   afterSelChange(null);
 }
 function bulkListCard(nodes){
@@ -438,27 +437,12 @@ function bulkListCard(nodes){
     unit:"объект|объекта|объектов"
   });
 }
-// Одна обратимая правка — строка «Изменится … · Применить» без окна; всё
-// остальное — «Показать план».
-// Всё через план — и правка выборки, и правка одного объекта: свёрнутой
-// строки «сразу, с «Отменить»» больше нет.
-function bulkCollapsible(ch){
-  return false;
-  if(ch.length!==1)return false;
-  const c=ch[0];
-  return(BULK_REVERSIBLE.has(c.key)||c.key.startsWith("p:"))&&!c.note&&!c.ops.some(o=>o.skip)&&!bulkStats(bulkScopeNodes()).offline.length;
-}
+// Всё через план — и правка выборки, и правка одного объекта
 function bulkFootHtml(){
   const ch=bulkChanges(),nodes=bulkFieldNodes();
   const n=ch.reduce((s,c)=>s+c.ops.length,0);
   if(!ch.length)return`<span class="sub bk-foot-text">${i18n("Ничего не изменено. Все поля имеют значение «— не менять —» или «— разные —»")}</span><span class="tfoot-gap"></span>
     <button type="button" class="btn s" disabled>${i18n("Сбросить")}</button><button type="button" class="btn s pri" disabled>${i18n("Показать план")}</button>`;
-  if(bulkCollapsible(ch)){
-    const c=ch[0];
-    return`<span class="sub bk-foot-text">${i18n("Изменится")}: <b>${escHtml(i18n(c.label))}</b> · ${c.ops.length} ${i18n("из")} ${nodes.length} ${i18n(plural(nodes.length,"объекта|объектов|объектов"))} · ${i18n("сразу, с «Отменить»")}</span><span class="tfoot-gap"></span>
-      <button type="button" class="btn s" ${onEv("click",["bulkResetDraft"])}>${i18n("Сбросить")}</button>
-      <button type="button" class="btn s pri" ${onEv("click",["bulkApply",{undo:true}])}>${i18n("Применить")} (${c.ops.length})</button>`;
-  }
   const text=`${i18n("Изменится")}: ${ch.length} ${i18n(plural(ch.length,"параметр|параметра|параметров"))} · ${n} ${i18n(plural(n,"операция|операции|операций"))} ${i18n("у")} ${nodes.length} ${i18n(plural(nodes.length,"объекта|объектов|объектов"))}`;
   return`<span class="sub bk-foot-text">${text}</span><span class="tfoot-gap"></span>
     <button type="button" class="btn s" ${onEv("click",["bulkResetDraft"])}>${i18n("Сбросить")}</button>
@@ -607,6 +591,7 @@ let bulkPlanCh=null;
 function bulkPlanRun(){bulkRun(bulkPlanCh,{undo:true})}
 function bulkPlanOf(ch){bulkPlanCh=ch;bulkShowPlan(ch,null,"closeBulkModal();bulkPlanRun()")}
 let bulkFamSkip=0;
+function bulkFamSkipSet(v){return bulkFamSkip=v}
 function bulkQuick(v){
   bulkFamSkip=0;
   const ch=bulkChanges({enabled:v});
@@ -632,7 +617,7 @@ function bulkFolderMenu(e){
   bulkOpenMenuAt(e.currentTarget,items.join(""));
 }
 function bulkGoTab(t,focusId){
-  tab=t;gear();
+  tabSet(t);gear();
   requestAnimationFrame(()=>{const el=focusId?document.getElementById(focusId):document.querySelector("#main .sc select,#main .sc input");el?.focus()});
 }
 function bulkOpenMenuAt(btn,html){
@@ -715,6 +700,52 @@ function closeBulkModal(){
   if(dc&&!dc.min&&m.classList.contains("open")&&!m.querySelector(".dc-box")){renderDetCreate();return}
   m.classList.remove("open");
 }
-// ── Нужны при загрузке этого файла: перенесены при разрезе (tools/split_map.json). Ниже код не добавлять ──
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({bkPreviewSet,bulkAddToDomain,bulkAddToDomainMenu,bulkExcludeServers,bulkExportCsv,bulkFiltClear,bulkFiltPatch,
+  bulkFolderMenu,bulkGoTab,bulkKeepScope,bulkMarkSoloCams,bulkMenu,bulkPlanRun,bulkQuick,bulkQuickFolder,bulkRemove,
+  bulkRenameDialog,bulkRenameToPlan,bulkResetDraft,bulkSet,closeBulkModal});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {BULK_NAME_TEMPLATES,CHEV_BTN,i18n,ic,LB,locName,onEv,onReg,open,searchMatchCache,sel,selSet,selWhere,tab,
+  tabSet,treeAnchor,treeAnchorSet,treeMatchCache,treeSel} from "./boot.js";
+import {can,canDeleteNode,cardOp,DET_AK_CLASH,detAkClash,detSrvOf,domains,handCam,handOf,inFolders,
+  typeIn} from "./data-kinds.js";
+import {hwApplyServer,hwFullAll,problemText} from "./schema-forms.js";
+import {arch,archServer,bindArchServer,camArchs,devicePool,flatFolders,folderAddDevice,folderById,folderDomain,
+  folderPathName,foldersOfDevice,pinCamServer,srvLicWhy} from "./system-model.js";
+import {askFingerprints,DET_TYPES,domainOf,excludeLossHtml,hwIdxDrop,ipsrvOwnerNode,isUnallocated,resetUnallocDisplay,
+  serversAssign,sessionClosedByExclude,srv,unallocDomainOf,unallocId,withFind} from "./automation-server.js";
+import {domainById} from "./drafts.js";
+import {bulkCanToggle,hasNoSignal} from "./net-poll.js";
+import {askConfirm,closeTreeCtx,crumbTitle,escHtml,mainHd,toast} from "./nav-toasts.js";
+import {domainLabel} from "./tree.js";
+import {treeIconHtml} from "./tree-rows.js";
+import {expandTo} from "./tree-nav.js";
+import {renameWhy,tctxItem,tctxSep,tctxStarIcon} from "./tree-menu.js";
+import {bdg,card,fullCardBtn} from "./export-template.js";
+import {gear} from "./card-tabs.js";
+import {plural} from "./pager.js";
+import {listCard} from "./tables.js";
+import {camDetectors,detOption,kindLabel} from "./folders.js";
+import {DW_ARC_F,DW_ARC_K,dwArcHas,dwArcOf,dwKindOf} from "./detectors.js";
+import {dc,renderDetCreate} from "./detector-wizard.js";
+import {accFlash,ME_SERVER} from "./access-roles.js";
+import {recModes} from "./found-filter.js";
+import {archChoicesFor,archForeignReason,camReplicaSync,recordModeLabel,replicaSources} from "./storage.js";
+import {paint} from "./paint.js";
+import {afterSelChange,bulkLastTabSet,bulkSelKey,bulkSelNodes,SEL_IC,selDescendants} from "./shell.js";
+import {bulkRun,bulkShowPlan} from "./assistant.js";
+import {cpVal,devParams,toastAction} from "./queue.js";
+export {bkHint,bkInput,bkNone,bkPlanHint,bkPlanOne,bkPlanVals,bkPreviewSet,bkSelect,bkSetCls,BULK_DIMS,BULK_SOLO,
+  BULK_SOLO_WHY,BULK_TABS_ANY,BULK_TABS_CAM,BULK_UNITS,bulkAddToDomain,bulkAddToDomainMenu,bulkArcBusy,bulkArcHtml,
+  bulkCanRename,bulkCardHtml,bulkChanges,bulkDetHtml,bulkDraft,bulkDraftSet,bulkExcludeServers,bulkExcludeServersRun,
+  bulkExportCsv,bulkFamSkip,bulkFamSkipSet,bulkFieldNodes,bulkFilt,bulkFiltClear,bulkFiltLabel,bulkFiltOn,
+  bulkFiltPatch,bulkFiltSet,bulkFolderMenu,bulkFootHtml,bulkGenHtml,bulkGoTab,bulkKeepScope,bulkKinds,bulkListCard,
+  bulkMarkSoloCams,bulkMatch,bulkMenu,bulkName,bulkOpenMenuAt,bulkParamsHtml,bulkPlanCh,bulkPlanOf,bulkPlanRun,
+  bulkQuick,bulkQuickFolder,bulkRecHtml,bulkRemove,bulkRenameDialog,bulkRenameToPlan,bulkResetDraft,bulkScopeFlip,
+  bulkScopeHtml,bulkScopeNodes,bulkScopeSel,bulkScopeSnap,bulkSet,bulkSolo,bulkSoloCams,bulkSoloHtml,
+  bulkSoloKindsText,bulkStats,bulkTabFix,bulkTabs,bulkUnallocServers,bulkVidHtml,canCreds,canFolder,closeBulkModal,
+  countBy,cpKind,CREDS_TYPES,downloadText,KIND_PLURAL,mkOp,modelOf,openBulkModal,opFail,paramPut,paramShow,
+  serverNameOf,typeParams};
+// ── Нужны при загрузке этого файла: перенесены при разрезе 2026-12-05. Ниже код не добавлять ──
 // Динамик сервера — служба, динамик камеры — её начинка: это разные устройства.
 function cpKind(n){return handOf(n,"spk")&&n.server?"spk:srv":n.type}

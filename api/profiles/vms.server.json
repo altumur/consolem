@@ -1,6 +1,6 @@
 {
  "id": "vms.server/1",
- "version": "1.7",
+ "version": "1.8",
  "label": "Сервер",
  "owner": "mockup",
  "reviewers": [
@@ -345,6 +345,50 @@
    },
    "meaning": "Шрифты, установленные на сервере. Надписи на кадре камер сервера (`overlayTexts`, `vms.camera/1`) и титры кассы (`overlayFont`, `vms.pos/1`) выбирают шрифт из этого списка. Только чтение. Нет поля — список неизвестен",
    "since": "1.6"
+  },
+  "selfDiag": {
+   "schema": {
+    "type": "boolean",
+    "default": true
+   },
+   "meaning": "«Самодиагностика»: служба самодиагностики сервера включена. Нет поля — включена. Выключенная служба не выполняет действия правил `selfDiagRules`. Правка перезапускать сервер не требует. Пункт A34",
+   "since": "1.8"
+  },
+  "selfDiagRules": {
+   "schema": {
+    "type": "array",
+    "readOnly": true,
+    "items": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "name",
+      "when",
+      "action"
+     ],
+     "properties": {
+      "id": {
+       "type": "string"
+      },
+      "name": {
+       "type": "string"
+      },
+      "when": {
+       "type": "string"
+      },
+      "action": {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     }
+    }
+   },
+   "meaning": "«Правила самодиагностики»: [{id, name, when, action}] — название, условие срабатывания и действие службы; `action` null — правило только предупреждает. Правила встроены в службу, только чтение. Нет поля — список неизвестен",
+   "since": "1.8",
+   "absent": "unsupported"
   }
  },
  "status": {
@@ -479,6 +523,10 @@
   }
  },
  "changes": [
+  {
+   "version": "1.8",
+   "what": "Пункт A34 отчёта против Axxon One: `selfDiag` — служба самодиагностики сервера включена (правится, нет поля — включена) и `selfDiagRules` — встроенные правила службы [{id, name, when, action}], только чтение. Если в объекте полей нет, встроенный сервер отдаёт `selfDiag: true` и пять правил Axxon One (хук `serverFacts` в `api/profiles.js`). Прежние поля, запросы и ответы не менялись: правка без `selfDiag` его не трогает"
+  },
   {
    "version": "1.7",
    "what": "Пробел F81 отчёта против Axxon One: команда вида `files.list` (`POST /units/{uid}/actions/files.list`, право admin, `direct`: только прямым вызовом — не шаг операции и не шаг правила, потому что в параметрах пароль) — папки и файлы на сервере, как их видит служба сервера: корни (диски, у сервера Linux — и «/»), папка по `path`, сетевая папка `\\\\сервер\\папка` с `login` и `password` (пароль сервер не хранит, не отдаёт и не пишет в журнал). Отбор `type`, `extensions`, `q`; страницы `limit` (1–1000, 200) и `cursor` → `nextCursor`, `total`; место `space`. Ошибки: 422 VALIDATION_FAILED, field /params/path, reason format, notFound, notFolder, denied; field /params/extensions, reason format; 422 CONNECTION_FAILED, reason auth (field /params/password) или unreachable; 422 INVALID_CURSOR, field /params/cursor; сервер без связи — 409 DEVICE_OFFLINE, как у любой команды объекта. Нет команды у вида — консоль не показывает выбор папки. Прежние поля и команды не менялись"

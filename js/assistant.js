@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Ассистент ───────────────────────────────────────────────────────────
 // Модель и проверка плана — на бэкенде, здесь только разговор и показ плана. Разговор держит клиент:
 // context возвращается как есть, секреты живут в памяти до конца разговора и никуда не сохраняются.
@@ -6,10 +5,12 @@ if(document.getElementById("learnRefused"))throw new Error("Учебный ре�
 // Прототип 22: разговоров много, asst — открытый сейчас. Ход принадлежит своему разговору: закрытие панели, переход
 // и другой разговор его не снимают. Лента — log плюс живые поля последнего хода.
 let asst=null,asstChats=[],asstDockOpen=false,asstHist=false,asstVariant="auto",asstWidth=400,asstSeq=0,asstLiveWas="",asstScrollEnd=false;
+function asstSet(v){return asst=v}
+function asstChatsSet(v){return asstChats=v}
+function asstHistSet(v){return asstHist=v}
 const ASST_STORE="consolem-proto22-chats",ASST_VAR_KEY="consolem-proto22-pos",ASST_W_KEY="consolem-proto22-width";
 // Меньше этого форма начинает ломаться: «Авто» кладёт панель поверх
 const ASST_FORM_MIN=700,ASST_W_MIN=320,ASST_W_MAX=720;
-const ASST_ICON=lu("message-square");
 const ASST_END=new Set(["question","plan","refused","answer","found","error"]);
 const asstEnds=m=>ASST_END.has(m.type);
 /* ----- Служба ассистента демо-страницы -----
@@ -23,6 +24,8 @@ const ASST_CODE_KEY="consolem-assist-code";
 // Просьба о пароле: и слова просьбы, и ответ на вопрос о пароле — сам пароль
 const ASST_PASS=/парол|(?<![а-яё])пасс(?![а-яё])|секрет|passw|\bpwd\b|secret/i;
 let asstCodeNow=null,asstCodeWanted=false;
+function asstCodeNowSet(v){return asstCodeNow=v}
+function asstCodeWantedSet(v){return asstCodeWanted=v}
 function asstServiceUrl(){return asstServiceUrlOf(location.search,location.hostname,pageMeta,!!window.Tour?.demo)}
 // Адрес службы по адресу страницы, её меткам (meta(name)) и учебному режиму: отдельной функцией, чтобы проверить любой адрес
 function asstServiceUrlOf(search,host,meta,demo){
@@ -47,13 +50,14 @@ function asstCodeDrop(){
 }
 // Кто отвечает в этом окне. off — службы нет, панель как без неё; fixture — снимок только набора demo;
 // nocode — служба просит код, а его нет; stub — посетитель сам ушёл на заглушку; on — служба
-function asstMode(a){
+let asstMode=function(a){
   const url=asstServiceUrl();if(!url)return"off";
   const fx=new URLSearchParams(location.search).get("fixture");
   if(fx&&fx!=="demo"&&window.CONSOLEM_FIXTURES?.[fx])return"fixture";
   if(asstCodeWanted&&!asstCodeGet(url))return"nocode";
   return a?.stub?"stub":"on";
-}
+};
+function asstModeSet(f){return asstMode=f}
 function asstSvcHtml(a,mode){
   // Отвечает модель — обычный случай, отдельной строки нет. Пишется только то, что отличается
   if(mode==="off"||mode==="on"&&!asstCodeGet(asstServiceUrl()))return"";
@@ -144,13 +148,14 @@ async function asstWorld(){
   if(licenses)world.licenses=licenses.items;
   return world;
 }
-async function asstServiceTurn(a,body){
+let asstServiceTurn=async function(a,body){
   const url=asstServiceUrl(),world=await asstWorld();
   if(a.abort.signal.aborted)throw{name:"AbortError"};
   // Вид объекта плана и отбора — по снимку: подписи полей и команд берутся из описания вида, даже пока дерево его не дочитало
   a.unitKinds=new Map(world.units.map(u=>[u.uid,u.kind]));
   await ConsolemApi.assistTurn(url,asstCodeGet(url),{...body,world},m=>asstEvent(a,m),{ends:asstEnds,signal:a.abort.signal});
-}
+};
+function asstServiceTurnSet(f){return asstServiceTurn=f}
 // Отбор ассистента (found): дерево показывает отобранное тегом над деревом, условия словами. Ничего не пишет.
 // ids — список готов; filter — AssistFoundFilter, фильтры GET /units, форма листает их сама. Выбрать разом — для групповой правки
 function asstFoundToTree(m){
@@ -179,8 +184,8 @@ async function asstFoundPick(){
   try{await hwEnsure(ids)}catch(e){toast(problemText(e));return}
   if(asst!==a)return;
   treeSel.clear();ids.forEach(id=>find(id)&&treeSel.add(id));
-  selMode=treeSel.size>1;bulkPeek=false;treeAnchor=ids[0];
-  if(treeSel.size===1){tab=tabOpen(find(ids[0])?.n);sel=ids[0]}
+  selModeSet(treeSel.size>1);bulkPeekSet(false);treeAnchorSet(ids[0]);
+  if(treeSel.size===1){tabSet(tabOpen(find(ids[0])?.n));selSet(ids[0])}
   aside();gear();
   toast(`${i18n("Отмечено")}: ${treeSel.size}`);
 }
@@ -277,7 +282,7 @@ function asstOutside(e){
   // Фокус не уводим на кнопку шапки: он уходит туда, куда кликнули
   asstDockOpen=false;asstHist=false;asstRender();
 }
-document.addEventListener("pointerdown",asstOutside,true);
+onListen(import.meta.url,document,"pointerdown",asstOutside,true);
 // Закрытие только прячет панель: разговор и ход живут
 function asstClose(){
   asstDockOpen=false;asstHist=false;
@@ -436,7 +441,7 @@ function asstHeadSync(){
   const un=asstChats.filter(c=>c.unread&&!c.busy),st=un.map(c=>asstState(c)[0]);
   const run=asstChats.filter(c=>c.busy).length;
   const[cls,word]=st.includes("wait")?["wait","Ждёт ответа"]:st.includes("err")?["err","Ошибка ассистента"]:st.includes("ready")?["ready",un.length>1?`Готовы ответы: ${un.length}`:"Готов ответ"]:run?["run","Отвечает…"]:["","Ассистент"];
-  const label=i18n(word),html=`${cls==="run"?`<i class="asst-spin" aria-hidden="true"></i>`:ASST_ICON}<span>${escHtml(label)}</span>`;
+  const label=i18n(word),html=`${cls==="run"?`<i class="asst-spin" aria-hidden="true"></i>`:lu("message-square")}<span>${escHtml(label)}</span>`;
   if(b._h!==html){b.innerHTML=html;b._h=html}
   b.className=`hd-asst ${cls}`;
   b.setAttribute("aria-expanded",String(asstDockOpen));
@@ -656,11 +661,12 @@ function promptsDrop(){
   PROMPT.gone.clear();PROMPT.sent.clear();
   promptsRender();
 }
-function promptEvent(m){
+let promptEvent=function(m){
   if(!can("listRulePrompts"))return;
   if(m.type==="prompt.opened")promptsLoad();
   if(m.type==="prompt.closed")promptGone(m.entityId,m.payload||{});
-}
+};
+function promptEventSet(f){return promptEvent=f}
 function promptClosedWord(p,x,mine){
   const ans=x.answer?i18n(PROMPT_WORD[x.answer]||x.answer):"";
   if(x.reason==="answered")return mine?`${i18n("Ответ принят")}: ${ans}`:`${i18n("Ответил другой оператор")}${x.by?` (${x.by})`:""}: ${ans}`;
@@ -733,7 +739,6 @@ const RULE_WRITE_DEF={enabled:true,logOnly:false,logOnlySince:null,start:"event"
 const ASST_DOOR={scenarios:"/rules",schedules:"/schedules"};
 const ASST_ONLY_NEW="План только создаёт расписание. Изменений нет";
 const ASST_TABLE={scenarios:["Новое правило","Правило"],schedules:["Новое расписание","Расписание"]};
-const asstOmit=(o,...k)=>Object.fromEntries(Object.entries(o).filter(([x])=>!k.includes(x)));
 // День записи в поясе системы: logOnlySince — дата, момент записи в поле не помещается
 const asstDay=iso=>localStamp(iso).slice(0,10);
 // Новое правило: включённое — только наблюдает, что бы ни пришло в плане; просили выключенным — выключенное
@@ -1064,11 +1069,11 @@ function asstPlanToTree(a,p,fromLink){
   asstPickSet({ids,total:ids.length,src:p,loaded:()=>{
     if(a.plan!==p)return;
     treeSel.clear();ids.forEach(id=>treeSel.add(id));
-    selMode=true;bulkPeek=false;bulkFilt={kind:"",srv:"",model:""};
+    selModeSet(true);bulkPeekSet(false);bulkFiltSet({kind:"",srv:"",model:""});
     // Черновик этого плана уже есть — с правками человека он остаётся
-    if(bulkDraft.planOf!==p)bulkDraft={plan,planVer:ver,planOf:p};
-    if(ids[0]){treeAnchor=ids[0];ids.forEach(id=>find(id)&&expandTo(id))}
-    tab=["rec","pre","arch"].some(k=>plan[k])&&bulkTabs(bulkFieldNodes()).some(([t])=>t==="rec")?"rec":"gen";
+    if(bulkDraft.planOf!==p)bulkDraftSet({plan,planVer:ver,planOf:p});
+    if(ids[0]){treeAnchorSet(ids[0]);ids.forEach(id=>find(id)&&expandTo(id))}
+    tabSet(["rec","pre","arch"].some(k=>plan[k])&&bulkTabs(bulkFieldNodes()).some(([t])=>t==="rec")?"rec":"gen");
     aside();gear();
     // Записи дочитаны: подписи полей плана — по их видам
     asstRender();
@@ -1157,6 +1162,8 @@ function bulkShowPlan(chIn,nodesIn,applyJs,backJs){
     `<button type="button" class="btn" ${onEv("click",backJs||["closeBulkModal"])}>${i18n("Назад")}</button><button type="button" class="btn pri" ${onEv("click",applyJs||[["closeBulkModal"],["bulkApply"]])} ${total?"":"disabled"}>${i18n("Применить")} (${total})</button>`,"bbox-wide");
 }
 let bq=null,bqTimer=null;
+function bqTimerSet(v){return bqTimer=v}
+function bqSet(v){return bq=v}
 function bulkApply(opts){
   const ch=bulkChanges();
   if(!ch.length){toast("Нечего применять");return}
@@ -1164,7 +1171,7 @@ function bulkApply(opts){
   // Версии плана ассистента: объект, изменённый после плана, — обычный отказ версии
   const p=bulkDraft.planOf;
   bulkRun(ch,Object.assign({},opts,bulkDraft.planVer?{ver:bulkDraft.planVer}:{}));
-  bulkDraft={};
+  bulkDraftSet({});
   if(p)asstPlanDone(p);
   gear();
 }
@@ -1235,3 +1242,57 @@ function bulkRun(ch,opts,nodesIn){
   // Все шаги ничего не меняют — серверу нечего делать, очередь браузера их просто отметит
   startQueue(steps,title,opts);
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({asstAgain,asstApply,asstBack,asstCancel,asstClose,asstCodeApply,asstCodeForget,asstCodeInput,asstCodeKey,
+  asstDecline,asstExample,asstExportOpen,asstFileDrop,asstFilePicked,asstFilePress,asstFoundOpen,asstFoundPick,
+  asstHistToggle,asstInput,asstKey,asstMicPress,asstNewPress,asstPlanOpen,asstSecret,asstSecretAdd,asstSendText,
+  asstSwitch,asstToggle,asstToStub,asstVariantSet,bulkApply,bulkShowPlan,promptAnswer,promptClosePress,
+  promptPanelToggle,promptSoundToggle});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,i18n,lu,onEv,onListen,onReg,role,rule,searchMatchCache,selSet,tabSet,treeAnchorSet,treeMatchCache,treeSel,
+  uiLang} from "./boot.js";
+import {API,can,canWrite,handScreen,hwVer,kindHasProp,kindProps,KINDS,LIM,nodeKind,opItems,opTarget,pageMeta,
+  propLabel,servers,sfEnumText,textOf} from "./data-kinds.js";
+import {hwEnsure,hwFullAll,nodeCreate,problemText} from "./schema-forms.js";
+import {flatFolders,licenses,rules} from "./system-model.js";
+import {find,path,ruleContentNode,schNode} from "./automation-server.js";
+import {CARD_SKIP,cardClone,cardFolders,cardRestoreNode} from "./drafts.js";
+import {aside,askConfirm,clearTreeQ,escHtml,goClose,toast} from "./nav-toasts.js";
+import {asstPick,asstPickSet,asstPickShown,fs,hwFlashLanding} from "./tree.js";
+import {expandTo} from "./tree-nav.js";
+import {renameWhy} from "./tree-menu.js";
+import {learnMins,learnParse,learnShown} from "./learn.js";
+import {gear,tabOpen} from "./card-tabs.js";
+import {plural} from "./pager.js";
+import {expChk,expFromAssist,expShown,tlClock,tlDate} from "./video.js";
+import {ruleDiffOf,ruleSummary} from "./rules.js";
+import {SCHEDS,schText} from "./schedules-modes.js";
+import {accRoles,localStamp} from "./access-roles.js";
+import {ws} from "./journal.js";
+import {bulkPeekSet,busyIds,selModeSet} from "./shell.js";
+import {bulkChanges,bulkDraft,bulkDraftSet,bulkFieldNodes,bulkFiltSet,bulkScopeNodes,bulkStats,bulkTabs,openBulkModal,
+  serverNameOf} from "./bulk-ops.js";
+import {apiQueue,hwKeyToApi,isApiDevice,isApiTarget,keyToApi,opKey,pendingDelHas,startQueue} from "./queue.js";
+export {asst,ASST_CODE_KEY,ASST_DOOR,ASST_DRAFT,ASST_END,ASST_FILE_MAX,ASST_FILE_MB,ASST_FLY_MS,ASST_FORM_MIN,
+  ASST_MIC_ERR,ASST_ONLY_NEW,ASST_PASS,ASST_STORE,ASST_TABLE,ASST_TOP,ASST_VAR_KEY,ASST_W_KEY,ASST_W_MAX,ASST_W_MIN,
+  asstActionText,asstActsHtml,asstAgain,asstApply,asstBack,asstCancel,asstChats,asstChatsSet,asstClose,asstCodeApply,
+  asstCoded,asstCodeDrop,asstCodeForget,asstCodeGet,asstCodeInput,asstCodeKey,asstCodeNow,asstCodeNowSet,asstCodeSave,
+  asstCodeWanted,asstCodeWantedSet,asstDay,asstDecline,asstDockOpen,asstDown,asstDraftEdits,asstDropInit,asstEnds,
+  asstEvent,asstExample,asstExportHtml,asstExportLanding,asstExportOpen,asstField,asstFieldText,asstFileAdd,
+  asstFileDrop,asstFilePicked,asstFilePress,asstFilesHtml,asstFileSize,asstFly,asstFlyEnd,asstFlyFrom,asstFlyText,
+  asstFocusBack,asstFoundCount,asstFoundHtml,asstFoundOpen,asstFoundPick,asstFoundToTree,asstFromSearch,asstGripInit,
+  asstHeadHtml,asstHeadSync,asstHist,asstHistHtml,asstHistSet,asstHistToggle,asstHoldSecret,asstInput,asstItemHtml,
+  asstKey,asstLayout,asstLearnHtml,asstLearnLinks,asstLiveItems,asstLiveWas,asstLoad,asstMic,asstMicBtnHtml,
+  asstMicCtor,asstMicDrop,asstMicOn,asstMicPress,asstMicStart,asstMicStop,asstMode,asstModeChanged,asstModeSet,
+  asstNewChat,asstNewPress,asstNewRule,asstOpen,asstOutside,asstPlanDone,asstPlanDraft,asstPlanDrop,asstPlanHtml,
+  asstPlanOpen,asstPlanToTree,asstPlanTreeNote,asstPos,asstPreferred,asstRefsOf,asstRefsPut,asstRender,asstResultHtml,
+  asstRulesApply,asstRulesHtml,asstRulesLoad,asstRulesViews,asstRuleView,asstSave,asstScrollEnd,asstSecret,
+  asstSecretAdd,asstSeen,asstSend,asstSendText,asstSeq,asstServiceError,asstServiceFail,asstServiceTurn,
+  asstServiceTurnSet,asstServiceUrl,asstServiceUrlOf,asstSet,asstSetHtml,asstState,asstSvcHtml,asstSwitch,
+  asstThreadHtml,asstToExport,asstToggle,asstToStub,asstUnitKind,asstVal,asstValText,asstVariant,asstVariantSet,
+  asstWhen,asstWhenAt,asstWidth,asstWidthClamp,asstWidthSet,asstWorld,asstWriteBody,bq,bqSet,bqTimer,bqTimerSet,
+  bulkApply,bulkBusyGuard,bulkRun,bulkShowPlan,learnResolve,opsToItems,PROMPT,PROMPT_SOUND_KEY,PROMPT_WORD,
+  promptAnswer,promptBeep,promptClock,promptClosedWord,promptClosePress,promptDrop,promptEvent,promptEventSet,
+  promptGone,promptLeft,promptLeftText,promptNote,promptNow,promptPanel,promptPanelToggle,promptRefused,
+  promptRoleName,promptRowHtml,promptRuleName,promptsDrop,promptsLoad,promptsMount,promptSoundToggle,promptsRender,
+  promptText,promptTick,promptTicker,promptTitle,RULE_WRITE,RULE_WRITE_DEF};

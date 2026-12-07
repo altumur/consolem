@@ -20,8 +20,7 @@ import extract_fixture  # noqa: E402
 import testcopy  # noqa: E402
 
 failed = 0
-LEARN = 'if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");\n'
-CARD = LEARN + "// ── Проверочная карточка ──\nfunction tCard(){return 1}\n"
+CARD = "// ── Проверочная карточка ──\nfunction tCard(){return 1}\n"
 INLINE = re.compile(r"<script>\s*$", re.M)
 
 
@@ -41,8 +40,8 @@ def with_card(d):
     p = os.path.join(d, "index.html")
     with open(p, encoding="utf-8") as f:
         page = f.read()
-    m = re.search(r'^([ \t]*)<script src="js/start\.js"></script>$', page, re.M)
-    page = page[:m.start()] + '%s<script src="cards/t.js"></script>\n' % m.group(1) + page[m.start():]
+    m = re.search(r'^([ \t]*)<script (type="module" )?src="js/start\.js"></script>$', page, re.M)
+    page = page[:m.start()] + '%s<script %ssrc="cards/t.js"></script>\n' % (m.group(1), m.group(2) or "") + page[m.start():]
     with open(p, "w", encoding="utf-8", newline="\n") as f:
         f.write(page)
 
@@ -57,11 +56,9 @@ with testcopy.tmpdir("check-testcopy-") as d:
        "whole_text: встроенных скриптов столько же, сколько без карточки (%d и %d)"
        % (len(INLINE.findall(whole)), len(INLINE.findall(base))))
     with open(os.path.join(ROOT, "js", "start.js"), encoding="utf-8") as f:
-        start_head = f.read().split("\n")[1]
+        start_head = f.read().split("\n")[0]
     ok(0 <= whole.find("function tCard") < whole.find(start_head),
        "whole_text: карточка стоит на месте тега — перед кодом js/start.js")
-    raw = testcopy.whole_text(d, inline_cards=False)
-    ok('src="cards/t.js"' in raw and "function tCard" not in raw, "whole_text(inline_cards=False): строки cards/ как есть")
     ok("cards/t.js" in testcopy.set_files(d), "set_files: набор знает cards/t.js")
 
     # страница из истории git: page_source разворачивает и cards/

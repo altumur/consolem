@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Очередь на сервере ─────────────────────────────────────────────────────
 // План карточки устройства уходит на сервер одной операцией (POST /operations):
 // шаги выполняет сервер, ход приходит в поток событий, «Отменить оставшееся»,
@@ -113,12 +112,13 @@ function keyToApi(node,key,v){
   return{[k]:apiVal(k,v)};
 }
 // Шаги операции «Применить»: строки карточки, затем шаги моста страницы (r.bridge) — в конце, без проверок строк карточки
-function cardApiItems(n,d){
+let cardApiItems=function(n,d){
   const own=d.filter(r=>!r.bridge),br=bridgeApiItems(d);
   if(!br.length)return cardApiItemsOwn(n,d);
   const items=own.length?cardApiItemsOwn(n,own):[];
   return items?[...items,...br]:null;
-}
+};
+function cardApiItemsSet(f){return cardApiItems=f}
 // Строки плана с общим merge (кнопки пульта) — один шаг операции: сервер проверяет карту целиком, и обмен кнопками
 // не застревает на половине. Ход шага приходит первой из этих строк (ведущей), остальные берут её итог (apiOps)
 function planMergeLead(r,d){
@@ -190,7 +190,7 @@ let opEarly=[];
 const opWait=new Map();
 // Шаг с o.call — отдельный запрос (не шаг операции): очередь выполняет такие шаги по одному до операции, итог каждого — в
 // его строке. Очередь занята с первого шага, поэтому другая операция не начнётся между ними. call=null — операции нет
-function apiQueue(steps,title,opts,call,apiOps,noopOps){
+let apiQueue=function(steps,title,opts,call,apiOps,noopOps){
   startQueue(steps,title,Object.assign({},opts,{api:"pending"}));
   const q=bq;if(!q||q.api!=="pending")return;
   q.apiCall=call;
@@ -219,7 +219,8 @@ function apiQueue(steps,title,opts,call,apiOps,noopOps){
     return;
   }
   apiQueueCall(q,call);
-}
+};
+function apiQueueSet(f){return apiQueue=f}
 function apiQueueCall(q,call){
   opEarly=[];
   call().then(op=>{q.api=op.id;const early=opEarly;opEarly=[];early.forEach(opOnEvent);if(q.cancelled&&!q.finished&&bq===q)apiQueueOp("cancel").catch(e=>toast(problemText(e)))}).catch(e=>{
@@ -249,7 +250,7 @@ function opOnEvent(m){
     if(it.rules?.length)(bq.rules||(bq.rules=[])).push(...it.rules);
     // Шаг create создал устройство — в кэш, как только сервер его отдаст
     // Выбранный в карточке новый детектор остаётся выбранным и под id сервера
-    if(it.createdId)API.get(`/units/${it.createdId}`).then(u=>{hwAddUnits([u]);if(o.tempId&&detSel===o.tempId){detSel=u.uid;if(app==="hw")gear()}if(o.dwTemp&&dw.subSel===o.dwTemp){dw.subSel=u.uid;if(app==="hw")gear()}renderTreeSoon()}).catch(()=>{});
+    if(it.createdId)API.get(`/units/${it.createdId}`).then(u=>{hwAddUnits([u]);if(o.tempId&&detSel===o.tempId){detSelSet(u.uid);if(app==="hw")gear()}if(o.dwTemp&&dw.subSel===o.dwTemp){dw.subSel=u.uid;if(app==="hw")gear()}renderTreeSoon()}).catch(()=>{});
     if(it.state==="ok"){o.state="ok";o.msg="";bq.ok++}
     else if(problemKept(it)){o.state="ok";o.kept=true;o.msg=i18n("Принято, применится");bq.ok++;keptNote(it.targetId)}
     else{o.state="fail";o.msg=foundAttachText({field:it.field||it.params?.field,params:it.params})||problemText(it.code,o.n);bq.fail++}
@@ -267,7 +268,7 @@ function apiQueueOp(path){return API.post(`/operations/${bq.api}/${path}`)}
 function startQueue(steps,title,opts){
   if(bq&&!bq.finished){toast("Групповая операция уже выполняется");return}
   const total=steps.reduce((s,x)=>s+x.ops.filter(o=>!o.done).length,0);
-  bq={steps,title,total,done:0,ok:0,fail:0,skipped:steps.reduce((s,x)=>s+x.ops.filter(o=>o.done).length,0),cancelled:false,finished:false,cur:"",started:Date.now(),undo:!!opts?.undo,quiet:!!opts?.undo,api:opts?.api||null,afterOk:opts?.afterOk||null,afterBad:opts?.afterBad||null};
+  bqSet({steps,title,total,done:0,ok:0,fail:0,skipped:steps.reduce((s,x)=>s+x.ops.filter(o=>o.done).length,0),cancelled:false,finished:false,cur:"",started:Date.now(),undo:!!opts?.undo,quiet:!!opts?.undo,api:opts?.api||null,afterOk:opts?.afterOk||null,afterBad:opts?.afterBad||null});
   // Открытая карточка занятого объекта показывает пометку и закрывает «Показать план»
   if(sel&&busyIds().has(sel)&&(app==="hw"||app==="dev"||app==="srvs"))gear();
   if(bq.api){const o=queueNext();if(o){o.o.state="run";bq.cur=o.s.label}renderRailStatus();renderTree();return}
@@ -281,14 +282,14 @@ function queueNext(){
 }
 function queueTick(){
   ruleIdxDrop();
-  clearTimeout(bqTimer);bqTimer=null;
+  clearTimeout(bqTimer);bqTimerSet(null);
   if(!bq||bq.finished)return;
   const nx=queueNext();
   if(!nx||bq.cancelled){queueFinish();return}
   const{s,o}=nx;
   bq.cur=s.label;
   o.state="run";renderRailStatus();syncQueueModal();
-  bqTimer=setTimeout(()=>{
+  bqTimerSet(setTimeout(()=>{
     if(!bq)return;
     const fail=opFail(o.n,o.kind);
     if(fail&&!(o.retry&&fail.transient&&Math.random()<0.7)){o.state="fail";o.msg=fail.msg;o.transient=!!fail.transient;bq.fail++}
@@ -297,7 +298,7 @@ function queueTick(){
     treeMatchCache.clear();searchMatchCache.clear();
     renderTreeSoon();renderRailStatus();syncQueueModal();
     queueTick();
-  },90+Math.random()*140);
+  },90+Math.random()*140));
 }
 function queueCancel(){
   if(!bq||bq.finished)return;
@@ -331,7 +332,7 @@ function queueFinish(){
       // Откат на сервере — обратная операция: объекты возвращаются к «до»
       if(q.api){
         API.post(`/operations/${q.api}/revert`).then(op=>opFollow(op,p=>{
-          if(bq===q)bq=null;
+          if(bq===q)bqSet(null);
           treeMatchCache.clear();searchMatchCache.clear();renderRailStatus();paint();
           opRevertToast(op.id,p);
           q.afterUndo?.();   // отмена переноса: строка мигает на прежнем месте
@@ -340,7 +341,7 @@ function queueFinish(){
       }
       let k=0;q.steps.forEach(s=>s.ops.forEach(o=>{if(o.state==="ok"&&o.undo){try{o.undo();k++}catch(e){}}}));
       treeMatchCache.clear();searchMatchCache.clear();
-      if(bq===q)bq=null;
+      if(bq===q)bqSet(null);
       renderRailStatus();paint();
       toast(`${i18n("Возвращено")}: ${k}`);
     },10000);
@@ -355,7 +356,7 @@ function queueRulesRead(q){
     if(bq===q&&document.querySelector("#bmodal.open .bk-chips"))syncReport();
   }).catch(()=>{});
 }
-function queueDismiss(){if(bq&&bq.finished){bq=null;renderRailStatus()}}
+function queueDismiss(){if(bq&&bq.finished){bqSet(null);renderRailStatus()}}
 function railStatusHtml(){
   if(!bq)return"";
   const pct=bq.total?Math.round(bq.done/bq.total*100):100;
@@ -475,7 +476,7 @@ function retryFailed(){
   // Отменённый шаг повтор не берёт: шаг после очереди (правило после операции) тогда не выполняется
   const was=q0.steps.some(s=>s.ops.some(o=>o.state==="cancel"))?null:q0.afterOk,afterOk=()=>{was?.();Promise.resolve(q0.recDrop).then(rows=>{if(rows?.length)camRecRulesAfter(rows)})};
   const opts={afterOk,afterBad:id==="pending"?q0.afterBad:null};
-  bq=null;
+  bqSet(null);
   if(id||[...copy.keys()].some(o=>o.call)){apiQueue(steps,title+` · ${i18n("повтор")}`,opts,call,srv);openQueueModal();return}
   startQueue(steps,title+` · ${i18n("повтор")}`,opts);
   openQueueModal();
@@ -485,7 +486,7 @@ function showReportInTree(){
   const ids=reportRows().filter(reportMatch).map(r=>r.o.n.id);
   closeBulkModal();
   treeSel.clear();ids.forEach(id=>{if(find(id))treeSel.add(id)});
-  selMode=true;
+  selModeSet(true);
   ids.forEach(id=>expandTo(id));
   afterSelChange(ids[0]);
 }
@@ -499,6 +500,8 @@ function saveReportCsv(){
 // Удаление уходит на сервер, поэтому вместо undo — отсчёт: объекты помечены,
 // в тосте «Отменить», пока курсор на тосте — отсчёт стоит.
 const pendingDel=new Map();let pendingSeq=0,pendingTicker=null;
+function pendingTickerSet(v){return pendingTicker=v}
+function pendingSeqSet(v){return pendingSeq=v}
 function pendingOf(id){for(const[k,p]of pendingDel)if(p.ids.includes(id))return p;return null}
 function pendingDelHas(id){return!!pendingOf(id)}
 function pendingLeft(p){return Math.max(0,Math.ceil((p.paused?p.left:p.deadline-Date.now())/1000))}
@@ -509,7 +512,7 @@ function delRefuse(id){
 }
 function pendDelNoteHtml(n){
   const p=pendingOf(n.id);if(!p)return"";
-  const k=typeof draftCount==="function"?draftCount(n.id):0;
+  const k=draftCount(n.id);
   return`<div class="nt bk-warn pend-del-note" role="status" data-pend-del><span>${i18n("Консоль удалит объект через")} <b class="pend-left" data-for="${escHtml(n.id)}">${pendingLeft(p)}${p.paused?" · "+i18n("пауза"):""}</b> ${i18n("с")}. ${i18n("Изменить объект нельзя")}.${k?` ${i18n("Неприменённые правки пропадут")}: ${k}.`:""}</span> <button type="button" class="btn s" ${onEv("click",["cancelDelete",p.key])}>${i18n("Отменить удаление")}</button></div>`;
 }
 function pendingLabel(id){const p=pendingOf(id);return p?`${i18n("удаляется")} · ${pendingLeft(p)}${p.paused?" · "+i18n("пауза"):""}`:""}
@@ -586,8 +589,8 @@ function scheduleDelete(ids,opts={}){
   p.timer=setTimeout(()=>commitDelete(key),delay);
   pendingDel.set(key,p);
   if(!pendingTicker)pendingTicker=setInterval(tickPending,1000);
-  treeSel.clear();treeAnchor=null;bulkPeek=false;
-  if(ids.includes(treeRenameId)){treeRenameId=null;treeRenameField="name";treeRenameDraft=null}
+  treeSel.clear();treeAnchorSet(null);bulkPeekSet(false);
+  if(ids.includes(treeRenameId)){treeRenameIdSet(null);treeRenameFieldSet("name");treeRenameDraftSet(null)}
   renderTree();gear();
   toastAction(key,`${opts.label||`${ids.length} ${plural(ids.length,"объект|объекта|объектов")}`} — ${i18n(opts.when||"удаление через")}`,i18n("Отменить"),()=>cancelDelete(key),null,{pause:()=>pausePending(key),resume:()=>resumePending(key),danger:true,ms:delay});
 }
@@ -620,8 +623,8 @@ function commitDelete(key){
   // запись камер) — его, поэтому перечитывается то, что есть в кэше
   unitsDelete(p.ids.filter(id=>hwVer.has(id)),p.options).then(res=>hwReload().then(()=>res)).then(res=>{
     const n=res.done.length;
-    p.ids.forEach(id=>open.delete(id));if(selFolder&&!folderById(selFolder))selFolder=null;
-    if(!find(sel)){const b=p.back&&(find(p.back)||folderById(p.back))?p.back:domains[0]?.id;tab=tabOpen(find(b||sel)?.n);sel=b||sel;resetTreeSel(sel);expandTo(sel)}
+    p.ids.forEach(id=>open.delete(id));if(selFolder&&!folderById(selFolder))selFolderSet(null);
+    if(!find(sel)){const b=p.back&&(find(p.back)||folderById(p.back))?p.back:domains[0]?.id;tabSet(tabOpen(find(b||sel)?.n));selSet(b||sel);resetTreeSel(sel);expandTo(sel)}
     if(res.failed.length)toast(`${i18n("Удалено объектов")}: ${n} · ${i18n("не удалено")}: ${res.failed.length} — ${problemText(res.failed[0].code)}`);
     else toast(n===1?(kinds.has("folder")||kinds.has("archive")||kinds.has("vol")?"Объект удалён":"Устройство удалено"):`${i18n("Удалено объектов")}: ${n}`);
     paint();
@@ -667,6 +670,7 @@ function removeToastAction(key){const e=document.getElementById("ttu-"+key);if(e
 // микрофонов, служб сервера — получатели только того же типа. Дальше обычный
 // план и очередь.
 let cp=null,cpPlan=null;
+function cpSet(v){return cp=v}
 const CP_NO=new Set(["domain","server","unalloc","folder","archive","vol","gpu","norec","nofolder","found","founddev","det","storage"]);
 function cpCanCopy(n){return!!n&&app==="hw"&&!typeIn(n,CP_NO)}
 function bulkCopyBtn(n){
@@ -942,9 +946,9 @@ function cpShowPlan(){
   const ids=cpPickedIds();
   cp=null;closeBulkModal();
   treeSel.clear();ids.forEach(id=>treeSel.add(id));
-  selMode=true;bulkPeek=false;bulkDraft=d;
+  selModeSet(true);bulkPeekSet(false);bulkDraftSet(d);
   ids.forEach(id=>expandTo(id));
-  aside();tab="gen";gear();
+  aside();tabSet("gen");gear();
   const ch=bulkChanges();
   if(!ch.length){toast("У выбранных камер уже такие настройки");return}
   bulkShowPlan();
@@ -983,3 +987,57 @@ function cpApplyGeneric(){
   bulkRun(ch,null,nodes);
 }
 
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({cancelDelete,cpAllDets,cpApplyGeneric,cpCancel,cpFacet,cpFacetClear,cpFacetMore,cpPick,cpPickAll,cpQ,cpRowDown,
+  cpShowPlan,cpToggleDet,cpToggleGroup,deleteSelected,devParamSet,openCopyDialog,openQueueModal,openReport,
+  queueCancel,queueDismiss,renderCopyDialog,reportFilterSet,retryFailed,saveReportCsv,showReportInTree});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,detSel,detSelSet,i18n,LB,locName,logFilt,lu,onEv,onReg,open,searchMatchCache,sel,selFolder,selFolderSet,
+  selSet,tabSet,treeAnchorSet,treeMatchCache,treeRenameFieldSet,treeRenameId,treeRenameIdSet,treeSel,typeFocused,
+  typeLater} from "./boot.js";
+import {API,can,canDeleteNode,canWrite,cardFn,cardOp,DET_KIND_CODE,DEV_API,DEV_FLD_API,DEV_NUM,domains,
+  EMAIL_MODE_CODE,handCam,handOf,hwApplyUnit,hwVer,isSchemaNode,nodeKind,nodeProps,NORM_CODE,NORM_RU,ROLE_CODE,
+  SRV_FLD_API,TB,typeIn,unitsDelete} from "./data-kinds.js";
+import {hwAddUnits,hwReload,hwTouched,keptNote,nodeCreate,problemKept,problemText} from "./schema-forms.js";
+import {bridgeApiItems,bridgeT,suiQueueDone} from "./subsystem-pages.js";
+import {arch,archById,archCameras,archDomain,archServer,devicePool,folderAddDevice,folderById,folderPathName,folders,
+  foldersOfDevice,isRecording,lnkOnEvent,nodeDomainId,sizeTb,walkFolders} from "./system-model.js";
+import {cam,DET_TYPES,find,ipsrvOwnerNode,path,srv,walk,walkAll} from "./automation-server.js";
+import {cardDraft,draftCount,draftDelNote,volSrvRefresh} from "./drafts.js";
+import {hasNoSignal} from "./net-poll.js";
+import {aside,askConfirm,closeTreeCtx,crumbTitle,escHtml,setD,toast} from "./nav-toasts.js";
+import {renderTree,renderTreeSoon} from "./tree.js";
+import {canMultiPick,resetTreeSel,treeIconHtml} from "./tree-rows.js";
+import {expandTo} from "./tree-nav.js";
+import {treeRenameDraftSet} from "./tree-menu.js";
+import {found} from "./tree-slices.js";
+import {gear,tabOpen} from "./card-tabs.js";
+import {plural} from "./pager.js";
+import {camDetectors,detTitle,fl,kindLabel} from "./folders.js";
+import {dw,facetHit,scopeBlockHtml} from "./detectors.js";
+import {expRepaint} from "./video.js";
+import {POS_PROTO_KEYS,posProtoSet} from "./server-props.js";
+import {ruleIdxDrop,ruleUsersOf} from "./rules.js";
+import {logOpsLoad,opRevertToast} from "./system-pages.js";
+import {archForeignReason,archLiveVols,archObjectFiles,camRecRulesAfter,delFilesHtml,delFilesKeep,foundAttachText,
+  ipsrvCameras,keepFilesOpt,recordModeLabel,volSpec,volToUnit} from "./storage.js";
+import {paint} from "./paint.js";
+import {afterSelChange,blockedId,bulkPeekSet,busyIds,opFollow,selModeSet} from "./shell.js";
+import {bulkChanges,bulkDraftSet,bulkKinds,bulkScopeFlip,bulkScopeSnap,bulkSolo,canFolder,closeBulkModal,cpKind,
+  downloadText,mkOp,modelOf,openBulkModal,opFail,serverNameOf} from "./bulk-ops.js";
+import {bq,bqSet,bqTimer,bqTimerSet,bulkBusyGuard,bulkRun,bulkShowPlan} from "./assistant.js";
+export {apiQueue,apiQueueCall,apiQueueOp,apiQueueSet,apiVal,ARCH_API,ARCHIVE_PATCH,bulkCopyBtn,cancelDelete,
+  cardApiItems,cardApiItemsOwn,cardApiItemsSet,cardFldTarget,commitDelete,confirmDeleteNodes,cp,CP_DEFAULT,CP_FIELDS,
+  CP_NO,cpAllDets,cpApplyGeneric,cpArchScope,cpCancel,cpCanCopy,cpCandidates,cpCanGet,cpChangesGeneric,cpDetsColHtml,
+  cpDims,cpDomainName,cpFacet,cpFacetClear,cpFacetMore,cpFiltered,cpFiltOn,cpFolderNames,cpFootNote,cpGroups,cpLists,
+  cpModelLoss,cpOwner,cpOwnModel,cpPaintScope,cpPick,cpPickAll,cpPickedIds,cpPlan,cpQ,cpRowDown,cpRowNote,cpSet,
+  cpShift,cpShow,cpShowPlan,cpShowPlanGeneric,cpToggleDet,cpToggleGroup,cpVal,DEL_SOLO,deleteSelected,delRefuse,
+  DET_FLD,DEV_PARAM_HINT,DEV_PARAM_LB,DEVICE_PATCH,devParamDef,devParamErr,devParamRange,devParams,devParamSet,
+  devParamsHtml,DOMAIN_PATCH,fldToApi,HW_NOT_DEVICE,HW_PATCH,hwKeyToApi,isApiDevice,isApiTarget,keyToApi,opEarly,
+  openCopyDialog,openQueueModal,openReport,opKey,opKeySeq,opOnEvent,opTouched,opWait,patchOf,pausePending,
+  pendDelNoteHtml,pendingDel,pendingDelHas,pendingLabel,pendingLeft,pendingOf,pendingSeq,pendingSeqSet,pendingTicker,
+  pendingTickerSet,planMergeLead,queueCancel,queueDismiss,queueFinish,queueFootHtml,queueModalHtml,queueNext,
+  queueRulesRead,queueTick,railStatusHtml,removeToastAction,renderCopyDialog,renderRailStatus,reportFilter,
+  reportFilterSet,reportMatch,reportModalHtml,reportRows,reportRulesHtml,resumePending,retryFailed,retryOk,
+  saveReportCsv,scheduleDelete,SERVER_PATCH,showReportInTree,srvRowToApi,startQueue,syncQueueModal,syncReport,
+  tickPending,toastAction,VOL_API,volFieldToApi,volsToItems,VOLUME_PATCH};

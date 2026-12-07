@@ -5,8 +5,8 @@
    checkLicense; отказ LICENSE_EXCEEDED показан на проверке. F90 — сервер без связи ждёт связи: шаг waitLink, блок «Ждут
    связи» в карточке домена и в окне, «Отменить», вход в домен при появлении связи. Страница без этих мест — выходит сразу.
    Запуск — tools/check_ui.py */
+with (appScope) {
 UiCheck(async ({ ok, until, sleep, confirmWith }) => {
-  if (typeof srvPeers !== "function" || typeof lnkLoad !== "function") { ok(true, "на этой странице нет A25, F89, F90: проверять нечего"); return; }
   const id = (n) => `${n}-0000-4000-8000-000000000000`;
   const D1 = id(10000001), D2 = id(10000002);
   const SKLAD = id(20000002), LOGIST = id(20000009), OHRANA = id(20000010), OFIS = id(20000001);
@@ -307,3 +307,4 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
   closeWizard();
   apiKeys.forEach((k) => { API[k] = apiOrig[k]; });
 });
+}

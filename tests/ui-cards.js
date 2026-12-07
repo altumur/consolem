@@ -10,8 +10,8 @@
    режима настройки (form) и тело вкладок (base); без регистрации — форма по схеме. Хранилище (vms.archive/1): вкладки (tabs)
    и тело вкладок (base); без регистрации — форма по схеме. Карточки серии 2026-12-05 (канал ввода-вывода и другие ручные экраны)
    — общей проверкой seriesCard в конце. Узел без карточки — узел формы по схеме: экрана у него нет. */
-UiCheck(async ({ ok, until, absent }) => {
-  if (typeof cardRegister !== "function") { absent("cardRegister"); return; }
+with (appScope) {
+UiCheck(async ({ ok, until }) => {
   const main = () => document.getElementById("main");
   const threw = (fn) => { try { fn(); return false; } catch (e) { return true; } };
 
@@ -248,3 +248,4 @@ UiCheck(async ({ ok, until, absent }) => {
   for (const [scr, t] of [["acfa", "kids"], ["acfa_sensor", "gen"], ["acfa_lock", "gen"], ["acfa_fence", "gen"]]) await seriesCard(scr, t, firstOf(scr)); // vms.acs/1 — один профиль на четыре экрана (Р6)
   { const w = slice; setSlice("arch"); try { await seriesCard("vol", "gen", arch.flatMap((a) => archVols(a)).map((v) => find(v.id)?.n).find((x) => x && handOf(x, "vol")) || null); } finally { setSlice(w); } } // томов walkAll не обходит — узел из среза «Хранилища»
 });
+}

@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Карточка SMS-шлюза (sms) ──
 // Ручной экран «sms» (профиля нет): вкладка «Шлюз» — имя и адрес шлюза. Из ядра карточка берёт только имена
 // tools/cards_api.json; ядро обращается к ней только через cardRegister в конце файла. Без этого файла шлюз показывает
@@ -13,3 +12,9 @@ function smsFormBase(n){
 }
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
 cardRegister("sms",{screen:"sms",tabs:smsTabs,base:smsFormBase});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {cardRegister} from "../js/data-kinds.js";
+import {enabledToggleHtml} from "../js/net-poll.js";
+import {fld} from "../js/tree.js";
+import {bdg,card} from "../js/export-template.js";
+export {smsFormBase,smsTabs};

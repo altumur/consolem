@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Домены: создание, переименование, удаление ───────────────────────────
 // Имя домена — его единственный опознавательный знак в выпадающих списках, в
 // адресах и в диалоге переноса, так что двух одинаковых быть не должно.
@@ -41,10 +40,10 @@ function addDomain(){
   closeTreeCtx();
   return unitsCreate([{kind:kindToCreate("domain",null),name:freeDomainName(),properties:{}}]).then(([u])=>{
     const d=createDomain(unitRec(u));
-    if(domainFilter){domainFilter=d.id;if(accSel.startsWith("grp:"))accSel="grp:"+d.id}
+    if(domainFilter){domainFilterSet(d.id);if(accSel.startsWith("grp:"))accSelSet("grp:"+d.id)}
     resetTreeSel(d.id);
-    sel=d.id;tab="gen";setD(false);editClear();
-    treeRenameId=d.id;treeRenameField="name";treeRenameDraft=null;
+    selSet(d.id);tabSet("gen");setD(false);editClear();
+    treeRenameIdSet(d.id);treeRenameFieldSet("name");treeRenameDraftSet(null);
     if(domainFilter)aside();
     paint();
     requestAnimationFrame(()=>{const el=document.querySelector(".nm-inp");if(el){el.focus();el.select&&el.select()}});
@@ -93,10 +92,10 @@ function deleteDomain(id){
     open.delete(id);delete found[id];resetUnallocDisplay(id);
     delete unallocPick[id];
     treeMatchCache.clear();searchMatchCache.clear();
-    const next=to||domains[0].id;
-    if(domainFilter===id)domainFilter=next;
-    if(accSel.startsWith("grp:")&&!accGroupRow(accSel.slice(4)))accSel="grp:"+next;
-    resetTreeSel(next);tab=tabOpen(find(next)?.n);sel=next;setD(false);editClear();expandTo(next);
+    const next=to||domains[0]?.id||null;
+    if(domainFilter===id)domainFilterSet(next);
+    if(accSel.startsWith("grp:")&&!accGroupRow(accSel.slice(4)))accSelSet("grp:"+next);
+    resetTreeSel(next);tabSet(tabOpen(find(next)?.n));selSet(next);setD(false);editClear();expandTo(next);
     aside();
     toast("Домен удалён");paint();
     }).catch(e=>{toast(problemText(e,d));paint()});
@@ -117,9 +116,6 @@ function editError(id,f,v){
   if(n&&handOf(n,"domain")&&f==="name")return domainNameError(v,id);
   return"";
 }
-function editErrors(){
-  return Object.keys(edits).map(k=>{const[id,f]=splitEditKey(k);return editError(id,f,edits[k])}).filter(Boolean);
-}
 function onEditInput(el,id,f){
   edits[editKey(id,f)]=el.value;
   const err=editError(id,f,el.value);
@@ -134,17 +130,6 @@ function fldEdit(label,id,f,cur,tp="text"){
     <input type="${tp}" class="${err?"bad":""}" value="${escHtml(v??"")}" ${onEv("input",["onEditInput",onEv.el,`${id}`,`${f}`])}>
     <div class="fld-err">${escHtml(err)}</div></div>`;
 }
-function saveEdits(){
-  const errs=editErrors();
-  if(errs.length){toast(errs[0]);return}
-  Object.keys(edits).forEach(k=>{
-    const[id,f]=splitEditKey(k),n=find(id)?.n;
-    if(n)n[f]=typeof edits[k]==="string"?edits[k].trim():edits[k];
-  });
-  editClear();treeMatchCache.clear();searchMatchCache.clear();
-  setD(false);paint();toast("Сохранено");
-}
-function cancelEdits(){editClear();setD(false);paint();toast("Отменено")}
 
 // ── Карточка объекта: черновик → план ─────────────────────────────────────
 // Одна модель применения на всё «Оборудование»: карточка одного объекта, как
@@ -153,6 +138,9 @@ function cancelEdits(){editClear();setD(false);paint();toast("Отменено")
 // внизу — «Сбросить · Показать план». План перечисляет «было → станет», дальше
 // та же очередь и отчёт: сервер без связи не примет правку, и это будет видно.
 let cardBase=null,cardDraft=null,cardFootRaf=0;
+function cardFootRafSet(v){return cardFootRaf=v}
+function cardDraftSet(v){return cardDraft=v}
+function cardBaseSet(v){return cardBase=v}
 const CARD_SKIP=new Set(["devices","online","cpu","ram","net","disk","bytes","shrink","replicaLagSec","depthDays","recordState","recordReason","writableFields","web","webCert","webRes"]);
 function cardClone(n){try{return JSON.parse(JSON.stringify(n))}catch(e){return{}}}
 // ── Прототип 124: объект черновика удалён, полное перечитывание ──
@@ -166,7 +154,7 @@ function draftLive(){
 // Объекта больше нет (удалил я или другой пользователь) — его правки снимаются из черновика, и консоль об этом говорит
 function draftGoneAfter(pre){
   const gone=(pre||[]).filter(x=>!find(x.id)&&!folderById(x.id));if(!gone.length)return;
-  gone.forEach(x=>{TAB_DRAFT.delete(x.id);if(cardDraft?.id===x.id){cardDraft=null;cardBase=null;dirty=false}});
+  gone.forEach(x=>{TAB_DRAFT.delete(x.id);if(cardDraft?.id===x.id){cardDraft=null;cardBase=null;dirtySet(false)}});
   const k=gone.reduce((s,x)=>s+x.k,0);
   toast(gone.length===1?`${i18n("Объект удалён")}: «${gone[0].name}». ${i18n("Его правки сняты из черновика")}: ${k}`
     :`${i18n("Удалены объекты с правками в черновике")}: ${gone.length} (${gone.slice(0,3).map(x=>`«${x.name}»`).join(", ")}${gone.length>3?"…":""}). ${i18n("Правки сняты из черновика")}: ${k}`);
@@ -267,6 +255,7 @@ const TAB_DRAFT=new Map();
 // Полное перечитывание (hwReload) пишет в кэш запись сервера как есть, без черновиков: правки и базу возвращает только
 // draftKeepAfter. Иначе свежий узел строки без полей считался бы правкой, а снимок терял бы поля (G4)
 let hwReloading=false;
+function hwReloadingSet(v){return hwReloading=v}
 function draftOwn(id){if(hwReloading)return null;return cardBase&&cardBase.id===id?cardBase:TAB_DRAFT.get(id)?.base||null}
 // Выполнить fn на черновике rec, как будто его объект открыт: cardDiff и другие читают cardBase и cardDraft
 function withDraft(rec,fn){
@@ -288,14 +277,14 @@ function draftPark(){
   const id=cardDraft.id;
   if(!cardDiff().length||!find(id)){cardRestore();return}
   TAB_DRAFT.set(id,{base:cardBase,draft:cardDraft});
-  cardDraft=null;cardBase=null;dirty=false;
+  cardDraft=null;cardBase=null;dirtySet(false);
 }
 // Прототип 124: правки edits (имя домена) — часть черновика объекта. Выбор другого объекта их не стирает: они ждут «Применить»
 // вместе с черновиком вкладки. Стираются правки объектов без черновика — как editClear в index.html
 function editKeepDrafts(){Object.keys(edits).forEach(k=>{const[id]=splitEditKey(k);if(!TAB_DRAFT.has(id)&&cardDraft?.id!==id)delete edits[k]})}
 function draftUnpark(id){
   const rec=TAB_DRAFT.get(id);if(!rec||cardDraft)return;
-  TAB_DRAFT.delete(id);cardBase=rec.base;cardDraft=rec.draft;dirty=true;
+  TAB_DRAFT.delete(id);cardBase=rec.base;cardDraft=rec.draft;dirtySet(true);
 }
 // Вопрос при уходе — только у своей страницы подсистемы: остальное откладывается в черновик вкладки
 function cardLeaveNeedsAsk(id){return!!cardDraft&&cardDraft.id!==id&&suiFrame?.uid===cardDraft.id&&cardDiff().length>0}
@@ -354,7 +343,7 @@ const CARD_FLD_PROP={"Имя пользователя":"user","Пароль":"pa
 // Подпись поля пароля сетевой папки: план показывает точки, а не пароль
 const CARD_PW_FLD="Пароль сетевой папки";
 function cardFmt(k,v){
-  const pf=typeof posFmt==="function"&&v!==undefined&&v!==null?posFmt(k,v):null;if(pf!==null)return pf;
+  const pf=v!==undefined&&v!==null?posFmt(k,v):null;if(pf!==null)return pf;
   if(k==="zone"&&!v)return zoneText(v);
   if(k==="enabled")return v===false?i18n("выкл"):i18n("вкл");
   if(k==="writeStopped")return v===true?i18n("вкл"):i18n("выкл");
@@ -428,7 +417,7 @@ function volsDiffRows(live,snap,owner,out){
   add.forEach(v=>out.push({node:live,volAdd:v,label:`${i18n("Новый том")} «${volLabel(v)}»`,fromT:"—",
     toT:volDesc(v)+(v.rec?" · "+i18n("с записями, без форматирования"):"")}));
 }
-function cardDiff(){
+let cardDiff=function(){
   if(!cardDraft)return[];
   const n=find(cardDraft.id)?.n;if(!n)return[];
   const out=[];cardDiffNode(n,cardDraft.snap,n,out);
@@ -459,7 +448,8 @@ function cardDiff(){
   // Своя страница подсистемы, шаг 2: шаги моста — последние строки
   bridgeDraftRows(n,out);
   return out;
-}
+};
+function cardDiffSet(f){return cardDiff=f}
 // Вернуть объект к снимку «до»: по ключам, начинку — по id, добавленное — убрать.
 function cardRestoreNode(live,snap){
   Object.keys(live).forEach(k=>{if(k!=="devices"&&!CARD_SKIP.has(k)&&!(k in snap)){delete live[k];if(IDX_KEYS.has(k))hwIdxDrop()}});
@@ -489,7 +479,7 @@ function cardRestore(){
   // заглушки (параметры драйвера, кодек и битрейт потоков, туры) возвращаются к значениям до плана
   cardFns("plan.restore").forEach(f=>f(cardDraft.id));
   cardDraftForget(cardDraft.id);
-  cardDraft=null;cardBase=null;dirty=false;
+  cardDraft=null;cardBase=null;dirtySet(false);
   treeMatchCache.clear();searchMatchCache.clear();
 }
 function cardReset(){cardOpFailOff(cardDraft?.id||sel);cardRestore();suiResetPage();paint();toast("Изменения сброшены")}
@@ -605,7 +595,7 @@ async function draftRestore(){
   // Объект удалён на сервере, пока вкладка перезагружалась, — его правки не возвращаются, и это отдельная причина
   if(back||lost||gone)toast(`${i18n("Консоль вернула черновик вкладки")}: ${back} ${i18n(plural(back,"объект|объекта|объектов"))}${gone?`. ${i18n("Удалены на сервере, правки не вернулись")}: ${gone} ${i18n(plural(gone,"объект|объекта|объектов"))}`:""}${lost?`. ${i18n("Не вернула правок")}: ${lost} (${i18n("потоки, новые объекты, пароли, своя страница подсистемы")})`:""}`);
 }
-window.addEventListener("pagehide",()=>{if(!window.Tour?.demo)draftSave()});
+onListen(import.meta.url,window,"pagehide",()=>{if(!window.Tour?.demo)draftSave()});
 // «Применить всё»: объекты по очереди тем же путём, что и карточка (cardApplyBlock — проверки плана, cardApplyCheck — сверка
 // и строки с расхождением в черновике). Вопрос по объекту останавливает обход: ответ относится к этому объекту.
 // Заглушка прототипа: в продукте — одна операция на все объекты (POST /operations с шагами разных uid)
@@ -641,7 +631,7 @@ async function draftApplyAll(){
   toast(`${i18n("Применено у объектов")}: ${done}${left?`. ${i18n("Остались в черновике")}: ${left}`:""}${why?`. ${why}`:""}`);
 }
 function cardFootHtml(){
-  if(typeof dwFootHtml==="function"){const x=dwFootHtml();if(x)return x}
+  {const x=dwFootHtml();if(x)return x}
   const d=cardDraft&&cardDraft.id===sel?cardDiff():[],oth=app==="hw"?draftOthersHtml():"";
   if(!d.length&&oth)return`<div class="main-actions bk-foot card-foot" id="cardFoot">${oth}</div>`;
   if(!d.length||(suiFrame?.readOnly&&suiFrame.uid===sel)||pendingDelHas(sel))return`<div id="cardFoot" hidden></div>`;
@@ -799,6 +789,22 @@ function volSrvRefresh(){
   const ids=[...VOL_SRV_DIRTY];VOL_SRV_DIRTY.clear();
   ids.forEach(id=>API.get(`/units/${id}`).then(u=>{hwApplyUnit(u);if(app==="hw")gear()}).catch(()=>{}));
 }
+// «Применить» без операций: все строки плана — один PATCH с If-Match, поэтому итог у строк общий. Отмены после него нет:
+// откат — это операция
+function cardPatchOne(n,rows,items){
+  const body={};
+  items.forEach(x=>{
+    if(x.folders)body.folders=x.folders;
+    if(x.patch?.name!==undefined)body.name=x.patch.name;
+    if(x.patch?.properties)body.properties=Object.assign(body.properties||{},x.patch.properties);
+  });
+  cardFns("plan.commit").forEach(f=>f(n.id));cardRestore();
+  let sent=null;
+  const send=()=>sent||(sent=API.patch(`/units/${encodeURIComponent(n.id)}`,body,hwVer.get(n.id)).then(u=>{hwApplyUnit(u);hwVer.set(u.uid,u.version)}));
+  const ops=rows.map(r=>({...mkOp(n,`${r.label}: ${r.toT}`,r.folders?"folder":"param"),state:"wait",msg:"",done:false,call:send}));
+  apiQueue([{label:`«${locName(n)}»: ${rows.length} ${plural(rows.length,"изменение|изменения|изменений")}`,ops}],`«${locName(n)}»`,{undo:false},null,[]);
+  paint();
+}
 function cardApply(ok){
   const all=cardDiff();if(!all.length)return;
   {const eb=cardEditBlock();if(eb){toast(eb);return}}
@@ -833,6 +839,8 @@ function cardApply(ok){
     return;
   }
   less.forEach(x=>{x.set.confirmShrinkBytes=x.set.sizeBytes});
+  // Система без POST /operations: карточка по схеме сохраняется одной правкой PATCH /units/{uid} (запрос w2c 083741Z, п. 2)
+  if(items&&!can("createOperation")&&can("patchUnit")&&isSchemaNode(n)&&!loc.length&&!bsteps.length&&!recRules.length&&!emptyAt.length&&items.every(x=>x.uid===n.id&&(x.patch||x.folders))){cardPatchOne(n,api,items);return}
   if(items)volSrvMark(n,d);
   const ruleItems=recRules.map(r=>autoRulesOn()?{targetId:r.node.id,set:keyToApi(r.node,"rec",r.node.rec)}:{uid:r.node.id,createRule:camRecRuleBody([r.node.id],r.recRule)});
   // Новый том создаёт только операция: без неё он остался бы в странице и не попал на сервер
@@ -911,3 +919,58 @@ function cardApply(ok){
   paint();
 }
 
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({addDomain,cardApplyCheck,cardFld,cardPlan,cardReset,cardSrvKeep,cardSrvTake,deleteDomain,draftAllPlanOpen,
+  draftApplyAll,draftRestore,draftSave,onEditInput});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,dirtySet,domainFilter,domainFilterSet,i18n,LB,locName,lu,onEv,onListen,onReg,open,searchMatchCache,sel,
+  selSet,tabSet,treeMatchCache,treeRenameFieldSet,treeRenameIdSet} from "./boot.js";
+import {API,bytesText,can,cardCallOf,cardCallRun,cardFn,cardFns,domains,handCam,handOf,hwApplyUnit,hwStreamsRead,
+  hwVer,isSchemaNode,KINDS,kindsLike,kindToCreate,opItem,opItems,opTarget,schemaOf,servers,unitRec,
+  unitsCreate} from "./data-kinds.js";
+import {cardKeepAfter,draftSrvSet,hwEnsure,hwFull,hwReload,problemText,schemaDiff,schemaDiffX,schemaValidate,
+  xpropsServer} from "./schema-forms.js";
+import {bridgeDraftRows,bridgeT,bridgeVersions,suiDraftOf,suiFlush,suiFootBlock,suiFrame,
+  suiResetPage} from "./subsystem-pages.js";
+import {ARCH_MODE_RU,archAddr,archById,deviceDomain,devicePool,domainArchives,flatFolders,folderAddDevice,folderById,
+  folderDomain,folderPathName,ruleItems,volById,volDesc,volLabel,volSizeProblem,walkFolders} from "./system-model.js";
+import {find,hwIdxDrop,IDX_KEYS,resetUnallocDisplay,srv,walk} from "./automation-server.js";
+import {hasNoSignal,ioChannelRows,ioChFresh} from "./net-poll.js";
+import {aside,askConfirm,closeTreeCtx,escHtml,goApp,setD,toast} from "./nav-toasts.js";
+import {fs,pick} from "./tree.js";
+import {resetTreeSel} from "./tree-rows.js";
+import {expandTo} from "./tree-nav.js";
+import {treeRenameDraftSet} from "./tree-menu.js";
+import {found} from "./tree-slices.js";
+import {gear,tabOpen} from "./card-tabs.js";
+import {plural} from "./pager.js";
+import {LAN_DEC} from "./tables.js";
+import {camAddrBlock,csBlkSnap,csEdit,csPlaceSnap,csSwSnap,drvEveryProps,drvOn,drvSnap,ipsReplaceBlock,ipsReplaceOf,
+  ipsReplaceRows,ipsReplaceRun,unallocPick} from "./devices.js";
+import {zoneText} from "./folders.js";
+import {dwFootHtml} from "./detectors.js";
+import {ioCascadeNotes,mvLand,mvRows,periphTestRefresh,recTargetText} from "./video.js";
+import {POS_PROTO_KEYS,posFmt,posMergeProto,posProtoSet} from "./server-props.js";
+import {SCHEDS} from "./schedules-modes.js";
+import {accGroupRow,accSel,accSelSet} from "./access-roles.js";
+import {autoRulesOn,camRecGaps,camRecRuleBody,camRecRulePlanRows,camRecRulesAfter,camRecRulesDrop,cardSteps,edgeType,
+  FOUND_VOLS,nasKey,nasPathProblem,recordModeLabel,recRuleOwn,volSavedDisk} from "./storage.js";
+import {recKey} from "./device-add.js";
+import {paint} from "./paint.js";
+import {busyIds,busyRefuse,decorateTreeSel} from "./shell.js";
+import {closeBulkModal,mkOp,openBulkModal} from "./bulk-ops.js";
+import {bq} from "./assistant.js";
+import {apiQueue,cardApiItems,delRefuse,isApiTarget,keyToApi,opKey,pendingDelHas,planMergeLead,retryOk,scheduleDelete,
+  startQueue} from "./queue.js";
+export {addDomain,ARCHX_DIFF_F,archxDiffText,canDeleteDomain,CARD_FLD_PROP,CARD_PROP,CARD_PW_FLD,CARD_SKIP,cardApply,
+  cardApplyBlock,cardApplyCheck,cardApplyHeld,cardBase,cardBaseSet,cardClone,cardDiff,cardDiffNode,cardDiffSet,
+  cardDraft,cardDraftForget,cardDraftSet,cardEditBlock,cardEnsureBase,cardFld,cardFldOrig,cardFldVal,cardFmt,
+  cardFolders,cardFootHtml,cardFootRaf,cardFootRafSet,cardFootRefresh,cardLeaveAsk,cardLeaveNeedsAsk,cardOpFailHtml,
+  cardOpFailOff,cardPatchOne,cardPlan,cardPlanBlock,cardPlanOpen,cardPlanReopen,cardPlanValidateRows,cardReset,
+  cardRestore,cardRestoreNode,cardSetFolders,cardSrvKeep,cardSrvTake,createDomain,deleteDomain,domainById,
+  domainDeviceCount,domainFolderCount,domainNameError,domainNameRule,domainNameTaken,DRAFT_KEY,DRAFT_SECRET,
+  draftAllBusy,draftAllPlanOpen,draftAllRows,draftApplyAll,draftCount,draftDelNote,draftDelSentence,draftFor,
+  draftGoneAfter,draftKeepAfter,draftKeepBefore,draftLive,draftLostAfter,draftOthersHtml,draftOwn,draftPark,
+  draftRestore,draftSave,draftSecret,draftsParked,draftUnpark,editClear,editError,editKeepDrafts,editKey,edits,
+  editVal,fldEdit,freeDomainName,hwReloading,hwReloadingSet,onEditInput,splitEditKey,TAB_DRAFT,VOL_SRV_DIRTY,
+  volsDiffRows,volSrvMark,volSrvRefresh,withDraft};

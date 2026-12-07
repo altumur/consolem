@@ -1,5 +1,6 @@
 /* Сценарии интерфейса: меню «Ещё» открывается рядом со своей кнопкой, за край экрана не выходит.
    Обработчики идут через один слушатель на документе: currentTarget должен быть кнопкой. Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until, sleep }) => {
   const menu = () => document.getElementById("tctx");
   const button = (scope) => [...document.querySelectorAll(`${scope} button`)].find((b) => b.textContent.trim().startsWith("Ещё") && b.offsetParent !== null);
@@ -47,3 +48,4 @@ UiCheck(async ({ ok, until, sleep }) => {
   treeSel.clear();
   selMode = false;
 });
+}

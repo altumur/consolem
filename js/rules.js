@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Автоматизация ──────────────────────────────────────────────
 // Каталог — это граница, а не удобство. Форма строится из него, поэтому
 // правило физически не может попросить того, под что никто не написал
@@ -437,7 +436,7 @@ function ruleCatFromKinds(){
   const extra=[...TRIGGER_KINDS,...ACTION_KINDS].filter(k=>k.gen).flatMap(k=>k.devTypes);
   [RULE_DEVTYPES,RULE_DEV_ANY].forEach(l=>extra.forEach(t=>{if(!l.includes(t))l.push(t)}));
   // Тревожные виды (настройки, камера, детектор) — коды событий всех видов, кроме alarm:false
-  refEvents=[...alarms];
+  refEventsSet([...alarms]);
   ruleIdxDrop();
 }
 
@@ -961,6 +960,7 @@ function ruleIcon(r){
 // не посмотрит «Показать план» и не применит. Снимок «до» нужен, чтобы
 // показать разницу и вернуть всё как было.
 let ruleDraft=null;   // {id, snap (копия правила до правок) | null для нового}
+function ruleDraftSet(v){return ruleDraft=v}
 function ruleClone(o){return JSON.parse(JSON.stringify(o))}
 function ruleNow(){const d=new Date(),p=n=>String(n).padStart(2,"0");return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`}
 function curRule(){return dcCustom()||rules.find(x=>x.id===rule)||null}
@@ -990,7 +990,7 @@ function ruleRestore(){
   else{                                   // нового правила «до» не было — его просто нет
     rules.splice(i,1);delete ruleFires[d.id];delete ruleHist[d.id];
     ruleUnqueue(d.id);
-    if(rule===d.id)rule=(rules[Math.min(i,rules.length-1)]||{}).id||"overview";
+    if(rule===d.id)ruleSet((rules[Math.min(i,rules.length-1)]||{}).id||"overview");
   }
   treeMatchCache.clear();searchMatchCache.clear();
 }
@@ -1163,16 +1163,16 @@ function ruleApply(){
     // Пока шёл ответ, могли открыть черновик другого правила: закрыть только свой
     if(ruleDraft===d)ruleDraft=null;
     const tmpId=r.id;
-    ruleSet(x,r.id);
+    ruleSave(x,r.id);
     if(wasNew)await schOwnerBind(tmpId,x.id);
     await ruleHistLoad(x.id);
     paint();
     const hv=((ruleHist[x.id]||[]).slice(-1)[0]||{}).v;
-    toastAction("rundo:"+x.id+":"+(++ruleUndoSeq),`${wasNew?i18n("Правило создано"):i18n("Правило применено")}: «${x.name}»`,i18n("Отменить"),()=>{
+    toastAction("rundo:"+x.id+":"+(ruleUndoSeqSet(ruleUndoSeq+1)),`${wasNew?i18n("Правило создано"):i18n("Правило применено")}: «${x.name}»`,i18n("Отменить"),()=>{
       if(ruleDraft&&ruleDraft.id===x.id)ruleDraft=null;
       // «Отменить» — обратный запрос: новое правило удаляется, прежнее получает содержимое «до» (новой версией)
       const back=wasNew?API.post("/objects/delete",{idempotencyKey:opKey(),items:[{id:x.id,version:autoVer.get(x.id)}]}).then(res=>{if(res.done.length){delete ruleFires[x.id];ruleDrop(x.id)}else throw{problem:{code:res.failed[0].code}}})
-        :API.put(`/rules/${x.id}`,Object.assign(ruleBody(snap),{historyNote:{code:"undo",params:{number:hv}}}),autoVer.get(x.id)).then(y=>{ruleSet(y);return ruleHistLoad(y.id)});
+        :API.put(`/rules/${x.id}`,Object.assign(ruleBody(snap),{historyNote:{code:"undo",params:{number:hv}}}),autoVer.get(x.id)).then(y=>{ruleSave(y);return ruleHistLoad(y.id)});
       back.then(()=>{paint();toast("Изменение отменено")}).catch(e=>toast(problemText(e)));
     },10000);
   }).catch(e=>{toast(problemText(e));paint()}).finally(()=>{ruleSaving=false;if(ruleApplyNext){ruleApplyNext=false;ruleApply()}});
@@ -1186,7 +1186,7 @@ function ruleLeaveAsk(go,onStay){
 }
 // true — переход задержан вопросом; сам переход повторит go(). onStay — если остались.
 function ruleGuard(go,onStay){
-  if(typeof schGuard==="function"&&schGuard(go,onStay))return true;
+  if(schGuard(go,onStay))return true;
   if(!ruleDiffLive().length)return false;
   ruleLeaveAsk(go,onStay);return true;
 }
@@ -1198,8 +1198,8 @@ function ruleOpen(id,flash){
   // На правило, у которого сам черновик, спрашивать нечего.
   if(!(ruleDraft&&ruleDraft.id===id)&&ruleGuard(()=>ruleOpen(id,flash)))return;
   unhide();
-  if(id!==rule){ruleTab=ruleTraceKeep?"runs":"cfg";if(ruleTraceKeep)ruleTraceKeep=false;else ruleTraceFilt="all"}   // вкладка и фильтр трассы — не чужие; переход к запускам — на «Запуски»
-  rule=id;tab="gen";paint();
+  if(id!==rule){ruleTabSet(ruleTraceKeep?"runs":"cfg");if(ruleTraceKeep)ruleTraceKeep=false;else ruleTraceFilt="all"}   // вкладка и фильтр трассы — не чужие; переход к запускам — на «Запуски»
+  ruleSet(id);tabSet("gen");paint();
   if(flash)ruleFlashLanding();
 }
 // Переход к устройству из правила: «Оборудование» открывается с подсветкой, как
@@ -1208,7 +1208,7 @@ function ruleGoDevice(id){
   if(dcCustom())dcMin();
   if(ruleGuard(()=>ruleGoDevice(id)))return;
   if(!setApp("hw"))return;
-  hwJumpFlash=true;pick(id);hwJumpFlash=false;
+  hwJumpFlashSet(true);pick(id);hwJumpFlashSet(false);
 }
 
 // ── Создание ──
@@ -1276,6 +1276,7 @@ function ruleTplDeclared(t){
   return(b.when||[]).every(trig)&&(b.cond||[]).every(x=>condDeclared(condKind(x)))&&(b.then||[]).every(step);
 }
 let rnw={start:"event",tpl:"",preset:null};
+function rnwSet(v){return rnw=v}
 // preset.tpl — шаблон уже выбран: мастер открывается на шаге шаблонов («Создать правило репликации»).
 // preset — {start, when, then}: точки входа из других разделов приносят готовое
 // событие или действие, и шаблон тогда не обязателен.
@@ -1326,7 +1327,7 @@ function ruleNewRender(){
   // Мастер открыт с готовым шаблоном — прокрутить к нему, иначе выбор скрыт под прокруткой
   if(rnw.reveal&&st.k==="tpl"){rnw.reveal=false;setTimeout(()=>document.querySelector("#bmBody .rl-opt.on")?.scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"}),320)}
 }
-function ruleNewReturn(b){if(!find(b.id)||!setApp("hw"))return;hwJumpFlash=true;pick(b.id,{tab:b.tab});hwJumpFlash=false}
+function ruleNewReturn(b){if(!find(b.id)||!setApp("hw"))return;hwJumpFlashSet(true);pick(b.id,{tab:b.tab});hwJumpFlashSet(false)}
 const RULE_NEW_STEPS=[{k:"start",t:"Как запускается"},{k:"tpl",t:"С чего начать"}];
 function ruleNewGo(i){rnw.step=+i;ruleNewRender()}
 // Монотонный счётчик: номер правила не переиспользуется, даже если прежнее удалено
@@ -1373,7 +1374,7 @@ function ruleNewCreate(){
   treeMatchCache.clear();searchMatchCache.clear();
   if(!ruleFiltOk(r,ruleFilt))ruleFilt="all";
   closeBulkModal();
-  rule=r.id;ruleTab="cfg";tab="gen";paint();
+  ruleSet(r.id);ruleTabSet("cfg");tabSet("gen");paint();
   ruleFlashNew();
 }
 // Правило открыто не кликом по дереву, а ссылкой или действием (новое, копия,
@@ -1442,7 +1443,7 @@ function rulePkAreaInc(tok){
 function rulePickRef(slot,i){
   const it=ruleSlotItem(slot,i);if(!it)return;
   const dt0=ruleSlotKind(slot,it).devTypes,edge=ruleEdgeOnly(slot,it),dt=edge?[...dt0,"@edge"]:dt0,{inc,ex}=refParts(it.ref==="$src"?"":it.ref);
-  if(edge){if(edgeLoad?.failed)edgeLoad=null;edgeLoadAll()}       // неудачная загрузка — новая попытка при новом открытии
+  if(edge){if(edgeLoad?.failed)edgeLoadSet(null);edgeLoadAll()}       // неудачная загрузка — новая попытка при новом открытии
   const shut=new Set(),doms=rulePkDomains();
   doms.forEach((d,k)=>{if(k>0)shut.add("dom:"+d.id)});                    // раскрыт первый домен, остальные — по клику
   walkFolders(f=>{if((f.folders||[]).length)shut.add("fol:"+f.id)});       // вложенные папки свёрнуты
@@ -1869,8 +1870,6 @@ function addItem(lp){
   ruleEdit(r=>{const l=ruleListAt(r,lp);if(l){l.push(ruleNewAct(ruleActAdd(),null,r));ps=lp?`${lp}.${l.length-1}`:String(l.length-1)}});
   if(ps)document.querySelector(`select[data-ks="${ps}"]`)?.focus();
 }
-function addAction(lp){ruleEdit(r=>{const l=ruleListAt(r,lp);if(l)l.push(ruleNewAct(ruleActAdd(),null,r))})}
-function addStep(lp){ruleEdit(r=>{const l=ruleListAt(r,lp);if(l)l.push((CTL_KINDS.find(ctlDeclared)||CTL_KINDS[0]).make())})}
 function delAction(ps){
   const cr=curRule(),o=cr&&ruleThenAt(cr,ps),n=o?ruleNestCount(o):0;
   const go=()=>ruleEdit(r=>{const l=ruleThenList(r,ps);if(l)l.splice(ruleLastIdx(ps),1)});
@@ -1881,9 +1880,9 @@ function delAction(ps){
 function moveStep(ps,d){
   const pp=ruleParsePath(ps),i=pp[pp.length-1],np=[...pp.slice(0,-1),i+d].join(".");
   let moved=false;
-  ruleLiveMsg=`${i18n("Пункт перемещён на позицию")} ${ruleNumPath([...pp.slice(0,-1),i+d])}`;
+  ruleLiveMsgSet(`${i18n("Пункт перемещён на позицию")} ${ruleNumPath([...pp.slice(0,-1),i+d])}`);
   ruleEdit(r=>{const l=ruleThenList(r,ps),j=i+d;if(!l||j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]];moved=true});
-  if(!moved){ruleLiveMsg="";return}
+  if(!moved){ruleLiveMsgSet("");return}
   // Пункт стал на новое место: фокус — на ту же кнопку по новому пути, а если она недоступна (край списка) — на парную.
   const q=k=>[...document.querySelectorAll("button[data-fk]")].find(x=>x.dataset.fk===k&&!x.disabled);
   (q(`mv:${np}:${d}`)||q(`mv:${np}:${-d}`))?.focus({preventScroll:true});
@@ -2015,7 +2014,7 @@ function ruleVarMenu(b){
   document.querySelectorAll(".rl-vmenu").forEach(x=>x.hidden=true);
   m.hidden=!open;
 }
-document.addEventListener("click",e=>{if(!e.target.closest||!e.target.closest(".rl-vb"))document.querySelectorAll(".rl-vmenu").forEach(x=>x.hidden=true)});
+onListen(import.meta.url,document,"click",e=>{if(!e.target.closest||!e.target.closest(".rl-vb"))document.querySelectorAll(".rl-vmenu").forEach(x=>x.hidden=true)});
 function ruleTplIns(ps,fid,id,tok){
   const el=document.getElementById(id);if(!el)return;
   const s=el.selectionStart??el.value.length,e=el.selectionEnd??s,pos=s+tok.length;
@@ -2073,14 +2072,16 @@ function addBarHtml(lp){
 }
 // ── Список ──
 let ruleFilt="all",ruleTraceKeep=false;
+function ruleFiltSet(v){return ruleFilt=v}
+function ruleTraceKeepSet(v){return ruleTraceKeep=v}
 const RULE_FILTS=[["all","Все"],["on","Работают"],["watch","Только журнал"],["off","Выключены"],["err","С ошибками"],["nofire","Не запускались"],["muted","Приглушены"]];
 function ruleFiltOk(r,f){
   return f==="on"?r.on&&!r.watch:f==="watch"?r.on&&r.watch:f==="off"?!r.on:f==="err"?ruleIssues(r).length>0:f==="nofire"?!ruleRealFires(r.id).length:f==="muted"?!!ruleMuteNow(r):true;
 }
 function ruleChipsHtml(){
-  return`<div class="rl-chips" role="toolbar" aria-label="${i18n("Фильтр правил")}">${RULE_FILTS.map(([k,l])=>`<button type="button" class="stchip ${ruleFilt===k?"on":""}" ${onEv("click",["ruleFiltSet",`${k}`])}><span class="stchip-lab">${i18n(l)}</span><span class="stchip-cnt">${rules.filter(r=>ruleFiltOk(r,k)).length}</span></button>`).join("")}</div>`;
+  return`<div class="rl-chips" role="toolbar" aria-label="${i18n("Фильтр правил")}">${RULE_FILTS.map(([k,l])=>`<button type="button" class="stchip ${ruleFilt===k?"on":""}" ${onEv("click",["ruleFiltPick",`${k}`])}><span class="stchip-lab">${i18n(l)}</span><span class="stchip-cnt">${rules.filter(r=>ruleFiltOk(r,k)).length}</span></button>`).join("")}</div>`;
 }
-function ruleFiltSet(k){ruleFilt=k;paint()}
+function ruleFiltPick(k){ruleFilt=k;paint()}
 // Аside строится при смене раздела, а счётчики чипов меняются с каждой правкой.
 function ruleAsideSync(){
   const b=document.querySelector("#aside > .box");if(!b)return;
@@ -2101,7 +2102,9 @@ function ruleRowHtml(r,q){
   return`<div class="n ${rule===r.id?"on":""} ${idle?"rl-idle":""} ${pend?"pending":""} ${ruleSel.has(r.id)?"mark":""}" data-go="rule:${r.id}" ${onEv("click",["ruleOpen",`${r.id}`])} ${onEv("contextmenu",["ruleCtx",onEv.event,`${r.id}`])} data-tip="${escHtml(tip)}"><span class="tw"></span><span class="n-chk rl-chk ${ruleSel.has(r.id)?"on":""}" role="checkbox" aria-checked="${ruleSel.has(r.id)}" aria-label="${i18n("Отметить")}" tabindex="0" ${onEv("click",onEv.stop,["ruleSelToggle",`${r.id}`])} ${onEv("keydown",onEv.key(" ","Enter"),onEv.prevent,onEv.stop,["ruleSelToggle",r.id,true])}></span><span class="ici ${st==="err"?"rl-err":""}">${ruleIcon(r)}</span><span class="nm">${hlText(r.name,q)}</span>${ruleMuteNow(r)?`<span class="rl-mute" role="img" aria-label="${i18n("Приглушено")}" data-tip="${i18n("Приглушено до")} ${ruleMuteTill(ruleMuteNow(r))}">${RULE_IC.mute}</span>`:""}${pend?`<span class="pending-chip" data-for="rule:${r.id}">${pendingLabel("rule:"+r.id)}</span>`:""}${chip}${treeTail({tags:last?`<span class="rl-last" data-tip="${i18n("Последний запуск")}">${last}</span>`:"",cnt:treeCntHtml(f.length),rowAct:menu})}</div>`;
 }
 // Значки — SVG, а не символы Unicode: наследуют цвет темы и одинаковы на всех системах.
-const RULE_IC={ov:lu("layout-dashboard"),modes:lu("clock"),sched:lu("calendar-days"),maint:lu("wrench"),mute:lu("bell-off")};
+// Значки — при старте (onStart): lu берёт LU из js/boot.js
+let RULE_IC={};
+onStart(()=>{RULE_IC={ov:lu("layout-dashboard"),modes:lu("clock"),sched:lu("calendar-days"),maint:lu("wrench"),mute:lu("bell-off")}});
 function ruleMuteIc(){return`<span class="rl-ic" aria-hidden="true">${RULE_IC.mute}</span>`}
 function ruleSpecial(id){return id==="overview"||id==="modes"||id==="between"||id==="schdays"||String(id).startsWith("sch:")}
 function treeRules(){
@@ -2125,7 +2128,7 @@ function treeRules(){
 function rulesUI(){
   ruleAsideSync();
   if(rule==="overview"||(!ruleSpecial(rule)&&!curRule())){   // правила нет (удалили) — «Обзор», а не пустой экран
-    if(rule!=="overview"){rule="overview";renderTree()}
+    if(rule!=="overview"){ruleSet("overview");renderTree()}
     ruleOverviewUI();
     return;
   }
@@ -2160,7 +2163,7 @@ function rulesUI(){
   const thenBody=`${thenListHtml(r.then,"","",0)}${addBarHtml("")}
     <p class="sub">${i18n("Правило не управляет устройством само. Правило отправляет заявку, и заявку выполняет сервер, к которому подключено устройство. Поэтому в списке только те действия, которые этот сервер умеет выполнять.")}</p>`;
   const foot=ruleFootHtml();                        // подвал считает черновик — после него и «не применено»
-  const idle=ruleIdleNote(r),unapplied=ruleDraft&&ruleDraft.id===r.id&&ruleDiffLive().length>0;
+  const unapplied=ruleDraft&&ruleDraft.id===r.id&&ruleDiffLive().length>0;
   const pend=rulePendingIds().has(r.id),left=pend?[...pendingDel.values()].filter(p=>p.rules&&p.rules.includes(r.id)).map(pendingLeft)[0]:0;
   const runWhy=pend?"Консоль удалит правило после отсчёта":why.length?"Правило с ошибкой нельзя запустить":!r.on?"Правило выключено":unapplied?"Сначала применить изменения":"";
   const chkWhy=pend?"Консоль удалит правило после отсчёта":why.length?"Правило с ошибкой нельзя проверить":"";
@@ -2214,6 +2217,7 @@ function ruleStateSegHtml(r){
 // строка раскрывается в событие, проверки и действия с причинами.
 const ruleTraceOpen=new Set();   // ключи «id|время» раскрытых записей
 let ruleTraceFilt="all";
+function ruleTraceFiltSet(v){return ruleTraceFilt=v}
 const RULE_TRACE_FILTS=[["all","Все"],["fail","С отказами"],["skip","Пропущенные"],["watch","Только журнал"]];
 function ruleTraceKey(r,f){return r.id+"|"+f.t+"|"+f.seq}
 function ruleFireIn(f,k){return k==="fail"?f.steps.some(s=>s.st==="fail"):k==="skip"?f.res==="skip":k==="watch"?!!f.watch&&f.by!=="test":true}
@@ -2244,12 +2248,12 @@ function ruleDevLink(ref,modal,t){
   return`<button type="button" class="lk" ${onEv("click",go,["ruleGoDevice",n.id])}>${escHtml(locName(n))}</button>`
     +(handCam(n)&&t?` <button type="button" class="lk" ${onEv("click",go,["ruleGoArchive",n.id,t])}>${i18n("Архив на")} ${escHtml(t)}</button>`:"");
 }
-const RULE_STEP_SYM={waiting:[lu("clock"),"ждёт ответа"],ok:[lu("check"),"выполнено"],fail:[lu("x"),"не выполнено"],skip:[lu("minus"),"пропущено"],would:[lu("eye"),"выполнилось бы"]};
+const RULE_STEP_SYM={waiting:["clock","ждёт ответа"],ok:["check","выполнено"],fail:["x","не выполнено"],skip:["minus","пропущено"],would:["eye","выполнилось бы"]};
 function ruleTraceHtml(f,modal){
   const li=(sym,cls,label,inner,pad)=>`<li${pad?` style="margin-left:${pad*18}px"`:""}><span class="rl-sym ${cls}" role="img" aria-label="${escHtml(label)}" data-tip="${escHtml(label)}">${sym}</span><span>${inner}</span></li>`;
   const ev=f.ev.length?`<div class="rl-th">${i18n("Событие")}</div><ul class="rl-tl">${f.ev.map(e=>li(lu("zap"),"",i18n("Событие"),`${escHtml(e.label)} · ${ruleDevLink(e.ref,modal,e.t)} · <span class="sub">${escHtml(e.t)}</span>`)).join("")}</ul>`:"";
   const ch=f.checks.length?`<div class="rl-th">${i18n("Проверки")}</div><ul class="rl-tl">${f.checks.map(c=>li(lu(c.ok?"check":"x"),c.ok?"ok":"fail",i18n(c.ok?"пройдена":"не пройдена"),`${escHtml(c.label)}${c.why?` — ${escHtml(c.why)}`:""}`)).join("")}</ul>`:"";
-  const st=`<div class="rl-th">${i18n("Действия")}</div>`+(f.steps.length?`<ul class="rl-tl">${f.steps.map(s=>{const[sym,lab]=RULE_STEP_SYM[s.st];
+  const st=`<div class="rl-th">${i18n("Действия")}</div>`+(f.steps.length?`<ul class="rl-tl">${f.steps.map(s=>{const[ic,lab]=RULE_STEP_SYM[s.st],sym=lu(ic);
     return li(sym,s.st,i18n(lab),`${s.skip?`<span class="rl-why">${escHtml(s.label)}</span>`:escHtml(s.label)}${s.ref?` · ${ruleDevLink(s.ref,modal,f.t)}`:""}${s.why?` — <span class="rl-why">${escHtml(s.why)}</span>`:""}${s.note?` — <span class="rl-why">${escHtml(s.note)}</span>`:""}`,s.depth)}).join("")}</ul>`:`<p class="sub">${i18n("Действий нет")}</p>`);
   return`<div class="rl-tr">${f.watch&&f.by!=="test"?`<p class="sub">${i18n("Правило было в состоянии «Только журнал». Правило не выполнило действия.")}</p>`:""}${ev}${ch}${st}</div>`;
 }
@@ -2261,7 +2265,7 @@ function ruleFireRow(r,f){
 }
 function ruleFiresCard(r,fires){
   const key="fires:"+r.id,items=fires.filter(f=>ruleFireIn(f,ruleTraceFilt));
-  const chips=fires.length?`<div class="rl-chips" role="toolbar" aria-label="${i18n("Фильтр запусков")}">${RULE_TRACE_FILTS.map(([k,l])=>`<button type="button" class="stchip ${ruleTraceFilt===k?"on":""}" ${onEv("click",["ruleTraceFiltSet",`${k}`])}><span class="stchip-lab">${i18n(l)}</span><span class="stchip-cnt">${fires.filter(f=>ruleFireIn(f,k)).length}</span></button>`).join("")}</div>`:"";
+  const chips=fires.length?`<div class="rl-chips" role="toolbar" aria-label="${i18n("Фильтр запусков")}">${RULE_TRACE_FILTS.map(([k,l])=>`<button type="button" class="stchip ${ruleTraceFilt===k?"on":""}" ${onEv("click",["ruleTraceFiltPick",`${k}`])}><span class="stchip-lab">${i18n(l)}</span><span class="stchip-cnt">${fires.filter(f=>ruleFireIn(f,k)).length}</span></button>`).join("")}</div>`:"";
   // «Повторить» — под таблицей, для раскрытой записи, где что-то не выполнилось.
   const bad=items.filter(f=>ruleTraceOpen.has(ruleTraceKey(r,f))&&!f.watch&&f.steps.some(ruleRetryable)),rw=ruleRetryWhy(r);
   const retry=bad.map(f=>{const n=f.steps.filter(ruleRetryable).length;
@@ -2279,7 +2283,7 @@ function ruleFiresCard(r,fires){
       extra:retry
     }));
 }
-function ruleTraceFiltSet(k){ruleTraceFilt=k;resetPage("fires:"+rule);paint()}
+function ruleTraceFiltPick(k){ruleTraceFilt=k;resetPage("fires:"+rule);paint()}
 function ruleTraceToggle(k){
   if(ruleTraceOpen.has(k))ruleTraceOpen.delete(k);else ruleTraceOpen.add(k);
   paint();
@@ -2291,9 +2295,9 @@ function ruleGoArchive(id,t){
   if(ruleGuard(()=>ruleGoArchive(id,t)))return;
   const n=find(id)?.n;if(!n)return;
   if(!setApp("hw"))return;
-  hwJumpFlash=true;pick(id);hwJumpFlash=false;
+  hwJumpFlashSet(true);pick(id);hwJumpFlashSet(false);
   if(sel!==id)return;             // переход не состоялся (другой вопрос, блокировка) — вкладку и тост не показываем
-  tab="rec";paint();              // вкладку подсветит вспышка, запущенная pick
+  tabSet("rec");paint();              // вкладку подсветит вспышка, запущенная pick
   toast(`${i18n("Архив камеры")} «${locName(n)}» ${i18n("на")} ${t}`);
 }
 // Почему повторять нельзя: тот же перечень, что у «Запустить сейчас», плюс «Только журнал».
@@ -2333,7 +2337,7 @@ const RULE_LOGKIND=[
   [/пересечение/i,{sub:"det",kind:"linecross",match:{}}],
   [/движение/i,{sub:"det",kind:"motion",match:{}}],
   [/обрыв потока/i,{sub:"vms",kind:"silent",match:{}}]];
-// Журнал знает только текст — вид события по нему угадываем (грубо, как ruleFromLog).
+// Журнал знает только текст — вид события по нему угадываем (грубо).
 function ruleLogKind(text){const h=RULE_LOGKIND.find(([re])=>re.test(text));return h?h[1]:null}
 function ruleLogDevice(text){
   let hit=null;
@@ -2442,7 +2446,7 @@ function ruleCheckRun(){
 function ruleCheckLog(){
   const r=curRule();if(!r||!rck||!rck.rec)return;
   const rec=rck.rec,ev=rck.apiEvs||[],at=rck.apiAt||null,br=rck.br||{};rck=null;
-  const done=x=>{ruleTraceOpen.add(ruleTraceKey(r,x));listQ["fires:"+r.id]="";ruleTraceFilt="all";ruleTab="runs";closeBulkModal();paint();toast("Проверка записана в журнал")};
+  const done=x=>{ruleTraceOpen.add(ruleTraceKey(r,x));listQ["fires:"+r.id]="";ruleTraceFilt="all";ruleTabSet("runs");closeBulkModal();paint();toast("Проверка записана в журнал")};
   // Журнал неприменённого нового правила — часть черновика: на сервер он уходит только у сохранённого
   if(r._new){(ruleFires[r.id]=ruleFires[r.id]||[]).unshift(rec);done(rec);return}
   API.post("/rules/test",{ruleId:r.id,rule:ruleBody(r),events:ev,at,branches:br,log:true}).then(f=>done(fireAdd(r.id,f))).catch(e=>toast(problemText(e)));
@@ -2527,10 +2531,10 @@ function raApply(){
   t.ref=refMake([...p.inc,cam.id],p.ex);
   const camName=locName(cam);raCancel();
   API.put(`/rules/${next.id}`,ruleBody(next),autoVer.get(next.id)).then(async y=>{
-    ruleSet(y);await ruleHistLoad(y.id);gear();
+    ruleSave(y);await ruleHistLoad(y.id);gear();
     const hv=((ruleHist[y.id]||[]).slice(-1)[0]||{}).v;
-    toastAction("rundo:"+y.id+":"+(++ruleUndoSeq),`«${camName}» ${i18n("добавлена к правилу")} «${y.name}»`,i18n("Отменить"),()=>{
-      API.put(`/rules/${y.id}`,Object.assign(ruleBody(was),{historyNote:{code:"undo",params:{number:hv}}}),autoVer.get(y.id)).then(z=>{ruleSet(z);return ruleHistLoad(z.id)}).then(()=>{gear();toast("Изменение отменено")}).catch(e=>toast(problemText(e)));
+    toastAction("rundo:"+y.id+":"+(ruleUndoSeqSet(ruleUndoSeq+1)),`«${camName}» ${i18n("добавлена к правилу")} «${y.name}»`,i18n("Отменить"),()=>{
+      API.put(`/rules/${y.id}`,Object.assign(ruleBody(was),{historyNote:{code:"undo",params:{number:hv}}}),autoVer.get(y.id)).then(z=>{ruleSave(z);return ruleHistLoad(z.id)}).then(()=>{gear();toast("Изменение отменено")}).catch(e=>toast(problemText(e)));
     },10000);
   }).catch(e=>toast(problemText(e)));
 }
@@ -2689,10 +2693,10 @@ function ruleOrderMove(id,d){
   // Весь список перенумеровывается подряд: одинаковые order у соседей не дают переставить одну пару.
   const prev=l.map(x=>[x.id,x.order]),vals=l.map(ruleOrd).sort((x,y)=>x-y).map((v,i,a)=>(a[i]=i&&v<=a[i-1]?a[i-1]+1:v));
   const nl=[...l],at=l.indexOf(r);nl.splice(at,1);nl.splice(at+d,0,r);
-  const send=pairs=>API.post("/rules/reorder",{items:pairs.map(([ruleId,order])=>({ruleId,version:autoVer.get(ruleId),order}))}).then(res=>{res.items.forEach(x=>ruleSet(x))});
+  const send=pairs=>API.post("/rules/reorder",{items:pairs.map(([ruleId,order])=>({ruleId,version:autoVer.get(ruleId),order}))}).then(res=>{res.items.forEach(x=>ruleSave(x))});
   send(nl.map((x,i)=>[x.id,vals[i]])).then(()=>{
     paint();
-    toastAction("rord:"+id+":"+(++ruleUndoSeq),`${i18n("Порядок на событие")}: «${r.name}» ${i18n(d<0?"выполняется раньше":"выполняется позже")}`,i18n("Отменить"),()=>{
+    toastAction("rord:"+id+":"+(ruleUndoSeqSet(ruleUndoSeq+1)),`${i18n("Порядок на событие")}: «${r.name}» ${i18n(d<0?"выполняется раньше":"выполняется позже")}`,i18n("Отменить"),()=>{
       send(prev).then(()=>{paint();toast("Изменение отменено")}).catch(e=>toast(problemText(e)));
     },10000);
   }).catch(e=>toast(problemText(e)));
@@ -2717,10 +2721,6 @@ function ruleClockNow(){return new Date(promptNow())}
 function ruleMuteNow(r){return ruleMuteAt(r,ruleClockNow())}
 // «18:00» — если сегодня, иначе «24.10 18:00».
 function ruleMuteTill(m){return m.until.slice(0,10)===ruleStamp(ruleClockNow()).slice(0,10)?m.until.slice(11):`${m.until.slice(8,10)}.${m.until.slice(5,7)} ${m.until.slice(11)}`}
-function ruleMutePlate(r){
-  const m=ruleMuteNow(r);if(!m)return"";
-  return`<div class="nt" role="status">${ruleMuteIc()} ${i18n("Приглушено до")} ${escHtml(ruleMuteTill(m))} (${escHtml(m.by)}${m.why?`: ${escHtml(m.why)}`:""}) · <button type="button" class="lk lk-act" ${onEv("click",["ruleMuteSetTo",[r.id],null])}>${i18n("Снять сейчас")}</button></div>`;
-}
 let rmu=null;   // {ids, opt:"1h"|"day"|"until", until, why}
 function ruleMuteOpen(ids){
   closeTreeCtx();
@@ -2769,7 +2769,7 @@ function ruleMuteSetTo(ids,m){
     if(res.failed.length)toast(problemText(res.failed[0].code));
     const n=res.done.length;if(!n)return;
     const what=n===1?`«${res.done[0].name}»`:`${n} ${i18n(plural(n,"правило|правила|правил"))}`;
-    toastAction("rmute:"+ids.join(",")+":"+(++ruleUndoSeq),m?`${i18n("Приглушено до")} ${ruleMuteTill(m)}: ${what}`:`${what}: ${i18n("приглушение снято")}`,i18n("Отменить"),()=>{
+    toastAction("rmute:"+ids.join(",")+":"+(ruleUndoSeqSet(ruleUndoSeq+1)),m?`${i18n("Приглушено до")} ${ruleMuteTill(m)}: ${what}`:`${what}: ${i18n("приглушение снято")}`,i18n("Отменить"),()=>{
       rulesUpdate(prev.filter(([id])=>res.done.some(x=>x.id===id)).map(([ruleId,v])=>({ruleId,set:{mute:mute(v)}}))).then(()=>{paint();toast("Изменение отменено")}).catch(e=>toast(problemText(e)));
     },10000);
   }).catch(e=>toast(problemText(e)));
@@ -2784,7 +2784,7 @@ async function scenLoad(did){
   const[doc,st]=await Promise.all([API.get(`/units/${SCEN.did}/scenarios`),can("getScenariosStatus")?API.get(`/units/${SCEN.did}/scenarios/status`):{items:[]}]);
   SCEN.doc=doc;SCEN.status=st.items;
   // Виды событий сценариев — из документа (ScenarioDoc.kinds); старый бэкенд без поля — справочник
-  if(Array.isArray(doc.kinds))refScenKinds=doc.kinds;
+  if(Array.isArray(doc.kinds))refScenKindsSet(doc.kinds);
   await hwEnsure(doc.items.flatMap(x=>[x.when.deviceId,x.then.deviceId]));
   if(app==="rules"&&rule==="between")paint();
 }
@@ -2859,7 +2859,7 @@ function scenCamSet(side,id){SCEN.edit.row[side].deviceId=id;SCEN.found[side]=[]
 async function scenWrite(items,after,base=SCEN.doc){
   try{
     SCEN.doc=await API.put(`/units/${SCEN.did}/scenarios`,{items},base.version);
-    if(Array.isArray(SCEN.doc?.kinds))refScenKinds=SCEN.doc.kinds;
+    if(Array.isArray(SCEN.doc?.kinds))refScenKindsSet(SCEN.doc.kinds);
     SCEN.note="";after&&after();paint();
   }catch(e){
     if(e?.problem?.code!=="VERSION_MISMATCH"){toast(problemText(e));return}
@@ -2885,3 +2885,106 @@ function scenDelRun(name){
   const key="sdel:"+name,timer=setTimeout(()=>{removeToastAction(key);scenWrite(SCEN.doc.items.filter(x=>x.name!==name))},10000);
   toastAction(key,`«${name}» — ${i18n("удаление через")}`,i18n("Отменить"),()=>{clearTimeout(timer);toast("Удаление отменено")},10000);
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({addCond,addItem,addTrigger,condKindSet,condSched,condSchedEdit,condSet,delAction,delCond,delTrigger,escAdd,
+  escDel,escSet,moveStep,raApply,raCancel,raNew,raOpen,raQ,raSet,rpApplyGate,ruleApply,ruleAuditOpen,ruleCheckBr,
+  ruleCheckEdit,ruleCheckLog,ruleCheckOpen,ruleCheckRow,ruleCheckRun,ruleCheckSet,ruleCheckTime,ruleCompOpen,
+  ruleEveryOn,ruleEveryRnd,ruleEverySet,ruleFiltPick,ruleGoArchive,ruleGoDevice,ruleGoRule,ruleLabelToggle,
+  ruleMuteApply,ruleMuteKey,ruleMuteOpen,ruleMuteOpt,ruleMuteSetTo,ruleMuteUntil,ruleMuteWhy,ruleNewCreate,ruleNewGo,
+  ruleNewOpen,ruleNewSet,ruleOpen,ruleOrderMove,rulePickDone,rulePickRef,rulePickType,rulePkAll,rulePkClear,
+  rulePkClick,rulePkDrop,rulePkEx,rulePkFold,rulePkFoldersToggle,rulePkKey,rulePkSrc,rulePkTok,rulePkWinKey,rulePlan,
+  ruleReset,ruleSegFocus,ruleSegKey,ruleSetManual,ruleTplIns,ruleTplType,ruleTraceFiltPick,ruleTraceRetry,
+  ruleTraceToggle,ruleVarMenu,scenCamFind,scenCamSet,scenCancel,scenDelAsk,scenEdit,scenNew,scenPick,scenSave,scenSet,
+  setActionField,setCondLogic,setCtlField,setCtlParam,setRuleField,setRuleState,setStepKind,setTriggerExtra,
+  setTriggerField,setTriggerKind,setWevExtra,setWevField,setWevKind,setWhenLogic});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,CHEV_BTN,domainFilter,group,i18n,IC,ic,LB,locName,lu,onEv,onListen,onReg,onStart,open,rule,ruleSet,
+  ruleTab,ruleTabSet,searchMatchCache,sel,tab,tabSet,treeMatchCache,TW_OPEN,TW_SHUT,TYPE_PAUSE_MS,typeFocused,
+  typeLater} from "./boot.js";
+import {API,can,DET_KIND_CODE,DET_KIND_RU,domains,handCam,handOf,KINDS,kindsOfScreen,kindText,propLabel,REF_LAST,
+  refScenKinds,refScenKindsSet,screenType,servers,sfDefaults,sfEntries,sfFieldHtml,sfReadOnly,sfRefName,sfRefOpts,
+  textOf,typeIn,unitRec} from "./data-kinds.js";
+import {hwAddRow,hwEnsure,problemText} from "./schema-forms.js";
+import {arch,archById,archOwner,archRowOk,archVols,camArchs,DEVICE_DOMAIN,deviceDomain,domainFolders,folderById,
+  folderDomain,folderPath,folderPathName,kindOf,nodeDomainId,ruleActs,ruleChecksAbove,ruleDevDown,ruleEventDevices,
+  ruleFires,ruleItems,ruleListAt,ruleParsePath,ruleRealFires,ruleRefCovers,ruleRefItems,rules,ruleStepDevices,
+  ruleThenAt,ruleThenList,ruleTplCheckVars,ruleTplFill,ruleTplUnknown,ruleVarsOf,SERVER_DOMAIN,TPL_VARS,
+  walkFolders} from "./system-model.js";
+import {ACT_OUT,autoVer,cam,condBody,CTL_OUT,DET_TRIG_OWN,domainOf,find,fireAdd,fireNode,kids,path,refDetKinds,
+  refEventsSet,refFieldOpts,refRuleCross,ruleBody,ruleDrop,ruleHistLoad,ruleSave,rulesUpdate,walk,
+  walkAll} from "./automation-server.js";
+import {asideAdd,askConfirm,closeTreeCtx,escHtml,hlText,mainHd,matchesText,qval,setApp,toast} from "./nav-toasts.js";
+import {hwJumpFlashSet,paintMain,pick,renderTree,sl,treeTail} from "./tree.js";
+import {treeCntHtml} from "./tree-rows.js";
+import {card} from "./export-template.js";
+import {folderDeviceIds} from "./tree-slices.js";
+import {gear,tabsFor} from "./card-tabs.js";
+import {plural,resetPage} from "./pager.js";
+import {listBodyHtml,listQ} from "./tables.js";
+import {LST_KINDS,lstEntPath,lstEntryOpts,lstOf,nn} from "./detectors.js";
+import {dcCustom,dcMin,renderDetCreate,wzBarHtml,wzClose,wzDrop,wzFootHtml,wzPaintBm,
+  wzStart} from "./detector-wizard.js";
+import {rulePresetOpts} from "./camera-frame.js";
+import {EVENT_RU,lanTabOpen,listToggled,unitOpLabel,unitOption} from "./server-props.js";
+import {ruleChainHtml,ruleFromDevice,ruleGoApp,ruleHist,ruleHistCard,ruleIdleNote,ruleLiveMsgSet,ruleLiveTake,
+  ruleMenuHtml,ruleModesHtml,ruleModesUI,ruleOverviewUI,rulePassportBody,rulePendingIds,rulePresetFor,ruleRtVars,
+  ruleRunAsName,ruleSchedBody,ruleSel,ruleServerName,ruleSrvStatusHtml,ruleStatusBand,ruleSumHtml,ruleTabsHtml,
+  ruleUndoSeq,ruleUndoSeqSet,schActive,schBlank,schById,schDlgOpen,SCHEDS,schEmpty,schGuard,schIso,schName,
+  schOwnerBind,schPageUI,schPickHtml,schText,schTreeHtml,umList} from "./schedules-modes.js";
+import {ACC_ME,accFlash,accRoles,localStamp,stampIso} from "./access-roles.js";
+import {LOG_ROWS} from "./journal.js";
+import {detKindRu,edgeLoad,edgeLoadAll,edgeLoadSet,edgeRepActs,recEdge,rw} from "./storage.js";
+import {comboHtml} from "./combo.js";
+import {paint} from "./paint.js";
+import {closeBulkModal,openBulkModal,serverNameOf} from "./bulk-ops.js";
+import {promptNow} from "./assistant.js";
+import {opKey,pendingDel,pendingLabel,pendingLeft,removeToastAction,toastAction} from "./queue.js";
+import {CBX_MIN} from "./long-list.js";
+export {ACT_ADD,ACT_DEFAULT,actDeclared,actFieldsHtml,ACTION_KINDS,actionHead,actionKind,actionLabel,actionLabelBare,
+  actionRest,addBarHtml,addCond,addItem,addTrigger,CHECK_WHAT,ckArchOpts,ckCat,ckDepth,ckDesc,ckEmpty,ckExtraHtml,
+  ckFieldLabel,ckFields,ckIsArch,ckParamHtml,ckParamText,COND_KINDS,condDeclared,condDevText,condKind,condKindSet,
+  condLabel,condNew,condRowHtml,condSched,condSchedEdit,condSet,CTL_KINDS,ctlBranches,ctlDeclared,ctlKind,ctlOuts,
+  ctlSecHtml,curRule,delAction,delCond,delTrigger,detTrig,domainLost,edgeRuleArchOpts,escAdd,escDel,escSet,itemText,
+  kindOpts,matchExtra,matchExtraHtml,matchExtraParse,matchKey,matchOptLabel,matchPhrase,matchSelsHtml,moveStep,ra,
+  raApply,raCam,raCancel,raCands,raNew,raOpen,raQ,raQPaint,raRender,raSet,raTrig,rck,REF_LAYOUT,REF_MONITOR,refBroken,
+  refBrokenToks,refFieldHtml,refFits,refGone,refGoneName,refIsArea,refIsGroup,refLabel,refMake,refName,refNode,
+  refNodes,refParts,refTokBroken,refToks,rmu,rnw,rnwSet,rpApplyGate,RULE_ACT_SHORT,RULE_AUDIT_GROUPS,RULE_BY_NAME,
+  RULE_CHAIN_MAX,RULE_DAYS,RULE_DEPTH,RULE_DEV_ANY,RULE_DEVTYPES,RULE_ESC_MAX,RULE_ESC_VIA,RULE_FIELD_HINT,RULE_FILTS,
+  RULE_GROUPS,RULE_IC,RULE_KIND_SHORT,RULE_LAYOUTS,RULE_LOGKIND,RULE_MONS,RULE_NEW_STEPS,RULE_NOUNS,RULE_NUM_RANGE,
+  RULE_OFF,RULE_REF,RULE_REPEAT,RULE_REPEAT_NAME,RULE_START_NAME,RULE_STARTS,RULE_STATES,RULE_STEP_SYM,RULE_TPL,
+  RULE_TRACE_FILTS,RULE_WATCH_TIP,RULE_WIDE,ruleActAdd,ruleActSteps,ruleAncestors,ruleAnyOne,ruleApply,ruleApplyNext,
+  ruleArchOpts,ruleAreaMemo,ruleAreaName,ruleAreaNote,ruleAreaNotes,ruleAreaOf,ruleAreaOff,ruleAsideSync,ruleAudit,
+  ruleAuditBuild,ruleAuditOpen,ruleAutoName,ruleBrLetter,ruleBroken,ruleByText,ruleCatFromKinds,ruleCheckBr,
+  ruleCheckCands,ruleCheckDevs,ruleCheckDevSel,ruleCheckEdit,ruleCheckLog,ruleCheckOpen,ruleCheckRender,ruleCheckRow,
+  ruleCheckRun,ruleCheckSet,ruleCheckTime,ruleChipsHtml,ruleClockNow,ruleClone,ruleCnt,ruleCntOf,ruleCompOpen,
+  ruleCountItems,ruleCountsText,ruleDaysText,ruleDetKindOpts,ruleDetOf,ruleDetOthers,ruleDetPrune,ruleDetServerKinds,
+  ruleDevDom,ruleDeviceIds,ruleDevLink,ruleDevSrv,ruleDiff,ruleDiffLive,ruleDiffOf,ruleDomains,ruleDotHtml,
+  ruleDownSplit,ruleDraft,ruleDraftBegin,ruleDraftSet,ruleDtHit,ruleDtReal,ruleEdgeOnly,ruleEdit,ruleEndsWord,
+  ruleEntComboHtml,ruleEveryOn,ruleEveryRnd,ruleEverySet,ruleEvText,ruleFeat,ruleFieldShown,ruleFilt,ruleFiltOk,
+  ruleFiltPick,ruleFiltSet,ruleFireIn,ruleFireRow,ruleFiresCard,ruleFLabel,ruleFlashLanding,ruleFlashNew,
+  ruleFolderDevs,ruleFootHtml,ruleGoArchive,ruleGoDevice,ruleGoRule,ruleGroupText,ruleGuard,ruleHasEnds,ruleHostId,
+  ruleIcon,ruleIdx,ruleIdxDrop,ruleIdxGet,ruleIsDetRef,ruleIssues,ruleItemHint,ruleLabelToggle,ruleLastIdx,
+  ruleLeaveAsk,ruleListNames,ruleListOps,ruleLogDevice,ruleLogicChips,ruleLogKind,ruleLstField,ruleLstKind,
+  ruleLstPrune,ruleMemo,ruleMuteApply,ruleMuteAt,ruleMuteIc,ruleMuteKey,ruleMuteNow,ruleMuteOk,ruleMuteOpen,
+  ruleMuteOpt,ruleMuteRender,ruleMuteSetTo,ruleMuteSync,ruleMuteTill,ruleMuteUntil,ruleMuteUntilStamp,ruleMuteWhy,
+  ruleNestCount,ruleNewAct,ruleNewCreate,ruleNewGo,ruleNewId,ruleNewMerge,ruleNewOpen,ruleNewRender,ruleNewReturn,
+  ruleNewSet,ruleNewStartDef,ruleNodeById,ruleNounOf,ruleNow,ruleNumPath,ruleOpen,ruleOrd,ruleOrderHtml,ruleOrderMove,
+  ruleOrdList,ruleOutOfCat,ruleParamSet,ruleParamsHtml,rulePickDone,rulePickList,rulePickRef,rulePickSet,
+  rulePickTitle,rulePickType,rulePk,rulePkAll,rulePkAreaCover,rulePkAreaInc,rulePkChips,rulePkClear,rulePkClick,
+  rulePkComposition,rulePkDevices,rulePkDevShown,rulePkDevTree,rulePkDomains,rulePkDrop,rulePkEdgeNote,rulePkEx,
+  rulePkFold,rulePkFoldBtn,rulePkFolders,rulePkFoldersToggle,rulePkKey,rulePkOpenOf,rulePkPath,rulePkPrune,rulePkRow,
+  rulePkSearch,rulePkShown,rulePkSrc,rulePkSummary,rulePkTail,rulePkTok,rulePkTree,rulePkWinKey,rulePlan,ruleProblem,
+  ruleRefField,ruleRefNoun,ruleRefsMeet,ruleRefTitle,ruleReset,ruleResInfo,ruleRestore,ruleRetryable,ruleRetryWhy,
+  ruleRoleDef,ruleRoleName,ruleRowHtml,ruleSameEvent,ruleSaving,ruleScanArchOpts,ruleSchedText,ruleSearchFields,
+  ruleSegFocus,ruleSegKey,ruleSeq,ruleSetManual,ruleSiblings,ruleSlotItem,ruleSlotItemOf,ruleSlotKind,ruleSpecial,
+  ruleSrcOk,ruleSrcReplicates,ruleSrvName,ruleSrvShort,ruleStamp,ruleState,ruleStateName,ruleStateSegHtml,
+  ruleStepGood,ruleStepPathText,rulesUI,ruleSummary,ruleTokNodes,ruleTplDeclared,ruleTplFilter,ruleTplIns,ruleTplType,
+  ruleTraceFilt,ruleTraceFiltPick,ruleTraceFiltSet,ruleTraceHtml,ruleTraceKeep,ruleTraceKeepSet,ruleTraceKey,
+  ruleTraceOpen,ruleTraceRetry,ruleTraceToggle,ruleTrigAdd,ruleTypesNeed,ruleTypesRead,ruleUnitOps,ruleUnitWords,
+  ruleUniverse,ruleUnqueue,ruleUsersOf,ruleUsersOfId,ruleUsesCardHtml,ruleUsesFor,ruleVarMenu,ruleWordOpts,SCEN,
+  scenAct,scenCam,scenCamFind,scenCamFld,scenCamSet,scenCancel,scenDelAsk,scenDelRun,scenDid,scenEdit,scenFindT,
+  scenFormHtml,scenLoad,scenNew,scenPick,scenSave,scenSet,scenStateHtml,scenUI,scenWrite,selHtml,setActionField,
+  setCondLogic,setCtlField,setCtlParam,setRuleField,setRuleState,setStepKind,setTriggerExtra,setTriggerField,
+  setTriggerKind,setWevExtra,setWevField,setWevKind,setWhenLogic,srcDeclared,startDeclared,STEP_GROUPS,stepKindSel,
+  stepRowHtml,thenListHtml,tplAttach,tplFieldHtml,tplNightCond,treeRules,TRIG_GROUPS,trigDeclared,TRIGGER_KINDS,
+  triggerBare,triggerKind,triggerLabel,triggerRowHtml,trigGroup,trigSelHtml};

@@ -1,6 +1,7 @@
 /* Сценарии интерфейса: хранилища и тома — создать с первым томом, добавить том, правка карточек хранилища
    и тома через операцию, черновик при чужой правке, форматирование, проверка подключения, удаление тома и
    хранилища с вводом числа и отсчётом. Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
   goApp("hw");
   const toastText = () => document.getElementById("tt")?.textContent || "";
@@ -76,11 +77,11 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok((await uiRec(a.id)).retentionDays === 45, "на сервере");
   // Режим карты сервера: вид предлагает значение и оно уходит явно, «Авто» — выбор оператора, поля нет
   addArchive(srvFree.id);
-  anSet("kind", "edge");
+  anPut("kind", "edge");
   anGo(1);
   const modeSel = () => [...document.querySelectorAll("#bmBody select")].find((x) => [...x.options].some((o) => o.textContent === i18n("Авто")));
   ok(modeSel()?.value === "backup" && anArchive().recordMode === "backup", "предложено значение вида, уходит явно");
-  anSet("recordMode", "");
+  anPut("recordMode", "");
   ok(modeSel()?.value === "" && !("recordMode" in anArchive()), "«Авто»: поля нет");
   closeBulkModal();
   an = null;
@@ -104,7 +105,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   }
   // Проверка подключения: NAS без пользователя — не подключились
   addArchive(srvFree.id);
-  anSet("kind", "network");
+  anPut("kind", "network");
   an.vol.user = "";
   anCheck();
   ok(await until(() => /подключиться/i.test(toastText())), "NAS без пользователя: «" + toastText() + "»");
@@ -120,8 +121,8 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   // Том с записями: блочное хранилище из найденного тома, без форматирования
   wzCancelQuiet("arch");
   addArchive(srvFree.id);
-  anSet("kind", "local");
-  anSet("storage", "block");
+  anPut("kind", "local");
+  anPut("storage", "block");
   anGo(2);
   anSrc("found");
   // Том с записями консоль ищет в папке, которую называет человек (findVolumes с path, профиль vms.volume/1 1.4).
@@ -149,8 +150,8 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(/без форматирования/.test(toastText()), "тост: «" + toastText() + "»");
   // Подключённый том второй раз не предлагается
   addArchive(srvFree.id);
-  anSet("kind", "local");
-  anSet("storage", "block");
+  anPut("kind", "local");
+  anPut("storage", "block");
   anGo(2);
   anSrc("found");
   anPath(folder);
@@ -245,3 +246,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(await until(() => !archById(ga.id), 30000), "хранилище группы удалено");
   API.del = realDel; API.post = realPost;
 });
+}

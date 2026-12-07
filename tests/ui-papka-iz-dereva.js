@@ -2,8 +2,8 @@
    Пункты видит только объект: домен, сервер и папка их не получают. Список папок — папки домена объекта,
    с поиском и итогом «Показано N из M». На странице без этих пунктов (старые прототипы) сценарий молчит.
    Запуск — python3 tools/check_ui.py tests/ui-papka-iz-dereva.js */
+with (appScope) {
 UiCheck(async ({ ok, sleep, until }) => {
-  if (typeof tfOpen !== "function") { ok(true, "на этой странице папки из дерева нет"); return; }
   const items = () => [...document.querySelectorAll("#tctx button")].map((b) => b.innerText.replace(/\s+/g, " ").trim());
   const has = (re) => items().some((t) => re.test(t));
   const openCtx = (id) => { closeTreeCtx(); openTreeCtx(find(id).n, { x: 20, y: 20 }); };
@@ -69,3 +69,4 @@ UiCheck(async ({ ok, sleep, until }) => {
   ok(folderPath(move.id).every((f) => open.has(f.id)), "путь к папке раскрыт");
   ok(tfPickState === null, "выбор папки не пережил меню");
 });
+}

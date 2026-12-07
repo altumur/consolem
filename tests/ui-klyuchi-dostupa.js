@@ -3,8 +3,8 @@
    по maxPerUser, выпуск: секрет и адрес RTSPS один раз, в списке секрета нет; предел — кнопка выключена с причиной; отзыв с вводом
    числа и отсчётом с «Отменить»; окно секрета закрывает только «Готово», после него секрета в странице нет. Конец срока за 14 дней — метка и строка «Проверки». Без listAccessKeys — ни раздела, ни вкладки, ни ссылки в карточке
    RTSP-сервера; без createAccessKey и revokeAccessKey — нет кнопок. Запуск — tools/check_ui.py --page <файл> tests/ui-klyuchi-dostupa.js */
+with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
-  if (typeof accKeysLoad !== "function") { ok(true, "ключей доступа на этой странице нет: проверять нечего"); return; }
   const G = "90000014-0000-4000-8000-000000000000";
   const main = () => document.getElementById("main")?.textContent || "";
   window.addEventListener("error", (e) => ok(false, "ошибка страницы: " + e.message));
@@ -32,6 +32,16 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const cps = [...document.querySelectorAll("#bmodal.open [data-cp]")].map((x) => x.dataset.cp);
   const made = accKeysOf(G).find((k) => k.name === "Проба 134");
   ok(!!made && cps.includes(made.id) && cps.some((x) => /^rtsps:\/\//.test(x) && x.startsWith(`rtsps://${made.id}:`)), "идентификатор и адрес rtsps://<id>:<секрет>@…: " + cps.join(" | "));
+  ok(!!made && cps.some((x) => x.startsWith(`https://${made.id}:`) && /\/live\/media\/.+\/DeviceIpint\.N\/SourceEndpoint\.video:0:0$/.test(x)), "адрес https://<id>:<секрет>@…/live/media/… (прототип 135): " + cps.join(" | "));
+  {
+    const s = accKeySrv(), w0 = s.web;
+    s.web = { ...(w0 || {}), httpsPort: 8443, urlPrefix: "/axxon" };
+    const u = accKeyHttpsUrl({ id: "k", secret: "x" });
+    s.web = { ...(w0 || {}), enabled: false };
+    const off = accKeyHttpsUrl({ id: "k", secret: "x" });
+    s.web = w0;
+    ok(/^https:\/\/k:x@[^/]+:8443\/axxon\/live\/media\//.test(u || "") && off === null, "адрес HTTPS: порт и префикс веб-сервера; веб-сервер выключен — адреса нет: " + u + " | " + off);
+  }
   const secret = cps[1];
   ok(cps.some((x) => x.includes(":" + encodeURIComponent(secret) + "@")), "секрет в адресе — через encodeURIComponent");
   bmBackdrop();
@@ -71,12 +81,12 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   // Без права на чужие ключи — пояснение вместо списка
   {
     const f = accMeManagesUsers;
-    window.accMeManagesUsers = () => false;
+    accMeManagesUsers = () => false;
     accGo("user:" + G, "keys");
     ok(!!document.querySelector("#main [data-keys-foreign]") && !document.querySelector("#main [data-key]"), "без права — пояснение, чужих ключей нет");
     accGo("keys");
     ok(/ваши ключи/.test(main()), "раздел без права — «ваши ключи»");
-    window.accMeManagesUsers = f;
+    accMeManagesUsers = f;
     accGo("user:" + G, "keys");
   }
   const srv = await API.get("/access/keys", { userId: G });
@@ -140,3 +150,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
     ops.forEach((o) => CAPS.operations.add(o));
   }
 });
+}

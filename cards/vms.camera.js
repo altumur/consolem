@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Карточка камеры (vms.camera/1, vms.ptz/1) ──
 // Ручной экран «camera»: вкладки, карточка объекта, черновик и план, PTZ, маска приватности, надписи на кадре, «рыбий глаз»,
 // периферия, доступ. Поток (vms.stream/1) вынесен в составе этой карточки (Р1, docs/split-plan.md, раздел 5): узла дерева
@@ -62,7 +61,6 @@ function camPtzHtml(n){
   if(!ptzHas(n)&&!ed)return ptzEmptyHtml(n);
   let ctl="";
   if(ptzLive(n)&&n.ptz){
-    const cur=(lv?.id===n.id&&lv.stream)||camStreams(n)[0]?.id||"";
     const main=`<div class="card cv-main"><div class="ch cv-h"><span>${i18n("Управление")}</span>${bdg(n)}${ptzTestBtn(n)}</div>
       <div class="cb">${liveFrameHtml(n,cvSimHtml(n)+cvTourOvHtml(n)+cvOnVidHtml(n))}</div></div>`;
     const side=`<aside class="card cv-side" data-cv-side><div class="cv-side-in">${cvTourEdit?.id===n.id?"":cvPtzHtml(n)}${cvPresetsHtml(n)}</div></aside>`;
@@ -178,7 +176,6 @@ function cvStreamKey(id){
   const i=bs.findIndex(b=>b.getAttribute("aria-checked")==="true"),b=bs[(i+d+bs.length)%bs.length];
   cvStreamSet(id,b.dataset.cvStream);b.focus();
 }
-function cvToStreams(){const el=document.querySelector("#main [data-cv-streams]");if(!el)return;el.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});el.classList.remove("acc-flash");void el.offsetWidth;el.classList.add("acc-flash")}
 function cvStreamSet(id,sid){
   document.querySelectorAll("#main [data-cv-stream]").forEach(b=>{const on=b.dataset.cvStream===sid;b.setAttribute("aria-checked",String(on));b.tabIndex=on?0:-1});
   if(!lv||lv.id!==id)return;
@@ -254,7 +251,7 @@ function cvRun(id,body){
   cvTourManual(id);
   // Сменилась ось (зум колесом → фокус кнопкой): PUT сразу, без паузы в 200 мс — иначе камера ещё секунду делала бы прежнее
   if(cvMove&&cvMove.id===id){const axes=Object.keys(body).join()!==Object.keys(cvMove.body).join();cvMove.body=body;cvSay(body);if(axes||Date.now()-cvMove.sent>200)cvPut();return}
-  ptzStop();cvLeaseEnd();
+  cvLeaseEnd();
   cvMove={id,body,sent:0,timer:setInterval(cvPut,PTZ_RENEW_MS)};
   cvSay(body);cvPut();
   window.addEventListener("blur",cvStop,{once:true});
@@ -369,7 +366,7 @@ function cvVidEnd(){
 // дерева и списков, потому что браузер ждал бы его перед каждой прокруткой
 // Колесо, которое только что прокручивало страницу и доехало до кадра, прокручивает дальше, а не зумит
 let cvScrollAt=0;
-document.addEventListener("scroll",()=>{cvScrollAt=performance.now()},{capture:true,passive:true});
+onListen(import.meta.url,document,"scroll",()=>{cvScrollAt=performance.now()},{capture:true,passive:true});
 function cvOnVidWheel(e){
   const ov=e.currentTarget;if(!ov.isConnected||!e.deltaY)return;
   if(!cvWheelT&&performance.now()-cvScrollAt<300)return;
@@ -379,7 +376,7 @@ function cvOnVidWheel(e){
   cvRun(ov.dataset.cvOnvid,{zoom:(e.deltaY<0?1:-1)*Math.max(.3,cvSpeed/10)});
   cvWheelT=setTimeout(cvStop,350);
 }
-document.addEventListener("pointerover",e=>{
+onListen(import.meta.url,document,"pointerover",e=>{
   const ov=e.target.closest?.("#main [data-cv-onvid]");if(!ov||ov._cvWheel)return;
   ov._cvWheel=true;ov.addEventListener("wheel",cvOnVidWheel,{passive:false});
 },{passive:true});
@@ -1179,7 +1176,7 @@ function pmRepaint(n){
 }
 // Сторона к курсору у многоугольника и второй угол прямоугольника — по движению мыши над кадром
 // Один слушатель на документ: кадр после любой перерисовки (paint, pmRepaint) работает без своей привязки
-document.addEventListener("mousemove",e=>{
+onListen(import.meta.url,document,"mousemove",e=>{
   if((!camPm.poly&&!camPm.rect)||camPm.drag)return;
   const st=e.target.closest?.("[data-pm-stage]"),m=pmNode(camPm.id);if(!m)return;
   const q=st&&st.dataset.pmStage===camPm.id?dwXY(st,e):null,r=camPm.poly||camPm.rect;
@@ -1187,7 +1184,7 @@ document.addEventListener("mousemove",e=>{
   r.q=q;pmPaintGeo(m);
 });
 // Как поиск по настройкам: раздел «Опции», страница «Безопасность», опция sec.mask подсвечена
-function pmOptGo(){goApp("sys");sys="sec";settingHighlightSet("sec.mask");paint()}
+function pmOptGo(){goApp("sys");sysSet("sec");settingHighlightSet("sec.mask");paint()}
 function pmTool(id,t){const n=pmNode(id);if(!n)return;pmFocus(n);camPm.pt=null;camPm.tool=camPm.tool===t?null:t;camPm.poly=null;camPm.rect=null;camPm.view=false;if(camPm.tool)camPm.sel=null;pmRepaint(n);pmStageEl()?.focus({preventScroll:true})}
 function pmView(id){const n=pmNode(id);if(!n)return;pmFocus(n);camPm.view=!camPm.view;camPm.tool=null;camPm.poly=null;camPm.rect=null;camPm.sel=null;camPm.pt=null;pmRepaint(n)}
 function pmSel(id,aid){const n=pmNode(id);if(!n)return;pmFocus(n);camPm.view=false;camPm.tool=null;camPm.poly=null;camPm.rect=null;camPm.pt=null;camPm.sel=camPm.sel===aid?null:aid;pmRepaint(n);pmStageEl()?.focus({preventScroll:true})}
@@ -1199,7 +1196,7 @@ function pmSave(id){const n=pmNode(id);if(!n||!pmDirty(n)||!pmSchema(n))return;
   draftFor(n);
   n.privacyMasks=d.map(a=>({points:a.pts.map(p=>p.slice())}));
   pmDrafts.delete(id);
-  if(sel===id&&cardDraft?.id===id)dirty=true;
+  if(sel===id&&cardDraft?.id===id)dirtySet(true);
   if(camPm.id===id){camPm.sel=null;camPm.pt=null}
   toast(k?`${i18n("Маска приватности в плане")}: ${k} ${i18n(plural(k,"область|области|областей"))}`:i18n("Снятие маски приватности в плане"));
   gear();
@@ -1338,12 +1335,13 @@ function fcText(n,l){
   const nm=id=>camStreams(n).find(x=>x.id===id)?.name||id;
   return l.map(c=>`«${nm(c.streamId)}»: ${i18n("центр")} ${fcNum(c.x)} × ${fcNum(c.y)}, ${i18n("радиус")} ${fcNum(c.r)}`).join("; ");
 }
-function fcSecHtml(n){
+let fcSecHtml=function(n){
   if(!fcSchema(n))return"";
   const o=fcOn(n);if(!o.pan)return"";
   if(o.fit)return`<div class="nt fc-note">${i18n("Круг виден, когда «Вписать в кадр» выключено.")}</div>`;
   return`<div class="fc" data-fc="${escHtml(n.id)}"><div class="fc-h">${i18n("Круг объектива")}</div><div data-fc-body>${fcBodyHtml(n)}</div></div>`;
-}
+};
+function fcSecHtmlSet(f){return fcSecHtml=f}
 function fcBodyHtml(n){
   const key=edKey("fc",n),sid=fcStream(n),c=fcCircle(n,sid),ro=fcRo(n),L=fcLim(n),has=fcList(n).some(x=>x.streamId===sid),streams=camStreams(n);
   const pick=streams.length>1?`<label class="fc-pick">${i18n("Поток")}: <select ${onEv("change",["fcStreamPick",n.id,onEv.value])}>${streams.map(x=>`<option value="${escHtml(x.id)}" ${x.id===sid?"selected":""}>${escHtml(x.name)}</option>`).join("")}</select></label>`:"";
@@ -1995,7 +1993,7 @@ function cvDirty(n){const snap=cvSnap.get(n.id);return!!snap&&JSON.stringify(cvS
 function cvEditCancel(id){const n=find(id)?.n;if(n&&cvSnap.has(id))cvRestore(n,cvSnap.get(id));cvSnap.delete(id);setD(true);csEditSet(id,"streams",false)}
 function cvEditDone(id){cvSnap.delete(id);setD(true);csEditSet(id,"streams",false)}
 function cvStreamsCardHtml(n){
-  const c=cvCfgOf(n),con=drvSend(n),rtsp=camRtsp(n),objs=!!n.streams?.some(x=>x.uid),ed=(con||objs)&&csEditOn(n.id,"streams");
+  const c=cvCfgOf(n),con=drvSend(n),objs=!!n.streams?.some(x=>x.uid),ed=(con||objs)&&csEditOn(n.id,"streams");
   const acts=!con&&!objs||!can("patchUnit")?"":ed?`<button type="button" class="btn s" ${onEv("click",["cvEditCancel",`${n.id}`])}>${i18n("Отменить")}</button><button type="button" class="btn pri s" ${onEv("click",["cvEditDone",`${n.id}`])}>${i18n("Добавить в план")}</button>`
     :`<button type="button" class="btn s" ${onEv("click",["cvEditStart",`${n.id}`])}>${i18n("Изменить")}</button>`;
   const note=ed?`<div class="nt cv-push">${lu("triangle-alert",14)}${i18n("После изменения камера может перезапустить поток. Тогда видео и запись прервутся на несколько секунд.")}</div>`
@@ -2112,42 +2110,10 @@ function cvName(id,sid,v){
   const n=find(id)?.n,s=(n?.streams||[]).find(x=>x.id===sid),val=String(v).trim();if(!s)return;
   if(val)s.name=val;setD(true);mainSeen.html=null;gear();
 }
-// ── Пресеты и движение для их настройки ───────────────────────────────────
+// ── Пресеты камеры и срок аренды движения ───────────────────────────────────
 // Камеру наводят по кадру и запоминают положение. Пока кнопка нажата, аренда продлевается раньше срока;
 // отпустили — стоп. Страницу закрыли или связь оборвалась — камера остановится по сроку
 const PTZ_TTL=3,PTZ_RENEW_MS=1500;
-const PTZ_PAD=[["▲","Вверх",{tilt:.5}],["▼","Вниз",{tilt:-.5}],["◀","Влево",{pan:-.5}],["▶","Вправо",{pan:.5}],["＋","Приблизить",{zoom:.5}],["－","Отдалить",{zoom:-.5}],["F+","Фокус ближе",{focus:.5}],["F−","Фокус дальше",{focus:-.5}]];
-let ptzMove=null;
-function ptzStart(id,i){
-  ptzStop();
-  const n=find(id)?.n,body={...PTZ_PAD[i][2],ttlSec:PTZ_TTL};
-  const put=()=>API.put(`/units/${id}/ptz`,body).catch(e=>{toast(problemText(e,n));ptzStop()});
-  ptzMove={id,timer:setInterval(put,PTZ_RENEW_MS)};
-  put();
-  window.addEventListener("mouseup",ptzStop,{once:true});
-}
-function ptzStop(){
-  if(!ptzMove)return;
-  clearInterval(ptzMove.timer);
-  const{id}=ptzMove;ptzMove=null;
-  API.del(`/units/${id}/ptz`).catch(()=>{});
-}
-function ptzPadHtml(n){
-  const noMove=n.online===false||n.direct===false;
-  return`<div class="ptz-pad">${PTZ_PAD.map(([t,l],i)=>`<button type="button" class="btn s" data-ptz="${i}" data-tip="${i18n(l)}" aria-label="${i18n(l)}" ${noMove?"disabled":""} ${onEv("mousedown",["ptzStart",`${n.id}`,i])}>${t}</button>`).join("")}</div>`;
-}
-function ptzCardHtml(n){
-  if(!n.ptz||nodeFieldOff(n,"ptz"))return"";
-  // Камера за NAT: положение пишет устройство в момент просьбы, а связи с ним нет. Движения и «Запомнить здесь» нет,
-  // подпись пресета идёт правкой: ADR-0111 доп. (1)
-  const list=presetRows(n),nat=n.direct===false,off=n.online===false||nat,full=presetFree(n)==null;
-  const rows=list.map(p=>`<tr data-preset="${p.n}"><td>${p.n}</td><td><input value="${escHtml(p.name)}" placeholder="${escHtml(`${i18n("Пресет")} ${p.n}`)}" aria-label="${i18n("Имя пресета")}" ${onEv("change",["presetName",`${n.id}`,p.n,onEv.value])}></td>
-    <td class="ca-x"><button type="button" class="btn s" data-preset-save ${off?"disabled":""} data-tip="${i18n(nat?"Камера за NAT. Связи с ней нет, поэтому здесь нельзя запомнить положение. Подпись можно":"Запомнить нынешнее положение камеры")}" data-needs="putUnitPreset" ${onEv("click",["presetSave",`${n.id}`,p.n])}>${i18n("Запомнить здесь")}</button> <button type="button" class="btn s" data-needs="deleteUnitPreset" ${onEv("click",["presetDel",`${n.id}`,p.n])}>${i18n("Удалить")}</button></td></tr>`).join("");
-  return card("Пресеты",`${ptzPadHtml(n)}
-    <p class="sub" ${nat?"data-preset-nat":""}>${i18n(nat?"Камера за NAT. Связи с ней нет, поэтому отсюда нельзя двигать камеру и запоминать положение. Подпись пресета можно":"Навести камеру по кадру выше. Держать кнопку, пока камера не придёт в нужное положение. Затем запомнить положение.")}</p>
-    ${list.length?`<table class="ca-tbl"><thead><tr><th>№</th><th>${i18n("Имя")}</th><th></th></tr></thead><tbody>${rows}</tbody></table>`:`<p class="sub">${i18n("Пресетов нет")}</p>`}
-    <div class="ca-foot"><button type="button" class="btn s" ${full?"disabled":""} ${full?`data-tip="${i18n("Все номера заняты")}"`:""} ${onEv("click",["presetAdd",`${n.id}`])}>${lu("plus")}${i18n("Пресет")}</button>${n.presetMax?`<span class="sub" data-preset-max>${i18n("номера до")} ${n.presetMax}</span>`:""}</div>`,`<span class="sub" style="font-weight:400">${list.length}</span>`);
-}
 function presetPut(id,no,body){
   const n=find(id)?.n;
   return API.put(`/units/${id}/presets/${no}`,body).then(r=>{hwApplyUnit(r);gear();return true}).catch(e=>{toast(problemText(e,n));gear();return false});
@@ -2159,12 +2125,6 @@ function presetFree(n){
   const list=presetRows(n);let no=1;
   while(list.some(p=>p.n===no))no++;
   return n.presetMax&&no>n.presetMax?null:no;
-}
-function presetAdd(id){
-  const n=find(id)?.n;if(!n)return;
-  const no=presetFree(n);if(no==null){toast("Все номера заняты");return}
-  // Кнопка заводит строку и положения не трогает: его пишет «Запомнить здесь»
-  cvSimForget(id,no);presetPut(id,no,{name:""});
 }
 function presetSave(id,no){if(find(id)?.n?.direct===false)return;const at=cvSimSnap(id);presetPut(id,no,{}).then(ok=>{if(!ok)return;cvSimRemember(id,no,at);toast(`${i18n("Пресет")} ${no}: ${i18n("положение запомнено")}`)})}
 function presetName(id,no,v){presetPut(id,no,{name:String(v).trim()})}
@@ -2182,7 +2142,6 @@ function camTabs(n){return (can("startUnitLive")?[["view","Просмотр"]]:[
 function camForm(n,tab){return `<div class="cs-cq">${csModeLine(n,tab)}${csTabWrap(n,formBase(n)+(tab==="gen"?"":drvSecsHtml(n,tab)+(tab==="vid"?pmSecHtml(n)+otSecHtml(n):tab==="ptz"&&ptzHas(n)?ttSecHtml(n):"")+ruleUsesFor(n)))}</div>`;}
 // Тело вкладки в formBase
 function camFormBase(n,tab){
-  const a=arch.find(x=>x.id===n.arch)||null;
   if(tab==="view")return camViewHtml(n);
   if(tab==="vid")return camVideoHtml(n);
   if(tab==="ptz")return camPtzHtml(n);
@@ -2387,7 +2346,7 @@ function camKidsLoad(n){
 // Ячейка сетки: переключатель, затем подпись в одну строку. Переключатель стоит у левого края столбца, поэтому в обеих
 // строках столбца он на одной вертикали
 // Space и Enter на переключателе вызывают то же действие, что и щелчок
-function camKey(e,fn,...args){if(e.key===" "||e.key==="Enter"){e.preventDefault();window[fn](...args)}}
+function camKey(e,fn,...args){if(e.key===" "||e.key==="Enter"){e.preventDefault();onFn(fn)(...args)}}
 function camCell(label,on,call,tip,cls="",ro=false){
   const t=escHtml(i18n("Нажмите «Изменить», чтобы поменять."));
   // Просмотр: переключатель получает фокус с клавиатуры и показывает подсказку, но ничего не меняет
@@ -2442,8 +2401,8 @@ function camTimeHtml(n){
 }
 function camTimeOpen(id){
   const d=dwArcDomain(id);
-  navMark();goApp("sys");sys="ntp";tab="gen";
-  if(d)domainFilter=d.id;
+  navMark();goApp("sys");sysSet("ntp");tabSet("gen");
+  if(d)domainFilterSet(d.id);
   renderDomainMenu();paint();
   accFlash(()=>[...document.querySelectorAll('#main .op-row[data-set="ntp.devices"], #main .hd h1, #main h1, [data-go="opt:ntp"]')].filter((e,i,a)=>a.indexOf(e)===i));
 }
@@ -2684,6 +2643,7 @@ function camResetOpen(id){camActOpen(id,"reset")}
 function camLoadOpen(id){camActOpen(id,"load")}
 // Ответ сервера, по которому открыто окно: «Добавить в план» берёт значения из него, а не спрашивает заново
 let camActLast=null;
+function camActLastSet(v){return camActLast=v}
 async function camActOpen(id,act){
   const n=find(id)?.n;if(!n||!handCam(n))return;
   const reset=act==="reset",why=reset?camResetWhy(n):camLoadWhy(n);if(why){toast(why);return}
@@ -2831,10 +2791,10 @@ function periphToTree(cid){
   const n=periphCam(cid);if(!n)return;
   const list=periphItems(n).filter(d=>periphIds(n).has(d.id)&&canMultiPick(d));
   if(!list.length){toast("Консоль не отмечает эти объекты в дереве");return}
-  selMode=true;treeSel.clear();
+  selModeSet(true);treeSel.clear();
   list.forEach(d=>{treeSel.add(d.id,null);expandTo(d.id)});
   open.add(n.id);
-  treeAnchor=list[0].id;
+  treeAnchorSet(list[0].id);
   afterSelChange(list[0].id,null);
 }
 
@@ -2938,4 +2898,112 @@ cardRegister("vms.camera/1",{screen:"camera",tabs:camTabs,form:camForm,base:camF
   check:{begin:camCheckBegin,err:camCheckErr,end:camCheckEnd},
   plan:{rows:camPlanRows,commit:camPlanCommit,restore:camPlanRestore,leave:camLeave,callOf:camCallOf,callRun:camCallRun,note:camPlanNote,streams:camStreamsDiff,dirty:cvDirty,sendOff:camSendOff},
   ops:{osd:{canGet:otCanGet,max:otMax,server:otServer,norm:otNorm,wire:otWire,schema:otSchema,copyText:otCopyText,of:otOf}},
-  acts:{ctx:camCtx},frame:{sync:edSync,stop:ptzStop},drv:{after:camDrvAfter},has:{ptz:ptzHas}});
+  acts:{ctx:camCtx},frame:{sync:edSync,stop:cvStop},drv:{after:camDrvAfter},has:{ptz:ptzHas}});
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({accCamOnlySet,accCamWhy,camActAdd,camKey,camLoadOpen,camMainEdge,camMainPeriph,camResetOpen,camSwEnabled,
+  camSwSend,camTimeOpen,cvDirDown,cvEditCancel,cvEditDone,cvEditStart,cvHoldDown,cvJoyKey,cvKnobDown,cvName,cvPend,
+  cvPresetGo,cvPresetNew,cvPresetOverwrite,cvPtzFoldSet,cvSideTabKey,cvSideTabSet,cvSpeedSet,cvStepAdd,cvStepDel,
+  cvStepMove,cvStepSet,cvStreamKey,cvStreamSet,cvStubSet,cvTourClose,cvTourDel,cvTourIdleSet,cvTourMore,cvTourNew,
+  cvTourOpen,cvTourResume,cvTourSave,cvTourSetF,cvTourToggle,cvTourTrial,cvVidDown,drvSendKey,drvSendToggle,fcDown,
+  fcKey,fcMode,fcNumSet,fcReset,fcStreamPick,licRetry,otClear,otColorKey,otCopy,otDbl,otDel,otDown,otInlEnd,otInlKey,
+  otKey,otSel,otSet,otShot,otTool,otView,periphAll,periphBulkEnable,periphClear,periphEnable,periphFacet,
+  periphFacetClear,periphFacetMore,periphToggle,periphToTree,pmCancel,pmClear,pmCtx,pmDbl,pmDel,pmDown,pmKey,pmMode,
+  pmOptGo,pmSave,pmSel,pmShot,pmTool,pmView,presetDel,presetName,ptzCancel,ptzConnect,ptzEdit,ptzSet,ptzSetV,ptzTest,
+  ptzToTours,streamDel,ttCalibClose,ttCalibOpen,ttCalibSave,ttOvAdd,ttOvClick,ttOvDel,ttOvKey,ttPadKey,ttPtDel,ttPtGo,
+  ttPtPick,ttPtRetake,ttPtzDown,ttSet,ttTestSet,vwFrameExp,vwMarkGo,vwTabSet,washToSend});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,dirty,dirtySet,domainFilterSet,i18n,ic,LB,locName,lu,onEv,onFn,onListen,onReg,open,searchMatchCache,sel,
+  sysSet,tab,tabSet,treeAnchorSet,treeMatchCache,treeSel,uiLang} from "../js/boot.js";
+import {API,can,canWrite,cardRegister,domains,handCam,handOf,hwApplyUnit,hwStreamsGet,hwVer,isOpReply,isSchemaNode,
+  KINDS,kindToCreate,nodeKind,nodeProps,opSettle,propLabel,sfText,streamRec,unitAction,unitsAll,
+  unitsCreate} from "../js/data-kinds.js";
+import {hwEnsure,KIND_PROFILES,kindFieldOff,nodeFieldOff,pfa,pfw,problemText,profileVer,profileVerCmp,unitProps,
+  xpropsEnsure} from "../js/schema-forms.js";
+import {camArchs,deviceDomain,isRecording,licenses,licErr,licLoad,licLoaded,licReady,
+  nodeDomainId} from "../js/system-model.js";
+import {cameraTreeServer,DET_TYPES,find,ipsrvOwnerNode,refEvents,refLabels} from "../js/automation-server.js";
+import {cardBase,cardClone,cardDiff,cardDraft,cardFldOrig,cardFootRefresh,draftFor} from "../js/drafts.js";
+import {enabledToggleHtml,hasNoSignal,toggleNodeEnabled} from "../js/net-poll.js";
+import {applyFiltersFromState,askConfirm,escHtml,goApp,renderDomainMenu,setD,toast} from "../js/nav-toasts.js";
+import {fld,fldRo,mainSeen,pick,renderTreeSoon} from "../js/tree.js";
+import {canMultiPick} from "../js/tree-rows.js";
+import {expandTo} from "../js/tree-nav.js";
+import {renameWhy,tctxItem} from "../js/tree-menu.js";
+import {bdg,card} from "../js/export-template.js";
+import {dwSubLite} from "../js/tree-slices.js";
+import {gear} from "../js/card-tabs.js";
+import {plural} from "../js/pager.js";
+import {listCard,nodeOffByField,periphStateWord} from "../js/tables.js";
+import {camConnHtml,camConnVal,camRtsp,cardNoAddr,csChanged,csDirtyList,csDl,csEdit,csEditBtns,csEditOn,csEditSet,
+  csGeoHtml,csHead,csIdentDrvFields,csIdentDrvRows,csLockHtml,csSwSnap,csSwTouchKid,csTabWrap,csWrap,devDraftDrop,
+  deviceFoldersCardHtml,drvChanged,drvConds,drvEditCancel,drvEveryProps,drvGroupDev,drvGroupOf,drvGroups,drvOn,
+  drvParams,drvSchema,drvSecsHtml,drvSend,drvSnap,drvSolve,drvSrvVal,drvVal,drvVals,drvValText,ipsCamConnHtml,
+  ipsModeSet,ipsSendOn,micTypeFieldHtml,streamsModeWrite,tctxWhy} from "../js/devices.js";
+import {camDetectors,detKindText,detTitle} from "../js/folders.js";
+import {detZoneText,DW_SUBC,DW_SUBN,DW_X,DW_Y,dwArcDomain,dwHasSubs,dwP,dwSceneSvg,dwSubUnits,dwXY,facetHit,
+  facetRowsHtml} from "../js/detectors.js";
+import {camStreams,cvCfg,cvSrvOk,expFromCam,liveActsHtml,liveEl,liveFrameHtml,liveStreamSet,lv,recTargetCardHtml,
+  vwCtlHtml,vwH} from "../js/video.js";
+import {allNodes,camCardOpenFor,colorFull,fontOpts,PTZ_DRV_GROUP,WASH_DRV_GROUP} from "../js/camera-frame.js";
+import {chipsHtml,formBase} from "../js/server-props.js";
+import {ruleUsesFor,selHtml} from "../js/rules.js";
+import {accData,accEff,accEffWhyHtml,accFlash,accGroupCache,accGroupName,accLv,accMenuOpen,accObjCache,
+  accObjGroupCache,accObjGroups,accRank,accRoleCam,accRoles,accSrcText,accSw,accUserActive,accUsers,accUserStateHtml,
+  accVisible} from "../js/access-roles.js";
+import {optVal,settingHighlightSet,SETTINGS} from "../js/access-groups.js";
+import {camArchsCardHtml,camRecRulesHtml,edgeLoadOwn,edgeOn,edgePeriphText,edgeStorage,edgeStorageCardHtml,recEdge,
+  recMicHtml,rwCardsHtml} from "../js/storage.js";
+import {deviceIdentifierValue,isRtspVendor} from "../js/device-add.js";
+import {paint} from "../js/paint.js";
+import {afterSelChange,navMark,selModeSet} from "../js/shell.js";
+import {closeBulkModal,openBulkModal} from "../js/bulk-ops.js";
+import {cp,cpCanCopy,openCopyDialog,opKey,pendingDelHas,renderCopyDialog,scheduleDelete} from "../js/queue.js";
+export {accCamAccessHtml,accCamOnly,accCamOnlySet,accCamWhy,CAM_ACT_CMD,CAM_CV_KEYS,CAM_DEF_CV,camActAdd,camActLast,
+  camActLastSet,camActOpen,camCallOf,camCallRun,camCell,camCheckBegin,camCheckEnd,camCheckErr,camCmdOn,camCtx,
+  camCvFill,camDetectorsHtml,camDevFields,camDevRep,camDevReported,camDevStub,camDrvAfter,camForm,camFormBase,
+  camGenLayout,camIdentSw,camIdentSwPut,camKey,camKidsAsked,camKidsLoad,camLeave,camLoadOpen,camLoadWhy,camMainDev,
+  camMainEdge,camMainPeriph,camModelText,camPlanBase,camPlanCommit,camPlanNote,camPlanRestore,camPlanRows,
+  camPlanTouch,camPm,camPtzHtml,camResetOpen,camResetTarget,camResetWhy,camSendOff,camSrvCv,camSrvRow,camSrvStreams,
+  camStreamKeyRu,camStreamPut,camStreamsDiff,camStreamText,camSwEnabled,camSwSend,camTabs,camTargetRows,camText,
+  camTimeHtml,camTimeOpen,camVideoHtml,camViewHtml,csModeLine,csSwTouch,CV_CODECS,CV_DIRS,CV_KEY_RU,CV_KEYS,
+  CV_PROFILES,CV_QUALITY,CV_SIM,CV_SRV,CV_SRV_DEF,CV_TOUR_KEYS,CV_ZKEYS,cvCalib,cvCfgOf,cvDefOf,cvDirDown,cvDirty,
+  cvDur,cvEditCancel,cvEditDone,cvEditStart,cvFromSrv,cvHoldDown,cvHoldEl,cvHoldWatch,cvJoyKey,cvKbpsText,cvKnob,
+  cvKnobDown,cvKnobMove,cvLeaseEnd,cvModeSet,cvMove,cvMp,cvName,cvOnVidHtml,cvOnVidWheel,cvParamPut,cvPend,
+  cvPresetFlash,cvPresetGo,cvPresetLabel,cvPresetListHtml,cvPresetNew,cvPresetOverwrite,cvPresetsHtml,cvPtzFold,
+  cvPtzFoldSet,cvPtzHtml,cvPut,cvRestore,cvRun,cvSay,cvScrollAt,cvSendPreview,cvSidBusy,cvSidePaint,cvSideTab,
+  cvSideTabKey,cvSideTabSet,cvSideTabsHtml,cvSidHtml,cvSimDraw,cvSimForget,cvSimGo,cvSimHtml,cvSimLast,cvSimOf,
+  cvSimPos,cvSimPre,cvSimPreOf,cvSimRemember,cvSimSnap,cvSimStep,cvSimTest,cvSimTick,cvSimWrap,cvSnap,cvSnapOf,
+  cvSpeed,cvSpeedSet,cvSrvKey,cvSrvNorm,cvStepAdd,cvStepDel,cvStepMove,cvStepSet,cvStepsMax,cvStop,cvStreamColHtml,
+  cvStreamFps,cvStreamKey,cvStreamPickHtml,cvStreamRes,cvStreamsCardHtml,cvStreamSet,cvStubSet,cvTE,cvTestT,cvToSrv,
+  cvTourClamp,cvTourClose,cvTourCycle,cvTourDel,cvTourEdit,cvTourEditorHtml,cvTourEditSnap,cvTourEditStart,
+  cvTourFromWire,cvTourHalt,cvTourIdleHtml,cvTourIdleSet,cvTourLim,cvTourManual,cvTourMore,cvTourNew,cvTourOfRun,
+  cvTourOnScreen,cvTourOpen,cvTourOvHtml,cvTourOvSync,cvTourOvText,cvTourPaintRun,cvTourProblems,cvTourResume,
+  cvTourRunText,cvTourSave,cvToursCommit,cvToursCount,cvToursDiffText,cvTourSetF,cvToursHtml,cvToursMax,cvToursOf,
+  cvToursOn,cvToursRo,cvToursSchema,cvToursServer,cvToursSplit,cvToursSrc,cvTourStart,cvTourState,cvTourSumText,
+  cvToursWire,cvTourTick,cvTourToggle,cvTourTrial,cvTourWire,cvValText,cvVid,cvVidArrow,cvVidDown,cvVidEnd,cvVidMove,
+  cvWheelT,drvSendKey,drvSendToggle,ED_TRIES,ED_TRY_MS,edBackHtml,edCapHtml,edGrab,edKey,edLive,edModeHtml,edModeSet,
+  edShot,edShotPaint,edSync,edTime,edTry,edVid,edWant,fcBodyHtml,fcCircle,fcDown,fcFit,fcGeoSvg,fcInscribed,fcKey,
+  fcLim,fcList,fcMode,fcNode,fcNum,fcNumSet,fcOn,fcPaint,fcPut,fcRepaint,fcReset,fcRo,fcRoom,fcSchema,fcSecHtml,
+  fcSecHtmlSet,fcSet,fcSrc,fcStream,fcStreamPick,fcStreamSel,fcText,fcWire,licRetry,MARK_TYPE_ORDER,MARK_TYPE_RU,
+  markTypeLabel,markTypeRank,ot,OT_COLORS,OT_HEX,OT_KEY_RU,OT_KEYS,OT_NEW_COLOR,OT_STYLE_RU,OT_W,otAdd,otBodyHtml,
+  otBox,otCanGet,otChange,otClamp,otClear,otColorKey,otColorName,otCommit,otCopy,otCopyText,otCount,otCur,otDbl,
+  otDeco,otDef,otDel,otDiffText,otDown,otEdit,otFits,otFocus,otFont,otFontMax,otFormHtml,otFs,otGeoSvg,otHas,otHeight,
+  otHeightOfSize,otHint,otInlEnd,otInlKey,otKey,otMax,otNew,otNode,otNorm,otNum,otOf,otPaintGeo,otRepaint,otRo,otSafe,
+  otSchema,otSecHtml,otSel,otSeq,otServer,otSet,otShot,otShotAt,otShots,otSize,otSizeOfHeight,otSrc,otStageEl,otStore,
+  otStyles,otSum,otTextMax,otTool,otVal,otView,otWire,periphAll,periphBulkEnable,periphCam,periphCardHtml,periphClear,
+  periphEnable,periphFacet,periphFacetClear,periphFacetMore,periphFilt,periphIds,periphItems,periphSel,periphShown,
+  periphStateHtml,periphSummaryHtml,periphToggle,periphToTree,periphTypes,PF_DIMS,placeCardHtml,PM_C,pmAdd,pmAreas,
+  pmBodyHtml,pmCancel,pmClear,pmCtx,pmCur,pmDbl,pmDel,pmDirty,pmDomain,pmDown,pmDrafts,pmEdit,pmFar,pmFocus,pmGeoSvg,
+  pmHint,pmKey,pmLook,pmLookText,pmMaxAreas,pmMaxPts,pmMode,pmName,pmNode,pmOptGo,pmPaintGeo,pmPolyClick,pmPolyClose,
+  pmRectEnd,pmRepaint,pmSave,pmSavedOf,pmSchema,pmSecHtml,pmSel,pmSending,pmShot,pmStageEl,pmSum,pmTool,pmView,
+  presetDel,presetFree,presetName,presetPut,presetRows,presetSave,presetTip,PTZ_DEF,PTZ_PROP_OF,PTZ_PROPS,
+  PTZ_RENEW_MS,PTZ_TTL,ptzCancel,ptzConnect,ptzDevCardHtml,ptzDevFrom,ptzDevOf,ptzDevOk,ptzDrvAfterHtml,ptzEdit,
+  ptzEmptyHtml,ptzHas,ptzIrisOn,ptzLive,ptzPortKey,ptzPorts,ptzPortText,ptzPortVal,ptzProtoOpts,ptzPut,ptzSchema,
+  ptzSet,ptzSetV,ptzSnap,ptzSrcText,ptzSrvOf,ptzTake,ptzTest,ptzTestBtn,ptzTesting,ptzTestWhy,ptzToTours,ptzValText,
+  resInput,streamDel,TT_MIN,TT_MODES,TT_REC,TT_TILT_DEG,TT_VIEW_AT,ttAim,ttBodyHtml,ttCalibClose,ttCalibHtml,
+  ttCalibOpen,ttCalibRepaint,ttCalibSave,ttCalibStart,ttCandidates,ttCE,ttCheck,ttCommit,ttDeg,ttDotsDraw,ttDrag,
+  ttErrLines,ttErrs,ttErrText,ttFit,ttFromWire,ttLast,ttLicHtml,ttLimSync,ttMap,ttOf,ttOvAdd,ttOvAngle,ttOvClick,
+  ttOvDel,ttOverviewHtml,ttOvKey,ttOvStatus,ttOvView,ttPadKey,ttPlanText,ttPtDel,ttPtFromWire,ttPtGo,ttPtPick,
+  ttPtRetake,ttPtToWire,ttPtzDown,ttPtzMove,ttPtzUp,ttR4,ttReady,ttRepaint,ttSchema,ttSecHtml,ttSet,ttState,ttTestSet,
+  ttThumbAt,ttTick,ttToWire,ttViews,ttWireNow,ttWireText,VW_LAYOUT,vwFrameExp,vwMarkGo,vwTab,vwTabSet,washAfterHtml,
+  washToSend};

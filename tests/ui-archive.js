@@ -1,9 +1,9 @@
 /* Сценарии интерфейса: виды хранилищ от сервера, камера и вид, том. Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
   const main = () => document.getElementById("main");
   const open = (id, t = "arch") => { pick(id, { force: true }); goTab(t); };
   const body = () => document.getElementById("bmBody").textContent;
-  const ref = await API.get("/reference");
   const list = await uiRecs({ implements: "vms.archive/1" });
   const of = (k) => arch.find((a) => a.kind === k);
 
@@ -14,18 +14,18 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const archKinds = (await API.get("/kinds")).items.filter((k) => (k.implements || []).includes("vms.archive/1") && (k.createParents || []).includes("server"));
   ok(archKinds.length >= 4, "видов хранилищ: " + archKinds.length);
   archKinds.forEach((k) => ok(body().includes(i18n(archKindName(k.kind.replace(/^archive\./, "")))), "вид в окне: " + k.kind));
-  anSet("kind", "edge");
+  anPut("kind", "edge");
   anGo(1);
   ok(/Когда писать/.test(body()) && !/Шифрование/.test(body()), "у карты сервера на шаге «Настройка» — режим, без шифрования");
   anGo(2);
   ok(!/Проверить подключение/.test(document.getElementById("bmFoot")?.textContent || ""), "у карты сервера на шаге «Первый том» проверки подключения нет");
   ok(an.server === srvFree.id && !anBlock(), "сервер подставлен, создать можно: " + anBlock());
-  anSet("kind", "local");
+  anPut("kind", "local");
   anGo(1);
   ok(!/Когда писать/.test(body()), "у локального режима нет");
   const keep = refArchKinds;
   refArchKinds = [{ ...keep.find((k) => k.kind === "network"), address: "bucket" }, keep.find((k) => k.kind === "local")];
-  anSet("kind", "network");
+  anPut("kind", "network");
   anGo(0);
   ok(!body().includes("Облачное"), "вид network с адресом bucket: «Облачного» в списке видов нет");
   anGo(2);
@@ -36,9 +36,9 @@ UiCheck(async ({ ok, until, confirmWith }) => {
 
   // Создать карту сервера: камеры этого сервера получают строку только для чтения
   addArchive(srvFree.id);
-  anSet("kind", "edge");
-  anSet("recordMode", "always");
-  anSet("name", "Карта — сценарий", true);
+  anPut("kind", "edge");
+  anPut("recordMode", "always");
+  anPut("name", "Карта — сценарий", true);
   const n0 = arch.length;
   createArchive();
   ok(await until(() => arch.length === n0 + 1), "архив создан");
@@ -233,3 +233,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   open(one.id, "arch");
   ok(!main().querySelector("[data-arch-no-write]"), "предупреждения больше нет");
 });
+}

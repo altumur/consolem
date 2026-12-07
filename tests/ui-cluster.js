@@ -1,9 +1,10 @@
 /* Сценарий интерфейса: домен шире кластера — приём с отпечатком, камера без закреплённого сервера, приёмник записи, камера за NAT, домен без серверов. */
+with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
   // Прототип с планом камеры (camPlanRows): правка ждёт «Применить» — сценарий применяет план и ждёт итога.
   // В index.html правка уже на сервере, и planApply ничего не делает
   const planApply = async () => {
-    if (typeof camPlanRows !== "function" || !cardDraft || !cardDiff().length) return;
+    if (!cardDraft || !cardDiff().length) return;
     const was = bq;
     cardApply();
     await until(() => bq && bq !== was && bq.finished);
@@ -50,8 +51,8 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const pickBtn = (s) => document.querySelector(`[data-rec-pick="${s.id}"]`);
   const copyRows = () => [...document.querySelectorAll("[data-rec-copy]")].map((x) => x.dataset.recCopy);
   // Камера набора со своим сервером: запись с сервера вернула бы ей writableFields, а карточка приёмника — у камеры без него
-  const pinned = window.serverPinned;
-  window.serverPinned = () => false;
+  const pinned = serverPinned;
+  serverPinned = () => false;
   await API.put(`/units/${cam.id}/recording-target`, { serverId: null, copies: [] }).then((r) => { hwApplyUnit(r); gear(); });
   ok(!document.getElementById("recCopies"), "нет приёмника — копий нет");
   await recTargetSet(cam.id, office.id);
@@ -104,7 +105,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(!/изменил|Изменено другим/i.test(document.getElementById("tt")?.textContent || "") && !cardDraft, "чужой правкой не считается");
   ok(/кластер Склады/.test(document.querySelector(`[data-rec-copy="${gate.id}"]`).textContent), "у копии кластер рядом с сервером");
   await API.put(`/units/${cam.id}/recording-target`, { serverId: null, copies: [] }).then((r) => { hwApplyUnit(r); gear(); });
-  window.serverPinned = pinned;
+  serverPinned = pinned;
   cam.writableFields = was;
   if (was === undefined) delete cam.writableFields;
   // Камера за NAT: кнопки движения выключены, «Запомнить здесь» тоже, подпись пресета можно
@@ -113,7 +114,6 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   pick(ptz.id, { force: true });
   await until(() => !ptz._row);
   ptz.direct = false;
-  ok(/disabled/.test(ptzCardHtml(ptz).split('data-ptz="0"')[1].slice(0, 200)), "движение выключено");
   // ADR-0111 доп. (1): положение не запомнить, подпись сохраняется. Настоящим кликом
   // Пресеты — на вкладке «PTZ», если она есть у камеры (пробел F38), иначе на «Видео»
   goTab(tabsForHand(ptz).some(([id]) => id === "ptz") ? "ptz" : "vid");
@@ -121,6 +121,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   if (!presetRows(ptz).length) await presetPut(ptz.id, 1, { name: "" });
   ptz.direct = false;
   gear();
+  ok(!!document.querySelector('#main [data-joy-dir="0"]') && document.querySelector('#main [data-joy-dir="0"]').disabled, "движение выключено");
   ok(await until(() => document.querySelector("[data-preset-save]")), "пресеты на вкладке «PTZ» или «Видео»");
   const saveBtn = document.querySelector("[data-preset-save]"), presetNo = Number(saveBtn.closest("[data-preset]").dataset.preset);
   ok(saveBtn.disabled, "«Запомнить здесь» неактивна");
@@ -191,3 +192,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(/другого кластера/.test(problemText({ problem: { code: "OTHER_CLUSTER", params: { url: "x" } } })), "другой кластер: словами");
   ok(/не отвечает/.test(problemText({ problem: { code: "DEVICE_OFFLINE" } })), "камера не отвечает, а не сервер");
 });
+}

@@ -1,4 +1,5 @@
 /* Сценарии интерфейса: журнал операций и откат цепочкой. Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   const cam = (await uiDevices()).find((d) => d.type === "camera");
   const a = await uiPatch(cam.id, { short: "A" }, cam.version);
@@ -80,3 +81,4 @@ UiCheck(async ({ ok, until }) => {
   ok(!thrown, "id удалённого устройства в папке не ломает дерево" + (thrown ? ": " + thrown.message : ""));
   f.items.pop();
 });
+}

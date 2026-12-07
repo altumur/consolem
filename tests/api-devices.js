@@ -1657,6 +1657,26 @@
     assert.status(await patch(env, s, { properties: { fonts: [] } }), 422, "VALIDATION_FAILED", "fonts — только чтение");
   }, { needs: ["patchUnit", "kind:server", "prop:server.fonts"], layer: "profile:vms.server/1", since: "1.6" });
 
+  test("Самодиагностика сервера (selfDiag, A34): значения по умолчанию, правка selfDiag, selfDiagRules — только чтение; прежняя правка selfDiag не трогает", async () => {
+    const env = await makeEnv();
+    const s = (await env.pages("/units?kind=server&limit=1000"))[0];
+    assert.eq(s.properties.selfDiag, true, "служба включена");
+    const rules = s.properties.selfDiagRules;
+    assert.ok(Array.isArray(rules) && rules.length >= 5 && rules.every((r) => r.id && r.name && r.when && "action" in r), "правила: id, name, when, action");
+    const old = await patch(env, s, { name: `${s.name} (проба)` });
+    assert.status(old, 200, undefined, "прежняя правка без selfDiag");
+    const again = await env.ok("GET", U(s.uid));
+    assert.eq([again.properties.selfDiag, again.properties.selfDiagRules], [true, rules], "после чтения selfDiag и правила прежние");
+    const off = await patch(env, again, { properties: { selfDiag: false } });
+    assert.status(off, 200, undefined, "выключение");
+    assert.eq([off.body.properties.selfDiag, off.body.properties.selfDiagRules], [false, rules], "выключено, правила прежние");
+    assert.status(await patch(env, off.body, { properties: { selfDiagRules: [] } }), 422, "VALIDATION_FAILED", "selfDiagRules — только чтение");
+    assert.status(await patch(env, off.body, { properties: { selfDiag: "no" } }), 422, "VALIDATION_FAILED", "selfDiag — логическое");
+    const back = await patch(env, off.body, { properties: { selfDiag: null } });
+    assert.status(back, 200, undefined, "null снимает значение");
+    assert.eq((await env.ok("GET", U(s.uid))).properties.selfDiag, true, "после null служба снова включена");
+  }, { needs: ["listUnits", "patchUnit", "kind:server", "prop:server.selfDiag", "prop:server.selfDiagRules"], layer: "profile:vms.server/1", since: "1.8" });
+
   test("Надписи камеры 1.11 (F64, F54): до 100 надписей; height, fontName, underline и strikeout хранятся; прежние перечни font и style не меняются", async () => {
     const env = await makeEnv();
     const cam = await env.ok("GET", U("30000013-0000-4000-8000-000000000000"));

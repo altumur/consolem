@@ -3,8 +3,8 @@
    На странице без единого правого клика (старые прототипы) сценарий молчит. У прототипов на основе 21
    своя таблица детекторов и свой мастер серверов: их ветки — по наличию функций.
    Запуск — python3 tools/check_ui.py tests/ui-rc-menu.js */
+with (appScope) {
 UiCheck(async ({ ok, sleep, until, confirmWith }) => {
-  if (typeof rcOnContext !== "function") { ok(true, "на этой странице единого правого клика нет"); return; }
   const menuEl = () => document.getElementById("tctx");
   const opened = () => menuEl().classList.contains("open");
   const items = () => opened() ? [...menuEl().querySelectorAll("button")].map(b => b.innerText.replace(/\s+/g, " ").trim()) : [];
@@ -59,14 +59,7 @@ UiCheck(async ({ ok, sleep, until, confirmWith }) => {
   // 5. Меню по срезу
   setSlice("det"); await sleep(150);
   rc(aside());
-  if (typeof detCreateOpen === "function") ok(has(/Добавить детекторы/) && !has(/Создать домен/), "«Детекторы»: пустое место дерева предлагает детекторы, не домен");
-  else {
-    ok(!opened(), "«Детекторы»: на пустом месте дерева домен не предлагается");
-    const camD = devicePool.find(d => d.type === "camera");
-    openTreeCtx(camD, { x: 40, y: 40 });
-    ok(has(/Добавить детектор/) && !has(/Переименовать/), "«Детекторы»: у камеры только добавление детектора");
-    closeTreeCtx();
-  }
+  ok(has(/Добавить детекторы/) && !has(/Создать домен/), "«Детекторы»: пустое место дерева предлагает детекторы, не домен");
   const det = camDetectors(devicePool.find(d => d.type === "camera" && camDetectors(d).length))[0];
   ok(!!det && canTreeCtx(det), "строка детектора: у неё есть меню");
   openTreeCtx(det, { x: 40, y: 40 });
@@ -80,7 +73,7 @@ UiCheck(async ({ ok, sleep, until, confirmWith }) => {
   setSlice("all"); await sleep(150);
 
   // Выбор таблицы детекторов не действует вне неё
-  if (typeof dl !== "undefined") {
+  {
     const dets = devicePool.filter(d => d.type === "camera").flatMap(camDetectors).slice(0, 2);
     dl.sel = new Set(dets.map(d => d.id));
     const row = document.createElement("div");
@@ -109,7 +102,7 @@ UiCheck(async ({ ok, sleep, until, confirmWith }) => {
   own.remove();
 
   // Меню поля поверх окна, Esc закрывает меню, а не окно
-  const addServers = () => { if (typeof openAddServers === "function") openAddServers(dom.id); else { pick(dom.id); openW("server"); } };
+  const addServers = () => { openAddServers(dom.id); };
   addServers(); await sleep(50);
   const fld = document.querySelector("#wbd input,#wbd textarea");
   rc(fld);
@@ -163,3 +156,4 @@ UiCheck(async ({ ok, sleep, until, confirmWith }) => {
   await confirmWith(1);
   ok(await until(() => !camDetectors(camOfDet).some(x => x.id === det.id) && sel === camOfDet.id, 30000), "после удаления детектора открыта его камера");
 });
+}

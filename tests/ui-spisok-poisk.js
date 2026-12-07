@@ -1,5 +1,6 @@
 /* Сценарии интерфейса: длинный список выбора открывается с поиском (порог CBX_MIN), короткий — обычный;
    шаблоны на необъявленных событиях скрыты и появляются, когда вид их объявил. */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   const down = (el) => el.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
   const mk = (n, attrs = "", host = document.body) => {
@@ -80,3 +81,4 @@ UiCheck(async ({ ok, until }) => {
   // Группы в списке событий: регистр кода не важен
   ok(trigGroup({ sub: "unit", kind: "ALARM" }) === "Тревоги", "группа по коду события без учёта регистра");
 });
+}

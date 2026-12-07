@@ -1,5 +1,6 @@
 /* Сценарий прототипа 14 на неполном кэше: объект известен только по id, его папок ещё никто не читал — «Папки» от этого не выключаются.
    Запуск — python3 tools/check_ui.py tests/ui-papki-raw.js */
+with (appScope) {
 window.UI_RAW_CACHE = true;
 UiCheck(async ({ ok, until }) => {
   const on = () => { const b = document.getElementById("viewBtn"); return (b.getAttribute("aria-pressed") ?? b.getAttribute("aria-checked")) === "true"; };
@@ -29,3 +30,4 @@ UiCheck(async ({ ok, until }) => {
   ok(group() === "folder" && on(), "глубокая ссылка: «Папки» включены");
   location.hash = "";
 });
+}

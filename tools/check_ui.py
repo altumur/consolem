@@ -36,6 +36,7 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 import check_set
 import cli_paths
 import headless
+import page_set
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Chrome — в часовом поясе системы: в нём сервер считает расписания и время, в нём же макет на константах
@@ -45,7 +46,7 @@ TESTS = cli_paths.opt("tests", "tests")
 cli_paths.opt("api", "api")  # страница сама подключает свой API; параметр принят, чтобы одна строка параметров шла во все инструменты
 
 # Помощники сценариев — те же, что у самопроверки прототипа (?selftest)
-# Сценарий идёт на копии страницы во временной папке: имя файла страницы сценарий узнаёт из UI_PAGE_FILE (absent в ui-harness.js)
+# Сценарий идёт на копии страницы во временной папке: имя файла страницы сценарий узнаёт из UI_PAGE_FILE (tests/ui-learn.js)
 HELPERS = '<script>window.UI_PAGE_FILE = %s;</script><script src="%s/ui-harness.js"></script>' % (json.dumps(os.path.basename(PAGE)), TESTS)
 # Самопроверка: виртуальный срок больше срока сценариев в tests/selftest.js, настоящий — с запасом на занятую машину
 SELFTEST_BUDGET_SEC = 800
@@ -64,7 +65,7 @@ def fixture_of():
 
 # Правило 4 check_cards: сценарий «страница без карточки» идёт по разу на каждый тег карточки, без этого тега
 CARDS_ABSENT = "ui-cards-absent.js"
-CARD_TAG = re.compile(r'[ \t]*<script src="((?:proto-\d+/)?cards/[^"?]+)(?:\?v=[0-9a-fA-F]*)?"></script>\n?')
+CARD_TAG = re.compile(r'[ \t]*<script (?:type="module" )?src="((?:proto-\d+/)?cards/[^"?]+)(?:\?v=[0-9a-fA-F]*)?"></script>\n?')
 # Сборщик ошибок страницы с самой загрузки: до кода страницы, в <head>
 ERRORS = ('<script>window.UI_CARD_ABSENT=%s;window.UI_ERRORS=[];'
           'addEventListener("error",e=>UI_ERRORS.push(String(e.message||e.type)+" "+(e.filename||"").split("/").pop()+":"+(e.lineno||"")));'
@@ -235,7 +236,7 @@ def selftest(query):
 
 def set_check():
     """Набор файлов страницы (tools/check_set.py): метки ?v=, повтор имён, теги прототипа, опоры карты
-    кода (tools/outline.py --check), у разрезанного index.html — ещё join → split. Основной макет без
+    кода (tools/outline.py --check), у страницы ES-модулей — связи модулей (tools/esm_imports.py). Основной макет без
     опор — отказ; прототип — только предупреждение: старые прототипы сделаны до нынешних соглашений."""
     return check_set.main(os.path.join(ROOT, PAGE))
 

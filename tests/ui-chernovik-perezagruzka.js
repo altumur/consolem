@@ -2,8 +2,8 @@
    (n.xprops: режим динамика) и перенос к камере (n._moveTo: микрофон) возвращаются в свои поля, «Применить всё» отправляет
    их на сервер. Пароль и пользователь сетевой папки и свойства схемы с writeOnly в sessionStorage не попадают.
    Страница без общего черновика или без периферии 127 — сценарий выходит сразу. Запуск — tools/check_ui.py */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
-  if (typeof draftSave !== "function" || typeof mvCan === "undefined") { ok(true, "на странице нет черновика вкладки или периферии 127: сценарий не нужен"); return; }
   const id = (n) => `${n}-0000-4000-8000-000000000000`;
   const M = id(30000014), CAM2 = id(30000041), S = id(30000028), EXP = id(30000001);
   const main = () => document.getElementById("main");
@@ -79,3 +79,4 @@ UiCheck(async ({ ok, until }) => {
     ok(!draftSecret({ id: "x", _kind: kw[0] }, { key: "props", schemaProp: Object.entries(kw[1].schema.properties).find(([, p]) => !p.writeOnly)?.[0] }), "обычное свойство того же вида — не секрет");
   }
 });
+}

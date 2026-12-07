@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Карточка пульта CCTV (vms.input/1) ──
 // Ручной экран «kbd»: вкладки «Подключение» (сервер, модель, порт, состояние) и «Кнопки» (раскладка, каталог действий,
 // поиск, сброс). Модель привязок (kbBind, kbCatalog, kbDefault, kbS), строки плана и ошибки проверки (kbPlanRows,
@@ -133,7 +132,7 @@ function kbConnHtml(n){
   if(kbS.cap){kbS.cap=null;kbS.hit=null;kbCapOff()}   // ушли с вкладки «Кнопки» — захват кончился
   const ps=nodeProps(n),err=schemaErrs.get(n.id)||{},x=n.xprops||{},srv=unitProps.get(n.id)||{},has=f=>Object.prototype.hasOwnProperty.call(x,f);
   const port=has("port")?x.port:srv.port,joy=has("joystickSensitivity")?x.joystickSensitivity:srv.joystickSensitivity;
-  const st=typeof SETTINGS!=="undefined"?SETTINGS.find(s=>s.id==="ptz.joy"):null,dm=domainOf(find(n.id)?.p?.id);
+  const st=SETTINGS.find(s=>s.id==="ptz.joy"),dm=domainOf(find(n.id)?.p?.id);
   if(st&&dm){optDpSync();optDpLoad([dm])}
   const dv=st&&dm&&unitProps.has(dm.id)?optVal(st,dm):null;
   const jp=ps.joystickSensitivity||{},unit=jp["x-ui-unit"]?`, ${jp["x-ui-unit"]}`:"";
@@ -212,3 +211,27 @@ function kbFormBase(n){
 }
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
 cardRegister("vms.input/1",{screen:"kbd",tabs:kbTabs,base:kbFormBase});
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({kbCapStart,kbClear,kbDelete,kbFnPick,kbJoySet,kbMove,kbPickKey,kbPortSet,kbPress,kbReset,kbResetAll,kbRevert});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {i18n,locName,lu,onEv,onReg,tab} from "../js/boot.js";
+import {canDeleteNode,cardRegister,KINDS,kindText,nodeKind,nodeProps,propLabel,schemaErrRaw,schemaErrs,
+  textOf} from "../js/data-kinds.js";
+import {unitProps,xpropsEnsure,xpropsVals} from "../js/schema-forms.js";
+import {domainOf,find,srv} from "../js/automation-server.js";
+import {enabledToggleHtml,nodeStatus} from "../js/net-poll.js";
+import {askConfirm,escHtml,matchesText,setD} from "../js/nav-toasts.js";
+import {card} from "../js/export-template.js";
+import {gear} from "../js/card-tabs.js";
+import {listQ,listSearchHtml} from "../js/tables.js";
+import {drvChanged} from "../js/devices.js";
+import {optVal,SETTINGS} from "../js/access-groups.js";
+import {kbBind,kbCapOff,kbCatalog,kbDefault,kbFill,kbNode,kbOnKey,kbS,kbSame,optDpLoad,
+  optDpSync} from "../js/system-pages.js";
+import {comboHtml} from "../js/combo.js";
+import {busyRefuse} from "../js/shell.js";
+import {pendingDelHas,scheduleDelete} from "../js/queue.js";
+export {KB_FN,kbAssign,kbBtnHtml,kbButtons,kbCapStart,kbClash,kbClear,kbConnHtml,kbCur,kbDelete,kbFixed,kbFlashRow,
+  kbFnList,kbFnName,kbFnPick,kbFormBase,kbHtml,kbJoyErr,kbJoySet,kbModelText,kbMove,kbPic,kbPickKey,kbPickList,
+  kbPortSet,kbPress,kbProblemHtml,kbPut,kbReset,kbResetAll,kbRevert,kbRow,kbServerErr,kbSrvB,kbStateHtml,kbTabs,
+  kbTopHtml};

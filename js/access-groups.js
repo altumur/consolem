@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Группы пользователей и каталоги ──
 // Группа — только люди и роли: своих прав и вложенности у неё нет. Состав
 // ведёт либо администратор, либо синхронизация с каталогом (LDAP/AD): тогда он
@@ -9,7 +8,6 @@ const ACC_WD=["пн","вт","ср","чт","пт","сб","вс"];
 const ACC_GTABS=[["gmem","Состав"],["grl","Роли"],["ghist","История"]];
 const ACC_CTABS=[["cconn","Подключение"],["csch","Расписание"],["cgrp","Группы каталога"]];
 const ACC_GFILT=[["all","Все"],["manual","Вручную"],["dir","Из каталога"],["noroles","Без ролей"],["nomem","Без участников"],["err","Ошибка синхронизации"]];
-const ACC_LOCK=lu("lock",16);
 function accCats(st){return(st||accSt()).cats||[]}
 function accCat(id,st){return accCats(st).find(c=>c.id===id)||null}
 function accBoth(fn){[accSrv(),accSt()].forEach(fn)}
@@ -126,7 +124,7 @@ function accUGroupsUI(){
 
 // ── Карточка группы ──
 function accUGroupUI(g){
-  if(!ACC_GTABS.some(t=>t[0]===accTab))accTab="gmem";
+  if(!ACC_GTABS.some(t=>t[0]===accTab))accTabSet("gmem");
   const cat=g.src?accCat(g.src.cat):null,cnt={gmem:g.members.length,grl:g.roles.length},isNew=!accUG(g.id,accSrv());
   const tabsH=ACC_GTABS.map(([id,x])=>`<button class="tab ${accTab===id?"on":""}" ${onEv("click",["accTabGo",id,id==="gmem"?`accgm:${g.id}`:null,id==="gmem"])}>${i18n(x)}${cnt[id]!=null?` <span class="acc-tabcnt ${id==="grl"&&!g.roles.length?"warn":""}">${cnt[id]}</span>`:""}</button>`).join("");
   const cr=`<button type="button" class="cr-link" ${onEv("click",["accGo","roles"])}>${i18n("Права")}</button><span class="cr-sep">/</span><button type="button" class="cr-link" ${onEv("click",["accGo","ugroups"])}>${i18n("Группы пользователей")}</button>`;
@@ -172,7 +170,7 @@ function accGmHtml(g){
       <td class="sub">${dir?i18n("из каталога"):i18n("вручную")}</td><td class="sub">${others||"—"}</td><td>${accUserStateHtml(u)}</td></tr>`};
   const head=dir?`<button type="button" class="btn s" ${g.src.status==="run"?"disabled":""} data-needs="syncCatalog" ${onEv("click",["accSyncRun",`${g.src.cat}`,`${g.id}`])}>${i18n(g.src.status==="run"?"Идёт синхронизация…":"Синхронизировать сейчас")}</button>`
     :`<button type="button" class="btn s pri" ${onEv("click",["accGmOpen",`${g.id}`])}>${i18n("Добавить пользователей…")}</button>`;
-  const lock=dir?`<div class="nt acc-lock">${ACC_LOCK}<div class="acc-lock-t">${i18n("Состав управляется синхронизацией с")} «${escHtml(g.src.dn)}» ${i18n("каталога")} ${escHtml(cat?.n||g.src.cat)}. ${i18n("Последняя синхронизация:")} ${accSyncAgo(g.src.at)}. ${i18n("Чтобы изменить состав, изменить группу в каталоге")}</div></div>
+  const lock=dir?`<div class="nt acc-lock">${lu("lock",16)}<div class="acc-lock-t">${i18n("Состав управляется синхронизацией с")} «${escHtml(g.src.dn)}» ${i18n("каталога")} ${escHtml(cat?.n||g.src.cat)}. ${i18n("Последняя синхронизация:")} ${accSyncAgo(g.src.at)}. ${i18n("Чтобы изменить состав, изменить группу в каталоге")}</div></div>
     ${g.src.status==="err"?`<div class="nt err">${i18n("Ошибка синхронизации:")} ${escHtml(g.src.msg)}</div>`:""}`:"";
   setTimeout(accSelHead,0);
   accGmO={key:"accgm:"+g.id,how:"acc",title:`${i18n("Участники")}: ${us.length}`,items:us,text:u=>[u.login,u.name],head,row,
@@ -289,6 +287,7 @@ function accUGUntil(gid,v){
 
 // ── Новая группа и переименование ──
 let accUgd=null;
+function accUgdSet(v){return accUgd=v}
 function accUgdName(v){accUgd.name=v;accUgLive()}
 function accUgdComment(v){accUgd.comment=v}
 function accUgOpen(gid,members){
@@ -389,6 +388,7 @@ function accSyncRun(cid,gid){
 
 // ── Каталоги ──
 let accCt=null;
+function accCtSet(v){return accCt=v}
 function accCatsCr(){return`<button type="button" class="cr-link" ${onEv("click",["accGo","roles"])}>${i18n("Права")}</button><span class="cr-sep">/</span><button type="button" class="cr-link" ${onEv("click",["accGo","ugroups"])}>${i18n("Группы пользователей")}</button>`}
 function accCatsUI(){
   const cats=accCats();
@@ -405,7 +405,7 @@ function accCatDiff(cid){
   return!a||!b||accCanon(accCatConn(a))!==accCanon(accCatConn(b))||accCanon(a.schedule)!==accCanon(b.schedule);
 }
 function accCatUI(c){
-  if(!ACC_CTABS.some(t=>t[0]===accTab))accTab="cgrp";
+  if(!ACC_CTABS.some(t=>t[0]===accTab))accTabSet("cgrp");
   const att=accGroupsAll().filter(g=>g.src?.cat===c.id);
   const tabsH=ACC_CTABS.map(([id,x])=>`<button class="tab ${accTab===id?"on":""}" ${onEv("click",["accTabGo",id])}>${i18n(x)}${id==="cgrp"?` <span class="acc-tabcnt">${att.length}</span>`:""}</button>`).join("");
   const cr=accCatsCr()+`<span class="cr-sep">/</span><button type="button" class="cr-link" ${onEv("click",["accGo","cats"])}>${i18n("Каталоги")}</button>`;
@@ -487,6 +487,7 @@ function accCatPick(cid,idx,el){
 }
 // «Подключить группу каталога»: название, предпросмотр людей, роли и срок.
 let accCg=null;
+function accCgSet(v){return accCg=v}
 function accCgName(v){accCg.name=v;const e=document.getElementById("accCgE"),why=accCgErr();if(e)e.textContent=why?i18n(why):"";accCgChrome()}
 function accCgUntil(v){accCg.until=v;accCgFoot()}
 const ACC_CG=[["who","Кто попадёт"],["roles","Роли группы"]];
@@ -553,7 +554,7 @@ function accCgApply(){
 }
 // Новый каталог: в макете только форма, подключения к серверу нет.
 // Поле подключения каталога; число без значения — порт LDAPS по умолчанию
-function accCtSet(k,num,v){accCt[k]=num?+v||636:v;accCt.touch.add(k);accCtLive();accCtChrome()}
+function accCtPut(k,num,v){accCt[k]=num?+v||636:v;accCt.touch.add(k);accCtLive();accCtChrome()}
 function accCtSsl(el){accCt.ssl=!accCt.ssl;el.classList.toggle("on")}
 const ACC_CT=[["conn","Подключение"],["read","Чтение каталога"],["end","Проверка"]];
 const ACC_CT_F={conn:["n","server"],read:["bind","baseDn"],end:[]};
@@ -575,11 +576,11 @@ function accCtChrome(){
 }
 function accCtRender(){
   const d=accCt;if(!d)return;
-  const st=ACC_CT[d.step][0],f=(k,t,type)=>`<div class="acc-wz-f"><label>${i18n(t)}</label><input type="${type||"text"}" value="${escHtml(d[k])}" autocomplete="off" ${onEv("input",["accCtSet",k,type==="number",onEv.value])}><div class="fld-err" id="accCtE_${k}"></div></div>`;
+  const st=ACC_CT[d.step][0],f=(k,t,type)=>`<div class="acc-wz-f"><label>${i18n(t)}</label><input type="${type||"text"}" value="${escHtml(d[k])}" autocomplete="off" ${onEv("input",["accCtPut",k,type==="number",onEv.value])}><div class="fld-err" id="accCtE_${k}"></div></div>`;
   const body=st==="conn"?`${f("n","Название")}${f("server","Сервер")}${f("port","Порт","number")}
     <div class="acc-wz-f"><div class="ln ln-sw">${accSw(d.ssl,"accCtSsl(this)",false,"SSL")}<div>SSL</div></div></div>`
   :st==="read"?`${f("bind","Учётная запись для чтения")}
-    <div class="acc-wz-f"><label>${i18n("Пароль")}</label><input type="password" value="${escHtml(d.pass)}" autocomplete="new-password" ${onEv("input",["accCtSet","pass",false,onEv.value])}></div>
+    <div class="acc-wz-f"><label>${i18n("Пароль")}</label><input type="password" value="${escHtml(d.pass)}" autocomplete="new-password" ${onEv("input",["accCtPut","pass",false,onEv.value])}></div>
     ${f("baseDn","Base DN")}`
   :`<p class="acc-hint">${i18n("Расписание и список групп настраивают после добавления. По умолчанию синхронизация идёт каждый день в 03:00")}</p>
     <dl class="wz-kv"><dt>${i18n("Название")}</dt><dd>${escHtml(d.n.trim())}</dd><dt>${i18n("Сервер")}</dt><dd>${escHtml(d.server.trim())}:${d.port}${d.ssl?" · SSL":""}</dd><dt>${i18n("Учётная запись для чтения")}</dt><dd>${escHtml(d.bind.trim())}</dd><dt>Base DN</dt><dd>${escHtml(d.baseDn.trim())}</dd></dl>`;
@@ -617,7 +618,6 @@ function accPlanGroups(out){
   const nm=g=>`«${escHtml(g.n)}»`,dt=t=>t?`${i18n("до")} ${accFmt(t)}`:i18n("бессрочно");
   const rn=ids=>ids.map(id=>`«${escHtml(accRoleName(id))}»`).join(", ")||i18n("без ролей");
   const lg=ids=>ids.map(id=>(accUser(id)||accUser(id,srv))?.login||id);
-  const cn=g=>escHtml(accCat(g.src?.cat)?.n||g.src?.cat||"");
   const put=(g,text,users)=>{accPlanMeta[out.length]={group:g.id,users:(users||[]).filter(x=>x.ids.length)};out.push(text)};
   const n1=n=>`${n} ${i18n(plural(n,"участник|участника|участников"))}`;
   egs.forEach(g=>{
@@ -658,7 +658,7 @@ function accPlanGroups(out){
 
 // ── Сравнение ролей ──
 function accCmpSet(i,v){accCmp[i]=v;accUI()}
-function accCmpOnlySet(on){accCmpOnly=on;accUI()}
+function accCmpOnlyPick(on){accCmpOnlySet(on);accUI()}
 function accCmpUI(){
   const rs=accRoles();
   if(!accRole(accCmp[0]))accCmp[0]=rs[0]?.id;if(!accRole(accCmp[1])||accCmp[1]===accCmp[0])accCmp[1]=rs.find(r=>r.id!==accCmp[0])?.id;
@@ -690,7 +690,7 @@ function accCmpUI(){
     const shown=rows.filter(r=>!accCmpOnly||r.diff),nd=rows.filter(r=>r.diff).length;
     let last="";
     const trs=shown.map(r=>`${r.sec!==last?`<tr class="acc-cmp-sec"><td colspan="3">${last=r.sec,escHtml(r.sec)}</td></tr>`:""}<tr class="${r.diff?"diff":""}"><th scope="row">${escHtml(r.label).replace(/^(\s+)/,m=>"&nbsp;".repeat(m.length*2))}</th><td>${escHtml(r.va)}</td><td>${escHtml(r.vb)}</td></tr>`).join("");
-    body=`<div class="acc-bar"><label class="acc-chk"><input type="checkbox" ${accCmpOnly?"checked":""} ${onEv("change",["accCmpOnlySet",onEv.checked])}> ${i18n("Только различия")} (${nd})</label></div>
+    body=`<div class="acc-bar"><label class="acc-chk"><input type="checkbox" ${accCmpOnly?"checked":""} ${onEv("change",["accCmpOnlyPick",onEv.checked])}> ${i18n("Только различия")} (${nd})</label></div>
       ${card("Сравнение",shown.length?`<table class="acc-tbl acc-cmp"><tr><th></th><th>${escHtml(a.n)}</th><th>${escHtml(b.n)}</th></tr>${trs}</table>`:`<p class="sub">${i18n("Роли совпадают")}</p>`)}`;
   }
   paintMain(mainHd(cr,`${i18n("Сравнение ролей")}`,"",`<div class="acc-cmp-sel">${sel(0)}<span class="sub">${i18n("и")}</span>${sel(1)}</div>`,accActsHtml())+`<div class="sc">${body}</div>`);
@@ -759,7 +759,7 @@ function accCheckUI(){
 // в «Оборудовании» — это та же папка.
 function accGroupUI(gid){
   const g=accGroupRow(gid);
-  if(!["rights","members"].includes(accTab))accTab="rights";
+  if(!["rights","members"].includes(accTab))accTabSet("rights");
   const tabsH=[["rights","Права ролей"],["members","Состав"]].map(([id,x])=>`<button class="tab ${accTab===id?"on":""}" ${onEv("click",["accTabGo",id])}>${i18n(x)}</button>`).join("");
   const chain=accChain(gid,g.dom).reverse();
   const cr=`<button type="button" class="cr-link" ${onEv("click",["accGo","roles"])}>${i18n("Права")}</button><span class="cr-sep">/</span>`+chain.slice(0,-1).map(id=>`<button type="button" class="cr-link" ${onEv("click",["accGo",`grp:${id}`])}>${escHtml(accGroupRow(id).name)}</button><span class="cr-sep">/</span>`).join("");
@@ -800,7 +800,7 @@ function accDrawerClose(id){
   wzFitSt.delete(el.querySelector(".wz-win"));
   // Тело очищаем: иначе одинаковые id полей двух окон мешали бы живой проверке.
   document.getElementById(id+"Bd").innerHTML="";
-  if(id==="accWiz")accWz=null;if(id==="accUd")accUd=null;if(id==="accBulk")accBk=null;if(id==="accImp")accIm=null;if(id==="accAdd")accAd=null;if(id==="accUg")accUgd=null;if(id==="accGm")accGm=null;if(id==="accCg")accCg=null;if(id==="accCt")accCt=null;
+  if(id==="accWiz")accWz=null;if(id==="accUd")accUd=null;if(id==="accBulk")accBkSet(null);if(id==="accImp")accIm=null;if(id==="accAdd")accAdSet(null);if(id==="accUg")accUgd=null;if(id==="accGm")accGm=null;if(id==="accCg")accCg=null;if(id==="accCt")accCt=null;
 }
 function accPwdRulesOf(pwd,login){
   const l=login.trim().toLowerCase();
@@ -848,6 +848,7 @@ function accPwdFieldHtml(w,setFn,genFn,toggleFn,errFn){
 // общее «Применить…» с последствиями.
 const ACC_WZ=[["role","Роль"],["rights","Права"],["user","Кому"],["plan","Проверка"]];
 let accWz=null;
+function accWzSet(v){return accWz=v}
 // Основа роли выбирается на первом шаге: пустая, встроенный шаблон или
 // существующая роль. При переданном id мастер сразу заполняется этой ролью.
 function accWzOpen(rid){
@@ -885,7 +886,7 @@ function accWzLive(){
   const pr=document.getElementById("accPwdRules");if(pr)pr.innerHTML=accPwdRulesHtmlOf(accWz.pwd,accWz.login);
   accWzChrome();
 }
-function accWzSet(k,v){accWz[k]=v;accWz.tried.add(k);accWzLive()}
+function accWzPut(k,v){accWz[k]=v;accWz.tried.add(k);accWzLive()}
 // Мастер новой роли
 function accWzBack(){accWz.step--;accWzRender()}
 function accWzGo(i){accWz.step=+i;accWzRender()}
@@ -938,7 +939,7 @@ function accWzNext(){
 }
 function accWzRole(){
   const w=accWz,sup=w.sup;
-  return`<div class="acc-wz-f"><label>${i18n("Имя роли")}</label><input type="text" value="${escHtml(w.name)}" placeholder="${i18n("Например, Диспетчер")}" ${onEv("input",["accWzSet","name",onEv.value])}>${accErr("name")}</div>
+  return`<div class="acc-wz-f"><label>${i18n("Имя роли")}</label><input type="text" value="${escHtml(w.name)}" placeholder="${i18n("Например, Диспетчер")}" ${onEv("input",["accWzPut","name",onEv.value])}>${accErr("name")}</div>
     ${accWzBaseHtml()}
     <div class="acc-wz-f"><label>${i18n("Комментарий")}</label><input type="text" value="${escHtml(w.comment)}" ${onEv("input",["accWzField","comment",onEv.value])}></div>
     ${can("feature:accessLoginSchedule")?`<div class="acc-wz-f"><label>${i18n("Расписание входа")}</label><select ${onEv("change",["accWzTz",onEv.value])}>${ACC_TZ_CODES.map(c=>`<option value="${c}" ${c===w.tz?"selected":""}>${accTzText(c)}</option>`).join("")}</select>
@@ -992,16 +993,16 @@ function accWzUser(){
   const w=accWz;
   const mode=`<div class="acc-seg">${[["none","Пока никому"],["pick","Группы и пользователи"],["new","Новый пользователь"]].map(([k,t])=>`<button type="button" class="${w.who===k?"on":""}" ${onEv("click",["accWzWho",k])}>${i18n(t)}</button>`).join("")}</div>`;
   const head=accWzSameHtml()+mode;
-  const until=lbl=>`<div class="acc-wz-f" style="margin-top:12px"><label>${i18n(lbl)}</label><div class="acc-pwd"><input type="date" value="${w.until}" style="max-width:200px" ${onEv("change",["accWzSet","until",onEv.value])}><span class="sub" style="align-self:center">${i18n("пусто — бессрочно")}</span></div>${accErr("until")}</div>`;
+  const until=lbl=>`<div class="acc-wz-f" style="margin-top:12px"><label>${i18n(lbl)}</label><div class="acc-pwd"><input type="date" value="${w.until}" style="max-width:200px" ${onEv("change",["accWzPut","until",onEv.value])}><span class="sub" style="align-self:center">${i18n("пусто — бессрочно")}</span></div>${accErr("until")}</div>`;
   if(w.who==="none")return head+`<p class="acc-hint" style="margin-top:12px">${i18n("Консоль создаст роль без пользователей. Пользователей можно добавить потом на странице роли: «Назначения» → «Добавить пользователей…». Или через группу пользователей")}</p>`;
   if(w.who==="new")return head+`<div class="g" style="margin-top:14px">
-      <div><label>${i18n("Логин")}</label><input type="text" value="${escHtml(w.login)}" autocomplete="off" ${onEv("input",["accWzSet","login",onEv.value])}>${accErr("login")}</div>
+      <div><label>${i18n("Логин")}</label><input type="text" value="${escHtml(w.login)}" autocomplete="off" ${onEv("input",["accWzPut","login",onEv.value])}>${accErr("login")}</div>
       <div><label>${i18n("Имя")}</label><input type="text" value="${escHtml(w.uname)}" ${onEv("input",["accWzField","uname",onEv.value])}></div>
-      <div><label>E-mail</label><input type="text" value="${escHtml(w.email)}" ${onEv("input",["accWzSet","email",onEv.value])}>${accErr("email")}</div>
+      <div><label>E-mail</label><input type="text" value="${escHtml(w.email)}" ${onEv("input",["accWzPut","email",onEv.value])}>${accErr("email")}</div>
       <div><label>${i18n("Состояние")}</label><div class="ln ln-sw" style="padding:6px 0">${accSw(w.on,"accWzOnToggle()",false,"Включён")}<div>${i18n(w.on?"Включён":"Выключен")}</div></div></div>
-      <div><label>${i18n("Учётная запись действует до")}</label><input type="date" value="${w.expires}" ${onEv("change",["accWzSet","expires",onEv.value])}>${accErr("expires")}</div>
+      <div><label>${i18n("Учётная запись действует до")}</label><input type="date" value="${w.expires}" ${onEv("change",["accWzPut","expires",onEv.value])}>${accErr("expires")}</div>
     </div>
-    ${accPwdFieldHtml(w,"accWzSet('pwd',this.value)","accPwdGen('wz')","accPwdShow('wz')",accErr)}${until("Роль действует до")}`;
+    ${accPwdFieldHtml(w,"accWzPut('pwd',this.value)","accPwdGen('wz')","accPwdShow('wz')",accErr)}${until("Роль действует до")}`;
   const ug=w.pk.tab==="groups";
   return head+`<div class="wz-cols" style="margin-top:12px"><div class="wz-col wz-col-fill">
     <div class="acc-filts" id="accWzPkT" style="margin:0 0 8px">${accWzTabsHtml()}</div>
@@ -1178,6 +1179,7 @@ function accWzApply(){
 // ── Новый пользователь ──
 // Одно окно без шагов: учётная запись, пароль, роли. В черновик.
 let accUd=null;
+function accUdSet(v){return accUd=v}
 const ACC_UD=[["acct","Учётная запись"],["roles","Роли"],["end","Проверка"]];
 const ACC_UD_F={acct:["login","email","pwd","expires"],roles:["until"],end:[]};
 function accUserDlgOpen(){
@@ -1190,7 +1192,7 @@ function accUserDlgOpen(){
 }
 function accUdErrs(){const u=accUd;return{login:accLoginIssue(u.login),email:accEmailIssue(u.email),pwd:accPwdIssue(u.pwd,u.login),until:u.until&&accDays(u.until)<0?"Срок уже прошёл":null,expires:u.expires&&accDays(u.expires)<0?"Срок уже прошёл":null}}
 function accUdErr(k){const e=accUd.touch.has(k)?accUdErrs()[k]:"";return`<div class="fld-err" id="accE_${k}">${e?i18n(e):""}</div>`}
-function accUdSet(k,v){accUd[k]=v;accUd.touch.add(k);const e=accUdErrs();["login","email","pwd","until","expires"].forEach(x=>{const el=document.getElementById("accE_"+x);if(el)el.textContent=accUd.touch.has(x)&&e[x]?i18n(e[x]):""});const pr=document.getElementById("accPwdRules");if(pr)pr.innerHTML=accPwdRulesHtmlOf(accUd.pwd,accUd.login);accUdChrome()}
+function accUdPut(k,v){accUd[k]=v;accUd.touch.add(k);const e=accUdErrs();["login","email","pwd","until","expires"].forEach(x=>{const el=document.getElementById("accE_"+x);if(el)el.textContent=accUd.touch.has(x)&&e[x]?i18n(e[x]):""});const pr=document.getElementById("accPwdRules");if(pr)pr.innerHTML=accPwdRulesHtmlOf(accUd.pwd,accUd.login);accUdChrome()}
 // Карточка нового пользователя
 function accUdRole(id,on){on?accUd.roles.add(id):accUd.roles.delete(id);accUdChrome()}
 function accUdField(k,v){accUd[k]=v}
@@ -1215,16 +1217,16 @@ function accUdRender(){
   const st=ACC_UD[u.step][0];
   const roles=()=>accRoles().map(r=>`<label class="acc-chk"><input type="checkbox" ${u.roles.has(r.id)?"checked":""} ${onEv("change",["accUdRole",r.id,onEv.checked])}> <span>${escHtml(r.n)} <span class="sub">— ${escHtml(accSummary(r.g))}</span></span></label>`).join("");
   const body=st==="acct"?`<div class="g">
-      <div><label>${i18n("Логин")}</label><input type="text" value="${escHtml(u.login)}" autocomplete="off" ${onEv("input",["accUdSet","login",onEv.value])}>${accUdErr("login")}</div>
+      <div><label>${i18n("Логин")}</label><input type="text" value="${escHtml(u.login)}" autocomplete="off" ${onEv("input",["accUdPut","login",onEv.value])}>${accUdErr("login")}</div>
       <div><label>${i18n("Имя")}</label><input type="text" value="${escHtml(u.uname)}" ${onEv("input",["accUdField","uname",onEv.value])}></div>
-      <div><label>E-mail</label><input type="text" value="${escHtml(u.email)}" ${onEv("input",["accUdSet","email",onEv.value])}>${accUdErr("email")}</div>
+      <div><label>E-mail</label><input type="text" value="${escHtml(u.email)}" ${onEv("input",["accUdPut","email",onEv.value])}>${accUdErr("email")}</div>
       <div><label>${i18n("Состояние")}</label><div class="ln ln-sw" style="padding:6px 0">${accSw(u.on,"accUdOnToggle()",false,"Включён")}<div>${i18n(u.on?"Включён":"Выключен")}</div></div></div>
-      <div><label>${i18n("Учётная запись действует до")}</label><input type="date" value="${u.expires}" ${onEv("change",["accUdSet","expires",onEv.value])}>${accUdErr("expires")}</div>
+      <div><label>${i18n("Учётная запись действует до")}</label><input type="date" value="${u.expires}" ${onEv("change",["accUdPut","expires",onEv.value])}>${accUdErr("expires")}</div>
       ${can("feature:accessSessions")?`<div><label>${i18n("Лимит подключений: веб / мобильные")}</label><div class="acc-pwd"><input type="number" min="0" max="99" value="${u.web}" ${onEv("change",["accUdLimit",onEv.el,"web"])}><input type="number" min="0" max="99" value="${u.mobile}" ${onEv("change",["accUdLimit",onEv.el,"mobile"])}></div></div>`:""}
     </div>
-    ${accPwdFieldHtml(u,"accUdSet('pwd',this.value)","accPwdGen('ud')","accPwdShow('ud')",accUdErr)}`
+    ${accPwdFieldHtml(u,"accUdPut('pwd',this.value)","accPwdGen('ud')","accPwdShow('ud')",accUdErr)}`
   :st==="roles"?`<div class="acc-ulist">${roles()}</div>
-    <div class="acc-wz-f" style="margin-top:12px"><label>${i18n("Роли действуют до")}</label><div class="acc-pwd"><input type="date" value="${u.until}" style="max-width:200px" ${onEv("change",["accUdSet","until",onEv.value])}><span class="sub" style="align-self:center">${i18n("пусто — бессрочно")}</span></div>${accUdErr("until")}</div>`
+    <div class="acc-wz-f" style="margin-top:12px"><label>${i18n("Роли действуют до")}</label><div class="acc-pwd"><input type="date" value="${u.until}" style="max-width:200px" ${onEv("change",["accUdPut","until",onEv.value])}><span class="sub" style="align-self:center">${i18n("пусто — бессрочно")}</span></div>${accUdErr("until")}</div>`
   :`${u.roles.size?"":`<div class="nt">${i18n("Без ролей пользователь не сможет войти. Роли можно назначить позже в карточке")}</div>`}
     <p class="acc-hint">${i18n("Консоль добавит всё это в черновик. Чтобы отправить на сервер, нажать «Применить…» в шапке.")}</p>
     <dl class="wz-kv"><dt>${i18n("Логин")}</dt><dd>${escHtml(u.login.trim())}</dd>
@@ -1259,6 +1261,7 @@ const ACC_CSV_ALIAS={login:["login","логин"],name:["name","имя","фио"
   account_until:["account_until","срок","срок_учетной_записи"],web_limit:["web_limit","лимит_веб"],mobile_limit:["mobile_limit","лимит_мобильных"],
   source:["source","источник"],last_login:["last_login","последний_вход"]};
 let accIm=null;
+function accImSet(v){return accIm=v}
 function accImNorm(s){return String(s).replace(/^\ufeff/,"").trim().toLowerCase().replace(/ё/g,"е").replace(/[\s-]+/g,"_")}
 // Разделитель: тот, при котором в первых строках одинаковое число столбцов больше
 // одного; при равенстве — «;». Запятая внутри названия («Охрана, пост 01») не
@@ -1566,7 +1569,7 @@ function accImpMutate(st,r){
 function accImpApply(){
   const m=accIm;if(!m||!m.res)return;
   const list=m.res.rows.filter(r=>r.status==="new"||r.status==="upd");if(!list.length)return;
-  const A=m.res.cnt.new,B=m.res.cnt.upd,stamp=Date.now().toString(36);
+  const A=m.res.cnt.new,B=m.res.cnt.upd;
   let k=0;list.forEach(r=>{if(r.status==="new")r.uid=accNewId(),k++});
   const ok=accGuard(st=>list.forEach(r=>accImpMutate(st,r)));
   if(!ok)return;
@@ -1574,7 +1577,8 @@ function accImpApply(){
   accDrawerClose("accImp");accEdited();
   toast(`${i18n("В черновик: создано")} ${A}, ${i18n("обновлено")} ${B}`);
 }
-ESC_LAYERS.splice(2,0,
+// Окна раздела — после окна подтверждения (pr 200), до окошка «Копировать в…» расписания (300)
+onStart(()=>escLayerAdd(250,
   {is:()=>!!document.getElementById("accMenu"),off(){accMenuClose();accRefocus()}},
   {is:accWzIsOpen,off(){}},
   {is:()=>accDrawerOpen("accUd"),off(){}},
@@ -1584,9 +1588,9 @@ ESC_LAYERS.splice(2,0,
   {is:()=>accDrawerOpen("accUg"),off(){}},
   {is:()=>accDrawerOpen("accGm"),off:()=>accDrawerClose("accGm")},
   {is:()=>accDrawerOpen("accCg"),off(){}},
-  {is:()=>accDrawerOpen("accCt"),off(){}});
-// Окно «Указать на карте» (прототип 121) — верхний слой: ставится после вставок по номеру места выше
-ESC_LAYERS.unshift({is:()=>!!document.getElementById("geodlg")?.classList.contains("open"),off:()=>camGeoCancel()});
+  {is:()=>accDrawerOpen("accCt"),off(){}}));
+// Окно «Указать на карте» (прототип 121) — над всеми окнами, кроме выбора пути (pr 10)
+onStart(()=>escLayerAdd(20,{is:()=>!!document.getElementById("geodlg")?.classList.contains("open"),off:()=>camGeoCancel()}));
 // Настройки описаны списком, а не разметкой: то же описание рисует страницу
 // и даёт поиску цели, поэтому найденная настройка не может разойтись с той,
 // что на экране.
@@ -1690,3 +1694,72 @@ function optVal(st,d){
   if(st.pol)return accPolicy&&st.pol in accPolicy?optNorm(st,accPolicy[st.pol]):null;   // политика одна на систему: значение то же во всех доменах
   return optDomStore(d)[st.id];
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({accBulkFromGroup,accBulkGrpMenu,accBulkToGroup,accCatAt,accCatDay,accCatMembers,accCatPick,accCatPwdOpen,
+  accCatPwdSet,accCatSched,accCatSet,accCgApply,accCgGo,accCgName,accCgRole,accCgUntil,accCmpOnlyPick,accCmpSet,
+  accCtApply,accCtGo,accCtOpen,accCtPut,accCtSsl,accDrawerClose,accFlashExov,accGmAll,accGmApply,accGmOpen,accGmPage,
+  accGmPick,accGmPickU,accGmRemove,accGmSelAll,accGmSet,accImField,accImpApply,accImpCheck,accImpFile,accImpFilt,
+  accImpOpen,accImpPick,accImpStep,accImpTpl,accImpType,accPwdGen,accPwdShow,accSyncRun,accUdApply,accUdField,accUdGo,
+  accUdLimit,accUdOnToggle,accUdPut,accUdRole,accUgApply,accUgdComment,accUGDelete,accUGDetach,accUgdName,
+  accUGFiltSet,accUGMenu,accUgOpen,accUgOpenBulk,accUGRoleAdd,accUGRoleRemove,accUGUntil,accUserDlgOpen,
+  accUserFromGroup,accUserToGroup,accWzAssignedClear,accWzBack,accWzBase,accWzFeat,accWzField,accWzG,accWzGo,accWzGrp,
+  accWzNext,accWzOnToggle,accWzOpen,accWzPick,accWzPkAll,accWzPkChip,accWzPkClear,accWzPkQ,accWzPkSel,accWzPkTab,
+  accWzPut,accWzSame,accWzSup,accWzSupRole,accWzTz,accWzWho});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {CHEV_BTN,dirty,domainFilter,i18n,ic,LB,locName,lu,onEv,onReg,onStart,sel,sysOptsRU,
+  typeLater} from "./boot.js";
+import {API,can,domains,handCam} from "./data-kinds.js";
+import {problemText} from "./schema-forms.js";
+import {accPolicy,folderById} from "./system-model.js";
+import {find,srv} from "./automation-server.js";
+import {askConfirm,escHtml,escLayerAdd,mainHd,toast} from "./nav-toasts.js";
+import {domainLabel,paintMain,pick} from "./tree.js";
+import {card} from "./export-template.js";
+import {folderDeviceIds,found,vis} from "./tree-slices.js";
+import {plural,resetPage} from "./pager.js";
+import {IC_FIND,listCard,listFound,listQ} from "./tables.js";
+import {camGeoCancel} from "./devices.js";
+import {wzBarHtml,wzDrop,wzErrSum,wzFitSt,wzFootHtml,wzPaintDr,wzSave,wzSize,wzStart,
+  wzToolsHtml} from "./detector-wizard.js";
+import {ra} from "./rules.js";
+import {ACC_CSV_COLS,ACC_DEF_GROUPS,ACC_DEFS,ACC_FEAT_GROUPS,ACC_FEATURES,ACC_GF,ACC_GLOB,ACC_ME,ACC_NOFOLDER,ACC_PWD,
+  ACC_RESTR,ACC_SUB,ACC_TPL,ACC_TZ_CODES,accAcctExpired,accAcctSoon,accActsHtml,accAdminCount,accAdSet,accAgo,
+  accBkSet,accBulkIds,accCanon,accCanSignIn,accChain,accClone,accCmp,accCmpOnly,accCmpOnlySet,accCsvSave,accData,
+  accDays,accDefKey,accDepthText,accDirExpired,accDirSoon,accDirUntil,accDomName,accDropUsers,accEdited,
+  accExOverridden,accFieldName,accFlash,accFmt,accFmtT,accForbidsDef,accGo,accGroupName,accGroupRow,accGroups,
+  accGroupsAll,accGroupsOf,accGuard,accHasNo,accHasUnr,accHistoryRows,accIso,accIsOwn,accKeyDate,accKeys,accKeysOn,
+  accKeySoon,accListTabs,accLocalIso,accLogins,accLv,accMatrixHtml,accMeAdmin,accMenuClose,accMenuOpen,accNewId,
+  accNoRights,accNow,accObj,accObjDom,accObjects,accObjGroups,accPlanMeta,accProven,accRefocus,accRefresh,accResolve,
+  accResolveAll,accRole,accRoleName,accRoles,accRoleUsers,accSelect,accSelHead,accSelPage,accSelPaint,accSelToggle,
+  accSrv,accSt,accStale,accSummary,accSupText,accSw,accSyncWait,accTab,accTabSet,accTplOwn,accTzText,accUG,accUGName,
+  accUI,accUser,accUserActive,accUserRoles,accUsers,accUserSignIn,accUserStateHtml,accWho,
+  accWhoGen} from "./access-roles.js";
+import {optDpVal} from "./system-pages.js";
+import {pendingDelHas,scheduleDelete} from "./queue.js";
+export {ACC_CG,ACC_CSV_ALIAS,ACC_CT,ACC_CT_F,ACC_CT_LB,ACC_CTABS,ACC_GFILT,ACC_GTABS,ACC_IMP,ACC_IMP_CHIP,ACC_IMP_SEP,
+  ACC_TZN,ACC_UD,ACC_UD_F,ACC_WD,ACC_WZ,ACC_WZ_FIELDS,ACC_WZ_LB,accBoth,accBulkFromGroup,accBulkGrpMenu,
+  accBulkToGroup,accCat,accCatAt,accCatConn,accCatConnHtml,accCatDay,accCatDiff,accCatGrpHtml,accCatMembers,
+  accCatPick,accCatPwd,accCatPwdOpen,accCatPwdSet,accCats,accCatSched,accCatSchedHtml,accCatsCr,accCatSet,accCatsUI,
+  accCatUI,accCg,accCgApply,accCgChrome,accCgErr,accCgFoot,accCgGo,accCgName,accCgOpen,accCgRender,accCgRole,accCgSet,
+  accCgUntil,accCheckUI,accCmpOnlyPick,accCmpSet,accCmpUI,accCsvParse,accCsvSep,accCt,accCtApply,accCtChrome,
+  accCtErrs,accCtGo,accCtLive,accCtOpen,accCtPut,accCtRender,accCtSet,accCtSsl,accDrawer,accDrawerClose,accDrawerOpen,
+  accEmailIssue,accErr,accFlashExov,accGenPwd,accGLink,accGm,accGmAll,accGmApply,accGmBar,accGmFoot,accGmFound,
+  accGmHtml,accGmLive,accGmO,accGmOpen,accGmPage,accGmPick,accGmPickU,accGmPool,accGmRemove,accGmSelAll,accGmSet,
+  accGrlHtml,accGRoleChips,accGroupUI,accGSel,accGUntilText,accIm,accImField,accImNorm,accImpApply,accImpCheck,
+  accImpChkHtml,accImpDate,accImpDecode,accImpDoHtml,accImpFile,accImpFilt,accImpLive,accImpMutate,accImpOpen,
+  accImpPick,accImpRender,accImpRun,accImpSrcHtml,accImpStats,accImpStep,accImpTemplate,accImpTpl,accImpType,accImSet,
+  accIssues,accLoginIssue,accLoss,accLossHtml,accNextRun,accPlanGroups,accPwdFieldHtml,accPwdGen,accPwdIssue,
+  accPwdRender,accPwdRulesHtmlOf,accPwdRulesOf,accPwdShow,accPwdW,accSchedText,accSrcChip,accSyncAgo,accSyncHtml,
+  accSyncRun,accUd,accUdApply,accUdBarHtml,accUdBlocked,accUdChrome,accUdErr,accUdErrs,accUdField,accUdFootHtml,
+  accUdGo,accUdLimit,accUdOnToggle,accUdPut,accUdRender,accUdRole,accUdSet,accUgApply,accUgd,accUgdComment,
+  accUGDelete,accUGDetach,accUGDiff,accUgdName,accUgdSet,accUgErr,accUGFilt,accUGFiltSet,accUgLive,accUGMatch,
+  accUGMenu,accUgOpen,accUgOpenBulk,accUgPaint,accUGRemove,accUGRoleAdd,accUGRoleRemove,accUGroupsUI,accUGroupUI,
+  accUGUntil,accUserDlgOpen,accUserFromGroup,accUserToGroup,accViaHtml,accWz,accWzAllHtml,accWzApply,
+  accWzAssignedClear,accWzBack,accWzBarHtml,accWzBase,accWzBaseHtml,accWzBaseNote,accWzBaseText,accWzBlocked,
+  accWzChrome,accWzClose,accWzCntText,accWzErrs,accWzFeat,accWzField,accWzFill,accWzFiltHtml,accWzFootHtml,accWzFound,
+  accWzG,accWzGo,accWzGrp,accWzIsOpen,accWzListHtml,accWzLive,accWzNext,accWzOnToggle,accWzOpen,accWzPeople,accWzPick,
+  accWzPkAll,accWzPkChip,accWzPkClear,accWzPkFoot,accWzPkLive,accWzPkQ,accWzPkSel,accWzPkTab,accWzPlan,accWzPool,
+  accWzPut,accWzRender,accWzResolved,accWzRights,accWzRole,accWzSame,accWzSameHtml,accWzSameSrc,accWzSelHtml,accWzSet,
+  accWzSup,accWzSupRole,accWzTabsHtml,accWzTz,accWzUser,accWzWho,OPT_OBSERVED,OPT_PAGE_G,OPT_STUB_DIFF,optDomStore,
+  optDomVals,optNorm,optSame,optShownDomains,optVal,optWs,optWsSave,optWsStore,settingHighlight,settingHighlightSet,
+  SETTINGS,taken};

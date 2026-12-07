@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Карточка сервера (vms.server/1, vms.webserver/1) ──
 // Ручной экран «server»: вкладки, карточка объекта, метки, службы, нагрузка, версии, журнал, сеть, веб-сервер, RTSP и
 // ONVIF-сервер, их план. Из ядра карточка берёт только имена tools/cards_api.json (долг — tools/cards.allow.json); ядро
@@ -331,7 +330,7 @@ function webCallRun(n,r){
   return go.then(()=>{r.pem=null;return API.get(`/units/${n.id}`)}).then(u=>hwApplyUnit(u));
 }
 // «Применить» и «Сбросить»: черновик веб-сервера и выбранные файлы забываются, значения снова идут от сервера
-function webPlanForget(id){webStore.delete(id);srvLogDraft.delete(id)}
+function webPlanForget(id){webStore.delete(id);srvLogDraft.delete(id);srvSdDraft.delete(id)}
 // ONVIF-сервер в плане: новый порт перезапускает ONVIF-сервер; у выключенного ONVIF-сервера порт только сохраняется
 function onvifPlanNote(n,d){
   const v=webOf(n).vals,who=`${i18n("Сервер")} «${escHtml(locName(n))}»`,addr=`<b>${escHtml(onvifAddr(n,v))}</b>`;
@@ -651,8 +650,8 @@ function srvRestartNote(n,d){
 }
 function srvLogGoKeep(id){
   const d=domainOf(id);
-  navMark();goApp("sys");sys="keep";tab="gen";
-  if(d)domainFilter=d.id;
+  navMark();goApp("sys");sysSet("keep");tabSet("gen");
+  if(d)domainFilterSet(d.id);
   renderDomainMenu();paint();
   accFlash(()=>[...document.querySelectorAll('#main .op-row[data-set="keep.sysLogDays"], #main .hd h1, #main h1, [data-go="opt:keep"]')].filter((e,i,a)=>a.indexOf(e)===i));
 }
@@ -666,6 +665,37 @@ function licExpText(L){
 // ── Карточка сервера: ответы ядру (cardRegister) ──
 // Вкладки, карточка объекта и тело вкладки в formBase — регистрация vms.server/1 (js/data-kinds.js, «Карточки профилей»).
 // Нераспределённый сервер и вкладки среза «Хранилища» — экраны ядра (cardCoreView): их рисуют tabsForHand и formBase
+// ── Самодиагностика сервера: служба и её правила (vms.server/1 1.8, пункт A34) ──
+// Выключатель selfDiag идёт черновиком (srvSdDraft) и шагом операции: правка свойства без отдельной команды. Правила
+// selfDiagRules встроены в службу, только чтение: таблица «Правило, Когда срабатывает, Действие». Поля нет в виде или система его не умеет — блока нет; нет значения — служба включена.
+const srvSdDraft=new Map();   // uid сервера → включена ли служба; ждёт «Применить»
+function srvSdHas(n){return"selfDiag" in kindProps(nodeKind(n))&&!nodeFieldOff(n,"selfDiag")}
+function srvSdSaved(n){return srvProp(n,"selfDiag")!==false}
+function srvSdOn(n){return srvSdDraft.has(n.id)?srvSdDraft.get(n.id):srvSdSaved(n)}
+function srvSdSet(id){
+  const n=find(id)?.n;if(!n||!srvSdHas(n))return;
+  const to=!srvSdOn(n);
+  if(to===srvSdSaved(n))srvSdDraft.delete(id);else srvSdDraft.set(id,to);
+  setD(true);paint();
+}
+function srvSdRows(n,out){
+  if(!srvSdDraft.has(n.id))return;
+  const to=srvSdDraft.get(n.id);if(to===srvSdSaved(n))return;
+  out.push({node:n,sdKey:"selfDiag",from:!to,to,label:i18n("Самодиагностика"),fromT:i18n(to?"выключена":"включена"),toT:i18n(to?"включена":"выключена")});
+}
+function srvSdHtml(n){
+  if(!srvSdHas(n))return"";
+  const on=srvSdOn(n),sdRules=srvProp(n,"selfDiagRules")||[],lb=i18n("Самодиагностика включена");
+  const sw=pfw(n,"selfDiag",`<div class="ln ln-sw"><div>${lb}</div><div class="sw ${on?"on":""}" role="switch" tabindex="0" aria-checked="${on}" aria-label="${escHtml(lb)}" data-sd-sw ${onEv("click",["srvSdSet",`${n.id}`])}></div></div>`);
+  const tbl=sdRules.length?`<div class="lan-wrap"><table class="lan-tbl" data-sd-rules><colgroup><col style="width:240px"><col><col style="width:264px"></colgroup>
+    <thead><tr><th>${i18n("Правило")}</th><th>${i18n("Когда срабатывает")}</th><th>${i18n("Действие")}</th></tr></thead><tbody>${sdRules.map(r=>`<tr>
+      <td>${escHtml(i18n(r.name))}</td><td>${escHtml(i18n(r.when))}</td><td>${escHtml(i18n(r.action||"Только предупреждение"))}</td></tr>`).join("")}</tbody></table></div>`:"";
+  return csSumAt(card("Самодиагностика",
+    `${sw}
+    <p class="sub" data-sd-hint>${i18n("Служба самодиагностики следит за сервером. Когда правило срабатывает, служба выполняет его действие.")}</p>
+    ${on?"":`<div class="nt" role="status" data-sd-off>${i18n("Самодиагностика выключена, поэтому служба не чистит журналы и базу и не перезапускает службы.")}</div>`}
+    ${tbl}`));
+}
 function srvTabs(n){return[["gen","Общие"],["cams","Устройства"],["svc","Службы"],["disk","Хранилище и запись"]].concat(can("feature:serverNetwork")||srvNetHas(n)?[["net","Сеть"]]:[],webHas(n)?[["web","Веб, RTSP, ONVIF"]]:[],[["topo","Топология"]])}
 // Вкладка «Общие» сервера: три блока и больше — оглавление «На этой странице» (правило 3)
 function srvForm(n,tab){
@@ -674,10 +704,10 @@ function srvForm(n,tab){
 }
 // План: строки веб-сервера и журнала; правку нельзя применить — ошибка веб-сервера или сети; заметки под таблицей;
 // шаг операции — у строки веб-сервера
-function srvCardRows(n,out){webPlanRows(n,out);srvPlanRows(n,out)}
+function srvCardRows(n,out){webPlanRows(n,out);srvPlanRows(n,out);srvSdRows(n,out)}
 function srvCardBlock(n){return webPlanBlock(n)||srvNetBlock(n)}
 function srvCardNote(n,d){return webPlanNote(n,d)+srvPlanNote(n,d)+srvRestartNote(n,d)}
-function srvCardItem(n,r){return r.webKey?webItem(n,r):null}
+function srvCardItem(n,r){return r.webKey?webItem(n,r):r.sdKey?{uid:n.id,patch:{properties:{selfDiag:!!r.to}}}:null}
 // Тело вкладки в formBase
 function srvFormBase(n,tab){
     if(tab==="disk"){
@@ -701,7 +731,7 @@ function srvFormBase(n,tab){
     if(tab==="net")return srvNetHtml(n);
     if(tab==="svc"){
       srvSvcEnsure(n);
-      return childListCard(n,{
+      return srvSdHtml(n)+childListCard(n,{
         key:"svc",
         title:"Службы сервера",
         filter:d=>isSvc(d),
@@ -732,3 +762,50 @@ function srvFormBase(n,tab){
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
 cardRegister("vms.server/1",{screen:"server",tabs:srvTabs,form:srvForm,base:srvFormBase,
   plan:{rows:srvCardRows,restore:webPlanForget,callOf:webCallOf,callRun:webCallRun,block:srvCardBlock,note:srvCardNote,item:srvCardItem}});
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({onvifGoCam,serverLabelAdd,srvLogClear,srvLogGoKeep,srvLogSet,srvNetInput,srvSdSet,webClearCert,webCommit,
+  webFile,webInput,webPathIn,webSrc,webToggle});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,domainFilterSet,i18n,locName,lu,onEv,onReg,sel,SRV_SVC_TYPES,sysSet,tab,tabSet,
+  uiLang} from "../js/boot.js";
+import {API,can,cardRegister,handOf,handScreen,hwApplyUnit,INFRA_SCREENS,kindProps,KINDS,kindsOfScreen,nodeKind,
+  servers,SRV_FLD,SRV_FLD_API,SVC_TYPES,unitAction,unitsAll} from "../js/data-kinds.js";
+import {hwAddUnits,nodeFieldOff,pfa,pfw,problemText,unitFieldAbsentOff,unitProps} from "../js/schema-forms.js";
+import {bridgeT} from "../js/subsystem-pages.js";
+import {archCameras,archDiskLabel,archIcon,archKindTag,archSize,archUsed,archVols,gpuId,isRecording,SERVER_DOMAIN,
+  serverArchives,serverCameras,serverGpu} from "../js/system-model.js";
+import {cam,domainOf,find,isUnallocated,refLabels} from "../js/automation-server.js";
+import {cardFld,cardFldOrig,cardFldVal,cardFootRefresh} from "../js/drafts.js";
+import {isSvc,openNode} from "../js/net-poll.js";
+import {askConfirm,escHtml,goApp,renderDomainMenu,setD,toast} from "../js/nav-toasts.js";
+import {fld,hwFlashLanding,pick,sl} from "../js/tree.js";
+import {g7Html} from "../js/topology.js";
+import {bdg,card} from "../js/export-template.js";
+import {archCreateBtn,archUsedOff} from "../js/arch-table.js";
+import {gear} from "../js/card-tabs.js";
+import {plural} from "../js/pager.js";
+import {childListCard,copyChipHtml,lanForTab,listCard} from "../js/tables.js";
+import {csTabWrap} from "../js/devices.js";
+import {cvCfg} from "../js/video.js";
+import {chipsHtml,formBase,licCamFeat,licDomRest,licOfDomain,licPageOn,licShortState,
+  srvPortOf} from "../js/server-props.js";
+import {ruleUsesFor} from "../js/rules.js";
+import {accFlash} from "../js/access-roles.js";
+import {licKeyName,licTot} from "../js/system-pages.js";
+import {spBtn,spHas} from "../js/storage.js";
+import {paint} from "../js/paint.js";
+import {navMark} from "../js/shell.js";
+import {removeToastAction,toastAction} from "../js/queue.js";
+export {csSumAt,licExpText,ONVIF_DP_MIN,ONVIF_MJ,onvifAddr,onvifAddrHtml,onvifBadge,onvifCardHtml,onvifDpOk,
+  onvifGoCam,onvifMjHtml,onvifMjpegCams,onvifMjpegOf,onvifPlanNote,onvifPortOk,onvifState,serverLabelAdd,
+  serverLoadHtml,SRV_LOG_CLR,SRV_LOG_WHAT,SRV_NET_KEYS,SRV_STATE,srvAct,srvCardBlock,srvCardItem,srvCardNote,
+  srvCardRows,srvForm,srvFormBase,srvIfaceFld,srvLogAgo,srvLogClear,srvLogClearRun,srvLogDraft,srvLogFiles,
+  srvLogGoKeep,srvLogHtml,srvLogLevels,srvLogRun,srvLogSet,srvLogSize,srvNetBlock,srvNetEdited,srvNetHas,srvNetHtml,
+  srvNetInput,srvOverErr,srvPeers,srvPeersHtml,srvPlanNote,srvPlanRows,srvProp,srvPubIpFld,srvPubIpNow,srvRangeEdited,
+  srvRangeErr,srvRangeFld,srvRangeHint,srvRangeLim,srvRangeNow,srvRangeOf,srvRestartKeys,srvRestartNote,srvSdDraft,
+  srvSdHas,srvSdHtml,srvSdOn,srvSdRows,srvSdSaved,srvSdSet,srvStateText,srvSvcEnsure,srvSvcRead,srvTabs,
+  srvVerDomainBest,srvVerHtml,srvVerLic,srvVerWarn,verCmp,WEB_API,WEB_CERT_ERR,WEB_DEF,WEB_FILE_MAX,WEB_LBL,WEB_PORTS,
+  WEB_PROFILE,webAddrHtml,webApiVal,webCallOf,webCallRun,webCertHtml,webCertNow,webCheck,webCheckSeq,webClearCert,
+  webCommit,webDay,webErrors,webFile,webFromNode,webHas,webHttpsOn,webInput,webItem,webOf,webPath,webPathIn,webPem,
+  webPlanBlock,webPlanForget,webPlanNote,webPlanRows,webPortFld,webPrefix,webRefresh,webSet,webSrc,webSrvHtml,
+  webStatusText,webStore,webSwHtml,webTileHtml,webToggle,webUrls,webValText};

@@ -12,6 +12,17 @@ check_api.py, build_webui.py, check_cards.py, proto.py. Цельная стра�
   is_split(page)    — у страницы есть теги кода
   page_text(page)   — склейка sources через перевод строки
   top_names(path, text) — [(имя, вид, строка)] верхнего уровня JS-файла
+  fn_names(path, text)  — {имя: строка} функций верхнего уровня: function и «let x = function»/«let x = (…) =>»
+
+ES-модули (docs/esm-plan.md, шаг 5). Страница модулей — теги файлов набора с type="module"; список файлов — теги
+(мост assets/app-scope.js видит только модули с тегом), связи — import/export, а не общие имена:
+  module_tags(html)       — пути тегов кода с type="module"
+  imports(path, text)     — [(откуда, [(имя там, имя здесь)], строка, вид)] import и export … from верхнего уровня
+  exports(path, text)     — ({имя: строка} своих export, [(откуда, [(имя там, имя здесь)] или None — «export *»)])
+  resolve(frm, spec, imap)— путь файла от страницы для import spec из файла frm с import map страницы imap
+  graph(page)             — {"mode": "tags"|"modules", "files", "edges": {файл: {имя: владелец}}, "lines",
+                            "deps": {файл: {файл, от которого он зависит: строка}}, "errors"}:
+                            у тегов связь — слово кода с именем верхнего уровня другого файла, у модулей — import
 """
 import os
 import re
@@ -78,6 +89,259 @@ def is_split(page):
 
 def page_text(page):
     return "\n".join(t for _, t in sources(page))
+
+
+MODULE_TYPE_RE = re.compile(r"""\btype\s*=\s*["']?module\b""", re.I)
+
+
+def module_tags(html):
+    """Пути тегов кода страницы с type="module" (без ?v=)."""
+    out = []
+    for m in TAG_RE.finditer(COMMENT_RE.sub("", html)):
+        if m.group(1).lower() == "script" and MODULE_TYPE_RE.search(m.group(2)):
+            s = SRC_RE.search(m.group(2))
+            if s:
+                out.append(s.group(1))
+    return out
+
+
+# import и export … from верхнего уровня: разбор с места ключевого слова в исходном тексте (строки нужны: откуда)
+NAME = r"[A-Za-z_$][\w$]*"
+IMPORT_RE = re.compile(r"""import\s*(?:(?P<def>%s)\s*(?:,\s*)?)?(?:\{(?P<named>[^}]*)\}\s*|\*\s*as\s+(?P<ns>%s)\s*)?"""
+                       r"""(?:from\s*)?(?P<q>["'])(?P<src>[^"'\n]*)(?P=q)""" % (NAME, NAME))
+EXPORT_FROM_RE = re.compile(r"""export\s*(?:\{(?P<named>[^}]*)\}|\*(?:\s*as\s+(?P<ns>%s))?)\s*from\s*(?P<q>["'])(?P<src>[^"'\n]*)(?P=q)""" % NAME)
+EXPORT_LIST_RE = re.compile(r"""export\s*\{(?P<named>[^}]*)\}""")
+
+
+def _pairs(named):
+    """«a, b as c» → [(a, a), (b, c)]: (имя там, имя здесь)."""
+    out = []
+    for part in named.split(","):
+        w = part.split()
+        if len(w) == 1:
+            out.append((w[0], w[0]))
+        elif len(w) == 3 and w[1] == "as":
+            out.append((w[0], w[2]))
+    return out
+
+
+def _top_keywords(text, words):
+    """[(позиция, слово)] ключевых слов words на глубине скобок 0 вне строк и комментариев; не «import(», «import.meta»."""
+    code = _mask(text.replace("\r\n", "\n"))
+    out, depth = [], 0
+    kw = re.compile(r"(?<![\w$.])(%s)(?![\w$])" % "|".join(words))
+    marks = []
+    for m in kw.finditer(code):
+        marks.append(m)
+    k = 0
+    for i, c in enumerate(code):
+        while k < len(marks) and marks[k].start() == i:
+            m = marks[k]
+            nxt = code[m.end():m.end() + 40].lstrip()
+            if depth == 0 and not (m.group(1) == "import" and nxt[:1] in ("(", ".")):
+                out.append((m.start(), m.group(1)))
+            k += 1
+        if c in "{([":
+            depth += 1
+        elif c in "})]":
+            depth -= 1
+    return out
+
+
+def imports(path, text):
+    """[(откуда, [(имя там, имя здесь)], строка с 1, вид)] — import верхнего уровня и export … from. Вид: «named»
+    (в том числе «default» и «* as ns»: имя там «*»), «side» (import "./x.js"), «reexport», «reexport-all»."""
+    t = text.replace("\r\n", "\n")
+    out = []
+    for pos, w in _top_keywords(t, ("import", "export")):
+        line = t.count("\n", 0, pos) + 1
+        if w == "import":
+            m = IMPORT_RE.match(t, pos)
+            if not m:
+                out.append((None, [], line, "bad"))
+                continue
+            names = _pairs(m.group("named") or "")
+            if m.group("def"):
+                names.insert(0, ("default", m.group("def")))
+            if m.group("ns"):
+                names.append(("*", m.group("ns")))
+            kind = "named" if names or m.group("named") is not None else "side"
+            out.append((m.group("src"), names, line, kind))
+        else:
+            m = EXPORT_FROM_RE.match(t, pos)
+            if m:
+                if m.group("named") is not None:
+                    out.append((m.group("src"), _pairs(m.group("named")), line, "reexport"))
+                elif m.group("ns"):
+                    out.append((m.group("src"), [("*", m.group("ns"))], line, "reexport"))
+                else:
+                    out.append((m.group("src"), None, line, "reexport-all"))
+    return out
+
+
+def exports(path, text):
+    """({имя: строка} export этого файла — объявления и «export {a, b as c}», [(откуда, пары или None)] — export … from)."""
+    t = text.replace("\r\n", "\n")
+    own = {}
+    dups = []
+    for nm, kind, line, exp in _top_names(path, t):
+        if exp:
+            (dups.append((nm, line)) if nm in own else own.__setitem__(nm, line))
+    re_from = []
+    for pos, _ in _top_keywords(t, ("export",)):
+        if EXPORT_FROM_RE.match(t, pos):
+            continue
+        m = EXPORT_LIST_RE.match(t, pos)
+        if m:
+            for _, outer in _pairs(m.group("named")):
+                (dups.append((outer, t.count("\n", 0, pos) + 1)) if outer in own else own.__setitem__(outer, t.count("\n", 0, pos) + 1))
+        elif re.match(r"export\s+default\b", t[pos:]):
+            own.setdefault("default", t.count("\n", 0, pos) + 1)
+    for src, pairs, line, kind in imports(path, t):
+        if kind == "reexport":
+            for _, outer in pairs:
+                (dups.append((outer, line)) if outer in own else own.__setitem__(outer, line))
+            re_from.append((src, pairs))
+        elif kind == "reexport-all":
+            re_from.append((src, None))
+    exports.dups = dups
+    return own, re_from
+
+
+def resolve(frm, spec, imap=None):
+    """Путь файла от страницы: spec относительно файла frm («./x.js», «../js/x.js»), затем import map страницы
+    ({«./js/x.js»: «./proto-7/js/x.js?v=…»}). Голое имя («x», «/x.js», «https:…») — None: набор так не импортирует."""
+    import posixpath
+    if not spec or not spec.startswith(("./", "../")):
+        return None
+    p = posixpath.normpath(posixpath.join(posixpath.dirname(frm), spec.split("?")[0]))
+    if p.startswith(".."):
+        return None
+    to = (imap or {}).get("./" + p)
+    if isinstance(to, str) and to.startswith(("./", "../")):
+        return posixpath.normpath(to.split("?")[0])
+    return p
+
+
+def graph(page, word_refs=None):
+    """Граф набора страницы. Режим «tags» — файлы и порядок из тегов, связь — слово кода в файле с именем верхнего
+    уровня другого файла (word_refs(text, names) → [(имя, строка)], по умолчанию check_cards.refs без строк). Режим
+    «modules» (теги с type="module") — связь только import: что файл импортирует, то и связь, имя ведёт к файлу, где
+    его объявили (через export … from). errors — то, что у модулей ломает связывание или мост:
+      import из файла, которого нет в тегах страницы; голое имя или путь вне набора;
+      import имени, которого файл не экспортирует (SyntaxError при связывании — не выполнится ни один модуль);
+      export одного имени дважды в файле; одно имя экспортируют два файла (мост appScope и генератор шага 6 ведут
+      имя по одному владельцу); import имени, которое файл объявляет и сам (SyntaxError);
+      часть тегов набора — модули, часть — нет (обычный скрипт не видит имён модуля)."""
+    import posixpath  # noqa: F401
+    src = sources(page)
+    html = src[0][1]
+    files = [(p, t) for p, t in src[1:] if p.endswith(".js")]
+    seen, uniq = set(), []
+    for p, t in files:
+        if p not in seen:
+            seen.add(p)
+            uniq.append((p, t))
+    files = uniq
+    mods = set(module_tags(html))
+    out = {"mode": "modules" if mods else "tags", "files": [p for p, _ in files], "edges": {}, "lines": {}, "deps": {}, "errors": []}
+    tops = {p: _top_names(p, t) for p, t in files}
+    if not mods:
+        if word_refs is None:
+            import check_cards
+            word_refs = check_cards.refs
+        owner = {}
+        for p, _ in files:
+            for nm, _, _, _ in tops[p]:
+                owner.setdefault(nm, p)
+        for p, t in files:
+            mine = {nm for nm, _, _, _ in tops[p]}
+            theirs = {nm for nm, q in owner.items() if q != p} - mine
+            e, ln = {}, {}
+            for nm, line in word_refs(t, theirs):
+                e.setdefault(nm, owner[nm])
+                ln.setdefault(nm, line)
+            out["edges"][p], out["lines"][p] = e, ln
+            out["deps"][p] = {q: min(l for n, l in ln.items() if e[n] == q) for q in set(e.values())}
+        return out
+    errs = out["errors"]
+    plain = [p for p, _ in files if p not in mods]
+    if plain:
+        errs.append("теги набора — часть модули (type=\"module\"), часть нет: %s — обычный скрипт не видит имён модуля, "
+                    "у страницы модулей все теги js/ и cards/ — type=\"module\"" % ", ".join(plain))
+    try:
+        import stamp
+        maps = stamp.import_maps(html)
+        imap = maps[0][2] if maps and maps[0][2] else {}
+    except Exception:  # noqa: BLE001
+        imap = {}
+    text = dict(files)
+    exp = {}
+    for p, t in files:
+        exp[p] = exports(p, t)
+        for nm, line in exports.dups:
+            errs.append("%s:%d экспортирует %s второй раз — SyntaxError при загрузке модуля" % (p, line, nm))
+
+    def owner_of(f, nm, depth=0):
+        """Файл, где объявлено имя nm, которое экспортирует f (через export … from — дальше), или None."""
+        if f not in exp or depth > 20:
+            return None
+        own, re_from = exp[f]
+        for s, pairs in re_from:
+            tgt = resolve(f, s, imap)
+            if pairs is None:
+                if nm != "default" and owner_of(tgt, nm, depth + 1):
+                    return owner_of(tgt, nm, depth + 1)
+            else:
+                for inner, outer in pairs:
+                    if outer == nm:
+                        return owner_of(tgt, inner, depth + 1) if inner != "*" else tgt
+        return f if nm in own else None
+
+    who = {}
+    for p, _ in files:
+        for nm in exp[p][0]:
+            o = owner_of(p, nm)
+            if o == p:
+                if nm in who and who[nm] != p:
+                    errs.append("имя %s экспортируют %s и %s — мост appScope и генератор шага 6 ведут имя по одному владельцу: "
+                                "дай имени приставку файла" % (nm, who[nm], p))
+                who.setdefault(nm, p)
+    for p, t in files:
+        e, ln, deps = {}, {}, {}
+        out["deps"][p] = deps
+        mine = {nm for nm, _, _, _ in tops[p]}
+        for s, pairs, line, kind in imports(p, t):
+            if kind == "bad":
+                errs.append("%s:%d — import не разобрать: набор пишет «import { a, b } from \"./x.js\"»" % (p, line))
+                continue
+            tgt = resolve(p, s, imap)
+            if tgt is None:
+                errs.append("%s:%d импортирует «%s» — не путь файла набора («./x.js», «../js/x.js»)" % (p, line, s))
+                continue
+            if tgt not in text:
+                errs.append("%s:%d импортирует %s — его нет в тегах страницы (файла нет или нет тега: мост appScope "
+                            "видит только модули с тегом)" % (p, line, tgt))
+                continue
+            deps.setdefault(tgt, line)
+            if kind == "reexport-all":
+                continue
+            for inner, local in pairs or []:
+                if inner == "*":
+                    e.setdefault("*" + tgt, tgt)
+                    ln.setdefault("*" + tgt, line)
+                    continue
+                o = owner_of(tgt, inner)
+                if o is None:
+                    errs.append("%s:%d импортирует %s из %s, а тот его не экспортирует — SyntaxError при связывании: "
+                                "не выполнится ни один модуль страницы" % (p, line, inner, tgt))
+                    continue
+                if kind == "named" and local in mine:
+                    errs.append("%s:%d импортирует %s, а файл объявляет его и сам — SyntaxError" % (p, line, local))
+                e.setdefault(inner, o)
+                ln.setdefault(inner, line)
+        out["edges"][p], out["lines"][p] = e, ln
+    return out
 
 
 IDENT = r"[\w$]+"
@@ -212,6 +476,11 @@ def top_names(path, text):
     """(имя, вид, строка с 1) всех имён верхнего уровня: function, const, let, var, class.
     Составные объявления («const a=1,b=2», «let c,d»), деструктуризация («const {e,f}=o»,
     «{a:b}» даёт b) и несколько операторов в одной строке дают каждое имя со своей строкой."""
+    return [x[:3] for x in _top_names(path, text)]
+
+
+def _top_names(path, text):
+    """Как top_names, и четвёртое — объявление с export («export const a», «export function f»)."""
     mp = outline.Map(path, text.replace("\r\n", "\n").split("\n"))
     out = []
     for a, b, _ in mp.units:  # имя единицы у карты одно (и нет у «const {a}=o») — разбираем объявление сами
@@ -221,6 +490,7 @@ def top_names(path, text):
         st = 0
         while st < len(code):
             m = HEAD_RE.match(code, st)
+            exp = bool(m) and code[st:m.end()].lstrip().startswith("export")
             end = None
             if m and m.group(5):
                 # объявление переменных: до «;» на глубине 0
@@ -232,10 +502,10 @@ def top_names(path, text):
                     eq = _find0(decl, lambda s, k: s[k] == "=" and s[k + 1:k + 2] not in ("=", ">") and s[k - 1:k] not in ("!", "<", ">", "="))
                     pat = decl if eq < 0 else decl[:eq]
                     for nm, off in _pattern_names(pat, body0 + x):
-                        out.append((nm, m.group(5), a + code.count("\n", 0, off)))
+                        out.append((nm, m.group(5), a + code.count("\n", 0, off), exp))
             elif m:
                 kind, nm = ("function", m.group(2)) if m.group(1) else ("class", m.group(4))
-                out.append((nm, kind, a + code.count("\n", 0, m.start(2) if m.group(1) else m.start(4))))
+                out.append((nm, kind, a + code.count("\n", 0, m.start(2) if m.group(1) else m.start(4)), exp))
                 k = m.end()
                 if m.group(1):  # параметры «(…{a}…)» пропускаем
                     k = code.find("(", k)
@@ -259,6 +529,27 @@ def top_names(path, text):
             st = end + 1
             while st < len(code) and code[st] in " \t;\n":
                 st += 1
+    return out
+
+
+# «let x = function (…) {…}», «let x = async function», «let x = (…) => …», «let x = a => …» — функция, которую
+# подменяют сценарии (docs/esm-plan.md, решение Э6): для реестра обработчиков и строк-имён это тоже функция
+LET_FN_RE = r"(?:(?<![\w$.])let\s+|,\s*)%s\s*=\s*(?:async\s+)?(?:function\b|\([^()]*\)\s*=>|[A-Za-z_$][\w$]*\s*=>)"
+
+
+def fn_names(path, text, names=None):
+    """{имя: строка} функций верхнего уровня: function и let со значением-функцией (решение Э6).
+    names — готовый список top_names(path, text), чтобы не разбирать файл дважды."""
+    out = {}
+    code = None
+    for nm, kind, line in names if names is not None else top_names(path, text):
+        if kind == "function":
+            out.setdefault(nm, line)
+        elif kind == "let":
+            if code is None:
+                code = _mask(text.replace("\r\n", "\n"))
+            if re.search(LET_FN_RE % re.escape(nm), code):
+                out.setdefault(nm, line)
     return out
 
 

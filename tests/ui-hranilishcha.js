@@ -1,6 +1,7 @@
 /* Прототип 19, раздел «Хранилища»: таблица, дерево, один диалог создания. Запуск:
    python tools/check_ui.py tests/ui-hranilishcha.js */
 // Без чтения кэша до конца: страница работает так, как у пользователя
+with (appScope) {
 window.UI_RAW_CACHE = true;
 UiCheck(async ({ ok, until, confirmWith }) => {
   const dom = scopedDomains()[0];
@@ -44,11 +45,11 @@ UiCheck(async ({ ok, until, confirmWith }) => {
 
   // Значки: сетевое и на диске различаются в дереве и в таблице
   const iconOf = (a) => (archAddr(a) === "disk" ? ".ici-asdisk" : ".ici-asnet");
-  const local = serverArchives(owner.id).find((a) => archAddr(a) === "disk" && !(typeof archNoCams === "function" && archNoCams(a)));
+  const local = serverArchives(owner.id).find((a) => archAddr(a) === "disk" && !(archNoCams(a)));
   ok(!!rowOf(local.id)?.querySelector(".ici-asdisk"), "дерево: хранилище на диске");
   open.add("as:net:" + dom.id);
   renderTree();
-  const shared = domainArchives(dom.id).find((a) => !(typeof archNoCams === "function" && archNoCams(a)));
+  const shared = domainArchives(dom.id).find((a) => !(archNoCams(a)));
   ok(!!rowOf(shared.id)?.querySelector(".ici-asnet"), "дерево: сетевое хранилище");
   pick(dom.id, { force: true });
   [...document.querySelectorAll(".as-tbl tbody tr")].slice(0, 3).forEach((tr, i) => ok(!!tr.querySelector(".ici-asdisk,.ici-asnet,.ici-asinc"), "таблица: значок вида, строка " + i));
@@ -102,7 +103,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(an.domain === dom.id && !an.server && !kindOf(an.kind).serverRequired, "с домена: вид без сервера, весь домен");
   ok(dlg().querySelectorAll(".an-kind").length === refArchKinds.length, "с домена: все виды");
   ok(/Весь домен/.test(dlg().querySelector(".an-srv select").textContent), "с домена: есть «Весь домен»");
-  anSet("kind", "local");
+  anPut("kind", "local");
   ok(anBlock() === i18n("Выберите сервер") && document.querySelector("#bmFoot .btn.pri").disabled, "локальному нужен сервер: «Далее» погашена");
   ok(!/Весь домен/.test(dlg().querySelector(".an-srv select").textContent), "у локального нет «Весь домен»");
   anGo(2);
@@ -120,7 +121,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
 
   // После создания раздел тот же, новое выбрано, строка видна и моргает
   const made = async (name) => {
-    anSet("name", name, true);
+    anPut("name", name, true);
     anGo(AN_STEPS.length - 1);
     document.getElementById("anCreate").click();
     return until(() => find(sel)?.n.name === name);
@@ -133,9 +134,9 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   };
   pick(dom.id, { force: true });
   addArchive(dom.id);
-  anSet("kind", "local");
+  anPut("kind", "local");
   const bare = dom.servers.find((s) => !isUnallocated(s.id) && !serverArchives(s.id).length && serverDisks(s.id).length);
-  anSet("server", bare.id);
+  anPut("server", bare.id);
   ok(!anBlock(), "сервер выбран, создать можно: " + anBlock());
   ok(await made("Проба локальное"), "локальное создано");
   await landed("локальное с домена", "Проба локальное");
@@ -144,8 +145,8 @@ UiCheck(async ({ ok, until, confirmWith }) => {
 
   pick(dom.id, { force: true });
   addArchive(dom.id);
-  anSet("disk", "\\\\nas77\\vms", true);
-  anSet("user", "vms", true);
+  anPut("disk", "\\\\nas77\\vms", true);
+  anPut("user", "vms", true);
   ok(await made("Проба сетевое"), "сетевое создано");
   await landed("сетевое с домена", "Проба сетевое");
   const netMade = find(sel).n;
@@ -189,9 +190,9 @@ UiCheck(async ({ ok, until, confirmWith }) => {
 
   // Смена сервера не стирает поля сетевого; нераспределённый сервер открывает диалог
   addArchive(dom.id);
-  anSet("disk", "\\\\nas78\\vms", true);
-  anSet("user", "vms", true);
-  anSet("server", owner.id);
+  anPut("disk", "\\\\nas78\\vms", true);
+  anPut("user", "vms", true);
+  anPut("server", owner.id);
   ok(an.vol.disk === "\\\\nas78\\vms" && an.vol.user === "vms", "смена сервера: путь и пользователь на месте");
   await dropArch();
   const loose = domains.flatMap((d) => d.unallocServers || [])[0];
@@ -224,3 +225,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(slice !== "arch" && tab === "srvs", "вкладка вне среза: другой раздел, эта вкладка");
   setSlice("arch");
 });
+}

@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Карточка домена (core.domain/1) ──
 // Ручной экран «domain»: вкладки домена и тело вкладок «Общие», «Папки», «Устройства», «Серверы», «Лицензии» (сводка,
 // плитки и действия домена, серверы и сетевые хранилища домена, лицензии домена). «Списки» и «Топология» домена, срез
@@ -138,3 +137,23 @@ function domLicTiles(d){
 function canDomainArch(){return canCreateKind("archive")&&domainArchKinds().length>0}
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
 cardRegister("core.domain/1",{screen:"domain",tabs:domTabs,base:domFormBase});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {i18n,ic,locName,lu,onEv,tab} from "../js/boot.js";
+import {canCreateKind,cardRegister,handOf,KINDS,nodeKind,textOf} from "../js/data-kinds.js";
+import {hwDone} from "../js/schema-forms.js";
+import {archCameras,archDiskLabel,archIcon,archKindTag,archSize,archVols,DOMAIN_TAB_NEEDS,domainArchives,lnkHost,
+  needsMet,srvLicReason} from "../js/system-model.js";
+import {unallocId} from "../js/automation-server.js";
+import {canDeleteDomain,domainDeviceCount,domainFolderCount,fldEdit} from "../js/drafts.js";
+import {escHtml} from "../js/nav-toasts.js";
+import {treeBr} from "../js/tree.js";
+import {bdg,card} from "../js/export-template.js";
+import {archCreateBtn} from "../js/arch-table.js";
+import {plural} from "../js/pager.js";
+import {copyChipHtml,lanCardHtml,listCard} from "../js/tables.js";
+import {flHolder,folderCardHtml} from "../js/folders.js";
+import {lstOn} from "../js/detectors.js";
+import {licCamFeat,licDomRest,licOfDomain,licPageOn,licShortState} from "../js/server-props.js";
+import {licBar,licKeyName,licStateChip,licTot} from "../js/system-pages.js";
+import {domainArchKinds} from "../js/storage.js";
+export {canDomainArch,domainFolderInfo,domainServersCard,domFormBase,domLicFeatRow,domLicHtml,domLicTiles,domTabs};

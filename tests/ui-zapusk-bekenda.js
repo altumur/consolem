@@ -2,6 +2,7 @@
    пишет «Бэкенд запускается, повторяем через N с»; запись и 503 без Retry-After не повторяются; общий предел ожидания — 5 мин.
    Прогрев — POST /test/warmup у своего встроенного сервера со служебными операциями (у сервера страницы их нет).
    Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   const server = ConsolemServer.create({ fixture: window.CONSOLEM_FIXTURE, openapi: window.CONSOLEM_OPENAPI, testSupport: true });
   const waits = [];
@@ -46,3 +47,4 @@ UiCheck(async ({ ok, until }) => {
   const notes = [...document.querySelectorAll("#tst .toast-t")].map((x) => x.textContent).filter((t) => /Бэкенд запускается/.test(t));
   ok(notes.length === 1 && notes[0] === "Бэкенд запускается, повторяем через 2 с", `одно уведомление: ${JSON.stringify(notes)}`);
 });
+}

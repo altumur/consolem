@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Данные с сервера ───────────────────────────────────────────────────────
 // Своих данных у интерфейса нет: при старте он читает их через API
 // (api/client.js) и раскладывает в структуры, по которым рисует, — это кэш
@@ -13,6 +12,7 @@ const pageMeta=name=>document.querySelector(`meta[name="${name}"]`)?.content||""
 // 401 — сессии нет: на страницу входа консоли (один раз, остальные ответы уже не важны).
 // Без адреса входа (стенд с ?api=) — тостом
 let apiLoggedOut=false;
+function apiLoggedOutSet(v){return apiLoggedOut=v}
 function apiUnauthorized(){
   if(apiLoggedOut)return;apiLoggedOut=true;
   const login=pageMeta("consolem-login");
@@ -52,7 +52,24 @@ function partNoteHtml(){
 function partNotePaint(){
   const el=document.getElementById("partNote");
   if(el)el.outerHTML=partNoteHtml();
+  // Пометка карточки — на месте, без перерисовки формы; разметка #main уже не та, что запомнил paintMain
+  const c=document.getElementById("partCard");
+  if(c){const h=partCardHtml(find(c.dataset.for)?.n);if(c.outerHTML!==h){c.outerHTML=h;mainSeen.html=null}}
 }
+// Пометка в карточке и над таблицей (запрос w2c 083741Z, п. 4). Источник объекта не ответил: названа подсистема его вида
+// (origin.subsystem), он сам или то, в чём он лежит
+function partGoneOf(n){
+  if(!partGone||!n)return false;
+  const sub=KINDS.get(nodeKind(n))?.origin?.subsystem,ids=new Set(path(n.id).map(x=>x.id).concat(n.id));
+  return partGone.some(g=>g.id===sub||ids.has(g.id));
+}
+function partCardHtml(n){
+  const id=escHtml(n?.id||"");
+  if(!partGoneOf(n))return`<div id="partCard" data-for="${id}" hidden></div>`;
+  return`<div class="nt bk-warn" id="partCard" data-for="${id}" role="status">${lu("triangle-alert")} ${i18n("Источник объекта не ответил. Данные могут быть неполными.")}</div>`;
+}
+// Над таблицей — по её чтению, а не по последнему чтению страницы: дерево могли перечитать уже без пометки
+function partTableHtml(gone){return gone?`<div class="nt bk-warn" data-part-table role="status">${lu("triangle-alert")} ${i18n("Не все источники ответили. Список может быть неполным.")}</div>`:""}
 function partNoteToggle(){partOpen=!partOpen;partNotePaint()}
 const API=(()=>{
   const q=new URLSearchParams(location.search),latency=+q.get("latency")||0;
@@ -95,10 +112,12 @@ function canWrite(n,field){
 function isUnitNode(n){return!!n&&CAPS.units.has(n.type)&&(!CAPS.found.has(n.type)||typeIn(find(n.id)?.p,ACS_TYPES))}
 // Находки сервера и выведенный ipsrv не удаляются; единицу СКУД заводит и снимает оператор
 // Удаление объекта из дерева, карточки и выборки идёт отложенно, одним запросом POST /objects/delete (unitsDelete):
-// без операции deleteObjects «Удалить» нет (запрос 195811Z, п. 1). Хранилище, том, папка и домен удаляются
+// без операции deleteObjects — по одному, DELETE /units/{uid} (запрос w2c 083741Z, п. 2); нет и deleteUnit — «Удалить» нет
+// (запрос 195811Z, п. 1). Хранилище, том, папка и домен удаляются
 // DELETE /units/{uid} — их проверяет canDeleteKind по deleteUnit
+function canDeleteAny(){return can("deleteObjects")||can("deleteUnit")}
 function canDeleteNode(n){
-  if(!can("deleteObjects"))return false;
+  if(!canDeleteAny())return false;
   if(isSchemaNode(n))return!n.derived&&kindCan(nodeKind(n),"delete");
   return!!n&&!n.derived&&(!CAPS.found.has(n.type)||isUnitNode(n));
 }
@@ -107,21 +126,24 @@ function inFolders(n){return!!n&&!n.derived&&!CAPS.found.has(n.type)&&!CAPS.unit
 // Поле карточки: правится или только для чтения
 // Поле объекта по имени свойства k: метка правила 2 версии профиля (pfw) — у всех таких полей сразу
 function devFld(n,l,k,v,tp){return pfw(n,k,canWrite(n,k)?fld(l,v,tp):fldRo(l,v))}
-function can(need){
+// let с сеттером: инструмент скорости (tools/check_perf.mjs, «поиск: Enter — сразу») подменяет её на время шага (решение Э6)
+let can=function(need){
   if(need.startsWith("type:"))return CAPS.deviceTypes.has(need.slice(5));
   if(need.startsWith("feature:"))return CAPS.features.has(need.slice(8));
   return CAPS.operations.has(need);
-}
+};
+function canSet(f){return can=f}
 // Последний справочник GET /reference: списки, которые пришли из описаний видов, перечитываются по нему и после GET /kinds
 let REF_LAST=null;
 async function capsLoad(){
   const ref=await API.get("/reference"),c=ref.capabilities;
   REF_LAST=ref;
-  Object.assign(LIM,ref.limits);
+  // Предел меньше 1 — не предел: выбор делят на части по selectMax, и при 0 цикл не кончится (запрос w2c 083741Z, п. 5)
+  Object.entries(ref.limits||{}).forEach(([k,v])=>{if(!(k in LIM)||v>=1)LIM[k]=v});
   autoRef(ref);
   accRefApply(ref.access);
   CAPS.operations=new Set(c.operations);CAPS.features=new Set(c.features);
-  CAPS_SECTIONS=Array.isArray(c.sections)?c.sections:null;
+  CAPS_SECTIONSSet(Array.isArray(c.sections)?c.sections:null);
   // Системе без /kinds остаются виды устройств справочника; с /kinds каталоги — из описаний видов (kindsApply)
   refDeviceTypes=c.deviceTypes?new Set(c.deviceTypes):null;refWritable=c.writableFields||null;
   CAPS.deviceTypes=new Set(c.deviceTypes||[]);CAPS.found=new Set(c.foundDeviceTypes||[]);CAPS.units=new Set(c.unitTypes||[]);CAPS.writable=c.writableFields||{};
@@ -199,7 +221,8 @@ const PROFILES_KNOWN=new Set([...Object.keys(SCREEN_OF_PROFILE),"vms.live/1","vm
 const INFRA_SCREENS=new Set(["domain","server","folder","archive","vol","stream"]);
 // Ступень 1: "page" — своя страница подсистемы (setupUi.mode: iframe, знакомая версия протокола, вид в setupUi.kinds),
 // null — дальше ступени 2 и 3. mode: tab — не страница: ссылка «Страница плагина» в форме по схеме
-function screenPageStep(kind){const su=KINDS.get(kind)?.setupUi;return su&&su.mode==="iframe"&&(su.protocol||"setup/1")===SUI_PROTO&&(!su.kinds||su.kinds.includes(kind))?"page":null}
+let screenPageStep=function(kind){const su=KINDS.get(kind)?.setupUi;return su&&su.mode==="iframe"&&(su.protocol||"setup/1")===SUI_PROTO&&(!su.kinds||su.kinds.includes(kind))?"page":null};
+function screenPageStepSet(f){return screenPageStep=f}
 // Ступень 2: ручной экран вида или null
 function handScreenOf(kind){
   const k=KINDS.get(kind);
@@ -400,7 +423,7 @@ async function kindsRescreen(){
   const n=await hwFull(open[0].id).catch(e=>{console.error("kindsRescreen: hwFull",e);return null});
   if(!carry)return null;
   if(!n)return rescreenNote(open[0],[...carry.carried,...carry.dropped],[],true);
-  cardBase={id:n.id,snap:cardClone(n),folders:cardFolders(n.id)};
+  cardBaseSet({id:n.id,snap:cardClone(n),folders:cardFolders(n.id)});
   const hand=!isSchemaNode(n);
   Object.entries(carry.props).forEach(([f,v])=>{
     if(!hand)(n.props||(n.props={}))[f]=v;
@@ -469,17 +492,17 @@ let refWritable=null;
 function kindsRefApply(){
   const arch=[...KINDS.values()].filter(k=>handScreen(k.kind)==="archive"&&k["x-archive"]);
   if(arch.length){
-    refArchKinds=arch.map(k=>Object.assign({},k["x-archive"],{kind:String(k.kind).replace(/^archive\./,"")}));
+    refArchKindsSet(arch.map(k=>Object.assign({},k["x-archive"],{kind:String(k.kind).replace(/^archive\./,"")})));
     const st=[...new Set(arch.flatMap(k=>k.schema?.properties?.storage?.enum||[]))];
-    if(st.length)refStorage=st;
+    if(st.length)refStorageSet(st);
   }
   const det=[...new Set([...KINDS.values()].filter(k=>(k.implements||[]).includes("vms.detector/1")).flatMap(k=>k.schema?.properties?.detectorKind?.enum||[]))];
-  if(det.length)refDetKinds=det;
+  if(det.length)refDetKindsSet(det);
   // Виды серверных детекторов объявляет сервер. other — вид вне перечня: без шаблона камеры у него нет подписи
-  DET_TYPES=refDetKinds.filter(k=>k!=="other").map(k=>DET_KIND_RU[k]||k);
+  DET_TYPESSet(refDetKinds.filter(k=>k!=="other").map(k=>DET_KIND_RU[k]||k));
   // Виды детекторов, у которых есть своё событие в правилах: событие с тем же кодом объявил вид (UnitKind.events) и не снял
   // с правил (rule:false). Остальные — событие other с уточнением detectorKind, как в базе
-  DET_TRIG_OWN=refDetKinds.filter(k=>k!=="other"&&[...KINDS.values()].some(x=>(x.events||[]).some(e=>e.id===k&&e.rule!==false)));
+  DET_TRIG_OWNSet(refDetKinds.filter(k=>k!=="other"&&[...KINDS.values()].some(x=>(x.events||[]).some(e=>e.id===k&&e.rule!==false))));
 }
 function kindsApply(){
   const dev=[...KINDS.keys()].filter(k=>!INFRA_SCREENS.has(handScreen(k)));
@@ -532,10 +555,13 @@ function kindsApply(){
 function searchFieldApi(k){return k==="id"?"identifier":k}
 // Пределы контракта — из reference.limits, не вшиваются
 let refScenKinds=null;
+function refScenKindsSet(v){return refScenKinds=v}
 const LIM={pageMax:1000,idsMax:200,selectMax:500,watchMax:200};
 const servers=[],domains=[];
 // Индекс кэша для find и сторож индекса — у hwIdxBuild
 let hwIdx=null,hwIdxGen=0;
+function hwIdxGenSet(v){return hwIdxGen=v}
+function hwIdxSet(v){return hwIdx=v}
 const IDX_GUARD={on:/[?&]selftest\b/.test(location.search),ok:null,bad:[],n:0,k:0};
 try{
   let uc;
@@ -969,19 +995,38 @@ async function unitsByIds(ids){
   return out;
 }
 // Шаги по uid → {done: объекты после шага, failed: [{deviceId, code, params}]}
-async function unitsStepsNow(items){
+let unitsStepsNow=async function(items){
   if(!items.length)return{done:[],failed:[]};
   const ids=[...new Set(items.map(x=>x.uid))];
   const rows=await opRunRows(items,Object.fromEntries(ids.filter(id=>hwVer.has(id)).map(id=>[id,hwVer.get(id)])));
   const ok=new Set(),failed=[];
   rows.forEach(r=>{if(r.state==="ok")ok.add(r.x.uid);else failed.push({deviceId:r.x.uid,targetId:r.x.uid,code:r.code,params:r.params})});
   return{done:ok.size?await unitsByIds([...ok]):[],failed};
-}
+};
+function unitsStepsNowSet(f){return unitsStepsNow=f}
 // Удалить выбранное одним групповым запросом, как база: POST /objects/delete (до selectMax за раз, больше — пачками).
 // Каскад — у сервера; уже удалённый вместе с родителем из того же запроса — удалён. Итог — {done: uid, failed: [{id, code}]}
 // opts — параметры удаления по uid ({[uid]: {keepFiles}}, UnitKind.deleteOptions вида): уходят в items[].options
 async function unitsDelete(ids,opts){
   const done=[],failed=[];
+  if(!can("deleteObjects")){
+    // Групповой операции нет — по одному. 404 — объект уже удалён (каскадом родителя из того же выбора); сбой связи
+    // останавливает проход: остальные — в отказах с той же причиной
+    let stop=null;
+    for(const id of ids){
+      if(stop){failed.push({id,code:stop});continue}
+      const q=new URLSearchParams(Object.entries(opts?.[id]||{})).toString();
+      try{await API.del(`/units/${encodeURIComponent(id)}${q?"?"+q:""}`,hwVer.get(id));done.push(id)}
+      catch(e){
+        if(e?.status===404){done.push(id);continue}
+        const code=e?.problem?.code||"UNKNOWN";
+        failed.push({id,code,params:e?.problem?.params});
+        if(!(e?.status>=400&&e.status<500))stop=code;
+      }
+    }
+    done.forEach(id=>hwVer.delete(id));
+    return{done,failed};
+  }
   for(let i=0;i<ids.length;i+=LIM.selectMax){
     const items=ids.slice(i,i+LIM.selectMax).map(id=>({id,version:hwVer.get(id),...(opts?.[id]?{options:opts[id]}:{})}));
     const r=await API.post("/objects/delete",{idempotencyKey:opKey(),items});
@@ -1026,7 +1071,8 @@ function opSettle(op){
 }
 // Команда вида без объекта (ActionDescriptor.scope ∋ kind; POST /kinds/{kind}/actions/{id}) → result: опрос модели и
 // серверов по адресу, проверка подключения хранилища — объекта ещё нет, исполняет система
-function kindAction(kind,id,params){return API.post(`/kinds/${encodeURIComponent(kind)}/actions/${encodeURIComponent(id)}`,Object.assign({idempotencyKey:opKey()},params?{params}:{})).then(r=>r?.result??r)}
+let kindAction=function(kind,id,params){return API.post(`/kinds/${encodeURIComponent(kind)}/actions/${encodeURIComponent(id)}`,Object.assign({idempotencyKey:opKey()},params?{params}:{})).then(r=>r?.result??r)};
+function kindActionSet(f){return kindAction=f}
 // Объявил ли вид команду для вида: есть в описании, scope ∋ kind, система её исполняет
 function kindActionOn(kind,id){return can("runKindAction")&&(KINDS.get(kind)?.actions||[]).some(a=>a.id===id&&(a.scope||["unit"]).includes("kind"))}
 // Завести и удалить объект вида: операция системы (createUnits, deleteUnit) и возможность вида (UnitKind.capabilities
@@ -1324,6 +1370,61 @@ function schemaFormHtml(n,tabId){
     out+=`<div class="card" data-schema-card><div class="ch">${escHtml(g)}</div><div class="cb"><div class="g g-form">${enH}${lead}${body||(lead?"":`<span class="sub">${i18n("Полей нет")}</span>`)}</div></div></div>`;
     lead="";
   });
-  if(first)out+=(kind===TRK_KIND?trkSourcesHtml(n):"")+unitActionsHtml(n)+discoverHtml(n)+schemaStateHtml(n);
+  if(first)out+=(kind===TRK_KIND?trkSourcesHtml(n):"")+unitActionsHtml(n)+kindActionsHtml(n)+discoverHtml(n)+schemaStateHtml(n);
   return out;
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({cardRegister,kindsRescreen,partNoteToggle,schemaName,schemaPluginOpen,sfInput,sfToggle,unitAction});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,DET_SRV_KINDS,FIELD_LABELS,i18n,layoutsApply,LB,locName,lu,onEv,onReg,open,SEARCH_FIELDS,
+  SEARCH_FIELDS_BASE,searchMatchCache,sel,SRV_SVC_TYPES,treeMatchCache,TYPE_FILTERS,TYPE_FILTERS_BASE,uiLang,WIZ,
+  WIZ_KIND_TEXT} from "./boot.js";
+import {actd,discoverHtml,draftSrvSet,hwApplyArchive,hwApplyDevice,hwApplyDomain,hwApplyFolder,hwApplyServer,
+  hwApplyVolume,hwFolderIds,hwFresh,hwFull,hwReparent,KIND_PROFILES,kindActionsHtml,nodeCreate,pfw,problemText,
+  profHideRefresh,swd,swdSchema,TRK_KIND,trkSourcesHtml,unitAbsentMeta,unitActionsHtml,unitProps,
+  xpropsVals} from "./schema-forms.js";
+import {SUI_PROTO} from "./subsystem-pages.js";
+import {arch,CAPS_SECTIONSSet,clockText,nodeDomainId,refArchKindsSet,ruleThenAt,SERVER_GPU,
+  sysOptsApply} from "./system-model.js";
+import {autoRef,autoRefLists,cam,DET_TRIG_OWNSet,DET_TYPESSet,expRefReset,find,hwIdxDrop,idxGuardFlush,isUnallocated,
+  kids,path,refDetKinds,refDetKindsSet,refStorageSet,remakeAcfa,srv,walkAll} from "./automation-server.js";
+import {cardBaseSet,cardClone,cardDiff,cardDraft,cardFolders,cardFootRaf,cardFootRefresh,cardRestore,
+  draftOwn} from "./drafts.js";
+import {aside,escHtml,setD,toast,toastDrop,toastList} from "./nav-toasts.js";
+import {fld,fldRo,fs,mainSeen,pick,renderTreeSoon,treeReset} from "./tree.js";
+import {archScope} from "./arch-table.js";
+import {gear} from "./card-tabs.js";
+import {plural} from "./pager.js";
+import {drvChanged,drvTarget} from "./devices.js";
+import {allNodes} from "./camera-frame.js";
+import {actionKind,curRule,ruleCatFromKinds,ruleParamSet} from "./rules.js";
+import {SCHEDS} from "./schedules-modes.js";
+import {accClassesFromKinds,accRefApply} from "./access-roles.js";
+import {wizd} from "./journal.js";
+import {autoRulesOn,spBtn} from "./storage.js";
+import {modelChanged,modelSchema} from "./device-add.js";
+import {opFollow} from "./shell.js";
+import {ARCHIVE_PATCH,cp,DEVICE_PATCH,DOMAIN_PATCH,opKey,SERVER_PATCH,VOLUME_PATCH} from "./queue.js";
+export {ACS_TYPES,API,apiLoggedOut,apiLoggedOutSet,apiPartial,apiStarting,apiUnauthorized,archNode,AUTO_RULES_PATHS,
+  autoRulesPath,bytesText,can,canAdd,canCreateKind,canDeleteAny,canDeleteKind,canDeleteNode,canSet,canWrite,CAPS,
+  capsApply,capsLoad,CARD_KEYS,CARD_PROFILES,CARD_SCREENS,cardCallOf,cardCallRun,cardCoreView,cardFn,cardFns,cardFor,
+  cardForm,cardHas,cardMissing,cardOp,cardRegister,cardRegistered,CARDS,cardTabs,cardText,CODE_SCREENS,CREATE_PROFILE,
+  DET_AK,DET_AK_CLASH,DET_AK_EV,DET_AK_OWN,DET_KIND_CODE,DET_KIND_RU,detAkClash,detAkClashSet,detAkClashText,
+  detAkEvText,detAkFamSet,detAkOn,detSchemaGot,detSrvOf,DEV_API,DEV_FLD,DEV_FLD_API,DEV_KEY,DEV_NUM,DEV_SKIP,
+  DEV_WITH_KIDS,devFld,deviceToUnit,devNode,domains,domNode,draftCarry,EMAIL_MODE_CODE,EMAIL_MODE_RU,folderNode,GB,
+  HAND_SCREENS,handCam,handOf,handScreen,handScreenOf,hasStreams,hwApplySchema,hwApplyUnit,hwIdx,hwIdxGen,hwIdxGenSet,
+  hwIdxSet,hwSetStreams,hwStreamsGet,hwStreamsRead,hwVer,IDX_GUARD,inFolders,INFRA_SCREENS,isOpReply,isSchemaKind,
+  isSchemaNode,isUnitNode,KEEP_SCHEMA,kindAction,kindActionOn,kindActionSet,kindCan,kindHasProp,kindProps,KINDS,
+  kindsApply,kindsBusy,kindsChanged,kindsEtag,kindsLike,kindsLoad,kindsOfScreen,kindsRefApply,kindsRescreen,
+  kindsSlicesChanged,kindText,kindToCreate,LIM,nodeKind,nodeProps,nodeRescreen,nodeToUnit,NORM_CODE,NORM_RU,
+  OP_POLL_MS,opFailItem,opItem,opItems,opRun,opRunRows,opSettle,opTarget,pageMeta,PART_WHAT,partCardHtml,partGone,
+  partGoneOf,partNoteHtml,partNotePaint,partNoteToggle,partNoteWords,partOpen,partTableHtml,profileKinds,
+  PROFILES_KNOWN,propLabel,REF_LAST,refDeviceTypes,refScenKinds,refScenKindsSet,refWritable,rescreenNote,ROLE_CODE,
+  ROLE_RU,ROW_PROPS,rowTrim,schemaErrRaw,schemaErrs,schemaFormHtml,schemaHeadHtml,schemaName,schemaNode,schemaOf,
+  schemaPluginLink,schemaPluginOpen,schemaStateHtml,schemaTabs,SCREEN_OF_PROFILE,screenActionKind,screenActionOn,
+  screenFor,screenPageStep,screenPageStepSet,screenType,searchFieldApi,SERVER_DISKS,servers,setToPatch,SF_ATTR,
+  SF_GROUP,SF_JSON,SF_MAIN,SF_OWNER_SCOPES,SF_WIDGETS,sfChanged,sfDefaults,sfEntries,sfEnumText,sfErrText,sfFieldHtml,
+  sfGroup,sfInput,sfNullable,sfParse,sfPointer,sfReadOnly,sfRef,sfRefName,sfRefOpts,sfSub,sfSubForm,sfSubGet,sfSubSet,
+  sfTab,sfTarget,sfText,sfToggle,sfType,sfWidget,SRV_FLD,SRV_FLD_API,srvNode,streamRec,SVC_TYPES,TB,TEXT_KEYS,textOf,
+  treeUnit,typeIn,unitAction,unitFullApply,unitFullGet,unitNode,unitRec,unitsAll,unitsByIds,unitsCreate,unitsDelete,
+  unitsStepsNow,unitsStepsNowSet,VOL_COPY,volNode,wizKind};

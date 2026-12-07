@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Карточка почты (email) ──
 // Ручной экран «email» (профиля нет): вкладки «SMTP» (имя, режим, сервер, порт, SSL) и «Получатели». Из ядра карточка берёт
 // только имена tools/cards_api.json (долг — tools/cards.allow.json); ядро обращается к ней только через cardRegister в конце
@@ -18,3 +17,14 @@ function mailFormBase(n){
 function swToggle(el){el.classList.toggle("on");setD(true)}
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
 cardRegister("email",{screen:"email",tabs:mailTabs,base:mailFormBase});
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({swToggle});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {onEv,onReg,tab} from "../js/boot.js";
+import {cardRegister} from "../js/data-kinds.js";
+import {enabledToggleHtml} from "../js/net-poll.js";
+import {setD} from "../js/nav-toasts.js";
+import {fld,sl} from "../js/tree.js";
+import {bdg,card} from "../js/export-template.js";
+import {cpVal} from "../js/queue.js";
+export {mailFormBase,mailTabs,swToggle};

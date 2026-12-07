@@ -7,6 +7,7 @@
    Самопроверка (?selftest) тегов не убирает: каждый тег cards/ страницы есть в CARD_SCREEN, и его экран зарегистрирован.
    Новая карточка — строка в CARD_SCREEN: файл карточки → экран ядра, который она регистрирует, или массив экранов (один
    профиль на несколько экранов, cardRegister со screen-массивом): сценарий проверяет каждый экран. */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   const CARD_SCREEN = { "cards/vms.camera.js": "camera", "cards/vms.server.js": "server", "cards/vms.detector.js": "det", "cards/core.domain.js": "domain", "cards/ipsrv.js": "ipsrv", "cards/vms.archive.js": "archive", "cards/channel.js": "channel", "cards/export.js": "export", "cards/email.js": "email", "cards/sms.js": "sms", "cards/vms.pos.js": "eventsrc", "cards/vms.input.js": "kbd", "cards/vms.talk.js": "spk", "cards/vms.volume.js": "vol", "cards/vms.edge.js": "storage", "cards/vms.acs.js": ["acfa", "acfa_sensor", "acfa_lock", "acfa_fence"], "cards/periph.js": ["mic", "sensor", "relay"], "cards/core.folder.js": "folder" };
   const main = () => document.getElementById("main");
@@ -19,7 +20,7 @@ UiCheck(async ({ ok, until }) => {
     for (const p of cardTags()) {
       const scrs = [].concat(CARD_SCREEN[key(p)] || []);
       ok(scrs.length > 0, `${p}: строка в CARD_SCREEN (tests/ui-cards-absent.js)`);
-      for (const scr of scrs) ok(typeof cardRegistered === "function" && cardRegistered(scr), `${p}: экран ${scr} зарегистрирован`);
+      for (const scr of scrs) ok(cardRegistered(scr), `${p}: экран ${scr} зарегистрирован`);
     }
     ok(true, `карточек на странице: ${cardTags().length}`);
     return;
@@ -36,7 +37,7 @@ UiCheck(async ({ ok, until }) => {
   ok(!cardTags().includes(drop), `тега ${drop} на странице нет`);
   const scrs = [].concat(CARD_SCREEN[key(drop)] || []);
   ok(scrs.length > 0, `${drop}: строка в CARD_SCREEN (tests/ui-cards-absent.js) — экран, который карточка регистрирует`);
-  for (const scr of scrs) ok(typeof cardRegistered === "function" && !cardRegistered(scr), `без ${drop} экран ${scr} не зарегистрирован`);
+  for (const scr of scrs) ok(!cardRegistered(scr), `без ${drop} экран ${scr} не зарегистрирован`);
   for (const scr of scrs) await screenAbsent(scr);
   return;
 
@@ -77,3 +78,4 @@ UiCheck(async ({ ok, until }) => {
     ok(!window.UI_ERRORS.length, `после открытия ошибок нет${window.UI_ERRORS.length ? ": " + errs() : ""}`);
   }
 });
+}

@@ -1,5 +1,6 @@
 /* Сценарии интерфейса: домены, серверы, папки — создать, переименовать, добавить в домен и исключить,
    групповое исключение с «Отменить», опрос адресов, удаление с вводом числа и отсчётом. Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
   goApp("hw");
   // Блок «Общие» домена VMS: заголовок — подпись вида области («Домен»; у оркестратора — «Рабочее пространство», ui-bez-vms.js).
@@ -50,7 +51,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   cardReset();
   // Сервер: исключить и вернуть
   // Не сервер сессии (Me.serverId, пробел F85): его исключение закрывает сессию
-  const meSrv=typeof ME_SERVER!=="undefined"?ME_SERVER:null;
+  const meSrv=ME_SERVER;
   const d1=domains[0],s=d1.servers.find(x=>x.online!==false&&x.id!==meSrv);
   excludeFromDomain(s.id);
   if(document.getElementById("confirm").classList.contains("open"))await confirmWith(1);   // прототип с подтверждением числом
@@ -111,7 +112,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
     document.getElementById("wiz").classList.remove("open");
     const ns=servers[servers.length-1];
     ok(d1.servers.includes(ns)&&(await uiRec(ns.id)).allocated,"на сервере: в домене");
-  }else ok(true,"адрес не отвечает — добавлять нечего");
+  }else ok(false, "адрес не отвечает — добавлять нечего");
   // Папка: создать, очистить, удалить с вводом числа и отсчётом
   const root=folders.find(f=>f.domain===d1.id);
   addSubfolder(root.id);
@@ -134,7 +135,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   treeRenameId=null;
   const sub=nf.folders[0];
   // Удаление папки не перечитывает всё: черновик «Прав» и прочее введённое остаются
-  let reloads=0;const reload0=window.apiReload;window.apiReload=()=>{reloads++;reload0()};
+  let reloads=0;const reload0=apiReload;apiReload=()=>{reloads++;reload0()};
   const ed0=ACC.ed;
   deleteFolder(nf.id);
   ok(document.getElementById("confirmOk").disabled,"«Удалить» неактивна, пока не введено число");
@@ -144,7 +145,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(await until(()=>!folderById(nf.id)),"по истечении — удалена");
   ok((await API.raw("GET", "/units/" + nf.id)).status===404,"на сервере — нет");
   await new Promise(r=>setTimeout(r,400));
-  window.apiReload=reload0;
+  apiReload=reload0;
   ok(reloads===0&&ACC.ed===ed0,"без полного перечитывания: черновик «Прав» тот же (перечитываний "+reloads+")");
   ok(!hwVer.has(nf.id)&&!hwVer.has(sub.id)&&!folderById(sub.id),"папка и подпапка ушли из кэша");
   // «Камера-коробка» и обычный сервер одним приёмом: в итоге оба, как база (шаг называет созданную камеру, createdId) —
@@ -171,3 +172,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const srvs=(await uiRecs({kind:"server",domainId:d1.id})).filter(x=>!x.allocated).length;
   ok(domainById(d1.id).unallocServers.length===srvs&&srvs>=moved,"серверы перенесены нераспределёнными: "+srvs);
 });
+}

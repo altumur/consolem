@@ -1,5 +1,6 @@
 // Параметры драйвера камеры и регистратора: схема объекта с сервера (GET /units/{uid}/schema), блоки по x-ui-*, правка —
 // черновик карточки, «Применить» — PATCH. Ответы на запросы mockup о параметрах драйвера камеры (п. 6) и регистратора (п. 2)
+with (appScope) {
 UiCheck(async ({ ok, until, sleep }) => {
   const main = () => document.getElementById("main");
   const cams = (await API.get("/units", { kind: "camera", limit: 500 })).items;
@@ -153,3 +154,4 @@ UiCheck(async ({ ok, until, sleep }) => {
     }
   }
 });
+}

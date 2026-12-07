@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Опции домена свойством домена: ptz (профиль vms.domain.ptz/1) ───────────
 // Значение — свойство объекта «домен» (GET и PATCH /units/{uid}); пределы, единица и умолчание — из схемы вида domain.
 // Свойства читаются в unitProps (как у карточки домена), пачками по LIM.idsMax, один раз на домен
@@ -70,7 +69,7 @@ function optPageHits(o,q){const own=SETTINGS.filter(st=>st.page===o.id);return!q
 // Изменение: сразу на сервер (или в заглушку), тост с «Отменить»
 function optApply(st,targets,v){
   const before=targets.map(d=>[d,optVal(st,d)]);
-  const ws=OPT_PAGE_G(st.page)==="ws",srv=x=>Array.isArray(x)?x.slice():String(x);
+  const ws=OPT_PAGE_G(st.page)==="ws";
   const put=(d,x)=>{if(ws){optWsStore()[st.id]=x;optWsSave()}else if(st.dp)optDpPut(d,st,x);else if(!st.pol)optDomStore(d)[st.id]=x};
   targets.forEach(d=>put(d,v));
   if(st.pol)accPolicySet(st.pol,v);
@@ -398,6 +397,8 @@ const LIC_PRODUCTS={demo:"Demo",free:"Free",start:"Start",professional:"Professi
 // lim[код] = [лимит домена 1, домена 2…], null — без ограничения. Всего null (без предела) — Infinity.
 // hid — домены ключа, которых нет в дереве: PATCH их сохраняет. api — ключ как есть, для отмены
 let LIC_KEYS=[],licKeysSt=null,licKeysErr="",licKeysP=null,licOwn={},licLoadN=0,licDomSig="";
+function licKeysStSet(v){return licKeysSt=v}
+function licKeysPSet(v){return licKeysP=v}
 const LIC_LABELS={},LIC_NAMES={},licOpen=new Set();
 function licFromApi(k){
   const dom=[],seen=[];
@@ -559,9 +560,50 @@ function licToggle(key,kid){
   licOpen.add(key);
   const L=licKeys().find(x=>x.id===kid),need=(L?L.doms:[]).filter(d=>!licOwn[d.id]);
   const n=licLoadN;
-  if(need.length)Promise.all(need.map(d=>API.get("/licenses",{domainId:d.id}).then(r=>{if(n!==licLoadN)return;licOwn[d.id]=Object.fromEntries(r.items.map(x=>[x.kind,{owners:x.owners||[],total:x.ownersTotal??(x.owners||[]).length}]))},
+  if(need.length)Promise.all(need.map(d=>API.get("/licenses",{domainId:d.id}).then(r=>{if(n!==licLoadN)return;licOwn[d.id]=licOwnRows(r)},
     ()=>{if(n===licLoadN)licOwn[d.id]={}}))).then(licOwnNames).then(licRepaint);
   sysUI();
+}
+// Строка функции в домене: owners и total (ownersTotal) — кто занимает; used и cap — занято и сколько можно в домене (cap null — без предела)
+function licOwnRows(r){
+  return Object.fromEntries(r.items.map(x=>[x.kind,{owners:x.owners||[],total:x.ownersTotal??(x.owners||[]).length,used:x.used,cap:x.total==null?null:x.total,name:x.label?textOf(x.label):""}]));
+}
+// ── Лицензии детекторов (пункт C19) ──
+// Семейство детектора → функция ключа: правило сервера (api/BACKEND.md, «Лицензии детекторов»), контракт его не отдаёт.
+// Семейства, которого здесь нет, лицензия не касается. Кто занимает функцию, называет сервер: owners домена
+const LIC_DET_FEAT={lpr:"lpr",linecross:"videoAnalytics",abandoned:"videoAnalytics",disappeared:"videoAnalytics",crowd:"videoAnalytics",privacy:"privacyMasking"};
+const licOwnAsk=new Set(),licOwnAt={};
+// Владельцы меняются без действий с ключами: детектор создали, удалили, сменили семейство. Поэтому экран детекторов
+// перечитывает владельцев домена, когда прочтённым больше LIC_OWN_TTL мс; пока ответа нет, остаются прежние
+const LIC_OWN_TTL=30000;
+let licOwnPaintQ=false;
+// Ответы доменов приходят порознь — экран перерисовывается один раз за кадр
+function licOwnPaint(){if(licOwnPaintQ)return;licOwnPaintQ=true;requestAnimationFrame(()=>{licOwnPaintQ=false;licRepaintAll()})}
+// Владельцев функций домена читают раз на домен (кэш licOwn общий со страницей ключей) и снова — после LIC_OWN_TTL.
+// Имена владельцев здесь не нужны: детектору хватает uid. Не прочли — строки домена нет, и ложной тревоги нет
+function licOwnEnsure(domId){
+  if(!domId||licOwnAsk.has(domId)||!can("listLicenses"))return;
+  if(licOwn[domId]&&licOwnAt[domId]&&Date.now()-licOwnAt[domId]<LIC_OWN_TTL)return;
+  if(licOwn[domId]&&!licOwnAt[domId]){licOwnAt[domId]=Date.now();return}
+  licOwnAsk.add(domId);
+  const n=licLoadN;
+  API.get("/licenses",{domainId:domId}).then(r=>{if(n===licLoadN){licOwn[domId]=licOwnRows(r);licOwnAt[domId]=Date.now()}},()=>{if(n===licLoadN&&!licOwn[domId])licOwn[domId]={};licOwnAt[domId]=Date.now()})
+    .then(()=>{licOwnAsk.delete(domId);licOwnPaint()});
+}
+// Функция ключа, которую занимает детектор d, и её строка в домене. null — детектор лицензии не занимает; row null — строки ещё нет
+function licDetInfo(d){
+  const code=LIC_DET_FEAT[DET_KIND_CODE[d.kind]||d.kind];
+  if(!code)return null;
+  const dom=nodeDomainId(d);if(!dom)return null;
+  licOwnEnsure(dom);
+  const row=licOwn[dom]?.[code]||null;
+  return{code,dom,row,wait:!row&&licOwnAsk.has(dom),name:row?.name||licFeatName(code)};
+}
+// Без лицензии: в строке домена заняты все лицензии, а детектора среди владельцев нет. Список владельцев обрезан — за его границей молчим
+function licDetNo(d){
+  if(d.enabled===false)return false;
+  const r=licDetInfo(d)?.row;
+  return!!r&&r.cap!=null&&r.used>=r.cap&&r.total<=r.owners.length&&!r.owners.includes(d.id);
 }
 // Имена владельцев, которых нет в дереве (СКУД, детекторы): GET /units?ids — частями по idsMax
 function licOwnNames(){
@@ -571,11 +613,10 @@ function licOwnNames(){
 }
 function licGoKey(id){const el=document.querySelector(`[data-lic="${CSS.escape(id)}"]`);if(!el)return;el.scrollIntoView({block:"start",behavior:"smooth"});accFlash(()=>[el.querySelector(".lic-hd")])}
 function licLoadKey(id){toast(i18n("В макете ключ заменить нельзя. В системе нужно выбрать файл ключа или ввести серийный номер, затем активировать ключ. Домены и лимиты останутся."))}
-function licGoHw(id){navMark();goApp("hw");domainFilter=id;sel=id;tab="gen";open.add(id);renderDomainMenu();applyFiltersFromState();paint();hwFlashLanding()}
 // Камеры ключа: один домен — фильтр на него; общий ключ — все домены, открыты домены ключа
 function licShowCams(kid,over){
   const k=licKeys().find(x=>x.id===kid);if(!k||!k.doms.length)return;
-  navMark();goApp("hw");domainFilter=k.doms.length===1?k.doms[0].id:"";sel=k.doms[0].id;tab="gen";k.doms.forEach(d=>open.add(d.id));renderDomainMenu();
+  navMark();goApp("hw");domainFilterSet(k.doms.length===1?k.doms[0].id:"");selSet(k.doms[0].id);tabSet("gen");k.doms.forEach(d=>open.add(d.id));renderDomainMenu();
   statusFilts.clear();if(over)statusFilts.add("license");
   applyFiltersFromState();paint();hwFlashLanding();
 }
@@ -691,6 +732,7 @@ function licUndel(back,s){
 // ещё edition: free), затем файл ключа с сайта активации
 const LW_STEPS=[{k:"key",t:"Ключ"},{k:"doms",t:"Домены"},{k:"lim",t:"Лимиты"},{k:"rev",t:"Проверка"}];
 let lw=null;
+function lwSet(v){return lw=v}
 function lwKey(){return lw.kid?LIC_KEYS.find(k=>k.id===lw.kid)||null:null}
 function lwTotals(){const k=lwKey();return k?Object.fromEntries(Object.entries(k.f).filter(([c,v])=>v[1]>0).map(([c,v])=>[c,v[1]])):{}}
 function lwKeyOk(){return!!lw.kid||lw.src==="free"||(lw.src==="serial"?!!lw.serial.trim():!!lw.file?.id)}
@@ -904,17 +946,17 @@ function licWzApply(){
 // Черновик ключа: ключи ещё не прочтены — черновик не устарел; ключ изменили после открытия мастера — устарел
 function lwSame(s){const k=LIC_KEYS.find(x=>x.id===s.kid);if(!k)return false;const d=[...(s.doms||[])].map(Number).sort((a,b)=>a-b);
   return JSON.stringify(d)===JSON.stringify(k.dom.slice().sort((a,b)=>a-b))&&JSON.stringify(s.lim||{})===JSON.stringify(licLimObj(k))}
-WZD.licWz={t:"Ключ лицензии",valid:s=>licKeysSt!=="ok"||!s.kid||LIC_KEYS.some(k=>k.id===s.kid&&(!s.ver||k.version===s.ver)),busy:()=>!!lw?.busy,gone:"Черновик устарел. Этого ключа больше нет",lost:"Выбранный способ, файл, домены и лимиты пропадут. Активированный ключ останется в списке ключей.",drop:"Не добавлять",
+onStart(()=>wzdAdd("licWz",{t:"Ключ лицензии",valid:s=>licKeysSt!=="ok"||!s.kid||LIC_KEYS.some(k=>k.id===s.kid&&(!s.ver||k.version===s.ver)),busy:()=>!!lw?.busy,gone:"Черновик устарел. Этого ключа больше нет",lost:"Выбранный способ, файл, домены и лимиты пропадут. Активированный ключ останется в списке ключей.",drop:"Не добавлять",
   get:()=>document.querySelector("#bmodal.open [data-lw]")?lw:null,set:s=>{s.doms=new Set(s.doms||[]);s.busy=false;if(s.file?.busy)s.file=null;lw=s},hide:()=>closeBulkModal(),
   show:()=>{if(app!=="sys")goApp("sys");licWzRender()},
   work:s=>!!(s.isNew||s.file||s.req||(s.serial||"").trim()||(s.kid?!lwSame(s):s.doms&&(s.doms.size??s.doms.length))),
-  where:s=>[s.step||0,LW_STEPS.length,LW_STEPS[s.step||0].t],sum:s=>escHtml(s.kid?(LIC_KEYS.find(k=>k.id===s.kid)?.serial||""):i18n("новый ключ"))};
+  where:s=>[s.step||0,LW_STEPS.length,LW_STEPS[s.step||0].t],sum:s=>escHtml(s.kid?(LIC_KEYS.find(k=>k.id===s.kid)?.serial||""):i18n("новый ключ"))}));
 // Найденная настройка подсвечивается на открывшейся странице: иначе переход
 // приводит на страницу и бросает искать глазами.
 function flashSetting(){
   if(!settingHighlight)return;
   const el=document.querySelector(`[data-set="${settingHighlight}"]`);
-  settingHighlight=null;
+  settingHighlightSet(null);
   if(!el)return;
   el.classList.add("set-flash");
   el.scrollIntoView&&el.scrollIntoView({block:"center"});
@@ -966,3 +1008,56 @@ function opRedo(id){
     logOpsLoad();
   })).catch(e=>toast(problemText(e)));
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({cloudConnect,cloudOff,cloudSet,cloudSite,cloudTok,cloudTokKey,cloudUrl,cloudUrlKey,kbCapStop,kbWizRead,
+  licDelKey,licGoKey,licKeysRetry,licLoadKey,licRmAll,licRmDom,licSaveFile,licShowCams,licToggle,licWzActivate,
+  licWzApply,licWzDom,licWzDomQ,licWzGo,licWzLim,licWzNoLim,licWzOpen,licWzPick,licWzRender,licWzReq,licWzReqAgain,
+  licWzReqSet,licWzSerial,licWzSet,opRedo,opRevert,optAlign,optBool,optDur,optKind,optLimitOff,optReset,
+  optSearchClear,optSet,wizKbModelSet,wizKbPortSet});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,domainFilter,domainFilterSet,i18n,locName,logFilt,lu,onEv,onReg,onStart,open,OPT_GROUPS,sel,selSet,
+  statusFilts,sys,sysOpts,tab,tabSet,WIZ} from "./boot.js";
+import {API,can,DET_KIND_CODE,domains,handOf,handScreen,hwApplyUnit,hwVer,kindProps,KINDS,kindText,LIM,nodeKind,
+  propLabel,textOf,unitRec,unitsAll,unitsByIds,unitsStepsNow,wizKind} from "./data-kinds.js";
+import {problemText,unitProps} from "./schema-forms.js";
+import {accPolicy,accPolicySet,clockText,nodeDomainId} from "./system-model.js";
+import {cam,find,refEvents,walkAll} from "./automation-server.js";
+import {applyFiltersFromState,askConfirm,escHtml,goApp,hlText,mainHd,matchesText,qval,renderDomainMenu,
+  toast} from "./nav-toasts.js";
+import {hwFlashLanding,paintMain,pickDomain} from "./tree.js";
+import {card,xpUI} from "./export-template.js";
+import {gear} from "./card-tabs.js";
+import {plural} from "./pager.js";
+import {drvSolve,drvUnitSchema} from "./devices.js";
+import {wzBarHtml,wzdAdd,wzDrop,wzFootHtml,wzPaintBm,wzStart} from "./detector-wizard.js";
+import {chipsHtml,EVENT_RU,listToggled} from "./server-props.js";
+import {accFlash} from "./access-roles.js";
+import {OPT_OBSERVED,OPT_PAGE_G,optDomStore,optNorm,optSame,optShownDomains,optVal,optWsSave,optWsStore,
+  settingHighlight,settingHighlightSet,SETTINGS} from "./access-groups.js";
+import {logUI,pjActorName,wizd,ws} from "./journal.js";
+import {spBtn} from "./storage.js";
+import {comboHtml} from "./combo.js";
+import {wd} from "./add-wizard.js";
+import {paint} from "./paint.js";
+import {navMark,opFollow} from "./shell.js";
+import {closeBulkModal} from "./bulk-ops.js";
+import {toastAction} from "./queue.js";
+import {cbx,CBX_MIN} from "./long-list.js";
+export {CLOUD_STUB,CLOUD_URL,cloudCard,cloudChip,cloudConnect,cloudForm,cloudOf,cloudOff,cloudProxyText,cloudSet,
+  cloudSite,cloudSt,cloudTok,cloudTokKey,cloudUI,cloudUrl,cloudUrlKey,cloudUrlNorm,flashSetting,kbActName,kbBind,
+  kbCapOff,kbCapStop,kbCatalog,kbDefault,kbErrText,kbFill,kbNode,kbOnKey,kbPlanRows,kbS,kbSame,kbWizFields,kbWizKind,
+  kbWizModel,kbWizNameDef,kbWizOn,kbWizRead,LIC_DET_FEAT,LIC_FEATS,LIC_KEYS,LIC_LABELS,LIC_NAMES,LIC_OWN_TTL,
+  LIC_PRODUCTS,licBar,licCard,licData,licDays,licDelKey,licDetInfo,licDetNo,licDomList,licDomRow,licDoms,licDomSig,
+  licDomUse,licDownload,licEdChip,licErrText,licFeatName,licFeatOrder,licFeatRow,licFromApi,licGoKey,licIssues,
+  licKeyName,licKeyOf,licKeys,licKeysErr,licKeysLoad,licKeysP,licKeysPSet,licKeysRetry,licKeysSt,licKeysStSet,
+  licLimObj,licLoadKey,licLoadN,licOpen,licOwn,licOwnAsk,licOwnAt,licOwnEnsure,licOwnHtml,licOwnNames,licOwnPaint,
+  licOwnPaintQ,licOwnRows,licPatchBody,licRepaint,licRepaintAll,licRestore,licRmAll,licRmDom,licRmHtml,licSaveFile,
+  licShowCams,licShownKeys,licSnap,licSnapOne,licSnapVer,licStateChip,licSync,licToggle,licTot,licUI,licUndel,
+  licWrite,licWzActivate,licWzApply,licWzDom,licWzDomQ,licWzGo,licWzLim,licWzNoLim,licWzOpen,licWzPick,licWzRender,
+  licWzReq,licWzReqAgain,licWzReqSet,licWzSerial,licWzSet,logOps,logOpsLoad,lw,LW_STEPS,lwChanges,lwDomsHtml,lwKey,
+  lwKeyHtml,lwKeyOk,lwLim,lwLimHtml,lwLimOk,lwLiveHtml,lwOffHtml,lwPickHtml,lwReach,lwRevHtml,lwSame,lwSet,lwSrcs,
+  lwSum,lwTotals,lwUnit,opActsHtml,opChain,opRedo,opRevert,opRevertToast,opRoot,opRow,OPT_CUSTOM,OPT_DUR,OPT_NOTE,
+  optAlign,optApply,optBadges,optBool,optControl,optDpAsked,optDpGet,optDpLoad,optDpPatch,optDpPut,optDpQueue,
+  optDpReady,optDpSchema,optDpSync,optDpVal,optDur,optDurText,optDurUnit,optHit,opTitle,optKind,optLimitOff,
+  optPageHits,optPaint,optReset,optResetLink,optRow,optScopeLine,optSearchClear,optSet,optTargets,optText,
+  refEventLabel,sysUI,wizKbModelSet,wizKbPortSet};

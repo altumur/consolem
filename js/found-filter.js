@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Фильтр найденных: поддержка, производители, модели, диапазон IP, слова, профиль (F10) ──
 // Воронка открывает блок «Показать» (закрытый блок места не занимает): чипы по образцу, диапазон IP в одну строку, итог
 // «Показано N из M». Чипы и итог считают поиск; значения чипов — из найденного списка, констант нет
@@ -68,21 +67,6 @@ function listDeviceResults(){
   if(deviceSelectedOnlyActive())return rows.filter(r=>wizd.devSelected.has(r.id));
   return rows;
 }
-function activeTemplateModel(){
-  if(wizd.devMode!=="template"||!wizd.templateId)return"";
-  const tpl=deviceTemplates().find(x=>x.id===wizd.templateId);
-  return tpl?.model||"";
-}
-function deviceProfileFilterNoteHtml(){
-  if(wizd.devMode!=="template"||!wizd.templateId)return"";
-  const selected=deviceTemplates().find(t=>t.id===wizd.templateId);
-  if(!selected)return"";
-  const label=templateCameraLabel(selected);
-  return `<div class="dev-profile-note" role="status">
-    <span>Показаны только результаты, соответствующие выбранному профилю <b>${escHtml(label)}</b>.</span>
-    <button type="button" class="lk lk-act" ${onEv("click",["setDeviceMode","current"])} data-tip="Сбросить профиль при добавлении">Сбросить профиль</button>
-  </div>`;
-}
 function pruneSelectionToVisible(){
   const vis=new Set(visibleDeviceResults().map(r=>r.id));
   [...wizd.devSelected].forEach(id=>{if(!vis.has(id))wizd.devSelected.delete(id)});
@@ -108,7 +92,7 @@ function toggleDeviceFiltPop(e){
   if(wizd.appear==="filt")wizd.appear="";
 }
 function onDeviceFiltOutside(e){
-  const filt=document.getElementById("devFiltWrap"),mode=document.getElementById("devModeWrap"),fields=document.getElementById("devFieldsWrap");
+  const mode=document.getElementById("devModeWrap"),fields=document.getElementById("devFieldsWrap");
   let changed=false;
   if(wizd.csvFiltPop&&!document.getElementById("csvFiltWrap")?.contains(e.target)){wizd.csvFiltPop=false;changed=true}
   if(wizd.modePop&&!(mode&&mode.contains(e.target))){wizd.modePop=false;wizd.tplFilter="";changed=true}
@@ -202,7 +186,6 @@ function deviceAddParamsHtml(){
     </div>
   </div>`;
 }
-function updateBulkAuth(key,value){wizd[key]=value}
 function refreshDeviceSearch(){
   if(wizd.devState==="searching")return;
   // Прежний поиск ещё останавливается — новый начнётся после события его конца
@@ -326,15 +309,6 @@ function applyFoundAuth(r){
   if(!r.user&&wizd.bulkUser)r.user=wizd.bulkUser;
   if(!r.pass&&wizd.bulkPass)r.pass=wizd.bulkPass;
 }
-function foundConnectionError(r){
-  if(!r.ip)return"Укажите IP-адрес";
-  if(!r.port)return"Укажите порт";
-  if(r.status==="bad"||!r.vendor||!r.model)return"Указать производителя и модель";
-  if(!isAutoIdentifier(r.identifier)&&identifierTaken(deviceTarget(),r.identifier))return"ID уже используется";
-  if(recShowsSched(r)&&!schOk(r.recordScheduleId))return"Выбрать расписание записи";
-  if(geoKindOk(r.type))return geoRowErr(r);
-  return"";
-}
 function updateFoundDevice(id,key,value){
   const r=wizd.devResults.find(x=>x.id===id);if(!r)return;
   const was=recShowsSched(r);
@@ -394,5 +368,38 @@ function lanArchFixed(){
 const REC_MODES_ALL=[["none","Нет"],["always","Всегда"],["motion","По движению"],["sched","По расписанию"],["replica","Репликация"],["backup","Резерв при сбое"]];
 // Что система умеет — enum recordMode видов камеры (autoRefLists); backup бывает только в строке дополнительного архива
 let refRecModes=REC_MODES_ALL.map(x=>x[0]);
+function refRecModesSet(v){return refRecModes=v}
 function recModes(){return REC_MODES_ALL.filter(([v])=>v!=="backup"&&refRecModes.includes(v))}
 function recModesOf(a){const m=archSpec(a).recordModes;return REC_MODES_ALL.filter(([v])=>m.includes(v)&&refRecModes.includes(v))}
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({changeFoundVendor,devFacet,devFacetClear,devFacetMore,refreshDeviceSearch,setDeviceFilter,setDeviceMode,
+  setDeviceSearchWhere,setDeviceTemplate,setDeviceTplFilter,setDevIp,toggleDeviceFiltPop,toggleDeviceModePop,
+  toggleDeviceSelectedOnly,updateFoundDevice});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {CHEV_BTN,DEVICE_STATUS_LABELS,i18n,locName,lu,onEv,onReg,typeLater,uiLang} from "./boot.js";
+import {API,domains} from "./data-kinds.js";
+import {problemText} from "./schema-forms.js";
+import {arch,archDomainId,archMainOk,archSpec,domainArchives,folderDomain,SERVER_DOMAIN,
+  serverArchives} from "./system-model.js";
+import {find,isUnallocated,srv} from "./automation-server.js";
+import {escHtml,matchWords,queryWords,toast} from "./nav-toasts.js";
+import {lanHost} from "./export-template.js";
+import {candRow,discOnEvent,discStart,found,vis} from "./tree-slices.js";
+import {foundFieldsRepaint,lanIsArch,lanIsFolder,lanTargets} from "./tables.js";
+import {facetHit,facetRowsHtml} from "./detectors.js";
+import {deviceTemplates,exactDeviceDuplicate,stopDeviceSearch,wizd,ws} from "./journal.js";
+import {catalogModels,ipv4Num,modelWarnHtml,recShowsSched,rowKind,vendorNorm,wizFiltPaint} from "./device-add.js";
+import {comboModelHtml,comboVendorHtml} from "./combo.js";
+import {devFoundArch,faFolder,planServerList,planSyncServer} from "./device-plan.js";
+import {renderDeviceWizard} from "./add-wizard.js";
+import {bulkScopeFlip,bulkScopeSnap} from "./bulk-ops.js";
+export {applyFoundAuth,changeFoundVendor,DEV_DIMS,DEV_SCOPE,DEV_SEARCH_CATS,devAddedActionsHtml,devClock,devDoneIcon,
+  devErrSentence,devEventMine,devFacet,devFacetClear,devFacetMore,devFacetOn,devFacetPaint,devFilterBlockHtml,
+  devFilterHot,devGoBtn,devGoIcon,deviceAddModes,deviceAddParamsHtml,deviceFilterMatch,deviceProfileButtonLabel,
+  deviceSearchWhereHtml,deviceSelectedOnlyActive,deviceWizardTitle,devIpErrors,devRowActions,devRowsBase,
+  devRowsInRange,devRowsSearched,devSchedFlip,devSearchCheckEnd,devSearchEta,devSearchReadEnd,devSearchServers,
+  devStopOnServer,foundModelField,foundVendorField,hasLinkedArchive,lanArchFixed,lanArchScope,listDeviceResults,
+  onDeviceFiltOutside,pruneSelectionToVisible,REC_MODES_ALL,recModes,recModesOf,refRecModes,refRecModesSet,
+  refreshDeviceSearch,setDeviceFilter,setDeviceMode,setDeviceSearchWhere,setDeviceSelectedOnly,setDeviceTemplate,
+  setDeviceTplFilter,setDevIp,templateCameraLabel,toggleDeviceFiltPop,toggleDeviceModePop,toggleDeviceSelectedOnly,
+  updateFoundDevice,visibleDeviceResults,wizArchList,wizFoundRow};

@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── История переходов ─────────────────────────────────────────────────────
 // Каждая страница главной области — шаг: раздел, объект, роль, пользователь,
 // группа. Вкладки внутри страницы шагом не считаются, но запоминаются, чтобы
@@ -63,9 +62,9 @@ function navRecord(){
 function navApply(loc){
   navLock=true;
   try{
-    app=loc.app;sel=loc.sel;tab=loc.tab;slice=loc.slice;selFolder=loc.selFolder;detSel=loc.detSel;
-    rule=loc.rule;ruleTab=loc.ruleTab||"cfg";sys=loc.sys;logFilt=loc.logFilt;learnSel=loc.learnSel||"home";expSel=loc.expSel||"new";accSel=loc.accSel;accTab=loc.accTab;domainFilter=loc.domainFilter||"";domainPop=false;
-    syncViews();treeOpenFollow();sview=loc.sview;tview=loc.tview;   // syncViews ставит виды по срезу, шаг их уточняет
+    appSet(loc.app);selSet(loc.sel);tabSet(loc.tab);sliceSet(loc.slice);selFolderSet(loc.selFolder);detSelSet(loc.detSel);
+    ruleSet(loc.rule);ruleTabSet(loc.ruleTab||"cfg");sysSet(loc.sys);logFiltSet(loc.logFilt);learnSelSet(loc.learnSel||"home");expSelSet(loc.expSel||"new");accSelSet(loc.accSel);accTabSet(loc.accTab);domainFilterSet(loc.domainFilter||"");domainPopSet(false);
+    syncViews();treeOpenFollow();sviewSet(loc.sview);tviewSet(loc.tview);   // syncViews ставит виды по срезу, шаг их уточняет
     // Шаг «выборка» возвращает её состав; шаг объекта при живой выборке
     // открывает объект поверх неё — выборка остаётся.
     if(app==="hw"&&loc.bulk&&loc.bsel){
@@ -75,8 +74,8 @@ function navApply(loc){
     }else if(app==="hw"&&selMode&&treeSel.size>1)bulkPeek=true;
     if(app==="hw"&&find(sel))expandTo(sel);
     closeUserMenu();closeTreeCtx();accMenuClose();accTipClose();
-    accUserSel.clear();accMemSel.clear();accSelMe=false;accDrawerClose("accBulk");accDrawerClose("accAdd");
-    if(loc.foc)accFoc={...loc.foc};
+    accUserSel.clear();accMemSel.clear();accSelMeSet(false);accDrawerClose("accBulk");accDrawerClose("accAdd");
+    if(loc.foc)accFocSet({...loc.foc});
     paint();
     if(loc.sc!=null)requestAnimationFrame(()=>{const sc=document.querySelector("#main .sc");if(sc)sc.scrollTop=loc.sc});
   }finally{navLock=false}
@@ -99,7 +98,7 @@ function navStep(d){
   if(pos<0||pos>=navHist.length)return;
   try{history.go(d)}catch(e){navJump(pos)}
 }
-window.addEventListener("popstate",e=>{
+onListen(import.meta.url,window,"popstate",e=>{
   const pos=e.state&&typeof e.state.nav==="number"?e.state.nav:null;
   if(pos!==null)navJump(Math.max(0,Math.min(navHist.length-1,pos)));
 });
@@ -164,7 +163,7 @@ function rcMenuDown(e){if(!e.target.closest("input,textarea,select"))e.preventDe
 // Действие, которому нужен объект на экране: сначала открыть его, спросив о неприменённых правках.
 function ctxThen(id,fn,...args){
   closeTreeCtx();
-  const run=()=>window[fn](...args);
+  const run=()=>onFn(fn)(...args);
   if(sel===id&&!(treeSel.size>1&&!treeSel.has(id)))return run();
   // Несохранённые блоки драйвера и потоки камеры — свой вопрос; после него — вопрос о черновике карточки, затем действие
   const draftThen=()=>{if(cardLeaveNeedsAsk(id)){cardLeaveAsk(()=>{pick(id,{force:true,csOk:true});if(sel===id)run()});return}pick(id,{csOk:true});if(sel===id)run()};
@@ -321,10 +320,10 @@ function rcOnContext(e){
   if(byKey)rcFocusFirst();
 }
 // После слушателей onEv на документе: строка дерева и правила уже решили за себя.
-document.addEventListener("contextmenu",rcOnContext,true);
-addEventListener("mousedown",e=>{if(e.button===2)rcSelBefore=String(getSelection()||"").trim()},true);
+onListen(import.meta.url,document,"contextmenu",rcOnContext,true);
+onListen(import.meta.url,window,"mousedown",e=>{if(e.button===2)rcSelBefore=String(getSelection()||"").trim()},true);
 // Стрелки в открытом меню — раньше клавиатурной навигации по дереву.
-addEventListener("keydown",e=>{
+onListen(import.meta.url,window,"keydown",e=>{
   // Esc снимает меню раньше окна под ним и раньше поля поиска.
   if(e.key==="Escape"&&document.getElementById("tctx")?.classList.contains("open")){e.preventDefault();e.stopPropagation();closeTreeCtx();return}
   if(!["ArrowDown","ArrowUp","Home","End"].includes(e.key))return;
@@ -377,10 +376,10 @@ document.onkeydown=e=>{
     return;
   }
   if((e.key==="Delete"||e.key==="Backspace")&&treeSel.size>1&&app==="hw"&&!e.target.closest("input,textarea,select")){e.preventDefault();deleteSelected()}};
-document.addEventListener("mousedown",e=>{if(!e.target?.closest?.("#tctx"))closeTreeCtx()});
+onListen(import.meta.url,document,"mousedown",e=>{if(!e.target?.closest?.("#tctx"))closeTreeCtx()});
 // Клик мимо закрывает список поиска. Панель ассистента — отдельно: с ней работают, глядя на форму.
 // Кнопка окна может перерисовать его на mousedown и уйти из DOM: e.target уже вне #gojump, путь события — нет
-document.addEventListener("mousedown",e=>{if(!e.composedPath().some(x=>x.id==="gojump"))goClose()});
+onListen(import.meta.url,document,"mousedown",e=>{if(!e.composedPath().some(x=>x.id==="gojump"))goClose()});
 function focusGo(){if(pjaFocusGo())return;const el=document.getElementById("gq");if(!el)return;el.focus();el.select();goSearch(el.value)}
 // ── Прототип 06: групповые операции ──────────────────────────────────────
 // Выбор живёт в treeSel, которого хватало только на Ctrl/Shift. Здесь он
@@ -388,21 +387,24 @@ function focusGo(){if(pjaFocusGo())return;const el=document.getElementById("gq")
 // справа и применение через план → очередь → отчёт. Обратимые правки одного
 // параметра идут без окна плана и с «Отменить» в тосте.
 let selMode=false,bulkPeek=false;
-const SEL_IC=lu("square-check",13);
+function bulkPeekSet(v){return bulkPeek=v}
+function selModeSet(v){return selMode=v}
+// Значок — при старте (onStart): lu берёт LU из js/boot.js
+let SEL_IC="";
+onStart(()=>{SEL_IC=lu("square-check",13)});
 function bulkSelNodes(){return[...treeSel].map(id=>find(id)?.n).filter(n=>n&&canMultiPick(n))}
 function bulkActive(){const k=bulkSelNodes().length;return app==="hw"&&(k>1||k===1&&!!bulkDraft.planOf)}
 function bulkSelKey(){return[...treeSel].sort().join(",")}
 function setSelMode(on){
   on=!!on;if(selMode===on)return;
   selMode=on;bulkPeek=false;
-  if(!on&&treeSel.size>1){treeSel.clear();treeAnchor=null}
+  if(!on&&treeSel.size>1){treeSel.clear();treeAnchorSet(null)}
   if(!on&&treeSel.size===1&&!treeSel.has(sel))resetTreeSel(sel,selCtx);
   // Открытый домен или сервер — место, откуда начинают отмечать, а не первый
   // отмеченный объект.
-  if(on&&treeSel.size===1){const o=find([...treeSel][0])?.n;if(o&&bulkSolo(o)){treeSel.clear();treeAnchor=null}}
+  if(on&&treeSel.size===1){const o=find([...treeSel][0])?.n;if(o&&bulkSolo(o)){treeSel.clear();treeAnchorSet(null)}}
   renderTree();gear();
 }
-function toggleSelMode(){setSelMode(!selMode)}
 // ── Отметка в таблицах ────────────────────────────────────────────────────
 // Таблица и дерево отмечают одно и то же — treeSel: отметил строку в таблице
 // папки или сервера — галочка встала в дереве, и наоборот. Галочка в таблице
@@ -412,11 +414,11 @@ function toggleSelMode(){setSelMode(!selMode)}
 const tsReg={};
 function tsSet(ids,on){
   // Открытая папка или сервер — место, а не первый объект выборки.
-  if(!selMode){treeSel.clear();treeAnchor=null}
+  if(!selMode){treeSel.clear();treeAnchorSet(null)}
   ids.forEach(id=>{if(!on){treeSel.delete(id);return}if(!blockedId(id)&&canMultiPick(find(id)?.n))treeSel.add(id,null)});
   selMode=treeSel.size>0;
   bulkPeek=bulkActive();
-  if(treeSel.size)treeAnchor=[...treeSel].pop();else treeAnchor=null;
+  if(treeSel.size)treeAnchorSet([...treeSel].pop());else treeAnchorSet(null);
   renderTree();gear();
 }
 function tsOn(id){return selMode&&treeSel.has(id)}
@@ -644,7 +646,7 @@ function selChkClick(id,ctx){
   // Открытые домен, сервер, папка или хранилище — это обычно место, откуда
   // начинают отмечать, а не первый объект выборки: галочка у другой строки
   // начинает выборку с неё.
-  if(entering&&treeSel.size===1&&!treeSel.has(id)){const o=find([...treeSel][0])?.n;if(o&&bulkSolo(o)){treeSel.clear();treeAnchor=null}}
+  if(entering&&treeSel.size===1&&!treeSel.has(id)){const o=find([...treeSel][0])?.n;if(o&&bulkSolo(o)){treeSel.clear();treeAnchorSet(null)}}
   // Сервер, папка, домен — как родитель в дереве с галочками: галочка берёт
   // его вместе со всем, что под ним (службы сервера и начинку камер — нет,
   // как и раньше). Сам объект без содержимого — Ctrl+клик по строке.
@@ -654,7 +656,7 @@ function selChkClick(id,ctx){
     const at=x=>cc&&(handCam(x)||handOf(x,"ipsrv"))?cc:null;
     if(full){treeSel.delete(id);d.forEach(x=>treeSel.delete(x.id))}
     else{treeSel.add(id,ctx||null);d.forEach(x=>{if(!blockedId(x.id))treeSel.add(x.id,at(x))});open.add(id)}
-    treeAnchor=id;
+    treeAnchorSet(id);
     afterSelChange(full?null:id,ctx);return;
   }
   // Первый клик по галочке открытого объекта только включает режим: объект
@@ -666,7 +668,7 @@ function selChkClick(id,ctx){
     const on=selShownAt(id,ctx),aid=ctx?.startsWith("arch:")?ctx.slice(5):null;
     const all=[f.n,...selDescendants(f.n).filter(x=>!aid||!handCam(x)||x.arch===aid)];
     all.forEach(x=>on?treeSel.delete(x.id):treeSel.add(x.id,ctx||null));
-    treeAnchor=id;
+    treeAnchorSet(id);
     afterSelChange(on?null:id,ctx);return;
   }
   if(selRowPick(f.n)){selToggle(id,ctx);return}
@@ -681,27 +683,27 @@ function selChkClick(id,ctx){
 function selToggle(id,ctx){
   const f=find(id);if(!f||!canMultiPick(f.n))return;
   if(selShownAt(id,ctx))treeSel.delete(id);else{if(blockedId(id)){toast("Консоль выполняет операцию над объектом, поэтому его нельзя отметить");return}treeSel.add(id,ctx)}
-  treeAnchor=id;
+  treeAnchorSet(id);
   afterSelChange(id,ctx);
 }
 function afterSelChange(id,ctx){
   bulkPeek=false;
   const emptied=selMode&&!treeSel.size;
-  if(id){sel=id;selCtx=normalizeTreeCtx(ctx||null);const t=archCtxTab(find(id)?.n||{},selCtx);if(t&&treeSel.size<=1)tab=t}
-  if(treeSel.size===1)sel=[...treeSel][0];
+  if(id){selSet(id);selCtxSet(normalizeTreeCtx(ctx||null));const t=archCtxTab(find(id)?.n||{},selCtx);if(t&&treeSel.size<=1)tabSet(t)}
+  if(treeSel.size===1)selSet([...treeSel][0]);
   // Сняли последнюю отметку сами — режим выбора и панель снизу уходят: пустая
   // выборка ничего не ждёт («Отметьте объекты» — только при входе кнопкой).
   // Карточка последнего объекта остаётся открытой, но в выборку он не
   // возвращается: иначе следующая галочка отметила бы и его.
-  if(emptied){selMode=false;treeAnchor=null}
-  if(bulkActive())tab=bulkTabFix(tab);
+  if(emptied){selMode=false;treeAnchorSet(null)}
+  if(bulkActive())tabSet(bulkTabFix(tab));
   setD(false);
   renderTree();gear();
 }
 function selectAllFiltered(){
   const all=selCandidates();if(!all.length){toast("В срезе нечего отметить");return}
   selMode=true;
-  selOver=false;
+  selOverSet(false);
   all.forEach(x=>treeSel.add(x.id));
   if(selOver)toast(`${i18n("Отмечено не больше")} ${LIM.selectMax}: ${i18n("остальное — следующей операцией. У каждой операции свой откат")}`);
   afterSelChange(all[0].id);
@@ -772,12 +774,65 @@ function bulkPeekCrumbHtml(){
   return`<span class="cr-it cr-sel-it"><button type="button" class="cr-link cr-sel" data-tip="${i18n("Вернуться к выборке. Консоль сохранила выборку")}" ${onEv("click",["bulkBack"])}>${SEL_IC}${i18n("Выборка")} (${n})</button><span class="cr-sep">/</span></span>`;
 }
 let bulkLastTab="gen";
+function bulkLastTabSet(v){return bulkLastTab=v}
 function bulkBack(){
   if(!bulkActive())return;
   // черновик карточки (режимы камер с вкладки хранилища) не уходит в карточку выборки молча
   if(cardDraft&&cardDiff().length){cardLeaveAsk(()=>bulkBack());return}
   navMark();
-  bulkPeek=false;tab=bulkTabFix(bulkLastTab);
+  bulkPeek=false;tabSet(bulkTabFix(bulkLastTab));
   paint();
 }
 
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({bulkBack,ctxThen,navMenu,navStep,rcCopy,rcFavDrop,rcFieldDo,rcMenuDown,rcOpenNode,selectAllFiltered,setSelMode,
+  tsSet,tsSetKey});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,appSet,detSel,detSelSet,domainFilter,domainFilterSet,domainPopSet,i18n,locName,logCats,logFilt,logFiltSet,
+  lu,onEv,onFn,onListen,onReg,onStart,open,rule,ruleSet,ruleTab,ruleTabSet,searchMatchCache,sel,selFolder,
+  selFolderSet,selOver,selOverSet,selSet,selWhere,slice,sliceSet,sview,sviewSet,syncViews,sys,sysOpts,sysSet,tab,
+  tabSet,treeAnchorSet,treeMatchCache,treeSel,tview,tviewSet} from "./boot.js";
+import {API,can,canCreateKind,domains,handCam,handOf,LIM} from "./data-kinds.js";
+import {appLabel,archById,archCameras,archDomainId,deviceDomain,devicePool,folderById,folderDomain,folders,gpuCameras,
+  isRecording,rules,scopedDomains,serverCameras,srvAddItem,unfolderedDevices} from "./system-model.js";
+import {find,findMemo,isUnallocated,kids,norecList,walk,withFind} from "./automation-server.js";
+import {cardDiff,cardDraft,cardLeaveAsk,cardLeaveNeedsAsk,domainById,draftsParked} from "./drafts.js";
+import {isSvc,openNode} from "./net-poll.js";
+import {closeTreeCtx,closeUserMenu,escapeLayer,escHtml,goClose,goSearch,hasActiveFilters,matchesSearch,qval,
+  runConfirmOk,setD,toast,walkSliceObjects,wizOpen} from "./nav-toasts.js";
+import {canFav,favs,favSelected,hwFlashLanding,modalOpen,pick,renderTree,renderTreeSoon,sl,toggleFav,
+  treeCollapseBelow,treeExpandSiblings,treeOpenFollow} from "./tree.js";
+import {archCtxTab,canMultiPick,childSelCtx,normalizeTreeCtx,resetTreeSel,selCtx,selCtxSet,selRowPick,selShownAt,
+  selShownIn,visibleMultiIds} from "./tree-rows.js";
+import {expandTo,treeKeyNav} from "./tree-nav.js";
+import {canTreeCtx,openTreeCtx,rcDetKind,tctxItem,tctxNewTabIcon,tctxPlusIcon,tctxSep,
+  tctxStarIcon} from "./tree-menu.js";
+import {selfInView} from "./tree-slices.js";
+import {learnSel,learnSelSet,learnTitle} from "./learn.js";
+import {gear} from "./card-tabs.js";
+import {csDirtyList,csLeaveAsk} from "./devices.js";
+import {cutBuf,cutClear,treeCut,treePaste} from "./folders.js";
+import {detKindIds,dwSubCtx} from "./detectors.js";
+import {expJobTitle,expRowOf,expSel,expSelSet} from "./video.js";
+import {ruleDraft,ruleGuard} from "./rules.js";
+import {ruleCtx,schName} from "./schedules-modes.js";
+import {accFlash,accFoc,accFocSet,accGroupName,accMemSel,accMenuClose,accMenuOpen,accRole,accRoleName,accSel,
+  accSelMeSet,accSelSet,accTab,accTabSet,accTipClose,accUG,accUGName,accUser,accUserMenu,accUsers,
+  accUserSel} from "./access-roles.js";
+import {accCat,accDrawerClose,accUGMenu} from "./access-groups.js";
+import {pjaFocusGo} from "./journal.js";
+import {ipsrvCameras} from "./storage.js";
+import {paint} from "./paint.js";
+import {bulkDraft,bulkSolo,bulkTabFix} from "./bulk-ops.js";
+import {asstToggle,bq} from "./assistant.js";
+import {deleteSelected,opWait,pendingDelHas,pendingLabel} from "./queue.js";
+export {afterSelChange,blockedId,bulkActive,bulkBack,bulkLastTab,bulkLastTabSet,bulkPeek,bulkPeekCrumbHtml,bulkPeekOn,
+  bulkPeekSet,bulkSelKey,bulkSelNodes,busyHit,busyIds,busyRefuse,ctxThen,decorateTreeSel,decorateTreeSelRun,focusGo,
+  NAV_MAX,navApply,navForce,navHist,navJump,navKey,navLastEv,navLoc,navLock,navMark,navMenu,navPos,navRecord,navStep,
+  navSync,navTitle,opBusyPaint,opFollow,opRunning,opSum,poolOnServer,RC_CONTROL,RC_LINKS,rcAcc,rcAsideEmpty,rcBack,
+  rcByKey,rcCardEmpty,rcCloseMark,rcCopy,rcCopyText,rcFavDrop,rcFavGone,rcFieldDo,rcFieldEl,rcFieldKind,rcFieldMenu,
+  rcFieldRange,rcFocusFirst,rcLink,rcMark,rcMarked,rcMenuDown,rcNative,rcObject,rcOnContext,rcOpenMenuEl,rcOpenNode,
+  rcPlace,rcPoint,rcSelBefore,rcSelectedText,rcShow,renderSelBar,SEL_IC,selBarFlash,selBarFlashT,selBarN,selBarOn,
+  selBarOutT,selCandidates,selChkClick,selDeep,selDescendants,selDescendantsRun,selectAllFiltered,selectAllVisible,
+  selMode,selModeSet,selToggle,setSelMode,tsBanner,tsBannerHtml,tsChk,tsFixInd,tsHead,tsIds,tsOn,tsReg,tsSet,
+  tsSetKey};

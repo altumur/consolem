@@ -1,9 +1,10 @@
 /* Сценарии интерфейса: виды устройств, которые находит сервер, карточки только для чтения. Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
   // Прототип с планом камеры (camPlanRows): правка ждёт «Применить» — сценарий применяет план и ждёт итога.
   // В index.html правка уже на сервере, и planApply ничего не делает
   const planApply = async () => {
-    if (typeof camPlanRows !== "function" || !cardDraft || !cardDiff().length) return;
+    if (!cardDraft || !cardDiff().length) return;
     const was = bq;
     cardApply();
     await until(() => bq && bq !== was && bq.finished);
@@ -18,7 +19,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const types = (cat) => (WIZ[cat]?.types || []).map((t) => t[0]);
   ok(!["sensor", "relay", "mic"].some((t) => types("io").includes(t)), "датчик, реле и микрофон не заводятся: их находит сервер");
   // index.html: динамик сервера находит сервер, мастер его не заводит. Прототип 118 (F23): динамик — служба под сервером
-  if (typeof SRV_SVC_TYPES !== "undefined" && SRV_SVC_TYPES.has("spk")) ok(types("svc").includes("spk") && !types("io").includes("spk"), "динамик сервера — служба: есть в «Добавить службу»");
+  if (SRV_SVC_TYPES.has("spk")) ok(types("svc").includes("spk") && !types("io").includes("spk"), "динамик сервера — служба: есть в «Добавить службу»");
   else ok(!types("svc").includes("spk"), "динамика сервера нет");
   ok(types("acfa").includes("relay"), "реле в СКУД заводится");
 
@@ -51,11 +52,10 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(!/MAC-адрес/.test(deviceManualHtml()), "MAC вручную не вводится: он только из поиска");
   // Карточка с «Изменить» у блоков (csEditSet): поля «Подключения» — после «Изменить», поле RTSP — только у производителя
   // RTSP, как в окне добавления. Карточка без этого показывает поле RTSP сразу
-  const csMode = typeof csEditSet === "function";
   const rtspOf = (id) => {
-    if (csMode) { csEditSet(id, "conn", true); camConnSet(id, "Производитель", "RTSP"); }
+    csEditSet(id, "conn", true); camConnSet(id, "Производитель", "RTSP");
     const v = document.querySelector('[data-df="RTSP"]')?.value;
-    if (csMode) { cardRestore(); csEditSet(id, "conn", false); }
+    cardRestore(); csEditSet(id, "conn", false);
     return v;
   };
   const withUrl = of("camera", (d) => d.rtspUrl);
@@ -69,14 +69,13 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const video = of("camera", (d) => d.resOptions && d.online);
   open(video.id, "vid");
   // Вкладка «Видео» с режимом потоков (cvCfgOf): в «Настройках камеры» параметры только для чтения, правка — в «Настройках консоли»
-  const cvModes = typeof cvCfgOf === "function";
   const resCtl = () => document.querySelector('[data-df="Разрешение"]');
   // «Параметры потоков» с «Изменить» (cvEditStart): поля — после «Изменить»
-  const toConsole = (id) => { if (cvModes) { { const n = find(id).n; if (typeof streamsModeWrite === "function") streamsModeWrite(n, "console"); else cvCfgOf(n).mode = "console"; } if (typeof cvEditStart === "function") cvEditStart(id); mainSeen.html = null; gear(); } };
-  if (cvModes) ok(!resCtl(), "режим «Настройки камеры»: разрешение только для чтения");
+  const toConsole = (id) => { { const n = find(id).n; streamsModeWrite(n, "console"); } cvEditStart(id); mainSeen.html = null; gear(); };
+  ok(!resCtl(), "режим «Настройки камеры»: разрешение только для чтения");
   toConsole(video.id);
   const resVals = [...(resCtl()?.options || [])].map((o) => o.value).filter(Boolean);
-  ok(resCtl()?.tagName === "SELECT" && resVals.every((v) => video.resOptions.includes(v) || v === find(video.id).n.streams[0]?.res) && (cvModes || !/H\.265|4096|Битрейт/.test(main().textContent)), "разрешение — выбор из resOptions" + (cvModes ? "" : ", H.265 и битрейта нет"));
+  ok(resCtl()?.tagName === "SELECT" && resVals.every((v) => video.resOptions.includes(v) || v === find(video.id).n.streams[0]?.res), "разрешение — выбор из resOptions" + (""));
   ok(await until(() => lv?.id === video.id && lv.sess?.door.whepUrl, 60000), "живое видео запрошено через POST /devices/{id}/live, сессия у шлюза");
   ok(await until(() => /настоящего видео на стенде нет|На стенде нет настоящего видео/.test(main().textContent)), "подпись: подставной поток");
   const free = of("camera", (d) => !d.resOptions && !d.parentId);
@@ -104,8 +103,8 @@ UiCheck(async ({ ok, until, confirmWith }) => {
 
   // Поток правится сколько угодно раз, как в базе: версия каждого потока ведётся (If-Match), отказов нет
   const errs = [];
-  const realToast = window.toast;
-  window.toast = (m, ...a) => { if (/ошибка|изменился|PRECONDITION|не найден/i.test(String(m))) errs.push(String(m)); return realToast(m, ...a); };
+  const realToast = toast;
+  toast = (m, ...a) => { if (/ошибка|изменился|PRECONDITION|не найден/i.test(String(m))) errs.push(String(m)); return realToast(m, ...a); };
   const streamOf = (camId, sid) => (find(camId)?.n.streams || []).find((x) => x.id === sid);
   const onServer = async (uid) => (await API.get(`/units/${uid}`)).name;
   const multi = devices.find((d) => d.type === "camera" && (find(d.id)?.n.streams || []).length > 1);
@@ -137,7 +136,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   await planApply();
   const goneOnServer = async (uid) => { try { await API.get(`/units/${uid}`); return false; } catch { return true; } };
   ok((await goneOnServer(fresh.uid)) && !errs.length, "правленый поток удалён на сервере: " + (errs[0] || "без отказа"));
-  window.toast = realToast;
+  toast = realToast;
 
   // Детекторы: новый создаёт мастер — встроенный из того, что умеет камера; линия рисуется мышью в кадре мастера и уходит на сервер
   const camD = devices.find((d) => d.detectorOptions && devices.some((x) => x.parentId === d.id && x.type === "det" && x.detectorKind === "linecross" && x.builtin));
@@ -265,17 +264,24 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const realPut = API.put, realDel = API.del;
   API.put = (p, ...a) => (calls.push("PUT " + p), realPut(p, ...a));
   API.del = (p, ...a) => (calls.push("DEL " + p), realDel(p, ...a));
-  // Кнопка поворота: прежняя [data-ptz] или кнопка джойстика [data-joy-dir] вкладки «PTZ»
-  const moving = () => (typeof cvMove !== "undefined" ? cvMove : ptzMove);
-  (main().querySelector('[data-ptz="0"]') || main().querySelector('[data-joy-dir="0"]')).dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+  // Кнопка джойстика на вкладке «PTZ»
+  const moving = () => cvMove;
+  main().querySelector('[data-joy-dir="0"]').dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
   ok(await until(() => calls.includes(`PUT /units/${ptz.id}/ptz`)), "кнопка нажата — аренда");
   ok(!!moving(), "держим — продлевается");
   window.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
   ok(await until(() => calls.includes(`DEL /units/${ptz.id}/ptz`)) && !moving(), "отпустили — стоп");
+  // Кадр закрыли (перешли к другой камере), не отпустив кнопку: ядро зовёт frame.stop карточки
+  calls.length = 0;
+  main().querySelector('[data-joy-dir="0"]').dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+  ok(!!moving(), "кнопка снова нажата");
+  cardFns("frame.stop").forEach((f) => f());
+  ok(!moving() && calls.includes(`DEL /units/${ptz.id}/ptz`), "кадр закрыт — камера стоит");
+  window.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
   API.put = realPut;
   API.del = realDel;
   const count = ptz.presets.length;
-  presetAdd(ptz.id);
+  main().querySelector("[data-cv-preset-new]").click();
   ok(await until(() => presetRows(find(ptz.id).n).length === count + 1 && !!main().querySelector(`[data-preset="${count + 1}"]`)), "пресет добавлен строкой с первым свободным номером");
   ok(find(ptz.id).n.presets.length === count + 1 && presetFree(find(ptz.id).n) === count + 2, "без подписи — в Device.presets, номер занят");
   ok(main().querySelector(`[data-preset="${count + 1}"] input`).placeholder.includes(String(count + 1)), "без подписи показан номером");
@@ -461,3 +467,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
     document.querySelector("#confirm .btn:not(.pri), #confirmCancel")?.click();
   }
 });
+}

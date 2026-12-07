@@ -1,6 +1,7 @@
 /* Прототип 25, единый мастер создания: окно не закрывается случайно, черновик, отмена, пароль не в браузере, доведение до конца.
    Запуск:
    python tools/check_ui.py tests/ui-edinyy-master.js */
+with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
   const d = domains[0];
   const wiz = () => document.getElementById("wiz");
@@ -70,7 +71,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const bucketKind = refArchKinds.find((k) => k.address === "bucket");
   ok(!!bucketKind, "в наборе есть вид с бакетом");
   if (bucketKind) {
-    anSet("kind", bucketKind.kind);
+    anPut("kind", bucketKind.kind);
     an.name = "Проба";
     an.vol.secret = "S3-секрет";
     an.vol.bucket = "b";
@@ -92,8 +93,8 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   goApp("acc");
   accUserDlgOpen();
   const pwd = "Vr9-секрет-пароль";
-  accUdSet("login", "wz-proba");
-  accUdSet("pwd", pwd);
+  accUdPut("login", "wz-proba");
+  accUdPut("pwd", pwd);
   wzSave("accUd");
   ok(!!draft("accUd"), "пользователь: черновик записан");
   ok(!JSON.stringify(localStorage).includes(pwd), "пользователь: пароля нет в localStorage");
@@ -125,8 +126,8 @@ UiCheck(async ({ ok, until, confirmWith }) => {
 
   // Черновик после перезагрузки: секретов нет, мастер не падает
   accUserDlgOpen();
-  accUdSet("login", "wz-reload");
-  accUdSet("pwd", pwd);
+  accUdPut("login", "wz-reload");
+  accUdPut("pwd", pwd);
   wzClose("accUd");
   delete wzMem.accUd;
   wzResume("accUd");
@@ -367,3 +368,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(!document.getElementById("bmodal").classList.contains("open"), "правило: крестик закрывает окно");
   wzDrop("rule");
 });
+}

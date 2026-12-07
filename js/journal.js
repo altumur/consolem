@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Журнал: поиск в большом журнале ──
 // Отбор, счётчики и каталог видов — на сервере (контракт 0.8.0, возможность journalSearch):
 // GET /journal (q, списки и «скрыть», level, actor, around), GET /journal/facets, GET /journal/kinds.
@@ -7,7 +6,7 @@ if(document.getElementById("learnRefused"))throw new Error("Учебный ре�
 // Записи для проверки правила (ruleCheckCands) — первая страница журнала, LOG_ROWS
 const LOG_ROWS=[];
 function logRow(e){return[clockText(e.occurredAt||e.at,false),LOG_KIND_RU[e.category]||e.category,e.text]}
-const PJ_MIN=6e4,PJ_HOUR=36e5,PJ_DAY=864e5,PJ_CSV_MAX=50000,PJ_SIZES=[50,100,200],PJ_SIZE_KEY="consolem.journal.pageSize";
+const PJ_HOUR=36e5,PJ_DAY=864e5,PJ_CSV_MAX=50000,PJ_SIZES=[50,100,200],PJ_SIZE_KEY="consolem.journal.pageSize";
 let pjPageSize=(()=>{try{const n=+localStorage.getItem(PJ_SIZE_KEY);return PJ_SIZES.includes(n)?n:100}catch(e){return 100}})();
 // Группы записи (JournalLevel); служебные консоль скрывает, пока их не попросили
 const PJ_LEVELS=[{id:"alarm",n:"Тревога"},{id:"error",n:"Ошибка"},{id:"audit",n:"Аудит"},{id:"info",n:"Информация"},{id:"service",n:"Служебное"}];
@@ -18,6 +17,10 @@ function pjFacetsOn(){return pjSearchOn()&&can("listJournalFacets")}
 // Условия: наборы ключей — уровень, код вида, uid объекта, логин; n… — «скрыть такие»
 function pjQ0(){return{range:"24h",from:null,to:null,cats:null,kinds:null,objs:null,users:null,nkinds:null,nobjs:null,nusers:null,text:"",showDebug:false}}
 let pjQ=pjQ0(),pjRes=null,pjBusy=null,pjSeq=0,pjSelId=null,pjSelEv=null,pjList=null,pjTextT=0,pjKinds=null,pjKindsP=null,pjReveal=null,pjNearMode="obj";
+function pjQSet(v){return pjQ=v}
+function pjResSet(v){return pjRes=v}
+function pjSelIdSet(v){return pjSelId=v}
+function pjSelEvSet(v){return pjSelEv=v}
 const pjNear=new Map(),pjAsked=new Set(),pjPending=new Set();
 const pjEsc=escHtml;
 const pjNum=n=>Number(n).toLocaleString(uiLang==="en"?"en-US":"ru-RU");
@@ -419,7 +422,7 @@ async function pjCsv(){
 // Ссылка #log открывает журнал, #log=ev:<id> — событие: период ±1 час, служебные видны, строка выбрана и моргает
 function pjDeepLink(){
   const m=/^#log(?:=ev:([0-9a-f-]{36}))?$/i.exec(location.hash);if(!m)return false;
-  logFilt="all";goApp("log");
+  logFiltSet("all");goApp("log");
   if(m[1]&&pjSearchOn())API.get("/journal",{around:m[1],limit:1}).then(l=>{
     const e=l.items.find(x=>x.id===m[1]);if(!e)return;const t=Date.parse(e.occurredAt||e.at);
     pjaClearText();pjQ={...pjQ0(),range:"custom",from:t-PJ_HOUR,to:t+PJ_HOUR,showDebug:true};pjSelId=e.id;pjSelEv=e;pjReveal=e.id;pjRefresh();
@@ -438,6 +441,7 @@ function pjTreeOps(){
 // «объект», «пользователь», «событие», «категория» со счётчиками; выбор становится чипом.
 // Ячейка «Объект» или «Пользователь» в строке — тоже чип: «только такие».
 let pjaIn="",pjaTexts=[],pjaSugOpen=false,pjaAt=0,pjaItems=[],pjaFocus=false;
+function pjaInSet(v){return pjaIn=v}
 const PJA_KEY="consolem.journal.saved",PJA_RKEY="consolem.journal.recent";
 function pjaSaved(){try{return JSON.parse(localStorage.getItem(PJA_KEY)||"[]")}catch(e){return[]}}
 // false — браузер не дал записать (приватное окно, запрет хранилища)
@@ -475,7 +479,7 @@ function pjaMount(){
   pjMountDet();
   if(pjaSugOpen)pjaSugPaint();
 }
-function pjaLoadGo(j){logFilt="all";pjaLoad(j);paint()}
+function pjaLoadGo(j){logFiltSet("all");pjaLoad(j);paint()}
 function pjaBarDown(e){if(e.target.closest("button"))return;e.preventDefault();pjaFocus=true;document.getElementById("pjaIn")?.focus()}
 function pjaFocusOn(){pjaFocus=true;pjaSugOpen=true;pjaAt=0;pjaSugPaint()}
 // Закрыть подсказки: поле сообщает об этом и чтению с экрана (aria-expanded)
@@ -483,7 +487,7 @@ function pjaSugHide(){pjaSugOpen=false;const s=document.getElementById("pjaSug")
   const i=document.getElementById("pjaIn");if(i){i.setAttribute("aria-expanded","false");i.removeAttribute("aria-activedescendant")}}
 function pjaFocusOff(){pjaFocus=false;setTimeout(()=>{if(!pjaFocus)pjaSugHide()},120)}
 // Щелчок вне строки поиска закрывает подсказки: список и панель не всегда забирают фокус у поля
-document.addEventListener("pointerdown",e=>{if(app!=="log"||!pjaSugOpen||e.target.closest?.(".pja-wrap"))return;
+onListen(import.meta.url,document,"pointerdown",e=>{if(app!=="log"||!pjaSugOpen||e.target.closest?.(".pja-wrap"))return;
   pjaFocus=false;pjaSugHide();document.getElementById("pjaIn")?.blur()},true);
 function pjaSugDown(e){e.preventDefault();const it=e.target.closest("[data-k]");if(it)pjaApply(+it.dataset.k)}
 function pjaType(v){pjaIn=v;pjaSugOpen=true;pjaAt=0;pjaSugPaint();clearTimeout(pjTextT);pjTextT=setTimeout(pjRefresh,250)}
@@ -574,7 +578,7 @@ function pjaExamples(){
     ...(cam?[{label:i18n("Тревоги камеры «{c}»").replace("{c}",pjObjName(cam)),set:{cats:["alarm"],objs:[cam],range:"7d"}}]:[])
   ];
 }
-function pjaExample(j){const e=pjaExamples()[j];if(!e)return;logFilt="all";pjaLoadQ({...e.set,texts:[]})}
+function pjaExample(j){const e=pjaExamples()[j];if(!e)return;logFiltSet("all");pjaLoadQ({...e.set,texts:[]})}
 // Набор условий из примера, сохранённого или недавнего поиска. Хранятся ключи значений: uid объекта, логин, код вида
 const PJA_F=["cats","kinds","objs","users","nkinds","nobjs","nusers"];
 function pjaLoadQ(q){pjaTexts=(q.texts||[]).slice();pjaIn="";
@@ -652,14 +656,14 @@ function pjbSec(title,f,find){
     ${shut?"":`<div id="pjbL-${f}">${pjbRows(f)}</div>`}</div>`;
 }
 function pjbToggle(f,v){
-  logFilt="all";
+  logFiltSet("all");
   if(f==="cats"){const eff=new Set(PJ_LEVELS.map(c=>c.id).filter(pjbCatOn));eff.has(v)?eff.delete(v):eff.add(v);
     const def=!eff.size||PJ_LEVELS.every(c=>eff.has(c.id)===(c.id!=="service"));pjQ={...pjQ,cats:def?null:eff,showDebug:false};pjRefresh();return}
   if(pjbEx(f,v)){pjUnEx(f,v);return}
   pjToggle(f,v);
 }
-function pjbNot(f,v){logFilt="all";pjSetVal(f,v,true)}
-function pjbOnly(f,v){logFilt="all";pjOnly(f,v)}
+function pjbNot(f,v){logFiltSet("all");pjSetVal(f,v,true)}
+function pjbOnly(f,v){logFiltSet("all");pjOnly(f,v)}
 function pjbShutSet(f){const s=new Set(pjbShut);s.has(f)?s.delete(f):s.add(f);pjbShut=s;const sn=pjbSnap();renderTree();pjbFlip(sn)}
 function pjbMoreSet(f,on){pjbMore={...pjbMore,[f]:on};pjbListSet(f)}
 // Поиск по значениям меняет только свой список: поле ввода остаётся в фокусе
@@ -744,9 +748,9 @@ function pjaGlobal(q){pjaIn="";pjaSugOpen=false;pjaFocus=false;pjQ.text=pjaTexts
 // Раздел виден и без журнала, если система объявила listOperations (запрос 100935Z, п. 3): тогда в нём только «Операции»
 function logNoJournal(){return!can("listJournal")}
 function logUI(){
-  if(logNoJournal()&&logFilt!=="ops"){logFilt="ops";logOpsLoad()}
+  if(logNoJournal()&&logFilt!=="ops"){logFiltSet("ops");logOpsLoad()}
   if(logFilt==="ops"){logOpsUI();return}
-  if(pjSearchOn())logFilt="all";
+  if(pjSearchOn())logFiltSet("all");
   pjRun();
   pjaHdSync();
   if(!pjRes){paintMain(`<div class="pj pj-nohd"><p class="pj-mu">${pjEsc(i18n("Консоль готовит журнал…"))}</p></div>`);return}
@@ -798,12 +802,14 @@ function pjaCondsGo(){const r=document.getElementById("pjaConds");if(!r)return;r
 // Глобальный поиск ведёт в «Журнал» по категориям прежнего журнала (logCats): категория становится условием
 const PJ_LOGCAT={audit:["audit"],alarm:["alarm","error"],info:["info"]};
 function logGo(id){
-  if(id==="ops"||logNoJournal()){logFilt="ops";logOpsLoad();paint();return}
-  if(pjSearchOn()){logFilt="all";const c=PJ_LOGCAT[id];pjQ={...pjQ,cats:c?new Set(c):null}}else logFilt=id;
+  if(id==="ops"||logNoJournal()){logFiltSet("ops");logOpsLoad();paint();return}
+  if(pjSearchOn()){logFiltSet("all");const c=PJ_LOGCAT[id];pjQ={...pjQ,cats:c?new Set(c):null}}else logFiltSet(id);
   paint();
 }
 
 let ws=1,wizd={};
+function wsSet(v){return ws=v}
+function wizdSet(v){return wizd=v}
 // Устройство попадает в общий пул и в выбранную папку расположения
 function wizardFolder(){
   const list=flatFolders();
@@ -818,11 +824,6 @@ function wizardFolder(){
 function deviceTarget(){
   const f=wizardFolder();
   return f?{id:f.id,type:"folder",name:f.name,devices:devicePool}:null;
-}
-function assignDeviceFolder(deviceId,folderId){
-  const fid=folderId||wizd.folder;
-  if(!fid||!deviceId)return;
-  folderAddDevice(fid,deviceId);
 }
 function initDeviceWizard(c){
   faS.sel.clear();
@@ -851,7 +852,7 @@ function closeWizard(){
   const df=document.querySelector("#wiz .df"),foot=document.getElementById("wizFoot");
   if(df)df.classList.remove("device-footer");
   if(foot)foot.innerHTML="";
-  if(deviceSearchTimer){clearTimeout(deviceSearchTimer);deviceSearchTimer=null}
+  if(deviceSearchTimer){clearTimeout(deviceSearchTimer);deviceSearchTimerSet(null)}
   stopDeviceSearch();
   document.removeEventListener("mousedown",onDeviceFiltOutside);
   // План остался: счётчик в шапке и метки «В плане» в таблице за окном должны это показывать
@@ -862,7 +863,7 @@ function closeWizard(){
   }
 }
 function stopDeviceSearch(){
-  if(deviceSearchInterval){clearInterval(deviceSearchInterval);deviceSearchInterval=null}
+  if(deviceSearchInterval){clearInterval(deviceSearchInterval);deviceSearchIntervalSet(null)}
 }
 function abortDeviceSearch(){
   if(wizd.devState!=="searching")return;
@@ -883,28 +884,6 @@ function setDeviceTab(tab){
   if(tab==="search")wizd.deviceStep=1;
   renderDeviceWizard();
   if(changed)devListToTop();
-}
-function goDeviceStep(step){
-  if(step===1){wizd.deviceStep=1;renderDeviceWizard();return}
-  proceedToDeviceStep2();
-}
-function removeFoundDevice(id){
-  const r=wizd.devResults.find(x=>x.id===id);
-  if(!r||r.added)return;
-  wizd.devResults=wizd.devResults.filter(x=>x.id!==id);
-  wizd.devSelected.delete(id);
-  renderDeviceWizard();
-}
-function proceedWithDevice(id){
-  const r=wizd.devResults.find(x=>x.id===id);
-  if(!r||r.added||r.status==="bad")return;
-  const err=foundConnectionError(r);
-  if(err){toast(err);return}
-  wizd.devSelected.clear();wizd.devSelected.add(id);
-  addSelectedFoundDevices();
-}
-function proceedToDeviceStep2(){
-  addSelectedFoundDevices();
 }
 function deviceViewMode(){
   return wizd.devViewMode||defaultDevViewMode();
@@ -937,3 +916,53 @@ function deviceTemplates(){
   walk(n=>{if(handCam(n)&&n.model&&(!m||(n.vendor===m.vendor&&n.model===m.model)))out.push(n)},s.devices||[],s);
   return out;
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({abortDeviceSearch,closeWizard,goDeviceArchives,logGo,pjaBarDown,pjaCondsGo,pjaExample,pjaFocusOff,pjaFocusOn,
+  pjaKey,pjaLoadGo,pjaPeriodDel,pjaResetAll,pjaSave,pjaSugDown,pjaTextDel,pjaType,pjbFindSet,pjbMoreSet,pjbNot,
+  pjbOnly,pjbShutSet,pjbToggle,pjClear,pjCsv,pjFlip,pjPage,pjSetPageSize,pjSetRange,pjShowDebug,pjSum,pjToggle,pjUnEx,
+  setDeviceTab,setDeviceViewMode,toggleDeviceFieldsPop});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,defaultDevViewMode,deviceSearchInterval,deviceSearchIntervalSet,deviceSearchTimer,deviceSearchTimerSet,
+  dirty,i18n,ic,locName,logCats,logFilt,logFiltSet,lu,onEv,onListen,onReg,sel,selFolder,tab,uiLang} from "./boot.js";
+import {API,can,domains,handCam,handOf,LIM,textOf,typeIn} from "./data-kinds.js";
+import {hwEnsure,problemText} from "./schema-forms.js";
+import {arch,archDomainId,clockText,devicePool,flatFolders,folderById,folderDomain,LOG_KIND_RU,rules,
+  sysTz} from "./system-model.js";
+import {cam,cameraTreeServer,find,walk,walkAll} from "./automation-server.js";
+import {openNode} from "./net-poll.js";
+import {escHtml,goApp,goType,hlText,mainHd,matchesText,qval,toast} from "./nav-toasts.js";
+import {hwFlashLanding,paintMain,renderTree,setSrvView} from "./tree.js";
+import {lanHost} from "./export-template.js";
+import {gear} from "./card-tabs.js";
+import {plural} from "./pager.js";
+import {listCard} from "./tables.js";
+import {wzFitSt} from "./detector-wizard.js";
+import {lv} from "./video.js";
+import {ruleOpen} from "./rules.js";
+import {accData,accFlash,accGo,accUsers} from "./access-roles.js";
+import {logOps,logOpsLoad,opRow,opTitle} from "./system-pages.js";
+import {devSearchReadEnd,devStopOnServer,onDeviceFiltOutside,wizArchList} from "./found-filter.js";
+import {catalogModels,catalogVendors,modelAddr} from "./device-add.js";
+import {faS,planHeadSync} from "./device-plan.js";
+import {renderDeviceWizard} from "./add-wizard.js";
+import {paint} from "./paint.js";
+export {abortDeviceSearch,addressDeviceDuplicate,closeWizard,configuredDevices,deviceArchiveWarning,deviceTarget,
+  deviceTemplates,deviceViewMode,devListToTop,exactDeviceDuplicate,goDeviceArchives,initDeviceWizard,LOG_ROWS,logGo,
+  logNoJournal,logOpsUI,logRow,logUI,PJ_CSV_MAX,PJ_DAY,PJ_DETECTOR,PJ_HOUR,PJ_LEVEL,PJ_LEVELS,PJ_LOGCAT,PJ_MON,
+  PJ_MONF,PJ_NF,PJ_OBJ_TYPE,PJ_RANGES,PJ_SIZE_KEY,PJ_SIZES,PJ_SYSTEM,PJ_WD,PJA_F,PJA_KEY,PJA_NEG,PJA_PFX,PJA_PREFIX,
+  PJA_RKEY,pjaApply,pjaAt,pjaBarDown,pjaBarHtml,pjaChipList,pjaChips,pjaCk,pjaClearText,pjaCommitText,pjaCondsGo,
+  pjaCondsHtml,pjAct,pjActorName,pjaDirty,pjaExample,pjaExamples,pjaFacN,pjaFlashNew,pjaFocus,pjaFocusGo,pjaFocusOff,
+  pjaFocusOn,pjaGlobal,pjaHdCache,pjaHdOn,pjaHdSync,pjaIn,pjaInSet,pjaItems,pjaKey,pjaKindIds,pjaLoad,pjaLoadGo,
+  pjaLoadQ,pjaMount,pjaName,pjaNone,pjaObjs,pjaPending,pjaPeriodDel,pjaPick,pjaPopChip,pjaRecent,pjaRemember,
+  pjaResetAll,pjaSave,pjaSaved,pjaSaveList,pjAsked,pjaSnap,pjaSugDown,pjaSugHide,pjaSugItems,pjaSugOpen,pjaSugPaint,
+  pjaTextDel,pjaTexts,pjaType,pjaUsers,pjBaseRange,pjbCatOn,pjbEx,pjbFind,pjbFindSet,pjbFlip,pjbItems,pjbListSet,
+  pjbMore,pjbMoreSet,pjbNot,pjbOn,pjbOnly,pjbRow,pjbRows,pjbSec,pjbShut,pjbShutSet,pjbSnap,pjbToggle,pjBusy,pjClear,
+  pjCsv,pjCsvBusy,pjCsvSave,pjDayDiff,pjDeepLink,pjDetailHtml,pjEsc,pjFacetsOn,pjFacMaps,pjFlip,pjFmt,pjFmtDay,
+  pjFmtFull,pjFmtSpan,pjFx,pjHl,pjIso,pjIsoTz,pjJoinQ,pjKey,pjKindLevel,pjKindName,pjKinds,pjKindsLoad,pjKindsP,
+  pjLevelName,pjLevelOf,pjList,pjListMake,pjMountDet,pjMountList,pjNamesEnsure,pjNamesPaint,pjNear,pjNearHtml,
+  pjNearMode,pjNum,pjObjName,pjObjNode,pjObjSrv,pjObjType,pjOffFmt,pjOffMin,pjOffOf,pjOffText,pjOnly,pjOpenUser,
+  pjPage,pjPageSize,pjPaint,pjParams,pjParts,pjPending,pjPgHtml,pjPgInfo,pjPgPaint,pjPlural,pjQ,pjQ0,pjQSet,
+  pjRangeName,pjRefresh,pjRes,pjResetAll,pjResSet,pjReveal,pjRevealStep,pjRuleName,pjRun,pjSearchOn,pjSelEv,
+  pjSelEvSet,pjSelId,pjSelIdSet,pjSelOk,pjSeq,pjSetPageSize,pjSetRange,pjSetVal,pjShowDebug,pjSum,pjTerms,pjTextT,
+  pjToggle,pjTreeOps,pjTreeRow,pjTzFmt,pjTzHead,pjTzName,pjTzOf,pjUnEx,setDeviceTab,setDeviceViewMode,
+  stopDeviceSearch,toggleDeviceFieldsPop,treeLog,wizardFolder,wizd,wizdSet,ws,wsSet};

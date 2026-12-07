@@ -75,6 +75,7 @@
 | 0.63.0 | Ссылка на загруженный файл `GET /files/{fileId}/link` — свой незабранный или забранный сервером (прототип 130, пункты B20 и F87); умолчание мест блоков `export.blocks` и шрифты сервера `exportFonts` — профиль `vms.domain.export/1` 1.1 (данные вида) | механизм; `vms.domain.export/1` | путь `/files/{fileId}/link`; схема `FileLink` |
 | 0.64.0 | Параметры проверки шага `check` по каталогу и переменные по итогу проверки (запрос владельца 175158Z, пункты BX3 и F289): `RuleCheck.params`, `ruleChecks[].fields`, `templateVars[].checks`; данные VMS: `archiveId` у `record` и `safe`, переменные `successRecordCheck` и `failureRecordCheck`; хук проверок `record` и `safe` встроенного сервера — профиль `vms.camera/1` 1.13 (схемы профиля не менялись) | механизм | схемы `RuleCheck` (`params`), `Reference` (`ruleChecks[].fields`, `templateVars[].checks`) |
 | 0.65.0 | Частичный ответ списка объектов и дерева (запрос w2c 110522Z): необязательное `unavailable` у `listUnits`, `getTreeChildren`, `getTreePaths`; служебная операция стенда `POST /test/partial` | механизм | `SourceUnavailable`, `TestPartialRequest`, ответы `/units`, `/tree/children`, `/tree/paths`, `/test/partial` |
+| 0.66.0 | Система без VMS (запрос w2c 083741Z): область `core.domain/1` обязательна у системы с деревом; `reference.limits.selectMax` не меньше 1 | механизм | `Reference.limits.selectMax` |
 
 ## Как дополнять
 

@@ -1,7 +1,13 @@
-/* Помощники сценариев интерфейса (tests/ui-*.js): ok, until, sleep, confirmWith, absent, applyDraft и UiCheck(fn).
+/* Помощники сценариев интерфейса (tests/ui-*.js): ok, until, sleep, confirmWith, applyDraft и UiCheck(fn).
    Сценарий выполняется на загруженной странице прототипа после старта (appReady). Итог — строки PASS/FAIL:
    tools/check_ui.py читает их из <script id="__ui">, самопроверка прототипа (?selftest) получает их
    сообщением от страницы-сценария. */
+/* Мост имён набора (assets/app-scope.js, docs/esm-plan.md, шаг 4): обвязка и сценарии берут имена набора только
+   через «with (appScope) { … }» — в ES-модулях они не глобальные. Цельный прототип моста не знает: там мост пуст,
+   имена — из глобальной области, а приложение ждут по window.appReady, как раньше */
+if (!window.appScope) window.appScope = Object.create(null);
+if (!window.appWait) window.appWait = () => Promise.resolve(window.appReady);
+with (appScope) {
 (() => {
   const log = [];
   // Каждая проверка видна самопроверке сразу: сценарий, который не дошёл до конца, называет, где остановился
@@ -40,7 +46,11 @@
       if (/^on/.test(a.name)) cspBad.add(`<${el.tagName.toLowerCase()} ${a.name}>`);
       else if (a.name.startsWith("data-on-"))
         try {
-          JSON.parse(a.value).forEach(([n]) => n[0] !== "." && typeof window[n] !== "function" && cspBad.add(`${a.name}: нет функции ${n}`));
+          // Набор с реестром обработчиков (js/boot.js, ON_FN) — имя должно быть в реестре: в ES-модуле window[n] не будет.
+          // Цельный прототип реестра не знает — там, как раньше, window
+          JSON.parse(a.value).forEach(([n]) => n[0] !== "." && (typeof ON_FN !== "undefined"
+            ? typeof ON_FN.get(n) !== "function" && cspBad.add(`${a.name}: ${n} не в реестре обработчиков (python3 tools/onreg.py --write)`)
+            : typeof window[n] !== "function" && cspBad.add(`${a.name}: нет функции ${n}`)));
         } catch (e) {
           cspBad.add(`${a.name}: не JSON`);
         }
@@ -50,9 +60,11 @@
     cspCheck(root);
     if (root.querySelectorAll) root.querySelectorAll("*").forEach(cspCheck);
   };
-  new MutationObserver((list) =>
-    list.forEach((m) => (m.type === "attributes" ? cspCheck(m.target) : m.addedNodes.forEach(cspScan)))
-  ).observe(document.documentElement, { subtree: true, childList: true, attributes: true });
+  // До готовности приложения записи копятся: проверка берёт реестр обработчиков, а у ES-модулей его ещё нет
+  const cspSeen = (list) => list.forEach((m) => (m.type === "attributes" ? cspCheck(m.target) : m.addedNodes.forEach(cspScan)));
+  let cspWait = [];
+  new MutationObserver((list) => (cspWait ? cspWait.push(...list) : cspSeen(list))).observe(document.documentElement, { subtree: true, childList: true, attributes: true });
+  window.appWait().finally(() => { const l = cspWait; cspWait = null; cspSeen(l); });
   function report() {
     cspScan(document.documentElement);
     if (cspBad.size) ok(false, "разметка без кода в атрибутах: " + [...cspBad].slice(0, 6).join("; "));
@@ -63,20 +75,10 @@
     document.body.appendChild(el);
     if (window.parent !== window) window.parent.postMessage({ uiCheck: true, name: window.UI_CHECK_NAME || "", log }, "*");
   }
-  // Охрана сценария: на странице нет нужной функции. На index.html это сбой: функция там есть, а пропуск прятал бы её потерю.
-  // На прототипе, скопированном с index.html до переноса функции, — пропуск (строка PASS с причиной). Имя файла страницы —
-  // UI_PAGE_FILE (tools/check_ui.py кладёт страницу во временную папку) или последний шаг адреса (самопроверка, Pages: «/» — index.html)
-  const pageFile = () => window.UI_PAGE_FILE || decodeURIComponent(location.pathname.split("/").pop()) || "index.html";
-  const absent = (what) => {
-    const main = pageFile() === "index.html";
-    ok(!main, main ? `на index.html нет ${what}: на основном макете это сбой, а не пропуск` : `${pageFile()}: нет ${what}, прототип старше функции — проверять нечего`);
-  };
   // Правки копятся в черновике вкладки (из прототипа 124): на сервер они уходят по «Применить всё». Сценарий, который ждёт
-  // записи на сервере, зовёт applyDraft() перед сверкой. На прототипе, скопированном до переноса (нет draftApplyAll),
-  // правка уже ушла — шаг ничего не делает.
+  // записи на сервере, зовёт applyDraft() перед сверкой.
   // Раздел, выбор и вкладка возвращаются: «Применить всё» открывает объекты по очереди
   const applyDraft = async () => {
-    if (typeof draftApplyAll !== "function") return false;
     const was = [app, sel, tab];
     await draftApplyAll();
     if (app !== was[0]) goApp(was[0]);
@@ -86,11 +88,11 @@
   };
   window.applyDraft = applyDraft;
   window.UiCheck = (fn) =>
-    (window.UI_CHECK_STARTED = true) && window.appReady
+    (window.UI_CHECK_STARTED = true) && window.appWait()
       .then(() => (window.UI_RAW_CACHE ? null : window.uiCacheAll()))
       // Черновики мастеров лежат в localStorage: чужой сценарий самопроверки не должен оставить свой этому
       .then(() => { if (typeof WZD !== "undefined") { Object.keys(WZD).forEach(wzDrop); dcDrop(); } })
-      .then(() => fn({ ok, until, sleep, confirmWith, absent, applyDraft }))
+      .then(() => fn({ ok, until, sleep, confirmWith, applyDraft }))
       .catch((e) => ok(false, "исключение: " + (e.message || JSON.stringify(e)) + " " + (e.stack || "").split("\n")[1]))
       .then(report);
 })();
@@ -156,3 +158,4 @@ window.uiAccess = async () => {
   return Object.assign(a, { users, groups, history });
 };
 window.uiFolderIds = async (id) => (await uiUnitsAll({ folderId: id })).filter(uiIsDevice).map((u) => u.uid);
+}

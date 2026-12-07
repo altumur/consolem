@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Карточка СКУД (vms.acs/1) ──
 // Один профиль — четыре ручных экрана (cardRegister со screen-массивом): контроллер «acfa» — вкладки «Подключение»
 // и «Подобъекты» (списки подобъектов по видам, кнопка добавления), вложенный контроллер; датчик, замок и шлейф —
@@ -29,3 +28,16 @@ function acsFormBase(n){
 }
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
 cardRegister("vms.acs/1",{screen:["acfa","acfa_sensor","acfa_lock","acfa_fence"],tabs:acsTabs,base:acsFormBase});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {i18n,LB,locName,lu,onEv,tab,WIZ} from "../js/boot.js";
+import {cardRegister,HAND_SCREENS,KINDS,nodeKind,screenType,textOf} from "../js/data-kinds.js";
+import {pfw} from "../js/schema-forms.js";
+import {find,serverById} from "../js/automation-server.js";
+import {enabledToggleHtml} from "../js/net-poll.js";
+import {fld,fldRo} from "../js/tree.js";
+import {bdg,card} from "../js/export-template.js";
+import {childListCard} from "../js/tables.js";
+import {deviceFoldersCardHtml} from "../js/devices.js";
+import {unitCardHtml} from "../js/server-props.js";
+import {acfaServerOn} from "../js/device-plan.js";
+export {acsFormBase,acsTabs,unitAddBtn};

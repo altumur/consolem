@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Права ──────────────────────────────────────────────────────────────────
 // Раздел перенесён из модуля Access веб-конфигуратора и доработан по образцу
 // корпоративных систем управления доступом и модели прав Axxon
@@ -10,8 +9,10 @@ if(document.getElementById("learnRefused"))throw new Error("Учебный ре�
 // Все правки — в черновик, на «сервер» они уходят только через «Применить…».
 // Кто вошёл — с сервера (GET /me): appLoad
 let ACC_ME="";
+function ACC_MESet(v){return ACC_ME=v}
 // Сервер, через который вошла сессия (Me.serverId, контракт 0.39.0): его исключение из домена закрывает сессию. null — система не сообщает
 let ME_SERVER=null;
+function ME_SERVERSet(v){return ME_SERVER=v}
 // Доступ к функциям — по группам, как их читает администратор, а не как они
 // лежат в EFeatureAccess.
 // Подписи и группы функций по коду. Что есть в системе — reference.access.features
@@ -175,28 +176,20 @@ let ACC_PWD={minLength:8,letter:true,digit:true,notLogin:true};
 function accTzText(c){return ACC_TZ[c]!=null?i18n(ACC_TZ[c]):String(c)}
 let ACC_STALE=90;      // дней без входа — учётная запись считается забытой
 let ACC_SOON=7;        // дней до конца срока — предупреждаем заранее
-// Значки раздела — в том же стиле, что и у объектов «Оборудования».
-Object.assign(IC,{
-  acc_role:lu("user"),
-  acc_admin:lu("shield-check"),
-  acc_user:lu("id-card"),
-  acc_check:lu("triangle-alert"),
-  acc_ok:lu("circle-check"),
-  videowall:lu("tv"),
-  plugin:lu("puzzle"),
-  macro:lu("zap"),
-  acc_group:lu("users"),
-  acc_cat:lu("book-user"),
-});
 // Флажки-фильтры включены по умолчанию: человек открывает вкладку, чтобы
 // увидеть исключения и то, что пользователь видит, а не весь домен.
-let ACC=null,accSel="roles",accTab="global",accObjOnly=true;
+let ACC=null,accSel="roles",accTab="global";
+function accSelSet(v){return accSel=v}
+function accTabSet(v){return accTab=v}
 let accFoc={r:0,c:0,scope:""},accMxRows=[],accUserFilt="all",accCmp=["op","gd"],accCmpOnly=true;
+function accFocSet(v){return accFoc=v}
+function accCmpOnlySet(v){return accCmpOnly=v}
 // Список пользователей: выбранные строки, срезы «Роль» и «Источник», окна массовых правок.
 let accUserSel=new Set(),accMemSel=new Set(),accSelMe=false,accUserRoleFilt="",accUserSrcFilt="",accUserGrpFilt="",accUserO=null,accMemO=null,accBk=null,accAd=null;
+function accAdSet(v){return accAd=v}
+function accBkSet(v){return accBk=v}
+function accSelMeSet(v){return accSelMe=v}
 const accSetting={};
-// Пользователей много — их ветка начинается свёрнутой; корни папок раскрыты.
-open.add("acc-x:users");
 function accClone(x){return JSON.parse(JSON.stringify(x))}
 function accNoRights(){const o={unr:false,feat:[],ur:"NO",map:"FORBID",alert:"FORBID",bm:"NO",depth:0,restr:{}};ACC_DEFS.forEach(([k,,kind])=>o[k]=ACC_LV[kind]?.[0]?.[0]);return o}
 // Шаблон — из справочника; чего система не объявила, в роль не попадает
@@ -343,18 +336,8 @@ async function accFetch(){
 async function accLoad(){
   if(accDenied||!can("getAccess"))return;
   accShown=true;
-  try{const a=await accFetch();accDown=false;if(!accPlanLines().length)accSetSnapshot(a);accLast=a}
-  catch(e){if(e?.status===403)accDenied=true;else accDown=true}
-}
-// «Ещё» в списке людей: кэш прав тоже неполный, правка уходит изменениями
-async function accUsersMore(){
-  if(!accCursor.users)return;
-  const r=await API.get("/access/users",{limit:LIM.pageMax,cursor:accCursor.users});
-  accCursor.users=r.nextCursor||null;
-  const srv=accFromApi(Object.assign(accSkeleton({version:accVer,roles:accLast.roles,catalogs:accLast.catalogs}),{users:r.items,groups:accLast.groups}));
-  accBoth(st=>{srv.users.forEach(u=>{if(!st.users.some(x=>x.id===u.id))st.users.push(accClone(u))})});
-  accLast.users=accLast.users.concat(r.items);
-  paint();
+  try{const a=await accFetch();accDownSet(false);if(!accPlanLines().length)accSetSnapshot(a);accLast=a}
+  catch(e){if(e?.status===403)accDeniedSet(true);else accDownSet(true)}
 }
 // Роль на весь домен: итог по кластерам. Отказ одного кластера не откатывает прочие, повтор идёт только туда
 let accNotApplied=[];
@@ -417,6 +400,7 @@ function accNoSync(a){
 // Права изменились на сервере: синхронизация — переносится и в черновик; чужое
 // «Применить» при открытом черновике — только в снимок, черновик потом получит 412
 let accLast=null;
+function accLastSet(v){return accLast=v}
 const accSyncWait=new Map();
 function accRefresh(){
   return(accShown?accFetch():API.get("/access").then(accSkeleton)).then(a=>{
@@ -572,7 +556,6 @@ function accObjGroups(id,dom){
   const s=accObjGroupCache.get(dom).get(id);
   return s&&s.size?[...s]:[dom];
 }
-const accCamGroups=accObjGroups;
 function accDomName(dom){return escHtml(domainLabel(dom))}
 function accObjKind(n){return{camera:"Камера",mic:"Микрофон",spk:"Динамик",sensor:"Датчик",relay:"Реле",eventsrc:"POS / источник событий",archive:"Хранилище",videowall:"Видеостена",plugin:"Плагин",macro:"Правило автоматизации"}[n.type]||LB[n.type]||n.type}
 function accObjIc(n){return ic(n.type==="videowall"?"videowall":n.type==="plugin"?"plugin":n.type==="macro"?"macro":n.type)}
@@ -636,16 +619,16 @@ function accFlashLanding(){
     renderTreeFlush();
     const at2=[".hd h1",".hd .tabs .tab.on",".acc-subnav .acc-pill.on","#tree .n.on"],els=()=>at2.map(q=>document.querySelector(q)).filter(Boolean);
     document.querySelector("#tree .n.on")?.scrollIntoView({block:"nearest"});
-    if(els().length){accFlash(els,true);flashKeepSet(at2)}
+    if(els().length){accFlash(els,true);flashKeepFor(at2)}
   },40);
 }
 // Вспышка места прихода переживает перерисовку: paintInto заменяет заголовок, вкладку и строку дерева, и новые
 // элементы получают ту же вспышку с того же мига. Ушли на другую страницу (mainKey) или вспышка кончилась — не трогаем
-function flashKeepSet(sels){flashKeep={sels,key:mainKey(),t0:performance.now()+30}}
+function flashKeepFor(sels){flashKeepSet({sels,key:mainKey(),t0:performance.now()+30})}
 function flashReapply(){
   const k=flashKeep;if(!k)return;
   const t=performance.now()-k.t0;
-  if(t>=FLASH_MS||k.key!==mainKey()){flashKeep=null;return}
+  if(t>=FLASH_MS||k.key!==mainKey()){flashKeepSet(null);return}
   k.sels.forEach(q=>{
     const el=document.querySelector(q);
     if(!el||el.classList.contains("acc-flash"))return;
@@ -734,7 +717,7 @@ function accWhyOwnMeta(rid,gid,f,dom){
 function accWhyGroup(rid,gid,f,dom){
   const r=accRole(rid),gn=`«${escHtml(accGroupName(gid))}»`,own=accGv(rid,gid,f);
   if(r.g.unr)return`<p>${i18n("Это встроенная роль. У неё есть все права, поэтому консоль не проверяет значения папок устройств")}</p>`;
-  const h=accInh(rid,gid,f,dom),fn=i18n(accFieldName(f)).toLowerCase();
+  const h=accInh(rid,gid,f,dom);
   const up=()=>accSrcLink(rid,{k:"grp",g:h.g,dom},f,"«"+escHtml(accGroupName(h.g))+"»");
   const many=`<p class="sub">${i18n("Если камера есть ещё в одной папке устройств, камера получает наибольшее значение из этих папок")}</p>`;
   if(own&&h.k==="grp"&&h.v!==own)return`<p>${i18n("У папки устройств")} ${gn} ${i18n("своё значение")}: <b>${accLv(f,own)}</b>.</p><p>${i18n("В папке устройств выше")}, ${up()}, ${i18n("задано")} ${accLv(f,h.v)}. ${i18n("Для")} ${gn} ${i18n("и её содержимого действует своё значение. Действует значение папки устройств, ближайшей к объекту")}</p>${accWhyOwnMeta(rid,gid,f,dom)}`+many;
@@ -999,7 +982,7 @@ function accGuard(mutate){
 }
 
 // ── Навигация ──
-function accRevealDomain(dom){if(domainFilter&&dom)domainFilter=dom}
+function accRevealDomain(dom){if(domainFilter&&dom)domainFilterSet(dom)}
 function accGo(s,t){
   accTipClose();
   if(accFromLink()){accFlashLanding();navMark()}
@@ -1007,7 +990,7 @@ function accGo(s,t){
   accSel=s;if(t)accTab=t;
   accUserSel.clear();accMemSel.clear();accGSel.clear();accSelMe=false;
   if(t==="members"&&s.startsWith("role:"))resetPage("accmem:"+s.slice(5));
-  if(s.startsWith("role:"))role=s.slice(5);
+  if(s.startsWith("role:"))roleSet(s.slice(5));
   if(s.startsWith("grp:")){const g=accGroupRow(s.slice(4));if(g){accRevealDomain(g.dom);open.delete("acc-x:groups");accChain(g.id,g.dom).slice(1).forEach(id=>open.add("accg:"+id))}}
   if(s.startsWith("user:"))open.delete("acc-x:users");
   accMenuClose();paint();
@@ -1111,7 +1094,8 @@ function accKeyUsedHtml(k){return k.lastUsedAt?`${accKeyDate(k.lastUsedAt)} ${cl
 // Администратор — как holdsAdmin сервера: действующая роль без ограничений, включён пользователь или нет
 function accKeyAdmin(u){const st=accSrv();return!!u&&accUserRoles(u,false,st).filter(id=>!accExpired(u,id,st)).some(id=>accRole(id,st)?.g.unr)}
 // Кто может выпускать: администратор или роль с правом «Настройка прав пользователей»; ключ администратора — только администратор
-function accMeManagesUsers(){const me=accMe(accSrv());return accKeyAdmin(me)||!!me&&accUserRoles(me,false,accSrv()).filter(id=>!accExpired(me,id,accSrv())).some(id=>(accRole(id,accSrv())?.g.feat||[]).includes("USERS_RIGHTS_SETUP"))}
+let accMeManagesUsers=function(){const me=accMe(accSrv());return accKeyAdmin(me)||!!me&&accUserRoles(me,false,accSrv()).filter(id=>!accExpired(me,id,accSrv())).some(id=>(accRole(id,accSrv())?.g.feat||[]).includes("USERS_RIGHTS_SETUP"))};
+function accMeManagesUsersSet(f){return accMeManagesUsers=f}
 // Фраза с числом: в словаре её нет, английский — здесь же
 function accKeyLimitText(n){return uiLang==="ru"?`У пользователя уже ${n} ${plural(n,"ключ|ключа|ключей")}. Отзовите ненужный ключ, чтобы выпустить новый.`:`The user already has ${n} ${n===1?"key":"keys"}. Revoke a key that you do not need, then issue a new key.`}
 function accKeyIssueWhy(u){
@@ -1183,20 +1167,33 @@ function accKeyProblem(e){
   if(c==="PERMISSION_DENIED")return i18n("У вас нет права выпускать или отзывать этот ключ.");
   return problemText(e);
 }
-// Адрес потока с ключом — образец, как в карточке RTSP-сервера: адрес первого сервера, только RTSPS
+// Адрес потока с ключом — образец, как в карточке RTSP-сервера: адрес первого сервера
+function accKeySrv(){return servers.find(x=>x.ip&&!nodeFieldOff(x,"ip"))||servers[0]}
+function accKeyCam(){return`${i18n("ИМЯ-СЕРВЕРА")}/DeviceIpint.N/SourceEndpoint.video:0:0`}
+function accKeyCred(r){return`${encodeURIComponent(r.id)}:${encodeURIComponent(r.secret)}`}
 function accKeyUrl(r){
-  const s=servers.find(x=>x.ip&&!nodeFieldOff(x,"ip"))||servers[0],host=(s&&s.ip)||"localhost";
-  return`rtsps://${encodeURIComponent(r.id)}:${encodeURIComponent(r.secret)}@${host}/hosts/${i18n("ИМЯ-СЕРВЕРА")}/DeviceIpint.N/SourceEndpoint.video:0:0`;
+  const s=accKeySrv(),host=(s&&s.ip)||"localhost";
+  return`rtsps://${accKeyCred(r)}@${host}/hosts/${accKeyCam()}`;
+}
+// Прототип 135: адрес HTTP API веб-сервера по HTTPS — порт HTTPS и префикс из настроек веб-сервера (vms.webserver/1, умолчания 443 и «/»).
+// Веб-сервер выключен — адреса нет
+function accKeyHttpsUrl(r){
+  const s=accKeySrv(),w=s?.web||{};
+  if(w.enabled===false)return null;
+  const host=(s&&s.ip)||"localhost",port=w.httpsPort??443,pre=String(w.urlPrefix||"/").trim()||"/";
+  return`https://${accKeyCred(r)}@${host}${Number(port)===443?"":":"+port}${pre.endsWith("/")?pre:pre+"/"}live/media/${accKeyCam()}`;
 }
 // Окно с секретом закрывает только «Готово»: щелчок мимо окна и Escape его не закрывают. После закрытия секрета нет в странице
 function accKeySecretShow(r,u){
+  const https=accKeyHttpsUrl(r);
   openBulkModal(`${i18n("Ключ")} «${escHtml(r.name)}»`,`<div data-key-secret>
     <div class="nt bk-warn">${lu("triangle-alert")} ${i18n("Консоль показывает секрет только один раз. Скопируйте секрет сейчас. После закрытия окна никто не увидит секрет.")}</div>
     <div class="acc-key-sec"><span class="sub">${i18n("Пользователь")}</span><b>${escHtml(u.login)}</b>
       <span class="sub">${i18n("Идентификатор ключа")}</span>${copyChipHtml(r.id,"Идентификатор ключа")}
       <span class="sub">${i18n("Секрет")}</span><span data-key-secret-val>${copyChipHtml(r.secret,"Секрет")}</span>
-      <span class="sub">${i18n("Адрес потока камеры")}</span>${copyChipHtml(accKeyUrl(r),"Адрес")}</div>
-    <p class="sub">${i18n("В адресе замените N на номер камеры, а ИМЯ-СЕРВЕРА на имя сервера заглавными буквами. Ключ работает только по RTSPS и HTTPS. По открытому RTSP сервер ключ не принимает.")}</p></div>`,
+      <span class="sub">${i18n("Адрес потока по RTSPS")}</span>${copyChipHtml(accKeyUrl(r),"Адрес")}
+      <span class="sub">${i18n("Адрес потока по HTTPS")}</span>${https?`<span data-key-https>${copyChipHtml(https,"Адрес")}</span>`:`<span class="sub" data-key-https-off>${i18n("Веб-сервер выключен. Чтобы получить адрес HTTPS, включите веб-сервер в карточке сервера.")}</span>`}</div>
+    <p class="sub">${i18n("В адресах замените N на номер камеры, а ИМЯ-СЕРВЕРА на имя сервера заглавными буквами. По HTTPS сервер отдаёт видео в формате MJPEG. Ключ работает только по RTSPS и HTTPS. По открытому RTSP и HTTP сервер ключ не принимает.")}</p></div>`,
     `<button type="button" class="btn s pri" ${onEv("click",["accKeySecretClose"])}>${i18n("Готово")}</button>`);
 }
 function accKeySecretClose(){
@@ -1234,8 +1231,8 @@ function accKeysUI(){
 function accDownUI(){
   paintMain(mainHd("",i18n("Права"),ACC_SUB,"","")+`<div class="sc"><div class="nt err" data-acc-down>${i18n("Права сейчас недоступны")}</div></div>`);
   if(accRetrying)return;
-  accRetrying=true;
-  accFetch().then(a=>{accDown=false;accSetSnapshot(a);accLast=a;if(app==="acc")paint()}).catch(e=>{if(e?.status===403){accDenied=true;accDown=false;if(app==="acc")setApp("hw");else renderRail()}}).then(()=>{accRetrying=false});
+  accRetryingSet(true);
+  accFetch().then(a=>{accDownSet(false);accSetSnapshot(a);accLast=a;if(app==="acc")paint()}).catch(e=>{if(e?.status===403){accDeniedSet(true);accDownSet(false);if(app==="acc")setApp("hw");else renderRail()}}).then(()=>{accRetryingSet(false)});
 }
 function accUI(){
   if(accDown)return accDownUI();
@@ -1378,16 +1375,16 @@ function accBulkBar(found){
       <button type="button" class="btn s" data-tip="${n?`${i18n("выбранных")} ${n}`:`${i18n("всех найденных")} ${found.length}`}" ${onEv("click",["accUserExport"])}>${i18n("Экспорт CSV")}</button>${b("Удалить…","accUserDelete()","danger")}</div></div>`;
 }
 // Перерисовка на месте: страница не прыгает и поиск не теряет фокус.
-function accSelSet(){return accSel.startsWith("role:")?accMemSel:accSel.startsWith("ug:")?accGSel:accUserSel}
+function accSelCur(){return accSel.startsWith("role:")?accMemSel:accSel.startsWith("ug:")?accGSel:accUserSel}
 function accSelHead(){
-  const sel=accSelSet(),h=document.getElementById("accPageChk");
+  const sel=accSelCur(),h=document.getElementById("accPageChk");
   if(!h)return;
   const rows=[...document.querySelectorAll("#main tr[data-uid]")].filter(tr=>tr.querySelector("input.acc-rowchk:not(:disabled)"));
   const k=rows.filter(tr=>sel.has(tr.dataset.uid)).length;
   h.checked=rows.length>0&&k===rows.length;h.indeterminate=k>0&&k<rows.length;
 }
 function accSelPaint(){
-  const sel=accSelSet(),bar=document.getElementById("accBulkBar");
+  const sel=accSelCur(),bar=document.getElementById("accBulkBar");
   if(bar)bar.outerHTML=accSel.startsWith("role:")?accMemBar(accSelRole(),listFound(accMemO)):accSel.startsWith("ug:")?accGmBar(accUG(accSel.slice(3)),listFound(accGmO)):accBulkBar(listFound(accUserO));
   document.querySelectorAll("#main tr[data-uid]").forEach(tr=>{const on=sel.has(tr.dataset.uid);tr.classList.toggle("sel",on);const c=tr.querySelector("input.acc-rowchk");if(c)c.checked=on});
   accSelHead();
@@ -1453,7 +1450,6 @@ function accUserDelete(){
     if(accBulkRun(ids,null,true)){accSelMe=false;toast(`${i18n("Удалено")}: ${accWho(n)} — ${i18n("в черновике")}`)}
   }}),{html:true,rawTitle:true,typeCount:n});
 }
-function accUserStateText(u){return!u.on?i18n("выключен"):accAcctExpired(u)?`${i18n("срок истёк")} ${accFmt(u.expires)}`:u.expires?`${i18n("включён")}, ${i18n("до")} ${accFmt(u.expires)}`:i18n("включён")}
 // Выгрузка пользователей в CSV: заголовок — английские идентификаторы, они же
 // служат шаблоном импорта (см. «Импорт пользователей из CSV»).
 const ACC_CSV_COLS=["login","name","email","enabled","roles","role_until","groups","account_until","web_limit","mobile_limit","source","last_login"];
@@ -1648,7 +1644,7 @@ function accGroupsTabHtml(r,ro){
   return`${r.g.unr?`<div class="nt">${i18n("Это встроенная роль. У неё есть все права, поэтому консоль не проверяет права на папки")}</div>`:""}
     ${card(`${i18n("Права роли на папки устройств")} · ${accDomName(domainFilter)}`,accMatrixHtml(rows,i18n("Папка"),"role:"+r.id),`<span class="ch-cams-cnt">${i18n("задано для")} <b>${n}</b> ${plural(n,"папки|папок|папок")}</span>`)}`;
 }
-function accFocSet(i,j){accFoc.r=i;accFoc.c=j}
+function accFocAt(i,j){accFoc.r=i;accFoc.c=j}
 function accMatrixHtml(rows,first,scope){
   if(accFoc.scope!==scope+"|"+domainFilter)accFoc={r:0,c:0,scope:scope+"|"+domainFilter};
   accFoc.r=Math.min(accFoc.r,rows.length-1);
@@ -1662,7 +1658,7 @@ function accMatrixHtml(rows,first,scope){
     else if(v){txt=accLv(f,v);const h=accInh(row.rid,row.gid,f,row.dom);const gn=accGroupName(row.gid);title=`${i18n("Своё значение папки устройств")} «${gn}»`;if(h.k==="grp"&&h.v!==v){cls="ovr";title=`${i18n("Своё значение папки устройств")} «${gn}». ${i18n("Для неё действует это значение, а не значение")} «${accLv(f,h.v)}» ${i18n("из папки устройств выше")}, «${accGroupName(h.g)}»`}}
     else{const h=accInh(row.rid,row.gid,f,row.dom);cls=h.k==="grp"?"inh":"def";txt=(h.k==="grp"?"↑ ":"")+accLv(f,h.v);
       title=h.k==="grp"?`${i18n("У папки устройств")} «${accGroupName(row.gid)}» ${i18n("своего значения нет. Значение взято из папки устройств выше")}, «${accGroupName(h.g)}»`:i18n("Значение нигде не задано. Действует право по умолчанию")}
-    return`<td class="c ${cls} ${chg?"chg":""} ${row.ro?"ro":""}" role="gridcell" tabindex="${i===accFoc.r&&j===accFoc.c?0:-1}" data-mx="${i}:${j}" ${onEv("mouseenter",["accTipShow",onEv.el,i,j])} ${onEv("mouseleave",["accTipLeave"])} aria-label="${escHtml(row.label)}, ${i18n(ft)}: ${txt}" ${onEv("click",["accCellClick",onEv.event,i,j])} ${onEv("keydown",["accCellKey",onEv.event,i,j])} ${onEv("focus",["accFocSet",i,j])}>${txt}</td>`}).join("")}</tr>`).join("");
+    return`<td class="c ${cls} ${chg?"chg":""} ${row.ro?"ro":""}" role="gridcell" tabindex="${i===accFoc.r&&j===accFoc.c?0:-1}" data-mx="${i}:${j}" ${onEv("mouseenter",["accTipShow",onEv.el,i,j])} ${onEv("mouseleave",["accTipLeave"])} aria-label="${escHtml(row.label)}, ${i18n(ft)}: ${txt}" ${onEv("click",["accCellClick",onEv.event,i,j])} ${onEv("keydown",["accCellKey",onEv.event,i,j])} ${onEv("focus",["accFocAt",i,j])}>${txt}</td>`}).join("")}</tr>`).join("");
   const lg=(cls,txt,t)=>`<span class="acc-lg-i"><span class="acc-lg ${cls}">${txt.replace("Полный",i18n("Полный"))}</span>${i18n(t)}</span>`;
   return`<div class="acc-legend">${lg("","Полный","своё значение папки устройств")}${lg("inh","↑ Полный","своего значения нет, значение взято из папки устройств выше")}${lg("def","Полный","значение нигде не задано, действует право по умолчанию")}${lg("ovr","Полный","своё значение вместо значения папки устройств выше")}</div>
     <p class="acc-hint">${i18n("Если камера есть в нескольких папках устройств, камера получает наибольшее значение из этих папок. Архивы, видеостены, плагины и правила автоматизации не входят в папки устройств. Для них есть «По умолчанию» и «Исключения». Чтобы узнать источник значения, навести указатель на ячейку. Чтобы изменить значение или перейти к источнику, нажать на ячейку. Клавиши: стрелки — переход, Пробел — следующее значение, Enter — источник значения")}</p>
@@ -1971,6 +1967,7 @@ function accEffDigest(u,rows){
   return`<div class="eff-digest"><div><b>${escHtml(u.login)}</b> ${i18n("видит")} <b>${seen.length}</b> ${i18n("из")} ${rows.length} ${plural(rows.length,"объекта|объектов|объектов")}${ex?` · <button type="button" class="lk lk-act" ${onEv("click",["accEffPick","src","Исключение"])}>${i18n("исключение даёт итог")}: ${ex}</button>`:""}</div>${roles?`<ul>${roles}</ul>`:""}</div>`;
 }
 var accEffFacetsOpen=false;
+function accEffFacetsOpenSet(v){return accEffFacetsOpen=v}
 // Панель фильтра открывается и закрывается по высоте: содержимое ниже не прыгает.
 function accEffFacetsToggle(){
   const old=document.querySelector("#main .eff-facets"),hOld=old?.offsetHeight||0,html=old?.innerHTML||"";
@@ -2162,7 +2159,7 @@ function accMemSelAll(on){
 // «Добавить пользователей…»: окно с поиском и галочками для роли. Список
 // может быть на сотни строк, поэтому он прокручивается, а при вводе
 // перерисовывается только он — поле поиска фокус не теряет.
-function accAdSet(k,v){accAd[k]=v;typeLater("accAd",accAdLive,k!=="q"||!String(v||"").trim())}
+function accAdPut(k,v){accAd[k]=v;typeLater("accAd",accAdLive,k!=="q"||!String(v||"").trim())}
 function accAdUntil(v){accAd.until=v;accAdCheck()}
 function accAdOpen(rid){
   const r=accRole(rid);if(!r)return;
@@ -2170,7 +2167,7 @@ function accAdOpen(rid){
   accAd={rid,q:"",chip:"all",sel:new Set(),until:""};
   accDrawer("accAdd",`${i18n("Добавить пользователей в роль")} «${r.n}»`,true);
   document.getElementById("accAddSt").innerHTML="";document.getElementById("accAddN").textContent="";
-  document.getElementById("accAddBd").innerHTML=`<div class="sq lst-sq" style="margin:0 0 8px"><span class="sq-lead">${IC_FIND}</span><input type="text" placeholder="${i18n("Логин или имя…")}" autocomplete="off" ${onEv("input",["accAdSet","q",onEv.value])}></div>
+  document.getElementById("accAddBd").innerHTML=`<div class="sq lst-sq" style="margin:0 0 8px"><span class="sq-lead">${IC_FIND}</span><input type="text" placeholder="${i18n("Логин или имя…")}" autocomplete="off" ${onEv("input",["accAdPut","q",onEv.value])}></div>
     <div class="acc-filts" id="accAdChips" style="margin-bottom:8px"></div>
     <div class="acc-ad-h"><span class="sub" id="accAdCnt"></span><button type="button" class="lk lk-act" id="accAdAll" ${onEv("click",["accAdAll"])}></button></div>
     <div class="acc-ulist tall" id="accAdUl"></div>
@@ -2187,7 +2184,7 @@ function accAdLive(){
   const a=accAd;if(!a)return;
   const pool=accAdPool(),list=accAdFound();
   document.getElementById("accAdChips").innerHTML=[["all","Все",pool.length],["none","Без ролей",pool.filter(u=>!accUserRoles(u,false).length).length],["ldap","LDAP",pool.filter(u=>u.ldap).length]]
-    .map(([id,t,n])=>`<button type="button" class="acc-filt ${a.chip===id?"on":""}" ${onEv("click",["accAdSet","chip",id])}>${i18n(t)} <b>${n}</b></button>`).join("");
+    .map(([id,t,n])=>`<button type="button" class="acc-filt ${a.chip===id?"on":""}" ${onEv("click",["accAdPut","chip",id])}>${i18n(t)} <b>${n}</b></button>`).join("");
   document.getElementById("accAdUl").innerHTML=list.length?list.map(u=>`<label class="acc-chk"><input type="checkbox" ${a.sel.has(u.id)?"checked":""} ${onEv("change",["accAdPick",`${u.id}`,onEv.checked])}>
     <span>${escHtml(u.login)}${u.ldap?` <span class="acc-chip sm">LDAP</span>`:""} <span class="sub">— ${escHtml(u.name)}${accUserRoles(u,false).length?" · "+accUserRoles(u,false).map(id=>escHtml(accRoleName(id))).join(", "):""}</span></span></label>`).join("")
     :`<p class="sub">${i18n(pool.length?"Ничего не найдено":"Все остальные пользователи уже в этой роли")}</p>`;
@@ -2354,3 +2351,90 @@ function accUserAccessHtml(u){
 }
 function accUserHistoryHtml(u){return accHistoryRows(e=>e.user===u.id,"acchist:"+u.id)}
 
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({accAdAll,accAdApply,accAdOpen,accAdPick,accAdPut,accAdUntil,accAssign,accBkDate,accBkRid,accBulkApply,
+  accBulkBar,accBulkMenu,accBulkOn,accBulkOpen,accBulkRemove,accCellClick,accCellKey,accCellSrcGo,accCompareWith,
+  accDeleteRole,accDeleteUser,accDepthSet,accEffClear,accEffFacet,accEffFacetAll,accEffFacetMore,accEffFacetsToggle,
+  accEffFlatSet,accEffOpenAll,accEffPick,accEffToggle,accEffViewSet,accEffWhy,accExAddObj,accExDrop,accExPick,
+  accExPickType,accExSet,accFeat,accFlash,accFocAt,accGmExport,accGo,accJumpDef,accJumpGrp,accJumpGrpRights,
+  accJumpObj,accJumpRoleGroups,accKeyDraftSet,accKeyFiltSet,accKeyIssue,accKeyRevoke,accKeySecretClose,accKeysLoad,
+  accMemExport,accMemPage,accMemPick,accMemSelAll,accMenuClose,accOvNoteClose,accOvReset,accPlan,accPwdOpen,accPwGen,
+  accPwSave,accPwSet,accPwShow,accRestr,accRetry,accRevealDomain,accRevert,accSetCell,accSetExpires,accSetOwnField,
+  accSettingOpen,accSetUntil,accSetUntil30,accSetUser,accSup,accTabGo,accTipLeave,accTipShow,accTreeToggle,
+  accUserDelete,accUserExport,accUserFiltSet,accUserMenu,accUserOn,accUserPage,accUserPick,accUserSelAll});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,CHEV_BTN,domainFilter,domainFilterSet,i18n,ic,LB,locName,lu,onEv,onReg,open,role,roleSet,sel,TW_OPEN,
+  TW_SHUT,typeLater,uiLang} from "./boot.js";
+import {API,can,domains,handCam,handOf,isSchemaKind,kindCan,KINDS,LIM,nodeKind,servers,textOf} from "./data-kinds.js";
+import {nodeFieldOff,problemText} from "./schema-forms.js";
+import {accDenied,accDeniedSet,accDown,accDownSet,accRetrying,accRetryingSet,arch,archDomainId,clockText,deviceDomain,
+  domainFolders,folderDomain,rules,sysTz,walkFolders} from "./system-model.js";
+import {find,kids,srv,walk,walkAll} from "./automation-server.js";
+import {askConfirm,escHtml,goApp,hlText,mainHd,matchesText,qval,renderRail,setApp,toast} from "./nav-toasts.js";
+import {domainLabel,FLASH_MS,flashKeep,flashKeepSet,fs,mainKey,paintMain,pick,renderTree,renderTreeFlush,
+  treeTail} from "./tree.js";
+import {treeCntHtml} from "./tree-rows.js";
+import {card} from "./export-template.js";
+import {found} from "./tree-slices.js";
+import {pageNo,pageSize,plural,resetPage} from "./pager.js";
+import {copyChipHtml,IC_FIND,listCard,listFound,listQ,listSearchHtml} from "./tables.js";
+import {facetHit,facetRowsHtml} from "./detectors.js";
+import {lv} from "./video.js";
+import {form} from "./server-props.js";
+import {accBoth,accCat,accCatPwd,accCats,accCatsUI,accCatUI,accCheckUI,accCmpUI,accDrawer,accDrawerClose,
+  accEmailIssue,accGenPwd,accGmBar,accGmO,accGRoleChips,accGroupUI,accGSel,accGUntilText,accIssues,accPlanGroups,
+  accPwdFieldHtml,accPwdIssue,accPwdRulesHtmlOf,accSrcChip,accSyncHtml,accUGDiff,accUGroupsUI,accUGroupUI,
+  accViaHtml} from "./access-groups.js";
+import {paint} from "./paint.js";
+import {navMark,rcCloseMark} from "./shell.js";
+import {closeBulkModal,openBulkModal} from "./bulk-ops.js";
+import {pendingDelHas,scheduleDelete} from "./queue.js";
+export {ACC,ACC_AGG,ACC_CSV_COLS,ACC_DEF_GROUPS,ACC_DEF_TEXT,ACC_DEFS,ACC_EFF_DIMS,ACC_EFF_KINDS,ACC_EFF_NOFOLDER,
+  ACC_FEAT_GROUPS,ACC_FEAT_NOTE,ACC_FEAT_SHORT,ACC_FEATURE_TEXT,ACC_FEATURES,ACC_FIELD_NAME,ACC_GF,ACC_GF_TEXT,
+  ACC_GLOB,ACC_GLOB_TEXT,ACC_JOINS,ACC_LV,ACC_LV_GENERIC,ACC_LV_HINT,ACC_LV_TEXT,ACC_ME,ACC_MESet,ACC_NOFOLDER,
+  ACC_PLUGIN_TEXT,ACC_PLUGINS,ACC_PWD,ACC_RESTR,ACC_RESTR_NOTE,ACC_RESTR_TEXT,ACC_RPERM,ACC_RTABS,ACC_SOON,
+  ACC_SPREAD_RU,ACC_STALE,ACC_SUB,ACC_TPL,ACC_TPL_NAME,ACC_TREE_USERS,ACC_TZ,ACC_TZ_CODES,ACC_UFILT_ALL,ACC_UTABS,
+  ACC_VIS,accAcctExpired,accAcctSoon,accActsHtml,accAd,accAdAll,accAdApply,accAdCheck,accAdFoot,accAdFound,accAdLive,
+  accAdminCount,accAdOpen,accAdPick,accAdPool,accAdPut,accAdSet,accAdUntil,accAgo,accApplying,accAssign,accAssignFn,
+  accBk,accBkDate,accBkRid,accBkSet,accBulkApply,accBulkBar,accBulkCheck,accBulkIds,accBulkMenu,accBulkOn,accBulkOpen,
+  accBulkRemove,accBulkRender,accBulkRun,accBulkTargets,accCams,accCanon,accCanSignIn,accCardText,accCellAt,
+  accCellClick,accCellDiff,accCellDiffText,accCellKey,accCellSrc,accCellSrcGo,accChain,accChanges,accClassesFromKinds,
+  accClassOfUnit,accClone,accCmp,accCmpOnly,accCmpOnlySet,accCompareWith,accCsvFile,accCsvQ,accCsvSave,accCursor,
+  accData,accDays,accDefKey,accDefsHtml,accDeleteRole,accDeleteUser,accDepthSet,accDepthText,accDescOwn,accDirExpired,
+  accDirSoon,accDirUntil,accDomName,accDownUI,accDropUsers,accEdited,accEff,accEffBar,accEffClear,accEffCounts,
+  accEffDigest,accEffF,accEffFacet,accEffFacetAll,accEffFacetMore,accEffFacets,accEffFacetsOpen,accEffFacetsOpenSet,
+  accEffFacetsToggle,accEffFlat,accEffFlatSet,accEffFolderName,accEffGivers,accEffIn,accEffMore,accEffMxHtml,
+  accEffMxRows,accEffOpen,accEffOpenAll,accEffPick,accEffPlace,accEffRowCells,accEffRowsFlip,accEffRowsOf,
+  accEffRowsSnap,accEffSet,accEffSig,accEffSrcWord,accEffSummaryText,accEffTableHtml,accEffTint,accEffToggle,
+  accEffTreeHtml,accEffTreeModel,accEffTreeRepaint,accEffUid,accEffUnit,accEffUntil,accEffView,accEffViewSet,
+  accEffWhy,accEffWhyHtml,accExAdd,accExAddObj,accExCuts,accExDrop,accExObjs,accExOverridden,accExPick,accExPickItems,
+  accExPickList,accExPickType,accExpired,accExSet,accFeat,accFetch,accFieldName,accFlash,accFlashCell,accFlashLanding,
+  accFlashReq,accFmt,accFmtT,accFoc,accFocAt,accFocSet,accForbidsDef,accFromApi,accFromLink,accGfRef,accGlobalHtml,
+  accGMap,accGmExport,accGo,accGroupCache,accGroupName,accGroupRow,accGroups,accGroupsAll,accGroupsOf,
+  accGroupsTabHtml,accGroupsUI,accGuard,accGv,accGvSrv,accHasNo,accHasUnr,accHistoryRows,accImpact,accInh,accIso,
+  accIsOwn,accJoin,accJumpDef,accJumpGrp,accJumpGrpRights,accJumpObj,accJumpRoleGroups,accKeyAdmin,accKeyCam,
+  accKeyCanRevoke,accKeyCred,accKeyDate,accKeyDay,accKeyDays,accKeyDraft,accKeyDraftSet,accKeyEndOfDay,accKeyExpHtml,
+  accKeyFilt,accKeyFiltSet,accKeyHead,accKeyHttpsUrl,accKeyIssue,accKeyIssueWhy,accKeyLimitText,accKeyProblem,
+  accKeyRevoke,accKeyRowHtml,accKeys,accKeySecretClose,accKeySecretShow,accKeysLive,accKeysLoad,accKeysOf,accKeysOn,
+  accKeySoon,accKeysRepaint,accKeySrv,accKeysStateHtml,accKeyStateHtml,accKeysUI,accKeyTable,accKeyText,accKeyUrl,
+  accKeyUsedHtml,accKindClasses,accLast,accLastSet,accListTabs,accLoad,accLocalIso,accLogins,accLogPlan,accLv,
+  accMatrixHtml,accMax,accMe,accMeAdmin,accMeId,accMeManagesUsers,accMeManagesUsersSet,accMemBar,accMembersHtml,
+  accMemExport,accMemO,accMemPage,accMemPick,accMemSel,accMemSelAll,accMenuClose,accMenuOpen,accMenuOutside,accMxRows,
+  accNewId,accNoRights,accNoSync,accNotApplied,accNow,accObj,accObjCache,accObjDom,accObjects,accObjectsHtml,
+  accObjFields,accObjFieldsAll,accObjGroupCache,accObjGroups,accObjIc,accObjKind,accOvNote,accOvNoteClose,
+  accOvNoteHtml,accOvReset,accOwnOut,accPermLast,accPlan,accPlanLines,accPlanMeta,accProven,accPw,accPwdErr,
+  accPwdOpen,accPwdPaint,accPwGen,accPwSave,accPwSet,accPwShow,accRank,accRefA,accRefApply,accRefocus,accRefresh,
+  accResolve,accResolveAll,accRestr,accRetry,accRevealDomain,accRevert,accRole,accRoleActionsHtml,accRoleAtoms,
+  accRoleCam,accRoleDiff,accRoleHistoryHtml,accRoleLevel,accRoleName,accRoles,accRolesText,accRolesUI,accRoleUI,
+  accRoleUsers,accSel,accSelCur,accSelect,accSelHead,accSelMe,accSelMeSet,accSelPage,accSelPaint,accSelRole,accSelSet,
+  accSelToggle,accSelUsers,accSetCell,accSetExpires,accSetObj,accSetOwnField,accSetSnapshot,accSetting,accSettingOpen,
+  accSetUntil,accSetUntil30,accSetUser,accShown,accSkeleton,accSoon,accSplitOwn,accSpreadHtml,accSpreadRows,
+  accSrcLink,accSrcMenuItem,accSrcText,accSrv,accSrvRole,accSt,accStale,accSummary,accSup,accSupText,accSw,
+  accSyncWait,accTab,accTabGo,accTabSet,accTipClose,accTipH,accTipLeave,accTipShow,accTipT,accToApi,accTplOwn,
+  accTreeToggle,accTzText,accUFilt,accUG,accUGName,accUI,accUIBody,accUntil,accUntilInput,accUntils,accUser,
+  accUserAccessHtml,accUserActive,accUserCsvRow,accUserDelete,accUserDiff,accUserExport,accUserFilt,accUserFiltSet,
+  accUserFind,accUserGenHtml,accUserGrpFilt,accUserHistoryHtml,accUserKeysHtml,accUserMatch,accUserMatchAll,
+  accUserMenu,accUserO,accUserOn,accUserPage,accUserPick,accUserRoleFilt,accUserRoles,accUserRolesHtml,
+  accUserRoleSrcs,accUserRSMatch,accUsers,accUsersCsv,accUserSel,accUserSelAll,accUsersExport,accUserSignIn,
+  accUserSrcFilt,accUserStateHtml,accUsersUI,accUserUI,accUTabs,accVer,accVisible,accWho,accWhoGen,accWhy,accWhyGroup,
+  accWhyOwnMeta,flashKeepFor,flashReapply,KEY_SOON_DAYS,localStamp,ME_SERVER,ME_SERVERSet,stampIso,treeRoles};

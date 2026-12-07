@@ -2,8 +2,8 @@
    Камера со стёртым IP после смены модели остаётся в черновике, на сервер её правка не уходит; причина — в итоге.
    Вопрос «Уменьшить карту» останавливает обход: следующий объект не применяется, ответ относится к своему объекту, итог не
    засчитывает объект с вопросом. Страница без общего черновика — сценарий выходит сразу. Запуск — tools/check_ui.py */
+with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
-  if (typeof draftApplyAll !== "function") { ok(true, "страница старше общего черновика вкладки: сценарий не нужен"); return; }
   const toasts = () => toastList.map((t) => t.text).join(" | ");
   const recOf = (uid) => (cardDraft?.id === uid ? { base: cardBase, draft: cardDraft } : TAB_DRAFT.get(uid));
   const rowsOf = (uid) => { const r = recOf(uid); return r ? withDraft(r, () => cardDiff()) : []; };
@@ -28,7 +28,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
     ok(camAddrBlock(A) === "Укажите IP-адрес", "у A карточка закрывает план: " + camAddrBlock(A));
     open(B.id);
     const rec0 = B.rec, recTo = rec0 === "motion" ? "always" : "motion";
-    setCamRec(B.id, recTo);
+    camArchRowSet(B.id, 0, "rec", recTo);
     ok(rowsOf(A.id).length >= 2 && rowsOf(B.id).length >= 1, "в черновике вкладки A и B: " + draftAllRows().map((x) => locName(x.n) + ":" + x.rows.map((r) => r.label)));
     toastList.length = 0;
     await draftApplyAll();
@@ -46,8 +46,8 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   if (card) {
     const was = (await uiRec(card.id)).sizeBytes;
     open(C.id);
-    const rec0 = C.rec, recTo = rec0 === "motion" ? "always" : "motion";
-    setCamRec(C.id, recTo);
+    const rec0 = C.rec, recTo = rec0 === "always" ? "none" : "always";
+    camArchRowSet(C.id, 0, "rec", recTo);
     // Открытый объект «Применить всё» берёт первым: карта — открытая
     open(card.id);
     storageSet(card.id, "size", String(Math.round(was / 1024 ** 3) - 8));
@@ -76,8 +76,8 @@ UiCheck(async ({ ok, until, confirmWith }) => {
     cardApplyCheck();
     ok(await until(() => document.getElementById("confirm")?.classList.contains("open")), "вопрос по карте открыт");
     open(C.id);
-    const rec1 = (await uiRec(C.id)).recordMode, recTo = rec1 === "motion" ? "always" : "motion";
-    setCamRec(C.id, recTo);
+    const rec1 = (await uiRec(C.id)).recordMode, recTo = rec1 === "always" ? "none" : "always";
+    camArchRowSet(C.id, 0, "rec", recTo);
     const v0 = bq;
     await confirmWith(null);
     await new Promise((r) => setTimeout(r, 300));
@@ -85,3 +85,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   }
   clean();
 });
+}

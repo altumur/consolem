@@ -1,5 +1,6 @@
 /* Прототип 18, срез «Детекторы»: мастер создания, зоны и правило внутри мастера, черновик. Запуск:
    python tools/check_ui.py tests/ui-detektory.js */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   const KEY = "cfg.detCreate";
   const box = () => document.querySelector("#bmodal.open .dc-box");
@@ -268,3 +269,4 @@ UiCheck(async ({ ok, until }) => {
   ok(made2.then.map((x) => x.action).join() === "record,alarm" && made2.then.every((x) => x.ref === "$src"), "правило пишет и поднимает тревогу с камеры события");
   ok(await until(() => bq?.finished), "операция закончилась");
 });
+}

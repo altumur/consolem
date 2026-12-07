@@ -5,6 +5,7 @@
    родитель, шаги пути), свои срезы и, последняя, заключительные проверки. Без UI_PART (самопроверка ?selftest) —
    весь сценарий одним прогоном. */
 // check_ui: частей 4
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   const [part, parts] = window.UI_PART || [0, 1];
   const serverOfDet = (d) => cameraTreeServer(d.parentId)?.id;
@@ -120,3 +121,4 @@ UiCheck(async ({ ok, until }) => {
   ok(!!parentRow && [...document.querySelectorAll(`#tree .n[data-pick="${det.parentId}"]`)].length > 0, "под своей камерой");
   ok(!gpuCameras(serverOfDet(det)).some((x) => x.dets.some((y) => y.id === det.id)), "под GPU сервера его нет");
 });
+}

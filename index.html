@@ -5,9 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="consolem-assist-public" content="https://cammeta-checks.taile99433.ts.net">
 <title>Конфигуратор</title>
-<link rel="stylesheet" href="css/app.css?v=f5137d48">
+<link rel="stylesheet" href="css/app.css?v=6bb8e785">
 <!-- ONE PSIM: мост по ONE.PSIM.PrototypeKit, подключён после стилей прототипа -->
 <link rel="stylesheet" href="assets/one-psim/bridge.css">
+<!-- Модули не выполнились — сообщение вместо пустой страницы -->
+<script src="assets/load-guard.js"></script>
 <script src="assets/i18n-en.js"></script>
 <!-- API: контракт, эталонный набор, встроенный сервер и клиент (api/README.md) -->
 <script src="api/openapi.js"></script>
@@ -20,6 +22,8 @@
 <script src="api/server.js"></script>
 <script src="api/client.js"></script>
 <script src="api/whep-stub.js"></script>
+<!-- Мост имён набора для сценариев, обучения и инструментов; appWait — ожидание приложения (docs/esm-plan.md, шаг 4) -->
+<script src="assets/app-scope.js"></script>
 <script src="assets/tour.js"></script>
 </head>
 <body>
@@ -131,58 +135,144 @@
   </div>
 </div>
 <div class="tctx" id="tctx" role="menu" data-on-mousedown='[["rcMenuDown",{"$on":"event"}]]'></div>
-<script src="js/boot.js?v=789a787d"></script>
-<script src="js/data-kinds.js?v=3bc0deff"></script>
-<script src="js/schema-forms.js?v=af169a64"></script>
-<script src="js/subsystem-pages.js?v=d98f3442"></script>
-<script src="js/system-model.js?v=cd5c9c27"></script>
-<script src="js/automation-server.js?v=2f808581"></script>
-<script src="js/drafts.js?v=e47d1a05"></script>
-<script src="js/net-poll.js?v=e667a6ab"></script>
-<script src="js/nav-toasts.js?v=57e9144b"></script>
-<script src="js/tree.js?v=59af106f"></script>
-<script src="js/export-template.js?v=e1b35479"></script>
-<script src="js/tree-slices.js?v=8e58e5e3"></script>
-<script src="js/tables.js?v=8bdbab69"></script>
-<script src="js/devices.js?v=1694c8bc"></script>
-<script src="js/folders.js?v=810fff74"></script>
-<script src="js/detectors.js?v=f8060e1a"></script>
-<script src="js/detector-wizard.js?v=5e2a5484"></script>
-<script src="js/video.js?v=f8024b97"></script>
-<script src="js/camera-frame.js?v=db0886bd"></script>
-<script src="js/server-props.js?v=4f93dd35"></script>
-<script src="js/rules.js?v=2c73a7f4"></script>
-<script src="js/schedules-modes.js?v=8a1cf63a"></script>
-<script src="js/access-roles.js?v=48c5e419"></script>
-<script src="js/access-groups.js?v=d32178c0"></script>
-<script src="js/system-pages.js?v=11298090"></script>
-<script src="js/journal.js?v=3d5ee124"></script>
-<script src="js/found-filter.js?v=3ada8c00"></script>
-<script src="js/storage.js?v=c98ce709"></script>
-<script src="js/device-add.js?v=48eb99ac"></script>
-<script src="js/shell.js?v=7dc20152"></script>
-<script src="js/bulk-ops.js?v=5c487ef2"></script>
-<script src="js/assistant.js?v=3b1e23ac"></script>
-<script src="js/queue.js?v=40663d06"></script>
-<script src="cards/vms.camera.js?v=8692e8c3"></script>
-<script src="cards/vms.server.js?v=54c143c5"></script>
-<script src="cards/vms.detector.js?v=9f3a356b"></script>
-<script src="cards/core.domain.js?v=af81cb17"></script>
-<script src="cards/ipsrv.js?v=e36a100d"></script>
-<script src="cards/vms.archive.js?v=1350df14"></script>
-<script src="cards/channel.js?v=b230ca26"></script>
-<script src="cards/export.js?v=34f01f8e"></script>
-<script src="cards/email.js?v=aa2b90c2"></script>
-<script src="cards/sms.js?v=94a38b71"></script>
-<script src="cards/vms.pos.js?v=42f1766e"></script>
-<script src="cards/vms.input.js?v=df61a38b"></script>
-<script src="cards/vms.talk.js?v=10058778"></script>
-<script src="cards/vms.volume.js?v=28f48e40"></script>
-<script src="cards/vms.edge.js?v=fcb2feea"></script>
-<script src="cards/vms.acs.js?v=67bd506c"></script>
-<script src="cards/periph.js?v=6e2c4587"></script>
-<script src="cards/core.folder.js?v=317de85c"></script>
-<script src="js/start.js?v=90f3028a"></script>
+<script type="importmap">
+{"imports": {
+"./js/learn-guard.js": "./js/learn-guard.js?v=dae4482e",
+"./js/boot.js": "./js/boot.js?v=d48b706a",
+"./js/data-kinds.js": "./js/data-kinds.js?v=b108f7d5",
+"./js/schema-forms.js": "./js/schema-forms.js?v=edf07f7e",
+"./js/subsystem-pages.js": "./js/subsystem-pages.js?v=66807355",
+"./js/system-model.js": "./js/system-model.js?v=c078b61f",
+"./js/automation-server.js": "./js/automation-server.js?v=134546b5",
+"./js/drafts.js": "./js/drafts.js?v=7283a0f4",
+"./js/net-poll.js": "./js/net-poll.js?v=71f28538",
+"./js/nav-toasts.js": "./js/nav-toasts.js?v=1fc68eec",
+"./js/tree.js": "./js/tree.js?v=abe0c86b",
+"./js/topology.js": "./js/topology.js?v=d8128f55",
+"./js/tree-rows.js": "./js/tree-rows.js?v=aa91fed3",
+"./js/tree-nav.js": "./js/tree-nav.js?v=a2775911",
+"./js/tree-menu.js": "./js/tree-menu.js?v=40225d48",
+"./js/export-template.js": "./js/export-template.js?v=da76bd43",
+"./js/tree-slices.js": "./js/tree-slices.js?v=7c923de1",
+"./js/arch-table.js": "./js/arch-table.js?v=bd215c39",
+"./js/learn.js": "./js/learn.js?v=931a08e5",
+"./js/card-tabs.js": "./js/card-tabs.js?v=440f0755",
+"./js/pager.js": "./js/pager.js?v=b2498103",
+"./js/tables.js": "./js/tables.js?v=1f79d807",
+"./js/devices.js": "./js/devices.js?v=134850dd",
+"./js/folders.js": "./js/folders.js?v=1aff3a83",
+"./js/detectors.js": "./js/detectors.js?v=7ab4478e",
+"./js/detector-wizard.js": "./js/detector-wizard.js?v=64420823",
+"./js/video.js": "./js/video.js?v=beb147f7",
+"./js/camera-frame.js": "./js/camera-frame.js?v=3c04c467",
+"./js/server-props.js": "./js/server-props.js?v=b736a85c",
+"./js/rules.js": "./js/rules.js?v=03adcbe8",
+"./js/schedules-modes.js": "./js/schedules-modes.js?v=aca737f0",
+"./js/access-roles.js": "./js/access-roles.js?v=9658f0ce",
+"./js/access-groups.js": "./js/access-groups.js?v=9917e4d6",
+"./js/system-pages.js": "./js/system-pages.js?v=7e89cc4c",
+"./js/journal.js": "./js/journal.js?v=7e4b83f0",
+"./js/found-filter.js": "./js/found-filter.js?v=295f367a",
+"./js/storage.js": "./js/storage.js?v=5f9b443a",
+"./js/device-add.js": "./js/device-add.js?v=e3939679",
+"./js/combo.js": "./js/combo.js?v=27027fa6",
+"./js/device-plan.js": "./js/device-plan.js?v=551837a1",
+"./js/add-wizard.js": "./js/add-wizard.js?v=3d1294cb",
+"./js/server-add.js": "./js/server-add.js?v=412a7b03",
+"./js/paint.js": "./js/paint.js?v=a90cbc08",
+"./js/shell.js": "./js/shell.js?v=f5f8af2b",
+"./js/bulk-ops.js": "./js/bulk-ops.js?v=aa040f75",
+"./js/assistant.js": "./js/assistant.js?v=d8856518",
+"./js/queue.js": "./js/queue.js?v=7a656933",
+"./cards/vms.camera.js": "./cards/vms.camera.js?v=5ab6b013",
+"./cards/vms.server.js": "./cards/vms.server.js?v=e6ec00d3",
+"./cards/vms.detector.js": "./cards/vms.detector.js?v=f4c6bbc5",
+"./cards/core.domain.js": "./cards/core.domain.js?v=d443df18",
+"./cards/ipsrv.js": "./cards/ipsrv.js?v=e3e30516",
+"./cards/vms.archive.js": "./cards/vms.archive.js?v=a2a181e5",
+"./cards/channel.js": "./cards/channel.js?v=8da6ca00",
+"./cards/export.js": "./cards/export.js?v=b541fce9",
+"./cards/email.js": "./cards/email.js?v=f1569ace",
+"./cards/sms.js": "./cards/sms.js?v=80664587",
+"./cards/vms.pos.js": "./cards/vms.pos.js?v=bedc0ef2",
+"./cards/vms.input.js": "./cards/vms.input.js?v=04886fdf",
+"./cards/vms.talk.js": "./cards/vms.talk.js?v=035947e2",
+"./cards/vms.volume.js": "./cards/vms.volume.js?v=3f549e26",
+"./cards/vms.edge.js": "./cards/vms.edge.js?v=3945151d",
+"./cards/vms.acs.js": "./cards/vms.acs.js?v=e769e713",
+"./cards/periph.js": "./cards/periph.js?v=92e2884f",
+"./cards/core.folder.js": "./cards/core.folder.js?v=3259c1bb",
+"./js/long-list.js": "./js/long-list.js?v=3245e88a",
+"./js/start.js": "./js/start.js?v=3b8c711f"
+}}
+</script>
+<script type="module" src="js/learn-guard.js?v=dae4482e"></script>
+<script type="module" src="js/boot.js?v=d48b706a"></script>
+<script type="module" src="js/data-kinds.js?v=b108f7d5"></script>
+<script type="module" src="js/schema-forms.js?v=edf07f7e"></script>
+<script type="module" src="js/subsystem-pages.js?v=66807355"></script>
+<script type="module" src="js/system-model.js?v=c078b61f"></script>
+<script type="module" src="js/automation-server.js?v=134546b5"></script>
+<script type="module" src="js/drafts.js?v=7283a0f4"></script>
+<script type="module" src="js/net-poll.js?v=71f28538"></script>
+<script type="module" src="js/nav-toasts.js?v=1fc68eec"></script>
+<script type="module" src="js/tree.js?v=abe0c86b"></script>
+<script type="module" src="js/topology.js?v=d8128f55"></script>
+<script type="module" src="js/tree-rows.js?v=aa91fed3"></script>
+<script type="module" src="js/tree-nav.js?v=a2775911"></script>
+<script type="module" src="js/tree-menu.js?v=40225d48"></script>
+<script type="module" src="js/export-template.js?v=da76bd43"></script>
+<script type="module" src="js/tree-slices.js?v=7c923de1"></script>
+<script type="module" src="js/arch-table.js?v=bd215c39"></script>
+<script type="module" src="js/learn.js?v=931a08e5"></script>
+<script type="module" src="js/card-tabs.js?v=440f0755"></script>
+<script type="module" src="js/pager.js?v=b2498103"></script>
+<script type="module" src="js/tables.js?v=1f79d807"></script>
+<script type="module" src="js/devices.js?v=134850dd"></script>
+<script type="module" src="js/folders.js?v=1aff3a83"></script>
+<script type="module" src="js/detectors.js?v=7ab4478e"></script>
+<script type="module" src="js/detector-wizard.js?v=64420823"></script>
+<script type="module" src="js/video.js?v=beb147f7"></script>
+<script type="module" src="js/camera-frame.js?v=3c04c467"></script>
+<script type="module" src="js/server-props.js?v=b736a85c"></script>
+<script type="module" src="js/rules.js?v=03adcbe8"></script>
+<script type="module" src="js/schedules-modes.js?v=aca737f0"></script>
+<script type="module" src="js/access-roles.js?v=9658f0ce"></script>
+<script type="module" src="js/access-groups.js?v=9917e4d6"></script>
+<script type="module" src="js/system-pages.js?v=7e89cc4c"></script>
+<script type="module" src="js/journal.js?v=7e4b83f0"></script>
+<script type="module" src="js/found-filter.js?v=295f367a"></script>
+<script type="module" src="js/storage.js?v=5f9b443a"></script>
+<script type="module" src="js/device-add.js?v=e3939679"></script>
+<script type="module" src="js/combo.js?v=27027fa6"></script>
+<script type="module" src="js/device-plan.js?v=551837a1"></script>
+<script type="module" src="js/add-wizard.js?v=3d1294cb"></script>
+<script type="module" src="js/server-add.js?v=412a7b03"></script>
+<script type="module" src="js/paint.js?v=a90cbc08"></script>
+<script type="module" src="js/shell.js?v=f5f8af2b"></script>
+<script type="module" src="js/bulk-ops.js?v=aa040f75"></script>
+<script type="module" src="js/assistant.js?v=d8856518"></script>
+<script type="module" src="js/queue.js?v=7a656933"></script>
+<script type="module" src="cards/vms.camera.js?v=5ab6b013"></script>
+<script type="module" src="cards/vms.server.js?v=e6ec00d3"></script>
+<script type="module" src="cards/vms.detector.js?v=f4c6bbc5"></script>
+<script type="module" src="cards/core.domain.js?v=d443df18"></script>
+<script type="module" src="cards/ipsrv.js?v=e3e30516"></script>
+<script type="module" src="cards/vms.archive.js?v=a2a181e5"></script>
+<script type="module" src="cards/channel.js?v=8da6ca00"></script>
+<script type="module" src="cards/export.js?v=b541fce9"></script>
+<script type="module" src="cards/email.js?v=f1569ace"></script>
+<script type="module" src="cards/sms.js?v=80664587"></script>
+<script type="module" src="cards/vms.pos.js?v=bedc0ef2"></script>
+<script type="module" src="cards/vms.input.js?v=04886fdf"></script>
+<script type="module" src="cards/vms.talk.js?v=035947e2"></script>
+<script type="module" src="cards/vms.volume.js?v=3f549e26"></script>
+<script type="module" src="cards/vms.edge.js?v=3945151d"></script>
+<script type="module" src="cards/vms.acs.js?v=e769e713"></script>
+<script type="module" src="cards/periph.js?v=92e2884f"></script>
+<script type="module" src="cards/core.folder.js?v=3259c1bb"></script>
+<script type="module" src="js/long-list.js?v=3245e88a"></script>
+<script type="module" src="js/start.js?v=3b8c711f"></script>
 <script src="assets/tour-demos.js"></script>
 </body>
 </html>

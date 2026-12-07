@@ -1,1 +1,3 @@
 * text=auto eol=lf
+# Батники Windows — с CRLF: cmd читает их построчно (serve.bat)
+*.bat text eol=crlf

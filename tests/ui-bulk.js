@@ -1,6 +1,7 @@
 /* Сценарии интерфейса: правка выборки одной операцией на сервере (выключить, режим записи, учётные данные,
    папка, детектор), пауза, исключение камер сервера без связи, групповое удаление с вводом числа и отсчётом.
    Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
   goApp("hw");
   const online = (c) => !hasNoSignal(srv(c.id));
@@ -31,16 +32,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const verOf = Object.fromEntries(await Promise.all(many.map(async (c) => [c.id, (await uiRec(c.id)).version])));
   bulkRun(bulkChanges({ pre: "9" }));
   ok(await until(() => bq.api && bq.api !== "pending" && bq.done > 0), "идёт: " + bq.done + " из " + bq.total);
-  if (typeof queuePause === "function") {
-    queuePause();
-    ok(await until(() => bq.paused), "пауза");
-    const at = bq.done;
-    ok((await API.get("/operations/" + bq.api)).state === "paused", "на сервере — пауза");
-    await new Promise((r) => setTimeout(r, 1500));
-    ok(bq.done === at, "на паузе шаги стоят: " + bq.done);
-    queuePause();
-    ok(await until(() => bq.finished), "продолжили и закончили: ok " + bq.ok);
-  } else {
+  {
     // Без паузы: объекты идущей операции заняты — интерфейс не даёт их править, сервер отвечает 409 BUSY;
     // после отмены остатка — свободны
     const left = bq.steps.flatMap((s) => s.ops).filter((o) => !o.done).map((o) => o.n);
@@ -115,3 +107,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const gen = cpChangesGeneric(cam, [cam2], new Set(["creds"])).find((s) => s.key === "creds");
   ok(!gen || gen.ops.every((o) => o.api && !("password" in o.api.set)), "«Применить к другим» — тоже без маски");
 });
+}

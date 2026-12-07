@@ -1,6 +1,7 @@
 /* Сценарии интерфейса: RTSP-регистратор на N каналов (Axxon One, «Configuring connection of multi-channel devices»):
    производитель RTSP и модель N_channel_device дают IP-сервер с N камерами. Мастер «По адресу» — поле «Каналы»,
    шаблон адреса с {канал}, правка адреса канала; строка плана; импорт CSV. Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   ok(rtspModelChannels("8_channel_device") === 8 && rtspModelChannels("8_Channel_Device") === 8 && rtspModelChannels("generic") === 0, "модель N_channel_device даёт число каналов");
   ok(rtspChannelUrl("rtsp://10.0.0.5:554/ch{канал}", 3) === "rtsp://10.0.0.5:554/ch3", "шаблон: {канал} → номер канала");
@@ -108,3 +109,4 @@ UiCheck(async ({ ok, until }) => {
   ok(rec?.type === "ipsrv" && rec.model === "4_channel_device" && rec.devices?.filter((c) => c.type === "camera").length === 4, "на сервере: IP-сервер с 4 камерами каналов");
   ok((find(fold.id)?.n?.items || []).includes(rec.id), "регистратор лёг в выбранную папку «" + fold.name + "»");
 });
+}

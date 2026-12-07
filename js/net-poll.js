@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Опрос сети: заглушка ─────────────────────────────────────────────────
 // Настоящего запроса тут нет. Известные серверы определяются правильно, а часть
 // новых адресов намеренно «не отвечает» — иначе экран выглядел бы так, будто в
@@ -52,25 +51,11 @@ function parseIpTargets(text){
   });
   return{targets:out,bad,over};
 }
-function ipHash(ip){let h=0;for(const ch of ip)h=(h*31+ch.charCodeAt(0))>>>0;return h}
-function probeServer(ip,port){
-  const s=servers.find(x=>handOf(x,"server")&&x.ip&&x.ip.toLowerCase()===ip.toLowerCase()&&((x.port||20111)===port));
-  if(s){
-    const dom=domainOf(s.id);
-    if(dom)return{status:"in-domain",server:s,domain:dom};
-    return{status:"found",server:s};
-  }
-  if(ipHash(ip+":"+port)%3===0)return{status:"dead"};
-  return{status:"found",server:null};
-}
 function probeLabel(r){
   if(r.status==="in-domain")return i18n("Уже в домене")+" «"+locName(r.domain)+"»";
   if(r.status==="dead")return i18n("Не отвечает");
   if(r.status==="bad")return i18n("Не распознано");
   return i18n("Найден");
-}
-function domainSelectHtml(id,selId){
-  return`<select id="${id}">${domains.map(d=>`<option value="${d.id}" ${d.id===(selId||domains[0].id)?"selected":""}>${d.name}</option>`).join("")}</select>`;
 }
 function allocatedServers(domainId){
   const d=domains.find(x=>x.id===domainId);
@@ -127,25 +112,6 @@ function infraNoSignalLabel(n){
   return handOf(n,"domain")?i18n("Нет связи с доменом"):i18n("Нет связи с сервером");
 }
 function ruleTmpTitle(){return i18n("Отключено по правилу (временно)");}
-function treeIconHtml(n){
-  // Сервер/домен без сигнала — та же иконка + красный крестик (сетка не плывёт)
-  if((handOf(n,"server")||handOf(n,"domain"))&&hasNoSignal(n)){
-    const tip=infraNoSignalLabel(n);
-    return`<span class="ici ici-${n.type} ici-stmark ici-nosig" role="img" data-st="infra" data-st-id="${escHtml(n.id)}" aria-label="${tip}">${IC[n.type]||"•"}<span class="ici-overlay" aria-hidden="true">${IC_NOSIG_BADGE}</span></span>`;
-  }
-  if(handCam(n)&&n.ruleOff){
-    const rt=ruleTmpTitle();
-    return`<span class="ici ici-camera ici-stmark ici-ruletmp" role="img" data-st="ruletmp" data-st-id="${escHtml(n.id)}" aria-label="${rt}">${IC.camera||"•"}<span class="ici-overlay" aria-hidden="true">${IC_RULETMP_BADGE}</span></span>`;
-  }
-  return ic(n.type==="archive"&&archNoCams(n)?"asinc":n.type);
-}
-// В строке дерева — то же, простой знак маской (ict)
-function treeRowIcon(n){
-  if((handOf(n,"server")||handOf(n,"domain"))&&hasNoSignal(n)||handCam(n)&&n.ruleOff)return treeIconHtml(n);
-  // Знак объекта сервера (динамик сервера, пульт) называет вид: подпись из /kinds
-  if(isSrvSvc(n)){const t=escHtml(kindText(nodeKind(n)));return ict(n.type).replace('<span class="ici ',`<span role="img" data-tip="${t}" aria-label="${t}" class="ici `)}
-  return ict(n.type==="archive"&&archNoCams(n)?"asinc":n.type);
-}
 function nodeStatus(n){
   const isCam=handCam(n);
   // Правило 2 версии профиля: поля состояния нет в версии сервера — оно не меняет состояние объекта на экране
@@ -225,14 +191,14 @@ function stTipShow(t){
   el.style.left=Math.round(left)+"px";el.style.top=Math.round(top)+"px";
 }
 function stTipHide(){clearTimeout(stTipT);stTipT=null;stTipFor=null;document.getElementById("stTip")?.classList.remove("open")}
-document.addEventListener("mouseover",e=>{
+onListen(import.meta.url,document,"mouseover",e=>{
   const t=e.target.closest?.("[data-st]");
   if(t){clearTimeout(stTipT);if(t!==stTipFor)stTipT=setTimeout(()=>stTipShow(t),stTipFor?0:250);return}
   if(e.target.closest?.("#stTip")){clearTimeout(stTipT);return}
   if(stTipFor||stTipT){clearTimeout(stTipT);stTipT=setTimeout(stTipHide,200)}
 });
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&stTipFor)stTipHide()},true);
-document.addEventListener("scroll",()=>{if(stTipFor)stTipHide()},true);
+onListen(import.meta.url,document,"keydown",e=>{if(e.key==="Escape"&&stTipFor)stTipHide()},true);
+onListen(import.meta.url,document,"scroll",()=>{if(stTipFor)stTipHide()},true);
 function statusMarkHtml(n){
   const e=devErr(n);
   if(e){const tip=`${i18n("Нет сигнала")}: ${i18n(DEV_ERR[e].t)}`;
@@ -311,7 +277,7 @@ function ioChFresh(n,freshOn){
 // Итог домена живёт кругом вида: на карточке домена — свежий, отставание пишется временем
 function domainFresh(n){
   if(!can("getUnit")||Date.now()-hwReadAt<60000)return;
-  hwReadAt=Date.now();
+  hwReadAtSet(Date.now());
   API.get(`/units/${n.id}`).then(unitRec).then(r=>{const was=JSON.stringify(n.summary);n.summary=r.stateSummary||null;if(sel===n.id&&was!==JSON.stringify(n.summary)&&app==="hw")gear()}).catch(()=>{});
 }
 function domainLostHtml(n){return n.online===false?`<div class="nt bk-warn" id="domLost">${i18n("Нет связи с доменом. Консоль показывает только свои данные")}</div>`:""}
@@ -361,238 +327,10 @@ function matchesStatus(n){
   if(!statusFilts.size)return true;
   return[...statusFilts].some(id=>statusIs(n,id));              // ИЛИ по выбранным
 }
-function treeCountVal(n,shownLen){
-  if(hasSliceContext()&&typeIn(n,["server","domain","ipsrv"]))return sliceParentCount(n.id);
-  if(handOf(n,"server"))return hasNoSignal(n)?0:(shownLen||serverDeviceCount(n));
-  if(handOf(n,"domain"))return hasNoSignal(n)?0:(shownLen||domainServerCount(n));
-  if(handOf(n,"ipsrv"))return shownLen||serverDeviceCount(n);
-  return 0;
-}
-function treeCntSlot(n,shownLen,expanded){
-  // Фиксированная колонка числа — выравнивает статусы у устройств
-  const typed=!typeFilts.size||matchesType(n);
-  const stated=!statusFilts.size||matchesStatus(n);
-  let v=0;
-  if(!expanded&&((!typeFilts.size&&!statusFilts.size)||(typed&&stated)))v=treeCountVal(n,shownLen)||0;
-  return`<span class="n-cnt">${v||""}</span>`;
-}
-function treeStatusSlot(n){
-  const empty=`<span class="n-tail"></span>`;
-  const typed=!typeFilts.size||matchesType(n);
-  const stated=!statusFilts.size||matchesStatus(n);
-  if((typeFilts.size||statusFilts.size)&&!(typed&&stated))return empty;
-  if(handOf(n,"server")||handOf(n,"domain"))return empty;
-  if(handCam(n)&&n.ruleOff)return empty;
-  if(handOf(n,"ipsrv")||canToggleEnabled(n))return statusMarkHtml(n)||empty;
-  return empty;
-}
-// Причина «нет сигнала» словом — перед IP: значок стоит в колонке статуса,
-// а IP и счётчики остаются ровной колонкой.
-// Прототип 39: причину «нет сигнала» строка показывает только значком в колонке статуса (statusMarkHtml).
-// Слово — в окне у значка (stTip), в подсказке строки (treeRowTip) и в карточке.
-function treeRowMeta(n,q,shownLen,expanded,ctx,tagsX=""){
-  // Справа: теги (IP…) → число → статус — как на макете
-  const st=treeStatusSlot(n);
-  return treeTail({tags:tagsX+treeAttrTags(n,q),cnt:treeCntSlot(n,shownLen,expanded),status:st,acts:n.id,ctx});
-}
-// В какой срез попадает объект. treeKind знает три рода — камеры, ACFA и
-// службы; срез «Все» берёт их все, остальные по одному, а срез «Серверы»
-// показывает не устройства, а состав сервера.
-function inSlice(n){
-  if(slice==="arch")return n.type==="archive"||n.type==="vol"||(handOf(n,"server")&&!isUnallocated(n.id));
-  if(slice==="det")return handCam(n)||handOf(n,"det");
-  const k=treeKind(n);
-  if(!k)return false;
-  if(slice==="cam")return k==="cam";
-  if(slice==="acfa")return k==="acfa";
-  // «Все» — всё, что живёт на сервере: камеры в его архивах и службы.
-  // «Серверы» — опись самого сервера, камеры туда не разворачиваются.
-  return slice==="all"?(k==="cam"||k==="sys"):k==="sys";
-}
-function selfInView(n){
-  if(handOf(n,"domain")||n.type==="unalloc"||handOf(n,"folder"))return false;
-  // «Детекторы» при статусе: статус у детектора, камера показана только ради своих детекторов
-  if(slice==="det"&&handCam(n)&&statusFilts.size)return false;
-  // Встроенное хранилище — дочерняя строка камеры или канала регистратора:
-  // видно, у кого есть карта памяти или диск, без захода в карточку.
-  return matchesDomain(n)&&inSlice(n)&&matchesType(n)&&matchesStatus(n);
-}
-function filtKey(){return[...typeFilts].sort().join(",")+"|"+[...searchFields].sort().join(",")+"|"+[...statusFilts].sort().join(",")+"|"+strictIdSearch+"|"+domainFilter}
-function hasTreeIn(n){
-  if(treeHidQ(n))return false;
-  const key=slice+"|"+group()+"|"+filtKey()+"|"+n.id;if(treeMatchCache.has(key))return treeMatchCache.get(key);
-  // Встроенный детектор работает на камере и стоит под ней; серверный — под GPU и в срезе «Детекторы»
-  if(handOf(n,"det")&&slice!=="det")return!!n.builtin&&(slice==="all"||slice==="cam")&&matchesDomain(n)&&matchesStatus(n)&&matchesType(n);
-  const hit=selfInView(n)||kids(n).some(hasTreeIn);
-  treeMatchCache.set(key,hit);return hit;
-}
-// Прототип 65: регистратор в папке показывает только камеры этой папки; камера, чей регистратор лежит в той же папке,
-// стоит под ним, а не второй строкой
-function ipsTreeKids(n,ctx,k){
-  if(!handOf(n,"ipsrv")||!ctx||!String(ctx).startsWith("f:"))return k;
-  const f=folderById(String(ctx).slice(2));if(!f)return k;
-  // Камера этой папки стоит здесь. Камера другой папки стоит там, поэтому здесь её нет.
-  // Камера без своей папки других мест не имеет: она остаётся под регистратором, иначе пропадёт из дерева
-  return k.filter(d=>!handCam(d)||f.items.includes(d.id)||!foldersOfDevice(d.id).length);
-}
-function ipsUnderOwnerIn(d,f){if(!handCam(d))return false;const o=ipsrvOwnerNode(d);return!!o&&f.items.includes(o.id)}
-// Внешний распознаватель и мультикамерный трекер — объекты среза «Детекторы», в дереве оборудования их нет (F63)
-function treeKids(n){return(n.devices||[]).filter(d=>(!handOf(d,"det")||d.builtin)&&!detSrvObj(d)&&hasTreeIn(d))}
-function hasTreeKids(n){return treeKids(n).length>0}
-// Число объектов среза под каждым родителем, независимо от раскрытия ветвей.
-// Set не даёт считать объект дважды при нескольких вхождениях в папки.
-const sliceBranchCounts=new Map();
-function hasSliceContext(){return["cam","acfa","arch","det"].includes(slice)}
-function sliceParentCount(id){return sliceBranchCounts.get(id)?.size||0}
-function sliceParentClass(id){return hasSliceContext()&&!sliceParentCount(id)&&!sliceUnread(id)?" n-slice-empty":""}
-function retainEmptySliceParents(){return hasSliceContext()&&!qval()&&!typeFilts.size&&!statusFilts.size}
-function detSliceHit(n,p,q){return(handOf(n,"det")||detSrvObj(n))&&(matchesSearch(n,q)||(handCam(p)&&matchesSearch(p,q)))}
-function prepareSliceBranches(){
-  sliceBranchCounts.clear();
-  if(!hasSliceContext())return;
-  const q=qval();
-  const add=(id,target)=>{if(!id)return;if(!sliceBranchCounts.has(id))sliceBranchCounts.set(id,new Set());sliceBranchCounts.get(id).add(target)};
-  walkSliceObjects((n,p)=>{
-    if(slice==="arch"){
-      if(n.type!=="archive"||!matchesStatus(n)||!matchesSearch(n,q))return;
-      add(archDomainId(n),n.id);add(n.server,n.id);return;
-    }
-    if(typeIn(n,["domain","server","unalloc","folder"]))return;
-    if(slice==="det"?!matchesStatus(n)||!detSliceHit(n,p,q):!selfInView(n)||!matchesSearch(n,q))return;
-    const ancestry=path(n.id),camera=ancestry.find(x=>handCam(x)),sv=cameraTreeServer(n.id);
-    add(deviceDomain(n.id)||domainOf(sv?.id)?.id,n.id);add(sv?.id,n.id);
-    ancestry.slice(0,-1).forEach(parent=>add(parent.id,n.id));
-    const own=treeFoldersOf(n.id);
-    own.forEach(f=>folderPath(f.id).forEach(parent=>add(parent.id,n.id)));
-    if(!own.length)add(nofolderId(deviceDomain(n.id)),n.id);
-    if(camera){if(isRecording(camera))add(camera.arch,n.id);else if(!camera._row||camera._nr)add(norecId(deviceDomain(camera.id)),n.id)}
-  });
-  if(slice==="cam")servers.forEach(s=>gpuCameras(s.id).forEach(({cam})=>{
-    if(selfInView(cam)&&matchesSearch(cam,q))add(gpuId(s.id),cam.id);
-  }));
-}
-function addCtx(){return srv(sel)}
-function expandTo(id,ctx){
-  if(isLaySlice()){layExpand(id);return}
-  let f=find(id);if(!f)return;
-  let p=f.p?find(f.p.id):null;
-  // Серверный детектор виден под GPU, а не под камерой на сервере: её не раскрываем. Встроенный — под камерой
-  if(handOf(f.n,"det")&&!f.n.builtin&&p)p=p.p?find(p.p.id):null;
-  while(p){open.add(p.n.id);p=p.p?find(p.p.id):null}
-  if(typeIn(f.n,SVC_TYPES)||isSrvSvc(f.n)){const dm=domainOf(f.p?.id);if(dm){open.add(dm.id);open.add(svcgroupId(dm.id))}}
-  // Без сервера: стоит прямо под доменом
-  if(!typeIn(f.n,["domain","server","unalloc","folder","archive","vol","gpu","norec","nofolder","found","founddev"])&&!cameraTreeServer(id)){
-    const home=deviceDomain(id);
-    if(home)open.add(home);
-  }
-  // Раскрываем только ту ветку, по которой кликнули
-  if(ctx){
-    const[kind,key]=[ctx.slice(0,ctx.indexOf(":")),ctx.slice(ctx.indexOf(":")+1)];
-    if(kind==="gpu"){const sv=servers.find(x=>x.id===key);if(sv){const dm=domainOf(sv.id);if(dm)open.add(dm.id);open.add(sv.id);open.add(gpuId(sv.id))}return}
-    if(kind==="srv"){const sv=servers.find(x=>x.id===key);if(sv){const dm=domainOf(sv.id);if(dm)open.add(dm.id);open.add(sv.id)}return}
-    if(kind==="arch"){const a=archById(key),ow=archOwner(a);if(ow){const dm=handOf(ow,"domain")?ow:domainOf(ow.id);if(dm)open.add(dm.id);open.add(ow.id);open.add(key)}return}
-    if(kind==="norec"){open.add(key);open.add(norecId(key));return}
-    if(kind==="nf"){open.add(key);open.add(nofolderId(key));return}
-    // folderDomain — id домена, а не узел
-    if(kind==="f"){const fd=folderById(key);if(fd){const dm=folderDomain(key);if(dm)open.add(dm);folderPath(key).forEach(x=>open.add(x.id))}return}
-  }
-  const root=path(id)[0];if(!root)return;
-  if(handOf(root,"folder")){const d=folderDomain(root.id);if(d)open.add(d);return}
-  if(typeIn(root,["domain","server","unalloc","archive","norec","nofolder"]))return;
-  // Устройство: раскрываем домен и путь по папкам либо ветку записи
-  const did=deviceDomain(id);if(did)open.add(did);
-  const own=treeFoldersOf(id);
-  own.forEach(fd=>folderPath(fd.id).forEach(x=>open.add(x.id)));
-  if(!own.length&&did)open.add(nofolderId(did));
-  const sv=cameraTreeServer(id);
-  if(sv){open.add(sv.id);const dom=domainOf(sv.id);if(dom)open.add(dom.id)}
-  else if(did)open.add(norecId(did));
-  let node=find(id)?.n;
-  if(node&&handCam(node)&&node.arch&&!archServer(archById(node.arch)))open.add(node.arch);
-  // Детектор виден в ветке GPU того сервера, где он считается
-  if(node&&handOf(node,"det")&&!node.builtin){
-    const cam=find(id)?.p,sid=cam?detServerId(cam,node):null;
-    const gs=sid?servers.find(x=>x.id===sid):null;
-    if(gs){open.add(gs.id);const dm=domainOf(gs.id);if(dm)open.add(dm.id);if(serverGpu(gs))open.add(gpuId(gs.id))}
-    if(cam)openCamDets(cam,gs);
-  }
-}
-// Раскрыть камеру с детекторами там, где детекторы видны: под GPU сервера и
-// в срезе «Детекторы» — без контекста и в первой папке камеры, а не во всех
-// разом. Камеру под самим сервером не трогаем: её копия раскрывается отдельно.
-function openCamDets(cam,gs){
-  if(gs&&serverGpu(gs))open.add("gpu:"+gs.id+"|"+cam.id);
-  if(slice==="det"){open.add(cam.id);const fd=treeFoldersOf(cam.id)[0];if(fd)open.add("f:"+fd.id+"|"+cam.id)}
-}
-// Цель перехода — видимая строка дерева, прокрученная к ней. Нет строки в этом срезе и раскладке, а фильтры ни при
-// чём — срез и раскладка меняются на те, где она есть: карточка без строки в дереве теряет место
-function treeRowOf(id){return document.querySelector(`#tree .n.on[data-pick="${id}"]`)||document.querySelector(`#tree .n[data-pick="${id}"]`)}
-function revealSel(done){
-  revealAt=Date.now();
-  if(app!=="hw"||!sel||detListOn())return;
-  // Детектор без своей строки стоит на строке камеры, а в дереве видов камеры нет: срез и раскладка остаются
-  const fs=find(sel);
-  if(handCam(fs?.n)&&slice==="det"&&group()==="kind")return;
-  if(handOf(fs?.n,"det")&&fs.p&&!treeRowOf(sel)){
-    selCtx=camTreeCtx(fs.p.id);expandTo(fs.p.id,selCtx);detHostRow=fs.p.id;renderTree();
-    if(treeRowOf(fs.p.id)){treeRowOf(fs.p.id).scrollIntoView({block:"nearest"});return}
-    detHostRow=null;
-  }
-  // done — место уже нашёл revealPlan до перерисовки перехода
-  if(!done){
-    const r=revealSearch(id=>!!treeRowOf(id));
-    if(r==="wait")return;
-    if(r==="hit")aside();else if(r==="miss")renderTree();
-  }
-  treeRowOf(sel)?.scrollIntoView({block:"nearest"});
-}
-// Место цели: строки нет, а фильтры ни при чём — перебор срезов и раскладок. Каждый вариант проверяется разметкой
-// дерева (treeHtmlNow), без вставки в DOM: на large перерисовка варианта — сотни миллисекунд, а вариантов до десятка.
-// Рисует вызывающий, один раз, — разметка найденного варианта ждёт его (treeHtmlKeep). has(id) — есть ли строка сейчас.
-// Итог: null — искать не нужно, "wait" — ждём полную запись (повтор — revealSel), "hit" — срез сменился (рисовать всю
-// панель, aside), "miss" — строки нет нигде, срез прежний
-function revealSearch(has){
-  if(has(sel)||hasActiveFilters()||slice==="arch"&&archStaysInSlice(find(sel)?.n))return null;
-  // Своя раскладка: место цели — в ней (layExpand). Срезы перебираются, только если в этой раскладке объекта нет (layMiss: раскладка|id)
-  if(isLaySlice()&&layMiss!==treeLayout()+"|"+sel){layExpand(sel,true);treeHtmlKeep(treeHtmlNow());return"miss"}
-  // Папки устройства называет только полная запись: пока её нет, «не в папке» ещё ничего не значит и «Папки» не трогаем
-  const id=sel,node=find(id)?.n;
-  if(group()==="folder"&&node?._row&&!node._nf&&!foldersOfDevice(id).length){hwFull(id).then(()=>{if(sel===id&&app==="hw")revealSel()}).catch(()=>{});return"wait"}
-  const was=slice,pref=groupBy.all;
-  treeOpenSave();
-  let html="";
-  // Поиск строки перебирает срезы: перебор в память раскрытия не пишем, раскрытие цели — поверх памяти своего среза
-  const look=()=>{treeOpenAllShown=true;treeOpenFollow();treeOpenAllShown=false;treeMatchCache.clear();searchMatchCache.clear();expandTo(sel);archSliceOpen(find(sel)?.n);html=treeHtmlNow();return treeHtmlHas(html,sel)};
-  // Сначала текущая раскладка: «Папки» меняются, только если иначе строки не найти
-  // Своя раскладка, где узла цели нет, — не перебирается: её место знает только сервер (layExpand), ответ тут не ждут
-  const hit=[slice,...slicesFor(TREE_LAYOUTS)].some(s=>!(isLaySlice(s)&&s!==was&&!layNode(s.slice(4),sel))&&[...sliceGroupsOf(s)].sort((a,b)=>(b===pref)-(a===pref)).some(g=>{
-    const gw=groupBy[s];
-    slice=s;groupBy[s]=g;syncViews();
-    if(look()){if(sliceGroupsOf(s).includes("folder"))setGroupAll(g);return true}
-    groupBy[s]=gw;return false;
-  }));
-  if(!hit){slice=was;syncViews();look()}
-  treeHtmlKeep(html);
-  return hit?"hit":"miss";
-}
-// Переход (pick, openNode) до своей перерисовки ищет место цели по разметке: дерево рисуется один раз, сразу там, где
-// строка есть. true — место решено, revealSel после перерисовки только прокручивает
-function revealPlan(){
-  if(app!=="hw"||!sel||detListOn())return false;
-  const fs=find(sel);
-  if(handCam(fs?.n)&&slice==="det"&&group()==="kind"||handOf(fs?.n,"det")&&fs.p)return false;
-  let html=null;
-  const r=revealSearch(id=>{html=treeHtmlNow();return treeHtmlHas(html,id)});
-  if(r===null&&html!==null)treeHtmlKeep(html);
-  // Срез сменился — перерисовка перехода рисует всю панель (aside), как revealSel после смены среза
-  if(r==="hit")_lastApp=null;
-  return true;
-}
-function pushRecent(id){recent=recent.filter(x=>x!==id);recent.unshift(id);if(recent.length>8)recent.pop()}
-function setFocus(id,keepSel){if(!keepSel){const s=servers.find(x=>x.id===id);sel=s?.devices?.find(d=>treeKind(d)===tview)?.id||id}expandTo(sel);paint()}
+function pushRecent(id){recentSet(recent.filter(x=>x!==id));recent.unshift(id);if(recent.length>8)recent.pop()}
 function clearGearFilters(keepSearch=false){
   typeFilts.clear();statusFilts.clear();
-  if(!keepSearch){searchFields.clear();treeQ="";strictIdSearch=false;domainFilter="";domainPop=false}
+  if(!keepSearch){searchFields.clear();treeQSet("");strictIdSearchSet(false);domainFilterSet("");domainPopSet(false)}
 }
 // В быстром поиске показываем папку объекта (для доменов/серверов — сам узел)
 function jumpScope(n){
@@ -609,19 +347,14 @@ function openNode(id,opts={}){
   if(!f){if(typeof id==="string"&&!id.includes(":"))hwEnsure([id]).then(()=>{if(find(id))openNode(id,opts)}).catch(()=>{});return}
   if(opts.app&&opts.app!==app&&!appVisible(opts.app))return;   // раздел не объявлен — к объекту не идём, о черновике не спрашиваем
   // Переход из поиска к устройству уводит из «Автоматизации»: черновик правила не теряем молча.
-  if(app==="rules"&&(opts.app||app)!=="rules"&&typeof ruleGuard==="function"&&ruleGuard(()=>openNode(id,opts)))return;
-  selCtx=null;
-  app=opts.app||app||"hw";
-  tab=opts.tab||archSliceTab(f.n)||tabKeep(f.n);
-  if(opts.view)tview=opts.view;
-  else if(!handOf(f.n,"server")&&!handOf(f.n,"domain")&&f.n.type!=="unalloc")tview=treeKind(f.n)||tview;
-  clearGearFilters();filtPop=false;treeKeepQ(id);expandTo(id);archSliceOpen(f.n);sel=id;pushRecent(id);
+  if(app==="rules"&&(opts.app||app)!=="rules"&&ruleGuard(()=>openNode(id,opts)))return;
+  selCtxSet(null);
+  appSet(opts.app||app||"hw");
+  tabSet(opts.tab||archSliceTab(f.n)||tabKeep(f.n));
+  if(opts.view)tviewSet(opts.view);
+  else if(!handOf(f.n,"server")&&!handOf(f.n,"domain")&&f.n.type!=="unalloc")tviewSet(treeKind(f.n)||tview);
+  clearGearFilters();filtPopSet(false);treeKeepQ(id);expandTo(id);archSliceOpen(f.n);selSet(id);pushRecent(id);
   {const done=revealPlan();paint();revealSel(done)}
-}
-function goAddServer(domainId){
-  const id=unallocId(domainId);
-  if(!find(id))return;
-  openNode(id,{app:"hw",view:"cam",tab:"gen"});
 }
 // Опрос по адресу (команда probe вида сервера) и создание сервера система может не объявлять: коробка приходит сама
 function openFindServerByIp(domainId){
@@ -659,16 +392,54 @@ function applyDeepLink(){
   const raw=location.hash.replace(/^#/,"");
   if(!raw)return false;
   const p=new URLSearchParams(raw),id=p.get("node");
-  const op=p.get("opt");if(op&&sysOpts.some(o=>o.id===op)){if(goApp("sys")){sys=op;paint()}return true}
+  const op=p.get("opt");if(op&&sysOpts.some(o=>o.id===op)){if(goApp("sys")){sysSet(op);paint()}return true}
   if(!id)return false;
   if(!find(id)){hwEnsure([id]).then(()=>{if(find(id))applyDeepLink()}).catch(()=>{});return false}
   // Новые ссылки: #node=…&slice=…&group=…&tab=…; старые (app=dev|srvs&view=…)
   // читаются тем же кодом — адрес, разосланный коллегам, не должен протухать.
   const sl=normSlice(p.get("slice")||({dev:"cam",srvs:"srv"}[p.get("app")||""])||(p.get("view")==="sys"?"srv":p.get("view"))||null);
-  if(sl&&SLICE_GROUPS[sl]&&sliceShown(sl)){slice=sl;syncViews()}
+  if(sl&&SLICE_GROUPS[sl]&&sliceShown(sl)){sliceSet(sl);syncViews()}
   const g=p.get("group");
   if(g&&sliceGroups().includes(g)&&sliceGroups().includes("folder"))setGroupAll(g);
   {const fn=find(id)?.n;if(fn&&p.get("form"))formAllByKind.set(tabMemKey(fn),p.get("form")==="all")}
   openNode(id,{app:"hw",tab:p.get("tab")||"gen"});
   return true;
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({ctxOpenNewTab,jumpTo,openAddServers,openFindServerByIp,openNode,toggleNodeEnabled});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,appSet,detSrvObj,domainFilterSet,domainPopSet,filtPopSet,group,i18n,locName,lu,normSlice,onEv,onListen,
+  onReg,recent,recentSet,searchFields,searchMatchCache,sel,selSet,setGroupAll,slice,SLICE_GROUPS,sliceGroups,sliceSet,
+  sliceShown,SRV_SVC_TYPES,statusFilts,strictIdSearchSet,syncViews,SYS,sysOpts,sysSet,tab,tabSet,treeMatchCache,
+  treeQSet,tview,tviewSet,typeFilts} from "./boot.js";
+import {API,can,canCreateKind,canWrite,domains,handCam,handOf,isSchemaNode,screenActionOn,typeIn,
+  unitRec} from "./data-kinds.js";
+import {formAllByKind,hwEnsure,hwReadAt,hwReadAtSet,nodeFieldOff,pfa,treeKeepQ} from "./schema-forms.js";
+import {appVisible,clockText,foldersOfDevice,lnkLoad,rules,srvLicLoad} from "./system-model.js";
+import {ACFA_NODE_IDS,domainOf,find,isUnallocated,srv,unallocDisplayList,
+  unallocDomainOf} from "./automation-server.js";
+import {CARD_PROP,cardDraft,cardFmt,domainById,hwReloading,TAB_DRAFT} from "./drafts.js";
+import {applyFiltersFromState,closeJump,closeTreeCtx,escHtml,goApp,setD,toast} from "./nav-toasts.js";
+import {renderTreeSoon,sl} from "./tree.js";
+import {selCtxSet} from "./tree-rows.js";
+import {expandTo,revealPlan,revealSel} from "./tree-nav.js";
+import {archSliceOpen} from "./tree-slices.js";
+import {archSliceTab} from "./arch-table.js";
+import {gear,tabKeep,tabMemKey} from "./card-tabs.js";
+import {resetPage} from "./pager.js";
+import {listQ} from "./tables.js";
+import {WZD,wzDrop,wzMem,wzPeek,wzStart} from "./detector-wizard.js";
+import {ioKids,ioKidsCascade,ioKidsReady} from "./video.js";
+import {ruleGuard} from "./rules.js";
+import {pjDeepLink,wizd} from "./journal.js";
+import {openW,wd} from "./add-wizard.js";
+import {srvKey} from "./server-add.js";
+import {paint} from "./paint.js";
+import {busyIds} from "./shell.js";
+export {addContext,allocatedServers,applyDeepLink,bulkCanToggle,canToggleEnabled,clearGearFilters,ctxOpenNewTab,
+  DEV_ERR,devErr,devErrIc,devErrText,deviceStatusDotHtml,deviceStatusDotKind,devIsIp,domainFresh,domainLostHtml,
+  domainServerCount,domainSummaryHtml,enabledToggleHtml,hasNoSignal,infraNoSignalLabel,intToIp,ioChannelCascade,
+  ioChannelRows,ioChFresh,IP_SCAN_LIMIT,ipToInt,isSignalOnly,isSrvSvc,isSvc,jumpScope,jumpTo,matchesStatus,
+  matchesType,nodeDeepLink,nodeStatus,objectStateNotesHtml,objectStatusNotesHtml,objectStatusNotesRest,openAddServers,
+  openFindServerByIp,openNode,parseIpTargets,probeLabel,pushRecent,ruleTmpTitle,serverDeviceCount,statusIs,
+  statusMarkHtml,statusOf,stTipEl,stTipFor,stTipHide,stTipParts,stTipShow,stTipT,toggleNodeEnabled,treeKind};

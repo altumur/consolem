@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Карточка динамика (vms.talk/1) ──
 // Ручной экран «spk»: вкладка «Основные» — имя, номер, режим воспроизведения, громкость, кодек, параметры устройства и
 // файлы динамика (список, добавление, порядок). Значения и план (spkVal, spkSrvVal, spkFilesDiffText), «Тест»
@@ -121,3 +120,20 @@ function spkFormBase(n){
 }
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
 cardRegister("vms.talk/1",{screen:"spk",base:spkFormBase});
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({spkAddClose,spkAddDo,spkAddInput,spkAddKey,spkAddOpen,spkFileDel,spkFileMove,spkSet,spkVolSet});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,i18n,ic,lu,onEv,onReg,sel} from "../js/boot.js";
+import {canWrite,cardRegister,devFld,handOf,hwVer,nodeProps,propLabel,sfEnumText,unitRec,
+  unitsByIds} from "../js/data-kinds.js";
+import {pfa,unitProps} from "../js/schema-forms.js";
+import {find} from "../js/automation-server.js";
+import {enabledToggleHtml} from "../js/net-poll.js";
+import {escHtml,setD} from "../js/nav-toasts.js";
+import {bdg,card} from "../js/export-template.js";
+import {gear} from "../js/card-tabs.js";
+import {listCard} from "../js/tables.js";
+import {mvFieldHtml,spkAdd,spkAddSet,spkFileName,spkFiles,spkSrvVal,spkTestHtml,spkVal} from "../js/video.js";
+import {devParamsHtml} from "../js/queue.js";
+export {spkAddClose,spkAddDo,spkAddHtml,spkAddInput,spkAddKey,spkAddOpen,spkAddWhy,spkAsked,spkFields,spkFileDel,
+  spkFileMove,spkFilesHtml,spkFormBase,spkLoad,spkOnServer,spkPathLimits,spkSet,spkVolSet};

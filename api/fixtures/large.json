@@ -1486,6 +1486,53 @@
       },
       "readOnly": true,
       "description": "Шрифты, установленные на сервере. Надписи на кадре камер и титры кассы выбирают шрифт из этого списка. Только чтение"
+     },
+     "selfDiag": {
+      "x-label": {
+       "key": "field.selfDiag",
+       "text": "Самодиагностика",
+       "lang": "ru"
+      },
+      "type": "boolean",
+      "default": true,
+      "description": "С профиля vms.server/1 1.8. Служба самодиагностики сервера включена. Нет поля — включена"
+     },
+     "selfDiagRules": {
+      "x-label": {
+       "key": "field.selfDiagRules",
+       "text": "Правила самодиагностики",
+       "lang": "ru"
+      },
+      "type": "array",
+      "readOnly": true,
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "id",
+        "name",
+        "when",
+        "action"
+       ],
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "name": {
+         "type": "string"
+        },
+        "when": {
+         "type": "string"
+        },
+        "action": {
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       }
+      },
+      "description": "С профиля vms.server/1 1.8. Встроенные правила службы самодиагностики: название, условие и действие (null — только предупреждение). Только чтение"
      }
     }
    },
@@ -5045,6 +5092,11 @@
           "onDelete": "keep"
          }
         },
+        "replicaOnDemand": {
+         "type": "boolean",
+         "default": false,
+         "description": "Репликация по запросу (профиль vms.camera/1 1.14, пункты B13 и F110; в Axxon One — режим On demand). Действует, только когда recordMode — replica, а replicaFrom — другой архив камеры. false или нет поля — сервер забирает записи постоянно, как раньше. true — сервер забирает записи только по команде replicateFrom хранилища-цели (шаг правила или ручной вызов); тогда state — waiting, reason говорит причину, replicaLagSec нет. При другом режиме и при replicaFrom null поле хранится и не учитывается, отказа нет"
+        },
         "replicaLagSec": {
          "type": "integer",
          "minimum": 0,
@@ -5406,6 +5458,16 @@
        "onDelete": "keep"
       },
       "x-ui-widget": "ref"
+     },
+     "replicaOnDemand": {
+      "x-label": {
+       "key": "field.replicaOnDemand",
+       "text": "По запросу",
+       "lang": "ru"
+      },
+      "type": "boolean",
+      "default": false,
+      "description": "Репликация по запросу (профиль vms.camera/1 1.14, пункты B13 и F110; в Axxon One — режим On demand). Действует, только когда recordMode — replica, а replicaFrom — другой архив камеры. false или нет поля — сервер забирает записи постоянно, как раньше. true — сервер забирает записи только по команде replicateFrom хранилища-цели (шаг правила или ручной вызов); тогда status.observed.recordState — waiting, recordReason говорит причину, replicaLagSec нет. При другом режиме и при replicaFrom null поле хранится и не учитывается, отказа нет. Строка extraArchives — своё поле с тем же смыслом"
      },
      "res": {
       "x-label": {
@@ -16335,7 +16397,7 @@
     "text": "Камера",
     "lang": "ru"
    },
-   "version": "1.13",
+   "version": "1.14",
    "uses": [
     {
      "id": "vms.archive/1",
@@ -16407,6 +16469,7 @@
     "recordMode",
     "recordScheduleId",
     "replicaFrom",
+    "replicaOnDemand",
     "res",
     "resOptions",
     "retentionDays",
@@ -16778,7 +16841,7 @@
     "text": "Сервер",
     "lang": "ru"
    },
-   "version": "1.7",
+   "version": "1.8",
    "uses": [
     {
      "id": "vms.archive/1",
@@ -16820,7 +16883,9 @@
     "portRangeSize",
     "publicIp",
     "computeDevices",
-    "fonts"
+    "fonts",
+    "selfDiag",
+    "selfDiagRules"
    ],
    "status": [
     "class",

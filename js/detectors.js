@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Окно детектора: что настраиваю и что получу (из прототипа 55) ───────────────
 // Настройки и поддетекторы окно читает из объекта детектора и его дочерних объектов вида subdet (контракт 0.12.0) и
 // пишет одной операцией через план «Применить». ЗАГЛУШКА — только кадр: сцену (объекты за последний час) и превью
@@ -39,7 +38,6 @@ const DW_SUBK=[
   ["abandoned","Оставленный предмет","Предмет лежит в области без движения дольше заданного времени. Есть только у трекера объектов."],
   ["mask","Маскирование треков","Детектор не ведёт объекты в области. Поддетектор не создаёт событий."]];
 const DW_SUBN=Object.fromEntries(DW_SUBK.map(([k,n])=>[k,n]));
-LU["list-tree"]='<path d="M21 12h-8"/><path d="M21 6H8"/><path d="M21 18h-8"/><path d="M3 6v4c0 1.1.9 2 2 2h3"/><path d="M3 10v6c0 1.1.9 2 2 2h3"/>';
 // Виды поддетектора — из GET /units/{uid}/creatable (schema вида subdet, суженная под детектор, контракт 0.40.0).
 // Ответа ещё нет или сервер схему не сузил — прежнее правило: «Оставленный предмет» только у трекера.
 // Строка subdet с allowed: false (профиль vms.subdetector/1 1.2) — пустой перечень: детектор поддетекторов не принимает
@@ -720,14 +718,14 @@ function dwArcDomain(id){
 function dwArcDays(d){const st=SETTINGS.find(x=>x.id==="keep.metaDays"),dm=dwArcDomain(d.id);let v;try{v=st&&dm?optVal(st,dm):undefined}catch(e){}return st?optText(st,v??st.def):""}
 function dwArcGoKeep(id){
   const d=dwArcDomain(id);
-  navMark();goApp("sys");sys="keep";tab="gen";
-  if(d)domainFilter=d.id;
+  navMark();goApp("sys");sysSet("keep");tabSet("gen");
+  if(d)domainFilterSet(d.id);
   renderDomainMenu();paint();
   accFlash(()=>[...document.querySelectorAll('#main .op-row[data-set="keep.metaDays"], #main .hd h1, #main h1, [data-go="opt:keep"]')].filter((e,i,a)=>a.indexOf(e)===i));
 }
 function dwArcHtml(d,k,c){
   if(!DW_ARC_K.has(k)||!dwArcHas(d,"recordTracks"))return"";
-  const m=k==="motion"&&dwArcHas(d,"recordMask"),a=c.arc,noRec=!a.recordTracks;
+  const a=c.arc,noRec=!a.recordTracks;
   const rec=dwArcSw(d.id,c,"recordMask","Сервер записывает маску движения в архив. Оператор видит сетку маски при просмотре архива.")+dwArcSw(d.id,c,"recordTracks","Поиск в архиве по объектам ищет по этим трекам. Сервер разбирает видео, поэтому нагрузка на сервер растёт.");
   const warn=noRec?`<div class="nt dw-arc-nt" role="status">${i18n("Детектор не записывает треки. Поиск в архиве не найдёт объекты этой камеры.")}</div>`:"";
   // Мастер детекторов: детектора ещё нет, домена у него нет — срока хранения не показываем
@@ -826,9 +824,26 @@ function dwPtabSet(v){
   const r=document.getElementById("dwRight");if(r)r.scrollTop=0;
 }
 function dwStateHtml(d){
-  const n=dwDiffRows(d).length;
-  if(!n)return`<span class="sub">${i18n("Детектор работает с этими настройками")}</span>`;
-  return`<span class="dw-dirty">${i18n("Не применено")}: ${n} ${i18n(plural(n,"изменение|изменения|изменений"))}</span>`;
+  const n=dwDiffRows(d).length,no=licDetNo(d);
+  const st=n?`<span class="dw-dirty">${i18n("Не применено")}: ${n} ${i18n(plural(n,"изменение|изменения|изменений"))}</span>`
+    :no?"":`<span class="sub">${i18n("Детектор работает с этими настройками")}</span>`;
+  return dwLicHtml(d,no)+st;
+}
+// Лицензия детектора (пункт C19): функция ключа, занято в домене, переход к лицензиям. Детектор без лицензии — ещё и заметка
+function dwLicHtml(d,no){
+  const i=licDetInfo(d);if(!i)return"";
+  const r=i.row,use=r?`${i18n("Занято")}: ${r.used} ${i18n("из")} ${licTot(r.cap==null?Infinity:r.cap)}`:i.wait?i18n("Загрузка…"):"";
+  const go=licPageOn()?`<button type="button" class="lk lk-act" ${onEv("click",["dwLicGo",`${d.id}`])}>${i18n("Открыть лицензии")}</button>`:"";
+  return(no?`<div class="nt err" role="status" data-dw-lic-no>${i18n("Нет свободной лицензии «{функция}», поэтому детектор не работает. Чтобы детектор работал, освободить лицензию или добавить ключ.").replace("{функция}",escHtml(i18n(i.name)))}</div>`:"")
+    +`<p class="dw-lic" data-dw-lic><span class="dw-lic-t"><span class="sub">${i18n("Лицензия")}</span> <b>${escHtml(i18n(i.name))}</b>${use?` · ${use}`:""}</span>${go}</p>`;
+}
+// Переход на страницу «Лицензии» домена детектора (правило «Моргание при переходе по ссылке»): моргают заголовок,
+// пункт «Лицензии» меню опций и карточка ключа домена (licGoKey прокручивает к ней)
+function dwLicGo(id){
+  const d=detNodeOf(id);if(!d)return;
+  const dom=nodeDomainId(d),key=LIC_KEYS.find(k=>k.api.domainIds.includes(dom));
+  licGoAll(dom,key?.id);
+  if(licPageOn())accFlash(()=>[...document.querySelectorAll('#main .hd h1, [data-go="opt:lic"]')]);
 }
 // ── План и «Применить»: как у карточки объекта (cardFootHtml → cardPlanOpen → очередь) ──
 const DW_DIR_RU={ab:"A → B",ba:"B → A",both:"В обе стороны"};
@@ -1375,7 +1390,6 @@ function dwBarHtml(){
   return`<span class="dw-live">${dw.freeze?`${lu("pause",12)}${i18n("Стоп-кадр")}`:`<i class="dw-rec"></i>${i18n("Живое видео")}`}</span><b data-dw-clock>${dwClock(dw.T)}</b>`;
 }
 function dwPer(v){dw.per=+v;dw.shown=-1;dwPv("cmp")}
-function dwTsp(v){dw.tsp=+v;gear()}
 function dwSet(id,key,v,el){
   const c=dwC(detNodeOf(id));if(v===""||v==null)return;v=+v;if(!Number.isFinite(v))return;
   // Целые — все значения, кроме долей кадра (размер объекта и ширина номера)
@@ -1453,9 +1467,10 @@ function dwPtsOf(c,kd,id){
 function dwCalOn(d){return!!d&&!d.builtin&&dwKindOf(d)==="lpr"&&dwHas(d,"speedCalibArea")}
 // Кнопка панели «Нарисовать» (bar) включает и выключает рисование, как другие кнопки панели; кнопка в «Тонкой настройке» начинает заново
 function dwCalDraw(id,bar){const d=detNodeOf(id);if(!dwCalOn(d)||dwRoRefuse(id))return;if(bar&&dw.tool==="cal"){dw.tool=null;dw.poly=null;gear();return}dw.sel=null;dw.pt=null;dw.tool="cal";dw.poly={type:"cal",pts:[]};gear()}
-// Esc отменяет рисование — слой ESC_LAYERS после диалогов и всплывающих окон: открытый диалог закрывается первым
+// Esc отменяет рисование — слой ESC_LAYERS после диалогов и всплывающих окон (до сужения дерева, pr 1600):
+// открытый диалог закрывается первым
 const DW_ESC={is:()=>!!dwRoot()&&!!(dw.poly||dw.tool),off(){dw.poly=null;dw.tool=null;gear()}};
-{const i=ESC_LAYERS.findIndex(x=>String(x.is).includes("treeQ"));ESC_LAYERS.splice(i<0?ESC_LAYERS.length:i,0,DW_ESC)}
+onStart(()=>escLayerAdd(1550,DW_ESC));
 // Открыт слой выше окна детектора (диалог, меню, список): клавиши окна молчат
 function dwLayerAbove(){const i=ESC_LAYERS.indexOf(DW_ESC);return ESC_LAYERS.slice(0,i).some(x=>{try{return x.is()}catch(err){return false}})}
 // ── Срез «Детекторы»: главный объект — детектор ──────────────────────────────
@@ -1487,7 +1502,7 @@ function detListOn(){return app==="hw"&&slice==="det"&&["domain","server","unall
 function detEnter(){
   dl.kind=null;
   if(handOf(find(sel)?.n,"det"))return;
-  const d=scopedDomains()[0];if(d)sel=d.id;
+  const d=scopedDomains()[0];if(d)selSet(d.id);
 }
 function detRows(){
   const out=[],seen=new Set();
@@ -1568,7 +1583,7 @@ function detBackSet(v){detBackCam=v}
 function detSrvAdd(id){if(sel!==id)pick(id);openW("detsrv")}
 function detOpen(id,back){
   detBackCam=back||null;
-  hwJumpFlash=true;pick(id);hwJumpFlash=false;
+  hwJumpFlashSet(true);pick(id);hwJumpFlashSet(false);
 }
 function detFromCam(id){detOpen(id,find(id)?.p?.id)}
 // Камера в дереве стоит в каждой своей папке: строка без контекста не подсвечивается
@@ -1576,11 +1591,11 @@ function camTreeCtx(id){
   const own=treeFoldersOf(id),fd=own.find(x=>x.id===selFolder)||own[0];
   return group()==="folder"&&fd?"f:"+fd.id:null;
 }
-function detToCam(id){hwJumpFlash=true;pick(id,{tab:"det",ctx:camTreeCtx(id)});hwJumpFlash=false}
+function detToCam(id){hwJumpFlashSet(true);pick(id,{tab:"det",ctx:camTreeCtx(id)});hwJumpFlashSet(false)}
 // В узкой колонке — одно состояние, самое важное
 function detStateWord(d){
   const st=nodeStatus(d);
-  return i18n(st.license?"Лицензия":st.off||d.enabled===false?"Выключен":st.nosignal?"Нет сигнала":"Работает");
+  return i18n(st.license||licDetNo(d)?"Лицензия":st.off||d.enabled===false?"Выключен":st.nosignal?"Нет сигнала":"Работает");
 }
 function detStateHtml(d){return`<span class="bd ${detStateWord(d)===i18n("Работает")?"":"off"}">${detStateWord(d)}</span>`}
 // Раскрытые детекторы списка: под строкой детектора — строки его поддетекторов
@@ -1590,7 +1605,7 @@ function detSubToggle(id){
   if(dl.subOpen.has(id))dl.subOpen.delete(id);else{dl.subOpen.add(id);dl.subJust=id;dwSubsEnsure(id).then(()=>{if(slice==="det"&&detListOn())gear()})}
   gear();setTimeout(()=>{if(dl.subJust===id)dl.subJust=null},400);
 }
-function detSubOpen(did,sid){hwJumpFlash=true;dwSubPick(did,sid);dw.subFlash=true;hwJumpFlash=false}
+function detSubOpen(did,sid){hwJumpFlashSet(true);dwSubPick(did,sid);dw.subFlash=true;hwJumpFlashSet(false)}
 function detSubRowsHtml(d){
   const subs=dwSubUnits(d);
   if(!subs.length)return`<tr class="gtbl-r dl-r dl-sr"><td class="lan-chk"></td><td colspan="${detCols().length}"><span class="dl-sr-in sub">${i18n(d._more===false?"Поддетекторов нет":"Загрузка…")}</span></td></tr>`;
@@ -1648,16 +1663,16 @@ function detKindIds(k){
 // Галочка вида — как галочка папки: отмечает всё, что под ней.
 function detKindChk(k){
   const ids=detKindIds(k);if(!ids.length){toast("Здесь нечего отметить");return}
-  if(!selMode){treeSel.clear();treeAnchor=null}
-  selMode=true;
+  if(!selMode){treeSel.clear();treeAnchorSet(null)}
+  selModeSet(true);
   const all=ids.every(id=>treeSel.has(id));
   ids.forEach(id=>{if(all)treeSel.delete(id);else treeSel.add(id,null)});
   if(k&&!all)open.add("detk:"+k);
-  treeAnchor=ids[0];
+  treeAnchorSet(ids[0]);
   afterSelChange(all?null:ids[0]);
 }
 function detKindPick(k){
-  dl.kind=k;bulkPeek=bulkActive();
+  dl.kind=k;bulkPeekSet(bulkActive());
   const d=scopedDomains()[0];
   if(d&&!handOf(find(sel)?.n,"domain"))pick(d.id);else paint();
 }
@@ -1683,3 +1698,71 @@ function treeDetKinds(){
     return`<div class="n srv ${detListOn()&&dl.kind===k?"on":""}" style="--l:0" data-detk="${escHtml(k)}" data-tid="${escHtml(key)}">${treeChevron(key,"node",true,op)}<span class="nm">${hlText(k,q)}</span>${treeTail({cnt:treeCntHtml(list.length),rowAct:" "})}</div>${kids}`;
   }).join("");
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({detFacet,detFacetClear,detFacetMore,detFromCam,detKindPick,detOpen,detSort,detSrvAdd,detSubOpen,detSubToggle,
+  detToCam,dwApply,dwArcGoKeep,dwArcSet,dwCalDraw,dwClass,dwDir,dwFineNum,dwFineQuad,dwFineRng,dwFineSet,dwFineSw,
+  dwFineToggle,dwFineWh,dwFocusHov,dwLicGo,dwPer,dwPlan,dwPtabSet,dwPv,dwRevert,dwSet,dwSubBack,dwSubCreate,dwSubDel,
+  dwSubMenu,dwSubOn,dwSubPick,dwSubTreeDel,dwSubTreeOn,lstKindSet,lstPick});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,DET_SRV_KINDS,detSrvObj,domainFilterSet,group,i18n,ic,locName,lu,onEv,onReg,onStart,open,searchMatchCache,
+  sel,selFolder,selSet,slice,sysSet,tabSet,treeAnchorSet,treeMatchCache,treeSel,TW_OPEN,TW_SHUT,WIZ,
+  WIZ_KIND_TEXT} from "./boot.js";
+import {API,can,cardFns,DET_AK_CLASH,DET_KIND_CODE,domains,handOf,hwApplySchema,hwVer,kindCan,kindHasProp,KINDS,
+  kindToCreate,LIM,nodeKind,opItems,opTarget,profileKinds,servers,unitsAll} from "./data-kinds.js";
+import {hwAddRow,hwAddUnits,hwEnsure,hwFullAll,KIND_PROFILES,kindFieldOff,nodeFieldOff,pfa,problemText,profHideSet,
+  profileVer,profileVerCmp,treeHidQUp} from "./schema-forms.js";
+import {detServerId,DEVICE_DOMAIN,nodeDomainId,scopedDomains,treeFoldersOf} from "./system-model.js";
+import {cam,domainOf,find,kids,srv,walkAll} from "./automation-server.js";
+import {cardApply,cardDiff,cardDraft,cardFootRefresh,cardRestore} from "./drafts.js";
+import {matchesStatus,nodeStatus} from "./net-poll.js";
+import {aside,askConfirm,closeTreeCtx,ESC_LAYERS,escHtml,escLayerAdd,goApp,hasActiveFilters,hlText,mainHd,qval,
+  renderDomainMenu,setD,toast,walkSliceObjects} from "./nav-toasts.js";
+import {fs,hwJumpFlashSet,pick,renderTree,renderTreeSoon,sliceCntPaint,treeTail} from "./tree.js";
+import {rowOn,treeChevron,treeCntHtml,treeExpandMeta,treeRowPick,treeStatusSlot} from "./tree-rows.js";
+import {tctxDanger,tctxItem,tctxSep} from "./tree-menu.js";
+import {card} from "./export-template.js";
+import {detSliceHit,dwSubLite,dwTreeDet,folderDeviceIds,found} from "./tree-slices.js";
+import {gear} from "./card-tabs.js";
+import {pageLast,pageNo,pagerHtml,pageSize,pgAvg,plural} from "./pager.js";
+import {listCard,listQ,listSearchHtml} from "./tables.js";
+import {detKindText,detNodeOf,detOption,fl} from "./folders.js";
+import {dc,DC_V,dcPeek,dcVirtBase,dcVirtModel,dcVirtRoot,dcVirtSoon} from "./detector-wizard.js";
+import {camStreams,expTimeText} from "./video.js";
+import {licGoAll,licPageOn} from "./server-props.js";
+import {ruleIdxDrop} from "./rules.js";
+import {accFlash} from "./access-roles.js";
+import {optVal,SETTINGS} from "./access-groups.js";
+import {LIC_KEYS,licDetInfo,licDetNo,licTot,optText} from "./system-pages.js";
+import {combo,COMBO_MAX,comboRender} from "./combo.js";
+import {openW} from "./add-wizard.js";
+import {paint} from "./paint.js";
+import {afterSelChange,blockedId,bulkActive,bulkPeekCrumbHtml,bulkPeekSet,busyRefuse,navMark,rcMark,rcShow,selMode,
+  selModeSet,tsBanner,tsChk,tsHead,tsOn} from "./shell.js";
+import {bulkScopeFlip,bulkScopeSnap,mkOp,modelOf,openBulkModal,serverNameOf} from "./bulk-ops.js";
+import {bq} from "./assistant.js";
+import {apiQueue,cardApiItems,cp,opKey,pendingDelHas,removeToastAction,toastAction} from "./queue.js";
+export {camTreeCtx,detAll,detBackCam,detBackSet,detCols,detEnter,detF,detFacet,detFacetClear,detFacetMore,
+  detFacetPaint,detFound,detFromCam,detKindChk,detKindIds,detKindLabel,detKindPick,detListHtml,detListOn,detLoad,
+  detLoadState,detNeedsLine,detOpen,detPlaceText,detRowHtml,detRows,detScope,detSort,detSorted,detSortKey,detSrvAdd,
+  detStateHtml,detStateWord,detSubOpen,detSubRowsHtml,detSubToggle,detToCam,detZoneText,dl,DL_COL,DL_DIMS,DL_SORT,dw,
+  DW_ALL,DW_ARC_F,DW_ARC_K,DW_CLS,DW_CODES,DW_DIR_RU,DW_ESC,DW_FINE,DW_FINE_KEY,DW_KINDS,DW_PIX,DW_PMAX,DW_SIZE,
+  DW_SRV,DW_SUB_OK,DW_SUBC,DW_SUBH,DW_SUBK,DW_SUBN,DW_SUBP,DW_T,DW_T0,DW_UI,DW_X,DW_Y,dwApply,dwArcDays,dwArcDomain,
+  dwArcGoKeep,dwArcHas,dwArcHtml,dwArcOf,dwArcSet,dwArcSw,dwAreaName,dwAt,dwBarHtml,dwBusy,dwC,dwCalDraw,dwCalOn,
+  dwCardRows,dwChanged,dwChecks,dwChips,dwClass,dwClock,dwClone,dwCls,dwCmpData,dwCmpHtml,dwCmpStripHtml,dwCopy,
+  dwCross,dwD,dwDetProps,dwDiffRows,dwDir,dwDirHtml,dwDirOk,dwDur,dwEval,dwFail,dwFineChanged,dwFineCount,
+  dwFineCountPaint,dwFineFieldHtml,dwFineGet,dwFineHtml,dwFineList,dwFineNum,dwFineOpenGet,dwFinePut,dwFineQuad,
+  dwFineRng,dwFineSet,dwFineSw,dwFineText,dwFineToggle,dwFineWh,dwFireColor,dwFireLabel,dwFiresIn,dwFocusHov,
+  dwFocusKey,dwFootHtml,dwFromUnit,dwGeoSvg,dwHas,dwHasSubs,dwHdSvg,dwHelp,dwHidden,dwIn,dwKindOf,dwLayerAbove,
+  dwLicGo,dwLicHtml,dwLineSvg,dwListsText,dwLoaded,dwMasked,dwMidSvg,dwNoFrame,dwNoMax,dwNoMin,dwNum,dwObjFires,
+  dwObjSvg,dwP,dwPaintGeo,dwPaintObj,dwPer,dwPlan,dwPolyOf,dwPolySvg,dwPrevHtml,dwPropsPatch,dwPtab,dwPtabSet,dwPtsOf,
+  dwPv,dwPwText,dwRange,dwRebase,dwRefresh,dwRevert,dwRng,dwRoot,dwRoRefuse,dwRun,dwSaved,dwScene,dwSceneCache,
+  dwSceneInner,dwSceneSvg,dwSec,dwSensDef,dwSensUi,dwSet,dwSide,dwSig,dwSilSvg,dwSizeHtml,dwSoon,dwStateHtml,dwSteps,
+  dwStripHtml,dwSubBack,dwSubCreate,dwSubCtx,dwSubDel,dwSubFromUnit,dwSubHost,dwSubMenu,dwSubNew,dwSubOf,dwSubOkKey,
+  dwSubOkLoad,dwSubOkOf,dwSubOn,dwSubPick,dwSubProps,dwSubsEnsure,dwSubsOk,dwSubStep,dwSubToolDrop,dwSubTreeDel,
+  dwSubTreeOn,dwSubUnits,dwSubX,dwSync,dwThumb,dwVcProps,dwVcSec,dwWhenList,dwWhy,dwXY,facetHit,facetRowsHtml,
+  isSubdetKind,listsTabHtml,LST_COMBO_MS,LST_KINDS,LST_LAT,LST_PL,LST_SRC,LST_T,lstById,lstComboFetch,lstComboRows,
+  lstCount,lstEnsure,lstEnt,lstEntGet,lstEntLast,lstEntNm,lstEntOne,lstEntPath,lstEntriesCard,lstEntriesSrv,lstEntRow,
+  lstEntryOpts,lstEntText,lstKindOfDet,lstKindSet,lstNum,lstOf,lstOn,lstPick,lstPlateKeys,lstRowHtml,lstStore,
+  lstUsers,lstWhen,META_BASE,META_DEF,META_DRAFT,META_LBL,META_UNIT,metaDiffRows,metaDrop,metaPatch,metaQs,metaRebase,
+  metaSaved,metaVal,nn,NN_FILES,NN_PROC,NN_STDK,nnBase,nnCommit,nnD,nnDiffRows,nnFile,nnInit,nnPickText,nnProblem,
+  nnProcName,nnRevert,nnS,nnSlotOf,recExtList,recExtName,scopeBlockHtml,treeDetKinds};

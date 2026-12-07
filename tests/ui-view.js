@@ -2,6 +2,7 @@
    шкала с головой в центре (масштаб, перетаскивание, дочитывание), панель на кадре (пауза, ±10 с, кадры, скорость, звук), клавиши,
    справка, календарь записи, экспорт одной группой, куски по 60 с, переход к моменту, недоступное словами, удержания, отметки, «Закрепить». Куски подставные: события элемента видео
    задаёт сценарий, в виртуальном времени файл не играет. Настоящей мышью и с кадрами — tools/check_live.py. */
+with (appScope) {
 UiCheck(async ({ ok, until, sleep, confirmWith }) => {
   const stub = window.ConsolemWhepStub;
   const q = (s) => document.getElementById("main").querySelector(s);
@@ -63,7 +64,7 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
     ok(cvOnVidHtml(Object.assign({}, ptzCam, { direct: false })) === "", "за NAT поворота по кадру нет");
     await open(cam, "view");
     await until(() => lv.tl && !lv.tl.busy);
-  } else ok(true, "у набора нет PTZ-камеры на связи");
+  } else ok(false, "у набора нет PTZ-камеры на связи");
   API.put = put0;
 
   // Лента и титры: журнал при старте, дальше поток
@@ -328,7 +329,7 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
     vwSeekTo(lv, gapMs);
     ok(lv.tl.vc === nx.startMs, "разрыв: запись с начала следующей");
     ok(await until(() => lv.pb?.piece && lv.pb.piece.to > nx.startMs), "разрыв: кусок следующей записи");
-  } else ok(true, "в наборе нет разрыва в записи");
+  } else ok(false, "в наборе нет разрыва в записи");
 
   // Календарь: сутки с записью отмечены, будущие выбрать нельзя; выбор суток — запись с начала суток
   vwCalToggle();
@@ -459,3 +460,4 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
   goTab("gen");
   ok(!lv, "уход с закладки");
 });
+}

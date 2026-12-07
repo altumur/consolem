@@ -5,8 +5,8 @@
    сервер домена без связи — ошибка с именем сервера, затем файл ключа; серийный номер — unknownSerial и номер, который уже есть.
    Домены и лимиты — одним PATCH с «Отменить»; снятие домена и удаление ключа — с «Отменить»; «Сохранить файл ключа» в диалоге.
    Запуск — tools/check_ui.py --page <файл> tests/ui-klyuchi-licenzij.js */
+with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
-  if (typeof licKeysLoad !== "function") { ok(true, "страницы ключей через API на этой странице нет: проверять нечего"); return; }
   const D = (n) => `1000000${n}-0000-4000-8000-000000000000`;
   const di = (n) => domains.findIndex((d) => d.id === D(n));
   const main = () => document.getElementById("main")?.textContent || "";
@@ -210,3 +210,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   document.querySelector("#ttu-licdel .ttu-act").click();
   ok(await until(() => { const k = key((x) => x.serial === "AX-STA-2026-0002"); return k && k.dom.includes(di(4)); }), "«Отменить» — ключ тем же номером снова, Домен 4 на нём");
 });
+}

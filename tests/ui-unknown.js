@@ -1,6 +1,7 @@
 /* Сценарии интерфейса: объект незнакомого вида (test.unknown, security_controller/*) — без кода под вид. Дерево, карточка
    и мастер по схеме вида из /kinds, план правки, ошибка по указателю, команды, удаление с вводом числа, kinds.changed при
    черновике, страница плагина, поиск по полям x-search и чип вида. Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
   const main = () => document.getElementById("main");
   const sf = (name) => main().querySelector(`[data-sf="${name}"]`);
@@ -345,3 +346,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
     setSlice("all");
   }
 });
+}

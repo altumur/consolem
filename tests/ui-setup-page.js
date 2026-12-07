@@ -6,15 +6,11 @@
    Правка и «Применить»: change в черновике карточки, invalid, flush перед планом, applied, errors, revert, draft, только просмотр.
    Страница: index.html (из прототипа 80). Режим сравнения есть только в прототипе index_80_svoya-stranica.html:
    его шаги идут только там. На странице без своей страницы подсистемы сценарию проверять нечего. */
+with (appScope) {
 UiCheck(async ({ ok, until, sleep }) => {
   // Своя страница подсистемы есть в index.html (из прототипа 80): на нём её отсутствие — отказ. Пропуск — только у прототипа
   // без этой функции. Прототип узнаём по имени его файла английских текстов (assets/i18n-en-NN.js): check_ui.py и
   // самопроверка открывают страницу под другим именем
-  const protoFile = [...document.querySelectorAll("script[src]")].map((x) => x.getAttribute("src")).find((x) => /i18n-en-\d+\.js$/.test(x));
-  if (typeof suiOn !== "function") {
-    ok(!!protoFile, protoFile ? "своей страницы подсистемы в прототипе (" + protoFile + ") нет: проверять нечего" : "своей страницы подсистемы нет, а в index.html она должна быть");
-    return;
-  }
   const SUI_KIND = "security_controller/KEYPAD";
   const SUI_UNIT = "30000306-0000-4000-8000-000000000000";
   const SUI_TEST_PAGE = "api/plugins/security_controller/setup/index.html";
@@ -337,93 +333,7 @@ UiCheck(async ({ ok, until, sleep }) => {
           await until(() => !cardDiff().length && sent.at(-1).type === "revert");
         }
 
-        // Режим сравнения (задача 9): переключатель «Свой / Общие» и строка покрытия полей. Он есть только в прототипе 80
-        // (решение владельца О6), в index.html его не переносят. Прототип 80 узнаём по его файлу английских текстов
-        if (!!document.querySelector('script[src$="i18n-en-80.js"]') || typeof cmpSet === "function") {
-          const cover = () => main().querySelector("[data-cover]");
-          try {
-            const c = suiCoverOf(un());
-            ok(JSON.stringify(c.missing) === '["lock_after_tries"]' && !c.extra.length && /4 из 5/.test(cover()?.textContent || ""),
-              "покрытие страницы: 4 из 5, не показан lock_after_tries — " + JSON.stringify(c) + " / " + (cover()?.textContent || "нет строки"));
-            // Строка покрытия — целое предложение одним ключом i18n, с точкой внутри ключа: склонение не зависит от числа
-            {
-              const want = i18n("Свой экран показывает полей вида: {n} из {m}.").replace("{n}", "4").replace("{m}", "5");
-              ok(cover()?.querySelector(".cmp-row > span")?.textContent === want, "строка покрытия — «" + want + "»: " + (cover()?.querySelector(".cmp-row > span")?.textContent || "нет строки"));
-            }
-            // Раскрытие списка «Нет на своём экране»: строка остаётся, список виден, aria-expanded
-            const tg = cover()?.querySelector("[data-cover-toggle]");
-            tg?.click();
-            ok(!!tg && cover()?.classList.contains("open") && tg.getAttribute("aria-expanded") === "true" && /lock_after_tries|Блокировать после попыток/.test(cover().querySelector("[data-cover-list]")?.textContent || ""),
-              "раскрытие: список полей, которых нет на своём экране");
-            suiCoverToggle();
-            ok(!cover()?.classList.contains("open"), "второе нажатие сворачивает список");
-            suiFrame.fields = ["/properties/code_length", "/properties/nope"]; gear();
-            ok(JSON.stringify(suiCoverOf(un()).extra) === '["nope"]' && /ошибка описания/.test(main().textContent) && !!cover()?.querySelector("[data-cover-extra]"), "поле вне схемы — отдельной строкой");
-            suiFrame.fields = null; gear();
-            ok(suiCoverOf(un()).own === null && /Страница не сообщила свои поля/.test(main().textContent), "без ready.fields — строка об этом");
-            suiFrame.fields = ["/properties/code_length", "/properties/display_text", "/properties/backlight", "/properties/beep"]; gear();
-            // Переключатель — справа перед «Ещё», только у объекта со своим экраном
-            const tuu = (await API.get("/units", { kind: "test.unknown", limit: 1 })).items[0];
-            ok(!!tuu, "есть объект test.unknown");
-            const sw = main().querySelector("[data-cmp]"), more = [...main().querySelectorAll("button[aria-haspopup=menu]")].pop();
-            ok(!!sw && sw.getAttribute("role") === "radiogroup" && !!more && !!(sw.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING) && sw.nextElementSibling === more,
-              "переключатель «Свой / Общие» стоит перед «Ещё»");
-            ok(sw.querySelector('[aria-checked="true"]')?.textContent === i18n("Свой") && sw.querySelector('[aria-checked="true"]').tabIndex === 0 && sw.querySelector('[aria-checked="false"]').tabIndex === -1, "по умолчанию — «Свой», в порядке Tab только отмеченная кнопка");
-            // Стрелки в переключателе (role radiogroup): вправо — «Общие», влево — «Свой», фокус на отмеченной кнопке
-            sw.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
-            ok(await until(() => cmpGeneral === true && !slot() && document.activeElement?.getAttribute("aria-checked") === "true" && document.activeElement.textContent === i18n("Общие")) && sel === SUI_UNIT, "стрелка вправо — «Общие», фокус на ней, выбор в дереве тот же");
-            main().querySelector("[data-cmp]").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
-            ok(await until(() => cmpGeneral === false && !!slot() && document.activeElement?.textContent === i18n("Свой")) && sel === SUI_UNIT, "стрелка влево — «Свой», выбор в дереве тот же");
-            const elC = suiFrame.el;
-            cmpSet(true);
-            ok(localStorage.getItem("consolem.cmpGeneral") === "1" && cmpGeneral === true && await until(() => !!main().querySelector("[data-schema-card]")) && !slot() &&
-              dockOff() && suiFrame?.el === elC, "«Общие» — форма по схеме, рамка скрыта, выбор запомнен");
-            ok(/4 из 5/.test(cover()?.textContent || "") && main().querySelector('[data-cmp] [aria-checked="true"]')?.textContent === i18n("Общие"), "«Общие»: строка покрытия над формой, отмечено «Общие»");
-            // «Вернуться к настройке» в режиме «Общие» возвращает «Свой»
-            formAllSet(false);
-            ok(cmpGeneral === false && localStorage.getItem("consolem.cmpGeneral") === "0" && await until(() => !!slot()), "«Вернуться к настройке» — снова «Свой»");
-            cmpSet(true);
-            await until(() => !slot());
-            // Камера — ручной экран: покрытие по профилям вида; «Общие» перекрывает выбор «Все параметры» у вида
-            await open(cam);
-            await hwFull(cam).catch(() => {});
-            gear();
-            const cn = find(cam).n;
-            ok(JSON.stringify(suiCoverOf(cn).missing) === JSON.stringify(kindExtraProps("camera")) && JSON.stringify(suiCoverOf(cn).own) === JSON.stringify(handScreenFields("camera")),
-              "покрытие ручного экрана — по профилям вида");
-            ok(cardFormAll(cn) === true && await until(() => !!main().querySelector("[data-base-head]")) && !!cover(), "камера в режиме «Общие» — базовая форма и строка покрытия");
-            // Правка базовой формы: «Свой» не включается, уведомление называет причину
-            const f0 = Object.keys(KINDS.get("camera").schema.properties)[0];
-            cn.xprops = { [f0]: { cmpTest: 1 } };
-            cmpSet(false);
-            ok(cmpGeneral === true && localStorage.getItem("consolem.cmpGeneral") === "1" && (document.getElementById("tt")?.textContent || "").includes(i18n(FORM_BACK_WHY)),
-              "правка в базовой форме — «Свой» не включается, уведомление «" + i18n(FORM_BACK_WHY) + "»");
-            cn.xprops = {}; cardReset();
-            // Строка покрытия у ручного экрана — только на первой вкладке
-            cmpSet(false);
-            {
-              const ts = tabsFor(cn);
-              tabGo(ts[0][0]);
-              ok(ts.length > 1 && await until(() => tab === ts[0][0] && !!cover()), "камера «Свой», первая вкладка («" + ts[0][1] + "») — строка покрытия есть");
-              tabGo(ts[1][0]);
-              ok(await until(() => tab === ts[1][0] && !!main().querySelector("[data-cmp]")) && !cover(), "вторая вкладка («" + ts[1][1] + "») — строки покрытия нет");
-              tabGo(ts[0][0]);
-            }
-            cmpSet(true);
-            await open(tuu.uid);
-            ok(await until(() => !!main().querySelector("[data-schema-card]")) && !cmpSwitchHtml(find(tuu.uid).n) && !main().querySelector("[data-cmp]") && !cover(),
-              "переключатель и строка покрытия — только у объекта со своим экраном");
-            // Выбор держится после перезагрузки: значение при старте — из localStorage
-            ok(localStorage.getItem(CMP_KEY) === "1", "выбор лежит в localStorage под ключом " + CMP_KEY);
-            cmpSet(false);
-            ok(localStorage.getItem("consolem.cmpGeneral") === "0" && !cardFormAll(cn) && !cardFormAll(un()), "«Свой» — снова свой экран и страница");
-          } finally {
-            if (typeof cmpSet === "function") cmpGeneral = false;
-            localStorage.removeItem("consolem.cmpGeneral");
-          }
-          await open(SUI_UNIT);
-          ok(await until(() => suiFrame?.state === "ready" && !!slot(), 15000), "назад к «Клавиатуре»: страница прислала ready");
-        } else ok(!document.querySelector("[data-cmp],[data-cover]") && typeof cmpSet === "undefined" && typeof suiCoverOf === "undefined", "режима сравнения на этой странице нет: ни переключателя, ни строки покрытия, ни cmpSet");
+        ok(!document.querySelector("[data-cmp],[data-cover]"), "режима сравнения на этой странице нет: ни переключателя, ни строки покрытия");
       } finally {
         console.warn = realWarn;
       }
@@ -643,3 +553,4 @@ UiCheck(async ({ ok, until, sleep }) => {
     suiPost = realPost;
   }
 });
+}

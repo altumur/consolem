@@ -26,6 +26,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { inScope, SCOPE } from "./page_eval.mjs";
 
 // ── Пределы, мс ────────────────────────────────────────────────────────────
 // Цель после починки, по мерке «интерфейс отвечает»: столько оператор ждёт, не теряя нити. Откуда числа:
@@ -513,10 +514,13 @@ const INSTR = `(() => {
     if (!T || !k || !k.inputAt) return "нет ввода";
     return (T.box === "tree" ? P.mutTree : P.mutMain) > k.inputAt || "не перерисовано после последней буквы";
   };
-  P.watch = (code) => { P.exp = code ? (0, eval)(code) : null; P.okAt = 0; P.why = ""; };
-  P.typeBegin = (field, applied, box) => { P.typing = { field, applied: (0, eval)("(()=>(" + applied + "))"), box }; P.inputs = 0; P.keys = []; };
+  // Код шага и ожидания — непрямой eval (глобальная область, без имён замера) и в мосте имён набора: у ES-модулей имена
+  // набора не глобальные, а «with» вокруг замера (inScope) непрямой eval не видит
+  const inSc = (code) => "with (" + ${JSON.stringify(SCOPE)} + ") {\\n" + code + "\\n}";
+  P.watch = (code) => { P.exp = code ? (0, eval)(inSc(code)) : null; P.okAt = 0; P.why = ""; };
+  P.typeBegin = (field, applied, box) => { P.typing = { field, applied: (0, eval)(inSc("(()=>(" + applied + "))")), box }; P.inputs = 0; P.keys = []; };
   P.begin = () => { P.t0 = now(); P.act = P.t0; P.lt0 = P.lt.length; P.reqs0 = P.reqs; P.log = []; P.err = null; P.okAt = 0; return P.t0; };
-  P.run = (code) => new Promise((res) => setTimeout(() => { P.begin(); try { (0, eval)(code); } catch (e) { P.err = String((e && e.message) || e); } touch(now()); res(P.err); }, 0));
+  P.run = (code) => new Promise((res) => setTimeout(() => { P.begin(); try { (0, eval)(inSc(code)); } catch (e) { P.err = String((e && e.message) || e); } touch(now()); res(P.err); }, 0));
   P.poll = () => { const t = now(), ok = !!P.okAt && check(); P.self += now() - t; return { idle: t - P.act, ok, why: P.why, now: now(), self: P.self }; };
   P.frameAfter = (t) => { const f = P.frames.find((x) => x[0] >= t && x[1]); return f ? f[1] : t; };
   // Последнее изменение разметки в (a, b] — где кончилась короткая работа, которую видно только по занятости
@@ -625,7 +629,7 @@ function send(s, method, params = {}, ms = TIMEOUT_MS) {
   });
 }
 async function ev(s, expr, ms) {
-  const r = await send(s, "Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true }, ms);
+  const r = await send(s, "Runtime.evaluate", { expression: inScope(expr), awaitPromise: true, returnByValue: true }, ms);
   if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception?.description || r.exceptionDetails.text || "").split("\n")[0]);
   return r.result.value;
 }
@@ -864,7 +868,7 @@ async function calibrate(s) {
 // Страница, старт до «тихо». measure — вернуть итог старта
 async function openPage(s, measure) {
   await send(s, "Page.enable");
-  s.scriptId = (await send(s, "Page.addScriptToEvaluateOnNewDocument", { source: INSTR })).identifier;
+  s.scriptId = (await send(s, "Page.addScriptToEvaluateOnNewDocument", { source: inScope(INSTR) })).identifier;
   const url = "file://" + path.join(ROOT, PAGE) + (FIXTURE ? "?fixture=" + encodeURIComponent(FIXTURE) : "");
   const td0 = { td: await taskMs(s), self: 0 };
   await send(s, "Page.navigate", { url });

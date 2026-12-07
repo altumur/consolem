@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Карточка детектора (vms.detector/1, vms.subdetector/1) ──
 // Ручной экран «det»: тело карточки — окно детектора (каркас, разделитель, фокус, инструменты), панель зон и
 // поддетекторов, файл нейросети, мета-детектор, списки и внешнее распознавание в окне, «Все параметры», мышь и клавиши
@@ -10,7 +9,7 @@ if(document.getElementById("learnRefused"))throw new Error("Учебный ре�
 const DW_SUB_ONLY={operatorControl:["line","enter","dwell"],face:["line","enter","dwell"]};
 function dwSubKinds(k,id){const ok=dwSubOkOf(detNodeOf(id));return DW_SUBK.filter(([x])=>ok?ok.includes(x):DW_SUB_ONLY[k]?DW_SUB_ONLY[k].includes(x):x!=="abandoned"||k==="tracker")}
 // ── Карточка детектора: Карточка ──
-addEventListener("resize",()=>dwRwAria());
+onListen(import.meta.url,window,"resize",()=>dwRwAria());
 // Тело карточки детектора в formBase (ключ base регистрации): окно детектора его камеры
 function detFormBase(n){return detWindowHtml(find(n.id)?.p,n)}
 function detWindowHtml(cam,d){
@@ -287,13 +286,13 @@ function dwAreasHtml(id,k,c){
   return rows+line+empty+`<div class="dw-row">${k!=="linecross"?`<button type="button" class="btn s" ${onEv("click",["dwTool","in"])}>${lu("plus",14)}${i18n("Зона")}</button>`:""}${dwHas(detNodeOf(id),"extraZones")?`<button type="button" class="btn s" ${onEv("click",["dwTool","ex"])}>${lu("plus",14)}${i18n("Исключение")}</button>`:""}${k==="linecross"?`<button type="button" class="btn s" ${onEv("click",["dwTool","line"])}>${c.line?i18n("Нарисовать линию заново"):lu("plus",14)+i18n("Нарисовать линию")}</button>`:""}</div>`;
 }
 // «Изменить размер у детектора»: вкладка «Детектор», прокрутка к разделу «Размер объекта» и вспышка на нём.
-// Вспышка переживает перерисовку окна (flashKeepSet → flashReapply): по http запись детектора по событию потока
+// Вспышка переживает перерисовку окна (flashKeepFor → flashReapply): по http запись детектора по событию потока
 // приходит через доли секунды и заменяет раздел
 function dwSizeGo(){
   dwPtabSet("det");
   const q="#dwRight [data-dw-size-sec]";
   accFlash(()=>{const el=document.querySelector(q);if(el){const r=el.closest(".dw-right");r.scrollTop=el.offsetTop-r.offsetTop-8}return el?[el]:[]},true);
-  flashKeepSet([q]);
+  flashKeepFor([q]);
 }
 function dwSubsHtml(id,k,c){
   const E=dwEval(c,k);
@@ -814,7 +813,7 @@ function dwPtAdd(id,kd,zid){
   dw.pt={b,i:j};gear();
 }
 // Клавиши окна детектора: Enter замыкает многоугольник, Backspace убирает его последнюю точку, Delete удаляет выбранную точку
-addEventListener("keydown",e=>{
+onListen(import.meta.url,window,"keydown",e=>{
   const d=dwRoot()?dwD():null;if(!d||dw.sent[d.id]||!(dw.poly||dw.pt))return;
   const t=e.target,typing=t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
   if(typing||dwLayerAbove())return;
@@ -829,7 +828,7 @@ function detBackIsCam(cam){return slice!=="det"||detBackCam===cam?.id}
 function detBack(){
   const cam=find(sel)?.p;
   if(cam&&detBackIsCam(cam))detToCam(cam.id);
-  else{detBackSet(null);hwJumpFlash=true;detKindPick(dl.kind);hwJumpFlash=false}
+  else{detBackSet(null);hwJumpFlashSet(true);detKindPick(dl.kind);hwJumpFlashSet(false)}
 }
 function detBackHtml(cam){
   if(dz||!cam)return"";
@@ -880,3 +879,51 @@ function detServerNoteHtml(cam,d){
 }
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
 cardRegister("vms.detector/1",{screen:"det",base:detFormBase});
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({detBack,detEnable,detPlace,dwAllGo,dwAreaDel,dwCtx,dwDown,dwDrawOff,dwExtRecSet,dwFocus,dwFocusNav,dwFreeze,
+  dwGripDown,dwGripKey,dwGripReset,dwLay,dwListsFilter,dwListsMark,dwListsMode,dwListsPick,dwListsSw,dwPtAdd,
+  dwPtDelBtn,dwPtPick,dwPtSet,dwSelect,dwSizeGo,dwSubAdd,dwSubClass,dwSubDir,dwSubExDel,dwSubExTool,dwSubFilter,
+  dwSubGrp,dwSubKey,dwSubLost,dwSubMode,dwSubName,dwSubNewOpen,dwSubSel,dwSubSet,dwSubSz,dwSubSzMode,dwSubZoneSel,
+  dwTool,dwUnattOn,dwVcOn,dwVcSet,dwVcSwapBtn,metaFix,metaQ,metaSet,nnBrowsed,nnCheck,nnCurFile,nnPath,nnPickA,nnProc,
+  nnScan,nnSet});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,i18n,locName,lu,onEv,onListen,onReg,sel,slice,TW_OPEN,TW_SHUT} from "../js/boot.js";
+import {can,cardRegister,DET_AK,DET_KIND_RU,detAkClash,detAkClashText,detSrvOf,hwVer,kindHasProp,KINDS,nodeKind,
+  servers,unitAction} from "../js/data-kinds.js";
+import {detUnitSchema,formAllSet,kindFieldOff,pfa,pfw,problemText} from "../js/schema-forms.js";
+import {detServerId,gpuId,nodeDomainId,serverGpu} from "../js/system-model.js";
+import {cam,DET_TYPES,find,refEvents,refLabels} from "../js/automation-server.js";
+import {cardFootRefresh} from "../js/drafts.js";
+import {escHtml,hlText,matchesText,normText,setD,toast} from "../js/nav-toasts.js";
+import {fld,fldRo,hwJumpFlashSet,renderTree,sl} from "../js/tree.js";
+import {gear} from "../js/card-tabs.js";
+import {plural} from "../js/pager.js";
+import {IC_FIND} from "../js/tables.js";
+import {camDetectors,detKindText,detNodeOf,detOption,detTitle} from "../js/folders.js";
+import {detBackCam,detBackSet,detKindPick,detToCam,dl,dw,DW_FINE,DW_KINDS,DW_PMAX,DW_SIZE,DW_SUBC,DW_SUBK,DW_SUBN,
+  DW_SUBP,DW_X,DW_Y,dwArcHtml,dwAreaName,dwBarHtml,dwC,dwChips,dwD,dwDirHtml,dwEval,dwFineHtml,dwFinePut,dwFocusKey,
+  dwGeoSvg,dwHas,dwHasSubs,dwHelp,dwKindOf,dwLayerAbove,dwLoaded,dwNoMax,dwNoMin,dwPaintGeo,dwPaintObj,dwPrevHtml,
+  dwPtab,dwPtabSet,dwPtsOf,dwRefresh,dwRoot,dwRoRefuse,dwSceneSvg,dwSec,dwSensUi,dwSizeHtml,dwSoon,dwStateHtml,
+  dwSubNew,dwSubOf,dwSubOkLoad,dwSubOkOf,dwSubsEnsure,dwSubToolDrop,dwSubUnits,dwSubX,dwWhenList,dwXY,LST_T,lstCount,
+  lstKindOfDet,lstNum,lstOf,lstStore,META_BASE,META_DEF,META_DRAFT,metaRebase,metaSaved,nn,NN_FILES,NN_PROC,NN_STDK,
+  nnBase,nnD,nnFile,nnProblem,nnProcName,nnSlotOf,recExtList,recExtName} from "../js/detectors.js";
+import {dz} from "../js/detector-wizard.js";
+import {camStreams} from "../js/video.js";
+import {chipsHtml} from "../js/server-props.js";
+import {ruleUsersOfId,ruleUsesCardHtml} from "../js/rules.js";
+import {accFlash,flashKeepFor} from "../js/access-roles.js";
+import {spBtn} from "../js/storage.js";
+import {serverNameOf} from "../js/bulk-ops.js";
+export {detBack,detBackHtml,detBackIsCam,detEnable,detFieldsHtml,detFormBase,detPlace,detServerNoteHtml,detWindowHtml,
+  DW_ALL_ONLY,DW_RW_KEY,DW_SUB_ONLY,dwAllCardHtml,dwAllGo,dwAreaDel,dwAreasHtml,dwArToggle,dwCalClose,dwCalCopy,dwCtx,
+  dwDown,dwDrawOff,dwExtRecSecHtml,dwExtRecSet,dwFocus,dwFocusHtml,dwFocusNav,dwFreeze,dwFreezeHtml,dwGripDown,
+  dwGripKey,dwGripReset,dwHintSet,dwHintText,dwHover,dwHoverBind,dwLand,dwLay,dwLayHtml,dwListsFilter,dwListsMark,
+  dwListsMode,dwListsPick,dwListsPickHtml,dwListsSecHtml,dwListsSw,dwLoop,dwLstHit,dwLstQ,dwPanelHtml,dwPolyClick,
+  dwPolyClose,dwPolyUndo,dwPtAdd,dwPtDel,dwPtDelBtn,dwPtIns,dwPtPick,dwPtSet,dwPtsHtml,dwRwAria,dwRwCss,dwRwNow,
+  dwRwSet,dwSelect,dwSizeGo,dwSizeSec,dwStart,dwStubHtml,dwSubAdd,dwSubBodyHtml,dwSubClass,dwSubDir,dwSubExDel,
+  dwSubExOk,dwSubExTool,dwSubFilter,dwSubGrp,dwSubKey,dwSubKinds,dwSubLost,dwSubMode,dwSubName,dwSubNewHtml,
+  dwSubNewOpen,dwSubPf,dwSubSel,dwSubSet,dwSubsHtml,dwSubSizeHtml,dwSubSz,dwSubSzMode,dwSubSzOk,dwSubXId,dwSubZoneSel,
+  dwSubZonesHtml,dwTagHtml,dwTool,dwToolsHtml,dwUnattOn,dwVcAreasHtml,dwVcCountHtml,dwVcNew,dwVcOn,dwVcSet,dwVcSwap,
+  dwVcSwapBtn,dwZKey,dwZoneFocus,faceClashHtml,META_LIM,metaEdit,metaFix,metaNum,metaOf,metaPanelHtml,metaQ,
+  metaQPaint,metaRange,metaSet,metaSw,NN_DIR,nnBrowsed,nnCardHtml,nnCheck,nnCurFile,nnErrHtml,nnField,nnPath,
+  nnPathHtml,nnPickA,nnProc,nnProcHtml,nnScan,nnSecHtml,nnSet,nnSrv,nnStdFile};

@@ -358,6 +358,64 @@
     assert.eq((await get(env, c.uid)).properties.replicaFrom, a.id, "источник на месте");
   }, needs);
 
+  test("replica по запросу (профиль 1.14, B13, F110): replicaOnDemand true — запись ждёт команды, отставания нет; без поля — как раньше; при другом режиме поле не мешает; replicateFrom забирает записи камеры", async () => {
+    const env = await makeEnv();
+    const c = (await env.pages("/units?kind=camera&limit=1000")).find((u) => (u.properties.extraArchives || []).some((x) => x.recordMode === "replica" && x.replicaFrom && x.replicaLagSec != null && x.state === "running" && !x.readOnly));
+    if (!c) return "в наборе нет строки replica из архива с отставанием";
+    const was = c.properties.extraArchives.find((x) => x.recordMode === "replica" && x.replicaFrom && x.replicaLagSec != null);
+    // Тело строки — без полей сервера, как его шлёт консоль
+    const body = (over) => c.properties.extraArchives.filter((x) => !x.readOnly).map((x) => {
+      const r = Object.assign({}, x, x.archiveId === was.archiveId ? over : {});
+      ["state", "reason", "replicaLagSec", "depthDays", "readOnly"].forEach((k) => delete r[k]);
+      return r;
+    });
+    const rowOf = (u) => u.properties.extraArchives.find((x) => x.archiveId === was.archiveId);
+    // Прежний запрос без поля: ответ как раньше
+    const old = await set(env, c, { extraArchives: body({}) });
+    const r0 = rowOf(old);
+    assert.eq(["replicaOnDemand" in r0, r0.state, r0.reason, r0.replicaLagSec], [false, "running", was.reason, was.replicaLagSec], "без поля — постоянная репликация, как раньше");
+    // По запросу: хранится и читается, запись ждёт команды
+    const on = await set(env, old, { extraArchives: body({ replicaOnDemand: true }) });
+    const back = await get(env, c.uid);
+    [rowOf(on), rowOf(back)].forEach((r, i) => {
+      const where = i ? "при чтении" : "в ответе";
+      assert.eq([r.replicaOnDemand, r.state, "replicaLagSec" in r, r.replicaFrom], [true, "waiting", false, was.replicaFrom], `по запросу ${where}: ждёт, отставания нет, источник тот же`);
+      assert.ok(/по запросу/i.test(r.reason || ""), `по запросу ${where}: причина словами`);
+    });
+    // Команда replicateFrom хранилища-цели забирает записи этой камеры из источника, как раньше
+    const res = await env.call("POST", `${U(was.archiveId)}/actions/replicateFrom`, { params: { sourceId: was.replicaFrom, cameraIds: [c.uid] } });
+    assert.status(res, 200, null, "забор по команде");
+    assert.eq([res.body.result.state, res.body.result.cameras], ["done", 1], "забрана камера по запросу");
+    // false — снова постоянная репликация
+    const off = rowOf(await set(env, back, { extraArchives: body({ replicaOnDemand: false }) }));
+    assert.eq([off.replicaOnDemand, off.state, off.replicaLagSec], [false, "running", was.replicaLagSec], "false — постоянно, отставание снова есть");
+    // Другой режим: поле принимается без нового отказа, в ответе его нет (как replicaFrom)
+    const cur = await get(env, c.uid);
+    const always = rowOf(await set(env, cur, { extraArchives: body({ recordMode: "always", replicaOnDemand: true }) }));
+    assert.eq([always.recordMode, "replicaOnDemand" in always, "replicaFrom" in always], ["always", false, false], "режим не replica: поля нет в ответе");
+  }, { needs: ["patchUnit", "runUnitAction", "kind:camera", "action:archive.network/replicateFrom", "prop:camera.replicaOnDemand"], since: "1.14" });
+
+  test("replica по запросу (профиль 1.14): основная запись из другого архива — recordState waiting с причиной, replicaLagSec нет; без поля — как раньше", async () => {
+    const env = await makeEnv();
+    const a = bare && second(bare);
+    if (!a) return "в наборе нет камеры без встроенного хранилища и второго архива";
+    const c = await get(env, bare.id);
+    const [main] = await streams(env, c.uid);
+    const obs = (u) => (u.status || {}).observed || {};
+    const plan = (over) => Object.assign({ extraArchives: [{ archiveId: a.id, recordMode: "always", stream: main }], recordMode: "replica", replicaFrom: a.id }, over);
+    const old = await set(env, c, plan({}));
+    assert.eq(["replicaOnDemand" in old.properties, /по запросу/i.test(obs(old).recordReason || "")], [false, false], "без поля — постоянная репликация, как раньше");
+    const on = await set(env, old, plan({ replicaOnDemand: true }));
+    const back = await get(env, c.uid);
+    const quiet = obs(old).recordState === undefined || obs(old).recordState === "running";
+    [on, back].forEach((u, i) => {
+      const where = i ? "при чтении" : "в ответе";
+      assert.eq(u.properties.replicaOnDemand, true, `поле хранится ${where}`);
+      if (quiet) assert.eq([obs(u).recordState, /по запросу/i.test(obs(u).recordReason || ""), "replicaLagSec" in obs(u)], ["waiting", true, false], `основная запись ждёт команды ${where}`);
+      else assert.eq(obs(u).recordState, obs(old).recordState, `другое состояние сервера главнее ${where}`);
+    });
+  }, { needs: ["patchUnit", "kind:camera", "prop:camera.replicaOnDemand"], since: "1.14" });
+
   test("Режим не replica: источника и отставания в записи нет; поля сервера правка строки не стирает", async () => {
     const env = await makeEnv();
     const c = (await env.pages("/units?kind=camera&limit=1000")).find((u) => (u.properties.extraArchives || []).some((x) => x.replicaLagSec != null && !x.readOnly));

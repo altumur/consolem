@@ -1,5 +1,6 @@
 /* Окно детектора (из прототипа 55): настройки и поддетекторы читаются из объектов детектора и subdet, «Применить» —
    одна операция POST /operations. Запуск: python tools/check_ui.py tests/ui-okno-detektora.js */
+with (appScope) {
 UiCheck(async ({ ok, until, sleep, confirmWith }) => {
   const TRK = "30000027-0001-4000-8000-000000000000"; // трекер объектов, объект вида det: other + analyticsKind tracker
   const SUB_DWELL = "30000027-0011-4000-8000-000000000000";
@@ -217,3 +218,4 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
   const rz = (await uiRec(rc.uid)).zone;
   ok(rz.shape === "polygon" && rz.points.length === 4 && rz.points[0].join() === "0.62,0.22", "на сервере многоугольник с новой точкой");
 });
+}

@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Мультикамерный трекер: источники в черновике карточки (F63) ──
 // Источник — детектор камеры этого сервера. Готов — когда у камеры есть координаты: без них трек не лечь на карту.
 // Карт как объектов в контракте нет, поэтому списка карт и калибровки здесь нет
@@ -200,18 +199,34 @@ async function schemaCreate(){
 // ── Команды объекта: ActionDescriptor из /kinds → POST /units/{uid}/actions/{id} ──
 // Параметры — форма по ActionDescriptor.params; confirm.typeCount — подтверждение вводом числа; итог — по result
 let actd=null;
+function actdSet(v){return actd=v}
 // Действие только для правил (ruleOnly) вызовом не идёт — сервер отвечает 404: кнопки у него нет
 function unitActDesc(uid,id){const n=find(uid)?.n;return(KINDS.get(nodeKind(n))?.actions||[]).find(a=>a.id===id&&!a.ruleOnly)||null}
 function unitActionsHtml(n){
   const disc=discAction(nodeKind(n));
-  const acts=(KINDS.get(nodeKind(n))?.actions||[]).filter(a=>!a.ruleOnly&&a!==disc);
+  // Команда вида (scope без unit) на адресе объекта — 404: у неё своя кнопка ниже (kindActionsHtml)
+  const acts=(KINDS.get(nodeKind(n))?.actions||[]).filter(a=>!a.ruleOnly&&a!==disc&&(a.scope||["unit"]).includes("unit"));
   if(!acts.length||!can("runUnitAction"))return"";
   const btns=acts.map(a=>`<button type="button" class="btn s" data-act="${escHtml(a.id)}" ${n.derived?"disabled":""} ${onEv("click",["unitAct",n.id,a.id])}>${escHtml(textOf(a.label)||a.id)}${a.execution==="longRunning"?` <span class="sub">${i18n("долго")}</span>`:""}</button>`).join(" ");
   return`<div class="card" data-schema-acts><div class="ch">${i18n("Команды")}</div><div class="cb"><div class="hd-act" style="flex-wrap:wrap;gap:6px">${btns}</div></div></div>`;
 }
-function unitAct(uid,id){
-  const a=unitActDesc(uid,id);if(!a)return;
-  actd={uid,id,desc:a,params:sfDefaults(a.params),errs:{}};
+// Команды вида (scope ∋ kind, POST /kinds/{kind}/actions/{id}) в карточке объекта вида (запрос w2c 083741Z, п. 2): объекта
+// в запросе нет, поэтому блок отдельный. Команда, которую вид даёт и объекту, уже есть среди команд объекта
+function kindActionsHtml(n){
+  const kind=nodeKind(n),unitToo=can("runUnitAction");
+  const acts=(KINDS.get(kind)?.actions||[]).filter(a=>!a.ruleOnly&&kindActionOn(kind,a.id)&&!(unitToo&&(a.scope||["unit"]).includes("unit")));
+  if(!acts.length)return"";
+  const btns=acts.map(a=>`<button type="button" class="btn s" data-kact="${escHtml(a.id)}" ${onEv("click",["kindAct",n.id,a.id])}>${escHtml(textOf(a.label)||a.id)}</button>`).join(" ");
+  return`<div class="card" data-schema-kacts><div class="ch">${i18n("Команды вида")}</div><div class="cb"><div class="hd-act" style="flex-wrap:wrap;gap:6px">${btns}</div></div></div>`;
+}
+function kindAct(uid,id){
+  const n=find(uid)?.n,kind=nodeKind(n);if(!n||!kindActionOn(kind,id))return;
+  unitActStart(uid,id,KINDS.get(kind).actions.find(a=>a.id===id),kind);
+}
+function unitAct(uid,id){const a=unitActDesc(uid,id);if(a)unitActStart(uid,id,a,null)}
+// kind — команда вида: заголовок называет вид, запрос идёт на адрес вида
+function unitActStart(uid,id,a,kind){
+  actd={uid,id,kind,desc:a,params:sfDefaults(a.params),errs:{}};
   if(Object.keys(a.params?.properties||{}).length){unitActForm();return}
   unitActConfirm();
 }
@@ -220,16 +235,16 @@ function unitActFormHtml(){
   return`<div class="g">${sfEntries(a.params).map(([f,p])=>sfFieldHtml("act",actd.id,f,p,actd.params[f],{ro:sfReadOnly(p,true),err:actd.errs[f],req:req.has(f),schema:a.params})).join("")}</div>
     ${actd.errs[""]?`<div class="nt bk-warn">${escHtml(actd.errs[""])}</div>`:""}${a.confirm?.text?`<p class="sub" style="margin:10px 0 0">${escHtml(textOf(a.confirm.text))}</p>`:""}`;
 }
+function unitActWho(){return actd.kind?kindText(actd.kind):locName(find(actd.uid)?.n||{})}
 function unitActForm(){
-  const n=find(actd.uid)?.n;
-  openBulkModal(`${escHtml(textOf(actd.desc.label)||actd.id)} — «${escHtml(locName(n||{}))}»`,unitActFormHtml(),
+  openBulkModal(`${escHtml(textOf(actd.desc.label)||actd.id)} — «${escHtml(unitActWho())}»`,unitActFormHtml(),
     `<button type="button" class="btn" ${onEv("click",["closeBulkModal"])}>${i18n("Отмена")}</button><button type="button" class="btn pri" id="actRun" ${onEv("click",["unitActConfirm"])}>${i18n("Выполнить")}</button>`);
 }
 function unitActConfirm(){
   if(!actd)return;
-  const a=actd.desc,n=find(actd.uid)?.n,lb=textOf(a.label)||a.id;
+  const a=actd.desc,lb=textOf(a.label)||a.id;
   if(a.confirm){
-    askConfirm(`${lb} — «${locName(n||{})}»?`,textOf(a.confirm.text)||i18n("Выполнить команду?"),"",lb,()=>unitActRun(),a.confirm.typeCount?{typeCount:1,countLabel:"Чтобы подтвердить, ввести число объектов команды",rawTitle:true,rawMsg:true}:{rawTitle:true,rawMsg:true});
+    askConfirm(`${lb} — «${unitActWho()}»?`,textOf(a.confirm.text)||i18n("Выполнить команду?"),"",lb,()=>unitActRun(),a.confirm.typeCount?{typeCount:1,countLabel:"Чтобы подтвердить, ввести число объектов команды",rawTitle:true,rawMsg:true}:{rawTitle:true,rawMsg:true});
     return;
   }
   unitActRun();
@@ -239,7 +254,7 @@ async function unitActRun(){
   const a=x.desc,lb=textOf(a.label)||a.id;
   try{
     const body={idempotencyKey:opKey()};if(a.params)body.params=cardClone(x.params);
-    const r=await API.post(`/units/${x.uid}/actions/${encodeURIComponent(x.id)}`,body);
+    const r=await API.post(`/${x.kind?`kinds/${encodeURIComponent(x.kind)}`:`units/${x.uid}`}/actions/${encodeURIComponent(x.id)}`,body);
     if(document.getElementById("actRun"))closeBulkModal();
     if(r?.unit)hwApplyUnit(r.unit);
     if(r&&"result"in r){
@@ -403,7 +418,7 @@ function discLanding(ids,parent){
     if(found().length<sels.length&&performance.now()-t0<MOVE_LAND_MS){setTimeout(wait,100);return}
     const els=found();if(!els.length)return;
     els[0].scrollIntoView({block:"nearest"});
-    accFlash(found,true);flashKeepSet(sels);
+    accFlash(found,true);flashKeepFor(sels);
   };
   setTimeout(wait,40);
 }
@@ -642,7 +657,7 @@ function formAllSet(v){
   if(!hasAllForm(n))return;
   if(!v&&baseChanged(n).length){toast(FORM_BACK_WHY);return}
   formAllByKind.set(tabMemKey(n),!!v);formAllSave();
-  tab=tabKeep(n);gear();
+  tabSet(tabKeep(n));gear();
 }
 // Пункт меню «Ещё» (и меню строки дерева): «Все параметры» открывает базовую форму, «Вернуться к настройке» — свою.
 // Пока в базовой форме есть неприменённые изменения, вернуться нельзя: пункт называет причину
@@ -796,6 +811,7 @@ function hwFill(L){
 // Папки и хранилища дописываются страницами: родителя может ещё не быть, тогда папка ждёт его чтения
 // Запись приносит поиск — метка _q у новых (hwAddRow, folderAdd; см. treeHidQ)
 let hwAddQ=false;
+function hwAddQSet(v){return hwAddQ=v}
 function folderAdd(list){
   const left=list.filter(r=>{
     // Папку, которую раньше принёс поиск, теперь принесла не она — метка _q снимается (hwAddQ — у hwAddRow)
@@ -814,6 +830,7 @@ function volAdd(r){const a=archById(r.archiveId);if(!a||a.vols.some(v=>v.id===r.
 // Дочитаны ли перечни до конца: нет — запись по чужому id читается отдельно
 const hwDone={folders:false,archives:false,volumes:false};
 let hwTotal=null,hwReadAt=0;
+function hwReadAtSet(v){return hwReadAt=v}
 async function hwLoad(){hwPut(await hwRead())}
 // Всё — GET /units по профилю, как в базе /domains, /servers, /folders, /archives, /volumes: домены и серверы до конца,
 // папки, хранилища и тома — первой страницей. Домены и серверы — одним перечнем (профили через запятую — ИЛИ): в базе это
@@ -822,6 +839,8 @@ async function hwRead(){
   if(!can("listUnits"))return{domains:[],servers:[],folders:[],archives:[],volumes:[]};
   // Страница отбора бывает короче limit и пустой при живом nextCursor: первая страница — набранные 200 строк или конец
   const page=async(profile,key)=>{
+    // Профиль система не объявила — объектов его видов нет, запроса тоже (запрос w2c 083741Z, п. 3)
+    if(!profileDeclared(profile)){hwDone[key]=true;return[]}
     const out=[];let cursor=null;
     do{const r=await API.get("/units",{implements:profile,cursor});out.push(...r.items);cursor=r.nextCursor||null}while(cursor&&out.length<200);
     hwDone[key]=!cursor;return out.map(unitRec);
@@ -829,7 +848,7 @@ async function hwRead(){
   // Домены и серверы — в порядке ответа, как /domains и /servers базы: принятый в домен сервер — последним и после перечитывания
   const whole=async()=>{
     const out=[];let cursor=null;
-    do{const r=await API.get("/units",{implements:"core.domain/1,vms.server/1",limit:LIM.pageMax,cursor});out.push(...r.items);cursor=r.nextCursor||null}while(cursor);
+    do{const r=await API.get("/units",{implements:["core.domain/1",...(profileDeclared("vms.server/1")?["vms.server/1"]:[])].join(","),limit:LIM.pageMax,cursor});out.push(...r.items);cursor=r.nextCursor||null}while(cursor);
     return out;
   };
   const[ds,fl,ar,vl]=await Promise.all([whole(),page("core.folder/1","folders"),page("vms.archive/1","archives"),page("vms.volume/1","volumes")]);
@@ -868,7 +887,7 @@ function cardKeepNode(n,snap,live){
 function cardKeepAfter(k){
   if(!k||!cardBase||cardBase.id!==k.id)return;
   const n=find(k.id)?.n;
-  if(!n){cardDraft=null;cardBase=null;dirty=false;return}
+  if(!n){cardDraftSet(null);cardBaseSet(null);dirtySet(false);return}
   const snap=cardBase.snap,base=cardKeepNode(n,snap,k.live);
   Object.keys(snap).forEach(x=>delete snap[x]);Object.assign(snap,base);
   const was=cardBase.folders||[],srvF=cardFolders(k.id);
@@ -910,7 +929,7 @@ function draftSrvSet(own,k,was,v){
   const m=own.srv||(own.srv={});
   if(JSON.stringify(v)===JSON.stringify(was))delete m[k];else m[k]={v:v===undefined?undefined:cardClone({v}).v};
 }
-const KEEP_DEVICE=new Set(["devices","_f"]),KEEP_ROW=new Set(["devices","_f","_more","_nf","_nr"]),KEEP_SERVER=new Set(["devices"]),KEEP_ARCH=new Set(["vols"]),KEEP_NONE=new Set();
+const KEEP_ROW=new Set(["devices","_f","_more","_nf","_nr"]),KEEP_SERVER=new Set(["devices"]),KEEP_ARCH=new Set(["vols"]),KEEP_NONE=new Set();
 // Запись сменила родителя: устройство назвало каналы — появился ipsrv, запись регистратора сняли — камера без родителя
 function hwReparent(n,parentId,domainId){
   const f=find(n.id),list=f?.p?f.p.devices:devicePool;
@@ -950,20 +969,6 @@ function hwApplyDomain(r){
   const put=(k,v)=>{if(base&&J(d[k])===J(base[k]))base[k]=v;d[k]=v};
   put("name",r.name);put("online",r.online);put("summary",r.stateSummary||null);
   hwVer.set(r.id,r.version);
-}
-// Созданные устройства (ответ сервера): родитель первым, дочерние — за ним
-function hwAddDevices(list,flds){
-  list.forEach(r=>{
-    if(find(r.id))return;
-    hwVer.set(r.id,r.version);
-    const n=devNode(r);
-    if(r.parentId){const p=find(r.parentId)?.n;if(p){(p.devices||(p.devices=[])).push(n);hwIdxAdd(n,p)}}
-    else if(SVC_TYPES.has(r.type)){servers.find(s=>s.id===r.serverId)?.devices.push(n);hwIdxDrop()}
-    else{devicePool.push(n);DEVICE_DOMAIN[r.id]=r.domainId;hwIdxAdd(n,null)}
-    hwFolderIds(r);
-  });
-  (flds||[]).forEach(hwApplyFolder);
-  remakeAcfa();treeMatchCache.clear();searchMatchCache.clear();
 }
 // Созданные объекты (ответ POST /units, шаг createUnit): родитель первым, дочерние — за ним
 function hwAddUnits(list){
@@ -1148,7 +1153,7 @@ function hwRemoveFolder(id){
   hwIdxDrop();
   const gone=[id];walkFolders(x=>gone.push(x.id),f.folders||[]);
   gone.forEach(x=>{hwVer.delete(x);open.delete(x)});
-  if(gone.includes(selFolder))selFolder=null;
+  if(gone.includes(selFolder))selFolderSet(null);
   treeMatchCache.clear();searchMatchCache.clear();
   draftGoneAfter(pre);
 }
@@ -1204,29 +1209,6 @@ function devicesMutate(nodes,mutate){
   mutate();
   treeMatchCache.clear();searchMatchCache.clear();
   return Promise.resolve({done:[],failed:[],drafted:true});
-}
-function devicesMutateNow(nodes,mutate){
-  const snaps=nodes.filter(Boolean).map(n=>[n,cardClone(n)]);
-  mutate();
-  const items=[];
-  snaps.forEach(([n,s])=>{
-    const set={};
-    new Set([...Object.keys(n),...Object.keys(s)]).forEach(k=>{
-      if(k==="devices"||k==="xprops"||k.startsWith("_")||CARD_SKIP.has(k)||JSON.stringify(n[k])===JSON.stringify(s[k]))return;
-      const one=keyToApi(n,k,n[k]);if(one)Object.assign(set,one);
-    });
-    cardRestoreNode(n,s);
-    if(Object.keys(set).length)items.push(opItem({targetId:n.id,set}));
-  });
-  if(!items.length)return Promise.resolve({done:[],failed:[]});
-  return unitsStepsNow(items).then(res=>{
-    res.done.forEach(hwApplyUnit);treeMatchCache.clear();searchMatchCache.clear();
-    // Принятое — не отказ: вызывающие считают failed отказами
-    const kept=res.failed.filter(problemKept);
-    kept.forEach(f=>keptNote(f.deviceId));
-    if(kept.length)toast(`${i18n("Принято, применится")}: ${kept.length}`);
-    return{...res,failed:res.failed.filter(f=>!problemKept(f))};
-  });
 }
 // Состав папки — PATCH папки, кэш — по ответу
 function folderSetItems(fid,ids){
@@ -1362,8 +1344,8 @@ function apiOnEvent(m){
   if(m.kind==="rulePrompt"){promptEvent(m);return}
   if(m.type==="stream.hello"){
     // Поток уже держит список из запроса открытия. Браузер переподключается по старому адресу: разошёлся с актуальным — уйдёт PUT
-    streamClient=m.clientId;watchLast=watchOpened;watchSoon();
-    if(watchMissed){watchMissed=false;apiReload()}
+    streamClientSet(m.clientId);watchLastSet(watchOpened);watchSoon();
+    if(watchMissed){watchMissedSet(false);apiReload()}
     return;
   }
   if(m.type==="tree.changed"){treeChanged(m);return}
@@ -1372,7 +1354,7 @@ function apiOnEvent(m){
   // В модели kind события — вид объекта, а вид export — «Агент экспорта»: события выгрузки идут с kind exportJob
   if(m.kind==="exportJob"){expOnEvent(m);return}
   // Стенд сброшен — черновики и введённое в «Найденных» тоже; поток потерян — остаются
-  if(m.type==="test.reset"){cardDraft=null;cardBase=null;dirty=false;TAB_DRAFT.clear();try{sessionStorage.removeItem(DRAFT_KEY)}catch(e){}ruleDraft=null;AUTO_PEND.clear();Object.keys(found).forEach(k=>delete found[k]);foundSeeded=false;discRead.clear()}
+  if(m.type==="test.reset"){cardDraftSet(null);cardBaseSet(null);dirtySet(false);TAB_DRAFT.clear();try{sessionStorage.removeItem(DRAFT_KEY)}catch(e){}ruleDraftSet(null);AUTO_PEND.clear();Object.keys(found).forEach(k=>delete found[k]);foundSeededSet(false);discRead.clear()}
   if(m.type==="test.reset"){hwRowsDrop();promptsDrop()}
   if(m.type==="stream.reset"||m.type==="test.reset"){if(lv?.feedOn)liveFeedRead(lv);kindsChanged();apiReload();return}
   if(m.type==="kinds.changed"){kindsChanged(m);return}
@@ -1416,12 +1398,13 @@ function apiOnEvent(m){
   }).catch(()=>{});
 }
 // Поток потерян: перечитывается только то, что есть в кэше. Весь перечень не читается никогда
-function apiReload(){
+let apiReload=function(){
   return Promise.all([hwReload(),appLoad()]).then(autoLoad).then(()=>accShown&&accLoad()).then(()=>treeNeed()).then(()=>{
-    if(sel&&!find(sel)&&!hwVer.has(sel))sel=domains[0]?.id||null;
+    if(sel&&!find(sel)&&!hwVer.has(sel))selSet(domains[0]?.id||null);
     watchSoon();paint();promptsLoad();
   });
-}
+};
+function apiReloadSet(f){return apiReload=f}
 // Перечитать то, что есть в кэше: строки — строками, открытое полными записями
 async function hwReload(){
   const ids=hwCachedIds(),full=ids.filter(id=>!find(id)?.n?._row),disc=[...discRead];
@@ -1431,7 +1414,7 @@ async function hwReload(){
   for(let i=0;i<ids.length;i+=LIM.idsMax)rows.push(...(await API.get("/units",{ids:ids.slice(i,i+LIM.idsMax).join(",")})).items);
   for(let i=0;i<full.length;i+=16)recs.push(...await Promise.all(full.slice(i,i+16).map(id=>unitFullGet(id).catch(()=>null))));
   const keep=cardKeepBefore(),kept=draftKeepBefore();
-  hwReloading=true;
+  hwReloadingSet(true);
   try{
     hwPut(L);
     for(let left=rows;left.length;){
@@ -1441,7 +1424,7 @@ async function hwReload(){
       left=next;
     }
     recs.filter(Boolean).forEach(unitFullApply);
-  }finally{hwReloading=false}
+  }finally{hwReloadingSet(false)}
   remakeAcfa();treeMatchCache.clear();searchMatchCache.clear();
   draftKeepAfter(kept,keep);
   discRead.clear();
@@ -1526,3 +1509,76 @@ function permText(p){
   }
   return i18n("Нет прав на это действие");
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({discAdd,discAll,discFind,discPick,folderAdd,formAllSet,kindAct,pluginAddOpen,pluginWizServer,schemaAddOpen,
+  schemaCreate,schemaWizKind,schemaWizName,trkSrcAdd,trkSrcDel,unitAct,unitActConfirm});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,dirtySet,domainFilter,i18n,locName,lu,onEv,onReg,open,profileDeclared,searchMatchCache,sel,selFolder,
+  selFolderSet,selSet,tabSet,treeMatchCache,treeSel,treeSelVer} from "./boot.js";
+import {ACS_TYPES,API,archNode,can,canAdd,canWrite,cardFn,cardMissing,cardText,detSchemaGot,DEV_FLD,DEV_FLD_API,
+  devNode,domains,domNode,folderNode,handOf,handScreen,handScreenOf,hasStreams,hwApplyUnit,hwStreamsRead,hwVer,
+  INFRA_SCREENS,isOpReply,isSchemaKind,isSchemaNode,kindActionOn,kindCan,KINDS,kindsChanged,kindText,LIM,nodeKind,
+  nodeToUnit,opRun,opSettle,PROFILES_KNOWN,propLabel,rowTrim,schemaErrRaw,schemaErrs,schemaFormHtml,schemaNode,
+  schemaOf,schemaTabs,SCREEN_OF_PROFILE,SERVER_DISKS,servers,SF_GROUP,SF_MAIN,sfChanged,sfDefaults,sfEntries,
+  sfErrText,sfFieldHtml,sfGroup,sfPointer,sfReadOnly,sfSubForm,sfSubGet,sfTab,sfText,srvNode,SVC_TYPES,TB,textOf,
+  unitFullApply,unitFullGet,unitNode,unitRec,unitsAll,unitsByIds,volNode} from "./data-kinds.js";
+import {bridgeOnEvent,suiErrors,suiFrame,suiOn} from "./subsystem-pages.js";
+import {accPolicy,accPolicyLoad,appLoad,arch,archById,archCamIds,archSpec,detServerId,DEVICE_DOMAIN,devicePool,
+  flatFolders,fmtTb,folderById,folderParent,folderPath,folders,lnkLoad,nodeDomainId,SERVER_DOMAIN,SERVER_GPU,
+  serverCameras,srvLic,srvLicLoad,srvLicSoon,walkFolders} from "./system-model.js";
+import {AUTO_KINDS,AUTO_PEND,autoEvent,autoLoad,cam,domainOf,find,hwIdxAdd,hwIdxAddArch,hwIdxAddFolder,hwIdxAddVol,
+  hwIdxDrop,IDX_KEYS,isUnallocated,kids,path,remakeAcfa,srv,takeServer,unallocDomainOf,walk,
+  walkAll} from "./automation-server.js";
+import {CARD_SKIP,cardBase,cardBaseSet,cardClone,cardDiff,cardDraft,cardDraftSet,cardFldVal,cardFolders,
+  cardSetFolders,domainById,DRAFT_KEY,draftFor,draftGoneAfter,draftKeepAfter,draftKeepBefore,draftLive,draftOwn,
+  editVal,hwReloadingSet,TAB_DRAFT} from "./drafts.js";
+import {ioChFresh} from "./net-poll.js";
+import {askConfirm,escHtml,jumpToNode,qval,toast} from "./nav-toasts.js";
+import {archEnsure,folderEnsure,fs,pick,renderTreeFlush,renderTreeSoon,streamClientSet,treeChanged,treeNeed,treeReset,
+  volsDone,watchLastSet,watchMissed,watchMissedSet,watchOpened,watchSoon} from "./tree.js";
+import {tctxItem} from "./tree-menu.js";
+import {card} from "./export-template.js";
+import {discOnEvent,found,foundSeededSet,vis} from "./tree-slices.js";
+import {gear,tabKeep,tabMemKey} from "./card-tabs.js";
+import {resetPage} from "./pager.js";
+import {listBodyHtml,listFound,listQ} from "./tables.js";
+import {discLoad,discRead,drvEveryProps,drvGroupOf,drvOn,drvSolve,drvValText,ipsRgText,tctxWhy} from "./devices.js";
+import {detKindText,fl,flCntDrop,MOVE_LAND_MS} from "./folders.js";
+import {detRows,dw,DW_KINDS,dwKindOf,isSubdetKind} from "./detectors.js";
+import {expOnEvent,ioKidKeep,liveFeedRead,liveJournal,lv,spkFilesCount,spkFilesDiffText,spkSrvVal,
+  viewEntity} from "./video.js";
+import {ruleDraftSet,SCEN,scenLoad} from "./rules.js";
+import {umOverlapProblem} from "./schedules-modes.js";
+import {ACC_DEFS,accApplying,accClassOfUnit,accFlash,accKeys,accKeysLoad,accLast,accLoad,accLv,accRefresh,accShown,
+  accVer,flashKeepFor} from "./access-roles.js";
+import {kbErrText,kbPlanRows} from "./system-pages.js";
+import {devErrSentence} from "./found-filter.js";
+import {edgeOnEvent,ipsrvCameras,rwReload} from "./storage.js";
+import {paint,paintTreeSoon} from "./paint.js";
+import {busyHit,busyIds} from "./shell.js";
+import {closeBulkModal,openBulkModal} from "./bulk-ops.js";
+import {bq,promptClock,promptEvent,promptsDrop,promptsLoad} from "./assistant.js";
+import {apiVal,cardApiItems,HW_NOT_DEVICE,keyToApi,opKey,opOnEvent} from "./queue.js";
+export {actd,actdSet,apiOnEvent,apiReload,apiReloadSet,archAdd,archServerTouched,baseChanged,baseFormHtml,
+  baseHeadHtml,baseNameHtml,baseSchemaOf,baseTabs,cardFormAll,cardKeepAfter,cardKeepBefore,cardKeepNode,DET_SHEET_RO,
+  detSheetLeadHtml,detUnitSchema,devicesCreate,devicesMutate,discAction,discAdd,discAddable,discAddBtn,discAll,
+  discBody,discBusyTip,discFind,discFindBtn,discKey,discKid,discLanding,discMarked,discOff,discoverHtml,discPick,
+  discQKey,discReset,discRow,discSt,discSync,discText,discTok,draftRowSet,draftSnapKid,draftSrvSet,folderAdd,
+  folderChange,folderClear,folderRelocate,folderSetItems,FORM_ALL_KEY,FORM_BACK_WHY,formAllByKind,formAllCtxItem,
+  formAllSave,formAllSet,handScreenFields,hasAllForm,hasBaseForm,HW_EVENT_OLD,hwAddFound,hwAddQ,hwAddQSet,hwAddRow,
+  hwAddUnits,hwApplyArchive,hwApplyDevice,hwApplyDomain,hwApplyFolder,hwApplyServer,hwApplyVolume,hwCachedIds,hwDone,
+  hwEnsure,hwEventDevice,hwEventKind,hwFill,hwFolderIds,hwFresh,hwFull,hwFullAll,hwFullBusy,hwLoad,hwPending,hwPut,
+  hwRead,hwReadAt,hwReadAtSet,hwReload,hwReloadSoon,hwReloadT,hwRemoveDevice,hwRemoveFolder,hwReparent,hwRowsDrop,
+  hwRowsDropped,hwTotal,hwTouched,KEEP_ARCH,KEEP_NONE,KEEP_ROW,KEEP_SERVER,KEPT_WAIT,keptNote,KIND_PROFILES,kindAct,
+  kindActionsHtml,kindExtraProps,kindFieldAbsent,kindFieldOff,kindFieldOffCalc,kindHasBase,kindNewerProps,nodeCreate,
+  nodeExtraProps,nodeFieldOff,nodeNewerProps,ownDraftRows,permText,pfa,pfw,pluginAddOpen,pluginDomainOk,
+  pluginKindsUnder,pluginLoad,pluginPaint,pluginServersOf,pluginTitle,pluginWizServer,problemKept,problemText,
+  profHideApply,profHideCompute,profHideKey,profHidePass,profHideRefresh,profHideSet,PROFILE_ABSENT,
+  PROFILE_ABSENT_ANY,profileKnown,profileMissing,profileNewerProps,profileProps,profileScreenProps,profileServerNewer,
+  profileServerOlder,profileStatusProps,profileVer,profileVerCmp,profKnownMap,schemaAddBtn,schemaAddOpen,schemaCreate,
+  schemaDiff,schemaDiffX,schemaKindsUnder,schemaRootBtn,schemaSearchText,schemaValidate,schemaWizardHtml,
+  schemaWizKind,schemaWizName,schemaWizRepaint,screenCoverage,sfEmpty,swd,swdSchema,treeHidQ,treeHidQUp,treeKeepIds,
+  treeKeepQ,treeKeepSig,TRK_ANALYTICS,TRK_KIND,trkCamReady,trkCandidates,trkLoading,trkSourcesHtml,trkSrcAdd,
+  trkSrcDel,trkSrcLoad,trkSrcSet,unitAbsentMeta,unitAct,unitActConfirm,unitActDesc,unitActForm,unitActFormHtml,
+  unitActionsHtml,unitActRun,unitActStart,unitActWho,unitFieldAbsentOff,unitProps,volAdd,volFormatEnd,volFormatting,
+  xpropsEnsure,xpropsServer,xpropsVals};

@@ -113,12 +113,15 @@ SCREENS = [
 # Случайность в разметке (разброс шагов очереди, подсказки) — одна и та же в обоих прототипах
 RANDOM = "<script>Math.random=(()=>{let s=1;return()=>((s=s*16807%2147483647)-1)/2147483646})();</script>"
 
-RUN = r"""<script>(()=>{
+# Имена набора у ES-модулей не глобальные: код шагов идёт через мост assets/app-scope.js («with (appScope)», запись — через
+# сеттер владельца, docs/esm-plan.md, шаг 4), приложение ждут appWait(). У страницы без моста (цельный прототип, макет на
+# константах) — пустой объект: имена из глобальной области, как раньше
+RUN = r"""<script>with(window.appScope||Object.create(null))(()=>{
 const IDS=__IDS__, SCREENS=__SCREENS__, SETTLE=__SETTLE__, out=[];
 const id=(x)=>x==null?null:(IDS[x]||x);
 const snap=()=>{const b=document.body.cloneNode(true);b.querySelectorAll("script").forEach(s=>s.remove());return b.innerHTML};
 // Путь в шапке сворачивается по ширине: снимать — когда шрифты загружены, иначе ширина плавает
-const ready=Promise.all([window.appReady||Promise.resolve(),document.fonts.ready]);
+const ready=Promise.all([window.appWait?window.appWait():window.appReady||Promise.resolve(),document.fonts.ready]);
 // Страницы через API читают карточку ответом сервера: до ответа в ней «Загрузка…». При SETTLE снимок — когда она прочитана
 const settle=async()=>{for(let i=0;i<60;i++){await new Promise(r=>setTimeout(r,20));if(i>=2&&!document.body.innerHTML.includes("Загрузка…"))break}};
 ready.then(async()=>{

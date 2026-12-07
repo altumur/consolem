@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Карточка встроенного хранилища (vms.edge/1) ──
 // Ручной экран «storage» (карта или диск устройства): вкладки «Репликация» — постоянная репликация, кадры, общий архив,
 // правила, которые забирают записи, состояние и камеры регистратора — и «Хранилище» — имя, объём, когда писать, камера.
@@ -187,3 +186,24 @@ function edgeFormBase(n){
 }
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
 cardRegister("vms.edge/1",{screen:"storage",tabs:edgeTabs,base:edgeFormBase});
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({edgeExclToggle,edgePullAsk,edgeRuleNew,edgeSet,edgeSkipSet,storageSet});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {i18n,ic,locName,lu,onEv,onReg,sel,tab} from "../js/boot.js";
+import {can,canWrite,cardRegister,devFld,handCam,handOf,nodeKind} from "../js/data-kinds.js";
+import {pfa,pfw,unitFieldAbsentOff} from "../js/schema-forms.js";
+import {arch,ARCH_MODE_RU,archById,archIsNetwork,archRowOk,fmtTb,gbOf} from "../js/system-model.js";
+import {cameraTreeServer,find} from "../js/automation-server.js";
+import {askConfirm,escHtml,setD,toast} from "../js/nav-toasts.js";
+import {fldRo} from "../js/tree.js";
+import {bdg,card} from "../js/export-template.js";
+import {gear} from "../js/card-tabs.js";
+import {actionKind,refMake,RULE_TPL,ruleClone,ruleNewOpen} from "../js/rules.js";
+import {ruleGoApp} from "../js/schedules-modes.js";
+import {EDGE_RULE_TPL,EDGE_SKIP,EDGE_SKIP_OPTS,EDGE_TYPES,edgeActHits,edgeCams,edgeDays,edgeDaysText,edgeFresh,
+  edgeIsNvr,edgeLoadAll,edgeOn,edgeOwner,edgePatch,edgePull,edgeRep,edgeRepActs,edgeRepLabel,edgeRulesFor,edgeRulesOn,
+  edgeSkip,edgeStat,edgeStatChip,edgeSummary,edgeTplOk,edgeType,edgeWord,ipsrvCameras,
+  recordModeLabel} from "../js/storage.js";
+export {EDGE_SET_KEY,edgeChecksHtml,edgeExclToggle,edgeFormBase,edgeLegendHtml,edgeNvrCamsHtml,edgePullAsk,
+  edgePullCardHtml,edgeRepEditHtml,edgeRepScreenHtml,edgeRuleNew,edgeRulesHtml,edgeSet,edgeSharedHtml,edgeSkipHtml,
+  edgeSkipSet,edgeSkipStripHtml,edgeStatusHtml,edgeStripHtml,edgeTabs,edgeTargets,gbStr,storageSet};

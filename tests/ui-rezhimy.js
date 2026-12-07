@@ -1,6 +1,7 @@
 /* Сценарии интерфейса: «Режимы» — одно понятие (контракт 0.4.0). Страница режимов, кнопка в шапке и её меню, ручное включение на срок,
    правила, которые режим выключает (окно и флажки в карточке правила), расписание режима без пересечений, скрытое условие
    «Режим объекта» не теряется при сохранении правила. Данные — только GET/PUT /modes и GET/POST /modes/current. Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
   const R1 = "70000001-0000-4000-8000-000000000000";   // «Охрана входа ночью»: в эталонном наборе её выключает «Рабочее время»
   const r = (id) => rules.find((x) => x.id === id);
@@ -115,7 +116,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   // Скрытое условие «Режим объекта» (устарело): интерфейс его не показывает и не теряет
   const made = await API.post("/rules", { name: "Старое условие", enabled: false, logOnly: false, logOnlySince: null, start: "manual", runMode: "manual", operatorMenu: false, ratePerMinute: 6, windowSec: 0,
     runAt: null, repeat: "skip", triggers: [], conditions: [{ kind: "mode", modeIds: [night.id] }], steps: [], owner: "", purpose: "", serverId: null, runAsRoleId: null, allowChain: true });
-  ruleSet(made);
+  ruleSave(made);
   ok(r(made.id).cond.length === 0 && r(made.id).condHid.length === 1, "условия «Режим объекта» в форме нет");
   ok(JSON.stringify(ruleBody(r(made.id)).conditions) === JSON.stringify(made.conditions), "но в записи при сохранении оно остаётся");
 
@@ -123,7 +124,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const two = await API.post("/rules", { name: "Два условия", enabled: false, logOnly: false, logOnlySince: null, start: "manual", runMode: "manual", operatorMenu: false, ratePerMinute: 6, windowSec: 0,
     runAt: null, repeat: "skip", triggers: [], condLogic: "any", steps: [], owner: "", purpose: "", serverId: null, runAsRoleId: null, allowChain: true,
     conditions: [{ kind: "mode", modeIds: [night.id] }, { kind: "online", target: { include: [{ uid: "30000013-0000-4000-8000-000000000000" }], exclude: [], gone: [], fromEvent: false } }] });
-  ruleSet(two);
+  ruleSave(two);
   ok(r(two.id).cond.length === 1 && ruleBody(r(two.id)).condLogic === "any", "условие «или» сохраняется: " + ruleBody(r(two.id)).condLogic);
 
   // Окно обслуживания (устарело) выключило правило: причина видна только для чтения — в полосе правила и в обзоре
@@ -131,7 +132,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const always = (await API.get("/schedules")).items.find((x) => x.kind === "always");
   const { id: _i, version: _v, builtin: _b, ...sch } = always;
   await API.post("/maintenance-windows", { name: "Старое окно", enabled: true, ruleIds: [R2], schedule: Object.assign({}, sch, { name: "Всегда (окно)", owner: null }) });
-  ruleSet(await API.get(`/rules/${R2}`));
+  ruleSave(await API.get(`/rules/${R2}`));
   ok(r(R2).status.windowId && /Старое окно/.test(ruleStatusBand(r(R2))), "полоса правила называет окно: " + r(R2).status.reason);
   ruleOpen("overview");
   ok(/Выключены окном обслуживания/.test(document.getElementById("main").textContent) && /Старое окно/.test(document.getElementById("main").textContent), "в обзоре — окно и его имя");
@@ -145,3 +146,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   delete tmp._pend;
   umCur = keep;
 });
+}

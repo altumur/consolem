@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Модель w2c ─────────────────────────────────────────────────────────────
 // Устройства не принадлежат серверу: они лежат в общем пуле и раскладываются
 // по папкам физического расположения (раздел «Устройства»). Один объект может
@@ -128,7 +127,6 @@ function archModeOpts(spec,cur){return[["","Авто"],...spec.archiveModes.map(
 // При создании: выбор человека, «Авто» — пустая строка; ещё не выбирал — то, что предлагает вид
 function anMode(spec){return an.recordMode??spec.archiveModeDefault??""}
 const CLOUD_PROVIDERS=[["s3","Amazon S3"],["s3c","S3-совместимое"],["minio","MinIO"],["wasabi","Wasabi"],["huawei","Huawei Cloud"],["lyve","Seagate Lyve Cloud"],["azure","Microsoft Azure"]];
-const ARCH_STORAGE=[["block","Блочное"],["object","Объектное"]];
 const VOL_STATES={ready:"Готов",format:"Форматируется",open:"Открывается",off:"Выключен",maint:"Обслуживание",broken:"Нужно форматировать или восстановить",unfmt:"Не отформатирован",error:"Ошибка"};
 // Размер тома вводят числом в гигабайтах; храним строкой, как и прежние тома.
 function gbOf(size){return Math.round(sizeTb(size)*1024)}
@@ -181,6 +179,7 @@ function volSizeLive(el){
 }
 function archKind(a){return a?.kind||(a?.server?"local":"network")}
 let refArchKinds=[];
+function refArchKindsSet(v){return refArchKinds=v}
 const ARCH_KIND_NONE={address:"disk",recordModes:[],archiveModes:[],admits:true};
 function kindOf(k){return refArchKinds.find(x=>x.kind===k)||{...ARCH_KIND_NONE,kind:k}}
 function archSpec(a){return kindOf(archKind(a))}
@@ -262,7 +261,8 @@ function archById(id){const o=hwIdxGet().ar.get(id)||null;return IDX_GUARD.on?id
 // Камера без сервера (добавлена без него) подключается к серверу первого
 // своего хранилища — дальше сервер остаётся с ней и без записи.
 // Где serverId — наблюдение, а не настройка, сервер объявляет его только для чтения: форма не закрепляет его сама
-function serverPinned(n){return canWrite(n,"serverId")}
+let serverPinned=function(n){return canWrite(n,"serverId")};
+function serverPinnedSet(f){return serverPinned=f}
 function bindArchServer(n){
   if(!n||n.srvId||(!handCam(n)&&!handOf(n,"ipsrv"))||!serverPinned(n))return;
   const s=archServer(archById(n.arch));if(s)n.srvId=s.id;
@@ -458,9 +458,9 @@ const rules=[]
 // Запуски считает сервер (трасса кодами), здесь — та же запись с подписями (fireNode): autoLoad.
 const ruleFires={};
 let ruleFireSeq=0;   // запись трассы однозначна по номеру, а не по времени: два запуска в одну секунду бывают
+function ruleFireSeqSet(v){return ruleFireSeq=v}
 // Настоящие запуски: пробный запуск (by:"test") журнал пополняет, но запуском не считается.
 function ruleRealFires(id){return(ruleFires[id]||[]).filter(f=>f.by!=="test")}
-function ruleClock(d){const p=n=>String(n).padStart(2,"0");return`${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`}
 // Камера выключена правилом (строка — id правила) с ruleOffAt (время суток, сервер — disabledByRuleAt):
 // записи журнала до этого момента камера ещё работала.
 function ruleOffNow(n,t){return handCam(n)&&typeof n.ruleOff==="string"&&(!t||!n.ruleOffAt||t>=n.ruleOffAt)}
@@ -603,6 +603,7 @@ function ruleFireRun(r){return API.post(`/rules/${r.id}/run`,{idempotencyKey:opK
 // ── Опции, лицензии, журнал — с сервера ───────────────────────────────────
 // Время с сервера — в UTC; показывается в часовом поясе системы (GET /me)
 let sysTz="Europe/Moscow";
+function sysTzSet(v){return sysTz=v}
 function clockText(iso,sec){
   const p=new Intl.DateTimeFormat("ru-RU",{timeZone:sysTz,hour:"2-digit",minute:"2-digit",second:sec?"2-digit":undefined,hourCycle:"h23"}).formatToParts(new Date(iso));
   const g=k=>p.find(x=>x.type===k)?.value;
@@ -631,6 +632,9 @@ const LOG_KIND_RU={audit:"Аудит",alarm:"Тревога",info:"Инфо"};
 // Этап А: правила — ещё константы макета; на этапе Б appLoad читает и их
 // Разделы, которых нет: система их не объявила, а права могут быть закрыты конкретному человеку (403)
 let accDenied=false,accDown=false,accRetrying=false;
+function accRetryingSet(v){return accRetrying=v}
+function accDeniedSet(v){return accDenied=v}
+function accDownSet(v){return accDown=v}
 const ACC_EMPTY={version:"0",roles:[],users:[],groups:[],catalogs:[],history:[],cellHistory:[]};
 // Разделы на рельсе: что система объявила (appsFor), записи APPS_LIST
 function appsShown(){return appsFor(CAPS_SECTIONS,can).map(id=>APPS_LIST.find(a=>a.id===id))}
@@ -639,12 +643,15 @@ async function appLoad(){
   // 403 — раздела нет. Другой отказ (без связи с доменом это штатно) запуск не роняет: раздел говорит, что права недоступны, и спросит снова при заходе
   const access=()=>Promise.resolve(get("getAccess","/access",ACC_EMPTY)).then(a=>{accDown=false;return a}).catch(e=>{if(e?.status===403)accDenied=true;else accDown=true;return ACC_EMPTY});
   const [me,acc]=await Promise.all([API.get("/me"),access(),accPolicyLoad()]);
-  sysTz=me.timezone||sysTz;ACC_ME=me.login;ME_SERVER=me.serverId||null;promptClock(me.serverTime);
-  accSetSnapshot(accSkeleton(acc));accLast=accSkeleton(acc);
+  sysTz=me.timezone||sysTz;ACC_MESet(me.login);ME_SERVERSet(me.serverId||null);promptClock(me.serverTime);
+  accSetSnapshot(accSkeleton(acc));accLastSet(accSkeleton(acc));
   appEnsureShown();
 }
 // Журнал и лицензии при старте не нужны: читаются при заходе в раздел
 let logLoaded=null,licLoaded=null,licReady=false,licErr=null;
+function licLoadedSet(v){return licLoaded=v}
+function licReadySet(v){return licReady=v}
+function licErrSet(v){return licErr=v}
 function journalLoad(){
   if(logLoaded)return logLoaded;
   return logLoaded=Promise.resolve(can("listJournal")?API.get("/journal"):{items:[]}).then(jr=>{
@@ -667,6 +674,7 @@ function licLoad(){
 // Страницы «Опций» — по видам и операциям системы (SYS_PAGE_NEEDS): implements:<профиль> — есть вид этого профиля
 // (система без GET /kinds — страница видна, как раньше), op:<операция> — система её выполняет.
 let CAPS_SECTIONS=null;
+function CAPS_SECTIONSSet(v){return CAPS_SECTIONS=v}
 const APP_SECTION={hw:"objects",rules:"automation",acc:"access",log:"journal",sys:"settings",exp:"vms.export"};
 function appOn(id,c){
   return id==="rules"?c("listRules"):id==="acc"?c("getAccess")&&!accDenied:id==="log"?c("listJournal")||c("listOperations"):id==="exp"?c("createExport")||c("listExports"):id==="learn"?learnShown():true;
@@ -682,7 +690,7 @@ function appSectionOf(id){return(CAPS_SECTIONS||[]).find(s=>s?.id===APP_SECTION[
 function appLabel(id){return textOf(appSectionOf(id)?.label)||i18n(APPS_LIST.find(a=>a.id===id)?.label||id)}
 function appVisible(id){return appsFor(CAPS_SECTIONS,can).includes(id)}
 // Открытый раздел система не объявила (appLoad, apiReload) — открыт первый видимый
-function appEnsureShown(){const ids=appsFor(CAPS_SECTIONS,can);if(ids.length&&!ids.includes(app))app=ids[0]}
+function appEnsureShown(){const ids=appsFor(CAPS_SECTIONS,can);if(ids.length&&!ids.includes(app))appSet(ids[0])}
 function appsNoneUI(){paintMain(`<div class="nt" role="status" data-apps-none>${i18n("Система не объявила ни одного раздела.")}</div>`)}
 // Группы домена — по профилям vms.domain.*/1 (запрос владельца 151202Z, п. 5): система не объявила профиль — группы нет.
 // «Безопасность»: поля политики входа видны, только если система выполняет getAccessPolicy (страница остаётся: на ней и маска
@@ -703,7 +711,7 @@ const DOMAIN_TAB_NEEDS={cams:["view:cam"],srvs:["implements:vms.server/1"],lic:[
 function sysOptsApply(){
   const en=uiLang==="en";
   sysOpts.splice(0,sysOpts.length,...sysOptsRU.filter(sysPageShown).map(o=>({...o,n:((en?sysOptsEN:sysOptsRU).find(x=>x.id===o.id)||o).n})));
-  if(!sysOpts.some(o=>o.id===sys)&&sysOpts.length)sys=sysOpts[0].id;
+  if(!sysOpts.some(o=>o.id===sys)&&sysOpts.length)sysSet(sysOpts[0].id);
 }
 // ── Лицензия на серверы и ожидание связи (прототип 131: F89, F90) ──
 // F89: лицензия servers по доменам. Одно чтение GET /licenses/keys: у ключа функция servers, по домену — used (живой счёт
@@ -782,7 +790,6 @@ function srvLicOpen(){
 }
 // F90: серверы, которые ждут связи. uid → {opId, uid, domainId, since}. Источник — операции GET /operations: шаг в wait с
 // waitsFor "link" (читается при открытии, дальше — события operation.progress и operation.finished). Ждущий сервер занят.
-LU.clock=LU.clock||'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>';
 const lnkWait=new Map();
 let lnkBusy=false,lnkAt=0;
 function lnkHas(uid){return lnkWait.has(uid)}
@@ -869,3 +876,61 @@ function lnkCancel(opId,uid){
     if(e?.status===409)lnkFinish(opId).then(()=>{if(lnkWait.get(uid)===w)toast(problemText(e))});else toast(problemText(e));
   });
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({archById,folderById,folderParent,lnkCancel,serverCameras,srvLicOpen,volById,volSizeLive});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,APPS_LIST,appSet,domainFilter,i18n,ic,kindsViewHas,locName,lu,onEv,onReg,sel,sys,sysOpts,sysOptsEN,
+  sysOptsRU,sysSet,tab,uiLang} from "./boot.js";
+import {API,can,canWrite,domains,handCam,handOf,hwVer,IDX_GUARD,inFolders,KINDS,LIM,profileKinds,REF_LAST,
+  SERVER_DISKS,servers,TB,textOf,typeIn,unitRec,unitsByIds} from "./data-kinds.js";
+import {hwAddRow,hwEnsure,hwReloadSoon,kindFieldOff,problemText,profHideSet,treeHidQ,treeKeepIds,
+  unitFieldAbsentOff} from "./schema-forms.js";
+import {bridgeT} from "./subsystem-pages.js";
+import {cam,domainOf,find,findMemo,fireAdd,hwIdxGet,idxGuard,ipsrvOwnerNode,path,placeInDomain,serverById,srv,
+  unallocDomainOf,walk,walkAll} from "./automation-server.js";
+import {cardBase,domainById} from "./drafts.js";
+import {escHtml,qval,setD,toast} from "./nav-toasts.js";
+import {fs,paintMain,renderTreeSoon} from "./tree.js";
+import {tctxItem,tctxPlusIcon} from "./tree-menu.js";
+import {learnShown} from "./learn.js";
+import {gear} from "./card-tabs.js";
+import {plural} from "./pager.js";
+import {camDetectors} from "./folders.js";
+import {wzDock,wzSave} from "./detector-wizard.js";
+import {licGoAll,srvPortOf} from "./server-props.js";
+import {actionKind,condKind,condLabel,ctlBranches,refBroken,refIsGroup,refNode,refNodes,RULE_DEVTYPES,ruleAncestors,
+  ruleDaysText,ruleMuteAt,ruleMuteTill,triggerKind} from "./rules.js";
+import {schActive,umCurrent,umHits,umSchedAt} from "./schedules-modes.js";
+import {ACC_MESet,accLastSet,accSetSnapshot,accSkeleton,ME_SERVERSet} from "./access-roles.js";
+import {sysUI} from "./system-pages.js";
+import {closeWizard,LOG_ROWS,logRow,wizd} from "./journal.js";
+import {recModesOf} from "./found-filter.js";
+import {an,camReplicaSync,protoRecText,volRec} from "./storage.js";
+import {wd} from "./add-wizard.js";
+import {srvDid} from "./server-add.js";
+import {opBusyPaint,opRunning} from "./shell.js";
+import {promptClock} from "./assistant.js";
+import {opKey,opWait} from "./queue.js";
+export {ACC_EMPTY,accDenied,accDeniedSet,accDown,accDownSet,accPolicy,accPolicyLoad,accPolicyQueue,accPolicySet,
+  accPolicyVer,accRetrying,accRetryingSet,anMode,APP_SECTION,appEnsureShown,appLabel,appLoad,appOn,appSectionOf,
+  appsFor,appsNoneUI,appsShown,appVisible,arch,ARCH_ADDR_DESC,ARCH_AUTO_HINT,ARCH_DESC,ARCH_KIND_NONE,ARCH_LABEL,
+  ARCH_MODE_RU,ARCH_TAG,archAddr,archById,archCameras,archCamIds,archCamsLoad,archDiskLabel,archDomain,archDomainId,
+  archIcon,archIconKey,archIsNetwork,archKind,archKindDesc,archKindLabel,archKindName,archKindTag,archMainOk,
+  archModeOpts,archNoCams,archOwner,archRowOk,archServer,archSize,archSizeTb,archSpec,archUsed,archVols,archVolsOn,
+  bindArchServer,camAddArch,camArchs,camDropArch,camSrvId,camWritesTo,CAPS_SECTIONS,CAPS_SECTIONSSet,clockText,
+  CLOUD_PROVIDERS,cloudLabel,detectorsOnServer,detServerId,DEVICE_DOMAIN,deviceDomain,devicePool,diskFreeTb,diskUse,
+  DOMAIN_TAB_NEEDS,domainArchives,domainFolders,flatFolders,fmtTb,folderAddDevice,folderById,folderDeviceNodes,
+  folderDomain,folderFullName,folderParent,folderPath,folderPathName,folders,foldersOfDevice,gbOf,gpuCameras,gpuId,
+  gpuNode,isRecording,journalLoad,kindOf,licenses,licErr,licErrSet,licLoad,licLoaded,licLoadedSet,licReady,
+  licReadySet,lnkAdopt,lnkAt,lnkBlockHtml,lnkBusy,lnkCancel,lnkEnsure,lnkFinish,lnkHas,lnkHost,lnkLoad,lnkName,
+  lnkOnEvent,lnkPaint,lnkResolve,lnkRows,lnkSince,lnkWait,LOG_KIND_RU,logLoaded,matchesDomain,needsMet,nodeDomainId,
+  nofolderId,nofolderNode,pinCamServer,refArchKinds,refArchKindsSet,ruleActs,ruleChecksAbove,ruleChecksFor,
+  ruleCondCheck,ruleDevDown,ruleEventDevices,ruleFireRun,ruleFires,ruleFireSeq,ruleFireSeqSet,ruleItems,ruleListAt,
+  ruleOffNow,ruleParsePath,ruleRealFires,ruleRefCovers,ruleRefItems,rules,ruleStepDevices,ruleThenAt,ruleThenList,
+  ruleTimeIn,ruleTplCat,ruleTplCheckVars,ruleTplFill,ruleTplNames,ruleTplUnknown,ruleVarsOf,scopedDomains,
+  SERVER_DOMAIN,SERVER_GPU,serverArchives,serverCameras,serverDisks,serverGpu,serverPinned,serverPinnedSet,
+  setDevServer,sizeTb,srvAddItem,srvLic,srvLicAgain,srvLicFree,srvLicLoad,srvLicN,srvLicOpen,srvLicOver,srvLicP,
+  srvLicPaint,srvLicRead,srvLicReason,srvLicSoon,srvLicT,srvLicWhy,SYS_PAGE_NEEDS,sysOptsApply,sysPageShown,sysTz,
+  sysTzSet,TPL_VARS,treeFolderNodes,treeFoldersOf,treeHidQIn,unfolderedDevices,unrecordedCameras,VOL_BIG_TB,
+  VOL_STATES,volById,volDesc,volLabel,volLabelOf,volNum,volSizeLive,volSizeMsg,volSizeProblem,volSizeStr,volStateText,
+  volUnit,walkFolders};

@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Своя страница подсистемы: рамка и протокол setup/1 ──
 // Вид с setupUi.mode: iframe показывает в карточке свою страницу подсистемы (api/SETUP-UI.md, шаг 1). Страница заменяет
 // вкладки вида, вкладки механизма (SUI_MECH_TABS) остаются. Одна рамка на страницу консоли живёт в постоянном #suiDock
@@ -144,12 +143,14 @@ function suiFail(why){
 // Новый адрес и новая загрузка: suiSync после gear() открывает страницу заново
 function suiRetry(){suiClose();gear()}
 // Единственная отправка странице: только окну рамки и только на её происхождение (у стенда — "*")
-function suiPost(type,data){
+let suiPost=function(type,data){
   const f=suiFrame;if(!f?.win)return;
   try{f.win.postMessage({proto:SUI_PROTO,type,...data},f.star?"*":f.origin)}catch(e){console.warn("suiPost",e)}
-}
+};
+function suiPostSet(f){return suiPost=f}
 // host шага 2: bridge — мост к механизму (раздел ниже)
-function suiHostInfo(){return{proto:SUI_PROTO,apply:SUI_APPLY,bridge:bridgeHostInfo(!!suiFrame?.readOnly)}}
+let suiHostInfo=function(){return{proto:SUI_PROTO,apply:SUI_APPLY,bridge:bridgeHostInfo(!!suiFrame?.readOnly)}};
+function suiHostInfoSet(f){return suiHostInfo=f}
 function suiTheme(){
   const cs=getComputedStyle(document.documentElement),tokens={};
   SUI_THEME_TOKENS.forEach(t=>{const v=cs.getPropertyValue(t).trim();if(v)tokens[t]=v});
@@ -201,8 +202,6 @@ function suiMerge(base,patch){
   Object.keys(patch).forEach(k=>{if(patch[k]===null)delete out[k];else out[k]=suiMerge(out[k],patch[k])});
   return out;
 }
-// Правка от base к next — как SetupBridge.diff
-function suiPatch(base,next){return suiDiff(base||{},next||{})}
 // Ключи правки, которые консоль не берёт (Р10): нет в схеме вида, readOnly, x-transient. console.warn — один раз на ключ
 const suiWarned=new Set();
 function suiDraftClean(n,patch){
@@ -359,7 +358,7 @@ function suiOnMessage(e){
   if(!d||typeof d!=="object"||d.proto!==SUI_PROTO||!Object.prototype.hasOwnProperty.call(SUI_ON,d.type))return;
   SUI_ON[d.type](d);
 }
-window.addEventListener("message",suiOnMessage);
+onListen(import.meta.url,window,"message",suiOnMessage);
 // ── Своя страница подсистемы: мост к механизму (шаг 2) ──
 // Шаг 2 (api/SETUP-UI.md, «Шаг 2: мост к механизму»): страница просит консоль выполнить операцию контракта, call → result.
 // Что открыто, говорит разметка x-bridge операции в api/openapi.json: read и act консоль выполняет сразу своим токеном
@@ -1003,8 +1002,8 @@ async function bridgeNavigate(msg,f=suiFrame){
     const go=()=>{
       if(!bridgeLive(f)){res(null);return}
       if(!goApp("hw")){res(bridgeFail(id,0,"CANCELLED"));return}
-      hwJumpFlash=true;
-      try{pick(uid,{...(tb?{tab:tb}:{}),force:true,csOk:true})}finally{hwJumpFlash=false}
+      hwJumpFlashSet(true);
+      try{pick(uid,{...(tb?{tab:tb}:{}),force:true,csOk:true})}finally{hwJumpFlashSet(false)}
       res(null);
     };
     // Вопросы «Изменения не применены» и «Вы не сохранили изменения» — диалоги рамки: открытый диалог consolem они не
@@ -1086,4 +1085,36 @@ SUI_ON.confirm=function(d){
 };
 // Пользователь перешёл на страницу (фокус ушёл в рамку): счёт отказов и пауза вопросов сняты
 function bridgeConfirmUnmute(){const f=suiFrame;if(f&&f.el&&document.activeElement===f.el){f.askNo=0;f.askMute=0}}
-window.addEventListener("blur",()=>{bridgeConfirmUnmute();setTimeout(bridgeConfirmUnmute,0)});
+onListen(import.meta.url,window,"blur",()=>{bridgeConfirmUnmute();setTimeout(bridgeConfirmUnmute,0)});
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({suiDock,suiPost:function(...a){return suiPost.apply(this,a)},suiRetry});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,i18n,locName,onEv,onListen,onReg,open,sel,tab,uiLang} from "./boot.js";
+import {API,can,hwApplyUnit,hwVer,isSchemaNode,KINDS,LIM,nodeKind,propLabel,schemaHeadHtml,schemaStateHtml,
+  screenPageStep,sfPointer,textOf} from "./data-kinds.js";
+import {cardFormAll,hwEnsure,problemText,unitActionsHtml,unitProps} from "./schema-forms.js";
+import {find,kids,path} from "./automation-server.js";
+import {cardBase,cardClone,cardDiff,cardDraft,cardEnsureBase,cardFootRefresh,cardLeaveAsk} from "./drafts.js";
+import {askConfirm,closeConfirm,confirmOkCb,escHtml,goApp,setD,toast} from "./nav-toasts.js";
+import {goTab,hwFlashLanding,hwJumpFlashSet,pick,watchSoon} from "./tree.js";
+import {gear,tabsFor} from "./card-tabs.js";
+import {plural} from "./pager.js";
+import {csDirtyList,csLeaveAsk} from "./devices.js";
+import {detListOn,dwPropsPatch} from "./detectors.js";
+import {ruleUsesFor} from "./rules.js";
+import {bulkActive,bulkPeek} from "./shell.js";
+import {opKey} from "./queue.js";
+export {BRIDGE_CALLS_MAX,BRIDGE_CONFIRM_MUTE,BRIDGE_CONFIRM_NO,BRIDGE_CREATE_KEYS,BRIDGE_JOURNAL,BRIDGE_KEYED,
+  BRIDGE_MESSAGES,BRIDGE_OPS,BRIDGE_RESET,BRIDGE_SCOPE_DEPTH,BRIDGE_SCOPED_ACT,BRIDGE_STEP_KEYS,BRIDGE_SUB_LIST_MAX,
+  BRIDGE_SUB_STR_MAX,BRIDGE_SUBS_MAX,BRIDGE_TEXT,BRIDGE_TEXT2,bridgeActDesc,bridgeApiItems,bridgeAppliedSteps,
+  bridgeAsk,bridgeAskCount,bridgeAsker,bridgeCall,bridgeConfirm,bridgeConfirmBad,bridgeConfirmOpen,
+  bridgeConfirmUnmute,bridgeDeleteAsk,bridgeDestName,bridgeDlgOpen,bridgeDraft,bridgeDraftRows,bridgeDrop,bridgeFail,
+  bridgeHidden,bridgeHostInfo,bridgeInScope,bridgeJournalScope,bridgeKindLabel,bridgeLive,bridgeMuted,bridgeName,
+  bridgeNavigate,bridgeNeedsVersion,bridgeOnEvent,bridgeOpsBuild,bridgeOpsShown,bridgePost,bridgeProblem,
+  bridgeQueueDone,bridgeRequest,bridgeStepsOf,bridgeStepText,bridgeStrs,bridgeSubs,bridgeSubscribe,bridgeSubsDrop,
+  bridgeT,bridgeUnitCreateBad,bridgeUnitGet,bridgeUnsubscribe,bridgeVal,bridgeVersions,bridgeWatchIds,SUI_APPLY,
+  SUI_FLUSH_MS,SUI_H0,SUI_HMAX,SUI_HMIN,SUI_MECH_TABS,SUI_ON,SUI_PROTO,SUI_READY_MS,SUI_THEME_TOKENS,suiCardHtml,
+  suiCardNode,suiClose,suiDiff,suiDock,suiDraftApply,suiDraftClean,suiDraftOf,suiErrors,suiErrsHtml,suiFail,suiFailed,
+  suiFailHtml,suiFlush,suiFootBlock,suiFrame,suiGen,suiHostInfo,suiHostInfoSet,suiInitLoad,suiInitMsg,suiInitSend,
+  suiKindOf,suiMerge,suiOn,suiOnMessage,suiOpen,suiOriginOf,suiPage,suiPlace,suiPost,suiPostSet,suiQueueDone,
+  suiReconcile,suiResetPage,suiRetry,suiRevert,suiRo,suiRoEl,suiSync,suiTheme,suiTimer,suiUnitOf,suiWarned};

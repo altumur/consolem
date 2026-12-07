@@ -565,7 +565,9 @@
       const chapter = cid == null ? null : typeof cid === "number" ? topic?.chapters[cid] : Tour.find(tid, cid)?.chapter;
       if (!topic || (cid != null && !chapter)) return null;
       // Показ идёт на русском: шаги ищут элементы по русским подписям. Язык возвращается при выходе (learnFromHash в index.html)
-      const lang = typeof uiLang !== "undefined" && uiLang !== "ru" ? { lang: uiLang } : {};
+      // Язык интерфейса — через мост: у ES-модулей uiLang не глобальное имя (без моста — свойство окна)
+      const ui = (window.appScope || window).uiLang;
+      const lang = ui && ui !== "ru" ? { lang: ui } : {};
       // demo= пустой — учебный режим с начала главы: номер шага не нужен
       const u = new URL(from || location.href);
       u.search = "";
@@ -609,9 +611,11 @@
     sha256,
     // Вызов в конце файла с темами: темы уже известны, страница — после загрузки данных
     start() {
-      (window.appReady || Promise.resolve()).then(() => {
+      // Ожидание и имя набора — через мост (assets/app-scope.js): в ES-модулях learnFromHash не в window
+      (window.appWait ? window.appWait() : Promise.resolve(window.appReady)).then(() => {
         mount();
-        window.learnFromHash?.();
+        const s = window.appScope || window;
+        if (typeof s.learnFromHash === "function") s.learnFromHash();
       });
     },
   };

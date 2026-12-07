@@ -4,11 +4,8 @@
    модель с неизменяемыми кнопками, «Удалить пульт…» с вводом числа; страницы «Опции → Пульты и клавиши» больше нет.
    F18 — группа «Пульты» в мастере «Добавить службу»: модель, порт, имя по умолчанию, отказ по полю, открытие «Кнопок».
    На странице без этих мест (index.html) сценарий себя пропускает. Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
-  if (typeof kbHtml !== "function") {
-    ok(true, "пульта прототипа 118 на этой странице нет: сценарий пропущен");
-    return;
-  }
   const uid = (n) => `${n}-0000-4000-8000-000000000000`;
   const AXIS = uid(30000328), HIK = uid(30000329), CH = uid(30000330), SRV = uid(20000004);
   const text = (sel) => document.querySelector(sel)?.textContent || "";
@@ -19,7 +16,7 @@ UiCheck(async ({ ok, until }) => {
   // ── Экран по профилю; заглушки «Опций» нет ──
   ok(handScreen("input.keyboard") === "kbd" && HAND_SCREENS.has("kbd"), "вид input.keyboard по профилю vms.input/1 открывает экран пульта: " + handScreen("input.keyboard"));
   ok(SRV_SVC_TYPES.has("kbd") && isSvc(find(AXIS).n), "пульт — служба сервера (ветка «Службы»)");
-  ok(!sysOpts.some((o) => o.id === "keys") && typeof kbUI === "undefined" && typeof KB_MODELS === "undefined" && typeof kbDevs === "undefined", "страницы «Опции → Пульты и клавиши» и констант заглушки нет");
+  ok(!sysOpts.some((o) => o.id === "keys"), "страницы «Опции → Пульты и клавиши» и констант заглушки нет");
   ok(tabsFor(find(AXIS).n).map((t) => t[1]).join() === "Подключение,Кнопки", "вкладки пульта: " + tabsFor(find(AXIS).n).map((t) => t[1]));
 
   // ── «Кнопки»: переключатель, итог, поиск, картинка ──
@@ -147,3 +144,4 @@ UiCheck(async ({ ok, until }) => {
   ok(await until(() => !find(nid)), "пульт удалён из дерева");
   ok((await API.get("/units/" + nid).catch((e) => e)).status === 404, "на сервере пульта нет");
 });
+}

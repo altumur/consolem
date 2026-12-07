@@ -3,8 +3,8 @@
    «Копировать в…» у дня; вид «Список интервалов» (строка — время и дни недели); «Шаг назад» и «Шаг вперёд».
    Данные — по-прежнему по дням недели (контракт week[7]). На странице без этих функций сценарий ничего не проверяет.
    Запуск: python3 tools/check_ui.py tests/ui-intervaly-nedeli.js */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
-  if (typeof schErase !== "function" || typeof schCopyGo !== "function") { ok(true, "редактора интервалов на странице нет"); return; }
   const SID = "f0000001-0001-4000-8000-000000000000"; // «Рабочие дни»: пн–пт 08:00–20:00
   const J = (x) => JSON.stringify(x);
   const E = () => schE("p");
@@ -151,3 +151,4 @@ UiCheck(async ({ ok, until }) => {
   ok(await until(() => !document.querySelector("#schdlg .sch-pop")), "Esc закрыл окошко");
   ok(schDlgIsOpen(), "окно расписания осталось открытым");
 });
+}

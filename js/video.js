@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Живое видео ───────────────────────────────────────────────────────────
 // Один клиент на страницу и одна камера: закладка «Просмотр», вкладки «Видео» и «PTZ», «Зона» детектора, область титров.
 // POST /devices/{id}/live даёт дверь и токен, офер WHEP идёт прямо на шлюз; порядок повторов и отбоя — V/08.3 Н1.2.
@@ -227,7 +226,7 @@ function liveMove(){
     API.put(`/units/${v.id}/live`,{network:v.net}).then(()=>{if(lv===v)liveStart()}).catch(e=>{if(lv===v)liveRefuse(v,problemText(e,find(v.id)?.n))});
   });
 }
-window.addEventListener("pagehide",()=>{if(lv?.sess)liveHangUp(lv,lv.sess,true)});
+onListen(import.meta.url,window,"pagehide",()=>{if(lv?.sess)liveHangUp(lv,lv.sess,true)});
 // ── Закладка «Просмотр»: лента и титры при живом ──────────────────────────
 // Лента — журнал камеры с начала показа (−30 с), последние 30, дальше из потока: чтения по таймеру нет.
 // Показанное узнаётся по id. Время строки — occurredAt, нет поля — at. Титры — текстом поверх видео, в кадр не вжигаются.
@@ -426,6 +425,7 @@ function spkFilesDiffText(from,to){
 }
 // ── Перенос к другой камере ──
 let mvPickState=null;                              // {id, q}: открытое меню выбора камеры; живёт только в меню
+function mvPickStateSet(v){return mvPickState=v}
 // Виды, куда можно перенести: родители вида из GET /kinds, кроме сервера и СКУД
 function mvKinds(n){return(KINDS.get(nodeKind(n))?.parents||[]).filter(k=>k!=="server"&&!ACS_TYPES.has(k))}
 function mvCan(n){
@@ -831,6 +831,13 @@ function holdVerify(id){
 // сервер отдаёт с field — JSON Pointer по телу, они встают у своих полей, а вкладка с ошибкой помечена точкой.
 // Модель: камера заказа, части и права — по uid объекта; дни с записью — предметный путь /units/{uid}/recording-days
 let EXP_REF=null,expSel="new",expRows=null,expGrantV=null,expD=null,expChk=null,expChkSeq=0,expChkT=0,expPick=null,expPickSeq=0,expDays={},expDets={},expCrop=null;
+function expSelSet(v){return expSel=v}
+function EXP_REFSet(v){return EXP_REF=v}
+function expRowsSet(v){return expRows=v}
+function expGrantVSet(v){return expGrantV=v}
+function expDSet(v){return expD=v}
+function expChkSet(v){return expChk=v}
+function expPickSet(v){return expPick=v}
 const EXP_TITLE={dateTime:"Дата и время",shortName:"Короткое имя камеры",cameraName:"Имя камеры",coordinates:"Координаты камеры",user:"Имя пользователя",bookmark:"Закладка"};
 const EXP_CODEC={source:"По умолчанию",mpeg4:"MPEG4",mjpeg:"MJPEG",h264:"H.264"};
 const EXP_HIDE={none:"Не скрывать",hide:"Скрыть",invert:"Инвертировать и скрыть"};
@@ -931,14 +938,15 @@ function expGrantLoad(){
 function expRepaint(){if(app==="exp")expUI()}
 function expTouched(){expCheckSoon();expRepaint()}
 // Проверка без запуска — при каждой правке, с паузой: ошибки, перекодирование, оценка и имена файлов — с сервера
-function expCheckSoon(){
+let expCheckSoon=function(){
   clearTimeout(expChkT);if(!expD||!can("checkExport"))return;
   if(!expD.cams.length){expChk=null;return}
   expChkT=setTimeout(()=>{
     const seq=++expChkSeq,d=expD;
     API.post("/exports/check",expBody(d)).then(r=>{if(seq===expChkSeq&&d===expD){expChk=r;expRepaint()}}).catch(e=>{if(seq===expChkSeq){expChk={ok:false,errors:[e?.problem||{code:"VALIDATION_FAILED",message:""}],files:[]};expRepaint()}});
   },250);
-}
+};
+function expCheckSoonSet(f){return expCheckSoon=f}
 // Поле формы: ключ из умолчаний живёт в adv, остальные — в самом заказе (правило монитора)
 // Поля супервизора проверяются по уходу из поля, а не на каждую паузу: система проверяет пароль, и неполный ввод может запереть учётную запись
 function expSupType(k,v){if(expD)expD[k]=v}
@@ -1563,9 +1571,9 @@ function vwFullText(){
   const b=document.querySelector("#main [data-vw-full]");if(!b||b._on===on)return;b._on=on;
   const l=i18n(on?"Свернуть (F)":"На весь экран (F)");b.innerHTML=lu(on?"minimize-2":"maximize-2",18);b.dataset.tip=l;b.setAttribute("aria-label",l);
 }
-document.addEventListener("fullscreenchange",vwFullText);
+onListen(import.meta.url,document,"fullscreenchange",vwFullText);
 // Esc закрывает календарь, справку или «на всё окно»; взятый здесь Esc общие клавиши страницы уже не трогают (vwTook)
-document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;
+onListen(import.meta.url,document,"keydown",e=>{if(e.key!=="Escape")return;
   if(vwCal){e.preventDefault();e.vwTook=true;vwCalClose(true);return}
   const k=document.querySelector("#main [data-vw-keys-box]:not([hidden])");if(k){e.preventDefault();e.vwTook=true;vwKeysToggle(false);return}
   const p=document.querySelector("#main .vw-player.vw-max");if(p){e.preventDefault();e.vwTook=true;vwMaxSet(p,false)}});
@@ -1593,7 +1601,6 @@ function vwModeShow(v,ms){
 // ── Управление на кадре (раунд 3): пауза, перемотка, события, кадры, скорость, звук — как в обычном видеоплеере ──
 // Панель внизу кадра видна при наведении, на паузе и с фокусом. Клавиши — только когда фокус на видео или на шкале.
 // Пауза живого — стоп-кадр; «Назад на 10 с» из живого — архив. Скорость — только для записи (0,25×–16×)
-Object.assign(LU,{play:'<polygon points="6 3 20 12 6 21 6 3"/>',pause:'<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>',"skip-back":'<polygon points="19 20 9 12 19 4 19 20"/><line x1="5" x2="5" y1="19" y2="5"/>',"skip-forward":'<polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/>',"rotate-ccw":'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',"rotate-cw":'<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>'});
 const VW_RATES=[0.25,0.5,1,2,4,8,16],VW_SKIP=10000,VW_PREROLL=3000;
 let vwMuted=false,vwHvOn=false;
 const vwRateText=r=>`${String(r).replace(".",uiLang==="ru"?",":".")}×`;
@@ -1751,14 +1758,14 @@ function vwHoverAt(ms,center){
   tip.textContent=now?i18n("Сейчас · живое видео"):ms>Date.now()?i18n("Будущее"):`${vwTime(ms)}${rec?(about?` · ${about}`:""):` · ${i18n("нет записи")}`}`;
 }
 function vwHoverHide(){document.querySelectorAll("#main [data-vw-hv],#main [data-vw-tip]").forEach(e=>e.hidden=true)}
-document.addEventListener("pointermove",e=>{
+onListen(import.meta.url,document,"pointermove",e=>{
   if(lv?.drag)return;
   const bar=e.target.closest?.("#main [data-tl-bar]");
   if(!bar){if(vwHvOn){vwHvOn=false;vwHoverHide()}return}
   vwHoverAt(vwAt(e.clientX));
 });
 // Колесо над шкалой — масштаб вокруг головы; страница при этом не прокручивается
-document.addEventListener("wheel",e=>{
+onListen(import.meta.url,document,"wheel",e=>{
   if(!e.target.closest?.("#main [data-tl-bar]")||!lv?.tl||!e.deltaY)return;
   e.preventDefault();vwZoomBy(e.deltaY>0?1.25:0.8);
 },{passive:false});
@@ -1829,9 +1836,6 @@ function vwTlKey(){
 setInterval(()=>{const v=lv;if(v?.tl&&!v.pb&&v.state==="live"&&!v.drag&&vwBarEl()){v.tl.vc=Date.now();vwView(v)}},1000);
 // ── Раунд 4: справка по клавишам и календарь ──
 // Справка — окно поверх кадра: видна и на весь экран. Открывают кнопка с клавиатурой на панели и клавиша «?»
-Object.assign(LU,{crop:'<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>',keyboard:'<path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/>'});
-// Знак пульта (вид input.keyboard объявляет icon: "keyboard"): в IC его не было, строка дерева показывала «•»
-IC.keyboard=IC.kbd=lu("keyboard");
 const VW_KEYS=[
   ["Видео",[[["Пробел","K"],"Смотреть или поставить на паузу"],[["←","J"],"Перемотать назад на 10 с"],[["→","L"],"Перемотать вперёд на 10 с"],[[","],"Показать предыдущий кадр записи"],[["."],"Показать следующий кадр записи"],[["Shift + ,"],"Замедлить запись"],[["Shift + ."],"Ускорить запись"],[["End"],"Смотреть живое видео"],[["F"],"Развернуть на весь экран или свернуть"],[["M"],"Выключить или включить звук"],[["?"],"Показать или скрыть эту справку"],[["−","+"],"Изменить масштаб шкалы"],[["Esc"],"Закрыть справку или календарь"]]],
   ["Шкала",[[["←","→"],"Перемотать на 10 с"],[["PageUp","PageDown"],"Перемотать на 1 мин"],[["Home"],"Перейти к началу шкалы"],[["End"],"Смотреть живое видео"],[["Enter"],"Смотреть или поставить на паузу"],[["−","+"],"Изменить масштаб шкалы"]]],
@@ -1858,7 +1862,7 @@ const vwYmd=x=>`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${S
 const vwDayStart=ms=>{const d=new Date(ms);d.setHours(0,0,0,0);return d.getTime()};
 function vwCalBtnHtml(v){
   if(!can("getUnitRecordingDays"))return"";
-  const t=v.tl,day=t.day,today=vwDayStart(Date.now());
+  const t=v.tl,day=t.day;
   const txt=vwDayText(t.vc||Date.now());
   return`<span class="vw-calw"><span class="vw-seg vw-dayb"><button type="button" class="vw-segb" data-tip="${i18n("Предыдущие сутки")}" aria-label="${i18n("Предыдущие сутки")}" ${onEv("click",["vwDayStep",-1])}>${lu("chevron-left",14)}</button><button type="button" class="vw-segb vw-calb" aria-haspopup="dialog" aria-expanded="${!!vwCal}" aria-pressed="${!!day}" data-tip="${i18n("Выбрать дату в календаре")}" ${onEv("click",["vwCalToggle"])}>${lu("calendar-days",14)}<span data-vw-calt>${escHtml(txt)}</span></button><button type="button" class="vw-segb" data-tip="${i18n("Следующие сутки")}" aria-label="${i18n("Следующие сутки")}" ${onEv("click",["vwDayStep",1])}>${lu("chevron-right",14)}</button></span>${vwCal?vwCalHtml(v):""}</span>`;
 }
@@ -1914,7 +1918,7 @@ function vwDayGo(v){
   if(!s){toast(i18n("В эти сутки записей нет"));return}
   vwSeekTo(v,Math.max(s.startMs,v.tl.from));
 }
-document.addEventListener("pointerdown",e=>{if(vwCal&&!e.target.closest?.(".vw-calw"))vwCalClose()});
+onListen(import.meta.url,document,"pointerdown",e=>{if(vwCal&&!e.target.closest?.(".vw-calw"))vwCalClose()});
 
 // Шкала: окно, подсистема и легенда — над полосой; список событий — в панели «События»
 function vwTlHtml(v,n){
@@ -1954,9 +1958,77 @@ function vwCounts(v){
 }
 // Потоки камеры: первый — основной, Device.res и Device.fps — это он
 function camStreams(n){return n?.streams?.length?n.streams:[{id:"main",name:"Основной"}]}
-function camStreamName(n,id){return camStreams(n).find(s=>s.id===id)?.name||id}
 const cvCfg=new Map();
 // Сервер принимает это свойство потока: оно есть в схеме вида stream и не только для чтения. Нет — поле остаётся заглушкой
 // страницы (сервер с профилем vms.stream/1 1.1 и раньше)
 function cvSrvOk(f){const p=KINDS.get("stream")?.schema?.properties?.[f];return!!p&&!p.readOnly}
 
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({expAgain,expAreaReset,expCal,expCalDay,expCalMon,expCamAll,expCamGo,expCamsPop,expCamTog,expCancel,
+  expCancelForm,expCheckSoon:function(...a){return expCheckSoon.apply(this,a)},expCropCancel,expCropDown,expCropOk,
+  expCropStart,expDel,expFile,expFromCam,expFromMark,expGo,expGrab,expNew,expPeriodAdd,expPeriodDel,expPeriodSet,
+  expPick1,expPickClose,expPickQ,expPickTab,expRepaint,expRetry,expSet,expSupType,expTabGo,expTitleTog,expTracksPop,
+  expTrackTog,holdAsk,holdDrop,holdRecsCheck,holdsMore,holdVerify,liveMove,liveNetSet,liveOpen,liveStreamSet,
+  liveToggle,markAdd,markLenSet,markTypeSet,mvOpen,mvPick,mvSet,mvType,pbEvent,recCopyAdd,recCopyDrop,recCopyMove,
+  recCopySearch,recTargetSet,relaySet,relayTest,spkTest,talkToggle,tlFetch,tlMore,tlSource,vwCalDay,vwCalMon,
+  vwCalToday,vwCalToggle,vwDayStep,vwEvJump,vwFrame,vwFull,vwGoLive,vwKey,vwKeysToggle,vwMute,vwPP,vwRate,vwSizeDown,
+  vwSizeKey,vwSizeReset,vwSkip,vwTlDown,vwTlKey,vwVidClick,vwVidDbl,vwWin});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,dirty,i18n,ic,locName,lu,onEv,onListen,onReg,open,searchMatchCache,sel,selFolder,treeMatchCache,
+  TYPE_PAUSE_MS,typeLater,uiLang} from "./boot.js";
+import {ACS_TYPES,API,can,canWrite,cardFns,domains,handCam,handOf,handScreen,hwApplyUnit,hwVer,INFRA_SCREENS,kindCan,
+  KINDS,LIM,nodeKind,nodeProps,NORM_CODE,rowTrim,servers,typeIn,unitAction,unitRec,unitsAll} from "./data-kinds.js";
+import {discReset,hwAddRow,hwEnsure,nodeFieldOff,problemText,unitProps} from "./schema-forms.js";
+import {arch,deviceDomain,flatFolders,folderById,nodeDomainId,serverPinned} from "./system-model.js";
+import {expNoRef,expRefDone,expRefEnsure,find,path,srvName,walkAll} from "./automation-server.js";
+import {cardDiff,cardDraft,cardEnsureBase,hwReloading,TAB_DRAFT} from "./drafts.js";
+import {canToggleEnabled,openNode} from "./net-poll.js";
+import {askConfirm,closeTreeCtx,escHtml,hlText,mainHd,matchesText,qval,setApp,setD,toast} from "./nav-toasts.js";
+import {fs,hwFlashLanding,paintMain,pick,renderTreeSoon} from "./tree.js";
+import {g7ClusterOf,g7ShortName} from "./topology.js";
+import {tctxItem} from "./tree-menu.js";
+import {card} from "./export-template.js";
+import {gear} from "./card-tabs.js";
+import {plural} from "./pager.js";
+import {fl,moveLanding} from "./folders.js";
+import {lagText} from "./server-props.js";
+import {accSw} from "./access-roles.js";
+import {paint} from "./paint.js";
+import {bulkOpenMenuAt} from "./bulk-ops.js";
+import {cpVal,pendingDelHas,scheduleDelete} from "./queue.js";
+import {CBX_MIN} from "./long-list.js";
+export {archHoldKinds,camStreams,cvCfg,cvSrvOk,eventMs,exp2,EXP_CODEC,EXP_DEF,EXP_HIDE,EXP_OVER,EXP_PART,
+  EXP_PART_CODE,EXP_REF,EXP_REFSet,EXP_STATE,EXP_TAB_OF,EXP_TITLE,expAgain,expAreaReset,expAreaText,expAutoName,
+  expBody,expCal,expCalDay,expCalHtml,expCalLoad,expCalMon,expCamAll,expCamGo,expCamName,expCamsPop,expCamTog,
+  expCancel,expCancelForm,expCheckSoon,expCheckSoonSet,expChk,expChk1,expChkSeq,expChkSet,expChkT,expCrop,
+  expCropCancel,expCropDown,expCropOk,expCropStart,expD,expDays,expDel,expDelRun,expDets,expDraftNew,expDraftOf,
+  expDSet,expDurText,expErrHtml,expErrs,expErrText,expFile,expFmt,expFormUI,expFrame,expFromAssist,expFromCam,
+  expFromMark,expGo,expGrab,expGrantLoad,expGrantV,expGrantVSet,expGroups,expJobHtml,expJobTitle,expLive,expLoad,
+  expMainHtml,expMb,expMulti,expNew,expNum,expOn,expOneFile,expOnEvent,expOpen,expPeriodAdd,expPeriodDel,expPeriodSet,
+  expPick,expPick1,expPickClose,expPickHtml,expPickLoad,expPickQ,expPickSeq,expPickSet,expPickTab,expPrintWait,
+  expRepaint,expRetry,expRetryAsk,expRow,expRowOf,expRows,expRowsSet,expSecText,expSections,expSel,expSelHtml,
+  expSelSet,expSet,expShown,expSupType,expTabGo,expTimeParse,expTimeText,expTitleTog,expTouched,expTracksHtml,
+  expTracksPop,expTrackTog,expUI,expUpsert,expWhen,HOLD_RESULT,HOLD_WORDS,holdAsk,holdDrop,holdLocal,holdRecsCheck,
+  holdRowHtml,holdsCardHtml,holdsHolder,holdsLoad,holdsMore,holdsRead,holdVerify,ioCascadeNotes,ioKidKeep,ioKids,
+  ioKidsBusy,ioKidsCascade,ioKidsFail,ioKidsReady,kindActionIds,LIVE_FEED_MAX,LIVE_ICE_WAIT,LIVE_OFFERS,LIVE_RETRY_MS,
+  LIVE_STUB_NOTE,LIVE_TOKEN_MARGIN,liveActsHtml,liveAsk,liveBody,liveBox,liveCanStart,liveClose,liveConn,liveDrop,
+  liveEl,liveFeedAdd,liveFeedHtml,liveFeedRead,liveFeedStart,liveFrameHtml,liveGo,liveH265Dynamic,liveH265Ok,
+  liveHangUp,liveJournal,liveMove,liveNeedsH265,liveNetSet,liveNew,liveOpen,livePlay,liveRefuse,liveRestart,liveSay,
+  liveSceneSvg,liveShow,liveStart,liveStop,liveStreamSet,liveSync,liveTitle,liveToggle,liveVideoEl,liveWordsOf,lv,
+  markAdd,markLen,markLenSet,marksCardHtml,marksLoad,markType,markTypeSet,mvCan,mvCur,mvFieldHtml,mvKinds,mvLabel,
+  mvLand,mvListHtml,mvMenuHtml,mvOpen,mvPick,mvPickState,mvPickStateSet,mvRows,mvSet,mvShown,mvSrv,mvTargets,mvType,
+  PB_RETRY_MS,PB_STUB_NOTE,pbDrop,pbEvent,pbFail,pbGoOn,pbHead,pbMoment,pbNextSpan,pbPiece,pbPlay,pbWords,periphBusy,
+  periphBusyAttr,periphSaved,periphTestRefresh,periphWaitReset,REC_COPY_SHOWN,recClusterKey,recCopiesHtml,recCopyAdd,
+  recCopyDrop,recCopyFind,recCopyListHtml,recCopyMove,recCopyPaint,recCopySearch,recServerLabel,recTakenWord,
+  recTargetCardHtml,recTargetPut,recTargetSet,recTargetText,RELAY_TEST_MS,relaySet,relayTest,relayTestHtml,
+  relayTestWhy,SPK_WHY,spkAdd,spkAddSet,spkDefault,spkFileName,spkFiles,spkFilesCount,spkFilesDiffText,spkSrvVal,
+  spkTest,spkTestHtml,spkVal,talk,TALK_OFFERS,talkEnd,talkSay,talkSpk,talkStart,talkToggle,TL_PAGE,TL_WINDOWS,tlClock,
+  tlDate,tlEvents,tlFetch,tlFixable,tlGoneWords,tlLoad,tlMore,tlNew,tlPos,tlSource,tlTake,tlWin,treeExp,viewEntity,
+  viewFill,viewKidsLoad,viewOpen,VW_KEYS,VW_MIN_H,VW_MINOR,VW_PREROLL,VW_RATES,VW_SKIP,VW_STEPS,VW_ZMAX,VW_ZMIN,vwAt,
+  vwBarEl,vwBarHtml,vwBig,vwBox,vwCal,vwCalBtnHtml,vwCalClose,vwCalDay,vwCalFocus,vwCalHtml,vwCalLoad,vwCalMon,
+  vwCalToday,vwCalToggle,vwClickT,vwCode,vwCounts,vwCtlHtml,vwCtlShow,vwDayGo,vwDays,vwDaySet,vwDayStart,vwDayStep,
+  vwDayText,vwEnsT,vwEnsureData,vwEvJump,vwFrame,vwFull,vwFullText,vwGoLive,vwH,vwHoverAt,vwHoverHide,vwHvOn,vwKey,
+  vwKeysHtml,vwKeysToggle,vwLoaded,vwMaxH,vwMaxSet,vwModeShow,vwMomentOf,vwMute,vwMuted,vwOnCtl,vwPP,vwRate,
+  vwRateStep,vwRateText,vwRelayHtml,vwRepeatSkip,vwRepT,vwSeekTo,vwShown,vwSizeApply,vwSizeDown,vwSizeKey,vwSizeReset,
+  vwSkip,vwTicksView,vwTime,vwTlDown,vwTlEvHtml,vwTlHtml,vwTlKey,vwVidClick,vwVidDbl,vwView,vwWin,vwYmd,vwZoomBy,
+  whepAuth,whepFetch,whepPost,whepRetryable,whepSessionUrl};

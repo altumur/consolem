@@ -1,14 +1,15 @@
 /* Сценарии интерфейса: «Оборудование» — карточка устройства через операцию на сервере, «Отменить»,
    переименование в дереве, отказ сервера без связи. Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
   const cam=devicePool.find(n=>n.type==="camera"&&n.name==="Главный вход");
   ok(!!cam&&/^3/.test(cam.id),"камера из API, id — UUID: "+cam?.id);
   goApp("hw");pick(cam.id);goTab("gen");
   // Карточка с «Изменить» у блоков: поле «Имя» — после «Изменить» у «Идентификации объекта»
-  if(typeof csEditSet==="function")csEditSet(cam.id,"ident",true);
+  csEditSet(cam.id,"ident",true);
   const inp=document.querySelector('input[data-df="Имя"]');
   inp.value="Вход — пилот";inp.dispatchEvent(new Event("input"));
-  setCamRec(cam.id,"motion");
+  camArchRowSet(cam.id, 0, "rec", "motion");
   const d=cardDiff();ok(d.length===2,"черновик: 2 изменения — "+d.map(r=>r.label).join(", "));
   const v0=hwVer.get(cam.id);
   cardApply();
@@ -37,7 +38,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const off=servers.find(s=>s.online===false&&!isUnallocated(s.id));
   const cam2=devicePool.find(n=>n.type==="camera"&&n.srvId===off.id);
   pick(cam2.id);goTab("gen");
-  if(typeof csEditSet==="function")csEditSet(cam2.id,"ident",true);
+  csEditSet(cam2.id,"ident",true);
   const inp2=document.querySelector('input[data-df="Имя"]');inp2.value="Не примется";inp2.dispatchEvent(new Event("input"));
   cardApply();
   ok(await until(()=>bq&&bq.finished),"операция над камерой сервера без связи завершилась");
@@ -78,7 +79,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   await viaApi("чувствительность детектора из его карточки",async()=>(await uiRec(d0.id)).sensitivity===33);
   pick(cam.id,{force:true});
   // Черновик карточки переживает перечитывание всего кэша (удаление другого объекта, потеря потока)
-  setCamRec(cam.id,cam.rec==="motion"?"always":"motion");
+  camArchRowSet(cam.id, 0, "rec", cam.rec==="motion"?"always":"motion");
   const want=cam.rec;
   apiOnEvent({type:"stream.reset"});
   ok(await until(()=>find(cam.id)?.n!==cam),"кэш перечитан");
@@ -86,3 +87,4 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(cardDiff().length===1&&cam3.rec===want,"черновик на месте: "+cardDiff().map(r=>r.label).join(", "));
   cardReset();
 });
+}

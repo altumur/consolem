@@ -250,10 +250,6 @@
     },
     {
       "from": "cards/vms.camera.js",
-      "to": "arch"
-    },
-    {
-      "from": "cards/vms.camera.js",
       "to": "camArchs"
     },
     {
@@ -475,10 +471,6 @@
     {
       "from": "cards/vms.server.js",
       "to": "serverArchives"
-    },
-    {
-      "from": "cards/vms.server.js",
-      "to": "spBtn"
     },
     {
       "from": "cards/vms.server.js",
@@ -893,10 +885,6 @@
       "to": "ruleUsesCardHtml"
     },
     {
-      "from": "cards/vms.detector.js",
-      "to": "spBtn"
-    },
-    {
       "from": "cards/core.domain.js",
       "to": "domainDeviceCount"
     },
@@ -983,10 +971,6 @@
     {
       "from": "cards/core.domain.js",
       "to": "flNewFolder"
-    },
-    {
-      "from": "cards/core.domain.js",
-      "to": "folderCardHtml"
     },
     {
       "from": "cards/core.domain.js",
@@ -1233,10 +1217,6 @@
       "to": "ioKidsReady"
     },
     {
-      "from": "cards/export.js",
-      "to": "spBtn"
-    },
-    {
       "from": "cards/vms.pos.js",
       "to": "liveFrameHtml"
     },
@@ -1251,10 +1231,6 @@
     {
       "from": "cards/vms.pos.js",
       "to": "posDrivers"
-    },
-    {
-      "from": "cards/vms.pos.js",
-      "to": "spBtn"
     },
     {
       "from": "cards/vms.input.js",
@@ -1563,56 +1539,6 @@
     {
       "from": "cards/periph.js",
       "to": "relayTestHtml"
-    },
-    {
-      "from": "cards/core.folder.js",
-      "to": "folderCardHtml"
-    }
-  ],
-  "assign": [
-    {
-      "from": "cards/vms.camera.js",
-      "to": "dirty"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "sys"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "tab"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "domainFilter"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "selMode"
-    },
-    {
-      "from": "cards/vms.camera.js",
-      "to": "treeAnchor"
-    },
-    {
-      "from": "cards/vms.server.js",
-      "to": "sys"
-    },
-    {
-      "from": "cards/vms.server.js",
-      "to": "tab"
-    },
-    {
-      "from": "cards/vms.server.js",
-      "to": "domainFilter"
-    },
-    {
-      "from": "cards/vms.detector.js",
-      "to": "hwJumpFlash"
-    },
-    {
-      "from": "cards/vms.archive.js",
-      "to": "hwJumpFlash"
     }
   ]
 }

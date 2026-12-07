@@ -1,4 +1,5 @@
 /* Сценарии интерфейса: опции, лицензии, журнал. Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   // Опции — свойства домена (профили vms.domain.*/1) и политика входа (/access/policy); устаревший /settings консоль не
   // вызывает (запрос владельца 151202Z, п. 5)
@@ -38,8 +39,7 @@ UiCheck(async ({ ok, until }) => {
   paint();
   // Лицензии по ключам — заглушка, пока нет ответа на запрос 2026-11-06-094022Z-mockup-domain-licenses
   // Страница через API (прототип 132): ключи набора приходят с GET /licenses/keys
-  if (typeof licKeysLoad === "function") ok(await until(() => /Professional/.test(document.body.textContent) && /AX-PRO-2026-0001/.test(document.body.textContent)), "лицензии — карточки ключей с сервера");
-  else ok(/Professional/.test(document.body.textContent) && /72785-4410/.test(document.body.textContent), "лицензии — карточки ключей");
+  ok(await until(() => /Professional/.test(document.body.textContent) && /AX-PRO-2026-0001/.test(document.body.textContent)), "лицензии — карточки ключей с сервера");
   // Журнал
   goApp("log");
   ok(LOG_ROWS.length > 0 && /^\d\d:\d\d$/.test(LOG_ROWS[0][0]), "журнал с сервера: " + LOG_ROWS.length + ", первое в " + LOG_ROWS[0][0]);
@@ -82,3 +82,4 @@ UiCheck(async ({ ok, until }) => {
   unspy.forEach((f) => f());
   ok(!calls.some((c) => / \/settings\b/.test(c)), "раздел «Опции» не вызывает /settings: " + calls.filter((c) => /settings/.test(c)).join(", "));
 });
+}

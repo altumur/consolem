@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Расписания ──
 // Расписание — общий образец «когда»: на него ссылаются режимы объекта, условие «Время» в
 // правилах и окна обслуживания. Тип выбирают один раз, и редактор показывает только то, что
@@ -21,7 +20,6 @@ const SCH_MON_SHORT=["янв","фев","мар","апр","мая","июн","ию
 // Порядковые для «второе воскресенье мая»: род дня недели — м, ж, ср.
 const SCH_NTH=[[1,"первый","первая","первое"],[2,"второй","вторая","второе"],[3,"третий","третья","третье"],[4,"четвёртый","четвёртая","четвёртое"],["last","последний","последняя","последнее"]];
 const SCH_DOW_G=[1,1,2,1,2,2,3];
-const SCH_DOW_ACC=["понедельник","вторник","среду","четверг","пятницу","субботу","воскресенье"];
 // Неделя: {"1,2,3,4,5":[["08:00","20:00"]]} → семь списков, пн — первый.
 function schW(o){const w=[[],[],[],[],[],[],[]];Object.entries(o).forEach(([k,v])=>k.split(",").forEach(d=>{w[+d-1]=ruleClone(v)}));return w}
 const DAY_GROUPS=[]
@@ -36,7 +34,7 @@ function schFill(s){
   if(!s.astro)s.astro={win:"night",off1:0,off2:0,lat:55.75,lon:37.62,tz:3};
   return s;
 }
-let schSeq=1,grpSeq=1;
+let schSeq=1;
 function schById(id){return SCHEDS.find(s=>s.id===id)||null}
 function schName(id){const s=schById(id);return s?s.name:i18n("удалённое расписание")}
 function grpById(id){return DAY_GROUPS.find(g=>g.id===id)||null}
@@ -284,6 +282,7 @@ function ruleSumHtml(r){
 function ruleSumToggle(){ruleSumOpen=!ruleSumOpen;paint()}
 // Сообщение для экранного диктора: объявляется один раз после перерисовки.
 let ruleLiveMsg="";
+function ruleLiveMsgSet(v){return ruleLiveMsg=v}
 function ruleLiveTake(){const m=ruleLiveMsg;ruleLiveMsg="";return m}
 function ruleMore(e,id){
   e.stopPropagation();
@@ -307,6 +306,7 @@ function ruleIdleNote(r){
 // где расписание выбирают (k="d"): режимы, условие «Время», окна обслуживания. Правка идёт в
 // копии; «Сохранить» кладёт её в библиотеку сразу, с «Отменить» в уведомлении.
 let schEd=null,schDlg=null,schLast=null
+function schLastSet(v){return schLast=v}
 const schDlgSeen={key:null};
 function schE(k){return k==="d"?schDlg:schEd}
 function schEdNew(s,k,o={}){
@@ -322,7 +322,7 @@ function schMut(k,fn){const e=schE(k);if(!e||schRO(e))return;const was=JSON.stri
 function schUndo(k){const e=schE(k);if(!e||!(e.hist||[]).length)return;(e.fut||(e.fut=[])).push(JSON.stringify(e.d));e.d=JSON.parse(e.hist.pop());e.copy=null;schRepaint(k)}
 function schRedo(k){const e=schE(k);if(!e||!(e.fut||[]).length)return;e.hist.push(JSON.stringify(e.d));e.d=JSON.parse(e.fut.pop());e.copy=null;schRepaint(k)}
 // Ctrl+Z и Ctrl+Shift+Z (Ctrl+Y) вне полей ввода: окно расписания, если открыто, иначе страница
-document.addEventListener("keydown",ev=>{
+onListen(import.meta.url,document,"keydown",ev=>{
   if(!(ev.ctrlKey||ev.metaKey)||ev.altKey)return;
   const t=ev.target,typing=t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.isContentEditable);if(typing)return;
   if(document.getElementById("confirm")?.classList.contains("open"))return;   // под окном вопроса редактор не меняем
@@ -421,7 +421,6 @@ function schErase(s,p,lo,hi){
   if(nx&&fwd.length){const l=schIvList(s,nx);fwd.forEach(x=>l.push(schIvOut(x)));schNorm(l)}
   schNorm(schIvList(s,p));
 }
-function schCopyMon(k,to){schMut(k,s=>{const m=s.week[0];for(let i=1;i<(to==="all"?7:5);i++)s.week[i]=ruleClone(m)})}
 function schCycLen(k,v){schMut(k,s=>{const n=Math.max(1,Math.min(31,parseInt(v,10)||1)),d=s.cycle.days;while(d.length<n)d.push([]);d.length=n;s.cycle.len=n})}
 function schCycStart(k,v){schMut(k,s=>{s.cycle.start=v})}
 function schDateAdd(k){schMut(k,s=>{const last=s.dates[s.dates.length-1];s.dates.push({d:schIso(schAdd(last&&last.d?schDate(last.d):schToday(),1)),iv:[["09:00","18:00"]]})})}
@@ -608,7 +607,7 @@ function schOvrCard(e){
   const rest=lib.filter(g=>!s.ovr.some(o=>o.g===g.id));
   const list=[...s.ovr.map((o,i)=>({o,i,g:grpById(o.g),gid:o.g})),...rest.map(g=>({o:null,i:-1,g,gid:g.id}))];
   const rows=list.map(({o,i,g,gid})=>{
-    const next=g?grpNext(g,3):[],sh=o?schOvrShadow(s,i):0,dis=ro?"disabled":"";
+    const next=g?grpNext(g,3):[],sh=o?schOvrShadow(s,i):0;
     const sel=(opts,cur,on,lab)=>ro?`<div class="sch-val">${escHtml(i18n((opts.find(x=>String(x[0])===String(cur))||["",""])[1]))}</div>`:selHtml(opts,cur,on,lab);
     return`<div class="sch-ovr"><div class="rl-row">
       <div class="rl-f sch-og"><b>${g?escHtml(g.name):i18n("удалённая группа")}</b><span class="sub">${g?`${i18n("ближайшие")}: ${next.map(schDateShort).join(", ")||"—"}`:i18n("Группа удалена. Выбор для этой группы не действует.")}</span></div>
@@ -722,7 +721,7 @@ function schPageUI(){
   // Черновик держим, пока он не сохранён: новое (ещё не в библиотеке) или с правками.
   const keep=schEd&&schEd.k==="p"&&schEd.id===id&&(schEd.isNew||(!!schById(id)&&schDirty(schEd)));
   if(!keep){
-    if(!schById(id)||schById(id)._gone){id=schById(schLast)&&!schById(schLast)._gone?schLast:SCHEDS[0].id;rule="sch:"+id;renderTree()}
+    if(!schById(id)||schById(id)._gone){id=schById(schLast)&&!schById(schLast)._gone?schLast:SCHEDS[0].id;ruleSet("sch:"+id);renderTree()}
     const was=schEd&&schEd.id===id?schEd:null;
     schEd=schEdNew(schById(id),"p");
     if(was){schEd.month=was.month;schEd.day=was.day;["view","mode","copy","copySel","lpend","hist","fut"].forEach(f=>{schEd[f]=was[f]})}
@@ -753,7 +752,7 @@ function schNew(){
   if(ruleGuard(()=>schNew()))return;
   const s=schBlank();
   schEd=schEdNew(s,"p",{isNew:true});
-  rule="sch:"+s.id;ruleTab="cfg";paint();ruleFlashLanding();
+  ruleSet("sch:"+s.id);ruleTabSet("cfg");paint();ruleFlashLanding();
   setTimeout(()=>{const n=document.getElementById("schName-p");if(n){n.focus();n.select()}},60);
 }
 function schMore(ev,id){
@@ -817,7 +816,7 @@ function schSave(k){
     if(!x.owner&&data.own?.k==="rule"&&!autoVer.has(data.own.id))SCH_OWN_PEND.set(x.id,data.own.id);
     schSet(x);
     if(k==="d")schDlgHide();else{e.id=x.id;e.d.id=x.id;e.base=JSON.stringify(e.d);e.isNew=false}
-    if(rule==="sch:"+id)rule="sch:"+x.id;
+    if(rule==="sch:"+id)ruleSet("sch:"+x.id);
     if(schLast===id)schLast=x.id;
     modeCurLoad().catch(()=>{});ruleIdxDrop();treeMatchCache.clear();searchMatchCache.clear();
     if(cb)cb(x.id);
@@ -896,7 +895,6 @@ function schDlgCancel(then){
 function schDlgToLib(){const id=schDlg&&schDlg.id;if(id)schDlgCancel(()=>ruleOpen("sch:"+id,true))}
 // ── Особые дни: общие группы особых дней ──
 // Правка группы — сразу, с «Отменить»: группа общая, её даты меняют все расписания, где она выбрана.
-let schDaysCal=null;
 function grpEdit(id,what,fn){
   const g=grpById(id);if(!g||g._pend)return;
   // Правка — на копии, на сервер группой целиком (PUT с версией); кэш меняет ответ
@@ -978,8 +976,10 @@ function schDaysUI(){
 // Данные — GET /modes и GET /modes/current; ручное включение — POST /modes/current.
 const UMODES=[];
 let umCur={id:null,src:"schedule",until:null,by:""};   // действующий режим: id — режим или null («Обычная работа»), src — schedule | manual
+function umCurSet(v){return umCur=v}
 const UM_PALETTE=["var(--one-palette-teal)","var(--one-palette-purple)","var(--one-palette-magenta)","var(--one-palette-amber)","var(--one-palette-green)"];
 let umReady=false;   // autoLoad прочитал режимы
+function umReadySet(v){return umReady=v}
 function umList(){return UMODES.filter(m=>!m._pend)}
 function umById(id){return umList().find(m=>m.id===id)}
 function umManNow(){return umCur.src==="manual"&&umCur.until&&umCur.until>new Date()?umCur:null}
@@ -1001,7 +1001,6 @@ function umOffText(m){const n=umRules(m).length;return m.off.all?i18n("все п
 // Окно обслуживания (устарело) выключило правило: сервер говорит это в Rule.status, окон консоль не показывает и не правит
 function ruleWindowNow(r){const s=r.status;return s&&s.state==="off"&&s.windowId?s:null}
 function ruleMaintNow(r){const c=umCurrent();return c&&umHits(c,r)?c:null}
-function ruleModeName(id){const m=id?umById(id):null;return m?m.name:id?String(id):"Обычная работа"}
 // Расписание пересекается с режимом: сервер называет режим и первое пересечение (params модели ошибки)
 function umOverlapProblem(e){
   const p=e?.problem?.params||e?.params||{},m=umById(p.modeId),a=p.from&&new Date(p.from),b=p.to&&new Date(p.to);
@@ -1205,7 +1204,7 @@ function umRemindPlan(){
 
 // Страница «Режимы»
 function ruleModesUI(){
-  const l=umList(),cur=umCurrent(),man=umManNow(),offNow=umRules(cur);
+  const cur=umCurrent(),man=umManNow(),offNow=umRules(cur);
   const back=man?umSchedAt(new Date(+man.until+1000)):null,sch=umSchedAt();
   const rows=UMODES.map(m=>{
     const s=m.sched&&schById(m.sched),a=umActive(m),u=umRules(m),dis=m._pend?"disabled":"";
@@ -1340,23 +1339,16 @@ function ruleCurSnap(r){
   if(!src)return null;
   const o=ruleClone(src);["_new","_auto","mute","order"].forEach(k=>delete o[k]);return o;
 }
-// Новая версия; 0 — правило ещё не применяли, версий у него нет.
-// «Отменить» в тосте: версию, добавленную только что и ещё последнюю, убираем — её как бы не было.
-// Если после неё появились другие версии, убрать нельзя: отмена записывается новой версией.
-function ruleHistFromNote(r,fv){
-  const e=fv&&(ruleHist[r.id]||[]).find(x=>x.v===fv);if(!e)return"";
-  return`${i18n("Возврат к версии")} ${fv}${ruleDiffOf(e.snap,ruleCurSnap(r)).length?`, ${i18n("с дополнительными правками")}`:""}`;
-}
 // Вкладки карточки правила: настройка, журнал запусков, паспорт и история версий
 const RULE_TABS=[["cfg","Настройка"],["runs","Запуски"],["pass","Паспорт"],["hist","История"]];
 function ruleTabsHtml(r){
-  return RULE_TABS.map(([id,x])=>`<button type="button" role="tab" aria-selected="${ruleTab===id}" tabindex="${ruleTab===id?0:-1}" data-fk="tab:${id}" class="tab ${ruleTab===id?"on":""}" ${onEv("keydown",["ruleTabKey",onEv.event])} ${onEv("click",["ruleTabSet",`${id}`])}>${i18n(x)}${id==="hist"||id==="runs"?` <span class="acc-tabcnt">${((id==="hist"?ruleHist:ruleFires)[r.id]||[]).length}</span>`:""}</button>`).join("");
+  return RULE_TABS.map(([id,x])=>`<button type="button" role="tab" aria-selected="${ruleTab===id}" tabindex="${ruleTab===id?0:-1}" data-fk="tab:${id}" class="tab ${ruleTab===id?"on":""}" ${onEv("keydown",["ruleTabKey",onEv.event])} ${onEv("click",["ruleTabPick",`${id}`])}>${i18n(x)}${id==="hist"||id==="runs"?` <span class="acc-tabcnt">${((id==="hist"?ruleHist:ruleFires)[r.id]||[]).length}</span>`:""}</button>`).join("");
 }
-function ruleTabSet(t){ruleTab=t;paint();document.querySelector(".hd .tabs .tab.on")?.focus({preventScroll:true})}
+function ruleTabPick(t){ruleTabSet(t);paint();document.querySelector(".hd .tabs .tab.on")?.focus({preventScroll:true})}
 function ruleTabKey(e){
   const d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0;if(!d)return;
   e.preventDefault();const ids=RULE_TABS.map(x=>x[0]),i=ids.indexOf(ruleTab);
-  ruleTabSet(ids[(i+d+ids.length)%ids.length]);
+  ruleTabPick(ids[(i+d+ids.length)%ids.length]);
 }
 function ruleHistCard(r){
   const h=ruleHist[r.id]||[];
@@ -1392,7 +1384,7 @@ function ruleHistRestore(id,v){
   if(ruleGuard(()=>ruleHistRestore(id,v)))return;           // есть неприменённые правки — сначала вопрос
   const live=rules.find(x=>x.id===id);
   if(!ruleDiffOf(e.snap,ruleCurSnap(live)).length){toast("Версия совпадает с текущей");return}
-  ruleTab="cfg";
+  ruleTabSet("cfg");
   ruleEdit(x=>{
     const s=ruleClone(e.snap);delete s.id;delete s.created;delete s.changed;
     Object.keys(x).forEach(k=>{if(!RULE_HIST_KEEP.includes(k))delete x[k]});
@@ -1433,12 +1425,12 @@ function ruleFailFires(r){return ruleRealFires(r.id).filter(f=>ruleFireIn(f,"fai
 function ruleLk(r){return`<button type="button" class="lk" ${onEv("click",["ruleOpen",`${r.id}`,true])}>${escHtml(r.name)}</button>`}
 // Правило с фильтром трассы «С отказами»: открывается карточка на вкладке «Запуски».
 function ruleOvFails(id){
-  ruleTraceFilt="fail";ruleTraceKeep=true;resetPage("fires:"+id);listQ["fires:"+id]="";ruleTab="runs";
-  ruleOpen(id,true);ruleTraceKeep=false;
+  ruleTraceFiltSet("fail");ruleTraceKeepSet(true);resetPage("fires:"+id);listQ["fires:"+id]="";ruleTabSet("runs");
+  ruleOpen(id,true);ruleTraceKeepSet(false);
 }
 // Фильтр дерева: остаёмся на «Обзоре», место прихода — активный чип фильтра.
 function ruleOvFilt(k){
-  ruleFilt=k;paint();
+  ruleFiltSet(k);paint();
   setTimeout(()=>{const el=document.querySelector("#aside .rl-chips .stchip.on");if(el)accFlash(()=>[el],true)},40);
 }
 function ruleOverviewUI(){
@@ -1478,7 +1470,7 @@ function ruleRunNow(){
     down.length&&!r.watch?`${i18n("Действие не выполнится")}: ${down.join("; ")}`:"","Запустить",()=>{
       ruleFireRun(r).then(rec=>{
         const n=ruleActSteps(rec).length,g=ruleStepGood(rec);
-        ruleTraceOpen.add(ruleTraceKey(r,rec));listQ["fires:"+r.id]="";ruleTraceFilt="all";ruleTab="runs";
+        ruleTraceOpen.add(ruleTraceKey(r,rec));listQ["fires:"+r.id]="";ruleTraceFiltSet("all");ruleTabSet("runs");
         paint();
         if(rec.res==="skip"){const c=rec.checks.find(x=>!x.ok);toast(`${i18n("Запуск пропущен")}: ${c?ruleCondTail(c):""}`);return}
         if(rec.res==="waiting"){toast(`${i18n("Правило запущено и ждёт ответ оператора")}: ${g} ${i18n("из")} ${n}`);return}
@@ -1497,10 +1489,10 @@ function ruleDuplicate(id){
   r.order=Math.max(0,...rules.map(ruleOrd))+1;
   Object.assign(r,{id:ruleNewId(),name:`${src.name} (${i18n("копия")})`,on:false,owner:ACC_ME,created:{by:ACC_ME,at:now},changed:{by:ACC_ME,at:now},_new:true});
   rules.push(r);ruleFires[r.id]=[];
-  ruleDraft={id:r.id,snap:null};
+  ruleDraftSet({id:r.id,snap:null});
   treeMatchCache.clear();searchMatchCache.clear();
-  if(!ruleFiltOk(r,ruleFilt))ruleFilt="all";        // копия выключена — под фильтром «Работают» её не было бы видно
-  rule=r.id;ruleTab="cfg";tab="gen";paint();
+  if(!ruleFiltOk(r,ruleFilt))ruleFiltSet("all");        // копия выключена — под фильтром «Работают» её не было бы видно
+  ruleSet(r.id);ruleTabSet("cfg");tabSet("gen");paint();
   ruleFlashLanding();
 }
 
@@ -1578,6 +1570,7 @@ function ruleBulkApply(mode){
 // Смена состояния сразу, без черновика: правила в списке не открыты, править в них нечего.
 // «Включить» ставит «Работает»; «Выключить» watch не трогает — у выключаемого он остаётся как был.
 let ruleUndoSeq=0;
+function ruleUndoSeqSet(v){return ruleUndoSeq=v}
 // Снимок черновика («до») тоже получает новое состояние: иначе сброс или отмена вернёт старое.
 function ruleSetMode(ids,mode){
   const prev=ids.map(id=>{const r=rules.find(x=>x.id===id);return[id,r.on,!!r.watch]});
@@ -1631,11 +1624,11 @@ function ruleDeleteAsk(ids){
     "",i18n("Удалить"),()=>ruleDeleteSchedule(list.map(r=>r.id)),{html:true,typeCount:n});
 }
 function ruleDeleteSchedule(ids){
-  const key="del"+(++pendingSeq),delay=ids.length>3?15000:10000;
+  const key="del"+(pendingSeqSet(pendingSeq+1)),delay=ids.length>3?15000:10000;
   const p={key,ids:ids.map(id=>"rule:"+id),rules:ids,deadline:Date.now()+delay,delay,timer:null,paused:false,left:0,commit:()=>ruleDeleteCommit(p.rules),back:null};
   p.timer=setTimeout(()=>commitDelete(key),delay);
   pendingDel.set(key,p);
-  if(!pendingTicker)pendingTicker=setInterval(tickPending,1000);
+  if(!pendingTicker)pendingTickerSet(setInterval(tickPending,1000));
   ids.forEach(id=>ruleSel.delete(id));
   renderTree();ruleAsideSync();
   const n=ids.length,name=n===1?`«${rules.find(x=>x.id===ids[0])?.name||""}»`:`${n} ${i18n(plural(n,"правило|правила|правил"))}`;
@@ -1708,15 +1701,6 @@ function ruleFromDevice(id){
   if(!ruleGoApp())return;
   ruleNewOpen(p);
 }
-// Журнал не знает устройства, только текст: событие угадываем по нему, ref выберут в карточке.
-function ruleFromLog(text){
-  const t=String(text||"");
-  const w=/open|разомкн|дверь/i.test(t)?{sub:"vms",kind:"io.input",ref:"",match:{value:"active"}}
-    :/пересечение/i.test(t)?{sub:"det",kind:"linecross",ref:"",match:{}}
-    :{sub:"det",kind:"motion",ref:"",match:{}};
-  if(!ruleGoApp())return;
-  ruleNewOpen({start:"event",when:[w],note:`Консоль выбрала событие по тексту. Проверить: «${t}».`});
-}
 // Переход по ссылке из карточки, а не по рейке и дереву — как hwFromLink в «Оборудовании».
 function ruleFromLink(){
   if(ruleQuiet)return false;
@@ -1727,3 +1711,79 @@ function ruleFromLink(){
   return!!t.closest(".lk,.cr-link,.ttu");
 }
 
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({grpAdd,grpDelAsk,grpRename,grpRuleAdd,grpRuleDel,grpRuleSet,hdModeGo,hdModeMenu,modeAdd,modeDelAsk,modeOffKind,
+  modeRename,modeSched,modeSwAt,modeSwGo,modeSwTerm,modeToggleRule,ruleBulkApply,ruleBulkToggle,ruleCtx,ruleDeleteAsk,
+  ruleDeleteAskSel,ruleDuplicate,ruleFromDevice,ruleGoRole,ruleHistCompare,ruleHistRestore,ruleModeSwitch,ruleMore,
+  ruleMuteOpenSel,ruleOpenSch,ruleOvFails,ruleOvFilt,ruleRunNow,ruleSchedAt,ruleSchedDay,ruleSelClear,ruleSelToggle,
+  ruleSumToggle,ruleTabKey,ruleTabPick,ruleToggleChain,ruleToggleMenu,ruleToggleOne,ruleWideRun,rwApplyGate,schAstro,
+  schBarDown,schCalMonth,schCalPick,schCancelPage,schCopyAll,schCopyGo,schCopyOpen,schCopyTick,schCycLen,schCycStart,
+  schDateAdd,schDateDel,schDateSet,schDelAsk,schDlgCancel,schDlgOpen,schDlgToLib,schDup,schGoDays,schGoGroup,schIvAdd,
+  schIvDel,schIvSet,schLsAdd,schLsAll,schLsDay,schLsDel,schLsTime,schMore,schNew,schOvrMove,schOvrPick,schOvrSet,
+  schRedo,schSave,schSetKind,schSetMode,schSetName,schSetView,schShare,schTpl,schTreeToggle,schUndo,schValid,umDlgAll,
+  umDlgCk,umDlgKind,umDlgQ,umDlgSave,umList,umOff,umRulesOpen});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,CHEV_BTN,dirty,i18n,ic,locName,lu,onEv,onListen,onReg,open,rule,ruleSet,ruleTab,ruleTabSet,
+  searchMatchCache,sel,tabSet,treeMatchCache,TW_OPEN,TW_SHUT} from "./boot.js";
+import {API,can,domains,handCam,handOf,servers} from "./data-kinds.js";
+import {problemText} from "./schema-forms.js";
+import {ruleActs,ruleChecksFor,ruleDevDown,ruleFireRun,ruleFires,ruleItems,ruleRealFires,rules,ruleStepDevices,
+  ruleVarsOf} from "./system-model.js";
+import {AUTO_PEND,autoDirty,autoFlush,autoVer,cam,find,grpBody,grpSet,isUnallocated,kids,modeBody,modeCurApply,
+  modeCurLoad,modesApply,modesVer,path,refLabels,ruleDrop,rulesUpdate,SCH_OWN_PEND,schBody,
+  schSet} from "./automation-server.js";
+import {askConfirm,closeTreeCtx,escHtml,hlText,mainHd,matchesText,setApp,toast} from "./nav-toasts.js";
+import {hwJumpFlash,paintInto,paintMain,pick,renderTree,treeTail} from "./tree.js";
+import {treeCntHtml} from "./tree-rows.js";
+import {tctxDanger,tctxItem,tctxSep} from "./tree-menu.js";
+import {card} from "./export-template.js";
+import {vis} from "./tree-slices.js";
+import {plural,resetPage} from "./pager.js";
+import {listQ} from "./tables.js";
+import {dw} from "./detectors.js";
+import {chipsHtml,listToggled} from "./server-props.js";
+import {actionKind,actionLabelBare,ctlKind,curRule,raTrig,refBroken,refName,refNodes,RULE_DAYS,RULE_IC,RULE_WIDE,
+  ruleActSteps,ruleAsideSync,ruleClone,ruleCntOf,ruleDaysText,ruleDiffLive,ruleDiffOf,ruleDraft,ruleDraftSet,ruleEdit,
+  ruleFeat,ruleFilt,ruleFiltOk,ruleFiltSet,ruleFireIn,ruleFlashLanding,ruleGuard,ruleIdxDrop,ruleIssues,ruleMuteIc,
+  ruleMuteNow,ruleMuteOpen,ruleMuteTill,ruleNewId,ruleNewOpen,ruleNow,ruleOpen,ruleOrd,rulePlan,ruleRestore,
+  ruleSearchFields,ruleState,ruleStateName,ruleStepGood,ruleSummary,ruleTraceFiltSet,ruleTraceKeepSet,ruleTraceKey,
+  ruleTraceOpen,selHtml} from "./rules.js";
+import {ACC_LV,ACC_ME,accFlash,accJumpDef,accJumpObj,accNewId,accRoleLevel,accRoles,
+  accUsers} from "./access-roles.js";
+import {addSplitMenu} from "./add-wizard.js";
+import {paint} from "./paint.js";
+import {rcByKey,rcFocusFirst,rcMark,rcNative,rcPoint,rcShow} from "./shell.js";
+import {closeBulkModal,openBulkModal} from "./bulk-ops.js";
+import {cancelDelete,commitDelete,opKey,pausePending,pendingDel,pendingSeq,pendingSeqSet,pendingTicker,
+  pendingTickerSet,removeToastAction,resumePending,tickPending,toastAction} from "./queue.js";
+export {DAY_GROUPS,grpAdd,grpById,grpDelAsk,grpDelRun,grpEdit,grpHit,grpName,grpNext,grpRename,grpRuleAdd,grpRuleDel,
+  grpRuleHit,grpRuleHtml,grpRuleSet,grpRuleText,grpText,grpUses,hdModeGo,hdModeMenu,hdModePaint,MODE_REMIND,
+  MODE_TERM_MAX,MODE_TERMS,modeAdd,modeDelAsk,modeDelRun,modeEdit,modeOffKind,modeRename,modeSched,modeSw,modeSwAt,
+  modeSwErr,modeSwGo,modeSwPaint,modeSwTerm,modeSwUntil,modeToggleRule,RULE_HIST_KEEP,RULE_MODE_NAME,RULE_MODE_VERB,
+  RULE_SRV_STATUS,RULE_TABS,ruleBulkApply,ruleBulkToggle,ruleBulkVerdict,ruleChainHtml,ruleCondTail,ruleCtx,
+  ruleCurSnap,ruleDeleteAsk,ruleDeleteAskSel,ruleDeleteCommit,ruleDeleteSchedule,ruleDuplicate,ruleFailFires,
+  ruleFromDevice,ruleFromLink,ruleGoApp,ruleGoRole,ruleHist,ruleHistCard,ruleHistCompare,ruleHistRestore,ruleIdleNote,
+  ruleLiveMsg,ruleLiveMsgSet,ruleLiveTake,ruleLk,ruleMaintNow,ruleMenuHtml,ruleModesHtml,ruleModesUI,ruleModeSwitch,
+  ruleMore,ruleMuteOpenSel,ruleOpenSch,ruleOverviewUI,ruleOvFails,ruleOvFilt,rulePassportBody,rulePendingIds,
+  rulePresetFor,ruleQuiet,ruleRateSkips,ruleRtVars,ruleRunAsName,ruleRunners,ruleRunnersHtml,ruleRunNow,ruleSchedAt,
+  ruleSchedBody,ruleSchedDay,ruleSel,ruleSelBarHtml,ruleSelClear,ruleSelToggle,ruleServerName,ruleSetMode,
+  ruleSrvStatusHtml,ruleStatusBand,ruleSumHtml,ruleSumOpen,ruleSumToggle,ruleTabKey,ruleTabPick,ruleTabsHtml,
+  ruleToggleChain,ruleToggleMenu,ruleToggleOne,ruleUndoSeq,ruleUndoSeqSet,ruleWideActs,ruleWideGate,ruleWideGo,
+  ruleWideList,ruleWideRun,ruleWindowNow,rwApplyGate,SCH_DAY_FULL,SCH_DOW_G,SCH_KINDS,SCH_MON_SHORT,SCH_MONTHS,
+  SCH_MONTHS_GEN,SCH_NAME_MAX,SCH_NTH,SCH_TPL,schActive,schAdd,schAstro,schAstroIv,schBarDown,schBarHtml,schBase,
+  schBaseText,schBlank,schById,schCalCard,schCalMonth,schCalNav,schCalPick,schCancelPage,schCarry,schCopyAll,
+  schCopyGo,schCopyHtml,schCopyLayer,schCopyOpen,schCopyTick,schCrumb,schCycleDay,schCycLen,schCycStart,schDate,
+  schDateAdd,schDateDel,schDateSet,schDateShort,schDateText,schDay,schDaysUI,schDelAsk,schDelFinish,schDelRun,
+  schDirty,schDlg,schDlgCancel,schDlgHide,schDlgIsOpen,schDlgOpen,schDlgPaint,schDlgSeen,schDlgToLib,schDow,schDrag,
+  schDup,schDur,schE,schEd,schEditorHtml,schEdNew,SCHEDS,schEmpty,schErase,schErasing,schErr,schFill,schGoDays,
+  schGoGroup,schGroups,schGuard,schHM,schIso,schIvAdd,schIvDel,schIvList,schIvOut,schIvSet,schIvText,schKindBody,
+  schLast,schLastSet,schLen,schListHtml,schListText,schLsAdd,schLsAll,schLsDay,schLsDel,schLsPendDrop,schLsTime,
+  schMainCard,schMin,schMiniHtml,schMinText,schMonthHtml,schMore,schMut,schName,schNb,schNew,schNorm,schNotesHtml,
+  schOvrCard,schOvrIv,schOvrMove,schOvrPick,schOvrSet,schOvrShadow,schOvrText,schOwn,schOwnerBind,schOwnerPut,
+  schOwnText,schPageId,schPageUI,schPc,schPickHtml,schRaw,schRedo,schRepaint,schRO,schRowHtml,schRulerHtml,schSame,
+  schSave,schSeq,schSetKind,schSetMode,schSetName,schSetView,schShare,schSun,schSunDay,schText,schToday,schTpl,
+  schTreeHtml,schTreeIsOpen,schTreeOpen,schTreeToggle,schUndo,schUndoHtml,schUnion,schUseGo,schUses,schUsesHtml,
+  schValid,schValidCard,schValidText,schW,schWeekText,schWhenText,schWhyLines,UM_PALETTE,umActive,umById,umColor,
+  umCur,umCurrent,umCurSet,umDlg,umDlgAll,umDlgCk,umDlgKind,umDlgMeta,umDlgPaint,umDlgQ,umDlgSave,umDlgVis,umEndT,
+  umHits,umHM,umList,umManNow,umName,umNowText,UMODES,umOff,umOffText,umOverlapNow,umOverlapProblem,umOverlapText,
+  umPostBack,umReady,umReadySet,umRemindPlan,umRemindT,umRules,umRulesOpen,umSchedAt,umSetMan};

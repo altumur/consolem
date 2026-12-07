@@ -1,11 +1,9 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Вкладка «Устройства» сервера и домена (F58, F61): все устройства одной таблицей, отбор — как в «Применить к…» ──
 // Блок отбора — scopeBlockHtml, общий с окном «Применить к…»: «Показать все N или уточните», строки типов, серверов, производителей, моделей
 function lanSrvTab(n){return!!n&&handOf(n,"server")&&!isUnallocated(n.id)}
 function lanFacetTab(n){return lanSrvTab(n)||lanIsDomain(n)}
 const LAN_REC_LAB={here:"Пишут сюда",free:"Без записи",other:"Пишут в другое"};
 const LAN_BIND_LAB={here:"В папке",free:"Без папки",other:"В другом домене",none:"Нет в системе"};
-const LAN_STATE_ORDER=["работает","нет сигнала","выключен"];
 function lanDims(n){
   const d=[["type","типы",r=>r.tlab]];
   if(lanIsDomain(n))d.push(["srv","серверы",r=>r.srvName]);
@@ -64,6 +62,7 @@ function lanDomPage(n,more){
     for(const kind of kinds){
       const s=st.kinds[kind]||(st.kinds[kind]={cursor:null,done:false});
       const r=await API.get("/units",{limit:LAN_DOM_PAGE,domainId:n.id,kind,cursor:s.cursor});
+      if(r.unavailable?.length)st.gone=true;
       await hwEnsure(r.items.map(x=>x.parentId).filter(Boolean));
       lanPrime(r.items);hwAddUnits(r.items);
       // Отдать кадр между видами: разбор страницы не складывается в одну долгую задачу
@@ -77,6 +76,9 @@ function lanDomMore(){const n=find(lan.owner)?.n;if(n)lanDomPage(n,true)}
 function lanDomNoteHtml(n){
   if(!lanIsDomain(n))return"";
   const st=lanDomState(n);
+  return partTableHtml(st.gone)+lanDomMoreHtml(n,st);
+}
+function lanDomMoreHtml(n,st){
   if(st.busy)return`<p class="sub lan-dom-note">${i18n("Консоль читает устройства домена…")}</p>`;
   if(lanDomDone(n)||!Object.keys(st.kinds).length)return"";
   return`<p class="sub lan-dom-note">${i18n("В домене больше устройств, чем прочитано. Счётчики и отбор считают прочитанные.")} <button type="button" class="lk" ${onEv("click",["lanDomMore"])}>${i18n("Прочитать ещё")}</button></p>`;
@@ -228,9 +230,6 @@ function unallocServersHtml(domainId){
 function deviceFolderNote(id){
   const fs=foldersOfDevice(id);
   return fs.length?fs.map(f=>folderPathName(f.id)).join(", "):i18n("Без папки");
-}
-function folderOptions(selected){
-  return `<option value="">${i18n("— выберите папку —")}</option>`+folderOptionGroups(selected);
 }
 function folderOptionGroups(selected){
   return domains.map(d=>{
@@ -734,6 +733,7 @@ function ipsFolderNote(n){
   return`<p class="sub">${i18n("Папка регистратора показывает, где стоит само устройство. Камеры регистратора не берут её: у каждой камеры своё расположение.")} ${none?`${i18n("Без расположения")}: <b>${none}</b> ${i18n("из")} ${cams.length}.`:""} <button type="button" class="lk" ${onEv("click",["ipsGoTab","chan"])}>${i18n("Задать расположение камер на вкладке «Каналы»")}</button></p>`;
 }
 let ipsFa=null;
+function ipsFaSet(v){return ipsFa=v}
 // Переход внутри окна моргает, как другие переходы по ссылке (образец — camRecDetGo)
 function ipsGoTab(tab){goTab(tab);hwFlashLanding()}
 function ipsFolderPick(el,id){const fid=el.value;el.value="";if(fid)ipsFolderAsk(fid,id)}
@@ -746,7 +746,7 @@ function ipsFolderAsk(fid,id){
   askConfirm(i18n("Добавить регистратор в папку"),`<p>${i18n("Консоль добавит регистратор")} «${escHtml(locName(o))}» ${i18n("в папку")} «${escHtml(folderPathName(fid))}».</p>
     <p>${i18n("Камеры регистратора не берут его папку: они могут стоять в других местах. Отметить камеры, которые стоят там же.")}</p>
     <div class="ips-fa-tools">${cams.length>=CBX_MIN?`<input type="search" id="ipsFaSrch" placeholder="${escHtml(i18n("Имя или номер канала…"))}" aria-label="${escHtml(i18n("Найти камеру"))}" ${onEv("input",["ipsFaQ",onEv.value])}>`:""}
-      <span class="ips-fa-l">${i18n("Отметить")}:</span><button type="button" class="lk lk-act" ${onEv("click",["ipsFaSet","none"])}>${i18n("без расположения")}</button><button type="button" class="lk lk-act" ${onEv("click",["ipsFaSet","all"])}>${i18n("все")}</button><button type="button" class="lk lk-act" ${onEv("click",["ipsFaSet","off"])}>${i18n("ни одной")}</button></div>
+      <span class="ips-fa-l">${i18n("Отметить")}:</span><button type="button" class="lk lk-act" ${onEv("click",["ipsFaPick","none"])}>${i18n("без расположения")}</button><button type="button" class="lk lk-act" ${onEv("click",["ipsFaPick","all"])}>${i18n("все")}</button><button type="button" class="lk lk-act" ${onEv("click",["ipsFaPick","off"])}>${i18n("ни одной")}</button></div>
     <div class="ips-fa-list" id="ipsFaList"></div><div class="ips-fa-foot" id="ipsFaFoot"></div>`,"",i18n("Добавить"),ipsFaApply,{html:true,rawTitle:true,onCancel:()=>{ipsFa=null}});
   ipsFa={fid,id,q:"",pick};      // после askConfirm: он снимает состояние прежнего диалога
   ipsFaPaint();
@@ -767,7 +767,7 @@ function ipsFaPaint(){
 }
 function ipsFaQ(v){if(!ipsFa)return;ipsFa.q=v||"";ipsFaPaint()}
 function ipsFaTog(id,on){if(!ipsFa)return;if(on)ipsFa.pick.add(id);else ipsFa.pick.delete(id);ipsFaPaint()}
-function ipsFaSet(how){
+function ipsFaPick(how){
   if(!ipsFa)return;const f=folderById(ipsFa.fid);if(!f)return;const free=ipsFaCams().filter(c=>!f.items.includes(c.id));
   ipsFa.pick=new Set(how==="off"?[]:free.filter(c=>how==="all"||!cardFolders(c.id).length).map(c=>c.id));ipsFaPaint();
 }
@@ -982,7 +982,7 @@ function drvSend(n){const o=handCam(n)&&ipsrvOwnerNode(n);if(o)return ipsSendOn(
 // Замок в заголовке блока: настройки самой камеры, консоль их не меняет, пока «Отправлять настройки устройству» выключено
 function csLockHtml(){const t=i18n("Настройки самой камеры. Изменить их можно, когда включено «Отправлять настройки устройству».");return`<span class="cs-lock" role="img" data-tip="${escHtml(t)}" aria-label="${escHtml(t)}">${lu("lock",13)}</span>`}
 // Несохранённые правки блоков драйвера и «Параметров потоков» камеры: подписи блоков
-function csDirtyList(id,devOnly){
+let csDirtyList=function(id,devOnly){
   const n=find(id)?.n;if(!n||n.type!=="camera"||isSchemaNode(n))return[];
   const out=[],ss=drvSnap.get(id)||{},x=n.xprops||{};
   Object.entries(ss).forEach(([g,snap])=>{if((!devOnly||drvGroupDev(n,g))&&[...drvGroupProps(n,g).keys()].some(f=>JSON.stringify(x[f])!==JSON.stringify(snap[f])))out.push(i18n(g))});
@@ -990,7 +990,8 @@ function csDirtyList(id,devOnly){
   if(devOnly)devDrafts(n).forEach(f=>{const g=i18n(drvGroupOf(drvEveryProps(n).get(f)));if(!out.includes(g))out.push(g)});
   if(cardFn(n,"plan.dirty")?.(n))out.push(i18n("Параметры потоков"));
   return out;
-}
+};
+function csDirtyListSet(f){return csDirtyList=f}
 // Поля x-dev в черновике карточки. В режиме "device" сервер их правку отклонит: выключение режима их снимает (devDraftDrop)
 function devDrafts(n){const x=n?.xprops;if(!x||!drvOn(n))return[];const ps=drvEveryProps(n);return Object.keys(x).filter(f=>ps.get(f)?.["x-dev"])}
 function devDraftDrop(n){devDrafts(n).forEach(f=>delete n.xprops[f])}
@@ -1226,7 +1227,7 @@ function ensureFoundWizard(did){
   if(wizd&&wizd.mode==="device-add"&&wizd.foundDomain===did&&wizd.foundView===tview)return;
   stopDeviceSearch();                              // чужой поиск дописывал бы в этот список
   const d=domains.find(x=>x.id===did)||domains[0];
-  wizd=initDeviceWizard({node:null,domain:d,server:null,parent:null,view:tview});
+  wizdSet(initDeviceWizard({node:null,domain:d,server:null,parent:null,view:tview}));
   wizd.foundDomain=did;wizd.foundView=tview;
   wizd.devResults=foundAll(did);
   wizd.devState="done";
@@ -1235,7 +1236,6 @@ function ensureFoundWizard(did){
 function foundCardHtml(did){
   // Ящик открыт — wizd его: панель «Найденных» своего мастера под ним не заводит (потерялись бы форма, файл и выбор)
   if(!planInDrawer())ensureFoundWizard(did);
-  const pending=foundPending(did).length;
   return`<div class="card"><div class="cb"><div class="found-foot" id="foundFoot"></div><div id="foundPanel"></div></div></div>`+
     `<p class="sub">Здесь есть поиск в сети, ручной ввод и импорт из файла. Найденные устройства можно добавить все сразу или по одному из дерева. Пока устройство в этом списке, его нет в системе: у него нет идентификатора, папки и записи.</p>`;
 }
@@ -1278,3 +1278,72 @@ function foundDeviceCardHtml(n){
       <button class="btn pri" style="margin-top:12px" ${r.status==="bad"?"disabled":""} ${onEv("click",["planAddOne",`${r.id}`])}>${i18n("В план")}</button>
       <p class="sub" style="margin-top:10px">Папка и архив по умолчанию — выбранные в панели найденных; здесь их можно переопределить для этого устройства.</p>`));
 }
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({addAllUnalloc,addDeviceToFolderPick,addPickedUnalloc,camConnDetect,camConnSet,camGeoCancel,camGeoDone,
+  camGeoMap,camMicType,csAll,csBlkCancel,csBlkEdit,csEditCancel,csEditSet,csGo,csSecToggle,drvEditCancel,drvEditDone,
+  drvEditStart,findCamsOnServer,foundCardField,foundPlanOpen,geoOff,geoPick,geoQKey,geoResKey,geoSearch,ipsFaPick,
+  ipsFaQ,ipsFaTog,ipsFolderPick,ipsGoTab,lanDomMore,lanFacetClear,lanFacetMore,lanFacetSet,lanReset,
+  removeDeviceFromFolder,toggleUnallocAll,toggleUnallocPick});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,DEVICE_STATUS_LABELS,i18n,ic,LB,locName,lu,onEv,onReg,open,searchMatchCache,sel,tab,tblFilt,
+  treeMatchCache,tview,uiLang} from "./boot.js";
+import {API,can,canWrite,cardFn,cardFns,cardFor,cardHas,domains,handCam,handOf,hwApplyUnit,hwVer,inFolders,isOpReply,
+  isSchemaNode,kindAction,kindActionOn,KINDS,LIM,nodeKind,opSettle,partTableHtml,propLabel,screenActionKind,servers,
+  SF_GROUP,sfEntries,sfEnumText,sfFieldHtml,sfReadOnly,sfText,textOf,unitRec,unitsAll,
+  unitsByIds} from "./data-kinds.js";
+import {handScreenFields,hwAddUnits,hwEnsure,nodeFieldOff,pfa,pfw,problemText,profHideSet,unitProps,xpropsServer,
+  xpropsVals} from "./schema-forms.js";
+import {domainFolders,flatFolders,folderAddDevice,folderById,folderDomain,folderPathName,foldersOfDevice,srvLicReason,
+  srvLicWhy} from "./system-model.js";
+import {askFingerprints,find,hwIdxDrop,ipsrvCameraVideoChannel,ipsrvOwnerNode,isUnallocated,kids,placeInDomain,
+  serversAssign,srv,unallocDisplayList,walk} from "./automation-server.js";
+import {CARD_FLD_PROP,CARD_SKIP,cardBase,cardClone,cardDraft,cardFldOrig,cardFldVal,cardFolders,
+  domainById} from "./drafts.js";
+import {deviceStatusDotHtml,ioChannelCascade} from "./net-poll.js";
+import {applyFiltersFromState,askConfirm,closeConfirm,closeTreeCtx,escHtml,hlText,setD,toast} from "./nav-toasts.js";
+import {fldRo,fs,goTab,hwFlashLanding,mainSeen,pick,renderTreeSoon} from "./tree.js";
+import {card} from "./export-template.js";
+import {foundAll,seedFound} from "./tree-slices.js";
+import {gear,tabsForHand} from "./card-tabs.js";
+import {pageGroups,pagerHtml,pageSlice,plural,resetPage} from "./pager.js";
+import {lan,LAN_HW,lanIsDomain,lanIsPlace,lanSysDevices,listCard,listFound,listSearchHtml,matchTbl,
+  periphStateWord} from "./tables.js";
+import {dwArcDomain} from "./detectors.js";
+import {allNodes,PTZ_DRV_GROUP,WASH_DRV_GROUP} from "./camera-frame.js";
+import {lanTabOpen} from "./server-props.js";
+import {accFlash} from "./access-roles.js";
+import {optVal,SETTINGS} from "./access-groups.js";
+import {initDeviceWizard,stopDeviceSearch,wizd,wizdSet} from "./journal.js";
+import {hasLinkedArchive,refreshDeviceSearch,setDeviceSearchWhere} from "./found-filter.js";
+import {edgeOn,ipsrvCameras,recEdge,rw} from "./storage.js";
+import {catalogModels,devPassToggleBtn,foundRecordOptions,GEO_LIM,isRtspVendor,modelNoAddr} from "./device-add.js";
+import {comboArchHtml,comboGroupHtml,comboModelHtml,comboVendorHtml} from "./combo.js";
+import {planInDrawer,planOpen} from "./device-plan.js";
+import {wd,wizStepGo} from "./add-wizard.js";
+import {paint} from "./paint.js";
+import {serverNameOf} from "./bulk-ops.js";
+import {opKey} from "./queue.js";
+import {CBX_MIN} from "./long-list.js";
+export {acfaTableHtml,addAllUnalloc,addDeviceToFolder,addDeviceToFolderPick,addPickedUnalloc,addUnallocServers,
+  camAddrBlock,camConnDetect,camConnHtml,camConnSet,camConnVal,camGeoCancel,camGeoClose,camGeoDone,camGeoMap,
+  camMicAsked,camMicLoad,camMicType,camRtsp,cardNoAddr,collectAcfaRows,CS_DL_F,CS_LOCK_SKIP,CS_SEC_FIELDS,CS_SW_XP,
+  csAll,csAnim,csBlkCancel,csBlkEdit,csBlkLock,csBlkSnap,csChanged,csClosed,csDirtyList,csDirtyListSet,csDl,csEdit,
+  csEditable,csEditBtns,csEditCancel,csEditOn,csEditSet,csFocus,csGeoHtml,csGo,csHead,csIdentDrv,csIdentDrvEdit,
+  csIdentDrvFields,csIdentDrvRows,csIdentDrvShown,csLeave,csLeaveAsk,csLockHtml,csOpenTabs,csPlaceSnap,csSearchInput,
+  csSecEl,csSecOf,csSecSet,csSecToggle,csSumOf,csSwRestore,csSwSnap,csSwTake,csSwTouchKid,csTabWrap,csTitleOf,csWrap,
+  devDraftDrop,devDrafts,deviceFolderNote,deviceFoldersCardHtml,discLoad,discRead,DRV_EDGE,DRV_IDENT,drvChanged,
+  drvChg,drvConds,drvEdgeMerged,drvEditCancel,drvEditDone,drvEditStart,drvEveryProps,drvGroupCardHtml,drvGroupDev,
+  drvGroupOf,drvGroupProps,drvGroups,drvHint,drvIf,drvKey,drvMain,drvOn,drvParams,drvPut,drvSchema,drvSchemaGot,
+  drvSchemaWait,drvSecsHtml,drvSend,drvSnap,drvSolve,drvSrvVal,drvTabOf,drvTake,drvTarget,drvUnitSchema,drvVal,
+  drvVals,drvValText,ensureFoundWizard,findCamsOnServer,fldLbl,folderOptionGroups,foundCardField,foundCardHtml,
+  foundDeviceCardHtml,foundPlanOpen,GEO_ARROW_PX,GEO_FALLBACK,GEO_LEAFLET,geoAz,geoBusy,geoDlgOpen,geoFootPaint,geoGo,
+  geoLib,geoLim,geoLoadLib,geoMap,geoMapInit,geoNum,geoOff,geoPick,geoQKey,geoRefocus,geoResKey,geoResOpen,geoResShow,
+  geoSearch,geoStart,geoText,IPS_ERR_FLD,IPS_REPL_FLD,ipsCamConnHtml,ipsFa,ipsFaApply,ipsFaCams,ipsFaPaint,ipsFaPick,
+  ipsFaQ,ipsFaSet,ipsFaTog,ipsFolderAsk,ipsFolderNote,ipsFolderPick,ipsGoTab,ipsLim,ipsModeSet,ipsModeWrite,
+  ipsPortLimits,ipsPtz,ipsReplaceBlock,ipsReplaceErr,ipsReplaceOf,ipsReplaceRows,ipsReplaceRun,ipsRgText,ipsSendOn,
+  ipsSrvErr,ipsSrvErrSet,LAN_BIND_LAB,LAN_DOM_PAGE,LAN_REC_LAB,lanDevEnsure,lanDevRead,lanDims,lanDomDone,lanDomMore,
+  lanDomMoreHtml,lanDomNoteHtml,lanDomPage,lanDomRead,lanDomState,lanFacetClear,lanFacetMore,lanFacetOn,lanFacetSet,
+  lanFacetTab,lanFacetVals,lanIpsrvs,lanNoCamHtml,lanPrime,lanReset,lanSrvTab,micTypeFieldHtml,micTypeProp,micTypeSrv,
+  micTypeVal,redrawUnalloc,removeDeviceFromFolder,streamsModeOf,streamsModeWrite,swCol,swGroups,tctxWhy,
+  toggleUnallocAll,toggleUnallocPick,unallocAddable,unallocBulkBar,unallocIpBtn,unallocIpFoot,unallocKey,unallocPick,
+  unallocPicked,unallocSel,unallocServersHtml,unallocShown};

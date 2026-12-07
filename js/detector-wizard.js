@@ -1,7 +1,7 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Добавить детекторы: по шагам, каждый шаг — одно решение ──────
 // Ничего не создаётся до «Создать»: одна операция POST /operations, шаг create на камеру и детектор
 let dc=null;
+function dcSet(v){return dc=v}
 function detCams(){
   const out=[],seen=new Set();
   walkSliceObjects(n=>{if(handCam(n)&&!seen.has(n.id)&&!blockedId(n.id)){seen.add(n.id);out.push(n)}});
@@ -164,8 +164,8 @@ function wzDock(){
     el.innerHTML=`<span class="dc-dock-t"><b>${i18n(d.t)}</b><small>${n>1?`${i18n("Шаг")} ${i+1} ${i18n("из")} ${n}: ${i18n(step)}`:""}${n>1&&sum?" · ":""}${sum}</small></span><button type="button" class="btn s pri" ${onEv("click",["wzResume",id])}>${i18n("Продолжить")}</button><button type="button" class="btn s btn-icon" data-tip="${i18n(d.drop||"Удалить черновик")}" aria-label="${i18n(d.drop||"Удалить черновик")}" ${onEv("click",["wzCancel",id])}>${lu("x")}</button>`;
   });
 }
-window.addEventListener("load",()=>wzDock());
-window.addEventListener("pagehide",()=>Object.keys(WZD).forEach(wzSave));
+onListen(import.meta.url,window,"load",()=>wzDock());
+onListen(import.meta.url,window,"pagehide",()=>Object.keys(WZD).forEach(wzSave));
 const WZD={
   srv:{t:"Добавление серверов",lost:"Консоль не сохранит выбранные серверы и введённые адреса.",
     get:()=>wizOpen()&&wizd?.mode==="server-add"?wizd:null,hide:()=>closeWizard(),
@@ -179,48 +179,50 @@ const WZD={
     show:()=>planHeadOpen(),work:s=>s.rows.length+s.links.length>0,
     where:()=>[1,DEV_STEPS.length,DEV_STEPS[1].t],sum:s=>`${i18n("в плане")} ${s.rows.length+s.links.length}`},
   arch:{t:"Новое хранилище",lost:"Консоль не сохранит выбранный вид и настройки хранилища.",
-    get:()=>an,set:s=>{an=s;if(s.needKey&&!s.vol?.secret&&!s.vol?.pass)s.step=Math.min(s.step||0,2)},hide:()=>{an=null;closeBulkModal()},show:()=>{if(app!=="hw"&&!setApp("hw"))return;renderArchNew()},
+    get:()=>an,set:s=>{anSet(s);if(s.needKey&&!s.vol?.secret&&!s.vol?.pass)s.step=Math.min(s.step||0,2)},hide:()=>{anSet(null);closeBulkModal()},show:()=>{if(app!=="hw"&&!setApp("hw"))return;renderArchNew()},
     pack:s=>({...s,needKey:!!(s.vol?.secret||s.vol?.pass)}),
     work:s=>!!(s.step||s.name.trim()),
     where:s=>[s.step||0,AN_STEPS.length,AN_STEPS[s.step||0].t],sum:s=>escHtml(s.name.trim()||i18n(archKindName(s.kind)))},
   accWiz:{t:"Новая роль",lost:"Консоль не сохранит имя, права и назначения роли.",drop:"Не создавать",
-    get:()=>accWz,set:s=>{s.pwd=s.pwd||"";s.ugs=new Set([...s.ugs].filter(id=>accUG(id)));s.assigned=new Set([...s.assigned].filter(id=>accUser(id)));accWz=s},hide:()=>accDrawerClose("accWiz"),show:()=>{accDrawer("accWiz","Новая роль");accWzRender()},
+    get:()=>accWz,set:s=>{s.pwd=s.pwd||"";s.ugs=new Set([...s.ugs].filter(id=>accUG(id)));s.assigned=new Set([...s.assigned].filter(id=>accUser(id)));accWzSet(s)},hide:()=>accDrawerClose("accWiz"),show:()=>{accDrawer("accWiz","Новая роль");accWzRender()},
     work:s=>!!(s.step||s.name.trim()),
     where:s=>[s.step,ACC_WZ.length,ACC_WZ[s.step][1]],sum:s=>s.name.trim()?`«${escHtml(s.name.trim())}»`:""},
   accUd:{t:"Новый пользователь",lost:"Консоль не сохранит заполненные поля и выбранные роли.",drop:"Не создавать",
-    get:()=>accUd,set:s=>{s.pwd=s.pwd||"";s.roles=new Set([...s.roles].filter(id=>accRole(id)));accUd=s},hide:()=>accDrawerClose("accUd"),show:()=>{accDrawer("accUd","Новый пользователь");accUdRender()},
+    get:()=>accUd,set:s=>{s.pwd=s.pwd||"";s.roles=new Set([...s.roles].filter(id=>accRole(id)));accUdSet(s)},hide:()=>accDrawerClose("accUd"),show:()=>{accDrawer("accUd","Новый пользователь");accUdRender()},
     work:s=>!!(s.step||s.login.trim()||s.uname.trim()),
     where:s=>[s.step,ACC_UD.length,ACC_UD[s.step][1]],sum:s=>escHtml(s.login.trim())},
   accCt:{t:"Новый каталог",lost:"Параметры подключения пропадут.",drop:"Не создавать",
-    get:()=>accCt,set:s=>{s.pass=s.pass||"";accCt=s},hide:()=>accDrawerClose("accCt"),show:()=>{accDrawer("accCt","Добавить каталог");accCtRender()},
+    get:()=>accCt,set:s=>{s.pass=s.pass||"";accCtSet(s)},hide:()=>accDrawerClose("accCt"),show:()=>{accDrawer("accCt","Добавить каталог");accCtRender()},
     work:s=>!!(s.step||s.n.trim()||s.server.trim()),
     where:s=>[s.step,ACC_CT.length,ACC_CT[s.step][1]],sum:s=>escHtml(s.n.trim())},
   // Короткие мастера. Сохраняем при закрытии и при уходе со страницы
   rule:{t:"Новое правило",lost:"Консоль не сохранит выбранный запуск и шаблон.",drop:"Не создавать",
-    get:()=>document.querySelector("#bmodal.open [data-rnw]")?rnw:null,set:s=>{rnw={...s,back:null}},hide:()=>closeBulkModal(),show:()=>{if(app!=="rules"&&!setApp("rules"))return;ruleNewRender()},
+    get:()=>document.querySelector("#bmodal.open [data-rnw]")?rnw:null,set:s=>{rnwSet({...s,back:null})},hide:()=>closeBulkModal(),show:()=>{if(app!=="rules"&&!setApp("rules"))return;ruleNewRender()},
     work:s=>!!(s.step||s.tpl||s.preset||s.start!==ruleNewStartDef()),
     where:s=>[s.step||0,RULE_NEW_STEPS.length,RULE_NEW_STEPS[s.step||0].t],sum:s=>escHtml(i18n((RULE_STARTS.find(([id])=>id===s.start)||[])[1]||""))},
   accUg:{t:"Новая группа пользователей",lost:"Консоль не сохранит название и описание группы.",drop:"Не создавать",
-    get:()=>accDrawerOpen("accUg")&&accUgd&&!accUgd.gid?accUgd:null,set:s=>{accData();s.members=(s.members||[]).filter(id=>accUser(id));accUgd=s},hide:()=>accDrawerClose("accUg"),show:()=>accUgPaint(),
+    get:()=>accDrawerOpen("accUg")&&accUgd&&!accUgd.gid?accUgd:null,set:s=>{accData();s.members=(s.members||[]).filter(id=>accUser(id));accUgdSet(s)},hide:()=>accDrawerClose("accUg"),show:()=>accUgPaint(),
     work:s=>!!(s.name.trim()||s.comment.trim()||s.members?.length),
     where:()=>[0,1,""],sum:s=>escHtml(s.name.trim())},
   accCg:{t:"Подключение группы каталога",lost:"Консоль не сохранит название, роли и срок группы.",drop:"Не создавать",
-    get:()=>accDrawerOpen("accCg")?accCg:null,set:s=>{s.roles=new Set([...s.roles].filter(id=>accRole(id)));accCg=s},hide:()=>accDrawerClose("accCg"),show:()=>{accDrawer("accCg","Подключить группу каталога");accCgRender()},
+    get:()=>accDrawerOpen("accCg")?accCg:null,set:s=>{s.roles=new Set([...s.roles].filter(id=>accRole(id)));accCgSet(s)},hide:()=>accDrawerClose("accCg"),show:()=>{accDrawer("accCg","Подключить группу каталога");accCgRender()},
     valid:s=>{accData();return accCat(s.cid)?.avail[s.idx]?.dn===s.dn},gone:"Черновик устарел. Этой группы больше нет в каталоге",
     work:s=>!!(s.step||s.roles.size||s.until||s.name!==s.name0),
     where:s=>[s.step,ACC_CG.length,ACC_CG[s.step][1]],sum:s=>escHtml(s.name.trim())},
   obj:{t:"Добавление объекта",lost:"Консоль не сохранит выбранный тип и параметры.",drop:"Не создавать",
     get:()=>{if(!wizOpen()||!wizd||wizd.mode==="server-add"||wizd.mode==="device-add")return null;wizObjGrab();wizd.step=ws;return wizd},
-    set:s=>{s.drawn=0;s.resumed=true;if(s.parentId&&!find(s.parentId))s.parentId=null;wizd=s},hide:()=>closeWizard(),show:s=>{if(app!=="hw"&&!setApp("hw"))return;ws=s.step||1;wizObjShow()},
+    set:s=>{s.drawn=0;s.resumed=true;if(s.parentId&&!find(s.parentId))s.parentId=null;wizdSet(s)},hide:()=>closeWizard(),show:s=>{if(app!=="hw"&&!setApp("hw"))return;wsSet(s.step||1);wizObjShow()},
     work:s=>!!s.mode,
     pack:s=>({from:s.from,unit:s.unit,mode:s.mode,cat:s.cat,lockedCat:s.lockedCat,type:s.type,view:s.view,domain:s.domain,server:s.server,folder:s.folder,parentId:s.parentId,step:s.step,vals:s.vals}),
     where:s=>[(s.step||1)-1,OBJ_STEPS.length,OBJ_STEPS[(s.step||1)-1].t],sum:s=>escHtml(i18n(WIZ[s.cat]?.types.find(t=>t[0]===s.type)?.[1]||""))},
   accImp:{t:"Импорт пользователей из CSV",lost:"Вставленные строки пропадут.",drop:"Не создавать",
-    get:()=>accIm,set:s=>{accIm={...s,step:0,res:null}},hide:()=>accDrawerClose("accImp"),show:()=>{accDrawer("accImp","Импорт пользователей из CSV");accImpRender()},
+    get:()=>accIm,set:s=>{accImSet({...s,step:0,res:null})},hide:()=>accDrawerClose("accImp"),show:()=>{accDrawer("accImp","Импорт пользователей из CSV");accImpRender()},
     work:s=>!!s.text.trim(),
     pack:s=>({...s,step:0,res:null}),
     where:s=>[s.step,ACC_IMP.length,ACC_IMP[s.step][1]],sum:s=>escHtml(s.file||"")},
 };
+// Мастер другого файла — wzdAdd(id, описание) при старте (onStart). Ключ встаёт в конец: док перебирает WZD по порядку
+function wzdAdd(id,spec){WZD[id]=spec}
 // lock — камера, с вкладки которой открыли: шага выбора камер нет
 function detCreateOpen(lock){
   const saved=dc||dcPeek();
@@ -248,11 +250,11 @@ function dcSummary(d){
   const n=x=>x.size??x.length;
   return`${i18n("Видов")}: ${n(d.items)}${d.lock?"":` · ${i18n("камер")}: ${n(d.cams)}`}`;
 }
-function dcDrop(){dc=null;zoneDraw=null;try{localStorage.removeItem(DC_KEY)}catch(e){}dcDock()}
+function dcDrop(){dc=null;zoneDrawSet(null);try{localStorage.removeItem(DC_KEY)}catch(e){}dcDock()}
 // «×» закрывает окно, черновик остаётся в доке. Удаляет его только «Отмена»
 function dcMin(){
   if(!dc)return;
-  dc.min=true;zoneDraw=null;dcSave();
+  dc.min=true;zoneDrawSet(null);dcSave();
   if(!dcHasWork(dc))dc=null;
   closeBulkModal();liveSync();dcDock();paint();wzDockFlash(document.getElementById("dcDock"));
 }
@@ -283,7 +285,7 @@ function dcDock(){
   const all=DC_STEPS.filter(x=>!(d.lock&&x.k==="cams")),i=Math.min(d.step,all.length-1);
   el.innerHTML=`<span class="dc-dock-t"><b>${i18n("Добавление детекторов")}</b><small>${i18n("Шаг")} ${i+1} ${i18n("из")} ${all.length}: ${i18n(all[i].t)} · ${dcSummary(d)}</small></span><button type="button" class="btn s pri" ${onEv("click",["dcResume"])}>${i18n("Продолжить")}</button><button type="button" class="btn s btn-icon" data-tip="${i18n("Удалить черновик")}" aria-label="${i18n("Удалить черновик")}" ${onEv("click",["dcCancel"])}>${lu("x")}</button>`;
 }
-window.addEventListener("load",dcDock);
+onListen(import.meta.url,window,"load",dcDock);
 // Камера могла пропасть, пока черновик лежал: выбрасываем то, чего больше нет
 function dcPrune(){
   const cams=[];walkAll(n=>{if(handCam(n))cams.push(n)});
@@ -308,7 +310,7 @@ function dcStepGo(i){
   i=+i;
   // Пробел F126: у выбранных детекторов нет событий — шага «Правило» нет, «Далее» и «Назад» идут через него
   const a=dcSteps();if(dc.noRule&&a[i]?.k==="rule")i+=i>dc.step?1:-1;
-  dc.step=Math.max(0,Math.min(i,a.length-1));zoneDraw=null;
+  dc.step=Math.max(0,Math.min(i,a.length-1));zoneDrawSet(null);
   if(dcStepKey()==="zones")dcZoneEnter();
   renderDetCreate();
 }
@@ -387,7 +389,7 @@ function dcNeedsLine(r){return r.line&&dcZoneOf(r.id)?.shape!=="line"}
 function dcZoneEnter(id){
   const rows=dcRows(),r=rows.find(x=>x.id===(id||dc.zoneAt))||rows[0];
   dc.zoneAt=r?.id||"";
-  zoneDraw=r&&!dcZoneOf(r.id)?{id:r.id,shape:r.line?"line":"rect",pts:[]}:null;
+  zoneDrawSet(r&&!dcZoneOf(r.id)?{id:r.id,shape:r.line?"line":"rect",pts:[]}:null);
 }
 function dcZonePick(id){dcZoneEnter(id);renderDetCreate()}
 function dcZoneSet(id,z){
@@ -564,7 +566,7 @@ function dcFit(was,key){
   // Фильтр на шаге камер не сжимает окно: чипы и поиск не уезжают из-под курсора
   wzFit(document.querySelector("#bmodal .dc-box"),was,key,{stick:true,grow:key==="cams"});
 }
-window.addEventListener("resize",()=>{if(dc&&!dc.min&&document.querySelector("#bmodal.open .dc-box"))dcFit(null,dcFitAt)});
+onListen(import.meta.url,window,"resize",()=>{if(dc&&!dc.min&&document.querySelector("#bmodal.open .dc-box"))dcFit(null,dcFitAt)});
 function dcAll(on){
   dcFiltered(detCams()).forEach(c=>{
     if(!on)dc.cams.delete(c.id);
@@ -874,7 +876,7 @@ function dcRuleCreate(gs,rule,custom){
   const word=i18n(custom.then.length===2&&first.action==="record"&&custom.then[1].action==="alarm"?"Запись и тревога":first.ctl?ctlKind(first).label:actionKind(first).short||actionKind(first).label);
   const body=g=>ruleBody({name:`${[...new Set(g.names)].join(", ")} — ${word.toLowerCase()}`,on:true,watch:rule.watch,repeat:"skip",start:"event",run:{mode:"always",modes:[]},cond:ruleClone(custom.cond),menu:false,rate:6,within:0,sched:null,
     when:[dcRuleWhen(g)],then:ruleClone(custom.then),owner:ACC_ME,purpose:"",created:{by:ACC_ME,at:now},changed:{by:ACC_ME,at:now},server:dcRuleServer(g.cams),runAs:"system",chain:true});
-  Promise.allSettled(gs.map(g=>API.post("/rules",body(g)).then(async x=>{ruleSet(x);await ruleHistLoad(x.id);return x}))).then(res=>{
+  Promise.allSettled(gs.map(g=>API.post("/rules",body(g)).then(async x=>{ruleSave(x);await ruleHistLoad(x.id);return x}))).then(res=>{
     const ok=res.filter(x=>x.status==="fulfilled").map(x=>x.value),bad=res.find(x=>x.status==="rejected");
     if(bad)toast(problemText(bad.reason));
     if(ok.length)toastAction("dcrule",`${i18n(ok.length>1?"Правил создано":"Правило создано")}: ${ok.length>1?ok.length:`«${ok[0].name}»`}${rule.watch?` · ${i18n("только журнал")}`:""}`,i18n("Открыть"),()=>ruleGoRule(ok[0].id),12000);
@@ -890,12 +892,13 @@ function dcRuleAdd(gs,id){
   });
   if(!added){toast("Камеры уже есть в этом правиле");return}
   API.put(`/rules/${r.id}`,ruleBody(next),autoVer.get(r.id)).then(async y=>{
-    ruleSet(y);await ruleHistLoad(y.id);
+    ruleSave(y);await ruleHistLoad(y.id);
     toastAction("dcrule",`${i18n("Камер добавлено к правилу")} «${y.name}»: ${added}`,i18n("Открыть"),()=>ruleGoRule(y.id),12000);
   }).catch(e=>toast(problemText(e)));
 }
 // ── Зоны по очереди: кадр у каждой камеры свой, поэтому зона рисуется в карточке детектора, камера за камерой ──
 let dz=null;
+function dzSet(v){return dz=v}
 function dzStart(rows,back){
   const cmp=(a,b)=>a.localeCompare(b,"ru",{numeric:true});
   const ids=rows.slice().sort((a,b)=>detNeedsLine(b.d)-detNeedsLine(a.d)||cmp(locName(a.cam||{name:""}),locName(b.cam||{name:""}))).map(x=>x.d.id);
@@ -907,14 +910,11 @@ function dzOn(id){return!!dz&&dz.ids[dz.at]===id}
 function dzGo(i){
   if(!dz)return;
   if(i>=dz.ids.length){dzEnd();return}
-  dz.at=Math.max(0,i);dz.draft=undefined;zoneDraw=null;
+  dz.at=Math.max(0,i);dz.draft=undefined;zoneDrawSet(null);
   detOpen(dz.ids[dz.at]);
 }
-function dzNext(){dzGo(dz.at+1)}
-function dzPrev(){dzGo(dz.at-1)}
 // Черновик: нарисованная зона до «Сохранить». undefined — черновика нет, null — зону убрали
 function dzDrafted(id){return dzOn(id)&&dz.draft!==undefined}
-function dzZone(d){return dzDrafted(d.id)?dz.draft:d.zone}
 function dzSave(then){
   const d=detNodeOf(dz?.ids[dz.at]);if(!d)return;
   const z=dz.draft;
@@ -924,67 +924,72 @@ function dzSave(then){
     dz.draft=undefined;then();
   }).catch(e=>toast(problemText(e)));
 }
-function dzSaveNext(){dzSave(dzNext)}
 // С черновиком не уходим молча: нарисованное теряется
 function dzAsk(then){
   if(!dzDrafted(dz?.ids[dz.at])){then();return}
   askConfirm("Зона не сохранена",i18n("Вы нарисовали зону, но не сохранили её."),i18n("Сохранить зону или остаться на этой камере."),i18n("Сохранить"),()=>dzSave(then));
 }
-function dzAskPrev(){dzAsk(dzPrev)}
-function dzAskEnd(){dzAsk(dzEnd)}
 // quiet: итог покажет отчёт групповой операции
 function dzEnd(quiet){
-  const k=dz?.drawn||0,back=dz?.back,ids=dz?.ids||[];dz=null;zoneDraw=null;
+  const k=dz?.drawn||0,back=dz?.back,ids=dz?.ids||[];dz=null;zoneDrawSet(null);
   // Снимаем только то, что прошло очередь: отмеченное вне её остаётся
   if(selMode)ids.forEach(id=>treeSel.delete(id));else treeSel.clear();
-  if(!treeSel.size){treeAnchor=null;selMode=false}
+  if(!treeSel.size){treeAnchorSet(null);selModeSet(false)}
   if(!quiet)toast(`${i18n("Зоны")}: ${i18n("нарисовано")} ${k}`);
   if(back)detToCam(back);else detKindPick(null);
 }
-// Зона — в долях кадра, поэтому ляжет на любую камеру, но сцена там другая: копия — только по явной просьбе
-function dzSameShape(a,z){return detNeedsLineKind(a)===(z.shape==="line")}
-function detNeedsLineKind(d){return d.kind==="Пересечение линии"}
-// Что сделает «Такую же остальным»: rest — получат зону, left — другая форма (линия или область), им зона нужна своя
-function dzCopyScope(d,z){
-  const after=dz.ids.slice(dz.at+1).map(detNodeOf).filter(Boolean),same=JSON.stringify(z);
-  return{rest:after.filter(n=>dzSameShape(n,z)&&JSON.stringify(n.zone||null)!==same),left:after.filter(n=>!dzSameShape(n,z))};
-}
-// План, как у карточки: что станет на каждом детекторе, применяется одной операцией
-function dzCopy(){
-  const d=detNodeOf(dz?.ids[dz.at]),z=d&&dzZone(d);if(!z)return;
-  if(bq&&!bq.finished){toast("Групповая операция ещё не закончена. Подождать её конца");return}
-  const{rest,left}=dzCopyScope(d,z),all=[...(dzDrafted(d.id)?[d]:[]),...rest];
-  if(!rest.length)return;
-  const cams=new Map(detRows().map(x=>[x.d.id,x.cam])),off=new Set(bulkStats(all).offline.map(n=>n.id));
-  const rows=all.map((n,i)=>`<tr><td class="bk-num">${i+1}</td><td>${escHtml(locName(cams.get(n.id)||{name:""}))}</td><td>${escHtml(locName(n))}</td><td class="bk-note">${escHtml(zoneText(n.zone))}${n.zone?` · ${i18n("заменится")}`:""}</td><td>${off.has(n.id)?`<span class="bk-mixed">${i18n("сервер без связи")}</span>`:`<b>${escHtml(zoneText(z))}</b>`}</td></tr>`).join("");
-  const live=all.length-off.size,what=i18n(plural(all.length,"детектор|детектора|детекторов"));
-  const nextText=left.length?`${i18n("Затем очередь продолжится")}: ${left.length} ${i18n(plural(left.length,"детектор|детектора|детекторов"))} ${i18n(z.shape==="line"?"с областью. Линия не подходит.":"с линией. Область не подходит.")}`:i18n("Очередь зон закончится здесь. Итог и кнопка «Отменить» будут в отчёте.");
-  openBulkModal(`${i18n("План")}: ${i18n("такая же зона")}, ${all.length} ${what}`,
-    `<table class="bk-table"><thead><tr><th>#</th><th>${i18n("Камера")}</th><th>${i18n("Детектор")}</th><th>${i18n("Было")}</th><th>${i18n("Станет")}</th></tr></thead><tbody>${rows}</tbody></table>
-     <div class="nt bk-warn">${lu("triangle-alert")} ${i18n("У камер разные кадры. Консоль поставит зону на то же место кадра, а не на тот же объект.")}</div>
-     <p class="sub" style="margin:10px 0 0">${nextText}</p>`,
-    `<button type="button" class="btn" ${onEv("click",["closeBulkModal"])}>${i18n("Назад")}</button><button type="button" class="btn pri" ${live?"":"disabled"} ${onEv("click",["closeBulkModal"],["dzCopyApply"])}>${i18n("Применить")} (${live})</button>`,"bbox-wide");
-}
-function dzCopyApply(){
-  const d=detNodeOf(dz?.ids[dz.at]),z=d&&dzZone(d);if(!z)return;
-  if(bq&&!bq.finished){toast("Групповая операция ещё не закончена. Подождать её конца");return}
-  const{rest,left}=dzCopyScope(d,z),all=[...(dzDrafted(d.id)?[d]:[]),...rest],v=ruleClone(z);
-  bulkRun([{label:"Зона",ops:all.map(n=>{const was=n.zone;return mkOp(n,"Зона","param",()=>{n.zone=ruleClone(v)},null,()=>{n.zone=was})})}],{undo:true},all);
-  dz.draft=undefined;dz.drawn+=all.length;
-  if(!left.length){dzEnd(true);return}
-  dz.ids=[...dz.ids.slice(0,dz.at+1),...left.map(n=>n.id)];
-  dzNext();
-}
-function dzBarHtml(cam,d){
-  if(!dzOn(d.id))return"";
-  const n=dz.ids.length,more=dz.at<n-1,draft=dzDrafted(d.id),z=dzZone(d),same=z?dzCopyScope(d,z).rest.length:0;
-  const save=`<button type="button" class="btn s pri" ${draft?"":"disabled"} ${onEv("click",["dzSaveNext"])}>${i18n(more?"Сохранить и дальше":"Сохранить и закончить")}</button>`;
-  const go=draft?save:d.zone?`<button type="button" class="btn s pri" ${onEv("click",["dzNext"])}>${i18n(more?"Дальше":"Готово")}</button>`:`<button type="button" class="btn s" ${onEv("click",["dzNext"])}>${i18n("Пропустить")}</button>${save}`;
-  return`<div class="dz-bar"><span class="dz-t"><b>${i18n("Зоны")}: ${dz.at+1} ${i18n("из")} ${n}</b> · ${escHtml(locName(cam))} · ${i18n("сохранено")} ${dz.drawn}</span>
-    <span class="tfoot-gap"></span>
-    ${same?`<button type="button" class="btn s" ${onEv("click",["dzCopy"])}>${i18n("Такую же остальным")} (${same})…</button>`:""}
-    <button type="button" class="btn s" ${dz.at?"":"disabled"} ${onEv("click",["dzAskPrev"])}>${i18n("Назад")}</button>
-    ${go}
-    <button type="button" class="btn s" ${onEv("click",["dzAskEnd"])}>${i18n("Закончить")}</button></div>`;
-}
 
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({dcAll,dcCamToggle,dcCancel,dcDock,dcEnabled,dcFacet,dcFacetClear,dcFacetMore,dcFrz,dcGeo,dcGripDown,dcGripKey,
+  dcGripReset,dcItemToggle,dcMin,dcQ,dcRecLen,dcResume,dcRuleAdv,dcRulePick,dcRuleSet,dcRun,dcSetReset,dcStepGo,
+  dcWhatType,dcZoneCopy,dcZoneNext,dcZonePick,detCreateOpen,dzFromSel,wzCancel,wzClose,wzDocks,wzResume});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,i18n,ic,locName,lu,onEv,onListen,onReg,open,rule,searchMatchCache,treeAnchorSet,treeMatchCache,treeSel,
+  typeFocused,typeLater,WIZ} from "./boot.js";
+import {API,DET_AK,DET_AK_EV,DET_KIND_CODE,DET_KIND_RU,detAkClash,detAkClashText,detAkEvText,detAkOn,detSrvOf,handCam,
+  handOf,LIM,servers} from "./data-kinds.js";
+import {devicesMutate,hwAddRow,hwEnsure,hwFullAll,problemText} from "./schema-forms.js";
+import {archKindName,foldersOfDevice,nodeDomainId,ruleRefCovers,rules} from "./system-model.js";
+import {autoVer,cam,DET_TYPES,domainOf,find,ruleBody,ruleHistLoad,ruleSave,srv,walkAll} from "./automation-server.js";
+import {domainById} from "./drafts.js";
+import {hasNoSignal,openAddServers} from "./net-poll.js";
+import {askConfirm,crumbTitle,escHtml,matchesText,setApp,toast,walkSliceObjects,wizOpen} from "./nav-toasts.js";
+import {pick} from "./tree.js";
+import {treeIconHtml} from "./tree-rows.js";
+import {plural} from "./pager.js";
+import {camDetectors,detNodeOf,ZONE_SHAPES,zoneDraw,zoneDrawSet,zoneShapeSvg,zoneText} from "./folders.js";
+import {detKindPick,detNeedsLine,detOpen,detToCam,dl,DW_CODES,DW_SIZE,dwArcHtml,dwC,dwChips,dwClone,dwDetProps,
+  dwDiffRows,dwFineHtml,dwFromUnit,dwHas,dwHelp,dwKindOf,dwNoMax,dwNoMin,dwPwText,dwSec,dwSizeHtml,dwWhenList,
+  facetHit,facetRowsHtml} from "./detectors.js";
+import {liveFrameHtml,liveSync} from "./video.js";
+import {ACT_ADD,actDeclared,ACTION_KINDS,actionKind,actionLabel,addBarHtml,condRowHtml,ctlKind,detTrig,matchKey,
+  refMake,refParts,rnw,rnwSet,RULE_NEW_STEPS,RULE_STARTS,ruleActAdd,ruleArchOpts,ruleClone,ruleDiffLive,ruleEdit,
+  ruleFieldShown,ruleGoRule,ruleHasEnds,ruleIssues,ruleNewAct,ruleNewRender,ruleNewReturn,ruleNewStartDef,ruleNow,
+  ruleRefField,ruleSrcOk,srcDeclared,thenListHtml,triggerKind,triggerLabel} from "./rules.js";
+import {ACC_ME,accData,accRole,accUG,accUser} from "./access-roles.js";
+import {ACC_CG,ACC_CT,ACC_IMP,ACC_UD,ACC_WZ,accCat,accCg,accCgRender,accCgSet,accCt,accCtRender,accCtSet,accDrawer,
+  accDrawerClose,accDrawerOpen,accIm,accImpRender,accImSet,accUd,accUdRender,accUdSet,accUgd,accUgdSet,accUgPaint,
+  accWz,accWzRender,accWzSet} from "./access-groups.js";
+import {closeWizard,wizd,wizdSet,ws,wsSet} from "./journal.js";
+import {an,AN_STEPS,anSet,renderArchNew} from "./storage.js";
+import {addPlan,planClear,planHeadOpen,planInDrawer} from "./device-plan.js";
+import {DEV_STEPS,OBJ_STEPS,SRV_STEPS,wizObjGrab,wizObjShow} from "./add-wizard.js";
+import {paint} from "./paint.js";
+import {blockedId,busyIds,selMode,selModeSet} from "./shell.js";
+import {bulkScopeNodes,closeBulkModal,mkOp,modelOf,openBulkModal,serverNameOf} from "./bulk-ops.js";
+import {bulkRun} from "./assistant.js";
+import {toastAction} from "./queue.js";
+import {CBX_MIN} from "./long-list.js";
+export {dc,DC_COLS_KEY,DC_KEY,DC_SET_K,DC_STEPS,DC_V,dcActKey,dcActNew,dcAll,dcCamToggle,dcCancel,dcCols,dcColsSave,
+  dcColsStyle,dcCreateBody,dcCreateBody0,dcCustom,dcCustomRule,dcDims,dcDock,dcDrop,dcEnabled,dcFacet,dcFacetClear,
+  dcFacetMore,dcFiltered,dcFit,dcFitAt,dcFresh,dcFrz,dcFrzApply,dcFrzHtml,dcGeo,dcGripDown,dcGripHtml,dcGripKey,
+  dcGripReset,dcGripSet,dcGs,dcHasWork,dcItemName,dcItemRow,dcItemToggle,dcKindOfKey,dcLoad,dcMin,dcNeedsLine,
+  dcNoEvHtml,dcPeek,dcPickMiss,dcPlan,dcPrune,dcQ,dcQPaint,dcRecDefault,dcRecHtml,dcRecLen,dcResume,dcRows,dcRowsOf,
+  dcRuleAdd,dcRuleAdv,dcRuleCands,dcRuleCreate,dcRuleHtml,dcRuleOk,dcRulePick,dcRuleServer,dcRuleSet,dcRuleWhen,dcRun,
+  dcSave,dcSet,dcSetBody,dcSetFtHtml,dcSetFtPaint,dcSetHtml,dcSetPlanHtml,dcSetReset,dcSetRows,dcShapes,dcStepGo,
+  dcStepKey,dcSteps,dcSummary,dcTemplates,dcTrigs,dcUniverse,dcVirtBase,dcVirtHit,dcVirtModel,dcVirtNode,dcVirtRoot,
+  dcVirtSoon,dcWhatFilter,dcWhatType,dcWhy,dcZoneCopy,dcZoneEnter,dcZoneNext,dcZoneOf,dcZonePick,dcZoneSet,
+  dcZoneTargets,detCams,detCreateOpen,dz,dzAsk,dzDrafted,dzEnd,dzFromSel,dzGo,dzOn,dzSave,dzSet,dzStart,
+  renderDetCreate,WZ_SECRET,WZ_SIZES,wzBarHtml,wzCancel,wzCancelQuiet,wzClose,WZD,wzdAdd,wzDock,wzDockFlash,wzDocks,
+  wzDrop,wzErrSum,wzFit,wzFitSt,wzFootHtml,wzKey,wzMem,wzPack,wzPaintBm,wzPaintDr,wzPeek,wzResume,wzSave,wzSize,
+  wzStart,wzToolsHtml};

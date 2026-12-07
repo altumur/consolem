@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Что запускает запись: расписание, правило автоматизации ──
 // «По движению» (motion) — детектор движения камеры и правило «движение — запись», «По расписанию» — по расписанию
 // записи (recordScheduleId); правило с действием «Записывать» может добавить запись к любому режиму. Если запускать запись нечему,
@@ -74,7 +73,7 @@ function camRecRuleBody(ids,name){
     when:[{sub:"det",kind:"motion",ref:refMake([...ids],[]),match:{}}],then:[{sub:"rec",action:"record",ref:"$src",dur:"event",after:10}],
     owner:ACC_ME,purpose:"",created:{by:ACC_ME,at:now},changed:{by:ACC_ME,at:now},server:dcRuleServer(ids),runAs:"system",chain:true});
 }
-function camRecRuleCreate(ids,name){return API.post("/rules",camRecRuleBody(ids,name)).then(async x=>{ruleSet(x);await ruleHistLoad(x.id);return x})}
+function camRecRuleCreate(ids,name){return API.post("/rules",camRecRuleBody(ids,name)).then(async x=>{ruleSave(x);await ruleHistLoad(x.id);return x})}
 // Шаг createRule прошёл, а шаг режима записи его камеры — нет: правило осталось бы у камеры, которая не пишет по движению. Сервер
 // шаги не связывает, поэтому консоль после операции удаляет такое правило сама (так сервер с autoRules не создаёт правило без
 // правки). recIdx — номера шагов операции, которые меняют режим записи камеры (recordMode, extraArchives): отказ другого шага
@@ -180,7 +179,7 @@ function camRecGapHtml(n,mode){
 let camRecFlash=null;
 function camRecFlashOn(id){camRecFlash=id}
 // Переход к детектору камеры: вкладка «Детекторы», детектор выбран
-function camRecDetGo(camId,detId){detSel=detId;goTab("det");hwFlashLanding()}   // переход по ссылке моргает, как другие
+function camRecDetGo(camId,detId){detSelSet(detId);goTab("det");hwFlashLanding()}   // переход по ссылке моргает, как другие
 // Полоса «Когда писать» под строкой хранилища: что запускает запись в выбранном режиме
 function camRecWhenHtml(n,x){
   const v=x.rec;
@@ -389,18 +388,11 @@ function edgePatch(id,set,done,quiet){
   const st=find(id)?.n;if(!st)return Promise.resolve();
   draftFor(st);
   st.replication={...(st.replication||{}),...set};
-  if(sel===id&&cardDraft?.id===id)dirty=true;
+  if(sel===id&&cardDraft?.id===id)dirtySet(true);
   if(done)done();
   if(!quiet)toast(i18n("Настройка репликации в плане"));
   gear();
   return Promise.resolve(true);
-}
-function edgePatchNow(id,set,done,quiet){
-  const st=find(id)?.n;if(!st)return Promise.resolve();
-  return API.patch(`/units/${id}`,{properties:{replication:set}},hwVer.get(id))
-    .then(u=>{hwApplyUnit(u);return edgeRefresh(edgeCams(st).map(c=>c.id))})
-    .then(()=>{if(done)done();gear();return true})
-    .catch(e=>{if(!quiet)toast(problemText(e));gear();return false});
 }
 function edgePull(id,from,to){
   const st=find(id)?.n,a=Date.parse(from),b=Date.parse(to);if(!st)return;
@@ -454,6 +446,7 @@ function edgeStorageCardHtml(owner){
 // ── Вкладка архива «Встроенные хранилища»: устройства его сервера с картой или диском ──
 // Все встроенные хранилища — одним перечнем GET /units?kind=storage: в дереве они видны только в раскрытой ветке
 let edgeLoad=null; // {done}
+function edgeLoadSet(v){return edgeLoad=v}
 // После загрузки хранилищ — перерисовать, только если на экране то, что их показывает
 function edgeLoadRepaint(){
   const n=find(sel)?.n;if(app!=="hw"||!n)return;
@@ -488,7 +481,7 @@ function edgeFresh(){
   unitsAll({implements:"vms.edge/1"}).then(rows=>{rows.forEach(u=>{if(hwVer.has(u.uid))hwApplyUnit(u)});ruleIdxDrop();edgeLoadRepaint()}).catch(()=>{});
 }
 // Переход на страницу хранилища по ссылке: место, куда пришли, моргает (как flOpen)
-function edgeOpen(id){hwJumpFlash=true;pick(id,{tab:"rep"});hwJumpFlash=false}
+function edgeOpen(id){hwJumpFlashSet(true);pick(id,{tab:"rep"});hwJumpFlashSet(false)}
 // Вкладки камеры читают только хранилище этой камеры или её регистратора, а не все хранилища системы
 const edgeOwnDone=new Set();
 function edgeLoadOwn(owner){
@@ -630,11 +623,6 @@ function eoHtml(n){
   const foot=`<p class="sub" style="margin-top:10px">${i18n("Чтобы изменить репликацию, нажать на камеру: откроется её встроенное хранилище. У камер регистратора хранилище одно — диск регистратора.")}</p>`;
   return card(title,intro+listSearchHtml("eo:"+n.id,"Камера, регистратор или сервер…")+scope+legend+tbl+foot);
 }
-function camRecSelectHtml(n){
-  const has=replicaSources(n,camArchs(n)[0]||{arch:n.arch}).length>0,cur=n.rec||"none";
-  return `<div><label>${i18n("Режим")}</label><select ${onEv("change",["setCamRec",`${n.id}`,onEv.value])}>${
-    recModes().map(([v,l])=>`<option value="${v}" ${cur===v?"selected":""} ${v==="replica"&&!has?"disabled":""}>${i18n(l)}</option>`).join("")}</select></div>`;
-}
 function ipsrvCameras(n){return(n?.devices||[]).filter(d=>handCam(d))}
 const CLOUD_REGIONS={s3:["eu-central-1","eu-west-1","us-east-1","us-west-1","ap-southeast-1"],wasabi:["eu-central-1","eu-west-1","us-east-1","us-west-1"],
   huawei:["ru-moscow-1","ap-southeast-1","cn-north-4"],lyve:["us-east-1","us-west-1","eu-west-1"]};
@@ -677,7 +665,7 @@ function volFieldsHtml(a,v,set){
         v.mode==="part"?i18n("занимает весь диск. Неотформатированный диск форматируют отдельно кнопкой «Форматировать» у тома"):i18n("на диске с файловой системой. Для FAT32 — не больше 4 ГБ"))}
       ${v.mode==="part"?pfw("volume","sizeBytes",fldRo("Объём",d?.size||v.size)):dir("сервер создаёт файл тома в этой папке")+gb("Размер файла","не меньше 1 ГБ")}</div>`;
   }
-  if(k==="nas")return`<div class="g" style="margin-top:10px">${inp("Пользователь","user","text","домен\\имя или компьютер\\имя")}${inp("Пароль","pass","password")}${nasPathField({val:v.disk,on:[...set,"disk"],own:a.id,kind:"archive."+a.kind,sid:a.server,scope:set[0]==="anSet"?"an:new":set[0]==="avVol"?"av:new":"vol:"+v.id,saved:set[0]==="volSet"?volSavedDisk(v)||"":"",attr:vf("disk"),hint:"\\\\nas01\\vms или //nas01/vms"})}${gb("Размер файла","том сетевого хранилища — это всегда файл")}</div>`;
+  if(k==="nas")return`<div class="g" style="margin-top:10px">${inp("Пользователь","user","text","домен\\имя или компьютер\\имя")}${inp("Пароль","pass","password")}${nasPathField({val:v.disk,on:[...set,"disk"],own:a.id,kind:"archive."+a.kind,sid:a.server,scope:set[0]==="anPut"?"an:new":set[0]==="avVol"?"av:new":"vol:"+v.id,saved:set[0]==="volSet"?volSavedDisk(v)||"":"",attr:vf("disk"),hint:"\\\\nas01\\vms или //nas01/vms"})}${gb("Размер файла","том сетевого хранилища — это всегда файл")}</div>`;
   const p=a.provider||"s3";
   if(p==="azure")return`<div class="g" style="margin-top:10px">${inp("Учётная запись хранилища","account")}${inp("Ключ доступа","secret","password")}${inp("Контейнер","bucket","text","создаётся заранее в портале Azure")}${inp("Путь в контейнере","path")}${gb("Объём")}</div>`;
   const keys=`${inp("Access key ID","keyId")}${inp("Secret access key","secret","password")}`;
@@ -801,9 +789,6 @@ function spBtn(spec){
   if(spec.src==="nas"?!kindActionOn(spec.kind,"listFolders"):!spHas())return"";
   return`<button type="button" class="btn s" data-sp-btn${spec.key?` data-sp-k="${escHtml(spec.key)}"`:""} data-tip="${escHtml(spTitle(spec.mode,spec.sid))}" ${onEv("pointerdown",["spOpen",onEv.el,spec])} ${onEv("click",["spOpen",onEv.el,spec])}>${i18n("Обзор…")}</button>`;
 }
-function spFieldHtml(label,key,val,input,spec,extra=""){
-  return`<div><label>${i18n(label)}</label><div class="gb-in"><input data-sp="${escHtml(key)}" value="${escHtml(val||"")}" ${input} ${extra}>${spBtn(spec)}</div></div>`;
-}
 function spServers(){return servers.filter(s=>!isUnallocated(s.id))}
 function spInp(){const p=SP;if(!p)return null;return p.inp?.isConnected?p.inp:document.querySelector(`[data-sp="${CSS.escape(p.key)}"]`)}
 function spNetEl(which){
@@ -817,7 +802,7 @@ function spOpen(btn,spec){
   if(nas?!kindActionOn(spec.kind,"listFolders"):!spHas())return;
   const inp=btn.parentElement?.querySelector("[data-sp]");
   // Значение — из поля сейчас: spec.val задан при рисовании кнопки и мог устареть. spec.val — только когда поля нет или оно пусто
-  const cur=spec.cur&&typeof window[spec.cur[0]]==="function"?window[spec.cur[0]](...spec.cur.slice(1)):undefined;
+  const cur=spec.cur&&typeof onFn(spec.cur[0])==="function"?onFn(spec.cur[0])(...spec.cur.slice(1)):undefined;
   const val=String(inp?(inp.value.trim()||spec.val||""):(cur??spec.val??"")).trim();
   const sid=spec.sid||"";
   const p=SP={spec,at:Date.now(),inp,opener:btn,key:inp?.dataset.sp||spec.key||"",mode:spec.mode,src:spec.src||"files",sid,ask:!sid&&!nas,
@@ -1122,7 +1107,7 @@ function spFocusBack(p){
   setTimeout(()=>{if(!SP)find()?.focus()},80);
 }
 // Tab не уходит из окна: с последнего элемента — на первый, с первого назад — на последний
-document.addEventListener("keydown",e=>{
+onListen(import.meta.url,document,"keydown",e=>{
   if(e.key!=="Tab"||!spOpenNow())return;
   const f=[...document.getElementById("spwin").querySelectorAll("button:not([disabled]),input:not([disabled]),select:not([disabled])")].filter(x=>x.offsetParent!==null&&!x.closest("[hidden]"));
   if(!f.length)return;
@@ -1131,7 +1116,7 @@ document.addEventListener("keydown",e=>{
 });
 function spOpenNow(){return!!SP&&document.getElementById("spwin")?.classList.contains("open")}
 // Окно лежит выше окна подтверждения, мастера и окна камеры: Esc закрывает только его
-ESC_LAYERS.unshift({is:spOpenNow,off:spCancel});
+onStart(()=>escLayerAdd(10,{is:spOpenNow,off:spCancel}));
 // Выбор: путь — в поле тем же событием, что ввод (input, потом change); логин и пароль сетевой папки — в их поля
 function spSet(inp,v){
   if(!inp||inp.value===v)return;
@@ -1150,7 +1135,7 @@ function spChoose(){
   }
   const file=p.mode==="file";
   spClose();
-  if(spec.onChoose){const f=window[spec.onChoose[0]];if(typeof f==="function")f(...spec.onChoose.slice(1),path)}
+  if(spec.onChoose){const f=onFn(spec.onChoose[0]);if(typeof f==="function")f(...spec.onChoose.slice(1),path)}
   else spSet((p.key&&document.querySelector(`[data-sp="${CSS.escape(p.key)}"]`))||p.inp,path);
   spFocusBack(p);
   toast(i18n(file?"Выбран файл {путь}":"Выбрана папка {путь}").replace("{путь}",path));
@@ -1256,6 +1241,7 @@ function protoRecText(r){return`${i18n("записи с")} ${r.from} ${i18n("п�
 // Диалог один. Откуда нажали, то и подставлено: сервер, хранилище с его владельцем, домен.
 // Вид и сервер домена можно выбрать любые.
 let an=null;
+function anSet(v){return an=v}
 function domainArchKinds(){return refArchKinds.filter(x=>!x.serverRequired)}
 function addArchive(ownerId){
   const f=find(ownerId);if(!f)return;
@@ -1296,7 +1282,7 @@ function anPickFound(key){anPickFoundQuiet(key);renderArchNew()}
 function anFoundOn(){return an.vsrc==="found"&&kindOf(an.kind).address!=="bucket"&&foundOn("archive."+an.kind)}
 // Тома с записями в папке NAS мастера: путь и пользователь — поля тома, тип хранения — шага «Настройка»
 function anNasList(peek){return protoFoundNas("archive."+an.kind,an.vol,an.server,an.storage,peek)}
-function anSet(k,v,quiet){
+function anPut(k,v,quiet){
   if(!an)return;
   if(k in{kind:1,provider:1,name:1,days:1,storage:1,enc:1,recordMode:1,server:1}){
     an[k]=k==="days"?Math.max(0,Number(v)||0):v;
@@ -1359,7 +1345,7 @@ function anBlockVol(){
 }
 function anBlock(){return anBlockKind()||anBlockVol()}
 function anBlockStep(k){return k==="kind"?anBlockKind():k==="vol"?anBlockVol():""}
-function anSetEnc(v){anSet("enc",v==="1")}
+function anSetEnc(v){anPut("enc",v==="1")}
 function archNewCancel(){wzCancel("arch")}
 function anGo(i){an.step=+i;renderArchNew()}
 function anBarHtml(){return wzBarHtml(AN_STEPS,an.step,i=>AN_STEPS.slice(0,i).every(x=>!anBlockStep(x.k)),["anGo"],true)}
@@ -1382,29 +1368,29 @@ function anServerField(spec,addr){
   const opt=(v,l)=>`<option value="${v}" ${an.server===v?"selected":""}>${escHtml(l)}</option>`;
   const first=spec.serverRequired?(an.server?"":opt("",i18n("Выберите сервер…"))):opt("",i18n("Весь домен"));
   const where=!an.server?(spec.serverRequired?"":"Любой сервер домена может использовать хранилище."):addr==="disk"?"":spec.serverRequired?"Только этот сервер будет записывать в хранилище.":"Только этот сервер будет записывать в хранилище. Чтобы записывали все серверы, выбрать «Весь домен».";
-  return`<div class="g an-srv"><div><label>${i18n("Сервер")}</label><select ${onEv("change",["anSet","server",onEv.value])}>${first}${list.map(x=>opt(x.id,locName(x)+(hasNoSignal(x)?" — "+i18n("нет связи"):""))).join("")}</select></div></div>${where?`<div class="an-srv bk-hint" data-arch-where>${i18n(where)}</div>`:""}`;
+  return`<div class="g an-srv"><div><label>${i18n("Сервер")}</label><select ${onEv("change",["anPut","server",onEv.value])}>${first}${list.map(x=>opt(x.id,locName(x)+(hasNoSignal(x)?" — "+i18n("нет связи"):""))).join("")}</select></div></div>${where?`<div class="an-srv bk-hint" data-arch-where>${i18n(where)}</div>`:""}`;
 }
 function renderArchNew(){
   if(!an)return;
   const dom=domains.find(d=>d.id===an.domain),a=anDraft();
   const srv=an.server?find(an.server)?.n:null,owner=srv||dom;
   const spec=kindOf(an.kind),addr=spec.address,kindList=refArchKinds,st=AN_STEPS[an.step]||AN_STEPS[0];
-  const kinds=kindList.map(({kind:k})=>`<label class="an-kind ${an.kind===k?"on":""}"><input type="radio" name="anKind" ${an.kind===k?"checked":""} ${onEv("change",["anSet","kind",`${k}`])}><span><b>${i18n(archKindName(k))}</b><small>${i18n(archKindDesc(k))}</small></span></label>`).join("");
-  const provs=addr==="bucket"?`<div class="bk-chips an-provs">${CLOUD_PROVIDERS.map(([p,l])=>`<button type="button" class="stchip ${an.provider===p?"on":""}" ${onEv("click",["anSet","provider",`${p}`])}><span class="stchip-lab">${i18n(l)}</span></button>`).join("")}</div>`:"";
+  const kinds=kindList.map(({kind:k})=>`<label class="an-kind ${an.kind===k?"on":""}"><input type="radio" name="anKind" ${an.kind===k?"checked":""} ${onEv("change",["anPut","kind",`${k}`])}><span><b>${i18n(archKindName(k))}</b><small>${i18n(archKindDesc(k))}</small></span></label>`).join("");
+  const provs=addr==="bucket"?`<div class="bk-chips an-provs">${CLOUD_PROVIDERS.map(([p,l])=>`<button type="button" class="stchip ${an.provider===p?"on":""}" ${onEv("click",["anPut","provider",`${p}`])}><span class="stchip-lab">${i18n(l)}</span></button>`).join("")}</div>`:"";
   const canEnc=spec.encryption&&(addr==="bucket"||an.storage==="object");
   const defName=addr==="bucket"?cloudLabel(an.provider):i18n(an.kind==="local"?"Хранилище":archKindName(an.kind));
   const body=st.k==="kind"?`<div class="an-step">${anServerField(spec,addr)}
     <div class="an-kinds ${kindList.length===2?"an-kinds-2":""}">${kinds}</div>${provs}</div>`
   :st.k==="set"?`<div class="g an-step">
-      <div><label>${i18n("Имя")}</label><input value="${escHtml(an.name)}" placeholder="${escHtml(defName)}" ${onEv("input",["anSet","name",onEv.value,true])}></div>
-      <div><label>${i18n("Глубина, дней")}</label><input type="number" value="${an.days}" ${onEv("input",["anSet","days",onEv.value,true])}><div class="bk-hint">${i18n("0 — без ограничения")}</div></div>
-      ${spec.archiveModes.length?`<div><label>${i18n("Когда писать")}</label><select ${onEv("change",["anSet","recordMode",onEv.value])}>${archModeOpts(spec,anMode(spec))}</select>${anMode(spec)?"":`<small class="sub" data-arch-auto>${i18n(ARCH_AUTO_HINT)}</small>`}</div>`:""}
-      ${addr==="bucket"?fldRo("Тип хранения",i18n("Облачное")):spec.serverWide?"":`<div><label>${i18n("Тип хранения")}</label><select ${onEv("change",["anSet","storage",onEv.value])}>${archStorages().map(([v,l])=>`<option value="${v}" ${an.storage===v?"selected":""}>${i18n(l)}</option>`).join("")}</select><div class="bk-hint">${i18n(an.storage==="object"?"объём тома можно изменить без перезапуска, том можно зашифровать":"задержка меньше при большой нагрузке")}</div></div>`}
+      <div><label>${i18n("Имя")}</label><input value="${escHtml(an.name)}" placeholder="${escHtml(defName)}" ${onEv("input",["anPut","name",onEv.value,true])}></div>
+      <div><label>${i18n("Глубина, дней")}</label><input type="number" value="${an.days}" ${onEv("input",["anPut","days",onEv.value,true])}><div class="bk-hint">${i18n("0 — без ограничения")}</div></div>
+      ${spec.archiveModes.length?`<div><label>${i18n("Когда писать")}</label><select ${onEv("change",["anPut","recordMode",onEv.value])}>${archModeOpts(spec,anMode(spec))}</select>${anMode(spec)?"":`<small class="sub" data-arch-auto>${i18n(ARCH_AUTO_HINT)}</small>`}</div>`:""}
+      ${addr==="bucket"?fldRo("Тип хранения",i18n("Облачное")):spec.serverWide?"":`<div><label>${i18n("Тип хранения")}</label><select ${onEv("change",["anPut","storage",onEv.value])}>${archStorages().map(([v,l])=>`<option value="${v}" ${an.storage===v?"selected":""}>${i18n(l)}</option>`).join("")}</select><div class="bk-hint">${i18n(an.storage==="object"?"объём тома можно изменить без перезапуска, том можно зашифровать":"задержка меньше при большой нагрузке")}</div></div>`}
       ${spec.encryption?`<div data-needs="feature:archiveEncryption"><label>${i18n("Шифрование")}</label><select ${canEnc?"":"disabled"} ${onEv("change",["anSetEnc",onEv.value])}><option value="0">${i18n("Нет")}</option><option value="1" ${an.enc&&canEnc?"selected":""}>AES-256-GCM</option></select>${canEnc?"":`<div class="bk-hint">${i18n("только у объектного хранилища")}</div>`}</div>`:""}
     </div>`
   :st.k==="vol"?`<div class="an-step"><p class="sub dc-note">${i18n("Другие тома добавляют кнопкой «＋ Том» в карточке хранилища.")}</p>
     ${addr!=="bucket"&&foundOn("archive."+an.kind)?protoSrcHtml(an.vsrc||"new",["anSrc"]):""}
-    ${anFoundOn()?anFoundHtml(a,addr):addr==="disk"&&!an.server?`<div class="bk-hint">${i18n("Сначала выбрать сервер. У каждого сервера свои диски.")}</div>`:addr==="disk"&&!an.vol.disk?`<div class="nt err">${i18n("На сервере нет свободных дисков. На каждом диске уже есть раздел хранилища.")}</div>`:volFieldsHtml(a,an.vol,["anSet"])}</div>`
+    ${anFoundOn()?anFoundHtml(a,addr):addr==="disk"&&!an.server?`<div class="bk-hint">${i18n("Сначала выбрать сервер. У каждого сервера свои диски.")}</div>`:addr==="disk"&&!an.vol.disk?`<div class="nt err">${i18n("На сервере нет свободных дисков. На каждом диске уже есть раздел хранилища.")}</div>`:volFieldsHtml(a,an.vol,["anPut"])}</div>`
   :anEndHtml(spec,addr,defName,owner);
   wzPaintBm("arch",st.k,{kind:"l",set:"m",vol:"m",end:"m"}[st.k],`${i18n("Новое хранилище")}${owner?" · "+escHtml(locName(owner)):""}`,anBarHtml(),body,anFootHtml());
   wzSave("arch");
@@ -1413,9 +1399,9 @@ function anNasPath(){foundDropErrors();anFoundDefault();renderArchNew()}
 // Шаг «Первый том», вариант «Том с записями»
 function anFoundHtml(a,addr){
   if(addr==="nas"){
-    const v=an.vol,inp=(l,k,t,h)=>`<div${k==="user"||k==="pass"?pfa("volume",k==="user"?"login":"password"):""}><label>${i18n(l)}</label><input type="${t||"text"}" data-nas="${k}" value="${escHtml(v[k]??"")}" ${onEv("input",["anSet",k,onEv.value,true])} ${k==="disk"||k==="user"||k==="pass"?onEv("change",["anNasPath"]):""}>${h?`<div class="bk-hint">${i18n(h)}</div>`:""}</div>`;
+    const v=an.vol,inp=(l,k,t,h)=>`<div${k==="user"||k==="pass"?pfa("volume",k==="user"?"login":"password"):""}><label>${i18n(l)}</label><input type="${t||"text"}" data-nas="${k}" value="${escHtml(v[k]??"")}" ${onEv("input",["anPut",k,onEv.value,true])} ${k==="disk"||k==="user"||k==="pass"?onEv("change",["anNasPath"]):""}>${h?`<div class="bk-hint">${i18n(h)}</div>`:""}</div>`;
     const list=anNasList(),wait=protoNasEntry("archive."+an.kind,v,an.server);
-    return`<div class="g" style="margin-top:10px">${inp("Пользователь","user","text","домен\\имя или компьютер\\имя")}${inp("Пароль","pass","password")}${nasPathField({val:v.disk,on:["anSet","disk"],change:["anNasPath"],check:false,kind:"archive."+an.kind,sid:an.server,scope:"an-found",hint:"папка, где лежат файлы томов .afs"})}</div>
+    return`<div class="g" style="margin-top:10px">${inp("Пользователь","user","text","домен\\имя или компьютер\\имя")}${inp("Пароль","pass","password")}${nasPathField({val:v.disk,on:["anPut","disk"],change:["anNasPath"],check:false,kind:"archive."+an.kind,sid:an.server,scope:"an-found",hint:"папка, где лежат файлы томов .afs"})}</div>
       <div class="an-vol-h">${i18n("Тома с записями в папке")}<span class="sub">${list.length} ${i18n(plural(list.length,"том|тома|томов"))}</span></div>
       ${list.length?`<div class="an-founds">${list.map(f=>protoFoundRow(f,an.found===f.key,["anPickFound"],an.server?locName(find(an.server)?.n||{}):"",v.disk)).join("")}</div>`:foundWait(wait)||`<div class="bk-hint">${i18n(String(v.disk||"").trim()&&String(v.user||"").trim()?"В папке нет томов с записями этого типа.":"Указать путь к папке и пользователя. Сервер покажет тома в папке.")}</div>`}
       ${protoFoundNote()}`;
@@ -1493,7 +1479,7 @@ function createArchive(){
   const v=a.vols[0];
   an=null;closeBulkModal();if(rec)FOUND_VOLS.clear();
   if(archAddr(a)==="disk"&&a.server){VOL_SRV_DIRTY.add(a.server);volSrvRefresh()}
-  open.add(a.server||a.domain);expandTo(a.id);archSliceOpen(a);resetTreeSel(a.id);sel=a.id;tab="arch";setD(true);
+  open.add(a.server||a.domain);expandTo(a.id);archSliceOpen(a);resetTreeSel(a.id);selSet(a.id);tabSet("arch");setD(true);
   toast(rec?i18n("Хранилище создано. Сервер подключил том с записями без форматирования"):v.state==="unfmt"?i18n("Хранилище создано. Раздел не отформатирован. Отформатировать его у тома, когда вы будете готовы"):i18n("Хранилище создано"));
   {const done=revealPlan();paint();revealSel(done);hwFlashLanding()}
   }).catch(e=>{was.busy=false;const t=foundAttachText(e);if(t&&an){an.found=null;renderArchNew()}toast(t||problemText(e))});
@@ -1511,7 +1497,7 @@ function avOpen(a){FOUND_VOLS.clear();av={archId:a.id,src:"new",found:null,path:
 let volTmp=0;
 function avToPlan(a,vol){
   const n=find(a.id)?.n||a;
-  sel=a.id;tab="arch";open.add(a.id);
+  selSet(a.id);tabSet("arch");open.add(a.id);
   cardEnsureBase(n);
   const v=Object.assign(cardClone(vol),{id:`new-vol-${++volTmp}`,archId:a.id,_new:true});delete v._unit;
   v.name=volLabelOf(a,v);
@@ -1573,7 +1559,7 @@ function avBlock(a){
 }
 function avPaint(){
   const a=av&&archById(av.archId);if(!a)return;
-  const nas=archAddr(a)==="nas",d=volDefaults(a),sname=(a.server?locName(find(a.server)?.n||{}):"");
+  const nas=archAddr(a)==="nas",sname=(a.server?locName(find(a.server)?.n||{}):"");
   let body=archAddr(a)!=="bucket"&&foundOn(nodeKind(a))?protoSrcHtml(av.src,["avSrc"]):"";
   if(av.src==="new")body+=av.vol?volFieldsHtml(a,av.vol,["avVol"])
     :`<div class="nt err an-found-note">${i18n("На сервере нет свободных дисков. На каждом диске уже есть том этого хранилища или раздел другого.")}</div>`;
@@ -1656,7 +1642,7 @@ function deleteVolume(id){
       const i=a.vols.indexOf(v);if(i>=0){a.vols.splice(i,1);hwIdxDrop()}
       hwVer.delete(id);
       if(archAddr(a)==="disk"&&a.server){VOL_SRV_DIRTY.add(a.server);volSrvRefresh()}
-      if(sel===id){sel=a.id;tab="arch"}
+      if(sel===id){selSet(a.id);tabSet("arch")}
       setD(false);
       toast(delFilesToast(a,keep,"Том удалён"));
       paint();
@@ -1677,7 +1663,7 @@ function deleteArchive(id){
     "Удалить",()=>{const keep=delFilesKeep();scheduleDelete([id],{label:`«${locName(a)}»`,commit:()=>{
       // Камеры, что писали сюда, сервер переводит на следующее хранилище или выключает им запись
       API.del(`/units/${id}${delFilesQuery(keep)}`,hwVer.get(id)).then(()=>hwReload()).then(()=>{
-      if(sel===id){const to=a.server||a.domain||sel;tab=tabOpen(find(to)?.n);sel=to}
+      if(sel===id){const to=a.server||a.domain||sel;tabSet(tabOpen(find(to)?.n));selSet(to)}
       open.delete(id);setD(false);treeMatchCache.clear();searchMatchCache.clear();
       toast(delFilesToast(a,keep,"Хранилище удалено"));
       paint();
@@ -1944,23 +1930,88 @@ function camArchRowSet(id,i,k,v){
   if((k==="rec"||k==="arch")&&camRecGaps(n).some(g=>!gapsWas.has(g.k)))camRecFlashOn(n.id);   // моргает только новое предупреждение
   treeMatchCache.clear();searchMatchCache.clear();setD(true);paint();
 }
-function camArchSelectHtml(n){
-  return `<div><label>${i18n("Архив")}</label><select ${onEv("change",["setCamArch",`${n.id}`,onEv.value])}><option value="" ${!n.arch?"selected":""}>${i18n("Не задан")}</option>${
-    archChoicesFor(n).map(a=>`<option value="${a.id}" ${a.id===n.arch?"selected":""}>${escHtml(locName(a))}</option>`).join("")}</select></div>`;
-}
-function setCamRec(id,v){
-  const f=find(id);if(!f)return;
-  f.n.rec=v;
-  if(v!=="none"&&!f.n.arch){pinCamServer(f.n);f.n.arch=archChoicesFor(f.n)[0]?.id||null;bindArchServer(f.n)}
-  camReplicaSync(f.n);
-  treeMatchCache.clear();searchMatchCache.clear();setD(true);paint();
-}
-function setCamArch(id,v){
-  const f=find(id);if(!f)return;
-  pinCamServer(f.n);
-  f.n.arch=v||null;
-  if(!v)f.n.rec="none";
-  else if(!f.n.rec||f.n.rec==="none")f.n.rec="always";
-  bindArchServer(f.n);
-  treeMatchCache.clear();searchMatchCache.clear();setD(true);paint();
-}
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({addArchive,addVolume,anCheck,anGo,anNasPath,anPath,anPickFound,anPut,anSetEnc,anSrc,archNewCancel,avClose,
+  avCreate,avNas,avNasPath,avPath,avPick,avSrc,avVol,camArchRowAdd,camArchRowAsk,camArchRowMenu,camArchRowSet,
+  camRecDetGo,camRecMotionFix,camRecRuleNew,camRecSchedPick,camRecSchOpen,camRecSet,createArchive,deleteArchive,
+  deleteVolume,edgeArchBulk,edgeArchPickAll,edgeArchPickToggle,edgeOpen,edgeRulesGo,edgeStorage,eoFacet,eoFacetClear,
+  eoFacetMore,eoRetry,nasPathLive,rwChip,rwClose,rwSave,rwScanDel,rwScanNew,rwSet,rwWatchDel,rwWatchEdit,
+  rwWatchToggle,spCancel,spChoose,spField,spFieldKey,spKey,spNetIn,spOpen,spOpenRow,spQ,spRefresh,spRow,spServer,
+  spType,spUp,volSet});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,detSelSet,dirtySet,i18n,ic,locName,lu,onEv,onFn,onListen,onReg,onStart,open,rule,searchMatchCache,sel,
+  selSet,tab,tabSet,treeMatchCache,TYPE_PAUSE_MS,uiLang} from "./boot.js";
+import {API,archNode,bytesText,can,cardCallOf,DET_KIND_RU,domains,GB,handCam,handOf,handScreen,hwApplyUnit,hwVer,
+  kindAction,kindActionOn,KINDS,kindToCreate,nodeKind,profileKinds,servers,TB,unitAction,unitRec,unitsAll,unitsCreate,
+  volNode} from "./data-kinds.js";
+import {archServerTouched,hwEnsure,hwFullAll,hwReload,nodeFieldOff,pfa,pfw,problemKept,
+  problemText} from "./schema-forms.js";
+import {bridgeT} from "./subsystem-pages.js";
+import {anMode,arch,ARCH_AUTO_HINT,ARCH_MODE_RU,archAddr,archById,archCameras,archDomainId,archKind,archKindDesc,
+  archKindName,archKindTag,archMainOk,archModeOpts,archRowOk,archServer,archSpec,archVols,bindArchServer,camAddArch,
+  camArchs,camDropArch,clockText,CLOUD_PROVIDERS,cloudLabel,diskFreeTb,diskUse,domainArchives,fmtTb,gbOf,kindOf,
+  nodeDomainId,pinCamServer,refArchKinds,ruleActs,rules,scopedDomains,SERVER_DOMAIN,serverArchives,serverDisks,
+  serverPinned,sizeTb,volById,volLabel,volLabelOf,volNum,volSizeMsg,volSizeProblem,volSizeStr,
+  volUnit} from "./system-model.js";
+import {archStorages,cam,cameraTreeServer,DET_TYPES,domainOf,find,hwIdxDrop,ipsrvOwnerNode,isUnallocated,path,
+  refDetKinds,refEvents,refLabels,refStorage,ruleBody,ruleDrop,ruleHistLoad,ruleSave,serverById,srv,unallocDomainOf,
+  walk,walkAll} from "./automation-server.js";
+import {cardBase,cardClone,cardDraft,cardEnsureBase,draftFor,VOL_SRV_DIRTY,volSrvRefresh} from "./drafts.js";
+import {hasNoSignal} from "./net-poll.js";
+import {askConfirm,closeTreeCtx,escHtml,escLayerAdd,setD,toast} from "./nav-toasts.js";
+import {fldRo,fs,goTab,hwFlashLanding,hwJumpFlashSet,pick,renderTree} from "./tree.js";
+import {resetTreeSel} from "./tree-rows.js";
+import {expandTo,revealPlan,revealSel} from "./tree-nav.js";
+import {card} from "./export-template.js";
+import {archSliceOpen} from "./tree-slices.js";
+import {gear,tabOpen} from "./card-tabs.js";
+import {plural} from "./pager.js";
+import {listQ,listSearchHtml} from "./tables.js";
+import {DRV_EDGE,drvEdgeMerged,drvGroupCardHtml,drvGroups,drvMain,drvVal,ipsReplaceOf} from "./devices.js";
+import {camDetectors,detTitle,fl} from "./folders.js";
+import {facetHit,facetRowsHtml} from "./detectors.js";
+import {dcRuleServer,wzBarHtml,wzCancel,wzDrop,wzFootHtml,wzPaintBm,wzSave,wzStart} from "./detector-wizard.js";
+import {camStreams,tlDate} from "./video.js";
+import {chipsHtml,lagText,listToggled,recStateHtml,recStateOwn} from "./server-props.js";
+import {actDeclared,ACTION_KINDS,refMake,refNodes,RULE_TPL,ruleClone,ruleGoRule,ruleIdxDrop,ruleMemo,ruleNewOpen,
+  ruleNewStartDef,ruleNow,ruleOpen,rulePickList,rulePk,ruleRefField,ruleSrvShort,ruleState,ruleStateName,
+  ruleTplDeclared,startDeclared} from "./rules.js";
+import {ruleGoApp,schBlank,schById,schDlgOpen,SCHEDS,schEmpty,schText} from "./schedules-modes.js";
+import {ACC_ME,accMenuOpen} from "./access-roles.js";
+import {REC_MODES_ALL,recModesOf} from "./found-filter.js";
+import {paint} from "./paint.js";
+import {busyRefuse} from "./shell.js";
+import {closeBulkModal,openBulkModal} from "./bulk-ops.js";
+import {DET_FLD,opKey,pendingDelHas,scheduleDelete,toastAction,volFieldToApi} from "./queue.js";
+export {addArchive,addVolume,an,AN_STEPS,anArchive,anBarHtml,anBlock,anBlockKind,anBlockStep,anBlockVol,anCheck,
+  anChrome,anDraft,anEndHtml,anFootHtml,anFoundDefault,anFoundHtml,anFoundOn,anGo,anNasList,anNasPath,anPath,
+  anPickFound,anPickFoundQuiet,anPut,anReset,anServerField,anSet,anSetEnc,anSrc,archChoicesFor,archChoicesNote,
+  archDaysText,archForeignReason,archiveToUnit,archLiveVols,archNewCancel,archObjectFiles,archReach,archRowChoices,
+  autoRulesOn,av,avBlock,avClose,avCreate,avDefault,avFootHtml,avList,avNas,avNasPath,avOpen,avPaint,avPath,avPick,
+  avSrc,avToPlan,avVol,CAM_REC_START,camArchRowAdd,camArchRowAsk,camArchRowDel,camArchRowMenu,camArchRowSet,
+  camArchsCardHtml,camAutoDets,camIsMotionDet,camMotionDetEnsure,camRecActOk,camRecAddHtml,camRecDetGo,camRecEvOk,
+  camRecFlash,camRecFlashOn,camRecGap,camRecGapHtml,camRecGaps,camRecHit,camRecModeSet,camRecMotionBind,
+  camRecMotionDets,camRecMotionFix,camRecMotionRules,camRecRuleActs,camRecRuleBody,camRecRuleCreate,camRecRuleEnsure,
+  camRecRuleList,camRecRuleName,camRecRuleNew,camRecRuleOk,camRecRulePlanRows,camRecRules,camRecRulesAfter,
+  camRecRulesDrop,camRecRulesHtml,camRecSchedPick,camRecSchOpen,camRecSet,camRecWhenHtml,camReplicaSync,cardSteps,
+  CLOUD_REGIONS,createArchive,deleteArchive,deleteVolume,delFilesHtml,delFilesKeep,delFilesQuery,delFilesToast,
+  detKindRu,domainArchKinds,EDGE_RESULT,EDGE_RULE_TPL,EDGE_SKIP,EDGE_SKIP_OPTS,EDGE_STATE,EDGE_TYPES,edgeActHits,
+  edgeArchBulk,edgeArchHtml,edgeArchPickAll,edgeArchPickToggle,edgeArchSel,edgeCams,edgeDays,edgeDaysText,edgeEvPend,
+  edgeEvT,edgeFresh,edgeFreshAt,edgeGapText,edgeHm,edgeIsNvr,edgeLeftText,edgeLoad,edgeLoadAll,edgeLoadOwn,
+  edgeLoadRepaint,edgeLoadSet,edgeOfServer,edgeOn,edgeOnEvent,edgeOpen,edgeOwnDone,edgeOwner,edgePatch,edgePeriphText,
+  edgePull,edgeRefresh,edgeRep,edgeRepActs,edgeRepLabel,edgeRulesFor,edgeRulesGo,edgeRulesOn,edgeSkip,edgeStat,
+  edgeStatChip,edgeStorage,edgeStorageCardHtml,edgeSummary,edgeTplOk,edgeType,edgeWord,EO_DIMS,EO_STATE,eoDetail,
+  eoFacet,eoFacetClear,eoFacetMore,eoFilt,eoHtml,eoList,eoRepWord,eoRetry,eoRules,eoSel,eoSrv,eoState,FOUND_VOLS,
+  foundAttachText,foundByPath,foundDropErrors,foundEntry,foundLoading,foundOf,foundOn,foundRepaint,foundWait,
+  ipsrvCameras,isoDay,keepFilesOpt,NAS_PATH_RE,nasKey,nasPathBad,nasPathField,nasPathLive,nasPathProblem,nasTakenBy,
+  nasTakenText,protoFirst,protoFound,protoFoundAll,protoFoundLabel,protoFoundNas,protoFoundNote,protoFoundRow,
+  protoFoundWhat,protoLocalEntry,protoNasEntry,protoOtherSrv,protoPathHtml,protoPathLater,protoPathT,protoRecText,
+  protoSrcHtml,protoVolOf,REC_ROW_F,recDepthHtml,recEdge,recMicHtml,recordModeLabel,recRuleOwn,recSchedHtml,
+  recSchedules,renderArchNew,replicaReaches,replicaSources,replicaSrcHtml,replicaStream,ruleStepsOn,rw,RW_KEEP,
+  RW_START,rwArchOpts,rwCardsHtml,rwChip,rwClose,rwCommon,rwEd,rwFail,rwFld,rwInp,rwKinds,rwLoad,rwMaskOpts,rwModal,
+  rwOpen,rwOpt,rwReload,rwSave,rwScanDel,rwScanNew,rwSel,rwSet,rwWatchDel,rwWatchEdit,rwWatchToggle,SP,SP_TYPES,spAbs,
+  spAct,spBtn,spBytes,spCancel,spChoose,spClose,spDate,spErrText,spField,spFieldKey,spFocusBack,spHas,spInp,spInto,
+  spIsNet,spJoin,spKey,spLoad,spNameOk,spNetEl,spNetIn,spOpen,spOpenNow,spOpenRow,spPaintAll,spPaintBar,spPaintField,
+  spPaintFoot,spPaintHead,spPaintList,spPaintNet,spPaintSum,spParams,spParentOf,spQ,spQs,spQT,spRefresh,spRow,
+  spRowHtml,spScroll,spSepOf,spServer,spServers,spSet,spShown,spSkeleton,spTarget,spTitle,spType,spUp,spValid,
+  volApply,volDefaults,volDelWhy,volFieldsHtml,volRec,volSavedDisk,volSet,volSpec,volTmp,volToProps,volToUnit};

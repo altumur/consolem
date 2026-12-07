@@ -2,6 +2,7 @@
    с ошибками у полей и запрет плана при ошибке, выбор сертификата и ключа файлами (проверка пары сервером — webcert.set с
    check), план с предупреждением о перезапуске и новым адресом, «Применить»: сертификат — отдельным запросом, порты —
    операцией; ключ не попадает в кэш и ответы. «Убрать сертификат». Запуск — tools/check_ui.py */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   const id = (n) => `${n}-0000-4000-8000-000000000000`;
   const S = id(20000002);
@@ -85,3 +86,4 @@ UiCheck(async ({ ok, until }) => {
   ok(back.status.observed.webCertificate === null && back.properties.webServer.httpPort === 80, "на сервере: сертификата нет, порт 80");
   closeBulkModal();
 });
+}

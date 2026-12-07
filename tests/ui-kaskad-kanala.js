@@ -1,6 +1,7 @@
 /* Сценарий интерфейса: каскад включения канала ввода-вывода (пробелы F66, F67, из прототипа 98). Запуск — tools/check_ui.py
    Вход или выход под выключенным каналом включается вместе с каналом: строка канала в плане карточки входа, одно
    «Применить» на оба объекта, «Сбросить» и повторное выключение возвращают канал; выключение входа канал не трогает. */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   const devices = await uiDevices();
   const main = () => document.getElementById("main");
@@ -100,7 +101,7 @@ UiCheck(async ({ ok, until }) => {
   await apply();
   // Каскад вниз (F68, из прототипа 127): выключенный канал выключает свои входы и выходы — выход выключен вместе с каналом
   // Выход включают на сервере под выключенным каналом — так проверка ниже одна в обоих режимах
-  if (typeof ioKidsCascade === "function") {
+  {
     ok(!(await srvOn(r.id)) && !(await srvOn(s.id)), "выход и вход выключены вместе с каналом");
     const u = await API.get(`/units/${r.id}`);
     await API.patch(`/units/${r.id}`, { properties: { enabled: true } }, `"${u.version}"`);
@@ -116,3 +117,4 @@ UiCheck(async ({ ok, until }) => {
   ok(!rows().some((x) => x.startsWith(`${ch.id}:`)), "уже включённый выход канал не включает");
   cardReset();
 });
+}

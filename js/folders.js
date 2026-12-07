@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Содержимое папки, как в Проводнике ───────────────────────────────────
 // Один список: подпапки сверху, устройства за ними. Щелчок по строке выбирает её,
 // открывает — двойной щелчок, Enter или имя-ссылка; Backspace и «Вверх» — на уровень выше.
@@ -102,7 +101,7 @@ function flBarHtml(f){
     ${devs.length>1?`<button type="button" class="btn s" ${onEv("click",["bulkPeekOff"])}>${i18n("Изменить параметры")}…</button>`:""}
   </div>`;
 }
-function bulkPeekOff(){bulkPeek=false;gear()}
+function bulkPeekOff(){bulkPeekSet(false);gear()}
 function flRowHtml(f,it){
   const n=it.n,id=n.id,name=locName(n),checked=tsOn(id);
   const open=`<button type="button" class="lk fl-name-t" ${onEv("click",onEv.stop,["flOpen",`${id}`])}>${escHtml(name)}</button>`;
@@ -277,7 +276,13 @@ function flCntText(x){
   const n=b&&b.count!=null?b.count:flCounts.get(x.id);
   return n!=null?`${n} ${word(n)}`:"…";
 }
+// Ветку папки сервер прочитал не целиком (unavailable) — предупреждение над списком
 function folderCardHtml(f){
+  const gone=[f.id,...(flNestOn(f)?folderSubIds(f):[])].some(id=>flBr(id)?.gone),h=folderCardBody(f);
+  return gone?h.replace('id="flCard">',m=>m+partTableHtml(true)):h;
+}
+function folderSubIds(f){const out=[];walkFolders(x=>out.push(x.id),f.folders||[]);return out}
+function folderCardBody(f){
   flEnsure(f);
   flLoad(f);
   const key="fld:"+f.id,items=flItems(f);
@@ -333,7 +338,7 @@ function flClick(id,e){
   }
   fl.anchor=id;flSetCur(id);
 }
-function flOpen(id){hwJumpFlash=true;pick(id,handOf(find(id)?.n,"domain")?{tab:"flds"}:undefined);hwJumpFlash=false}
+function flOpen(id){hwJumpFlashSet(true);pick(id,handOf(find(id)?.n,"domain")?{tab:"flds"}:undefined);hwJumpFlashSet(false)}
 function flOpenCur(){const f=flHolder(fl.owner),s=f?flSelItems(f):[];if(s.length===1)flOpen(s[0].n.id)}
 function flUp(){
   const f=flHolder(fl.owner);if(!f||handOf(f,"domain"))return;
@@ -406,7 +411,7 @@ function flDraftCommit(){
 }
 // Щелчок вне строки завершает ввод. Ловим click, а не mousedown: перерисовка между нажатием и отпусканием съела бы сам щелчок.
 // На window, с перехватом: раньше обработчиков разметки, иначе переход сбросит строку с уже набранным именем
-window.addEventListener("click",e=>{
+onListen(import.meta.url,window,"click",e=>{
   if(fl.draft==null||fl.draftBusy||e.target.closest?.("#flDraftRow,.fl-add-folder"))return;
   const row=document.getElementById("flDraftRow");
   // Строки на экране нет: человек ушёл с этого списка, создавать там папку уже незачем
@@ -467,6 +472,7 @@ function flGroupBy(f,devs){const m=new Map();devs.forEach(it=>flHomes(f,it).forE
 // Папку меняли на экране папки («Переместить в…», «Добавить ещё в…») и в карточке объекта.
 // Меню строки дерева даёт то же двумя пунктами. Список папок длинный, поэтому с поиском.
 let tfPickState=null;                              // {ids, how, q}
+function tfPickStateSet(v){return tfPickState=v}
 // Папки домена объекта: чужой домен папку не примет
 function tfFolders(ids){
   // Домен узла знает nodeDomainId: у службы сервера DEVICE_DOMAIN пуст, и deviceDomain вернул бы null.
@@ -645,7 +651,7 @@ function moveLanding(places){
     if(found().length<sels.length&&performance.now()-t0<MOVE_LAND_MS){setTimeout(wait,100);return}
     const els=found();if(!els.length)return;
     els[0].scrollIntoView({block:"nearest"});
-    accFlash(found,true);flashKeepSet(sels);
+    accFlash(found,true);flashKeepFor(sels);
   };
   setTimeout(wait,40);
 }
@@ -713,7 +719,7 @@ function flRemoveSel(){
   fl.cur=null;
   flChange(changes,`${i18n("Убрано из папки")}: ${devs.length}`);
 }
-document.addEventListener("keydown",e=>{
+onListen(import.meta.url,document,"keydown",e=>{
   const card=document.getElementById("flCard");if(!card)return;
   if(document.getElementById("wiz")?.classList.contains("open")||document.getElementById("confirm")?.classList.contains("open"))return;
   const t=e.target;if(t.closest?.("input,select,textarea,[contenteditable]")&&e.key!=="Escape")return;
@@ -731,14 +737,6 @@ function detTitle(d){return locName(d)}
 // Что умеет камера: detectorOptions. Вид вне перечня подписан именем шаблона
 function detOption(cam,d){return(cam?.detectorOptions||[]).find(o=>o.template===d?.template)||null}
 function detKindText(d,cam){const o=detOption(cam||find(d.id)?.p,d);if(d.kind==="Другой"&&!o&&DET_AK[d.analyticsKind])return i18n(DET_AK[d.analyticsKind]);return d.kind==="Другой"&&o?o.name:i18n(d.kind||DET_TYPES[0])}
-function addDetector(camId){
-  const f=find(camId);if(!f||!handCam(f.n))return;
-  const d={id:"det"+Date.now(),type:"det",name:i18n("Новый детектор"),kind:DET_TYPES[0],sens:"12",online:true,devices:[]};
-  (f.n.devices||(f.n.devices=[])).push(d);hwIdxDrop();
-  detSel=d.id;tab="det";setD(true);
-  if(slice==="det")openCamDets(f.n,null);
-  toast(i18n("Детектор добавлен"));applyFiltersFromState();
-}
 function deleteDetector(camId,detId){
   const f=find(camId);if(!f)return;
   const d=camDetectors(f.n).find(x=>x.id===detId);if(!d)return;
@@ -761,7 +759,7 @@ function deleteDetectorDraft(f,detId){
 }
 // Удалили детектор из его собственной карточки: открываем его камеру, а не пустое место.
 function detAfterDelete(camId,detId,was){
-  if(detSel===detId)detSel=null;
+  if(detSel===detId)detSelSet(null);
   if(was)detToCam(camId);else setD(true);
   toast(i18n("Детектор удалён"));applyFiltersFromState();
 }
@@ -782,6 +780,7 @@ function zoneShapeSvg(z){
 }
 // Рисование: прямоугольник и линия — протяжкой, полигон — щелчками, замыкается кнопкой или щелчком в первую точку
 let zoneDraw=null;
+function zoneDrawSet(v){return zoneDraw=v}
 const ZONE_SHAPES=[["rect","Прямоугольник"],["polygon","Полигон"],["line","Линия"]];
 function detNodeOf(id){if(typeof id==="string"&&id.startsWith(DC_V)){if(!dc)return null;dcVirtHit();return dcVirtNode(id.slice(DC_V.length))}return find(id)?.n||null}
 function zoneMode(id,shape){zoneDraw=zoneDraw?.id===id&&zoneDraw.shape===shape?null:{id,shape,pts:[]};if(String(id).startsWith("dc:"))renderDetCreate();else gear()}
@@ -824,18 +823,54 @@ function zoneDown(el,e,id){
 function zoneClose(id){
   if(zoneDraw?.id===id&&zoneDraw.pts.length>=3)zoneSave(id,{shape:"polygon",points:zoneDraw.pts});
 }
-function detZoneCardHtml(cam,d){
-  const kind=d.kind||DET_TYPES[0],draw=zoneDraw?.id===d.id?zoneDraw:null,zv=dzZone(d);
-  const svg=`<svg class="zone-svg${draw?" on":""}" data-zone="${escHtml(d.id)}" viewBox="0 0 100 100" preserveAspectRatio="none" ${onEv("mousedown",["zoneDown",onEv.el,onEv.event,`${d.id}`])}><g>${draw?"":zoneShapeSvg(zv)}</g><g data-zone-draft></g></svg>`;
-  return dzBarHtml(cam,d)+card("Зона",`${liveFrameHtml(cam,svg)}
-    ${kind==="Пересечение линии"&&zv?.shape!=="line"?`<div class="nt">${i18n("Детектору линии нужна линия. Нарисовать её на кадре.")}</div>`:""}
-    <p class="sub">${draw?i18n(draw.shape==="polygon"?"Нажимать на кадр, чтобы поставить точки. Чтобы замкнуть контур, нажать на первую точку или на кнопку.":"Проведите мышью по кадру."):`${i18n("Зона")}: ${escHtml(zoneText(zv))}${dzDrafted(d.id)?` · <span class="dl-warn">${i18n("не сохранена")}</span>`:""}`}</p>
-    <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
-      ${ZONE_SHAPES.map(([s,l])=>`<button type="button" class="btn s${draw?.shape===s?" pri":""}" data-zone-shape="${s}" ${onEv("click",["zoneMode",`${d.id}`,`${s}`])}>${i18n(l)}</button>`).join("")}
-      ${draw?.shape==="polygon"?`<button type="button" class="btn s" data-zone-close disabled ${onEv("click",["zoneClose",`${d.id}`])}>${i18n("Замкнуть")}</button>`:""}
-      <button type="button" class="btn s" data-zone-clear ${onEv("click",["zoneClear",`${d.id}`])}>${i18n("Сбросить")}</button>
-    </div>`,
-    `<span class="sub" style="font-weight:400">${escHtml(detKindText(d,cam))}</span>`);
-}
-// ── Нужны при загрузке этого файла: перенесены при разрезе (tools/split_map.json). Ниже код не добавлять ──
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({bulkPeekOff,ctxCut,ctxPaste,deleteDetector,flClick,flDraftInput,flDraftKey,flFacetMore,flFiltClear,flFiltSet,
+  flFolderMenu,flMoreGo,flNested,flNewFolder,flOpen,flOpenCur,flRemoveSel,flRetry,flSortBy,flToFolder,flUp,tfFoldOpen,
+  tfKey,tfOpen,tfPick,tfType,zoneClear,zoneClose,zoneDown,zoneMode});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,detSel,detSelSet,i18n,ic,LB,locName,lu,onEv,onListen,onReg,open,searchMatchCache,sel,tab,treeMatchCache,
+  treeSel} from "./boot.js";
+import {API,can,DET_AK,domains,handOf,hwVer,inFolders,INFRA_SCREENS,kindCan,nodeKind,opRun,partTableHtml,typeIn,
+  unitRec} from "./data-kinds.js";
+import {folderChange,hwApplyFolder,hwDone,hwFullAll,hwRemoveDevice,problemText} from "./schema-forms.js";
+import {domainFolders,flatFolders,folderById,folderDeviceNodes,folderDomain,folderParent,folderPath,folderPathName,
+  foldersOfDevice,nodeDomainId,nofolderId,nofolderNode,unfolderedDevices,walkFolders} from "./system-model.js";
+import {cam,DET_TYPES,find,hwIdxDrop,walk} from "./automation-server.js";
+import {cardDraft,cardFolders,cardSetFolders,domainById,draftDelSentence,draftFor} from "./drafts.js";
+import {nodeStatus} from "./net-poll.js";
+import {applyFiltersFromState,askConfirm,closeTreeCtx,escHtml,hlText,setD,toast} from "./nav-toasts.js";
+import {fs,hwJumpFlashSet,mainSeen,pick,renderTreeFlush,renderTreeSoon,restoreView,treeBr,treeLayout,treeLoad,
+  viewState} from "./tree.js";
+import {NOT_PICKABLE,selCtx} from "./tree-rows.js";
+import {tctxFolderIcon,tctxItem} from "./tree-menu.js";
+import {card,folderAdded,folderCreate} from "./export-template.js";
+import {folderDeviceIds,found} from "./tree-slices.js";
+import {gear,tabTypeKeep} from "./card-tabs.js";
+import {pageNo,pagerHtml,pageSize,pageSlice,plural,resetPage} from "./pager.js";
+import {colHandleHtml,colResetHtml,colTblCls,colTblStyle,colThStyle,DEV_COLS,DEV_FOLDER_COLS,listFound,listQ,
+  listSearchHtml} from "./tables.js";
+import {detToCam,facetHit,facetRowsHtml} from "./detectors.js";
+import {dc,DC_V,dcVirtHit,dcVirtNode,dcZoneSet,dz,dzOn,renderDetCreate} from "./detector-wizard.js";
+import {accFlash,flashKeepFor} from "./access-roles.js";
+import {faLoaded} from "./device-plan.js";
+import {folderAddBtn} from "./add-wizard.js";
+import {paint} from "./paint.js";
+import {bulkPeekSet,bulkSelNodes,busyRefuse,tsBanner,tsChk,tsFixInd,tsHead,tsOn,tsSet} from "./shell.js";
+import {bulkOpenMenuAt,bulkScopeFlip,bulkScopeSnap,cpKind,KIND_PLURAL,modelOf,serverNameOf} from "./bulk-ops.js";
+import {pendingDelHas,scheduleDelete,toastAction} from "./queue.js";
+import {CBX_MIN} from "./long-list.js";
+export {bulkPeekOff,camDetectors,canFolderMove,canFolderPick,ctxCut,ctxPaste,cutBuf,cutClear,deleteDetector,
+  deleteDetectorDraft,detAfterDelete,detKindText,detNodeOf,detOption,detTitle,fl,FL_CNT_BATCH,FL_DIMS,FL_FILT0,
+  FL_MORE_REQ,FL_MORE_ROWS,flAsked,flAt,flBarHtml,flBr,flChange,flClick,flCntDrop,flCntKnown,flCntRead,flCntText,
+  flCounts,flDevCount,flDom,flDomainTab,flDomAll,flDraftCancel,flDraftCommit,flDraftFocus,flDraftInput,flDraftKey,
+  flDraftRowHtml,flEnsure,flFacetMore,flFacetsHtml,flFiltClear,flFiltSet,flFocusFree,flFolderMenu,flFound,flFresh,
+  flGroupBy,flHolder,flHomes,flItems,flLoad,flLoaded,flMatch,flMoreGo,flMoreHtml,flMoreLeft,flNested,flNestNext,
+  flNestOn,flNewFolder,flOnCard,flOpen,flOpenCur,flReadBranch,flReadMore,flRemoveSel,flRepaint,flRetry,flRowHtml,
+  flScope,flSelItems,flSetCur,flSortBy,flSortRows,flSt,flStale,flStBad,flStep,flToFolder,flToolsHtml,flTotal,flUp,
+  flUpBtn,flVisNeed,flWait,foldBrDrop,folderCardBody,folderCardHtml,folderMove,folderMoveStep,folderSubIds,
+  foldListHtml,foldMenuHtml,foldTargets,kindLabel,MOVE_LAND_MS,moveLanding,pasteWhy,tfFolders,tfFoldOpen,tfKey,
+  tfListHtml,tfMenuHtml,tfOpen,tfPick,tfPickState,tfPickStateSet,tfShown,tfType,treeCut,treeOpenHas,treePaste,
+  treeToFolder,ZONE_SHAPES,zoneClear,zoneClose,zoneDown,zoneDraw,zoneDrawSet,zoneMode,zonePoint,zoneSave,zoneShapeSvg,
+  zoneShow,zoneText};
+// ── Нужны при загрузке этого файла: перенесены при разрезе 2026-12-05. Ниже код не добавлять ──
 function kindLabel(k){return i18n(KIND_PLURAL[k]||LB[k]||k)}

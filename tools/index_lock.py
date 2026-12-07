@@ -44,8 +44,9 @@ RECENT_H = 24           # часов: правка index.html без push све
 TARGET = "index.html"
 CORE_DIRS = ("js", "css")   # код ядра рядом с index.html
 CARDS = "cards"             # у каждой карточки cards/<имя>.js свой замок
-# метка ?v= пути кода страницы в значении src/href: до 8 шестнадцатеричных знаков и сразу кавычка (как ставит stamp.py)
-STAMP_RE = re.compile(rb"""(\b(?:src|href)\s*=\s*["'](?:js|css|cards)/[^"'?#>\s]+)\?v=[0-9a-f]{0,8}(?=["'])""", re.I)
+# метка ?v= пути кода страницы в значении src/href или в значении import map («"./js/x.js?v=…"»): до 8 шестнадцатеричных
+# знаков и сразу кавычка (как ставит stamp.py)
+STAMP_RE = re.compile(rb"""((?:\b(?:src|href)\s*=\s*["']|["']\./)(?:js|css|cards)/[^"'?#>\s]+)\?v=[0-9a-f]{0,8}(?=["'])""", re.I)
 
 
 def git_env():
@@ -99,7 +100,7 @@ def card_rel(cwd, card):
 
 # метка в куске текста без атрибута (old_string/new_string правки Edit): путь с начала пути, за меткой — кавычка
 # или конец куска
-PIECE_RE = re.compile(rb"""((?<![\w./-])(?:js|css|cards)/[^"'?#>\s]+)\?v=[0-9a-f]{0,8}(?=["']|\Z)""", re.I)
+PIECE_RE = re.compile(rb"""((?<![\w./-])(?:\./)?(?:js|css|cards)/[^"'?#>\s]+)\?v=[0-9a-f]{0,8}(?=["']|\Z)""", re.I)
 
 
 def unstamp(data):

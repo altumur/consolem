@@ -28,8 +28,6 @@
   }
   const clone = (v) => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
   const DAY = 86400000;
-  const GB = 1024 ** 3;
-  const TB = 1024 ** 4;
   const DATE = /^\d{4}-\d\d-\d\d$/;
   const MOMENT = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/;
 
@@ -513,7 +511,7 @@
     // Область и папку сервер узнаёт по профилю механизма (core.domain/1, core.folder/1), а не по коду вида
     const isArea = (kind) => kinds.profileOf(kind, "core.domain/1");
     const isFolder = (kind) => kinds.profileOf(kind, "core.folder/1");
-    const hDevice = Profiles.DEVICE, hCamera = HOOKS["vms.camera/1"], hStream = HOOKS["vms.stream/1"], hDetector = HOOKS["vms.detector/1"], hAcs = HOOKS["vms.acs/1"];
+    const hDevice = Profiles.DEVICE, hCamera = HOOKS["vms.camera/1"], hDetector = HOOKS["vms.detector/1"], hAcs = HOOKS["vms.acs/1"];
     const hLive = HOOKS["vms.live/1"], hPtz = HOOKS["vms.ptz/1"], hTalk = HOOKS["vms.talk/1"], hTimeline = HOOKS["vms.timeline/1"], hPos = HOOKS["vms.pos/1"], hEdge = HOOKS["vms.edge/1"];
     const pctx = {
       get units() { return store; },
@@ -1281,33 +1279,18 @@
 
     /* ===== Устройства ===== */
 
-    // Выводное поле камеры «детекторы»: виды встроенных и серверных (cameraId) детекторов, без повторов
-    function detKindsOf(camId, all) {
-      const kinds = new Set();
-      (all || db.devices).forEach((d) => d.type === "det" && (d.parentId === camId || d.cameraId === camId) && d.detectorKind && kinds.add(d.detectorKind));
-      return kinds;
-    }
     /* ----- Смысл устройств — в хуках profiles.js (DEVICE, vms.camera/1, vms.stream/1, vms.detector/1, vms.acs/1): старые
        пути зовут тот же код, что пути ядра ----- */
-    const replicaView = (out) => hCamera.replicaView(out);
-    const SOURCE_GONE = hCamera.SOURCE_GONE;
     const serverWideRows = (rec) => hCamera.serverWideRows(rec, pctx);
     const serverWideChanged = (a) => hCamera.serverWideChanged(a, pctx);
-    const cardProblem = (rec, patch) => hCamera.cardProblem(rec, patch, pctx);
     const hasBuiltIn = (rec) => hCamera.hasBuiltIn(rec, pctx);
     const rowOf = (rec, archiveId) => hCamera.archiveRowOf(rec, archiveId);
-    const offline = (s) => hDevice.offline(s);
     const keptTick = () => hDevice.keptTick(pctx);
     const unitType = (type) => hDevice.unitKind(type, pctx);
     const isUnit = (d) => hDevice.isUnit(d, pctx);
     const folderable = (d) => hDevice.folderable(d, pctx);
-    const numberOf = (d) => hDevice.numberOf(d);
     const goneWith = (rec) => hDevice.goneWith(rec, pctx);
-    const detOption = (d, cam) => hDetector.detOption(d, cam, pctx);
     const zoneProblem = (z) => hDetector.zoneProblem(z, pctx);
-    const sensProblem = (d, value, cam) => hDetector.sensProblem(d, value, cam, pctx);
-    const sizeOf = (res) => hStream.sizeOf(res);
-    const resProblem = (options, res) => hStream.resProblem(options, res, pctx);
     /* ----- Виды хранилищ: что отдал сервер ----- */
 
     // Вид хранилища (local, network…) — из описания вида archive.<вид>: x-archive (адрес, режимы, шифрование); вида нет — null
@@ -1338,10 +1321,6 @@
       const u = store.get(rec.id), patch = { properties: { presets: clone(presets) } };
       recordSingle([{ targetId: u.uid, version: u.version, before: { unitPatch: { properties: { presets: before.presets } } }, after: unitFieldsOf(u, patch), secret: false, req: { uid: u.uid, patch } }]);
     }
-
-    /* ----- Детекторы ----- */
-
-    const parentOf = (d) => (d.parentId ? byId("devices", d.parentId) : null);
 
     /* ===== Тома ===== */
 
@@ -3295,6 +3274,9 @@
       tagTrackPro: (u) => kinds.profileOf(u.kind, "vms.ptz/1") && !!(u.properties || {}).tagTrack && (u.properties.tagTrack.mode || "off") !== "off",
       // С 0.62.0 (пункт F89): сервер, принятый в домен. Сервер вида camera (камера w2c) места сервера не занимает: после приёма он — камера
       servers: (u) => licServer(u) && (u.properties || {}).allocated === true,
+      // Профиль vms.camera/1 1.14 (пункт F110): репликация архивов — камера, у которой основная запись или строка
+      // extraArchives в режиме replica (со встроенного хранилища или из другого архива)
+      archiveReplication: (u) => kinds.profileOf(u.kind, "vms.camera/1") && ((u.properties || {}).recordMode === "replica" || ((u.properties || {}).extraArchives || []).some((x) => x.recordMode === "replica")),
     };
     // Функции, у которых «занято» стенд считает по складу, а не берёт из набора (с 0.62.0): число меняется, когда сервер
     // принимают в домен и исключают. Остальные функции — как в наборе

@@ -3,6 +3,7 @@
    видов (AssistWorld: kinds, units), шаг плана — {uid, version, patch} (AssistPlanItem), отбор — фильтры GET /units. Метка ставится на время
    сценария: в index.html её нет. На стенде (?api=, сборка консоли) служба не работает, и это тоже проверяется.
    Запуск — tools/check_ui.py. */
+with (appScope) {
 UiCheck(async ({ ok, until }) => {
   const SVC = "https://assist.example.test", CODE = "k0d-DOSTUPA";
   const params = new URLSearchParams(location.search);
@@ -39,7 +40,6 @@ UiCheck(async ({ ok, until }) => {
   // Ответ и уточнение — в поле под ответом, клавиатурой. Строка поиска — новая просьба, новый разговор
   const key = (e, k) => e.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
   const gq = el("gq"), typeQ = (t) => { gq.value = t; gq.dispatchEvent(new Event("input", { bubbles: true })); };
-  const enter = () => key(gq, "Enter");
   const field = () => el("asstText");
   const say = (t) => { const f = field(); f.focus(); f.value = t; f.dispatchEvent(new Event("input", { bubbles: true })); key(f, "Enter"); };
   const press = (e) => ["mousedown", "mouseup", "click"].forEach((type) => e.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window })));
@@ -638,3 +638,4 @@ UiCheck(async ({ ok, until }) => {
   asstCodeWanted = false;
   window.fetch = realFetch;
 });
+}

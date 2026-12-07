@@ -1,4 +1,3 @@
-if(document.getElementById("learnRefused"))throw new Error("Учебный режим: показ не запущен");
 // ── Дерево «Устройства»: папки физического расположения ────────────────────
 // Папки вкладываются на любую глубину; один объект может лежать в нескольких.
 function folderDeviceIds(f,acc){
@@ -91,12 +90,12 @@ const found={};
 function foundId(did){return"found:"+did}
 function foundNode(did){return{id:foundId(did),type:"found",name:"Найденные устройства",domainId:did,online:true}}
 function foundAll(did){return found[did]||[]}
-function foundPending(did){return foundAll(did).filter(r=>!r.added)}
 function foundRowById(did,rid){return foundAll(did).find(r=>r.id===rid)||null}
 // Итог последнего поиска в сети по доменам — с сервера (GET /units/{uid}/discovery)
 // Что человек ввёл в строке «Найденных» (имя, логин, пароль…), при перечитывании остаётся
 const FOUND_KEEP=["added","addedId","user","pass","name","short","identifier","arch","group","record","lat","lon","azimuth"];
 let foundSeeded=false;
+function foundSeededSet(v){return foundSeeded=v}
 function seedFound(disc){
   disc.filter(d=>d.candidates.length).forEach(d=>{
     const was=new Map((found[d.domainId]||[]).map(x=>[x.id,x]));
@@ -148,47 +147,6 @@ function discOnEvent(m){
     if(app==="hw"&&sel===lan.owner&&lanTabOpen(owner))lanRepaint();
   }
 }
-function foundDeviceMatches(r,q){
-  return matchesText(q,r.discoveredName,r.name,r.ip,r.vendor,r.model,r.mac);
-}
-// Кандидат ещё не объект, но тип у него уже виден: камеру незачем показывать
-// в виде ACFA, где её всё равно не добавить как ACFA-устройство.
-function foundInView(r){return(handOf(r,"acfa")?"acfa":"cam")===tview}
-function fndrow(d,l){
-  if(statusFilts.size)return""; // У ещё не добавленных устройств нет рабочего статуса.
-  const q=qval(),node=foundNode(d.id);
-  const all=foundPending(d.id).filter(foundInView);
-  const vis=all.filter(r=>foundDeviceMatches(r,q));
-  const selfHit=matchesText(q,locName(node));
-  if(q&&!selfHit&&!vis.length)return"";
-  const hasKids=!!all.length;
-  const op=hasKids&&(open.has(node.id)||(autoExpand()&&!!vis.length));
-  let h=`<div class="n srv fld n-connect ${sel===node.id?"on":""}" style="--l:${l}"${treeRowPick(node.id)}${treeExpandMeta(node.id,"dom",hasKids)}>
-    ${treeChevron(node.id,"dom",hasKids,op)}
-    ${ic("connect")}<span class="nm">${locName(node)}</span>${treeTail({cnt:treeCntHtml(all.length)})}</div>`;
-  if(op)h+=(q?vis:all).map(r=>fdevrow(d.id,r,l+1)).join("");
-  return h;
-}
-// В дереве у найденного устройства ещё нет имени — его дадут при добавлении.
-// Поэтому строка говорит то, что о нём действительно известно: адрес, а справа
-// производитель и модель, по которым и решают, то ли это устройство.
-function foundTag(text,title,cls){
-  const v=String(text||"").trim();
-  if(!v)return"";
-  const trunc=v.length>18;
-  return`<span class="tag ${cls||""}" data-tip="${escHtml(title?title+": "+v:v)}">${escHtml(trunc?v.slice(0,16):v)}${trunc?"…":""}</span>`;
-}
-function fdevrow(did,r,l){
-  const q=qval(),id="fdev:"+did+":"+r.id;
-  const on=sel===id;
-  const title=DEVICE_STATUS_LABELS[r.status]||"";
-  const known=r.vendor||r.model
-    ?foundTag(r.vendor,"Производитель")+foundTag(r.model,"Модель")
-    :`<span class="tag" data-tip="Консоль не определила производителя и модель">не определено</span>`;
-  return`<div class="n ${on?"on":""}" style="--l:${l}"${treeRowPick(id)}>
-    <span class="tw"></span>${ic("camera")}<span class="nm nm-ip">${hlText(r.ip,q)}${r.port&&r.port!==80?`<span class="sub">:${r.port}</span>`:""}</span>
-    ${treeTail({tags:`<span class="n-tags">${known}</span>`,status:`<span class="n-tail"><span class="dev-dot ${escHtml(r.status)}" data-tip="${escHtml(title)}"></span></span>`})}</div>`;
-}
 function domainTreeDeviceCount(did){
   let n=0;
   devicePool.forEach(d=>{if(DEVICE_DOMAIN[d.id]===did&&hasTreeIn(d))n++});
@@ -210,10 +168,6 @@ function dfrow(d){
     h+=kidsHtml+treeMoreRow(d.id,1);
   }
   return h;
-}
-function addFolderRow(level,domainId){
-  return `<div class="n n-add" style="--l:${level}" ${onEv("click",onEv.stop,["addSubfolder",null,`${domainId}`])} data-tip="${i18n("Добавить папку")}">
-    <span class="tw"></span><span class="nm">${lu("plus")}${i18n("Папка")}</span></div>`;
 }
 function treeDev(){return scopedDomains().map(d=>dfrow(d)).join("")}
 // Одно дерево на весь раздел: срез решает, что показать, группировка — как
@@ -375,17 +329,17 @@ function serverOtherDevices(sid){
 function nvrrow(owner,cams,l,ctx){
   const q=qval();
   cams=cams.filter(hasTreeIn);
-  const vis=cams.filter(c=>!q||globalThis.vis(c,q));
+  const camsHit=cams.filter(c=>!q||vis(c,q));
   // Кроме камер у регистратора каналы с датчиками и реле — как в папках.
-  const rest=treeKids(owner).filter(d=>!handCam(d)&&(!q||globalThis.vis(d,q)));
+  const rest=treeKids(owner).filter(d=>!handCam(d)&&(!q||vis(d,q)));
   const selfHit=selfInView(owner)&&matchesSearch(owner,q);
-  if(!selfHit&&!vis.length&&!rest.length)return"";
-  const hasKids=!!(vis.length||rest.length),op=hasKids&&(open.has(owner.id)||autoExpand());
+  if(!selfHit&&!camsHit.length&&!rest.length)return"";
+  const hasKids=!!(camsHit.length||rest.length),op=hasKids&&(open.has(owner.id)||autoExpand());
   const edge=edgeStorage(owner);
   let h=`<div class="n srv ${rowOn(owner.id,ctx)}${sliceParentClass(owner.id)}" style="--l:${l}"${treeRowPick(owner.id,ctx)}${treeCtxAttr(owner.id)}${treeExpandMeta(owner.id,"srv",hasKids)}>
     ${treeChevron(owner.id,"srv",hasKids,op)}
     ${treeRowIcon(owner)}<span class="nm">${displayNameHtml(owner,q)}</span>${treeTail({tags:edge?`<span class="n-tail"><span class="cnt" data-tip="${i18n("Встроенное хранилище")}">${ic("storage")}</span></span>`:"",cnt:treeCntHtml(hasSliceContext()?sliceParentCount(owner.id):cams.length),acts:owner.id,ctx})}</div>`;
-  if(op)h+=(q?vis:cams).map(c=>scamrow(c,l+1,ctx)).join("")+rest.map(d=>nrow(d,l+1)).join("");
+  if(op)h+=(q?camsHit:cams).map(c=>scamrow(c,l+1,ctx)).join("")+rest.map(d=>nrow(d,l+1)).join("");
   return h;
 }
 function gdetrow(d,l,ctx,parentHit=false){
@@ -554,116 +508,6 @@ function archSliceOpen(n){
   if(archNoLink(n))open.add(AS_NOREC);
   archTbl.kind="all";
 }
-// ── Срез «Хранилища»: таблица хранилищ места, выбранного в дереве ─────────
-let archTbl={kind:"all",sort:"owner",desc:false};
-function archScope(n){return slice==="arch"&&!!n&&(handOf(n,"domain")||(handOf(n,"server")&&!isUnallocated(n.id)))}
-// Вкладка, которую пользователь выбрал в срезе у хранилища или у камеры без привязки:
-// переход к другому объекту той же группы её сохраняет
-const archSliceMem={};
-function archSliceGroup(n){return!n||slice!=="arch"||archScope(n)?null:n.type==="archive"?"arch":archNoLink(n)?"rec":null}
-function archSliceTab(n){if(!n||slice!=="arch")return null;if(archScope(n))return"stor";const g=archSliceGroup(n);return g?(tabMemPick(n,archSliceMem[g]&&{id:archSliceMem[g]})||g):null}
-// Эти объекты остаются в срезе, даже когда их строки сейчас нет в дереве
-function archStaysInSlice(n){return!!n&&(typeIn(n,["domain","archive","vol"])||(handOf(n,"server")&&!isUnallocated(n.id))||archNoLink(n))}
-// Вошли с камеры или папки: показываем сервер этого объекта, иначе домен.
-function archKeepSel(f){
-  if(f&&(archScope(f.n)||f.n.type==="archive"||f.n.type==="vol"))return;
-  const sv=f?srv(sel):null;
-  sel=(sv&&!isUnallocated(sv.id)?sv.id:scopedDomains()[0]?.id)||domains[0]?.id||sel;
-}
-function archCreateBtn(n){return canCreateKind("archive")?`<button type="button" class="btn s" ${onEv("click",["addArchive",`${n.id}`])}>${lu("plus")}${i18n("Создать хранилище…")}</button>`:""}
-function archTblItems(n){
-  const list=handOf(n,"domain")?arch.filter(a=>archDomainId(a)===n.id):[...serverArchives(n.id),...domainArchives(domainOf(n.id)?.id)];
-  return list.filter(matchesStatus);
-}
-// Неудачное чтение не повторяем на каждой перерисовке: она сама идёт после чтения
-const archTblTried=new Set();
-function archTblEnsure(n,list){
-  const need=list.filter(a=>!archTblTried.has(a.id)&&((!hwDone.volumes&&!volsDone.has(a.id))||!archCamIds.has(a.id)));
-  if(!need.length)return;
-  need.forEach(a=>archTblTried.add(a.id));
-  Promise.all(need.flatMap(a=>[volsEnsure(a).catch(()=>{}),archCamsLoad(a.id).catch(()=>{})])).then(()=>{
-    need.forEach(a=>{if(archCamIds.has(a.id))archTblTried.delete(a.id)});
-    if(app==="hw"&&slice==="arch"&&tab==="stor"&&sel===n.id){renderTreeSoon();gear()}
-  });
-}
-function archUsedPct(a){return parseInt(archUsed(a),10)||0}
-// Доля занятого у хранилища не известна: у всех томов нет usedPercent (правило 2 или absent без значения)
-function archUsedOff(a){const v=archVols(a);return kindFieldOff("volume","usedPercent")||v.length>0&&v.every(x=>unitFieldAbsentOff("volume",x.id,"usedPercent"))}
-function archTrouble(a){return archVols(a).some(v=>v.state==="error"||v.online===false)}
-function archStateHtml(a){
-  if(archTrouble(a))return`<span class="pf-st bad">${i18n("Ошибка тома")}</span>`;
-  if(archVols(a).some(v=>v.state==="maint"))return`<span class="pf-st off">${i18n("Обслуживание")}</span>`;
-  if(a.admits===false&&!nodeFieldOff(a,"admits"))return`<span class="pf-st off" data-tip="${i18n("Консоль не привязывает сюда новые камеры")}">${i18n("Не принимает")}</span>`;
-  return`<span class="pf-st ok">${i18n("Работает")}</span>`;
-}
-function archOwnerCell(a,n){
-  const ow=archOwner(a);if(!ow)return`<span class="as-sub">${i18n("Владелец не задан")}</span>`;
-  const name=escHtml(locName(ow));
-  return ow.id===n.id?name:`<button type="button" class="as-link" data-tip="${i18n("Открыть")}" ${onEv("click",onEv.stop,["pick",`${ow.id}`])}>${name}</button>`;
-}
-const ARCH_SORT={
-  name:a=>locName(a),
-  owner:a=>(a.server?"0":"1")+locName(archOwner(a)||{name:""}),
-  used:a=>archUsedPct(a),
-  days:a=>a.days??0,
-  cams:a=>archCameras(a.id).length,
-  state:a=>archTrouble(a)?0:a.admits===false?1:2
-};
-function archSort(k){if(archTbl.sort===k)archTbl.desc=!archTbl.desc;else{archTbl.sort=k;archTbl.desc=k==="used"}gear()}
-function archTblKind(k,did){archTbl.kind=k;resetPage("astor:"+did);renderTree();gear()}
-function archRowKey(id,e){
-  if(e.key!=="Enter"||e.target.closest("button,a"))return;
-  e.preventDefault();
-  hwJumpFlash=true;pick(id);hwJumpFlash=false;
-}
-function archThHtml(k,label,num){
-  const on=archTbl.sort===k;
-  return`<th class="${num?"as-num":""}" aria-sort="${on?(archTbl.desc?"descending":"ascending"):"none"}"><button type="button" class="as-th ${on?"on":""} ${num?"as-num":""}" ${onEv("click",["archSort",k])}>${i18n(label)}${on?(archTbl.desc?" ↓":" ↑"):""}</button></th>`;
-}
-function archTableCard(n){
-  const isDom=handOf(n,"domain"),title=isDom?"Хранилища домена":"Хранилища сервера",did=isDom?n.id:domainOf(n.id)?.id;
-  if(did&&!archDomDone(did)){archDomLoad(did);return card(title,`<p class="sub">${i18n("Загрузка…")}</p>`)}
-  const all=archTblItems(n);
-  const own=all.filter(a=>!!a.server),netN=all.length-own.length,bad=all.filter(archTrouble);
-  const pool=archTbl.kind==="srv"?own:archTbl.kind==="net"?all.filter(a=>!a.server):archTbl.kind==="bad"?bad:all;
-  const sign=archTbl.desc?-1:1,val=ARCH_SORT[archTbl.sort];
-  const items=[...pool].sort((x,y)=>{const a=val(x),b=val(y);return sign*(typeof a==="number"?a-b:String(a).localeCompare(String(b),"ru"))});
-  const chip=(k,label,cnt,cls)=>`<button type="button" class="as-chip ${archTbl.kind===k?"on":""} ${cls||""}" aria-pressed="${archTbl.kind===k}" ${onEv("click",["archTblKind",k,`${n.id}`])}>${i18n(label)}<b>${cnt}</b></button>`;
-  const chips=`<div class="as-chips">${chip("all","Все",all.length)}${chip("srv",isDom?"На серверах":"Этого сервера",own.length)}${chip("net",isDom?"Сетевые":"Сетевые домена",netN)}${bad.length?chip("bad","С ошибками",bad.length,"warn"):""}</div>`;
-  // Отбор ничего не дал: кнопки отбора остаются, иначе из пустого отбора не выйти.
-  if(!items.length){
-    const why=all.length?"Нет хранилищ, которые подходят под отбор":statusFilts.size?"Нет хранилищ с выбранным статусом":isDom?"В домене нет хранилищ":"Хранилищ нет. Камеры сервера не записывают видео";
-    return card(title,`${all.length||statusFilts.size?chips:""}<p class="sub">${i18n(why)}</p>`);
-  }
-  const shown=[];
-  const tsKey="astor:"+n.id;
-  const head=()=>`<thead><tr><th class="ts-td">${tsHead(tsKey,shown.map(a=>a.id),items.map(a=>a.id))}</th>${archThHtml("name","Хранилище")}${archThHtml("owner","Владелец")}${archThHtml("used","Занято")}${archThHtml("days","Срок",1)}${archThHtml("cams","Камер",1)}${archThHtml("state","Состояние")}</tr></thead>`;
-  const html=listCard({
-    key:"astor:"+n.id,
-    title,
-    items,
-    text:a=>[locName(a),locName(archOwner(a)||{name:""}),archKindTag(a),...archVols(a).map(v=>v.disk)],
-    mid:()=>chips,
-    wrap:rows=>{const th=head();return`${tsBanner(tsKey)}<table class="as-tbl">${th}<tbody>${rows}</tbody></table>`},
-    row:a=>{
-      shown.push(a);
-      const u=archUsedPct(a);
-      return`<tr tabindex="0" class="${tsOn(a.id)?"ts-on":""}" ${onEv("click",["pick",`${a.id}`])} ${onEv("keydown",["archRowKey",`${a.id}`,onEv.event])}>
-        <td class="ts-td">${tsChk(a.id,locName(a))}</td>
-        <td class="as-nm"><span class="as-name" data-tip="${escHtml(locName(a))} · ${escHtml(archKindLabel(a))}">${archIcon(a)}<span>${escHtml(locName(a))}</span></span></td>
-        <td data-tip="${escHtml(locName(archOwner(a)||{name:""}))}">${archOwnerCell(a,n)}</td>
-        <td>${archUsedOff(a)?`<span class="as-num">${archSize(a)}</span>`:`<span class="as-use"><span class="as-bar ${u>=90?"bad":u>=75?"warn":""}"><i style="width:${u}%"></i></span><span class="as-num">${u}% ${i18n("из")} ${archSize(a)}</span></span>`}</td>
-        <td class="as-num">${a.days!=null&&!nodeFieldOff(a,"retentionDays")?`${a.days} ${i18n("дн.")}`:"—"}</td>
-        <td class="as-num">${archCameras(a.id).length}</td>
-        <td>${archStateHtml(a)}</td>
-      </tr>`;
-    },
-    ph:"Имя, сервер или диск…",
-    unit:"хранилище|хранилища|хранилищ"
-  });
-  archTblEnsure(n,hwDone.archives?all:shown);
-  return html;
-}
 function treeDetectors(){
   if(group()==="kind")return treeDetKinds();
   const cameras=[];walkAll(n=>{if(handCam(n)&&!treeHidQ(n))cameras.push(n)});
@@ -746,7 +590,7 @@ function norow(d,l){
 }
 function treeServers(){return scopedDomains().map(d=>drow(d)).join("")}
 // Пункт «Опций» и раздел журнала в дереве
-function optGo(id){sys=id;tab="gen";paint()}
+function optGo(id){sysSet(id);tabSet("gen");paint()}
 // logGo — в разделе «Журнал: экран, панель слева и поле в шапке»
 let optLastQ="";
 function treeOpts(){const q=qval();if(q!==optLastQ){optLastQ=q;if(app==="sys")queueMicrotask(sysUI)}
@@ -755,332 +599,133 @@ function treeOpts(){const q=qval();if(q!==optLastQ){optLastQ=q;if(app==="sys")qu
       if(q&&!own&&!hits)return"";
       return`<div class="n ${sys===o.id?"on":""}" data-go="opt:${o.id}" ${onEv("click",["optGo",o.id])}><span class="tw"></span><span class="ici">${lu(o.i)}</span><span class="nm">${hlText(o.n,q)}</span>${q&&!own&&hits?`<span class="op-tcnt" data-tip="${escHtml(i18n("Найдено опций"))}">${hits}</span>`:""}</div>`}).join("");
     return rows?`${g.id==="lic"?"":`<div class="op-tg">${i18n(g.n)}</div>`}${rows}`:""}).join("")||`<div class="n n-more"><span class="tw"></span><span class="nm sub">${i18n("Ничего не найдено")}</span></div>`}
-// ── Обучение: темы и главы демо ─────────────────────────────────────────────
-// Раздел открывает сам человек: без автозапуска. Содержание — assets/tour-demos.js, движок — assets/tour.js.
-// Показ идёт в учебном режиме (?demo): перезагрузка на встроенном сервере, настоящая система не участвует.
-// В сборке для консоли сервер показа грузится только при ?demo; с --without-learn движка и раздела нет.
-// Адрес в разделе — ID (Tour.ID): «home», тема «rules», глава «rules.simple». Номер в массиве — не адрес.
-let learnSel="home";
-const learnOpen=new Set();
-function learnTopics(){return window.Tour?.topics||[]}
-function learnShown(){return!!window.Tour&&(window.Tour.lazy||typeof ConsolemServer!=="undefined")}
-// {k, tp, c, ch}: k и c — номера на этой странице (соседние главы), tp и ch — тема и глава по ID; нет такой — null
-function learnParse(id){
-  const s=String(id),dot=s.indexOf("."),hit=window.Tour?.find?.(dot<0?s:s.slice(0,dot),dot<0?null:s)||null;
-  return{k:hit?hit.k:null,tp:hit?.topic||null,c:hit?.c??null,ch:hit?.chapter||null};
-}
-function learnTitle(id){const{tp,ch}=learnParse(id);return ch?i18n(ch.title):tp?i18n(tp.title):""}
-function learnCount(n,forms){return`${n} ${i18n(plural(n,forms))}`}
-function learnMins(s){return`${i18n("около")} ${Math.max(1,Math.round(s/60))} ${i18n("мин")}`}
-function learnSelect(id){learnSel=id;const{tp}=learnParse(id);if(tp)learnOpen.add(tp.id);paint()}
-function learnTree(id){
-  const{tp,ch}=learnParse(id);
-  if(tp&&!ch&&learnSel===id){if(learnOpen.has(tp.id))learnOpen.delete(tp.id);else learnOpen.add(tp.id);paint();return}
-  learnSelect(id);
-}
-function learnToggle(tid){if(learnOpen.has(tid))learnOpen.delete(tid);else learnOpen.add(tid);renderTree()}
-// Переход по ссылке моргает на месте прихода: заголовок и строка дерева
-function learnLink(id){
-  navMark();
-  if(app!=="learn"&&!setApp("learn"))return;
-  learnSelect(id);
-  accFlash(()=>[document.querySelector(".hd h1"),document.querySelector("#tree .n.on")].filter(Boolean));
-}
-// #learn=rules или #learn=rules.simple: сюда возвращает выход из показа. Главы нет — её тема, темы нет — первый экран
-// раздела; ближайшую по номеру консоль не берёт. Прежний адрес по номерам (#learn=2.1) — тоже первый экран: номер не ID
-function learnFromHash(){
-  if(window.Tour?.demo)return;
-  const m=/^#learn=([\w.-]+)$/.exec(location.hash);if(!m||!learnShown())return;
-  const u=new URL(location.href),lang=u.searchParams.get("lang");
-  u.searchParams.delete("lang");
-  history.replaceState(history.state,"",u.pathname+u.search);
-  if(lang==="en")setUiLang("en");
-  const want=m[1],{tp,ch}=want==="home"?{}:learnParse(want);
-  learnSel=ch?ch.id:tp?tp.id:"home";if(tp)learnOpen.add(tp.id);setApp("learn");
-  accFlash(()=>[document.querySelector(".hd h1"),document.querySelector("#tree .n.on")].filter(Boolean),true);
-  if(want!=="home"&&learnSel!==want)toast(i18n(tp?"Такой главы нет в этой теме. Консоль открыла тему":"Такой темы нет в учебном каталоге. Консоль открыла раздел «Обучение»"));
-}
-// Показ — в этой же вкладке, только по кнопке человека и после предупреждения: на время показа рабочих тревог здесь нет,
-// данные учебные. Полоса «Учебные данные» видна весь показ, выход возвращает рабочий адрес (assets/tour.js, Tour.play)
-function learnPlay(tid,cid){
-  if(!window.Tour?.url(tid,cid)){toast(i18n("Такой главы нет в учебном каталоге этой консоли"));return}
-  if(window.Tour.demo){window.Tour.play(tid,cid);return}
-  askConfirm("Запустить учебный показ?",i18n("Показ работает на учебных данных и не меняет настоящую систему. Полоса «Учебные данные» видна весь показ. Чтобы вернуться к работе, нажать «Выйти из учебных данных»."),
-    i18n("На время показа эта вкладка не получает рабочие тревоги и события."),i18n("Запустить показ"),()=>window.Tour.play(tid,cid),{rawMsg:true});
-}
-function treeLearn(){
-  const q=qval();
-  let h=matchesText(q,i18n("С чего начать"))?`<div class="n ${learnSel==="home"?"on":""}" data-go="learn:home" ${onEv("click",["learnTree","home"])}><span class="tw"></span><span class="ici">${lu("graduation-cap")}</span><span class="nm">${hlText(i18n("С чего начать"),q)}</span></div>`:"";
-  learnTopics().forEach(tp=>{
-    const chs=tp.chapters.filter(c=>matchesText(q,i18n(c.title),i18n(tp.title)));
-    if(!chs.length)return;
-    const op=learnOpen.has(tp.id)||!!q;
-    h+=`<div class="n ${learnSel===tp.id?"on":""}" data-go="learn:${escHtml(tp.id)}" ${onEv("click",["learnTree",tp.id])}><span class="tw" ${onEv("click",onEv.stop,["learnToggle",tp.id])}>${op?TW_OPEN:TW_SHUT}</span><span class="ici">${lu("book-open")}</span><span class="nm">${hlText(i18n(tp.title),q)}</span>${treeCntHtml(tp.chapters.length)}</div>`;
-    if(op)h+=chs.map(c=>`<div class="n ${learnSel===c.id?"on":""}" style="--l:1" data-go="learn:${escHtml(c.id)}" ${onEv("click",["learnTree",c.id])}><span class="tw"></span><span class="ici">${lu("play")}</span><span class="nm">${hlText(i18n(c.title),q)}</span></div>`).join("");
-  });
-  return h||`<div class="sub rl-none">${i18n("Ничего не найдено")}</div>`;
-}
-function learnCrumbs(parts){return parts.map(([id,t],i)=>i===parts.length-1?`<span class="cr-it cr-last"><span class="cr-cur">${escHtml(t)}</span></span>`:`<button type="button" class="as-link" ${onEv("click",["learnLink",id])}>${escHtml(t)}</button><span class="sub lrn-sep" aria-hidden="true">›</span>`).join("")}
-function learnPlayBtn(tid,cid,label,pri=true){return`<button type="button" class="btn ${pri?"pri":""} s" ${onEv("click",["learnPlay",tid,cid])}>${lu("play")}${i18n(label)}</button>`}
-function learnUI(){
-  const{tp,c,ch}=learnParse(learnSel);
-  if(ch){
-    const steps=tp.steps.slice(ch.from,ch.to+1),prev=tp.chapters[c-1],next=tp.chapters[c+1];
-    paintMain(mainHd(learnCrumbs([["home",i18n("Обучение")],[tp.id,i18n(tp.title)],[learnSel,i18n(ch.title)]]),i18n(ch.title),"",null,learnPlayBtn(tp.id,ch.id,"Смотреть"))+
-      `<div class="sc lrn"><p class="lrn-why">${escHtml(i18n(ch.why))}</p>
-      <p class="sub lrn-meta">${learnCount(steps.length,"шаг|шага|шагов")} · ${learnMins(ch.secs)} · ${i18n("на учебных данных")}${uiLang==="ru"?"":` · ${i18n("показ на русском языке")}`}</p>
-      <div class="card"><div class="ch">${i18n("Что покажем")}</div><ol class="lrn-steps">${steps.map(s=>`<li>${escHtml(i18n(s.say))}</li>`).join("")}</ol></div>
-      <div class="lrn-nav">${prev?`<button type="button" class="as-link" ${onEv("click",["learnLink",prev.id])}>‹ ${escHtml(i18n(prev.title))}</button>`:"<span></span>"}${next?`<button type="button" class="as-link" ${onEv("click",["learnLink",next.id])}>${escHtml(i18n(next.title))} ›</button>`:""}</div></div>`);
-    return;
-  }
-  if(tp){
-    paintMain(mainHd(learnCrumbs([["home",i18n("Обучение")],[tp.id,i18n(tp.title)]]),i18n(tp.title),"",null,learnPlayBtn(tp.id,null,"Смотреть всю тему"))+
-      `<div class="sc lrn"><p class="lrn-why">${escHtml(i18n(tp.why))}</p>
-      <p class="sub lrn-meta">${learnCount(tp.chapters.length,"глава|главы|глав")} · ${learnMins(tp.secs)} · ${i18n("на учебных данных")}${uiLang==="ru"?"":` · ${i18n("показ на русском языке")}`}</p>
-      <div class="card"><table class="lrn-tbl"><colgroup><col class="lrn-c1"><col><col class="lrn-c3"><col class="lrn-c4"></colgroup>
-      <tr><th>${i18n("Глава")}</th><th>${i18n("Зачем это нужно")}</th><th>${i18n("Время")}</th><th></th></tr>
-      ${tp.chapters.map(x=>`<tr><td><button type="button" class="as-link" ${onEv("click",["learnLink",x.id])}>${escHtml(i18n(x.title))}</button></td><td class="sub">${escHtml(i18n(x.why))}</td><td class="sub">${learnMins(x.secs)}</td><td>${learnPlayBtn(tp.id,x.id,"Смотреть",false)}</td></tr>`).join("")}</table></div></div>`);
-    return;
-  }
-  paintMain(mainHd("",`<span class="hd-ic">${lu("graduation-cap")}</span>${i18n("Обучение")}`,"")+
-    `<div class="sc lrn"><p class="lrn-why">${i18n("Посмотреть, как работает консоль. Курсор сам выполняет задачу в настоящем интерфейсе. Подпись объясняет, что происходит и для чего.")}</p>
-    <div class="lrn-facts">
-      <div><b>${i18n("Ничего не сломается")}</b><span class="sub">${i18n("Показ использует учебные данные. Показ не изменяет настоящую систему, ваши настройки и черновики.")}</span></div>
-      <div><b>${i18n("Показом управляете вы")}</b><span class="sub">${i18n("Пауза, шаг назад и вперёд, скорость. Клавиша Esc закрывает показ.")}</span></div>
-      <div><b>${i18n("Можно попробовать самому")}</b><span class="sub">${i18n("После главы страница остаётся на учебных данных. Можно нажимать что угодно.")}</span></div>
-    </div>
-    <div class="lrn-grid">${learnTopics().map(t=>`<div class="card lrn-topic"><button type="button" class="as-link lrn-t" ${onEv("click",["learnLink",t.id])}>${escHtml(i18n(t.title))}</button><p class="sub">${escHtml(i18n(t.why))}</p><div class="lrn-foot"><span class="sub">${learnCount(t.chapters.length,"глава|главы|глав")} · ${learnMins(t.secs)}</span>${learnPlayBtn(t.id,null,"Смотреть")}</div></div>`).join("")}</div></div>`);
-}
 // treeLog — в разделе «Журнал: экран, панель слева и поле в шапке»
 
-function tabsFor(n){
-  // Своя страница подсистемы заменяет вкладки вида, вкладки механизма остаются (у объекта по схеме их нет)
-  if(suiPage(n))return[["gen","Настройка"]].concat(isSchemaNode(n)?[]:tabsForHand(n).filter(([id])=>SUI_MECH_TABS.has(id)));
-  if(isSchemaNode(n))return schemaTabs(n);
-  // Базовая форма — вкладки по x-ui-tab схемы вида, как у незнакомого вида; без карточки экрана (cardMissing) — она же,
-  // кроме экранов ядра поверх узла (cardCoreView): их вкладки — в tabsForHand
-  if(cardMissing(n)&&!cardCoreView(n)||cardFormAll(n))return baseTabs(n);
-  return tabsForHand(n);
+// ── Что видно в срезе ─────────────────────────────────────────────────────
+// В какой срез попадает объект. treeKind знает три рода — камеры, ACFA и
+// службы; срез «Все» берёт их все, остальные по одному, а срез «Серверы»
+// показывает не устройства, а состав сервера.
+function inSlice(n){
+  if(slice==="arch")return n.type==="archive"||n.type==="vol"||(handOf(n,"server")&&!isUnallocated(n.id));
+  if(slice==="det")return handCam(n)||handOf(n,"det");
+  const k=treeKind(n);
+  if(!k)return false;
+  if(slice==="cam")return k==="cam";
+  if(slice==="acfa")return k==="acfa";
+  // «Все» — всё, что живёт на сервере: камеры в его архивах и службы.
+  // «Серверы» — опись самого сервера, камеры туда не разворачиваются.
+  return slice==="all"?(k==="cam"||k==="sys"):k==="sys";
 }
-function tabsForHand(n){
-  if(archScope(n))return edgeOn()?[["stor","Хранилища"],["edges","Встроенные хранилища"],["gen","Общие"]]:[["stor","Хранилища"],["gen","Общие"]];
-  if(n.type==="unalloc")return[];
-  if(handOf(n,"server")&&isUnallocated(n.id))return[["gen","Общие"],["topo","Топология"]];
-  // Хранилище открывают ради камер, что в него пишут: «Устройства» — первая
-  // вкладка и открывается по умолчанию, параметры и тома — во второй.
-  // Вид, на который камеры не привязываются (карта сервера, инциденты), — только параметры и тома.
-  // «Встроенные хранилища» — карты и диски устройств сервера, откуда сервер забирает записи сюда
-  if(n.type==="norec"||n.type==="nofolder"||n.type==="gpu"||handOf(n,"det"))return[];
-  if(n.type==="found"||n.type==="founddev")return[];
-
-  {const t=cardTabs(n);if(t)return t}
-  // Регистратор (прототип 65): вкладки как у камеры. «Каналы» — таблица его камер и каналов вместо списка «Дочерние»
-  return[["gen","Основные"]];
+function selfInView(n){
+  if(handOf(n,"domain")||n.type==="unalloc"||handOf(n,"folder"))return false;
+  // «Детекторы» при статусе: статус у детектора, камера показана только ради своих детекторов
+  if(slice==="det"&&handCam(n)&&statusFilts.size)return false;
+  // Встроенное хранилище — дочерняя строка камеры или канала регистратора:
+  // видно, у кого есть карта памяти или диск, без захода в карточку.
+  return matchesDomain(n)&&inSlice(n)&&matchesType(n)&&matchesStatus(n);
 }
-// Вкладка карточки. Консоль запоминает вкладку, которую пользователь выбрал щелчком,
-// отдельно для каждого типа объекта, и последнюю выбранную вкладку вообще.
-// Следующий объект открывается:
-//   1) на вкладке, выбранной у его типа;
-//   2) иначе — на последней выбранной вкладке, если у объекта есть вкладка с тем же ключом
-//      («Архив» камеры и IP-сервера — "rec");
-//   3) иначе — на первой вкладке.
-// Вкладки формы по схеме ("sf1"…) пронумерованы по порядку, поэтому их сравниваем по подписи.
-// Память живёт до перезагрузки страницы.
-const tabMemByType=new Map();
-let tabMemLast=null;
-function tabMemKey(n){return n?nodeKind(n)||n.type:null}
-// Вкладки базовой формы помнятся отдельно: выбор в ней не стирает вкладку настройки (из прототипа 77)
-function tabMemKeyF(n){return n?(cardFormAll(n)?"all:":"")+tabMemKey(n):null}
-function tabGo(id){
-  tab=id;
-  const n=find(sel)?.n,t=n&&tabsFor(n).find(([k])=>k===id);
-  const m={id,label:t?t[1]:null};
-  tabMemLast=m;
-  if(n&&t)tabMemByType.set(tabMemKeyF(n),m);
-  {const g=t&&archSliceGroup(n);if(g)archSliceMem[g]=id}
-  gear();
+function filtKey(){return[...typeFilts].sort().join(",")+"|"+[...searchFields].sort().join(",")+"|"+[...statusFilts].sort().join(",")+"|"+strictIdSearch+"|"+domainFilter}
+function hasTreeIn(n){
+  if(treeHidQ(n))return false;
+  const key=slice+"|"+group()+"|"+filtKey()+"|"+n.id;if(treeMatchCache.has(key))return treeMatchCache.get(key);
+  // Встроенный детектор работает на камере и стоит под ней; серверный — под GPU и в срезе «Детекторы»
+  if(handOf(n,"det")&&slice!=="det")return!!n.builtin&&(slice==="all"||slice==="cam")&&matchesDomain(n)&&matchesStatus(n)&&matchesType(n);
+  const hit=selfInView(n)||kids(n).some(hasTreeIn);
+  treeMatchCache.set(key,hit);return hit;
 }
-// Первая вкладка без смены запомненной (пункт «Изменить выбранные» в меню дерева)
-function tabFirst(){tab="gen";gear()}
-function tabMemPick(n,m){
-  if(!n||!m)return null;
-  const sf=/^sf\d+$/.test(m.id);
-  // Строка перечня ещё без полной записи: вкладки известны после загрузки, gear() поправит
-  if(n._row)return sf?null:m.id;
-  const t=tabsFor(n).find(sf?([,l])=>l===m.label:([k])=>k===m.id);
-  return t?t[0]:null;
+// Прототип 65: регистратор в папке показывает только камеры этой папки; камера, чей регистратор лежит в той же папке,
+// стоит под ним, а не второй строкой
+function ipsTreeKids(n,ctx,k){
+  if(!handOf(n,"ipsrv")||!ctx||!String(ctx).startsWith("f:"))return k;
+  const f=folderById(String(ctx).slice(2));if(!f)return k;
+  // Камера этой папки стоит здесь. Камера другой папки стоит там, поэтому здесь её нет.
+  // Камера без своей папки других мест не имеет: она остаётся под регистратором, иначе пропадёт из дерева
+  return k.filter(d=>!handCam(d)||f.items.includes(d.id)||!foldersOfDevice(d.id).length);
 }
-// Вкладка, выбранная у типа объекта (без последней выбранной вообще)
-function tabTypeKeep(n){return tabMemPick(n,tabMemByType.get(tabMemKeyF(n)))}
-function tabKeep(n){
-  if(!n)return"gen";
-  return tabTypeKeep(n)||tabMemPick(n,tabMemLast)||"gen";
-}
-// Вкладка объекта, который открывают вместо текущего: вкладка среза важнее памяти (как в pick).
-// Вызывать до смены sel: flDomainTab смотрит, откуда пришли.
-function tabOpen(n){return archSliceTab(n)||(n?flDomainTab(n):null)||(slice==="det"&&handCam(n)?"det":tabKeep(n))}
-function gear(){
-  if(dc?._vAct){dc._vAct=0;renderDetCreate();return}
-  ruleIdxDrop();
-  if(bulkActive()&&!bulkPeek){paintMain(bulkCardHtml());return}
-  if(detListOn()){paintMain(detListHtml());return}
-  const f=find(sel);if(!f){paintMain(`<div class='sc'>${i18n("Выбрать объект в дереве")}</div>`);return}
-  const n=f.n,tabs=tabsFor(n);
-  // Строка перечня: полная запись читается по клику, коротко показываем загрузку
-  if(n._row){
-    paintMain(mainHd(crumbsHtml(sel),objectTitle(n),"","","",true)+`<div class="sc sub">${i18n("Загрузка…")}</div>`);
-    hwFull(sel).then(()=>{if(sel===n.id)gear()}).catch(e=>toast(problemText(e)));
-    return;
-  }
-  if(n.type==="archive")archCamsLoad(n.id);
-  if(n.type==="archive")volsEnsure(n).then(()=>{}).catch(()=>{});
-  if(handOf(n,"domain"))domainFresh(n);
-  if(handOf(n,"server"))serverArchives(n.id).forEach(a=>volsEnsure(a).catch(()=>{}));
-  if(handOf(n,"eventsrc")&&tab==="words")tab="overlay"; // прежняя вкладка «Подсветка» теперь внутри «Титров»
-  if(tabs.length&&!tabs.some(([id])=>id===tab))tab=tabs[0][0];
-  const csOpen=(n.type==="camera"||handOf(n,"ipsrv"))&&!isSchemaNode(n)?csOpenTabs(n):new Set();
-  const tabsH=tabs.map(([id,x])=>`<button class="tab ${tab===id?"on":""}" data-tab="${id}" ${onEv("click",["tabGo",id])}>${i18n(x)}${csOpen.has(id)?`<span class="tab-dot" role="img" data-tip="${i18n("На этой вкладке вы не закончили правку блока")}" aria-label="${i18n("На этой вкладке вы не закончили правку блока")}"></span>`:""}</button>`).join("");
-  // Слева направо — вход добавления устройств (он один, остальное — стрелкой рядом);
-  // дальше собственные действия объекта, а звезда последней и без подписи.
-  const addBtn=(handOf(n,"folder")?folderAddBtn():slice==="arch"?archCreateBtn(n)+(n.type==="archive"||n.type==="vol"?inspectorAddBtn(n):""):(lanHost(n)||n.type==="found")?addSplitBtn(n):inspectorAddBtn(n))+schemaRootBtn(n)+bulkCopyBtn(n)+detDeleteBtn(n)+cardMoreBtn(n)+favCardBtn(n)+fullCardBtn();
-  const scClass=n.type==="unalloc"?"sc sc-unalloc":"sc";
-  xpropsEnsure(n);
-  cardEnsureBase(n);
-  const all=cardFormAll(n);
-  paintMain(mainHd(flUpBtn(n)+bulkPeekCrumbHtml()+crumbsHtml(sel),objectTitle(n),"",tabsH,addBtn,true)+pendDelNoteHtml(n)+`<div class="${scClass}${pendingDelHas(n.id)?" pend-ro":""}"${pendingDelHas(n.id)?" inert":""}>${hiddenByFilterNoteHtml()}${cardOpFailHtml(n)}${tab==="stor"?"":objectStatusNotesHtml(n)}${!all&&suiFailed(n)&&tab===tabs[0]?.[0]?suiFailHtml(n):""}${all?baseFormHtml(n,tab):form(n)}</div>`+cardFootHtml());
-  if(n.type==="found")renderDeviceWizard();  // панель живёт в разметке, которую только что вставили
-  if(!all&&tab==="topo"&&(handOf(n,"domain")||handOf(n,"server")))g7Start(n);else if(G7.raf)g7Stop();
-}
-// Таблица строится по папке (раздел «Устройства») либо по серверу (службы)
-function tableNode(){
-  const f=find(sel);if(!f)return null;
-  if(handOf(f.n,"folder")){
-    // Таблица — плоский список: объекты папки и всех вложенных
-    const devs=[...folderDeviceIds(f.n)].map(id=>find(id)?.n).filter(Boolean);
-    return{id:f.n.id,name:f.n.name,type:"folder",devices:devs};
-  }
-  if(handOf(f.n,"server"))return f.n;
-  return null;
-}
-// ── Постраничный показ ─────────────────────────────────────────────────────
-// Список на сотни строк одинаково тяжёл и для глаза, и для отрисовки. Размер
-// страницы общий на всё окно — его подбирают один раз под свой экран. Номер
-// страницы свой у каждого списка и помнится по объекту: вернувшись к серверу,
-// попадаешь туда же, откуда ушёл.
-const PAGE_SIZES=[10,25,50,100,200];
-let pageSize=(()=>{try{const v=parseInt(localStorage.getItem("cfg.pageSize"),10);return PAGE_SIZES.includes(v)?v:10}catch(e){return 10}})();
-const pageNo={};
-function pageLast(total){return Math.max(1,Math.ceil(total/pageSize))}
-function pageCur(key,total){return Math.min(Math.max(1,pageNo[key]||1),pageLast(total))}
-function pageSlice(key,list){
-  const from=(pageCur(key,list.length)-1)*pageSize;
-  return list.slice(from,from+pageSize);
-}
-function resetPage(key){delete pageNo[key]}
-function pageRepaint(how){
-  if(how==="disc"){gear();discSync(sel);return}
-  if(how==="acfa"){repaintTbl(how);return}
-  if(how==="acc"){accUI();return}
-  if(how==="accimp"){accImpRender();return}
-  // Нераспределённые живут и в карточке, и в мастере — перерисовывать нужно то
-  // из двух, что сейчас на экране, поэтому домен едет прямо в признаке.
-  if(how&&how.startsWith("unalloc:")){redrawUnalloc(how.slice(8));return}
-  gear();
-}
-function setPage(key,p,how){pageNo[key]=p;pageRepaint(how)}
-function setPageSize(v,how){
-  pageSize=PAGE_SIZES.includes(+v)?+v:PAGE_SIZES[1];
-  try{localStorage.setItem("cfg.pageSize",String(pageSize))}catch(e){}
-  pageRepaint(how);
-}
-// Страницу режем по строкам верхнего уровня вместе с их поддеревом: обход
-// прямой, поэтому группа — это отрезок до следующей строки нулевого уровня.
-// Оторвать дочерние камеры регистратора от него самого нельзя.
-function pageGroups(key,rows){
-  const groups=[];
-  rows.forEach(r=>{if(!r.depth||!groups.length)groups.push([r]);else groups[groups.length-1].push(r)});
-  return{rows:pageSlice(key,groups).flat(),total:groups.length};
-}
-// Страницы вокруг текущей плюс края; null — разрыв нумерации.
-function pageNums(cur,last){
-  if(last<=7)return Array.from({length:last},(_,i)=>i+1);
-  const want=new Set([1,last,cur,cur-1,cur+1]);
-  if(cur<=4)[2,3,4,5].forEach(p=>want.add(p));
-  if(cur>=last-3)[last-1,last-2,last-3,last-4].forEach(p=>want.add(p));
-  const list=[...want].filter(p=>p>=1&&p<=last).sort((a,b)=>a-b);
-  const out=[];
-  list.forEach((p,i)=>{if(i&&p-list[i-1]>1)out.push(null);out.push(p)});
-  return out;
-}
-// Постоянная высота страницы. Листалка помечает себя data-pg="число строк на странице|ключ"; область строк — предыдущий
-// брат подвала (.tfoot) или .pg-rows — тянется до pageSize строк по средней высоте строки (min-height), поэтому
-// последняя неполная страница и «Ничего не найдено» не схлопывают карточку и листалка не прыгает. Список на одну
-// страницу без «Показать ещё» не помечается. Строки на странице считаются в тех единицах, в каких режет pageSlice
-// (у таблиц с группами — группы). Делает MutationObserver (микрозадача — до кадра), чтобы не править каждый список.
-const pgAvg={},pgU={},pgS={},pgHold={};
-function pgMark(key,total,last,more){
-  // Высота держится, пока человек в этом списке: поиск или фильтр, сузившие список до одной страницы, её не снимают
-  // (pgHold стоит с первой полной страницы и снимается при выходе из списка, pgFix, и при смене размера страницы)
-  const full=total&&(last>1||more);
-  if(full)pgHold[key]=true;
-  if(!full&&!(pgHold[key]&&pgS[key]===pageSize)&&!(!total&&pgAvg[key]))return"";
-  const cur=pageCur(key,total),n=total?Math.min(total,cur*pageSize)-(cur-1)*pageSize:0;
-  return`" data-pg="${n}" data-pgk="${escHtml(key)}`;
-}
-function pgFix(){
-  const seen=new Set();
-  document.querySelectorAll("[data-pg]").forEach(el=>{
-    seen.add(el.dataset.pgk);
-    const foot=el.closest(".tfoot"),box=foot&&(foot.parentNode.querySelector(":scope>.pg-rows")||foot.previousElementSibling);
-    if(!box)return;
-    const n=el.dataset.pg,key=el.dataset.pgk,rows=box.querySelector("tbody")||box,units=+n;
-    const sig=pageSize+":"+n+":"+box.childElementCount+":"+rows.childElementCount;
-    if(el._pgSig===sig&&box.style.minHeight===el._pgMin)return;
-    box.style.minHeight="";
-    // Область, высоту которой задаёт контейнер (flex-область или прокрутка внутри неё), не растягиваем: inline min-height
-    // перебил бы min-height:0 и вытолкнул подвал. Таблица камер с overflow:auto сюда не попадает — её растягиваем.
-    const cs=getComputedStyle(box);
-    if(cs.maxHeight!=="none"||parseFloat(cs.flexGrow)>0||box.scrollHeight>box.clientHeight+1){el._pgSig=sig;el._pgMin="";return}
-    const hdr=[...box.querySelectorAll(".gtbl-h,.gtbl-f")].reduce((t,x)=>t+(x.parentNode===box||x.closest("table")?0:x.offsetHeight),0);
-    const rowsH=rows===box?box.offsetHeight-hdr:rows.offsetHeight,chrome=box.offsetHeight-rowsH;
-    // Средняя высота — по самой полной из виденных страниц: одна строка последней страницы даёт грубую оценку
-    if(units&&(units>=(pgU[key]||0)||pgS[key]!==pageSize)){pgAvg[key]=rowsH/units;pgU[key]=units;pgS[key]=pageSize}
-    const avg=pgAvg[key],want=avg?Math.ceil(Math.max(box.offsetHeight,chrome+avg*pageSize)):0;
-    box.style.minHeight=want?want+"px":"";
-    el._pgSig=sig;el._pgMin=box.style.minHeight;
+function ipsUnderOwnerIn(d,f){if(!handCam(d))return false;const o=ipsrvOwnerNode(d);return!!o&&f.items.includes(o.id)}
+// Внешний распознаватель и мультикамерный трекер — объекты среза «Детекторы», в дереве оборудования их нет (F63)
+function treeKids(n){return(n.devices||[]).filter(d=>(!handOf(d,"det")||d.builtin)&&!detSrvObj(d)&&hasTreeIn(d))}
+// Число объектов среза под каждым родителем, независимо от раскрытия ветвей.
+// Set не даёт считать объект дважды при нескольких вхождениях в папки.
+const sliceBranchCounts=new Map();
+function hasSliceContext(){return["cam","acfa","arch","det"].includes(slice)}
+function sliceParentCount(id){return sliceBranchCounts.get(id)?.size||0}
+function sliceParentClass(id){return hasSliceContext()&&!sliceParentCount(id)&&!sliceUnread(id)?" n-slice-empty":""}
+function retainEmptySliceParents(){return hasSliceContext()&&!qval()&&!typeFilts.size&&!statusFilts.size}
+function detSliceHit(n,p,q){return(handOf(n,"det")||detSrvObj(n))&&(matchesSearch(n,q)||(handCam(p)&&matchesSearch(p,q)))}
+function prepareSliceBranches(){
+  sliceBranchCounts.clear();
+  if(!hasSliceContext())return;
+  const q=qval();
+  const add=(id,target)=>{if(!id)return;if(!sliceBranchCounts.has(id))sliceBranchCounts.set(id,new Set());sliceBranchCounts.get(id).add(target)};
+  walkSliceObjects((n,p)=>{
+    if(slice==="arch"){
+      if(n.type!=="archive"||!matchesStatus(n)||!matchesSearch(n,q))return;
+      add(archDomainId(n),n.id);add(n.server,n.id);return;
+    }
+    if(typeIn(n,["domain","server","unalloc","folder"]))return;
+    if(slice==="det"?!matchesStatus(n)||!detSliceHit(n,p,q):!selfInView(n)||!matchesSearch(n,q))return;
+    const ancestry=path(n.id),camera=ancestry.find(x=>handCam(x)),sv=cameraTreeServer(n.id);
+    add(deviceDomain(n.id)||domainOf(sv?.id)?.id,n.id);add(sv?.id,n.id);
+    ancestry.slice(0,-1).forEach(parent=>add(parent.id,n.id));
+    const own=treeFoldersOf(n.id);
+    own.forEach(f=>folderPath(f.id).forEach(parent=>add(parent.id,n.id)));
+    if(!own.length)add(nofolderId(deviceDomain(n.id)),n.id);
+    if(camera){if(isRecording(camera))add(camera.arch,n.id);else if(!camera._row||camera._nr)add(norecId(deviceDomain(camera.id)),n.id)}
   });
-  Object.keys(pgHold).forEach(k=>{if(!seen.has(k))delete pgHold[k]});
+  if(slice==="cam")servers.forEach(s=>gpuCameras(s.id).forEach(({cam})=>{
+    if(selfInView(cam)&&matchesSearch(cam,q))add(gpuId(s.id),cam.id);
+  }));
 }
-if(window.MutationObserver)new MutationObserver(pgFix).observe(document.body,{childList:true,subtree:true});
-// 1 устройство, 2 устройства, 5 устройств — формы задаются через «|».
-function plural(n,forms){
-  const f=String(forms).split("|"),a=Math.abs(n)%100,b=a%10;
-  if(a>10&&a<20)return f[2];
-  if(b>1&&b<5)return f[1];
-  return b===1?f[0]:f[2];
+function vis(n,q){
+  if(handOf(n,"det")&&slice!=="det")return false;
+  const key=slice+"|"+group()+"|"+filtKey()+"|"+q+"|"+n.id;if(searchMatchCache.has(key))return searchMatchCache.get(key);
+  const hit=selfInView(n)&&matchesSearch(n,q)||kids(n).some(k=>vis(k,q));
+  searchMatchCache.set(key,hit);return hit;
 }
-// Единицу счёта называем словом: в заголовке карточки счётчик камер, а здесь —
-// строк верхнего уровня, и без подписи разница в числах выглядит ошибкой.
-// more — список прочитан не весь: к числу «+», за итогом — кнопка «Показать ещё» (разметка вызывающего).
-// Кнопка — слева, за итогом: листалка справа не сдвигается, когда меняется ширина итога
-function pagerHtml(key,total,how,unit,more){
-  const last=pageLast(total),cur=pageCur(key,total);
-  const from=total?(cur-1)*pageSize+1:0,to=Math.min(total,cur*pageSize);
-  const word=unit?" "+i18n(plural(total,unit)):"";
-  const info=(total
-    ?`${i18n("Показано:")} ${from}–${to} ${i18n("из")} ${total}${more?"+":""}${word}`
-    :i18n(more?"В прочитанной части записей нет":"Нет записей"))+"</span>"+(more||"");
-  const sizeSel=`<label class="pg-size">${i18n("На странице")}
-    <select ${onEv("change",["setPageSize",onEv.value,`${how}`])}>${PAGE_SIZES.map(v=>`<option value="${v}" ${v===pageSize?"selected":""}>${v}</option>`).join("")}</select></label>`;
-  const infoCls=(more?"sub pg-info":"sub")+pgMark(key,total,last,more);
-  if(last<2)return`<span class="${infoCls}">${info}<span class="tfoot-gap"></span>${total>PAGE_SIZES[0]||pageSize!==PAGE_SIZES[0]||infoCls.includes("data-pg")?`<div class="pg">${sizeSel}</div>`:""}`;
-  const step=(p,lbl,dis,title)=>`<button type="button" class="pg-b" ${dis?"disabled":""} data-tip="${title}" aria-label="${title}" ${onEv("click",["setPage",`${key}`,p,`${how}`])}>${lbl}</button>`;
-  const nums=pageNums(cur,last).map(p=>p===null
-    ?`<span class="pg-gap">…</span>`
-    :`<button type="button" class="pg-b ${p===cur?"on":""}" ${p===cur?'aria-current="page"':""} ${onEv("click",["setPage",`${key}`,p,`${how}`])}>${p}</button>`).join("");
-  return`<span class="${infoCls}">${info}<span class="tfoot-gap"></span>
-    <div class="pg">
-      <div class="pg-nav">${step(cur-1,lu("chevron-left"),cur<=1,i18n("Предыдущая страница"))}${nums}${step(cur+1,lu("chevron-right"),cur>=last,i18n("Следующая страница"))}</div>
-      ${sizeSel}
-    </div>`;
-}
+// Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
+onReg({archGroupOpen,archGroupPick,archUnlinkedMore,optGo,vis});
+// Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
+import {app,detSrvObj,domainFilter,group,i18n,ic,ict,isLaySlice,layBranch,layNode,layReach,locName,lu,onEv,onReg,open,
+  OPT_GROUPS,searchFields,searchMatchCache,sel,slice,sliceLayoutOf,statusFilts,strictIdSearch,sys,sysOpts,sysSet,tab,
+  tabSet,treeMatchCache,treeQ,treeRenameId,typeFilts} from "./boot.js";
+import {API,can,domains,handCam,handOf,handScreen,INFRA_SCREENS,KINDS,LIM,servers,typeIn,
+  unitRec} from "./data-kinds.js";
+import {archAdd,hwDone,problemText,treeHidQ} from "./schema-forms.js";
+import {arch,archCameras,archCamIds,archDomainId,archIconKey,archKindLabel,DEVICE_DOMAIN,deviceDomain,devicePool,
+  domainArchives,domainFolders,folderById,folderPath,foldersOfDevice,gpuCameras,gpuId,gpuNode,isRecording,
+  matchesDomain,nofolderId,nofolderNode,scopedDomains,serverArchives,treeFolderNodes,treeFoldersOf,treeHidQIn,
+  unfolderedDevices,unrecordedCameras} from "./system-model.js";
+import {cam,cameraTreeServer,DET_TYPES,domainOf,find,findMemo,ipsrvOwnerNode,isUnallocated,kids,norecId,norecList,
+  norecNode,path,srv,walk,walkAll} from "./automation-server.js";
+import {canToggleEnabled,isSvc,matchesStatus,matchesType,nodeStatus,treeKind} from "./net-poll.js";
+import {autoExpand,displayNameHtml,escHtml,hasActiveFilters,hlText,matchesSearch,matchesText,qval,toast,
+  walkSliceObjects} from "./nav-toasts.js";
+import {filtDoneAll,filtHintPaint,fs,groupCntHtml,pick,renderTree,renderTreeSoon,sliceUnread,treeBr,treeCount,
+  treeFlat,treeLayout,treeLoad,treeMoreRow,treeTail,treeUnread} from "./tree.js";
+import {drow,nrow,rowOn,svcrow,treeChevron,treeCntHtml,treeExpandMeta,treeNameCell,treeRowIcon,treeRowMeta,
+  treeRowPick,treeStatusSlot} from "./tree-rows.js";
+import {treeCtxAttr} from "./tree-menu.js";
+import {archTbl} from "./arch-table.js";
+import {gear} from "./card-tabs.js";
+import {plural,resetPage} from "./pager.js";
+import {lan,lanDomainOf,lanRepaint} from "./tables.js";
+import {camDetectors} from "./folders.js";
+import {dw,DW_SUBC,DW_SUBN,dwHasSubs,dwLoaded,dwSubsEnsure,dwSubUnits,treeDetKinds} from "./detectors.js";
+import {lanTabOpen} from "./server-props.js";
+import {optPageHits,sysUI} from "./system-pages.js";
+import {wizd} from "./journal.js";
+import {devEventMine,devSearchCheckEnd,wizFoundRow} from "./found-filter.js";
+import {edgeStorage} from "./storage.js";
+import {renderDeviceWizard} from "./add-wizard.js";
+import {paint} from "./paint.js";
+export {archDomDone,archDomDoneSet,archDomLoad,archDomRead,archGroupOpen,archGroupPick,archGroupRow,archNoLink,
+  archSliceOpen,archTreeRow,archUnlinked,archUnlinkedAsked,archUnlinkedMore,archUnlinkedMoreRow,archUnlinkedRead,
+  archUnlinkedRow,arow,AS_NOREC,candRow,detSliceHit,dfrow,discOnEvent,discStart,domainTreeDeviceCount,dwSubLite,
+  dwTreeDet,dwTreeSubRow,filtKey,folderCount,folderDeviceIds,folderHasTreeIn,found,FOUND_KEEP,foundAll,foundId,
+  foundNode,foundRowById,foundSeeded,foundSeededSet,frow,gcamrow,gdetrow,gpurow,groupCamsByIpsrv,hasSliceContext,
+  hasTreeIn,inSlice,ipsTreeKids,ipsUnderOwnerIn,LAY_FIND_MAX,layDomRow,layFind,layFindSync,layFs,layFsKey,layHit,
+  layKidsHtml,layKinds,layRowHtml,nfrow,norow,nvrrow,optGo,optLastQ,prepareSliceBranches,recordedCameraAny,
+  recordedCameraRows,retainEmptySliceParents,scamrow,seedFound,selfInView,serverOtherDevices,sliceBranchCounts,
+  sliceBranchRow,sliceParentClass,sliceParentCount,svcgroupId,svcsrow,treeArchives,treeDetectors,treeDev,treeHw,
+  treeKids,treeLay,treeOpts,treeServers,vis};

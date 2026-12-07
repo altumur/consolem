@@ -5,10 +5,11 @@ PreToolUse перед коммитом (аргумент `pre`).
 После правки (post):
 - Edit, Write, MultiEdit файла js/, css/, cards/ или index.html основного набора — метки в index.html того корня
   consolem, где лежит файл (корень ищется по пути правки, а не по каталогу сессии);
-- команда shell — метки в корне её каталога и в корнях путей js/, css/, cards/ из команды: git apply, split.py,
+- команда shell — метки в корне её каталога и в корнях путей js/, css/, cards/ из команды: git apply,
   git checkout, sed -i, rebase и pull меняют файлы в обход Edit. Метки свежие — хук ничего не пишет.
-Пишет только tools/stamp.py и только метки: остальной текст, порядок и переводы строк те же. Маркеры конфликта
-в index.html: стороны равны без ?v= — stamp.py берёт одну и ставит метки заново; иначе файл не меняется, а хук
+Пишет только tools/stamp.py и только метки и import map (строка на файл js/ и cards/ с той же меткой, что у тега;
+docs/esm-plan.md, шаг 5): остальной текст, порядок и переводы строк те же. Маркеры конфликта в index.html: стороны
+равны без ?v= (и в строках map) — stamp.py берёт одну и ставит метки и map заново; иначе файл не меняется, а хук
 говорит «сведи руками».
 
 Перед коммитом (pre, команда shell): git commit (-a, -am, --amend, пути), цепочка `git add … && git commit …`,
@@ -277,10 +278,10 @@ def pre_commit(plan):
     if not changes:
         return None
     restamp(root)
-    lines = ["Метки ?v= в index.html коммита устарели: " + ", ".join(
-        "%s (%s, нужна ?v=%s)" % (r, "?v=" + o if o else "нет метки", n) for r, o, n in changes) + "."]
+    text = getattr(st, "change_text", None) or (lambda r, o, n: "%s (%s, нужна ?v=%s)" % (r, "?v=" + o if o else "нет метки", n))
+    lines = ["Метки ?v= (и import map) в index.html коммита устарели: " + ", ".join(text(r, o, n) for r, o, n in changes) + "."]
     lines.append("Хук обновил метки в index.html (tools/stamp.py). Сделай `git add index.html` и повтори коммит.")
-    differ = [r for r, _, _ in changes if not from_wt(r) and wt(r) != idx(r)]
+    differ = [r for r, _, _ in changes if not r.startswith("import map") and not from_wt(r) and wt(r) != idx(r)]
     if differ:
         lines.append("В индексе не то, что в рабочем каталоге: %s — `git add %s` (метки ставятся по рабочим файлам)."
                      % (", ".join(differ), " ".join(differ)))

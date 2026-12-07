@@ -105,6 +105,11 @@ try:
     ok(tn == [("q", "var", 1), ("r", "var", 1), ("x", "const", 2), ("y", "const", 2), ("b", "const", 2), ("d", "const", 2),
               ("k", "const", 2), ("m", "const", 2), ("s", "let", 3), ("t", "let", 3), ("fn", "function", 4), ("after", "let", 5)],
        "top_names: два оператора в строке, [x,y], переименование, вложенность, по умолчанию, rest, строки с запятыми (%s)" % tn)
+    t = ("function f(){}\nlet g=function(a){};\nlet h = async function(){};\nlet i=(a,b)=>a;\nlet j=a=>a;\n"
+         "let k=1,m=function(){};\nlet s=\"let n=function\";\nlet p=q(function(){});\n")
+    fn = page_set.fn_names("v.js", t)
+    ok(sorted(fn) == ["f", "g", "h", "i", "j", "m"] and fn["g"] == 2 and fn["m"] == 6,
+       "fn_names: function и let со значением-функцией (Э6); let со строкой и вызовом — не функция (%s)" % fn)
 
     # Цельная страница — цельный текст index.html ветки (сам файл или склейка набора, tools/testcopy.py):
     # index.html ветки бывает и цельным, и разрезанным
@@ -114,6 +119,53 @@ try:
         s = page_set.sources(idx)
         ok(len(s) == 1 and s[0][0] == "index.html", "цельный index.html: sources — только HTML")
         ok(page_set.page_text(idx) == s[0][1], "цельный index.html: page_text — сам HTML")
+finally:
+    shutil.rmtree(base, ignore_errors=True)
+
+# ── граф набора: обычные скрипты (слова кода) и ES-модули (import) — один итог (docs/esm-plan.md, шаг 5) ──
+import esm_synth  # noqa: E402
+base = tempfile.mkdtemp(prefix="page-set-esm-")
+try:
+    g = {}
+    for mode in (False, True):
+        d = os.path.join(base, "m" if mode else "t")
+        g[mode] = page_set.graph(esm_synth.write(d, mode))
+    ok(g[False]["mode"] == "tags" and g[True]["mode"] == "modules", "graph: режим по тегам — tags, по type=module — modules")
+    ok(g[False]["files"] == g[True]["files"] == list(esm_synth.FILES), "graph: список файлов — теги страницы, в обоих режимах")
+    ok(g[False]["edges"] == g[True]["edges"] and g[True]["edges"]["cards/c1.js"] == {"cardRegister": "js/a.js", "aRun": "js/a.js",
+       "bVal": "js/b.js", "c2Fn": "cards/c2.js"}, "graph: связи «файл → имя → владелец» у тегов и модулей одинаковы (%s)" % g[True]["edges"])
+    ok({p: set(v) for p, v in g[False]["deps"].items()} == {p: set(v) for p, v in g[True]["deps"].items()},
+       "graph: связи по файлам одинаковы")
+    ok(g[False]["errors"] == g[True]["errors"] == [], "graph: у набора нет ошибок связывания")
+    # ошибки связывания модулей
+    d = os.path.join(base, "m")
+    def spoil(rel, a, b):
+        p = os.path.join(d, rel)
+        t = open(p, encoding="utf-8").read()
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(t.replace(a, b, 1))
+        return t
+    for what, rel, a, b, want in (
+            ("import имени, которого нет в export", "cards/c2.js", "{ aStateSet }", "{ aStateSet, aNope }", "не экспортирует"),
+            ("import файла без тега", "js/a.js", '"./b.js"', '"./zz.js"', "нет в тегах"),
+            ("голое имя", "js/a.js", '"./b.js"', '"b"', "не путь файла"),
+            ("export дважды", "js/b.js", "export const bVal = 2;", "export const bVal = 2;\nexport { bVal };", "второй раз"),
+            ("одно имя в export двух файлов", "js/b.js", "export function bShow", "export function aRun(){}\nexport function bShow", "экспортируют"),
+            ("import своего имени", "js/b.js", "export const bVal = 2;", "export const bVal = 2;\nexport const aRun = 1;", "объявляет его и сам")):
+        old = spoil(rel, a, b)
+        errs = page_set.graph(os.path.join(d, "index.html"))["errors"]
+        ok(any(want in e for e in errs), "graph модулей: %s — ошибка («%s»: %s)" % (what, want, errs[:2]))
+        with open(os.path.join(d, rel), "w", encoding="utf-8") as f:
+            f.write(old)
+    p = os.path.join(d, "index.html")
+    h = open(p, encoding="utf-8").read()
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(h.replace('<script type="module" src="js/b.js">', '<script src="js/b.js">'))
+    errs = page_set.graph(p)["errors"]
+    ok(any("часть модули" in e for e in errs), "graph: смесь модулей и обычных скриптов — ошибка (%s)" % errs[:1])
+    # export … from и import через import map
+    ok(page_set.exports("x.js", 'export { a as b } from "./y.js";\nexport * from "./z.js";\n') == ({"b": 1}, [("./y.js", [("a", "b")]), ("./z.js", None)]),
+       "exports: export … from — имя и источник")
 finally:
     shutil.rmtree(base, ignore_errors=True)
 

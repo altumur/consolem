@@ -3,9 +3,8 @@
    «Расписания», панель «Задать для отмеченных», геопозиция, запись по расписанию, «Отправлять настройки устройству»,
    групповая правка «Первый ID» и «Первый IP-адрес», производитель без учёта регистра, фильтр по чипам и диапазону IP.
    Запуск — tools/check_ui.py. */
-UiCheck(async ({ ok, until, absent }) => {
-  // Охрана devSchedFlip — для прототипов, скопированных с index.html до переноса; на index.html она — сбой (absent)
-  if (typeof devSchedFlip !== "function") { absent("мастера из прототипа 116 (devSchedFlip)"); return; }
+with (appScope) {
+UiCheck(async ({ ok, until }) => {
   const pageErrors = [];
   window.addEventListener("error", (e) => pageErrors.push(e.message));
   const click = () => new Event("click", { bubbles: true });
@@ -84,7 +83,7 @@ UiCheck(async ({ ok, until, absent }) => {
   ok(bySt.length > 0 && bySt.every((r) => r.status === f0.status), "чип поддержки: только статус «" + f0.status + "» — " + bySt.length);
   const stNames = [...new Set(devRowsSearched().map((r) => r.status))];
   if (stNames.length > 1) { devFacet("support", stNames.find((s) => s !== f0.status)); ok(visibleDeviceResults().every((r) => r.status !== f0.status), "другой статус — прежних нет (один выбор на ряд)"); }
-  else ok(true, "в наборе один статус — смену статуса не проверяю");
+  else ok(false, "в наборе один статус — смену статуса не проверяю");
   devFacetClear();
   // Два ряда вместе: производитель и модель
   devFacet("vendor", f0.vendor);
@@ -344,10 +343,10 @@ UiCheck(async ({ ok, until, absent }) => {
   planBulkSet("ip", "10.116.9.10");
   ok(!document.getElementById("planBulkApply").disabled, "F15: «Задать» активна с адресом");
   const toasts = [];
-  const toast0 = window.toast;
-  window.toast = (t, ...a) => { toasts.push(String(t)); return toast0.call(window, t, ...a); };
+  const toast0 = toast;
+  toast = (t, ...a) => { toasts.push(String(t)); return toast0.call(window, t, ...a); };
   planBulkApply();
-  window.toast = toast0;
+  toast = toast0;
   const orderIps = addPlan.rows.filter((x) => x.source !== "found").map((x) => x.r.ip);
   ok(orderIps.join() === "10.116.9.10,10.116.9.11,10.116.9.12,10.116.9.13", "F15: адреса по порядку плана у «По адресу» и файла: " + orderIps.join());
   ok(addPlan.rows.filter((x) => x.source === "found").map((x) => x.r.ip).join() === foundIps.join(), "F15: адреса найденных не изменились: " + foundIps.join());
@@ -384,3 +383,4 @@ UiCheck(async ({ ok, until, absent }) => {
   planClear();
   closeWizard();
 });
+}

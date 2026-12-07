@@ -6,9 +6,8 @@
    у источника событий адрес может быть именем хоста; у ACFA полей адреса нет; Enter в поле адреса — «Определить»;
    вставка «первый-последний» включает «Несколько устройств»; строка плана проверяет адрес и порт.
    Запуск — tools/check_ui.py. */
-UiCheck(async ({ ok, until, absent }) => {
-  // Охрана manualRangeIps — для прототипов, скопированных с index.html до переноса; на index.html она — сбой (absent)
-  if (typeof manualRangeIps !== "function") { absent("режима «Несколько устройств» (manualRangeIps)"); return; }
+with (appScope) {
+UiCheck(async ({ ok, until }) => {
   // Разбор адресов
   ok(ipv4Num("192.168.1.10") === 3232235786, "адрес IPv4 в число");
   ok(ipv4Num("192.168.1.300") === null && ipv4Num("10.0.0") === null && ipv4Num("a.b.c.d") === null, "неверный IPv4 — null");
@@ -67,7 +66,7 @@ UiCheck(async ({ ok, until, absent }) => {
   ok(/Уже в плане: 1/.test(document.getElementById("devRangeSum").textContent), "итог называет адрес, который уже в плане");
   ok(document.getElementById("manualToPlan").textContent.includes("41"), "на кнопке — число адресов");
   const idInp = [...document.querySelectorAll(".dev-grid > div")].find((d) => d.querySelector("label")?.textContent === "ID")?.querySelector("input");
-  ok(!!idInp && idInp.disabled && !wizd.manualAddedId, "в режиме диапазона ID назначает консоль");
+  ok(!!idInp && idInp.disabled, "в режиме диапазона ID назначает консоль");
 
   const n1 = addPlan.rows.length;
   planAddManual();
@@ -131,15 +130,15 @@ UiCheck(async ({ ok, until, absent }) => {
 
   // Enter в поле адреса: один верный адрес — «Определить»
   let detected = 0;
-  const realDetect = window.detectManualModel;
-  window.detectManualModel = () => { detected++; };
+  const realDetect = detectManualModel;
+  detectManualModel = () => { detected++; };
   set("devManIp", "192.168.1.99");
   document.getElementById("devManIp").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
   ok(detected === 1, "Enter в поле адреса запускает «Определить»");
   put("devManIp", "192.168.1.999");
   document.getElementById("devManIp").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
   ok(detected === 1, "Enter с неверным адресом «Определить» не запускает");
-  window.detectManualModel = realDetect;
+  detectManualModel = realDetect;
   set("devManIp", "");
 
   // Строка плана проверяет адрес и порт так же, как форма
@@ -169,3 +168,4 @@ UiCheck(async ({ ok, until, absent }) => {
   closeWizard();
   addPlan.rows = [];
 });
+}

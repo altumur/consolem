@@ -1,7 +1,8 @@
 /* «Папки» и статус в ряду срезов за чертой (из прототипа 29); в «Серверах» и «Хранилищах» кнопка неактивна и хранит положение.
    Запуск — python3 tools/check_ui.py tests/ui-papki-srezy.js */
+with (appScope) {
 UiCheck(async ({ ok, sleep }) => {
-  if (!document.getElementById("phSliceLast")) { ok(true, "на этой странице «Папок» в ряду срезов нет"); return; }
+  if (!document.getElementById("phSliceLast")) { ok(false, "на этой странице «Папок» в ряду срезов нет"); return; }
   const btn = () => document.getElementById("viewBtn");
   const on = () => btn().getAttribute("aria-pressed") === "true";
   const click = (s) => document.querySelector(`#aside [data-slice="${s}"]`).click();
@@ -213,3 +214,4 @@ UiCheck(async ({ ok, sleep }) => {
   click("all");
   await settle();
 });
+}

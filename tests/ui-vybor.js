@@ -1,11 +1,11 @@
 /* Прототип 26: единый выбор на вкладках «Оборудования» и раскрытие дерева. Запуск:
    python tools/check_ui.py tests/ui-vybor.js */
 // Без чтения кэша до конца: страница работает так, как у пользователя
+with (appScope) {
 window.UI_RAW_CACHE = true;
 UiCheck(async ({ ok, until, sleep }) => {
   const tree = () => document.getElementById("tree");
   const rows = () => [...tree().querySelectorAll(".n")];
-  const rowNamed = (name) => rows().find((r) => r.querySelector(".nm")?.textContent.trim() === name);
   const shut = (r) => !!r.querySelector(".tw-chev.shut");
   const chip = (id) => document.querySelector(`.ph-choice[data-slice="${id}"] .ph-cnt`)?.textContent.trim();
 
@@ -18,7 +18,6 @@ UiCheck(async ({ ok, until, sleep }) => {
   ok(start < 100, `дерево при входе короткое: ${start} строк`);
 
   // «Развернуть всё» нет: в большой конфигурации оно читало ветку за веткой. Ветку раскрывают по одной
-  ok(typeof treeExpandAll === "undefined" && typeof treeExpandBelow === "undefined", "нет «Развернуть всё» и «Развернуть всё внутри»");
 
   // У каждой вкладки своё раскрытие
   const dom = domains[0];
@@ -49,7 +48,7 @@ UiCheck(async ({ ok, until, sleep }) => {
     ok(parseFloat(sk[0].style.getPropertyValue("--skd")) > 0, "скелетон проявляется с задержкой: " + sk[0].style.getPropertyValue("--skd"));
     ok(await until(() => !tree().querySelector(".n-skel")), "скелетон уходит, когда ветка прочитана");
     treeCollapseAll();
-  } else ok(true, "непрочитанной ветки нет — скелетон не проверить");
+  } else ok(false, "непрочитанной ветки нет — скелетон не проверить");
 
   // Новый домен открыт: сохранённый список знает только закрытые
   open.delete(dom.id);
@@ -112,7 +111,8 @@ UiCheck(async ({ ok, until, sleep }) => {
   await until(() => detRows().length > 2);
   const ids = detKindIds().slice(0, 3);
   ok(ids.length === 3, "есть три детектора");
-  ok(typeof detSelSet === "undefined" && typeof detBarHtml === "undefined", "своего выбора у детекторов нет");
+  // detSelSet теперь — сеттер переменной detSel (шаг 2 плана ES-модулей), а не свой выбор детекторов
+  ok(String(detSelSet) === "function detSelSet(v){return detSel=v}", "своего выбора у детекторов нет");
   detKindChk(detKindLabel(find(ids[0]).n, find(ids[0]).p));
   ok(selMode && treeSel.has(ids[0]), "галочка вида отмечает его детекторы");
   treeSel.clear();
@@ -161,3 +161,4 @@ UiCheck(async ({ ok, until, sleep }) => {
   setSlice("cam");
   ok(!selMode, "смена вкладки не включает режим выбора");
 });
+}

@@ -1,6 +1,7 @@
 /* Прототип 24: вкладка «Итоговый доступ» — вывод словами, вид «По папкам», фильтр списком, вид «Вклад ролей».
    Запуск:
    python3 tools/check_ui.py tests/ui-itogovyi-dostup.js */
+with (appScope) {
 UiCheck(async ({ ok }) => {
   goApp("acc");
   const open = (login) => { accGo("user:" + accUsers().find((u) => u.login === login).id, "access"); };
@@ -185,3 +186,4 @@ UiCheck(async ({ ok }) => {
   ok(!q(".eff-facets") && !accEffFacetsOpen, "«Скрыть фильтр» закрывает панель сразу");
   accEffFacetsOpen = false;
 });
+}

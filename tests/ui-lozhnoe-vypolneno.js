@@ -6,8 +6,8 @@
    Г — правка неприменённого входа «new-in-N» (объект под объектом с сервера) не уходит в очередь браузера (G8);
    Д — без шагов операции у объекта с сервера точная подсказка (новый том) не перекрыта общим «не может отправить».
    Подмены (writableFields, профили, схема вида) возвращаются в finally. */
+with (appScope) {
 UiCheck(async ({ ok, until, sleep }) => {
-  if (typeof renameWhy !== "function" || typeof opsToItems !== "function") return;
   const main = () => document.getElementById("main");
   const toastText = () => document.getElementById("tt")?.textContent || "";
   const posts = [];
@@ -123,7 +123,7 @@ UiCheck(async ({ ok, until, sleep }) => {
           ok(/Сервер не меняет это поле/.test(fh) && !/Повторить/.test(fh), "строка карточки: причина без «Повторить»");
           closeBulkModal && closeBulkModal();
         }
-      } finally { saved.forEach(([id, p]) => KIND_PROFILES.set(id, p)); if (sp) K.schema.properties.short = sp; profHideRefresh(); if (typeof cardReset === "function" && cardDraft?.id === cam.id) cardReset(); }
+      } finally { saved.forEach(([id, p]) => KIND_PROFILES.set(id, p)); if (sp) K.schema.properties.short = sp; profHideRefresh(); if (cardDraft?.id === cam.id) cardReset(); }
     }
 
     // ── Г. Неприменённый вход под регистратором с сервера ──
@@ -175,3 +175,4 @@ UiCheck(async ({ ok, until, sleep }) => {
     }
   } finally { API.post = realPost; }
 });
+}
