@@ -24,15 +24,14 @@ test("прототип меняет надпись и добавляет фай�
   try {
     fs.mkdirSync(path.join(proto, "src/shell"), { recursive: true });
     const rail = fs.readFileSync(path.join(root, "src/shell/Rail.tsx"), "utf8");
-    expect(rail).toContain('label: "Оборудование"');
-    const changed = `import { LABEL } from "./label";\n${rail.replace('label: "Оборудование"', "label: LABEL")}`;
+    expect(rail).toContain("{t(s.label)}");
+    const changed = `import { LABEL } from "./label";\n${rail.replace("{t(s.label)}", "{LABEL}")}`;
     fs.writeFileSync(path.join(proto, "src/shell/Rail.tsx"), changed);
     fs.writeFileSync(path.join(proto, "src/shell/label.ts"), 'export const LABEL = "Надпись прототипа";\n');
     const withProto = await code([protoFiles(root, proto)]);
     expect(withProto).toContain("Надпись прототипа");
-    expect(withProto).not.toContain("Оборудование");
     // Общие файлы прототип берёт из основного
-    expect(withProto).toContain("Видов объектов");
+    expect(withProto).toContain("stage1.kinds");
     expect(await code([])).not.toContain("Надпись прототипа");
   } finally {
     fs.rmSync(proto, { recursive: true });

@@ -44,7 +44,7 @@ export async function startStand(args: string[]): Promise<Stand & { stop(): void
 
 interface TestFixtures extends Options {
   /** Стенд сброшен на набор demo, страница открыта. */
-  openApp: (hash?: string) => Promise<void>;
+  openApp: (query?: string) => Promise<void>;
 }
 export const test = base.extend<TestFixtures, { stand: Stand }>({
   ui: ["new", { option: true }],
@@ -58,14 +58,14 @@ export const test = base.extend<TestFixtures, { stand: Stand }>({
     { scope: "worker" },
   ],
   openApp: async ({ page, stand, ui }, use) => {
-    await use(async (hash = "") => {
+    await use(async (query = "") => {
       const res = await fetch(`${stand.url}/test/reset`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ fixture: "demo" }),
       });
       if (!res.ok) throw new Error(`Стенд не сбросился: ${res.status} ${await res.text()}`);
-      await page.goto(`${stand.url}/${ui === "old" ? "index.html" : "webui/dist/demo/index.html"}${hash}`);
+      await page.goto(`${stand.url}/${ui === "old" ? "index.html" : "webui/dist/e2e/index.html"}${query}`);
     });
   },
 });

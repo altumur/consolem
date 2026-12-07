@@ -13,7 +13,7 @@ export default defineConfig<Options>({
   use: { trace: "retain-on-failure", actionTimeout: 5_000 },
   projects: [
     // Старый интерфейс проверяем только в Chromium
-    { name: "old", use: { ...devices["Desktop Chrome"], ...view, ui: "old" }, testIgnore: "build/**" },
+    { name: "old", use: { ...devices["Desktop Chrome"], ...view, ui: "old" }, testIgnore: "react/**" },
     { name: "new-chromium", use: { ...devices["Desktop Chrome"], ...view, ui: "new" } },
     { name: "new-firefox", use: { ...devices["Desktop Firefox"], ...view, ui: "new" } },
     { name: "new-webkit", use: { ...devices["Desktop Safari"], ...view, ui: "new" } },

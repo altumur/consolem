@@ -12,6 +12,8 @@ const cases: [file: string, rule: string][] = [
   ["core/mutable.ts", "no-restricted-syntax"],
   ["core/dom.ts", "no-restricted-syntax"],
   ["ui/html.tsx", "no-restricted-syntax"],
+  ["ui/text.tsx", "no-restricted-syntax"],
+  ["ui/sides.tsx", "no-restricted-syntax"],
 ];
 
 const eslint = new ESLint({ cwd: root, ignore: false });

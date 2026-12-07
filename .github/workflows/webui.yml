@@ -32,4 +32,4 @@ jobs:
           HUSKY: 0
       - run: pnpm check
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
-      - run: pnpm exec playwright test
+      - run: pnpm exec vite build --mode e2e && pnpm exec playwright test

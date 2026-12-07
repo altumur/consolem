@@ -1,0 +1,12 @@
+{
+  "app.noServer": "The server did not answer",
+  "app.title": "Configurator",
+  "rail.access": "Permissions",
+  "rail.automation": "Automation",
+  "rail.export": "Export",
+  "rail.hardware": "Equipment",
+  "rail.journal": "Log",
+  "rail.options": "Options",
+  "rail.sections": "Sections",
+  "stage1.kinds": "Object kinds: {count, number}"
+}

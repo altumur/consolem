@@ -1,0 +1,12 @@
+{
+  "app.noServer": "Сервер не ответил",
+  "app.title": "Конфигуратор",
+  "rail.access": "Права",
+  "rail.automation": "Автоматизация",
+  "rail.export": "Экспорт",
+  "rail.hardware": "Оборудование",
+  "rail.journal": "Журнал",
+  "rail.options": "Опции",
+  "rail.sections": "Разделы",
+  "stage1.kinds": "Видов объектов: {count, number}"
+}

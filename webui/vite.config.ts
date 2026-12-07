@@ -10,6 +10,7 @@ const root = import.meta.dirname;
 const repo = path.resolve(root, "..");
 
 // Две сборки: demo — со встроенным сервером (Pages), console — без него, API на сервере консоли (w2c).
+// e2e — как demo, но с учебным языком: на ней идут сценарии Playwright.
 // CONSOLEM_PROTO=136 — прототип из protos/136: его файлы вместо общих.
 export default defineConfig(({ mode }) => {
   const kind = mode === "console" ? "console" : "demo";
@@ -19,6 +20,7 @@ export default defineConfig(({ mode }) => {
   return {
     base: "./",
     publicDir: false,
+    define: { __TEST_LANGUAGES__: JSON.stringify(mode === "e2e") },
     plugins: [
       protoDir ? protoFiles(root, protoDir) : undefined,
       react(),
@@ -30,7 +32,7 @@ export default defineConfig(({ mode }) => {
     // Пределы браузеров — docs/react-plan.md, раздел 4, «Где работает»
     build: {
       target: ["chrome111", "edge111", "firefox114", "safari16.4"],
-      outDir: proto ? `dist/p/${proto}` : `dist/${kind}`,
+      outDir: proto ? `dist/p/${proto}` : mode === "e2e" ? "dist/e2e" : `dist/${kind}`,
       emptyOutDir: true,
     },
     test: { include: ["src/**/*.test.{ts,tsx}", "tests/**/*.test.ts"] },
