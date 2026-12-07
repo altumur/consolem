@@ -1,0 +1,35 @@
+# Проверки новой консоли. Публикацию сайта они не держат.
+name: Проверки React
+on:
+  push:
+    branches: [main]
+    paths: ["webui/**", "api/**", "css/**", "assets/**", "tools/serve_api.mjs", ".github/workflows/webui.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: webui
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: webui
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: webui/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: webui/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        env:
+          HUSKY: 0
+      - run: pnpm check
+      - run: pnpm exec playwright install --with-deps chromium firefox webkit
+      - run: pnpm exec playwright test

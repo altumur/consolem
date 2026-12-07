@@ -10,7 +10,7 @@ export default defineConfig<Options>({
   timeout: 30_000,
   forbidOnly: !!process.env["CI"],
   reporter: "list",
-  use: { trace: "retain-on-failure" },
+  use: { trace: "retain-on-failure", actionTimeout: 5_000 },
   projects: [
     // Старый интерфейс проверяем только в Chromium
     { name: "old", use: { ...devices["Desktop Chrome"], ...view, ui: "old" }, testIgnore: "build/**" },

@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import net from "node:net";
 import path from "node:path";
-import { test as base } from "@playwright/test";
+import { test as base, type TestInfo } from "@playwright/test";
 
 export interface Options {
   /** Какой интерфейс открываем: нынешний index.html или сборку React. */
@@ -44,7 +44,7 @@ export async function startStand(args: string[]): Promise<Stand & { stop(): void
 
 interface TestFixtures extends Options {
   /** Стенд сброшен на набор demo, страница открыта. */
-  openApp(hash?: string): Promise<void>;
+  openApp: (hash?: string) => Promise<void>;
 }
 export const test = base.extend<TestFixtures, { stand: Stand }>({
   ui: ["new", { option: true }],
@@ -69,4 +69,8 @@ export const test = base.extend<TestFixtures, { stand: Stand }>({
     });
   },
 });
+/** Экран ещё не переведён: на новом сценарий обязан падать. Прошёл — Playwright скажет, и строку снимают. */
+export function notYet(info: TestInfo) {
+  info.fail(info.project.name.startsWith("new"), "экран ещё не переведён на React");
+}
 export { expect } from "@playwright/test";
