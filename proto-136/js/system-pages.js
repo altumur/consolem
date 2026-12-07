@@ -572,15 +572,23 @@ function licOwnRows(r){
 // Семейство детектора → функция ключа: правило сервера (api/BACKEND.md, «Лицензии детекторов»), контракт его не отдаёт.
 // Семейства, которого здесь нет, лицензия не касается. Кто занимает функцию, называет сервер: owners домена
 const LIC_DET_FEAT={lpr:"lpr",linecross:"videoAnalytics",abandoned:"videoAnalytics",disappeared:"videoAnalytics",crowd:"videoAnalytics",privacy:"privacyMasking"};
-const licOwnAsk=new Set();
-// Владельцев функций домена читают один раз на домен (кэш licOwn общий со страницей ключей); пришли — экран перерисован.
-// Не прочли — строки домена нет, и детектор без лицензии не считается: ложной тревоги нет
+const licOwnAsk=new Set(),licOwnAt={};
+// Владельцы меняются без действий с ключами: детектор создали, удалили, сменили семейство. Поэтому экран детекторов
+// перечитывает владельцев домена, когда прочтённым больше LIC_OWN_TTL мс; пока ответа нет, остаются прежние
+const LIC_OWN_TTL=30000;
+let licOwnPaintQ=false;
+// Ответы доменов приходят порознь — экран перерисовывается один раз за кадр
+function licOwnPaint(){if(licOwnPaintQ)return;licOwnPaintQ=true;requestAnimationFrame(()=>{licOwnPaintQ=false;licRepaintAll()})}
+// Владельцев функций домена читают раз на домен (кэш licOwn общий со страницей ключей) и снова — после LIC_OWN_TTL.
+// Имена владельцев здесь не нужны: детектору хватает uid. Не прочли — строки домена нет, и ложной тревоги нет
 function licOwnEnsure(domId){
-  if(!domId||licOwn[domId]||licOwnAsk.has(domId)||!can("listLicenses"))return;
+  if(!domId||licOwnAsk.has(domId)||!can("listLicenses"))return;
+  if(licOwn[domId]&&licOwnAt[domId]&&Date.now()-licOwnAt[domId]<LIC_OWN_TTL)return;
+  if(licOwn[domId]&&!licOwnAt[domId]){licOwnAt[domId]=Date.now();return}
   licOwnAsk.add(domId);
   const n=licLoadN;
-  API.get("/licenses",{domainId:domId}).then(r=>{if(n===licLoadN)licOwn[domId]=licOwnRows(r)},()=>{if(n===licLoadN)licOwn[domId]={}})
-    .then(licOwnNames).then(()=>{licOwnAsk.delete(domId);licRepaintAll()});
+  API.get("/licenses",{domainId:domId}).then(r=>{if(n===licLoadN){licOwn[domId]=licOwnRows(r);licOwnAt[domId]=Date.now()}},()=>{if(n===licLoadN&&!licOwn[domId])licOwn[domId]={};licOwnAt[domId]=Date.now()})
+    .then(()=>{licOwnAsk.delete(domId);licOwnPaint()});
 }
 // Функция ключа, которую занимает детектор d, и её строка в домене. null — детектор лицензии не занимает; row null — строки ещё нет
 function licDetInfo(d){
@@ -589,10 +597,11 @@ function licDetInfo(d){
   const dom=nodeDomainId(d);if(!dom)return null;
   licOwnEnsure(dom);
   const row=licOwn[dom]?.[code]||null;
-  return{code,dom,row,wait:licOwnAsk.has(dom),name:row?.name||licFeatName(code)};
+  return{code,dom,row,wait:!row&&licOwnAsk.has(dom),name:row?.name||licFeatName(code)};
 }
 // Без лицензии: в строке домена заняты все лицензии, а детектора среди владельцев нет. Список владельцев обрезан — за его границей молчим
 function licDetNo(d){
+  if(d.enabled===false)return false;
   const r=licDetInfo(d)?.row;
   return!!r&&r.cap!=null&&r.used>=r.cap&&r.total<=r.owners.length&&!r.owners.includes(d.id);
 }
@@ -1037,17 +1046,18 @@ import {cbx,CBX_MIN} from "./long-list.js";
 export {CLOUD_STUB,CLOUD_URL,cloudCard,cloudChip,cloudConnect,cloudForm,cloudOf,cloudOff,cloudProxyText,cloudSet,
   cloudSite,cloudSt,cloudTok,cloudTokKey,cloudUI,cloudUrl,cloudUrlKey,cloudUrlNorm,flashSetting,kbActName,kbBind,
   kbCapOff,kbCapStop,kbCatalog,kbDefault,kbErrText,kbFill,kbNode,kbOnKey,kbPlanRows,kbS,kbSame,kbWizFields,kbWizKind,
-  kbWizModel,kbWizNameDef,kbWizOn,kbWizRead,LIC_DET_FEAT,LIC_FEATS,LIC_KEYS,LIC_LABELS,LIC_NAMES,LIC_PRODUCTS,licBar,
-  licCard,licData,licDays,licDelKey,licDetInfo,licDetNo,licDomList,licDomRow,licDoms,licDomSig,licDomUse,licDownload,
-  licEdChip,licErrText,licFeatName,licFeatOrder,licFeatRow,licFromApi,licGoKey,licIssues,licKeyName,licKeyOf,licKeys,
-  licKeysErr,licKeysLoad,licKeysP,licKeysPSet,licKeysRetry,licKeysSt,licKeysStSet,licLimObj,licLoadKey,licLoadN,
-  licOpen,licOwn,licOwnAsk,licOwnEnsure,licOwnHtml,licOwnNames,licOwnRows,licPatchBody,licRepaint,licRepaintAll,
-  licRestore,licRmAll,licRmDom,licRmHtml,licSaveFile,licShowCams,licShownKeys,licSnap,licSnapOne,licSnapVer,
-  licStateChip,licSync,licToggle,licTot,licUI,licUndel,licWrite,licWzActivate,licWzApply,licWzDom,licWzDomQ,licWzGo,
-  licWzLim,licWzNoLim,licWzOpen,licWzPick,licWzRender,licWzReq,licWzReqAgain,licWzReqSet,licWzSerial,licWzSet,logOps,
-  logOpsLoad,lw,LW_STEPS,lwChanges,lwDomsHtml,lwKey,lwKeyHtml,lwKeyOk,lwLim,lwLimHtml,lwLimOk,lwLiveHtml,lwOffHtml,
-  lwPickHtml,lwReach,lwRevHtml,lwSame,lwSet,lwSrcs,lwSum,lwTotals,lwUnit,opActsHtml,opChain,opRedo,opRevert,
-  opRevertToast,opRoot,opRow,OPT_CUSTOM,OPT_DUR,OPT_NOTE,optAlign,optApply,optBadges,optBool,optControl,optDpAsked,
-  optDpGet,optDpLoad,optDpPatch,optDpPut,optDpQueue,optDpReady,optDpSchema,optDpSync,optDpVal,optDur,optDurText,
-  optDurUnit,optHit,opTitle,optKind,optLimitOff,optPageHits,optPaint,optReset,optResetLink,optRow,optScopeLine,
-  optSearchClear,optSet,optTargets,optText,refEventLabel,sysUI,wizKbModelSet,wizKbPortSet};
+  kbWizModel,kbWizNameDef,kbWizOn,kbWizRead,LIC_DET_FEAT,LIC_FEATS,LIC_KEYS,LIC_LABELS,LIC_NAMES,LIC_OWN_TTL,
+  LIC_PRODUCTS,licBar,licCard,licData,licDays,licDelKey,licDetInfo,licDetNo,licDomList,licDomRow,licDoms,licDomSig,
+  licDomUse,licDownload,licEdChip,licErrText,licFeatName,licFeatOrder,licFeatRow,licFromApi,licGoKey,licIssues,
+  licKeyName,licKeyOf,licKeys,licKeysErr,licKeysLoad,licKeysP,licKeysPSet,licKeysRetry,licKeysSt,licKeysStSet,
+  licLimObj,licLoadKey,licLoadN,licOpen,licOwn,licOwnAsk,licOwnAt,licOwnEnsure,licOwnHtml,licOwnNames,licOwnPaint,
+  licOwnPaintQ,licOwnRows,licPatchBody,licRepaint,licRepaintAll,licRestore,licRmAll,licRmDom,licRmHtml,licSaveFile,
+  licShowCams,licShownKeys,licSnap,licSnapOne,licSnapVer,licStateChip,licSync,licToggle,licTot,licUI,licUndel,
+  licWrite,licWzActivate,licWzApply,licWzDom,licWzDomQ,licWzGo,licWzLim,licWzNoLim,licWzOpen,licWzPick,licWzRender,
+  licWzReq,licWzReqAgain,licWzReqSet,licWzSerial,licWzSet,logOps,logOpsLoad,lw,LW_STEPS,lwChanges,lwDomsHtml,lwKey,
+  lwKeyHtml,lwKeyOk,lwLim,lwLimHtml,lwLimOk,lwLiveHtml,lwOffHtml,lwPickHtml,lwReach,lwRevHtml,lwSame,lwSet,lwSrcs,
+  lwSum,lwTotals,lwUnit,opActsHtml,opChain,opRedo,opRevert,opRevertToast,opRoot,opRow,OPT_CUSTOM,OPT_DUR,OPT_NOTE,
+  optAlign,optApply,optBadges,optBool,optControl,optDpAsked,optDpGet,optDpLoad,optDpPatch,optDpPut,optDpQueue,
+  optDpReady,optDpSchema,optDpSync,optDpVal,optDur,optDurText,optDurUnit,optHit,opTitle,optKind,optLimitOff,
+  optPageHits,optPaint,optReset,optResetLink,optRow,optScopeLine,optSearchClear,optSet,optTargets,optText,
+  refEventLabel,sysUI,wizKbModelSet,wizKbPortSet};

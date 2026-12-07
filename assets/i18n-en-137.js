@@ -7,7 +7,7 @@ Object.assign(window.I18N_EN,{
 "Правило":"Rule",
 "Когда срабатывает":"When it triggers",
 "Действие":"Action",
-"Только предупреждение":"Alert only",
+"Только предупреждение":"Warning only",
 "выключена":"off",
 "включена":"on",
 "Мало места для журналов":"Low space for logs",

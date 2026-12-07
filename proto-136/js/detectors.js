@@ -837,11 +837,13 @@ function dwLicHtml(d,no){
   return(no?`<div class="nt err" role="status" data-dw-lic-no>${i18n("Нет свободной лицензии «{функция}», поэтому детектор не работает. Чтобы детектор работал, освободить лицензию или добавить ключ.").replace("{функция}",escHtml(i18n(i.name)))}</div>`:"")
     +`<p class="dw-lic" data-dw-lic><span class="dw-lic-t"><span class="sub">${i18n("Лицензия")}</span> <b>${escHtml(i18n(i.name))}</b>${use?` · ${use}`:""}</span>${go}</p>`;
 }
-// Переход на страницу «Лицензии» домена детектора; заголовок страницы моргает (правило «Моргание при переходе по ссылке»)
+// Переход на страницу «Лицензии» домена детектора (правило «Моргание при переходе по ссылке»): моргают заголовок,
+// пункт «Лицензии» меню опций и карточка ключа домена (licGoKey прокручивает к ней)
 function dwLicGo(id){
   const d=detNodeOf(id);if(!d)return;
-  licGoAll(nodeDomainId(d));
-  if(licPageOn())accFlash(()=>[document.querySelector("#main .hd h1")].filter(Boolean));
+  const dom=nodeDomainId(d),key=LIC_KEYS.find(k=>k.api.domainIds.includes(dom));
+  licGoAll(dom,key?.id);
+  if(licPageOn())accFlash(()=>[...document.querySelectorAll('#main .hd h1, [data-go="opt:lic"]')]);
 }
 // ── План и «Применить»: как у карточки объекта (cardFootHtml → cardPlanOpen → очередь) ──
 const DW_DIR_RU={ab:"A → B",ba:"B → A",both:"В обе стороны"};
@@ -1730,7 +1732,7 @@ import {licGoAll,licPageOn} from "./server-props.js";
 import {ruleIdxDrop} from "./rules.js";
 import {accFlash} from "./access-roles.js";
 import {optVal,SETTINGS} from "./access-groups.js";
-import {licDetInfo,licDetNo,licTot,optText} from "./system-pages.js";
+import {LIC_KEYS,licDetInfo,licDetNo,licTot,optText} from "./system-pages.js";
 import {combo,COMBO_MAX,comboRender} from "./combo.js";
 import {openW} from "./add-wizard.js";
 import {paint} from "./paint.js";

@@ -667,9 +667,9 @@ function licExpText(L){
 // Нераспределённый сервер и вкладки среза «Хранилища» — экраны ядра (cardCoreView): их рисуют tabsForHand и formBase
 // ── Самодиагностика сервера: служба и её правила (vms.server/1 1.8, пункт A34) ──
 // Выключатель selfDiag идёт черновиком (srvSdDraft) и шагом операции: правка свойства без отдельной команды. Правила
-// selfDiagRules встроены в службу, только чтение: таблица «Правило, Когда срабатывает, Действие». Нет поля — блока нет.
+// selfDiagRules встроены в службу, только чтение: таблица «Правило, Когда срабатывает, Действие». Поля нет в виде или система его не умеет — блока нет; нет значения — служба включена.
 const srvSdDraft=new Map();   // uid сервера → включена ли служба; ждёт «Применить»
-function srvSdHas(n){return"selfDiag" in kindProps(nodeKind(n))&&srvProp(n,"selfDiag")!==undefined}
+function srvSdHas(n){return"selfDiag" in kindProps(nodeKind(n))&&!nodeFieldOff(n,"selfDiag")}
 function srvSdSaved(n){return srvProp(n,"selfDiag")!==false}
 function srvSdOn(n){return srvSdDraft.has(n.id)?srvSdDraft.get(n.id):srvSdSaved(n)}
 function srvSdSet(id){
