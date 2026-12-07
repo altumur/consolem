@@ -85,7 +85,7 @@
  "changes": [
   {
    "version": "1.3",
-   "what": "Пункт F112. Команда `replicateFrom` видов `archive.local`, `archive.network`, `archive.cloud`: необязательные параметры `heldOnly` (boolean, default false, «Только удержанные записи») и `depthSec` (60..604800, «Глубина проверки»: окно от начала самой старой записи источника; вместе с `from`/`to` — 422 VALIDATION_FAILED, reason withPeriod), в результате — `holds` (сколько удержаний скопировано). Копия удержания — состояние `pushed` с `archiveId` цели в `Hold.states`. Без новых параметров команда работает как раньше. Свойства и типы не менялись"
+   "what": "Пункт F112. Команда `replicateFrom` видов `archive.local`, `archive.network`, `archive.cloud`: необязательные параметры `heldOnly` (boolean, default false, «Только удержанные записи») и `depthSec` (60..604800, «Глубина проверки»: окно от начала самой старой записи источника; вместе с `from`/`to` — 422 VALIDATION_FAILED, reason withPeriod), в результате — `copiedHolds` (сколько удержаний скопировано). Копия удержания — состояние `pushed` с `archiveId` цели в `Hold.states`. Без новых параметров команда работает как раньше. Свойства и типы не менялись"
   },
   {
    "version": "1.2",
