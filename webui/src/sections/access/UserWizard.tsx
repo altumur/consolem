@@ -95,7 +95,7 @@ export function UserFields({
               type="number"
               min={0}
               max={99}
-              label={t("access.sessionsWeb")}
+              label={t("access.limitWeb")}
               value={value.web}
               onChange={(web) => onChange({ web })}
             />
@@ -103,7 +103,7 @@ export function UserFields({
               type="number"
               min={0}
               max={99}
-              label={t("access.sessionsMobile")}
+              label={t("access.limitMobile")}
               value={value.mobile}
               onChange={(mobile) => onChange({ mobile })}
             />

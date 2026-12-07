@@ -135,14 +135,13 @@ function WillDo({ rows }: { rows: readonly ImportRow[] }) {
   return (
     <>
       <ul className="acc-impact">
-        {list.map(
-          (text) =>
-            text && (
-              <li key={text} className="good">
-                {text}
-              </li>
-            ),
-        )}
+        {list
+          .filter((text) => typeof text === "string")
+          .map((text) => (
+            <li key={text} className="good">
+              {text}
+            </li>
+          ))}
       </ul>
       {n("skip") + n("err") > 0 && (
         <p className="sub">{t("access.import.left", { skipped: n("skip"), bad: n("err") })}</p>

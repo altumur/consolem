@@ -91,7 +91,7 @@ export function RolePage({ role }: { role: AccessRole }) {
         },
         { id: "history", label: t("access.history") },
       ]}
-      actions={<RoleActions />}
+      actions={<RoleActions roleId={role.id} />}
     >
       {unr && <div className="nt">{t("access.builtInNote")}</div>}
       {own && !unr && <div className="nt">{t("access.ownRoleNote")}</div>}

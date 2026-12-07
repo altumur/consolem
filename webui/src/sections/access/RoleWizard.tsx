@@ -117,13 +117,15 @@ function RoleStep({ role, base, error, onChange, onBase }: StepProps) {
   const { state } = useAccess();
   return (
     <>
-      <TextField
-        label={t("access.roleName")}
-        value={role.name}
-        error={error}
-        placeholder={t("access.roleNameHint")}
-        onChange={(name) => onChange({ name })}
-      />
+      <div className="acc-wz-f">
+        <TextField
+          label={t("access.roleName")}
+          value={role.name}
+          error={error}
+          placeholder={t("access.roleNameHint")}
+          onChange={(name) => onChange({ name })}
+        />
+      </div>
       <Labeled label={t("access.basedOn")}>
         {(id) => (
           <select id={id} value={base} onChange={(e) => onBase(e.target.value)}>
@@ -146,7 +148,9 @@ function RoleStep({ role, base, error, onChange, onBase }: StepProps) {
         )}
       </Labeled>
       <p className="acc-hint">{t("access.basedOnHint")}</p>
-      <TextField label={t("access.comment")} value={role.comment} onChange={(comment) => onChange({ comment })} />
+      <div className="acc-wz-f">
+        <TextField label={t("access.comment")} value={role.comment} onChange={(comment) => onChange({ comment })} />
+      </div>
       {feature("accessLoginSchedule") && (
         <>
           <Labeled label={t("access.loginSchedule")}>

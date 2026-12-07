@@ -66,14 +66,14 @@ export function RolesPage() {
 }
 
 /** «Сравнить роли» и «Новая роль». */
-export function RoleActions() {
+export function RoleActions({ roleId }: { roleId?: string }) {
   const t = useT();
   const go = useGo();
   const { can } = useSystem();
   const [adding, setAdding] = useState(false);
   return (
     <>
-      <Button small onClick={() => go("cmp")}>
+      <Button small onClick={() => go("cmp", roleId)}>
         {t("access.compare")}
       </Button>
       {can("applyAccess") && (

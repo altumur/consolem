@@ -38,7 +38,7 @@ function RoleMenu({ role, area }: { role: AccessRole; area: ReactElement }) {
         ];
   const items: MenuEntry[] = [
     { id: "open", label: t("access.open"), onPick: () => go(`role:${role.id}`) },
-    { id: "compare", label: t("access.compare"), onPick: () => go("cmp") },
+    { id: "compare", label: t("access.compare"), onPick: () => go("cmp", role.id) },
     ...remove,
   ];
   return (

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useDomainChoice } from "../../core/domain/domain";
 import { useT } from "../../core/i18n/I18n";
+import { useNav } from "../../core/nav/nav";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useAccess } from "./AccessProvider";
 import { byDefault } from "./levels";
@@ -23,7 +24,8 @@ export function ComparePage() {
   const { state } = useAccess();
   const [picked, setPicked] = useState<readonly string[]>([]);
   const [only, setOnly] = useState(false);
-  const a = roleOf(state, picked[0] ?? "") ?? state.roles[0];
+  const from = useNav((s) => s.place.tab);
+  const a = roleOf(state, picked[0] ?? from ?? "") ?? state.roles[0];
   const free = state.roles.filter((r) => r.id !== a?.id);
   const b = free.find((r) => r.id === picked[1]) ?? free[0];
   const choice = (role: AccessRole | undefined, at: 0 | 1) => (
@@ -141,7 +143,7 @@ function useLines(a: AccessRole, b: AccessRole): Line[] {
     Object.entries(levels)
       .map(([cls, level]) => `${words.cls(cls)}: ${words.level(cls, level)}`)
       .join(" · ") || "—";
-  const common = t("access.cmp.globals");
+  const common = t("access.cmp.common");
   const level = (r: AccessRole, key: string) => (r.global as unknown as Record<string, string>)[key] ?? "";
   const depth = (r: AccessRole) =>
     r.global.depth ? t("access.days", { n: Math.round(r.global.depth / 24) }) : t("access.noLimit");

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useIntl } from "react-intl";
 import { syncCatalog } from "../../core/api/gen/contract";
@@ -8,7 +9,7 @@ import { Button } from "../../ui/Button";
 import { toast } from "../../ui/toasts";
 import { ACCESS } from "./data";
 import { useAccess } from "./AccessProvider";
-import { catalogOf } from "./model";
+import { catalogOf, groupOf } from "./model";
 
 interface Props {
   status: string;
@@ -47,6 +48,7 @@ export function useSyncAgo() {
 
 /** Запуск синхронизации: каталога целиком или одной группы. */
 export function useSync(catalogId: string, groupId: string | null = null) {
+  const t = useT();
   const problemText = useProblemText();
   const client = useQueryClient();
   const { can } = useSystem();
@@ -58,7 +60,23 @@ export function useSync(catalogId: string, groupId: string | null = null) {
   });
   // Каталога из черновика на сервере ещё нет
   const known = !!catalogOf(server, catalogId) && (!groupId || server.groups.some((g) => g.id === groupId));
-  return { can: can("syncCatalog") && known, busy: run.isPending, run: () => run.mutate() };
+  const group = groupOf(server, groupId ?? "");
+  const name = group?.name ?? catalogOf(server, catalogId)?.name ?? "";
+  const status = group ? group.source?.status : catalogOf(server, catalogId)?.status;
+  const started = useRef<"asked" | "run" | null>(null);
+  // Итог приходит изменением прав: сначала «идёт», потом конец
+  useEffect(() => {
+    if (status === "run" && started.current) started.current = "run";
+    else if (started.current === "run") {
+      started.current = null;
+      if (status === "ok") toast(t("access.syncDone", { name }));
+    }
+  }, [status, name, t]);
+  const start = () => {
+    started.current = "asked";
+    run.mutate();
+  };
+  return { can: can("syncCatalog") && known, busy: run.isPending, run: start };
 }
 export function SyncButton({ catalogId, groupId, status }: { catalogId: string; groupId?: string; status: string }) {
   const t = useT();
