@@ -1,7 +1,7 @@
 <!-- Собрано tools/build_api.py из api/profiles/vms.domain.export.json — руками не править -->
 # `vms.domain.export/1` — Опции домена: шаблон экспорта
 
-Версия 1.1 · ведёт: mockup · смотрят правку: w2c, ngp
+Версия 1.1 · ведёт: mockup · смотрят правку: ngp
 
 Использует: —
 

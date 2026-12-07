@@ -1,7 +1,7 @@
 <!-- Собрано tools/build_api.py из api/profiles/vms.subdetector.json — руками не править -->
 # `vms.subdetector/1` — Поддетектор
 
-Версия 1.4 · ведёт: mockup · смотрят правку: w2c, ngp
+Версия 1.4 · ведёт: mockup · смотрят правку: ngp
 
 Использует: —
 

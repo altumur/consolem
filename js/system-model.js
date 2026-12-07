@@ -524,7 +524,7 @@ function ruleRefCovers(ref,id,dt){
 // (ждать, ждать событие…) — свой шаг без устройства, и выполняется только выбранная ветка, остальные — строкой серым.
 // Шаг: {label,ref,ai (путь пункта строкой),act,st,why,note,depth,ctl (не действие: в итог не считается)}.
 // o: {src, watch, only (Set путей действий), flaky(ai), vars (подстановки в тексты), br ({путь:исход шага}), i, test, via, endAt, chain (номер правила в цепочке)}.
-// Тексты с переменными: {камера} {устройство} {событие} {время} {правило}. Неизвестная — ошибка правила.
+// Тексты с переменными: {камера} {устройство} {событие} {время} {правило}. Неизвестная — ошибка правила, если система объявила каталог.
 const TPL_VARS=["камера","устройство","событие","время","правило"];
 // Переменные каталога reference.templateVars (с 0.45.0) тоже известны; переменная с checks (с 0.64.0) — только в ветках
 // «если да» и «если нет» шага check с этой проверкой: chk — коды проверок над полем (ruleChecksAbove)
@@ -533,7 +533,8 @@ function ruleTplNames(chk){return TPL_VARS.concat(ruleTplCat().filter(v=>!v.chec
 // Переменные итога проверки для меню «{…}»: только те, что есть в этом месте
 function ruleTplCheckVars(chk){return ruleTplCat().filter(v=>v.checks&&v.checks.some(w=>(chk||[]).includes(w)))}
 function ruleTplFill(s,v){return String(s??"").replace(/\{([^{}]+)\}/g,(m,k)=>Object.hasOwn(v,k)&&v[k]!==undefined?v[k]:m)}
-function ruleTplUnknown(s,chk){const k=ruleTplNames(chk);return[...String(s??"").matchAll(/\{([^{}]+)\}/g)].map(m=>m[1]).filter(x=>!k.includes(x.split("@")[0]))}
+// Система не объявила каталог (templateVars) — имена не проверяются (с 0.68.0)
+function ruleTplUnknown(s,chk){if(!(REF_LAST&&REF_LAST.templateVars))return[];const k=ruleTplNames(chk);return[...String(s??"").matchAll(/\{([^{}]+)\}/g)].map(m=>m[1]).filter(x=>!k.includes(x.split("@")[0]))}
 // Коды проверок шагов check, в чьих ветках лежит пункт по пути path ("0.yes.1" или [0,"yes",1])
 function ruleChecksAbove(r,path){
   path=ruleParsePath(path);const out=[];let l=r.then;

@@ -1,7 +1,7 @@
 <!-- Собрано tools/build_api.py из api/profiles/vms.domain.storage.json — руками не править -->
 # `vms.domain.storage/1` — Опции домена: хранение данных
 
-Версия 1.1 · ведёт: mockup · смотрят правку: w2c, ngp
+Версия 1.1 · ведёт: mockup · смотрят правку: ngp
 
 Использует: —
 
