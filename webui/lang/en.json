@@ -1,6 +1,6 @@
 {
-  "app.noServer": "The server did not answer",
   "app.title": "Configurator",
+  "common.retry": "Retry",
   "problem.ADDRESS_TAKEN": "A server with this address already exists",
   "problem.BUILTIN": "Built-in items cannot be changed",
   "problem.BUSY": "the console runs a bulk operation on this object",
@@ -54,6 +54,5 @@
   "rail.hardware": "Equipment",
   "rail.journal": "Log",
   "rail.options": "Options",
-  "rail.sections": "Sections",
-  "stage1.kinds": "Object kinds: {count, number}"
+  "rail.sections": "Sections"
 }

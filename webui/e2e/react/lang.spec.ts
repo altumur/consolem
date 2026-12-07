@@ -10,7 +10,7 @@ test("учебный язык справа налево: рельс справа
   await openApp("?lang=ar-XB");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.getByRole("tab").first()).toHaveText(/^[א-ת]+$/);
-  await expect(page.getByRole("status")).toHaveText(/^Object kinds: \d+$/);
+  await expect(page.getByRole("navigation", { name: "Sections", exact: true })).toBeVisible();
   const rail = await page.getByRole("navigation").boundingBox();
   expect(rail && rail.x).toBeGreaterThan(700);
 });

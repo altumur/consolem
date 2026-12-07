@@ -329,8 +329,8 @@ webui/protos/136/src/cards/vms.camera/VideoTab.tsx
 
 | № | Что | Откуда | Чем доказываем |
 |---|---|---|---|
-| 2.1 | Клиент, ошибки, `401`, `If-Match`, повтор без двойного действия | `api/client.js`, `js/schema-forms.js` (`problemText`) | тесты: 401, 412, 422, обрыв сети |
-| 2.2 | Виды, профили, возможности | `js/data-kinds.js`, `js/system-model.js` | наборы `demo`, `one-domain`, `agents` |
+| 2.1 ✔ | Клиент, ошибки, `401`, `If-Match`, повтор без двойного действия | `api/client.js`, `js/schema-forms.js` (`problemText`) | тесты: 401, 412, 422, обрыв сети |
+| 2.2 ✔ | Виды, профили, возможности | `js/data-kinds.js`, `js/system-model.js` | наборы `demo`, `one-domain`, `agents` |
 | 2.3 | Кэш объектов и поток | `js/data-kinds.js`, `js/schema-forms.js` (`apiOnEvent`) | чужая правка видна; 100 событий — одно обновление |
 | 2.4 | Адрес и история | `js/shell.js`, `js/net-poll.js`, `js/nav-toasts.js` | прежние ссылки `#node=…&tab=…`, `#log`, `#learn` открывают то же |
 | 2.5 | Общие компоненты и их страница-витрина | `docs/design-rules.md`, `js/long-list.js`, `js/pager.js` | Storybook: снимки в двух темах и в обоих направлениях письма, работа с клавиатуры |
@@ -467,4 +467,6 @@ webui/protos/136/src/cards/vms.camera/VideoTab.tsx
 
 ## 10. Найдено в старом макете, решить после перевода
 
-Пока пусто. Формат: экран — что не так — как перенесли.
+- Система без `sections` и `layouts` (контракт до 0.32.0): старая консоль её понимает, новая — нет, эти поля обязательны.
+
+Формат: экран — что не так — как перенесли.

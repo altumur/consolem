@@ -1,0 +1,130 @@
+import type { InfiniteData, QueryClient } from "@tanstack/react-query";
+import type { GetTreeChildren200, StreamMessage, TreeNode, Unit } from "../api/gen/contract.schemas";
+import { branchKey, unitKey } from "./queries";
+
+interface Options {
+  client: QueryClient;
+  /** Объекты по uid, не больше idsMax за раз */
+  readUnits: (uids: string[]) => Promise<Unit[]>;
+  idsMax: number;
+  /** Сколько копим события, мс */
+  delay?: number;
+}
+type Branch = InfiniteData<GetTreeChildren200, string | null>;
+
+/** События потока → кэш объектов и дерева. Сотни событий за раз — одно обновление (правило 5). */
+export function createLiveUpdates({ client, readUnits, idsMax, delay = 100 }: Options) {
+  let queue: StreamMessage[] = [];
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  function push(m: StreamMessage) {
+    queue.push(m);
+    timer ??= setTimeout(() => {
+      timer = null;
+      const batch = queue;
+      queue = [];
+      void apply(batch);
+    }, delay);
+  }
+
+  async function apply(batch: StreamMessage[]) {
+    if (batch.some((m) => m.type === "stream.reset" || m.type === "test.reset")) {
+      reload();
+      return;
+    }
+    if (batch.some((m) => m.type === "kinds.changed")) void client.invalidateQueries({ queryKey: ["kinds"] });
+
+    const branches = new Map<string, readonly unknown[]>();
+    const changed = new Map<string, StreamMessage>();
+    for (const m of batch) {
+      if (m.type === "tree.changed")
+        for (const id of m.parentIds ?? []) {
+          const key = branchKey(m.layout ?? "", id);
+          branches.set(key.join("|"), key);
+        }
+      if (m.type === "entity.changed" && m.entityId) changed.set(m.entityId, m);
+      if (m.type === "entity.deleted" && m.entityId) void client.invalidateQueries({ queryKey: unitKey(m.entityId) });
+    }
+    for (const queryKey of branches.values()) void client.invalidateQueries({ queryKey, exact: true });
+
+    for (const [uid, m] of changed) {
+      const open = client.getQueryData<Unit>(unitKey(uid));
+      // Своя правка уже пришла ответом; событие состояния версию не меняет
+      if (open && (open.version !== m.version || m.payload?.["status"]))
+        void client.invalidateQueries({ queryKey: unitKey(uid) });
+    }
+    await refreshRows([...changed.keys()]);
+  }
+
+  // Строки дерева: одно чтение и одна запись в кэш на пачку событий
+  async function refreshRows(uids: string[]) {
+    const shown = shownIn(branchesOf(client));
+    const ids = uids.filter((uid) => shown.has(uid));
+    for (let i = 0; i < ids.length; i += idsMax) {
+      let units: Unit[];
+      try {
+        units = await readUnits(ids.slice(i, i + idsMax));
+      } catch {
+        // Не прочитали — строки останутся прежними до следующего события
+        return;
+      }
+      const byUid = new Map(units.map((u) => [u.uid, u]));
+      client.setQueriesData<Branch>({ queryKey: ["tree"] }, (branch) => branch && withUnits(branch, byUid));
+    }
+  }
+
+  /** Поток потерян: перечитать открытое. Остальное прочитается, когда понадобится. */
+  function reload() {
+    void client.invalidateQueries();
+  }
+
+  return {
+    push,
+    reload,
+    stop() {
+      if (timer) clearTimeout(timer);
+    },
+  };
+}
+
+function branchesOf(client: QueryClient): Branch[] {
+  return client.getQueriesData<Branch>({ queryKey: ["tree"] }).flatMap(([, branch]) => branch ?? []);
+}
+
+function shownIn(branches: Branch[]): Set<string> {
+  return new Set(branches.flatMap((b) => b.pages.flatMap((p) => p.items.map((n) => n.id))));
+}
+
+/** Ветка с новыми данными объектов; ничего не изменилось — та же ссылка, строки не перерисуются. */
+export function withUnits(branch: Branch, units: ReadonlyMap<string, Unit>): Branch {
+  const has = (page: GetTreeChildren200) => page.items.some((n) => units.has(n.id));
+  if (!branch.pages.some(has)) return branch;
+  const pages = branch.pages.map((page) =>
+    has(page) ? { ...page, items: page.items.map((n) => withUnit(n, units.get(n.id))) } : page,
+  );
+  return { ...branch, pages };
+}
+
+function withUnit(node: TreeNode, unit: Unit | undefined): TreeNode {
+  if (!unit || !node.unit) return node;
+  const { uid, kind, name, version, status, properties } = unit;
+  // Какие свойства несёт строка, решил сервер: обновляем только их
+  const brief = Object.fromEntries(
+    Object.entries(node.unit.brief ?? {}).map(([key, value]) => [key, key in properties ? properties[key] : value]),
+  );
+  const { fault, licenseExceeded } = (status?.observed ?? {}) as { fault?: string; licenseExceeded?: true };
+  const observed = { ...(fault && { fault }), ...(licenseExceeded && { licenseExceeded }) };
+  return {
+    ...node,
+    name,
+    unit: {
+      ...node.unit,
+      uid,
+      kind,
+      name,
+      version,
+      brief,
+      status: { ...(status?.link && { link: status.link }), observed },
+    },
+  };
+}

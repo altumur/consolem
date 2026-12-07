@@ -5,7 +5,6 @@ import type { Page } from "@playwright/test";
 const dist = path.resolve(import.meta.dirname, "../../dist");
 
 async function readsKinds(page: Page) {
-  await expect(page.getByRole("status")).toHaveText(/Видов объектов: [1-9]\d*/);
   await expect(page.getByRole("tab", { name: "Оборудование" })).toBeVisible();
 }
 

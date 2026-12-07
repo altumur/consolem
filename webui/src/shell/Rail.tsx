@@ -1,31 +1,52 @@
 import { useT } from "../core/i18n/I18n";
 import type { MessageKey } from "../core/i18n/languages";
+import { useText } from "../core/i18n/useText";
+import type { App, AppId, KnownApp } from "../core/kinds/system";
 import { Icon, type IconName } from "../ui/Icon";
 
-// Пустой рельс этапа 1: разделы по возможностям системы и переходы — шаг 2.6 плана
-const SECTIONS: { id: string; label: MessageKey; icon: IconName }[] = [
-  { id: "hw", label: "rail.hardware", icon: "monitor" },
-  { id: "rules", label: "rail.automation", icon: "zap" },
-  { id: "acc", label: "rail.access", icon: "user" },
-  { id: "sys", label: "rail.options", icon: "settings" },
-  { id: "exp", label: "rail.export", icon: "download" },
-  { id: "log", label: "rail.journal", icon: "list" },
-];
+const KNOWN: Record<KnownApp, { label: MessageKey; icon: IconName }> = {
+  hw: { label: "rail.hardware", icon: "monitor" },
+  rules: { label: "rail.automation", icon: "zap" },
+  acc: { label: "rail.access", icon: "user" },
+  sys: { label: "rail.options", icon: "settings" },
+  exp: { label: "rail.export", icon: "download" },
+  log: { label: "rail.journal", icon: "list" },
+};
+const isKnown = (id: string): id is KnownApp => id in KNOWN;
 
-export function Rail() {
+interface Props {
+  apps: App[];
+  current: string;
+  onOpen: (id: AppId) => void;
+}
+export function Rail({ apps, current, onOpen }: Props) {
   const t = useT();
+  const text = useText();
   return (
     <nav className="rail" id="rail" aria-label={t("rail.sections")}>
       <div className="rail-logo" role="img" aria-label="AxxonSoft" />
       <div className="rail-tabs" role="tablist" aria-label={t("rail.sections")}>
-        {SECTIONS.map((s, i) => (
-          <button key={s.id} type="button" className={i === 0 ? "asw on" : "asw"} role="tab" aria-selected={i === 0}>
-            <span className="ici">
-              <Icon name={s.icon} size={20} />
-            </span>
-            <span className="asw-lb">{t(s.label)}</span>
-          </button>
-        ))}
+        {apps.map(({ id, label }) => {
+          const known = isKnown(id) ? KNOWN[id] : null;
+          const on = id === current;
+          return (
+            <button
+              key={id}
+              type="button"
+              className={on ? "asw on" : "asw"}
+              role="tab"
+              aria-selected={on}
+              onClick={() => {
+                onOpen(id);
+              }}
+            >
+              <span className="ici">
+                <Icon name={known?.icon ?? "list"} size={20} />
+              </span>
+              <span className="asw-lb">{text(label) || (known ? t(known.label) : id)}</span>
+            </button>
+          );
+        })}
       </div>
     </nav>
   );

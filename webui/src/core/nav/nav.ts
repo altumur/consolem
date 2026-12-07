@@ -1,0 +1,50 @@
+import { useStore } from "zustand";
+import { createStore, type StoreApi } from "zustand/vanilla";
+import { jump, visit, type Trail } from "./history";
+import { parseLink, type Place } from "./link";
+
+interface NavState extends Trail {
+  place: Place;
+  /** Номер перехода по ссылке: сменился — место, куда пришли, моргает */
+  flash: number;
+  go: (place: Place, how?: { link?: boolean }) => void;
+  /** Шаг по истории: −1 — назад */
+  step: (by: number) => void;
+}
+
+export type Nav = StoreApi<NavState>;
+
+/** История переходов. Ходит через history браузера: его кнопки и Alt+←/→ делают то же. Адрес страницы не меняется. */
+export function createNav(win: Pick<Window, "history" | "location" | "addEventListener">): Nav {
+  const start = parseLink(win.location.hash) ?? { app: "hw" };
+  const store = createStore<NavState>((set, get) => ({
+    ...visit({ steps: [], pos: -1 }, start),
+    place: start,
+    flash: 0,
+    go(place, how) {
+      const before = get();
+      const trail = visit(before, place, how?.link);
+      set({ ...trail, place, ...(how?.link && { flash: before.flash + 1 }) });
+      if (trail.steps.length !== before.steps.length || trail.pos !== before.pos)
+        win.history.pushState({ nav: trail.pos }, "");
+    },
+    step(by) {
+      const to = get().pos + by;
+      if (by && get().steps[to]) win.history.go(by);
+    },
+  }));
+  win.history.replaceState({ nav: 0 }, "");
+  win.addEventListener("popstate", (e) => {
+    const state: unknown = e.state;
+    const pos = typeof state === "object" && state && "nav" in state ? Number(state.nav) : NaN;
+    const trail = jump(store.getState(), pos);
+    const step = trail.steps[trail.pos];
+    if (step) store.setState({ ...trail, place: step.place });
+  });
+  return store;
+}
+
+export const nav = createNav(window);
+export function useNav<T>(pick: (state: NavState) => T): T {
+  return useStore(nav, pick);
+}

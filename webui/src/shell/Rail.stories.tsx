@@ -4,4 +4,11 @@ import { Rail } from "./Rail";
 const meta: Meta<typeof Rail> = { title: "shell/Рельс", component: Rail };
 export default meta;
 
-export const Default: StoryObj<typeof Rail> = { name: "Обычный" };
+export const Default: StoryObj<typeof Rail> = {
+  name: "Обычный",
+  args: {
+    apps: [{ id: "hw" }, { id: "rules" }, { id: "acc" }, { id: "sys" }, { id: "exp" }, { id: "log" }],
+    current: "hw",
+    onOpen: () => undefined,
+  },
+};

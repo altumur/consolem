@@ -1,3 +1,4 @@
+import type { Subscribe } from "./liveStream";
 import type { Raw } from "./request";
 import { apiStatus } from "./status";
 
@@ -6,6 +7,7 @@ import { apiStatus } from "./status";
 
 interface ApiClient {
   raw: Raw;
+  subscribe: Subscribe;
 }
 interface ClientOptions {
   baseUrl?: string;

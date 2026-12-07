@@ -1,6 +1,6 @@
 {
-  "app.noServer": "Сервер не ответил",
   "app.title": "Конфигуратор",
+  "common.retry": "Повторить",
   "problem.ADDRESS_TAKEN": "Сервер с таким адресом уже есть",
   "problem.BUILTIN": "Встроенное не меняется",
   "problem.BUSY": "консоль выполняет групповую операцию над объектом",
@@ -54,6 +54,5 @@
   "rail.hardware": "Оборудование",
   "rail.journal": "Журнал",
   "rail.options": "Опции",
-  "rail.sections": "Разделы",
-  "stage1.kinds": "Видов объектов: {count, number}"
+  "rail.sections": "Разделы"
 }

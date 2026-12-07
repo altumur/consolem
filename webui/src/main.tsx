@@ -5,10 +5,14 @@ import "../../css/app.css";
 import "../../assets/one-psim/bridge.css";
 import { App } from "./shell/App";
 
+// Чтение свежее, пока поток не скажет иного; повторяет только запуск бэкенда (core/api/request.ts)
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { staleTime: Infinity, retry: false, refetchOnWindowFocus: false } },
+});
 const root = document.getElementById("root");
 if (!root) throw new Error("Нет #root в index.html");
 createRoot(root).render(
   <StrictMode>
-    <App queryClient={new QueryClient()} lang={new URLSearchParams(location.search).get("lang")} />
+    <App queryClient={queryClient} lang={new URLSearchParams(location.search).get("lang")} />
   </StrictMode>,
 );
