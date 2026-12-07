@@ -348,11 +348,11 @@
   },
   "selfDiag": {
    "schema": {
-    "type": "boolean"
+    "type": "boolean",
+    "default": true
    },
    "meaning": "«Самодиагностика»: служба самодиагностики сервера включена. Нет поля — включена. Выключенная служба не выполняет действия правил `selfDiagRules`. Правка перезапускать сервер не требует. Пункт A34",
-   "since": "1.8",
-   "absent": "unsupported"
+   "since": "1.8"
   },
   "selfDiagRules": {
    "schema": {
