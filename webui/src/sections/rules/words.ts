@@ -141,6 +141,8 @@ export function useRuleWords(contents: readonly RuleContent[]) {
 
   const condition = (c: RuleCondition): string => {
     if (c.kind === "time") return t("rules.cond.timeText", { name: schedule(c.scheduleId) });
+    // Условие режима устарело: в редакторе его нет, в старых запусках и версиях оно встречается
+    if (c.kind === "mode") return t("rules.cond.mode");
     const key = `rules.cond.${c.kind}.${c.value === false ? "no" : "yes"}`;
     return `${word(key, c.kind)} · ${target(c.target)}`;
   };

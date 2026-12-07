@@ -96,7 +96,7 @@ export function RuleRow({ rule, fires, now, q, title }: Props) {
   const pending = usePending(rule.id);
   const menu = useRuleMenu(rule, now);
   const muted = isMuted(rule, now);
-  const idle = !rule.enabled || muted || rule.status?.state === "off";
+  const idle = muted || (rule.enabled && rule.status?.state === "off");
   const current = page.type === "rule" && page.id === rule.id;
   const last = fires?.[0];
   const openRule = () => open({ type: "rule", id: rule.id });

@@ -30,8 +30,13 @@ export function ModesPage() {
     const fresh = { id: crypto.randomUUID(), name: label, scheduleId: null, color, off: { all: false, ruleIds: [] } };
     void save([...modes, fresh], t("rules.mode.added", { name: label }));
   };
-  const until = current?.source === "manual" && current.until ? new Date(current.until) : null;
-  const nowText = until ? t("rules.mode.manualUntil", { at: until, by: current?.by ?? "" }) : "";
+  const change = current?.until ? new Date(current.until) : null;
+  const until = current?.source === "manual" ? change : null;
+  const nowText = until
+    ? t("rules.mode.manualUntil", { at: until, by: current?.by ?? "" })
+    : change
+      ? t("rules.mode.scheduleUntil", { at: change })
+      : t("rules.mode.bySchedule");
   const back = current?.source === "manual" && can("setModeCurrent") && (
     <button type="button" className="lk lk-act" onClick={() => void toSchedule()}>
       {t("rules.mode.toSchedule")}
@@ -41,7 +46,7 @@ export function ModesPage() {
     (current?.modeId ?? null) === id ? (
       <>
         <span className="um-on">{t("rules.mode.on")}</span>
-        {nowText && <div className="sub">{nowText}</div>}
+        <div className="sub">{nowText}</div>
         {back}
       </>
     ) : (
@@ -59,8 +64,7 @@ export function ModesPage() {
           <div className="cb mode-now">
             <span className="sch-sw lg" style={{ background: mode?.color ?? "var(--mu)" }} />
             <span>
-              {t("rules.mode.now")} <b>{name(current?.modeId)}</b>{" "}
-              {nowText && <span className="sub">{`(${nowText})`}</span>}{" "}
+              {t("rules.mode.now")} <b>{name(current?.modeId)}</b> <span className="sub">{`(${nowText})`}</span>.{" "}
               {t("rules.mode.nowOff", { is: mode ? "yes" : "no", n: offRules(mode).length })}{" "}
               {until &&
                 t("rules.mode.after", {
@@ -69,6 +73,11 @@ export function ModesPage() {
                 })}
             </span>
             {back}
+            {mode && can("setModeCurrent") && (
+              <Button small onClick={() => setTurning(null)}>
+                {t("rules.mode.usualPick")}
+              </Button>
+            )}
           </div>
         </div>
         <Card

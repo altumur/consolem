@@ -66,7 +66,7 @@ const act = (action: string, params: Record<string, unknown> = {}, fromEvent = f
   target: fromEvent ? FROM_EVENT : null,
   params,
 });
-const pulse = (pulseMs: number) => act("output", { state: "pulse", pulseMs });
+const pulse = (pulseMs: number) => act("output", { state: true, pulseMs });
 
 // Устройства пустые: их выбирают в карточке, где видно, что подходит
 const MAKE: Record<Id, Make> = {
@@ -79,7 +79,7 @@ const MAKE: Record<Id, Make> = {
   night: ({ on, night }) => ({
     triggers: [on("motion")],
     conditions: night,
-    steps: [act("record", { duration: "time", minutes: 10 }, true), pulse(1000)],
+    steps: [act("record", { duration: "min", minutes: 10 }, true), pulse(1000)],
   }),
   line: ({ on }) => ({
     triggers: [on("linecross")],
@@ -88,7 +88,7 @@ const MAKE: Record<Id, Make> = {
   plate: ({ on }) => ({ triggers: [on("plate.list", { presence: "yes" })], steps: [pulse(3000)] }),
   aclose: ({ on }) => ({ triggers: [on("alarm.closed")], steps: [act("preset", {}, true)] }),
   aconf: ({ on, mail }) => ({ triggers: [on("alarm.confirmed")], steps: [mail("aconf", true)] }),
-  lost: ({ on }) => ({ triggers: [on("silent")], steps: [act("record", { duration: "time", minutes: 15 })] }),
+  lost: ({ on }) => ({ triggers: [on("silent")], steps: [act("record", { duration: "min", minutes: 15 })] }),
   off: ({ on, mail }) => ({
     triggers: [on("device.lost")],
     steps: [
@@ -129,7 +129,7 @@ const MAKE: Record<Id, Make> = {
   test: () => ({ runAt: { days: [1], time: "10:00" }, steps: [pulse(1000)] }),
   gate: () => ({ start: "manual", operatorMenu: true, steps: [pulse(3000)] }),
   rheld: () => ({
-    runAt: { days: DAILY, time: "00:00", everyMin: 10 },
+    runAt: { days: DAILY, time: "00:00", everyMin: 10, randomShift: true },
     steps: [act("replicateFrom", { heldOnly: true, depthSec: 600 })],
   }),
   rarch: () => ({ runAt: { days: DAILY, time: "02:00" }, steps: [act("replicateFrom")] }),

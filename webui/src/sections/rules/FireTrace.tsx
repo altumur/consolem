@@ -21,7 +21,7 @@ export function FireResult({ fire }: { fire: RuleFire }) {
   const t = useT();
   const { ok, all } = doneOf(fire);
   return (
-    <span className={`rl-res ${fire.result}`}>
+    <span className={`rl-res ${fire.result}`} style={{ display: "inline-flex", alignItems: "center" }}>
       <Icon name={RESULT_ICON[fire.result]} /> {t(`rules.result.${fire.result}`, { ok, all })}
     </span>
   );

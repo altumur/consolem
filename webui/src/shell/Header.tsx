@@ -52,11 +52,11 @@ export function Header({ railShown, onRail }: { railShown: boolean; onRail: () =
         </button>
       </div>
       <GlobalSearch />
+      <ModeButton />
       <QueueStatus />
       <span className="tfoot-gap" style={{ flex: 1 }} />
-      <ModeButton />
-      <PromptBell />
       <ThemeButton />
+      <PromptBell />
     </header>
   );
 }

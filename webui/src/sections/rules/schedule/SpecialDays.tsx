@@ -82,7 +82,7 @@ export function SpecialDays({ schedule, now, onChange }: EditorProps) {
           />
         </div>
       ))}
-      {!groups.length && <p className="sub">{t("rules.special.none")}</p>}
+      {!groups.length && <p className="sub">{t("rules.special.empty")}</p>}
       <p className="sub">{t("rules.special.order")}</p>
       <div className="rl-foot">{link(t("rules.special.edit"))}</div>
     </Card>

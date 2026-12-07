@@ -26,7 +26,8 @@ interface RowProps {
 }
 function Row({ page, icon, label, count, tag, level = 0, pending, open, onToggle }: RowProps) {
   const at = usePage();
-  const current = pageOption(at.page) === pageOption(page);
+  // Раскрытая строка «Расписания» ведёт на первое расписание: выбрано оно, а не строка
+  const current = !open && pageOption(at.page) === pageOption(page);
   return (
     <div
       className={["n", current && "on", pending && "pending"].filter(Boolean).join(" ")}

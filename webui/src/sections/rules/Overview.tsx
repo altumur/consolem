@@ -138,6 +138,9 @@ function Idle({ rules, now, link }: IdleProps) {
                     <span key={r.id}>
                       {i > 0 && ", "}
                       {link(r)}
+                      {id === "muted" && r.mute && (
+                        <span className="sub">{` (${t("rules.over.mutedUntil", { at: new Date(r.mute.until) })})`}</span>
+                      )}
                     </span>
                   ))}
                 </td>

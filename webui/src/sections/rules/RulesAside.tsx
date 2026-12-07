@@ -40,6 +40,7 @@ export function RulesAside() {
           return (
             <div key={start} role="group" aria-label={t(`rules.group.${start}`)}>
               <div className="n rl-grp">
+                <span className="tw" />
                 <span className="nm">{t(`rules.group.${start}`)}</span>
                 <span className="n-meta">
                   <span className="n-cnt">{list.length}</span>
@@ -69,12 +70,12 @@ function Head({ rules, now, fires }: { rules: Rule[]; now: number; fires: Readon
   return (
     <div className="box">
       {can("createRule") && (
-        <Button small className="w" onClick={() => openDialog({ type: "new" })}>
+        <Button small className="w" style={{ marginBlockStart: 6 }} onClick={() => openDialog({ type: "new" })}>
           <Icon name="plus" />
           {t("rules.add")}
         </Button>
       )}
-      <Button small className="w" onClick={() => openDialog({ type: "check" })}>
+      <Button small className="w" style={{ marginBlock: 6 }} onClick={() => openDialog({ type: "check" })}>
         {t("rules.checkAll", { n: found })}
       </Button>
       <div className="sq lst-sq">
