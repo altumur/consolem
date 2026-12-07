@@ -9,6 +9,7 @@ import { chain, effective, folderLevel, join, roleLevel, rulesOf, type Folders, 
 import { rebase } from "./merge";
 import { equal, type AccessState } from "./model";
 import { activeRoles, canSignIn, isStale, roleEnd } from "./people";
+import { rightsChange } from "./planRights";
 import { historyOf, planOf } from "./plan";
 import type { Words } from "./words";
 
@@ -286,7 +287,7 @@ describe("план и последствия", () => {
     level: (_, l) => l ?? "-",
     place: (k) => k,
     rights: () => "",
-    extraClasses: [],
+    label: (_, code) => code,
   };
   const ids = (to: AccessState, from = state) => planOf(from, to, words).map((l) => l.text.split(" ")[0]);
   it("по строке на правку", () => {
@@ -301,6 +302,23 @@ describe("план и последствия", () => {
       "access.plan.userCard",
       "access.plan.newGroup",
     ]);
+  });
+  it("права роли — что было и что станет", () => {
+    const s = edit.patchRole("grd", (r) => ({
+      global: { ...r.global, feat: [...r.global.feat, "EXPORT"].slice(1), map: "VIEW", depth: 48 },
+      kindAccess: { ...r.kindAccess, cam: "FULL", mic: "LISTEN" },
+    }))(state);
+    const [from, to] = [state, s].map((x) => x.roles.find((r) => r.id === "grd"));
+    expect(from && to && rightsChange(from, to, words)).toMatchInlineSnapshot(`
+      [
+        "+ EXPORT",
+        "− WEB_UI_LOGIN",
+        "map: FORBID → VIEW",
+        "access.plan.depth {"from":0,"to":2}",
+        "cam: FORBID → FULL",
+        "mic: - → LISTEN",
+      ]
+    `);
   });
   it("одна правка у многих — одна строка и запись в историю каждого", () => {
     const many = edit.together(

@@ -58,7 +58,7 @@ export function EffectiveFilter({ rows, value, onChange }: Props) {
   return (
     <>
       <div className="eff-facet-bar">
-        <div className="sq lst-sq">
+        <div className="sq">
           <span className="sq-lead">
             <Icon name="search" />
           </span>

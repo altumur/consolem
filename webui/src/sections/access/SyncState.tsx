@@ -35,8 +35,14 @@ export function SyncState({ status, at, message }: Props) {
 }
 export function useSyncAgo() {
   const t = useT();
-  const { formatDate } = useIntl();
-  return (at: string | null) => (at ? formatDate(at, { dateStyle: "short", timeStyle: "short" }) : t("access.never"));
+  const { formatRelativeTime } = useIntl();
+  return (at: string | null) => {
+    if (!at) return t("access.never");
+    const minutes = Math.round((Date.parse(at) - Date.now()) / 60_000);
+    if (minutes > -60) return formatRelativeTime(Math.min(0, minutes), "minute", { numeric: "auto" });
+    if (minutes > -24 * 60) return formatRelativeTime(Math.round(minutes / 60), "hour");
+    return formatRelativeTime(Math.round(minutes / 1440), "day");
+  };
 }
 
 /** Запуск синхронизации: каталога целиком или одной группы. */

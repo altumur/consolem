@@ -182,7 +182,7 @@ function ExceptionCell({ role, target, cls, locked }: Props & { target: Target; 
         <span className="sub acc-exwo">
           {words.level(cls, plain.level)}{" "}
           <small>
-            · <SourceText role={role} cls={cls} object={target.id} at={plain} />
+            · <SourceText role={role} cls={cls} object={target.id} at={plain} short />
           </small>
         </span>
         <span className="acc-exarr">→</span>

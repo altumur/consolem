@@ -21,7 +21,7 @@ import { UserWizard } from "./UserWizard";
 
 export function Aside() {
   return (
-    <aside>
+    <aside id="aside">
       <AccessProvider wait={null}>
         <Create />
         <Tree />
@@ -63,7 +63,7 @@ function Tree() {
   const access = useAccess();
   const { state, server, world, today, isMine } = access;
   const domain = useDomainChoice();
-  const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
+  const [shut, setShut] = useState<ReadonlySet<string>>(new Set(["users"]));
   const keys = useQuery({ ...keysQuery(limits.pageMax), enabled: can("listAccessKeys") });
   const issues = useIssues().length;
   const toggle = (key: string) => {
@@ -86,7 +86,7 @@ function Tree() {
     </Row>
   );
   return (
-    <div className="tree" role="tree" aria-label={t("rail.access")}>
+    <div id="tree" className="tree" role="tree" aria-label={t("rail.access")}>
       {section("roles", t("access.roles"), "user", state.roles.length)}
       {!shut.has("roles") &&
         state.roles.map((r) => (

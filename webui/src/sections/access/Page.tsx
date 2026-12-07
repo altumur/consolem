@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { createStore } from "zustand/vanilla";
 import { useT } from "../../core/i18n/I18n";
 import type { MessageKey } from "../../core/i18n/languages";
@@ -37,13 +37,13 @@ export function Page({ crumbs = [], title, icon, sub, tabs, tab, onTab, actions,
       <div className="hd">
         {crumbs.length > 0 && (
           <div className="cr">
-            {crumbs.map(([node, label]) => (
-              <span key={node}>
+            {crumbs.map(([node, label], i) => (
+              <Fragment key={node}>
+                {i > 0 && <span className="cr-sep">/</span>}
                 <button type="button" className="cr-link" onClick={() => go(node || "roles")}>
                   {label}
                 </button>
-                <span className="cr-sep">/</span>
-              </span>
+              </Fragment>
             ))}
           </div>
         )}

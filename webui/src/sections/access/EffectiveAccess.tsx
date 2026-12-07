@@ -10,6 +10,7 @@ import { EffectiveTree } from "./EffectiveTree";
 import { roleOf, type User } from "./model";
 import { activeRoles } from "./people";
 import { useDomainTargets } from "./targets";
+import { NodeLink } from "./UserParts";
 import { useWords } from "./useWords";
 
 /** Пользователь, «Итоговый доступ»: что он видит и может со всеми своими ролями. */
@@ -33,6 +34,17 @@ export function EffectiveAccess({ user }: { user: User }) {
   const asList = used !== ANY;
   return (
     <>
+      <div className="acc-bar">
+        <div className="acc-roles-of">
+          <label>{t("access.activeRoles")}</label>
+          {roles.map((r) => (
+            <span key={r.id} className="acc-chip">
+              <NodeLink node={`role:${r.id}`}>{r.name}</NodeLink>
+            </span>
+          ))}
+          {!roles.length && <span className="sub">{t("common.no")}</span>}
+        </div>
+      </div>
       <Digest user={user} rows={rows} onPick={pick} />
       {many && (
         <div className="acc-subnav eff-views" role="tablist" aria-label={t("access.view")}>

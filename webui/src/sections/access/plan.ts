@@ -1,6 +1,7 @@
 import type { AccessHistoryWrite } from "../../core/api/gen/contract.schemas";
 import { cellsOf, pairs } from "./changes";
 import { groupPlan } from "./planGroups";
+import { rightsChange } from "./planRights";
 import { someOf, until, type PlanLine, type Words } from "./words";
 import { equal, roleOf, userOf, type AccessRole, type AccessState, type User } from "./model";
 
@@ -45,16 +46,8 @@ function rolePlan(from: AccessState, to: AccessState, w: Words): PlanLine[] {
       const lines: PlanLine[] = [];
       const card = (r: AccessRole) => [r.name, r.comment, r.loginSchedule, r.supervision];
       if (!equal(card(a), card(b))) lines.push(line(b, t("access.plan.roleCard", { card: cardText(b, to, w) })));
-      if (!equal([a.global, a.kindAccess], [b.global, b.kindAccess])) {
-        const defaults = w.extraClasses
-          .filter((c) => (a.kindAccess[c] ?? "") !== (b.kindAccess[c] ?? ""))
-          .map((c) => `${w.cls(c)} — ${w.level(c, b.kindAccess[c] ?? null)}`);
-        const rights = [
-          w.rights(b),
-          ...(defaults.length ? [t("access.plan.defaults", { list: defaults.join(", ") })] : []),
-        ];
-        lines.push(line(b, t("access.plan.roleRights", { name, rights: rights.join("; ") })));
-      }
+      const rights = rightsChange(a, b, w);
+      if (rights.length) lines.push(line(b, t("access.plan.roleRights", { name, rights: rights.join("; ") })));
       const folders = cells(a.folderAccess, b.folderAccess, t("access.notSet"));
       if (folders) lines.push(line(b, t("access.plan.roleFolders", { name, cells: folders })));
       const objects = cells(a.objectAccess, b.objectAccess, t("access.noException"));

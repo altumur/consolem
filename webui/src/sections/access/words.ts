@@ -13,8 +13,8 @@ export interface Words {
   rights: (role: AccessRole) => string;
   /** Нет — расписания входа система не ведёт */
   schedule?: ((code: number) => string) | undefined;
-  /** Классы, которых нет в справочнике: в сводку прав они не входят */
-  extraClasses: readonly string[];
+  /** Подпись кода: функции, уровня, ограничения */
+  label: (key: string, code: string) => string;
 }
 export interface PlanLine {
   text: string;

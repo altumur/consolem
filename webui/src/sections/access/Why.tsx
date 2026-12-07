@@ -67,8 +67,16 @@ function Link({ onClick, children }: { onClick: () => void; children: ReactNode 
   );
 }
 
+interface SourceProps {
+  role: AccessRole;
+  cls: string;
+  object: string;
+  at: Level;
+  /** Без слова «папка»: места мало */
+  short?: boolean;
+}
 /** Откуда уровень роли: исключение, папка или умолчание — со ссылкой туда. */
-export function SourceText({ role, cls, object, at }: { role: AccessRole; cls: string; object: string; at: Level }) {
+export function SourceText({ role, cls, object, at, short = false }: SourceProps) {
   const t = useT();
   const words = useWords();
   const source = useSource();
@@ -78,7 +86,7 @@ export function SourceText({ role, cls, object, at }: { role: AccessRole; cls: s
     return <Link onClick={() => source.byDefault(role.id, cls)}>{t("access.fromDefault")}</Link>;
   return (
     <>
-      {t(at.folders.length > 1 ? "access.fromFolders" : "access.fromFolder")}{" "}
+      {!short && t(at.folders.length > 1 ? "access.fromFolders" : "access.fromFolder")}{" "}
       {at.folders.map((f, i) => (
         <span key={f}>
           {i > 0 && ", "}

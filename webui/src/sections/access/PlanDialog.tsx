@@ -53,7 +53,6 @@ export function PlanDialog({ onClose }: { onClose: () => void }) {
   });
   return (
     <Dialog
-      wide
       title={t("access.planTitle")}
       onClose={onClose}
       foot={

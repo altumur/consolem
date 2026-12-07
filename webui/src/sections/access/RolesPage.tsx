@@ -8,6 +8,7 @@ import { List } from "./List";
 import { Card, ListPage } from "./Page";
 import { activeHolders, isEmptyRole } from "./people";
 import { RoleWizard } from "./RoleWizard";
+import { PAGE_SIZES } from "./pages";
 import { useGo } from "./useGo";
 import { useWords } from "./useWords";
 
@@ -26,6 +27,7 @@ export function RolesPage() {
           items={state.roles}
           text={(r) => [r.name, r.comment]}
           placeholder={t("access.findRole")}
+          search={state.roles.length > PAGE_SIZES[0]}
           empty={t("common.nothing")}
           head={() => (
             <tr>

@@ -97,7 +97,9 @@ export function List<T>({
       ) : (
         <div className="pg-rows">{rows}</div>
       )}
-      {found.length > 0 && <Pager total={found.length} at={at} last={last} size={size} onPage={setPage} />}
+      {found.length > 0 && (searchable || last > 1) && (
+        <Pager total={found.length} at={at} last={last} size={size} onPage={setPage} />
+      )}
     </>
   );
 }

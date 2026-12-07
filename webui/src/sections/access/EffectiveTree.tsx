@@ -87,12 +87,7 @@ function Branch({ node, depth, many, open, onToggle }: BranchProps) {
     <>
       <tr className="eff-node click" onClick={() => onToggle(node.key)}>
         <td style={{ paddingInlineStart: depth * 18 + 8 }}>
-          <button
-            type="button"
-            className={isOpen ? "eff-chev open" : "eff-chev"}
-            aria-expanded={isOpen}
-            aria-label={name}
-          >
+          <button type="button" className="eff-chev" aria-expanded={isOpen} aria-label={name}>
             <Chevron open={isOpen} />
           </button>{" "}
           <span className="eff-node-n">{name}</span>
@@ -100,10 +95,10 @@ function Branch({ node, depth, many, open, onToggle }: BranchProps) {
         <td colSpan={3}>
           <div className="eff-node-r">
             <Bar rows={node.all} />
-            <span className="sub">
+            <span className="eff-node-c">
               {t("access.nOf", { n: node.all.filter((r) => r.visible).length, total: node.all.length })}
             </span>
-            <span>
+            <span className="eff-node-s">
               <Levels rows={node.all} />
             </span>
           </div>
@@ -163,7 +158,7 @@ function Levels({ rows }: { rows: readonly EffRow[] }) {
     );
   return (
     <>
-      <span className="eff-mix">{t("access.mixed")}</span>{" "}
+      <span className="eff-mix">{t("access.mixed")}:</span>{" "}
       {counts
         .slice(0, 3)
         .map((c) => `${words.level(c.cls, c.level)} ${c.n}`)

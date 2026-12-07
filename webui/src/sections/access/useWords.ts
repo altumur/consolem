@@ -87,7 +87,7 @@ export function useWords(): Words {
         return rest ? t("access.andMore", { list: short.join(", "), n: rest }).trim() : short.join(", ");
       },
       schedule: feature("accessLoginSchedule") ? (code) => label("schedule", String(code)) : undefined,
-      extraClasses: rules.defaults.filter((c) => !reference.defaults.some((d) => d.key === c)),
+      label,
     };
   }, [t, label, date, feature, reference, rules, folders]);
 }
