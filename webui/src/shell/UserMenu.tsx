@@ -24,7 +24,7 @@ export function UserMenu() {
       <Popover
         className="upop"
         button={
-          <button type="button" className="ubtn" aria-label={t("rail.user", { login })} title={login}>
+          <button type="button" id="ubtn" className="ubtn" aria-label={t("rail.user", { login })} title={login}>
             {face}
             <span className="uname">{login}</span>
             <span className="uchev up" aria-hidden="true">

@@ -36,7 +36,7 @@ export function TreeHead({ tree: { slice, group, groups, folders, view }, onColl
   const label = (id: SliceId) =>
     isKnown(id) ? t(SLICE_LABEL[id]) : text(layouts.find((l) => `lay:${l.id}` === id)?.label);
   const button = (id: SliceId) => {
-    const { text: number, hint } = count(id);
+    const { text: number, hint, wide } = count(id);
     return (
       <button
         key={id}
@@ -50,7 +50,9 @@ export function TreeHead({ tree: { slice, group, groups, folders, view }, onColl
         }}
       >
         <span>{label(id)}</span>
-        <span className="ph-cnt">{number}</span>
+        <span className="ph-cnt" data-wide={wide || undefined}>
+          {number}
+        </span>
       </button>
     );
   };
@@ -88,7 +90,7 @@ export function TreeHead({ tree: { slice, group, groups, folders, view }, onColl
               <Icon name="folder" />
               <span>{t("tree.folders")}</span>
             </button>
-            <StatusChoice />
+            <StatusChoice slice={slice} full={/^\d[^+]*$/.test(count(slice).text)} />
             <button
               type="button"
               className="ph-tool"

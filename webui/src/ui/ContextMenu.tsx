@@ -7,7 +7,7 @@ export function ContextMenu({ items, area }: { items: MenuEntry[]; area: ReactEl
   return (
     <Base.Root>
       <Base.Trigger render={area} />
-      {items.length > 0 && <MenuPopup items={items} />}
+      {items.length > 0 && <MenuPopup items={items} gap={0} />}
     </Base.Root>
   );
 }

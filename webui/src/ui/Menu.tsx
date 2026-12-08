@@ -10,6 +10,7 @@ interface MenuItem {
   main?: boolean;
   /** Подсказка */
   hint?: string;
+  className?: string;
   /** Отмечен: пункт — выбор из нескольких */
   checked?: boolean;
   onPick: () => void;
@@ -25,17 +26,19 @@ interface Props {
   side?: "bottom" | "inline-end" | "top";
   /** Каким краем меню стоит по кнопке */
   align?: "start" | "end";
+  /** Выбор одного значения: вид списка со счётчиками */
+  choice?: string;
   /** Кнопка, которая открывает меню */
   button: ReactElement;
   /** Функция — пункты собирают, когда меню открывают */
   items: MenuEntry[] | (() => MenuEntry[]);
 }
 /** Меню кнопки. Стрелки, Home/End, первая буква и Esc — сами. */
-export function Menu({ button, items, side = "bottom", align = "start" }: Props) {
+export function Menu({ button, items, side = "bottom", align = "start", choice }: Props) {
   return (
     <Base.Root>
       <Base.Trigger render={button} />
-      <MenuPopup items={items} side={side} align={align} />
+      <MenuPopup items={items} side={side} align={align} choice={choice} />
     </Base.Root>
   );
 }
@@ -59,11 +62,21 @@ export function MenuPopup({
   side = "bottom",
   align = "start",
   anchor,
-}: Pick<Props, "items" | "side" | "align"> & { anchor?: Element | undefined }) {
+  choice,
+  gap = side === "inline-end" && choice ? 12 : 4,
+}: Pick<Props, "items" | "side" | "align"> & {
+  anchor?: Element | undefined;
+  choice?: string | undefined;
+  gap?: number;
+}) {
   return (
     <Base.Portal>
-      <Base.Positioner anchor={anchor} side={side} align={align} sideOffset={4} style={{ zIndex: 70 }}>
-        <Base.Popup className="tctx open" style={{ position: "static" }}>
+      <Base.Positioner anchor={anchor} side={side} align={align} sideOffset={gap} style={{ zIndex: 70 }}>
+        <Base.Popup
+          id={choice}
+          className={choice ? "filt-pop status-pop open" : "tctx open"}
+          style={{ position: "static", ...(choice === "domainPop" && { width: 260 }) }}
+        >
           <Entries items={items} />
         </Base.Popup>
       </Base.Positioner>
@@ -78,11 +91,13 @@ function Entries({ items }: Pick<Props, "items">) {
 function Entry({ item }: { item: MenuEntry }) {
   if ("gap" in item)
     return item.label ? <div className="tctx-head">{item.label}</div> : <Base.Separator className="tctx-sep" />;
-  const { label, danger, disabled = false, main, hint, checked, onPick } = item;
+  const { label, className, danger, disabled = false, main, hint, checked, onPick } = item;
   const choice = checked !== undefined && { role: "menuitemradio", "aria-checked": checked };
   return (
     <Base.Item
-      className={[danger && "tctx-danger", main && "tctx-default", checked && "on"].filter(Boolean).join(" ")}
+      className={[className, danger && "tctx-danger", main && "tctx-default", checked && "on"]
+        .filter(Boolean)
+        .join(" ")}
       disabled={disabled}
       title={hint}
       render={<button type="button" {...choice} />}

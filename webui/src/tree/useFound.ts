@@ -7,6 +7,7 @@ import { useSystem } from "../core/kinds/SystemProvider";
 import { layoutOf } from "../core/kinds/system";
 import { unitNode } from "../core/units/queries";
 import { searchKinds, useTreeFilter, type Picked } from "./filter";
+import { nodeStatus } from "./nodeStatus";
 import { foundRows } from "./found";
 import type { useTreeView } from "./useTree";
 
@@ -43,19 +44,24 @@ export function useFound({ slice, group }: ReturnType<typeof useTreeView>) {
     // Пока ищется новый текст, на месте прежнее найденное
     placeholderData: (before) => before,
     queryFn: async ({ pageParam }): Promise<Page> => {
-      const kind = searchKinds(kinds, slice).join(",");
+      const own = searchKinds(kinds, slice);
+      // По состоянию в «Оборудовании» ищут устройства
+      const parts = status && slice === "all" ? ["vms.detector/1", "vms.stream/1"] : [];
+      const kind = own.filter((k) => !parts.some((p) => kinds.get(k)?.implements?.includes(p))).join(",");
       if (!kind && !picked) return { nodes: [], chains: [], next: null };
-      const read = (cursor: string | null) => {
+      const fault = status?.split(":")[1];
+      const read = async (cursor: string | null) => {
         if (picked) return readPicked(picked, cursor);
-        return listUnits({
+        const { items, ...rest } = await listUnits({
           kind,
           limit: PAGE,
           ...(q && { q }),
           ...(exactNumber && { fields: "short" }),
-          ...(status && { status }),
+          ...(status && { status: status.split(":")[0] ?? status }),
           ...(domainId !== null && { domainId }),
           ...(cursor !== null && { cursor }),
         });
+        return { ...rest, items: fault ? items.filter((u) => nodeStatus(unitNode(u)).mark === fault) : items };
       };
       let page = await read(pageParam);
       while (!page.items.length && page.nextCursor) page = await read(page.nextCursor);

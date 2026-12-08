@@ -7,11 +7,14 @@ import { hasProfile, type Grouping, type SliceId } from "../core/kinds/system";
 import { firstUnitsQuery, NO_KINDS } from "../core/units/lists";
 import { summaryOf } from "./domainFacts";
 import { sliceUnits } from "./sliceUnits";
+import { useFoundCounts } from "./useFoundCounts";
 import { SLICE_READ_MAX, useSliceFill } from "./useSliceFill";
 
 interface SliceCount {
   text: string;
   hint: string;
+  /** Число без поиска: держит ширину кнопки */
+  wide?: string;
 }
 /** Серверы в порядке сервера; общее чтение дерева и чисел срезов. */
 export const useServerList = () => useSliceList("vms.server/1");
@@ -58,7 +61,8 @@ export function useSliceCounts(slice: SliceId, group: Grouping): (id: SliceId) =
   const about = (n: number | undefined, hint: "slice.aboutCams" | "slice.aboutAll"): SliceCount =>
     n === undefined ? { text: "", hint: t("slice.unread") } : { text: `≈${formatNumber(n)}`, hint: t(hint, { n }) };
 
-  return (id) => {
+  const found = useFoundCounts();
+  const plain = (id: SliceId): SliceCount => {
     if (id === "srv") return exact(servers, "slice.servers");
     if (id === "arch") return exact(archives, "slice.read");
     if (id === "det") return exact(detectors, "slice.read");
@@ -67,5 +71,16 @@ export function useSliceCounts(slice: SliceId, group: Grouping): (id: SliceId) =
     if (id === "cam") return about(cameras, "slice.aboutCams");
     if (id === "all") return about(cameras && servers && cameras + servers.length, "slice.aboutAll");
     return { text: "", hint: id === "acfa" ? t("slice.unread") : "" };
+  };
+  return (id) => {
+    const rest = plain(id);
+    const wide = id === "cam" ? about(cameras, "slice.aboutCams").text : id === "all" || id === "srv" ? rest.text : "";
+    if (!found || id.startsWith("lay:")) return { ...rest, wide };
+    const { n, more } = found(id);
+    return {
+      text: formatNumber(n) + (more ? "+" : ""),
+      hint: t(more ? "slice.foundMore" : "slice.found", { n }),
+      wide,
+    };
   };
 }

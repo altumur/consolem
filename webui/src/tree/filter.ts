@@ -1,10 +1,12 @@
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import type { ListUnitsParams } from "../core/api/gen/contract.schemas";
+import type { Fault } from "./nodeStatus";
 import type { KindsOf } from "./shape";
 
 export const STATUSES = ["run", "nosignal", "off", "license"] as const;
-export type Status = (typeof STATUSES)[number];
+/** Почему нет сигнала: «nosignal:auth». */
+export type Status = (typeof STATUSES)[number] | `nosignal:${Fault}`;
 
 /** Отбор ассистента: дерево показывает только эти объекты. */
 export interface Picked {
