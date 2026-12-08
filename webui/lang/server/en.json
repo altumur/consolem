@@ -307,7 +307,7 @@
   "event.license.ok": "License: connection to the license server is restored",
   "event.light.changed": "Light source: state changed",
   "event.linecross": "Line crossing",
-  "event.load.high": "Server: load above the threshold",
+  "event.load.high": "Server: load threshold",
   "event.lpr": "Number",
   "event.meta.match": "Meta detector: query match",
   "event.money": "Detector: unattended money",

@@ -2421,7 +2421,7 @@
      "id": "load.high",
      "label": {
       "key": "event.load.high",
-      "text": "Сервер: нагрузка выше порога",
+      "text": "Сервер: порог нагрузки",
       "lang": "ru"
      },
      "params": {
