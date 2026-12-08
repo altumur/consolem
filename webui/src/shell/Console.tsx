@@ -5,8 +5,10 @@ import { leaveGuards } from "../core/draft/leave";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
 import { groupPlace } from "../core/units/group";
+import { AddWizard } from "../form/add/AddWizard";
 import { DetectorWizard } from "../form/detectors/wizard/DetectorWizard";
 import { SectionPage } from "../subsystem/SectionPage";
+import { AddServers } from "../tree/servers/AddServers";
 import { SessionClosed } from "../tree/servers/SessionClosed";
 import { Tree } from "../tree/Tree";
 import { Splitter } from "../ui/Splitter";
@@ -81,6 +83,8 @@ export function Console() {
       </div>
       <SessionClosed />
       <DetectorWizard />
+      <AddWizard />
+      <AddServers />
       <ConnectionNotes />
       <Toasts>
         <DeleteToasts />

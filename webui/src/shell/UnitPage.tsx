@@ -10,15 +10,14 @@ import { useText } from "../core/i18n/useText";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
 import { unitQuery } from "../core/units/queries";
-import { AddDialog, canAddUnder } from "../form/AddDialog";
 import { SchemaCard, schemaTabs } from "../form/SchemaCard";
 import { useUnitSchema } from "../form/useUnitSchema";
 import { usePageInvalid } from "../subsystem/openPage";
 import { PageFailed } from "../subsystem/PageFailed";
 import { usePage } from "../subsystem/usePage";
+import { AddButton } from "../tree/AddButton";
 import { StarButton, UnitMenu } from "../tree/UnitMenu";
 import { Button } from "../ui/Button";
-import { Icon } from "../ui/Icon";
 import { Menu } from "../ui/Menu";
 import { CardError } from "./CardError";
 import { cardFor } from "./cardFor";
@@ -53,7 +52,6 @@ function UnitView({ unit }: { unit: Unit }) {
   const system = useSystem();
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
-  const [adding, setAdding] = useState(false);
   const schema = useUnitSchema(unit);
   const page = usePage(unit);
   const all = useAllParams(page.open);
@@ -76,17 +74,7 @@ function UnitView({ unit }: { unit: Unit }) {
       <div className="hd">
         <div className="hd-act">
           <Crumbs unit={unit} />
-          {canAddUnder(system, unit.kind) && (
-            <Button
-              small
-              onClick={() => {
-                setAdding(true);
-              }}
-            >
-              <Icon name="plus" />
-              {t("card.add")}
-            </Button>
-          )}
+          <AddButton unit={unit} />
           {HeadActions && <HeadActions unit={unit} />}
           <UnitMenu unit={unit} extra={all.menu} />
           <StarButton unit={unit} />
@@ -128,17 +116,6 @@ function UnitView({ unit }: { unit: Unit }) {
         )}
       </div>
       <CardFoot uid={unit.uid} />
-      {adding && (
-        <AddDialog
-          parent={unit}
-          onClose={() => {
-            setAdding(false);
-          }}
-          onCreated={({ uid }) => {
-            go({ ...place, app: "hw", node: uid, tab: "gen" }, { link: true });
-          }}
-        />
-      )}
     </>
   );
 }

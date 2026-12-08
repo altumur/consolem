@@ -18,12 +18,14 @@ interface Props {
   value: string[];
   multiple: boolean;
   bad: boolean;
+  /** Что написано, пока ничего не выбрано */
+  empty?: string;
   self: { uid: string; domainId: string | null } | null;
   onChange: (value: string[]) => void;
 }
 
 /** Ссылка на объекты x-ref: поиск по серверу, весь перечень сюда не читаем. */
-export function RefField({ schema, id, value, multiple, bad, self, onChange }: Props) {
+export function RefField({ schema, id, value, multiple, bad, empty = "—", self, onChange }: Props) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
@@ -76,7 +78,7 @@ export function RefField({ schema, id, value, multiple, bad, self, onChange }: P
   );
   const trigger = (
     <Combobox.Trigger id={id} className={bad ? "dev-tpl-btn bad sf-bad" : "dev-tpl-btn"}>
-      <span className="dev-tpl-val">{chosen.map((c) => c.name).join(", ") || "—"}</span>
+      <span className="dev-tpl-val">{chosen.map((c) => c.name).join(", ") || empty}</span>
     </Combobox.Trigger>
   );
   if (multiple)

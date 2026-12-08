@@ -5,6 +5,7 @@ import { Icon } from "../ui/Icon";
 import { ModeButton } from "../sections/rules/modes/ModeButton";
 import { PromptBell } from "../sections/rules/prompts/PromptBell";
 import { GlobalSearch } from "./GlobalSearch";
+import { PlanCount } from "./PlanCount";
 import { QueueStatus } from "./QueueStatus";
 import { theme } from "../ui/theme";
 
@@ -52,6 +53,7 @@ export function Header({ railShown, onRail }: { railShown: boolean; onRail: () =
         </button>
       </div>
       <GlobalSearch />
+      <PlanCount />
       <ModeButton />
       <QueueStatus />
       <span className="tfoot-gap" style={{ flex: 1 }} />
