@@ -55,6 +55,10 @@ export function createLiveUpdates({ client, readUnits, idsMax, delay = 100 }: Op
     for (const key of records) void client.invalidateQueries({ queryKey: [key] });
     // Режим включает и выключает правила: от него зависит состояние правила (Rule.status)
     if (records.has("modeCurrent") || records.has("modes")) void client.invalidateQueries({ queryKey: ["rules"] });
+    // Права меняются целиком, без номера объекта
+    for (const kind of ["access", "accessKeys"])
+      if (batch.some((m) => m.type === "entity.changed" && m.kind === kind))
+        void client.invalidateQueries({ queryKey: [kind] });
 
     const branches = new Set<string>();
     const changed = new Map<string, StreamMessage>();

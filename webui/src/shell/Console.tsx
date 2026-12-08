@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { useDomainChoice, useDomains } from "../core/domain/domain";
 import { useT } from "../core/i18n/I18n";
-import { drafts } from "../core/draft/drafts";
+import { leaveGuards } from "../core/draft/leave";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
 import { groupPlace } from "../core/units/group";
@@ -101,8 +101,7 @@ function Hardware({ uid }: { uid: string | undefined }) {
 function useLeaveWarning() {
   useEffect(() => {
     const ask = (e: BeforeUnloadEvent) => {
-      const all = drafts.getState();
-      if (Object.keys(all.drafts).length || Object.keys(all.steps).length) e.preventDefault();
+      if ([...leaveGuards].some((isDirty) => isDirty())) e.preventDefault();
     };
     window.addEventListener("beforeunload", ask);
     return () => {

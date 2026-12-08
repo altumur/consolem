@@ -1,0 +1,104 @@
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { useCallback, useMemo } from "react";
+import { useIntl } from "react-intl";
+import type { Text } from "../../core/api/gen/contract.schemas";
+import { useT } from "../../core/i18n/I18n";
+import { useText } from "../../core/i18n/useText";
+import { referenceQuery } from "../../core/kinds/queries";
+import { useSystem } from "../../core/kinds/SystemProvider";
+import { useAccess } from "./AccessProvider";
+import { daysTo, isEmptyRole } from "./people";
+import type { Words } from "./words";
+
+/** Подпись кода: словарь интерфейса → подпись сервера → сам код. */
+export function useLabel() {
+  const { messages, formatMessage } = useIntl();
+  const text = useText();
+  return useCallback(
+    (key: string, code: string, label?: Text) => {
+      const id = `access.${key}.${code}`;
+      return id in messages ? formatMessage({ id }) : text(label) || code;
+    },
+    [messages, formatMessage, text],
+  );
+}
+/** Пояснение к коду, если оно есть. */
+export function useNote() {
+  const { messages, formatMessage } = useIntl();
+  return (key: string, code: string) => {
+    const id = `access.${key}.${code}`;
+    return id in messages ? formatMessage({ id }) : undefined;
+  };
+}
+export const useAccessReference = () => useSuspenseQuery(referenceQuery).data.access;
+
+export function usePluginNames() {
+  const { plugins } = useAccessReference();
+  const label = useLabel();
+  return useMemo(() => plugins.map((code) => [code, label("plugin", code)] as const), [plugins, label]);
+}
+
+export function useDate() {
+  const { formatDate } = useIntl();
+  return useCallback(
+    // День без времени — не момент: часовой пояс его не двигает
+    (date: string) =>
+      formatDate(date, {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        ...(date.length === 10 && { timeZone: "UTC" }),
+      }),
+    [formatDate],
+  );
+}
+
+/** Слова раздела: классы, уровни, папки, сводка прав роли. */
+export function useWords(): Words {
+  const t = useT();
+  const label = useLabel();
+  const date = useDate();
+  const { feature } = useSystem();
+  const reference = useAccessReference();
+  const {
+    world: { rules, folders },
+  } = useAccess();
+  return useMemo((): Words => {
+    const level = (cls: string, code: string | null) => {
+      if (!code) return t("access.notSet");
+      const own = label(`level.${cls}`, code, rules.classes.get(cls)?.levelLabels[code]);
+      return own === code ? label("level", code) : own;
+    };
+    return {
+      t,
+      date,
+      level,
+      cls: (cls) => label("class", cls, rules.classes.get(cls)?.label),
+      place: (key) => {
+        const folder = folders.get(key);
+        return folder && folder.parent === null ? t("access.rootFolder", { name: folder.name }) : (folder?.name ?? key);
+      },
+      rights: (role) => {
+        if (role.global.unr) return t("access.allRights");
+        if (isEmptyRole(role)) return t("access.noRights");
+        const codes = reference.features.filter((f) => role.global.feat.includes(f));
+        const short = codes.map((code) => label("featureShort", code)).filter((x, i) => x !== codes[i]);
+        const rest = codes.length - short.length;
+        return rest ? t("access.andMore", { list: short.join(", "), n: rest }).trim() : short.join(", ");
+      },
+      schedule: feature("accessLoginSchedule") ? (code) => label("schedule", String(code)) : undefined,
+      label,
+    };
+  }, [t, label, date, feature, reference, rules, folders]);
+}
+
+/** Когда входил: сегодня, вчера, 5 дней назад. */
+export function useAgo() {
+  const t = useT();
+  const { today } = useAccess();
+  return (date: string | null) => {
+    if (!date) return t("access.never");
+    const n = -daysTo(date, today);
+    return n <= 0 ? t("access.today") : n === 1 ? t("access.yesterday") : t("access.daysAgo", { n });
+  };
+}

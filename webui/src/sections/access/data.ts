@@ -1,0 +1,132 @@
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
+import {
+  getAccess,
+  listAccessGroups,
+  listAccessKeys,
+  listAccessUsers,
+  listRoleObjects,
+  listRules,
+  listUnits,
+} from "../../core/api/gen/contract";
+import type { RoleRow, Unit } from "../../core/api/gen/contract.schemas";
+import { useDomains } from "../../core/domain/domain";
+import { isOf } from "../../core/kinds/abilities";
+import type { System } from "../../core/kinds/system";
+import { useSystem } from "../../core/kinds/SystemProvider";
+import type { Folder, Folders } from "./levels";
+import { omit, type AccessState } from "./model";
+
+export interface Snapshot {
+  version: string;
+  state: AccessState;
+  /** Где права роли ещё не применились */
+  spread: { role: string; cluster: string; state: string }[];
+}
+interface Page<T> {
+  items: T[];
+  nextCursor?: string;
+}
+type Ask = { limit: number; cursor?: string };
+/** Перечень целиком, страницами; max — не больше стольких страниц. */
+async function readAll<T>(read: (ask: Ask) => Promise<Page<T>>, limit: number, max = Infinity): Promise<T[]> {
+  const items: T[] = [];
+  let cursor: string | undefined;
+  for (let n = 0; n < max; n++) {
+    const page = await read({ limit, ...(cursor !== undefined && { cursor }) });
+    items.push(...page.items);
+    cursor = page.nextCursor;
+    if (cursor === undefined) break;
+  }
+  return items;
+}
+
+export const ACCESS = ["access"] as const;
+/** Права целиком. Черновик сверяет все записи, поэтому люди и группы читаются до конца. */
+export const accessQuery = (pageMax: number) =>
+  queryOptions({
+    queryKey: ACCESS,
+    queryFn: async (): Promise<Snapshot> => {
+      // Версия — первой: если права сменились по ходу чтения, «Применить» получит отказ, а не затрёт чужое
+      const { version, roles, catalogs } = await getAccess();
+      const [users, groups, full] = await Promise.all([
+        readAll(listAccessUsers, pageMax),
+        readAll(listAccessGroups, pageMax),
+        Promise.all(roles.map((r) => readRole(r, pageMax))),
+      ]);
+      const spread = roles.flatMap((r) =>
+        (r.spread ?? []).map(({ cluster, state }) => ({ role: r.name, cluster, state })),
+      );
+      return { version, spread, state: { roles: full, users, groups, catalogs } };
+    },
+  });
+async function readRole(row: RoleRow, pageMax: number) {
+  const rows = row.objectAccessCount ? await readAll((ask) => listRoleObjects(row.id, ask), pageMax) : [];
+  const objectAccess = Object.fromEntries(rows.map((x) => [x.objectId, x.levels as Record<string, string>]));
+  return { ...omit(row, "objectAccessCount", "spread"), objectAccess };
+}
+
+export const keysQuery = (pageMax: number, userId?: string) =>
+  queryOptions({
+    queryKey: ["accessKeys", userId ?? null],
+    staleTime: 60_000,
+    queryFn: async () => {
+      let maxPerUser: number | undefined;
+      const items = await readAll(async (ask) => {
+        const page = await listAccessKeys({ ...ask, ...(userId && { userId }) });
+        maxPerUser = page.maxPerUser;
+        return page;
+      }, pageMax);
+      return { items, maxPerUser };
+    },
+  });
+
+/** Папки доменов по порядку дерева; корневая папка — сам домен. */
+export function useFolders(): Folders | null {
+  const { limits } = useSystem();
+  const domains = useDomains();
+  const units = useQuery({
+    queryKey: ["units", "folders"],
+    staleTime: 60_000,
+    queryFn: () => readAll((ask) => listUnits({ ...ask, implements: "core.folder/1" }), limits.pageMax),
+  });
+  return useMemo(() => {
+    if (!units.data || domains.isPending) return null;
+    const list: Folder[] = [];
+    const add = (folder: Folder) => {
+      list.push(folder);
+      for (const u of units.data.filter((x) => (x.parentId ?? x.domainId) === folder.id))
+        add({ id: u.uid, name: u.name, parent: folder.id, domain: folder.domain, depth: folder.depth + 1 });
+    };
+    for (const d of domains.data ?? []) add({ id: d.uid, name: d.name, parent: null, domain: d.uid, depth: 0 });
+    return new Map(list.map((f) => [f.id, f]));
+  }, [units.data, domains.data, domains.isPending]);
+}
+
+// Больше не читаем: расчёт последствий покажет прочитанное
+const MAX_PAGES = 20;
+/** Объекты, по которым считают итоговый доступ и последствия: читаются, когда понадобились. */
+export function unitsQuery(system: System) {
+  const { can, limits } = system;
+  return queryOptions({
+    queryKey: ["units", "accessTargets"],
+    staleTime: 60_000,
+    queryFn: async () => {
+      const [units, rules] = await Promise.all([
+        readAll((ask) => listUnits(ask), limits.pageMax, MAX_PAGES),
+        can("listRules") ? listRules().then((r) => r.items) : [],
+      ]);
+      return { units: units.filter((u) => !isOf(system, u.kind, "vms.stream/1")).map(brief), rules: rules.map(named) };
+    },
+  });
+}
+const brief = ({ uid, kind, name, parentId, domainId, folders }: Unit) => ({
+  uid,
+  kind,
+  name,
+  parentId,
+  domainId,
+  folders,
+});
+const named = ({ id, name }: { id: string; name: string }) => ({ id, name });
+export type UnitBrief = ReturnType<typeof brief>;

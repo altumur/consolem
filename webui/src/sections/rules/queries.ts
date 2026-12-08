@@ -58,7 +58,9 @@ export function useLists() {
 
 export function useRoles(): RoleRow[] {
   const { can } = useSystem();
-  return useQuery({ queryKey: ["access"], queryFn: () => getAccess(), enabled: can("getAccess") }).data?.roles ?? [];
+  return (
+    useQuery({ queryKey: ["access", "roles"], queryFn: () => getAccess(), enabled: can("getAccess") }).data?.roles ?? []
+  );
 }
 
 /** Запись на сервер: перечитать задетое, отказ — уведомлением. Вернёт null при отказе. */
