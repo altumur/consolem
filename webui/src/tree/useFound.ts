@@ -6,7 +6,7 @@ import { useDomainChoice } from "../core/domain/domain";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { layoutOf } from "../core/kinds/system";
 import { unitNode } from "../core/units/queries";
-import { searchKinds, useTreeFilter } from "./filter";
+import { searchKinds, useTreeFilter, type Picked } from "./filter";
 import { foundRows } from "./found";
 import type { useTreeView } from "./useTree";
 
@@ -17,13 +17,22 @@ interface Page {
   next: string | null;
 }
 
+/** Страница отбора; у готового списка cursor — номер первого объекта. */
+async function readPicked({ ids, filter }: Picked, cursor: string | null) {
+  if (!ids) return listUnits({ ...filter, limit: PAGE, ...(cursor !== null && { cursor }) });
+  const from = Number(cursor ?? 0);
+  const part = ids.slice(from, from + PAGE);
+  const { items } = part.length ? await listUnits({ ids: part.join(","), limit: PAGE }) : { items: [] };
+  return { items, ...(from + PAGE < ids.length && { nextCursor: String(from + PAGE) }) };
+}
+
 /** Найденное в срезе. null — дерево не сужено. */
 export function useFound({ slice, group }: ReturnType<typeof useTreeView>) {
   const { kinds, can } = useSystem();
   const domainId = useDomainChoice();
   const filter = useTreeFilter((s) => s);
-  const { q, exactNumber, status } = filter;
-  const on = q !== "" || status !== null;
+  const { q, exactNumber, status, picked } = filter;
+  const on = q !== "" || status !== null || picked !== null;
   const layout = layoutOf(slice, group);
   const found = useInfiniteQuery({
     queryKey: ["units", "found", slice, layout, domainId, filter],
@@ -35,9 +44,10 @@ export function useFound({ slice, group }: ReturnType<typeof useTreeView>) {
     placeholderData: (before) => before,
     queryFn: async ({ pageParam }): Promise<Page> => {
       const kind = searchKinds(kinds, slice).join(",");
-      if (!kind) return { nodes: [], chains: [], next: null };
-      const read = (cursor: string | null) =>
-        listUnits({
+      if (!kind && !picked) return { nodes: [], chains: [], next: null };
+      const read = (cursor: string | null) => {
+        if (picked) return readPicked(picked, cursor);
+        return listUnits({
           kind,
           limit: PAGE,
           ...(q && { q }),
@@ -46,6 +56,7 @@ export function useFound({ slice, group }: ReturnType<typeof useTreeView>) {
           ...(domainId !== null && { domainId }),
           ...(cursor !== null && { cursor }),
         });
+      };
       let page = await read(pageParam);
       while (!page.items.length && page.nextCursor) page = await read(page.nextCursor);
       const ids = page.items.map((u) => u.uid).join(",");

@@ -383,7 +383,7 @@ webui/protos/136/src/cards/vms.camera/VideoTab.tsx
 | З | Права | `js/access-roles`, `access-groups` | ~4 200 | ядра | переведён |
 | И | Опции, журнал, экспорт, шаблон PDF | `js/system-pages`, `system-model`, `journal`, `export-template`; экспорт в `js/video` | ~3 500 | ядра | переведён |
 | К | Своя страница подсистемы и раздела | `js/subsystem-pages`, `section-pages`; протокол `api/SETUP-UI.md` | ~1 200 | ядра | переведён |
-| Л | Ассистент | `js/assistant` | ~1 300 | Д–И | ждёт |
+| Л | Ассистент | `js/assistant` | ~1 300 | Д–И | переведён |
 | М | Обучение | `js/learn*`, `assets/tour*.js` | ~1 700 | всех | ждёт |
 
 Параллельно с камерой можно вести Ж, З, И и К: они от неё не зависят. Но начинать их лучше после 3.2, когда утверждён образец.

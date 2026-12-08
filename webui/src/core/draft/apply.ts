@@ -79,7 +79,8 @@ export async function checkPlan(can: Can, units: UnitPlan[]): Promise<boolean> {
     const at = units[index];
     if (at) setErrors(at.unit.uid, ok ? [] : (errors ?? []));
   }
-  return items.every((i) => i.ok);
+  // Отказ без поля — сервер объекта не отвечает: исправлять нечего, остальным он не мешает, его назовёт отчёт
+  return items.every((i) => i.ok || !i.errors?.some((e) => e.field));
 }
 
 /** Применить: одной операцией, чтобы откатить её одним «Отменить». Нет операций у системы — правкой каждого объекта. */

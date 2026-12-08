@@ -50,9 +50,7 @@ export interface Order {
   eventOverlay: Overlay;
 }
 /** С чего начать заказ: камера, отрезок, закладка. */
-export type OrderStart = Partial<
-  Pick<Order, "live" | "origin" | "cameras" | "periods" | "bookmarkId" | "format" | "comment">
->;
+export type OrderStart = Partial<Order>;
 
 export const NO_SECRETS = { password: "", supervisor: { login: "", password: "" } } satisfies Partial<Order>;
 export const FIRST_TITLES: readonly string[] = ["dateTime"];

@@ -8,6 +8,7 @@ import type {
   RuleStep,
   RuleTarget,
   RuleTrigger,
+  Schedule,
 } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useText } from "../../core/i18n/useText";
@@ -85,7 +86,10 @@ export function useUnits(ids: readonly string[]): ReadonlyMap<string, UnitBrief>
 const NO_UNITS: ReadonlyMap<string, UnitBrief> = new Map();
 
 /** Правило словами: события, условия, действия. */
-export function useRuleWords(contents: readonly RuleContent[]) {
+export function useRuleWords(
+  contents: readonly RuleContent[],
+  newSchedules: readonly Pick<Schedule, "id" | "name">[] = [],
+) {
   const t = useT();
   const text = useText();
   const word = useWord();
@@ -101,7 +105,8 @@ export function useRuleWords(contents: readonly RuleContent[]) {
   const unit = (uid: string) => units.get(uid)?.name ?? uid;
   const role = (id: string | null | undefined) => roles.find((r) => r.id === id)?.name ?? id ?? "—";
   const rule = (id: string) => rules.find((r) => r.id === id)?.name ?? t("rules.goneRule");
-  const schedule = (id: string | undefined) => schedules.find((s) => s.id === id)?.name ?? t("rules.goneSchedule");
+  const schedule = (id: string | undefined) =>
+    [...newSchedules, ...schedules].find((s) => s.id === id)?.name ?? t("rules.goneSchedule");
   const area = (code: string, uid: string) => word(`rules.area.${code}`, unit(uid), { name: unit(uid) });
 
   const target = (x: RuleTarget | null | undefined): string => {
