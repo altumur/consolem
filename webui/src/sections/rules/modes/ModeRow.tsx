@@ -16,7 +16,7 @@ export function ModeRow({ mode: m, now }: { mode: ObjectMode; now: ReactNode }) 
   const t = useT();
   const { can } = useSystem();
   const text = useScheduleText();
-  const { modes, schedules, rules, current } = useLists();
+  const { schedules, rules, current } = useLists();
   const { change, save, offRules } = useModes();
   const pending = usePending(m.id);
   const [dialog, setDialog] = useState<"off" | "delete" | null>(null);
@@ -108,7 +108,11 @@ export function ModeRow({ mode: m, now }: { mode: ObjectMode; now: ReactNode }) 
             action={t("rules.deleteDo", { n: 1 })}
             count={1}
             onConfirm={() =>
-              scheduleDelete([m.id], `«${m.name}»`, () => void save(without(modes, m.id), t("rules.mode.deleted")))
+              scheduleDelete(
+                [m.id],
+                `«${m.name}»`,
+                () => void save((was) => was.filter((x) => x.id !== m.id), t("rules.mode.deleted")),
+              )
             }
             onClose={() => setDialog(null)}
           >
@@ -130,4 +134,3 @@ export function ModeRow({ mode: m, now }: { mode: ObjectMode; now: ReactNode }) 
     </tr>
   );
 }
-const without = (modes: readonly ObjectMode[], id: string) => modes.filter((m) => m.id !== id);

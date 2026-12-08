@@ -1,7 +1,8 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { createAction } from "../../core/api/action";
 import { checkExport, createExport, getExportGrant, getExportReference, listUnits } from "../../core/api/gen/contract";
-import type { Export, ExportCheck, ExportReference, Problem } from "../../core/api/gen/contract.schemas";
+import type { Export, ExportCheck, ExportCreate, ExportReference, Problem } from "../../core/api/gen/contract.schemas";
 import { ApiError } from "../../core/api/problem";
 import { useProblemText } from "../../core/i18n/useProblemText";
 import { useSystem } from "../../core/kinds/SystemProvider";
@@ -86,12 +87,12 @@ export function useOrder({ order, reference, onChange, onDone }: Options) {
     placeholderData: keepPreviousData,
     queryFn: async () => (await listUnits({ ids: uids.join(",") })).items,
   }).data;
+  const [send] = useState(() => createAction<ExportCreate, Export>((body) => createExport(body)));
   const create = useMutation({
     mutationFn: (how: How) => {
       const request = toRequest(order, reference, feature);
-      return createExport({
+      return send({
         ...request,
-        idempotencyKey: crypto.randomUUID(),
         ...(how === "cloud" && { destination: "cloud" }),
         ...(how === "print" && {
           format: "pdf",

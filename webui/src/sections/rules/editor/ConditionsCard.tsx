@@ -1,14 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { putModes } from "../../../core/api/gen/contract";
 import type { ObjectMode, Rule, RuleCondition, RuleContent } from "../../../core/api/gen/contract.schemas";
-import { ifMatch } from "../../../core/api/request";
 import { useT } from "../../../core/i18n/I18n";
 import { referenceQuery } from "../../../core/kinds/queries";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { Button } from "../../../ui/Button";
 import { kindsWith } from "../catalog";
+import { useModes } from "../modes/useModes";
 import { Card, IconButton } from "../parts";
-import { useAct, useLists } from "../queries";
+import { useLists } from "../queries";
 import { ScheduleSelect } from "../schedule/ScheduleSelect";
 import { usePage } from "../view";
 import { useWord, type RuleWords } from "../words";
@@ -149,17 +148,16 @@ function ConditionFields({ condition: c, rule, words, n, fromEvent, onChange }: 
 function ModeFlags({ rule }: { rule: Rule }) {
   const t = useT();
   const { can } = useSystem();
-  const { modes, modesVersion, current } = useLists();
+  const { modes, current } = useLists();
   const { open } = usePage();
-  const act = useAct();
+  const { change } = useModes();
   if (!modes.length) return null;
   const toggle = (m: ObjectMode) => {
     const off = m.off ?? { all: false, ruleIds: [] };
     const ruleIds = off.ruleIds.includes(rule.id)
       ? off.ruleIds.filter((id) => id !== rule.id)
       : [...off.ruleIds, rule.id];
-    const items = modes.map((x) => (x.id === m.id ? { ...x, off: { ...off, ruleIds } } : x));
-    void act(["modes", "rules"], () => putModes({ items }, ifMatch(modesVersion)));
+    void change(m.id, { off: { ...off, ruleIds } });
   };
   return (
     <fieldset className="rl-tags">

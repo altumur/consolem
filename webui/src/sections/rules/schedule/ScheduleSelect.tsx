@@ -1,9 +1,10 @@
+import { useState } from "react";
 import { createSchedule } from "../../../core/api/gen/contract";
 import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { useAct, useLists } from "../queries";
-import { usePage } from "../view";
 import { blankSchedule } from "../../../core/schedules";
+import { ScheduleDialog } from "./ScheduleDialog";
 
 interface ScheduleSelectProps {
   label: string;
@@ -19,7 +20,8 @@ export function ScheduleSelect({ label, value, ruleId, none, onChange }: Schedul
   const t = useT();
   const { can } = useSystem();
   const { schedules } = useLists();
-  const { open } = usePage();
+  const [editing, setEditing] = useState<string | null>(null);
+  const edited = schedules.find((s) => s.id === editing);
   const act = useAct();
   const isOwn = (s: (typeof schedules)[number]) => ruleId !== null && s.owner?.id === ruleId;
   const groups = [
@@ -32,7 +34,9 @@ export function ScheduleSelect({ label, value, ruleId, none, onChange }: Schedul
     const body = blankSchedule(t(here ? "rules.sch.ownName" : "rules.sch.newName"), new Date());
     const owner = here && ruleId !== null ? { kind: "rule" as const, id: ruleId } : null;
     const res = await act(["schedules"], () => createSchedule({ ...body, owner }));
-    if (res) onChange(res.value.id);
+    if (!res) return;
+    onChange(res.value.id);
+    setEditing(res.value.id);
   };
   return (
     <>
@@ -72,10 +76,11 @@ export function ScheduleSelect({ label, value, ruleId, none, onChange }: Schedul
         )}
       </select>
       {known && value && (
-        <button type="button" className="lk lk-act" onClick={() => open({ type: "schedule", id: value })}>
+        <button type="button" className="lk lk-act" onClick={() => setEditing(value)}>
           {t("rules.sch.edit")}
         </button>
       )}
+      {edited && <ScheduleDialog schedule={edited} onClose={() => setEditing(null)} />}
     </>
   );
 }

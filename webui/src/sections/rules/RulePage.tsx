@@ -20,6 +20,7 @@ import { contentOf } from "./model";
 import { LeaveGuard, PageHead } from "./parts";
 import { PassportTab } from "./PassportTab";
 import { firesQuery, useAct, versionsQuery } from "./queries";
+import { rebase } from "./rebase";
 import { RuleIcon, useRuleMenu } from "./RuleRow";
 import { StatusBand } from "./StatusBand";
 import { useNow } from "./useNow";
@@ -28,7 +29,7 @@ import { usePage } from "./view";
 import { useRuleWords } from "./words";
 
 interface Draft {
-  /** Правило, с которого начали правку: его версию сверит сервер */
+  /** Правило, с которого начали правку */
   base: Rule;
   content: RuleContent;
   /** Номер возвращаемой версии */
@@ -48,8 +49,9 @@ export function RulePage({ rule }: { rule: Rule }) {
   const [dialog, setDialog] = useState<"test" | "run" | null>(null);
   const act = useAct();
   const { save, error, clearError } = useSave();
-  const content = draft?.content ?? contentOf(rule);
-  const was = contentOf(draft?.base ?? rule);
+  // Правка ложится на свежее правило: чужие поля не теряются, а версия для сервера верна
+  const was = contentOf(rule);
+  const content = draft ? rebase(contentOf(draft.base), draft.content, was) : was;
   const dirty = JSON.stringify(content) !== JSON.stringify(was);
   const words = useRuleWords([content, was]);
   const menu = useRuleMenu(rule, now);
@@ -59,7 +61,7 @@ export function RulePage({ rule }: { rule: Rule }) {
 
   const edit = (next: RuleContent) => {
     clearError();
-    setDraft((d) => ({ ...(d ?? { base: rule }), content: next }));
+    setDraft({ ...draft, base: rule, content: next });
   };
   const reset = () => {
     clearError();
@@ -70,14 +72,13 @@ export function RulePage({ rule }: { rule: Rule }) {
       putRule(rule.id, { ...to, historyNote: { code: "undo", params: {} } }, ifMatch(saved.version)),
     );
   const submit = async () => {
-    const base = draft?.base ?? rule;
     const version = versions.data?.find((v) => v.number === draft?.restored);
     const edited = version && JSON.stringify(contentOf(version.rule)) !== JSON.stringify(content);
     const body: RuleWrite = {
       ...content,
       ...(version && { historyNote: { code: "restore", params: { number: version.number, edited: !!edited } } }),
     };
-    const saved = await save(() => putRule(rule.id, body, ifMatch(base.version)));
+    const saved = await save(() => putRule(rule.id, body, ifMatch(rule.version)));
     setPlan(false);
     if (!saved) return;
     setDraft(null);
@@ -141,6 +142,11 @@ export function RulePage({ rule }: { rule: Rule }) {
       </PageHead>
       <div className="sc">
         <StatusBand rule={rule} now={now} />
+        {words.absent(content).length > 0 && (
+          <div className="nt err" role="status">
+            {[...new Set(words.absent(content))].join(", ")}
+          </div>
+        )}
         {error?.place === "rule" && (
           <div className="nt err" role="alert">
             {error.text}

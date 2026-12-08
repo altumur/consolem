@@ -1,20 +1,25 @@
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { listLicenseKeys } from "../api/gen/contract";
 import type { LicenseKey } from "../api/gen/contract.schemas";
 import { useT } from "../i18n/I18n";
 import { useSystem } from "../kinds/SystemProvider";
 import { restOf, type Feature } from "./rest";
 
+// Первое слово «licenses» — как в core/units/liveUpdates.ts: поток событий перечитывает по нему
+export const licenseKeysQuery = queryOptions({
+  queryKey: ["licenses", "keys"],
+  queryFn: async () => (await listLicenseKeys()).items,
+});
+
 /** Ключ домена: null — ключа нет, undefined — не прочитан или система ключей не показывает. */
 export function useDomainKey(domainId: string | null): LicenseKey | null | undefined {
   const { can } = useSystem();
   const { data } = useQuery({
-    queryKey: ["licenseKeys"],
+    ...licenseKeysQuery,
     enabled: can("listLicenseKeys") && domainId !== null,
-    queryFn: () => listLicenseKeys(),
   });
   if (!data || domainId === null) return undefined;
-  return data.items.find((k) => k.domainIds.includes(domainId)) ?? null;
+  return data.find((k) => k.domainIds.includes(domainId)) ?? null;
 }
 
 export const DAY = 24 * 3600_000;
