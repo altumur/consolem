@@ -47,6 +47,7 @@ export function GpuPage({ serverId }: { serverId: string }) {
         </p>
       </Card>
       <ListCard
+        name={`gpucam:${serverId}`}
         title={t("gpu.list")}
         items={cameras}
         keyOf={([camera]) => camera.uid}

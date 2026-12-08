@@ -50,6 +50,7 @@ function NetworkStorages({ unit }: { unit: Unit }) {
   const volumesOf = (a: Unit) => volumes.filter((v) => v.parentId === a.uid);
   return (
     <ListCard
+      name={`darc:${unit.uid}`}
       title={t("domain.storageList")}
       items={ready ? archives.filter((a) => a.parentId === null) : undefined}
       keyOf={(a) => a.uid}
@@ -86,6 +87,7 @@ export function ServerList({ unit, row }: { unit: Unit; row: (server: Unit) => R
   const { servers } = useDomainFacts(unit.uid);
   return (
     <ListCard
+      name={`srvs:${unit.uid}`}
       title={t("domain.serverList")}
       items={servers}
       keyOf={(s) => s.uid}

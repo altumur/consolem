@@ -29,6 +29,7 @@ export function History({ about }: { about: { roleId?: string; userId?: string; 
         <p className="sub">{t("common.loading")}</p>
       ) : (
         <List
+          name={`acc:history:${about.roleId ?? about.userId ?? about.groupId ?? ""}`}
           items={rows}
           unit="access.unit.entries"
           text={(x) => [moment(x.at), x.actor, x.text]}

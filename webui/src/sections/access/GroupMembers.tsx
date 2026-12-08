@@ -49,6 +49,7 @@ export function GroupMembers({ group }: { group: UserGroup }) {
         }
       >
         <List
+          name={`acc:group:${group.id}`}
           items={people}
           text={(u) => [u.login, u.name]}
           placeholder={t("access.findUser")}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useKept, useKeptQuery } from "../../core/kept";
 import { modelOf } from "../../core/units/modelOf";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
@@ -28,8 +28,8 @@ export function DetectorsPage({ scope }: { scope: Scope }) {
   const noLicense = useNoLicense(rows?.map((r) => r.unit) ?? []);
   const started = useWizard((s) => s.draft !== null && hasWork(s.draft));
   const kind = useKindChoice();
-  const [q, setQ] = useState("");
-  const [rest, setRest] = useState<Filter>({});
+  const [q, setQ] = useKeptQuery("dets");
+  const [rest, setRest] = useKept<Filter>("dets.filter", {});
   const filter: Filter = kind === null ? rest : { ...rest, kind };
   const servers = useNames([...new Set(rows?.flatMap((r) => r.serverId || []))].slice(0, system.limits.idsMax));
   const state = (u: Unit): DetectorState => (noLicense(u) ? "license" : stateOf(u));

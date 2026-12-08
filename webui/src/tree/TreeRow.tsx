@@ -11,6 +11,7 @@ import { Chevron } from "../ui/Chevron";
 import { Icon, type IconName } from "../ui/Icon";
 import { kindIcon } from "../ui/kindIcon";
 import { Marked } from "../ui/Marked";
+import { StatusTip } from "../ui/StatusTip";
 import { useTreeFilter } from "./filter";
 import { RenameField } from "./RenameField";
 import { useCut } from "./cutPaste";
@@ -137,7 +138,7 @@ function Node({
     onRename && "renaming",
     hollow && "n-slice-empty",
     pending && "pending",
-    (off || cut) && "off",
+    off && "off",
   ];
   return (
     <div
@@ -146,6 +147,7 @@ function Node({
       style={indent(level)}
       role="treeitem"
       title={label?.tip}
+      data-cut={cut ? "" : undefined}
       aria-level={level + 1}
       aria-selected={current}
       {...(expandable && { "aria-expanded": open })}
@@ -331,11 +333,12 @@ function KindMark({ row: { node, open, label }, lost, ruleOff }: KindMarkProps) 
   const name = icon === "folder" && open ? "folder-open" : icon;
   const image = name ? <Icon name={name} /> : "•";
   if (!lost && !ruleOff) return <span className={`ici ici-${cssName(code)}`}>{image}</span>;
-  return (
+  const title = t(lost === "domain" ? "tree.lost.domain" : lost ? "tree.lost.server" : "tree.ruleOff");
+  const mark = (
     <span
       className={`ici ici-${cssName(code)} ici-stmark ${lost ? "ici-nosig" : "ici-ruletmp"}`}
       role="img"
-      aria-label={t(lost === "domain" ? "tree.lost.domain" : lost ? "tree.lost.server" : "tree.ruleOff")}
+      aria-label={title}
     >
       {image}
       <span className="ici-overlay" aria-hidden="true">
@@ -352,6 +355,8 @@ function KindMark({ row: { node, open, label }, lost, ruleOff }: KindMarkProps) 
       </span>
     </span>
   );
+  if (lost) return <StatusTip mark={mark} title={title} what={t(`tree.why.${lost}`)} />;
+  return <StatusTip mark={mark} title={title} what={t("tree.why.rule")} fix={t("tree.fix.rule")} />;
 }
 // Класс значка группы — как у её содержимого
 const GROUP_ICON: Readonly<Record<string, string>> = { asbare: "unalloc", unlinked: "camera", detall: "det" };
@@ -361,14 +366,33 @@ const FAULT_ICON: Record<Fault, IconName> = { auth: "lock", conn: "unplug", drv:
 function FaultMark({ fault }: { fault: Fault }) {
   const t = useT();
   return (
-    <span className={`n-tail n-err e-${fault}`} role="img" aria-label={t(`tree.fault.${fault}`)}>
-      <Icon name={FAULT_ICON[fault]} size={12} />
-    </span>
+    <StatusTip
+      mark={
+        <span className={`n-tail n-err e-${fault}`} role="img" aria-label={t(`tree.fault.${fault}`)}>
+          <Icon name={FAULT_ICON[fault]} size={12} />
+        </span>
+      }
+      icon={
+        <span className={`n-err e-${fault}`}>
+          <Icon name={FAULT_ICON[fault]} size={12} />
+        </span>
+      }
+      title={t(`tree.fault.${fault}`)}
+      what={t(`tree.why.${fault}`)}
+      fix={t(`note.fix.${fault}`)}
+    />
   );
 }
 function License() {
   const t = useT();
-  return <i className="d warn" role="img" aria-label={t("tree.license")} />;
+  return (
+    <StatusTip
+      mark={<i className="d warn" role="img" aria-label={t("tree.license")} />}
+      title={t("tree.license")}
+      what={t("tree.why.license")}
+      fix={t("tree.fix.license")}
+    />
+  );
 }
 
 function More({ row, held, onMore }: Pick<Props, "held" | "onMore"> & { row: MoreRow }) {

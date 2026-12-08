@@ -98,6 +98,7 @@ function Lists({ kind, lists }: { kind: ListKind; lists: readonly Unit[] }) {
       <div className="lst-grid">
         <div className="lst-col">
           <ListCard
+            name={`lst:${kind}`}
             title={t(`lists.title.${kind}`)}
             items={lists}
             keyOf={(u) => u.uid}

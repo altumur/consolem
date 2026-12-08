@@ -1,4 +1,6 @@
-import { useDeferredValue, useMemo, useState } from "react";
+import { keep, useKept } from "../../core/kept";
+import { useDeferredValue, useMemo } from "react";
+import { useDomainChoice } from "../../core/domain/domain";
 import { useT } from "../../core/i18n/I18n";
 import { matches } from "../../ui/pages";
 import { SearchBox } from "../../ui/SearchBox";
@@ -27,19 +29,29 @@ export function EffectiveAccess({ user }: { user: User }) {
   const { state, world, today } = useAccess();
   const targets = useDomainTargets();
   const rows = useMemo(() => targets && effectiveRows(world, state, user, targets), [targets, world, state, user]);
-  const [view, setView] = useState<"tree" | "roles">("tree");
-  const [filter, setFilter] = useState<EffFilter>({});
-  const [q, setQ] = useState("");
+  const owner = `${user.id}|${useDomainChoice() ?? ""}`;
+  const [view, setView] = useKept<"tree" | "roles">("acc:eff.view", "tree");
+  const [filter, setFilter] = useKept<EffFilter>("acc:eff.filter", {}, owner);
+  const [q, setQ] = useKept("acc:eff.find", "", owner);
   if (!rows) return <p className="sub">{t("common.loading")}</p>;
   const roles = activeRoles(state, user, today);
   const many = roles.length > 1;
   const schedules = [...new Set(roles.map((r) => r.loginSchedule).filter(Boolean))].map((c) =>
     words.schedule?.(c).toLowerCase(),
   );
+  // Отбор сменили — список с первой страницы
+  const search = (next: string) => {
+    setQ(next);
+    keep("acc:eff.page", 1);
+  };
+  const narrow = (next: EffFilter) => {
+    setFilter(next);
+    keep("acc:eff.page", 1);
+  };
   const pick = (next: EffFilter) => {
     setView("tree");
-    setQ("");
-    setFilter(next);
+    search("");
+    narrow(next);
   };
   return (
     <>
@@ -77,7 +89,7 @@ export function EffectiveAccess({ user }: { user: User }) {
       {many && view === "roles" ? (
         <EffectiveMatrix rows={rows} roles={roles} onPick={pick} />
       ) : (
-        <Objects rows={rows} many={many} filter={filter} onFilter={setFilter} q={q} onSearch={setQ} />
+        <Objects owner={owner} rows={rows} many={many} filter={filter} onFilter={narrow} q={q} onSearch={search} />
       )}
       <details className="eff-rule">
         <summary>{t("access.howCounted")}</summary>
@@ -92,6 +104,8 @@ export function EffectiveAccess({ user }: { user: User }) {
 }
 
 interface ObjectsProps {
+  /** Чей итог */
+  owner: string;
   rows: readonly EffRow[];
   many: boolean;
   filter: EffFilter;
@@ -100,16 +114,18 @@ interface ObjectsProps {
   onSearch: (q: string) => void;
 }
 /** Объекты итога: деревом, а найденное — списком. */
-function Objects({ rows, many, filter, onFilter, q, onSearch }: ObjectsProps) {
+function Objects({ owner, rows, many, filter, onFilter, q, onSearch }: ObjectsProps) {
   const t = useT();
   const dims = useDims();
   const kind = useObjectKind();
   const domain = useDomainName();
   const { folders } = useAccess().world;
-  const [flat, setFlat] = useState(true);
+  const [flat, setFlat] = useKept("acc:eff.flat", true, owner);
   const nodes = useMemo(() => effectiveTree(folders, rows), [folders, rows]);
-  const [open, setOpen] = useState<ReadonlySet<string>>(
-    () => new Set(nodes.filter((n) => n.kind === "domain").map((n) => n.key)),
+  const [open, setOpen] = useKept<ReadonlySet<string>>(
+    "acc:eff.open",
+    new Set(nodes.filter((n) => n.kind === "domain").map((n) => n.key)),
+    owner,
   );
   const word = useDeferredValue(q.trim());
   const scope = word ? rows.filter(({ target: x }) => matches(word, x.short, x.name, kind(x).name)) : rows;

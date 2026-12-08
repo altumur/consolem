@@ -6,7 +6,8 @@ import { editedRoles } from "./changes";
 import type { User } from "./model";
 import { Card, ListPage } from "./Page";
 import { activeHolders, isEmptyRole } from "./people";
-import { useGo } from "./useGo";
+import { RowMenu } from "./TreeMenu";
+import { useCompare, useGo } from "./useGo";
 import { useWords } from "./useWords";
 import { startWizard } from "./wizardStore";
 
@@ -30,25 +31,31 @@ export function RolesPage() {
           </thead>
           <tbody>
             {state.roles.map((r) => (
-              <tr key={r.id} className="click" onClick={() => go(`role:${r.id}`)}>
-                <td>
-                  <button type="button" className="lk">
-                    {r.name}
-                  </button>
-                  {isMine(r.id) && (
-                    <>
-                      {" · "}
-                      <span className="sub">{t("access.mineRole")}</span>
-                    </>
-                  )}
-                  {edited.has(r.id) && <span className="acc-mod"> ●</span>}
-                  <small className="acc-cmt">{r.comment}</small>
-                </td>
-                <td>
-                  <Logins users={activeHolders(state, r.id, today)} />
-                </td>
-                <td className={isEmptyRole(r) || r.global.unr ? "acc-em" : ""}>{words.rights(r)}</td>
-              </tr>
+              <RowMenu
+                key={r.id}
+                node={`role:${r.id}`}
+                area={
+                  <tr className="click" onClick={() => go(`role:${r.id}`)}>
+                    <td>
+                      <button type="button" className="lk">
+                        {r.name}
+                      </button>
+                      {isMine(r.id) && (
+                        <>
+                          {" · "}
+                          <span className="sub">{t("access.mineRole")}</span>
+                        </>
+                      )}
+                      {edited.has(r.id) && <span className="acc-mod"> ●</span>}
+                      <small className="acc-cmt">{r.comment}</small>
+                    </td>
+                    <td>
+                      <Logins users={activeHolders(state, r.id, today)} />
+                    </td>
+                    <td className={isEmptyRole(r) || r.global.unr ? "acc-em" : ""}>{words.rights(r)}</td>
+                  </tr>
+                }
+              />
             ))}
           </tbody>
         </table>
@@ -75,11 +82,11 @@ function Logins({ users }: { users: readonly User[] }) {
 /** «Сравнить роли» и «Новая роль». */
 export function RoleActions({ roleId }: { roleId?: string }) {
   const t = useT();
-  const go = useGo();
+  const compare = useCompare();
   const { can } = useSystem();
   return (
     <>
-      <Button small onClick={() => go("cmp", roleId)}>
+      <Button small onClick={() => compare(roleId)}>
         {t("access.compare")}
       </Button>
       {can("applyAccess") && (

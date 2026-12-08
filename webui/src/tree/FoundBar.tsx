@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useEffectEvent } from "react";
+import { useCallback, useEffect } from "react";
 import { useT } from "../core/i18n/I18n";
 import { useProblemText } from "../core/i18n/useProblemText";
 import { Icon } from "../ui/Icon";
+import { useFreeKeys } from "../ui/useFreeKeys";
 import { setPicked, useTreeFilter, type Picked } from "./filter";
 import { setFoundCount } from "./foundCount";
 import type { NodeRow } from "./rows";
@@ -28,20 +29,11 @@ export function FoundBar({ found: { rows, hits, found }, current, onStep, onShow
     },
     [list, at, onStep, onShow],
   );
-  const onKey = useEffectEvent((e: KeyboardEvent) => {
-    if (e.key !== "F3") return;
+  useFreeKeys((e) => {
+    if (e.key !== "F3" || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault();
     step(e.shiftKey ? -1 : 1);
   });
-  useEffect(() => {
-    const listen = (e: KeyboardEvent) => {
-      onKey(e);
-    };
-    window.addEventListener("keydown", listen);
-    return () => {
-      window.removeEventListener("keydown", listen);
-    };
-  }, []);
   const q = useTreeFilter((s) => s.q);
   const picked = useTreeFilter((s) => s.picked);
   const n = hits.size;

@@ -26,6 +26,7 @@ export function StorageTab({ unit }: { unit: Unit }) {
   return (
     <>
       <ListCard
+        name={`sarc:${unit.uid}`}
         title={t("server.storages")}
         items={known ? data : []}
         keyOf={(a) => a.uid}

@@ -1,3 +1,4 @@
+import { useKept } from "../../core/kept";
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
 import { useTypeText } from "../../form/detectors/useTypeText";
@@ -41,7 +42,7 @@ export function DetectorTable({ rows, byKind }: { rows: readonly TableRow[]; byK
   const mark = useMark();
   const marked = useSelection((s) => s.ids);
   const columns = byKind ? BY_KIND : ALL;
-  const [chosen, setSort] = useState<{ by: Column; back: boolean } | null>(null);
+  const [chosen, setSort] = useKept<{ by: Column; back: boolean } | null>("dets.sort", null);
   const sort =
     chosen && columns.includes(chosen.by) ? chosen : { by: columns[0] ?? "name", back: chosen?.back === true };
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
@@ -121,6 +122,7 @@ export function DetectorTable({ rows, byKind }: { rows: readonly TableRow[]; byK
               return (
                 <Fragment key={uid}>
                   <tr
+                    data-unit={uid}
                     className={["gtbl-r dl-r", on && "on ts-on", off && "off"].filter(Boolean).join(" ")}
                     onClick={(e) => {
                       if (!(e.target instanceof Element && e.target.closest("button, input"))) open(uid);

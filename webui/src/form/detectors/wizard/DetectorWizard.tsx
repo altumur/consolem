@@ -93,15 +93,24 @@ export function DetectorWizard() {
 
 function Folded({ draft, onDrop }: { draft: WizardDraft; onDrop: () => void }) {
   const t = useT();
+  const flash = useWizard((s) => s.flash === true);
   const steps = stepsOf(draft);
   return (
     <Dock
       title={t("det.wz.dock")}
-      note={t("det.wz.dockStep", {
-        n: steps.indexOf(draft.step) + 1,
-        total: steps.length,
-        step: t(LABEL[draft.step]),
-      })}
+      note={[
+        t("det.wz.dockStep", {
+          n: steps.indexOf(draft.step) + 1,
+          total: steps.length,
+          step: t(LABEL[draft.step]),
+        }),
+        t("det.wz.dockKinds", { n: draft.choice ? 1 : 0 }),
+        !draft.camera && t("det.wz.dockCameras", { n: draft.cameras.length }),
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+      flash={flash}
+      onFlashed={() => wizard.setState({ flash: false })}
       resume={t("det.wz.continue")}
       drop={t("det.wz.dropAction")}
       onResume={() => wizard.setState({ open: true })}

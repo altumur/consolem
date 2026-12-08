@@ -1,15 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
-import { useStore } from "zustand";
-import { createStore } from "zustand/vanilla";
 import { listUnits } from "../api/gen/contract";
 import { hasProfile } from "../kinds/system";
 import { useSystem } from "../kinds/SystemProvider";
+import { nav, useNav } from "../nav/nav";
 
 /** Домен, выбранный в рельсе: сужает все разделы. null — все домены. */
-export const domainChoice = createStore<{ id: string | null }>(() => ({ id: null }));
-export const useDomainChoice = () => useStore(domainChoice, (s) => s.id);
+export const useDomainChoice = () => useNav((s) => s.domain);
+/** Выбор домена — шаг истории: «Назад» возвращает прежний. */
 export function chooseDomain(id: string | null) {
-  domainChoice.setState({ id });
+  nav.getState().chooseDomain(id);
 }
 
 /** Домены системы по имени. */

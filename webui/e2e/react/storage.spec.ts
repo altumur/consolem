@@ -187,4 +187,6 @@ test("встроенное хранилище: окно нового прави�
   await expect(dialog.getByRole("radio", { name: /Связь вернулась/ })).toBeChecked();
   await dialog.getByRole("button", { name: "Отмена" }).click();
   await expect(page.getByRole("button", { name: /Заполнять пропуски/ })).toBeVisible();
+  // Консоль подставила сама: незаконченного нет
+  await expect(page.locator(".dc-dock")).toHaveCount(0);
 });

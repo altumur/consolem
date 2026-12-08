@@ -43,6 +43,7 @@ import { rowsInside } from "./marks";
 import { archiveKinds, openNewArchive } from "../form/storage/newArchive/openNewArchive";
 import { openTask, renameInTree, tasks } from "./unitTasks";
 import { useNewFolder } from "./useNewFolder";
+import { useOpened } from "./useOpened";
 import { useStar } from "./useStar";
 import { useTreeView } from "./useTree";
 
@@ -57,6 +58,24 @@ export interface MenuTarget {
   free: boolean;
 }
 
+/** Дорога к объекту: открыть здесь и в новой вкладке. */
+export function useLinkItems() {
+  const t = useT();
+  const place = useNav((s) => s.place);
+  const go = useNav((s) => s.go);
+  const opened = useOpened();
+  const { slice, group } = useTreeView();
+  return (id: string): MenuEntry[] => [
+    ...(opened === id ? [] : [menuItem("open", t("tree.menu.open"), () => go(nodePlace(place, id)), { main: true })]),
+    menuItem(
+      "tab",
+      t("tree.menu.newTab"),
+      () => window.open(nodeLink({ node: id, slice, group, tab: "gen" }), "_blank", "noopener"),
+      { icon: "newTab" },
+    ),
+  ];
+}
+
 /** Меню объекта: правый щелчок, «⋮» строки и «Ещё» карточки. */
 export function useUnitMenu() {
   const t = useT();
@@ -67,7 +86,9 @@ export function useUnitMenu() {
   const toggleStar = useStar();
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
-  const { slice, group } = useTreeView();
+  const linkItems = useLinkItems();
+  const opened = useOpened();
+  const { slice } = useTreeView();
   const clip = useCutPaste();
   const newFolder = useNewFolder();
   const serversReason = useServersReason();
@@ -87,26 +108,18 @@ export function useUnitMenu() {
       void client.query(unitQuery(uid)).then(run, (e: unknown) => toast(problemText(e)));
     const open = () => go(nodePlace(place, id));
     const ask = (what: CardRequest) => {
-      if (place.node !== id) open();
+      if (opened !== id) open();
       askCard(id, what);
     };
     // Действию нужен объект на экране: сначала открыть его
     const act = (run: () => unknown) => () => {
-      if (place.node !== id) open();
+      if (opened !== id) open();
       run();
     };
     const plus = { icon: "plus" } as const;
     const danger = { danger: true } as const;
 
-    const links = [
-      ...(place.node === id ? [] : [menuItem("open", t("tree.menu.open"), open, { main: true })]),
-      menuItem(
-        "tab",
-        t("tree.menu.newTab"),
-        () => window.open(nodeLink({ node: id, slice, group, tab: "gen" }), "_blank", "noopener"),
-        { icon: "newTab" },
-      ),
-    ];
+    const links = linkItems(id);
     const starred = favorites.some((f) => f.id === id);
     const star = menuItem(
       "favorite",
@@ -130,7 +143,7 @@ export function useUnitMenu() {
     const paged = cached !== undefined && hasUnitPage(system, cached);
     const hasForm =
       (isHand(system, kind) || paged) && entries(asFields(system.kinds.get(kind)?.schema)).length > 0 && !folder;
-    const shown = place.node === id && showsAll(place.form, kind);
+    const shown = opened === id && showsAll(place.form, kind);
     const params = hasForm
       ? [
           menuItem(
@@ -332,14 +345,14 @@ export function useUnitMenu() {
     const named = !is("vms.volume/1");
     const edit: MenuEntry[] = [
       ...(clip.movable(kind) && (foldered || folder)
-        ? [menuItem("cut", t("tree.menu.cut"), () => clip.cut([id]), { icon: "scissors", keys: "Ctrl+X" })]
+        ? [menuItem("cut", t("tree.menu.cut"), () => void clip.cut([id]), { icon: "scissors", keys: "Ctrl+X" })]
         : []),
       ...(clip.ids.length
         ? [
-            menuItem("paste", t("tree.menu.paste"), () => clip.paste(id), {
+            menuItem("paste", t("tree.menu.paste"), () => clip.paste({ id, kind, domainId }), {
               icon: "clipboard-list",
               keys: "Ctrl+V",
-              why: clip.target({ id, kind }) ? undefined : t("tree.menu.onlyFolder"),
+              why: clip.why({ id, kind, domainId }) ?? undefined,
             }),
           ]
         : []),

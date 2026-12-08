@@ -11,11 +11,24 @@ import { useNav } from "../../core/nav/nav";
 import { unitsByIds, unitsQuery } from "../../core/units/lists";
 import { useNames } from "../../form/RefField";
 import { Button } from "../../ui/Button";
+import { Confirm } from "../../ui/Confirm";
+import { Dock } from "../../ui/Dock";
 import { Icon } from "../../ui/Icon";
 import { toast } from "../../ui/toasts";
 import { WizWindow } from "../../ui/WizWindow";
 import { useAccept } from "./AcceptDialog";
-import { closeAddServers, dropAddServers, editServersDraft, useAddServers, useServersDraft } from "./openAddServers";
+import {
+  closeAddServers,
+  dropAddServers,
+  editServersDraft,
+  flashedServers,
+  hasServersWork,
+  keepServers,
+  resumeServers,
+  startServers,
+  useServersDock,
+  useServersDraft,
+} from "./openAddServers";
 import { ServerPick } from "./ServerPick";
 import { isNew, serverRows, type ServerRow } from "./serverRows";
 import { isAllocated, isOffline } from "./useServerMove";
@@ -23,21 +36,77 @@ import { useSeats } from "./useSeats";
 
 /** Мастер «Добавить серверы»: найденные в сети и по адресам. */
 export function AddServers() {
-  const domainId = useAddServers();
-  return domainId !== null && <Window key={domainId} domainId={domainId} />;
+  const t = useT();
+  const { domainId, draft, flash, asked } = useServersDock();
+  const name = useNames(draft.of ? [draft.of] : []).get(draft.of);
+  const [dropping, setDropping] = useState(false);
+  const work = hasServersWork(draft);
+  const sum = draft.marked.size ? t("det.wz.chosen", { n: draft.marked.size }) : name;
+  const cancel = () => (work ? setDropping(true) : dropAddServers());
+  return (
+    <>
+      {domainId !== null && <Window key={domainId} domainId={domainId} onCancel={cancel} />}
+      {/* Домена больше нет — продолжать негде */}
+      {domainId === null && work && name !== undefined && (
+        <Dock
+          title={t("addsrv.dock")}
+          note={[
+            t("det.wz.dockStep", {
+              n: draft.step === "pick" ? 1 : 2,
+              total: 2,
+              step: t(`addsrv.step.${draft.step}`),
+            }),
+            sum,
+          ].join(" · ")}
+          resume={t("det.wz.continue")}
+          drop={t("det.wz.dropAction")}
+          flash={flash}
+          onFlashed={flashedServers}
+          onResume={resumeServers}
+          onDrop={cancel}
+        />
+      )}
+      {dropping && (
+        <Confirm
+          title={t("wizard.drop")}
+          action={t("det.wz.dropAction")}
+          cancel={t("access.wz.stay")}
+          onConfirm={() => {
+            setDropping(false);
+            dropAddServers();
+          }}
+          onClose={() => setDropping(false)}
+        >
+          {t("addsrv.lost")}
+        </Confirm>
+      )}
+      {asked !== null && (
+        <Confirm
+          title={t("det.wz.unfinished")}
+          action={t("det.wz.restart")}
+          cancel={t("access.wz.leave")}
+          warn={t("access.wz.replace")}
+          onConfirm={() => startServers(asked)}
+          onClose={keepServers}
+        >
+          {[t("addsrv.dock"), sum].filter(Boolean).join(": ")}
+        </Confirm>
+      )}
+    </>
+  );
 }
 
 const create = createAction<UnitsCreateRequest, UnitsCreateResult>((body) => createUnits(body));
 
-function Window({ domainId }: { domainId: string }) {
+function Window({ domainId, onCancel }: { domainId: string; onCancel: () => void }) {
   const t = useT();
   const problemText = useProblemText();
   const { limits } = useSystem();
   const go = useNav((s) => s.go);
   const domain = useNames([domainId]).get(domainId) ?? "";
   const read = useQuery(unitsQuery({ implements: "vms.server/1", domainId }));
-  const { marked, probed } = useServersDraft();
-  const [checking, setChecking] = useState(false);
+  const { step, marked, probed } = useServersDraft();
+  const setStep = (next: typeof step) => editServersDraft({ step: next });
   const [failed, setFailed] = useState<ReadonlyMap<string, string>>(new Map());
   const [busy, setBusy] = useState(false);
   const seats = useSeats(domainId);
@@ -53,7 +122,7 @@ function Window({ domainId }: { domainId: string }) {
   });
   const rows = serverRows(read.data?.filter((s) => !isAllocated(s)) ?? [], probed);
   const picked = rows.filter((r) => marked.has(r.key) && isNew(r));
-  const onCheck = checking && picked.length > 0;
+  const onCheck = step === "check" && picked.length > 0;
   const why = seats(picked.map((r) => r.unit));
 
   /** Адреса, которых система не знает, сначала заводим. */
@@ -88,14 +157,14 @@ function Window({ domainId }: { domainId: string }) {
           { id: "check", label: t("addsrv.step.check"), reach: picked.length > 0 },
         ]}
         current={onCheck ? "check" : "pick"}
-        onStep={(id) => setChecking(id === "check")}
+        onStep={(id) => setStep(id === "check" ? "check" : "pick")}
         note={t("addsrv.draft")}
         className={onCheck ? "wz-l" : "wz-l server-add"}
         closeLabel={t("det.wz.close")}
         onClose={closeAddServers}
         foot={
           <>
-            <Button onClick={dropAddServers}>{t("common.cancel")}</Button>
+            <Button onClick={onCancel}>{t("common.cancel")}</Button>
             <span className="tfoot-gap" />
             <div id="wizFoot" className={why && "wiz-lic"}>
               {why ? (
@@ -116,14 +185,14 @@ function Window({ domainId }: { domainId: string }) {
                 t(picked.length ? "addsrv.picked" : "addsrv.hint", { n: picked.length, domain })
               )}
             </div>
-            {onCheck && <Button onClick={() => setChecking(false)}>{t("add.back")}</Button>}
+            {onCheck && <Button onClick={() => setStep("pick")}>{t("add.back")}</Button>}
             <Button
               id="wn"
               primary
               busy={busy}
               disabled={!picked.length || why !== ""}
               title={why || undefined}
-              onClick={() => (onCheck ? void add() : setChecking(true))}
+              onClick={() => (onCheck ? void add() : setStep("check"))}
             >
               {onCheck ? t("addsrv.apply", { n: picked.length }) : t("add.next")}
             </Button>

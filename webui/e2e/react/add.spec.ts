@@ -41,6 +41,7 @@ test("найденное в сети — через план в систему",
   await openWizard(page);
   await expect(page.getByText(/Консоль закончила поиск .* Устройств в списке: 5/)).toBeVisible();
   await page.getByPlaceholder("Поиск в найденном").fill("172.19");
+  await expect(wizard(page).getByRole("checkbox", { name: /^Отметить: / })).toHaveCount(2);
   await wizard(page).getByLabel("Отметить все").check();
   await page.getByRole("button", { name: "В план (2)" }).click();
   await apply(page);

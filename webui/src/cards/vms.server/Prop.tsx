@@ -14,10 +14,12 @@ interface Props {
   within?: string;
   locked?: boolean;
   label?: string | undefined;
+  /** Предлагать только эти значения перечня */
+  only?: readonly unknown[];
   children?: ReactNode;
 }
 /** Поле сервера, без звёздочки обязательного; нет его в описании вида — нет и поля. children — подсказка под полем. */
-export function Prop({ unit, name, within, locked = false, label, children }: Props) {
+export function Prop({ unit, name, within, locked = false, label, only, children }: Props) {
   const { kinds } = useSystem();
   const noRight = useLocked();
   const root = asFields(kinds.get(unit.kind)?.schema);
@@ -30,7 +32,7 @@ export function Prop({ unit, name, within, locked = false, label, children }: Pr
       unit={unit}
       parent={{ ...parent, required: [] }}
       path={path}
-      schema={schema}
+      schema={only && schema.enum ? { ...schema, enum: schema.enum.filter((x) => only.includes(x)) } : schema}
       locked={locked || noRight}
       label={label}
       hint={children}

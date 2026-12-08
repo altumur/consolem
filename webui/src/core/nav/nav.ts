@@ -1,10 +1,12 @@
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
-import { jump, visit, type Trail } from "./history";
+import { amend, jump, visit, type Step, type Trail } from "./history";
 import { parseLink, type Place } from "./link";
 
 interface NavState extends Trail {
   place: Place;
+  /** Домен, выбранный в рельсе: сужает все разделы. null — все домены */
+  domain: string | null;
   /** Где человек был в каждом разделе: туда возвращает рельс */
   last: Readonly<Record<string, Place>>;
   /** Номер перехода по ссылке: сменился — место, куда пришли, моргает */
@@ -20,6 +22,9 @@ interface NavState extends Trail {
   /** Переход, который ждёт ответа о черновике */
   heldDraft: (() => void) | null;
   go: (place: Place, how?: { link?: boolean }) => void;
+  chooseDomain: (id: string | null) => void;
+  /** Дописать шаг истории */
+  amend: (pos: number, more: Pick<Step, "scroll" | "title">) => void;
   /** Шаг по истории: −1 — назад */
   step: (by: number) => void;
 }
@@ -29,9 +34,14 @@ type Nav = StoreApi<NavState>;
 /** История переходов. Ходит через history браузера: его кнопки и Alt+←/→ делают то же. Адрес страницы не меняется. */
 function createNav(win: Pick<Window, "history" | "location" | "addEventListener">): Nav {
   const start = parseLink(win.location.hash) ?? { app: "hw" };
+  const push = (before: Trail, after: Trail) => {
+    if (after.steps.length !== before.steps.length || after.pos !== before.pos)
+      win.history.pushState({ nav: after.pos }, "");
+  };
   const store = createStore<NavState>((set, get) => ({
     ...visit({ steps: [], pos: -1 }, start),
     place: start,
+    domain: null,
     last: {},
     flash: 0,
     linked: null,
@@ -42,10 +52,18 @@ function createNav(win: Pick<Window, "history" | "location" | "addEventListener"
     go(place, how) {
       const before = get();
       if (hold(place, () => get().go(place, how))) return;
-      const trail = visit(before, place, how?.link);
+      const trail = visit(before, place, how?.link, before.domain);
       set({ ...trail, place, ...(how?.link && { flash: before.flash + 1, linked: place }) });
-      if (trail.steps.length !== before.steps.length || trail.pos !== before.pos)
-        win.history.pushState({ nav: trail.pos }, "");
+      push(before, trail);
+    },
+    chooseDomain(domain) {
+      const before = get();
+      const trail = visit(before, before.place, false, domain);
+      set({ ...trail, domain });
+      push(before, trail);
+    },
+    amend(pos, more) {
+      set(amend(get(), pos, more));
     },
     step(by) {
       const to = get().pos + by;
@@ -98,7 +116,7 @@ function createNav(win: Pick<Window, "history" | "location" | "addEventListener"
       win.history.go(was - pos);
       return;
     }
-    if (step) store.setState({ ...trail, place: step.place });
+    if (step) store.setState({ ...trail, place: step.place, domain: step.domain });
   });
   return store;
 }

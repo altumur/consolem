@@ -1,7 +1,6 @@
-import { useState } from "react";
+import { useKept } from "../../core/kept";
 import { useDomainChoice } from "../../core/domain/domain";
 import { useT } from "../../core/i18n/I18n";
-import { useNav } from "../../core/nav/nav";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useAccess } from "./AccessProvider";
 import { byDefault } from "./levels";
@@ -10,6 +9,7 @@ import { Card, Page } from "./Page";
 import { activeHolders } from "./people";
 import { supervision } from "./plan";
 import { useDomainTargets } from "./targets";
+import { COMPARED } from "./useGo";
 import { useAccessReference, useLabel, useWords } from "./useWords";
 
 interface Line {
@@ -22,17 +22,17 @@ interface Line {
 export function ComparePage() {
   const t = useT();
   const { state } = useAccess();
-  const [picked, setPicked] = useState<readonly string[]>([]);
-  const [only, setOnly] = useState(true);
-  const from = useNav((s) => s.place.tab);
-  const a = roleOf(state, picked[0] ?? from ?? "") ?? state.roles[0];
+  const [first, setFirst] = useKept(COMPARED[0], "");
+  const [second, setSecond] = useKept(COMPARED[1], "");
+  const [only, setOnly] = useKept("acc:compare.only", true);
+  const a = roleOf(state, first) ?? state.roles[0];
   const free = state.roles.filter((r) => r.id !== a?.id);
-  const b = free.find((r) => r.id === picked[1]) ?? free[0];
+  const b = free.find((r) => r.id === second) ?? free[0];
   const choice = (role: AccessRole | undefined, at: 0 | 1) => (
     <select
       aria-label={t(at ? "access.roleB" : "access.roleA")}
       value={role?.id}
-      onChange={(e) => setPicked(at ? [a?.id ?? "", e.target.value] : [e.target.value, b?.id ?? ""])}
+      onChange={(e) => (at ? setSecond : setFirst)(e.target.value)}
     >
       {state.roles.map((r) => (
         <option key={r.id} value={r.id}>

@@ -66,8 +66,13 @@ test("дерево: ссылка на объект не из папок выкл
 
   await openApp("?again#node=20000001-0000-4000-8000-000000000000");
   await expect(row).toContainText("Центр/Сервер — Офис");
-  // Общее хранилище домена — в срезе «Хранилища»
+  // Общее хранилище домена ссылка открывает в том же срезе, «Показать в дереве» — в «Хранилищах»
   await openApp("?more#node=50000013-0000-4000-8000-000000000000");
+  await expect(page.locator("main")).toContainText("Сетевое хранилище — Тревоги");
+  const reveal = page.getByRole("button", { name: "Показать в дереве" });
+  await expect(reveal).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Хранилища/ })).toHaveAttribute("aria-pressed", "false");
+  await reveal.click();
   await expect(row).toContainText("Сетевое хранилище — Тревоги");
   await expect(page.getByRole("button", { name: /^Хранилища/ })).toHaveAttribute("aria-pressed", "true");
 });

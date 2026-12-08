@@ -3,6 +3,7 @@ import { FormattedMessage } from "react-intl";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { editUnit, useDrafts } from "../../core/draft/drafts";
 import { useT } from "../../core/i18n/I18n";
+import { useKeptQuery } from "../../core/kept";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
 import { canSwitch, ENABLED, isOn } from "../../form/enabled";
@@ -30,7 +31,7 @@ export function VideoTable({ cameras }: { cameras: readonly Unit[] }) {
   const mark = useMark();
   const go = useNav((s) => s.go);
   const ids = useSelection((s) => s.ids);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useKeptQuery("ipsch");
   const [filter, setFilter] = useState<Filter>({});
   const names = useNames([...new Set(cameras.flatMap((c) => [...foldersOf(c), ...archiveOf(c)]))]);
   const isCameraOn = (c: Unit) => isOn(c, drafts[c.uid]);
@@ -183,6 +184,7 @@ function Row({ unit, names, picked, onPick }: RowProps) {
   const stream = [text(res).replaceAll("x", "×"), typeof fps === "number" && t("ips.fps", { n: fps })];
   return (
     <tr
+      data-unit={unit.uid}
       className={[!on && "off", picked && "ts-on"].filter(Boolean).join(" ")}
       onClick={() => go({ app: "hw", node: unit.uid, tab: "gen" }, { link: true })}
     >

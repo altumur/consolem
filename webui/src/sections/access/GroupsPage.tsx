@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useKept } from "../../core/kept";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { Button } from "../../ui/Button";
@@ -10,6 +10,7 @@ import { List } from "./List";
 import { catalogOf, roleOf, type UserGroup } from "./model";
 import { Card, ListPage } from "./Page";
 import { SyncState } from "./SyncState";
+import { RowMenu } from "./TreeMenu";
 import { useGo } from "./useGo";
 import { GroupRoles, GroupSource, GroupTerm, NodeLink } from "./UserParts";
 
@@ -30,7 +31,7 @@ export function GroupsPage() {
   const go = useGo();
   const { can, feature } = useSystem();
   const { state, server } = useAccess();
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useKept<Filter>("acc:groups.filter", "all");
   const catalogs = feature("accessCatalogs");
   const edited = editedIds(server.groups, state.groups);
   return (
@@ -61,6 +62,7 @@ export function GroupsPage() {
       />
       <Card title={t("access.groups")}>
         <List
+          name="acc:groups"
           items={state.groups.filter(FILTERS[filter])}
           text={(g) => [
             g.name,
@@ -82,36 +84,42 @@ export function GroupsPage() {
             </tr>
           )}
           row={(g) => (
-            <tr key={g.id} className="click" onClick={() => go(`ug:${g.id}`)}>
-              <td>
-                <button type="button" className="lk">
-                  {g.name}
-                </button>{" "}
-                <GroupSource group={g} />
-                {edited.has(g.id) && <span className="acc-mod"> ●</span>}
-                {g.comment && <small className="acc-cmt">{g.comment}</small>}
-              </td>
-              <td>
-                <NodeLink node={`ug:${g.id}`} tab="members">
-                  {g.memberIds.length}
-                </NodeLink>
-              </td>
-              <td>
-                <GroupRoles group={g} />
-              </td>
-              <td>
-                <GroupTerm group={g} />
-              </td>
-              {catalogs && (
-                <td>
-                  {g.source ? (
-                    <SyncState status={g.source.status} at={g.source.at} message={g.source.message} />
-                  ) : (
-                    <span className="sub">—</span>
+            <RowMenu
+              key={g.id}
+              node={`ug:${g.id}`}
+              area={
+                <tr className="click" onClick={() => go(`ug:${g.id}`)}>
+                  <td>
+                    <button type="button" className="lk">
+                      {g.name}
+                    </button>{" "}
+                    <GroupSource group={g} />
+                    {edited.has(g.id) && <span className="acc-mod"> ●</span>}
+                    {g.comment && <small className="acc-cmt">{g.comment}</small>}
+                  </td>
+                  <td>
+                    <NodeLink node={`ug:${g.id}`} tab="members">
+                      {g.memberIds.length}
+                    </NodeLink>
+                  </td>
+                  <td>
+                    <GroupRoles group={g} />
+                  </td>
+                  <td>
+                    <GroupTerm group={g} />
+                  </td>
+                  {catalogs && (
+                    <td>
+                      {g.source ? (
+                        <SyncState status={g.source.status} at={g.source.at} message={g.source.message} />
+                      ) : (
+                        <span className="sub">—</span>
+                      )}
+                    </td>
                   )}
-                </td>
-              )}
-            </tr>
+                </tr>
+              }
+            />
           )}
         />
       </Card>

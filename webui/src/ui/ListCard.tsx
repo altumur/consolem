@@ -1,4 +1,5 @@
-import { Fragment, useState, type Key, type ReactNode } from "react";
+import { useKeptQuery } from "../core/kept";
+import { Fragment, type Key, type ReactNode } from "react";
 import { useT } from "../core/i18n/I18n";
 import { matches } from "./pages";
 import { Pager } from "./Pager";
@@ -7,6 +8,8 @@ import { usePageHeight } from "./usePageHeight";
 import { usePages } from "./usePages";
 
 interface Props<T> {
+  /** Имя списка: его поиск и страницу помнят до перезагрузки */
+  name: string;
   title: ReactNode;
   items: readonly T[] | undefined;
   /** По чему искать */
@@ -25,6 +28,7 @@ interface Props<T> {
 }
 /** Карточка со списком: поиск, строки, страницы. */
 export function ListCard<T>({
+  name,
   title,
   items,
   text,
@@ -38,9 +42,9 @@ export function ListCard<T>({
   keyOf,
 }: Props<T>) {
   const t = useT();
-  const [q, setQ] = useState("");
+  const [q, setQ] = useKeptQuery(name);
   const found = (items ?? []).filter((x) => matches(q, ...text(x)));
-  const pages = usePages(found);
+  const pages = usePages(found, name);
   const list = usePageHeight(pages);
   return (
     <>

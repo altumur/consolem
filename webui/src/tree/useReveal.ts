@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useStore } from "zustand";
 import { getTreePaths } from "../core/api/gen/contract";
@@ -7,6 +7,7 @@ import { isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { groupsOf, layoutOf, type Grouping, type SliceId, type System } from "../core/kinds/system";
 import { useNav } from "../core/nav/nav";
+import { unitQuery } from "../core/units/queries";
 import { refKey } from "./branchReader";
 import { groupId, treeShape } from "./shape";
 import { setOpen, treeState } from "./treeState";
@@ -14,7 +15,7 @@ import type { useTreeView } from "./useTree";
 
 const NO_NAMES = { nofolder: "", unalloc: "", svcs: "", norec: "", asnet: "", asbare: "", unlinked: "" };
 
-/** «Показать в дереве»: раскрыть путь к объекту. Нет его в этом срезе — открыть срез, где он есть. */
+/** «Показать в дереве»: раскрыть путь к объекту. Нет его в этом срезе — открыть срез, где он есть: по ссылке (stay) к хранилищу среза не меняют. */
 export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
   const client = useQueryClient();
   const system = useSystem();
@@ -24,8 +25,9 @@ export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
   const wish = useStore(treeState, (s) => s.wish);
 
   const show = useCallback(
-    async (id: string) => {
+    async (id: string, stay = false) => {
       for (const at of viewsFrom(system, slice, group)) {
+        if (stay && at.slice !== slice && STORAGE_SLICES.has(slice) && (await isStorage(client, system, id))) return;
         const layout = layoutOf(at.slice, at.group);
         const path = await client
           .query({
@@ -57,6 +59,13 @@ export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
   );
 
   return { pinned, wish, show };
+}
+
+// Срезы, где к хранилищу приходят без смены среза
+const STORAGE_SLICES = new Set<SliceId>(["all", "cam", "srv", "arch"]);
+async function isStorage(client: QueryClient, system: System, id: string): Promise<boolean> {
+  const unit = await client.query(unitQuery(id)).catch(() => null);
+  return unit !== null && ["vms.archive/1", "vms.volume/1"].some((p) => isOf(system, unit.kind, p));
 }
 
 function viewsFrom({ slices, layouts, kinds }: System, slice: SliceId, group: Grouping) {

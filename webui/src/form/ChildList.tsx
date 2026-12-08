@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useKeptQuery } from "../core/kept";
+import { type ReactNode } from "react";
 import type { Unit } from "../core/api/gen/contract.schemas";
 import { useT } from "../core/i18n/I18n";
 import { useText } from "../core/i18n/useText";
@@ -41,10 +42,12 @@ export function ChildRows({ list, empty, find, noun = "kids.noun" }: RowsProps) 
   const text = useText();
   const { kinds } = useSystem();
   const go = useNav((s) => s.go);
-  const [query, setQuery] = useState("");
+  const [first] = list ?? [];
+  const name = first && `kids:${first.parentId}:${first.kind}`;
+  const [query, setQuery] = useKeptQuery(name);
   const label = (u: Unit) => text(kinds.get(u.kind)?.label) || u.kind;
   const found = (list ?? []).filter((u) => matches(query, u.name, label(u), u.properties["ip"] ?? ""));
-  const pages = usePages(found);
+  const pages = usePages(found, name);
   const rows = usePageHeight(pages);
   const open = (u: Unit) => go({ app: "hw", node: u.uid, tab: "gen" }, { link: true });
   return (
@@ -69,6 +72,7 @@ export function ChildRows({ list, empty, find, noun = "kids.noun" }: RowsProps) 
               return (
                 <div
                   className="it"
+                  data-unit={u.uid}
                   key={u.uid}
                   role="link"
                   tabIndex={0}

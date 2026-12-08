@@ -10,7 +10,7 @@ import { DeleteRole } from "./Delete";
 import { startGroup } from "./GroupDialog";
 import { useGroupActions } from "./GroupPage";
 import { groupOf, roleOf, userOf, type AccessRole, type User, type UserGroup } from "./model";
-import { useGo } from "./useGo";
+import { useCompare, useGo } from "./useGo";
 import { useUserActions } from "./UserPage";
 import { startWizard } from "./wizardStore";
 
@@ -35,7 +35,7 @@ function NodeMenu({ node, draw }: Props) {
 }
 function RoleMenu({ role, draw }: { role: AccessRole; draw: Draw }) {
   const t = useT();
-  const go = useGo();
+  const compare = useCompare();
   const { can } = useSystem();
   const [deleting, setDeleting] = useState(false);
   const remove: MenuEntry[] =
@@ -46,7 +46,7 @@ function RoleMenu({ role, draw }: { role: AccessRole; draw: Draw }) {
           { id: "delete", label: t("access.deleteRole"), danger: true, onPick: () => setDeleting(true) },
         ];
   return draw(
-    [{ id: "compare", label: t("access.compare"), onPick: () => go("cmp", role.id) }, ...remove],
+    [{ id: "compare", label: t("access.compare"), onPick: () => compare(role.id) }, ...remove],
     deleting && <DeleteRole role={role} onClose={() => setDeleting(false)} />,
   );
 }
@@ -59,8 +59,31 @@ function GroupMenu({ group, draw }: { group: UserGroup; draw: Draw }) {
   return draw(items, windows);
 }
 
+interface RowProps {
+  node: string;
+  area: ReactElement;
+}
+/** Меню правой кнопки у строки таблицы. */
+export function RowMenu({ node, area }: RowProps) {
+  return <AreaMenu node={node} area={area} none={area} />;
+}
 /** Меню правой кнопки у строки дерева. */
-export function TreeMenu({ node, area }: { node: string; area: ReactElement }) {
+export function TreeMenu({ node, area }: RowProps) {
+  // Меню пустого места дерева у строк без своего меню нет
+  const none = (
+    <div
+      style={{ display: "contents" }}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+    >
+      {area}
+    </div>
+  );
+  return <AreaMenu node={node} area={area} none={none} />;
+}
+function AreaMenu({ node, area, none }: RowProps & { none: ReactElement }) {
   const t = useT();
   const go = useGo();
   const here = useNav((s) => s.place.node) === node;
@@ -80,16 +103,7 @@ export function TreeMenu({ node, area }: { node: string; area: ReactElement }) {
             {windows}
           </>
         ) : (
-          // Меню пустого места дерева у этих строк нет
-          <div
-            style={{ display: "contents" }}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-            }}
-          >
-            {area}
-          </div>
+          none
         )
       }
     />

@@ -29,6 +29,7 @@ export function CatalogGroups({ catalog }: { catalog: Catalog }) {
       <p className="acc-hint">{t("access.connectHint")}</p>
       <Card title={t("access.catalogEntries", { n: catalog.entries.length })}>
         <List
+          name={`acc:catalog:${catalog.id}`}
           items={catalog.entries}
           text={(e) => [e.name, e.dn]}
           placeholder={t("access.findEntry")}

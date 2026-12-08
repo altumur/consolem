@@ -35,7 +35,11 @@ export function CameraRow({ line, table, onServer, rules, days, checked, onCheck
     ? [channelOf(unit) && t("acam.channel", { n: channelOf(unit) }), hub.name, hub.ip]
     : [str(unit.properties["ip"]), str(unit.properties["model"])];
   return (
-    <tr className={["gtbl-r lan-r", hub && "lan-r-nvr", checked && "ts-on"].filter(Boolean).join(" ")} onClick={onOpen}>
+    <tr
+      className={["gtbl-r lan-r", hub && "lan-r-nvr", checked && "ts-on"].filter(Boolean).join(" ")}
+      data-unit={unit.uid}
+      onClick={onOpen}
+    >
       <Own className="lan-chk">
         <input
           type="checkbox"

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useKept } from "../../core/kept";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { Button } from "../../ui/Button";
@@ -9,6 +9,7 @@ import { List } from "./List";
 import { groupsOf, roleOf, type User } from "./model";
 import { Card, ListPage } from "./Page";
 import { activeRoles, allRoleIds, isPast, isSoon, isStale, roleEnd } from "./people";
+import { RowMenu } from "./TreeMenu";
 import { useGo } from "./useGo";
 import { LdapChip, RoleChips, rowClass, UserState } from "./UserParts";
 import { PickAll, PickOne, useSelection } from "./Picks";
@@ -24,10 +25,11 @@ export function UsersPage() {
   const { can, feature } = useSystem();
   const { state, today, myId } = useAccess();
   const { staleDays, expiringSoonDays } = useAccessReference();
-  const [filter, setFilter] = useState<Filter>("all");
-  const [roleId, setRoleId] = useState("");
-  const [source, setSource] = useState("");
-  const [groupId, setGroupId] = useState("");
+  const [filter, setFilter] = useKept<Filter>("acc:users.filter", "all");
+  const [wantedRole, setRoleId] = useKept("acc:users.role", "");
+  const roleId = roleOf(state, wantedRole) ? wantedRole : "";
+  const [source, setSource] = useKept("acc:users.source", "");
+  const [groupId, setGroupId] = useKept("acc:users.group", "");
   const ends = (u: User) => [u.expiresDate, ...allRoleIds(state, u).map((id) => roleEnd(state, u, id))];
   const tests: Record<Filter, (u: User) => boolean> = {
     all: () => true,
@@ -133,6 +135,7 @@ function UserTable({ users, selection }: { users: readonly User[]; selection: Re
   return (
     <Card title={t("access.users")}>
       <List
+        name="acc:users"
         items={users}
         text={(u) => [
           u.login,
@@ -155,29 +158,35 @@ function UserTable({ users, selection }: { users: readonly User[]; selection: Re
           </tr>
         )}
         row={(u) => (
-          <tr key={u.id} className={rowClass(u, today, selection, "click")} onClick={() => go(`user:${u.id}`)}>
-            {write && <PickOne user={u} selection={selection} disabled={u.id === myId} />}
-            <td>
-              <button type="button" className="lk">
-                {u.login}
-              </button>{" "}
-              {u.id === myId && (
-                <>
-                  · <span className="sub">{t("access.you")}</span>
-                </>
-              )}{" "}
-              <LdapChip user={u} />
-              {edited.has(u.id) && <span className="acc-mod"> ●</span>}
-            </td>
-            <td>{u.name}</td>
-            <td>
-              <RoleChips user={u} />
-            </td>
-            <td className={isStale(u, today, staleDays) ? "acc-warn" : "sub"}>{ago(u.lastLoginDate)}</td>
-            <td>
-              <UserState user={u} />
-            </td>
-          </tr>
+          <RowMenu
+            key={u.id}
+            node={`user:${u.id}`}
+            area={
+              <tr className={rowClass(u, today, selection, "click")} onClick={() => go(`user:${u.id}`)}>
+                {write && <PickOne user={u} selection={selection} disabled={u.id === myId} />}
+                <td>
+                  <button type="button" className="lk">
+                    {u.login}
+                  </button>{" "}
+                  {u.id === myId && (
+                    <>
+                      · <span className="sub">{t("access.you")}</span>
+                    </>
+                  )}{" "}
+                  <LdapChip user={u} />
+                  {edited.has(u.id) && <span className="acc-mod"> ●</span>}
+                </td>
+                <td>{u.name}</td>
+                <td>
+                  <RoleChips user={u} />
+                </td>
+                <td className={isStale(u, today, staleDays) ? "acc-warn" : "sub"}>{ago(u.lastLoginDate)}</td>
+                <td>
+                  <UserState user={u} />
+                </td>
+              </tr>
+            }
+          />
         )}
       />
     </Card>

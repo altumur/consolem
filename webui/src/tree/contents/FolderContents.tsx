@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useKept } from "../../core/kept";
+import { type ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
@@ -32,7 +33,7 @@ export function FolderContents({ of, uid, name, domainId, up }: Props) {
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
   const move = useFolderMove();
-  const [nested, setNested] = useState(false);
+  const [nested, setNested] = useKept("fld.nested", false, uid);
   const adding = useTasks((s) => s.addingIn === uid);
   const setAdding = (on: boolean) => tasks.setState({ addingIn: on ? uid : null });
   const source: Source =
@@ -110,6 +111,7 @@ export function FolderContents({ of, uid, name, domainId, up }: Props) {
       >
         <div className="cb">
           <ObjectTable
+            uid={uid}
             items={items}
             name={name}
             more={read.more}

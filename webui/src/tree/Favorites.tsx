@@ -7,9 +7,11 @@ import { useIntl } from "react-intl";
 import { useNav } from "../core/nav/nav";
 import { unitsByIds } from "../core/units/lists";
 import { Chevron } from "../ui/Chevron";
+import { ContextMenu } from "../ui/ContextMenu";
 import { Icon } from "../ui/Icon";
 import { kindIcon } from "../ui/kindIcon";
 import { toast } from "../ui/toasts";
+import { menuItem } from "./menuItems";
 import { useStar } from "./useStar";
 
 /** Избранное под деревом. Закрыто, пока в него не добавят или его не откроют. */
@@ -62,12 +64,13 @@ export function Favorites() {
                 if (gone) toast(t("tree.favoriteGone"));
                 else go({ app: "hw", node: f.id, slice: f.slice }, { link: true });
               };
-              return (
-                <div key={f.id} className={look} title={name} onClick={visit}>
+              const row = (
+                <div key={f.id} className={look} title={name} data-unit={gone ? undefined : f.id} onClick={visit}>
                   <span className="tw" />
                   <span className={`ici ici-${code.replace(/[^\w-]/g, "_")}`}>{icon ? <Icon name={icon} /> : "•"}</span>
                   <button
                     type="button"
+                    data-unit={gone ? undefined : f.id}
                     className="nm"
                     style={{
                       background: "none",
@@ -101,6 +104,9 @@ export function Favorites() {
                   </span>
                 </div>
               );
+              if (!gone) return row;
+              const drop = menuItem("drop", t("tree.menu.unstar"), () => star({ ...f, name }), { icon: "star" });
+              return <ContextMenu key={f.id} items={[drop]} area={row} />;
             })}
           </div>
         )}

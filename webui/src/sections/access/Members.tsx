@@ -54,6 +54,7 @@ export function Members({ role, locked }: Props) {
         }
       >
         <List
+          name={`acc:members:${role.id}`}
           items={people}
           unit="access.unit.users"
           text={(u) => [u.login, u.name]}

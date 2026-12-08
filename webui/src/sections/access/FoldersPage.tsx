@@ -19,6 +19,7 @@ export function FoldersPage() {
     <ListPage at="folders">
       <Card title={t("access.titleIn", { title: t("access.folders"), domain: domainName })}>
         <List
+          name="acc:folders"
           items={[...world.folders.values()].filter((f) => !domain || f.domain === domain)}
           unit="access.unit.folders"
           text={(f) => [f.name, world.folders.get(f.domain)?.name]}

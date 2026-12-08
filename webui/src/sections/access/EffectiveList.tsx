@@ -28,6 +28,7 @@ export function EffectiveList({ rows, many, empty }: { rows: readonly EffRow[]; 
   const t = useT();
   return (
     <List
+      name="acc:eff"
       className="acc-tbl eff-tbl"
       unit="access.unit.objects"
       items={rows}

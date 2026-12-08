@@ -52,6 +52,8 @@ interface State {
   open: boolean;
   /** Просят начать заново, а черновик есть: ждём ответа человека */
   asked: CameraRef | null;
+  /** Только что свернули: строка внизу моргает */
+  flash?: boolean;
 }
 
 const KEY = "cfg.detWizard";
@@ -95,7 +97,7 @@ export function openDetectorWizard(camera: CameraRef | null) {
   else wizard.setState({ asked: camera });
 }
 export function closeWizard() {
-  wizard.setState(({ draft }) => ({ open: false, draft: draft && hasWork(draft) ? draft : null }));
+  wizard.setState(({ draft }) => ({ open: false, flash: true, draft: draft && hasWork(draft) ? draft : null }));
 }
 export function dropWizard() {
   wizard.setState({ draft: null, open: false, asked: null });

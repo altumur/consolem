@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { keep, useKept } from "../../core/kept";
+import { useEffect, type ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
 import { useDomainChoice } from "../../core/domain/domain";
 import { useSystem } from "../../core/kinds/SystemProvider";
@@ -42,6 +43,10 @@ export function RolePage({ role }: { role: AccessRole }) {
   const at = useNav((s) => s.place.tab) ?? "global";
   const tab = PARTS.includes(at) ? at : "perm";
   const part = RIGHTS.find(([id]) => id === at)?.[0] ?? "global";
+  const [lastPart] = useKept<string>("acc:role.part", "global");
+  useEffect(() => {
+    if (tab === "perm") keep("acc:role.part", part);
+  }, [tab, part]);
   const open = (id: string) => go(`role:${role.id}`, id, false);
   const was = roleOf(server, role.id);
   const own = isMine(role.id);
@@ -88,7 +93,7 @@ export function RolePage({ role }: { role: AccessRole }) {
         .filter(Boolean)
         .join(" · ")}
       tab={tab}
-      onTab={(id) => open(id === "perm" ? "global" : id)}
+      onTab={(id) => open(id === "perm" ? lastPart : id)}
       tabs={[
         {
           id: "perm",

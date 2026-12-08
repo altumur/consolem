@@ -1,3 +1,4 @@
+import { useKept } from "../../core/kept";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { createAction } from "../../core/api/action";
@@ -66,17 +67,19 @@ function useCheck(order: Order, reference: ExportReference): ExportCheck | undef
 export type How = "download" | "cloud" | "print";
 
 interface Options {
+  /** Имя, под которым помнят открытую вкладку */
+  tabName?: string;
   order: Order;
   reference: ExportReference;
   onChange: (order: Order) => void;
   onDone: (job: Export) => void;
 }
 /** Заказ со всем, что о нём знает сервер. */
-export function useOrder({ order, reference, onChange, onDone }: Options) {
+export function useOrder({ order, tabName, reference, onChange, onDone }: Options) {
   const { can, feature } = useSystem();
   const client = useQueryClient();
   const problemText = useProblemText();
-  const [tab, setTab] = useState<TabId>("main");
+  const [tab, setTab] = useKept<TabId>(tabName, "main");
   const [rejected, setRejected] = useState<{ order: Order; problem: Problem } | null>(null);
   const uids = order.cameras.map((c) => c.uid);
   const grant = useGrant(uids);

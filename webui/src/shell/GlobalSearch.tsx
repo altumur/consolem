@@ -1,9 +1,10 @@
-import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useEffectEvent, useRef, useState, type KeyboardEvent } from "react";
 import { useT } from "../core/i18n/I18n";
 import { useNav } from "../core/nav/nav";
 import { setQuery, useTreeFilter } from "../tree/filter";
 import { Icon } from "../ui/Icon";
 import { Marked } from "../ui/Marked";
+import { useFreeKeys } from "../ui/useFreeKeys";
 import { SECTIONS } from "./sections";
 import { useSearchTargets, type Target } from "./useSearchTargets";
 
@@ -15,7 +16,7 @@ export function GlobalSearch() {
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
   const q = useTreeFilter((s) => s.q);
-  const [typed, setTyped] = useState("");
+  const [typed, setTyped] = useState(q);
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState(-1);
   const input = useRef<HTMLInputElement>(null);
@@ -27,12 +28,16 @@ export function GlobalSearch() {
     setSeen(q);
     if (!q) setTyped("");
   }
+  const focus = () => {
+    input.current?.focus();
+    input.current?.select();
+  };
+  const onCtrlK = useEffectEvent(focus);
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.code === "KeyK") {
         e.preventDefault();
-        input.current?.focus();
-        input.current?.select();
+        onCtrlK();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -41,6 +46,13 @@ export function GlobalSearch() {
       clearTimeout(timer.current);
     };
   }, []);
+  useFreeKeys((e) => {
+    if (e.key === "/" && !e.ctrlKey && !e.metaKey) focus();
+    // В «Оборудовании» очередь Esc ведёт дерево: сначала вырезанное, потом поиск
+    else if (e.key === "Escape" && q && place.app !== "hw") setQuery("");
+    else return;
+    e.preventDefault();
+  });
 
   const { groups, ask } = useSearchTargets(q, typed, open);
   const targets = groups.flatMap((g) => g.targets);
@@ -71,7 +83,7 @@ export function GlobalSearch() {
   };
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     const down = e.key === "ArrowDown";
-    if ((down || e.key === "ArrowUp") && open) {
+    if ((down || e.key === "ArrowUp") && open && groups.length) {
       e.preventDefault();
       setAt(Math.max(0, Math.min(targets.length - 1, at + (down ? 1 : -1))));
     } else if (e.key === "Enter") {

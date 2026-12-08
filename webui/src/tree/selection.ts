@@ -18,17 +18,27 @@ interface Selection {
   shownAt: Place | null;
   /** Что внутри отмеченных папок и серверов: у закрытой строки содержимого на экране нет */
   inside: ReadonlyMap<string, readonly string[]>;
+  /** Объект, на котором отметки сняли: следующая галочка его не берёт */
+  left: string | undefined;
 }
-const EMPTY: Selection = { ids: new Set(), anchor: null, checking: false, shownAt: null, inside: new Map() };
+const EMPTY: Selection = {
+  ids: new Set(),
+  anchor: null,
+  checking: false,
+  shownAt: null,
+  inside: new Map(),
+  left: undefined,
+};
 export const selection = createStore<Selection>(() => EMPTY);
+const none = (): Selection => ({ ...EMPTY, left: nav.getState().place.node });
 export const useSelection = <T>(pick: (s: Selection) => T): T => useStore(selection, pick);
 
 export function clearSelection() {
-  selection.setState(EMPTY);
+  selection.setState(none());
 }
 /** Снять отметки, галочки остаются: выборку удалили, отмечают дальше. */
 export function unmarkAll() {
-  selection.setState({ ...EMPTY, checking: selection.getState().checking });
+  selection.setState({ ...none(), checking: selection.getState().checking });
 }
 /** Открыть карточку выборки поверх того, что открыто. */
 export function showSelection() {
@@ -51,6 +61,6 @@ export function useMark() {
     const now = selection.getState();
     const { ids, over } = marked(fresh ? new Set() : now.ids, uids, on, selectMax);
     if (over) toast(t("tree.selectMax", { max: selectMax }));
-    selection.setState(ids.size ? { ids, ...how } : EMPTY);
+    selection.setState(ids.size ? { ids, ...how } : none());
   };
 }

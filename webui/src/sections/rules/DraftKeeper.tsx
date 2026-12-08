@@ -4,12 +4,26 @@ import { useT } from "../../core/i18n/I18n";
 import { nav, useNav } from "../../core/nav/nav";
 import { rulesQuery } from "../../core/rules";
 import { Confirm } from "../../ui/Confirm";
+import { lazyPart } from "../../ui/lazyPart";
 import { ChangeItem } from "./ChangeTable";
 import { dropDraft, losesDraft, useView } from "./view";
 
+const NewRule = lazyPart(async () => (await import("./dialogs/NewDialog")).NewRuleWizard);
+
+/** Что раздел показывает и вне себя. */
+export function RulesBackground() {
+  const started = useView((s) => s.dialog?.type === "new" || Object.keys(s.newRule).length > 0);
+  return (
+    <>
+      <DraftKeeper />
+      {started && <NewRule />}
+    </>
+  );
+}
+
 const LISTED = 5;
 /** Черновик правила ждёт в любом разделе. Переход к другому правилу — с вопросом. */
-export function DraftKeeper() {
+function DraftKeeper() {
   const t = useT();
   const held = useNav((s) => s.heldDraft);
   const id = useView((s) => s.draft?.id);

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useKept } from "../../core/kept";
+import { useEffect, useEffectEvent, useRef, type CSSProperties, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useDomainChoice } from "../../core/domain/domain";
 import { useT } from "../../core/i18n/I18n";
@@ -69,18 +70,21 @@ function Tree() {
   const domain = useDomainChoice();
   const at = useNav((s) => s.place.node) ?? "roles";
   const q = useTreeFilter((s) => s.q);
-  const [seen, setSeen] = useState("");
   // Корни папок раскрыты, папки внутри свёрнуты
-  const [shut, setShut] = useState<ReadonlySet<string>>(
-    () => new Set(["users", ...[...world.folders.values()].filter((f) => f.parent !== null).map((f) => f.id)]),
+  const [shut, setShut] = useKept<ReadonlySet<string>>(
+    "acc:shut",
+    new Set(["users", ...[...world.folders.values()].filter((f) => f.parent !== null).map((f) => f.id)]),
   );
-  // Пришли в строку — её ветка раскрыта
-  if (seen !== at) {
+  // Пришли в строку — её ветка раскрыта. Вернулись в раздел — нет: свёрнутое осталось свёрнутым
+  const [seen, setSeen] = useKept("acc:seen", "");
+  const reveal = useEffectEvent(() => {
+    if (seen === at) return;
     setSeen(at);
     const [what, id = ""] = at.split(/:(.*)/s);
     const way = what === "user" ? ["users"] : what === "grp" ? ["folders", ...chain(world.folders, id).slice(1)] : [];
     if (way.some((x) => shut.has(x))) setShut(new Set([...shut].filter((x) => !way.includes(x))));
-  }
+  });
+  useEffect(() => reveal(), [at]);
   const keys = useQuery({ ...keysQuery(limits.pageMax), enabled: can("listAccessKeys") });
   const issues = useIssues().length;
   const toggle = (key: string) => {

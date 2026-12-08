@@ -1,6 +1,6 @@
-import { useState } from "react";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
+import { useKept } from "../../../core/kept";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { useNav } from "../../../core/nav/nav";
 import { editAdd, openPlan, useAdd } from "../../../form/add/store";
@@ -44,9 +44,10 @@ function Devices({ unit, search }: { unit: Unit; search: Search | null }) {
   const rows = useDeviceRows(unit.uid, search?.data?.candidates ?? []);
   const facts = useFacts(unit.uid);
   const found = useFound(facts, search?.data?.candidates ?? [], "");
-  const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<Filter>({});
-  const [sort, setSort] = useState<{ by: Column; down: boolean }>({ by: "name", down: false });
+  const owner = `${unit.uid}:domain`;
+  const [q, setQ] = useKept("lan.q", "", owner);
+  const [filter, setFilter] = useKept<Filter>("lan.filter", {}, owner);
+  const [sort, setSort] = useKept<{ by: Column; down: boolean }>("lan.sort", { by: "name", down: false }, owner);
   const facets = useFacets();
   const list = (rows ?? []).filter((r) => matches(q, r.name, r.ip, r.mac, r.vendor, r.model, r.where));
   const shown = sortRows(
@@ -54,7 +55,7 @@ function Devices({ unit, search }: { unit: Unit; search: Search | null }) {
     sort.by,
     sort.down,
   );
-  const pages = usePages(shown);
+  const pages = usePages(shown, `lan:${owner}`);
   const own = (part: readonly DeviceRow[]) => part.filter((r) => !r.found).map((r) => r.id);
   const pageIds = own(pages.rows);
   const full = pageIds.length > 0 && pageIds.every((id) => marked.has(id));

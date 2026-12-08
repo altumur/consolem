@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import type { Schedule, ScheduleWrite } from "../../../core/api/gen/contract.schemas";
 import { rebase } from "../rebase";
 import { writeOf } from "./math";
@@ -17,11 +17,23 @@ export function useScheduleDraft(schedule: Schedule | null, first: ScheduleWrite
   return { draft, base, setBase, dirty: JSON.stringify(draft.value) !== JSON.stringify(saved) };
 }
 
-/** Ctrl+Z — шаг назад, с Shift — вперёд. */
-export const undoKeys =
-  ({ undo, redo }: { undo: (() => void) | null; redo: (() => void) | null }) =>
-  (e: KeyboardEvent) => {
-    if (!(e.ctrlKey || e.metaKey) || e.code !== "KeyZ") return;
+/** Ctrl+Z — шаг назад; Ctrl+Shift+Z и Ctrl+Y — вперёд. После закраски мышью фокуса на странице нет: слушаем всю. */
+export function useUndoKeys(
+  { undo, redo }: { undo: (() => void) | null; redo: (() => void) | null },
+  isOn: () => boolean,
+) {
+  const onKey = useEffectEvent((e: KeyboardEvent) => {
+    // По клавише, а не по букве: сочетание работает и в русской раскладке
+    const { code, target } = e;
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || (code !== "KeyZ" && code !== "KeyY") || !isOn()) return;
+    // В поле шаг назад — у самого поля
+    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
     e.preventDefault();
-    (e.shiftKey ? redo : undo)?.();
-  };
+    (code === "KeyY" || e.shiftKey ? redo : undo)?.();
+  });
+  useEffect(() => {
+    const listen = (e: KeyboardEvent) => onKey(e);
+    document.addEventListener("keydown", listen);
+    return () => document.removeEventListener("keydown", listen);
+  }, []);
+}

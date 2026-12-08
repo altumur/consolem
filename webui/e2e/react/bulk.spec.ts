@@ -19,13 +19,13 @@ const check = (page: import("@playwright/test").Page, name: string) =>
 
 test("выборка: галочка папки, план с пропущенными, применение и отмена", async ({ page, stand }) => {
   await check(page, FOLDER).click({ force: true });
-  await expect(page.getByRole("heading", { name: "11 камер" })).toBeVisible();
-  await expect(page.locator("#selBar")).toContainText("Отмечено 11 из 500");
+  await expect(page.getByRole("heading", { name: "12 объектов" })).toBeVisible();
+  await expect(page.locator("#selBar")).toContainText("Отмечено 12 из 500");
   await page.getByLabel("Имя пользователя").fill("guard");
   await expect(page.locator("#bulkFoot")).toContainText("Изменится: 1 параметр · 11 операций у 11 объектов");
   await page.getByRole("button", { name: "Показать план (1)" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("План: 11 объектов, 1 шаг");
+  await expect(dialog).toContainText("План: 12 объектов, 1 шаг");
   await expect(dialog).toContainText("5 объектов на сервере без связи. Консоль убрала их из плана");
   await expect(dialog.getByRole("cell", { name: "6 / 11" })).toBeVisible();
   await dialog.getByRole("button", { name: "Применить (6)" }).click();
@@ -62,7 +62,7 @@ test("выборка: «Применить к», видео только одн�
   await check(page, FOLDER).click({ force: true });
   await page.getByRole("button", { name: "Видео", exact: true }).click();
   await page.getByRole("button", { name: /Править только Dahua IPC-HFW5831/ }).click();
-  await expect(page.getByText(/Изменения получат 3 из 11/)).toBeVisible();
+  await expect(page.getByText(/Изменения получат 3 из 12/)).toBeVisible();
   await expect(page.getByLabel("Разрешение")).toBeVisible();
   await page.getByRole("button", { name: "Архив", exact: true }).click();
   await page.getByLabel("Режим", { exact: true }).selectOption({ label: "Всегда" });
@@ -84,13 +84,13 @@ test("выборка: имена по шаблону, CSV, удаление с �
   await expect(page.getByRole("button", { name: "Показать план (1)" })).toBeEnabled();
   const file = page.waitForEvent("download");
   await more.click();
-  await page.getByRole("menuitem", { name: "Экспорт выборки в CSV (11)" }).click();
-  expect((await file).suggestedFilename()).toBe("vyborka-11.csv");
+  await page.getByRole("menuitem", { name: "Экспорт выборки в CSV (12)" }).click();
+  expect((await file).suggestedFilename()).toBe("vyborka-12.csv");
   await more.click();
-  await page.getByRole("menuitem", { name: "Удалить… (11)" }).click();
+  await page.getByRole("menuitem", { name: "Удалить… (12)" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("button", { name: "Удалить" })).toBeDisabled();
-  await dialog.getByRole("textbox").fill("11");
+  await dialog.getByRole("textbox").fill("12");
   await expect(dialog.getByRole("button", { name: "Удалить" })).toBeEnabled();
 });
 
