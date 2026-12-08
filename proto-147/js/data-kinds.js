@@ -502,7 +502,7 @@ function kindsRefApply(){
   // Прототип 147 (C25, D5): значение, которого DET_KIND_RU не знает, получает подпись из x-enum-labels схемы вида, а не код
   const kl=Object.assign({},...[...KINDS.values()].filter(k=>(k.implements||[]).includes("vms.detector/1")).map(k=>k.schema?.properties?.detectorKind?.["x-enum-labels"]||{}));
   refDetKinds.forEach(k=>{
-    const l=kl[k],t=typeof l==="string"?l:l?.text||l?.key;
+    const l=kl[k],t=typeof l==="string"?l:l?.text;
     if(!DET_KIND_RU[k]&&t){DET_KIND_RU[k]=t;DET_KIND_CODE[t]=k}
   });
   DET_TYPESSet(refDetKinds.filter(k=>k!=="other").map(k=>DET_KIND_RU[k]||k));

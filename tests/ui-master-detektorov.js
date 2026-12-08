@@ -168,10 +168,11 @@ UiCheck(async ({ ok, until }) => {
   ok(!!form && form.children.length > 0, "у «Исчезновения предмета» форма по схеме семейства, полей: " + form?.children.length);
   ok(!/Свойства этого вида задают в окне детектора после создания/.test(box().querySelector(".dc-set").textContent), "текста «задают после создания» нет");
   const numIn = form.querySelector("input[type=number]"), swIn = form.querySelector(".sw");
+  ok(!!(numIn || swIn), "в форме есть число или переключатель");
   if (numIn) { typeIn(numIn, String(+numIn.min > 0 ? +numIn.min : 1)); }
   else if (swIn) swIn.click();
   await wait(80);
-  ok(Object.keys(dcSetBody(dKey)).length === 1 || !numIn, "изменённое поле уходит в тело создания: " + JSON.stringify(dcSetBody(dKey)));
+  ok(Object.keys(dcSetBody(dKey)).length === 1, "изменённое поле уходит в тело создания: " + JSON.stringify(dcSetBody(dKey)));
   ok(/Изменено: \d+/.test(box().querySelector(".dc-set-ft")?.textContent || "") || (numIn && +numIn.value === +numIn.defaultValue), "итог показывает число правок");
 
   // F146: семейство, для которого сервер не назвал свойства, — текст

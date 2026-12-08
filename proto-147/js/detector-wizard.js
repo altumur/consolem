@@ -358,13 +358,14 @@ function dcStreamSet(v){dc.streamNo=+v||0;renderDetCreate()}
 function dcSameN(cam,key,own){
   const sid=dcStreamAt(cam,dc?.streamNo||0).id,st=d=>d.stream||camStreams(cam)[0].id;
   if(key.startsWith("s:")){const kind=key.slice(2);return own.filter(d=>!d.builtin&&(d.kind||DET_TYPES[0])===kind&&st(d)===sid).length}
-  if(key.startsWith("a:"))return own.filter(d=>d.analyticsKind===key.slice(2)&&st(d)===sid).length;
+  // analyticsKind считается только у вида other: сервер хранит старое значение после смены вида, но не считает его
+  if(key.startsWith("a:"))return own.filter(d=>!d.builtin&&DET_KIND_CODE[d.kind]==="other"&&d.analyticsKind===key.slice(2)&&st(d)===sid).length;
   return own.filter(d=>d.template===key.slice(2)).length;
 }
 // Встроенный и серверный детектор, которые камера сообщила как несовместимые (serverConflicts шаблона), в обе стороны.
 // Возвращает {who — чей это отказ в строке, builtin — имя встроенного}
 function dcClash(cam,key,own){
-  const opts=cam.detectorOptions||[],codes=d=>[DET_KIND_CODE[d.kind],d.analyticsKind].filter(Boolean);
+  const opts=cam.detectorOptions||[],codes=d=>[DET_KIND_CODE[d.kind],DET_KIND_CODE[d.kind]==="other"?d.analyticsKind:null].filter(Boolean);
   if(key.startsWith("t:")){
     const o=opts.find(x=>x.template===key.slice(2)),d=own.find(x=>x.enabled!==false&&!x.builtin&&codes(x).some(c=>(o?.serverConflicts||[]).includes(c)));
     return d?{who:locName(d),builtin:o.name}:null;
@@ -394,7 +395,8 @@ function dcWhy(cam,key,again=dcAgainOn()){
     const clash=own.find(d=>d.enabled!==false&&(o.conflicts||[]).includes(d.template));
     if(clash)return`${i18n("мешает")} «${locName(clash)}»`;
   }
-  const c=dcClash(cam,key,own);
+  // Выключенный при создании детектор сервер с серверным не сравнивает
+  const c=dc?.on===false?null:dcClash(cam,key,own);
   // Сервер не пускает только включённые вместе: причина называет и действие (проход за человека, F387)
   return c?`${i18n("мешает")} «${c.who}» — ${i18n("выключите его")}`:null;
 }
@@ -690,8 +692,8 @@ function dcVirtSoon(){
 // Поля, которые мастер или шаг «Настройка» уже задают сами, и фигуры на кадре (их рисуют в окне детектора)
 const DC_FORM_SKIP=new Set(["zone","extraZones","zoneTo","stream","serverId","labels","builtin","template","detectorKind","analyticsKind","enabled","params","alarmKinds","name"]);
 const DC_FORM_SHAPE=new Set(["objectSize","plateWidth","humanSize","speedCalibArea","scanWindow","levelingRods","peopleZone","waterGauge"]);
-// Части тела для маскирования по людям: порядок и подписи; коды — из схемы
-const DC_MASK_RU=[["head","Голова"],["shoulders","Плечи"],["forearms","Предплечья"],["hands","Кисти"],["body","Туловище"],["hips","Бёдра"],["shins","Голени"],["feet","Ступни"]];
+// Части тела для маскирования по людям: порядок сверху вниз; коды и подписи — из схемы (x-enum-labels)
+const DC_MASK_ORDER=["head","shoulders","forearms","hands","body","hips","shins","feet"];
 function dcMaskKey(key){return key.startsWith("s:")&&DET_KIND_CODE[key.slice(2)]==="privacy"}
 // Схема семейства, как её решает сервер. null — сервер не назвал свойства этого вида (схема ничего не прячет) или это встроенный
 function dcFormInfo(key){
@@ -729,22 +731,28 @@ function dcRuleDiff(key){
   const sc=dwRuleSchemaOf(o);
   return sfEntries(sc).filter(([f,p])=>f in own&&dcJson(own[f])!==dcJson(p.default)).map(([f,p])=>[f,p,own[f]]);
 }
-// ruleParams тела создания: значения формы по схеме этой камеры, умолчание схемы там, где поле не трогали
+// ruleParams тела создания: значения формы по схеме этой камеры, умолчание схемы там, где поле не трогали.
+// Форму рисует схема одной камеры: значение вне схемы этой камеры (enum, пределы) заменяет её умолчание
+function dcRuleFits(p,v){
+  if(p.enum&&!p.enum.includes(v))return false;
+  if(typeof v==="number"&&((p.minimum!=null&&v<p.minimum)||(p.maximum!=null&&v>p.maximum)))return false;
+  return true;
+}
 function dcRuleParams(key,o){
   const own=dc.rv?.[key]||{};
-  return Object.fromEntries(Object.entries(o.ruleSchema.properties||{}).map(([f,p])=>[f,f in own?own[f]:p.default]).filter(([,v])=>v!==undefined));
+  return Object.fromEntries(Object.entries(o.ruleSchema.properties||{}).map(([f,p])=>[f,f in own&&dcRuleFits(p,own[f])?own[f]:p.default]).filter(([,v])=>v!==undefined));
 }
 function dcMaskChipsHtml(key,items,cur){
   return`<div class="dw-chips">${items.map(([c,l])=>`<button type="button" class="dw-chip${cur.includes(c)?" on":""}" aria-pressed="${cur.includes(c)}" ${onEv("click",["dcMaskPart",key,c,onEv.el])}>${cur.includes(c)?lu("check",12):""}${i18n(l)}</button>`).join("")}</div>`;
 }
 function dcMaskItems(sc){
-  const en=sc.properties?.maskParts?.items?.enum||[];
-  return DC_MASK_RU.filter(([c])=>en.includes(c)).concat(en.filter(c=>!DC_MASK_RU.some(([x])=>x===c)).map(c=>[c,c]));
+  const it=sc.properties?.maskParts?.items||{},en=it.enum||[],lab=c=>it["x-enum-labels"]?.[c]?.text||c;
+  return DC_MASK_ORDER.filter(c=>en.includes(c)).concat(en.filter(c=>!DC_MASK_ORDER.includes(c))).map(c=>[c,lab(c)]);
 }
 function dcMaskPart(key,c,el){
   const t=dcFormTarget("dcf",key);if(!t)return;
   const cur=t.vals.maskParts||[],next=cur.includes(c)?cur.filter(x=>x!==c):[...cur,c];
-  dcFv(key).maskParts=DC_MASK_RU.map(([x])=>x).filter(x=>next.includes(x)).concat(next.filter(x=>!DC_MASK_RU.some(([y])=>y===x)));
+  dcFv(key).maskParts=DC_MASK_ORDER.filter(x=>next.includes(x)).concat(next.filter(x=>!DC_MASK_ORDER.includes(x)));
   const box=el.closest(".dw-chips");if(box)box.outerHTML=dcMaskChipsHtml(key,dcMaskItems(t.schema),dcFv(key).maskParts);
   dcFormChanged(key);
 }
@@ -769,7 +777,7 @@ function dcFormSecHtml(key){
   if(e.list.length)out.push(`<section class="dw-sec">${dcFieldsHtml("dcf",key,t.schema,e.list,t.vals)}</section>`);
   return out.join("")||`<section class="dw-sec"><p class="sub">${i18n("У этого вида нет свойств, кроме зоны.")}</p></section>`;
 }
-// Правило ONVIF Profile M: форма по ruleSchema, которую сообщило устройство (схема первой камеры плана)
+// Правило ONVIF Profile M: форма по ruleSchema, которую сообщило устройство (схема первой камеры с этим шаблоном)
 function dcRuleSecHtml(key,o){
   const t=dcFormTarget("dcr",key);if(!t)return"";
   // Порядок полей — как у устройства в ruleSchema: sfEntries сортирует по имени, когда x-ui-order нет
@@ -807,10 +815,10 @@ function dcSetFtPaint(key){const el=document.querySelector("#bmBody .dc-set-ft")
 function dcSetReset(key){if(dc.set)delete dc.set[key];if(dc.fv)delete dc.fv[key];if(dc.rv)delete dc.rv[key];renderDetCreate()}
 // Тело создания: свойства окна детектора (dwDetProps), которые отличаются от умолчаний вида. Зоны — свои у каждой камеры
 function dcSetBody(key){
-  const n=dcVirtNode(key),form=Object.fromEntries(dcFormDiff(key).map(([f,,v])=>[f,v]));
-  if(!n||!dc.set?.[key]?.arc)return form;
+  const n=dcVirtNode(key),fd=Object.fromEntries(dcFormDiff(key).map(([f,,v])=>[f,v]));
+  if(!n||!dc.set?.[key]?.arc)return fd;
   const k=dwKindOf(n),ne=(a,b)=>JSON.stringify(a)!==JSON.stringify(b),o=dwDetProps(dc.set[key],k,n),b=dwDetProps(dcVirtBase(n),k,n);
-  return Object.assign(Object.fromEntries(Object.entries(o).filter(([f,v])=>!["zone","extraZones","zoneTo"].includes(f)&&v!=null&&ne(v,b[f]))),form);
+  return Object.assign(Object.fromEntries(Object.entries(o).filter(([f,v])=>!["zone","extraZones","zoneTo"].includes(f)&&v!=null&&ne(v,b[f]))),fd);
 }
 function dcSetPlanHtml(plan){
   const ls=plan.filter(p=>p.fit.length).map(p=>{const rs=dcSetRows(p.key);return`<div class="dc-plan"><div>${escHtml(p.name)}</div><div class="dc-plan-s">${rs.length?rs.map(x=>`${escHtml(i18n(x.label))}: ${escHtml(x.toT)}`).join("; "):i18n("Свойства не изменены. Детекторы получат значения по умолчанию.")}</div></div>`});
@@ -1157,7 +1165,6 @@ import {detKindPick,detNeedsLine,detOpen,detToCam,dl,DW_CODES,DW_SIZE,dwArcHtml,
   dwDiffRows,dwFineHtml,dwFromUnit,dwHas,dwHelp,dwKindOf,dwNoMax,dwNoMin,dwPwText,dwRuleSchemaOf,dwRuleVals,dwSec,
   dwSizeHtml,dwWhenList,facetHit,facetRowsHtml} from "./detectors.js";
 import {camStreams,liveFrameHtml,liveSync} from "./video.js";
-import {form} from "./server-props.js";
 import {ACT_ADD,actDeclared,ACTION_KINDS,actionKind,actionLabel,addBarHtml,condRowHtml,ctlKind,detTrig,matchKey,
   refMake,refParts,rnw,rnwSet,RULE_NEW_STEPS,RULE_STARTS,ruleActAdd,ruleArchOpts,ruleClone,ruleDiffLive,ruleEdit,
   ruleFieldShown,ruleGoRule,ruleHasEnds,ruleIssues,ruleNewAct,ruleNewRender,ruleNewReturn,ruleNewStartDef,ruleNow,
@@ -1176,19 +1183,19 @@ import {bulkScopeNodes,closeBulkModal,mkOp,modelOf,openBulkModal,serverNameOf} f
 import {bulkRun} from "./assistant.js";
 import {toastAction} from "./queue.js";
 import {CBX_MIN} from "./long-list.js";
-export {dc,DC_COLS_KEY,DC_FORM_SHAPE,DC_FORM_SKIP,DC_KEY,DC_MASK_RU,DC_SET_K,DC_STEPS,DC_V,dcActKey,dcActNew,dcAgain,
-  dcAgainNote,dcAgainOn,dcAgainShown,dcAll,dcCamToggle,dcCancel,dcClash,dcClashTip,dcCols,dcColsSave,dcColsStyle,
-  dcCreateBody,dcCreateBody0,dcCustom,dcCustomRule,dcDims,dcDock,dcDrop,dcEnabled,dcFacet,dcFacetClear,dcFacetMore,
-  dcFieldsHtml,dcFiltered,dcFit,dcFitAt,dcFormChanged,dcFormDiff,dcFormInfo,dcFormSecHtml,dcFormTarget,dcFresh,dcFrz,
-  dcFrzApply,dcFrzHtml,dcFv,dcGeo,dcGripDown,dcGripHtml,dcGripKey,dcGripReset,dcGripSet,dcGs,dcHasWork,dcItemName,
-  dcItemRow,dcItemToggle,dcJson,dcKindOfKey,dcLimit,dcLoad,dcMaskChipsHtml,dcMaskItems,dcMaskKey,dcMaskPart,dcMaskRec,
-  dcMin,dcNeedsLine,dcNoEvHtml,dcPeek,dcPickMiss,dcPlan,dcPrune,dcQ,dcQPaint,dcRecDefault,dcRecHtml,dcRecLen,dcResume,
-  dcRows,dcRowsOf,dcRuleAdd,dcRuleAdv,dcRuleCands,dcRuleCreate,dcRuleDiff,dcRuleHtml,dcRuleOk,dcRuleParams,dcRulePick,
-  dcRuleSecHtml,dcRuleServer,dcRuleSet,dcRuleWhen,dcRun,dcRv,dcSameN,dcSave,dcScopeCams,dcSet,dcSetBody,dcSetFtHtml,
-  dcSetFtPaint,dcSetHtml,dcSetPlanHtml,dcSetReset,dcSetRows,dcShapes,dcStepGo,dcStepKey,dcSteps,dcStreamAt,
-  dcStreamBody,dcStreamOpts,dcStreamSet,dcStreamText,dcSummary,dcTemplates,dcTrigs,dcUniverse,dcVirtBase,dcVirtHit,
-  dcVirtModel,dcVirtNode,dcVirtRoot,dcVirtSoon,dcWhatFilter,dcWhatOptsHtml,dcWhatType,dcWhy,dcZoneCopy,dcZoneEnter,
-  dcZoneNext,dcZoneOf,dcZonePick,dcZoneSet,dcZoneTargets,detCams,detCreateOpen,dz,dzAsk,dzDrafted,dzEnd,dzFromSel,
-  dzGo,dzOn,dzSave,dzSet,dzStart,renderDetCreate,WZ_SECRET,WZ_SIZES,wzBarHtml,wzCancel,wzCancelQuiet,wzClose,WZD,
-  wzdAdd,wzDock,wzDockFlash,wzDocks,wzDrop,wzErrSum,wzFit,wzFitSt,wzFootHtml,wzKey,wzMem,wzPack,wzPaintBm,wzPaintDr,
-  wzPeek,wzResume,wzSave,wzSize,wzStart,wzToolsHtml};
+export {dc,DC_COLS_KEY,DC_FORM_SHAPE,DC_FORM_SKIP,DC_KEY,DC_MASK_ORDER,DC_SET_K,DC_STEPS,DC_V,dcActKey,dcActNew,
+  dcAgain,dcAgainNote,dcAgainOn,dcAgainShown,dcAll,dcCamToggle,dcCancel,dcClash,dcClashTip,dcCols,dcColsSave,
+  dcColsStyle,dcCreateBody,dcCreateBody0,dcCustom,dcCustomRule,dcDims,dcDock,dcDrop,dcEnabled,dcFacet,dcFacetClear,
+  dcFacetMore,dcFieldsHtml,dcFiltered,dcFit,dcFitAt,dcFormChanged,dcFormDiff,dcFormInfo,dcFormSecHtml,dcFormTarget,
+  dcFresh,dcFrz,dcFrzApply,dcFrzHtml,dcFv,dcGeo,dcGripDown,dcGripHtml,dcGripKey,dcGripReset,dcGripSet,dcGs,dcHasWork,
+  dcItemName,dcItemRow,dcItemToggle,dcJson,dcKindOfKey,dcLimit,dcLoad,dcMaskChipsHtml,dcMaskItems,dcMaskKey,
+  dcMaskPart,dcMaskRec,dcMin,dcNeedsLine,dcNoEvHtml,dcPeek,dcPickMiss,dcPlan,dcPrune,dcQ,dcQPaint,dcRecDefault,
+  dcRecHtml,dcRecLen,dcResume,dcRows,dcRowsOf,dcRuleAdd,dcRuleAdv,dcRuleCands,dcRuleCreate,dcRuleDiff,dcRuleFits,
+  dcRuleHtml,dcRuleOk,dcRuleParams,dcRulePick,dcRuleSecHtml,dcRuleServer,dcRuleSet,dcRuleWhen,dcRun,dcRv,dcSameN,
+  dcSave,dcScopeCams,dcSet,dcSetBody,dcSetFtHtml,dcSetFtPaint,dcSetHtml,dcSetPlanHtml,dcSetReset,dcSetRows,dcShapes,
+  dcStepGo,dcStepKey,dcSteps,dcStreamAt,dcStreamBody,dcStreamOpts,dcStreamSet,dcStreamText,dcSummary,dcTemplates,
+  dcTrigs,dcUniverse,dcVirtBase,dcVirtHit,dcVirtModel,dcVirtNode,dcVirtRoot,dcVirtSoon,dcWhatFilter,dcWhatOptsHtml,
+  dcWhatType,dcWhy,dcZoneCopy,dcZoneEnter,dcZoneNext,dcZoneOf,dcZonePick,dcZoneSet,dcZoneTargets,detCams,
+  detCreateOpen,dz,dzAsk,dzDrafted,dzEnd,dzFromSel,dzGo,dzOn,dzSave,dzSet,dzStart,renderDetCreate,WZ_SECRET,WZ_SIZES,
+  wzBarHtml,wzCancel,wzCancelQuiet,wzClose,WZD,wzdAdd,wzDock,wzDockFlash,wzDocks,wzDrop,wzErrSum,wzFit,wzFitSt,
+  wzFootHtml,wzKey,wzMem,wzPack,wzPaintBm,wzPaintDr,wzPeek,wzResume,wzSave,wzSize,wzStart,wzToolsHtml};
