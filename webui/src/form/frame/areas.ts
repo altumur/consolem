@@ -11,6 +11,8 @@ export interface Limits {
   fixed?: readonly boolean[];
   /** Ломаные: точек — от двух, последняя с первой не соединена */
   open?: readonly boolean[];
+  /** Кадр детектора: точка остаётся выбранной, щелчок мимо снимает выбор, Delete убирает точку, но не фигуру */
+  zones?: boolean;
 }
 /** Редактор областей на кадре: области и то, что делает мышь. */
 export interface Areas {
@@ -119,7 +121,7 @@ export function down(m: Areas, at: Point, hit: string | null, limits: Limits): A
   const area = on && m.areas[on.area];
   if (!area) {
     const chosen = m.area === null ? undefined : m.areas[m.area];
-    if (m.area === null || m.point === null || !chosen) return { ...m, area: null, point: null };
+    if (m.area === null || m.point === null || !chosen || limits.zones) return { ...m, area: null, point: null };
     // Точка без перетаскивания: щёлкнули её, потом новое место
     return {
       ...replace(
@@ -138,7 +140,8 @@ export function down(m: Areas, at: Point, hit: string | null, limits: Limits): A
       drag: { what: "point", moved: true },
     };
   if (on.sign === ":") return { ...m, area: on.area, point: on.at, drag: { what: "point", moved: false } };
-  return { ...m, area: on.area, point: null, drag: { what: "area", from: at, was: area } };
+  const point = limits.zones && m.area === on.area ? m.point : null;
+  return { ...m, area: on.area, point, drag: { what: "area", from: at, was: area } };
 }
 
 export function move(m: Areas, at: Point): Areas {
@@ -163,7 +166,9 @@ export function up(m: Areas, limits: Limits): Areas {
       ? addArea(m, [from, cursor], limits)
       : closeRect(m, cursor, limits);
   }
-  return drag?.what === "point" && drag.moved ? { ...m, drag: null, point: null } : { ...m, drag: null };
+  // У фигуры с постоянным числом точек выбирать точку незачем
+  const keep = limits.zones && m.area !== null && !limits.fixed?.[m.area];
+  return drag?.what === "point" && drag.moved && !keep ? { ...m, drag: null, point: null } : { ...m, drag: null };
 }
 
 function removePoint(m: Areas, index: number, point: number, { fixed, open }: Limits): Areas {
@@ -172,9 +177,14 @@ function removePoint(m: Areas, index: number, point: number, { fixed, open }: Li
   if (area.length <= (open?.[index] ? 2 : 3)) return { ...m, area: index, refusal: "fewPoints" };
   return { ...replace(m, index, area.toSpliced(point, 1)), point: null };
 }
+/** Убрать последнюю точку начатой фигуры; у детектора точек нет — рисование кончено. */
+function undoPoint(m: Areas, { zones }: Limits): Areas {
+  const started = m.started.slice(0, -1);
+  return zones && !started.length && (m.started.length > 0 || m.tool === "quad") ? idle(m) : { ...m, started };
+}
 /** Правый щелчок: убрать последнюю точку начатой области или точку под мышью; на стороне — добавить точку. */
 export function context(m: Areas, hit: string | null, limits: Limits, at?: Point): Areas {
-  if (m.tool) return m.tool === "rect" ? m : { ...m, started: m.started.slice(0, -1) };
+  if (m.tool) return m.tool === "rect" ? m : undoPoint(m, limits);
   const on = parseHit(hit);
   const area = on && m.areas[on.area];
   if (!area) return m;
@@ -194,12 +204,13 @@ export function key(m: Areas, name: string, shiftKey: boolean, limits: Limits): 
   }
   if (m.started.length && m.tool !== "rect") {
     if (name === "Enter") return closeArea(m, limits);
-    if (name === "Backspace") return { ...m, started: m.started.slice(0, -1) };
+    if (name === "Backspace") return undoPoint(m, limits);
   }
   const step = arrowStep(name, shiftKey);
   const area = m.area === null ? undefined : m.areas[m.area];
   // Стрелки на кадре никогда не уходят дереву: там они переключили бы камеру
   if (m.area === null || !area) return step ? m : null;
-  if (erase) return m.point === null ? removeArea(m, m.area) : removePoint(m, m.area, m.point, limits);
+  if (erase && m.point !== null) return removePoint(m, m.area, m.point, limits);
+  if (erase) return limits.zones ? null : removeArea(m, m.area);
   return step && replace(m, m.area, shift(area, ...step));
 }

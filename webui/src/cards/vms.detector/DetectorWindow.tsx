@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from "react";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
+import { useKept } from "../../core/kept";
 import type { MessageKey } from "../../core/i18n/languages";
 import type { Settings } from "../../form/detectors/family";
 import { isWhole, sizeOf } from "../../form/detectors/size";
@@ -41,8 +42,8 @@ export function DetectorWindow({ unit, schema, camera, sub: opened, onAll }: Pro
   const [tab, setTab] = useState<PanelTab>(opened ? "sub" : "det");
   const [sub, setSub] = useState(opened);
   const [share, setShare] = useState(savedShare);
-  const [zones, setZones] = useState(true);
-  const [sizes, setSizes] = useState(false);
+  const [zones, setZones] = useKept("det.zones", true);
+  const [sizes, setSizes] = useKept("det.sizes", false);
   const [frozen, setFrozen] = useState(false);
   const [hovered, setHovered] = useState<string | null>(null);
   const typeOf = useSubType(list);

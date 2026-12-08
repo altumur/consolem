@@ -31,9 +31,17 @@ interface NumberProps {
   onChange: (value: number | undefined) => void;
   /** Поле может быть пустым */
   empty?: boolean;
+  /** Число вне пределов не берём; иначе берём ближайший предел */
+  strict?: boolean;
 }
-/** Число. Пока набрано не то, значение прежнее; ушли из поля — видно значение. */
-export function NumberInput({ label, value, min, max, step = 1, disabled, id, empty = false, onChange }: NumberProps) {
+/** Число: вне пределов — предел, у целого — без дробной части. Ушли из поля — видно значение. */
+export function NumberInput(props: NumberProps) {
+  const { label, value, min, max, step = 1, disabled, id, empty = false, strict = false, onChange } = props;
+  const take = (n: number) => {
+    const exact = step === "any" || step % 1 !== 0 ? n : Math.round(n);
+    const within = Math.min(max, Math.max(min, exact));
+    if (!strict || within === n) onChange(within);
+  };
   const [typed, setTyped] = useState<string | null>(null);
   return (
     <input
@@ -49,9 +57,8 @@ export function NumberInput({ label, value, min, max, step = 1, disabled, id, em
       onChange={(e) => {
         const text = e.target.value;
         setTyped(text);
-        const n = Number(text);
-        if (text === "" ? empty : n >= min && n <= max && (step === "any" || step % 1 !== 0 || Number.isInteger(n)))
-          onChange(text === "" ? undefined : n);
+        if (text !== "") take(Number(text));
+        else if (empty) onChange(undefined);
       }}
       onBlur={() => setTyped(null)}
     />
