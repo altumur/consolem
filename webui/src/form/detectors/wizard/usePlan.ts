@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import { getUnit, listUnits } from "../../../core/api/gen/contract";
+import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import type { Rule, Unit, UnitKind } from "../../../core/api/gen/contract.schemas";
 import { useDomainChoice } from "../../../core/domain/domain";
 import { useT } from "../../../core/i18n/I18n";
@@ -7,16 +7,16 @@ import { useText } from "../../../core/i18n/useText";
 import type { System } from "../../../core/kinds/system";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { rulesQuery } from "../../../core/rules";
-import { allPages } from "../../../core/units/queries";
+import { firstUnitsQuery, unitsByIds, unitsQuery } from "../../../core/units/lists";
 import { asFields, type FieldSchema } from "../../schema";
 import { asEvents, eventsOf, type DetectorEvent } from "../events";
+import { rivals } from "../family";
+import { useFirstUnits } from "../../useFirstUnits";
 import type { WizardDraft } from "./draft";
 import { choicesOf, refusalOf, worldOf, type Choice, type World } from "./plan";
 import { suits } from "./rules";
 
 const NONE: readonly Unit[] = [];
-const readAll = (profile: string, domainId: string | null) =>
-  allPages((page) => listUnits({ implements: profile, limit: 1000, ...(domainId && { domainId }), ...page }));
 
 /** Вид детектора, который создаёт оператор. */
 export function detectorKind({ kinds, can }: System): UnitKind | undefined {
@@ -37,6 +37,10 @@ export interface WizardPlan {
   schema: FieldSchema;
   /** Камеры, из которых выбирают */
   cameras: readonly Unit[];
+  /** Камер больше, чем в списке: остальные находит поиск */
+  more: boolean;
+  query: string;
+  search: (query: string) => void;
   names: { servers: ReadonlyMap<unknown, string>; folders: ReadonlyMap<unknown, string> };
   choices: Choice[];
   choice: Choice | null;
@@ -63,22 +67,34 @@ export function usePlan(draft: WizardDraft, kind: UnitKind): WizardPlan {
   const system = useSystem();
   const domain = useDomainChoice();
   const only = draft.camera?.uid ?? null;
-  const read = useQuery({
-    queryKey: ["detectorWizard", only, domain],
-    staleTime: 0,
-    queryFn: async () => {
-      const [cameras, detectors, servers, folders] = await Promise.all([
-        only ? getUnit(only).then((u) => [u]) : readAll("vms.camera/1", domain),
-        readAll("vms.detector/1", only ? null : domain),
-        readAll("vms.server/1", null),
-        only ? [] : readAll("core.folder/1", domain),
-      ]);
-      // Мешает и детектор чужой камеры того же сервера, а сервер детектора — сервер его камеры
-      const parents = detectors.flatMap((d) => (only && d.properties["analyticsKind"] ? (d.parentId ?? []) : []));
-      const near = parents.length ? await listUnits({ ids: [...new Set(parents)].join(","), limit: 1000 }) : null;
-      return { cameras, detectors, servers, folders, near: [...cameras, ...(near?.items ?? [])] };
-    },
+  const { selectMax, pageMax, idsMax } = system.limits;
+  const [query, setQuery] = useState("");
+  const inDomain = domain === null ? {} : { domainId: domain };
+  const listed = useFirstUnits({ implements: "vms.camera/1", ...inDomain }, selectMax, query, !only);
+  const known = new Map([...(listed.base ?? NONE), ...(listed.list ?? NONE)].map((c) => [c.uid, c]));
+  const servers = useQuery(unitsQuery({ implements: "vms.server/1" })).data ?? NONE;
+  const folders =
+    useQuery({ ...unitsQuery({ implements: "core.folder/1", ...inDomain }), enabled: !only }).data ?? NONE;
+  const some = useQuery(firstUnitsQuery({ implements: "vms.detector/1", ...(!only && inDomain) }, pageMax));
+  // Выбранные камеры могли и не войти в список: их нашли поиском или выбрали до перезагрузки
+  const lost = listed.base || only ? draft.cameras.filter((uid) => !known.has(uid)) : [];
+  const extra = useQuery({
+    queryKey: ["units", "wizardCameras", lost],
+    enabled: lost.length > 0,
+    queryFn: () => unitsByIds(lost, idsMax),
+    placeholderData: keepPreviousData,
   });
+  for (const c of extra.data ?? NONE) known.set(c.uid, c);
+  const chosen = new Set(draft.cameras);
+  const picked = [...known.values()].filter((c) => chosen.has(c.uid));
+  // Детекторов больше страницы — у выбранных камер читаем свои, иначе создадим второй такой же
+  const partial = (some.data?.length ?? 0) > pageMax;
+  const asked = partial ? picked.filter((c) => c.hasChildren !== false).map((c) => c.uid) : [];
+  const own = useQueries({
+    queries: asked.map((uid) => unitsQuery({ implements: "vms.detector/1", parentId: uid })),
+  });
+  const detectors = new Map([...(some.data ?? NONE), ...own.flatMap((o) => o.data ?? NONE)].map((d) => [d.uid, d]));
+
   const rules = useQuery({
     ...rulesQuery,
     enabled: system.can("listRules"),
@@ -86,14 +102,26 @@ export function usePlan(draft: WizardDraft, kind: UnitKind): WizardPlan {
 
   const schema = asFields(kind.schema);
   const label = (field: string, code: string) => text(schema.properties?.[field]?.["x-enum-labels"]?.[code]) || code;
-  const cameras = (read.data?.cameras ?? NONE)
-    .filter((c) => kind.createParents?.includes(c.kind))
-    .toSorted((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-  const servers = read.data?.servers ?? NONE;
+  const suited = (list: readonly Unit[]) =>
+    list
+      .filter((c) => kind.createParents?.includes(c.kind))
+      .toSorted((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const cameras = suited(only ? picked : (listed.list ?? NONE));
   const field: (FieldSchema & { "x-conflicts"?: World["conflicts"] }) | undefined =
     schema.properties?.["analyticsKind"];
-  const world = worldOf(read.data?.near ?? NONE, read.data?.detectors ?? NONE, servers, field?.["x-conflicts"]);
-  const choices = choicesOf(schema, cameras, label);
+  const conflicts = field?.["x-conflicts"];
+  // Мешает и детектор чужой камеры того же сервера, а сервер детектора — сервер его камеры
+  const parents = [...detectors.values()].flatMap((d) =>
+    rivals(conflicts, d.properties["analyticsKind"]).length && d.parentId && !known.has(d.parentId) ? d.parentId : [],
+  );
+  const near = useQuery({
+    queryKey: ["units", "wizardNear", [...new Set(parents)].toSorted()],
+    enabled: parents.length > 0,
+    queryFn: () => unitsByIds([...new Set(parents)], idsMax),
+    placeholderData: keepPreviousData,
+  });
+  const world = worldOf([...known.values(), ...(near.data ?? NONE)], [...detectors.values()], servers, conflicts);
+  const choices = choicesOf(schema, suited(only ? picked : (listed.base ?? NONE)), label);
   const choice = choices.find((c) => c.key === draft.choice) ?? null;
 
   const why = (what: Choice, camera: Unit) => {
@@ -105,29 +133,36 @@ export function usePlan(draft: WizardDraft, kind: UnitKind): WizardPlan {
   };
   const fit: Unit[] = [];
   const skipped = new Map<string, number>();
-  const chosen = new Set(draft.cameras);
-  for (const camera of choice ? cameras.filter((c) => chosen.has(c.uid)) : []) {
+  for (const camera of choice ? suited(picked) : []) {
     const reason = choice ? why(choice, camera) : "";
     if (reason) skipped.set(reason, (skipped.get(reason) ?? 0) + 1);
     else fit.push(camera);
   }
 
-  const known = system.kinds.get(kind.createParents?.[0] ?? "");
+  const parent = system.kinds.get(kind.createParents?.[0] ?? "");
   const eventsBy = (what: Choice) =>
     eventsOf(what.values, asEvents(schema)).map((e) => {
-      const about = known?.events?.find((x) => x.id === e.event);
+      const about = parent?.events?.find((x) => x.id === e.event);
       return { ...e, label: text(about?.label) || e.event, ends: about?.ends === true };
     });
   const events = choice ? eventsBy(choice) : [];
   return {
-    ready: read.isSuccess,
-    error: read.error,
+    ready:
+      (only
+        ? extra.isSuccess
+        : listed.base !== undefined && (!lost.length || (extra.isSuccess && !extra.isPlaceholderData))) &&
+      some.isSuccess &&
+      own.every((o) => o.data),
+    error: listed.error ?? some.error ?? extra.error ?? own.find((o) => o.error)?.error ?? null,
     kind,
     schema,
     cameras,
+    more: listed.more,
+    query,
+    search: setQuery,
     names: {
       servers: new Map(servers.map((u) => [u.uid, u.name])),
-      folders: new Map((read.data?.folders ?? NONE).map((u) => [u.uid, u.name])),
+      folders: new Map(folders.map((u) => [u.uid, u.name])),
     },
     choices,
     choice,
@@ -137,7 +172,7 @@ export function usePlan(draft: WizardDraft, kind: UnitKind): WizardPlan {
     skipped,
     events,
     eventsOf: eventsBy,
-    withRules: system.can("createRule") && known?.actions?.some((a) => a.id === "record" && a.ruleAction) === true,
+    withRules: system.can("createRule") && parent?.actions?.some((a) => a.id === "record" && a.ruleAction) === true,
     rules: system.can("putRule") ? (rules.data ?? []).filter((r) => suits(r, events)) : [],
   };
 }

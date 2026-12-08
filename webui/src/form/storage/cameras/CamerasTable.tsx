@@ -26,9 +26,9 @@ export function CamerasTable({ place, targets }: Props) {
   const t = useT();
   const problemText = useProblemText();
   const go = useNav((s) => s.go);
-  const table = useCameraTable(place, targets);
   const [filter, setFilter] = useState<Binding | "all">("all");
   const [q, setQ] = useState("");
+  const table = useCameraTable(place, targets, q);
   const [sort, setSort] = useState<{ by: Sort; desc: boolean }>({ by: "name", desc: false });
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const found = table.lines.filter(
@@ -83,6 +83,7 @@ export function CamerasTable({ place, targets }: Props) {
           pages.setPage(1);
         }}
       />
+      {table.more && <p className="sub">{t("list.first")}</p>}
       {found.length > 0 && (
         <SelectedCameras
           table={table}

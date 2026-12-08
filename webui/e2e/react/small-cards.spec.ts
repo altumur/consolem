@@ -68,6 +68,19 @@ test("регистратор, «Архив»: режим сразу всем к�
     .toEqual([10, "always"]);
 });
 
+test("регистратор, «Архив»: по расписанию — с расписанием", async ({ page, openApp, stand }) => {
+  await openApp(`#node=${RECORDER}&tab=rec`);
+  await page.getByLabel("Режим", { exact: true }).selectOption({ label: "По расписанию" });
+  await expect(page.getByLabel("Расписание записи")).not.toHaveValue("");
+  await apply(page);
+  await expect
+    .poll(async () => {
+      const cameras = (await kids(stand.url, RECORDER)).filter((u) => u.kind === "camera");
+      return cameras.every((c) => c.properties["recordMode"] === "sched" && c.properties["recordScheduleId"]);
+    })
+    .toBe(true);
+});
+
 test("регистратор: «Отправлять настройки устройству» спрашивает и пишет", async ({ page, openApp, stand }) => {
   await openApp(`#node=${RECORDER}&tab=gen`);
   await page.getByRole("switch", { name: "Отправлять настройки устройству" }).click();

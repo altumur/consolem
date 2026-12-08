@@ -159,7 +159,7 @@ function Motion({ line: { unit, archiveId }, rules }: { line: CameraLine; rules:
   return (
     <>
       <Gap>{t("rec.motion.noRule")}</Gap>
-      {feature("autoRules") && (
+      {feature("autoRules") && can("patchUnit") && (
         <Button small busy={busy} onClick={() => void createRule()}>
           <Icon name="plus" /> {t("rec.motion.createRule")}
         </Button>

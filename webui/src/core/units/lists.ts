@@ -32,3 +32,21 @@ export const kindsOfView = ({ kinds }: Pick<System, "kinds">, view: string) =>
     .filter((k) => k["x-ui-category"]?.some((c) => (c.view as string | undefined) === view))
     .map((k) => k.kind)
     .join(",") || NO_KINDS;
+
+/** Начало отбора: не больше max объектов. Пришёл ещё один — это не все, дальше ищет сервер. */
+export const firstUnitsQuery = (params: ListUnitsParams, max: number) =>
+  queryOptions({
+    queryKey: ["units", "first", params, max],
+    staleTime: 0,
+    queryFn: async ({ signal }) => {
+      const out: Unit[] = [];
+      let cursor: string | undefined;
+      do {
+        const limit = Math.min(max + 1 - out.length, 1000);
+        const page = await listUnits({ ...params, limit, ...(cursor && { cursor }) }, { signal });
+        out.push(...page.items);
+        cursor = page.nextCursor;
+      } while (cursor && out.length <= max);
+      return out;
+    },
+  });

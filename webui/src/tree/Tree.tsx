@@ -81,18 +81,18 @@ export function Tree({ note }: { note?: ReactNode }) {
 
   const at = current ? rows.indexOf(current) : -1;
   const scrolled = useRef(-1);
-  const holding = useRef(false);
-  const release = () => {
-    holding.current = false;
+  /** Переход, после которого человек сам взялся за дерево: дальше его не двигаем */
+  const taken = useRef(-1);
+  const take = () => {
+    taken.current = reveal.wish;
   };
-  // Переход: строка открытого объекта — в окне. Ветки над ней дочитываются и сдвигают её: держим, пока человек не тронул дерево
+  // Переход: строка открытого объекта — в окне. Ветки выше дочитываются и сдвигают её, поэтому не один раз
   useEffect(() => {
-    const came = scrolled.current !== reveal.wish;
-    if (at < 0 || !(came || (holding.current && !found))) return;
-    if (came) holding.current = true;
+    if (at < 0 || taken.current === reveal.wish) return;
+    const first = scrolled.current !== reveal.wish;
     scrolled.current = reveal.wish;
-    list.scrollToIndex(at, { align: reveal.wish ? "center" : "auto" });
-  }, [at, reveal.wish, list, found]);
+    list.scrollToIndex(at, { align: first && reveal.wish ? "center" : "auto" });
+  }, [at, reveal.wish, list]);
 
   // Пришли по ссылке или «Назад», а строки объекта не видно: раскрыть путь к ней
   const showHidden = useEffectEvent((id: string) => {
@@ -257,10 +257,10 @@ export function Tree({ note }: { note?: ReactNode }) {
             aria-multiselectable="true"
             tabIndex={0}
             {...(current && { "aria-activedescendant": rowId(current.key) })}
-            onWheel={release}
-            onPointerDown={release}
+            onWheel={take}
+            onPointerDown={take}
             onKeyDown={(e) => {
-              release();
+              take();
               onKey(e);
             }}
             onContextMenu={(e) => {
