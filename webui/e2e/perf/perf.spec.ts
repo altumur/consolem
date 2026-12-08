@@ -130,7 +130,7 @@ test(`скорость на наборе ${FIXTURE}`, async ({ page }) => {
     await step("назад в «Оборудование»", LIMIT.big, () => rail("Оборудование").click(), rows.nth(5));
 
     const dialog = page.getByRole("dialog");
-    const detectors = page.getByRole("button", { name: "Детекторы", exact: true }).first();
+    const detectors = page.getByRole("button", { name: /^Детекторы/ }).first();
     await step("все детекторы", 2000, () => detectors.click(), main.locator("tbody tr, .fl-empty"));
     const add = main.getByRole("button", { name: "Добавить детекторы" });
     await step("мастер детекторов", LIMIT.click, () => add.click(), dialog);
