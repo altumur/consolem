@@ -27,7 +27,7 @@
       {
         "ru": "Отмечаем сервер из найденных в сети. Адреса можно ввести и руками.",
         "en": "Select a server found on the network. You can also type addresses.",
-        "at": "dialog > checkbox Отметить: Сервер — Трансформаторная",
+        "at": "dialog > checkbox Выбрать 10.30.0.15",
         "do": "click"
       },
       {

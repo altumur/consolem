@@ -56,7 +56,7 @@ test("оповещатель: «Применить к другим…» — та
   await dialog.getByRole("checkbox", { name: /^SMTP/ }).check();
   await dialog.getByRole("checkbox", { name: /Email — дежурная смена/ }).check();
   await dialog.getByRole("button", { name: "Показать план (1)" }).click();
-  await dialog.getByRole("button", { name: "Применить (1)" }).click();
+  await dialog.getByRole("button", { name: "Применить (4)" }).click();
   await expect(page.getByText("Применено: 1 изменение")).toBeVisible();
 });
 

@@ -200,13 +200,7 @@
       {
         "ru": "Выбираем папку.",
         "en": "Let us choose a folder.",
-        "at": "dialog > option Входные группы",
-        "do": "click"
-      },
-      {
-        "ru": "Подтверждаем.",
-        "en": "Confirm.",
-        "at": "dialog > button Добавить",
+        "at": "dialog > menuitem Входные группы",
         "do": "click"
       },
       {
