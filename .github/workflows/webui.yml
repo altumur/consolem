@@ -9,7 +9,8 @@ permissions:
   contents: read
 concurrency:
   group: webui
-  cancel-in-progress: true
+  # Идущий прогон новый push не обрывает: ждёт его конца
+  cancel-in-progress: false
 jobs:
   check:
     # Три браузера одним заданием не успевают за 30 минут
