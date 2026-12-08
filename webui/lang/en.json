@@ -6856,6 +6856,7 @@
   "rules.ofMany": "{label} ({n})",
   "rules.offModes": "Turned off by modes",
   "rules.offModes.all": "— turns off all rules",
+  "rules.offModes.allNote": "A mode marked “turns off all rules” also turns off this rule. You set this in “Modes”, not in the rule.",
   "rules.offModes.hint": "A selected mode turns this rule off while it is active. One mode is active at a time. In “Normal operation” the rule works by its own conditions.",
   "rules.offModes.new": "You can mark modes after you save the rule.",
   "rules.offModes.now": "· active now",
