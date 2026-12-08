@@ -13,6 +13,8 @@ export interface Section {
   mark?: ReactNode;
   /** Справа в заголовке */
   actions?: ReactNode;
+  /** Без рамки и сворачивания: body рисует всё сам. Без заголовка его нет и в оглавлении */
+  plain?: boolean;
   body: ReactNode;
 }
 
@@ -36,7 +38,12 @@ export function Sections({ page, items }: { page: string; items: Section[] }) {
   const shut = useStore(closed, (s) => s.ids);
   const nodes = useRef(new Map<string, HTMLElement>());
   const keyOf = (id: string) => `${page}|${id}`;
-  const toc = items.length >= TOC_FROM;
+  const toc = items.filter((s) => !s.plain).length >= TOC_FROM;
+  const listed = items.filter((s) => s.title);
+  const keep = (id: string) => (node: HTMLElement | null) => {
+    if (node) nodes.current.set(id, node);
+    else nodes.current.delete(id);
+  };
   const keys = items.map((s) => keyOf(s.id));
   return (
     <div className="cs-cq">
@@ -45,7 +52,7 @@ export function Sections({ page, items }: { page: string; items: Section[] }) {
           <nav className="cs-toc" aria-label={t("sections.toc")}>
             <div className="cs-toc-h">{`${t("sections.toc")}:`}</div>
             <div className="cs-toc-list">
-              {items.map(({ id, title, sum }) => (
+              {listed.map(({ id, title, sum }) => (
                 <button
                   key={id}
                   type="button"
@@ -72,17 +79,20 @@ export function Sections({ page, items }: { page: string; items: Section[] }) {
           </nav>
         )}
         <div className="cs-secs">
-          {items.map(({ id, title, mark, actions, body }) => {
+          {items.map(({ id, title, mark, actions, plain, body }) => {
+            if (plain)
+              return (
+                <div key={id} ref={keep(id)}>
+                  {body}
+                </div>
+              );
             const open = !toc || !shut.has(keyOf(id));
             return (
               <section
                 key={id}
                 aria-label={title}
                 className={open ? "card cs-sec" : "card cs-sec closed"}
-                ref={(node) => {
-                  if (node) nodes.current.set(id, node);
-                  else nodes.current.delete(id);
-                }}
+                ref={keep(id)}
               >
                 <div className="ch">
                   {toc && (

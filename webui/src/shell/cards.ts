@@ -14,6 +14,7 @@ import { posCard } from "../cards/vms.pos";
 import { speakerCard } from "../cards/vms.talk";
 import { volumeCard } from "../cards/vms.volume";
 import type { ProfileCard } from "../core/kinds/card";
+import { setMenuCards } from "../core/kinds/cardMenu";
 
 // Новая карточка — строка здесь. Убрать строку — объект откроется формой по схеме
 export const CARDS: readonly ProfileCard[] = [
@@ -35,3 +36,4 @@ export const CARDS: readonly ProfileCard[] = [
   volumeCard,
   edgeCard,
 ];
+setMenuCards(CARDS);

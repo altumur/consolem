@@ -1,5 +1,6 @@
 import type { ProfileCard } from "../../core/kinds/card";
 import { lazyPart } from "../../ui/lazyPart";
+import { deviceItems } from "./config/command";
 import { ExtraArchivesValue } from "./rec/ExtraArchivesValue";
 
 export const cameraCard: ProfileCard = {
@@ -16,5 +17,6 @@ export const cameraCard: ProfileCard = {
   ],
   Card: lazyPart(async () => (await import("./CameraCard")).CameraCard),
   HeadActions: lazyPart(async () => (await import("./copy/CopyDialog")).CopyButton),
+  menu: ({ actions = [] }) => deviceItems(actions.map((a) => a.id)),
   planValues: { extraArchives: ExtraArchivesValue },
 };

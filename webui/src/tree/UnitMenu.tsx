@@ -3,6 +3,7 @@ import type { Unit } from "../core/api/gen/contract.schemas";
 import { toggleFavorite, useFavorites } from "../core/favorites";
 import { useT } from "../core/i18n/I18n";
 import { inFolders, isMovableFolder } from "../core/kinds/abilities";
+import { cardMenu } from "../core/kinds/cardMenu";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { Button } from "../ui/Button";
 import { ButtonChevron } from "../ui/Chevron";
@@ -27,6 +28,8 @@ export function UnitMenu({ unit, extra = [] }: { unit: Unit; extra?: MenuEntry[]
   if (foldered || isMovableFolder(system, unit.kind))
     items.push({ id: "move", label: t("tree.menu.move"), onPick: () => setTask({ ids, how: "move" }) });
   if (foldered) items.push({ id: "add", label: t("tree.menu.addTo"), onPick: () => setTask({ ids, how: "add" }) });
+  for (const { id, label, run } of cardMenu(system, unit.kind))
+    items.push({ id, label: t(label), onPick: () => run(unit.uid) });
   const removal = removeLabel(unit.kind, unit.properties["allocated"] !== false);
   if (removal)
     items.push(

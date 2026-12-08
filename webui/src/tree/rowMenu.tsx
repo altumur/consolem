@@ -12,6 +12,7 @@ import {
   isMovableFolder,
   isOf,
 } from "../core/kinds/abilities";
+import { cardMenu } from "../core/kinds/cardMenu";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { nodeLink } from "../core/nav/link";
 import { useNav } from "../core/nav/nav";
@@ -163,6 +164,12 @@ export function useRowMenu({ slice, group }: ReturnType<typeof useTreeView>, act
         ...(!busy.has(id) && canRename(system, client.getQueryData(unitQuery(id).queryKey) ?? { kind })
           ? [item("rename", t("tree.menu.rename"), () => act.rename(row), "F2")]
           : []),
+        ...cardMenu(system, kind).map(({ id: key, label, run }) =>
+          item(key, t(label), () => {
+            act.open(row);
+            run(id);
+          }),
+        ),
         item("favorite", t(starred ? "tree.menu.unstar" : "tree.menu.star"), () => toggleFavorite({ id, name, slice })),
       ],
       removal ? [{ ...item("delete", removal, () => act.remove([id]), "Delete"), danger: true }] : [],

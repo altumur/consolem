@@ -16,7 +16,9 @@ export function useStreamText() {
   const kbps = (n: number) =>
     n < 1000
       ? t("cam.stream.kbps", { n })
-      : t("cam.stream.mbps", { n: intl.formatNumber(n / 1000, { maximumFractionDigits: 1 }) });
+      : t("cam.stream.mbps", {
+          n: intl.formatNumber(n / 1000, { minimumFractionDigits: n % 1000 ? 1 : 0, maximumFractionDigits: 1 }),
+        });
   const rate = (get: Get) => {
     const n = Number(get("bitrateKbps"));
     return n ? kbps(n) : "";

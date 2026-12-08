@@ -11,7 +11,6 @@ import { asFields, entries, type FieldSchema } from "../../form/schema";
 import { useValueText } from "../../form/useValueText";
 import { Confirm } from "../../ui/Confirm";
 import { Icon } from "../../ui/Icon";
-import { DeviceMenu } from "./config/DeviceMenu";
 import { deviceEdits, hasDeviceFields, SEND_PATH, streamDeviceEdits, useSendMode, type SendMode } from "./sendMode";
 import { useStreamText } from "./streams/useStreamText";
 import { useCameraParts } from "./useChildren";
@@ -34,11 +33,11 @@ export function ModeLine({ unit, schema, tab }: Props) {
       </div>
     ) : null;
   if (tab !== "vid" && !hasDeviceFields(schema, `tab.camera.${tab}`)) return null;
-  if (mode.recorder) return <ByRecorder unit={unit} mode={mode} recorder={mode.recorder} />;
+  if (mode.recorder) return <ByRecorder mode={mode} recorder={mode.recorder} />;
   return <OwnSwitch unit={unit} schema={schema} mode={mode} />;
 }
 
-function ByRecorder({ unit, mode, recorder }: { unit: Unit; mode: SendMode; recorder: Unit }) {
+function ByRecorder({ mode, recorder }: { mode: SendMode; recorder: Unit }) {
   const t = useT();
   const go = useNav((s) => s.go);
   const note = mode.on ? "cam.mode.on" : mode.late ? "cam.mode.late" : "cam.mode.offRecorder";
@@ -56,7 +55,6 @@ function ByRecorder({ unit, mode, recorder }: { unit: Unit; mode: SendMode; reco
         </button>
         . {t(note)} {t("cam.mode.recorder")}
       </span>
-      <DeviceMenu unit={unit} mode={mode} />
     </div>
   );
 }
@@ -87,14 +85,13 @@ function OwnSwitch({ unit, schema, mode }: { unit: Unit; schema: FieldSchema; mo
   };
   return (
     <div className={mode.on ? "cs-mode cs-mode-sw on" : "cs-mode cs-mode-sw"}>
-      <span className="cs-send">
+      <span className="cs-send" title={t("cam.mode.hint")}>
         <Switch on={mode.on} labelId={id} disabled={!system.can("patchUnit")} onChange={toggle} />
         <b id={id}>{t("cam.send")}</b>
       </span>
       <span className="cs-mode-t">
         {!mode.on && <Icon name="lock" size={13} />} {t(mode.on ? "cam.mode.on" : "cam.mode.off")}
       </span>
-      <DeviceMenu unit={unit} mode={mode} />
       {asked === "on" && (
         <Confirm
           title={t("cam.mode.askOn")}

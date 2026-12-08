@@ -53,10 +53,17 @@ export function useStreamsSection(camera: Unit, streams: Unit[]): EditSection {
     id: "streams",
     title: t("cam.streams"),
     sum: String(streams.length),
-    mark: !send && (
-      <span className="cs-lock" title={t("cam.streams.locked")}>
-        <Icon name="lock" size={13} />
-      </span>
+    mark: (
+      <>
+        <span className="sub" style={{ fontWeight: 400 }}>
+          {streams.length}
+        </span>
+        {!send && (
+          <span className="cs-lock" title={t("cam.streams.locked")}>
+            <Icon name="lock" size={13} />
+          </span>
+        )}
+      </>
     ),
     actions:
       can("patchUnit") && streams.length > 0 ? (
@@ -108,6 +115,7 @@ function Streams({ camera, streams, editing, send, rtsp }: Props) {
         {streams.map((s, i) => (
           <StreamColumn
             key={s.uid}
+            camera={camera}
             stream={s}
             streams={streams}
             main={i === 0}
@@ -133,15 +141,17 @@ function Streams({ camera, streams, editing, send, rtsp }: Props) {
           <Icon name="lock" size={13} /> {t("cam.streams.byCamera")}
         </p>
       )}
-      <p className="sub" style={{ marginBlockStart: 10 }}>
-        {t("cam.streams.detectors")}{" "}
+      <p className="sub cv-stub">{t("cam.streams.saved")}</p>
+      <p className="sub">
+        {t("cam.streams.detectorsAt")}{" "}
         <button
           type="button"
           className="lk"
           onClick={() => go({ app: "hw", node: camera.uid, tab: "det" }, { link: true })}
         >
-          {t("cam.streams.openDetectors")}
+          {t("cam.tab.det")}
         </button>
+        .
       </p>
       {adding && (
         <AddDialog

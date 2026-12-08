@@ -8,6 +8,7 @@ import type { FieldSchema } from "../../../form/schema";
 import { useSchemaSections } from "../../../form/schemaSections";
 import { UnitBadge } from "../../../form/UnitBadge";
 import { useSystem } from "../../../core/kinds/SystemProvider";
+import { Icon } from "../../../ui/Icon";
 import { CaptionEditor, captionsOf } from "../frame/CaptionEditor";
 import { FisheyeCircle } from "../frame/FisheyeCircle";
 import { LiveFrame, useTabPlayer } from "../frame/LiveFrame";
@@ -40,18 +41,48 @@ export function VidTab({ unit, schema }: Props) {
       : s,
   );
   if (!parts) return null;
-  const video = {
+  const video: EditSection = {
     id: "video",
     title: t("cam.vid.video"),
-    mark: <UnitBadge unit={unit} />,
+    plain: true,
     body: (
-      <div className="cv-main">
-        <LiveFrame unit={unit} player={player} />
-        {streams.length > 0 && <StreamPick streams={streams} player={player} />}
+      <div className="cv-cq">
+        <div className="cv">
+          <section className="card cv-main" aria-label={t("cam.vid.video")}>
+            <div className="ch cv-h">
+              <span>{t("cam.vid.video")}</span>
+              <UnitBadge unit={unit} />
+            </div>
+            <div className="cb">
+              <LiveFrame unit={unit} player={player} />
+              {streams.length > 0 && <StreamPick camera={unit} streams={streams} player={player} />}
+            </div>
+          </section>
+        </div>
       </div>
     ),
   };
-  const items: EditSection[] = [...(can("startUnitLive") ? [video] : []), streamsSection, ...driver];
+  const items: EditSection[] = [];
+  if (unit.properties["ptz"] === true)
+    items.push({
+      id: "ptz",
+      title: "",
+      plain: true,
+      body: (
+        <div className="nt ptz-to">
+          <Icon name="crosshair" />
+          <span>{t("cam.vid.ptz")}</span>
+          <button
+            type="button"
+            className="lk"
+            onClick={() => go({ app: "hw", node: unit.uid, tab: "ptz" }, { link: true })}
+          >
+            {t("cam.vid.openPtz")}
+          </button>
+        </div>
+      ),
+    });
+  items.push(...(can("startUnitLive") ? [video] : []), streamsSection, ...driver);
   if (schema.properties?.["privacyMasks"])
     items.push({
       id: "mask",
@@ -68,18 +99,6 @@ export function VidTab({ unit, schema }: Props) {
     });
   return (
     <>
-      {unit.properties["ptz"] === true && (
-        <div className="nt ptz-to">
-          {t("cam.vid.ptz")}{" "}
-          <button
-            type="button"
-            className="lk"
-            onClick={() => go({ app: "hw", node: unit.uid, tab: "ptz" }, { link: true })}
-          >
-            {t("cam.vid.openPtz")}
-          </button>
-        </div>
-      )}
       <ModeLine unit={unit} schema={schema} tab="vid" />
       <EditSections unit={unit} page="camera.vid" items={items} />
     </>
