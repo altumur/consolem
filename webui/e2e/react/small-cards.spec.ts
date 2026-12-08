@@ -105,6 +105,7 @@ test("регистратор: замена устройства", async ({ page,
   await expect(page.getByText("Адрес 0.0.0.0 и :: не подходят.")).toBeVisible();
   await address.fill("192.168.1.101");
   await page.getByLabel("Модель", { exact: true }).fill("NVR5232");
+  await page.keyboard.press("Tab");
   await page.getByRole("button", { name: "Добавить в план" }).click();
   await expect(page.getByText("192.168.1.101:80")).toBeVisible();
   await apply(page);
