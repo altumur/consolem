@@ -2645,6 +2645,8 @@
         if (x.createdId) out.createdId = x.createdId;
         if (x.params) out.params = x.params;
         if (x.rules) out.rules = clone(x.rules);
+        if (x.req.kindAction !== undefined) out.kind = x.req.kindAction;
+        if (x.result !== undefined) out.result = clone(x.result);
         return out;
       }),
     });
@@ -2674,8 +2676,8 @@
           finishedAt: null,
           revertOf: null,
           retryOf: null,
-          // Шаг — по uid: цель шага (targetId в ответе) — uid объекта
-          items: requests.map((r, index) => ({ index, targetId: r.uid, state: "wait", code: null, req: r })),
+          // Шаг — по uid: цель шага (targetId в ответе) — uid объекта. У шага команды вида (с 0.72.0, kindAction) объекта нет: цель — код вида
+          items: requests.map((r, index) => ({ index, targetId: r.kindAction !== undefined ? r.kindAction : r.uid, state: "wait", code: null, req: r })),
           nextAt: now() + stepMs(0),
         },
         extra || {}
@@ -2691,7 +2693,27 @@
     // Шаг, который назад не вернуть (откат удаления, команды, секрета), — отказ NOT_SUPPORTED с причиной; остальное — шаг по uid
     function runItem(op, item) {
       if (item.req.undoable === false) return Object.assign(item, { state: "fail", code: "NOT_SUPPORTED" }, item.req.why ? { params: { reason: item.req.why } } : {});
+      if (item.req.kindAction !== undefined) return runKindItem(item);
       return runUnitItem(op, item);
+    }
+    // Шаг долгой команды вида (с 0.72.0, POST /kinds/{kind}/actions/{action} с execution longRunning): объекта нет, итог — в
+    // OperationItem.result. Вид или команду за время ожидания сняли — NOT_FOUND; отказ хука — его код, field — /params/…
+    function runKindItem(item) {
+      const r = item.req, desc = kinds.get(r.kindAction) ? kindCommand(r.kindAction, r.action) : null;
+      if (!desc) return Object.assign(item, { state: "fail", code: "NOT_FOUND", params: { field: "/action" } });
+      // Право и параметры — снова на шаге: повтор (retry-failed) идёт от другого пользователя, описание вида могло смениться
+      const refused = kindRightProblem(r.kindAction, desc);
+      if (refused) return Object.assign(item, { state: "fail", code: refused.body.code }, refused.body.params ? { params: clone(refused.body.params) } : {});
+      const errs = actionParamErrs(desc, r.params || {});
+      if (errs.length) return Object.assign(item, { state: "fail", code: errs[0].code, params: Object.assign({}, errs[0].params || {}, errs[0].field !== undefined ? { field: errs[0].field } : {}) });
+      const run = actionRun(r.kindAction, desc.id);
+      if (!run) return Object.assign(item, { state: "ok", code: null, result: actionResult(desc) });
+      const res = run({ uid: null, kind: r.kindAction, parentId: null, domainId: null, name: "", properties: {}, status: {} }, clone(r.params || {}), pctx, desc.id);
+      if (Profiles.isProblem(res)) {
+        const e = hookErr(res, "", "/params/", r.kindAction);
+        return Object.assign(item, { state: "fail", code: e.code, params: Object.assign({}, e.params || {}, e.field !== undefined ? { field: e.field } : {}) });
+      }
+      return Object.assign(item, { state: "ok", code: null, result: clone(res.result) });
     }
 
     function finish(op, fired) {
@@ -5279,6 +5301,9 @@
         if (refused) return refused;
         const errs = actionParamErrs(desc, params);
         if (errs.length) return errsProblem(errs, "Параметры команды не подходят под ActionDescriptor.params");
+        // С 0.72.0: долгая команда вида — 202, операция из одного шага (цель — код вида, итог — в OperationItem.result). Объекта
+        // нет — шаг ничего не держит (free); назад её не вернуть (noUndo)
+        if (desc.execution === "longRunning") return { status: 202, body: opView(startOperation([{ kindAction: p.kind, action: desc.id, params: clone(params), free: true }], { noUndo: true })) };
         const run = actionRun(p.kind, desc.id);
         if (!run) return { status: 200, body: { result: actionResult(desc) } };
         const res = run({ uid: null, kind: p.kind, parentId: null, domainId: null, name: "", properties: {}, status: {} }, clone(params), pctx, desc.id);
@@ -6350,7 +6375,7 @@
           // (move с params, waitLink, checkLicense) — только шаг пользователя с одним из новых флагов: перенос без флагов, отката
           // и повтора (сверка expectHere, expectParent) — отказом, как раньше
           const userMove = (r) => r.move !== undefined && (r.waitLink === true || r.checkLicense === true) && !r.expectHere && r.expectParent === undefined && !r.forward;
-          const again = (r) => Object.assign({ uid: r.uid, patch: r.patch, action: r.action, params: r.params, delete: r.delete, folders: r.folders, createUnit: r.createUnit, createRule: r.createRule, autoRules: r.autoRules },
+          const again = (r) => Object.assign({ uid: r.uid, kindAction: r.kindAction, free: r.kindAction !== undefined ? true : undefined, patch: r.patch, action: r.action, params: r.params, delete: r.delete, folders: r.folders, createUnit: r.createUnit, createRule: r.createRule, autoRules: r.autoRules },
             userMove(r) ? { move: r.move, waitLink: r.waitLink, checkLicense: r.checkLicense } : {});
           return { status: 202, body: opView(startOperation(failed.map((x) => stripUndefined(again(x.req))), { retryOf: op.id, noUndo: op.noUndo })) };
         },
