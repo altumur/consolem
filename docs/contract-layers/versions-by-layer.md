@@ -81,6 +81,7 @@
 | 0.69.0 | `uid` объекта — не обязательно UUID. Ломающая правка. Механизм — правило и общие схемы; в профилях и `video` — только снят `format: uuid` у ссылок на объект | механизм; `vms.discovery/1`; `vms.scenarios/1`; `vms.edge/1`; `video`; `vms` | `Unit.uid`, `OperationItem`, `JournalEvent`, `RuleTarget`, `Rule*`, `RuleFire`, `ObjectsDeleteResult`, `Discovery*`, `Scenario*`, `ArchiveWatch*`, `ArchiveScan*`, `EdgeReplication*`, `Bookmark`, `Hold` и другие — `format` |
 | 0.70.0 | Признаки флагов шага `move`: `moveCheckLicense`, `moveWaitLink`. Механизм: возможности системы | механизм | `Feature` |
 | 0.71.0 | «Вне диапазона»: `outside: true` в диапазоне `match` и признак `matchOutside` в `reference.ruleFeatures`. Только добавление | механизм | `RuleTrigger.match`, `Reference.ruleFeatures` |
+| 0.72.0 | Долгая команда вида: ответ `202 Operation` у `runKindAction`, шаг с `kind` и итогом `result`. Только добавление | механизм | `/kinds/{kind}/actions/{action}`, `OperationItem`, `ActionDescriptor` — описания |
 
 ## Как дополнять
 

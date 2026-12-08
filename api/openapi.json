@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Конфигуратор — API",
-    "version": "0.71.0",
+    "version": "0.72.0",
     "description": "Контракт конфигуратора: всё, что интерфейс читает и меняет. Источник истины: встроенный сервер прототипа (api/server.js) и бэкенд отвечают по нему. Договорённости — api/README.md: версии записей (ETag / If-Match, 428, 412), ошибки application/problem+json с машинным code, групповые операции с частичным успехом и idempotencyKey, поток событий SSE. Система может поддерживать не весь контракт: что она умеет — GET /reference → capabilities; остальные операции отвечают 404 NO_ROUTE, неподдержанные виды устройств и настройки — 422 NOT_SUPPORTED. Операции с тегом test-support есть только на тестовом стенде. Форма работает с одним адресом входа, другой — только если этот недоступен. Список операций, откат и память idempotencyKey у каждого адреса свои: после 5xx и смены адреса запись сперва перечитывается. Версия одной записи на разных адресах может отличаться: 412 и перечитывание. У изменений чужого кластера at — время, когда их увидели.",
     "license": {
       "name": "Внутренний документ",
@@ -5780,7 +5780,7 @@
           "units"
         ],
         "summary": "Команда вида без объекта",
-        "description": "Команда с scope kind (ActionDescriptor.scope): объекта ещё нет — определить модель камеры или регистратора, опросить адреса серверов, проверить подключение хранилища до создания. Параметры — по ActionDescriptor.params, ошибка — field /params/…. Вида нет, команды у вида нет или она только объекта (scope без kind) — 404 NOT_FOUND. Право — ActionDescriptor.right, как у команды объекта",
+        "description": "Команда с scope kind (ActionDescriptor.scope): объекта ещё нет — определить модель камеры или регистратора, опросить адреса серверов, проверить подключение хранилища до создания. Параметры — по ActionDescriptor.params, ошибка — field /params/…. Вида нет, команды у вида нет или она только объекта (scope без kind) — 404 NOT_FOUND. Право — ActionDescriptor.right, как у команды объекта. С 0.72.0: команда с execution longRunning — 202 с операцией из одного шага (targetId и kind — код вида); итог — OperationItem.result, когда шаг выполнен. Операцию не откатить (revertible false); retry-failed повторяет шаг. Право и параметры сервер проверяет и до операции (403, 422), и на шаге. Отказ команды на шаге — код шага (fail), params.field — тот же указатель, что у отказа instant-команды",
         "parameters": [
           {
             "name": "kind",
@@ -5817,6 +5817,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/KindActionResult"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Принята (с 0.72.0, execution longRunning)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operation"
                 }
               }
             }
@@ -12005,7 +12015,7 @@
           },
           "targetId": {
             "type": "string",
-            "description": "uid объекта шага"
+            "description": "uid объекта шага. У шага команды вида (с 0.72.0, есть поле kind) объекта нет: здесь код вида"
           },
           "state": {
             "type": "string",
@@ -12068,6 +12078,17 @@
               "link"
             ],
             "description": "С 0.62.0, необязательно. Чего ждёт шаг в состоянии wait: link — связи с объектом шага (шаг move с waitLink, объект без связи). Нет поля — шаг ничего не ждёт сверх своей очереди"
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1,
+            "description": "С 0.72.0, необязательно. Шаг — команда вида без объекта (POST /kinds/{kind}/actions/{action} с execution longRunning): код вида, тот же, что в targetId. Нет поля — шаг по uid объекта"
+          },
+          "result": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "С 0.72.0, необязательно. Итог долгой команды вида по ActionDescriptor.result — когда шаг выполнен (state ok): то, что instant-команда вернула бы в KindActionResult.result. У шагов по uid поля нет"
           }
         }
       },
@@ -18997,7 +19018,7 @@
               "instant",
               "longRunning"
             ],
-            "description": "instant — ответ 200 с result; longRunning — 202 с операцией (/operations)"
+            "description": "instant — ответ 200 с result; longRunning — 202 с операцией (/operations). С 0.72.0 и у команды вида (scope ∋ kind): её итог — в OperationItem.result шага"
           },
           "scope": {
             "type": "array",
@@ -19012,7 +19033,7 @@
             "default": [
               "unit"
             ],
-            "description": "Кому дают команду: unit — объекту (POST /units/{uid}/actions/{id}), kind — виду без объекта (POST /kinds/{kind}/actions/{id}). Нет поля — [unit]. Команда вида — только instant: итог сразу, объекта в ответе нет; параметры несут то, что иначе дал бы объект (адрес устройства, том хранилища). Команду вида на адресе объекта и команду объекта на адресе вида сервер не выполняет — 404"
+            "description": "Кому дают команду: unit — объекту (POST /units/{uid}/actions/{id}), kind — виду без объекта (POST /kinds/{kind}/actions/{id}). Нет поля — [unit]. Команда вида: instant — итог сразу, объекта в ответе нет; longRunning (с 0.72.0) — 202 с операцией из одного шага, итог — в OperationItem.result; параметры несут то, что иначе дал бы объект (адрес устройства, том хранилища). Команду вида на адресе объекта и команду объекта на адресе вида сервер не выполняет — 404"
           },
           "params": {
             "$ref": "#/components/schemas/JsonSchema"
