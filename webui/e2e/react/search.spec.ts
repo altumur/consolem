@@ -2,7 +2,7 @@ import { expect, test } from "../stand.ts";
 
 test.use({ ui: "new" });
 
-test("поиск: сужает дерево, Enter и Esc, шаг F3", async ({ page, openApp }) => {
+test("поиск: сужает дерево, Esc, шаг F3", async ({ page, openApp }) => {
   await openApp();
   const field = page.getByRole("combobox", { name: "Поиск" });
   await expect(page.getByRole("treeitem").first()).toBeVisible();
@@ -12,8 +12,6 @@ test("поиск: сужает дерево, Enter и Esc, шаг F3", async ({ 
   const found = page.locator("#filtHint");
   await expect(found).toContainText(/Найдено: \d+/);
   await expect(page.getByRole("treeitem").filter({ hasText: /вход/i }).first()).toBeVisible();
-  await page.keyboard.press("Enter");
-  await expect(field).not.toBeFocused();
   await page.keyboard.press("F3");
   await expect(found).toContainText(/Результат 1 из/);
   await field.focus();

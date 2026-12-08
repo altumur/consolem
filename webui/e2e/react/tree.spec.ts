@@ -53,3 +53,21 @@ test("дерево: ссылка на камеру раскрывает путь
   expect(res.status).toBe(200);
   await expect(row).toContainText("1. Чужое имя");
 });
+
+test("дерево: ссылка на объект не из папок выключает «Папки» и раскрывает путь по серверам", async ({
+  page,
+  openApp,
+}) => {
+  await openApp("#node=50000001-0000-4000-8000-000000000000");
+  const row = page.getByRole("treeitem", { selected: true });
+  await expect(row).toContainText("Хранилище — Офис");
+  await expect(row).toBeInViewport();
+  await expect(page.locator("#viewBtn")).toHaveAttribute("aria-pressed", "false");
+
+  await openApp("?again#node=20000001-0000-4000-8000-000000000000");
+  await expect(row).toContainText("Центр/Сервер — Офис");
+  // Общее хранилище домена — в срезе «Хранилища»
+  await openApp("?more#node=50000013-0000-4000-8000-000000000000");
+  await expect(row).toContainText("Сетевое хранилище — Тревоги");
+  await expect(page.getByRole("button", { name: "Хранилища", exact: true })).toHaveAttribute("aria-pressed", "true");
+});

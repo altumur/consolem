@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { AssistButton } from "../assistant/AssistButton";
 import { useT } from "../core/i18n/I18n";
 import { useNav } from "../core/nav/nav";
 import { Icon } from "../ui/Icon";
@@ -60,6 +61,7 @@ export function Header({ railShown, onRail, search }: Props) {
       <PlanCount />
       <ModeButton />
       <QueueStatus />
+      <AssistButton />
       <span className="tfoot-gap" style={{ flex: 1 }} />
       <ThemeButton />
       <PromptBell />

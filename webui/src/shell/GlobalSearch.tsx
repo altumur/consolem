@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { chatFromSearch } from "../assistant/store";
+import { useTurn } from "../assistant/useTurn";
 import { listUnits } from "../core/api/gen/contract";
 import { useT } from "../core/i18n/I18n";
 import { useText } from "../core/i18n/useText";
@@ -23,6 +25,8 @@ interface Target {
   head: string;
   title: string;
   sub?: string;
+  /** Что будет, справа */
+  mark?: string;
   icon: IconName | null;
   go: () => void;
   /** Дерево остаётся сужённым */
@@ -35,6 +39,7 @@ export function GlobalSearch() {
   const text = useText();
   const system = useSystem();
   const { apps, kinds } = system;
+  const send = useTurn();
   const { slice } = useTreeView();
   const place = useNav((s) => s.place);
   const steps = useNav((s) => s.steps);
@@ -90,8 +95,25 @@ export function GlobalSearch() {
       go({ app: a.id });
     },
   }));
+  const ask: Target[] =
+    system.feature("assist") && typed.trim()
+      ? [
+          {
+            id: "ask",
+            head: "",
+            title: t("search.ask"),
+            sub: typed,
+            mark: t("asst.new"),
+            icon: "message-square",
+            go: () => {
+              void send(chatFromSearch(typed), typed);
+            },
+          },
+        ]
+      : [];
   const targets: Target[] = q
     ? [
+        ...ask,
         ...(/^\d+$/.test(q)
           ? [
               {
@@ -172,7 +194,10 @@ export function GlobalSearch() {
     } else if (e.key === "Enter") {
       const target = open ? targets[at] : undefined;
       if (target) choose(target);
-      else {
+      else if (ask[0]) {
+        choose(ask[0]);
+        e.currentTarget.blur();
+      } else {
         // Набранное — фильтр: список уходит, дерево остаётся сужённым
         apply(typed);
         setOpen(false);
@@ -235,14 +260,14 @@ export function GlobalSearch() {
       </span>
       <div className={open && targets.length ? "gopop open" : "gopop"} id="gopop" role="listbox">
         {targets.flatMap((target, i): ReactNode[] => [
-          target.head !== targets[i - 1]?.head && (
+          target.head && target.head !== targets[i - 1]?.head && (
             <div key={`head ${target.id}`} className="gohead">
               {target.head}
             </div>
           ),
           <div
             key={target.id}
-            className={i === at ? "gores on" : "gores"}
+            className={["gores", target.id === "ask" && "goask", i === at && "on"].filter(Boolean).join(" ")}
             role="option"
             aria-selected={i === at}
             // Не click: поле потеряло бы фокус и список закрылся бы раньше
@@ -258,6 +283,7 @@ export function GlobalSearch() {
               </div>
               {target.sub && <div className="gosub">{target.sub}</div>}
             </div>
+            {target.mark && <span className="gokind">{target.mark}</span>}
           </div>,
         ])}
       </div>

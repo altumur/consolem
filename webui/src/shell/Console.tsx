@@ -1,4 +1,6 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { Dock } from "../assistant/Dock";
+import { useRoom } from "../assistant/useRoom";
 import { useDomainChoice, useDomains } from "../core/domain/domain";
 import { useT } from "../core/i18n/I18n";
 import { leaveGuards } from "../core/draft/leave";
@@ -7,6 +9,7 @@ import { useNav } from "../core/nav/nav";
 import { groupPlace } from "../core/units/group";
 import { AddWizard } from "../form/add/AddWizard";
 import { DetectorWizard } from "../form/detectors/wizard/DetectorWizard";
+import { RulePreview, SchedulePreview } from "../sections/rules/RulePreview";
 import { SectionPage } from "../subsystem/SectionPage";
 import { AddServers } from "../tree/servers/AddServers";
 import { SessionClosed } from "../tree/servers/SessionClosed";
@@ -25,6 +28,7 @@ import { Header } from "./Header";
 import { asideWidth } from "./asideWidth";
 import { ConnectionNotes } from "./ConnectionNotes";
 import { FullScreenButton, useFullScreen } from "./fullScreen";
+import { PlanDialog } from "./PlanDialog";
 import { Rail } from "./Rail";
 import { SECTIONS } from "./sections";
 import { Unavailable } from "./Unavailable";
@@ -39,6 +43,9 @@ export function Console() {
   const [aside, setAside] = useState(asideWidth.read);
   const [railShown, setRailShown] = useState(true);
   const full = useFullScreen();
+  const main = useRef<HTMLElement>(null);
+  const narrowed = useRoom(main);
+  const [plan, setPlan] = useState(false);
   useLeaveWarning();
   // Необъявленный раздел не открывается ни одним путём
   const current = apps.some((a) => a.id === place.app) ? place.app : (apps[0]?.id ?? "");
@@ -49,7 +56,13 @@ export function Console() {
   return (
     <div className="app">
       <div
-        className={["ws", !hasAside && "one", !railShown && "norail", full && hardware && "full"]
+        className={[
+          "ws",
+          !hasAside && "one",
+          !railShown && "norail",
+          full && hardware && "full",
+          narrowed && "asst-side",
+        ]
           .filter(Boolean)
           .join(" ")}
         id="ws"
@@ -82,11 +95,13 @@ export function Console() {
             setRailShown(!railShown);
           }}
         />
-        <main id="main">
+        <main id="main" ref={main}>
           {hardware ? <Hardware uid={place.node} /> : section && <section.Main key={current} />}
           {pageApp && <SectionPage key={current} app={pageApp} />}
         </main>
       </div>
+      <Dock rules={RULE_PARTS} onPlan={() => setPlan(true)} />
+      {plan && <PlanDialog onClose={() => setPlan(false)} />}
       <SessionClosed />
       <DetectorWizard />
       <AddWizard />
@@ -102,6 +117,8 @@ export function Console() {
     </div>
   );
 }
+
+const RULE_PARTS = { Rule: RulePreview, Schedule: SchedulePreview };
 
 /** Без открытого объекта открыт первый домен, как в дереве. */
 function Hardware({ uid }: { uid: string | undefined }) {
