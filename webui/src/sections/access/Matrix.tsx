@@ -1,9 +1,9 @@
-import { useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useDomainChoice } from "../../core/domain/domain";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { MenuAt, type MenuEntry } from "../../ui/Menu";
-import { PopoverAt } from "../../ui/Popover";
+import { HoverAt, PopoverAt } from "../../ui/Popover";
 import { toast } from "../../ui/toasts";
 import { useAccess } from "./AccessProvider";
 import { setFolderLevel, together } from "./edits";
@@ -42,6 +42,24 @@ interface At {
   row: number;
   col: number;
 }
+/** Ячейка под указателем: подсказка ждёт перед показом и перед уходом, чтобы на неё успели перевести указатель. */
+function useHover() {
+  const [at, setAt] = useState<At | null>(null);
+  const timer = useRef(0);
+  const later = (to: At | null, pause: number) => {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setAt(to), pause);
+  };
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  return {
+    at,
+    show: (to: At) => later(to, 450),
+    leave: () => later(null, 250),
+    keep: () => window.clearTimeout(timer.current),
+    close: () => later(null, 0),
+  };
+}
+
 /** Права на папки: папка или роль × класс доступа. Стрелки, Home, End, Пробел и Enter — с клавиатуры. */
 export function Matrix({ rows, first, inFolder = false }: { rows: MatrixRow[]; first: string; inFolder?: boolean }) {
   const t = useT();
@@ -57,6 +75,7 @@ export function Matrix({ rows, first, inFolder = false }: { rows: MatrixRow[]; f
   const [menu, setMenu] = useState<At | null>(null);
   const [why, setWhy] = useState<At | null>(null);
   const [edited, setEdited] = useState<Edited | null>(null);
+  const tip = useHover();
   const cells = useRef(new Map<string, HTMLElement>());
 
   const at = (p: At | null) => {
@@ -102,15 +121,18 @@ export function Matrix({ rows, first, inFolder = false }: { rows: MatrixRow[]; f
   };
   const picked = at(menu);
   const asked = at(why);
+  const hovered = at(tip.at);
   const items: MenuEntry[] = picked
     ? [
         ...["", ...levelsOf(world.rules, picked.cls)].map((level) => ({
           id: level || "-",
-          label: <span title={note(`levelHint.${picked.cls}`, level)}>{words.level(picked.cls, level || null)}</span>,
+          label: words.level(picked.cls, level || null),
+          title: note(`levelHint.${picked.cls}`, level),
           checked: own(picked.row, picked.cls) === level,
           onPick: () => put(picked.row, picked.cls, level),
         })),
         { id: "gap", gap: true as const },
+        { id: "gap2", gap: true as const },
         { id: "source", ...source(picked.row, picked.cls) },
       ]
     : [];
@@ -121,6 +143,7 @@ export function Matrix({ rows, first, inFolder = false }: { rows: MatrixRow[]; f
       {edited && rows.some((r) => r.folder === edited.folder && r.role.id === edited.roleId) && (
         <MatrixNote
           edited={edited}
+          inFolder={inFolder}
           onClose={() => setEdited(null)}
           onClear={(folders) => {
             change(together(...folders.map((f) => setFolderLevel(edited.roleId, f, edited.cls, ""))));
@@ -130,7 +153,8 @@ export function Matrix({ rows, first, inFolder = false }: { rows: MatrixRow[]; f
       )}
       <div className="acc-wrap">
         <table className="acc-mx" role="grid">
-          <thead>
+          {/* Шапка и строки — в одной части: стиль шапки берёт первую строку каждой части */}
+          <tbody>
             <tr className="acc-mx-g">
               <th rowSpan={2} className="rh">
                 {first}
@@ -143,11 +167,9 @@ export function Matrix({ rows, first, inFolder = false }: { rows: MatrixRow[]; f
             </tr>
             <tr>
               {columns.map((cls) => (
-                <th key={cls}>{words.cls(cls)}</th>
+                <th key={cls}>{note("classShort", cls) ?? words.cls(cls)}</th>
               ))}
             </tr>
-          </thead>
-          <tbody>
             {rows.map((row, r) => (
               <tr key={row.key}>
                 <th scope="row" className="rh" style={{ paddingInlineStart: 8 + row.depth * 16 }}>
@@ -166,7 +188,14 @@ export function Matrix({ rows, first, inFolder = false }: { rows: MatrixRow[]; f
                     }}
                     onFocus={() => setFocus({ row: r, col: c })}
                     onKeyDown={(e) => onKey(e, r, c)}
-                    onOpen={(el) => (readOnly(row) ? setWhy : setMenu)({ el, row: r, col: c })}
+                    onOpen={(el) => {
+                      tip.close();
+                      (readOnly(row) ? setWhy : setMenu)({ el, row: r, col: c });
+                    }}
+                    onHover={(el) => {
+                      if (el) tip.show({ el, row: r, col: c });
+                      else tip.leave();
+                    }}
                   />
                 ))}
               </tr>
@@ -174,7 +203,14 @@ export function Matrix({ rows, first, inFolder = false }: { rows: MatrixRow[]; f
           </tbody>
         </table>
       </div>
-      {menu && picked && <MenuAt anchor={menu.el} items={items} onClose={() => setMenu(null)} />}
+      {tip.at && hovered && !menu && !why && (
+        <HoverAt anchor={tip.at.el} className="acc-menu acc-tip" onEnter={tip.keep} onLeave={tip.leave}>
+          <div onClick={tip.close}>
+            <Why role={hovered.row.role} folder={hovered.row.folder} cls={hovered.cls} inFolder={inFolder} />
+          </div>
+        </HoverAt>
+      )}
+      {menu && picked && <MenuAt look="wide" anchor={menu.el} items={items} onClose={() => setMenu(null)} />}
       {why && asked && (
         <PopoverAt anchor={why.el} className="acc-menu" onClose={() => setWhy(null)}>
           <Why role={asked.row.role} folder={asked.row.folder} cls={asked.cls} inFolder={inFolder} />
@@ -193,9 +229,9 @@ interface CellProps {
   onFocus: () => void;
   onKeyDown: (e: KeyboardEvent<HTMLElement>) => void;
   onOpen: (el: Element) => void;
+  onHover: (el: Element | null) => void;
 }
-function Cell({ row, cls, locked, focused, cellRef, onFocus, onKeyDown, onOpen }: CellProps) {
-  const t = useT();
+function Cell({ row, cls, locked, focused, cellRef, onFocus, onKeyDown, onOpen, onHover }: CellProps) {
   const words = useWords();
   const flash = useFlashKey() === `cell|${row.role.id}|${row.folder}|${cls}`;
   const { server, world } = useAccess();
@@ -204,17 +240,13 @@ function Cell({ row, cls, locked, focused, cellRef, onFocus, onKeyDown, onOpen }
   const own = role.folderAccess[folder]?.[cls] ?? "";
   const was = roleOf(server, role.id)?.folderAccess[folder]?.[cls] ?? "";
   const up = folderLevel(rules, folders, role, folder, cls, false);
-  const above = up.from === "folder" ? words.place(up.folders[0] ?? "") : "";
-  const name = words.place(folder);
-  const [kind, text, title] = role.global.unr
-    ? ["unset", "—", t("access.adminCell")]
+  const [kind, text] = role.global.unr
+    ? ["unset", "—"]
     : own
-      ? up.from === "folder" && up.level !== own
-        ? ["ovr", words.level(cls, own), t("access.cellOver", { name, level: words.level(cls, up.level), above })]
-        : ["", words.level(cls, own), t("access.cellOwn", { name })]
+      ? [up.from === "folder" && up.level !== own ? "ovr" : "", words.level(cls, own)]
       : up.from === "folder"
-        ? ["inh", `↑ ${words.level(cls, up.level)}`, t("access.cellInherited", { name, above })]
-        : ["def", words.level(cls, up.level), t("access.cellDefault")];
+        ? ["inh", `↑ ${words.level(cls, up.level)}`]
+        : ["def", words.level(cls, up.level)];
   return (
     <td
       ref={(el) => {
@@ -224,8 +256,9 @@ function Cell({ row, cls, locked, focused, cellRef, onFocus, onKeyDown, onOpen }
       className={["c", kind, own !== was && "chg", locked && "ro", flash && "acc-flash"].filter(Boolean).join(" ")}
       role="gridcell"
       tabIndex={focused ? 0 : -1}
-      title={title}
       aria-label={`${row.label}, ${words.cls(cls)}: ${text}`}
+      onMouseEnter={(e) => onHover(e.currentTarget)}
+      onMouseLeave={() => onHover(null)}
       onFocus={onFocus}
       onKeyDown={onKeyDown}
       onClick={(e) => onOpen(e.currentTarget)}

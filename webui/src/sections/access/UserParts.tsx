@@ -133,7 +133,7 @@ export function GroupSource({ group }: { group: UserGroup }) {
 export function GroupRoles({ group }: { group: UserGroup }) {
   const t = useT();
   const { state } = useAccess();
-  if (!group.roleIds.length) return <span className="acc-bad">{t("access.no")}</span>;
+  if (!group.roleIds.length) return <span className="acc-bad">{t("access.none")}</span>;
   return group.roleIds.map((id) => (
     <span key={id} className="acc-chip sm">
       <NodeLink node={`role:${id}`} tab="global">

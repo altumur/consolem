@@ -1,29 +1,25 @@
-import { decisive, type EffRow } from "./effRows";
-import { chain, type Folders } from "./levels";
+import type { EffRow } from "./effRows";
 
-/** Отбор итогового доступа; "" — любое. */
-export interface EffFilter {
-  q: string;
-  visible: "" | "yes" | "no";
-  kind: string;
-  /** Класс и уровень через «|» */
-  level: string;
-  role: string;
-  source: "" | "admin" | "object" | "folder" | "default" | "none";
-  folder: string;
+/** Признак объекта, по которому сужают итог. */
+export interface Dim {
+  id: string;
+  label: string;
+  of: (row: EffRow) => readonly string[];
+  text: (value: string) => string;
 }
-export const ANY: EffFilter = { q: "", visible: "", kind: "", level: "", role: "", source: "", folder: "" };
-export const levelKey = (row: EffRow) => `${row.cls}|${row.main.level}`;
-export const sourceOf = (row: EffRow) => decisive(row)?.from ?? "none";
+/** Выбранные значения: признак → значение. */
+export type EffFilter = Readonly<Record<string, string>>;
 
-export function hits(row: EffRow, f: EffFilter, folders: Folders): boolean {
-  return (
-    row.target.name.toLowerCase().includes(f.q.trim().toLowerCase()) &&
-    (!f.visible || (f.visible === "yes") === row.visible) &&
-    (!f.kind || row.target.kind === f.kind) &&
-    (!f.level || levelKey(row) === f.level) &&
-    (!f.role || row.givers.some((r) => r.id === f.role)) &&
-    (!f.source || sourceOf(row) === f.source) &&
-    (!f.folder || row.target.folders.some((id) => chain(folders, id).includes(f.folder)))
-  );
+/** Объект подходит под отбор; skip — признак, который не считать. */
+export const hits = (dims: readonly Dim[], row: EffRow, filter: EffFilter, skip = "") =>
+  dims.every(({ id, of }) => id === skip || !filter[id] || of(row).includes(filter[id]));
+
+/** Значения признака со счётом: сколько объектов оно даст вместе с остальным отбором. */
+export function valuesOf(dims: readonly Dim[], dim: Dim, rows: readonly EffRow[], filter: EffFilter) {
+  const found = new Map<string, number>();
+  for (const row of rows)
+    if (hits(dims, row, filter, dim.id)) for (const v of dim.of(row)) if (v) found.set(v, (found.get(v) ?? 0) + 1);
+  return [...found]
+    .map(([value, n]) => ({ value, n, text: dim.text(value) }))
+    .sort((a, b) => b.n - a.n || a.text.localeCompare(b.text, undefined, { numeric: true }));
 }

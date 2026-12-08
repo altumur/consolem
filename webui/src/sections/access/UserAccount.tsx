@@ -5,7 +5,7 @@ import { useAccess } from "./AccessProvider";
 import { emailProblem } from "./checks";
 import { EndDate, Labeled, SwitchLine, TextField } from "./Controls";
 import { patchUsers } from "./edits";
-import { catalogOf, type User } from "./model";
+import { catalogOf, roleOf, type User } from "./model";
 import { Card } from "./Page";
 import { activeRoles, allRoleIds, canSignIn, isActive, isAdmin, isPast, isSoon, isStale, roleEnd } from "./people";
 
@@ -40,12 +40,19 @@ function Warnings({ user }: { user: User }) {
   if (!user.enabled) add(t("access.warn.off"));
   else if (end && isPast(end, today)) add(t("access.warn.expired", { date: date(end) }), true);
   else if (!activeRoles(state, user, today).length)
-    add(t(over.length ? "access.warn.rolesOver" : "access.warn.noRoles"), true);
+    add(
+      over.length === 1 && over[0]
+        ? t("access.warn.roleOver", {
+            name: roleOf(state, over[0])?.name ?? "",
+            date: date(roleEnd(state, user, over[0]) ?? ""),
+          })
+        : t(over.length ? "access.warn.rolesOver" : "access.warn.noRoles"),
+      true,
+    );
   else if (!canSignIn(state, user, today)) add(t("access.warn.noLogin"), true);
   if (isActive(user, today) && end && isSoon(end, today, expiringSoonDays))
     add(t("access.warn.soon", { date: date(end) }));
-  if (user.enabled && isStale(user, today, staleDays))
-    add(t(user.lastLoginDate ? "access.warn.stale" : "access.warn.staleNever", { when: ago(user.lastLoginDate) }));
+  if (user.enabled && isStale(user, today, staleDays)) add(t("access.warn.stale", { when: ago(user.lastLoginDate) }));
   return list.map(([text, bad]) => (
     <div key={text} className={bad ? "nt err" : "nt"}>
       {text}
@@ -92,6 +99,7 @@ function Account({ user }: { user: User }) {
         <div>
           <label>{t("access.accountUntil")}</label>
           <EndDate
+            wide
             label={t("access.accountUntil")}
             value={user.expiresDate}
             disabled={!write || me}
@@ -99,20 +107,33 @@ function Account({ user }: { user: User }) {
           />
         </div>
       </div>
-      {catalog && <p className="acc-hint">{t("access.fromCatalogNote", { name: catalog })}</p>}
+      {catalog && (
+        <p className="acc-hint" style={{ margin: "8px 0 0" }}>
+          {t("access.fromCatalogNote", { name: catalog })}
+        </p>
+      )}
       <SwitchLine
         on={user.enabled}
         label={t("access.enabled")}
         disabled={!write || me}
+        title={me ? t("access.notYourselfOff") : undefined}
         note={me && t("access.notYourselfOff")}
+        style={{ marginBlockStart: 8 }}
         onChange={(enabled) => patch({ enabled })}
       >
         {t(user.enabled ? "access.enabled" : "access.disabled")}
       </SwitchLine>
       {user.password ? (
-        <div className="nt">{t("access.password.pending")}</div>
+        <div className="nt" style={{ margin: "10px 0 0" }}>
+          {t("access.password.pending")}
+        </div>
       ) : (
-        !catalog && user.hasPassword === false && <div className="nt err">{t("access.password.none")}</div>
+        !catalog &&
+        user.hasPassword === false && (
+          <div className="nt err" style={{ margin: "10px 0 0" }}>
+            {t("access.password.none")}
+          </div>
+        )
       )}
     </Card>
   );

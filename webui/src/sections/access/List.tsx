@@ -82,7 +82,7 @@ export function List<T>({
           )}
         </div>
       )}
-      {(searchable || pages.last > 1) && <Pager {...pages} noun={unit && t(unit, { n: found.length })} />}
+      <Pager {...pages} noun={unit && t(unit, { n: found.length })} />
     </>
   );
 }

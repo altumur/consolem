@@ -1,10 +1,10 @@
-import { useId, type ReactNode } from "react";
+import { useId, type CSSProperties, type ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
 import { Button } from "../../ui/Button";
 import { useAccess } from "./AccessProvider";
 import { levelsOf } from "./levels";
 import { dateIn, isPast, isSoon } from "./people";
-import { useAccessReference, useNote, useWords } from "./useWords";
+import { useAccessReference, useDate, useNote, useWords } from "./useWords";
 
 interface SwitchProps {
   on: boolean;
@@ -36,9 +36,14 @@ export function Switch({ on, label, disabled = false, title, onChange }: SwitchP
     />
   );
 }
-export function SwitchLine({ note, children, ...rest }: SwitchProps & { note?: ReactNode; children?: ReactNode }) {
+export function SwitchLine({
+  note,
+  style,
+  children,
+  ...rest
+}: SwitchProps & { note?: ReactNode; style?: CSSProperties; children?: ReactNode }) {
   return (
-    <div className="ln ln-sw">
+    <div className="ln ln-sw" style={style}>
       <Switch {...rest} />
       <div>
         {children ?? rest.label}
@@ -129,8 +134,13 @@ export function EndDate({
   label,
   disabled,
   quick = false,
+  title,
+  wide = false,
   onChange,
 }: {
+  title?: string;
+  /** На всю ширину поля */
+  wide?: boolean;
   value: string | null;
   label: string;
   disabled?: boolean;
@@ -139,6 +149,7 @@ export function EndDate({
 }) {
   const t = useT();
   const { today } = useAccess();
+  const date = useDate();
   const { expiringSoonDays } = useAccessReference();
   const past = isPast(value, today);
   const tone = past ? " gone" : isSoon(value, today, expiringSoonDays) ? " warn" : "";
@@ -150,17 +161,18 @@ export function EndDate({
         aria-label={label}
         value={value ?? ""}
         disabled={disabled}
-        title={t("access.emptyForever")}
+        title={title ?? t("access.emptyForever")}
+        style={wide ? { width: "100%" } : undefined}
         onChange={(e) => onChange(e.target.value || null)}
       />
       {past && quick && !disabled && (
         <div className="acc-until-act">
-          {t("access.expired")}{" "}
-          <button type="button" className="lk" onClick={() => onChange(dateIn(30, today))}>
+          {`${t("access.endedOn", { date: date(value ?? "") })} · `}
+          <button type="button" className="lk lk-act" onClick={() => onChange(dateIn(30, today))}>
             {t("access.plus30")}
-          </button>{" "}
-          ·{" "}
-          <button type="button" className="lk" onClick={() => onChange(null)}>
+          </button>
+          {" · "}
+          <button type="button" className="lk lk-act" onClick={() => onChange(null)}>
             {t("access.forever")}
           </button>
         </div>

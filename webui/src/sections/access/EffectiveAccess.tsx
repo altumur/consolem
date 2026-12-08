@@ -1,15 +1,21 @@
 import { useDeferredValue, useMemo, useState } from "react";
 import { useT } from "../../core/i18n/I18n";
+import { matches } from "../../ui/pages";
+import { SearchBox } from "../../ui/SearchBox";
 import { useAccess } from "./AccessProvider";
-import { ANY, hits, type EffFilter } from "./effectiveHits";
-import { EffectiveFilter } from "./EffectiveFilter";
+import { Digest } from "./Digest";
+import { EffectiveFilter, useDims } from "./EffectiveFilter";
+import { hits, type EffFilter } from "./effectiveHits";
 import { EffectiveList } from "./EffectiveList";
 import { EffectiveMatrix } from "./EffectiveMatrix";
-import { effectiveRows, type EffRow } from "./effRows";
-import { EffectiveTree } from "./EffectiveTree";
-import { roleOf, type User } from "./model";
+import { effectiveRows, effectiveTree, type EffRow } from "./effRows";
+import { EffectiveTree, keysOf } from "./EffectiveTree";
+import type { User } from "./model";
+import { Card } from "./Page";
 import { activeRoles } from "./people";
 import { useDomainTargets } from "./targets";
+import { useDomainName } from "./useDomainName";
+import { useObjectKind } from "./useObjectKind";
 import { NodeLink } from "./UserParts";
 import { useWords } from "./useWords";
 
@@ -17,21 +23,24 @@ import { useWords } from "./useWords";
 export function EffectiveAccess({ user }: { user: User }) {
   const t = useT();
   const words = useWords();
+  const domain = useDomainName();
   const { state, world, today } = useAccess();
   const targets = useDomainTargets();
   const rows = useMemo(() => targets && effectiveRows(world, state, user, targets), [targets, world, state, user]);
   const [view, setView] = useState<"tree" | "roles">("tree");
-  const [filter, setFilter] = useState<EffFilter>(ANY);
-  const used = useDeferredValue(filter);
+  const [filter, setFilter] = useState<EffFilter>({});
+  const [q, setQ] = useState("");
   if (!rows) return <p className="sub">{t("common.loading")}</p>;
   const roles = activeRoles(state, user, today);
   const many = roles.length > 1;
-  const schedules = [...new Set(roles.map((r) => r.loginSchedule).filter(Boolean))].map((c) => words.schedule?.(c));
-  const pick = (patch: Partial<EffFilter>) => {
+  const schedules = [...new Set(roles.map((r) => r.loginSchedule).filter(Boolean))].map((c) =>
+    words.schedule?.(c).toLowerCase(),
+  );
+  const pick = (next: EffFilter) => {
     setView("tree");
-    setFilter({ ...ANY, ...patch });
+    setQ("");
+    setFilter(next);
   };
-  const asList = used !== ANY;
   return (
     <>
       <div className="acc-bar">
@@ -39,11 +48,14 @@ export function EffectiveAccess({ user }: { user: User }) {
           <label>{t("access.activeRoles")}</label>
           {roles.map((r) => (
             <span key={r.id} className="acc-chip">
-              <NodeLink node={`role:${r.id}`}>{r.name}</NodeLink>
+              <NodeLink node={`role:${r.id}`} tab="global">
+                {r.name}
+              </NodeLink>
             </span>
           ))}
-          {!roles.length && <span className="sub">{t("common.no")}</span>}
+          {!roles.length && <span className="sub">{t("access.none")}</span>}
         </div>
+        <span className="sub">{t("access.domainAside", { domain })}</span>
       </div>
       <Digest user={user} rows={rows} onPick={pick} />
       {many && (
@@ -65,83 +77,95 @@ export function EffectiveAccess({ user }: { user: User }) {
       {many && view === "roles" ? (
         <EffectiveMatrix rows={rows} roles={roles} onPick={pick} />
       ) : (
-        <>
-          <EffectiveFilter rows={rows} value={filter} onChange={setFilter} />
-          {asList ? (
-            <EffectiveList rows={rows.filter((r) => hits(r, used, world.folders))} many={many} />
-          ) : (
-            <EffectiveTree rows={rows} many={many} />
-          )}
-        </>
+        <Objects rows={rows} many={many} filter={filter} onFilter={setFilter} q={q} onSearch={setQ} />
       )}
       <details className="eff-rule">
         <summary>{t("access.howCounted")}</summary>
         <div className="nt">
-          {t("access.howCountedNote")}
-          {schedules.some(Boolean) && ` ${t("access.howSchedule", { list: schedules.join("; ") })}`}
+          {[t("access.howCountedNote"), schedules.length && t("access.howSchedule", { list: schedules.join("; ") })]
+            .filter(Boolean)
+            .join(". ")}
         </div>
       </details>
     </>
   );
 }
 
-interface DigestProps {
-  user: User;
+interface ObjectsProps {
   rows: readonly EffRow[];
-  onPick: (patch: Partial<EffFilter>) => void;
+  many: boolean;
+  filter: EffFilter;
+  onFilter: (filter: EffFilter) => void;
+  q: string;
+  onSearch: (q: string) => void;
 }
-/** Вывод словами: сколько видит и какая роль что добавляет. */
-function Digest({ user, rows, onPick }: DigestProps) {
+/** Объекты итога: деревом, а найденное — списком. */
+function Objects({ rows, many, filter, onFilter, q, onSearch }: ObjectsProps) {
   const t = useT();
-  const { state, today } = useAccess();
-  const roles = activeRoles(state, user, today);
-  const admin = roles.find((r) => r.global.unr);
-  if (!roles.length) return <div className="eff-digest">{t("access.seesNothing")}</div>;
-  if (admin) return <div className="eff-digest">{t("access.seesAll", { name: admin.name, n: roles.length })}</div>;
-  const seen = rows.filter((r) => r.visible);
-  const exceptions = rows.filter((r) =>
-    r.main.parts.some((p) => p.from === "object" && p.level === r.main.level),
-  ).length;
+  const dims = useDims();
+  const kind = useObjectKind();
+  const domain = useDomainName();
+  const { folders } = useAccess().world;
+  const [flat, setFlat] = useState(true);
+  const nodes = useMemo(() => effectiveTree(folders, rows), [folders, rows]);
+  const [open, setOpen] = useState<ReadonlySet<string>>(
+    () => new Set(nodes.filter((n) => n.kind === "domain").map((n) => n.key)),
+  );
+  const word = useDeferredValue(q.trim());
+  const scope = word ? rows.filter(({ target: x }) => matches(word, x.short, x.name, kind(x).name)) : rows;
+  const found = scope.filter((r) => hits(dims, r, filter));
+  const filtering = !!word || Object.values(filter).some(Boolean);
+  const asList = filtering && flat;
+  const act = (label: string, onClick: () => void, off = false) => (
+    <button type="button" className="lk lk-act" disabled={off} onClick={onClick}>
+      {label}
+    </button>
+  );
   return (
-    <div className="eff-digest">
-      <div>
-        {t("access.sees", { login: user.login, n: seen.length, total: rows.length })}
-        {exceptions > 0 && (
-          <>
+    <>
+      <EffectiveFilter
+        dims={dims}
+        rows={scope}
+        value={filter}
+        onChange={onFilter}
+        onReset={() => {
+          onSearch("");
+          onFilter({});
+        }}
+      />
+      <Card
+        title={t("access.titleIn", { title: t(asList ? "access.foundObjects" : "access.foldersObjects"), domain })}
+        head={
+          <span className="eff-treeact">
+            {filtering
+              ? act(t("access.asList"), () => setFlat(true), flat)
+              : act(t("access.openAll"), () => setOpen(new Set(keysOf(nodes))))}
             {" · "}
-            <button type="button" className="lk lk-act" onClick={() => onPick({ source: "object" })}>
-              {t("access.byException", { n: exceptions })}
-            </button>
-          </>
+            {filtering
+              ? act(t("access.inTree"), () => setFlat(false), !flat)
+              : act(t("access.shutAll"), () => setOpen(new Set()))}
+          </span>
+        }
+      >
+        <SearchBox value={q} placeholder={t("access.checkObject")} onChange={onSearch} />
+        {asList ? (
+          <EffectiveList rows={found} many={many} empty={t(scope.length ? "access.noObjects" : "common.nothing")} />
+        ) : found.length ? (
+          <EffectiveTree
+            nodes={nodes}
+            many={many}
+            found={filtering ? new Set(found) : null}
+            open={open}
+            onToggle={(key) => {
+              const next = new Set(open);
+              if (!next.delete(key)) next.add(key);
+              setOpen(next);
+            }}
+          />
+        ) : (
+          <p className="sub">{t("common.nothing")}</p>
         )}
-      </div>
-      {roles.length > 1 && (
-        <ul>
-          {roles.map((r) => {
-            const gives = seen.filter((x) => x.givers.some((g) => g.id === r.id));
-            const alone = gives.filter((x) => x.givers.length === 1).length;
-            const joint = gives.some((x) => x.main.by === "join");
-            return (
-              <li key={r.id}>
-                <button type="button" className="lk lk-act" onClick={() => onPick({ role: r.id })}>
-                  «{roleOf(state, r.id)?.name}»
-                </button>{" "}
-                —{" "}
-                {alone ? (
-                  t("access.aloneGives", { n: alone })
-                ) : joint ? (
-                  t("access.jointGives")
-                ) : (
-                  <span className="eff-warn">{t("access.givesNothing")}</span>
-                )}
-                {alone > 0 && gives.length > alone && (
-                  <span className="sub"> ({t("access.withOthers", { n: gives.length - alone })})</span>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </div>
+      </Card>
+    </>
   );
 }

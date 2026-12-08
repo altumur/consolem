@@ -105,6 +105,8 @@ export function chain(folders: Folders, id: string): string[] {
 export interface Target {
   id: string;
   name: string;
+  /** Короткий номер; нет — пусто */
+  short?: string;
   kind: string;
   /** Классы доступа, главный первым */
   classes: readonly string[];

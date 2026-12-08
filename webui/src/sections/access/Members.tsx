@@ -9,7 +9,7 @@ import { saveCsv } from "../../ui/csv";
 import { fileName, usersCsv } from "./csv";
 import { assign, setRoleEnd, unassign } from "./edits";
 import { List } from "./List";
-import { equal, roleOf, userOf, type AccessRole, type User } from "./model";
+import { equal, groupOf, roleOf, userOf, type AccessRole, type User } from "./model";
 import { Card } from "./Page";
 import { activeHolders, allRoleIds, holders, isActive, isPast, roleEnd, roleSources } from "./people";
 import { PickUsersDialog } from "./PickUsers";
@@ -41,10 +41,9 @@ export function Members({ role, locked }: Props) {
       <ViaGroups role={role} />
       <Card
         title={
-          <>
-            {t("access.membersActive", { n: active })}
-            {people.length > active && ` · ${t("access.membersOff", { n: people.length - active })}`}
-          </>
+          people.length > active
+            ? t("access.membersOffTitle", { n: active, off: people.length - active })
+            : t("access.membersActive", { n: active })
         }
         head={
           !locked && (
@@ -56,6 +55,7 @@ export function Members({ role, locked }: Props) {
       >
         <List
           items={people}
+          unit="access.unit.users"
           text={(u) => [u.login, u.name]}
           placeholder={t("access.findUser")}
           empty={t("access.roleEmptyList")}
@@ -76,7 +76,11 @@ export function Members({ role, locked }: Props) {
                     <Button small disabled={!picked.length} onClick={() => setOpen("term")}>
                       {t("access.roleTerm")}
                     </Button>
-                    <Button small onClick={() => saveCsv(fileName("role", role.name), usersCsv(state, people))}>
+                    <Button
+                      small
+                      title={t("access.allOfRole", { n: people.length })}
+                      onClick={() => saveCsv(fileName("role", role.name), usersCsv(state, people))}
+                    >
                       {t("access.exportCsv")}
                     </Button>
                   </PickBar>
@@ -162,7 +166,12 @@ function MemberRow({ role, user, locked, selection, pickable }: RowProps) {
       </td>
       <td style={{ textAlign: "end", whiteSpace: "nowrap" }}>
         {isActive(user, today) && !isPast(end, today) && (
-          <button type="button" className="lk lk-act acc-effl" onClick={() => go(`user:${user.id}`, "access")}>
+          <button
+            type="button"
+            className="lk lk-act acc-effl"
+            title={t("access.effectiveHint")}
+            onClick={() => go(`user:${user.id}`, "access")}
+          >
             {t("access.effective")} →
           </button>
         )}
@@ -170,7 +179,9 @@ function MemberRow({ role, user, locked, selection, pickable }: RowProps) {
           <Button
             small
             disabled={!direct}
-            title={direct ? undefined : t("access.dropAtGroup")}
+            title={
+              direct ? undefined : t("access.dropAtGroup", { name: groupOf(state, source?.via ?? "")?.name ?? "" })
+            }
             onClick={() => change(unassign(user.id, role.id))}
           >
             {t("access.take")}
@@ -188,7 +199,7 @@ function ViaGroups({ role }: { role: AccessRole }) {
   const groups = state.groups.filter((g) => g.roleIds.includes(role.id));
   if (!groups.length) return null;
   return (
-    <Card title={t("access.viaGroups", { n: groups.length })}>
+    <Card title={t("access.throughGroups", { n: groups.length })}>
       <table className="acc-tbl">
         <thead>
           <tr>
@@ -209,7 +220,11 @@ function ViaGroups({ role }: { role: AccessRole }) {
                 <GroupSource group={g} />
               </td>
               <td>
-                {g.source ? <SyncState status={g.source.status} at={g.source.at} message={g.source.message} /> : "—"}
+                {g.source ? (
+                  <SyncState status={g.source.status} at={g.source.at} message={g.source.message} />
+                ) : (
+                  <span className="sub">—</span>
+                )}
               </td>
             </tr>
           ))}

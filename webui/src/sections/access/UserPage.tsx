@@ -10,13 +10,13 @@ import { useAccess } from "./AccessProvider";
 import { DeleteUsers } from "./Delete";
 import { EffectiveAccess } from "./EffectiveAccess";
 import { History } from "./History";
-import { equal, userOf, type User } from "./model";
+import { catalogOf, equal, userOf, type User } from "./model";
 import { Page } from "./Page";
 import { PasswordDialog } from "./Password";
 import { UserAccount } from "./UserAccount";
 import { useGo } from "./useGo";
 import { UserKeys } from "./UserKeys";
-import { LdapChip, UserState } from "./UserParts";
+import { UserState } from "./UserParts";
 import { useAgo } from "./useWords";
 
 export function UserPage({ user }: { user: User }) {
@@ -24,7 +24,7 @@ export function UserPage({ user }: { user: User }) {
   const go = useGo();
   const ago = useAgo();
   const { can } = useSystem();
-  const { server, myId } = useAccess();
+  const { state, server, myId } = useAccess();
   const was = userOf(server, user.id);
   const at = useNav((s) => s.place.tab);
   const tabs = [
@@ -41,6 +41,14 @@ export function UserPage({ user }: { user: User }) {
     ...(can("listAccessKeys") && was ? [{ id: "keys", label: t("access.keys") }] : []),
     { id: "history", label: t("access.history") },
   ];
+  const own = (text: string, title?: string) => (
+    <>
+      {" "}
+      <span className="acc-own" title={title}>
+        {text}
+      </span>
+    </>
+  );
   const tab = tabs.find((x) => x.id === at)?.id ?? "account";
   return (
     <Page
@@ -51,8 +59,11 @@ export function UserPage({ user }: { user: User }) {
       icon={<Icon name="id-card" size={22} />}
       title={
         <>
-          {user.login} {user.id === myId && <span className="acc-own">{t("access.you")}</span>} <LdapChip user={user} />{" "}
-          {!was && <span className="acc-own">{t("access.inDraft")}</span>} <UserState user={user} />
+          {user.login}
+          {user.id === myId && own(t("access.you"))}
+          {user.catalogId &&
+            own("LDAP", t("access.ldapAccount", { name: catalogOf(state, user.catalogId)?.name ?? user.catalogId }))}
+          {!was && own(t("access.inDraft"))} <UserState user={user} />
         </>
       }
       sub={[user.name, user.email, t("access.lastLoginAt", { when: ago(user.lastLoginDate) })]
@@ -85,6 +96,7 @@ export function useUserActions(user: User) {
         ? t("access.password.ldap")
         : t(user.hasPassword || user.password ? "access.password.change" : "access.password.set"),
       disabled: !!user.catalogId,
+      title: user.catalogId ? t("access.password.ldapTip") : undefined,
       onPick: () => setOpen("password"),
     },
     { id: "gap", gap: true },
@@ -110,6 +122,7 @@ function UserActions({ user }: { user: User }) {
   return (
     <>
       <Menu
+        look="wide"
         button={
           <Button small>
             {t("access.actions")}

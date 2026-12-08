@@ -7,9 +7,9 @@ import { useAccess } from "./AccessProvider";
 
 import { EndDate } from "./Controls";
 import { addMembers, assign, removeMembers, setRoleEnd, unassign } from "./edits";
-import { groupsOf, roleOf, type User } from "./model";
+import { catalogOf, groupOf, groupsOf, roleOf, type User } from "./model";
 import { Card } from "./Page";
-import { roleEnd, roleSources } from "./people";
+import { isPast, roleEnd, roleSources } from "./people";
 import { supervision } from "./plan";
 import { AddRole, EndChip, GroupRoles, GroupSource, GroupTerm, NodeLink, Via } from "./UserParts";
 import { useWords } from "./useWords";
@@ -45,7 +45,7 @@ export function UserRoles({ user }: { user: User }) {
   const t = useT();
   const words = useWords();
   const { can } = useSystem();
-  const { state, myId, change } = useAccess();
+  const { state, today, myId, change } = useAccess();
   const write = can("applyAccess") && user.id !== myId;
   const list = roleSources(state, user);
   const give = (id: string) => {
@@ -56,7 +56,7 @@ export function UserRoles({ user }: { user: User }) {
   };
   return (
     <Section
-      title={t("access.roles")}
+      title={t("access.rolesCount", { n: list.length })}
       add={write && <AddRole taken={user.roleIds} label={t("access.giveRole")} onPick={give} />}
       empty={!list.length && t("access.noRolesYet")}
       head={
@@ -76,7 +76,7 @@ export function UserRoles({ user }: { user: User }) {
         const end = roleEnd(state, user, role.id);
         const boss = role.supervision.roleId && roleOf(state, role.supervision.roleId)?.name;
         return (
-          <tr key={role.id}>
+          <tr key={role.id} className={isPast(end, today) ? "off" : ""}>
             <td>
               <NodeLink node={`role:${role.id}`}>{role.name}</NodeLink> <EndChip end={end} />
             </td>
@@ -85,15 +85,24 @@ export function UserRoles({ user }: { user: User }) {
             </td>
             <td className="sub">{words.rights(role)}</td>
             <td className="sub">
-              {[words.schedule?.(role.loginSchedule), boss && supervision(role, boss, words)]
-                .filter(Boolean)
-                .join(" · ")}
+              {words.schedule?.(role.loginSchedule)}
+              {boss && (
+                <>
+                  <br />
+                  {supervision(role, boss, words)}
+                </>
+              )}
             </td>
             <td>
               <EndDate
                 label={t("access.roleUntil")}
                 value={source.via ? end : (user.roleUntil[role.id] ?? null)}
                 disabled={!write || !!source.via}
+                title={
+                  source.via
+                    ? t("access.termAtGroup", { name: groupOf(state, source.via)?.name ?? "" })
+                    : t("access.termTip")
+                }
                 quick
                 onChange={(date) => change(setRoleEnd(user.id, role.id, date))}
               />
@@ -121,7 +130,7 @@ export function UserGroups({ user }: { user: User }) {
   const free = state.groups.filter((g) => !g.source && !mine.includes(g));
   return (
     <Section
-      title={t("access.groups")}
+      title={t("access.userGroupsCount", { n: mine.length })}
       add={
         write && (
           <select
@@ -168,7 +177,13 @@ export function UserGroups({ user }: { user: User }) {
             <Button
               small
               disabled={!write || !!g.source}
-              title={g.source ? t("access.catalogMembers") : undefined}
+              title={
+                user.id === myId
+                  ? t("access.ownGroups")
+                  : g.source
+                    ? t("access.catalogMembers", { name: catalogOf(state, g.source.catalogId)?.name ?? "" })
+                    : undefined
+              }
               onClick={() => change(removeMembers(g.id, [user.id]))}
             >
               {t("access.exclude")}

@@ -4,7 +4,7 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import { Button } from "../../ui/Button";
 import { Confirm } from "../../ui/Confirm";
 import { useAccess } from "./AccessProvider";
-import { Labeled, SwitchLine, TextField } from "./Controls";
+import { Labeled, SwitchLine } from "./Controls";
 import { patchGlobal, patchRole, toggle, without } from "./edits";
 import { featureParts } from "./parts";
 import { equal, roleOf, type AccessRole } from "./model";
@@ -153,7 +153,7 @@ function UserRights({ role, locked }: Props) {
   return (
     <Card title={t("access.userRights")}>
       <div className="g">
-        <Labeled label={t("access.level")}>
+        <Labeled label={t("access.ur")}>
           {(id) => (
             <select
               id={id}
@@ -171,7 +171,9 @@ function UserRights({ role, locked }: Props) {
             </select>
           )}
         </Labeled>
-        <p className="sub">{t("access.userRightsNote")}</p>
+        <p className="sub" style={{ margin: "22px 0 0" }}>
+          {t("access.userRightsNote")}
+        </p>
       </div>
     </Card>
   );
@@ -191,18 +193,30 @@ function Limits({ role, locked }: Props) {
     <Card title={t("access.limits")}>
       <div className="g">
         {feature("accessDepth") && (
-          <TextField
-            type="number"
-            min={0}
-            label={t("access.depth")}
-            value={String(Math.round(depth / 24))}
-            disabled={locked}
-            onChange={(days) =>
-              change(patchGlobal(role.id, () => ({ depth: Math.max(0, Math.round(Number(days))) * 24 })))
-            }
-          />
+          <Labeled label={t("access.depth")}>
+            {(id) => (
+              <div className="acc-pwd">
+                <input
+                  id={id}
+                  type="number"
+                  min={0}
+                  style={{ maxWidth: 120 }}
+                  value={Math.round(depth / 24)}
+                  disabled={locked}
+                  onChange={(e) =>
+                    change(
+                      patchGlobal(role.id, () => ({ depth: Math.max(0, Math.round(Number(e.target.value))) * 24 })),
+                    )
+                  }
+                />
+                <span className="sub" style={{ alignSelf: "center" }}>
+                  {t("access.depthUnit")}
+                </span>
+              </div>
+            )}
+          </Labeled>
         )}
-        {feature("accessSupervision") && (
+        {feature("accessSupervision") && (role.supervision.roleId || !locked) && (
           <Supervision
             role={role}
             locked={locked}

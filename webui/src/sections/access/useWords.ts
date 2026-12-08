@@ -30,6 +30,12 @@ export function useNote() {
     return id in messages ? formatMessage({ id }) : undefined;
   };
 }
+/** Класс доступа у одного объекта: «Видеостена», а не «Видеостены». */
+export function useOneClass() {
+  const note = useNote();
+  const words = useWords();
+  return (cls: string) => note("one", cls) ?? words.cls(cls);
+}
 export const useAccessReference = () => useSuspenseQuery(referenceQuery).data.access;
 
 export function usePluginNames() {

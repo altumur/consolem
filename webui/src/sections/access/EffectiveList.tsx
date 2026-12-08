@@ -1,14 +1,15 @@
 import type { CSSProperties } from "react";
 import { useT } from "../../core/i18n/I18n";
-import { useText } from "../../core/i18n/useText";
-import { useSystem } from "../../core/kinds/SystemProvider";
 import { Popover } from "../../ui/Popover";
 import { useAccess } from "./AccessProvider";
+import { useFolderName } from "./EffectiveFilter";
 import { decisive, height, type EffRow } from "./effRows";
+import { TargetIcon } from "./Ici";
 import { matters, type Effective } from "./levels";
 import { List } from "./List";
-import { Card } from "./Page";
-import { useWords } from "./useWords";
+import { useObjectKind } from "./useObjectKind";
+import { useRich } from "./useRich";
+import { useNote, useOneClass, useWords } from "./useWords";
 import { SourceText } from "./Why";
 
 /** Чем выше уровень в своём ряду, тем гуще цвет. */
@@ -23,32 +24,31 @@ export function useTint() {
 }
 
 /** Найденные объекты списком. */
-export function EffectiveList({ rows, many }: { rows: readonly EffRow[]; many: boolean }) {
+export function EffectiveList({ rows, many, empty }: { rows: readonly EffRow[]; many: boolean; empty: string }) {
   const t = useT();
   return (
-    <Card title={t("access.foundObjects")} head={<span className="sub">{rows.length}</span>}>
-      <List
-        className="acc-tbl eff-tbl"
-        items={rows}
-        search={false}
-        text={() => []}
-        placeholder=""
-        empty={t("access.noObjects")}
-        head={() => <EffHead />}
-        row={(r) => (
-          <tr key={r.target.id}>
-            <EffCells row={r} many={many} place />
-          </tr>
-        )}
-      />
-    </Card>
+    <List
+      className="acc-tbl eff-tbl"
+      unit="access.unit.objects"
+      items={rows}
+      search={false}
+      text={() => []}
+      placeholder=""
+      empty={empty}
+      head={() => <EffHead first={t("access.object")} />}
+      row={(r) => (
+        <tr key={r.target.id}>
+          <EffCells row={r} many={many} place />
+        </tr>
+      )}
+    />
   );
 }
-function EffHead() {
+export function EffHead({ first }: { first: string }) {
   const t = useT();
   return (
     <tr>
-      <th>{t("access.object")}</th>
+      <th>{first}</th>
       <th>{t("access.level")}</th>
       <th>{t("access.from")}</th>
       <th />
@@ -65,32 +65,31 @@ interface CellsProps {
 }
 export function EffCells({ row, many, place = false, style }: CellsProps) {
   const t = useT();
-  const text = useText();
   const tint = useTint();
+  const note = useNote();
   const words = useWords();
-  const { kinds } = useSystem();
+  const one = useOneClass();
+  const folderName = useFolderName();
   const { target, cls, main, rest, givers } = row;
+  const { name } = useObjectKind()(target);
   const best = decisive(row);
   const others = givers.filter((r) => r.id !== best?.role.id).map((r) => `«${r.name}»`);
+  const places = place ? target.folders.map(folderName).join(", ") : "";
   return (
     <>
       <td className="acc-cam" style={style}>
-        {target.name}
-        <small className="acc-cmt">
-          {[
-            text(kinds.get(target.kind)?.label) || words.cls(target.kind),
-            ...(place ? target.folders.map(words.place) : []),
-          ].join(" · ")}
-        </small>
+        <TargetIcon target={target} />
+        {` ${target.name}`}
+        <small className="acc-cmt">{[name, places].filter(Boolean).join(" · ")}</small>
       </td>
       <td>
-        <span className={row.visible ? "acc-lv" : "acc-lv no"}>
+        <span className={row.visible ? "acc-lv" : "acc-lv no"} title={note(`levelHint.${cls}`, main.level)}>
           <i className="eff-dot" style={{ background: tint(cls, main.level) }} />
           {words.level(cls, main.level)}
         </span>
         {rest.map(([c, e]) => (
           <small key={c} className="acc-cmt">
-            {words.cls(c)}: {words.level(c, e.level)}
+            {`${one(c)}: ${words.level(c, e.level)}`}
           </small>
         ))}
       </td>
@@ -101,13 +100,20 @@ export function EffCells({ row, many, place = false, style }: CellsProps) {
             <SourceText role={best.role} cls={cls} object={target.id} at={best} />
           </>
         ) : (
-          t("access.eff.from.none")
+          t("access.noActiveRoles")
         )}
-        {others.length > 0 &&
-          ` · ${t(main.by === "join" ? "access.togetherWith" : "access.sameFrom", { list: others.join(", ") })}`}
+        {others.length > 0 && (
+          <>
+            {" "}
+            <span className="sub">
+              {`· ${t(main.by === "join" ? "access.togetherWith" : "access.sameFrom", { list: others.join(", ") })}`}
+            </span>
+          </>
+        )}
       </td>
       <td>
         <Popover
+          gap={4}
           className="acc-menu"
           button={
             <button type="button" className="ch-act">
@@ -129,40 +135,44 @@ export function EffCells({ row, many, place = false, style }: CellsProps) {
 
 function WhyClass({ cls, effective, object }: { cls: string; effective: Effective; object: string }) {
   const t = useT();
+  const rich = useRich();
   const words = useWords();
+  const one = useOneClass();
   const { world } = useAccess();
+  const { by, parts } = effective;
+  const admin = parts.find((p) => p.from === "admin")?.role.name ?? "";
+  const how =
+    by === "admin"
+      ? "access.whyAdminRole"
+      : by === "join"
+        ? "access.whyJoin"
+        : parts.length > 1
+          ? "access.whyMax"
+          : "access.whyOne";
   return (
     <>
-      <div className="acc-why-f">{words.cls(cls)}</div>
+      <div className="acc-why-f">{one(cls)}</div>
       <ul>
-        {effective.parts.map((p) => {
+        {parts.map((p) => {
           const off = !matters(world.rules, cls, effective, p);
           return (
             <li key={p.role.id} className={off ? "acc-why-off" : ""}>
-              «{p.role.name}»: <b>{words.level(cls, p.level)}</b> —{" "}
+              {`${t("access.roleTitle", { name: p.role.name })}: `}
+              <b>{words.level(cls, p.level)}</b>
+              {" — "}
               <SourceText role={p.role} cls={cls} object={object} at={p} />
               {off && (
-                <span className="sub"> ({t(effective.by === "admin" ? "cam.acc.overAdmin" : "cam.acc.overMore")})</span>
+                <>
+                  {" "}
+                  <span className="sub">({t(by === "admin" ? "cam.acc.overAdmin" : "cam.acc.overMore")})</span>
+                </>
               )}
             </li>
           );
         })}
-        {!effective.parts.length && <li>{t("access.eff.from.none")}</li>}
+        {!parts.length && <li>{t("access.noActiveRoles")}</li>}
       </ul>
-      {effective.parts.length > 0 && (
-        <p className="sub">
-          {t(
-            effective.by === "join"
-              ? "access.whyJoin"
-              : effective.by === "admin"
-                ? "access.whyAdminRole"
-                : "access.whyMax",
-            {
-              level: words.level(cls, effective.level),
-            },
-          )}
-        </p>
-      )}
+      {parts.length > 0 && <p>{rich(how, { level: words.level(cls, effective.level), name: admin })}</p>}
     </>
   );
 }

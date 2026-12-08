@@ -46,7 +46,7 @@ test("черновик: новый пользователь и правка ст
   await page.getByRole("button", { name: "Пользователь", exact: true }).click();
   const wizard = page.getByRole("dialog");
   await wizard.getByLabel("Логин").fill("tester");
-  await wizard.getByRole("button", { name: "Придумать" }).click();
+  await wizard.getByRole("button", { name: "Сгенерировать" }).click();
   await wizard.getByRole("button", { name: "Далее" }).click();
   await wizard.getByRole("checkbox", { name: /^Оператор/ }).check();
   await wizard.getByRole("button", { name: "Далее" }).click();
@@ -209,7 +209,7 @@ test("итоговый доступ: исключение своей роли н
   await page.getByPlaceholder("Проверить объект").fill("Главный вход");
   const row = page
     .getByRole("row")
-    .filter({ hasText: /^Главный входКамера/ })
+    .filter({ hasText: /Главный вход/ })
     .first();
   await expect(row).toContainText("Просмотр и архив");
   await row.getByRole("button", { name: "Почему так" }).click();
@@ -324,7 +324,7 @@ test("исключения роли: кого и чего лишает пони�
   await page.getByRole("searchbox", { name: "Найти объект" }).last().fill("Главный вход");
   await page
     .locator(".acc-expick .mi")
-    .filter({ hasText: /^Главный вход.*Камера/ })
+    .filter({ hasText: /Главный вход.*Камера/ })
     .first()
     .click();
   await page.keyboard.press("Escape");

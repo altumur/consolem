@@ -1,4 +1,5 @@
 import { Popover as Base } from "@base-ui/react/popover";
+import { PreviewCard } from "@base-ui/react/preview-card";
 import type { ReactElement, ReactNode } from "react";
 
 interface Props {
@@ -7,18 +8,44 @@ interface Props {
   children: ReactNode;
 }
 /** Панель у кнопки. Esc и щелчок мимо закрывают её. */
-export function Popover({ button, className, children }: Props) {
+export function Popover({ button, className, children, gap = 8 }: Props & { gap?: number }) {
   return (
     <Base.Root>
       <Base.Trigger render={button} />
       <Base.Portal>
-        <Base.Positioner sideOffset={8} align="start" style={{ zIndex: 60 }}>
+        <Base.Positioner sideOffset={gap} align="start" style={{ zIndex: 60 }}>
           <Base.Popup className={`${className} open`} style={{ position: "static" }}>
             {children}
           </Base.Popup>
         </Base.Positioner>
       </Base.Portal>
     </Base.Root>
+  );
+}
+
+/** Панель у места под указателем: фокус не берёт, в неё можно перевести указатель. */
+export function HoverAt({
+  anchor,
+  className,
+  onEnter,
+  onLeave,
+  children,
+}: Omit<Props, "button"> & { anchor: Element; onEnter: () => void; onLeave: () => void }) {
+  return (
+    <PreviewCard.Root open>
+      <PreviewCard.Portal>
+        <PreviewCard.Positioner anchor={anchor} sideOffset={4} align="start" style={{ zIndex: 59 }}>
+          <PreviewCard.Popup
+            className={className}
+            style={{ position: "static" }}
+            onMouseEnter={onEnter}
+            onMouseLeave={onLeave}
+          >
+            {children}
+          </PreviewCard.Popup>
+        </PreviewCard.Positioner>
+      </PreviewCard.Portal>
+    </PreviewCard.Root>
   );
 }
 

@@ -8,6 +8,8 @@ interface MenuItem {
   disabled?: boolean;
   /** Отмечен: пункт — выбор из нескольких */
   checked?: boolean;
+  /** Подсказка */
+  title?: string | undefined;
   onPick: () => void;
 }
 /** Подзаголовок или черта между пунктами */
@@ -17,24 +19,31 @@ interface MenuGap {
   label?: ReactNode;
 }
 export type MenuEntry = MenuItem | MenuGap;
+
+// Два вида меню: у строки дерева и широкое, с пояснениями под пунктами
+const LOOKS = {
+  tree: { popup: "tctx open", head: "tctx-head", gap: "tctx-sep", item: "", danger: "tctx-danger" },
+  wide: { popup: "acc-menu", head: "acc-mi-h", gap: "acc-sep", item: "mi", danger: "danger" },
+};
 interface Props {
   side?: "bottom" | "inline-end" | "top";
+  look?: keyof typeof LOOKS;
   /** Кнопка, которая открывает меню */
   button: ReactElement;
   items: MenuEntry[];
 }
 /** Меню кнопки. Стрелки, Home/End, первая буква и Esc — сами. */
-export function Menu({ button, items, side = "bottom" }: Props) {
+export function Menu({ button, ...rest }: Props) {
   return (
     <Base.Root>
       <Base.Trigger render={button} />
-      <MenuPopup items={items} side={side} />
+      <MenuPopup {...rest} />
     </Base.Root>
   );
 }
 
 /** Меню у места без своей кнопки: у ячейки таблицы. */
-export function MenuAt({ anchor, items, onClose }: { anchor: Element; items: MenuEntry[]; onClose: () => void }) {
+export function MenuAt({ onClose, ...rest }: Omit<Props, "button"> & { anchor: Element; onClose: () => void }) {
   return (
     <Base.Root
       open
@@ -42,18 +51,23 @@ export function MenuAt({ anchor, items, onClose }: { anchor: Element; items: Men
         if (!open) onClose();
       }}
     >
-      <MenuPopup items={items} anchor={anchor} />
+      <MenuPopup {...rest} />
     </Base.Root>
   );
 }
 
-export function MenuPopup({ items, side = "bottom", anchor }: Pick<Props, "items" | "side"> & { anchor?: Element }) {
+export function MenuPopup({
+  items,
+  side = "bottom",
+  look = "tree",
+  anchor,
+}: Omit<Props, "button"> & { anchor?: Element }) {
   return (
     <Base.Portal>
       <Base.Positioner anchor={anchor} side={side} align="start" sideOffset={4} style={{ zIndex: 70 }}>
-        <Base.Popup className="tctx open" style={{ position: "static" }}>
+        <Base.Popup className={LOOKS[look].popup} style={{ position: "static" }}>
           {items.map((item) => (
-            <Entry key={item.id} item={item} />
+            <Entry key={item.id} item={item} look={look} />
           ))}
         </Base.Popup>
       </Base.Positioner>
@@ -61,17 +75,19 @@ export function MenuPopup({ items, side = "bottom", anchor }: Pick<Props, "items
   );
 }
 
-function Entry({ item }: { item: MenuEntry }) {
+function Entry({ item, look }: { item: MenuEntry; look: keyof typeof LOOKS }) {
+  const css = LOOKS[look];
   if ("gap" in item)
-    return item.label ? <div className="tctx-head">{item.label}</div> : <Base.Separator className="tctx-sep" />;
-  const { label, danger, disabled = false, checked, onPick } = item;
+    return item.label ? <div className={css.head}>{item.label}</div> : <Base.Separator className={css.gap} />;
+  const { label, danger, disabled = false, checked, title, onPick } = item;
   const choice = checked !== undefined && { role: "menuitemradio", "aria-checked": checked };
   return (
     <Base.Item
-      className={[danger && "tctx-danger", checked && "on"].filter(Boolean).join(" ")}
+      className={[css.item, danger && css.danger, checked && "on"].filter(Boolean).join(" ")}
       disabled={disabled}
-      render={<button type="button" {...choice} />}
+      render={<button type="button" disabled={disabled} {...choice} />}
       nativeButton
+      title={title}
       onClick={onPick}
     >
       {label}

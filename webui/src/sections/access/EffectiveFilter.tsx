@@ -1,123 +1,180 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
+import { useDomainChoice } from "../../core/domain/domain";
 import { useT } from "../../core/i18n/I18n";
-import { useText } from "../../core/i18n/useText";
-import { useSystem } from "../../core/kinds/SystemProvider";
 import { Button } from "../../ui/Button";
-import { Icon } from "../../ui/Icon";
 import { useAccess } from "./AccessProvider";
-import { ANY, hits, levelKey, sourceOf, type EffFilter } from "./effectiveHits";
-import type { EffRow } from "./effRows";
+import { hits, valuesOf, type Dim, type EffFilter } from "./effectiveHits";
+import { decisive, type EffRow } from "./effRows";
+import { chain } from "./levels";
 import { roleOf } from "./model";
+import { useObjectKind } from "./useObjectKind";
 import { useWords } from "./useWords";
 
+export const NO_FOLDER = "none";
+/** Имя папки; одинаковые имена разных доменов — с доменом. */
+export function useFolderName() {
+  const t = useT();
+  const domain = useDomainChoice();
+  const { folders } = useAccess().world;
+  return (id: string) => {
+    const folder = folders.get(id);
+    if (!folder || folder.parent === null) return t("access.noFolder");
+    const same = !domain && [...folders.values()].filter((f) => f.name === folder.name).length > 1;
+    return same ? `${folder.name} · ${folders.get(folder.domain)?.name ?? ""}` : folder.name;
+  };
+}
+
+/** Признаки объектов итога. */
+export function useDims(): Dim[] {
+  const t = useT();
+  const words = useWords();
+  const kind = useObjectKind();
+  const folderName = useFolderName();
+  const { state, world } = useAccess();
+  const plain = (v: string) => v;
+  const placesOf = ({ target }: EffRow) => [
+    ...new Set(
+      target.folders.flatMap((f) =>
+        world.folders.get(f)?.parent === null
+          ? [NO_FOLDER]
+          : chain(world.folders, f).filter((id) => world.folders.get(id)?.parent),
+      ),
+    ),
+  ];
+  return [
+    {
+      id: "vis",
+      label: t("access.eff.visible"),
+      of: (r) => [t(r.visible ? "access.eff.sees" : "access.eff.seesNot")],
+      text: plain,
+    },
+    { id: "type", label: t("access.eff.kind"), of: (r) => [kind(r.target).name], text: plain },
+    { id: "lv", label: t("access.eff.level"), of: (r) => [words.level(r.cls, r.main.level)], text: plain },
+    {
+      id: "role",
+      label: t("access.eff.role"),
+      of: (r) => r.givers.map((g) => g.id),
+      text: (v) => roleOf(state, v)?.name ?? v,
+    },
+    {
+      id: "src",
+      label: t("access.eff.source"),
+      of: (r) => [t(`access.eff.from.${decisive(r)?.from ?? "none"}`)],
+      text: plain,
+    },
+    {
+      id: "dom",
+      label: t("access.eff.domain"),
+      of: (r) => (r.target.folders.length && r.target.domain ? [r.target.domain] : []),
+      text: (v) => world.folders.get(v)?.name ?? v,
+    },
+    {
+      id: "folder",
+      label: t("access.eff.folder"),
+      of: placesOf,
+      text: (v) => (v === NO_FOLDER ? t("access.noFolder") : folderName(v)),
+    },
+  ];
+}
+
+const FEW = 6;
 interface Props {
+  dims: readonly Dim[];
   rows: readonly EffRow[];
   value: EffFilter;
   onChange: (value: EffFilter) => void;
+  onReset: () => void;
 }
-/** Поиск объекта и отбор. У каждого значения — сколько объектов оно даст вместе с остальными. */
-export function EffectiveFilter({ rows, value, onChange }: Props) {
+/** Отбор объектов чипами; сначала свёрнут, чтобы дерево было на виду. */
+export function EffectiveFilter({ dims, rows, value, onChange, onReset }: Props) {
   const t = useT();
-  const text = useText();
-  const words = useWords();
-  const { kinds } = useSystem();
-  const { state, world } = useAccess();
   const [open, setOpen] = useState(false);
-  const set = (patch: Partial<EffFilter>) => {
-    const next = { ...value, ...patch };
-    onChange(Object.values(next).every((v) => v === "") ? ANY : next);
-  };
-  const count = Object.entries(value).filter(([k, v]) => k !== "q" && v).length;
-  const choice = (
-    key: keyof EffFilter,
-    label: string,
-    of: (row: EffRow) => readonly string[],
-    name: (v: string) => string,
-  ): ReactNode => {
-    const found = new Map<string, number>();
-    for (const r of rows.filter((x) => hits(x, { ...value, [key]: "" }, world.folders)))
-      for (const v of of(r)) found.set(v, (found.get(v) ?? 0) + 1);
-    if (value[key] && !found.has(value[key])) found.set(value[key], 0);
-    if (found.size < 2 && !value[key]) return null;
+  const [more, setMore] = useState<readonly string[]>([]);
+  const used = dims.flatMap(({ id, text }) => (value[id] ? [text(value[id])] : []));
+  if (!open)
     return (
-      <select
-        className="acc-fsel"
-        aria-label={label}
-        value={value[key]}
-        onChange={(e) => set({ [key]: e.target.value })}
-      >
-        <option value="">{t("access.anyOf", { label })}</option>
-        {[...found].map(([v, n]) => (
-          <option key={v} value={v}>
-            {`${label}: ${name(v)} (${n})`}
-          </option>
-        ))}
-      </select>
-    );
-  };
-  return (
-    <>
       <div className="eff-facet-bar">
-        <div className="sq">
-          <span className="sq-lead">
-            <Icon name="search" />
-          </span>
-          <input
-            type="text"
-            value={value.q}
-            placeholder={t("access.checkObject")}
-            aria-label={t("access.checkObject")}
-            onChange={(e) => set({ q: e.target.value })}
-          />
-        </div>
-        <Button small aria-expanded={open} onClick={() => setOpen(!open)}>
-          {t(open ? "access.hideFilter" : "access.showFilter")}
-          {count > 0 && ` · ${count}`}
+        <Button small aria-expanded={false} onClick={() => setOpen(true)}>
+          {t("access.showFilter")}
+          {used.length > 0 && ` · ${used.length}`}
         </Button>
-        {count > 0 && (
-          <button type="button" className="lk lk-act" onClick={() => onChange(value.q ? { ...ANY, q: value.q } : ANY)}>
+        {used.length > 0 && (
+          <button type="button" className="lk lk-act" onClick={onReset}>
             {t("access.resetFilter")}
           </button>
         )}
       </div>
-      {open && (
-        <div className="acc-filts">
-          {choice(
-            "visible",
-            t("access.eff.visible"),
-            (r) => [r.visible ? "yes" : "no"],
-            (v) => t(v === "yes" ? "access.eff.sees" : "access.eff.seesNot"),
-          )}
-          {choice(
-            "kind",
-            t("access.eff.kind"),
-            (r) => [r.target.kind],
-            (v) => text(kinds.get(v)?.label) || words.cls(v),
-          )}
-          {choice(
-            "level",
-            t("access.eff.level"),
-            (r) => [levelKey(r)],
-            (v) => {
-              const [cls = "", level = ""] = v.split("|");
-              return `${words.cls(cls)} — ${words.level(cls, level)}`;
-            },
-          )}
-          {choice(
-            "role",
-            t("access.eff.role"),
-            (r) => r.givers.map((g) => g.id),
-            (v) => roleOf(state, v)?.name ?? v,
-          )}
-          {choice(
-            "source",
-            t("access.eff.source"),
-            (r) => [sourceOf(r)],
-            (v) => t(`access.eff.from.${v as ReturnType<typeof sourceOf>}`),
-          )}
-          {choice("folder", t("access.folder"), (r) => r.target.folders, words.place)}
+    );
+  const lines = dims
+    .map((dim) => ({ ...dim, values: valuesOf(dims, dim, rows, value) }))
+    .filter(({ id, values }) => values.length > 1 || value[id]);
+  return (
+    <>
+      <div className="eff-facet-bar">
+        <Button small aria-expanded onClick={() => setOpen(false)}>
+          {t("access.hideFilter")}
+        </Button>
+      </div>
+      <div className="bk-sum bk-scope eff-facets">
+        <div className="bk-scope-h">
+          <span className="bk-scope-l">{t("access.eff.show")}</span>
+          <Chip plain text={t("access.eff.all")} n={rows.length} on={!used.length} onPick={() => onChange({})} />
+          {lines.length > 0 && <span className="sub bk-scope-or">{t("access.eff.narrow")}</span>}
         </div>
-      )}
+        {lines.map(({ id, label, values }) => {
+          const shown =
+            more.includes(id) || values.length <= FEW + 1
+              ? values
+              : values.filter((v, i) => i < FEW || v.value === value[id]);
+          return (
+            <div key={id} className="bk-sum-row bk-facet">
+              <span className="bk-facet-l">{label}</span>
+              {shown.map((v) => (
+                <Chip
+                  key={v.value}
+                  text={v.text}
+                  n={v.n}
+                  on={value[id] === v.value}
+                  onPick={() => onChange({ ...value, [id]: value[id] === v.value ? "" : v.value })}
+                />
+              ))}
+              {values.length > shown.length && (
+                <button type="button" className="lk dl-more" onClick={() => setMore([...more, id])}>
+                  {t("access.eff.more", { n: values.length - shown.length })}
+                </button>
+              )}
+            </div>
+          );
+        })}
+        {used.length > 0 && (
+          <div className="bk-scope-sum on">
+            {t("access.eff.shown")}{" "}
+            <b>{t("access.nOf", { n: rows.filter((r) => hits(dims, r, value)).length, total: rows.length })}</b>
+            {`: ${used.join(" · ")}`}
+          </div>
+        )}
+      </div>
     </>
+  );
+}
+
+interface ChipProps {
+  text: string;
+  n: number;
+  on: boolean;
+  plain?: boolean;
+  onPick: () => void;
+}
+function Chip({ text, n, on, plain = false, onPick }: ChipProps) {
+  return (
+    <button
+      type="button"
+      className={["stchip", !plain && "bk-chip", on && "on"].filter(Boolean).join(" ")}
+      aria-pressed={on}
+      onClick={onPick}
+    >
+      <span className="stchip-lab">{text}</span>
+      <span className="stchip-cnt">{n}</span>
+    </button>
   );
 }

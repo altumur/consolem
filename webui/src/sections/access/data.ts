@@ -30,7 +30,7 @@ interface Page<T> {
 }
 type Ask = { limit: number; cursor?: string };
 /** Перечень целиком, страницами; max — не больше стольких страниц. */
-async function readAll<T>(read: (ask: Ask) => Promise<Page<T>>, limit: number, max = Infinity): Promise<T[]> {
+export async function readAll<T>(read: (ask: Ask) => Promise<Page<T>>, limit: number, max = Infinity): Promise<T[]> {
   const items: T[] = [];
   let cursor: string | undefined;
   for (let n = 0; n < max; n++) {
@@ -94,9 +94,21 @@ export function useFolders() {
   const folders = useMemo((): Folders | null => {
     if (!units.data || domains.isLoading || domains.error) return null;
     const list: Folder[] = [];
+    // Порядок дерева: папка, которая пришла раньше своей папки выше, встаёт после остальных
+    const inside = new Map((domains.data ?? []).map((d): [string, Unit[]] => [d.uid, []]));
+    for (let left = units.data; left.length;) {
+      const wait = left.filter((u) => {
+        const place = inside.get(u.parentId ?? u.domainId ?? "");
+        place?.push(u);
+        if (place) inside.set(u.uid, []);
+        return !place;
+      });
+      if (wait.length === left.length) break;
+      left = wait;
+    }
     const add = (folder: Folder) => {
       list.push(folder);
-      for (const u of units.data.filter((x) => (x.parentId ?? x.domainId) === folder.id))
+      for (const u of inside.get(folder.id) ?? [])
         add({ id: u.uid, name: u.name, parent: folder.id, domain: folder.domain, depth: folder.depth + 1 });
     };
     for (const d of domains.data ?? []) add({ id: d.uid, name: d.name, parent: null, domain: d.uid, depth: 0 });
@@ -144,10 +156,11 @@ export function exceptionsQuery({ can, limits }: System, keys: readonly string[]
     },
   });
 }
-const brief = ({ uid, kind, name, parentId, domainId, folders }: Unit) => ({
+const brief = ({ uid, kind, name, parentId, domainId, folders, properties }: Unit) => ({
   uid,
   kind,
   name,
+  short: properties["short"],
   parentId,
   domainId,
   folders,
