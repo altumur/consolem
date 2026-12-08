@@ -5,6 +5,7 @@ import { leaveGuards } from "../core/draft/leave";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
 import { groupPlace } from "../core/units/group";
+import { DetectorWizard } from "../form/detectors/wizard/DetectorWizard";
 import { SectionPage } from "../subsystem/SectionPage";
 import { SessionClosed } from "../tree/servers/SessionClosed";
 import { Tree } from "../tree/Tree";
@@ -79,6 +80,7 @@ export function Console() {
         </main>
       </div>
       <SessionClosed />
+      <DetectorWizard />
       <ConnectionNotes />
       <Toasts>
         <DeleteToasts />

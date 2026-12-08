@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../../../core/i18n/I18n";
-import { FrameStage } from "../frame/FrameStage";
-import { HEIGHT, WIDTH, type Point } from "../frame/geometry";
+import { FrameStage } from "../../../form/frame/FrameStage";
+import { HEIGHT, WIDTH, type Point } from "../../../form/frame/geometry";
 import { HoldButton } from "./Joystick";
 import { lensSpeed, pull } from "./lease";
 import type { Mover } from "./useMove";
