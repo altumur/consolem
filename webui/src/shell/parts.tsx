@@ -2,6 +2,7 @@ import { RulePartsContext, type RuleParts } from "../form/detectors/wizard/ruleP
 import { setScheduleParts } from "../core/scheduleParts";
 import { planSize, useAdd } from "../form/add/store";
 import { useWizard } from "../form/detectors/wizard/draft";
+import { useObjectBegun } from "../form/service/wizard";
 import { useArchiveWizard } from "../form/storage/newArchive/draft";
 import { useAnyWizard } from "../sections/access/wizardStore";
 import { useServersBegun } from "../tree/servers/openAddServers";
@@ -31,6 +32,7 @@ const DETECTOR_RULES: RuleParts = {
 };
 const Servers = lazyPart(async () => (await import("../tree/servers/AddServers")).AddServers);
 const Archive = lazyPart(async () => (await import("../form/storage/newArchive/NewArchive")).NewArchive);
+const NewObject = lazyPart(async () => (await import("../form/service/ObjectWizard")).ObjectWizard);
 const Access = lazyPart(async () => (await import("../sections/access/Wizards")).Wizards);
 
 /** Мастера открывают отовсюду, поэтому они — у самой консоли. */
@@ -39,6 +41,7 @@ export function Wizards() {
   const detectors = useWizard((s) => s.draft !== null);
   const servers = useServersBegun();
   const archive = useArchiveWizard((s) => s.draft !== null);
+  const object = useObjectBegun();
   const access = useAnyWizard();
   return (
     <>
@@ -50,6 +53,7 @@ export function Wizards() {
       {adding && <Add />}
       {servers && <Servers />}
       {archive && <Archive />}
+      {object && <NewObject />}
       {access && <Access />}
     </>
   );

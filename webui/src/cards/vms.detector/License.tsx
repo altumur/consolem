@@ -4,7 +4,7 @@ import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useText } from "../../core/i18n/useText";
 import { useSystem } from "../../core/kinds/SystemProvider";
-import { useLicenseText } from "../../core/licenses/useLicense";
+import { useDomainKey, useLicenseText } from "../../core/licenses/useLicense";
 import { useNav } from "../../core/nav/nav";
 
 // Вид детектора → функция ключа: правило сервера, контракт его не отдаёт
@@ -35,6 +35,7 @@ export function useDetectorLicense(unit: Unit, on: boolean) {
   // Список владельцев может быть обрезан: тогда молчим
   const whole = (row.ownersTotal ?? owners.length) <= owners.length;
   return {
+    domainId: domainId ?? null,
     name: text(row.label) || row.kind,
     used,
     total: total ?? null,
@@ -47,6 +48,7 @@ export function LicenseNote({ license }: { license: NonNullable<ReturnType<typeo
   const { total } = useLicenseText();
   const { apps } = useSystem();
   const go = useNav((s) => s.go);
+  const key = useDomainKey(license.domainId);
   return (
     <>
       {license.lacks && (
@@ -60,7 +62,16 @@ export function LicenseNote({ license }: { license: NonNullable<ReturnType<typeo
           {t("det.license.used", { used: license.used, total: total(license.total) })}
         </span>
         {apps.some((a) => a.id === "sys") && (
-          <button type="button" className="lk lk-act" onClick={() => go({ app: "sys", option: "lic" }, { link: true })}>
+          <button
+            type="button"
+            className="lk lk-act"
+            onClick={() =>
+              go(
+                { app: "sys", option: "lic", ...(key && { licenseKey: key.id }) },
+                { link: true, domain: license.domainId },
+              )
+            }
+          >
             {t("det.license.open")}
           </button>
         )}

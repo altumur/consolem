@@ -22,19 +22,21 @@ import { nodePlace } from "../core/nav/usualTab";
 import { askNewRule } from "../core/nav/newRule";
 import { useServersReason } from "../core/licenses/useServersReason";
 import { unitKey, unitQuery } from "../core/units/queries";
-import { otherGroups, placeFor } from "../form/add/entries";
+import { placeFor } from "../form/add/entries";
 import { openAddWizard } from "../form/add/store";
 import { canAddUnder } from "../form/AddDialog";
 import { keepAll, showsAll } from "../form/allParams";
 import { openDetectorWizard } from "../form/detectors/wizard/draft";
 import { takesDetectors } from "../form/detectors/wizard/usePlan";
 import { asFields, entries } from "../form/schema";
+import { serviceKinds } from "../form/service/kinds";
+import { openAddAcs, openAddService } from "../form/service/wizard";
 import type { Unit } from "../core/api/gen/contract.schemas";
 import type { MenuEntry } from "../ui/Menu";
 import { toast } from "../ui/toasts";
 import { unitsQuery } from "../core/units/lists";
 import { canAddFolder } from "./contents/NewFolderRow";
-import { canCopySettings, isHand } from "./handKinds";
+import { isHand } from "./handKinds";
 import { menuGroups, menuItem } from "./menuItems";
 import { movesToCamera } from "./moveToCamera";
 import { useCutPaste } from "./cutPaste";
@@ -239,14 +241,8 @@ export function useUnitMenu() {
       : [];
 
     const devices = free ? null : archive && domainId ? { domainId } : placeFor(system, { uid: id, kind, domainId });
-    const others = free ? [] : otherGroups(system, { kind });
-    const services = others.find((g) => g.id === "service")?.kinds;
-    const acs = otherGroups(system, {
-      kind: [...system.kinds.keys()].find((k) => isOf(system, k, "core.domain/1")) ?? "",
-    });
-    const acsKinds = acs.find((g) => g.id === "acs")?.kinds;
-    const addTo = (kinds: readonly string[], parent: string) =>
-      read((unit) => openTask({ do: "add", parent: unit, kinds }), parent);
+    const services = serviceKinds(system).length > 0;
+    const acsKinds = system.can("createUnits") && hasAbility(system, "acfa", "create");
     const volumes = [...system.kinds.keys()].filter((k) => isOf(system, k, "vms.volume/1"));
     const add: MenuEntry[] = [
       ...(devices
@@ -264,7 +260,7 @@ export function useUnitMenu() {
             menuItem(
               "volume",
               t("tree.menu.addVolume"),
-              act(() => addTo(volumes, id)),
+              act(() => read((unit) => openTask({ do: "volume", archive: unit }))),
               plus,
             ),
           ]
@@ -290,7 +286,7 @@ export function useUnitMenu() {
             menuItem(
               "service",
               t("tree.menu.addService"),
-              act(() => addTo(services, id)),
+              act(() => read((unit) => openAddService(unit, true))),
               plus,
             ),
           ]
@@ -314,7 +310,7 @@ export function useUnitMenu() {
             menuItem(
               "acs",
               t("tree.menu.addAcs"),
-              act(() => addTo(acsKinds, domainId)),
+              act(() => openAddAcs(id, domainId)),
               plus,
             ),
           ]
@@ -384,7 +380,7 @@ export function useUnitMenu() {
             ),
           ]
         : []),
-      ...(canCopySettings(system, kind) && system.can("createOperation")
+      ...(camera && system.can("createOperation")
         ? [menuItem("copy", t("tree.menu.copySettings"), () => ask("copy"), { icon: "square-check" })]
         : []),
       ...params,

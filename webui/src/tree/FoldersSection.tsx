@@ -119,7 +119,7 @@ export function FoldersSection({ unit, note }: { unit: Unit; note?: ReactNode })
       )}
       {note}
       <ServerNote unit={unit} />
-      <Pager {...pages} noun={t("folder.noun", { n: found.length })} />
+      <Pager {...pages} emptied={(rows?.length ?? 0) > pages.size} noun={t("folder.noun", { n: found.length })} />
     </>
   );
 }

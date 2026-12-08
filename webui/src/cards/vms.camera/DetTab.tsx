@@ -128,7 +128,7 @@ function DetectorList({ camera, detectors }: { camera: Unit; detectors: Unit[] }
           <p className="sub">{t("common.nothing")}</p>
         )}
       </div>
-      <Pager {...pages} noun={t("cam.det.noun", { n: found.length })} />
+      <Pager {...pages} emptied={detectors.length > pages.size} noun={t("cam.det.noun", { n: found.length })} />
       {removing && <DeleteDialog ids={[removing.uid]} onClose={() => setRemoving(null)} />}
     </>
   );

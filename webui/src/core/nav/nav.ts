@@ -21,7 +21,8 @@ interface NavState extends Trail {
   draftGuard: ((to: Place) => boolean) | null;
   /** Переход, который ждёт ответа о черновике */
   heldDraft: (() => void) | null;
-  go: (place: Place, how?: { link?: boolean }) => void;
+  /** domain — заодно сменить выбор домена: тем же шагом истории */
+  go: (place: Place, how?: { link?: boolean; domain?: string | null | undefined }) => void;
   chooseDomain: (id: string | null) => void;
   /** Дописать шаг истории */
   amend: (pos: number, more: Pick<Step, "scroll" | "title">) => void;
@@ -52,8 +53,9 @@ function createNav(win: Pick<Window, "history" | "location" | "addEventListener"
     go(place, how) {
       const before = get();
       if (hold(place, () => get().go(place, how))) return;
-      const trail = visit(before, place, how?.link, before.domain);
-      set({ ...trail, place, ...(how?.link && { flash: before.flash + 1, linked: place }) });
+      const domain = how?.domain === undefined ? before.domain : how.domain;
+      const trail = visit(before, place, how?.link, domain);
+      set({ ...trail, place, domain, ...(how?.link && { flash: before.flash + 1, linked: place }) });
       push(before, trail);
     },
     chooseDomain(domain) {

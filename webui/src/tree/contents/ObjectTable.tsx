@@ -167,6 +167,12 @@ export function ObjectTable({ uid, items, name, nestedIn, more, busy, tools, bar
       <Pager
         {...pages}
         noun={t("contents.objectsNoun", { n: found.length })}
+        emptied={items.length > pages.size}
+        none={t(more ? "pager.noneRead" : "pager.none")}
+        {...(more && {
+          shown: (v) =>
+            `${t("pager.shown", { ...v, total: `${v.total}+` })} ${t("contents.objectsNoun", { n: found.length })}`,
+        })}
         end={
           widths.own && (
             <Button small onClick={widths.reset}>

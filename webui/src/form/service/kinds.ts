@@ -1,6 +1,9 @@
 import { useT } from "../../core/i18n/I18n";
 import { useText } from "../../core/i18n/useText";
+import { isOf } from "../../core/kinds/abilities";
+import type { System } from "../../core/kinds/system";
 import { useSystem } from "../../core/kinds/SystemProvider";
+import { otherGroups } from "../add/entries";
 import { asFields, defaults, type FieldSchema } from "../schema";
 
 const LABELS = ["email", "export", "spk", "input.keyboard"] as const;
@@ -20,11 +23,21 @@ const ASK: Partial<Record<string, readonly string[]>> = {
   sms: [],
 };
 
+/** Службы, которые можно завести на сервере. */
+export const serviceKinds = (system: System): readonly string[] =>
+  otherGroups(system, { kind: [...system.kinds.keys()].find((k) => isOf(system, k, "vms.server/1")) ?? "" }).find(
+    (g) => g.id === "service",
+  )?.kinds ?? [];
+
 /** Подписи и поля служб в мастере. */
 export function useServiceKinds() {
   const t = useT();
   const text = useText();
-  const { kinds } = useSystem();
+  const system = useSystem();
+  const { kinds } = system;
+  const list = serviceKinds(system);
+  const groupOf = (kind: string) =>
+    kinds.get(kind)?.["x-ui-category"]?.find((c) => (c.view as string | undefined) === "sys")?.group ?? "svc";
   const schemaOf = (kind: string): FieldSchema => {
     const full = asFields(kinds.get(kind)?.schema);
     const names = ASK[kind] ?? (full.required ?? []).filter((n) => n !== "serverId");
@@ -57,19 +70,15 @@ export function useServiceKinds() {
     label: (kind: string) => (isIn(LABELS, kind) ? t(`svc.kind.${kind}`) : text(kinds.get(kind)?.label) || kind),
     about: (kind: string) => (isIn(ABOUT, kind) ? t(`svc.about.${kind}`) : ""),
     /** Группы мастера: службы и то, чью группу объявил сам сервер */
-    groups: (list: readonly string[]) => {
-      const groupOf = (kind: string) =>
-        kinds.get(kind)?.["x-ui-category"]?.find((c) => (c.view as string | undefined) === "sys")?.group ?? "svc";
-      return [...new Set(list.map(groupOf))]
-        .filter((id) => id !== "detsrv")
-        .toSorted((a, b) => Number(b === "svc") - Number(a === "svc"))
-        .map((id) => {
-          const own = list.filter((k) => groupOf(k) === id);
-          const order = (k: string) => (isIn(ABOUT, k) ? ABOUT.indexOf(k) : ABOUT.length);
-          const first = kinds.get(own[0] ?? "");
-          const label = id === "svc" ? t("tree.group.svcs") : text(first?.labelPlural) || text(first?.label) || id;
-          return { id, label, kinds: own.toSorted((a, b) => order(a) - order(b)) };
-        });
-    },
+    groups: [...new Set(list.map(groupOf))]
+      .filter((id) => id !== "detsrv")
+      .toSorted((a, b) => Number(b === "svc") - Number(a === "svc"))
+      .map((id) => {
+        const own = list.filter((k) => groupOf(k) === id);
+        const order = (k: string) => (isIn(ABOUT, k) ? ABOUT.indexOf(k) : ABOUT.length);
+        const first = kinds.get(own[0] ?? "");
+        const label = id === "svc" ? t("tree.group.svcs") : text(first?.labelPlural) || text(first?.label) || id;
+        return { id, label, kinds: own.toSorted((a, b) => order(a) - order(b)) };
+      }),
   };
 }

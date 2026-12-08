@@ -1,5 +1,7 @@
 import { useNav } from "../core/nav/nav";
 import { AddDialog } from "../form/AddDialog";
+import { AddPlugin } from "../form/AddPlugin";
+import { VolumeDialog } from "../form/storage/VolumeDialog";
 import { CameraDialog } from "./CameraDialog";
 import { ClearFolder } from "./ClearFolder";
 import { FolderDialog } from "./FolderDialog";
@@ -12,6 +14,7 @@ export function UnitDialogs() {
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
   const close = () => openTask(null);
+  const open = (uid: string) => go({ ...place, app: "hw", node: uid, tab: "gen" }, { link: true });
   switch (task?.do) {
     case "remove":
       return <RemoveDialog ids={task.ids} onClose={close} />;
@@ -27,9 +30,13 @@ export function UnitDialogs() {
           parent={task.parent}
           {...(task.kinds && { kinds: task.kinds })}
           onClose={close}
-          onCreated={({ uid }) => go({ ...place, app: "hw", node: uid, tab: "gen" }, { link: true })}
+          onCreated={({ uid }) => open(uid)}
         />
       );
+    case "plugin":
+      return <AddPlugin at={task.at} onClose={close} onCreated={({ uid }) => open(uid)} />;
+    case "volume":
+      return <VolumeDialog archive={task.archive} onClose={close} />;
     case undefined:
       return null;
   }

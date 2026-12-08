@@ -26,8 +26,17 @@ export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
 
   const show = useCallback(
     async (id: string, stay = false) => {
+      // Строка тома — только в раскладках системы
+      const volume = await isOne(client, system, id, "vms.volume/1");
       for (const at of viewsFrom(system, slice, group)) {
-        if (stay && at.slice !== slice && STORAGE_SLICES.has(slice) && (await isStorage(client, system, id))) return;
+        if (volume && !at.slice.startsWith("lay:")) continue;
+        if (
+          stay &&
+          at.slice !== slice &&
+          STORAGE_SLICES.has(slice) &&
+          (await isOne(client, system, id, "vms.archive/1"))
+        )
+          return;
         const layout = layoutOf(at.slice, at.group);
         const path = await client
           .query({
@@ -63,9 +72,9 @@ export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
 
 // Срезы, где к хранилищу приходят без смены среза
 const STORAGE_SLICES = new Set<SliceId>(["all", "cam", "srv", "arch"]);
-async function isStorage(client: QueryClient, system: System, id: string): Promise<boolean> {
+async function isOne(client: QueryClient, system: System, id: string, profile: string): Promise<boolean> {
   const unit = await client.query(unitQuery(id)).catch(() => null);
-  return unit !== null && ["vms.archive/1", "vms.volume/1"].some((p) => isOf(system, unit.kind, p));
+  return unit !== null && isOf(system, unit.kind, profile);
 }
 
 /** Раскрыть пути ко всем объектам, которые этот срез показывает. */
@@ -93,7 +102,7 @@ function viewsFrom({ slices, layouts, kinds }: System, slice: SliceId, group: Gr
   return [{ slice, group }, ...near];
 }
 
-/** Путь сервер даёт и там, где раскладка объект не показывает: хранилище и сервер — не в папках, общее хранилище — не под сервером. */
+/** Путь сервер даёт и там, где раскладка объект не показывает: хранилище и сервер — не в папках. */
 function isLaidOut(system: System, chain: readonly Pick<TreePathStep, "kind">[], layout: string): boolean {
   const top = chain.find(({ kind }) => !isOf(system, kind, "core.domain/1") && !isOf(system, kind, "core.folder/1"));
   if (!top) return true;
@@ -103,7 +112,7 @@ function isLaidOut(system: System, chain: readonly Pick<TreePathStep, "kind">[],
       .slice(chain.indexOf(top))
       .every((s) => ["vms.server/1", "vms.archive/1", "vms.volume/1"].some((p) => isOf(system, s.kind, p)));
   if (layout === "folders") return !["vms.server/1", "vms.archive/1"].some((p) => isOf(system, top.kind, p));
-  return layout !== "servers" || !isOf(system, top.kind, "vms.archive/1");
+  return true;
 }
 
 /** Что раскрыть на пути и какие строки поставить, если их страница ещё не прочитана. */

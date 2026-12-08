@@ -230,6 +230,7 @@ export function DeviceTable({ items, columns, name, serverId, domainId, more, bu
       </div>
       <Pager
         {...pages}
+        emptied={items.length > pages.size}
         noun={ofServer ? t("contents.camerasNoun", { n: found.length }) : undefined}
         end={
           <>

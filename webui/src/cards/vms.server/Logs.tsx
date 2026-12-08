@@ -50,7 +50,11 @@ export function Logs({ unit }: { unit: Unit }) {
       {level && <p className="sub">{t("server.log.how")}</p>}
       <p className="sub">
         {t("server.log.keep")}{" "}
-        <button type="button" className="lk" onClick={() => go({ app: "sys", option: "keep" }, { link: true })}>
+        <button
+          type="button"
+          className="lk"
+          onClick={() => go({ app: "sys", option: "keep.sysLogDays" }, { link: true, domain: unit.domainId })}
+        >
           {t("server.log.keepLink")}
         </button>
       </p>

@@ -175,7 +175,7 @@ function Window({ domainId, onCancel }: { domainId: string; onCancel: () => void
                     className="ch-act"
                     onClick={() => {
                       closeAddServers();
-                      go({ app: "sys", option: "lic" }, { link: true });
+                      go({ app: "sys", option: "lic" }, { link: true, domain: domainId });
                     }}
                   >
                     {t("addsrv.seats.open")}

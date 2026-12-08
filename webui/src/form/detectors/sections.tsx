@@ -116,7 +116,12 @@ export function ArchiveSection({ settings: { family, values, has, set, locked, l
           <button
             type="button"
             className="lk"
-            onClick={() => go({ app: "sys", option: "keep.metaDays" }, { link: true })}
+            onClick={() =>
+              go(
+                { app: "sys", option: "keep.metaDays" },
+                { link: true, ...(domainId !== null && { domain: domainId }) },
+              )
+            }
           >
             {t("det.arc.keepOpen")}
           </button>
