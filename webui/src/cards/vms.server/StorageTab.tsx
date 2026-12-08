@@ -44,6 +44,7 @@ export function StorageTab({ unit }: { unit: Unit }) {
         text={(a) => [a.name, about(a)]}
         placeholder={t("domain.findStorage")}
         empty={t("server.noStorages")}
+        noun={(n) => t("server.noun.storage", { n })}
         row={(a) => <UnitRow unit={a} sub={about(a)} />}
         actions={<NewArchiveButton place={unit} />}
       />

@@ -8,10 +8,10 @@ export interface Tile {
   title?: string | undefined;
   onOpen?: (() => void) | undefined;
 }
-/** Плитки «подпись — значение»; с onOpen плитка открывает своё место. */
-export function Tiles({ items }: { items: readonly Tile[] }) {
+/** Плитки «подпись — значение»; с onOpen плитка открывает своё место. gap — отступ сверху. */
+export function Tiles({ items, gap }: { items: readonly Tile[]; gap?: boolean }) {
   return (
-    <div className="mx">
+    <div className="mx" style={gap ? { marginBlockStart: 10 } : undefined}>
       {items.map(({ id, label, value, warn, title, onOpen }) => {
         const body = (
           <>

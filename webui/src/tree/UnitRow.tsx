@@ -22,7 +22,9 @@ export function UnitRow({ unit, sub, children }: { unit: Unit; sub?: ReactNode; 
         if (e.key === "Enter" && e.target === e.currentTarget) open();
       }}
     >
-      <span>{icon && <Icon name={icon} />}</span>
+      <span>
+        <span className="ici">{icon ? <Icon name={icon} /> : "•"}</span>
+      </span>
       <span>
         {unit.name}
         {sub && <small>{sub}</small>}

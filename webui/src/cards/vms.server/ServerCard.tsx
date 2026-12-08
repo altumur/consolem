@@ -60,7 +60,9 @@ function Unallocated({ unit, domainId }: { unit: Unit; domainId: string }) {
             </label>
           ))}
         </div>
-        <p className="sub">{t("server.domain", { name: domain })}</p>
+        <p className="sub">
+          {t("server.domain")} <b>{domain}</b>
+        </p>
         {can("createOperation") && domainId !== "" && (
           <Button primary style={{ width: "100%" }} onClick={() => accept([unit])}>
             {t("server.add")}

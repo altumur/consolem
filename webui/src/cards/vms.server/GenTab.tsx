@@ -63,16 +63,16 @@ function General({ unit }: { unit: Unit }) {
   return (
     <>
       <LinkBadge unit={unit} of="server" /> <span className="sub">{t(offline ? "server.lost" : "server.works")}</span>
-      <div className="g" style={{ marginBlock: 10 }}>
+      <div className="g" style={{ marginBlockStart: 10 }}>
         <NameField unit={unit} />
-        <Prop unit={unit} name="ip" />
+        <Prop unit={unit} name="ip" label="IP" />
         {feature("serverRoles") && <Prop unit={unit} name="role" />}
       </div>
       <Load unit={unit} offline={offline} />
       <Labels unit={unit} />
       <Places unit={unit} />
       <p className="sub" style={{ marginBlockStart: 10 }}>
-        {t("server.domain", { name: domain })}
+        {t("server.domain")} <b>{domain}</b>
       </p>
       <p className="sub">
         {t("server.devicesWhere")}{" "}
@@ -92,7 +92,7 @@ function Load({ unit, offline }: { unit: Unit; offline: boolean }) {
   const value = (n: number | undefined) => (offline || n === undefined ? "—" : `${n}%`);
   return (
     <>
-      <Tiles items={LOADS.map((id) => ({ id, label: t(`server.load.${id}`), value: value(telemetry?.[id]) }))} />
+      <Tiles gap items={LOADS.map((id) => ({ id, label: t(`server.load.${id}`), value: value(telemetry?.[id]) }))} />
       {offline && <p className="sub">{t("server.noLoad")}</p>}
     </>
   );
@@ -118,9 +118,9 @@ function Labels({ unit }: { unit: Unit }) {
   };
   return (
     <>
-      <div className="sub" style={{ marginBlock: "10px 6px" }}>
+      <label className="sub" style={{ display: "block", marginBlockStart: 10 }}>
         {t("server.labels")}
-      </div>
+      </label>
       <Chips
         label={t("server.labels")}
         options={(schema.items?.examples ?? []).map((x) => ({ id: String(x), label: String(x) }))}
@@ -128,16 +128,18 @@ function Labels({ unit }: { unit: Unit }) {
         onChange={set}
       />
       {!locked && (
-        <div className="g" style={{ marginBlock: "6px 10px" }}>
-          <input
-            type="text"
-            placeholder={t("server.newLabel")}
-            aria-label={t("server.newLabel")}
-            onBlur={(e) => add(e.target)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") add(e.currentTarget);
-            }}
-          />
+        <div className="g" style={{ marginBlockStart: 6 }}>
+          <div>
+            <input
+              type="text"
+              placeholder={t("server.newLabel")}
+              aria-label={t("server.newLabel")}
+              onBlur={(e) => add(e.target)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") add(e.currentTarget);
+              }}
+            />
+          </div>
         </div>
       )}
     </>
@@ -166,5 +168,5 @@ function Places({ unit }: { unit: Unit }) {
   ];
   if (isOf(system, unit.kind, "vms.webserver/1"))
     tiles.push({ id: "web", label: t("web.title"), value: web.tile, onOpen: tab("web") });
-  return <Tiles items={tiles} />;
+  return <Tiles gap items={tiles} />;
 }

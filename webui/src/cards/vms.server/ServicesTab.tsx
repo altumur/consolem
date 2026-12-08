@@ -1,14 +1,19 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { shown } from "../../core/draft/draft";
 import { editUnit, useDrafts } from "../../core/draft/drafts";
 import { useT } from "../../core/i18n/I18n";
 import { useText } from "../../core/i18n/useText";
 import { useSystem } from "../../core/kinds/SystemProvider";
+import { useNav } from "../../core/nav/nav";
+import { otherGroups } from "../../form/add/entries";
+import { AddDialog } from "../../form/AddDialog";
 import { Switch } from "../../form/Field";
 import { asFields } from "../../form/schema";
 import { UnitBadge } from "../../form/UnitBadge";
 import { UnitRow } from "../../tree/UnitRow";
+import { Button } from "../../ui/Button";
+import { Icon } from "../../ui/Icon";
 import { ListCard } from "../../ui/ListCard";
 import { useLocked } from "./Prop";
 import { useServices } from "./useServices";
@@ -35,8 +40,40 @@ export function ServicesTab({ unit }: { unit: Unit }) {
             <UnitBadge unit={u} />
           </UnitRow>
         )}
+        noun={(n) => t("server.noun.service", { n })}
+        actions={<AddService unit={unit} />}
         note={t("server.servicesNote")}
       />
+    </>
+  );
+}
+
+function AddService({ unit }: { unit: Unit }) {
+  const t = useT();
+  const system = useSystem();
+  const go = useNav((s) => s.go);
+  const [open, setOpen] = useState(false);
+  const kinds = otherGroups(system, unit).find((g) => g.id === "service")?.kinds;
+  if (!kinds) return null;
+  return (
+    <>
+      <Button
+        small
+        className="btn-icon"
+        aria-label={t("server.addService")}
+        title={t("server.addService")}
+        onClick={() => setOpen(true)}
+      >
+        <Icon name="plus" />
+      </Button>
+      {open && (
+        <AddDialog
+          parent={unit}
+          kinds={kinds}
+          onClose={() => setOpen(false)}
+          onCreated={({ uid }) => go({ app: "hw", node: uid, tab: "gen" }, { link: true })}
+        />
+      )}
     </>
   );
 }

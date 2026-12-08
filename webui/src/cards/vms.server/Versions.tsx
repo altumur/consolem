@@ -2,8 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useIntl } from "react-intl";
 import type { LicenseKey, Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
-import { shareOf } from "../../core/licenses/rest";
-import { useDomainKey, useLicenseText } from "../../core/licenses/useLicense";
+import { restOf, shareOf, type Feature } from "../../core/licenses/rest";
+import { productOf, useDomainKey, useLicenseText } from "../../core/licenses/useLicense";
 import { useNav } from "../../core/nav/nav";
 import { useNow } from "../../core/now";
 import { unitsQuery } from "../../core/units/lists";
@@ -57,7 +57,6 @@ export function Versions({ unit }: { unit: Unit }) {
       id: "lic",
       label: t("server.ver.license"),
       value: say.state(key, now),
-      warn: key?.state !== "active",
       onOpen: license,
     });
   return (
@@ -90,12 +89,17 @@ function KeyText({ licenseKey: key, domainId }: { licenseKey: LicenseKey; domain
   const say = useLicenseText();
   const cameras = key.features.find((f) => f.code === "cameras");
   const share = cameras && shareOf(cameras, domainId);
+  const rest = (f: Feature) => {
+    const { type, n } = restOf(f, domainId);
+    return type === "free" ? t("server.lic.free", { n: say.total(n) }) : say.rest(f, domainId);
+  };
   return [
-    t("server.lic.key", { serial: key.serial, product: key.product }),
+    t("server.lic.key", { serial: key.serial, product: productOf(key) }),
     key.expiresAt
-      ? t("server.lic.until", { date: intl.formatDate(key.expiresAt, { dateStyle: "medium" }) })
+      ? t("server.lic.until", { date: intl.formatDate(key.expiresAt, { dateStyle: "long" }) })
       : t("server.lic.forever"),
-    share && t("server.lic.cameras", { n: share.used, total: say.total(share.limit ?? cameras.total) }),
+    share &&
+      t("server.lic.cameras", { n: share.used, total: say.total(share.limit ?? cameras.total), rest: rest(cameras) }),
   ]
     .filter(Boolean)
     .join(" ");

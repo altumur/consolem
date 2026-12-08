@@ -16,7 +16,7 @@ interface Props {
   label?: string;
   children?: ReactNode;
 }
-/** Поле сервера; нет его в описании вида — нет и поля. children — подсказка под полем. */
+/** Поле сервера, без звёздочки обязательного; нет его в описании вида — нет и поля. children — подсказка под полем. */
 export function Prop({ unit, name, within, locked = false, label, children }: Props) {
   const { kinds } = useSystem();
   const noRight = useLocked();
@@ -26,7 +26,14 @@ export function Prop({ unit, name, within, locked = false, label, children }: Pr
   if (!parent || !schema) return null;
   const path = ["properties", ...(within === undefined ? [] : [within]), name];
   const field = (
-    <UnitField unit={unit} parent={parent} path={path} schema={schema} locked={locked || noRight} label={label} />
+    <UnitField
+      unit={unit}
+      parent={{ ...parent, required: [] }}
+      path={path}
+      schema={schema}
+      locked={locked || noRight}
+      label={label}
+    />
   );
   return children === undefined ? (
     field

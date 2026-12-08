@@ -2,17 +2,10 @@ import { useIntl } from "react-intl";
 import type { LicenseKey, LicenseKeyFeature } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useText } from "../../../core/i18n/useText";
+import { productOf } from "../../../core/licenses/useLicense";
 import { daysLeft, observedAt, shareOf, type Issue, type KeyCard } from "./model";
 
-const PRODUCTS: Record<string, string> = {
-  demo: "Demo",
-  free: "Free",
-  start: "Start",
-  professional: "Professional",
-  enterprise: "Enterprise",
-  unified: "Unified",
-};
-export const productOf = (key: LicenseKey) => PRODUCTS[key.product] ?? key.product;
+export { productOf };
 
 /** Как экран называет ключ, функции и беды. */
 export function useWords(now: number) {
