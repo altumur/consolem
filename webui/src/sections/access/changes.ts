@@ -1,5 +1,5 @@
 import type { AccessCellWrite, AccessChange } from "../../core/api/gen/contract.schemas";
-import { holders, roleEnd, USERS_RIGHT } from "./people";
+import { allRoleIds, holders, roleEnd, USERS_RIGHT } from "./people";
 import { equal, omit, type AccessRole, type AccessState, type User } from "./model";
 
 /** Пары «было — стало» одного перечня. */
@@ -26,6 +26,21 @@ export function editedRoles(from: AccessState, to: AccessState): ReadonlySet<str
   if (from.users === to.users && from.groups === to.groups) return ids;
   const who = (state: AccessState, id: string) => holders(state, id).map((u) => [u.id, roleEnd(state, u, id)]);
   for (const { id } of to.roles) if (!equal(who(from, id), who(to, id))) ids.add(id);
+  return ids;
+}
+/** Люди, у которых изменилась учётная запись или роли, в том числе роли от групп. */
+export function editedUsers(from: AccessState, to: AccessState): ReadonlySet<string> {
+  const ids = new Set(editedIds(from.users, to.users));
+  if (from.groups === to.groups) return ids;
+  const roles = (state: AccessState, user: User) =>
+    allRoleIds(state, user)
+      .sort()
+      .map((id) => [id, roleEnd(state, user, id)]);
+  const was = new Map(from.users.map((u) => [u.id, u]));
+  for (const user of to.users) {
+    const old = was.get(user.id);
+    if (old && !equal(roles(from, old), roles(to, user))) ids.add(user.id);
+  }
   return ids;
 }
 export const isChanged = (from: AccessState, to: AccessState) =>

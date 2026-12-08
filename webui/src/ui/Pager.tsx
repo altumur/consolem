@@ -15,6 +15,7 @@ export function Pager({
   shown,
   end,
   flat = false,
+  emptied = false,
   children,
 }: Omit<Pages<unknown>, "rows"> & {
   /** Что в списке: слово в числе total */
@@ -25,16 +26,23 @@ export function Pager({
   end?: ReactNode;
   /** Не прижат к низу карточки */
   flat?: boolean;
+  /** Список страницами, в котором сейчас ничего не нашли */
+  emptied?: boolean;
   children?: ReactNode;
 }) {
   const t = useT();
   const cls = flat ? "tfoot tfoot-flat" : "tfoot";
   if (!total)
-    return children || end ? (
+    return children || end || emptied ? (
       <div className={cls}>
-        {end && <span className="sub">{t("pager.none")}</span>}
+        {(end || emptied) && <span className="sub">{t("pager.none")}</span>}
         {children}
         <span className="tfoot-gap" />
+        {emptied && (
+          <div className="pg">
+            <PageSize size={size} setPage={setPage} />
+          </div>
+        )}
         {end}
       </div>
     ) : null;
@@ -85,23 +93,30 @@ export function Pager({
               </button>
             </div>
           )}
-          <label className="pg-size">
-            {t("pager.size")}{" "}
-            <select
-              value={size}
-              onChange={(e) => {
-                setPageSize(Number(e.target.value));
-                setPage(1);
-              }}
-            >
-              {PAGE_SIZES.map((n) => (
-                <option key={n}>{n}</option>
-              ))}
-            </select>
-          </label>
+          <PageSize size={size} setPage={setPage} />
         </div>
       )}
       {end}
     </div>
+  );
+}
+
+function PageSize({ size, setPage }: Pick<Pages<unknown>, "size" | "setPage">) {
+  const t = useT();
+  return (
+    <label className="pg-size">
+      {t("pager.size")}{" "}
+      <select
+        value={size}
+        onChange={(e) => {
+          setPageSize(Number(e.target.value));
+          setPage(1);
+        }}
+      >
+        {PAGE_SIZES.map((n) => (
+          <option key={n}>{n}</option>
+        ))}
+      </select>
+    </label>
   );
 }
