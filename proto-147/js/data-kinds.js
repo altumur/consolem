@@ -1076,8 +1076,16 @@ function opSettle(op){
   },{free:true}));
 }
 // Команда вида без объекта (ActionDescriptor.scope ∋ kind; POST /kinds/{kind}/actions/{id}) → result: опрос модели и
-// серверов по адресу, проверка подключения хранилища — объекта ещё нет, исполняет система
-let kindAction=function(kind,id,params){return API.post(`/kinds/${encodeURIComponent(kind)}/actions/${encodeURIComponent(id)}`,Object.assign({idempotencyKey:opKey()},params?{params}:{})).then(r=>r?.result??r)};
+// серверов по адресу, проверка подключения хранилища — объекта ещё нет, исполняет система. С 0.72.0 долгая команда вида
+// (execution longRunning, обход дисков findVolumes) отвечает операцией (202): консоль ждёт её, итог — result шага
+// (запрос w2c 134653Z, п. 7); без getOperation итог — только тот, что пришёл в ответе 202; отказ шага — ошибка с кодом шага, а указатель params.field — ещё и в problem.field, как у 422
+let kindAction=function(kind,id,params){return API.post(`/kinds/${encodeURIComponent(kind)}/actions/${encodeURIComponent(id)}`,Object.assign({idempotencyKey:opKey()},params?{params}:{})).then(r=>{
+  if(!isOpReply(r))return r?.result??r;
+  return opSettle(r).then(()=>can("getOperation")?API.get(`/operations/${r.id}`):r).then(op=>op?.items?.[0]?.result??{},e=>{
+    const p=e?.problem;if(p&&p.params?.field&&!p.field)p.field=p.params.field;
+    throw e;
+  });
+})};
 function kindActionSet(f){return kindAction=f}
 // Объявил ли вид команду для вида: есть в описании, scope ∋ kind, система её исполняет
 function kindActionOn(kind,id){return can("runKindAction")&&(KINDS.get(kind)?.actions||[]).some(a=>a.id===id&&(a.scope||["unit"]).includes("kind"))}
