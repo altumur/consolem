@@ -1,0 +1,203 @@
+import type {
+  ActionDescriptor,
+  EventDescriptor,
+  Reference,
+  RuleAction,
+  RuleTrigger,
+  Text,
+  UnitKind,
+} from "../../core/api/gen/contract.schemas";
+import { asFields, entries, solve, type Entry } from "../../form/schema";
+import type { ControlStep, UnitStep } from "./model";
+import { FROM_EVENT } from "./model";
+import { STEPS } from "./stepTable";
+
+type Kinds = ReadonlyMap<string, UnitKind>;
+
+/** Событие, которое запускает правило: одно на все виды, у которых оно есть под этим именем. */
+export interface EventOption {
+  key: string;
+  event: EventDescriptor;
+  kinds: string[];
+  group: Text;
+}
+/** Команда объекта. У правила записан только её код: виды с одним кодом — один пункт, подписи рядом. */
+interface ActionOption {
+  id: string;
+  labels: Text[];
+  kinds: string[];
+  group: Text;
+}
+
+// Порядок групп событий в списке и что в них входит, по коду события
+const EVENT_GROUPS: readonly [string, RegExp][] = [
+  ["det", /^(motion|linecross|lpr|other)$|^(tamper|fire|smoke|face|plate)/],
+  ["io", /^$/],
+  ["alarm", /^alarm/],
+  ["cam", /^(device|silent|arm|ptz)/],
+  ["rec", /^(rec|segment|volume)/],
+  ["server", /^(server|load|license|sched)/],
+];
+// События, которые консоль называет по-своему; в списке они первые
+const EVENTS = ["io.input", "motion", "linecross", "lpr", "other", "text", "unit", "silent", "segment.lost"];
+/** У этих событий свои поля: консоль показывает только списки */
+export const isPlainEvent = (id: string) => EVENTS.includes(id);
+const eventGroup = (id: string) => EVENT_GROUPS.find(([, re]) => re.test(id.toLowerCase()))?.[0] ?? "io";
+const groupPlace = (o: EventOption) => EVENT_GROUPS.findIndex(([id]) => `rules.evg.${id}` === o.group.key);
+const eventPlace = (o: EventOption) => (EVENTS.includes(o.key) ? EVENTS.indexOf(o.key) : EVENTS.length);
+
+export function eventOptions(kinds: Kinds): EventOption[] {
+  const found = new Map<string, EventOption>();
+  for (const k of kinds.values())
+    for (const event of k.events ?? []) {
+      if (event.rule === false) continue;
+      const was = found.get(event.id);
+      if (was) {
+        was.kinds.push(k.kind);
+        continue;
+      }
+      const label = EVENTS.includes(event.id) ? { ...event.label, key: `rules.ev.${event.id}` } : event.label;
+      const group = eventGroup(event.id);
+      found.set(event.id, {
+        key: event.id,
+        event: { ...event, label },
+        kinds: [k.kind],
+        group: { key: `rules.evg.${group}`, text: group },
+      });
+    }
+  return [...found.values()].sort((a, b) => groupPlace(a) - groupPlace(b) || eventPlace(a) - eventPlace(b));
+}
+
+export const eventOf = (options: readonly EventOption[], t: Pick<RuleTrigger, "event">) =>
+  options.find((o) => o.key === t.event);
+
+/** Команды видов: сначала те, что консоль знает, в её порядке. */
+export function actionOptions(kinds: Kinds): ActionOption[] {
+  const found = new Map<string, ActionOption>();
+  for (const k of kinds.values())
+    for (const a of k.actions ?? []) {
+      if (!a.ruleAction || a.direct) continue;
+      const was = found.get(a.id);
+      if (!was) found.set(a.id, { id: a.id, labels: [a.label], kinds: [k.kind], group: k.label });
+      else {
+        was.kinds.push(k.kind);
+        if (!was.labels.some((l) => l.text === a.label.text)) was.labels.push(a.label);
+      }
+    }
+  for (const o of found.values()) {
+    const known = STEPS[o.id];
+    if (!known) continue;
+    o.labels = [{ key: `rules.step.${o.id}`, text: o.id }];
+    o.group = { key: `rules.stepg.${known.group}`, text: known.group };
+  }
+  return [...found.values()];
+}
+
+const actionsOf = (kinds: Kinds, id: string, kind: string | undefined): ActionDescriptor[] =>
+  [...kinds.values()]
+    .filter((k) => kind === undefined || k.kind === kind)
+    .flatMap((k) => k.actions?.filter((a) => a.id === id && a.ruleAction) ?? []);
+
+/** Поля команды: у вида цели, а пока цель не одна — всех видов с этой командой. */
+export function actionFields(
+  kinds: Kinds,
+  id: string,
+  kind: string | undefined,
+  values: Readonly<Record<string, unknown>>,
+): { fields: Entry[]; required: string[] } {
+  const own = actionsOf(kinds, id, kind);
+  const all = own.length ? own : actionsOf(kinds, id, undefined);
+  const fields = new Map<string, Entry>();
+  const required = new Set<string>();
+  for (const a of all) {
+    const schema = solve(asFields(a.params), values);
+    for (const e of entries(schema)) if (!fields.has(e[0])) fields.set(e[0], e);
+    for (const name of schema.required ?? []) required.add(name);
+  }
+  return { fields: [...fields.values()], required: [...required] };
+}
+
+/** Подстановки, которые есть в любом тексте правила */
+export const MAIN_VARS = /^(камера|устройство|событие|время|правило)$/;
+
+type SystemAction = Reference["ruleActions"][number];
+export const systemKey = (a: { source: string; action: string }) => `${a.source}.${a.action}`;
+
+/** С чего начинают новое событие и новый шаг, пока не выбрали другое */
+const FIRST = { event: "motion", action: "record" };
+export const firstEvent = (options: readonly EventOption[]) =>
+  options.find((o) => o.event.id === FIRST.event) ?? options[0];
+
+export const newTrigger = (o: EventOption): RuleTrigger => ({
+  source: "unit",
+  kinds: o.kinds,
+  event: o.event.id,
+  target: null,
+  match: {},
+});
+/** Команда нового шага: у правила по событию — над устройством события, если команда ему подходит. */
+export function newUnitStep(o: ActionOption, triggers: readonly RuleTrigger[], kinds: Kinds): UnitStep {
+  const fits = triggers.some((t) => t.kinds?.some((k) => o.kinds.includes(k)));
+  const params = o.id === FIRST.action ? recordParams(triggers, kinds) : { ...STEPS[o.id]?.start };
+  return { type: "unitAction", action: o.id, target: fits ? FROM_EVENT : null, params };
+}
+/** Пока идёт событие; событие без конца — десять минут. */
+function recordParams(triggers: readonly RuleTrigger[], kinds: Kinds): Record<string, unknown> {
+  const events = eventOptions(kinds);
+  return triggers.some((t) => eventOf(events, t)?.event.ends)
+    ? { duration: "event", afterSec: 0 }
+    : { duration: "min", minutes: 10 };
+}
+export const firstStep = <T extends { id: string }>(options: readonly T[]) =>
+  options.find((o) => o.id === `u:${FIRST.action}`) ?? options[0];
+export function newSystemStep(a: SystemAction): RuleAction {
+  const source = a.source as "client" | "ntf" | "net" | "rule";
+  return { source, action: a.action, ...STEPS[systemKey(a)]?.start };
+}
+
+interface Ask {
+  text: string;
+  /** Охрана и старший охраны */
+  roles: readonly (string | undefined)[];
+}
+export function newControl(
+  control: string,
+  trigger: RuleTrigger,
+  checks: Reference["ruleChecks"],
+  ask: Ask,
+): ControlStep | null {
+  switch (control) {
+    case "wait":
+      return { control, sec: 10 };
+    case "waitEvent":
+      return { control, event: trigger, sec: 30, yes: [], no: [] };
+    case "ask":
+      return { control, text: ask.text, roleId: ask.roles[0] ?? null, sec: 60, default: "no", yes: [], no: [] };
+    case "escalate":
+      return {
+        control,
+        levels: [
+          { roleId: ask.roles[0] ?? null, via: "client", waitMin: 5 },
+          { roleId: ask.roles[1] ?? null, via: "tg", waitMin: 10 },
+        ],
+        stop: "ack",
+      };
+    case "check": {
+      const first = checks[0];
+      if (!first) return null;
+      return { control, what: first.what, target: FROM_EVENT, ...(first.depth && { depthSec: 120 }), yes: [], no: [] };
+    }
+    case "after":
+      return { control, sec: 60 };
+    case "abort":
+      return { control };
+    default:
+      return null;
+  }
+}
+
+/** Виды, у которых есть нужные профили; профилей нет — любые. */
+export function kindsWith(kinds: Kinds, profiles: readonly string[] | undefined): string[] | null {
+  if (!profiles) return null;
+  return [...kinds.values()].filter((k) => k.implements?.some((p) => profiles.includes(p))).map((k) => k.kind);
+}

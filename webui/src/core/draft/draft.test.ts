@@ -1,0 +1,60 @@
+import { expect, test } from "vitest";
+import type { Unit } from "../api/gen/contract.schemas";
+import { edit, plan, pointerPath, shown, toPatch, type Draft } from "./draft";
+
+const unit = (properties: Unit["properties"], version = "1"): Unit => ({
+  uid: "u",
+  kind: "k",
+  name: "Имя",
+  parentId: null,
+  version,
+  properties,
+});
+const must = (d: Draft | null): Draft => {
+  if (!d) throw new Error("черновика нет");
+  return d;
+};
+const port = ["properties", "port"];
+
+test("правка видна на экране, объект сервера прежний", () => {
+  const u = unit({ port: 80 });
+  const d = must(edit(undefined, u, port, 81));
+  expect(shown(u, d, port)).toBe(81);
+  expect(u.properties["port"]).toBe(80);
+});
+
+test("вернули прежнее — черновика нет; порядок ключей и пустое значение правкой не считаются", () => {
+  const u = unit({ port: 80, ptz: { a: 1, b: 2 } });
+  expect(edit(must(edit(undefined, u, port, 81)), u, port, 80)).toBeNull();
+  expect(edit(undefined, u, ["properties", "ptz"], { b: 2, a: 1 })).toBeNull();
+  expect(edit(undefined, u, ["properties", "none"], null)).toBeNull();
+});
+
+test("другой поменял соседнее поле — правка остаётся, спора нет", () => {
+  const d = must(edit(undefined, unit({ port: 80, ip: "a" }), port, 81));
+  expect(plan(d, unit({ port: 80, ip: "b" }, "2"))).toEqual([{ path: port, from: 80, to: 81 }]);
+});
+
+test("другой поменял то же поле — план говорит, что там теперь", () => {
+  const d = must(edit(undefined, unit({ port: 80 }), port, 81));
+  expect(plan(d, unit({ port: 90 }, "2"))).toEqual([{ path: port, from: 80, to: 81, theirs: { value: 90 } }]);
+});
+
+test("другой записал то же самое — менять нечего", () => {
+  const d = must(edit(undefined, unit({ port: 80 }), port, 81));
+  expect(plan(d, unit({ port: 81 }, "2"))).toEqual([]);
+});
+
+test("тело правки: вложенные поля вместе, снятое — null", () => {
+  expect(
+    toPatch([
+      { path: ["name"], to: "Н" },
+      { path: ["properties", "ptz", "a"], to: 1 },
+      { path: ["properties", "ptz", "b"], to: undefined },
+    ]),
+  ).toEqual({ name: "Н", properties: { ptz: { a: 1, b: null } } });
+});
+
+test("указатель ошибки", () => {
+  expect(pointerPath("/properties/a~1b")).toEqual(["properties", "a/b"]);
+});

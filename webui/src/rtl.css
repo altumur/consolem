@@ -1,0 +1,1732 @@
+/* Пишет tools/rtl.mjs (pnpm rtl) из css/app.css: письмо справа налево. Руками не правь. */
+:where([dir="rtl"]) .lrn-steps {
+  padding: 10px 36px 12px 16px;
+}
+:where([dir="rtl"]) .lrn-tbl th,
+:where([dir="rtl"]) .lrn-tbl td {
+  text-align: right;
+}
+:where([dir="rtl"]) .rail {
+  border-right: 0;
+  border-left: 1px solid var(--ln);
+}
+:where([dir="rtl"]) aside {
+  border-right: 0;
+  border-left: 1px solid var(--ln);
+}
+:where([dir="rtl"]) .ph-fold {
+  margin-left: 0;
+  margin-right: 2px;
+  padding-left: 0;
+  padding-right: 7px;
+}
+:where([dir="rtl"]) .ph-fold:before {
+  left: auto;
+  right: 0;
+}
+:where([dir="rtl"]) .ph-fold #treeCollapseBtn {
+  margin-left: 0;
+  margin-right: 7px;
+}
+:where([dir="rtl"]) .ph-fold #treeCollapseBtn:before {
+  left: auto;
+  right: -6px;
+}
+:where([dir="rtl"]) .sq-lead {
+  padding: 0 10px 0 0;
+}
+:where([dir="rtl"]) .sq > input {
+  padding: 0 4px 0 8px;
+}
+:where([dir="rtl"]) .sq-focus-wrap {
+  padding: 3px 6px 3px 2px;
+}
+:where([dir="rtl"]) .sq-focus-wrap.sq-filt-wrap {
+  padding: 3px 2px 3px 6px;
+}
+:where([dir="rtl"]) .filt-pop .mi {
+  padding: 2px 6px 2px 4px;
+  text-align: right;
+}
+:where([dir="rtl"]) .filt-status-cnt {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) #filtPop .filt-status-cnt {
+  padding-left: 0;
+  padding-right: 16px;
+  text-align: left;
+}
+:where([dir="rtl"]) #filtPop .mi.mi-sub {
+  padding-left: 0;
+  padding-right: 28px;
+}
+:where([dir="rtl"]) .filt-steps {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .n {
+  padding: 0 calc(5px + var(--l,0)*var(--ind)) 0 var(--gut);
+  border-left: 0;
+  border-right: 3px solid transparent;
+}
+:where([dir="rtl"]) .n.on {
+  border-left-color: currentcolor;
+  border-right-color: var(--bl);
+}
+:where([dir="rtl"]) .n.mark {
+  border-left-color: currentcolor;
+  border-right-color: var(--one-selected-indicator);
+}
+:where([dir="rtl"]) .n.on.mark {
+  border-left-color: currentcolor;
+  border-right-color: var(--bl);
+}
+:where([dir="rtl"]) .tctx button {
+  padding: 7px 8px 7px 10px;
+  text-align: right;
+}
+:where([dir="rtl"]) .it .det-row-del {
+  margin-left: 0;
+  margin-right: 8px;
+}
+:where([dir="rtl"]) .pf-chip {
+  padding: 3px 8px 3px 10px;
+}
+:where([dir="rtl"]) .pf-nm {
+  text-align: right;
+}
+:where([dir="rtl"]) .tctx-key {
+  margin-left: 0;
+  margin-right: auto;
+  padding-left: 0;
+  padding-right: var(--ind);
+}
+:where([dir="rtl"]) .n-meta {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .fav-panel-head {
+  text-align: right;
+}
+:where([dir="rtl"]) .fav-panel-list .n {
+  padding-left: 0;
+  padding-right: 5px!important;
+}
+:where([dir="rtl"]) .ici-stmark .ici-overlay {
+  right: auto;
+  left: -3px;
+}
+:where([dir="rtl"]) .hd-ic .ici-stmark .ici-overlay {
+  right: auto;
+  left: -2px;
+}
+:where([dir="rtl"]) .hdacts {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .it .ici,
+:where([dir="rtl"]) .nm-cell .ici,
+:where([dir="rtl"]) .filt-pop .ic .ici,
+:where([dir="rtl"]) .res>.ici {
+  margin-right: 0;
+  margin-left: 2px;
+}
+:where([dir="rtl"]) .g7-lab {
+  margin-right: 0;
+  margin-left: 2px;
+}
+:where([dir="rtl"]) .g7-hint {
+  left: auto;
+  right: 0;
+}
+:where([dir="rtl"]) .sw:after {
+  left: auto;
+  right: 2px;
+}
+:where([dir="rtl"]) .sw.on:after {
+  left: auto;
+  right: 18px;
+}
+:where([dir="rtl"]) .fl-up {
+  margin-right: 0;
+  margin-left: 10px;
+}
+:where([dir="rtl"]) .fl-draft-hint {
+  margin: 0 10px 0 0;
+}
+:where([dir="rtl"]) .fl-bar-n {
+  margin-right: 0;
+  margin-left: 6px;
+}
+:where([dir="rtl"]) td.fl-nm>.fl-nm-ic {
+  margin-right: 0;
+  margin-left: 8px;
+}
+:where([dir="rtl"]) .fl-name-t {
+  text-align: right;
+}
+:where([dir="rtl"]) .unalloc-scroll {
+  padding-right: 0;
+  padding-left: 2px;
+}
+:where([dir="rtl"]) .part-list {
+  padding-left: 0;
+  padding-right: 16px;
+}
+:where([dir="rtl"]) .sui-dock {
+  left: auto;
+  right: 0;
+}
+:where([dir="rtl"]) .exp-cam {
+  padding: 2px 8px 2px 4px;
+}
+:where([dir="rtl"]) .exp-cam .exp-cam-name {
+  text-align: right;
+}
+:where([dir="rtl"]) .exp-pop {
+  left: auto;
+  right: 0;
+  text-align: right;
+}
+:where([dir="rtl"]) .exp-tg .sub {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .exp-ti {
+  padding: 4px 20px 4px 2px;
+}
+:where([dir="rtl"]) .exp-dt input {
+  padding-right: 0;
+  padding-left: 40px;
+}
+:where([dir="rtl"]) .exp-dt .btn {
+  right: auto;
+  left: 2px;
+}
+:where([dir="rtl"]) .exp-ln .exp-num {
+  text-align: left;
+}
+:where([dir="rtl"]) .exp-req {
+  margin-left: 0;
+  margin-right: 6px;
+}
+:where([dir="rtl"]) .exp-tdot {
+  margin-left: 0;
+  margin-right: 6px;
+}
+:where([dir="rtl"]) .exp-crop-bar {
+  left: auto;
+  right: 8px;
+}
+:where([dir="rtl"]) .exp-dot {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .joy-dir {
+  margin: -17px -17px 0 0;
+}
+:where([dir="rtl"]) .tt-chip {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .tt-fig figcaption small {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .tt-pt {
+  margin: -12px -12px 0 0;
+}
+:where([dir="rtl"]) .tt-hit {
+  margin: -15px -15px 0 0;
+}
+:where([dir="rtl"]) .tt-hit::before {
+  margin: -20px -1px 0 0;
+}
+:where([dir="rtl"]) .tt-hit::after {
+  margin: -1px -20px 0 0;
+}
+:where([dir="rtl"]) .tt-cross {
+  margin: -22px -22px 0 0;
+}
+:where([dir="rtl"]) .tt-cross::before {
+  margin: -32px -1px 0 0;
+}
+:where([dir="rtl"]) .tt-cross::after {
+  margin: -1px -32px 0 0;
+}
+:where([dir="rtl"]) .tt-seg-b i.min {
+  margin-right: 0;
+  margin-left: 4px;
+}
+:where([dir="rtl"]) .tt-tbl th {
+  text-align: right;
+}
+:where([dir="rtl"]) .tt-kc {
+  margin: -11px -11px 0 0;
+}
+:where([dir="rtl"]) .mc {
+  text-align: right;
+}
+:where([dir="rtl"]) th,
+:where([dir="rtl"]) td {
+  text-align: right;
+}
+:where([dir="rtl"]) table.lan-tbl th.lan-chk,
+:where([dir="rtl"]) table.lan-tbl td.lan-chk {
+  padding-right: 0;
+  padding-left: 0;
+}
+:where([dir="rtl"]) .ips-ch-wrap table.ips-ch th,
+:where([dir="rtl"]) .ips-ch-wrap table.ips-ch td {
+  padding-right: 8px;
+  padding-left: 8px;
+}
+:where([dir="rtl"]) .ips-ptz {
+  margin-left: 0;
+  margin-right: 6px;
+}
+:where([dir="rtl"]) table.lan-tbl td.lan-act {
+  text-align: left;
+}
+:where([dir="rtl"]) .lan-wrap table.lan-tbl-rec th,
+:where([dir="rtl"]) .lan-wrap table.lan-tbl-rec td {
+  padding-right: 7px;
+  padding-left: 7px;
+}
+:where([dir="rtl"]) .lan-wrap table.lan-tbl-rec th.lan-chk,
+:where([dir="rtl"]) .lan-wrap table.lan-tbl-rec td.lan-chk {
+  padding-right: 0;
+  padding-left: 0;
+}
+:where([dir="rtl"]) table.lan-tbl-rec select.lan-cell-in {
+  padding-right: 8px;
+  padding-left: 26px;
+}
+:where([dir="rtl"]) .lan-why button.lk {
+  text-align: right;
+}
+:where([dir="rtl"]) table.lan-tbl-rec .lan-unit {
+  margin-left: 0;
+  margin-right: 4px;
+}
+:where([dir="rtl"]) table.gtbl-cams th,
+:where([dir="rtl"]) table.gtbl-cams td {
+  text-align: right;
+}
+:where([dir="rtl"]) table.gtbl-cams thead th {
+  padding-right: 0;
+  padding-left: 12px;
+}
+:where([dir="rtl"]) table.gtbl-cams .gtbl-col-resize {
+  right: auto;
+  left: 0;
+}
+:where([dir="rtl"]) .disc-tbl th:first-child,
+:where([dir="rtl"]) .disc-tbl td:first-child {
+  padding-right: 12px;
+  padding-left: 0;
+}
+:where([dir="rtl"]) .disc-tbl th,
+:where([dir="rtl"]) .disc-tbl td {
+  text-align: right;
+}
+:where([dir="rtl"]) .cs-ro :is(input:not([type=checkbox]):not([type=radio]),select,textarea):disabled {
+  padding-left: 0;
+  padding-right: 0;
+}
+:where([dir="rtl"]) .cs-mode-t svg {
+  margin-right: 0;
+  margin-left: 2px;
+}
+:where([dir="rtl"]) .cs-lock {
+  margin-left: 0;
+  margin-right: 6px;
+}
+:where([dir="rtl"]) .tab-dot {
+  margin-left: 0;
+  margin-right: 6px;
+}
+:where([dir="rtl"]) .cs-toc-h {
+  margin-right: 0;
+  margin-left: 4px;
+}
+:where([dir="rtl"]) .cs-toc-acts {
+  margin-left: 0;
+  margin-right: auto;
+  padding-left: 0;
+  padding-right: 6px;
+}
+:where([dir="rtl"]) .cs-chev {
+  margin: -4px -6px -4px 4px;
+}
+:where([dir="rtl"]) .cs-acts {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .sl {
+  border-right: 0;
+  border-left: 1px solid var(--ln);
+}
+:root:where([dir="rtl"]) select:not([multiple]) {
+  padding-right: 0;
+  padding-left: 28px;
+}
+:where([dir="rtl"]) .rl-pick {
+  text-align: right;
+}
+:where([dir="rtl"]) .cbx-c {
+  border-right: 0;
+  border-left: 1px solid var(--ln);
+}
+:where([dir="rtl"]) .cbx-cat {
+  text-align: right;
+}
+:where([dir="rtl"]) .cbx-cat span {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .rl-ti.dv .rl-tn {
+  padding-left: 0;
+  padding-right: 22px;
+}
+:where([dir="rtl"]) .rl-pk {
+  text-align: right;
+}
+:where([dir="rtl"]) .rl-ti small {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .rl-chip2 {
+  padding: 2px 8px 2px 4px;
+}
+:where([dir="rtl"]) .rl-notes {
+  padding-left: 0;
+  padding-right: 18px;
+}
+:where([dir="rtl"]) .rl-comp small {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .sch-tn {
+  margin-left: 0;
+  margin-right: 4px;
+}
+:where([dir="rtl"]) .sch-undo {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .sch-pop {
+  right: auto;
+  left: 0;
+}
+:where([dir="rtl"]) .sch-chip.all {
+  margin-left: 0;
+  margin-right: 4px;
+}
+:where([dir="rtl"]) .sch-now {
+  margin-left: 0;
+  margin-right: -1px;
+}
+:where([dir="rtl"]) .sch-calhd .sub {
+  margin: 0 auto 0 0;
+}
+:where([dir="rtl"]) .sch-cd {
+  text-align: right;
+}
+:where([dir="rtl"]) .sch-lg i {
+  margin-right: 0;
+  margin-left: 6px;
+}
+:where([dir="rtl"]) .sch-why ul {
+  padding-left: 0;
+  padding-right: 18px;
+}
+:where([dir="rtl"]) .sch-sw {
+  margin-right: 0;
+  margin-left: 6px;
+}
+:where([dir="rtl"]) .sch-sw.lg {
+  margin-right: 0;
+  margin-left: 10px;
+}
+:where([dir="rtl"]) .sch-ma .btn {
+  margin-left: 0;
+  margin-right: 4px;
+}
+:where([dir="rtl"]) .rl-row>.rl-cond-sub {
+  margin: 0 36px 2px 0;
+}
+:where([dir="rtl"]) .cbx-why {
+  margin-left: 0;
+  margin-right: 6px;
+}
+:where([dir="rtl"]) .geo-res {
+  right: 16px;
+  left: 16px;
+}
+:where([dir="rtl"]) .geo-ri {
+  text-align: right;
+}
+:where([dir="rtl"]) .sch-box .chead .rl-chip {
+  margin-left: 0;
+  margin-right: 8px;
+}
+:where([dir="rtl"]) .rl-seg button {
+  border-right: 0;
+  border-left: 1px solid var(--one-border);
+}
+:where([dir="rtl"]) .rl-seg button:last-child {
+  border-right: 0;
+  border-left: 0;
+}
+:where([dir="rtl"]) .rl-fb {
+  text-align: right;
+}
+:where([dir="rtl"]) .rl-res .ic-svg {
+  margin-right: 0;
+  margin-left: 2px;
+}
+:where([dir="rtl"]) .rl-tr {
+  border-left: 0;
+  border-right: 2px solid var(--one-selected-indicator);
+}
+:where([dir="rtl"]) .rl-br {
+  margin: 2px 22px 8px 0;
+  padding-left: 0;
+  padding-right: 10px;
+  border-left: 0;
+  border-right: 2px solid var(--ln);
+}
+:where([dir="rtl"]) .rl-tpli input {
+  padding-right: 0;
+  padding-left: 34px;
+}
+:where([dir="rtl"]) .rl-vb {
+  right: auto;
+  left: 3px;
+}
+:where([dir="rtl"]) .rl-vmenu {
+  right: auto;
+  left: 0;
+}
+:where([dir="rtl"]) .rl-vmenu button {
+  text-align: right;
+}
+:where([dir="rtl"]) .rl-ord {
+  border-left: 0;
+  border-right: 2px solid var(--ln);
+}
+:where([dir="rtl"]) .rl-ordl {
+  padding-left: 0;
+  padding-right: 20px;
+}
+:where([dir="rtl"]) .rl-mute {
+  margin-left: 0;
+  margin-right: 4px;
+}
+:where([dir="rtl"]) .rl-ver td {
+  padding: 8px 0 8px 8px;
+}
+:where([dir="rtl"]) .rl-ver th {
+  text-align: right;
+}
+:where([dir="rtl"]) .rl-va .btn {
+  margin: 0 0 4px 4px;
+}
+:where([dir="rtl"]) .rl-vl {
+  padding-left: 0;
+  padding-right: 16px;
+}
+:where([dir="rtl"]) .rl-ovl {
+  padding-left: 0;
+  padding-right: 18px;
+}
+:where([dir="rtl"]) .dr {
+  right: auto;
+  left: 0;
+  border-left: 0;
+  border-right: 1px solid var(--ln);
+}
+:where([dir="rtl"]) .df #wn {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .chc {
+  text-align: right;
+}
+:where([dir="rtl"]) .srv-list {
+  padding-right: 0;
+  padding-left: 2px;
+}
+:where([dir="rtl"]) .dev-filt-pop {
+  right: auto;
+  left: 0;
+}
+:where([dir="rtl"]) .dev-toolbar-actions {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .dev-mode-tip {
+  right: auto;
+  left: 0;
+}
+:where([dir="rtl"]) .dev-mode-opt {
+  text-align: right;
+}
+:where([dir="rtl"]) .dev-tpl-btn {
+  text-align: right;
+}
+:where([dir="rtl"]) .dev-tpl-pop {
+  right: 0;
+  left: 0;
+}
+:where([dir="rtl"]) .dev-mode-field .dev-tpl-pop {
+  left: 0;
+  right: auto;
+}
+:where([dir="rtl"]) .dev-result-main {
+  padding: 8px 8px 8px 10px;
+}
+:where([dir="rtl"]) .dev-net-port .dev-ro {
+  text-align: right;
+  padding-left: 0;
+  padding-right: 0;
+}
+:where([dir="rtl"]) .dev-card>.dev-gc1r1,
+:where([dir="rtl"]) .dev-card>.dev-gc1r2 {
+  padding-right: 0;
+  padding-left: 12px;
+}
+:where([dir="rtl"]) .dev-send-hint {
+  text-align: right;
+}
+:where([dir="rtl"]) .dev-foot-col .dev-send-hint {
+  text-align: left;
+}
+:where([dir="rtl"]) .dev-fields-pop {
+  left: 0;
+  right: auto;
+}
+:where([dir="rtl"]) .dev-inline-select {
+  padding-right: 0;
+  padding-left: 22px;
+}
+:where([dir="rtl"]) .dev-pass-wrap .dev-inline-input {
+  padding-right: 0;
+  padding-left: 28px;
+}
+:where([dir="rtl"]) .dev-pass-toggle {
+  right: auto;
+  left: 2px;
+}
+:where([dir="rtl"]) .dev-footer-manual .dev-mode-field .dev-tpl-pop {
+  left: 0;
+  right: auto;
+}
+:where([dir="rtl"]) .rtsp-ch-list {
+  padding-right: 0;
+  padding-left: 4px;
+}
+:where([dir="rtl"]) .gbt-note .gbt-st svg {
+  margin-right: 0;
+  margin-left: 4px;
+}
+:where([dir="rtl"]) .btn-split>.btn-split-arrow {
+  margin-left: 0;
+  margin-right: -1px;
+  padding-right: 6px;
+  padding-left: 6px;
+}
+:where([dir="rtl"]) .sch-pen {
+  margin-left: 0;
+  margin-right: 6px;
+}
+:where([dir="rtl"]) .combo input {
+  padding-right: 0;
+  padding-left: 24px;
+}
+:where([dir="rtl"]) .combo-chev {
+  right: auto;
+  left: 6px;
+}
+:where([dir="rtl"]) .combo-opt {
+  text-align: right;
+}
+:where([dir="rtl"]) .csv-drop.csv-file {
+  text-align: right;
+}
+:where([dir="rtl"]) .plan-bulk-go {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .dev-filt-side.dfs-out {
+  padding-right: 0;
+  padding-left: 0;
+}
+:where([dir="rtl"]) .dev-filt-side .bk-facet {
+  padding-left: 0;
+  padding-right: 0;
+}
+:where([dir="rtl"]) .plan-row-hd {
+  padding: 6px 8px 6px 6px;
+}
+:where([dir="rtl"]) .plan-row-main {
+  text-align: right;
+}
+:where([dir="rtl"]) .res {
+  border-left: 0;
+  border-right: 3px solid transparent;
+}
+:where([dir="rtl"]) .res:hover,
+:where([dir="rtl"]) .res.on {
+  border-left-color: currentcolor;
+  border-right-color: var(--bl);
+}
+:where([dir="rtl"]) .acc-own-t {
+  margin-left: 0;
+  margin-right: 4px;
+}
+:where([dir="rtl"]) .acc-subnav-lb {
+  margin-right: 0;
+  margin-left: 2px;
+}
+:where([dir="rtl"]) .acc-exov {
+  margin: 0 94px 4px 0;
+}
+:where([dir="rtl"]) .acc-excut {
+  margin: 0 94px 4px 0;
+}
+:where([dir="rtl"]) .acc-effl {
+  margin-right: 0;
+  margin-left: 12px;
+}
+:where([dir="rtl"]) .acc-tbl .lk {
+  text-align: right;
+}
+:where([dir="rtl"]) .acc-mx th.rh {
+  left: auto;
+  right: 0;
+}
+:where([dir="rtl"]) .acc-menu .mi {
+  text-align: right;
+  padding: 6px 26px 6px 10px;
+}
+:where([dir="rtl"]) .acc-menu .mi.on:before {
+  left: auto;
+  right: 9px;
+}
+:where([dir="rtl"]) .acc-why ul {
+  padding-left: 0;
+  padding-right: 18px;
+}
+:where([dir="rtl"]) .acc-chip {
+  margin: 0 0 6px 6px;
+}
+:where([dir="rtl"]) .acc-chip.sm {
+  margin: 0 0 0 4px;
+}
+:where([dir="rtl"]) .acc-x {
+  padding: 0 2px 0 0;
+}
+:where([dir="rtl"]) .acc-plan {
+  padding-left: 0;
+  padding-right: 20px;
+}
+:where([dir="rtl"]) .acc-impact {
+  padding-left: 0;
+  padding-right: 20px;
+}
+:where([dir="rtl"]) .eff-digest ul {
+  padding-left: 0;
+  padding-right: 18px;
+}
+:where([dir="rtl"]) .eff-bar>*+* {
+  border-left: 0;
+  border-right: 1px solid var(--one-surface);
+}
+:where([dir="rtl"]) .eff-dot {
+  margin-right: 0;
+  margin-left: 6px;
+}
+:where([dir="rtl"]) .eff-treeact {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .eff-mx th.tot,
+:where([dir="rtl"]) .eff-mx td.tot {
+  border-left: 0;
+  border-right: 2px solid var(--ln);
+}
+:where([dir="rtl"]) .eff-mx-n {
+  left: auto;
+  right: 0;
+}
+:where([dir="rtl"]) .eff-mx-c {
+  border-left: 0;
+  border-right: 1px solid var(--ln);
+}
+:where([dir="rtl"]) .acc-mx tr.acc-mx-g th:first-child {
+  text-align: right;
+}
+:where([dir="rtl"]) .acc-issue .lk {
+  text-align: right;
+}
+:where([dir="rtl"]) .acc-seg button+button {
+  border-left: 0;
+  border-right: 1px solid var(--ln);
+}
+:where([dir="rtl"]) .acc-bulk .cnt {
+  text-align: right;
+}
+:where([dir="rtl"]) .acc-tbl th.acc-ck,
+:where([dir="rtl"]) .acc-tbl td.acc-ck {
+  padding-right: 0;
+  padding-left: 0;
+}
+:where([dir="rtl"]) .acc-chip .x {
+  padding: 0 2px 0 0;
+}
+:where([dir="rtl"]) .acc-pk-tot {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .stchip-cnt {
+  margin-left: 0;
+  margin-right: 6px;
+}
+:where([dir="rtl"]) .gojump {
+  padding: 0 var(--ctrl-lead) 0 10px;
+}
+:where([dir="rtl"]) .gopop {
+  right: -1px;
+  left: -1px;
+}
+:where([dir="rtl"]) .asst-dock {
+  right: auto;
+  left: 0;
+  border-left: 0;
+  border-right: 1px solid var(--ln);
+}
+@media(min-width:861px) {
+:where([dir="rtl"]) body.asst-open .dc-dock,
+:where([dir="rtl"]) body.asst-open .wz-docks {
+  right: auto;
+  left: calc(var(--asst-w) + 16px);
+}
+}
+@media(min-width:861px) {
+:where([dir="rtl"]) body.asst-open .mask.wz-mask.open,
+:where([dir="rtl"]) body.asst-open #bmodal.open {
+  padding-right: 0;
+  padding-left: calc(var(--asst-w) + 16px);
+}
+}
+:where([dir="rtl"]) .asst-grip {
+  left: auto;
+  right: 0;
+}
+:where([dir="rtl"]) .asst-dock[data-variant="over"] {
+  right: auto;
+  left: 8px;
+}
+@media(min-width:861px) {
+:where([dir="rtl"]) .ws.asst-side #main {
+  margin-right: 0;
+  margin-left: var(--asst-w);
+}
+}
+:where([dir="rtl"]) .asst-head {
+  padding: 0 12px 0 6px;
+}
+:where([dir="rtl"]) .asst-ib .asst-dot {
+  right: auto;
+  left: 3px;
+}
+:where([dir="rtl"]) .asst-var {
+  margin-right: 0;
+  margin-left: 4px;
+}
+:where([dir="rtl"]) .asst-empty .btn {
+  text-align: right;
+}
+:where([dir="rtl"]) .asst-hrow {
+  text-align: right;
+}
+:where([dir="rtl"]) .rec-pick {
+  text-align: right;
+}
+:where([dir="rtl"]) .asst-file {
+  padding: 0 8px 0 2px;
+}
+:where([dir="rtl"]) .asst-u-files .asst-file {
+  padding-right: 0;
+  padding-left: 8px;
+}
+:where([dir="rtl"]) .hd-bell-n {
+  right: auto;
+  left: -2px;
+}
+:where([dir="rtl"]) .pr-pop {
+  right: auto;
+  left: 0;
+}
+:where([dir="rtl"]) .gores {
+  border-left: 0;
+  border-right: 3px solid transparent;
+}
+:where([dir="rtl"]) .gores:hover,
+:where([dir="rtl"]) .gores.on {
+  border-left-color: currentcolor;
+  border-right-color: var(--bl);
+}
+:where([dir="rtl"]) .hd-act>.hd-ti {
+  margin: 0 0 0 auto;
+}
+:where([dir="rtl"]) .op-tcnt {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .xp-zside {
+  padding-right: 0;
+  padding-left: 4px;
+}
+:where([dir="rtl"]) .xp-zoom-btn {
+  margin: -4px auto -4px 0;
+}
+:where([dir="rtl"]) .xp-box.xp-ch>.xp-tag::after {
+  margin-left: 0;
+  margin-right: 4px;
+}
+:where([dir="rtl"]) .xp-tag {
+  left: auto;
+  right: -1px;
+}
+:where([dir="rtl"]) .xp-wm .xp-tag {
+  left: auto;
+  right: 2px;
+}
+:where([dir="rtl"]) .xp-h-nw {
+  left: auto;
+  right: -5px;
+}
+:where([dir="rtl"]) .xp-h-ne {
+  right: auto;
+  left: -5px;
+}
+:where([dir="rtl"]) .xp-h-sw {
+  left: auto;
+  right: -5px;
+}
+:where([dir="rtl"]) .xp-h-se {
+  right: auto;
+  left: -5px;
+}
+:where([dir="rtl"]) .kb-del {
+  margin-left: 0;
+  margin-right: auto;
+}
+@container (max-width:520px) {
+:where([dir="rtl"]) .kb-xb .btn {
+  padding-right: 8px;
+  padding-left: 8px;
+}
+}
+@container (max-width:520px) {
+:where([dir="rtl"]) .kb-tbl td {
+  padding-right: 6px;
+  padding-left: 6px;
+}
+}
+:where([dir="rtl"]) .kb-tbl th {
+  text-align: right;
+}
+:where([dir="rtl"]) .kb-capbox .kb-ib {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .kb-capbox .kb-pick {
+  margin-left: 0;
+  margin-right: 0;
+}
+:where([dir="rtl"]) .kb-lock {
+  margin-left: 0;
+  margin-right: 6px;
+}
+:where([dir="rtl"]) .kb-pick {
+  margin-left: 0;
+  margin-right: 6px;
+}
+:where([dir="rtl"]) .kb-dot {
+  margin-left: 0;
+  margin-right: 6px;
+}
+:where([dir="rtl"]) .lic-acts {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .lic-tb th {
+  text-align: right;
+  padding: 4px 0 6px 8px;
+}
+:where([dir="rtl"]) .lic-tb td {
+  padding: 7px 0 7px 8px;
+}
+:where([dir="rtl"]) .lic-num {
+  text-align: left;
+}
+:where([dir="rtl"]) .lic-lim {
+  margin-left: 0;
+  margin-right: -1px;
+}
+:where([dir="rtl"]) .lic-sw {
+  margin-right: 0;
+  margin-left: 6px;
+}
+:where([dir="rtl"]) .cl-steps {
+  padding-left: 0;
+  padding-right: 20px;
+}
+:where([dir="rtl"]) .cl-steps li>.btn {
+  margin-left: 0;
+  margin-right: 6px;
+}
+:where([dir="rtl"]) .cl-tok {
+  margin: 0 0 0 8px;
+}
+:where([dir="rtl"]) .lw-off {
+  padding-left: 0;
+  padding-right: 20px;
+}
+:where([dir="rtl"]) .lw-num {
+  text-align: left;
+}
+:where([dir="rtl"]) .lw-w {
+  padding-left: 0;
+  padding-right: 18px;
+}
+:where([dir="rtl"]) .lw-chg {
+  margin-left: 0;
+  margin-right: 8px;
+}
+:where([dir="rtl"]) .lw-cf ul {
+  padding-left: 0;
+  padding-right: 18px;
+}
+@container (max-width:460px) {
+:where([dir="rtl"]) .lic-tb td.lic-num {
+  text-align: right;
+}
+}
+@container (max-width:460px) {
+:where([dir="rtl"]) .lic-tb td:nth-child(5) {
+  text-align: left;
+}
+}
+@container (max-width:460px) {
+:where([dir="rtl"]) .dom-lic-tb td.lic-num,
+:where([dir="rtl"]) .dom-lic-tb td:nth-child(5) {
+  text-align: right;
+}
+}
+:where([dir="rtl"]) .lic-ownc {
+  margin: 0 0 4px 6px;
+}
+:where([dir="rtl"]) .lic-iss .lk {
+  text-align: right;
+}
+:where([dir="rtl"]) .n-chk {
+  margin-right: 0;
+  margin-left: 2px;
+}
+:where([dir="rtl"]) .sel-bar {
+  padding: 0 var(--gut) 0 6px;
+}
+:where([dir="rtl"]) .pending-chip {
+  margin-left: 0;
+  margin-right: 4px;
+}
+:where([dir="rtl"]) .bk-set {
+  padding-left: 0;
+  padding-right: 8px;
+}
+:where([dir="rtl"]) .bk-num {
+  text-align: left;
+}
+:where([dir="rtl"]) .bk-table .bk-conf-act .btn+.btn {
+  margin-left: 0;
+  margin-right: 4px;
+}
+:where([dir="rtl"]) .lnk-since {
+  margin: 0 auto 0 0;
+}
+:where([dir="rtl"]) .srv-lic-why {
+  margin-right: 0;
+  margin-left: 4px;
+}
+:where([dir="rtl"]) .bk-prev {
+  padding-left: 0;
+  padding-right: 18px;
+}
+:where([dir="rtl"]) .bk-del {
+  padding-left: 0;
+  padding-right: 18px;
+}
+:where([dir="rtl"]) .rs-btn {
+  text-align: right;
+}
+:where([dir="rtl"]) .rs-x {
+  right: auto;
+  left: 2px;
+}
+:where([dir="rtl"]) .ttu-bar {
+  right: 0;
+  left: 0;
+}
+:where([dir="rtl"]) table.as-tbl th.ts-td,
+:where([dir="rtl"]) table.as-tbl td.ts-td {
+  padding-right: 0;
+  padding-left: 0;
+}
+:where([dir="rtl"]) .busy-chip {
+  margin-left: 0;
+  margin-right: 4px;
+}
+:where([dir="rtl"]) .hd-status {
+  padding: 0 2px 0 4px;
+}
+:where([dir="rtl"]) .cp-h-cnt {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .cp-note {
+  text-align: left;
+}
+:where([dir="rtl"]) .cp-scope .bk-facet {
+  padding-left: 0;
+  padding-right: 0;
+}
+:where([dir="rtl"]) .dc-opts .dc-sub {
+  margin: 2px 34px 6px 0;
+}
+:where([dir="rtl"]) .dc-tools {
+  float: left;
+}
+:where([dir="rtl"]) .dc-saved {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .dc-z-row {
+  text-align: right;
+}
+:where([dir="rtl"]) .dc-dock {
+  right: auto;
+  left: 16px;
+}
+:where([dir="rtl"]) .dc-cnt {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .dr.wz-win {
+  left: auto;
+  right: auto;
+}
+:where([dir="rtl"]) .wz-tools {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .dr.wz-win .df #wn {
+  margin-left: 0;
+  margin-right: 0;
+}
+:where([dir="rtl"]) .dr.wz-win #wizFoot {
+  margin-right: 0;
+  margin-left: 8px;
+}
+:where([dir="rtl"]) .wz-col+.wz-col {
+  border-left: 0;
+  border-right: 1px solid var(--ln);
+}
+:where([dir="rtl"]) .wz-col .acc-pk-tot {
+  margin-left: 0;
+  margin-right: 0;
+}
+@media(max-width:860px) {
+:where([dir="rtl"]) .wz-col+.wz-col {
+  border-left: 0;
+  border-right: 0;
+}
+}
+:where([dir="rtl"]) .wz-docks {
+  right: auto;
+  left: 16px;
+}
+:where([dir="rtl"]) .dc-sum {
+  margin-right: 0;
+  margin-left: 8px;
+}
+:where([dir="rtl"]) .dc-scope .bk-facet {
+  padding-left: 0;
+  padding-right: 0;
+}
+:where([dir="rtl"]) .dc-sub {
+  margin: 0 24px 8px 0;
+}
+:where([dir="rtl"]) table.dl-tbl th.lan-chk,
+:where([dir="rtl"]) table.dl-tbl td.lan-chk {
+  padding-right: 12px;
+  padding-left: 0;
+}
+:where([dir="rtl"]) .dl-sr-in {
+  padding-left: 0;
+  padding-right: 23px;
+}
+:where([dir="rtl"]) .dl-link {
+  text-align: right;
+}
+:where([dir="rtl"]) .sp-path {
+  text-align: right;
+}
+:where([dir="rtl"]) .sp-row {
+  text-align: right;
+}
+:where([dir="rtl"]) .sp-sz {
+  text-align: left;
+}
+:where([dir="rtl"]) .sp-free {
+  text-align: left;
+}
+:where([dir="rtl"]) .as-cap {
+  padding: 6px calc(var(--l,1)*14px + 26px) 2px 8px;
+}
+:where([dir="rtl"]) .as-chip b {
+  margin-left: 0;
+  margin-right: 4px;
+}
+:where([dir="rtl"]) .as-tbl th {
+  text-align: right;
+}
+:where([dir="rtl"]) .as-num {
+  text-align: left!important;
+}
+:where([dir="rtl"]) .as-link {
+  text-align: right;
+}
+:where([dir="rtl"]) .ca-wrap .ca-tbl th {
+  text-align: right;
+  padding: 0 0 6px 8px;
+}
+:where([dir="rtl"]) .ca-wrap .ca-tbl td {
+  padding: 10px 0 10px 8px;
+}
+:where([dir="rtl"]) .ca-wrap .ca-tbl td:last-child {
+  padding-right: 0;
+  padding-left: 0;
+}
+:where([dir="rtl"]) .ca-tbl .ca-x {
+  padding-right: 0;
+  padding-left: 0;
+}
+@container ca (max-width:560px) {
+:where([dir="rtl"]) .ca-tbl td.ca-x {
+  margin-left: 0;
+  margin-right: auto;
+}
+}
+:where([dir="rtl"]) .lan-r-nvr td:nth-child(2) {
+  padding-left: 0;
+  padding-right: 26px;
+}
+:where([dir="rtl"]) .bk-facet {
+  padding-left: 0;
+  padding-right: 12px;
+}
+:where([dir="rtl"]) .draft-chip {
+  margin-left: 0;
+  margin-right: 6px;
+}
+:where([dir="rtl"]) table.gtbl-cams th.ts-td,
+:where([dir="rtl"]) table.gtbl-cams td.ts-td {
+  padding: 0 10px 0 0;
+}
+:where([dir="rtl"]) .it>.ts-chk {
+  margin-right: 0;
+  margin-left: 2px;
+}
+:where([dir="rtl"]) .bk-miss {
+  padding-left: 0;
+  padding-right: 18px;
+}
+:where([dir="rtl"]) .filt-pop .mi.mi-sub {
+  padding-left: 0;
+  padding-right: 26px;
+}
+:where([dir="rtl"]) .pos-fit {
+  right: 8px;
+  left: 8px;
+}
+:where([dir="rtl"]) .pos-h-nw {
+  left: auto;
+  right: -5px;
+}
+:where([dir="rtl"]) .pos-h-ne {
+  right: auto;
+  left: -5px;
+}
+:where([dir="rtl"]) .pos-h-sw {
+  left: auto;
+  right: -5px;
+}
+:where([dir="rtl"]) .pos-h-se {
+  right: auto;
+  left: -5px;
+}
+:where([dir="rtl"]) .pos-cam-x {
+  padding: 3px 2px 3px 7px !important;
+}
+:where([dir="rtl"]) .pos-chk .sub {
+  margin-left: 0;
+  margin-right: 4px;
+}
+:where([dir="rtl"]) .pos-opt-hint {
+  margin: 0 22px 0 0;
+}
+:where([dir="rtl"]) .pos-wtbl td {
+  padding: 4px 0 8px 8px;
+}
+:where([dir="rtl"]) .pos-raw-ln {
+  border-left: 0;
+  border-right: 3px solid transparent;
+}
+:where([dir="rtl"]) .pos-raw-ln.is-s {
+  border-left-color: currentcolor;
+  border-right-color: #3fb950;
+}
+:where([dir="rtl"]) .pos-raw-ln.is-e {
+  border-left-color: currentcolor;
+  border-right-color: #f0883e;
+}
+:where([dir="rtl"]) .pos-raw-acts {
+  right: auto;
+  left: 4px;
+  padding-left: 0;
+  padding-right: 16px;
+}
+:where([dir="rtl"]) .er-t {
+  text-align: right;
+}
+:where([dir="rtl"]) .er-tbl .er-x {
+  padding-right: 4px;
+  padding-left: 4px;
+}
+:where([dir="rtl"]) .er-dev {
+  text-align: right;
+}
+:where([dir="rtl"]) .eo-wr,
+:where([dir="rtl"]) .eo-wr .lk {
+  text-align: right;
+}
+:where([dir="rtl"]) .pj-pg .pg-size {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .pj-lr {
+  right: 0;
+  left: 0;
+}
+:where([dir="rtl"]) .pj-dot {
+  margin-right: 0;
+  margin-left: 8px;
+}
+:where([dir="rtl"]) .pj-fx {
+  margin: -2px 4px -2px 0;
+}
+:where([dir="rtl"]) .pj-seg button+button {
+  border-left: 0;
+  border-right: 1px solid var(--one-editor-border);
+}
+:where([dir="rtl"]) .pj-chip {
+  padding: 0 8px 0 2px;
+}
+:where([dir="rtl"]) .pj-tree-n {
+  margin-left: 0;
+  margin-right: auto;
+  padding-right: 0;
+  padding-left: 8px;
+}
+:where([dir="rtl"]) .pja-bar {
+  padding: 3px 8px 3px 4px;
+}
+:where([dir="rtl"]) .pja-sug {
+  right: 0;
+  left: 0;
+}
+:where([dir="rtl"]) .pja-save {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .pjb-sec {
+  padding: 4px 12px 8px 8px;
+}
+:where([dir="rtl"]) .pjb-r .pj-dot {
+  margin-right: 0;
+  margin-left: 0;
+}
+:where([dir="rtl"]) .pjb-ne {
+  margin-left: 0;
+  margin-right: -4px;
+}
+:where([dir="rtl"]) .pja-hd .pja-bar {
+  padding: 0 8px 0 4px;
+}
+:where([dir="rtl"]) .pja-reset {
+  margin-left: 0;
+  margin-right: 4px;
+}
+:where([dir="rtl"]) .dw-grip::before {
+  left: auto;
+  right: 5px;
+}
+:where([dir="rtl"]) .dw-grip:hover::before,
+:where([dir="rtl"]) .dw-grip:focus-visible::before,
+:where([dir="rtl"]) .dw-grip.on::before {
+  left: auto;
+  right: 4px;
+}
+:where([dir="rtl"]) .dw-lay {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .dw-rod-r>.dw-in {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .dw-pc-k::before,
+:where([dir="rtl"]) .dw-wl-sw {
+  margin-right: 0;
+  margin-left: 6px;
+}
+:where([dir="rtl"]) .pm-frame-t {
+  left: auto;
+  right: 8px;
+}
+:where([dir="rtl"]) .pm-clr {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .pm-row {
+  padding: 4px 10px 4px 6px;
+}
+:where([dir="rtl"]) .pm-who ul {
+  padding-left: 0;
+  padding-right: 18px;
+}
+:where([dir="rtl"]) .ot-frame-t {
+  right: auto;
+  left: 8px;
+}
+:where([dir="rtl"]) .ot-rh {
+  padding: 4px 8px 4px 4px;
+}
+:where([dir="rtl"]) .ot-name {
+  text-align: right;
+}
+:where([dir="rtl"]) .ot-cnt {
+  margin: 0 4px 0 0;
+}
+:where([dir="rtl"]) .ot-more {
+  margin: 0 4px 0 0;
+}
+:where([dir="rtl"]) .dw-seg button+button {
+  border-left: 0;
+  border-right: 1px solid var(--ln);
+}
+:where([dir="rtl"]) .dw-th {
+  text-align: right;
+}
+:where([dir="rtl"]) .dw-th b {
+  margin-right: 0;
+  margin-left: 6px;
+}
+:where([dir="rtl"]) .dw-sec h4 .dw-sec-b {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .dw-dirty {
+  margin-right: 0;
+  margin-left: auto;
+}
+:where([dir="rtl"]) .dw-sz-r>.dw-in {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .dw-nolim {
+  text-align: left;
+}
+:where([dir="rtl"]) .dw-ar-t {
+  margin: -2px -4px -2px 0;
+  text-align: right;
+}
+:where([dir="rtl"]) .dw-pts {
+  margin: 0 7px 6px 0;
+  padding: 4px 10px 4px 0;
+  border-left: 0;
+  border-right: 2px solid var(--line,#ccd);
+}
+:where([dir="rtl"]) .dw-pt-n {
+  text-align: left;
+}
+:where([dir="rtl"]) .dw-sub {
+  border-left: 0;
+  border-right: 3px solid var(--c);
+}
+:where([dir="rtl"]) .dw-sub-n {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .dw-sub-t {
+  text-align: right;
+}
+:where([dir="rtl"]) .dw-sec-n {
+  margin-left: 0;
+  margin-right: 6px;
+}
+:where([dir="rtl"]) .dw-arc-f .dw-help {
+  margin-left: 0;
+  margin-right: 44px;
+}
+:where([dir="rtl"]) .dw-new-c {
+  text-align: right;
+}
+:where([dir="rtl"]) .dw-tsub {
+  margin-left: 0;
+  margin-right: 6px;
+}
+:where([dir="rtl"]) .dw-tdot {
+  margin-right: 0;
+  margin-left: 6px;
+}
+:where([dir="rtl"]) .dw-tty {
+  margin-left: 0;
+  margin-right: 6px;
+}
+:where([dir="rtl"]) .dw-csub {
+  margin: -2px 34px 4px 0;
+  border-left: 0;
+  border-right: 2px solid var(--ln);
+}
+:where([dir="rtl"]) .dw-csub-r {
+  text-align: right;
+}
+:where([dir="rtl"]) .dw-fine>summary::before {
+  border-right: 0;
+  border-left: 1.5px solid var(--mu);
+}
+:where([dir="rtl"]) .lst-row .tag {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .dw-lst-pick {
+  margin: 8px 24px 0 0;
+}
+:where([dir="rtl"]) .dw-lst-pick small {
+  margin-left: 0;
+  margin-right: 6px;
+}
+:where([dir="rtl"]) .dw-lst-bar {
+  margin: 8px 24px 0 0;
+}
+:where([dir="rtl"]) .dw-lst-cnt {
+  margin: 6px 24px 0 0;
+}
+:where([dir="rtl"]) .dw-lst-f .dw-help {
+  margin-left: 0;
+  margin-right: 44px;
+}
+:where([dir="rtl"]) .dw-fine-n {
+  margin-left: 0;
+  margin-right: 8px;
+}
+:where([dir="rtl"]) .lf-frz-tag {
+  right: auto;
+  left: 8px;
+}
+:where([dir="rtl"]) .mq-n {
+  text-align: left;
+}
+:where([dir="rtl"]) .mq-tip ol {
+  margin: 6px 18px 0 0;
+}
+:where([dir="rtl"]) .mq-sub {
+  margin-left: 0;
+  margin-right: 12px;
+  padding-left: 0;
+  padding-right: 10px;
+  border-left: 0;
+  border-right: 2px solid var(--bd);
+}
+:where([dir="rtl"]) .dw-tag {
+  left: auto;
+  right: 8px;
+}
+:where([dir="rtl"]) .dw-now {
+  right: auto;
+  left: 8px;
+}
+:where([dir="rtl"]) .dw-k {
+  border-left: 0;
+  border-right: 4px solid var(--c);
+}
+:where([dir="rtl"]) .dw-k.fc {
+  border-left-style: 0;
+  border-right-style: dashed;
+}
+:where([dir="rtl"]) .dw-rl {
+  border-left: 0;
+  border-right: 4px solid var(--c);
+  padding-left: 0;
+  padding-right: 8px;
+}
+:where([dir="rtl"]) .dw-lg .sub {
+  margin: 0 auto 0 0;
+}
+:where([dir="rtl"]) .tf-here {
+  margin-left: 0;
+  margin-right: 6px;
+}
+:where([dir="rtl"]) .toast-n {
+  margin-left: 0;
+  margin-right: 8px;
+}
+:where([dir="rtl"]) .spk-file-act {
+  margin-left: 0;
+  margin-right: auto;
+}
+html:where([dir="rtl"])[data-theme] .dr {
+  border-left-color: currentcolor;
+  border-right-color: var(--one-border);
+}
+html:where([dir="rtl"])[data-theme] :is(.acc-seg, .acc-subtabs, .rl-seg) > button + button {
+  border-left: 0;
+  border-right: 1px solid var(--one-editor-border);
+}
+html:where([dir="rtl"])[data-theme] .rl-seg > button {
+  border-right: 0;
+  border-left: 0;
+}
+html:where([dir="rtl"])[data-theme] .rail {
+  border-right-color: currentcolor;
+  border-left-color: var(--x-region);
+}
+html:where([dir="rtl"])[data-theme] .n {
+  border-left-color: currentcolor;
+  border-right-color: transparent;
+}
+html:where([dir="rtl"])[data-theme] .n.on,
+html:where([dir="rtl"])[data-theme] .n.mark,
+html:where([dir="rtl"])[data-theme] .n.on.mark {
+  border-left-color: currentcolor;
+  border-right-color: transparent;
+}
+html:where([dir="rtl"])[data-theme] :is(.res, .gores):is(:hover, .on) {
+  border-left-color: currentcolor;
+  border-right-color: transparent;
+}
+html:where([dir="rtl"])[data-theme] .sw:after {
+  left: auto;
+  right: 1px;
+}
+html:where([dir="rtl"])[data-theme] .sw.on:after {
+  left: auto;
+  right: 19px;
+}
+html:where([dir="rtl"])[data-theme] .tabs {
+  margin-left: 0;
+  margin-right: -8px;
+}
+html:where([dir="rtl"])[data-theme] :is(.nt, .bk-warn, .archive-warning, .dev-profile-note):not(:has(> .ic-svg, > svg))::before {
+  margin-right: 0;
+  margin-left: 8px;
+}
+html:where([dir="rtl"])[data-theme] .pg-size select {
+  padding-right: 0;
+  padding-left: 24px;
+}
+html:where([dir="rtl"])[data-theme] .hd-theme {
+  margin-left: 0;
+  margin-right: auto;
+}
+html:where([dir="rtl"])[data-theme] .hd-status:not([hidden]) {
+  margin-left: 0;
+  margin-right: auto;
+}
+html:where([dir="rtl"])[data-theme] .hd-status:not([hidden]) + .hd-theme {
+  margin-left: 0;
+  margin-right: 8px;
+}
+html:where([dir="rtl"])[data-theme] .gtbl-th-txt .ic-svg {
+  margin-left: 0;
+  margin-right: 4px;
+}
+html:where([dir="rtl"])[data-theme] .btn-chev {
+  margin-left: 0;
+  margin-right: 2px;
+}
+html:where([dir="rtl"])[data-theme] .tabs {
+  margin-left: 0;
+  margin-right: -12px;
+}
+html:where([dir="rtl"])[data-theme] .n {
+  padding: 0 calc(8px + var(--l, 0) * var(--ind)) 0 8px;
+  border-left: 0;
+  border-right: 0;
+}
+html:where([dir="rtl"])[data-theme] .stchip.has-ic .stchip-lab {
+  padding-left: 0;
+  padding-right: 4px;
+}
+html:where([dir="rtl"])[data-theme] .stchip:has(> .stchip-cnt) .stchip-lab {
+  padding-right: 0;
+  padding-left: 0;
+}
+html:where([dir="rtl"])[data-theme] .stchip > .stchip-cnt {
+  margin-right: 4px;
+  margin-left: 12px;
+}
+html:where([dir="rtl"])[data-theme] .stchip:has(> .stchip-eye) > .stchip-cnt {
+  margin-right: 0;
+  margin-left: 4px;
+}
+html:where([dir="rtl"])[data-theme] .stchip-ic {
+  padding-left: 0;
+  padding-right: 12px;
+}
+html:where([dir="rtl"])[data-theme] .gores {
+  border-left: 0;
+  border-right: 0;
+}
+html:where([dir="rtl"])[data-theme] .ic-warn-w {
+  margin-right: 0;
+  margin-left: 4px;
+}
+html:where([dir="rtl"])[data-theme] :is(.rl-br, .rl-ord) {
+  border-left-width: 0;
+  border-right-width: 1px;
+  border-left-color: currentcolor;
+  border-right-color: var(--one-border);
+}
+html:where([dir="rtl"])[data-theme] .rl-tr {
+  border-left-width: 0;
+  border-right-width: 1px;
+}
+html:where([dir="rtl"])[data-theme] .btn.rl-pick {
+  text-align: right;
+}
+
+/* Стрелка закрытой ветки смотрит в сторону письма */
+:where([dir="rtl"]) .tw-chev.shut, :where([dir="rtl"]) .cs-sec.closed .cs-chev svg { transform: rotate(90deg) !important; }
+html[dir="rtl"][data-theme] select:not([multiple]) { padding-inline: 8px 28px; background-position: left 0.5rem center; }
+html[dir="rtl"][data-theme] .stchip.has-ic .stchip-lab { padding-inline: 4px 12px; }
+html[dir="rtl"][data-theme] .stchip:has(> .stchip-cnt) .stchip-lab { padding-inline: 12px 0; }
+/* Имя латиницей или кириллицей обрезают с его конца */
+html[dir="rtl"][data-theme] .tree .nm { unicode-bidi: plaintext; text-align: right; }

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Конфигуратор — API",
-    "version": "0.68.0",
+    "version": "0.73.0",
     "description": "Контракт конфигуратора: всё, что интерфейс читает и меняет. Источник истины: встроенный сервер прототипа (api/server.js) и бэкенд отвечают по нему. Договорённости — api/README.md: версии записей (ETag / If-Match, 428, 412), ошибки application/problem+json с машинным code, групповые операции с частичным успехом и idempotencyKey, поток событий SSE. Система может поддерживать не весь контракт: что она умеет — GET /reference → capabilities; остальные операции отвечают 404 NO_ROUTE, неподдержанные виды устройств и настройки — 422 NOT_SUPPORTED. Операции с тегом test-support есть только на тестовом стенде. Форма работает с одним адресом входа, другой — только если этот недоступен. Список операций, откат и память idempotencyKey у каждого адреса свои: после 5xx и смены адреса запись сперва перечитывается. Версия одной записи на разных адресах может отличаться: 412 и перечитывание. У изменений чужого кластера at — время, когда их увидели.",
     "license": {
       "name": "Внутренний документ",
@@ -4073,8 +4073,7 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             },
             "description": "Только этой камеры"
           },
@@ -4329,8 +4328,7 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             },
             "description": "Только этой камеры"
           },
@@ -5782,7 +5780,7 @@
           "units"
         ],
         "summary": "Команда вида без объекта",
-        "description": "Команда с scope kind (ActionDescriptor.scope): объекта ещё нет — определить модель камеры или регистратора, опросить адреса серверов, проверить подключение хранилища до создания. Параметры — по ActionDescriptor.params, ошибка — field /params/…. Вида нет, команды у вида нет или она только объекта (scope без kind) — 404 NOT_FOUND. Право — ActionDescriptor.right, как у команды объекта",
+        "description": "Команда с scope kind (ActionDescriptor.scope): объекта ещё нет — определить модель камеры или регистратора, опросить адреса серверов, проверить подключение хранилища до создания. Параметры — по ActionDescriptor.params, ошибка — field /params/…. Вида нет, команды у вида нет или она только объекта (scope без kind) — 404 NOT_FOUND. Право — ActionDescriptor.right, как у команды объекта. С 0.72.0: команда с execution longRunning — 202 с операцией из одного шага (targetId и kind — код вида); итог — OperationItem.result, когда шаг выполнен. Операцию не откатить (revertible false); retry-failed повторяет шаг. Право и параметры сервер проверяет и до операции (403, 422), и на шаге. Отказ команды на шаге — код шага (fail), params.field — тот же указатель, что у отказа instant-команды",
         "parameters": [
           {
             "name": "kind",
@@ -5819,6 +5817,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/KindActionResult"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Принята (с 0.72.0, execution longRunning)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operation"
                 }
               }
             }
@@ -8958,7 +8966,6 @@
           },
           "serverId": {
             "type": "string",
-            "format": "uuid",
             "description": "Сервер, через который вошла сессия: uid объекта вида server. Исключение этого сервера из домена (POST /units/{uid}/move, parentId null) завершает вход через него: клиент предупреждает об этом и после исключения ведёт администратора на страницу входа (index.html). Нет поля — система не называет сервер сессии. С 0.39.0",
             "x-layer": "vms.server/1"
           }
@@ -9036,13 +9043,12 @@
               },
               "detector": {
                 "type": "string",
-                "format": "uuid",
                 "description": "С 0.18.0. Один детектор: uid объекта профиля vms.detector/1, событие которого ловит правило; нет поля — любой детектор этого вида. С 0.23.0 сервер проверяет при сохранении правила (POST /rules, PUT /rules/{id}): объекта нет или он не детектор, а при цели события из одной камеры — детектор стоит на другой камере — 422 VALIDATION_FAILED, field: match.detector, params.uid. Детектор удалили позже — сервер убирает поле и ставит имя детектора в target.gone",
                 "x-layer": "vms.detector/1"
               }
             },
             "additionalProperties": true,
-            "description": "Уточнение события: объект «поле события → значение», поля — EventDescriptor.params; ключи не только перечисленные: {\"pass\": 3}. Сравнение строгое, по типу значения: \"1\" не равно 1. Поля нет в событии — не совпало. С 0.45.0 значение числового поля — число (равенство) или диапазон {min, max}: граница включена, любая из границ необязательна, min не больше max, пустой объект {} диапазоном не считается. С 0.58.0 диапазон — по признаку matchRange в reference.ruleFeatures: без него включённое правило с диапазоном — 422 NOT_SUPPORTED, params.issue.code rule.featureNotDeclared. Диапазон сравнивается только с числом в поле события: поле события не объявлено числом (integer, number) в EventDescriptor.params события, границы не числа или min больше max — 422 VALIDATION_FAILED, field: match.<поле>, params.reason: range. Поле события не число, а диапазон — не совпало"
+            "description": "Уточнение события: объект «поле события → значение», поля — EventDescriptor.params; ключи не только перечисленные: {\"pass\": 3}. Сравнение строгое, по типу значения: \"1\" не равно 1. Поля нет в событии — не совпало. С 0.45.0 значение числового поля — число (равенство) или диапазон {min, max}: граница включена, любая из границ необязательна, min не больше max, пустой объект {} диапазоном не считается. С 0.58.0 диапазон — по признаку matchRange в reference.ruleFeatures: без него включённое правило с диапазоном — 422 NOT_SUPPORTED, params.issue.code rule.featureNotDeclared. Диапазон сравнивается только с числом в поле события: поле события не объявлено числом (integer, number) в EventDescriptor.params события, границы не числа или min больше max — 422 VALIDATION_FAILED, field: match.<поле>, params.reason: range. С 0.71.0 в диапазоне — необязательный ключ outside: true: совпало число вне [min, max] (граница — внутри, не «вне»); нужна хотя бы одна граница, иначе 422 VALIDATION_FAILED, field: match.<поле>, params.reason: range. Без outside смысл диапазона прежний — «внутри». Диапазон с outside — по признаку matchOutside в reference.ruleFeatures: без него включённое правило — 422 NOT_SUPPORTED, params.issue.code rule.featureNotDeclared, params.issue.params.feature: matchOutside. Поле события не число, а диапазон — не совпало. С 0.73.0 значение строкового поля — ещё и объект {contains: \"<фраза>\"}: слова — каждое {…} фразы (скобок нет — вся фраза без крайних пробелов); совпало, когда каждое слово — подстрока значения события, заглавные и строчные буквы не различаются; значение события не строка — не совпало. Поле события не объявлено строкой в EventDescriptor.params события или в фразе нет слов — 422 VALIDATION_FAILED, field: match.<поле>, params.reason: text. «Содержит» — по признаку matchText в reference.ruleFeatures: без него включённое правило — 422 NOT_SUPPORTED, params.issue.code rule.featureNotDeclared, params.issue.params.feature: matchText"
           }
         },
         "additionalProperties": false,
@@ -9221,7 +9227,6 @@
               },
               "mapId": {
                 "type": "string",
-                "format": "uuid",
                 "description": "С 0.45.0. client.view, view map: карта, которую показать. Нет поля — карту выбирает оператор"
               },
               "monitorNo": {
@@ -9249,17 +9254,14 @@
               },
               "notifier": {
                 "type": "string",
-                "format": "uuid",
                 "description": "С 0.45.0. email: объект вида email (оповещатель), через который уходит письмо. Нет поля — первый объект вида email. Объекта нет или он другого вида — у включённого правила 422 RULE_INVALID, action.noNotifier"
               },
               "exportAgent": {
                 "type": "string",
-                "format": "uuid",
                 "description": "С 0.45.0. email: объект вида export (агент экспорта), который готовит вложение. Нет поля — вложение готовит сервер"
               },
               "attachCameraId": {
                 "type": "string",
-                "format": "uuid",
                 "description": "С 0.45.0. email: камера вложения. Нет поля — камера события"
               },
               "attachArchive": {
@@ -9440,7 +9442,6 @@
               "string",
               "null"
             ],
-            "format": "uuid",
             "description": "Домен, где живёт правило: сервер выбирает его. Цели только из другого домена у включённого правила — 422 VALIDATION_FAILED, field: serverId. null — домен целей. Цели из нескольких доменов — reference.ruleCrossDomainActions"
           },
           "runAsRoleId": {
@@ -9580,8 +9581,7 @@
           "sourceDeviceIds": {
             "type": "array",
             "items": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             },
             "description": "Устройства из событий — для целей fromEvent"
           },
@@ -9609,7 +9609,6 @@
                     "string",
                     "null"
                   ],
-                  "format": "uuid",
                   "description": "uid объекта события"
                 },
                 "at": {
@@ -9675,8 +9674,7 @@
                   "type": [
                     "string",
                     "null"
-                  ],
-                  "format": "uuid"
+                  ]
                 },
                 "action": {
                   "anyOf": [
@@ -9841,7 +9839,6 @@
           },
           "serverId": {
             "type": "string",
-            "format": "uuid",
             "description": "С 0.36.0, необязательно. Сервер области, который видит устройство в своей сети"
           }
         },
@@ -9865,7 +9862,6 @@
         "properties": {
           "domainId": {
             "type": "string",
-            "format": "uuid",
             "description": "Область поиска. Имя поля прежнее; на пути профиля GET /units/{uid}/discovery значение — uid объекта области (тот же uid, что в адресе)"
           },
           "state": {
@@ -9922,7 +9918,6 @@
               "string",
               "null"
             ],
-            "format": "uuid",
             "description": "С 0.36.0, необязательно. Сервер, с которого идёт последний поиск; null — все серверы области"
           },
           "category": {
@@ -9956,7 +9951,6 @@
               "string",
               "null"
             ],
-            "format": "uuid",
             "description": "Сервер области, с которого идёт поиск (у Axxon One — узел). Нет или null — все серверы области"
           },
           "category": {
@@ -10755,8 +10749,7 @@
             "description": "Когда случилось; at — когда записано"
           },
           "deviceId": {
-            "type": "string",
-            "format": "uuid"
+            "type": "string"
           },
           "source": {
             "type": "string",
@@ -10842,7 +10835,6 @@
           },
           "cameraId": {
             "type": "string",
-            "format": "uuid",
             "description": "Камера, про которую запись: сама, родитель единицы, камера источника событий. Заполнено в journal.event: по нему форма судит, чья строка, карточка источника может быть не прочитана"
           },
           "level": {
@@ -11204,10 +11196,12 @@
                 "whenAny",
                 "condAny",
                 "every",
-                "matchRange"
+                "matchRange",
+                "matchOutside",
+                "matchText"
               ]
             },
-            "description": "Что из логики и расписания правила исполняет система: whenAny — Rule.whenLogic: any, condAny — Rule.condLogic: any, every — Rule.runAt.everyMin и randomShift, matchRange (с 0.58.0) — диапазон {min, max} в RuleTrigger.match (и в событии шага waitEvent). Чего нет в списке, того форма не предлагает; включённое правило с этим — 422 NOT_SUPPORTED, params.issue.code rule.featureNotDeclared, params.issue.params.feature. Нет поля — ничего из перечисленного не исполняется"
+            "description": "Что из логики и расписания правила исполняет система: whenAny — Rule.whenLogic: any, condAny — Rule.condLogic: any, every — Rule.runAt.everyMin и randomShift, matchRange (с 0.58.0) — диапазон {min, max} в RuleTrigger.match (и в событии шага waitEvent). matchOutside (с 0.71.0) — диапазон с outside: true («вне диапазона»), только вместе с matchRange. matchText (с 0.73.0) — «содержит» {contains: \"<фраза>\"} у строкового поля в RuleTrigger.match (и в событии шага waitEvent). Чего нет в списке, того форма не предлагает; включённое правило с этим — 422 NOT_SUPPORTED, params.issue.code rule.featureNotDeclared, params.issue.params.feature. Нет поля — ничего из перечисленного не исполняется"
           },
           "ruleStarts": {
             "type": "array",
@@ -11395,7 +11389,9 @@
           "journalSearch",
           "journalAudit",
           "autoRules",
-          "ruleSteps"
+          "ruleSteps",
+          "moveCheckLicense",
+          "moveWaitLink"
         ],
         "description": "Необязательная возможность системы: без неё поле есть в записи, но менять его нельзя (422 NOT_SUPPORTED)",
         "x-enum-descriptions": {
@@ -11429,7 +11425,9 @@
           "journalSearch": "Поиск в журнале (с 0.8.0): у GET /journal параметры q, level, kind, actor, …Not, deviceMatch, around; в записи level и actor. Без неё интерфейс показывает журнал без поиска и фасетов",
           "journalAudit": "Аудит в журнале (с 0.9.0): у каждой записи actor (логин или «система»); каждое изменение через API с ответом 2xx — запись level audit, kind api.<operationId>, с fields.ip, operation, method, path и «было → стало»; в ответе GET /journal — prevCursor и offset. Без неё клиент не ждёт ни автора у каждой записи, ни записей аудита, ни prevCursor",
           "autoRules": "Автоправило записи по движению (с 0.57.0): сервер ведёт его по флагу autoRules=true в POST /operations, POST /units, PATCH /units/{uid} и помечает правило Rule.auto. Без возможности флаг сервер пропускает, и правило записи по движению создаёт клиент сам: шагом createRule (возможность ruleSteps) или POST /rules после операции",
-          "ruleSteps": "Правило шагом операции (с 0.57.0): шаг createRule в POST /operations и OperationItem.rules шагов (created, broken). Без возможности шаг createRule — отказ шага NOT_SUPPORTED, broken шаг не называет, а правило клиент создаёт POST /rules после операции. removed (автоправило) — по возможности autoRules"
+          "ruleSteps": "Правило шагом операции (с 0.57.0): шаг createRule в POST /operations и OperationItem.rules шагов (created, broken). Без возможности шаг createRule — отказ шага NOT_SUPPORTED, broken шаг не называет, а правило клиент создаёт POST /rules после операции. removed (автоправило) — по возможности autoRules",
+          "moveCheckLicense": "Флаг checkLicense шага move (с 0.70.0, запрос владельца 162320Z): сервер принимает флаг и проверяет место в лицензии servers. Без возможности клиент флаг не шлёт: бэкенд с контрактом старше 0.62.0 отвечает на незнакомое поле шага 422, и вся операция не запускается",
+          "moveWaitLink": "Флаг waitLink шага move (с 0.70.0, запрос владельца 162320Z): сервер принимает флаг, и приём сервера без связи ждёт связи. Без возможности клиент флаг не шлёт: сервер без связи принимается сразу, как до 0.62.0"
         }
       },
       "AppSection": {
@@ -11742,8 +11740,7 @@
             "x-layer": "vms"
           },
           "deviceId": {
-            "type": "string",
-            "format": "uuid"
+            "type": "string"
           },
           "online": {
             "type": "boolean",
@@ -11786,7 +11783,6 @@
               "string",
               "null"
             ],
-            "format": "uuid",
             "description": "device.parent: новый родитель"
           },
           "value": {
@@ -11799,7 +11795,6 @@
           },
           "domainId": {
             "type": "string",
-            "format": "uuid",
             "description": "scenario.outcome: домен документа"
           },
           "name": {
@@ -11842,7 +11837,6 @@
           },
           "cameraId": {
             "type": "string",
-            "format": "uuid",
             "description": "edge.gap, edge.fail: камера регистратора, к которой относится пропуск или отказ"
           },
           "from": {
@@ -11898,7 +11892,6 @@
           },
           "deviceId": {
             "type": "string",
-            "format": "uuid",
             "description": "device.found: созданная запись"
           }
         },
@@ -11960,12 +11953,12 @@
           "waitLink": {
             "type": "boolean",
             "default": false,
-            "description": "С 0.62.0. Только у шага move: true — шаг ждёт связи с объектом шага. Объект без связи (Unit.status.link offline) — шаг остаётся в состоянии wait, в OperationItem — waitsFor: link, операция остаётся running. Шаги после него выполняются, операция завершается, только когда ждать больше нечего. Связь появилась — шаг выполняется как обычный перенос, с operation.progress. Отменить ожидание — POST /operations/{operationId}/cancel: шаг — cancel, объект не перенесён. Пока шаг ждёт, объект занят: другие операции и правки получают 409 BUSY. Пауза операции ожидание не снимает. Объект на связи — шаг выполняется сразу. Откат (revert) возвращает объект на прежнее место без флага; повтор отменённой операции (redo) и повтор неудачных шагов (retry-failed) идут с флагом (retry-failed повторяет шаг move, только если у него есть waitLink или checkLicense). Нет поля или false — как до 0.62.0: перенос объекта без связи выполняется сразу. У шага без move — 422 VALIDATION_FAILED на всю операцию, field /items/{i}/waitLink"
+            "description": "С 0.62.0. Только у шага move: true — шаг ждёт связи с объектом шага. Объект без связи (Unit.status.link offline) — шаг остаётся в состоянии wait, в OperationItem — waitsFor: link, операция остаётся running. Шаги после него выполняются, операция завершается, только когда ждать больше нечего. Связь появилась — шаг выполняется как обычный перенос, с operation.progress. Отменить ожидание — POST /operations/{operationId}/cancel: шаг — cancel, объект не перенесён. Пока шаг ждёт, объект занят: другие операции и правки получают 409 BUSY. Пауза операции ожидание не снимает. Объект на связи — шаг выполняется сразу. Откат (revert) возвращает объект на прежнее место без флага; повтор отменённой операции (redo) и повтор неудачных шагов (retry-failed) идут с флагом (retry-failed повторяет шаг move, только если у него есть waitLink или checkLicense). Нет поля или false — как до 0.62.0: перенос объекта без связи выполняется сразу. У шага без move — 422 VALIDATION_FAILED на всю операцию, field /items/{i}/waitLink. С 0.70.0 клиент шлёт флаг, только если система объявила возможность moveWaitLink (capabilities.features)"
           },
           "checkLicense": {
             "type": "boolean",
             "default": false,
-            "description": "С 0.62.0. Только у шага move: true — перед переносом сервер проверяет лицензию домена, куда переходит объект. В 0.62.0 — только функция servers: сервер, которого принимают в домен (сервер вида camera — камера w2c — места сервера не занимает и проверки не проходит). Отказ шага LICENSE_EXCEEDED, объект не перенесён, если места нет: в строке функции домена (GET /licenses?domainId=…: лимит домена, а без лимита — пул ключа) used не меньше total — params {kind, used, total} этой строки; или в пуле ключа (сумма used доменов ключа) used не меньше LicenseKeyFeature.total — params {kind, used, total} пула. total null или у ключа домена нет такой функции — проверки нет. Объект уже занимает функцию в этом домене — проверки нет. Проверка — когда шаг выполняется: шаг с waitLink проверяет лицензию, когда связь появилась; шаги, которые ждут, места не занимают. Откат (revert) лицензию не проверяет; повтор отменённой операции (redo) и повтор неудачных шагов (retry-failed) идут с флагом (retry-failed повторяет шаг move, только если у него есть waitLink или checkLicense). Нет поля или false — как до 0.62.0: лицензию перенос не проверяет. У шага без move — 422 VALIDATION_FAILED на всю операцию, field /items/{i}/checkLicense"
+            "description": "С 0.62.0. Только у шага move: true — перед переносом сервер проверяет лицензию домена, куда переходит объект. В 0.62.0 — только функция servers: сервер, которого принимают в домен (сервер вида camera — камера w2c — места сервера не занимает и проверки не проходит). Отказ шага LICENSE_EXCEEDED, объект не перенесён, если места нет: в строке функции домена (GET /licenses?domainId=…: лимит домена, а без лимита — пул ключа) used не меньше total — params {kind, used, total} этой строки; или в пуле ключа (сумма used доменов ключа) used не меньше LicenseKeyFeature.total — params {kind, used, total} пула. total null или у ключа домена нет такой функции — проверки нет. Объект уже занимает функцию в этом домене — проверки нет. Проверка — когда шаг выполняется: шаг с waitLink проверяет лицензию, когда связь появилась; шаги, которые ждут, места не занимают. Откат (revert) лицензию не проверяет; повтор отменённой операции (redo) и повтор неудачных шагов (retry-failed) идут с флагом (retry-failed повторяет шаг move, только если у него есть waitLink или checkLicense). Нет поля или false — как до 0.62.0: лицензию перенос не проверяет. У шага без move — 422 VALIDATION_FAILED на всю операцию, field /items/{i}/checkLicense. С 0.70.0 клиент шлёт флаг, только если система объявила возможность moveCheckLicense (capabilities.features)"
           }
         }
       },
@@ -12023,8 +12016,7 @@
           },
           "targetId": {
             "type": "string",
-            "format": "uuid",
-            "description": "uid объекта шага"
+            "description": "uid объекта шага. У шага команды вида (с 0.72.0, есть поле kind) объекта нет: здесь код вида"
           },
           "state": {
             "type": "string",
@@ -12053,7 +12045,6 @@
           },
           "createdId": {
             "type": "string",
-            "format": "uuid",
             "description": "Объект, который шаг создал: дочерний шага createUnit, объект одиночного POST /units; у переноса, после которого объекта шага больше нет, — объект, которым он стал (сервер вида camera, принятый в домен, — камера; запись сервера снята)"
           },
           "params": {
@@ -12088,6 +12079,17 @@
               "link"
             ],
             "description": "С 0.62.0, необязательно. Чего ждёт шаг в состоянии wait: link — связи с объектом шага (шаг move с waitLink, объект без связи). Нет поля — шаг ничего не ждёт сверх своей очереди"
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1,
+            "description": "С 0.72.0, необязательно. Шаг — команда вида без объекта (POST /kinds/{kind}/actions/{action} с execution longRunning): код вида, тот же, что в targetId. Нет поля — шаг по uid объекта"
+          },
+          "result": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "С 0.72.0, необязательно. Итог долгой команды вида по ActionDescriptor.result — когда шаг выполнен (state ok): то, что instant-команда вернула бы в KindActionResult.result. У шагов по uid поля нет"
           }
         }
       },
@@ -12372,8 +12374,7 @@
           "done": {
             "type": "array",
             "items": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             }
           },
           "failed": {
@@ -12387,8 +12388,7 @@
               ],
               "properties": {
                 "id": {
-                  "type": "string",
-                  "format": "uuid"
+                  "type": "string"
                 },
                 "code": {
                   "$ref": "#/components/schemas/ProblemCode"
@@ -12548,7 +12548,6 @@
               "string",
               "null"
             ],
-            "format": "uuid",
             "description": "Домен, где живёт правило: сервер выбирает его. Цели только из другого домена у включённого правила — 422 VALIDATION_FAILED, field: serverId. null — домен целей. Цели из нескольких доменов — reference.ruleCrossDomainActions"
           },
           "runAsRoleId": {
@@ -12882,7 +12881,6 @@
                 },
                 "serverId": {
                   "type": "string",
-                  "format": "uuid",
                   "description": "Сервер этого кластера, если он виден"
                 },
                 "roleId": {
@@ -12937,8 +12935,7 @@
                   "description": "Код области из каталога reference.ruleTargets.areas; нет поля — объект. Что входит в область — reference.ruleTargets.areaLayouts"
                 },
                 "uid": {
-                  "type": "string",
-                  "format": "uuid"
+                  "type": "string"
                 }
               }
             }
@@ -12946,8 +12943,7 @@
           "exclude": {
             "type": "array",
             "items": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             },
             "description": "uid объектов, исключённых из областей include"
           },
@@ -13373,7 +13369,6 @@
               "string",
               "null"
             ],
-            "format": "uuid",
             "description": "Домен, где живёт правило: сервер выбирает его. Цели только из другого домена у включённого правила — 422 VALIDATION_FAILED, field: serverId. null — домен целей. Цели из нескольких доменов — reference.ruleCrossDomainActions"
           },
           "runAsRoleId": {
@@ -13602,7 +13597,6 @@
               "string",
               "null"
             ],
-            "format": "uuid",
             "description": "Домен, где живёт правило: сервер выбирает его. Цели только из другого домена у включённого правила — 422 VALIDATION_FAILED, field: serverId. null — домен целей. Цели из нескольких доменов — reference.ruleCrossDomainActions"
           },
           "runAsRoleId": {
@@ -13941,7 +13935,6 @@
                     "string",
                     "null"
                   ],
-                  "format": "uuid",
                   "description": "uid объекта события"
                 }
               },
@@ -15158,8 +15151,7 @@
           "ids": {
             "type": "array",
             "items": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             },
             "description": "found: отобранные Unit.uid объектов любых видов по имени, без повторов, не больше reference.limits.selectMax. Отбирает бэкенд по объектам и описаниям видов, не модель. Отобрано больше и условия выражаются фильтром GET /units — filter вместо ids; не выражаются — первые и truncated. Найдено 0 — пустой массив"
           },
@@ -15419,7 +15411,6 @@
           },
           "deviceId": {
             "type": "string",
-            "format": "uuid",
             "description": "Камера со встроенным хранилищем или камера регистратора с ним"
           },
           "detectorKind": {
@@ -15447,7 +15438,6 @@
               "string",
               "null"
             ],
-            "format": "uuid",
             "description": "Архив этой камеры для найденного: обязателен при keep: hits"
           },
           "preSec": {
@@ -15531,8 +15521,7 @@
         "description": "Новый обход. Умолчания: start now, keep none, 5, 5 и 30 с, включён",
         "properties": {
           "deviceId": {
-            "type": "string",
-            "format": "uuid"
+            "type": "string"
           },
           "detectorKind": {
             "type": "string"
@@ -15558,7 +15547,6 @@
               "string",
               "null"
             ],
-            "format": "uuid",
             "description": "Архив этой камеры для найденного: обязателен при keep: hits"
           },
           "preSec": {
@@ -15640,7 +15628,6 @@
               "string",
               "null"
             ],
-            "format": "uuid",
             "description": "Архив этой камеры для найденного: обязателен при keep: hits"
           },
           "preSec": {
@@ -15764,12 +15751,10 @@
             "format": "uuid"
           },
           "deviceId": {
-            "type": "string",
-            "format": "uuid"
+            "type": "string"
           },
           "archiveId": {
             "type": "string",
-            "format": "uuid",
             "description": "Архив этой камеры: чью запись смотреть"
           },
           "detectorKind": {
@@ -15853,12 +15838,10 @@
         "description": "Новый скан",
         "properties": {
           "deviceId": {
-            "type": "string",
-            "format": "uuid"
+            "type": "string"
           },
           "archiveId": {
             "type": "string",
-            "format": "uuid",
             "description": "Архив этой камеры: чью запись смотреть"
           },
           "detectorKind": {
@@ -16782,8 +16765,7 @@
         ],
         "properties": {
           "deviceId": {
-            "type": "string",
-            "format": "uuid"
+            "type": "string"
           },
           "kind": {
             "type": "string",
@@ -16801,8 +16783,7 @@
         ],
         "properties": {
           "deviceId": {
-            "type": "string",
-            "format": "uuid"
+            "type": "string"
           },
           "action": {
             "type": "string",
@@ -17034,14 +17015,12 @@
               "string",
               "null"
             ],
-            "format": "uuid",
             "description": "Основной приёмник. null снимает назначение, copies тогда пусто"
           },
           "copies": {
             "type": "array",
             "items": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             },
             "description": "Дополнительные приёмники, без основного, порядок значимый. Копия — это кластер: на кластер один сервер. Повтор, несуществующий сервер, два сервера одного кластера, сервер кластера основного приёмника — 422 VALIDATION_FAILED, field: copies. Пусто — копий нет"
           }
@@ -17382,8 +17361,7 @@
             "description": "Ключ {камера}-{from}-{to}"
           },
           "deviceId": {
-            "type": "string",
-            "format": "uuid"
+            "type": "string"
           },
           "from": {
             "type": "string",
@@ -17534,8 +17512,7 @@
             "type": "string"
           },
           "deviceId": {
-            "type": "string",
-            "format": "uuid"
+            "type": "string"
           },
           "note": {
             "type": "string"
@@ -19042,7 +19019,7 @@
               "instant",
               "longRunning"
             ],
-            "description": "instant — ответ 200 с result; longRunning — 202 с операцией (/operations)"
+            "description": "instant — ответ 200 с result; longRunning — 202 с операцией (/operations). С 0.72.0 и у команды вида (scope ∋ kind): её итог — в OperationItem.result шага"
           },
           "scope": {
             "type": "array",
@@ -19057,7 +19034,7 @@
             "default": [
               "unit"
             ],
-            "description": "Кому дают команду: unit — объекту (POST /units/{uid}/actions/{id}), kind — виду без объекта (POST /kinds/{kind}/actions/{id}). Нет поля — [unit]. Команда вида — только instant: итог сразу, объекта в ответе нет; параметры несут то, что иначе дал бы объект (адрес устройства, том хранилища). Команду вида на адресе объекта и команду объекта на адресе вида сервер не выполняет — 404"
+            "description": "Кому дают команду: unit — объекту (POST /units/{uid}/actions/{id}), kind — виду без объекта (POST /kinds/{kind}/actions/{id}). Нет поля — [unit]. Команда вида: instant — итог сразу, объекта в ответе нет; longRunning (с 0.72.0) — 202 с операцией из одного шага, итог — в OperationItem.result; параметры несут то, что иначе дал бы объект (адрес устройства, том хранилища). Команду вида на адресе объекта и команду объекта на адресе вида сервер не выполняет — 404"
           },
           "params": {
             "$ref": "#/components/schemas/JsonSchema"
@@ -19661,7 +19638,8 @@
         "description": "Объект любого вида. properties — по схеме вида (UnitKind.schema); секреты в ответе не приходят",
         "properties": {
           "uid": {
-            "type": "string"
+            "type": "string",
+            "description": "Ключ объекта. С 0.69.0 — не обязательно UUID: строка до 512 знаков из латинских букв, цифр, «-» и «_». Одна на всю систему, у объекта не меняется и после удаления другому объекту не достаётся. Клиент её не разбирает"
           },
           "kind": {
             "type": "string"
@@ -20479,8 +20457,7 @@
               ],
               "properties": {
                 "cameraId": {
-                  "type": "string",
-                  "format": "uuid"
+                  "type": "string"
                 },
                 "state": {
                   "type": "string",
@@ -20534,7 +20511,6 @@
         "properties": {
           "cameraId": {
             "type": "string",
-            "format": "uuid",
             "description": "Только в общем списке хранилища регистратора"
           },
           "from": {

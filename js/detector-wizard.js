@@ -461,7 +461,7 @@ function dcTrigs(plan,tpl){
 }
 function dcRuleWhen(g){return{sub:g.sub||"det",kind:g.kind,ref:refMake([...g.cams],[]),match:{...g.match}}}
 function dcRuleCands(gs){
-  return rules.filter(r=>r.start==="event"&&gs.some(g=>r.when.some(t=>t.sub===(g.sub||"det")&&t.kind===g.kind&&matchKey(t.match)===matchKey(g.match))));
+  return rulesApplied().filter(r=>r.start==="event"&&gs.some(g=>r.when.some(t=>t.sub===(g.sub||"det")&&t.kind===g.kind&&matchKey(t.match)===matchKey(g.match))));
 }
 // Виды, которых в выбранном правиле нет: их камеры в него не встанут
 function dcPickMiss(gs,id){
@@ -965,7 +965,7 @@ import {liveFrameHtml,liveSync} from "./video.js";
 import {ACT_ADD,actDeclared,ACTION_KINDS,actionKind,actionLabel,addBarHtml,condRowHtml,ctlKind,detTrig,matchKey,
   refMake,refParts,rnw,rnwSet,RULE_NEW_STEPS,RULE_STARTS,ruleActAdd,ruleArchOpts,ruleClone,ruleDiffLive,ruleEdit,
   ruleFieldShown,ruleGoRule,ruleHasEnds,ruleIssues,ruleNewAct,ruleNewRender,ruleNewReturn,ruleNewStartDef,ruleNow,
-  ruleRefField,ruleSrcOk,srcDeclared,thenListHtml,triggerKind,triggerLabel} from "./rules.js";
+  ruleRefField,rulesApplied,ruleSrcOk,srcDeclared,thenListHtml,triggerKind,triggerLabel} from "./rules.js";
 import {ACC_ME,accData,accRole,accUG,accUser} from "./access-roles.js";
 import {ACC_CG,ACC_CT,ACC_IMP,ACC_UD,ACC_WZ,accCat,accCg,accCgRender,accCgSet,accCt,accCtRender,accCtSet,accDrawer,
   accDrawerClose,accDrawerOpen,accIm,accImpRender,accImSet,accUd,accUdRender,accUdSet,accUgd,accUgdSet,accUgPaint,

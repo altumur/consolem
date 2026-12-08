@@ -1,0 +1,201 @@
+import { useEffect, useState } from "react";
+import { createRule, putSchedule } from "../../core/api/gen/contract";
+import type { Rule, RuleContent } from "../../core/api/gen/contract.schemas";
+import { ifMatch } from "../../core/api/request";
+import { useT } from "../../core/i18n/I18n";
+import { nav } from "../../core/nav/nav";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSystem } from "../../core/kinds/SystemProvider";
+import { toast } from "../../ui/toasts";
+import { TestDialog } from "./dialogs/TestDialog";
+import { ConfigTab } from "./editor/ConfigTab";
+import { RuleFoot } from "./editor/RuleFoot";
+import { useSave } from "./editor/useSave";
+import { emptyRule } from "./model";
+import { PageHead } from "./parts";
+import { Problems } from "./Problems";
+import { useProblems } from "./ruleIssue";
+import { RuleIcon } from "./RuleRow";
+import { meQuery } from "../../core/kinds/queries";
+import { useAutoName } from "./autoName";
+import { FiresTab } from "./FiresTab";
+import { HistoryTab } from "./HistoryTab";
+import { NewActions } from "./NewActions";
+import { PassportTab, ruleServersQuery } from "./PassportTab";
+import { rulesQuery } from "../../core/rules";
+import { schedulesQuery } from "../../core/schedules";
+import { SCHEDULE_KEYS, useAct } from "./queries";
+import { writeOf } from "./schedule/math";
+import { Summary } from "./RulePage";
+import { forUnit, startWith, useTemplates } from "./templates";
+import { pageOption, pagePlace } from "../../core/nav/rulesPage";
+import { useRuleActions } from "./useRuleActions";
+import { dropDraft, view } from "./view";
+import { useRuleWords } from "./words";
+
+interface Props {
+  start: RuleContent["start"];
+  template: string;
+  /** Правило, которое дублируют */
+  copy: RuleContent | undefined;
+  /** Объект, из карточки которого завели правило */
+  unit: string | undefined;
+}
+/** Новое правило: черновик, на сервере появится по «Применить». */
+export function NewRulePage({ start, template, copy, unit }: Props) {
+  const t = useT();
+  const client = useQueryClient();
+  const { kinds } = useSystem();
+  const templates = useTemplates();
+  const me = useQuery(meQuery).data?.login ?? "";
+  const server = useQuery(ruleServersQuery).data?.[0]?.uid ?? null;
+  const [blank] = useState(() => ({ ...emptyRule(start, t("rules.newName")), enabled: true }));
+  const option = pageOption({ type: "new", start, from: template, ...(unit !== undefined && { unit }) });
+  // Черновик ждал, пока смотрели другие страницы
+  const [kept] = useState(() => {
+    const was = view.getState().kept;
+    return was?.option === option ? was : null;
+  });
+  const [edited, setEdited] = useState<RuleContent>(() => {
+    if (kept) return kept.content;
+    if (copy) return { ...copy, name: t("rules.copyName", { name: copy.name }), owner: "", ...OFF };
+    const tpl = templates.find((x) => x.id === template);
+    const first = blank.runAt ? { ...blank, runAt: MONDAY } : blank;
+    if (tpl) return forUnit({ ...first, name: tpl.name, ...tpl.content }, unit);
+    return unit ? { ...first, ...startWith(template, kinds, unit) } : first;
+  });
+  // Имя правила с нуля складывается само, пока его не набрали
+  const [auto, setAuto] = useState(kept?.auto ?? (!copy && !templates.some((x) => x.id === template)));
+  const words = useRuleWords([edited]);
+  const autoName = useAutoName(words);
+  const content: RuleContent = {
+    ...edited,
+    name: auto ? autoName(edited) : edited.name,
+    owner: edited.owner || me,
+    serverId: edited.serverId ?? server,
+  };
+  const [tab, setTab] = useState<(typeof TABS)[number]>("cfg");
+  const [plan, setPlan] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const { save, error, clearError } = useSave();
+  const act = useAct();
+  const { undoCreate } = useRuleActions();
+  const edit = (next: RuleContent) => {
+    clearError();
+    if (next.name !== content.name) setAuto(false);
+    setEdited(next);
+  };
+  // Расписания «только здесь» завели раньше правила: теперь у них есть владелец
+  const ownSchedules = async ({ id, conditions }: Rule) => {
+    const mine = view.getState().ownSchedules.filter((s) => conditions.some((c) => c.scheduleId === s));
+    for (const s of client.getQueryData(schedulesQuery.queryKey) ?? [])
+      if (mine.includes(s.id))
+        await act(SCHEDULE_KEYS, () =>
+          putSchedule(s.id, { ...writeOf(s), owner: { kind: "rule", id } }, ifMatch(s.version)),
+        );
+  };
+  const submit = async () => {
+    const saved = await save(() => createRule(content));
+    setPlan(false);
+    if (!saved) return;
+    client.setQueryData(rulesQuery.queryKey, (list) => list && [...list.filter((r) => r.id !== saved.id), saved]);
+    await ownSchedules(saved);
+    dropDraft();
+    nav.getState().go(pagePlace({ type: "rule", id: saved.id }));
+    toast(t("rules.created", { name: saved.name }), {
+      label: t("common.undo"),
+      run: () => void undoCreate(saved.id),
+    });
+  };
+  const check = useProblems(words, [content]);
+  const problems = check.of(content, null);
+  const [at] = useState(() => new Date().toISOString());
+  const rule = draftRule(content, me, at);
+  const draft = JSON.stringify(rule);
+  useEffect(() => {
+    view.setState({ draft: { id: null, option, rule: JSON.parse(draft) as Rule } });
+  }, [draft, option]);
+  useEffect(() => view.setState({ kept: { option, content: edited, auto } }), [option, edited, auto]);
+  const drop = () => {
+    const last = client.getQueryData(rulesQuery.queryKey)?.at(-1);
+    dropDraft();
+    nav.getState().go(pagePlace(last ? { type: "rule", id: last.id } : { type: "overview" }));
+  };
+  return (
+    <>
+      <PageHead
+        title={
+          <span className="rl-h1" title={content.name}>
+            <RuleIcon rule={rule} issues={problems} size={14} /> {content.name}
+          </span>
+        }
+        sub={<Summary text={words.summary(content)} full={words.summary(content, true)} />}
+        actions={<NewActions broken={problems.length > 0} onTest={() => setTesting(true)} onDelete={drop} />}
+      >
+        <div className="tabs" role="tablist">
+          {TABS.map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={id === tab}
+              className={id === tab ? "tab on" : "tab"}
+              onClick={() => setTab(id)}
+            >
+              {t(`rules.tab.${id}`)}
+              {(id === "runs" || id === "hist") && (
+                <>
+                  {" "}
+                  <span className="acc-tabcnt">0</span>
+                </>
+              )}
+            </button>
+          ))}
+        </div>
+      </PageHead>
+      <div className="sc">
+        <Problems list={problems} />
+        {error?.place === "rule" && (
+          <div className="nt err" role="alert">
+            {error.text}
+          </div>
+        )}
+        {tab === "cfg" && <ConfigTab content={content} rule={null} words={words} error={error} onChange={edit} />}
+        {tab === "runs" && <FiresTab rule={rule} fires={[]} words={words} whyNot={null} />}
+        {tab === "pass" && <PassportTab content={content} rule={rule} error={error} onChange={edit} />}
+        {tab === "hist" && <HistoryTab name={content.name} versions={[]} whyNot={undefined} onRestore={null} />}
+      </div>
+      <RuleFoot
+        was={{ ...blank, enabled: false, runAt: null, owner: content.owner, serverId: content.serverId }}
+        content={content}
+        words={words}
+        problems={problems}
+        crosses={check.crosses(content)}
+        open={plan}
+        onOpen={setPlan}
+        onReset={drop}
+        onApply={submit}
+        creating
+      />
+      {testing && <TestDialog ruleId={null} content={content} drafted fires={[]} onClose={() => setTesting(false)} />}
+    </>
+  );
+}
+
+const TABS = ["cfg", "runs", "pass", "hist"] as const;
+const MONDAY = { days: [1], time: "10:00" };
+// Копия правила сама не запускается, пока его не включат
+const OFF = { enabled: false, logOnly: false, logOnlySince: null };
+
+/** Черновик как правило: его показывают значок, список слева и вкладки. */
+const draftRule = (content: RuleContent, by: string, at: string): Rule => ({
+  ...content,
+  id: "",
+  version: "",
+  order: 0,
+  mute: null,
+  createdAt: at,
+  changedAt: at,
+  createdBy: by,
+  changedBy: by,
+});

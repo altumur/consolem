@@ -1,0 +1,220 @@
+import type { RuleContent, RuleStep, RuleTarget } from "../../../core/api/gen/contract.schemas";
+import { asFields } from "../../../form/schema";
+import { actionFields, eventOf, MAIN_VARS, systemKey } from "../catalog";
+import {
+  allSteps,
+  DEPTH_MAX,
+  hasBranches,
+  isControl,
+  isEmptyTarget,
+  isUnitStep,
+  type ControlStep,
+  type SystemStep,
+  type UnitStep,
+} from "../model";
+import { isUntil, STEPS } from "../stepTable";
+import { first } from "./catalog";
+import { isBlank, targetProblem, within, type Tools } from "./tools";
+
+type Values = Readonly<Record<string, unknown>>;
+type Action = UnitStep | SystemStep;
+const LEVELS_MAX = 5;
+const RANGES: Readonly<Record<string, readonly [number, number]>> = {
+  preSec: [0, 3600],
+  fps: [1, 120],
+  speed: [1, 100],
+  holdSec: [0, 86_400],
+};
+
+interface Placed {
+  step: RuleStep;
+  depth: number;
+  /** Проверки, в ветках которых лежит шаг */
+  checks: readonly string[];
+}
+const placed = (steps: readonly RuleStep[], depth = 0, checks: readonly string[] = []): Placed[] =>
+  steps.flatMap((step) => {
+    const inner = isControl(step) && step.control === "check" ? [...checks, step.what] : checks;
+    const branches = hasBranches(step) ? placed([...step.yes, ...step.no], depth + 1, inner) : [];
+    return [{ step, depth, checks }, ...branches];
+  });
+
+const keyOf = (s: Action) => (isUnitStep(s) ? s.action : systemKey(s));
+const valuesOf = (s: Action): Values => (isUnitStep(s) ? s.params : { ...s });
+export const stepName = (s: Action, { word, words }: Pick<Tools, "word" | "words">) =>
+  word(`rules.step.${keyOf(s)}`, words.actionHead(s));
+
+export function stepsProblem(c: RuleContent, self: string | null, tools: Tools): string {
+  if (allSteps(c.steps).every(isControl)) return tools.t("rules.bad.noAction");
+  return first(placed(c.steps), ({ step, depth, checks }) => {
+    if (depth > DEPTH_MAX) return tools.t("rules.bad.deep");
+    return isControl(step) ? controlProblem(c, step, checks, tools) : actionProblem(c, step, self, checks, tools);
+  });
+}
+
+/** «Устройство из события», а события от такого устройства нет */
+const noSource = (c: RuleContent, target: RuleTarget | null, own: readonly string[], { words }: Tools) =>
+  !!target?.fromEvent &&
+  !(c.start === "event" && c.triggers.some((x) => words.eventKinds(x).some((k) => own.includes(k))));
+const hasEnd = (c: RuleContent, { words }: Tools) =>
+  c.start === "event" && c.triggers.some((x) => eventOf(words.events, x)?.event.ends);
+
+/** Первая подстановка {имя}, которой здесь нет */
+function unknownVar(value: unknown, checks: readonly string[], { reference }: Tools): string | undefined {
+  const vars = reference?.templateVars;
+  if (!vars || typeof value !== "string") return undefined;
+  const known = (name: string) =>
+    MAIN_VARS.test(name) ||
+    vars.some((v) => v.name === name && (!v.checks || v.checks.some((x) => checks.includes(x))));
+  return [...value.matchAll(/\{([^{}]+)\}/g)].flatMap((m) => m[1] ?? []).find((x) => !known(x.split("@")[0] ?? ""));
+}
+
+function controlProblem(c: RuleContent, s: ControlStep, checks: readonly string[], tools: Tools): string {
+  const { t, words, roles } = tools;
+  const name = t(`rules.ctl.${s.control}`);
+  // Пока роли не прочитаны, судить не о чем
+  const isRole = (id: string | null) => (roles.length ? roles.some((r) => r.id === id) : id !== null);
+  switch (s.control) {
+    case "waitEvent": {
+      const { event } = s;
+      const problem = targetProblem(tools, name, event.target, words.eventKinds(event)) || words.fields.problem(event);
+      if (problem) return problem;
+      break;
+    }
+    case "ask": {
+      if (!s.text.trim()) return t("rules.bad.text", { name });
+      const unknown = unknownVar(s.text, checks, tools);
+      if (unknown !== undefined) return t("rules.bad.var", { var: unknown, name });
+      if (!isRole(s.roleId)) return t("rules.bad.role", { name });
+      break;
+    }
+    case "escalate":
+      if (!s.levels.length) return t("rules.bad.noLevels", { name });
+      if (s.levels.length > LEVELS_MAX) return t("rules.bad.levels", { name, max: LEVELS_MAX });
+      if (s.levels.some((l) => !isRole(l.roleId))) return t("rules.bad.levelRole", { name });
+      if (s.levels.slice(0, -1).some((l) => !within(l.waitMin, 1, 120))) return t("rules.bad.wait", { name });
+      return s.stop === "reset" && !hasEnd(c, tools) ? t("rules.bad.noEnd", { name }) : "";
+    case "check":
+      return checkProblem(c, s, name, tools);
+  }
+  return "sec" in s && !within(s.sec, 1, 3600) ? t("rules.bad.sec", { name }) : "";
+}
+function checkProblem(
+  c: RuleContent,
+  s: Extract<ControlStep, { control: "check" }>,
+  name: string,
+  tools: Tools,
+): string {
+  const { t, text, words, reference } = tools;
+  const own = words.checkKinds(s.what);
+  if (isEmptyTarget(s.target)) return t("rules.bad.unit", { name });
+  if (noSource(c, s.target, own, tools)) return t("rules.bad.source", { name });
+  const check = reference?.ruleChecks.find((x) => x.what === s.what);
+  const problem = targetProblem(tools, name, s.target, own);
+  if (problem) return problem;
+  if (check?.depth && !within(s.depthSec, 1, 86_400)) return t("rules.bad.depth", { name });
+  return first(check?.fields ?? [], (f) => {
+    const v = s.params?.[f.id];
+    const schema = asFields(f.schema);
+    if (isBlank(v)) return f.optional ? "" : t("rules.bad.param", { name, field: text(schema["x-label"]) || f.id });
+    const ref = schema["x-ref"];
+    if (!ref || typeof v !== "string" || !words.missing.has(v)) return "";
+    return t(ref.implements?.includes("vms.archive/1") ? "rules.bad.archiveGone" : "rules.bad.objectGone", { name });
+  });
+}
+
+/** Подпись первого незаполненного поля */
+function emptyField(s: Action, { kinds, reference, text, word, words }: Tools): string {
+  const key = keyOf(s);
+  const values = valuesOf(s);
+  const known = STEPS[key];
+  if (known) {
+    const id = known.fields.find((f) => !f.optional && (f.on?.(values) ?? true) && isBlank(values[f.id]))?.id;
+    return id === undefined ? "" : word(`rules.param.${key}.${id}`, word(`rules.param.${id}`, id));
+  }
+  if (isUnitStep(s)) {
+    const { fields, required } = actionFields(kinds, s.action, words.targetKind(s.target), values);
+    const id = required.find((x) => isBlank(values[x]));
+    const label = fields.find(([x]) => x === id)?.[1]["x-label"];
+    return id === undefined ? "" : label ? text(label) : id;
+  }
+  const declared = reference?.ruleActions.find((a) => systemKey(a) === key);
+  return declared?.fields.find((f) => !f.optional && isBlank(values[f.id]))?.id ?? "";
+}
+function rangeProblem(s: UnitStep, name: string, { t, word }: Tools): string {
+  const fields = STEPS[s.action]?.fields ?? [];
+  return first(Object.entries(RANGES), ([id, [min, max]]) => {
+    const v = s.params[id];
+    if (!fields.some((f) => f.id === id) || isBlank(v) || within(v, min, max)) return "";
+    const field = word(`rules.param.${s.action}.${id}`, word(`rules.param.${id}`, id));
+    return t("rules.bad.range", { name, field, min, max });
+  });
+}
+/** «Забрать записи из другого хранилища»: свой редактор — свои слова */
+function copyProblem({ params, target }: UnitStep, name: string, { t }: Tools): string {
+  if (!params["sourceId"]) return t("rules.bad.copyFrom", { name });
+  if (isEmptyTarget(target)) return t("rules.bad.copyTo", { name });
+  const cameras = params["cameraIds"];
+  return Array.isArray(cameras) && !cameras.length ? t("rules.bad.copyCameras", { name }) : "";
+}
+function recordProblem(c: RuleContent, { params: p }: UnitStep, name: string, tools: Tools): string {
+  const { t, text, words } = tools;
+  const { duration, minutes } = p;
+  const ends = (Array.isArray(p["endEvents"]) ? p["endEvents"] : []) as { event: string; deviceId?: string }[];
+  if (duration === "endEvent" && !ends.length) return t("rules.bad.ends");
+  if (isUntil(duration))
+    for (const e of ends) {
+      const option = eventOf(words.events, e);
+      // Камеры у такого события не бывает: «камера шага» ему не подходит
+      if (option && !e.deviceId && !option.kinds.some((k) => words.noun([k]) === "camera"))
+        return t("rules.bad.endObject", { event: text(option.event.label) });
+    }
+  if ((duration === "min" || duration === "minOrEvent") && !(Number(minutes) > 0))
+    return t("rules.bad.minutes", { name });
+  return duration === "event" && !hasEnd(c, tools) ? t("rules.bad.recordEnd") : "";
+}
+function actionProblem(
+  c: RuleContent,
+  s: Action,
+  self: string | null,
+  checks: readonly string[],
+  tools: Tools,
+): string {
+  const { t, words } = tools;
+  const name = stepName(s, tools);
+  const copy = isUnitStep(s) && s.action === "replicateFrom" ? copyProblem(s, name, tools) : "";
+  if (copy) return copy;
+  if (isUnitStep(s) && isEmptyTarget(s.target)) return t("rules.bad.unit", { name });
+  const field = emptyField(s, tools);
+  if (field) return t("rules.bad.field", { name, field });
+  const problem = isUnitStep(s) ? unitProblem(c, s, name, tools) : systemProblem(s, self, tools);
+  if (problem) return problem;
+  const templates = STEPS[keyOf(s)]?.fields.filter((f) => f.type === "template") ?? [];
+  return first(templates, (f) => {
+    const unknown = unknownVar(valuesOf(s)[f.id], checks, tools);
+    return unknown === undefined ? "" : t("rules.bad.var", { var: unknown, name: words.actionHead(s) });
+  });
+}
+function unitProblem(c: RuleContent, s: UnitStep, name: string, tools: Tools): string {
+  const { t, words } = tools;
+  const { params: p } = s;
+  const own = words.actionKinds(s.action);
+  const problem = rangeProblem(s, name, tools) || targetProblem(tools, name, s.target, own);
+  if (problem) return problem;
+  if (noSource(c, s.target, own, tools)) return t("rules.bad.source", { name });
+  if (s.action === "record") return recordProblem(c, s, name, tools);
+  if (s.action === "detect" && !within(p["minutes"], 1, 1440)) return t("rules.bad.detect", { name });
+  if (s.action === "scan" && !Number(p["beforeSec"] ?? 60) && !Number(p["afterSec"] ?? 60))
+    return t("rules.bad.scan", { name });
+  return "";
+}
+function systemProblem(s: SystemStep, self: string | null, { t, notifiers, rules, words }: Tools): string {
+  const key = systemKey(s);
+  if (key === "ntf.email" && notifiers && !(s.notifier ? notifiers.includes(s.notifier) : notifiers.length))
+    return t("rules.bad.notifier", { name: words.actionHead(s) });
+  if (key !== "rule.runrule") return "";
+  if (s.ruleId === self) return t("rules.issue.chain.self");
+  const run = rules.find((r) => r.id === s.ruleId);
+  if (!run) return t("rules.bad.runGone");
+  return run.allowChain ? "" : t("rules.bad.chain", { name: run.name });
+}

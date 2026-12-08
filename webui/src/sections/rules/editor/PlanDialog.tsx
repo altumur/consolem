@@ -1,0 +1,117 @@
+import { useState } from "react";
+import type { RuleContent } from "../../../core/api/gen/contract.schemas";
+import { useT } from "../../../core/i18n/I18n";
+import { useSystem } from "../../../core/kinds/SystemProvider";
+import { Button } from "../../../ui/Button";
+import { Dialog } from "../../../ui/Dialog";
+import { Icon } from "../../../ui/Icon";
+import type { Change } from "../changes";
+import { ChangeTable } from "../ChangeTable";
+import { allSteps, isControl, modeOf } from "../model";
+import { same } from "../rebase";
+import { usePage } from "../view";
+import { widest, wideSteps } from "../wide";
+import type { RuleWords } from "../words";
+
+interface Props {
+  /** null — правило новое */
+  was: RuleContent | null;
+  content: RuleContent;
+  changes: readonly Change[];
+  words: RuleWords;
+  problems: readonly string[];
+  /** Цели из нескольких доменов: для этого есть сценарий между камерами */
+  crosses: boolean;
+  onClose: () => void;
+  onApply: () => Promise<void>;
+}
+/** План: что изменится и на что смотреть. */
+export function PlanDialog({ was, content, changes, words, problems, crosses, onClose, onApply }: Props) {
+  const t = useT();
+  const { can } = useSystem();
+  const { open } = usePage();
+  const [sure, setSure] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const n = changes.length;
+  const mode = modeOf(content);
+  const toWork = mode === "work" && (!was || modeOf(was) !== "work");
+  const error = problems.join("; ");
+  const block = error !== "" && content.enabled;
+  // Галочка — за новое или изменённое широкое действие и за переход в «Работает»
+  const wide = mode === "work" ? wideSteps(content, words) : [];
+  const asked = wide.filter((x) => toWork || !was || !allSteps(was.steps).some((s) => same(s, x.step)));
+  const top = widest(asked);
+  const apply = async () => {
+    setBusy(true);
+    await onApply();
+    setBusy(false);
+  };
+  return (
+    <Dialog
+      wide
+      title={t("rules.plan", { name: content.name, n })}
+      onClose={onClose}
+      foot={
+        <>
+          <Button onClick={onClose}>{t("common.back")}</Button>
+          <Button primary busy={busy} disabled={block || (!!top && !sure)} onClick={() => void apply()}>
+            {t("rules.apply", { n })}
+          </Button>
+        </>
+      }
+    >
+      <ChangeTable changes={changes} before={t("rules.plan.was")} after={t("rules.plan.now")} />
+      {error && (
+        <div className="nt bk-warn">
+          {crosses && can("getScenarios") && (
+            <>
+              <button
+                type="button"
+                className="lk lk-act"
+                onClick={() => {
+                  onClose();
+                  open({ type: "between" });
+                }}
+              >
+                {t("rules.plan.between")}
+              </button>{" "}
+            </>
+          )}
+          <Icon name="triangle-alert" /> {t(content.enabled ? "rules.plan.errOn" : "rules.plan.errOff")}: {error}
+        </div>
+      )}
+      {was && modeOf(was) === "watch" && mode === "work" && (
+        <Warn
+          text={t("rules.plan.live", {
+            list:
+              allSteps(content.steps)
+                .filter((s) => !isControl(s))
+                .map((s) => words.step(s, { content }))
+                .join("; ") || "—",
+          })}
+        />
+      )}
+      {wide.map((x, i) => (
+        <Warn key={i} text={t("rules.plan.wide", { name: words.stepBare(x.step), what: x.what })} />
+      ))}
+      {top && (
+        <label className="rl-opt" style={{ marginTop: 10 }}>
+          <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} />
+          <span>{t("rules.plan.wideOk", { what: top.what })}</span>
+        </label>
+      )}
+      <p className="sub" style={{ marginBlock: "10px 0" }}>
+        {t(was ? `rules.plan.${mode}` : NEW[mode])}
+      </p>
+    </Dialog>
+  );
+}
+const NEW = { off: "rules.plan.newOff", watch: "rules.plan.newWatch", work: "rules.plan.newWork" } as const;
+
+export function Warn({ text }: { text: string }) {
+  return (
+    <div className="nt bk-warn" role="alert">
+      <Icon name="triangle-alert" /> {text}
+    </div>
+  );
+}

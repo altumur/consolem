@@ -1259,6 +1259,43 @@
     assert.eq(bad.body.field, "/params/ip", "указатель на параметр");
   }, { needs: ["runKindAction", "kind:camera", "kind:server", "kind:ipsrv", "kind:relay"] });
 
+  // Запрос w2c 134653Z, п. 7: команда вида может быть долгой. Набор стенда объявляет findVolumes с execution longRunning
+  // (fixturePatch только на этот тест): ответ 202, шаг с кодом вида, итог — в OperationItem.result, тот же, что у instant
+  test("Долгая команда вида (0.72.0): longRunning — 202, шаг с kind и targetId — код вида, итог в result; отказ — код шага; откатить нельзя, повторить можно", async () => {
+    const KIND = "archive.local", ACT = "findVolumes";
+    const plain = await makeEnv();
+    const srv = ofKind("server")[0];
+    const now = (await plain.ok("POST", `${kindPath(KIND)}/actions/${ACT}`, { params: { serverId: srv.uid } })).result;
+    const refusal = await plain.call("POST", `${kindPath(KIND)}/actions/${ACT}`, { params: {} });
+    assert.status(refusal, 422, "VALIDATION_FAILED", "instant: у локального хранилища нет сервера");
+    const items = (FX.kinds || []).map((k) => (k.kind !== KIND ? k : Object.assign({}, k, { actions: k.actions.map((a) => (a.id === ACT ? Object.assign({}, a, { execution: "longRunning" }) : a)) })));
+    const env = await makeEnv({ fixturePatch: { kinds: items } });
+    const run = (params) => env.call("POST", `${kindPath(KIND)}/actions/${ACT}`, { idempotencyKey: ApiTest.key(), params });
+    const res = await run({ serverId: srv.uid });
+    assert.status(res, 202, null, "долгая команда вида — операция");
+    assert.eq([res.body.total, res.body.items[0].targetId, res.body.items[0].kind, "result" in res.body.items[0]], [1, KIND, KIND, false], "один шаг: цель — код вида, итога ещё нет");
+    const op = await env.finished(res.body.id);
+    assert.eq([op.ok, op.items[0].state, op.revertible], [1, "ok", false], "шаг выполнен, откатить нельзя");
+    assert.eq(op.items[0].result, now, "итог — как у instant-команды");
+    // Отказ команды (у локального хранилища нет сервера) — не 422 запроса, а код шага с тем же указателем, что у instant
+    const bad = await run({});
+    assert.status(bad, 202, null, "параметры по схеме — операция");
+    const failed = await env.finished(bad.body.id);
+    assert.eq([failed.failed, failed.items[0].code, (failed.items[0].params || {}).field, "result" in failed.items[0]], [1, "VALIDATION_FAILED", refusal.body.field, false], "отказ — код шага");
+    // Команду сняли, пока шаг ждал (обновили плагин), — шаг NOT_FOUND с указателем /action
+    const gone = await run({ serverId: srv.uid });
+    const kd = (await env.ok("GET", `/kinds/${encodeURIComponent(KIND)}`));
+    await env.ok("PUT", `/test/kinds/${encodeURIComponent(KIND)}`, Object.assign({}, kd, { actions: kd.actions.filter((a) => a.id !== ACT) }));
+    const lost = await env.finished(gone.body.id);
+    assert.eq([lost.items[0].code, (lost.items[0].params || {}).field], ["NOT_FOUND", "/action"], "команды больше нет — NOT_FOUND");
+    await env.ok("PUT", `/test/kinds/${encodeURIComponent(KIND)}`, kd);
+    // Повтор неудачного шага — снова команда вида
+    const again = await env.ok("POST", `/operations/${failed.id}/retry-failed`);
+    assert.eq([again.items[0].targetId, again.items[0].kind], [KIND, KIND], "повтор — шаг того же вида");
+    // Вид без longRunning (набор без правки) — 200 сразу, как раньше
+    assert.status(await (await makeEnv()).call("POST", `${kindPath(KIND)}/actions/${ACT}`, { params: { serverId: srv.uid } }), 200, null, "instant — 200");
+  }, { needs: ["runKindAction", "getOperation", "retryFailedOperation", "listKinds", "kind:server", "kind:archive.local", "action:archive.local/findVolumes"] });
+
   test("Профили: свойства ручных экранов — recordMode у vms.archive/1, channel, enabled, short у vms.talk/1, подключение и единицы у vms.acs/1", async () => {
     const env = await makeEnv();
     const list = await env.ok("GET", "/kinds");

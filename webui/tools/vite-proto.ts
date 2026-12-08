@@ -1,0 +1,34 @@
+import fs from "node:fs";
+import path from "node:path";
+import type { Plugin } from "vite";
+
+const EXTENSIONS = ["", ".ts", ".tsx", ".js", ".json", ".css", "/index.ts", "/index.tsx"];
+const isFile = (file: string) => fs.existsSync(file) && fs.statSync(file).isFile();
+const inside = (dir: string, file: string) => file.startsWith(dir + path.sep);
+
+/**
+ * Прототип: его папка повторяет webui/, и файл прототипа встаёт на место общего. Импорты файла прототипа считаются
+ * от места, которое он занимает: рядом с ним лежат общие файлы и новые файлы прототипа.
+ */
+export function protoFiles(root: string, proto: string): Plugin {
+  return {
+    name: "consolem-proto",
+    enforce: "pre",
+    async resolveId(source, importer, options) {
+      const from = importer && inside(proto, importer) ? path.join(root, path.relative(proto, importer)) : importer;
+      // Файл прототипа: подмена общего или новый
+      if (source.startsWith(".") && from) {
+        const target = path.resolve(path.dirname(from), source);
+        if (inside(root, target)) {
+          const base = path.join(proto, path.relative(root, target));
+          const own = EXTENSIONS.map((ext) => base + ext).find(isFile);
+          if (own) return own;
+        }
+      }
+      const found = await this.resolve(source, from, { ...options, skipSelf: true });
+      if (!found || !inside(root, found.id)) return found;
+      const own = path.join(proto, path.relative(root, found.id));
+      return isFile(own) ? own : found;
+    },
+  };
+}

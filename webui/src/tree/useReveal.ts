@@ -1,0 +1,120 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
+import { useStore } from "zustand";
+import { getTreePaths } from "../core/api/gen/contract";
+import type { TreeNode, TreePathStep } from "../core/api/gen/contract.schemas";
+import { isOf } from "../core/kinds/abilities";
+import { useSystem } from "../core/kinds/SystemProvider";
+import { groupsOf, layoutOf, type Grouping, type SliceId, type System } from "../core/kinds/system";
+import { useNav } from "../core/nav/nav";
+import { refKey } from "./branchReader";
+import { groupId, treeShape } from "./shape";
+import { setOpen, treeState } from "./treeState";
+import type { useTreeView } from "./useTree";
+
+const NO_NAMES = { nofolder: "", unalloc: "", svcs: "", norec: "", asnet: "", asbare: "", unlinked: "" };
+
+/** «Показать в дереве»: раскрыть путь к объекту. Нет его в этом срезе — открыть срез, где он есть. */
+export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
+  const client = useQueryClient();
+  const system = useSystem();
+  const go = useNav((s) => s.go);
+  const place = useNav((s) => s.place);
+  const pinned = useStore(treeState, (s) => s.pinned);
+  const wish = useStore(treeState, (s) => s.wish);
+
+  const show = useCallback(
+    async (id: string) => {
+      for (const at of viewsFrom(system, slice, group)) {
+        const layout = layoutOf(at.slice, at.group);
+        const path = await client
+          .query({
+            queryKey: ["path", layout, id],
+            queryFn: () => getTreePaths({ layout, ids: id }),
+            staleTime: 0,
+          })
+          .catch(() => null);
+        const shape = treeShape(system, at.slice, at.group, NO_NAMES);
+        // Объект лежит в нескольких папках: раскрыты все
+        const chains = (path?.items[0]?.chains ?? []).filter(
+          (chain) =>
+            chain.length > 0 &&
+            isLaidOut(system, chain, layout) &&
+            chain.every((step, i) => {
+              const parent = chain[i - 1];
+              return shape.shows(stepNode(step, true), parent ? stepNode(parent, true) : null);
+            }),
+        );
+        if (!chains.length) continue;
+        const { open, pins } = waysTo(system, chains, layout);
+        setOpen(`${at.slice}|${at.group}`, open, true);
+        if (at.slice !== slice || at.group !== group) go({ ...place, slice: at.slice, group: at.group });
+        treeState.setState((s) => ({ pinned: pins, wish: s.wish + 1 }));
+        return;
+      }
+    },
+    [client, system, slice, group, go, place],
+  );
+
+  return { pinned, wish, show };
+}
+
+function viewsFrom({ slices, layouts, kinds }: System, slice: SliceId, group: Grouping) {
+  const all = slices.flatMap((s) => groupsOf(s, layouts, kinds).map((g) => ({ slice: s, group: g })));
+  const rest = all.filter((v) => v.slice !== slice || v.group !== group);
+  // Из «Хранилищ» — к серверам: там объект на том же месте
+  const near =
+    slice === "arch" ? rest.toSorted((a, b) => Number(a.group === "folder") - Number(b.group === "folder")) : rest;
+  return [{ slice, group }, ...near];
+}
+
+/** Путь сервер даёт и там, где раскладка объект не показывает: хранилище и сервер — не в папках, общее хранилище — не под сервером. */
+function isLaidOut(system: System, chain: readonly Pick<TreePathStep, "kind">[], layout: string): boolean {
+  const top = chain.find(({ kind }) => !isOf(system, kind, "core.domain/1") && !isOf(system, kind, "core.folder/1"));
+  if (!top) return true;
+  // «Хранилища»: камеры консоль там к пути не ведёт
+  if (layout === "archives")
+    return chain
+      .slice(chain.indexOf(top))
+      .every((s) => ["vms.server/1", "vms.archive/1", "vms.volume/1"].some((p) => isOf(system, s.kind, p)));
+  if (layout === "folders") return !["vms.server/1", "vms.archive/1"].some((p) => isOf(system, top.kind, p));
+  return layout !== "servers" || !isOf(system, top.kind, "vms.archive/1");
+}
+
+/** Что раскрыть на пути и какие строки поставить, если их страница ещё не прочитана. */
+function waysTo(system: System, chains: readonly TreePathStep[][], layout: string) {
+  const pins = new Map<string, TreeNode[]>();
+  const open: string[] = [];
+  const add = (chain: TreePathStep[]) => (step: TreePathStep, i: number) => {
+    const parent = chain[i - 1];
+    const inner = i < chain.length - 1;
+    const node = stepNode(step, inner);
+    if (inner) open.push(step.id);
+    // Сразу под областью объект бывает в группе, которую делает консоль
+    const own = i === 1 ? ownGroupOf(system, step, layout) : null;
+    const place = own && parent ? groupId(own, parent.id) : (parent?.id ?? null);
+    if (own && place) open.push(place);
+    // Сетевое хранилище: страница — домена, а строка — в группе
+    if (parent && i === 1 && layout === "archives" && isOf(system, step.kind, "vms.archive/1"))
+      open.push(groupId("asnet", parent.id));
+    const key = refKey({ layout, id: place });
+    const pinned = pins.get(key) ?? [];
+    if (!pinned.some((n) => n.id === node.id)) pins.set(key, [...pinned, node]);
+  };
+  for (const chain of chains) chain.forEach(add(chain));
+  return { open, pins };
+}
+
+/** Группа консоли, в которой стоит объект прямо под доменом. */
+export function ownGroupOf({ kinds }: System, step: TreePathStep, layout: string) {
+  const kind = kinds.get(step.kind);
+  const has = (profile: string) => kind?.implements?.includes(profile) === true;
+  if (layout === "folders" && !has("core.folder/1"))
+    return kind?.["x-ui-category"]?.some((c) => c.view === "sys") ? "svcs" : "nofolder";
+  if (layout === "servers" && !has("vms.server/1") && !has("vms.archive/1")) return "norec";
+  return null;
+}
+
+function stepNode({ id, kind, name }: TreePathStep, hasChildren: boolean): TreeNode {
+  return { id, kind, name, parentId: null, hasChildren };
+}

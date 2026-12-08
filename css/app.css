@@ -1410,6 +1410,27 @@ select:not([multiple]){white-space:nowrap;overflow:hidden}:root select:not([mult
 .sch-f-d{flex:0 1 160px}
 .sch-rt{flex:1 1 160px;margin:0}
 .rl-row>.rl-cond-sub{order:9;flex:1 1 100%;margin:0 0 2px 36px;font-size:12px}
+/* Поля события по схеме (пробелы D4, D6, D7, D8): число и диапазон «от — до» с подписью, текст с подсказками. Поле в одну строку:
+   ширина по тексту (field-sizing), строка правила переносит поле целиком (flex-wrap у .rl-row) */
+.rl-fn{flex:0 1 auto;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
+.rl-fn>.rl-lb{color:var(--mu);font-size:12px;white-space:nowrap}
+.rl-fn input[type=number]{width:auto;field-sizing:content;min-width:56px;max-width:96px}
+.rl-fn>.rl-err{flex:1 1 100%;margin:0;color:var(--one-danger-text);font-size:12px}
+/* Текстовое поле не растёт и не сжимает соседей: иначе поле поиска записи списка (.rl-ent) уже своего текста
+   и закрывает соседнее поле. Не влезло — поле уходит на следующую строку целиком */
+.rl-f.rl-ft{flex:0 0 auto;display:flex;align-items:center;gap:8px}
+.rl-f.rl-ft>.rl-lb{color:var(--mu);font-size:12px;white-space:nowrap}
+.rl-f.rl-ft>input{width:auto;field-sizing:content;min-width:120px;max-width:240px}
+/* Пробный запуск: поля события — отдельной строкой под видом события и устройством */
+.rl-row:has(>.rl-ckev){flex-wrap:wrap}
+.rl-ckev{flex:1 0 100%;display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.rl-ckf{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rl-ckf input[type=number]{width:90px}
+/* «Добавить событие…» — список с поиском вместо кнопки */
+.rl-foot>.rl-addev{flex:0 0 260px}
+/* Поиск в списке: пункт найден по значению поля */
+.cbx-why{color:var(--mu);font-size:12px;margin-left:6px}
+.rl-row>.rl-ent{flex-shrink:0}
 #schdlg{z-index:54}
 .cbox.geo-box{width:min(720px,94vw)}.geo-box .cbody{padding:0}.geo-box .cfoot{display:flex;align-items:center;gap:8px}
 .geo-map{position:relative;height:clamp(200px,calc(100vh - 380px),380px);background:var(--one-surface-muted)}.geo-map .leaflet-container{height:100%;width:100%;font:inherit}
@@ -2790,6 +2811,8 @@ html[data-theme="light"] .busy-chip{background:var(--one-control-hover);color:va
 .dc-anim .cp-scroll,.dc-anim .cp-list,.dc-anim .dc-z-list,.dc-anim .dc-z-main,.dc-anim .dc-scope{overflow:hidden}
 .dc-fade{animation:dcFade .22s ease}
 @keyframes dcFade{from{opacity:0}to{opacity:1}}
+/* Мастер нового правила: одна высота на оба шага — подвал с «Создать правило» не сдвигается под курсором */
+.bbox.bbox-copy.dc-box.wz-rule{height:min(640px,92vh)}
 @media (prefers-reduced-motion:reduce){.bbox.bbox-copy.dc-box{transition:none}.dc-fade{animation:none}}
 #bmodal:has(.dc-box){z-index:53;place-items:start center;padding-top:4vh}
 .dc-opts{display:flex;flex-direction:column;gap:6px}
@@ -2898,6 +2921,8 @@ html[data-theme="light"] .busy-chip{background:var(--one-control-hover);color:va
 .dc-dock.wz-dock-flash{animation:wzDockFlash 2.4s ease-out}
 @media (prefers-reduced-motion:reduce){.dc-dock.wz-dock-flash{animation:none}}
 .wz-docks:empty{display:none}
+/* Нижняя полоса «Не применено · Сбросить · Показать план» видна — карточки незаконченных мастеров стоят над ней, а не поверх её кнопок */
+body:has(#main .card-foot) .wz-docks{bottom:84px}
 body:has(.mask.wz-mask.open) .wz-docks,body:has(#bmodal.open) .wz-docks{display:none}
 .dc-sum{align-self:center;font-size:12px;color:var(--mu);margin-right:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dr.wz-win .db>.tfoot{flex:none;margin:0;background:none}
@@ -3712,10 +3737,24 @@ body.dw-resizing,body.dw-resizing *{cursor:col-resize!important;user-select:none
 .dw-a.s2{fill:var(--dw-s2);stroke:var(--dw-s2)}.dw-vc-n{margin:4px 0 8px}
 .dw-a.sel{stroke-width:1.1}
 .dw-sa{fill:var(--c);fill-opacity:.12;stroke:var(--c);stroke-width:.6;stroke-dasharray:2 1;cursor:move}
-.dw-l{stroke-width:1.1;cursor:move}
+.dw-l{stroke-width:1.1;cursor:move}.dw-l.sel{stroke-width:1.6}
 /* Область калибровки скорости: штриховой четырёхугольник на дороге */
 .dw-cal{fill:var(--dw-cal);fill-opacity:.1;stroke:var(--dw-cal);stroke-width:.6;stroke-dasharray:2 1;cursor:move}
 .dw-sz{fill:none;stroke:#fde047;stroke-width:.6;stroke-dasharray:1.5 1;cursor:move}
+/* Прототип 144: рейки, рамка человека, сектора счётчика людей, шкала уровня воды */
+.dw-rod{stroke:var(--dw-cal);stroke-width:1.1;cursor:move}.dw-rod.sel{stroke-width:1.7}.dw-rod-t{stroke:var(--dw-cal);stroke-width:.8}
+.dw-hs{fill:var(--dw-ln);fill-opacity:.08;stroke:var(--dw-ln);stroke-width:.6;stroke-dasharray:1.5 1;cursor:move}
+.dw-pcr{fill:var(--dw-in);fill-opacity:.06;stroke:var(--dw-in);stroke-width:.7;cursor:move}.dw-pcr.sel{stroke-width:1.1}
+.dw-pcs{stroke:none;pointer-events:none}.dw-pcs.in{fill:var(--dw-in);fill-opacity:.32}.dw-pcs.out{fill:var(--dw-s2);fill-opacity:.28}
+.dw-pcl{stroke:var(--dw-ln);stroke-width:.7;pointer-events:none}.dw-pct{font-weight:600;pointer-events:none}
+.dw-wls{fill:var(--dw-cal);fill-opacity:.12;stroke:var(--dw-cal);stroke-width:.6;cursor:move}.dw-wls.sel{stroke-width:1}
+.dw-wlk{stroke:var(--dw-cal);stroke-width:.4;pointer-events:none}
+.dw-wll{stroke-width:.9;cursor:move}.dw-wll.sel{stroke-width:1.4}.dw-wll.ev{stroke:var(--dw-ex)}.dw-wll.warn{stroke:var(--dw-s2);stroke-dasharray:2 1}
+.dw-rods{display:flex;flex-direction:column;gap:4px;margin:6px 0}
+.dw-rod-r{display:flex;align-items:center;gap:8px;padding:2px 4px;border-radius:4px}.dw-rod-r.on{background:var(--sel,rgba(78,161,255,.12))}.dw-rod-r>.dw-in{margin-left:auto}
+.dw-pc-k::before,.dw-wl-sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.dw-pc-k::before{content:""}.dw-pc-k.in::before{background:var(--dw-in)}.dw-pc-k.out::before{background:var(--dw-s2)}
+.dw-wl-k{font-size:12px;margin-bottom:4px}.dw-wl-sw{height:3px;vertical-align:3px}.dw-wl-sw.ev{background:var(--dw-ex)}.dw-wl-sw.warn{background:var(--dw-s2)}
 .dw-hd{fill:#fff;stroke:var(--c,var(--bl));stroke-width:.7;cursor:grab}
 .dw-hd:hover{r:2.3}
 .dw-hd.on{fill:var(--c);stroke:#fff;stroke-width:.8}
@@ -4020,6 +4059,14 @@ body.dw-resizing,body.dw-resizing *{cursor:col-resize!important;user-select:none
 .dw-kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:2px 0 12px}
 .dw-k{display:flex;flex-direction:column;gap:2px;padding:8px 12px;border:1px solid var(--ln);border-left:4px solid var(--c);border-radius:var(--one-radius-container);background:var(--p2);min-width:0}
 .dw-k.b0{--c:var(--mu)}.dw-k.b1{--c:var(--rd)}.dw-k.fc{--c:var(--rd);border-left-style:dashed}
+/* Плитки сравнения сработок — одной высоты и без сдвига: общий .fc (окно «Кадр») не даёт отступ сверху; подпись под числом
+   занимает место самой длинной подписи плитки прогноза — смена «Появится через N с» → «Прогноз» → «Итог» высоту не меняет */
+.dw-kpi>.dw-k{margin:0}
+.dw-k-s,.dw-k-l{display:grid}.dw-k-s>*,.dw-k-l>*{grid-area:1/1}.dw-k-gh{visibility:hidden}
+.dw-k-s{font-variant-numeric:tabular-nums}
+/* Узкая панель (меньше 360 px): плитки столбиком, слова в подписях не рвутся по буквам */
+[data-dw-cmp]{container-type:inline-size}
+@container (max-width:360px){.dw-kpi{grid-template-columns:1fr}}
 .dw-k.off{opacity:.6}
 .dw-k-l{font-size:12px;color:var(--mu);overflow-wrap:anywhere;text-wrap:balance}
 .dw-k-v{display:flex;align-items:center;gap:8px}

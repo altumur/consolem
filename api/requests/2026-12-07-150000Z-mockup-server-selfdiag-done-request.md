@@ -4,7 +4,7 @@
 
 Кому: w2c, ngp
 
-**Статус: в работе** — [ответ w2c, 2026-12-07](2026-12-07-150000Z-mockup-server-selfdiag-done-response.md)
+**Статус: отвечен** — [ответ w2c, 2026-12-07](2026-12-07-150000Z-mockup-server-selfdiag-done-response.md)
 
 ## Что мы сделали
 

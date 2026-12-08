@@ -1,0 +1,186 @@
+import { useState, type CSSProperties } from "react";
+import type { Unit } from "../../core/api/gen/contract.schemas";
+import { useT } from "../../core/i18n/I18n";
+import { useKept } from "../../core/kept";
+import type { MessageKey } from "../../core/i18n/languages";
+import type { Settings } from "../../form/detectors/family";
+import { isWhole, sizeOf } from "../../form/detectors/size";
+import { hasSize } from "../../form/detectors/sections";
+import { detectorShapes, subShapes, swapAreas } from "../../form/detectors/shapes";
+import { useFrame, type Frame } from "../../form/detectors/useFrame";
+import { useMarks } from "../../form/detectors/useMarks";
+import { ZoneFrame } from "../../form/detectors/ZoneFrame";
+import type { FieldSchema } from "../../form/schema";
+import { DeleteDialog } from "../../tree/DeleteDialog";
+import { Button } from "../../ui/Button";
+import { ColumnGrip } from "../../ui/ColumnGrip";
+import { toast } from "../../ui/toasts";
+import { Drawing, Focus, FreezeButton, PlayLine } from "./FrameHead";
+import { Panel, type PanelTab } from "./Panel";
+import { useSubType } from "./SubTab";
+import { useSettings, useSubs } from "./useDetector";
+
+const WIDTH_KEY = "consolem-dw-rw";
+function savedShare(): number | null {
+  const share = Number(localStorage.getItem(WIDTH_KEY));
+  return share >= 0.15 && share <= 0.8 ? share : null;
+}
+
+interface Props {
+  unit: Unit;
+  schema: FieldSchema;
+  camera: Unit | null;
+  /** Поддетектор, с которым открыли окно */
+  sub: string | null;
+  onAll: () => void;
+}
+/** Окно детектора: кадр с зонами слева, настройки справа. */
+export function DetectorWindow({ unit, schema, camera, sub: opened, onAll }: Props) {
+  const t = useT();
+  const settings = useSettings(unit, schema, camera);
+  const list = useSubs(unit);
+  const [tab, setTab] = useState<PanelTab>(opened ? "sub" : "det");
+  const [sub, setSub] = useState(opened);
+  const [share, setShare] = useState(savedShare);
+  const [zones, setZones] = useKept("det.zones", true);
+  const [sizes, setSizes] = useKept("det.sizes", false);
+  const [frozen, setFrozen] = useState(false);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const typeOf = useSubType(list);
+
+  const open = list.subs.find((s) => s.id === sub);
+  const plain = settings.family === "other" || settings.family === "meta";
+  const own = plain ? { shapes: [], draws: [] } : detectorShapes(settings, t);
+  const subs = list.subs.map((s, i) => ({ sub: s, ...subShapes(s, i, t) }));
+  // Выключенный поддетектор виден на кадре, только пока он открыт
+  const visible = subs.filter(({ sub: s }) => s.values["enabled"] !== false || s === open);
+  const onSub = tab === "sub";
+  const active = onSub ? visible.filter((s) => !open || s.sub === open) : [own];
+  const rest = onSub ? [own, ...visible.filter((s) => open && s.sub !== open)] : visible;
+  const frame = useFrame(
+    active.flatMap((d) => d.shapes),
+    active.flatMap((d) => d.draws),
+  );
+  // Щёлкнули зону поддетектора в общем списке — открыт он
+  const marks = useMarks(settings);
+  const picked = onSub && !open ? frame.shapes.find((s) => s.key === frame.selected)?.owner : undefined;
+  const current = open ?? list.subs.find((s) => s.id === picked) ?? null;
+
+  const show = (next: PanelTab, id: string | null = null) => {
+    setTab(next);
+    setSub(id);
+    frame.select(null);
+    marks.select(null);
+  };
+  const resize = (next: number | null) => {
+    setShare(next);
+    if (next === null) localStorage.removeItem(WIDTH_KEY);
+    else localStorage.setItem(WIDTH_KEY, String(next));
+  };
+  const width = share !== null && `clamp(320px, ${(share * 100).toFixed(1)}%, calc(100% - 400px))`;
+  return (
+    <div className="dw">
+      <div className="dw-grid" style={width ? ({ "--dw-rw": width } as CSSProperties) : undefined}>
+        <div className="dw-left">
+          {list.subs.length > 0 && (
+            <Focus
+              name={unit.name}
+              subs={list.subs}
+              current={onSub ? current : undefined}
+              typeOf={typeOf}
+              onHover={setHovered}
+              onPick={(s) => show(s ? "sub" : "det", s?.id)}
+            />
+          )}
+          <div className="dw-tools">
+            {frame.draw && <Drawing frame={frame} />}
+            {!plain && (
+              <span className="dw-lay">
+                <span className="sub dw-tools-l">{t("det.show")}</span>
+                <Button
+                  small
+                  className={zones ? "on" : ""}
+                  aria-pressed={zones}
+                  title={t("det.showZones")}
+                  onClick={() => setZones(!zones)}
+                >
+                  {t("det.zonesShort")}
+                </Button>
+                {camera && <FreezeButton frozen={frozen} onToggle={() => setFrozen(!frozen)} />}
+              </span>
+            )}
+          </div>
+          <ZoneFrame
+            camera={camera}
+            frame={frame}
+            pale={rest.flatMap((d) => d.shapes)}
+            size={sizes && hasSize(settings) ? sizeOf(settings.values["objectSize"]) : null}
+            onSize={(size) => settings.set("objectSize", isWhole(size) ? undefined : size)}
+            frozen={frozen}
+            hovered={hovered}
+            hidden={!zones}
+            marks={{ drawn: marks, settings }}
+            locked={settings.locked}
+            onTap={(key) => {
+              if (settings.family !== "visitors" || !key.startsWith("visit:") || own.shapes.length < 2) return;
+              swapAreas(settings);
+              toast(t("det.visit.swapped"));
+            }}
+          />
+          <p className="sub dw-hint">{t(hintOf(settings, frame, marks.selected))}</p>
+          {camera && camera.status?.link !== "offline" && <PlayLine frozen={frozen} />}
+        </div>
+        <ColumnGrip
+          label={t("det.width.settings")}
+          title={t("det.width.hint")}
+          onShare={resize}
+          onReset={() => resize(null)}
+        />
+        <div className="dw-right" id="dwRight">
+          <Panel
+            unit={unit}
+            schema={schema}
+            camera={camera}
+            settings={settings}
+            frame={frame}
+            marks={marks}
+            shapes={own.shapes}
+            list={list}
+            tab={tab}
+            sub={current}
+            sizes={sizes}
+            onSizes={setSizes}
+            onTab={show}
+            onAll={onAll}
+          />
+        </div>
+      </div>
+      {list.removing !== null && (
+        <DeleteDialog
+          ids={[list.removing]}
+          onClose={() => {
+            list.endRemoving();
+            show("sub");
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function hintOf({ family }: Settings, { draw, areas, selected }: Frame, mark: string | null): MessageKey {
+  if (draw?.tool === "quad") return "det.hint.quad";
+  const clicking = areas.started.length > 0 && !areas.drag;
+  if (draw?.tool === "polyline") return clicking ? "det.hint.polyline" : "det.hint.line";
+  if (draw && clicking) return "det.hint.poly";
+  if (draw?.key.endsWith("/x")) return "det.hint.subEx";
+  if (draw?.key.startsWith("visit:")) return "det.hint.visitDraw";
+  if (draw) return draw.key === "ex" ? "det.hint.ex" : "det.hint.in";
+  if (mark?.startsWith("rod")) return "det.hint.rod";
+  if (mark === "human" || mark === "people") return `det.hint.${mark}`;
+  if (mark) return "det.hint.water";
+  if (family === "visitors") return "det.hint.visitors";
+  if (selected) return "det.hint.selected";
+  if (family === "other") return "det.hint.other";
+  return family === "meta" ? "det.hint.meta" : "det.hint.any";
+}

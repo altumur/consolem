@@ -1,0 +1,68 @@
+{
+  "name": "consolem-webui",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=22.22.1"
+  },
+  "scripts": {
+    "dev": "vite",
+    "types": "node node_modules/typescript7/bin/tsc -p tsconfig.json && node node_modules/typescript7/bin/tsc -p tsconfig.node.json",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "build": "vite build --mode demo && vite build --mode console",
+    "storybook": "storybook dev -p 6006",
+    "storybook:build": "storybook build -o dist/storybook --quiet",
+    "check": "pnpm format:check && pnpm gen:check && pnpm lang && pnpm rtl --check && pnpm types && pnpm lint && pnpm test && pnpm build",
+    "prepare": "cd .. && webui/node_modules/.bin/husky webui/.husky",
+    "gen": "node tools/gen.mjs",
+    "gen:check": "node tools/gen.mjs --check",
+    "e2e": "pnpm build && vite build --mode e2e && playwright test",
+    "perf": "vite build --mode e2e && playwright test -c playwright.perf.config.ts",
+    "lang": "node tools/lang.mjs",
+    "rtl": "node tools/rtl.mjs"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs}": [
+      "prettier --write",
+      "eslint --max-warnings 0 --no-warn-ignored"
+    ],
+    "*.{json,md,html,yaml}": [
+      "prettier --write"
+    ]
+  },
+  "dependencies": {
+    "@base-ui/react": "1.9.0",
+    "@tanstack/react-query": "5.108.6",
+    "@tanstack/react-virtual": "3.14.32",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-intl": "12.2.3",
+    "zustand": "5.1.0"
+  },
+  "devDependencies": {
+    "@formatjs/icu-messageformat-parser": "3.5.23",
+    "@playwright/test": "1.65.2",
+    "@storybook/react-vite": "11.0.2",
+    "@types/node": "22.20.7",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "eslint": "10.16.0",
+    "eslint-plugin-import-x": "4.19.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "husky": "9.1.7",
+    "lint-staged": "17.7.0",
+    "orval": "8.52.0",
+    "prettier": "3.10.2",
+    "storybook": "11.0.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "typescript7": "npm:typescript@7.0.2",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  }
+}

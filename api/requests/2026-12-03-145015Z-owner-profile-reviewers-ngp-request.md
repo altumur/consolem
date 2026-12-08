@@ -4,7 +4,7 @@
 
 Кому: ngp, w2c
 
-**Статус: в работе** — [ответ w2c, 2026-12-07](2026-12-03-145015Z-owner-profile-reviewers-ngp-response.md)
+**Статус: отвечен** — [ответ w2c, 2026-12-07](2026-12-03-145015Z-owner-profile-reviewers-ngp-response.md)
 
 ## Что изменилось
 

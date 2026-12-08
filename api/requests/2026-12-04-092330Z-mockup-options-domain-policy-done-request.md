@@ -4,7 +4,7 @@
 
 Кому: владелец контракта, w2c, ngp
 
-**Статус: в работе** — [ответ владельца](2026-12-04-092330Z-mockup-options-domain-policy-done-response.md)
+**Статус: отвечен** — [ответ владельца](2026-12-04-092330Z-mockup-options-domain-policy-done-response.md)
 
 ## Что мы сделали
 

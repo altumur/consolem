@@ -261,7 +261,7 @@
     assert.status(extra, 422, "VALIDATION_FAILED", "чужое поле");
     const plain = await run(undefined);
     assert.eq([plain.serverId ?? null, plain.category ?? "ip", plain.candidates.map((c) => c.id)], [null, "ip", FX.network.filter((c) => sees(c, null, "ip")).map((c) => c.id)], "без тела — как раньше: все серверы, ip");
-  }, { needs: ["startDiscovery", "getDiscovery"] });
+  }, { needs: ["startDiscovery", "getDiscovery"], since: "1.1" });
 
   /* ===== Виды, которые находит сервер ===== */
 
@@ -512,7 +512,17 @@
 
   /* ===== Детекторы ===== */
 
-  const optsCam = async (env) => (await env.pages("/units?kind=camera&limit=1000")).find((u) => u.properties.detectorOptions);
+  // Камера со встроенными детекторами, где включённый tmpl.face не встретит включённый серверный из своих serverConflicts
+  // (vms.camera/1 1.17): тесты ниже включают его. Порядок камер в списке не важен
+  const optsCam = async (env) => {
+    const cams = (await env.pages("/units?kind=camera&limit=1000")).filter((u) => u.properties.detectorOptions);
+    for (const u of cams) {
+      const sc = ((u.properties.detectorOptions.find((o) => o.template === "tmpl.face") || {}).serverConflicts) || [];
+      const dets = await env.list(`/units?parentId=${u.uid}&kind=det`);
+      if (!dets.some((d) => d.properties.enabled !== false && !d.properties.builtin && [d.properties.detectorKind, d.properties.analyticsKind].some((x) => x && sc.includes(x)))) return u;
+    }
+    return cams[0];
+  };
   const det = (c, name, properties) => ({ kind: "det", name, parentId: c.uid, properties });
   const addDet = async (env, c, name, properties) => (await made(env, det(c, name, properties)))[0];
 
@@ -1221,6 +1231,47 @@
     assert.status(await env.call("POST", "/test/events", { type: "unit.event", deviceId: vc2.uid, eventId: "fire", match: {} }), 422, "VALIDATION_FAILED", "fire у счётчика — отказ");
   }, { needs: ["createUnits", "patchUnit", "kind:det", "kind:camera", "prop:det.zoneTo", "testEvent"], layer: "profile:vms.detector/1", since: "1.8" });
 
+  // С профиля vms.detector/1 1.15 (пробелы F239, F207, F150): счётчик людей — прямоугольник с секторами peopleZone;
+  // детектор уровня воды — шкала и линии waterGauge. Только у своего семейства; смена семейства хранимое не трогает
+  test("Счётчик людей и уровень воды (1.15): peopleZone и waterGauge; у другого семейства — 422 notPeopleCounter и notWater; пустой прямоугольник — emptyRect, равные лучи — sameRays; границы шкалы — minAboveMax, видимые границы — visibleAboveMax", async () => {
+    const env = await makeEnv();
+    const ak = (await env.ok("GET", "/kinds/det")).schema.properties.analyticsKind;
+    assert.ok(ak.enum.includes("peopleCounter") && ak["x-enum-labels"].peopleCounter.text, "peopleCounter — значение с подписью");
+    assert.eq(ak["x-events"].peopleCounter, ["visitor.in", "visitor.out"], "x-events: вход и выход");
+    const pz = { rect: [[0.3, 0.6], [0.62, 0.97]], entryDeg: [270, 90] };
+    const pc = await addDet(env, camU, "Счётчик людей", { detectorKind: "other", analyticsKind: "peopleCounter", peopleZone: pz });
+    assert.eq(pc.properties.peopleZone, pz, "создан с прямоугольником и секторами");
+    const turned = await env.ok("PATCH", U(pc.uid), { properties: { peopleZone: { rect: pz.rect, entryDeg: [300, 60] } } }, v(pc));
+    assert.eq(turned.properties.peopleZone.entryDeg, [300, 60], "лучи повёрнуты");
+    const flat = await props(env, turned, { peopleZone: { rect: [[0.3, 0.6], [0.3, 0.9]], entryDeg: [0, 180] } });
+    field(flat, "VALIDATION_FAILED", P("peopleZone"), "прямоугольник без ширины");
+    assert.eq(flat.body.params.reason, "emptyRect", "reason: emptyRect");
+    field(await props(env, turned, { peopleZone: { rect: pz.rect, entryDeg: [360, 0] } }), "VALIDATION_FAILED", P("peopleZone/entryDeg/0"), "угол 360 — отказ схемы");
+    const same = await props(env, turned, { peopleZone: { rect: pz.rect, entryDeg: [90, 90] } });
+    field(same, "VALIDATION_FAILED", P("peopleZone/entryDeg"), "равные лучи");
+    assert.eq(same.body.params.reason, "sameRays", "reason: sameRays");
+    const wg = { scale: [[0.8, 0.26], [0.84, 0.26], [0.84, 0.62], [0.8, 0.62]], eventLine: [[0.72, 0.34], [0.92, 0.34]], warningLine: [[0.72, 0.47], [0.92, 0.47]], max: 20, min: 0, step: 1, visibleMin: 0, visibleMax: 1 };
+    const wl = await addDet(env, camU, "Уровень воды", { detectorKind: "other", analyticsKind: "waterLevel", waterGauge: wg });
+    assert.eq(wl.properties.waterGauge, wg, "создан со шкалой и линиями");
+    const lo = await props(env, wl, { waterGauge: Object.assign({}, wg, { min: 30 }) });
+    field(lo, "VALIDATION_FAILED", P("waterGauge/min"), "наименьшее выше наибольшего");
+    assert.eq(lo.body.params.reason, "minAboveMax", "reason: minAboveMax");
+    const vis = await props(env, wl, { waterGauge: Object.assign({}, wg, { visibleMin: 5, visibleMax: 1 }) });
+    field(vis, "VALIDATION_FAILED", P("waterGauge/visibleMin"), "видимый низ выше видимого верха");
+    assert.eq(vis.body.params.reason, "visibleAboveMax", "reason: visibleAboveMax");
+    field(await props(env, wl, { waterGauge: Object.assign({}, wg, { scale: wg.scale.slice(0, 3) }) }), "VALIDATION_FAILED", P("waterGauge/scale"), "три угла шкалы — отказ схемы");
+    // Другое семейство
+    const mo = await addDet(env, camU, "Движение без шкалы", { detectorKind: "motion", sensitivity: 10 });
+    for (const [name, val, why] of [["peopleZone", pz, "notPeopleCounter"], ["waterGauge", wg, "notWater"]]) {
+      const r = await props(env, mo, { [name]: val });
+      field(r, "VALIDATION_FAILED", P(name), `${name} у детектора движения`);
+      assert.eq(r.body.params.reason, why, `${name}: reason ${why}`);
+    }
+    // Смена семейства хранимое не трогает
+    const moved = await env.ok("PATCH", U(turned.uid), { properties: { analyticsKind: "queue" } }, v(turned));
+    assert.eq(moved.properties.peopleZone.entryDeg, [300, 60], "семейство сменено, peopleZone на месте");
+  }, { needs: ["createUnits", "patchUnit", "kind:det", "kind:camera", "prop:det.peopleZone", "prop:det.waterGauge"], layer: "profile:vms.detector/1", since: "1.15" });
+
   // С профиля vms.detector/1 1.9 (пробел CX2): файл нейросети. neuralNet — у нейросетевого трекера, neuralFilter — у трекера объектов.
   // Файлы и проверка пути — команды вида server neural.listModels и neural.checkModel (профиль vms.server/1 1.4)
   test("Файл нейросети (1.9): neuralNet и neuralFilter; список и проверка файлов — команды сервера; отказы — нейрофильтр без файла, файл и процессор, сервер Windows", async () => {
@@ -1727,7 +1778,7 @@
     assert.status(await props(env, free, { streamsMode: "console" }), 200, undefined, "камера не под регистратором правит поле, как раньше");
     const [rtsp] = await made(env, { kind: "ipsrv", name: "Регистратор RTSP", domainId: nvr.domainId, properties: { subtype: "nvr", vendor: "RTSP", ip: "10.7.7.7", port: 554 } });
     field(await props(env, rtsp, { streamsMode: "console" }), "VALIDATION_FAILED", P("streamsMode"), "регистратор RTSP: флажок не включается");
-  }, { needs: ["patchUnit", "createUnits", "kind:ipsrv", "kind:camera"], layer: "profile:vms.camera/1", since: "1.12" });
+  }, { needs: ["patchUnit", "createUnits", "kind:ipsrv", "kind:camera", "prop:camera.streamsMode", "prop:ipsrv.streamsMode"], layer: "profile:vms.camera/1", since: "1.12" });
 
   test("Титры кассы (overlayFontStyle, overlayFontHeight, F54): начертание — из перечня; высота — 0,02–0,5", async () => {
     const env = await makeEnv();
@@ -1745,12 +1796,16 @@
   test("Команда ptz.test (A12): PTZ-камера — 200; камера без PTZ — 422 NOT_SUPPORTED; PTZ выключен — 422 NOT_SUPPORTED", async () => {
     const env = await makeEnv();
     const run = (uid) => env.call("POST", `/units/${uid}/actions/ptz.test`, {});
-    assert.status(await run("30000013-0000-4000-8000-000000000000"), 200, undefined, "PTZ-камера");
-    assert.status(await run("30000051-0000-4000-8000-000000000000"), 422, "NOT_SUPPORTED", "камера без PTZ");
-    const cam = await env.ok("GET", "/units/30000013-0000-4000-8000-000000000000");
+    // Камеры — у системы, а не номера набора demo: в one-domain камеры без PTZ с номером из demo нет (запрос владельца 184500Z, п. 3)
+    const cams = (await env.pages("/units?kind=camera&limit=1000")).filter((u) => (u.status || {}).link !== "offline");
+    const ptzCam = cams.find((u) => u.properties.ptz === true && u.properties.ptzEnabled !== false), plain = cams.find((u) => !u.properties.ptz);
+    if (!ptzCam || !plain) ApiTest.skip("нужны камера с PTZ и камера без PTZ на связи");
+    assert.status(await run(ptzCam.uid), 200, undefined, "PTZ-камера");
+    assert.status(await run(plain.uid), 422, "NOT_SUPPORTED", "камера без PTZ");
+    const cam = await env.ok("GET", `/units/${ptzCam.uid}`);
     assert.status(await patch(env, cam, { properties: { ptzEnabled: false } }), 200, undefined, "выключили PTZ");
     assert.status(await run(cam.uid), 422, "NOT_SUPPORTED", "PTZ выключен");
-  }, { needs: ["runUnitAction", "implements:vms.ptz/1"], layer: "profile:vms.ptz/1", since: "1.5" });
+  }, { needs: ["runUnitAction", "listUnits", "implements:vms.ptz/1"], layer: "profile:vms.ptz/1", since: "1.5" });
 
   test("Источник: 0.0.0.0 и :: — 422 field: /properties/ip; без сервера выбирает система и предупреждает; второй на порт не запустится", async () => {
     const env = await makeEnv();
@@ -1771,7 +1826,7 @@
     const kinds = (await env.ok("GET", "/kinds")).items;
     const has = kinds.filter((k) => (k.events || []).some((e) => e.id === "text")).map((k) => k.kind);
     const e = kinds.find((k) => k.kind === "eventsrc").events.find((x) => x.id === "text");
-    assert.eq([has, Object.keys(e.params.properties)], [["eventsrc"], ["word"]], "событие — у вида источника");
+    assert.eq([has, Object.keys(e.params.properties).sort()], [["eventsrc"], ["line", "word"]], "событие — у вида источника: слово word и (с 0.73.0) строка line, номера нет");
   }, { needs: ["kind:eventsrc"] });
 
   /* ===== Единицы СКУД ===== */
@@ -2550,6 +2605,196 @@
     const left = await env.ok("PATCH", U(readers[0].uid), { name: "Считыватель 0" }, v(readers[0]));
     assert.eq(left.name, "Считыватель 0", "считыватель остался");
   }, { needs: ["createUnits", "patchUnit", "deleteUnit", "kind:acfa_zone", "kind:acfa_zonegroup"], layer: "profile:vms.acs/1", since: "1.2" });
+
+
+  // С профиля vms.camera/1 1.17 (мастер создания детекторов, прототип 147): detectorLimits — сколько одинаковых детекторов на потоке
+  // камеры. Одинаковые серверные — тот же detectorKind и analyticsKind и тот же поток; встроенные — тот же template
+  const limitCams = async (env) => (await env.pages("/units?kind=camera&limit=1000")).filter((u) => (u.properties.detectorLimits || []).length);
+  const sameDets = async (env, c, match) => (await env.list(`/units?parentId=${c.uid}&kind=det`)).filter((d) => match(d.properties));
+  test("Предел одинаковых детекторов (1.17): последний по detectorLimits проходит, следующий — 409 BUSY reason limit; другой поток, вид не из списка — без предела", async () => {
+    const env = await makeEnv();
+    const cams = await limitCams(env);
+    const c = cams.find((u) => u.properties.detectorLimits.some((r) => r.detectorKind === "motion" && !r.template && r.max > 0));
+    if (!c) return "нет камеры с detectorLimits для motion — проверять нечего";
+    const row = c.properties.detectorLimits.find((r) => r.detectorKind === "motion" && !r.template && r.max > 0);
+    const main = (await streamsOf(env, c.uid))[0], sub = (await streamsOf(env, c.uid))[1];
+    const first = (p) => p.detectorKind === "motion" && !p.builtin && (p.stream == null || (main && p.stream === main.properties.streamId));
+    let have = await sameDets(env, c, first);
+    assert.ok(have.length <= row.max, "на потоке не больше предела");
+    while (have.length < row.max) have.push(await addDet(env, c, `Движение ${have.length + 1}`, { detectorKind: "motion", sensitivity: 10 }));
+    const over = await create(env, det(c, "Сверх предела", { detectorKind: "motion", sensitivity: 10 }));
+    assert.eq(over.failed.map((x) => [x.code, x.field]), [["BUSY", P("detectorKind")]], "сверх предела — BUSY");
+    assert.eq([over.failed[0].params.reason, over.failed[0].params.max, [...over.failed[0].params.with].sort()], ["limit", row.max, have.map((d) => d.uid).sort()], "причина, предел и кто уже есть");
+    // Выключенный сверх предела тоже не заводится: считаются включённые и выключенные
+    assert.eq((await create(env, det(c, "Выключенный", { detectorKind: "motion", sensitivity: 10, enabled: false }))).failed.map((x) => x.code), ["BUSY"], "выключенный считается");
+    // Правка: детектор другого потока переносят на заполненный
+    if (sub) {
+      const other = await addDet(env, c, "Второй поток", { detectorKind: "motion", sensitivity: 10, stream: sub.properties.streamId });
+      const moved = await props(env, other, { stream: null });
+      field(moved, "BUSY", P("stream"), "перенос на заполненный поток", 409);
+      assert.eq(moved.body.params.reason, "limit", "перенос: reason limit");
+    }
+    // Вид, которого нет в списке, не проверяется: как раньше, второй проходит
+    const free = ["disappeared", "crowd", "abandoned"].find((k) => !c.properties.detectorLimits.some((r) => r.detectorKind === k && !r.template));
+    await addDet(env, c, "Без строки 1", { detectorKind: free, sensitivity: 10 });
+    const b2 = await addDet(env, c, "Без строки 2", { detectorKind: free, sensitivity: 10 });
+    // Правка вида: детектор вида без строки становится motion на заполненном потоке — сверх предела
+    const km = await props(env, b2, { detectorKind: "motion" });
+    field(km, "BUSY", P("detectorKind"), "смена вида на заполненный поток", 409);
+    assert.eq(km.body.params.reason, "limit", "смена вида: reason limit");
+    return `предел ${row.max}`;
+  }, { needs: ["createUnits", "patchUnit", "kind:det", "kind:camera", "prop:camera.detectorLimits"], since: "1.17" });
+
+  test("Предел одинаковых детекторов (1.17): встроенные по template; шаги группы считаются по очереди; камера без detectorLimits — как раньше", async () => {
+    const env = await makeEnv();
+    const cams = await limitCams(env);
+    const room = async (u) => { const r = u.properties.detectorLimits.find((x) => x.template === "tmpl.motion" && x.max > 0); return r ? r.max - (await sameDets(env, u, (p) => p.builtin === true && p.template === "tmpl.motion")).length : 0; };
+    let c = null;
+    for (const u of cams) if (!c && (await room(u)) > 0) c = u;
+    if (!c) return "нет камеры с пределом встроенного шаблона и свободным местом — проверять нечего";
+    const max = c.properties.detectorLimits.find((r) => r.template === "tmpl.motion").max;
+    const mine = (p) => p.builtin === true && p.template === "tmpl.motion";
+    let have = await sameDets(env, c, mine);
+    // Группа: шаги одной операции считаются по очереди — свободных мест столько, сколько шагов проходит, следующий — fail BUSY
+    const free = Math.max(max - have.length, 0);
+    const step = (i) => ({ uid: c.uid, createUnit: { kind: "det", name: `Шаг ${i + 1}`, properties: { builtin: true, template: "tmpl.motion", detectorKind: "motion", sensitivity: 10 } } });
+    const op = await env.runOperation({ idempotencyKey: key(), items: Array.from({ length: free + 1 }, (_, i) => step(i)), expectedVersions: {} });
+    const last = op.items[op.items.length - 1];
+    assert.eq([last.code, (last.params || {}).reason, (last.params || {}).max], ["BUSY", "limit", max], "последний шаг группы — сверх предела");
+    assert.eq(op.items.slice(0, -1).every((x) => x.createdId), true, `первые ${free} шагов созданы`);
+    have = await sameDets(env, c, mine);
+    assert.eq(have.length, max, "камера заполнена шагами группы");
+    const over = await create(env, det(c, "Сверх", { builtin: true, template: "tmpl.motion", detectorKind: "motion", sensitivity: 10 }));
+    assert.eq(over.failed.map((x) => [x.code, x.field]), [["BUSY", P("template")]], "встроенный сверх предела");
+    assert.eq([over.failed[0].params.reason, over.failed[0].params.max], ["limit", max], "reason и предел");
+    // Другой шаблон камеры предела не имеет
+    const tl = await addDet(env, c, "Линия", { builtin: true, template: "tmpl.line", detectorKind: "linecross" });
+    assert.eq(tl.properties.template, "tmpl.line", "шаблон без строки — проходит");
+    // Камера без detectorLimits — без предела, как раньше
+    const plain = (await env.pages("/units?kind=camera&limit=1000")).find((u) => u.properties.detectorOptions && !u.properties.detectorLimits);
+    assert.ok(plain, "в наборе есть камера со встроенными детекторами и без detectorLimits");
+    const t0 = plain.properties.detectorOptions.find((o) => !(o.conflicts || []).length) || plain.properties.detectorOptions[0];
+    for (let i = 0; i < 3; i++) await addDet(env, plain, `Без предела ${i}`, { builtin: true, template: t0.template, detectorKind: t0.kind, enabled: false });
+    for (let i = 0; i < 3; i++) await addDet(env, plain, `Движение без предела ${i}`, { detectorKind: "motion", sensitivity: 10 });
+    return `предел ${max}`;
+  }, { needs: ["createUnits", "patchUnit", "kind:det", "kind:camera", "prop:camera.detectorLimits"], since: "1.17" });
+
+  // С профиля vms.camera/1 1.17: serverConflicts у detectorOptions[] — встроенный детектор шаблона и серверный из списка вместе
+  // не включаются, в обе стороны. Шаблон без поля — без проверки
+  test("Встроенный шаблон с serverConflicts (1.17): встроенный и серверный из списка вместе не включаются — в обе стороны, 409 BUSY incompatible", async () => {
+    const env = await makeEnv();
+    const c = (await env.pages("/units?kind=camera&limit=1000")).find((u) => (u.properties.detectorOptions || []).some((o) => (o.serverConflicts || []).length));
+    if (!c) return "нет шаблона с serverConflicts — проверять нечего";
+    const o = c.properties.detectorOptions.find((x) => (x.serverConflicts || []).length);
+    const sv = o.serverConflicts[0];
+    const srv = (extra) => Object.assign({ detectorKind: "other", analyticsKind: sv }, extra);
+    // Чистая камера: включённые детекторы из списка и встроенные этого шаблона выключаем
+    for (const d of await env.list(`/units?parentId=${c.uid}&kind=det`)) {
+      const p = d.properties;
+      if (p.enabled !== false && ((p.builtin && p.template === o.template) || (!p.builtin && (o.serverConflicts.includes(p.detectorKind) || o.serverConflicts.includes(p.analyticsKind))))) await env.ok("PATCH", U(d.uid), { properties: { enabled: false } }, v(d));
+    }
+    // Серверный вид sv не должен встретить на сервере свой несовместимый вид (x-conflicts): данные бэкенда могут быть не demo
+    const xc = (((await env.ok("GET", "/kinds")).items.find((k) => k.kind === "det") || {}).schema || {}).properties?.analyticsKind?.["x-conflicts"]?.[sv] || [];
+    for (const d of xc.length ? await env.pages("/units?kind=det&limit=1000") : []) {
+      const p = d.properties;
+      if (p.enabled !== false && !p.builtin && xc.includes(p.analyticsKind)) await env.ok("PATCH", U(d.uid), { properties: { enabled: false } }, v(d));
+    }
+    const builtin = await addDet(env, c, "Встроенный", { builtin: true, template: o.template, detectorKind: o.kind });
+    const res = await create(env, det(c, "Серверный", srv()));
+    assert.eq(res.failed.map((x) => [x.code, x.field]), [["BUSY", P("enabled")]], "серверный рядом с включённым встроенным");
+    assert.eq([res.failed[0].params.reason, res.failed[0].params.with], ["incompatible", [builtin.uid]], "причина и кто мешает");
+    const off = await addDet(env, c, "Серверный выключен", srv({ enabled: false }));
+    const on = await props(env, off, { enabled: true });
+    field(on, "BUSY", P("enabled"), "включить серверный нельзя", 409);
+    assert.eq([on.body.params.reason, on.body.params.with], ["incompatible", [builtin.uid]], "включение: причина и кто мешает");
+    const opOn = await env.runOperation({ idempotencyKey: key(), items: [{ uid: off.uid, patch: { properties: { enabled: true } } }], expectedVersions: { [off.uid]: off.version } });
+    assert.eq([opOn.items[0].code, opOn.items[0].params.reason], ["BUSY", "incompatible"], "по шагу");
+    // Смена вида включённого серверного на вид из списка — тот же отказ
+    const mo = await addDet(env, c, "Движение рядом", { detectorKind: "motion", sensitivity: 10 });
+    const re = await props(env, mo, { detectorKind: "other", analyticsKind: sv });
+    assert.eq([re.status, re.body.code, re.body.params.reason], [409, "BUSY", "incompatible"], "смена вида на несовместимый");
+    assert.ok(re.body.params.with.includes(builtin.uid), "смена вида: мешает встроенный");
+    // Другая сторона: выключили встроенный — серверный заводится, встроенный включить нельзя
+    await env.ok("PATCH", U(builtin.uid), { properties: { enabled: false } }, v(builtin));
+    const server = await addDet(env, c, "Серверный", srv());
+    const back = await props(env, await get(env, builtin.uid), { enabled: true });
+    field(back, "BUSY", P("enabled"), "включить встроенный нельзя", 409);
+    assert.eq([back.body.params.reason, back.body.params.with], ["incompatible", [server.uid]], "встроенный: причина и кто мешает");
+    const noList = (c.properties.detectorOptions || []).find((x) => !(x.serverConflicts || []).length && !(x.conflicts || []).length && x.template !== o.template);
+    if (noList) assert.eq((await addDet(env, c, "Шаблон без serverConflicts", { builtin: true, template: noList.template, detectorKind: noList.kind })).properties.enabled !== false, true, "шаблон без поля — без проверки");
+    return `шаблон ${o.template}, серверный ${sv}`;
+  }, { needs: ["createUnits", "patchUnit", "kind:det", "kind:camera", "prop:camera.detectorOptions"], since: "1.17" });
+
+  // С профиля vms.detector/1 1.16: ruleParams — настройки правила ONVIF Profile M по ruleSchema шаблона камеры
+  test("Настройки правила Profile M (1.16): ruleParams по ruleSchema шаблона; вне схемы — 422 с ключом; у детектора не Profile M — notProfileM", async () => {
+    const env = await makeEnv();
+    const c = (await env.pages("/units?kind=camera&limit=1000")).find((u) => (u.properties.detectorOptions || []).some((o) => o.profileM && o.ruleSchema));
+    if (!c) return "нет шаблона Profile M — проверять нечего";
+    const o = c.properties.detectorOptions.find((x) => x.profileM && x.ruleSchema), sch = o.ruleSchema.properties;
+    const key0 = Object.keys(sch).find((k) => sch[k].type === "integer" && typeof sch[k].maximum === "number");
+    const rule = await addDet(env, c, "Правило", { builtin: true, template: o.template, detectorKind: o.kind, enabled: false });
+    let okv = await env.ok("PATCH", U(rule.uid), { properties: { ruleParams: { [key0]: sch[key0].default } } }, v(rule));
+    assert.eq(okv.properties.ruleParams, { [key0]: sch[key0].default }, "значение по схеме принято");
+    // JSON Merge Patch: другая настройка дописывается к прежней, null сбрасывает настройку к значению устройства
+    const key1 = Object.keys(sch).find((k) => k !== key0 && sch[k].default !== undefined);
+    if (key1) {
+      const both = await env.ok("PATCH", U(rule.uid), { properties: { ruleParams: { [key1]: sch[key1].default } } }, v(okv));
+      assert.eq(both.properties.ruleParams, { [key0]: sch[key0].default, [key1]: sch[key1].default }, "частичная правка сливается");
+      const reset = await env.ok("PATCH", U(rule.uid), { properties: { ruleParams: { [key1]: null } } }, v(both));
+      assert.eq(reset.properties.ruleParams, { [key0]: sch[key0].default }, "null сбрасывает одну настройку");
+      okv = reset;
+    }
+    const hi = await props(env, okv, { ruleParams: { [key0]: sch[key0].maximum + 1 } });
+    field(hi, "VALIDATION_FAILED", P(`ruleParams/${key0}`), "выше maximum");
+    field(await props(env, okv, { ruleParams: { [key0]: "много" } }), "VALIDATION_FAILED", P(`ruleParams/${key0}`), "не тот тип");
+    field(await props(env, okv, { ruleParams: { НетТакого: 1 } }), "VALIDATION_FAILED", P("ruleParams/НетТакого"), "неизвестный ключ");
+    const en = Object.keys(sch).find((k) => Array.isArray(sch[k].enum));
+    if (en) field(await props(env, okv, { ruleParams: { [en]: "вне перечня" } }), "VALIDATION_FAILED", P(`ruleParams/${en}`), "вне enum");
+    // Создание со значением: то же
+    const made1 = await addDet(env, c, "Правило со значением", { builtin: true, template: o.template, detectorKind: o.kind, enabled: false, ruleParams: Object.assign({ [key0]: sch[key0].minimum }, key1 ? { [key1]: null } : {}) });
+    assert.eq(made1.properties.ruleParams[key0], sch[key0].minimum, "создан со значением");
+    if (key1) assert.ok(made1.properties.ruleParams[key1] == null, "null при создании — значение устройства");
+    const bad = await create(env, det(c, "Правило вне схемы", { builtin: true, template: o.template, detectorKind: o.kind, enabled: false, ruleParams: { [key0]: sch[key0].minimum - 1 } }));
+    assert.eq(bad.failed.map((x) => [x.code, x.field]), [["VALIDATION_FAILED", P(`ruleParams/${key0}`)]], "создать вне схемы нельзя");
+    // Не Profile M: серверный детектор и встроенный шаблон без profileM
+    const srv = await addDet(env, c, "Движение", { detectorKind: "motion", sensitivity: 10 });
+    const no = await props(env, srv, { ruleParams: { [key0]: 1 } });
+    field(no, "VALIDATION_FAILED", P("ruleParams"), "у серверного детектора");
+    assert.eq(no.body.params.reason, "notProfileM", "reason: notProfileM");
+    const plain = c.properties.detectorOptions.find((x) => !x.profileM);
+    if (plain) {
+      const b = await addDet(env, c, "Встроенный без Profile M", { builtin: true, template: plain.template, detectorKind: plain.kind, enabled: false });
+      assert.eq((await props(env, b, { ruleParams: { x: 1 } })).body.params.reason, "notProfileM", "встроенный не Profile M");
+    }
+    return `шаблон ${o.template}, поле ${key0}`;
+  }, { needs: ["createUnits", "patchUnit", "kind:det", "kind:camera", "prop:det.ruleParams"], layer: "profile:vms.detector/1", since: "1.16" });
+
+  // С профиля vms.detector/1 1.16: analyticsKind vehicleRR — распознавание ТС RR
+  test("Распознавание ТС RR (1.16): vehicleRR — значение с подписью и событием; создаётся со stream, recordTracks, direction, countries; поля чужого семейства — отказ", async () => {
+    const env = await makeEnv();
+    const ak = (await env.ok("GET", "/kinds/det")).schema.properties.analyticsKind;
+    assert.ok(ak.enum.includes("vehicleRR") && ak["x-enum-labels"].vehicleRR.text, "vehicleRR — значение с подписью");
+    assert.eq(ak["x-events"].vehicleRR, ["vehicle.recognized"], "x-events: vehicle.recognized");
+    const cams = await env.pages("/units?kind=camera&limit=1000");
+    const c = cams.find((u) => u.uid === camU.uid) || cams[0];
+    const sub = (await streamsOf(env, c.uid))[1];
+    const d = await addDet(env, c, "ТС RR", Object.assign({ detectorKind: "other", analyticsKind: "vehicleRR", recordTracks: true, direction: "ab", countries: ["RU", "BY"] }, sub ? { stream: sub.properties.streamId } : {}));
+    assert.eq([d.properties.analyticsKind, d.properties.recordTracks, d.properties.direction, d.properties.countries], ["vehicleRR", true, "ab", ["RU", "BY"]], "создан со своими полями");
+    if (sub) assert.eq(d.properties.stream, sub.properties.streamId, "поток записан");
+    const kz = await env.ok("PATCH", U(d.uid), { properties: { countries: ["KZ"] } }, v(d));
+    assert.eq(kz.properties.countries, ["KZ"], "страны правятся");
+    // Страны у другого семейства — как раньше
+    const mo = await addDet(env, c, "Движение", { detectorKind: "motion", sensitivity: 10 });
+    const r = await props(env, mo, { countries: ["RU"] });
+    field(r, "VALIDATION_FAILED", P("countries"), "страны у движения");
+    assert.eq(r.body.params.reason, "notPlate", "reason: notPlate");
+    // Остальные поля чужих семейств — тоже отказ
+    assert.eq((await props(env, kz, { vehicleAttributes: true })).body.params.reason, "notPlate", "vehicleAttributes у vehicleRR — только у номеров");
+    assert.eq((await props(env, kz, { peopleZone: { rect: [[0, 0], [1, 1]], entryDeg: [0, 90] } })).body.params.reason, "notPeopleCounter", "peopleZone у vehicleRR");
+    // Событие распознавания есть в каталоге событий камеры
+    const camEv = new Set(((await env.ok("GET", "/kinds/camera")).events || []).map((e) => e.id));
+    assert.ok(camEv.has("vehicle.recognized"), "vehicle.recognized — событие камеры");
+  }, { needs: ["createUnits", "patchUnit", "kind:det", "kind:camera", "prop:det.analyticsKind"], layer: "profile:vms.detector/1", since: "1.16" });
 
 
   ApiTest.loaded("api-devices.js");

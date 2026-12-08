@@ -1,0 +1,249 @@
+import type { ReactNode } from "react";
+import { useIntl } from "react-intl";
+import { LANGUAGES } from "../../core/i18n/languages";
+import { useT } from "../../core/i18n/I18n";
+import { useText } from "../../core/i18n/useText";
+import { useSystem } from "../../core/kinds/SystemProvider";
+import { Chips } from "../../form/Chips";
+import { toast } from "../../ui/toasts";
+import { DeviceSelect } from "./DeviceSelect";
+import { Input } from "./Input";
+import type { Setting } from "./settings";
+import { parseList, parsePoint, unitOf, UNITS } from "./values";
+import { useSettingText, ZONES } from "./useSettingText";
+
+interface Props {
+  /** «Обзор…» у поля */
+  browse?: ReactNode;
+  setting: Setting;
+  value: unknown;
+  readOnly: boolean;
+  onChange: (value: unknown) => void;
+}
+
+/** Поле опции: пишет, когда правка закончена. */
+export function Control({ setting, value, readOnly, browse, onChange }: Props) {
+  const t = useT();
+  const intl = useIntl();
+  const textOf = useSettingText();
+  const { control, min = 0, max } = setting;
+  const label = t(setting.label);
+  const common = { "aria-label": label, disabled: readOnly };
+  switch (control.type) {
+    case "bool":
+      return (
+        <>
+          <button
+            type="button"
+            className={value === true ? "sw op-sw on" : "sw op-sw"}
+            role="switch"
+            aria-checked={value === true}
+            {...common}
+            onClick={() => {
+              onChange(value !== true);
+            }}
+          />
+          <span className="op-swt">{t(value === true ? "opt.on" : "opt.off")}</span>
+        </>
+      );
+    case "device":
+      return (
+        <DeviceSelect
+          aria-label={label}
+          control={control}
+          value={typeof value === "string" ? value : ""}
+          onChange={onChange}
+        />
+      );
+    case "language":
+    case "select":
+    case "zone": {
+      const known: (readonly [string, string])[] =
+        control.type === "select"
+          ? control.options.map(([v, key]) => [v, t(key)])
+          : control.type === "language"
+            ? LANGUAGES.map((l) => [l.code, l.name])
+            : ZONES.map((z) => [z, textOf(setting, z)]);
+      const now = typeof value === "string" ? value : "";
+      return (
+        <select
+          {...common}
+          value={now}
+          onChange={(e) => {
+            onChange(e.target.value);
+          }}
+        >
+          {!known.some(([v]) => v === now) && <option value={now}>{now || t("common.notSet")}</option>}
+          {known.map(([v, name]) => (
+            <option key={v} value={v}>
+              {name}
+            </option>
+          ))}
+        </select>
+      );
+    }
+    case "events":
+      return <Events label={label} value={value} readOnly={readOnly} onChange={onChange} />;
+    case "text": {
+      const now = typeof value === "string" ? value : "";
+      const field = <Input {...common} className="op-in op-txt" value={now} onDone={onChange} />;
+      return browse && !readOnly ? (
+        <span className="gb-in">
+          {field}
+          {browse}
+        </span>
+      ) : (
+        field
+      );
+    }
+    case "secret":
+      return (
+        <Input
+          {...common}
+          className="op-in op-txt"
+          type="password"
+          value=""
+          onDone={(v, clear) => {
+            if (!v) return;
+            onChange(v);
+            // Секрет в поле не остаётся: следующий уход из поля записал бы его снова
+            clear();
+          }}
+        />
+      );
+    case "list":
+      return (
+        <Input
+          {...common}
+          className="op-in op-txt"
+          value={textOf(setting, value, "")}
+          onDone={(v) => {
+            onChange(parseList(v));
+          }}
+        />
+      );
+    case "point":
+      return (
+        <Input
+          {...common}
+          className="op-in op-txt"
+          value={textOf(setting, value, "")}
+          onDone={(v, back) => {
+            const point = v.trim() ? parsePoint(v) : null;
+            if (point || !v.trim()) onChange(point);
+            else {
+              toast(t("opt.center.help"));
+              back();
+            }
+          }}
+        />
+      );
+    case "duration":
+      return <Duration {...common} min={min} max={max ?? Infinity} value={Number(value)} onChange={onChange} />;
+    case "number": {
+      const off = control.off !== undefined && !Number(value);
+      const unit = control.unit && t(control.unit);
+      return (
+        <>
+          <span className={off ? "op-num op-off" : "op-num"}>
+            <Input
+              {...common}
+              disabled={readOnly || off}
+              className="op-in"
+              type="number"
+              min={min}
+              max={max}
+              value={off || value === undefined || value === null ? "" : String(Number(value))}
+              onDone={(v, back) => {
+                const n = Number(v.replace(",", "."));
+                if (v !== "" && n >= min && n <= (max ?? Infinity)) onChange(Math.round(n));
+                else {
+                  back();
+                  toast(
+                    `${label}: ${max === undefined ? t("opt.atLeast", { min }) : t("opt.range", { min, max: intl.formatNumber(max) })}`,
+                  );
+                }
+              }}
+            />
+            {unit && <span className="op-unit">{unit}</span>}
+          </span>
+          {control.off && (
+            <label className="op-chk">
+              <input
+                type="checkbox"
+                checked={off}
+                disabled={readOnly}
+                onChange={() => {
+                  onChange(off ? setting.initial || min : 0);
+                }}
+              />
+              {t(control.off)}
+            </label>
+          )}
+        </>
+      );
+    }
+  }
+}
+
+interface DurationProps {
+  "aria-label": string;
+  disabled: boolean;
+  min: number;
+  max: number;
+  value: number;
+  onChange: (value: number) => void;
+}
+function Duration({ min, max, value, onChange, ...common }: DurationProps) {
+  const t = useT();
+  const unit = unitOf(value);
+  const set = (n: number, u: number) => {
+    const sec = Math.round(n * u);
+    if (sec >= min && sec <= max) onChange(sec);
+    else toast(t("opt.range", { min, max }));
+    return sec >= min && sec <= max;
+  };
+  return (
+    <span className="op-num">
+      <Input
+        {...common}
+        type="number"
+        className="op-in"
+        value={String(value / unit)}
+        onDone={(v, back) => {
+          if (!set(Number(v), unit)) back();
+        }}
+      />
+      <select
+        className="op-unit-sel"
+        aria-label={t("opt.timeUnit")}
+        disabled={common.disabled}
+        value={unit}
+        onChange={(e) => {
+          set(value / unit, Number(e.target.value));
+        }}
+      >
+        {UNITS.toReversed().map((u) => (
+          <option key={u} value={u}>
+            {t(`opt.unit.${u}`)}
+          </option>
+        ))}
+      </select>
+    </span>
+  );
+}
+
+function Events({ label, value, readOnly, onChange }: Omit<Props, "setting"> & { label: string }) {
+  const text = useText();
+  const { kinds } = useSystem();
+  const chosen = Array.isArray(value) ? value.map(String) : [];
+  const all = new Map(
+    [...kinds.values()]
+      .flatMap((k) => k.events ?? [])
+      .filter((e) => e.alarm !== false)
+      .map((e) => [e.id, text(e.label) || e.id]),
+  );
+  const options = [...all].map(([id, name]) => ({ id, label: name }));
+  if (readOnly) return <span className="sub">{chosen.map((id) => all.get(id) ?? id).join(", ")}</span>;
+  return <Chips label={label} options={options} value={chosen} onChange={onChange} />;
+}

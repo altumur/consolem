@@ -4,7 +4,7 @@
 
 Кому: владелец контракта, w2c, ngp
 
-**Статус: в работе** — [ответ владельца](2026-12-04-110145Z-mockup-export-template-file-link-done-response.md)
+**Статус: отвечен** — [ответ владельца](2026-12-04-110145Z-mockup-export-template-file-link-done-response.md)
 
 ## Что мы сделали
 

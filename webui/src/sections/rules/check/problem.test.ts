@@ -1,0 +1,220 @@
+import { describe, expect, test } from "vitest";
+import type {
+  Reference,
+  RoleRow,
+  RuleContent,
+  RuleStep,
+  RuleTarget,
+  Schedule,
+} from "../../../core/api/gen/contract.schemas";
+import type { EventOption } from "../catalog";
+import { emptyRule, FROM_EVENT, lostTargets, NO_TARGET } from "../model";
+import { ruleProblem } from "./problem";
+import type { Tools } from "./tools";
+
+const on = (...uids: string[]): RuleTarget => ({ ...NO_TARGET, include: uids.map((uid) => ({ uid })) });
+const inside = (uid: string): RuleTarget => ({ ...NO_TARGET, include: [{ uid, area: "folder" }] });
+const event = (key: string, kinds: string[], ends = false) =>
+  ({ key, kinds, group: { text: "" }, event: { id: key, label: { text: key }, ends } }) as EventOption;
+const reference = {
+  ruleStarts: ["event", "schedule", "manual"],
+  ruleFeatures: ["whenAny", "condAny", "every", "matchRange", "matchOutside"],
+  ruleTargets: { areas: ["folder", "server", "domain"], fromEvent: true },
+  ruleConditions: [{ kind: "time" }, { kind: "armed" }],
+  ruleControls: ["ask", "check", "waitEvent", "escalate"].map((control) => ({ control, branches: [] })),
+  ruleChecks: [
+    {
+      what: "armed",
+      fields: [{ id: "archiveId", optional: true, schema: { "x-ref": { implements: ["vms.archive/1"] } } }],
+    },
+  ],
+  ruleActions: [
+    { source: "ntf", action: "email", fields: ["to", "subject"].map((id) => ({ id })) },
+    { source: "rule", action: "runrule", fields: [{ id: "ruleId" }] },
+  ],
+  templateVars: [{ name: "итог", label: { text: "" }, checks: ["armed"] }],
+} as unknown as Reference;
+
+const unit = (kind: string, domainId: string) => ({ name: kind, kind, parentId: null, domainId });
+const units = new Map([
+  ["cam1", unit("camera", "d1")],
+  ["cam2", unit("camera", "d2")],
+  ["full", unit("folder", "d1")],
+  ["empty", unit("folder", "d1")],
+  ["unread", unit("folder", "d1")],
+]);
+const areas: Record<string, { uid: string; name: string; kind: string; link: undefined; under: null }[]> = {
+  full: [{ uid: "cam1", name: "", kind: "camera", link: undefined, under: null }],
+  empty: [],
+};
+const tools: Tools = {
+  // Вместо слов — код и значения
+  t: (id, values) => [id.replace("rules.bad.", ""), ...Object.values(values ?? {}).map(String)].join(" "),
+  text: (x) => x?.text ?? "",
+  word: (_, fallback) => fallback,
+  kinds: new Map(),
+  reference,
+  rules: [],
+  schedules: [],
+  groups: [],
+  roles: [{ id: "guard" } as RoleRow],
+  serverDomain: () => "d1",
+  notifiers: ["mail"],
+  words: {
+    actionHead: (s) => s.action,
+    actionKinds: () => ["camera"],
+    actions: ["arm", "record", "replicateFrom"].map((id) => ({
+      id,
+      labels: [],
+      kinds: ["camera"],
+      group: { text: "" },
+    })),
+    area: (_, uid) => uid,
+    checkKinds: () => ["camera"],
+    conditionKinds: () => ["camera"],
+    devices: (x) => x.include.flatMap((i) => (i.area ? (areas[i.uid] ?? []) : [])),
+    event: (x) => x.event,
+    eventKinds: (x) => (x.event === "door" ? ["sensor"] : ["camera"]),
+    events: [event("motion", ["camera"], true), event("door", ["sensor"])],
+    inside: (_, uid) => areas[uid],
+    missing: new Set(["gone"]),
+    noun: (kinds) => (kinds?.[0] === "camera" ? "camera" : "sensor"),
+    targetKind: () => undefined,
+    units,
+    fields: { problem: () => "" },
+  },
+};
+const arm = (target: RuleTarget | null = on("cam1")): RuleStep => ({
+  type: "unitAction",
+  action: "arm",
+  target,
+  params: {},
+});
+const record = (params: Record<string, unknown>): RuleStep => ({
+  type: "unitAction",
+  action: "record",
+  target: FROM_EVENT,
+  params,
+});
+const trigger = (target: RuleTarget, code = "motion") => ({ source: "unit" as const, event: code, target, match: {} });
+const rule = (more: Partial<RuleContent> = {}): RuleContent => ({
+  ...emptyRule("event", "x"),
+  ratePerMinute: 6,
+  triggers: [trigger(on("cam1"))],
+  steps: [arm()],
+  ...more,
+});
+const problem = (more: Partial<RuleContent>, change: Partial<Tools> = {}) =>
+  ruleProblem(rule(more), "self", { ...tools, ...change });
+const step = (s: RuleStep, change?: Partial<Tools>) => problem({ steps: [s, arm()] }, change);
+const ref = (change: object) => ({ reference: { ...reference, ...change } });
+
+test("правило без ошибок", () => expect(problem({})).toBe(""));
+
+describe("область без подходящих устройств", () => {
+  test("событие", () => expect(problem({ triggers: [trigger(inside("empty"))] })).toBe("area motion"));
+  test("условие", () =>
+    expect(problem({ conditions: [{ kind: "armed", target: inside("empty"), value: true }] })).toBe("area armed"));
+  test("действие", () => expect(problem({ steps: [arm(inside("empty"))] })).toBe("area arm"));
+  test("шаги хода", () => {
+    expect(step({ control: "check", what: "armed", target: inside("empty"), yes: [], no: [] })).toBe(
+      "area rules.ctl.check",
+    );
+    expect(step({ control: "waitEvent", event: trigger(inside("empty")), sec: 5, yes: [], no: [] })).toBe(
+      "area rules.ctl.waitEvent",
+    );
+  });
+  test("полная, непрочитанная и удалённая — не ошибка", () => {
+    for (const uid of ["full", "unread", "gone"]) expect(problem({ triggers: [trigger(inside(uid))] })).toBe("");
+  });
+});
+
+describe("домены", () => {
+  test("цели не в домене сервера", () => {
+    const other = { triggers: [trigger(on("cam2"))], steps: [arm(on("cam2"))], serverId: "srv" };
+    expect(problem({ ...other, enabled: true })).toBe("domain");
+    expect(problem({ ...other, enabled: false })).toBe("");
+  });
+  test("шаг не для нескольких доменов", () => {
+    const steps = [arm(on("cam2"))];
+    expect(problem({ steps }, ref({ ruleCrossDomainActions: ["record"] }))).toBe("cross arm");
+    expect(problem({ steps }, ref({ ruleCrossDomainActions: ["arm"] }))).toBe("");
+    expect(problem({ steps })).toBe("");
+  });
+});
+
+test("окно при одном событии", () => expect(problem({ windowSec: 30 })).toBe("extraWindow"));
+
+test("расписание без единого дня", () => {
+  const base = { id: "s", name: "Ночь", week: [], overrides: [], valid: { from: null, to: null } };
+  const conditions = [{ kind: "time" as const, scheduleId: "s" }];
+  const of = (more: object) => problem({ conditions }, { schedules: [{ ...base, ...more } as unknown as Schedule] });
+  expect(of({ kind: "never" })).toBe("scheduleIdle Ночь");
+  expect(of({ kind: "week" })).toBe("scheduleIdle Ночь");
+  expect(of({ kind: "always" })).toBe("");
+  expect(of({ kind: "always", valid: { from: null, to: "2000-01-01" } })).toBe("scheduleIdle Ночь");
+  expect(problem({ conditions })).toBe("schedule");
+});
+
+test("объект у события конца записи", () => {
+  const ends = (...endEvents: object[]) => problem({ steps: [record({ duration: "endEvent", endEvents })] });
+  expect(ends()).toBe("ends");
+  expect(ends({ event: "motion" }, { event: "door" })).toBe("endObject door");
+  expect(ends({ event: "door", deviceId: "x" })).toBe("");
+});
+
+test("нет оповещателя", () => {
+  const mail: RuleStep = { source: "ntf", action: "email", to: "a", subject: "b" };
+  expect(step(mail)).toBe("");
+  expect(step(mail, { notifiers: [] })).toBe("notifier email");
+  expect(step(mail, { notifiers: null })).toBe("");
+  expect(step({ ...mail, notifier: "gone" })).toBe("notifier email");
+});
+
+test("неизвестная переменная; переменная проверки — только в её ветках", () => {
+  const ask = (text: string): RuleStep => ({
+    control: "ask",
+    text,
+    roleId: "guard",
+    sec: 5,
+    default: "no",
+    yes: [],
+    no: [],
+  });
+  expect(step(ask("{камера} {время@x}"))).toBe("");
+  expect(step(ask("{xyz}"))).toBe("var xyz rules.ctl.ask");
+  expect(step(ask("{итог}"))).toBe("var итог rules.ctl.ask");
+  expect(step({ control: "check", what: "armed", target: on("cam1"), yes: [ask("{итог}")], no: [] })).toBe("");
+  expect(step({ source: "ntf", action: "email", to: "a", subject: "{xyz}" })).toBe("var xyz email");
+});
+
+test("параметры проверки, эскалация и копия записей", () => {
+  expect(
+    step({ control: "check", what: "armed", target: on("cam1"), params: { archiveId: "gone" }, yes: [], no: [] }),
+  ).toBe("archiveGone rules.ctl.check");
+  expect(step({ control: "escalate", levels: [], stop: "ack" })).toBe("noLevels rules.ctl.escalate");
+  const copy = (params: Record<string, unknown>, target: RuleTarget | null) =>
+    problem({ steps: [{ type: "unitAction", action: "replicateFrom", target, params }] });
+  expect(copy({}, null)).toBe("copyFrom replicateFrom");
+  expect(copy({ sourceId: "a" }, null)).toBe("copyTo replicateFrom");
+  expect(copy({ sourceId: "a", cameraIds: [] }, on("cam1"))).toBe("copyCameras replicateFrom");
+});
+
+test("чего нет в системе", () => {
+  expect(problem({}, ref({ ruleStarts: [] }))).toBe("absent rules.start.event");
+  expect(problem({ triggers: [trigger(on("cam1"), "other")] })).toBe("absent other");
+  expect(problem({ steps: [arm(inside("full"))] }, ref({ ruleTargets: { areas: [], fromEvent: true } }))).toBe(
+    "absent full",
+  );
+  expect(step({ type: "unitAction", action: "dance", target: on("cam1"), params: {} })).toBe("absent dance");
+  expect(
+    problem({ triggers: [trigger(on("cam1")), trigger(on("cam1"))], whenLogic: "any" }, ref({ ruleFeatures: [] })),
+  ).toBe("absent whenAny");
+});
+
+test("удалённые области и устройства", () => {
+  const lost = (target: RuleTarget) => lostTargets(rule({ triggers: [trigger(target)] }), tools.words.missing);
+  expect(lost(inside("gone"))).toEqual({ areas: ["folder"], device: false });
+  expect(lost(on("gone"))).toEqual({ areas: [], device: true });
+  expect(lost(on("cam1"))).toEqual({ areas: [], device: false });
+});

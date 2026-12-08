@@ -263,7 +263,9 @@ function schWhenText(t){
 const RULE_SRV_STATUS={watching:"следит за событиями",refused:"отказано",unfit:"не годится",unchecked:"не проверено",off:"выключено режимом"};
 function ruleSrvStatusHtml(r){
   const s=r.status;if(!s||s.state==="off")return"";   // «выключено режимом» уже сказано полосой «Сейчас не действует»
-  return`<p class="sub" data-rule-status="${escHtml(s.state)}">${i18n("Сервер")}: ${i18n(RULE_SRV_STATUS[s.state]||s.state)}${s.reason?` — ${escHtml(s.reason)}`:""}</p>`;
+  // «Не проверено» говорит, что делать: правило работает, сервер проверит устройства на связи (Rule.status в контракте)
+  const todo=s.state==="unchecked"?` ${i18n("Правило работает. Сервер проверит устройства, когда связь с ними появится. Если устройство больше не нужно, уберите его из правила.")}`:"";
+  return`<p class="sub" data-rule-status="${escHtml(s.state)}">${i18n("Сервер")}: ${i18n(RULE_SRV_STATUS[s.state]||s.state)}${s.reason?` — ${escHtml(s.reason)}.`:""}${escHtml(todo)}</p>`;
 }
 function ruleStatusBand(r){
   const m=ruleMuteNow(r),w=ruleMaintNow(r),parts=[];
@@ -1083,10 +1085,12 @@ function modeToggleRule(mid,rid){
   modeEdit(`${i18n("Консоль изменила состав правил режима")} «${m.name}»: «${r?r.name:""}»`,()=>{m.off.ids=listToggled(m.off.ids,rid)});
 }
 function ruleModesHtml(r){
-  const l=umList();
+  const l=umList(),all=l.filter(m=>m.off.all);
+  // Флажок такого режима отмечен у каждого правила: это свойство режима, а не правки правила — план его не показывает
+  const allNote=all.length?`${i18n("Режим с пометкой «выключает все правила» выключает и это правило. Это задают в «Режимах», а не в правиле.")} `:"";
   return`<fieldset class="rl-tags"><legend>${i18n("Выключают режимы")}</legend>
     ${l.map(m=>`<label class="um-ck"><input type="checkbox" ${umHits(m,r)?"checked":""} ${m.off.all||r._new?"disabled":""} ${onEv("change",["modeToggleRule",`${m.id}`,`${r.id}`])}><span class="sch-sw" style="background:${m.color}"></span><span>${escHtml(i18n(m.name))}${m.off.all?` <span class="sub">— ${i18n("выключает все правила")}</span>`:""}${umActive(m)?` <span class="sub">· ${i18n("сейчас действует")}</span>`:""}</span></label>`).join("")}
-    <p class="sub">${r._new?`${i18n("Режимы можно отметить после сохранения правила.")} `:""}${i18n("Отмеченный режим выключает это правило, пока действует. Действует один режим за раз. В «Обычной работе» правило работает по своим условиям.")} <button type="button" class="lk" ${onEv("click",["ruleOpen","modes",true])}>${i18n("Режимы")}</button></p></fieldset>`;
+    <p class="sub">${allNote}${r._new?`${i18n("Режимы можно отметить после сохранения правила.")} `:""}${i18n("Отмеченный режим выключает это правило, пока действует. Действует один режим за раз. В «Обычной работе» правило работает по своим условиям.")} <button type="button" class="lk" ${onEv("click",["ruleOpen","modes",true])}>${i18n("Режимы")}</button></p></fieldset>`;
 }
 // Окно «Что выключает режим»: все правила или выбранные — флажками, с поиском
 let umDlg=null;
@@ -1412,7 +1416,7 @@ function ruleRunnersHtml(r){
 }
 // Переход в «Права» на роль: к исключению для правила, если оно задано, иначе к праву по умолчанию; место подсвечивается.
 function ruleGoRole(rid,k){
-  if(ruleGuard(()=>ruleGoRole(rid,k)))return;
+  if(ruleGuard(()=>ruleGoRole(rid,k),undefined,true))return;
   if(k==="obj")accJumpObj(rid,"macro:"+rule,(domains[0]||{}).id);else accJumpDef(rid,"macro");
 }
 

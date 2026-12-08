@@ -1,0 +1,255 @@
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { useT } from "../../core/i18n/I18n";
+import { nav, useNav } from "../../core/nav/nav";
+import { Switch } from "../../form/Field";
+import { Button } from "../../ui/Button";
+import { Confirm } from "../../ui/Confirm";
+import { Icon, type IconName } from "../../ui/Icon";
+import { pageOption } from "../../core/nav/rulesPage";
+import { usePage } from "./view";
+
+interface HeadProps {
+  title: ReactNode;
+  /** Раздел между «Автоматизацией» и страницей */
+  under?: string;
+  actions?: ReactNode;
+  sub?: ReactNode;
+  children?: ReactNode;
+}
+export function PageHead({ title, under, actions, sub, children }: HeadProps) {
+  const t = useT();
+  return (
+    <div className="hd">
+      <div className="cr">
+        {t("rules.title")}
+        {under !== undefined && (
+          <>
+            <span className="cr-sep">/</span>
+            {under}
+          </>
+        )}
+      </div>
+      <div className="hd-act">
+        <h1 className="hd-ti">{title}</h1>
+        {actions}
+      </div>
+      {sub !== undefined && <p className="sub">{sub}</p>}
+      {children}
+    </div>
+  );
+}
+
+interface CardProps {
+  title: string;
+  /** Ошибка сервера об этой части */
+  error?: string | undefined;
+  actions?: ReactNode;
+  children: ReactNode;
+}
+export function Card({ title, error, actions, children }: CardProps) {
+  return (
+    <section className="card" aria-label={title}>
+      <div className="ch">
+        {title}
+        {actions}
+      </div>
+      <div className="cb">
+        {error !== undefined && (
+          <div className="nt err" role="alert">
+            {error}
+          </div>
+        )}
+        {children}
+      </div>
+    </section>
+  );
+}
+
+interface SegmentProps<T extends string> {
+  label: string;
+  className?: string;
+  options: readonly { id: T; label: ReactNode; title?: string }[];
+  value: T;
+  disabled?: boolean;
+  onChange: (value: T) => void;
+}
+/** Переключатель: одно из нескольких. */
+export function Segment<T extends string>(props: SegmentProps<T>) {
+  const { label, className, options, value, disabled = false, onChange } = props;
+  return (
+    <div className={["rl-seg", className].filter(Boolean).join(" ")} role="radiogroup" aria-label={label}>
+      {options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          role="radio"
+          aria-checked={o.id === value}
+          className={o.id === value ? "on" : undefined}
+          title={o.title}
+          disabled={disabled}
+          onClick={() => onChange(o.id)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+type Logic = "any" | "all";
+/** Связка «любое» или «все» — одна на весь блок. */
+export function LogicChips(props: {
+  label: string;
+  value: Logic;
+  names: Record<Logic, string>;
+  onChange: (value: Logic) => void;
+}) {
+  return (
+    <span className="rl-chips rl-logic" role="group" aria-label={props.label}>
+      {(["any", "all"] as const).map((x) => (
+        <button
+          key={x}
+          type="button"
+          aria-pressed={x === props.value}
+          className={x === props.value ? "stchip on" : "stchip"}
+          onClick={() => props.onChange(x)}
+        >
+          <span className="stchip-lab">{props.names[x]}</span>
+        </button>
+      ))}
+    </span>
+  );
+}
+
+/** Чипы-фильтр со счётчиком. */
+export function FilterChips<T extends string>(props: {
+  label: string;
+  options: readonly { id: T; label: string; n: number }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div className="rl-chips" role="toolbar" aria-label={props.label}>
+      {props.options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          className={o.id === props.value ? "stchip on" : "stchip"}
+          aria-pressed={o.id === props.value}
+          onClick={() => props.onChange(o.id)}
+        >
+          <span className="stchip-lab">{o.label}</span>
+          <span className="stchip-cnt">{o.n}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+interface SwitchLineProps {
+  label: string;
+  hint: string;
+  title?: string;
+  on: boolean;
+  onChange: (on: boolean) => void;
+}
+export function SwitchLine({ label, hint, title, on, onChange }: SwitchLineProps) {
+  const id = useId();
+  return (
+    <div className="ln ln-sw">
+      <div>
+        <span id={id}>{label}</span>
+        <br />
+        <span className="sub">{hint}</span>
+      </div>
+      <Switch on={on} labelId={id} {...(title !== undefined && { title })} onChange={() => onChange(!on)} />
+    </div>
+  );
+}
+
+interface IconButtonProps {
+  icon: IconName;
+  label: string;
+  /** Подсказка, если она короче подписи */
+  tip?: string;
+  disabled?: boolean;
+  onClick: () => void;
+}
+export function IconButton({ icon, label, tip = label, disabled, onClick }: IconButtonProps) {
+  return (
+    <Button small className="btn-icon" aria-label={label} title={tip} disabled={disabled} onClick={onClick}>
+      <Icon name={icon} />
+    </Button>
+  );
+}
+
+interface NumberProps {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  /** Принять и вне предела: об ошибке скажет правило */
+  free?: boolean;
+  onChange: (value: number) => void;
+}
+/** Число. Пока в поле не число или вне предела, значение прежнее: поле красное. */
+export function NumberInput({ label, value, min, max, free = false, onChange }: NumberProps) {
+  const [typed, setTyped] = useState<string | null>(null);
+  return (
+    <input
+      type="number"
+      aria-label={label}
+      aria-invalid={typed !== null || undefined}
+      className={typed !== null ? "bad" : undefined}
+      min={min}
+      max={max}
+      value={typed ?? value}
+      onBlur={() => setTyped(null)}
+      onChange={(e) => {
+        const n = Number(e.target.value);
+        const fine = e.target.value !== "" && Number.isInteger(n) && (free || (n >= min && n <= max));
+        setTyped(fine ? null : e.target.value);
+        if (fine) onChange(n);
+      }}
+    />
+  );
+}
+
+interface LeaveProps {
+  dirty: boolean;
+  title?: string;
+  /** Что пропадёт */
+  children?: ReactNode;
+}
+/** Правка не сохранена: уход со страницы — с вопросом. */
+export function LeaveGuard({ dirty, title, children }: LeaveProps) {
+  const t = useT();
+  const { page } = usePage();
+  const option = pageOption(page);
+  const held = useNav((s) => s.held);
+  useEffect(() => {
+    if (!dirty) return;
+    nav.setState({ guard: (to) => to.app !== "rules" || to.option !== option });
+    const ask = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener("beforeunload", ask);
+    return () => {
+      nav.setState({ guard: null, held: null });
+      window.removeEventListener("beforeunload", ask);
+    };
+  }, [dirty, option]);
+  if (!held) return null;
+  const stay = () => nav.setState({ held: null });
+  return (
+    <Confirm
+      title={title ?? t("rules.leave.title")}
+      action={t("rules.leave.go")}
+      cancel={t("rules.leave.stay")}
+      onConfirm={held}
+      onClose={stay}
+    >
+      {children ?? <p>{t("rules.leave.text")}</p>}
+    </Confirm>
+  );
+}

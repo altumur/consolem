@@ -480,8 +480,8 @@ function setApp(a){
     if(!appVisible(app)){appEnsureShown();paint()}   // открытый раздел тоже скрыт (403 на права) — к первому видимому
     return false;
   }
-  // Черновик правила не теряем молча: уйти из «Автоматизации» можно только ответив.
-  if(app==="rules"&&a!=="rules"&&ruleGuard(()=>setApp(a)))return false;
+  // Уход из «Автоматизации»: черновик правила остаётся; вопрос — только о черновике расписания
+  if(app==="rules"&&a!=="rules"&&ruleGuard(()=>setApp(a),undefined,true))return false;
   const was=app;
   domainPopSet(false);
   if(a==="dev"||a==="srvs"){                 // старые адреса разделов
@@ -490,6 +490,8 @@ function setApp(a){
   if(a==="hw"&&!find(sel))selSet(domains[0]?.id||sel);
   // Вход в «Автоматизацию» без выбранного правила (его удалили, ничего не выбирали) открывает «Обзор».
   if(a==="rules"&&was!=="rules"&&!ruleSpecial(rule)&&!rules.some(r=>r.id===rule))ruleSet("overview");
+  // Черновик правила ждал в другом разделе — вход открывает его правило, а не то, что запомнил шаг истории
+  if(a==="rules"&&was!=="rules"&&ruleDraft&&rule!==ruleDraft.id&&!ruleSpecial(rule)&&ruleDiffLive().length)ruleSet(ruleDraft.id);
   appSet(a);
   closeUserMenu();
   sectionLoad(a);
@@ -1035,7 +1037,7 @@ function aside(){
   if(app==="hw"&&filtPop){placeFiltPop();document.addEventListener("click",onFiltOutside);window.addEventListener("resize",placeFiltPop)}
 }
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
-onReg({aside,bmBackdrop,clearFilterTag,clearTreeQ,clearTreeSel,closeConfirm,closeJump,closeTreeCtx,crumbsMenu,
+onReg({aside,bmBackdropClick,clearFilterTag,clearTreeQ,clearTreeSel,closeConfirm,closeJump,closeTreeCtx,crumbsMenu,
   domainMenuKey,goApp,goClick,goKey,goPick,goSearch,goType,jumpType,resetAllFilters,runConfirmOk,setApp,statusMenuKey,
   toast:function(...a){return toast.apply(this,a)},toggleFiltPop,toggleRail,toggleTheme,toggleUserMenu,typeCount});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
@@ -1075,7 +1077,8 @@ import {plural} from "./pager.js";
 import {ipsFaSet} from "./devices.js";
 import {tfPickStateSet} from "./folders.js";
 import {expLoad,mvPickStateSet} from "./video.js";
-import {ruleAudit,ruleChipsHtml,ruleFlashLanding,ruleGuard,ruleOpen,ruleSpecial} from "./rules.js";
+import {ruleAudit,ruleChipsHtml,ruleDiffLive,ruleDraft,ruleFlashLanding,ruleGuard,ruleOpen,
+  ruleSpecial} from "./rules.js";
 import {ruleFromLink,ruleSelBarHtml,schCopyLayer,schDlgCancel,schDlgIsOpen,schRepaint} from "./schedules-modes.js";
 import {accGo,accGroupsAll,accLoad,accRoles,accRoleUsers,accShown,accUserFind,accUsers} from "./access-roles.js";
 import {accCats,settingHighlightSet,SETTINGS} from "./access-groups.js";
@@ -1089,10 +1092,10 @@ import {bulkOpenMenuAt,closeBulkModal} from "./bulk-ops.js";
 import {asstClose,asstDockOpen,asstFromSearch,asstHist,asstHistToggle,PROMPT,promptPanel} from "./assistant.js";
 import {HW_NOT_DEVICE} from "./queue.js";
 export {applyFiltersFromState,applyStrictIdFilter,appSel,appSwitchHtml,aside,asideAdd,askConfirm,ASST_Q,autoExpand,
-  bmBackdrop,choiceMenuKey,clearFilterTag,clearTreeQ,clearTreeSel,closeConfirm,closeDomainPop,closeFiltPop,closeJump,
-  closeTreeCtx,closeUserMenu,confirmCancelCb,confirmOkCb,countFiltered,crumbsHtml,crumbsMenu,crumbTitle,
-  displayNameHtml,domainMenuKey,domainPopHtml,ESC_LAYERS,escapeLayer,escHtml,escLayerAdd,expandSubtree,fieldText,
-  filtChromePaint,filterTags,filtHitCount,filtHitIds,filtPopHtml,firstFolderOf,firstMatching,fitCrumbs,
+  bmBackdrop,bmBackdropClick,choiceMenuKey,clearFilterTag,clearTreeQ,clearTreeSel,closeConfirm,closeDomainPop,
+  closeFiltPop,closeJump,closeTreeCtx,closeUserMenu,confirmCancelCb,confirmOkCb,countFiltered,crumbsHtml,crumbsMenu,
+  crumbTitle,displayNameHtml,domainMenuKey,domainPopHtml,ESC_LAYERS,escapeLayer,escHtml,escLayerAdd,expandSubtree,
+  fieldText,filtChromePaint,filterTags,filtHitCount,filtHitIds,filtPopHtml,firstFolderOf,firstMatching,fitCrumbs,
   fromWrongLayout,goApp,goClick,goClose,goHits,goInput,goKey,goNav,goNavSet,goNet,goNetFor,goNetQ,goNetQSet,goNetT,
   goPick,goRowHtml,goSearch,goSel,goSoonFlush,goSoonV,goTargets,goType,goTypeRun,goTypeSoon,hasActiveFilters,
   hiddenByFilterNoteHtml,hlText,jumpList,jumpMemo,jumpNodeTarget,jumpSources,jumpToNode,jumpType,LAYOUT_EN,LAYOUT_MAP,
@@ -1124,5 +1127,7 @@ function closeTreeCtx(){
   document.querySelectorAll(".btn-split-arrow,#hdMode").forEach(b=>b.setAttribute("aria-expanded","false"));
   if(back&&back.isConnected)back.focus();
 }
+// Щелчок мимо окна: окно выбора объектов правила остаётся — выбор не сбрасывается молча (закрывают «Готово», «Отменить», Esc)
+function bmBackdropClick(){if(!document.querySelector("#bmodal .rl-pkw"))bmBackdrop()}
 // Окно создания долго заполнять: случайный клик мимо или Escape его не закрывают
 function bmBackdrop(){if(!document.querySelector("#bmodal .dc-box")&&!document.querySelector("#bmodal [data-key-secret]"))closeBulkModal()}

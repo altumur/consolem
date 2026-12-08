@@ -1,0 +1,41 @@
+import type { Problem } from "./gen/contract.schemas";
+
+/** Отказ сервера. status 0 — ответа не было: обрыв сети или не тот ответ. */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly problem: Problem | null;
+  constructor(status: number, problem: Problem | null) {
+    super(`API: ${status} ${problem?.code ?? ""}`.trim());
+    this.name = "ApiError";
+    this.status = status;
+    this.problem = problem;
+  }
+}
+
+type Failure = Pick<Problem, "code" | "field" | "params">;
+
+/** Правка принята и применится позже: SERVER_OFFLINE с params.kept — не отказ. */
+function isKept(problem: Failure | null | undefined): boolean {
+  return problem?.code === "SERVER_OFFLINE" && !!problem.params?.["kept"];
+}
+
+/**
+ * Ключи словаря для отказа, от точного к общему: problem.КОД.причина → problem.КОД → problem.other.
+ * Текст message сервера — для журнала, не для экрана.
+ */
+export function problemKeys(error: unknown): { keys: string[]; code: string } {
+  const problem = error instanceof ApiError ? error.problem : isFailure(error) ? error : null;
+  if (!problem) return { keys: ["problem.noAnswer"], code: "" };
+  const code = problem.code;
+  const keys = [`problem.${code}`, "problem.other"];
+  const reason = isKept(problem) ? "kept" : problem.params?.["reason"];
+  if (typeof reason === "string") keys.unshift(`problem.${code}.${reason}`);
+  const field = /\/(?:properties\/)?(name|short)$/.exec(problem.field ?? "")?.[1];
+  if (field) keys.unshift(`problem.${code}.${field}`);
+  return { keys, code };
+}
+
+/** Итог по объекту группового запроса: { code, params } */
+function isFailure(value: unknown): value is Failure {
+  return typeof value === "object" && value !== null && "code" in value && typeof value.code === "string";
+}

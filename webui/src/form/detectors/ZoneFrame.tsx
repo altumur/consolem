@@ -1,0 +1,143 @@
+import { useEffect, useEffectEvent, useId, useRef } from "react";
+import type { Unit } from "../../core/api/gen/contract.schemas";
+import { same } from "../../core/draft/draft";
+import { useT } from "../../core/i18n/I18n";
+import { isKeyElsewhere } from "../../ui/elsewhere";
+import { closeArea, context, down, key, move, up } from "../frame/areas";
+import type { Point } from "../frame/geometry";
+import { FrameStage } from "../frame/FrameStage";
+import { LiveVideo } from "../frame/LiveVideo";
+import { Figure, SizeBox, Started } from "./figures";
+import type { Settings } from "./family";
+import { MarkFigures } from "./MarkFigures";
+import type { Size } from "./size";
+import type { Marks } from "./useMarks";
+import { useSizeBoxes } from "./useSizeBoxes";
+import { limitsOf, type Frame, type Shape } from "./useFrame";
+
+interface Props {
+  camera: Unit | null;
+  frame: Frame;
+  /** Чужие зоны: бледно, мышь их не берёт */
+  pale?: readonly Shape[];
+  /** Рамки размера объекта */
+  size?: Size | null;
+  onSize?: (size: Size) => void;
+  /** Стоп-кадр */
+  frozen?: boolean;
+  /** Чьи бледные зоны показать ярче */
+  hovered?: string | null;
+  hidden?: boolean;
+  /** Рейки, рамка человека, сектора, шкала */
+  marks?: { drawn: Marks; settings: Settings };
+  locked: boolean;
+  /** Щёлкнули область, не сдвинув */
+  onTap?: ((key: string) => void) | undefined;
+}
+/** Кадр камеры с зонами и линиями детектора. */
+export function ZoneFrame(props: Props) {
+  const {
+    camera,
+    frame,
+    pale = [],
+    size = null,
+    onSize,
+    frozen = false,
+    hovered,
+    hidden = false,
+    marks,
+    locked,
+    onTap,
+  } = props;
+  const t = useT();
+  const hatch = useId();
+  const stage = useRef<HTMLDivElement>(null);
+  const { shapes, areas, draw, apply } = frame;
+  const drawing = draw?.key;
+  useEffect(() => {
+    // Рисовать начинают кнопкой в панели, а Esc и Enter нужны кадру
+    if (drawing) stage.current?.focus({ preventScroll: true });
+  }, [drawing]);
+  const added = marks?.drawn.count;
+  useEffect(() => {
+    if (added) stage.current?.scrollIntoView({ block: "nearest" });
+  }, [added]);
+  const limits = limitsOf(shapes);
+  const boxes = useSizeBoxes(size, (next) => onSize?.(next));
+  const finish = () => {
+    const { drag, area } = areas;
+    const tapped = drag?.what === "area" && area !== null && same(areas.areas[area], drag.was);
+    apply(up(areas, limits));
+    const shape = tapped ? shapes[area] : undefined;
+    if (shape) onTap?.(shape.key);
+  };
+  const empty = hidden && !draw;
+  const grab = (at: Point, hit: string | null) => {
+    if (!draw && marks?.drawn.down(at, hit)) frame.select(null);
+    else if (!boxes.down(at, hit)) apply(down(areas, at, hit, limits));
+  };
+  const active = !locked && (!empty || size !== null);
+  const press = (name: string, shiftKey: boolean) => {
+    const next = key(areas, name, shiftKey, limits);
+    if (next) apply(next);
+    return next !== null;
+  };
+  // Начатую фигуру и выбранную точку клавиши знают и тогда, когда фокус не на кадре
+  const onPageKey = useEffectEvent((e: KeyboardEvent) => {
+    if (!active || e.target === stage.current || isKeyElsewhere(e)) return;
+    const drawingKeys = areas.started.length ? ["Escape", "Enter", "Backspace"] : ["Escape"];
+    const ours = draw ? drawingKeys : areas.point !== null ? ["Delete", "Backspace"] : [];
+    if (!ours.includes(e.key) || !press(e.key, e.shiftKey)) return;
+    e.preventDefault();
+    e.stopPropagation();
+  });
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => {
+      onPageKey(e);
+    };
+    document.addEventListener("keydown", listener, true);
+    return () => document.removeEventListener("keydown", listener, true);
+  }, []);
+  return (
+    <FrameStage
+      ref={stage}
+      behind={camera && <LiveVideo key={camera.uid} camera={camera} frozen={frozen} tag />}
+      overlay="dw-ov"
+      label={t("det.frame")}
+      className={draw ? "draw" : ""}
+      {...(active && {
+        onDown: grab,
+        onMove: (at) => !marks?.drawn.move(at) && !boxes.move(at) && apply(move(areas, at)),
+        onUp: () => !marks?.drawn.up() && !boxes.up() && areas.drag && finish(),
+        onDouble: () => apply(closeArea(areas, limits)),
+        onContext: (hit, at) => apply(context(areas, hit, limits, at)),
+        onKey: press,
+      })}
+    >
+      <defs>
+        <pattern id={hatch} width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="1.2" height="3" fill="rgba(255,120,120,.55)" />
+        </pattern>
+      </defs>
+      {!empty && pale.map((s) => <Figure key={s.key} shape={s} pale lit={s.owner === hovered} hatch={hatch} />)}
+      {!empty &&
+        shapes.map((s, i) => (
+          <Figure
+            key={s.key}
+            shape={s}
+            hatch={hatch}
+            index={i}
+            selected={frame.selected === s.key}
+            point={frame.selected === s.key ? areas.point : null}
+            handles={!draw && !locked}
+          />
+        ))}
+      {marks && !empty && <MarkFigures settings={marks.settings} marks={marks.drawn} handles={!draw && !locked} />}
+      {size &&
+        (["min", "max"] as const).map((part) => (
+          <SizeBox key={part} part={part} at={boxes.at[part]} size={size[part]} label={t(`det.size.${part}On`)} />
+        ))}
+      {draw && <Started areas={areas} color={draw.color} />}
+    </FrameStage>
+  );
+}

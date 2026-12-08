@@ -1,0 +1,38 @@
+# Safari ближе всего к настоящему на Mac: WebKit на Linux не умеет живое видео.
+# Отдельно от «Проверок React»: машину Mac GitHub даёт не сразу, а остальные проверки её не ждут.
+name: Проверки React в Safari
+on:
+  push:
+    branches: [main]
+    paths: ["webui/**", "api/**", "css/**", "assets/**", "tools/serve_api.mjs", ".github/workflows/safari.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: safari
+  cancel-in-progress: false
+jobs:
+  safari:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: webui
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: webui/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: webui/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        env:
+          HUSKY: 0
+      - run: pnpm exec playwright install webkit
+        timeout-minutes: 10
+      - run: pnpm build
+      - run: pnpm exec vite build --mode e2e
+      - run: pnpm exec playwright test --project=new-webkit

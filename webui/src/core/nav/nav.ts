@@ -1,0 +1,127 @@
+import { useStore } from "zustand";
+import { createStore, type StoreApi } from "zustand/vanilla";
+import { amend, jump, visit, type Step, type Trail } from "./history";
+import { parseLink, type Place } from "./link";
+
+interface NavState extends Trail {
+  place: Place;
+  /** Домен, выбранный в рельсе: сужает все разделы. null — все домены */
+  domain: string | null;
+  /** Где человек был в каждом разделе: туда возвращает рельс */
+  last: Readonly<Record<string, Place>>;
+  /** Номер перехода по ссылке: сменился — место, куда пришли, моргает */
+  flash: number;
+  /** Место последнего перехода по ссылке */
+  linked: Place | null;
+  /** Правка не сохранена: уйти в это место — сначала спросить */
+  guard: ((to: Place) => boolean) | null;
+  /** Переход, который ждёт ответа человека */
+  held: (() => void) | null;
+  /** Черновик, который ждёт и вне своей страницы: этот переход его потеряет — сначала спросить */
+  draftGuard: ((to: Place) => boolean) | null;
+  /** Переход, который ждёт ответа о черновике */
+  heldDraft: (() => void) | null;
+  go: (place: Place, how?: { link?: boolean }) => void;
+  chooseDomain: (id: string | null) => void;
+  /** Дописать шаг истории */
+  amend: (pos: number, more: Pick<Step, "scroll" | "title">) => void;
+  /** Шаг по истории: −1 — назад */
+  step: (by: number) => void;
+}
+
+type Nav = StoreApi<NavState>;
+
+/** История переходов. Ходит через history браузера: его кнопки и Alt+←/→ делают то же. Адрес страницы не меняется. */
+function createNav(win: Pick<Window, "history" | "location" | "addEventListener">): Nav {
+  const start = parseLink(win.location.hash) ?? { app: "hw" };
+  const push = (before: Trail, after: Trail) => {
+    if (after.steps.length !== before.steps.length || after.pos !== before.pos)
+      win.history.pushState({ nav: after.pos }, "");
+  };
+  const store = createStore<NavState>((set, get) => ({
+    ...visit({ steps: [], pos: -1 }, start),
+    place: start,
+    domain: null,
+    last: {},
+    flash: 0,
+    linked: null,
+    guard: null,
+    held: null,
+    draftGuard: null,
+    heldDraft: null,
+    go(place, how) {
+      const before = get();
+      if (hold(place, () => get().go(place, how))) return;
+      const trail = visit(before, place, how?.link, before.domain);
+      set({ ...trail, place, ...(how?.link && { flash: before.flash + 1, linked: place }) });
+      push(before, trail);
+    },
+    chooseDomain(domain) {
+      const before = get();
+      const trail = visit(before, before.place, false, domain);
+      set({ ...trail, domain });
+      push(before, trail);
+    },
+    amend(pos, more) {
+      set(amend(get(), pos, more));
+    },
+    step(by) {
+      const to = get().pos + by;
+      if (by && get().steps[to]) win.history.go(by);
+    },
+  }));
+  store.subscribe(({ place }, before) => {
+    if (place === before.place) return;
+    // Окно события журнала само снова не открывается
+    const left = { ...before.place };
+    delete left.event;
+    store.setState({ last: { ...before.last, [left.app]: left } });
+  });
+  // Уйти нельзя без ответа: переход ждёт его
+  const hold = (to: Place, run: () => void): boolean => {
+    const { guard, draftGuard } = store.getState();
+    if (guard?.(to))
+      store.setState({
+        held: () => {
+          store.setState({ guard: null, held: null });
+          run();
+        },
+      });
+    else if (draftGuard?.(to))
+      store.setState({
+        heldDraft: () => {
+          store.setState({ heldDraft: null });
+          run();
+        },
+      });
+    else return false;
+    return true;
+  };
+  win.history.replaceState({ nav: 0 }, "");
+  win.addEventListener("popstate", (e) => {
+    const state: unknown = e.state;
+    const pos = typeof state === "object" && state && "nav" in state ? Number(state.nav) : NaN;
+    // Ссылку вставили в адрес открытой консоли
+    const link = Number.isNaN(pos) ? parseLink(win.location.hash) : null;
+    if (link) {
+      win.history.replaceState({ nav: store.getState().pos }, "");
+      store.getState().go(link, { link: true });
+      return;
+    }
+    const trail = jump(store.getState(), pos);
+    const step = trail.steps[trail.pos];
+    const was = store.getState().pos;
+    if (step && pos !== was && hold(step.place, () => win.history.go(pos - was))) {
+      // Браузер уже перешёл: вернуть его и спросить
+      win.history.go(was - pos);
+      return;
+    }
+    if (step) store.setState({ ...trail, place: step.place, domain: step.domain });
+  });
+  return store;
+}
+
+export const nav = createNav(window);
+export function useNav<T>(pick: (state: NavState) => T): T {
+  return useStore(nav, pick);
+}

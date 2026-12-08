@@ -1,0 +1,7 @@
+node_modules
+dist
+*.tsbuildinfo
+test-results
+playwright-report
+.husky/_
+src/core/api/gen.check

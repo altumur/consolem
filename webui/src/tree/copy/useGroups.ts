@@ -1,0 +1,95 @@
+import type { Unit } from "../../core/api/gen/contract.schemas";
+import { useT } from "../../core/i18n/I18n";
+import type { MessageKey } from "../../core/i18n/languages";
+import { hasAbility, inFolders } from "../../core/kinds/abilities";
+import { useSystem } from "../../core/kinds/SystemProvider";
+import { useNames } from "../../form/RefField";
+import { SERVICES } from "../handKinds";
+import { asFields } from "../../form/schema";
+import { useValueText } from "../../form/useValueText";
+
+/** Что копируют вместе. */
+export interface Group {
+  id: string;
+  label: string;
+  /** Значение источника словами */
+  value: string;
+  /** Копировать нечего */
+  empty: boolean;
+  values: Readonly<Record<string, unknown>>;
+  folders?: readonly string[];
+}
+
+// Поля, которые копируют вместе; прочие виды копируют только общее
+const FIELDS: Readonly<Record<string, readonly { label: MessageKey; fields: readonly string[] }[]>> = {
+  email: [
+    { label: "copyUnit.smtp", fields: ["mode", "smtp", "port", "ssl"] },
+    { label: "copyUnit.recipients", fields: ["from", "to"] },
+  ],
+  sms: [{ label: "copyUnit.gateway", fields: ["gateway"] }],
+  export: [{ label: "copyUnit.export", fields: ["path", "format"] }],
+  relay: [{ label: "copyUnit.relay", fields: ["norm"] }],
+  sensor: [{ label: "copyUnit.sensor", fields: ["norm", "alarmResetSec"] }],
+};
+const WITH_LOGIN = new Set(["ipsrv", "acfa", "eventsrc"]);
+
+export function useGroups({ kind, properties, folders = [] }: Unit, root: boolean): Group[] {
+  const t = useT();
+  const system = useSystem();
+  const valueText = useValueText();
+  const schema = asFields(system.kinds.get(kind)?.schema).properties ?? {};
+  const names = useNames(folders);
+  const own = (FIELDS[kind] ?? []).map(({ label, fields }): Group => {
+    const known = fields.flatMap((f) => {
+      const field = schema[f];
+      const value = properties[f] ?? field?.default;
+      return field && value !== undefined ? [{ f, field, value }] : [];
+    });
+    return {
+      id: label,
+      label: t(label),
+      value: known.map(({ field, value }) => valueText(field, value)).join(" · ") || "—",
+      empty: !known.length,
+      values: Object.fromEntries(known.map(({ f, value }) => [f, value])),
+    };
+  });
+  const enabled = properties["enabled"] !== false;
+  const { login } = properties;
+  return [
+    ...own,
+    ...(hasAbility(system, kind, "enable") || schema["enabled"]
+      ? [
+          {
+            id: "enabled",
+            label: t("copy.group.enabled"),
+            value: t(enabled ? "common.on" : "common.off"),
+            empty: false,
+            values: { enabled },
+          },
+        ]
+      : []),
+    ...(root && !SERVICES.has(kind) && inFolders(system, kind)
+      ? [
+          {
+            id: "folders",
+            label: t("copy.group.folders"),
+            value: folders.map((f) => names.get(f) ?? f).join(", ") || t("copy.noFolders"),
+            empty: !folders.length,
+            values: {},
+            folders,
+          },
+        ]
+      : []),
+    ...(WITH_LOGIN.has(kind)
+      ? [
+          {
+            id: "login",
+            label: t("copy.group.login"),
+            value: t("copy.loginText"),
+            empty: typeof login !== "string" || !login,
+            values: { login },
+          },
+        ]
+      : []),
+  ];
+}

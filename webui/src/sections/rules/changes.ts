@@ -1,0 +1,168 @@
+import type { RuleContent, RuleStep } from "../../core/api/gen/contract.schemas";
+import type { MessageKey } from "../../core/i18n/languages";
+import { allSteps, hasBranches, isControl } from "./model";
+import { same } from "./rebase";
+
+export interface Change {
+  label: string;
+  before: string;
+  after: string;
+}
+/** Чем показать правило: слова даёт интерфейс. */
+export interface Show {
+  label: (key: MessageKey, n?: number) => string;
+  content: (field: keyof RuleContent, c: RuleContent) => string;
+  trigger: (x: RuleContent["triggers"][number]) => string;
+  condition: (x: RuleContent["conditions"][number]) => string;
+  step: (x: RuleStep, content: RuleContent) => string;
+  branch: (x: RuleStep, branch: "yes" | "no") => string;
+  moved: (from: number, to: number) => string;
+  /** Чем пункт отличается от другого, когда слова одинаковые */
+  hint: (x: object, other: object) => string;
+}
+
+const FIELDS: readonly [field: keyof RuleContent, label: MessageKey][] = [
+  ["name", "rules.f.name"],
+  ["start", "rules.c.start"],
+  ["validForSec", "rules.c.valid"],
+  ["enabled", "rules.f.state"],
+  ["ratePerMinute", "rules.c.rate"],
+  ["repeat", "rules.f.repeat"],
+  ["windowSec", "rules.c.window"],
+  ["whenLogic", "rules.f.whenLogic"],
+  ["condLogic", "rules.f.condLogic"],
+  ["runMode", "rules.c.byEvents"],
+  ["operatorMenu", "rules.f.menu"],
+  ["allowChain", "rules.f.chain"],
+  ["runAt", "rules.c.runAt"],
+];
+const PASSPORT: typeof FIELDS = [
+  ["owner", "rules.f.owner"],
+  ["purpose", "rules.f.purpose"],
+  ["serverId", "rules.c.server"],
+  ["runAsRoleId", "rules.f.role"],
+  ["labels", "rules.f.labels"],
+];
+// Умолчания полей, которых может не быть
+const DEFAULTS: Partial<Record<keyof RuleContent, unknown>> = {
+  whenLogic: "all",
+  condLogic: "all",
+  validForSec: 30,
+  labels: [],
+};
+
+/** Чем одно содержимое правила отличается от другого: строки плана и истории. */
+export function changesOf(was: RuleContent, now: RuleContent, show: Show): Change[] {
+  const value = (c: RuleContent, field: keyof RuleContent) =>
+    field === "enabled" ? [c.enabled, c.enabled && c.logOnly] : (c[field] ?? DEFAULTS[field] ?? null);
+  const fields = (list: typeof FIELDS) =>
+    list
+      .filter(([field]) => !same(value(was, field), value(now, field)))
+      .map(([field, label]) => ({
+        label: show.label(label),
+        before: show.content(field, was),
+        after: show.content(field, now),
+      }));
+  const items = <T extends object>(label: MessageKey, a: readonly T[], b: readonly T[], text: (x: T) => string) =>
+    listOps(a, b, JSON.stringify).flatMap((op) => {
+      const n = (op.to ?? op.from ?? 0) + 1;
+      return change(show.label(label, n), op, at(a, op.from), at(b, op.to), text, show);
+    });
+  return [
+    ...fields(FIELDS),
+    ...items("rules.f.triggerN", was.triggers, now.triggers, show.trigger),
+    ...items("rules.f.conditionN", was.conditions.filter(shown), now.conditions.filter(shown), show.condition),
+    ...stepChanges(was.steps, now.steps, "", {
+      ...show,
+      stepOf: (s) => show.step(s, allSteps(now.steps).includes(s) ? now : was),
+    }),
+    ...fields(PASSPORT),
+  ];
+}
+/** Условие режима консоль больше не показывает: за него — вкладка «Режимы». */
+const shown = (c: RuleContent["conditions"][number]) => c.kind !== "mode";
+
+/** Шаги — дерево: ветку сравниваем с веткой. «Шаг 2 › если не пришло › Действие 1». */
+function stepChanges(
+  was: readonly RuleStep[],
+  now: readonly RuleStep[],
+  path: string,
+  show: Show & { stepOf: (s: RuleStep) => string },
+): Change[] {
+  return listOps(was, now, (s) => JSON.stringify(bare(s))).flatMap((op) => {
+    const a = at(was, op.from);
+    const b = at(now, op.to);
+    const one = b ?? a;
+    if (!one) return [];
+    const label = path + show.label(isControl(one) ? "rules.c.controlN" : "rules.f.stepN", (op.to ?? op.from ?? 0) + 1);
+    const own = change(label, op, a, b, show.stepOf, show);
+    const holder = [b, a].find((s) => s && hasBranches(s));
+    if (!a || !b || !holder) return own;
+    const inside = (["yes", "no"] as const).flatMap((br) =>
+      stepChanges(branchOf(a, br), branchOf(b, br), `${label} › ${show.branch(holder, br)} › `, show),
+    );
+    return [...own, ...inside];
+  });
+}
+const branchOf = (s: RuleStep, b: "yes" | "no") => (hasBranches(s) ? s[b] : []);
+const bare = (s: RuleStep) => (hasBranches(s) ? { ...s, yes: [], no: [] } : s);
+const at = <T>(list: readonly T[], i: number | undefined) => (i === undefined ? undefined : list[i]);
+
+function change<T extends object>(
+  label: string,
+  op: Op,
+  a: T | undefined,
+  b: T | undefined,
+  text: (x: T) => string,
+  show: Show,
+): Change[] {
+  if (op.kind === "same") return [];
+  let before = a ? text(a) : "—";
+  let after = b ? text(b) : "—";
+  if (op.kind === "move") after = show.moved((op.from ?? 0) + 1, (op.to ?? 0) + 1);
+  else if (a && b && before === after) {
+    const [x, y] = [show.hint(a, b), show.hint(b, a)];
+    if (x) before += ` (${x})`;
+    if (y) after += ` (${y})`;
+  }
+  return [{ label, before, after }];
+}
+
+interface Op {
+  kind: "same" | "move" | "edit";
+  from?: number;
+  to?: number;
+}
+/** Пары двух списков: удалили первый из трёх — одна строка, переставили — «перемещено». */
+export function listOps<T>(was: readonly T[], now: readonly T[], key: (x: T) => string): Op[] {
+  const a = was.map(key);
+  const b = now.map(key);
+  // Длина общей подпоследовательности с мест i и j
+  const common = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  const len = (i: number, j: number) => common[i]?.[j] ?? 0;
+  for (let i = a.length - 1; i >= 0; i--)
+    for (let j = b.length - 1; j >= 0; j--) {
+      const row = common[i];
+      if (row) row[j] = a[i] === b[j] ? len(i + 1, j + 1) + 1 : Math.max(len(i + 1, j), len(i, j + 1));
+    }
+  const ops: Op[] = [];
+  let gone: number[] = [];
+  let added: number[] = [];
+  for (let i = 0, j = 0; i < a.length || j < b.length;) {
+    if (i < a.length && j < b.length && a[i] === b[j]) ops.push({ kind: "same", from: i++, to: j++ });
+    else if (i < a.length && (j >= b.length || len(i + 1, j) >= len(i, j + 1))) gone.push(i++);
+    else added.push(j++);
+  }
+  for (const from of gone) {
+    const to = added.find((j) => b[j] === a[from]);
+    if (to === undefined) continue;
+    ops.push({ kind: "move", from, to });
+    gone = gone.filter((i) => i !== from);
+    added = added.filter((j) => j !== to);
+  }
+  for (let k = 0; k < Math.max(gone.length, added.length); k++) {
+    const [from, to] = [gone[k], added[k]];
+    ops.push({ kind: "edit", ...(from !== undefined && { from }), ...(to !== undefined && { to }) });
+  }
+  return ops.sort((x, y) => (x.to ?? x.from ?? 0) - (y.to ?? y.from ?? 0));
+}

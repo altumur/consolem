@@ -1,0 +1,94 @@
+import type { Rule, RuleContent } from "../../../core/api/gen/contract.schemas";
+import { useT } from "../../../core/i18n/I18n";
+import { newTrigger, type EventOption } from "../catalog";
+import { withTriggers, withWindow } from "../model";
+import { Card, IconButton, LogicChips, NumberInput } from "../parts";
+import { useReference } from "../queries";
+import type { RuleWords } from "../words";
+import { EventSelect } from "./EventSelect";
+import { OrderList } from "./OrderList";
+import { TriggerFields } from "./TriggerFields";
+
+interface Props {
+  content: RuleContent;
+  rule: Rule | null;
+  words: RuleWords;
+  error: string | undefined;
+  onChange: (content: RuleContent) => void;
+}
+/** «Если»: события, которые запускают правило. */
+export function TriggersCard({ content: c, rule, words, error, onChange }: Props) {
+  const t = useT();
+  const features = useReference()?.ruleFeatures ?? [];
+  const any = c.whenLogic === "any";
+  const many = c.triggers.length > 1;
+  const add = (o: EventOption) => {
+    // Второе событие обычно значит «или»
+    const both = c.triggers.length === 1 && !c.windowSec && features.includes("whenAny");
+    onChange(withTriggers({ ...c, ...(both && { whenLogic: "any" }) }, [...c.triggers, newTrigger(o)]));
+  };
+  return (
+    <Card title={t("rules.when")} error={error}>
+      {c.triggers.map((x, i) => (
+        <div className="rl-row" key={i}>
+          <div className="rl-n">{t(i === 0 ? "rules.if" : any ? "rules.sum.or" : "rules.sum.and")}</div>
+          <TriggerFields
+            label={t("rules.eventN", { n: i + 1 })}
+            trigger={x}
+            words={words}
+            onChange={(next) => onChange(withTriggers(c, c.triggers.with(i, next)))}
+          />
+          <IconButton
+            icon="x"
+            label={t("rules.remove")}
+            onClick={() => onChange(withTriggers(c, c.triggers.toSpliced(i, 1)))}
+          />
+        </div>
+      ))}
+      <div className="rl-foot">
+        <div className="rl-f rl-addev">
+          <EventSelect
+            label={t("rules.addEvent")}
+            value=""
+            unknown={t("rules.addEventPick")}
+            words={words}
+            onPick={add}
+          />
+        </div>
+        {many && features.includes("whenAny") && (
+          <LogicChips
+            label={t("rules.f.whenLogic")}
+            value={any ? "any" : "all"}
+            names={{ any: t("rules.when.any"), all: t("rules.when.all") }}
+            onChange={(whenLogic) => onChange(withWindow({ ...c, whenLogic }))}
+          />
+        )}
+        {many && !any && (
+          <span className="rl-win">
+            {t("rules.within")}{" "}
+            <NumberInput
+              label={t("rules.f.window")}
+              min={1}
+              max={3600}
+              value={c.windowSec}
+              onChange={(windowSec) => onChange({ ...c, windowSec })}
+            />{" "}
+            {t("rules.sec")}
+          </span>
+        )}
+      </div>
+      <p className="sub">
+        {t("rules.matchHint")} {many && t(any ? "rules.matchHint.any" : "rules.matchHint.all")}
+      </p>
+      <label className="rl-flag">
+        <input
+          type="checkbox"
+          checked={c.runMode === "manual"}
+          onChange={() => onChange({ ...c, runMode: c.runMode === "manual" ? "always" : "manual" })}
+        />{" "}
+        {t("rules.f.manualOnly")}
+      </label>
+      {rule && <OrderList rule={rule} content={c} />}
+    </Card>
+  );
+}

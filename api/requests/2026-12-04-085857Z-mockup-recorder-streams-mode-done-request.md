@@ -4,7 +4,7 @@
 
 Кому: владелец контракта, w2c, ngp
 
-**Статус: в работе** — [ответ владельца](2026-12-04-085857Z-mockup-recorder-streams-mode-done-response.md)
+**Статус: отвечен** — [ответ владельца](2026-12-04-085857Z-mockup-recorder-streams-mode-done-response.md)
 
 ## Что мы сделали
 

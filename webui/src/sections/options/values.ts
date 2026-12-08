@@ -1,0 +1,72 @@
+import { isRecord } from "../../core/draft/draft";
+import type { AccessPolicy, AccessPolicyPatch, Unit, UnitPatch } from "../../core/api/gen/contract.schemas";
+import type { FieldSchema } from "../../form/schema";
+import type { Setting } from "./settings";
+
+export const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+const dig = (from: unknown, path: readonly string[]): unknown =>
+  path.reduce<unknown>((v, key) => (isRecord(v) ? v[key] : undefined), from);
+
+/** Поле схемы вида «домен». Нет — этой опции в системе нет. */
+export function schemaOf(setting: Setting, domain: FieldSchema): FieldSchema | undefined {
+  return setting.property?.reduce<FieldSchema | undefined>((s, key) => s?.properties?.[key], domain);
+}
+
+/** Опция с пределами и умолчанием, как их объявила система. null — опции нет. */
+export function declared(setting: Setting, domain: FieldSchema, policy: AccessPolicy | undefined): Setting | null {
+  if (setting.policy) return policy && setting.policy in policy ? setting : null;
+  const schema = schemaOf(setting, domain);
+  if (!schema) return null;
+  const initial: unknown =
+    setting.item === undefined || !Array.isArray(schema.default)
+      ? schema.default
+      : schema.default.includes(setting.item);
+  // Ноль у числа с «без предела» — не предел, а его отсутствие
+  const off = setting.control.type === "number" && setting.control.off;
+  const min = off && schema.minimum === 0 ? 1 : schema.minimum;
+  return {
+    ...setting,
+    ...(min !== undefined && { min }),
+    ...(schema.maximum !== undefined && { max: schema.maximum }),
+    ...(initial !== undefined && { initial }),
+  };
+}
+
+export function valueOf(setting: Setting, unit: Unit, policy: AccessPolicy | undefined): unknown {
+  if (setting.policy) return policy?.[setting.policy];
+  const value = dig(unit.properties, setting.property ?? []);
+  if (setting.item === undefined) return value ?? setting.initial;
+  return Array.isArray(value) ? value.includes(setting.item) : setting.initial;
+}
+
+export const policyPatch = (setting: Setting, value: unknown): AccessPolicyPatch => ({ [setting.policy ?? ""]: value });
+
+/** Правка домена: Merge Patch заменяет список целиком. */
+export function unitPatch(setting: Setting, unit: Unit, schema: FieldSchema | undefined, value: unknown): UnitPatch {
+  const path = setting.property ?? [];
+  let next = value;
+  if (setting.item !== undefined) {
+    const now: unknown = dig(unit.properties, path) ?? schema?.default;
+    const rest = (Array.isArray(now) ? (now as unknown[]) : []).filter((v) => v !== setting.item);
+    next = value === true ? [...rest, setting.item] : rest;
+  }
+  return { properties: path.reduceRight<unknown>((inner, key) => ({ [key]: inner }), next) as Record<string, unknown> };
+}
+
+export const UNITS = [3600, 60, 1] as const;
+/** Секунды — в самой крупной единице, в которую делятся без остатка. */
+export const unitOf = (sec: number) => UNITS.find((u) => sec % u === 0) ?? 1;
+
+/** «55.75, 37.61» → точка; null — не точка. */
+export function parsePoint(text: string): { lat: number; lon: number } | null {
+  const [lat, lon, ...more] = text
+    .split(/[,;\s]+/)
+    .filter(Boolean)
+    .map(Number);
+  if (lat === undefined || lon === undefined || more.length) return null;
+  return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
+}
+export const parseList = (text: string) => [...new Set(text.split(/[,;\s]+/).filter(Boolean))];
+
+export const isOffline = (domain: Unit) => domain.status?.link === "offline";

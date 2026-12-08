@@ -1,0 +1,87 @@
+import { expect, test } from "../stand.ts";
+
+test.use({ ui: "new" });
+const DOMAIN = "10000001-0000-4000-8000-000000000000";
+const SECOND = "10000002-0000-4000-8000-000000000000";
+const units = async (url: string, query: string) =>
+  ((await (await fetch(`${url}/units?limit=1000&${query}`)).json()) as { items: { name: string; domainId: string }[] })
+    .items;
+
+test("домен: плитки открывают вкладки, лицензия — по ключу", async ({ page, openApp }) => {
+  await openApp(`#node=${DOMAIN}&tab=gen`);
+  await page.getByRole("button", { name: /Серверов/ }).click();
+  await expect(page.getByPlaceholder("Имя или IP сервера…")).toBeVisible();
+  await page.getByRole("button", { name: "Лицензии", exact: true }).click();
+  await expect(page.locator(".lic-tb tbody tr").first()).toBeVisible();
+});
+
+test("домен: удаление домена с переносом содержимого", async ({ page, openApp, stand }) => {
+  await page.clock.install();
+  await openApp(`#node=${SECOND}&tab=gen`);
+  const servers = (await units(stand.url, `domainId=${SECOND}&implements=vms.server/1`)).length;
+  const before = (await units(stand.url, `domainId=${DOMAIN}&implements=vms.server/1`)).length;
+  expect(servers).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Удалить домен" }).click();
+  const ask = page.getByRole("dialog");
+  await expect(ask.getByRole("button", { name: "Удалить" })).toBeDisabled();
+  await ask.getByRole("combobox").selectOption(DOMAIN);
+  await ask.getByRole("textbox").fill("1");
+  await ask.getByRole("button", { name: "Удалить" }).click();
+  await expect(ask).toBeHidden();
+  await page.clock.runFor(11_000);
+  await expect(page.getByText("Домен удалён")).toBeVisible();
+  expect(await units(stand.url, `domainId=${DOMAIN}&implements=vms.server/1`)).toHaveLength(before + servers);
+});
+
+test("домен: новый домен", async ({ page, openApp }) => {
+  await openApp(`#node=${DOMAIN}&tab=gen`);
+  await page.locator(".dom-acts").getByRole("button", { name: "Домен", exact: true }).click();
+  await expect(page.getByLabel("Имя", { exact: true })).toHaveValue("Домен 5");
+});
+
+test("нераспределённые серверы: группа дерева, добавить выбранные", async ({ page, openApp, stand }) => {
+  await openApp(`#node=unalloc:${DOMAIN}`);
+  const left = async () =>
+    (
+      (await (await fetch(`${stand.url}/units?domainId=${DOMAIN}&implements=vms.server/1&limit=1000`)).json()) as {
+        items: { properties: { allocated?: boolean } }[];
+      }
+    ).items.filter((u) => u.properties.allocated === false).length;
+  const boxes = page.locator(".unalloc-chk input");
+  await expect(boxes.first()).toBeVisible();
+  const before = await left();
+  await boxes.nth(0).check();
+  await boxes.nth(1).check();
+  await page.getByRole("button", { name: "Добавить выбранные (2)" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /совпал/ })
+    .click();
+  await expect(page.getByText("Добавлено серверов: 2")).toBeVisible();
+  expect(await left()).toBe(before - 2);
+});
+
+test("система без признаков шага move: флагов нет, мастер не обещает ждать связи", async ({ page, openApp }) => {
+  await page.route("**/reference", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { capabilities: { features: string[] } };
+    body.capabilities.features = body.capabilities.features.filter((f) => !f.startsWith("move"));
+    await route.fulfill({ response, json: body });
+  });
+  const sent: object[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST" && r.url().endsWith("/operations"))
+      sent.push(...(r.postDataJSON() as { items: object[] }).items);
+  });
+  await openApp(`#node=${DOMAIN}`);
+  await page.locator(".dom-acts").getByRole("button", { name: "Серверы", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("checkbox", { name: "Выбрать 10.30.0.16" }).check();
+  await dialog.getByRole("button", { name: "Далее" }).click();
+  await expect(dialog).toContainText("Нет связи · будет добавлен");
+  await dialog.getByRole("button", { name: /^Добавить 1/ }).click();
+  await page.getByRole("button", { name: /совпал/ }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).not.toHaveProperty("checkLicense");
+  expect(sent[0]).not.toHaveProperty("waitLink");
+});

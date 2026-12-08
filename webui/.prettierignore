@@ -1,0 +1,5 @@
+dist
+pnpm-lock.yaml
+src/core/api/gen
+src/core/api/gen.check
+src/rtl.css

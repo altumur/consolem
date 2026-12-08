@@ -1,0 +1,127 @@
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { getCreatable } from "../../core/api/gen/contract";
+import type { Unit } from "../../core/api/gen/contract.schemas";
+import { isRecord, same, shown } from "../../core/draft/draft";
+import { addSteps, dropSteps, editUnit, replaceStep, useDrafts, type DraftStep } from "../../core/draft/drafts";
+import { useT } from "../../core/i18n/I18n";
+import { useText } from "../../core/i18n/useText";
+import { isOf } from "../../core/kinds/abilities";
+import { useSystem } from "../../core/kinds/SystemProvider";
+import { childrenQuery } from "../../core/units/queries";
+import { familyOf, optionsOf, type Settings } from "../../form/detectors/family";
+import type { Sub } from "../../form/detectors/shapes";
+import { newSubdetector } from "../../form/detectors/zones";
+import { asFields, type FieldSchema } from "../../form/schema";
+import { draftValues } from "../../form/useUnitSchema";
+
+const NONE: readonly DraftStep[] = [];
+
+/** Сервер сливает объекты по полям: поле, которого больше нет, уходит как null. */
+function withLost(value: unknown, saved: unknown): unknown {
+  if (!isRecord(value) || !isRecord(saved)) return value;
+  return { ...Object.fromEntries(Object.keys(saved).map((name) => [name, null])), ...value };
+}
+
+/** Настройки детектора: объект с черновиком поверх. */
+export function useSettings(unit: Unit, schema: FieldSchema, camera: Unit | null): Settings {
+  const text = useText();
+  const system = useSystem();
+  const draft = useDrafts((s) => s.drafts[unit.uid]);
+  const parts = useQuery({ ...childrenQuery(camera?.uid ?? ""), enabled: camera !== null }).data ?? [];
+  const values = draftValues(unit, draft);
+  const option = camera && optionsOf(camera).find((o) => o.template === values["template"]);
+  return {
+    family: familyOf(values),
+    values,
+    builtin: values["builtin"] === true,
+    option: option ?? null,
+    domainId: unit.domainId ?? null,
+    streams: parts
+      .filter((u) => isOf(system, u.kind, "vms.stream/1"))
+      .map((u) => ({ id: String(u.properties["streamId"]), name: u.name }))
+      // Основной — первым
+      .toSorted((a, b) => Number(b.id === "main") - Number(a.id === "main")),
+    locked: !system.can("patchUnit"),
+    has: (name) => {
+      const p = schema.properties?.[name];
+      return p !== undefined && !p["x-hidden"];
+    },
+    label: (name) => text(schema.properties?.[name]?.["x-label"]) || name,
+    set: (name, value, byDefault) => {
+      const implied = byDefault !== undefined && (unit.properties[name] ?? null) === null && same(value, byDefault);
+      editUnit(unit, ["properties", name], implied ? undefined : withLost(value, unit.properties[name]));
+    },
+  };
+}
+
+/** Поддетекторы: объекты сервера и новые из черновика. */
+export function useSubs(unit: Unit) {
+  const t = useT();
+  const system = useSystem();
+  const [removing, setRemoving] = useState<string | null>(null);
+  const drafts = useDrafts((s) => s.drafts);
+  const steps = useDrafts((s) => s.steps[unit.uid]) ?? NONE;
+  const children = useQuery(childrenQuery(unit.uid)).data ?? [];
+  const units = children.filter((u) => isOf(system, u.kind, "vms.subdetector/1"));
+  const saved = units.map((u): Sub => {
+    const draft = drafts[u.uid];
+    return {
+      id: u.uid,
+      name: String(shown(u, draft, ["name"])),
+      values: draftValues(u, draft),
+      fresh: false,
+      set: (name, value) => editUnit(u, ["properties", name], value),
+      rename: (name) => editUnit(u, ["name"], name),
+      remove: () => setRemoving(u.uid),
+    };
+  });
+  const stepOf = (n: number, kind: string, name: string, properties: Record<string, unknown>): DraftStep => ({
+    owner: unit.uid,
+    step: n,
+    op: "createUnits",
+    item: { uid: unit.uid, createUnit: { kind, parentId: unit.uid, name, properties } },
+    label: t("det.sub.step", { name }),
+    result: t("det.sub.stepResult"),
+  });
+  const fresh = steps.flatMap((step): Sub[] => {
+    const create = step.item.createUnit;
+    if (!create || !isOf(system, create.kind, "vms.subdetector/1")) return [];
+    const { kind, name = "", properties } = create;
+    return [
+      {
+        id: `new:${step.step}`,
+        name,
+        values: properties,
+        fresh: true,
+        set: (field, value) => replaceStep(step, stepOf(step.step, kind, name, { ...properties, [field]: value })),
+        rename: (next) => replaceStep(step, stepOf(step.step, kind, next, properties)),
+        remove: () => dropSteps([step]),
+      },
+    ];
+  });
+
+  // Какие поддетекторы бывают у этого детектора, говорит сервер
+  const offer = useQuery({
+    queryKey: ["creatable", unit.uid, "sub", unit.version],
+    enabled: system.can("getCreatable"),
+    queryFn: async () => (await getCreatable(unit.uid)).items,
+  }).data?.find((x) => x.allowed && isOf(system, x.kind, "vms.subdetector/1"));
+  const kindSchema = asFields(system.kinds.get(offer?.kind ?? units[0]?.kind ?? "subdet")?.schema);
+  const kinds = (asFields(offer?.schema).properties ?? kindSchema.properties)?.["subdetectorKind"]?.enum ?? [];
+  return {
+    subs: [...saved, ...fresh],
+    schema: kindSchema,
+    /** Виды нового поддетектора; пусто — создать нельзя */
+    kinds: offer && system.can("createOperation") ? kinds.map(String) : [],
+    removing,
+    endRemoving: () => setRemoving(null),
+    /** Новый — в черновик; ответ — его id */
+    create: (code: string, name: string): string => {
+      const n = Date.now();
+      if (offer) addSteps(unit.uid, [stepOf(n, offer.kind, name, newSubdetector(code))]);
+      return `new:${n}`;
+    },
+  };
+}
+export type Subs = ReturnType<typeof useSubs>;

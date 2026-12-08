@@ -1,0 +1,128 @@
+import type { RuleCreate } from "../../../core/api/gen/contract.schemas";
+import { useStore } from "zustand";
+import { createStore } from "zustand/vanilla";
+import type { Values } from "../family";
+
+export const STEPS = ["what", "cams", "setup", "rule", "end"] as const;
+export type StepId = (typeof STEPS)[number];
+
+/** Камера, с которой открыли мастер. */
+interface CameraRef {
+  uid: string;
+  name: string;
+}
+/** Условия и действия, настроенные подробно. */
+export type OwnRule = Pick<RuleCreate, "conditions" | "condLogic" | "steps" | "logOnly">;
+export interface RuleChoice {
+  mode: "record" | "alarm" | "custom" | "add" | "none";
+  /** Сколько минут записывать; null — пока идёт событие */
+  minutes: number | null;
+  /** Архив записи; нет — как у камеры */
+  archive?: string;
+  /** Настроено подробно */
+  own?: OwnRule | undefined;
+  /** Правило настраивают подробно */
+  detailed?: boolean;
+  /** Правило, в которое добавить камеры */
+  pick: string | null;
+}
+/** Зоны одного будущего детектора. */
+export interface Drawn {
+  values: Values;
+  /** Имя камеры, с которой скопированы */
+  from?: string;
+}
+export interface WizardDraft {
+  /** null — камеры выбирают в мастере */
+  camera: CameraRef | null;
+  step: StepId;
+  /** Что создать: ключ вида */
+  choice: string | null;
+  cameras: string[];
+  /** Настройки вида, общие для всех камер */
+  values: Values;
+  zones: Readonly<Record<string, Drawn>>;
+  rule: RuleChoice;
+  /** С новым правилом что-то не так: «Далее» ждёт */
+  ruleBroken?: boolean;
+  enabled: boolean;
+}
+interface State {
+  draft: WizardDraft | null;
+  open: boolean;
+  /** Просят начать заново, а черновик есть: ждём ответа человека */
+  asked: CameraRef | null;
+  /** Только что свернули: строка внизу моргает */
+  flash?: boolean;
+}
+
+const KEY = "cfg.detWizard";
+function saved(): WizardDraft | null {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) ?? "null") as WizardDraft | null;
+  } catch {
+    return null;
+  }
+}
+/** Черновик живёт в браузере: переживает закрытие окна и перезагрузку, на сервер до «Создать» не уходит ничего. */
+export const wizard = createStore<State>(() => ({ draft: saved(), open: false, asked: null }));
+wizard.subscribe(({ draft }, was) => {
+  if (draft === was.draft) return;
+  if (draft && hasWork(draft)) localStorage.setItem(KEY, JSON.stringify(draft));
+  else localStorage.removeItem(KEY);
+});
+export const useWizard = <T>(pick: (s: State) => T): T => useStore(wizard, pick);
+
+const fresh = (camera: CameraRef | null): WizardDraft => ({
+  camera,
+  step: "what",
+  choice: null,
+  cameras: camera ? [camera.uid] : [],
+  values: {},
+  zones: {},
+  rule: { mode: "record", minutes: 10, pick: null },
+  enabled: true,
+});
+export const hasWork = ({ choice, camera, cameras }: WizardDraft) =>
+  choice !== null || (camera === null && cameras.length > 0);
+
+export function startWizard(camera: CameraRef | null) {
+  wizard.setState({ draft: fresh(camera), open: true, asked: null });
+}
+/** Открыть мастер. Есть черновик — он и откроется; черновик другой камеры — сначала вопрос. */
+export function openDetectorWizard(camera: CameraRef | null) {
+  const { draft } = wizard.getState();
+  if (!draft || !hasWork(draft)) startWizard(camera);
+  else if (!camera || draft.camera?.uid === camera.uid) wizard.setState({ open: true });
+  else wizard.setState({ asked: camera });
+}
+export function closeWizard() {
+  wizard.setState(({ draft }) => ({ open: false, flash: true, draft: draft && hasWork(draft) ? draft : null }));
+}
+export function dropWizard() {
+  wizard.setState({ draft: null, open: false, asked: null });
+}
+export function editWizard(change: (draft: WizardDraft) => Partial<WizardDraft>) {
+  wizard.setState(({ draft }) => ({ draft: draft && { ...draft, ...change(draft) } }));
+}
+
+const GEOMETRY: ReadonlySet<string> = new Set(["zone", "extraZones", "zoneTo"]);
+/** Значение поля: зоны — у камеры, остальное — общее. undefined — убрать. */
+export function putField(draft: WizardDraft, camera: string, name: string, value: unknown): Partial<WizardDraft> {
+  const put = (values: Values) =>
+    Object.fromEntries(Object.entries({ ...values, [name]: value }).filter(([, v]) => v !== undefined));
+  if (!GEOMETRY.has(name)) return { values: put(draft.values) };
+  // Тронули руками — это уже не копия
+  const values = put(draft.zones[camera]?.values ?? {});
+  const rest = Object.entries(draft.zones).filter(([uid]) => uid !== camera);
+  return { zones: { ...Object.fromEntries(rest), ...(Object.keys(values).length && { [camera]: { values } }) } };
+}
+/** Кому можно скопировать зоны камеры: нарисованное руками копия не заменяет. */
+export const copyTargets = ({ zones }: WizardDraft, camera: string, all: readonly string[]) =>
+  zones[camera] ? all.filter((uid) => uid !== camera && (!zones[uid] || zones[uid].from !== undefined)) : [];
+
+export function copyZones(draft: WizardDraft, camera: CameraRef, all: readonly string[]): Partial<WizardDraft> {
+  const values = draft.zones[camera.uid]?.values ?? {};
+  const copies = copyTargets(draft, camera.uid, all).map((uid) => [uid, { values, from: camera.name }] as const);
+  return { zones: { ...draft.zones, ...Object.fromEntries(copies) } };
+}

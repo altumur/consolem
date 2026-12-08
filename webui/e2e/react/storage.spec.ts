@@ -1,0 +1,170 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "../stand.ts";
+
+test.use({ ui: "new" });
+const id = (n: number) => `${n}-0000-4000-8000-000000000000`;
+const DOMAIN = id(10000001);
+const SERVER = id(20000001);
+const ARCHIVE = id(50000001);
+const NETWORK = id(50000009);
+const VOLUME = id(60000001);
+const EDGE = id(30000029);
+
+interface Read {
+  uid: string;
+  kind: string;
+  name: string;
+  properties: Record<string, unknown>;
+}
+const read = async (url: string, uid: string) => (await (await fetch(`${url}/units/${uid}`)).json()) as Read;
+const list = async (url: string, query: string) =>
+  ((await (await fetch(`${url}/units?${query}`)).json()) as { items: Read[] }).items;
+async function apply(page: Page, n: number) {
+  await page.getByRole("button", { name: `Показать план (${n})` }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: `Применить (${n})` })
+    .click();
+}
+
+test("хранилище: глубина уходит на сервер через план", async ({ page, openApp, stand }) => {
+  await openApp(`#node=${ARCHIVE}&tab=arch`);
+  await page.getByLabel("Глубина", { exact: false }).first().fill("45");
+  await apply(page, 1);
+  await expect.poll(async () => (await read(stand.url, ARCHIVE)).properties["retentionDays"]).toBe(45);
+});
+
+test("том: «Только чтение» — через план", async ({ page, openApp, stand }) => {
+  await openApp(`#node=${VOLUME}`);
+  await page.getByRole("switch", { name: "Только чтение" }).click();
+  await apply(page, 1);
+  await expect.poll(async () => (await read(stand.url, VOLUME)).properties["writeStopped"]).toBe(true);
+});
+
+test("встроенное хранилище: постоянная репликация", async ({ page, openApp, stand }) => {
+  await openApp(`#node=${EDGE}&tab=rep`);
+  await page.getByRole("radio", { name: "Забирать всё" }).click();
+  await apply(page, 1);
+  await expect
+    .poll(async () => (await read(stand.url, EDGE)).properties["replication"])
+    .toMatchObject({ mode: "all", archiveId: ARCHIVE });
+});
+
+test("камеры сервера: режим записи камеры — в план", async ({ page, openApp, stand }) => {
+  await openApp(`#node=${SERVER}&tab=disk`);
+  const table = page.getByRole("table").filter({ hasText: "Прореживание" });
+  await page.getByRole("button", { name: /^Без записи/ }).click();
+  const row = table.locator("tbody tr").first();
+  await row.locator("select").first().selectOption({ label: "Всегда" });
+  await apply(page, 2);
+  const free = async () =>
+    (await list(stand.url, `implements=vms.camera/1&serverId=${SERVER}&limit=200`)).filter(
+      (c) => c.properties["archiveId"] === null || c.properties["archiveId"] === undefined,
+    ).length;
+  await expect.poll(free).toBe(1);
+});
+
+test("новое хранилище: мастер на сервере создаёт хранилище с томом", async ({ page, openApp, stand }) => {
+  await openApp(`#node=${SERVER}&tab=disk`);
+  await page.getByRole("button", { name: "Создать хранилище…" }).click();
+  const wizard = page.getByRole("dialog");
+  const next = wizard.getByRole("button", { name: "Далее" });
+  await next.click();
+  await wizard.getByLabel("Имя").fill("Архив из мастера");
+  await next.click();
+  await expect(wizard.getByText("Другие тома добавляют")).toBeVisible();
+  await next.click();
+  await expect(wizard.locator("dl")).toContainText("Архив из мастера");
+  await wizard.getByRole("button", { name: "Создать хранилище" }).click();
+  await expect(page.getByText("Хранилище создано")).toBeVisible();
+  const made = (await list(stand.url, `implements=vms.archive/1&parentId=${SERVER}`)).find(
+    (a) => a.name === "Архив из мастера",
+  );
+  expect(made?.properties["retentionDays"]).toBe(30);
+  expect(await list(stand.url, `parentId=${made?.uid ?? ""}`)).toHaveLength(1);
+});
+
+test("мастер хранилища: черновик переживает перезагрузку, секрета в нём нет", async ({ page, openApp }) => {
+  await openApp(`#node=${SERVER}&tab=disk`);
+  await page.getByRole("button", { name: "Создать хранилище…" }).click();
+  const wizard = page.getByRole("dialog");
+  await wizard.getByText("Облачное", { exact: true }).click();
+  await wizard.getByRole("button", { name: "Далее" }).click();
+  await wizard.getByLabel("Имя").fill("Черновик");
+  await wizard.getByRole("button", { name: "Далее" }).click();
+  await wizard.getByLabel("Secret access key").fill("тайна");
+  await wizard.getByRole("button", { name: "Закрыть" }).click();
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("тайна");
+  await page.reload();
+  await expect(page.getByRole("status").filter({ hasText: "Шаг 3 из 4: Первый том · Черновик" })).toBeVisible();
+  await page.getByRole("button", { name: "Продолжить" }).click();
+  await wizard.getByRole("textbox", { name: "Бакет", exact: true }).fill("bucket-1");
+  await expect(wizard.getByText("Ввести пароль или секрет снова")).toBeVisible();
+  await wizard.getByRole("button", { name: "Отмена" }).click();
+  await page.getByRole("button", { name: "Удалить черновик" }).last().click();
+  await expect(wizard).toHaveCount(0);
+  await expect(page.locator(".dc-dock")).toHaveCount(0);
+});
+
+test("срез «Хранилища»: таблица домена, отбор и поиск", async ({ page, openApp }) => {
+  await openApp(`#node=${DOMAIN}&tab=stor&slice=arch`);
+  const rows = page.locator(".as-tbl tbody tr");
+  await page.getByRole("button", { name: /^На серверах/ }).click();
+  await expect(rows).toHaveCount(6);
+  await page.getByPlaceholder("Имя, сервер или диск…").fill("КПП");
+  await expect(rows).toHaveCount(1);
+  await rows.first().getByText("Хранилище — КПП").click();
+  await expect(page.getByLabel("Имя", { exact: true })).toHaveValue("Хранилище — КПП");
+});
+
+test("встроенные хранилища домена: отбор по состоянию", async ({ page, openApp }) => {
+  await openApp(`#node=${DOMAIN}&tab=edges&slice=arch`);
+  await page.getByRole("button", { name: /^записи потеряны/ }).click();
+  await expect(page.locator(".eo-tbl tbody tr")).toHaveCount(2);
+  await expect(page.getByText("Показано 2 из 32")).toBeVisible();
+});
+
+test("удаление хранилища: по умолчанию файлы записей остаются", async ({ page, openApp, stand }) => {
+  await page.clock.install();
+  await openApp(`#node=${NETWORK}&tab=arch`);
+  await page.getByRole("button", { name: "Ещё" }).click();
+  await page.getByRole("menuitem", { name: /Удалить/ }).click();
+  const ask = page.getByRole("dialog").or(page.getByRole("alertdialog"));
+  await expect(ask.getByLabel(/^Оставить файлы записей/)).toBeChecked();
+  await ask.getByLabel(/^Удалить файлы записей/).check();
+  await expect(ask.getByLabel(/^Оставить файлы записей/)).not.toBeChecked();
+  await ask.getByRole("textbox").fill("1");
+  await ask.getByRole("button", { name: "Удалить", exact: true }).click();
+  await page.clock.runFor(9_000); // ещё секунда идёт сама: уведомление видно 2 с
+  await expect(page.getByText("Консоль удалила файлы записей.")).toBeVisible();
+  expect((await fetch(`${stand.url}/units/${NETWORK}`)).status).toBe(404);
+});
+
+test("том на NAS: сервер ищет записи, когда пароль введён до конца", async ({ page, openApp }) => {
+  const asked: unknown[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/actions/findVolumes")) asked.push((r.postDataJSON() as { params: unknown }).params);
+  });
+  await openApp(`#node=${NETWORK}&tab=arch`);
+  await page.getByRole("button", { name: "Том", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("radio", { name: /с записями/ }).click();
+  await dialog.getByLabel("Пользователь").fill("nas01\\vms");
+  await dialog.getByLabel("Пароль").fill("секрет");
+  await dialog.getByLabel("Путь к папке").pressSequentially("\\\\nas01\\vms");
+  await dialog.getByLabel("Путь к папке").press("Enter");
+  await expect.poll(() => asked).toEqual([expect.objectContaining({ password: "секрет", disk: "\\\\nas01\\vms" })]);
+});
+
+test("камеры сервера: отбор по производителю и таблица файлом", async ({ page, openApp }) => {
+  await openApp(`#node=${SERVER}&tab=disk`);
+  const rows = page.getByRole("table").filter({ hasText: "Прореживание" }).locator("tbody tr");
+  await page.getByRole("button", { name: /^Sony/ }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(page.getByText("1 из 20")).toBeVisible();
+  const saved = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Сохранить в CSV" }).click();
+  expect((await saved).suggestedFilename()).toContain("_devices.csv");
+  await page.getByRole("button", { name: "Сбросить фильтр" }).click();
+  await expect(rows).toHaveCount(10);
+});

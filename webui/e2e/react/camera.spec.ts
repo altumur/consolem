@@ -1,0 +1,47 @@
+import { expect, test } from "../stand.ts";
+
+test.use({ ui: "new" });
+const CAMERA = "30000121-0000-4000-8000-000000000000";
+
+test("камера, «Подключение»: изменить, отменить, добавить в план, применить", async ({ page, openApp, stand }) => {
+  await openApp(`#node=${CAMERA}&tab=gen`);
+  const conn = page.getByRole("region", { name: "Подключение" });
+  await expect(conn.getByText("192.168.2.21")).toBeVisible();
+  await conn.getByRole("button", { name: "Изменить" }).click();
+  await conn.getByLabel("IP-адрес", { exact: true }).fill("192.168.2.99");
+  await conn.getByRole("button", { name: "Отменить" }).click();
+  await expect(conn.getByText("192.168.2.21")).toBeVisible();
+  await expect(page.getByText("Не применено")).toHaveCount(0);
+
+  await conn.getByRole("button", { name: "Изменить" }).click();
+  await conn.getByLabel("IP-адрес", { exact: true }).fill("192.168.2.99");
+  await conn.getByRole("button", { name: "Добавить в план" }).click();
+  await expect(conn.getByText("изменено")).toBeVisible();
+  await page.getByRole("button", { name: "Показать план (1)" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Применить (1)" }).click();
+  await expect(page.getByText(/^Применено: .*: 1 изменение/)).toBeVisible();
+  const unit = (await (await fetch(`${stand.url}/units/${CAMERA}`)).json()) as { properties: Record<string, unknown> };
+  expect(unit.properties["ip"]).toBe("192.168.2.99");
+});
+
+test("камера: папку убрать; раздел свернуть", async ({ page, openApp, stand }) => {
+  await openApp(`#node=${CAMERA}&tab=gen`);
+  const folders = page.getByRole("region", { name: "Расположение" });
+  await expect(folders.getByRole("button", { name: "Убрать" })).toHaveCount(2);
+  await folders.getByRole("link", { name: "Входные группы" }).getByRole("button", { name: "Убрать" }).click();
+  await expect(folders.getByRole("button", { name: "Убрать" })).toHaveCount(1);
+  const unit = (await (await fetch(`${stand.url}/units/${CAMERA}`)).json()) as { folders: string[] };
+  expect(unit.folders).toHaveLength(1);
+  const toggle = page.getByRole("button", { name: "Свернуть или развернуть «Расположение»" });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+});
+
+test("камера: производитель RTSP — вместо IP адрес потока", async ({ page, openApp }) => {
+  await openApp(`#node=${CAMERA}&tab=gen`);
+  const conn = page.getByRole("region", { name: "Подключение" });
+  await conn.getByRole("button", { name: "Изменить" }).click();
+  await conn.getByLabel("Производитель").fill("RTSP");
+  await expect(conn.getByLabel("RTSP", { exact: true })).toBeVisible();
+  await expect(conn.getByLabel("IP-адрес", { exact: true })).toHaveCount(0);
+});

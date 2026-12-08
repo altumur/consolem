@@ -1,0 +1,96 @@
+import { useId } from "react";
+import type { Unit } from "../../../core/api/gen/contract.schemas";
+import { shown } from "../../../core/draft/draft";
+import { editUnit, useDrafts } from "../../../core/draft/drafts";
+import { useT } from "../../../core/i18n/I18n";
+import { Switch } from "../../../form/Field";
+import type { FieldSchema } from "../../../form/schema";
+import { UnitField } from "../../../form/SchemaFields";
+import { asPort, portKey, portOf, usePorts } from "./usePorts";
+
+/** Поля раздела «Поворотное устройство». */
+export function PtzDeviceFields({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
+  const t = useT();
+  const id = useId();
+  const draft = useDrafts((s) => s.drafts[unit.uid]);
+  const get = (name: string) => shown(unit, draft, ["properties", name]);
+  const on = get("ptzEnabled") !== false;
+  const byPort = get("ptzSource") === "port";
+  const set = (name: string, value: unknown) => editUnit(unit, ["properties", name], value);
+  const text = (name: string) => {
+    const v = get(name);
+    return typeof v === "string" ? v : "";
+  };
+  const chosen = asPort(get("ptzPort"));
+  const ports = usePorts(schema, chosen);
+  const protocol = text("ptzProtocol");
+  const known = (schema.properties?.["ptzProtocol"]?.examples ?? []).map(String);
+  const protocols = protocol && !known.includes(protocol) ? [...known, protocol] : known;
+  const setPort = (key: string) => {
+    set("ptzPort", portOf(key) ?? (unit.properties["ptzPort"] === undefined ? undefined : null));
+    // Умолчания у протокола нет, а без него устройство на линии не ответит
+    if (key && !protocol && known[0]) set("ptzProtocol", known[0]);
+  };
+  const sources = [
+    ...(unit.properties["ptz"] === true ? [{ value: "self", label: t("cam.ptz.self"), on: !byPort }] : []),
+    { value: "port", label: t("cam.ptz.byPort"), on: byPort },
+  ];
+  return (
+    <>
+      <div className="ptz-sw">
+        <Switch on={on} labelId={id} onChange={() => editUnit(unit, ["properties", "ptzEnabled"], !on)} />
+        <span id={id}>{t("cam.ptz.enable")}</span>
+      </div>
+      <div className="ptz-fld">
+        <label id={`${id}t`}>{t("cam.ptz.telemetry")}</label>
+        <div className="ptz-rbs" role="radiogroup" aria-labelledby={`${id}t`}>
+          {sources.map((s) => (
+            <label key={s.value} className="ptz-rb">
+              <input
+                type="radio"
+                name={`${id}s`}
+                checked={s.on}
+                onChange={() => editUnit(unit, ["properties", "ptzSource"], s.value)}
+              />
+              {s.label}
+            </label>
+          ))}
+        </div>
+      </div>
+      {byPort && schema.properties?.["ptzPort"] && (
+        <>
+          <div className="g ptz-g">
+            <div>
+              <label htmlFor={`${id}p`}>{t("cam.ptz.port")}</label>
+              <select id={`${id}p`} value={portKey(chosen)} onChange={(e) => setPort(e.target.value)}>
+                <option value="">{t("cam.ptz.pickPort")}</option>
+                {ports.map((p) => (
+                  <option key={p.key} value={p.key}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor={`${id}r`}>{t("cam.ptz.protocol")}</label>
+              <select id={`${id}r`} value={protocol} onChange={(e) => set("ptzProtocol", e.target.value)}>
+                {!protocol && <option value="">{t("cam.ptz.pickProtocol")}</option>}
+                {protocols.map((p) => (
+                  <option key={p}>{p}</option>
+                ))}
+              </select>
+            </div>
+            <UnitField
+              unit={unit}
+              parent={schema}
+              path={["properties", "ptzAddress"]}
+              schema={schema.properties["ptzAddress"] ?? {}}
+              locked={false}
+            />
+          </div>
+          <small className="sub cs-hint">{t("cam.ptz.addressHint")}</small>
+        </>
+      )}
+    </>
+  );
+}

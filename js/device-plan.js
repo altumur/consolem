@@ -6,7 +6,7 @@
 const addPlan={rows:[],links:[],key:null,keySig:null,applying:false,last:null,added:[]};
 let planSeq=0;
 // Закрытие вкладки спрашивает и о неприменённых правках карточки, и об идущей операции (F53): браузер показывает своё окно
-onListen(import.meta.url,window,"beforeunload",e=>{if(!window.Tour?.demo&&(addPlan.rows.length||addPlan.links.length||(cardDraft&&cardDiff().length)||draftsParked().length||(bq&&!bq.finished))){e.preventDefault();e.returnValue=""}});
+onListen(import.meta.url,window,"beforeunload",e=>{if(!window.Tour?.demo&&(addPlan.rows.length||addPlan.links.length||(cardDraft&&cardDiff().length)||draftsParked().length||ruleDiffLive().length||(bq&&!bq.finished))){e.preventDefault();e.returnValue=""}});
 // Набор строк изменился — прежний ключ запроса уже не про этот набор
 function planTouch(){addPlan.key=null;addPlan.keySig=null;addPlan.gbtMemo=null}
 // Счётчик на верхней панели: цифра сама по себе не говорит, что это несохранённый план
@@ -1034,10 +1034,10 @@ function planOpen(t){
   if(wizd.deviceTab==="search"&&wizd.devState==="idle")refreshDeviceSearch();
 }
 // Счётчик виден из любого раздела, а план открывается в «Оборудовании».
-// Открытое окно не подменяем. Черновик правила спрашивает первым, после ответа план всё равно откроется
+// Открытое окно не подменяем. Черновик правила остаётся (уход из «Автоматизации»); спрашивает только черновик расписания
 function planHeadOpen(){
   if(document.getElementById("wiz").classList.contains("open"))return;
-  if(app==="rules"&&ruleGuard(planHeadOpen))return;
+  if(app==="rules"&&ruleGuard(planHeadOpen,undefined,true))return;
   if(app!=="hw"&&!setApp("hw"))return;
   planOpen();
   // Пришли за планом: сразу к нему
@@ -1070,7 +1070,7 @@ import {lan,lanBindOf,lanDomainOf,lanIsFolder,lanNetRow,lanOpenWizard,lanPrefill
 import {flReadBranch} from "./folders.js";
 import {wzDock} from "./detector-wizard.js";
 import {cvSrvOk} from "./video.js";
-import {ruleGoRule,ruleGuard} from "./rules.js";
+import {ruleDiffLive,ruleGoRule,ruleGuard} from "./rules.js";
 import {addressDeviceDuplicate,configuredDevices,wizardFolder,wizd,ws} from "./journal.js";
 import {applyFoundAuth,deviceAddModes,refreshDeviceSearch,wizArchList} from "./found-filter.js";
 import {autoRulesOn,camRecMotionRules,camRecRuleCreate,camRecRuleOk,recSchedules} from "./storage.js";

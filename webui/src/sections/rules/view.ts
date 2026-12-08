@@ -1,0 +1,158 @@
+import { useStore } from "zustand";
+import { createStore } from "zustand/vanilla";
+import { keep } from "../../core/kept";
+import { readStored, writeStored } from "../../core/stored";
+import { leaveGuards } from "../../core/draft/leave";
+import type { Rule, RuleContent, RuleFire, ScheduleWrite } from "../../core/api/gen/contract.schemas";
+import { nav, useNav } from "../../core/nav/nav";
+import type { Change } from "./changes";
+import type { RuleFilter } from "./model";
+import type { Place } from "../../core/nav/link";
+import { pagePlace, parsePage, type Page } from "../../core/nav/rulesPage";
+
+export function usePage() {
+  const option = useNav((s) => (s.place.app === "rules" ? s.place.option : undefined));
+  const tab = useNav((s) => s.place.tab) ?? "cfg";
+  const go = useNav((s) => s.go);
+  return {
+    page: parsePage(option),
+    tab,
+    open: (p: Page, to?: string) => go(pagePlace(p, to), { link: true }),
+    openTab: (p: Page, to: string) => go(pagePlace(p, to)),
+  };
+}
+
+// ── Список слева ──
+type RuleDialog =
+  | { type: "new" | "check" }
+  | { type: "mute" | "delete"; ids: readonly string[] }
+  | { type: "turnOn"; id: string }
+  | { type: "state"; ids: readonly string[]; mode: "off" | "watch" | "work" };
+interface View {
+  filter: RuleFilter;
+  marked: ReadonlySet<string>;
+  dialog: RuleDialog | null;
+  /** Отбор запусков правила */
+  trace: TraceFilter;
+  /** Раскрытые запуски */
+  openFires: ReadonlySet<string>;
+  /** Правило с неприменённой правкой; новое — целиком: на сервере его ещё нет */
+  draft: { id: string | null; option: string; rule?: Rule } | null;
+  /** Сама правка: ждёт и тогда, когда со страницы правила ушли */
+  kept: Kept | null;
+  /** Что не применено: для вопроса */
+  unapplied: { name: string; changes: readonly Change[] };
+  /** Какое по счёту новое правило: у каждого своя страница с нуля */
+  newRun: number;
+  /** Выбранное в окне «Новое правило» */
+  newRule: Partial<NewRule>;
+  /** Это окно только что закрыли: строка внизу моргает */
+  newHidden: boolean;
+  /** Группа особых дней, к которой привела ссылка */
+  dayGroup: string | null;
+  /** Последнее открытое расписание */
+  schedule: string | null;
+  /** Несохранённое новое расписание */
+  newSchedule: ScheduleWrite | null;
+  /** Расписания «только здесь» нового правила: владельца получат, когда правило создадут */
+  ownSchedules: readonly string[];
+}
+export interface Kept {
+  /** Страница правила */
+  option: string;
+  content: RuleContent;
+  /** Правило, с которого начали правку */
+  base?: Rule;
+  /** Номер возвращаемой версии */
+  restored?: number;
+  /** Имя нового правила складывается само */
+  auto?: boolean;
+}
+export interface NewRule {
+  step: "start" | "template";
+  start: RuleContent["start"];
+  template: string;
+  q: string;
+}
+export type TraceFilter = "all" | "fail" | "skip" | "watch";
+const NEW_RULE = "cfg.wz.newRule";
+export const view = createStore<View>(() => ({
+  filter: "all",
+  marked: new Set(),
+  dialog: null,
+  trace: "all",
+  openFires: new Set(),
+  draft: null,
+  kept: null,
+  unapplied: { name: "", changes: [] },
+  newRun: 0,
+  newRule: (readStored(NEW_RULE) as Partial<NewRule> | null) ?? {},
+  newHidden: false,
+  dayGroup: null,
+  schedule: null,
+  newSchedule: null,
+  ownSchedules: [],
+}));
+view.subscribe(({ newRule }, was) => {
+  if (newRule !== was.newRule) writeStored(NEW_RULE, Object.keys(newRule).length ? newRule : null);
+});
+leaveGuards.add(() => view.getState().draft !== null);
+export const dropDraft = () => view.setState({ draft: null, kept: null, ownSchedules: [] });
+/** Действие бросит черновик правила: сначала спросить. */
+export function askDraft(run: () => void) {
+  if (!view.getState().draft) {
+    run();
+    return;
+  }
+  nav.setState({
+    heldDraft: () => {
+      nav.setState({ heldDraft: null });
+      run();
+    },
+  });
+}
+const isRule = (option: string | undefined) => ["rule", "new"].includes(parsePage(option).type);
+/** Черновик у консоли один: его теряет только переход к другому правилу. */
+export function losesDraft(to: Place): boolean {
+  const { draft } = view.getState();
+  return draft !== null && to.app === "rules" && isRule(to.option) && to.option !== draft.option;
+}
+/** Страница, на которой раздел оставили; вместо другого правила — правило с черновиком. */
+export function lastPlace(): Place {
+  const { place, steps, pos } = nav.getState();
+  const last = [...steps.slice(0, pos).map((s) => s.place), place].findLast((p) => p.app === "rules");
+  const { draft } = view.getState();
+  if (draft && isRule(last?.option) && last?.option !== draft.option) return pagePlace(parsePage(draft.option));
+  return last ?? { app: "rules" };
+}
+const FLASH_MS = 2600;
+/** Показать карточку группы особых дней. */
+export function showGroup(dayGroup: string) {
+  view.setState({ dayGroup });
+  setTimeout(() => view.setState({ dayGroup: null }), FLASH_MS);
+}
+export const editNewRule = (set: Partial<NewRule>) => view.setState((s) => ({ newRule: { ...s.newRule, ...set } }));
+export const useView = <T>(pick: (s: View) => T) => useStore(view, pick);
+export const openDialog = (dialog: RuleDialog | null) => view.setState({ dialog });
+export function toggleMark(id: string) {
+  view.setState((s) => {
+    const marked = new Set(s.marked);
+    if (!marked.delete(id)) marked.add(id);
+    return { marked };
+  });
+}
+export function toggleFire(id: string) {
+  view.setState((s) => {
+    const openFires = new Set(s.openFires);
+    if (!openFires.delete(id)) openFires.add(id);
+    return { openFires };
+  });
+}
+/** Запуск кончился — его строка сворачивается: под своим ключом он открыт только до перемены. */
+export const fireKey = (f: RuleFire) => `${f.id}|${f.result}`;
+/** Новый запуск — сразу раскрытым. */
+export const showFire = (f: RuleFire) => {
+  keep(`fires:${f.ruleId}.q`, "");
+  view.setState((s) => ({ trace: "all", openFires: new Set(s.openFires).add(fireKey(f)) }));
+};
+export const clearMarks = () => view.setState({ marked: new Set() });

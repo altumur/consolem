@@ -279,7 +279,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ruleNewOpen();rnw.tpl = "";ruleNewCreate();
   const tmp = ruleDraft && ruleDraft.id;
   ok(tmp && r(tmp)._new && !autoVer.has(tmp), "новое правило — черновик: " + tmp);
-  ruleEdit((x) => { delete x._auto; x.name = "Проверка из сценария"; x.then = [{ sub: "rec", action: "record", ref: "30000013-0000-4000-8000-000000000000", dur: "min", minutes: 5 }]; });
+  ruleEdit((x) => { delete x._auto; x.on = false; x.name = "Проверка из сценария"; x.then = [{ sub: "rec", action: "record", ref: "30000013-0000-4000-8000-000000000000", dur: "min", minutes: 5 }]; });
   ruleApply();
   ok(await until(() => rules.some((x) => x.name === "Проверка из сценария" && /^7/.test(x.id) && autoVer.has(x.id))), "создано на сервере, id — с сервера");
   const NEW = rules.find((x) => x.name === "Проверка из сценария").id;
@@ -477,7 +477,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   const tmpRule = ruleDraft.id;
   const sid2 = await here(tmpRule, "новое правило");
   ok(schById(sid2).own?.k === "rule", "в интерфейсе — местное, ещё до сохранения правила");
-  ruleEdit((x) => { delete x._auto; x.name = "Правило со своим временем"; x.then = [{ sub: "rec", action: "record", ref: "30000013-0000-4000-8000-000000000000", dur: "min", minutes: 5 }]; });
+  ruleEdit((x) => { delete x._auto; x.on = false; x.name = "Правило со своим временем"; x.then = [{ sub: "rec", action: "record", ref: "30000013-0000-4000-8000-000000000000", dur: "min", minutes: 5 }]; });
   ruleApply();
   ok(await until(() => rules.some((x) => x.name === "Правило со своим временем" && autoVer.has(x.id))), "новое правило сохранено");
   const nr = rules.find((x) => x.name === "Правило со своим временем").id;
@@ -491,7 +491,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
     const rowLabels = () => [...document.querySelectorAll(".rl-row .rl-n")].map((e) => e.textContent.trim());
     const fresh = (name, tplId, start) => {
       ruleNewOpen(); rnw.tpl = tplId || ""; if (start) rnw.start = start; ruleNewCreate();
-      ruleEdit((x) => { delete x._auto; x.name = name; });
+      ruleEdit((x) => { delete x._auto; x.on = false; x.name = name; });   // цепочки сохраняются недописанными: выключено
     };
     // «Или» между событиями: второе событие по умолчанию «любое из событий», окна нет
     fresh("Цепочка: или", "mrec");

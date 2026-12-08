@@ -365,7 +365,8 @@ function fireCheck(c,ctx){
   if(c.code==="busy")return out(i18n("Прежний запуск ещё шёл"));
   if(c.code==="testOff")return out(i18n("Правило выключено. Проверка покажет, что правило сделает после включения"));
   if(c.code==="event.came")return out(`${i18n("Событие")} «${triggerBare(trigNode(p.trigger))} · ${dev(p.deviceId)}» ${i18n("пришло")}`);
-  if(c.code==="event.other")return out(`${i18n("Событие")} «${triggerBare({sub:p.event.source,kind:p.event.kind,match:p.event.match})} · ${dev(p.deviceId)}»`);
+  // Сервер называет событие кодом (event.event) и источником (event.source: unit, system), а не подсистемой консоли
+  if(c.code==="event.other"){const ek=p.event.event||p.event.kind,tk=trigCat({event:ek});return out(`${i18n("Событие")} «${tk?triggerBare({sub:tk.sub,kind:ek,match:p.event.match||{}}):ek} · ${dev(p.deviceId)}»`)}
   if(c.code==="event.missing")return out(`${i18n("Событие")} «${triggerLabel(trigNode(p.trigger))}»`);
   return out(c.code);
 }
@@ -828,6 +829,10 @@ async function serversAssign(list){
   try{return await serversAssignRun(list)}finally{srvLicSoon()}
 }
 async function serversAssignRun(list){
+  // Флаги шага move — только по признаку системы (запрос владельца 162320Z, контракт 0.70.0): бэкенд старше 0.62.0 отвечает
+  // 422 на незнакомое поле шага. Без moveWaitLink мастер не ждёт связи: сервер без связи принимается сразу, как до 0.62.0
+  const wl=can("feature:moveWaitLink"),cl=can("feature:moveCheckLicense");
+  if(!wl)list=list.map(x=>x.gate?Object.assign({},x,{gate:false}):x);
   // Мастер (gate): приём ждёт связи. Сервер без связи — своей операцией: «Отменить» отменяет только его.
   // Отказ одной части не отнимает итог остальных: её серверы идут в failed
   if(list.length>1&&list.some(x=>x.gate&&x.allocated&&x.s.online===false)){
@@ -842,7 +847,7 @@ async function serversAssignRun(list){
     return out;
   }
   const gated=list.some(x=>x.gate&&x.allocated);
-  let steps=list.map(x=>Object.assign({uid:x.s.id,move:x.allocated?x.domainId:null},x.allocated&&x.s.fingerprint?{params:{fingerprint:x.s.fingerprint}}:{},x.allocated?{checkLicense:true}:{},x.gate&&x.allocated?{waitLink:true}:{}));
+  let steps=list.map(x=>Object.assign({uid:x.s.id,move:x.allocated?x.domainId:null},x.allocated&&x.s.fingerprint?{params:{fingerprint:x.s.fingerprint}}:{},x.allocated&&cl?{checkLicense:true}:{},x.gate&&x.allocated?{waitLink:true}:{}));
   // Версия нужна каждому шагу move: чего кэш не знает (сервер из находок), читается по ids. Запись коробки читается
   // заранее: после приёма её нет, а строка итога — она
   const expected=Object.fromEntries(list.filter(x=>hwVer.has(x.s.id)).map(x=>[x.s.id,hwVer.get(x.s.id)]));
@@ -954,8 +959,9 @@ function goAddedServer(serverId){
   hwFlashLanding();
 }
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
-onReg({addToDomain,cam,excludeFromDomain,expRefLoad,find:function(...a){return find.apply(this,a)},goAddedServer,kids,
-  path,serverById,srv:function(...a){return srv.apply(this,a)}});
+onReg({addToDomain,cam:function(...a){return cam.apply(this,a)},excludeFromDomain,expRefLoad,
+  find:function(...a){return find.apply(this,a)},goAddedServer,kids,path,serverById,
+  srv:function(...a){return srv.apply(this,a)}});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {app,DEVICE_CATALOG,DEVICE_MODELS,i18n,locName,onReg,open,rule,ruleSet,ruleTabSet,searchMatchCache,sel,selSet,
   treeMatchCache,uiLang} from "./boot.js";

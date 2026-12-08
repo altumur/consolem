@@ -1,0 +1,178 @@
+{
+  "assistant-panel.turn": {
+    "open": {
+      "app": "hw",
+      "node": "10000001-0000-4000-8000-000000000000"
+    },
+    "steps": [
+      {
+        "ru": "Кнопка «Ассистент» в шапке видна всегда. Сначала начнём разговор из строки поиска.",
+        "en": "The “Assistant” button in the header is always visible. First, we start a conversation from the search field.",
+        "at": "css:#hdAsst"
+      },
+      {
+        "ru": "Пишем вопрос в строке поиска.",
+        "en": "Type a question in the search field.",
+        "at": "textbox Поиск",
+        "do": "type",
+        "text": "сколько камер"
+      },
+      {
+        "ru": "В результатах есть строка «Спросить ассистента». Ассистент получает просьбу, только когда вы её выберете.",
+        "en": "The results have the row “Ask the assistant”. The assistant gets the request only when you choose it.",
+        "at": "option Спросить ассистента",
+        "do": "click"
+      },
+      {
+        "ru": "Разговор открылся в панели ассистента, и ассистент ответил.",
+        "en": "The chat opened in the assistant panel, and the assistant answered.",
+        "at": "css:#asstDock > css:.asst-answer"
+      },
+      {
+        "ru": "Панель можно закрыть в любой момент. Разговор не пропадёт, а ассистент продолжит отвечать.",
+        "en": "You can close the panel at any time. The chat is kept, and the assistant continues to answer.",
+        "at": "css:#asstDock > button Закрыть",
+        "do": "click"
+      },
+      {
+        "ru": "Работаем дальше: выберем объект в дереве. Кнопка в шапке пишет словами, отвечает ассистент или ждёт вас.",
+        "en": "Continue to work: choose an object in the tree. The header button says if the assistant answers or waits for you.",
+        "at": "tree > treeitem Входные группы",
+        "do": "click"
+      },
+      {
+        "ru": "Вернёмся к разговору кнопкой в шапке.",
+        "en": "Go back to the chat with the header button.",
+        "at": "css:#hdAsst",
+        "do": "click"
+      },
+      {
+        "ru": "Ответ на месте, а выбор в дереве не изменился.",
+        "en": "The answer is there, and the selection in the tree did not change.",
+        "at": "css:#asstDock > css:.asst-answer"
+      }
+    ]
+  },
+  "assistant-panel.chats": {
+    "open": {
+      "app": "hw",
+      "node": "10000001-0000-4000-8000-000000000000"
+    },
+    "steps": [
+      {
+        "ru": "Откроем ассистента.",
+        "en": "Open the assistant.",
+        "at": "css:#hdAsst",
+        "do": "click"
+      },
+      {
+        "ru": "Пишем первую просьбу.",
+        "en": "We type the first request.",
+        "at": "css:#asstDock > css:textarea",
+        "do": "type",
+        "text": "сколько камер"
+      },
+      {
+        "ru": "Отправляем её.",
+        "en": "We send it.",
+        "at": "css:#asstDock > button Отправить",
+        "do": "click"
+      },
+      {
+        "ru": "Продолжаем тот же разговор уточнением.",
+        "en": "We continue the same conversation with a follow-up.",
+        "at": "css:#asstDock > css:textarea",
+        "do": "type",
+        "text": "а серверов сколько"
+      },
+      {
+        "ru": "Отправляем уточнение.",
+        "en": "We send the follow-up.",
+        "at": "css:#asstDock > button Отправить",
+        "do": "click"
+      },
+      {
+        "ru": "Первая просьба и первый ответ остались в ленте, потому что лента хранит весь разговор.",
+        "en": "The first request and the first answer stayed in the feed, because the feed keeps the full conversation.",
+        "at": "css:#asstDock > css:.asst-answer"
+      },
+      {
+        "ru": "Начинаем новый разговор о другом.",
+        "en": "Start a new chat about another subject.",
+        "at": "css:#asstDock > button Новый разговор",
+        "do": "click"
+      },
+      {
+        "ru": "Прежний разговор не пропал. Кнопка с часами открывает историю разговоров.",
+        "en": "The previous chat is kept. The clock button opens the chat history.",
+        "at": "css:#asstDock > button История разговоров",
+        "do": "click"
+      },
+      {
+        "ru": "Список показывает каждый разговор и его состояние. Нажимаем строку, чтобы открыть разговор.",
+        "en": "The list shows each chat and its state. Click a row to open the chat.",
+        "at": "css:#asstDock > button сколько камер",
+        "do": "click"
+      },
+      {
+        "ru": "Консоль открыла ответ. Консоль хранит историю разговоров в браузере. Реплики разговора с паролем консоль не сохраняет.",
+        "en": "The console opened the answer. The console keeps the conversation history in the browser. The console does not save the messages of a conversation that contains a password.",
+        "at": "css:#asstDock > css:.asst-answer"
+      }
+    ]
+  },
+  "assistant-panel.place": {
+    "open": {
+      "app": "hw",
+      "node": "10000001-0000-4000-8000-000000000000"
+    },
+    "steps": [
+      {
+        "ru": "Откроем ассистента.",
+        "en": "Open the assistant.",
+        "at": "css:#hdAsst",
+        "do": "click"
+      },
+      {
+        "ru": "Кнопки вверху панели выбирают её положение. «Авто» ставит панель рядом, если хватает места, иначе — поверх.",
+        "en": "The buttons at the top of the panel set its position. “Auto” puts the panel beside if there is room, otherwise on top.",
+        "at": "css:#asstDock > group Положение панели"
+      },
+      {
+        "ru": "Чтобы изменить ширину, тянуть край панели мышью или нажимать стрелки.",
+        "en": "To change the width, drag the panel edge with the mouse or press the arrow keys.",
+        "at": "css:[aria-label=\"Ширина панели\"]"
+      },
+      {
+        "ru": "Положение можно выбрать и вручную. Выбираем «Поверх».",
+        "en": "You can also select the position manually. We select “Over”.",
+        "at": "css:#asstDock > button Поверх",
+        "do": "click"
+      },
+      {
+        "ru": "Просим изменить настройку камеры.",
+        "en": "Ask to change a camera setting.",
+        "at": "css:#asstDock > css:textarea",
+        "do": "type",
+        "text": "выключи запись на камере Рампа"
+      },
+      {
+        "ru": "Отправляем просьбу.",
+        "en": "We send the request.",
+        "at": "css:#asstDock > button Отправить",
+        "do": "click"
+      },
+      {
+        "ru": "Панель поверх закрыла бы карточку, поэтому консоль спрятала панель. Кнопка показывает, что ассистент ждёт ответа. Она возвращает разговор.",
+        "en": "The panel on top would cover the page, so the console hid the panel. The button shows that the assistant waits for an answer. It returns the chat.",
+        "at": "css:#hdAsst",
+        "do": "click"
+      },
+      {
+        "ru": "Панель показывает план. Значения плана находятся в групповой карточке, а в поле внизу план уточняют.",
+        "en": "The panel shows the plan. The plan values are in the group card. To refine the plan, use the field at the bottom.",
+        "at": "css:#asstDock > css:.asst-line"
+      }
+    ]
+  }
+}

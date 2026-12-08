@@ -1,0 +1,128 @@
+import { Fragment, useState } from "react";
+import type { RuleStep } from "../../../core/api/gen/contract.schemas";
+import { useT } from "../../../core/i18n/I18n";
+import { Button } from "../../../ui/Button";
+import { Confirm } from "../../../ui/Confirm";
+import { firstStep } from "../catalog";
+import { DEPTH_MAX, hasBranches, isControl, moved, nestedCount } from "../model";
+import { IconButton } from "../parts";
+import type { StepContext } from "./context";
+import { StepFields } from "./StepFields";
+import { StepKind, useStepOptions } from "./StepKind";
+
+interface Props extends StepContext {
+  steps: RuleStep[];
+  /** Номер шага, в ветке которого этот список: «3Б.» */
+  prefix?: string;
+  depth?: number;
+  onChange: (steps: RuleStep[]) => void;
+}
+interface Asking {
+  what: "dropBranches" | "dropStep";
+  n: number;
+  run: () => void;
+}
+/** Шаги правила или ветки, по порядку. */
+export function StepList({ steps, prefix = "", depth = 0, onChange, ...ctx }: Props) {
+  const t = useT();
+  const options = useStepOptions(ctx.content, depth);
+  const addStep = () => {
+    const step = firstStep(options)?.make();
+    if (step) onChange([...steps, step]);
+  };
+  // Шаг с ветками убирают или меняют с вопросом: вместе с ним пропадёт вложенное
+  const [asking, setAsking] = useState<Asking | null>(null);
+  const withQuestion = (what: Asking["what"], step: RuleStep, run: () => void) => {
+    const n = nestedCount(step);
+    if (n) setAsking({ what, n, run });
+    else run();
+  };
+  return (
+    <>
+      {steps.map((step, i) => {
+        const num = `${prefix}${i + 1}`;
+        const set = (next: RuleStep) => onChange(steps.with(i, next));
+        const checks = isControl(step) && step.control === "check" ? [...ctx.checks, step.what] : ctx.checks;
+        return (
+          <Fragment key={i}>
+            <div className="rl-row" role="group" aria-label={t("rules.stepN", { n: num })}>
+              <div className="rl-n">{num}</div>
+              <div className="rl-f">
+                <StepKind
+                  label={t("rules.stepKind", { n: num })}
+                  step={step}
+                  words={ctx.words}
+                  options={options}
+                  onChange={(next, keeps) => {
+                    if (keeps) set(next);
+                    else withQuestion("dropBranches", step, () => set(next));
+                  }}
+                />
+              </div>
+              <StepFields
+                step={step}
+                onChange={set}
+                onAdd={(next) => onChange(steps.toSpliced(i + 1, 0, next))}
+                {...ctx}
+              />
+              <IconButton
+                icon="arrow-up"
+                label={t("rules.stepUp", { n: num })}
+                tip={t("rules.up")}
+                disabled={i === 0}
+                onClick={() => onChange(moved(steps, i, -1))}
+              />
+              <IconButton
+                icon="arrow-down"
+                label={t("rules.stepDown", { n: num })}
+                tip={t("rules.down")}
+                disabled={i === steps.length - 1}
+                onClick={() => onChange(moved(steps, i, 1))}
+              />
+              <IconButton
+                icon="x"
+                label={t("rules.stepRemove", { n: num, k: nestedCount(step) })}
+                onClick={() => withQuestion("dropStep", step, () => onChange(steps.toSpliced(i, 1)))}
+              />
+            </div>
+            {hasBranches(step) &&
+              (["yes", "no"] as const).map((b) => (
+                <div className="rl-br" key={b} role="group" aria-label={t(`rules.branch.${step.control}.${b}`)}>
+                  <div className="rl-brh">{t(`rules.branch.${step.control}.${b}`)}</div>
+                  {!step[b].length && <p className="sub rl-nothing">{t("rules.doNothing")}</p>}
+                  {depth < DEPTH_MAX && (
+                    <StepList
+                      {...ctx}
+                      checks={checks}
+                      steps={step[b]}
+                      prefix={`${num}${t(`rules.branch.letter.${b}`)}.`}
+                      depth={depth + 1}
+                      onChange={(next) => set({ ...step, [b]: next })}
+                    />
+                  )}
+                </div>
+              ))}
+          </Fragment>
+        );
+      })}
+      <div className="rl-foot">
+        {options[0] && (
+          <Button small onClick={addStep}>
+            {t("rules.then.add")}
+          </Button>
+        )}
+      </div>
+      {asking && (
+        <Confirm
+          title={t(`rules.${asking.what}`)}
+          action={t("rules.remove")}
+          onConfirm={asking.run}
+          onClose={() => setAsking(null)}
+        >
+          <p>{t(`rules.${asking.what}.text`, { n: asking.n })}</p>
+          <p className="sub">{t("rules.canReset")}</p>
+        </Confirm>
+      )}
+    </>
+  );
+}

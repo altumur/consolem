@@ -1,0 +1,126 @@
+import { useIntl, type PrimitiveType } from "react-intl";
+import { useWord } from "../../core/i18n/useWord";
+import { isRecord } from "../../core/draft/draft";
+import type {
+  RuleCondition,
+  RuleFire,
+  RuleFireChecksItem,
+  RuleFireStepsItem,
+  RuleMessage,
+  RuleTrigger,
+} from "../../core/api/gen/contract.schemas";
+import { useT } from "../../core/i18n/I18n";
+import { useIssueText, type RuleWords } from "./words";
+
+type Params = Readonly<Record<string, unknown>>;
+
+const asTrigger = (v: unknown): RuleTrigger | null =>
+  isRecord(v) && typeof (v["event"] ?? v["kind"]) === "string"
+    ? ({ source: "unit", target: null, match: {}, event: v["kind"], ...v } as RuleTrigger)
+    : null;
+const asCondition = (v: unknown): RuleCondition | null =>
+  isRecord(v) && typeof v["kind"] === "string" ? (v as unknown as RuleCondition) : null;
+const isCheck = (v: unknown): v is RuleFireChecksItem => isRecord(v) && typeof v["code"] === "string";
+/** Условие режима: консоль его больше не показывает */
+export const isModeCheck = (c: RuleFireChecksItem) =>
+  c.code === "cond" && asCondition((c.params as Params)["condition"])?.kind === "mode";
+
+/** Объекты, которые называет трасса: их имён в правиле может не быть. */
+export function traceUnits(fires: readonly RuleFire[]): string[] {
+  const ids = fires.flatMap((f) => [
+    ...f.sourceDeviceIds,
+    ...f.events.flatMap((e) => e.deviceId ?? []),
+    ...f.steps.flatMap((s) => [s.deviceId, ...idsOf(s.reason?.params), ...idsOf(s.note?.params)]),
+    ...f.checks.flatMap((c) => [...idsOf(c.params), ...idsOf(c.reason?.params)]),
+  ]);
+  return [...new Set(ids.filter((x) => x !== null))].sort();
+}
+function idsOf(p: Params | undefined): string[] {
+  const items = Array.isArray(p?.["items"]) ? (p["items"] as unknown[]) : [];
+  return [p, ...items].flatMap((x) =>
+    typeof x === "string"
+      ? [x]
+      : isRecord(x)
+        ? ["deviceId", "viaId"].flatMap((k) => (typeof x[k] === "string" ? [x[k]] : []))
+        : [],
+  );
+}
+
+/** Трасса запуска словами: сервер шлёт коды и параметры. Текст кода — в словаре «rules.trace.…». */
+export function useTraceText(words: RuleWords, unitName: (uid: string) => string) {
+  const t = useT();
+  const word = useWord();
+  const intl = useIntl();
+  const issueText = useIssueText();
+
+  // Параметр кода → слово: имя объекта, правила, роли, время
+  const say = (name: string, v: unknown): PrimitiveType => {
+    if (v === null || v === undefined) return "";
+    if (typeof v === "boolean") return v ? "yes" : "no";
+    if (typeof v === "number") return v;
+    if (name === "trigger" || name === "event") return eventWord(v);
+    if (name === "condition") return conditionWord(v);
+    if (name === "target") return "";
+    if (name === "check") return isCheck(v) ? check(v) : "";
+    if (Array.isArray(v)) return v.map((x) => String(say(name === "roleIds" ? "roleId" : "item", x))).join(", ");
+    if (isRecord(v)) return itemWord(v);
+    if (typeof v !== "string") return "";
+    if (name === "deviceId" || name === "viaId" || name === "item") return unitName(v);
+    if (name === "ruleId") return words.rule(v);
+    if (name === "roleId") return words.role(v);
+    if (name === "what") return word(`rules.check.${v}`, v);
+    if (name === "at") return intl.formatTime(v, { timeStyle: "medium" });
+    if (name === "until") return intl.formatDate(v, { dateStyle: "short", timeStyle: "short" });
+    return v;
+  };
+  const eventWord = (v: unknown) => {
+    const trigger = asTrigger(v);
+    return trigger ? words.event(trigger) : "";
+  };
+  const conditionWord = (v: unknown) => {
+    const c = asCondition(v);
+    return c ? words.condition(c) : "";
+  };
+  // Чего не хватило объекту условия: «Камера 1: снята с охраны»
+  const itemWord = (x: Params) => {
+    const code = typeof x["code"] === "string" ? x["code"] : "";
+    const name = String(say("deviceId", x[code === "offline" ? "viaId" : "deviceId"]));
+    return t("rules.trace.item", { name, why: word(`rules.trace.item.${code}`, code) });
+  };
+  const phrase = (code: string, params: Params): string => {
+    const values: Record<string, PrimitiveType> = {};
+    for (const [name, v] of Object.entries(params)) values[name] = say(name, v);
+    return word(`rules.trace.${code}`, word(`rules.issue.${code}`, code), {
+      more: 0,
+      n: 0,
+      name: "",
+      reason: "",
+      by: "",
+      deviceId: t("rules.trace.noDevice"),
+      ...Object.fromEntries(Object.entries(values).filter(([, v]) => v !== "")),
+      items: values["items"] ?? "",
+      text: values["text"] ?? "",
+    });
+  };
+  const message = (m: RuleMessage | null): string => {
+    if (!m) return "";
+    if (m.code === "chain.invalid") return issueText(m.code);
+    return phrase(m.code, m.params);
+  };
+  const check = (c: RuleFireChecksItem): string =>
+    isModeCheck(c) ? t("rules.trace.modeOff") : phrase(`check.${c.code}`, c.params);
+  const step = (s: RuleFireStepsItem): string =>
+    s.action ? words.step(s.action, { deviceId: s.deviceId }) : message(s.label) || "—";
+  /** Шаг без устройства: оно рядом ссылкой */
+  const bare = (s: RuleFireStepsItem, fill: (text: string) => string): string =>
+    s.action ? words.stepBare(s.action, fill) : fill(message(s.label) || "—");
+  const started = (f: RuleFire): string => {
+    const events = f.events
+      .map((e) => [words.event(e), e.deviceId && unitName(e.deviceId)].filter(Boolean).join(" · "))
+      .join(" + ");
+    const by = t(`rules.by.${f.by}`);
+    return f.by === "event" && events ? events : [by, events].filter(Boolean).join(": ");
+  };
+  return { message, check, step, bare, started };
+}
+export type TraceText = ReturnType<typeof useTraceText>;

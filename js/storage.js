@@ -15,7 +15,7 @@ function camRecRuleActs(r,n){return ruleActs(r).map(x=>x.it).filter(a=>(a.action
 // Один проход по правилам на отрисовку: ruleMemo сбрасывает тот же ruleIdxDrop, что и индекс ссылок
 function camRecRuleList(n){
   if(!edgeRulesOn())return[];
-  return ruleMemo("camrec|"+n.id,()=>rules.filter(r=>!r._new).map(r=>{const a=camRecRuleActs(r,n);return a.length?{r,rec:a.some(x=>x.action==="record")}:null}).filter(Boolean));
+  return ruleMemo("camrec|"+n.id,()=>rulesApplied().map(r=>{const a=camRecRuleActs(r,n);return a.length?{r,rec:a.some(x=>x.action==="record")}:null}).filter(Boolean));
 }
 function camRecRules(n){return camRecRuleList(n).map(x=>x.r)}
 // «По движению» — как On motion в Axxon One: консоль сама, без вопросов, создаёт детектор движения камеры
@@ -54,7 +54,7 @@ function camRecModeSet(n,row,v){
 function camRecMotionRules(n){
   if(!edgeRulesOn())return[];
   const has=ref=>!!ref&&refNodes(ref,["camera"]).some(c=>c.id===n.id);
-  return ruleMemo("cammot|"+n.id,()=>rules.filter(r=>!r._new&&r.on&&!r.watch&&r.start==="event"&&r.when.some(w=>w.sub==="det"&&w.kind==="motion"&&has(w.ref||""))
+  return ruleMemo("cammot|"+n.id,()=>rulesApplied().filter(r=>r.on&&!r.watch&&r.start==="event"&&r.when.some(w=>w.sub==="det"&&w.kind==="motion"&&has(w.ref||""))
     &&ruleActs(r).some(x=>x.it.action==="record"&&(x.it.ref==="$src"||has(x.it.ref)))));
 }
 // Сервер создаст правило записи: право, шаблон «Движение — запись», действие «Записывать» объявлено и умеет «пока идёт событие»
@@ -2060,7 +2060,7 @@ import {dcRuleServer,wzBarHtml,wzCancel,wzDrop,wzFootHtml,wzPaintBm,wzSave,wzSta
 import {camStreams,tlDate} from "./video.js";
 import {chipsHtml,lagText,licGoAll,licPageOn,listToggled,recStateHtml,recStateOwn} from "./server-props.js";
 import {actDeclared,ACTION_KINDS,refMake,refNodes,RULE_TPL,ruleClone,ruleGoRule,ruleIdxDrop,ruleMemo,ruleNewOpen,
-  ruleNewStartDef,ruleNow,ruleOpen,rulePickList,rulePk,ruleRefField,ruleSrvShort,ruleState,ruleStateName,
+  ruleNewStartDef,ruleNow,ruleOpen,rulePickList,rulePk,ruleRefField,rulesApplied,ruleSrvShort,ruleState,ruleStateName,
   ruleTplDeclared,startDeclared} from "./rules.js";
 import {ruleGoApp,schBlank,schById,schDlgOpen,SCHEDS,schEmpty,schText} from "./schedules-modes.js";
 import {ACC_ME,accFlash,accMenuOpen} from "./access-roles.js";

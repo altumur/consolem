@@ -1,0 +1,4 @@
+savePrefix: ""
+# esbuild работает и без своего скрипта установки
+allowBuilds:
+  esbuild: false

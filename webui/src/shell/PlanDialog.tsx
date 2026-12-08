@@ -1,0 +1,213 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useEffectEvent, useState } from "react";
+import type { Operation, Unit } from "../core/api/gen/contract.schemas";
+import { checkPlan, createApply, makePlan, type Plan, type UnitPlan } from "../core/draft/apply";
+import { cardUids, drafts, type DraftStep } from "../core/draft/drafts";
+import { useT } from "../core/i18n/I18n";
+import { useProblemText } from "../core/i18n/useProblemText";
+import { useSystem } from "../core/kinds/SystemProvider";
+import { useNav } from "../core/nav/nav";
+import { nodePlace } from "../core/nav/usualTab";
+import { busyOf, queue, type JobRow } from "../core/ops/queue";
+import { unitKey, unitQuery } from "../core/units/queries";
+import { useJob } from "../form/useJob";
+import { applyWithPage, flushPage, tellPageErrors } from "../subsystem/openPage";
+import { Button } from "../ui/Button";
+import { Dialog } from "../ui/Dialog";
+import { Icon } from "../ui/Icon";
+import { toast } from "../ui/toasts";
+import { cardFor } from "./cardFor";
+import { CARDS } from "./cards";
+import { PlanTable } from "./PlanTable";
+import { usePlanLines } from "./useRowText";
+
+/** План карточки uid: что изменится; без uid — план всех правок вкладки. Применяет и даёт отменить. */
+export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void }) {
+  const t = useT();
+  const client = useQueryClient();
+  const system = useSystem();
+  const problemText = useProblemText();
+  const place = useNav((s) => s.place);
+  const go = useNav((s) => s.go);
+  const job = useJob();
+  const linesOf = usePlanLines();
+  const [busy, setBusy] = useState(false);
+  const prepared = useQuery({
+    queryKey: ["plan", uid],
+    staleTime: 0,
+    gcTime: 0,
+    queryFn: async () => {
+      if (!(await flushPage())) toast(t("page.noFlush"));
+      const { own, steps } = draftsOf(uid);
+      if (isBusy(own.map((d) => d.base.uid))) return { plan: NO_PLAN, refused: "note.busy" as const };
+      for (const draft of own) {
+        const why = await cardFor(system, draft.base, CARDS)?.planBlock?.(draft, system, client);
+        if (why) return { plan: NO_PLAN, refused: why };
+      }
+      const plan = await makePlan(client, own, steps);
+      return { plan, refused: (await checkPlan(system.can, plan.units)) ? null : ("plan.invalid" as const) };
+    },
+  });
+  const plan = prepared.data?.refused === null && !prepared.isFetching ? prepared.data.plan : null;
+  const settled = useEffectEvent(() => {
+    for (const { base } of prepared.data?.plan.gone ?? []) toast(t("plan.gone", { name: base.name }));
+    if (prepared.error) toast(problemText(prepared.error));
+    else if (!prepared.data?.refused) return;
+    else {
+      if (prepared.data.refused === "plan.invalid") tellPageErrors();
+      toast(t(prepared.data.refused));
+    }
+    onClose();
+  });
+  useEffect(() => {
+    settled();
+  }, [prepared.data, prepared.error]);
+
+  const units = plan?.units ?? [];
+  const steps = plan?.steps ?? [];
+  const clash = units.some((u) => u.rows.some((r) => r.theirs));
+  // Строка, которую изменили не здесь, ждёт решения в черновике
+  const sent = units
+    .map(({ unit, rows }) => ({ unit, rows: rows.filter((r) => !r.theirs) }))
+    .filter((u) => u.rows.length);
+  // С чужими правками выбирают по свойствам: считаем их, а не строки карточки
+  const split = new Set(units.filter((u) => !u.rows.some((r) => r.theirs)).map((u) => u.unit.uid));
+  const size = ({ unit: u, rows }: UnitPlan) => (split.has(u.uid) ? linesOf(u, rows).length : rows.length);
+  const count = (list: readonly UnitPlan[]) => list.reduce((sum, u) => sum + size(u), steps.length);
+  const total = count(units);
+  const ready = count(sent);
+  const unit = useQuery({ ...unitQuery(uid ?? ""), enabled: uid !== undefined }).data;
+  const name = unit?.name ?? "";
+  const objects = new Set([...units.map((u) => u.unit.uid), ...steps.map((s) => s.owner)]).size;
+
+  const submit = async () => {
+    if (isBusy(sent.map((u) => u.unit.uid))) {
+      toast(t("note.busy"));
+      return;
+    }
+    setBusy(true);
+    const show = (op: Operation, items: UnitPlan[], more: DraftStep[]) => {
+      const stepOf = (of: string, n: number) =>
+        uid === undefined ? t("plan.step", { name: of, n }) : t("plan.step", { name, n: ready });
+      const rows: JobRow[] = [
+        ...items.flatMap((u, item) =>
+          Array.from({ length: size(u) }, () => ({
+            uid: u.unit.uid,
+            name: u.unit.name,
+            step: stepOf(u.unit.name, size(u)),
+            item,
+          })),
+        ),
+        ...more.map((s, i) => ({ uid: s.item.uid, name: s.label, step: stepOf(s.label, 1), item: items.length + i })),
+      ];
+      onClose();
+      return job.run(uid === undefined ? t("plan.objects", { n: objects }) : t("plan.named", { name }), op, rows);
+    };
+    try {
+      const out = await applyWithPage(() => createApply(client, system, show)({ units: sent, steps }));
+      const n = count(out.ok) - steps.length + out.steps.filter((s) => s.state === "ok").length;
+      const [first] = out.failed;
+      // Об операции скажет её конец
+      if (!out.shown)
+        toast(
+          [
+            n > 0 && t("plan.applied", { n }),
+            first && t("plan.failed", { name: first.unit.name, reason: problemText(first.error) }),
+          ]
+            .filter(Boolean)
+            .join(". "),
+        );
+      onClose();
+    } catch (e) {
+      toast(problemText(e));
+      setBusy(false);
+      // Объект изменился, пока смотрели план: показать план заново
+      void prepared.refetch();
+    }
+  };
+
+  const byStepsOnly = [...new Set(steps.map((s) => s.owner))]
+    .filter((id) => !units.some((u) => u.unit.uid === id))
+    .flatMap((id) => client.getQueryData<Unit>(unitKey(id)) ?? [])
+    .map((u): UnitPlan => ({ unit: u, rows: [] }));
+  return (
+    <Dialog
+      wide
+      title={uid === undefined ? t("plan.titleAll", { objects, n: total }) : t("plan.titleOf", { name, n: total })}
+      onClose={onClose}
+      foot={
+        <>
+          <Button onClick={onClose}>{t("common.back")}</Button>
+          <Button
+            primary
+            busy={busy}
+            disabled={!ready}
+            title={total && !ready ? t("plan.settle") : undefined}
+            onClick={() => void submit()}
+          >
+            {uid === undefined ? t("plan.applyAll", { n: objects }) : t("plan.apply", { n: ready })}
+          </Button>
+        </>
+      }
+    >
+      {!plan ? (
+        t("common.loading")
+      ) : total ? (
+        <>
+          {clash && (
+            <div className="nt bk-warn">
+              <Icon name="triangle-alert" /> {t(uid === undefined ? "plan.clashAll" : "plan.clash")}
+            </div>
+          )}
+          <PlanTable
+            units={units}
+            steps={steps}
+            uid={uid}
+            clash={clash}
+            onOpen={(id) => {
+              onClose();
+              go(nodePlace(place, id), { link: true });
+            }}
+            onSettle={() => void prepared.refetch()}
+          />
+          {unit && <ServerOff unit={unit} />}
+          <p className="sub" style={{ marginBlock: "10px 0" }}>
+            {t(uid === undefined ? "plan.noteAll" : "plan.note")}
+          </p>
+          {[...units, ...byStepsOnly].map(({ unit: u, rows }) => {
+            const Note = cardFor(system, u, CARDS)?.PlanNote;
+            return Note && <Note key={u.uid} unit={u} rows={rows} />;
+          })}
+        </>
+      ) : (
+        t("plan.empty")
+      )}
+    </Dialog>
+  );
+}
+
+const NO_PLAN: Plan = { units: [], gone: [], steps: [] };
+/** Правки карточки: её объекта и того, что внутри него. */
+function draftsOf(uid: string | undefined) {
+  const all = drafts.getState();
+  if (uid === undefined) return { own: Object.values(all.drafts), steps: Object.values(all.steps).flat() };
+  return { own: cardUids(all.drafts, uid).flatMap((id) => all.drafts[id] ?? []), steps: [...(all.steps[uid] ?? [])] };
+}
+/** Над объектом черновика идёт групповая операция. */
+const isBusy = (uids: readonly string[]) => {
+  const busy = busyOf(queue.getState().job);
+  return uids.some((uid) => busy.has(uid));
+};
+
+/** Сервер объекта без связи: правка не применится. */
+function ServerOff({ unit: { uid, properties } }: { unit: Unit }) {
+  const t = useT();
+  const id = typeof properties["serverId"] === "string" ? properties["serverId"] : "";
+  const server = useQuery({ ...unitQuery(id), enabled: id !== "" && id !== uid }).data;
+  if (server?.status?.link !== "offline") return null;
+  return (
+    <div className="nt bk-warn">
+      <Icon name="triangle-alert" /> {t("plan.serverOff", { name: server.name })}
+    </div>
+  );
+}

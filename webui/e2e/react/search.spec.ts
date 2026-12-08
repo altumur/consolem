@@ -1,0 +1,73 @@
+import { expect, test } from "../stand.ts";
+
+test.use({ ui: "new" });
+
+test("поиск: сужает дерево, Esc, шаг F3", async ({ page, openApp }) => {
+  await openApp();
+  const field = page.getByRole("combobox", { name: "Поиск" });
+  await expect(page.getByRole("treeitem").first()).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await expect(field).toBeFocused();
+  await page.keyboard.type("вход");
+  const found = page.locator("#filtHint");
+  await expect(found).toContainText(/Найдено: \d+/);
+  await expect(page.getByRole("treeitem").filter({ hasText: /вход/i }).first()).toBeVisible();
+  await page.keyboard.press("F3");
+  await expect(found).toContainText(/Результат 1 из/);
+  await field.focus();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(found).toHaveCount(0);
+  await expect(field).toHaveValue("");
+});
+
+test("фильтр состояния и домена", async ({ page, openApp }) => {
+  await openApp();
+  await page.getByRole("button", { name: "Все статусы" }).click();
+  await page.getByRole("menuitemradio", { name: "Нет сигнала" }).click();
+  await expect(page.locator("#filtHint")).toContainText(/Найдено: \d+/);
+  await page.getByRole("button", { name: "Нет сигнала" }).click();
+  await page.getByRole("menuitemradio", { name: "Все статусы" }).click();
+  await page.getByRole("button", { name: "Все домены" }).click();
+  await page.getByRole("menuitemradio", { name: "Домен 2" }).click();
+  await expect(page.getByRole("treeitem", { name: "Домен 1" })).toHaveCount(0);
+  await expect(page.getByRole("treeitem", { name: "Домен 2" })).toBeVisible();
+});
+
+test("поиск находит вкладку открытого объекта", async ({ page, openApp }) => {
+  await openApp();
+  await expect(page.getByRole("treeitem").first()).toBeVisible();
+  await page.getByRole("combobox", { name: "Поиск" }).fill("топол");
+  await page.getByRole("option", { name: /Топология.*Закладка/ }).click();
+  await expect(page.locator(".tab.on")).toHaveText("Топология");
+});
+
+test("найдено много — список с путями, «Искать дальше»; мало — дерево", async ({ page, openApp }) => {
+  await openApp("", "large");
+  await expect(page.getByRole("treeitem").first()).toBeVisible();
+  await page.getByRole("combobox", { name: "Поиск" }).fill("камера");
+  const hint = page.locator("#filtHint");
+  await expect(hint).toContainText(/Ищем дальше, уже \d{3}/);
+  const row = page.locator("#tree .n-2l").first();
+  await expect(row.locator(".n-path")).toContainText("Домен");
+  const before = Number(/\d+$/.exec(await hint.innerText())?.[0]);
+  await page.locator("#tree").press("End");
+  await page.getByRole("button", { name: "Искать дальше" }).click();
+  await expect.poll(async () => Number(/\d+$/.exec(await hint.innerText())?.[0])).toBeGreaterThanOrEqual(before + 200);
+  await row.click();
+  await page.getByRole("combobox", { name: "Поиск" }).fill("вход 1");
+  await expect(hint).toContainText(/Найдено: \d+/);
+  await expect(page.locator("#tree .n-2l")).toHaveCount(0);
+});
+
+test("крестик в поиске оставляет найденный объект выделенным и на виду", async ({ page, openApp }) => {
+  await openApp();
+  await page.getByRole("combobox", { name: "Поиск" }).fill("коридор 1");
+  const row = page.getByRole("treeitem", { name: "Коридор 1" }).first();
+  await row.click();
+  await expect(row).toHaveAttribute("aria-selected", "true");
+  await page.locator(".gojump-clear").click();
+  await expect(page.locator("#filtHint")).toHaveCount(0);
+  await expect(row).toHaveAttribute("aria-selected", "true");
+  await expect(row).toBeInViewport();
+});
