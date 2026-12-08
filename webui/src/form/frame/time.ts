@@ -1,5 +1,5 @@
 import { useIntl } from "react-intl";
-import { wallDate, wallMs } from "../../../core/zone";
+import { wallDate, wallMs } from "../../core/zone";
 
 /** Время словами: везде 24 часа. */
 export function useTime() {
