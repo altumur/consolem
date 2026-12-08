@@ -41,6 +41,7 @@ export function FoundBar({ found: { rows, hits, found }, current, onStep, onShow
       window.removeEventListener("keydown", listen);
     };
   }, []);
+  const q = useTreeFilter((s) => s.q);
   const picked = useTreeFilter((s) => s.picked);
   const n = hits.size;
   const text = picked
@@ -73,11 +74,19 @@ export function FoundBar({ found: { rows, hits, found }, current, onStep, onShow
       <div className="gear-tree-head">
         <div className="sq-wrap">
           <div className="filt-hint" id="filtHint" aria-live="polite">
-            <span className="filt-hint-t">{at >= 0 ? t("tree.found.at", { i: at + 1, n: list.length }) : text}</span>
-            <span className="filt-steps">
-              {button(-1)}
-              {button(1)}
-            </span>
+            {q ? (
+              <>
+                <span className="filt-hint-t">
+                  {at >= 0 ? t("tree.found.at", { i: at + 1, n: list.length }) : text}
+                </span>
+                <span className="filt-steps">
+                  {button(-1)}
+                  {button(1)}
+                </span>
+              </>
+            ) : (
+              text
+            )}
           </div>
         </div>
       </div>

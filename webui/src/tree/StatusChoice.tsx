@@ -1,6 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useIntl } from "react-intl";
-import type { TreeNode } from "../core/api/gen/contract.schemas";
 import { useDomainChoice } from "../core/domain/domain";
 import { useT } from "../core/i18n/I18n";
 import { useSystem } from "../core/kinds/SystemProvider";
@@ -10,7 +9,7 @@ import { Icon } from "../ui/Icon";
 import { Menu } from "../ui/Menu";
 import { ChoiceCount } from "./ChoiceCount";
 import { setStatus, STATUSES, useTreeFilter, type Status } from "./filter";
-import { nodeStatus, type Fault } from "./nodeStatus";
+import { hasStatus, type Fault } from "./nodeStatus";
 import { readNodes } from "./readNodes";
 
 const FAULTS = { auth: "lock", conn: "unplug", drv: "cpu" } as const;
@@ -21,13 +20,6 @@ const CHOICES: readonly (Status | null)[] = [
 ];
 const faultOf = (s: Status | null) => (s ? FAULT.exec(s)?.[1] : undefined) as Fault | undefined;
 const FAULT = /:(auth|conn|drv)$/;
-
-function fits(node: TreeNode, status: Status): boolean {
-  const { off, mark, lost } = nodeStatus(node);
-  const state = mark === "license" ? mark : off ? "off" : mark || lost ? "nosignal" : "run";
-  const fault = faultOf(status);
-  return fault ? state === "nosignal" && mark === fault : state === status;
-}
 
 /** Сузить дерево по состоянию объектов. Число с «+» — прочитаны не все. */
 export function StatusChoice({ slice, full }: { slice: SliceId; full: boolean }) {
@@ -45,7 +37,7 @@ export function StatusChoice({ slice, full }: { slice: SliceId; full: boolean })
   const items = () => {
     const nodes = readNodes(client, system, slice).filter((n) => domainId === null || n.unit?.domainId === domainId);
     return CHOICES.map((s) => {
-      const n = s ? nodes.filter((x) => fits(x, s)).length : nodes.length;
+      const n = s ? nodes.filter((x) => hasStatus(x, s)).length : nodes.length;
       const fault = faultOf(s);
       return {
         id: s ?? "all",

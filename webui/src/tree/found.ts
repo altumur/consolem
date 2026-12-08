@@ -12,6 +12,8 @@ export function foundRows(
   hits: readonly TreeNode[],
   chains: ReadonlyMap<string, TreePathStep[][]>,
   closed: ReadonlySet<string>,
+  /** Прочитанные строки дерева по порядку: найденное стоит в том же */
+  tree: ReadonlyMap<string, TreeNode> = new Map(),
 ): NodeRow[] {
   const byId = new Map(hits.map((h) => [h.id, h]));
   const root: Place = { key: "", node: step({ id: "", kind: "", name: "" }), inside: new Map() };
@@ -23,21 +25,25 @@ export function foundRows(
       for (const s of chain) {
         let next = at.inside.get(s.id);
         if (!next) {
-          next = { key: `${at.key}/${s.id}`, node: byId.get(s.id) ?? step(s), inside: new Map() };
+          next = { key: `${at.key}/${s.id}`, node: byId.get(s.id) ?? tree.get(s.id) ?? step(s), inside: new Map() };
           at.inside.set(s.id, next);
         }
         at = next;
       }
     }
   }
+  const order = new Map([...tree.keys()].map((id, i) => [id, i]));
+  const sorted = ({ inside }: Place) =>
+    [...inside.values()].sort((a, b) => (order.get(a.node.id) ?? tree.size) - (order.get(b.node.id) ?? tree.size));
   const rows: NodeRow[] = [];
-  const add = ({ key, node, inside }: Place, parentKey: string | null, level: number) => {
+  const add = (place: Place, parentKey: string | null, level: number) => {
+    const { key, node, inside } = place;
     const expandable = inside.size > 0;
     const open = expandable && !closed.has(key);
     rows.push({ type: "node", key, level, node, parentKey, expandable, open, count: undefined });
-    if (open) for (const child of inside.values()) add(child, key, level + 1);
+    if (open) for (const child of sorted(place)) add(child, key, level + 1);
   };
-  for (const place of root.inside.values()) add(place, null, 0);
+  for (const place of sorted(root)) add(place, null, 0);
   return rows;
 }
 

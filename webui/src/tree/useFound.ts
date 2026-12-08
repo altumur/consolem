@@ -1,13 +1,13 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 import { getTreePaths, listUnits } from "../core/api/gen/contract";
-import type { TreeNode, TreePathStep } from "../core/api/gen/contract.schemas";
+import type { GetTreeChildren200, TreeNode, TreePathStep, Unit } from "../core/api/gen/contract.schemas";
 import { useDomainChoice } from "../core/domain/domain";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { layoutOf } from "../core/kinds/system";
 import { unitNode } from "../core/units/queries";
 import { searchKinds, useTreeFilter, type Picked } from "./filter";
-import { nodeStatus } from "./nodeStatus";
+import { hasStatus } from "./nodeStatus";
 import { foundRows } from "./found";
 import type { useTreeView } from "./useTree";
 
@@ -27,9 +27,16 @@ async function readPicked({ ids, filter }: Picked, cursor: string | null) {
   return { items, ...(from + PAGE < ids.length && { nextCursor: String(from + PAGE) }) };
 }
 
+/** Строки дерева, которые консоль уже прочитала, в порядке дерева. */
+function treeOrder(client: QueryClient, layout: string): Map<string, TreeNode> {
+  const branches = client.getQueriesData<InfiniteData<GetTreeChildren200>>({ queryKey: ["tree", layout] });
+  return new Map(branches.flatMap(([, b]) => b?.pages.flatMap((p) => p.items) ?? []).map((n) => [n.id, n]));
+}
+
 /** Найденное в срезе. null — дерево не сужено. */
 export function useFound({ slice, group }: ReturnType<typeof useTreeView>) {
   const { kinds, can } = useSystem();
+  const client = useQueryClient();
   const domainId = useDomainChoice();
   const filter = useTreeFilter((s) => s);
   const { q, exactNumber, status, picked } = filter;
@@ -49,7 +56,10 @@ export function useFound({ slice, group }: ReturnType<typeof useTreeView>) {
       const parts = status && slice === "all" ? ["vms.detector/1", "vms.stream/1"] : [];
       const kind = own.filter((k) => !parts.some((p) => kinds.get(k)?.implements?.includes(p))).join(",");
       if (!kind && !picked) return { nodes: [], chains: [], next: null };
-      const fault = status?.split(":")[1];
+      const asNode = (u: Unit): TreeNode => {
+        const profiles = kinds.get(u.kind)?.implements;
+        return { ...unitNode(u), ...(profiles && { implements: profiles }) };
+      };
       const read = async (cursor: string | null) => {
         if (picked) return readPicked(picked, cursor);
         const { items, ...rest } = await listUnits({
@@ -61,17 +71,14 @@ export function useFound({ slice, group }: ReturnType<typeof useTreeView>) {
           ...(domainId !== null && { domainId }),
           ...(cursor !== null && { cursor }),
         });
-        return { ...rest, items: fault ? items.filter((u) => nodeStatus(unitNode(u)).mark === fault) : items };
+        return { ...rest, items: status ? items.filter((u) => hasStatus(asNode(u), status)) : items };
       };
       let page = await read(pageParam);
       while (!page.items.length && page.nextCursor) page = await read(page.nextCursor);
       const ids = page.items.map((u) => u.uid).join(",");
       const paths = ids && can("getTreePaths") ? (await getTreePaths({ layout, ids })).items : [];
       return {
-        nodes: page.items.map((u) => {
-          const profiles = kinds.get(u.kind)?.implements;
-          return { ...unitNode(u), ...(profiles && { implements: profiles }) };
-        }),
+        nodes: page.items.map(asNode),
         chains: paths.map(({ id, chains }): [string, TreePathStep[][]] => [id, chains]),
         next: page.nextCursor ?? null,
       };
@@ -90,7 +97,7 @@ export function useFound({ slice, group }: ReturnType<typeof useTreeView>) {
   const { hits, rows } = useMemo(() => {
     const nodes = pages?.flatMap((p) => p.nodes) ?? [];
     const chains = new Map(pages?.flatMap((p) => p.chains));
-    return { hits: new Set(nodes.map((n) => n.id)), rows: foundRows(nodes, chains, closed) };
-  }, [pages, closed]);
+    return { hits: new Set(nodes.map((n) => n.id)), rows: foundRows(nodes, chains, closed, treeOrder(client, layout)) };
+  }, [pages, closed, client, layout]);
   return on ? { rows, hits, fold, found } : null;
 }
