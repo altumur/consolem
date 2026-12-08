@@ -638,8 +638,10 @@ function dcPlan(cams,tpl){
     return{key,name:dcItemName(key,tpl),fit,skip,again,line:key==="s:Пересечение линии"||tpl.find(t=>t.key===key)?.o.kind==="linecross"};
   });
 }
+// Недоступная строка пишет причину под именем, а не только в подсказке: проход за человека не нашёл её наведением (F387)
 function dcItemRow(key,name,small,tag,tagCls,off){
-  return`<label class="cp-det ${off?"dc-off":""}" ${off?`data-tip="${escHtml(off)}"`:""}><input type="radio" name="dc-kind" ${dc.items.has(key)?"checked":""} ${off?"disabled":""} ${onEv("change",["dcItemToggle",`${key}`,onEv.checked])}><span class="cp-det-nm">${escHtml(name)}${small?`<small>${escHtml(small)}</small>`:""}</span>${tag?`<span class="cp-det-tag ${tagCls}">${escHtml(tag)}</span>`:""}</label>`;
+  const sm=off||small;
+  return`<label class="cp-det ${off?"dc-off":""}" ${off?`data-tip="${escHtml(off)}"`:""}><input type="radio" name="dc-kind" ${dc.items.has(key)?"checked":""} ${off?"disabled":""} ${onEv("change",["dcItemToggle",`${key}`,onEv.checked])}><span class="cp-det-nm">${escHtml(name)}${sm?`<small>${escHtml(sm)}</small>`:""}</span>${tag?`<span class="cp-det-tag ${tagCls}">${escHtml(tag)}</span>`:""}</label>`;
 }
 // ── Шаг «Настройка»: свойства нового детектора — блоки окна детектора ──
 // Как шаг «Настройка детекторов» мастера Axxon One (web-configurator detector-step-factory): свойства вида задают до

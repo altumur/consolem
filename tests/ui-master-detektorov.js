@@ -59,6 +59,13 @@ UiCheck(async ({ ok, until }) => {
   await wait(50);
   ok(await pickKind("Оставленный предмет"), "строка «Оставленный предмет» есть в мастере камеры");
   ok(!box().querySelector(".dc-wo .sw"), "у вида с пределом 1 переключателя повтора нет");
+  // Мастер одной камеры: недоступный вид пишет причину под именем, а не только в подсказке (проход за человека, F387)
+  dcDrop(); closeBulkModal(); localStorage.removeItem(KEY);
+  detCreateOpen(CAM("30000044").id);
+  await until(() => dc && dc.ready);
+  await wait(50);
+  const vaRow = kindRow(DET_AK.faceVA), vaWhy = vaRow?.querySelector("small")?.textContent || "";
+  ok(!!vaRow && vaRow.querySelector("input").disabled && /^мешает «.+»$/.test(vaWhy), "«" + DET_AK.faceVA + "» на Складе офиса недоступен, причина под именем: " + vaWhy);
   // Камера без detectorLimits — предела нет, как на сервере: в общем мастере переключатель есть
   await reopen();
   await pickKind("Оставленный предмет");
