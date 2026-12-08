@@ -136,13 +136,16 @@ function WhyClass({ cls, effective, object }: { cls: string; effective: Effectiv
       <div className="acc-why-f">{words.cls(cls)}</div>
       <ul>
         {effective.parts.map((p) => {
-          const line = (
-            <>
-              «{p.role.name}»: {words.level(cls, p.level)} —{" "}
+          const off = !matters(world.rules, cls, effective, p);
+          return (
+            <li key={p.role.id} className={off ? "acc-why-off" : ""}>
+              «{p.role.name}»: <b>{words.level(cls, p.level)}</b> —{" "}
               <SourceText role={p.role} cls={cls} object={object} at={p} />
-            </>
+              {off && (
+                <span className="sub"> ({t(effective.by === "admin" ? "cam.acc.overAdmin" : "cam.acc.overMore")})</span>
+              )}
+            </li>
           );
-          return <li key={p.role.id}>{matters(world.rules, cls, effective, p) ? <b>{line}</b> : line}</li>;
         })}
         {!effective.parts.length && <li>{t("access.eff.from.none")}</li>}
       </ul>

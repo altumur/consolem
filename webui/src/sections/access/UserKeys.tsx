@@ -55,6 +55,8 @@ function Issue({ user, count, max }: { user: User; count: number; max: number | 
   const [until, setUntil] = useState("");
   const [secret, setSecret] = useState<AccessKeySecret | null>(null);
   const issue = useMutation({
+    // Секрет не остаётся в кэше запросов
+    gcTime: 0,
     mutationFn: () =>
       createAccessKey(user.id, { name: name.trim(), ...(until && { expiresAt: endOfDay(until, timezone) }) }),
     onSuccess: (made) => {
@@ -64,8 +66,10 @@ function Issue({ user, count, max }: { user: User; count: number; max: number | 
       return client.invalidateQueries({ queryKey: ["accessKeys"] });
     },
     onError: (e) => {
-      const taken = e instanceof ApiError && e.problem?.code === "NAME_TAKEN";
-      toast(taken ? t("access.keyNameTaken") : problemText(e));
+      const code = e instanceof ApiError ? e.problem?.code : undefined;
+      if (code === "NAME_TAKEN") toast(t("access.keyNameTaken"));
+      else if (code === "LIMIT_EXCEEDED" && max !== undefined) toast(t("access.keyLimit", { n: max }));
+      else toast(problemText(e));
     },
   });
   const why = !manager
@@ -101,7 +105,16 @@ function Issue({ user, count, max }: { user: User; count: number; max: number | 
         </Button>
       </div>
       <p className="sub acc-key-why">{why ?? t("access.keyUntilHint")}</p>
-      {secret && <Secret made={secret} login={user.login} onClose={() => setSecret(null)} />}
+      {secret && (
+        <Secret
+          made={secret}
+          login={user.login}
+          onClose={() => {
+            setSecret(null);
+            issue.reset();
+          }}
+        />
+      )}
     </>
   );
 }
@@ -154,18 +167,17 @@ function Secret({ made, login, onClose }: { made: AccessKeySecret; login: string
 
 function Copy({ text, label }: { text: string; label: string }) {
   const t = useT();
+  const copy = async () => {
+    try {
+      // Без https буфера обмена нет
+      await navigator.clipboard.writeText(text);
+      toast(t("access.copied"));
+    } catch {
+      toast(t("access.notCopied"));
+    }
+  };
   return (
-    <button
-      type="button"
-      className="cp"
-      aria-label={t("access.copy", { label, text })}
-      onClick={() =>
-        void navigator.clipboard.writeText(text).then(
-          () => toast(t("access.copied")),
-          () => toast(t("access.notCopied")),
-        )
-      }
-    >
+    <button type="button" className="cp" aria-label={t("access.copy", { label, text })} onClick={() => void copy()}>
       <span className="cp-val">{text}</span>
       <span className="cp-ic">
         <Icon name="copy" size={16} />

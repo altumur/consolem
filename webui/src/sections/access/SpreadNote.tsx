@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { applyAccess } from "../../core/api/gen/contract";
 import { useT } from "../../core/i18n/I18n";
 import { useProblemText } from "../../core/i18n/useProblemText";
+import { useSystem } from "../../core/kinds/SystemProvider";
 import { Button } from "../../ui/Button";
 import { toast } from "../../ui/toasts";
 import { useAccess } from "./AccessProvider";
@@ -14,6 +15,7 @@ export function SpreadNote() {
   const label = useLabel();
   const problemText = useProblemText();
   const client = useQueryClient();
+  const { can } = useSystem();
   const { spread, version } = useAccess();
   const retry = useMutation({
     mutationFn: () =>
@@ -37,9 +39,11 @@ export function SpreadNote() {
       {spread.map(({ role, cluster, state }) => (
         <div key={`${role}|${cluster}`}>{t("access.spreadRow", { role, cluster, state: label("spread", state) })}</div>
       ))}
-      <Button small busy={retry.isPending} onClick={() => retry.mutate()}>
-        {t("common.retry")}
-      </Button>
+      {can("applyAccess") && (
+        <Button small busy={retry.isPending} onClick={() => retry.mutate()}>
+          {t("common.retry")}
+        </Button>
+      )}
     </div>
   );
 }

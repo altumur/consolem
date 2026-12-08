@@ -10,9 +10,11 @@ import { Dialog } from "../../ui/Dialog";
 import { toast } from "../../ui/toasts";
 import { useAccess } from "./AccessProvider";
 import { cellHistoryOf, changesOf } from "./changes";
-import { ACCESS } from "./data";
-import { dropAccessDraft } from "./draftStore";
+import { ACCESS, type Snapshot } from "./data";
+import { settleSent } from "./draftStore";
 import { impactOf, type Impact } from "./impact";
+import { userOf, type AccessState } from "./model";
+import { emailProblem } from "./checks";
 import { historyOf } from "./plan";
 import { useTargets } from "./targets";
 import { usePlan } from "./usePlan";
@@ -28,18 +30,19 @@ export function PlanDialog({ onClose }: { onClose: () => void }) {
   const lines = usePlan();
   const targets = useTargets();
   const impact = useMemo(() => targets && impactOf(world, server, state, targets), [world, server, state, targets]);
+  const badEmail = state.users.find((u) => u.email !== userOf(server, u.id)?.email && emailProblem(u.email));
   const refresh = () => client.invalidateQueries({ queryKey: ACCESS });
   const apply = useMutation({
-    mutationFn: () =>
+    mutationFn: (sent: AccessState) =>
       applyAccess({
         version,
-        changes: changesOf(server, state, feature("accessUserRights")),
-        history: historyOf(lines, state),
-        cellHistory: cellHistoryOf(server, state),
+        changes: changesOf(server, sent, feature("accessUserRights")),
+        history: historyOf(lines, sent),
+        cellHistory: cellHistoryOf(server, sent),
       }),
-    onSuccess: async ({ notApplied = [], clusters = 0 }) => {
+    onSuccess: async ({ notApplied = [], clusters = 0 }, sent) => {
       await Promise.all([refresh(), client.invalidateQueries({ queryKey: ["accessKeys"] })]);
-      dropAccessDraft();
+      settleSent(sent, client.getQueryData<Snapshot>(ACCESS)?.state ?? sent);
       const failed = new Set(notApplied.map((x) => x.cluster)).size;
       toast(failed ? t("access.appliedPartly", { failed, n: clusters }) : t("access.applied"));
       onClose();
@@ -59,13 +62,19 @@ export function PlanDialog({ onClose }: { onClose: () => void }) {
         <>
           <Button onClick={onClose}>{t("common.close")}</Button>
           {can("applyAccess") && (
-            <Button primary busy={apply.isPending} disabled={!lines.length} onClick={() => apply.mutate()}>
+            <Button
+              primary
+              busy={apply.isPending}
+              disabled={!lines.length || !!badEmail}
+              onClick={() => apply.mutate(state)}
+            >
               {t("access.applyNow")}
             </Button>
           )}
         </>
       }
     >
+      {badEmail && <div className="nt err">{t("access.badEmailOf", { login: badEmail.login })}</div>}
       <div className="acc-plan-h">{t("access.willWrite")}</div>
       <ol className="acc-plan">
         {lines.map(({ text }, i) => (
