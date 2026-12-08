@@ -105,7 +105,8 @@ function waysTo(system: System, chains: readonly TreePathStep[][], layout: strin
   return { open, pins };
 }
 
-function ownGroupOf({ kinds }: System, step: TreePathStep, layout: string): string | null {
+/** Группа консоли, в которой стоит объект прямо под доменом. */
+export function ownGroupOf({ kinds }: System, step: TreePathStep, layout: string) {
   const kind = kinds.get(step.kind);
   const has = (profile: string) => kind?.implements?.includes(profile) === true;
   if (layout === "folders" && !has("core.folder/1"))

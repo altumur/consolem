@@ -30,3 +30,21 @@ test("найденный внутри найденного не теряется
   ]);
   expect(show(foundRows([hit("a"), hit("b")], chains, new Set()))).toEqual(["d", "-a", "--b"]);
 });
+
+test("группы консоли — в конце домена: «Без папки», за ней «Службы»", () => {
+  const group = (kind: string, id: string) => [...at("d"), { id: `${kind}:d`, kind, name: kind }, ...at(id)];
+  const chains = new Map([
+    ["s", [group("svcs", "s")]],
+    ["n", [group("nofolder", "n")]],
+    ["a", [at("d", "f", "a")]],
+  ]);
+  expect(show(foundRows(["s", "n", "a"].map(hit), chains, new Set()))).toEqual([
+    "d",
+    "-f",
+    "--a",
+    "-nofolder",
+    "--n",
+    "-svcs",
+    "--s",
+  ]);
+});

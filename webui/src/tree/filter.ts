@@ -1,6 +1,6 @@
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
-import type { ListUnitsParams } from "../core/api/gen/contract.schemas";
+import type { ListUnitsParams, UnitKind } from "../core/api/gen/contract.schemas";
 import type { Fault } from "./nodeStatus";
 import type { KindsOf } from "./shape";
 
@@ -39,6 +39,8 @@ export function setPicked(picked: Picked | null) {
   treeFilter.setState(picked ? { picked, q: "", status: null } : { picked });
 }
 
+const PLACES = ["core.domain/1", "core.folder/1", "vms.server/1", "vms.archive/1", "vms.volume/1", "vms.stream/1"];
+
 /** Виды, которые срез ищет. Документы и части детекторов строками дерева не бывают. */
 export function searchKinds(kinds: KindsOf, slice: string): string[] {
   const all = [...kinds.values()].filter(
@@ -49,14 +51,25 @@ export function searchKinds(kinds: KindsOf, slice: string): string[] {
   const withProfile = (...profiles: string[]) =>
     all.filter((k) => k.implements?.some((p) => profiles.includes(p)) === true);
   const found =
-    slice === "cam" || slice === "acfa"
-      ? inView(slice)
-      : slice === "srv"
-        ? [...inView("sys"), ...withProfile("vms.server/1")]
-        : slice === "arch"
-          ? withProfile("vms.archive/1", "vms.volume/1", "vms.edge/1")
-          : slice === "det"
-            ? withProfile("vms.detector/1")
-            : all;
+    slice === "cam"
+      ? devices(all).filter((k) => !inView("sys").includes(k) && !withProfile("vms.detector/1").includes(k))
+      : slice === "acfa"
+        ? [...inView(slice), ...withProfile("vms.acs/1")]
+        : slice === "srv"
+          ? [...inView("sys"), ...withProfile("vms.server/1")]
+          : slice === "arch"
+            ? withProfile("vms.archive/1", "vms.volume/1", "vms.edge/1")
+            : slice === "det"
+              ? withProfile("vms.detector/1")
+              : all;
   return [...new Set(found.map((k) => k.kind))];
+}
+const devices = (kinds: UnitKind[]) =>
+  kinds.filter((k) => !k.implements?.some((p) => PLACES.includes(p) || p === "vms.acs/1"));
+
+/** Какие из видов среза отбирают по состоянию: в «Оборудовании» — устройства и службы. */
+export function statusKinds(kinds: KindsOf, slice: string): string[] {
+  const own = new Set(searchKinds(kinds, slice));
+  const shown = [...kinds.values()].filter((k) => own.has(k.kind));
+  return (slice === "all" ? devices(shown) : shown).map((k) => k.kind);
 }

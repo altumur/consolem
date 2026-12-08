@@ -12,7 +12,8 @@ const isFault = (f: string | undefined): f is Fault => f === "auth" || f === "co
 
 /** Что строка дерева говорит о состоянии объекта. */
 export function nodeStatus({ kind, implements: profiles, unit }: TreeNode): NodeStatus {
-  const offline = unit?.status?.link === "offline";
+  // Нераспределённый сервер ещё не в домене: связи от него не ждут
+  const offline = unit?.status?.link === "offline" && unit.brief?.["allocated"] !== false;
   if (profiles?.includes("core.domain/1")) return { off: false, mark: null, lost: offline ? "domain" : null };
   if (profiles?.includes("vms.server/1")) return { off: false, mark: null, lost: offline ? "server" : null };
   const { fault, licenseExceeded } = unit?.status?.observed ?? {};
@@ -26,7 +27,10 @@ export function nodeStatus({ kind, implements: profiles, unit }: TreeNode): Node
 /** Подходит ли объект под выбранное состояние: run, nosignal, «nosignal:auth», off, license. */
 export function hasStatus(node: TreeNode, status: string): boolean {
   const { off, mark, lost } = nodeStatus(node);
-  const state = mark === "license" ? mark : off ? "off" : mark || lost ? "nosignal" : "run";
+  const place = node.implements?.some((p) => p === "core.domain/1" || p === "vms.server/1");
+  // Значка нет и у объекта без переключателя, а сигнала нет и у него
+  const silent = place ? lost !== null : node.unit?.status?.link === "offline";
+  const state = mark === "license" ? mark : off ? "off" : silent ? "nosignal" : "run";
   const [want, fault] = status.split(":");
   return state === want && (!fault || mark === fault);
 }
