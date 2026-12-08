@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { TimeZone } from "../i18n/I18n";
 import { kindsQuery, meQuery, referenceQuery } from "./queries";
 import { buildSystem, type System } from "./system";
 
@@ -14,7 +15,14 @@ export function SystemProvider({ children }: { children: ReactNode }) {
   const kinds = useQuery({ ...kindsQuery, throwOnError: hasNoData }).data?.list;
   const me = useQuery({ ...meQuery, throwOnError: hasNoData }).data;
   const system = useMemo(() => reference && kinds && buildSystem(reference, kinds), [reference, kinds]);
-  return system && me && <SystemContext value={system}>{children}</SystemContext>;
+  return (
+    system &&
+    me && (
+      <SystemContext value={system}>
+        <TimeZone zone={me.timezone}>{children}</TimeZone>
+      </SystemContext>
+    )
+  );
 }
 
 // Прочитанное остаётся на экране, даже если перечитать не вышло

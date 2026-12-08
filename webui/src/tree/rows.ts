@@ -102,10 +102,10 @@ export function buildRows(shape: TreeShape, branches: Branches, isOpen: (id: str
       }
       const branch = branches.get(refKey(ref));
       const pin = pinned.get(refKey(ref));
+      // Непрочитанная группа видна: пуста ли она, станет известно, когда её раскроют
       const filled =
-        branch && (branch.more || branch.state === "failed" || branch.nodes.some((n) => shape.shows(n, group)));
+        !branch || branch.more || branch.state === "failed" || branch.nodes.some((n) => shape.shows(n, group));
       if (filled || pin) addNode(group, ref.layout, key, level + 1, { ref });
-      wanted.push(ref);
     }
   }
 

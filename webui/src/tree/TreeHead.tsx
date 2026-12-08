@@ -9,6 +9,7 @@ import { useNav } from "../core/nav/nav";
 import { Icon } from "../ui/Icon";
 import { StatusChoice } from "./StatusChoice";
 import { collapseAll, setGroup } from "./treeState";
+import { useSliceCounts } from "./useSliceCounts";
 import type { useTreeView } from "./useTree";
 
 const SLICE_LABEL: Record<KnownSlice, MessageKey> = {
@@ -32,24 +33,30 @@ export function TreeHead({ tree: { slice, group, groups, view }, onCollapse, onR
   const text = useText();
   const system = useSystem();
   const { slices, layouts } = system;
+  const count = useSliceCounts(slice);
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
   const label = (id: SliceId) =>
     isKnown(id) ? t(SLICE_LABEL[id]) : text(layouts.find((l) => `lay:${l.id}` === id)?.label);
-  const button = (id: SliceId) => (
-    <button
-      key={id}
-      type="button"
-      className={id === slice ? "ph-choice on" : "ph-choice"}
-      aria-pressed={id === slice}
-      onClick={() => {
-        const { app, node, tab } = place;
-        go({ app, slice: id, ...(node && { node }), ...(tab && { tab }) });
-      }}
-    >
-      <span>{label(id)}</span>
-    </button>
-  );
+  const button = (id: SliceId) => {
+    const { text: number, hint } = count(id);
+    return (
+      <button
+        key={id}
+        type="button"
+        className={id === slice ? "ph-choice on" : "ph-choice"}
+        aria-pressed={id === slice}
+        title={hint || undefined}
+        onClick={() => {
+          const { app, node, tab } = place;
+          go({ app, slice: id, ...(node && { node }), ...(tab && { tab }) });
+        }}
+      >
+        <span>{label(id)}</span>
+        <span className="ph-cnt">{number}</span>
+      </button>
+    );
+  };
   const other = groups.find((g) => (g === "folder") !== (group === "folder"));
   const canFolders = groups.includes("folder") && other !== undefined;
   const last = slices.at(-1);

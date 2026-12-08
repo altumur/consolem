@@ -101,7 +101,7 @@ function Node({ row, id, current, mark, onPart, onRename }: Omit<Props, "row" | 
       >
         {expandable && <Chevron open={open} />}
       </span>
-      <Check row={row} mark={mark} onPart={onPart} />
+      {node.kind !== "svcs" && <Check row={row} mark={mark} onPart={onPart} />}
       <KindMark row={row} lost={status.lost} />
       <span className="nm">
         {onRename ? (

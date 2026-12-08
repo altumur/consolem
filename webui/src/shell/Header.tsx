@@ -62,7 +62,6 @@ export function Header({ railShown, onRail, search }: Props) {
       <ModeButton />
       <QueueStatus />
       <AssistButton />
-      <span className="tfoot-gap" style={{ flex: 1 }} />
       <ThemeButton />
       <PromptBell />
     </header>

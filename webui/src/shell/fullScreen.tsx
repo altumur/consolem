@@ -30,7 +30,7 @@ export function FullScreenButton() {
       title={label}
       onClick={() => full.setState({ on: !on })}
     >
-      <Icon name="maximize" />
+      <Icon name="maximize" size={13} />
     </Button>
   );
 }

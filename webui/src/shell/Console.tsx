@@ -15,6 +15,7 @@ import { useSelectionShown } from "../tree/selection";
 import { Tree } from "../tree/Tree";
 import { LongSelects } from "../ui/LongSelect";
 import { Splitter } from "../ui/Splitter";
+import { Tips } from "../ui/Tips";
 import { Toasts } from "../ui/Toasts";
 import { DeleteToasts } from "./DeleteToasts";
 import { DomainSwitch } from "./DomainSwitch";
@@ -114,6 +115,7 @@ export function Console() {
       })}
       <ConnectionNotes />
       <LongSelects />
+      <Tips />
       <Toasts>
         <DeleteToasts />
       </Toasts>

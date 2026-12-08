@@ -20,6 +20,8 @@ import { usePage } from "../subsystem/usePage";
 import { AddButton } from "../tree/AddButton";
 import { StarButton, UnitMenu } from "../tree/UnitMenu";
 import { Button } from "../ui/Button";
+import { Icon } from "../ui/Icon";
+import { kindIcon } from "../ui/kindIcon";
 import { Menu } from "../ui/Menu";
 import { CardError } from "./CardError";
 import { cardFor } from "./cardFor";
@@ -74,7 +76,7 @@ function UnitView({ unit }: { unit: Unit }) {
   const tabs = paged
     ? [{ id: "gen", label: t("page.tab") }, ...(card ? ownTabs : []).filter((x) => MECHANISM_TABS.has(x.id))]
     : ownTabs;
-  const tab = tabs.find((x) => x.id === place.tab)?.id ?? tabs[0]?.id ?? "gen";
+  const tab = tabs.find((x) => x.id === (place.node ? place.tab : "gen"))?.id ?? tabs[0]?.id ?? "gen";
   const onPage = paged && tab === "gen";
   const Card = card?.Card;
   const HeadActions = card?.HeadActions;
@@ -155,6 +157,7 @@ function Crumbs({ unit }: { unit: Unit }) {
       <span className="cr-sep">/</span>
     </span>
   );
+  if (!chain.length) return <UnitTitle unit={unit} />;
   return (
     <nav className="cr hd-cr" aria-label={t("card.crumbs")}>
       {chain.slice(0, 1).map(crumb)}
@@ -176,6 +179,21 @@ function Crumbs({ unit }: { unit: Unit }) {
         <span className="cr-cur">{unit.name}</span>
       </span>
     </nav>
+  );
+}
+
+/** Объект верхнего уровня: вместо пути — имя крупно. */
+function UnitTitle({ unit: { name, kind } }: { unit: Unit }) {
+  const { kinds } = useSystem();
+  const code = kinds.get(kind)?.icon ?? kind;
+  const icon = kindIcon(code);
+  return (
+    <h1 className="hd-ti">
+      <span className="hd-ic">
+        <span className={`ici ici-${code}`}>{icon && <Icon name={icon} />}</span>
+      </span>
+      {name}
+    </h1>
   );
 }
 

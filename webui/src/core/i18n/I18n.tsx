@@ -23,6 +23,16 @@ export function I18n({ code, children }: { code: string | null; children: ReactN
   );
 }
 
+/** Время на страницах — в часовом поясе системы. */
+export function TimeZone({ zone, children }: { zone: string; children: ReactNode }) {
+  const { locale, messages } = useIntl();
+  return (
+    <IntlProvider locale={locale} messages={messages} timeZone={zone}>
+      {children}
+    </IntlProvider>
+  );
+}
+
 /** Текст по ключу словаря: t("rail.hardware"). */
 export function useT() {
   const intl = useIntl();
