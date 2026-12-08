@@ -100,8 +100,9 @@ export function useRowValues(unit: Unit, row: PlanRow) {
   const named = (v: unknown): unknown =>
     Array.isArray(v) ? v.map(named) : typeof v === "string" ? (names.get(v) ?? v) : v;
   const show = (raw: unknown): ReactNode => {
-    // Параметр драйвера не задан — действует умолчание
-    const v = schema["x-ui-group"] && schema["x-ui-tab"] ? (raw ?? schema.default) : raw;
+    // Параметр драйвера или поле внутри свойства не заданы — действует умолчание
+    const usual = row.path.length > 2 || (schema["x-ui-group"] && schema["x-ui-tab"]);
+    const v = usual ? (raw ?? schema.default) : raw;
     return Value ? (
       <Value unit={unit} value={v} {...(v === row.to && { was: { value: row.from } })} />
     ) : words ? (

@@ -22,8 +22,14 @@ import { useAllFolders, type FolderName } from "./useAllFolders";
 
 const FOLDERS = ["folders"];
 
+interface Props {
+  unit: Unit;
+  note?: ReactNode;
+  /** Объект кладут в папку иначе, чем правкой */
+  onAdd?: (folder: FolderName) => void;
+}
 /** Папки, в которых лежит объект. */
-export function FoldersSection({ unit, note }: { unit: Unit; note?: ReactNode }) {
+export function FoldersSection({ unit, note, onAdd }: Props) {
   const t = useT();
   const go = useNav((s) => s.go);
   const place = useNav((s) => s.place);
@@ -60,7 +66,9 @@ export function FoldersSection({ unit, note }: { unit: Unit; note?: ReactNode })
           aria-label={t("folder.add")}
           value=""
           onChange={({ target: { value } }) => {
-            if (!direct.includes(value)) set([...direct, value]);
+            const folder = all?.find((f) => f.uid === value);
+            if (onAdd && folder) onAdd(folder);
+            else if (!direct.includes(value)) set([...direct, value]);
           }}
         >
           <option value="" hidden>

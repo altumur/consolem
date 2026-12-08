@@ -5,6 +5,7 @@ import { editUnit } from "../../core/draft/drafts";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
+import { gpuId } from "../../core/units/group";
 import { unitQuery } from "../../core/units/queries";
 import { Chips } from "../../form/Chips";
 import { hasSensitivity } from "../../form/detectors/Conditions";
@@ -139,7 +140,7 @@ export function ServerNote({ unit, camera }: { unit: Unit; camera: Unit | null }
           gpu: `${gpu ?? ""} →`,
           b: (p) => <b>{p}</b>,
           a: (p) => (
-            <button type="button" className="lk" onClick={() => go({ app: "hw", node: id }, { link: true })}>
+            <button type="button" className="lk" onClick={() => go({ app: "hw", node: gpuId(id), slice: "cam" }, { link: true })}>
               {p}
             </button>
           ),
