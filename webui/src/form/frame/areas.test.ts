@@ -83,3 +83,28 @@ test("линия и четырёхугольник: точек ровно две
   expect(quad.areas[0]).toHaveLength(4);
   expect(quad.tool).toBeNull();
 });
+
+test("кадр детектора: точка после протяжки выбрана, Delete убирает её, а не зону; щелчок мимо снимает выбор", () => {
+  const zone = { ...limits, zones: true };
+  const dragged = up(move(down(openAreas([square]), [0.1, 0.1], "0:0", zone), [0.2, 0.2]), zone);
+  expect(dragged).toMatchObject({ area: 0, point: 0 });
+  const removed = key(dragged, "Delete", false, zone);
+  expect(removed?.areas).toEqual([square.slice(1)]);
+  expect(removed).toMatchObject({ area: 0, point: null });
+
+  const chosen = up(down(openAreas([square]), [0.2, 0.2], "0", zone), zone);
+  expect(key(chosen, "Delete", false, zone)).toBeNull();
+  expect(key(chosen, "Backspace", false, zone)).toBeNull();
+
+  const missed = down(dragged, [0.8, 0.8], null, zone);
+  expect(missed).toMatchObject({ area: null, point: null });
+  expect(missed.areas).toBe(dragged.areas);
+});
+
+test("кадр детектора: убрали последнюю точку начатой зоны — рисование кончено", () => {
+  const zone = { ...limits, zones: true };
+  const m = up(down(pickTool(openAreas([]), "area"), [0.1, 0.1], null, zone), zone);
+  expect(m.started).toHaveLength(1);
+  expect(key(m, "Backspace", false, zone)).toMatchObject({ tool: null, started: [] });
+  expect(context(m, null, zone)).toMatchObject({ tool: null });
+});

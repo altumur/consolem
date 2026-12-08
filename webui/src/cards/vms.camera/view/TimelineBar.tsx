@@ -48,6 +48,7 @@ export function TimelineBar({ player, timeline }: { player: Player; timeline: Ti
   const drop = (e: PointerEvent) => {
     if (!held) return;
     setHeld(null);
+    setHover(null);
     timeline.go(held.moved ? center : at(e.clientX));
   };
 
@@ -92,11 +93,15 @@ export function TimelineBar({ player, timeline }: { player: Player; timeline: Ti
         onPointerUp={drop}
         onPointerCancel={() => {
           setHeld(null);
+          setHover(null);
           timeline.drag(null);
         }}
         onPointerLeave={() => setHover(null)}
         onKeyDown={(e) => {
-          if (onBarKey(e, player, timeline)) e.preventDefault();
+          if (!onBarKey(e, player, timeline)) return;
+          e.preventDefault();
+          // Шкала уехала из-под мыши
+          setHover(null);
         }}
       >
         <div className="vw-tks">

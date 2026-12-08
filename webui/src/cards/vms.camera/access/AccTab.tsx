@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { Fragment, useState } from "react";
+import { Fragment } from "react";
 import { useIntl } from "react-intl";
 import type { AccessUser, ReferenceAccess, Unit } from "../../../core/api/gen/contract.schemas";
+import { useKept } from "../../../core/kept";
 import { useT } from "../../../core/i18n/I18n";
 import { useProblemText } from "../../../core/i18n/useProblemText";
 import { referenceQuery } from "../../../core/kinds/queries";
@@ -61,7 +62,7 @@ function Access({ access, reference }: Props) {
 function Users({ access, reference, seeing }: Props & { seeing: UserLevel[] }) {
   const t = useT();
   const rich = useRich();
-  const [only, setOnly] = useState(true);
+  const [only, setOnly] = useKept("cam.acc.only", true);
   const rows = [...(only ? seeing : access.users)].sort(
     (a, b) => rank(reference, b.level) - rank(reference, a.level) || a.user.login.localeCompare(b.user.login),
   );

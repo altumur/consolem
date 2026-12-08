@@ -63,6 +63,7 @@ export function MetaSections({ settings: { values, set, locked, label } }: Props
           onChange={(v) => set("metaThreshold", v, 20)}
         />
         <NumberRow
+          strict
           label={label("metaFrames")}
           help={t("det.meta.frames")}
           unit={t("det.frames")}
@@ -73,6 +74,7 @@ export function MetaSections({ settings: { values, set, locked, label } }: Props
           onChange={(v) => set("metaFrames", v, 15)}
         />
         <NumberRow
+          strict
           label={t("det.meta.checks")}
           help={t("det.meta.fps")}
           unit={t("det.meta.fpsUnit")}

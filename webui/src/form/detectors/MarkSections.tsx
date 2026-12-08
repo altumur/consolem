@@ -231,6 +231,7 @@ export function WaterSection({ settings: { values, set, locked }, marks }: Props
       {GAUGE_NUMBERS.map((name) => (
         <NumberRow
           key={name}
+          strict
           label={t(`det.water.n.${name}`)}
           min={name === "step" ? 0.001 : -1000}
           max={1000}

@@ -47,6 +47,7 @@ export function RodSection({ settings, marks }: { settings: Settings; marks: Mar
               </button>
               <span className="dw-in">
                 <NumberInput
+                  strict
                   label={t("det.rod.height")}
                   min={0.1}
                   max={10}
