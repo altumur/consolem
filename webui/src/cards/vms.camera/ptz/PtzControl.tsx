@@ -6,6 +6,7 @@ import type { Unit, UnitActionRequest } from "../../../core/api/gen/contract.sch
 import { useDrafts } from "../../../core/draft/drafts";
 import { useT } from "../../../core/i18n/I18n";
 import { useProblemText } from "../../../core/i18n/useProblemText";
+import { useKept } from "../../../core/kept";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { UnitBadge } from "../../../form/UnitBadge";
 import { Button } from "../../../ui/Button";
@@ -16,10 +17,11 @@ import type { Move } from "./lease";
 import { Presets } from "./Presets";
 import { LiveFrame, useTabPlayer } from "../frame/LiveFrame";
 import { PtzOverlay } from "./PtzOverlay";
-import { TourEditor } from "./TourEditor";
+import { TourEditor, type TourEdit } from "./TourEditor";
 import { TourList, useTours } from "./TourList";
-import { readPresets, type Tour } from "./tours";
+import { readPresets } from "./tours";
 import { useMove, type Mover } from "./useMove";
+import { useSpeed } from "./useSpeed";
 
 export type SideTab = "presets" | "tours";
 interface Props {
@@ -34,8 +36,8 @@ export function PtzControl({ unit, hasTours, tab, onTab }: Props) {
   const t = useT();
   const mover = useMove(unit.uid);
   const player = useTabPlayer(unit.uid);
-  const [speed, setSpeed] = useState(5);
-  const [tour, setTour] = useState<Tour | null>(null);
+  const [speed, setSpeed] = useSpeed();
+  const [tour, setTour] = useKept<TourEdit | null>(`ptz.tour.${unit.uid}`, null);
   const off = unit.status?.link === "offline";
   return (
     <div className="cv-cq">
@@ -55,14 +57,18 @@ export function PtzControl({ unit, hasTours, tab, onTab }: Props) {
         <aside className="card cv-side">
           <div className="cv-side-in">
             {tour ? (
-              <TourEditor key={tour.id} unit={unit} start={tour} onClose={() => setTour(null)} />
+              <TourEditor key={tour.start.id} unit={unit} edit={tour} onEdit={setTour} />
             ) : (
               <>
                 <TurnPanel mover={mover} speed={speed} off={off} onSpeed={setSpeed} />
                 <section className="cv-sec cv-pre">
                   <SideTabs unit={unit} hasTours={hasTours} tab={tab} onTab={onTab} />
                   <div className="cv-tab-body">
-                    {tab === "tours" ? <TourList unit={unit} onOpen={setTour} /> : <Presets unit={unit} off={off} />}
+                    {tab === "tours" ? (
+                      <TourList unit={unit} onOpen={(start) => setTour({ start, tour: start })} />
+                    ) : (
+                      <Presets unit={unit} off={off} />
+                    )}
                   </div>
                 </section>
               </>
@@ -108,7 +114,7 @@ interface TurnProps {
 }
 function TurnPanel({ mover, speed, off, onSpeed }: TurnProps) {
   const t = useT();
-  const [folded, setFolded] = useState(false);
+  const [folded, setFolded] = useKept("ptz.folded", false);
   return (
     <section className={folded ? "cv-sec cv-ptz folded" : "cv-sec cv-ptz"}>
       <div className="cv-sec-h">

@@ -1,8 +1,9 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { shown } from "../../../core/draft/draft";
 import { useDrafts } from "../../../core/draft/drafts";
 import { useT } from "../../../core/i18n/I18n";
+import { useKept } from "../../../core/kept";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { EditSections, type EditSection } from "../../../form/EditSections";
 import type { FieldSchema } from "../../../form/schema";
@@ -20,7 +21,7 @@ import { usePtzDevice } from "./usePtzDevice";
 export function PtzTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
   const t = useT();
   const { can } = useSystem();
-  const [side, setSide] = useState<SideTab>("presets");
+  const [side, setSide] = useKept<SideTab>("ptz.side", "presets");
   const top = useRef<HTMLDivElement>(null);
   const draft = useDrafts((s) => s.drafts[unit.uid]);
   const device = usePtzDevice(unit, schema);
@@ -77,7 +78,9 @@ export function PtzTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
       id: "control",
       title: t("cam.ptz.control"),
       plain: true,
-      body: <PtzControl key={unit.uid} unit={unit} hasTours={hasTours} tab={side} onTab={setSide} />,
+      body: (
+        <PtzControl key={unit.uid} unit={unit} hasTours={hasTours} tab={hasTours ? side : "presets"} onTab={setSide} />
+      ),
     });
   else if (note) items.unshift({ id: "note", title: "", plain: true, body: note });
   if (ptz && schema.properties?.["tagTrack"]) {

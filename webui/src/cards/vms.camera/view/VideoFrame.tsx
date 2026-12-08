@@ -12,6 +12,7 @@ import { Icon } from "../../../ui/Icon";
 import { toast } from "../../../ui/toasts";
 import { PtzOverlay } from "../ptz/PtzOverlay";
 import { useMove } from "../ptz/useMove";
+import { useSpeed } from "../ptz/useSpeed";
 import { Controls, useRateText, type Actions } from "./Controls";
 import { KeysHelp } from "./KeysHelp";
 import { Titles } from "./Titles";
@@ -98,14 +99,14 @@ export function VideoFrame({ unit, player, timeline, actions, helpOpen, network,
   );
 }
 
-const TURN_SPEED = 0.5;
 /** Поворотной камерой управляют прямо на живом видео. */
 function Turn({ unit }: { unit: Unit }) {
   const { can } = useSystem();
   const mover = useMove(unit.uid);
+  const [speed] = useSpeed();
   const { ptz, ptzEnabled } = unit.properties;
   const turns = ptz === true && ptzEnabled !== false && unit.status?.link !== "offline" && can("putUnitPtz");
-  return turns && <PtzOverlay mover={mover} speed={TURN_SPEED} />;
+  return turns && <PtzOverlay mover={mover} speed={speed / 10} />;
 }
 
 // По месту клавиши, а не по букве: раскладка может быть любой
