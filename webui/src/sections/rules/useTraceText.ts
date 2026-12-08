@@ -65,7 +65,10 @@ export function useTraceText(words: RuleWords, unitName: (uid: string) => string
     if (name === "condition") return conditionWord(v);
     if (name === "target") return "";
     if (name === "check") return isCheck(v) ? check(v) : "";
-    if (Array.isArray(v)) return v.map((x) => String(say(name === "roleIds" ? "roleId" : "item", x))).join(", ");
+    if (Array.isArray(v))
+      return v
+        .map((x) => String(say(name === "roleIds" ? "roleId" : "item", x)))
+        .join(name === "roleIds" ? " → " : ", ");
     if (isRecord(v)) return itemWord(v);
     if (typeof v !== "string") return "";
     if (name === "deviceId" || name === "viaId" || name === "item") return unitName(v);
@@ -78,7 +81,8 @@ export function useTraceText(words: RuleWords, unitName: (uid: string) => string
   };
   const eventWord = (v: unknown) => {
     const trigger = asTrigger(v);
-    return trigger ? words.event(trigger) : "";
+    if (!trigger) return "";
+    return trigger.target ? words.trigger(trigger) : words.event(trigger);
   };
   const conditionWord = (v: unknown) => {
     const c = asCondition(v);

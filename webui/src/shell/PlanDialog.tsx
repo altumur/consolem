@@ -37,6 +37,7 @@ export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void
   const job = useJob();
   const linesOf = usePlanLines();
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState("");
   const [shrinking, setShrinking] = useState(false);
   const sizeText = useSizeText();
   const prepared = useQuery({
@@ -99,6 +100,7 @@ export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void
       return;
     }
     setBusy(true);
+    setFailed("");
     const show = (op: Operation, items: UnitPlan[], more: DraftStep[]) => {
       const stepOf = (of: string, n: number) =>
         uid === undefined ? t("plan.step", { name: of, n }) : t("plan.step", { name, n: ready });
@@ -133,7 +135,7 @@ export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void
         );
       onClose();
     } catch (e) {
-      toast(problemText(e));
+      setFailed(problemText(e));
       setBusy(false);
       // Объект изменился, пока смотрели план: показать план заново
       void prepared.refetch();
@@ -206,6 +208,11 @@ export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void
         </>
       ) : (
         t("plan.empty")
+      )}
+      {failed && (
+        <div className="nt bk-warn" role="alert">
+          <Icon name="triangle-alert" /> {failed}
+        </div>
       )}
       {shrinking && (
         <Confirm

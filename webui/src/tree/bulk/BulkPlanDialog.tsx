@@ -9,7 +9,6 @@ import { useNames } from "../../form/RefField";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
 import { Icon } from "../../ui/Icon";
-import { toast } from "../../ui/toasts";
 import { allStepsOf, groupBy, opsOf, planOf, stepsOf, type Change, type Skip, type World } from "./plan";
 import { reportRows, useBulkRun, useCheck } from "./useBulkRun";
 import { useStepText } from "./useStepText";
@@ -31,6 +30,7 @@ export function BulkPlanDialog({ units, change, world, onClose, onDone }: Props)
   const stepText = useStepText(units, change);
   const reasonText = ({ reason, text }: Skip) => text ?? t(`bulk.skip.${reason}`);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState("");
   const serverOf = ({ properties: { serverId } }: Unit) => (typeof serverId === "string" ? serverId : "");
   const servers = useNames([...new Set(units.map(serverOf))].filter(Boolean));
   const uids = units.map((u) => u.uid);
@@ -54,6 +54,7 @@ export function BulkPlanDialog({ units, change, world, onClose, onDone }: Props)
   const apply = async () => {
     if (!plan) return;
     setBusy(true);
+    setFailed("");
     try {
       await run(
         plan,
@@ -62,7 +63,7 @@ export function BulkPlanDialog({ units, change, world, onClose, onDone }: Props)
       );
       onDone();
     } catch (e) {
-      toast(problemText(e));
+      setFailed(problemText(e));
       setBusy(false);
       void read.refetch();
     }
@@ -140,6 +141,11 @@ export function BulkPlanDialog({ units, change, world, onClose, onDone }: Props)
             {t("bulk.planNote")}
           </p>
         </>
+      )}
+      {failed && (
+        <div className="nt bk-warn" role="alert">
+          <Icon name="triangle-alert" /> {failed}
+        </div>
       )}
     </Dialog>
   );

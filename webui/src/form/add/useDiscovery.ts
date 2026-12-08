@@ -38,7 +38,10 @@ export function useDiscovery(domainId: string, where: DiscoveryStart) {
   useStreamMessages((m) => {
     if (m.type.startsWith("discovery.")) void again();
   });
+  // «Остановить» до ответа на запуск ждёт его: раньше останавливать нечего
+  const scope = { id: `discovery ${domainId}` };
   const start = useMutation({
+    scope,
     mutationFn: async () => {
       try {
         await startDiscovery(domainId, where);
@@ -55,7 +58,7 @@ export function useDiscovery(domainId: string, where: DiscoveryStart) {
     },
     onSettled: again,
   });
-  const stop = useMutation({ mutationFn: () => stopDiscovery(domainId), onSettled: again });
+  const stop = useMutation({ scope, mutationFn: () => stopDiscovery(domainId), onSettled: again });
   const begin = useEffectEvent(() => start.mutate());
   const { serverId, category } = where;
   useEffect(() => {
