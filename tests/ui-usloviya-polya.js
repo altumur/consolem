@@ -348,5 +348,41 @@ UiCheck(async ({ ok, until }) => {
   const grps = [...document.querySelectorAll("#bmodal .rl-tpl-g")].map((g) => g.textContent);
   ok(grps.length > 1 && new Set(grps).size === grps.length, "шаблоны: группы не повторяются: " + grps.join(" | "));
   rnw.tpl = ""; ruleNewCreate(); ruleRestore(); paint();
+  // Пробный запуск: время — в часовом поясе системы, как время событий журнала, а не браузера.
+  // Пояс системы — другой, чем у браузера: без этого проверка прошла бы и без правки
+  const brTz = Intl.DateTimeFormat().resolvedOptions().timeZone, tz0 = sysTz;
+  const tzX = ["Asia/Tokyo", "America/New_York"].find((z) => z !== brTz && new Date().toLocaleString("en-GB", { timeZone: z }) !== new Date().toLocaleString("en-GB", { timeZone: brTz }));
+  const zp = (z) => Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: z, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  const okR = rules.find((x) => !x._new && x.start === "event" && !ruleIssues(x).length && !rulePendingIds().has(x.id));
+  sysTzSet(tzX);
+  try {
+    ruleOpen(okR.id); paint();
+    const z1 = zp(tzX); ruleCheckOpen(); const z2 = zp(tzX);
+    ok(rck && [`${z1.hour}:${z1.minute}`, `${z2.hour}:${z2.minute}`].includes(rck.time), `пробный запуск: время в поясе системы ${tzX}, браузер ${brTz} (${rck?.time})`);
+    rck.time = "03:07"; rck.rec = null; ruleCheckRun();
+    ok(await until(() => rck?.rec && rck.apiAt), "пробный запуск в 03:07 посчитан");
+    ok(localStamp(rck.apiAt) === `${z2.year}-${z2.month}-${z2.day} 03:07`, `время запуска ушло на сервер в поясе системы: ${rck.apiAt} → ${localStamp(rck.apiAt)}`);
+    ok(document.getElementById("bmodal").textContent.includes("Что правило сделало бы в 03:07"), "заголовок пробного запуска — «Что правило сделало бы в 03:07»");
+  } finally { sysTzSet(tz0); }
+  closeBulkModal(); paint();
+  // Режим, который выключает все правила: флажок отмечен у каждого правила — блок говорит почему
+  const allM = umList().find((m) => m.off.all);
+  ok(allM && ruleModesHtml(okR).includes("выключает и это правило"), "«Выключают режимы»: строка о режиме, который выключает все правила");
+  allM.off.all = false;
+  try { ok(!ruleModesHtml(okR).includes("выключает и это правило"), "нет режима «выключает все правила» — строки нет"); } finally { allM.off.all = true; }
+  // Длинный список остаётся открытым, когда уход фокуса из другого поля перерисовал карточку (настоящий путь: ввод имени, щелчок по списку)
+  const addSel = () => document.querySelector('#main select[aria-label="Добавить событие"]');
+  const nameIn = document.querySelector("#main input[type=text]");
+  ok(cbxFits(addSel()), "«Добавить событие…» — длинный список");
+  const old = addSel(), name0 = nameIn.value;
+  // Ввод как у человека (insertText): уход фокуса даёт change. Перерисовка идёт при открытии списка, cbxOpen сам зовёт cbxFollow
+  nameIn.focus(); nameIn.setSelectionRange(nameIn.value.length, nameIn.value.length); document.execCommand("insertText", false, " 2");
+  old.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+  ok(old !== addSel(), "уход фокуса из имени перерисовал карточку: поле «Добавить событие…» новое");
+  ok(cbx && cbx.sel === addSel() && document.activeElement === cbx.q && curRule().name === name0 + " 2", "список остался открытым у нового поля «Добавить событие…», имя правила сохранено: " + JSON.stringify([!!cbx, cbx?.sel === addSel(), document.activeElement?.className, curRule().name]));
+  // Пункты нового поля другие — список закрывается, а не пишет старое значение
+  const k = cbxRef(addSel()); k.sig += "x";
+  ok(cbxTwinSure(old, k) === null, "пункты поля изменились — список не переходит к новому полю");
+  cbxClose(); ruleRestore(); paint();
 });
 }

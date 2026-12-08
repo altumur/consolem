@@ -2495,7 +2495,8 @@ function ruleCheckDevs(k){
 function ruleCheckOpen(){
   const r=curRule();
   if(!r||ruleIssues(r).length||rulePendingIds().has(r.id))return;
-  const d=new Date(),p=n=>String(n).padStart(2,"0"),tm=`${p(d.getHours())}:${p(d.getMinutes())}`;
+  // Время — в часовом поясе системы, как время событий журнала (localStamp), а не браузера
+  const tm=localStamp(new Date().toISOString()).slice(11);
   const cands=r.start==="event"?ruleCheckCands(r):[];
   rck={src:cands.length?"log":"hand",pick:0,cands,time:tm,nowTime:tm,rec:null,br:{},
     rows:r.when.map(t=>({kind:TRIGGER_KINDS.indexOf(triggerKind(t)),ref:(ruleEventDevices(t,0)[0]||{}).id||"",ev:evSampleMatch(triggerKind(t),t.match)}))};
@@ -2592,7 +2593,7 @@ function ruleCheckRun(){
       return{source:"unit",event:k.kind,match,deviceId:w.ref||null};
     });
   }
-  const now=rck.time===rck.nowTime,at=now?null:stampIso(`${schIso(new Date())} ${rck.time}`),me=rck;
+  const now=rck.time===rck.nowTime,at=now?null:stampIso(`${localStamp(new Date().toISOString()).slice(0,10)} ${rck.time}`),me=rck;
   API.post("/rules/test",{ruleId:r._new?null:r.id,rule:ruleBody(r),events:evs,at,branches:rck.br||{},log:false}).then(f=>{
     if(rck!==me)return;
     rck.rec=fireNode(f,r);rck.apiAt=at;rck.apiEvs=evs;
@@ -3398,8 +3399,8 @@ import {EVENT_RU,lagText,lanTabOpen,listToggled,unitOpLabel,unitOption} from "./
 import {ruleChainHtml,ruleFromDevice,ruleGoApp,ruleHist,ruleHistCard,ruleIdleNote,ruleLiveMsgSet,ruleLiveTake,
   ruleMenuHtml,ruleModesHtml,ruleModesUI,ruleOverviewUI,rulePassportBody,rulePendingIds,rulePresetFor,ruleRtVars,
   ruleRunAsName,ruleSchedBody,ruleSel,ruleServerName,ruleSrvStatusHtml,ruleStatusBand,ruleSumHtml,ruleTabsHtml,
-  ruleUndoSeq,ruleUndoSeqSet,schActive,schBlank,schById,schDlgOpen,SCHEDS,schEmpty,schGuard,schIso,schName,
-  schOwnerBind,schPageUI,schPickHtml,schText,schTreeHtml,umList} from "./schedules-modes.js";
+  ruleUndoSeq,ruleUndoSeqSet,schActive,schBlank,schById,schDlgOpen,SCHEDS,schEmpty,schGuard,schName,schOwnerBind,
+  schPageUI,schPickHtml,schText,schTreeHtml,umList} from "./schedules-modes.js";
 import {ACC_ME,accFlash,accRoles,localStamp,stampIso} from "./access-roles.js";
 import {LOG_ROWS} from "./journal.js";
 import {detKindRu,edgeLoad,edgeLoadAll,edgeLoadSet,edgeRepActs,recEdge,rw} from "./storage.js";
