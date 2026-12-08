@@ -9,6 +9,8 @@ interface Choice {
   value: string;
   label: string;
   group: string;
+  /** Ещё слова для поиска, через | */
+  find: string;
   disabled: boolean;
 }
 interface Opened {
@@ -67,9 +69,9 @@ function Finder({ select, typed, onClose }: Opened & { onClose: () => void }) {
     .filter((o) => !o.hidden)
     .map((o): Choice => {
       const group = o.parentElement instanceof HTMLOptGroupElement ? o.parentElement.label : "";
-      return { value: o.value, label: o.label, group, disabled: o.disabled };
+      return { value: o.value, label: o.label, group, find: o.dataset["find"] ?? "", disabled: o.disabled };
     });
-  const shown = all.filter((o) => matches(q.trim(), o.label, o.group));
+  const shown = all.filter((o) => matches(q.trim(), o.label, o.group, o.find));
   const groups = [...new Set(shown.map((o) => o.group))];
   const count = (list: readonly Choice[]) => list.filter((o) => o.value !== "").length;
   const close = () => {
@@ -139,6 +141,7 @@ function Finder({ select, typed, onClose }: Opened & { onClose: () => void }) {
                         className={({ highlighted }) => (highlighted ? "cbx-o act" : "cbx-o")}
                       >
                         <Marked text={o.label} q={q} />
+                        <Why choice={o} q={q} />
                       </Combobox.Item>
                     ))}
                 </Combobox.Group>
@@ -154,5 +157,20 @@ function Finder({ select, typed, onClose }: Opened & { onClose: () => void }) {
         </Combobox.Positioner>
       </Combobox.Portal>
     </Combobox.Root>
+  );
+}
+
+/** Пункт нашёлся не по своему имени: каким словом. */
+function Why({ choice: { label, group, find }, q }: { choice: Choice; q: string }) {
+  const t = useT();
+  const word = q.trim() && !matches(q.trim(), label, group) && find.split("|").find((w) => matches(q.trim(), w));
+  if (!word) return null;
+  return (
+    <>
+      {" "}
+      <small className="cbx-why">
+        {t("ui.hasValue")} «<Marked text={word} q={q} />»
+      </small>
+    </>
   );
 }

@@ -1,10 +1,11 @@
 import type { RuleTrigger } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
-import { useText } from "../../../core/i18n/useText";
 import { isRecord } from "../../../core/draft/draft";
 import type { FieldSchema } from "../../../form/schema";
+import { isPlainEvent } from "../catalog";
+import type { EventField } from "../eventFields";
 import { useUnitsOf } from "../useUnitsOf";
-import { useNamed } from "../words";
+import type { RuleWords } from "../words";
 
 // Слова, которые объекты называют сами: свойство объекта и вид, у которого оно есть
 const OWN_WORDS: Readonly<Record<string, { kinds: string[]; property: string }>> = {
@@ -14,16 +15,14 @@ const OWN_WORDS: Readonly<Record<string, { kinds: string[]; property: string }>>
 };
 // Детекторы, у которых есть своё событие, в «другой вид» не входят
 const OWN_EVENT = new Set(["motion", "linecross", "lpr"]);
-// События, у которых пустой выбор — просто «любое»
-const PLAIN = new Set(["io.input", "motion", "linecross", "lpr", "other", "text", "unit", "silent", "segment.lost"]);
 
 /** Значение поля выбирают из списка. */
 export const hasOptions = (event: string, name: string, p: FieldSchema) =>
   !!p.enum || p.type === "boolean" || !!p["x-ref"] || `${event}.${name}` in OWN_WORDS;
 
 interface Props {
-  name: string;
-  schema: FieldSchema;
+  field: EventField;
+  words: RuleWords;
   trigger: RuleTrigger;
   onChange: (value: unknown) => void;
 }
@@ -33,10 +32,9 @@ interface Option {
   label: string;
 }
 /** Уточнение события списком. */
-export function MatchSelect({ name, schema, trigger, onChange }: Props) {
+export function MatchSelect({ field, words, trigger, onChange }: Props) {
+  const { name, schema } = field;
   const t = useT();
-  const text = useText();
-  const named = useNamed()(name, schema);
   const ref = schema["x-ref"];
   const own = OWN_WORDS[`${trigger.event}.${name}`];
   const only = trigger.target?.include.length === 1 ? trigger.target.include[0] : undefined;
@@ -44,7 +42,8 @@ export function MatchSelect({ name, schema, trigger, onChange }: Props) {
   // Под объектом события ищем детекторы; список лиц или номеров лежит в другом месте
   const parent = ref?.implements ? uid : undefined;
   const { units } = useUnitsOf(ref ? { ...ref, parent } : own ? { kinds: own.kinds } : null);
-  const label = text(named["x-label"]);
+  const label = words.fields.label(field);
+  const plainEvent = isPlainEvent(trigger.event);
 
   const options = (): Option[] => {
     if (own) {
@@ -54,18 +53,19 @@ export function MatchSelect({ name, schema, trigger, onChange }: Props) {
     }
     if (ref) return units.map((u) => ({ id: u.uid, value: u.uid, label: u.name }));
     if (schema.enum)
-      return schema.enum.map((v) => ({ id: String(v), value: v, label: text(named["x-enum-labels"]?.[String(v)]) }));
-    return [
-      { id: "true", value: true, label: t("common.yes") },
-      { id: "false", value: false, label: t("common.no") },
-    ];
+      return schema.enum.map((v) => {
+        const value = words.fields.option(field, v);
+        return { id: String(v), value: v, label: plainEvent ? value : t("rules.mf.option", { label, value }) };
+      });
+    if (field.type !== "bool") return [];
+    return [true, false].map((v) => ({ id: String(v), value: v, label: words.fields.option(field, v) }));
   };
   const values = options();
   const now = trigger.match[name];
   const id = typeof now === "string" || typeof now === "number" || typeof now === "boolean" ? String(now) : "";
   const any = ref
     ? t("rules.matchAnyM", { label })
-    : PLAIN.has(trigger.event)
+    : plainEvent
       ? t("rules.matchAnyPlain")
       : t("rules.matchAnyN", { label });
   return (

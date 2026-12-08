@@ -6,7 +6,9 @@ import { useT } from "../../../core/i18n/I18n";
 import { Button } from "../../../ui/Button";
 import { Dialog } from "../../../ui/Dialog";
 import { toast } from "../../../ui/toasts";
+import { eventOf } from "../catalog";
 import { useFill } from "../editor/useExample";
+import { sampleMatch } from "../eventFields";
 import { FireTrace } from "../FireTrace";
 import { useAct } from "../queries";
 import { dateOf, iso } from "../schedule/math";
@@ -39,12 +41,14 @@ export function TestDialog({ ruleId, content, drafted, fires, onClose }: Props) 
   const past = fires.filter((f) => f.events.length).slice(0, CANDIDATES);
   const [byHand, setByHand] = useState(!past.length);
   const [picked, setPicked] = useState(0);
-  const [rows, setRows] = useState<HandEvent[]>(() => content.triggers.map((x) => ({ ...x, device: undefined })));
   const [now] = useState(() => minute(wallNow()));
   const [time, setTime] = useState(now);
   const [branches, setBranches] = useState<Record<string, string>>({});
   const [result, setResult] = useState<RuleFire | null>(null);
   const words = useRuleWords([content]);
+  const [rows, setRows] = useState<HandEvent[]>(() =>
+    content.triggers.map((x) => ({ ...x, match: sampleMatch(eventOf(words.events, x), x.match), device: undefined })),
+  );
   const units = useUnits(traceUnits(result ? [...past, result] : past));
   const text = useTraceText(words, (uid) => units.get(uid)?.name ?? words.unit(uid));
   const fill = useFill(
@@ -160,6 +164,7 @@ export function TestDialog({ ruleId, content, drafted, fires, onClose }: Props) 
                 >
                   <HandRows
                     rows={rows}
+                    triggers={content.triggers}
                     any={content.whenLogic === "any"}
                     words={words}
                     deviceOf={deviceOf}

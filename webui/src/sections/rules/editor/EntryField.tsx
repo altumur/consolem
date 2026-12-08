@@ -4,9 +4,11 @@ import { listUnitEntries } from "../../../core/api/gen/contract";
 import type { ListEntry } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useSettled } from "../../../form/export/useOrder";
+import { Combo, type ComboOption } from "../../../ui/Combo";
 
 const FOUND = 100;
-const nameOf = (e: ListEntry) => [e.plate, e.name].filter(Boolean).join(" · ") || e.id;
+const optionOf = ({ id, plate, name }: ListEntry): ComboOption =>
+  plate ? { value: id, label: plate, ...(name && { sub: name }) } : { value: id, label: name || id };
 
 interface Props {
   /** Список лиц или номеров */
@@ -14,7 +16,7 @@ interface Props {
   value: unknown;
   onChange: (id: string | undefined) => void;
 }
-/** Запись списка лиц или номеров: список бывает большой, поэтому с поиском. */
+/** Запись списка лиц или номеров: список бывает большой, его ищет сервер. */
 export function EntryField({ list, value, onChange }: Props) {
   const t = useT();
   const [typed, setTyped] = useState("");
@@ -30,25 +32,19 @@ export function EntryField({ list, value, onChange }: Props) {
     enabled: id !== "",
     queryFn: async () => (await listUnitEntries(list, { ids: id })).items,
   }).data;
-  const entries = new Map([...(chosen ?? []), ...(found ?? [])].map((e) => [e.id, e]));
+  const entries = new Map([...(chosen ?? []), ...(found ?? [])].map((e) => [e.id, optionOf(e)]));
+  if (chosen && !entries.has(id)) entries.set(id, { value: id, label: t("rules.entryGone") });
   return (
-    <div className="rl-f">
-      <input
-        type="search"
-        aria-label={t("rules.entryFind")}
+    <div className="rl-f rl-ent">
+      <Combo
+        label={t("rules.entry")}
         placeholder={t("rules.entryFind")}
-        value={typed}
-        onChange={(e) => setTyped(e.target.value)}
+        value={id}
+        // «Любая» — только без слов поиска: иначе Enter взял бы её
+        options={[...(typed ? [] : [{ value: "", label: t("rules.entryAny") }]), ...entries.values()]}
+        onType={setTyped}
+        onChange={(next) => onChange(next || undefined)}
       />
-      <select aria-label={t("rules.entry")} value={id} onChange={(e) => onChange(e.target.value || undefined)}>
-        <option value="">{t("rules.entryAny")}</option>
-        {id && !entries.has(id) && <option value={id}>{t("rules.entryGone")}</option>}
-        {[...entries.values()].map((e) => (
-          <option key={e.id} value={e.id}>
-            {nameOf(e)}
-          </option>
-        ))}
-      </select>
     </div>
   );
 }

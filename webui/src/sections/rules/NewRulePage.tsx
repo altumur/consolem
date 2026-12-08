@@ -49,7 +49,7 @@ export function NewRulePage({ start, template, copy, unit }: Props) {
   const templates = useTemplates();
   const me = useQuery(meQuery).data?.login ?? "";
   const server = useQuery(ruleServersQuery).data?.[0]?.uid ?? null;
-  const [blank] = useState(() => emptyRule(start, t("rules.newName")));
+  const [blank] = useState(() => ({ ...emptyRule(start, t("rules.newName")), enabled: true }));
   const [edited, setEdited] = useState<RuleContent>(() => {
     if (copy) return { ...copy, name: t("rules.copyName", { name: copy.name }), owner: "", ...OFF };
     const tpl = templates.find((x) => x.id === template);
@@ -176,7 +176,7 @@ export function NewRulePage({ start, template, copy, unit }: Props) {
 
 const TABS = ["cfg", "runs", "pass", "hist"] as const;
 const MONDAY = { days: [1], time: "10:00" };
-// Новое правило само не запускается, пока его не включат
+// Копия правила сама не запускается, пока его не включат
 const OFF = { enabled: false, logOnly: false, logOnlySince: null };
 
 /** Черновик как правило: его показывают значок, список слева и вкладки. */

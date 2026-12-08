@@ -2,6 +2,8 @@ interface Option {
   id: string;
   label: string;
   group: string;
+  /** Слова, по которым пункт ещё находит поиск, через | */
+  find?: string;
 }
 interface Props {
   label: string;
@@ -23,7 +25,7 @@ export function GroupedSelect({ label, className, value, unknown, options, onCha
           {options
             .filter((o) => o.group === group)
             .map((o) => (
-              <option key={o.id} value={o.id}>
+              <option key={o.id} value={o.id} data-find={o.find || undefined}>
                 {o.label}
               </option>
             ))}

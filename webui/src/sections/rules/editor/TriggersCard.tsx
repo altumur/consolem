@@ -1,11 +1,11 @@
 import type { Rule, RuleContent } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
-import { Button } from "../../../ui/Button";
-import { firstEvent, newTrigger, type EventOption } from "../catalog";
+import { newTrigger, type EventOption } from "../catalog";
 import { withTriggers, withWindow } from "../model";
 import { Card, IconButton, LogicChips, NumberInput } from "../parts";
 import { useReference } from "../queries";
 import type { RuleWords } from "../words";
+import { EventSelect } from "./EventSelect";
 import { OrderList } from "./OrderList";
 import { TriggerFields } from "./TriggerFields";
 
@@ -22,7 +22,6 @@ export function TriggersCard({ content: c, rule, words, error, onChange }: Props
   const features = useReference()?.ruleFeatures ?? [];
   const any = c.whenLogic === "any";
   const many = c.triggers.length > 1;
-  const first = firstEvent(words.events);
   const add = (o: EventOption) => {
     // Второе событие обычно значит «или»
     const both = c.triggers.length === 1 && !c.windowSec && features.includes("whenAny");
@@ -47,11 +46,15 @@ export function TriggersCard({ content: c, rule, words, error, onChange }: Props
         </div>
       ))}
       <div className="rl-foot">
-        {first && (
-          <Button small onClick={() => add(first)}>
-            {t("rules.addEvent")}
-          </Button>
-        )}
+        <div className="rl-f rl-addev">
+          <EventSelect
+            label={t("rules.addEvent")}
+            value=""
+            unknown={t("rules.addEventPick")}
+            words={words}
+            onPick={add}
+          />
+        </div>
         {many && features.includes("whenAny") && (
           <LogicChips
             label={t("rules.f.whenLogic")}

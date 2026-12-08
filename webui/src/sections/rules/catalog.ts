@@ -40,6 +40,8 @@ const EVENT_GROUPS: readonly [string, RegExp][] = [
 ];
 // События, которые консоль называет по-своему; в списке они первые
 const EVENTS = ["io.input", "motion", "linecross", "lpr", "other", "text", "unit", "silent", "segment.lost"];
+/** У этих событий свои поля: консоль показывает только списки */
+export const isPlainEvent = (id: string) => EVENTS.includes(id);
 const eventGroup = (id: string) => EVENT_GROUPS.find(([, re]) => re.test(id.toLowerCase()))?.[0] ?? "io";
 const groupPlace = (o: EventOption) => EVENT_GROUPS.findIndex(([id]) => `rules.evg.${id}` === o.group.key);
 const eventPlace = (o: EventOption) => (EVENTS.includes(o.key) ? EVENTS.indexOf(o.key) : EVENTS.length);

@@ -13,9 +13,10 @@ import type {
 import { useT } from "../../core/i18n/I18n";
 import { useText } from "../../core/i18n/useText";
 import { useSystem } from "../../core/kinds/SystemProvider";
-import { asFields, entries, type FieldSchema } from "../../form/schema";
+import { asFields, type FieldSchema } from "../../form/schema";
 import type { Slot } from "./areas";
 import { actionOptions, eventOf, eventOptions, kindsWith } from "./catalog";
+import { useEventWords } from "./eventWords";
 import { allSteps, hasBranches, isControl, isEmptyTarget, isUnitStep, plain, unitIds, type ControlStep } from "./model";
 import { useLists, useReference, useRoles } from "./queries";
 import { useStepWords } from "./stepWords";
@@ -133,18 +134,8 @@ export function useRuleWords(
     const option = eventOf(events, x);
     return option ? text(option.event.label) : `unit/${x.event}`;
   };
-  /** Уточнения события словами */
-  const matched = (x: Pick<RuleTrigger, "event" | "match">): string =>
-    entries(asFields(eventOf(events, x)?.event.params))
-      .flatMap(([name, raw]) => {
-        const v = plain(x.match[name]);
-        if (!v) return [];
-        if (raw["x-ref"]) return [unit(v)];
-        const schema = named(name, raw);
-        const label = schema["x-enum-labels"]?.[v];
-        return [label ? text(label) : name === "word" ? v : `${text(schema["x-label"])} ${v}`];
-      })
-      .join(" ");
+  const fields = useEventWords({ events, named, unit, schedule });
+  const { matched } = fields;
   /** Событие без устройства */
   const event = (x: Pick<RuleTrigger, "event" | "match">): string => joined([eventLabel(x), matched(x)]);
   const trigger = (x: RuleTrigger) => joined([eventLabel(x), target(x.target, eventKinds(x), "when"), matched(x)]);
@@ -277,6 +268,8 @@ export function useRuleWords(
     conditionKinds,
     checkKinds,
     event,
+    /** Поля события */
+    fields,
     trigger,
     condition,
     step,

@@ -16,6 +16,7 @@ interface Args {
   single: boolean;
   isOpen: (key: string) => boolean;
 }
+const NAMED = 3;
 const shortServer = (name: string) => name.replace(/^(Сервер|Server)\s*[—–-]\s*/i, "");
 const byName = (a: Unit, b: Unit) => a.name.localeCompare(b.name, undefined, { numeric: true });
 interface Branch {
@@ -37,21 +38,26 @@ export function usePickRows({ map, pick, kinds, words, single, isOpen }: Args) {
     row: Omit<PickRowData, "label" | "tok">,
     label: string,
   ) => {
-    const n = map.inArea(code, u.uid).length;
+    const list = map.inArea(code, u.uid);
+    const n = list.length;
     const out: PickRowData = { ...row, label };
     if (single || !allowed.includes(code)) return out;
     const what = words.count(n, kinds);
+    const first = list.slice(0, NAMED).map((x) => x.name);
+    const names = first.join(", ") + (n > NAMED ? "…" : "");
     const full = t(`rules.area.${code}`, { name: code === "server" ? shortServer(u.name) : u.name });
     return {
       ...out,
       tok: `${code}:${u.uid}`,
-      count: what,
+      // По первым именам видно, та ли это область
+      count: n > 1 ? `${what}: ${names}` : what,
       zero: n === 0,
       inside: pick.isInside({ area: code, uid: u.uid }),
       title: t("rules.target.areaNote", { area: full, what }),
     };
   };
-  const domainName = (d: Unit) => t("rules.target.domain", { name: d.name });
+  const domainName = (d: Unit) =>
+    t(words.noun(kinds) === "server" ? "rules.target.allServers" : "rules.target.domain", { name: d.name });
   const domainRow = (d: Unit) =>
     area("domain", d, { key: `dom:${d.uid}`, level: 1, open: isOpen(`dom:${d.uid}`) }, domainName(d));
   const serversOf = (d: Unit) => map.servers.filter((s) => s.domainId === d.uid);
@@ -155,7 +161,7 @@ export function usePickRows({ map, pick, kinds, words, single, isOpen }: Args) {
     single
       ? []
       : map.domains.flatMap((d) => [
-          ...(hit(d.name, t("rules.target.word.domain"))
+          ...(hit(d.name, t("rules.target.word.domain"), domainName(d))
             ? [area("domain", d, { key: `dom:${d.uid}`, level: 1 }, domainName(d))]
             : []),
           ...serversOf(d)

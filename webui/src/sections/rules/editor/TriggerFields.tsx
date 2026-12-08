@@ -1,15 +1,16 @@
 import type { RuleTrigger } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
-import { useText } from "../../../core/i18n/useText";
 import { useSystem } from "../../../core/kinds/SystemProvider";
-import { asFields, entries } from "../../../form/schema";
-import { eventOf, newTrigger } from "../catalog";
-import { isEmptyTarget, withMatch } from "../model";
+import { eventOf, isPlainEvent, newTrigger } from "../catalog";
+import { eventFields, isNumber, putField, type EventField } from "../eventFields";
+import { isEmptyTarget } from "../model";
 import type { RuleWords } from "../words";
 import { EntryField } from "./EntryField";
-import { GroupedSelect } from "./GroupedSelect";
+import { NumberField, TextField } from "./EventField";
+import { EventSelect } from "./EventSelect";
 import { MatchJson } from "./MatchJson";
 import { hasOptions, MatchSelect } from "./MatchSelect";
+import { ScheduleField } from "./ScheduleField";
 import { TargetButton } from "./TargetButton";
 
 interface Props {
@@ -23,29 +24,43 @@ interface Props {
 /** Событие: вид, объект, уточнения. */
 export function TriggerFields({ label, trigger, words, fromEvent = false, onChange }: Props) {
   const t = useT();
-  const text = useText();
   const { can } = useSystem();
+  const { match } = trigger;
   const option = eventOf(words.events, trigger);
-  const fields = option ? entries(asFields(option.event.params)) : [];
-  const simple = fields.filter(([name, p]) => hasOptions(trigger.event, name, p));
-  const list = fields.some(([name]) => name === "entryId") ? trigger.match["listId"] : undefined;
-  const set = (name: string, value: unknown) => onChange({ ...trigger, match: withMatch(trigger.match, name, value) });
+  const isEntry = (name: string) => name === "entryId" && can("listUnitEntries");
+  const fields = eventFields(option, match).filter(
+    ({ name, schema }) => !isPlainEvent(trigger.event) || hasOptions(trigger.event, name, schema),
+  );
+  const list = match["listId"];
+  const set = (name: string, value: unknown) => onChange({ ...trigger, match: putField(option, match, name, value) });
   // Область подходит любому событию, отдельное устройство — только своему
   const keeps = (kinds: readonly string[]) =>
     !isEmptyTarget(trigger.target) &&
     trigger.target?.include.every((i) => i.area !== undefined || kinds.includes(words.units.get(i.uid)?.kind ?? ""));
+  const fieldView = (field: EventField) => {
+    const { name, type } = field;
+    const props = { field, match, words, onChange: (v: unknown) => set(name, v) };
+    if (isEntry(name))
+      return (
+        typeof list === "string" && (
+          <EntryField key={list} list={list} value={match[name]} onChange={(v) => set(name, v)} />
+        )
+      );
+    if (name === "listId" && match["presence"] === "none") return null;
+    if (isNumber(type)) return <NumberField key={name} {...props} />;
+    if (type === "text") return <TextField key={name} {...props} />;
+    if (type === "sched") return <ScheduleField key={name} {...props} />;
+    return <MatchSelect key={name} field={field} trigger={trigger} words={words} onChange={props.onChange} />;
+  };
   return (
     <>
       <div className="rl-f">
-        <GroupedSelect
+        <EventSelect
           label={label}
           value={option?.key ?? ""}
           unknown={trigger.event}
-          options={words.events.map((o) => ({ id: o.key, label: text(o.event.label), group: text(o.group) }))}
-          onChange={(key) => {
-            const o = words.events.find((x) => x.key === key);
-            if (o) onChange({ ...newTrigger(o), target: keeps(o.kinds) ? trigger.target : null });
-          }}
+          words={words}
+          onPick={(o) => onChange({ ...newTrigger(o), target: keeps(o.kinds) ? trigger.target : null })}
         />
       </div>
       <TargetButton
@@ -56,20 +71,13 @@ export function TriggerFields({ label, trigger, words, fromEvent = false, onChan
         fromEvent={fromEvent}
         onChange={(target) => onChange({ ...trigger, target })}
       />
-      {simple
-        .filter(([name]) => !(name === "listId" && trigger.match["presence"] === "none"))
-        .map(([name, p]) => (
-          <MatchSelect key={name} name={name} schema={p} trigger={trigger} onChange={(v) => set(name, v)} />
-        ))}
-      {typeof list === "string" && can("listUnitEntries") && (
-        <EntryField key={list} list={list} value={trigger.match["entryId"]} onChange={(v) => set("entryId", v)} />
-      )}
+      {fields.map(fieldView)}
       <MatchJson
         key={trigger.event}
         label={t("rules.matchJson")}
-        match={trigger.match}
-        hidden={[...simple.map(([name]) => name), ...(can("listUnitEntries") ? ["entryId"] : [])]}
-        onChange={(match) => onChange({ ...trigger, match })}
+        match={match}
+        hidden={fields.map((f) => f.name)}
+        onChange={(next) => onChange({ ...trigger, match: next })}
       />
     </>
   );

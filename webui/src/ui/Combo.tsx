@@ -11,7 +11,9 @@ export interface ComboOption {
   sub?: string;
 }
 interface Props {
-  id: string;
+  id?: string;
+  /** Подпись, когда рядом её нет */
+  label?: string;
   value: string;
   options: readonly ComboOption[];
   onChange: (value: string) => void;
@@ -24,6 +26,8 @@ interface Props {
   disabled?: boolean | undefined;
   invalid?: boolean;
   placeholder?: string | undefined;
+  /** Что набрали: список ищет сервер */
+  onType?: (text: string) => void;
   /** Почему список пуст */
   none?: string;
 }
@@ -52,15 +56,19 @@ export function Combo(props: Props) {
   const label = options.find((o) => o.value === value)?.label ?? (free ? value : "");
   const q = typed ?? "";
   const found = search(options, q);
+  const type = (text: string | null) => {
+    setTyped(text);
+    props.onType?.(text ?? "");
+  };
   const pick = (next: string) => {
-    setTyped(null);
+    type(null);
     if (next !== value) onChange(next);
   };
   // Что осталось в поле, когда из него ушли: своё значение или прежний выбор
   const settle = () => {
     if (typed === null) return;
     const text = typed.trim();
-    if (!free || text === label) setTyped(null);
+    if (!free || text === label) type(null);
     else pick(options.find((o) => plain(o.label) === plain(text))?.value ?? text);
   };
   return (
@@ -69,15 +77,13 @@ export function Combo(props: Props) {
       filter={null}
       itemToStringValue={(o: ComboOption) => o.label}
       value={typed ?? label}
-      onValueChange={(text, { reason }) =>
-        setTyped(reason === "input-change" || reason === "input-clear" ? text : null)
-      }
+      onValueChange={(text, { reason }) => type(reason === "input-change" || reason === "input-clear" ? text : null)}
       onItemHighlighted={(_, { reason }) => {
         if (reason !== "none") setMoved(true);
       }}
       onOpenChange={(open, { reason }) => {
         setMoved(false);
-        if (!open && reason === "escape-key") setTyped(null);
+        if (!open && reason === "escape-key") type(null);
       }}
       openOnInputClick
       autoHighlight={first && q !== ""}
@@ -86,6 +92,7 @@ export function Combo(props: Props) {
       <span className="combo">
         <Autocomplete.Input
           id={id}
+          aria-label={props.label}
           className={className}
           autoComplete="off"
           spellCheck={false}

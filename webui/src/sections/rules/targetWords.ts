@@ -32,7 +32,8 @@ export function useTargetWords(units: ReadonlyMap<string, Brief>, slots: readonl
     if (!kinds?.length) return "dev";
     if (kinds.every((k) => known.get(k)?.implements?.includes("vms.camera/1"))) return "camera";
     if (kinds.every((k) => k === "relay")) return "relay";
-    return kinds.every((k) => /sensor/.test(k)) ? "sensor" : "dev";
+    if (kinds.every((k) => /sensor/.test(k))) return "sensor";
+    return kinds.every((k) => k === "server") ? "server" : "dev";
   };
   const count = (n: number, kinds: Kinds) => t(`rules.noun.n.${noun(kinds)}`, { n });
   const countOf = (n: number, kinds: Kinds) => t(`rules.noun.of.${noun(kinds)}`, { n });
