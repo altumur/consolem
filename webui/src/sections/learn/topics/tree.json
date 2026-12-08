@@ -1,0 +1,145 @@
+{
+  "tree.slices": {
+    "open": {
+      "app": "hw",
+      "slice": "all",
+      "group": "folder"
+    },
+    "steps": [
+      {
+        "ru": "Кнопка «Папки» раскладывает дерево по вашей структуре: зданиям, этажам, зонам. При входе она нажата.",
+        "en": "The “Folders” button arranges the tree by your structure: buildings, floors, zones. It is pressed when you sign in.",
+        "at": "css:#aside > button Папки"
+      },
+      {
+        "ru": "Срез выбирает, какие объекты показать. Выберем «Камеры».",
+        "en": "A slice chooses which objects to show. Let us choose “Cameras”.",
+        "at": "css:#aside > button Камеры",
+        "do": "click"
+      },
+      {
+        "ru": "Папки остались: срез решает, что показать, а раскладку меняете только вы. Выключим папки.",
+        "en": "The folders stay: the slice decides what to show, and only you change the arrangement. Let us turn folders off.",
+        "at": "css:#aside > button Папки",
+        "do": "click"
+      },
+      {
+        "ru": "Дерево показывает те же объекты по серверам. Выберем другой срез.",
+        "en": "The tree shows the same objects by server. Let us choose a different slice.",
+        "at": "css:#aside > button ОПС/СКД",
+        "do": "click"
+      },
+      {
+        "ru": "Выбор раскладки общий для всех срезов. В «Детекторах» при выключенных папках дерево показывает виды детекторов. Включим папки снова.",
+        "en": "The arrangement you choose is shared by all slices. In “Detectors”, with folders off, the tree shows the detector types. Let us turn folders on again.",
+        "at": "css:#aside > button Папки",
+        "do": "click"
+      },
+      {
+        "ru": "В «Серверах» и «Хранилищах» папок нет.",
+        "en": "“Servers” and “Storages” have no folders.",
+        "at": "css:#aside > button Серверы",
+        "do": "click"
+      },
+      {
+        "ru": "Поэтому здесь кнопка неактивна, а подсказка объясняет почему.",
+        "en": "So the button is inactive here, and the hint explains why.",
+        "at": "css:#aside > css:button:disabled"
+      },
+      {
+        "ru": "Ваш выбор сохранился. Вернёмся к «Камерам».",
+        "en": "Your choice is kept. Let us go back to “Cameras”.",
+        "at": "css:#aside > button Камеры",
+        "do": "click"
+      },
+      {
+        "ru": "Папки снова включены: срезы не меняют вашу раскладку.",
+        "en": "Folders are on again: slices do not change your arrangement.",
+        "at": "css:#aside > button Папки"
+      }
+    ]
+  },
+  "tree.status": {
+    "open": {
+      "app": "hw",
+      "slice": "cam",
+      "group": "folder"
+    },
+    "steps": [
+      {
+        "ru": "Статус оставляет в дереве только объекты в нужном состоянии. Откроем список состояний.",
+        "en": "Status keeps only the objects in the state you need in the tree. Let us open the list of states.",
+        "at": "css:#aside > button Все статусы",
+        "do": "click"
+      },
+      {
+        "ru": "Оставим устройства без сигнала: их обычно проверяют первыми.",
+        "en": "Let us keep the devices with no signal: they are usually checked first.",
+        "at": "menuitem Нет сигнала",
+        "do": "click"
+      },
+      {
+        "ru": "«Найдено» считает то, что показано в этом срезе. Число всегда совпадает с деревом.",
+        "en": "“Found” counts what is shown in this slice. The number always matches the tree.",
+        "at": "css:#aside > text Найдено"
+      },
+      {
+        "ru": "Сменим срез. Статус останется, выбирать его заново не нужно.",
+        "en": "Let us change the slice. The status stays, so you do not need to choose it again.",
+        "at": "css:#aside > button Детекторы",
+        "do": "click"
+      },
+      {
+        "ru": "Статус на месте, а «Найдено» пересчиталось для детекторов.",
+        "en": "The status is still there, and “Found” is recounted for detectors.",
+        "at": "css:#aside > text Найдено"
+      },
+      {
+        "ru": "Снимем статус.",
+        "en": "Let us clear the status.",
+        "at": "css:#aside > button Нет сигнала",
+        "do": "click"
+      },
+      {
+        "ru": "«Все статусы» возвращают полный список.",
+        "en": "“All statuses” brings back the full list.",
+        "at": "menuitem Все статусы",
+        "do": "click"
+      },
+      {
+        "ru": "Дерево снова показывает все объекты среза.",
+        "en": "The tree again shows all objects of the slice."
+      }
+    ]
+  },
+  "tree.services": {
+    "open": {
+      "app": "hw",
+      "slice": "cam",
+      "group": "folder"
+    },
+    "steps": [
+      {
+        "ru": "Службы показаны в срезе «Оборудование». Откроем его.",
+        "en": "Services are shown in the “Equipment” slice. Let us open it.",
+        "at": "css:#aside > button Оборудование",
+        "do": "click"
+      },
+      {
+        "ru": "У каждого домена есть группа «Службы»: экспорт, рассылки и другие. Откроем её.",
+        "en": "Each domain has a “Services” group: export, mailings and others. Let us open it.",
+        "at": "treeitem Службы",
+        "do": "click"
+      },
+      {
+        "ru": "Группа раскрывается, как папка, и ведёт к карточке службы. Поиск службы приводит к этой же строке.",
+        "en": "The group expands like a folder and leads to the service card. Searching for a service brings you to the same row.",
+        "at": "treeitem Агент экспорта"
+      },
+      {
+        "ru": "Итог: срез выбирает объекты, папки — раскладку, статус — состояние. Эти выборы не мешают друг другу, а «Найдено» совпадает с деревом.",
+        "en": "Summary: the slice chooses objects, folders choose the arrangement, status chooses the state. These choices do not conflict, and “Found” matches the tree."
+      }
+    ]
+  }
+}

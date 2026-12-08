@@ -5,6 +5,7 @@ import { closePlans, isEmpty, lastTurn, type Chat, type Entry } from "./chat";
 import { Flight } from "./Flight";
 import { FoundEntry } from "./FoundEntry";
 import { OrderEntry, PlanEntry } from "./PlanEntry";
+import { useRuleParts } from "./ruleParts";
 import { RulesEntry } from "./RulesEntry";
 import { ServiceNote } from "./ServiceNote";
 import { useAssist } from "./store";
@@ -79,6 +80,8 @@ function Line({ entry }: { entry: Entry }) {
       return <div className="asst-msg err">{entry.text}</div>;
     case "found":
       return <FoundEntry found={entry.found} />;
+    case "learn":
+      return <LearnEntry links={entry.links} />;
     case "result":
       return entry.rows.map(({ name, ok, text }, i) => (
         <div key={i}>
@@ -101,6 +104,11 @@ function Line({ entry }: { entry: Entry }) {
         </div>
       );
   }
+}
+
+function LearnEntry({ links }: Extract<Entry, { type: "learn" }>) {
+  const { Learn } = useRuleParts();
+  return <Learn links={links} />;
 }
 
 function Said({ text, files = [] }: Extract<Entry, { type: "user" }>) {

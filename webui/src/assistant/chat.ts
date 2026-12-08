@@ -1,4 +1,5 @@
 import type {
+  AssistLearnLink,
   AssistEvent,
   AssistExport,
   AssistFoundFilter,
@@ -40,6 +41,7 @@ export type Entry =
   | Words<"ask" | "answer" | "past" | "info" | "error">
   | { type: "found"; found: Found }
   | { type: "plan"; plan: Plan }
+  | { type: "learn"; links: AssistLearnLink[] }
   | { type: "result"; rows: ResultRow[] };
 
 export interface Chat {

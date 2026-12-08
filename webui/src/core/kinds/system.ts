@@ -1,3 +1,4 @@
+import { learnCatalog } from "../learn/mode";
 import type {
   AppSection,
   Capabilities,
@@ -11,7 +12,7 @@ import type {
 } from "../api/gen/contract.schemas";
 
 /** Разделы, экран которых есть в консоли. */
-export type KnownApp = "hw" | "rules" | "acc" | "sys" | "exp" | "log";
+export type KnownApp = "hw" | "rules" | "acc" | "sys" | "exp" | "log" | "learn";
 /** Раздел рельса: свой или страница подсистемы «sec:<код>». */
 export type AppId = KnownApp | `sec:${string}`;
 export interface App {
@@ -60,7 +61,7 @@ export function buildSystem(reference: Pick<Reference, "capabilities" | "limits"
     limits: { ...reference.limits, selectMax: Math.max(1, reference.limits.selectMax) },
     kinds,
     layouts: list.layouts,
-    apps: appsOf(capabilities, can),
+    apps: [...appsOf(capabilities, can), ...learnApp(kinds)],
     slices: slicesOf(list.layouts, kinds),
   };
 }
@@ -75,6 +76,10 @@ function appsOf({ sections }: Capabilities, can: System["can"]): App[] {
   }
   return [...apps.values()];
 }
+
+// Обучение — о системе видеонаблюдения; раздел есть не в каждой сборке
+const learnApp = (kinds: Kinds): App[] =>
+  learnCatalog.available && hasProfile(kinds, "vms.camera/1") ? [{ id: "learn" }] : [];
 
 // Незнакомый раздел виден, только если у него своя страница по знакомому протоколу
 function hasPage(page: AppSection["setupUi"] | UnitKind["setupUi"]): boolean {

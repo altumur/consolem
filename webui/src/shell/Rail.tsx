@@ -12,6 +12,7 @@ const KNOWN: Record<KnownApp, { label: MessageKey; icon: IconName }> = {
   sys: { label: "rail.options", icon: "settings" },
   exp: { label: "rail.export", icon: "download" },
   log: { label: "rail.journal", icon: "list" },
+  learn: { label: "learn.title", icon: "graduation-cap" },
 };
 const isKnown = (id: string): id is KnownApp => id in KNOWN;
 

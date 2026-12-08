@@ -1,6 +1,7 @@
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import { pageMeta } from "../core/api/connection";
+import { learning } from "../core/learn/mode";
 import type { Service } from "../core/api/assistTurn";
 import type { Chat } from "./chat";
 
@@ -50,7 +51,8 @@ export function wantCode() {
   access.setState({ wanted: true });
 }
 
-const address = () => serviceUrl(location.search, location.hostname, pageMeta);
+// Показ «Обучения» идёт на заглушке
+const address = () => (learning ? "" : serviceUrl(location.search, location.hostname, pageMeta));
 export function service(): Service {
   const url = address();
   const { saved } = access.getState();

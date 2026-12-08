@@ -21,10 +21,14 @@ const FILES = {
   console: ["client"],
 };
 
+// Сервер показа раздела «Обучение»: сборка для консоли грузит его только в учебном режиме (src/core/learn/isolate.ts)
+const SHOW = FILES.demo.filter((name) => name !== "client");
+
 // Учебный кусок записи для whep-stub
 const PIECE = "assets/stub-piece.mp4";
 
-export function apiFiles(repo: string, kind: keyof typeof FILES): Plugin {
+export function apiFiles(repo: string, kind: keyof typeof FILES, learn: boolean): Plugin {
+  const show = kind === "console" && learn ? SHOW : [];
   const read = (name: string) => fs.readFileSync(path.join(repo, "api", `${name}.js`));
   // Тестовые страницы подсистем: встроенный сервер выдаёт их адресом api/plugins/… (api/SETUP-UI.md, правило стенда)
   const pages = kind === "demo" ? ["setup-bridge.js", ...filesIn(path.join(repo, "api"), "plugins")] : [];
@@ -64,7 +68,8 @@ export function apiFiles(repo: string, kind: keyof typeof FILES): Plugin {
         }));
         if (kind === "console") {
           // Адреса — как у tools/build_webui.py: страница /backend/, API /backend/api/…, вход — на уровень выше
-          const meta = { "consolem-api": "api", "consolem-login": "../" };
+          const demoFiles = show.map((name) => `demo/${name}.js?v=${version(name)}`).join(",");
+          const meta = { "consolem-api": "api", "consolem-login": "../", "consolem-demo-files": demoFiles };
           for (const [name, content] of Object.entries(meta)) {
             tags.unshift({ tag: "meta", attrs: { name, content }, injectTo: "head" });
           }
@@ -80,6 +85,7 @@ export function apiFiles(repo: string, kind: keyof typeof FILES): Plugin {
       for (const name of FILES[kind]) {
         this.emitFile({ type: "asset", fileName: `${jsDir(kind)}/${name}.js`, source: read(name) });
       }
+      for (const name of show) this.emitFile({ type: "asset", fileName: `demo/${name}.js`, source: read(name) });
       for (const file of pages) {
         this.emitFile({
           type: "asset",

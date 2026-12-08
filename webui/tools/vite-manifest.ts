@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type { Plugin } from "vite";
+import type { LearnCatalog } from "./learn-catalog.ts";
 
 // Сборка для консоли VMS (w2c) по правилам tools/build_webui.py: MANIFEST.json и никакого кода внутри страницы.
 const TYPES: Record<string, string> = {
@@ -18,6 +19,7 @@ function purpose(name: string): string {
   if (name === "index.html") return "входная страница";
   if (name === "learn-catalog.json") return "каталог учебных глав для бэкенда VMS";
   if (name === "assets/client.js") return "клиент API";
+  if (name.startsWith("demo/")) return "сервер показа раздела «Обучение»: только в учебном режиме";
   return { ".js": "код", ".css": "стили", ".woff2": "шрифт" }[path.extname(name)] ?? "картинка";
 }
 
@@ -32,7 +34,7 @@ export function cspProblems(page: string): string[] {
   return out;
 }
 
-export function consoleManifest(): Plugin {
+export function consoleManifest(catalog: LearnCatalog): Plugin {
   let out = "";
   return {
     name: "consolem-manifest",
@@ -41,11 +43,11 @@ export function consoleManifest(): Plugin {
       out = path.resolve(config.root, config.build.outDir);
     },
     generateBundle() {
-      // Обучения в React пока нет (план, этап 4, пакет М): бэкенд видит, что запускать нечего
-      const reason = "раздел «Обучение» ещё не переведён на React";
-      const catalog = { format: "consolem-learn-catalog/1", version: null, available: false, reason, topics: [] };
-      const source = `${JSON.stringify(catalog, null, 2)}\n`;
-      this.emitFile({ type: "asset", fileName: "learn-catalog.json", source });
+      this.emitFile({
+        type: "asset",
+        fileName: "learn-catalog.json",
+        source: `${JSON.stringify(catalog, null, 2)}\n`,
+      });
     },
     writeBundle() {
       const problems = cspProblems(fs.readFileSync(path.join(out, "index.html"), "utf8"));

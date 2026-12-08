@@ -4,11 +4,13 @@ import { useRoom } from "../assistant/useRoom";
 import { useDomainChoice, useDomains } from "../core/domain/domain";
 import { useT } from "../core/i18n/I18n";
 import { leaveGuards } from "../core/draft/leave";
+import { learning } from "../core/learn/mode";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
 import { groupPlace } from "../core/units/group";
 import { AddWizard } from "../form/add/AddWizard";
 import { DetectorWizard } from "../form/detectors/wizard/DetectorWizard";
+import { LearnLinks } from "../sections/learn/LearnLinks";
 import { RulePreview, SchedulePreview } from "../sections/rules/RulePreview";
 import { SectionPage } from "../subsystem/SectionPage";
 import { AddServers } from "../tree/servers/AddServers";
@@ -24,6 +26,7 @@ import { Header } from "./Header";
 import { asideWidth } from "./asideWidth";
 import { ConnectionNotes } from "./ConnectionNotes";
 import { useFullScreen } from "./fullScreen";
+import { LearnBar } from "./LearnBar";
 import { PlanDialog } from "./PlanDialog";
 import { Rail } from "./Rail";
 import { SECTIONS } from "./sections";
@@ -50,7 +53,8 @@ export function Console() {
   const pageApp = current.startsWith("sec:") ? apps.find((a) => a.id === current) : undefined;
   const hasAside = hardware || !!section?.Aside;
   return (
-    <div className="app">
+    <div className={learning ? "app tour-on" : "app"}>
+      {learning && <LearnBar />}
       <div
         className={[
           "ws",
@@ -114,7 +118,7 @@ export function Console() {
   );
 }
 
-const RULE_PARTS = { Rule: RulePreview, Schedule: SchedulePreview };
+const RULE_PARTS = { Rule: RulePreview, Schedule: SchedulePreview, Learn: LearnLinks };
 
 /** Без открытого объекта открыт первый домен, как в дереве. */
 function Hardware({ uid }: { uid: string | undefined }) {
@@ -129,6 +133,7 @@ function Hardware({ uid }: { uid: string | undefined }) {
 /** Закрывают вкладку с непримененными правками — браузер спросит. */
 function useLeaveWarning() {
   useEffect(() => {
+    if (learning) return;
     const ask = (e: BeforeUnloadEvent) => {
       if ([...leaveGuards].some((isDirty) => isDirty())) e.preventDefault();
     };

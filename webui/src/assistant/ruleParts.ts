@@ -1,7 +1,7 @@
 import { createContext, useContext, type ComponentType } from "react";
-import type { RuleContent, Schedule, ScheduleWrite } from "../core/api/gen/contract.schemas";
+import type { AssistLearnLink, RuleContent, Schedule, ScheduleWrite } from "../core/api/gen/contract.schemas";
 
-// Правило словами умеет показать раздел «Автоматизация», а ассистент разделов не видит: части даёт оболочка
+// Правило словами умеет показать раздел «Автоматизация», учебную главу — «Обучение», а ассистент разделов не видит: части даёт оболочка
 export interface RulePartsValue {
   /** was null — правило новое; schedules — расписания, которых на сервере ещё нет */
   Rule: ComponentType<{
@@ -10,6 +10,7 @@ export interface RulePartsValue {
     schedules: readonly Pick<Schedule, "id" | "name">[];
   }>;
   Schedule: ComponentType<{ schedule: ScheduleWrite }>;
+  Learn: ComponentType<{ links: AssistLearnLink[] }>;
 }
 const Context = createContext<RulePartsValue | null>(null);
 export const RuleParts = Context.Provider;
