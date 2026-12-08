@@ -30,6 +30,7 @@ export function Confirm(props: Props) {
   const t = useT();
   const [typed, setTyped] = useState("");
   const cancel = useRef<HTMLButtonElement>(null);
+  const ok = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
   const ready = off === undefined && (count === undefined || typed.trim() === String(count));
@@ -46,14 +47,15 @@ export function Confirm(props: Props) {
           {title}
         </>
       }
-      {...(asker !== undefined ? { focus: cancel } : count !== undefined && { focus: input })}
+      focus={asker !== undefined ? cancel : count !== undefined ? input : ok}
+      {...(asker === undefined && { onEnter: go })}
       onClose={onClose}
       foot={
         <>
           <Button ref={cancel} onClick={onClose}>
             {props.cancel ?? t("common.undo")}
           </Button>
-          <Button primary title={off} disabled={!ready} onClick={go}>
+          <Button ref={ok} primary title={off} disabled={!ready} onClick={go}>
             {action}
           </Button>
         </>
@@ -78,7 +80,7 @@ export function Confirm(props: Props) {
               setTyped(e.target.value);
             }}
             onKeyDown={(e) => {
-              if (e.key === "Enter") go();
+              if (e.key === "Enter" && asker !== undefined) go();
             }}
           />
         </div>

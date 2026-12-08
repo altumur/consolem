@@ -29,7 +29,15 @@ async function apply(page: Page, n: number) {
 
 test("хранилище: глубина уходит на сервер через план", async ({ page, openApp, stand }) => {
   await openApp(`#node=${ARCHIVE}&tab=arch`);
-  await page.getByLabel("Глубина", { exact: false }).first().fill("45");
+  const days = page.getByLabel("Глубина", { exact: false }).first();
+  const was = await days.inputValue();
+  // Пустое поле и −3 — не «без ограничения»
+  for (const value of ["", "-3"]) {
+    await days.fill(value);
+    await days.press("Enter");
+    await expect(days).toHaveValue(was);
+  }
+  await days.fill("45");
   await page.getByLabel("Глубина", { exact: false }).first().press("Enter");
   await apply(page, 1);
   await expect.poll(async () => (await read(stand.url, ARCHIVE)).properties["retentionDays"]).toBe(45);

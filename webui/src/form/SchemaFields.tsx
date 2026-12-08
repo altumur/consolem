@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { ProblemError, Unit } from "../core/api/gen/contract.schemas";
-import { shown, type Path } from "../core/draft/draft";
+import { same, shown, valueAt, type Path } from "../core/draft/draft";
 import { covers, editUnit, useDrafts } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
 import { useFieldError } from "./errorText";
@@ -87,7 +87,10 @@ export function UnitField({
       resets={bound === undefined ? undefined : fieldText.label(bound, parent.properties?.[bound])}
       self={{ uid: unit.uid, domainId: unit.domainId ?? null }}
       onChange={(next) => {
-        editUnit(unit, path, next);
+        // На сервере значения нет, вернули умолчание — правки нет
+        const own = valueAt(unit, path);
+        const back = own === undefined && schema.default !== undefined && same(next, schema.default);
+        editUnit(unit, path, back ? own : next);
       }}
     />
   );

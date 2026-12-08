@@ -53,3 +53,15 @@ test("камера: производитель RTSP — вместо IP адре
   await expect(conn.getByLabel("RTSP", { exact: true })).toBeVisible();
   await expect(conn.getByLabel("IP-адрес", { exact: true })).toHaveCount(0);
 });
+
+test("камера, «Отправлять настройки устройству»: вопрос, Enter — да", async ({ page, openApp }) => {
+  await openApp("#node=30000013-0000-4000-8000-000000000000&tab=gen");
+  await page.getByRole("main").getByRole("button", { name: "Изменить" }).first().click();
+  await page.getByRole("switch", { name: "Отправлять настройки устройству" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "Включить" })).toBeFocused();
+  await expect(page.getByText(/^Не применено/)).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Показать план (1)" })).toBeVisible();
+});

@@ -1,3 +1,4 @@
+import { isRecord } from "../../../core/draft/draft";
 import { useState } from "react";
 import { runUnitAction } from "../../../core/api/gen/contract";
 import type { Unit, WebCertificate } from "../../../core/api/gen/contract.schemas";
@@ -41,6 +42,8 @@ function filesOf(params: Record<string, unknown>): Files {
   };
 }
 
+const subjectOf = (cert: unknown) => (isRecord(cert) && typeof cert["subject"] === "string" ? cert["subject"] : "—");
+
 /**
  * Сертификат HTTPS: пара файлов, которую сервер проверил, ждёт «Применить» шагом черновика.
  * Ключ живёт только в памяти: шаг уходит отдельным запросом, мимо операции.
@@ -60,7 +63,13 @@ export function useCertificate(unit: Unit) {
   const picked = files.certificate !== undefined || files.privateKey !== undefined;
   const plan = (action: string, params: Record<string, unknown>, result: string) =>
     setOwnSteps(unit.uid, CERT, [
-      { item: { uid: unit.uid, action, params }, alone: true, label: t("web.certPlan"), result },
+      {
+        item: { uid: unit.uid, action, params },
+        alone: true,
+        label: t("web.certPlan"),
+        result,
+        was: subjectOf(stored),
+      },
     ]);
 
   const choose = async (next: Files) => {

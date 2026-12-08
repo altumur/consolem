@@ -18,6 +18,8 @@ export interface ConfigRow {
   to: unknown;
 }
 type Drafts = Readonly<Record<string, Draft>>;
+// Качество потока не задано — «Высокое»
+const QUALITY = 5;
 const STREAM_FIELDS = ["res", "fps", "codec", "codecProfile", "bitrateMode", "bitrateKbps", "quality", "gopFrames"];
 
 export function readReported(result: Readonly<Record<string, unknown>>): Reported {
@@ -39,7 +41,7 @@ export function configRows(
   const rows: ConfigRow[] = [];
   const add = (unit: Unit, name: string, field: FieldSchema, to: unknown) => {
     const path = ["properties", name];
-    const from = shown(unit, drafts[unit.uid], path);
+    const from = shown(unit, drafts[unit.uid], path) ?? (name === "quality" ? QUALITY : undefined);
     if (to !== undefined && !same(from ?? field.default, to)) rows.push({ unit, path, field, from, to });
   };
   for (const stream of streams) {

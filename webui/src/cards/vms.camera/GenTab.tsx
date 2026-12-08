@@ -15,6 +15,8 @@ import { useAllFolders } from "../../tree/useAllFolders";
 import { ByRecorder, ConnectionForm, ConnectionView, useConnectionFields } from "./Connection";
 import { MainSwitches, SWITCH_PATHS, useSound } from "./MainSwitches";
 import { RulesCard } from "../../form/rules/RulesCard";
+import { CameraTime } from "./CameraTime";
+import { withAfter } from "./withAfter";
 import { useSendMode } from "./sendMode";
 
 /** Вкладка «Подключение». */
@@ -26,11 +28,16 @@ export function GenTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
   const sound = useSound(unit);
   // Номер не задан — номером служит числовое короткое имя, а у камеры регистратора — его номер и канал
   const number = identifierOf(unit.properties, recorder?.properties ?? null);
+  // Раздел ONVIF: в нём время камеры
+  const onvif = schema.properties?.["natRemap"]?.["x-ui-group"];
+  const timeGroup = onvif?.key ?? onvif?.text;
   const ident = pick(schema, ["name", "short", "identifier"]);
   const conn = useConnectionFields(unit, schema);
   const place = pick(schema, ["labels", "alarmKinds"]);
   const geo = pick(schema, ["lat", "lon", "azimuth"]);
-  const driver = useCameraSections(unit, schema, "gen");
+  const driver = useCameraSections(unit, schema, "gen").map((s) =>
+    s.id === timeGroup ? withAfter(s, <CameraTime unit={unit} />) : s,
+  );
   const items: EditSection[] = [
     {
       id: "ident",

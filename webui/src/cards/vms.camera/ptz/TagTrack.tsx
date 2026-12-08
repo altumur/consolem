@@ -102,10 +102,22 @@ export function TagTrack({ unit }: { unit: Unit }) {
 
 function Licenses({ domainId }: { domainId: string | null }) {
   const t = useT();
-  const { data } = useQuery({
+  const { data, isError, refetch } = useQuery({
     queryKey: ["licenses", domainId],
     queryFn: () => listLicenses(domainId === null ? {} : { domainId }),
   });
+  if (isError)
+    return (
+      <div className="tt-f">
+        {t("cam.track.licenses")}
+        <p className="sub tt-lic bad">
+          {t("cam.track.licError")}{" "}
+          <button type="button" className="lk" onClick={() => void refetch()}>
+            {t("common.retry")}
+          </button>
+        </p>
+      </div>
+    );
   if (!data) return null;
   const license = data.items.find((l) => l.kind === "tagTrackPro");
   return (

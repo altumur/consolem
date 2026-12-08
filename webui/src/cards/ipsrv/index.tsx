@@ -7,6 +7,7 @@ import { useChildren } from "../../form/useChildren";
 import { useUnitSchema } from "../../form/useUnitSchema";
 import { BOARD_TAB, BoardTab } from "./BoardTab";
 import { partsOf, usePartsOf } from "./parts";
+import { PlanNote } from "./PlanNote";
 import { rangesText } from "./ranges";
 import { lazyPart } from "../../ui/lazyPart";
 
@@ -55,6 +56,7 @@ export const recorderCard: ProfileCard = {
     ];
   },
   Card: RecorderCard,
+  PlanNote,
   planNames: { channelRanges: "ips.ranges" },
   planWords: { channelRanges: rangesText },
 };

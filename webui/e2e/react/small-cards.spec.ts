@@ -108,6 +108,10 @@ test("регистратор: замена устройства", async ({ page,
   await page.keyboard.press("Tab");
   await page.getByRole("button", { name: "Добавить в план" }).click();
   await expect(page.getByText("192.168.1.101:80")).toBeVisible();
+  await page.getByRole("button", { name: /^Показать план/ }).click();
+  await expect(page.getByRole("dialog")).toContainText("«Отменить» после применения нет");
+  await expect(page.getByRole("dialog")).not.toContainText("можно нажать «Отменить»");
+  await page.keyboard.press("Escape");
   await apply(page);
   await expect.poll(async () => (await read(stand.url, RECORDER)).properties["ip"]).toBe("192.168.1.101");
   await expect.poll(async () => (await read(stand.url, RECORDER)).properties["model"]).toBe("NVR5232");

@@ -11,9 +11,10 @@ import { useFrame, type Frame } from "../../form/detectors/useFrame";
 import { useMarks } from "../../form/detectors/useMarks";
 import { ZoneFrame } from "../../form/detectors/ZoneFrame";
 import type { FieldSchema } from "../../form/schema";
-import { DeleteDialog } from "../../tree/DeleteDialog";
+import { isLine } from "../../form/detectors/zones";
 import { Button } from "../../ui/Button";
 import { ColumnGrip } from "../../ui/ColumnGrip";
+import { Confirm } from "../../ui/Confirm";
 import { toast } from "../../ui/toasts";
 import { Drawing, Focus, FreezeButton, PlayLine } from "./FrameHead";
 import { Panel, type PanelTab } from "./Panel";
@@ -49,6 +50,7 @@ export function DetectorWindow({ unit, schema, camera, sub: opened, onAll }: Pro
   const typeOf = useSubType(list);
 
   const open = list.subs.find((s) => s.id === sub);
+  const removing = list.subs.find((s) => s.id === list.removing);
   const plain = settings.family === "other" || settings.family === "meta";
   const own = plain ? { shapes: [], draws: [] } : detectorShapes(settings, t);
   const subs = list.subs.map((s, i) => ({ sub: s, ...subShapes(s, i, t) }));
@@ -155,14 +157,32 @@ export function DetectorWindow({ unit, schema, camera, sub: opened, onAll }: Pro
           />
         </div>
       </div>
-      {list.removing !== null && (
-        <DeleteDialog
-          ids={[list.removing]}
-          onClose={() => {
-            list.endRemoving();
+      {removing && (
+        <Confirm
+          title={t("det.sub.ask", { name: removing.name })}
+          action={t("delete.action")}
+          danger
+          count={1}
+          onConfirm={() => {
             show("sub");
+            list.remove(removing, (id) => show("sub", id));
           }}
-        />
+          onClose={list.endRemoving}
+        >
+          <ul className="bk-del">
+            <li>
+              {t(
+                isLine(removing.values["subdetectorKind"])
+                  ? "det.sub.askLine"
+                  : removing.values["subdetectorKind"] === "a2a"
+                    ? "det.sub.askAreas"
+                    : "det.sub.askArea",
+              )}
+            </li>
+            <li>{t("det.sub.askEvents")}</li>
+            <li>{t("det.sub.askKeeps", { name: unit.name })}</li>
+          </ul>
+        </Confirm>
       )}
     </div>
   );

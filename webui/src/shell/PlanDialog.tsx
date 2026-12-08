@@ -13,6 +13,7 @@ import { nodePlace } from "../core/nav/usualTab";
 import { busyOf, queue, type JobRow } from "../core/ops/queue";
 import { unitKey, unitQuery } from "../core/units/queries";
 import { useSizeText } from "../form/storage/size";
+import { closeApplied } from "../form/openEdits";
 import { useJob } from "../form/useJob";
 import { applyWithPage, flushPage, tellPageErrors } from "../subsystem/openPage";
 import { Button } from "../ui/Button";
@@ -20,7 +21,7 @@ import { Confirm } from "../ui/Confirm";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { toast } from "../ui/toasts";
-import { cardFor } from "./cardFor";
+import { cardFor, planCardFor } from "./cardFor";
 import { CARDS } from "./cards";
 import { PlanTable } from "./PlanTable";
 import { usePlanLines } from "./useRowText";
@@ -119,6 +120,7 @@ export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void
       const out = await applyWithPage(() => createApply(client, system, show)({ units: sent, steps }));
       const n = count(out.ok) - steps.length + out.steps.filter((s) => s.state === "ok").length;
       const [first] = out.failed;
+      if (uid !== undefined && !first) closeApplied(uid);
       // Об операции скажет её конец
       if (!out.shown)
         toast(
@@ -184,7 +186,13 @@ export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void
           />
           {unit && <ServerOff unit={unit} />}
           <p className="sub" style={{ marginBlock: "10px 0" }}>
-            {t(uid === undefined ? "plan.noteAll" : "plan.note")}
+            {t(
+              !units.length && steps.every((s) => s.alone)
+                ? "plan.noUndo"
+                : uid === undefined
+                  ? "plan.noteAll"
+                  : "plan.note",
+            )}
           </p>
           {[...(prepared.data?.notes ?? [])].map((note) => (
             <p key={note} className="sub">
@@ -192,7 +200,7 @@ export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void
             </p>
           ))}
           {[...units, ...byStepsOnly].map(({ unit: u, rows }) => {
-            const Note = cardFor(system, u, CARDS)?.PlanNote;
+            const Note = planCardFor(system, u, CARDS)?.PlanNote;
             return Note && <Note key={u.uid} unit={u} rows={rows} />;
           })}
         </>

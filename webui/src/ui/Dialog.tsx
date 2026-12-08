@@ -15,11 +15,14 @@ interface Props {
   firm?: boolean;
   /** Куда встаёт фокус; нет — на первый элемент окна */
   focus?: RefObject<HTMLElement | null>;
+  /** Enter не на кнопке */
+  onEnter?: () => void;
   foot: ReactNode;
   children: ReactNode;
 }
 /** Окно по центру. Esc и щелчок мимо закрывают его, фокус не уходит наружу и возвращается назад. */
-export function Dialog({ title, wide = false, className = "", onClose, firm = false, focus, foot, children }: Props) {
+export function Dialog(props: Props) {
+  const { title, wide = false, className = "", onClose, firm = false, focus, onEnter, foot, children } = props;
   useEffect(() => {
     const add = (n: number) => openDialogs.setState((s) => ({ count: s.count + n }));
     add(1);
@@ -38,6 +41,10 @@ export function Dialog({ title, wide = false, className = "", onClose, firm = fa
         <Base.Viewport className="confirm open" style={{ background: "none" }}>
           <Base.Popup
             className={`cbox bbox ${wide === "full" ? "xp-zw" : wide ? "bbox-wide" : ""} ${className}`}
+            onKeyDown={(e) => {
+              const at = e.target instanceof HTMLElement && e.target.closest("button, a, textarea, select");
+              if (e.key === "Enter" && !e.repeat && !at) onEnter?.();
+            }}
             {...(focus && { initialFocus: focus })}
           >
             <Base.Title className="chead" render={<div />}>

@@ -51,7 +51,7 @@ const PROCESSORS = ["cpu", "gpu", "npu"] as const;
 const NAMES = { cpu: "CPU", gpu: "GPU NVIDIA", npu: "NPU Intel" } as const;
 // Не путь: пункт списка «Указать путь вручную…»
 const MANUAL = "@path";
-const FILES = { label: "det.nn.fileWord", extensions: ["ann"] } as const;
+const FILES = { label: "det.nn.fileWord", extensions: [".ann"] } as const;
 
 interface Props {
   unit: Unit;

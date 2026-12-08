@@ -32,6 +32,7 @@ test("поток и камера: правка одним планом", async (
   await streams.getByRole("button", { name: "Изменить" }).click();
   const sub = streams.getByRole("group", { name: "Второй" });
   await sub.getByLabel("Кадров в секунду").fill("4");
+  await sub.getByLabel("Кадров в секунду").press("Tab");
   await expect(sub.getByText("Меньше 6 к/с")).toBeVisible();
   await streams.getByRole("button", { name: "Отменить" }).click();
   await expect(sub.getByText("12", { exact: true })).toBeVisible();
@@ -173,4 +174,54 @@ test("надпись на кадре: двойной щелчок выделяе
   await page.keyboard.type("Южный вход");
   await text.locator(".pm-h").first().click();
   await expect(name).toHaveText("Южный вход");
+});
+
+test("поток: негодное число возвращает прежнее, меньше предела — предел; после «Применить» раздел закрыт", async ({
+  page,
+  openApp,
+  stand,
+}) => {
+  await openApp(`#node=${CAMERA}&tab=vid`);
+  await sendOn(page);
+  const streams = page.getByRole("region", { name: "Параметры потоков" });
+  await streams.getByRole("button", { name: "Изменить" }).click();
+  const sub = streams.getByRole("group", { name: "Второй" });
+  const fps = sub.getByLabel("Кадров в секунду");
+  for (const value of ["", "0"]) {
+    await fps.fill(value);
+    await fps.press("Tab");
+    await expect(fps).toHaveValue("12");
+  }
+  const rate = sub.getByLabel("Битрейт", { exact: true });
+  await rate.fill("10");
+  await rate.press("Tab");
+  await expect(rate).toHaveValue("64");
+  await page.getByRole("button", { name: /Показать план/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("row", { name: "«Второй»: битрейт 512 кбит/с 64 кбит/с" })).toBeVisible();
+  await dialog.getByRole("button", { name: /Применить/ }).click();
+  await expect.poll(async () => (await read(stand.url, SUB)).properties["bitrateKbps"]).toBe(64);
+  await expect(streams.getByRole("button", { name: "Изменить" })).toBeVisible();
+});
+
+test("поток удаляют шагом плана: до «Применить» сервер его хранит, «Отменить» возвращает", async ({
+  page,
+  openApp,
+  stand,
+}) => {
+  await openApp(`#node=${CAMERA}&tab=vid`);
+  await sendOn(page);
+  const streams = page.getByRole("region", { name: "Параметры потоков" });
+  await streams.getByRole("button", { name: "Изменить" }).click();
+  await streams.getByRole("button", { name: "Удалить поток Второй" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("textbox").fill("1");
+  await page.keyboard.press("Enter");
+  await expect(streams.getByRole("group", { name: "Второй" })).toHaveCount(0);
+  await page.getByRole("button", { name: /Показать план/ }).click();
+  await expect(dialog.getByRole("row", { name: "Удалить: поток «Второй» — будет удалён" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  expect((await read(stand.url, SUB)).properties["fps"]).toBe(12);
+  await streams.getByRole("button", { name: "Отменить" }).click();
+  await expect(streams.getByRole("group", { name: "Второй" })).toBeVisible();
 });
