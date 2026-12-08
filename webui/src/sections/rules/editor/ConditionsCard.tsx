@@ -3,6 +3,7 @@ import type { Rule, RuleCondition, RuleContent } from "../../../core/api/gen/con
 import { useT } from "../../../core/i18n/I18n";
 import { useWord } from "../../../core/i18n/useWord";
 import { useNow } from "../../../core/now";
+import { wallDate } from "../../../core/zone";
 import { Button } from "../../../ui/Button";
 import { Card, IconButton, LogicChips } from "../parts";
 import { useLists, useReference } from "../queries";
@@ -120,7 +121,7 @@ function TimeFields({ condition: c, rule, name, onChange }: TimeProps) {
   const { full } = useScheduleText();
   const [open, setOpen] = useState(false);
   const schedule = schedules.find((s) => s.id === c.scheduleId);
-  const active = schedule && isActive(schedule, groups, new Date(now));
+  const active = schedule && isActive(schedule, groups, wallDate(now));
   return (
     <>
       <div className="rl-f">

@@ -57,7 +57,9 @@ export function GpuPage({ serverId }: { serverId: string }) {
         row={([camera, list]) => (
           <div className="it" onClick={() => go({ app: "hw", node: camera.uid, tab: "det" }, { link: true })}>
             <span>
-              <Icon name="cctv" />
+              <span className="ici ici-camera">
+                <Icon name="cctv" />
+              </span>
             </span>
             <span>
               {camera.name}

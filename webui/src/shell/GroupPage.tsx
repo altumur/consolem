@@ -2,10 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useT } from "../core/i18n/I18n";
 import type { GroupPlace } from "../core/units/group";
 import { unitQuery } from "../core/units/queries";
+import { AddButton } from "../tree/AddButton";
 import { FolderContents } from "../tree/contents/FolderContents";
 import { Unallocated } from "../tree/servers/Unallocated";
 import { gpuOf } from "../tree/gpu";
-import { CrumbLine, SelectionCrumb, UpTo } from "./Crumbs";
+import { CrumbLine, UpTo } from "./Crumbs";
 import { FullScreenButton } from "./fullScreen";
 import { GpuPage } from "./GpuPage";
 
@@ -24,8 +25,8 @@ export function GroupPage({ group: { group, ownerId } }: { group: GroupPlace }) 
       <div className="hd">
         <div className="hd-act">
           {group === "nofolder" && owner && <UpTo to={{ id: ownerId, name: owner.name, tab: "flds" }} />}
-          <SelectionCrumb />
           <CrumbLine steps={steps.map((s) => ({ id: s.uid, name: s.name }))} name={name} title={name} />
+          {group === "gpu" && owner && <AddButton unit={owner} />}
           <FullScreenButton />
         </div>
       </div>

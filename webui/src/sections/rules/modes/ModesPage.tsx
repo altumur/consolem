@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
+import { wallDate } from "../../../core/zone";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { Card, IconButton, PageHead } from "../parts";
@@ -26,7 +27,7 @@ export function ModesPage() {
   const [turning, setTurning] = useState<string | null | undefined>();
   const [fresh, setFresh] = useState("");
   const mode = modes.find((m) => m.id === current?.modeId);
-  const overlap = overlapOf(modes, schedules, groups, new Date(now));
+  const overlap = overlapOf(modes, schedules, groups, wallDate(now));
   const add = async () => {
     const label = t("rules.mode.new");
     const color = PALETTE.find((c) => !modes.some((m) => m.color === c)) ?? PALETTE[0] ?? null;

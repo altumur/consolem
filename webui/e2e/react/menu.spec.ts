@@ -14,7 +14,7 @@ test("меню строки: переименовать — правка ждё�
   await page.getByRole("menuitem", { name: "Переименовать" }).click();
   await page.keyboard.type("Обход");
   await page.keyboard.press("Enter");
-  await expect(row(page, /^Обход/).getByLabel("не применено")).toBeVisible();
+  await expect(row(page, /^Обход/).locator(".draft-chip")).toBeVisible();
 });
 
 test("удаление: ввод числа, отсчёт, отмена и удаление", async ({ page, openApp, stand }) => {

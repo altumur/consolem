@@ -24,24 +24,29 @@ export function Crumbs({ unit }: { unit: Unit }) {
   const { kinds } = useSystem();
   const steps = useCrumbs(unit);
   const title = useTitle(unit);
+  const peek = usePeek();
   if (steps.length) return <CrumbLine steps={steps} name={unit.name} title={title} />;
   const code = kinds.get(unit.kind)?.icon ?? unit.kind;
   const icon = kindIcon(code);
   return (
-    <h1 className="hd-ti">
-      <span className="hd-ic">
-        <span className={`ici ici-${code}`}>{icon && <Icon name={icon} />}</span>
-      </span>
-      {title}
-    </h1>
+    <>
+      {peek}
+      <h1 className="hd-ti">
+        <span className="hd-ic">
+          <span className={`ici ici-${code}`}>{icon && <Icon name={icon} />}</span>
+        </span>
+        {title}
+      </h1>
+    </>
   );
 }
 
 export function CrumbLine({ steps, name, title }: { steps: readonly Crumb[]; name: string; title: string }) {
   const t = useT();
+  const peek = usePeek();
   const open = useOpenCrumb();
   const labels = { path: t("card.crumbs"), more: t("card.crumbsMore") };
-  return <PathLine steps={steps} name={name} title={title} labels={labels} onOpen={open} />;
+  return <PathLine before={peek} steps={steps} name={name} title={title} labels={labels} onOpen={open} />;
 }
 
 function useOpenCrumb() {
@@ -51,7 +56,7 @@ function useOpenCrumb() {
 }
 
 /** Объект открыт поверх выборки: дорога назад к ней. */
-export function SelectionCrumb() {
+function usePeek() {
   const t = useT();
   const n = useSelection((s) => s.ids.size);
   const shown = useSelectionShown();

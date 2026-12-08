@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Fragment, useId, useState, type ReactNode } from "react";
 import { createUnits, patchUnit } from "../../../core/api/gen/contract";
+import { wallNow } from "../../../core/zone";
 import { pagePlace } from "../../../core/nav/rulesPage";
 import { rulesQuery } from "../../../core/rules";
 import { useScheduleParts } from "../../../core/scheduleParts";
@@ -76,7 +77,7 @@ function Schedule({ recording, editing }: { recording: Recording; editing: boole
           value={picked?.id ?? ""}
           onChange={(e) => {
             if (e.target.value !== NEW) setProp("recordScheduleId", e.target.value);
-            else setFirst(blankSchedule(t("rec.schedule.newName", { name: unit.name }), new Date()));
+            else setFirst(blankSchedule(t("rec.schedule.newName", { name: unit.name }), wallNow()));
           }}
         >
           {!picked && (

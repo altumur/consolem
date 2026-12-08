@@ -4,51 +4,74 @@ import { createStore } from "zustand/vanilla";
 import { getOperation } from "../api/gen/contract";
 import type { Operation } from "../api/gen/contract.schemas";
 
+/** Строка отчёта: что сделали с объектом. */
+export interface JobRow {
+  uid: string;
+  name: string;
+  /** Шаг словами: «Выключить» */
+  step: string;
+  /** Номер шага операции; у того, кто в неё не вошёл, его нет */
+  item?: number;
+  left?: { state: "skip" | "excl"; reason: string };
+}
 /** Операция, которую выполняет сервер. */
 export interface Job {
   title: string;
   operation: Operation;
-  /** Имена объектов шагов по uid */
-  names: ReadonlyMap<string, string>;
-}
-/** Объект, который в операцию не вошёл. */
-interface LeftOut {
-  name: string;
-  reason: string;
+  rows: readonly JobRow[];
 }
 interface Queue {
   job: Job | null;
-  /** По номеру операции */
-  leftOut: ReadonlyMap<string, readonly LeftOut[]>;
+  /** Открыто окно хода или отчёта */
+  open: boolean;
+  /** Чья строка «не применено» на карточке больше не нужна */
+  hushed: ReadonlySet<string>;
 }
-export const queue = createStore<Queue>(() => ({ job: null, leftOut: new Map() }));
+export const queue = createStore<Queue>(() => ({ job: null, open: false, hushed: new Set() }));
 export const useQueue = <T>(pick: (s: Queue) => T): T => useStore(queue, pick);
 
-/** Отчёт операции назовёт и тех, кто в неё не вошёл. */
-export function noteLeftOut(operationId: string, list: readonly LeftOut[]) {
-  if (list.length) queue.setState(({ leftOut }) => ({ leftOut: new Map(leftOut).set(operationId, list) }));
+export type RowState = "wait" | "run" | "ok" | "fail" | "cancel" | "skip" | "excl";
+export const itemOf = ({ operation }: Job, row: JobRow) => operation.items.find((i) => i.index === row.item);
+export const rowState = (job: Job, row: JobRow): RowState => row.left?.state ?? itemOf(job, row)?.state ?? "wait";
+/** Сколько строк в каждом состоянии. */
+export function tally(job: Job): Record<RowState, number> {
+  const out = { wait: 0, run: 0, ok: 0, fail: 0, cancel: 0, skip: 0, excl: 0 };
+  for (const row of job.rows) out[rowState(job, row)]++;
+  return out;
 }
+export const isDone = ({ operation }: Job) => operation.state === "done";
 
 const NOBODY: ReadonlySet<string> = new Set();
 /** Объекты, которые сейчас меняет операция. */
 export const busyOf = (job: Job | null): ReadonlySet<string> =>
-  job && job.operation.state !== "done" ? new Set(job.operation.items.map((i) => i.targetId)) : NOBODY;
+  job && !isDone(job) ? new Set(job.operation.items.map((i) => i.targetId)) : NOBODY;
 export function useBusy(): ReadonlySet<string> {
   const job = useQueue((s) => s.job);
   return useMemo(() => busyOf(job), [job]);
 }
 
+type Read = (id: string) => Promise<Operation>;
 /** Следить за операцией до конца. Мгновенная на экране не появляется. */
 export async function track(
   title: string,
   operation: Operation,
   names: ReadonlyMap<string, string> = new Map(),
   pause = 400,
-  read: (id: string) => Promise<Operation> = getOperation,
+  read: Read = getOperation,
 ): Promise<Operation> {
-  let op = operation;
-  const show = op.state !== "done";
-  if (show) queue.setState({ job: { title, operation: op, names } });
+  if (operation.state === "done") return operation;
+  const rows = operation.items.map(({ targetId, index }) => ({
+    uid: targetId,
+    name: names.get(targetId) ?? targetId,
+    step: title,
+    item: index,
+  }));
+  return showJob({ title, operation, rows }, pause, read);
+}
+/** Показать операцию и следить за ней до конца. */
+export async function showJob(job: Job, pause = 400, read: Read = getOperation): Promise<Operation> {
+  let op = job.operation;
+  queue.setState({ job, hushed: new Set() });
   // Обрыв связи операцию не прерывает: спрашиваем снова, но не бесконечно
   let misses = 0;
   while (op.state !== "done") {
@@ -60,11 +83,15 @@ export async function track(
       if (++misses > 5) throw e;
       continue;
     }
-    if (queue.getState().job?.operation.id === op.id) queue.setState({ job: { title, operation: op, names } });
+    if (queue.getState().job?.operation.id === op.id) queue.setState({ job: { ...job, operation: op } });
   }
   return op;
 }
 /** Убрать законченную операцию с экрана. */
 export function dismiss() {
-  queue.setState({ job: null, leftOut: new Map() });
+  queue.setState({ job: null, open: false });
+}
+/** Правки объекта сброшены: о неудаче карточка больше не говорит. */
+export function hush(uid: string) {
+  queue.setState((s) => ({ hushed: new Set([...s.hushed, uid]) }));
 }

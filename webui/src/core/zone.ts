@@ -26,5 +26,13 @@ export const inputMs = (text: string) => {
   const at = Date.parse(`${text}Z`);
   return Number.isNaN(at) ? at : fromWall(at);
 };
+/** Часы системы полями Date: getDate(), getHours(). */
+export const wallDate = (ms: number) => new Date(wallIso(ms));
+/** Часы системы сейчас. */
+export const wallNow = () => wallDate(Date.now());
+/** Обратно: когда на часах системы столько. */
+export const wallMs = (d: Date) => fromWall(d.getTime() - d.getTimezoneOffset() * 60_000);
+/** На сколько часы системы отстают от UTC, мс. */
+export const zoneOffset = (ms: number) => ms - wall(ms);
 /** Сегодня: «2026-12-08». */
 export const todayIso = () => localInput(Date.now()).slice(0, 10);

@@ -9,6 +9,8 @@ interface TreeState {
   pinned: Pinned;
   /** Номер просьбы показать открытый объект: сменился — его строка прокручивается в окно */
   wish: number;
+  /** Строка, по которой щёлкнули: ключи до неё. Объект бывает в дереве не раз */
+  picked: string | null;
 }
 const KEY = "consolem.treeOpen";
 const GROUP_KEY = "consolem.next.treeGroup";
@@ -37,6 +39,7 @@ export const treeState = createStore<TreeState>(() => ({
   groupOf: read(GROUP_KEY, isString),
   pinned: new Map(),
   wish: 0,
+  picked: null,
 }));
 
 export const isOpen = (ids: readonly string[] | undefined, id: string, byDefault: boolean) =>

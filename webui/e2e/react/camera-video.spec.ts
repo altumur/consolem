@@ -43,7 +43,7 @@ test("поток и камера: правка одним планом", async (
     .getByRole("dialog")
     .getByRole("button", { name: /Применить/ })
     .click();
-  await expect(page.getByText("Применено: 2 изменения")).toBeVisible();
+  await expect(page.getByText(/^Применено: .*: 2 изменения/)).toBeVisible();
   expect((await read(stand.url, SUB)).properties["fps"]).toBe(10);
   expect((await read(stand.url, CAMERA)).properties["streamsMode"]).toBe("console");
 });
@@ -63,7 +63,7 @@ test("маска приватности: прямоугольник на кад�
   await mask.getByRole("button", { name: "Добавить в план" }).click();
   await page.getByRole("button", { name: "Показать план (1)" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Применить (1)" }).click();
-  await expect(page.getByText("Применено: 1 изменение")).toBeVisible();
+  await expect(page.getByText(/^Применено: .*: 1 изменение/)).toBeVisible();
   const masks = (await read(stand.url, CAMERA)).properties["privacyMasks"] as { points: number[][] }[];
   expect(masks).toHaveLength(1);
   expect(masks[0]?.points).toHaveLength(4);
@@ -78,7 +78,7 @@ test("надпись на кадре: новая — в план", async ({ page
   await text.locator(".ot-inl").press("Enter");
   await page.getByRole("button", { name: "Показать план (1)" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Применить (1)" }).click();
-  await expect(page.getByText("Применено: 1 изменение")).toBeVisible();
+  await expect(page.getByText(/^Применено: .*: 1 изменение/)).toBeVisible();
   const list = (await read(stand.url, CAMERA)).properties["overlayTexts"] as { text: string }[];
   expect(list.map((x) => x.text)).toContain("Северный вход");
 });
@@ -96,7 +96,7 @@ test("настройки с устройства: окно «Сейчас — С
   await dialog.getByRole("button", { name: /Добавить в план/ }).click();
   await page.getByRole("button", { name: /Показать план/ }).click();
   await dialog.getByRole("button", { name: /Применить/ }).click();
-  await expect(page.getByText(/^Применено: \d+ изменени.$/)).toBeVisible();
+  await expect(page.getByText(/^Применено: .*: \d+ изменени./)).toBeVisible();
 });
 
 test("списки: детекторы ищут, периферию выключают, доступ объясняют", async ({ page, openApp }) => {

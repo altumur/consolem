@@ -17,7 +17,7 @@ export function rememberTab(kind: string, tab: Tab) {
 /** Вкладки формы по схеме пронумерованы по порядку: одну и ту же узнаём по подписи. */
 const same = (a: Tab) => (b: Tab) => (/^sf\d+$/.test(a.id) ? a.label === b.label : a.id === b.id);
 
-/** Вкладка объекта, который открывают: выбранная у его вида, usual, последняя выбранная, первая. «!» — usual важнее. */
+/** Вкладка объекта, который открывают: выбранная у его вида, usual, последняя выбранная, «gen», первая. «!» — usual важнее. */
 export function usualTab(kind: string, tabs: readonly Tab[], usual = ""): string | undefined {
   const { byKind, last } = memory.getState();
   const own = byKind.get(kind);
@@ -26,6 +26,7 @@ export function usualTab(kind: string, tabs: readonly Tab[], usual = ""): string
     (own && tabs.find(same(own))) ??
     tabs.find((t) => t.id === usual) ??
     (last && tabs.find(same(last))) ??
+    tabs.find((t) => t.id === "gen") ??
     tabs[0]
   )?.id;
 }

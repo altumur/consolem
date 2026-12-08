@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { ScheduleWrite } from "../../../core/api/gen/contract.schemas";
+import { wallNow } from "../../../core/zone";
 import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { useLists } from "../queries";
@@ -32,7 +33,7 @@ export function ScheduleSelect({ label, value, rule, onChange }: ScheduleSelectP
   ];
   const known = schedules.find((s) => s.id === value);
   const create = (own: boolean) => {
-    const blank = blankSchedule(t("rules.sch.newName"), new Date());
+    const blank = blankSchedule(t("rules.sch.newName"), wallNow());
     if (!own) {
       setCreating({ here: false, first: blank });
       return;

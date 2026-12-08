@@ -2,17 +2,50 @@ import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import type { Unit } from "../core/api/gen/contract.schemas";
 import { useT } from "../core/i18n/I18n";
+import { useProblemText } from "../core/i18n/useProblemText";
 import { isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
 import { pagePlace } from "../core/nav/rulesPage";
-import { useQueue } from "../core/ops/queue";
+import { isDone, itemOf, rowState, queue, useQueue } from "../core/ops/queue";
 import { rulesQuery } from "../core/rules";
 import { unitNode } from "../core/units/queries";
+import { useJob } from "../form/useJob";
 import { nodeStatus, type Fault } from "../tree/nodeStatus";
+import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 
 const FAULT_ICONS = { auth: "lock", conn: "unplug", drv: "cpu" } as const;
+
+/** Шаг этого объекта не применился: почему и что сделать. */
+function NotApplied({ uid }: { uid: string }) {
+  const t = useT();
+  const { can } = useSystem();
+  const problemText = useProblemText();
+  const { retry } = useJob();
+  const job = useQueue((s) => (s.hushed.has(uid) ? null : s.job));
+  if (!job || !isDone(job)) return null;
+  const failed = job.rows.filter((r) => r.uid === uid && rowState(job, r) === "fail");
+  const why = failed.map((r) => {
+    const { code, params } = itemOf(job, r) ?? {};
+    return problemText({ code: code ?? "", ...(params && { params }) }).replace(/[.\s]+$/, "");
+  });
+  if (!why.length) return null;
+  return (
+    <div className="nt bk-warn card-op-fail">
+      <Icon name="triangle-alert" />
+      <span className="card-op-fail-t">{t("note.notApplied", { text: [...new Set(why)].join("; ") })}</span>
+      {can("retryFailedOperation") && (
+        <Button small onClick={() => void retry(job)}>
+          {t("common.retry")}
+        </Button>
+      )}
+      <Button small onClick={() => queue.setState({ open: true })}>
+        {t("queue.report")}
+      </Button>
+    </div>
+  );
+}
 
 /** Над карточкой: что с объектом сейчас и что с этим делать. */
 export function StatusNotes({ unit, tab }: { unit: Unit; tab: string }) {
@@ -45,6 +78,7 @@ export function StatusNotes({ unit, tab }: { unit: Unit; tab: string }) {
           {t("note.busy")}
         </div>
       )}
+      <NotApplied uid={unit.uid} />
       {mark && mark !== "license" && (
         <FaultNote fault={mark}>
           {mark === "auth" && tab !== "gen" && (

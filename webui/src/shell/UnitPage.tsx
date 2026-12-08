@@ -1,8 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import type { Unit } from "../core/api/gen/contract.schemas";
 import { ApiError } from "../core/api/problem";
-import { dropDraft, useDrafts } from "../core/draft/drafts";
+import { useIsPending } from "../core/deletion/deletion";
 import { useT } from "../core/i18n/I18n";
 import { useProblemText } from "../core/i18n/useProblemText";
 import { useText } from "../core/i18n/useText";
@@ -15,7 +14,6 @@ import { SchemaCard, schemaTabs } from "../form/SchemaCard";
 import { asFields, entries } from "../form/schema";
 import { useChildList } from "../form/useChildren";
 import { useUnitSchema } from "../form/useUnitSchema";
-import { usePageInvalid } from "../subsystem/openPage";
 import { PageFailed } from "../subsystem/PageFailed";
 import { usePage } from "../subsystem/usePage";
 import { AddButton } from "../tree/AddButton";
@@ -26,12 +24,13 @@ import { StarButton, UnitMenu } from "../tree/UnitMenu";
 import { openTask } from "../tree/unitTasks";
 import { Button } from "../ui/Button";
 import { CardError } from "./CardError";
-import { Crumbs, SelectionCrumb, UpButton } from "./Crumbs";
+import { CardFoot } from "./CardFoot";
+import { Crumbs, UpButton } from "./Crumbs";
 import { cardFor } from "./cardFor";
 import { CARDS } from "./cards";
+import { DeleteNote } from "./DeleteNote";
 import { FullScreenButton } from "./fullScreen";
 import { AllParams, PageTab, useAllParams } from "./PageTab";
-import { PlanDialog } from "./PlanDialog";
 import { StatusNotes } from "./StatusNotes";
 import { STORAGE_CARDS } from "./storages/StoragePlace";
 
@@ -87,6 +86,9 @@ function UnitView({ unit }: { unit: Unit }) {
     (place.node && place.tab === undefined
       ? usualTab(all.on ? `all:${unit.kind}` : unit.kind, tabs, usual)
       : (tabs.find((x) => x.id === (place.node ? place.tab : "gen")) ?? tabs[0])?.id) ?? "gen";
+  const pending = useIsPending(unit.uid);
+  // Карточка поддетектора правит и свой детектор
+  const host = isOf(system, unit.kind, "vms.subdetector/1") && unit.parentId ? unit.parentId : unit.uid;
   const onPage = paged && tab === "gen";
   const Card = card?.Card;
   const HeadActions = card?.HeadActions;
@@ -95,7 +97,6 @@ function UnitView({ unit }: { unit: Unit }) {
       <div className="hd">
         <div className="hd-act">
           <UpButton unit={unit} />
-          <SelectionCrumb />
           <Crumbs unit={unit} />
           <AddButton unit={unit} />
           {HeadActions ? (
@@ -130,7 +131,8 @@ function UnitView({ unit }: { unit: Unit }) {
           </div>
         )}
       </div>
-      <div className="sc">
+      <DeleteNote uid={unit.uid} />
+      <div className={pending ? "sc pend-ro" : "sc"} inert={pending}>
         <StatusNotes unit={unit} tab={tab} />
         {page.failed !== null && (
           <PageFailed
@@ -149,7 +151,7 @@ function UnitView({ unit }: { unit: Unit }) {
           </CardError>
         )}
       </div>
-      <CardFoot uid={unit.uid} />
+      {!pending && <CardFoot uid={host} />}
     </>
   );
 }
@@ -163,52 +165,4 @@ function useUsualTab({ kind }: Unit): string | undefined {
   if (slice === "arch") return is("vms.archive/1") ? "!arch" : is("vms.camera/1") ? "!rec" : "!stor";
   if (is("core.domain/1") && group === "folder") return "flds";
   return undefined;
-}
-
-function CardFoot({ uid }: { uid: string }) {
-  const t = useT();
-  const all = useDrafts((s) => s.drafts);
-  const steps = useDrafts((s) => s.steps);
-  const invalid = usePageInvalid();
-  const [open, setOpen] = useState(false);
-  const own = (all[uid]?.edits.length ?? 0) + (steps[uid]?.length ?? 0);
-  const total = Object.values(all).reduce((sum, d) => sum + d.edits.length, 0) + Object.values(steps).flat().length;
-  if (!total) return null;
-  return (
-    <div className="main-actions bk-foot card-foot" id="cardFoot">
-      <span className="sub bk-foot-text">
-        {t("card.unapplied", { n: own })}
-        {total > own && ` (${t("card.unappliedOther", { n: total - own })})`}
-      </span>
-      {invalid && <span className="sub">{t("page.invalid")}</span>}
-      <span className="tfoot-gap" />
-      {own > 0 && (
-        <Button
-          small
-          onClick={() => {
-            dropDraft(uid);
-          }}
-        >
-          {t("common.reset")}
-        </Button>
-      )}
-      <Button
-        small
-        primary
-        disabled={invalid}
-        onClick={() => {
-          setOpen(true);
-        }}
-      >
-        {t("card.showPlan", { n: total })}
-      </Button>
-      {open && (
-        <PlanDialog
-          onClose={() => {
-            setOpen(false);
-          }}
-        />
-      )}
-    </div>
-  );
 }

@@ -1,4 +1,5 @@
 import { useIntl } from "react-intl";
+import { wallDate, wallMs } from "../../../core/zone";
 
 /** Время словами: везде 24 часа. */
 export function useTime() {
@@ -19,6 +20,6 @@ export function useTime() {
 }
 
 export function dayStart(ms: number, shift = 0): number {
-  const d = new Date(ms);
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + shift).getTime();
+  const d = wallDate(ms);
+  return wallMs(new Date(d.getFullYear(), d.getMonth(), d.getDate() + shift));
 }

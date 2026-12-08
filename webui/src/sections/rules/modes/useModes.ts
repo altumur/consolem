@@ -3,6 +3,7 @@ import { putModes, setModeCurrent } from "../../../core/api/gen/contract";
 import type { ModeCurrent, ObjectMode } from "../../../core/api/gen/contract.schemas";
 import { ifMatch } from "../../../core/api/request";
 import { useT } from "../../../core/i18n/I18n";
+import { wallDate } from "../../../core/zone";
 import { toast } from "../../../ui/toasts";
 import { modesQuery, useAct, useLists } from "../queries";
 import { isActive } from "../schedule/math";
@@ -26,7 +27,7 @@ export function useModes() {
   const bySchedule = (at: Date) =>
     modes.find((m) => {
       const s = schedules.find((x) => x.id === m.scheduleId);
-      return s && isActive(s, groups, at);
+      return s && isActive(s, groups, wallDate(at.getTime()));
     });
   const offRules = (m: ObjectMode | undefined) =>
     m ? rules.filter((r) => m.off?.all || m.off?.ruleIds.includes(r.id)) : [];

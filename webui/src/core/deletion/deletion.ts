@@ -17,6 +17,8 @@ export const deletions = createStore<{ list: readonly Pending[] }>(() => ({ list
 export const useDeletions = () => useStore(deletions, (s) => s.list);
 /** Объект ждёт удаления: менять его нельзя. */
 export const usePending = (uid: string) => useStore(deletions, (s) => s.list.find((p) => p.ids.includes(uid)));
+/** То же без отсчёта: карточка не перерисовывается на каждый его шаг. */
+export const useIsPending = (uid: string) => useStore(deletions, (s) => s.list.some((p) => p.ids.includes(uid)));
 
 export function scheduleDelete(ids: readonly string[], label: string, commit: () => void) {
   const totalMs = ids.length > FEW ? 15_000 : 10_000;

@@ -59,7 +59,7 @@ export function Head({ units, tabs, tab, onTab, switched, foldered, onEnable, on
           {domain?.name ?? t("rail.allDomains")}
         </button>
         <span className="cr-sep">/</span>
-        <span className="cr-cur">{t("bulk.crumb")}</span>
+        <span className="cr-cur">{t("bulk.selection")}</span>
       </div>
       <div className="hd-act">
         <h1 className="hd-ti" style={{ marginInlineEnd: "auto" }}>

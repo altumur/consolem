@@ -6,6 +6,7 @@ import { ifMatch } from "../../../core/api/request";
 import { scheduleDelete, usePending } from "../../../core/deletion/deletion";
 import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
+import { todayIso, wallDate } from "../../../core/zone";
 import { Button } from "../../../ui/Button";
 import { Confirm } from "../../../ui/Confirm";
 import { Icon } from "../../../ui/Icon";
@@ -15,7 +16,7 @@ import { dayGroupsQuery, useAct, useLists } from "../queries";
 import { useNow } from "../../../core/now";
 import { usePage, useView } from "../view";
 import { GroupRule } from "./GroupRule";
-import { iso, nextDays } from "./math";
+import { nextDays } from "./math";
 import { useScheduleText } from "./useScheduleText";
 
 const KEYS = ["dayGroups", "schedules", "modeCurrent", "rules"];
@@ -29,7 +30,7 @@ export function DaysPage() {
   const act = useAct();
   const [fresh, setFresh] = useState("");
   const add = async () => {
-    const rules: DayGroupWrite["rules"] = [{ type: "range", from: iso(new Date()), to: "", yearly: false }];
+    const rules: DayGroupWrite["rules"] = [{ type: "range", from: todayIso(), to: "", yearly: false }];
     const res = await act(KEYS, () => createDayGroup({ name: t("rules.days.new"), rules }));
     if (!res) return;
     const { id, version, name } = res.value;
@@ -151,7 +152,7 @@ function GroupCard({ group: g, fresh }: { group: DayGroup; fresh: boolean }) {
         {!g.rules.length && <p className="sub">{t("rules.days.noDates")}</p>}
         {editable && (
           <div className="rl-foot">
-            <Button small onClick={() => add({ type: "range", from: iso(new Date()), to: "", yearly: false })}>
+            <Button small onClick={() => add({ type: "range", from: todayIso(), to: "", yearly: false })}>
               <Icon name="plus" />
               {t("rules.days.addRange")}
             </Button>
@@ -162,7 +163,7 @@ function GroupCard({ group: g, fresh }: { group: DayGroup; fresh: boolean }) {
           </div>
         )}
         <p className="sub">
-          {t("rules.days.next", { list: nextDays(g, 5, new Date(now)).map(text.shortDate).join(", ") || "—" })}
+          {t("rules.days.next", { list: nextDays(g, 5, wallDate(now)).map(text.shortDate).join(", ") || "—" })}
         </p>
         <p className="sub">
           {t(uses.length ? "rules.days.uses" : "rules.days.noUses")}

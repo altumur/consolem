@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { ObjectMode } from "../../../core/api/gen/contract.schemas";
+import { wallNow } from "../../../core/zone";
 import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { blankSchedule } from "../../../core/schedules";
@@ -73,7 +74,7 @@ export function ModeSchedule({ mode: m, disabled }: { mode: ObjectMode; disabled
       {dialog === "new" && (
         <ScheduleDialog
           schedule={null}
-          first={blankSchedule(m.name, new Date())}
+          first={blankSchedule(m.name, wallNow())}
           onSaved={(s) => set(s.id, `«${s.name}»`)}
           onClose={() => setDialog(null)}
         />

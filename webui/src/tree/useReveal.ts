@@ -72,9 +72,11 @@ function viewsFrom({ slices, layouts, kinds }: System, slice: SliceId, group: Gr
 function isLaidOut(system: System, chain: readonly Pick<TreePathStep, "kind">[], layout: string): boolean {
   const top = chain.find(({ kind }) => !isOf(system, kind, "core.domain/1") && !isOf(system, kind, "core.folder/1"));
   if (!top) return true;
-  // «Хранилища»: внутри сервера — только они
-  if (layout === "archives" && isOf(system, top.kind, "vms.server/1"))
-    return chain.slice(chain.indexOf(top) + 1).every((s) => isOf(system, s.kind, "vms.archive/1"));
+  // «Хранилища»: камеры консоль там к пути не ведёт
+  if (layout === "archives")
+    return chain
+      .slice(chain.indexOf(top))
+      .every((s) => ["vms.server/1", "vms.archive/1", "vms.volume/1"].some((p) => isOf(system, s.kind, p)));
   if (layout === "folders") return !["vms.server/1", "vms.archive/1"].some((p) => isOf(system, top.kind, p));
   return layout !== "servers" || !isOf(system, top.kind, "vms.archive/1");
 }

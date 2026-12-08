@@ -4,6 +4,7 @@ import { usePending } from "../../../core/deletion/deletion";
 import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { nav } from "../../../core/nav/nav";
+import { wallDate, wallNow } from "../../../core/zone";
 import { Button } from "../../../ui/Button";
 import { ButtonChevron } from "../../../ui/Chevron";
 import { Icon } from "../../../ui/Icon";
@@ -35,9 +36,9 @@ export function SchedulePage({ schedule }: { schedule: Schedule | null }) {
   const { groups, rules, schedules } = useLists();
   const { open } = usePage();
   const write = useSaveSchedule();
-  const now = new Date(useNow(30_000));
+  const now = wallDate(useNow(30_000));
   const pending = usePending(schedule?.id ?? "");
-  const [first] = useState(() => (schedule ? writeOf(schedule) : blankSchedule(t("rules.sch.newName"), new Date())));
+  const [first] = useState(() => (schedule ? writeOf(schedule) : blankSchedule(t("rules.sch.newName"), wallNow())));
   const { draft, base, setBase, dirty } = useScheduleDraft(schedule, first);
   const s = draft.value;
   const builtin = schedule?.builtin ?? false;
@@ -79,7 +80,7 @@ export function SchedulePage({ schedule }: { schedule: Schedule | null }) {
       Array.from(from.name)
         .slice(0, NAME_MAX - suffix.length)
         .join("") + suffix;
-    const blank = blankSchedule(name, new Date());
+    const blank = blankSchedule(name, wallNow());
     const body = !from.builtin
       ? { ...writeOf(from), name, owner: null }
       : from.kind === "never"

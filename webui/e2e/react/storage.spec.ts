@@ -114,7 +114,7 @@ test("срез «Хранилища»: таблица домена, отбор �
   await page.getByPlaceholder("Имя, сервер или диск…").fill("КПП");
   await expect(rows).toHaveCount(1);
   await rows.first().getByText("Хранилище — КПП").click();
-  await expect(page.getByRole("tab", { name: "Устройства" }).or(page.locator(".lan-tbl")).first()).toBeVisible();
+  await expect(page.getByLabel("Имя", { exact: true })).toHaveValue("Хранилище — КПП");
 });
 
 test("встроенные хранилища домена: отбор по состоянию", async ({ page, openApp }) => {

@@ -1,3 +1,5 @@
+import { zoneOffset } from "../../../core/zone";
+
 const SEC = 1000;
 const MIN = 60 * SEC;
 export const HOUR = 60 * MIN;
@@ -31,7 +33,7 @@ interface Tick {
 }
 
 /** Деления шкалы по местному времени. */
-export function ticksOf(from: number, to: number, offset = new Date(from).getTimezoneOffset() * MIN): Tick[] {
+export function ticksOf(from: number, to: number, offset = zoneOffset(from)): Tick[] {
   const [step, parts] = STEPS.find(([s]) => (to - from) / s <= MAX_LABELS) ?? LAST;
   const minor = step / parts;
   const out: Tick[] = [];
