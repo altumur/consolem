@@ -15,15 +15,16 @@ import type { Unit } from "../core/api/gen/contract.schemas";
 import { editUnit } from "../core/draft/drafts";
 import { canRename } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
+import { groupPlace } from "../core/units/group";
 import { unitQuery } from "../core/units/queries";
 import { AddDialog } from "../form/AddDialog";
 import { ContextMenu } from "../ui/ContextMenu";
 import { useT } from "../core/i18n/I18n";
 import { useNav } from "../core/nav/nav";
 import { useWatch } from "../core/units/Live";
-import { DeleteDialog } from "./DeleteDialog";
 import { Favorites } from "./Favorites";
 import { FolderDialog, type FolderTask } from "./FolderDialog";
+import { RemoveDialog } from "./RemoveDialog";
 import { useCutPaste, useRowMenu } from "./rowMenu";
 import { SelectionBar } from "./SelectionBar";
 import type { MoreRow, NodeRow, Row } from "./rows";
@@ -93,7 +94,7 @@ export function Tree({ note }: { note?: ReactNode }) {
 
   const watched = useMemo(() => {
     const open = rows.flatMap((r) => (r.type === "node" && r.open ? [r.node.id] : []));
-    return selected ? [selected, ...open] : open;
+    return selected && !groupPlace(selected) ? [selected, ...open] : open;
   }, [rows, selected]);
   useWatch(watched);
 
@@ -120,7 +121,7 @@ export function Tree({ note }: { note?: ReactNode }) {
       else if (e.shiftKey) selectRange(rows, row, current?.key ?? null);
       else if (e.ctrlKey || e.metaKey) toggle(row);
       else if (row.key === current?.key && row.expandable) flip(row);
-      else if (!row.node.group) pick(row);
+      else if (!row.node.group || groupPlace(row.node.id)) pick(row);
       else flip(row);
     },
     [flip, pick, rows, current],
@@ -269,7 +270,7 @@ export function Tree({ note }: { note?: ReactNode }) {
       />
       <Favorites />
       <SelectionBar />
-      {removing && <DeleteDialog ids={removing} onClose={() => setRemoving(null)} />}
+      {removing && <RemoveDialog ids={removing} onClose={() => setRemoving(null)} />}
       {foldering && <FolderDialog task={foldering} onClose={() => setFoldering(null)} />}
       {adding && (
         <AddDialog

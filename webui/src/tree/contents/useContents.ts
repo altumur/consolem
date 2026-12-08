@@ -1,0 +1,119 @@
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { getTreeChildren, listUnits } from "../../core/api/gen/contract";
+import type { ListUnitsParams, TreeNode } from "../../core/api/gen/contract.schemas";
+import { useText } from "../../core/i18n/useText";
+import { isOf } from "../../core/kinds/abilities";
+import type { System } from "../../core/kinds/system";
+import { useSystem } from "../../core/kinds/SystemProvider";
+import { branchQuery, unitNode } from "../../core/units/queries";
+import { useNames } from "../../form/RefField";
+import { itemOf, type Item } from "./items";
+
+/** Откуда строки: папка или корень домена; «Без папки»; отбор объектов. */
+export type Source =
+  | { type: "folder"; id: string; nested: boolean; domainId?: string }
+  | { type: "nofolder"; domainId: string }
+  | { type: "units"; params: ListUnitsParams };
+
+const PAGE = 200;
+interface Found {
+  node: TreeNode;
+  at: string | null;
+}
+interface Todo {
+  /** Ветки, которые ещё не прочитаны */
+  branches: { id: string; cursor?: string }[];
+  domainId?: string | undefined;
+}
+
+/** Содержимое страницами; дальше — по «Показать ещё». */
+export function useContents(source: Source) {
+  const system = useSystem();
+  const text = useText();
+  const isFolder = (kind: string) => isOf(system, kind, "core.folder/1");
+  const branch = source.type !== "folder" ? "" : source.id;
+  const nested = source.type === "folder" && source.nested;
+  const units = unitsOf(source);
+  const direct = useInfiniteQuery({ ...branchQuery({ layout: "folders", id: branch }), enabled: !nested && !units });
+  const deep = useInfiniteQuery({
+    queryKey: ["units", "nested", branch],
+    enabled: nested,
+    staleTime: 0,
+    initialPageParam: {
+      branches: [{ id: branch }],
+      domainId: source.type === "folder" ? source.domainId : undefined,
+    },
+    queryFn: ({ pageParam }) => readNested(system, pageParam),
+    getNextPageParam: (page) => page.next,
+  });
+  const listed = useInfiniteQuery({
+    queryKey: ["units", "contents", units],
+    enabled: !!units,
+    staleTime: 0,
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) => listUnits({ ...units, limit: PAGE, ...(pageParam !== null && { cursor: pageParam }) }),
+    getNextPageParam: (page) => page.nextCursor ?? null,
+  });
+  const read = nested ? deep : units ? listed : direct;
+  const found: Found[] | undefined = nested
+    ? uniq(deep.data?.pages.flatMap((p) => p.found))
+    : units
+      ? listed.data?.pages.flatMap((p) => p.items.map((u) => ({ node: unitNode(u), at: null })))
+      : direct.data?.pages.flatMap((p) => p.items.map((node) => ({ node, at: branch })));
+  const shown = found?.filter(({ node }) => source.type === "units" || !isService(system, node.kind));
+  const servers = [...new Set(shown?.map(({ node }) => node.unit?.brief?.["serverId"]))].filter(
+    (id) => typeof id === "string",
+  );
+  const serverNames = useNames(servers.slice(0, system.limits.idsMax));
+  const items = shown?.map(({ node, at }): Item => {
+    const kind = system.kinds.get(node.kind);
+    return itemOf({ ...node, implements: node.implements ?? kind?.implements ?? [] }, isFolder(node.kind), at, {
+      kind: () => text(kind?.label) || node.kind,
+      server: (uid) => serverNames.get(uid) ?? "",
+    });
+  });
+  return {
+    items,
+    error: read.error,
+    retry: () => void read.refetch(),
+    more: read.hasNextPage ? () => void read.fetchNextPage() : null,
+    busy: read.isFetchingNextPage,
+  };
+}
+
+function unitsOf(source: Source): ListUnitsParams | null {
+  if (source.type === "units") return source.params;
+  return source.type === "nofolder" ? { domainId: source.domainId, noFolder: true } : null;
+}
+// Службы — в своей группе, а не в «Без папки»
+const isService = ({ kinds }: System, kind: string) =>
+  kinds.get(kind)?.["x-ui-category"]?.some((c) => (c.view as string | undefined) === "sys") === true;
+
+/** Объект в двух папках — одна строка. */
+const uniq = (found: Found[] | undefined) =>
+  found && [...new Map(found.toReversed().map((f) => [f.node.id, f])).values()].toReversed();
+
+/** Устройства папки со всеми вложенными: ветка за веткой, пока не наберётся страница. */
+async function readNested(system: System, { branches, domainId }: Todo) {
+  const found: Found[] = [];
+  const left = [...branches];
+  for (let next = left.shift(); next; next = left.shift()) {
+    const { id, cursor } = next;
+    const page = await getTreeChildren({ layout: "folders", parentId: id, limit: PAGE, ...(cursor && { cursor }) });
+    if (page.nextCursor) left.unshift({ id, cursor: page.nextCursor });
+    for (const node of page.items)
+      if (isOf(system, node.kind, "core.folder/1")) left.push({ id: node.id });
+      else found.push({ node, at: id });
+    if (found.length >= PAGE) break;
+  }
+  if (left.length) return { found, next: { branches: left, domainId } };
+  if (domainId === undefined) return { found, next: null };
+  // У домена — ещё объекты без папки
+  let cursor: string | undefined;
+  do {
+    const page = await listUnits({ domainId, noFolder: true, limit: 1000, ...(cursor && { cursor }) });
+    found.push(...page.items.map((u) => ({ node: unitNode(u), at: null })));
+    cursor = page.nextCursor;
+  } while (cursor);
+  return { found, next: null };
+}

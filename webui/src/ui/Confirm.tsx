@@ -12,12 +12,24 @@ interface Props {
   danger?: boolean;
   /** Сколько объектов удалят: число надо ввести */
   count?: number;
+  /** Подпись поля, если число не объектов */
+  countText?: string;
   onConfirm: () => void;
   onClose: () => void;
   children: ReactNode;
 }
 /** Вопрос перед действием. */
-export function Confirm({ asker, title, action, danger = false, count, onConfirm, onClose, children }: Props) {
+export function Confirm({
+  asker,
+  title,
+  action,
+  danger = false,
+  count,
+  countText,
+  onConfirm,
+  onClose,
+  children,
+}: Props) {
   const t = useT();
   const [typed, setTyped] = useState("");
   const cancel = useRef<HTMLButtonElement>(null);
@@ -51,7 +63,7 @@ export function Confirm({ asker, title, action, danger = false, count, onConfirm
       {children}
       {count !== undefined && (
         <label style={{ display: "block", marginBlockStart: 12 }}>
-          {t("ui.typeCount", { n: count })}
+          {countText ?? t("ui.typeCount", { n: count })}
           <input
             type="text"
             inputMode="numeric"

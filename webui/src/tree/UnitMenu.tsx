@@ -2,15 +2,15 @@ import { useState } from "react";
 import type { Unit } from "../core/api/gen/contract.schemas";
 import { toggleFavorite, useFavorites } from "../core/favorites";
 import { useT } from "../core/i18n/I18n";
-import { canDelete, inFolders, isMovableFolder } from "../core/kinds/abilities";
+import { inFolders, isMovableFolder } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { Button } from "../ui/Button";
 import { ButtonChevron } from "../ui/Chevron";
 import { Icon } from "../ui/Icon";
 import { Menu, type MenuEntry } from "../ui/Menu";
-import { DeleteDialog } from "./DeleteDialog";
 import { FolderDialog, type FolderTask } from "./FolderDialog";
-import { useLinkItems } from "./rowMenu";
+import { RemoveDialog } from "./RemoveDialog";
+import { useLinkItems, useRemoveLabel } from "./rowMenu";
 import { useTreeView } from "./useTree";
 
 /** «Ещё» в шапке карточки. */
@@ -20,16 +20,18 @@ export function UnitMenu({ unit, extra = [] }: { unit: Unit; extra?: MenuEntry[]
   const links = useLinkItems(unit.uid);
   const [task, setTask] = useState<FolderTask | null>(null);
   const [removing, setRemoving] = useState(false);
+  const removeLabel = useRemoveLabel();
   const ids = [unit.uid];
   const foldered = inFolders(system, unit.kind) && unit.domainId;
   const items: MenuEntry[] = [...links, ...extra];
   if (foldered || isMovableFolder(system, unit.kind))
     items.push({ id: "move", label: t("tree.menu.move"), onPick: () => setTask({ ids, how: "move" }) });
   if (foldered) items.push({ id: "add", label: t("tree.menu.addTo"), onPick: () => setTask({ ids, how: "add" }) });
-  if (canDelete(system, unit.kind))
+  const removal = removeLabel(unit.kind, unit.properties["allocated"] !== false);
+  if (removal)
     items.push(
       { id: "gap", gap: true },
-      { id: "delete", label: t("tree.menu.delete"), danger: true, onPick: () => setRemoving(true) },
+      { id: "delete", label: removal, danger: true, onPick: () => setRemoving(true) },
     );
   return (
     <>
@@ -43,7 +45,7 @@ export function UnitMenu({ unit, extra = [] }: { unit: Unit; extra?: MenuEntry[]
         items={items}
       />
       {task && <FolderDialog task={task} onClose={() => setTask(null)} />}
-      {removing && <DeleteDialog ids={ids} onClose={() => setRemoving(false)} />}
+      {removing && <RemoveDialog ids={ids} onClose={() => setRemoving(false)} />}
     </>
   );
 }

@@ -3,7 +3,15 @@ import { createStore } from "zustand/vanilla";
 import { useStore } from "zustand";
 import { toggleFavorite, useFavorites } from "../core/favorites";
 import { useT } from "../core/i18n/I18n";
-import { canDelete, canRename, inFolders, isMovableFolder, isOf } from "../core/kinds/abilities";
+import {
+  canDelete,
+  canDeleteDomain,
+  canExclude,
+  canRename,
+  inFolders,
+  isMovableFolder,
+  isOf,
+} from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { nodeLink } from "../core/nav/link";
 import { useNav } from "../core/nav/nav";
@@ -76,6 +84,17 @@ export function useLinkItems(uid: string): MenuEntry[] {
   return useLinks(useTreeView())(uid);
 }
 
+/** Как называется удаление объекта; null — его нельзя убрать. */
+export function useRemoveLabel() {
+  const t = useT();
+  const system = useSystem();
+  return (kind: string, allocated = true): string | null => {
+    if (canExclude(system, kind)) return allocated ? t("server.exclude.menu") : null;
+    if (canDeleteDomain(system, kind)) return t("domain.delete");
+    return canDelete(system, kind) ? t("tree.menu.delete") : null;
+  };
+}
+
 /** Меню строки. Отмечено несколько — действия над всеми. */
 export function useRowMenu({ slice, group }: ReturnType<typeof useTreeView>, act: RowActions) {
   const t = useT();
@@ -86,6 +105,7 @@ export function useRowMenu({ slice, group }: ReturnType<typeof useTreeView>, act
   const place = useNav((s) => s.place);
   const clip = useCutPaste();
   const links = useLinks({ slice, group });
+  const removeLabel = useRemoveLabel();
 
   return (row: NodeRow): MenuEntry[] => {
     const { id, name, kind, unit } = row.node;
@@ -101,6 +121,7 @@ export function useRowMenu({ slice, group }: ReturnType<typeof useTreeView>, act
         [{ ...item("delete", t("tree.menu.deleteMany", { n: ids.length }), () => act.remove(ids)), danger: true }],
       );
     }
+    const removal = removeLabel(kind, row.node.parentId?.startsWith("unalloc:") !== true);
     const starred = favorites.some((f) => f.id === id);
     const foldered = inFolders(system, kind) && (unit?.domainId ?? null) !== null;
     return groups(
@@ -121,9 +142,7 @@ export function useRowMenu({ slice, group }: ReturnType<typeof useTreeView>, act
           : []),
         item("favorite", t(starred ? "tree.menu.unstar" : "tree.menu.star"), () => toggleFavorite({ id, name, slice })),
       ],
-      canDelete(system, kind)
-        ? [{ ...item("delete", t("tree.menu.delete"), () => act.remove([id]), "Delete"), danger: true }]
-        : [],
+      removal ? [{ ...item("delete", removal, () => act.remove([id]), "Delete"), danger: true }] : [],
     );
   };
 }
