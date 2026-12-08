@@ -87,6 +87,7 @@ test("выборка: имена по шаблону, CSV, удаление с �
   await more.click();
   await page.getByRole("menuitem", { name: "Экспорт выборки в CSV (12)" }).click();
   expect((await file).suggestedFilename()).toBe("vyborka-12.csv");
+  await expect(page.getByText("CSV: 12 строк")).toBeVisible();
   await more.click();
   await page.getByRole("menuitem", { name: "Удалить… (12)" }).click();
   const dialog = page.getByRole("dialog");

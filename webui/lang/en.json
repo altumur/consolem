@@ -2036,6 +2036,7 @@
   "bulk.crumb": "Selection ({n})",
   "bulk.crumbHint": "Return to the selection. The console has kept it",
   "bulk.csv.archive": "Archive",
+  "bulk.csv.done": "CSV: {n, plural, one {# row} other {# rows}}",
   "bulk.csv.enabled": "Enabled",
   "bulk.csv.file": "selection",
   "bulk.csv.ip": "IP",

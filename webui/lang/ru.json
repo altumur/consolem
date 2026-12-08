@@ -2036,6 +2036,7 @@
   "bulk.crumb": "Выборка ({n})",
   "bulk.crumbHint": "Вернуться к выборке. Консоль сохранила выборку",
   "bulk.csv.archive": "Архив",
+  "bulk.csv.done": "CSV: {n, plural, one {# строка} few {# строки} many {# строк} other {# строки}}",
   "bulk.csv.enabled": "Включено",
   "bulk.csv.file": "vyborka",
   "bulk.csv.ip": "IP",
