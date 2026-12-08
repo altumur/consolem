@@ -36,6 +36,7 @@ import { unitsQuery } from "../core/units/lists";
 import { canAddFolder } from "./contents/NewFolderRow";
 import { canCopySettings, isHand } from "./handKinds";
 import { menuGroups, menuItem } from "./menuItems";
+import { movesToCamera } from "./moveToCamera";
 import { useCutPaste } from "./cutPaste";
 import { canAddServers, openAddServers } from "./servers/openAddServers";
 import { rowsInside } from "./marks";
@@ -87,6 +88,11 @@ export function useUnitMenu() {
       if (place.node !== id) open();
       askCard(id, what);
     };
+    // Действию нужен объект на экране: сначала открыть его
+    const act = (run: () => unknown) => () => {
+      if (place.node !== id) open();
+      run();
+    };
     const plus = { icon: "plus" } as const;
     const danger = { danger: true } as const;
 
@@ -106,7 +112,13 @@ export function useUnitMenu() {
       () => toggleFavorite({ id, name, slice }),
       { icon: "star" },
     );
-    const remove = (label: string) => menuItem("delete", label, () => openTask({ do: "remove", ids: [id] }), danger);
+    const remove = (label: string) =>
+      menuItem(
+        "delete",
+        label,
+        act(() => openTask({ do: "remove", ids: [id] })),
+        danger,
+      );
     const addDetectors = menuItem(
       "detectors",
       t("tree.menu.addDetectors"),
@@ -222,23 +234,51 @@ export function useUnitMenu() {
       read((unit) => openTask({ do: "add", parent: unit, kinds }), parent);
     const volumes = [...system.kinds.keys()].filter((k) => isOf(system, k, "vms.volume/1"));
     const add: MenuEntry[] = [
-      ...(devices ? [menuItem("devices", t("addto.devices"), () => openAddWizard(devices), plus)] : []),
+      ...(devices
+        ? [
+            menuItem(
+              "devices",
+              t("addto.devices"),
+              act(() => openAddWizard(devices)),
+              plus,
+            ),
+          ]
+        : []),
       ...(archive && volumes.some((k) => hasAbility(system, k, "create"))
-        ? [menuItem("volume", t("tree.menu.addVolume"), () => addTo(volumes, id), plus)]
+        ? [
+            menuItem(
+              "volume",
+              t("tree.menu.addVolume"),
+              act(() => addTo(volumes, id)),
+              plus,
+            ),
+          ]
         : []),
       ...(domain && canAddServers(system)
         ? [
-            menuItem("servers", t("addto.serversMenu"), () => openAddServers(id), {
-              ...plus,
-              hint: serversReason(id) ?? undefined,
-            }),
+            menuItem(
+              "servers",
+              t("addto.serversMenu"),
+              act(() => openAddServers(id)),
+              {
+                ...plus,
+                hint: serversReason(id) ?? undefined,
+              },
+            ),
           ]
         : []),
       ...(domain && canAddFolder(system)
         ? [menuItem("newFolder", t("tree.menu.newFolder"), () => void newFolder(null, id), plus)]
         : []),
       ...(server && !free && services
-        ? [menuItem("service", t("tree.menu.addService"), () => addTo(services, id), plus)]
+        ? [
+            menuItem(
+              "service",
+              t("tree.menu.addService"),
+              act(() => addTo(services, id)),
+              plus,
+            ),
+          ]
         : []),
       ...(domain || archive || (server && !free) ? newArchive : []),
       ...(folder && canAddFolder(system) && domainId
@@ -255,11 +295,24 @@ export function useUnitMenu() {
           ]
         : []),
       ...(acsKinds && domainId && (camera || ["acfa", "acfa_lock", "ipsrv"].includes(kind))
-        ? [menuItem("acs", t("tree.menu.addAcs"), () => addTo(acsKinds, domainId), plus)]
+        ? [
+            menuItem(
+              "acs",
+              t("tree.menu.addAcs"),
+              act(() => addTo(acsKinds, domainId)),
+              plus,
+            ),
+          ]
         : []),
       ...(camera && takesDetectors(system, kind) ? [addDetectors] : []),
     ];
 
+    const above = rows.find((r) => r.type === "node" && r.node.id === target.parentId);
+    const parentKind =
+      target.parentId === null
+        ? undefined
+        : (client.getQueryData<Unit>(unitKey(target.parentId))?.kind ??
+          (above?.type === "node" ? above.node.kind : undefined));
     const foldered = inFolders(system, kind) && domainId !== null;
     const toFolder = (how: "move" | "add", label: string) =>
       menuItem(how, label, () => openTask({ do: "folder", task: { ids: [id], how } }), { icon: "folder" });
@@ -289,11 +342,32 @@ export function useUnitMenu() {
           ]
         : []),
       ...(foldered ? [toFolder("move", t("tree.menu.move")), toFolder("add", t("tree.menu.addTo"))] : []),
+      ...(movesToCamera(system, kind, parentKind)
+        ? [
+            menuItem("camera", t("tree.menu.toCamera"), () => read((unit) => openTask({ do: "camera", unit })), {
+              icon: "move",
+            }),
+          ]
+        : []),
       ...(named && !free
-        ? [menuItem("rename", t("tree.menu.rename"), () => renameInTree({ id, field: "name" }), { why })]
+        ? [
+            menuItem(
+              "rename",
+              t("tree.menu.rename"),
+              act(() => renameInTree({ id, field: "name" })),
+              { why },
+            ),
+          ]
         : []),
       ...(named && !free && !domain && !server && !folder && !archive
-        ? [menuItem("short", t("tree.menu.renameShort"), () => renameInTree({ id, field: "short" }), { why: whyShort })]
+        ? [
+            menuItem(
+              "short",
+              t("tree.menu.renameShort"),
+              act(() => renameInTree({ id, field: "short" })),
+              { why: whyShort },
+            ),
+          ]
         : []),
       ...(canCopySettings(system, kind) && system.can("createOperation")
         ? [menuItem("copy", t("tree.menu.copySettings"), () => ask("copy"), { icon: "square-check" })]
@@ -316,7 +390,7 @@ export function useUnitMenu() {
             menuItem(
               "clear",
               t("tree.menu.clearFolder"),
-              () => openTask({ do: "clear", folder: { uid: id, name } }),
+              act(() => openTask({ do: "clear", folder: { uid: id, name } })),
               danger,
             ),
           ]

@@ -7,6 +7,8 @@ export const DIMS = ["kind", "server", "vendor", "model", "state", "record"] as 
 export type Dim = (typeof DIMS)[number];
 export type Filter = Partial<Record<Dim, string>>;
 
+/** По чему отбирают строку. */
+export type Faceted = Readonly<Record<Dim, string>>;
 /** Строка таблицы объектов. */
 export interface Item extends Record<Dim, string> {
   node: TreeNode;
@@ -60,11 +62,11 @@ export const modelOf = ({ vendor, model }: Item) => [vendor, model].filter(Boole
 export const search = (items: readonly Item[], q: string) =>
   items.filter((i) => matches(q, i.node.name, i.ip, i.kindName, modelOf(i), i.server));
 
-export const filterItems = (items: readonly Item[], filter: Filter, skip?: Dim) =>
+export const filterItems = <T extends Faceted>(items: readonly T[], filter: Filter, skip?: Dim) =>
   items.filter((i) => DIMS.every((d) => d === skip || !filter[d] || i[d] === filter[d]));
 
 /** Значения для отбора. Строки нет, если выбирать не из чего: значение одно или у каждого объекта своё (кроме single). */
-export function facets(items: readonly Item[], filter: Filter, single = false) {
+export function facets(items: readonly Faceted[], filter: Filter, single = false) {
   return DIMS.flatMap((dim) => {
     const counts = new Map<string, number>();
     for (const i of filterItems(items, filter, dim)) if (i[dim]) counts.set(i[dim], (counts.get(i[dim]) ?? 0) + 1);

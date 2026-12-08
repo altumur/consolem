@@ -10,6 +10,8 @@ type UnitTask =
   | { do: "folder"; task: FolderTask }
   /** kinds null — всё, что бывает под объектом */
   | { do: "add"; parent: Unit; kinds: readonly string[] | null }
+  /** К другой камере */
+  | { do: "camera"; unit: Unit }
   | { do: "clear"; folder: { uid: string; name: string } };
 /** Имя, которое правят в строке дерева. */
 interface Renaming {

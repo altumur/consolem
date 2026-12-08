@@ -66,6 +66,11 @@ export function MenuAt({ onClose, ...rest }: Omit<Props, "button"> & { anchor: E
   );
 }
 
+// Меню не помещается ни под кнопкой, ни над ней — встаёт у верхнего края окна
+const SHIFT = {
+  top: "0 max(0px, 100% - var(--available-height))",
+  bottom: "0 max(var(--available-height) - 100vh + 16px, min(0px, (var(--available-height) - 100%) * 1000))",
+};
 export function MenuPopup({
   items,
   side = "bottom",
@@ -93,7 +98,12 @@ export function MenuPopup({
         <Base.Popup
           id={choice}
           className={choice ? "filt-pop status-pop open" : LOOKS[look].popup}
-          style={{ position: "static", ...(choice === "domainPop" && { width: 260 }) }}
+          style={({ side: at }) => ({
+            position: "static",
+            outline: "none",
+            ...((at === "top" || at === "bottom") && { translate: SHIFT[at] }),
+            ...(choice === "domainPop" && { width: 260 }),
+          })}
         >
           <Entries items={items} look={look} />
         </Base.Popup>

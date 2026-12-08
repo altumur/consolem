@@ -46,3 +46,19 @@ test("перенос папки: вырезать и вставить", async ({
   await page.getByRole("menuitem", { name: /Вставить сюда/ }).click();
   await expect(page.getByText("Перенесено объектов: 1")).toBeVisible();
 });
+
+test("микрофон переносят к другой камере через план", async ({ page, openApp, stand }) => {
+  const mic = "30000014-0000-4000-8000-000000000000";
+  const parent = async () =>
+    ((await (await fetch(`${stand.url}/units/${mic}`)).json()) as { parentId: string }).parentId;
+  const was = await parent();
+  await openApp(`#node=${mic}&tab=gen`);
+  await page.getByRole("button", { name: "Ещё" }).click();
+  await page.getByRole("menuitem", { name: "Перенести к камере…" }).click();
+  await page.getByLabel("Найти камеру").fill("Вид на полосу");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Показать план (1)" }).click();
+  await expect(page.getByRole("dialog").getByText("Перенести к камере")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Применить (1)" }).click();
+  await expect.poll(parent).not.toBe(was);
+});

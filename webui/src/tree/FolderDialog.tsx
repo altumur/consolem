@@ -1,5 +1,4 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
 import { createOperation } from "../core/api/gen/contract";
 import type { Operation, OperationItemRequest, OperationRequest } from "../core/api/gen/contract.schemas";
 import { createAction } from "../core/api/action";
@@ -10,10 +9,8 @@ import { isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { unitsByIds } from "../core/units/lists";
 import { track } from "../core/ops/queue";
-import { Icon } from "../ui/Icon";
-import { PopoverAt } from "../ui/Popover";
-import { pressedAt } from "../ui/pressed";
 import { toast } from "../ui/toasts";
+import { TargetList } from "./TargetList";
 import { useAllFolders } from "./useAllFolders";
 
 export interface FolderTask {
@@ -64,9 +61,6 @@ export function useFolderMove() {
   };
 }
 
-// Короткий список видно целиком: искать в нём нечего
-const FIND_FROM = 8;
-
 /** Список папок у места нажатия: выбор сразу переносит. */
 export function FolderDialog({ task, onClose }: { task: FolderTask; onClose: () => void }) {
   const t = useT();
@@ -74,8 +68,6 @@ export function FolderDialog({ task, onClose }: { task: FolderTask; onClose: () 
   const move = useFolderMove();
   const { all } = useAllFolders();
   const domains = useDomains().data;
-  const [anchor] = useState(pressedAt);
-  const [q, setQ] = useState("");
   const { data: items } = useQuery({
     queryKey: ["units", "folderTargets", task.ids],
     queryFn: () => unitsByIds(task.ids, system.limits.idsMax),
@@ -85,7 +77,8 @@ export function FolderDialog({ task, onClose }: { task: FolderTask; onClose: () 
   const domain = others.length ? undefined : domains.find((d) => d.uid === first);
   const folder = items.length > 0 && items.every((u) => isOf(system, u.kind, "core.folder/1"));
   // Где лежат уже все
-  const isHere = (uid: string) => items.every((u) => (folder ? u.parentId === uid : u.folders?.includes(uid)));
+  const isHere = (uid: string) =>
+    items.every((u) => (folder ? (u.parentId ?? u.domainId) === uid : u.folders?.includes(uid)));
   // «Переместить» ещё и уберёт из других папок
   const leaves = (uid: string) =>
     !folder && task.how === "move" && items.some((u) => u.folders?.some((f) => f !== uid));
@@ -94,9 +87,6 @@ export function FolderDialog({ task, onClose }: { task: FolderTask; onClose: () 
     (f) => domain && f.domainId === domain.uid && !f.path.some((uid) => task.ids.includes(uid)),
   );
   const root = folder && domain ? [{ uid: domain.uid, name: t("folder.root", { name: domain.name }) }] : [];
-  const fits = ({ name }: { name: string }) => name.toLowerCase().includes(q.trim().toLowerCase());
-  const shown = [...root, ...list].filter(fits);
-  const long = list.length + root.length >= FIND_FROM;
   const who = items.length === 1 ? `«${items[0]?.name ?? ""}»` : t("bulk.title", { n: items.length });
   const title = t(folder ? "folder.moveFolder" : task.how === "move" ? "folder.move" : "folder.add");
   const pick = (uid: string) => {
@@ -104,54 +94,21 @@ export function FolderDialog({ task, onClose }: { task: FolderTask; onClose: () 
     void move(task, uid);
   };
   return (
-    <PopoverAt anchor={anchor} className="tctx" onClose={onClose}>
-      <div className="tctx-head">{t("folder.who", { title, who })}</div>
-      {long && (
-        <div className="tf-q">
-          <input
-            type="text"
-            autoComplete="off"
-            value={q}
-            placeholder={t("folder.findHint")}
-            aria-label={t("folder.find")}
-            onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => {
-              const to = shown.find(({ uid }) => !isHere(uid) || leaves(uid));
-              if (e.key === "Enter" && to) pick(to.uid);
-            }}
-          />
-        </div>
-      )}
-      <div className="tf-list">
-        {shown.map(({ uid, name }) => (
-          <button
-            key={uid}
-            type="button"
-            role="menuitem"
-            disabled={isHere(uid) && !leaves(uid)}
-            onClick={() => pick(uid)}
-          >
-            <span className="tctx-ic" aria-hidden="true">
-              <Icon name="folder" />
-            </span>
-            <span className="tctx-lbl">
-              {name}
-              {isHere(uid) && (
-                <>
-                  {" "}
-                  <span className="tf-here">{t("folder.here")}</span>
-                </>
-              )}
-            </span>
-          </button>
-        ))}
-        {!shown.length && <div className="tf-none">{t(others.length ? "folder.mixed" : "tree.found.none")}</div>}
-      </div>
-      {long && (
-        <div className="tf-foot">
-          {t("folder.shown", { n: shown.length - shown.filter((x) => root.includes(x)).length, total: list.length })}
-        </div>
-      )}
-    </PopoverAt>
+    <TargetList
+      title={t("folder.who", { title, who })}
+      list={[...root, ...list].map(({ uid, name }) => ({
+        uid,
+        name,
+        here: isHere(uid),
+        off: isHere(uid) && !leaves(uid),
+        icon: "folder",
+        top: uid === domain?.uid,
+      }))}
+      find={t("folder.find")}
+      hint={t("folder.findHint")}
+      none={t(others.length ? "folder.mixed" : "tree.found.none")}
+      onPick={pick}
+      onClose={onClose}
+    />
   );
 }

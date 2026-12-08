@@ -107,7 +107,13 @@ export function DeleteDialog({ ids, onClose }: { ids: readonly string[]; onClose
   return (
     <Confirm
       title={storage?.title ?? (one ? t("delete.ask", { label }) : t("delete.askMany"))}
-      warn={storage ? [storage.warn, t("delete.note")].filter(Boolean).join(" ") : undefined}
+      warn={
+        storage
+          ? [storage.warn, lost > 0 && `${t("delete.drafts", { n: lost })}.`, t("delete.note")]
+              .filter(Boolean)
+              .join(" ")
+          : undefined
+      }
       action={t("delete.action")}
       danger
       count={units.length}
@@ -121,7 +127,7 @@ export function DeleteDialog({ ids, onClose }: { ids: readonly string[]; onClose
         );
       }}
     >
-      {storage ? <p>{storage.text}</p> : <DeleteLines units={units} lost={lost} skipped={skipped} />}
+      {storage ? storage.text : <DeleteLines units={units} lost={lost} skipped={skipped} />}
       {withFiles.length > 0 && (
         <div className="confirm-files">
           {[true, false].map((keep) => (
