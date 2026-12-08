@@ -71,3 +71,18 @@ test("дерево: ссылка на объект не из папок выкл
   await expect(row).toContainText("Сетевое хранилище — Тревоги");
   await expect(page.getByRole("button", { name: /^Хранилища/ })).toHaveAttribute("aria-pressed", "true");
 });
+
+test("избранное: закрыто при загрузке, раскрывается после добавления", async ({ page, openApp }) => {
+  await openApp();
+  const head = page.getByRole("button", { name: /^Избранное/ });
+  await page.getByRole("treeitem", { name: "Домен 1" }).first().hover();
+  await page.getByRole("button", { name: "В избранное", exact: true }).first().click();
+  await expect(page.getByText("«Домен 1» — в избранном")).toBeVisible();
+  await expect(head).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(".fav-row .fav-sub")).toHaveCount(1);
+  await page.reload();
+  await expect(head).toHaveAttribute("aria-expanded", "false");
+  await head.click();
+  await page.getByRole("button", { name: "Убрать «Домен 1» из избранного" }).click();
+  await expect(head).toBeHidden();
+});

@@ -1,5 +1,5 @@
 import type { Unit } from "../core/api/gen/contract.schemas";
-import { toggleFavorite, useFavorites } from "../core/favorites";
+import { useFavorites } from "../core/favorites";
 import { useT } from "../core/i18n/I18n";
 import { isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
@@ -9,6 +9,7 @@ import { Icon } from "../ui/Icon";
 import { Menu } from "../ui/Menu";
 import { isAllocated } from "./servers/useServerMove";
 import { useUnitMenu } from "./unitMenu";
+import { useStar } from "./useStar";
 import { useTreeView } from "./useTree";
 
 /** «Ещё» в шапке карточки: то же меню, что у строки дерева. */
@@ -35,6 +36,7 @@ export function UnitMenu({ unit }: { unit: Unit }) {
 export function StarButton({ unit: { uid, name } }: { unit: Unit }) {
   const t = useT();
   const { slice } = useTreeView();
+  const star = useStar();
   const on = useFavorites().some((f) => f.id === uid);
   const label = t(on ? "tree.starred" : "tree.menu.star");
   return (
@@ -44,7 +46,7 @@ export function StarButton({ unit: { uid, name } }: { unit: Unit }) {
       aria-pressed={on}
       aria-label={label}
       title={label}
-      onClick={() => toggleFavorite({ id: uid, name, slice })}
+      onClick={() => star({ id: uid, name, slice })}
     >
       <Icon name="star" filled={on} />
     </Button>

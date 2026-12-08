@@ -1,6 +1,6 @@
 import { cardMenu } from "../core/kinds/cardMenu";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { toggleFavorite, useFavorites } from "../core/favorites";
+import { useFavorites } from "../core/favorites";
 import { useT } from "../core/i18n/I18n";
 import { useProblemText } from "../core/i18n/useProblemText";
 import {
@@ -43,6 +43,7 @@ import { rowsInside } from "./marks";
 import { archiveKinds, openNewArchive } from "../form/storage/newArchive/openNewArchive";
 import { openTask, renameInTree, tasks } from "./unitTasks";
 import { useNewFolder } from "./useNewFolder";
+import { useStar } from "./useStar";
 import { useTreeView } from "./useTree";
 
 /** Объект, для которого открывают меню: строка дерева или карточка. */
@@ -63,6 +64,7 @@ export function useUnitMenu() {
   const system = useSystem();
   const problemText = useProblemText();
   const favorites = useFavorites();
+  const toggleStar = useStar();
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
   const { slice, group } = useTreeView();
@@ -109,7 +111,7 @@ export function useUnitMenu() {
     const star = menuItem(
       "favorite",
       t(starred ? "tree.menu.unstar" : "tree.menu.star"),
-      () => toggleFavorite({ id, name, slice }),
+      () => toggleStar({ id, name, slice }),
       { icon: "star" },
     );
     const remove = (label: string) =>

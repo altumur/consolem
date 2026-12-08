@@ -12,7 +12,6 @@ import {
   type ReactNode,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { toggleFavorite } from "../core/favorites";
 import { editUnit } from "../core/draft/drafts";
 import { canRename } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
@@ -27,6 +26,7 @@ import { nodePlace } from "../core/nav/usualTab";
 import { useDomains } from "../core/domain/domain";
 import { useWatch } from "../core/units/Live";
 import { Favorites } from "./Favorites";
+import { useStar } from "./useStar";
 import { chooseKind, useKindChoice } from "./detectors/kindChoice";
 import { kindOfRow, kindRowId } from "./detectors/kindRows";
 import { useCutPaste } from "./cutPaste";
@@ -58,6 +58,7 @@ export function Tree({ note }: { note?: ReactNode }) {
   const { view } = tree;
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
+  const star = useStar();
   const reveal = useReveal(tree);
   const whole = useTreeRows(tree, reveal.pinned);
   const found = useFound(tree);
@@ -151,7 +152,7 @@ export function Tree({ note }: { note?: ReactNode }) {
   const onPart = useCallback(
     (row: NodeRow, part: Part, e: MouseEvent) => {
       if (part === "toggle") flip(row);
-      else if (part === "star") toggleFavorite({ id: row.node.id, name: row.node.name, slice: tree.slice });
+      else if (part === "star") star({ id: row.node.id, name: row.node.name, slice: tree.slice });
       else if (part === "menu") setMenuAt({ row, anchor: e.currentTarget });
       else if (part === "check") void check(row);
       else if (e.shiftKey) range(row, current?.key ?? null);
@@ -161,7 +162,7 @@ export function Tree({ note }: { note?: ReactNode }) {
       else if (!row.node.group || groupPlace(row.node.id) || kindOfRow(row.node.id) !== undefined) pick(row);
       else flip(row);
     },
-    [flip, pick, check, toggle, range, checking, current, tree.slice],
+    [flip, pick, check, toggle, range, checking, current, tree.slice, star],
   );
   const onMore = useCallback(
     (row: MoreRow) => {
