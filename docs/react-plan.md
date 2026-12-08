@@ -376,7 +376,7 @@ webui/protos/136/src/cards/vms.camera/VideoTab.tsx
 | А | Сервер, домен, папка | `cards/vms.server`, `core.domain`, `core.folder`; `js/server-props`, `folders`, `topology` | ~2 300 | камеры | переведён |
 | Б | Хранилища: архив, том, встроенное | `cards/vms.archive`, `vms.volume`, `vms.edge`; `js/storage`, `arch-table` | ~2 650 | камеры | ждёт |
 | В | Детекторы: карточка, окно, мастер | `cards/vms.detector`; `js/detectors`, `detector-wizard` | ~3 700 | камеры | переведён |
-| Г | Малые карточки: IP-сервер, канал, POS, пульт, динамик, СКУД, периферия, почта, SMS, экспорт | остальные файлы `cards/` | ~1 400 | камеры | ждёт |
+| Г | Малые карточки: IP-сервер, канал, POS, пульт, динамик, СКУД, периферия, почта, SMS, экспорт | остальные файлы `cards/` | ~1 400 | камеры | переведён |
 | Д | Добавление устройств, поиск в сети | `js/device-add`, `device-plan`, `add-wizard`, `server-add`, `combo`, `net-poll`, `devices`, `found-filter` | ~5 700 | А, Г | ждёт |
 | Е | Групповые операции, таблицы | `js/bulk-ops`, `tables` | ~2 000 | А–Г | ждёт |
 | Ж | Автоматизация: правила, расписания, режимы, вопросы операторам | `js/rules`, `schedules-modes`, `automation-server` | ~6 000 | ядра | переведён |

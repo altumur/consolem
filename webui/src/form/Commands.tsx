@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { createAction } from "../core/api/action";
 import { runUnitAction } from "../core/api/gen/contract";
 import type {
@@ -111,21 +111,21 @@ export function useRunAction(unit: Unit): Run {
   };
 }
 
-function CommandDialog({
-  unit,
-  action,
-  run,
-  onClose,
-}: {
+interface DialogProps {
   unit: Unit;
   action: ActionDescriptor;
   run: Run;
+  /** Что уже в полях */
+  start?: Record<string, unknown>;
   onClose: () => void;
-}) {
+  /** Под полями */
+  children?: ReactNode;
+}
+export function CommandDialog({ unit, action, run, start: filled, onClose, children }: DialogProps) {
   const t = useT();
   const text = useText();
   const schema = asFields(action.params);
-  const [values, setValues] = useState(() => defaults(schema));
+  const [values, setValues] = useState(() => ({ ...defaults(schema), ...filled }));
   const [errors, setErrors] = useState<readonly ProblemError[]>([]);
   const [count, setCount] = useState("");
   const [busy, setBusy] = useState(false);
@@ -160,6 +160,7 @@ function CommandDialog({
           onChange={setValues}
         />
       </div>
+      {children}
       {action.confirm?.text && <p className="sub">{text(action.confirm.text)}</p>}
       {action.confirm?.typeCount && (
         <div className="confirm-count">
