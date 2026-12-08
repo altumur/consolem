@@ -53,7 +53,7 @@ export function Conditions({ settings }: { settings: Settings }) {
           min={min}
           max={max}
           disabled={locked}
-          value={num(values["sensitivity"], Math.round((min + max) / 2))}
+          value={num(values["sensitivity"], Math.floor((min + max) / 2))}
           onChange={(v) => set("sensitivity", v)}
         />
       ),

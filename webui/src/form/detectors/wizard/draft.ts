@@ -1,3 +1,4 @@
+import type { RuleCreate } from "../../../core/api/gen/contract.schemas";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import type { Values } from "../family";
@@ -10,10 +11,18 @@ interface CameraRef {
   uid: string;
   name: string;
 }
+/** Условия и действия, настроенные подробно. */
+export type OwnRule = Pick<RuleCreate, "conditions" | "condLogic" | "steps" | "logOnly">;
 export interface RuleChoice {
-  mode: "record" | "alarm" | "add" | "none";
+  mode: "record" | "alarm" | "custom" | "add" | "none";
   /** Сколько минут записывать; null — пока идёт событие */
   minutes: number | null;
+  /** Архив записи; нет — как у камеры */
+  archive?: string;
+  /** Настроено подробно */
+  own?: OwnRule | undefined;
+  /** Правило настраивают подробно */
+  detailed?: boolean;
   /** Правило, в которое добавить камеры */
   pick: string | null;
 }

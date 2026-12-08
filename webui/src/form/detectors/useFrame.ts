@@ -55,10 +55,10 @@ interface State extends Omit<Areas, "areas" | "area" | "tool" | "refusal"> {
 }
 const IDLE: State = { point: null, started: [], cursor: null, drag: null, selected: null, drawing: null };
 
-/** Рисование на кадре: фигуры хранит владелец, здесь — выбор и то, что делает мышь. first — что рисовать сразу. */
-export function useFrame(shapes: readonly Shape[], draws: readonly Draw[], first: string | null = null): Frame {
+/** Рисование на кадре: фигуры хранит владелец, здесь — выбор и то, что делает мышь. */
+export function useFrame(shapes: readonly Shape[], draws: readonly Draw[]): Frame {
   const t = useT();
-  const [state, setState] = useState<State>(() => ({ ...IDLE, drawing: first }));
+  const [state, setState] = useState<State>(IDLE);
   const { selected, drawing, ...mouse } = state;
   const draw = draws.find((d) => d.key === drawing) ?? null;
   const at = shapes.findIndex((s) => s.key === selected);
