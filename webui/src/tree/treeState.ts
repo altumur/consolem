@@ -54,8 +54,10 @@ export function collapseAll(view: string) {
   treeState.setState({ open });
   write(KEY, open);
 }
-export function setGroup(slice: string, group: string) {
-  const groupOf = { ...treeState.getState().groupOf, [slice]: group };
+export const ALL_SLICES = "*";
+/** Кнопка «Папки»: положение общее на все срезы. */
+export function setFolders(on: boolean) {
+  const groupOf = { [ALL_SLICES]: on ? "on" : "off" };
   treeState.setState({ groupOf });
   write(GROUP_KEY, groupOf);
 }

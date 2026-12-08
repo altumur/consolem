@@ -18,10 +18,13 @@ export function BulkField({ units, name, schema }: { units: readonly Unit[]; nam
   const widget = widgetOf(schema);
   const label = fieldText.label(name, schema);
   const said = (v: unknown) =>
-    name === "enabled" ? t(v === false ? "common.no" : "common.yes") : valueText({ ...schema, writeOnly: false }, v);
+    name === "enabled" ? t(v === false ? "bulk.isOff" : "bulk.isOn") : valueText({ ...schema, writeOnly: false }, v);
   const options =
     widget === "switch"
-      ? [true, false].map((v) => ({ value: v, label: said(v) }))
+      ? [true, false].map((v) => ({
+          value: v,
+          label: name === "enabled" ? t(v ? "bulk.enable" : "bulk.disable") : said(v),
+        }))
       : widget === "select"
         ? (schema.enum ?? []).map((v) => ({ value: v, label: said(v) }))
         : null;
@@ -70,7 +73,7 @@ function BulkInput({ schema, ...rest }: Common & { schema: FieldSchema }) {
   const number = widgetOf(schema) === "number";
   const mixed = !secret && spread(rest.units, rest.name).length > 1;
   return (
-    <Box id={id} {...rest} note={secret ? t("bulk.secret") : undefined}>
+    <Box id={id} {...rest} note={secret ? t("bulk.secret") : rest.name === "login" ? t("bulk.loginHint") : undefined}>
       <input
         id={id}
         type={secret ? "password" : number ? "number" : "text"}

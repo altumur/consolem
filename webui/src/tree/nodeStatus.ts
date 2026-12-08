@@ -23,8 +23,19 @@ export function nodeStatus({ kind, implements: profiles, unit }: TreeNode): Node
   return { off, mark: watched && offline && !off ? (isFault(fault) ? fault : "conn") : null, lost: null };
 }
 
-/** «1. Главный вход»: короткий номер перед именем. */
-export function nodeTitle({ name, unit }: TreeNode): string {
-  const short = unit?.brief?.["short"];
-  return typeof short === "string" || typeof short === "number" ? (short === "" ? name : `${short}. ${name}`) : name;
+/** Подходит ли объект под выбранное состояние: run, nosignal, «nosignal:auth», off, license. */
+export function hasStatus(node: TreeNode, status: string): boolean {
+  const { off, mark, lost } = nodeStatus(node);
+  const state = mark === "license" ? mark : off ? "off" : mark || lost ? "nosignal" : "run";
+  const [want, fault] = status.split(":");
+  return state === want && (!fault || mark === fault);
 }
+
+/** Короткий номер; пусто — его нет. */
+export function shortOf({ unit }: TreeNode): string {
+  const short = unit?.brief?.["short"];
+  return typeof short === "string" || typeof short === "number" ? String(short) : "";
+}
+/** «1. Главный вход»: короткий номер перед именем. */
+export const nodeTitle = (node: TreeNode, short = shortOf(node)): string =>
+  short.trim() ? `${short}. ${node.name}` : node.name;

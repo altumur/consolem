@@ -1,5 +1,10 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { chooseDomain, useDomainChoice, useDomains } from "../core/domain/domain";
 import { useT } from "../core/i18n/I18n";
+import { useSystem } from "../core/kinds/SystemProvider";
+import { ChoiceCount } from "../tree/ChoiceCount";
+import { readNodes } from "../tree/readNodes";
+import { useTreeView } from "../tree/useTree";
 import { clearSelection } from "../tree/selection";
 import { ButtonChevron } from "../ui/Chevron";
 import { Menu } from "../ui/Menu";
@@ -7,6 +12,9 @@ import { Menu } from "../ui/Menu";
 /** Домен сужает все разделы. Один домен — выбирать нечего. */
 export function DomainSwitch() {
   const t = useT();
+  const client = useQueryClient();
+  const system = useSystem();
+  const { slice } = useTreeView();
   const id = useDomainChoice();
   const domains = useDomains().data ?? [];
   if (domains.length < 2) return null;
@@ -18,6 +26,7 @@ export function DomainSwitch() {
   return (
     <Menu
       side="inline-end"
+      choice="domainPop"
       button={
         <button
           type="button"
@@ -31,10 +40,26 @@ export function DomainSwitch() {
           </span>
         </button>
       }
-      items={[
-        { id: "all", label: t("rail.allDomains"), checked: !id, onPick: pick(null) },
-        ...domains.map(({ uid, name }) => ({ id: uid, label: name, checked: uid === id, onPick: pick(uid) })),
-      ]}
+      items={() => {
+        const read = readNodes(client, system, slice);
+        return [{ uid: null, name: t("rail.allDomains") }, ...domains].map(({ uid, name }) => ({
+          id: uid ?? "all",
+          checked: uid === id,
+          className: "mi",
+          label: (
+            <>
+              <span className="domain-menu-label" title={name}>
+                {name}
+              </span>
+              <ChoiceCount
+                n={String(read.filter((n) => uid === null || n.unit?.domainId === uid).length)}
+                on={uid === id}
+              />
+            </>
+          ),
+          onPick: pick(uid),
+        }));
+      }}
     />
   );
 }

@@ -1,12 +1,15 @@
-import type { ListUnitsParams, TreeNode } from "../core/api/gen/contract.schemas";
+import type { ListUnitsParams, TreeNode, Unit } from "../core/api/gen/contract.schemas";
 import { layoutOf, type Grouping, type SliceId, type System } from "../core/kinds/system";
 import type { Section, TreeShape } from "./rows";
+import type { Fill } from "./useSliceFill";
 
 export type KindsOf = System["kinds"];
 
 /** Группа, которой на сервере нет. */
-type OwnGroup = "nofolder" | "svcs" | "norec";
+type OwnGroup = "nofolder" | "svcs" | "norec" | "asnet" | "asbare";
+export type GroupNames = Record<OwnGroup | "unlinked", string>;
 export const groupId = (group: string, domainId: string) => `${group}:${domainId}`;
+export const UNLINKED = "unlinked:";
 
 // Что срез показывает: x-ui-category.view видов; срез без строки показывает всё
 const VIEWS = new Map<SliceId, readonly string[]>([
@@ -16,25 +19,39 @@ const VIEWS = new Map<SliceId, readonly string[]>([
   ["srv", ["sys"]],
 ]);
 
+/** Прочитанное заранее: порядок серверов, хранилища, домены, где в срезе есть объекты. */
+export interface TreeFacts {
+  servers?: readonly string[] | undefined;
+  archives?: readonly Pick<Unit, "uid" | "parentId" | "domainId">[] | undefined;
+  domains?: readonly { uid: string; name: string }[] | undefined;
+  fill?: Fill | null;
+}
+
 /** Как срез раскладывает объекты: что внутри узла и что видно. */
 export function treeShape(
   system: Pick<System, "kinds">,
   slice: SliceId,
   grouping: Grouping,
-  names: Record<OwnGroup, string>,
+  names: GroupNames,
   domain: string | null = null,
+  { servers, archives, domains = [], fill = null }: TreeFacts = {},
 ): TreeShape {
   const { kinds } = system;
   const layout = layoutOf(slice, grouping);
   const views = VIEWS.get(slice);
   const is = (node: TreeNode, profile: string) =>
     (node.implements ?? kinds.get(node.kind)?.implements ?? []).includes(profile);
-  const isPlace = (node: TreeNode) =>
-    node.group === true || ["core.domain/1", "core.folder/1", "vms.server/1"].some((p) => is(node, p));
+  const isDomain = (node: TreeNode) => is(node, "core.domain/1");
+  const isServer = (node: TreeNode) => is(node, "vms.server/1");
+  const isArchive = (node: TreeNode) => is(node, "vms.archive/1");
+  const isFolder = (node: TreeNode) => is(node, "core.folder/1");
+  const isPlace = (node: TreeNode) => node.group === true || isDomain(node) || isFolder(node) || isServer(node);
   const kindsOfView = (view: string) =>
     [...kinds.values()].flatMap((k) =>
       k["x-ui-category"]?.some((c) => (c.view as string | undefined) === view) ? [k.kind] : [],
     );
+  const detectors = slice === "det" && layout === "folders";
+  const holders = archives && new Set(archives.map((a) => a.parentId));
 
   const inView = (node: TreeNode, view: string) =>
     kinds
@@ -42,62 +59,124 @@ export function treeShape(
       ?.["x-ui-category"]?.some((c) => c.view === view && (!c.subtype || c.subtype === node.unit?.subtype)) === true;
 
   function shows(node: TreeNode, parent: TreeNode | null): boolean {
-    if (!parent && domain !== null && domain !== (is(node, "core.domain/1") ? node.id : node.unit?.domainId))
-      return false;
+    if (!parent && domain !== null && domain !== (isDomain(node) ? node.id : node.unit?.domainId)) return false;
     if (kinds.get(node.kind)?.shape === "document") return false;
+    if (detectors && parent && !isPlace(node))
+      return is(node, "vms.detector/1") || is(node, "vms.subdetector/1") || !fill || fill.inside.has(node.id);
     // Службы — в своей группе
     if (parent?.kind === "nofolder" && slice === "all" && inView(node, "sys")) return false;
+    // «Серверы» — опись серверов: остальное в домене не показывают
+    if (slice === "srv" && parent && isDomain(parent)) return isPlace(node) || isArchive(node);
     // Начинка устройства идёт за ним
     if (!views || isPlace(node) || (parent && !isPlace(parent))) return true;
     const category = kinds.get(node.kind)?.["x-ui-category"];
     // Хранилища и незнакомые виды: срез «ОПС/СКД» их не показывает
-    if (!category?.length) return slice !== "acfa" && (slice !== "cam" || !is(node, "vms.archive/1"));
+    if (!category?.length) return slice !== "acfa";
     // У шага пути нет данных объекта: подвид неизвестен
     const own = category.filter((c) => !c.subtype || !node.unit || c.subtype === node.unit.subtype);
     return own.some((c) => views.includes(c.view));
   }
 
   function ownGroup(id: OwnGroup, domain: TreeNode, units: ListUnitsParams): Section {
-    const node: TreeNode = {
-      id: groupId(id, domain.id),
-      kind: id,
-      name: names[id],
-      parentId: domain.id,
-      hasChildren: true,
-      group: true,
-    };
+    const node = groupNode(groupId(id, domain.id), id, names[id], domain.id);
     return { group: node, ref: { layout, id: node.id, units: { domainId: domain.id, ...units } } };
+  }
+
+  /** Срез «Хранилища»: сетевые — одной строкой сверху, серверы без хранилищ — одной строкой снизу. */
+  function archiveSections(domain: TreeNode): Section[] {
+    const ref = { layout, id: domain.id };
+    const group = (id: "asnet" | "asbare") => groupNode(groupId(id, domain.id), id, names[id], domain.id);
+    const bare = (n: TreeNode) => isServer(n) && holders?.has(n.id) === false;
+    return [
+      { ref, group: group("asnet"), only: isArchive, part: true },
+      { ref, only: (n) => isServer(n) && !bare(n) },
+      { ref, group: group("asbare"), only: bare, part: true },
+    ];
   }
 
   const isCamera = (kind: string) => kinds.get(kind)?.implements?.includes("vms.camera/1") === true;
   // Регистратор: камеры — внутри него
   const recorders = new Set([...kinds.values()].filter((k) => isCamera(k.kind)).flatMap((k) => k.parents));
   const isRecorder = (node: TreeNode) => !isPlace(node) && recorders.has(node.kind);
+  const hollow = (node: TreeNode) =>
+    fill !== null &&
+    (isPlace(node) || isRecorder(node)) &&
+    node.kind !== "svcs" &&
+    node.kind !== "norec" &&
+    !fill.inside.has(node.id);
+  const offline = (node: TreeNode) => node.unit?.status?.link === "offline";
+
+  function canOpen(node: TreeNode): boolean {
+    if (slice === "arch")
+      return isServer(node) ? holders?.has(node.id) !== false : isDomain(node) || node.group === true;
+    if (isServer(node) && offline(node)) return false;
+    if (isDomain(node) || node.kind === "unalloc" || !hollow(node)) return true;
+    return isFolder(node) ? fill?.nested.has(node.id) === true : !isPlace(node);
+  }
 
   return {
     root: { layout, id: null },
+    tail:
+      slice === "arch" && layout === "archives"
+        ? {
+            group: groupNode(UNLINKED, "unlinked", names.unlinked, null),
+            sections: domains
+              .filter((d) => domain === null || d.uid === domain)
+              .map(({ uid, name }) => ({
+                caption: name,
+                ref: {
+                  layout,
+                  id: groupId("unlinked", uid),
+                  units: { domainId: uid, noRecord: true, implements: "vms.camera/1" },
+                },
+              })),
+          }
+        : null,
     shows,
-    canOpen: (node) => !(is(node, "vms.server/1") && node.unit?.status?.link === "offline"),
+    canOpen,
+    hollow,
     holds: (node) => isPlace(node) || isRecorder(node),
     takes: (node, parent) => !isRecorder(parent) || isCamera(node.kind),
-    noteOf: (node) => (is(node, "core.domain/1") && node.unit?.status?.link === "offline" ? "domainOffline" : null),
-    sortRoots: (nodes) => nodes.toSorted((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })),
+    noteOf: (node) => (isDomain(node) && offline(node) && slice !== "arch" && !detectors ? "domainOffline" : null),
+    sort(nodes, parent) {
+      if (!parent) return nodes.toSorted((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      if (!isDomain(parent) || !servers) return nodes;
+      const order = new Map(servers.map((uid, i) => [uid, i]));
+      return nodes.toSorted((a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity) || 0);
+    },
     sectionsOf(node, from) {
       const main: Section = { ref: { layout: from, id: node.id } };
-      if (is(node, "core.domain/1") && from === "folders") {
+      if (isDomain(node) && from === "folders") {
+        const free = ownGroup("nofolder", node, { noFolder: true });
+        // Срез «Детекторы»: камеры без папки — прямо под доменом
+        if (detectors) return [main, { ref: free.ref }];
         const services = kindsOfView("sys").filter((kind) => kinds.get(kind)?.parents.includes(null));
         return [
           main,
-          ownGroup("nofolder", node, { noFolder: true }),
+          ...(fill && !fill.inside.has(groupId("nofolder", node.id)) ? [] : [free]),
           ...(slice === "all" && services.length ? [ownGroup("svcs", node, { kind: services.join(",") })] : []),
         ];
       }
-      if (is(node, "core.domain/1") && from === "servers" && slice !== "srv")
-        return [main, ownGroup("norec", node, { noRecord: true })];
+      if (isDomain(node) && from === "archives") return archiveSections(node);
+      if (isDomain(node) && from === "servers") {
+        const stores = slice !== "acfa" && (!archives || archives.some((a) => !a.parentId && a.domainId === node.id));
+        const own: Section[] = [
+          { ...main, only: isServer, part: true },
+          ...(stores ? [{ ref: { layout: "archives", id: node.id }, only: isArchive }] : []),
+        ];
+        const groups: Section = { ...main, only: (n) => n.group === true };
+        if (slice === "srv") return [...own, groups];
+        const norec = ownGroup("norec", node, { noRecord: true });
+        return [...own, { ...groups, part: true }, norec, { ...main, only: (n) => !isPlace(n) }];
+      }
       // Хранилища сервера — из их раскладки
-      if (is(node, "vms.server/1") && from === "servers" && (slice === "all" || slice === "srv"))
+      if (isServer(node) && from === "servers" && slice !== "acfa")
         return [main, { ref: { layout: "archives", id: node.id } }];
       return [main];
     },
   };
+}
+
+function groupNode(id: string, kind: string, name: string, parentId: string | null): TreeNode {
+  return { id, kind, name, parentId, hasChildren: true, group: true };
 }

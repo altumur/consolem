@@ -11,29 +11,32 @@ import {
   type ReactNode,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { Unit } from "../core/api/gen/contract.schemas";
+import { toggleFavorite } from "../core/favorites";
 import { editUnit } from "../core/draft/drafts";
 import { canRename } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { busyOf, queue } from "../core/ops/queue";
 import { groupPlace } from "../core/units/group";
 import { unitQuery } from "../core/units/queries";
-import { AddDialog } from "../form/AddDialog";
 import { ContextMenu } from "../ui/ContextMenu";
+import { MenuAt } from "../ui/Menu";
 import { useT } from "../core/i18n/I18n";
 import { useNav } from "../core/nav/nav";
+import { useDomains } from "../core/domain/domain";
 import { useWatch } from "../core/units/Live";
 import { Favorites } from "./Favorites";
-import { FolderDialog, type FolderTask } from "./FolderDialog";
-import { RemoveDialog } from "./RemoveDialog";
-import { useCutPaste, useRowMenu } from "./rowMenu";
+import { chooseKind, useKindChoice } from "./detectors/kindChoice";
+import { kindOfRow, kindRowId } from "./detectors/kindRows";
+import { useCutPaste } from "./cutPaste";
+import { useRowMenu } from "./rowMenu";
 import { SelectionBar } from "./SelectionBar";
 import type { MoreRow, NodeRow, Row } from "./rows";
-import { rowsInside } from "./marks";
 import { clearSelection, selection, useSelection } from "./selection";
 import { FoundBar, FoundEnd } from "./FoundBar";
+import { useSliceCounts } from "./useSliceCounts";
 import { TreeHead } from "./TreeHead";
 import { TreeRow, type Part } from "./TreeRow";
+import { openTask, renameInTree, tasks, useTasks } from "./unitTasks";
 import { setOpen } from "./treeState";
 import { useFound } from "./useFound";
 import { useReveal } from "./useReveal";
@@ -59,14 +62,20 @@ export function Tree({ note }: { note?: ReactNode }) {
   // Без открытого объекта открыт первый
   const first = rows[0]?.type === "node" ? rows[0] : null;
   const selected = place.node ?? first?.node.id ?? null;
+  const kindChoice = useKindChoice();
+  const domains = useDomains().data;
   const [picked, setPicked] = useState<string | null>(null);
   // Объект бывает в дереве не раз: подсвечена строка, по которой щёлкнули
   const current = useMemo(() => {
-    const own = rows.filter((r): r is NodeRow => r.type === "node" && r.node.id === selected);
-    return own.find((r) => r.key === picked) ?? own[0] ?? null;
-  }, [rows, selected, picked]);
+    const nodes = rows.filter((r) => r.type === "node");
+    const own = nodes.filter((r) => r.node.id === selected);
+    const ofKind = `/${kindRowId(kindChoice)}`;
+    return own.find((r) => r.key === picked) ?? own[0] ?? nodes.find((r) => r.key === ofKind) ?? null;
+  }, [rows, selected, picked, kindChoice]);
   const marked = useSelection((s) => s.ids);
   const checking = useSelection((s) => s.checking);
+  const sliceCount = useSliceCounts(tree.slice, tree.group)(tree.slice).text;
+  const total = sliceCount.startsWith("≈") ? "" : sliceCount;
   const { marks, check, toggle, range, all } = useTreeMarks(rows, shape, found);
 
   const scroll = useRef<HTMLDivElement>(null);
@@ -105,7 +114,9 @@ export function Tree({ note }: { note?: ReactNode }) {
   }, [node]);
 
   const watched = useMemo(() => {
-    const open = rows.flatMap((r) => (r.type === "node" && r.open ? [r.node.id] : []));
+    const open = rows.flatMap((r) =>
+      r.type === "node" && r.open && kindOfRow(r.node.id) === undefined ? [r.node.id] : [],
+    );
     return selected && !groupPlace(selected) ? [selected, ...open] : open;
   }, [rows, selected]);
   useWatch(watched);
@@ -113,11 +124,18 @@ export function Tree({ note }: { note?: ReactNode }) {
   const pick = useCallback(
     (row: NodeRow) => {
       setPicked(row.key);
+      const kind = kindOfRow(row.node.id);
+      if (kind !== undefined) {
+        chooseKind(kind);
+        go({ ...keepView(place), app: "hw", ...(domains?.[0] && { node: domains[0].uid }) });
+        return;
+      }
       if (!selection.getState().checking) clearSelection();
       go({ ...(place.app === "hw" ? keepView(place) : {}), app: "hw", node: row.node.id });
     },
-    [go, place],
+    [go, place, domains],
   );
+  const [menuAt, setMenuAt] = useState<{ row: NodeRow; anchor: Element } | null>(null);
   const fold = found?.fold;
   const flip = useCallback(
     (row: NodeRow) => {
@@ -129,15 +147,17 @@ export function Tree({ note }: { note?: ReactNode }) {
   const onPart = useCallback(
     (row: NodeRow, part: Part, e: MouseEvent) => {
       if (part === "toggle") flip(row);
+      else if (part === "star") toggleFavorite({ id: row.node.id, name: row.node.name, slice: tree.slice });
+      else if (part === "menu") setMenuAt({ row, anchor: e.currentTarget });
       else if (part === "check") void check(row);
       else if (e.shiftKey) range(row, current?.key ?? null);
       else if (e.ctrlKey || e.metaKey) toggle(row);
       else if (checking) void check(row);
       else if (row.key === current?.key && row.expandable) flip(row);
-      else if (!row.node.group || groupPlace(row.node.id)) pick(row);
+      else if (!row.node.group || groupPlace(row.node.id) || kindOfRow(row.node.id) !== undefined) pick(row);
       else flip(row);
     },
-    [flip, pick, check, toggle, range, checking, current],
+    [flip, pick, check, toggle, range, checking, current, tree.slice],
   );
   const onMore = useCallback(
     (row: MoreRow) => {
@@ -152,34 +172,28 @@ export function Tree({ note }: { note?: ReactNode }) {
     },
     [list, rows],
   );
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const [removing, setRemoving] = useState<readonly string[] | null>(null);
-  const [foldering, setFoldering] = useState<FolderTask | null>(null);
-  const [adding, setAdding] = useState<Unit | null>(null);
+  const renaming = useTasks((s) => s.renaming);
   const [menuRow, setMenuRow] = useState<NodeRow | null>(null);
   const clip = useCutPaste();
   const readUnit = (uid: string) => client.query(unitQuery(uid));
-  const menu = useRowMenu(tree, {
-    open: pick,
-    rename: (row) => setRenaming(row.key),
-    collapse: (row) => {
-      const inside = [row, ...rowsInside(rows, row)].filter((r): r is NodeRow => r.type === "node" && r.open);
-      if (fold) for (const r of inside) fold(r.key, false);
-      else
-        setOpen(
-          view,
-          inside.map((r) => r.node.id),
-          false,
-        );
-    },
-    remove: setRemoving,
-    folder: setFoldering,
-    add: (uid) => void readUnit(uid).then(setAdding),
-  });
-  const onRename = (uid: string) => (name: string | null) => {
-    setRenaming(null);
+  const menu = useRowMenu();
+  // Меню карточки сворачивает строки дерева и правит имя в них же
+  useEffect(() => {
+    const act = (row: Row, open: boolean) => {
+      if (row.type !== "node") return;
+      if (fold) fold(row.key, open);
+      else setOpen(view, [row.node.id], open);
+    };
+    tasks.setState({ rows, fold: act });
+  }, [rows, fold, view]);
+  useEffect(() => {
+    if (renaming) showHidden(renaming.id);
+  }, [renaming]);
+  const onRename = (uid: string, field: "name" | "short") => (value: string | null) => {
+    renameInTree(null);
     scroll.current?.focus();
-    if (name !== null) void readUnit(uid).then((unit) => editUnit(unit, ["name"], name));
+    if (value === null) return;
+    void readUnit(uid).then((unit) => editUnit(unit, field === "name" ? ["name"] : ["properties", "short"], value));
   };
   function move(to: number) {
     const row = rows[to];
@@ -190,7 +204,7 @@ export function Tree({ note }: { note?: ReactNode }) {
   function onKey(e: KeyboardEvent) {
     if ((e.ctrlKey || e.metaKey) && current) {
       if (e.code === "KeyX" && clip.movable(current.node.kind)) clip.cut(marked.size ? [...marked] : [current.node.id]);
-      else if (e.code === "KeyV" && clip.ids.length && clip.target(current)) clip.paste(current);
+      else if (e.code === "KeyV" && clip.ids.length && clip.target(current.node)) clip.paste(current.node.id);
       else return;
       e.preventDefault();
       return;
@@ -212,14 +226,14 @@ export function Tree({ note }: { note?: ReactNode }) {
       if (current.open) flip(current);
       else move(rows.findIndex((r) => r.key === current.parentKey));
     } else if (e.key === "Delete" && current && !current.node.group)
-      setRemoving(marked.size ? [...marked] : [current.node.id]);
+      openTask({ do: "remove", ids: marked.size ? [...marked] : [current.node.id] });
     else if (
       e.key === "F2" &&
       current &&
       !busyOf(queue.getState().job).has(current.node.id) &&
       canRename(system, { kind: current.node.kind })
     )
-      setRenaming(current.key);
+      renameInTree({ id: current.node.id, field: "name" });
     else if (e.key === "Escape" && (marked.size || clip.ids.length)) {
       clearSelection();
       clip.cut([]);
@@ -227,6 +241,11 @@ export function Tree({ note }: { note?: ReactNode }) {
     e.preventDefault();
   }
 
+  const renamed = !renaming
+    ? null
+    : current?.node.id === renaming.id
+      ? current
+      : rows.find((r) => r.type === "node" && r.node.id === renaming.id);
   const loaded = branches.size > 0;
   return (
     <aside id="aside" aria-label={t("tree.title")}>
@@ -249,7 +268,7 @@ export function Tree({ note }: { note?: ReactNode }) {
         items={menuRow ? menu(menuRow) : []}
         area={
           <div
-            className={checking ? "tree selmode" : "tree"}
+            className={checking || marked.size > 1 ? "tree selmode" : "tree"}
             id="tree"
             ref={scroll}
             role="tree"
@@ -282,8 +301,10 @@ export function Tree({ note }: { note?: ReactNode }) {
                       mark={marks.get(row.key) ?? "off"}
                       onPart={onPart}
                       onMore={onMore}
+                      strong={row.level === 0 && (tree.slice === "arch" || tree.slice === "det")}
                       held={row.type === "more" && following && index < at}
-                      onRename={row.type === "node" && row.key === renaming ? onRename(row.node.id) : undefined}
+                      renaming={row === renamed && renaming ? renaming.field : null}
+                      onRename={row === renamed && renaming ? onRename(renaming.id, renaming.field) : undefined}
                     />
                   ) : null;
                 })}
@@ -293,17 +314,9 @@ export function Tree({ note }: { note?: ReactNode }) {
           </div>
         }
       />
+      {menuAt && <MenuAt anchor={menuAt.anchor} items={menu(menuAt.row)} onClose={() => setMenuAt(null)} />}
       <Favorites />
-      <SelectionBar onAll={all} />
-      {removing && <RemoveDialog ids={removing} onClose={() => setRemoving(null)} />}
-      {foldering && <FolderDialog task={foldering} onClose={() => setFoldering(null)} />}
-      {adding && (
-        <AddDialog
-          parent={adding}
-          onClose={() => setAdding(null)}
-          onCreated={({ uid }) => go({ ...place, app: "hw", node: uid, tab: "gen" }, { link: true })}
-        />
-      )}
+      <SelectionBar total={found ? "" : total} onAll={all} />
     </aside>
   );
 }

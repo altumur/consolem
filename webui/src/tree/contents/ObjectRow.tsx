@@ -40,7 +40,7 @@ export function ObjectRow({ item, current, marked, onPick, onMark, onOpen }: Pro
           <input
             type="checkbox"
             className="ts-chk"
-            aria-label={t("tree.check", { name })}
+            aria-label={t("tree.markOne", { name })}
             checked={marked}
             onClick={(e) => e.stopPropagation()}
             onChange={onMark}

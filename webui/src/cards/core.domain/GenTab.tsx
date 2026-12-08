@@ -8,14 +8,18 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import { hasProfile } from "../../core/kinds/system";
 import { restOf, shareOf } from "../../core/licenses/rest";
 import { useDomainKey, useLicenseText } from "../../core/licenses/useLicense";
+import { useServersReason } from "../../core/licenses/useServersReason";
 import { useNow } from "../../core/now";
 import { useNav } from "../../core/nav/nav";
 import { unallocId } from "../../core/units/group";
 import { NameField } from "../../form/SchemaCard";
 import { LinkBadge } from "../../form/LinkBadge";
+import { NewArchiveButton } from "../../form/storage/newArchive/NewArchive";
 import { canAddFolder } from "../../tree/contents/NewFolderRow";
 import { DomainDeleteDialog } from "../../tree/DomainDeleteDialog";
 import { summaryOf, useDomainFacts } from "../../tree/domainFacts";
+import { canAddServers, openAddServers } from "../../tree/servers/openAddServers";
+import { tasks } from "../../tree/unitTasks";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { Tiles, type Tile } from "../../ui/Tiles";
@@ -42,9 +46,11 @@ export function GenTab({ unit }: { unit: Unit }) {
   }
   if (hasProfile(system.kinds, "vms.archive/1"))
     add("storages", t("domain.storages"), facts.storages?.length, tab("srvs"));
-  add("folders", t("domain.folders"), facts.folders?.length, tab("flds"));
+  // Папки и устройства — в дереве: срез «Оборудование» по папкам
+  const inTree = () => go({ ...place, app: "hw", slice: "cam", group: "folder", node: unit.uid }, { link: true });
+  add("folders", t("domain.folders"), facts.folders?.length, inTree);
   const devices = summaryOf(unit)?.total;
-  if (devices !== undefined) add("devices", t("domain.devices"), devices, tab("cams"));
+  if (devices !== undefined) add("devices", t("domain.devices"), devices, inTree);
   for (const { id, label, value, warn } of license) add(id, label, value, tab("lic"), warn);
 
   return (
@@ -53,13 +59,15 @@ export function GenTab({ unit }: { unit: Unit }) {
         <div className="ch">{text(system.kinds.get(unit.kind)?.label) || t("domain.one")}</div>
         <div className="cb">
           <LinkBadge unit={unit} of="domain" />
-          <div className="g" style={{ marginBlock: 10 }}>
+          <div className="g" style={{ marginBlockStart: 10 }}>
             <NameField unit={unit} />
           </div>
-          <Tiles items={tiles} />
+          <div style={{ marginBlockStart: 30 }}>
+            <Tiles items={tiles} />
+          </div>
         </div>
       </section>
-      <Actions unit={unit} onFolder={tab("flds")} />
+      <Actions unit={unit} />
     </>
   );
 }
@@ -93,7 +101,7 @@ function useLicenseTiles(domainId: string) {
   ];
 }
 
-function Actions({ unit, onFolder }: { unit: Unit; onFolder: () => void }) {
+function Actions({ unit }: { unit: Unit }) {
   const t = useT();
   const system = useSystem();
   const domains = useDomains().data ?? [];
@@ -102,19 +110,38 @@ function Actions({ unit, onFolder }: { unit: Unit; onFolder: () => void }) {
   const last = domains.length < 2;
   const folder = canAddFolder(system);
   const remove = canDeleteDomain(system, unit.kind);
-  if (!folder && !addDomain && !remove) return null;
+  const place = useNav((s) => s.place);
+  const go = useNav((s) => s.go);
+  const reason = useServersReason()(unit.uid);
+  const servers = canAddServers(system);
+  const newFolder = () => {
+    tasks.setState({ addingIn: unit.uid });
+    go({ ...place, app: "hw", node: unit.uid, tab: "flds" });
+  };
   return (
     <section className="card">
       <div className="ch">{t("domain.actions")}</div>
       <div className="cb">
         <div className="dom-acts">
+          {servers && (
+            <Button
+              small
+              disabled={reason !== null}
+              title={reason ?? undefined}
+              onClick={() => openAddServers(unit.uid)}
+            >
+              <Icon name="plus" />
+              {t("domain.addServers")}
+            </Button>
+          )}
           {folder && (
-            <Button small onClick={onFolder}>
+            <Button small onClick={newFolder}>
               <Icon name="plus" />
               {t("contents.addFolder")}
             </Button>
           )}
-          <span className="tfoot-gap" />
+          <NewArchiveButton place={unit} />
+          <span style={{ flex: 1 }} />
           {addDomain && (
             <Button small busy={addDomain.busy} onClick={() => void addDomain.run()}>
               <Icon name="plus" />

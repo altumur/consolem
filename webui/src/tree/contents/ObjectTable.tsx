@@ -23,13 +23,14 @@ interface Props {
   busy: boolean;
   /** Справа от поиска */
   tools?: ReactNode;
+  add?: ReactNode;
   /** Над таблицей: что делать с выбранным */
   bar: (selected: readonly Item[]) => ReactNode;
   /** Первая строка таблицы */
   first?: ReactNode;
 }
 /** Таблица объектов: поиск, отбор, сортировка, выбор, страницы. */
-export function ObjectTable({ items, name, more, busy, tools, bar, first }: Props) {
+export function ObjectTable({ items, name, more, busy, tools, add, bar, first }: Props) {
   const t = useT();
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
@@ -77,10 +78,11 @@ export function ObjectTable({ items, name, more, busy, tools, bar, first }: Prop
             pages.setPage(1);
           }}
         />
-        <Button small disabled={!found.some((i) => !i.folder)} onClick={save}>
+        {tools}
+        <Button small onClick={save}>
           {t("contents.csv")}
         </Button>
-        {tools}
+        {add}
       </div>
       <Facets
         items={real(scope)}
@@ -105,7 +107,7 @@ export function ObjectTable({ items, name, more, busy, tools, bar, first }: Prop
                 <input
                   type="checkbox"
                   className="ts-chk"
-                  aria-label={t("contents.markPage")}
+                  aria-label={t("tree.markPage")}
                   checked={full}
                   onChange={() => mark(pageIds, !full)}
                 />
@@ -155,7 +157,7 @@ export function ObjectTable({ items, name, more, busy, tools, bar, first }: Prop
           </tbody>
         </table>
       </div>
-      <Pager {...pages}>
+      <Pager {...pages} noun={t("contents.nObjects", { n: pages.total })}>
         {more && (
           <button type="button" className="lk" disabled={busy} onClick={more}>
             {t(busy ? "common.loading" : "contents.readMore")}

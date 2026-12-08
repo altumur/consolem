@@ -16,7 +16,7 @@ test("детекторы папки — со всеми вложенными; с
   expect(ids({ of: "folder", uid: "f1" })).toEqual(["d1"]);
   expect(ids({ of: "nofolder", domainId: "d" })).toEqual(["d2", "d3"]);
   expect(ids({ of: "server", uid: "s1" })).toEqual(["d1", "d3"]);
-  expect(ids(null)).toEqual(["d1", "d2", "d3"]);
+  expect(ids({ of: "all" })).toEqual(["d1", "d2", "d3"]);
 });
 
 test("линии нет — детектору линии смотреть нечего", () => {

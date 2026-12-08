@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { localInput } from "../../../core/now";
+import { inputMs, localInput } from "../../../core/zone";
 import { createUnitHold } from "../../../core/api/gen/contract";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
@@ -30,15 +30,15 @@ export function HoldDialog({ unit, timeline, onClose, onCreated }: Props) {
   // Пустой список значил бы «все записи камеры»
   const none = recordings.length > 0 && !chosen.length;
   const create = async () => {
-    if (!(new Date(to) > new Date(from))) {
+    if (!(inputMs(to) > inputMs(from))) {
       toast(t("view.hold.order"));
       return;
     }
     setBusy(true);
     try {
       await createUnitHold(unit.uid, {
-        from: new Date(from).toISOString(),
-        to: new Date(to).toISOString(),
+        from: new Date(inputMs(from)).toISOString(),
+        to: new Date(inputMs(to)).toISOString(),
         ...(note.trim() && { note: note.trim() }),
         ...(recordings.length && { recordingIds: chosen }),
       });

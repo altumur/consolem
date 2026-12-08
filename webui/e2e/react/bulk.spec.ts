@@ -19,7 +19,7 @@ const check = (page: import("@playwright/test").Page, name: string) =>
 
 test("выборка: галочка папки, план с пропущенными, применение и отмена", async ({ page, stand }) => {
   await check(page, FOLDER).click({ force: true });
-  await expect(page.getByRole("heading", { name: "11 объектов" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "11 камер" })).toBeVisible();
   await expect(page.locator("#selBar")).toContainText("Отмечено 11 из 500");
   await page.getByLabel("Имя пользователя").fill("guard");
   await expect(page.locator("#bulkFoot")).toContainText("Изменится: 1 параметр у 6 объектов");
@@ -41,11 +41,11 @@ test("выборка: открыть объект и вернуться; Ctrl и
   const rows = page.locator("[role=treeitem]");
   await rows.filter({ hasText: "2a. Запасной вход" }).click({ modifiers: ["Control"] });
   await rows.filter({ hasText: "1. Главный вход" }).click({ modifiers: ["Shift"] });
-  await expect(page.getByRole("heading", { name: /объект/ })).toBeVisible();
-  await page.locator("main .it").first().getByRole("button").first().click();
+  await expect(page.getByRole("heading", { name: /^\d+ (камер|объект)/ })).toBeVisible();
+  await page.locator("main .it").first().getByRole("link").click();
   await expect(page.locator("#selBar")).toContainText("К выборке");
   await page.getByRole("button", { name: /К выборке/ }).click();
-  await expect(page.getByRole("heading", { name: /объект/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^\d+ (камер|объект)/ })).toBeVisible();
   await page.locator("#tree").press("Escape");
   await expect(page.locator("#selBar")).toHaveCount(0);
 });
@@ -57,7 +57,7 @@ test("выборка: «Применить к», видео только одн�
   await expect(page.getByText(/Изменения получат 3 из 11/)).toBeVisible();
   await expect(page.getByLabel("Разрешение")).toBeVisible();
   await page.getByRole("button", { name: "Архив", exact: true }).click();
-  await page.getByLabel("Когда писать").selectOption({ label: "Всегда" });
+  await page.getByLabel("Режим", { exact: true }).selectOption({ label: "Всегда" });
   await expect(page.locator("#bulkFoot")).toContainText("Изменится: 1 параметр");
   await page.getByRole("button", { name: "Сбросить" }).click();
   await expect(page.locator("#bulkFoot")).toContainText("Ничего не изменено");
@@ -74,10 +74,10 @@ test("выборка: имена по шаблону, CSV, удаление с �
   await expect(page.getByRole("button", { name: "Показать план (1)" })).toBeEnabled();
   const file = page.waitForEvent("download");
   await more.click();
-  await page.getByRole("menuitem", { name: "Экспорт выборки в CSV" }).click();
+  await page.getByRole("menuitem", { name: "Экспорт выборки в CSV (11)" }).click();
   expect((await file).suggestedFilename()).toBe("vyborka-11.csv");
   await more.click();
-  await page.getByRole("menuitem", { name: "Удалить…" }).click();
+  await page.getByRole("menuitem", { name: "Удалить… (11)" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("button", { name: "Удалить" })).toBeDisabled();
   await dialog.getByRole("textbox").fill("11");

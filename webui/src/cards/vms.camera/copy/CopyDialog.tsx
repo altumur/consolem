@@ -4,6 +4,7 @@ import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useProblemText } from "../../../core/i18n/useProblemText";
 import { isOf } from "../../../core/kinds/abilities";
+import { useCardRequest } from "../../../core/kinds/cardRequest";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { allUnits } from "../../../core/units/lists";
 import { unitQuery } from "../../../core/units/queries";
@@ -21,13 +22,22 @@ export function CopyButton({ unit }: { unit: Unit }) {
   const t = useT();
   const { can } = useSystem();
   const [open, setOpen] = useState(false);
+  const { asked, done } = useCardRequest(unit.uid, "copy");
   if (!can("createOperation") || !can("listUnits")) return null;
   return (
     <>
       <Button small title={t("copy.hint")} onClick={() => setOpen(true)}>
         {t("copy.open")}…
       </Button>
-      {open && <CopyDialog source={unit} onClose={() => setOpen(false)} />}
+      {(open || asked) && (
+        <CopyDialog
+          source={unit}
+          onClose={() => {
+            setOpen(false);
+            done();
+          }}
+        />
+      )}
     </>
   );
 }

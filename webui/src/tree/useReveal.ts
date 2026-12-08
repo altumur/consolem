@@ -3,7 +3,7 @@ import { useCallback } from "react";
 import { useStore } from "zustand";
 import { getTreePaths } from "../core/api/gen/contract";
 import type { TreeNode, TreePathStep } from "../core/api/gen/contract.schemas";
-import { hasAbility, isOf } from "../core/kinds/abilities";
+import { isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { groupsOf, layoutOf, type Grouping, type SliceId, type System } from "../core/kinds/system";
 import { useNav } from "../core/nav/nav";
@@ -12,7 +12,7 @@ import { groupId, treeShape } from "./shape";
 import { setOpen, treeState } from "./treeState";
 import type { useTreeView } from "./useTree";
 
-const NO_NAMES = { nofolder: "", svcs: "", norec: "" };
+const NO_NAMES = { nofolder: "", svcs: "", norec: "", asnet: "", asbare: "", unlinked: "" };
 
 /** «Показать в дереве»: раскрыть путь к объекту. Нет его в этом срезе — открыть срез, где он есть. */
 export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
@@ -35,13 +35,14 @@ export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
           })
           .catch(() => null);
         const chain = path?.items[0]?.chains[0] ?? [];
-        const last = chain.at(-1);
-        const parent = chain.at(-2);
         const shape = treeShape(system, at.slice, at.group, NO_NAMES);
         if (
-          !last ||
+          !chain.length ||
           !isLaidOut(system, chain, layout) ||
-          !shape.shows(stepNode(last, false), parent ? stepNode(parent, true) : null)
+          !chain.every((step, i) => {
+            const parent = chain[i - 1];
+            return shape.shows(stepNode(step, true), parent ? stepNode(parent, true) : null);
+          })
         )
           continue;
         const { open, pins } = wayTo(system, chain, layout);
@@ -66,7 +67,7 @@ function viewsFrom({ slices, layouts, kinds }: System, slice: SliceId, group: Gr
 function isLaidOut(system: System, chain: readonly Pick<TreePathStep, "kind">[], layout: string): boolean {
   const top = chain.find(({ kind }) => !isOf(system, kind, "core.domain/1") && !isOf(system, kind, "core.folder/1"));
   if (!top) return true;
-  if (layout === "folders") return hasAbility(system, top.kind, "folders");
+  if (layout === "folders") return !["vms.server/1", "vms.archive/1"].some((p) => isOf(system, top.kind, p));
   return layout !== "servers" || !isOf(system, top.kind, "vms.archive/1");
 }
 
@@ -83,6 +84,9 @@ function wayTo(system: System, chain: TreePathStep[], layout: string) {
     const own = i === 1 ? ownGroupOf(system, step, layout) : null;
     const place = own && parent ? groupId(own, parent.id) : (parent?.id ?? null);
     if (own && place) open.push(place);
+    // Сетевое хранилище: страница — домена, а строка — в группе
+    if (parent && i === 1 && layout === "archives" && isOf(system, step.kind, "vms.archive/1"))
+      open.push(groupId("asnet", parent.id));
     pins.set(refKey({ layout, id: place }), node);
   });
   return { open, pins };

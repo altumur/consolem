@@ -3,6 +3,7 @@ import { useT } from "../../../core/i18n/I18n";
 import { Button } from "../../../ui/Button";
 import { Dialog } from "../../../ui/Dialog";
 import { useLists } from "../queries";
+import { inputMs, todayIso } from "../../../core/zone";
 import { useNow } from "../../../core/now";
 import { useRuleActions } from "../useRuleActions";
 import { clearMarks } from "../view";
@@ -24,12 +25,10 @@ export function MuteDialog({ ids, onClose }: { ids: readonly string[]; onClose: 
   const [reason, setReason] = useState("");
   const end = (): Date => {
     if (when === "hour") return new Date(Date.now() + 3_600_000);
-    if (when === "until") return new Date(until);
-    const d = new Date();
-    d.setHours(23, 59, 59, 0);
-    return d;
+    if (when === "until") return new Date(inputMs(until));
+    return new Date(inputMs(`${todayIso()}T23:59:59`));
   };
-  const past = when === "until" && until !== "" && Date.parse(until) <= now;
+  const past = when === "until" && until !== "" && inputMs(until) <= now;
   const ready = when !== "until" || (until !== "" && !past);
   const apply = () => {
     if (!ready) return;

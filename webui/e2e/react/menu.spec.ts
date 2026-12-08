@@ -21,7 +21,7 @@ test("удаление: ввод числа, отсчёт, отмена и уд�
   await openApp();
   const ask = async () => {
     await row(page, "Инвентаризация").click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Удалить…" }).click();
+    await page.getByRole("menuitem", { name: "Удалить папку" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("button", { name: "Удалить" })).toBeDisabled();
     await dialog.getByRole("textbox").fill("1");

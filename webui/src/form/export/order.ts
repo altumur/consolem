@@ -1,3 +1,4 @@
+import { inputMs, wallIso } from "../../core/zone";
 import type {
   ExportCamera,
   ExportCreate,
@@ -217,19 +218,19 @@ export function fromRequest(request: ExportCreate, origin: string, reference: Ex
   };
 }
 
-/** Время, как в мониторе: «26.10.2026 11:12:01» по часам браузера. */
+/** Время, как в мониторе: «26.10.2026 11:12:01» по часам системы. */
 export function timeText(ms: number): string {
-  const d = new Date(ms);
-  const two = (n: number) => String(n).padStart(2, "0");
-  const date = [two(d.getDate()), two(d.getMonth() + 1), d.getFullYear()].join(".");
-  return `${date} ${[d.getHours(), d.getMinutes(), d.getSeconds()].map(two).join(":")}`;
+  const [date = "", time = ""] = wallIso(ms).split("T");
+  return `${date.split("-").reverse().join(".")} ${time}`;
 }
 export function parseTime(text: string): number | null {
   const m = /^(\d{2})\.(\d{2})\.(\d{4})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/.exec(text.trim());
   if (!m) return null;
-  const [day = 0, month = 0, year = 0, hours = 0, minutes = 0, seconds = 0] = m.slice(1).map((x) => Number(x || 0));
-  const d = new Date(year, month - 1, day, hours, minutes, seconds);
-  return d.getMonth() === month - 1 && d.getDate() === day ? d.getTime() : null;
+  const [, day, month, year, hours, minutes, seconds = "00"] = m;
+  const iso = `${year}-${month}-${day}T${hours}:${minutes}:${seconds}`;
+  const ms = inputMs(iso);
+  // 31 февраля нет
+  return Number.isNaN(ms) || wallIso(ms) !== iso ? null : ms;
 }
 
 export type TabId = "main" | "quality" | "special" | "highlight" | "privacy" | "titles";

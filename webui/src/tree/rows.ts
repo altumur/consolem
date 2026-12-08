@@ -13,8 +13,12 @@ export interface NodeRow extends RowBase {
   parentKey: string | null;
   expandable: boolean;
   open: boolean;
+  /** В срезе под строкой ничего нет */
+  hollow?: boolean;
   /** Сколько внутри, если известно */
   count: number | undefined;
+  /** Вместо имени и значка объекта */
+  label?: { icon: string; name: string; also?: string | undefined; tip: string };
   /** Чем узел наполнен; у найденного — неизвестно */
   sections?: readonly Section[];
 }
@@ -31,16 +35,28 @@ interface NoteRow extends RowBase {
   type: "note";
   note: "domainOffline";
 }
-export type Row = NodeRow | MoreRow | SkeletonRow | NoteRow;
+interface CaptionRow extends RowBase {
+  type: "caption";
+  text: string;
+}
+export type Row = NodeRow | MoreRow | SkeletonRow | NoteRow | CaptionRow;
 
 /** Часть содержимого узла: ветка сервера и, если надо, строка-группа над ней. */
 export interface Section {
   ref: BranchRef;
   /** Группу делает консоль: пустой её нет на экране */
   group?: TreeNode;
+  /** Какие строки ветки сюда входят; нет — все видимые */
+  only?: (node: TreeNode) => boolean;
+  /** Часть ветки, которую показывает и другая часть: «ещё» — у неё */
+  part?: boolean;
+  /** Подпись над строками */
+  caption?: string;
 }
 export interface TreeShape {
   root: BranchRef;
+  /** Группа под всеми областями; пустой её нет */
+  tail: { group: TreeNode; sections: Section[] } | null;
   /** Что лежит внутри узла; layout — раскладка, из которой пришла его строка */
   sectionsOf: (node: TreeNode, layout: string) => Section[];
   /** Видна ли строка в срезе; parent null — верхний уровень */
@@ -51,7 +67,9 @@ export interface TreeShape {
   /** Галочка родителя берёт и этот объект */
   takes: (node: TreeNode, parent: TreeNode) => boolean;
   noteOf: (node: TreeNode) => NoteRow["note"] | null;
-  sortRoots: (nodes: TreeNode[]) => TreeNode[];
+  /** В срезе под узлом ничего нет */
+  hollow: (node: TreeNode) => boolean;
+  sort: (nodes: TreeNode[], parent: TreeNode | null) => TreeNode[];
 }
 /** Объект на непрочитанной странице ветки: его строка стоит в конце прочитанного. По ключу ветки. */
 export type Pinned = ReadonlyMap<string, TreeNode>;
@@ -63,20 +81,22 @@ export function buildRows(shape: TreeShape, branches: Branches, isOpen: (id: str
   const rows: Row[] = [];
   const wanted: BranchRef[] = [];
 
-  function addBranch(ref: BranchRef, parent: TreeNode | null, parentKey: string | null, level: number) {
+  function addBranch(section: Section, parent: TreeNode | null, parentKey: string | null, level: number) {
+    const { ref, only, part } = section;
     wanted.push(ref);
     const branch = branches.get(refKey(ref));
     const at = `${parentKey ?? ""}/${refKey(ref)}`;
     if (!branch || branch.state === "loading") {
-      for (let i = 0; i < SKELETONS; i++) rows.push({ type: "skeleton", key: `${at}~${i}`, level });
+      if (!part) for (let i = 0; i < SKELETONS; i++) rows.push({ type: "skeleton", key: `${at}~${i}`, level });
       return;
     }
-    const nodes = parent ? branch.nodes : shape.sortRoots(branch.nodes);
+    const nodes = shape.sort(branch.nodes, parent);
     const pin = pinned.get(refKey(ref));
-    for (const node of nodes) if (shape.shows(node, parent)) addNode(node, ref.layout, parentKey, level);
+    const fits = (node: TreeNode) => only?.(node) !== false;
+    for (const node of nodes) if (fits(node) && shape.shows(node, parent)) addNode(node, ref.layout, parentKey, level);
     const ahead = pin && branch.more && !nodes.some((n) => n.id === pin.id);
-    if (ahead) addNode(pin, ref.layout, parentKey, level);
-    if (branch.state === "failed" || branch.more) {
+    if (ahead && fits(pin)) addNode(pin, ref.layout, parentKey, level);
+    if (!part && (branch.state === "failed" || branch.more)) {
       // Строка объекта стоит рядом и держит окно здесь: сами мы прочитали бы ветку до его страницы
       const next = ahead ? "asks" : "ready";
       const state = branch.state === "failed" || branch.stuck ? "failed" : branch.busy ? "busy" : next;
@@ -84,31 +104,43 @@ export function buildRows(shape: TreeShape, branches: Branches, isOpen: (id: str
     }
   }
 
-  function addNode(node: TreeNode, layout: string, parentKey: string | null, level: number, only?: Section) {
+  function addNode(node: TreeNode, layout: string, parentKey: string | null, level: number, own?: Section[]) {
     const key = `${parentKey ?? ""}/${node.id}`;
-    const sections = only ? [only] : shape.canOpen(node) ? shape.sectionsOf(node, layout) : [];
+    const sections = own ?? (shape.canOpen(node) ? shape.sectionsOf(node, layout) : []);
     // Группы консоли бывают и там, где у сервера детей нет
     const expandable = sections.length > 1 || (sections.length === 1 && node.hasChildren);
     const open = expandable && isOpen(node.id);
     const count = branches.get(refKey(sections[0]?.ref ?? { layout, id: node.id }))?.count;
-    rows.push({ type: "node", key, level, node, parentKey, expandable, open, count, sections });
+    const hollow = shape.hollow(node);
+    rows.push({ type: "node", key, level, node, parentKey, expandable, open, hollow, count, sections });
     if (!open) return;
     const note = shape.noteOf(node);
     if (note) rows.push({ type: "note", key: `${key}~note`, level: level + 1, note });
-    for (const { ref, group } of sections) {
-      if (only || !group) {
-        addBranch(ref, node, key, level + 1);
-        continue;
-      }
-      const branch = branches.get(refKey(ref));
-      const pin = pinned.get(refKey(ref));
-      // Непрочитанная группа видна: пуста ли она, станет известно, когда её раскроют
-      const filled =
-        !branch || branch.more || branch.state === "failed" || branch.nodes.some((n) => shape.shows(n, group));
-      if (filled || pin) addNode(group, ref.layout, key, level + 1, { ref });
+    for (const section of sections) {
+      const { ref, group, caption } = section;
+      if (caption && !isEmpty(section, node))
+        rows.push({ type: "caption", key: `${key}~${refKey(ref)}`, level: level + 1, text: caption });
+      if (own || !group) addBranch(section, node, key, level + 1);
+      else if (!isEmpty(section, group)) addNode(group, ref.layout, key, level + 1, [section]);
+      // Пустую группу читаем дальше: появится объект — появится и она
+      else wanted.push(ref);
     }
   }
 
-  addBranch(shape.root, null, null, 0);
+  // Непрочитанная группа видна: пуста ли она, станет известно, когда её раскроют
+  function isEmpty({ ref, only }: Section, parent: TreeNode): boolean {
+    const branch = branches.get(refKey(ref));
+    if (!branch || branch.more || branch.state !== "ready" || pinned.has(refKey(ref))) return false;
+    return !branch.nodes.some((n) => only?.(n) !== false && shape.shows(n, parent));
+  }
+
+  addBranch({ ref: shape.root }, null, null, 0);
+  const { tail } = shape;
+  if (tail) {
+    for (const { ref } of tail.sections) wanted.push(ref);
+    const filled = tail.sections.filter((s) => branches.has(refKey(s.ref)) && !isEmpty(s, tail.group));
+    const captioned = filled.length > 1 ? filled : filled.map((s) => ({ ...s, caption: "" }));
+    if (filled.length) addNode(tail.group, shape.root.layout, null, 0, captioned);
+  }
   return { rows, wanted };
 }

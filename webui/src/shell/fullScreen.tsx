@@ -27,10 +27,10 @@ export function FullScreenButton() {
       className={on ? "full-btn on" : "full-btn"}
       aria-pressed={on}
       aria-label={label}
-      title={label}
+      title={`${label} (Esc)`}
       onClick={() => full.setState({ on: !on })}
     >
-      <Icon name="maximize" size={13} />
+      <Icon name={on ? "minimize-2" : "maximize-2"} size={13} />
     </Button>
   );
 }

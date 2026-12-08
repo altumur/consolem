@@ -15,13 +15,27 @@ interface Props<T> {
   row: (item: T) => ReactNode;
   keyOf: (item: T) => Key;
   actions?: ReactNode;
+  /** Что в списке: слово в числе total */
+  noun?: (total: number) => string;
   /** Под списком */
   note?: ReactNode;
   /** Между поиском и строками: действия над найденным */
   bar?: (found: readonly T[]) => ReactNode;
 }
 /** Карточка со списком: поиск, строки, страницы. */
-export function ListCard<T>({ title, items, text, placeholder, empty, row, actions, note, bar, keyOf }: Props<T>) {
+export function ListCard<T>({
+  title,
+  items,
+  text,
+  placeholder,
+  empty,
+  row,
+  actions,
+  note,
+  noun,
+  bar,
+  keyOf,
+}: Props<T>) {
   const t = useT();
   const [q, setQ] = useState("");
   const found = (items ?? []).filter((x) => matches(q, ...text(x)));
@@ -54,7 +68,7 @@ export function ListCard<T>({ title, items, text, placeholder, empty, row, actio
               ))}
             </div>
             {!found.length && <p className="sub">{t("common.nothing")}</p>}
-            <Pager {...pages} />
+            <Pager {...pages} {...(noun && { noun: noun(pages.total) })} />
           </>
         )}
         {note && <p className="sub">{note}</p>}

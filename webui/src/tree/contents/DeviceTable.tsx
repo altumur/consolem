@@ -130,7 +130,7 @@ export function DeviceTable({ items, columns, name, more, busy }: Props) {
                 <input
                   type="checkbox"
                   className="ts-chk"
-                  aria-label={t("contents.markPage")}
+                  aria-label={t("tree.markPage")}
                   checked={full}
                   onChange={() => mark(ids, !full)}
                 />
@@ -167,7 +167,7 @@ export function DeviceTable({ items, columns, name, more, busy }: Props) {
                       <input
                         type="checkbox"
                         className="ts-chk"
-                        aria-label={t("tree.check", { name: title })}
+                        aria-label={t("tree.markOne", { name: title })}
                         checked={marked.has(id)}
                         onChange={() => mark([id], !marked.has(id))}
                       />

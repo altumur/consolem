@@ -3,7 +3,7 @@ import { Icon } from "./Icon";
 import { toast } from "./toasts";
 
 /** Значение, которое копируется щелчком. */
-export function CopyChip({ value }: { value: string }) {
+export function CopyChip({ value, what }: { value: string; /** Что копируют, в винительном */ what?: string }) {
   const t = useT();
   const copy = async () => {
     try {
@@ -17,7 +17,7 @@ export function CopyChip({ value }: { value: string }) {
     <button
       type="button"
       className="cp"
-      title={t("ui.copy")}
+      title={what ? t("ui.copyWhat", { what }) : t("ui.copy")}
       onClick={(e) => {
         e.stopPropagation();
         void copy();
@@ -25,7 +25,7 @@ export function CopyChip({ value }: { value: string }) {
     >
       <span className="cp-val">{value}</span>
       <span className="cp-ic">
-        <Icon name="copy" />
+        <Icon name="copy" size={16} />
       </span>
     </button>
   );

@@ -3,12 +3,10 @@ import { useText } from "../core/i18n/useText";
 import { useSystem } from "../core/kinds/SystemProvider";
 import type { KnownSlice, SliceId } from "../core/kinds/system";
 import type { MessageKey } from "../core/i18n/languages";
-import { openDetectorWizard } from "../form/detectors/wizard/draft";
-import { detectorKind } from "../form/detectors/wizard/usePlan";
 import { useNav } from "../core/nav/nav";
 import { Icon } from "../ui/Icon";
 import { StatusChoice } from "./StatusChoice";
-import { collapseAll, setGroup } from "./treeState";
+import { collapseAll, setFolders } from "./treeState";
 import { useSliceCounts } from "./useSliceCounts";
 import type { useTreeView } from "./useTree";
 
@@ -28,18 +26,17 @@ interface Props {
   /** null — открытого объекта нет */
   onReveal: (() => void) | null;
 }
-export function TreeHead({ tree: { slice, group, groups, view }, onCollapse, onReveal }: Props) {
+export function TreeHead({ tree: { slice, group, groups, folders, view }, onCollapse, onReveal }: Props) {
   const t = useT();
   const text = useText();
-  const system = useSystem();
-  const { slices, layouts } = system;
-  const count = useSliceCounts(slice);
+  const { slices, layouts } = useSystem();
+  const count = useSliceCounts(slice, group);
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
   const label = (id: SliceId) =>
     isKnown(id) ? t(SLICE_LABEL[id]) : text(layouts.find((l) => `lay:${l.id}` === id)?.label);
   const button = (id: SliceId) => {
-    const { text: number, hint } = count(id);
+    const { text: number, hint, wide } = count(id);
     return (
       <button
         key={id}
@@ -53,12 +50,16 @@ export function TreeHead({ tree: { slice, group, groups, view }, onCollapse, onR
         }}
       >
         <span>{label(id)}</span>
-        <span className="ph-cnt">{number}</span>
+        <span className="ph-cnt" data-wide={wide || undefined}>
+          {number}
+        </span>
       </button>
     );
   };
   const other = groups.find((g) => (g === "folder") !== (group === "folder"));
   const canFolders = groups.includes("folder") && other !== undefined;
+  // В срезе без папок кнопка показывает положение, которое ждёт возврата
+  const foldersOn = canFolders ? group === "folder" : folders;
   const last = slices.at(-1);
   return (
     <div className="ph">
@@ -71,32 +72,25 @@ export function TreeHead({ tree: { slice, group, groups, view }, onCollapse, onR
           <span className="ph-fold">
             <button
               type="button"
-              className={group === "folder" ? "ph-choice on" : "ph-choice"}
+              className={foldersOn ? "ph-choice on" : "ph-choice"}
               id="viewBtn"
-              aria-pressed={group === "folder"}
+              aria-pressed={foldersOn}
               disabled={!canFolders}
-              title={canFolders || group === "folder" ? undefined : t("tree.noFolders")}
+              title={
+                canFolders || group === "folder"
+                  ? `${t("tree.grouping")}: ${t(`tree.grouping.${group}`)}`
+                  : t("tree.noFolders")
+              }
               onClick={() => {
                 if (!other) return;
-                setGroup(slice, other);
+                setFolders(other === "folder");
                 go({ ...place, slice, group: other });
               }}
             >
               <Icon name="folder" />
               <span>{t("tree.folders")}</span>
             </button>
-            <StatusChoice />
-            {slice === "det" && detectorKind(system) && (
-              <button
-                type="button"
-                className="ph-tool"
-                aria-label={t("det.wz.title")}
-                title={t("det.wz.title")}
-                onClick={() => openDetectorWizard(null)}
-              >
-                <Icon name="plus" />
-              </button>
-            )}
+            <StatusChoice slice={slice} full={/^\d[^+]*$/.test(count(slice).text)} />
             <button
               type="button"
               className="ph-tool"

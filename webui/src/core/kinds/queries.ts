@@ -1,10 +1,18 @@
+import { setZone } from "../zone";
 import { queryOptions } from "@tanstack/react-query";
 import { getListKindsUrl, getMe, getReference } from "../api/gen/contract";
 import type { KindsList } from "../api/gen/contract.schemas";
 import { request } from "../api/send";
 
 export const referenceQuery = queryOptions({ queryKey: ["reference"], queryFn: () => getReference() });
-export const meQuery = queryOptions({ queryKey: ["me"], queryFn: () => getMe() });
+export const meQuery = queryOptions({
+  queryKey: ["me"],
+  queryFn: async () => {
+    const me = await getMe();
+    setZone(me.timezone);
+    return me;
+  },
+});
 
 interface KindsAnswer {
   etag: string;

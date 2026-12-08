@@ -49,7 +49,11 @@ export function useTreeMarks(rows: readonly Row[], shape: TreeShape, found: Retu
     check,
     /** Ctrl+щелчок: сам объект */
     toggle: (row: NodeRow) => {
-      if (canPick(row)) mark([row.node.id], !selection.getState().ids.has(row.node.id), { anchor: row.key, ...here() });
+      if (!canPick(row)) return;
+      const on = !selection.getState().ids.has(row.node.id);
+      // Первый отмеченный открыт
+      if (on && !selection.getState().ids.size) nav.getState().go({ ...nav.getState().place, node: row.node.id });
+      mark([row.node.id], on, { anchor: row.key, ...here() });
     },
     range: (row: NodeRow, current: string | null) => {
       const anchor = selection.getState().anchor ?? current ?? row.key;

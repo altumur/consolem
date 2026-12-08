@@ -4,16 +4,17 @@ import { toast } from "../ui/toasts";
 
 interface Props {
   name: string;
+  mayBeEmpty?: boolean;
   /** null — передумали */
   onDone: (name: string | null) => void;
 }
 /** Имя прямо в строке: Enter или уход — принять, Esc — отменить. */
-export function RenameField({ name, onDone }: Props) {
+export function RenameField({ name, mayBeEmpty = false, onDone }: Props) {
   const t = useT();
   const [value, setValue] = useState(name);
   const done = () => {
     const next = value.trim();
-    onDone(next && next !== name ? next : null);
+    onDone((next || mayBeEmpty) && next !== name ? next : null);
   };
   return (
     <input
@@ -33,7 +34,7 @@ export function RenameField({ name, onDone }: Props) {
       onBlur={done}
       onKeyDown={(e) => {
         e.stopPropagation();
-        if (e.key === "Enter" && !value.trim()) toast(t("problem.NAME_REQUIRED"));
+        if (e.key === "Enter" && !value.trim() && !mayBeEmpty) toast(t("problem.NAME_REQUIRED"));
         else if (e.key === "Enter") done();
         else if (e.key === "Escape") onDone(null);
       }}

@@ -33,7 +33,6 @@ export function useDomainFacts(domainId: string) {
     unallocated: servers?.filter((s) => !isAllocated(s)),
     storages: archives?.filter((a) => a.parentId === null),
     folders: useQuery({ ...unitsQuery({ implements: "core.folder/1", domainId }), enabled: has("core.folder/1") }).data,
-    // Динамик камеры того же вида — не служба сервера
-    services: services?.filter((x) => x.parentId === null || places.has(x.parentId)),
+    services: services?.filter((x) => x.parentId !== null && places.has(x.parentId)),
   };
 }

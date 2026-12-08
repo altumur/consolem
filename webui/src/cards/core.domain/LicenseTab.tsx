@@ -8,6 +8,7 @@ import { useDomainKey, useLicenseText } from "../../core/licenses/useLicense";
 import { useNow } from "../../core/now";
 import { useNav } from "../../core/nav/nav";
 import { useDomainFacts } from "../../tree/domainFacts";
+import { UnitRow } from "../../tree/UnitRow";
 import { Button } from "../../ui/Button";
 import { ServerList } from "./DomainServers";
 
@@ -18,7 +19,13 @@ export function LicenseTab({ unit }: { unit: Unit }) {
   return (
     <>
       {key === undefined ? <p className="sub">{t("common.loading")}</p> : <KeyCard unit={unit} licenseKey={key} />}
-      <ServerList unit={unit} />
+      <ServerList
+        unit={unit}
+        row={(s) => {
+          const ip = s.properties["ip"];
+          return <UnitRow unit={s} sub={`${typeof ip === "string" ? ip : ""} · ${t("lic.serverNoLimit")}`} />;
+        }}
+      />
     </>
   );
 }
@@ -105,10 +112,11 @@ function KeyCard({ unit, licenseKey: key }: { unit: Unit; licenseKey: LicenseKey
             <p className="sub">{t("lic.noFeatures")}</p>
           ))}
         <p className="sub" style={{ marginBlockStart: 10 }}>
-          {t("lic.where")}{" "}
+          {t("lic.whereAll")}{" "}
           <button type="button" className="lk" onClick={all}>
             {t("lic.options")}
           </button>
+          . {t("lic.whereAdd")}
         </p>
       </div>
     </section>
