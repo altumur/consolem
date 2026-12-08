@@ -1,3 +1,4 @@
+import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { Icon } from "../../../ui/Icon";
@@ -31,7 +32,9 @@ export function FoundServers(props: FoundProps) {
 export function FoundDevices({ map, pick, hit, cameras }: FoundProps) {
   const t = useT();
   const { kind, server } = useDeviceWords(map);
-  const found = map.devices.flatMap((u) => {
+  const domainAt = (u: Unit) => map.domains.findIndex((d) => d.uid === u.domainId);
+  const inOrder = map.devices.toSorted((a, b) => domainAt(a) - domainAt(b));
+  const found = inOrder.flatMap((u) => {
     // Имена повторяются («Датчик 0» у каждого контроллера): различает путь
     const path = map
       .path(u)

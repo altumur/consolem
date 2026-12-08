@@ -4,7 +4,7 @@ import { systemKey } from "../catalog";
 import { useReference } from "../queries";
 import type { RuleWords } from "../words";
 
-const NOTIFY = ["ntf.push", "ntf.email", "ntf.tg"] as const;
+const NOTIFY = ["ntf.email", "ntf.push", "ntf.tg"] as const;
 /** Тревога в правиле с событием сервера: их будет по одной на камеру. */
 export function AlarmNote({ content, words }: { content: RuleContent; words: RuleWords }) {
   const t = useT();
