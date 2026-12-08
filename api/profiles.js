@@ -2167,10 +2167,11 @@
   // - levelingRods: fewRods (одна или две рейки), collinear (основания всех реек на одной прямой), notCalibration (не трекер);
   // - decoder: noDevice (gpu, npu — у сервера детектора нет такого устройства); processor: unknownDevice (params.devices — id устройств);
   // - externalRecognizer (с 1.12): notFace; unknownRecognizer — не recognizer.ext или служба другого сервера;
-  // - liveness, faceAttributes: notFace; countries, vehicleAttributes: notPlate; repeatFilter: notRepeat; maskParts: notPrivacy.
+  // - liveness, faceAttributes: notFace; countries (с 1.16 — и у vehicleRR), vehicleAttributes: notPlate; repeatFilter: notRepeat; maskParts: notPrivacy.
   // Устройства — computeDevices сервера детектора; сервер не известен — устройства не судим. {code, field, params, text} или null
   const CALIB_KINDS = ["tracker", "neural", "humanTracker", "pose"];
   const isFaceDet = (p) => p.detectorKind === "other" && FACE_KINDS.includes(p.analyticsKind);
+  const isVehicleRR = (p) => p.detectorKind === "other" && !p.builtin && p.analyticsKind === "vehicleRR";
   const calibOk = (p) => p.detectorKind === "other" && !p.builtin && CALIB_KINDS.includes(p.analyticsKind);
   const B2_TEXT = {
     fewRods: "Нужно не меньше трёх нивелирных реек", collinear: "Основания реек лежат на одной прямой", notCalibration: "Калибровка перспективы есть только у трекеров и детекторов поз",
@@ -2178,7 +2179,7 @@
     notFace: "Это поле есть только у детектора лиц", notPlate: "Это поле есть только у детектора номеров", notRepeat: "Фильтр повторов есть только у детекторов лиц и номеров",
     notPrivacy: "Это поле есть только у маскирования по людям", unknownRecognizer: "Такого внешнего распознавателя нет на сервере детектора",
     notPeopleCounter: "Прямоугольник с секторами есть только у счётчика людей", emptyRect: "У прямоугольника счётчика нет ширины или высоты",
-    notWater: "Шкала и линии есть только у детектора уровня воды", minAboveMax: "Наименьшее значение шкалы не меньше наибольшего",
+    notWater: "Шкала и линии есть только у детектора уровня воды", notProfileM: "Настройки правила есть только у встроенного детектора с правилом ONVIF Profile M", minAboveMax: "Наименьшее значение шкалы не меньше наибольшего",
     visibleAboveMax: "Видимый низ шкалы выше видимого верха", sameRays: "Лучи секторов совпадают: секторов нет" };
   const b2 = (name, reason, params) => ({ code: "VALIDATION_FAILED", field: `/properties/${name}`, params: Object.assign({ reason }, params || {}), text: B2_TEXT[reason] });
   const computeServerDevices = (srv, ctx) => {
@@ -2186,8 +2187,31 @@
     return su ? computeOf(props(su), (su.status || {}).observed, su.uid) : null;
   };
   const sameLine = (pts) => pts.every((q) => Math.abs((pts[1][0] - pts[0][0]) * (q[1] - pts[0][1]) - (pts[1][1] - pts[0][1]) * (q[0] - pts[0][0])) < 1e-9);
-  const detB2Err = (whole, set, srv, ctx) => {
+  // С профиля 1.16: ruleParams — настройки правила ONVIF Profile M по ruleSchema шаблона камеры (vms.camera/1 1.17).
+  // Судим, только когда запрос задаёт поле. Отказы — 422 VALIDATION_FAILED: notProfileM (не встроенный детектор Profile M),
+  // /properties/ruleParams/<ключ> (неизвестный ключ, тип, enum, minimum, maximum). {code, field, params, text} или null
+  const ruleParamsErr = (whole, set, opt) => {
+    if (set.ruleParams == null) return null;
+    if (!whole.builtin || !opt || opt.profileM !== true) return b2("ruleParams", "notProfileM");
+    const sch = (opt.ruleSchema || {}).properties || {}, at = (k) => `/properties/ruleParams/${k}`;
+    for (const [k, v] of Object.entries(set.ruleParams)) {
+      // null — сброс настройки к значению устройства (JSON Merge Patch)
+      if (v === null) continue;
+      const r = sch[k], bad = (reason, text) => ({ code: "VALIDATION_FAILED", field: at(k), params: { reason }, text });
+      if (!r) return bad("unknownRule", "У правила нет такой настройки");
+      const num = r.type === "integer" || r.type === "number";
+      if (r.type === "integer" ? !Number.isInteger(v) : r.type === "number" ? typeof v !== "number" || !Number.isFinite(v) : r.type === "boolean" ? typeof v !== "boolean" : r.type === "string" ? typeof v !== "string" : false) return bad("type", "Значение не того типа, который назвало устройство");
+      if (Array.isArray(r.enum) && !r.enum.includes(v)) return bad("enum", "Такого значения устройство не назвало");
+      if (num && ((typeof r.minimum === "number" && v < r.minimum) || (typeof r.maximum === "number" && v > r.maximum))) return bad("range", "Значение вне границ, которые назвало устройство");
+    }
+    return null;
+  };
+  const detB2Err = (whole, set, srv, ctx, cam) => {
     const asked = (k) => set[k] != null;
+    if (asked("ruleParams")) {
+      const bad = ruleParamsErr(whole, set, detOption(whole, cam || null, ctx));
+      if (bad) return bad;
+    }
     if (asked("levelingRods") || asked("objectCalibration")) {
       if (!calibOk(whole)) return b2(asked("levelingRods") ? "levelingRods" : "objectCalibration", "notCalibration");
       const rods = Array.isArray(set.levelingRods) ? set.levelingRods : [];
@@ -2198,7 +2222,9 @@
     if (devs && asked("decoder") && (set.decoder === "gpu" || set.decoder === "npu") && !devs.some((d) => d.kind === set.decoder)) return b2("decoder", "noDevice", { decoder: set.decoder });
     if (devs && asked("processor") && !devs.some((d) => d.id === set.processor)) return b2("processor", "unknownDevice", { devices: devs.map((d) => d.id) });
     for (const k of ["liveness", "faceAttributes"]) if (asked(k) && !isFaceDet(whole)) return b2(k, "notFace");
-    for (const k of ["countries", "vehicleAttributes"]) if (asked(k) && whole.detectorKind !== "lpr") return b2(k, "notPlate");
+    // С профиля 1.16: страны номеров — и у vehicleRR
+    if (asked("countries") && whole.detectorKind !== "lpr" && !isVehicleRR(whole)) return b2("countries", "notPlate");
+    if (asked("vehicleAttributes") && whole.detectorKind !== "lpr") return b2("vehicleAttributes", "notPlate");
     if (asked("repeatFilter") && !isFaceDet(whole) && whole.detectorKind !== "lpr") return b2("repeatFilter", "notRepeat");
     if (asked("maskParts") && whole.detectorKind !== "privacy") return b2("maskParts", "notPrivacy");
     // С профиля 1.15 (пробелы F239, F207, F150): прямоугольник с секторами счётчика людей и шкала уровня воды — только у своего семейства
@@ -2238,11 +2264,50 @@
     return e ? ctx.problem(422, "VALIDATION_FAILED", text[e.params.reason] || "Вид аналитики задают только при detectorKind: other", e) : null;
   };
   const detProblem = (rec, patch, ctx) => (rec.type === "det" ? zoneProblem(patch.zone, ctx) || sensProblem(rec, patch.sensitivity, null, ctx) : null);
+  // С профиля vms.camera/1 1.17 (detectorLimits): сколько одинаковых детекторов на потоке камеры. Одинаковые серверные — тот же
+  // detectorKind и analyticsKind (при other) и тот же stream (нет — первый поток камеры); встроенные — тот же template. Включённые и
+  // выключенные считаются вместе. Строки нет или max 0 — без проверки. cam — запись камеры, self — id детектора, который правят
+  const limitOf = (p, cam) => {
+    const row = (cam.detectorLimits || []).find((r) => (p.builtin ? r.template === p.template : !r.template && r.detectorKind === p.detectorKind && (p.detectorKind !== "other" || r.analyticsKind === p.analyticsKind)));
+    return row && row.max > 0 ? row.max : 0;
+  };
+  function limitClash(p, self, cam, ctx) {
+    if (!cam || !cam.detectorLimits) return null;
+    const max = limitOf(p, cam);
+    if (!max) return null;
+    const main = (streamsOf(cam)[0] || {}).id, at = (x) => x.stream || main;
+    const same = (x) => (p.builtin ? !!x.builtin && x.template === p.template : !x.builtin && x.detectorKind === p.detectorKind && (p.detectorKind !== "other" || x.analyticsKind === p.analyticsKind) && at(x) === at(p));
+    const list = ctx.db.devices.filter((x) => x.parentId === cam.id && x.type === "det" && x.id !== self && same(x));
+    return list.length >= max ? { max, with: list.map((x) => x.id) } : null;
+  }
+  const limitParams = (c) => ({ reason: "limit", max: c.max, with: c.with });
+  // С профиля vms.camera/1 1.17 (serverConflicts у detectorOptions[]): встроенный детектор шаблона и серверный детектор из его
+  // списка вместе на одной камере не включаются. Судим включённый p (свойства целиком) против включённых соседей той же камеры
+  function serverClash(p, self, cam, ctx) {
+    if (!cam || p.enabled === false) return [];
+    const bad = (o, s) => !!o && Array.isArray(o.serverConflicts) && [s.detectorKind, akOf(s)].some((v) => v && o.serverConflicts.includes(v));
+    const mates = ctx.db.devices.filter((x) => x.parentId === cam.id && x.type === "det" && x.id !== self && x.enabled !== false);
+    return p.builtin ? mates.filter((x) => !x.builtin && bad(detOption(p, cam, ctx), x)) : mates.filter((x) => x.builtin && bad(detOption(x, cam, ctx), p));
+  }
   // Включение несовместимого: в запросе — 409, в групповой операции — fail шага
   function clashProblem(rec, patch, ctx, whole) {
     const x = rec.type === "det" && patch.enabled === true && rec.enabled === false ? conflictWith(rec, null, ctx) : null;
     if (x) return ctx.problem(409, "BUSY", "Детектор несовместим с включённым на этом канале", { field: "enabled", params: conflictParams(x) });
-    return familyProblem(rec, patch, whole, ctx);
+    return familyProblem(rec, patch, whole, ctx) || camClashProblem(rec, patch, whole, ctx);
+  }
+  // С профиля vms.camera/1 1.17: правка меняет поток, вид или вид аналитики (предел одинаковых), включает детектор или меняет его вид
+  // (серверные несовместимости встроенного шаблона)
+  function camClashProblem(rec, patch, whole, ctx) {
+    if (rec.type !== "det" || !whole) return null;
+    const cam = parentRec(rec, ctx);
+    if (!cam) return null;
+    const p = Object.assign({}, whole, { parentId: rec.parentId, builtin: rec.builtin, template: rec.template });
+    const field = ["stream", "detectorKind", "analyticsKind"].find((k) => k in patch && patch[k] !== rec[k]);
+    const lim = field ? limitClash(p, rec.id, cam, ctx) : null;
+    if (lim) return ctx.problem(409, "BUSY", "На потоке камеры уже столько одинаковых детекторов, сколько она допускает", { field, params: limitParams(lim) });
+    const on = patch.enabled === true && rec.enabled === false, f2 = on ? "enabled" : ["detectorKind", "analyticsKind"].find((k) => k in patch && patch[k] !== rec[k]);
+    const list = f2 ? serverClash(p, rec.id, cam, ctx) : [];
+    return list.length ? ctx.problem(409, "BUSY", "Детектор не работает вместе с включённым детектором этой камеры", { field: f2, params: akParams(list) }) : null;
   }
   // С 0.21.0: включение, вид или сервер включённого детектора — и на сервере уже работает детектор несовместимого вида
   function familyProblem(rec, patch, whole, ctx) {
@@ -2261,16 +2326,25 @@
     const ne = settingsErr(spec, spec, ctx);
     if (ne) return Object.assign({ code: "VALIDATION_FAILED" }, ne);
     const srv = neuralServer(spec, cam, fresh, ctx);
-    const nn = neuralErr(spec, spec, srv, ctx) || detB2Err(spec, spec, srv, ctx);
+    const nn = neuralErr(spec, spec, srv, ctx) || detB2Err(spec, spec, srv, ctx, cam);
     if (nn) return nn;
     const fam = spec.enabled !== false ? freshClash(spec, cam, fresh, ctx) : [];
     if (fam.length) return { code: "BUSY", field: "analyticsKind", params: akParams(fam) };
-    if (!spec.builtin || !cam) return null;
-    if (!cam.detectorOptions) return { code: "NOT_SUPPORTED", field: "builtin" };
-    if (!detOption(spec, cam, ctx)) return { code: "VALIDATION_FAILED", field: "template" };
-    const s = sensProblem(spec, spec.sensitivity, cam, ctx);
-    if (s) return { code: s.body.code, field: "sensitivity" };
-    if (spec.enabled !== false && conflictWith(spec, cam, ctx)) return { code: "BUSY", field: "enabled" };
+    if (!cam) return null;
+    // Встроенный: сначала то, что отвечало раньше (422, NOT_SUPPORTED и 409 conflicts), потом новые отказы 409
+    const own = spec.builtin === true;
+    if (own) {
+      if (!cam.detectorOptions) return { code: "NOT_SUPPORTED", field: "builtin" };
+      if (!detOption(spec, cam, ctx)) return { code: "VALIDATION_FAILED", field: "template" };
+      const s = sensProblem(spec, spec.sensitivity, cam, ctx);
+      if (s) return { code: s.body.code, field: "sensitivity" };
+    }
+    if (own && spec.enabled !== false && conflictWith(spec, cam, ctx)) return { code: "BUSY", field: "enabled" };
+    // С профиля vms.camera/1 1.17: предел одинаковых детекторов на потоке и встроенный шаблон против серверных; шаги группы идут по очереди
+    const lim = limitClash(spec, null, cam, ctx);
+    if (lim) return { code: "BUSY", field: own ? "template" : "detectorKind", params: limitParams(lim), text: "На потоке камеры уже столько одинаковых детекторов, сколько она допускает" };
+    const sc = serverClash(spec, null, cam, ctx);
+    if (sc.length) return { code: "BUSY", field: "enabled", params: akParams(sc), text: "Детектор не работает вместе с включённым детектором этой камеры" };
     return null;
   }
 
@@ -2303,12 +2377,15 @@
       if (bad) return ctx.problem(bad.code === "BUSY" ? 409 : 422, bad.code, text, bad.params ? { field: bad.field, params: bad.params } : { field: bad.field });
       // Серверный детектор без меток считает на сервере с GPU
       if (!s.builtin && !("labels" in props(u))) props(u).labels = ["gpu"];
+      // ruleParams: null — значение устройства, как в правке (JSON Merge Patch): ключ не хранится
+      const rp = props(u).ruleParams;
+      if (rp && typeof rp === "object") for (const k of Object.keys(rp)) if (rp[k] === null) delete rp[k];
       return null;
     },
     beforeSet(u, patch, whole, ctx) {
       const rec = recOf(u, ctx), set = flat(patch);
       const srv = whole ? neuralServer({ serverId: "serverId" in set ? set.serverId : rec.serverId, parentId: rec.parentId }, null, null, ctx) : null;
-      const nn = whole ? neuralErr(whole, set, srv, ctx) || detB2Err(whole, set, srv, ctx) : null;
+      const nn = whole ? neuralErr(whole, set, srv, ctx) || detB2Err(whole, set, srv, ctx, parentRec(rec, ctx)) : null;
       return detProblem(rec, set, ctx) || settingsProblem(whole, set, ctx) || (nn ? ctx.problem(422, nn.code, nn.text, { field: nn.field, params: nn.params }) : null) || clashProblem(rec, set, ctx, whole);
     },
     // С профиля 1.9: схема объекта (GET /units/{uid}/schema) у детектора на сервере Windows без поля file у neuralNet и neuralFilter:

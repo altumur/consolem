@@ -1,0 +1,229 @@
+/* Сценарии интерфейса: мастер «Добавить детекторы», группа 3 раздела det (пробелы F127, F146, F138, C25, F152, F142, F387):
+   вид по умолчанию «Движение», поток камеры и повтор на шаге «Что создать», причины в столбце камер («уже есть», «будет ещё
+   один: 2 из 10», «предел N из N», «мешает «…»»), поток в теле создания и в плане, форма свойств по схеме семейства,
+   маскирование по людям, правило ONVIF Profile M в мастере и в окне детектора.
+   Страница: index_147_master-detektorov.html. На странице без этих функций (index.html до переноса) проверять нечего.
+   Запуск: python3 tools/check_ui.py --page index_147_master-detektorov.html tests/ui-master-detektorov.js */
+with (appScope) {
+UiCheck(async ({ ok, until }) => {
+  let has = false;
+  try { has = typeof dcStreamSet === "function" && typeof dcFormInfo === "function"; } catch (e) { has = false; }
+  if (!has) { ok(true, "на этой странице нет потока и формы свойств в мастере детекторов: проверять нечего"); return; }
+  const KEY = "cfg.detCreate";
+  const box = () => document.querySelector("#bmodal.open .dc-box");
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const fire = (el, v) => { el.value = v; el.dispatchEvent(new Event("change", { bubbles: true })); };
+  const typeIn = (el, v) => { el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); };
+  const dets = (cam) => camDetectors(cam);
+  // Строка вида в списке: радиокнопка по имени строки
+  const kindRow = (name) => [...box().querySelectorAll(".cp-det")].find((l) => l.querySelector(".cp-det-nm")?.firstChild?.textContent.trim() === name);
+  const pickKind = async (name) => { const r = kindRow(name); if (!r) return false; r.querySelector("input").click(); await wait(80); return true; };
+  const camRow = (c) => [...box().querySelectorAll(".cp-row")].find((l) => l.querySelector(".cp-name")?.textContent.includes(locName(c)));
+  const note = (c) => camRow(c)?.querySelector(".cp-note");
+  const reopen = async () => {
+    dcDrop(); closeBulkModal(); localStorage.removeItem(KEY);
+    detCreateOpen();
+    await until(() => dc && dc.ready);
+    await wait(50);
+  };
+  const CAM = (id) => detCams().find((c) => c.id.startsWith(id));
+  localStorage.removeItem(KEY);
+  goApp("hw");
+  setSlice("det");
+
+  // Подписи видов: значение, которого нет в словаре консоли, берёт подпись из схемы вида (C25)
+  await reopen();
+  ok(DET_TYPES.includes("Маскирование по людям") && !DET_TYPES.includes("privacy"), "вид privacy подписан «Маскирование по людям», не кодом: " + DET_TYPES.join(", "));
+  ok(DET_KIND_CODE["Маскирование по людям"] === "privacy", "создание по подписи находит код privacy");
+  ok(!!kindRow("Маскирование по людям"), "строка «Маскирование по людям» есть в списке видов");
+  ok(!!kindRow("Распознавание ТС RR"), "семейство «Распознавание ТС RR» есть в списке видов (F152)");
+  ok(/vehicle\.recognized|Распознавание|Номер|ТС/.test(kindRow("Распознавание ТС RR")?.textContent || ""), "под строкой — события семейства");
+
+  // F127: вид по умолчанию — «Движение»
+  ok(dc.items.size === 1 && dc.items.has("s:Движение"), "при открытии без фильтра выбран «Движение»: " + [...dc.items]);
+  ok(kindRow("Движение")?.querySelector("input").checked, "радиокнопка «Движение» отмечена");
+
+  // F127: поток камеры — у серверного вида, у встроенного вместо поля текст
+  const sel = () => document.getElementById("dcStream");
+  ok(!!sel(), "у серверного вида есть поле «Поток камеры»");
+  ok([...sel().options].map((o) => o.textContent).join("|") === "Основной|Второй", "варианты — имена потоков камеры: " + [...sel().options].map((o) => o.textContent).join("|"));
+  ok(/Детектор разбирает этот поток\. Второй поток меньше/.test(box().querySelector(".dc-wo-f .cs-hint")?.textContent || ""), "подсказка под полем потока");
+  const tplMotion = dc._tpl.find((t) => t.key === "t:tmpl.motion");
+  ok(await pickKind(tplMotion.o.name), "строка встроенного «" + tplMotion.o.name + "» есть");
+  ok(!sel(), "у встроенного вида поля потока нет");
+  ok(/Встроенный детектор работает на камере\. Поток выбирать не нужно\./.test(box().querySelector(".dc-wo")?.textContent || ""), "вместо поля — текст про встроенный детектор");
+  // Предел вида 1 — переключателя нет: мастер для одной камеры, где detectorLimits называет «Оставленный предмет» с max 1
+  dcDrop(); closeBulkModal(); localStorage.removeItem(KEY);
+  detCreateOpen(CAM("30000013").id);
+  await until(() => dc && dc.ready);
+  await wait(50);
+  ok(await pickKind("Оставленный предмет"), "строка «Оставленный предмет» есть в мастере камеры");
+  ok(!box().querySelector(".dc-wo .sw"), "у вида с пределом 1 переключателя повтора нет");
+  // Мастер одной камеры: недоступный вид пишет причину под именем, а не только в подсказке (проход за человека, F387)
+  dcDrop(); closeBulkModal(); localStorage.removeItem(KEY);
+  detCreateOpen(CAM("30000044").id);
+  await until(() => dc && dc.ready);
+  await wait(50);
+  const vaRow = kindRow(DET_AK.faceVA), vaWhy = vaRow?.querySelector("small")?.textContent || "";
+  ok(!!vaRow && vaRow.querySelector("input").disabled && /^мешает «.+» — выключите его$/.test(vaWhy), "«" + DET_AK.faceVA + "» на Складе офиса недоступен, причина под именем: " + vaWhy);
+  // Камера без detectorLimits — предела нет, как на сервере: в общем мастере переключатель есть
+  await reopen();
+  await pickKind("Оставленный предмет");
+  ok(!!box().querySelector(".dc-wo .sw"), "камеры без detectorLimits — предела нет, переключатель есть");
+  await pickKind("Движение");
+  const sw = () => box().querySelector(".dc-wo .sw");
+  ok(!!sw() && sw().getAttribute("aria-checked") === "false", "у вида с пределом больше 1 переключатель есть и выключен");
+  ok(/Сервер разрешает до \d+ таких детекторов на поток камеры\./.test(box().querySelector(".dc-wo-sw .cs-hint")?.textContent || ""), "подсказка называет предел");
+  await pickKind("Маскирование по людям");
+  ok(/Сервер разрешает сколько угодно таких детекторов на поток камеры\./.test(box().querySelector(".dc-wo-sw .cs-hint")?.textContent || ""), "предел 0 — «сколько угодно»");
+
+  // F138, F387: причины в столбце камер
+  const glav = CAM("30000013"), park = CAM("30000038"), sklad = CAM("30000044");
+  ok(!!glav && !!park && !!sklad, "камеры набора: Главный вход, Парковка, Склад офиса");
+  await pickKind("Движение");
+  dcStepGo(1); await wait(80);
+  ok(note(glav)?.textContent === "уже есть", "повтор выключен: «уже есть» — " + note(glav)?.textContent);
+  dcStepGo(0); await wait(50);
+  sw().click(); await wait(80);
+  ok(sw().getAttribute("aria-checked") === "true" && dc.again === true, "щелчок включает переключатель повтора");
+  dcStepGo(1); await wait(80);
+  ok(/^будет ещё один: \d+ из \d+$/.test(note(glav)?.textContent || ""), "повтор включён: «будет ещё один: 2 из 10» — " + note(glav)?.textContent);
+  // Предел встроенного шаблона tmpl.motion на Парковке — 2, там уже два
+  dcStepGo(0); await wait(50);
+  await pickKind(tplMotion.o.name);
+  ok(!!sw(), "у встроенного вида с пределом 2 переключатель есть");
+  ok(sw().getAttribute("aria-checked") === "false", "при смене вида повтор выключен");
+  dcStepGo(1); await wait(80);
+  ok(note(park)?.textContent === "уже есть", "Парковка: два tmpl.motion, повтор выключен — «уже есть»");
+  dcStepGo(0); await wait(50);
+  sw().click(); await wait(80);
+  dcStepGo(1); await wait(80);
+  ok(note(park)?.textContent === "предел 2 из 2", "Парковка: «предел 2 из 2» — " + note(park)?.textContent);
+  ok(camRow(park).querySelector("input").disabled, "камера на пределе недоступна для выбора");
+  // Конфликт встроенного с серверным: Склад офиса — встроенный «Лица», серверный «Лица VA» мешает ему
+  dcStepGo(0); await wait(50);
+  const faceName = DET_AK.faceVA;
+  ok(await pickKind(faceName), "строка «" + faceName + "» есть");
+  dcStepGo(1); await wait(80);
+  const n1 = note(sklad);
+  ok(/^мешает «.+» — выключите его$/.test(n1?.textContent || ""), "серверный вид, на камере включён встроенный «Лица»: " + n1?.textContent);
+  ok(/Встроенный детектор «.+» на этой камере не работает вместе с этим детектором\. Выключите один из них/.test(n1?.dataset.tip || ""), "подсказка строки называет встроенный детектор: " + n1?.dataset.tip);
+  // Обратное направление: встроенный шаблон со списком serverConflicts, на камере включён серверный детектор из списка
+  const face = dc._tpl.find((t) => t.key === "t:tmpl.face");
+  const fakeCam = { ...glav, detectorOptions: [{ ...face.o, serverConflicts: [DET_KIND_CODE.Движение] }] };
+  ok(dcClash(fakeCam, "t:tmpl.face", [{ kind: "Движение", enabled: true, name: "Мой детектор", id: "x" }])?.who === "Мой детектор", "встроенный с serverConflicts мешает включённому серверному из списка");
+
+  // F127: поток в теле создания и в плане
+  await reopen();
+  const free = detCams().find((c) => !dcWhy(c, "s:Движение") && c.streams?.length > 1);
+  ok(!!free, "есть камера без детектора движения и с двумя потоками");
+  fire(sel(), "1"); await wait(50);
+  ok(dc.streamNo === 1 && sel().value === "1", "выбор «Второй» держится в мастере");
+  dcStepGo(1); await wait(80);
+  camRow(free).querySelector("input").click(); await wait(80);
+  ok(dc.cams.has(free.id), "камера отмечена щелчком");
+  ok(dcCreateBody("s:Движение", free, dc._tpl, null).stream === free.streams[1].id, "тело создания несёт stream второго потока: " + dcCreateBody("s:Движение", free, dc._tpl, null).stream);
+  dcStepGo(0); await wait(50);
+  await pickKind(tplMotion.o.name);
+  ok(!("stream" in dcCreateBody("t:tmpl.motion", CAM("30000121") || free, dc._tpl, null)), "у встроенного тела нет stream");
+  await pickKind("Движение");
+  dcStepGo(4); await wait(80);
+  ok(/Поток/.test(box().querySelector(".bk-table thead")?.textContent || ""), "в плане есть столбец «Поток»");
+  ok([...box().querySelectorAll(".bk-table tbody tr")].some((r) => r.cells[3]?.textContent === "Второй"), "в плане у камеры — поток «Второй»");
+
+  // C25: маскирование по людям — части тела и запись маски в архив
+  await reopen();
+  const maskKey = "s:Маскирование по людям";
+  await pickKind("Маскирование по людям");
+  const mcam = detCams().find((c) => !dcWhy(c, maskKey));
+  dcStepGo(1); await wait(50); camRow(mcam).querySelector("input").click(); await wait(50);
+  dcStepGo(2); await wait(150);
+  const chips = [...box().querySelectorAll(".dc-set .dw-chip")];
+  ok(chips.map((c) => c.textContent.trim()).join("|") === "Голова|Плечи|Предплечья|Кисти|Туловище|Бёдра|Голени|Ступни", "8 чипов частей тела: " + chips.map((c) => c.textContent.trim()).join("|"));
+  // Подпись чипа — та же, что в схеме вида и в итоге «Проверки» (проход за человека: на чипе было «Тело», в итоге «Туловище»)
+  const mpLab = (await API.raw("GET", "/kinds/det")).body.schema.properties.maskParts.items["x-enum-labels"];
+  const mpCodes = ["head", "shoulders", "forearms", "hands", "body", "hips", "shins", "feet"];
+  ok(chips.every((c, i) => c.textContent.trim() === mpLab[mpCodes[i]].text), "подписи чипов — из x-enum-labels схемы вида");
+  ok(chips.filter((c) => c.classList.contains("on")).map((c) => c.textContent.trim()).join() === "Голова", "по умолчанию выбрана «Голова»");
+  ok(/Сервер закрывает выбранные части тела у каждого человека в кадре\./.test(box().querySelector(".dc-set")?.textContent || ""), "подсказка под чипами");
+  ok(Object.keys(dcSetBody(maskKey)).length === 0, "без правок тело не несёт свойств");
+  [...box().querySelectorAll(".dc-set .dw-chip")].find((c) => c.textContent.trim() === "Плечи").click(); await wait(50);
+  ok(JSON.stringify(dcSetBody(maskKey).maskParts) === '["head","shoulders"]', "щелчок по «Плечи» добавляет часть: " + JSON.stringify(dcSetBody(maskKey)));
+  const rec = [...box().querySelectorAll(".dc-set .ln-sw")].find((l) => /Записывать маску в архив/.test(l.textContent)).querySelector(".sw");
+  ok(rec.classList.contains("on"), "«Записывать маску в архив» включён по умолчанию");
+  rec.click(); await wait(50);
+  ok(dcSetBody(maskKey).recordMask === false, "выключатель пишет recordMask: false");
+  ok(/Изменено: 2/.test(box().querySelector(".dc-set-ft")?.textContent || ""), "итог «Изменено: 2»: " + box().querySelector(".dc-set-ft")?.textContent);
+  box().querySelector(".dc-set-ft button").click(); await wait(100);
+  ok(Object.keys(dcSetBody(maskKey)).length === 0, "«Вернуть умолчания» снимает правки");
+
+  // F146: форма по решённой схеме у вида без ручных блоков
+  await reopen();
+  const dKey = "s:Исчезновение предмета";
+  await pickKind("Исчезновение предмета");
+  const dcam = detCams().find((c) => !dcWhy(c, dKey));
+  dcStepGo(1); await wait(50); camRow(dcam).querySelector("input").click(); await wait(50);
+  dcStepGo(2); await wait(150);
+  const form = box().querySelector(".dc-set .dc-form");
+  ok(!!form && form.children.length > 0, "у «Исчезновения предмета» форма по схеме семейства, полей: " + form?.children.length);
+  ok(!/Свойства этого вида задают в окне детектора после создания/.test(box().querySelector(".dc-set").textContent), "текста «задают после создания» нет");
+  const numIn = form.querySelector("input[type=number]"), swIn = form.querySelector(".sw");
+  ok(!!(numIn || swIn), "в форме есть число или переключатель");
+  if (numIn) { typeIn(numIn, String(+numIn.min > 0 ? +numIn.min : 1)); }
+  else if (swIn) swIn.click();
+  await wait(80);
+  ok(Object.keys(dcSetBody(dKey)).length === 1, "изменённое поле уходит в тело создания: " + JSON.stringify(dcSetBody(dKey)));
+  ok(/Изменено: \d+/.test(box().querySelector(".dc-set-ft")?.textContent || "") || (numIn && +numIn.value === +numIn.defaultValue), "итог показывает число правок");
+
+  // F146: семейство, для которого сервер не назвал свойства, — текст
+  await reopen();
+  await pickKind("Детектор дыма и огня");
+  const fcam = detCams().find((c) => !dcWhy(c, "a:fireSmoke"));
+  dcStepGo(1); await wait(50); camRow(fcam).querySelector("input").click(); await wait(50);
+  dcStepGo(2); await wait(150);
+  ok(/Сервер не назвал свойства этого вида\. Свойства задают в окне детектора после создания\./.test(box().querySelector(".dc-set")?.textContent || ""), "дым и огонь: «Сервер не назвал свойства этого вида…»");
+
+  // F152: распознавание ТС RR — форма семейства
+  await reopen();
+  await pickKind("Распознавание ТС RR");
+  const rcam = detCams().find((c) => !dcWhy(c, "a:vehicleRR"));
+  dcStepGo(1); await wait(50); camRow(rcam).querySelector("input").click(); await wait(50);
+  dcStepGo(2); await wait(150);
+  ok(box().querySelectorAll(".dc-set .dc-form > div").length > 0, "у «Распознавания ТС RR» форма по схеме семейства");
+
+  // F142: правило ONVIF Profile M — группа в списке, форма по ruleSchema, ruleParams в теле, форма в окне детектора
+  await reopen();
+  ok(/Правила ONVIF Profile M/.test(box().querySelector(".dc-grp .dc-sec")?.textContent || ""), "группа «Правила ONVIF Profile M» в столбце «Встроенные»");
+  ok(/Устройство сообщает, какие правила оно умеет\. Настройки правила задаёт устройство\./.test(box().querySelector(".dc-grp .dc-sec small")?.textContent || ""), "подпись группы");
+  const pm = dc._tpl.find((t) => t.o.profileM && t.o.template === "tmpl.onvif.cellmotion");
+  ok(await pickKind(pm.o.name), "правило «" + pm.o.name + "» есть в группе");
+  const gate = CAM("30000121");
+  dcStepGo(1); await wait(50); camRow(gate).querySelector("input").click(); await wait(50);
+  dcStepGo(2); await wait(150);
+  const sy = (f) => box().querySelector(`[data-sy="${f}"]`);
+  const sc = pm.o.ruleSchema.properties;
+  ok(Object.keys(sc).every((f) => !!sy(f)), "поле на каждое свойство ruleSchema: " + Object.keys(sc).join(", "));
+  ok(Object.keys(sc).every((f) => +sy(f).value === sc[f].default && (sc[f].minimum == null || +sy(f).min === sc[f].minimum) && (sc[f].maximum == null || +sy(f).max === sc[f].maximum)), "умолчания и пределы — из схемы");
+  typeIn(sy("Sensitivity"), "70"); await wait(80);
+  const body = dcCreateBody(pm.key, gate, dc._tpl, null);
+  ok(body.ruleParams?.Sensitivity === 70 && body.ruleParams.MinCount === sc.MinCount.default, "ruleParams в теле: все значения формы: " + JSON.stringify(body.ruleParams));
+  ok(/Изменено: 1/.test(box().querySelector(".dc-set-ft")?.textContent || ""), "итог «Изменено: 1»");
+  dc.rule.mode = "none"; dcStepGo(4); await wait(100);
+  ok(/Чувствительность: 70/.test(box().textContent), "план «Проверка» называет изменённое поле правила");
+  // «Создать» — кнопка подвала; детектор создан на камере
+  const go = [...box().querySelectorAll(".btn.pri")].find((b) => /^Создать/.test(b.textContent.trim()));
+  go.click();
+  ok(await until(() => dets(find(gate.id).n).some((d) => d.template === "tmpl.onvif.cellmotion" && d.ruleParams?.Sensitivity === 70), 8000), "сервер создал правило с ruleParams");
+  const made = dets(find(gate.id).n).find((d) => d.template === "tmpl.onvif.cellmotion");
+  detOpen(made.id); await wait(500);
+  const ruleSec = [...document.querySelectorAll(".dw-sec")].find((s) => /Настройки правила ONVIF Profile M/.test(s.querySelector("h4")?.textContent || ""));
+  ok(!!ruleSec, "в окне встроенного детектора Profile M есть блок «Настройки правила ONVIF Profile M»");
+  const mc = document.querySelector('[data-sz="MinCount"]');
+  typeIn(mc, "9"); await wait(300);
+  ok(/Не применено: 1/.test(document.getElementById("cardFoot")?.textContent || ""), "правка правила уходит в черновик окна: " + document.getElementById("cardFoot")?.textContent);
+  ok(dwDiffRows(detNodeOf(made.id)).some((r) => r.label === sc.MinCount.title && r.toT === "9"), "строка плана — «" + sc.MinCount.title + "»: 9");
+  ok(dwDetProps(dwC(detNodeOf(made.id)), "motion", detNodeOf(made.id)).ruleParams?.MinCount === 9, "в «Применить» уходит ruleParams");
+
+  dcDrop(); closeBulkModal(); localStorage.removeItem(KEY);
+});
+}

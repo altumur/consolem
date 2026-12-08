@@ -5064,6 +5064,21 @@
          "items": {
           "type": "string"
          }
+        },
+        "profileM": {
+         "type": "boolean",
+         "description": "С профиля vms.camera/1 1.17. Шаблон — правило ONVIF Profile M (в Axxon One имена начинаются с «Rule»). Нет поля — false"
+        },
+        "ruleSchema": {
+         "type": "object",
+         "description": "С профиля vms.camera/1 1.17. JSON-схема настроек правила, которую сообщило устройство: type object; свойства integer, number, string, boolean с enum, minimum, maximum, default, title, description. Есть только при profileM: true. Значения задаёт ruleParams детектора"
+        },
+        "serverConflicts": {
+         "type": "array",
+         "description": "С профиля vms.camera/1 1.17. Значения detectorKind или analyticsKind серверных детекторов, с которыми встроенный детектор этого шаблона на этой камере не работает: 409 BUSY, params.reason: incompatible, params.with — uid мешающих",
+         "items": {
+          "type": "string"
+         }
         }
        },
        "additionalProperties": false
@@ -7091,6 +7106,38 @@
      "compatMode": {
       "type": "boolean",
       "x-hidden": true
+     },
+     "detectorLimits": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "detectorKind",
+        "max"
+       ],
+       "properties": {
+        "detectorKind": {
+         "type": "string",
+         "description": "Вид детектора, как detectorKind"
+        },
+        "analyticsKind": {
+         "type": "string",
+         "description": "Вид аналитики; только при detectorKind: other"
+        },
+        "template": {
+         "type": "string",
+         "description": "Шаблон встроенного детектора; нет поля — строка о серверных детекторах"
+        },
+        "max": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Сколько одинаковых детекторов можно на потоке камеры; 0 — без предела"
+        }
+       },
+       "additionalProperties": false
+      },
+      "description": "С профиля vms.camera/1 1.17. Только чтение: сколько одинаковых детекторов можно на одном потоке камеры. Одинаковые серверные — тот же detectorKind и analyticsKind и тот же stream (нет stream — первый поток камеры); одинаковые встроенные — тот же template. Вида нет в списке или нет поля — предела нет, как раньше. Сверх предела — 409 BUSY, params {reason: limit, max, with}",
+      "readOnly": true
      }
     },
     "allOf": [
@@ -13768,7 +13815,7 @@
        "type": "string",
        "pattern": "^[A-Z]{2}$"
       },
-      "description": "С профиля vms.detector/1 1.10. Детектор номеров: страны, номера которых сервер ищет, — двухбуквенные коды ISO 3166-1 (RU, BY, KZ). Пустой список или нет поля — все страны. У другого семейства — 422 VALIDATION_FAILED, params.reason: notPlate"
+      "description": "С профиля vms.detector/1 1.10. Детектор номеров: страны, номера которых сервер ищет, — двухбуквенные коды ISO 3166-1 (RU, BY, KZ). Пустой список или нет поля — все страны. С профиля vms.detector/1 1.16 поле есть и у vehicleRR. У другого семейства — 422 VALIDATION_FAILED, params.reason: notPlate"
      },
      "vehicleAttributes": {
       "x-label": {
@@ -13996,6 +14043,15 @@
        }
       },
       "description": "С профиля vms.detector/1 1.15. Детектор уровня воды (analyticsKind: waterLevel), в Axxon One — Water level detector: scale — четыре угла мерной шкалы в кадре [x, y] в долях кадра; eventLine — верхняя линия (вода выше — событие water), warningLine — нижняя линия (вода выше — предупреждение); max и min — наибольшее и наименьшее значение шкалы (от −1000 до 1000, нет — 20 и 0); step — цена деления (от 0,001 до 1000, нет — 1); visibleMin и visibleMax — значения шкалы, которые видно в кадре при обычном уровне воды (нет — 0 и 1). У другого семейства — 422 VALIDATION_FAILED, field /properties/waterGauge, params.reason: notWater; min не меньше max — field /properties/waterGauge/min, params.reason: minAboveMax; visibleMin больше visibleMax — field /properties/waterGauge/visibleMin, params.reason: visibleAboveMax. Нет поля — шкалы нет, детектор не меряет"
+     },
+     "ruleParams": {
+      "x-label": {
+       "key": "field.ruleParams",
+       "text": "Настройки правила",
+       "lang": "ru"
+      },
+      "type": "object",
+      "description": "С профиля vms.detector/1 1.16. Настройки правила ONVIF Profile M — значения по ruleSchema шаблона камеры (detectorOptions[] у vms.camera/1 1.17). Только у встроенного детектора с шаблоном profileM: true; у другого — 422 VALIDATION_FAILED, params.reason: notProfileM. Значение вне схемы — 422, field /properties/ruleParams/<ключ>"
      }
     },
     "allOf": [
@@ -14240,6 +14296,15 @@
         },
         "x-ui-order": 111,
         "description": ""
+       },
+       "ruleParams": {
+        "x-ui-group": {
+         "key": "group.det.more",
+         "text": "Дополнительно",
+         "lang": "ru"
+        },
+        "x-ui-order": 856,
+        "description": ""
        }
       }
      },
@@ -14293,6 +14358,9 @@
          "x-hidden": true
         },
         "waterGauge": {
+         "x-hidden": true
+        },
+        "ruleParams": {
          "x-hidden": true
         }
        }
@@ -14352,6 +14420,9 @@
         },
         "waterGauge": {
          "x-hidden": true
+        },
+        "ruleParams": {
+         "x-hidden": true
         }
        }
       }
@@ -14397,6 +14468,9 @@
          "x-hidden": true
         },
         "waterGauge": {
+         "x-hidden": true
+        },
+        "ruleParams": {
          "x-hidden": true
         }
        }
@@ -14456,6 +14530,9 @@
         },
         "waterGauge": {
          "x-hidden": true
+        },
+        "ruleParams": {
+         "x-hidden": true
         }
        }
       }
@@ -14510,6 +14587,9 @@
          "x-hidden": true
         },
         "waterGauge": {
+         "x-hidden": true
+        },
+        "ruleParams": {
          "x-hidden": true
         }
        }
@@ -14566,6 +14646,9 @@
         },
         "waterGauge": {
          "x-hidden": true
+        },
+        "ruleParams": {
+         "x-hidden": true
         }
        }
       }
@@ -14620,6 +14703,9 @@
          "x-hidden": true
         },
         "waterGauge": {
+         "x-hidden": true
+        },
+        "ruleParams": {
          "x-hidden": true
         }
        }
@@ -16727,7 +16813,7 @@
     "text": "Камера",
     "lang": "ru"
    },
-   "version": "1.16",
+   "version": "1.17",
    "uses": [
     {
      "id": "vms.archive/1",
@@ -16811,7 +16897,8 @@
     "templateId",
     "unitOptions",
     "vendor",
-    "videoChannel"
+    "videoChannel",
+    "detectorLimits"
    ],
    "status": [
     "archiveJobs",
@@ -16841,7 +16928,7 @@
     "text": "Детектор",
     "lang": "ru"
    },
-   "version": "1.15",
+   "version": "1.16",
    "uses": [
     {
      "id": "vms.camera/1",
@@ -16877,7 +16964,8 @@
     "repeatFilter",
     "maskParts",
     "peopleZone",
-    "waterGauge"
+    "waterGauge",
+    "ruleParams"
    ]
   },
   {
