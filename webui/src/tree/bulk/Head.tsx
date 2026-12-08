@@ -3,6 +3,7 @@ import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useDomainChoice, useDomains } from "../../core/domain/domain";
 import { useT } from "../../core/i18n/I18n";
 import { useNav } from "../../core/nav/nav";
+import { nodePlace } from "../../core/nav/usualTab";
 import { Button } from "../../ui/Button";
 import { ButtonChevron } from "../../ui/Chevron";
 import { Icon } from "../../ui/Icon";
@@ -53,7 +54,7 @@ export function Head({ units, tabs, tab, onTab, switched, foldered, onEnable, on
         <button
           type="button"
           className="cr-link"
-          onClick={() => first && go({ ...place, app: "hw", node: first.uid, tab: "gen" }, { link: true })}
+          onClick={() => first && go(nodePlace(place, first.uid), { link: true })}
         >
           {domain?.name ?? t("rail.allDomains")}
         </button>

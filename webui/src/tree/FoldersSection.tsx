@@ -6,6 +6,7 @@ import { useT } from "../core/i18n/I18n";
 import { isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
+import { nodePlace } from "../core/nav/usualTab";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { matches } from "../ui/pages";
@@ -30,7 +31,7 @@ export function FoldersSection({ unit, note }: { unit: Unit; note?: ReactNode })
   const found = rows?.filter((f) => matches(q, f.name)) ?? [];
   const pages = usePages(found);
   const list = usePageHeight(pages);
-  const open = (uid: string) => go({ ...place, app: "hw", node: uid, tab: "gen" }, { link: true });
+  const open = (uid: string) => go(nodePlace(place, uid), { link: true });
   return (
     <>
       <div className="lst-bar">

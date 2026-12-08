@@ -22,6 +22,7 @@ import { ContextMenu } from "../ui/ContextMenu";
 import { MenuAt } from "../ui/Menu";
 import { useT } from "../core/i18n/I18n";
 import { useNav } from "../core/nav/nav";
+import { nodePlace } from "../core/nav/usualTab";
 import { useDomains } from "../core/domain/domain";
 import { useWatch } from "../core/units/Live";
 import { Favorites } from "./Favorites";
@@ -129,11 +130,11 @@ export function Tree({ note }: { note?: ReactNode }) {
       const kind = kindOfRow(row.node.id);
       if (kind !== undefined) {
         chooseKind(kind);
-        go({ ...keepView(place), app: "hw", ...(domains?.[0] && { node: domains[0].uid }) });
+        go(domains?.[0] ? nodePlace(place, domains[0].uid) : { ...place, app: "hw" });
         return;
       }
       if (!selection.getState().checking) clearSelection();
-      go({ ...(place.app === "hw" ? keepView(place) : {}), app: "hw", node: row.node.id });
+      go(nodePlace(place.app === "hw" ? place : { app: "hw" }, row.node.id));
     },
     [go, place, domains],
   );
@@ -324,6 +325,3 @@ export function Tree({ note }: { note?: ReactNode }) {
 }
 
 const rowId = (key: string) => `row${key}`;
-function keepView({ slice, group, tab }: { slice?: string; group?: string; tab?: string }) {
-  return { ...(slice && { slice }), ...(group && { group }), ...(tab && { tab }) };
-}

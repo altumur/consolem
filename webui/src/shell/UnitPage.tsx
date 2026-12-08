@@ -9,6 +9,7 @@ import { useText } from "../core/i18n/useText";
 import { canDelete, isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
+import { rememberTab, usualTab } from "../core/nav/usualTab";
 import { unitQuery } from "../core/units/queries";
 import { SchemaCard, schemaTabs } from "../form/SchemaCard";
 import { asFields, entries } from "../form/schema";
@@ -20,11 +21,12 @@ import { usePage } from "../subsystem/usePage";
 import { AddButton } from "../tree/AddButton";
 import { UnitCopyButton } from "../tree/copy/UnitCopy";
 import { canCopySettings } from "../tree/handKinds";
+import { useTreeView } from "../tree/useTree";
 import { StarButton, UnitMenu } from "../tree/UnitMenu";
 import { openTask } from "../tree/unitTasks";
 import { Button } from "../ui/Button";
 import { CardError } from "./CardError";
-import { Crumbs, UpButton } from "./Crumbs";
+import { Crumbs, SelectionCrumb, UpButton } from "./Crumbs";
 import { cardFor } from "./cardFor";
 import { CARDS } from "./cards";
 import { FullScreenButton } from "./fullScreen";
@@ -80,7 +82,11 @@ function UnitView({ unit }: { unit: Unit }) {
   const tabs = paged
     ? [{ id: "gen", label: t("page.tab") }, ...(card ? ownTabs : []).filter((x) => MECHANISM_TABS.has(x.id))]
     : ownTabs;
-  const tab = tabs.find((x) => x.id === (place.node ? place.tab : "gen"))?.id ?? tabs[0]?.id ?? "gen";
+  const usual = useUsualTab(unit);
+  const tab =
+    (place.node && place.tab === undefined
+      ? usualTab(all.on ? `all:${unit.kind}` : unit.kind, tabs, usual)
+      : (tabs.find((x) => x.id === (place.node ? place.tab : "gen")) ?? tabs[0])?.id) ?? "gen";
   const onPage = paged && tab === "gen";
   const Card = card?.Card;
   const HeadActions = card?.HeadActions;
@@ -89,6 +95,7 @@ function UnitView({ unit }: { unit: Unit }) {
       <div className="hd">
         <div className="hd-act">
           <UpButton unit={unit} />
+          <SelectionCrumb />
           <Crumbs unit={unit} />
           <AddButton unit={unit} />
           {HeadActions ? (
@@ -113,6 +120,7 @@ function UnitView({ unit }: { unit: Unit }) {
                 type="button"
                 className={id === tab ? "tab on" : "tab"}
                 onClick={() => {
+                  rememberTab(all.on ? `all:${unit.kind}` : unit.kind, { id, label });
                   go({ ...place, app: "hw", node: unit.uid, tab: id });
                 }}
               >
@@ -144,6 +152,17 @@ function UnitView({ unit }: { unit: Unit }) {
       <CardFoot uid={unit.uid} />
     </>
   );
+}
+
+/** Вкладка, на которой срез открывает объект этого вида; «!» — важнее той, что выбирали. */
+function useUsualTab({ kind }: Unit): string | undefined {
+  const system = useSystem();
+  const { slice, group } = useTreeView();
+  const is = (profile: string) => isOf(system, kind, profile);
+  if (slice === "det" && is("vms.camera/1")) return "!det";
+  if (slice === "arch") return is("vms.archive/1") ? "!arch" : is("vms.camera/1") ? "!rec" : "!stor";
+  if (is("core.domain/1") && group === "folder") return "flds";
+  return undefined;
 }
 
 function CardFoot({ uid }: { uid: string }) {

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { Unit } from "../core/api/gen/contract.schemas";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
+import { nodePlace } from "../core/nav/usualTab";
 import { Icon } from "../ui/Icon";
 import { kindIcon } from "../ui/kindIcon";
 
@@ -25,7 +26,7 @@ export function UnitRow({ unit, icon: code, title, sub, onOpen, children }: Prop
   const icon = kindIcon(look);
   const open = () => {
     onOpen?.();
-    go({ ...place, app: "hw", node: unit.uid, tab: "gen" }, { link: true });
+    go(nodePlace(place, unit.uid), { link: true });
   };
   return (
     <div

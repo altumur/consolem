@@ -1,6 +1,7 @@
 import { useState, type MouseEvent, type ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
 import { useNav } from "../../core/nav/nav";
+import { nodePlace } from "../../core/nav/usualTab";
 import { useWatchRows } from "../../core/units/Live";
 import { Button } from "../../ui/Button";
 import { Pager } from "../../ui/Pager";
@@ -146,7 +147,7 @@ export function ObjectTable({ items, name, nestedIn, more, busy, tools, bar, fir
                 marked={marked.has(item.node.id)}
                 onMark={() => mark([item.node.id], !marked.has(item.node.id))}
                 onPick={(e) => pick(item.node.id, e)}
-                onOpen={() => go({ ...place, app: "hw", node: item.node.id, tab: "gen" }, { link: true })}
+                onOpen={() => go(nodePlace(place, item.node.id), { link: true })}
               />
             ))}
             {!found.length && !first && (

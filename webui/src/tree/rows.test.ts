@@ -39,7 +39,7 @@ const build = (
     { ...shape, ...own },
     new Map(Object.entries(branches)),
     (id) => open.includes(id),
-    new Map(Object.entries(pinned)),
+    new Map(Object.entries(pinned).map(([key, node]) => [key, [node]])),
   );
 
 test("ветка не прочитана — место под строки; читается она и больше ничего", () => {

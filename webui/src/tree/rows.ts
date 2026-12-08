@@ -50,6 +50,8 @@ export interface Section {
   only?: (node: TreeNode) => boolean;
   /** Часть ветки, которую показывает и другая часть: «ещё» — у неё */
   part?: boolean;
+  /** Группа видна и пустой; без стрелки — по node.hasChildren */
+  lone?: boolean;
   /** Подпись над строками */
   caption?: string;
 }
@@ -71,8 +73,8 @@ export interface TreeShape {
   hollow: (node: TreeNode) => boolean;
   sort: (nodes: TreeNode[], parent: TreeNode | null) => TreeNode[];
 }
-/** Объект на непрочитанной странице ветки: его строка стоит в конце прочитанного. По ключу ветки. */
-export type Pinned = ReadonlyMap<string, TreeNode>;
+/** Объекты на непрочитанной странице ветки: их строки стоят в конце прочитанного. По ключу ветки. */
+export type Pinned = ReadonlyMap<string, readonly TreeNode[]>;
 
 const SKELETONS = 3;
 
@@ -91,14 +93,14 @@ export function buildRows(shape: TreeShape, branches: Branches, isOpen: (id: str
       return;
     }
     const nodes = shape.sort(branch.nodes, parent);
-    const pin = pinned.get(refKey(ref));
+    const pins = pinned.get(refKey(ref)) ?? [];
     const fits = (node: TreeNode) => only?.(node) !== false;
     for (const node of nodes) if (fits(node) && shape.shows(node, parent)) addNode(node, ref.layout, parentKey, level);
-    const ahead = pin && branch.more && !nodes.some((n) => n.id === pin.id);
-    if (ahead && fits(pin)) addNode(pin, ref.layout, parentKey, level);
+    const ahead = branch.more ? pins.filter((pin) => !nodes.some((n) => n.id === pin.id)) : [];
+    for (const pin of ahead) if (fits(pin)) addNode(pin, ref.layout, parentKey, level);
     if (!part && (branch.state === "failed" || branch.more)) {
       // Строка объекта стоит рядом и держит окно здесь: сами мы прочитали бы ветку до его страницы
-      const next = ahead ? "asks" : "ready";
+      const next = ahead.length ? "asks" : "ready";
       const state = branch.state === "failed" || branch.stuck ? "failed" : branch.busy ? "busy" : next;
       rows.push({ type: "more", key: `${at}~more`, level, ref, state });
     }
@@ -121,6 +123,7 @@ export function buildRows(shape: TreeShape, branches: Branches, isOpen: (id: str
       if (caption && !isEmpty(section, node))
         rows.push({ type: "caption", key: `${key}~${refKey(ref)}`, level: level + 1, text: caption });
       if (own || !group) addBranch(section, node, key, level + 1);
+      else if (section.lone) addNode(group, ref.layout, key, level + 1, group.hasChildren ? [section] : []);
       else if (!isEmpty(section, group)) addNode(group, ref.layout, key, level + 1, [section]);
       // Пустую группу читаем дальше: появится объект — появится и она
       else wanted.push(ref);

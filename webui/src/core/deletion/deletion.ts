@@ -7,6 +7,7 @@ interface Pending {
   ids: readonly string[];
   label: string;
   leftMs: number;
+  totalMs: number;
   paused: boolean;
   commit: () => void;
 }
@@ -18,11 +19,13 @@ export const useDeletions = () => useStore(deletions, (s) => s.list);
 export const usePending = (uid: string) => useStore(deletions, (s) => s.list.find((p) => p.ids.includes(uid)));
 
 export function scheduleDelete(ids: readonly string[], label: string, commit: () => void) {
+  const totalMs = ids.length > FEW ? 15_000 : 10_000;
   const pending: Pending = {
     key: crypto.randomUUID(),
     ids,
     label,
-    leftMs: ids.length > FEW ? 15_000 : 10_000,
+    leftMs: totalMs,
+    totalMs,
     paused: false,
     commit,
   };
