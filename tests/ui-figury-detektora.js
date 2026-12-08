@@ -72,6 +72,17 @@ UiCheck(async ({ ok, until, sleep }) => {
   await apply(WL);
   p = await srv(WL);
   ok(p.waterGauge?.max === 25, "сервер: waterGauge.max 25");
+  // Отметка линии числом (тупик прохода за человека: порог в единицах шкалы не был виден)
+  const lv = () => main().querySelector('[data-dw-wl-lv="top"] input');
+  ok(await until(() => lv()), "у шкалы — поле «Отметка верхней линии»");
+  lv().value = "20"; lv().dispatchEvent(new Event("input", { bubbles: true }));
+  ok(await until(() => [...stage().querySelectorAll(".dw-tx")].some((t) => /событие · 20$/.test(t.textContent))), "ввод отметки 20: линия на кадре подписана «… · 20»");
+  ok(/Отметка верхней линии/.test(planText(WL)), "план: строка «Отметка верхней линии»");
+  closePlan();
+  await apply(WL);
+  p = await srv(WL);
+  const g = p.waterGauge, tY = (g.scale[0][1] + g.scale[1][1]) / 2, bY = (g.scale[2][1] + g.scale[3][1]) / 2;
+  ok(g.eventLine[0][1] === g.eventLine[1][1] && Math.abs(g.min + (bY - g.eventLine[0][1]) / (bY - tY) * (g.max - g.min) - 20) < 0.01, "сервер: верхняя линия горизонтальная, на отметке 20 шкалы");
   main().querySelector('[data-dw-shape-off="wl"]').click();
   ok(await until(() => main().querySelector("[data-dw-wl-none]") && !stage().querySelector(".dw-wls")), "«Убрать с кадра» — шкалы нет, пояснение");
   await apply(WL);

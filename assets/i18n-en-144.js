@@ -1,5 +1,9 @@
 // Английский прототипа 144 (docs/TEXTS.md, «Как менять текст безопасно»): подключён после assets/i18n-en.js
 Object.assign(window.I18N_EN,{
+"Тянуть углы шкалы, чтобы шкала совпала с мерной рейкой в кадре. Линию тянуть за конец или за середину, или ввести её отметку справа.":"Drag the corners of the scale to make the scale match the gauge staff in the image. Drag a line by its end or by its middle, or type its mark on the right.",
+"Поставить четыре угла шкалы по мерной рейке в кадре. Линию тянуть за конец или за середину, или ввести её отметку: консоль ставит линию на эту отметку шкалы.":"Put the four corners of the scale on the gauge staff in the image. Drag a line by its end or by its middle, or type its mark: the console puts the line at this mark of the scale.",
+"Отметка верхней линии":"Upper line mark",
+"Отметка нижней линии":"Lower line mark",
 "Верхняя линия":"Upper line",
 "Верхняя линия: событие":"Upper line: event",
 "Видимый верх шкалы":"Visible top of the scale",
@@ -17,7 +21,6 @@ Object.assign(window.I18N_EN,{
 "Наименьшее значение шкалы":"Minimum scale value",
 "Нижняя линия":"Lower line",
 "Нижняя линия: предупреждение":"Lower line: warning",
-"Поставить четыре угла шкалы по мерной рейке в кадре. Линии тянуть за концы.":"Put the four corners of the scale on the measuring rod in the frame. Drag the lines by their ends.",
 "Реек нет.":"There are no rods.",
 "Рейка":"Rod",
 "Рейка — объект известной высоты в кадре. Поставить основание рейки на землю, а верх — на верх объекта, и ввести высоту. Рейки ставят в разных местах кадра, ближе к камере и дальше. Основания не должны лежать на одной прямой.":"A rod is an object of known height in the frame. Put the base of the rod on the ground and the top on the top of the object, then enter the height. Put rods in different parts of the frame, near the camera and far from it. The bases must not be on one straight line.",
@@ -45,7 +48,6 @@ Object.assign(window.I18N_EN,{
 "Тянуть нижний конец рейки на землю, а верхний — на верх объекта известной высоты. Чтобы сдвинуть рейку целиком, тянуть её середину. Высоту ввести справа.":"Drag the lower end of the rod to the ground and the upper end to the top of an object of known height. To move the whole rod, drag its middle. Type the height on the right.",
 "Тянуть угол рамки, чтобы рамка совпала с человеком в кадре. Чтобы сдвинуть рамку, тянуть её внутри.":"Drag a corner of the frame to make the frame match a person in the image. To move the frame, drag inside it.",
 "Тянуть углы области, чтобы задать, где детектор считает людей. Тянуть концы лучей, чтобы задать сектор «Вход».":"Drag the corners of the area to set where the detector counts people. Drag the ends of the rays to set the “Entry” sector.",
-"Тянуть точки шкалы и концы линий, чтобы они совпали с водомерной рейкой в кадре.":"Drag the scale points and the line ends to make them match the water gauge in the image.",
 "Размер объектов по рейкам":"Object size by rods",
 "Область счётчика":"Counter area",
 "Область и направления":"Area and directions",

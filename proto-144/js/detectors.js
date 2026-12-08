@@ -1498,6 +1498,8 @@ function dwWlDef(){return{scale:[[.8,.26],[.84,.26],[.84,.62],[.8,.62]],top:[[.7
 const dwM=v=>`${v} ${i18n("м")}`;
 // Объект → модель окна; нет поля — null: на кадре ничего, в панели — «Задать на кадре»
 function dwPcOf(d){const z=d.peopleZone;return z?.rect?.length===2?{rect:dwCopy(z.rect),a:(z.entryDeg||[270,90]).slice()}:null}
+// Отметка линии в единицах шкалы: верх шкалы — max, низ — min, по середине линии; шкала без высоты — null
+function dwWlLevel(w,l){const t=(w.scale[0][1]+w.scale[1][1])/2,b=(w.scale[2][1]+w.scale[3][1])/2,y=(l[0][1]+l[1][1])/2;return Math.abs(b-t)<1e-6?null:Math.round((w.minBot+(b-y)/(b-t)*(w.maxTop-w.minBot))*100)/100}
 function dwWlOf(d){const g=d.waterGauge;return g?.scale?.length===4?{scale:dwCopy(g.scale),top:dwCopy(g.eventLine),bot:dwCopy(g.warningLine),maxTop:g.max??20,minBot:g.min??0,step:g.step??1,visLo:g.visibleMin??0,visHi:g.visibleMax??1}:null}
 // Фигуры вида на кадре: рисует dwGeoSvg после зон
 function dwShapesSvg(d,k,c){
@@ -1534,7 +1536,7 @@ function dwShapesSvg(d,k,c){
     h+=tx([p0[0],p0[1]-.015],i18n("Шкала"),"var(--dw-cal)");
     [["t",w.top,"ev","Верхняя линия: событие"],["b",w.bot,"warn","Нижняя линия: предупреждение"]].forEach(([n,l,cls,lb])=>{
       h+=`<line class="dw-wll ${cls}${dw.sel==="wl:"+n?" sel":""}" data-b="wl:${n}" x1="${X(l[0])}" y1="${Y(l[0])}" x2="${X(l[1])}" y2="${Y(l[1])}"/>`
-        +tx([Math.min(l[0][0],l[1][0])-.01,(l[0][1]+l[1][1])/2+.012],i18n(lb),cls==="ev"?"var(--dw-ex)":"var(--dw-s2)",true)});
+        +tx([Math.min(l[0][0],l[1][0])-.01,(l[0][1]+l[1][1])/2+.012],`${i18n(lb)} · ${dwWlLevel(w,l)??"—"}`,cls==="ev"?"var(--dw-ex)":"var(--dw-s2)",true)});
     w.scale.forEach((p,i)=>h+=hd(`wl:s:${i}`,p,"var(--dw-cal)","Угол шкалы"));
     w.top.forEach((p,i)=>h+=hd(`wl:t:${i}`,p,"var(--dw-ex)","Конец верхней линии"));
     w.bot.forEach((p,i)=>h+=hd(`wl:b:${i}`,p,"var(--dw-s2)","Конец нижней линии"));
@@ -1615,9 +1617,15 @@ function dwWlHtml(d,c){
   if(!c.wl)return`<p class="sub" data-dw-wl-none>${i18n("Шкалы нет: детектор не меряет уровень воды. Задать шкалу и линии на кадре.")}</p>`+dwShapeBtn(d.id,"wl",false);
   const id=d.id,w=c.wl;
   return`<div class="dw-f"><div class="dw-wl-k"><span class="dw-wl-sw ev"></span>${i18n("Вода выше верхней линии — событие.")}</div><div class="dw-wl-k"><span class="dw-wl-sw warn"></span>${i18n("Вода выше нижней линии — предупреждение.")}</div>
-    ${dwHelp("Поставить четыре угла шкалы по мерной рейке в кадре. Линии тянуть за концы.")}</div>
+    ${dwHelp("Поставить четыре угла шкалы по мерной рейке в кадре. Линию тянуть за конец или за середину, или ввести её отметку: консоль ставит линию на эту отметку шкалы.")}</div>
+    ${[["top","Отметка верхней линии"],["bot","Отметка нижней линии"]].map(([n,l])=>`<div class="dw-f dw-num" data-dw-wl-lv="${n}"><label>${i18n(l)}</label><span class="dw-in"><input type="number" step="any" min="${Math.min(w.minBot,w.maxTop)}" max="${Math.max(w.minBot,w.maxTop)}" value="${dwWlLevel(w,w[n])??""}" ${onEv("input",["dwWlLv",id,n,onEv.value])}></span></div>`).join("")}
     ${DW_WL_F.map(([k,l,mn,mx,st])=>`<div class="dw-f dw-num" data-dw-wl="${k}"><label>${i18n(l)}</label><span class="dw-in"><input type="number" min="${mn}" max="${mx}" step="${st}" value="${w[k]}" ${onEv("input",["dwWlN",id,k,onEv.value])}></span></div>`).join("")}
     ${dwHelp("Значения — в единицах шкалы, как на рейке в кадре. Видимый низ и верх — значения, которые видно в кадре при обычном уровне воды.")}${dwShapeBtn(id,"wl",true)}`;
+}
+function dwWlLv(id,n,v){
+  const d=detNodeOf(id),x=+v;if(!d||v===""||!Number.isFinite(x)||dwRoRefuse(id))return;const w=dwC(d).wl;if(!w||!w[n]||w.maxTop===w.minBot)return;
+  const t=(w.scale[0][1]+w.scale[1][1])/2,b=(w.scale[2][1]+w.scale[3][1])/2,y=+Math.min(1,Math.max(0,b-(x-w.minBot)/(w.maxTop-w.minBot)*(b-t))).toFixed(4);
+  w[n]=w[n].map(p=>[p[0],y]);dwSoon();
 }
 function dwWlN(id,k,v){const x=DW_WL_F.find(y=>y[0]===k),n=+v,d=detNodeOf(id);if(!d||!x||v===""||!Number.isFinite(n)||n<x[2]||n>x[3])return;dwC(d).wl[k]=n;dwSoon()}
 // Строки плана фигур: рейки и расчёт по рейкам, сектора счётчика людей, шкала уровня воды
@@ -1635,7 +1643,9 @@ function dwShapeRows(d,c,s,row){
   }
   if(k==="water"&&ne(c.wl,s.wl)&&(!c.wl||!s.wl))row(["wl"],"Шкала и линии",s.wl?i18n("есть"):"—",c.wl?i18n("консоль добавит"):"—");
   else if(k==="water"&&c.wl&&s.wl){
-    [["scale","Шкала"],["top","Верхняя линия"],["bot","Нижняя линия"]].forEach(([f,l])=>{if(ne(c.wl[f],s.wl[f]))row(["wl"],l,i18n("есть"),i18n("другие точки на кадре"))});
+    [["scale","Шкала"],["top","Верхняя линия"],["bot","Нижняя линия"]].forEach(([f,l])=>{if(!ne(c.wl[f],s.wl[f]))return;
+      const a=f==="scale"?null:dwWlLevel(s.wl,s.wl[f]),b=f==="scale"?null:dwWlLevel(c.wl,c.wl[f]);
+      if(a!=null&&b!=null&&a!==b)row(["wl"],f==="top"?"Отметка верхней линии":"Отметка нижней линии",a,b);else row(["wl"],l,i18n("есть"),i18n("другие точки на кадре"))});
     DW_WL_F.forEach(([f,l])=>{if(c.wl[f]!==s.wl[f])row(["wl"],l,s.wl[f],c.wl[f])});
   }
 }
@@ -1869,7 +1879,7 @@ onReg({detFacet,detFacetClear,detFacetMore,detFromCam,detKindPick,detOpen,detSor
   detToCam,dwApply,dwArcGoKeep,dwArcSet,dwCalDraw,dwClass,dwDir,dwFineNum,dwFineQuad,dwFineRng,dwFineSet,dwFineSw,
   dwFineToggle,dwFineWh,dwFocusHov,dwHsSet,dwLicGo,dwOcal,dwPcA,dwPer,dwPlan,dwPtabSet,dwPv,dwRevert,dwRodAdd,
   dwRodDel,dwRodH,dwRodPick,dwSet,dwShapeSet,dwSubBack,dwSubCreate,dwSubDel,dwSubMenu,dwSubOn,dwSubPick,dwSubTreeDel,
-  dwSubTreeOn,dwWlN,lstKindSet,lstPick});
+  dwSubTreeOn,dwWlLv,dwWlN,lstKindSet,lstPick});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {app,DET_SRV_KINDS,detSrvObj,domainFilterSet,group,i18n,ic,locName,lu,onEv,onReg,onStart,open,searchMatchCache,
   sel,selFolder,selSet,slice,sysSet,tabSet,treeAnchorSet,treeMatchCache,treeSel,TW_OPEN,TW_SHUT,WIZ,
@@ -1928,11 +1938,11 @@ export {camTreeCtx,detAll,detBackCam,detBackSet,detCols,detEnter,detF,detFacet,d
   dwShapeRows,dwShapeSet,dwShapesSvg,dwSide,dwSig,dwSilSvg,dwSizeHtml,dwSoon,dwStageShow,dwStateHtml,dwSteps,
   dwStripHtml,dwSubBack,dwSubCreate,dwSubCtx,dwSubDel,dwSubFromUnit,dwSubHost,dwSubMenu,dwSubNew,dwSubOf,dwSubOkKey,
   dwSubOkLoad,dwSubOkOf,dwSubOn,dwSubPick,dwSubProps,dwSubsEnsure,dwSubsOk,dwSubStep,dwSubToolDrop,dwSubTreeDel,
-  dwSubTreeOn,dwSubUnits,dwSubX,dwSync,dwThumb,dwVcProps,dwVcSec,dwWhenList,dwWhy,dwWlDef,dwWlHtml,dwWlN,dwWlOf,dwXY,
-  facetHit,facetRowsHtml,isSubdetKind,listsTabHtml,LST_COMBO_MS,LST_KINDS,LST_LAT,LST_PL,LST_SRC,LST_T,lstById,
-  lstComboFetch,lstComboRows,lstCount,lstEnsure,lstEnt,lstEntGet,lstEntLast,lstEntNm,lstEntOne,lstEntPath,
-  lstEntriesCard,lstEntriesSrv,lstEntRow,lstEntryOpts,lstEntText,lstKindOfDet,lstKindSet,lstNum,lstOf,lstOn,lstPick,
-  lstPlateKeys,lstRowHtml,lstStore,lstUsers,lstWhen,META_BASE,META_DEF,META_DRAFT,META_LBL,META_UNIT,metaDiffRows,
-  metaDrop,metaPatch,metaQs,metaRebase,metaSaved,metaVal,nn,NN_FILES,NN_PROC,NN_STDK,nnBase,nnCommit,nnD,nnDiffRows,
-  nnFile,nnInit,nnPickText,nnProblem,nnProcName,nnRevert,nnS,nnSlotOf,recExtList,recExtName,scopeBlockHtml,
+  dwSubTreeOn,dwSubUnits,dwSubX,dwSync,dwThumb,dwVcProps,dwVcSec,dwWhenList,dwWhy,dwWlDef,dwWlHtml,dwWlLevel,dwWlLv,
+  dwWlN,dwWlOf,dwXY,facetHit,facetRowsHtml,isSubdetKind,listsTabHtml,LST_COMBO_MS,LST_KINDS,LST_LAT,LST_PL,LST_SRC,
+  LST_T,lstById,lstComboFetch,lstComboRows,lstCount,lstEnsure,lstEnt,lstEntGet,lstEntLast,lstEntNm,lstEntOne,
+  lstEntPath,lstEntriesCard,lstEntriesSrv,lstEntRow,lstEntryOpts,lstEntText,lstKindOfDet,lstKindSet,lstNum,lstOf,
+  lstOn,lstPick,lstPlateKeys,lstRowHtml,lstStore,lstUsers,lstWhen,META_BASE,META_DEF,META_DRAFT,META_LBL,META_UNIT,
+  metaDiffRows,metaDrop,metaPatch,metaQs,metaRebase,metaSaved,metaVal,nn,NN_FILES,NN_PROC,NN_STDK,nnBase,nnCommit,nnD,
+  nnDiffRows,nnFile,nnInit,nnPickText,nnProblem,nnProcName,nnRevert,nnS,nnSlotOf,recExtList,recExtName,scopeBlockHtml,
   treeDetKinds};
