@@ -90,7 +90,7 @@ export function TourEditor({ unit, start, onClose }: { unit: Unit; start: Tour; 
                   aria-label={t("cam.tour.up", { n: i + 1 })}
                   onClick={() => setTour(moveStep(tour, i, -1))}
                 >
-                  <Icon name="chevron-up" />
+                  <Icon name="arrow-up" size={13} />
                 </Button>
                 <Button
                   small
@@ -99,7 +99,7 @@ export function TourEditor({ unit, start, onClose }: { unit: Unit; start: Tour; 
                   aria-label={t("cam.tour.down", { n: i + 1 })}
                   onClick={() => setTour(moveStep(tour, i, 1))}
                 >
-                  <Icon name="chevron-down" />
+                  <Icon name="arrow-down" size={13} />
                 </Button>
                 <Button
                   small
@@ -107,7 +107,7 @@ export function TourEditor({ unit, start, onClose }: { unit: Unit; start: Tour; 
                   aria-label={t("cam.tour.removePoint", { n: i + 1 })}
                   onClick={() => setTour({ ...tour, steps: tour.steps.toSpliced(i, 1) })}
                 >
-                  <Icon name="x" />
+                  <Icon name="x" size={13} />
                 </Button>
               </span>
             </li>
@@ -121,7 +121,7 @@ export function TourEditor({ unit, start, onClose }: { unit: Unit; start: Tour; 
             title={full ? t("cam.tour.maxPoints", { n: max }) : undefined}
             onClick={() => setTour(addStep(tour, presets))}
           >
-            <Icon name="plus" />
+            <Icon name="plus" size={13} />
             {t("cam.tour.point")}
           </Button>
           <span className="sub">{t("cam.tour.sum", { n: tour.steps.length, time: text.time(circleSec(tour)) })}</span>

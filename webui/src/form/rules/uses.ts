@@ -1,5 +1,5 @@
-import type { Rule, RuleCondition, RuleTrigger, RuleWaitEvent, UnitKind } from "../../../core/api/gen/contract.schemas";
-import { flatSteps, reaches, type Places } from "../rec/rules";
+import type { Rule, RuleCondition, RuleTrigger, RuleWaitEvent, UnitKind } from "../../core/api/gen/contract.schemas";
+import { flatSteps, reaches, type Places } from "../storage/rules";
 
 type Values = Readonly<Record<string, unknown>>;
 /** Как правило использует камеру; code — событие или команда вида. */

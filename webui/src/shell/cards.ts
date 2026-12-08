@@ -1,6 +1,7 @@
 import { channelCard } from "../cards/channel";
 import { recorderCard } from "../cards/ipsrv";
 import { periphCards } from "../cards/periph";
+import { serviceCards } from "../cards/services";
 import { acsCards } from "../cards/vms.acs";
 import { domainCard } from "../cards/core.domain";
 import { folderCard } from "../cards/core.folder";
@@ -29,6 +30,7 @@ export const CARDS: readonly ProfileCard[] = [
   ...acsCards,
   // После СКУД: реле СКУД — её подобъект
   ...periphCards,
+  ...serviceCards,
   speakerCard,
   inputCard,
   posCard,

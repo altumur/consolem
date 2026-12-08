@@ -21,7 +21,7 @@ test("поворот: держат стрелку — камера едет, о�
   page.on("request", (r) => {
     if (r.url().endsWith("/ptz")) calls.push(r.method());
   });
-  await page.getByRole("button", { name: "вправо", exact: true }).hover();
+  await page.getByRole("button", { name: "Вправо", exact: true }).hover();
   await page.mouse.down();
   await expect(page.getByText("вправо · 50%")).toBeVisible();
   await page.mouse.up();
@@ -79,7 +79,7 @@ test("слежение: порядок — в план, обзорную кам�
   const track = page.getByRole("region", { name: "Слежение Tag&Track Pro" });
   await track.getByLabel("Порядок слежения").selectOption("Автоматически");
   await track
-    .getByRole("button", { name: /Отвязать камеру/ })
+    .getByRole("button", { name: /Отвязать обзорную камеру/ })
     .first()
     .click();
   const dialog = page.getByRole("dialog");
@@ -96,9 +96,12 @@ test("камера без поворота и выключенный PTZ", async
   await openApp(`#node=${PLAIN}&tab=ptz`);
   const device = page.getByRole("region", { name: "Поворотное устройство" });
   await expect(device.getByText("Камера не сообщает, что умеет поворачиваться.")).toBeVisible();
+  await device.getByRole("button", { name: "Подключить поворотное устройство" }).click();
+  await expect(device.getByRole("radio", { name: "Порт другого устройства" })).toBeChecked();
+  await device.getByRole("button", { name: "Отменить" }).click();
   await openApp(`#node=${CAMERA}&tab=ptz`);
   await device.getByRole("button", { name: "Изменить" }).click();
-  await device.getByRole("switch", { name: "Включить PTZ" }).click();
+  await device.getByRole("switch", { name: "Включить" }).click();
   await expect(page.getByText(/^PTZ выключен/)).toBeVisible();
   await expect(page.getByText("Скорость стрелок")).toHaveCount(0);
 });

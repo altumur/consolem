@@ -7,7 +7,7 @@ import { useNav } from "../../../core/nav/nav";
 import { EditSections, type EditSection } from "../../../form/EditSections";
 import type { Areas } from "../../../form/frame/areas";
 import type { FieldSchema } from "../../../form/schema";
-import { useSchemaSections } from "../../../form/schemaSections";
+import { useCameraSections } from "../useCameraSections";
 import { UnitBadge } from "../../../form/UnitBadge";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { Icon } from "../../../ui/Icon";
@@ -49,7 +49,7 @@ export function VidTab({ unit, schema }: Props) {
   const [mask, setMask] = useState<Areas | null>(null);
   const look = useMaskLook(unit).look;
   const player = useTabPlayer(unit.uid);
-  const driver = useSchemaSections(unit, schema, "tab.camera.vid").map((s): EditSection =>
+  const driver = useCameraSections(unit, schema, "vid").map((s): EditSection =>
     s.id === "group.camera.panorama"
       ? withAfter(s, <FisheyeCircle unit={unit} schema={schema} streams={streams} player={player} />)
       : s,

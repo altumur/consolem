@@ -38,8 +38,8 @@ export function Sections({ page, items }: { page: string; items: Section[] }) {
   const shut = useStore(closed, (s) => s.ids);
   const nodes = useRef(new Map<string, HTMLElement>());
   const keyOf = (id: string) => `${page}|${id}`;
-  const toc = items.filter((s) => !s.plain).length >= TOC_FROM;
   const listed = items.filter((s) => s.title);
+  const toc = listed.length >= TOC_FROM;
   const keep = (id: string) => (node: HTMLElement | null) => {
     if (node) nodes.current.set(id, node);
     else nodes.current.delete(id);

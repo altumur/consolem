@@ -8,8 +8,14 @@ import type { EditSection } from "./EditSections";
 import { FieldsBody, pathsOf } from "./FieldList";
 import { entries, isReadOnly, type Entry, type FieldSchema } from "./schema";
 
+interface Options {
+  /** Консоль не пишет в устройство: разделы с его параметрами заперты целиком */
+  shut?: boolean;
+  /** Раздел → что написать вместо пустого значения */
+  empty?: Readonly<Record<string, string>>;
+}
 /** Разделы параметров схемы с этой вкладкой (x-ui-tab.key) — по группам x-ui-group. */
-export function useSchemaSections(unit: Unit, schema: FieldSchema, tabKey: string, skip: readonly string[] = []) {
+export function useSchemaSections(unit: Unit, schema: FieldSchema, tabKey: string, { shut, empty }: Options = {}) {
   const t = useT();
   const text = useText();
   const draft = useDrafts((s) => s.drafts[unit.uid]);
@@ -17,7 +23,7 @@ export function useSchemaSections(unit: Unit, schema: FieldSchema, tabKey: strin
   for (const entry of entries(schema)) {
     const [, p] = entry;
     const group = p["x-ui-group"];
-    if (p["x-ui-tab"]?.key !== tabKey || !group || skip.includes(group.key ?? "")) continue;
+    if (p["x-ui-tab"]?.key !== tabKey || !group) continue;
     const key = group.key ?? group.text;
     groups.set(key, [...(groups.get(key) ?? []), entry]);
   }
@@ -25,7 +31,7 @@ export function useSchemaSections(unit: Unit, schema: FieldSchema, tabKey: strin
     // Главный переключатель раздела: в просмотре «Включить: выключено» читается как приказ, поэтому он — строка «Сейчас»
     const main = fields.find(([, p]) => p.type === "boolean" && text(p["x-label"]) === t("sections.mainSwitch"));
     const open = fields.filter(([, p]) => !isReadOnly(p));
-    const locked = !open.length && fields.some(([, p]) => p["x-dev"]);
+    const locked = (shut || !open.length) && fields.some(([, p]) => p["x-dev"]);
     const path = ["properties", main?.[0] ?? ""];
     const value = shown(unit, draft, path);
     const state = t((value ?? main?.[1].default) === true ? "common.on" : "common.off");
@@ -39,7 +45,7 @@ export function useSchemaSections(unit: Unit, schema: FieldSchema, tabKey: strin
           <Icon name="lock" />
         </span>
       ),
-      edits: pathsOf(open),
+      edits: locked ? [] : pathsOf(open),
       body: (editing) => (
         <>
           {main && !editing && (
@@ -54,6 +60,7 @@ export function useSchemaSections(unit: Unit, schema: FieldSchema, tabKey: strin
               schema={schema}
               fields={editing ? fields : fields.filter((f) => f !== main)}
               editing={editing}
+              empty={empty?.[key]}
               described
             />
           )}

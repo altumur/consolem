@@ -18,7 +18,7 @@ export interface Row {
 }
 
 /** Значения текстом: подпись и значение. */
-export function FieldList({ rows }: { rows: Row[] }) {
+export function FieldList({ rows, empty = "—" }: { rows: Row[]; empty?: string | undefined }) {
   const t = useT();
   return (
     <dl className="cs-dl">
@@ -27,7 +27,7 @@ export function FieldList({ rows }: { rows: Row[] }) {
           <dt>{label}</dt>
           <dd>
             {value === "" || value === null || value === undefined || value === false ? (
-              <span className="cs-empty">—</span>
+              <span className="cs-empty">{empty}</span>
             ) : (
               value
             )}
@@ -93,6 +93,7 @@ export function FieldsBody({
   labels,
   plain = false,
   described = false,
+  empty,
   top,
 }: {
   unit: Unit;
@@ -106,6 +107,8 @@ export function FieldsBody({
   plain?: boolean;
   /** С описаниями из схемы */
   described?: boolean;
+  /** Что написать вместо пустого значения */
+  empty?: string | undefined;
   /** Отступ полей сверху */
   top?: number;
 }) {
@@ -120,6 +123,7 @@ export function FieldsBody({
   if (!editing)
     return (
       <FieldList
+        empty={empty}
         rows={fields.flatMap(([name, p]) =>
           name === NAME ? row([NAME], p, t("card.name")) : rowsOf(["properties", name], p, labels?.[name]),
         )}

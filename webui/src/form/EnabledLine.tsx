@@ -10,18 +10,20 @@ import { UnitBadge } from "./UnitBadge";
 interface Props {
   unit: Unit;
   disabled?: boolean;
+  /** Без состояния: оно уже видно */
+  bare?: boolean;
   /** Что ещё сделать вслед */
   onSwitch?: (on: boolean) => void;
 }
 /** Состояние объекта и переключатель «Включён». */
-export function EnabledLine({ unit, disabled = false, onSwitch }: Props) {
+export function EnabledLine({ unit, disabled = false, bare = false, onSwitch }: Props) {
   const t = useT();
   const id = useId();
   const system = useSystem();
   const on = useDrafts((s) => isOn(unit, s.drafts[unit.uid]));
   return (
     <>
-      <UnitBadge unit={unit} />
+      {!bare && <UnitBadge unit={unit} />}
       {canSwitch(system, unit) && (
         <div className="ln ln-sw">
           <div id={id}>{t("cam.enabled")}</div>

@@ -1,21 +1,34 @@
 import type { ReactNode } from "react";
 import type { Unit } from "../core/api/gen/contract.schemas";
 import { useT } from "../core/i18n/I18n";
+import { useText } from "../core/i18n/useText";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { Card } from "../ui/Card";
 import { EnabledLine } from "./EnabledLine";
 import { pick } from "./FieldList";
+import { Labelled } from "../ui/Labelled";
 import type { FieldSchema } from "./schema";
 import { NameField } from "./SchemaCard";
 import { UnitField } from "./SchemaFields";
 
+/** Вид объекта — поле только для чтения */
+const KIND = "kind";
+
 interface FieldsProps {
   unit: Unit;
   schema: FieldSchema;
-  /** Поля схемы по порядку; «name» — имя объекта */
+  /** Поля схемы по порядку; «name» — имя объекта, «kind» — его вид */
   fields: readonly string[];
   /** Подписи вместо подписей схемы */
   labels?: Readonly<Record<string, string>>;
+  /** Подсказки под полями */
+  hints?: Readonly<Record<string, ReactNode>>;
+  /** После полей, в той же сетке */
+  more?: ReactNode;
+  /** До полей, в той же сетке */
+  lead?: ReactNode;
+  /** Класс сетки */
+  grid?: string;
 }
 interface Props extends FieldsProps {
   title: string;
@@ -36,28 +49,42 @@ export function UnitCard({ title, mark, head, children, ...fields }: Props) {
   );
 }
 
-export function UnitFields({ unit, schema, fields, labels = {} }: FieldsProps) {
+export function UnitFields({ unit, schema, fields, labels = {}, hints = {}, more, lead, grid = "g" }: FieldsProps) {
   const t = useT();
+  const text = useText();
   const { can, kinds } = useSystem();
   const locked = !can("patchUnit");
-  const canRename = !locked && kinds.get(unit.kind)?.capabilities?.includes("rename") === true;
+  const kind = kinds.get(unit.kind);
+  const canRename = !locked && kind?.capabilities?.includes("rename") === true;
   return (
-    <div className="g" style={{ marginBlockStart: 10 }}>
-      {pick(schema, fields).map(([name, p]) => {
+    <div className={grid} style={{ marginBlockStart: 10 }}>
+      {lead}
+      {fields.map((name) => {
+        if (name === KIND)
+          return <ReadOnly key={name} label={t("cam.io.type")} value={text(kind?.label) || unit.kind} />;
         const isName = name === "name";
         if (isName && canRename) return <NameField key={name} unit={unit} />;
-        return (
+        return pick(schema, [name]).map(([, p]) => (
           <UnitField
             key={name}
             unit={unit}
             parent={schema}
             path={isName ? ["name"] : ["properties", name]}
-            schema={p}
+            // Выбор без значения — первый в списке
+            schema={p.enum ? { ...p, default: p.default ?? p.enum[0] } : p}
             locked={locked || isName}
             label={isName ? t("card.name") : labels[name]}
+            hint={hints[name]}
+            unitAfter
           />
-        );
+        ));
       })}
+      {more}
     </div>
   );
+}
+
+/** Значение, которое не меняют. */
+export function ReadOnly({ label, value }: { label: string; value: string }) {
+  return <Labelled label={label}>{(id) => <input id={id} type="text" readOnly disabled value={value} />}</Labelled>;
 }

@@ -3,6 +3,10 @@ export interface Preset {
   name: string;
   /** false — у пресета есть только имя */
   savedOnDevice?: boolean;
+  /** Записанное положение, если камера его сообщила */
+  pan?: number;
+  tilt?: number;
+  zoom?: number;
 }
 export interface Step {
   preset: number;

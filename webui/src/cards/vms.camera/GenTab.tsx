@@ -8,12 +8,12 @@ import { FieldsBody, pathsOf, pick } from "../../form/FieldList";
 import { GeoFields } from "../../form/map/GeoFields";
 import { Placement } from "../../form/Placement";
 import type { FieldSchema } from "../../form/schema";
-import { useSchemaSections } from "../../form/schemaSections";
+import { useCameraSections } from "./useCameraSections";
 import { FoldersSection } from "../../tree/FoldersSection";
 import { useAllFolders } from "../../tree/useAllFolders";
 import { ByRecorder, ConnectionForm, ConnectionView, useConnectionFields } from "./Connection";
 import { MainSwitches, SWITCH_PATHS, useSound } from "./MainSwitches";
-import { RulesCard } from "./rules/RulesCard";
+import { RulesCard } from "../../form/rules/RulesCard";
 import { useSendMode } from "./sendMode";
 
 /** Вкладка «Подключение». */
@@ -27,7 +27,7 @@ export function GenTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
   const conn = useConnectionFields(unit, schema);
   const place = pick(schema, ["labels", "alarmKinds"]);
   const geo = pick(schema, ["lat", "lon", "azimuth"]);
-  const driver = useSchemaSections(unit, schema, "tab.camera.gen");
+  const driver = useCameraSections(unit, schema, "gen");
   const items: EditSection[] = [
     {
       id: "ident",

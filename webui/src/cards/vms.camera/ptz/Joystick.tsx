@@ -78,6 +78,7 @@ export function Joystick({ mover, speed, off }: Props) {
             className={!from && same(mover.move, move) ? "joy-dir on" : "joy-dir"}
             style={{ ["--a" as string]: `${i * 45}deg` }}
             aria-label={t(`cam.ptz.dir.${id}`)}
+            title={t(`cam.ptz.dir.${id}`)}
             disabled={off}
             {...holdProps(mover, move)}
           >
@@ -94,6 +95,7 @@ export function Joystick({ mover, speed, off }: Props) {
           className={from ? "joy-knob on" : "joy-knob"}
           style={{ transform: `translate(${at.x}px, ${at.y}px)`, touchAction: "none" }}
           aria-label={t("cam.ptz.knob")}
+          title={t("cam.ptz.knobHint")}
           disabled={off}
           onPointerDown={(e) => {
             if (e.button !== 0) return;

@@ -14,7 +14,9 @@ export interface EditSection extends Omit<Section, "body"> {
   kids?: readonly { unit: Unit; path: Path }[];
   /** Раздел в правке не теряет «6 параметров» в оглавлении */
   keepSum?: boolean;
-  body: ReactNode | ((editing: boolean) => ReactNode);
+  /** Правку начинает body, а не «Изменить» в заголовке */
+  byBody?: boolean;
+  body: ReactNode | ((editing: boolean, edit: () => void) => ReactNode);
 }
 
 /** Разделы карточки: значения текстом, поля — по «Изменить». Правка идёт в общий черновик. */
@@ -40,11 +42,11 @@ export function EditSections({ unit, page, items }: { unit: Unit; page: string; 
       page={page}
       items={items.map((s): Section => {
         const editing = open.has(s.id);
-        const editable = !!s.edits?.length && can("patchUnit");
+        const editable = placesOf(s).length > 0 && can("patchUnit");
         return {
           ...s,
           sum: editing && !s.keepSum ? undefined : s.sum,
-          body: typeof s.body === "function" ? s.body(editing && editable) : s.body,
+          body: typeof s.body === "function" ? s.body(editing && editable, () => start(s)) : s.body,
           actions: editable ? (
             <>
               {s.actions}
@@ -58,9 +60,11 @@ export function EditSections({ unit, page, items }: { unit: Unit; page: string; 
                   </Button>
                 </>
               ) : (
-                <Button small onClick={() => start(s)}>
-                  {t("sections.edit")}
-                </Button>
+                !s.byBody && (
+                  <Button small onClick={() => start(s)}>
+                    {t("sections.edit")}
+                  </Button>
+                )
               )}
             </>
           ) : (

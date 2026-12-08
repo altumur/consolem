@@ -1,4 +1,4 @@
-import type { Rule } from "../../../core/api/gen/contract.schemas";
+import type { Rule } from "../../core/api/gen/contract.schemas";
 
 const BROKEN = ["refused", "unfit"];
 /** Что выбрал администратор или ошибка; слово — rec.rules.<состояние>. Режим объекта на это не влияет. */

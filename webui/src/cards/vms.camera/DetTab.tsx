@@ -10,23 +10,27 @@ import { openDetectorWizard } from "../../form/detectors/wizard/draft";
 import { takesDetectors } from "../../form/detectors/wizard/usePlan";
 import { EditSections } from "../../form/EditSections";
 import { type FieldSchema } from "../../form/schema";
-import { useSchemaSections } from "../../form/schemaSections";
+import { subColor } from "../../form/detectors/shapes";
+import { pagePlace } from "../../core/nav/rulesPage";
+import { matches } from "../../ui/pages";
+import { Pager } from "../../ui/Pager";
+import { SearchBox } from "../../ui/SearchBox";
+import { usePages } from "../../ui/usePages";
+import { useCameraSections } from "./useCameraSections";
 import { UnitBadge } from "../../form/UnitBadge";
 import { DeleteDialog } from "../../tree/DeleteDialog";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { ModeLine } from "./ModeLine";
-import { useCameraParts, useChildren } from "./useChildren";
+import { useCameraParts, useChildList, useChildren } from "./useChildren";
 import { useDetectorType, useZoneText } from "./useDetectorWords";
-
-const PAGE = 10;
 
 /** Вкладка «Детекторы»: список и встроенный детектор движения. */
 export function DetTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
   const t = useT();
   const system = useSystem();
   const detectors = useCameraParts(unit.uid)?.detectors;
-  const driver = useSchemaSections(unit, schema, "tab.camera.det");
+  const driver = useCameraSections(unit, schema, "det");
   if (!detectors) return null;
   return (
     <>
@@ -38,13 +42,19 @@ export function DetTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
           {
             id: "list",
             title: t("cam.det.list"),
+            sum: detectors.length ? String(detectors.length) : undefined,
+            mark: detectors.length > 0 && (
+              <span className="sub" style={{ margin: 0 }}>
+                {detectors.length}
+              </span>
+            ),
             actions: takesDetectors(system, unit.kind) && (
               <Button small onClick={() => openDetectorWizard({ uid: unit.uid, name: unit.name })}>
                 <Icon name="plus" />
                 {t("cam.det.add")}
               </Button>
             ),
-            body: detectors.length ? <DetectorList camera={unit} detectors={detectors} /> : <Empty />,
+            body: detectors.length ? <DetectorList camera={unit} detectors={detectors} /> : <Empty unit={unit} />,
           },
           ...driver,
         ]}
@@ -53,19 +63,35 @@ export function DetTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
   );
 }
 
-function Empty() {
+function Empty({ unit }: { unit: Unit }) {
   const t = useT();
-  const { apps } = useSystem();
+  const { apps, can } = useSystem();
   const go = useNav((s) => s.go);
   return (
     <>
       <p className="sub">{t("cam.det.empty")}</p>
       <p className="sub">
         {t("cam.det.hint")}{" "}
-        {apps.some((a) => a.id === "rules") && (
-          <button type="button" className="lk" onClick={() => go({ app: "rules" }, { link: true })}>
-            {t("cam.det.openRules")}
-          </button>
+        {apps.some((a) => a.id === "rules") ? (
+          <>
+            <button type="button" className="lk" onClick={() => go({ app: "rules" }, { link: true })}>
+              {t("cam.det.inRules")}
+            </button>
+            .{" "}
+            {can("createRule") && (
+              <button
+                type="button"
+                className="lk lk-act"
+                onClick={() =>
+                  go(pagePlace({ type: "new", start: "event", from: "motion", unit: unit.uid }), { link: true })
+                }
+              >
+                {t("cam.det.newRule")}
+              </button>
+            )}
+          </>
+        ) : (
+          `${t("cam.det.inRules")}.`
         )}
       </p>
     </>
@@ -76,73 +102,29 @@ function DetectorList({ camera, detectors }: { camera: Unit; detectors: Unit[] }
   const t = useT();
   const typeText = useDetectorType(camera);
   const [query, setQuery] = useState("");
-  const [page, setPage] = useState(0);
   const [removing, setRemoving] = useState<Unit | null>(null);
-  const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  const found = detectors.filter((d) => {
-    const text = `${d.name} ${typeText(d)}`.toLocaleLowerCase();
-    return words.every((w) => text.includes(w));
-  });
-  const last = Math.max(0, Math.ceil(found.length / PAGE) - 1);
-  const at = Math.min(page, last);
-  const shown = found.slice(at * PAGE, (at + 1) * PAGE);
+  const found = detectors.filter((d) => matches(query, d.name, typeText(d)));
+  const pages = usePages(found);
   return (
     <>
-      <div className="sq lst-sq">
-        <span className="sq-lead">
-          <Icon name="search" />
-        </span>
-        <input
-          type="text"
-          value={query}
-          placeholder={t("cam.det.search")}
-          aria-label={t("cam.det.search")}
-          autoComplete="off"
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        {query && (
-          <button type="button" className="sq-clear" aria-label={t("common.clear")} onClick={() => setQuery("")}>
-            <Icon name="x" />
-          </button>
-        )}
-      </div>
+      <SearchBox
+        value={query}
+        placeholder={t("cam.det.search")}
+        onChange={(q) => {
+          setQuery(q);
+          pages.setPage(1);
+        }}
+      />
       <div className="pg-rows">
-        {shown.length ? (
-          shown.map((d) => <DetectorRow key={d.uid} detector={d} type={typeText(d)} onRemove={() => setRemoving(d)} />)
+        {pages.rows.length ? (
+          pages.rows.map((d) => (
+            <DetectorRow key={d.uid} detector={d} type={typeText(d)} onRemove={() => setRemoving(d)} />
+          ))
         ) : (
           <p className="sub">{t("common.nothing")}</p>
         )}
       </div>
-      {found.length > 0 && (
-        <div className="tfoot">
-          <span className="sub">
-            {t("pager.shown", { from: at * PAGE + 1, to: at * PAGE + shown.length, total: found.length })}
-          </span>
-          <span className="tfoot-gap" />
-          {last > 0 && (
-            <div className="pg">
-              <button
-                type="button"
-                className="pg-b"
-                disabled={!at}
-                aria-label={t("pager.prev")}
-                onClick={() => setPage(at - 1)}
-              >
-                <Icon name="chevron-left" />
-              </button>
-              <button
-                type="button"
-                className="pg-b"
-                disabled={at === last}
-                aria-label={t("pager.next")}
-                onClick={() => setPage(at + 1)}
-              >
-                <Icon name="chevron-right" />
-              </button>
-            </div>
-          )}
-        </div>
-      )}
+      <Pager {...pages} noun={t("cam.det.noun", { n: found.length })} />
       {removing && <DeleteDialog ids={[removing.uid]} onClose={() => setRemoving(null)} />}
     </>
   );
@@ -156,6 +138,8 @@ function DetectorRow({ detector, type, onRemove }: { detector: Unit; type: strin
   const zone = useZoneText()(detector);
   const open = (uid: string) => go({ app: "hw", node: uid, tab: "gen" }, { link: true });
   const about = [type, t(detector.properties["builtin"] === true ? "cam.det.builtin" : "cam.det.server"), zone];
+  const subs = useChildList(detector.hasChildren === true ? detector.uid : null).length;
+  if (subs) about.push(t("cam.det.subs", { n: subs }));
   return (
     <>
       <div className="it" onClick={() => open(detector.uid)}>
@@ -163,16 +147,9 @@ function DetectorRow({ detector, type, onRemove }: { detector: Unit; type: strin
           <Icon name="scan-eye" />
         </span>
         <span>
-          <button
-            type="button"
-            className="pf-nm"
-            onClick={(e) => {
-              e.stopPropagation();
-              open(detector.uid);
-            }}
-          >
+          <span role="link" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && open(detector.uid)}>
             {detector.name}
-          </button>
+          </span>
           <small>{about.filter(Boolean).join(" · ")}</small>
         </span>
         {pending ? (
@@ -207,8 +184,9 @@ function Subdetectors({ uid, onOpen }: { uid: string; onOpen: (uid: string) => v
   if (!subs.length) return null;
   return (
     <div className="dw-csub">
-      {subs.map((s) => (
+      {subs.map((s, i) => (
         <button key={s.uid} type="button" className="dw-csub-r" onClick={() => onOpen(s.uid)}>
+          <i className="dw-tdot" style={{ background: subColor(i) }} />
           <span>{s.name}</span>
           <small>
             {[typeText(s, "subdetectorKind"), s.properties["enabled"] === false && t("common.off")]

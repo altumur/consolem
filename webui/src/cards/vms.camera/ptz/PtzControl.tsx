@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useIntl } from "react-intl";
 import { createAction } from "../../../core/api/action";
 import { runUnitAction } from "../../../core/api/gen/contract";
 import type { Unit, UnitActionRequest } from "../../../core/api/gen/contract.schemas";
@@ -111,7 +112,13 @@ function TurnPanel({ mover, speed, off, onSpeed }: TurnProps) {
   return (
     <section className={folded ? "cv-sec cv-ptz folded" : "cv-sec cv-ptz"}>
       <div className="cv-sec-h">
-        <button type="button" className="cv-fold" aria-expanded={!folded} onClick={() => setFolded(!folded)}>
+        <button
+          type="button"
+          className="cv-fold"
+          aria-expanded={!folded}
+          title={t(folded ? "cam.ptz.unfold" : "cam.ptz.fold")}
+          onClick={() => setFolded(!folded)}
+        >
           <Icon name="chevron-right" />
           {t("cam.ptz.turn")}
         </button>
@@ -155,11 +162,15 @@ const DIRECTIONS = [
 /** Что камера делает: «вправо · 50 %». */
 function Say({ move }: { move: Move | null }) {
   const t = useT();
+  const intl = useIntl();
   if (!move) return null;
   const { pan = 0, tilt = 0, zoom = 0, focus = 0, iris = 0 } = move;
   const dir = DIRECTIONS[1 - Math.sign(tilt)]?.[1 + Math.sign(pan)];
   if (dir)
-    return t("cam.ptz.say", { dir: t(`cam.ptz.dir.${dir}`), n: Math.round(Math.min(1, Math.hypot(pan, tilt)) * 100) });
+    return t("cam.ptz.say", {
+      dir: t(`cam.ptz.dir.${dir}`).toLocaleLowerCase(intl.locale),
+      n: Math.round(Math.min(1, Math.hypot(pan, tilt)) * 100),
+    });
   if (zoom) return t(zoom > 0 ? "cam.ptz.zoomIn" : "cam.ptz.zoomOut");
   if (focus) return t(focus > 0 ? "cam.ptz.focusNear" : "cam.ptz.focusFar");
   if (iris) return t(iris > 0 ? "cam.ptz.irisOpen" : "cam.ptz.irisClose");

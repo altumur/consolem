@@ -5,7 +5,7 @@ import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { EditSections, type EditSection } from "../../../form/EditSections";
 import { isReadOnly, type FieldSchema } from "../../../form/schema";
-import { useSchemaSections } from "../../../form/schemaSections";
+import { useCameraSections } from "../useCameraSections";
 import { EdgeStorage } from "../../../form/storage/EdgeStorage";
 import { RECORD_PROPS } from "./recording";
 import { RecordingRules } from "./RecordingRules";
@@ -27,7 +27,7 @@ export function RecTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
   const siblings = useChildList(unit.parentId).filter((c) => isOf(system, c.kind, "vms.camera/1")).length;
   const recording = useRecording(unit);
   const rules = useRecordingRules(unit, recording.detectors.length > 0);
-  const driver = useSchemaSections(unit, schema, "tab.camera.rec");
+  const driver = useCameraSections(unit, schema, "rec");
   const { edge, rows } = recording;
   const serverField = schema.properties?.["serverId"];
   const jobs = unit.status?.observed?.["archiveJobs"] !== false;
@@ -59,9 +59,9 @@ export function RecTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
   if (own)
     items.push({
       ...own,
-      body: (editing) => (
+      body: (editing, edit) => (
         <>
-          {typeof own.body === "function" ? own.body(editing) : own.body}
+          {typeof own.body === "function" ? own.body(editing, edit) : own.body}
           {details && (
             <div className="cs-after">
               {edgeIsOff(recording.props, schema) ? <p className="sub">{t("rec.edge.off")}</p> : details}

@@ -1,11 +1,11 @@
-import type { Rule, RuleCondition, Unit } from "../../../core/api/gen/contract.schemas";
-import { useT } from "../../../core/i18n/I18n";
-import { useText } from "../../../core/i18n/useText";
-import { useWord } from "../../../core/i18n/useWord";
-import { useSystem } from "../../../core/kinds/SystemProvider";
-import { useNames } from "../../../form/RefField";
-import { asFields } from "../../../form/schema";
-import { useValueText } from "../../../form/useValueText";
+import type { Rule, RuleCondition, Unit } from "../../core/api/gen/contract.schemas";
+import { useT } from "../../core/i18n/I18n";
+import { useText } from "../../core/i18n/useText";
+import { useWord } from "../../core/i18n/useWord";
+import { useSystem } from "../../core/kinds/SystemProvider";
+import { useNames } from "../RefField";
+import { asFields } from "../schema";
+import { useValueText } from "../useValueText";
 import type { Use } from "./uses";
 
 const isSet = (v: unknown) => v !== undefined && v !== null && v !== "" && v !== false;

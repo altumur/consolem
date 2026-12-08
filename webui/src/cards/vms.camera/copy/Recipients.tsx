@@ -1,53 +1,80 @@
-import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
-import { useDeferredValue, useRef, useState } from "react";
-import { modelOf } from "../../../core/units/modelOf";
-import { listUnits } from "../../../core/api/gen/contract";
-import type { Unit } from "../../../core/api/gen/contract.schemas";
+import { useQuery } from "@tanstack/react-query";
+import { useDeferredValue, useRef, useState, type ReactNode } from "react";
+import type { ListUnitsParams, Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useProblemText } from "../../../core/i18n/useProblemText";
-import { useNames } from "../../../form/RefField";
+import { useSystem } from "../../../core/kinds/SystemProvider";
+import { firstUnitsQuery } from "../../../core/units/lists";
+import { modelOf } from "../../../core/units/modelOf";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
-import { missedBy, type Choice } from "./copy";
-import { StepTitle } from "./CopyWhat";
+import { kindIcon } from "../../../ui/kindIcon";
+import { matches } from "../../../ui/pages";
+import { Facets, fits, type Facet, type Filter } from "../../../form/Facets";
+import { StepTitle } from "./StepTitle";
+import type { useOwners } from "./useOwners";
 
-const PAGE = 100;
+/** Больше получателей консоль не читает: дальше ищет сервер */
+const MAX = 5000;
+const ROWS = 200;
+
+/** Кому копировать. more — на сервере есть ещё: искать ему. */
+export function useCandidates(source: Unit, params: ListUnitsParams, suits: (unit: Unit) => boolean = () => true) {
+  const [typed, setTyped] = useState("");
+  const q = useDeferredValue(typed.trim());
+  const start = useQuery(firstUnitsQuery(params, MAX));
+  const more = (start.data?.length ?? 0) > MAX;
+  const search = useQuery({ ...firstUnitsQuery({ ...params, q }, MAX), enabled: more && q !== "" });
+  const { data = [], error, isFetching } = more && q !== "" ? search : start;
+  const list = data.filter((u) => u.uid !== source.uid && suits(u)).slice(0, MAX);
+  return { list, typed, setTyped, q, more, error, busy: isFetching };
+}
 
 interface Props {
   step: number;
-  choice: Choice;
+  candidates: ReturnType<typeof useCandidates>;
+  owners: ReturnType<typeof useOwners>;
+  /** Получит хоть что-то из отмеченного */
+  canGet?: (unit: Unit) => boolean;
+  facets: readonly Facet[];
+  filter: Filter;
+  onFilter: (filter: Filter) => void;
+  placeholder: string;
+  meta: (unit: Unit) => readonly (string | undefined)[];
+  /** Чего объект не получит */
+  note?: (unit: Unit) => string;
   value: ReadonlyMap<string, Unit>;
   onChange: (next: ReadonlyMap<string, Unit>) => void;
 }
-/** «Кому»: камеры с сервера страницами. */
-export function Recipients({ step, choice, value, onChange }: Props) {
+/** «Кому»: поиск, отбор и список с галочками. */
+export function Recipients({
+  step,
+  candidates,
+  owners,
+  canGet = () => true,
+  facets,
+  filter,
+  onFilter,
+  ...rest
+}: Props) {
+  const { placeholder, meta, note, value, onChange } = rest;
   const t = useT();
+  const { kinds } = useSystem();
   const problemText = useProblemText();
-  const { source } = choice;
-  const { serverId, model } = source.properties;
-  const [typed, setTyped] = useState("");
-  const [sameModel, setSameModel] = useState(modelOf(source) !== "");
-  const [sameServer, setSameServer] = useState(false);
-  const q = useDeferredValue(typed.trim());
-  const found = useInfiniteQuery({
-    queryKey: ["units", "copy", model, serverId, { q, sameModel, sameServer }],
-    initialPageParam: "",
-    placeholderData: keepPreviousData,
-    queryFn: ({ pageParam }) =>
-      listUnits({
-        implements: "vms.camera/1",
-        limit: PAGE,
-        // Текст у запроса один: модель вместе с поиском отбирает консоль
-        ...(q ? { q } : sameModel && typeof model === "string" && { q: model, fields: "model" }),
-        ...(sameServer && typeof serverId === "string" && { serverId }),
-        ...(pageParam !== "" && { cursor: pageParam }),
-      }),
-    getNextPageParam: (page) => page.nextCursor,
-  });
-  const list = (found.data?.pages ?? [])
-    .flatMap((p) => p.items)
-    .filter((u) => u.uid !== source.uid && (!sameModel || modelOf(u) === modelOf(source)));
-  const servers = useNames([...new Set(list.map(serverOf).filter((s) => s !== ""))]);
+  const [limit, setLimit] = useState(ROWS);
+  const { typed, setTyped, q, more } = candidates;
+  const all = candidates.list.filter(canGet);
+  const hidden = candidates.list.length - all.length;
+  const found = more
+    ? all
+    : all.filter((u) => {
+        const device = owners.deviceOf(u);
+        const { ip } = u.properties;
+        const server = owners.serverOf(u)?.name ?? "";
+        const words = [modelOf(u), typeof ip === "string" ? ip : "", server, device?.name ?? ""];
+        return matches(q, u.name, ...words, device ? modelOf(device) : "");
+      });
+  const list = found.filter((u) => fits(u, facets, filter));
 
   const pick = (units: Unit[], on: boolean) => {
     const next = new Map(value);
@@ -64,71 +91,58 @@ export function Recipients({ step, choice, value, onChange }: Props) {
     anchor.current = uid;
   };
   const every = list.length > 0 && list.every((u) => value.has(u.uid));
+  const narrowed = q !== "" || Object.keys(filter).length > 0;
   return (
     <section className="cp-col cp-col-list">
       <StepTitle n={step}>{t("copy.whom")}</StepTitle>
       <div className="sq lan-sq cp-sq">
         <input
           value={typed}
-          placeholder={t("copy.search")}
-          aria-label={t("copy.search")}
+          placeholder={placeholder}
+          aria-label={placeholder}
           onChange={(e) => setTyped(e.target.value)}
         />
       </div>
-      <div className="cp-tools">
-        <span className="bk-scope-l">{t("copy.show")}</span>
-        {modelOf(source) !== "" && (
-          <Chip on={sameModel} onChange={setSameModel}>
-            {modelOf(source)}
-          </Chip>
-        )}
-        {typeof serverId === "string" && (
-          <Chip on={sameServer} onChange={setSameServer}>
-            {t("copy.sameServer")}
-          </Chip>
-        )}
-      </div>
+      <Facets className="cp-scope" max={4} list={found} facets={facets} filter={filter} onChange={onFilter} />
+      {hidden > 0 && <p className="sub cp-hint cp-hid">{t("copy.hidden", { n: hidden })}</p>}
       <div className="cp-tools">
         <label className="cp-all">
           <input type="checkbox" checked={every} disabled={!list.length} onChange={() => pick(list, !every)} />
-          <span>{t("copy.pickShown", { n: list.length })}</span>
+          <span>{t(every ? "copy.unpick" : narrowed ? "copy.pickShown" : "copy.pickAll", { n: list.length })}</span>
         </label>
-        <span className="sel-cnt">{t("copy.picked", { n: value.size })}</span>
+        <span className="sel-cnt">
+          {t("copy.picked")} <b>{[...value.values()].filter(canGet).length}</b>
+        </span>
       </div>
       <div className="cp-list">
-        {list.map((u) => {
-          const missed = missedBy(choice, u);
-          const { ip } = u.properties;
+        {list.slice(0, limit).map((u) => {
+          const lost = note?.(u);
+          const icon = kindIcon(kinds.get(u.kind)?.icon ?? u.kind);
+          const onPick = (on: boolean, e: Event) => pickRow(u.uid, on, e instanceof MouseEvent && e.shiftKey);
           return (
-            <label key={u.uid} className="cp-row cp-pick">
-              <input
-                type="checkbox"
-                checked={value.has(u.uid)}
-                onChange={(e) =>
-                  pickRow(u.uid, e.target.checked, e.nativeEvent instanceof MouseEvent && e.nativeEvent.shiftKey)
-                }
-              />
-              <span className="cp-name">
-                <Icon name="cctv" /> {u.name}
-              </span>
+            <Row key={u.uid} unit={u} icon={icon && <Icon name={icon} />} on={value.has(u.uid)} onPick={onPick}>
               <span className="cp-meta">
-                {[servers.get(serverOf(u)), modelOf(u), typeof ip === "string" && ip].filter(Boolean).join(" · ")}
+                {meta(u).filter(Boolean).join(" · ")}
+                {owners.serverOf(u)?.status?.link === "offline" && (
+                  <>
+                    {" · "}
+                    <span className="bk-bad">{t("copy.serverOff")}</span>
+                  </>
+                )}
               </span>
-              {missed.length > 0 && (
-                <span className="cp-note">
-                  {t("copy.missed", { list: missed.map((m) => t(`copy.missed.${m}`)).join(", ") })}
-                </span>
-              )}
-            </label>
+              {lost && <span className="cp-note">{lost}</span>}
+            </Row>
           );
         })}
         {!list.length && (
           <div className="empty">
-            {found.error ? problemText(found.error) : t(found.isFetching ? "common.loading" : "common.nothing")}
+            {candidates.error
+              ? problemText(candidates.error)
+              : t(candidates.busy ? "common.loading" : "common.nothing")}
           </div>
         )}
-        {found.hasNextPage && (
-          <Button small busy={found.isFetchingNextPage} onClick={() => void found.fetchNextPage()}>
+        {list.length > limit && (
+          <Button small onClick={() => setLimit(limit + ROWS)}>
             {t("common.more")}
           </Button>
         )}
@@ -138,19 +152,21 @@ export function Recipients({ step, choice, value, onChange }: Props) {
   );
 }
 
-function serverOf({ properties: { serverId } }: Unit): string {
-  return typeof serverId === "string" ? serverId : "";
+interface RowProps {
+  unit: Unit;
+  icon: ReactNode;
+  on: boolean;
+  onPick: (on: boolean, e: Event) => void;
+  children: ReactNode;
 }
-
-function Chip({ on, onChange, children }: { on: boolean; onChange: (on: boolean) => void; children: string }) {
+function Row({ unit, icon, on, onPick, children }: RowProps) {
   return (
-    <button
-      type="button"
-      className={on ? "stchip bk-chip on" : "stchip bk-chip"}
-      aria-pressed={on}
-      onClick={() => onChange(!on)}
-    >
-      <span className="stchip-lab">{children}</span>
-    </button>
+    <label className="cp-row cp-pick">
+      <input type="checkbox" checked={on} onChange={(e) => onPick(e.target.checked, e.nativeEvent)} />
+      <span className="cp-name">
+        {icon} {unit.name}
+      </span>
+      {children}
+    </label>
   );
 }

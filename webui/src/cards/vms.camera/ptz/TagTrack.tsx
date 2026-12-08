@@ -16,9 +16,13 @@ import { NumberBox } from "./NumberBox";
 const PATH = ["properties", "tagTrack"];
 export const MODES = ["off", "manual", "auto", "userPriority", "ptzPriority"] as const;
 type Mode = (typeof MODES)[number];
+interface Point {
+  x: number;
+  y: number;
+}
 interface Overview {
   uid: string;
-  points: unknown[];
+  points: Point[];
   checkedAt?: string | null;
 }
 interface Tracking {
@@ -110,12 +114,32 @@ function Licenses({ domainId }: { domainId: string | null }) {
     <div className="tt-f">
       {t("cam.track.licenses")}
       <p className={license ? "sub tt-lic" : "sub tt-lic bad"}>
+        {license && <Icon name="lock" size={13} />}
         {license
           ? license.total === null
             ? t("cam.track.licUsed", { used: license.used })
             : t("cam.track.lic", { used: license.used, total: license.total })
           : t("cam.track.noLic")}
       </p>
+    </div>
+  );
+}
+
+const [WIDTH, HEIGHT] = [480, 270];
+/** Где в кадре обзорной камеры стоят точки калибровки. */
+function CalibrationMap({ points }: { points: readonly Point[] }) {
+  return (
+    <div className="tt-thumb" style={{ cursor: "default" }} aria-hidden="true">
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} width="100%" height="100%">
+        {points.map(({ x, y }, i) => (
+          <g key={i} transform={`translate(${x * WIDTH} ${y * HEIGHT})`}>
+            <circle r={11} fill="#0a6cff" stroke="#fff" strokeWidth={2} />
+            <text fill="#fff" fontSize={12} fontWeight={700} textAnchor="middle" dominantBaseline="central">
+              {i + 1}
+            </text>
+          </g>
+        ))}
+      </svg>
     </div>
   );
 }
@@ -137,9 +161,13 @@ function Overviews({ overviews, locked, onRemove }: OverviewsProps) {
           const ok = o.points.length >= MIN_POINTS;
           return (
             <li key={o.uid} className={ok ? "tt-card" : "tt-card off"}>
+              <CalibrationMap points={o.points} />
               <div className="tt-card-b">
                 <div className="tt-card-h">
-                  <b>{nameOf(o)}</b>
+                  <span className={ok ? (o.checkedAt ? "tt-st ok" : "tt-st") : "tt-st bad"} aria-hidden="true">
+                    <Icon name={ok ? (o.checkedAt ? "circle-check" : "clock") : "triangle-alert"} />
+                  </span>
+                  <b title={nameOf(o)}>{nameOf(o)}</b>
                   <span className={ok ? "tt-chip ok" : "tt-chip bad"}>
                     {t(ok ? "cam.track.isBound" : "cam.track.isNotBound")}
                   </span>
@@ -149,8 +177,14 @@ function Overviews({ overviews, locked, onRemove }: OverviewsProps) {
                 </div>
                 {!locked && (
                   <div className="tt-card-a">
-                    <Button small aria-label={t("cam.track.unbindOf", { name: nameOf(o) })} onClick={() => setAsked(o)}>
-                      {t("cam.track.unbind")}
+                    <Button
+                      small
+                      className="btn-icon"
+                      title={t("cam.track.unbindHint")}
+                      aria-label={t("cam.track.unbindOf", { name: nameOf(o) })}
+                      onClick={() => setAsked(o)}
+                    >
+                      <Icon name="trash" />
                     </Button>
                   </div>
                 )}

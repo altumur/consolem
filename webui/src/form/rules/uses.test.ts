@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import type { Rule, RuleTarget, UnitKind } from "../../../core/api/gen/contract.schemas";
+import type { Rule, RuleTarget, UnitKind } from "../../core/api/gen/contract.schemas";
 import { usesOf } from "./uses";
 
 const kind = { kind: "camera", events: [{ id: "motion" }], actions: [{ id: "record" }] } as unknown as UnitKind;
