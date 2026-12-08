@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Point } from "../frame/geometry";
-import { withSize, type Size } from "./rows";
+import { withSize, type Size } from "./size";
 
 type Part = "min" | "max";
 interface Drag {

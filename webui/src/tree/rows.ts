@@ -19,6 +19,8 @@ export interface NodeRow extends RowBase {
   count: number | undefined;
   /** Вместо имени и значка объекта */
   label?: { icon: string; name: string; also?: string | undefined; tip: string };
+  /** Где объект стоит: вторая строчка в списке найденного */
+  path?: string;
   /** Чем узел наполнен; у найденного — неизвестно */
   sections?: readonly Section[];
 }

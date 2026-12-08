@@ -46,7 +46,7 @@ test("зона: название, передняя сторона и перес�
   await expect(name).toHaveAttribute("placeholder", "Зона 1");
   await name.fill("Въезд");
   await expect(page.locator(".dw-ar-n").first()).toHaveText("Въезд");
-  await apply(page, /Въезд/);
+  await apply(page, /Зона «Въезд»: название—Въезд/);
   expect((await propertiesOf(stand.url, MOTION))["zone"]).toMatchObject({ shape: "rect", name: "Въезд" });
 
   // Пустое название снимается и на сервере
@@ -65,7 +65,10 @@ test("зона: название, передняя сторона и перес�
   await page.getByLabel("Пересечение границы").selectOption("Внутрь");
   await expect(page.getByText(/войдёт в зону снаружи/)).toBeVisible();
   await expect(page.getByText(/детектор ждёт пересечения границы/)).toBeVisible();
-  await apply(page, /Передняя сторона: Сторона 2–3, Пересечение границы: Внутрь/);
+  // Поле зоны — строка плана; точки зоны те же, строки «Зоны» нет
+  await expect(page.getByRole("button", { name: "Показать план (2)" })).toBeVisible();
+  await expect(page.locator(".dw-dirty")).toContainText("2 изменения");
+  await apply(page, /Зона «Зона 1»: передняя сторонаНетСторона 2–3/, /Зона «Зона 1»: пересечение границыНетВнутрь/);
   const saved = { shape: "polygon", frontEdge: 1, crossing: "in" };
   expect((await propertiesOf(stand.url, MOTION))["zone"]).toMatchObject(saved);
 
@@ -95,7 +98,7 @@ test("ломаная линия: щелчки, новая точка, назва
   await expect(page.getByRole("button", { name: "Удалить точку 1" })).toBeDisabled();
   await page.getByRole("button", { name: "Точка", exact: true }).click();
   await page.getByLabel("Название").fill("Забор");
-  await apply(page, /Забор/);
+  await apply(page, /Линия A → B—3 точки, другие точки на кадре/, /Название линии—Забор/);
   const zone = (await propertiesOf(stand.url, LINE))["zone"] as { points: unknown[] };
   expect(zone).toMatchObject({ shape: "polyline", name: "Забор" });
   expect(zone.points).toHaveLength(3);
@@ -115,7 +118,7 @@ test("трекер: рейки калибровки", async ({ page, openApp, st
   await expect(page.locator(".dw-rod")).toHaveCount(3);
   await drag(page, [0.22, 0.95], [0.27, 0.93]);
   await section.getByLabel("Высота рейки").first().fill("2.5");
-  await apply(page, /2\.5 м, 1\.7 м, 1\.7 м/);
+  await apply(page, /Рейки калибровки—3 рейки/);
   const saved = await propertiesOf(stand.url, NEURAL);
   expect(saved["objectCalibration"]).toBe(true);
   const rods = saved["levelingRods"] as { points: [At, At]; heightM: number }[];
@@ -157,7 +160,7 @@ test("счётчик людей: область и сектора", async ({ pag
   await ray.fill("180");
   await expect(page.getByText("180° – 270°")).toBeVisible();
   await drag(page, [0.62, 0.97], [0.72, 0.97]);
-  await apply(page, /Сектор «Вход»: 270°–180°/);
+  await apply(page, /Область счётчикаестьдругие точки на кадре/, /Сектор «Вход»270°–90°270°–180°/);
   const zone = (await propertiesOf(stand.url, PEOPLE))["peopleZone"] as { rect: [At, At]; entryDeg: number[] };
   expect(zone.entryDeg).toEqual([270, 180]);
   expect(zone.rect[1][0]).toBeCloseTo(0.72, 2);
@@ -174,7 +177,7 @@ test("уровень воды: шкала, отметка линии, убрат
   await drag(page, [0.8, 0.26], [0.78, 0.23]);
   await page.getByLabel("Отметка верхней линии").fill("20");
   await expect(page.locator(".dw-tx", { hasText: "событие · 20" })).toBeVisible();
-  await apply(page, /Отметка верхней линии: 20/, /Наибольшее значение шкалы: 25/);
+  await apply(page, /Отметка верхней линии15.56203/, /Наибольшее значение шкалы2025/);
   const gauge = (await propertiesOf(stand.url, WATER))["waterGauge"] as { max: number; eventLine: [At, At] };
   expect(gauge.max).toBe(25);
   expect(gauge.eventLine[0][1]).toBe(gauge.eventLine[1][1]);

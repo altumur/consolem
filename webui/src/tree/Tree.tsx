@@ -63,8 +63,8 @@ export function Tree({ note }: { note?: ReactNode }) {
   const found = useFound(tree);
   const rows: Row[] = found?.rows ?? whole.rows;
   const { more, branches, shape } = whole;
-  // Без открытого объекта открыт первый
-  const first = rows[0]?.type === "node" ? rows[0] : null;
+  // Без открытого объекта открыт первый; в списке найденного — никакой
+  const first = rows[0]?.type === "node" && rows[0].path === undefined ? rows[0] : null;
   const selected = place.node ?? first?.node.id ?? null;
   const kindChoice = useKindChoice();
   const domains = useDomains().data;
@@ -305,7 +305,12 @@ export function Tree({ note }: { note?: ReactNode }) {
                       mark={marks.get(row.key) ?? "off"}
                       onPart={onPart}
                       onMore={onMore}
-                      strong={row.level === 0 && (tree.slice === "arch" || tree.slice === "det")}
+                      strong={
+                        row.level === 0 &&
+                        ((row.type === "node" && row.path !== undefined) ||
+                          tree.slice === "arch" ||
+                          tree.slice === "det")
+                      }
                       held={row.type === "more" && following && index < at}
                       renaming={row === renamed && renaming ? renaming.field : null}
                       onRename={row === renamed && renaming ? onRename(renaming.id, renaming.field) : undefined}

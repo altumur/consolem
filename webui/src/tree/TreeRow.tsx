@@ -99,7 +99,7 @@ function Node({
   renaming,
   onRename,
 }: Omit<Props, "row" | "onMore" | "held"> & { row: NodeRow }) {
-  const { node, level, expandable, open, hollow, count, label } = row;
+  const { node, level, expandable, open, hollow, count, label, path } = row;
   const system = useSystem();
   const isDetector = isOf(system, node.kind, "vms.detector/1");
   const t = useT();
@@ -128,7 +128,7 @@ function Node({
   const inPlan = draftName !== undefined || draftShort !== undefined;
   const cls = [
     "n",
-    place && "srv",
+    path === undefined ? place && "srv" : "n-2l",
     (node.kind === "folder" || node.kind === "nofolder") && "fld",
     node.kind === "unlinked" && "as-norec-top",
     current && "on",
@@ -183,6 +183,7 @@ function Node({
             <Marked text={label.also} q={q} />
           </span>
         )}
+        {path !== undefined && <small className="sub n-path">{path}</small>}
       </span>
       {pending ? (
         <span className="pending-chip">

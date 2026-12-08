@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { FormattedMessage } from "react-intl";
 import type { ReactNode } from "react";
+import { draftRows, type Draft } from "../core/draft/draft";
 import { cardUids, dropDraft, useDrafts } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
 import { useNav } from "../core/nav/nav";
@@ -10,7 +11,7 @@ import { usePageInvalid } from "../subsystem/openPage";
 import { Button } from "../ui/Button";
 import { toast } from "../ui/toasts";
 import { PlanDialog } from "./PlanDialog";
-import { useFieldName } from "./useRowText";
+import { useFieldName, usePlanLines } from "./useRowText";
 
 const LABELS = 2;
 const NAMES = 3;
@@ -20,6 +21,9 @@ export function CardFoot({ uid }: { uid: string }) {
   const t = useT();
   const { drafts, steps } = useDrafts((s) => s);
   const fieldName = useFieldName();
+  const linesOf = usePlanLines();
+  const labelsOf = (d: Draft) =>
+    linesOf(d.base, draftRows(d)).map(({ row, own }) => own?.label ?? fieldName(d.base, row.path));
   const invalid = usePageInvalid();
   const job = useQueue((s) => s.job);
   const [plan, setPlan] = useState<"own" | "all" | null>(null);
@@ -27,7 +31,7 @@ export function CardFoot({ uid }: { uid: string }) {
   const labels = [
     ...own.flatMap((id) => {
       const draft = drafts[id];
-      return draft?.edits.map((e) => fieldName(draft.base, e.path)) ?? [];
+      return draft ? labelsOf(draft) : [];
     }),
     ...(steps[uid] ?? []).map((s) => s.label),
   ];
@@ -46,7 +50,7 @@ export function CardFoot({ uid }: { uid: string }) {
         </span>
       )}
       {others.length > 0 && (
-        <Others list={others.map((d) => d.base)} n={editsOf(others)} onAll={() => setPlan("all")} />
+        <Others list={others.map((d) => d.base)} n={others.flatMap(labelsOf).length} onAll={() => setPlan("all")} />
       )}
       {n > 0 && (
         <>
@@ -77,7 +81,6 @@ export function CardFoot({ uid }: { uid: string }) {
     </div>
   );
 }
-const editsOf = (list: readonly { edits: readonly unknown[] }[]) => list.reduce((n, d) => n + d.edits.length, 0);
 
 /** Другие объекты с правками — ссылками. */
 function Others({ list, n, onAll }: { list: readonly { uid: string; name: string }[]; n: number; onAll: () => void }) {

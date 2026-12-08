@@ -72,10 +72,35 @@ test("сервер, «Сеть»: план предупреждает о пер�
   expect((await read(stand.url, SERVER)).properties).toMatchObject({ portRangeSize: 20, networkInterface: "eth0" });
 });
 
+test("сервер, «Сеть»: ошибка портов и пересечение диапазонов закрывают план", async ({ page, openApp }) => {
+  await openApp(`#node=${SERVER}&tab=net`);
+  const size = page.getByLabel("Размер диапазона портов");
+  const show = page.getByRole("button", { name: /^Показать план/ });
+  const refused = page.getByText("Исправить ошибки на вкладке «Сеть»");
+  for (const bad of ["0", ""]) {
+    await size.fill(bad);
+    await expect(page.getByText(/^Ввести число от/)).toBeVisible();
+    await show.click();
+    await expect(refused.last()).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+  // Тот же внешний адрес, что у соседа по домену
+  await openApp(`#node=20000003-0000-4000-8000-000000000000&tab=net`);
+  await page.getByLabel("Публичный IP").fill("88.78.12.40");
+  await size.fill("50");
+  await expect(page.getByText(/^Порты .* пересекаются с/)).toBeVisible();
+  await show.click();
+  await expect(refused).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
 test("сервер, «Веб»: занятый порт, новый адрес в плане", async ({ page, openApp, stand }) => {
   await openApp(`#node=${SERVER}&tab=web`);
   await page.getByLabel("Порт HTTP", { exact: true }).fill("554");
   await expect(page.getByText("Этот порт уже занимает поле «Порт RTSP»")).toBeVisible();
+  await page.getByRole("button", { name: "Показать план (1)" }).click();
+  await expect(page.getByText("Исправить ошибки на вкладке «Веб, RTSP, ONVIF»")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByLabel("Порт HTTP", { exact: true }).fill("8080");
   await expect(page.getByText("Этот порт уже занимает")).toHaveCount(0);
   const { plan, done } = await apply(page, 1);

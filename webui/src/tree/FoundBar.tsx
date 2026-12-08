@@ -123,22 +123,26 @@ function PickedTag({ picked: { total, conditions } }: { picked: Picked }) {
 }
 
 /** Конец найденного: «Искать дальше», отказ или «Ничего не найдено». */
-export function FoundEnd({ found: { hits, found } }: { found: Found }) {
+export function FoundEnd({ found: { hits, found, more } }: { found: Found }) {
   const t = useT();
   const problemText = useProblemText();
+  const listed = useTreeFilter((s) => s.picked?.ids !== undefined);
   if (found.isPending) return null;
+  const busy = found.isFetchingNextPage;
   if (found.hasNextPage || found.isFetchNextPageError)
     return (
       <button
         type="button"
-        className="n n-more n-more-go"
+        className={busy ? "n n-more" : "n n-more n-more-go"}
         onClick={() => {
-          if (!found.isFetching) void found.fetchNextPage();
+          if (!found.isFetching) more();
         }}
       >
         <span className="tw" />
         <span className="nm sub">
-          {t(found.isFetchingNextPage ? "tree.found.busy" : found.error ? "tree.unread" : "tree.found.go")}
+          {busy
+            ? t(listed ? "tree.found.load" : "tree.found.wait")
+            : t(found.error ? "tree.unread" : listed ? "tree.found.show" : "tree.found.go")}
         </span>
       </button>
     );

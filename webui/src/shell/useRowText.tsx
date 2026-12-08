@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { Unit } from "../core/api/gen/contract.schemas";
 import type { Path, PlanRow } from "../core/draft/draft";
 import { useT } from "../core/i18n/I18n";
+import type { PlanLine } from "../core/kinds/card";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNames } from "../form/RefField";
 import { asFields, refOf, type FieldSchema } from "../form/schema";
@@ -31,6 +32,21 @@ export function useFieldName() {
   const schemaAt = useSchemaAt();
   return (unit: Unit, path: Path) =>
     path[0] === "name" ? t("card.name") : label(path.at(-1) ?? "", schemaAt(unit, path));
+}
+
+interface Line {
+  row: PlanRow;
+  /** Слова карточки; нет — слова схемы */
+  own: PlanLine | undefined;
+}
+/** Что показать в плане объекта. Есть чужие правки — выбирают по свойствам, строки обычные. */
+export function usePlanLines() {
+  const t = useT();
+  const system = useSystem();
+  return (unit: Unit, rows: readonly PlanRow[]): Line[] => {
+    const lines = rows.some((r) => r.theirs) ? null : cardFor(system, unit, CARDS)?.planLines?.(unit, rows, t);
+    return rows.flatMap((row) => (lines?.get(row.path[1] ?? "") ?? [undefined]).map((own) => ({ row, own })));
+  };
 }
 
 /** Значения строки плана словами. */

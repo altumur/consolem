@@ -41,3 +41,21 @@ test("поиск находит вкладку открытого объекта
   await page.getByRole("option", { name: /Топология.*Закладка/ }).click();
   await expect(page.locator(".tab.on")).toHaveText("Топология");
 });
+
+test("найдено много — список с путями, «Искать дальше»; мало — дерево", async ({ page, openApp }) => {
+  await openApp("", "large");
+  await expect(page.getByRole("treeitem").first()).toBeVisible();
+  await page.getByRole("combobox", { name: "Поиск" }).fill("камера");
+  const hint = page.locator("#filtHint");
+  await expect(hint).toContainText(/Ищем дальше, уже \d{3}/);
+  const row = page.locator("#tree .n-2l").first();
+  await expect(row.locator(".n-path")).toContainText("Домен");
+  const before = Number(/\d+$/.exec(await hint.innerText())?.[0]);
+  await page.locator("#tree").press("End");
+  await page.getByRole("button", { name: "Искать дальше" }).click();
+  await expect.poll(async () => Number(/\d+$/.exec(await hint.innerText())?.[0])).toBeGreaterThanOrEqual(before + 200);
+  await row.click();
+  await page.getByRole("combobox", { name: "Поиск" }).fill("вход 1");
+  await expect(hint).toContainText(/Найдено: \d+/);
+  await expect(page.locator("#tree .n-2l")).toHaveCount(0);
+});

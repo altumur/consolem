@@ -3,6 +3,7 @@ import type { ProfileCard } from "../../core/kinds/card";
 import { lazyPart } from "../../ui/lazyPart";
 import { isAllocated } from "../../tree/servers/useServerMove";
 import { hasNetwork } from "./ports";
+import { planBlock } from "./planBlock";
 import { PlanNote } from "./PlanNote";
 
 export const serverCard: ProfileCard = {
@@ -24,4 +25,5 @@ export const serverCard: ProfileCard = {
   },
   Card: lazyPart(async () => (await import("./ServerCard")).ServerCard),
   PlanNote,
+  planBlock,
 };

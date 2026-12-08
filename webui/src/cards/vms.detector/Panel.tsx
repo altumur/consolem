@@ -1,6 +1,7 @@
 import { FormattedMessage } from "react-intl";
 import { useTypeText } from "../../form/detectors/useTypeText";
 import type { Unit } from "../../core/api/gen/contract.schemas";
+import { draftRows } from "../../core/draft/draft";
 import { editUnit, useDrafts } from "../../core/draft/drafts";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
@@ -26,6 +27,7 @@ import { ClashNote, useClash } from "./Clash";
 import { LicenseNote, useDetectorLicense } from "./License";
 import { MainFields } from "./MainFields";
 import { NeuralSection } from "./NeuralSection";
+import { planLines } from "./planLines";
 import { Recognition } from "./Recognition";
 import { RulesTab, useDetectorRules } from "./RulesTab";
 import { SubTab } from "./SubTab";
@@ -92,9 +94,13 @@ function Head({ unit, camera, settings, list, blocked }: HeadProps) {
   const t = useT();
   const type = useTypeText()(unit);
   const ids = [unit.uid, ...list.subs.map((s) => s.id)];
-  const edits = useDrafts((s) =>
-    ids.reduce((n, id) => n + (s.drafts[id]?.edits.length ?? 0) + (s.steps[id]?.length ?? 0), 0),
-  );
+  const edits = useDrafts((s) => {
+    const own = s.drafts[unit.uid];
+    const lines = own ? planLines(own.base, draftRows(own), t) : null;
+    // Одно свойство бывает в плане несколькими строками
+    const extra = lines ? [...lines.values()].reduce((n, list) => n + list.length - 1, 0) : 0;
+    return ids.reduce((n, id) => n + (s.drafts[id]?.edits.length ?? 0) + (s.steps[id]?.length ?? 0), extra);
+  });
   const on = settings.values["enabled"] !== false;
   const license = useDetectorLicense(unit, on);
   return (

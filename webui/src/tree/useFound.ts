@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { getTreePaths, listUnits } from "../core/api/gen/contract";
 import type { GetTreeChildren200, TreeNode, TreePathStep, Unit } from "../core/api/gen/contract.schemas";
 import { useDomainChoice } from "../core/domain/domain";
@@ -9,12 +9,13 @@ import { layoutOf } from "../core/kinds/system";
 import { unitNode } from "../core/units/queries";
 import { searchKinds, statusKinds, useTreeFilter, type Picked } from "./filter";
 import { hasStatus } from "./nodeStatus";
-import { foundRows } from "./found";
+import { flatRows, foundRows } from "./found";
 import { groupId } from "./shape";
 import { ownGroupOf } from "./useReveal";
 import type { useTreeView } from "./useTree";
 
-const PAGE = 100;
+/** Столько найденного консоль читает сама, дальше — по «Искать дальше» */
+const PAGE = 200;
 interface Page {
   nodes: TreeNode[];
   chains: [string, TreePathStep[][]][];
@@ -40,7 +41,7 @@ function treeOrder(client: QueryClient, layout: string): Map<string, TreeNode> {
 export function useFound({ slice, group }: ReturnType<typeof useTreeView>) {
   const t = useT();
   const system = useSystem();
-  const { kinds, can } = system;
+  const { kinds, can, limits } = system;
   const client = useQueryClient();
   const domainId = useDomainChoice();
   const filter = useTreeFilter((s) => s);
@@ -51,6 +52,7 @@ export function useFound({ slice, group }: ReturnType<typeof useTreeView>) {
   const ownDetectors = status !== null && (slice === "all" || slice === "cam");
   const on = q !== "" || status !== null || picked !== null;
   const layout = layoutOf(slice, group);
+  const key = JSON.stringify([slice, group, domainId, filter]);
   const found = useInfiniteQuery({
     queryKey: ["units", "found", slice, layout, domainId, filter],
     enabled: on,
@@ -127,10 +129,27 @@ export function useFound({ slice, group }: ReturnType<typeof useTreeView>) {
       pages?.flatMap((p) => p.chains.map(([id, c]): [string, TreePathStep[][]] => [id, grouped ? c.map(inGroup) : c])),
     );
     const counted = nodes.filter((n) => !ownDetectors || !n.implements?.includes("vms.detector/1"));
+    const hits = new Set(counted.map((n) => n.id));
+    // Найдено не всё или много — списком, иначе деревом
+    const flat = pages?.at(-1)?.next != null || hits.size > limits.idsMax;
     return {
-      hits: new Set(counted.map((n) => n.id)),
-      rows: foundRows(nodes, chains, closed, treeOrder(client, layout)),
+      hits,
+      rows: flat
+        ? flatRows(counted, new Map(pages?.flatMap((p) => p.chains)))
+        : foundRows(nodes, chains, closed, treeOrder(client, layout)),
     };
-  }, [pages, closed, client, layout, system, slice, ownDetectors, t]);
-  return on ? { rows, hits, fold, found } : null;
+  }, [pages, closed, client, layout, system, slice, ownDetectors, limits, t]);
+
+  const [asked, setAsked] = useState({ key: "", want: 0 });
+  const want = asked.key === key ? asked.want : PAGE;
+  const { hasNextPage, isFetching, isError, isPlaceholderData, fetchNextPage } = found;
+  const reads = on && hasNextPage && !isFetching && !isError && !isPlaceholderData && hits.size < want;
+  useEffect(() => {
+    if (reads) void fetchNextPage();
+  }, [reads, fetchNextPage]);
+  const more = () => {
+    setAsked({ key, want: hits.size + PAGE });
+    void fetchNextPage();
+  };
+  return on ? { rows, hits, fold, found, more } : null;
 }

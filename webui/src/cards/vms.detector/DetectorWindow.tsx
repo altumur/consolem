@@ -3,7 +3,7 @@ import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import type { MessageKey } from "../../core/i18n/languages";
 import type { Settings } from "../../form/detectors/family";
-import { isWhole, sizeOf } from "../../form/detectors/rows";
+import { isWhole, sizeOf } from "../../form/detectors/size";
 import { hasSize } from "../../form/detectors/sections";
 import { detectorShapes, subShapes, swapAreas } from "../../form/detectors/shapes";
 import { useFrame, type Frame } from "../../form/detectors/useFrame";
