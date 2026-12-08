@@ -27,7 +27,14 @@ async function apply(page: Page, ...words: RegExp[]) {
 async function pixel(page: Page, [x, y]: At): Promise<At> {
   const stage = page.getByRole("application");
   await stage.scrollIntoViewIfNeeded();
-  const box = await stage.boundingBox();
+  // Кадр сдвигается, пока карточка дочитывает остальное: ждём, когда он встанет
+  let box = await stage.boundingBox();
+  await expect(async () => {
+    const was = box;
+    await page.waitForTimeout(100);
+    box = await stage.boundingBox();
+    expect(box).toEqual(was);
+  }).toPass();
   if (!box) throw new Error("кадра нет");
   return [box.x + x * box.width, box.y + y * box.height];
 }

@@ -13,6 +13,7 @@ test.beforeEach(async ({ page, openApp }) => {
   await openApp(`#node=${ONE}&tab=gen`);
   // Дерево раскрылось до объекта: строки больше не сдвинутся
   await expect(page.getByRole("treeitem", { name: /1\. Главный вход/ }).first()).toBeVisible();
+  await expect(page.locator(".ph").getByRole("button", { name: /^Детекторы \d/ })).toBeVisible();
 });
 const check = (page: import("@playwright/test").Page, name: string) =>
   page.getByRole("checkbox", { name: `Отметить «${name}»` }).first();
