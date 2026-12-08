@@ -112,8 +112,7 @@ function SplitAdd({ unit }: { unit: Unit }) {
       .map(({ id, kinds }) => ({
         id,
         label: t(`addto.${id}`),
-        onPick: () =>
-          id === "archive" ? openNewArchive(system, unit) : openTask({ do: "add", parent: unit, kinds }),
+        onPick: () => (id === "archive" ? openNewArchive(system, unit) : openTask({ do: "add", parent: unit, kinds })),
       })),
   ];
   return (

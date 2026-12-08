@@ -119,9 +119,10 @@
         "do": "click"
       },
       {
-        "ru": "Сначала выбирают вид. Оставим локальное: оно лежит на дисках сервера.",
-        "en": "First choose the type. Keep the local one: it is on the server disks.",
-        "at": "dialog > radio Локальное ^ css:label"
+        "ru": "Сначала выбирают вид. Выберем локальное: оно лежит на дисках сервера.",
+        "en": "First choose the type. Choose the local one: it is on the server disks.",
+        "at": "dialog > radio Локальное",
+        "do": "click"
       },
       {
         "ru": "Локальному хранилищу нужен сервер. Пока сервер не выбран, «Далее» не работает. Выбираем сервер.",

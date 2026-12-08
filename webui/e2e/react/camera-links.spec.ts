@@ -35,7 +35,7 @@ test("камера, «Просмотр»: поворот прямо на жив�
 test("камера, «Просмотр»: её правила, переход к правилу", async ({ page, openApp }) => {
   await openApp(`#node=${CAMERA}&tab=view`);
   const rules = page.getByRole("region", { name: /Правила автоматизации/ });
-  await expect(rules).toContainText("событие «Движение»");
+  await expect(rules).toContainText("событие «Детектор: движение»");
   await rules.getByRole("button", { name: "Охрана входа ночью" }).click();
   await expect(page.locator("main .hd")).toContainText("Охрана входа ночью");
 });
@@ -95,7 +95,8 @@ test("камера, «Архив»: новое расписание записи
   const section = page.locator("section", { hasText: "Хранилища и запись" }).last();
   await section.getByRole("button", { name: "Изменить" }).click();
   const select = page.getByLabel("Расписание записи");
-  await select.selectOption({ label: "Новое расписание…" });
+  await select.selectOption({ label: "Новое общее расписание…" });
+  await page.getByRole("dialog").getByRole("button", { name: "Создать", exact: true }).click();
   await expect(select.locator("option:checked")).toHaveText(/^Запись — Погрузка/);
   await page.getByRole("button", { name: "Открыть расписание →" }).click();
   await expect(page.locator("main")).toContainText("Запись — Погрузка");

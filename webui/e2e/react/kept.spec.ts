@@ -27,7 +27,7 @@ test("скрытые разделы остаются скрытыми", async ({
 // Адреса, которые разослала прежняя консоль
 const main = "main";
 for (const [link, at, text] of [
-  [`#node=${CAMERA}&tab=rec`, main, "Хранилище"],
+  [`#node=${CAMERA}&tab=rec`, main, "Хранилища и запись"],
   [`#node=${CAMERA}&tab=gen&slice=cam&group=server`, main, "Подключение"],
   [`#app=srvs&node=20000001-0000-4000-8000-000000000000&tab=svc`, main, "Самодиагностика"],
   [`#app=dev&view=sys&node=${CAMERA}`, main, "Главный вход"],
@@ -49,5 +49,5 @@ test("ссылка, вставленная в адрес открытой кон
   await page.evaluate(`location.hash = "#node=${UNKNOWN}"`);
   await expect(page.getByRole("navigation", { name: "Путь к объекту" })).toContainText("Незнакомый объект 1");
   await page.goBack();
-  await expect(page.getByRole("navigation", { name: "Путь к объекту" })).not.toContainText("Незнакомый объект 1");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Домен");
 });

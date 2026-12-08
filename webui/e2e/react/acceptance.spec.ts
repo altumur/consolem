@@ -52,7 +52,7 @@ test("незнакомый вид: команда сразу, новый дат�
     (await list(stand.url, `parentId=${CONTROLLER}`)).filter((u) => u.name === "Датчик сценария");
   await expect.poll(async () => (await sensors()).length).toBe(1);
   await page.getByRole("treeitem", { name: /Датчик сценария/ }).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Удалить…" }).click();
+  await page.getByRole("menuitem", { name: "Удалить", exact: true }).click();
   await expect(dialog.getByRole("button", { name: "Удалить" })).toBeDisabled();
   await dialog.getByRole("textbox").fill("1");
   await dialog.getByRole("button", { name: "Удалить" }).click();
@@ -164,7 +164,7 @@ test.describe("правила", () => {
     await page.getByRole("treeitem", { name: "Вход на видеостене по движению" }).click();
     const order = page.locator(".rl-ordl li");
     const before = await order.allInnerTexts();
-    await page.getByRole("button", { name: "Выше", exact: true }).first().click();
+    await page.getByRole("button", { name: "Выполнять раньше" }).first().click();
     const at = before.findIndex((s) => s.includes("Вход на видеостене"));
     await expect(order.nth(at - 1)).toContainText("Вход на видеостене");
     await page.getByRole("button", { name: "Отменить", exact: true }).click();
@@ -178,10 +178,11 @@ test.describe("правила", () => {
     const before = (await fires()).length;
     await page.getByRole("treeitem", { name: "Сирена по двери" }).click();
     await page.getByRole("tab", { name: "Запуски" }).click();
-    const retry = page.getByRole("button", { name: /^Повторить неудавшиеся действия/ });
+    const retry = page.getByRole("button", { name: /^Повторить невыполненное/ });
     await page.getByRole("button", { name: /^С отказами/ }).click();
     await page.locator(".rl-fb").first().click();
     await retry.first().click();
+    await page.getByRole("dialog").getByRole("button", { name: "Повторить", exact: true }).click();
     await expect.poll(async () => (await fires()).length).toBe(before + 1);
     expect((await fires())[0]?.steps).toHaveLength(1);
   });
@@ -193,9 +194,9 @@ test.describe("правила", () => {
     // План открывается сам
     const plan = page.getByRole("dialog");
     await plan.getByRole("button", { name: /^Применить/ }).click();
-    await expect(page.getByText("Изменения применены")).toBeVisible();
+    await expect(page.getByText(/^Правило применено/)).toBeVisible();
     await page.getByRole("tab", { name: /История/ }).click();
-    await expect(page.getByText(/^Возвращена версия 1/)).toBeVisible();
+    await expect(page.getByText(/^Возврат к версии 1/)).toBeVisible();
   });
 });
 

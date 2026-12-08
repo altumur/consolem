@@ -157,7 +157,7 @@
       {
         "ru": "Шаги те же. Пока имя пусто, итог в подвале говорит, чего не хватает.",
         "en": "The steps are the same. While the name is empty, the footer says what is missing.",
-        "at": "dialog > text Заполните поле"
+        "at": "dialog > text заполните поле"
       },
       {
         "ru": "Вводим имя: итог в подвале сразу меняется, и «Далее» становится активной.",
@@ -175,7 +175,7 @@
       {
         "ru": "На шаге «Права» — функции и камеры по папкам.",
         "en": "The “Rights” step has functions and cameras by folder.",
-        "at": "css:[role=dialog] [role=switch]"
+        "at": "dialog > select Камеры"
       },
       {
         "ru": "Следующий шаг.",
@@ -192,7 +192,7 @@
       {
         "ru": "Здесь отмечают, кому дать роль.",
         "en": "Here you select who gets the role.",
-        "at": "css:[role=dialog] .cbody"
+        "at": "dialog > textbox Название группы…"
       }
     ]
   },

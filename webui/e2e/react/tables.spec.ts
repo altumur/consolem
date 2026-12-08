@@ -25,7 +25,7 @@ test("устройства сервера: сортировка, группир�
   await table.getByRole("checkbox").nth(2).check();
   await expect(table).toBeVisible();
   await page.getByRole("button", { name: "К выборке (2) →" }).click();
-  await expect(page.getByRole("heading", { name: "2 объекта" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "2 камеры" })).toBeVisible();
 });
 
 test("срез «Детекторы»: таблица, отбор, поддетекторы", async ({ page, openApp }) => {
@@ -50,5 +50,5 @@ test("регистратор: «Настроить отмеченные»", asyn
   await table.getByRole("checkbox").nth(1).check();
   await table.getByRole("checkbox").nth(2).check();
   await page.getByRole("button", { name: "Настроить отмеченные →" }).click();
-  await expect(page.getByRole("heading", { name: "2 объекта" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "2 камеры" })).toBeVisible();
 });

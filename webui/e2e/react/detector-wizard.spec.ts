@@ -38,7 +38,7 @@ test("мастер на одну камеру: движение с зоной и
   await page.getByRole("button", { name: "Создать 1 детектор" }).click();
   await expect(page.getByText("Создан 1 детектор")).toBeVisible();
   await expect(page.getByText("Правило создано")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Движение", exact: true }).first()).toBeVisible();
+  await expect(page.locator("main .it", { hasText: "Движение" }).first()).toBeVisible();
 
   const made = (await childrenOf(stand.url, CAMERA)).find((u) => u.name === "Движение");
   expect(made?.properties).toMatchObject({ detectorKind: "motion", sensitivity: 33, enabled: true });

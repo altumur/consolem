@@ -269,7 +269,7 @@
       {
         "ru": "Новый детектор появился в списке камеры. Откроем его.",
         "en": "The new detector is in the camera list. Let us open it.",
-        "at": "css:#main > button Движение",
+        "at": "css:#main > css:.it",
         "do": "click"
       },
       {

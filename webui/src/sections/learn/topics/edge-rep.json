@@ -199,26 +199,26 @@
       {
         "ru": "Правило ждёт событие «Камера: связь восстановлена». Осталось выбрать камеру, у которой ждать возврата связи.",
         "en": "The rule waits for the event “Camera: link restored”. Now select the camera to wait for the link on.",
-        "at": "css:#main > button Выбрать…",
+        "at": "css:#main > button Выбрать ",
         "do": "click"
       },
       {
         "ru": "Находим камеру по названию.",
         "en": "Find the camera by name.",
-        "at": "dialog > textbox Поиск в списке…",
+        "at": "dialog > textbox Поиск областей и устройств",
         "do": "type",
         "text": "Главный вход"
       },
       {
         "ru": "Отмечаем камеру.",
         "en": "Select the camera.",
-        "at": "dialog > label Главный вход",
+        "at": "dialog > checkbox Главный вход",
         "do": "click"
       },
       {
         "ru": "Подтверждаем выбор.",
         "en": "Confirm the selection.",
-        "at": "dialog > button Выбрать",
+        "at": "dialog > button Готово",
         "do": "click"
       },
       {

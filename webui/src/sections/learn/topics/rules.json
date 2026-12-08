@@ -52,32 +52,32 @@
       {
         "ru": "Осталось сказать, на какой камере ждать движение.",
         "en": "Now say which camera to watch for motion.",
-        "at": "css:#main > button Выбрать…",
+        "at": "css:#main > button Выбрать ",
         "do": "click"
       },
       {
         "ru": "Находим камеру по названию.",
         "en": "Find the camera by name.",
-        "at": "dialog > textbox Поиск в списке…",
+        "at": "dialog > textbox Поиск областей и устройств",
         "do": "type",
         "text": "Главный вход"
       },
       {
         "ru": "Отмечаем камеру.",
         "en": "Select the camera.",
-        "at": "dialog > label Главный вход",
+        "at": "dialog > checkbox Главный вход",
         "do": "click"
       },
       {
         "ru": "Подтверждаем выбор.",
         "en": "Confirm the selection.",
-        "at": "dialog > button Выбрать",
+        "at": "dialog > button Готово",
         "do": "click"
       },
       {
         "ru": "Блок «То» говорит, что сделать. Добавляем действие.",
         "en": "The “Then” block says what to do. Add an action.",
-        "at": "css:#main > button Действие",
+        "at": "css:#main > button Добавить…",
         "do": "click"
       },
       {
@@ -131,7 +131,7 @@
       {
         "ru": "Самый понятный шаг с ветками — вопрос оператору. Добавляем в «То» новый пункт.",
         "en": "The clearest step with branches is a question to the operator. Add a new item to “Then”.",
-        "at": "css:#main > button Действие",
+        "at": "css:#main > button Добавить…",
         "do": "click"
       },
       {
@@ -151,7 +151,7 @@
       {
         "ru": "Пишем вопрос.",
         "en": "Type the question.",
-        "at": "css:#main > group Действие 2 > textbox Вопрос оператору *",
+        "at": "css:#main > group Действие 2 > textbox Вопрос оператору",
         "do": "type",
         "text": "Это посторонний?"
       },
@@ -163,45 +163,45 @@
       {
         "ru": "Под шагом появились две ветки. «Если подтвердил» — это ответ «да». Добавляем сюда действие.",
         "en": "Two branches are now under the step. “If confirmed” is the “yes” answer. Add an action here.",
-        "at": "css:#main > group если подтвердил > button Действие в ветку",
+        "at": "css:#main > group если подтвердил > css:.rl-foot > button Добавить…",
         "do": "click"
       },
       {
         "ru": "При «да» правило поднимет тревогу.",
         "en": "With “yes”, the rule raises an alarm.",
-        "at": "css:#main > select Действие 2а.1: что сделать",
+        "at": "css:#main > select Действие 2А.1: что сделать",
         "do": "choose",
         "text": "Поднять тревогу"
       },
       {
         "ru": "Тревога поднимется на камере из события.",
         "en": "The alarm is raised on the camera from the event.",
-        "at": "css:#main > group Действие 2а.1"
+        "at": "css:#main > group Действие 2А.1"
       },
       {
         "ru": "«Если отклонил» — это ответ «нет». Здесь действие другое.",
         "en": "“If declined” is the “no” answer. The action here is different.",
-        "at": "css:#main > group если отклонил > button Действие в ветку",
+        "at": "css:#main > group если отклонил > css:.rl-foot > button Добавить…",
         "do": "click"
       },
       {
         "ru": "При «нет» правило отправит письмо старшему смены.",
         "en": "With “no”, the rule sends an email to the shift supervisor.",
-        "at": "css:#main > select Действие 2б.1: что сделать",
+        "at": "css:#main > select Действие 2Б.1: что сделать",
         "do": "choose",
         "text": "Отправить письмо"
       },
       {
         "ru": "Заполняем адрес.",
         "en": "Fill in the address.",
-        "at": "css:#main > group Действие 2б.1 > textbox Кому *",
+        "at": "css:#main > group Действие 2Б.1 > textbox Кому",
         "do": "type",
         "text": "senior@example.com"
       },
       {
         "ru": "Заполняем тему. В теме можно использовать переменные, например название камеры.",
         "en": "Fill in the subject. It can use variables, for example the camera name.",
-        "at": "css:#main > group Действие 2б.1 > textbox Тема *",
+        "at": "css:#main > group Действие 2Б.1 > textbox Тема",
         "do": "type",
         "text": "Ложное движение"
       },
@@ -219,7 +219,7 @@
       {
         "ru": "Здесь выбирают ответ оператора: правило пройдёт по этой ветке.",
         "en": "Choose the operator answer here: the rule follows that branch.",
-        "at": "dialog > select спросить оператора"
+        "at": "dialog > select просить оператора"
       },
       {
         "ru": "Закрываем проверку.",
@@ -326,20 +326,20 @@
       {
         "ru": "Осталось выбрать камеру. Откроем список устройств.",
         "en": "Now choose the camera. Open the device list.",
-        "at": "css:#main > button Выбрать…",
+        "at": "css:#main > button Выбрать ",
         "do": "click"
       },
       {
         "ru": "В нём тоже есть поиск. Находим камеру по названию.",
         "en": "It has a search field too. Find the camera by name.",
-        "at": "dialog > textbox Поиск в списке…",
+        "at": "dialog > textbox Поиск областей и устройств",
         "do": "type",
         "text": "вход"
       },
       {
         "ru": "В списке остались камеры, в имени которых есть «вход».",
         "en": "The list now has only the cameras with “вход” in the name.",
-        "at": "dialog > label Главный вход"
+        "at": "dialog > checkbox Главный вход"
       }
     ]
   },
@@ -375,7 +375,7 @@
       {
         "ru": "Выбираем «все события».",
         "en": "Choose “all events”.",
-        "at": "css:#main > radio Правило запускается, если пришли все события",
+        "at": "css:#main > button Правило запускается, если пришли все события",
         "do": "click"
       },
       {
@@ -386,7 +386,7 @@
       {
         "ru": "Возвращаем «любое событие».",
         "en": "Go back to “any event”.",
-        "at": "css:#main > radio Правило запускается, если пришло любое событие",
+        "at": "css:#main > button Правило запускается, если пришло любое событие",
         "do": "click"
       },
       {
@@ -404,7 +404,7 @@
       {
         "ru": "По умолчанию условия идут через «и»: должны выполниться все. Выбираем «любое условие».",
         "en": "By default the conditions use “and”: all must be true. Choose “any condition”.",
-        "at": "css:#main > radio Любое условие",
+        "at": "css:#main > button Правило выполняется, если верно любое условие",
         "do": "click"
       },
       {
@@ -630,41 +630,41 @@
       {
         "ru": "Добавим шаг в ветку «если нет».",
         "en": "Add a step to the “if no” branch.",
-        "at": "css:#main > group если нет > button Действие в ветку",
+        "at": "css:#main > group если нет > css:.rl-foot > button Добавить…",
         "do": "click"
       },
       {
         "ru": "В группе «Ход выполнения» выбираем «Дождаться конца предыдущего шага».",
         "en": "In the “Flow” group, choose “Wait for the previous step to end”.",
-        "at": "css:#main > select Действие 1б.2: что сделать",
+        "at": "css:#main > select Действие 1Б.2: что сделать",
         "do": "choose",
         "text": "Дождаться конца предыдущего шага"
       },
       {
         "ru": "Шаг ждёт конца письма, но не дольше заданного времени. Только после этого начинается следующий шаг.",
         "en": "The step waits for the email to end, but not longer than the set time. Only then does the next step start.",
-        "at": "css:#main > group Действие 1б.2"
+        "at": "css:#main > group Действие 1Б.2"
       },
       {
         "ru": "Ветки могут быть вложенными. Добавляем ещё один шаг.",
         "en": "Branches can be nested. Add one more step.",
-        "at": "css:#main > group если нет > button Действие в ветку",
+        "at": "css:#main > group если нет > css:.rl-foot > button Добавить…",
         "do": "click"
       },
       {
         "ru": "Выбираем шаг с собственными ветками: «Ждать событие».",
         "en": "Choose a step with its own branches: “Wait for an event”.",
-        "at": "css:#main > select Действие 1б.3: что сделать",
+        "at": "css:#main > select Действие 1Б.3: что сделать",
         "do": "choose",
         "text": "Ждать событие"
       },
       {
         "ru": "Это второй уровень ветвления. Глубже двух уровней шаги с ветками не предлагаются.",
         "en": "This is the second branch level. Steps with branches are not offered below two levels.",
-        "at": "css:#main > group Действие 1б.3"
+        "at": "css:#main > group Действие 1Б.3"
       },
       {
-        "ru": "Номер шага показывает путь: «1б.3» значит шаг 1, вторая ветка, шаг 3.",
+        "ru": "Номер шага показывает путь: «1Б.3» значит шаг 1, вторая ветка, шаг 3.",
         "en": "The step number shows the path: “1б.3” means step 1, second branch, step 3."
       }
     ]
@@ -748,7 +748,7 @@
           {
             "at": "css:#main > select Действие 1: что сделать",
             "do": "choose",
-            "text": "Отправить push-уведомление"
+            "text": "Push-уведомление"
           }
         ]
       },
@@ -760,7 +760,7 @@
           {
             "at": "css:#main > select Действие 1: что сделать",
             "do": "choose",
-            "text": "Включить звук"
+            "text": "Воспроизвести звук у оператора"
           }
         ]
       },
@@ -772,7 +772,7 @@
           {
             "at": "css:#main > select Действие 1: что сделать",
             "do": "choose",
-            "text": "Произнести текст"
+            "text": "Голосовое сообщение от оператора"
           }
         ]
       },
@@ -784,7 +784,7 @@
           {
             "at": "css:#main > select Действие 1: что сделать",
             "do": "choose",
-            "text": "Управлять окном клиента"
+            "text": "Команда экрану оператора"
           }
         ]
       },
@@ -796,7 +796,7 @@
           {
             "at": "css:#main > select Действие 1: что сделать",
             "do": "choose",
-            "text": "Запустить программу"
+            "text": "Запустить программу у оператора"
           }
         ]
       },
@@ -844,7 +844,7 @@
           {
             "at": "css:#main > select Действие 1: что сделать",
             "do": "choose",
-            "text": "Выход"
+            "text": "Управлять реле"
           }
         ]
       },
@@ -856,7 +856,7 @@
           {
             "at": "css:#main > select Действие 1: что сделать",
             "do": "choose",
-            "text": "Перейти на пресет"
+            "text": "Встать в пресет"
           }
         ]
       },
@@ -892,7 +892,7 @@
           {
             "at": "css:#main > select Действие 1: что сделать",
             "do": "choose",
-            "text": "HTTP-запрос"
+            "text": "Веб-запрос"
           }
         ]
       },

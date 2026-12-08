@@ -89,8 +89,8 @@ test("правило: чужая правка другого поля не ме�
   await turnOff(stand.url, rule);
   await reread;
   await page.getByRole("button", { name: /^Показать план/ }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Применить: 1" }).click();
-  await expect(page.getByText("Изменения применены")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Применить (1)" }).click();
+  await expect(page.getByText(/^Правило применено/)).toBeVisible();
   expect(await find(stand.url, "/rules", "Сирена по двери")).toMatchObject({ ratePerMinute: 9, enabled: false });
 });
 
@@ -124,7 +124,7 @@ test("расписание: чужая правка другого поля не
   await write("PUT", `${stand.url}/schedules/${schedule.id}`, schedule.version, { ...body, name: "Будни" });
   await expect(page.getByRole("heading", { name: /^Будни/ })).toBeVisible();
   await page.getByRole("button", { name: "Сохранить" }).click();
-  await expect(page.getByText("Расписание «Будни» сохранено")).toBeVisible();
+  await expect(page.getByText("Расписание «Будни»: сохранено")).toBeVisible();
   const week = (await find(stand.url, "/schedules", "Будни"))["week"] as unknown[][];
   expect(week[5]).toHaveLength(1);
 });
