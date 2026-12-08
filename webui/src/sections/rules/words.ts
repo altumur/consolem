@@ -135,6 +135,10 @@ export function useRuleWords(
     const only = x?.include.length === 1 ? x.include[0] : undefined;
     return only && !only.area ? units.get(only.uid)?.kind : undefined;
   };
+  /** Цель годится и другому событию или команде: область — любому, отдельное устройство — только своему */
+  const suits = (x: RuleTarget | null, own: readonly string[]): boolean =>
+    !isEmptyTarget(x) &&
+    !!x?.include.every((i) => i.area !== undefined || own.includes(units.get(i.uid)?.kind ?? own[0] ?? ""));
   const joined = (parts: readonly (string | undefined)[]) => parts.filter(Boolean).join(" · ");
 
   const eventLabel = (x: Pick<RuleTrigger, "event">) => {
@@ -277,6 +281,7 @@ export function useRuleWords(
     units,
     missing,
     targetKind,
+    suits,
     eventKinds,
     actionKinds,
     conditionKinds,

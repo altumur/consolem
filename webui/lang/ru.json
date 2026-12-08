@@ -6819,6 +6819,7 @@
   "rules.menuHint": "Оператор запускает правило кнопкой в клиенте",
   "rules.mf.bad": "«{name}»: {error}",
   "rules.mf.contains": "{field} содержит «{words}»",
+  "rules.mf.detector": "{camera} · {name}",
   "rules.mf.err.between": "Введите число от {min} до {max}.",
   "rules.mf.err.least": "Введите число не меньше {min}.",
   "rules.mf.err.most": "Введите число не больше {max}.",

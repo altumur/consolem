@@ -139,6 +139,7 @@ export function StepList({ steps, prefix = "", depth = 0, onChange, ...ctx }: Pr
         <Confirm
           title={t(`rules.${asking.what}`)}
           action={t("rules.remove")}
+          cancel={t("common.cancel")}
           onConfirm={asking.run}
           onClose={() => setAsking(null)}
         >

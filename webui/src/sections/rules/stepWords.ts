@@ -32,7 +32,7 @@ export function useStepWords({ events, unit, role, rule }: Names) {
   const { kinds } = useSystem();
   const reference = useReference();
 
-  /** Подпись значения поля: сначала схема, потом словарь */
+  /** Подпись значения поля: у шагов, которые консоль знает, — своя, иначе из схемы */
   const valueOf = (s: Action, name: string, v: string): string => {
     const own = isUnitStep(s)
       ? actionFields(kinds, s.action, undefined, {}).fields.find(([id]) => id === name)?.[1]
@@ -41,6 +41,9 @@ export function useStepWords({ events, unit, role, rule }: Names) {
             ?.schema ?? {},
         );
     const label = own?.["x-enum-labels"]?.[v];
+    const mine = STEPS[stepKey(s)]?.fields.some((f) => f.id === name && f.options);
+    const said = mine ? word(`rules.value.${name}.${v}`, "") : "";
+    if (said) return said;
     return label ? text(label) : word(`rules.value.${name}.${v}`, word(`rules.value.${v}`, v));
   };
 

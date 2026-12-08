@@ -6819,6 +6819,7 @@
   "rules.menuHint": "The operator runs the rule with a button in the client",
   "rules.mf.bad": "“{name}”: {error}",
   "rules.mf.contains": "{field} contains “{words}”",
+  "rules.mf.detector": "{camera} · {name}",
   "rules.mf.err.between": "Enter a number from {min} to {max}.",
   "rules.mf.err.least": "Enter a number that is {min} or more.",
   "rules.mf.err.most": "Enter a number that is {max} or less.",

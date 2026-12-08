@@ -69,6 +69,7 @@ export function RunAtCard({ content: c, error, onChange }: Props) {
               label={t("rules.start.repeat")}
               min={1}
               max={10080}
+              clamp
               value={at.everyMin}
               onChange={(everyMin) => set({ everyMin })}
             />{" "}

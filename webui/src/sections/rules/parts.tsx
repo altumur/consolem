@@ -112,7 +112,7 @@ export function LogicChips(props: {
           type="button"
           aria-pressed={x === props.value}
           className={x === props.value ? "stchip on" : "stchip"}
-          onClick={() => props.onChange(x)}
+          onClick={() => x !== props.value && props.onChange(x)}
         >
           <span className="stchip-lab">{props.names[x]}</span>
         </button>
@@ -199,11 +199,20 @@ interface NumberProps {
   max: number;
   /** Принять и вне предела: об ошибке скажет правило */
   free?: boolean;
+  /** Вне предела — ближайшее допустимое */
+  clamp?: boolean;
   onChange: (value: number) => void;
 }
 /** Число. Пока в поле не число или вне предела, значение прежнее: поле красное. */
-export function NumberInput({ label, value, min, max, free = false, onChange }: NumberProps) {
+export function NumberInput({ label, value, min, max, free = false, clamp = false, onChange }: NumberProps) {
   const [typed, setTyped] = useState<string | null>(null);
+  const leave = () => {
+    if (typed === null) return;
+    setTyped(null);
+    const n = parseInt(typed, 10) || 0;
+    if (clamp) onChange(Math.min(max, Math.max(min, n)));
+    else if (free) onChange(n);
+  };
   return (
     <input
       type="number"
@@ -213,7 +222,7 @@ export function NumberInput({ label, value, min, max, free = false, onChange }: 
       min={min}
       max={max}
       value={typed ?? value}
-      onBlur={() => setTyped(null)}
+      onBlur={leave}
       onChange={(e) => {
         const n = Number(e.target.value);
         const fine = e.target.value !== "" && Number.isInteger(n) && (free || (n >= min && n <= max));

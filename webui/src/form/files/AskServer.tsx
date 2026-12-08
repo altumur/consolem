@@ -6,9 +6,9 @@ import { unitsQuery } from "../../core/units/lists";
 import { Button } from "../../ui/Button";
 import { ServerFiles, type FilesProps } from "./ServerFiles";
 
-type Props = Pick<FilesProps, "start" | "login" | "onPick">;
+type Props = Pick<FilesProps, "start" | "login" | "onPick"> & { mode?: FilesProps["mode"] };
 
-/** «Обзор…» папки, у которой нет своего сервера: чьи папки показать, выбирают в окне. */
+/** «Обзор…» папки или файла, у которых нет своего сервера: чьи папки показать, выбирают в окне. */
 export function BrowseAnyServer(props: Props) {
   const t = useT();
   const { kinds, can } = useSystem();
@@ -16,7 +16,7 @@ export function BrowseAnyServer(props: Props) {
   if (!can("runUnitAction") || !kinds.get("server")?.actions?.some((a) => a.id === "files.list")) return null;
   return (
     <>
-      <Button small title={t("files.folder")} onClick={() => setOpen(true)}>
+      <Button small title={t(props.mode === "file" ? "files.file" : "files.folder")} onClick={() => setOpen(true)}>
         {t("stor.browse")}
       </Button>
       {open && <AskServer {...props} onClose={() => setOpen(false)} />}
@@ -24,7 +24,7 @@ export function BrowseAnyServer(props: Props) {
   );
 }
 
-function AskServer({ start, onClose, ...props }: Props & { onClose: () => void }) {
+function AskServer({ start, mode = "folder", onClose, ...props }: Props & { onClose: () => void }) {
   const t = useT();
   const id = useId();
   const servers =
@@ -37,8 +37,8 @@ function AskServer({ start, onClose, ...props }: Props & { onClose: () => void }
     <ServerFiles
       {...props}
       key={server}
-      mode="folder"
-      allowNew
+      mode={mode}
+      allowNew={mode === "folder"}
       source={{ serverId: server }}
       start={chosen === null ? start : ""}
       onClose={onClose}

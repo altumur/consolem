@@ -16,7 +16,7 @@ export function ControlFields({ step, onChange, ...ctx }: Props) {
   const t = useT();
   const sec = (value: number, set: (n: number) => void) => (
     <div className="rl-f rl-sec">
-      <NumberInput label={t("rules.seconds")} min={1} max={3600} value={value} onChange={set} /> {t("rules.sec")}
+      <NumberInput label={t("rules.seconds")} min={1} max={3600} free value={value} onChange={set} /> {t("rules.sec")}
     </div>
   );
   switch (step.control) {

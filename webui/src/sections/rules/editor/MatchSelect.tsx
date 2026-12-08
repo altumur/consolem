@@ -5,7 +5,7 @@ import type { FieldSchema } from "../../../form/schema";
 import { isPlainEvent } from "../catalog";
 import type { EventField } from "../eventFields";
 import { useUnitsOf } from "../useUnitsOf";
-import type { RuleWords } from "../words";
+import { useUnits, type RuleWords } from "../words";
 
 // Слова, которые объекты называют сами: свойство объекта и вид, у которого оно есть
 const OWN_WORDS: Readonly<Record<string, { kinds: string[]; property: string }>> = {
@@ -41,7 +41,12 @@ export function MatchSelect({ field, words, trigger, onChange }: Props) {
   const uid = only && only.area === undefined ? only.uid : undefined;
   // Под объектом события ищем детекторы; список лиц или номеров лежит в другом месте
   const parent = ref?.implements ? uid : undefined;
-  const { units } = useUnitsOf(ref ? { ...ref, parent } : own ? { kinds: own.kinds } : null);
+  const isDetector = !!ref?.implements?.includes("vms.detector/1");
+  const wanted = ref ? { ...ref, parent, ...(isDetector && { limit: 1000 }) } : own ? { kinds: own.kinds } : null;
+  const found = useUnitsOf(wanted).units;
+  // Детектор — того же вида, что событие
+  const units = isDetector ? found.filter((u) => u.properties["detectorKind"] === trigger.event) : found;
+  const cameras = useUnits(isDetector && !parent ? [...new Set(units.flatMap((u) => u.parentId ?? []))] : []);
   const label = words.fields.label(field);
   const plainEvent = isPlainEvent(trigger.event);
 
@@ -51,7 +56,11 @@ export function MatchSelect({ field, words, trigger, onChange }: Props) {
       const found = new Map(from.flatMap((u) => wordsIn(own.property, u.properties[own.property])));
       return [...found].map(([id, word]) => ({ id, value: id, label: word }));
     }
-    if (ref) return units.map((u) => ({ id: u.uid, value: u.uid, label: u.name }));
+    if (ref)
+      return units.map(({ uid: id, name: detector, parentId }) => {
+        const camera = cameras.get(parentId ?? "")?.name;
+        return { id, value: id, label: camera ? t("rules.mf.detector", { camera, name: detector }) : detector };
+      });
     if (schema.enum)
       return schema.enum.map((v) => {
         const value = words.fields.option(field, v);

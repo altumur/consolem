@@ -17,6 +17,7 @@ import { ConfigTab } from "./editor/ConfigTab";
 import { RuleFoot } from "./editor/RuleFoot";
 import { FiresTab } from "./FiresTab";
 import { HistoryTab } from "./HistoryTab";
+import { differs } from "./changes";
 import { contentOf } from "./model";
 import { PageHead } from "./parts";
 import { PassportTab } from "./PassportTab";
@@ -49,7 +50,7 @@ export function RulePage({ rule }: { rule: Rule }) {
   // Правка ложится на свежее правило: чужие поля не теряются, а версия для сервера верна
   const was = contentOf(rule);
   const content = draft?.base ? rebase(contentOf(draft.base), draft.content, was) : was;
-  const dirty = JSON.stringify(content) !== JSON.stringify(was);
+  const dirty = differs(was, content);
   useEffect(() => {
     if (dirty) view.setState({ draft: { id: rule.id, option } });
     else if (view.getState().draft?.option === option) dropDraft();
