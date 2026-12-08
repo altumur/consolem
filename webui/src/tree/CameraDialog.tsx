@@ -31,7 +31,7 @@ export function CameraDialog({ unit, onClose }: { unit: Unit; onClose: () => voi
     const host = hosts.find((h) => h.uid === uid);
     const { place, go } = nav.getState();
     if (place.node !== unit.uid) go({ ...place, app: "hw", node: unit.uid, tab: "gen" });
-    if (host) planMove(unit, host, t("folder.toCamera"));
+    if (host) planMove(unit, host, t("folder.toCamera"), hosts.find((h) => h.uid === unit.parentId)?.name);
   };
   return (
     <TargetList

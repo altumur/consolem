@@ -17,7 +17,7 @@ import { Confirm } from "../ui/Confirm";
 import { toast } from "../ui/toasts";
 import { useStorageDelete } from "./useStorageDelete";
 import { DeleteLines } from "./DeleteLines";
-import { clearSelection } from "./selection";
+import { unmarkAll } from "./selection";
 
 const deleteAll = createAction<ObjectsDeleteRequest, ObjectsDeleteResult>((body) => deleteObjects(body));
 
@@ -119,7 +119,7 @@ export function DeleteDialog({ ids, onClose }: { ids: readonly string[]; onClose
       count={units.length}
       onClose={onClose}
       onConfirm={() => {
-        clearSelection();
+        unmarkAll();
         scheduleDelete(
           units.map((u) => u.uid),
           label,

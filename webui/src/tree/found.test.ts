@@ -12,13 +12,13 @@ test("найденное стоит на своих местах, общий п�
     ["b", [at("d", "f", "b"), at("d", "g", "b")]],
   ]);
   expect(show(foundRows([hit("a"), hit("b"), hit("c")], chains, new Set()))).toEqual([
+    "c",
     "d",
     "-f",
     "--a",
     "--b",
     "-g",
     "--b",
-    "c",
   ]);
   expect(show(foundRows([hit("a"), hit("b")], chains, new Set(["/d/f"])))).toEqual(["d", "-f", "-g", "--b"]);
 });

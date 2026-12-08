@@ -43,7 +43,10 @@ export function foundRows(
     rows.push({ type: "node", key, level, node, parentKey, expandable, open, count: undefined });
     if (open) for (const child of sorted(place)) add(child, key, level + 1);
   };
-  for (const place of sorted(root)) add(place, null, 0);
+  const top = [...root.inside.values()].sort((a, b) =>
+    a.node.name.localeCompare(b.node.name, undefined, { numeric: true }),
+  );
+  for (const place of top) add(place, null, 0);
   return rows;
 }
 

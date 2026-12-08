@@ -81,5 +81,5 @@ function byCamera(rows: readonly DetectorRow[]) {
     if (at) at[1].push(row);
     else out.set(row.owner.uid, [row.owner, [row]]);
   }
-  return [...out.values()];
+  return [...out.values()].sort(([a], [b]) => a.name.localeCompare(b.name));
 }

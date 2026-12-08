@@ -8189,6 +8189,8 @@
   "tree.reason.drv": "Internal driver error",
   "tree.reveal": "Show the open object in the tree",
   "tree.revealNone": "Open an object first",
+  "tree.ruleOff": "Disabled by rule (temporary)",
+  "tree.selectHere": "Select objects",
   "tree.selectMax": "You can select up to {max}: this is the system limit",
   "tree.selected": "Selected <b>{n}</b> of {max}",
   "tree.selection": "Selected objects",

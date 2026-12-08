@@ -25,7 +25,7 @@ const isMove = (s: { op: string; item: { move?: unknown } }) => s.op === OP && t
 export const plannedHost = (uid: string) => drafts.getState().steps[uid]?.find(isMove)?.item.move;
 
 /** Перенос ложится в план объекта; к прежней камере — снимает его. */
-export function planMove(unit: Unit, host: Unit, label: string) {
+export function planMove(unit: Unit, host: Unit, label: string, was: string | undefined) {
   const own = drafts.getState().steps[unit.uid] ?? [];
   dropSteps(own.filter(isMove));
   if (host.uid === unit.parentId) return;
@@ -37,6 +37,7 @@ export function planMove(unit: Unit, host: Unit, label: string) {
       item: { uid: unit.uid, move: host.uid },
       version: unit.version,
       label,
+      ...(was !== undefined && { was }),
       result: host.name,
     },
   ]);

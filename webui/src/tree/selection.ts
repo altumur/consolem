@@ -26,6 +26,10 @@ export const useSelection = <T>(pick: (s: Selection) => T): T => useStore(select
 export function clearSelection() {
   selection.setState(EMPTY);
 }
+/** Снять отметки, галочки остаются: выборку удалили, отмечают дальше. */
+export function unmarkAll() {
+  selection.setState({ ...EMPTY, checking: selection.getState().checking });
+}
 /** Открыть карточку выборки поверх того, что открыто. */
 export function showSelection() {
   selection.setState({ shownAt: nav.getState().place });

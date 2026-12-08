@@ -12,7 +12,7 @@ import { groupId, treeShape } from "./shape";
 import { setOpen, treeState } from "./treeState";
 import type { useTreeView } from "./useTree";
 
-const NO_NAMES = { nofolder: "", svcs: "", norec: "", asnet: "", asbare: "", unlinked: "" };
+const NO_NAMES = { nofolder: "", unalloc: "", svcs: "", norec: "", asnet: "", asbare: "", unlinked: "" };
 
 /** «Показать в дереве»: раскрыть путь к объекту. Нет его в этом срезе — открыть срез, где он есть. */
 export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {

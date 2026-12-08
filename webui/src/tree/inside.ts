@@ -46,12 +46,15 @@ export function rowMark(
   shape: TreeShape,
   ids: ReadonlySet<string>,
   inside: ReadonlyMap<string, readonly string[]>,
+  /** Узлы, под которыми стоит отмеченное: и там, где ветка не прочитана */
+  above: ReadonlySet<string>,
 ): Mark {
   if (!ids.size) return "off";
   if (!shape.holds(row.node)) return ids.has(row.node.id) ? "on" : "off";
   if (ids.has(row.node.id)) return "on";
   const read = inside.get(row.node.id);
-  return markOf(read ?? pickable(rows, row, shape), ids);
+  const mark = markOf(read ?? pickable(rows, row, shape), ids);
+  return mark === "off" && above.has(row.node.id) ? "part" : mark;
 }
 /** Устройства в прочитанном под строкой. */
 export function pickable(rows: readonly Row[], row: NodeRow, shape: TreeShape): string[] {

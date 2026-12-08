@@ -11,8 +11,9 @@ export function SelectionBar({ total, onAll }: { total: string; onAll: () => Pro
   const { limits } = useSystem();
   const n = useSelection((s) => s.ids.size);
   const shown = useSelectionShown();
+  const checking = useSelection((s) => s.checking);
   const [busy, setBusy] = useState(false);
-  if (!n) return null;
+  if (!checking && n < 2) return null;
   const all = async () => {
     setBusy(true);
     await onAll();
@@ -30,15 +31,24 @@ export function SelectionBar({ total, onAll }: { total: string; onAll: () => Pro
         </button>
       ) : (
         <span className="sel-cnt">
-          <FormattedMessage id="tree.selected" values={{ n, max: limits.selectMax, b: (x: ReactNode) => <b>{x}</b> }} />
+          {n > 0 ? (
+            <FormattedMessage
+              id="tree.selected"
+              values={{ n, max: limits.selectMax, b: (x: ReactNode) => <b>{x}</b> }}
+            />
+          ) : (
+            t("tree.selectHere")
+          )}
         </span>
       )}
       <button type="button" className="lk lk-act" disabled={busy} onClick={() => void all()}>
         {busy ? t("common.loading") : `${t("bulk.markAll")} ${total}`.trimEnd()}
       </button>
-      <button type="button" className="lk lk-act" onClick={clearSelection}>
-        {t("bulk.unmark")}
-      </button>
+      {n > 0 && (
+        <button type="button" className="lk lk-act" onClick={clearSelection}>
+          {t("bulk.unmark")}
+        </button>
+      )}
       <span className="sel-gap" />
       <button
         type="button"
