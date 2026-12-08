@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import type { Unit, UnitKind } from "../api/gen/contract.schemas";
+import type { Text, Unit, UnitKind } from "../api/gen/contract.schemas";
 import type { Path } from "../draft/draft";
 import type { MessageKey } from "../i18n/languages";
 import type { System } from "./system";
@@ -17,6 +17,6 @@ export interface ProfileCard {
   HeadActions?: ComponentType<{ unit: Unit }>;
   /** Значения свойств в плане, которые по схеме не прочитать */
   planValues?: Readonly<Record<string, ComponentType<{ value: unknown }>>>;
-  /** Название места правки в плане, если по схеме его не прочитать */
-  planLabel?: (path: Path, kind: UnitKind | undefined) => string | undefined;
+  /** Слова плана о месте правки и его значениях, если схема их не даёт */
+  planText?: (path: Path, kind: UnitKind | undefined) => { label?: Text; values?: Record<string, Text> };
 }

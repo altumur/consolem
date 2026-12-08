@@ -1,4 +1,4 @@
-import type { UnitKind } from "../../core/api/gen/contract.schemas";
+import type { Text, UnitKind } from "../../core/api/gen/contract.schemas";
 import type { FieldSchema } from "../../form/schema";
 
 /** Действие пульта из каталога вида. */
@@ -31,6 +31,9 @@ export function catalogOf(kind: UnitKind | undefined): Action[] {
   const list = properties?.["actionCatalog"]?.default;
   return Array.isArray(list) ? (list as Action[]) : [];
 }
+
+/** Название действия: сервер шлёт его по-русски. */
+export const actionText = ({ id, label }: Action): Text => ({ key: `kbd.act.${id}`, text: label, lang: "ru" });
 
 export function padOf(schema: FieldSchema): Pad {
   const field: (FieldSchema & { additionalProperties?: FieldSchema }) | undefined = schema.properties?.["bindings"];

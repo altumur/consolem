@@ -173,8 +173,13 @@ function Change({ plan: { unit }, row, many }: { plan: UnitPlan; row: PlanRow; m
   const system = useSystem();
   const card = cardFor(system, unit, CARDS);
   const Value = card?.planValues?.[row.path[1] ?? ""];
-  const label = card?.planLabel?.(row.path, system.kinds.get(unit.kind));
-  const schema = fieldAt(asFields(system.kinds.get(unit.kind)?.schema), row.path);
+  const kind = system.kinds.get(unit.kind);
+  const words = card?.planText?.(row.path, kind);
+  const schema: FieldSchema = {
+    ...(words?.label && { "x-label": words.label }),
+    ...(words?.values && { "x-enum-labels": words.values }),
+    ...fieldAt(asFields(kind?.schema), row.path),
+  };
   const values = [row.from, row.to, row.theirs?.value];
   const names = useNames(
     refOf(schema) ? (values.flat().filter((v) => typeof v === "string" && v !== "") as string[]) : [],
@@ -186,7 +191,7 @@ function Change({ plan: { unit }, row, many }: { plan: UnitPlan; row: PlanRow; m
   return (
     <tr>
       {many && <td>{unit.name}</td>}
-      <td>{label ?? (row.path[0] === "name" ? t("card.name") : text(schema["x-label"]) || row.path.at(-1))}</td>
+      <td>{row.path[0] === "name" ? t("card.name") : text(schema["x-label"]) || row.path.at(-1)}</td>
       <td className="bk-note">{show(row.from)}</td>
       <td>
         <b>{show(row.to)}</b>

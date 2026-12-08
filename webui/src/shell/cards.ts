@@ -3,6 +3,7 @@ import { periphCards } from "../cards/periph";
 import { acsCards } from "../cards/vms.acs";
 import { cameraCard } from "../cards/vms.camera";
 import { inputCard } from "../cards/vms.input";
+import { posCard } from "../cards/vms.pos";
 import { speakerCard } from "../cards/vms.talk";
 import type { ProfileCard } from "../core/kinds/card";
 
@@ -15,4 +16,5 @@ export const CARDS: readonly ProfileCard[] = [
   ...periphCards,
   speakerCard,
   inputCard,
+  posCard,
 ];

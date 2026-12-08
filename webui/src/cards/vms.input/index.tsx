@@ -7,7 +7,7 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
 import { unitQuery } from "../../core/units/queries";
 import { useUnitSchema } from "../../form/useUnitSchema";
-import { catalogOf } from "./bindings";
+import { actionText, catalogOf } from "./bindings";
 import { ButtonsTab } from "./ButtonsTab";
 import { ConnTab } from "./ConnTab";
 
@@ -70,8 +70,8 @@ export const inputCard: ProfileCard = {
     { id: "btn", label: "kbd.tab.btn" },
   ],
   Card: InputCard,
-  planLabel: ([, property, id], kind) => {
-    if (property !== "bindings") return undefined;
-    return catalogOf(kind).find((a) => a.id === id)?.label;
+  planText: ([, property, id], kind) => {
+    const action = catalogOf(kind).find((a) => property === "bindings" && a.id === id);
+    return action ? { label: actionText(action) } : {};
   },
 };
