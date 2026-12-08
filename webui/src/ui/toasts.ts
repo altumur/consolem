@@ -8,7 +8,7 @@ export interface Toast {
   action?: { label: string; run: () => void };
 }
 export const toasts = createStore<{ list: Toast[] }>(() => ({ list: [] }));
-const SHOW_MS = 5000;
+const SHOW_MS = 2000;
 
 export function hideToast(id: string) {
   toasts.setState((s) => ({ list: s.list.filter((t) => t.id !== id) }));

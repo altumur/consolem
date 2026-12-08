@@ -46,6 +46,8 @@ export interface Setting {
 const days = { type: "number", unit: "opt.unit.days" } as const;
 const minutes = { type: "number", unit: "opt.unit.minutes" } as const;
 const plain = { type: "number" } as const;
+// Пределы схемы главнее
+const zoom = { min: 0, max: 19 };
 const bool = { type: "bool" } as const;
 const text = { type: "text" } as const;
 
@@ -354,7 +356,15 @@ export const SETTINGS: readonly Setting[] = [
       property: ["map", "provider"],
       reload: true,
     },
-    { id: "map.zoom", label: "opt.zoom", help: "opt.zoom.help", control: plain, property: ["map", "zoomDefault"] },
+    {
+      id: "map.zoom",
+      label: "opt.zoom",
+      help: "opt.zoom.help",
+      control: plain,
+      property: ["map", "zoomDefault"],
+      ...zoom,
+      initial: 12,
+    },
     {
       id: "map.key",
       label: "opt.mapKey",
@@ -364,8 +374,8 @@ export const SETTINGS: readonly Setting[] = [
     },
   ]),
   ...at("maps", "opt.card.zoom", [
-    { id: "map.min", label: "opt.zoomMin", control: plain, property: ["map", "zoomMin"] },
-    { id: "map.max", label: "opt.zoomMax", control: plain, property: ["map", "zoomMax"] },
+    { id: "map.min", label: "opt.zoomMin", control: plain, property: ["map", "zoomMin"], ...zoom, initial: 3 },
+    { id: "map.max", label: "opt.zoomMax", control: plain, property: ["map", "zoomMax"], ...zoom, initial: 17 },
     {
       id: "map.center",
       label: "opt.center",

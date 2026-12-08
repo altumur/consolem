@@ -2,9 +2,10 @@ import type { ReactNode } from "react";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
+import { BrowseAnyServer } from "../../form/files/AskServer";
 import { Control } from "./Controls";
 import { OptionRow } from "./OptionRow";
-import type { Setting } from "./settings";
+import { SETTINGS, type Setting } from "./settings";
 import { isOffline, usePolicy, useSave, useShownDomains } from "./useSettings";
 import { useSettingText } from "./useSettingText";
 import { same, valueOf } from "./values";
@@ -47,6 +48,31 @@ export function SettingRow({ setting, flash }: { setting: Setting; flash: boolea
       <span className="sub">{t("opt.wasValue", { x: textOf(setting, read(d)) })}</span>
     </div>
   );
+  // Папка метаданных: имя и пароль, введённые в «Обзор…», — в соседние опции
+  const browse = (targets: readonly Unit[], now: unknown) => {
+    if (setting.id !== "keep.metaPath") return undefined;
+    const saved = (id: string, d: Unit | undefined) => {
+      const of = SETTINGS.find((s) => s.id === id);
+      const v = of && d && valueOf(of, d, policy);
+      return typeof v === "string" ? v : "";
+    };
+    const write = (id: string, next: string) => {
+      const of = SETTINGS.find((s) => s.id === id);
+      if (of) save({ setting: of, values: targets.map((d) => [d, next] as const), done: t(of.label) });
+    };
+    const user = saved("keep.metaUser", targets[0]);
+    return (
+      <BrowseAnyServer
+        start={typeof now === "string" ? now : ""}
+        login={{ login: user, password: "" }}
+        onPick={(path, { login, password }) => {
+          if (path !== now) set(targets)(path);
+          if (login && login !== user) write("keep.metaUser", login);
+          if (password) write("keep.metaPwd", password);
+        }}
+      />
+    );
+  };
   let control: ReactNode;
   if (differs)
     control = (
@@ -57,7 +83,13 @@ export function SettingRow({ setting, flash }: { setting: Setting; flash: boolea
               {d.name}
             </span>
             <span className="op-dc">
-              <Control setting={setting} value={read(d)} readOnly={readOnly} onChange={set([d])} />
+              <Control
+                setting={setting}
+                value={read(d)}
+                readOnly={readOnly}
+                browse={browse([d], read(d))}
+                onChange={set([d])}
+              />
             </span>
           </div>
         ))}
@@ -78,7 +110,7 @@ export function SettingRow({ setting, flash }: { setting: Setting; flash: boolea
   else
     control = (
       <>
-        <Control setting={setting} value={value} readOnly={readOnly} onChange={set(all)} />
+        <Control setting={setting} value={value} readOnly={readOnly} browse={browse(all, value)} onChange={set(all)} />
         {changed && !readOnly && (
           <button
             type="button"

@@ -80,7 +80,7 @@ export function KeyCardView({ card, words, onEdit, ref }: Props) {
           card={card}
           words={words}
           onDetach={
-            key && can("patchLicenseKey") && !busy
+            key && can("patchLicenseKey")
               ? (id) => {
                   setDetaching([id]);
                 }
@@ -195,6 +195,7 @@ function Domains({
   const { domains, features } = card;
   const cameras = features.find((f) => f.code === "cameras");
   if (!domains.length) return null;
+  const part = domains.some((d) => !shown.includes(d));
   return (
     <div className="lic-doms">
       {domains.map((domain, i) => {
@@ -219,7 +220,9 @@ function Domains({
         ].filter(Boolean);
         return (
           <span key={domain.uid} className={shown.includes(domain) ? "lic-dom" : "lic-dom lic-dim"}>
-            {domains.length > 1 && <i className={`lic-sw lic-seg${String(i % 4)}`} />}
+            {domains.length > 1 && (
+              <i className={`lic-sw lic-seg${String(i % 4)}${part && shown.includes(domain) ? " lic-hl" : ""}`} />
+            )}
             <button
               type="button"
               className="lk"

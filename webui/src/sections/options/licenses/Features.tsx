@@ -19,7 +19,7 @@ export function Features({ card, words }: { card: KeyCard; words: Words }) {
   const t = useT();
   const { can } = useSystem();
   const go = useNav((s) => s.go);
-  const [open, setOpen] = useState("");
+  const [open, setOpen] = useState<readonly string[]>([]);
   const shared = card.domains.length > 1;
   const showCameras = (over: boolean) => {
     const [first] = card.domains;
@@ -86,9 +86,9 @@ export function Features({ card, words }: { card: KeyCard; words: Words }) {
                       <button
                         type="button"
                         className="lk lk-act"
-                        aria-expanded={open === code}
+                        aria-expanded={open.includes(code)}
                         onClick={() => {
-                          setOpen(open === code ? "" : code);
+                          setOpen(open.includes(code) ? open.filter((x) => x !== code) : [...open, code]);
                         }}
                       >
                         {t("lic.who", { n: used })}
@@ -97,7 +97,7 @@ export function Features({ card, words }: { card: KeyCard; words: Words }) {
                   )}
                 </td>
               </tr>
-              {open === code && (
+              {open.includes(code) && (
                 <tr className="lic-own">
                   <td />
                   <td colSpan={4}>
@@ -140,11 +140,17 @@ function Bar({ card, feature, words }: { card: KeyCard; feature: LicenseKeyFeatu
               key={domain.uid}
               className={`lic-seg${String(i % 4)}${!shown.includes(domain) ? " lic-dim" : all ? "" : " lic-hl"}`}
               style={{ width: `${String((own / base) * 100)}%` }}
-              title={`${domain.name}: ${limit === null ? String(own) : t("lic.of", { used: own, total: String(limit) })}`}
+              title={`${domain.name}: ${limit === null ? String(own) : t("lic.ofLimit", { used: own, limit })}`}
             />
           ),
       )}
-      {over && <i className="lic-lim" style={{ insetInlineStart: `${String((total / base) * 100)}%` }} />}
+      {over && (
+        <i
+          className="lic-lim"
+          style={{ insetInlineStart: `${String((total / base) * 100)}%` }}
+          title={t("lic.inKey", { n: total })}
+        />
+      )}
     </div>
   );
 }

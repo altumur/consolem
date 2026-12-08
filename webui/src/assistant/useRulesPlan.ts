@@ -86,7 +86,7 @@ export function useApplyRules() {
       }
     }
     await Promise.all(["rules", "schedules"].map((key) => client.invalidateQueries({ queryKey: [key] })));
-    editChat(chatId, (c) => ({ saving: false, entries: closePlans(c.entries) }));
+    editChat(chatId, (c) => ({ saving: false, entries: closePlans(c.entries, nameOf) }));
     addEntries(chatId, { type: "result", rows });
     keepChats();
   };
