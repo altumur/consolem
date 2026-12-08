@@ -7,6 +7,7 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import { ContextMenu } from "../../ui/ContextMenu";
 import { Icon, type IconName } from "../../ui/Icon";
 import { Menu, type MenuEntry } from "../../ui/Menu";
+import { Marked } from "../../ui/Marked";
 import { toast } from "../../ui/toasts";
 import { isBroken, isMuted, modeOf, type RuleMode } from "./model";
 import { useManyMenu } from "./useManyMenu";
@@ -137,9 +138,11 @@ interface Props {
   fires: RuleFire[] | undefined;
   now: number;
   title: string;
+  /** Слова поиска в шапке */
+  q: string;
 }
 /** Правило в списке слева. */
-export function RuleRow({ rule, fires, now, title }: Props) {
+export function RuleRow({ rule, fires, now, title, q }: Props) {
   const t = useT();
   const intl = useIntl();
   const { page, open } = usePage();
@@ -211,7 +214,9 @@ export function RuleRow({ rule, fires, now, title }: Props) {
           <span className={isBroken(rule) ? "ici rl-err" : "ici"}>
             <RuleIcon rule={rule} />
           </span>
-          <span className="nm">{rule.name}</span>
+          <span className="nm">
+            <Marked text={rule.name} q={q} />
+          </span>
           {muted && (
             <span
               className="rl-mute"

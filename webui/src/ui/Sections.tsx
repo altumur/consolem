@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import { useT } from "../core/i18n/I18n";
@@ -30,13 +30,34 @@ function setOpen(ids: string[], open: boolean) {
   });
 }
 
+/** Куда встать фокусом: первое поле раздела или кнопка в его заголовке. */
+export interface SectionFocus {
+  id: string;
+  on: "field" | "head";
+}
+const FOCUS = {
+  field:
+    '.cb :is(input:not([type=hidden], [type=search]), select, textarea):enabled, .cb [role="switch"][tabindex="0"]',
+  head: ":scope > .ch .cs-acts button",
+};
+
 const TOC_FROM = 3;
 
+interface Props {
+  page: string;
+  items: Section[];
+  focus?: SectionFocus | null;
+}
 /** Разделы вкладки. От трёх разделов — с оглавлением и сворачиванием. */
-export function Sections({ page, items }: { page: string; items: Section[] }) {
+export function Sections({ page, items, focus = null }: Props) {
   const t = useT();
   const shut = useStore(closed, (s) => s.ids);
   const nodes = useRef(new Map<string, HTMLElement>());
+  useEffect(() => {
+    if (!focus) return;
+    const all = nodes.current.get(focus.id)?.querySelectorAll<HTMLElement>(FOCUS[focus.on]) ?? [];
+    [...all].find((el) => el.checkVisibility())?.focus();
+  }, [focus]);
   const keyOf = (id: string) => `${page}|${id}`;
   const listed = items.filter((s) => s.title);
   const toc = listed.length >= TOC_FROM;

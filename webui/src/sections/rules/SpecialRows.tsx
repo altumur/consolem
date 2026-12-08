@@ -6,6 +6,8 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import { wallDate } from "../../core/zone";
 import { Chevron } from "../../ui/Chevron";
 import { Icon } from "../../ui/Icon";
+import { Marked } from "../../ui/Marked";
+import { matches } from "../../ui/pages";
 import { useLists } from "./queries";
 import { isActive } from "./schedule/math";
 import { usesOf } from "./schedule/uses";
@@ -68,65 +70,95 @@ function Row({ page, icon, label, title, count, tag, level = 0, pending, open, o
   );
 }
 
-/** Обзор, режимы, расписания, «Между камерами». */
-export function SpecialRows() {
+/** Какие из строк над правилами остались по запросу. */
+export function useSpecial(q: string) {
   const t = useT();
   const { can } = useSystem();
-  const { schedules, groups, modes } = useLists();
+  const { schedules } = useLists();
+  const fresh = useView((s) => s.newSchedule);
   const { page } = usePage();
   const inside = page.type === "schedule" || page.type === "days" || page.type === "newSchedule";
   const [shown, setShown] = useState<boolean | null>(null);
-  const open = shown ?? inside;
+  const self = matches(q, t("rules.schedules"));
+  const hit = (s: ScheduleWrite) => self || matches(q, s.name);
+  const list = schedules.filter(hit);
+  const added = fresh && hit(fresh) ? fresh : null;
+  const days = can("listDayGroups") && (self || matches(q, t("rules.days")));
+  // По запросу ветка раскрыта
+  const open = q !== "" || (shown ?? inside);
+  const branch = can("listSchedules") && (self || days || list.length > 0 || added !== null);
+  const found = {
+    overview: matches(q, t("rules.overview")),
+    modes: can("getModes") && matches(q, t("rules.modes")),
+    between: can("getScenarios") && matches(q, t("rules.between")),
+    branch,
+    open,
+    list: can("listSchedules") && open ? list : [],
+    added: open ? added : null,
+    days: days && open,
+  };
+  const pages: Page[] = [
+    ...(found.overview ? [{ type: "overview" as const }] : []),
+    ...(found.modes ? [{ type: "modes" as const }] : []),
+    ...found.list.map(({ id }) => ({ type: "schedule" as const, id })),
+    ...(found.added ? [{ type: "newSchedule" as const }] : []),
+    ...(found.days ? [{ type: "days" as const }] : []),
+    ...(found.between ? [{ type: "between" as const }] : []),
+  ];
+  const places = [...pages.map(pageOption), ...(branch ? ["schedules"] : [])];
+  return { ...found, places, onToggle: () => setShown(!open) };
+}
+
+/** Обзор, режимы, расписания, «Между камерами». */
+export function SpecialRows({ found, q }: { found: ReturnType<typeof useSpecial>; q: string }) {
+  const t = useT();
+  const { schedules, groups, modes } = useLists();
   const last = useView((s) => s.schedule);
   const first = schedules.find((s) => s.id === last) ?? schedules[0];
-  const fresh = useView((s) => s.newSchedule);
-  const list = [
-    ...schedules.filter((s) => !s.owner && !s.builtin),
-    null,
-    ...schedules.filter((s) => s.owner),
-    ...schedules.filter((s) => s.builtin),
-  ];
+  const label = (text: string) => <Marked text={text} q={q} />;
+  const saved = (list: readonly Schedule[]) => list.map((s) => <SavedRow key={s.id} schedule={s} q={q} />);
   return (
     <>
-      <Row page={{ type: "overview" }} icon={<Icon name="layout-dashboard" size={18} />} label={t("rules.overview")} />
-      {can("getModes") && (
+      {found.overview && (
+        <Row
+          page={{ type: "overview" }}
+          icon={<Icon name="layout-dashboard" size={18} />}
+          label={label(t("rules.overview"))}
+        />
+      )}
+      {found.modes && (
         <Row
           page={{ type: "modes" }}
           icon={<Icon name="clock" size={18} />}
-          label={t("rules.modes")}
+          label={label(t("rules.modes"))}
           count={modes.length}
         />
       )}
-      {can("listSchedules") && (
+      {found.branch && (
         <Row
           page={first ? { type: "schedule", id: first.id } : { type: "newSchedule" }}
           icon={<Icon name="calendar-days" size={18} />}
-          label={t("rules.schedules")}
+          label={label(t("rules.schedules"))}
           count={schedules.length}
-          open={open}
-          onToggle={() => setShown(!open)}
+          open={found.open}
+          onToggle={found.onToggle}
         />
       )}
-      {can("listSchedules") &&
-        open &&
-        list.map((s) =>
-          s ? (
-            <SavedRow key={s.id} schedule={s} />
-          ) : (
-            fresh && <ScheduleRow key="new" page={{ type: "newSchedule" }} plan={fresh} tag={t("rules.sch.new")} />
-          ),
-        )}
-      {can("listDayGroups") && open && (
+      {saved(found.list.filter((s) => !s.owner && !s.builtin))}
+      {found.added && <ScheduleRow page={{ type: "newSchedule" }} plan={found.added} tag={t("rules.sch.new")} q={q} />}
+      {saved(found.list.filter((s) => s.owner))}
+      {saved(found.list.filter((s) => s.builtin))}
+      {found.days && (
         <Row
           page={{ type: "days" }}
           icon={<Icon name="wrench" size={18} />}
-          label={t("rules.days")}
+          label={label(t("rules.days"))}
           count={groups.length}
           level={1}
         />
       )}
-      {can("getScenarios") && (
-        <Row page={{ type: "between" }} icon={<Icon name="wrench" size={18} />} label={t("rules.between")} />
+      {found.between && (
+        <Row page={{ type: "between" }} icon={<Icon name="wrench" size={18} />} label={label(t("rules.between"))} />
       )}
     </>
   );
@@ -135,11 +167,12 @@ export function SpecialRows() {
 interface PlanProps {
   page: Page;
   plan: ScheduleWrite;
+  q: string;
   tag?: string | undefined;
   count?: number;
   pending?: boolean;
 }
-function ScheduleRow({ plan: s, ...row }: PlanProps) {
+function ScheduleRow({ plan: s, q, ...row }: PlanProps) {
   const t = useT();
   const { groups } = useLists();
   const { full } = useScheduleText();
@@ -150,12 +183,12 @@ function ScheduleRow({ plan: s, ...row }: PlanProps) {
       {...row}
       level={1}
       icon={<span className={active ? "sch-dot" : "sch-dot off"} role="img" aria-label={label} />}
-      label={s.name}
+      label={<Marked text={s.name} q={q} />}
       title={[s.name, full(s), label].join("\n")}
     />
   );
 }
-function SavedRow({ schedule: s }: { schedule: Schedule }) {
+function SavedRow({ schedule: s, q }: { schedule: Schedule; q: string }) {
   const t = useT();
   const { rules, modes } = useLists();
   const pending = usePending(s.id) !== undefined;
@@ -164,6 +197,7 @@ function SavedRow({ schedule: s }: { schedule: Schedule }) {
     <ScheduleRow
       page={{ type: "schedule", id: s.id }}
       plan={s}
+      q={q}
       pending={pending}
       tag={tag ? t(`rules.sch.${tag}`) : undefined}
       count={usesOf(s.id, rules, modes).length}

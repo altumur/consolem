@@ -39,7 +39,9 @@ export function useSettings(unit: Unit, schema: FieldSchema, camera: Unit | null
     domainId: unit.domainId ?? null,
     streams: parts
       .filter((u) => isOf(system, u.kind, "vms.stream/1"))
-      .map((u) => ({ id: String(u.properties["streamId"]), name: u.name })),
+      .map((u) => ({ id: String(u.properties["streamId"]), name: u.name }))
+      // Основной — первым
+      .toSorted((a, b) => Number(b.id === "main") - Number(a.id === "main")),
     locked: !system.can("patchUnit"),
     has: (name) => {
       const p = schema.properties?.[name];

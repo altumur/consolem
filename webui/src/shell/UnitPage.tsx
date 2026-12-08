@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Unit } from "../core/api/gen/contract.schemas";
 import { ApiError } from "../core/api/problem";
@@ -30,6 +31,7 @@ import { cardFor } from "./cardFor";
 import { CARDS } from "./cards";
 import { DeleteNote } from "./DeleteNote";
 import { FullScreenButton } from "./fullScreen";
+import { closeEdits, useUnfinished } from "../form/openEdits";
 import { useShowTabs } from "./openTabs";
 import { AllParams, PageTab, useAllParams } from "./PageTab";
 import { StatusNotes } from "./StatusNotes";
@@ -84,6 +86,8 @@ function UnitView({ unit }: { unit: Unit }) {
     : ownTabs;
   const shownTabs = NO_TABS.some((profile) => isOf(system, unit.kind, profile)) ? [] : tabs;
   useShowTabs(unit, shownTabs);
+  const unfinished = useUnfinished(unit.uid);
+  useEffect(() => () => closeEdits(unit.uid), [unit.uid]);
   const usual = useUsualTab(unit);
   const tab =
     (place.node && place.tab === undefined
@@ -129,6 +133,14 @@ function UnitView({ unit }: { unit: Unit }) {
                 }}
               >
                 {label}
+                {unfinished(id) && (
+                  <span
+                    className="tab-dot"
+                    role="img"
+                    title={t("sections.unfinished")}
+                    aria-label={t("sections.unfinished")}
+                  />
+                )}
               </button>
             ))}
           </div>

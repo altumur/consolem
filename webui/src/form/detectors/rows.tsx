@@ -108,15 +108,17 @@ interface SwitchProps {
   short?: string | undefined;
   on: boolean;
   help?: string | undefined;
+  /** Подпись ниже переключателя, как у списков */
+  list?: boolean;
   /** Подпись у правого края, как у остальных полей */
   apart?: boolean;
   disabled: boolean;
   onChange: (on: boolean) => void;
 }
-export function SwitchRow({ label, short, on, help, apart = false, disabled, onChange }: SwitchProps) {
+export function SwitchRow({ label, short, on, help, list = false, apart = false, disabled, onChange }: SwitchProps) {
   const id = useId();
   return (
-    <div className={["dw-f", !apart && "dw-arc-f", disabled && "dis"].filter(Boolean).join(" ")}>
+    <div className={["dw-f", list ? "dw-lst-f" : !apart && "dw-arc-f", disabled && "dis"].filter(Boolean).join(" ")}>
       <label className="dw-swl">
         <Switch on={on} labelId={id} disabled={disabled} onChange={() => onChange(!on)} />
         {short}

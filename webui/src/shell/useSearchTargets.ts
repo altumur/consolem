@@ -8,7 +8,7 @@ import { useText } from "../core/i18n/useText";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
 import { setQuery, useTreeFilter } from "../tree/filter";
-import { useFoundCount } from "../tree/foundCount";
+import { useFoundCount, useShownHere } from "../tree/foundCount";
 import type { IconName } from "../ui/Icon";
 import { kindIcon } from "../ui/kindIcon";
 import { matches } from "../ui/pages";
@@ -54,6 +54,7 @@ export function useSearchTargets(q: string, typed: string, open: boolean): { gro
   const go = useNav((s) => s.go);
   const exact = useTreeFilter((s) => s.exactNumber);
   const inTree = useFoundCount();
+  const shown = useShownHere();
   const favorites = useFavorites();
   const opened = useOpenTabs();
   const objects = useObjectTargets(q, open);
@@ -105,7 +106,7 @@ export function useSearchTargets(q: string, typed: string, open: boolean): { gro
   const finds = bySource.flatMap((a) =>
     (SECTIONS[a.id]?.finds?.(system, t, client) ?? [])
       // Это уже стоит в списке слева
-      .filter((f) => !(f.inAside && place.app === a.id))
+      .filter((f) => place.app !== a.id || !(f.inAside || shown.includes(f.place.node ?? f.place.option ?? "")))
       .map((f, i): Target => ({
         id: `${a.id} ${String(i)} ${f.title}`,
         mark: f.mark,

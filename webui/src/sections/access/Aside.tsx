@@ -4,15 +4,19 @@ import { useDomainChoice } from "../../core/domain/domain";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
+import { useTreeFilter } from "../../tree/filter";
+import { useFoundHere } from "../../tree/foundCount";
 import { Button } from "../../ui/Button";
 import { Chevron } from "../../ui/Chevron";
 import { Icon, type IconName } from "../../ui/Icon";
+import { Marked } from "../../ui/Marked";
+import { matches } from "../../ui/pages";
 import { AccessProvider, useAccess } from "./AccessProvider";
 import { chain } from "./levels";
 import { editedIds, editedRoles, editedUsers } from "./changes";
 import { keysQuery } from "./data";
 import { startGroup } from "./GroupDialog";
-import { activeHolders, isActive } from "./people";
+import { activeHolders, holders, isActive } from "./people";
 import { CreateMenu, TreeMenu } from "./TreeMenu";
 import { Ici } from "./Ici";
 import { catalogOf, roleOf } from "./model";
@@ -64,6 +68,7 @@ function Tree() {
   const ago = useAgo();
   const domain = useDomainChoice();
   const at = useNav((s) => s.place.node) ?? "roles";
+  const q = useTreeFilter((s) => s.q);
   const [seen, setSeen] = useState("");
   // Корни папок раскрыты, папки внутри свёрнуты
   const [shut, setShut] = useState<ReadonlySet<string>>(
@@ -86,20 +91,39 @@ function Tree() {
   const roles = editedRoles(server, state);
   const users = editedUsers(server, state);
   const groups = editedIds(server.groups, state.groups);
-  // Открытый пользователь остаётся на виду
-  const shown = state.users.filter((u, i) => i < USERS_SHOWN || at === `user:${u.id}`);
+  const open = (key: string) => !shut.has(key);
+  const foundRoles = state.roles.filter((r) => matches(q, r.name, ...holders(state, r.id).map((u) => u.login)));
+  const foundUsers = state.users.filter((u) => matches(q, u.login, u.name));
+  // Без запроса — первые; открытый пользователь остаётся на виду
+  const shown = foundUsers.filter((u, i) => q || i < USERS_SHOWN || at === `user:${u.id}`);
+  const foundGroups = state.groups.filter((g) => matches(q, g.name));
+  const withCatalogs = feature("accessCatalogs") && matches(q, t("access.catalogs"));
+  const withKeys = can("listAccessKeys") && matches(q, t("access.keys"));
   const folders = [...world.folders.values()].filter((f) => !domain || f.domain === domain);
   const hidden = (id: string) => chain(world.folders, id).some((f, i) => i > 0 && shut.has(f));
+  const folderName = (f: (typeof folders)[number]) =>
+    f.parent === null ? t("access.rootFolder", { name: f.name }) : f.name;
+  const foundFolders = folders.filter((f) => !hidden(f.id) && matches(q, f.name));
+  const places = [
+    ...["roles", "users", "ugroups", "folders", "check"],
+    ...(open("roles") ? foundRoles.map((r) => `role:${r.id}`) : []),
+    ...(open("users") ? shown.map((u) => `user:${u.id}`) : []),
+    ...(open("ugroups") ? foundGroups.map((g) => `ug:${g.id}`) : []),
+    ...(open("ugroups") && withCatalogs ? ["cats"] : []),
+    ...(open("ugroups") && withKeys ? ["keys"] : []),
+    ...(open("folders") ? foundFolders.map((f) => `grp:${f.id}`) : []),
+  ];
+  useFoundHere(places.length, places);
   const section = (key: string, label: string, icon: IconName, count: number) => (
-    <Row node={key} icon={icon} count={count} open={!shut.has(key)} onToggle={() => toggle(key)}>
+    <Row node={key} icon={icon} count={count} open={open(key)} onToggle={() => toggle(key)}>
       <b>{label}</b>
     </Row>
   );
   const tree = (
     <div id="tree" className="tree" role="tree" aria-label={t("rail.access")}>
       {section("roles", t("access.roles"), "user", state.roles.length)}
-      {!shut.has("roles") &&
-        state.roles.map((r) => (
+      {open("roles") &&
+        foundRoles.map((r) => (
           <Row
             key={r.id}
             level={1}
@@ -110,11 +134,11 @@ function Tree() {
             editedTip={t(roleOf(server, r.id) ? "access.edited" : "access.tip.newInDraft")}
             tip={words.rights(r)}
           >
-            {r.name} {isMine(r.id) && <span className="acc-own-t">{t("access.mine")}</span>}
+            <Marked text={r.name} q={q} /> {isMine(r.id) && <span className="acc-own-t">{t("access.mine")}</span>}
           </Row>
         ))}
       {section("users", t("access.users"), "id-card", state.users.length)}
-      {!shut.has("users") && (
+      {open("users") && (
         <>
           {shown.map((u) => (
             <Row
@@ -126,20 +150,20 @@ function Tree() {
               edited={users.has(u.id)}
               tip={t("access.tip.user", { name: u.name, when: ago(u.lastLoginDate) })}
             >
-              {u.login}
+              <Marked text={u.login} q={q} />
             </Row>
           ))}
-          {state.users.length > shown.length && (
+          {foundUsers.length > shown.length && (
             <Row level={1} node="users" plain>
-              {t("access.moreUsers", { n: state.users.length - shown.length })}
+              {t("access.moreUsers", { n: foundUsers.length - shown.length })}
             </Row>
           )}
         </>
       )}
       {section("ugroups", t("access.groups"), "users", state.groups.length)}
-      {!shut.has("ugroups") && (
+      {open("ugroups") && (
         <>
-          {state.groups.map((g) => (
+          {foundGroups.map((g) => (
             <Row
               key={g.id}
               level={1}
@@ -156,15 +180,15 @@ function Tree() {
                   : t("access.tip.groupManual", { n: g.memberIds.length })
               }
             >
-              {g.name}
+              <Marked text={g.name} q={q} />
             </Row>
           ))}
-          {feature("accessCatalogs") && (
+          {withCatalogs && (
             <Row level={1} node="cats" icon="book-user" count={state.catalogs.length}>
               {t("access.catalogs")}
             </Row>
           )}
-          {can("listAccessKeys") && (
+          {withKeys && (
             <Row level={1} node="keys" icon="key-round" bare count={keys.data?.items.length}>
               {t("access.keys")}
             </Row>
@@ -172,23 +196,21 @@ function Tree() {
         </>
       )}
       {section("folders", t("access.folders"), "folder", folders.filter((f) => f.parent !== null).length)}
-      {!shut.has("folders") &&
-        folders
-          .filter((f) => !hidden(f.id))
-          .map((f) => {
-            const nested = folders.some((x) => x.parent === f.id);
-            return (
-              <Row
-                key={f.id}
-                level={f.depth + 1}
-                node={`grp:${f.id}`}
-                icon={f.parent === null ? "house" : nested && !shut.has(f.id) ? "folder-open" : "folder"}
-                {...(nested && { open: !shut.has(f.id), onToggle: () => toggle(f.id) })}
-              >
-                {f.parent === null ? t("access.rootFolder", { name: f.name }) : f.name}
-              </Row>
-            );
-          })}
+      {open("folders") &&
+        foundFolders.map((f) => {
+          const nested = folders.some((x) => x.parent === f.id);
+          return (
+            <Row
+              key={f.id}
+              level={f.depth + 1}
+              node={`grp:${f.id}`}
+              icon={f.parent === null ? "house" : nested && open(f.id) ? "folder-open" : "folder"}
+              {...(nested && { open: open(f.id), onToggle: () => toggle(f.id) })}
+            >
+              <Marked text={folderName(f)} q={q} />
+            </Row>
+          );
+        })}
       <Row node="check" icon={issues ? "triangle-alert" : "circle-check"} count={issues}>
         <b>{t("access.check")}</b>
       </Row>
