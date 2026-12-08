@@ -1,3 +1,4 @@
+import { FormattedMessage } from "react-intl";
 import { useT } from "../../core/i18n/I18n";
 import { NumberRow, RangeRow, Section, SwitchRow } from "./rows";
 import { type Props } from "./sections";
@@ -33,7 +34,9 @@ export function MetaSections({ settings: { values, set, locked, label } }: Props
             />
           </div>
         ))}
-        <p className="sub mq-cnt">{t("det.meta.count", { n: count })}</p>
+        <p className="sub mq-cnt">
+          <FormattedMessage id="det.meta.count" values={{ n: count, b: (p) => <b>{p}</b> }} />
+        </p>
         {!count && <div className="nt">{t("det.meta.none")}</div>}
         <details className="mq-tip">
           <summary>{t("det.meta.how")}</summary>

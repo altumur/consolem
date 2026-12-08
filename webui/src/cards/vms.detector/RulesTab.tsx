@@ -3,45 +3,87 @@ import type { Rule, Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
+import { pagePlace } from "../../core/nav/rulesPage";
 import { rulesQuery } from "../../core/rules";
-import { asEvents, eventsOf, firesOn } from "../../form/detectors/events";
-import { asFields } from "../../form/schema";
+import { ruleState } from "../../form/rules/ruleState";
+import { usesOf, type Use } from "../../form/rules/uses";
+import { useUseText } from "../../form/rules/useUseText";
+import { usePlaces } from "../../form/storage/useRulesOf";
+import { Card } from "../../ui/Card";
+import { Icon } from "../../ui/Icon";
 
-/** Правила, где есть этот детектор: названы он сам или событие его камеры, которое он создаёт. */
-export function useDetectorRules(unit: Unit, camera: Unit | null): Rule[] {
-  const { can, kinds } = useSystem();
-  const { data } = useQuery({
-    ...rulesQuery,
-    enabled: can("listRules"),
-  });
-  const events = eventsOf(unit.properties, asEvents(asFields(kinds.get(unit.kind)?.schema)));
-  return (data ?? []).filter(
-    (rule) =>
-      JSON.stringify(rule).includes(unit.uid) ||
-      (camera && rule.triggers.some((x) => events.some((e) => firesOn(x, e, camera.uid)))),
-  );
+const ICONS = { on: "circle-play", logOnly: "eye", off: "circle-pause", error: "triangle-alert" } as const;
+export interface RuleUse {
+  rule: Rule;
+  uses: Use[];
 }
 
-export function RulesTab({ rules }: { rules: Rule[] }) {
+/** Правила, где есть этот детектор или его камера. */
+export function useDetectorRules(unit: Unit, camera: Unit | null): RuleUse[] {
+  const { can, kinds } = useSystem();
+  const { data } = useQuery({ ...rulesQuery, enabled: can("listRules") });
+  const at = usePlaces(camera ?? unit);
+  const own = usePlaces(unit);
+  return (data ?? [])
+    .map((rule) => ({
+      rule,
+      uses: [unit, ...(camera ? [camera] : [])].flatMap((u) => {
+        const kind = kinds.get(u.kind);
+        return kind ? usesOf(rule, kind, u.uid, u === unit ? own : at) : [];
+      }),
+    }))
+    .filter(({ uses }) => uses.length > 0);
+}
+
+interface Props {
+  unit: Unit;
+  camera: Unit | null;
+  list: readonly RuleUse[];
+}
+export function RulesTab({ unit, camera, list }: Props) {
   const t = useT();
+  const { can } = useSystem();
   const go = useNav((s) => s.go);
+  const words = useUseText(
+    camera ?? unit,
+    list.map(({ rule }) => rule),
+  );
+  const create = () =>
+    go(pagePlace({ type: "new", start: "event", from: "motion", unit: (camera ?? unit).uid }), { link: true });
   return (
     <section className="dw-sec dw-rules">
-      {rules.length ? (
-        <ul className="rl-uses">
-          {rules.map(({ id, name, enabled }) => (
-            <li key={id}>
-              {name}
-              {!enabled && <small> — {t("common.off")}</small>}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="sub">{t("det.rules.none")}</p>
-      )}
-      <button type="button" className="lk" onClick={() => go({ app: "rules" }, { link: true })}>
-        {t("cam.det.openRules")}
-      </button>
+      <Card title={t("cam.rules", { n: list.length })}>
+        {list.length ? (
+          <ul className="rl-uses">
+            {list.map(({ rule, uses }) => {
+              const state = ruleState(rule);
+              const hint = t(`rec.rules.${state}`);
+              return (
+                <li key={rule.id}>
+                  <span className="rl-ic" role="img" aria-label={hint} title={hint}>
+                    <Icon name={ICONS[state]} />
+                  </span>{" "}
+                  <button
+                    type="button"
+                    className="lk"
+                    onClick={() => go(pagePlace({ type: "rule", id: rule.id }), { link: true })}
+                  >
+                    {rule.name}
+                  </button>{" "}
+                  — <small>{uses.map((u) => words(u, rule)).join("; ")}</small>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="sub">{t("det.rules.none")}</p>
+        )}
+        {!list.length && can("createRule") && (
+          <button type="button" className="lk lk-act" onClick={create}>
+            {t("cam.rules.byEvent")}
+          </button>
+        )}
+      </Card>
     </section>
   );
 }

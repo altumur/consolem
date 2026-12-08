@@ -65,7 +65,7 @@ export function Conditions({ settings }: { settings: Settings }) {
         key="confidence"
         label={t("det.confidence")}
         help={t("det.confidence.help")}
-        unit="%"
+        unit=" %"
         min={10}
         max={99}
         disabled={locked}

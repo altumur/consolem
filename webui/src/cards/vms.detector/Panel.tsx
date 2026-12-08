@@ -1,10 +1,9 @@
-import type { ReactNode } from "react";
 import { useTypeText } from "../../form/detectors/useTypeText";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { editUnit, useDrafts } from "../../core/draft/drafts";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
-import { Conditions, hasSensitivity, IndoorCount } from "../../form/detectors/Conditions";
+import { Conditions, IndoorCount } from "../../form/detectors/Conditions";
 import type { Settings } from "../../form/detectors/family";
 import { FineSection } from "../../form/detectors/FineSection";
 import { Section } from "../../form/detectors/rows";
@@ -15,14 +14,15 @@ import type { Sub } from "../../form/detectors/shapes";
 import type { Frame, Shape } from "../../form/detectors/useFrame";
 import { ZoneSection } from "../../form/detectors/ZoneSection";
 import { Switch } from "../../form/Field";
-import { NameField } from "../../form/SchemaCard";
-import { Placement } from "../../form/Placement";
-import { entries, widgetOf, type FieldSchema } from "../../form/schema";
-import { GroupFields, SchemaFields } from "../../form/SchemaFields";
+import type { FieldSchema } from "../../form/schema";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { toast } from "../../ui/toasts";
 import { ClashNote, useClash } from "./Clash";
+import { LicenseNote, useDetectorLicense } from "./License";
+import { MainFields } from "./MainFields";
+import { NeuralSection } from "./NeuralSection";
+import { Recognition } from "./Recognition";
 import { RulesTab, useDetectorRules } from "./RulesTab";
 import { SubTab } from "./SubTab";
 import type { Subs } from "./useDetector";
@@ -57,7 +57,7 @@ export function Panel(props: Props) {
   return (
     <>
       <Head unit={unit} camera={camera} settings={settings} blocked={clash.blocked} />
-      {clash.units.length > 0 && <ClashNote unit={unit} clash={clash} />}
+      <ClashNote unit={unit} clash={clash} />
       {tabs.length > 1 && (
         <div className="tabs dw-ptabs" role="tablist">
           {tabs.map(({ id, label, n }) => (
@@ -77,7 +77,7 @@ export function Panel(props: Props) {
       )}
       {tab === "det" && <DetectorTab {...props} />}
       {tab === "sub" && <SubTab {...props} onOpen={(id) => onTab("sub", id)} />}
-      {tab === "rules" && <RulesTab rules={rules} />}
+      {tab === "rules" && <RulesTab unit={unit} camera={camera} list={rules} />}
     </>
   );
 }
@@ -87,7 +87,7 @@ function Head({ unit, camera, settings, blocked }: Pick<Props, "unit" | "camera"
   const type = useTypeText()(unit);
   const edits = useDrafts((s) => s.drafts[unit.uid]?.edits.length ?? 0);
   const on = settings.values["enabled"] !== false;
-  const observed = unit.status?.observed as { licenseExceeded?: boolean } | undefined;
+  const license = useDetectorLicense(unit, on);
   return (
     <section className="dw-sec dw-head">
       <div className="dw-name">
@@ -115,15 +115,11 @@ function Head({ unit, camera, settings, blocked }: Pick<Props, "unit" | "camera"
           .join(" · ")}
       </p>
       <div className="dw-state">
-        {observed?.licenseExceeded && (
-          <div className="nt err" role="status">
-            {t("det.noLicense")}
-          </div>
-        )}
+        {license && <LicenseNote license={license} />}
         {edits ? (
           <span className="dw-dirty">{t("card.unapplied", { n: edits })}</span>
         ) : (
-          <span className="sub">{t("det.works")}</span>
+          !license?.lacks && <span className="sub">{t("det.works")}</span>
         )}
       </div>
     </section>
@@ -131,15 +127,18 @@ function Head({ unit, camera, settings, blocked }: Pick<Props, "unit" | "camera"
 }
 
 function DetectorTab(props: Props) {
-  const { unit, schema, settings, frame, shapes, sizes, onSizes, onAll } = props;
+  const { unit, schema, camera, settings, frame, shapes, sizes, onSizes, onAll } = props;
   const t = useT();
   const type = useTypeText()(unit);
-  const { family } = settings;
+  const { family, builtin } = settings;
+  const fields = { unit, schema, camera, settings };
   const all = (
     <section className="dw-sec dw-all">
       <div className="dw-all-t">
         <b>{t("det.all")}</b>
-        <p className="sub">{t("det.all.about")}</p>
+        <p className="sub">
+          {t("det.all.form", { what: t(builtin ? "det.all.camera" : "det.all.server"), rest: "all" })}
+        </p>
       </div>
       <Button small onClick={onAll}>
         <Icon name="list" />
@@ -150,95 +149,53 @@ function DetectorTab(props: Props) {
   if (family === "other")
     return (
       <>
-        <Fields
-          {...props}
-          title={t("det.params")}
-          names={otherNames(settings)}
-          after={<Placement unit={unit} schema={schema} editing only={settings.builtin ? "alarmKinds" : undefined} />}
-        />
+        <Section title={t("det.params")}>
+          <MainFields {...fields} full />
+        </Section>
         {all}
       </>
     );
-  const main = <Fields {...props} title={t("det.main")} names={mainNames(settings)} />;
+  const more = (
+    <details className="dw-adv">
+      <summary>{t("det.advanced")}</summary>
+      <div className="dw-adv-b">
+        <MainFields {...fields} full server noSensitivity />
+        {all}
+      </div>
+    </details>
+  );
   if (family === "meta")
     return (
       <>
         <MetaSections settings={settings} />
-        {main}
-        {all}
+        {more}
+      </>
+    );
+  const zones = <ZoneSection settings={settings} frame={frame} shapes={shapes} />;
+  if (family === "face")
+    return (
+      <>
+        {zones}
+        <ListSection settings={settings} />
+        <Recognition unit={unit} camera={camera} settings={settings} />
+        {more}
       </>
     );
   return (
     <>
-      {family === "neural" && <Fields {...props} title={t("det.neuralNet")} names={["neuralNet"]} bare />}
-      {family === "tracker" && <Fields {...props} title={t("det.neuralFilter")} names={["neuralFilter"]} bare />}
+      {(family === "neural" || family === "tracker") && <NeuralSection {...fields} />}
       <ClassSection settings={settings} />
-      <ZoneSection settings={settings} frame={frame} shapes={shapes} />
+      {zones}
       {family === "visitors" && <IndoorCount settings={settings} />}
       <SizeSection settings={settings} shown={sizes} onShow={onSizes} />
       <Conditions settings={settings} />
       <ListSection settings={settings} />
-      {family === "face" && <Fields {...props} title={t("det.recognition")} names={["externalRecognizer"]} bare />}
       <ArchiveSection settings={settings} />
-      {main}
+      <Section title={t("det.main")}>
+        <MainFields {...fields} />
+      </Section>
       <FineSection settings={settings} frame={frame} title={t("det.fine", { type })} />
       {all}
     </>
-  );
-}
-
-function mainNames(settings: Settings): string[] {
-  const { builtin, option } = settings;
-  const noSensitivity = hasSensitivity(settings) || (option !== null && option.sensitivityMin === null);
-  return [...(builtin ? [] : ["detectorKind"]), ...(noSensitivity ? [] : ["sensitivity"])];
-}
-/** Остальное у вида без своей вкладки — в «Все параметры». */
-const otherNames = (settings: Settings) => [
-  ...mainNames(settings),
-  ...(settings.builtin ? [] : ["analyticsKind", "stream", "serverId", "params"]),
-];
-
-interface FieldsProps {
-  unit: Unit;
-  schema: FieldSchema;
-  settings: Settings;
-  title: string;
-  names: string[];
-  /** Без имени и размещения */
-  bare?: boolean;
-  after?: ReactNode;
-}
-/** Раздел с полями по схеме. */
-function Fields({ unit, schema, settings, title, names, bare = false, after }: FieldsProps) {
-  const t = useT();
-  const fields = entries(schema).filter(([name]) => names.includes(name));
-  if (bare && !fields.length) return null;
-  // Название группы уже стоит в заголовке раздела
-  const group = bare ? fields.find(([, p]) => widgetOf(p) === "group") : undefined;
-  return (
-    <Section title={title}>
-      <div className="g">
-        {!bare && (
-          <>
-            <NameField unit={unit} />
-            <label>
-              {t("det.place")}
-              <input
-                type="text"
-                readOnly
-                disabled
-                value={t(settings.builtin ? "det.place.camera" : "det.place.server")}
-              />
-            </label>
-          </>
-        )}
-        {group ? (
-          <GroupFields unit={unit} path={["properties", group[0]]} schema={group[1]} locked={settings.locked} />
-        ) : (
-          <SchemaFields unit={unit} schema={schema} fields={fields} locked={settings.locked} />
-        )}
-      </div>
-      {after && <div style={{ marginBlockStart: 12 }}>{after}</div>}
-    </Section>
   );
 }
