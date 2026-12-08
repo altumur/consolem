@@ -23,7 +23,9 @@ export function CatalogWizard({ onClose }: { onClose: () => void }) {
   const why = problem === "access.nameTaken" ? t("access.catalogTaken") : problem && t(problem);
   const empty = (...values: string[]) => (values.every((v) => v.trim()) ? null : t("access.fillAll"));
   const field = (key: keyof typeof text, label: string) => (
-    <TextField label={label} value={text[key]} onChange={(v) => form.put({ [key]: v })} />
+    <div className="acc-wz-f">
+      <TextField label={label} value={text[key]} onChange={(v) => form.put({ [key]: v })} />
+    </div>
   );
   const close = () => {
     form.drop();

@@ -34,12 +34,15 @@ export function GroupDialog({ group, onClose }: { group?: UserGroup; onClose: ()
       onClose={onClose}
       foot={<Foot action={t("access.toDraft")} disabled={!!problem} onClose={onClose} onDone={save} />}
     >
-      <TextField
-        label={t("access.title")}
-        value={name}
-        error={problem === "access.nameTaken" ? t("access.groupTaken") : null}
-        onChange={setName}
-      />
+      <div className="acc-wz-f">
+        {" "}
+        <TextField
+          label={t("access.title")}
+          value={name}
+          error={problem === "access.nameTaken" ? t("access.groupTaken") : null}
+          onChange={setName}
+        />
+      </div>{" "}
       <TextField label={t("access.comment")} value={comment} onChange={setComment} />
       <p className="acc-hint">{t(group ? "access.renameHint" : "access.newGroupHint")}</p>
     </Dialog>
