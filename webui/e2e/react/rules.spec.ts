@@ -402,3 +402,56 @@ test("новое правило из шаблона: черновик ждёт, 
   await page.getByRole("button", { name: "Сбросить и перейти" }).click();
   await expect(page.getByLabel("Название")).toHaveValue("Новое правило");
 });
+
+test("длинный список сразу после ввода в другом поле открыт с первого щелчка", async ({ page, openApp }) => {
+  await openApp();
+  await openRules(page);
+  await page.getByRole("button", { name: "Правило", exact: true }).click();
+  await page.getByRole("button", { name: "Далее" }).click();
+  await page.getByRole("radio", { name: /Лицо в списке — тревога/ }).click();
+  await page.getByRole("button", { name: "Создать правило" }).click();
+  const search = page.getByPlaceholder("Поиск в списке…");
+  const option = page.locator(".cbx-o", { hasText: "Детектор: движение" }).first();
+  // Название пишется сразу, возраст — при уходе из поля
+  for (const [field, text] of [
+    ["Возраст, лет: от", "50"],
+    ["Название", "Лицо 50"],
+  ] as const) {
+    await page.getByLabel(field).fill(text);
+    await page.getByLabel("Добавить событие").click();
+    await expect(search).toBeFocused();
+    await page.keyboard.type("движение");
+    await expect(option).toBeVisible();
+    await expect(page.getByLabel(field)).toHaveValue(text);
+    if (field !== "Название") await page.keyboard.press("Escape");
+  }
+  await option.click();
+  await expect(page.getByLabel("Событие 2").locator("option:checked")).toHaveText("Детектор: движение");
+});
+
+test("режим «выключает все правила»: у правила сказано, где это задают", async ({ page, openApp }) => {
+  await openApp();
+  await openRules(page);
+  await row(page, "Охрана входа ночью").click();
+  await expect(page.getByText("Это задают в «Режимах», а не в правиле.")).toBeVisible();
+});
+
+test.describe("часы браузера в другом поясе", () => {
+  test.use({ timezoneId: "Asia/Tokyo" });
+  test("пробный запуск: время в поясе системы", async ({ page, openApp }) => {
+    await openApp();
+    await openRules(page);
+    await row(page, "Охрана входа ночью").click();
+    const moscow = () =>
+      new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Moscow", timeStyle: "short" }).format(Date.now());
+    const before = moscow();
+    await page.getByRole("button", { name: "Пробный запуск…" }).click();
+    const time = page.getByLabel(/^Время (проверки|запуска)/);
+    await expect(time).toHaveValue(new RegExp(`^(${before}|${moscow()})$`));
+    await time.fill("03:07");
+    const sent = page.waitForRequest((r) => r.url().endsWith("/rules/test"));
+    await page.getByRole("button", { name: "Запустить пробно" }).click();
+    expect(((await sent).postDataJSON() as { at: string }).at).toMatch(/T00:07:00/);
+    await expect(page.getByText("Что правило сделало бы в 03:07")).toBeVisible();
+  });
+});

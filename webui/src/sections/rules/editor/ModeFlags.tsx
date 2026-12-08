@@ -52,6 +52,7 @@ export function ModeFlags({ rule }: { rule: Rule | null }) {
         </label>
       ))}
       <p className="sub">
+        {modes.some((m) => m.off?.all) && `${t("rules.offModes.allNote")} `}
         {!rule && `${t("rules.offModes.new")} `}
         {t("rules.offModes.hint")}{" "}
         <button type="button" className="lk" onClick={() => open({ type: "modes" })}>
