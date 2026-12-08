@@ -40,7 +40,7 @@ const STEPS = [
   { id: "check", Step: CheckStep },
 ] as const;
 
-function NewArchive({ place, onClose }: { place: Unit; onClose: () => void }) {
+export function NewArchive({ place, onClose }: { place: Unit; onClose: () => void }) {
   const t = useT();
   const system = useSystem();
   const problemText = useProblemText();
