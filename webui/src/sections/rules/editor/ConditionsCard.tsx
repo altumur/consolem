@@ -48,8 +48,11 @@ export function ConditionRows({ content: c, rule, words, onChange }: Omit<Props,
   const many = c.conditions.length > 1;
   const any = many && c.condLogic === "any";
   const set = (conditions: RuleCondition[]) => onChange({ ...c, conditions });
+  const first = useLists().schedules.find((x) => !x.builtin)?.id;
   const fresh = (kind: string): RuleCondition =>
-    catalog.find((x) => x.kind === kind)?.target ? { kind, target: null, value: true } : { kind };
+    catalog.find((x) => x.kind === kind)?.target
+      ? { kind, target: null, value: true }
+      : { kind, ...(kind === "time" && first !== undefined && { scheduleId: first }) };
   return (
     <>
       {c.conditions.map((x, i) => (

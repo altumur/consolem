@@ -21,7 +21,9 @@ import { contentOf, isBroken } from "./model";
 import { PageHead } from "./parts";
 import { PassportTab } from "./PassportTab";
 import { firesQuery, useAct, versionsQuery } from "./queries";
+import { Problems } from "./Problems";
 import { rebase } from "./rebase";
+import { useProblems, useRuleIssue } from "./ruleIssue";
 import { asTree, RuleIcon, useRuleMenu } from "./RuleRow";
 import { StatusBand } from "./StatusBand";
 import { useNow } from "../../core/now";
@@ -105,7 +107,12 @@ export function RulePage({ rule }: { rule: Rule }) {
   };
 
   const editable = can("putRule") && !pending;
-  const broken = isBroken(rule);
+  const problemsOf = useProblems(words);
+  const issueOf = useRuleIssue();
+  const seen = problemsOf(content, rule.id);
+  // Сервер знает больше: пока правки нет, показываем и его слово
+  const problems = !seen.length && !dirty && isBroken(rule) ? [issueOf(rule)] : seen;
+  const broken = problems.length > 0;
   const whyNoTest = pending ? t("rules.why.pending") : broken ? t("rules.why.test") : null;
   const whyNoRun = pending
     ? t("rules.why.pending")
@@ -149,6 +156,7 @@ export function RulePage({ rule }: { rule: Rule }) {
             )}
             {menu.more.length > 0 && (
               <Menu
+                align="end"
                 items={asTree(menu.more.map((m) => ("gap" in m ? m : { ...m, danger: false })))}
                 button={
                   <button type="button" className="btn s" disabled={!!pending}>
@@ -191,11 +199,7 @@ export function RulePage({ rule }: { rule: Rule }) {
           </div>
         )}
         <StatusBand rule={rule} now={now} />
-        {words.absent(content).length > 0 && (
-          <div className="nt err" role="status">
-            {[...new Set(words.absent(content))].join(", ")}
-          </div>
-        )}
+        <Problems list={problems} />
         {error?.place === "rule" && (
           <div className="nt err" role="alert">
             {error.text}
@@ -233,6 +237,7 @@ export function RulePage({ rule }: { rule: Rule }) {
           was={was}
           content={content}
           words={words}
+          problems={problems}
           open={plan}
           onOpen={setPlan}
           onReset={reset}

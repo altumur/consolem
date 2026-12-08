@@ -48,7 +48,7 @@ test("правило: изменить, уйти без сохранения, п
   await expect(page.getByText("Не больше запусков в минуту: 6 → 9")).toBeVisible();
 });
 
-test("правило из шаблона: ошибка у своей карточки, исправить, создать", async ({ page, openApp, stand }) => {
+test("правило из шаблона: с ошибкой включённым не создать, исправить, создать", async ({ page, openApp, stand }) => {
   await openApp();
   await openRules(page);
   await page.getByRole("button", { name: "Правило", exact: true }).click();
@@ -58,15 +58,12 @@ test("правило из шаблона: ошибка у своей карто�
   await page.getByRole("button", { name: "Создать правило" }).click();
   await page.getByLabel("Название").fill("Въезд");
   await page.getByRole("radio", { name: "Работает" }).click();
-  const apply = async () => {
-    await page.getByRole("button", { name: /^Показать план/ }).click();
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: /^Применить/ })
-      .click();
-  };
-  await apply();
-  await expect(page.getByText("Действие: не выбрано устройство")).toBeVisible();
+  await expect(page.getByText("«Управлять реле»: не выбрано устройство")).toBeVisible();
+  const plan = page.getByRole("button", { name: /^Показать план/ });
+  const apply = page.getByRole("dialog").getByRole("button", { name: /^Применить/ });
+  await plan.click();
+  await expect(apply).toBeDisabled();
+  await page.getByRole("dialog").getByRole("button", { name: "Назад" }).click();
   expect(await ruleOf(stand.url, "Въезд")).toBeUndefined();
 
   await page.getByRole("button", { name: "Выбрать реле…" }).click();
@@ -77,7 +74,8 @@ test("правило из шаблона: ошибка у своей карто�
     .first()
     .click();
   await page.getByRole("dialog").getByRole("button", { name: "Готово" }).click();
-  await apply();
+  await plan.click();
+  await apply.click();
   await expect(page.getByText("Правило создано:")).toBeVisible();
   const rule = await ruleOf(stand.url, "Въезд");
   expect(rule?.enabled).toBe(true);
@@ -124,7 +122,23 @@ test("вопрос оператору: запустить, ответить в �
   await page.getByRole("button", { name: "Вопросы операторам: 1" }).click();
   await expect(page.getByText("Проверка: оператор на месте?").first()).toBeVisible();
   await page.getByRole("button", { name: "Да", exact: true }).click();
+  await expect(page.getByText("«Вопрос оператору: проверка»: Ответ принят: Да")).toBeVisible();
   await expect(page.getByRole("button", { name: "Вопросы операторам", exact: true })).toBeVisible();
+});
+
+test("между камерами: сценарий с поиском камер", async ({ page, openApp }) => {
+  await openApp();
+  await openRules(page);
+  await page.getByRole("treeitem", { name: "Между камерами" }).click();
+  await page.getByRole("button", { name: "Сценарий", exact: true }).click();
+  await page.getByLabel("Имя", { exact: true }).fill("Проба");
+  for (const side of ["Камера события", "Камера действия"]) {
+    await page.getByLabel(side).fill("главный");
+    await page.getByRole("main").getByRole("button", { name: "Главный вход" }).click();
+    await expect(page.getByLabel(side)).toHaveAttribute("placeholder", "Главный вход");
+  }
+  await page.getByRole("button", { name: "Применить" }).click();
+  await expect(page.getByText("нет данных от исполнителя")).toBeVisible();
 });
 
 test("режимы: включить на час и вернуть по расписанию", async ({ page, openApp, stand }) => {

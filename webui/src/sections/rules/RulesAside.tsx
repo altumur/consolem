@@ -3,7 +3,7 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import type { Rule, RuleFire } from "../../core/api/gen/contract.schemas";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
-import { FILTERS, passes } from "./model";
+import { FILTERS, isBroken, passes } from "./model";
 import { useLists } from "./queries";
 import { NewRuleRow, RuleRow } from "./RuleRow";
 import { SpecialRows } from "./SpecialRows";
@@ -20,7 +20,7 @@ export function RulesAside() {
   const t = useT();
   const { rules } = useLists();
   const filter = useView((s) => s.filter);
-  const draft = useView((s) => s.draft);
+  const fresh = useView((s) => s.draft?.rule);
   const fires = useFires(rules.map((r) => r.id));
   const now = useNow(30_000);
   const words = useRuleWords(rules);
@@ -30,20 +30,20 @@ export function RulesAside() {
   const shown = rules.filter((r) => r.id === opened || passes(r, filter, fired(fires, r.id), now));
   return (
     <aside id="aside" data-chrome="">
-      <Head rules={rules} now={now} fires={fires} />
+      <Head rules={fresh ? [...rules, fresh] : rules} now={now} fires={fires} />
       <div className="tree" id="tree" role="tree" aria-label={t("rail.automation")}>
         <SpecialRows />
         {STARTS.map((start) => {
           const list = shown.filter((r) => r.start === start);
-          const added = draft?.id === null && draft.start === start ? draft.name : undefined;
-          if (!list.length && added === undefined) return null;
+          const added = fresh?.start === start ? fresh : undefined;
+          if (!list.length && !added) return null;
           return (
             <div key={start} role="group" aria-label={t(`rules.group.${start}`)}>
               <div className="n rl-grp">
                 <span className="tw" />
                 <span className="nm">{t(`rules.group.${start}`)}</span>
                 <span className="n-meta">
-                  <span className="n-cnt">{list.length + (added === undefined ? 0 : 1)}</span>
+                  <span className="n-cnt">{list.length + (added ? 1 : 0)}</span>
                   <span className="n-tail" />
                   <span className="n-fav" />
                   <span className="n-menu" />
@@ -52,11 +52,13 @@ export function RulesAside() {
               {list.map((r) => (
                 <RuleRow key={r.id} rule={r} fires={fires.get(r.id)} now={now} title={words.summary(r)} />
               ))}
-              {added !== undefined && <NewRuleRow name={added} />}
+              {added && <NewRuleRow rule={added} />}
             </div>
           );
         })}
-        {!shown.length && <div className="sub rl-none">{t(rules.length ? "common.nothing" : "rules.empty")}</div>}
+        {!shown.length && !fresh && (
+          <div className="sub rl-none">{t(rules.length ? "common.nothing" : "rules.empty")}</div>
+        )}
       </div>
     </aside>
   );
@@ -66,7 +68,7 @@ function Head({ rules, now, fires }: { rules: Rule[]; now: number; fires: Readon
   const t = useT();
   const { can } = useSystem();
   const filter = useView((s) => s.filter);
-  const found = useAudit().found.length;
+  const found = useAudit().found.length + rules.filter((r) => r.id === "" && isBroken(r)).length;
   return (
     <div className="box">
       {can("createRule") && (

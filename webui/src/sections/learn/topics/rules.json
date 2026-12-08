@@ -47,7 +47,7 @@
         "en": "Choose the event type in this list. Choose motion.",
         "at": "css:#main > select Событие 1",
         "do": "choose",
-        "text": "Движение"
+        "text": "Детектор: движение"
       },
       {
         "ru": "Осталось сказать, на какой камере ждать движение.",

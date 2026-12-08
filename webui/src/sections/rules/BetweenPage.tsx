@@ -76,25 +76,28 @@ function Scenarios({ domainId, doc }: { domainId: string; doc: ScenarioDoc }) {
   });
   const [edit, setEdit] = useState<Edit | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
-  const [conflict, setConflict] = useState(false);
-  const units = useUnits([...new Set(doc.items.flatMap((x) => [x.when.deviceId, x.then.deviceId]))].sort());
+  const [conflict, setConflict] = useState<string[] | null>(null);
+  const used = edit ? [...doc.items, edit.row] : doc.items;
+  const ids = new Set(used.flatMap((x) => [x.when.deviceId, x.then.deviceId]).filter(Boolean));
+  const units = useUnits([...ids].sort());
   const name = (uid: string) => units.get(uid)?.name ?? uid;
   const editable = can("putScenarios");
 
   const write = async (items: Scenario[], base: ScenarioDoc): Promise<boolean> => {
     try {
       await putScenarios(domainId, { items }, ifMatch(base.version));
-      setConflict(false);
+      setConflict(null);
       return true;
     } catch (e) {
       const changed = e instanceof ApiError && e.problem?.code === "VERSION_MISMATCH";
-      setConflict(changed);
-      if (!changed) toast(problemText(e));
-      // Правка остаётся в форме: повтор пишет поверх нового документа, уже осознанно
-      else if (edit) {
-        const fresh = await getScenarios(domainId);
-        setEdit({ ...edit, base: fresh });
+      if (!changed) {
+        toast(problemText(e));
+        return false;
       }
+      const fresh = await getScenarios(domainId);
+      setConflict(changedNames(base.items, fresh.items));
+      // Правка остаётся в форме: повтор пишет поверх нового документа, уже осознанно
+      if (edit) setEdit({ ...edit, base: fresh });
       return false;
     } finally {
       await client.invalidateQueries({ queryKey: ["scenarios"] });
@@ -127,7 +130,7 @@ function Scenarios({ domainId, doc }: { domainId: string; doc: ScenarioDoc }) {
     <>
       {conflict && (
         <div className="nt" role="alert">
-          {t("rules.between.conflict")}
+          {t("rules.between.conflict", { list: conflict.join(", ") || "—" })}
         </div>
       )}
       <Card title={t("rules.between.list")}>
@@ -146,7 +149,7 @@ function Scenarios({ domainId, doc }: { domainId: string; doc: ScenarioDoc }) {
                   {t("rules.between.edit")}
                 </Button>
                 <Button small onClick={() => setRemoving(x.name)}>
-                  {t("rules.delete")}
+                  {t("delete.action")}
                 </Button>
               </>
             )}
@@ -165,6 +168,7 @@ function Scenarios({ domainId, doc }: { domainId: string; doc: ScenarioDoc }) {
         <ScenarioForm
           key={edit.was}
           domainId={domainId}
+          name={name}
           fresh={edit.was === null}
           row={edit.row}
           kinds={doc.kinds}
@@ -187,6 +191,15 @@ function Scenarios({ domainId, doc }: { domainId: string; doc: ScenarioDoc }) {
       )}
     </>
   );
+}
+
+/** Сценарии, которые изменил кто-то другой. */
+function changedNames(was: Scenario[], now: Scenario[]): string[] {
+  const text = new Map(was.map((x) => [x.name, JSON.stringify(x)]));
+  return [
+    ...now.filter((x) => text.get(x.name) !== JSON.stringify(x)).map((x) => x.name),
+    ...[...text.keys()].filter((n) => !now.some((x) => x.name === n)),
+  ];
 }
 
 function What({ scenario: { when, then }, name }: { scenario: Scenario; name: (uid: string) => string }) {

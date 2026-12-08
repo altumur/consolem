@@ -8,7 +8,6 @@ import type { Change } from "../changes";
 import { ChangeTable } from "../ChangeTable";
 import { allSteps, isControl, modeOf } from "../model";
 import { same } from "../rebase";
-import { useGoneText } from "../ruleIssue";
 import { widest, wideSteps } from "../wide";
 import type { RuleWords } from "../words";
 
@@ -18,19 +17,19 @@ interface Props {
   content: RuleContent;
   changes: readonly Change[];
   words: RuleWords;
+  problems: readonly string[];
   onClose: () => void;
   onApply: () => Promise<void>;
 }
 /** План: что изменится и на что смотреть. */
-export function PlanDialog({ was, content, changes, words, onClose, onApply }: Props) {
+export function PlanDialog({ was, content, changes, words, problems, onClose, onApply }: Props) {
   const t = useT();
-  const goneText = useGoneText();
   const [sure, setSure] = useState(false);
   const [busy, setBusy] = useState(false);
   const n = changes.length;
   const mode = modeOf(content);
   const toWork = mode === "work" && (!was || modeOf(was) !== "work");
-  const error = goneText(content);
+  const error = problems.join("; ");
   const block = error !== "" && content.enabled;
   // Галочка — за новое или изменённое широкое действие и за переход в «Работает»
   const wide = mode === "work" ? wideSteps(content, words) : [];

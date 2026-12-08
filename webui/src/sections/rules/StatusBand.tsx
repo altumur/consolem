@@ -5,12 +5,11 @@ import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { wallDate } from "../../core/zone";
 import { Icon } from "../../ui/Icon";
-import { isBroken, isMuted } from "./model";
+import { isMuted } from "./model";
 import { useLists } from "./queries";
 import { addDays, iso } from "./schedule/math";
 import { useRuleActions } from "./useRuleActions";
 import { usePage } from "./view";
-import { useRuleIssue } from "./ruleIssue";
 
 /** Почему правило сейчас не действует и что с ним не так. */
 export function StatusBand({ rule, now }: { rule: Rule; now: number }) {
@@ -20,7 +19,6 @@ export function StatusBand({ rule, now }: { rule: Rule; now: number }) {
   const { modes, current } = useLists();
   const { open } = usePage();
   const { unmute } = useRuleActions();
-  const issueOf = useRuleIssue();
   const { status, mute } = rule;
   const mode = status?.state === "off" ? modes.find((m) => m.id === status.modeId) : undefined;
   const link = (label: string, run: () => void) => (
@@ -83,11 +81,6 @@ export function StatusBand({ rule, now }: { rule: Rule; now: number }) {
               {p.text}
             </Fragment>
           ))}
-        </div>
-      )}
-      {isBroken(rule) && (
-        <div className="nt err" role="status">
-          {issueOf(rule)}
         </div>
       )}
     </>

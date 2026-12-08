@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { AssistButton } from "../assistant/AssistButton";
+import { closeDock, useAssist } from "../assistant/store";
 import { useT } from "../core/i18n/I18n";
 import { useNav } from "../core/nav/nav";
 import { Icon } from "../ui/Icon";
@@ -19,6 +20,7 @@ export function Header({ railShown, onRail, search }: Props) {
   const pos = useNav((s) => s.pos);
   const last = useNav((s) => s.steps.length - 1);
   const step = useNav((s) => s.step);
+  const assistOpen = useAssist((s) => s.open);
   const rail = t(railShown ? "head.hideRail" : "head.showRail");
   return (
     <header>
@@ -63,7 +65,7 @@ export function Header({ railShown, onRail, search }: Props) {
       <QueueStatus />
       <AssistButton />
       <ThemeButton />
-      <PromptBell />
+      <PromptBell other={assistOpen} onOpen={closeDock} />
     </header>
   );
 }

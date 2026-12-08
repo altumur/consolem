@@ -5,6 +5,7 @@ import { Button } from "../../../ui/Button";
 import { Dialog } from "../../../ui/Dialog";
 import { Marked } from "../../../ui/Marked";
 import { useLists } from "../queries";
+import { useRuleWords } from "../words";
 
 type Off = NonNullable<ObjectMode["off"]>;
 interface Props {
@@ -21,7 +22,10 @@ export function OffDialog({ mode, onSave, onClose }: Props) {
     () => new Set(mode.off?.ruleIds.filter((id) => rules.some((r) => r.id === id)) ?? []),
   );
   const [q, setQ] = useState("");
-  const found = rules.filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const words = useRuleWords(rules);
+  const found = rules.filter((r) =>
+    `${r.name} ${words.summary(r, true)}`.toLowerCase().includes(q.trim().toLowerCase()),
+  );
   const every = found.length > 0 && found.every((r) => picked.has(r.id));
   const mark = (ids: readonly string[], on: boolean) => {
     const next = new Set(picked);
@@ -66,6 +70,7 @@ export function OffDialog({ mode, onSave, onClose }: Props) {
       ) : (
         <>
           <input
+            id="umQ"
             type="search"
             placeholder={t("rules.find")}
             aria-label={t("rules.find")}

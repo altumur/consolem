@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useId } from "react";
 import { listAccessUsers, listUnits } from "../../core/api/gen/contract";
 import { useT } from "../../core/i18n/I18n";
@@ -12,6 +12,15 @@ import { useRoles } from "./queries";
 import { Runners } from "./Runners";
 import { useStamps } from "./stamps";
 
+/** Серверы, на которых может работать правило. */
+export const ruleServersQuery = queryOptions({
+  queryKey: ["units", "rules", "servers"],
+  queryFn: async () => {
+    const all = await allPages((page) => listUnits({ implements: "vms.server/1", limit: 1000, ...page }));
+    return all.filter((s) => s.properties["allocated"] !== false).map(({ uid, name }) => ({ uid, name }));
+  },
+});
+
 /** Вкладка «Паспорт»: чьё правило, зачем и где работает. */
 export function PassportTab({ content: c, rule, error, onChange }: EditProps) {
   const t = useT();
@@ -24,13 +33,7 @@ export function PassportTab({ content: c, rule, error, onChange }: EditProps) {
     enabled: can("listAccessUsers"),
     queryFn: async () => (await listAccessUsers()).items.map((u) => u.login),
   }).data;
-  const servers = useQuery({
-    queryKey: ["units", "rules", "servers"],
-    queryFn: async () => {
-      const all = await allPages((page) => listUnits({ implements: "vms.server/1", limit: 1000, ...page }));
-      return all.filter((s) => s.properties["allocated"] !== false).map(({ uid, name }) => ({ uid, name }));
-    },
-  }).data;
+  const servers = useQuery(ruleServersQuery).data;
   const owners = [...new Set([...(users ?? []), c.owner].filter(Boolean))];
   const labels = [...kinds.values()]
     .filter((k) => k.implements?.includes("vms.server/1"))
