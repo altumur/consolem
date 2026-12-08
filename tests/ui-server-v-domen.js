@@ -305,6 +305,48 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
   ok(await until(() => /В лицензии нет места для нового сервера\. Сначала добавить сервер в лицензию\./.test(document.getElementById("wbd")?.textContent || "")), "сервер отказал LICENSE_EXCEEDED: причина в колонке «Что будет»");
   srvLic.set(D2, real);
   closeWizard();
+
+  // ── Флаги шага move — только по признакам системы (запрос владельца 162320Z, п. 5; контракт 0.70.0) ──────────
+  // Без moveWaitLink и moveCheckLicense приём проходит, в шаге нет ни одного флага, сервер без связи принят сразу,
+  // и мастер не обещает ждать связи. С одним признаком — только его флаг
+  const FLAGS = ["moveWaitLink", "moveCheckLicense"], hadF = FLAGS.filter((f) => CAPS.features.has(f));
+  const featOnly = (...on) => FLAGS.forEach((f) => (on.includes(f) ? CAPS.features.add(f) : CAPS.features.delete(f)));
+  const fposts = [];
+  API.post = function (path, body, ...rest) { if (path === "/operations") fposts.push(body); return post.call(this, path, body, ...rest); };
+  const fsteps = () => fposts.flatMap((b) => b.items);
+  // Сервер без связи — «третий» сервер Домена 1: связь снимает служебное событие стенда
+  const OFF1 = THIRD;
+  await API.raw("POST", "/test/events", { type: "unit.link", deviceId: OFF1, online: false });
+  ok(await until(() => servers.find((x) => x.id === OFF1)?.online === false) && !inDom(D1, OFF1), "для флагов есть сервер без связи вне Домена 1");
+  try {
+    featOnly();
+    srvLic.set(D1, { total: null, used: 0 });
+    openAddServers(D1);
+    picked(OFF1);
+    wn().click();
+    const chk = document.getElementById("wbd").textContent;
+    ok(wizd.srvStep === 1 && /Нет связи · будет добавлен/.test(chk) && !/войдёт в домен, когда появится связь/.test(chk), "без moveWaitLink проверка не обещает ждать связи: «Нет связи · будет добавлен»");
+    wn().click();
+    if (await until(confirmOpen, 3000)) await confirmWith(null);
+    if (await until(confirmOpen, 1500)) await confirmWith(null);
+    ok(await until(() => inDom(D1, OFF1)), "без признаков сервер без связи принят сразу, не ждёт");
+    ok(fsteps().length === 1 && fsteps().every((x) => x.move === D1 && !("waitLink" in x) && !("checkLicense" in x)), "без признаков в шагах move нет ни waitLink, ни checkLicense: " + JSON.stringify(fsteps().map((x) => Object.keys(x))));
+    ok(!lnkHas(OFF1), "без moveWaitLink блока «Ждут связи» для сервера нет");
+
+    fposts.length = 0;
+    featOnly("moveCheckLicense");
+    const rc = await serversAssign([{ s: servers.find((x) => x.id === FOURTH), domainId: D1, allocated: true, gate: true }]);
+    ok(rc.done.length === 1 && fsteps().length === 1 && fsteps()[0].checkLicense === true && !("waitLink" in fsteps()[0]), "только moveCheckLicense: шаг с checkLicense, без waitLink");
+
+    fposts.length = 0;
+    featOnly("moveWaitLink");
+    const rw = await serversAssign([{ s: servers.find((x) => x.id === SEVER), domainId: D1, allocated: true, gate: true }]);
+    ok(rw.done.length + rw.waiting.length === 1 && fsteps().length === 1 && fsteps()[0].waitLink === true && !("checkLicense" in fsteps()[0]), "только moveWaitLink: шаг с waitLink, без checkLicense");
+  } finally {
+    featOnly(...hadF);
+    API.post = post;
+    closeWizard();
+  }
   apiKeys.forEach((k) => { API[k] = apiOrig[k]; });
 });
 }
