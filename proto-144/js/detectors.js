@@ -1623,7 +1623,7 @@ function dwShapeRows(d,c,s,row){
   const ne=(a,b)=>JSON.stringify(a)!==JSON.stringify(b),k=dwKindOf(d);
   if(dwRodsOn(d)){
     const t=a=>a.length?`${a.length} ${i18n(plural(a.length,"рейка|рейки|реек"))}`:"—";
-    if(ne(c.rods,s.rods))row(["rods"],"Нивелирные рейки",t(s.rods),t(c.rods)===t(s.rods)?i18n("другие точки или высоты"):t(c.rods));
+    if(ne(c.rods,s.rods))row(["rods"],"Рейки калибровки",t(s.rods),t(c.rods)===t(s.rods)?i18n("другие точки или высоты"):t(c.rods));
     if(c.ocal!==s.ocal)row(["ocal"],"Размер объектов по рейкам",i18n(s.ocal?"вкл":"выкл"),i18n(c.ocal?"вкл":"выкл"));
   }
   if(k==="people"&&ne(c.pc,s.pc)&&(!c.pc||!s.pc))row(["pc"],"Прямоугольник и сектора",s.pc?i18n("есть"):"—",c.pc?i18n("консоль добавит"):"—");

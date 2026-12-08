@@ -32,10 +32,11 @@ UiCheck(async ({ ok, until, sleep }) => {
   ok(await until(() => main().querySelector("[data-dw-rods-few]")), "одна рейка — предупреждение «не меньше трёх»");
   dwRodAdd(TRK); dwRodAdd(TRK); dwOcal(TRK);
   ok(await until(() => stage().querySelectorAll(".dw-rod").length === 3 && !main().querySelector("[data-dw-rods-few]") && !main().querySelector("[data-dw-rods-line]")), "три рейки на кадре, предупреждений нет");
+  ok(/нижний конец рейки/.test(main().querySelector("[data-dw-hint]")?.textContent || ""), "выбрана рейка: подсказка под кадром — о рейке, а не о точках зоны");
   const r0 = dwC(find(TRK).n).rods[0];
   ok(r0.pts[0][0] === r0.pts[1][0] && r0.pts[1][1] < r0.pts[0][1], "рейка вертикальная: верх выше основания, X общий");
   const pt = planText(TRK);
-  ok(/Нивелирные рейки/.test(pt) && /Размер объектов по рейкам/.test(pt), "план: строки реек и расчёта по рейкам");
+  ok(/Рейки калибровки/.test(pt) && /Размер объектов по рейкам/.test(pt), "план: строки реек и расчёта по рейкам");
   closePlan();
   await apply(TRK);
   let p = await srv(TRK);
