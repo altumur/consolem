@@ -67,6 +67,10 @@ const OWN: ReadonlySet<string> = new Set<keyof Rule>([
   "version",
   "status",
 ]);
+/** Правило так, как его ждёт правка. */
+export const writeOf = (rule: Rule) =>
+  Object.fromEntries(Object.entries(rule).filter(([name]) => !OWN.has(name))) as unknown as RuleWrite;
+
 /** То же правило с новыми камерами; null — все камеры в нём уже есть. */
 export function withCameras(
   rule: Rule,
@@ -83,6 +87,5 @@ export function withCameras(
       : x;
   });
   if (triggers.every((x, i) => x === rule.triggers[i])) return null;
-  const write = Object.fromEntries(Object.entries(rule).filter(([name]) => !OWN.has(name)));
-  return { ...(write as unknown as RuleWrite), triggers };
+  return { ...writeOf(rule), triggers };
 }

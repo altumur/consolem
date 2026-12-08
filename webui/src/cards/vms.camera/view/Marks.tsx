@@ -1,7 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { createUnitBookmark } from "../../../core/api/gen/contract";
-import type { Unit } from "../../../core/api/gen/contract.schemas";
+import type { Bookmark, Unit } from "../../../core/api/gen/contract.schemas";
+import { ExportDialog } from "../../../form/export/ExportDialog";
+import type { OrderStart } from "../../../form/export/order";
+import { useReference } from "../../../form/export/useOrder";
 import { useT } from "../../../core/i18n/I18n";
 import { useProblemText } from "../../../core/i18n/useProblemText";
 import { useSystem } from "../../../core/kinds/SystemProvider";
@@ -17,6 +20,7 @@ export function Marks({ unit, player, timeline }: { unit: Unit; player: Player; 
   const time = useTime();
   const { can } = useSystem();
   const { data, error } = timeline.marks;
+  const [exported, setExported] = useState<Bookmark | null>(null);
   return (
     <>
       {data?.items.length ? (
@@ -32,7 +36,12 @@ export function Marks({ unit, player, timeline }: { unit: Unit; player: Player; 
                     {till}
                   </span>{" "}
                   {m.note} <span className="sub">{m.by}</span>
-                </button>
+                </button>{" "}
+                {can("createExport") && (
+                  <button type="button" className="lk" onClick={() => setExported(m)}>
+                    {t("rail.export")}
+                  </button>
+                )}
               </li>
             );
           })}
@@ -41,8 +50,28 @@ export function Marks({ unit, player, timeline }: { unit: Unit; player: Player; 
         <p className="sub">{t(error ? "view.marks.denied" : "view.marks.empty")}</p>
       )}
       {can("createUnitBookmark") && !error && <NewMark unit={unit} player={player} />}
+      {exported && <MarkExport unit={unit} mark={exported} onClose={() => setExported(null)} />}
     </>
   );
+}
+
+/** Выгрузка отметки: отрезок — его границы, момент — немного до и после. */
+function MarkExport({ unit, mark, onClose }: { unit: Unit; mark: Bookmark; onClose: () => void }) {
+  const t = useT();
+  const time = useTime();
+  const pad = useReference().data?.limits.bookmarkPadSec;
+  if (pad === undefined) return null;
+  const { id, occurred, type, to, note } = mark;
+  const at = Date.parse(occurred);
+  const around = { from: at - pad * 1000, to: at + pad * 1000 };
+  const start: OrderStart = {
+    cameras: [{ uid: unit.uid }],
+    periods: [type === "span" && to ? { from: at, to: Date.parse(to) } : around],
+    bookmarkId: id,
+    comment: note,
+    origin: t("view.origin.mark", { note, at: time.short(at) }),
+  };
+  return <ExportDialog start={start} onClose={onClose} />;
 }
 
 function NewMark({ unit, player }: { unit: Unit; player: Player }) {

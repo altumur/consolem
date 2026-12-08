@@ -7,7 +7,7 @@ import { ButtonChevron } from "../../../ui/Chevron";
 import { Menu, type MenuEntry } from "../../../ui/Menu";
 import { toast } from "../../../ui/toasts";
 import { modeCurrentQuery, useLists } from "../queries";
-import { pagePlace } from "../page";
+import { pagePlace } from "../../../core/nav/rulesPage";
 import { TurnOnDialog } from "./TurnOnDialog";
 import { useModes } from "./useModes";
 

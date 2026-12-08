@@ -6,12 +6,16 @@ import { useNav } from "../../../core/nav/nav";
 import { EditSections, type EditSection } from "../../../form/EditSections";
 import type { FieldSchema } from "../../../form/schema";
 import { useSchemaSections } from "../../../form/schemaSections";
+import { UnitBadge } from "../../../form/UnitBadge";
+import { useSystem } from "../../../core/kinds/SystemProvider";
 import { CaptionEditor, captionsOf } from "../frame/CaptionEditor";
 import { FisheyeCircle } from "../frame/FisheyeCircle";
+import { LiveFrame, useTabPlayer } from "../frame/LiveFrame";
 import { MaskEditor, maskAreas } from "../frame/MaskEditor";
 import { ModeLine } from "../ModeLine";
 import { useCameraParts } from "../useChildren";
 import { withAfter } from "../withAfter";
+import { StreamPick } from "./StreamPick";
 import { useStreamsSection } from "./useStreamsSection";
 
 interface Props {
@@ -23,31 +27,44 @@ const NONE: Unit[] = [];
 /** Вкладка «Видео»: потоки, изображение, маска и надписи. */
 export function VidTab({ unit, schema }: Props) {
   const t = useT();
+  const { can } = useSystem();
   const go = useNav((s) => s.go);
   const draft = useDrafts((s) => s.drafts[unit.uid]);
   const parts = useCameraParts(unit.uid);
   const streams = parts?.streams ?? NONE;
   const streamsSection = useStreamsSection(unit, streams);
+  const player = useTabPlayer(unit.uid);
   const driver = useSchemaSections(unit, schema, "tab.camera.vid").map((s): EditSection =>
     s.id === "group.camera.panorama"
-      ? withAfter(s, <FisheyeCircle unit={unit} schema={schema} streams={streams} />)
+      ? withAfter(s, <FisheyeCircle unit={unit} schema={schema} streams={streams} player={player} />)
       : s,
   );
   if (!parts) return null;
-  const items = [streamsSection, ...driver];
+  const video = {
+    id: "video",
+    title: t("cam.vid.video"),
+    mark: <UnitBadge unit={unit} />,
+    body: (
+      <div className="cv-main">
+        <LiveFrame unit={unit} player={player} />
+        {streams.length > 0 && <StreamPick streams={streams} player={player} />}
+      </div>
+    ),
+  };
+  const items: EditSection[] = [...(can("startUnitLive") ? [video] : []), streamsSection, ...driver];
   if (schema.properties?.["privacyMasks"])
     items.push({
       id: "mask",
       title: t("cam.mask"),
       sum: t("cam.mask.sum", { n: maskAreas(shown(unit, draft, ["properties", "privacyMasks"])).length }),
-      body: <MaskEditor unit={unit} schema={schema} />,
+      body: <MaskEditor unit={unit} schema={schema} player={player} />,
     });
   if (schema.properties?.["overlayTexts"])
     items.push({
       id: "text",
       title: t("cam.text"),
       sum: t("cam.text.sum", { n: captionsOf(shown(unit, draft, ["properties", "overlayTexts"])).length }),
-      body: <CaptionEditor unit={unit} schema={schema} />,
+      body: <CaptionEditor unit={unit} schema={schema} player={player} />,
     });
   return (
     <>

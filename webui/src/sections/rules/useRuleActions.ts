@@ -13,10 +13,11 @@ import { scheduleDelete } from "../../core/deletion/deletion";
 import { useT } from "../../core/i18n/I18n";
 import { useProblemText } from "../../core/i18n/useProblemText";
 import { nav } from "../../core/nav/nav";
+import { rulesQuery } from "../../core/rules";
 import { toast } from "../../ui/toasts";
 import { modeOf, modeSet, type RuleMode } from "./model";
-import { rulesQuery, useAct } from "./queries";
-import { pageOption, pagePlace } from "./page";
+import { useAct } from "./queries";
+import { pageOption, pagePlace } from "../../core/nav/rulesPage";
 import { clearMarks } from "./view";
 
 const update = createAction<RulesUpdateRequest, RulesUpdateResult>((body) => updateRules(body));

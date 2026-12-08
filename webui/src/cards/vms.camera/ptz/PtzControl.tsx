@@ -13,7 +13,8 @@ import { toast } from "../../../ui/toasts";
 import { Joystick, LensButtons } from "./Joystick";
 import type { Move } from "./lease";
 import { Presets } from "./Presets";
-import { PtzFrame } from "./PtzFrame";
+import { LiveFrame, useTabPlayer } from "../frame/LiveFrame";
+import { PtzOverlay } from "./PtzOverlay";
 import { TourEditor } from "./TourEditor";
 import { TourList, useTours } from "./TourList";
 import { readPresets, type Tour } from "./tours";
@@ -31,6 +32,7 @@ interface Props {
 export function PtzControl({ unit, hasTours, tab, onTab }: Props) {
   const t = useT();
   const mover = useMove(unit.uid);
+  const player = useTabPlayer(unit.uid);
   const [speed, setSpeed] = useState(5);
   const [tour, setTour] = useState<Tour | null>(null);
   const off = unit.status?.link === "offline";
@@ -44,10 +46,9 @@ export function PtzControl({ unit, hasTours, tab, onTab }: Props) {
             <TestButton unit={unit} off={off} />
           </div>
           <div className="cb">
-            <PtzFrame mover={mover} speed={speed / 10} off={off} />
-            <p className="sub" style={{ marginBlockStart: 8 }}>
-              {t("cam.ptz.frameHint")}
-            </p>
+            <LiveFrame unit={unit} player={player}>
+              {!off && <PtzOverlay mover={mover} speed={speed / 10} />}
+            </LiveFrame>
           </div>
         </div>
         <aside className="card cv-side">

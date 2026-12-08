@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { added, groups, normal, painted, regroup } from "./edit";
-import { blankSchedule } from "./math";
+import { blankSchedule } from "../../../core/schedules";
 
 const plan = {
   ...blankSchedule("Ночь", new Date(2026, 0, 1)),

@@ -15,7 +15,7 @@ interface Replication {
 }
 interface Status {
   state?: string;
-  cameras?: Record<string, { state?: string }>;
+  cameras?: { cameraId: string; state?: string }[];
 }
 
 interface Props {
@@ -37,7 +37,7 @@ export function EdgeStorage({ unit, edge, rules, onOpen }: Props) {
   const pulls = replication.mode === "all" && !excluded;
   const names = useNames([edge.parentId, replication.archiveId].filter((x): x is string => typeof x === "string"));
   const to = names.get(replication.archiveId ?? "") ?? "—";
-  const state = (onRecorder ? status.cameras?.[unit.uid]?.state : undefined) ?? status.state;
+  const state = (onRecorder ? status.cameras?.find((c) => c.cameraId === unit.uid)?.state : undefined) ?? status.state;
   const mode = excluded
     ? t("rec.edge.excluded")
     : pulls

@@ -1,17 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { DayGroup } from "../../../core/api/gen/contract.schemas";
-import {
-  blankSchedule,
-  cut,
-  cycleDay,
-  daySpans,
-  groupRuleHits,
-  isActive,
-  nextDays,
-  resizeCycle,
-  scheduleError,
-  union,
-} from "./math";
+import { blankSchedule } from "../../../core/schedules";
+import { cut, cycleDay, daySpans, groupRuleHits, isActive, nextDays, resizeCycle, scheduleError, union } from "./math";
 
 const day = (text: string) => new Date(`${text}T12:00:00`);
 const base = blankSchedule("Рабочие дни", day("2026-12-08"));
