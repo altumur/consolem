@@ -27,7 +27,7 @@ const apply = async (page: Page) => {
   await page.getByRole("button", { name: "Далее" }).click();
   await page.getByRole("button", { name: /^Добавить \d+ устройств/ }).click();
   // Вопрос о предупреждениях плана
-  await page.getByRole("button", { name: /^Добавить \(\d+\)$/ }).click();
+  await page.getByRole("button", { name: /^Добавить \d+$/ }).click();
 };
 const byAddress = async (page: Page, ip: string) => {
   const form = wizard(page);
@@ -68,9 +68,10 @@ test("диапазон адресов; план переживает закры�
   await page.getByRole("button", { name: "Задать для отмеченных" }).click();
   await page.getByLabel("Первый ID").fill("9001");
   await page.getByLabel("Имя пользователя").fill("admin");
-  await page.getByLabel("Пароль").fill("pw");
-  await page.getByRole("button", { name: "Задать", exact: true }).click();
+  await page.getByLabel("Пароль", { exact: true }).fill("pw");
+  await page.getByRole("button", { name: "Задать 3 строкам" }).click();
   await page.getByRole("button", { name: "Добавить 3 устройства" }).click();
+  await page.getByRole("button", { name: "Добавить 3", exact: true }).click();
   await expect(page.getByText("Добавлено устройств: 3").first()).toBeVisible();
   const made = await units(stand.url, "q=10.77.0");
   expect(made.map((u) => u.properties["identifier"]).toSorted()).toEqual(["9001", "9002", "9003"]);
@@ -78,13 +79,22 @@ test("диапазон адресов; план переживает закры�
 
 test("отказ сервера остаётся в плане с причиной", async ({ page, openApp, stand }) => {
   await openApp(`#node=${DOMAIN}&tab=gen`);
-  const taken = (await units(stand.url, "kind=camera")).find((u) => u.properties["identifier"]);
   await openWizard(page, "По адресу");
   await byAddress(page, "10.78.0.1");
-  await wizard(page).getByLabel("ID", { exact: true }).fill(String(taken?.properties["identifier"]));
+  await wizard(page).getByLabel("ID", { exact: true }).fill("7801");
   await wizard(page).getByRole("button", { name: "В план", exact: true }).click();
+  // ID занимают, когда план уже проверен
+  await page.route(/\/units(\?|$)/, async (route) => {
+    const [camera] = await units(stand.url, "kind=camera&fields=identifier");
+    const { version } = (await (await fetch(`${stand.url}/units/${camera?.uid ?? ""}`)).json()) as { version: string };
+    const body = JSON.stringify({ properties: { identifier: "7801" } });
+    const headers = { "Content-Type": "application/json", "If-Match": `"${version}"` };
+    if (route.request().method() === "POST")
+      await fetch(`${stand.url}/units/${camera?.uid ?? ""}`, { method: "PATCH", headers, body });
+    await route.fallback();
+  });
   await apply(page);
-  await expect(page.getByText("Добавлено 0 · не добавлено 1")).toBeVisible();
+  await expect(page.getByText("Добавлено 0 · не добавлено 1").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Повторить неудачные (1)" })).toBeVisible();
 });
 
@@ -104,7 +114,7 @@ test("RTSP: потоки камеры и регистратор с канала�
   await form.getByRole("button", { name: "В план", exact: true }).click();
   await page.getByRole("button", { name: "Далее" }).click();
   await page.getByRole("button", { name: "Добавить 2 устройства" }).click();
-  const ask = page.getByRole("button", { name: "Добавить (2)" });
+  const ask = page.getByRole("button", { name: "Добавить 2", exact: true });
   await ask.click();
   await expect(page.getByText("Добавлено устройств: 2").first()).toBeVisible();
   const camera = (await units(stand.url, "kind=camera&q=" + encodeURIComponent("Двойной поток")))[0];
@@ -146,7 +156,7 @@ test("в папку кладут и новое, и то, что уже в сис
   await first.getByRole("checkbox").check();
   await page.getByRole("button", { name: "В план (1)" }).click();
   await page.getByRole("button", { name: "Далее" }).click();
-  await page.getByRole("button", { name: "Применить план" }).click();
+  await page.getByRole("button", { name: "Добавить 1 устройство" }).click();
   await expect(page.getByText("Положено в папку: 1")).toBeVisible();
   const found = await units(stand.url, `q=${encodeURIComponent(name)}`);
   expect(found.some((u) => u.folders?.includes(FOLDER))).toBe(true);
@@ -169,7 +179,7 @@ test("одно устройство — сразу в две папки", async 
   await expect(page.locator(".hd")).toContainText("Приоритетные");
   await put();
   await page.getByRole("button", { name: "Далее" }).click();
-  await page.getByRole("button", { name: "Применить план" }).click();
+  await page.getByRole("button", { name: /^Добавить \d+ устройств/ }).click();
   await expect(page.getByText("Положено в папку: 1")).toBeVisible();
   const [camera] = await units(stand.url, `q=${encodeURIComponent(NAME)}`);
   expect(camera?.folders).toEqual(expect.arrayContaining([FOLDER, OTHER]));

@@ -20,6 +20,7 @@ interface Props {
   free?: boolean;
   /** Enter берёт первое подходящее */
   first?: boolean;
+  autoFocus?: boolean;
   disabled?: boolean | undefined;
   invalid?: boolean;
   placeholder?: string | undefined;
@@ -88,6 +89,7 @@ export function Combo(props: Props) {
           className={className}
           autoComplete="off"
           spellCheck={false}
+          autoFocus={props.autoFocus}
           title={label}
           aria-invalid={invalid ? true : undefined}
           placeholder={placeholder || t("combo.type")}

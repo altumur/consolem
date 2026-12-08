@@ -52,7 +52,8 @@ export function ManualTab({ facts }: { facts: Facts }) {
     const first = hand.vendor === undefined ? withVendor(system, base, vendorsOf(system, kind)[0] ?? "") : base;
     return { ...first, ...hand };
   }
-  const serverId = (!camera && own) || facts.archiveServer(device.archive) || server || facts.firstServer;
+  const posted = !camera && !system.kinds.get(kind)?.implements?.includes("vms.acs/1");
+  const serverId = posted ? own : facts.archiveServer(device.archive) || server || facts.firstServer;
   const gbt = isGbt(system, device);
   const sips = useSipUsers(gbt);
 
@@ -95,7 +96,7 @@ export function ManualTab({ facts }: { facts: Facts }) {
       setShown(ALL);
       toast(reason);
     }
-    if (reason || !serverId) return;
+    if (reason || (!serverId && !posted)) return;
     const full = { ...device, config, template, send };
     const devices = range ? (range.ips ?? []).map((ip) => ({ ...full, ip, identifier: "" })) : [full];
     const n = push(devices.map((d) => ({ source: "hand", device: d, serverId, domainId: facts.domainId })));

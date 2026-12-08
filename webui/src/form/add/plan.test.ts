@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { UnitKind } from "../../core/api/gen/contract.schemas";
-import { bulkRows, NO_ARCHIVE, NO_BULK } from "./bulk";
+import { bulkRows, NO_BULK, NONE } from "./bulk";
 import { newDevice, type Device } from "./device";
 import { planIssues } from "./issues";
 import type { PlanRow } from "./store";
@@ -108,6 +108,8 @@ test("ошибки и предупреждения плана", () => {
     offline: new Set(["s2"]),
     schedules: new Set(),
     taken: new Set(["10.0.0.2:80"]),
+    ids: new Set(),
+    sips: [],
   });
   expect(Object.fromEntries([...found].map(([id, list]) => [id, list.map((i) => i.key)]))).toEqual({
     ok: [],
@@ -122,7 +124,7 @@ test("ошибки и предупреждения плана", () => {
 });
 
 describe("задать отмеченным", () => {
-  const world = { system, reaches: (s: string, a: string) => a === `${s}-a`, busy: new Set(["8"]) };
+  const world = { system, reaches: (s: string, a: string) => a === `${s}-a`, busy: new Set(["8"]), type: () => "" };
   test("адреса и ID идут по порядку, адрес найденного в сети не меняется", () => {
     const rows = [row("1"), { ...row("2"), source: "net" as const }, row("3")];
     const next = [...bulkRows(rows, { ...NO_BULK, firstIp: "10.5.0.9", firstId: "7" }, world).values()];
@@ -137,6 +139,6 @@ describe("задать отмеченным", () => {
     const device = (bulk: object) => bulkRows(rows, { ...NO_BULK, ...bulk }, world).get("1")?.device;
     expect(device({ archive: "s9-a" })).toMatchObject({ archive: "s1-a", record: "always" });
     expect(device({ server: "s2" })).toMatchObject({ archive: "", record: "none" });
-    expect(device({ archive: NO_ARCHIVE })).toMatchObject({ archive: "", record: "none" });
+    expect(device({ archive: NONE })).toMatchObject({ archive: "", record: "none" });
   });
 });

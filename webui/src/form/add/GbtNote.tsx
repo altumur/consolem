@@ -15,6 +15,8 @@ const EXAMPLE = "34020000001320000008@34020000002000000001";
 export interface SipUsers {
   state: "wait" | "failed" | "ready";
   list: readonly SipUser[];
+  /** Без плана */
+  known: readonly SipUser[];
 }
 /** Устройства GB/T28181 системы и плана. */
 export function useSipUsers(on: boolean): SipUsers {
@@ -33,7 +35,7 @@ export function useSipUsers(on: boolean): SipUsers {
       ? [{ name: t("add.gbt.planned", { name: d.name || d.ip.split("@")[0] || "" }), ip: d.ip, port: d.port, serverId }]
       : [],
   );
-  return { state: isError ? "failed" : on && isPending ? "wait" : "ready", list: [...known, ...planned] };
+  return { state: isError ? "failed" : on && isPending ? "wait" : "ready", list: [...known, ...planned], known };
 }
 
 interface Props {

@@ -5,9 +5,15 @@ import { openPlan, planSize, useAdd } from "../form/add/store";
 export function PlanCount() {
   const t = useT();
   const n = useAdd(planSize);
+  const some = useAdd((s) => s.rows.length > 0);
   if (!n) return null;
   return (
-    <button type="button" className="hd-plan" onClick={openPlan}>
+    <button
+      type="button"
+      className="hd-plan"
+      title={t(some ? "add.hdHintNew" : "add.hdHint", { n })}
+      onClick={openPlan}
+    >
       {t("add.inPlan", { n })}
     </button>
   );

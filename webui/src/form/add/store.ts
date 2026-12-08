@@ -22,6 +22,7 @@ export interface PlanRow {
 interface Added {
   uid: string;
   name: string;
+  address?: string;
 }
 interface State {
   open: boolean;
@@ -43,6 +44,10 @@ interface State {
   /** Заведённое раньше, что кладут в папку */
   links: readonly (Added & { kind: string; folder: string })[];
   added: readonly Added[];
+  /** Правила, которые сервер создал добавленному */
+  rules: readonly { id: string; name: string }[];
+  /** Сколько добавили в последний раз; null — ещё не добавляли */
+  lastDone: number | null;
   /** Вкладка «По адресу»: что введено */
   hand: Partial<Device>;
   /** Вкладка «Из файла» */
@@ -70,6 +75,8 @@ export const wizard = createStore<State>(() => ({
   rows: [],
   links: [],
   added: [],
+  rules: [],
+  lastDone: null,
   hand: {},
   file: null,
   edits: {},
@@ -157,9 +164,13 @@ export const fileKey = (domainId: string, d: Device) => `${domainId}|${addressOf
 export function settle(
   added: ReadonlyMap<string, Added>,
   failed: ReadonlyMap<string, { code: string; field?: string }>,
+  rules: State["rules"] = [],
 ) {
-  wizard.setState(({ rows, done }) => ({
+  wizard.setState(({ rows, done, lastDone }) => ({
     added: [...added.values()],
+    rules,
+    // Повтор прибавляет к добавленному раньше
+    lastDone: added.size + (rows.some((r) => r.failed && (added.has(r.id) || failed.has(r.id))) ? (lastDone ?? 0) : 0),
     done: {
       ...done,
       ...Object.fromEntries(
