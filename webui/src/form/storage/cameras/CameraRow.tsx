@@ -41,7 +41,16 @@ export function CameraRow({ line, table, onServer, rules, days, checked, onCheck
         />
       </Own>
       <td>
-        <span className="lan-name">{name}</span>
+        <span
+          className="lan-name"
+          role="link"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") onOpen();
+          }}
+        >
+          {name}
+        </span>
         <span className="lan-sub">
           {[unit.properties["ip"], unit.properties["model"]].map(str).filter(Boolean).join(" · ")}
         </span>

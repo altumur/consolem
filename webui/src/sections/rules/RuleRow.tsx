@@ -111,7 +111,11 @@ export function RuleRow({ rule, fires, now, q, title }: Props) {
           role="treeitem"
           aria-selected={current}
           title={title}
+          tabIndex={0}
           onClick={openRule}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && e.target === e.currentTarget) openRule();
+          }}
         >
           <span className="tw" />
           <span
@@ -161,12 +165,7 @@ export function RuleRow({ rule, fires, now, q, title }: Props) {
               <Menu
                 items={items}
                 button={
-                  <button
-                    type="button"
-                    className="n-menu"
-                    tabIndex={-1}
-                    aria-label={t("rules.actions", { name: rule.name })}
-                  >
+                  <button type="button" className="n-menu" aria-label={t("rules.actions", { name: rule.name })}>
                     <Icon name="ellipsis-vertical" size={16} />
                   </button>
                 }

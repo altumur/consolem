@@ -208,8 +208,11 @@ function More({ row, onMore }: { row: MoreRow; onMore: (row: MoreRow) => void })
     <div
       className="n n-more n-more-go"
       style={indent(row.level)}
-      onClick={() => {
-        onMore(row);
+      role="button"
+      tabIndex={0}
+      onClick={() => onMore(row)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") onMore(row);
       }}
     >
       <span className="tw" />

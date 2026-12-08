@@ -108,15 +108,23 @@ export function CamerasTable({ place, targets }: Props) {
               </th>
               {SORTS.map((by) => {
                 const on = sort.by === by;
+                const sortBy = () => setSort({ by, desc: on && !sort.desc });
                 return (
                   <th
                     key={by}
                     className={`lan-th lan-th-${by} ${on ? "on" : ""}`}
                     aria-sort={on ? (sort.desc ? "descending" : "ascending") : "none"}
                     title={by === "days" ? t("acam.daysHint") : undefined}
-                    onClick={() => setSort({ by, desc: on && !sort.desc })}
+                    onClick={sortBy}
                   >
-                    <span className="gtbl-th-txt">
+                    <span
+                      className="gtbl-th-txt"
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") sortBy();
+                      }}
+                    >
                       {t(`acam.col.${by}`)}
                       {on && (sort.desc ? " ↓" : " ↑")}
                     </span>

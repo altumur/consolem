@@ -35,7 +35,12 @@ function Row({ page, icon, label, count, tag, level = 0, pending, open, onToggle
       role="treeitem"
       aria-selected={current}
       {...(onToggle && { "aria-expanded": open })}
+      tabIndex={0}
       onClick={() => at.open(page)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") at.open(page);
+        if (onToggle && e.key === (open ? "ArrowLeft" : "ArrowRight")) onToggle();
+      }}
     >
       <span
         className="tw"

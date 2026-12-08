@@ -32,7 +32,7 @@ export function RulesAside() {
   return (
     <aside id="aside" data-chrome="">
       <Head rules={rules} now={now} fires={fires} />
-      <div className="tree" id="tree">
+      <div className="tree" id="tree" role="tree" aria-label={t("rail.automation")}>
         {filter === "all" && <SpecialRows q={q} />}
         {STARTS.map((start) => {
           const list = shown.filter((r) => r.start === start);
