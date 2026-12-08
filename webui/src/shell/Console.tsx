@@ -20,6 +20,7 @@ import { DetectorsPage } from "../tree/detectors/DetectorsPage";
 import { useDetectorScope } from "../tree/detectors/useDetectorScope";
 import { useSelectionShown } from "../tree/selection";
 import { Tree } from "../tree/Tree";
+import { LongSelects } from "../ui/LongSelect";
 import { Splitter } from "../ui/Splitter";
 import { Toasts } from "../ui/Toasts";
 import { DeleteToasts } from "./DeleteToasts";
@@ -115,6 +116,7 @@ export function Console() {
         return Background && <Background key={id} />;
       })}
       <ConnectionNotes />
+      <LongSelects />
       <Toasts>
         <DeleteToasts />
       </Toasts>

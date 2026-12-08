@@ -87,6 +87,18 @@ export function useOrder({ order, reference, onChange, onDone }: Options) {
     placeholderData: keepPreviousData,
     queryFn: async () => (await listUnits({ ids: uids.join(",") })).items,
   }).data;
+  const detectors = useQuery({
+    queryKey: ["export", "detectors", ...uids],
+    enabled: tab === "highlight" || order.detectorIds.length > 0,
+    placeholderData: keepPreviousData,
+    queryFn: () =>
+      Promise.all(
+        uids.map(async (camera) => ({
+          camera,
+          items: (await listUnits({ parentId: camera, implements: "vms.detector/1", limit: 100 })).items,
+        })),
+      ),
+  }).data;
   const [send] = useState(() => createAction<ExportCreate, Export>((body) => createExport(body)));
   const create = useMutation({
     mutationFn: (how: How) => {
@@ -128,6 +140,8 @@ export function useOrder({ order, reference, onChange, onDone }: Options) {
     grant,
     check,
     units: units ?? [],
+    /** Детекторы камер заказа; undefined — ещё не прочитаны */
+    detectors,
     frame: isFrame(order, reference),
     noName,
     errors,

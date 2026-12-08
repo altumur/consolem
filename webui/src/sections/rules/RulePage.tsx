@@ -1,13 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { putRule } from "../../core/api/gen/contract";
-import type { Rule, RuleContent, RuleWrite } from "../../core/api/gen/contract.schemas";
+import type { Rule, RuleContent, RuleVersion, RuleWrite } from "../../core/api/gen/contract.schemas";
 import { ifMatch } from "../../core/api/request";
 import { usePending } from "../../core/deletion/deletion";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { Button } from "../../ui/Button";
 import { ButtonChevron } from "../../ui/Chevron";
+import { Confirm } from "../../ui/Confirm";
 import { Menu } from "../../ui/Menu";
 import { toast } from "../../ui/toasts";
 import { RunDialog } from "./dialogs/RunDialog";
@@ -47,6 +48,7 @@ export function RulePage({ rule }: { rule: Rule }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [plan, setPlan] = useState(false);
   const [dialog, setDialog] = useState<"test" | "run" | null>(null);
+  const [restoring, setRestoring] = useState<RuleVersion | null>(null);
   const act = useAct();
   const { save, error, clearError } = useSave();
   // Правка ложится на свежее правило: чужие поля не теряются, а версия для сервера верна
@@ -66,6 +68,16 @@ export function RulePage({ rule }: { rule: Rule }) {
   const reset = () => {
     clearError();
     setDraft(null);
+  };
+  const restore = (v: RuleVersion) => {
+    const back = contentOf(v.rule);
+    if (JSON.stringify(back) === JSON.stringify(was)) {
+      toast(t("rules.history.same"));
+      return;
+    }
+    clearError();
+    setDraft({ base: rule, content: back, restored: v.number });
+    setPlan(true);
   };
   const undo = (saved: Rule, to: RuleContent) =>
     act(["rules"], () =>
@@ -164,17 +176,7 @@ export function RulePage({ rule }: { rule: Rule }) {
           </fieldset>
         )}
         {tab === "hist" && (
-          <HistoryTab
-            versions={versions.data ?? []}
-            onRestore={
-              editable
-                ? (v) => {
-                    setDraft({ base: rule, content: contentOf(v.rule), restored: v.number });
-                    setPlan(true);
-                  }
-                : null
-            }
-          />
+          <HistoryTab versions={versions.data ?? []} onRestore={editable ? (dirty ? setRestoring : restore) : null} />
         )}
       </div>
       {dirty && (
@@ -191,6 +193,17 @@ export function RulePage({ rule }: { rule: Rule }) {
       <LeaveGuard dirty={dirty} />
       {dialog === "test" && (
         <TestDialog ruleId={rule.id} content={content} fires={fires.data ?? []} onClose={() => setDialog(null)} />
+      )}
+      {restoring && (
+        <Confirm
+          title={t("rules.leave.title")}
+          action={t("rules.history.resetRestore")}
+          danger
+          onConfirm={() => restore(restoring)}
+          onClose={() => setRestoring(null)}
+        >
+          <p>{t("rules.leave.text")}</p>
+        </Confirm>
       )}
       {dialog === "run" && <RunDialog rule={rule} words={words} onClose={() => setDialog(null)} />}
     </>

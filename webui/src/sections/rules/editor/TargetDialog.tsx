@@ -41,7 +41,7 @@ export function TargetDialog({ target, kinds, words, fromEvent, onChange, onClos
   const [q, setQ] = useState("");
   const query = useDeferredValue(q.trim());
   const profile = AREA_PROFILE[from];
-  const found = useUnitsOf({ ...(profile ? { implements: [profile] } : { kinds }), q: query });
+  const { units: found, more } = useUnitsOf({ ...(profile ? { implements: [profile] } : { kinds }), q: query });
   const hasArea = value.include.some((i) => i.area);
   const name = (uid: string) => names.get(uid) ?? words.unit(uid);
 
@@ -157,6 +157,7 @@ export function TargetDialog({ target, kinds, words, fromEvent, onChange, onClos
           </label>
         ))}
         {!found.length && <p className="sub">{t("common.nothing")}</p>}
+        {more && <p className="sub">{t("list.notAll")}</p>}
       </div>
     </Dialog>
   );

@@ -5,7 +5,16 @@ import { useT } from "../../../core/i18n/I18n";
 import { useText } from "../../../core/i18n/useText";
 import { referenceQuery } from "../../../core/kinds/queries";
 import { useSystem } from "../../../core/kinds/SystemProvider";
-import { actionOptions, eventOptions, newControl, newSystemStep, newTrigger, newUnitStep, systemKey } from "../catalog";
+import {
+  actionOptions,
+  eventOptions,
+  firstEvent,
+  newControl,
+  newSystemStep,
+  newTrigger,
+  newUnitStep,
+  systemKey,
+} from "../catalog";
 import { DEPTH_MAX, isControl, isUnitStep } from "../model";
 import { useWord, type RuleWords } from "../words";
 import { GroupedSelect } from "./GroupedSelect";
@@ -25,7 +34,7 @@ export function useStepOptions(content: RuleContent, depth: number): StepOption[
   const reference = useQuery(referenceQuery).data;
   const { triggers } = content;
   return useMemo(() => {
-    const event = eventOptions(kinds)[0];
+    const event = firstEvent(eventOptions(kinds));
     const system = (reference?.ruleActions ?? []).map((a): StepOption => ({
       id: `s:${systemKey(a)}`,
       label: word(`rules.do.${systemKey(a)}`, systemKey(a)),
@@ -36,7 +45,7 @@ export function useStepOptions(content: RuleContent, depth: number): StepOption[
       id: `u:${o.id}`,
       label: o.labels.map(text).join(" / "),
       group: text(o.group),
-      make: () => newUnitStep(o, triggers),
+      make: () => newUnitStep(o, triggers, kinds),
     }));
     const controls = (reference?.ruleControls ?? [])
       .filter((c) => !c.branches.length || (depth < DEPTH_MAX && (c.control !== "waitEvent" || event)))

@@ -102,3 +102,24 @@ test("готовый экспорт виден из другого раздел�
   await page.locator("#tst").getByRole("button", { name: "Показать" }).click();
   await expect(page.getByRole("heading", { name: /видео MKV/ })).toBeVisible();
 });
+
+test("убрали камеру — её детекторов в заказе нет", async ({ page, openApp }) => {
+  await openApp();
+  await order(page, 3);
+  await page.getByRole("tab", { name: "Выделение" }).click();
+  await page.getByRole("button", { name: "Выбрать детекторы" }).click();
+  await page.locator(".exp-ti input").first().check();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Выбрано: 1" })).toBeVisible();
+  const of = page.locator(".exp-tg");
+  await page.getByRole("button", { name: "Выбрано: 1" }).click();
+  const camera = await of.first().innerText();
+  await page.keyboard.press("Escape");
+  await page.getByRole("tab", { name: "Основное" }).click();
+  await page
+    .locator(".exp-cam", { hasText: camera.trim() })
+    .getByRole("button", { name: /^Убрать/ })
+    .click();
+  await page.getByRole("tab", { name: "Выделение" }).click();
+  await expect(page.getByRole("button", { name: "Выбрать детекторы" })).toBeVisible();
+});

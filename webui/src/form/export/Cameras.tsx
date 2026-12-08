@@ -17,12 +17,19 @@ import { useSettled, type Ordering } from "./useOrder";
 export function Cameras({ ordering, onLeave }: { ordering: Ordering; onLeave?: (() => void) | undefined }) {
   const t = useT();
   const go = useNav((s) => s.go);
-  const { order, set, units, grant, errorsAt, reference } = ordering;
-  const { cameras, live } = order;
+  const { order, set, units, detectors, grant, errorsAt, reference } = ordering;
+  const { cameras, live, detectorIds } = order;
   const nameOf = (uid: string) => units.find((u) => u.uid === uid)?.name ?? uid;
   const max = reference.limits.maxCameras;
+  const remove = (uid: string) => {
+    const own = detectors?.find((d) => d.camera === uid)?.items.map((d) => d.uid) ?? [];
+    set({
+      cameras: cameras.filter((c) => c.uid !== uid),
+      detectorIds: detectorIds.filter((id) => !own.includes(id)),
+    });
+  };
   const toggle = (uid: string, on: boolean) => {
-    if (!on) set({ cameras: cameras.filter((c) => c.uid !== uid) });
+    if (!on) remove(uid);
     else if (cameras.length >= max) toast(t("exp.atMost", { n: max }));
     else set({ cameras: [...cameras, { uid }] });
   };
@@ -54,13 +61,7 @@ export function Cameras({ ordering, onLeave }: { ordering: Ordering; onLeave?: (
               </button>
               {denied && <span className="pf-st bad">{t(live ? "exp.noLive" : "exp.noRight")}</span>}
               {!live && (
-                <Button
-                  small
-                  aria-label={`${t("exp.remove")} ${nameOf(uid)}`}
-                  onClick={() => {
-                    toggle(uid, false);
-                  }}
-                >
+                <Button small aria-label={`${t("exp.remove")} ${nameOf(uid)}`} onClick={() => remove(uid)}>
                   <Icon name="x" />
                 </Button>
               )}
@@ -107,18 +108,11 @@ function Picker({ chosen, onToggle }: { chosen: string[]; onToggle: (uid: string
   const { data } = useQuery({
     queryKey: ["export", "pick", q, domainId],
     placeholderData: keepPreviousData,
-    queryFn: async () => {
-      const found = await listUnits({
-        implements: "vms.camera/1",
-        limit: 200,
-        ...(q && { q }),
-        ...(domainId && { domainId }),
-      });
-      return found.items;
-    },
+    queryFn: () =>
+      listUnits({ implements: "vms.camera/1", limit: 200, ...(q && { q }), ...(domainId && { domainId }) }),
   });
   const groups = new Map<string, Unit[]>();
-  for (const unit of data ?? [])
+  for (const unit of data?.items ?? [])
     for (const id of by === "servers" ? serverOf(unit) : foldersOf(unit))
       groups.set(id, [...(groups.get(id) ?? []), unit]);
   const names = useNames([...groups.keys()].filter(Boolean));
@@ -178,6 +172,11 @@ function Picker({ chosen, onToggle }: { chosen: string[]; onToggle: (uid: string
             ))}
           </div>
         ))}
+        {data?.nextCursor !== undefined && (
+          <p className="sub" style={{ padding: 12 }}>
+            {t("list.notAll")}
+          </p>
+        )}
         {!groups.size && (
           <p className="sub" style={{ padding: 12 }}>
             {t(data ? "common.nothing" : "common.loading")}
