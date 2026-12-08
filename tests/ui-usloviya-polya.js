@@ -232,8 +232,8 @@ UiCheck(async ({ ok, until }) => {
   closeBulkModal();
   ok(evSample({ ft: "range" }, { min: 20, max: 80, outside: true }) === 81 && evSample({ ft: "range" }, { min: 80 }) === 80, "выход из диапазона — значение за границей");
   ok(evSample({ ft: "range", sch: { type: "integer" } }, { min: 18, max: 19 }) === 19 && evSample({ ft: "range", sch: { type: "number" } }, { min: 18, max: 19 }) === 18.5, "середина у целого поля — целое число");
-  // Ссылка на объект (x-ref) и дата (format) — не свободный текст
-  ok(evFt({ type: "string", "x-ref": { kinds: ["archive"] } }) === "" && evFt({ type: "string", format: "date-time" }) === "" && evFt({ type: "string" }) === "text", "x-ref и date-time — не текст");
+  // Ссылка на объект (x-ref: выбор объекта, с прототипа 146 — «ref») и дата (format) — не свободный текст
+  ok(["", "ref"].includes(evFt({ type: "string", "x-ref": { kinds: ["archive"] } })) && evFt({ type: "string", format: "date-time" }) === "" && evFt({ type: "string" }) === "text", "x-ref и date-time — не текст");
   const repl = TRIGGER_KINDS.find((k) => k.match.some((m) => m.sch && (m.sch["x-ref"] || m.sch.format)));
   ok(!repl || !repl.match.some((m) => m.ft === "text" && (m.sch["x-ref"] || m.sch.format)), "у событий с uid и датой нет поля текста: " + (repl ? repl.kind : "нет таких"));
   // Слова поиска — только значения полей, без подписей («С», «По»)
