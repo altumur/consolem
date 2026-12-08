@@ -108,13 +108,15 @@ interface SwitchProps {
   short?: string | undefined;
   on: boolean;
   help?: string | undefined;
+  /** Подпись у правого края, как у остальных полей */
+  apart?: boolean;
   disabled: boolean;
   onChange: (on: boolean) => void;
 }
-export function SwitchRow({ label, short, on, help, disabled, onChange }: SwitchProps) {
+export function SwitchRow({ label, short, on, help, apart = false, disabled, onChange }: SwitchProps) {
   const id = useId();
   return (
-    <div className={disabled ? "dw-f dw-arc-f dis" : "dw-f dw-arc-f"}>
+    <div className={["dw-f", !apart && "dw-arc-f", disabled && "dis"].filter(Boolean).join(" ")}>
       <label className="dw-swl">
         <Switch on={on} labelId={id} disabled={disabled} onChange={() => onChange(!on)} />
         {short}
@@ -131,11 +133,14 @@ interface SegProps<T extends string> {
   label: string;
   value: T;
   options: readonly (readonly [T, string])[];
-  help?: string;
+  help?: string | undefined;
   disabled: boolean;
   onChange: (value: T) => void;
+  /** Между выбором и пояснением */
+  children?: ReactNode;
 }
-export function SegRow<T extends string>({ label, value, options, help, disabled, onChange }: SegProps<T>) {
+export function SegRow<T extends string>(props: SegProps<T>) {
+  const { label, value, options, help, disabled, onChange, children } = props;
   const id = useId();
   return (
     <div className="dw-f" role="group" aria-labelledby={id}>
@@ -154,6 +159,7 @@ export function SegRow<T extends string>({ label, value, options, help, disabled
           </button>
         ))}
       </span>
+      {children}
       {help && <Help>{help}</Help>}
     </div>
   );
@@ -203,13 +209,13 @@ export function sizeOf(value: unknown): Size {
   return { min: isPair(min) ? min : [0, 0], max: isPair(max) ? max : [1, 1] };
 }
 /** Меньшее не выше большего: вторая граница идёт за первой. */
-function withSize(size: Size, part: "min" | "max", next: readonly [number, number]): Size {
+export function withSize(size: Size, part: "min" | "max", next: readonly [number, number]): Size {
   return part === "min"
     ? { min: next, max: [Math.max(size.max[0], next[0]), Math.max(size.max[1], next[1])] }
     : { max: next, min: [Math.min(size.min[0], next[0]), Math.min(size.min[1], next[1])] };
 }
 export const isWhole = ({ min, max }: Size) => min.every((v) => v === 0) && max.every((v) => v === 1);
-const percent = (share: number) => Math.round(share * 1000) / 10;
+export const percent = (share: number) => Math.round(share * 1000) / 10;
 
 /** «Не меньше» и «Не больше» в процентах кадра. */
 export function SizeRows({ size, disabled, onChange }: { size: Size; disabled: boolean; onChange: (s: Size) => void }) {

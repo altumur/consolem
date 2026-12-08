@@ -722,6 +722,8 @@
       const eventBad = (t, field) => {
         // Диапазон {min, max} в match (с 0.45.0) — по признаку matchRange в reference.ruleFeatures (с 0.58.0)
         if (Object.values(t.match || {}).some(isRange) && !(ref.ruleFeatures || []).includes("matchRange")) return bad(field, "rule.featureNotDeclared", { feature: "matchRange" });
+        // «Вне диапазона» {min, max, outside: true} (с 0.71.0) — по признаку matchOutside
+        if (Object.values(t.match || {}).some((v) => isRange(v) && "outside" in v) && !(ref.ruleFeatures || []).includes("matchOutside")) return bad(field, "rule.featureNotDeclared", { feature: "matchOutside" });
         if (t.source !== "unit") return (ref.ruleTriggers || TRIGGERS).some((k) => k.source === t.source && k.kind === t.kind) ? targetBad(t.target, field) : bad(field, "trigger.notDeclared", { source: t.source });
         const named = t.kinds || [];
         const stray = named.find((k) => !evDesc(k, t.event));
@@ -1055,9 +1057,10 @@
       return String(text || "").replace(/\{([^{}]+)\}/g, (m, k) => (k in v ? v[k] : m));
     }
     // Уточнение события match (RuleTrigger.match): значение — равенство по типу или диапазон {min, max} (с 0.45.0, пункт D4):
-    // граница включена, любая необязательна; диапазон сравнивают только с числом
-    const isRange = (v) => !!v && typeof v === "object" && !Array.isArray(v) && ("min" in v || "max" in v) && Object.keys(v).every((k) => k === "min" || k === "max");
-    const same = (want, have) => (isRange(want) ? typeof have === "number" && (want.min == null || have >= want.min) && (want.max == null || have <= want.max) : JSON.stringify(have) === JSON.stringify(want));
+    // граница включена, любая необязательна; диапазон сравнивают только с числом. С 0.71.0 ключ outside: true — число вне [min, max]
+    // (граница — внутри, не «вне»); у диапазона без outside смысл прежний
+    const isRange = (v) => !!v && typeof v === "object" && !Array.isArray(v) && ("min" in v || "max" in v || "outside" in v) && Object.keys(v).every((k) => k === "min" || k === "max" || k === "outside");
+    const same = (want, have) => (isRange(want) ? typeof have === "number" && ((want.min == null || have >= want.min) && (want.max == null || have <= want.max)) !== (want.outside === true) : JSON.stringify(have) === JSON.stringify(want));
     // Событие подходит правилу: код события и объект
     const hears = (t, event, id) => t.source === "unit" && t.event === event && covers(t.target, id, trigKinds(t));
 

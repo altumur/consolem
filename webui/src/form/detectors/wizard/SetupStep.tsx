@@ -5,19 +5,22 @@ import { useT } from "../../../core/i18n/I18n";
 import { useText } from "../../../core/i18n/useText";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
+import { WidthGrip } from "../../../ui/WidthGrip";
 import { solve } from "../../schema";
-import { Conditions, IndoorCount } from "../Conditions";
+import { Conditions } from "../Conditions";
 import { familyOf, type Settings } from "../family";
 import { FineSection } from "../FineSection";
 import { ArchiveSection, ClassSection, SizeSection } from "../sections";
-import { MetaSections } from "../MetaSections";
-import { detectorShapes } from "../shapes";
-import { useFrame } from "../useFrame";
-import { ZoneFrame } from "../ZoneFrame";
-import { ZoneSection } from "../ZoneSection";
-import { copyTargets, copyZones, editWizard, putField, type WizardDraft } from "./draft";
+import { CameraZones, type Look } from "./CameraZones";
+import { useColumns } from "./columns";
+import { editWizard, putField, type WizardDraft } from "./draft";
 import { needsLine, type Choice } from "./plan";
 import type { WizardPlan } from "./usePlan";
+import { zoneOf, zoneText } from "./zone";
+
+// Границы столбцов и меньше чего свойства не станут
+const GAPS = 24;
+const PROPS_MIN = 280;
 
 interface Props {
   draft: WizardDraft;
@@ -29,6 +32,8 @@ export function SetupStep({ draft, plan: { fit, choice, schema }, onNext }: Prop
   const t = useT();
   const text = useText();
   const [picked, setPicked] = useState<string | null>(null);
+  const [look, setLook] = useState<Look>({ frozen: false, hidden: false });
+  const { columns, put, style } = useColumns();
   const camera = fit.find((c) => c.uid === picked) ?? fit[0];
   if (!choice || !camera) return null;
   const values = { ...choice.values, ...draft.values, ...draft.zones[camera.uid]?.values };
@@ -52,7 +57,7 @@ export function SetupStep({ draft, plan: { fit, choice, schema }, onNext }: Prop
   const done = (c: Unit) => draft.zones[c.uid] !== undefined && !needsLine(choice, draft.zones[c.uid]);
   return (
     <section className="cp-col">
-      <div className="dc-z dc-z3 dw">
+      <div className="dc-z dc-z3" style={style}>
         <div className="dc-z-list">
           <div className="dc-z-cnt">{t("det.wz.set", { n: fit.filter(done).length, total: fit.length })}</div>
           {fit.map((c) => (
@@ -67,7 +72,13 @@ export function SetupStep({ draft, plan: { fit, choice, schema }, onNext }: Prop
             />
           ))}
         </div>
-        <span />
+        <WidthGrip
+          label={t("det.wz.listWidth")}
+          title={t("det.wz.gripHint", { what: t("det.wz.listWidth") })}
+          min={160}
+          max={(total) => Math.min(420, total - 240 - GAPS - PROPS_MIN)}
+          onWidth={(px) => put("l", px)}
+        />
         <CameraZones
           key={camera.uid}
           camera={camera}
@@ -75,10 +86,18 @@ export function SetupStep({ draft, plan: { fit, choice, schema }, onNext }: Prop
           draft={draft}
           settings={settings}
           all={fit}
+          look={look}
+          onLook={setLook}
           onPick={setPicked}
           onNext={onNext}
         />
-        <span />
+        <WidthGrip
+          label={t("det.wz.frameWidth")}
+          title={t("det.wz.gripHint", { what: t("det.wz.frameWidth") })}
+          min={240}
+          max={(total) => total - (columns.l ?? 220) - GAPS - PROPS_MIN}
+          onWidth={(px) => put("v", px)}
+        />
         <Properties choice={choice} draft={draft} settings={settings} total={fit.length} />
       </div>
     </section>
@@ -94,16 +113,20 @@ interface RowProps {
   onPick: () => void;
 }
 function CameraRow({ camera, choice, draft, on, done, onPick }: RowProps) {
+  const t = useT();
   const copied = draft.zones[camera.uid]?.from !== undefined;
   return (
     <button type="button" className={on ? "dc-z-row on" : "dc-z-row"} aria-current={on} onClick={onPick}>
-      <span className={["dc-z-mark", done && "on", done && copied && "copy"].filter(Boolean).join(" ")}>
-        {done && <Icon name="check" />}
+      <span
+        className={["dc-z-mark", done && "on", done && copied && "copy"].filter(Boolean).join(" ")}
+        {...(done && { title: t(copied ? "det.wz.zoneCopied" : "det.wz.zoneDrawn") })}
+      >
+        {done && <Icon name="check" size={11} />}
       </span>
       <span className="dc-z-t">
         <b>{camera.name}</b>
         <small>
-          <ZoneText camera={camera.uid} choice={choice} draft={draft} />
+          {choice.name} · <ZoneText camera={camera.uid} choice={choice} draft={draft} />
         </small>
       </span>
     </button>
@@ -117,75 +140,23 @@ export function ZoneText({ camera, choice, draft }: { camera: string; choice: Ch
   if (needsLine(choice, drawn))
     return (
       <span className="dl-warn">
-        <Icon name="triangle-alert" /> {t("cam.det.noLine")}
+        <Icon name="triangle-alert" size={11} /> {t("det.wz.noLineYet")}
       </span>
     );
-  const line = choice.values["detectorKind"] === "linecross";
-  const what = t(line ? "cam.det.line" : drawn?.values["zone"] ? "cam.det.area" : "cam.det.whole");
+  const what = zoneText(zoneOf(drawn?.values["zone"]), t);
   return [what, drawn?.from !== undefined && t("det.wz.copy")].filter(Boolean).join(" · ");
 }
 
-interface ZonesProps {
-  camera: Unit;
-  choice: Choice;
-  draft: WizardDraft;
-  settings: Settings;
-  all: readonly Unit[];
-  onPick: (uid: string) => void;
-  onNext: () => void;
-}
-function CameraZones({ camera, choice, draft, settings, all, onPick, onNext }: ZonesProps) {
-  const t = useT();
-  const { family } = settings;
-  const drawn = draft.zones[camera.uid];
-  const none = family === "meta" || !settings.has("zone");
-  const own = none ? { shapes: [], draws: [] } : detectorShapes(settings, t);
-  // Встали на камеру без зоны — рисовать можно сразу
-  const first = own.draws.find((d) => d.key === "line") ?? own.draws[0];
-  const frame = useFrame(own.shapes, own.draws, drawn || !first ? null : first.key);
-  const uids = all.map((c) => c.uid);
-  const others = copyTargets(draft, camera.uid, uids).length;
-  const after = all.slice(all.indexOf(camera) + 1);
-  const next = after.find((c) => !draft.zones[c.uid]) ?? after[0];
-  return (
-    <div className="dc-z-main">
-      <div className="dc-z-head">
-        <b>{camera.name}</b> · {choice.name}
-      </div>
-      <ZoneFrame camera={camera} frame={frame} locked={false} />
-      {!none && (
-        <p className="sub">
-          {t(frame.draw ? (frame.draw.tool === "line" ? "det.hint.line" : "det.hint.in") : "det.hint.any")}
-        </p>
-      )}
-      {none ? (
-        <p className="sub">{t("det.hint.other")}</p>
-      ) : (
-        <ZoneSection settings={settings} frame={frame} shapes={own.shapes} />
-      )}
-      <div className="dc-z-acts">
-        <span className="tfoot-gap" />
-        {others > 0 && (
-          <Button
-            small
-            onClick={() => {
-              editWizard((d) => copyZones(d, camera, uids));
-              onNext();
-            }}
-          >
-            {t("det.wz.copyTo", { n: others })}
-          </Button>
-        )}
-        {next && (
-          <Button small primary={drawn !== undefined} onClick={() => onPick(next.uid)}>
-            {t(drawn ? "det.wz.nextCamera" : "det.wz.skipCamera")}
-          </Button>
-        )}
-      </div>
-      {others > 0 && <p className="sub dc-note">{t("det.wz.copyAbout")}</p>}
-    </div>
-  );
-}
+// Остальные виды настраивают в окне готового детектора
+const SET_HERE: ReadonlySet<string> = new Set([
+  "motion",
+  "tracker",
+  "neural",
+  "linecross",
+  "lpr",
+  "crowd",
+  "abandoned",
+]);
 
 interface PropertiesProps {
   choice: Choice;
@@ -203,27 +174,25 @@ function Properties({ choice, draft, settings, total }: PropertiesProps) {
         <h4>{t("det.wz.props", { name: choice.name })}</h4>
         <p className="sub">{t("det.wz.propsAbout", { n: total })}</p>
       </section>
-      {family === "other" ? (
-        <section className="dw-sec">
-          <p className="sub">{t("det.wz.propsLater")}</p>
-        </section>
-      ) : (
+      {SET_HERE.has(family) || settings.builtin ? (
         <>
-          {family === "meta" && <MetaSections settings={settings} />}
-          {family === "visitors" && <IndoorCount settings={settings} />}
           <ClassSection settings={settings} />
           <SizeSection settings={settings} />
           <Conditions settings={settings} />
           <ArchiveSection settings={settings} />
           <FineSection settings={settings} frame={null} title={t("det.fine", { type: choice.name })} />
+          <div className="dc-set-ft">
+            <Button small disabled={!changed} onClick={() => editWizard(() => ({ values: {} }))}>
+              {t("det.wz.defaults")}
+            </Button>
+            {changed > 0 && <span className="sub">{t("det.wz.changed", { n: changed })}</span>}
+          </div>
         </>
+      ) : (
+        <section className="dw-sec">
+          <p className="sub">{t("det.wz.propsLater")}</p>
+        </section>
       )}
-      <div className="dc-set-ft">
-        <Button small disabled={!changed} onClick={() => editWizard(() => ({ values: {} }))}>
-          {t("det.wz.defaults")}
-        </Button>
-        {changed > 0 && <span className="sub">{t("det.wz.changed", { n: changed })}</span>}
-      </div>
     </div>
   );
 }

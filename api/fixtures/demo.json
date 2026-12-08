@@ -1630,7 +1630,6 @@
             "string",
             "null"
            ],
-           "format": "uuid",
            "description": "Сервер уже заведён (в домене или нераспределённый)"
           },
           "domainId": {
@@ -1638,7 +1637,6 @@
             "string",
             "null"
            ],
-           "format": "uuid",
            "description": "Домен, в котором сервер уже состоит"
           }
          },
@@ -2548,7 +2546,40 @@
          }
         }
        }
-      }
+      },
+      "allOf": [
+       {
+        "if": {
+         "properties": {
+          "metric": {
+           "const": "disk"
+          }
+         },
+         "required": [
+          "metric"
+         ]
+        },
+        "then": {
+         "properties": {
+          "disk": {
+           "type": "string",
+           "maxLength": 260,
+           "examples": [
+            "C:\\",
+            "D:\\",
+            "/var/archive"
+           ],
+           "x-label": {
+            "key": "field.event.load.high.disk",
+            "text": "Диск",
+            "lang": "ru"
+           },
+           "description": "Диск или папка, на которой растёт нагрузка. Есть только у метрики «диск» (if/then в params). Нет поля в правиле — любой диск"
+          }
+         }
+        }
+       }
+      ]
      },
      "right": {
       "level": "view"
@@ -2595,7 +2626,8 @@
          "text": "Расписание",
          "lang": "ru"
         },
-        "description": "uid расписания (GET /schedules). Нет поля в правиле — любое расписание. Правило с match.scheduleId слышит событие только с таким же значением"
+        "description": "uid расписания (GET /schedules). Нет поля в правиле — любое расписание. Правило с match.scheduleId слышит событие только с таким же значением",
+        "x-ui-widget": "schedule"
        }
       }
      },
@@ -2775,7 +2807,7 @@
        },
        "path": {
         "type": "string",
-        "description": "archive.local, с профиля vms.volume/1 1.4: папка на диске сервера, которую назвал человек. Сервер ищет тома только в ней и в её подпапках: файл .afs — по его папке, папку объектного хранилища — по ней самой, раздел SolidStore — по корню диска (D:\\). Нет поля — ищет на всех дисках сервера, как раньше"
+        "description": "archive.local, с профиля vms.volume/1 1.4: папка на диске сервера, которую назвал человек. Сервер ищет тома только в ней и в её подпапках: файл .afs — по его папке, папку объектного хранилища — по ней самой, раздел SolidStore — по корню диска (D:\\ на Windows, / на Linux). Запись пути — как у ОС сервера: на Windows буква диска (D:\\Axxon или D:/Axxon), регистр не важен; на Linux путь начинается с /, регистр важен (/mnt/Axxon и /mnt/axxon — разные папки). Нет поля — ищет на всех дисках сервера, как раньше"
        },
        "disk": {
         "type": "string",
@@ -2897,7 +2929,6 @@
       "properties": {
        "sourceId": {
         "type": "string",
-        "format": "uuid",
         "x-label": {
          "key": "field.archive.replicateFrom.sourceId",
          "text": "Откуда забрать",
@@ -2916,7 +2947,6 @@
         "maxItems": 64,
         "items": {
          "type": "string",
-         "format": "uuid",
          "x-ref": {
           "implements": [
            "vms.camera/1"
@@ -3029,7 +3059,6 @@
       "properties": {
        "sourceId": {
         "type": "string",
-        "format": "uuid",
         "x-label": {
          "key": "field.archive.replication.sourceId",
          "text": "Откуда",
@@ -3080,7 +3109,6 @@
       "properties": {
        "sourceId": {
         "type": "string",
-        "format": "uuid",
         "x-label": {
          "key": "field.archive.replication.sourceId",
          "text": "Откуда",
@@ -3131,7 +3159,6 @@
       "properties": {
        "sourceId": {
         "type": "string",
-        "format": "uuid",
         "x-label": {
          "key": "field.archive.replication.sourceId",
          "text": "Откуда",
@@ -3701,7 +3728,8 @@
         }
        }
       }
-     }
+     },
+     "description": "Подпапки папки NAS. Отказы: NAS не ответил — 503 UPSTREAM_UNAVAILABLE; NAS не принял учётную запись — 422 VALIDATION_FAILED, field: /params/login (нет такой учётной записи) или /params/password (пароль не подошёл); NAS не говорит, что именно не подошло, — field: /params/password. 401 не годится: консоль примет его за конец своей сессии"
     },
     {
      "id": "replicateFrom",
@@ -3721,7 +3749,6 @@
       "properties": {
        "sourceId": {
         "type": "string",
-        "format": "uuid",
         "x-label": {
          "key": "field.archive.replicateFrom.sourceId",
          "text": "Откуда забрать",
@@ -3740,7 +3767,6 @@
         "maxItems": 64,
         "items": {
          "type": "string",
-         "format": "uuid",
          "x-ref": {
           "implements": [
            "vms.camera/1"
@@ -3853,7 +3879,6 @@
       "properties": {
        "sourceId": {
         "type": "string",
-        "format": "uuid",
         "x-label": {
          "key": "field.archive.replication.sourceId",
          "text": "Откуда",
@@ -3904,7 +3929,6 @@
       "properties": {
        "sourceId": {
         "type": "string",
-        "format": "uuid",
         "x-label": {
          "key": "field.archive.replication.sourceId",
          "text": "Откуда",
@@ -3955,7 +3979,6 @@
       "properties": {
        "sourceId": {
         "type": "string",
-        "format": "uuid",
         "x-label": {
          "key": "field.archive.replication.sourceId",
          "text": "Откуда",
@@ -4363,7 +4386,6 @@
       "properties": {
        "sourceId": {
         "type": "string",
-        "format": "uuid",
         "x-label": {
          "key": "field.archive.replicateFrom.sourceId",
          "text": "Откуда забрать",
@@ -4382,7 +4404,6 @@
         "maxItems": 64,
         "items": {
          "type": "string",
-         "format": "uuid",
          "x-ref": {
           "implements": [
            "vms.camera/1"
@@ -4495,7 +4516,6 @@
       "properties": {
        "sourceId": {
         "type": "string",
-        "format": "uuid",
         "x-label": {
          "key": "field.archive.replication.sourceId",
          "text": "Откуда",
@@ -4546,7 +4566,6 @@
       "properties": {
        "sourceId": {
         "type": "string",
-        "format": "uuid",
         "x-label": {
          "key": "field.archive.replication.sourceId",
          "text": "Откуда",
@@ -4597,7 +4616,6 @@
       "properties": {
        "sourceId": {
         "type": "string",
-        "format": "uuid",
         "x-label": {
          "key": "field.archive.replication.sourceId",
          "text": "Откуда",
@@ -5631,7 +5649,6 @@
        "string",
        "null"
       ],
-      "format": "uuid",
       "x-ref": {
        "implements": [
         "vms.archive/1"
@@ -5662,7 +5679,6 @@
        "string",
        "null"
       ],
-      "format": "uuid",
       "description": "Основное хранилище записи",
       "x-ref": {
        "implements": [
@@ -5681,7 +5697,6 @@
        "string",
        "null"
       ],
-      "format": "uuid",
       "description": "Какой микрофон пишется в архив: id записи mic этой камеры. null — первый микрофон",
       "x-ref": {
        "kinds": [
@@ -5785,7 +5800,6 @@
        "properties": {
         "archiveId": {
          "type": "string",
-         "format": "uuid",
          "x-ref": {
           "implements": [
            "vms.archive/1"
@@ -5839,7 +5853,6 @@
           "string",
           "null"
          ],
-         "format": "uuid",
          "description": "Откуда забирает режим replica: null — встроенное хранилище камеры (у камеры w2c — её карта), иначе archiveId другого архива этой камеры, вид с replicaSource. С встроенного — только основной поток: другой — 422 NOT_SUPPORTED, field: stream. Из архива — только его поток: другой — 422 VALIDATION_FAILED, field: stream. Нет источника, архив забирает у самого себя, цикл — 422 VALIDATION_FAILED, field: replicaFrom. Источник сняли позже: запись ждёт и говорит причину, уже забранное живёт своим сроком",
          "x-ref": {
           "implements": [
@@ -6123,7 +6136,6 @@
       "type": "array",
       "items": {
        "type": "string",
-       "format": "uuid",
        "x-ref": {
         "implements": [
          "vms.detector/1"
@@ -6205,7 +6217,6 @@
        "string",
        "null"
       ],
-      "format": "uuid",
       "description": "Откуда забирает режим replica: null — встроенное хранилище камеры (у камеры w2c — её карта), иначе archiveId другого архива этой камеры, вид с replicaSource. С встроенного — только основной поток: другой — 422 NOT_SUPPORTED, field: stream. Из архива — только его поток: другой — 422 VALIDATION_FAILED, field: stream. Нет источника, архив забирает у самого себя, цикл — 422 VALIDATION_FAILED, field: replicaFrom. Источник сняли позже: запись ждёт и говорит причину, уже забранное живёт своим сроком",
       "x-ref": {
        "implements": [
@@ -6269,7 +6280,6 @@
        "lang": "ru"
       },
       "type": "string",
-      "format": "uuid",
       "description": "Сервер: к которому подключены камера и регистратор (выводится из хранилища записи), сервер расчёта детектора, сервер службы. У eventsrc — запись: без него сервер выбирает система и предупреждает в faultText, переноса при падении нет",
       "x-ref": {
        "kinds": [
@@ -6764,7 +6774,6 @@
      },
      "templateId": {
       "type": "string",
-      "format": "uuid",
       "description": "configMode: template. Копируются разрешение и частота кадров потоков, сами потоки, firmware. Адрес, логин, пароль, имя, записи, папки, детекторы, norm — нет. Другая модель или нет камеры — 422 VALIDATION_FAILED, field: templateId",
       "x-immutable": true,
       "x-transient": true
@@ -7378,7 +7387,6 @@
       "properties": {
        "unitId": {
         "type": "string",
-        "format": "uuid",
         "x-ref": {
          "kinds": [
           "server",
@@ -7587,7 +7595,6 @@
          "properties": {
           "uid": {
            "type": "string",
-           "format": "uuid",
            "x-ref": {
             "implements": [
              "vms.camera/1"
@@ -11117,7 +11124,6 @@
          "properties": {
           "uid": {
            "type": "string",
-           "format": "uuid",
            "description": "Поток — дочерний объект вида stream"
           },
           "streamId": {
@@ -11212,7 +11218,6 @@
          "properties": {
           "uid": {
            "type": "string",
-           "format": "uuid",
            "description": "Поток — дочерний объект вида stream"
           },
           "streamId": {
@@ -11410,7 +11415,6 @@
           },
           "deviceId": {
            "type": "string",
-           "format": "uuid",
            "description": "Объект, чьё событие кончает запись. Нет поля — сама камера записи"
           }
          }
@@ -11859,7 +11863,6 @@
        },
        "exportAgent": {
         "type": "string",
-        "format": "uuid",
         "x-label": {
          "key": "field.camera.export.exportAgent",
          "text": "Агент экспорта",
@@ -11939,7 +11942,6 @@
           },
           "deviceId": {
            "type": "string",
-           "format": "uuid",
            "description": "Объект, чьё событие кончает запись. Нет поля — сама камера записи"
           }
          }
@@ -11978,7 +11980,6 @@
        },
        "tracks": {
         "type": "string",
-        "format": "uuid",
         "x-ref": {
          "implements": [
           "vms.detector/1"
@@ -12145,7 +12146,6 @@
        },
        "archive": {
         "type": "string",
-        "format": "uuid",
         "x-label": {
          "key": "field.camera.replicate.archive",
          "text": "Куда",
@@ -12219,7 +12219,7 @@
       "lang": "ru"
      },
      "execution": "instant",
-     "description": "Камера поворачивается на один шаг и возвращается. Отказ: у камеры нет PTZ, PTZ выключен, камера без связи."
+     "description": "Камера поворачивается на один шаг и возвращается. Отказ: у камеры нет PTZ, PTZ выключен, камера без связи. Команда поворачивает камеру: нужно право управления поворотом (класс tel, уровень не ниже LOWEST). Пока ngp не ответил на запрос о праве, поля right у команды нет: стенд право не судит"
     }
    ],
    "events": [
@@ -12239,7 +12239,6 @@
       "properties": {
        "detector": {
         "type": "string",
-        "format": "uuid",
         "x-ref": {
          "implements": [
           "vms.detector/1"
@@ -12270,7 +12269,6 @@
       "properties": {
        "detector": {
         "type": "string",
-        "format": "uuid",
         "x-ref": {
          "implements": [
           "vms.detector/1"
@@ -12301,7 +12299,6 @@
       "properties": {
        "detector": {
         "type": "string",
-        "format": "uuid",
         "x-ref": {
          "implements": [
           "vms.detector/1"
@@ -12332,7 +12329,6 @@
       "properties": {
        "detector": {
         "type": "string",
-        "format": "uuid",
         "x-ref": {
          "implements": [
           "vms.detector/1"
@@ -12363,7 +12359,6 @@
       "properties": {
        "detector": {
         "type": "string",
-        "format": "uuid",
         "x-ref": {
          "implements": [
           "vms.detector/1"
@@ -12394,7 +12389,6 @@
       "properties": {
        "detector": {
         "type": "string",
-        "format": "uuid",
         "x-ref": {
          "implements": [
           "vms.detector/1"
@@ -12436,7 +12430,6 @@
        },
        "detector": {
         "type": "string",
-        "format": "uuid",
         "x-ref": {
          "implements": [
           "vms.detector/1"
@@ -12666,7 +12659,6 @@
        },
        "listId": {
         "type": "string",
-        "format": "uuid",
         "x-ref": {
          "kinds": [
           "facelist"
@@ -12697,7 +12689,8 @@
          "text": "Возраст",
          "lang": "ru"
         },
-        "description": "С профиля vms.camera/1 1.8. Возраст человека в годах. Есть, когда у детектора лиц включены возраст и пол или атрибуты лица (faceAttributes). Правило сравнивает на равенство; диапазон — позже"
+        "description": "С профиля vms.camera/1 1.8. Возраст человека в годах. Есть, когда у детектора лиц включены возраст и пол или атрибуты лица (faceAttributes). Правило сравнивает на равенство или диапазоном {min, max}",
+        "x-ui-unit": "лет"
        },
        "gender": {
         "type": "integer",
@@ -12733,13 +12726,14 @@
          "text": "Температура",
          "lang": "ru"
         },
-        "description": "С профиля vms.camera/1 1.8. Температура человека в градусах Цельсия. Есть у детектора лиц с контролем температуры"
+        "description": "С профиля vms.camera/1 1.8. Температура человека в градусах Цельсия. Есть у детектора лиц с контролем температуры",
+        "x-ui-unit": "°C"
        },
        "liveness": {
         "type": "boolean",
         "x-label": {
          "key": "field.event.face.list.liveness",
-         "text": "Живое лицо",
+         "text": "Лицо живое",
          "lang": "ru"
         },
         "description": "С профиля vms.camera/1 1.8. true — настоящее лицо, false — подмена (фото, маска, экран). Есть, когда у детектора лиц выбран алгоритм живости (liveness.algorithm не none)"
@@ -12793,7 +12787,6 @@
        },
        "listId": {
         "type": "string",
-        "format": "uuid",
         "x-ref": {
          "kinds": [
           "platelist"
@@ -12823,7 +12816,19 @@
          "text": "Марка автомобиля",
          "lang": "ru"
         },
-        "description": "С профиля vms.camera/1 1.8. Марка автомобиля. Есть, когда у детектора номеров включено vehicleAttributes"
+        "description": "С профиля vms.camera/1 1.8. Марка автомобиля. Есть, когда у детектора номеров включено vehicleAttributes",
+        "examples": [
+         "Audi",
+         "BMW",
+         "Ford",
+         "Honda",
+         "Kia",
+         "Lada",
+         "Mercedes-Benz",
+         "Skoda",
+         "Toyota",
+         "Volkswagen"
+        ]
        },
        "vehicleColor": {
         "type": "string",
@@ -12833,7 +12838,17 @@
          "text": "Цвет автомобиля",
          "lang": "ru"
         },
-        "description": "С профиля vms.camera/1 1.8. Цвет автомобиля. Есть, когда у детектора номеров включено vehicleAttributes"
+        "description": "С профиля vms.camera/1 1.8. Цвет автомобиля. Есть, когда у детектора номеров включено vehicleAttributes",
+        "examples": [
+         "белый",
+         "чёрный",
+         "серый",
+         "серебристый",
+         "красный",
+         "синий",
+         "зелёный",
+         "жёлтый"
+        ]
        },
        "vehicleType": {
         "type": "string",
@@ -13764,7 +13779,6 @@
        "lang": "ru"
       },
       "type": "string",
-      "format": "uuid",
       "description": "Сервер: к которому подключены камера и регистратор (выводится из хранилища записи), сервер расчёта детектора, сервер службы. У eventsrc — запись: без него сервер выбирает система и предупреждает в faultText, переноса при падении нет",
       "x-immutable": true,
       "x-ref": {
@@ -15554,7 +15568,6 @@
           },
           "deviceId": {
            "type": "string",
-           "format": "uuid",
            "description": "Объект, чьё событие кончает запись. Нет поля — сама камера записи"
           }
          }
@@ -16217,7 +16230,6 @@
          "string",
          "null"
         ],
-        "format": "uuid",
         "x-label": {
          "key": "field.replication.archiveId",
          "text": "Куда забирать",
@@ -16309,7 +16321,6 @@
         },
         "items": {
          "type": "string",
-         "format": "uuid",
          "x-ref": {
           "implements": [
            "vms.camera/1"
@@ -16474,7 +16485,8 @@
        "floatingObjects",
        "operatorControl",
        "humanTracker",
-       "visitorsCounter"
+       "visitorsCounter",
+       "peopleCounter"
       ],
       "x-enum-labels": {
        "tracker": {
@@ -16586,6 +16598,11 @@
         "key": "enum.analyticsKind.visitorsCounter",
         "text": "Счётчик посетителей",
         "lang": "ru"
+       },
+       "peopleCounter": {
+        "key": "enum.analyticsKind.peopleCounter",
+        "text": "Счётчик людей",
+        "lang": "ru"
        }
       },
       "description": "С 0.12.0. Вид детектора вне перечня detectorKind; действует только при detectorKind: other. Незнакомое значение клиент показывает как other. С 0.17.0: meta — мета-детектор (поля meta…); faceVA, faceVL, faceTV — детекторы лиц из пакетов распознавания лиц VA, VL и TV. faceTV — старый DetectorPack: с DetectorPack 3.11.1 его заменил детектор лиц VA. С 0.21.0: детекторы лиц разных пакетов (faceTV, faceVA, faceVL) не работают вместе на одном сервере — x-conflicts этого свойства (с 0.30.0; прежнее место — reference.analyticsConflicts); включить такой детектор рядом с включённым несовместимым — 409 BUSY, params.reason: incompatible. С 0.40.0 (версия профиля 1.3): серверные семейства Axxon One — neuralCounter, pose, ppe, fight, fireSmoke, audio, queue, waterLevel, barcode, heatmap, sceneChange, unattendedMoney, floatingObjects, operatorControl. Какие события камеры поднимает детектор этого вида сверх other — расширение `x-events {значение: [коды событий камеры]}` у этого свойства; значения нет в x-events — только other. operatorControl принимает поддетекторы dwell, enter, line (vms.subdetector/1). С версии профиля 1.7: humanTracker — трекер людей (в Axxon One — Human tracker VL): ведёт только людей и принимает поддетекторы (vms.subdetector/1 1.3); событий сверх other не поднимает. С профиля vms.detector/1 1.8: visitorsCounter — счётчик посетителей: зона zone (rect или polygon) — область 1, zoneTo — область 2; события visitor.in (из области 2 в область 1), visitor.out (из области 1 в область 2) и, при indoorCount, indoor.over. С профиля vms.detector/1 1.10: x-events у neural, meta, faceTV, faceVA, faceVL, pose, ppe, audio получили события камеры из каталога Axxon One (D3, F230): neural — object.attributes «Распознаны атрибуты». События plate.recognized, plate.unknown, vehicle.recognized и light.changed детектор номеров и детектор света поднимают через камеру: ни один analyticsKind их не называет",
@@ -16686,6 +16703,10 @@
        "faceVL": [
         "face.detected",
         "face.mask"
+       ],
+       "peopleCounter": [
+        "visitor.in",
+        "visitor.out"
        ]
       }
      },
@@ -17160,7 +17181,6 @@
        "lang": "ru"
       },
       "type": "string",
-      "format": "uuid",
       "description": "Сервер: к которому подключены камера и регистратор (выводится из хранилища записи), сервер расчёта детектора, сервер службы. У eventsrc — запись: без него сервер выбирает система и предупреждает в faultText, переноса при падении нет",
       "x-ref": {
        "kinds": [
@@ -17531,7 +17551,6 @@
       "type": "array",
       "items": {
        "type": "string",
-       "format": "uuid",
        "x-ref": {
         "kinds": [
          "facelist",
@@ -18041,6 +18060,134 @@
        ]
       },
       "description": "Только у детектора лиц. Внешний распознаватель (recognizer.ext) того же сервера, который сверяет лица в реальном времени вместо встроенного; null — встроенный. Axxon One: «Внешний сервер распознавания» (External recognition server)"
+     },
+     "peopleZone": {
+      "x-label": {
+       "key": "field.peopleZone",
+       "text": "Прямоугольник и сектора",
+       "lang": "ru"
+      },
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "rect",
+       "entryDeg"
+      ],
+      "properties": {
+       "rect": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {
+         "type": "array",
+         "minItems": 2,
+         "maxItems": 2,
+         "items": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+         }
+        }
+       },
+       "entryDeg": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 359
+        }
+       }
+      },
+      "description": "С профиля vms.detector/1 1.15. Счётчик людей (analyticsKind: peopleCounter), в Axxon One — прямоугольник с секторами (SectoredRectangle): rect — два противоположных угла прямоугольника [x, y] в долях кадра; entryDeg — два луча из центра прямоугольника, углы в градусах от направления вверх (−Y) по часовой стрелке (к +X), от 0 до 359. Сектор «Вход» — от первого луча до второго по часовой стрелке (событие visitor.in), остальные направления — «Выход» (visitor.out). У другого семейства — 422 VALIDATION_FAILED, field /properties/peopleZone, params.reason: notPeopleCounter; прямоугольник нулевой ширины или высоты — params.reason: emptyRect; равные лучи — field /properties/peopleZone/entryDeg, params.reason: sameRays. Нет поля — прямоугольника нет, детектор не считает"
+     },
+     "waterGauge": {
+      "x-label": {
+       "key": "field.waterGauge",
+       "text": "Шкала и линии уровня воды",
+       "lang": "ru"
+      },
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "scale",
+       "eventLine",
+       "warningLine"
+      ],
+      "properties": {
+       "scale": {
+        "type": "array",
+        "minItems": 4,
+        "maxItems": 4,
+        "items": {
+         "type": "array",
+         "minItems": 2,
+         "maxItems": 2,
+         "items": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+         }
+        }
+       },
+       "eventLine": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {
+         "type": "array",
+         "minItems": 2,
+         "maxItems": 2,
+         "items": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+         }
+        }
+       },
+       "warningLine": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {
+         "type": "array",
+         "minItems": 2,
+         "maxItems": 2,
+         "items": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+         }
+        }
+       },
+       "max": {
+        "type": "number",
+        "minimum": -1000,
+        "maximum": 1000
+       },
+       "min": {
+        "type": "number",
+        "minimum": -1000,
+        "maximum": 1000
+       },
+       "step": {
+        "type": "number",
+        "minimum": 0.001,
+        "maximum": 1000
+       },
+       "visibleMin": {
+        "type": "number",
+        "minimum": -1000,
+        "maximum": 1000
+       },
+       "visibleMax": {
+        "type": "number",
+        "minimum": -1000,
+        "maximum": 1000
+       }
+      },
+      "description": "С профиля vms.detector/1 1.15. Детектор уровня воды (analyticsKind: waterLevel), в Axxon One — Water level detector: scale — четыре угла мерной шкалы в кадре [x, y] в долях кадра; eventLine — верхняя линия (вода выше — событие water), warningLine — нижняя линия (вода выше — предупреждение); max и min — наибольшее и наименьшее значение шкалы (от −1000 до 1000, нет — 20 и 0); step — цена деления (от 0,001 до 1000, нет — 1); visibleMin и visibleMax — значения шкалы, которые видно в кадре при обычном уровне воды (нет — 0 и 1). У другого семейства — 422 VALIDATION_FAILED, field /properties/waterGauge, params.reason: notWater; min не меньше max — field /properties/waterGauge/min, params.reason: minAboveMax; visibleMin больше visibleMax — field /properties/waterGauge/visibleMin, params.reason: visibleAboveMax. Нет поля — шкалы нет, детектор не меряет"
      }
     },
     "allOf": [
@@ -18681,6 +18828,24 @@
         },
         "x-ui-order": 1061,
         "description": "Какой внешний распознаватель сверяет лица."
+       },
+       "peopleZone": {
+        "x-ui-group": {
+         "key": "group.det.zone",
+         "text": "Зоны",
+         "lang": "ru"
+        },
+        "x-ui-order": 111,
+        "description": ""
+       },
+       "waterGauge": {
+        "x-ui-group": {
+         "key": "group.det.zone",
+         "text": "Зоны",
+         "lang": "ru"
+        },
+        "x-ui-order": 111,
+        "description": ""
        }
       }
      },
@@ -18833,6 +18998,12 @@
          "x-hidden": true
         },
         "externalRecognizer": {
+         "x-hidden": true
+        },
+        "peopleZone": {
+         "x-hidden": true
+        },
+        "waterGauge": {
          "x-hidden": true
         }
        }
@@ -19006,6 +19177,12 @@
         },
         "externalRecognizer": {
          "x-hidden": true
+        },
+        "peopleZone": {
+         "x-hidden": true
+        },
+        "waterGauge": {
+         "x-hidden": true
         }
        }
       }
@@ -19165,6 +19342,12 @@
          "x-hidden": true
         },
         "externalRecognizer": {
+         "x-hidden": true
+        },
+        "peopleZone": {
+         "x-hidden": true
+        },
+        "waterGauge": {
          "x-hidden": true
         }
        }
@@ -19344,6 +19527,12 @@
         },
         "externalRecognizer": {
          "x-hidden": true
+        },
+        "peopleZone": {
+         "x-hidden": true
+        },
+        "waterGauge": {
+         "x-hidden": true
         }
        }
       }
@@ -19518,6 +19707,12 @@
          "x-hidden": true
         },
         "externalRecognizer": {
+         "x-hidden": true
+        },
+        "peopleZone": {
+         "x-hidden": true
+        },
+        "waterGauge": {
          "x-hidden": true
         }
        }
@@ -19694,6 +19889,12 @@
         },
         "externalRecognizer": {
          "x-hidden": true
+        },
+        "peopleZone": {
+         "x-hidden": true
+        },
+        "waterGauge": {
+         "x-hidden": true
         }
        }
       }
@@ -19824,6 +20025,12 @@
          "x-hidden": true
         },
         "externalRecognizer": {
+         "x-hidden": true
+        },
+        "peopleZone": {
+         "x-hidden": true
+        },
+        "waterGauge": {
          "x-hidden": true
         }
        }
@@ -19958,6 +20165,12 @@
          "x-hidden": true
         },
         "externalRecognizer": {
+         "x-hidden": true
+        },
+        "peopleZone": {
+         "x-hidden": true
+        },
+        "waterGauge": {
          "x-hidden": true
         }
        }
@@ -20126,6 +20339,12 @@
         },
         "externalRecognizer": {
          "x-hidden": true
+        },
+        "peopleZone": {
+         "x-hidden": true
+        },
+        "waterGauge": {
+         "x-hidden": true
         }
        }
       }
@@ -20290,6 +20509,12 @@
          "x-hidden": true
         },
         "maskParts": {
+         "x-hidden": true
+        },
+        "peopleZone": {
+         "x-hidden": true
+        },
+        "waterGauge": {
          "x-hidden": true
         }
        }
@@ -20476,6 +20701,12 @@
         },
         "externalRecognizer": {
          "x-hidden": true
+        },
+        "peopleZone": {
+         "x-hidden": true
+        },
+        "waterGauge": {
+         "x-hidden": true
         }
        }
       }
@@ -20648,6 +20879,12 @@
          "x-hidden": true
         },
         "externalRecognizer": {
+         "x-hidden": true
+        },
+        "peopleZone": {
+         "x-hidden": true
+        },
+        "waterGauge": {
          "x-hidden": true
         }
        }
@@ -20824,6 +21061,88 @@
         },
         "externalRecognizer": {
          "x-hidden": true
+        },
+        "peopleZone": {
+         "x-hidden": true
+        },
+        "waterGauge": {
+         "x-hidden": true
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "detectorKind": {
+         "const": "other"
+        },
+        "analyticsKind": {
+         "const": "peopleCounter"
+        }
+       },
+       "required": [
+        "detectorKind",
+        "analyticsKind"
+       ]
+      },
+      "then": {
+       "properties": {
+        "humanSize": {
+         "x-hidden": true
+        },
+        "zoneTo": {
+         "x-hidden": true
+        },
+        "indoorCount": {
+         "x-hidden": true
+        },
+        "levelingRods": {
+         "x-hidden": true
+        },
+        "peopleZone": {
+         "x-ui-manual": true
+        },
+        "waterGauge": {
+         "x-hidden": true
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "detectorKind": {
+         "const": "other"
+        },
+        "analyticsKind": {
+         "const": "waterLevel"
+        }
+       },
+       "required": [
+        "detectorKind",
+        "analyticsKind"
+       ]
+      },
+      "then": {
+       "properties": {
+        "humanSize": {
+         "x-hidden": true
+        },
+        "zoneTo": {
+         "x-hidden": true
+        },
+        "indoorCount": {
+         "x-hidden": true
+        },
+        "levelingRods": {
+         "x-hidden": true
+        },
+        "peopleZone": {
+         "x-hidden": true
+        },
+        "waterGauge": {
+         "x-ui-manual": true
         }
        }
       }
@@ -21991,7 +22310,6 @@
        "string",
        "null"
       ],
-      "format": "uuid",
       "description": "Устарело, вместо него overlays. Первая камера титров: сервер держит её равной overlays[0].cameraId. Правка cameraId без overlays ставит камеру первой с зоной прежней первой камеры (камера не из vms.camera/1 — 422, field /properties/cameraId), null очищает overlays. Правка с обоими полями — действует overlays. Здесь только настройка: титры рисует клиент просмотра поверх живого видео и архива",
       "x-ref": {
        "implements": [
@@ -22149,7 +22467,6 @@
        "properties": {
         "cameraId": {
          "type": "string",
-         "format": "uuid",
          "x-ref": {
           "implements": [
            "vms.camera/1"
@@ -22295,7 +22612,6 @@
        "lang": "ru"
       },
       "type": "string",
-      "format": "uuid",
       "description": "Сервер: к которому подключены камера и регистратор (выводится из хранилища записи), сервер расчёта детектора, сервер службы. У eventsrc — запись: без него сервер выбирает система и предупреждает в faultText, переноса при падении нет",
       "x-ref": {
        "kinds": [
@@ -22350,6 +22666,7 @@
       "type": "string",
       "x-search": true,
       "examples": [
+       "Commax",
        "Commax Complex Server",
        "Live Eye",
        "POSLegacy",
@@ -22726,7 +23043,6 @@
        "lang": "ru"
       },
       "type": "string",
-      "format": "uuid",
       "description": "Сервер, на котором работает модуль СКУД. Выбирают при создании корневого объекта, потом не меняют. Дочерним объектам сервер не задают: они берут сервер корня",
       "x-immutable": true,
       "x-ref": {
@@ -23688,7 +24004,6 @@
        "lang": "ru"
       },
       "type": "string",
-      "format": "uuid",
       "description": "Сервер: к которому подключены камера и регистратор (выводится из хранилища записи), сервер расчёта детектора, сервер службы. У eventsrc — запись: без него сервер выбирает система и предупреждает в faultText, переноса при падении нет",
       "x-ref": {
        "kinds": [
@@ -23867,7 +24182,6 @@
        "lang": "ru"
       },
       "type": "string",
-      "format": "uuid",
       "description": "Сервер: к которому подключены камера и регистратор (выводится из хранилища записи), сервер расчёта детектора, сервер службы. У eventsrc — запись: без него сервер выбирает система и предупреждает в faultText, переноса при падении нет",
       "x-ref": {
        "kinds": [
@@ -23969,7 +24283,6 @@
        "lang": "ru"
       },
       "type": "string",
-      "format": "uuid",
       "description": "Сервер: к которому подключены камера и регистратор (выводится из хранилища записи), сервер расчёта детектора, сервер службы. У eventsrc — запись: без него сервер выбирает система и предупреждает в faultText, переноса при падении нет",
       "x-ref": {
        "kinds": [
@@ -26437,7 +26750,6 @@
       "maxItems": 64,
       "items": {
        "type": "string",
-       "format": "uuid",
        "x-ref": {
         "kinds": [
          "acfa_sensor"
@@ -26514,7 +26826,6 @@
       "maxItems": 64,
       "items": {
        "type": "string",
-       "format": "uuid",
        "x-ref": {
         "kinds": [
          "acfa_zone"
@@ -27883,7 +28194,7 @@
     "text": "Единица СКУД с командами",
     "lang": "ru"
    },
-   "version": "1.2",
+   "version": "1.3",
    "properties": [
     "enabled",
     "identifier",
@@ -27944,7 +28255,7 @@
     "text": "Камера",
     "lang": "ru"
    },
-   "version": "1.14",
+   "version": "1.16",
    "uses": [
     {
      "id": "vms.archive/1",
@@ -28058,7 +28369,7 @@
     "text": "Детектор",
     "lang": "ru"
    },
-   "version": "1.13",
+   "version": "1.15",
    "uses": [
     {
      "id": "vms.camera/1",
@@ -28142,7 +28453,9 @@
     "vehicleAttributes",
     "repeatFilter",
     "maskParts",
-    "externalRecognizer"
+    "externalRecognizer",
+    "peopleZone",
+    "waterGauge"
    ]
   },
   {
@@ -28254,7 +28567,7 @@
     "text": "Встроенное хранилище устройства",
     "lang": "ru"
    },
-   "version": "1.3",
+   "version": "1.4",
    "uses": [
     {
      "id": "vms.archive/1",
@@ -28314,7 +28627,7 @@
     "text": "Источник событий (касса)",
     "lang": "ru"
    },
-   "version": "1.6",
+   "version": "1.8",
    "uses": [
     {
      "id": "vms.camera/1",
@@ -28377,7 +28690,7 @@
     "text": "PTZ",
     "lang": "ru"
    },
-   "version": "1.5",
+   "version": "1.6",
    "uses": [
     {
      "id": "vms.camera/1",
@@ -28438,7 +28751,7 @@
     "text": "Сервер",
     "lang": "ru"
    },
-   "version": "1.8",
+   "version": "1.9",
    "uses": [
     {
      "id": "vms.archive/1",
@@ -28609,7 +28922,7 @@
     "text": "Том",
     "lang": "ru"
    },
-   "version": "1.8",
+   "version": "1.9",
    "uses": [
     {
      "id": "vms.archive/1",
@@ -50371,6 +50684,101 @@
     "indoorCount": true,
     "indoorMax": 20,
     "indoorStart": 12
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000013-0078-4000-8000-000000000002",
+   "kind": "det",
+   "parentId": "30000013-0000-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Счётчик людей",
+   "version": "1",
+   "properties": {
+    "builtin": false,
+    "detectorKind": "other",
+    "enabled": true,
+    "analyticsKind": "peopleCounter",
+    "peopleZone": {
+     "rect": [
+      [
+       0.3,
+       0.6
+      ],
+      [
+       0.62,
+       0.97
+      ]
+     ],
+     "entryDeg": [
+      270,
+      90
+     ]
+    }
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000013-0079-4000-8000-000000000002",
+   "kind": "det",
+   "parentId": "30000013-0000-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Уровень воды",
+   "version": "1",
+   "properties": {
+    "builtin": false,
+    "detectorKind": "other",
+    "enabled": true,
+    "analyticsKind": "waterLevel",
+    "waterGauge": {
+     "scale": [
+      [
+       0.8,
+       0.26
+      ],
+      [
+       0.84,
+       0.26
+      ],
+      [
+       0.84,
+       0.62
+      ],
+      [
+       0.8,
+       0.62
+      ]
+     ],
+     "eventLine": [
+      [
+       0.72,
+       0.34
+      ],
+      [
+       0.92,
+       0.34
+      ]
+     ],
+     "warningLine": [
+      [
+       0.72,
+       0.47
+      ],
+      [
+       0.92,
+       0.47
+      ]
+     ],
+     "max": 20,
+     "min": 0,
+     "step": 1,
+     "visibleMin": 0,
+     "visibleMax": 1
+    }
    },
    "status": {
     "link": "online"
@@ -72416,7 +72824,6 @@
       "optional": true,
       "schema": {
        "type": "string",
-       "format": "uuid",
        "x-ref": {
         "implements": [
          "vms.archive/1"
@@ -72444,7 +72851,6 @@
       "optional": true,
       "schema": {
        "type": "string",
-       "format": "uuid",
        "x-ref": {
         "implements": [
          "vms.archive/1"
@@ -72513,7 +72919,8 @@
    "whenAny",
    "condAny",
    "every",
-   "matchRange"
+   "matchRange",
+   "matchOutside"
   ],
   "access": {
    "features": [
@@ -73018,7 +73425,9 @@
     "journalSearch",
     "journalAudit",
     "autoRules",
-    "ruleSteps"
+    "ruleSteps",
+    "moveCheckLicense",
+    "moveWaitLink"
    ],
    "sections": [
     {

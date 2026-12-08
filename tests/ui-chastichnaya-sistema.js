@@ -4,7 +4,8 @@
    В — быстрый сервер: operation.finished раньше ответа на запрос, opFollow не теряет итог (100935Z, п. 1);
    Г — «Отменить» называет шаг, который не вернулся, и причину (100935Z, п. 2); Д — раздел «Журнал» без журнала (п. 3);
    Е — итог форматирования тома по операции, сервер без связи (111531Z);
-   Ж — «Переименовать» по writable и отказ NOT_SUPPORTED (111532Z).
+   Ж — «Переименовать» по writable и отказ NOT_SUPPORTED (111532Z);
+   З — самодиагностика: сервер не назвал selfDiag в списке профиля — переключателя нет, служба не «включена» (запрос владельца 184500Z, п. 4).
    Возможности системы подменяются в CAPS.operations и возвращаются в finally. */
 with (appScope) {
 UiCheck(async ({ ok, until, sleep, confirmWith }) => {
@@ -212,6 +213,22 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
           if (draftCount(f.id)) { pick(f.id, { force: true }); cardReset(); }
         }
       } finally { API.patch = realPatch; API.post = realPost; }
+    }
+  }
+
+  // ── З. Самодиагностика без selfDiag в списке профиля системы: блока нет ──
+  {
+    const sp = KIND_PROFILES.get("vms.server/1");
+    const sid = (await API.get("/units?kind=server&limit=1")).items[0]?.uid, sn = sid && find(sid)?.n;
+    ok(!!sp && !!sn, "у системы есть профиль vms.server/1 и сервер");
+    if (sp && sn) {
+      ok(srvSdHas(sn) && srvSdHtml(sn) !== "", "selfDiag в списке профиля: блок самодиагностики есть");
+      const was = sp.properties;
+      try {
+        sp.properties = Array.isArray(was) ? was.filter((f) => f !== "selfDiag") : Object.fromEntries(Object.entries(was || {}).filter(([f]) => f !== "selfDiag"));
+        profHideRefresh();
+        ok(!srvSdHas(sn) && srvSdHtml(sn) === "", "selfDiag нет в списке профиля: переключателя нет, служба не считается включённой");
+      } finally { sp.properties = was; profHideRefresh(); }
     }
   }
 });

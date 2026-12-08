@@ -20,6 +20,7 @@ import { useCameraSections } from "./useCameraSections";
 import { UnitBadge } from "../../form/UnitBadge";
 import { DeleteDialog } from "../../tree/DeleteDialog";
 import { Button } from "../../ui/Button";
+import { Card } from "../../ui/Card";
 import { Icon } from "../../ui/Icon";
 import { ModeLine } from "./ModeLine";
 import { useCameraParts, useChildList, useChildren } from "./useChildren";
@@ -42,19 +43,22 @@ export function DetTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
           {
             id: "list",
             title: t("cam.det.list"),
-            sum: detectors.length ? String(detectors.length) : undefined,
-            mark: detectors.length > 0 && (
-              <span className="sub" style={{ margin: 0 }}>
-                {detectors.length}
-              </span>
+            plain: true,
+            body: (
+              <Card
+                title={t("cam.det.list")}
+                mark={
+                  takesDetectors(system, unit.kind) && (
+                    <Button small onClick={() => openDetectorWizard({ uid: unit.uid, name: unit.name })}>
+                      <Icon name="plus" />
+                      {t("cam.det.add")}
+                    </Button>
+                  )
+                }
+              >
+                {detectors.length ? <DetectorList camera={unit} detectors={detectors} /> : <Empty unit={unit} />}
+              </Card>
             ),
-            actions: takesDetectors(system, unit.kind) && (
-              <Button small onClick={() => openDetectorWizard({ uid: unit.uid, name: unit.name })}>
-                <Icon name="plus" />
-                {t("cam.det.add")}
-              </Button>
-            ),
-            body: detectors.length ? <DetectorList camera={unit} detectors={detectors} /> : <Empty unit={unit} />,
           },
           ...driver,
         ]}
@@ -144,7 +148,9 @@ function DetectorRow({ detector, type, onRemove }: { detector: Unit; type: strin
     <>
       <div className="it" onClick={() => open(detector.uid)}>
         <span>
-          <Icon name="scan-eye" />
+          <span className="ici ici-det">
+            <Icon name="scan-eye" />
+          </span>
         </span>
         <span>
           <span role="link" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && open(detector.uid)}>

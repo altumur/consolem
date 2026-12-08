@@ -355,12 +355,16 @@
     const env = await makeEnv();
     const disks = async () => (await env.ok("GET", U(srv.id))).status.observed.disks;
     const before = await disks();
+    // freeBytes — необязательное поле диска: система, которая его не отдаёт, тест пропускает (запрос владельца 134653Z, п. 2)
+    if (!before.length || before.some((d) => d.freeBytes === undefined)) ApiTest.skip("система не отдаёт freeBytes у дисков сервера");
     before.forEach((d) => assert.ok(Number.isInteger(d.freeBytes) && d.freeBytes >= 0 && d.freeBytes <= d.sizeBytes, `${d.disk}: freeBytes от 0 до sizeBytes`));
     const disk = freeDisks[0], was = before.find((d) => d.disk === disk).freeBytes, size = 100 * GB;
     assert.ok(was >= size, `на ${disk} свободно не меньше 100 ГБ`);
-    await made(env, vol(disk, { parentId: localArch.id, name: `${disk}\\AxxonArchive\\F92` }, { sizeBytes: size, mode: "file", dir: `${disk}\\AxxonArchive\\F92` }));
+    // Путь тома — в записи системы диска: «/…» у Linux, «D:\\…» у Windows
+    const dir = disk.startsWith("/") ? `${disk.replace(/\/$/, "")}/AxxonArchive/F92` : `${disk}\\AxxonArchive\\F92`;
+    await made(env, vol(disk, { parentId: localArch.id, name: dir }, { sizeBytes: size, mode: "file", dir }));
     assert.eq((await disks()).find((d) => d.disk === disk).freeBytes, was - size, "свободно меньше на объём тома");
-  }, { needs: ["createUnits", "implements:vms.server/1", "implements:vms.volume/1"], layer: "profile:vms.server/1", since: "1.3" });
+  }, { needs: ["createUnits", "under:volume", "implements:vms.server/1", "implements:vms.volume/1"], layer: "profile:vms.server/1", since: "1.3" });
 
   // Пробел F92, отказ NO_SPACE (контракт 0.56.0; правило — профиль vms.volume/1 1.8): том на диске сервера больше свободного
   // места — 422 NO_SPACE, params {freeBytes, disk}; у тома на диске к свободному месту прибавлен его объём; раздел целиком — без проверки

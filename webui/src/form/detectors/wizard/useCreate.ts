@@ -15,6 +15,7 @@ import { bodyOf } from "./plan";
 import { ruleOf, withCameras } from "./rules";
 import type { WizardPlan } from "./usePlan";
 
+const RULE_WORD = { record: "det.wz.ruleRecord", alarm: "det.wz.ruleAlarm", custom: "det.wz.ruleOwn" } as const;
 /** «Создать»: детекторы — одной операцией, правила — следом. */
 export function useCreate() {
   const t = useT();
@@ -41,7 +42,7 @@ export function useCreate() {
       return;
     }
     const { login } = await client.query({ ...meQuery, staleTime: "static" });
-    const word = t(rule.mode === "alarm" ? "det.wz.ruleAlarm" : "det.wz.ruleRecord");
+    const word = t(RULE_WORD[rule.mode]);
     for (const { event, match, label } of events) {
       // Событий несколько — в имени ещё и событие, иначе правила не различить
       const what = events.length > 1 ? `${choice.name}: ${label}` : choice.name;
