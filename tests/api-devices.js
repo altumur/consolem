@@ -2693,6 +2693,12 @@
       const p = d.properties;
       if (p.enabled !== false && ((p.builtin && p.template === o.template) || (!p.builtin && (o.serverConflicts.includes(p.detectorKind) || o.serverConflicts.includes(p.analyticsKind))))) await env.ok("PATCH", U(d.uid), { properties: { enabled: false } }, v(d));
     }
+    // Серверный вид sv не должен встретить на сервере свой несовместимый вид (x-conflicts): данные бэкенда могут быть не demo
+    const xc = (((await env.ok("GET", "/kinds")).items.find((k) => k.kind === "det") || {}).schema || {}).properties?.analyticsKind?.["x-conflicts"]?.[sv] || [];
+    for (const d of xc.length ? await env.pages("/units?kind=det&limit=1000") : []) {
+      const p = d.properties;
+      if (p.enabled !== false && !p.builtin && xc.includes(p.analyticsKind)) await env.ok("PATCH", U(d.uid), { properties: { enabled: false } }, v(d));
+    }
     const builtin = await addDet(env, c, "Встроенный", { builtin: true, template: o.template, detectorKind: o.kind });
     const res = await create(env, det(c, "Серверный", srv()));
     assert.eq(res.failed.map((x) => [x.code, x.field]), [["BUSY", P("enabled")]], "серверный рядом с включённым встроенным");
@@ -2745,8 +2751,9 @@
     const en = Object.keys(sch).find((k) => Array.isArray(sch[k].enum));
     if (en) field(await props(env, okv, { ruleParams: { [en]: "вне перечня" } }), "VALIDATION_FAILED", P(`ruleParams/${en}`), "вне enum");
     // Создание со значением: то же
-    const made1 = await addDet(env, c, "Правило со значением", { builtin: true, template: o.template, detectorKind: o.kind, enabled: false, ruleParams: { [key0]: sch[key0].minimum } });
+    const made1 = await addDet(env, c, "Правило со значением", { builtin: true, template: o.template, detectorKind: o.kind, enabled: false, ruleParams: Object.assign({ [key0]: sch[key0].minimum }, key1 ? { [key1]: null } : {}) });
     assert.eq(made1.properties.ruleParams[key0], sch[key0].minimum, "создан со значением");
+    if (key1) assert.ok(made1.properties.ruleParams[key1] == null, "null при создании — значение устройства");
     const bad = await create(env, det(c, "Правило вне схемы", { builtin: true, template: o.template, detectorKind: o.kind, enabled: false, ruleParams: { [key0]: sch[key0].minimum - 1 } }));
     assert.eq(bad.failed.map((x) => [x.code, x.field]), [["VALIDATION_FAILED", P(`ruleParams/${key0}`)]], "создать вне схемы нельзя");
     // Не Profile M: серверный детектор и встроенный шаблон без profileM

@@ -2331,7 +2331,7 @@
     const fam = spec.enabled !== false ? freshClash(spec, cam, fresh, ctx) : [];
     if (fam.length) return { code: "BUSY", field: "analyticsKind", params: akParams(fam) };
     if (!cam) return null;
-    // Встроенный: сначала то, что отвечало раньше (422 и NOT_SUPPORTED), потом новые отказы 409
+    // Встроенный: сначала то, что отвечало раньше (422, NOT_SUPPORTED и 409 conflicts), потом новые отказы 409
     const own = spec.builtin === true;
     if (own) {
       if (!cam.detectorOptions) return { code: "NOT_SUPPORTED", field: "builtin" };
@@ -2339,12 +2339,12 @@
       const s = sensProblem(spec, spec.sensitivity, cam, ctx);
       if (s) return { code: s.body.code, field: "sensitivity" };
     }
+    if (own && spec.enabled !== false && conflictWith(spec, cam, ctx)) return { code: "BUSY", field: "enabled" };
     // С профиля vms.camera/1 1.17: предел одинаковых детекторов на потоке и встроенный шаблон против серверных; шаги группы идут по очереди
     const lim = limitClash(spec, null, cam, ctx);
     if (lim) return { code: "BUSY", field: own ? "template" : "detectorKind", params: limitParams(lim), text: "На потоке камеры уже столько одинаковых детекторов, сколько она допускает" };
     const sc = serverClash(spec, null, cam, ctx);
     if (sc.length) return { code: "BUSY", field: "enabled", params: akParams(sc), text: "Детектор не работает вместе с включённым детектором этой камеры" };
-    if (own && spec.enabled !== false && conflictWith(spec, cam, ctx)) return { code: "BUSY", field: "enabled" };
     return null;
   }
 
@@ -2377,6 +2377,9 @@
       if (bad) return ctx.problem(bad.code === "BUSY" ? 409 : 422, bad.code, text, bad.params ? { field: bad.field, params: bad.params } : { field: bad.field });
       // Серверный детектор без меток считает на сервере с GPU
       if (!s.builtin && !("labels" in props(u))) props(u).labels = ["gpu"];
+      // ruleParams: null — значение устройства, как в правке (JSON Merge Patch): ключ не хранится
+      const rp = props(u).ruleParams;
+      if (rp && typeof rp === "object") for (const k of Object.keys(rp)) if (rp[k] === null) delete rp[k];
       return null;
     },
     beforeSet(u, patch, whole, ctx) {
