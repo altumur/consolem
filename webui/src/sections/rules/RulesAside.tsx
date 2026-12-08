@@ -3,7 +3,9 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import type { Rule, RuleFire } from "../../core/api/gen/contract.schemas";
 import { useTreeFilter } from "../../tree/filter";
 import { useFoundHere } from "../../tree/foundCount";
+import { menuItem } from "../../tree/menuItems";
 import { Button } from "../../ui/Button";
+import { PlaceMenu } from "../../ui/ContextMenu";
 import { Icon } from "../../ui/Icon";
 import { matches } from "../../ui/pages";
 import { pageOption } from "../../core/nav/rulesPage";
@@ -23,6 +25,7 @@ const STARTS = ["event", "schedule", "manual"] as const;
 /** Список слева: обзор, режимы, расписания и правила. */
 export function RulesAside() {
   const t = useT();
+  const { can } = useSystem();
   const { rules } = useLists();
   const filter = useView((s) => s.filter);
   const q = useTreeFilter((s) => s.q);
@@ -46,47 +49,55 @@ export function RulesAside() {
   const special = useSpecial(q);
   const places = [...special.places, ...shown.map(({ id }) => pageOption({ type: "rule", id }))];
   useFoundHere(places.length + (fresh ? 1 : 0), places);
+  const create = [
+    ...(can("createRule")
+      ? [menuItem("new", t("rules.new"), () => openDialog({ type: "new" }), { icon: "plus" as const })]
+      : []),
+    menuItem("check", t("rules.checkAll", { n: 0 }), () => openDialog({ type: "check" })),
+  ];
   return (
-    <aside id="aside" data-chrome="">
-      <Head rules={all} now={now} fires={fires} issues={issues} />
-      <div className="tree" id="tree" role="tree" aria-label={t("rail.automation")}>
-        <SpecialRows found={special} q={q} />
-        {STARTS.map((start) => {
-          const list = shown.filter((r) => r.start === start);
-          const added = fresh?.start === start ? fresh : undefined;
-          if (!list.length && !added) return null;
-          return (
-            <div key={start} role="group" aria-label={t(`rules.group.${start}`)}>
-              <div className="n rl-grp">
-                <span className="tw" />
-                <span className="nm">{t(`rules.group.${start}`)}</span>
-                <span className="n-meta">
-                  <span className="n-cnt">{list.length + (added ? 1 : 0)}</span>
-                  <span className="n-tail" />
-                  <span className="n-fav" />
-                  <span className="n-menu" />
-                </span>
+    <PlaceMenu items={create}>
+      <aside id="aside" data-chrome="">
+        <Head rules={all} now={now} fires={fires} issues={issues} />
+        <div className="tree" id="tree" role="tree" aria-label={t("rail.automation")}>
+          <SpecialRows found={special} q={q} />
+          {STARTS.map((start) => {
+            const list = shown.filter((r) => r.start === start);
+            const added = fresh?.start === start ? fresh : undefined;
+            if (!list.length && !added) return null;
+            return (
+              <div key={start} role="group" aria-label={t(`rules.group.${start}`)}>
+                <div className="n rl-grp">
+                  <span className="tw" />
+                  <span className="nm">{t(`rules.group.${start}`)}</span>
+                  <span className="n-meta">
+                    <span className="n-cnt">{list.length + (added ? 1 : 0)}</span>
+                    <span className="n-tail" />
+                    <span className="n-fav" />
+                    <span className="n-menu" />
+                  </span>
+                </div>
+                {list.map((r) => (
+                  <RuleRow
+                    key={r.id}
+                    rule={r}
+                    issues={issues.get(r.id) ?? []}
+                    fires={fires.get(r.id)}
+                    now={now}
+                    title={words.summary(r)}
+                    q={q}
+                  />
+                ))}
+                {added && <NewRuleRow rule={added} issues={issues.get(added.id) ?? []} />}
               </div>
-              {list.map((r) => (
-                <RuleRow
-                  key={r.id}
-                  rule={r}
-                  issues={issues.get(r.id) ?? []}
-                  fires={fires.get(r.id)}
-                  now={now}
-                  title={words.summary(r)}
-                  q={q}
-                />
-              ))}
-              {added && <NewRuleRow rule={added} issues={issues.get(added.id) ?? []} />}
-            </div>
-          );
-        })}
-        {!shown.length && !fresh && (
-          <div className="sub rl-none">{t(rules.length ? "common.nothing" : "rules.empty")}</div>
-        )}
-      </div>
-    </aside>
+            );
+          })}
+          {!shown.length && !fresh && (
+            <div className="sub rl-none">{t(rules.length ? "common.nothing" : "rules.empty")}</div>
+          )}
+        </div>
+      </aside>
+    </PlaceMenu>
   );
 }
 

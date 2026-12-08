@@ -55,3 +55,16 @@ test("регистратор: «Настроить отмеченные»", asyn
   await page.getByRole("button", { name: "Настроить отмеченные →" }).click();
   await expect(page.getByRole("heading", { name: "2 камеры" })).toBeVisible();
 });
+
+test("ширина столбцов папки: скрытые столбцы не теряют ширину", async ({ page, openApp }) => {
+  await openApp();
+  await page.getByRole("treeitem", { name: "Инвентаризация" }).first().locator(".nm").click();
+  await page.setViewportSize({ width: 1440, height: 700 });
+  const table = page.locator("main table").first();
+  await table.getByRole("separator").first().press("ArrowRight");
+  await page.setViewportSize({ width: 1900, height: 700 });
+  const widths = await page.evaluate<number[]>(
+    "[...document.querySelectorAll('main table thead th')].map((th) => th.offsetWidth)",
+  );
+  expect(widths.filter((w) => w === 0)).toEqual([]);
+});

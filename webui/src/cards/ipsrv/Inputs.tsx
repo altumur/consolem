@@ -147,7 +147,11 @@ function InputRow({ sensor }: { sensor: Unit }) {
   const reset = get("alarmResetSec");
   const norm = get("norm");
   return (
-    <tr className={on ? "" : "off"} onClick={() => go({ app: "hw", node: sensor.uid, tab: "gen" }, { link: true })}>
+    <tr
+      data-unit={sensor.uid}
+      className={on ? "" : "off"}
+      onClick={() => go({ app: "hw", node: sensor.uid, tab: "gen" }, { link: true })}
+    >
       <td className="ips-no">{channelNo(sensor) || "—"}</td>
       <LinkCell unit={sensor} id={id} />
       <Params

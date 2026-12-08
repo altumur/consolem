@@ -68,3 +68,5 @@ export function parsePoint(text: string): { lat: number; lon: number } | null {
   return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
 }
 export const parseList = (text: string) => [...new Set(text.split(/[,;\s]+/).filter(Boolean))];
+
+export const isOffline = (domain: Unit) => domain.status?.link === "offline";

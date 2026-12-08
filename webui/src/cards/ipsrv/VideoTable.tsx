@@ -184,6 +184,7 @@ function Row({ unit, names, picked, onPick }: RowProps) {
   const stream = [text(res).replaceAll("x", "×"), typeof fps === "number" && t("ips.fps", { n: fps })];
   return (
     <tr
+      data-unit={unit.uid}
       className={[!on && "off", picked && "ts-on"].filter(Boolean).join(" ")}
       onClick={() => go({ app: "hw", node: unit.uid, tab: "gen" }, { link: true })}
     >

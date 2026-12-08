@@ -50,10 +50,11 @@ export function rowMark(
   above: ReadonlySet<string>,
 ): Mark {
   if (!ids.size) return "off";
-  if (!shape.holds(row.node)) return ids.has(row.node.id) ? "on" : "off";
-  if (ids.has(row.node.id)) return "on";
-  const read = inside.get(row.node.id);
-  const mark = markOf(read ?? pickable(rows, row, shape), ids);
+  const me = ids.has(row.node.id);
+  if (!shape.holds(row.node)) return me ? "on" : "off";
+  const own = inside.get(row.node.id) ?? pickable(rows, row, shape);
+  const mark = markOf(own, ids);
+  if (me) return mark === "on" || !own.length ? "on" : "part";
   return mark === "off" && above.has(row.node.id) ? "part" : mark;
 }
 /** Устройства в прочитанном под строкой. */

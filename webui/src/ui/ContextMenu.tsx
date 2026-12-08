@@ -17,9 +17,9 @@ export function ContextMenu({ items, area, look }: Props) {
   );
 }
 
-// Поле и ссылка — со своим меню, Shift — меню браузера
-const own = (e: { shiftKey: boolean; target: EventTarget }) =>
-  e.shiftKey || (e.target instanceof Element && !!e.target.closest("input, select, textarea, button, a"));
+// Поле и ссылка — со своим меню
+const own = (e: { target: EventTarget }) =>
+  e.target instanceof Element && !!e.target.closest("input, select, textarea, button, a");
 /** Меню правой кнопки по пустому месту страницы. */
 export function PlaceMenu({ children, ...rest }: Omit<Props, "area"> & { children: ReactElement }) {
   return (

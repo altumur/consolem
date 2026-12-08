@@ -35,7 +35,7 @@ export function PathLine<T extends Step>({ before, steps, name, title, labels, o
       .map((step) => ({ id: step.id, label: step.name, onPick: () => onOpen(step) }));
   const crumb = (step: T, i: number) => (
     <span className="cr-it" key={`${step.id}|${step.name}`} data-step={i}>
-      <button type="button" className="cr-link" onClick={() => onOpen(step)}>
+      <button type="button" className="cr-link" data-unit={step.id} onClick={() => onOpen(step)}>
         {step.name}
       </button>
       <span className="cr-sep">/</span>

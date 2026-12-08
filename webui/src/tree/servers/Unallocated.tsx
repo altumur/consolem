@@ -163,6 +163,7 @@ function Row({ unit, marked, why, onMark, onAdd }: RowProps) {
   return (
     <div
       className="it"
+      data-unit={unit.uid}
       role="link"
       tabIndex={0}
       onClick={open}

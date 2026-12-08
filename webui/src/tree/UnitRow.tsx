@@ -31,6 +31,7 @@ export function UnitRow({ unit, icon: code, title, sub, onOpen, children }: Prop
   return (
     <div
       className="it"
+      data-unit={unit.uid}
       role="link"
       tabIndex={0}
       onClick={open}

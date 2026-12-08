@@ -22,6 +22,22 @@ const LEAST: Record<string, number> = {
   state: 70,
 };
 
+/** Столбец, которого на узкой карточке не видно: своей ширины у него ещё нет */
+const USUAL: Record<string, number> = {
+  short: 52,
+  name: 160,
+  kindName: 84,
+  ip: 104,
+  vendor: 92,
+  model: 104,
+  geo: 140,
+  azimuth: 64,
+  codec: 104,
+  fps: 60,
+  res: 120,
+  server: 120,
+};
+
 // Ширина живёт, пока открыта страница: одна на все таблицы того же вида
 const store = createStore<Record<string, Record<string, number> | undefined>>(() => ({}));
 
@@ -32,7 +48,7 @@ export function useWidths(table: string, columns: readonly string[], extra = fal
   const cells = () => [...(ref.current?.tHead?.rows[0]?.cells ?? [])].slice(1);
   const put = (column: string, width: number) => {
     // Первая правка снимает ширину со всех столбцов: иначе соседи прыгнут
-    const was = widths ?? Object.fromEntries(columns.map((c, i) => [c, Math.round(cells()[i]?.offsetWidth ?? MIN)]));
+    const was = widths ?? Object.fromEntries(columns.map((c, i) => [c, cells()[i]?.offsetWidth || (USUAL[c] ?? 100)]));
     const next = Math.round(Math.min(MAX, Math.max(LEAST[column] ?? MIN, width)));
     store.setState({ [table]: { ...was, [column]: next } });
   };

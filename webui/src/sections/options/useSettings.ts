@@ -10,6 +10,7 @@ import { unitKey } from "../../core/units/queries";
 import { asFields } from "../../form/schema";
 import { toast } from "../../ui/toasts";
 import type { Setting } from "./settings";
+export { isOffline } from "./values";
 import { policyPatch, schemaOf, unitPatch, valueOf } from "./values";
 
 const POLICY = ["access", "policy"];
@@ -24,7 +25,6 @@ export function useShownDomains(): readonly Unit[] {
   const choice = useDomainChoice();
   return (useDomains().data ?? []).filter((d) => choice === null || d.uid === choice);
 }
-export const isOffline = (domain: Unit) => domain.status?.link === "offline";
 
 export function useDomainSchema() {
   const { kinds } = useSystem();

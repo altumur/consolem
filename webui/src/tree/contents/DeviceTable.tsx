@@ -191,7 +191,11 @@ export function DeviceTable({ items, columns, name, serverId, domainId, more, bu
                       </td>
                     </tr>
                   )}
-                  <tr className={marked.has(id) ? "gtbl-r lan-r ts-on" : "gtbl-r lan-r"} onClick={() => open(id)}>
+                  <tr
+                    className={marked.has(id) ? "gtbl-r lan-r ts-on" : "gtbl-r lan-r"}
+                    data-unit={id}
+                    onClick={() => open(id)}
+                  >
                     <td className="lan-chk" onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"

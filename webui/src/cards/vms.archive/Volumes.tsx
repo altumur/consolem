@@ -70,7 +70,7 @@ export function Volumes({ unit, volumes }: { unit: Unit; volumes: readonly Unit[
           return (
             <div
               className={volume ? "it" : "it vol-new"}
-              {...(volume && { role: "link", tabIndex: 0 })}
+              {...(volume && { role: "link", tabIndex: 0, "data-unit": volume.uid })}
               onClick={open}
               onKeyDown={(e) => {
                 if (e.key === "Enter") open();

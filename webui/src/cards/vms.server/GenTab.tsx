@@ -67,7 +67,9 @@ function General({ unit }: { unit: Unit }) {
       <div className="g" style={{ marginBlockStart: 10 }}>
         <NameField unit={unit} />
         <Prop unit={unit} name="ip" label="IP" />
-        {feature("serverRoles") && <Prop unit={unit} name="role" />}
+        {feature("serverRoles") && (
+          <Prop unit={unit} name="role" only={[unit.properties["role"] ?? "node", "standby"]} />
+        )}
       </div>
       <Load unit={unit} offline={offline} />
       <Labels unit={unit} />

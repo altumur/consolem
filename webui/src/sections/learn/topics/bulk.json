@@ -15,7 +15,7 @@
       {
         "ru": "Справа открылась карточка выборки: сколько объектов отмечено.",
         "en": "The page of the selection opened on the right: the number of selected objects.",
-        "at": "css:#main > heading камер"
+        "at": "css:#main > heading объект"
       },
       {
         "ru": "Состав выборки показывает каждый объект. Лишний можно убрать.",
