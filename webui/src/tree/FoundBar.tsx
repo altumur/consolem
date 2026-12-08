@@ -4,7 +4,7 @@ import { useProblemText } from "../core/i18n/useProblemText";
 import { Icon } from "../ui/Icon";
 import { useFreeKeys } from "../ui/useFreeKeys";
 import { setPicked, useTreeFilter, type Picked } from "./filter";
-import { setFoundCount } from "./foundCount";
+import { setFoundCount, setInTree } from "./foundCount";
 import type { NodeRow } from "./rows";
 import type { useFound } from "./useFound";
 
@@ -43,6 +43,13 @@ export function FoundBar({ found: { rows, hits, found }, current, onStep, onShow
       setFoundCount(0);
     };
   }, [n]);
+  const whole = found.isSuccess && !found.isPlaceholderData && !found.hasNextPage;
+  useEffect(() => {
+    setInTree(whole ? new Set([...hits.keys(), ...rows.map((r) => r.node.id)]) : null);
+    return () => {
+      setInTree(null);
+    };
+  }, [whole, hits, rows]);
   const text = picked
     ? t("tree.picked", { n })
     : found.isPending || found.isPlaceholderData

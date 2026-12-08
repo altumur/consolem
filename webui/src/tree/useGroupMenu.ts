@@ -41,7 +41,14 @@ export function useGroupMenu() {
       [...links(id), ...collapse(id)],
       [
         ...(all
-          ? [menuItem("all", t("server.addAllTo", { n }), () => openTask({ do: "accept", domainId, at: Date.now() }), plus)]
+          ? [
+              menuItem(
+                "all",
+                t("server.addAllTo", { n }),
+                () => openTask({ do: "accept", domainId, at: Date.now() }),
+                plus,
+              ),
+            ]
           : []),
         ...(canAddServers(system)
           ? [menuItem("servers", t("addto.serversMenu"), () => openAddServers(domainId), plus)]
@@ -61,10 +68,9 @@ export function useGroupMenu() {
       chooseKind(kind);
       openDetectorWizard(null);
     };
-    return menuGroups(
-      here ? [] : [menuItem("open", t("tree.menu.open"), open, { main: true })],
-      [menuItem("detectors", t("tree.menu.addDetectors"), add, plus)],
-    );
+    return menuGroups(here ? [] : [menuItem("open", t("tree.menu.open"), open, { main: true })], [
+      menuItem("detectors", t("tree.menu.addDetectors"), add, plus),
+    ]);
   };
 
   return (id: string): MenuEntry[] => {

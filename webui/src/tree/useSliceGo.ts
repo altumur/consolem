@@ -44,9 +44,7 @@ function keptIn(system: System, slice: SliceId, unit: Unit, first: string | unde
   if (is(PLACES) || (slice !== "srv" && slice !== "cam" && slice !== "acfa")) return unit.uid;
   const kinds =
     slice === "srv"
-      ? [...system.kinds.values()]
-          .filter((k) => k["x-ui-category"]?.some((c) => c.view === "sys"))
-          .map((k) => k.kind)
+      ? [...system.kinds.values()].filter((k) => k["x-ui-category"]?.some((c) => c.view === "sys")).map((k) => k.kind)
       : (sliceUnits(system.kinds, slice)?.kinds ?? []);
   return kinds.includes(unit.kind) ? unit.uid : domain;
 }

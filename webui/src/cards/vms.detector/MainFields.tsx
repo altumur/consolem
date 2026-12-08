@@ -140,7 +140,11 @@ export function ServerNote({ unit, camera }: { unit: Unit; camera: Unit | null }
           gpu: `${gpu ?? ""} →`,
           b: (p) => <b>{p}</b>,
           a: (p) => (
-            <button type="button" className="lk" onClick={() => go({ app: "hw", node: gpuId(id), slice: "cam" }, { link: true })}>
+            <button
+              type="button"
+              className="lk"
+              onClick={() => go({ app: "hw", node: gpuId(id), slice: "cam" }, { link: true })}
+            >
               {p}
             </button>
           ),

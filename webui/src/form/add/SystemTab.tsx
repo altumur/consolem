@@ -15,7 +15,7 @@ import { useToastPlan } from "./usePush";
 import { VirtualRows } from "./VirtualRows";
 
 const NONE: ReadonlySet<string> = new Set();
-const CHIPS =["free", "other", "all"] as const;
+const CHIPS = ["free", "other", "all"] as const;
 type Chip = (typeof CHIPS)[number];
 interface Row {
   unit: Unit;

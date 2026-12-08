@@ -8460,6 +8460,8 @@
   "tree.grouping.kind": "Detector type → detectors",
   "tree.grouping.layout": "system layout",
   "tree.grouping.server": "Domain → servers → cameras, storage and services",
+  "tree.hidden": "The current filters hide the object. The tree does not show it now.",
+  "tree.hidden.reset": "Clear filters",
   "tree.license": "License exceeded",
   "tree.lost.domain": "No domain connection",
   "tree.lost.server": "No server connection",

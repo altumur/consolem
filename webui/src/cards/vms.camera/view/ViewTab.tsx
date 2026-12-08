@@ -91,7 +91,9 @@ export function ViewTab({ unit }: { unit: Unit }) {
             onMark={() => setTab("marks")}
             onExport={exporting.start}
           />
-          {system.can("getUnitTimeline") && <TimelinePanel unit={unit} player={player} timeline={timeline} onHelp={actions.help} />}
+          {system.can("getUnitTimeline") && (
+            <TimelinePanel unit={unit} player={player} timeline={timeline} onHelp={actions.help} />
+          )}
         </div>
         <ViewPanel unit={unit} player={player} timeline={timeline} relays={relays} tab={tab} onTab={setTab} />
       </div>

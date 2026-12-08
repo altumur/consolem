@@ -16,7 +16,7 @@ import { useTreeView } from "./useTree";
 
 const NO_NAMES = { nofolder: "", unalloc: "", svcs: "", norec: "", asnet: "", asbare: "", unlinked: "" };
 
-/** «Показать в дереве»: раскрыть путь к объекту. Нет его в этом срезе — открыть срез, где он есть: по ссылке (stay) к хранилищу среза не меняют, а сразу после выбора среза («slice») — никогда. */
+/** «Показать в дереве»: раскрыть путь к объекту. Нет его в этом срезе — открыть срез, где он есть: по ссылке (stay) к хранилищу среза не меняют, а сразу после выбора среза («slice») не меняют ни среза, ни папок. */
 export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
   const client = useQueryClient();
   const system = useSystem();
@@ -33,7 +33,7 @@ export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
       const id = server ?? node;
       for (const at of viewsFrom(system, slice, group)) {
         if (server !== null && at.group !== "server") continue;
-        if (stay === "slice" && at.slice !== slice) return;
+        if (stay === "slice" && (at.slice !== slice || at.group !== group)) return;
         if (stay && at.slice !== slice && STORAGE_SLICES.has(slice) && (await isStorage(client, system, id))) return;
         const layout = layoutOf(at.slice, at.group);
         const path = await client

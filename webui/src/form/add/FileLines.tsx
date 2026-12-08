@@ -12,7 +12,7 @@ import { usePush } from "./usePush";
 
 const NONE: ReadonlySet<number> = new Set();
 const ALL: readonly State[] = [];
-const DOT ={ ok: "ok", fix: "manual", bad: "bad" } as const;
+const DOT = { ok: "ok", fix: "manual", bad: "bad" } as const;
 
 /** Строки файла: поиск, отбор, «В план». */
 export function FileLines({ lines, facts }: { lines: readonly Line[]; facts: Facts }) {
