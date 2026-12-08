@@ -141,3 +141,18 @@ test("нейрофильтр: правка видна, план называет
   await apply(page);
   expect((await propertiesOf(stand.url, TRACKER))["neuralFilter"]).toMatchObject({ enabled: true });
 });
+
+test("нейросеть: файл не для этого процессора — консоль предлагает другой", async ({ page, openApp }) => {
+  await openApp(`#node=${id("30000027-0002")}`);
+  const plan = page.getByRole("button", { name: /^Показать план/ });
+  await page.getByRole("button", { name: "GPU NVIDIA" }).click();
+  await expect(plan).toBeVisible();
+  await page.getByRole("button", { name: "CPU", exact: true }).click();
+  await expect(plan).toBeHidden();
+  await page.getByLabel("Файл нейросети").selectOption({ label: "vehicle_v2.ann — car, truck, bus, motorcycle" });
+  const problem = page.getByRole("alert").filter({ hasText: "работает только на GPU NVIDIA, NPU Intel" });
+  await problem.getByRole("button", { name: "Выбрать GPU NVIDIA" }).click();
+  await expect(problem).toBeHidden();
+  await plan.click();
+  await expect(page.getByRole("dialog")).toContainText("vehicle_v2.ann");
+});

@@ -18,6 +18,7 @@ import { useFieldText } from "../../form/useFieldText";
 import { Icon } from "../../ui/Icon";
 import { serverOf } from "./MainFields";
 import { NeuralPath } from "./NeuralPath";
+import { NeuralProblem } from "./NeuralProblem";
 
 /** Файл нейросети на сервере. */
 interface Model {
@@ -49,9 +50,10 @@ function useModels(server: string | null, on: boolean) {
 
 const PROCESSORS = ["cpu", "gpu", "npu"] as const;
 const NAMES = { cpu: "CPU", gpu: "GPU NVIDIA", npu: "NPU Intel" } as const;
+const INITIAL: Record<string, string> = { processor: "cpu", standard: "person" };
 // Не путь: пункт списка «Указать путь вручную…»
 const MANUAL = "@path";
-const FILES = { label: "det.nn.fileWord", extensions: [".ann"] } as const;
+const FILES = { label: "det.nn.fileType", extensions: [".ann"] } as const;
 
 interface Props {
   unit: Unit;
@@ -86,9 +88,15 @@ export function NeuralSection({ unit, schema, camera, settings }: Props) {
   const [manual, setManual] = useState(false);
   if (!fields) return null;
   const { locked } = settings;
-  const set = (field: string, v: unknown) => editUnit(unit, ["properties", name, field], v);
+  const saved = unit.properties[name] as Record<string, unknown> | null | undefined;
+  // Поля на сервере нет: вернуться к умолчанию — снять правку, а не записать его
+  const set = (field: string, v: unknown) => {
+    const initial = saved?.[field] === undefined && INITIAL[field] === v;
+    editUnit(unit, ["properties", name, field], initial ? undefined : v);
+  };
   const file = value.file ?? "";
   const model = models.find((m) => m.path === file);
+  const misfit = model?.processors?.includes(value.processor ?? "cpu") === false;
   const dir = models[0]?.path.slice(0, -(models[0].name.length + 1));
   const standard = fields["standard"] ?? {};
   const found = value.standard ?? "person";
@@ -173,7 +181,14 @@ export function NeuralSection({ unit, schema, camera, settings }: Props) {
               )}
             </p>
           </div>
-          {bad && (
+          {misfit && (
+            <NeuralProblem
+              file={model.name}
+              works={PROCESSORS.filter((p) => model.processors?.includes(p)).map((p) => ({ id: p, name: NAMES[p] }))}
+              onChoose={(p) => set("processor", p)}
+            />
+          )}
+          {bad && !misfit && (
             <div className="nt err nn-err" role="alert">
               {errorText(bad)}
             </div>

@@ -142,3 +142,30 @@ test("колесо при перетаскивании не обрывает п�
   await page.mouse.up();
   await expect.poll(() => calls.at(-1)).toBe("DELETE");
 });
+
+test("поворотное устройство: вернули прежнее — правок нет", async ({ page, openApp }) => {
+  await openApp(`#node=${CAMERA}&tab=ptz`);
+  const device = page.getByRole("region", { name: "Поворотное устройство" });
+  const plan = page.getByRole("button", { name: /^Показать план/ });
+  await device.getByRole("button", { name: "Изменить" }).click();
+  await device.getByRole("radio", { name: "Порт другого устройства" }).check();
+  const address = device.getByLabel("Адрес", { exact: true });
+  for (const [typed, kept] of [
+    ["300", "255"],
+    ["-5", "0"],
+    ["1", "1"],
+  ] as const) {
+    await address.fill(typed);
+    await address.press("Tab");
+    await expect(address).toHaveValue(kept);
+  }
+  await expect(plan).toBeVisible();
+  await device.getByRole("radio", { name: "Сама камера (ONVIF)" }).check();
+  await expect(plan).toBeHidden();
+  await device.getByRole("switch", { name: "Включить" }).click();
+  await plan.click();
+  await expect(page.getByRole("dialog")).toContainText("Включить PTZ");
+  await page.getByRole("dialog").getByRole("button", { name: "Назад" }).click();
+  await device.getByRole("switch", { name: "Включить" }).click();
+  await expect(plan).toBeHidden();
+});

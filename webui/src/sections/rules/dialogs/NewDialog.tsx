@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
 import { useT } from "../../../core/i18n/I18n";
 import { referenceQuery } from "../../../core/kinds/queries";
-import { seedTemplate } from "../../../core/nav/newRule";
 import { nav, useNav } from "../../../core/nav/nav";
 import { Button } from "../../../ui/Button";
 import { Confirm } from "../../../ui/Confirm";
@@ -15,17 +14,14 @@ import { Option } from "./Options";
 const FIND_FROM = 8;
 const STEPS = ["start", "template"] as const;
 
-function useNewRule() {
+export function useNewRule() {
   const { data: reference } = useQuery(referenceQuery);
   const draft = useView((s) => s.newRule);
   const starts = (["event", "schedule", "manual"] as const).filter((s) => reference?.ruleStarts.includes(s));
   const first = starts[0] ?? "event";
   const now: NewRule = { step: "start", start: first, template: "", q: "", seed: null, ...draft };
-  const { seed } = now;
-  // Что подставила сама консоль, не в счёт
-  const started = seed
-    ? now.template !== seedTemplate(seed) || now.start !== seed.start
-    : now.step !== "start" || now.template !== "" || now.start !== first;
+  // С объектом из карточки начато сразу
+  const started = now.seed !== null || now.step !== "start" || now.template !== "" || now.start !== first;
   return { starts, now, started };
 }
 
@@ -153,7 +149,8 @@ export function NewRuleWizard() {
   const { now, started } = useNewRule();
   const go = useNav((s) => s.go);
   const [dropping, setDropping] = useState(false);
-  const drop = () => (started ? setDropping(true) : cancel());
+  // С хранилища выбран только шаблон: та же кнопка вернёт его, спрашивать не о чем
+  const drop = () => (started && !(open && now.seed?.back) ? setDropping(true) : cancel());
   return (
     <>
       {open ? (
@@ -173,6 +170,8 @@ export function NewRuleWizard() {
             onFlashed={() => view.setState({ newHidden: false })}
             onResume={() => {
               if (nav.getState().place.app !== "rules") go(lastPlace());
+              // Свёрнутое возврата не знает
+              if (now.seed) editNewRule({ seed: { ...now.seed, back: undefined } });
               openDialog({ type: "new" });
             }}
             onDrop={drop}

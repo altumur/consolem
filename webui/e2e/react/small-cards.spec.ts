@@ -229,3 +229,30 @@ test("реле: окно нового правила", async ({ page, openApp })
   await dialog.getByRole("button", { name: "Создать правило" }).click();
   await expect(page.locator("main").getByRole("textbox", { name: "Название" })).toBeVisible();
 });
+
+test("новое правило из карточки: незаконченное ждёт внизу, второе сначала спрашивает", async ({ page, openApp }) => {
+  const dialog = page.getByRole("dialog", { name: "Новое правило" });
+  const dock = page.getByRole("status").filter({ hasText: "Новое правило" });
+  const from = async (hash: string) => {
+    await openApp(hash);
+    await page.getByRole("button", { name: /Создать правило с этим реле/ }).click();
+  };
+  await from(`#node=${id(30000031)}`);
+  await dialog.getByRole("radio", { name: /По расписанию/ }).check();
+  await dialog.getByRole("button", { name: /^Закрыть/ }).click();
+  await expect(dock).toContainText("По расписанию");
+
+  await from(`?more#node=${id(30000032)}`);
+  const ask = page.getByRole("dialog", { name: "Есть незавершённое создание" });
+  await expect(ask).toContainText("Новое правило: По расписанию");
+  await ask.getByRole("button", { name: "Оставить" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(dock).toContainText("По расписанию");
+
+  await from(`?again#node=${id(30000032)}`);
+  await ask.getByRole("button", { name: "Начать заново" }).click();
+  await expect(dialog.getByRole("radio", { name: /По событию/ })).toBeChecked();
+  await dialog.getByRole("button", { name: "Отмена" }).click();
+  await page.getByRole("button", { name: "Не создавать" }).click();
+  await expect(dock).toHaveCount(0);
+});

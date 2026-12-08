@@ -48,7 +48,7 @@ export const cameraCard: ProfileCard = {
   },
   planWords: {
     privacyMasks: (v, t) => t("cam.plan.masks", { n: Array.isArray(v) ? v.length : 0 }),
-    ptzEnabled: (v, t) => t(v === false ? "cam.ptz.off" : "cam.ptz.on"),
+    ptzEnabled: (v, t) => t(v === false ? "cam.streamPlan.off" : "cam.streamPlan.on"),
     ptzSource: (v, t) => t(v === "port" ? "cam.ptz.byPort" : "cam.ptz.self"),
     recordMode: (v, t) => {
       const mode = MODES.find((m) => m === v);

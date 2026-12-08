@@ -12,7 +12,7 @@ export interface RuleSeed {
   /** Что консоль подставила */
   note?: MessageKey;
   /** Отменили — вернуться сюда */
-  back?: Place;
+  back?: Place | undefined;
 }
 const NOTES: Record<string, MessageKey> = {
   motion: "rules.seed.trigger",
