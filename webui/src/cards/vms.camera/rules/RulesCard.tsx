@@ -12,7 +12,7 @@ import { Card } from "../../../ui/Card";
 import { Icon } from "../../../ui/Icon";
 import { AddToRule } from "./AddToRule";
 import { ruleState } from "./ruleState";
-import { usePlaces } from "./usePlaces";
+import { usePlaces } from "../../../form/storage/useRulesOf";
 import { usesOf, type Use } from "./uses";
 
 const ICONS = { on: "circle-play", logOnly: "eye", off: "circle-pause", error: "triangle-alert" } as const;

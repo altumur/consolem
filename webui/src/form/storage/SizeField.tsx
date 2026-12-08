@@ -1,0 +1,81 @@
+import { useId, useState } from "react";
+import { useT } from "../../core/i18n/I18n";
+import type { MessageKey } from "../../core/i18n/languages";
+import { Button } from "../../ui/Button";
+import { GB, inUnit, sizeProblem, TB, useSizeText } from "./size";
+import type { Disk } from "./volume";
+
+interface Props {
+  label: MessageKey;
+  hint?: MessageKey;
+  bytes: unknown;
+  disk?: Disk | undefined;
+  onChange: (bytes: number | undefined) => void;
+}
+/** Размер тома: число и единица, под ним — сколько на диске свободно. */
+export function SizeField({ label, hint, bytes, disk, onChange }: Props) {
+  const t = useT();
+  const sizeText = useSizeText();
+  const id = useId();
+  const [unit, setUnit] = useState(typeof bytes === "number" && bytes < TB ? GB : TB);
+  // Набранное, пока его набирают: «1,» ещё не число
+  const [typed, setTyped] = useState<string | null>(null);
+  const free = disk?.free ?? null;
+  const problem = sizeProblem(bytes, free);
+  return (
+    <div>
+      <label htmlFor={id}>{t(label)}</label>
+      <div className="gb-in">
+        <input
+          id={id}
+          type="number"
+          min={unit === TB ? 0.1 : 1}
+          step={unit === TB ? 0.1 : 1}
+          value={typed ?? (typeof bytes === "number" ? inUnit(bytes, unit) : "")}
+          onChange={(e) => {
+            setTyped(e.target.value);
+            onChange(e.target.value === "" ? undefined : Math.round(Number(e.target.value) * unit));
+          }}
+          onBlur={() => setTyped(null)}
+        />
+        <select
+          className="vsz-unit"
+          aria-label={t("stor.size.unit")}
+          value={unit}
+          onChange={(e) => setUnit(Number(e.target.value))}
+        >
+          <option value={GB}>{t("stor.unit.gb")}</option>
+          <option value={TB}>{t("stor.unit.tb")}</option>
+        </select>
+      </div>
+      {disk && free !== null && (
+        <div className="vsz-free">
+          <span>{t("stor.size.free", { free: sizeText(free), size: sizeText(disk.sizeBytes), disk: disk.disk })}</span>
+          {free >= GB && (
+            <Button
+              small
+              onClick={() => {
+                // Вниз до гигабайта: том не больше места на диске
+                onChange(Math.floor(free / GB) * GB);
+              }}
+            >
+              {t("stor.size.all")}
+            </Button>
+          )}
+        </div>
+      )}
+      {problem ? (
+        <div className={problem === "big" ? "bk-hint vsz-msg vsz-warn" : "bk-hint vsz-msg vsz-err"}>
+          {t(`stor.size.${problem}`, { disk: disk?.disk ?? "", free: sizeText(free) })}
+        </div>
+      ) : (
+        hint && <div className="bk-hint vsz-msg">{t(hint)}</div>
+      )}
+    </div>
+  );
+}
+
+/** Размер в плане. */
+export function SizeValue({ value }: { value: unknown }) {
+  return useSizeText()(value);
+}

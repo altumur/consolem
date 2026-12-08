@@ -3,6 +3,7 @@ import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { useNav } from "../../../core/nav/nav";
 import { pagePlace } from "../../../core/nav/rulesPage";
+import { rulePlace } from "../../../form/storage/rulePlace";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { ruleState } from "../rules/ruleState";
@@ -88,7 +89,7 @@ export function RecordingRules({ unit, rules, detects }: Props) {
                   </span>
                 </td>
                 <td>
-                  <Button small onClick={() => go(pagePlace({ type: "rule", id: rule.id }), { link: true })}>
+                  <Button small onClick={() => go(rulePlace(rule.id), { link: true })}>
                     {t("rec.rules.open")}
                   </Button>
                 </td>

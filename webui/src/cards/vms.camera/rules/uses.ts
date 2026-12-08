@@ -1,5 +1,5 @@
 import type { Rule, RuleTrigger, RuleWaitEvent, UnitKind } from "../../../core/api/gen/contract.schemas";
-import { flat, reaches, type Places } from "../rec/rules";
+import { flatSteps, reaches, type Places } from "../rec/rules";
 
 /** Как правило использует камеру; code — событие или команда вида. */
 export interface Use {
@@ -15,7 +15,7 @@ export function usesOf(rule: Rule, kind: UnitKind, uid: string, places: Places):
   const uses: Use[] = [];
   for (const x of rule.triggers) if (fires(x)) uses.push({ what: "event", code: x.event });
   for (const c of rule.conditions) if (reaches(c.target, uid, places)) uses.push({ what: "condition", code: c.kind });
-  for (const s of flat(rule.steps)) {
+  for (const s of flatSteps(rule.steps)) {
     if ("control" in s) {
       if (s.control !== "waitEvent") continue;
       const { event } = s as RuleWaitEvent;
