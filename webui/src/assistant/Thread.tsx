@@ -106,7 +106,7 @@ function Line({ entry }: { entry: Entry }) {
   }
 }
 
-function LearnEntry({ links }: Extract<Entry, { type: "learn" }>) {
+function LearnEntry({ links }: Pick<Extract<Entry, { type: "learn" }>, "links">) {
   const { Learn } = useRuleParts();
   return <Learn links={links} />;
 }
