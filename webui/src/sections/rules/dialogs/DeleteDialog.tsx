@@ -25,7 +25,7 @@ export function DeleteDialog({ ids, onClose }: { ids: readonly string[]; onClose
       danger
       title={t("rules.deleteTitle", { n })}
       action={t("rules.deleteDo", { n })}
-      {...(n > 1 && { count: n })}
+      count={n}
       onConfirm={() =>
         deleteLater(
           list.map((r) => r.id),

@@ -98,6 +98,14 @@ export function withWindow(c: RuleContent): RuleContent {
   return { ...c, windowSec: needed ? c.windowSec || 30 : 0 };
 }
 
+/** Уточнение события. Запись — из выбранного списка, а «нет ни в одном списке» — без списка: иначе сервер откажет. */
+export function withMatch(match: RuleTrigger["match"], name: string, value: unknown): RuleTrigger["match"] {
+  const drop = value === "none" && name === "presence" ? ["listId", "entryId"] : name === "listId" ? ["entryId"] : [];
+  return Object.fromEntries(
+    Object.entries({ ...match, [name]: value }).filter(([key, v]) => v !== undefined && !drop.includes(key)),
+  );
+}
+
 /** Все шаги правила подряд, со вложенными. */
 export function allSteps(steps: readonly RuleStep[]): RuleStep[] {
   return steps.flatMap((s) => (hasBranches(s) ? [s, ...allSteps(s.yes), ...allSteps(s.no)] : [s]));

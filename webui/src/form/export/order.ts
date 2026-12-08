@@ -54,6 +54,7 @@ export type OrderStart = Partial<
   Pick<Order, "live" | "origin" | "cameras" | "periods" | "bookmarkId" | "format" | "comment">
 >;
 
+export const NO_SECRETS = { password: "", supervisor: { login: "", password: "" } } satisfies Partial<Order>;
 export const FIRST_TITLES: readonly string[] = ["dateTime"];
 const MINUTE = 60_000;
 
@@ -69,9 +70,8 @@ export function newOrder(start: OrderStart, { limits, fonts }: ExportReference, 
     format: start.live ? "jpg" : "mkv",
     single: true,
     name: null,
-    password: "",
+    ...NO_SECRETS,
     comment: "",
-    supervisor: { login: "", password: "" },
     codec: "source",
     compression: "default",
     resolution: "source",
@@ -119,7 +119,7 @@ export function toRequest(order: Order, reference: ExportReference, has: Has): E
   const { supervisor } = order;
   const quality: ExportQuality = has("exportTranscode")
     ? {
-        ...(!frame && order.codec !== "source" && { codec: order.codec }),
+        ...(!frame && order.codec !== "source" && format?.codecs.includes(order.codec) && { codec: order.codec }),
         ...(!frame && order.compression !== "default" && { compression: order.compression }),
         ...(!frame && order.fpsDivisor > 1 && { fpsDivisor: order.fpsDivisor }),
         ...(!frame && order.maxFps > 0 && { maxFps: Math.round(order.maxFps) }),

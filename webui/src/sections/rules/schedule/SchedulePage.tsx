@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from "react";
+import { useState } from "react";
 import { createSchedule, deleteSchedule, putSchedule } from "../../../core/api/gen/contract";
 import type { Schedule } from "../../../core/api/gen/contract.schemas";
 import { ifMatch } from "../../../core/api/request";
@@ -12,7 +12,7 @@ import { Icon } from "../../../ui/Icon";
 import { Menu, type MenuEntry } from "../../../ui/Menu";
 import { toast } from "../../../ui/toasts";
 import { Card, LeaveGuard, PageHead } from "../parts";
-import { useAct, useLists } from "../queries";
+import { SCHEDULE_KEYS, useAct, useLists } from "../queries";
 import { useNow } from "../useNow";
 import { pagePlace } from "../../../core/nav/rulesPage";
 import { usePage } from "../view";
@@ -22,11 +22,10 @@ import { MainCard } from "./MainCard";
 import { blankSchedule } from "../../../core/schedules";
 import { isActive, NAME_MAX, scheduleError, writeOf } from "./math";
 import { SpecialDays } from "./SpecialDays";
-import { useHistory } from "./useHistory";
+import { undoKeys, useScheduleDraft } from "./useScheduleDraft";
 import { useScheduleText } from "./useScheduleText";
 import { usesOf } from "./uses";
-
-const KEYS = ["schedules", "modes", "modeCurrent", "rules"];
+import { ValidCard } from "./ValidCard";
 
 interface Props {
   /** null — новое */
@@ -44,8 +43,6 @@ export function SchedulePage({ schedule, copy }: Props) {
   const act = useAct();
   const now = new Date(useNow());
   const pending = usePending(schedule?.id ?? "");
-  // Версию сверит сервер: чужая правка, пришедшая во время нашей, не пропадёт молча
-  const [base, setBase] = useState(schedule);
   const [first] = useState(() => {
     if (schedule) return writeOf(schedule);
     const blank = blankSchedule(t("rules.sch.newName"), new Date());
@@ -54,15 +51,9 @@ export function SchedulePage({ schedule, copy }: Props) {
     const name = copy.name.slice(0, NAME_MAX - suffix.length) + suffix;
     return { ...writeOf(copy), name, owner: null, ...(copy.kind === "never" && { kind: "week" as const }) };
   });
-  const draft = useHistory(first);
+  const { draft, base, setBase, dirty } = useScheduleDraft(schedule, first);
   const s = draft.value;
   const saved = base && writeOf(base);
-  const dirty = JSON.stringify(s) !== JSON.stringify(saved);
-  // Расписание изменили, а правки нет: показываем новое
-  if (schedule && base && schedule.version !== base.version && !dirty) {
-    setBase(schedule);
-    draft.reset(writeOf(schedule));
-  }
   const builtin = schedule?.builtin ?? false;
   const editable = !builtin && !pending && can(schedule ? "putSchedule" : "createSchedule");
   const onChange = editable ? draft.set : null;
@@ -71,13 +62,13 @@ export function SchedulePage({ schedule, copy }: Props) {
 
   const save = async (body = s) => {
     const clean = { ...body, name: body.name.trim() };
-    const res = await act(KEYS, () =>
+    const res = await act(SCHEDULE_KEYS, () =>
       base ? putSchedule(base.id, clean, ifMatch(base.version)) : createSchedule(clean),
     );
     if (!res) return;
     const { value } = res;
     const undo = () =>
-      void act<unknown>(KEYS, () =>
+      void act<unknown>(SCHEDULE_KEYS, () =>
         base
           ? putSchedule(value.id, writeOf(base), ifMatch(value.version))
           : deleteSchedule(value.id, ifMatch(value.version)),
@@ -95,11 +86,6 @@ export function SchedulePage({ schedule, copy }: Props) {
       nav.setState({ guard: null });
       open({ type: "overview" });
     }
-  };
-  const keys = (e: KeyboardEvent) => {
-    if (!(e.ctrlKey || e.metaKey) || e.code !== "KeyZ") return;
-    e.preventDefault();
-    (e.shiftKey ? draft.redo : draft.undo)?.();
   };
   const share = async () => {
     if (base) await save({ ...writeOf(base), owner: null });
@@ -180,7 +166,7 @@ export function SchedulePage({ schedule, copy }: Props) {
           </>
         }
       />
-      <div className="sc" onKeyDown={keys}>
+      <div className="sc" onKeyDown={undoKeys(draft)}>
         <div className="sch-ed">
           {dirty && error && (
             <div className="nt err" role="alert">
@@ -204,36 +190,6 @@ export function SchedulePage({ schedule, copy }: Props) {
       <LeaveGuard dirty={dirty && editable} />
       {deleting && schedule && <DeleteSchedule schedule={schedule} onClose={() => setDeleting(false)} />}
     </>
-  );
-}
-
-interface ValidProps {
-  from: string;
-  to: string;
-  onChange: ((valid: { from: string; to: string }) => void) | null;
-}
-function ValidCard({ from, to, onChange }: ValidProps) {
-  const t = useT();
-  const input = (name: "from" | "to") => (
-    <div>
-      <label htmlFor={`rules-valid-${name}`}>{t(`rules.valid.${name}`)}</label>
-      <input
-        id={`rules-valid-${name}`}
-        type="date"
-        value={name === "from" ? from : to}
-        disabled={!onChange}
-        onChange={(e) => onChange?.({ from, to, [name]: e.target.value })}
-      />
-    </div>
-  );
-  return (
-    <Card title={t("rules.valid")}>
-      <div className="g">
-        {input("from")}
-        {input("to")}
-      </div>
-      <p className="sub">{t("rules.valid.hint")}</p>
-    </Card>
   );
 }
 

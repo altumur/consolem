@@ -1,9 +1,10 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { putModes, setModeCurrent } from "../../../core/api/gen/contract";
 import type { ModeCurrent, ObjectMode } from "../../../core/api/gen/contract.schemas";
 import { ifMatch } from "../../../core/api/request";
 import { useT } from "../../../core/i18n/I18n";
 import { toast } from "../../../ui/toasts";
-import { useAct, useLists } from "../queries";
+import { modesQuery, useAct, useLists } from "../queries";
 import { isActive } from "../schedule/math";
 
 const KEYS = ["modes", "modeCurrent", "rules"];
@@ -16,7 +17,8 @@ const SPARE = 30_000;
 export function useModes() {
   const t = useT();
   const act = useAct();
-  const { modes, modesVersion, current, schedules, groups, rules } = useLists();
+  const client = useQueryClient();
+  const { modes, current, schedules, groups, rules } = useLists();
   const name = (id: string | null | undefined) =>
     id ? (modes.find((m) => m.id === id)?.name ?? t("rules.mode.gone")) : t("rules.mode.usual");
   const bySchedule = (at: Date) =>
@@ -27,20 +29,19 @@ export function useModes() {
   const offRules = (m: ObjectMode | undefined) =>
     m ? rules.filter((r) => m.off?.all || m.off?.ruleIds.includes(r.id)) : [];
 
-  // Список режимов уходит целиком
-  const save = async (items: ObjectMode[], text: string) => {
-    const res = await act(KEYS, () => putModes({ items }, ifMatch(modesVersion)));
-    if (res)
+  // Список режимов уходит целиком. Прежний — из кэша: удаление ждёт отсчёт, за это время список мог измениться
+  const save = async (edit: (was: ObjectMode[]) => ObjectMode[], text?: string) => {
+    const was = client.getQueryData(modesQuery.queryKey);
+    if (!was) return;
+    const res = await act(KEYS, () => putModes({ items: edit(was.items) }, ifMatch(was.version)));
+    if (res && text !== undefined)
       toast(text, {
         label: t("common.undo"),
-        run: () => void act(KEYS, () => putModes({ items: modes }, ifMatch(res.value.version))),
+        run: () => void act(KEYS, () => putModes({ items: was.items }, ifMatch(res.value.version))),
       });
   };
-  const change = (id: string, set: Partial<ObjectMode>, text: string) =>
-    save(
-      modes.map((m) => (m.id === id ? { ...m, ...set } : m)),
-      text,
-    );
+  const change = (id: string, set: Partial<ObjectMode>, text?: string) =>
+    save((was) => was.map((m) => (m.id === id ? { ...m, ...set } : m)), text);
 
   const write = (modeId: string | null, until: string | null) => act(KEYS, () => setModeCurrent({ modeId, until }));
   const back = (was: ModeCurrent | null) => () =>

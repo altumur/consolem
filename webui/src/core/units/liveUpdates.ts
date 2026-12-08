@@ -14,7 +14,6 @@ interface Options {
 /** Записи, которые не объекты: вид события потока → ключ кэша */
 const RECORDS: Record<string, string> = {
   rule: "rules",
-  ruleFire: "ruleFires",
   schedule: "schedules",
   dayGroup: "dayGroups",
   modes: "modes",
@@ -50,6 +49,10 @@ export function createLiveUpdates({ client, readUnits, idsMax, delay = 100 }: Op
     for (const m of batch)
       if (m.kind === "hold" || m.kind === "bookmark")
         void client.invalidateQueries({ queryKey: [`${m.kind}s`, m.payload?.["deviceId"]] });
+    // Запуски читают по правилу: сработало одно — остальные не перечитываем
+    const fired = new Set(batch.flatMap((m) => (m.kind === "ruleFire" ? [m.payload?.["ruleId"]] : [])));
+    for (const id of fired) void client.invalidateQueries({ queryKey: id ? ["ruleFires", id] : ["ruleFires"] });
+    if (batch.some((m) => m.type.startsWith("license."))) void client.invalidateQueries({ queryKey: ["licenses"] });
     batch.forEach(noteClosed);
     const records = new Set(batch.flatMap((m) => RECORDS[m.kind ?? ""] ?? []));
     for (const key of records) void client.invalidateQueries({ queryKey: [key] });

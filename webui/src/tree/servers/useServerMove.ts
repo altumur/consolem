@@ -44,7 +44,7 @@ export function useServerMove() {
     } catch (e) {
       return { ok: 0, reason: problemText(e) };
     } finally {
-      for (const key of ["tree", "unit", "units", "licenseKeys"]) void client.invalidateQueries({ queryKey: [key] });
+      for (const key of ["tree", "unit", "units", "licenses"]) void client.invalidateQueries({ queryKey: [key] });
     }
   };
 }

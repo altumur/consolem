@@ -33,6 +33,9 @@ export const dayGroupsQuery = queryOptions({
 export const modesQuery = queryOptions({ queryKey: ["modes"], queryFn: () => getModes() });
 export const modeCurrentQuery = queryOptions({ queryKey: ["modeCurrent"], queryFn: () => getModeCurrent() });
 
+/** Что перечитать после записи расписания */
+export const SCHEDULE_KEYS = ["schedules", "modes", "modeCurrent", "rules"];
+
 /** Списки раздела; чего система не умеет — пусто. */
 export function useLists() {
   const { can } = useSystem();
