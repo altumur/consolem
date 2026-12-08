@@ -85,21 +85,19 @@ test("сервер, «Веб»: занятый порт, новый адрес �
   expect((await read(stand.url, SERVER)).properties["webServer"]).toMatchObject({ httpPort: 8080, httpsPort: 443 });
 });
 
-test("сервер, «Веб»: негодный сертификат не уходит, нынешний убирают после вопроса", async ({
-  page,
-  openApp,
-  stand,
-}) => {
+test("сервер, «Веб»: негодный сертификат не уходит, нынешний убирают планом", async ({ page, openApp, stand }) => {
   await openApp(`#node=${SERVER}&tab=web`);
   const file = (name: string) => ({ name, mimeType: "text/plain", buffer: Buffer.from("не PEM") });
   await page.getByLabel("Файл сертификата").setInputFiles(file("a.pem"));
   await page.getByLabel("Файл ключа").setInputFiles(file("a.key"));
   await expect(page.getByText("Файл не в формате PEM")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Загрузить на сервер" })).toBeDisabled();
-  await page.locator(".web-tab").getByRole("button", { name: "Отмена" }).click();
+  await expect(page.getByRole("button", { name: /Показать план/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Убрать сертификат" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Убрать сертификат" }).click();
-  await expect(page.getByText("Сервер убрал сертификат")).toBeVisible();
+  await expect(page.getByText("Консоль уберёт сертификат после «Применить»")).toBeVisible();
+  const { plan, done } = await apply(page, 1);
+  await expect(plan.getByText("отдельным запросом до операции")).toBeVisible();
+  await done();
+  await expect(page.getByText("Применено: 1 изменение")).toBeVisible();
   expect((await read(stand.url, SERVER)).status.observed["webCertificate"] ?? null).toBeNull();
   await expect(page.getByText("Сертификата нет, поэтому")).toBeVisible();
 });

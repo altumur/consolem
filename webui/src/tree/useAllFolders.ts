@@ -8,6 +8,8 @@ export interface FolderName {
   /** Путь: «Офис / Главное здание» */
   name: string;
   domainId: string;
+  /** Она и папки над ней */
+  path: readonly string[];
 }
 const folders = unitsQuery({ implements: "core.folder/1" });
 const domains = unitsQuery({ implements: "core.domain/1" });
@@ -29,12 +31,13 @@ export function useAllFolders() {
 function flat(list: readonly Unit[]): FolderName[] {
   const known = new Set(list.map((f) => f.uid));
   const parentOf = ({ parentId }: Unit) => (parentId !== null && known.has(parentId) ? parentId : null);
-  const walk = (parent: string | null, path: string): FolderName[] =>
+  const walk = (above?: FolderName): FolderName[] =>
     list
-      .filter((f) => parentOf(f) === parent)
+      .filter((f) => parentOf(f) === (above?.uid ?? null))
       .flatMap((f) => {
-        const name = path ? `${path} / ${f.name}` : f.name;
-        return [{ uid: f.uid, name, domainId: f.domainId ?? "" }, ...walk(f.uid, name)];
+        const name = above ? `${above.name} / ${f.name}` : f.name;
+        const own = { uid: f.uid, name, domainId: f.domainId ?? "", path: [...(above?.path ?? []), f.uid] };
+        return [own, ...walk(own)];
       });
-  return walk(null, "");
+  return walk();
 }

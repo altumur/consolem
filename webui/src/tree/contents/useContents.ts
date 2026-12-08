@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { getTreeChildren, listUnits } from "../../core/api/gen/contract";
 import type { ListUnitsParams, TreeNode } from "../../core/api/gen/contract.schemas";
+import { useT } from "../../core/i18n/I18n";
 import { useText } from "../../core/i18n/useText";
 import { isOf } from "../../core/kinds/abilities";
 import type { System } from "../../core/kinds/system";
@@ -29,6 +30,7 @@ interface Todo {
 
 /** Содержимое страницами; дальше — по «Показать ещё». */
 export function useContents(source: Source) {
+  const t = useT();
   const system = useSystem();
   const text = useText();
   const isFolder = (kind: string) => isOf(system, kind, "core.folder/1");
@@ -70,7 +72,7 @@ export function useContents(source: Source) {
     const kind = system.kinds.get(node.kind);
     return itemOf({ ...node, implements: node.implements ?? kind?.implements ?? [] }, isFolder(node.kind), at, {
       kind: () => text(kind?.label) || node.kind,
-      server: (uid) => serverNames.get(uid) ?? "",
+      server: (uid) => (uid || isFolder(node.kind) ? (serverNames.get(uid) ?? "") : t("contents.noServer")),
     });
   });
   return {

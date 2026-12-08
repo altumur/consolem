@@ -38,5 +38,5 @@ export const resetChange = () => bulk.setState({ change: NO_CHANGE, planned: nul
 /** Правка ушла на сервер. */
 export const changeSent = () =>
   bulk.setState(({ planned }) => ({ change: NO_CHANGE, planned: null, done: planned?.by }));
-export const changeCount = ({ values, template, addTo, removeFrom }: Change) =>
-  Object.keys(values).length + [template, addTo, removeFrom].filter((x) => x !== null).length;
+export const changeCount = ({ values, template, addTo, removeFrom, addDetector }: Change) =>
+  Object.keys(values).length + [template, addTo, removeFrom, addDetector].filter((x) => x !== null).length;

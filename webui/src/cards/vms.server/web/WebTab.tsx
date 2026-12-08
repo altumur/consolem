@@ -9,7 +9,7 @@ import { textOf } from "../textOf";
 import { Certificate } from "./Certificate";
 import { OnvifCard } from "./OnvifCard";
 import { useWebText } from "./useWebText";
-import { hasHttps, reservedOf, urls } from "./web";
+import { reservedOf, urls } from "./web";
 import { WebCard, WebField } from "./WebField";
 
 /** Вкладка «Веб, RTSP, ONVIF». */
@@ -47,10 +47,10 @@ function Check({ unit, name, off = false }: { unit: Unit; name: "enabled" | "rec
 
 function WebServer({ unit }: { unit: Unit }) {
   const t = useT();
-  const { web, badge } = useWebText(unit);
+  const { web, https, badge } = useWebText(unit);
   const reserved = reservedOf(unit);
   const off = !web.enabled;
-  const addresses = urls(web, textOf(unit.properties["ip"]), hasHttps(unit));
+  const addresses = urls(web, textOf(unit.properties["ip"]), https);
   return (
     <WebCard title={t("web.server")} badge={badge} off={off}>
       <Check unit={unit} name="enabled" />

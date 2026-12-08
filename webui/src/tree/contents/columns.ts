@@ -1,3 +1,4 @@
+import type { Unit } from "../../core/api/gen/contract.schemas";
 import { matches } from "../../ui/pages";
 import type { Item } from "./items";
 
@@ -20,7 +21,39 @@ export type DeviceColumn = (typeof SERVER_COLUMNS)[number] | (typeof DOMAIN_COLU
 export const GROUPINGS = ["kindName", "vendor", "model", "res", "codec"] as const;
 export type GroupBy = (typeof GROUPINGS)[number] | "";
 
+type Props = Record<string, unknown>;
 const text = (v: unknown) => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "");
+
+/** Номер камеры; у камеры регистратора — его номер и канал. */
+export function identifierOf(props: Props, nvr: Props | null): string {
+  const short = text(props["short"]);
+  if (nvr) {
+    const base = numberOf(nvr);
+    const prefix = `${text(nvr["short"])}.`;
+    const tail = prefix !== "." && short.startsWith(prefix) ? short.slice(prefix.length).split(".")[0] : "";
+    const channel = text(props["vch"]) || (/^\d+$/.test(tail ?? "") ? tail : "") || text(props["ch"]);
+    if (base && channel) return `${base}/${channel}`;
+  }
+  return numberOf(props);
+}
+function numberOf(props: Props): string {
+  const own = text(props["identifier"]);
+  const short = text(props["short"]);
+  return own || (/^\d+$/.test(short) ? short : "");
+}
+
+/** Потоки камеры: «второй / основной»; без объектов-потоков — её собственные свойства. */
+export function streamText(streams: readonly Unit[], props: Props): Record<"codec" | "fps" | "res", string> {
+  if (!streams.length) return { codec: "", fps: text(props["fps"]), res: text(props["res"]) };
+  const isMain = (s: Unit) => Number(s.properties["streamId"] === "main");
+  const sorted = streams.toSorted((a, b) => isMain(a) - isMain(b));
+  const join = (value: (s: Unit) => unknown) =>
+    sorted
+      .map((s) => text(value(s)))
+      .filter(Boolean)
+      .join(" / ");
+  return { codec: join((s) => s.name), fps: join((s) => s.properties["fps"]), res: join((s) => s.properties["res"]) };
+}
 
 /** Что стоит в ячейке. place и state пишут словами интерфейса — их даёт words. */
 export function cellOf(item: Item, column: DeviceColumn, words: (item: Item, column: "place" | "state") => string) {
@@ -39,10 +72,10 @@ export function cellOf(item: Item, column: DeviceColumn, words: (item: Item, col
       return words(item, column);
     case "geo": {
       const { lat, lon } = brief;
-      return typeof lat === "number" && typeof lon === "number" ? `${lat.toFixed(5)}, ${lon.toFixed(5)}` : "";
+      return typeof lat === "number" && typeof lon === "number" ? `${lat}, ${lon}` : "";
     }
     default:
-      return text(brief[column]);
+      return item.facts?.[column] ?? text(brief[column]);
   }
 }
 

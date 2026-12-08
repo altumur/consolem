@@ -21,7 +21,7 @@ export function GroupPage({ group: { group, domainId } }: { group: GroupPlace })
           <FullScreenButton />
         </div>
       </div>
-      <div className="sc">
+      <div className={group === "unalloc" ? "sc sc-unalloc" : "sc"}>
         {group === "unalloc" ? (
           <Unallocated domainId={domainId} />
         ) : (

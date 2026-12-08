@@ -1,76 +1,112 @@
-import { useMutation } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { runKindAction } from "../../core/api/gen/contract";
 import { useT } from "../../core/i18n/I18n";
-import { useProblemText } from "../../core/i18n/useProblemText";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
-import { parseTargets, type Targets } from "../../form/add/addresses";
+import { SERVER_PORT } from "../../form/add/addresses";
 import { useNames } from "../../form/RefField";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
+import { Pager } from "../../ui/Pager";
 import { matches } from "../../ui/pages";
 import { SearchBox } from "../../ui/SearchBox";
-import { canCreateServer, closeAddServers, probeKind } from "./openAddServers";
-import { isNew, readProbed, type Probed, type ServerRow } from "./serverRows";
+import { usePages } from "../../ui/usePages";
+import { Addresses } from "./Addresses";
+import { canCreateServer, closeAddServers, editServersDraft, probeKind } from "./openAddServers";
+import { isNew, type ServerRow } from "./serverRows";
+import { useWaiting } from "./useWaiting";
+import { Waiting } from "./Waiting";
+
+/** Список короче виден целиком */
+const SHORT = 6;
+const STATES = ["found", "in-domain", "dead"] as const;
 
 interface Props {
+  domainId: string;
   rows: readonly ServerRow[];
   marked: ReadonlySet<string>;
+  failed: ReadonlyMap<string, string>;
   busy: boolean;
   onMark: (marked: ReadonlySet<string>) => void;
   onRefresh: () => void;
-  onProbed: (rows: readonly Probed[]) => void;
 }
 /** Шаг «Какие серверы». */
-export function ServerPick({ rows, marked, busy, onMark, onRefresh, onProbed }: Props) {
+export function ServerPick({ domainId, rows, marked, failed, busy, onMark, onRefresh }: Props) {
   const t = useT();
   const system = useSystem();
   const [query, setQuery] = useState("");
+  const waits = new Set(useWaiting(domainId).map((w) => w.unit.uid));
   const creates = canCreateServer(system);
-  const can = (r: ServerRow) => isNew(r) && (creates || r.serverId !== null);
+  const can = (r: ServerRow) => isNew(r) && (r.serverId === null ? creates : !waits.has(r.serverId));
   const shown = rows.filter((r) => matches(query, r.name, r.ip));
+  const pages = usePages(shown);
   const free = shown.filter(can);
   const all = free.length > 0 && free.every((r) => marked.has(r.key));
   const flip = (list: readonly ServerRow[], on: boolean) => {
     const keys = new Set(list.map((r) => r.key));
     onMark(new Set([...[...marked].filter((k) => !keys.has(k)), ...(on ? keys : [])]));
   };
+  const find = (q: string) => {
+    setQuery(q);
+    pages.setPage(1);
+  };
   const part = (list: readonly ServerRow[]) =>
-    list.map((r) => <Row key={r.key} row={r} can={can(r)} marked={marked.has(r.key)} onMark={(on) => flip([r], on)} />);
-  const byAddress = shown.filter((r) => r.status !== "net");
-  const inNet = shown.filter((r) => r.status === "net");
+    list.map((r) => (
+      <Row
+        key={r.key}
+        row={r}
+        can={can(r)}
+        waits={waits.has(r.serverId ?? "")}
+        why={failed.get(r.key)}
+        marked={marked.has(r.key)}
+        onMark={(on) => flip([r], on)}
+      />
+    ));
+  const probed = rows.filter((r) => r.status !== "net");
+  const net = rows.filter((r) => r.status === "net");
+  const byAddress = pages.rows.filter((r) => r.status !== "net");
+  const inNet = pages.rows.filter((r) => r.status === "net");
   const kind = probeKind(system);
   return (
     <>
+      <Waiting domainId={domainId} />
       {kind && (
         <Addresses
           kind={kind}
           onFound={(found) => {
-            onProbed(found);
             // Ради этих адресов и спрашивали
             const fresh = found.filter((p) => p.status === "found" && (creates || p.serverId));
-            onMark(new Set([...marked, ...fresh.map((p) => p.serverId ?? `${p.ip}:${p.port}`)]));
+            const keys = fresh.map((p) => p.serverId ?? `${p.ip}:${p.port}`);
+            editServersDraft({ probed: found, marked: new Set([...marked, ...keys]) });
+            find("");
           }}
         />
       )}
-      <div className="srv-hd">
-        <SearchBox value={query} placeholder={t("server.find")} onChange={setQuery} />
-        <label className="unalloc-all">
-          <input type="checkbox" checked={all} disabled={!free.length} onChange={() => flip(free, !all)} />
-          <span>{t("add.markAll")}</span>
-        </label>
-      </div>
+      {rows.length > 0 && (
+        <div className="srv-hd">
+          <label className="unalloc-all">
+            <input type="checkbox" checked={all} disabled={!free.length} onChange={() => flip(free, !all)} />
+            <span>{t("server.markAll")}</span>
+          </label>
+          {(rows.length > SHORT || query) && (
+            <SearchBox value={query} placeholder={t("addsrv.findInList")} onChange={find} />
+          )}
+        </div>
+      )}
       <div className="srv-list">
         {byAddress.length > 0 && (
           <Part
             title={t("addsrv.byAddress")}
-            note={t("addsrv.probed", {
-              n: byAddress.length,
-              found: byAddress.filter((r) => r.status === "found").length,
-            })}
+            note={[
+              t("addsrv.probed", { n: probed.length }),
+              STATES.flatMap((s) => {
+                const n = probed.filter((r) => r.status === s).length;
+                return n ? t(`addsrv.probed.${s}`, { n }) : [];
+              }).join(", "),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
             action={
-              <button type="button" className="ch-act" onClick={() => onProbed([])}>
+              <button type="button" className="ch-act" onClick={() => editServersDraft({ probed: [] })}>
                 {t("addsrv.drop")}
               </button>
             }
@@ -78,152 +114,122 @@ export function ServerPick({ rows, marked, busy, onMark, onRefresh, onProbed }: 
             {part(byAddress)}
           </Part>
         )}
-        <Part
-          title={t("add.tab.net")}
-          note={inNet.length || ""}
-          action={
-            <button type="button" className="ch-act" disabled={busy} onClick={onRefresh}>
-              <Icon name="refresh-cw" />
-              {t("server.refresh")}
-            </button>
-          }
-        >
-          {part(inNet)}
-          {!inNet.length && <p className="srv-empty">{t(kind ? "addsrv.noneAsk" : "addsrv.none")}</p>}
-        </Part>
+        {query && !shown.length ? (
+          <p className="srv-empty">{t("common.nothing")}</p>
+        ) : (
+          (inNet.length > 0 || !net.length) && (
+            <Part
+              title={t("add.tab.net")}
+              note={net.length || ""}
+              action={
+                <button
+                  type="button"
+                  className="ch-act"
+                  title={t("addsrv.refreshList")}
+                  disabled={busy}
+                  onClick={onRefresh}
+                >
+                  <Icon name="refresh-cw" />
+                  {t("server.refresh")}
+                </button>
+              }
+            >
+              {part(inNet)}
+              {!net.length && !query && <p className="srv-empty">{t(kind ? "addsrv.noneAsk" : "addsrv.none")}</p>}
+            </Part>
+          )
+        )}
       </div>
+      <Pager {...pages} flat noun={t("server.noun.server", { n: shown.length })} />
     </>
   );
 }
 
-function Part({
-  title,
-  note,
-  action,
-  children,
-}: {
+interface PartProps {
   title: string;
   note: ReactNode;
   action: ReactNode;
   children: ReactNode;
-}) {
-  return (
-    <>
-      <div className="srv-cap">
-        <b>{title}</b>
-        <span>{note}</span>
-        {action}
-      </div>
-      {children}
-    </>
-  );
 }
-
-const SCAN_MAX = 1024;
-function Addresses({ kind, onFound }: { kind: string; onFound: (found: Probed[]) => void }) {
-  const t = useT();
-  const problemText = useProblemText();
-  const [text, setText] = useState("");
-  const [parsed, setParsed] = useState<Targets | null>(null);
-  const probe = useMutation({
-    mutationFn: async (targets: Targets["targets"]) => {
-      const { result } = await runKindAction(kind, "probe", { params: { targets } });
-      return readProbed(result);
-    },
-    onSuccess: onFound,
-  });
-  const find = () => {
-    const next = parseTargets(text, SCAN_MAX);
-    setParsed(next);
-    if (next.targets.length && !next.over) probe.mutate(next.targets);
-  };
-  const said = [
-    parsed && !parsed.targets.length && !parsed.bad.length && t("addsrv.empty"),
-    parsed?.over && t("addsrv.over", { n: SCAN_MAX }),
-    parsed?.bad.length && t("addsrv.bad", { list: parsed.bad.join(", ") }),
-    probe.error && problemText(probe.error),
-  ].filter(Boolean);
-  return (
-    <div className="srv-addr">
-      <label className="srv-lbl" htmlFor="srv-ips">
-        {t("addsrv.addresses")}
-      </label>
-      <div className="srv-addr-row">
-        <textarea
-          id="srv-ips"
-          className="ip-bulk-ta"
-          rows={Math.min(4, text.split("\n").length)}
-          spellCheck={false}
-          placeholder="10.30.0.12, 10.30.0.20-40, 10.30.1.0/24"
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            setParsed(null);
-          }}
-          onKeyDown={(e) => {
-            if (e.key !== "Enter" || e.shiftKey) return;
-            e.preventDefault();
-            find();
-          }}
-        />
-        <Button busy={probe.isPending} onClick={find}>
-          {t(probe.isPending ? "addsrv.finding" : "addsrv.find")}
-        </Button>
-      </div>
-      {said.length ? (
-        <p className="srv-bad" role="alert">
-          {said.join(". ")}
-        </p>
-      ) : (
-        <p className="srv-hint">{t("addsrv.about")}</p>
-      )}
+const Part = ({ title, note, action, children }: PartProps) => (
+  <>
+    <div className="srv-cap">
+      <b>{title}</b>
+      <span>{note}</span>
+      {action}
     </div>
-  );
-}
+    {children}
+  </>
+);
 
 const TONE = { found: "ok", dead: "dead", "in-domain": "dup" } as const;
-function Row({
-  row,
-  can,
-  marked,
-  onMark,
-}: {
+interface RowProps {
   row: ServerRow;
   can: boolean;
+  /** Уже ждёт связи */
+  waits: boolean;
+  /** Почему не добавился */
+  why: string | undefined;
   marked: boolean;
   onMark: (on: boolean) => void;
-}) {
+}
+function Row({ row, can, waits, why, marked, onMark }: RowProps) {
   const t = useT();
-  const go = useNav((s) => s.go);
-  const domain = useNames(row.domainId ? [row.domainId] : []).get(row.domainId ?? "") ?? "";
-  const { status, serverId } = row;
-  const label =
-    status === "found" && !can
-      ? t("addsrv.noCreate")
-      : status === "net"
-        ? ""
-        : t(`addsrv.status.${status}`, { domain });
+  const { status, serverId, ip, port, unit } = row;
+  const title = row.name || ip;
+  const cls = unit?.status?.observed?.["class"];
+  const sub = [
+    title !== ip && ip,
+    port !== SERVER_PORT && t("addsrv.port", { n: String(port) }),
+    (cls === "camera" || cls === "server") && t(`server.class.${cls}`),
+  ];
   return (
-    <label className={can ? "it" : "it srv-off"}>
+    <div className={can ? "it" : "it srv-off"} onClick={can ? () => onMark(!marked) : undefined}>
       <span className="unalloc-chk">
         {can && (
           <input
             type="checkbox"
-            aria-label={t("add.mark", { name: row.name || row.ip })}
+            aria-label={t("addsrv.markOne", { name: ip || title })}
             checked={marked}
+            onClick={(e) => e.stopPropagation()}
             onChange={(e) => onMark(e.target.checked)}
           />
         )}
       </span>
       <span>
-        <Icon name="server" />
+        <span className="ici ici-server">
+          <Icon name="server" />
+        </span>
       </span>
       <span style={{ flex: 1, minWidth: 0 }}>
-        {row.name || row.ip}
-        <small>{`${row.ip}:${row.port}`}</small>
+        {title}
+        {sub.some(Boolean) && <small>{sub.filter(Boolean).join(" · ")}</small>}
       </span>
-      {status !== "net" && <span className={`ip-st ${TONE[status]}`}>{label}</span>}
-      {status === "in-domain" && serverId && (
+      {waits ? (
+        <span className="ip-st dup">{t("addsrv.wait")}</span>
+      ) : why ? (
+        <span className="ip-st bad">{why}</span>
+      ) : status === "in-domain" ? (
+        <InDomain domainId={row.domainId} serverId={serverId} />
+      ) : status === "found" && !can ? (
+        <span className="ip-st dead">{t("addsrv.noCreate")}</span>
+      ) : (
+        status !== "net" && (
+          <span className={`ip-st ${TONE[status]}`}>{t(`addsrv.status.${status}`, { domain: "" })}</span>
+        )
+      )}
+    </div>
+  );
+}
+
+function InDomain({ domainId, serverId }: { domainId: string | null; serverId: string | null }) {
+  const t = useT();
+  const go = useNav((s) => s.go);
+  const domain = useNames(domainId ? [domainId] : []).get(domainId ?? "") ?? "";
+  return (
+    <span className="unalloc-added">
+      <span className="ip-st dup">{t("addsrv.status.in-domain", { domain })}</span>
+      {serverId && (
         <Button
           small
           onClick={() => {
@@ -234,6 +240,6 @@ function Row({
           {t("add.go")}
         </Button>
       )}
-    </label>
+    </span>
   );
 }

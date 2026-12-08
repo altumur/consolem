@@ -22,6 +22,16 @@ export function useDomainKey(domainId: string | null): LicenseKey | null | undef
   return data.find((k) => k.domainIds.includes(domainId)) ?? null;
 }
 
+const PRODUCTS: Partial<Record<string, string>> = {
+  demo: "Demo",
+  free: "Free",
+  start: "Start",
+  professional: "Professional",
+  enterprise: "Enterprise",
+  unified: "Unified",
+};
+export const productOf = ({ product }: LicenseKey) => PRODUCTS[product] ?? product;
+
 export const DAY = 24 * 3600_000;
 /** Ключ и остатки словами. */
 export function useLicenseText() {

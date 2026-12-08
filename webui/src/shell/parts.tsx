@@ -10,6 +10,7 @@ import { lazyPart } from "../ui/lazyPart";
 export const Dock = lazyPart(async () => (await import("../assistant/Dock")).Dock);
 export const SelectionPage = lazyPart(async () => (await import("../tree/bulk/SelectionPage")).SelectionPage);
 export const DetectorsPage = lazyPart(async () => (await import("../tree/detectors/DetectorsPage")).DetectorsPage);
+export const RulesCard = lazyPart(async () => (await import("../form/rules/RulesCard")).RulesCard);
 const rulePreview = () => import("../sections/rules/RulePreview");
 export const RULE_PARTS = {
   Rule: lazyPart(async () => (await rulePreview()).RulePreview),

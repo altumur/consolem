@@ -9,17 +9,24 @@ interface Props {
   unit: Unit;
   /** Значок, если он не по виду объекта */
   icon?: string;
+  /** Вместо имени */
+  title?: ReactNode;
   sub?: ReactNode;
+  /** До перехода к объекту */
+  onOpen?: () => void;
   children?: ReactNode;
 }
 /** Строка списка: объект, щелчок открывает его. */
-export function UnitRow({ unit, icon: code, sub, children }: Props) {
+export function UnitRow({ unit, icon: code, title, sub, onOpen, children }: Props) {
   const { kinds } = useSystem();
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
   const look = code ?? kinds.get(unit.kind)?.icon ?? unit.kind;
   const icon = kindIcon(look);
-  const open = () => go({ ...place, app: "hw", node: unit.uid, tab: "gen" }, { link: true });
+  const open = () => {
+    onOpen?.();
+    go({ ...place, app: "hw", node: unit.uid, tab: "gen" }, { link: true });
+  };
   return (
     <div
       className="it"
@@ -31,14 +38,10 @@ export function UnitRow({ unit, icon: code, sub, children }: Props) {
       }}
     >
       <span>
-        {icon && (
-          <span className={`ici ici-${look}`}>
-            <Icon name={icon} />
-          </span>
-        )}
+        <span className={`ici ici-${look}`}>{icon ? <Icon name={icon} /> : "•"}</span>
       </span>
       <span>
-        {unit.name}
+        {title ?? unit.name}
         {sub && <small>{sub}</small>}
       </span>
       {children}

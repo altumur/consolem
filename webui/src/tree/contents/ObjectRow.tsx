@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import type { MouseEvent } from "react";
 import { getTreeChildren } from "../../core/api/gen/contract";
 import { useT } from "../../core/i18n/I18n";
 import { Icon } from "../../ui/Icon";
@@ -7,13 +8,16 @@ import { modelOf, type Item, type State } from "./items";
 
 interface Props {
   item: Item;
+  /** Где ещё лежит устройство */
+  note: string;
   current: boolean;
   marked: boolean;
-  onPick: () => void;
+  /** Выбрать; null — с клавиатуры */
+  onPick: (e: MouseEvent | null) => void;
   onMark: () => void;
   onOpen: () => void;
 }
-export function ObjectRow({ item, current, marked, onPick, onMark, onOpen }: Props) {
+export function ObjectRow({ item, note, current, marked, onPick, onMark, onOpen }: Props) {
   const t = useT();
   const { node, folder } = item;
   const { id, name } = node;
@@ -30,7 +34,7 @@ export function ObjectRow({ item, current, marked, onPick, onMark, onOpen }: Pro
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
         if (e.key === "Enter") onOpen();
-        else if (e.key === " ") onPick();
+        else if (e.key === " ") onPick(null);
         else return;
         e.preventDefault();
       }}
@@ -48,7 +52,9 @@ export function ObjectRow({ item, current, marked, onPick, onMark, onOpen }: Pro
         )}
       </td>
       <td className="fl-nm">
-        <span className="fl-nm-ic">{icon && <Icon name={icon} />}</span>
+        <span className="fl-nm-ic">
+          <span className={`ici ici-${own ? "nofolder" : node.kind}`}>{icon ? <Icon name={icon} /> : "•"}</span>
+        </span>
         <span className="fl-nm-tx">
           <button
             type="button"
@@ -63,6 +69,11 @@ export function ObjectRow({ item, current, marked, onPick, onMark, onOpen }: Pro
           <span className="lan-sub">
             {folder ? !own && <Count id={id} /> : [modelOf(item), item.server].filter(Boolean).join(" · ")}
           </span>
+          {note && (
+            <span className="fl-also" title={note}>
+              {note}
+            </span>
+          )}
         </span>
       </td>
       <Cell value={own ? t("contents.outside") : item.kindName} />
@@ -73,7 +84,7 @@ export function ObjectRow({ item, current, marked, onPick, onMark, onOpen }: Pro
         {folder ? (
           <span className="fl-none">—</span>
         ) : (
-          <span className={item.state === "run" ? "bd" : "bd off"}>{t(`tree.status.${item.state as State}`)}</span>
+          <span className={item.state === "run" ? "bd" : "bd off"}>{t(`contents.state.${item.state as State}`)}</span>
         )}
       </td>
     </tr>

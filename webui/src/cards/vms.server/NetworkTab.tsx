@@ -25,7 +25,12 @@ export function NetworkTab({ unit }: { unit: Unit }) {
         <div className="cb">
           <div className="g">
             {["ip", "netmask", "gateway", "dns"].map((name) => (
-              <Prop key={name} unit={unit} name={name} />
+              <Prop
+                key={name}
+                unit={unit}
+                name={name}
+                label={name === "ip" ? "IP" : name === "netmask" ? t("server.net.mask") : undefined}
+              />
             ))}
           </div>
         </div>
@@ -61,7 +66,7 @@ function Connection({ unit }: { unit: Unit }) {
     <section className="card">
       <div className="ch">{t("server.net.title")}</div>
       <div className="cb">
-        <div className="g">
+        <div className="g g-form">
           {fields["networkInterface"] && <InterfaceField unit={unit} />}
           <Prop unit={unit} name="portRangeSize">
             <div className={outside || first ? "bk-hint bk-bad" : "bk-hint"}>{hint()}</div>

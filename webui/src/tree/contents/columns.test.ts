@@ -25,5 +25,5 @@ test("сортирует числа числами, пустые — в конц
 
 test("ищет по MAC, место пишет координатами", () => {
   expect(names(findDevices(items, "aa:01"))).toEqual(["a"]);
-  expect(items.map((i) => cell(i, "geo"))).toEqual(["", "", "55.50000, 37.25000"]);
+  expect(items.map((i) => cell(i, "geo"))).toEqual(["", "", "55.5, 37.25"]);
 });

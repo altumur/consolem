@@ -60,7 +60,7 @@ export function PopoverAt({
   className,
   onClose,
   children,
-}: Omit<Props, "button"> & { anchor: Element; onClose: () => void }) {
+}: Omit<Props, "button"> & { anchor: Pick<Element, "getBoundingClientRect">; onClose: () => void }) {
   return (
     <Base.Root
       open

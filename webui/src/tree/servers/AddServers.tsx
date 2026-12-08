@@ -1,22 +1,25 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { FormattedMessage } from "react-intl";
 import { createAction } from "../../core/api/action";
 import { createUnits } from "../../core/api/gen/contract";
 import type { UnitsCreateRequest, UnitsCreateResult } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useProblemText } from "../../core/i18n/useProblemText";
 import { useSystem } from "../../core/kinds/SystemProvider";
+import { useNav } from "../../core/nav/nav";
 import { unitsByIds, unitsQuery } from "../../core/units/lists";
 import { useNames } from "../../form/RefField";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { toast } from "../../ui/toasts";
-import { WizardWindow } from "../../ui/WizardWindow";
+import { WizWindow } from "../../ui/WizWindow";
 import { useAccept } from "./AcceptDialog";
-import { closeAddServers, useAddServers } from "./openAddServers";
+import { closeAddServers, dropAddServers, editServersDraft, useAddServers, useServersDraft } from "./openAddServers";
 import { ServerPick } from "./ServerPick";
-import { isNew, serverRows, type Probed, type ServerRow } from "./serverRows";
-import { isAllocated } from "./useServerMove";
+import { isNew, serverRows, type ServerRow } from "./serverRows";
+import { isAllocated, isOffline } from "./useServerMove";
+import { useSeats } from "./useSeats";
 
 /** Мастер «Добавить серверы»: найденные в сети и по адресам. */
 export function AddServers() {
@@ -30,16 +33,28 @@ function Window({ domainId }: { domainId: string }) {
   const t = useT();
   const problemText = useProblemText();
   const { limits } = useSystem();
+  const go = useNav((s) => s.go);
   const domain = useNames([domainId]).get(domainId) ?? "";
   const read = useQuery(unitsQuery({ implements: "vms.server/1", domainId }));
-  const [probed, setProbed] = useState<readonly Probed[]>([]);
-  const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
+  const { marked, probed } = useServersDraft();
   const [checking, setChecking] = useState(false);
   const [failed, setFailed] = useState<ReadonlyMap<string, string>>(new Map());
   const [busy, setBusy] = useState(false);
-  const { accept, dialog } = useAccept(domainId, closeAddServers);
+  const seats = useSeats(domainId);
+  const { accept, dialog } = useAccept(domainId, {
+    waitLink: true,
+    // Что не добавилось, остаётся на проверке с причиной
+    onDone: (_, why) => {
+      if (why.size || failed.size) {
+        setFailed(new Map([...failed, ...why]));
+        editServersDraft({ marked: new Set([...why.keys(), ...failed.keys()]) });
+      } else dropAddServers();
+    },
+  });
   const rows = serverRows(read.data?.filter((s) => !isAllocated(s)) ?? [], probed);
   const picked = rows.filter((r) => marked.has(r.key) && isNew(r));
+  const onCheck = checking && picked.length > 0;
+  const why = seats(picked.map((r) => r.unit));
 
   /** Адреса, которых система не знает, сначала заводим. */
   const add = async () => {
@@ -51,13 +66,12 @@ function Window({ domainId }: { domainId: string }) {
             items: fresh.map(({ ip, port }) => ({ kind: "server", domainId, properties: { ip, port } })),
           })
         : { done: [], failed: [] };
-      const why = new Map(made.failed.map((f) => [fresh[f.index]?.key ?? "", problemText(f)]));
-      setFailed(why);
-      setMarked(new Set([...marked].filter((key) => why.has(key))));
-      const ids = picked.flatMap((r) => r.serverId ?? []);
-      const known = await unitsByIds(ids, limits.idsMax);
+      setFailed(new Map(made.failed.map((f) => [fresh[f.index]?.key ?? "", problemText(f)])));
+      const known = await unitsByIds(
+        picked.flatMap((r) => r.serverId ?? []),
+        limits.idsMax,
+      );
       const all = [...known, ...made.done.flatMap((d) => d.units.slice(0, 1))];
-      if (why.size) toast(t("addsrv.notAll", { n: why.size }));
       if (all.length) accept(all);
     } catch (e) {
       toast(problemText(e));
@@ -67,71 +81,91 @@ function Window({ domainId }: { domainId: string }) {
   };
   return (
     <>
-      <WizardWindow
+      <WizWindow
         title={t("addsrv.title")}
         steps={[
           { id: "pick", label: t("addsrv.step.pick"), reach: true },
           { id: "check", label: t("addsrv.step.check"), reach: picked.length > 0 },
         ]}
-        current={checking ? "check" : "pick"}
+        current={onCheck ? "check" : "pick"}
         onStep={(id) => setChecking(id === "check")}
-        note=""
-        className="dc-w-what"
-        closeLabel={t("common.close")}
+        note={t("addsrv.draft")}
+        className={onCheck ? "wz-l" : "wz-l server-add"}
+        closeLabel={t("det.wz.close")}
         onClose={closeAddServers}
         foot={
           <>
-            <Button onClick={closeAddServers}>{t("common.cancel")}</Button>
+            <Button onClick={dropAddServers}>{t("common.cancel")}</Button>
             <span className="tfoot-gap" />
-            <span className="dc-sum">
-              {t(picked.length ? "addsrv.picked" : "addsrv.hint", { n: picked.length, domain })}
-            </span>
-            {checking && <Button onClick={() => setChecking(false)}>{t("add.back")}</Button>}
+            <div id="wizFoot" className={why && "wiz-lic"}>
+              {why ? (
+                <>
+                  <Icon name="triangle-alert" /> <span className="srv-lic-why">{why}</span>{" "}
+                  <button
+                    type="button"
+                    className="ch-act"
+                    onClick={() => {
+                      closeAddServers();
+                      go({ app: "sys", option: "lic" }, { link: true });
+                    }}
+                  >
+                    {t("addsrv.seats.open")}
+                  </button>
+                </>
+              ) : (
+                t(picked.length ? "addsrv.picked" : "addsrv.hint", { n: picked.length, domain })
+              )}
+            </div>
+            {onCheck && <Button onClick={() => setChecking(false)}>{t("add.back")}</Button>}
             <Button
+              id="wn"
               primary
               busy={busy}
-              disabled={!picked.length}
-              onClick={() => (checking ? void add() : setChecking(true))}
+              disabled={!picked.length || why !== ""}
+              title={why || undefined}
+              onClick={() => (onCheck ? void add() : setChecking(true))}
             >
-              {checking ? t("addsrv.apply", { n: picked.length }) : t("add.next")}
+              {onCheck ? t("addsrv.apply", { n: picked.length }) : t("add.next")}
             </Button>
           </>
         }
       >
-        {checking ? (
+        {onCheck ? (
           <Check rows={picked} domain={domain} failed={failed} />
         ) : (
           <ServerPick
+            domainId={domainId}
             rows={rows}
             marked={marked}
+            failed={failed}
             busy={read.isFetching}
-            onMark={setMarked}
+            onMark={(next) => editServersDraft({ marked: next })}
             onRefresh={() => void read.refetch()}
-            onProbed={setProbed}
           />
         )}
-      </WizardWindow>
+      </WizWindow>
       {dialog}
     </>
   );
 }
 
-function Check({
-  rows,
-  domain,
-  failed,
-}: {
+const bold = (parts: ReactNode[]) => <b>{parts}</b>;
+interface CheckProps {
   rows: readonly ServerRow[];
   domain: string;
   failed: ReadonlyMap<string, string>;
-}) {
+}
+function Check({ rows, domain, failed }: CheckProps) {
   const t = useT();
   return (
     <>
-      <p className="dc-total">{t("addsrv.total", { n: rows.length, domain })}</p>
+      <p className="dc-total">
+        <FormattedMessage id="addsrv.total" values={{ n: rows.length, domain, b: bold }} />
+      </p>
       <table className="bk-table">
         <thead>
           <tr>
+            <th>#</th>
             <th>{t("add.f.server")}</th>
             <th>{t("add.file.address")}</th>
             <th>{t("addsrv.from")}</th>
@@ -139,20 +173,21 @@ function Check({
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => {
+          {rows.map((r, i) => {
             const why = failed.get(r.key);
             return (
               <tr key={r.key}>
+                <td className="bk-num">{i + 1}</td>
                 <td>{r.name || r.ip}</td>
-                <td>{`${r.ip}:${r.port}`}</td>
-                <td>{t(r.status === "net" ? "add.tab.net" : "add.tab.hand")}</td>
+                <td>{r.status === "net" ? r.ip : `${r.ip}:${r.port}`}</td>
+                <td>{t(r.status === "net" ? "addsrv.fromNet" : "addsrv.fromAddress")}</td>
                 <td>
                   {why ? (
                     <span className="dl-warn">
-                      <Icon name="triangle-alert" /> {why}
+                      <Icon name="triangle-alert" size={11} /> {why}
                     </span>
                   ) : (
-                    t("addsrv.will")
+                    t(r.unit && isOffline(r.unit) ? "addsrv.later" : "addsrv.will")
                   )}
                 </td>
               </tr>

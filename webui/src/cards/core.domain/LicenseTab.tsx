@@ -4,7 +4,7 @@ import { useDomains } from "../../core/domain/domain";
 import { useT } from "../../core/i18n/I18n";
 import { useText } from "../../core/i18n/useText";
 import { restOf, shareOf, usedOf, type Feature } from "../../core/licenses/rest";
-import { useDomainKey, useLicenseText } from "../../core/licenses/useLicense";
+import { productOf, useDomainKey, useLicenseText } from "../../core/licenses/useLicense";
 import { useNow } from "../../core/now";
 import { useNav } from "../../core/nav/nav";
 import { useDomainFacts } from "../../tree/domainFacts";
@@ -61,7 +61,7 @@ function KeyCard({ unit, licenseKey: key }: { unit: Unit; licenseKey: LicenseKey
           <div className="lic-meta">
             <div>
               <span>{t("lic.type")}</span>
-              <b>{key.product}</b>
+              <b>{productOf(key)}</b>
             </div>
             <div>
               <span>{t("lic.serial")}</span>

@@ -1,8 +1,9 @@
-import { useState, type Key, type ReactNode } from "react";
+import { Fragment, useState, type Key, type ReactNode } from "react";
 import { useT } from "../core/i18n/I18n";
 import { matches } from "./pages";
 import { Pager } from "./Pager";
 import { SearchBox } from "./SearchBox";
+import { usePageHeight } from "./usePageHeight";
 import { usePages } from "./usePages";
 
 interface Props<T> {
@@ -16,8 +17,8 @@ interface Props<T> {
   keyOf: (item: T) => Key;
   actions?: ReactNode;
   /** Что в списке: слово в числе total */
-  noun?: (total: number) => string;
-  /** Под списком */
+  noun?: ((total: number) => string) | undefined;
+  /** Под карточкой */
   note?: ReactNode;
   /** Между поиском и строками: действия над найденным */
   bar?: (found: readonly T[]) => ReactNode;
@@ -40,39 +41,42 @@ export function ListCard<T>({
   const [q, setQ] = useState("");
   const found = (items ?? []).filter((x) => matches(q, ...text(x)));
   const pages = usePages(found);
+  const list = usePageHeight(pages);
   return (
-    <section className="card">
-      <div className="ch">
-        {title}
-        {actions && <span className="cs-acts">{actions}</span>}
-      </div>
-      <div className="cb">
-        {!items ? (
-          <p className="sub">{t("common.loading")}</p>
-        ) : !items.length ? (
-          <p className="sub">{empty}</p>
-        ) : (
-          <>
-            <SearchBox
-              value={q}
-              placeholder={placeholder}
-              onChange={(v) => {
-                setQ(v);
-                pages.setPage(1);
-              }}
-            />
-            {bar?.(found)}
-            <div className="pg-rows">
-              {pages.rows.map((x) => (
-                <div key={keyOf(x)}>{row(x)}</div>
-              ))}
-            </div>
-            {!found.length && <p className="sub">{t("common.nothing")}</p>}
-            <Pager {...pages} {...(noun && { noun: noun(pages.total) })} />
-          </>
-        )}
-        {note && <p className="sub">{note}</p>}
-      </div>
-    </section>
+    <>
+      <section className="card">
+        <div className="ch">
+          {title}
+          {actions && <span className="cs-acts">{actions}</span>}
+        </div>
+        <div className="cb">
+          {!items ? (
+            <p className="sub">{t("common.loading")}</p>
+          ) : !items.length ? (
+            <p className="sub">{empty}</p>
+          ) : (
+            <>
+              <SearchBox
+                value={q}
+                placeholder={placeholder}
+                onChange={(v) => {
+                  setQ(v);
+                  pages.setPage(1);
+                }}
+              />
+              {bar?.(found)}
+              <div className="pg-rows" ref={list}>
+                {pages.rows.map((x) => (
+                  <Fragment key={keyOf(x)}>{row(x)}</Fragment>
+                ))}
+                {!found.length && <p className="sub">{t("common.nothing")}</p>}
+              </div>
+              <Pager {...pages} noun={noun?.(found.length)} />
+            </>
+          )}
+        </div>
+      </section>
+      {note && <p className="sub">{note}</p>}
+    </>
   );
 }

@@ -2,6 +2,8 @@ import { useState, type ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
+import { deviceKinds } from "../../form/add/device";
+import { openAddWizard } from "../../form/add/store";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { useFolderMove } from "../FolderDialog";
@@ -44,14 +46,13 @@ export function FolderContents({ of, uid, name, domainId, up }: Props) {
   const goUp = () => {
     if (up) go({ ...place, app: "hw", ...up }, { link: true });
   };
-  const upButton = up && (
-    <Button small className="fl-up" title={t("contents.upHint")} onClick={goUp}>
-      <Icon name="arrow-up" />
-      {t("contents.up")}
-    </Button>
-  );
+  const devices = deviceKinds(system).length > 0;
+  const startAdding = () => {
+    setAdding(true);
+    setNested(false);
+  };
   const add = of !== "nofolder" && canAddFolder(system) && (
-    <Button small className="fl-add-folder" onClick={() => setAdding(true)}>
+    <Button small className="fl-add-folder" onClick={startAdding}>
       <Icon name="plus" />
       {t(of === "domain" ? "contents.addFolder" : "contents.addSubfolder")}
     </Button>
@@ -84,7 +85,12 @@ export function FolderContents({ of, uid, name, domainId, up }: Props) {
         <Empty title={t("contents.emptyFolder")}>
           <p className="sub">{t("contents.emptyHint")}</p>
           <div className="fl-empty-act">
-            {upButton}
+            {devices && (
+              <Button small primary onClick={() => openAddWizard({ domainId, folderId: uid })}>
+                <Icon name="plus" />
+                {t("addto.intoFolder")}
+              </Button>
+            )}
             {add}
           </div>
         </Empty>
@@ -108,15 +114,19 @@ export function FolderContents({ of, uid, name, domainId, up }: Props) {
             name={name}
             more={read.more}
             busy={read.busy}
-            tools={
-              of !== "nofolder" && (
-                <label className="fl-nested" title={t("contents.nestedHint")}>
-                  <input type="checkbox" checked={nested} onChange={() => setNested(!nested)} />
-                  <span>{t(of === "domain" ? "contents.nestedAll" : "contents.nested")}</span>
-                </label>
-              )
-            }
-            add={add}
+            nestedIn={nested ? (of === "domain" ? "" : uid) : null}
+            tools={(save) => (
+              <>
+                {of !== "nofolder" && (
+                  <label className="fl-nested" title={t("contents.nestedHint")}>
+                    <input type="checkbox" checked={nested} onChange={() => setNested(!nested)} />
+                    <span>{t(of === "domain" ? "contents.nestedAll" : "contents.nested")}</span>
+                  </label>
+                )}
+                {save}
+                {add}
+              </>
+            )}
             first={
               adding && (
                 <NewFolderRow

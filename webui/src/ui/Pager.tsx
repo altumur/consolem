@@ -14,6 +14,7 @@ export function Pager({
   noun = "",
   shown,
   end,
+  flat = false,
   children,
 }: Omit<Pages<unknown>, "rows"> & {
   /** Что в списке: слово в числе total */
@@ -22,12 +23,16 @@ export function Pager({
   shown?: (values: { from: number; to: number; total: number }) => string;
   /** У правого края */
   end?: ReactNode;
+  /** Не прижат к низу карточки */
+  flat?: boolean;
   children?: ReactNode;
 }) {
   const t = useT();
+  const cls = flat ? "tfoot tfoot-flat" : "tfoot";
   if (!total)
     return children || end ? (
-      <div className="tfoot">
+      <div className={cls}>
+        {end && <span className="sub">{t("pager.none")}</span>}
         {children}
         <span className="tfoot-gap" />
         {end}
@@ -35,7 +40,7 @@ export function Pager({
     ) : null;
   const range = { from: (at - 1) * size + 1, to: Math.min(total, at * size), total };
   return (
-    <div className="tfoot">
+    <div className={cls}>
       <span className="sub">{shown?.(range) ?? `${t("pager.shown", range)} ${noun}`.trim()}</span>
       {children}
       <span className="tfoot-gap" />

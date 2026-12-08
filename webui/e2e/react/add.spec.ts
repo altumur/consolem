@@ -183,7 +183,7 @@ test("серверы: поиск по адресу и приём в домен",
   await expect(box.getByRole("alert")).toHaveText("Не распознано: чепуха");
   await box.getByLabel("Адреса серверов").fill("10.30.0.13");
   await box.getByRole("button", { name: "Найти" }).click();
-  await expect(box.getByText("опрошено 1 · найдено: 1")).toBeVisible();
+  await expect(box.getByText("опрошено 1 · найден: 1")).toBeVisible();
   await box.getByRole("button", { name: "Далее" }).click();
   await box.getByRole("button", { name: "Добавить 1 сервер" }).click();
   const prints = page.getByRole("button", { name: /отпечат|совпад/i });

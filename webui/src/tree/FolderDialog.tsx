@@ -1,18 +1,20 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { createOperation, listUnits } from "../core/api/gen/contract";
-import type { Operation, OperationItemRequest, OperationRequest, Unit } from "../core/api/gen/contract.schemas";
+import { createOperation } from "../core/api/gen/contract";
+import type { Operation, OperationItemRequest, OperationRequest } from "../core/api/gen/contract.schemas";
 import { createAction } from "../core/api/action";
+import { useDomains } from "../core/domain/domain";
 import { useT } from "../core/i18n/I18n";
 import { useProblemText } from "../core/i18n/useProblemText";
 import { isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { unitsByIds } from "../core/units/lists";
 import { track } from "../core/ops/queue";
-import { Button } from "../ui/Button";
-import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
+import { PopoverAt } from "../ui/Popover";
+import { pressedAt } from "../ui/pressed";
 import { toast } from "../ui/toasts";
+import { useAllFolders } from "./useAllFolders";
 
 export interface FolderTask {
   ids: readonly string[];
@@ -62,100 +64,94 @@ export function useFolderMove() {
   };
 }
 
+// Короткий список видно целиком: искать в нём нечего
+const FIND_FROM = 8;
+
+/** Список папок у места нажатия: выбор сразу переносит. */
 export function FolderDialog({ task, onClose }: { task: FolderTask; onClose: () => void }) {
   const t = useT();
   const system = useSystem();
   const move = useFolderMove();
+  const { all } = useAllFolders();
+  const domains = useDomains().data;
+  const [anchor] = useState(pressedAt);
   const [q, setQ] = useState("");
-  const [target, setTarget] = useState<string | null>(null);
-  const list = useQuery({
+  const { data: items } = useQuery({
     queryKey: ["units", "folderTargets", task.ids],
-    queryFn: async () => {
-      const items = await unitsByIds(task.ids, system.limits.idsMax);
-      const domains = new Set(items.map((u) => u.domainId));
-      const domainId = domains.size === 1 ? items[0]?.domainId : undefined;
-      if (!domainId) return { folders: [], domain: null, mixed: domains.size > 1 };
-      const folders: Unit[] = [];
-      let cursor: string | undefined;
-      do {
-        const page = await listUnits({ implements: "core.folder/1", domainId, ...(cursor && { cursor }) });
-        folders.push(...page.items);
-        cursor = page.nextCursor;
-      } while (cursor);
-      const [domain] = (await listUnits({ ids: domainId })).items;
-      const onlyFolders = items.every((u) => isOf(system, u.kind, "core.folder/1"));
-      return { folders, domain: onlyFolders ? (domain ?? null) : null, mixed: false };
-    },
+    queryFn: () => unitsByIds(task.ids, system.limits.idsMax),
   });
-  const byId = new Map(list.data?.folders.map((f) => [f.uid, f]));
-  const pathOf = (f: Unit): string[] => {
-    const parent = f.parentId === null ? undefined : byId.get(f.parentId);
-    return [...(parent ? pathOf(parent) : []), f.uid];
-  };
-  const targets = (list.data?.folders ?? [])
-    .map((f) => ({ uid: f.uid, path: pathOf(f) }))
+  if (!items || !all || !domains) return null;
+  const [first, ...others] = new Set(items.map((u) => u.domainId));
+  const domain = others.length ? undefined : domains.find((d) => d.uid === first);
+  const folder = items.length > 0 && items.every((u) => isOf(system, u.kind, "core.folder/1"));
+  // Где лежат уже все
+  const isHere = (uid: string) => items.every((u) => (folder ? u.parentId === uid : u.folders?.includes(uid)));
+  // «Переместить» ещё и уберёт из других папок
+  const leaves = (uid: string) =>
+    !folder && task.how === "move" && items.some((u) => u.folders?.some((f) => f !== uid));
+  const list = all.filter(
     // Папку нельзя положить в себя
-    .filter(({ path }) => !path.some((id) => task.ids.includes(id)))
-    .map(({ uid, path }) => ({ uid, name: path.map((id) => byId.get(id)?.name ?? "").join(" / ") }))
-    .sort((a, b) => a.name.localeCompare(b.name));
-  const { domain } = list.data ?? {};
-  const rows = [...(domain ? [{ uid: domain.uid, name: t("folder.root", { name: domain.name }) }] : []), ...targets];
-  const shown = rows.filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase()));
+    (f) => domain && f.domainId === domain.uid && !f.path.some((uid) => task.ids.includes(uid)),
+  );
+  const root = folder && domain ? [{ uid: domain.uid, name: t("folder.root", { name: domain.name }) }] : [];
+  const fits = ({ name }: { name: string }) => name.toLowerCase().includes(q.trim().toLowerCase());
+  const shown = [...root, ...list].filter(fits);
+  const long = list.length + root.length >= FIND_FROM;
+  const who = items.length === 1 ? `«${items[0]?.name ?? ""}»` : t("bulk.title", { n: items.length });
+  const title = t(folder ? "folder.moveFolder" : task.how === "move" ? "folder.move" : "folder.add");
+  const pick = (uid: string) => {
+    onClose();
+    void move(task, uid);
+  };
   return (
-    <Dialog
-      title={t(task.how === "move" ? "folder.move" : "folder.add")}
-      onClose={onClose}
-      foot={
-        <>
-          <Button onClick={onClose}>{t("common.cancel")}</Button>
-          <Button
-            primary
-            disabled={target === null}
-            onClick={() => {
-              if (target === null) return;
-              onClose();
-              void move(task, target);
-            }}
-          >
-            {t(task.how === "move" ? "folder.moveDo" : "folder.addDo")}
-          </Button>
-        </>
-      }
-    >
-      <input
-        type="search"
-        value={q}
-        placeholder={t("folder.find")}
-        aria-label={t("folder.find")}
-        onChange={(e) => {
-          setQ(e.target.value);
-        }}
-      />
-      <div
-        role="listbox"
-        aria-label={t("tree.folders")}
-        style={{ maxHeight: 320, overflow: "auto", marginBlockStart: 8 }}
-      >
-        {shown.map(({ uid, name }) => (
-          <div
-            key={uid}
-            role="option"
-            tabIndex={0}
-            aria-selected={uid === target}
-            className={uid === target ? "gores on" : "gores"}
-            onClick={() => {
-              setTarget(uid);
-            }}
+    <PopoverAt anchor={anchor} className="tctx" onClose={onClose}>
+      <div className="tctx-head">{t("folder.who", { title, who })}</div>
+      {long && (
+        <div className="tf-q">
+          <input
+            type="text"
+            autoComplete="off"
+            value={q}
+            placeholder={t("folder.findHint")}
+            aria-label={t("folder.find")}
+            onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") setTarget(uid);
+              const to = shown.find(({ uid }) => !isHere(uid) || leaves(uid));
+              if (e.key === "Enter" && to) pick(to.uid);
             }}
+          />
+        </div>
+      )}
+      <div className="tf-list">
+        {shown.map(({ uid, name }) => (
+          <button
+            key={uid}
+            type="button"
+            role="menuitem"
+            disabled={isHere(uid) && !leaves(uid)}
+            onClick={() => pick(uid)}
           >
-            <Icon name="folder" />
-            <span className="gomain">{name}</span>
-          </div>
+            <span className="tctx-ic" aria-hidden="true">
+              <Icon name="folder" />
+            </span>
+            <span className="tctx-lbl">
+              {name}
+              {isHere(uid) && (
+                <>
+                  {" "}
+                  <span className="tf-here">{t("folder.here")}</span>
+                </>
+              )}
+            </span>
+          </button>
         ))}
-        {list.data && !shown.length && <p className="sub">{t(list.data.mixed ? "folder.mixed" : "tree.found.none")}</p>}
+        {!shown.length && <div className="tf-none">{t(others.length ? "folder.mixed" : "tree.found.none")}</div>}
       </div>
-    </Dialog>
+      {long && (
+        <div className="tf-foot">
+          {t("folder.shown", { n: shown.length - shown.filter((x) => root.includes(x)).length, total: list.length })}
+        </div>
+      )}
+    </PopoverAt>
   );
 }

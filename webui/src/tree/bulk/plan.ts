@@ -10,8 +10,17 @@ export interface Change {
   removeFrom: string | null;
   /** Команда вида */
   action: string | null;
+  /** Детектор всем камерам, у кого такого нет */
+  addDetector: { kind: string; code: string; name: string } | null;
 }
-export const NO_CHANGE: Change = { values: {}, template: null, addTo: null, removeFrom: null, action: null };
+export const NO_CHANGE: Change = {
+  values: {},
+  template: null,
+  addTo: null,
+  removeFrom: null,
+  action: null,
+  addDetector: null,
+};
 
 type Reason = "offline" | "busy" | "foreign" | "noArchive" | "refused";
 export interface Skip {
@@ -45,6 +54,8 @@ export interface World {
   /** Домен папки; объект чужого домена в неё не положить */
   domainOf: (folder: string) => string | null | undefined;
   inFolders: (unit: Unit) => boolean;
+  /** Какие детекторы уже есть у камеры */
+  detectors: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 /** План: одно изменение на объект, только то, что у него другое. */
@@ -53,7 +64,8 @@ export function planOf(units: readonly Unit[], change: Change, world: World): Bu
   const skips: Skip[] = [];
   for (const unit of units) {
     const { target, reasons } = changeOf(unit, change, world);
-    if (!target && !reasons.length) continue;
+    const detector = detectorFor(unit, change, world);
+    if (!target && !detector && !reasons.length) continue;
     const blocked = world.busy.has(unit.uid)
       ? "busy"
       : world.offline.has(String(unit.properties["serverId"]))
@@ -65,12 +77,47 @@ export function planOf(units: readonly Unit[], change: Change, world: World): Bu
     }
     skips.push(...reasons.map((reason) => ({ unit, reason })));
     if (target) targets.push(target);
+    if (detector) targets.push(detector);
   }
   return { targets, skips };
 }
+function detectorFor(unit: Unit, { addDetector }: Change, world: World): Target | null {
+  if (!addDetector || world.detectors.get(unit.uid)?.has(addDetector.code)) return null;
+  const { kind, name, code } = addDetector;
+  return {
+    unit,
+    item: { uid: unit.uid, createUnit: { kind, name, properties: { detectorKind: code } } },
+    parts: ["addDetector"],
+  };
+}
+
+/** Шаг плана: логин с паролем — один; режим записи, который план ставит сам, идёт с архивом. */
+export const stepOf = (part: string, { values }: Change) =>
+  part === "password"
+    ? "login"
+    : part === "res" || part === "fps"
+      ? "video"
+      : part === "recordMode" && values["recordMode"] === undefined
+        ? "archiveId"
+        : part;
+
+/** Шаги плана: кому каждый. */
+export function stepsOf({ targets }: Pick<BulkPlan, "targets">, change: Change): Map<string, Target[]> {
+  const out = new Map<string, Target[]>();
+  for (const target of targets)
+    for (const step of new Set(target.parts.map((p) => stepOf(p, change))))
+      out.set(step, [...(out.get(step) ?? []), target]);
+  return out;
+}
+
+/** Шаги, если связь есть у всех. */
+export const allStepsOf = (units: readonly Unit[], change: Change, world: World) =>
+  stepsOf(planOf(units, change, { ...world, offline: new Set(), busy: new Set() }), change);
+export const opsOf = (steps: ReadonlyMap<string, readonly Target[]>) =>
+  [...steps.values()].reduce((n, list) => n + list.length, 0);
 
 const RECORD_TOGETHER = new Set(["archiveId", "recordMode", "recordScheduleId"]);
-const DEFAULTS: Readonly<Record<string, unknown>> = { enabled: true, recordMode: "none", preRecordSec: 5 };
+export const DEFAULTS: Readonly<Record<string, unknown>> = { enabled: true, recordMode: "none", preRecordSec: 5 };
 
 function changeOf(unit: Unit, change: Change, world: World): { target: Target | null; reasons: Reason[] } {
   const { uid, name } = unit;

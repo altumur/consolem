@@ -9,13 +9,14 @@ import { scheduleDelete } from "../core/deletion/deletion";
 import { drafts, dropDraft } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
 import { useProblemText } from "../core/i18n/useProblemText";
-import { canDelete, isOf } from "../core/kinds/abilities";
+import { canDelete } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { nav } from "../core/nav/nav";
 import { unitsByIds } from "../core/units/lists";
 import { Confirm } from "../ui/Confirm";
 import { toast } from "../ui/toasts";
 import { useStorageDelete } from "./useStorageDelete";
+import { DeleteLines } from "./DeleteLines";
 import { clearSelection } from "./selection";
 
 const deleteAll = createAction<ObjectsDeleteRequest, ObjectsDeleteResult>((body) => deleteObjects(body));
@@ -41,9 +42,6 @@ export function DeleteDialog({ ids, onClose }: { ids: readonly string[]; onClose
   const skipped = (read.data?.length ?? 0) - own.length;
   const one = units.length === 1 ? units[0] : undefined;
   const label = one ? `«${one.name}»` : t("delete.count", { n: units.length });
-  const cameras = units.filter((u) => isOf(system, u.kind, "vms.camera/1")).length;
-  const folders = units.filter((u) => isOf(system, u.kind, "core.folder/1")).length;
-  const archives = units.filter((u) => isOf(system, u.kind, "vms.archive/1")).length;
   const storage = useStorageDelete(one);
   const all = drafts.getState().drafts;
   const lost = units.reduce((sum, u) => sum + (all[u.uid]?.edits.length ?? 0), 0);
@@ -108,7 +106,7 @@ export function DeleteDialog({ ids, onClose }: { ids: readonly string[]; onClose
   }
   return (
     <Confirm
-      title={storage?.title ?? t("delete.ask", { label })}
+      title={storage?.title ?? (one ? t("delete.ask", { label }) : t("delete.askMany"))}
       warn={storage ? [storage.warn, t("delete.note")].filter(Boolean).join(" ") : undefined}
       action={t("delete.action")}
       danger
@@ -123,18 +121,7 @@ export function DeleteDialog({ ids, onClose }: { ids: readonly string[]; onClose
         );
       }}
     >
-      {storage ? (
-        <p>{storage.text}</p>
-      ) : (
-        <ul className="bk-del">
-          <li>{label}</li>
-          {cameras > 0 && <li>{t("delete.cameras", { n: cameras })}</li>}
-          {folders > 0 && <li>{t("delete.folders", { n: folders })}</li>}
-          {archives > 0 && <li>{t("delete.archives", { n: archives })}</li>}
-          {lost > 0 && <li>{t("delete.drafts", { n: lost })}</li>}
-          {skipped > 0 && <li className="sub">{t("delete.skipped", { n: skipped })}</li>}
-        </ul>
-      )}
+      {storage ? <p>{storage.text}</p> : <DeleteLines units={units} lost={lost} skipped={skipped} />}
       {withFiles.length > 0 && (
         <div className="confirm-files">
           {[true, false].map((keep) => (

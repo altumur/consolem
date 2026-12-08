@@ -4,8 +4,6 @@ import { layOut, type Graph, type GraphNode, type Point } from "./graph";
 
 const RADIUS = { domain: 8, cluster: 6.5, server: 4.5 };
 const COLOR = { domain: "var(--tx)", cluster: "var(--one-palette-amber)", server: "var(--bl)" };
-const WIDTH = 900;
-const HEIGHT = 480;
 /** Подписи серверов на большой схеме мешают: они видны при увеличении и под курсором */
 const FEW = 40;
 
@@ -22,10 +20,12 @@ export function GraphView({ graph, selected, onPick }: Props) {
   const t = useT();
   const svg = useRef<SVGSVGElement>(null);
   const base = useMemo(() => layOut(graph), [graph]);
-  const fit = useMemo(() => fitted([...base.values()]), [base]);
+  const [size, setSize] = useState({ w: 900, h: 480 });
+  const fit = useMemo(() => fitted([...base.values()], size), [base, size]);
   const [moved, setMoved] = useState<ReadonlyMap<string, Point>>(new Map());
   const [camera, setCamera] = useState<Camera | null>(null);
   const [hover, setHover] = useState<string | null>(null);
+  const [tip, setTip] = useState<Point | null>(null);
   const drag = useRef<{ node: GraphNode | null; from: Point; start: Point; far: boolean } | null>(null);
   const view = camera ?? fit;
   const at = (id: string): Point => moved.get(id) ?? base.get(id) ?? { x: 0, y: 0 };
@@ -52,12 +52,23 @@ export function GraphView({ graph, selected, onPick }: Props) {
     return () => el?.removeEventListener("wheel", listen);
   }, []);
 
+  useEffect(() => {
+    if (!svg.current) return;
+    const watch = new ResizeObserver(([e]) => {
+      if (e) setSize({ w: e.contentRect.width || 900, h: e.contentRect.height || 480 });
+    });
+    watch.observe(svg.current);
+    return () => watch.disconnect();
+  }, []);
+
   const down = (e: PointerEvent, node: GraphNode | null) => {
     e.stopPropagation();
     svg.current?.setPointerCapture(e.pointerId);
     drag.current = { node, from: inSvg(e), start: node ? at(node.id) : view, far: false };
   };
   const move = (e: PointerEvent) => {
+    const box = svg.current?.getBoundingClientRect();
+    if (box) setTip({ x: e.clientX - box.x + 14, y: e.clientY - box.y + 10 });
     const d = drag.current;
     if (!d) return;
     const p = inSvg(e);
@@ -76,6 +87,7 @@ export function GraphView({ graph, selected, onPick }: Props) {
   };
 
   const near = new Set(graph.edges.filter((e) => hover !== null && e.includes(hover)).flat());
+  const hovered = graph.nodes.find((n) => n.id === hover);
   const font = 11 / Math.max(view.zoom, 0.6);
   return (
     <div className="g7-stage">
@@ -83,8 +95,14 @@ export function GraphView({ graph, selected, onPick }: Props) {
         ref={svg}
         role="group"
         aria-label={t("topo.title")}
-        viewBox={`${-WIDTH / 2} ${-HEIGHT / 2} ${WIDTH} ${HEIGHT}`}
-        style={{ width: "100%", height: "max(360px, calc(100vh - 349px))", touchAction: "none", cursor: "grab" }}
+        viewBox={`${-size.w / 2} ${-size.h / 2} ${size.w} ${size.h}`}
+        style={{
+          width: "100%",
+          display: "block",
+          height: "max(360px, calc(100vh - 290px))",
+          touchAction: "none",
+          cursor: "grab",
+        }}
         onPointerDown={(e) => down(e, null)}
         onPointerMove={move}
         onPointerUp={up}
@@ -130,11 +148,6 @@ export function GraphView({ graph, selected, onPick }: Props) {
                   if (e.key === "Enter") onPick(node);
                 }}
               >
-                <title>
-                  {[node.name, t(`topo.kind.${node.kind}`), node.offline && t("card.link.offline")]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </title>
                 {/* Мелкий узел иначе не поймать */}
                 <circle r={r + 8 / view.zoom} fill="transparent" />
                 <circle
@@ -143,8 +156,14 @@ export function GraphView({ graph, selected, onPick }: Props) {
                   stroke={mine ? "var(--tx)" : undefined}
                   strokeWidth={2.5 / view.zoom}
                 />
-                {named && (
-                  <text y={r + font} textAnchor="middle" fontSize={font} fill="var(--tx)">
+                {named && !dim && (
+                  <text
+                    fontFamily="system-ui,sans-serif"
+                    y={r + font}
+                    textAnchor="middle"
+                    fontSize={font}
+                    fill="var(--tx)"
+                  >
                     {node.name}
                   </text>
                 )}
@@ -153,16 +172,24 @@ export function GraphView({ graph, selected, onPick }: Props) {
           })}
         </g>
       </svg>
+      {hovered && tip && (
+        <div className="g7-tip" style={{ display: "block", insetInlineStart: tip.x, insetBlockStart: tip.y }}>
+          <b>{hovered.name}</b>
+          <span>
+            {[t(`topo.kind.${hovered.kind}`), hovered.offline && t("card.link.offline")].filter(Boolean).join(" · ")}
+          </span>
+        </div>
+      )}
       <div className="g7-hint">{t("topo.hint")}</div>
     </div>
   );
 }
 
 /** Схема целиком в окне. */
-function fitted(points: readonly Point[]): Camera {
+function fitted(points: readonly Point[], { w, h }: { w: number; h: number }): Camera {
   const xs = points.map((p) => p.x);
   const ys = points.map((p) => p.y);
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  const zoom = Math.min(2.2, Math.max(0.15, Math.min(WIDTH / (x1 - x0 + 80), HEIGHT / (y1 - y0 + 80))));
+  const zoom = Math.min(2.2, Math.max(0.15, Math.min(w / (x1 - x0 + 80), h / (y1 - y0 + 80))));
   return { zoom, x: (-(x0 + x1) / 2) * zoom, y: (-(y0 + y1) / 2) * zoom };
 }
