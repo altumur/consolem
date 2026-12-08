@@ -12,7 +12,7 @@ import { Head } from "./Head";
 import { Members } from "./Members";
 import { allStepsOf, NO_CHANGE, type Change } from "./plan";
 import { Scope } from "./Scope";
-import { soloOf } from "./scope";
+import { soloOf } from "./scopeOf";
 import { SoloCard } from "./SoloCard";
 import { ArchiveTab, DetectorTab, VideoTab } from "./Tabs";
 import { useMore } from "./useMore";

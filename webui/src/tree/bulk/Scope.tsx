@@ -7,7 +7,7 @@ import type { Filter, Item } from "../contents/items";
 import { useKindNames } from "../contents/useKindNames";
 import { selection, useMark } from "../selection";
 import { bulk, changeCount, resetChange, useBulk } from "./draft";
-import { inScope, SCOPE_DIMS, scopeValue, soloOf, tally } from "./scope";
+import { inScope, SCOPE_DIMS, scopeValue, soloOf, tally } from "./scopeOf";
 
 const b = (parts: ReactNode[]) => <b>{parts}</b>;
 

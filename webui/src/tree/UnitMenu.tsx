@@ -8,7 +8,7 @@ import { ButtonChevron } from "../ui/Chevron";
 import { Icon } from "../ui/Icon";
 import { Menu } from "../ui/Menu";
 import { isAllocated } from "./servers/useServerMove";
-import { useUnitMenu } from "./unitMenu";
+import { useUnitMenu } from "./useUnitMenu";
 import { useStar } from "./useStar";
 import { useTreeView } from "./useTree";
 

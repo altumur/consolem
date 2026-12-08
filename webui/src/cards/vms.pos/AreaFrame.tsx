@@ -4,7 +4,7 @@ import { useT } from "../../core/i18n/I18n";
 import { unitQuery } from "../../core/units/queries";
 import { LiveVideo } from "../../form/frame/LiveVideo";
 import { CORNERS, dragArea, overflows, type Area, type Grip } from "./area";
-import { asStrings, fullColor, highlight, visibleLines, type Word } from "./receipt";
+import { asStrings, fullColor, highlight, visibleLines, type Word } from "./receiptText";
 import type { Pos } from "./usePos";
 
 interface Props {

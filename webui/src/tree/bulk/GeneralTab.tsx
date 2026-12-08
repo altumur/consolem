@@ -10,7 +10,7 @@ import { BulkField, BulkSelect } from "./BulkField";
 import { setChange, useBulk } from "./draft";
 import { bulkFields, paramsOf } from "./fields";
 import type { World } from "./plan";
-import { tally } from "./scope";
+import { tally } from "./scopeOf";
 
 interface Props {
   units: readonly Unit[];

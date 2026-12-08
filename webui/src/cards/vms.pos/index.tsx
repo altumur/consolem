@@ -5,7 +5,7 @@ import { useNames } from "../../form/RefField";
 import { useUnitSchema } from "../../form/useUnitSchema";
 import { asOverlays } from "./area";
 import { fieldText, withLabels } from "./labels";
-import { asWords } from "./receipt";
+import { asWords } from "./receiptText";
 import { lazyPart } from "../../ui/lazyPart";
 
 const ConnTab = lazyPart(async () => (await import("./ConnTab")).ConnTab);

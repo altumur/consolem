@@ -19,7 +19,7 @@ import { UnitDialogs } from "../tree/UnitDialogs";
 import { LongSelects } from "../ui/LongSelect";
 import { Splitter } from "../ui/Splitter";
 import { Tips } from "../ui/Tips";
-import { Toasts } from "../ui/Toasts";
+import { Toasts } from "../ui/ToastList";
 import { DeleteToasts } from "./DeleteToasts";
 import { DomainSwitch } from "./DomainSwitch";
 import { GroupPage } from "./GroupPage";

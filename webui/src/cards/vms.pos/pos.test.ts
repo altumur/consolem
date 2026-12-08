@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { dragArea, overflows, setSide, START_AREA } from "./area";
 import { protocolEdits } from "./protocol";
-import { bounds, fullColor, highlight, visibleLines, type ReceiptRules } from "./receipt";
+import { bounds, fullColor, highlight, visibleLines, type ReceiptRules } from "./receiptText";
 
 const RULES: ReceiptRules = {
   start: ["чек"],

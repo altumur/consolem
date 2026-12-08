@@ -10,7 +10,7 @@ import { selection, useMark } from "../selection";
 import { isAllocated } from "../servers/useServerMove";
 import { bulk } from "./draft";
 import type { World } from "./plan";
-import { soloOf } from "./scope";
+import { soloOf } from "./scopeOf";
 
 /** Что можно сделать вместе с теми, кого настраивают по одному. */
 export interface SoloActions {

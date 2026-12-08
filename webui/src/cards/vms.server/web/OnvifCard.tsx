@@ -7,7 +7,7 @@ import { useNav } from "../../../core/nav/nav";
 import { unitsQuery } from "../../../core/units/lists";
 import { CopyChip } from "../../../ui/CopyChip";
 import { Icon } from "../../../ui/Icon";
-import { compareVersions } from "../versions";
+import { compareVersions } from "../versionOf";
 import { useWebText } from "./useWebText";
 import { WebCard, WebField } from "./WebField";
 

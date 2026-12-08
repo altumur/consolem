@@ -66,4 +66,6 @@ jobs:
           HUSKY: 0
       - run: pnpm exec playwright install webkit
         timeout-minutes: 10
-      - run: pnpm build && pnpm exec vite build --mode e2e && pnpm exec playwright test --project=new-webkit
+      - run: pnpm build
+      - run: pnpm exec vite build --mode e2e
+      - run: pnpm exec playwright test --project=new-webkit

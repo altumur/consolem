@@ -12,7 +12,7 @@ import { useSelection } from "../selection";
 import { useBulk } from "./draft";
 import { hasField } from "./fields";
 import { groupBy, type World } from "./plan";
-import { inScope, soloOf } from "./scope";
+import { inScope, soloOf } from "./scopeOf";
 
 const NONE: Unit[] = [];
 

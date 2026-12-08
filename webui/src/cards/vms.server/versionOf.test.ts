@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { compareVersions } from "./versions";
+import { compareVersions } from "./versionOf";
 
 test("версии сравниваются числами, а не строками", () => {
   expect(compareVersions("3.0.0.9", "3.0.0.42")).toBeLessThan(0);

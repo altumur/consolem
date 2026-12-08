@@ -1,7 +1,7 @@
 import { cancelDelete, pauseDelete, useDeletions } from "../core/deletion/deletion";
 import { useT } from "../core/i18n/I18n";
 import { Icon } from "../ui/Icon";
-import { toastPlace } from "../ui/Toasts";
+import { toastPlace } from "../ui/ToastList";
 import { toast } from "../ui/toasts";
 
 const URGENT = 3;

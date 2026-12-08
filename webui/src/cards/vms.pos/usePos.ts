@@ -6,7 +6,7 @@ import { editUnit, useDrafts } from "../../core/draft/drafts";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import type { FieldSchema } from "../../form/schema";
 import { asOverlays } from "./area";
-import { asStrings, asWords, type ReceiptRules } from "./receipt";
+import { asStrings, asWords, type ReceiptRules } from "./receiptText";
 
 /** Настройки кассы: черновик поверх сервера, нет значения — умолчание схемы. */
 export function usePos(unit: Unit, schema: FieldSchema) {

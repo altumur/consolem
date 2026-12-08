@@ -2,7 +2,7 @@ import { useT } from "../../core/i18n/I18n";
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { Icon } from "../../ui/Icon";
-import { fullColor, type Word } from "./receipt";
+import { fullColor, type Word } from "./receiptText";
 import type { Pos } from "./usePos";
 
 export const NEW_WORD = { color: "#ff4444", bg: "#000000" };

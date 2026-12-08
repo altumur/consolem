@@ -11,7 +11,7 @@ import { menuGroups, menuItem } from "./menuItems";
 import type { NodeRow } from "./rows";
 import { clearSelection, showSelection, useSelection } from "./selection";
 import { canAddServers, openAddServers } from "./servers/openAddServers";
-import { useUnitMenu } from "./unitMenu";
+import { useUnitMenu } from "./useUnitMenu";
 import { openTask } from "./unitTasks";
 import { useTreeView } from "./useTree";
 

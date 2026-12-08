@@ -11,7 +11,7 @@ import { isAllocated } from "../../tree/servers/useServerMove";
 import { Icon } from "../../ui/Icon";
 import { Tiles, type Tile } from "../../ui/Tiles";
 import { textOf } from "./textOf";
-import { compareVersions } from "./versions";
+import { compareVersions } from "./versionOf";
 
 const STATES = ["active", "starting", "stopped", "noLink"] as const;
 

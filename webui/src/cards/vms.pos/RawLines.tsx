@@ -5,7 +5,7 @@ import { useT } from "../../core/i18n/I18n";
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { toast } from "../../ui/toasts";
-import { bounds } from "./receipt";
+import { bounds } from "./receiptText";
 import { MAX_LENGTH, MAX_WORDS } from "./Receipt";
 import type { Pos, useRawLines } from "./usePos";
 import { NEW_WORD } from "./Words";

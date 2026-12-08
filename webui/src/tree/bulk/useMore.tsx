@@ -19,7 +19,7 @@ import { MenuLabel } from "./MenuLabel";
 import { NO_CHANGE, type Change, type World } from "./plan";
 import { RenameDialog } from "./RenameDialog";
 import { useKeepOnly, useScopeText } from "./Scope";
-import { soloOf } from "./scope";
+import { soloOf } from "./scopeOf";
 import { useCsv } from "./useCsv";
 import type { Selected } from "./useSelected";
 import { useSolo, type SoloActions } from "./useSolo";

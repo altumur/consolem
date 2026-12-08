@@ -3,7 +3,7 @@ import { useId } from "react";
 import { useT } from "../../core/i18n/I18n";
 import { unitQuery } from "../../core/units/queries";
 import { Card } from "../../ui/Card";
-import { asStrings, fullColor } from "./receipt";
+import { asStrings, fullColor } from "./receiptText";
 import type { Pos } from "./usePos";
 
 const STYLES = ["bold", "italic", "underline", "strikeout"] as const;

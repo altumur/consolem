@@ -15,7 +15,7 @@ import { BulkField, BulkSelect } from "./BulkField";
 import { setChange, useBulk } from "./draft";
 import { hasField } from "./fields";
 import { useSetScope } from "./Scope";
-import { tally } from "./scope";
+import { tally } from "./scopeOf";
 import { useReplicaSources } from "./useReplicaSources";
 import { useArchives, useDetectors } from "./useSelected";
 

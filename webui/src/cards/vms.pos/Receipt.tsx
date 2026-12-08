@@ -3,7 +3,7 @@ import { useT } from "../../core/i18n/I18n";
 import { UnitFields } from "../../form/UnitCard";
 import { Card } from "../../ui/Card";
 import { toast } from "../../ui/toasts";
-import { bounds } from "./receipt";
+import { bounds } from "./receiptText";
 import type { Pos } from "./usePos";
 
 export const MAX_WORDS = 32;

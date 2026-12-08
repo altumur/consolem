@@ -7,7 +7,7 @@ import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { Menu } from "../../ui/Menu";
 import { useKindNames } from "../contents/useKindNames";
-import { soloOf, tally } from "./scope";
+import { soloOf, tally } from "./scopeOf";
 import type { SoloActions } from "./useSolo";
 
 const b = (parts: ReactNode[]) => <b>{parts}</b>;
