@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { listRules } from "../../core/api/gen/contract";
 import type { Rule, Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
+import { rulesQuery } from "../../core/rules";
 import { asEvents, eventsOf, firesOn } from "../../form/detectors/events";
 import { asFields } from "../../form/schema";
 
@@ -11,10 +11,8 @@ import { asFields } from "../../form/schema";
 export function useDetectorRules(unit: Unit, camera: Unit | null): Rule[] {
   const { can, kinds } = useSystem();
   const { data } = useQuery({
-    queryKey: ["rules", "detector"],
+    ...rulesQuery,
     enabled: can("listRules"),
-    staleTime: 30_000,
-    queryFn: async () => (await listRules()).items,
   });
   const events = eventsOf(unit.properties, asEvents(asFields(kinds.get(unit.kind)?.schema)));
   return (data ?? []).filter(

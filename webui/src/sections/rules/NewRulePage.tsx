@@ -14,10 +14,10 @@ import { useSave } from "./editor/useSave";
 import { emptyRule } from "./model";
 import { LeaveGuard, PageHead } from "./parts";
 import { PassportTab } from "./PassportTab";
-import { rulesQuery } from "./queries";
+import { rulesQuery } from "../../core/rules";
 import { Summary } from "./RulePage";
-import { useTemplates } from "./templates";
-import { pagePlace } from "./page";
+import { forUnit, startWith, useTemplates } from "./templates";
+import { pagePlace } from "../../core/nav/rulesPage";
 import { useRuleWords } from "./words";
 
 interface Props {
@@ -25,18 +25,21 @@ interface Props {
   template: string;
   /** Правило, которое дублируют */
   copy: RuleContent | undefined;
+  /** Объект, из карточки которого завели правило */
+  unit: string | undefined;
 }
 /** Новое правило: черновик, на сервере появится по «Применить». */
-export function NewRulePage({ start, template, copy }: Props) {
+export function NewRulePage({ start, template, copy, unit }: Props) {
   const t = useT();
   const client = useQueryClient();
-  const { can } = useSystem();
+  const { can, kinds } = useSystem();
   const templates = useTemplates();
   const [blank] = useState(() => emptyRule(start, t("rules.newName")));
   const [content, setContent] = useState<RuleContent>(() => {
     if (copy) return { ...copy, name: t("rules.copyName", { name: copy.name }), ...OFF };
     const tpl = templates.find((x) => x.id === template);
-    return tpl ? { ...blank, name: tpl.name, ...tpl.content } : blank;
+    if (tpl) return forUnit({ ...blank, name: tpl.name, ...tpl.content }, unit);
+    return unit ? { ...blank, ...startWith(template, kinds, unit) } : blank;
   });
   const [tab, setTab] = useState<"cfg" | "pass">("cfg");
   const [plan, setPlan] = useState(false);

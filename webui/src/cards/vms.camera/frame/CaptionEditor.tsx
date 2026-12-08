@@ -11,6 +11,8 @@ import { Icon } from "../../../ui/Icon";
 import { box, fits, inFrame, look, sizeOf, type Caption, type Look } from "./caption";
 import { CaptionForm } from "./CaptionForm";
 import { CaptionShapes } from "./CaptionShapes";
+import type { Player } from "../../../core/video/player";
+import { useFrameVideo } from "./useFrameVideo";
 import { FrameStage } from "../../../form/frame/FrameStage";
 import { arrowStep, WIDTH, type Point } from "../../../form/frame/geometry";
 
@@ -22,8 +24,9 @@ export const captionsOf = (value: unknown): Caption[] => (Array.isArray(value) ?
 type Busy = { what: "add" } | { what: "type"; text: string } | { what: "drag"; from: Point; was: Point } | null;
 
 /** Наложение текста: надписи на кадре. Правка сразу в черновик. */
-export function CaptionEditor({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
+export function CaptionEditor({ unit, schema, player }: { unit: Unit; schema: FieldSchema; player: Player }) {
   const t = useT();
+  const { video, tools, caption } = useFrameVideo(player);
   const { can } = useSystem();
   const value = useDrafts((s) => shown(unit, s.drafts[unit.uid], PATH));
   const [chosen, setChosen] = useState<number | null>(null);
@@ -127,6 +130,7 @@ export function CaptionEditor({ unit, schema }: { unit: Unit; schema: FieldSchem
             </Button>
           )}
           <span className="dw-lay">
+            {tools}
             <Button
               small
               className={view ? "on" : ""}
@@ -143,6 +147,7 @@ export function CaptionEditor({ unit, schema }: { unit: Unit; schema: FieldSchem
         </div>
         <FrameStage
           ref={stage}
+          behind={video}
           label={t("cam.text.frame")}
           className={busy?.what === "add" ? "ot-stage draw" : "ot-stage"}
           {...(canEdit &&
@@ -186,6 +191,7 @@ export function CaptionEditor({ unit, schema }: { unit: Unit; schema: FieldSchem
           <CaptionShapes looks={looks} chosen={chosen} typing={Boolean(typing)} view={view} />
         </FrameStage>
         <div className="pm-under">
+          {caption}
           <p className="sub dw-hint">{t(hint)}</p>
         </div>
       </div>
@@ -224,7 +230,7 @@ export function CaptionEditor({ unit, schema }: { unit: Unit; schema: FieldSchem
                     <Icon name="triangle-alert" />
                   </span>
                 )}
-                <span className="sub ot-meta">{Math.round(l.height * 100)} %</span>
+                <span className="sub ot-meta">{`${l.font}, ${Math.round(l.height * 100)} %`}</span>
                 {canEdit && (
                   <Button
                     small

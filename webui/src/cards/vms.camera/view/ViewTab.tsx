@@ -6,7 +6,9 @@ import { isOf } from "../../../core/kinds/abilities";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { Player } from "../../../core/video/player";
 import { toast } from "../../../ui/toasts";
+import { RulesCard } from "../rules/RulesCard";
 import { useChildList, useStreams } from "../useChildren";
+import { useExport } from "./useExport";
 import type { Actions } from "./Controls";
 import { PlayerBar } from "./PlayerBar";
 import { frameHeight, SizeHandle } from "./SizeHandle";
@@ -25,6 +27,7 @@ export function ViewTab({ unit }: { unit: Unit }) {
   const { uid } = unit;
   const [player] = useState(() => new Player(uid));
   const timeline = useTimeline(uid, player);
+  const exporting = useExport(unit, player, timeline);
   const height = useStore(frameHeight, (s) => s.height);
   const [helpOpen, setHelpOpen] = useState(false);
   const [network, setNetwork] = useState<"local" | "outside">("local");
@@ -70,6 +73,7 @@ export function ViewTab({ unit }: { unit: Unit }) {
               helpOpen={helpOpen}
               network={network}
               height={height}
+              over={exporting.overFrame}
             />
           </div>
           <SizeHandle frame={frame} />
@@ -83,11 +87,16 @@ export function ViewTab({ unit }: { unit: Unit }) {
             helpOpen={helpOpen}
             onHelp={actions.help}
             onMark={() => setTab("marks")}
+            onExport={exporting.start}
           />
           {system.can("getUnitTimeline") && <TimelinePanel unit={unit} player={player} timeline={timeline} />}
         </div>
         <ViewPanel unit={unit} player={player} timeline={timeline} relays={relays} tab={tab} onTab={setTab} />
       </div>
+      <div style={{ marginBlockStart: 12 }}>
+        <RulesCard unit={unit} />
+      </div>
+      {exporting.dialog}
     </div>
   );
 }

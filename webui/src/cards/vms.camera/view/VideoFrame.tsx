@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { moveUnitLive } from "../../../core/api/gen/contract";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
@@ -10,6 +10,8 @@ import { Button } from "../../../ui/Button";
 import { Confirm } from "../../../ui/Confirm";
 import { Icon } from "../../../ui/Icon";
 import { toast } from "../../../ui/toasts";
+import { PtzOverlay } from "../ptz/PtzOverlay";
+import { useMove } from "../ptz/useMove";
 import { Controls, useRateText, type Actions } from "./Controls";
 import { KeysHelp } from "./KeysHelp";
 import { Titles } from "./Titles";
@@ -29,9 +31,11 @@ interface Props {
   network: "local" | "outside";
   /** Высота, которую выбрал человек; null — по окну */
   height: number | null;
+  /** Поверх кадра */
+  over: ReactNode;
 }
 /** Кадр: видео, слова о нём и управление поверх. */
-export function VideoFrame({ unit, player, timeline, actions, helpOpen, network, height }: Props) {
+export function VideoFrame({ unit, player, timeline, actions, helpOpen, network, height, over }: Props) {
   const t = useT();
   const words = useLiveWords(unit, player);
   const { attach } = player;
@@ -77,6 +81,7 @@ export function VideoFrame({ unit, player, timeline, actions, helpOpen, network,
         }}
         onDoubleClick={actions.full}
       />
+      {playing && !archive && <Turn unit={unit} />}
       <Titles unit={unit} player={player} />
       <span className="live-note">{words}</span>
       <Mode player={player} />
@@ -88,8 +93,19 @@ export function VideoFrame({ unit, player, timeline, actions, helpOpen, network,
       )}
       {helpOpen && <KeysHelp onClose={actions.help} />}
       <RefusalActions player={player} network={network} />
+      {over}
     </div>
   );
+}
+
+const TURN_SPEED = 0.5;
+/** Поворотной камерой управляют прямо на живом видео. */
+function Turn({ unit }: { unit: Unit }) {
+  const { can } = useSystem();
+  const mover = useMove(unit.uid);
+  const { ptz, ptzEnabled } = unit.properties;
+  const turns = ptz === true && ptzEnabled !== false && unit.status?.link !== "offline" && can("putUnitPtz");
+  return turns && <PtzOverlay mover={mover} speed={TURN_SPEED} />;
 }
 
 // По месту клавиши, а не по букве: раскладка может быть любой

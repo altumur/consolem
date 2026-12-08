@@ -19,6 +19,8 @@ interface Props {
   children: ReactNode;
   /** Поверх рисунка */
   over?: ReactNode;
+  /** Под рисунком: видео */
+  behind?: ReactNode;
 }
 
 function pointOf(e: MouseEvent<HTMLElement>): Point {
@@ -29,7 +31,7 @@ const hitOf = (e: MouseEvent) => (e.target instanceof Element ? e.target.getAttr
 
 /**
  * Кадр камеры, на котором рисуют мышью и клавишами.
- * Снимка камеры в контракте нет: фон тёмный. Живое видео встанет сюда, под рисунок.
+ * Снимка камеры в контракте нет: без видео (behind) фон тёмный.
  */
 export function FrameStage(props: Props) {
   const {
@@ -45,6 +47,7 @@ export function FrameStage(props: Props) {
     onKey,
     children,
     over,
+    behind,
   } = props;
   return (
     <div
@@ -78,6 +81,7 @@ export function FrameStage(props: Props) {
         e.stopPropagation();
       }}
     >
+      {behind}
       <svg className={overlay} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none">
         {children}
       </svg>

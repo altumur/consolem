@@ -3,12 +3,12 @@ import type { Rule, RuleStep, RuleTarget } from "../../core/api/gen/contract.sch
 /** Где камера: она сама, её папки, сервер, домен. */
 export type Places = ReadonlySet<string>;
 
-const reaches = (target: RuleTarget | null | undefined, uid: string, places: Places) =>
+export const reaches = (target: RuleTarget | null | undefined, uid: string, places: Places) =>
   !!target && !target.exclude.includes(uid) && target.include.some((i) => places.has(i.uid));
 
-/** Все шаги правила. Действие бывает внутри вопроса или проверки: ветки «да» и «нет». */
-export const flatSteps = (list: RuleStep[]): RuleStep[] =>
-  list.flatMap((s) => ("yes" in s ? [...flatSteps(s.yes as RuleStep[]), ...flatSteps(s.no as RuleStep[])] : [s]));
+/** Все шаги правила. Шаг бывает внутри вопроса или проверки: ветки «да» и «нет». */
+export const flatSteps = (list: readonly RuleStep[]): RuleStep[] =>
+  list.flatMap((s) => ("yes" in s ? [s, ...flatSteps(s.yes as RuleStep[]), ...flatSteps(s.no as RuleStep[])] : [s]));
 
 // «Устройство из события»: действие получает камера, если на неё и событие
 const steps = (rule: Rule, action: string, uid: string, places: Places) =>

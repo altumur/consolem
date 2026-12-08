@@ -58,7 +58,7 @@ export function RecTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
       body: (editing) => (
         <>
           {typeof own.body === "function" ? own.body(editing) : own.body}
-          {details && (edgeIsOff(unit, schema) ? <p className="sub">{t("rec.edge.off")}</p> : details)}
+          {details && (edgeIsOff(recording.props, schema) ? <p className="sub">{t("rec.edge.off")}</p> : details)}
         </>
       ),
     });
@@ -71,7 +71,7 @@ export function RecTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
       title: t("rec.rules"),
       sum: String(rules.length),
       mark: <span className="sub">{rules.length}</span>,
-      body: <RecordingRules rules={rules} />,
+      body: <RecordingRules unit={unit} rules={rules} detects={recording.detectors.length > 0} />,
     });
   if (!jobs) items.push({ id: "jobs", title: t("rec.jobs"), body: <p className="sub">{t("rec.jobs.off")}</p> });
   if (jobs && can("listArchiveWatches") && edge)
@@ -92,9 +92,9 @@ export function RecTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
 }
 
 // Главный переключатель раздела карты памяти — единственный переключатель с этой вкладкой
-function edgeIsOff(unit: Unit, schema: FieldSchema): boolean {
+function edgeIsOff(props: Unit["properties"], schema: FieldSchema): boolean {
   const name = Object.entries(schema.properties ?? {}).find(
     ([, p]) => p["x-ui-tab"]?.key === "tab.camera.rec" && p.type === "boolean",
   )?.[0];
-  return name !== undefined && unit.properties[name] === false;
+  return name !== undefined && props[name] === false;
 }

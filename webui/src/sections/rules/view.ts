@@ -2,7 +2,7 @@ import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import { useNav } from "../../core/nav/nav";
 import type { RuleFilter } from "./model";
-import { pagePlace, parsePage, type Page } from "./page";
+import { pagePlace, parsePage, type Page } from "../../core/nav/rulesPage";
 
 export function usePage() {
   const option = useNav((s) => (s.place.app === "rules" ? s.place.option : undefined));
