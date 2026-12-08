@@ -14,6 +14,8 @@ interface Props<T> {
   empty: ReactNode;
   row: (item: T) => ReactNode;
   keyOf: (item: T) => Key;
+  /** Что в списке, словом под число: «томов» */
+  noun?: (n: number) => string;
   actions?: ReactNode;
   /** Под списком */
   note?: ReactNode;
@@ -21,7 +23,19 @@ interface Props<T> {
   bar?: (found: readonly T[]) => ReactNode;
 }
 /** Карточка со списком: поиск, строки, страницы. */
-export function ListCard<T>({ title, items, text, placeholder, empty, row, actions, note, bar, keyOf }: Props<T>) {
+export function ListCard<T>({
+  title,
+  items,
+  text,
+  placeholder,
+  empty,
+  row,
+  actions,
+  note,
+  bar,
+  keyOf,
+  noun,
+}: Props<T>) {
   const t = useT();
   const [q, setQ] = useState("");
   const found = (items ?? []).filter((x) => matches(q, ...text(x)));
@@ -54,7 +68,7 @@ export function ListCard<T>({ title, items, text, placeholder, empty, row, actio
               ))}
             </div>
             {!found.length && <p className="sub">{t("common.nothing")}</p>}
-            <Pager {...pages} />
+            <Pager {...pages} noun={noun?.(found.length)} />
           </>
         )}
         {note && <p className="sub">{note}</p>}

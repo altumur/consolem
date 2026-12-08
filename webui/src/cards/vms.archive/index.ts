@@ -5,6 +5,7 @@ import { archiveSpec } from "../../form/storage/archive";
 
 export const archiveCard: ProfileCard = {
   for: "vms.archive/1",
+  oneTab: true,
   ownAdd: true,
   tabs: (unit, system) => {
     const { recordModes } = archiveSpec(system, unit.kind);

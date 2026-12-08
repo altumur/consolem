@@ -91,7 +91,7 @@ function UnitView({ unit }: { unit: Unit }) {
           <StarButton unit={unit} />
           <FullScreenButton />
         </div>
-        {(!card || tabs.length > 1) && (
+        {(!card || card.oneTab || tabs.length > 1) && (
           <div className="tabs">
             {tabs.map(({ id, label }) => (
               <button

@@ -25,7 +25,7 @@ const ICONS: Record<string, IconName> = {
   storage: "database",
   archive: "database",
   norec: "database",
-  vol: "hard-drive",
+  vol: "volume",
   nofolder: "folder",
   gpu: "cpu",
   plugin: "puzzle",

@@ -4,6 +4,8 @@ export interface Tile {
   id: string;
   label: string;
   value: ReactNode;
+  /** Значение словами: мельче числа */
+  words?: boolean;
   warn?: boolean | undefined;
   title?: string | undefined;
   onOpen?: (() => void) | undefined;
@@ -12,11 +14,11 @@ export interface Tile {
 export function Tiles({ items }: { items: readonly Tile[] }) {
   return (
     <div className="mx">
-      {items.map(({ id, label, value, warn, title, onOpen }) => {
+      {items.map(({ id, label, value, words, warn, title, onOpen }) => {
         const body = (
           <>
             <span>{label}</span>
-            <b>{value}</b>
+            <b style={words ? { fontSize: 14 } : undefined}>{value}</b>
           </>
         );
         const cls = warn ? "mc mc-warn" : "mc";

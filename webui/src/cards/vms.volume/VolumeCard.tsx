@@ -43,8 +43,11 @@ function Volume({ unit, archive }: { unit: Unit; archive: Unit }) {
         {unit.properties["state"] === "unfmt" && !records && <div className="nt err">{t("vol.unformatted")}</div>}
         <Refusals unit={unit} />
         <div className="nt ok">
-          {t("vol.title")} <UnitLink uid={archive.uid}>{archive.name}</UnitLink> ·{" "}
-          {kindFull(archive.kind, archive.properties["provider"])}
+          {t("vol.title")}{" "}
+          <UnitLink uid={archive.uid} className="lk">
+            <b>{archive.name}</b>
+          </UnitLink>
+          {` · ${kindFull(archive.kind, archive.properties["provider"])}`}
         </div>
         <VolumeFields
           place={place}
@@ -71,7 +74,7 @@ function Volume({ unit, archive }: { unit: Unit; archive: Unit }) {
         <div style={{ marginBlockStart: 10 }}>
           <Tiles
             items={[
-              { id: "state", label: t("vol.state"), value: <span style={{ fontSize: 14 }}>{words.state(unit)}</span> },
+              { id: "state", label: t("vol.state"), value: words.state(unit), words: true },
               { id: "count", label: t("vol.count"), value: count },
             ]}
           />

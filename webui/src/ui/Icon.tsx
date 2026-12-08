@@ -2,6 +2,13 @@ import type { ReactNode } from "react";
 
 // Рисунки те же, что в нынешней консоли (набор Lucide)
 const SHAPES = {
+  volume: (
+    <g transform="scale(1.5)" strokeWidth="1.4">
+      <rect x="1.5" y="4.5" width="13" height="7" rx="1.5" strokeLinejoin="miter" />
+      <circle cx="11.6" cy="8" r="1.1" fill="currentColor" stroke="none" />
+      <path d="M4 8h4.5" />
+    </g>
+  ),
   "square-check": (
     <>
       <rect width="18" height="18" x="3" y="3" rx="2" />

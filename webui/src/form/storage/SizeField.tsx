@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { FormattedMessage } from "react-intl";
 import { useT } from "../../core/i18n/I18n";
 import type { MessageKey } from "../../core/i18n/languages";
 import { Button } from "../../ui/Button";
@@ -50,7 +51,12 @@ export function SizeField({ label, hint, bytes, disk, onChange }: Props) {
       </div>
       {disk && free !== null && (
         <div className="vsz-free">
-          <span>{t("stor.size.free", { free: sizeText(free), size: sizeText(disk.sizeBytes), disk: disk.disk })}</span>
+          <span>
+            <FormattedMessage
+              id="stor.size.free"
+              values={{ free: <b>{sizeText(free)}</b>, size: sizeText(disk.sizeBytes), disk: disk.disk }}
+            />
+          </span>
           {free >= GB && (
             <Button
               small
