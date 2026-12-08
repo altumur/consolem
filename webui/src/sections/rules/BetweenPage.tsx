@@ -149,7 +149,7 @@ function Scenarios({ domainId, doc }: { domainId: string; doc: ScenarioDoc }) {
                   {t("rules.between.edit")}
                 </Button>
                 <Button small onClick={() => setRemoving(x.name)}>
-                  {t("common.delete")}
+                  {t("delete.action")}
                 </Button>
               </>
             )}

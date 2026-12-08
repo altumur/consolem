@@ -57,8 +57,9 @@ test("камера, «Просмотр»: добавить к правилу и 
 test("камера: новое правило — черновик, где камера уже стоит", async ({ page, openApp }) => {
   await openApp(`#node=${CAMERA}&tab=view`);
   await page.getByRole("button", { name: "Создать правило" }).click();
-  await expect(page.locator("main")).toContainText("Новое правило");
-  await expect(page.locator("main")).toContainText("Главный вход");
+  // Имя складывается само, из события
+  await expect(page.getByRole("heading", { name: /^Главный вход: / })).toBeVisible();
+  await expect(page.locator("main")).toContainText("изменения — Создание");
 });
 
 test("камера, «Видео»: видео идёт, выбрать поток, живое под маской", async ({ page, openApp }) => {

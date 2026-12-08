@@ -1,6 +1,6 @@
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
-import type { RuleContent, ScheduleWrite } from "../../core/api/gen/contract.schemas";
+import type { Rule, RuleContent, ScheduleWrite } from "../../core/api/gen/contract.schemas";
 import { useNav } from "../../core/nav/nav";
 import type { RuleFilter } from "./model";
 import { pagePlace, parsePage, type Page } from "../../core/nav/rulesPage";
@@ -31,8 +31,8 @@ interface View {
   trace: TraceFilter;
   /** Раскрытые запуски */
   openFires: ReadonlySet<string>;
-  /** Правило с неприменённой правкой; у нового есть имя и вид запуска */
-  draft: { id: string | null; name?: string; start?: string } | null;
+  /** Правило с неприменённой правкой; новое — целиком: на сервере его ещё нет */
+  draft: { id: string | null; rule?: Rule } | null;
   /** Выбранное в окне «Новое правило» */
   newRule: Partial<NewRule>;
   /** Группа особых дней, к которой привела ссылка */

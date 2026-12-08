@@ -111,21 +111,19 @@ function DraftChip({ label }: { label: string }) {
   );
 }
 /** Новое правило: на сервере его ещё нет. */
-export function NewRuleRow({ name }: { name: string }) {
+export function NewRuleRow({ rule }: { rule: Rule }) {
   const t = useT();
   return (
     <div className="n on" role="treeitem" aria-selected="true">
       <span className="tw" />
       <span className="n-chk rl-chk" />
-      <span className="ici">
-        <span className="rl-ic">
-          <Icon name={MODE_ICON.off} size={18} />
-        </span>
+      <span className={isBroken(rule) ? "ici rl-err" : "ici"}>
+        <RuleIcon rule={rule} />
       </span>
-      <span className="nm">{name}</span>
+      <span className="nm">{rule.name}</span>
       <DraftChip label={t("rules.chip.new")} />
       <span className="n-meta">
-        <span className="n-cnt">0</span>
+        <span className="n-cnt" />
         <span className="n-tail" />
         <span className="n-fav" />
         <span className="n-menu" />

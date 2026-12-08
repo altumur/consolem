@@ -4,9 +4,8 @@ import type { Rule, RuleContent } from "../../core/api/gen/contract.schemas";
 import { ifMatch } from "../../core/api/request";
 import { useT } from "../../core/i18n/I18n";
 import { nav } from "../../core/nav/nav";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSystem } from "../../core/kinds/SystemProvider";
-import { Button } from "../../ui/Button";
 import { toast } from "../../ui/toasts";
 import { TestDialog } from "./dialogs/TestDialog";
 import { ConfigTab } from "./editor/ConfigTab";
@@ -14,7 +13,15 @@ import { RuleFoot } from "./editor/RuleFoot";
 import { useSave } from "./editor/useSave";
 import { emptyRule } from "./model";
 import { PageHead } from "./parts";
-import { PassportTab } from "./PassportTab";
+import { Problems } from "./Problems";
+import { useProblems } from "./ruleIssue";
+import { RuleIcon } from "./RuleRow";
+import { meQuery } from "../../core/kinds/queries";
+import { useAutoName } from "./autoName";
+import { FiresTab } from "./FiresTab";
+import { HistoryTab } from "./HistoryTab";
+import { NewActions } from "./NewActions";
+import { PassportTab, ruleServersQuery } from "./PassportTab";
 import { rulesQuery } from "../../core/rules";
 import { schedulesQuery } from "../../core/schedules";
 import { SCHEDULE_KEYS, useAct } from "./queries";
@@ -38,25 +45,38 @@ interface Props {
 export function NewRulePage({ start, template, copy, unit }: Props) {
   const t = useT();
   const client = useQueryClient();
-  const { can, kinds } = useSystem();
+  const { kinds } = useSystem();
   const templates = useTemplates();
+  const me = useQuery(meQuery).data?.login ?? "";
+  const server = useQuery(ruleServersQuery).data?.[0]?.uid ?? null;
   const [blank] = useState(() => emptyRule(start, t("rules.newName")));
-  const [content, setContent] = useState<RuleContent>(() => {
-    if (copy) return { ...copy, name: t("rules.copyName", { name: copy.name }), ...OFF };
+  const [edited, setEdited] = useState<RuleContent>(() => {
+    if (copy) return { ...copy, name: t("rules.copyName", { name: copy.name }), owner: "", ...OFF };
     const tpl = templates.find((x) => x.id === template);
-    if (tpl) return forUnit({ ...blank, name: tpl.name, ...tpl.content }, unit);
-    return unit ? { ...blank, ...startWith(template, kinds, unit) } : blank;
+    const first = blank.runAt ? { ...blank, runAt: MONDAY } : blank;
+    if (tpl) return forUnit({ ...first, name: tpl.name, ...tpl.content }, unit);
+    return unit ? { ...first, ...startWith(template, kinds, unit) } : first;
   });
-  const [tab, setTab] = useState<"cfg" | "pass">("cfg");
+  // Имя правила с нуля складывается само, пока его не набрали
+  const [auto, setAuto] = useState(!copy && !templates.some((x) => x.id === template));
+  const words = useRuleWords([edited]);
+  const autoName = useAutoName(words);
+  const content: RuleContent = {
+    ...edited,
+    name: auto ? autoName(edited) : edited.name,
+    owner: edited.owner || me,
+    serverId: edited.serverId ?? server,
+  };
+  const [tab, setTab] = useState<(typeof TABS)[number]>("cfg");
   const [plan, setPlan] = useState(false);
   const [testing, setTesting] = useState(false);
   const { save, error, clearError } = useSave();
   const act = useAct();
   const { undoCreate } = useRuleActions();
-  const words = useRuleWords([content]);
   const edit = (next: RuleContent) => {
     clearError();
-    setContent(next);
+    if (next.name !== content.name) setAuto(false);
+    setEdited(next);
   };
   // Расписания «только здесь» завели раньше правила: теперь у них есть владелец
   const ownSchedules = async ({ id, conditions }: Rule) => {
@@ -81,25 +101,32 @@ export function NewRulePage({ start, template, copy, unit }: Props) {
     });
   };
   useEffect(() => () => view.setState({ ownSchedules: [] }), []);
+  const problems = useProblems(words)(content, null);
+  const [at] = useState(() => new Date().toISOString());
+  const rule = draftRule(content, problems.length > 0, me, at);
+  const draft = JSON.stringify(rule);
   useEffect(() => {
-    view.setState({ draft: { id: null, name: content.name, start: content.start } });
+    view.setState({ draft: { id: null, rule: JSON.parse(draft) as Rule } });
     return () => view.setState({ draft: null });
-  }, [content.name, content.start]);
+  }, [draft]);
+  const drop = () => {
+    const last = client.getQueryData(rulesQuery.queryKey)?.at(-1);
+    nav.setState({ guard: null, held: null });
+    nav.getState().go(pagePlace(last ? { type: "rule", id: last.id } : { type: "overview" }));
+  };
   return (
     <>
       <PageHead
-        title={content.name || t("rules.newName")}
-        sub={<Summary text={words.summary(content)} />}
-        actions={
-          can("testRule") && (
-            <Button small title={t("rules.test.hint")} onClick={() => setTesting(true)}>
-              {t("rules.test")}
-            </Button>
-          )
+        title={
+          <span className="rl-h1" title={content.name}>
+            <RuleIcon rule={rule} size={14} /> {content.name}
+          </span>
         }
+        sub={<Summary text={words.summary(content)} full={words.summary(content, true)} />}
+        actions={<NewActions broken={problems.length > 0} onTest={() => setTesting(true)} onDelete={drop} />}
       >
         <div className="tabs" role="tablist">
-          {(["cfg", "pass"] as const).map((id) => (
+          {TABS.map((id) => (
             <button
               key={id}
               type="button"
@@ -109,32 +136,36 @@ export function NewRulePage({ start, template, copy, unit }: Props) {
               onClick={() => setTab(id)}
             >
               {t(`rules.tab.${id}`)}
+              {(id === "runs" || id === "hist") && (
+                <>
+                  {" "}
+                  <span className="acc-tabcnt">0</span>
+                </>
+              )}
             </button>
           ))}
         </div>
       </PageHead>
       <div className="sc">
+        <Problems list={problems} />
         {error?.place === "rule" && (
           <div className="nt err" role="alert">
             {error.text}
           </div>
         )}
-        {tab === "cfg" ? (
-          <ConfigTab content={content} rule={null} words={words} error={error} onChange={edit} />
-        ) : (
-          <PassportTab content={content} rule={null} error={error} onChange={edit} />
-        )}
+        {tab === "cfg" && <ConfigTab content={content} rule={null} words={words} error={error} onChange={edit} />}
+        {tab === "runs" && <FiresTab rule={rule} fires={[]} words={words} whyNot={null} />}
+        {tab === "pass" && <PassportTab content={content} rule={rule} error={error} onChange={edit} />}
+        {tab === "hist" && <HistoryTab name={content.name} versions={[]} whyNot={undefined} onRestore={null} />}
       </div>
       <RuleFoot
-        was={blank}
+        was={{ ...blank, runAt: null, owner: content.owner, serverId: content.serverId }}
         content={content}
         words={words}
+        problems={problems}
         open={plan}
         onOpen={setPlan}
-        onReset={() => {
-          clearError();
-          setContent(blank);
-        }}
+        onReset={drop}
         onApply={submit}
         creating
       />
@@ -142,5 +173,22 @@ export function NewRulePage({ start, template, copy, unit }: Props) {
     </>
   );
 }
+
+const TABS = ["cfg", "runs", "pass", "hist"] as const;
+const MONDAY = { days: [1], time: "10:00" };
 // Новое правило само не запускается, пока его не включат
 const OFF = { enabled: false, logOnly: false, logOnlySince: null };
+
+/** Черновик как правило: его показывают значок, список слева и вкладки. */
+const draftRule = (content: RuleContent, broken: boolean, by: string, at: string): Rule => ({
+  ...content,
+  id: "",
+  version: "",
+  order: 0,
+  mute: null,
+  createdAt: at,
+  changedAt: at,
+  createdBy: by,
+  changedBy: by,
+  ...(broken && { status: { state: "refused", reason: "" } }),
+});
