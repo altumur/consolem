@@ -10,6 +10,8 @@ const isMode = (v: string): v is Mode => MODES.some((m) => m === v);
 export interface Record {
   archiveId: string;
   mode: string;
+  /** "" — расписания нет */
+  scheduleId: string;
 }
 /** Запись камеры в основное хранилище. */
 export function recordOf(camera: Unit, draft: Draft | undefined): Record {
@@ -18,7 +20,7 @@ export function recordOf(camera: Unit, draft: Draft | undefined): Record {
     return typeof v === "string" ? v : "";
   };
   const archiveId = get("archiveId");
-  return { archiveId, mode: archiveId ? get("recordMode") || "none" : "none" };
+  return { archiveId, mode: archiveId ? get("recordMode") || "none" : "none", scheduleId: get("recordScheduleId") };
 }
 
 /** Общее значение; разные — null. */
@@ -28,17 +30,23 @@ export function common<T>(values: readonly T[]): T | null {
 }
 
 /** Правки камеры: другое хранилище. Сняли — записи нет, задали впервые — пишет всегда. */
-export function archiveEdits({ mode }: Record, archiveId: string) {
+export function archiveEdits({ mode }: Omit<Record, "scheduleId">, archiveId: string) {
   if (!archiveId) return { archiveId: undefined, recordMode: "none", replicaFrom: undefined };
   return { archiveId, ...(mode === "none" && { recordMode: "always" }) };
 }
 
-/** Правки камеры: другой режим. Нужно хранилище — первое из тех, что есть. */
-export function modeEdits({ archiveId }: Record, mode: string, first: string | undefined) {
+/** Правки камеры: другой режим. Нужно хранилище или расписание — первое из тех, что есть. */
+export function modeEdits(
+  { archiveId, scheduleId }: Record,
+  mode: string,
+  first: string | undefined,
+  schedule: string | undefined,
+) {
   return {
     recordMode: mode,
     ...(mode !== "replica" && { replicaFrom: undefined }),
     ...(mode !== "none" && !archiveId && first !== undefined && { archiveId: first }),
+    ...(mode === "sched" && !scheduleId && { recordScheduleId: schedule }),
   };
 }
 

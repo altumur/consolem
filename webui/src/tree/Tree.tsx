@@ -81,11 +81,17 @@ export function Tree({ note }: { note?: ReactNode }) {
 
   const at = current ? rows.indexOf(current) : -1;
   const scrolled = useRef(-1);
-  // Переход: строка открытого объекта — в окне, один раз
+  /** Переход, после которого человек сам взялся за дерево: дальше его не двигаем */
+  const taken = useRef(-1);
+  const take = () => {
+    taken.current = reveal.wish;
+  };
+  // Переход: строка открытого объекта — в окне. Ветки выше дочитываются и сдвигают её, поэтому не один раз
   useEffect(() => {
-    if (at < 0 || scrolled.current === reveal.wish) return;
+    if (at < 0 || taken.current === reveal.wish) return;
+    const first = scrolled.current !== reveal.wish;
     scrolled.current = reveal.wish;
-    list.scrollToIndex(at, { align: reveal.wish ? "center" : "auto" });
+    list.scrollToIndex(at, { align: first && reveal.wish ? "center" : "auto" });
   }, [at, reveal.wish, list]);
 
   // Пришли по ссылке или «Назад», а строки объекта не видно: раскрыть путь к ней
@@ -251,7 +257,12 @@ export function Tree({ note }: { note?: ReactNode }) {
             aria-multiselectable="true"
             tabIndex={0}
             {...(current && { "aria-activedescendant": rowId(current.key) })}
-            onKeyDown={onKey}
+            onWheel={take}
+            onPointerDown={take}
+            onKeyDown={(e) => {
+              take();
+              onKey(e);
+            }}
             onContextMenu={(e) => {
               const id = e.target instanceof Element ? e.target.closest("[role=treeitem]")?.id : undefined;
               setMenuRow(rows.find((r): r is NodeRow => r.type === "node" && rowId(r.key) === id) ?? null);

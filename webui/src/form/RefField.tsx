@@ -2,6 +2,8 @@ import { Combobox } from "@base-ui/react/combobox";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useDeferredValue, useState } from "react";
 import { useT } from "../core/i18n/I18n";
+import { useSystem } from "../core/kinds/SystemProvider";
+import { unitsByIds } from "../core/units/lists";
 import { listUnits } from "../core/api/gen/contract";
 import { Icon } from "../ui/Icon";
 import type { FieldSchema } from "./schema";
@@ -126,12 +128,13 @@ export function RefField({ schema, id, value, multiple, bad, empty = "—", self
 /** Имена объектов по uid; чего нет или не видно — нет и в ответе. */
 export function useNames(uids: string[]): ReadonlyMap<string, string> {
   const ids = uids.join(",");
+  const { limits } = useSystem();
   const { data } = useQuery({
     queryKey: ["names", ids],
     enabled: ids !== "",
     staleTime: 60_000,
     placeholderData: keepPreviousData,
-    queryFn: async () => (await listUnits({ ids })).items.map((u) => [u.uid, u.name] as const),
+    queryFn: async () => (await unitsByIds([...new Set(uids)], limits.idsMax)).map((u) => [u.uid, u.name] as const),
   });
   return new Map(data);
 }

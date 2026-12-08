@@ -173,7 +173,7 @@ function Window({ draft, kind, onDrop }: { draft: WizardDraft; kind: UnitKind; o
               {t("det.wz.next")}
             </Button>
           ) : (
-            <Button primary busy={busy} disabled={!fit.length} onClick={() => void create(draft, plan)}>
+            <Button primary busy={busy} disabled={!fit.length || !plan.ready} onClick={() => void create(draft, plan)}>
               {t("det.wz.create", { n: fit.length })}
             </Button>
           )}

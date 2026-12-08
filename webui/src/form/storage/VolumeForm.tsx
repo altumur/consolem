@@ -86,14 +86,24 @@ function Found({ place, draft, onChange }: Omit<Props, "value">) {
   const problemText = useProblemText();
   const { byPath } = useCanFind(place);
   const onNas = place.address === "nas";
-  const { ready, searching, error, list, other } = useFound(place, draft.path, draft.edits, true);
+  // Пароль по буквам — это неверные пароли: NAS закроет учётную запись
+  const [typing, setTyping] = useState(false);
+  const { ready, searching, error, list, other } = useFound(place, draft.path, draft.edits, !typing);
   // Место поиска сменили: выбранного тома там может не быть
   const setNas = (change: VolumeProps) => onChange({ ...draft, found: null, edits: { ...draft.edits, ...change } });
   const inFolder = onNas || byPath;
   return (
     <>
       {onNas && (
-        <div className="g" style={{ marginBlockStart: 10 }}>
+        <div
+          className="g"
+          style={{ marginBlockStart: 10 }}
+          onFocus={(e) => setTyping(e.target instanceof HTMLInputElement)}
+          onBlur={() => setTyping(false)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.target.blur();
+          }}
+        >
           <NasFields place={place} value={draft.edits} onChange={setNas} />
           <NasPath place={place} value={draft.edits} taken={false} hint="stor.nas.foundHint" onChange={setNas} />
         </div>

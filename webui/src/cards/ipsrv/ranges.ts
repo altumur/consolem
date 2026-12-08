@@ -31,10 +31,10 @@ export function withRange(
   { min, max }: Typed,
 ): ChannelRange[] {
   const range = min === "" ? undefined : { min: Number(min), max: Number(max) };
-  const before = list.find((x) => x.channel === channel);
-  const temperature = dimension === "temperature" ? range : before?.temperature;
-  const humidity = dimension === "humidity" ? range : before?.humidity;
-  const own: ChannelRange = { channel, ...(temperature && { temperature }), ...(humidity && { humidity }) };
+  const { temperature: wasT, humidity: wasH, ...rest } = list.find((x) => x.channel === channel) ?? {};
+  const temperature = dimension === "temperature" ? range : wasT;
+  const humidity = dimension === "humidity" ? range : wasH;
+  const own: ChannelRange = { ...rest, channel, ...(temperature && { temperature }), ...(humidity && { humidity }) };
   const others = list.filter((x) => x.channel !== channel);
   const all = own.temperature || own.humidity ? [...others, own] : others;
   return all.toSorted((a, b) => a.channel - b.channel);

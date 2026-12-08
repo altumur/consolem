@@ -150,6 +150,29 @@ test("в папку кладут и новое, и то, что уже в сис
   expect(found.some((u) => u.folders?.includes(FOLDER))).toBe(true);
 });
 
+test("одно устройство — сразу в две папки", async ({ page, openApp, stand }) => {
+  await openApp(`#node=${FOLDER}&tab=gen`);
+  const NAME = "Панорама — холл";
+  const OTHER = "40000025-0000-4000-8000-000000000000";
+  const put = async () => {
+    await page.getByRole("button", { name: "Добавить в папку" }).click();
+    await wizard(page).getByRole("tab", { name: "Уже в системе" }).click();
+    const row = wizard(page).locator("tbody tr").filter({ hasText: NAME });
+    await row.getByRole("checkbox").check();
+    await page.getByRole("button", { name: "В план (1)" }).click();
+  };
+  await put();
+  await page.getByRole("button", { name: "Закрыть. План останется" }).click();
+  await page.getByRole("treeitem", { name: "Приоритетные" }).click();
+  await expect(page.locator(".hd")).toContainText("Приоритетные");
+  await put();
+  await page.getByRole("button", { name: "Далее" }).click();
+  await page.getByRole("button", { name: "Применить план" }).click();
+  await expect(page.getByText("Положено в папку: 1")).toBeVisible();
+  const [camera] = await units(stand.url, `q=${encodeURIComponent(NAME)}`);
+  expect(camera?.folders).toEqual(expect.arrayContaining([FOLDER, OTHER]));
+});
+
 test("серверы: поиск по адресу и приём в домен", async ({ page, openApp, stand }) => {
   await openApp(`#node=${DOMAIN}&tab=gen`);
   await page.getByRole("button", { name: "Добавить другое" }).click();

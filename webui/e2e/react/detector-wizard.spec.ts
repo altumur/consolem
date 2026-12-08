@@ -112,3 +112,33 @@ test("мастер: сервер отказал — черновик остаё�
   await page.getByRole("button", { name: "Удалить черновик" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+test("мастер на большой системе: камеры читает частью, остальные находит сервер", async ({ page, openApp, stand }) => {
+  await openApp();
+  await fetch(`${stand.url}/test/reset`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fixture: "large", freezeClock: false }),
+  });
+  await page.reload();
+  const asked: URL[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/units?")) asked.push(new URL(r.url()));
+  });
+  await page.getByRole("button", { name: "Детекторы", exact: true }).click();
+  await page.getByRole("button", { name: "Добавить детекторы" }).first().click();
+  await page.getByRole("radio", { name: "Движение", exact: true }).check();
+  await next(page);
+  await expect(page.getByText("Консоль показывает не все камеры")).toBeVisible();
+  // В мастере первые 500
+  const { items } = await read<{ items: Unit[] }>(`${stand.url}/units?implements=vms.camera/1&limit=1000`);
+  const far = items.at(-1)?.name ?? "";
+  await expect(page.getByText(far)).toHaveCount(0);
+  await page.getByPlaceholder("Имя, IP, модель, сервер…").fill(far);
+  await page.getByRole("checkbox", { name: far }).first().check();
+  await page.getByPlaceholder("Имя, IP, модель, сервер…").fill("");
+  await next(page);
+  await expect(page.getByText("1 детектор").first()).toBeVisible();
+  const whole = asked.filter((u) => u.searchParams.get("implements") === "vms.camera/1" && !u.searchParams.has("q"));
+  expect(whole).toHaveLength(1);
+});

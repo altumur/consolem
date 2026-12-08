@@ -71,6 +71,8 @@ export function Certificate({ unit }: { unit: Unit }) {
   };
   const choose = async (next: Files) => {
     setFiles(next);
+    // Прежние файлы больше не нужны: среди них закрытый ключ
+    setChecked(null);
     if (!next.certificate || !next.privateKey) return;
     try {
       const result = await call(SET, { ...paramsOf(next), check: true });
@@ -101,7 +103,7 @@ export function Certificate({ unit }: { unit: Unit }) {
         <span className="tfoot-gap" />
         {picked ? (
           <>
-            <Button small onClick={() => setFiles({ onServer: files.onServer })}>
+            <Button small onClick={() => void choose({ onServer: files.onServer })}>
               {t("common.cancel")}
             </Button>
             <Button small primary busy={busy} disabled={!result?.info} onClick={() => setAsked("set")}>
@@ -122,7 +124,7 @@ export function Certificate({ unit }: { unit: Unit }) {
         {set && (
           <>
             {asFields(set.params).properties?.["certificatePath"] && (
-              <Where onServer={files.onServer} onChange={(onServer) => setFiles({ onServer })} />
+              <Where onServer={files.onServer} onChange={(onServer) => void choose({ onServer })} />
             )}
             <div className="web-row">
               {PARTS.map((part) => (

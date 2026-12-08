@@ -3,6 +3,7 @@ import { listUnits } from "../../core/api/gen/contract";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { isOf } from "../../core/kinds/abilities";
 import { useSystem } from "../../core/kinds/SystemProvider";
+import { unitsByIds } from "../../core/units/lists";
 import { allPages, childrenQuery } from "../../core/units/queries";
 
 /** Встроенное хранилище и чьё оно. */
@@ -23,11 +24,7 @@ export function useEdgeDevices(edges: readonly Unit[]): { list: EdgeDevice[]; re
   const owners = useQuery({
     queryKey: ["units", "owners", ...ids],
     enabled: ids.length > 0,
-    queryFn: async () => {
-      const parts: string[][] = [];
-      for (let i = 0; i < ids.length; i += limits.idsMax) parts.push(ids.slice(i, i + limits.idsMax));
-      return (await Promise.all(parts.map((part) => listUnits({ ids: part.join(",") })))).flatMap((p) => p.items);
-    },
+    queryFn: () => unitsByIds(ids, limits.idsMax),
   });
   const byUid = new Map((owners.data ?? []).map((u) => [u.uid, u]));
   const isCamera = (u: Unit) => isOf(system, u.kind, "vms.camera/1");
@@ -48,8 +45,8 @@ export function useEdgeUnits(domainId: string | null) {
   return useQuery({
     queryKey: ["units", "edges", domainId],
     enabled: can("listUnits") && domainId !== null,
-    // Состояние репликации меняется без новой версии объекта
-    refetchInterval: 30_000,
+    // Состояние репликации меняется без новой версии объекта; тысячи хранилищ каждые полминуты не перечитываем
+    refetchInterval: ({ state: { data } }) => (data && data.length >= limits.pageMax ? false : 30_000),
     queryFn: () =>
       allPages((page) =>
         listUnits({ implements: "vms.edge/1", domainId: domainId ?? "", limit: limits.pageMax, ...page }),

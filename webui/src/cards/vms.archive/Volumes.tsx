@@ -53,6 +53,7 @@ export function Volumes({ unit, volumes }: { unit: Unit; volumes: readonly Unit[
         placeholder={t("arc.volumes.search")}
         empty={t("arc.volumes.none")}
         actions={
+          system.can("createOperation") &&
           volumeKind(system, unit.kind) && (
             <Button small onClick={() => setAdding(true)}>
               <Icon name="plus" />

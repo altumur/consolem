@@ -49,7 +49,11 @@ export function useFolderMove() {
       });
       const op = await track(t("folder.title"), started, new Map(items.map((u) => [u.uid, u.name])));
       const failed = op.items.find((i) => i.state === "fail");
-      toast(failed ? problemText({ code: failed.code ?? "" }) : t("folder.done", { n: op.ok }));
+      toast(
+        failed
+          ? problemText({ code: failed.code ?? "", ...(failed.params && { params: failed.params }) })
+          : t("folder.done", { n: op.ok }),
+      );
     } catch (e) {
       toast(problemText(e));
     }

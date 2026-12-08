@@ -12,6 +12,7 @@ import { ApiError } from "../../core/api/problem";
 import { useT } from "../../core/i18n/I18n";
 import { useProblemText } from "../../core/i18n/useProblemText";
 import { useSystem } from "../../core/kinds/SystemProvider";
+import { unitsByIds } from "../../core/units/lists";
 import { track } from "../../core/ops/queue";
 import { Button } from "../../ui/Button";
 import { Confirm } from "../../ui/Confirm";
@@ -81,12 +82,17 @@ export function usePlan() {
     toast(no ? t("add.donePart", { ok, no }) : t("add.done", { n: ok }));
   };
   const place = async () => {
-    const { items } = await listUnits({ ids: links.map((l) => l.uid).join(",") });
-    const byId = new Map(items.map((u) => [u.uid, u]));
+    const items = await unitsByIds([...new Set(links.map((l) => l.uid))], system.limits.idsMax);
+    if (!items.length) {
+      editAdd({ links: [] });
+      toast(t("add.system.done", { n: 0 }));
+      return;
+    }
     const operation = await startMove({
-      items: links.map(({ uid, folder }) => ({
+      // Одно устройство могли положить в несколько папок: шаг у него один
+      items: items.map(({ uid, folders = [] }) => ({
         uid,
-        folders: [...new Set([...(byId.get(uid)?.folders ?? []), folder])],
+        folders: [...new Set([...folders, ...links.filter((l) => l.uid === uid).map((l) => l.folder)])],
       })),
       expectedVersions: Object.fromEntries(items.map((u) => [u.uid, u.version])),
       wait: true,

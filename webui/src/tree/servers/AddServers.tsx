@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { createAction } from "../../core/api/action";
-import { createUnits, listUnits } from "../../core/api/gen/contract";
-import type { Unit, UnitsCreateRequest, UnitsCreateResult } from "../../core/api/gen/contract.schemas";
+import { createUnits } from "../../core/api/gen/contract";
+import type { UnitsCreateRequest, UnitsCreateResult } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useProblemText } from "../../core/i18n/useProblemText";
-import { unitsQuery } from "../../core/units/lists";
+import { useSystem } from "../../core/kinds/SystemProvider";
+import { unitsByIds, unitsQuery } from "../../core/units/lists";
 import { useNames } from "../../form/RefField";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
@@ -28,6 +29,7 @@ const create = createAction<UnitsCreateRequest, UnitsCreateResult>((body) => cre
 function Window({ domainId }: { domainId: string }) {
   const t = useT();
   const problemText = useProblemText();
+  const { limits } = useSystem();
   const domain = useNames([domainId]).get(domainId) ?? "";
   const read = useQuery(unitsQuery({ implements: "vms.server/1", domainId }));
   const [probed, setProbed] = useState<readonly Probed[]>([]);
@@ -53,7 +55,7 @@ function Window({ domainId }: { domainId: string }) {
       setFailed(why);
       setMarked(new Set([...marked].filter((key) => why.has(key))));
       const ids = picked.flatMap((r) => r.serverId ?? []);
-      const known: readonly Unit[] = ids.length ? (await listUnits({ ids: ids.join(",") })).items : [];
+      const known = await unitsByIds(ids, limits.idsMax);
       const all = [...known, ...made.done.flatMap((d) => d.units.slice(0, 1))];
       if (why.size) toast(t("addsrv.notAll", { n: why.size }));
       if (all.length) accept(all);
