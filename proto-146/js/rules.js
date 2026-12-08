@@ -3321,7 +3321,8 @@ function evPhrase(m,v,match){
   if(m.ft==="bool")return m.names?.[String(v)]?i18n(m.names[String(v)]):`${lb}: ${i18n(v?"да":"нет")}`;   // в итоге — со строчной
   if(m.ft==="sched")return`${lb} «${schById(v)?.name||i18n("— удалено —")}»`;
   if(m.ft==="text")return`${lb} ${v}`;
-  if(m.ft==="contains")return`${lb} «${v.contains}»`;
+  // Значение события (пробный запуск, «Событие … не подходит») — строка текста, а не фраза {contains}
+  if(m.ft==="contains")return typeof v==="string"?`${i18n("текст")} «${v}»`:`${lb} «${v?.contains??""}»`;
   if(m.ft==="ref")return`${lb} «${evRefName(v)||i18n("— удалено —")}»`;   // удалённый объект — «— удалено —»
   const r=evRangeOf(v),lo=r.min!=null,hi=r.max!=null,leave=r.outside===true;
   // Нагрузка: слово «нагрузка» уже в имени события; границы включены — «≥», «≤», выход за границу — «<», «>»
@@ -3346,7 +3347,7 @@ function evFieldHtml(k,m,match,on,ref){
   if(m.ft==="contains"){
     // Фраза «содержит»: слова в {…} — каждое должно быть в тексте; без скобок — вся фраза. Подсказки — слова источника
     const id=`evdl${++evDlN}`,words=ruleWordOpts(ref).map(x=>x[0]),err=evErr(m,match);
-    return`<div class="rl-f rl-fn rl-params"><span class="rl-lb">${escHtml(lb)}</span><input type="text" list="${id}" aria-label="${escHtml(lb)}" value="${escHtml(v&&typeof v==="object"&&typeof v.contains==="string"?v.contains:"")}" ${onEv("change",on(m.id))}><datalist id="${id}">${words.map(x=>`<option value="{${escHtml(x)}}">`).join("")}</datalist>${err?`<div class="sub rl-err" role="alert">${escHtml(err)}</div>`:""}</div><div class="sub rl-cond-sub">${i18n("Каждое слово в фигурных скобках должно быть в тексте. Без скобок — вся фраза.")}</div>`;
+    return`<div class="rl-f rl-fn rl-params"><span class="rl-lb">${escHtml(lb)}</span><input type="text" list="${id}" aria-label="${escHtml(lb)}" placeholder="${escHtml(words.slice(0,2).map(x=>`{${x}}`).join(" "))}" value="${escHtml(v&&typeof v==="object"&&typeof v.contains==="string"?v.contains:"")}" ${onEv("change",on(m.id))}><datalist id="${id}">${words.map(x=>`<option value="{${escHtml(x)}}">`).join("")}</datalist>${err?`<div class="sub rl-err" role="alert">${escHtml(err)}</div>`:""}</div><div class="sub rl-cond-sub">${i18n("Каждое слово в фигурных скобках должно быть в тексте. Без скобок — вся фраза.")}</div>`;
   }
   if(m.ft==="bool")return`<div class="rl-f">${selHtml([["",any],["true",evBoolName(m,true)],["false",evBoolName(m,false)]],v==null?"":String(v),on(m.id),m.label)}</div>`;
   if(m.ft==="text"){

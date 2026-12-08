@@ -94,6 +94,9 @@ UiCheck(async ({ ok, until }) => {
   open("text", SRC);
   const line = byLabel("Текст содержит");
   ok(!!line, "поле «Текст содержит»");
+  ok(/^\{[^{}]+\} \{[^{}]+\}$/.test(line.placeholder), "пример в поле — два слова источника в скобках: " + line.placeholder);
+  const lm = TRIGGER_KINDS.find((x) => x.kind === "text").match.find((x) => x.id === "line");
+  ok(matchOptLabel(lm, "чек отмена кофе", {}) === "текст «чек отмена кофе»", "значение события (пробный запуск) — строка, без undefined: " + matchOptLabel(lm, "чек отмена кофе", {}));
   ok(![...main().querySelectorAll("select")].some((x) => x.options[0]?.textContent === "любое"), "новому правилу выбор слова не показывается");
   ok(line && line.closest(".rl-params") && line.closest(".rl-params").getBoundingClientRect().width > main().getBoundingClientRect().width * 0.5, "поле — во всю ширину блока");
   ok(/Каждое слово в фигурных скобках должно быть в тексте\. Без скобок — вся фраза\./.test(main().textContent), "подсказка под полем");
