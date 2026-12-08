@@ -4,6 +4,7 @@
   python3 tools/serve_local.py                   index.html
   python3 tools/serve_local.py index_43_….html   прототип (или путь к его файлу)
 
+Новую консоль (React) собирают и открывают server.webgui.bat, server.webgui.command и server.webgui.sh.
 Обычно его зовут serve.bat (Windows), serve.command (macOS) и serve.sh (Linux, macOS) из корня: двойной щелчок, на serve.bat можно
 перетащить страницу прототипа. Двойной щелчок по index.html сам не работает: браузер не грузит ES-модули по file://.
 API встроен в страницу, поэтому другого сервера не нужно.
@@ -53,7 +54,10 @@ def free_port(start=8765):
 
 
 def main():
-    page = os.path.basename(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1] else "index.html"
+    page = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] else "index.html"
+    # Страница — путь от корня (server.webgui.sh); полный путь прототипа — это его файл в корне
+    if os.path.isabs(page) or not os.path.isfile(os.path.join(ROOT, page)):
+        page = os.path.basename(page)
     if not os.path.isfile(os.path.join(ROOT, page)):
         raise SystemExit(f"нет страницы {page} в {ROOT}")
     port = free_port()
