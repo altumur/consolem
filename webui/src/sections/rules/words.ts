@@ -16,7 +16,7 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import { asFields, entries, type FieldSchema } from "../../form/schema";
 import { useValueText } from "../../form/useValueText";
 import { actionFields, actionOptions, eventOf, eventOptions, systemKey } from "./catalog";
-import { hasBranches, isControl, isEmptyTarget, isUnitStep, unitIds } from "./model";
+import { allSteps, hasBranches, isControl, isEmptyTarget, isUnitStep, unitIds } from "./model";
 import { useLists, useRoles } from "./queries";
 
 /** Слово словаря по коду сервера; кода в словаре нет — запасное. */
@@ -154,8 +154,13 @@ export function useRuleWords(
 
   const actionLabel = (id: string) => {
     const option = actions.find((a) => a.id === id);
-    return option ? option.labels.map(text).join(" / ") : id;
+    return option ? option.labels.map(text).join(" / ") : t("rules.absent", { name: word(`rules.act.${id}`, id) });
   };
+  /** Действия, которых в этой системе нет: правило с ними сервер не включит */
+  const absent = (c: RuleContent): string[] =>
+    allSteps(c.steps).flatMap((s) =>
+      isUnitStep(s) && !actions.some((a) => a.id === s.action) ? [actionLabel(s.action)] : [],
+    );
   const step = (s: RuleStep, deviceId?: string | null): string => {
     if (isControl(s)) return control(s);
     if (isUnitStep(s)) {
@@ -220,6 +225,7 @@ export function useRuleWords(
     condition,
     step,
     actionLabel,
+    absent,
     runAt,
     summary,
     role,

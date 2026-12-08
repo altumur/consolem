@@ -1,4 +1,5 @@
 import { useT } from "../../core/i18n/I18n";
+import { useProblemText } from "../../core/i18n/useProblemText";
 import { BetweenPage } from "./BetweenPage";
 import { RuleDialogs } from "./dialogs/RuleDialogs";
 import { contentOf } from "./model";
@@ -25,12 +26,13 @@ export function RulesMain() {
 
 function PageBody({ page }: { page: Page }) {
   const t = useT();
-  const { rules, schedules, loading } = useLists();
+  const problemText = useProblemText();
+  const { rules, schedules, loading, failed } = useLists();
   if (loading) return <div className="sc" aria-busy="true" />;
   const gone = (
     <div className="sc">
       <div className="nt err" role="status">
-        {t("rules.gone")}
+        {failed ? problemText(failed) : t("rules.gone")}
       </div>
     </div>
   );

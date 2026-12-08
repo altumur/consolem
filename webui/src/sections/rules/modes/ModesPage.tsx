@@ -28,7 +28,7 @@ export function ModesPage() {
     const label = t("rules.mode.new");
     const color = PALETTE.find((c) => !modes.some((m) => m.color === c)) ?? PALETTE[0] ?? null;
     const fresh = { id: crypto.randomUUID(), name: label, scheduleId: null, color, off: { all: false, ruleIds: [] } };
-    void save([...modes, fresh], t("rules.mode.added", { name: label }));
+    void save((was) => [...was, fresh], t("rules.mode.added", { name: label }));
   };
   const change = current?.until ? new Date(current.until) : null;
   const until = current?.source === "manual" ? change : null;

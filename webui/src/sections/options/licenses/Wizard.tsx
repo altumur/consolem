@@ -36,7 +36,9 @@ export function Wizard({ keyId, domain, keys, domains, words, onClose }: Props) 
   const choice = useDomainChoice();
   const { write, refresh } = useKeyChanges();
   const [added, setAdded] = useState<LicenseKey | null>(null);
-  const key = keys.find((k) => k.id === (added?.id ?? keyId)) ?? added;
+  // Версия — с которой начали: чужая правка ключа за это время не пропадёт молча
+  const [opened] = useState(() => keys.find((k) => k.id === keyId));
+  const key = added ?? opened ?? null;
   const visible = (ids: readonly string[]) => ids.filter((id) => domains.some((d) => d.uid === id));
   const [step, setStep] = useState(keyId ? 1 : 0);
   const [source, setSource] = useState<Source>({

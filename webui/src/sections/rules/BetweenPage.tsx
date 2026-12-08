@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { getScenarios, getScenariosStatus, putScenarios } from "../../core/api/gen/contract";
 import type { Scenario, ScenarioDoc, ScenarioStatus } from "../../core/api/gen/contract.schemas";
@@ -9,7 +9,6 @@ import { useDomainChoice, useDomains } from "../../core/domain/domain";
 import { useT } from "../../core/i18n/I18n";
 import { useProblemText } from "../../core/i18n/useProblemText";
 import { useSystem } from "../../core/kinds/SystemProvider";
-import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "../../ui/Button";
 import { Confirm } from "../../ui/Confirm";
 import { toast } from "../../ui/toasts";
@@ -29,7 +28,6 @@ export function BetweenPage() {
   const doc = useQuery({
     queryKey: ["scenarios", domain?.uid],
     enabled: domain !== undefined,
-    placeholderData: keepPreviousData,
     queryFn: () => getScenarios(domain?.uid ?? ""),
   });
   return (

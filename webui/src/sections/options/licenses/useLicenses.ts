@@ -1,12 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
 import { createLicenseKey, deleteLicenseKey, listLicenseKeys, patchLicenseKey } from "../../../core/api/gen/contract";
 import type { LicenseKey, LicenseKeyPatch } from "../../../core/api/gen/contract.schemas";
 import { ifMatch } from "../../../core/api/request";
 import { useT } from "../../../core/i18n/I18n";
 import { useProblemText } from "../../../core/i18n/useProblemText";
 import { useSystem } from "../../../core/kinds/SystemProvider";
-import { useLive } from "../../../core/units/Live";
+import { licenseKeysQuery } from "../../../core/licenses/useLicense";
 import { saveUrl } from "../../../ui/saveFile";
 import { toast } from "../../../ui/toasts";
 import { asPatch, undoSteps } from "./model";
@@ -16,20 +15,7 @@ export const ownersKey = (domainIds: readonly string[]) => [...LICENSES, "owners
 
 export function useLicenses() {
   const { can } = useSystem();
-  const client = useQueryClient();
-  const { listen } = useLive();
-  useEffect(
-    () =>
-      listen((m) => {
-        if (m.type.startsWith("license.")) void client.invalidateQueries({ queryKey: LICENSES });
-      }),
-    [listen, client],
-  );
-  return useQuery({
-    queryKey: [...LICENSES, "keys"],
-    enabled: can("listLicenseKeys"),
-    queryFn: async () => (await listLicenseKeys()).items,
-  });
+  return useQuery({ ...licenseKeysQuery, enabled: can("listLicenseKeys") });
 }
 
 /** Ссылку стенда браузер не скачает. */

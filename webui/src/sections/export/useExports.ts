@@ -9,7 +9,7 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import { useProblemText } from "../../core/i18n/useProblemText";
 import { useNav } from "../../core/nav/nav";
 import { EXPORTS } from "../../form/export/exports";
-import type { Order } from "../../form/export/order";
+import { NO_SECRETS, type Order } from "../../form/export/order";
 import { useNames } from "../../form/RefField";
 import { saveFile, saveUrl } from "../../ui/saveFile";
 import { toast } from "../../ui/toasts";
@@ -19,6 +19,10 @@ const draft = createStore<{ order: Order | null }>(() => ({ order: null }));
 export const useDraft = () => useStore(draft, (s) => s.order);
 export const setDraft = (order: Order | null) => {
   draft.setState({ order });
+};
+/** Ушли из раздела: заказ ждёт, секреты — нет. */
+export const dropSecrets = () => {
+  draft.setState(({ order }) => ({ order: order && { ...order, ...NO_SECRETS } }));
 };
 
 export function useExports() {

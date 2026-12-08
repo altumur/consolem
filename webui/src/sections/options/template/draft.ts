@@ -1,13 +1,14 @@
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
-import type { FileField, Template } from "./model";
+import type { Edits, FileField } from "./model";
 
 export interface NewFile {
   file: File;
   url: string;
 }
 export interface Draft {
-  values: Partial<Template>;
+  /** Только изменённое: остальные поля берём свежими с сервера */
+  values: Edits;
   files: Partial<Record<FileField, NewFile>>;
 }
 export const NO_DRAFT: Draft = { values: {}, files: {} };

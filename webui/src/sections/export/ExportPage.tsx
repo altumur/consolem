@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { ExportReference } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
@@ -8,7 +8,7 @@ import { OrderBody, OrderFoot, OrderTabs } from "../../form/export/OrderForm";
 import { useOrder, useReference } from "../../form/export/useOrder";
 import { Icon } from "../../ui/Icon";
 import { Job } from "./Job";
-import { setDraft, useDraft, useJobWords, useOpenExport } from "./useExports";
+import { dropSecrets, setDraft, useDraft, useJobWords, useOpenExport } from "./useExports";
 
 export function ExportPage() {
   const { can } = useSystem();
@@ -49,6 +49,7 @@ function NewOrder({ reference }: { reference: ExportReference }) {
   const draft = useDraft();
   const [first] = useState(() => newOrder({}, reference, Date.now()));
   const order = draft ?? first;
+  useEffect(() => dropSecrets, []);
   const ordering = useOrder({
     order,
     reference,
