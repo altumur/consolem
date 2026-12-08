@@ -22,11 +22,15 @@ export interface Pages<T> {
   size: number;
   setPage: (page: number) => void;
 }
-/** Список страницами. */
-export function usePages<T>(items: readonly T[]): Pages<T> {
+/** Страницы списка, который листает сервер: известно только, сколько всего. */
+export function usePageOf(total: number): Omit<Pages<unknown>, "rows"> {
   const [page, setPage] = useState(1);
   const size = useStore(store, (s) => s.size);
-  const last = Math.max(1, Math.ceil(items.length / size));
-  const at = Math.min(page, last);
-  return { rows: items.slice((at - 1) * size, at * size), total: items.length, at, last, size, setPage };
+  const last = Math.max(1, Math.ceil(total / size));
+  return { total, at: Math.min(page, last), last, size, setPage };
+}
+/** Список страницами. */
+export function usePages<T>(items: readonly T[]): Pages<T> {
+  const pages = usePageOf(items.length);
+  return { ...pages, rows: items.slice((pages.at - 1) * pages.size, pages.at * pages.size) };
 }

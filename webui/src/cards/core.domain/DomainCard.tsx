@@ -8,6 +8,7 @@ import { Topology } from "../../tree/topology/Topology";
 import { DomainServers } from "./DomainServers";
 import { GenTab } from "./GenTab";
 import { LicenseTab } from "./LicenseTab";
+import { ListsTab } from "./ListsTab";
 
 export function DomainCard({ unit, tab }: { unit: Unit; tab: string }) {
   return (
@@ -27,6 +28,8 @@ function Tab({ unit, tab }: { unit: Unit; tab: string }) {
       return <DeviceList key={uid} name={name} where={{ domainId: uid }} />;
     case "srvs":
       return <DomainServers unit={unit} />;
+    case "lists":
+      return <ListsTab unit={unit} />;
     case "lic":
       return <LicenseTab unit={unit} />;
     case "topo":

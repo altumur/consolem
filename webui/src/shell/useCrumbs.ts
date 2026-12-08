@@ -71,6 +71,6 @@ function noFolder(system: System, [domain, top]: Step[], name: string): Crumb[] 
 
 function useGpu(serverId: string | undefined): Crumb | null {
   const server = useQuery({ ...unitQuery(serverId ?? ""), enabled: serverId !== undefined }).data;
-  const gpu = server?.properties["gpu"] as { model?: string } | null | undefined;
+  const gpu = server?.status?.observed?.["gpu"] as { model?: string } | null | undefined;
   return server && gpu?.model ? { id: server.uid, name: gpu.model } : null;
 }

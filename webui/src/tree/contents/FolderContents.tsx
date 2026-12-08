@@ -6,6 +6,7 @@ import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { useFolderMove } from "../FolderDialog";
 import { groupId } from "../shape";
+import { tasks, useTasks } from "../unitTasks";
 import { itemOf, type Item } from "./items";
 import { canAddFolder, NewFolderRow } from "./NewFolderRow";
 import { ObjectTable } from "./ObjectTable";
@@ -30,7 +31,8 @@ export function FolderContents({ of, uid, name, domainId, up }: Props) {
   const go = useNav((s) => s.go);
   const move = useFolderMove();
   const [nested, setNested] = useState(false);
-  const [adding, setAdding] = useState(false);
+  const adding = useTasks((s) => s.addingIn === uid);
+  const setAdding = (on: boolean) => tasks.setState({ addingIn: on ? uid : null });
   const source: Source =
     of === "nofolder"
       ? { type: "nofolder", domainId }
@@ -107,17 +109,14 @@ export function FolderContents({ of, uid, name, domainId, up }: Props) {
             more={read.more}
             busy={read.busy}
             tools={
-              <>
-                {of !== "nofolder" && (
-                  <label className="fl-nested" title={t("contents.nestedHint")}>
-                    <input type="checkbox" checked={nested} onChange={() => setNested(!nested)} />
-                    <span>{t(of === "domain" ? "contents.nestedAll" : "contents.nested")}</span>
-                  </label>
-                )}
-                {upButton}
-                {add}
-              </>
+              of !== "nofolder" && (
+                <label className="fl-nested" title={t("contents.nestedHint")}>
+                  <input type="checkbox" checked={nested} onChange={() => setNested(!nested)} />
+                  <span>{t(of === "domain" ? "contents.nestedAll" : "contents.nested")}</span>
+                </label>
+              )
             }
+            add={add}
             first={
               adding && (
                 <NewFolderRow

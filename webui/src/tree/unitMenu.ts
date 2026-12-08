@@ -209,7 +209,7 @@ export function useUnitMenu() {
         ]
       : [];
 
-    const devices = free ? null : placeFor(system, { uid: id, kind, domainId });
+    const devices = free ? null : archive && domainId ? { domainId } : placeFor(system, { uid: id, kind, domainId });
     const others = free ? [] : otherGroups(system, { kind });
     const services = others.find((g) => g.id === "service")?.kinds;
     const acs = otherGroups(system, {

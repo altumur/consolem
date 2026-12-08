@@ -20,11 +20,19 @@ interface Renaming {
 interface Tasks {
   task: UnitTask | null;
   renaming: Renaming | null;
+  /** Где вводят имя новой папки в таблице */
+  addingIn: string | null;
   /** Строки дерева на экране и чем их сворачивают */
   rows: readonly Row[];
   fold: (row: Row, open: boolean) => void;
 }
-export const tasks = createStore<Tasks>(() => ({ task: null, renaming: null, rows: [], fold: () => undefined }));
+export const tasks = createStore<Tasks>(() => ({
+  task: null,
+  renaming: null,
+  addingIn: null,
+  rows: [],
+  fold: () => undefined,
+}));
 export const useTasks = <T>(pick: (s: Tasks) => T): T => useStore(tasks, pick);
 export const openTask = (task: UnitTask | null) => tasks.setState({ task });
 export const renameInTree = (renaming: Renaming | null) => tasks.setState({ renaming });

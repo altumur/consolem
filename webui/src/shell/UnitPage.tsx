@@ -6,6 +6,7 @@ import { dropDraft, useDrafts } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
 import { useProblemText } from "../core/i18n/useProblemText";
 import { useText } from "../core/i18n/useText";
+import { canDelete, isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
 import { unitQuery } from "../core/units/queries";
@@ -18,6 +19,7 @@ import { PageFailed } from "../subsystem/PageFailed";
 import { usePage } from "../subsystem/usePage";
 import { AddButton } from "../tree/AddButton";
 import { StarButton, UnitMenu } from "../tree/UnitMenu";
+import { openTask } from "../tree/unitTasks";
 import { Button } from "../ui/Button";
 import { CardError } from "./CardError";
 import { Crumbs, UpButton } from "./Crumbs";
@@ -31,6 +33,9 @@ import { STORAGE_CARDS } from "./storages/StoragePlace";
 
 // Своя страница заменяет вкладки вида; вкладки механизма остаются
 const MECHANISM_TABS = new Set(["acc"]);
+
+// Папка и том: вкладок нет, есть содержимое
+const NO_TABS = ["core.folder/1", "vms.volume/1"];
 
 /** Открытый объект: путь, вкладки, карточка, «Показать план». */
 export function UnitPage({ uid }: { uid: string }) {
@@ -85,11 +90,16 @@ function UnitView({ unit }: { unit: Unit }) {
           <Crumbs unit={unit} />
           <AddButton unit={unit} />
           {HeadActions && <HeadActions unit={unit} />}
+          {isOf(system, unit.kind, "vms.detector/1") && canDelete(system, unit.kind) && (
+            <Button small danger onClick={() => openTask({ do: "remove", ids: [unit.uid] })}>
+              {t("card.remove")}
+            </Button>
+          )}
           <UnitMenu unit={unit} />
           <StarButton unit={unit} />
           <FullScreenButton />
         </div>
-        {(!card || tabs.length > 1) && (
+        {tabs.length > 0 && !NO_TABS.some((profile) => isOf(system, unit.kind, profile)) && (
           <div className="tabs">
             {tabs.map(({ id, label }) => (
               <button
