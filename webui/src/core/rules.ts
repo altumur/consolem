@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { listRules } from "./api/gen/contract";
+import { listRuleVersions, listRules } from "./api/gen/contract";
 
 /** Правила: их читают и раздел автоматизации, и карточки. */
 export const rulesQuery = queryOptions({
@@ -7,3 +7,10 @@ export const rulesQuery = queryOptions({
   queryKey: ["rules"],
   queryFn: async () => (await listRules()).items.toSorted((a, b) => a.order - b.order),
 });
+
+/** Пометка «отмена»: номер отменяемой версии — сервер уберёт её из истории, если она последняя. */
+export async function undoNote(ruleId: string) {
+  const versions = await listRuleVersions(ruleId).catch(() => null);
+  const number = Math.max(0, ...(versions?.items.map((v) => v.number) ?? []));
+  return { code: "undo" as const, params: { number } };
+}

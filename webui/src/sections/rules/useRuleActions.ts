@@ -13,7 +13,7 @@ import { scheduleDelete } from "../../core/deletion/deletion";
 import { useT } from "../../core/i18n/I18n";
 import { useProblemText } from "../../core/i18n/useProblemText";
 import { nav } from "../../core/nav/nav";
-import { rulesQuery } from "../../core/rules";
+import { rulesQuery, undoNote } from "../../core/rules";
 import { toast } from "../../ui/toasts";
 import { useTill } from "./idle";
 import { modeOf, modeSet, type RuleMode } from "./model";
@@ -37,11 +37,13 @@ export function useRuleActions() {
   // Версии — из кэша: они свежие и сразу после прошлой записи
   const known = () => client.getQueryData<Rule[]>(rulesQuery.queryKey) ?? [];
   const write = async (sets: Sets, undo = false) => {
+    const notes = undo ? await Promise.all(sets.map(({ id }) => undoNote(id))) : [];
     const rules = known();
-    const items = sets.flatMap(({ id, set }) => {
+    const items = sets.flatMap(({ id, set }, i) => {
       const r = rules.find((x) => x.id === id);
-      const historyNote = { code: "undo" as const, params: { state: true } };
-      return r ? [{ ruleId: id, version: r.version, set, ...(undo && { historyNote }) }] : [];
+      const note = notes[i];
+      const historyNote = note && { ...note, params: { ...note.params, state: true } };
+      return r ? [{ ruleId: id, version: r.version, set, ...(historyNote && { historyNote }) }] : [];
     });
     const res = await act(["rules"], () => update({ items }));
     if (!res) return null;

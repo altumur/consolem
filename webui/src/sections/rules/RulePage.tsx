@@ -7,6 +7,7 @@ import { usePending } from "../../core/deletion/deletion";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { pageOption } from "../../core/nav/rulesPage";
+import { undoNote } from "../../core/rules";
 import { Button } from "../../ui/Button";
 import { ButtonChevron } from "../../ui/Chevron";
 import { Menu } from "../../ui/Menu";
@@ -80,9 +81,8 @@ export function RulePage({ rule }: { rule: Rule }) {
     setPlan(true);
   };
   const undo = async (saved: Rule, to: RuleContent) => {
-    const res = await act(["rules"], () =>
-      putRule(rule.id, { ...to, historyNote: { code: "undo", params: {} } }, ifMatch(saved.version)),
-    );
+    const historyNote = await undoNote(rule.id);
+    const res = await act(["rules"], () => putRule(rule.id, { ...to, historyNote }, ifMatch(saved.version)));
     if (res) toast(t("rules.undone"));
   };
   const submit = async () => {
