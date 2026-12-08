@@ -4,6 +4,7 @@ import { getOperation, listOperations, redoOperation, revertOperation } from "..
 import type { Operation } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useProblemText } from "../../core/i18n/useProblemText";
+import { useText } from "../../core/i18n/useText";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { track } from "../../core/ops/queue";
 import { useLive } from "../../core/units/Live";
@@ -23,11 +24,13 @@ export function Operations() {
   const t = useT();
   const problem = useProblemText();
   const client = useQueryClient();
+  const text = useText();
+  const { kinds } = useSystem();
   const { listen } = useLive();
   const { data, error } = useQuery({ queryKey: KEY, staleTime: 0, queryFn: () => listOperations() });
   const [q, setQ] = useState("");
   const list = data?.items ?? [];
-  const names = useNamesOf(useObjects(list.flatMap((op) => op.items.map((x) => x.targetId))));
+  const names = useNamesOf(useObjects(list.flatMap((op) => op.items.flatMap((x) => (x.kind ? [] : x.targetId)))));
   useEffect(
     () =>
       listen((m) => {
@@ -35,8 +38,11 @@ export function Operations() {
       }),
     [client, listen],
   );
+  // У шага команды вида объекта нет: его называет вид
   const title = (op: Operation) => {
-    const all = [...new Set(op.items.map((x) => names.object(x.targetId)))];
+    const all = [
+      ...new Set(op.items.map((x) => (x.kind ? text(kinds.get(x.kind)?.label) || x.kind : names.object(x.targetId)))),
+    ];
     return all.slice(0, 3).join(", ") + (all.length > 3 ? ` … ${String(all.length)}` : "");
   };
   const shown = list.filter((op) => title(op).toLowerCase().includes(q.trim().toLowerCase()));

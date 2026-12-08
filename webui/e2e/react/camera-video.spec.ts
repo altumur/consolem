@@ -118,3 +118,18 @@ test("списки: детекторы ищут, периферию выключ
     .click();
   await expect(page.getByText(/Видят \d+ из \d+/)).toBeVisible();
 });
+
+test("система без streamsMode: переключателя нет, поля не под замком", async ({ page, openApp }) => {
+  await page.route(/\/kinds(\?|$)/, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { items: { schema: { properties?: Record<string, unknown> } }[] };
+    for (const { schema } of body.items) delete schema.properties?.["streamsMode"];
+    await route.fulfill({ response, json: body });
+  });
+  await openApp(`#node=${CAMERA}&tab=vid`);
+  const streams = page.getByRole("region", { name: "Параметры потоков" });
+  await streams.getByRole("button", { name: "Изменить" }).click();
+  await expect(streams.getByRole("group", { name: "Основной" }).getByLabel("Кодек", { exact: true })).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Отправлять настройки устройству" })).toHaveCount(0);
+  await expect(page.locator(".cs-mode")).toHaveCount(0);
+});

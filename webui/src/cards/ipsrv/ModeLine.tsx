@@ -4,7 +4,7 @@ import { shown, valueAt } from "../../core/draft/draft";
 import { drafts, editUnit, useDrafts } from "../../core/draft/drafts";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
-import { SEND_PATH, streamDeviceEdits } from "../../form/deviceEdits";
+import { hasSendMode, SEND_PATH, streamDeviceEdits } from "../../form/deviceEdits";
 import { Switch } from "../../form/Field";
 import { asFields } from "../../form/schema";
 import { Confirm } from "../../ui/Confirm";
@@ -27,6 +27,7 @@ export function ModeLine({ unit, cameras }: { unit: Unit; cameras: readonly Unit
         <span>{t("ips.mode.rtsp")}</span>
       </div>
     );
+  if (!hasSendMode(kinds, unit.kind)) return null;
   // Поля устройства у камер и потоков станут только для чтения: их правки получили бы отказ
   const turnOff = () => {
     const uids = new Set(cameras.map((c) => c.uid));

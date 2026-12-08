@@ -1,6 +1,7 @@
 import type { RuleTrigger } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
+import { containsOf } from "../../../form/rules/contains";
 import { eventOf, isPlainEvent, newTrigger } from "../catalog";
 import { eventFields, isNumber, putField, type EventField } from "../eventFields";
 import { isEmptyTarget } from "../model";
@@ -29,7 +30,9 @@ export function TriggerFields({ label, trigger, words, fromEvent = false, onChan
   const option = eventOf(words.events, trigger);
   const isEntry = (name: string) => name === "entryId" && can("listUnitEntries");
   const fields = eventFields(option, match).filter(
-    ({ name, schema }) => !isPlainEvent(trigger.event) || hasOptions(trigger.event, name, schema),
+    ({ name, schema }) =>
+      // У фразы «содержит» своего поля нет: её показывает JSON
+      containsOf(match[name]) === null && (!isPlainEvent(trigger.event) || hasOptions(trigger.event, name, schema)),
   );
   const list = match["listId"];
   const set = (name: string, value: unknown) => onChange({ ...trigger, match: putField(option, match, name, value) });

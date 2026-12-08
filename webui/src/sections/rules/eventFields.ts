@@ -1,6 +1,7 @@
 import type { RuleTrigger } from "../../core/api/gen/contract.schemas";
 import { isRecord } from "../../core/draft/draft";
 import { asFields, entries, solve, typeOf, type Entry, type FieldSchema } from "../../form/schema";
+import { containsOf, containsWords } from "../../form/rules/contains";
 import { isPlainEvent, type EventOption } from "./catalog";
 import { withMatch } from "./model";
 
@@ -104,6 +105,8 @@ export function rangeError(f: EventField, match: Match): RangeError | null {
 export function sampleMatch(o: EventOption | undefined, match: Match): Match {
   const fields = eventFields(o, match);
   const found = Object.entries(match).map(([name, v]): [string, unknown] => {
+    const phrase = containsOf(v);
+    if (phrase !== null) return [name, containsWords(phrase).join(" ")];
     const f = fields.find((x) => x.name === name);
     return [name, f && isNumber(f.type) && isRecord(v) ? sample(rangeOf(v), f.schema.type === "integer") : v];
   });

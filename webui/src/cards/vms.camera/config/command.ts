@@ -1,9 +1,10 @@
 import { createStore } from "zustand/vanilla";
-import type { Unit } from "../../../core/api/gen/contract.schemas";
+import type { Unit, UnitKind } from "../../../core/api/gen/contract.schemas";
 import { shown } from "../../../core/draft/draft";
 import { drafts } from "../../../core/draft/drafts";
 import type { MessageKey } from "../../../core/i18n/languages";
 import type { CardMenuItem } from "../../../core/kinds/card";
+import type { System } from "../../../core/kinds/system";
 import { sendMode, type SendMode } from "../sendMode";
 import type { Reported } from "./configRows";
 
@@ -29,14 +30,16 @@ export function whyNot(what: Command, unit: Unit, mode: SendMode): MessageKey | 
   return mode.recorder && !mode.on ? "cam.cfg.recorderOff" : null;
 }
 
-const item = (id: Command, label: CardMenuItem["label"], icon: CardMenuItem["icon"]): CardMenuItem => ({
-  id,
-  label,
-  ...(icon && { icon }),
-  why: (unit, read) => whyNot(id, unit, sendMode(unit, read(unit.parentId ?? ""), drafts.getState().drafts)),
-  run: (uid) => asked.setState({ uid, command: id }, true),
-});
-const ITEMS = [item("defaults", "cam.cfg.resetMenu", "rotate-ccw"), item("readConfig", "cam.cfg.loadMenu", "download")];
+const ITEMS = [
+  { id: "defaults", label: "cam.cfg.resetMenu", icon: "rotate-ccw" },
+  { id: "readConfig", label: "cam.cfg.loadMenu", icon: "download" },
+] as const;
 
 /** Пункты меню камеры: «Сбросить к умолчаниям…» и «Загрузить настройки с устройства…». */
-export const deviceItems = (actions: readonly string[]) => ITEMS.filter(({ id }) => actions.includes(id));
+export const deviceItems = ({ actions = [] }: UnitKind, { kinds }: System): CardMenuItem[] =>
+  ITEMS.filter(({ id }) => actions.some((a) => a.id === id)).map((item) => ({
+    ...item,
+    why: (unit, read) =>
+      whyNot(item.id, unit, sendMode(unit, read(unit.parentId ?? ""), drafts.getState().drafts, kinds)),
+    run: (uid) => asked.setState({ uid, command: item.id }, true),
+  }));

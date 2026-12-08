@@ -70,3 +70,11 @@ test("значение пробного запуска", () => {
   expect(sampleMatch(load, { trend: "leave", percent: { min: 20, max: 80, outside: true } })["percent"]).toBe(81);
   expect(sampleMatch(load, { percent: { min: 80 } })).toEqual({ percent: 80 });
 });
+
+test("«содержит»: правка другого поля фразу не стирает, пробному запуску — её слова", () => {
+  const o = option("plate.list", { properties: { make: { type: "string" }, n: { type: "integer" } } });
+  const make = { contains: "{Лада} {Веста}" };
+  expect(putField(o, { make }, "n", 5)).toEqual({ make, n: 5 });
+  expect(sampleMatch(o, { make })).toEqual({ make: "Лада Веста" });
+  expect(sampleMatch(o, { make: { contains: " Лада " } })).toEqual({ make: "Лада" });
+});

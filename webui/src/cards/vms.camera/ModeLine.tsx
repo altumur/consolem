@@ -33,6 +33,7 @@ export function ModeLine({ unit, schema, tab }: Props) {
       </div>
     ) : null;
   if (tab !== "vid" && !hasDeviceFields(schema, `tab.camera.${tab}`)) return null;
+  if (!mode.known) return null;
   if (mode.recorder) return <ByRecorder mode={mode} recorder={mode.recorder} />;
   return <OwnSwitch unit={unit} schema={schema} mode={mode} />;
 }

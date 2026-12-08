@@ -1,5 +1,6 @@
 import type { RuleContent, RuleStep, RuleTarget, RuleTrigger } from "../../../core/api/gen/contract.schemas";
 import { isRecord } from "../../../core/draft/draft";
+import { containsOf } from "../../../form/rules/contains";
 import { asFields, solve, type FieldSchema } from "../../../form/schema";
 import { eventOf, systemKey } from "../catalog";
 import { allSteps, isControl, isUnitStep, type SystemStep, type UnitStep } from "../model";
@@ -36,6 +37,7 @@ export function catalogProblem(c: RuleContent, tools: Tools): string {
     ];
     const values = all.flatMap((x) => Object.values<unknown>(x.match)).filter((v) => isRecord(v));
     if (!has("matchRange") && values.some((v) => "min" in v || "max" in v)) return t("rules.mf.noRange");
+    if (!has("matchText") && values.some((v) => containsOf(v) !== null)) return t("rules.mf.noText");
     return !has("matchOutside") && values.some((v) => "outside" in v) ? t("rules.mf.noOutside") : "";
   };
   const condition = (x: RuleContent["conditions"][number]) => {

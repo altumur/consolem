@@ -4,6 +4,7 @@ import { createOperation } from "../../core/api/gen/contract";
 import type { Operation, OperationItemRequest, OperationRequest, Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useProblemText } from "../../core/i18n/useProblemText";
+import { useSystem } from "../../core/kinds/SystemProvider";
 import { nav } from "../../core/nav/nav";
 import { track } from "../../core/ops/queue";
 import { unallocId } from "../../core/units/group";
@@ -32,6 +33,7 @@ export function useServerMove() {
   const t = useT();
   const client = useQueryClient();
   const problemText = useProblemText();
+  const { feature } = useSystem();
   const part = async (servers: readonly Unit[], domainId: string | null, waitLink: boolean): Promise<Moved> => {
     const items = servers.map((s): OperationItemRequest => {
       if (domainId === null) return { uid: s.uid, move: null };
@@ -39,7 +41,8 @@ export function useServerMove() {
       return {
         uid: s.uid,
         move: domainId,
-        checkLicense: true,
+        // Незнакомое поле шага система отклонит: флаг — только по признаку
+        ...(feature("moveCheckLicense") && { checkLicense: true }),
         ...(waitLink && { waitLink }),
         ...(fingerprint && { params: { fingerprint } }),
       };
@@ -70,7 +73,8 @@ export function useServerMove() {
       return { ok: 0, reason, failed: new Map(servers.map((s) => [s.uid, reason])), waiting: 0 };
     }
   };
-  return async (servers: readonly Unit[], domainId: string | null, waitLink = false): Promise<Moved> => {
+  return async (servers: readonly Unit[], domainId: string | null, wait = false): Promise<Moved> => {
+    const waitLink = wait && feature("moveWaitLink");
     // Сервер без связи — своей операцией: «Отменить» отменяет только его
     const alone = waitLink ? servers.filter(isOffline) : [];
     const rest = servers.filter((s) => !alone.includes(s));
