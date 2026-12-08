@@ -38,7 +38,7 @@ import { STORAGE_CARDS } from "./storages/StoragePlace";
 const MECHANISM_TABS = new Set(["acc"]);
 
 // Папка и том: вкладок нет, есть содержимое
-const NO_TABS = ["core.folder/1", "vms.volume/1"];
+const NO_TABS = ["core.folder/1", "vms.volume/1", "vms.detector/1", "vms.subdetector/1"];
 
 /** Открытый объект: путь, вкладки, карточка, «Показать план». */
 export function UnitPage({ uid }: { uid: string }) {

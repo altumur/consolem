@@ -6,6 +6,7 @@ import { useT } from "../../../core/i18n/I18n";
 import { Switch } from "../../../form/Field";
 import type { FieldSchema } from "../../../form/schema";
 import { UnitField } from "../../../form/SchemaFields";
+import { asPort, portKey, portOf, usePorts } from "./usePorts";
 
 /** Поля раздела «Поворотное устройство». */
 export function PtzDeviceFields({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
@@ -15,19 +16,21 @@ export function PtzDeviceFields({ unit, schema }: { unit: Unit; schema: FieldSch
   const get = (name: string) => shown(unit, draft, ["properties", name]);
   const on = get("ptzEnabled") !== false;
   const byPort = get("ptzSource") === "port";
-  const port = schema.properties?.["ptzPort"];
-  const field = (path: string[], own: FieldSchema | undefined, parent: FieldSchema, label?: string) =>
-    own && (
-      <UnitField
-        key={path.join()}
-        unit={unit}
-        parent={parent}
-        path={["properties", ...path]}
-        schema={own}
-        locked={false}
-        label={label}
-      />
-    );
+  const set = (name: string, value: unknown) => editUnit(unit, ["properties", name], value);
+  const text = (name: string) => {
+    const v = get(name);
+    return typeof v === "string" ? v : "";
+  };
+  const chosen = asPort(get("ptzPort"));
+  const ports = usePorts(schema, chosen);
+  const protocol = text("ptzProtocol");
+  const known = (schema.properties?.["ptzProtocol"]?.examples ?? []).map(String);
+  const protocols = protocol && !known.includes(protocol) ? [...known, protocol] : known;
+  const setPort = (key: string) => {
+    set("ptzPort", portOf(key) ?? (unit.properties["ptzPort"] === undefined ? undefined : null));
+    // Умолчания у протокола нет, а без него устройство на линии не ответит
+    if (key && !protocol && known[0]) set("ptzProtocol", known[0]);
+  };
   const sources = [
     ...(unit.properties["ptz"] === true ? [{ value: "self", label: t("cam.ptz.self"), on: !byPort }] : []),
     { value: "port", label: t("cam.ptz.byPort"), on: byPort },
@@ -54,13 +57,36 @@ export function PtzDeviceFields({ unit, schema }: { unit: Unit; schema: FieldSch
           ))}
         </div>
       </div>
-      {byPort && port && (
+      {byPort && schema.properties?.["ptzPort"] && (
         <>
           <div className="g ptz-g">
-            {field(["ptzPort", "unitId"], port.properties?.["unitId"], port, t("cam.ptz.portOwner"))}
-            {field(["ptzPort", "port"], port.properties?.["port"], port, t("cam.ptz.port"))}
-            {field(["ptzProtocol"], schema.properties?.["ptzProtocol"], schema)}
-            {field(["ptzAddress"], schema.properties?.["ptzAddress"], schema)}
+            <div>
+              <label htmlFor={`${id}p`}>{t("cam.ptz.port")}</label>
+              <select id={`${id}p`} value={portKey(chosen)} onChange={(e) => setPort(e.target.value)}>
+                <option value="">{t("cam.ptz.pickPort")}</option>
+                {ports.map((p) => (
+                  <option key={p.key} value={p.key}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor={`${id}r`}>{t("cam.ptz.protocol")}</label>
+              <select id={`${id}r`} value={protocol} onChange={(e) => set("ptzProtocol", e.target.value)}>
+                {!protocol && <option value="">{t("cam.ptz.pickProtocol")}</option>}
+                {protocols.map((p) => (
+                  <option key={p}>{p}</option>
+                ))}
+              </select>
+            </div>
+            <UnitField
+              unit={unit}
+              parent={schema}
+              path={["properties", "ptzAddress"]}
+              schema={schema.properties["ptzAddress"] ?? {}}
+              locked={false}
+            />
           </div>
           <small className="sub cs-hint">{t("cam.ptz.addressHint")}</small>
         </>

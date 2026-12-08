@@ -21,6 +21,7 @@ export interface FieldSchema {
   minimum?: number;
   maximum?: number;
   maxLength?: number;
+  minItems?: number;
   maxItems?: number;
   readOnly?: boolean;
   writeOnly?: boolean;

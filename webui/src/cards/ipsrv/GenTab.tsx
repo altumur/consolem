@@ -14,10 +14,13 @@ import { useSchemaSections } from "../../form/schemaSections";
 import { useDrafts } from "../../core/draft/drafts";
 import { FoldersSection } from "../../tree/FoldersSection";
 import { Connection } from "./Connection";
+import { keepReplacement } from "./replacement";
 import { ModeLine } from "./ModeLine";
 import type { Parts, TabProps } from "./parts";
 import { useIoUnits } from "./useIoUnits";
 import { useStorageSize } from "./useStorageSize";
+
+const isNumber = (v: unknown): v is string => typeof v === "string" && /^\d+$/.test(v);
 
 /** «Подключение». */
 export function GenTab({ unit, schema, parts }: TabProps) {
@@ -25,16 +28,18 @@ export function GenTab({ unit, schema, parts }: TabProps) {
   const system = useSystem();
   const params = (n: number) => t("sections.params", { n });
   // Регистратор собран из устройства: своей записи у него нет
+  const { short } = unit.properties;
   const derived = unit.status?.observed?.["derived"] === true;
   const ident = pick(schema, ["name", "short", "identifier", "subtype"]).map(([name, p]): Entry => [
     name,
-    name === "name" ? p : { ...p, readOnly: true },
+    // Номер не задан — номером служит числовое короткое имя
+    name === "name" ? p : { ...p, readOnly: true, ...(name === "identifier" && isNumber(short) && { default: short }) },
   ]);
   // Адрес и порт — одна строка
   const conn = pick(schema, ["vendor", "model", "ip", "login", "password", "mac"]);
   const hasModelName = unit.properties["modelDisplayName"] !== undefined;
   const geo = pick(schema, ["lat", "lon", "azimuth"]);
-  const driver = useSchemaSections(unit, schema, "tab.ipsrv.gen");
+  const driver = useSchemaSections(unit, schema, "tab.ipsrv.gen", { rest: true });
   const { cameras, channels } = parts;
   const sum = [
     cameras.length > 0 && t("ips.sum.cameras", { n: cameras.length }),
@@ -50,15 +55,16 @@ export function GenTab({ unit, schema, parts }: TabProps) {
         <>
           <EnabledLine unit={unit} />
           {derived && <p className="sub">{t("ips.derived")}</p>}
-          <FieldsBody
-            unit={unit}
-            schema={schema}
-            fields={ident}
-            editing={editing}
-            labels={{ identifier: "ID", subtype: t("ips.subtype") }}
-            plain
-            top={10}
-          />
+          <div style={{ marginBlockStart: 10 }}>
+            <FieldsBody
+              unit={unit}
+              schema={schema}
+              fields={ident}
+              editing={editing}
+              labels={{ identifier: "ID", subtype: t("ips.subtype") }}
+              plain
+            />
+          </div>
         </>
       ),
     },
@@ -67,6 +73,7 @@ export function GenTab({ unit, schema, parts }: TabProps) {
       title: t("cam.conn"),
       sum: params(conn.length + (hasModelName ? 1 : 0)),
       edits: derived ? [] : pathsOf(pick(schema, ["login", "password"])),
+      keep: () => keepReplacement(unit),
       body: (editing) => <Connection unit={unit} schema={schema} editing={editing} />,
     },
   ];
@@ -84,7 +91,7 @@ export function GenTab({ unit, schema, parts }: TabProps) {
     sum: sum.filter(Boolean).join(", "),
     body: <PartTiles unit={unit} parts={parts} />,
   });
-  if (inFolders(system, unit.kind))
+  if (!derived && inFolders(system, unit.kind))
     items.push({
       id: "folders",
       title: t("cam.folders"),
@@ -134,7 +141,7 @@ function PartTiles({ unit, parts }: { unit: Unit; parts: Parts }) {
     ),
     inputs.length + outputs.length > 0 && (
       <Tile key="io" unit={unit} tab="chan" label={t("ips.part.io")}>
-        {inputs.length} · {outputs.length}
+        {`${inputs.length} · ${outputs.length}`}
       </Tile>
     ),
     audio.length > 0 && (

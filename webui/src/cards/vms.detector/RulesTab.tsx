@@ -1,14 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import type { Rule, Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
 import { pagePlace } from "../../core/nav/rulesPage";
 import { rulesQuery } from "../../core/rules";
+import { AddToRule } from "../../form/rules/AddToRule";
 import { ruleState } from "../../form/rules/ruleState";
 import { usesOf, type Use } from "../../form/rules/uses";
 import { useUseText } from "../../form/rules/useUseText";
 import { usePlaces } from "../../form/storage/useRulesOf";
+import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { Icon } from "../../ui/Icon";
 
@@ -44,6 +47,9 @@ export function RulesTab({ unit, camera, list }: Props) {
   const t = useT();
   const { can } = useSystem();
   const go = useNav((s) => s.go);
+  const [adding, setAdding] = useState(false);
+  const { data: rules } = useQuery({ ...rulesQuery, enabled: can("listRules") });
+  const places = usePlaces(camera ?? unit);
   const words = useUseText(
     camera ?? unit,
     list.map(({ rule }) => rule),
@@ -70,7 +76,7 @@ export function RulesTab({ unit, camera, list }: Props) {
                   >
                     {rule.name}
                   </button>{" "}
-                  — <small>{uses.map((u) => words(u, rule)).join("; ")}</small>
+                  — <small>{[...new Set(uses.map((u) => words(u, rule)))].join("; ")}</small>
                 </li>
               );
             })}
@@ -78,10 +84,36 @@ export function RulesTab({ unit, camera, list }: Props) {
         ) : (
           <p className="sub">{t("det.rules.none")}</p>
         )}
-        {!list.length && can("createRule") && (
-          <button type="button" className="lk lk-act" onClick={create}>
-            {t("cam.rules.byEvent")}
-          </button>
+        {camera ? (
+          <div className="ra-acts">
+            {can("createRule") && (
+              <Button small onClick={create}>
+                <Icon name="plus" />
+                {t("cam.rules.create")}
+              </Button>
+            )}
+            {can("putRule") && (
+              <Button small onClick={() => setAdding(true)}>
+                {t("cam.rules.add")}
+              </Button>
+            )}
+          </div>
+        ) : (
+          !list.length &&
+          can("createRule") && (
+            <button type="button" className="lk lk-act" onClick={create}>
+              {t("cam.rules.byEvent")}
+            </button>
+          )
+        )}
+        {adding && camera && (
+          <AddToRule
+            unit={camera}
+            rules={rules ?? []}
+            places={places}
+            onCreate={create}
+            onClose={() => setAdding(false)}
+          />
         )}
       </Card>
     </section>

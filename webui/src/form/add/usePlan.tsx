@@ -1,7 +1,7 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { createAction } from "../../core/api/action";
-import { createOperation, createUnits, listUnits } from "../../core/api/gen/contract";
+import { createOperation, createUnits } from "../../core/api/gen/contract";
 import type {
   Operation,
   OperationRequest,
@@ -15,20 +15,18 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import { unitsByIds } from "../../core/units/lists";
 import { track } from "../../core/ops/queue";
 import { Button } from "../../ui/Button";
-import { Confirm } from "../../ui/Confirm";
 import { toast } from "../../ui/toasts";
-import { plainAddress } from "./device";
-import { addressOf, planIssues, type Issue } from "./issues";
+import { modelLimits } from "./ModelWarn";
+import { PlanQuestion } from "./PlanQuestion";
 import { closeAdd, editAdd, settle, useAdd, type PlanRow } from "./store";
 import { toUnit } from "./toUnit";
-import { useFacts } from "./useFacts";
+import { usePlanIssues } from "./usePlanIssues";
 
 // Действие — одно на консоль: повтор после обрыва уходит с прежним ключом и после закрытия окна
 const create = createAction<UnitsCreateRequest & { rules: boolean }, UnitsCreateResult>(({ rules, ...body }) =>
   createUnits(body, rules ? { autoRules: true } : undefined),
 );
 const startMove = createAction<OperationRequest, Operation>((body) => createOperation(body));
-const CHECKED = 100;
 
 /** План: ошибки строк, «Добавить», «Повторить неудачные». */
 export function usePlan() {
@@ -36,23 +34,17 @@ export function usePlan() {
   const client = useQueryClient();
   const system = useSystem();
   const problemText = useProblemText();
-  const rows = useAdd((s) => s.rows);
-  const links = useAdd((s) => s.links);
-  const added = useAdd((s) => s.added);
-  const facts = useFacts(useAdd((s) => s.domainId));
-  const taken = useTaken(rows);
-  const issues = planIssues(system, rows, {
-    offline: facts.offline,
-    schedules: new Set(facts.schedules.map((s) => s.id)),
-    taken,
-  });
+  const { rows, links, added } = useAdd((s) => s);
+  const issues = usePlanIssues();
   const [busy, setBusy] = useState(false);
-  const [asked, setAsked] = useState<readonly PlanRow[] | null>(null);
+  const [asked, setAsked] = useState<{ rows: readonly PlanRow[]; bad: readonly PlanRow[]; retry: boolean } | null>(
+    null,
+  );
   const isBad = (r: PlanRow) => issues.get(r.id)?.some((i) => i.bad) ?? false;
   const failed = rows.filter((r) => r.failed);
   const waiting = rows.filter((r) => !r.failed);
-  const good = waiting.filter((r) => !isBad(r));
-  const bad = waiting.length - good.length;
+  const good = waiting.filter((r) => !isBad(r)).length;
+  const bad = waiting.length - good;
 
   const names = {
     channel: (n: number) => t("add.channel", { n }),
@@ -61,7 +53,7 @@ export function usePlan() {
   };
   const send = async (list: readonly PlanRow[]) => {
     const result = await create({
-      items: list.map((r) => toUnit(system, r.device, r, names)),
+      items: list.map((r) => toUnit(system, { ...r.device, folder: r.device.folder || (r.folderId ?? "") }, r, names)),
       rules: system.feature("autoRules"),
     }).catch((e: unknown) => {
       // Ответ был — отказ всему запросу; не было — план прежний, повтор безопасен
@@ -72,11 +64,13 @@ export function usePlan() {
     const idOf = (index: number) => list[index]?.id ?? "";
     settle(
       new Map(
-        result.done.flatMap(({ index, units: [u] }) =>
-          u ? [[idOf(index), { uid: u.uid, name: u.name }] as const] : [],
-        ),
+        result.done.flatMap(({ index, units: [u] }) => {
+          const d = list[index]?.device;
+          return u ? [[idOf(index), { uid: u.uid, name: u.name, address: d?.ip || d?.rtsp || "" }] as const] : [];
+        }),
       ),
       new Map(result.failed.map(({ index, code, field }) => [idOf(index), { code, ...(field && { field }) }])),
+      result.done.flatMap((d) => d.rules ?? []).filter((r) => r.change === "created"),
     );
     const [ok, no] = [result.done.length, result.failed.length];
     toast(no ? t("add.donePart", { ok, no }) : t("add.done", { n: ok }));
@@ -101,10 +95,10 @@ export function usePlan() {
     const { ok } = await track(t("add.system.op"), operation, new Map(links.map((l) => [l.uid, l.name])));
     toast(t("add.system.done", { n: ok }));
   };
-  const run = async (list: readonly PlanRow[]) => {
+  const run = async (list: readonly PlanRow[], retry: boolean) => {
     setBusy(true);
     try {
-      if (links.length) await place();
+      if (links.length && !retry) await place();
       if (list.length) await send(list);
     } catch (e) {
       toast(problemText(e));
@@ -113,16 +107,24 @@ export function usePlan() {
       for (const key of ["tree", "units", "unit", "add", "rules"]) void client.invalidateQueries({ queryKey: [key] });
     }
   };
-  const apply = (list: readonly PlanRow[]) => {
-    const doubt = list.some((r) => issues.get(r.id)?.length) || (bad > 0 && list === good);
-    if (doubt && list.length) setAsked(list);
-    else void run(list);
+  const apply = (retry: boolean) => {
+    const pool = retry ? failed : waiting;
+    const fine = pool.filter((r) => !isBad(r));
+    const wrong = pool.filter(isBad);
+    if (retry && !fine.length) {
+      toast(t("add.fixRows"));
+      return;
+    }
+    const doubt = wrong.length || fine.some((r) => issues.get(r.id)?.length || modelLimits(system, r.device));
+    if (doubt && fine.length) setAsked({ rows: fine, bad: wrong, retry });
+    else void run(fine, retry);
   };
-  const n = good.length + links.length;
+  const n = good + links.length;
+  const why = busy ? "add.busyPlan" : !rows.length && !links.length ? "add.emptyPlan" : !n ? "add.nothingReady" : null;
   return {
     issues,
     busy,
-    note: bad && good.length ? t("add.badLeft", { n: bad }) : "",
+    note: bad ? t("add.badLeft", { n: bad }) : "",
     actions:
       added.length && !rows.length && !links.length ? (
         <Button primary onClick={closeAdd}>
@@ -131,81 +133,22 @@ export function usePlan() {
       ) : (
         <>
           {failed.length > 0 && (
-            <Button busy={busy} onClick={() => apply(failed.filter((r) => !isBad(r)))}>
+            <Button busy={busy} onClick={() => apply(true)}>
               {t("add.retry", { n: failed.length })}
             </Button>
           )}
-          <Button
-            primary
-            busy={busy}
-            disabled={!n}
-            title={n ? undefined : t("add.nothingReady")}
-            onClick={() => apply(good)}
-          >
-            {good.length ? t("add.apply", { n }) : t("add.applyLinks")}
+          <Button primary busy={busy} disabled={!n} title={why ? t(why) : undefined} onClick={() => apply(false)}>
+            {t("add.apply", { n })}
           </Button>
         </>
       ),
     question: asked && (
-      <Confirm
-        title={t("add.ask")}
-        action={t("add.askGo", { n: asked.length })}
-        onConfirm={() => void run(asked)}
+      <PlanQuestion
+        {...asked}
+        issues={issues}
+        onConfirm={() => void run(asked.rows, asked.retry)}
         onClose={() => setAsked(null)}
-      >
-        <Doubts rows={asked} issues={issues} bad={asked.some((r) => r.failed) ? 0 : bad} />
-      </Confirm>
+      />
     ),
   };
-}
-
-/** Что не так с планом — по причинам. */
-function Doubts({
-  rows,
-  issues,
-  bad,
-}: {
-  rows: readonly PlanRow[];
-  issues: ReadonlyMap<string, readonly Issue[]>;
-  bad: number;
-}) {
-  const t = useT();
-  const found = rows.flatMap((r) => issues.get(r.id) ?? []);
-  const keys = [...new Set(found.map((i) => i.key))];
-  return (
-    <>
-      <p>{t("add.askAbout", { n: rows.length })}</p>
-      <ul>
-        {keys.map((key) => (
-          <li key={key}>{t("add.askWarn", { what: t(key), n: found.filter((i) => i.key === key).length })}</li>
-        ))}
-      </ul>
-      {bad > 0 && <p>{t("add.askBad", { n: bad })}</p>}
-    </>
-  );
-}
-
-/** Какие адреса плана уже заняты. Длинный план не проверяем: на каждый адрес — запрос. */
-function useTaken(rows: readonly PlanRow[]): ReadonlySet<string> {
-  const system = useSystem();
-  const open = useAdd((s) => s.step === "plan");
-  const domainId = useAdd((s) => s.domainId);
-  const ips = [
-    ...new Set(
-      rows.flatMap(({ device: d, domainId: at }) =>
-        at === domainId && d.ip && plainAddress(system, d) ? [d.ip.trim()] : [],
-      ),
-    ),
-  ].slice(0, CHECKED);
-  const { data } = useQuery({
-    queryKey: ["add", "taken", domainId, ips],
-    enabled: open && ips.length > 0,
-    placeholderData: (was) => was,
-    queryFn: async () => {
-      const pages = await Promise.all(ips.map((q) => listUnits({ q, domainId, limit: 20, fields: "ip,port" })));
-      return pages.flatMap((p) => p.items.map(({ properties: { ip, port } }) => ({ ip, port })));
-    },
-  });
-  const busy = new Set(data?.map(({ ip, port }) => `${String(ip)}:${Number(port ?? 80)}`));
-  return new Set(rows.map((r) => addressOf(r.device)).filter((a) => busy.has(a)));
 }

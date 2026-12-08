@@ -123,7 +123,7 @@
       {
         "ru": "Рисовать можно сразу: форма уже выбрана. Детектору линии — линия.",
         "en": "You can draw at once: the shape is already selected. A line for the line detector.",
-        "at": "dialog > css:.dw-stage",
+        "at": "dialog > css:.zone-svg",
         "do": "draw",
         "text": "0.2,0.7 0.8,0.5"
       },

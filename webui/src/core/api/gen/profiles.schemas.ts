@@ -676,7 +676,7 @@ export interface VmsCamera1Status {
 }
 
 /**
- * С 0.12.0. Вид детектора вне перечня `detectorKind`; действует только при `detectorKind: other`. С 0.17.0: `meta` — мета-детектор, `faceVA`, `faceVL`, `faceTV` — детекторы лиц из пакетов распознавания лиц; `faceTV` — старый DetectorPack, с 3.11.1 его заменил детектор лиц VA. С 0.30.0 (версия профиля 1.1): несовместимые на одном сервере значения — расширение `x-conflicts {значение: [значения]}` у этого свойства в схеме вида; связь двусторонняя, достаточно строки у одного из значений. Клиент, который не знает `x-conflicts`, его пропускает. Прежнее место — `reference.analyticsConflicts` — снято в 0.32.0: несовместимые значения есть только в `x-conflicts` у `analyticsKind`. С 0.40.0: серверные семейства Axxon One — neuralCounter, pose, ppe, fight, fireSmoke, audio, queue, waterLevel, barcode, heatmap, sceneChange, unattendedMoney, floatingObjects, operatorControl. Какие события камеры поднимает детектор этого вида сверх other — расширение `x-events {значение: [коды событий камеры]}` у этого свойства; значения нет в x-events — только other. operatorControl принимает поддетекторы dwell, enter, line (vms.subdetector/1). С профиля 1.7: humanTracker — трекер людей (в Axxon One — Human tracker VL): ведёт только людей и принимает поддетекторы (vms.subdetector/1 1.3); событий сверх other не поднимает. С профиля 1.8: visitorsCounter — счётчик посетителей (секторы zone и zoneTo, события visitor.in, visitor.out, indoor.over) С профиля 1.10 x-events у neural, meta, faceTV, faceVA, faceVL, pose, ppe, audio получили события из каталога Axxon One.
+ * С 0.12.0. Вид детектора вне перечня `detectorKind`; действует только при `detectorKind: other`. С 0.17.0: `meta` — мета-детектор, `faceVA`, `faceVL`, `faceTV` — детекторы лиц из пакетов распознавания лиц; `faceTV` — старый DetectorPack, с 3.11.1 его заменил детектор лиц VA. С 0.30.0 (версия профиля 1.1): несовместимые на одном сервере значения — расширение `x-conflicts {значение: [значения]}` у этого свойства в схеме вида; связь двусторонняя, достаточно строки у одного из значений. Клиент, который не знает `x-conflicts`, его пропускает. Прежнее место — `reference.analyticsConflicts` — снято в 0.32.0: несовместимые значения есть только в `x-conflicts` у `analyticsKind`. С 0.40.0: серверные семейства Axxon One — neuralCounter, pose, ppe, fight, fireSmoke, audio, queue, waterLevel, barcode, heatmap, sceneChange, unattendedMoney, floatingObjects, operatorControl. Какие события камеры поднимает детектор этого вида сверх other — расширение `x-events {значение: [коды событий камеры]}` у этого свойства; значения нет в x-events — только other. operatorControl принимает поддетекторы dwell, enter, line (vms.subdetector/1). С профиля 1.7: humanTracker — трекер людей (в Axxon One — Human tracker VL): ведёт только людей и принимает поддетекторы (vms.subdetector/1 1.3); событий сверх other не поднимает. С профиля 1.8: visitorsCounter — счётчик посетителей (секторы zone и zoneTo, события visitor.in, visitor.out, indoor.over) С профиля 1.10 x-events у neural, meta, faceTV, faceVA, faceVL, pose, ppe, audio получили события из каталога Axxon One. С профиля 1.15: peopleCounter — счётчик людей (прямоугольник с секторами peopleZone, события visitor.in, visitor.out).
  */
 export type VmsDetector1PropertiesAnalyticsKind = typeof VmsDetector1PropertiesAnalyticsKind[keyof typeof VmsDetector1PropertiesAnalyticsKind];
 
@@ -704,6 +704,7 @@ export const VmsDetector1PropertiesAnalyticsKind = {
   operatorControl: 'operatorControl',
   humanTracker: 'humanTracker',
   visitorsCounter: 'visitorsCounter',
+  peopleCounter: 'peopleCounter',
 } as const;
 
 /**
@@ -1098,6 +1099,86 @@ export const VmsDetector1PropertiesMaskPartsItem = {
 } as const;
 
 /**
+ * «Прямоугольник и сектора»: Счётчик людей (analyticsKind: peopleCounter), в Axxon One — прямоугольник с секторами (SectoredRectangle): rect — два противоположных угла прямоугольника [x, y] в долях кадра; entryDeg — два луча из центра прямоугольника, углы в градусах от направления вверх (−Y) по часовой стрелке (к +X), от 0 до 359. Сектор «Вход» — от первого луча до второго по часовой стрелке (событие visitor.in), остальные направления — «Выход» (visitor.out). У другого семейства — 422 VALIDATION_FAILED, field /properties/peopleZone, params.reason: notPeopleCounter; прямоугольник нулевой ширины или высоты — params.reason: emptyRect; равные лучи — field /properties/peopleZone/entryDeg, params.reason: sameRays. Нет поля — прямоугольника нет, детектор не считает
+ */
+export type VmsDetector1PropertiesPeopleZone = {
+  /**
+     * @minItems 2
+     * @maxItems 2
+     * @items.minItems 2
+     * @items.maxItems 2
+     * @items.items.minimum 0
+     * @items.items.maximum 1
+     */
+  rect: number[][];
+  /**
+     * @minItems 2
+     * @maxItems 2
+     * @items.minimum 0
+     * @items.maximum 359
+     */
+  entryDeg: number[];
+};
+
+/**
+ * «Шкала и линии уровня воды»: Детектор уровня воды (analyticsKind: waterLevel), в Axxon One — Water level detector: scale — четыре угла мерной шкалы в кадре [x, y] в долях кадра; eventLine — верхняя линия (вода выше — событие water), warningLine — нижняя линия (вода выше — предупреждение); max и min — наибольшее и наименьшее значение шкалы (от −1000 до 1000, нет — 20 и 0); step — цена деления (от 0,001 до 1000, нет — 1); visibleMin и visibleMax — значения шкалы, которые видно в кадре при обычном уровне воды (нет — 0 и 1). У другого семейства — 422 VALIDATION_FAILED, field /properties/waterGauge, params.reason: notWater; min не меньше max — field /properties/waterGauge/min, params.reason: minAboveMax; visibleMin больше visibleMax — field /properties/waterGauge/visibleMin, params.reason: visibleAboveMax. Нет поля — шкалы нет, детектор не меряет
+ */
+export type VmsDetector1PropertiesWaterGauge = {
+  /**
+     * @minItems 4
+     * @maxItems 4
+     * @items.minItems 2
+     * @items.maxItems 2
+     * @items.items.minimum 0
+     * @items.items.maximum 1
+     */
+  scale: number[][];
+  /**
+     * @minItems 2
+     * @maxItems 2
+     * @items.minItems 2
+     * @items.maxItems 2
+     * @items.items.minimum 0
+     * @items.items.maximum 1
+     */
+  eventLine: number[][];
+  /**
+     * @minItems 2
+     * @maxItems 2
+     * @items.minItems 2
+     * @items.maxItems 2
+     * @items.items.minimum 0
+     * @items.items.maximum 1
+     */
+  warningLine: number[][];
+  /**
+     * @minimum -1000
+     * @maximum 1000
+     */
+  max?: number;
+  /**
+     * @minimum -1000
+     * @maximum 1000
+     */
+  min?: number;
+  /**
+     * @minimum 0.001
+     * @maximum 1000
+     */
+  step?: number;
+  /**
+     * @minimum -1000
+     * @maximum 1000
+     */
+  visibleMin?: number;
+  /**
+     * @minimum -1000
+     * @maximum 1000
+     */
+  visibleMax?: number;
+};
+
+/**
  * Детектор: vms.detector/1
  */
 export interface VmsDetector1Properties {
@@ -1121,7 +1202,7 @@ export interface VmsDetector1Properties {
      * @maximum 100
      */
   analysisFps?: number;
-  /** С 0.12.0. Вид детектора вне перечня `detectorKind`; действует только при `detectorKind: other`. С 0.17.0: `meta` — мета-детектор, `faceVA`, `faceVL`, `faceTV` — детекторы лиц из пакетов распознавания лиц; `faceTV` — старый DetectorPack, с 3.11.1 его заменил детектор лиц VA. С 0.30.0 (версия профиля 1.1): несовместимые на одном сервере значения — расширение `x-conflicts {значение: [значения]}` у этого свойства в схеме вида; связь двусторонняя, достаточно строки у одного из значений. Клиент, который не знает `x-conflicts`, его пропускает. Прежнее место — `reference.analyticsConflicts` — снято в 0.32.0: несовместимые значения есть только в `x-conflicts` у `analyticsKind`. С 0.40.0: серверные семейства Axxon One — neuralCounter, pose, ppe, fight, fireSmoke, audio, queue, waterLevel, barcode, heatmap, sceneChange, unattendedMoney, floatingObjects, operatorControl. Какие события камеры поднимает детектор этого вида сверх other — расширение `x-events {значение: [коды событий камеры]}` у этого свойства; значения нет в x-events — только other. operatorControl принимает поддетекторы dwell, enter, line (vms.subdetector/1). С профиля 1.7: humanTracker — трекер людей (в Axxon One — Human tracker VL): ведёт только людей и принимает поддетекторы (vms.subdetector/1 1.3); событий сверх other не поднимает. С профиля 1.8: visitorsCounter — счётчик посетителей (секторы zone и zoneTo, события visitor.in, visitor.out, indoor.over) С профиля 1.10 x-events у neural, meta, faceTV, faceVA, faceVL, pose, ppe, audio получили события из каталога Axxon One. */
+  /** С 0.12.0. Вид детектора вне перечня `detectorKind`; действует только при `detectorKind: other`. С 0.17.0: `meta` — мета-детектор, `faceVA`, `faceVL`, `faceTV` — детекторы лиц из пакетов распознавания лиц; `faceTV` — старый DetectorPack, с 3.11.1 его заменил детектор лиц VA. С 0.30.0 (версия профиля 1.1): несовместимые на одном сервере значения — расширение `x-conflicts {значение: [значения]}` у этого свойства в схеме вида; связь двусторонняя, достаточно строки у одного из значений. Клиент, который не знает `x-conflicts`, его пропускает. Прежнее место — `reference.analyticsConflicts` — снято в 0.32.0: несовместимые значения есть только в `x-conflicts` у `analyticsKind`. С 0.40.0: серверные семейства Axxon One — neuralCounter, pose, ppe, fight, fireSmoke, audio, queue, waterLevel, barcode, heatmap, sceneChange, unattendedMoney, floatingObjects, operatorControl. Какие события камеры поднимает детектор этого вида сверх other — расширение `x-events {значение: [коды событий камеры]}` у этого свойства; значения нет в x-events — только other. operatorControl принимает поддетекторы dwell, enter, line (vms.subdetector/1). С профиля 1.7: humanTracker — трекер людей (в Axxon One — Human tracker VL): ведёт только людей и принимает поддетекторы (vms.subdetector/1 1.3); событий сверх other не поднимает. С профиля 1.8: visitorsCounter — счётчик посетителей (секторы zone и zoneTo, события visitor.in, visitor.out, indoor.over) С профиля 1.10 x-events у neural, meta, faceTV, faceVA, faceVL, pose, ppe, audio получили события из каталога Axxon One. С профиля 1.15: peopleCounter — счётчик людей (прямоугольник с секторами peopleZone, события visitor.in, visitor.out). */
   analyticsKind?: VmsDetector1PropertiesAnalyticsKind;
   /** Детектор работает на камере. Заводит оператор, потока на сервер не требует */
   builtin?: boolean;
@@ -1346,6 +1427,10 @@ export interface VmsDetector1Properties {
      * @nullable
      */
   externalRecognizer?: string | null;
+  /** «Прямоугольник и сектора»: Счётчик людей (analyticsKind: peopleCounter), в Axxon One — прямоугольник с секторами (SectoredRectangle): rect — два противоположных угла прямоугольника [x, y] в долях кадра; entryDeg — два луча из центра прямоугольника, углы в градусах от направления вверх (−Y) по часовой стрелке (к +X), от 0 до 359. Сектор «Вход» — от первого луча до второго по часовой стрелке (событие visitor.in), остальные направления — «Выход» (visitor.out). У другого семейства — 422 VALIDATION_FAILED, field /properties/peopleZone, params.reason: notPeopleCounter; прямоугольник нулевой ширины или высоты — params.reason: emptyRect; равные лучи — field /properties/peopleZone/entryDeg, params.reason: sameRays. Нет поля — прямоугольника нет, детектор не считает */
+  peopleZone?: VmsDetector1PropertiesPeopleZone;
+  /** «Шкала и линии уровня воды»: Детектор уровня воды (analyticsKind: waterLevel), в Axxon One — Water level detector: scale — четыре угла мерной шкалы в кадре [x, y] в долях кадра; eventLine — верхняя линия (вода выше — событие water), warningLine — нижняя линия (вода выше — предупреждение); max и min — наибольшее и наименьшее значение шкалы (от −1000 до 1000, нет — 20 и 0); step — цена деления (от 0,001 до 1000, нет — 1); visibleMin и visibleMax — значения шкалы, которые видно в кадре при обычном уровне воды (нет — 0 и 1). У другого семейства — 422 VALIDATION_FAILED, field /properties/waterGauge, params.reason: notWater; min не меньше max — field /properties/waterGauge/min, params.reason: minAboveMax; visibleMin больше visibleMax — field /properties/waterGauge/visibleMin, params.reason: visibleAboveMax. Нет поля — шкалы нет, детектор не меряет */
+  waterGauge?: VmsDetector1PropertiesWaterGauge;
 }
 
 export interface VmsDetector1Status { [key: string]: unknown }
@@ -2620,9 +2705,9 @@ export interface VmsServer1Properties {
   readonly computeDevices?: readonly VmsServer1PropertiesComputeDevicesItem[];
   /** Шрифты, установленные на сервере. Надписи на кадре камер сервера (`overlayTexts`, `vms.camera/1`) и титры кассы (`overlayFont`, `vms.pos/1`) выбирают шрифт из этого списка. Только чтение. Нет поля — список неизвестен */
   readonly fonts?: readonly string[];
-  /** «Самодиагностика»: служба самодиагностики сервера включена. Нет поля — включена. Выключенная служба не выполняет действия правил `selfDiagRules`. Правка перезапускать сервер не требует. Пункт A34 */
+  /** «Самодиагностика»: служба самодиагностики сервера включена. Нет поля — включена. Выключенная служба не выполняет действия правил `selfDiagRules`. Правка перезапускать сервер не требует. Пункт A34. Система без службы самодиагностики поле в свой список (`GET /kinds` → `profiles[].properties`) не включает: тогда консоль не показывает переключатель и не считает службу включённой (замечание w2c, запрос 184500Z, п. 4) */
   selfDiag?: boolean;
-  /** «Правила самодиагностики»: [{id, name, when, action}] — название, условие срабатывания и действие службы; `action` null — правило только предупреждает. Правила встроены в службу, только чтение. Нет поля — список неизвестен */
+  /** «Правила самодиагностики»: [{id, name, when, action}] — название, условие срабатывания и действие службы; `action` null — правило только предупреждает. Правила встроены в службу, только чтение. Нет поля — список неизвестен. Тексты `name`, `when`, `action` сервер отдаёт на языке пользователя (`Accept-Language`, запасной язык — свой), консоль показывает их как есть (запрос 184500Z, п. 4) */
   readonly selfDiagRules?: readonly VmsServer1PropertiesSelfDiagRulesItem[];
 }
 

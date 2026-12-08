@@ -123,7 +123,7 @@ function Window({ draft, kind, onDrop }: { draft: WizardDraft; kind: UnitKind; o
     what: choice !== null && (!draft.camera || fit.length > 0),
     cams: fit.length > 0,
     setup: true,
-    rule: true,
+    rule: draft.rule.mode !== "custom" || !!draft.rule.own?.steps.length,
     end: true,
   };
   const step = usable.includes(draft.step) ? draft.step : "end";
@@ -139,6 +139,13 @@ function Window({ draft, kind, onDrop }: { draft: WizardDraft; kind: UnitKind; o
           .filter(Boolean)
           .join(" · ")
       : t("det.wz.sum.cams");
+  const { mode, pick } = draft.rule;
+  const withRule =
+    !fit.length || ruleOff || mode === "none"
+      ? ""
+      : mode === "add"
+        ? pick && t("det.wz.andAdd")
+        : t("det.wz.andRules", { n: events.length });
   return (
     <WizardWindow
       title={draft.camera ? t("det.wz.titleOne", { name: draft.camera.name }) : t("det.wz.title")}
@@ -151,7 +158,7 @@ function Window({ draft, kind, onDrop }: { draft: WizardDraft; kind: UnitKind; o
       current={step}
       onStep={(id) => go(steps.find((s) => s === id))}
       note={t("det.wz.saved")}
-      className={WIDTH[step]}
+      className={step === "rule" && draft.rule.detailed ? "dc-w-rule-adv" : WIDTH[step]}
       closeLabel={t("det.wz.close")}
       onClose={closeWizard}
       foot={
@@ -166,7 +173,7 @@ function Window({ draft, kind, onDrop }: { draft: WizardDraft; kind: UnitKind; o
             </Button>
           ) : (
             <Button primary busy={busy} disabled={!fit.length || !plan.ready} onClick={() => void create(draft, plan)}>
-              {t("det.wz.create", { n: fit.length })}
+              {[t("det.wz.create", { n: fit.length }), withRule].filter(Boolean).join(" ")}
             </Button>
           )}
         </>

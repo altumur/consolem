@@ -42,7 +42,7 @@ export function toUnit(system: Kinds, d: Device, { serverId, domainId, candidate
     ...(d.folder && { folders: [d.folder] }),
     ...(candidateId && { candidateId }),
   };
-  const own = { ...connection(system, d), serverId };
+  const own = { ...connection(system, d), serverId: serverId || undefined };
   if (inputs || channels > 1 || d.kind === HUB) {
     const properties = {
       ...own,

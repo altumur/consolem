@@ -53,7 +53,7 @@ export function Conditions({ settings }: { settings: Settings }) {
           min={min}
           max={max}
           disabled={locked}
-          value={num(values["sensitivity"], Math.round((min + max) / 2))}
+          value={num(values["sensitivity"], Math.floor((min + max) / 2))}
           onChange={(v) => set("sensitivity", v)}
         />
       ),
@@ -97,16 +97,17 @@ export function Conditions({ settings }: { settings: Settings }) {
 }
 
 interface DirectionProps {
+  help?: string;
   value: unknown;
   disabled: boolean;
   onChange: (value: string) => void;
 }
-export function Direction({ value, disabled, onChange }: DirectionProps) {
+export function Direction({ value, help, disabled, onChange }: DirectionProps) {
   const t = useT();
   return (
     <SegRow
       label={t("det.direction")}
-      help={t("det.direction.help")}
+      help={help ?? t("det.direction.help")}
       disabled={disabled}
       value={value === "ab" || value === "ba" ? value : "both"}
       options={[

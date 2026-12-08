@@ -55,9 +55,10 @@ export function Preview({ pos, lines }: { pos: Pos; lines: readonly string[] }) 
           </span>
         ))}
         {overlays.length < (field?.maxItems ?? 16) && (
-          <div className="pos-cam-add" role="group" aria-label={t("pos.addCamera")}>
+          <div role="group" aria-label={t("pos.addCamera")}>
             <RefField
               id={id}
+              className="pos-cam-add"
               schema={{ "x-ref": { implements: ["vms.camera/1"], scope: "domain" } }}
               value={[]}
               multiple={false}

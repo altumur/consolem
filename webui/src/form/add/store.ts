@@ -14,15 +14,20 @@ export interface PlanRow {
   serverId: string;
   domainId: string;
   candidateId?: string;
+  /** Папка, если своей у устройства нет */
+  folderId?: string;
   /** Отказ сервера */
   failed?: { code: string; field?: string };
 }
 interface Added {
   uid: string;
   name: string;
+  address?: string;
 }
 interface State {
   open: boolean;
+  /** Только что закрыли: строка внизу моргает */
+  flash: boolean;
   step: "what" | "plan";
   tab: TabId;
   domainId: string;
@@ -31,16 +36,22 @@ interface State {
   /** Пусто — первый сервер со связью */
   server: string;
   config: Device["config"];
+  /** То же у найденных */
+  foundConfig: "current" | "default";
   template: string;
   send: boolean;
   rows: readonly PlanRow[];
   /** Заведённое раньше, что кладут в папку */
-  links: readonly (Added & { folder: string })[];
+  links: readonly (Added & { kind: string; folder: string })[];
   added: readonly Added[];
+  /** Правила, которые сервер создал добавленному */
+  rules: readonly { id: string; name: string }[];
+  /** Сколько добавили в последний раз; null — ещё не добавляли */
+  lastDone: number | null;
   /** Вкладка «По адресу»: что введено */
   hand: Partial<Device>;
   /** Вкладка «Из файла» */
-  file: { name: string; rows: readonly CsvRow[] } | null;
+  file: { name: string; rows: readonly CsvRow[]; n: number } | null;
   /** Вкладка «В сети»: правки найденного и отметки */
   edits: Readonly<Record<string, Partial<Device>>>;
   marked: ReadonlySet<string>;
@@ -51,17 +62,21 @@ interface State {
 /** Мастер добавления устройств. План живёт, пока открыта вкладка: закрытое окно его не теряет. */
 export const wizard = createStore<State>(() => ({
   open: false,
+  flash: false,
   step: "what",
   tab: "net",
   domainId: "",
   folder: "",
   server: "",
   config: "current",
+  foundConfig: "current",
   template: "",
   send: false,
   rows: [],
   links: [],
   added: [],
+  rules: [],
+  lastDone: null,
   hand: {},
   file: null,
   edits: {},
@@ -72,6 +87,18 @@ export const useAdd = <T>(pick: (s: State) => T): T => useStore(wizard, pick);
 export const planSize = ({ rows, links }: Pick<State, "rows" | "links">) => rows.length + links.length;
 
 leaveGuards.add(() => planSize(wizard.getState()) > 0);
+
+/** Набранное, но не попавшее в план: каждое открытие начинает заново. */
+const FRESH = {
+  hand: {},
+  file: null,
+  edits: {},
+  marked: new Set<string>(),
+  config: "current",
+  foundConfig: "current",
+  template: "",
+  send: false,
+} as const;
 
 export interface Place {
   domainId: string;
@@ -87,15 +114,18 @@ export function openAddWizard({ domainId, serverId = "", folderId = "" }: Place)
     server: serverId,
     folder: folderId,
     added: [],
-    marked: new Set(),
+    ...FRESH,
   });
 }
 export const openPlan = () => wizard.setState({ open: true, step: "plan" });
 export const closeAdd = () => wizard.setState({ open: false, added: [] });
 export const editAdd = (change: Partial<State>) => wizard.setState(change);
-/** Закрыть и забыть план. */
-export const dropAdd = () =>
-  wizard.setState({ open: false, rows: [], links: [], added: [], hand: {}, file: null, edits: {}, marked: new Set() });
+/** Забыть план; ответ его вернёт. */
+export function clearPlan(): () => void {
+  const { rows, links } = wizard.getState();
+  wizard.setState({ rows: [], links: [] });
+  return () => wizard.setState({ rows, links });
+}
 
 /** Строки — в план. Тот же адрес дважды не берём; ответ — сколько взяли. */
 export function addRows(rows: readonly Omit<PlanRow, "id">[]): number {
@@ -127,19 +157,27 @@ export function editRows(ids: ReadonlySet<string>, change: (row: PlanRow) => Par
 }
 export const removeRow = (id: string) => wizard.setState(({ rows }) => ({ rows: rows.filter((r) => r.id !== id) }));
 
+/** Строка файла среди добавленного. */
+export const fileKey = (domainId: string, d: Device) => `${domainId}|${addressOf(d) || d.rtsp}`;
+
 /** Ответ сервера на план: добавленное ушло, отказы остались с причиной. */
 export function settle(
   added: ReadonlyMap<string, Added>,
   failed: ReadonlyMap<string, { code: string; field?: string }>,
+  rules: State["rules"] = [],
 ) {
-  wizard.setState(({ rows, done }) => ({
+  wizard.setState(({ rows, done, lastDone }) => ({
     added: [...added.values()],
+    rules,
+    // Повтор прибавляет к добавленному раньше
+    lastDone: added.size + (rows.some((r) => r.failed && (added.has(r.id) || failed.has(r.id))) ? (lastDone ?? 0) : 0),
     done: {
       ...done,
       ...Object.fromEntries(
         rows.flatMap((r) => {
           const unit = added.get(r.id);
-          return unit && r.candidateId ? [[r.candidateId, unit.uid]] : [];
+          const key = r.candidateId ?? (r.source === "file" ? fileKey(r.domainId, r.device) : "");
+          return unit && key ? [[key, unit.uid]] : [];
         }),
       ),
     },

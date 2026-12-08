@@ -1,5 +1,6 @@
+import { RulePartsContext, type RuleParts } from "../form/detectors/wizard/ruleParts";
 import { setScheduleParts } from "../core/scheduleParts";
-import { useAdd } from "../form/add/store";
+import { planSize, useAdd } from "../form/add/store";
 import { useWizard } from "../form/detectors/wizard/draft";
 import { useArchiveWizard } from "../form/storage/newArchive/draft";
 import { useAnyWizard } from "../sections/access/wizardStore";
@@ -20,20 +21,31 @@ export const RULE_PARTS = {
 
 const Add = lazyPart(async () => (await import("../form/add/AddWizard")).AddWizard);
 const Detectors = lazyPart(async () => (await import("../form/detectors/wizard/DetectorWizard")).DetectorWizard);
+const ruleParts = () => import("../sections/rules/WizardRule");
+const DETECTOR_RULES: RuleParts = {
+  Events: lazyPart(async () => (await ruleParts()).WizardEvents),
+  Plan: lazyPart(async () => (await ruleParts()).WizardPlan),
+  Actions: lazyPart(async () => (await ruleParts()).WizardActions),
+  Editor: lazyPart(async () => (await ruleParts()).WizardEditor),
+};
 const Servers = lazyPart(async () => (await import("../tree/servers/AddServers")).AddServers);
 const Archive = lazyPart(async () => (await import("../form/storage/newArchive/NewArchive")).NewArchive);
 const Access = lazyPart(async () => (await import("../sections/access/Wizards")).Wizards);
 
 /** Мастера открывают отовсюду, поэтому они — у самой консоли. */
 export function Wizards() {
-  const adding = useAdd((s) => s.open);
+  const adding = useAdd((s) => s.open || planSize(s) > 0);
   const detectors = useWizard((s) => s.draft !== null);
   const servers = useAddServers() !== null;
   const archive = useArchiveWizard((s) => s.draft !== null);
   const access = useAnyWizard();
   return (
     <>
-      {detectors && <Detectors />}
+      {detectors && (
+        <RulePartsContext value={DETECTOR_RULES}>
+          <Detectors />
+        </RulePartsContext>
+      )}
       {adding && <Add />}
       {servers && <Servers />}
       {archive && <Archive />}

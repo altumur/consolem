@@ -4,7 +4,7 @@
 
 Кому: mockup
 
-**Статус: новый**
+**Статус: отвечен** — [ответ mockup, 2026-12-08](2026-12-07-184500Z-owner-mechanism-tests-any-kind-response.md)
 
 ## Зачем
 

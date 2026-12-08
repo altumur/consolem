@@ -1,17 +1,18 @@
-import { useState } from "react";
-import type { ActionDescriptor, Unit } from "../../core/api/gen/contract.schemas";
+import { useId, useState } from "react";
+import type { Unit } from "../../core/api/gen/contract.schemas";
 import { same, shown } from "../../core/draft/draft";
 import { editUnit, useDrafts } from "../../core/draft/drafts";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
-import { CommandDialog, useRunAction } from "../../form/Commands";
+import { modelsOf, vendorsOf } from "../../form/add/device";
 import { FieldList } from "../../form/FieldList";
 import { PasswordInput } from "../../form/PasswordInput";
 import type { FieldSchema } from "../../form/schema";
 import { UnitField } from "../../form/SchemaFields";
 import { ReadOnly } from "../../form/UnitCard";
-import { Button } from "../../ui/Button";
 import { Labelled } from "../../ui/Labelled";
+import { Suggest } from "../../ui/Suggest";
+import { ownValue, problemsOf, usePutReplacement, useReplacement, type Problem, type Replacement } from "./replacement";
 
 const string = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v) : "");
 
@@ -20,7 +21,7 @@ interface Props {
   schema: FieldSchema;
   editing: boolean;
 }
-/** Подключение IP-сервера. Производителя, модель, адрес и порт меняет «Заменить устройство…». */
+/** Подключение IP-сервера. Другие производитель, модель, адрес или порт — замена устройства: один шаг плана. */
 export function Connection({ unit, schema, editing }: Props) {
   return editing ? <Form unit={unit} schema={schema} /> : <View unit={unit} schema={schema} />;
 }
@@ -36,14 +37,25 @@ function View({ unit, schema }: Omit<Props, "editing">) {
     value: text,
     changed: !same(value(id), unit.properties[id]),
   });
-  const { vendor, model, modelDisplayName, ip, port } = unit.properties;
-  const address = ip && schema.properties?.["port"] ? `${string(ip)}:${string(port) || "80"}` : string(ip);
+  const next = useReplacement(unit);
+  const { modelDisplayName } = unit.properties;
+  const of = (name: keyof Replacement) => next[name] ?? ownValue(unit, name);
+  const replaced = (id: string, label: string, text: string, ...names: (keyof Replacement)[]) => ({
+    id,
+    label,
+    value: text,
+    changed: names.some((name) => next[name] !== undefined),
+  });
+  const address = of("ip") && schema.properties?.["port"] ? `${of("ip")}:${of("port")}` : of("ip");
   const isSet = get("password") !== "" || unit.secrets?.["password"] === true;
   const rows = [
-    row("vendor", t("add.f.vendor"), string(vendor)),
-    row("model", t("add.f.model"), string(model)),
-    modelDisplayName !== undefined && row("modelDisplayName", t("ips.conn.modelName"), string(modelDisplayName)),
-    schema.properties?.["ip"] && row("ip", t("cam.conn.address"), address),
+    replaced("vendor", t("add.f.vendor"), of("vendor"), "vendor"),
+    replaced("model", t("add.f.model"), of("model"), "model"),
+    modelDisplayName !== undefined && {
+      ...row("modelDisplayName", t("ips.conn.modelName"), ""),
+      value: <span title={t("ips.conn.modelNameHint")}>{string(modelDisplayName)}</span>,
+    },
+    schema.properties?.["ip"] && replaced("ip", t("cam.conn.address"), address, "ip", "port"),
     row("login", t("add.f.login"), get("login") || t("add.auto")),
     {
       ...row("password", t("add.f.password"), ""),
@@ -56,22 +68,70 @@ function View({ unit, schema }: Omit<Props, "editing">) {
 
 function Form({ unit, schema }: Omit<Props, "editing">) {
   const t = useT();
-  const { kinds, can } = useSystem();
-  const [replacing, setReplacing] = useState<ActionDescriptor | null>(null);
-  const replace = kinds.get(unit.kind)?.actions?.find((a) => a.id === "replace");
+  const id = useId();
+  const system = useSystem();
+  const put = usePutReplacement(unit);
+  const [next, setNext] = useState(useReplacement(unit));
   const password = useDrafts((s) => string(shown(unit, s.drafts[unit.uid], ["properties", "password"])));
-  const { vendor, model, modelDisplayName, ip, port, mac } = unit.properties;
-  const login = schema.properties?.["login"];
+  const { modelDisplayName, mac } = unit.properties;
+  const { login, ip, port } = schema.properties ?? {};
+  const replace = system.kinds.get(unit.kind)?.actions?.some((a) => a.id === "replace");
+  const fixed = !replace || !system.can("runUnitAction");
+  const limits = { min: port?.minimum ?? 1, max: port?.maximum ?? 65535 };
+  const bad = problemsOf(unit, next, limits);
+  const get = (name: keyof Replacement) => next[name] ?? ownValue(unit, name);
+  const set = (change: Replacement) => {
+    const now = { ...next, ...change };
+    // Модель другого производителя не подходит
+    if (change.vendor !== undefined && !modelsOf(system, unit.kind, change.vendor).includes(get("model")))
+      now.model = "";
+    setNext(now);
+    put(problemsOf(unit, now, limits).size ? {} : now);
+  };
+  const error = (name: Problem) =>
+    bad.has(name) && <p className="sub dev-addr-warn">{t(`ips.replace.bad.${name}`, limits)}</p>;
+  const field = (name: "ip" | "port", label: string) =>
+    fixed ? (
+      <ReadOnly label={label} value={get(name)} />
+    ) : (
+      <div>
+        <label htmlFor={id + name}>{label}</label>
+        <input
+          id={id + name}
+          type={name === "port" ? "number" : "text"}
+          placeholder={name === "ip" ? "192.168.1.100" : ""}
+          value={get(name)}
+          onChange={(e) => set({ [name]: e.target.value })}
+        />
+        {error(name)}
+      </div>
+    );
+  const choice = (name: "vendor" | "model", label: string, options: string[]) =>
+    fixed ? (
+      <ReadOnly label={label} value={get(name)} />
+    ) : (
+      <div>
+        <label htmlFor={id + name}>{label}</label>
+        <Suggest
+          id={id + name}
+          className={undefined}
+          value={get(name)}
+          options={options}
+          onChange={(v) => set({ [name]: v })}
+        />
+        {name === "model" && error(name)}
+      </div>
+    );
   return (
     <>
       <div className="g cam-conn">
-        <ReadOnly label={t("add.f.vendor")} value={string(vendor)} />
-        <ReadOnly label={t("add.f.model")} value={string(model)} />
+        {choice("vendor", t("add.f.vendor"), vendorsOf(system, unit.kind))}
+        {choice("model", t("add.f.model"), modelsOf(system, unit.kind, get("vendor")))}
         {modelDisplayName !== undefined && (
           <ReadOnly label={t("ips.conn.modelName")} value={string(modelDisplayName)} />
         )}
-        {schema.properties?.["ip"] && <ReadOnly label={t("add.f.ip")} value={string(ip)} />}
-        {schema.properties?.["port"] && <ReadOnly label={t("add.f.port")} value={string(port) || "80"} />}
+        {ip && field("ip", t("add.f.ip"))}
+        {port && field("port", t("add.f.port"))}
         {login && (
           <UnitField
             unit={unit}
@@ -82,9 +142,9 @@ function Form({ unit, schema }: Omit<Props, "editing">) {
           />
         )}
         <Labelled label={t("add.f.password")}>
-          {(id) => (
+          {(inputId) => (
             <PasswordInput
-              id={id}
+              id={inputId}
               value={password}
               onChange={(v) => editUnit(unit, ["properties", "password"], v || undefined)}
             />
@@ -93,29 +153,6 @@ function Form({ unit, schema }: Omit<Props, "editing">) {
         <ReadOnly label="MAC" value={string(mac) || "—"} />
       </div>
       <p className="sub">{t("ips.replaceNote")}</p>
-      {replace && can("runUnitAction") && (
-        <Button small onClick={() => setReplacing(replace)}>
-          {t("ips.replace")}
-        </Button>
-      )}
-      {replacing && <ReplaceDialog unit={unit} action={replacing} onClose={() => setReplacing(null)} />}
     </>
-  );
-}
-
-const REPLACED = ["ip", "port", "vendor", "model"];
-/** Другое устройство на том же месте: команда идёт сразу, не через план. */
-function ReplaceDialog({ unit, action, onClose }: { unit: Unit; action: ActionDescriptor; onClose: () => void }) {
-  const t = useT();
-  const run = useRunAction(unit);
-  const start = Object.fromEntries(
-    REPLACED.flatMap((name) => (name in unit.properties ? [[name, unit.properties[name]]] : [])),
-  );
-  return (
-    <CommandDialog unit={unit} action={action} run={run} start={start} onClose={onClose}>
-      <p className="sub">
-        {t("ips.replaceNote")} {t("ips.replaceNow")}
-      </p>
-    </CommandDialog>
   );
 }

@@ -9,6 +9,7 @@ import { ButtonChevron } from "../../ui/Chevron";
 import { Icon } from "../../ui/Icon";
 import { Menu, type MenuEntry } from "../../ui/Menu";
 import { useAllFolders } from "../useAllFolders";
+import { ZonesButton } from "./ZonesButton";
 import { MenuLabel } from "./MenuLabel";
 import { useScopeText } from "./Scope";
 
@@ -88,6 +89,7 @@ export function Head({ units, tabs, tab, onTab, switched, foldered, onEnable, on
             items={folders}
           />
         )}
+        <ZonesButton units={units} />
         {tabs && (
           <Button small title={t("bulk.toRecordHint")} onClick={() => onTab("arch")}>
             {t("bulk.toRecord")}

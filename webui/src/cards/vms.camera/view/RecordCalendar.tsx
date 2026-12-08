@@ -7,7 +7,7 @@ import { wallDate, wallMs } from "../../../core/zone";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { toast } from "../../../ui/toasts";
-import { dayStart, useTime } from "./time";
+import { dayStart, useTime } from "../../../form/frame/time";
 import type { Timeline } from "./useTimeline";
 
 /** Сутки шкалы: соседние — стрелками, любые — по календарю записи. */

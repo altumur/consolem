@@ -1792,6 +1792,24 @@
     "catalogId": null,
     "hasPassword": true,
     "passwordByAdmin": true
+   },
+   {
+    "id": "90000003-0000-4000-8000-000000000000",
+    "login": "admin2",
+    "name": "Второй администратор",
+    "email": "admin2@agents.local",
+    "enabled": true,
+    "roleIds": [
+     "80000001-0000-4000-8000-000000000000"
+    ],
+    "roleUntil": {},
+    "lastLoginDate": "2026-10-27",
+    "expiresDate": null,
+    "webSessions": 0,
+    "mobileSessions": 0,
+    "catalogId": null,
+    "hasPassword": true,
+    "passwordByAdmin": true
    }
   ],
   "groups": [

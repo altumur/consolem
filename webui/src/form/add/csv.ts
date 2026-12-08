@@ -127,14 +127,16 @@ interface Known {
   /** Код вида камеры */
   camera: string;
   vendor: (name: string) => string | null;
-  /** uid по имени; null — такого нет */
+  /** uid по имени; "" — такого нет, null — оттуда камере до него не достать */
   archive: (name: string) => string | null;
   folder: (name: string) => string | null;
+  /** Имя, если в файле его нет */
+  name: (row: CsvRow, n: number, hub: boolean) => string;
 }
 /** Строки файла → устройства. */
 export function csvDevices(rows: readonly CsvRow[], known: Known): CsvDevice[] {
   const seen = new Set<string>();
-  return rows.map((row) => {
+  return rows.map((row, i) => {
     const vendor = known.vendor(row.vendor ?? "") ?? row.vendor ?? "";
     const archive = row.archive ? known.archive(row.archive) : "";
     const folder = row.folder ? known.folder(row.folder) : "";
@@ -146,10 +148,12 @@ export function csvDevices(rows: readonly CsvRow[], known: Known): CsvDevice[] {
     const address = row.rtsp ?? (row.ip ? `${row.ip}:${row.port ?? "80"}` : "");
     if (!skip && address && seen.has(address)) problems.push("twice");
     seen.add(address);
+    const hub = hubModel(vendor, row.model ?? "");
     const { record, identifier = "", ...text } = row;
     const device: Partial<Device> = {
       ...text,
-      kind: hubModel(vendor, row.model ?? "") ? HUB : known.camera,
+      ...(!skip && { name: row.name ?? known.name(row, i + 1, hub) }),
+      kind: hub ? HUB : known.camera,
       vendor,
       identifier: isAuto(identifier) ? "" : identifier,
       archive: archive ?? "",
@@ -165,6 +169,6 @@ const hubModel = (vendor: string, model: string) =>
   /^moxa$/i.test(vendor) || /\b(NVR|DVR|XVR|E1214|E1210|SIP)\b/i.test(model);
 const isAuto = (text: string) => /^(авто|auto)$/i.test(text.trim());
 
-/** Файл с заголовком и одной строкой: образец. */
-export const csvSample = (headers: Record<Column, string>, row: CsvRow) =>
-  csv([COLUMNS.map((c) => headers[c]), COLUMNS.map((c) => row[c] ?? "")]);
+/** Файл с заголовком: образец. */
+export const csvSample = (headers: Record<Column, string>, rows: readonly CsvRow[]) =>
+  csv([headers, ...rows].map((row) => COLUMNS.map((c) => row[c] ?? "")));

@@ -7,6 +7,7 @@ import { FrameStage } from "../frame/FrameStage";
 import { LiveVideo } from "../frame/LiveVideo";
 import { Figure, SizeBox, Started } from "./figures";
 import type { Size } from "./rows";
+import { useSizeBoxes } from "./useSizeBoxes";
 import { limitsOf, type Frame, type Shape } from "./useFrame";
 
 interface Props {
@@ -16,13 +17,30 @@ interface Props {
   pale?: readonly Shape[];
   /** Рамки размера объекта */
   size?: Size | null;
+  onSize?: (size: Size) => void;
+  /** Стоп-кадр */
+  frozen?: boolean;
+  /** Чьи бледные зоны показать ярче */
+  hovered?: string | null;
   hidden?: boolean;
   locked: boolean;
   /** Щёлкнули область, не сдвинув */
   onTap?: ((key: string) => void) | undefined;
 }
 /** Кадр камеры с зонами и линиями детектора. */
-export function ZoneFrame({ camera, frame, pale = [], size = null, hidden = false, locked, onTap }: Props) {
+export function ZoneFrame(props: Props) {
+  const {
+    camera,
+    frame,
+    pale = [],
+    size = null,
+    onSize,
+    frozen = false,
+    hovered,
+    hidden = false,
+    locked,
+    onTap,
+  } = props;
   const t = useT();
   const hatch = useId();
   const stage = useRef<HTMLDivElement>(null);
@@ -33,6 +51,7 @@ export function ZoneFrame({ camera, frame, pale = [], size = null, hidden = fals
     if (drawing) stage.current?.focus({ preventScroll: true });
   }, [drawing]);
   const limits = limitsOf(shapes);
+  const boxes = useSizeBoxes(size, (next) => onSize?.(next));
   const finish = () => {
     const { drag, area } = areas;
     const tapped = drag?.what === "area" && area !== null && same(areas.areas[area], drag.was);
@@ -44,15 +63,15 @@ export function ZoneFrame({ camera, frame, pale = [], size = null, hidden = fals
   return (
     <FrameStage
       ref={stage}
-      behind={camera && <LiveVideo key={camera.uid} camera={camera} />}
+      behind={camera && <LiveVideo key={camera.uid} camera={camera} frozen={frozen} tag />}
       overlay="dw-ov"
       label={t("det.frame")}
       className={draw ? "draw" : ""}
       {...(!locked &&
-        !empty && {
-          onDown: (at, hit) => apply(down(areas, at, hit, limits)),
-          onMove: (at) => apply(move(areas, at)),
-          onUp: () => areas.drag && finish(),
+        (!empty || size) && {
+          onDown: (at, hit) => !boxes.down(at, hit) && apply(down(areas, at, hit, limits)),
+          onMove: (at) => !boxes.move(at) && apply(move(areas, at)),
+          onUp: () => !boxes.up() && areas.drag && finish(),
           onDouble: () => apply(closeArea(areas, limits)),
           onContext: (hit, at) => apply(context(areas, hit, limits, at)),
           onKey: (name, shiftKey) => {
@@ -67,7 +86,7 @@ export function ZoneFrame({ camera, frame, pale = [], size = null, hidden = fals
           <rect width="1.2" height="3" fill="rgba(255,120,120,.55)" />
         </pattern>
       </defs>
-      {!empty && pale.map((s) => <Figure key={s.key} shape={s} pale hatch={hatch} />)}
+      {!empty && pale.map((s) => <Figure key={s.key} shape={s} pale lit={s.owner === hovered} hatch={hatch} />)}
       {!empty &&
         shapes.map((s, i) => (
           <Figure
@@ -80,8 +99,10 @@ export function ZoneFrame({ camera, frame, pale = [], size = null, hidden = fals
             handles={!draw && !locked}
           />
         ))}
-      {size && <SizeBox at={0.5} size={size.max} label={t("det.size.max")} />}
-      {size && <SizeBox at={0.15} size={size.min} label={t("det.size.min")} />}
+      {size &&
+        (["min", "max"] as const).map((part) => (
+          <SizeBox key={part} part={part} at={boxes.at[part]} size={size[part]} label={t(`det.size.${part}On`)} />
+        ))}
       {draw && <Started areas={areas} color={draw.color} />}
     </FrameStage>
   );

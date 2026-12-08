@@ -19,6 +19,8 @@ interface RowsProps {
   empty: string;
   /** Подсказка поиска */
   find?: string;
+  /** «2 объекта» внизу */
+  noun?: "kids.noun" | "ips.evs.noun";
 }
 interface Props extends RowsProps {
   title: string;
@@ -34,7 +36,7 @@ export function ChildList({ title, action, ...rest }: Props) {
   );
 }
 
-export function ChildRows({ list, empty, find }: RowsProps) {
+export function ChildRows({ list, empty, find, noun = "kids.noun" }: RowsProps) {
   const t = useT();
   const text = useText();
   const { kinds } = useSystem();
@@ -86,7 +88,7 @@ export function ChildRows({ list, empty, find }: RowsProps) {
             })}
             {!found.length && <p className="sub">{t("common.nothing")}</p>}
           </div>
-          <Pager {...pages} noun={t("kids.noun", { n: found.length })} />
+          <Pager {...pages} noun={t(noun, { n: found.length })} />
         </>
       )}
     </>

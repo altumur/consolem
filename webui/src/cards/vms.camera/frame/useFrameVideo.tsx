@@ -5,7 +5,7 @@ import { useT } from "../../../core/i18n/I18n";
 import type { Player } from "../../../core/video/player";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
-import { useTime } from "../view/time";
+import { useTime } from "../../../form/frame/time";
 
 interface Frame {
   video: ReactNode;

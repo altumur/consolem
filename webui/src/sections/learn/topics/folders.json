@@ -161,7 +161,7 @@
       {
         "ru": "Применяем план.",
         "en": "Apply the plan.",
-        "at": "dialog > button Применить план",
+        "at": "dialog > button Добавить 1 устройство",
         "do": "click"
       },
       {

@@ -70,7 +70,7 @@ const EMPTY: Device = {
 };
 export const newDevice = (some: Partial<Device>): Device => ({ ...EMPTY, ...some });
 
-export const fromCandidate = (c: DiscoveryCandidate): Partial<Device> => ({
+export const fromCandidate = (c: DiscoveryCandidate) => ({
   kind: c.type,
   vendor: c.vendor,
   model: c.model,
@@ -150,13 +150,28 @@ const count = (value: unknown, max: number) => Math.min(Math.max(0, Math.trunc(N
 export function channelsOf(system: Kinds, d: Device): number {
   if (!isCamera(system, d.kind) || !hasField(modelSchema(system, d), "channels")) return 1;
   const named = isRtsp(system, d) ? /^(\d+)_channel_device$/i.exec(d.model.trim())?.[1] : undefined;
-  return Math.max(1, count(named ?? d.values["channels"], CHANNELS_MAX));
+  const byModel = modelSchema(system, d).properties?.["channels"]?.default;
+  return Math.max(1, count(named ?? d.values["channels"] ?? byModel, CHANNELS_MAX));
 }
-/** Сколько входов у виртуальной платы (HttpListener); 0 — это не плата. */
+/** Регистратор RTSP: число каналов называет модель. */
+export function withChannels(d: Device, n: number): Device {
+  const channels = Math.max(1, count(n, CHANNELS_MAX));
+  const model = channels > 1 ? channelModel(channels) : /^\d+_channel_device$/i.test(d.model) ? "" : d.model;
+  return { ...d, model, values: { ...d.values, channels } };
+}
+/** Число входов виртуальной платы (HttpListener): введённое и пределы; null — это не плата. */
+export function inputsRange(system: Kinds, d: Device) {
+  const schema = modelSchema(system, d).properties?.["inputs"];
+  if (!d.vendor || !schema || schema["x-hidden"]) return null;
+  const own = d.values["inputs"] ?? schema.default ?? 1;
+  const value = typeof own === "string" || typeof own === "number" ? String(own).trim() : "";
+  return { schema, lo: schema.minimum ?? 1, hi: schema.maximum ?? CHANNELS_MAX, value };
+}
+/** Сколько у платы входов; 0 — не плата или число неверное. */
 export function inputsOf(system: Kinds, d: Device): number {
-  const p = modelSchema(system, d).properties?.["inputs"];
-  if (!p || p["x-hidden"]) return 0;
-  return count(d.values["inputs"] ?? p.default ?? 1, p.maximum ?? CHANNELS_MAX);
+  const range = inputsRange(system, d);
+  const n = range && /^\d+$/.test(range.value) ? Number(range.value) : 0;
+  return range && n >= range.lo && n <= range.hi ? n : 0;
 }
 /** Адрес канала: свой или из шаблона; пусто — укажут позже. */
 export function channelUrl(d: Device, n: number): string {
@@ -183,13 +198,18 @@ export function plainAddress(system: Kinds, d: Device): boolean {
   );
 }
 
+/** У модели свой вид адреса: экран, окно, USB, RTP. */
+export function ownAddress(system: Kinds, d: Device): FieldSchema | null {
+  const ip = d.vendor && d.model ? modelSchema(system, d).properties?.["ip"] : undefined;
+  return ip?.examples?.length && !ip["x-hidden"] ? ip : null;
+}
+
 /** Новый производитель: модель и её параметры прежнего не годятся, порт — какой принят у нового. */
 export function withVendor(system: Kinds, d: Device, vendor: string): Device {
-  const models = modelsOf(system, d.kind, vendor);
-  return withModel(system, { ...d, vendor }, models.length === 1 ? (models[0] ?? "") : "");
+  return withModel(system, d, modelsOf(system, d.kind, vendor)[0] ?? "", vendor);
 }
-export function withModel(system: Kinds, d: Device, model: string): Device {
-  const next = { ...d, model, values: {}, channelUrls: {} };
+export function withModel(system: Kinds, d: Device, model: string, vendor = d.vendor): Device {
+  const next = { ...d, vendor, model, values: {}, channelUrls: {} };
   const was = portOf(system, d);
   return d.port === was || d.port === "" ? { ...next, port: portOf(system, next) } : next;
 }

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { Unit } from "../core/api/gen/contract.schemas";
 import { useT } from "../core/i18n/I18n";
 import { useText } from "../core/i18n/useText";
@@ -23,12 +23,16 @@ interface FieldsProps {
   labels?: Readonly<Record<string, string>>;
   /** Подсказки под полями */
   hints?: Readonly<Record<string, ReactNode>>;
+  /** Свой вид полей */
+  own?: Readonly<Record<string, ReactNode>>;
   /** После полей, в той же сетке */
   more?: ReactNode;
   /** До полей, в той же сетке */
   lead?: ReactNode;
   /** Класс сетки */
   grid?: string;
+  /** Отступ сверху */
+  top?: number;
 }
 interface Props extends FieldsProps {
   title: string;
@@ -49,7 +53,18 @@ export function UnitCard({ title, mark, head, children, ...fields }: Props) {
   );
 }
 
-export function UnitFields({ unit, schema, fields, labels = {}, hints = {}, more, lead, grid = "g" }: FieldsProps) {
+export function UnitFields({
+  unit,
+  schema,
+  fields,
+  labels = {},
+  hints = {},
+  own = {},
+  more,
+  lead,
+  grid = "g",
+  top = 10,
+}: FieldsProps) {
   const t = useT();
   const text = useText();
   const { can, kinds } = useSystem();
@@ -57,13 +72,14 @@ export function UnitFields({ unit, schema, fields, labels = {}, hints = {}, more
   const kind = kinds.get(unit.kind);
   const canRename = !locked && kind?.capabilities?.includes("rename") === true;
   return (
-    <div className={grid} style={{ marginBlockStart: 10 }}>
+    <div className={grid} style={top ? { marginBlockStart: top } : undefined}>
       {lead}
       {fields.map((name) => {
         if (name === KIND)
           return <ReadOnly key={name} label={t("cam.io.type")} value={text(kind?.label) || unit.kind} />;
         const isName = name === "name";
         if (isName && canRename) return <NameField key={name} unit={unit} />;
+        if (own[name] !== undefined) return pick(schema, [name]).map(() => <Fragment key={name}>{own[name]}</Fragment>);
         return pick(schema, [name]).map(([, p]) => (
           <UnitField
             key={name}

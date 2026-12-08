@@ -15,6 +15,21 @@ export function ipRange(first: string, last: string): string[] | null {
   return Array.from({ length: b - a + 1 }, (_, i) => ipText(a + i));
 }
 
+export interface RangeState {
+  ips: string[] | null;
+  /** Что не так с последним адресом */
+  error: "ip" | "order" | "over" | null;
+  n: number;
+}
+export function rangeState(first: string, last: string): RangeState {
+  const a = ipNumber(first);
+  const b = ipNumber(last);
+  const n = a === null || b === null ? 0 : b - a + 1;
+  const error =
+    b === null ? (last.trim() ? "ip" : null) : a === null ? null : n < 1 ? "order" : n > RANGE_MAX ? "over" : null;
+  return { ips: ipRange(first, last), error, n };
+}
+
 export interface Target {
   ip: string;
   port: number;

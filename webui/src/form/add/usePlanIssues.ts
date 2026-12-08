@@ -1,0 +1,50 @@
+import { useQuery } from "@tanstack/react-query";
+import { listUnits } from "../../core/api/gen/contract";
+import { useSystem } from "../../core/kinds/SystemProvider";
+import { isGbt, plainAddress } from "./device";
+import { useSipUsers } from "./GbtNote";
+import { addressOf, planIssues } from "./issues";
+import { useAdd } from "./store";
+import { useFacts } from "./useFacts";
+
+const CHECKED = 100;
+
+/** Ошибки и предупреждения строк плана. */
+export function usePlanIssues() {
+  const system = useSystem();
+  const rows = useAdd((s) => s.rows);
+  const domainId = useAdd((s) => s.domainId);
+  const facts = useFacts(domainId);
+  const sips = useSipUsers(rows.some((r) => isGbt(system, r.device)));
+  // Найденное в сети сервер уже сверил со своими объектами
+  const ips = rows.flatMap(({ device: d, domainId: at, source }) =>
+    source !== "net" && at === domainId && d.ip && plainAddress(system, d) ? [d.ip.trim()] : [],
+  );
+  const busy = new Set(useTaken(ips, "ip,port").map(({ ip, port }) => `${String(ip)}:${Number(port ?? 80)}`));
+  const ids = rows.map((r) => r.device.identifier.trim()).filter(Boolean);
+  const named = useTaken(ids, "identifier");
+  return planIssues(system, rows, {
+    offline: facts.offline,
+    schedules: new Set(facts.schedules.map((s) => s.id)),
+    taken: new Set(rows.map((r) => addressOf(r.device)).filter((a) => busy.has(a))),
+    ids: new Set(named.map(({ identifier }) => String(identifier))),
+    sips: sips.known,
+  });
+}
+
+/** Свойства объектов, у которых нашлось одно из значений. Длинный план не проверяем: на каждое — запрос. */
+function useTaken(values: readonly string[], fields: string): readonly Record<string, unknown>[] {
+  const open = useAdd((s) => s.step === "plan");
+  const domainId = useAdd((s) => s.domainId);
+  const list = [...new Set(values)].slice(0, CHECKED);
+  const { data } = useQuery({
+    queryKey: ["add", "taken", domainId, fields, list],
+    enabled: open && list.length > 0,
+    placeholderData: (was) => was,
+    queryFn: async () => {
+      const pages = await Promise.all(list.map((q) => listUnits({ q, domainId, limit: 50, fields })));
+      return pages.flatMap((p) => p.items.map((u) => u.properties));
+    },
+  });
+  return (list.length && data) || [];
+}

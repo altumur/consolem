@@ -23,7 +23,23 @@ interface Props {
   onChange: (content: RuleContent) => void;
 }
 /** «При условии» и режимы, которые выключают правило. */
-export function ConditionsCard({ content: c, rule, words, error, onChange }: Props) {
+export function ConditionsCard({ error, ...props }: Props) {
+  const t = useT();
+  const { conditions, condLogic } = props.content;
+  const any = conditions.length > 1 && condLogic === "any";
+  return (
+    <Card title={t("rules.cond")} error={error}>
+      <ConditionRows {...props} />
+      <ModeFlags rule={props.rule} />
+      <p className="sub">
+        {t(any ? "rules.cond.anyHint" : "rules.cond.allHint")} {t("rules.cond.more")}
+      </p>
+    </Card>
+  );
+}
+
+/** Условия строками и «Добавить условие». */
+export function ConditionRows({ content: c, rule, words, onChange }: Omit<Props, "error">) {
   const t = useT();
   const word = useWord();
   const reference = useReference();
@@ -35,7 +51,7 @@ export function ConditionsCard({ content: c, rule, words, error, onChange }: Pro
   const fresh = (kind: string): RuleCondition =>
     catalog.find((x) => x.kind === kind)?.target ? { kind, target: null, value: true } : { kind };
   return (
-    <Card title={t("rules.cond")} error={error}>
+    <>
       {c.conditions.map((x, i) => (
         <div className="rl-row" key={i} {...(x.kind === "mode" && { style: { display: "none" } })}>
           <div className="rl-n">{t(i === 0 ? "rules.if" : any ? "rules.sum.or" : "rules.sum.and")}</div>
@@ -98,11 +114,7 @@ export function ConditionsCard({ content: c, rule, words, error, onChange }: Pro
           />
         )}
       </div>
-      <ModeFlags rule={rule} />
-      <p className="sub">
-        {t(any ? "rules.cond.anyHint" : "rules.cond.allHint")} {t("rules.cond.more")}
-      </p>
-    </Card>
+    </>
   );
 }
 

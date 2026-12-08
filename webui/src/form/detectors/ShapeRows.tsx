@@ -1,5 +1,6 @@
 import { useT } from "../../core/i18n/I18n";
 import { Button } from "../../ui/Button";
+import { Chevron } from "../../ui/Chevron";
 import { Icon } from "../../ui/Icon";
 import type { Point } from "../frame/geometry";
 import { NumberInput } from "./rows";
@@ -16,7 +17,8 @@ interface Props {
 export function ShapeRows({ frame, shapes, locked, about }: Props) {
   const t = useT();
   return shapes.map((shape) => {
-    const { key, color, name, points, remove } = shape;
+    const { key, color, points, remove } = shape;
+    const name = shape.row ?? shape.name;
     const on = frame.selected === key;
     if (isFixed(shape))
       return (
@@ -38,7 +40,7 @@ export function ShapeRows({ frame, shapes, locked, about }: Props) {
             onClick={() => frame.select(on ? null : key)}
           >
             <span className="tw">
-              <Icon name={on ? "chevron-down" : "chevron-right"} />
+              <Chevron open={on} />
             </span>
             <i className="dw-sw" style={{ background: color }} />
             <span className="dw-ar-n">{name}</span>
@@ -47,7 +49,13 @@ export function ShapeRows({ frame, shapes, locked, about }: Props) {
             </span>
           </button>
           {remove && !locked && (
-            <Button small className="dw-del" aria-label={t("det.zone.remove", { name })} onClick={remove}>
+            <Button
+              small
+              className="dw-del"
+              aria-label={t("det.zone.remove", { name })}
+              title={t("det.zone.delete")}
+              onClick={remove}
+            >
               <Icon name="trash" />
             </Button>
           )}
@@ -136,7 +144,12 @@ interface DrawProps {
 export function DrawButton({ frame, what, label, again = false }: DrawProps) {
   const on = frame.draw?.key === what;
   return (
-    <Button small className={on ? "on" : ""} aria-pressed={on} onClick={() => frame.start(on ? null : what)}>
+    <Button
+      small
+      className={on && what.endsWith("/x") ? "on" : ""}
+      aria-pressed={on}
+      onClick={() => frame.start(on ? null : what)}
+    >
       {!again && <Icon name="plus" />}
       {label}
     </Button>

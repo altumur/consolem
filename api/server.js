@@ -1786,7 +1786,8 @@
         for (const [k, v] of Object.entries((t && t.match) || {})) {
           if (!engine.isRange(v)) continue;
           const num = (x) => x == null || (typeof x === "number" && Number.isFinite(x));
-          if (!numeric(t, k) || !num(v.min) || !num(v.max) || (v.min != null && v.max != null && v.min > v.max))
+          const out = !("outside" in v) || (typeof v.outside === "boolean" && (v.min != null || v.max != null));   // outside — boolean и хотя бы одна граница
+          if (!numeric(t, k) || !num(v.min) || !num(v.max) || !out || (v.min != null && v.max != null && v.min > v.max))
             return problem(422, "VALIDATION_FAILED", `Диапазон {min, max} у поля ${k}: нужно числовое поле события и min не больше max`, { field: `match.${k}`, params: { reason: "range", param: k } });
         }
         return null;

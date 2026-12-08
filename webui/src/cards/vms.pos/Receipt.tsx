@@ -16,9 +16,7 @@ export function Receipt({ pos, lines }: { pos: Pos; lines: readonly string[] }) 
   const { value, set, rules } = pos;
   return (
     <Card title={t("pos.receipt")}>
-      <div className="pos-wide">
-        <UnitFields unit={pos.unit} schema={pos.schema} fields={["receiptSplit"]} />
-      </div>
+      <UnitFields unit={pos.unit} schema={pos.schema} fields={["receiptSplit"]} grid="pos-wide" top={0} />
       <div className="pos-two">
         <WordList label={t("pos.f.receiptStartWords")} list={rules.start} set={(l) => set("receiptStartWords", l)} />
         <WordList
@@ -133,7 +131,7 @@ export function ShowTime({ pos }: { pos: Pos }) {
   const was = Number(pos.unit.properties[name] ?? 0);
   return (
     <Card title={t("pos.show")}>
-      <UnitFields unit={pos.unit} schema={pos.schema} fields={["overlayDelayMs"]} />
+      <UnitFields unit={pos.unit} schema={pos.schema} fields={["overlayDelayMs"]} top={0} />
       <div className="pos-dur" role="radiogroup" aria-label={t("pos.hide")}>
         <label className="sub">{t("pos.hide")}</label>
         <label className="pos-opt">

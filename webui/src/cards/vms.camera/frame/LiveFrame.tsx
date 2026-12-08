@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { Player } from "../../../core/video/player";
-import { useLiveWords } from "../view/useLiveWords";
+import { useLiveWords } from "../../../form/frame/useLiveWords";
 
 /** Проигрыватель вкладки: без звука, он есть на «Просмотре». */
 export function useTabPlayer(uid: string): Player {

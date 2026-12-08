@@ -89,8 +89,12 @@ def other_scripts(page, set_paths):
         if rel in set_paths or "://" in rel or rel.startswith("//") or not os.path.isfile(full) or rel in [p for p, _ in out]:
             continue
         with open(full, encoding="utf-8") as f:
-            out.append((rel, f.read()))
+            # Копия тем обучения у прототипа (assets/tour-demos-NN.js) — тот же файл: терпимые связи — от assets/tour-demos.js
+            out.append((TOUR_COPY.sub("assets/tour-demos.js", rel), f.read()))
     return out
+
+
+TOUR_COPY = re.compile(r"^assets/tour-demos-\d+\.js$")
 
 
 DATA_ON = re.compile(r"""\bdata-on-[\w-]+\s*=\s*(?:'([^']*)'|"([^"]*)")""")

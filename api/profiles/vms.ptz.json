@@ -1,6 +1,6 @@
 {
  "id": "vms.ptz/1",
- "version": "1.5",
+ "version": "1.6",
  "label": "PTZ",
  "owner": "mockup",
  "reviewers": [
@@ -107,7 +107,6 @@
     "properties": {
      "unitId": {
       "type": "string",
-      "format": "uuid",
       "x-ref": {
        "kinds": [
         "server",
@@ -305,7 +304,6 @@
        "properties": {
         "uid": {
          "type": "string",
-         "format": "uuid",
          "x-ref": {
           "implements": [
            "vms.camera/1"
@@ -385,6 +383,10 @@
   "presets/{n}"
  ],
  "changes": [
+  {
+   "version": "1.6",
+   "what": "Ссылки на объекты — без `format: uuid` (запрос владельца 184500Z, п. 2): с контракта 0.69.0 `uid` объекта — не обязательно UUID. Послабление: прежние значения подходят, поля и типы не менялись"
+  },
   {
    "version": "1.5",
    "what": "Пункт A12: команда камеры `ptz.test` («Проверить поворот»): камера поворачивается на один шаг и возвращается; нет PTZ или он выключен — 422 NOT_SUPPORTED, без связи — 409 DEVICE_OFFLINE. Встроенный сервер только проверяет возможность поворота"

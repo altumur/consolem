@@ -4,7 +4,7 @@ import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
 import { Icon } from "../../ui/Icon";
-import { isCamera, type Device } from "./device";
+import { hasField, modelSchema, type Device } from "./device";
 import { DeviceField, type FieldName } from "./DeviceField";
 import { support } from "./FoundFilter";
 import { typoIssues } from "./issues";
@@ -46,20 +46,29 @@ export function FoundCard({
   const locked = planned !== undefined || added !== undefined || status === "bad";
   const issues = typoIssues(system, device);
   const schedule = device.archive && device.record === "sched";
-  const field = (name: FieldName, at: string) => (
-    <DeviceField
-      key={name}
-      name={name}
-      device={device}
-      facts={facts}
-      serverId={serverId}
-      issues={issues}
-      disabled={locked}
-      className={`dev-field ${at && `dev-gc${at}`}`}
-      onChange={onChange}
-    />
-  );
-  const camera = isCamera(system, device.kind);
+  const field = (name: FieldName, at: string, label?: string) =>
+    status === "bad" && (name === "vendor" || name === "model") ? (
+      <div key={name} className={`dev-field dev-gc${at}`}>
+        <label>{t(`add.f.${name}`)}</label>
+        <select className="dev-inline-select" disabled>
+          <option>{t("add.unknown")}</option>
+        </select>
+      </div>
+    ) : (
+      <DeviceField
+        key={name}
+        name={name}
+        device={device}
+        facts={facts}
+        serverId={serverId}
+        issues={issues}
+        disabled={locked}
+        label={label}
+        className={`dev-field ${at && `dev-gc${at}`}`}
+        onChange={onChange}
+      />
+    );
+  const map = hasField(modelSchema(system, device), "lat");
   return (
     <div className={["dev-result", added && "added", planned && "planned"].filter(Boolean).join(" ")}>
       <div className="dev-result-main">
@@ -116,22 +125,27 @@ export function FoundCard({
                 <div style={{ gridColumn: 3, gridRow: 2, minWidth: 0 }}>{field("password", "")}</div>
                 {field("name", "4r1")}
                 {field("folder", "4r2")}
-                {camera &&
-                  (inTable ? (
-                    <div className="dev-field dev-gc5r1">
-                      <label>{t("add.bindArchive")}</label>
-                      <div className="dev-ro">{inTable.archive}</div>
-                    </div>
-                  ) : (
-                    field("archive", "5r1")
-                  ))}
-                {camera && device.archive && field("record", "5r2")}
-                {camera && schedule && field("schedule", "6r2")}
+                {inTable ? (
+                  <div className="dev-field dev-gc5r1">
+                    <label>{t("add.bindArchive")}</label>
+                    <div className="dev-ro">{inTable.archive}</div>
+                  </div>
+                ) : (
+                  field("archive", "5r1", t("add.bindArchive"))
+                )}
+                {field("record", "5r2")}
+                {schedule ? (
+                  field("schedule", "6r2 dev-slot")
+                ) : (
+                  <div className="dev-field dev-gc6r2 dev-slot off" aria-hidden />
+                )}
               </>
             )}
             {view === "extended" && [
               field("identifier", "2r3"),
-              ...(camera ? [field("lat", "3r3"), field("lon", "4r3"), field("azimuth", "5r3")] : []),
+              ...(map
+                ? [field("lat", "3r3 dev-geo"), field("lon", "4r3 dev-geo"), field("azimuth", "5r3 dev-geo")]
+                : []),
             ]}
           </div>
         </div>
@@ -158,41 +172,45 @@ function State({
   const go = useNav((s) => s.go);
   if (added !== undefined)
     return (
-      <span className="dev-added">
-        {t("add.added")}
-        {" · "}
+      <div className="dev-action-btns">
+        <span className="dev-act-ic done" title={t("add.added")}>
+          <Icon name="check" />
+        </span>
         <button
           type="button"
-          className="lk"
+          className="dev-act-ic go"
+          title={t("add.goDevice")}
+          aria-label={t("add.go")}
           onClick={() => {
             closeAdd();
             go({ app: "hw", node: added, tab: "gen" }, { link: true });
           }}
         >
-          {t("add.go")}
+          <Icon name="square-arrow-out-up-right" />
         </button>
-      </span>
+      </div>
     );
   if (planned !== undefined)
     return (
-      <span className="dev-added">
-        {t("add.planned")}
-        {" · "}
-        <button type="button" className="lk" onClick={() => removeRow(planned)}>
-          {t("add.remove")}
+      <div className="dev-action-btns">
+        <span className="tag plan-tag">{t("add.planned")}</span>
+        <button type="button" className="lk lk-act" onClick={() => removeRow(planned)}>
+          {t("add.takeOut")}
         </button>
-      </span>
+      </div>
     );
-  if (bad) return <span className="sub">{t("add.support.bad")}</span>;
   return (
-    <button
-      type="button"
-      className="btn pri s btn-icon"
-      aria-label={t("add.toPlan")}
-      title={t("add.toPlan")}
-      onClick={onPut}
-    >
-      <Icon name="plus" />
-    </button>
+    <div className="dev-action-btns">
+      <button
+        type="button"
+        className={bad ? "btn s dev-add-plus btn-icon" : "btn pri s dev-add-plus btn-icon"}
+        disabled={bad}
+        aria-label={t("add.toPlan")}
+        title={t(bad ? "add.support.badHint" : "add.toPlan")}
+        onClick={onPut}
+      >
+        <Icon name="plus" />
+      </button>
+    </div>
   );
 }
