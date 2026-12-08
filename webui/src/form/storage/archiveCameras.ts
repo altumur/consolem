@@ -4,7 +4,7 @@ import { rowsOf, type Props, type Row } from "./recording";
 export type Binding = "here" | "free" | "other";
 
 /** Пишет ли камера сюда, в другое хранилище или никуда. */
-function bindingOf(rows: readonly Row[], targets: readonly string[]): Binding {
+export function bindingOf(rows: readonly Row[], targets: readonly string[]): Binding {
   const on = rows.filter((r) => r.recordMode !== "none");
   if (on.some((r) => targets.includes(r.archiveId))) return "here";
   return on.length ? "other" : "free";

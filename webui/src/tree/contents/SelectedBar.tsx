@@ -4,6 +4,7 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
 import { Button } from "../../ui/Button";
 import { FolderDialog, type FolderTask } from "../FolderDialog";
+import { showSelection } from "../selection";
 import type { Item } from "./items";
 
 interface Props {
@@ -66,6 +67,11 @@ export function SelectedBar({ selected, of, onRemove }: Props) {
               onClick={() => onRemove(here)}
             >
               {many(t("contents.remove"), here.length)}
+            </Button>
+          )}
+          {of !== "units" && devices.length > 1 && (
+            <Button small onClick={showSelection}>
+              {t("contents.edit")}
             </Button>
           )}
         </>

@@ -29,7 +29,7 @@ export function NewFolderRow({
   const client = useQueryClient();
   const system = useSystem();
   const problemText = useProblemText();
-  const [name, setName] = useState("");
+  const [name, setName] = useState(() => t("contents.newFolderName"));
   const [busy, setBusy] = useState(false);
   const [create] = useState(() => createAction<UnitsCreateRequest, UnitsCreateResult>((body) => createUnits(body)));
   const submit = async () => {
@@ -56,26 +56,30 @@ export function NewFolderRow({
     }
   };
   return (
-    <tr className="gtbl-r fl-r">
+    <tr className="gtbl-r fl-r-new">
       <td className="lan-chk" />
       <td className="fl-nm" colSpan={6}>
         <span className="fl-nm-ic">
-          <Icon name="folder" />
+          <span className="ici ici-folder">
+            <Icon name="folder" />
+          </span>
         </span>
         <input
           type="text"
+          className="fl-draft-in"
           autoFocus
           value={name}
           disabled={busy}
-          placeholder={t("contents.newFolder")}
           aria-label={t("contents.newFolder")}
+          onFocus={(e) => e.target.select()}
           onChange={(e) => setName(e.target.value)}
-          onBlur={() => void submit()}
           onKeyDown={(e) => {
-            if (e.key === "Enter") void submit();
-            if (e.key === "Escape") onClose();
+            e.stopPropagation();
+            if (e.key === "Enter" || e.key === "Tab") void submit();
+            if (e.key === "Escape" && !busy) onClose();
           }}
         />
+        <span className="sub fl-draft-hint">{t("contents.newFolderKeys")}</span>
       </td>
     </tr>
   );

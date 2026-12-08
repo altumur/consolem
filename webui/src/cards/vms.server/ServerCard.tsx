@@ -20,7 +20,13 @@ export function ServerCard({ unit, tab }: { unit: Unit; tab: string }) {
   switch (tab) {
     case "cams":
       return (
-        <DeviceList key={unit.uid} name={unit.name} where={{ serverId: unit.uid }} place={placeFor(system, unit)} />
+        <DeviceList
+          key={unit.uid}
+          name={unit.name}
+          where={{ serverId: unit.uid }}
+          domainId={unit.domainId ?? null}
+          place={placeFor(system, unit)}
+        />
       );
     case "svc":
       return <ServicesTab unit={unit} />;

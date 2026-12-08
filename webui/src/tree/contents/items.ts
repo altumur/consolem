@@ -3,13 +3,15 @@ import { matches } from "../../ui/pages";
 import { nodeStatus } from "../nodeStatus";
 
 export type State = "license" | "off" | "nosignal" | "run";
-export const DIMS = ["kind", "server", "vendor", "model", "state"] as const;
+export const DIMS = ["kind", "server", "vendor", "model", "state", "record"] as const;
 export type Dim = (typeof DIMS)[number];
 export type Filter = Partial<Record<Dim, string>>;
 
 /** Строка таблицы объектов. */
 export interface Item extends Record<Dim, string> {
   node: TreeNode;
+  /** Ячейки, которых нет в самом объекте */
+  facts?: Readonly<Record<string, string>>;
   /** Папка: стоит сверху, отбирается и выгружается отдельно от устройств */
   folder: boolean;
   /** Папка, где объект нашли */
@@ -40,11 +42,18 @@ export function itemOf(node: TreeNode, folder: boolean, at: string | null, names
     vendor: value("vendor"),
     model: value("model"),
     state: folder ? "" : stateOf(node),
+    record: "",
   };
 }
 function stateOf(node: TreeNode): State {
   const { off, mark } = nodeStatus(node);
-  return mark === "license" ? "license" : off ? "off" : mark ? "nosignal" : "run";
+  return mark === "license"
+    ? "license"
+    : off
+      ? "off"
+      : mark || node.unit?.status?.link === "offline"
+        ? "nosignal"
+        : "run";
 }
 export const modelOf = ({ vendor, model }: Item) => [vendor, model].filter(Boolean).join(" ");
 
@@ -54,13 +63,15 @@ export const search = (items: readonly Item[], q: string) =>
 export const filterItems = (items: readonly Item[], filter: Filter, skip?: Dim) =>
   items.filter((i) => DIMS.every((d) => d === skip || !filter[d] || i[d] === filter[d]));
 
-/** Значения для отбора. Строки нет, если выбирать не из чего: значение одно или у каждого объекта своё. */
-export function facets(items: readonly Item[], filter: Filter) {
+/** Значения для отбора. Строки нет, если выбирать не из чего: значение одно или у каждого объекта своё (кроме single). */
+export function facets(items: readonly Item[], filter: Filter, single = false) {
   return DIMS.flatMap((dim) => {
     const counts = new Map<string, number>();
     for (const i of filterItems(items, filter, dim)) if (i[dim]) counts.set(i[dim], (counts.get(i[dim]) ?? 0) + 1);
-    const values = [...counts].map(([value, n]) => ({ value, n })).sort((a, b) => b.n - a.n);
-    const useful = values.length > 1 && values.some((v) => v.n > 1);
+    const values = [...counts]
+      .map(([value, n]) => ({ value, n }))
+      .sort((a, b) => b.n - a.n || a.value.localeCompare(b.value, undefined, { numeric: true }));
+    const useful = values.length > 1 && (single || values.some((v) => v.n > 1));
     return useful || filter[dim] ? [{ dim, values }] : [];
   });
 }

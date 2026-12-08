@@ -10,14 +10,14 @@ test("устройства сервера: сортировка, группир�
   const table = page.locator("main table");
   const first = table.locator("tbody tr").first();
   await expect(first).toContainText("Главный вход");
-  await table.getByRole("button", { name: "Имя", exact: true }).click();
-  await expect(table.getByRole("columnheader", { name: /^Имя/ })).toHaveAttribute("aria-sort", "ascending");
+  await table.getByRole("button", { name: "Камера", exact: true }).click();
+  await expect(table.getByRole("columnheader", { name: /^Камера/ })).toHaveAttribute("aria-sort", "ascending");
   await page.getByLabel("Группировать").selectOption({ label: "Производитель" });
   await expect(table.locator("tr.lan-grp").first()).toContainText("Axis");
-  await page.getByRole("separator", { name: "Ширина столбца «Имя»" }).press("ArrowRight");
+  await page.getByRole("separator", { name: "Ширина столбца «Камера»" }).press("ArrowRight");
   await page.getByRole("button", { name: "Сбросить ширину" }).click();
   await page.getByPlaceholder("Имя, IP, MAC, производитель, модель…").fill("192.168.1.22");
-  await expect(table.locator("tr.fl-r")).toHaveCount(1);
+  await expect(table.locator("tr.lan-r")).toHaveCount(1);
   await page.getByRole("button", { name: "Сбросить фильтр" }).click();
 
   // Отметки не уводят из таблицы: к выборке — из панели под деревом
