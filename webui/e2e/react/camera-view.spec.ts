@@ -4,9 +4,10 @@ test.use({ ui: "new" });
 // «Главный вход»: есть динамик, реле и запись
 const CAMERA = "30000013-0000-4000-8000-000000000000";
 
-test("камера, «Просмотр»: живое, пауза, архив по шкале, снова живое", async ({ page, openApp }) => {
+test("камера, «Просмотр»: живое, пауза, архив по шкале, снова живое", async ({ page, browserName, openApp }) => {
   await openApp(`#node=${CAMERA}&tab=view`);
-  test.skip(await page.evaluate(() => !("RTCPeerConnection" in globalThis)), "в этом браузере нет WebRTC");
+  // На машинах GitHub WebKit не соединяется сам с собой (учебный шлюз — в той же странице)
+  test.skip(!!process.env["CI"] && browserName === "webkit", "видео в Safari на GitHub");
   const frame = page.getByRole("group", { name: "Видео." });
   await expect(frame.getByText("Остановлено")).toBeVisible();
   await page.getByRole("button", { name: "Смотреть", exact: true }).click();

@@ -85,8 +85,8 @@ test("поддетектор: изменить, создать, убрать и�
 });
 
 test("счётчик посетителей: щелчок по области меняет области местами", async ({ page, openApp, stand }) => {
-  const was = await propertiesOf(stand.url, VISITORS);
   await openApp(`#node=${VISITORS}`);
+  const was = await propertiesOf(stand.url, VISITORS);
   await page.locator("polygon").first().click();
   await expect(page.getByText("Консоль поменяла области местами")).toBeVisible();
   await apply(page);

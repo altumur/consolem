@@ -148,9 +148,8 @@ test("счётчик людей: область и сектора", async ({ pag
   await expect(page.locator(".dw-pcs")).toHaveCount(2);
   await expect(page.locator("#dwRight .g select")).toHaveCount(0);
   const ray = page.getByLabel("Луч 2", { exact: true });
-  const handle = await page.locator('[data-hit="people:a1"]').boundingBox();
-  if (!handle) throw new Error("луча нет");
-  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  // hover ждёт, пока кадр встанет на место
+  await page.locator('[data-hit="people:a1"]').hover();
   await page.mouse.down();
   await page.mouse.move(...(await pixel(page, [0.46, 0.9])), { steps: 4 });
   await page.mouse.up();

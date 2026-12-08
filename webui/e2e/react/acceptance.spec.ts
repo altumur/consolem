@@ -469,6 +469,8 @@ test("Р-14: режим карты сервера", async ({ page, openApp, stan
   await mode.selectOption({ label: "Постоянно" });
   await applyPlan(page, 1);
   await expect.poll(async () => (await edge())?.properties["recordMode"]).toBe("always");
+  // Сервер ответил раньше, чем страница прочитала новое значение
+  await expect(page.getByRole("button", { name: /^Показать план/ })).toHaveCount(0);
   await mode.selectOption({ label: "Авто" });
   await applyPlan(page, 1);
   await expect.poll(async () => (await edge())?.properties).not.toHaveProperty("recordMode");

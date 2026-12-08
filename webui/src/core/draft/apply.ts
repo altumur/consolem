@@ -115,7 +115,9 @@ export function createApply(client: QueryClient, { can, feature }: Pick<System, 
     }
     const steps = all.filter((s) => !s.alone);
     if (!units.length && !steps.length) return out;
-    const settle = (at: UnitPlan, error: unknown) => {
+    const settle = async (at: UnitPlan, error: unknown) => {
+      // Сначала новое значение, потом снять правку: иначе поле на миг показывает старое
+      await client.invalidateQueries({ queryKey: unitKey(at.unit.uid) });
       if (error === null) {
         dropPaths(
           at.unit.uid,
@@ -123,16 +125,15 @@ export function createApply(client: QueryClient, { can, feature }: Pick<System, 
         );
         out.ok.push(at);
       } else out.failed.push({ unit: at.unit, error });
-      void client.invalidateQueries({ queryKey: unitKey(at.unit.uid) });
     };
     if (!can("createOperation")) {
       for (const at of units) {
         try {
           await patchUnit(at.unit.uid, toPatch(at.rows), undefined, ifMatch(at.unit.version));
-          settle(at, null);
+          await settle(at, null);
         } catch (e) {
           note(at.unit.uid, e);
-          settle(at, e);
+          await settle(at, e);
         }
       }
       return out;
@@ -161,6 +162,7 @@ export function createApply(client: QueryClient, { can, feature }: Pick<System, 
       }
       throw e;
     }
+    const settled: Promise<void>[] = [];
     for (const item of operation.items) {
       const step = steps[item.index - units.length];
       if (step) out.steps.push(stepOutcome(step, item));
@@ -168,8 +170,9 @@ export function createApply(client: QueryClient, { can, feature }: Pick<System, 
       if (!at) continue;
       const problem = item.code ? { code: item.code, ...(item.params && { params: item.params }) } : null;
       if (problem && item.params?.field) setErrors(at.unit.uid, [{ ...problem, field: item.params.field }]);
-      settle(at, item.state === "ok" ? null : (problem ?? { code: "other" }));
+      settled.push(settle(at, item.state === "ok" ? null : (problem ?? { code: "other" })));
     }
+    await Promise.all(settled);
     return out;
   };
 }

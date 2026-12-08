@@ -62,9 +62,10 @@ test("камера: новое правило — черновик, где ка�
   await expect(page.locator("main")).toContainText("изменения — Создание");
 });
 
-test("камера, «Видео»: видео идёт, выбрать поток, живое под маской", async ({ page, openApp }) => {
+test("камера, «Видео»: видео идёт, выбрать поток, живое под маской", async ({ page, browserName, openApp }) => {
   await openApp(`#node=${CAMERA}&tab=vid`);
-  test.skip(await page.evaluate(() => !("RTCPeerConnection" in globalThis)), "в этом браузере нет WebRTC");
+  // На машинах GitHub WebKit не соединяется сам с собой (учебный шлюз — в той же странице)
+  test.skip(!!process.env["CI"] && browserName === "webkit", "видео в Safari на GitHub");
   await expect(page.getByText(/^Идёт · через/)).toBeVisible();
   const second = page.getByRole("radio", { name: /Второй/ });
   await second.click();
