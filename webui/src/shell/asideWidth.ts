@@ -21,3 +21,22 @@ export const asideWidth = {
     }
   },
 };
+
+const RAIL = "cfg.railHidden";
+/** Показаны ли разделы слева; ключ общий с прежней консолью. */
+export const railShownKept = {
+  read: (): boolean => {
+    try {
+      return localStorage.getItem(RAIL) !== "1";
+    } catch {
+      return true;
+    }
+  },
+  save: (shown: boolean) => {
+    try {
+      localStorage.setItem(RAIL, shown ? "0" : "1");
+    } catch {
+      // Живёт до перезагрузки
+    }
+  },
+};

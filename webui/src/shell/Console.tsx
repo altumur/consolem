@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useRoom } from "../assistant/useRoom";
 import { useDomainChoice, useDomains } from "../core/domain/domain";
 import { useT } from "../core/i18n/I18n";
+import { useKeptDrafts } from "../core/draft/keep";
 import { leaveGuards } from "../core/draft/leave";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
@@ -18,7 +19,8 @@ import { DomainSwitch } from "./DomainSwitch";
 import { GroupPage } from "./GroupPage";
 import { GlobalSearch } from "./GlobalSearch";
 import { Header } from "./Header";
-import { asideWidth } from "./asideWidth";
+import { toast } from "../ui/toasts";
+import { asideWidth, railShownKept } from "./asideWidth";
 import { ConnectionNotes } from "./ConnectionNotes";
 import { FullScreenButton, useFullScreen } from "./fullScreen";
 import { DetectorsPage, Dock, RULE_PARTS, SelectionPage, Wizards } from "./parts";
@@ -35,12 +37,15 @@ export function Console() {
   const go = useNav((s) => s.go);
   const t = useT();
   const [aside, setAside] = useState(asideWidth.read);
-  const [railShown, setRailShown] = useState(true);
+  const [railShown, setRailShown] = useState(railShownKept.read);
   const full = useFullScreen();
   const main = useRef<HTMLElement>(null);
   const narrowed = useRoom(main);
   const [plan, setPlan] = useState(false);
   useLeaveWarning();
+  useKeptDrafts((n, lost) => {
+    toast([n && t("draft.back", { n }), lost && t("draft.lost", { n: lost })].filter(Boolean).join(". "));
+  });
   // Необъявленный раздел не открывается ни одним путём
   const current = apps.some((a) => a.id === place.app) ? place.app : (apps[0]?.id ?? "");
   const hardware = current === "hw";
@@ -87,6 +92,7 @@ export function Console() {
           railShown={railShown}
           onRail={() => {
             setRailShown(!railShown);
+            railShownKept.save(!railShown);
           }}
         />
         <main id="main" ref={main}>

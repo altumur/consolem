@@ -31,13 +31,24 @@ export function PageTab({ unit, hidden, onFail, onAll }: Props) {
   );
 }
 
+// Ключ общий с прежней консолью: у каких видов открывать сразу «Все параметры»
+const KEY = "cfg.formAll";
+function kindsWithAll(): Record<string, unknown> {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) ?? "{}") as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
+
 /** «Все параметры» объекта со своей страницей или карточкой: форма по схеме на том же черновике. */
-export function useAllParams(exists: boolean) {
+export function useAllParams(exists: boolean, kind: string) {
   const t = useT();
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
-  const on = exists && place.form === "all";
+  const on = exists && (place.form === undefined ? kindsWithAll()[kind] === true : place.form === "all");
   const set = (all: boolean) => {
+    localStorage.setItem(KEY, JSON.stringify({ ...kindsWithAll(), [kind]: all || undefined }));
     go({ ...place, tab: "gen", form: all ? "all" : "" });
   };
   const label = t(on ? "page.back" : "page.all");

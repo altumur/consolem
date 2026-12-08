@@ -2782,6 +2782,8 @@
   "domain.tab.topology": "Topology",
   "domain.unallocated": "Unassigned",
   "domain.willDelete": "The domain “{name}” will be deleted.",
+  "draft.back": "Draft restored in this tab: {n, plural, one {# object} other {# objects}}",
+  "draft.lost": "{n, plural, one {# change was} other {# changes were}} not restored: passwords, user names, deleted objects and subsystem pages",
   "edge.all.axxon": "Axxon One: replication mode “Always”",
   "edge.all.camera": "The camera records only to the card. The server fetches all recordings from the card and keeps no live stream.",
   "edge.all.fit": "The channel is weak: the network load is even, the archive lags by minutes.",

@@ -61,6 +61,7 @@ function UnitView({ unit }: { unit: Unit }) {
   const ownCard = cardFor(system, unit, place.slice === "arch" ? STORAGE_CARDS : CARDS);
   const all = useAllParams(
     page.open || (ownCard !== null && entries(asFields(system.kinds.get(unit.kind)?.schema)).length > 0),
+    unit.kind,
   );
   const card = all.on ? null : ownCard;
   const children = useChildList(card?.tabsByChildren ? unit.uid : null);
