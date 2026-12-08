@@ -4,11 +4,13 @@ import type { Bookmark, JournalEvent } from "../../../core/api/gen/contract.sche
 import { useT } from "../../../core/i18n/I18n";
 import { isPlaying, type Player } from "../../../core/video/player";
 import { spanAt, type Span } from "../../../core/video/spans";
-import { ticksOf, type Range } from "./ticks";
+import { DAY, ticksOf, type Range } from "./ticks";
 import { useTime } from "../../../form/frame/time";
 import { eventMs, type Timeline } from "./useTimeline";
 
 const CLICK_PX = 4;
+export const REPEAT_MS = 300;
+const YEAR = 365 * DAY;
 const percent = (at: number, { from, to }: Range) => ((at - from) / Math.max(to - from, 1)) * 100;
 const place = (at: number, range: Range) => ({ insetInlineStart: `${percent(at, range)}%` });
 const stretch = (from: number, to: number, range: Range) => ({
@@ -16,8 +18,14 @@ const stretch = (from: number, to: number, range: Range) => ({
   width: `${percent(to, range) - percent(from, range)}%`,
 });
 
+interface Props {
+  player: Player;
+  timeline: Timeline;
+  onHelp: () => void;
+}
 /** Полоса шкалы: голова стоит в центре, тянут саму шкалу. Время идёт слева направо в любом языке. */
-export function TimelineBar({ player, timeline }: { player: Player; timeline: Timeline }) {
+export function TimelineBar({ player, timeline, onHelp }: Props) {
+  const lastKey = useRef(0);
   const t = useT();
   const time = useTime();
   const bar = useRef<HTMLDivElement>(null);
@@ -41,7 +49,7 @@ export function TimelineBar({ player, timeline }: { player: Player; timeline: Ti
     if (!held.moved && Math.abs(dx) < CLICK_PX) return;
     if (!held.moved) setHeld({ ...held, moved: true });
     const width = bar.current?.clientWidth ?? 1;
-    const next = Math.min(Date.now(), held.center - (dx / width) * zoom);
+    const next = Math.max(Date.now() - YEAR, Math.min(Date.now(), held.center - (dx / width) * zoom));
     timeline.drag(next);
     setHover(next);
   };
@@ -98,8 +106,13 @@ export function TimelineBar({ player, timeline }: { player: Player; timeline: Ti
         }}
         onPointerLeave={() => setHover(null)}
         onKeyDown={(e) => {
-          if (!onBarKey(e, player, timeline)) return;
+          const run = barAction(e, player, timeline, onHelp);
+          if (!run) return;
           e.preventDefault();
+          // Клавишу держат: каждый повтор — новый запрос записи
+          if (e.repeat && e.timeStamp - lastKey.current < REPEAT_MS) return;
+          lastKey.current = e.timeStamp;
+          run();
           // Шкала уехала из-под мыши
           setHover(null);
         }}
@@ -191,20 +204,20 @@ function Tip({ at, now, spans }: { at: number; now: number; spans: Span[] }) {
     .join(" · ");
 }
 
-function onBarKey(e: KeyboardEvent, player: Player, timeline: Timeline): boolean {
+function barAction(e: KeyboardEvent, player: Player, timeline: Timeline, onHelp: () => void): (() => void) | undefined {
   const keys: Record<string, () => void> = {
     ArrowLeft: () => timeline.go(player.moment - 10_000),
     ArrowRight: () => timeline.go(player.moment + 10_000),
     PageUp: () => timeline.go(player.moment - 60_000),
     PageDown: () => timeline.go(player.moment + 60_000),
     Home: () => timeline.go(timeline.range.from),
-    End: () => player.watch(),
+    End: timeline.goLive,
     Enter: () => player.toggle(),
     " ": () => player.toggle(),
+    "?": onHelp,
     "-": () => timeline.scale(false),
     "+": () => timeline.scale(true),
     "=": () => timeline.scale(true),
   };
-  keys[e.key]?.();
-  return e.key in keys;
+  return e.ctrlKey || e.metaKey || e.altKey ? undefined : keys[e.key];
 }

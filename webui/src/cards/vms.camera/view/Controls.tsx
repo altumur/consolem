@@ -15,6 +15,7 @@ export interface Actions {
   frame: (dir: 1 | -1) => void;
   help: () => void;
   full: () => void;
+  isFull: boolean;
 }
 
 export function useRateText() {
@@ -101,7 +102,11 @@ export function Controls({ player, actions, helpOpen }: { player: Player; action
       >
         <Icon name="keyboard" size={18} />
       </button>
-      {button("maximize", "view.full", actions.full)}
+      {button(
+        actions.isFull ? "minimize-2" : "maximize-2",
+        actions.isFull ? "view.notFull" : "view.full",
+        actions.full,
+      )}
     </div>
   );
 }

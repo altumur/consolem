@@ -134,7 +134,17 @@ export function useTimeline(uid: string, player: Player) {
     go,
     setSource,
     /** Шкалу тянут; null — отпустили без перехода */
-    drag: setAim,
+    drag: (at: number | null) => {
+      setAim(at);
+      if (at !== null) player.scrub(at);
+    },
+    aim,
+    /** К живому. */
+    goLive: () => {
+      goes.current++;
+      setAim(null);
+      player.goLive();
+    },
     scale: (larger: boolean) => {
       setWindow(null);
       show(scaled(zoom, larger));

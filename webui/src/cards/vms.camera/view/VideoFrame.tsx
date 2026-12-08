@@ -15,13 +15,13 @@ import { useMove } from "../ptz/useMove";
 import { useSpeed } from "../ptz/useSpeed";
 import { Controls, useRateText, type Actions } from "./Controls";
 import { KeysHelp } from "./KeysHelp";
+import { REPEAT_MS } from "./TimelineBar";
 import { Titles } from "./Titles";
 import { useTime } from "../../../form/frame/time";
 import { useLiveWords } from "../../../form/frame/useLiveWords";
 import type { Timeline } from "./useTimeline";
 
 const CLICK_MS = 250;
-const REPEAT_MS = 300;
 
 interface Props {
   unit: Unit;
@@ -85,7 +85,7 @@ export function VideoFrame({ unit, player, timeline, actions, helpOpen, network,
       {!archive && <Turn unit={unit} />}
       <Titles unit={unit} player={player} />
       <span className="live-note">{words}</span>
-      <Mode player={player} />
+      <Mode player={player} aim={timeline.aim} />
       <Controls player={player} actions={actions} helpOpen={helpOpen} />
       {playing && (
         <span key={String(paused)} className="vw-big on" aria-hidden="true">
@@ -127,25 +127,26 @@ function keyAction(e: KeyboardEvent, player: Player, timeline: Timeline, a: Acti
     Period: e.shiftKey ? rate(1) : () => a.frame(1),
     KeyF: a.full,
     KeyM: () => player.toggleMute(),
-    End: () => player.watch(),
-    Slash: a.help,
+    End: timeline.goLive,
+    ...(e.shiftKey && { Slash: a.help }),
     Escape: a.help,
     Minus: () => timeline.scale(false),
     NumpadSubtract: () => timeline.scale(false),
     Equal: () => timeline.scale(true),
     NumpadAdd: () => timeline.scale(true),
   };
-  return keys[e.code];
+  return e.key === "?" ? a.help : keys[e.code];
 }
 
-/** Живое или архив — в углу кадра. */
-function Mode({ player }: { player: Player }) {
+/** Живое или архив — в углу кадра; aim — куда тянут шкалу. */
+function Mode({ player, aim }: { player: Player; aim: number | null }) {
   const t = useT();
   const time = useTime();
   const rateText = useRateText();
   const now = useStore(player.store);
   if (!isPlaying(now)) return null;
-  const { archive, head, rate, paused } = now;
+  const { archive, rate, paused } = now;
+  const head = aim ?? now.head;
   const parts = archive
     ? [t("view.archive"), head !== null && time.full(head), rate !== 1 && rateText(rate)]
     : [t("view.live")];

@@ -8747,6 +8747,7 @@
   "view.noEarlierEvents": "There are no more events earlier on the timeline",
   "view.noLaterEvents": "There are no more events later on the timeline",
   "view.noRecords": "No recordings in this time window",
+  "view.notFull": "Exit full screen (F)",
   "view.note": "Note",
   "view.now": "Now",
   "view.offline": "Camera offline",
