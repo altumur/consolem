@@ -12,7 +12,8 @@ import { kindsUnder } from "../AddDialog";
 import { useSizeText } from "./size";
 import { placeOf, plannedVolumes, useStorages } from "./useVolumes";
 import { volumeName } from "./volume";
-import { NEW_VOLUME, useNewVolume, VolumeForm } from "./VolumeForm";
+import { NEW_VOLUME } from "./volumeDraft";
+import { useNewVolume, VolumeForm } from "./VolumeForm";
 
 /** Вид тома, который создают в хранилище этого вида. */
 export const volumeKind = (system: System, archiveKind: string) =>

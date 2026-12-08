@@ -8,7 +8,7 @@ import type { Disk } from "./volume";
 
 interface Props {
   label: MessageKey;
-  hint?: MessageKey;
+  hint?: MessageKey | undefined;
   bytes: unknown;
   disk?: Disk | undefined;
   onChange: (bytes: number | undefined) => void;

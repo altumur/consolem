@@ -1,7 +1,7 @@
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import type { ProfileCard } from "../../core/kinds/card";
 import { hasProfile } from "../../core/kinds/system";
-import { NewArchiveButton } from "../../form/storage/newArchive/NewArchive";
+import { NewArchiveButton } from "../../form/storage/newArchive/NewArchiveButton";
 import { isAllocated } from "../../tree/servers/useServerMove";
 import { CARDS } from "../cards";
 import { lazyPart } from "../../ui/lazyPart";

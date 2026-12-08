@@ -84,6 +84,28 @@ test("новое хранилище: мастер на сервере созда
   expect(await list(stand.url, `parentId=${made?.uid ?? ""}`)).toHaveLength(1);
 });
 
+test("мастер хранилища: черновик переживает перезагрузку, секрета в нём нет", async ({ page, openApp }) => {
+  await openApp(`#node=${SERVER}&tab=disk`);
+  await page.getByRole("button", { name: "Создать хранилище…" }).click();
+  const wizard = page.getByRole("dialog");
+  await wizard.getByText("Облачное", { exact: true }).click();
+  await wizard.getByRole("button", { name: "Далее" }).click();
+  await wizard.getByLabel("Имя").fill("Черновик");
+  await wizard.getByRole("button", { name: "Далее" }).click();
+  await wizard.getByLabel("Secret access key").fill("тайна");
+  await wizard.getByRole("button", { name: "Закрыть" }).click();
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("тайна");
+  await page.reload();
+  await expect(page.getByRole("status").filter({ hasText: "Шаг 3 из 4: Первый том · Черновик" })).toBeVisible();
+  await page.getByRole("button", { name: "Продолжить" }).click();
+  await wizard.getByRole("textbox", { name: "Бакет", exact: true }).fill("bucket-1");
+  await expect(wizard.getByText("Ввести пароль или секрет снова")).toBeVisible();
+  await wizard.getByRole("button", { name: "Отмена" }).click();
+  await page.getByRole("button", { name: "Удалить черновик" }).last().click();
+  await expect(wizard).toHaveCount(0);
+  await expect(page.locator(".dc-dock")).toHaveCount(0);
+});
+
 test("срез «Хранилища»: таблица домена, отбор и поиск", async ({ page, openApp }) => {
   await openApp(`#node=${DOMAIN}&tab=stor&slice=arch`);
   const rows = page.locator(".as-tbl tbody tr");

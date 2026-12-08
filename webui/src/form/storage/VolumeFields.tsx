@@ -19,10 +19,17 @@ interface Props {
 export function VolumeFields({ place, value, self, onChange }: Props) {
   const disks = useDisks(place, self);
   const set = (change: VolumeProps) => onChange(changeVolume(place, value, change, disks));
+  const onBucket = place.address === "bucket";
+  const inFile = place.address === "nas" || value["mode"] === "file";
+  const ownService = ["azure", "minio", "s3c"].includes(place.provider ?? "");
   const size = (
     <SizeField
-      label={place.address === "nas" || value["mode"] === "file" ? "stor.size.file" : "stor.size"}
-      hint={SIZE_HINTS[place.address === "disk" && value["mode"] === "file" ? "file" : place.address]}
+      label={onBucket ? "stor.volume.size" : inFile ? "stor.size.file" : "stor.size"}
+      hint={
+        onBucket && ownService
+          ? undefined
+          : SIZE_HINTS[place.address === "disk" && value["mode"] === "file" ? "file" : place.address]
+      }
       bytes={value["sizeBytes"]}
       disk={place.address === "disk" ? disks.find((d) => d.disk === value["disk"]) : undefined}
       onChange={(sizeBytes) => set({ sizeBytes })}
@@ -42,7 +49,7 @@ export function VolumeFields({ place, value, self, onChange }: Props) {
           />
         </>
       )}
-      {place.address === "bucket" && <BucketFields provider={place.provider ?? "s3"} value={value} onChange={set} />}
+      {onBucket && <BucketFields provider={place.provider ?? "s3"} value={value} onChange={set} />}
       {!(place.address === "disk" && value["mode"] === "part") && size}
     </div>
   );

@@ -1,61 +1,126 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { createAction } from "../../../core/api/action";
 import { createUnits, runKindAction } from "../../../core/api/gen/contract";
-import type { Unit, UnitsCreateRequest, UnitsCreateResult } from "../../../core/api/gen/contract.schemas";
+import type { UnitsCreateRequest, UnitsCreateResult } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useProblemText } from "../../../core/i18n/useProblemText";
 import { isOf } from "../../../core/kinds/abilities";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { useNav } from "../../../core/nav/nav";
 import { Button } from "../../../ui/Button";
-import { Dialog } from "../../../ui/Dialog";
-import { Icon } from "../../../ui/Icon";
+import { Confirm } from "../../../ui/Confirm";
+import { Dock } from "../../../ui/Dock";
 import { toast } from "../../../ui/toasts";
+import { WizardWindow } from "../../../ui/WizardWindow";
+import { useNames } from "../../RefField";
+import { useArchiveWords } from "../archive";
 import { checkSpec } from "../checkSpec";
 import { str } from "../volume";
+import {
+  closeArchive,
+  dropArchive,
+  editArchive,
+  hasWork,
+  startArchive,
+  STEPS,
+  useArchiveWizard,
+  wizard,
+  type ArchiveDraft,
+} from "./draft";
 import { CheckStep, KindStep, SettingsStep, VolumeStep } from "./steps";
-import { archiveKinds, useArchiveForm } from "./useArchiveForm";
+import { useArchiveForm } from "./useArchiveForm";
 
-/** «Создать хранилище…» на сервере или в домене. */
-export function NewArchiveButton({ place }: { place: Unit }) {
+const VIEWS = { kind: KindStep, set: SettingsStep, volume: VolumeStep, check: CheckStep } as const;
+
+/** Мастер «Новое хранилище»: окно, а пока оно закрыто — строка с черновиком. */
+export function NewArchive() {
   const t = useT();
-  const [open, setOpen] = useState(false);
-  if (!archiveKinds(useSystem()).length) return null;
+  const words = useArchiveWords();
+  const draft = useArchiveWizard((s) => s.draft);
+  const open = useArchiveWizard((s) => s.open);
+  const asked = useArchiveWizard((s) => s.asked);
+  const flash = useArchiveWizard((s) => s.flash);
+  const [dropping, setDropping] = useState(false);
+  if (!draft) return null;
+  const sum = draft.name.trim() || words.kind(draft.kind);
+  const step = t("det.wz.dockStep", {
+    n: STEPS.indexOf(draft.step) + 1,
+    total: STEPS.length,
+    step: t(`anew.step.${draft.step}`),
+  });
+  const drop = () => {
+    if (hasWork(draft)) setDropping(true);
+    else dropArchive();
+  };
   return (
     <>
-      <Button small onClick={() => setOpen(true)}>
-        <Icon name="plus" />
-        {t("anew.button")}
-      </Button>
-      {open && <NewArchive place={place} onClose={() => setOpen(false)} />}
+      {open ? (
+        <Window draft={draft} onDrop={drop} />
+      ) : (
+        hasWork(draft) && (
+          <Dock
+            title={t("anew.title")}
+            note={`${step} · ${sum}`}
+            resume={t("det.wz.continue")}
+            drop={t("det.wz.dropAction")}
+            flash={flash}
+            onFlashed={() => wizard.setState({ flash: false })}
+            onResume={() => wizard.setState({ open: true })}
+            onDrop={drop}
+          />
+        )
+      )}
+      {dropping && (
+        <Confirm
+          title={t("anew.drop")}
+          action={t("det.wz.dropAction")}
+          cancel={t("anew.drop.stay")}
+          onConfirm={dropArchive}
+          onClose={() => setDropping(false)}
+        >
+          {t("anew.drop.about")}
+        </Confirm>
+      )}
+      {asked && (
+        <Confirm
+          title={t("det.wz.unfinished")}
+          action={t("det.wz.restart")}
+          cancel={t("anew.keep")}
+          warn={t("anew.restart.about")}
+          onConfirm={() => startArchive(asked)}
+          onClose={() => wizard.setState({ asked: null })}
+        >
+          {`${t("anew.title")}: ${sum}`}
+        </Confirm>
+      )}
     </>
   );
 }
 
-const STEPS = [
-  { id: "kind", Step: KindStep },
-  { id: "set", Step: SettingsStep },
-  { id: "volume", Step: VolumeStep },
-  { id: "check", Step: CheckStep },
-] as const;
-
-export function NewArchive({ place, onClose }: { place: Unit; onClose: () => void }) {
+function Window({ draft, onDrop }: { draft: ArchiveDraft; onDrop: () => void }) {
   const t = useT();
   const system = useSystem();
   const problemText = useProblemText();
   const client = useQueryClient();
   const go = useNav((s) => s.go);
-  const [at, setAt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [send] = useState(() => createAction<UnitsCreateRequest, UnitsCreateResult>((body) => createUnits(body)));
-  const archive = useArchiveForm(place);
-  const { form, spec, problem } = archive;
+  const archive = useArchiveForm(draft);
+  const { spec, problem, serverId, domainId } = archive;
+  const { kind: kindName } = useArchiveWords();
+  const owner = serverId ?? domainId ?? "";
+  const names = useNames([owner]);
+  const at = STEPS.indexOf(draft.step);
   const blockOf = (id: string) => (id === "kind" || id === "volume" ? problem[id] : null);
-  const block = blockOf(STEPS[at]?.id ?? "");
-  const canReach = (i: number) => STEPS.slice(0, i).every((s) => !blockOf(s.id));
+  const block = blockOf(draft.step);
+  const canReach = (i: number) => STEPS.slice(0, i).every((s) => !blockOf(s));
   const last = at === STEPS.length - 1;
-  const { Step } = STEPS[at] ?? STEPS[0];
+  const step = (i: number) => {
+    const id = STEPS[i];
+    if (id) editArchive({ step: id });
+  };
+  const Step = VIEWS[draft.step];
 
   const create = async () => {
     setBusy(true);
@@ -66,16 +131,16 @@ export function NewArchive({ place, onClose }: { place: Unit; onClose: () => voi
         const attach = refused.field?.endsWith("attachExisting");
         const mismatch = refused.params?.["reason"] === "storageMismatch";
         toast(attach ? t(mismatch ? "anew.attach.mismatch" : "anew.attach.gone") : problemText(refused));
-        if (attach) archive.set({ volume: { ...form.volume, found: null } });
+        if (attach) editArchive({ volume: { ...draft.volume, found: null } });
         return;
       }
       for (const key of ["tree", "units"]) void client.invalidateQueries({ queryKey: [key] });
       const units = done[0]?.units ?? [];
       const unformatted = units.some((u) => u.properties["state"] === "unfmt");
       toast(
-        t(form.volume.source === "found" ? "anew.done.records" : unformatted ? "anew.done.unformatted" : "anew.done"),
+        t(draft.volume.source === "found" ? "anew.done.records" : unformatted ? "anew.done.unformatted" : "anew.done"),
       );
-      onClose();
+      dropArchive();
       const created = units.find((u) => isOf(system, u.kind, "vms.archive/1"));
       if (created) go({ app: "hw", node: created.uid, tab: "arch" }, { link: true });
     } catch (e) {
@@ -89,10 +154,10 @@ export function NewArchive({ place, onClose }: { place: Unit; onClose: () => voi
     setBusy(true);
     try {
       const [child] = archive.item().children;
-      const { result } = await runKindAction(form.kind, "check", {
+      const { result } = await runKindAction(draft.kind, "check", {
         params: {
           provider: archive.provider,
-          volume: checkSpec(system, form.kind, { ...child?.properties, name: child?.name }),
+          volume: checkSpec(system, draft.kind, { ...child?.properties, name: child?.name }),
         },
       });
       toast(
@@ -106,60 +171,46 @@ export function NewArchive({ place, onClose }: { place: Unit; onClose: () => voi
     setBusy(false);
   };
 
+  const server = serverId && names.get(serverId);
   return (
-    <Dialog
-      title={`${t("anew.title")} · ${place.name}`}
-      wide
-      className={`bbox-copy dc-box ${at ? "wz-m" : "wz-l"}`}
-      onClose={onClose}
+    <WizardWindow
+      title={[t("anew.title"), names.get(owner)].filter(Boolean).join(" · ")}
+      steps={STEPS.map((id, i) => ({ id, label: t(`anew.step.${id}`), reach: canReach(i) }))}
+      current={draft.step}
+      onStep={(id) => step(STEPS.findIndex((s) => s === id))}
+      note={t("det.wz.saved")}
+      className={at ? "wz-m" : "wz-l"}
+      closeLabel={t("det.wz.close")}
+      onClose={closeArchive}
       foot={
         <>
-          <Button onClick={onClose}>{t("common.cancel")}</Button>
-          {STEPS[at]?.id === "volume" && spec.check && system.can("runKindAction") && (
-            <Button busy={busy} disabled={block !== null} onClick={() => void check()}>
+          <Button onClick={onDrop}>{t("common.cancel")}</Button>
+          {draft.step === "volume" && spec.check && system.can("runKindAction") && (
+            <Button busy={busy} onClick={() => void check()}>
               {t("stor.check.bucket")}
             </Button>
           )}
           <span className="tfoot-gap" />
-          <span className="dc-sum">{block ? t(block) : archive.name}</span>
-          {at > 0 && <Button onClick={() => setAt(at - 1)}>{t("common.back")}</Button>}
+          <span className="dc-sum">
+            {block ? t(block) : [draft.name.trim() || kindName(draft.kind), server].filter(Boolean).join(" · ")}
+          </span>
+          {at > 0 && <Button onClick={() => step(at - 1)}>{t("common.back")}</Button>}
           <Button
             primary
             busy={last && busy}
             disabled={block !== null || (last && !canReach(at))}
-            onClick={() => (last ? void create() : setAt(at + 1))}
+            onClick={() => (last ? void create() : step(at + 1))}
           >
             {t(last ? "anew.create" : "anew.next")}
           </Button>
         </>
       }
     >
-      <div className="dc-step">
-        <div className="dc-steps">
-          {STEPS.map(({ id }, i) => (
-            <Fragment key={id}>
-              {i > 0 && <span className="dc-st-sep" />}
-              <button
-                type="button"
-                className={i === at ? "dc-st on" : "dc-st"}
-                aria-current={i === at ? "step" : undefined}
-                disabled={!canReach(i)}
-                onClick={() => setAt(i)}
-              >
-                <span className="cp-step">{i + 1}</span>
-                {t(`anew.step.${id}`)}
-              </button>
-            </Fragment>
-          ))}
+      <section className="cp-col">
+        <div className="cp-scroll wz-scroll">
+          <Step archive={archive} />
         </div>
-        <div className="dc-body">
-          <section className="cp-col">
-            <div className="cp-scroll wz-scroll">
-              <Step archive={archive} />
-            </div>
-          </section>
-        </div>
-      </div>
-    </Dialog>
+      </section>
+    </WizardWindow>
   );
 }
