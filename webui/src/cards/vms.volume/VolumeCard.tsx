@@ -7,12 +7,12 @@ import { draftValues } from "../../form/useUnitSchema";
 import { useDrafts } from "../../core/draft/drafts";
 import { useArchiveWords } from "../../form/storage/archive";
 import { SwitchRow } from "../../form/storage/SwitchRow";
-import { Tile } from "../../form/storage/Tile";
 import { UnitLink } from "../../form/storage/UnitLink";
 import { Refusals, useEdits } from "../../form/storage/useEdits";
 import { useVolumeWords } from "../../form/storage/useVolumeWords";
 import { placeOf, useStorages } from "../../form/storage/useVolumes";
 import { VolumeFields } from "../../form/storage/VolumeFields";
+import { Tiles } from "../../ui/Tiles";
 import { VolumeActions } from "./VolumeActions";
 import { ShrinkNote } from "./ShrinkNote";
 
@@ -68,11 +68,13 @@ function Volume({ unit, archive }: { unit: Unit; archive: Unit }) {
             onChange={(on) => edits.set("writeStopped", on)}
           />
         </div>
-        <div className="mx" style={{ marginBlockStart: 10 }}>
-          <Tile label={t("vol.state")}>
-            <span style={{ fontSize: 14 }}>{words.state(unit)}</span>
-          </Tile>
-          <Tile label={t("vol.count")}>{count}</Tile>
+        <div style={{ marginBlockStart: 10 }}>
+          <Tiles
+            items={[
+              { id: "state", label: t("vol.state"), value: <span style={{ fontSize: 14 }}>{words.state(unit)}</span> },
+              { id: "count", label: t("vol.count"), value: count },
+            ]}
+          />
         </div>
         <VolumeActions unit={unit} archive={archive} last={count <= 1} />
         <p className="sub" style={{ marginBlockStart: 10 }}>

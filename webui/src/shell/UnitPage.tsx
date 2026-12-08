@@ -26,6 +26,7 @@ import { CARDS } from "./cards";
 import { FullScreenButton } from "./fullScreen";
 import { AllParams, PageTab, useAllParams } from "./PageTab";
 import { PlanDialog } from "./PlanDialog";
+import { STORAGE_CARDS } from "./storages/StoragePlace";
 
 // Своя страница заменяет вкладки вида; вкладки механизма остаются
 const MECHANISM_TABS = new Set(["acc"]);
@@ -57,7 +58,7 @@ function UnitView({ unit }: { unit: Unit }) {
   const schema = useUnitSchema(unit);
   const page = usePage(unit);
   const all = useAllParams(page.open);
-  const card = all.on ? null : cardFor(system, unit, CARDS);
+  const card = all.on ? null : cardFor(system, unit, place.slice === "arch" ? STORAGE_CARDS : CARDS);
   const ownTabs = card
     ? card.tabs(unit, system).map(({ id, label }) => ({ id, label: t(label) }))
     : schema

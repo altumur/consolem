@@ -1,0 +1,205 @@
+import { useQueries } from "@tanstack/react-query";
+import { useState } from "react";
+import type { Unit } from "../../core/api/gen/contract.schemas";
+import { useT } from "../../core/i18n/I18n";
+import { useProblemText } from "../../core/i18n/useProblemText";
+import { isOf } from "../../core/kinds/abilities";
+import { useSystem } from "../../core/kinds/SystemProvider";
+import { useNav } from "../../core/nav/nav";
+import { unitsQuery } from "../../core/units/lists";
+import { useNames } from "../../form/RefField";
+import { useArchiveWords } from "../../form/storage/archive";
+import { factsOf } from "../../form/storage/archiveFacts";
+import { useSizeText } from "../../form/storage/size";
+import { UnitLink } from "../../form/storage/UnitLink";
+import { useStorages } from "../../form/storage/useVolumes";
+import { str } from "../../form/storage/volume";
+import { mark, useSelection } from "../../tree/selection";
+import { Icon } from "../../ui/Icon";
+import { matches } from "../../ui/pages";
+import { Pager } from "../../ui/Pager";
+import { SearchBox } from "../../ui/SearchBox";
+import { usePages } from "../../ui/usePages";
+import { COLUMNS, FILTERS, fits, sortArchives, type ArchiveLine, type Column, type Filter } from "./archives";
+
+const NUMBERS: readonly Column[] = ["days", "cams"];
+
+/** Хранилища домена или сервера одной таблицей. Отмечают те же объекты, что в дереве. */
+export function ArchivesTable({ place }: { place: Unit }) {
+  const t = useT();
+  const system = useSystem();
+  const problemText = useProblemText();
+  const { kindFull } = useArchiveWords();
+  const [filter, setFilter] = useState<Filter>("all");
+  const [sort, setSort] = useState<{ by: Column; desc: boolean }>({ by: "owner", desc: false });
+  const [q, setQ] = useState("");
+  const marked = useSelection((s) => s.ids);
+  const of = isOf(system, place.kind, "vms.server/1") ? "server" : "domain";
+  const { archives, volumes, ready, error } = useStorages(of === "server" ? (place.domainId ?? null) : place.uid);
+  const list = archives.filter((a) => of === "domain" || a.parentId === place.uid || a.parentId === null);
+  const names = useNames(list.flatMap((a) => a.parentId ?? a.domainId ?? []));
+  const cameras = useQueries({
+    queries: list.map((a) => unitsQuery({ implements: "vms.camera/1", archiveId: a.uid })),
+  });
+  const lines = list.map((archive, i): ArchiveLine => ({
+    archive,
+    facts: factsOf(archive, volumes),
+    owner: names.get(archive.parentId ?? archive.domainId ?? "") ?? "—",
+    cameras: cameras[i]?.data?.length ?? null,
+  }));
+  const found = lines.filter(
+    (l) =>
+      fits(l, filter) &&
+      matches(
+        q,
+        l.archive.name,
+        l.owner,
+        kindFull(l.archive.kind, l.archive.properties["provider"]),
+        ...volumes.filter((v) => v.parentId === l.archive.uid).map((v) => str(v.properties["disk"])),
+      ),
+  );
+  const pages = usePages(sortArchives(found, sort.by, sort.desc));
+  const shown = pages.rows.map((l) => l.archive.uid);
+  return (
+    <section className="card">
+      <div className="ch">{t(`astor.title.${of}`)}</div>
+      <div className="cb">
+        {error ? (
+          <div className="nt err">{problemText(error)}</div>
+        ) : !ready ? (
+          <p className="sub">{t("common.loading")}</p>
+        ) : !lines.length ? (
+          <p className="sub">{t(of === "domain" ? "astor.none" : "server.noStorages")}</p>
+        ) : (
+          <>
+            <SearchBox
+              value={q}
+              placeholder={t("astor.search")}
+              onChange={(v) => {
+                setQ(v);
+                pages.setPage(1);
+              }}
+            />
+            <div className="as-chips">
+              {FILTERS.map((id) => {
+                const n = lines.filter((l) => fits(l, id)).length;
+                if (id === "error" && !n) return null;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`as-chip ${id === filter ? "on" : ""} ${id === "error" ? "warn" : ""}`}
+                    aria-pressed={id === filter}
+                    onClick={() => {
+                      setFilter(id);
+                      pages.setPage(1);
+                    }}
+                  >
+                    {t(id === "all" || id === "error" ? `astor.filter.${id}` : `astor.filter.${of}.${id}`)}
+                    <b>{n}</b>
+                  </button>
+                );
+              })}
+            </div>
+            <table className="as-tbl">
+              <thead>
+                <tr>
+                  <th className="ts-td">
+                    <input
+                      type="checkbox"
+                      className="ts-chk"
+                      aria-label={t("acam.checkPage")}
+                      checked={shown.length > 0 && shown.every((uid) => marked.has(uid))}
+                      onChange={(e) => mark(shown, e.target.checked)}
+                    />
+                  </th>
+                  {COLUMNS.map((by) => {
+                    const on = sort.by === by;
+                    const num = NUMBERS.includes(by) ? "as-num" : "";
+                    return (
+                      <th key={by} className={num} aria-sort={on ? (sort.desc ? "descending" : "ascending") : "none"}>
+                        <button
+                          type="button"
+                          className={`as-th ${on ? "on" : ""} ${num}`}
+                          onClick={() => setSort({ by, desc: on ? !sort.desc : by === "used" })}
+                        >
+                          {t(`astor.col.${by}`)}
+                          {on && (sort.desc ? " ↓" : " ↑")}
+                        </button>
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+              <tbody>
+                {pages.rows.map((line) => (
+                  <Row key={line.archive.uid} line={line} place={place} marked={marked.has(line.archive.uid)} />
+                ))}
+              </tbody>
+            </table>
+            {!found.length && <p className="sub">{t(q ? "common.nothing" : "astor.filteredOut")}</p>}
+            <Pager {...pages} />
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+const STATE_CLASS = { error: "bad", maint: "off", closed: "off", ok: "ok" } as const;
+
+function Row({ line, place, marked }: { line: ArchiveLine; place: Unit; marked: boolean }) {
+  const t = useT();
+  const sizeText = useSizeText();
+  const nav = useNav((s) => s.place);
+  const go = useNav((s) => s.go);
+  const { archive, facts, owner, cameras } = line;
+  const ownerId = archive.parentId ?? archive.domainId ?? "";
+  const { used } = facts;
+  const days = archive.properties["retentionDays"];
+  const open = () => go({ ...nav, app: "hw", node: archive.uid, tab: "gen" }, { link: true });
+  return (
+    <tr
+      tabIndex={0}
+      className={marked ? "ts-on" : undefined}
+      onClick={open}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && e.target === e.currentTarget) open();
+      }}
+    >
+      <td className="ts-td" onClick={(e) => e.stopPropagation()}>
+        <input
+          type="checkbox"
+          className="ts-chk"
+          aria-label={archive.name}
+          checked={marked}
+          onChange={(e) => mark([archive.uid], e.target.checked)}
+        />
+      </td>
+      <td className="as-nm">
+        <span className="as-name">
+          <Icon name="database" />
+          <span>{archive.name}</span>
+        </span>
+      </td>
+      <td>{ownerId === place.uid ? owner : <UnitLink uid={ownerId}>{owner}</UnitLink>}</td>
+      <td>
+        {used === null ? (
+          <span className="as-num">{sizeText(facts.sizeBytes)}</span>
+        ) : (
+          <span className="as-use">
+            <span className={`as-bar ${used >= 90 ? "bad" : used >= 75 ? "warn" : ""}`}>
+              <i style={{ width: `${used}%` }} />
+            </span>
+            <span className="as-num">{t("astor.used", { n: used, size: sizeText(facts.sizeBytes) })}</span>
+          </span>
+        )}
+      </td>
+      <td className="as-num">{typeof days === "number" ? t("astor.days", { n: days }) : "—"}</td>
+      <td className="as-num">{cameras ?? "…"}</td>
+      <td>
+        <span className={`pf-st ${STATE_CLASS[facts.state]}`}>{t(`astor.state.${facts.state}`)}</span>
+      </td>
+    </tr>
+  );
+}
