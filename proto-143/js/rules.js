@@ -3192,7 +3192,8 @@ function evTrendFix(k,match){
   const lo=r.min!=null?{min:r.min}:{},hi=r.max!=null?{max:r.max}:{};
   match[m.id]=match.trend==="leave"?{...lo,...hi,outside:true}:match.trend==="down"?{max:r.max??r.min}:{min:r.min??r.max};
 }
-const evBoolName=(m,v)=>i18n(m.names?.[String(v)]||(v?"да":"нет"));
+// Без подписей значений — «Лицо живое: да»: одно «да» не говорит, о каком поле речь
+const evBoolName=(m,v)=>m.names?.[String(v)]?i18n(m.names[String(v)]):`${i18n(m.label)}: ${i18n(v?"да":"нет")}`;
 // Границы поля: подпись перед полями и список [граница, подпись]
 function evBounds(m,match){
   const u=evUnit(m),ul=u?`${i18n(m.label)}, ${i18n(u)}`:i18n(m.label);

@@ -48,14 +48,14 @@ UiCheck(async ({ ok, until }) => {
   ok(!("age" in mt()), "обе границы пусты — поля нет");
   fire(byLabel("Температура, °C: от"), "37.5"); paint();
   ok(JSON.stringify(mt().temperature) === '{"min":37.5}', "дробная граница: " + JSON.stringify(mt().temperature));
-  const live = selWith("да");
-  ok(live && [...live.options].map((o) => o.textContent).join("|") === "Лицо живое: любое|да|нет", "живость: любое, да, нет");
+  const live = selWith("Лицо живое: любое");
+  ok(live && [...live.options].map((o) => o.textContent).join("|") === "Лицо живое: любое|Лицо живое: да|Лицо живое: нет", "живость: подпись поля у каждого значения");
   fire(live, "false"); paint();
   ok(mt().liveness === false, "«нет» пишет false (булево, не строка)");
   ok(/нет/.test(phrase()), "итог: false виден в подписи: " + phrase());
-  fire(selWith("да"), "true");
+  fire(selWith("Лицо живое: любое"), "true");
   ok(mt().liveness === true, "«да» пишет true");
-  fire(selWith("да"), ""); paint();
+  fire(selWith("Лицо живое: любое"), ""); paint();
   ok(!("liveness" in mt()), "«любое» снимает поле");
   close();
 
@@ -171,8 +171,8 @@ UiCheck(async ({ ok, until }) => {
     cam.events = patch(camWas, "face.list", "liveness", { type: "boolean", "x-label": lab("lv", "Живое лицо") });
     ruleCatFromKinds();
     open("face.list");
-    const yn = selWith("да");
-    ok(yn && [...yn.options].map((o) => o.textContent).join("|") === "Живое лицо: любое|да|нет", "булево без enum: любое, да, нет");
+    const yn = selWith("Живое лицо: любое");
+    ok(yn && [...yn.options].map((o) => o.textContent).join("|") === "Живое лицо: любое|Живое лицо: да|Живое лицо: нет", "булево без enum: любое, да, нет");
     fire(yn, "true"); paint();
     ok(mt().liveness === true, "«да» пишет true");
     close();
