@@ -3,14 +3,12 @@ import { useStore } from "zustand";
 import { createAction } from "../../../core/api/action";
 import { runUnitAction } from "../../../core/api/gen/contract";
 import type { Operation, Unit, UnitActionRequest, UnitActionResult } from "../../../core/api/gen/contract.schemas";
-import { shown } from "../../../core/draft/draft";
-import { useDrafts } from "../../../core/draft/drafts";
 import { useT } from "../../../core/i18n/I18n";
 import type { MessageKey } from "../../../core/i18n/languages";
 import { useProblemText } from "../../../core/i18n/useProblemText";
 import { toast } from "../../../ui/toasts";
 import { useSendMode } from "../sendMode";
-import { asked, clearAsked, type Command } from "./command";
+import { asked, clearAsked, whyNot, type Command } from "./command";
 import { ConfigDialog } from "./ConfigDialog";
 import { readReported } from "./configRows";
 
@@ -21,21 +19,11 @@ export function DeviceCommand({ unit }: { unit: Unit }) {
   const t = useT();
   const problemText = useProblemText();
   const mode = useSendMode(unit);
-  const draft = useDrafts((s) => s.drafts[unit.uid]);
   const { uid, command, reported } = useStore(asked);
   const waits = uid === unit.uid && !reported ? command : undefined;
-
-  const whyNot = (what: Command): MessageKey | null => {
-    if (mode.rtsp) return "cam.cfg.rtsp";
-    if (unit.status?.link === "offline" || unit.properties["enabled"] === false) return "cam.cfg.offline";
-    if (mode.recorder && mode.late) return "cam.cfg.recorderLate";
-    if (what === "readConfig") return mode.on ? null : "cam.cfg.already";
-    if (!shown(unit, draft, ["properties", "model"])) return "cam.cfg.noModel";
-    return mode.recorder && !mode.on ? "cam.cfg.recorderOff" : null;
-  };
   const ask = useEffectEvent(async (what: Command) => {
     clearAsked();
-    const why = whyNot(what);
+    const why = whyNot(what, unit, mode);
     if (why) {
       toast(t(why));
       return;

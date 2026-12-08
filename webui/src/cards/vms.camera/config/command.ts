@@ -1,5 +1,10 @@
 import { createStore } from "zustand/vanilla";
+import type { Unit } from "../../../core/api/gen/contract.schemas";
+import { shown } from "../../../core/draft/draft";
+import { drafts } from "../../../core/draft/drafts";
+import type { MessageKey } from "../../../core/i18n/languages";
 import type { CardMenuItem } from "../../../core/kinds/card";
+import { sendMode, type SendMode } from "../sendMode";
 import type { Reported } from "./configRows";
 
 /** Команды камеры: обе только читают. */
@@ -14,12 +19,24 @@ interface Asked {
 export const asked = createStore<Asked>(() => ({ uid: null }));
 export const clearAsked = () => asked.setState({ uid: null }, true);
 
-const item = (id: Command, label: CardMenuItem["label"]): CardMenuItem => ({
+/** Почему команду камере не дать. */
+export function whyNot(what: Command, unit: Unit, mode: SendMode): MessageKey | null {
+  if (mode.rtsp) return "cam.cfg.rtsp";
+  if (unit.status?.link === "offline" || unit.properties["enabled"] === false) return "cam.cfg.offline";
+  if (mode.recorder && mode.late) return "cam.cfg.recorderLate";
+  if (what === "readConfig") return mode.on ? null : "cam.cfg.already";
+  if (!shown(unit, drafts.getState().drafts[unit.uid], ["properties", "model"])) return "cam.cfg.noModel";
+  return mode.recorder && !mode.on ? "cam.cfg.recorderOff" : null;
+}
+
+const item = (id: Command, label: CardMenuItem["label"], icon: CardMenuItem["icon"]): CardMenuItem => ({
   id,
   label,
+  ...(icon && { icon }),
+  why: (unit, read) => whyNot(id, unit, sendMode(unit, read(unit.parentId ?? ""), drafts.getState().drafts)),
   run: (uid) => asked.setState({ uid, command: id }, true),
 });
-const ITEMS = [item("defaults", "cam.cfg.resetMenu"), item("readConfig", "cam.cfg.loadMenu")];
+const ITEMS = [item("defaults", "cam.cfg.resetMenu", "rotate-ccw"), item("readConfig", "cam.cfg.loadMenu", "download")];
 
 /** Пункты меню камеры: «Сбросить к умолчаниям…» и «Загрузить настройки с устройства…». */
 export const deviceItems = (actions: readonly string[]) => ITEMS.filter(({ id }) => actions.includes(id));

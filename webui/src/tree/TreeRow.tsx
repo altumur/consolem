@@ -14,9 +14,10 @@ import { Marked } from "../ui/Marked";
 import { useTreeFilter } from "./filter";
 import { RenameField } from "./RenameField";
 import { useCut } from "./cutPaste";
-import { nodeStatus, nodeTitle, shortOf, type Fault } from "./nodeStatus";
+import { isRuleOff, nodeStatus, nodeTitle, shortOf, type Fault } from "./nodeStatus";
 import type { Mark } from "./marks";
 import type { MoreRow, NodeRow, Row } from "./rows";
+import { useKnown } from "./useKnown";
 
 export type Part = "toggle" | "check" | "row" | "menu" | "star";
 interface Props {
@@ -111,7 +112,11 @@ function Node({
   };
   const draftName = useDrafts(draftOf("name"));
   const draftShort = useDrafts(draftOf("short"));
+  // Номер в строке — у прочитанных объектов: у остальных на большой системе его не знает и дерево
+  const full = useKnown(node.id);
+  const number = draftShort ?? (full ? shortOf(node, full) : "");
   const short = draftShort ?? shortOf(node);
+  const ruleOff = isOf(system, node.kind, "vms.camera/1") && isRuleOff(full);
   const edited = useDrafts((s) => node.id in s.drafts);
   const pending = usePending(node.id);
   const busy = useQueue((s) => busyOf(s.job).has(node.id));
@@ -161,7 +166,7 @@ function Node({
         {expandable && <Chevron open={open} />}
       </span>
       {node.kind !== "svcs" && <Check row={row} mark={mark} onPart={onPart} />}
-      {node.kind !== "detkind" && <KindMark row={row} lost={status.lost} />}
+      {node.kind !== "detkind" && <KindMark row={row} lost={status.lost} ruleOff={ruleOff} />}
       <span className="nm" style={strong ? STRONG : undefined} title={label || onRename ? undefined : rowTip(row, t)}>
         {onRename ? (
           <RenameField
@@ -170,7 +175,7 @@ function Node({
             onDone={onRename}
           />
         ) : (
-          <Name text={label?.name ?? nodeTitle(named, short)} server={inPlan ? nodeTitle(node) : null} q={q} />
+          <Name text={label?.name ?? nodeTitle(named, number)} server={inPlan ? nodeTitle(node) : null} q={q} />
         )}
         {label?.also !== undefined && (
           <span className="dl-nm-cam">
@@ -200,7 +205,9 @@ function Node({
         </span>
       ) : null}
       <span className="n-meta">
-        {status.mark && status.mark !== "license" ? (
+        {ruleOff ? (
+          <span className="n-tail" />
+        ) : status.mark && status.mark !== "license" ? (
           <FaultMark fault={status.mark} />
         ) : (
           <span className="n-tail">{status.mark && <License />}</span>
@@ -303,7 +310,12 @@ function Check({ row, mark, onPart }: Pick<Props, "mark" | "onPart"> & { row: No
   );
 }
 
-function KindMark({ row: { node, open, label }, lost }: { row: NodeRow; lost: "domain" | "server" | null }) {
+interface KindMarkProps {
+  row: NodeRow;
+  lost: "domain" | "server" | null;
+  ruleOff: boolean;
+}
+function KindMark({ row: { node, open, label }, lost, ruleOff }: KindMarkProps) {
   const t = useT();
   const system = useSystem();
   const { kinds } = system;
@@ -317,23 +329,24 @@ function KindMark({ row: { node, open, label }, lost }: { row: NodeRow; lost: "d
   const icon = kindIcon(code);
   const name = icon === "folder" && open ? "folder-open" : icon;
   const image = name ? <Icon name={name} /> : "•";
-  if (!lost) return <span className={`ici ici-${cssName(code)}`}>{image}</span>;
+  if (!lost && !ruleOff) return <span className={`ici ici-${cssName(code)}`}>{image}</span>;
   return (
     <span
-      className={`ici ici-${cssName(code)} ici-stmark ici-nosig`}
+      className={`ici ici-${cssName(code)} ici-stmark ${lost ? "ici-nosig" : "ici-ruletmp"}`}
       role="img"
-      aria-label={t(lost === "domain" ? "tree.lost.domain" : "tree.lost.server")}
+      aria-label={t(lost === "domain" ? "tree.lost.domain" : lost ? "tree.lost.server" : "tree.ruleOff")}
     >
       {image}
       <span className="ici-overlay" aria-hidden="true">
         <svg className="ici-overlay-svg" viewBox="0 0 10 10">
-          <circle cx="5" cy="5" r="4.65" fill="var(--one-danger)" />
+          <circle cx="5" cy="5" r="4.65" fill={lost ? "var(--one-danger)" : "var(--one-fg-subtle)"} />
           <path
-            d="M3.4 3.4 6.6 6.6M6.6 3.4 3.4 6.6"
+            d={lost ? "M3.4 3.4 6.6 6.6M6.6 3.4 3.4 6.6" : "M5 5V2.25"}
             stroke="var(--one-accent-on)"
             strokeWidth="1.35"
             strokeLinecap="round"
           />
+          {!lost && <path d="M5 5h2.55" stroke="var(--one-accent-on)" strokeWidth="1.15" strokeLinecap="round" />}
         </svg>
       </span>
     </span>

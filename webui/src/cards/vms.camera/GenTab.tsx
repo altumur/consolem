@@ -9,6 +9,7 @@ import { GeoFields } from "../../form/map/GeoFields";
 import { Placement } from "../../form/Placement";
 import type { FieldSchema } from "../../form/schema";
 import { useCameraSections } from "./useCameraSections";
+import { identifierOf } from "../../tree/contents/columns";
 import { FoldersSection } from "../../tree/FoldersSection";
 import { useAllFolders } from "../../tree/useAllFolders";
 import { ByRecorder, ConnectionForm, ConnectionView, useConnectionFields } from "./Connection";
@@ -23,6 +24,8 @@ export function GenTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
   const params = (n: number) => t("sections.params", { n });
   const { recorder } = useSendMode(unit);
   const sound = useSound(unit);
+  // Номер не задан — номером служит числовое короткое имя, а у камеры регистратора — его номер и канал
+  const number = identifierOf(unit.properties, recorder?.properties ?? null);
   const ident = pick(schema, ["name", "short", "identifier"]);
   const conn = useConnectionFields(unit, schema);
   const place = pick(schema, ["labels", "alarmKinds"]);
@@ -41,7 +44,10 @@ export function GenTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
           <FieldsBody
             unit={unit}
             schema={schema}
-            fields={ident.map(([name, p]) => [name, name === "identifier" ? { ...p, readOnly: true } : p])}
+            fields={ident.map(([name, p]) => [
+              name,
+              name === "identifier" ? { ...p, readOnly: true, ...(number && { default: number }) } : p,
+            ])}
             editing={editing}
             labels={{ identifier: "ID" }}
             plain

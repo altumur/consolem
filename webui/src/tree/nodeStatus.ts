@@ -1,4 +1,4 @@
-import type { TreeNode } from "../core/api/gen/contract.schemas";
+import type { TreeNode, Unit } from "../core/api/gen/contract.schemas";
 
 export type Fault = "auth" | "conn" | "drv";
 interface NodeStatus {
@@ -32,10 +32,13 @@ export function hasStatus(node: TreeNode, status: string): boolean {
 }
 
 /** Короткий номер; пусто — его нет. */
-export function shortOf({ unit }: TreeNode): string {
-  const short = unit?.brief?.["short"];
+export function shortOf({ unit }: TreeNode, full?: Unit): string {
+  // У шага пути нет данных объекта: номер — из полной записи
+  const short = unit?.brief?.["short"] ?? full?.properties["short"];
   return typeof short === "string" || typeof short === "number" ? String(short) : "";
 }
+/** Камеру выключило правило: об этом знает полная запись. */
+export const isRuleOff = (unit: Unit | undefined) => typeof unit?.status?.observed?.["disabledByRuleId"] === "string";
 /** «1. Главный вход»: короткий номер перед именем. */
 export const nodeTitle = (node: TreeNode, short = shortOf(node)): string =>
   short.trim() ? `${short}. ${node.name}` : node.name;

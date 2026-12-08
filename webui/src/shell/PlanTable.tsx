@@ -65,11 +65,11 @@ export function PlanTable({ units, steps, uid, clash, onOpen, onSettle }: Props)
             </Fragment>
           );
         })}
-        {steps.map(({ owner, step, label, result }, k) => (
+        {steps.map(({ owner, step, label, result, was }, k) => (
           <tr key={`${owner}${step}`}>
             <td className="bk-num">{before(units.length) + k + 1}</td>
             <td>{label}</td>
-            <td className="bk-note">—</td>
+            <td className="bk-note">{was ?? "—"}</td>
             {clash && <td className="bk-note">{t("plan.sameThere")}</td>}
             <td>
               <b>{result}</b>

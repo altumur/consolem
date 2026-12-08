@@ -75,8 +75,9 @@ export function useSliceCounts(slice: SliceId, group: Grouping): (id: SliceId) =
   return (id) => {
     const rest = plain(id);
     const wide = id === "cam" ? about(cameras, "slice.aboutCams").text : id === "all" || id === "srv" ? rest.text : "";
-    if (!found || id.startsWith("lay:")) return { ...rest, wide };
-    const { n, more } = found(id);
+    const counted = id.startsWith("lay:") ? null : found?.(id);
+    if (!counted) return { ...rest, wide };
+    const { n, more } = counted;
     return {
       text: formatNumber(n) + (more ? "+" : ""),
       hint: t(more ? "slice.foundMore" : "slice.found", { n }),

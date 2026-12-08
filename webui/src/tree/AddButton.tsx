@@ -87,6 +87,13 @@ function ForeignAdd({ unit }: { unit: Unit }) {
   return <Plus label={t("add.title")} onClick={() => openAddWizard({ domainId })} />;
 }
 
+/** Видеокарта сервера: только устройства. */
+export function AddDevices({ unit }: { unit: Unit }) {
+  const t = useT();
+  const place = placeFor(useSystem(), unit);
+  return place && <Plus label={t("add.title")} onClick={() => openAddWizard(place)} />;
+}
+
 /** Домен и сервер: устройства, а под стрелкой — остальное. */
 function SplitAdd({ unit }: { unit: Unit }) {
   const t = useT();

@@ -1,6 +1,6 @@
 import type { ListUnitsParams, TreeNode, Unit } from "../core/api/gen/contract.schemas";
 import { layoutOf, type Grouping, type SliceId, type System } from "../core/kinds/system";
-import { gpuId } from "../core/units/group";
+import { gpuId, unallocId } from "../core/units/group";
 import { NO_KINDS } from "../core/units/lists";
 import type { Section, TreeShape } from "./rows";
 import type { Fill } from "./useSliceFill";
@@ -8,7 +8,7 @@ import type { Fill } from "./useSliceFill";
 export type KindsOf = System["kinds"];
 
 /** Группа, которой на сервере нет. */
-type OwnGroup = "nofolder" | "svcs" | "norec" | "asnet" | "asbare";
+type OwnGroup = "nofolder" | "unalloc" | "svcs" | "norec" | "asnet" | "asbare";
 export type GroupNames = Record<OwnGroup | "unlinked", string>;
 export const groupId = (group: string, domainId: string) => `${group}:${domainId}`;
 export const UNLINKED = "unlinked:";
@@ -112,6 +112,7 @@ export function treeShape(
     return [{ ref, group: { ...group, hasChildren: slice !== "srv" }, lone: true }];
   }
 
+  const isUnknown = (node: TreeNode) => !kinds.get(node.kind)?.["x-ui-category"]?.length;
   const isCamera = (kind: string) => kinds.get(kind)?.implements?.includes("vms.camera/1") === true;
   // Регистратор: камеры — внутри него
   const recorders = new Set([...kinds.values()].filter((k) => isCamera(k.kind)).flatMap((k) => k.parents));
@@ -125,6 +126,8 @@ export function treeShape(
   const offline = (node: TreeNode) => node.unit?.status?.link === "offline";
 
   function canOpen(node: TreeNode): boolean {
+    // Камеры и тома хранилища — в его карточке
+    if (isArchive(node)) return false;
     if (slice === "arch")
       return isServer(node) ? holders?.has(node.id) !== false : isDomain(node) || node.group === true;
     if (isServer(node) && offline(node)) return false;
@@ -158,8 +161,9 @@ export function treeShape(
     noteOf: (node) => (isDomain(node) && offline(node) && slice !== "arch" && !detectors ? "domainOffline" : null),
     sort(nodes, parent) {
       if (!parent) return nodes.toSorted((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-      if (!isDomain(parent) || !servers) return nodes;
-      const order = new Map(servers.map((uid, i) => [uid, i]));
+      const list = isDomain(parent) ? servers : isServer(parent) ? archives?.map((a) => a.uid) : undefined;
+      if (!list) return nodes;
+      const order = new Map(list.map((uid, i) => [uid, i]));
       return nodes.toSorted((a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity) || 0);
     },
     sectionsOf(node, from) {
@@ -179,22 +183,29 @@ export function treeShape(
       if (isDomain(node) && from === "servers") {
         const stores = slice !== "acfa" && (!archives || archives.some((a) => !a.parentId && a.domainId === node.id));
         const own: Section[] = [
-          { ...main, only: isServer, part: true },
+          { ...main, only: isServer, part: slice !== "srv" },
           ...(stores ? [{ ref: { layout: "archives", id: node.id }, only: isArchive }] : []),
         ];
-        const groups: Section = { ...main, only: (n) => n.group === true };
+        // Группа видна и пустой
+        const id = unallocId(node.id);
+        const groups: Section = {
+          ref: { layout: from, id },
+          group: groupNode(id, "unalloc", names.unalloc, node.id),
+          lone: true,
+        };
         if (slice === "srv") return [...own, groups];
         const norec = ownGroup("norec", node, { noRecord: true });
-        return [...own, { ...groups, part: true }, norec, { ...main, only: (n) => !isPlace(n) }];
+        return [...own, groups, norec, { ...main, only: (n) => !isPlace(n) }];
       }
       // Хранилища сервера — из их раскладки
       if (isServer(node) && from === "servers" && slice !== "acfa")
         return [
           { ...main, only: (n) => isCamera(n.kind) },
-          { ...main, part: true, only: (n) => !isCamera(n.kind) && !inView(n, "sys") },
+          { ...main, part: true, only: (n) => !isCamera(n.kind) && !inView(n, "sys") && !isUnknown(n) },
           { ref: { layout: "archives", id: node.id } },
           ...gpuSection(node),
           { ...main, part: true, only: (n) => !isCamera(n.kind) && inView(n, "sys") },
+          { ...main, part: true, only: (n) => !isCamera(n.kind) && isUnknown(n) },
         ];
       return [main];
     },

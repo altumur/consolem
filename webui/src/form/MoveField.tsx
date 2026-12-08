@@ -8,7 +8,7 @@ import { useSystem } from "../core/kinds/SystemProvider";
 import { unitQuery } from "../core/units/queries";
 import { RefField } from "./RefField";
 
-const MOVE = "move";
+const MOVE = "moveUnit";
 
 /** «Камера»: перенести вход, выход или звук к другому устройству. */
 export function MoveField({ unit, note }: { unit: Unit; note?: ReactNode }) {
@@ -31,7 +31,13 @@ export function MoveField({ unit, note }: { unit: Unit; note?: ReactNode }) {
     }
     const { name } = await client.query(unitQuery(uid));
     setOwnSteps(unit.uid, MOVE, [
-      { item: { uid: unit.uid, move: uid }, version: unit.version, label: t("move.to"), result: name },
+      {
+        item: { uid: unit.uid, move: uid },
+        version: unit.version,
+        label: t("folder.toCamera"),
+        was: parent.name,
+        result: name,
+      },
     ]);
   };
   return (

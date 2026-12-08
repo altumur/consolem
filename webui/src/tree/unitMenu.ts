@@ -373,12 +373,14 @@ export function useUnitMenu() {
         ? [menuItem("copy", t("tree.menu.copySettings"), () => ask("copy"), { icon: "square-check" })]
         : []),
       ...params,
-      ...cardMenu(system, kind).map(({ id: key, label, run }) =>
-        menuItem(key, t(label), () => {
+      ...cardMenu(system, kind).map(({ id: key, label, icon, why, run }) => {
+        const reason = cached && why?.(cached, (uid) => client.getQueryData<Unit>(unitKey(uid)));
+        const pick = () => {
           if (nav.getState().place.node !== id) nav.getState().go({ ...nav.getState().place, app: "hw", node: id });
           run(id);
-        }),
-      ),
+        };
+        return menuItem(key, t(label), pick, { ...(icon && { icon }), ...(reason && { why: t(reason) }) });
+      }),
       ...rules,
       star,
     ];

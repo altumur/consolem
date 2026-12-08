@@ -57,6 +57,7 @@ export function useTreeRows({ slice, group, view }: ReturnType<typeof useTreeVie
         group,
         {
           nofolder: t("tree.group.nofolder"),
+          unalloc: t("server.unallocated"),
           svcs: t("tree.group.svcs"),
           norec: t("tree.group.norec"),
           asnet: t("tree.group.asnet"),

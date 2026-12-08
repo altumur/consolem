@@ -238,7 +238,7 @@ export function Tree({ note }: { note?: ReactNode }) {
       canRename(system, { kind: current.node.kind })
     )
       renameInTree({ id: current.node.id, field: "name" });
-    else if (e.key === "Escape" && (marked.size || clip.ids.length)) {
+    else if (e.key === "Escape" && (checking || marked.size || clip.ids.length)) {
       clearSelection();
       clip.cut([]);
     } else return;

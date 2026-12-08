@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { Unit } from "../../core/api/gen/contract.schemas";
-import { shown } from "../../core/draft/draft";
+import { shown, type Draft } from "../../core/draft/draft";
 import { useDrafts } from "../../core/draft/drafts";
 import { unitQuery } from "../../core/units/queries";
 import { SEND_PATH } from "../../form/deviceEdits";
@@ -17,8 +17,11 @@ export interface SendMode {
 }
 export function useSendMode(camera: Unit): SendMode {
   const parent = useQuery({ ...unitQuery(camera.parentId ?? ""), enabled: camera.parentId !== null }).data;
-  const recorder = parent?.kind === "ipsrv" ? parent : null;
   const drafts = useDrafts((s) => s.drafts);
+  return sendMode(camera, parent, drafts);
+}
+export function sendMode(camera: Unit, parent: Unit | undefined, drafts: Readonly<Record<string, Draft>>): SendMode {
+  const recorder = parent?.kind === "ipsrv" ? parent : null;
   const isConsole = (u: Unit) => shown(u, drafts[u.uid], SEND_PATH) === "console";
   const vendor = shown(camera, drafts[camera.uid], ["properties", "vendor"]);
   const rtsp = typeof vendor === "string" && /^rtsp$/i.test(vendor.trim());
