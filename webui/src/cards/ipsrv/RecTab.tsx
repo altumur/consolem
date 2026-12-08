@@ -10,6 +10,7 @@ import { EditSections, type EditSection } from "../../form/EditSections";
 import { useNames } from "../../form/RefField";
 import { EdgeStorage } from "../../form/storage/EdgeStorage";
 import { useRulesOf } from "../../form/storage/useRulesOf";
+import { toast } from "../../ui/toasts";
 import { LinkCell } from "./LinkCell";
 import type { TabProps } from "./parts";
 import { useStorageSize } from "./useStorageSize";
@@ -78,7 +79,11 @@ export function RecTab({ unit, parts: { cameras, storage } }: TabProps) {
               id={`${id}a`}
               disabled={locked}
               value={archive ?? MIXED}
-              onChange={(e) => set((rec) => archiveEdits(rec, e.target.value))}
+              onChange={(e) => {
+                const uid = e.target.value;
+                set((rec) => archiveEdits(rec, uid));
+                toast(t(uid ? "ips.rec.archiveSet" : "ips.rec.off", { n: cameras.length }));
+              }}
             >
               {archive === null && (
                 <option value={MIXED} disabled>
@@ -102,7 +107,10 @@ export function RecTab({ unit, parts: { cameras, storage } }: TabProps) {
               id={`${id}m`}
               disabled={locked}
               value={mode ?? MIXED}
-              onChange={(e) => set((rec) => modeEdits(rec, e.target.value, choices[0]?.uid, schedules[0]?.id))}
+              onChange={(e) => {
+                set((rec) => modeEdits(rec, e.target.value, choices[0]?.uid, schedules[0]?.id));
+                toast(t("ips.rec.modeSet", { n: cameras.length }));
+              }}
             >
               {mode === null && (
                 <option value={MIXED} disabled>
@@ -170,7 +178,7 @@ export function RecTab({ unit, parts: { cameras, storage } }: TabProps) {
           >
             <LinkCell unit={camera} />
             <td>{rec.archiveId ? archiveName(rec.archiveId) : "—"}</td>
-            <td>{modeText(rec.mode)}</td>
+            <td>{rec.mode === "none" ? t("rec.mode.none") : modeText(rec.mode)}</td>
           </tr>
         ))}
       </tbody>

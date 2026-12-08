@@ -1,5 +1,7 @@
+import { useQuery } from "@tanstack/react-query";
 import { useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { useT } from "../../core/i18n/I18n";
+import { unitQuery } from "../../core/units/queries";
 import { LiveVideo } from "../../form/frame/LiveVideo";
 import { CORNERS, dragArea, overflows, type Area, type Grip } from "./area";
 import { asStrings, fullColor, highlight, visibleLines, type Word } from "./receipt";
@@ -27,6 +29,7 @@ export function AreaFrame({ pos, cameraId, area, lines, onChange }: Props) {
   const layer = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const { x, y, w, h } = drag?.now ?? area;
+  const camera = useQuery(unitQuery(cameraId)).data;
   const visible = visibleLines(lines, pos.rules);
   const tooSmall = overflows(visible, pos.lineHeight, { x, y, w, h });
 
@@ -50,7 +53,7 @@ export function AreaFrame({ pos, cameraId, area, lines, onChange }: Props) {
   };
   return (
     <div className="vid live-frame pos-vid">
-      <LiveVideo key={cameraId} camera={{ uid: cameraId }} />
+      <LiveVideo key={cameraId} camera={camera ?? { uid: cameraId }} said />
       {/* Кадр справа налево не переворачивается */}
       <div className="pos-layer" dir="ltr" ref={layer}>
         <div

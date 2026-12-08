@@ -11,7 +11,7 @@ import { useSystem } from "../../../core/kinds/SystemProvider";
 import type { Player } from "../../../core/video/player";
 import { Button } from "../../../ui/Button";
 import { toast } from "../../../ui/toasts";
-import { useTime } from "./time";
+import { useTime } from "../../../form/frame/time";
 import type { Timeline } from "./useTimeline";
 
 /** Отметки периода и новая отметка: момент или отрезок. */

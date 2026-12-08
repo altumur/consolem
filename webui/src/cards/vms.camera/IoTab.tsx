@@ -73,8 +73,9 @@ function Periphery({ camera, list, editing }: { camera: Unit; list: Unit[]; edit
   const isOn = (u: Unit) => isUnitOn(u, drafts[u.uid]);
   const stateOf = (u: Unit): State => (!isOn(u) ? "off" : u.status?.link === "offline" ? "bad" : "ok");
   const label = (kind: string) => text(system.kinds.get(kind)?.label) || kind;
+  const plural = (kind: string) => text(system.kinds.get(kind)?.labelPlural) || label(kind);
   const facets: Facet[] = [
-    { id: "kind", label: t("cam.io.types"), of: (u) => u.kind, text: label },
+    { id: "kind", label: t("cam.io.types"), of: (u) => u.kind, text: plural },
     { id: "state", label: t("cam.io.states"), of: stateOf, text: (v) => t(`cam.io.${v as State}`) },
   ];
   const visible = list.filter((u) => fits(u, facets, filter));
@@ -212,7 +213,7 @@ function PeripheryRow({ camera, unit, type, state, editing, picked, onPick, onSw
           className="pf-nm"
           onClick={() => go({ app: "hw", node: unit.uid, tab: edge ? "rep" : "gen" }, { link: true })}
         >
-          {icon && <Icon name={icon} />}
+          {icon ? <Icon name={icon} /> : <span className={`ici ici-${unit.kind}`}>•</span>}
           <span id={id}>{unit.name}</span>
         </button>
       </td>

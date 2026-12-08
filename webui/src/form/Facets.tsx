@@ -24,9 +24,19 @@ interface Props<T> {
   className?: string;
   /** Сколько значений признака видно сразу */
   max?: number;
+  /** И без значений: одно «все» */
+  always?: boolean;
 }
 /** «Показать: все или уточните» — значения признаков со счётчиками. */
-export function Facets<T>({ list, facets, filter, onChange, className = "pf-scope", max = Infinity }: Props<T>) {
+export function Facets<T>({
+  list,
+  facets,
+  filter,
+  onChange,
+  className = "pf-scope",
+  max = Infinity,
+  always = false,
+}: Props<T>) {
   const t = useT();
   const [open, setOpen] = useState<readonly string[]>([]);
   const without = (id: string) => Object.fromEntries(Object.entries(filter).filter(([key]) => key !== id));
@@ -41,21 +51,23 @@ export function Facets<T>({ list, facets, filter, onChange, className = "pf-scop
       ),
     }))
     .filter(({ id, values }) => values.length > 1 || filter[id] !== undefined);
-  if (!rows.length) return null;
+  if (!rows.length && !always) return null;
   const chosen = facets.flatMap(({ id, text }) => (filter[id] === undefined ? [] : [text(filter[id])]));
   return (
     <div className={`bk-sum bk-scope ${className}`.trimEnd()}>
       <div className="bk-scope-h">
         <span className="bk-scope-l">{t("cam.io.show")}</span>
         <Chip text={t("cam.io.all")} n={list.length} on={!chosen.length} onPick={() => onChange({})} />
-        <span className="sub bk-scope-or">{t("cam.io.narrow")}</span>
+        {rows.length > 0 && <span className="sub bk-scope-or">{t("cam.io.narrow")}</span>}
       </div>
       {rows.map(({ id, label, values, text }) => {
         const all = open.includes(id) || values.length <= max + 1;
         const shown = all ? values : values.filter(([v], i) => i < max || filter[id] === v);
         return (
           <div className="bk-sum-row bk-facet" key={id}>
-            <span className="bk-facet-l">{label}</span>
+            <span className="bk-facet-l" data-fk={`row:${id}`}>
+              {label}
+            </span>
             {shown.map(([value, n]) => (
               <Chip
                 key={value}

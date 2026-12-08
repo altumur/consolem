@@ -22,14 +22,29 @@ interface Props {
   bad: boolean;
   /** Что написано, пока ничего не выбрано */
   empty?: string;
+  className?: string;
   /** Пустым поле не бывает */
   required?: boolean;
   self: { uid: string; domainId: string | null } | null;
   onChange: (value: string[]) => void;
 }
 
-/** Ссылка на объекты x-ref: поиск по серверу, весь перечень сюда не читаем. */
-export function RefField({ schema, id, value, multiple, bad, empty = "—", required = false, self, onChange }: Props) {
+/** Объектов больше — вместо списка поле с поиском по серверу */
+const SHORT = 200;
+
+/** Ссылка на объекты x-ref: одна страница перечня списком; не поместился — поиск по серверу. */
+export function RefField({
+  schema,
+  id,
+  value,
+  multiple,
+  bad,
+  empty = "—",
+  required = false,
+  className = "",
+  self,
+  onChange,
+}: Props) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
@@ -37,12 +52,12 @@ export function RefField({ schema, id, value, multiple, bad, empty = "—", requ
   const ref = refOf(schema);
   const found = useQuery({
     queryKey: ["ref", ref, self?.domainId, q],
-    enabled: open,
+    enabled: open || !multiple,
     placeholderData: keepPreviousData,
     staleTime: 10_000,
     queryFn: () =>
       listUnits({
-        limit: 100,
+        limit: SHORT,
         ...(ref?.implements && { implements: ref.implements.join(",") }),
         ...(ref?.kinds && { kind: ref.kinds.join(",") }),
         ...(ref?.scope === "domain" && self?.domainId && { domainId: self.domainId }),
@@ -85,6 +100,22 @@ export function RefField({ schema, id, value, multiple, bad, empty = "—", requ
       <span className="dev-tpl-val">{chosen.map((c) => c.name).join(", ") || empty}</span>
     </Combobox.Trigger>
   );
+  if (!multiple && !found.data?.nextCursor && !q)
+    return (
+      <select
+        id={id}
+        className={[className, bad && "bad sf-bad"].filter(Boolean).join(" ") || undefined}
+        value={value[0] ?? ""}
+        onChange={(e) => onChange(e.target.value ? [e.target.value] : [])}
+      >
+        {!(required && value.length) && <option value="">{empty}</option>}
+        {[...list, ...chosen.filter((c) => !list.some((x) => x.uid === c.uid))].map((c) => (
+          <option key={c.uid} value={c.uid}>
+            {c.name}
+          </option>
+        ))}
+      </select>
+    );
   if (multiple)
     return (
       <Combobox.Root
