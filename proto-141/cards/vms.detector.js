@@ -286,7 +286,7 @@ function dwZoneFormHtml(id,a,kd){
     <label class="dw-f"><span>${i18n("Описание")}</span><input type="text" class="dw-txt" maxlength="256" value="${escHtml(m.desc||"")}" ${onEv("input",ev("desc"))}></label>`;
   if(kd==="area"&&a.type==="in"&&!a.sec){
     const n=a.pts.length,fo=[`<option value=""${a.front==null?" selected":""}>${i18n("Нет")}</option>`].concat(a.pts.map((_,i)=>`<option value="${i}"${a.front===i?" selected":""}>${i18n("Сторона")} ${i+1}–${(i+1)%n+1}</option>`)).join("");
-    const co=[["","Нет: зона — область"],["in","Внутрь"],["out","Наружу"],["both","В обе стороны"]].map(([v,l])=>`<option value="${v}"${(a.cross||"")===v?" selected":""}>${i18n(l)}</option>`).join("");
+    const co=[["","Нет"],["in","Внутрь"],["out","Наружу"],["both","В обе стороны"]].map(([v,l])=>`<option value="${v}"${(a.cross||"")===v?" selected":""}>${i18n(l)}</option>`).join("");
     h+=`<label class="dw-f"><span>${i18n("Передняя сторона")}</span><select ${onEv("change",["dwZoneMeta",id,a.id,"front",onEv.value])}>${fo}</select></label>
       ${dwHelp("Детектор считает эту сторону зоны передней, например въезд на место парковки. Кадр отмечает переднюю сторону уголком. Номера точек показаны на кадре.")}
       <label class="dw-f"><span>${i18n("Пересечение границы")}</span><select ${onEv("change",["dwZoneMeta",id,a.id,"cross",onEv.value])}>${co}</select></label>
