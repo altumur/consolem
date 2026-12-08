@@ -384,5 +384,19 @@ UiCheck(async ({ ok, until }) => {
   const k = cbxRef(addSel()); k.sig += "x";
   ok(cbxTwinSure(old, k) === null, "пункты поля изменились — список не переходит к новому полю");
   cbxClose(); ruleRestore(); paint();
+  // Карточки незаконченных мастеров стоят над нижней полосой «Показать план», а не поверх её кнопок
+  ruleOpen(okR.id); paint(); ruleEdit((x) => { x.name = name0 + " *"; }); paint();
+  const docks = wzDocks();
+  ok(document.querySelector("#main .card-foot") && getComputedStyle(docks).bottom === "84px", "полоса «Не применено» видна — карточки мастеров над ней: bottom " + getComputedStyle(docks).bottom);
+  // Пробный запуск: ввод времени и сразу щелчок «Запустить пробно» — кнопка та же, щелчок не теряется
+  ruleCheckOpen();
+  const runBtn = () => [...document.querySelectorAll("#bmFoot button")].find((b) => b.textContent.includes("Запустить пробно"));
+  const tIn = document.querySelector("#bmodal input[type=time]"), rb0 = runBtn();
+  tIn.focus(); tIn.value = "03:00"; tIn.dispatchEvent(new FocusEvent("blur"));
+  ok(rck.time === "03:00" && runBtn() === rb0 && rb0.isConnected, "время 03:00 принято, кнопка «Запустить пробно» не перерисована");
+  tIn.value = ""; tIn.dispatchEvent(new FocusEvent("blur"));
+  ok(rck.time === rck.nowTime && document.querySelector("#bmodal input[type=time]").value === rck.nowTime, "пустое время — снова текущее, поле его показывает");
+  closeBulkModal(); ruleRestore(); paint();
+  ok(getComputedStyle(docks).bottom === "16px", "без полосы карточки мастеров — у края: bottom " + getComputedStyle(docks).bottom);
 });
 }

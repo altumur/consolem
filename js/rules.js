@@ -2547,7 +2547,9 @@ function ruleCheckEv(j,id,s){
   if(x===undefined)delete ev[id];else ev[id]=x;
   w.ev=ev;ruleCheckRender();
 }
-function ruleCheckTime(v){if(rck&&(v||rck.nowTime)===rck.time)return;ruleCheckSet("time",v||rck.nowTime)}
+// Поле уже показывает новое время — без перерисовки: она заменила бы кнопки окна, и щелчок «Запустить пробно»
+// сразу после ввода (уход фокуса из поля) пропал бы. Пустое поле — снова текущее время, его надо показать
+function ruleCheckTime(v){if(!rck||(v||rck.nowTime)===rck.time)return;if(v)rck.time=v;else ruleCheckSet("time",rck.nowTime)}
 function ruleCheckRender(){
   const r=curRule();if(!r||!rck)return;
   const drafted=ruleDraft&&ruleDraft.id===r.id&&ruleDiffLive().length>0;

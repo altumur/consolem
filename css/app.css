@@ -2921,6 +2921,8 @@ html[data-theme="light"] .busy-chip{background:var(--one-control-hover);color:va
 .dc-dock.wz-dock-flash{animation:wzDockFlash 2.4s ease-out}
 @media (prefers-reduced-motion:reduce){.dc-dock.wz-dock-flash{animation:none}}
 .wz-docks:empty{display:none}
+/* Нижняя полоса «Не применено · Сбросить · Показать план» видна — карточки незаконченных мастеров стоят над ней, а не поверх её кнопок */
+body:has(#main .card-foot) .wz-docks{bottom:84px}
 body:has(.mask.wz-mask.open) .wz-docks,body:has(#bmodal.open) .wz-docks{display:none}
 .dc-sum{align-self:center;font-size:12px;color:var(--mu);margin-right:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dr.wz-win .db>.tfoot{flex:none;margin:0;background:none}
