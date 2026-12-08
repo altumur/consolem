@@ -1,5 +1,7 @@
 import type { ListUnitsParams, TreeNode, Unit } from "../core/api/gen/contract.schemas";
 import { layoutOf, type Grouping, type SliceId, type System } from "../core/kinds/system";
+import { gpuId } from "../core/units/group";
+import { NO_KINDS } from "../core/units/lists";
 import type { Section, TreeShape } from "./rows";
 import type { Fill } from "./useSliceFill";
 
@@ -25,6 +27,10 @@ export interface TreeFacts {
   archives?: readonly Pick<Unit, "uid" | "parentId" | "domainId">[] | undefined;
   domains?: readonly { uid: string; name: string }[] | undefined;
   fill?: Fill | null;
+  /** Видеокарта по uid сервера */
+  gpus?: ReadonlyMap<string, string>;
+  /** Камеры, чьи детекторы считает сервер; null — не прочитаны */
+  gpuCameras?: ((server: string) => readonly string[]) | null;
 }
 
 /** Как срез раскладывает объекты: что внутри узла и что видно. */
@@ -34,7 +40,7 @@ export function treeShape(
   grouping: Grouping,
   names: GroupNames,
   domain: string | null = null,
-  { servers, archives, domains = [], fill = null }: TreeFacts = {},
+  { servers, archives, domains = [], fill = null, gpus, gpuCameras = null }: TreeFacts = {},
 ): TreeShape {
   const { kinds } = system;
   const layout = layoutOf(slice, grouping);
@@ -92,6 +98,18 @@ export function treeShape(
       { ref, only: (n) => isServer(n) && !bare(n) },
       { ref, group: group("asbare"), only: bare, part: true },
     ];
+  }
+
+  /** Видеокарта сервера; в «Серверах» — без камер. */
+  function gpuSection(server: TreeNode): Section[] {
+    const model = gpus?.get(server.id);
+    if (model === undefined) return [];
+    const group = groupNode(gpuId(server.id), "gpu", model, server.id);
+    const ids = gpuCameras?.(server.id).join(",");
+    const units = ids ? { ids } : { kind: NO_KINDS };
+    // Камеры в ключе: прочитались детекторы — ветка другая
+    const ref = { layout: "servers", id: `${group.id}|${ids ?? ""}`, units };
+    return [{ ref, group: { ...group, hasChildren: slice !== "srv" }, lone: true }];
   }
 
   const isCamera = (kind: string) => kinds.get(kind)?.implements?.includes("vms.camera/1") === true;
@@ -171,7 +189,13 @@ export function treeShape(
       }
       // Хранилища сервера — из их раскладки
       if (isServer(node) && from === "servers" && slice !== "acfa")
-        return [main, { ref: { layout: "archives", id: node.id } }];
+        return [
+          { ...main, only: (n) => isCamera(n.kind) },
+          { ...main, part: true, only: (n) => !isCamera(n.kind) && !inView(n, "sys") },
+          { ref: { layout: "archives", id: node.id } },
+          ...gpuSection(node),
+          { ...main, part: true, only: (n) => !isCamera(n.kind) && inView(n, "sys") },
+        ];
       return [main];
     },
   };

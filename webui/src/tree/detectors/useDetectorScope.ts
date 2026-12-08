@@ -14,7 +14,7 @@ export function useDetectorScope(open: string | undefined): Scope | null {
   const group = open === undefined ? null : groupPlace(open);
   const unit = useQuery({ ...unitQuery(open ?? ""), enabled: on && open !== undefined && !group }).data;
   if (!on) return null;
-  if (group) return group.group === "nofolder" ? { of: "nofolder", domainId: group.domainId } : null;
+  if (group) return group.group === "nofolder" ? { of: "nofolder", domainId: group.ownerId } : null;
   if (!unit) return null;
   const { kind } = unit;
   // Дерево по видам: детекторы всех доменов

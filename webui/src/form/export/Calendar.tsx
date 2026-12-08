@@ -4,6 +4,7 @@ import { useIntl } from "react-intl";
 import { getUnitRecordingDays } from "../../core/api/gen/contract";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
+import { wallDate, wallMs } from "../../core/zone";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 
@@ -25,7 +26,7 @@ export function Calendar({ camera, value, end, onPick }: Props) {
   const intl = useIntl();
   const { can } = useSystem();
   const [now] = useState(() => Date.now());
-  const chosen = new Date(value);
+  const chosen = wallDate(value);
   const [month, setMonth] = useState(() => new Date(chosen.getFullYear(), chosen.getMonth(), 1));
   const at = (day: number) => new Date(month.getFullYear(), month.getMonth(), day);
   const last = new Date(month.getFullYear(), month.getMonth() + 1, 0);
@@ -54,7 +55,7 @@ export function Calendar({ camera, value, end, onPick }: Props) {
           >
             <Icon name="chevron-left" />
           </Button>
-          <span className="exp-cal-mon">{intl.formatDate(month, { month: "long", year: "numeric" })}</span>
+          <span className="exp-cal-mon">{intl.formatDate(wallMs(month), { month: "long", year: "numeric" })}</span>
           <Button
             small
             aria-label={t("exp.nextMonth")}
@@ -68,7 +69,7 @@ export function Calendar({ camera, value, end, onPick }: Props) {
         <div className="exp-cal-grid">
           {Array.from({ length: 7 }, (_, i) => (
             <span key={`w${String(i)}`} className="exp-cal-dow">
-              {intl.formatDate(new Date(2024, 0, MONDAY.getDate() + i), { weekday: "short" })}
+              {intl.formatDate(wallMs(new Date(2024, 0, MONDAY.getDate() + i)), { weekday: "short" })}
             </span>
           ))}
           {Array.from({ length: (month.getDay() + 6) % 7 }, (_, i) => (
@@ -76,7 +77,7 @@ export function Calendar({ camera, value, end, onPick }: Props) {
           ))}
           {Array.from({ length: last.getDate() }, (_, i) => {
             const day = at(i + 1);
-            const free = day.getTime() > now || data?.get(dateKey(day)) === false;
+            const free = wallMs(day) > now || data?.get(dateKey(day)) === false;
             return (
               <button
                 key={i}
@@ -86,7 +87,8 @@ export function Calendar({ camera, value, end, onPick }: Props) {
                 title={free ? t("exp.noDay") : undefined}
                 aria-pressed={dateKey(day) === dateKey(chosen)}
                 onClick={() => {
-                  onPick(day.setHours(chosen.getHours(), chosen.getMinutes(), chosen.getSeconds()));
+                  day.setHours(chosen.getHours(), chosen.getMinutes(), chosen.getSeconds());
+                  onPick(wallMs(day));
                 }}
               >
                 {i + 1}

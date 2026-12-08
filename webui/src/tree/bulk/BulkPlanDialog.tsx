@@ -11,7 +11,7 @@ import { Dialog } from "../../ui/Dialog";
 import { Icon } from "../../ui/Icon";
 import { toast } from "../../ui/toasts";
 import { allStepsOf, groupBy, opsOf, planOf, stepsOf, type Change, type Skip, type World } from "./plan";
-import { useBulkRun, useCheck } from "./useBulkRun";
+import { reportRows, useBulkRun, useCheck } from "./useBulkRun";
 import { useStepText } from "./useStepText";
 
 interface Props {
@@ -55,7 +55,11 @@ export function BulkPlanDialog({ units, change, world, onClose, onDone }: Props)
     if (!plan) return;
     setBusy(true);
     try {
-      await run(plan, title, reasonText);
+      await run(
+        plan,
+        units.length,
+        reportRows(all, plan, change, { step: (step) => stepText(step).text, skip: reasonText }),
+      );
       onDone();
     } catch (e) {
       toast(problemText(e));

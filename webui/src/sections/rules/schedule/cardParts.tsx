@@ -4,6 +4,7 @@ import type { Schedule, ScheduleWrite } from "../../../core/api/gen/contract.sch
 import { ifMatch } from "../../../core/api/request";
 import { useT } from "../../../core/i18n/I18n";
 import { useNow } from "../../../core/now";
+import { wallDate } from "../../../core/zone";
 import { Button } from "../../../ui/Button";
 import { Confirm } from "../../../ui/Confirm";
 import { Dialog } from "../../../ui/Dialog";
@@ -25,7 +26,7 @@ const YEAR = 400;
 /** children — только когда расписание не действует ни в один день. */
 export function NeverActive({ schedule, children }: { schedule: Schedule; children: ReactNode }) {
   const { groups } = useLists();
-  const today = new Date(useNow(60_000));
+  const today = wallDate(useNow(60_000));
   const works = Array.from({ length: YEAR }, (_, i) => addDays(today, i)).some(
     (d) => daySpans(schedule, groups, d).length > 0,
   );
@@ -40,7 +41,7 @@ interface NewProps {
 export function NewSchedule({ first, onDone }: NewProps) {
   const t = useT();
   const act = useAct();
-  const now = new Date(useNow(30_000));
+  const now = wallDate(useNow(30_000));
   const { draft } = useScheduleDraft(null, first);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);

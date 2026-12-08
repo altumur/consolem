@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useIntl } from "react-intl";
 import type { DayGroup, ScheduleWrite } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
+import { wallMs } from "../../../core/zone";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { Card } from "../parts";
@@ -29,7 +30,7 @@ export function CalendarCard({ schedule, now }: { schedule: ScheduleWrite; now: 
     return { date, spans: daySpans(schedule, groups, date), source: ownDay(schedule, groups, date).source };
   });
   const CLASS = { base: "", special: "ovr", out: "out" } as const;
-  const name = intl.formatDate(month, { month: "long" });
+  const name = intl.formatDate(wallMs(month), { month: "long" });
   const turn = (n: 1 | -1) => (
     <Button
       small

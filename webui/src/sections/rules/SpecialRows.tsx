@@ -3,6 +3,7 @@ import type { Schedule, ScheduleWrite } from "../../core/api/gen/contract.schema
 import { usePending } from "../../core/deletion/deletion";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
+import { wallDate } from "../../core/zone";
 import { Chevron } from "../../ui/Chevron";
 import { Icon } from "../../ui/Icon";
 import { useLists } from "./queries";
@@ -142,7 +143,7 @@ function ScheduleRow({ plan: s, ...row }: PlanProps) {
   const t = useT();
   const { groups } = useLists();
   const { full } = useScheduleText();
-  const active = isActive(s, groups, new Date(useNow(30_000)));
+  const active = isActive(s, groups, wallDate(useNow(30_000)));
   const label = t(active ? "rules.sch.active" : "rules.sch.inactive");
   return (
     <Row

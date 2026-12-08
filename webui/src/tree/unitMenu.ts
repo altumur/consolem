@@ -18,6 +18,7 @@ import { hasUnitPage } from "../core/kinds/system";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { nodeLink } from "../core/nav/link";
 import { nav, useNav } from "../core/nav/nav";
+import { nodePlace } from "../core/nav/usualTab";
 import { pagePlace } from "../core/nav/rulesPage";
 import { useServersReason } from "../core/licenses/useServersReason";
 import { unitKey, unitQuery } from "../core/units/queries";
@@ -81,7 +82,7 @@ export function useUnitMenu() {
     const cached = client.getQueryData<Unit>(unitKey(id));
     const read = (run: (unit: Unit) => void, uid = id) =>
       void client.query(unitQuery(uid)).then(run, (e: unknown) => toast(problemText(e)));
-    const open = () => go({ ...place, app: "hw", node: id, tab: "gen" });
+    const open = () => go(nodePlace(place, id));
     const ask = (what: CardRequest) => {
       if (place.node !== id) open();
       askCard(id, what);

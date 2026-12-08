@@ -1,35 +1,36 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import type { Unit } from "../core/api/gen/contract.schemas";
 import { ApiError } from "../core/api/problem";
-import { dropDraft, useDrafts } from "../core/draft/drafts";
+import { useIsPending } from "../core/deletion/deletion";
 import { useT } from "../core/i18n/I18n";
 import { useProblemText } from "../core/i18n/useProblemText";
 import { useText } from "../core/i18n/useText";
 import { canDelete, isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
+import { rememberTab, usualTab } from "../core/nav/usualTab";
 import { unitQuery } from "../core/units/queries";
 import { SchemaCard, schemaTabs } from "../form/SchemaCard";
 import { asFields, entries } from "../form/schema";
 import { useChildList } from "../form/useChildren";
 import { useUnitSchema } from "../form/useUnitSchema";
-import { usePageInvalid } from "../subsystem/openPage";
 import { PageFailed } from "../subsystem/PageFailed";
 import { usePage } from "../subsystem/usePage";
 import { AddButton } from "../tree/AddButton";
 import { UnitCopyButton } from "../tree/copy/UnitCopy";
 import { canCopySettings } from "../tree/handKinds";
+import { useTreeView } from "../tree/useTree";
 import { StarButton, UnitMenu } from "../tree/UnitMenu";
 import { openTask } from "../tree/unitTasks";
 import { Button } from "../ui/Button";
 import { CardError } from "./CardError";
+import { CardFoot } from "./CardFoot";
 import { Crumbs, UpButton } from "./Crumbs";
 import { cardFor } from "./cardFor";
 import { CARDS } from "./cards";
+import { DeleteNote } from "./DeleteNote";
 import { FullScreenButton } from "./fullScreen";
 import { AllParams, PageTab, useAllParams } from "./PageTab";
-import { PlanDialog } from "./PlanDialog";
 import { StatusNotes } from "./StatusNotes";
 import { STORAGE_CARDS } from "./storages/StoragePlace";
 
@@ -80,7 +81,14 @@ function UnitView({ unit }: { unit: Unit }) {
   const tabs = paged
     ? [{ id: "gen", label: t("page.tab") }, ...(card ? ownTabs : []).filter((x) => MECHANISM_TABS.has(x.id))]
     : ownTabs;
-  const tab = tabs.find((x) => x.id === (place.node ? place.tab : "gen"))?.id ?? tabs[0]?.id ?? "gen";
+  const usual = useUsualTab(unit);
+  const tab =
+    (place.node && place.tab === undefined
+      ? usualTab(all.on ? `all:${unit.kind}` : unit.kind, tabs, usual)
+      : (tabs.find((x) => x.id === (place.node ? place.tab : "gen")) ?? tabs[0])?.id) ?? "gen";
+  const pending = useIsPending(unit.uid);
+  // Карточка поддетектора правит и свой детектор
+  const host = isOf(system, unit.kind, "vms.subdetector/1") && unit.parentId ? unit.parentId : unit.uid;
   const onPage = paged && tab === "gen";
   const Card = card?.Card;
   const HeadActions = card?.HeadActions;
@@ -113,6 +121,7 @@ function UnitView({ unit }: { unit: Unit }) {
                 type="button"
                 className={id === tab ? "tab on" : "tab"}
                 onClick={() => {
+                  rememberTab(all.on ? `all:${unit.kind}` : unit.kind, { id, label });
                   go({ ...place, app: "hw", node: unit.uid, tab: id });
                 }}
               >
@@ -122,7 +131,8 @@ function UnitView({ unit }: { unit: Unit }) {
           </div>
         )}
       </div>
-      <div className="sc">
+      <DeleteNote uid={unit.uid} />
+      <div className={pending ? "sc pend-ro" : "sc"} inert={pending}>
         <StatusNotes unit={unit} tab={tab} />
         {page.failed !== null && (
           <PageFailed
@@ -141,55 +151,18 @@ function UnitView({ unit }: { unit: Unit }) {
           </CardError>
         )}
       </div>
-      <CardFoot uid={unit.uid} />
+      {!pending && <CardFoot uid={host} />}
     </>
   );
 }
 
-function CardFoot({ uid }: { uid: string }) {
-  const t = useT();
-  const all = useDrafts((s) => s.drafts);
-  const steps = useDrafts((s) => s.steps);
-  const invalid = usePageInvalid();
-  const [open, setOpen] = useState(false);
-  const own = (all[uid]?.edits.length ?? 0) + (steps[uid]?.length ?? 0);
-  const total = Object.values(all).reduce((sum, d) => sum + d.edits.length, 0) + Object.values(steps).flat().length;
-  if (!total) return null;
-  return (
-    <div className="main-actions bk-foot card-foot" id="cardFoot">
-      <span className="sub bk-foot-text">
-        {t("card.unapplied", { n: own })}
-        {total > own && ` (${t("card.unappliedOther", { n: total - own })})`}
-      </span>
-      {invalid && <span className="sub">{t("page.invalid")}</span>}
-      <span className="tfoot-gap" />
-      {own > 0 && (
-        <Button
-          small
-          onClick={() => {
-            dropDraft(uid);
-          }}
-        >
-          {t("common.reset")}
-        </Button>
-      )}
-      <Button
-        small
-        primary
-        disabled={invalid}
-        onClick={() => {
-          setOpen(true);
-        }}
-      >
-        {t("card.showPlan", { n: total })}
-      </Button>
-      {open && (
-        <PlanDialog
-          onClose={() => {
-            setOpen(false);
-          }}
-        />
-      )}
-    </div>
-  );
+/** Вкладка, на которой срез открывает объект этого вида; «!» — важнее той, что выбирали. */
+function useUsualTab({ kind }: Unit): string | undefined {
+  const system = useSystem();
+  const { slice, group } = useTreeView();
+  const is = (profile: string) => isOf(system, kind, profile);
+  if (slice === "det" && is("vms.camera/1")) return "!det";
+  if (slice === "arch") return is("vms.archive/1") ? "!arch" : is("vms.camera/1") ? "!rec" : "!stor";
+  if (is("core.domain/1") && group === "folder") return "flds";
+  return undefined;
 }

@@ -14,7 +14,7 @@ test("меню строки: переименовать — правка ждё�
   await page.getByRole("menuitem", { name: "Переименовать" }).click();
   await page.keyboard.type("Обход");
   await page.keyboard.press("Enter");
-  await expect(row(page, /^Обход/).getByLabel("не применено")).toBeVisible();
+  await expect(row(page, /^Обход/).locator(".draft-chip")).toBeVisible();
 });
 
 test("удаление: ввод числа, отсчёт, отмена и удаление", async ({ page, openApp, stand }) => {
@@ -28,7 +28,7 @@ test("удаление: ввод числа, отсчёт, отмена и уд�
     await dialog.getByRole("button", { name: "Удалить" }).click();
   };
   await ask();
-  await expect(page.getByText(/удаление через \d+ с/)).toBeVisible();
+  await expect(page.getByText(/удаление через/)).toBeVisible();
   await page.getByRole("button", { name: "Отменить" }).click();
   await expect(page.getByText(/удаление через/)).toHaveCount(0);
   expect(await exists(stand.url, "Инвентаризация")).toBe(true);

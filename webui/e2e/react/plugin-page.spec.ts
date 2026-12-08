@@ -33,7 +33,7 @@ test("своя страница: изменить, применить, отме�
   const plan = page.getByRole("dialog");
   await expect(plan.getByRole("cell", { name: "Длина кода" })).toBeVisible();
   await plan.getByRole("button", { name: "Применить (1)" }).click();
-  await expect(page.getByText("Применено: 1 изменение")).toBeVisible();
+  await expect(page.getByText(/^Применено: .*: 1 изменение/)).toBeVisible();
   expect((await readUnit(stand.url, KEYPAD)).properties["code_length"]).toBe(7);
   await expect(length).toHaveValue("7");
 
@@ -49,8 +49,9 @@ test("своя страница: ошибка ввода не даёт пока�
   await openApp(`#node=${KEYPAD}`);
   await codeLength(page).fill("7");
   await codeLength(page).fill("99");
-  await expect(page.getByText("Страница нашла ошибку ввода")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Показать план/ })).toBeDisabled();
+  const showPlan = page.getByRole("button", { name: /Показать план/ });
+  await expect(showPlan).toHaveAttribute("title", /^Страница нашла ошибку ввода/);
+  await expect(showPlan).toBeDisabled();
   await codeLength(page).fill("5");
   await expect(page.getByRole("button", { name: /Показать план/ })).toBeEnabled();
 });
@@ -106,7 +107,7 @@ test("мост: добавить и удалить датчик — шагами
   const plan = page.getByRole("dialog");
   await expect(plan.getByRole("cell", { name: "Удалить «Датчик окна»" })).toBeVisible();
   await plan.getByRole("button", { name: "Применить (3)" }).click();
-  await expect(page.getByText("Применено: 3 изменения")).toBeVisible();
+  await expect(page.getByText(/^Применено: .*: 3 изменения/)).toBeVisible();
   const now = await sensors(stand.url);
   expect(now).not.toContain("Датчик окна");
   expect(now).toHaveLength(was.length);

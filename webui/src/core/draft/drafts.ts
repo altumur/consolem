@@ -1,7 +1,7 @@
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import type { OperationItemRequest, ProblemError, Unit } from "../api/gen/contract.schemas";
-import { edit, pointerPath, type Draft, type Edit, type Path } from "./draft";
+import { edit, pointerPath, samePath, withValue, type Draft, type Edit, type Path } from "./draft";
 
 /** Шаг, который своя страница подсистемы положила в черновик своего объекта (api/SETUP-UI.md, шаг 2). */
 export interface DraftStep {
@@ -62,6 +62,34 @@ export function replaceProperties(unit: Unit, edits: readonly Edit[]) {
 /** Сбросить правки объекта; шаги его страницы остаются. */
 export function dropEdits(uid: string) {
   drafts.setState((s) => ({ drafts: without(s.drafts, uid), errors: without(s.errors, uid) }));
+}
+/** Снять правки этих полей; остальные ждут дальше. */
+export function dropPaths(uid: string, paths: readonly Path[]) {
+  const was = drafts.getState().drafts[uid];
+  const edits = was?.edits.filter((e) => !paths.some((p) => samePath(p, e.path))) ?? [];
+  if (!was || !edits.length) dropEdits(uid);
+  else drafts.setState((s) => ({ drafts: { ...s.drafts, [uid]: { ...was, edits } } }));
+}
+/** «Оставить моё»: правка теперь — против того, что на сервере. */
+export function keepMine(uid: string, path: Path, server: unknown) {
+  drafts.setState((s) => {
+    const was = s.drafts[uid];
+    return was ? { drafts: { ...s.drafts, [uid]: { ...was, base: withValue(was.base, path, server) } } } : s;
+  });
+}
+/** Правки карточки: её объекта и того, что внутри него; у хранилища и сервера — и их камер. */
+export function cardUids(all: Drafts["drafts"], uid: string): string[] {
+  const own = new Set(uid in all ? [uid] : []);
+  const add = (of: string) => {
+    for (const { base } of Object.values(all)) {
+      const { archiveId, serverId } = base.properties;
+      if (own.has(base.uid) || ![base.parentId, archiveId, serverId].includes(of)) continue;
+      own.add(base.uid);
+      add(base.uid);
+    }
+  };
+  add(uid);
+  return [...own];
 }
 export function addSteps(owner: string, steps: readonly DraftStep[]) {
   drafts.setState((s) => ({ steps: { ...s.steps, [owner]: [...(s.steps[owner] ?? []), ...steps] } }));

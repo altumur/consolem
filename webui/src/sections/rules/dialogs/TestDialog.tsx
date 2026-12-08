@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { testRule } from "../../../core/api/gen/contract";
 import type { RuleContent, RuleFire, RuleTestRequest } from "../../../core/api/gen/contract.schemas";
+import { wallMs, wallNow } from "../../../core/zone";
 import { useT } from "../../../core/i18n/I18n";
 import { Button } from "../../../ui/Button";
 import { Dialog } from "../../../ui/Dialog";
@@ -39,7 +40,7 @@ export function TestDialog({ ruleId, content, drafted, fires, onClose }: Props) 
   const [byHand, setByHand] = useState(!past.length);
   const [picked, setPicked] = useState(0);
   const [rows, setRows] = useState<HandEvent[]>(() => content.triggers.map((x) => ({ ...x, device: undefined })));
-  const [now] = useState(() => minute(new Date()));
+  const [now] = useState(() => minute(wallNow()));
   const [time, setTime] = useState(now);
   const [branches, setBranches] = useState<Record<string, string>>({});
   const [result, setResult] = useState<RuleFire | null>(null);
@@ -72,10 +73,10 @@ export function TestDialog({ ruleId, content, drafted, fires, onClose }: Props) 
     }));
   };
   const send = (log: boolean) => {
-    const at = dateOf(iso(new Date()));
+    const at = dateOf(iso(wallNow()));
     const [h = 0, m = 0] = time.split(":").map(Number);
     at.setHours(h, m);
-    const when = !time || time === now ? null : at.toISOString();
+    const when = !time || time === now ? null : new Date(wallMs(at)).toISOString();
     return act(log ? ["ruleFires"] : [], () =>
       testRule({ ruleId, rule: content, events: events(), at: when, branches, log }),
     );

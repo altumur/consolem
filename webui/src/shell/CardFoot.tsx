@@ -1,0 +1,106 @@
+import { useState } from "react";
+import { FormattedMessage } from "react-intl";
+import type { ReactNode } from "react";
+import { cardUids, dropDraft, useDrafts } from "../core/draft/drafts";
+import { useT } from "../core/i18n/I18n";
+import { useNav } from "../core/nav/nav";
+import { nodePlace } from "../core/nav/usualTab";
+import { busyOf, hush, isDone, useQueue } from "../core/ops/queue";
+import { usePageInvalid } from "../subsystem/openPage";
+import { Button } from "../ui/Button";
+import { toast } from "../ui/toasts";
+import { PlanDialog } from "./PlanDialog";
+import { useFieldName } from "./useRowText";
+
+const LABELS = 2;
+const NAMES = 3;
+
+/** Под карточкой: что не применено у её объекта и у других. */
+export function CardFoot({ uid }: { uid: string }) {
+  const t = useT();
+  const { drafts, steps } = useDrafts((s) => s);
+  const fieldName = useFieldName();
+  const invalid = usePageInvalid();
+  const job = useQueue((s) => s.job);
+  const [plan, setPlan] = useState<"own" | "all" | null>(null);
+  const own = cardUids(drafts, uid);
+  const labels = [
+    ...own.flatMap((id) => {
+      const draft = drafts[id];
+      return draft?.edits.map((e) => fieldName(draft.base, e.path)) ?? [];
+    }),
+    ...(steps[uid] ?? []).map((s) => s.label),
+  ];
+  const n = labels.length;
+  const others = Object.values(drafts).filter((d) => !own.includes(d.base.uid));
+  if (!n && !others.length && !plan) return null;
+  const here = busyOf(job).has(uid);
+  const busy = job !== null && !isDone(job);
+  return (
+    <div className="main-actions bk-foot card-foot" id="cardFoot">
+      {n > 0 && (
+        <span className="sub bk-foot-text">
+          <FormattedMessage id="card.unapplied" values={{ n, b: (x: ReactNode) => <b>{x}</b> }} /> —{" "}
+          {labels.slice(0, LABELS).join(", ")}
+          {n > LABELS && "…"}
+        </span>
+      )}
+      {others.length > 0 && (
+        <Others list={others.map((d) => d.base)} n={editsOf(others)} onAll={() => setPlan("all")} />
+      )}
+      {n > 0 && (
+        <>
+          <span className="tfoot-gap" />
+          <Button
+            small
+            onClick={() => {
+              for (const id of [uid, ...own]) dropDraft(id);
+              hush(uid);
+              toast(t("card.dropped"));
+            }}
+          >
+            {t("common.reset")}
+          </Button>
+          <Button
+            small
+            primary
+            busy={busy}
+            disabled={invalid}
+            title={busy ? t(here ? "card.planBusyHere" : "card.planBusy") : invalid ? t("page.invalid") : undefined}
+            onClick={() => setPlan("own")}
+          >
+            {t("card.showPlan", { n })}
+          </Button>
+        </>
+      )}
+      {plan && <PlanDialog {...(plan === "own" && { uid })} onClose={() => setPlan(null)} />}
+    </div>
+  );
+}
+const editsOf = (list: readonly { edits: readonly unknown[] }[]) => list.reduce((n, d) => n + d.edits.length, 0);
+
+/** Другие объекты с правками — ссылками. */
+function Others({ list, n, onAll }: { list: readonly { uid: string; name: string }[]; n: number; onAll: () => void }) {
+  const t = useT();
+  const place = useNav((s) => s.place);
+  const go = useNav((s) => s.go);
+  return (
+    <>
+      <span className="sub bk-foot-text">
+        {t("card.unappliedOther", { n })} —{" "}
+        {list.slice(0, NAMES).map(({ uid, name }, i) => (
+          <span key={uid}>
+            {i > 0 && ", "}
+            <button type="button" className="lk" onClick={() => go(nodePlace(place, uid))}>
+              «{name}»
+            </button>
+          </span>
+        ))}
+        {list.length > NAMES && ` ${t("card.andMore", { n: list.length - NAMES })}`}
+      </span>
+      <Button small onClick={onAll}>
+        {t("card.showAllPlan")}
+      </Button>
+    </>
+  );
+}
