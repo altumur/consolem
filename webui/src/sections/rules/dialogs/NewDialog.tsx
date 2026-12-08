@@ -7,7 +7,7 @@ import { Confirm } from "../../../ui/Confirm";
 import { Icon } from "../../../ui/Icon";
 import { WizardWindow } from "../../../ui/WizardWindow";
 import { useTemplates } from "../templates";
-import { editNewRule, openDialog, usePage, useView, view, type NewRule } from "../view";
+import { askDraft, editNewRule, openDialog, usePage, useView, view, type NewRule } from "../view";
 import { Option } from "./Options";
 
 const FIND_FROM = 8;
@@ -37,8 +37,12 @@ export function NewDialog() {
     openDialog(null);
   };
   const create = () => {
-    stop();
-    open({ type: "new", start, from: template });
+    openDialog(null);
+    askDraft(() => {
+      stop();
+      view.setState((s) => ({ newRun: s.newRun + 1 }));
+      open({ type: "new", start, from: template });
+    });
   };
   const templateName = all.find((x) => x.id === template)?.name ?? t("rules.new.blank");
   const isLast = step === "template";
@@ -50,7 +54,7 @@ export function NewDialog() {
         current={step}
         onStep={(id) => editNewRule({ step: id === "start" ? "start" : "template" })}
         note=""
-        className="wz-m"
+        className="wz-m wz-rule"
         closeLabel={t("rules.new.close")}
         onClose={() => openDialog(null)}
         foot={

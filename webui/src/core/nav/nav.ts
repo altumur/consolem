@@ -13,6 +13,10 @@ interface NavState extends Trail {
   guard: ((to: Place) => boolean) | null;
   /** Переход, который ждёт ответа человека */
   held: (() => void) | null;
+  /** Черновик, который ждёт и вне своей страницы: этот переход его потеряет — сначала спросить */
+  draftGuard: ((to: Place) => boolean) | null;
+  /** Переход, который ждёт ответа о черновике */
+  heldDraft: (() => void) | null;
   go: (place: Place, how?: { link?: boolean }) => void;
   /** Шаг по истории: −1 — назад */
   step: (by: number) => void;
@@ -30,17 +34,11 @@ function createNav(win: Pick<Window, "history" | "location" | "addEventListener"
     linked: null,
     guard: null,
     held: null,
+    draftGuard: null,
+    heldDraft: null,
     go(place, how) {
       const before = get();
-      if (before.guard?.(place)) {
-        set({
-          held: () => {
-            set({ guard: null, held: null });
-            get().go(place, how);
-          },
-        });
-        return;
-      }
+      if (hold(place, () => get().go(place, how))) return;
       const trail = visit(before, place, how?.link);
       set({ ...trail, place, ...(how?.link && { flash: before.flash + 1, linked: place }) });
       if (trail.steps.length !== before.steps.length || trail.pos !== before.pos)
@@ -51,6 +49,26 @@ function createNav(win: Pick<Window, "history" | "location" | "addEventListener"
       if (by && get().steps[to]) win.history.go(by);
     },
   }));
+  // Уйти нельзя без ответа: переход ждёт его
+  const hold = (to: Place, run: () => void): boolean => {
+    const { guard, draftGuard } = store.getState();
+    if (guard?.(to))
+      store.setState({
+        held: () => {
+          store.setState({ guard: null, held: null });
+          run();
+        },
+      });
+    else if (draftGuard?.(to))
+      store.setState({
+        heldDraft: () => {
+          store.setState({ heldDraft: null });
+          run();
+        },
+      });
+    else return false;
+    return true;
+  };
   win.history.replaceState({ nav: 0 }, "");
   win.addEventListener("popstate", (e) => {
     const state: unknown = e.state;
@@ -64,16 +82,10 @@ function createNav(win: Pick<Window, "history" | "location" | "addEventListener"
     }
     const trail = jump(store.getState(), pos);
     const step = trail.steps[trail.pos];
-    const { pos: was, guard } = store.getState();
-    if (step && pos !== was && guard?.(step.place)) {
+    const was = store.getState().pos;
+    if (step && pos !== was && hold(step.place, () => win.history.go(pos - was))) {
       // Браузер уже перешёл: вернуть его и спросить
       win.history.go(was - pos);
-      store.setState({
-        held: () => {
-          store.setState({ guard: null, held: null });
-          win.history.go(pos - was);
-        },
-      });
       return;
     }
     if (step) store.setState({ ...trail, place: step.place });

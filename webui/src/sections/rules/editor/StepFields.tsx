@@ -5,6 +5,7 @@ import { actionFields, systemKey } from "../catalog";
 import { isControl, isUnitStep, type SystemStep, type UnitStep } from "../model";
 import { useReference } from "../queries";
 import { STEPS } from "../stepTable";
+import { AlarmNote } from "./AlarmNote";
 import { ControlFields } from "./ControlFields";
 import type { StepContext } from "./context";
 import { ParamGrid } from "./ParamGrid";
@@ -48,6 +49,7 @@ function UnitFields({ step, onChange, ...ctx }: StepContext & { step: UnitStep; 
       ) : (
         <ParamGrid fields={fields} required={required} values={step.params} words={words} onChange={set} />
       )}
+      {step.action === "alarm" && <AlarmNote content={content} words={words} />}
     </>
   );
 }

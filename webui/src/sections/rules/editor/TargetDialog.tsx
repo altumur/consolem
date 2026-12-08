@@ -10,7 +10,7 @@ import { isEmptyTarget } from "../model";
 import { useReference } from "../queries";
 import type { TargetUse } from "../targetWords";
 import type { RuleWords } from "../words";
-import { FoundDevices, PickChips } from "./PickDevices";
+import { FoundDevices, FoundServers, PickChips } from "./PickDevices";
 import { PickRow, type PickRowData } from "./PickRow";
 import { usePickRows } from "./pickRows";
 import { PickSummary, PickTail } from "./PickSummary";
@@ -80,6 +80,7 @@ function PickDialog({
   const fold = (key: string) =>
     setOpened((was) => new Set(was.has(key) ? [...was].filter((x) => x !== key) : [...was, key]));
   const { value } = pick;
+  const servers = words.noun(kinds) === "server";
   const empty = isEmptyTarget(value);
 
   const tree = (label: string, list: readonly PickRowData[], none?: string) => (
@@ -109,7 +110,11 @@ function PickDialog({
           {tree(t("rules.target.areas"), rows.foundAreas(hit), t("rules.target.noAreas"))}
           <div className="rl-pk-g">{t("rules.target.devices")}</div>
           <PickChips map={map} pick={pick} words={words} kinds={kinds} inTree={false} />
-          <FoundDevices map={map} pick={pick} hit={hit} />
+          {servers ? (
+            <FoundServers map={map} pick={pick} hit={hit} />
+          ) : (
+            <FoundDevices map={map} pick={pick} hit={hit} />
+          )}
         </>
       );
     if (folders)
@@ -118,7 +123,7 @@ function PickDialog({
           {tree(t("rules.target.areas"), rows.areas())}
           <div className="rl-pk-g">{t("rules.target.single")}</div>
           <PickChips map={map} pick={pick} words={words} kinds={kinds} inTree={false} />
-          <p className="sub">{t("rules.target.typeName")}</p>
+          <p className="sub">{t(servers ? "rules.target.typeServer" : "rules.target.typeName")}</p>
         </>
       );
     return (
@@ -132,6 +137,7 @@ function PickDialog({
   return (
     <Dialog
       wide
+      firm
       className="bbox-pick"
       title={t("rules.target.title", { what: t(`rules.noun.all.${words.noun(kinds)}`) })}
       focus={search}
@@ -158,7 +164,7 @@ function PickDialog({
             ref={search}
             type="text"
             className="rl-pq"
-            placeholder={t("rules.target.find")}
+            placeholder={t(servers ? "rules.target.findServer" : "rules.target.find")}
             aria-label={t("rules.target.findLabel")}
             autoComplete="off"
             value={typed}

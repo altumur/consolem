@@ -3,6 +3,7 @@ import { useIntl } from "react-intl";
 import type { Rule, RuleFire } from "../../core/api/gen/contract.schemas";
 import { usePending } from "../../core/deletion/deletion";
 import { useT } from "../../core/i18n/I18n";
+import { pageOption, parsePage } from "../../core/nav/rulesPage";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { ContextMenu } from "../../ui/ContextMenu";
 import { Icon, type IconName } from "../../ui/Icon";
@@ -114,8 +115,21 @@ function DraftChip({ label }: { label: string }) {
 /** Новое правило: на сервере его ещё нет. */
 export function NewRuleRow({ rule }: { rule: Rule }) {
   const t = useT();
+  const { page, open } = usePage();
+  const option = useView((s) => s.draft?.option);
+  const current = pageOption(page) === option;
+  const openRule = () => open(parsePage(option));
   return (
-    <div className="n on" role="treeitem" aria-selected="true">
+    <div
+      className={current ? "n on" : "n"}
+      role="treeitem"
+      aria-selected={current}
+      tabIndex={0}
+      onClick={openRule}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") openRule();
+      }}
+    >
       <span className="tw" />
       <span className="n-chk rl-chk" />
       <span className={isBroken(rule) ? "ici rl-err" : "ici"}>

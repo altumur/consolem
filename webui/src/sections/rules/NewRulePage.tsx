@@ -28,9 +28,9 @@ import { SCHEDULE_KEYS, useAct } from "./queries";
 import { writeOf } from "./schedule/math";
 import { Summary } from "./RulePage";
 import { forUnit, startWith, useTemplates } from "./templates";
-import { pagePlace } from "../../core/nav/rulesPage";
+import { pageOption, pagePlace } from "../../core/nav/rulesPage";
 import { useRuleActions } from "./useRuleActions";
-import { view } from "./view";
+import { dropDraft, view } from "./view";
 import { useRuleWords } from "./words";
 
 interface Props {
@@ -50,7 +50,14 @@ export function NewRulePage({ start, template, copy, unit }: Props) {
   const me = useQuery(meQuery).data?.login ?? "";
   const server = useQuery(ruleServersQuery).data?.[0]?.uid ?? null;
   const [blank] = useState(() => ({ ...emptyRule(start, t("rules.newName")), enabled: true }));
+  const option = pageOption({ type: "new", start, from: template, ...(unit !== undefined && { unit }) });
+  // Черновик ждал, пока смотрели другие страницы
+  const [kept] = useState(() => {
+    const was = view.getState().kept;
+    return was?.option === option ? was : null;
+  });
   const [edited, setEdited] = useState<RuleContent>(() => {
+    if (kept) return kept.content;
     if (copy) return { ...copy, name: t("rules.copyName", { name: copy.name }), owner: "", ...OFF };
     const tpl = templates.find((x) => x.id === template);
     const first = blank.runAt ? { ...blank, runAt: MONDAY } : blank;
@@ -58,7 +65,7 @@ export function NewRulePage({ start, template, copy, unit }: Props) {
     return unit ? { ...first, ...startWith(template, kinds, unit) } : first;
   });
   // Имя правила с нуля складывается само, пока его не набрали
-  const [auto, setAuto] = useState(!copy && !templates.some((x) => x.id === template));
+  const [auto, setAuto] = useState(kept?.auto ?? (!copy && !templates.some((x) => x.id === template)));
   const words = useRuleWords([edited]);
   const autoName = useAutoName(words);
   const content: RuleContent = {
@@ -93,25 +100,24 @@ export function NewRulePage({ start, template, copy, unit }: Props) {
     if (!saved) return;
     client.setQueryData(rulesQuery.queryKey, (list) => list && [...list.filter((r) => r.id !== saved.id), saved]);
     await ownSchedules(saved);
-    nav.setState({ guard: null });
+    dropDraft();
     nav.getState().go(pagePlace({ type: "rule", id: saved.id }));
     toast(t("rules.created", { name: saved.name }), {
       label: t("common.undo"),
       run: () => void undoCreate(saved.id),
     });
   };
-  useEffect(() => () => view.setState({ ownSchedules: [] }), []);
   const problems = useProblems(words)(content, null);
   const [at] = useState(() => new Date().toISOString());
   const rule = draftRule(content, problems.length > 0, me, at);
   const draft = JSON.stringify(rule);
   useEffect(() => {
-    view.setState({ draft: { id: null, rule: JSON.parse(draft) as Rule } });
-    return () => view.setState({ draft: null });
-  }, [draft]);
+    view.setState({ draft: { id: null, option, rule: JSON.parse(draft) as Rule } });
+  }, [draft, option]);
+  useEffect(() => view.setState({ kept: { option, content: edited, auto } }), [option, edited, auto]);
   const drop = () => {
     const last = client.getQueryData(rulesQuery.queryKey)?.at(-1);
-    nav.setState({ guard: null, held: null });
+    dropDraft();
     nav.getState().go(pagePlace(last ? { type: "rule", id: last.id } : { type: "overview" }));
   };
   return (

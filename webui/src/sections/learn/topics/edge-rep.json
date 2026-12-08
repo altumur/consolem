@@ -140,14 +140,8 @@
         "do": "click"
       },
       {
-        "ru": "Правило ещё не сохранено, поэтому консоль спрашивает. Отказываемся от него.",
-        "en": "The rule is not saved yet, so the console asks. Discard it.",
-        "at": "dialog > button Сбросить и перейти",
-        "do": "click"
-      },
-      {
-        "ru": "Сейчас мы только смотрим. «Отмена» закрывает мастер и возвращает на страницу хранилища.",
-        "en": "Now we only look. “Cancel” closes the wizard and returns to the page of the storage.",
+        "ru": "Правило не применено. Оно ждёт в разделе «Автоматизация», консоль о нём не спрашивает.",
+        "en": "The rule is not applied. It waits in the “Automation” section, and the console does not ask about it.",
         "at": "css:#main > button Забрать период…"
       },
       {

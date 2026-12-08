@@ -45,7 +45,7 @@ export function RunDialog({ rule, words, onClose }: { rule: Rule; words: RuleWor
     const res = await act(["ruleFires", "rulePrompts"], () => run({}));
     if (!res) return;
     const fire = res.value;
-    showFire(fire.id);
+    showFire(fire);
     openTab({ type: "rule", id: rule.id }, "runs");
     const failed = fire.checks.find((c) => !c.ok);
     if (fire.result === "skip") toast(t("rules.ranSkip", { why: failed ? tail(failed) : "" }));

@@ -11,14 +11,15 @@ import { RulePage } from "./RulePage";
 import { DaysPage } from "./schedule/DaysPage";
 import { SchedulePage } from "./schedule/SchedulePage";
 import { pageOption, type Page } from "../../core/nav/rulesPage";
-import { usePage } from "./view";
+import { usePage, useView } from "./view";
 
 /** Содержимое раздела «Автоматизация». */
 export function RulesMain() {
   const { page } = usePage();
+  const run = useView((s) => s.newRun);
   return (
     <>
-      <PageBody key={pageOption(page)} page={page} />
+      <PageBody key={page.type === "new" ? `${pageOption(page)}#${run}` : pageOption(page)} page={page} />
       <RuleDialogs />
     </>
   );

@@ -1,8 +1,11 @@
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
-import type { Rule, RuleContent, ScheduleWrite } from "../../core/api/gen/contract.schemas";
-import { useNav } from "../../core/nav/nav";
+import { leaveGuards } from "../../core/draft/leave";
+import type { Rule, RuleContent, RuleFire, ScheduleWrite } from "../../core/api/gen/contract.schemas";
+import { nav, useNav } from "../../core/nav/nav";
+import type { Change } from "./changes";
 import type { RuleFilter } from "./model";
+import type { Place } from "../../core/nav/link";
 import { pagePlace, parsePage, type Page } from "../../core/nav/rulesPage";
 
 export function usePage() {
@@ -32,7 +35,13 @@ interface View {
   /** Раскрытые запуски */
   openFires: ReadonlySet<string>;
   /** Правило с неприменённой правкой; новое — целиком: на сервере его ещё нет */
-  draft: { id: string | null; rule?: Rule } | null;
+  draft: { id: string | null; option: string; rule?: Rule } | null;
+  /** Сама правка: ждёт и тогда, когда со страницы правила ушли */
+  kept: Kept | null;
+  /** Что не применено: для вопроса */
+  unapplied: { name: string; changes: readonly Change[] };
+  /** Какое по счёту новое правило: у каждого своя страница с нуля */
+  newRun: number;
   /** Выбранное в окне «Новое правило» */
   newRule: Partial<NewRule>;
   /** Группа особых дней, к которой привела ссылка */
@@ -43,6 +52,17 @@ interface View {
   newSchedule: ScheduleWrite | null;
   /** Расписания «только здесь» нового правила: владельца получат, когда правило создадут */
   ownSchedules: readonly string[];
+}
+export interface Kept {
+  /** Страница правила */
+  option: string;
+  content: RuleContent;
+  /** Правило, с которого начали правку */
+  base?: Rule;
+  /** Номер возвращаемой версии */
+  restored?: number;
+  /** Имя нового правила складывается само */
+  auto?: boolean;
 }
 export interface NewRule {
   step: "start" | "template";
@@ -58,12 +78,44 @@ export const view = createStore<View>(() => ({
   trace: "all",
   openFires: new Set(),
   draft: null,
+  kept: null,
+  unapplied: { name: "", changes: [] },
+  newRun: 0,
   newRule: {},
   dayGroup: null,
   schedule: null,
   newSchedule: null,
   ownSchedules: [],
 }));
+leaveGuards.add(() => view.getState().draft !== null);
+export const dropDraft = () => view.setState({ draft: null, kept: null, ownSchedules: [] });
+/** Действие бросит черновик правила: сначала спросить. */
+export function askDraft(run: () => void) {
+  if (!view.getState().draft) {
+    run();
+    return;
+  }
+  nav.setState({
+    heldDraft: () => {
+      nav.setState({ heldDraft: null });
+      run();
+    },
+  });
+}
+const isRule = (option: string | undefined) => ["rule", "new"].includes(parsePage(option).type);
+/** Черновик у консоли один: его теряет только переход к другому правилу. */
+export function losesDraft(to: Place): boolean {
+  const { draft } = view.getState();
+  return draft !== null && to.app === "rules" && isRule(to.option) && to.option !== draft.option;
+}
+/** Страница, на которой раздел оставили; вместо другого правила — правило с черновиком. */
+export function lastPlace(): Place {
+  const { place, steps, pos } = nav.getState();
+  const last = [...steps.slice(0, pos).map((s) => s.place), place].findLast((p) => p.app === "rules");
+  const { draft } = view.getState();
+  if (draft && isRule(last?.option) && last?.option !== draft.option) return pagePlace(parsePage(draft.option));
+  return last ?? { app: "rules" };
+}
 const FLASH_MS = 2600;
 /** Показать карточку группы особых дней. */
 export function showGroup(dayGroup: string) {
@@ -87,7 +139,9 @@ export function toggleFire(id: string) {
     return { openFires };
   });
 }
+/** Запуск кончился — его строка сворачивается: под своим ключом он открыт только до перемены. */
+export const fireKey = (f: RuleFire) => `${f.id}|${f.result}`;
 /** Новый запуск — сразу раскрытым. */
-export const showFire = (id: string) =>
-  view.setState((s) => ({ trace: "all", openFires: new Set(s.openFires).add(id) }));
+export const showFire = (f: RuleFire) =>
+  view.setState((s) => ({ trace: "all", openFires: new Set(s.openFires).add(fireKey(f)) }));
 export const clearMarks = () => view.setState({ marked: new Set() });

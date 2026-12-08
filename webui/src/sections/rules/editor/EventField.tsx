@@ -66,6 +66,9 @@ export function NumberField({ field, match, words, onChange }: FieldProps) {
           onCommit={(n) => onChange(withBound(field, match, b, n))}
         />
       ))}
+      {load && bounds.length === 1 && (
+        <span className="rl-lb">{t(match["trend"] === "down" ? "rules.mf.orLower" : "rules.mf.orHigher")}</span>
+      )}
       {error && (
         <div className="sub rl-err" role="alert">
           {error}

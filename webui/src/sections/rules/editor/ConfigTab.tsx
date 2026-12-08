@@ -132,6 +132,7 @@ function MainCard({ content: c, rule, onChange }: Omit<EditProps, "error">) {
             has: status.reason ? "yes" : "no",
             reason: issueText(status.reason),
           })}
+          {status.state === "unchecked" && ` ${t("rules.server.todo")}`}
         </p>
       )}
       <SwitchLine

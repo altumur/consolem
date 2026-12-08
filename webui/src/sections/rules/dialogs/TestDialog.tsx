@@ -93,7 +93,7 @@ export function TestDialog({ ruleId, content, drafted, fires, onClose }: Props) 
     const res = ruleId ? await send(true) : undefined;
     if (!ruleId || !res) return;
     onClose();
-    showFire(res.value.id);
+    showFire(res.value);
     openTab({ type: "rule", id: ruleId }, "runs");
     toast(t("rules.testLogged"));
   };

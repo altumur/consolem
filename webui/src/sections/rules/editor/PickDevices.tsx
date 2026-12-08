@@ -1,6 +1,8 @@
+import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
+import { useSystem } from "../../../core/kinds/SystemProvider";
 import { Icon } from "../../../ui/Icon";
-import { useDeviceWords, type Devices } from "../deviceMap";
+import { useDevices, useDeviceWords, type Devices } from "../deviceMap";
 import type { RuleWords } from "../words";
 import { tokOf, type Pick } from "./usePick";
 
@@ -9,18 +11,37 @@ interface Props {
   map: Devices;
   pick: Pick;
 }
+interface FoundProps extends Props {
+  hit: (...texts: string[]) => boolean;
+  /** Сервер → его камера, которую нашёл поиск */
+  cameras?: ReadonlyMap<string, string>;
+}
+/** Серверы ищут и по имени камеры. */
+export function FoundServers(props: FoundProps) {
+  const { kinds } = useSystem();
+  const all = useDevices([...kinds.values()].filter((k) => k.implements?.includes("vms.camera/1")).map((k) => k.kind));
+  const cameras = new Map<string, string>();
+  for (const u of all?.devices ?? []) {
+    const server = props.hit(u.name) ? all?.serverOf(u) : null;
+    if (server && !cameras.has(server)) cameras.set(server, u.name);
+  }
+  return <FoundDevices {...props} cameras={cameras} />;
+}
+
 /** Устройства, найденные поиском. */
-export function FoundDevices({ map, pick, hit }: Props & { hit: (...texts: string[]) => boolean }) {
+export function FoundDevices({ map, pick, hit, cameras }: FoundProps) {
   const t = useT();
   const { kind, server } = useDeviceWords(map);
-  const found = map.devices.flatMap((u) => {
+  const domainAt = (u: Unit) => map.domains.findIndex((d) => d.uid === u.domainId);
+  const inOrder = map.devices.toSorted((a, b) => domainAt(a) - domainAt(b));
+  const found = inOrder.flatMap((u) => {
     // Имена повторяются («Датчик 0» у каждого контроллера): различает путь
     const path = map
       .path(u)
       .slice(0, -1)
       .map((x) => x.name)
       .join(" › ");
-    return hit(u.name, kind(u), server(u), path) ? [{ u, path }] : [];
+    return hit(u.name, kind(u), server(u), path) || cameras?.has(u.uid) ? [{ u, path }] : [];
   });
   if (!found.length) return <p className="sub">{t("common.nothing")}</p>;
   return (
@@ -29,6 +50,8 @@ export function FoundDevices({ map, pick, hit }: Props & { hit: (...texts: strin
         const on = pick.has(u.uid);
         const excluded = pick.value.exclude.includes(u.uid);
         const inside = !on && !excluded && pick.cover.has(u.uid);
+        const camera = cameras?.get(u.uid);
+        const has = camera === undefined ? "" : t("rules.target.hasCamera", { name: camera });
         const note = inside ? t("rules.target.inArea") : excluded ? t("rules.target.isExcluded") : "";
         return (
           <button
@@ -44,7 +67,7 @@ export function FoundDevices({ map, pick, hit }: Props & { hit: (...texts: strin
               {(on || inside) && <Icon name="check" />}
             </span>
             <span>{u.name}</span>
-            <small>{[kind(u), server(u), path, note].filter(Boolean).join(" · ")}</small>
+            <small>{[kind(u), server(u), path, has, note].filter(Boolean).join(" · ")}</small>
           </button>
         );
       })}
