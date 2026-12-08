@@ -11,6 +11,8 @@ export interface Place {
   option?: string;
   /** Событие журнала */
   event?: string;
+  /** Задание «Экспорта» */
+  job?: string;
   /** Глава «Обучения» */
   topic?: string;
 }

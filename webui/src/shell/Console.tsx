@@ -77,6 +77,10 @@ export function Console() {
           {pageApp && <SectionPage key={current} app={pageApp} />}
         </main>
       </div>
+      {apps.map(({ id }) => {
+        const Background = SECTIONS[id]?.Background;
+        return Background && <Background key={id} />;
+      })}
       <ConnectionNotes />
       <Toasts>
         <DeleteToasts />
