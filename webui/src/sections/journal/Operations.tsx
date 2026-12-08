@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { getOperation, listOperations, redoOperation, revertOperation } from "../../core/api/gen/contract";
 import type { Operation } from "../../core/api/gen/contract.schemas";
-import { ApiError } from "../../core/api/problem";
 import { useT } from "../../core/i18n/I18n";
 import { useProblemText } from "../../core/i18n/useProblemText";
 import { useSystem } from "../../core/kinds/SystemProvider";
@@ -172,7 +171,7 @@ function useRun(start: (id: string) => Promise<Operation>, done: "log.returned" 
       // Причину отказа говорит первый шаг, который не выполнен
       const items = op.failed && can("getOperation") ? (await getOperation(op.id)).items : op.items;
       const failed = items.find((x) => x.state === "fail" && x.code);
-      const why = failed?.code ? problem(new ApiError(422, { code: failed.code } as ApiError["problem"])) : "";
+      const why = failed ? problem(failed) : "";
       return { op, why };
     },
     onSuccess: ({ op, why }) => {
