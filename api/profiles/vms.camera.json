@@ -1,6 +1,6 @@
 {
  "id": "vms.camera/1",
- "version": "1.16",
+ "version": "1.17",
  "label": "Камера",
  "owner": "mockup",
  "reviewers": [
@@ -183,6 +183,18 @@
        "items": {
         "type": "string"
        }
+      },
+      "profileM": {
+       "type": "boolean"
+      },
+      "ruleSchema": {
+       "type": "object"
+      },
+      "serverConflicts": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
       }
      },
      "required": [
@@ -194,7 +206,7 @@
     },
     "readOnly": true
    },
-   "meaning": "Встроенные детекторы камеры. Нет поля — встроенный детектор не предлагать (только чтение)",
+   "meaning": "Встроенные детекторы камеры. Нет поля — встроенный детектор не предлагать (только чтение). С профиля 1.17 у элемента три необязательных поля: profileM — шаблон есть правило ONVIF Profile M (в Axxon One имена начинаются с «Rule»; нет поля — false); ruleSchema — JSON-схема настроек правила, которую сообщило устройство (type object; свойства integer, number, string, boolean; enum, minimum, maximum, default, title, description), есть только при profileM: true; настройки правила задаёт ruleParams детектора (vms.detector/1 1.16); serverConflicts — значения detectorKind или analyticsKind серверных детекторов, с которыми встроенный детектор этого шаблона на этой камере не работает: включить такой детектор рядом с включённым серверным из списка (и наоборот) — 409 BUSY, params.reason: incompatible, params.with — uid мешающих, как у conflicts",
    "since": "1.0"
   },
   "enabled": {
@@ -928,6 +940,37 @@
    },
    "meaning": "Видеоканал камеры регистратора, с 1",
    "since": "1.0"
+  },
+  "detectorLimits": {
+   "schema": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "required": [
+      "detectorKind",
+      "max"
+     ],
+     "properties": {
+      "detectorKind": {
+       "type": "string"
+      },
+      "analyticsKind": {
+       "type": "string"
+      },
+      "template": {
+       "type": "string"
+      },
+      "max": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "additionalProperties": false
+    },
+    "readOnly": true
+   },
+   "meaning": "С профиля 1.17. Только чтение: сколько одинаковых детекторов можно на одном потоке камеры. Строка — {detectorKind, analyticsKind?, template?, max}; max — целое от 0, 0 — без предела. Одинаковые серверные — тот же detectorKind и analyticsKind (analyticsKind только при detectorKind: other) и тот же stream детектора (нет stream — первый поток камеры); в строке нет template. Одинаковые встроенные — тот же template (потока у встроенного нет); в строке template и detectorKind шаблона. Включённые и выключенные считаются вместе. Вида нет в списке — сервер не проверяет (как раньше), клиент считает предел 1. Нет поля — клиент считает предел 1 для всех. Создание или правка (stream, detectorKind, analyticsKind) сверх предела — 409 BUSY, params {reason: \"limit\", max, with: [uid одинаковых детекторов]}. В групповой операции шаги считаются по очереди: шаг сверх предела — fail BUSY",
+   "since": "1.17"
   }
  },
  "status": {
@@ -1058,6 +1101,10 @@
   "recording-days"
  ],
  "changes": [
+  {
+   "version": "1.17",
+   "what": "Мастер создания детекторов (прототип 145; пробелы F138, F142, F152, F387): detectorLimits — сколько одинаковых детекторов можно на потоке камеры (409 BUSY, params.reason limit, max, with); у detectorOptions[] — profileM и ruleSchema (правило ONVIF Profile M и схема его настроек) и serverConflicts (серверные детекторы, с которыми встроенный не работает; 409 BUSY, reason incompatible). Только добавлено: нет поля — как раньше. Контракт не меняется"
+  },
   {
    "version": "1.16",
    "what": "Запрос владельца 134653Z, только описания. П. 3: оговорка к 1.12 — правило режима камеры канала действует, только если система объявила `streamsMode`. П. 9: команда `ptz.test` поворачивает камеру, поэтому ей нужно право управления поворотом (класс `tel`, уровень не ниже `LOWEST`); поле `right` у команды появится после ответа ngp на запрос о праве — сейчас стенд право не судит"

@@ -1,5 +1,5 @@
 {
- "$comment": "Эталонный набор конфигуратора: его загружает встроенный сервер (api/server.js) и бэкенд на тестовом стенде (POST /test/reset). kinds — описания видов, profiles — профили, units — объекты склада (uid объекта = прежний id записи) вместо разделов domains, servers, devices, folders, archives, volumes; остальные разделы — в том же виде, что в ответах API (api/openapi.json). capturedAt — момент снимка: при загрузке все даты и моменты времени сдвигаются на «сейчас − capturedAt», и набор выглядит свежим в любой день. Правится руками; one-domain.json и large.json собирает из него tools/profile_fixture.py. Формат — api/README.md, «Эталонный набор».",
+ "$comment": "Эталонный набор конфигуратора: его загружает встроенный сервер (api/server.js) и бэкенд на тестовом стенде (POST /test/reset). kinds — описания видов, profiles — профили, units — объекты склада (uid объекта = прежний id записи) вместо разделов domains, servers, devices, folders, archives, volumes; остальные разделы — в том же виде, что в ответах API (api/openapi.json). capturedAt — момент снимка: при загрузке все даты и моменты времени сдвигаются на «сейчас − capturedAt», и набор выглядит свежим в любой день. Правится руками; one-domain.json и large.json собирает из него tools/profile_fixture.py. Формат — api/README.md, «Эталонный набор». Предел детекторов на потоке (detectorLimits у камер с detectorOptions) — данные примера: названия видов из таблицы Axxon One потеряны в индексе документации, пределы 10, 0 и 2 взяты для показа мастера создания детекторов (прототип 145).",
  "version": 1,
  "capturedAt": "2026-10-29T09:00:00Z",
  "timezone": "Europe/Moscow",
@@ -5751,6 +5751,21 @@
          "items": {
           "type": "string"
          }
+        },
+        "profileM": {
+         "type": "boolean",
+         "description": "С профиля vms.camera/1 1.17. Шаблон — правило ONVIF Profile M (в Axxon One имена начинаются с «Rule»). Нет поля — false"
+        },
+        "ruleSchema": {
+         "type": "object",
+         "description": "С профиля vms.camera/1 1.17. JSON-схема настроек правила, которую сообщило устройство: type object; свойства integer, number, string, boolean с enum, minimum, maximum, default, title, description. Есть только при profileM: true. Значения задаёт ruleParams детектора"
+        },
+        "serverConflicts": {
+         "type": "array",
+         "description": "С профиля vms.camera/1 1.17. Значения detectorKind или analyticsKind серверных детекторов, с которыми встроенный детектор этого шаблона на этой камере не работает: 409 BUSY, params.reason: incompatible, params.with — uid мешающих",
+         "items": {
+          "type": "string"
+         }
         }
        },
        "additionalProperties": false
@@ -7779,6 +7794,38 @@
      "compatMode": {
       "type": "boolean",
       "x-hidden": true
+     },
+     "detectorLimits": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "detectorKind",
+        "max"
+       ],
+       "properties": {
+        "detectorKind": {
+         "type": "string",
+         "description": "Вид детектора, как detectorKind"
+        },
+        "analyticsKind": {
+         "type": "string",
+         "description": "Вид аналитики; только при detectorKind: other"
+        },
+        "template": {
+         "type": "string",
+         "description": "Шаблон встроенного детектора; нет поля — строка о серверных детекторах"
+        },
+        "max": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Сколько одинаковых детекторов можно на потоке камеры; 0 — без предела"
+        }
+       },
+       "additionalProperties": false
+      },
+      "description": "С профиля vms.camera/1 1.17. Только чтение: сколько одинаковых детекторов можно на одном потоке камеры. Одинаковые серверные — тот же detectorKind и analyticsKind и тот же stream (нет stream — первый поток камеры); одинаковые встроенные — тот же template. Вида нет в списке — сервер не проверяет, клиент считает предел 1; нет поля — предел 1 для всех. Сверх предела — 409 BUSY, params {reason: limit, max, with}",
+      "readOnly": true
      }
     },
     "allOf": [
@@ -16537,7 +16584,8 @@
        "operatorControl",
        "humanTracker",
        "visitorsCounter",
-       "peopleCounter"
+       "peopleCounter",
+       "vehicleRR"
       ],
       "x-enum-labels": {
        "tracker": {
@@ -16654,9 +16702,14 @@
         "key": "enum.analyticsKind.peopleCounter",
         "text": "Счётчик людей",
         "lang": "ru"
+       },
+       "vehicleRR": {
+        "key": "enum.analyticsKind.vehicleRR",
+        "text": "Распознавание ТС RR",
+        "lang": "ru"
        }
       },
-      "description": "С 0.12.0. Вид детектора вне перечня detectorKind; действует только при detectorKind: other. Незнакомое значение клиент показывает как other. С 0.17.0: meta — мета-детектор (поля meta…); faceVA, faceVL, faceTV — детекторы лиц из пакетов распознавания лиц VA, VL и TV. faceTV — старый DetectorPack: с DetectorPack 3.11.1 его заменил детектор лиц VA. С 0.21.0: детекторы лиц разных пакетов (faceTV, faceVA, faceVL) не работают вместе на одном сервере — x-conflicts этого свойства (с 0.30.0; прежнее место — reference.analyticsConflicts); включить такой детектор рядом с включённым несовместимым — 409 BUSY, params.reason: incompatible. С 0.40.0 (версия профиля 1.3): серверные семейства Axxon One — neuralCounter, pose, ppe, fight, fireSmoke, audio, queue, waterLevel, barcode, heatmap, sceneChange, unattendedMoney, floatingObjects, operatorControl. Какие события камеры поднимает детектор этого вида сверх other — расширение `x-events {значение: [коды событий камеры]}` у этого свойства; значения нет в x-events — только other. operatorControl принимает поддетекторы dwell, enter, line (vms.subdetector/1). С версии профиля 1.7: humanTracker — трекер людей (в Axxon One — Human tracker VL): ведёт только людей и принимает поддетекторы (vms.subdetector/1 1.3); событий сверх other не поднимает. С профиля vms.detector/1 1.8: visitorsCounter — счётчик посетителей: зона zone (rect или polygon) — область 1, zoneTo — область 2; события visitor.in (из области 2 в область 1), visitor.out (из области 1 в область 2) и, при indoorCount, indoor.over. С профиля vms.detector/1 1.10: x-events у neural, meta, faceTV, faceVA, faceVL, pose, ppe, audio получили события камеры из каталога Axxon One (D3, F230): neural — object.attributes «Распознаны атрибуты». События plate.recognized, plate.unknown, vehicle.recognized и light.changed детектор номеров и детектор света поднимают через камеру: ни один analyticsKind их не называет",
+      "description": "С 0.12.0. Вид детектора вне перечня detectorKind; действует только при detectorKind: other. Незнакомое значение клиент показывает как other. С 0.17.0: meta — мета-детектор (поля meta…); faceVA, faceVL, faceTV — детекторы лиц из пакетов распознавания лиц VA, VL и TV. faceTV — старый DetectorPack: с DetectorPack 3.11.1 его заменил детектор лиц VA. С 0.21.0: детекторы лиц разных пакетов (faceTV, faceVA, faceVL) не работают вместе на одном сервере — x-conflicts этого свойства (с 0.30.0; прежнее место — reference.analyticsConflicts); включить такой детектор рядом с включённым несовместимым — 409 BUSY, params.reason: incompatible. С 0.40.0 (версия профиля 1.3): серверные семейства Axxon One — neuralCounter, pose, ppe, fight, fireSmoke, audio, queue, waterLevel, barcode, heatmap, sceneChange, unattendedMoney, floatingObjects, operatorControl. Какие события камеры поднимает детектор этого вида сверх other — расширение `x-events {значение: [коды событий камеры]}` у этого свойства; значения нет в x-events — только other. operatorControl принимает поддетекторы dwell, enter, line (vms.subdetector/1). С версии профиля 1.7: humanTracker — трекер людей (в Axxon One — Human tracker VL): ведёт только людей и принимает поддетекторы (vms.subdetector/1 1.3); событий сверх other не поднимает. С профиля vms.detector/1 1.8: visitorsCounter — счётчик посетителей: зона zone (rect или polygon) — область 1, zoneTo — область 2; события visitor.in (из области 2 в область 1), visitor.out (из области 1 в область 2) и, при indoorCount, indoor.over. С профиля vms.detector/1 1.10: x-events у neural, meta, faceTV, faceVA, faceVL, pose, ppe, audio получили события камеры из каталога Axxon One (D3, F230): neural — object.attributes «Распознаны атрибуты». События plate.recognized, plate.unknown, vehicle.recognized и light.changed детектор номеров и детектор света поднимают через камеру: ни один analyticsKind их не называет С профиля vms.detector/1 1.16: vehicleRR — распознавание ТС RR (в Axxon One — Vehicle recognition RR): поток (stream), треки объектов (recordTracks), направление (direction), страны номеров (countries), область калибровки скорости (speedCalibArea); событие vehicle.recognized.",
       "x-conflicts": {
        "faceTV": [
         "faceVA",
@@ -16758,6 +16811,9 @@
        "peopleCounter": [
         "visitor.in",
         "visitor.out"
+       ],
+       "vehicleRR": [
+        "vehicle.recognized"
        ]
       }
      },
@@ -16941,7 +16997,7 @@
         "lang": "ru"
        }
       },
-      "description": "С 0.12.0. Для zone.shape line и (с 0.15.0) polyline. A — сторона, где (p1−p0)×(x−p0) < 0 (кадр, y вниз); у ломаной — по каждому отрезку. Нет поля — both, как раньше"
+      "description": "С 0.12.0. Для zone.shape line и (с 0.15.0) polyline. A — сторона, где (p1−p0)×(x−p0) < 0 (кадр, y вниз); у ломаной — по каждому отрезку. Нет поля — both, как раньше С профиля 1.16 — и у vehicleRR."
      },
      "enabled": {
       "x-label": {
@@ -17179,7 +17235,7 @@
        "lang": "ru"
       },
       "type": "boolean",
-      "description": "С 0.13.0. motion, трекеры (analyticsKind) и (с 0.15.0) любой серверный детектор, у которого есть треки объектов (поза, драка и другие семейства): сервер пишет треки объектов в метаданные архива; по ним ищет поиск в архиве. Сервер разбирает видео, нагрузка растёт. Нет поля — true. Срок хранения — keep.metaDays домена"
+      "description": "С 0.13.0. motion, трекеры (analyticsKind) и (с 0.15.0) любой серверный детектор, у которого есть треки объектов (поза, драка и другие семейства): сервер пишет треки объектов в метаданные архива; по ним ищет поиск в архиве. Сервер разбирает видео, нагрузка растёт. Нет поля — true. Срок хранения — keep.metaDays домена С профиля 1.16 — и у vehicleRR."
      },
      "scanWindow": {
       "x-label": {
@@ -17307,7 +17363,7 @@
         "maximum": 1
        }
       },
-      "description": "С 0.15.0. Распознавание ТС: четырёхугольник на дороге (4 точки [x, y] в долях кадра), по которому сервер оценивает скорость. Нет поля — скорость не оценивается"
+      "description": "С 0.15.0. Распознавание ТС: четырёхугольник на дороге (4 точки [x, y] в долях кадра), по которому сервер оценивает скорость. Нет поля — скорость не оценивается С профиля 1.16 — и у vehicleRR."
      },
      "stillSec": {
       "x-label": {
@@ -17994,7 +18050,7 @@
        "type": "string",
        "pattern": "^[A-Z]{2}$"
       },
-      "description": "С профиля vms.detector/1 1.10. Детектор номеров: страны, номера которых сервер ищет, — двухбуквенные коды ISO 3166-1 (RU, BY, KZ). Пустой список или нет поля — все страны. У другого семейства — 422 VALIDATION_FAILED, params.reason: notPlate"
+      "description": "С профиля vms.detector/1 1.10. Детектор номеров: страны, номера которых сервер ищет, — двухбуквенные коды ISO 3166-1 (RU, BY, KZ). Пустой список или нет поля — все страны. У другого семейства — 422 VALIDATION_FAILED, params.reason: notPlate С профиля 1.16 — и у vehicleRR."
      },
      "vehicleAttributes": {
       "x-label": {
@@ -18239,6 +18295,15 @@
        }
       },
       "description": "С профиля vms.detector/1 1.15. Детектор уровня воды (analyticsKind: waterLevel), в Axxon One — Water level detector: scale — четыре угла мерной шкалы в кадре [x, y] в долях кадра; eventLine — верхняя линия (вода выше — событие water), warningLine — нижняя линия (вода выше — предупреждение); max и min — наибольшее и наименьшее значение шкалы (от −1000 до 1000, нет — 20 и 0); step — цена деления (от 0,001 до 1000, нет — 1); visibleMin и visibleMax — значения шкалы, которые видно в кадре при обычном уровне воды (нет — 0 и 1). У другого семейства — 422 VALIDATION_FAILED, field /properties/waterGauge, params.reason: notWater; min не меньше max — field /properties/waterGauge/min, params.reason: minAboveMax; visibleMin больше visibleMax — field /properties/waterGauge/visibleMin, params.reason: visibleAboveMax. Нет поля — шкалы нет, детектор не меряет"
+     },
+     "ruleParams": {
+      "x-label": {
+       "key": "field.ruleParams",
+       "text": "Настройки правила",
+       "lang": "ru"
+      },
+      "type": "object",
+      "description": "С профиля vms.detector/1 1.16. Настройки правила ONVIF Profile M — значения по ruleSchema шаблона камеры (detectorOptions[] у vms.camera/1 1.17). Только у встроенного детектора с шаблоном profileM: true; у другого — 422 VALIDATION_FAILED, params.reason: notProfileM. Значение вне схемы — 422, field /properties/ruleParams/<ключ>"
      }
     },
     "allOf": [
@@ -18897,6 +18962,15 @@
         },
         "x-ui-order": 111,
         "description": ""
+       },
+       "ruleParams": {
+        "x-ui-group": {
+         "key": "group.det.more",
+         "text": "Дополнительно",
+         "lang": "ru"
+        },
+        "x-ui-order": 856,
+        "description": ""
        }
       }
      },
@@ -19055,6 +19129,9 @@
          "x-hidden": true
         },
         "waterGauge": {
+         "x-hidden": true
+        },
+        "ruleParams": {
          "x-hidden": true
         }
        }
@@ -19234,6 +19311,9 @@
         },
         "waterGauge": {
          "x-hidden": true
+        },
+        "ruleParams": {
+         "x-hidden": true
         }
        }
       }
@@ -19399,6 +19479,9 @@
          "x-hidden": true
         },
         "waterGauge": {
+         "x-hidden": true
+        },
+        "ruleParams": {
          "x-hidden": true
         }
        }
@@ -19584,6 +19667,9 @@
         },
         "waterGauge": {
          "x-hidden": true
+        },
+        "ruleParams": {
+         "x-hidden": true
         }
        }
       }
@@ -19764,6 +19850,9 @@
          "x-hidden": true
         },
         "waterGauge": {
+         "x-hidden": true
+        },
+        "ruleParams": {
          "x-hidden": true
         }
        }
@@ -19946,6 +20035,9 @@
         },
         "waterGauge": {
          "x-hidden": true
+        },
+        "ruleParams": {
+         "x-hidden": true
         }
        }
       }
@@ -20082,6 +20174,9 @@
          "x-hidden": true
         },
         "waterGauge": {
+         "x-hidden": true
+        },
+        "ruleParams": {
          "x-hidden": true
         }
        }
@@ -20222,6 +20317,9 @@
          "x-hidden": true
         },
         "waterGauge": {
+         "x-hidden": true
+        },
+        "ruleParams": {
          "x-hidden": true
         }
        }
@@ -20396,6 +20494,9 @@
         },
         "waterGauge": {
          "x-hidden": true
+        },
+        "ruleParams": {
+         "x-hidden": true
         }
        }
       }
@@ -20566,6 +20667,9 @@
          "x-hidden": true
         },
         "waterGauge": {
+         "x-hidden": true
+        },
+        "ruleParams": {
          "x-hidden": true
         }
        }
@@ -20758,6 +20862,9 @@
         },
         "waterGauge": {
          "x-hidden": true
+        },
+        "ruleParams": {
+         "x-hidden": true
         }
        }
       }
@@ -20936,6 +21043,9 @@
          "x-hidden": true
         },
         "waterGauge": {
+         "x-hidden": true
+        },
+        "ruleParams": {
          "x-hidden": true
         }
        }
@@ -21118,6 +21228,9 @@
         },
         "waterGauge": {
          "x-hidden": true
+        },
+        "ruleParams": {
+         "x-hidden": true
         }
        }
       }
@@ -21155,6 +21268,9 @@
          "x-ui-manual": true
         },
         "waterGauge": {
+         "x-hidden": true
+        },
+        "ruleParams": {
          "x-hidden": true
         }
        }
@@ -21194,6 +21310,191 @@
         },
         "waterGauge": {
          "x-ui-manual": true
+        },
+        "ruleParams": {
+         "x-hidden": true
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "detectorKind": {
+         "const": "other"
+        },
+        "analyticsKind": {
+         "const": "vehicleRR"
+        }
+       },
+       "required": [
+        "detectorKind",
+        "analyticsKind"
+       ]
+      },
+      "then": {
+       "properties": {
+        "abandonedSensitivity": {
+         "x-hidden": true
+        },
+        "alarmEndSec": {
+         "x-hidden": true
+        },
+        "analysisFps": {
+         "x-hidden": true
+        },
+        "autoSensitivity": {
+         "x-hidden": true
+        },
+        "cameraPosition": {
+         "x-hidden": true
+        },
+        "checkLists": {
+         "x-hidden": true
+        },
+        "classes": {
+         "x-hidden": true
+        },
+        "confidence": {
+         "x-hidden": true
+        },
+        "crowdHoldSec": {
+         "x-hidden": true
+        },
+        "crowdMin": {
+         "x-hidden": true
+        },
+        "detectUnattendedObjects": {
+         "x-hidden": true
+        },
+        "externalRecognizer": {
+         "x-hidden": true
+        },
+        "faceAttributes": {
+         "x-hidden": true
+        },
+        "frameWidth": {
+         "x-hidden": true
+        },
+        "humanSize": {
+         "x-hidden": true
+        },
+        "indoorCount": {
+         "x-hidden": true
+        },
+        "indoorMax": {
+         "x-hidden": true
+        },
+        "indoorStart": {
+         "x-hidden": true
+        },
+        "levelingRods": {
+         "x-hidden": true
+        },
+        "lists": {
+         "x-hidden": true
+        },
+        "liveness": {
+         "x-hidden": true
+        },
+        "longTimeIdleSec": {
+         "x-hidden": true
+        },
+        "longTimeUnattended": {
+         "x-hidden": true
+        },
+        "maskParts": {
+         "x-hidden": true
+        },
+        "metaDiff": {
+         "x-hidden": true
+        },
+        "metaFps": {
+         "x-hidden": true
+        },
+        "metaFrames": {
+         "x-hidden": true
+        },
+        "metaQueries": {
+         "x-hidden": true
+        },
+        "metaSearch": {
+         "x-hidden": true
+        },
+        "metaSkipSimilar": {
+         "x-hidden": true
+        },
+        "metaThreshold": {
+         "x-hidden": true
+        },
+        "minDurationSec": {
+         "x-hidden": true
+        },
+        "minTriggers": {
+         "x-hidden": true
+        },
+        "neuralFilter": {
+         "x-hidden": true
+        },
+        "neuralNet": {
+         "x-hidden": true
+        },
+        "objectCalibration": {
+         "x-hidden": true
+        },
+        "objectSize": {
+         "x-hidden": true
+        },
+        "objectSpeed": {
+         "x-hidden": true
+        },
+        "peopleZone": {
+         "x-hidden": true
+        },
+        "plateWidth": {
+         "x-hidden": true
+        },
+        "recordMask": {
+         "x-hidden": true
+        },
+        "repeatFilter": {
+         "x-hidden": true
+        },
+        "ruleParams": {
+         "x-hidden": true
+        },
+        "scanWindow": {
+         "x-hidden": true
+        },
+        "sensitivity": {
+         "x-hidden": true
+        },
+        "showMask": {
+         "x-hidden": true
+        },
+        "showTrackLifespan": {
+         "x-hidden": true
+        },
+        "showTracks": {
+         "x-hidden": true
+        },
+        "similarSearch": {
+         "x-hidden": true
+        },
+        "similarTrackSec": {
+         "x-hidden": true
+        },
+        "stillSec": {
+         "x-hidden": true
+        },
+        "vehicleAttributes": {
+         "x-hidden": true
+        },
+        "waterGauge": {
+         "x-hidden": true
+        },
+        "zoneTo": {
+         "x-hidden": true
         }
        }
       }
@@ -28315,7 +28616,7 @@
     "text": "Камера",
     "lang": "ru"
    },
-   "version": "1.16",
+   "version": "1.17",
    "uses": [
     {
      "id": "vms.archive/1",
@@ -28399,7 +28700,8 @@
     "templateId",
     "unitOptions",
     "vendor",
-    "videoChannel"
+    "videoChannel",
+    "detectorLimits"
    ],
    "status": [
     "archiveJobs",
@@ -28429,7 +28731,7 @@
     "text": "Детектор",
     "lang": "ru"
    },
-   "version": "1.15",
+   "version": "1.16",
    "uses": [
     {
      "id": "vms.camera/1",
@@ -28515,7 +28817,8 @@
     "maskParts",
     "externalRecognizer",
     "peopleZone",
-    "waterGauge"
+    "waterGauge",
+    "ruleParams"
    ]
   },
   {
@@ -33170,7 +33473,46 @@
       "sensitivityMax": 90,
       "conflicts": [
        "tmpl.tamper"
+      ],
+      "serverConflicts": [
+       "faceTV",
+       "faceVA",
+       "faceVL"
       ]
+     }
+    ],
+    "detectorLimits": [
+     {
+      "detectorKind": "motion",
+      "max": 10
+     },
+     {
+      "detectorKind": "linecross",
+      "max": 10
+     },
+     {
+      "detectorKind": "other",
+      "analyticsKind": "tracker",
+      "max": 10
+     },
+     {
+      "detectorKind": "other",
+      "analyticsKind": "neural",
+      "max": 10
+     },
+     {
+      "detectorKind": "other",
+      "analyticsKind": "meta",
+      "max": 0
+     },
+     {
+      "detectorKind": "privacy",
+      "max": 0
+     },
+     {
+      "detectorKind": "motion",
+      "template": "tmpl.motion",
+      "max": 2
      }
     ],
     "ptz": true,
@@ -34077,7 +34419,46 @@
       "sensitivityMax": 90,
       "conflicts": [
        "tmpl.tamper"
+      ],
+      "serverConflicts": [
+       "faceTV",
+       "faceVA",
+       "faceVL"
       ]
+     }
+    ],
+    "detectorLimits": [
+     {
+      "detectorKind": "motion",
+      "max": 10
+     },
+     {
+      "detectorKind": "linecross",
+      "max": 10
+     },
+     {
+      "detectorKind": "other",
+      "analyticsKind": "tracker",
+      "max": 10
+     },
+     {
+      "detectorKind": "other",
+      "analyticsKind": "neural",
+      "max": 10
+     },
+     {
+      "detectorKind": "other",
+      "analyticsKind": "meta",
+      "max": 0
+     },
+     {
+      "detectorKind": "privacy",
+      "max": 0
+     },
+     {
+      "detectorKind": "motion",
+      "template": "tmpl.motion",
+      "max": 2
      }
     ],
     "driver": "native",
@@ -34233,7 +34614,46 @@
       "sensitivityMax": 90,
       "conflicts": [
        "tmpl.tamper"
+      ],
+      "serverConflicts": [
+       "faceTV",
+       "faceVA",
+       "faceVL"
       ]
+     }
+    ],
+    "detectorLimits": [
+     {
+      "detectorKind": "motion",
+      "max": 10
+     },
+     {
+      "detectorKind": "linecross",
+      "max": 10
+     },
+     {
+      "detectorKind": "other",
+      "analyticsKind": "tracker",
+      "max": 10
+     },
+     {
+      "detectorKind": "other",
+      "analyticsKind": "neural",
+      "max": 10
+     },
+     {
+      "detectorKind": "other",
+      "analyticsKind": "meta",
+      "max": 0
+     },
+     {
+      "detectorKind": "privacy",
+      "max": 0
+     },
+     {
+      "detectorKind": "motion",
+      "template": "tmpl.motion",
+      "max": 2
      }
     ],
     "ptz": true,
@@ -34368,7 +34788,46 @@
       "sensitivityMax": 90,
       "conflicts": [
        "tmpl.tamper"
+      ],
+      "serverConflicts": [
+       "faceTV",
+       "faceVA",
+       "faceVL"
       ]
+     }
+    ],
+    "detectorLimits": [
+     {
+      "detectorKind": "motion",
+      "max": 10
+     },
+     {
+      "detectorKind": "linecross",
+      "max": 10
+     },
+     {
+      "detectorKind": "other",
+      "analyticsKind": "tracker",
+      "max": 10
+     },
+     {
+      "detectorKind": "other",
+      "analyticsKind": "neural",
+      "max": 10
+     },
+     {
+      "detectorKind": "other",
+      "analyticsKind": "meta",
+      "max": 0
+     },
+     {
+      "detectorKind": "privacy",
+      "max": 0
+     },
+     {
+      "detectorKind": "motion",
+      "template": "tmpl.motion",
+      "max": 2
      }
     ],
     "extraArchives": [
@@ -34481,7 +34940,46 @@
       "sensitivityMax": 90,
       "conflicts": [
        "tmpl.tamper"
+      ],
+      "serverConflicts": [
+       "faceTV",
+       "faceVA",
+       "faceVL"
       ]
+     }
+    ],
+    "detectorLimits": [
+     {
+      "detectorKind": "motion",
+      "max": 10
+     },
+     {
+      "detectorKind": "linecross",
+      "max": 10
+     },
+     {
+      "detectorKind": "other",
+      "analyticsKind": "tracker",
+      "max": 10
+     },
+     {
+      "detectorKind": "other",
+      "analyticsKind": "neural",
+      "max": 10
+     },
+     {
+      "detectorKind": "other",
+      "analyticsKind": "meta",
+      "max": 0
+     },
+     {
+      "detectorKind": "privacy",
+      "max": 0
+     },
+     {
+      "detectorKind": "motion",
+      "template": "tmpl.motion",
+      "max": 2
      }
     ],
     "replicaFrom": null,
@@ -36430,7 +36928,123 @@
       "sensitivityMax": 90,
       "conflicts": [
        "tmpl.tamper"
+      ],
+      "serverConflicts": [
+       "faceTV",
+       "faceVA",
+       "faceVL"
       ]
+     },
+     {
+      "template": "tmpl.onvif.cellmotion",
+      "name": "Rule: CellMotionDetector",
+      "kind": "motion",
+      "profileM": true,
+      "ruleSchema": {
+       "type": "object",
+       "properties": {
+        "MinCount": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 100,
+         "default": 5,
+         "title": "Клеток с движением, не меньше"
+        },
+        "AlarmOnDelay": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 10000,
+         "default": 100,
+         "title": "Задержка начала тревоги, мс"
+        },
+        "AlarmOffDelay": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 10000,
+         "default": 1000,
+         "title": "Задержка конца тревоги, мс"
+        },
+        "Sensitivity": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 100,
+         "default": 50,
+         "title": "Чувствительность"
+        }
+       }
+      }
+     },
+     {
+      "template": "tmpl.onvif.line",
+      "name": "Rule: LineDetector",
+      "kind": "linecross",
+      "profileM": true,
+      "ruleSchema": {
+       "type": "object",
+       "properties": {
+        "Direction": {
+         "type": "string",
+         "enum": [
+          "Any",
+          "ToLeft",
+          "ToRight"
+         ],
+         "default": "Any",
+         "title": "Направление пересечения"
+        },
+        "MinObjectSize": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 100,
+         "default": 5,
+         "title": "Наименьший объект, % кадра"
+        }
+       }
+      }
+     }
+    ],
+    "detectorLimits": [
+     {
+      "detectorKind": "motion",
+      "max": 10
+     },
+     {
+      "detectorKind": "linecross",
+      "max": 10
+     },
+     {
+      "detectorKind": "other",
+      "analyticsKind": "tracker",
+      "max": 10
+     },
+     {
+      "detectorKind": "other",
+      "analyticsKind": "neural",
+      "max": 10
+     },
+     {
+      "detectorKind": "other",
+      "analyticsKind": "meta",
+      "max": 0
+     },
+     {
+      "detectorKind": "privacy",
+      "max": 0
+     },
+     {
+      "detectorKind": "motion",
+      "template": "tmpl.motion",
+      "max": 2
+     },
+     {
+      "detectorKind": "motion",
+      "template": "tmpl.onvif.cellmotion",
+      "max": 4
+     },
+     {
+      "detectorKind": "linecross",
+      "template": "tmpl.onvif.line",
+      "max": 4
      }
     ],
     "driver": "native"
@@ -50839,6 +51453,60 @@
      "visibleMin": 0,
      "visibleMax": 1
     }
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000038-0081-4000-8000-000000000001",
+   "kind": "det",
+   "parentId": "30000038-0000-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Движение (встроенное) 1",
+   "version": "1",
+   "properties": {
+    "builtin": true,
+    "detectorKind": "motion",
+    "sensitivity": 20,
+    "enabled": true,
+    "template": "tmpl.motion"
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000038-0081-4000-8000-000000000002",
+   "kind": "det",
+   "parentId": "30000038-0000-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Движение (встроенное) 2",
+   "version": "1",
+   "properties": {
+    "builtin": true,
+    "detectorKind": "motion",
+    "sensitivity": 30,
+    "enabled": true,
+    "template": "tmpl.motion"
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000044-0081-4000-8000-000000000001",
+   "kind": "det",
+   "parentId": "30000044-0000-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Лица (встроенные)",
+   "version": "1",
+   "properties": {
+    "builtin": true,
+    "detectorKind": "other",
+    "sensitivity": 50,
+    "enabled": true,
+    "template": "tmpl.face"
    },
    "status": {
     "link": "online"
