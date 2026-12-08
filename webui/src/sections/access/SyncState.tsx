@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useIntl } from "react-intl";
 import { syncCatalog } from "../../core/api/gen/contract";
 import { useT } from "../../core/i18n/I18n";
 import { useProblemText } from "../../core/i18n/useProblemText";
@@ -24,25 +23,28 @@ export function SyncState({ status, at, message }: Props) {
     status === "run"
       ? t("access.syncRunning")
       : status === "err"
-        ? t("access.syncError")
+        ? t("access.syncError", { when: ago(at) })
         : status === "ok"
           ? ago(at)
           : t("access.syncNever");
   return (
-    <span className={`acc-sync ${status}`} title={message}>
+    <span
+      className={`acc-sync ${status === "run" || status === "err" || status === "ok" ? status : "never"}`}
+      title={message}
+    >
       {text}
     </span>
   );
 }
 export function useSyncAgo() {
   const t = useT();
-  const { formatRelativeTime } = useIntl();
   return (at: string | null) => {
     if (!at) return t("access.never");
-    const minutes = Math.round((Date.parse(at) - Date.now()) / 60_000);
-    if (minutes > -60) return formatRelativeTime(Math.min(0, minutes), "minute", { numeric: "auto" });
-    if (minutes > -24 * 60) return formatRelativeTime(Math.round(minutes / 60), "hour");
-    return formatRelativeTime(Math.round(minutes / 1440), "day");
+    const minutes = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 60_000));
+    if (minutes < 1) return t("access.ago.now");
+    if (minutes < 60) return t("access.ago.minutes", { n: minutes });
+    const hours = Math.floor(minutes / 60);
+    return hours < 24 ? t("access.ago.hours", { n: hours }) : t("access.ago.days", { n: Math.floor(hours / 24) });
   };
 }
 

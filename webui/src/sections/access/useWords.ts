@@ -53,6 +53,13 @@ export function useDate() {
   );
 }
 
+/** День и время: «08.12.2026 09:45». */
+export function useMoment() {
+  const { formatTime } = useIntl();
+  const date = useDate();
+  return (at: string) => `${date(at)} ${formatTime(at, { hour: "2-digit", minute: "2-digit" })}`;
+}
+
 /** Слова раздела: классы, уровни, папки, сводка прав роли. */
 export function useWords(): Words {
   const t = useT();

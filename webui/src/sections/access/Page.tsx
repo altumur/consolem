@@ -21,13 +21,15 @@ interface Props {
   icon?: ReactNode;
   sub?: ReactNode;
   tabs?: readonly Tab[];
+  /** Своё на месте вкладок */
+  under?: ReactNode;
   tab?: string;
   onTab?: (id: string) => void;
   actions?: ReactNode;
   children: ReactNode;
 }
 /** Страница раздела: путь, заголовок, черновик, вкладки. */
-export function Page({ crumbs = [], title, icon, sub, tabs, tab, onTab, actions, children }: Props) {
+export function Page({ crumbs = [], title, icon, sub, tabs, under, tab, onTab, actions, children }: Props) {
   const t = useT();
   const go = useGo();
   const { changed } = useAccess();
@@ -55,6 +57,7 @@ export function Page({ crumbs = [], title, icon, sub, tabs, tab, onTab, actions,
           {actions}
         </div>
         {sub && <p className="sub">{sub}</p>}
+        {under && <div className="tabs">{under}</div>}
         {tabs && (
           <div className="tabs" role="tablist" aria-label={t("rail.access")}>
             {tabs.map(({ id, label }) => (
@@ -107,7 +110,7 @@ export function ListPage({
   const t = useT();
   const go = useGo();
   const { can } = useSystem();
-  const count = useIssues().filter((i) => i.severity > 0).length;
+  const count = useIssues().length;
   const tabs: [string, MessageKey][] = [
     ["roles", "access.roles"],
     ["users", "access.users"],
@@ -126,7 +129,12 @@ export function ListPage({
         label: (
           <>
             {t(key)}
-            {id === "check" && count > 0 && <span className="acc-tabcnt warn"> {count}</span>}
+            {id === "check" && count > 0 && (
+              <>
+                {" "}
+                <span className="acc-tabcnt warn">{count}</span>
+              </>
+            )}
           </>
         ),
       }))}

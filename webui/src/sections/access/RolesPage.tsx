@@ -3,12 +3,11 @@ import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { Button } from "../../ui/Button";
 import { useAccess } from "./AccessProvider";
-import { pairs } from "./changes";
-import { List } from "./List";
+import { editedRoles } from "./changes";
+import type { User } from "./model";
 import { Card, ListPage } from "./Page";
 import { activeHolders, isEmptyRole } from "./people";
 import { RoleWizard } from "./RoleWizard";
-import { PAGE_SIZES } from "../../ui/pages";
 import { useGo } from "./useGo";
 import { useWords } from "./useWords";
 
@@ -17,51 +16,60 @@ export function RolesPage() {
   const go = useGo();
   const words = useWords();
   const { state, server, today, isMine } = useAccess();
-  const { added, changed } = pairs(server.roles, state.roles);
-  const edited = new Set([...added, ...changed.map((c) => c.to)].map((r) => r.id));
+  const edited = editedRoles(server, state);
   return (
     <ListPage at="roles" actions={<RoleActions />}>
       {!state.roles.some((r) => !r.global.unr) && <div className="nt">{t("access.noRolesButAdmin")}</div>}
       <Card title={t("access.roles")}>
-        <List
-          items={state.roles}
-          text={(r) => [r.name, r.comment]}
-          placeholder={t("access.findRole")}
-          search={state.roles.length > PAGE_SIZES[0]}
-          empty={t("common.nothing")}
-          head={() => (
+        <table className="acc-tbl">
+          <thead>
             <tr>
               <th>{t("access.role")}</th>
               <th>{t("access.activeUsers")}</th>
               <th>{t("access.functions")}</th>
             </tr>
-          )}
-          row={(r) => {
-            const people = activeHolders(state, r.id, today).map((u) => u.login);
-            return (
+          </thead>
+          <tbody>
+            {state.roles.map((r) => (
               <tr key={r.id} className="click" onClick={() => go(`role:${r.id}`)}>
                 <td>
                   <button type="button" className="lk">
                     {r.name}
                   </button>
-                  {isMine(r.id) && <span className="sub"> · {t("access.mineRole")}</span>}
+                  {isMine(r.id) && (
+                    <>
+                      {" · "}
+                      <span className="sub">{t("access.mineRole")}</span>
+                    </>
+                  )}
                   {edited.has(r.id) && <span className="acc-mod"> ●</span>}
-                  <span className="acc-cmt">{r.comment}</span>
+                  <small className="acc-cmt">{r.comment}</small>
                 </td>
-                <td className={people.length ? "" : "acc-em"}>
-                  {!people.length
-                    ? t("access.nobody")
-                    : people.length > 4
-                      ? t("access.andMore", { list: people.slice(0, 4).join(", "), n: people.length - 4 })
-                      : people.join(", ")}
+                <td>
+                  <Logins users={activeHolders(state, r.id, today)} />
                 </td>
                 <td className={isEmptyRole(r) || r.global.unr ? "acc-em" : ""}>{words.rights(r)}</td>
               </tr>
-            );
-          }}
-        />
+            ))}
+          </tbody>
+        </table>
       </Card>
     </ListPage>
+  );
+}
+
+function Logins({ users }: { users: readonly User[] }) {
+  const t = useT();
+  if (!users.length) return <span className="sub">{t("access.nobody")}</span>;
+  const rest = users.length - 4;
+  return (
+    <>
+      {users
+        .slice(0, 4)
+        .map((u) => u.login)
+        .join(", ")}{" "}
+      {rest > 0 && <span className="sub">{t("access.andMoreShort", { n: rest })}</span>}
+    </>
   );
 }
 

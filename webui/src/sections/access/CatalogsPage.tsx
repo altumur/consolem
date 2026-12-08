@@ -8,11 +8,13 @@ import { catalogOf, equal } from "./model";
 import { Card, Page } from "./Page";
 import { SyncState } from "./SyncState";
 import { useGo } from "./useGo";
+import { useMoment } from "./useWords";
 import { useScheduleText } from "./useSchedule";
 
 export function CatalogsPage() {
   const t = useT();
   const go = useGo();
+  const moment = useMoment();
   const schedule = useScheduleText();
   const { can } = useSystem();
   const { state, server } = useAccess();
@@ -55,12 +57,10 @@ export function CatalogsPage() {
                     </button>
                     {!equal(c, catalogOf(server, c.id)) && <span className="acc-mod"> ●</span>}
                   </td>
-                  <td className="sub">
-                    {`${c.host}:${c.port}`}
-                    {c.ssl && " · SSL"}
-                  </td>
+                  <td className="sub">{`${c.host}:${c.port}${c.ssl ? " · SSL" : ""}`}</td>
                   <td>
                     <SyncState status={c.status} at={c.lastSyncAt} message={c.message} />
+                    {c.lastSyncAt && c.status === "ok" && <small className="acc-cmt">{moment(c.lastSyncAt)}</small>}
                   </td>
                   <td>{schedule(c.schedule)}</td>
                   <td>{state.groups.filter((g) => g.source?.catalogId === c.id).length}</td>

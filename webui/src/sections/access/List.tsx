@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
+import type { MessageKey } from "../../core/i18n/languages";
 import { Pager } from "../../ui/Pager";
 import { matches } from "../../ui/pages";
 import { SearchBox } from "../../ui/SearchBox";
@@ -20,6 +21,8 @@ interface Props<T> {
   /** Между поиском и строками: действия над найденным */
   bar?: ((found: readonly T[]) => ReactNode) | undefined;
   className?: string;
+  /** Что в списке, словом под число */
+  unit?: MessageKey;
   /** Своего поиска нет: ищут снаружи */
   search?: boolean;
 }
@@ -34,6 +37,7 @@ export function List<T>({
   tools,
   bar,
   className = "acc-tbl",
+  unit,
   search: searchable = true,
 }: Props<T>) {
   const t = useT();
@@ -66,17 +70,19 @@ export function List<T>({
         <p className="sub">{empty}</p>
       ) : !found.length ? (
         <p className="sub">{t("common.nothing")}</p>
-      ) : head ? (
-        <div className="acc-wrap">
-          <table className={className}>
-            <thead>{head(pages.rows)}</thead>
-            <tbody>{rows}</tbody>
-          </table>
-        </div>
       ) : (
-        <div className="pg-rows">{rows}</div>
+        <div className="pg-rows">
+          {head ? (
+            <table className={className}>
+              <thead>{head(pages.rows)}</thead>
+              <tbody>{rows}</tbody>
+            </table>
+          ) : (
+            rows
+          )}
+        </div>
       )}
-      {(searchable || pages.last > 1) && <Pager {...pages} />}
+      {(searchable || pages.last > 1) && <Pager {...pages} noun={unit && t(unit, { n: found.length })} />}
     </>
   );
 }

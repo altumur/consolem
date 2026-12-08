@@ -10,7 +10,7 @@ import { groupOf, roleOf } from "./model";
 import { Card, ListPage } from "./Page";
 import { useGo } from "./useGo";
 import { useIssues } from "./useIssues";
-import { useDate } from "./useWords";
+import { useAgo, useDate } from "./useWords";
 
 type Row = Issue & { done: boolean; fresh: boolean };
 const PARTS = ["user", "group", "role"] as const;
@@ -54,11 +54,16 @@ function IssueRow({ row }: { row: Row }) {
   const t = useT();
   const go = useGo();
   const date = useDate();
+  const ago = useAgo();
   const { can } = useSystem();
   const { state, change } = useAccess();
   const [deleting, setDeleting] = useState(false);
   const { fix, values } = row;
-  const said = typeof values["date"] === "string" ? { ...values, date: date(values["date"]) } : values;
+  const said = {
+    ...values,
+    ...(typeof values["date"] === "string" && { date: date(values["date"]) }),
+    ...(typeof values["since"] === "string" && { when: ago(values["since"] || null) }),
+  };
   const run = () => {
     if (fix?.do === "disable") change(patchUsers(fix.id, () => ({ enabled: false })));
     else if (fix?.do === "unassign") change(unassign(fix.id, fix.roleId ?? ""));
