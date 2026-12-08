@@ -26,13 +26,17 @@ const SHOW = FILES.demo.filter((name) => name !== "client");
 
 // Учебный кусок записи для whep-stub
 const PIECE = "assets/stub-piece.mp4";
+// Модули не загрузились (сбой, обновление консоли) — сообщение вместо пустой страницы; ждёт window.appReady (src/main.tsx)
+const GUARD = "assets/load-guard.js";
 
 export function apiFiles(repo: string, kind: keyof typeof FILES, learn: boolean): Plugin {
   const show = kind === "console" && learn ? SHOW : [];
+  const guard = () => fs.readFileSync(path.join(repo, GUARD));
   const read = (name: string) => fs.readFileSync(path.join(repo, "api", `${name}.js`));
   // Тестовые страницы подсистем: встроенный сервер выдаёт их адресом api/plugins/… (api/SETUP-UI.md, правило стенда)
   const pages = kind === "demo" ? ["setup-bridge.js", ...filesIn(path.join(repo, "api"), "plugins")] : [];
-  const version = (name: string) => createHash("sha256").update(read(name)).digest("hex").slice(0, 12);
+  const hash = (data: Buffer) => createHash("sha256").update(data).digest("hex").slice(0, 12);
+  const version = (name: string) => hash(read(name));
   return {
     name: "consolem-api-files",
     // pnpm dev: /api/server.js — прямо из api/ репозитория
@@ -42,6 +46,11 @@ export function apiFiles(repo: string, kind: keyof typeof FILES, learn: boolean)
         if (pages.includes(file)) {
           res.setHeader("Content-Type", TYPES[path.extname(file)] ?? "application/octet-stream");
           res.end(fs.readFileSync(path.join(repo, "api", file)));
+          return;
+        }
+        if (req.url?.startsWith(`/${GUARD}`)) {
+          res.setHeader("Content-Type", "text/javascript; charset=utf-8");
+          res.end(guard());
           return;
         }
         if (kind === "demo" && req.url === `/${PIECE}`) {
@@ -66,6 +75,7 @@ export function apiFiles(repo: string, kind: keyof typeof FILES, learn: boolean)
           attrs: { src: `./${jsDir(kind)}/${name}.js?v=${version(name)}` },
           injectTo: "head",
         }));
+        tags.unshift({ tag: "script", attrs: { src: `./${GUARD}?v=${hash(guard())}` }, injectTo: "head" });
         if (kind === "console") {
           // Адреса — как у tools/build_webui.py: страница /backend/, API /backend/api/…, вход — на уровень выше
           const demoFiles = show.map((name) => `demo/${name}.js?v=${version(name)}`).join(",");
@@ -82,6 +92,7 @@ export function apiFiles(repo: string, kind: keyof typeof FILES, learn: boolean)
       },
     },
     generateBundle() {
+      this.emitFile({ type: "asset", fileName: GUARD, source: guard() });
       for (const name of FILES[kind]) {
         this.emitFile({ type: "asset", fileName: `${jsDir(kind)}/${name}.js`, source: read(name) });
       }

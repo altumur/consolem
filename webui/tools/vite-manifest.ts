@@ -18,9 +18,13 @@ const TYPES: Record<string, string> = {
 function purpose(name: string): string {
   if (name === "index.html") return "входная страница";
   if (name === "learn-catalog.json") return "каталог учебных глав для бэкенда VMS";
+  if (name === "assets/load-guard.js") return "сообщение, если модули интерфейса не загрузились";
   if (name === "assets/client.js") return "клиент API";
   if (name.startsWith("demo/")) return "сервер показа раздела «Обучение»: только в учебном режиме";
-  return { ".js": "код", ".css": "стили", ".woff2": "шрифт" }[path.extname(name)] ?? "картинка";
+  return (
+    { ".js": "код", ".css": "стили", ".woff2": "шрифт", ".json": "подписи интерфейса" }[path.extname(name)] ??
+    "картинка"
+  );
 }
 
 /** Что не выполнится под CSP «script-src 'self'; object-src 'none'; base-uri 'none'». */

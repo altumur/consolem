@@ -12,6 +12,7 @@ import { App } from "./shell/App";
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: Infinity, retry: false, refetchOnWindowFocus: false } },
 });
+window.appReady = true; // assets/load-guard.js: модули загрузились
 theme.restore();
 const root = document.getElementById("root");
 if (!root) throw new Error("Нет #root в index.html");

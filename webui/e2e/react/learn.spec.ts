@@ -66,7 +66,10 @@ test("показ не меняет хранилище браузера и не �
   const asked: string[] = [];
   // Запросы первой страницы ещё идут: считаем только те, что отправил показ
   await page.goto("about:blank");
-  page.on("request", (r) => ["fetch", "eventsource", "websocket"].includes(r.resourceType()) && asked.push(r.url()));
+  page.on("request", (r) => {
+    const ours = r.url().includes("/assets/"); // словари — файлы самой консоли
+    if (!ours && ["fetch", "eventsource", "websocket"].includes(r.resourceType())) asked.push(r.url());
+  });
   await openApp("?demo&tour=bulk&ch=bulk.apply&play");
   await play(page);
   expect(asked).toEqual([]);

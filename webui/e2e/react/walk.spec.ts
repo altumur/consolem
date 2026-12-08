@@ -8,7 +8,7 @@ test.use({ ui: "new" });
 const CHECK = `(() => {
   const bad = [];
   const seen = (e) => e.checkVisibility({ visibilityProperty: true }) && !e.closest("[aria-hidden=true]");
-  const byId = (ids) => ids.split(/\\s+/).map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
+  const byId = (ids) => ids.split(/\\s+/).filter(Boolean).map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
   const inner = (e) => [...e.childNodes].map((n) =>
     n.nodeType === 3 ? n.textContent : n.nodeType !== 1 || n.getAttribute("aria-hidden") === "true" ? ""
       : n.getAttribute("aria-label") || n.getAttribute("alt") || inner(n)).join("");
@@ -33,7 +33,11 @@ async function walk(page: Page, url: string, lang: string) {
   const problems = new Set<string>();
   let at = "";
   page.on("pageerror", (e) => problems.add(`${at}: ${e.message}`));
-  page.on("console", (m) => /error|warning/.test(m.type()) && problems.add(`${at}: ${m.text()}`));
+  // Firefox кладёт сюда и свои советы, и обрыв шрифта при уходе со страницы
+  const own = /^\[JavaScript (Warning|Error: "downloadable font)/;
+  page.on("console", (m) => {
+    if (/error|warning/.test(m.type()) && !own.test(m.text())) problems.add(`${at}: ${m.text()}`);
+  });
   const look = async (where: string) => {
     at = where;
     await page.waitForTimeout(150);
@@ -89,6 +93,7 @@ for (const [lang, fixture] of [
     test.skip(browserName !== "chromium" && lang !== "ru", "языки — в одном браузере");
     test.setTimeout(240_000);
     await openApp(`?lang=${lang}`, fixture);
+    await page.getByRole("treeitem").first().waitFor();
     expect(await walk(page, stand.url, lang)).toEqual([]);
   });
 

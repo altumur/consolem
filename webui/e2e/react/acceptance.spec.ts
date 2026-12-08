@@ -153,3 +153,66 @@ test("система без VMS: свои срезы, разделы и обла
   await openApp("?again#node=agent-Support_1", "agents");
   await expect(page.getByRole("main")).toContainText("Агент поддержки");
 });
+
+test.describe("правила", () => {
+  test.beforeEach(async ({ page, openApp }) => {
+    await openApp();
+    await page.getByRole("navigation", { name: "Разделы", exact: true }).getByText("Автоматизация").click();
+  });
+
+  test("А-06: порядок правил на одно событие, отмена", async ({ page }) => {
+    await page.getByRole("treeitem", { name: "Вход на видеостене по движению" }).click();
+    const order = page.locator(".rl-ordl li");
+    const before = await order.allInnerTexts();
+    await page.getByRole("button", { name: "Выше", exact: true }).first().click();
+    const at = before.findIndex((s) => s.includes("Вход на видеостене"));
+    await expect(order.nth(at - 1)).toContainText("Вход на видеостене");
+    await page.getByRole("button", { name: "Отменить", exact: true }).click();
+    await expect(order.nth(at)).toContainText("Вход на видеостене");
+  });
+
+  test("А-10: повторить невыполненное — новый запуск только с отказавшими шагами", async ({ page, stand }) => {
+    const RULE = "70000002-0000-4000-8000-000000000000";
+    const fires = async () =>
+      (await read<{ items: { id: string; steps: unknown[] }[] }>(`${stand.url}/rules/${RULE}/fires`)).items;
+    const before = (await fires()).length;
+    await page.getByRole("treeitem", { name: "Сирена по двери" }).click();
+    await page.getByRole("tab", { name: "Запуски" }).click();
+    const retry = page.getByRole("button", { name: /^Повторить неудавшиеся действия/ });
+    await page.getByRole("button", { name: /^С отказами/ }).click();
+    await page.locator(".rl-fb").first().click();
+    await retry.first().click();
+    await expect.poll(async () => (await fires()).length).toBe(before + 1);
+    expect((await fires())[0]?.steps).toHaveLength(1);
+  });
+
+  test("А-11: вернуть прежнюю версию правила", async ({ page }) => {
+    await page.getByRole("treeitem", { name: "Охрана входа ночью" }).click();
+    await page.getByRole("tab", { name: /История/ }).click();
+    await page.getByRole("button", { name: "Вернуть", exact: true }).last().click();
+    // План открывается сам
+    const plan = page.getByRole("dialog");
+    await plan.getByRole("button", { name: /^Применить/ }).click();
+    await expect(page.getByText("Изменения применены")).toBeVisible();
+    await page.getByRole("tab", { name: /История/ }).click();
+    await expect(page.getByText(/^Возвращена версия 1/)).toBeVisible();
+  });
+});
+
+test("Х-04: чужая правка другого поля тома не мешает своей", async ({ page, openApp, stand }) => {
+  const VOLUME = `${stand.url}/units/60000001-0000-4000-8000-000000000000`;
+  await openApp("#node=60000001-0000-4000-8000-000000000000");
+  await page.getByRole("switch", { name: "Только чтение" }).click();
+  const res = await fetch(VOLUME, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/merge-patch+json", "If-Match": `"${(await read(VOLUME)).version}"` },
+    body: JSON.stringify({ properties: { dir: "D:\\Другая" } }),
+  });
+  expect(res.status, await res.text()).toBe(200);
+  await expect(page.locator('input[value="D:\\\\Другая"]')).toBeVisible();
+  await page.getByRole("button", { name: "Показать план (1)" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Применить (1)" }).click();
+  await expect
+    .poll(async () => (await read(VOLUME)).properties)
+    .toMatchObject({ dir: "D:\\Другая", writeStopped: true });
+});
