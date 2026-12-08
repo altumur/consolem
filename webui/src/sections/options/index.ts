@@ -7,6 +7,7 @@ export const optionsSection: SectionScreen = {
   Aside: lazyPart(async () => (await import("./Options")).OptionsList),
   Main: lazyPart(async () => (await import("./Options")).Options),
   filters: true,
+  Background: lazyPart(async () => (await import("./licenses/WizardHost")).WizardHost),
   finds: (system, t) => {
     const pages = pagesOf(system);
     return [

@@ -205,8 +205,8 @@ function Actions({ job, reference, title }: ActionsProps) {
       )}
       {asking && (
         <Confirm
-          danger
           title={t("exp.deleteTitle")}
+          warn={t("exp.deleteKeep")}
           action={t("exp.delete")}
           count={1}
           onConfirm={() => {
@@ -216,8 +216,7 @@ function Actions({ job, reference, title }: ActionsProps) {
             setAsking(false);
           }}
         >
-          <p>{t("exp.deleteText")}</p>
-          <p>{t("exp.deleteKeep")}</p>
+          {t("exp.deleteText")}
         </Confirm>
       )}
     </>

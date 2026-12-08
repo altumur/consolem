@@ -3,6 +3,7 @@ import type { LicenseKey, LicenseKeyFeature, Unit } from "../../../core/api/gen/
 import { useT } from "../../../core/i18n/I18n";
 import { isOffline } from "../useSettings";
 import { keyOfDomain, usedIn, type Limits } from "./model";
+import { useServerCounts } from "./useLicenses";
 import type { Words } from "./useWords";
 
 export interface StepProps {
@@ -24,6 +25,7 @@ export function StepDomains({
   onChange,
 }: StepProps & { licenseKey: LicenseKey | null; onChange: (chosen: string[]) => void }) {
   const t = useT();
+  const servers = useServerCounts();
   const [q, setQ] = useState("");
   const shown = domains.filter((d) => d.name.toLowerCase().includes(q.trim().toLowerCase()));
   return (
@@ -33,7 +35,7 @@ export function StepDomains({
         <input
           type="text"
           className="rl-tpl-q"
-          placeholder={t("lic.wz.findDomain")}
+          placeholder={`${t("lic.wz.findDomain")}…`}
           aria-label={t("lic.wz.findDomain")}
           value={q}
           onChange={(e) => {
@@ -69,6 +71,7 @@ export function StepDomains({
               <span>
                 <b>{name}</b>
                 <small>
+                  {t("lic.wz.servers", { n: servers.get(uid) ?? 0 })} ·{" "}
                   {t("lic.cameraCount", { n: usedIn(keys, uid, "cameras") })} ·{" "}
                   <span className={on !== own && (on ? !!now : own) ? "lic-warn" : undefined}>{note}</span>
                   {isOffline(domain) && ` · ${t("lic.wz.offline")}`}
@@ -78,6 +81,9 @@ export function StepDomains({
           );
         })}
       </div>
+      {domains.length >= SEARCH_FROM && (
+        <p className="sub">{t("lic.wz.shown", { n: shown.length, all: domains.length })}</p>
+      )}
     </>
   );
 }

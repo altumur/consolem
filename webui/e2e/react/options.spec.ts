@@ -121,7 +121,7 @@ test.describe("лицензии", () => {
     await limit.fill("");
     await expect(dialog.getByRole("button", { name: "Далее" })).toBeDisabled();
     await limit.fill("10");
-    await expect(dialog).toContainText("занято 12, лимит 10 — без лицензии останется 2");
+    await expect(dialog).toContainText("занято 12, лимит 10 — 2 камеры останутся без лицензии");
     await dialog.getByRole("button", { name: "Далее" }).click();
     await dialog.getByRole("button", { name: "Сохранить" }).click();
     await expect(dialog).toBeHidden();
@@ -137,7 +137,14 @@ test.describe("лицензии", () => {
     await dialog.getByLabel("Серийный номер", { exact: true }).last().fill("FREE-2026-0003");
     await dialog.getByRole("button", { name: "Активировать ключ" }).click();
     await expect(dialog.getByRole("alert")).toContainText("уже есть в списке ключей");
+    // Закрыли — черновик ждёт внизу, и после перезагрузки тоже
+    await dialog.getByRole("button", { name: /^Закрыть/ }).click();
+    await page.reload();
+    await page.getByRole("button", { name: "Продолжить" }).click();
+    await expect(dialog.getByLabel("Серийный номер", { exact: true }).last()).toHaveValue("FREE-2026-0003");
     await dialog.getByRole("button", { name: "Отмена" }).click();
+    await page.getByRole("button", { name: "Не добавлять" }).click();
+    await expect(dialog).toHaveCount(0);
 
     const card = page.getByRole("group", { name: "Ключ FREE-2026-0003" });
     await card.getByRole("button", { name: "Удалить ключ…" }).click();

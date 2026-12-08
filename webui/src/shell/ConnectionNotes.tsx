@@ -3,7 +3,7 @@ import { useStore } from "zustand";
 import { loginPage } from "../core/api/loginPage";
 import { apiStatus } from "../core/api/status";
 import { useT } from "../core/i18n/I18n";
-import { toast } from "../ui/toasts";
+import { hideToast, toast } from "../ui/toasts";
 
 /** Сессия кончилась или бэкенд запускается. */
 export function ConnectionNotes() {
@@ -18,14 +18,14 @@ export function ConnectionNotes() {
   useEffect(() => {
     if (loggedOut) leave();
   }, [loggedOut]);
-  if (starting === null) return null;
-  return (
-    <div
-      className="nt bk-warn"
-      role="status"
-      style={{ position: "fixed", insetBlockEnd: 16, insetInlineEnd: 16, zIndex: 80 }}
-    >
-      {t("head.starting", { n: starting })}
-    </div>
-  );
+  const tell = useEffectEvent((n: number) => toast(t("head.starting", { n })));
+  // Новое число сменяет прежнее
+  useEffect(() => {
+    if (starting === null) return;
+    const id = tell(starting);
+    return () => {
+      hideToast(id);
+    };
+  }, [starting]);
+  return null;
 }

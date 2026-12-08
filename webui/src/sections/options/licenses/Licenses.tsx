@@ -4,19 +4,14 @@ import { useT } from "../../../core/i18n/I18n";
 import { useProblemText } from "../../../core/i18n/useProblemText";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { Button } from "../../../ui/Button";
+import { Confirm } from "../../../ui/Confirm";
 import { Icon } from "../../../ui/Icon";
 import { useShownDomains } from "../useSettings";
+import { beginWizard, hasWork, isStale, resumeWizard, useKeyWizard, type Target } from "./draft";
 import { KeyCardView } from "./KeyCardView";
 import { cardsOf, issuesOf } from "./model";
 import { useLicenses } from "./useLicenses";
 import { useWords } from "./useWords";
-import { Wizard } from "./Wizard";
-
-/** Открытый мастер: ключ, который меняют, или домен, которому добавляют ключ. */
-interface Editing {
-  keyId?: string;
-  domain?: string;
-}
 
 /** «Ключи: 3 · Домены: 4» под заголовком. */
 export function LicensesHead() {
@@ -38,10 +33,18 @@ export function Licenses() {
   const all = useDomains().data;
   const shown = useShownDomains();
   const words = useWords(dataUpdatedAt);
-  const [editing, setEditing] = useState<Editing | null>(null);
+  const [replacing, setReplacing] = useState<Target | null>(null);
   const places = useRef(new Map<string, HTMLElement>());
   const cards = keys && all ? cardsOf(keys, all, shown) : [];
   const issues = issuesOf(cards);
+  const { draft } = useKeyWizard();
+  const begin = (target: Target) => beginWizard(target, all ?? [], can("uploadFile") ? "file" : "serial");
+  // Есть незавершённое: то же место — продолжаем, другое — спрашиваем
+  const start = (target: Target) => {
+    if (!draft || isStale(draft, keys ?? []) || !hasWork(draft, keys ?? [])) begin(target);
+    else if (draft.keyId === (target.key?.id ?? null)) resumeWizard();
+    else setReplacing(target);
+  };
   return (
     <>
       <div className="op-where">
@@ -76,7 +79,7 @@ export function Licenses() {
                 primary
                 small
                 onClick={() => {
-                  setEditing({});
+                  start({});
                 }}
               >
                 <Icon name="plus" />
@@ -124,21 +127,21 @@ export function Licenses() {
               card={card}
               words={words}
               onEdit={() => {
-                const domain = card.domains[0]?.uid;
-                setEditing(card.key ? { keyId: card.id } : domain ? { domain } : {});
+                start(card.key ? { key: card.key } : { domain: card.domains[0]?.uid });
               }}
             />
           ))}
-          {editing && (
-            <Wizard
-              {...editing}
-              keys={keys}
-              domains={all}
-              words={words}
-              onClose={() => {
-                setEditing(null);
-              }}
-            />
+          {replacing && (
+            <Confirm
+              title={t("lic.wz.unfinished")}
+              action={t("lic.wz.restart")}
+              cancel={t("lic.wz.keep")}
+              warn={t("lic.wz.restartText")}
+              onConfirm={() => begin(replacing)}
+              onClose={() => setReplacing(null)}
+            >
+              {`${t("lic.wz.dock")}: ${keys.find((k) => k.id === draft?.keyId)?.serial ?? t("lic.wz.newShort")}`}
+            </Confirm>
           )}
         </>
       )}

@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { requestLicenseActivation, uploadFile } from "../../../core/api/gen/contract";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
@@ -11,7 +12,7 @@ import { type Props } from "./StepKey";
 type PartProps = Pick<Props, "source" | "busy" | "onChange">;
 
 /** Файл уходит на сервер сразу: активация потом называет его номер. */
-export function PickFile({ source, busy, onChange }: PartProps) {
+export function PickFile({ label, source, busy, onChange }: PartProps & { label: string }) {
   const t = useT();
   const errorText = useErrorText();
   const upload = useMutation({
@@ -33,7 +34,7 @@ export function PickFile({ source, busy, onChange }: PartProps) {
       <div className="lw-file">
         <label className={off ? "btn dis" : "btn"}>
           <Icon name="paperclip" />
-          {t(source.file ? "lic.wz.otherFile" : "lic.wz.pickFile")}
+          {source.file ? t("lic.wz.otherFile") : label}
           <input
             type="file"
             hidden
@@ -67,6 +68,7 @@ export function Offline({ source, busy, domains, onChange }: PartProps & { domai
   const t = useT();
   const errorText = useErrorText();
   const download = useDownload();
+  const id = useId();
   const { domain, free, request } = source;
   const ask = useMutation({
     mutationFn: () => requestLicenseActivation({ domainId: domain, ...(free && { edition: "free" }) }),
@@ -80,22 +82,23 @@ export function Offline({ source, busy, domains, onChange }: PartProps & { domai
     <ol className="lw-off">
       <li>
         <b>{t("lic.wz.getRequest")}</b>
-        <label>
-          <span className="lw-lab">{t("lic.wz.domain")}</span>
-          <select
-            value={domain}
-            disabled={off}
-            onChange={(e) => {
-              onChange({ domain: e.target.value, request: null });
-            }}
-          >
-            {domains.map((d) => (
-              <option key={d.uid} value={d.uid}>
-                {d.name}
-              </option>
-            ))}
-          </select>
+        <label className="lw-lab" htmlFor={id}>
+          {t("lic.wz.domain")}
         </label>
+        <select
+          id={id}
+          value={domain}
+          disabled={off}
+          onChange={(e) => {
+            onChange({ domain: e.target.value, request: null });
+          }}
+        >
+          {domains.map((d) => (
+            <option key={d.uid} value={d.uid}>
+              {d.name}
+            </option>
+          ))}
+        </select>
         <label className="lw-nl lw-req-free">
           <input
             type="checkbox"
@@ -149,7 +152,7 @@ export function Offline({ source, busy, domains, onChange }: PartProps & { domai
       </li>
       <li>
         <b>{t("lic.wz.chooseKey")}</b>
-        <PickFile source={source} busy={busy} onChange={onChange} />
+        <PickFile label={t("lic.wz.pickKey")} source={source} busy={busy} onChange={onChange} />
       </li>
     </ol>
   );

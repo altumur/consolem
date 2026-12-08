@@ -28,4 +28,5 @@ export function toast(text: string, action?: Toast["action"]) {
     },
     action ? SHOW_ACTION_MS : SHOW_MS,
   );
+  return id;
 }

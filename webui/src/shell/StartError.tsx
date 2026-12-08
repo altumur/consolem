@@ -36,8 +36,8 @@ function Failure({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   const t = useT();
   const problem = useProblemText();
   return (
-    <div className="nt bk-warn" role="alert">
-      {problem(error)}{" "}
+    <div className="nt bk-warn" role="alert" style={{ margin: 16 }}>
+      {t("head.noAnswer", { reason: problem(error) })}{" "}
       <button type="button" className="btn s" onClick={onRetry}>
         {t("common.retry")}
       </button>

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { getLicenseKeyFile } from "../../../core/api/gen/contract";
 import type { LicenseKey } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
@@ -24,9 +24,10 @@ export function DetachConfirm({
   card,
   ids,
   words,
+  title,
   action,
   ...rest
-}: Props & { ids: readonly string[]; action: string }) {
+}: Props & { ids: readonly string[]; title?: string; action: string }) {
   const t = useT();
   const gone = card.domains.filter((d) => ids.includes(d.uid));
   const left = card.domains.filter((d) => !ids.includes(d.uid));
@@ -36,11 +37,26 @@ export function DetachConfirm({
     .map(([f, n]) => `${words.feature(f)} ${String(n)}`);
   const n = ids.length;
   return (
-    <Confirm danger title={t(n > 1 ? "lic.detachManyTitle" : "lic.detachTitle")} action={action} count={n} {...rest}>
-      <p>{t("lic.detachText", { x: gone.map((d) => d.name).join(", "), key: card.key?.serial ?? "" })}</p>
+    <Confirm
+      title={title ?? t(n > 1 ? "lic.detachManyTitle" : "lic.detachTitle")}
+      action={action}
+      count={n}
+      countText={t("lic.countDomains")}
+      {...rest}
+    >
+      <p>
+        {gone.map((d, i) => (
+          <Fragment key={d.uid}>
+            {i > 0 && ", "}
+            <b>{d.name}</b>
+          </Fragment>
+        ))}{" "}
+        {t("lic.detachText", { n })} <b>{card.key?.serial}</b>
+        {"."}
+      </p>
       <Box lost>
         <Losses card={card} domains={gone} words={words} />
-        <li>{t("lic.lostLimits")}</li>
+        <li>{t("lic.lostDomainLimits", { n })}</li>
       </Box>
       <Box>
         <li>{left.length ? t("lic.keepDomains", { x: left.map((d) => d.name).join(", ") }) : t("lic.keepKey")}</li>
@@ -65,8 +81,11 @@ export function DeleteConfirm({ card, licenseKey, words, ...rest }: Props & { li
   };
   const { domains, features } = card;
   return (
-    <Confirm danger title={t("lic.deleteTitle")} action={t("lic.deleteDo")} count={1} {...rest}>
-      <p>{t(domains.length ? "lic.deleteTextDomains" : "lic.deleteText", { x: licenseKey.serial })}</p>
+    <Confirm title={t("lic.deleteTitle")} action={t("lic.deleteDo")} count={1} {...rest}>
+      <p>
+        {t("lic.wz.step.key")} <b>{licenseKey.serial}</b>{" "}
+        {t(domains.length ? "lic.deleteTextDomains" : "lic.deleteText")}
+      </p>
       <Box lost>
         <li>
           {t("lic.lostLicenses", {
@@ -77,7 +96,7 @@ export function DeleteConfirm({ card, licenseKey, words, ...rest }: Props & { li
         {features.some((f) => f.domains.some((d) => d.limit !== null)) && <li>{t("lic.lostLimits")}</li>}
       </Box>
       <Box>
-        <li>{domains.length ? t("lic.keepDevices") : t("lic.keepAll")}</li>
+        <li>{domains.length ? t("lic.keepNamed", { x: domains.map((d) => d.name).join(", ") }) : t("lic.keepAll")}</li>
         <li>{t("lic.keepAgain")}</li>
       </Box>
       {can("getLicenseKeyFile") && (
@@ -96,7 +115,7 @@ export function DeleteConfirm({ card, licenseKey, words, ...rest }: Props & { li
 function Box({ lost = false, children }: { lost?: boolean; children: ReactNode }) {
   const t = useT();
   return (
-    <div className={lost ? "lw-cf lw-cf-lost" : "lw-cf"}>
+    <div className={lost ? "lw-cf lw-cf-lost" : "lw-cf"} style={{ marginBlockStart: 8 }}>
       <b>{t(lost ? "lic.willLose" : "lic.willKeep")}</b>
       <ul>{children}</ul>
     </div>

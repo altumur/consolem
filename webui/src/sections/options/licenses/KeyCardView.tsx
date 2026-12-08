@@ -142,6 +142,7 @@ export function KeyCardView({ card, words, onEdit, ref }: Props) {
           card={card}
           ids={detaching}
           words={words}
+          {...(detaching.length > 1 && { title: t("lic.detachAllTitle") })}
           action={t(detaching.length > 1 ? "lic.detachAllDo" : "lic.detach")}
           onConfirm={() => {
             detach(detaching);

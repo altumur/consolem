@@ -1,30 +1,11 @@
-import { createLicenseKey } from "../../../core/api/gen/contract";
-import type { LicenseActivationFile, LicenseKey, Unit } from "../../../core/api/gen/contract.schemas";
+import { useId } from "react";
+import type { LicenseKey, Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { cardOf } from "./model";
 import { productOf, type Words } from "./useWords";
 import { PickFile, Offline } from "./KeyFiles";
-
-/** Откуда ключ. */
-export interface Source {
-  way: "file" | "serial" | "free" | "offline";
-  serial: string;
-  file: { id: string; name: string } | null;
-  /** Файл запроса без интернета: какого домена, бесплатной ли версии */
-  domain: string;
-  free: boolean;
-  request: LicenseActivationFile | null;
-}
-export const EMPTY_SOURCE = { serial: "", file: null, free: false, request: null };
-
-export const isReady = ({ way, serial, file }: Source) =>
-  way === "free" || (way === "serial" ? serial.trim() !== "" : file !== null);
-
-export const activate = ({ way, serial, file }: Source) =>
-  createLicenseKey(
-    way === "serial" ? { serial: serial.trim() } : way === "free" ? { edition: "free" } : { fileId: file?.id ?? "" },
-  );
+import type { Source } from "./source";
 
 export interface Props {
   licenseKey: LicenseKey | null;
@@ -32,12 +13,15 @@ export interface Props {
   domains: readonly Unit[];
   words: Words;
   busy: boolean;
+  /** Почему ключ не активирован */
+  error: string;
   source: Source;
   onChange: (values: Partial<Source>) => void;
 }
-export function StepKey({ licenseKey, isNew, domains, words, busy, source, onChange }: Props) {
+export function StepKey({ licenseKey, isNew, domains, words, busy, error, source, onChange }: Props) {
   const t = useT();
   const { can } = useSystem();
+  const id = useId();
   if (licenseKey) {
     const { features } = cardOf(licenseKey, domains);
     return (
@@ -49,7 +33,10 @@ export function StepKey({ licenseKey, isNew, domains, words, busy, source, onCha
         )}
         <dl className="wz-kv">
           <dt>{t("lic.wz.step.key")}</dt>
-          <dd>{licenseKey.serial}</dd>
+          <dd>
+            {t("opt.lic.key", { x: licenseKey.serial })}{" "}
+            {licenseKey.edition === "free" && <span className="lic-st lic-st-mu lic-ed">{t("lic.free")}</span>}
+          </dd>
           <dt>{t("lic.product")}</dt>
           <dd>{productOf(licenseKey)}</dd>
           <dt>{t("lic.expires")}</dt>
@@ -88,26 +75,34 @@ export function StepKey({ licenseKey, isNew, domains, words, busy, source, onCha
           </label>
         ))}
       </div>
-      {source.way === "file" && <PickFile source={source} busy={busy} onChange={onChange} />}
+      {source.way === "file" && (
+        <PickFile label={t("lic.wz.pickFile")} source={source} busy={busy} onChange={onChange} />
+      )}
       {source.way === "serial" && (
         <>
-          <label>
-            <span className="lw-lab">{t("lic.serial")}</span>
-            <input
-              className="lw-serial"
-              autoComplete="off"
-              spellCheck={false}
-              value={source.serial}
-              onChange={(e) => {
-                onChange({ serial: e.target.value });
-              }}
-            />
+          <label className="lw-lab" htmlFor={id}>
+            {t("lic.serial")}
           </label>
+          <input
+            id={id}
+            className="lw-serial"
+            autoComplete="off"
+            spellCheck={false}
+            value={source.serial}
+            onChange={(e) => {
+              onChange({ serial: e.target.value });
+            }}
+          />
           <p className="sub">{t("lic.wz.serialHint")}</p>
         </>
       )}
       {source.way === "free" && <p className="sub">{t("lic.wz.freeHint")}</p>}
       {source.way === "offline" && <Offline source={source} busy={busy} domains={domains} onChange={onChange} />}
+      {error && (
+        <p className="lw-err" role="alert">
+          {error}
+        </p>
+      )}
       <p className="sub">{t("lic.wz.keyHint")}</p>
     </>
   );
