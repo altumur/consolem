@@ -3,7 +3,6 @@ import { getTreeChildren } from "../../core/api/gen/contract";
 import { useT } from "../../core/i18n/I18n";
 import { Icon } from "../../ui/Icon";
 import { kindIcon } from "../../ui/kindIcon";
-import { mark } from "../selection";
 import { modelOf, type Item, type State } from "./items";
 
 interface Props {
@@ -11,9 +10,10 @@ interface Props {
   current: boolean;
   marked: boolean;
   onPick: () => void;
+  onMark: () => void;
   onOpen: () => void;
 }
-export function ObjectRow({ item, current, marked, onPick, onOpen }: Props) {
+export function ObjectRow({ item, current, marked, onPick, onMark, onOpen }: Props) {
   const t = useT();
   const { node, folder } = item;
   const { id, name } = node;
@@ -43,7 +43,7 @@ export function ObjectRow({ item, current, marked, onPick, onOpen }: Props) {
             aria-label={t("tree.check", { name })}
             checked={marked}
             onClick={(e) => e.stopPropagation()}
-            onChange={() => mark([id], !marked)}
+            onChange={onMark}
           />
         )}
       </td>

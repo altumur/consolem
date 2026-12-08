@@ -18,6 +18,8 @@ const shape: TreeShape = {
   sectionsOf: (n, layout) => [{ ref: { layout, id: n.id } }],
   shows: () => true,
   canOpen: () => true,
+  holds: () => false,
+  takes: () => true,
   noteOf: () => null,
   sortRoots: (nodes) => nodes,
 };

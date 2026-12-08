@@ -42,7 +42,8 @@ export interface BranchRef {
 export const branchKey = (layout: string, id: string | null) => ["tree", layout, id] as const;
 const BRANCH_PAGE = 200;
 
-async function readBranch({ layout, id, units }: BranchRef, cursor: string | null): Promise<GetTreeChildren200> {
+/** Страница ветки. */
+export async function readBranch({ layout, id, units }: BranchRef, cursor: string | null): Promise<GetTreeChildren200> {
   const page = { limit: BRANCH_PAGE, ...(cursor !== null && { cursor }) };
   if (!units) return getTreeChildren({ layout, ...page, ...(id !== null && { parentId: id }) });
   const { items, nextCursor, unavailable } = await listUnits({ ...units, ...page });

@@ -14,7 +14,7 @@ import { useSizeText } from "../../form/storage/size";
 import { UnitLink } from "../../form/storage/UnitLink";
 import { useStorages } from "../../form/storage/useVolumes";
 import { str } from "../../form/storage/volume";
-import { mark, useSelection } from "../../tree/selection";
+import { useMark, useSelection } from "../../tree/selection";
 import { Icon } from "../../ui/Icon";
 import { matches } from "../../ui/pages";
 import { Pager } from "../../ui/Pager";
@@ -29,6 +29,7 @@ const NUMBERS: readonly Column[] = ["days", "cams"];
 /** Хранилища домена или сервера одной таблицей. Отмечают те же объекты, что в дереве. */
 export function ArchivesTable({ place }: { place: Unit }) {
   const t = useT();
+  const mark = useMark();
   const system = useSystem();
   const problemText = useProblemText();
   const { kindFull } = useArchiveWords();
@@ -157,6 +158,7 @@ const STATE_CLASS = { error: "bad", maint: "off", closed: "off", ok: "ok" } as c
 
 function Row({ line, place, marked }: { line: ArchiveLine; place: Unit; marked: boolean }) {
   const t = useT();
+  const mark = useMark();
   const sizeText = useSizeText();
   const slice = useNav((s) => s.place.slice);
   const go = useNav((s) => s.go);

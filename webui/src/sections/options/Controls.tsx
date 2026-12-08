@@ -79,8 +79,11 @@ export function Control({ setting, value, readOnly, onChange }: Props) {
           type="password"
           value=""
           placeholder={t("opt.newSecret")}
-          onDone={(v) => {
-            if (v) onChange(v);
+          onDone={(v, clear) => {
+            if (!v) return;
+            onChange(v);
+            // Секрет в поле не остаётся: следующий уход из поля записал бы его снова
+            clear();
           }}
         />
       );

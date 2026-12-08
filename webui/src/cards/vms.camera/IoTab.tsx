@@ -11,7 +11,7 @@ import { Facets, fits, type Facet, type Filter } from "../../form/Facets";
 import { Switch } from "../../form/Field";
 import type { FieldSchema } from "../../form/schema";
 import { useSchemaSections } from "../../form/schemaSections";
-import { selection } from "../../tree/selection";
+import { useMark } from "../../tree/selection";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { kindIcon } from "../../ui/kindIcon";
@@ -57,6 +57,7 @@ function Periphery({ list }: { list: Unit[] }) {
   const system = useSystem();
   const drafts = useDrafts((s) => s.drafts);
   const [filter, setFilter] = useState<Filter>({});
+  const mark = useMark();
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const isOn = (u: Unit) => isUnitOn(u, drafts[u.uid]);
   const stateOf = (u: Unit): State => (!isOn(u) ? "off" : u.status?.link === "offline" ? "bad" : "ok");
@@ -88,7 +89,16 @@ function Periphery({ list }: { list: Unit[] }) {
             <Button small onClick={() => enable(false)}>
               {t("cam.io.disable")}
             </Button>
-            <Button small onClick={() => selection.setState({ ids: new Set(chosen.map((u) => u.uid)), anchor: null })}>
+            <Button
+              small
+              onClick={() =>
+                mark(
+                  chosen.map((u) => u.uid),
+                  true,
+                  { fresh: true },
+                )
+              }
+            >
               {t("cam.io.inTree")}
             </Button>
             <button type="button" className="lk lk-act" onClick={() => setPicked(new Set())}>

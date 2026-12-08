@@ -7,7 +7,7 @@ import { Pager } from "../../ui/Pager";
 import { saveFile } from "../../ui/saveFile";
 import { SearchBox } from "../../ui/SearchBox";
 import { usePages } from "../../ui/usePages";
-import { mark, useSelection } from "../selection";
+import { useMark, useSelection } from "../selection";
 import { Facets } from "./Facets";
 import { csv, filterItems, modelOf, search, sortItems, type Column, type Filter, type Item, type State } from "./items";
 import { ObjectRow } from "./ObjectRow";
@@ -32,6 +32,7 @@ export function ObjectTable({ items, name, more, busy, tools, bar, first }: Prop
   const t = useT();
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
+  const mark = useMark();
   const marked = useSelection((s) => s.ids);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>({});
@@ -137,6 +138,7 @@ export function ObjectTable({ items, name, more, busy, tools, bar, first }: Prop
                 item={item}
                 current={item.node.id === current}
                 marked={marked.has(item.node.id)}
+                onMark={() => mark([item.node.id], !marked.has(item.node.id))}
                 onPick={() => setCurrent(item.node.id)}
                 onOpen={() => go({ ...place, app: "hw", node: item.node.id, tab: "gen" }, { link: true })}
               />

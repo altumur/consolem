@@ -3,6 +3,7 @@ import { usePending } from "../core/deletion/deletion";
 import { useDrafts } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
 import { useSystem } from "../core/kinds/SystemProvider";
+import { busyOf, useQueue } from "../core/ops/queue";
 import { Chevron } from "../ui/Chevron";
 import { Icon, type IconName } from "../ui/Icon";
 import { kindIcon } from "../ui/kindIcon";
@@ -11,6 +12,7 @@ import { useTreeFilter } from "./filter";
 import { RenameField } from "./RenameField";
 import { useCut } from "./rowMenu";
 import { nodeStatus, nodeTitle, type Fault } from "./nodeStatus";
+import type { Mark } from "./marks";
 import type { MoreRow, NodeRow, Row } from "./rows";
 
 export type Part = "toggle" | "check" | "row";
@@ -18,7 +20,7 @@ interface Props {
   row: Row;
   id: string;
   current: boolean;
-  marked: boolean;
+  mark: Mark;
   onPart: (row: NodeRow, part: Part, e: MouseEvent) => void;
   onMore: (row: MoreRow) => void;
   /** Имя правят в строке */
@@ -26,10 +28,10 @@ interface Props {
 }
 
 // Строка — тот же объект, пока её ветка не перечитана: прокрутка не перерисовывает стоящие строки
-export const TreeRow = memo(function TreeRow({ row, id, current, marked, onPart, onMore, onRename }: Props) {
+export const TreeRow = memo(function TreeRow({ row, id, current, mark, onPart, onMore, onRename }: Props) {
   const t = useT();
   if (row.type === "node")
-    return <Node row={row} id={id} current={current} marked={marked} onPart={onPart} onRename={onRename} />;
+    return <Node row={row} id={id} current={current} mark={mark} onPart={onPart} onRename={onRename} />;
   if (row.type === "more") return <More row={row} onMore={onMore} />;
   if (row.type === "note")
     return (
@@ -50,7 +52,7 @@ export const TreeRow = memo(function TreeRow({ row, id, current, marked, onPart,
 const DRAFT = { color: "var(--one-warning-icon)", fontSize: 9 };
 const indent = (level: number) => ({ "--l": level }) as CSSProperties;
 
-function Node({ row, id, current, marked, onPart, onRename }: Omit<Props, "row" | "onMore"> & { row: NodeRow }) {
+function Node({ row, id, current, mark, onPart, onRename }: Omit<Props, "row" | "onMore"> & { row: NodeRow }) {
   const { node, level, expandable, open, count } = row;
   const t = useT();
   const q = useTreeFilter((s) => s.q);
@@ -60,16 +62,18 @@ function Node({ row, id, current, marked, onPart, onRename }: Omit<Props, "row" 
   });
   const edited = useDrafts((s) => node.id in s.drafts);
   const pending = usePending(node.id);
+  const busy = useQueue((s) => busyOf(s.job).has(node.id));
   const cut = useCut().includes(node.id);
   const status = nodeStatus(node);
-  const { off, mark } = status;
+  const { off } = status;
   const place = node.group === true || status.lost !== null || !node.unit?.brief;
   const cls = [
     "n",
     place && "srv",
     (node.kind === "folder" || node.kind === "nofolder") && "fld",
     current && "on",
-    marked && "mark",
+    mark === "on" && "mark",
+    busy && "busy",
     (off || pending || cut) && "off",
   ];
   return (
@@ -95,7 +99,7 @@ function Node({ row, id, current, marked, onPart, onRename }: Omit<Props, "row" 
       >
         {expandable && <Chevron open={open} />}
       </span>
-      <Check row={row} marked={marked} onPart={onPart} />
+      <Check row={row} mark={mark} onPart={onPart} />
       <KindMark row={row} lost={status.lost} />
       <span className="nm">
         {onRename ? (
@@ -107,31 +111,30 @@ function Node({ row, id, current, marked, onPart, onRename }: Omit<Props, "row" 
       <span className="n-meta">
         <span className="n-cnt">{!open && count ? count : null}</span>
         {pending && <span className="sub">{t("delete.row", { n: Math.ceil(pending.leftMs / 1000) })}</span>}
+        {busy && <span className="busy-chip">{t("tree.busy")}</span>}
         {edited && !pending && (
           // Знак, а не слово: в узком дереве слово отняло бы место у имени
           <span role="img" aria-label={t("card.draft")} title={t("card.draft")} style={DRAFT}>
             ●
           </span>
         )}
-        {mark && mark !== "license" ? (
-          <FaultMark fault={mark} />
+        {status.mark && status.mark !== "license" ? (
+          <FaultMark fault={status.mark} />
         ) : (
-          <span className="n-tail">{mark && <License />}</span>
+          <span className="n-tail">{status.mark && <License />}</span>
         )}
       </span>
     </div>
   );
 }
 
-function Check({ row, marked, onPart }: Pick<Props, "marked" | "onPart"> & { row: NodeRow }) {
+function Check({ row, mark, onPart }: Pick<Props, "mark" | "onPart"> & { row: NodeRow }) {
   const t = useT();
-  // Группа — не объект: место галочки пустое
-  if (row.node.group) return <span className="n-chk" style={{ visibility: "hidden" }} aria-hidden="true" />;
   return (
     <span
-      className={marked ? "n-chk on" : "n-chk"}
+      className={mark === "off" ? "n-chk" : `n-chk ${mark}`}
       role="checkbox"
-      aria-checked={marked}
+      aria-checked={mark === "part" ? "mixed" : mark === "on"}
       aria-label={t("tree.check", { name: row.node.name })}
       onClick={(e) => {
         e.stopPropagation();

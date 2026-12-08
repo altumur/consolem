@@ -7,6 +7,7 @@ import { useT } from "../core/i18n/I18n";
 import { useProblemText } from "../core/i18n/useProblemText";
 import { isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
+import { unitsByIds } from "../core/units/lists";
 import { track } from "../core/ops/queue";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
@@ -28,7 +29,7 @@ export function useFolderMove() {
   const problemText = useProblemText();
   return async ({ ids, how }: FolderTask, target: string) => {
     try {
-      const { items } = await listUnits({ ids: ids.join(",") });
+      const items = await unitsByIds(ids, system.limits.idsMax);
       const steps = items.flatMap((u): OperationItemRequest[] => {
         if (u.uid === target) return [];
         if (isOf(system, u.kind, "core.folder/1")) return u.parentId === target ? [] : [{ uid: u.uid, move: target }];
@@ -44,7 +45,7 @@ export function useFolderMove() {
       const started = await start({
         items: steps,
         expectedVersions: Object.fromEntries(items.map((u) => [u.uid, u.version])),
-        wait: true,
+        wait: steps.length <= 50,
       });
       const op = await track(t("folder.title"), started, new Map(items.map((u) => [u.uid, u.name])));
       const failed = op.items.find((i) => i.state === "fail");
@@ -66,7 +67,7 @@ export function FolderDialog({ task, onClose }: { task: FolderTask; onClose: () 
   const list = useQuery({
     queryKey: ["units", "folderTargets", task.ids],
     queryFn: async () => {
-      const { items } = await listUnits({ ids: task.ids.join(",") });
+      const items = await unitsByIds(task.ids, system.limits.idsMax);
       const domains = new Set(items.map((u) => u.domainId));
       const domainId = domains.size === 1 ? items[0]?.domainId : undefined;
       if (!domainId) return { folders: [], domain: null, mixed: domains.size > 1 };

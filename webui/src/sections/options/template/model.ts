@@ -76,15 +76,21 @@ export function changes(before: Template, after: Template): Change[] {
     return same(before[f], after[f]) ? [] : [f];
   });
 }
-/** Тело Merge Patch: только изменённое. */
-export function patchOf(before: Template, after: Template): Record<string, unknown> {
-  const patch: Record<string, unknown> = {};
+/** Изменённая часть шаблона: она же — тело Merge Patch. */
+export type Edits = Partial<Omit<Template, "blocks">> & { blocks?: Partial<Template["blocks"]> };
+export const withEdits = (t: Template, edits: Edits): Template => ({
+  ...t,
+  ...edits,
+  blocks: { ...t.blocks, ...edits.blocks },
+});
+export function patchOf(before: Template, after: Template): Edits {
+  const patch: Edits = {};
   const blocks: Partial<Template["blocks"]> = {};
   for (const c of changes(before, after)) {
     if (c === "comment" || c === "frame" || c === "time") blocks[c] = after.blocks[c];
-    else patch[c] = after[c];
+    else Object.assign(patch, { [c]: after[c] });
   }
-  if (Object.keys(blocks).length) patch["blocks"] = blocks;
+  if (Object.keys(blocks).length) patch.blocks = blocks;
   return patch;
 }
 

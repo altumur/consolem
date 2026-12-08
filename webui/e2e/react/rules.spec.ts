@@ -95,6 +95,7 @@ test("правило: включить, приглушить, удалить с 
   await page.getByRole("dialog").getByRole("button", { name: "Приглушить" }).click();
   await expect.poll(async () => (await rule())?.mute).toMatchObject({ reason: "ремонт" });
   await menu("Удалить…");
+  await page.getByRole("dialog").getByRole("textbox").fill("1");
   await page.getByRole("dialog").getByRole("button", { name: "Удалить" }).click();
   await page.getByRole("button", { name: "Отменить" }).last().click();
   await expect(row(page, "Свет на складе по датчику")).toBeVisible();
@@ -144,4 +145,29 @@ test("расписание: добавить интервал, сохранит�
   await expect(page.getByText("Расписание «Рабочие дни» сохранено")).toBeVisible();
   const { items } = await read<{ items: { name: string; week: unknown[][] }[] }>(`${stand.url}/schedules`);
   expect(items.find((s) => s.name === "Рабочие дни")?.week[5]).toHaveLength(1);
+});
+
+test("событие списка номеров: список и запись с поиском", async ({ page, openApp, stand }) => {
+  await openApp();
+  await openRules(page);
+  await row(page, "Вход на видеостене по движению").click();
+  const event = page.getByLabel("Событие 1");
+  const plate = await event
+    .locator("option", { hasText: /номер.*спис|спис.*номер/i })
+    .first()
+    .getAttribute("value");
+  await event.selectOption(plate);
+  await page.getByLabel("Список", { exact: true }).selectOption({ label: "Автопарк" });
+  await page.getByLabel("Найти запись").fill("Фургон 2");
+  await page.getByLabel("Запись списка").selectOption("p-0102");
+  await page.getByRole("button", { name: /^Показать план/ }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^Применить/ })
+    .click();
+  await expect(page.getByText("Изменения применены")).toBeVisible();
+  const { triggers } = (await ruleOf(stand.url, "Вход на видеостене по движению")) as unknown as {
+    triggers: { match: object }[];
+  };
+  expect(triggers[0]?.match).toMatchObject({ entryId: "p-0102" });
 });

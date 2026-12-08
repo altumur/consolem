@@ -4,6 +4,9 @@ import { useT } from "../../../core/i18n/I18n";
 import { useText } from "../../../core/i18n/useText";
 import { asFields, entries, type FieldSchema } from "../../../form/schema";
 import { useUnitsOf } from "../useUnitsOf";
+import { useSystem } from "../../../core/kinds/SystemProvider";
+import { withMatch } from "../model";
+import { EntryField } from "./EntryField";
 import { eventOf, newTrigger } from "../catalog";
 import { useNamed, type RuleWords } from "../words";
 import { GroupedSelect } from "./GroupedSelect";
@@ -21,15 +24,12 @@ interface Props {
 export function TriggerFields({ label, trigger, words, fromEvent = false, onChange }: Props) {
   const t = useT();
   const text = useText();
+  const { can } = useSystem();
   const option = eventOf(words.events, trigger);
   const fields = option ? entries(asFields(option.event.params)) : [];
   const simple = fields.filter(([, p]) => p.enum || p.type === "boolean" || p["x-ref"]);
-  const set = (name: string, value: unknown) => {
-    const match = Object.fromEntries(
-      Object.entries({ ...trigger.match, [name]: value }).filter(([, v]) => v !== undefined),
-    );
-    onChange({ ...trigger, match });
-  };
+  const list = fields.some(([name]) => name === "entryId") ? trigger.match["listId"] : undefined;
+  const set = (name: string, value: unknown) => onChange({ ...trigger, match: withMatch(trigger.match, name, value) });
   return (
     <>
       <div className="rl-f">
@@ -58,15 +58,20 @@ export function TriggerFields({ label, trigger, words, fromEvent = false, onChan
           onChange={(target) => onChange({ ...trigger, target })}
         />
       </div>
-      {simple.map(([name, p]) => (
-        <MatchSelect key={name} name={name} schema={p} trigger={trigger} onChange={(v) => set(name, v)} />
-      ))}
+      {simple
+        .filter(([name]) => !(name === "listId" && trigger.match["presence"] === "none"))
+        .map(([name, p]) => (
+          <MatchSelect key={name} name={name} schema={p} trigger={trigger} onChange={(v) => set(name, v)} />
+        ))}
+      {typeof list === "string" && can("listUnitEntries") && (
+        <EntryField key={list} list={list} value={trigger.match["entryId"]} onChange={(v) => set("entryId", v)} />
+      )}
       {fields.length > 0 && (
         <MatchJson
           key={trigger.event}
           label={t("rules.matchJson")}
           match={trigger.match}
-          hidden={simple.map(([name]) => name)}
+          hidden={[...simple.map(([name]) => name), ...(can("listUnitEntries") ? ["entryId"] : [])]}
           onChange={(match) => onChange({ ...trigger, match })}
         />
       )}
@@ -84,7 +89,9 @@ function MatchSelect({ name, schema, trigger, onChange }: MatchProps) {
   const t = useT();
   const text = useText();
   const named = useNamed()(name, schema);
-  const parent = trigger.target?.include.length === 1 ? trigger.target.include[0]?.uid : undefined;
+  // Под объектом события ищем детекторы; список лиц или номеров лежит в другом месте
+  const parent =
+    schema["x-ref"]?.implements && trigger.target?.include.length === 1 ? trigger.target.include[0]?.uid : undefined;
   const units = useUnitsOf(schema["x-ref"] ? { ...schema["x-ref"], parent } : null);
   const label = text(named["x-label"]);
   const values: { id: string; value: unknown; label: string }[] = schema["x-ref"]

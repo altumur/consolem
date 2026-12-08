@@ -10,7 +10,7 @@ import { unitKey } from "../../../core/units/queries";
 import { toast } from "../../../ui/toasts";
 import { useDomainSchema } from "../useSettings";
 import { dropDraft, NO_DRAFT, setDraft, useDrafts } from "./draft";
-import { BLOCKS, changes, FILES, initialTemplate, patchOf, templateOf, type Template } from "./model";
+import { BLOCKS, changes, FILES, initialTemplate, patchOf, templateOf, withEdits, type Template } from "./model";
 
 /** Шаблон домена с правками. */
 export function useTemplate(domain: Unit) {
@@ -20,7 +20,7 @@ export function useTemplate(domain: Unit) {
   const draft = useDrafts()[domain.uid] ?? NO_DRAFT;
   const initial = initialTemplate(schema);
   const saved = templateOf(domain, initial);
-  const now: Template = { ...saved, ...draft.values };
+  const now: Template = withEdits(saved, draft.values);
   const apply = useMutation({
     mutationFn: async () => {
       const next = { ...now };
@@ -54,11 +54,11 @@ export function useTemplate(domain: Unit) {
     error: apply.error && problem(apply.error),
     set: (next: Template) => {
       apply.reset();
-      setDraft(domain.uid, { ...draft, values: next });
+      setDraft(domain.uid, { ...draft, values: patchOf(saved, next) });
     },
-    setFiles: (files: typeof draft.files, values: Partial<Template> = draft.values) => {
+    setFiles: (files: typeof draft.files, next: Template = now) => {
       apply.reset();
-      setDraft(domain.uid, { values, files });
+      setDraft(domain.uid, { values: patchOf(saved, next), files });
     },
     reset: () => {
       apply.reset();
