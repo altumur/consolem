@@ -7,6 +7,7 @@ import { toast } from "../../ui/toasts";
 import { Calendar } from "./Calendar";
 import { Card, Errors, LateInput } from "./fields";
 import { parseTime, timeText, type Period } from "./order";
+import { shownPeriod, useShownCamera } from "./timeline";
 import type { Ordering } from "./useOrder";
 
 const FIVE_MINUTES = 300_000;
@@ -17,6 +18,7 @@ export function Periods({ ordering }: { ordering: Ordering }) {
   const { feature } = useSystem();
   const { order, set, frame, errorsAt, reference } = ordering;
   const { periods } = order;
+  const shownCamera = useShownCamera();
   // Под каким полем открыт календарь
   const [calendar, setCalendar] = useState<{ i: number; side: keyof Period } | null>(null);
   const change = (i: number, values: Partial<Period>) => {
@@ -72,6 +74,7 @@ export function Periods({ ordering }: { ordering: Ordering }) {
       </Card>
     );
   const many = periods.length > 1;
+
   return (
     <Card title={many ? `${t("exp.periods")} · ${String(periods.length)}` : t("exp.period")}>
       {periods.map((period, i) => (
@@ -98,8 +101,19 @@ export function Periods({ ordering }: { ordering: Ordering }) {
           {calendarOf(i)}
         </div>
       ))}
-      {feature("exportMultiPeriod") && periods.length < reference.limits.maxPeriods && (
-        <div className="live-row" style={{ marginBlockStart: 8 }}>
+      <div className="live-row" style={{ marginBlockStart: 8 }}>
+        {order.cameras.some((c) => c.uid === shownCamera) && (
+          <Button
+            small
+            onClick={() => {
+              const period = shownPeriod();
+              if (period) set({ periods: [...periods.slice(0, -1), period], origin: t("exp.originTimeline") });
+            }}
+          >
+            {t("exp.fromTimeline")}
+          </Button>
+        )}
+        {feature("exportMultiPeriod") && periods.length < reference.limits.maxPeriods && (
           <Button
             small
             onClick={() => {
@@ -110,8 +124,8 @@ export function Periods({ ordering }: { ordering: Ordering }) {
             <Icon name="plus" />
             {t("exp.addPeriod")}
           </Button>
-        </div>
-      )}
+        )}
+      </div>
       <Errors ordering={ordering} list={errorsAt("/periods", true)} />
     </Card>
   );

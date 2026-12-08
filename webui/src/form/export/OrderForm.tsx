@@ -56,7 +56,9 @@ export function OrderBody({ ordering, onLeave }: Props & { onLeave?: () => void 
   return (
     <>
       {grant?.allowed === false ? (
-        <div className="nt bk-warn">{t("exp.denied")}</div>
+        <div className="nt bk-warn">
+          <b>{t("exp.denied")}</b> {"—"} {t("exp.deniedWhy")}
+        </div>
       ) : (
         grant?.refusal && <div className="nt bk-warn">{grant.refusal}</div>
       )}

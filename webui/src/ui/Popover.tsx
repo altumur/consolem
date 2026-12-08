@@ -6,13 +6,18 @@ interface Props {
   className: string;
   children: ReactNode;
 }
+/** Кнопка, которая закрывает панель. */
+export function PopoverClose({ button }: { button: ReactElement }) {
+  return <Base.Close render={button} />;
+}
+
 /** Панель у кнопки. Esc и щелчок мимо закрывают её. */
-export function Popover({ button, className, children }: Props) {
+export function Popover({ button, className, gap = 8, children }: Props & { gap?: number }) {
   return (
     <Base.Root>
       <Base.Trigger render={button} />
       <Base.Portal>
-        <Base.Positioner sideOffset={8} align="start" style={{ zIndex: 60 }}>
+        <Base.Positioner sideOffset={gap} align="start" style={{ zIndex: 60 }}>
           <Base.Popup className={`${className} open`} style={{ position: "static" }}>
             {children}
           </Base.Popup>

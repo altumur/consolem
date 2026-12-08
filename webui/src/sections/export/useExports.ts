@@ -40,13 +40,15 @@ export function useOpenExport() {
   return useExports().data?.find((x) => x.id === id);
 }
 
+const MOMENT = { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" } as const;
+
 /** Как экран называет задание и его части. */
 export function useJobWords(jobs: readonly Export[]) {
   const t = useT();
   const intl = useIntl();
   const names = useNames([...new Set(jobs.flatMap((x) => x.request.cameras.map((c) => c.uid)))]);
   const nameOf = (uid: string) => names.get(uid) ?? uid;
-  const time = (at: string) => intl.formatDate(at, { dateStyle: "short", timeStyle: "medium" });
+  const time = (at: string) => intl.formatDate(at, MOMENT);
   return {
     nameOf,
     time,
