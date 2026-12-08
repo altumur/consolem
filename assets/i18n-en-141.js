@@ -1,7 +1,9 @@
 // Английский прототипа 141 (docs/TEXTS.md, «Как менять текст безопасно»): подключён после assets/i18n-en.js
 Object.assign(window.I18N_EN,{
 "В линии должно быть не меньше двух точек":"A line must have at least two points",
-"В линии должно быть не меньше двух точек. Чтобы нарисовать линию заново, нажать «Нарисовать линию заново»":"A line must have at least two points. To draw the line again, click «Draw the line again»",
+"В линии должно быть не меньше двух точек. Чтобы нарисовать линию заново, нажать «Нарисовать линию заново»":"A line must have at least two points. To draw the line again, click “Draw the line again”",
+"В линии не может быть больше 64 точек":"A line cannot have more than 64 points",
+"Зона больше не имеет передней стороны: вы удалили точку этой стороны":"The zone has no front side now: you deleted a point of this side",
 "Внутрь":"Inward",
 "Наружу":"Outward",
 "Детектор считает эту сторону зоны передней, например въезд на место парковки. Кадр отмечает переднюю сторону уголком. Номера точек показаны на кадре.":"The detector uses this side as the front side of the zone, for example the entry to a parking space. The frame marks the front side with a chevron. The frame shows the point numbers.",

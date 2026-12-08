@@ -702,7 +702,7 @@ function dwDown(st,e){
     const[kd,id]=b.split(":");
     subPick(kd,id);
     const pts=kd==="cal"?(c.fine?.speedCalibArea?dwCalCopy(c):null):kd==="area"?c.areas.find(x=>x.id===id)?.pts:kd==="sub"?c.subs.find(x=>x.id===id)?.area.pts:kd==="sub2"?c.subs.find(x=>x.id===id)?.area2?.pts:kd==="line"?c.line:kd==="subl"?c.subs.find(x=>x.id===id)?.line:kd==="subx"?dwSubX(c,id).x?.pts:kd==="min"||kd==="max"?[c[kd+"At"]]:null;
-    if((kd==="area"||kd==="sub"||kd==="sub2"||kd==="subx")&&dwZoneFocus(kd,id))reSel=true;
+    if((kd==="area"||kd==="line"||kd==="sub"||kd==="sub2"||kd==="subx")&&dwZoneFocus(kd,id))reSel=true;
     if(pts){const orig=pts.map(p=>p.slice());move=q=>{const dx=q[0]-p0[0],dy=q[1]-p0[1];orig.forEach((p,i)=>{pts[i][0]=+Math.min(1,Math.max(0,p[0]+dx)).toFixed(4);pts[i][1]=+Math.min(1,Math.max(0,p[1]+dy)).toFixed(4)})}}
     // Счётчик посетителей: щелчок внутри области без протяжки меняет области местами, как в Axxon One
     if(pts&&kd==="area"&&c.areas.find(x=>x.id===id)?.sec){const m0=move;let mv=false;move=q=>{if(Math.hypot((q[0]-p0[0])*DW_X,(q[1]-p0[1])*DW_Y)>1)mv=true;if(mv)m0(q)};done=()=>{if(!mv&&dwVcSwap(c)){dw.sel=null;dw.pt=null;reSel=true;toast("Консоль поменяла области местами")}}}
@@ -726,18 +726,24 @@ function dwZoneFocus(kd,id){
 }
 // Новая точка в середине стороны i; ответ — её номер или -1, если точек уже DW_PMAX
 function dwPtIns(pts,i,at){
-  if(pts.length>=DW_PMAX){toast("В зоне не может быть больше 64 точек");return-1}
+  const d=dwD(),c=d&&dwC(d);
+  if(pts.length>=DW_PMAX){toast(c&&pts===c.line?"В линии не может быть больше 64 точек":"В зоне не может быть больше 64 точек");return-1}
   const p=pts[i],q=pts[(i+1)%pts.length],m=at||[(p[0]+q[0])/2,(p[1]+q[1])/2];
-  pts.splice(i+1,0,[+m[0].toFixed(4),+m[1].toFixed(4)]);return i+1;
+  pts.splice(i+1,0,[+m[0].toFixed(4),+m[1].toFixed(4)]);
+  // Передняя сторона остаётся той же стороной: новая точка до неё сдвигает её номер
+  const a=c?.areas.find(x=>x.pts===pts);if(a&&a.front!=null&&i<a.front)a.front++;
+  return i+1;
 }
 function dwPtDel(kd,id,i){
   const d=dwD();if(!d||dw.sent[d.id])return;
   const pts=dwPtsOf(dwC(d),kd,id);if(!pts||!pts[i])return;
   if(kd==="line"&&pts.length<=2){toast("В линии должно быть не меньше двух точек. Чтобы нарисовать линию заново, нажать «Нарисовать линию заново»");return}
   if(kd!=="line"&&pts.length<=3){toast(dwKindOf(d)==="visitors"?"В области должно быть не меньше трёх точек":"В зоне должно быть не меньше трёх точек. Чтобы убрать зону, удалить её в разделе «Зоны»");return}
-  pts.splice(i,1);dw.pt=null;
-  // Передняя сторона после последней точки пропала: зона остаётся без передней стороны
-  if(kd==="area"){const a=dwC(d).areas.find(x=>x.id===id);if(a&&a.front!=null&&a.front>=pts.length)a.front=null}
+  const n=pts.length;pts.splice(i,1);dw.pt=null;
+  // Удалили точку передней стороны — стороны больше нет: зона остаётся без передней стороны, и консоль говорит об этом.
+  // Точка до передней стороны — номер стороны на один меньше, сторона та же
+  if(kd==="area"){const a=dwC(d).areas.find(x=>x.id===id);if(a&&a.front!=null){
+    if(i===a.front||i===(a.front+1)%n){a.front=null;toast("Зона больше не имеет передней стороны: вы удалили точку этой стороны")}else if(i<a.front)a.front--}}
   gear();
 }
 // Правый щелчок: по точке — удалить её; по стороне зоны — добавить точку; при рисовании — убрать последнюю точку
@@ -753,20 +759,22 @@ function dwCtx(st,e){
   const cand=[],fo=dwFocusKey(d,c);
   // Бледные зоны (не в фокусе чипов) правый щелчок не правит
   if(fo==="det")c.areas.forEach(a=>cand.push(["area",a.id,a.pts,dw.sel===a.id]));
+  // Линия детектора: стороны — только её отрезки, от последней точки к первой стороны нет
+  if(fo==="det"&&c.line&&dwKindOf(d)==="linecross")cand.push(["line","L",c.line,dw.sel==="line",true]);
   const zs=(kd,sid)=>dw.sel===`${kd}:${sid}`;
   if(DW_SUBP.has(dwKindOf(d)))c.subs.forEach(s=>{if(!s.on||s.kind==="line")return;if(fo!=="subs"&&fo!==s.id)return;
     cand.push(["sub",s.id,s.area.pts,zs("sub",s.id)]);if(s.kind==="a2a")cand.push(["sub2",s.id,s.area2.pts,zs("sub2",s.id)]);
     (s.ex||[]).forEach(x=>cand.push(["subx",`${s.id}~${x.id}`,x.pts,zs("subx",`${s.id}~${x.id}`)]))});
   cand.sort((a,b)=>b[3]-a[3]);
   let best=null;
-  for(const[kd,id,pts]of cand){for(let i=0;i<pts.length;i++){
+  for(const[kd,id,pts,,open]of cand){for(let i=0;i<pts.length-(open?1:0);i++){
     const a=pts[i],b=pts[(i+1)%pts.length],ax=a[0]*DW_X,ay=a[1]*DW_Y,bx=b[0]*DW_X,by=b[1]*DW_Y,px=q[0]*DW_X,py=q[1]*DW_Y;
     const L=(bx-ax)**2+(by-ay)**2||1,t=Math.max(0,Math.min(1,((px-ax)*(bx-ax)+(py-ay)*(by-ay))/L)),dx=ax+t*(bx-ax)-px,dy=ay+t*(by-ay)-py,dist=Math.hypot(dx,dy);
     if(dist<2.5&&(!best||dist<best.dist))best={kd,id,pts,i,dist,at:[(ax+t*(bx-ax))/DW_X,(ay+t*(by-ay))/DW_Y]};
   }if(best)break}
   if(!best)return;
   const j=dwPtIns(best.pts,best.i,best.at);if(j<0)return;
-  dwZoneFocus(best.kd,best.id);const bsid=best.kd==="subx"?best.id.split("~")[0]:best.id;if(best.kd!=="area"&&dw.subSel!==bsid){dw.subSel=bsid;dw.subNew=false}
+  dwZoneFocus(best.kd,best.id);const bsid=best.kd==="subx"?best.id.split("~")[0]:best.id;if(best.kd!=="area"&&best.kd!=="line"&&dw.subSel!==bsid){dw.subSel=bsid;dw.subNew=false}
   dw.pt={b:`${best.kd}:${best.id}`,i:j};
   gear();
 }
@@ -782,7 +790,7 @@ function dwPolyClick(p0,detail){
   if(detail>=2){dwPolyClose();return}
   if(p.type!=="line"&&p.pts.length>=3&&near(p0,p.pts[0])){dwPolyClose();return}
   if(near(p0,p.pts[p.pts.length-1]))return;
-  if(p.pts.length>=DW_PMAX){toast("В зоне не может быть больше 64 точек");return}
+  if(p.pts.length>=DW_PMAX){toast(p.type==="line"?"В линии не может быть больше 64 точек":"В зоне не может быть больше 64 точек");return}
   p.pts.push(p0);dwPaintGeo();dwHintSet();
 }
 // Счётчик посетителей: новая область 1 или 2 заменяет прежнюю
@@ -927,7 +935,7 @@ onReg({detBack,detEnable,detPlace,dwAllGo,dwAreaDel,dwCtx,dwDown,dwDrawOff,dwExt
   dwSubZoneSel,dwTool,dwUnattOn,dwVcOn,dwVcSet,dwVcSwapBtn,dwZoneMeta,metaFix,metaQ,metaSet,nnBrowsed,nnCheck,
   nnCurFile,nnPath,nnPickA,nnProc,nnScan,nnSet});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
-import {app,i18n,locName,lu,onEv,onListen,onReg,sel,slice,TW_OPEN,TW_SHUT} from "../js/boot.js";
+import {app,i18n,locName,lu,onEv,onListen,onReg,open,sel,slice,TW_OPEN,TW_SHUT} from "../js/boot.js";
 import {can,cardRegister,DET_AK,DET_KIND_RU,detAkClash,detAkClashText,detSrvOf,hwVer,kindHasProp,KINDS,nodeKind,
   servers,unitAction} from "../js/data-kinds.js";
 import {detUnitSchema,formAllSet,kindFieldOff,pfa,pfw,problemText} from "../js/schema-forms.js";

@@ -3712,7 +3712,7 @@ body.dw-resizing,body.dw-resizing *{cursor:col-resize!important;user-select:none
 .dw-a.s2{fill:var(--dw-s2);stroke:var(--dw-s2)}.dw-vc-n{margin:4px 0 8px}
 .dw-a.sel{stroke-width:1.1}
 .dw-sa{fill:var(--c);fill-opacity:.12;stroke:var(--c);stroke-width:.6;stroke-dasharray:2 1;cursor:move}
-.dw-l{stroke-width:1.1;cursor:move}
+.dw-l{stroke-width:1.1;cursor:move}.dw-l.sel{stroke-width:1.6}
 /* Область калибровки скорости: штриховой четырёхугольник на дороге */
 .dw-cal{fill:var(--dw-cal);fill-opacity:.1;stroke:var(--dw-cal);stroke-width:.6;stroke-dasharray:2 1;cursor:move}
 .dw-sz{fill:none;stroke:#fde047;stroke-width:.6;stroke-dasharray:1.5 1;cursor:move}
@@ -4023,7 +4023,7 @@ body.dw-resizing,body.dw-resizing *{cursor:col-resize!important;user-select:none
 /* Плитки сравнения сработок — одной высоты и без сдвига: общий .fc (окно «Кадр») не даёт отступ сверху; подпись под числом
    занимает место самой длинной подписи плитки прогноза — смена «Появится через N с» → «Прогноз» → «Итог» высоту не меняет */
 .dw-kpi>.dw-k{margin:0}
-.dw-k-s{display:grid}.dw-k-s>*{grid-area:1/1}.dw-k-gh{visibility:hidden}
+.dw-k-s,.dw-k-l{display:grid}.dw-k-s>*,.dw-k-l>*{grid-area:1/1}.dw-k-gh{visibility:hidden}
 .dw-k-s{font-variant-numeric:tabular-nums}
 /* Узкая панель (меньше 360 px): плитки столбиком, слова в подписях не рвутся по буквам */
 [data-dw-cmp]{container-type:inline-size}
