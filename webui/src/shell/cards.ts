@@ -1,7 +1,7 @@
 import { cameraCard } from "../cards/vms.camera";
-import { detectorCard, subdetectorCard } from "../cards/vms.detector";
 import { domainCard } from "../cards/core.domain";
 import { folderCard } from "../cards/core.folder";
+import { detectorCard, subdetectorCard } from "../cards/vms.detector";
 import { serverCard } from "../cards/vms.server";
 import type { ProfileCard } from "../core/kinds/card";
 
