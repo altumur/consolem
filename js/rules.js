@@ -571,7 +571,7 @@ function ruleTokNodes(tok,dt){
   return ruleMemo("t|"+tok+"|"+dt.join(),()=>{
     const i=tok.indexOf(":"),k=i<0?"":tok.slice(0,i),v=tok.slice(i+1);
     if(k==="folder")return[...ruleFolderDevs(v).values()].filter(n=>ruleDtHit(n,dt));
-    if(k==="server")return ruleUniverse(dt).filter(n=>ruleDevSrv(n,true)===v);
+    if(k==="server")return ruleUniverse(dt).filter(n=>n.id!==v&&ruleDevSrv(n,true)===v);   // сам сервер в свою область не входит (движок: потомки раскладки)
     if(k==="domain")return ruleUniverse(dt).filter(n=>ruleDevDom(n)===v);
     if(k==="gone"||tok==="$src"||!tok)return[];
     const n=ruleNodeById(tok);return n?[n]:[];
@@ -1539,7 +1539,7 @@ function rulePkRow(o){
 // Дерево: домен → «Серверы» и «Папки» (с вложенными). Области без подходящих устройств не прячутся,
 // а серые, чтобы дерево не перестраивалось от типа пункта.
 function rulePkTree(){
-  const pk=rulePk,dt=pk.dt,rows=[],cnt=t=>ruleTokNodes(t,dt).length,has=new Set(pk.toks);
+  const pk=rulePk,dt=pk.dt,rows=[],cnt=t=>ruleTokNodes(t,dt).length,has=new Set(pk.toks),srvDt=rulePkSrvDt(dt),srvCover=srvDt?rulePkAreaCover():null;
   const folderRows=(list,lvl,inc)=>list.forEach(f=>{
     const tok="folder:"+f.id,key="fol:"+f.id,kids=f.folders||[],open=!pk.shut.has(key);
     rows.push(rulePkRow({tok:ruleAreaOff("folder")?"":tok,key,lvl,label:locName(f),cnt:cnt(tok),inc,exp:kids.length?open:undefined,title:ruleAreaNote(tok,dt)}));
@@ -1551,11 +1551,17 @@ function rulePkTree(){
     if(!open)return;
     const sk="srvs:"+d.id,fk="fols:"+d.id,sopen=!pk.shut.has(sk),fopen=!pk.shut.has(fk);
     rows.push(rulePkRow({tok:"",key:sk,lvl:2,label:i18n("Серверы"),exp:sopen}));
-    if(sopen)(d.servers||[]).forEach(s=>{const t="server:"+s.id;rows.push(rulePkRow({tok:ruleAreaOff("server")?"":t,key:t,lvl:3,label:ruleSrvShort(s),cnt:cnt(t),inc:covered,title:ruleAreaNote(t,dt)}))});
+    if(sopen)(d.servers||[]).forEach(s=>{const t="server:"+s.id;rows.push(srvDt?rulePkSrvRow(s,3,srvCover):rulePkRow({tok:ruleAreaOff("server")?"":t,key:t,lvl:3,label:ruleSrvShort(s),cnt:cnt(t),inc:covered,title:ruleAreaNote(t,dt)}))});
     rows.push(rulePkRow({tok:"",key:fk,lvl:2,label:i18n("Папки"),exp:fopen}));
     if(fopen)folderRows(domainFolders(d.id),3,covered);
   });
   return rows.join("")||`<p class="sub">${i18n("Ничего не найдено")}</p>`;
+}
+// События сервера: сервер в окне выбора — сам объект (uid), а не область «server:»: в своей области сервера нет
+function rulePkSrvDt(dt){return ruleNounOf(dt)[7]==="server"}
+function rulePkSrvRow(s,lvl,cover){
+  const pk=rulePk,on=pk.toks.includes(s.id),exc=pk.ex.has(s.id);
+  return rulePkRow({tok:s.id,key:"dt:"+s.id,lvl,label:ruleSrvShort(s),inc:!on&&!exc&&cover.has(s.id),note:exc?i18n("исключено"):""});
 }
 // Строка домена: для событий сервера — «Все серверы домена», так её находят по словам «все серверы»
 function rulePkDomLabel(d,dt){return ruleNounOf(dt)[7]==="server"?`${i18n("Все серверы домена")} «${locName(d)}»`:`${i18n("Весь домен")} «${locName(d)}»`}
@@ -1567,7 +1573,7 @@ function rulePkSearch(q){
   const area=(tok,label,key)=>{if(!pk.single&&!ruleAreaOff(tok.split(":")[0]))rows.push(rulePkRow({tok,key,lvl:1,label,cnt:ruleTokNodes(tok,dt).length,inc:rulePkAreaInc(tok),title:ruleAreaNote(tok,dt)}))};
   rulePkDomains().forEach(d=>{
     if(matchesText(q,locName(d),i18n("домен"),rulePkDomLabel(d,dt)))area("domain:"+d.id,rulePkDomLabel(d,dt),"dom:"+d.id);
-    (d.servers||[]).forEach(s=>{if(matchesText(q,locName(s),i18n("сервер")))area("server:"+s.id,`${i18n("Сервер")} «${ruleSrvShort(s)}»`,"server:"+s.id)});
+    if(!rulePkSrvDt(dt))(d.servers||[]).forEach(s=>{if(matchesText(q,locName(s),i18n("сервер")))area("server:"+s.id,`${i18n("Сервер")} «${ruleSrvShort(s)}»`,"server:"+s.id)});
     domainFolders(d.id).forEach(function walkF(f){
       if(matchesText(q,locName(f),folderPathName(f.id),i18n("папка")))area("folder:"+f.id,`${i18n("Папка")} «${folderPathName(f.id)}»`,"fol:"+f.id);
       (f.folders||[]).forEach(walkF);
@@ -1578,9 +1584,11 @@ function rulePkSearch(q){
 }
 // Чипы: отдельные устройства, а также битые и скрытые области — их в дереве не отметить и не снять.
 function rulePkChips(devTree){
-  // В дереве устройств строки есть только у домена и сервера: папка там всегда чипом
-  const rowless=t=>devTree&&t.startsWith("folder:");
-  const pk=rulePk,out=pk.toks.filter(t=>refIsArea(t)?!rulePkShown(t)||rowless(t):!devTree||!rulePkDevShown(t)).map(t=>{
+  // В дереве устройств строки есть только у домена и сервера: папка там всегда чипом. У событий сервера строка
+  // сервера — сам сервер (uid): старая цель «server:…» строки не имеет и видна чипом, чтобы её можно было убрать
+  const pk=rulePk,srvDt=rulePkSrvDt(pk.dt);
+  const rowless=t=>(devTree&&t.startsWith("folder:"))||(srvDt&&t.startsWith("server:"));
+  const out=pk.toks.filter(t=>refIsArea(t)?!rulePkShown(t)||rowless(t):!(devTree||srvDt)||!rulePkDevShown(t)).map(t=>{
     const bad=refTokBroken(t),area=refIsArea(t),n=bad?null:ruleNodeById(t);
     const label=area?(bad?`⚠ ${ruleAreaName(t)}`:rulePkShown(t)?ruleAreaName(t):`${ruleAreaName(t)} (${i18n("вне показанных доменов")})`):bad?`⚠ ${i18n("удалено")}: «${refGoneName(t)}»`:n?locName(n):t;
     return`<span class="rl-chip2 ${bad?"bad":""}">${escHtml(label)}<button type="button" aria-label="${i18n("Убрать")}: ${escHtml(label)}" data-tip="${i18n("Убрать")}" data-key="chip:${escHtml(t)}" data-tok="${escHtml(t)}" ${onEv("click",["rulePkDrop",onEv.data("tok")])}>${lu("x",12)}</button></span>`;
@@ -1768,6 +1776,7 @@ function rulePkDevTree(){
     rows.push(rulePkRow({tok:ruleAreaOff("domain")?"":tok,key,lvl:1,label:rulePkDomLabel(d,dt),cnt:cnt(tok),exp:open,title:ruleAreaNote(tok,dt)}));
     if(!open)return;
     (d.servers||[]).forEach(s=>{
+      if(rulePkSrvDt(dt)){rows.push(rulePkSrvRow(s,2,cover));return}
       const t="server:"+s.id,k="dt:s:"+s.id,b=bySrv.get(s.id),so=pk.open.has(k);
       rows.push(rulePkRow({tok:ruleAreaOff("server")?"":t,key:k,lvl:2,label:ruleSrvShort(s),cnt:cnt(t),inc:covered,exp:b?so:undefined,title:ruleAreaNote(t,dt)}));
       if(b&&so)devRows(b.kids,3,covered||has.has(t));
@@ -1996,10 +2005,12 @@ function trigSelHtml(k,on,label,first){
   const cur=k?TRIGGER_KINDS.indexOf(k):-1,opts=kindOpts(TRIGGER_KINDS,trigDeclared,k).map(([v,l])=>({v,l,g:trigGroup(TRIGGER_KINDS[v])}));
   return`<select aria-label="${escHtml(i18n(label))}" ${onEv("change",on)}>${first?`<option value="" selected>${escHtml(i18n(first))}</option>`:""}${TRIG_GROUPS.map(g=>{const o=opts.filter(x=>x.g===g);return o.length?`<optgroup label="${escHtml(i18n(g))}">${o.map(x=>`<option value="${x.v}" ${x.v===cur?"selected":""} data-find="${escHtml(trigFind(TRIGGER_KINDS[x.v]))}">${escHtml(i18n(x.l))}</option>`).join("")}</optgroup>`:""}).join("")}</select>`;
 }
-// Слова для поиска события: значения его полей («диск» находит «Сервер: нагрузка выше порога»). Подписи полей («С», «По»)
-// не берём: строка поиска говорит «есть значение «…»»
+// Слова для поиска события: значения его полей («диск» находит «Сервер: порог нагрузки»), у поля расписания — имена
+// общих и встроенных расписаний («ночь» находит «Расписание: начало или конец»). Подписи полей («С», «По») не берём:
+// строка поиска говорит «есть значение «…»»
 function trigFind(k){
-  return[...new Set((k?.match||[]).flatMap(m=>Object.values(m.names||{})).filter(x=>typeof x==="string"&&x.length>1).map(x=>i18n(x)))].join("|");
+  const ms=k?.match||[],sch=ms.some(m=>m.ft==="sched")?SCHEDS.filter(s=>!s._gone&&!s.own).map(s=>s.name):[];
+  return[...new Set([...ms.flatMap(m=>Object.values(m.names||{})).filter(x=>typeof x==="string").map(x=>i18n(x)),...sch].filter(x=>typeof x==="string"&&x.length>1))].join("|");
 }
 // Значение поля в списке — с подписью поля: «Пол: мужской», как пункт «Пол: любое»
 function evOptName(k,m,o){const t=matchOptLabel(m,o);return k.gen&&m.label!==m.id?`${i18n(m.label)}: ${t}`:t}
@@ -3419,18 +3430,19 @@ export {ACT_ADD,ACT_DEFAULT,actDeclared,actFieldsHtml,ACTION_KINDS,actionHead,ac
   rulePkAreaCover,rulePkAreaInc,rulePkAreaNames,rulePkChips,rulePkClear,rulePkClick,rulePkComposition,rulePkDevices,
   rulePkDevShown,rulePkDevTree,rulePkDomains,rulePkDomLabel,rulePkDrop,rulePkEdgeNote,rulePkEx,rulePkFold,
   rulePkFoldBtn,rulePkFolders,rulePkFoldersToggle,rulePkKey,rulePkOpenOf,rulePkPath,rulePkPrune,rulePkRow,
-  rulePkSearch,rulePkShown,rulePkSrc,rulePkSummary,rulePkTail,rulePkTok,rulePkTree,rulePkWinKey,rulePlan,ruleProblem,
-  ruleRefField,ruleRefNoun,ruleRefsMeet,ruleRefTitle,ruleReset,ruleResInfo,ruleRestore,ruleRetryable,ruleRetryWhy,
-  ruleRoleDef,ruleRoleName,ruleRowHtml,ruleSameEvent,ruleSaving,ruleScanArchOpts,ruleSchedText,ruleSearchFields,
-  ruleSegFocus,ruleSegKey,ruleSeq,ruleSetManual,ruleSiblings,ruleSlotItem,ruleSlotItemOf,ruleSlotKind,ruleSpecial,
-  ruleSrcOk,ruleSrcReplicates,ruleSrvName,ruleSrvShort,ruleStamp,ruleState,ruleStateName,ruleStateSegHtml,
-  ruleStepGood,ruleStepPathText,rulesUI,ruleSummary,ruleTokNodes,ruleTplDeclared,ruleTplFilter,ruleTplIns,ruleTplType,
-  ruleTraceFilt,ruleTraceFiltPick,ruleTraceFiltSet,ruleTraceHtml,ruleTraceKeep,ruleTraceKeepSet,ruleTraceKey,
-  ruleTraceOpen,ruleTraceRetry,ruleTraceToggle,ruleTrigAdd,ruleTypesNeed,ruleTypesRead,ruleUnitOps,ruleUnitWords,
-  ruleUniverse,ruleUnqueue,ruleUsersOf,ruleUsersOfId,ruleUsesCardHtml,ruleUsesFor,ruleVarMenu,ruleWordOpts,SCEN,
-  scenAct,scenCam,scenCamFind,scenCamFld,scenCamSet,scenCancel,scenDelAsk,scenDelRun,scenDid,scenEdit,scenFindT,
-  scenFormHtml,scenLoad,scenNew,scenPick,scenSave,scenSet,scenStateHtml,scenUI,scenWrite,selHtml,setActionField,
-  setCondLogic,setCtlField,setCtlParam,setRuleField,setRuleState,setStepKind,setTriggerExtra,setTriggerField,
-  setTriggerKind,setWevExtra,setWevField,setWevKind,setWhenLogic,srcDeclared,startDeclared,STEP_GROUPS,stepKindSel,
-  stepRowHtml,thenListHtml,tplAttach,tplFieldHtml,tplNightCond,treeRules,TRIG_GROUPS,trigDeclared,trigFind,
-  TRIGGER_KINDS,triggerBare,triggerKind,triggerLabel,triggerRowHtml,trigGroup,trigSelHtml};
+  rulePkSearch,rulePkShown,rulePkSrc,rulePkSrvDt,rulePkSrvRow,rulePkSummary,rulePkTail,rulePkTok,rulePkTree,
+  rulePkWinKey,rulePlan,ruleProblem,ruleRefField,ruleRefNoun,ruleRefsMeet,ruleRefTitle,ruleReset,ruleResInfo,
+  ruleRestore,ruleRetryable,ruleRetryWhy,ruleRoleDef,ruleRoleName,ruleRowHtml,ruleSameEvent,ruleSaving,
+  ruleScanArchOpts,ruleSchedText,ruleSearchFields,ruleSegFocus,ruleSegKey,ruleSeq,ruleSetManual,ruleSiblings,
+  ruleSlotItem,ruleSlotItemOf,ruleSlotKind,ruleSpecial,ruleSrcOk,ruleSrcReplicates,ruleSrvName,ruleSrvShort,ruleStamp,
+  ruleState,ruleStateName,ruleStateSegHtml,ruleStepGood,ruleStepPathText,rulesUI,ruleSummary,ruleTokNodes,
+  ruleTplDeclared,ruleTplFilter,ruleTplIns,ruleTplType,ruleTraceFilt,ruleTraceFiltPick,ruleTraceFiltSet,ruleTraceHtml,
+  ruleTraceKeep,ruleTraceKeepSet,ruleTraceKey,ruleTraceOpen,ruleTraceRetry,ruleTraceToggle,ruleTrigAdd,ruleTypesNeed,
+  ruleTypesRead,ruleUnitOps,ruleUnitWords,ruleUniverse,ruleUnqueue,ruleUsersOf,ruleUsersOfId,ruleUsesCardHtml,
+  ruleUsesFor,ruleVarMenu,ruleWordOpts,SCEN,scenAct,scenCam,scenCamFind,scenCamFld,scenCamSet,scenCancel,scenDelAsk,
+  scenDelRun,scenDid,scenEdit,scenFindT,scenFormHtml,scenLoad,scenNew,scenPick,scenSave,scenSet,scenStateHtml,scenUI,
+  scenWrite,selHtml,setActionField,setCondLogic,setCtlField,setCtlParam,setRuleField,setRuleState,setStepKind,
+  setTriggerExtra,setTriggerField,setTriggerKind,setWevExtra,setWevField,setWevKind,setWhenLogic,srcDeclared,
+  startDeclared,STEP_GROUPS,stepKindSel,stepRowHtml,thenListHtml,tplAttach,tplFieldHtml,tplNightCond,treeRules,
+  TRIG_GROUPS,trigDeclared,trigFind,TRIGGER_KINDS,triggerBare,triggerKind,triggerLabel,triggerRowHtml,trigGroup,
+  trigSelHtml};

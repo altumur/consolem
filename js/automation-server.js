@@ -365,7 +365,8 @@ function fireCheck(c,ctx){
   if(c.code==="busy")return out(i18n("Прежний запуск ещё шёл"));
   if(c.code==="testOff")return out(i18n("Правило выключено. Проверка покажет, что правило сделает после включения"));
   if(c.code==="event.came")return out(`${i18n("Событие")} «${triggerBare(trigNode(p.trigger))} · ${dev(p.deviceId)}» ${i18n("пришло")}`);
-  if(c.code==="event.other")return out(`${i18n("Событие")} «${triggerBare({sub:p.event.source,kind:p.event.kind,match:p.event.match})} · ${dev(p.deviceId)}»`);
+  // Сервер называет событие кодом (event.event) и источником (event.source: unit, system), а не подсистемой консоли
+  if(c.code==="event.other"){const ek=p.event.event||p.event.kind,tk=trigCat({event:ek});return out(`${i18n("Событие")} «${tk?triggerBare({sub:tk.sub,kind:ek,match:p.event.match||{}}):ek} · ${dev(p.deviceId)}»`)}
   if(c.code==="event.missing")return out(`${i18n("Событие")} «${triggerLabel(trigNode(p.trigger))}»`);
   return out(c.code);
 }
