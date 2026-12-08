@@ -32,7 +32,7 @@ export function EffectiveAccess({ user }: { user: User }) {
   const owner = `${user.id}|${useDomainChoice() ?? ""}`;
   const [view, setView] = useKept<"tree" | "roles">("acc:eff.view", "tree");
   const [filter, setFilter] = useKept<EffFilter>("acc:eff.filter", {}, owner);
-  const [q, setQ] = useKept("acc:eff.q", "", owner);
+  const [q, setQ] = useKept("acc:eff.find", "", owner);
   if (!rows) return <p className="sub">{t("common.loading")}</p>;
   const roles = activeRoles(state, user, today);
   const many = roles.length > 1;
