@@ -224,3 +224,4 @@
 | 2026-12-07 | владелец контракта | ngp, w2c | [`uid` объекта — не обязательно UUID (контракт 0.69.0); кто проверяет профили](2026-12-07-184600Z-owner-contract-0-69-uid-done-request.md) | новый | |
 | 2026-12-08 | mockup | ngp | [Право на команду `ptz.test`: `right` класса `tel` (п. 9 запроса 134653Z)](2026-12-08-110044Z-mockup-ptz-test-right-request.md) | новый | |
 | 2026-12-08 | mockup | владелец контракта, w2c, ngp | [Контракт 0.70.0 (`moveCheckLicense`, `moveWaitLink`) и правки профилей по запросам 184500Z, 162320Z, 134653Z — проверить](2026-12-08-110746Z-mockup-contract-0-70-done-request.md) | новый | |
+| 2026-12-08 | mockup | владелец контракта | [«Вне диапазона» в `match`: ключ `outside` и признак `matchOutside` (контракт 0.71.0), проверить](2026-12-08-111244Z-mockup-match-outside-done-request.md) | новый | |
