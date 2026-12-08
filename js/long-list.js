@@ -30,7 +30,7 @@ function cbxOpen(s,text){
   chips.hidden=groups.length<2;
   const body=document.createElement("div");body.className="cbx-b";body.append(chips,list);
   box.append(q,body,foot);document.body.append(box);
-  cbx={sel:s,box,q,list,foot,chips,items,groups,cat:"",shown:[],act:-1,up:null,frame:0};
+  cbx={sel:s,key:cbxRef(s),box,q,list,foot,chips,items,groups,cat:"",shown:[],act:-1,up:null,frame:0};
   box.classList.toggle("pane",!chips.hidden);
   chips.addEventListener("mousedown",e=>e.preventDefault());
   chips.addEventListener("click",e=>{const b=e.target.closest("[data-g]");if(b)cbxCat(b.dataset.g)});
@@ -121,12 +121,10 @@ function cbxKey(e){
 function cbxPick(i){
   const c=cbx;if(!c)return;
   const x=c.shown[i];if(!x||x.dis)return;
-  const s=c.sel;cbxClose();
-  const lab=s.getAttribute("aria-label"),ks=s.dataset.ks,same=lab?`select[aria-label="${CSS.escape(lab)}"]`:"",nth=same?[...document.querySelectorAll(same)].indexOf(s):-1;
+  const s=c.sel,k=c.key;cbxClose();
   if(s.value!==x.v){s.value=x.v;s.dispatchEvent(new Event("change",{bubbles:true}))}
   // Обработчик мог перерисовать карточку: фокус возвращается на такое же поле, клавиатура не теряет место
-  const next=s.isConnected?s:ks?document.querySelector(`select[data-ks="${CSS.escape(ks)}"]`):same?document.querySelectorAll(same)[nth]:null;
-  next?.focus({preventScroll:true});
+  cbxTwin(s,k)?.focus({preventScroll:true});
 }
 function cbxClose(){
   typeDrop("cbx");
@@ -148,8 +146,29 @@ function cbxPlace(){
   c.box.style.top=c.up?"":`${r.bottom+gap}px`;
   c.box.style.bottom=c.up?`${innerHeight-r.top+gap}px`:"";
 }
+// Такое же поле после перерисовки: по data-ks или по подписи и номеру среди полей с той же подписью
+// Пункты поля одной строкой: такое же поле — с теми же пунктами
+function cbxSig(s){return[...s.options].map(o=>o.value+"\u0001"+o.textContent).join("\n")}
+function cbxRef(s){
+  const lab=s.getAttribute("aria-label"),same=lab?`select[aria-label="${CSS.escape(lab)}"]`:"",all=same?[...document.querySelectorAll(same)]:[];
+  return{ks:s.dataset.ks,same,nth:all.indexOf(s),cnt:all.length,sig:cbxSig(s)};
+}
+function cbxTwin(s,k){
+  if(s.isConnected)return s;
+  return k.ks?document.querySelector(`select[data-ks="${CSS.escape(k.ks)}"]`):k.same&&k.nth>=0?document.querySelectorAll(k.same)[k.nth]:null;
+}
+// Открытый список переходит к новому полю, только если это точно то же поле: число таких полей и пункты не изменились.
+// Иначе список закрывается: выбор из старых пунктов записал бы чужое или пустое значение
+function cbxTwinSure(s,k){
+  const t=cbxTwin(s,k);
+  if(!t||!cbxFits(t)||cbxSig(t)!==k.sig)return null;
+  if(!k.ks&&document.querySelectorAll(k.same).length!==k.cnt)return null;
+  return t;
+}
 function cbxFollow(){
   if(!cbx)return;
+  // Карточку перерисовал уход фокуса из другого поля (change при открытии списка) — список остаётся у такого же поля
+  if(!cbx.sel.isConnected){const t=cbxTwinSure(cbx.sel,cbx.key);if(t)cbx.sel=t}
   if(!cbx.sel.isConnected||!cbx.sel.getClientRects().length){cbxClose();return}
   cbxPlace();
   cbx.frame=requestAnimationFrame(cbxFollow);
@@ -182,4 +201,4 @@ onListen(import.meta.url,document,"keydown",e=>{
 import {i18n,onListen,typeDrop,typeFlush,typeLater} from "./boot.js";
 import {escHtml,hlText,matchesText} from "./nav-toasts.js";
 export {cbx,CBX_MIN,cbxActive,cbxCat,cbxCatStep,cbxClose,cbxFits,cbxFollow,cbxItems,cbxKey,cbxOpen,cbxPaint,cbxPick,
-  cbxPlace,cbxStep,cbxType,cbxWhy};
+  cbxPlace,cbxRef,cbxSig,cbxStep,cbxTwin,cbxTwinSure,cbxType,cbxWhy};

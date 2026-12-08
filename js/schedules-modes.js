@@ -1085,10 +1085,12 @@ function modeToggleRule(mid,rid){
   modeEdit(`${i18n("Консоль изменила состав правил режима")} «${m.name}»: «${r?r.name:""}»`,()=>{m.off.ids=listToggled(m.off.ids,rid)});
 }
 function ruleModesHtml(r){
-  const l=umList();
+  const l=umList(),all=l.filter(m=>m.off.all);
+  // Флажок такого режима отмечен у каждого правила: это свойство режима, а не правки правила — план его не показывает
+  const allNote=all.length?`${i18n("Режим с пометкой «выключает все правила» выключает и это правило. Это задают в «Режимах», а не в правиле.")} `:"";
   return`<fieldset class="rl-tags"><legend>${i18n("Выключают режимы")}</legend>
     ${l.map(m=>`<label class="um-ck"><input type="checkbox" ${umHits(m,r)?"checked":""} ${m.off.all||r._new?"disabled":""} ${onEv("change",["modeToggleRule",`${m.id}`,`${r.id}`])}><span class="sch-sw" style="background:${m.color}"></span><span>${escHtml(i18n(m.name))}${m.off.all?` <span class="sub">— ${i18n("выключает все правила")}</span>`:""}${umActive(m)?` <span class="sub">· ${i18n("сейчас действует")}</span>`:""}</span></label>`).join("")}
-    <p class="sub">${r._new?`${i18n("Режимы можно отметить после сохранения правила.")} `:""}${i18n("Отмеченный режим выключает это правило, пока действует. Действует один режим за раз. В «Обычной работе» правило работает по своим условиям.")} <button type="button" class="lk" ${onEv("click",["ruleOpen","modes",true])}>${i18n("Режимы")}</button></p></fieldset>`;
+    <p class="sub">${allNote}${r._new?`${i18n("Режимы можно отметить после сохранения правила.")} `:""}${i18n("Отмеченный режим выключает это правило, пока действует. Действует один режим за раз. В «Обычной работе» правило работает по своим условиям.")} <button type="button" class="lk" ${onEv("click",["ruleOpen","modes",true])}>${i18n("Режимы")}</button></p></fieldset>`;
 }
 // Окно «Что выключает режим»: все правила или выбранные — флажками, с поиском
 let umDlg=null;
