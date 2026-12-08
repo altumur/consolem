@@ -133,8 +133,11 @@ function Finder({ targets, onPick }: { targets: readonly Target[]; onPick: (id: 
 function ExceptionRow({ role, target, locked, onDrop }: Props & { target: Target; onDrop: () => void }) {
   const t = useT();
   const { name } = useObjectKind()(target);
-  const flash = useFlashKey() === `obj|${role.id}|${target.id}`;
-  const { server } = useAccess();
+  const { server, world, state } = useAccess();
+  const key = useFlashKey();
+  const isWeak = () =>
+    target.classes.some((c) => role.objectAccess[target.id]?.[c] && notStopped(world, state, role, target, c).length);
+  const flash = key === `obj|${role.id}|${target.id}` || (key === `weak|${role.id}` && isWeak());
   const edited = !equal(roleOf(server, role.id)?.objectAccess[target.id], role.objectAccess[target.id]);
   return (
     <tr className={[edited && "chg", flash && "acc-flash"].filter(Boolean).join(" ")} ref={flash ? reveal : undefined}>

@@ -46,7 +46,9 @@ export function TreeHead({ tree: { slice, group, groups, folders, view }, onColl
         title={hint || undefined}
         onClick={() => {
           const { app, node, tab } = place;
-          go({ app, slice: id, ...(node && { node }), ...(tab && { tab }) });
+          // Вкладку, которую задаёт срез, в другой срез не переносим
+          const keep = tab && id !== "arch" && slice !== "arch" && !(slice === "det" && tab === "det");
+          go({ app, slice: id, ...(node && { node }), ...(keep && { tab }) });
         }}
       >
         <span>{label(id)}</span>

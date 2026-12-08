@@ -6,6 +6,7 @@ import { CARDS } from "../cards";
 import { lazyPart } from "../../ui/lazyPart";
 
 const ArchivesTable = lazyPart(async () => (await import("./ArchivesTable")).ArchivesTable);
+const DomainNotes = lazyPart(async () => (await import("../../cards/core.domain/DomainCard")).DomainNotes);
 const EdgeOverview = lazyPart(async () => (await import("./EdgeOverview")).EdgeOverview);
 
 const PLACES = ["core.domain/1", "vms.server/1"];
@@ -26,9 +27,14 @@ const withStorages = (card: ProfileCard): ProfileCard => {
       ];
     },
     Card: function StoragePlace({ unit, tab }: { unit: Unit; tab: string }) {
-      if (tab === "stor") return <ArchivesTable key={unit.uid} place={unit} />;
-      if (tab === "edges") return <EdgeOverview key={unit.uid} place={unit} />;
-      return <Card unit={unit} tab={tab} />;
+      const View = tab === "stor" ? ArchivesTable : tab === "edges" ? EdgeOverview : null;
+      if (!View) return <Card unit={unit} tab={tab} />;
+      return (
+        <>
+          {card.for === "core.domain/1" && <DomainNotes unit={unit} />}
+          <View key={unit.uid} place={unit} />
+        </>
+      );
     },
   };
 };

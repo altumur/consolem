@@ -59,6 +59,7 @@ export function Commands({ unit, kind, skip }: CommandsProps) {
               }}
             >
               {text(a.label) || a.id}
+              {a.execution === "longRunning" && <span className="sub">{` ${t("card.long")}`}</span>}
             </Button>
           ))}
         </div>
@@ -97,11 +98,13 @@ export function useRunAction(unit: Unit, words?: { done: string; failed: (reason
       const answer = await call(action.params ? { params } : {});
       if ("result" in answer) {
         const schema = asFields(action.result);
-        const parts = Object.entries(answer.result).map(([key, v]) => {
+        // «done: да» без слов в схеме — то же, что «выполнено»
+        const said = Object.entries(answer.result).filter(([key, v]) => v !== true || schema.properties?.[key]);
+        const parts = said.map(([key, v]) => {
           const field = schema.properties?.[key] ?? {};
           return `${fieldText.label(key, field)}: ${valueText(field, v)}`;
         });
-        toast(parts.length ? `${name}. ${parts.join(", ")}` : t("card.done", { name }));
+        toast(parts.length ? `${name}: ${parts.join(", ")}` : t("card.done", { name }));
         if (answer.unit) client.setQueryData(unitKey(uid), answer.unit);
       } else {
         const op = await track(name, answer);

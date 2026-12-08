@@ -68,7 +68,12 @@ function OnServer({ archive, serverId }: { archive: Unit; serverId: string }) {
         mode,
         ...(mode === "all" && { archiveId: archive.uid }),
       });
-    toast(t("edge.planned"));
+    toast(
+      t("edge.list.planned", {
+        mode: t(mode === "all" ? "rec.edge.all" : "rec.edge.none").toLowerCase(),
+        n: picked.length,
+      }),
+    );
     setChecked(new Set());
   };
   return (

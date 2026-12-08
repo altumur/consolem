@@ -15,6 +15,8 @@ export interface Issue {
   values: Record<string, string | number>;
   node: string;
   tab?: string;
+  /** Что моргнёт на месте прихода */
+  flash?: string;
   fix?: { do: "deleteRole" | "deleteGroup" | "disable" | "unassign"; id: string; roleId?: string };
 }
 interface Terms {
@@ -53,6 +55,7 @@ function roleIssues(world: World, state: AccessState, targets: readonly Target[]
         values: { name: r.name, ...values },
         node: `role:${r.id}`,
         tab,
+        ...(key === "weak" && { flash: `weak|${r.id}` }),
         ...(key === "unused" && !r.global.unr && { fix: { do: "deleteRole", id: r.id } }),
       });
     const empty = isEmptyRole(r);

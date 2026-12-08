@@ -3,6 +3,7 @@ import { useIntl } from "react-intl";
 import { useT } from "../core/i18n/I18n";
 import { Suggest } from "../ui/Suggest";
 import { RefField, useNames } from "./RefField";
+import { ScheduleField } from "./ScheduleField";
 import { isNullable, refOf, typeOf, widgetOf, type FieldSchema } from "./schema";
 import { useFieldText } from "./useFieldText";
 import { unitLabel, useValueText } from "./useValueText";
@@ -160,6 +161,8 @@ export function Field(props: FieldProps) {
         />,
       );
     }
+    case "schedule":
+      return box(<ScheduleField id={id} bad={bad} value={string} onChange={onChange} />);
     case "textarea":
       return box(
         <textarea

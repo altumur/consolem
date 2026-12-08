@@ -21,6 +21,7 @@ export function ParamsForm({ schema, values, errors, domainId, onChange }: Props
   return entries(schema)
     .filter(([, p]) => !p.readOnly && !p["x-future"])
     .map(([name, p]) => {
+      const bound = p["x-bound-to"];
       const error = errors.find((e) => pointerPath(e.field ?? "").includes(name));
       return (
         <Field
@@ -31,6 +32,7 @@ export function ParamsForm({ schema, values, errors, domainId, onChange }: Props
           readOnly={isReadOnly(p, true)}
           required={schema.required?.includes(name) ?? false}
           error={error && t("field.error", { label: label(name, p), why: errorText(error) })}
+          resets={bound === undefined ? undefined : label(bound, schema.properties?.[bound])}
           self={{ uid: "", domainId }}
           onChange={(v) => {
             const next = Object.entries({ ...values, [name]: v }).filter(([, x]) => x !== undefined);

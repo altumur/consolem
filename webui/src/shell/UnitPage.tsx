@@ -90,7 +90,7 @@ function UnitView({ unit }: { unit: Unit }) {
   useEffect(() => () => closeEdits(unit.uid), [unit.uid]);
   const usual = useUsualTab(unit);
   const tab =
-    (place.node && place.tab === undefined
+    ((place.node || usual?.startsWith("!")) && place.tab === undefined
       ? usualTab(all.on ? `all:${unit.kind}` : unit.kind, tabs, usual)
       : (tabs.find((x) => x.id === (place.node ? place.tab : "gen")) ?? tabs[0])?.id) ?? "gen";
   // Другая вкладка — с начала

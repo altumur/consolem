@@ -12,7 +12,7 @@ import { Matrix, useFolderRows } from "./Matrix";
 import { Members } from "./Members";
 import { equal, roleOf, type AccessRole } from "./model";
 import { Card, Page } from "./Page";
-import { activeHolders } from "./people";
+import { activeHolders, holders, roleEnd } from "./people";
 import { isSupervised, supervision } from "./plan";
 import { RoleDefaults } from "./RoleDefaults";
 import { RoleExceptions } from "./RoleExceptions";
@@ -63,6 +63,8 @@ export function RolePage({ role }: { role: AccessRole }) {
     groups: !equal(was?.folderAccess, role.folderAccess),
     objects: !equal(was?.objectAccess, role.objectAccess),
   };
+  const given = (s: typeof state) => Object.fromEntries(holders(s, role.id).map((u) => [u.id, roleEnd(s, u, role.id)]));
+  const membersEdited = !equal(given(server), given(state));
   const exceptions = (useExceptions() ?? []).filter(
     (x) => role.objectAccess[x.id] && (!domain || !x.domain || x.domain === domain),
   ).length;
@@ -109,6 +111,7 @@ export function RolePage({ role }: { role: AccessRole }) {
           label: (
             <>
               {t("access.members")} <span className="acc-tabcnt">{activeHolders(state, role.id, today).length}</span>
+              {membersEdited && mark}
             </>
           ),
         },

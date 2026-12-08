@@ -59,7 +59,18 @@ export const isNullable = (p: FieldSchema) => Array.isArray(p.type) && p.type.in
 export const refOf = (p: FieldSchema) => p["x-ref"] ?? p.items?.["x-ref"] ?? null;
 
 type Widget =
-  "text" | "textarea" | "switch" | "select" | "multiselect" | "number" | "password" | "ref" | "refs" | "json" | "group";
+  | "text"
+  | "textarea"
+  | "switch"
+  | "select"
+  | "multiselect"
+  | "number"
+  | "password"
+  | "ref"
+  | "refs"
+  | "json"
+  | "group"
+  | "schedule";
 
 /** Чем показать поле; null — нечем: поле только для чтения. */
 export function widgetOf(p: FieldSchema): Widget | null {
@@ -74,7 +85,11 @@ export function widgetOf(p: FieldSchema): Widget | null {
     case "multiselect":
     case "number":
     case "password":
+    case "schedule":
       return p["x-ui-widget"];
+    case "file":
+    case "mask":
+      return "text";
     case "ref":
       return type === "array" ? "refs" : "ref";
     case "polygon":

@@ -39,6 +39,7 @@ import { setOpen, treeState } from "./treeState";
 import { useEmptyMenu } from "./useEmptyMenu";
 import { useFound } from "./useFound";
 import { useReveal } from "./useReveal";
+import { canOpen } from "./marks";
 import { useTreeKeys } from "./useTreeKeys";
 import { useTreeMarks } from "./useTreeMarks";
 import { useTreeRows, useTreeView } from "./useTree";
@@ -167,7 +168,7 @@ export function Tree({ note }: { note?: ReactNode }) {
       else if (e.ctrlKey || e.metaKey) toggle(row);
       else if (checking) void check(row);
       else if (row.key === current?.key && row.expandable) flip(row);
-      else if (!row.node.group || groupPlace(row.node.id) || kindOfRow(row.node.id) !== undefined) pick(row);
+      else if (canOpen(row)) pick(row);
       else flip(row);
     },
     [flip, pick, check, toggle, range, checking, current, tree.slice, star],
