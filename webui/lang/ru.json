@@ -6210,6 +6210,7 @@
   "ui.searchInList": "Поиск в списке…",
   "ui.shownOf": "Показано {n} из {total}",
   "ui.toastMore": "ещё {n}",
+  "ui.toastTimes": "×{n}",
   "ui.typeCount": "Чтобы подтвердить, ввести число объектов: {n}",
   "value.accurate": "Точное",
   "value.bike": "Велосипед",

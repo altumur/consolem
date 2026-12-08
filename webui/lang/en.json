@@ -6210,6 +6210,7 @@
   "ui.searchInList": "Search the list…",
   "ui.shownOf": "{n} of {total} shown",
   "ui.toastMore": "{n} more",
+  "ui.toastTimes": "×{n}",
   "ui.typeCount": "To confirm, enter the number of objects: {n}",
   "value.accurate": "Accurate",
   "value.bike": "Bike",

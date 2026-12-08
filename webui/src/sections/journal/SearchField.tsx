@@ -55,6 +55,7 @@ function Field() {
   const choose = (i: number) => {
     items[i]?.run();
     setPicked(0);
+    setOpen(false);
   };
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {

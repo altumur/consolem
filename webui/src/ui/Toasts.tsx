@@ -14,9 +14,10 @@ export function Toasts({ children }: { children?: ReactNode }) {
     <div id="tst" role="status" aria-live="polite">
       {children}
       {hidden > 0 && <div className="toast-more">{t("ui.toastMore", { n: hidden })}</div>}
-      {list.slice(-SHOWN).map(({ id, text, action }) => (
+      {list.slice(-SHOWN).map(({ id, text, count, action }) => (
         <div key={id} className="toast-i" style={{ pointerEvents: "auto" }}>
-          <span className="toast-t">{text}</span>{" "}
+          <span className="toast-t">{text}</span>
+          {count > 1 && <span className="toast-n">{t("ui.toastTimes", { n: count })}</span>}{" "}
           {action && (
             <Button
               small
