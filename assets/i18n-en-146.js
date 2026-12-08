@@ -8,5 +8,20 @@ Object.assign(window.I18N_EN,{
 "Текст содержит в условии события":"Text contains in the event condition",
 "Выход: выключился":"Output: turned off",
 "Архив":"Archive",
-"Пресет":"Preset"
+"Пресет":"Preset",
+"Хранилище-источник":"Source storage",
+"Тревогу поднимает камера. Выберите камеру, которая видит место события.":"A camera raises the alarm. Select the camera that sees the place of the event.",
+"Для события без камеры выберите уведомление":"For an event without a camera, select a notification",
+"Открыть архив в":"Open the archive at",
+"новые хранилища":"new storages",
+"Блок «То» говорит, что сделать. Открываем список «Добавить действие…».":"The “Then” block tells what to do. Open the “Add action…” list.",
+"Вводим часть названия действия.":"Type a part of the action name.",
+"Действие — запись. Камеру система взяла из события, а запись идёт, пока идёт движение.":"The action is recording. The system took the camera from the event, and recording continues while the motion continues.",
+"Самый понятный шаг с ветками — вопрос оператору. Добавляем его в «То».":"The clearest step with branches is a question to the operator. Add it to “Then”.",
+"В списке «Добавить действие…» есть и действия, и шаги хода выполнения. Открываем его.":"The “Add action…” list has both actions and flow steps. Open it.",
+"Под шагом появились две ветки. «Если подтвердил» — это ответ «да». Открываем список «Добавить действие…» этой ветки.":"Two branches appeared under the step. “If confirmed” is the answer “yes”. Open the “Add action…” list of this branch.",
+"«Если отклонил» — это ответ «нет». Здесь действие другое: открываем список ветки «нет».":"“If rejected” is the answer “no”. The action here is different: open the list of the “no” branch.",
+"Возвращаем проверку записи.":"Set the recording check again.",
+"Добавляем шаг в ветку «если нет»: открываем список «Добавить действие…».":"Add a step to the “if no” branch: open the “Add action…” list.",
+"Ветки могут быть вложенными. Добавляем ещё один шаг: открываем список ветки «если нет».":"Branches can be nested. Add one more step: open the list of the “if no” branch."
 });

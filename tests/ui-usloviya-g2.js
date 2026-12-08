@@ -64,13 +64,13 @@ UiCheck(async ({ ok, until }) => {
   ok(selWith("Архив: любой").options.length > mine.length + 1, "камера не выбрана — все архивы: " + selWith("Архив: любой").options.length);
   close();
 
-  // Репликация: «Откуда» тоже выбор, сама цель из списка уходит
+  // Репликация: «Хранилище-источник» тоже выбор, сама цель из списка уходит
   const tgt = arch.find((a) => a.id !== aid && archRowOk(a));
   open("replication.started", tgt.id);
-  const from = selWith("Откуда: любой");
-  ok(!!from && from.options.length > 2 && ![...from.options].some((o) => o.value === tgt.id), "«Откуда»: выбор архивов без самой цели");
+  const from = selWith("Хранилище-источник: любой");
+  ok(!!from && from.options.length > 2 && ![...from.options].some((o) => o.value === tgt.id), "«Хранилище-источник»: выбор архивов без самой цели");
   fire(from, aid); paint();
-  ok(mt().sourceId === aid && /откуда «/.test(phrase()), "источник репликации записан: " + phrase());
+  ok(mt().sourceId === aid && /хранилище-источник «/.test(phrase()), "источник репликации записан: " + phrase());
   close();
 
   // F267: номер пресета — одно число от 1
@@ -117,6 +117,42 @@ UiCheck(async ({ ok, until }) => {
   ok(!!byLabel("Текст содержит") && ruleProblem(curRule()) !== "Введите слово или фразу.", "правило со словом: поле фразы есть");
   ok(/ОТМЕНА/.test(phrase()), "правило со словом: итог держит слово: " + phrase());
   close();
+
+  // Тупики вокруг правки (проход за человека 2026-12-08). На странице без списка «Добавить действие…» — пропуск
+  let hasAdd = false;
+  try { hasAdd = typeof addItemKind === "function"; } catch (e) { hasAdd = false; }
+  if (hasAdd) {
+    const RELAY = "30000088-0000-4000-8000-000000000000";
+    open("output.off", RELAY);
+    ruleEdit((x) => { x.then = []; }); paint();
+    const add = main().querySelector('select[data-fk="add:"]');
+    ok(!!add && add.options[0].textContent === "Добавить действие…" && add.value === "", "«То»: список «Добавить действие…» без выбранного действия");
+    fire(add, [...add.options].find((o) => o.textContent === "Поднять тревогу").value); paint();
+    ok(curRule().then.length === 1 && curRule().then[0].action === "alarm", "из списка добавлено выбранное действие, а не «Записывать»");
+    ok(/Тревогу поднимает камера\. Выберите камеру, которая видит место события\./.test(main().textContent), "тревога на событии реле: подсказка о камере");
+    const evAdd = main().querySelector('select[aria-label="Добавить событие"]');
+    const findBy = (re) => [...evAdd.options].filter((o) => re.test(o.dataset.find || "")).map((o) => o.textContent);
+    ok(findBy(/Реле/).includes("Выход: выключился"), "поиск события по виду: «реле» находит «Выход: выключился»");
+    ok(findBy(/Источник событий/).some((t) => /текст/i.test(t)), "поиск события по виду: «источник событий» находит событие текста");
+    close();
+    // Событие с камеры: тревога берёт камеру из события, подсказки нет
+    open("ptz.failed", CAM);
+    ruleEdit((x) => { x.then = []; }); paint();
+    fire(main().querySelector('select[data-fk="add:"]'), [...main().querySelector('select[data-fk="add:"]').options].find((o) => o.textContent === "Поднять тревогу").value); paint();
+    ok(curRule().then[0].ref === "$src" && !/Тревогу поднимает камера/.test(main().textContent), "тревога на событии камеры: камера из события, без подсказки");
+    // PTZ: в окне выбора только поворотные камеры
+    rulePickRef("when", "0");
+    ok(rulePk && rulePk.dt.includes("@ptz") && ruleDtHit(find(CAM).n, rulePk.dt), "событие PTZ: окно выбора — только поворотные камеры");
+    const flat = [];
+    walkAll((n) => { if (nodeKind(n) === "camera" && !n.ptz) flat.push(n); });
+    ok(!flat.length || !ruleDtHit(flat[0], rulePk.dt), "камера без PTZ в окно не попадает: " + (flat[0] ? locName(flat[0]) : "нет такой"));
+    closeBulkModal();
+    close();
+    // Репликация: цель — хранилище
+    open("replication.failed", "");
+    ok(main().querySelector(".rl-pick")?.textContent === "Выбрать хранилище…", "репликация: «Выбрать хранилище…», а не «устройства»");
+    close();
+  }
 
   // Сохранение, чтение с сервера, пробный запуск
   open("text", SRC);
