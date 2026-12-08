@@ -13,6 +13,7 @@ interface Props {
 /** «Что забирать»: общее для всех способов. */
 export function What({ device, replication, rules }: Props) {
   const t = useT();
+  const framesText = useFramesText();
   const { all, archiveId } = replication.value;
   const noMain = device.cameras.filter((c) => !c.properties["archiveId"]).length;
   const where = [
@@ -22,7 +23,12 @@ export function What({ device, replication, rules }: Props) {
   ];
   return (
     <section className="card">
-      <div className="ch">{t("edge.what")}</div>
+      <div className="ch">
+        {t("edge.what")}
+        <span className="sub" style={{ fontWeight: 400 }}>
+          {framesText(replication.value.frameSkip)}
+        </span>
+      </div>
       <div className="cb">
         <div className="es-scope">
           <span>{t("edge.scope")}</span>
@@ -32,7 +38,7 @@ export function What({ device, replication, rules }: Props) {
             </span>
           ))}
         </div>
-        <p className="sub">{t("edge.what.note")}</p>
+        <p className="sub">{t(`edge.what.note.${device.onRecorder ? "recorder" : "card"}`)}</p>
         <Frames replication={replication} />
         <table className="er-tbl es-where">
           <colgroup>

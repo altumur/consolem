@@ -81,7 +81,7 @@ export function Pull({ device, frameSkip }: { device: EdgeDevice; frameSkip: Fra
             onConfirm={() => void pull(period)}
             onClose={() => setPeriod(null)}
           >
-            <p>{t("edge.pull.text")}</p>
+            <p>{t(`edge.pull.text.${device.onRecorder ? "recorder" : "card"}`)}</p>
             {frames && <p className="sub">{frames}</p>}
             <div className="er-pull">
               <label htmlFor={fromId}>{t("edge.pull.from")}</label>
