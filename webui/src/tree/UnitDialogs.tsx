@@ -4,6 +4,7 @@ import { CameraDialog } from "./CameraDialog";
 import { ClearFolder } from "./ClearFolder";
 import { FolderDialog } from "./FolderDialog";
 import { RemoveDialog } from "./RemoveDialog";
+import { AcceptAll } from "./servers/AcceptAll";
 import { openTask, useTasks } from "./unitTasks";
 
 /** Окна меню объекта: одни для дерева и карточки. */
@@ -21,6 +22,8 @@ export function UnitDialogs() {
       return <CameraDialog unit={task.unit} onClose={close} />;
     case "clear":
       return <ClearFolder {...task.folder} onClose={close} />;
+    case "accept":
+      return <AcceptAll key={task.at} domainId={task.domainId} />;
     case "add":
       return (
         <AddDialog

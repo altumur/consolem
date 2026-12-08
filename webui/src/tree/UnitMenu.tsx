@@ -6,19 +6,30 @@ import { useSystem } from "../core/kinds/SystemProvider";
 import { Button } from "../ui/Button";
 import { ButtonChevron } from "../ui/Chevron";
 import { Icon } from "../ui/Icon";
-import { Menu } from "../ui/Menu";
+import { Menu, type MenuEntry } from "../ui/Menu";
 import { isAllocated } from "./servers/useServerMove";
+import { useGroupMenu } from "./useGroupMenu";
 import { useUnitMenu } from "./useUnitMenu";
 import { useStar } from "./useStar";
 import { useTreeView } from "./useTree";
 
 /** «Ещё» в шапке карточки: то же меню, что у строки дерева. */
 export function UnitMenu({ unit }: { unit: Unit }) {
-  const t = useT();
   const system = useSystem();
   const menu = useUnitMenu();
   const { uid, name, kind, parentId } = unit;
   const domainId = isOf(system, kind, "core.domain/1") ? uid : (unit.domainId ?? null);
+  return <More items={() => menu({ id: uid, name, kind, domainId, parentId, free: !isAllocated(unit) })} />;
+}
+
+/** То же у группы дерева. */
+export function GroupMenu({ id }: { id: string }) {
+  const menu = useGroupMenu();
+  return <More items={() => menu(id)} />;
+}
+
+function More({ items }: { items: () => MenuEntry[] }) {
+  const t = useT();
   return (
     <Menu
       align="end"
@@ -28,7 +39,7 @@ export function UnitMenu({ unit }: { unit: Unit }) {
           <ButtonChevron />
         </Button>
       }
-      items={() => menu({ id: uid, name, kind, domainId, parentId, free: !isAllocated(unit) })}
+      items={items}
     />
   );
 }
