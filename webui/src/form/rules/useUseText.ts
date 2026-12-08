@@ -6,7 +6,7 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNames } from "../RefField";
 import { asFields } from "../schema";
 import { useValueText } from "../useValueText";
-import { containsOf, containsWords } from "./contains";
+import { containsOf } from "./contains";
 import type { Use } from "./uses";
 
 const isSet = (v: unknown) => v !== undefined && v !== null && v !== "" && v !== false;
@@ -28,9 +28,8 @@ export function useUseText(unit: Unit, rules: readonly Rule[]) {
     const fields = asFields(kind?.events?.find((e) => e.id === id)?.params).properties ?? {};
     const more = Object.entries(match).flatMap(([key, v]) => {
       if (!isSet(v)) return [];
-      const phrase = containsOf(v);
-      if (phrase !== null)
-        return [t("rules.mf.contains", { field: "", words: containsWords(phrase).join(" ") }).trim()];
+      const words = containsOf(v);
+      if (words !== null) return [t("rules.mf.contains", { field: "", words: words.join(" ") }).trim()];
       if (fields[key]?.["x-ref"] && typeof v === "string") return [name(v)];
       return [id === "io.input" && v === "active" ? t("cam.rules.active") : valueText(fields[key] ?? {}, v)];
     });

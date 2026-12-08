@@ -77,4 +77,5 @@ test("«содержит»: правка другого поля фразу не
   expect(putField(o, { make }, "n", 5)).toEqual({ make, n: 5 });
   expect(sampleMatch(o, { make })).toEqual({ make: "Лада Веста" });
   expect(sampleMatch(o, { make: { contains: " Лада " } })).toEqual({ make: "Лада" });
+  expect(sampleMatch(o, { make: { contains: ["{Лада}", " Веста "] } })).toEqual({ make: "{Лада} Веста" });
 });

@@ -1,12 +1,17 @@
 import { isRecord } from "../../core/draft/draft";
 
-/** Фраза значения {contains: "фраза"}: поле события содержит её слова; null — значение другое. */
-export function containsOf(v: unknown): string | null {
+/**
+ * Слова значения {contains}: текст события содержит каждое; null — значение другое.
+ * Список слов или, как в 0.73.0, фраза: каждое слово в {…}, а без скобок — вся фраза.
+ */
+export function containsOf(v: unknown): string[] | null {
   if (!isRecord(v) || Object.keys(v).length !== 1) return null;
-  return typeof v["contains"] === "string" ? v["contains"] : null;
+  const said = v["contains"];
+  if (typeof said !== "string" && !Array.isArray(said)) return null;
+  const words = typeof said === "string" ? inBraces(said) : said.map(String);
+  return words.map((w) => w.trim()).filter(Boolean);
 }
-/** Слова фразы: каждое в {…}; скобок нет — вся фраза. */
-export function containsWords(phrase: string): string[] {
+function inBraces(phrase: string): string[] {
   const braces = [...phrase.matchAll(/\{(.*?)\}/g)].map((m) => m[1] ?? "");
-  return (braces.length ? braces : [phrase]).map((w) => w.trim()).filter(Boolean);
+  return braces.length ? braces : [phrase];
 }

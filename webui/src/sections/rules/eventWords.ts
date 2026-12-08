@@ -3,7 +3,7 @@ import type { RuleTrigger } from "../../core/api/gen/contract.schemas";
 import { isRecord } from "../../core/draft/draft";
 import { useT } from "../../core/i18n/I18n";
 import { useText } from "../../core/i18n/useText";
-import { containsOf, containsWords } from "../../form/rules/contains";
+import { containsOf } from "../../form/rules/contains";
 import { unitLabel } from "../../form/useValueText";
 import { eventOf, type EventOption } from "./catalog";
 import { eventFields, isLeave, isSet, rangeError, rangeOf, type EventField } from "./eventFields";
@@ -73,9 +73,8 @@ export function useEventWords({ events, named, unit, schedule, schedules }: Tool
   };
   const phrase = (f: EventField, v: unknown): string => {
     const field = label(f);
-    const part = containsOf(v);
-    if (part !== null)
-      return t("rules.mf.contains", { field: field.toLowerCase(), words: containsWords(part).join(" ") }).trim();
+    const words = containsOf(v);
+    if (words !== null) return t("rules.mf.contains", { field: field.toLowerCase(), words: words.join(" ") }).trim();
     const own = named(f.name, f.schema)["x-enum-labels"]?.[plain(v)];
     if (f.schema["x-ref"]) return unit(plain(v));
     if (own) return text(own);
