@@ -16,7 +16,7 @@ import { useTreeView } from "./useTree";
 
 const NO_NAMES = { nofolder: "", unalloc: "", svcs: "", norec: "", asnet: "", asbare: "", unlinked: "" };
 
-/** «Показать в дереве»: раскрыть путь к объекту. Нет его в этом срезе — открыть срез, где он есть: по ссылке (stay) к хранилищу среза не меняют. */
+/** «Показать в дереве»: раскрыть путь к объекту. Нет его в этом срезе — открыть срез, где он есть: по ссылке (stay) к хранилищу среза не меняют, а сразу после выбора среза («slice») — никогда. */
 export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
   const client = useQueryClient();
   const system = useSystem();
@@ -26,13 +26,14 @@ export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
   const wish = useStore(treeState, (s) => s.wish);
 
   const show = useCallback(
-    async (node: string, stay = false) => {
+    async (node: string, stay: boolean | "slice" = false) => {
       // Видеокарта стоит под своим сервером
       const own = groupPlace(node);
       const server = own?.group === "gpu" ? own.ownerId : null;
       const id = server ?? node;
       for (const at of viewsFrom(system, slice, group)) {
         if (server !== null && at.group !== "server") continue;
+        if (stay === "slice" && at.slice !== slice) return;
         if (stay && at.slice !== slice && STORAGE_SLICES.has(slice) && (await isStorage(client, system, id))) return;
         const layout = layoutOf(at.slice, at.group);
         const path = await client

@@ -9,12 +9,13 @@ import { Icon } from "../../ui/Icon";
 import { kindIcon } from "../../ui/kindIcon";
 import { matches } from "../../ui/pages";
 import { useNames } from "../RefField";
-import { editAdd, planSize, useAdd } from "./store";
+import { editAdd, planSize, useAdd, useAddKept } from "./store";
 import type { Facts } from "./useFacts";
 import { useToastPlan } from "./usePush";
 import { VirtualRows } from "./VirtualRows";
 
-const CHIPS = ["free", "other", "all"] as const;
+const NONE: ReadonlySet<string> = new Set();
+const CHIPS =["free", "other", "all"] as const;
 type Chip = (typeof CHIPS)[number];
 interface Row {
   unit: Unit;
@@ -71,9 +72,9 @@ export function SystemTab({ facts, folder }: { facts: Facts; folder: string }) {
   const links = useAdd((s) => s.links);
   const total = useAdd(planSize);
   const tell = useToastPlan();
-  const [typed, setTyped] = useState("");
-  const [chip, setChip] = useState<Chip>("free");
-  const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
+  const [typed, setTyped] = useAddKept("system.q", "");
+  const [chip, setChip] = useAddKept<Chip>("system.chip", "free");
+  const [marked, setMarked] = useAddKept<ReadonlySet<string>>("system.marked", NONE);
   const q = useDeferredValue(typed);
   const { rows, isPending, name } = useRows(facts, folder);
   const planned = new Set(links.filter((l) => l.folder === folder).map((l) => l.uid));

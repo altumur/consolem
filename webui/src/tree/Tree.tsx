@@ -114,6 +114,15 @@ export function Tree({ note }: { note?: ReactNode }) {
   useEffect(() => {
     if (node) showHidden(node);
   }, [node]);
+  // Выбрали другой срез: открытый объект виден и в нём
+  const wasSlice = useRef(tree.slice);
+  const showInSlice = useEffectEvent((id: string) => {
+    if (!found) void reveal.show(id, "slice");
+  });
+  useEffect(() => {
+    if (wasSlice.current !== tree.slice && node) showInSlice(node);
+    wasSlice.current = tree.slice;
+  }, [tree.slice, node]);
   // Отбор сняли: открытый объект снова на виду, где бы он ни стоял
   const narrowed = found !== null;
   const keepInView = useEffectEvent((id: string) => {
@@ -205,6 +214,8 @@ export function Tree({ note }: { note?: ReactNode }) {
     if (renaming) showHidden(renaming.id);
   }, [renaming]);
   const onRename = (uid: string, field: "name" | "short") => (value: string | null) => {
+    // Фокус ушёл из поля вслед за Esc или Enter: ответ уже дан
+    if (!tasks.getState().renaming) return;
     renameInTree(null);
     scroll.current?.focus();
     if (value === null) return;

@@ -4,6 +4,7 @@ import { getDiscovery, startDiscovery, stopDiscovery } from "../../core/api/gen/
 import type { Discovery, DiscoveryStart } from "../../core/api/gen/contract.schemas";
 import { ApiError } from "../../core/api/problem";
 import { useStreamMessages } from "../../core/units/Live";
+import { useAddKept } from "./store";
 
 const key = (domainId: string) => ["add", "discovery", domainId] as const;
 const POLL_MS = 2000;
@@ -56,8 +57,15 @@ export function useDiscovery(domainId: string, where: DiscoveryStart) {
     onSettled: again,
   });
   const stop = useMutation({ mutationFn: () => stopDiscovery(domainId), onSettled: again });
-  const begin = useEffectEvent(() => start.mutate());
   const { serverId, category } = where;
+  // Вернулись на вкладку мастера: найденное на месте, снова не ищем
+  const [sought, setSought] = useAddKept("net.sought", "");
+  const begin = useEffectEvent(() => {
+    const place = [domainId, serverId, category].join();
+    if (category && place === sought && read.data) return;
+    setSought(place);
+    start.mutate();
+  });
   useEffect(() => {
     begin();
   }, [domainId, serverId, category]);
