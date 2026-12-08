@@ -23,10 +23,10 @@ export function RoleWizard({ onClose }: { onClose: () => void }) {
   const go = useGo();
   const domain = useDomainChoice();
   const userProblem = useUserProblem();
-  const { roleTemplates } = useAccessReference();
+  const reference = useAccessReference();
   const { state, world, today, change } = useAccess();
   const shown = new Set(wizardFolders(world.folders, domain).map((f) => f.id));
-  const rightsOf = (base: string) => baseRights(state, roleTemplates, base, shown);
+  const rightsOf = (base: string) => baseRights(state, reference, base, shown);
   const form = useKept("role", { step: 0, base: "", role: rightsOf(""), who: NO_ONE });
   const { step, base, role, who } = form.value;
   const put = (patch: Partial<AccessRole>) => form.put({ role: { ...role, ...patch } });
@@ -57,7 +57,11 @@ export function RoleWizard({ onClose }: { onClose: () => void }) {
       action={t("access.toDraft")}
       onDone={done}
       onCancel={close}
-      onClose={onClose}
+      onClose={() => {
+        // Пароль закрытое окно не хранит
+        form.put({ who: { ...who, user: { ...who.user, password: "" } } });
+        onClose();
+      }}
       steps={[
         {
           id: "role",

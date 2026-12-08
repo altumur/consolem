@@ -158,7 +158,11 @@ export function UserWizard({ onClose }: { onClose: () => void }) {
       action={t("access.toDraft")}
       onDone={done}
       onCancel={close}
-      onClose={onClose}
+      onClose={() => {
+        // Пароль закрытое окно не хранит
+        form.put({ password: "" });
+        onClose();
+      }}
       steps={[
         {
           id: "account",

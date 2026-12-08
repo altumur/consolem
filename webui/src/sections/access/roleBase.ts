@@ -1,7 +1,7 @@
 import type { ReferenceAccess } from "../../core/api/gen/contract.schemas";
 import { emptyRights, newRole } from "./edits";
 import type { Folders } from "./levels";
-import { roleOf, type AccessRole, type AccessState } from "./model";
+import { isCodes, isRecord, roleOf, type AccessRole, type AccessState } from "./model";
 
 /** Класс доступа камер: мастер роли задаёт права на папки только для него. */
 export const CAMERAS = "cam";
@@ -16,16 +16,32 @@ export const wizardFolders = (folders: Folders, domain: string | null | undefine
  */
 export function baseRights(
   state: AccessState,
-  templates: ReferenceAccess["roleTemplates"],
+  reference: Pick<ReferenceAccess, "roleTemplates" | "features" | "globals" | "defaults" | "levels">,
   base: string,
   shown: ReadonlySet<string>,
 ): AccessRole {
   const [, what, id = ""] = /^(role|tpl):(.*)$/.exec(base) ?? [];
   const role = what === "role" ? roleOf(state, id) : undefined;
-  const rights = what === "tpl" ? templates.find((x) => x.id === id)?.rights : undefined;
+  const rights = what === "tpl" ? reference.roleTemplates.find((x) => x.id === id)?.rights : undefined;
   if (rights) {
-    const { kindAccess, ...global } = rights;
-    return newRole("", { global: { ...emptyRights(), ...global }, kindAccess: kindAccess as AccessRole["kindAccess"] });
+    // Чего эта система не объявила, то сервер не примет
+    const knows = (levels: string | undefined, level: unknown) =>
+      levels !== undefined && (reference.levels[levels] ?? []).some((x) => x === level);
+    const { kindAccess, feat, ...global } = rights;
+    const globals = Object.entries(global).filter(([key, level]) =>
+      knows(reference.globals.find((x) => x.key === key)?.levels, level),
+    );
+    const kinds = Object.entries(isRecord(kindAccess) ? kindAccess : {}).filter(([key, level]) =>
+      knows(reference.defaults.find((x) => x.key === key)?.levels, level),
+    );
+    return newRole("", {
+      global: {
+        ...emptyRights(),
+        ...Object.fromEntries(globals),
+        feat: (isCodes(feat) ? feat : []).filter((x) => reference.features.includes(x)),
+      },
+      kindAccess: Object.fromEntries(kinds) as AccessRole["kindAccess"],
+    });
   }
   if (!role) return newRole("");
   const folderAccess = Object.fromEntries(

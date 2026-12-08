@@ -10,7 +10,16 @@ import type { UserGroup } from "./model";
 import { useGo } from "./useGo";
 
 /** Новая группа; с group — переименовать. */
-export function GroupDialog({ group, onClose }: { group?: UserGroup; onClose: () => void }) {
+export function GroupDialog({
+  group,
+  memberIds = [],
+  onClose,
+}: {
+  group?: UserGroup;
+  /** Кто в новой группе сразу */
+  memberIds?: string[];
+  onClose: () => void;
+}) {
   const t = useT();
   const go = useGo();
   const { state, change } = useAccess();
@@ -22,7 +31,7 @@ export function GroupDialog({ group, onClose }: { group?: UserGroup; onClose: ()
   );
   const save = () => {
     const fields = { name: name.trim(), comment: comment.trim() };
-    const made = newGroup(fields);
+    const made = newGroup({ ...fields, memberIds });
     if (!change(group ? patchGroups(group.id, () => fields) : addGroup(made))) return;
     onClose();
     toast(t(group ? "access.groupRenamed" : "access.groupMade", { name: fields.name }));

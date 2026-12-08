@@ -23,7 +23,7 @@ export function ComparePage() {
   const t = useT();
   const { state } = useAccess();
   const [picked, setPicked] = useState<readonly string[]>([]);
-  const [only, setOnly] = useState(false);
+  const [only, setOnly] = useState(true);
   const from = useNav((s) => s.place.tab);
   const a = roleOf(state, picked[0] ?? from ?? "") ?? state.roles[0];
   const free = state.roles.filter((r) => r.id !== a?.id);
@@ -90,12 +90,7 @@ function Compare({ a, b, only, onOnly }: CompareProps) {
             </thead>
             <tbody>
               {shown.map((line, i) => (
-                <Row
-                  key={line.part + line.label}
-                  line={line}
-                  head={line.part !== shown[i - 1]?.part}
-                  diff={differs(line)}
-                />
+                <Row key={i} line={line} head={line.part !== shown[i - 1]?.part} diff={differs(line)} />
               ))}
             </tbody>
           </table>
