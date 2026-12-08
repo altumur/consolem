@@ -139,16 +139,16 @@ export function useObjects(uids: readonly string[]) {
     enabled: ids.length > 0,
     placeholderData: keepPreviousData,
     queryFn: async () => {
-      const found = new Map<string, Unit>();
+      const found: Unit[] = [];
       for (let i = 0; i < ids.length; i += idsMax) {
         const part = ids.slice(i, i + idsMax);
-        const { items } = await listUnits({ ids: part.join(","), limit: part.length });
-        for (const unit of items) found.set(unit.uid, unit);
+        found.push(...(await listUnits({ ids: part.join(","), limit: part.length })).items);
       }
       return found;
     },
   });
-  return { get: (uid: string) => data?.get(uid), loading: !data || isPlaceholderData };
+  const byUid = useMemo(() => new Map(data?.map((u) => [u.uid, u])), [data]);
+  return { get: (uid: string) => byUid.get(uid), loading: !data || isPlaceholderData };
 }
 
 /** Новые записи об объектах на экране; о чём поток молчит, появится при следующем запросе. */

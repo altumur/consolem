@@ -9,6 +9,7 @@ import type { System } from "../../core/kinds/system";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { Icon } from "../../ui/Icon";
 import { toast } from "../../ui/toasts";
+import { tasks } from "../unitTasks";
 
 export const folderKind = ({ kinds }: System) =>
   [...kinds.values()].find((k) => k.implements?.includes("core.folder/1") && k.capabilities?.includes("create"))?.kind;
@@ -49,6 +50,9 @@ export function NewFolderRow({
       }
       void client.invalidateQueries({ queryKey: ["tree"] });
       void client.invalidateQueries({ queryKey: ["units"] });
+      const { rows, fold } = tasks.getState();
+      const parent = rows.find((r) => r.type === "node" && r.node.id === (parentId ?? domainId));
+      if (parent) fold(parent, true);
       onClose();
     } catch (e) {
       toast(problemText(e));
