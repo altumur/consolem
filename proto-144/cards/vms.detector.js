@@ -527,7 +527,7 @@ function dwAllGo(id,f){
 function dwPanelHtml(cam,d,k,c){
   const id=d.id,on=d.enabled!==false;
   const head=`<section class="dw-sec dw-head"><div class="dw-name"><input type="text" value="${escHtml(locName(d))}" aria-label="${i18n("Имя")}" readonly><div class="sw ${on?"on":""}" role="switch" aria-checked="${on}" aria-label="${i18n("Включён")}"${pfa(d,"enabled")} ${onEv("click",["detEnable",`${id}`])}></div></div>
-    <p class="sub">${escHtml(i18n(DW_KINDS.find(x=>x[0]===k)?.[1]||detKindText(d,cam)))} · ${i18n(d.builtin?"на камере":"на сервере")}${cam?` · ${escHtml(locName(cam))}`:""}</p>
+    <p class="sub">${escHtml(i18n(DW_KINDS.find(x=>x[0]===k)?.[1]||(k==="people"?"Счётчик людей":"")||detKindText(d,cam)))} · ${i18n(d.builtin?"на камере":"на сервере")}${cam?` · ${escHtml(locName(cam))}`:""}</p>
     <div class="dw-state" data-dw-st>${dwStateHtml(d)}</div></section>`;
   // Вкладки столбца: «Детектор», «Поддетекторы» (у видов с поддетекторами), «Автоматизация» — правила с детектором (в «Оборудовании»)
   const hasR=app==="hw",hasS=dwHasSubs(d);
@@ -542,11 +542,13 @@ function dwPanelHtml(cam,d,k,c){
   if(hasS&&ptab==="sub"&&(k==="face"||k==="other"))return head+(k==="face"?faceClashHtml(d):"")+tabs+`<section class="dw-sec dw-subs-tab">${dwSubsHtml(id,k,c)}</section>`;
   if(k==="other")return head+tabs+dwSec("Параметры",detFieldsHtml(cam,d,"Имя"));
   if(k==="meta")return head+tabs+metaPanelHtml(d)+`<details class="dw-adv"><summary>${i18n("Дополнительно")}</summary><div class="dw-adv-b">${detFieldsHtml(cam,d,"Имя",true)}${cam?detServerNoteHtml(cam,d):""}</div></details>`;
+  if(k==="people")return head+tabs+dwSec("Область и направления",dwPcHtml(d,c))+dwSec("Детектор",detFieldsHtml(cam,d,"Имя",false,true))+dwAllCardHtml(d);
+  if(k==="water")return head+tabs+dwSec("Шкала и линии",dwWlHtml(d,c))+dwSec("Детектор",detFieldsHtml(cam,d,"Имя",false,true))+dwAllCardHtml(d);
   if(k==="visitors")return head+tabs+dwSec("Области",dwVcAreasHtml(d,c))+dwSec("Счёт людей в помещении",dwVcCountHtml(d,c))+dwSec("Детектор",detFieldsHtml(cam,d,"Имя",false,true))+dwAllCardHtml(d);
   if(k==="face")return head+faceClashHtml(d)+tabs+dwSec("Зоны детектирования",dwAreasHtml(id,k,c))+dwListsSecHtml(d)+dwExtRecSecHtml(d)+`<details class="dw-adv"><summary>${i18n("Дополнительно")}</summary><div class="dw-adv-b">${detFieldsHtml(cam,d,"Имя",true)}${cam?detServerNoteHtml(cam,d):""}</div></details>`;
   const what=(k==="linecross"||k==="neural")&&dwHas(d,"classes")?dwSec("Классы объектов",dwChips(id,["person","car","bike"],c.classes,"dwClass")+dwHelp("Детектор сработает только на объекты выбранных классов.")):"";
   const when=dwWhenList(cam,d,k,c),sensUi=dwSensUi(cam,d,k);
-  const where=dwSec("Зоны детектирования",dwAreasHtml(id,k,c))+(DW_SIZE.has(k)&&dwHas(d,"objectSize")?dwSizeSec(id):""),wh=when.length?dwSec("Условия срабатывания",when.join("")):"";
+  const where=dwSec("Зоны детектирования",dwAreasHtml(id,k,c))+(DW_SIZE.has(k)&&dwHas(d,"objectSize")?dwSizeSec(id):"")+dwRodsSec(d,c)+dwHsSec(d,c),wh=when.length?dwSec("Условия срабатывания",when.join("")):"";
   const arcH=dwArcHtml(d,k,c);
   const nnH=nnSecHtml(d,k);
   // «Дополнительно» уступает «Тонкой настройке» семейства и карточке «Все параметры»
@@ -649,6 +651,9 @@ function dwDown(st,e){
     e.preventDefault();
     const[kd,id,i]=mid.split(":"),pts=dwPtsOf(c,kd,id);
     if(pts){const j=dwPtIns(pts,+i);if(j>=0){dwZoneFocus(kd,id);subPick(kd,id);dw.pt={b:`${kd}:${id}`,i:j};reSel=true;move=q=>{pts[j]=q}}}
+  }else if((h||b)&&/^(rod|hs|pc|wl)(:|$)/.test(h||b)){
+    // Прототип 144: рейки, рамка человека, область и лучи счётчика людей, шкала и линии уровня воды
+    e.preventDefault();move=dwShapeMove(d,c,h,b,p0);reSel=true;
   }else if(h){
     e.preventDefault();
     const[kd,id,i]=h.split(":");
@@ -902,11 +907,12 @@ import {IC_FIND} from "../js/tables.js";
 import {camDetectors,detKindText,detNodeOf,detOption,detTitle} from "../js/folders.js";
 import {detBackCam,detBackSet,detKindPick,detToCam,dl,dw,DW_FINE,DW_KINDS,DW_PMAX,DW_SIZE,DW_SUBC,DW_SUBK,DW_SUBN,
   DW_SUBP,DW_X,DW_Y,dwArcHtml,dwAreaName,dwBarHtml,dwC,dwChips,dwD,dwDirHtml,dwEval,dwFineHtml,dwFinePut,dwFocusKey,
-  dwGeoSvg,dwHas,dwHasSubs,dwHelp,dwKindOf,dwLayerAbove,dwLoaded,dwNoMax,dwNoMin,dwPaintGeo,dwPaintObj,dwPrevHtml,
-  dwPtab,dwPtabSet,dwPtsOf,dwRefresh,dwRoot,dwRoRefuse,dwSceneSvg,dwSec,dwSensUi,dwSizeHtml,dwSoon,dwStateHtml,
-  dwSubNew,dwSubOf,dwSubOkLoad,dwSubOkOf,dwSubsEnsure,dwSubToolDrop,dwSubUnits,dwSubX,dwWhenList,dwXY,LST_T,lstCount,
-  lstKindOfDet,lstNum,lstOf,lstStore,META_BASE,META_DEF,META_DRAFT,metaRebase,metaSaved,nn,NN_FILES,NN_PROC,NN_STDK,
-  nnBase,nnD,nnFile,nnProblem,nnProcName,nnSlotOf,recExtList,recExtName} from "../js/detectors.js";
+  dwGeoSvg,dwHas,dwHasSubs,dwHelp,dwHsSec,dwKindOf,dwLayerAbove,dwLoaded,dwNoMax,dwNoMin,dwPaintGeo,dwPaintObj,
+  dwPcHtml,dwPrevHtml,dwPtab,dwPtabSet,dwPtsOf,dwRefresh,dwRodsSec,dwRoot,dwRoRefuse,dwSceneSvg,dwSec,dwSensUi,
+  dwShapeMove,dwSizeHtml,dwSoon,dwStateHtml,dwSubNew,dwSubOf,dwSubOkLoad,dwSubOkOf,dwSubsEnsure,dwSubToolDrop,
+  dwSubUnits,dwSubX,dwWhenList,dwWlHtml,dwXY,LST_T,lstCount,lstKindOfDet,lstNum,lstOf,lstStore,META_BASE,META_DEF,
+  META_DRAFT,metaRebase,metaSaved,nn,NN_FILES,NN_PROC,NN_STDK,nnBase,nnD,nnFile,nnProblem,nnProcName,nnSlotOf,
+  recExtList,recExtName} from "../js/detectors.js";
 import {dz} from "../js/detector-wizard.js";
 import {camStreams} from "../js/video.js";
 import {chipsHtml} from "../js/server-props.js";

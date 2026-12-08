@@ -3716,6 +3716,20 @@ body.dw-resizing,body.dw-resizing *{cursor:col-resize!important;user-select:none
 /* Область калибровки скорости: штриховой четырёхугольник на дороге */
 .dw-cal{fill:var(--dw-cal);fill-opacity:.1;stroke:var(--dw-cal);stroke-width:.6;stroke-dasharray:2 1;cursor:move}
 .dw-sz{fill:none;stroke:#fde047;stroke-width:.6;stroke-dasharray:1.5 1;cursor:move}
+/* Прототип 144: рейки, рамка человека, сектора счётчика людей, шкала уровня воды */
+.dw-rod{stroke:var(--dw-cal);stroke-width:1.1;cursor:move}.dw-rod.sel{stroke-width:1.7}.dw-rod-t{stroke:var(--dw-cal);stroke-width:.8}
+.dw-hs{fill:var(--dw-ln);fill-opacity:.08;stroke:var(--dw-ln);stroke-width:.6;stroke-dasharray:1.5 1;cursor:move}
+.dw-pcr{fill:var(--dw-in);fill-opacity:.06;stroke:var(--dw-in);stroke-width:.7;cursor:move}.dw-pcr.sel{stroke-width:1.1}
+.dw-pcs{stroke:none;pointer-events:none}.dw-pcs.in{fill:var(--dw-in);fill-opacity:.32}.dw-pcs.out{fill:var(--dw-s2);fill-opacity:.28}
+.dw-pcl{stroke:var(--dw-ln);stroke-width:.7;pointer-events:none}.dw-pct{font-weight:600;pointer-events:none}
+.dw-wls{fill:var(--dw-cal);fill-opacity:.12;stroke:var(--dw-cal);stroke-width:.6;cursor:move}.dw-wls.sel{stroke-width:1}
+.dw-wlk{stroke:var(--dw-cal);stroke-width:.4;pointer-events:none}
+.dw-wll{stroke-width:.9;cursor:move}.dw-wll.sel{stroke-width:1.4}.dw-wll.ev{stroke:var(--dw-ex)}.dw-wll.warn{stroke:var(--dw-s2);stroke-dasharray:2 1}
+.dw-rods{display:flex;flex-direction:column;gap:4px;margin:6px 0}
+.dw-rod-r{display:flex;align-items:center;gap:8px;padding:2px 4px;border-radius:4px}.dw-rod-r.on{background:var(--sel,rgba(78,161,255,.12))}.dw-rod-r>.dw-in{margin-left:auto}
+.dw-pc-k::before,.dw-wl-sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.dw-pc-k::before{content:""}.dw-pc-k.in::before{background:var(--dw-in)}.dw-pc-k.out::before{background:var(--dw-s2)}
+.dw-wl-k{font-size:12px;margin-bottom:4px}.dw-wl-sw{height:3px;vertical-align:3px}.dw-wl-sw.ev{background:var(--dw-ex)}.dw-wl-sw.warn{background:var(--dw-s2)}
 .dw-hd{fill:#fff;stroke:var(--c,var(--bl));stroke-width:.7;cursor:grab}
 .dw-hd:hover{r:2.3}
 .dw-hd.on{fill:var(--c);stroke:#fff;stroke-width:.8}
