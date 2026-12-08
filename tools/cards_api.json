@@ -303,6 +303,11 @@
     "walkAll",
     "WIZ",
     "xpropsEnsure",
-    "xpropsVals"
+    "xpropsVals",
+    "dwHsSec",
+    "dwPcHtml",
+    "dwRodsSec",
+    "dwShapeMove",
+    "dwWlHtml"
   ]
 }
