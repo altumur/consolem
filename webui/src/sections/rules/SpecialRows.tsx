@@ -5,7 +5,6 @@ import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { Chevron } from "../../ui/Chevron";
 import { Icon } from "../../ui/Icon";
-import { Marked } from "../../ui/Marked";
 import { useLists } from "./queries";
 import { isActive } from "./schedule/math";
 import { usesOf } from "./schedule/uses";
@@ -66,27 +65,24 @@ function Row({ page, icon, label, count, tag, level = 0, pending, open, onToggle
 }
 
 /** Обзор, режимы, расписания, «Между камерами». */
-export function SpecialRows({ q }: { q: string }) {
+export function SpecialRows() {
   const t = useT();
   const { can } = useSystem();
   const { schedules, groups, modes } = useLists();
   const { page } = usePage();
   const inside = page.type === "schedule" || page.type === "days" || page.type === "newSchedule";
   const [shown, setShown] = useState<boolean | null>(null);
-  const open = shown ?? (inside || q !== "");
+  const open = shown ?? inside;
   const first = schedules[0];
-  const list = schedules.filter((s) => s.name.toLowerCase().includes(q));
-  const match = (label: string) => label.toLowerCase().includes(q);
+  const list = [
+    ...schedules.filter((s) => !s.owner && !s.builtin),
+    ...schedules.filter((s) => s.owner),
+    ...schedules.filter((s) => s.builtin),
+  ];
   return (
     <>
-      {match(t("rules.overview")) && (
-        <Row
-          page={{ type: "overview" }}
-          icon={<Icon name="layout-dashboard" size={18} />}
-          label={t("rules.overview")}
-        />
-      )}
-      {can("getModes") && match(t("rules.modes")) && (
+      <Row page={{ type: "overview" }} icon={<Icon name="layout-dashboard" size={18} />} label={t("rules.overview")} />
+      {can("getModes") && (
         <Row
           page={{ type: "modes" }}
           icon={<Icon name="clock" size={18} />}
@@ -94,7 +90,7 @@ export function SpecialRows({ q }: { q: string }) {
           count={modes.length}
         />
       )}
-      {can("listSchedules") && (match(t("rules.schedules")) || list.length > 0) && (
+      {can("listSchedules") && (
         <Row
           page={first ? { type: "schedule", id: first.id } : { type: "newSchedule", from: "" }}
           icon={<Icon name="calendar-days" size={18} />}
@@ -104,8 +100,8 @@ export function SpecialRows({ q }: { q: string }) {
           onToggle={() => setShown(!open)}
         />
       )}
-      {can("listSchedules") && open && list.map((s) => <ScheduleRow key={s.id} schedule={s} q={q} />)}
-      {can("listDayGroups") && open && match(t("rules.days")) && (
+      {can("listSchedules") && open && list.map((s) => <ScheduleRow key={s.id} schedule={s} />)}
+      {can("listDayGroups") && open && (
         <Row
           page={{ type: "days" }}
           icon={<Icon name="wrench" size={18} />}
@@ -114,14 +110,14 @@ export function SpecialRows({ q }: { q: string }) {
           level={1}
         />
       )}
-      {can("getScenarios") && match(t("rules.between")) && (
+      {can("getScenarios") && (
         <Row page={{ type: "between" }} icon={<Icon name="wrench" size={18} />} label={t("rules.between")} />
       )}
     </>
   );
 }
 
-function ScheduleRow({ schedule: s, q }: { schedule: Schedule; q: string }) {
+function ScheduleRow({ schedule: s }: { schedule: Schedule }) {
   const t = useT();
   const { groups, rules, modes } = useLists();
   const now = useNow(30_000);
@@ -133,7 +129,7 @@ function ScheduleRow({ schedule: s, q }: { schedule: Schedule; q: string }) {
       page={{ type: "schedule", id: s.id }}
       level={1}
       icon={<span className={active ? "sch-dot" : "sch-dot off"} role="img" aria-label={label} title={label} />}
-      label={<Marked text={s.name} q={q} />}
+      label={s.name}
       pending={pending !== undefined}
       tag={
         pending

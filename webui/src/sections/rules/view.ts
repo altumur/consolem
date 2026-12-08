@@ -22,12 +22,14 @@ type RuleDialog =
   | { type: "mute" | "delete"; ids: readonly string[] }
   | { type: "state"; ids: readonly string[]; mode: "off" | "watch" | "work" };
 interface View {
-  q: string;
   filter: RuleFilter;
   marked: ReadonlySet<string>;
   dialog: RuleDialog | null;
+  /** Отбор запусков правила */
+  trace: TraceFilter;
 }
-export const view = createStore<View>(() => ({ q: "", filter: "all", marked: new Set(), dialog: null }));
+export type TraceFilter = "all" | "fail" | "skip" | "watch";
+export const view = createStore<View>(() => ({ filter: "all", marked: new Set(), dialog: null, trace: "all" }));
 export const useView = <T>(pick: (s: View) => T) => useStore(view, pick);
 export const openDialog = (dialog: RuleDialog | null) => view.setState({ dialog });
 export function toggleMark(id: string) {

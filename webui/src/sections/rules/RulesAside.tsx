@@ -1,17 +1,16 @@
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
-import type { Rule } from "../../core/api/gen/contract.schemas";
+import type { Rule, RuleFire } from "../../core/api/gen/contract.schemas";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { findings } from "./audit";
 import { FILTERS, passes } from "./model";
 import { useLists } from "./queries";
 import { RuleRow } from "./RuleRow";
-import { useRuleActions } from "./useRuleActions";
 import { SpecialRows } from "./SpecialRows";
-import { useFires } from "./useFires";
+import { fired, useFires } from "./useFires";
 import { useNow } from "../../core/now";
-import { clearMarks, openDialog, useView, view } from "./view";
+import { clearMarks, openDialog, usePage, useView, view } from "./view";
 import { useRuleWords } from "./words";
 
 const STARTS = ["event", "schedule", "manual"] as const;
@@ -20,20 +19,19 @@ const STARTS = ["event", "schedule", "manual"] as const;
 export function RulesAside() {
   const t = useT();
   const { rules } = useLists();
-  const q = useView((s) => s.q)
-    .trim()
-    .toLowerCase();
   const filter = useView((s) => s.filter);
   const fires = useFires(rules.map((r) => r.id));
   const now = useNow(30_000);
   const words = useRuleWords(rules);
-  const named = rules.filter((r) => r.name.toLowerCase().includes(q));
-  const shown = named.filter((r) => passes(r, filter, fires.has(r.id), now));
+  const { page } = usePage();
+  const opened = page.type === "rule" ? page.id : "";
+  // Открытое правило не пропадает из списка, даже если правка увела его из отбора
+  const shown = rules.filter((r) => r.id === opened || passes(r, filter, fired(fires, r.id), now));
   return (
     <aside id="aside" data-chrome="">
       <Head rules={rules} now={now} fires={fires} />
       <div className="tree" id="tree" role="tree" aria-label={t("rail.automation")}>
-        {filter === "all" && <SpecialRows q={q} />}
+        <SpecialRows />
         {STARTS.map((start) => {
           const list = shown.filter((r) => r.start === start);
           if (!list.length) return null;
@@ -50,23 +48,22 @@ export function RulesAside() {
                 </span>
               </div>
               {list.map((r) => (
-                <RuleRow key={r.id} rule={r} fires={fires.get(r.id)} now={now} q={q} title={words.summary(r)} />
+                <RuleRow key={r.id} rule={r} fires={fires.get(r.id)} now={now} title={words.summary(r)} />
               ))}
             </div>
           );
         })}
-        {!shown.length && <p className="sub rl-none">{t(rules.length ? "common.nothing" : "rules.empty")}</p>}
+        {!shown.length && <div className="sub rl-none">{t(rules.length ? "common.nothing" : "rules.empty")}</div>}
       </div>
     </aside>
   );
 }
 
-function Head({ rules, now, fires }: { rules: Rule[]; now: number; fires: ReadonlyMap<string, unknown> }) {
+function Head({ rules, now, fires }: { rules: Rule[]; now: number; fires: ReadonlyMap<string, RuleFire[]> }) {
   const t = useT();
   const { can } = useSystem();
-  const q = useView((s) => s.q);
   const filter = useView((s) => s.filter);
-  const found = findings(rules, (id) => fires.has(id), now).length;
+  const found = findings(rules, (id) => fired(fires, id), now).length;
   return (
     <div className="box">
       {can("createRule") && (
@@ -75,33 +72,19 @@ function Head({ rules, now, fires }: { rules: Rule[]; now: number; fires: Readon
           {t("rules.add")}
         </Button>
       )}
-      <Button small className="w" style={{ marginBlock: 6 }} onClick={() => openDialog({ type: "check" })}>
+      <Button small className="w" style={{ marginBlockStart: 6 }} onClick={() => openDialog({ type: "check" })}>
         {t("rules.checkAll", { n: found })}
       </Button>
-      <div className="sq lst-sq">
-        <span className="sq-lead">
-          <Icon name="search" />
-        </span>
-        <input
-          type="text"
-          value={q}
-          placeholder={t("rules.find")}
-          aria-label={t("rules.find")}
-          autoComplete="off"
-          onChange={(e) => view.setState({ q: e.target.value })}
-        />
-      </div>
       <div className="rl-chips" role="toolbar" aria-label={t("rules.filter")}>
         {FILTERS.map((f) => {
-          const n = rules.filter((r) => passes(r, f, fires.has(r.id), now)).length;
-          if (!n && f !== "all" && f !== filter) return null;
+          const n = rules.filter((r) => passes(r, f, fired(fires, r.id), now)).length;
           return (
             <button
               key={f}
               type="button"
               className={f === filter ? "stchip on" : "stchip"}
               aria-pressed={f === filter}
-              onClick={() => view.setState({ filter: f === filter ? "all" : f })}
+              onClick={() => view.setState({ filter: f })}
             >
               <span className="stchip-lab">{t(`rules.filter.${f}`)}</span>
               <span className="stchip-cnt">{n}</span>
@@ -118,7 +101,6 @@ function MarkBar() {
   const t = useT();
   const { can } = useSystem();
   const marked = useView((s) => s.marked);
-  const { unmute } = useRuleActions();
   if (!marked.size) return null;
   const ids = [...marked];
   const link = (label: string, run: () => void) => (
@@ -128,14 +110,15 @@ function MarkBar() {
   );
   return (
     <div className="rl-bar" role="toolbar" aria-label={t("rules.marked", { n: ids.length })}>
-      <b>{t("rules.marked", { n: ids.length })}</b>
+      <span>
+        {t("rules.markedIs")} <b>{ids.length}</b>
+      </span>
       {can("updateRules") && (
         <>
           {link(t("rules.turnOn"), () => openDialog({ type: "state", ids, mode: "work" }))}
           {link(t("rules.mode.watch"), () => openDialog({ type: "state", ids, mode: "watch" }))}
           {link(t("rules.turnOff"), () => openDialog({ type: "state", ids, mode: "off" }))}
           {link(t("rules.mute"), () => openDialog({ type: "mute", ids }))}
-          {link(t("rules.unmute"), () => void unmute(ids))}
         </>
       )}
       {can("deleteObjects") && link(t("rules.delete"), () => openDialog({ type: "delete", ids }))}

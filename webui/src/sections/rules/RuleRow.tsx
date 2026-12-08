@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useIntl } from "react-intl";
 import type { Rule, RuleFire } from "../../core/api/gen/contract.schemas";
 import { usePending } from "../../core/deletion/deletion";
@@ -5,9 +6,10 @@ import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { ContextMenu } from "../../ui/ContextMenu";
 import { Icon, type IconName } from "../../ui/Icon";
-import { Marked } from "../../ui/Marked";
 import { Menu, type MenuEntry } from "../../ui/Menu";
 import { isBroken, isMuted, modeOf, type RuleMode } from "./model";
+import { useManyMenu } from "./useManyMenu";
+import { useIdleNote, useTill } from "./idle";
 import { useRuleActions } from "./useRuleActions";
 import { openDialog, toggleMark, usePage, useView } from "./view";
 import { useIssueText } from "./words";
@@ -43,7 +45,8 @@ export function useRuleMenu(rule: Rule, now: number): { state: MenuEntry[]; more
   });
   const state: MenuEntry[] = can("updateRules")
     ? [
-        ...(mode !== "work" ? [to("work", t(mode === "off" ? "rules.turnOn" : "rules.toWork"))] : []),
+        ...(mode === "off" ? [to("work", t("rules.turnOn"))] : []),
+        ...(mode === "watch" ? [to("work", t("rules.toWork"))] : []),
         ...(mode !== "off" ? [to("off", t("rules.turnOff"))] : []),
         ...(mode !== "watch" ? [to("watch", t("rules.toWatch"))] : []),
       ]
@@ -80,37 +83,67 @@ export function useRuleMenu(rule: Rule, now: number): { state: MenuEntry[]; more
   return { state, more };
 }
 
+/** Подпись пункта с местом под значок, как в меню дерева. */
+function MenuLabel({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <span className="tctx-ic" />
+      <span className="tctx-lbl">{children}</span>
+    </>
+  );
+}
+
 interface Props {
   rule: Rule;
   fires: RuleFire[] | undefined;
   now: number;
-  q: string;
   title: string;
 }
 /** Правило в списке слева. */
-export function RuleRow({ rule, fires, now, q, title }: Props) {
+export function RuleRow({ rule, fires, now, title }: Props) {
   const t = useT();
   const intl = useIntl();
   const { page, open } = usePage();
   const marked = useView((s) => s.marked.has(rule.id));
   const pending = usePending(rule.id);
   const menu = useRuleMenu(rule, now);
+  const issueText = useIssueText();
   const muted = isMuted(rule, now);
-  const idle = muted || (rule.enabled && rule.status?.state === "off");
+  const till = useTill();
+  const idle = useIdleNote(now)(rule);
   const current = page.type === "rule" && page.id === rule.id;
-  const last = fires?.[0];
+  const last = fires?.find((f) => f.by !== "test");
+  const mode = modeOf(rule);
+  const tip = [
+    isBroken(rule) && `⚠ ${issueText(rule.status?.reason ?? "")}`,
+    pending && t("rules.deleting"),
+    mode === "watch" && t("rules.watchTip"),
+    idle,
+    title,
+  ];
   const openRule = () => open({ type: "rule", id: rule.id });
-  const items: MenuEntry[] = [{ id: "open", label: t("rules.open"), onPick: openRule }, ...menu.state, ...menu.more];
+  const many = useManyMenu(rule.id);
+  const items: MenuEntry[] = many ?? [
+    ...(current
+      ? []
+      : [
+          { id: "open", label: t("rules.open"), main: true, onPick: openRule },
+          { id: "gap0", gap: true as const },
+        ]),
+    ...menu.state,
+    ...menu.more,
+  ];
+  const rows = items.map((item) => ("gap" in item ? item : { ...item, label: <MenuLabel>{item.label}</MenuLabel> }));
   const cls = ["n", current && "on", idle && "rl-idle", pending && "pending", marked && "mark"];
   return (
     <ContextMenu
-      items={items}
+      items={rows}
       area={
         <div
           className={cls.filter(Boolean).join(" ")}
           role="treeitem"
           aria-selected={current}
-          title={title}
+          title={tip.filter(Boolean).join("\n")}
           tabIndex={0}
           onClick={openRule}
           onKeyDown={(e) => {
@@ -138,15 +171,18 @@ export function RuleRow({ rule, fires, now, q, title }: Props) {
           <span className={isBroken(rule) ? "ici rl-err" : "ici"}>
             <RuleIcon rule={rule} />
           </span>
-          <span className="nm">
-            <Marked text={rule.name} q={q} />
-          </span>
+          <span className="nm">{rule.name}</span>
           {muted && (
-            <span className="rl-mute" role="img" aria-label={t("rules.filter.muted")}>
+            <span
+              className="rl-mute"
+              role="img"
+              aria-label={t("rules.mutedNow")}
+              title={t("rules.mutedTill", { till: till(rule.mute?.until ?? "") })}
+            >
               <Icon name="bell-off" />
             </span>
           )}
-          {pending && <span className="sub">{t("delete.row", { n: Math.ceil(pending.leftMs / 1000) })}</span>}
+          {pending && <span className="pending-chip">{t("delete.row", { n: Math.ceil(pending.leftMs / 1000) })}</span>}
           <span className="n-meta">
             {last && (
               <span className="rl-last" title={t("rules.lastFire")}>
@@ -163,7 +199,7 @@ export function RuleRow({ rule, fires, now, q, title }: Props) {
               }}
             >
               <Menu
-                items={items}
+                items={rows}
                 button={
                   <button type="button" className="n-menu" aria-label={t("rules.actions", { name: rule.name })}>
                     <Icon name="ellipsis-vertical" size={16} />

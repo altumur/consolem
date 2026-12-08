@@ -19,15 +19,14 @@ const read = async <T>(url: string): Promise<T> => (await (await fetch(url)).jso
 const ruleOf = async (url: string, name: string) =>
   (await read<{ items: Rule[] }>(`${url}/rules`)).items.find((r) => r.name === name);
 
-test("правила: список, поиск, фильтр, обзор", async ({ page, openApp }) => {
+test("правила: список, фильтр, обзор", async ({ page, openApp }) => {
   await openApp();
   await openRules(page);
   await expect(page.getByRole("heading", { name: "Обзор" })).toBeVisible();
-  await page.getByLabel("Найти правило").fill("шлагбаум");
-  await expect(row(page, "Открыть шлагбаум")).toBeVisible();
-  await expect(row(page, "Сирена по двери")).toHaveCount(0);
-  await page.getByLabel("Найти правило").fill("");
-  await page.getByRole("button", { name: /^Выключены/ }).click();
+  await page
+    .getByRole("toolbar", { name: "Фильтр правил" })
+    .getByRole("button", { name: /^Выключены/ })
+    .click();
   await expect(row(page, "Свет на складе по датчику")).toBeVisible();
   await expect(row(page, "Сирена по двери")).toHaveCount(0);
 });

@@ -5,6 +5,8 @@ interface MenuItem {
   id: string;
   label: ReactNode;
   danger?: boolean;
+  /** Главный пункт */
+  main?: boolean;
   disabled?: boolean;
   /** Отмечен: пункт — выбор из нескольких */
   checked?: boolean;
@@ -47,10 +49,15 @@ export function MenuAt({ anchor, items, onClose }: { anchor: Element; items: Men
   );
 }
 
-export function MenuPopup({ items, side = "bottom", anchor }: Pick<Props, "items" | "side"> & { anchor?: Element }) {
+export function MenuPopup({
+  items,
+  side = "bottom",
+  anchor,
+  offset = 4,
+}: Pick<Props, "items" | "side"> & { anchor?: Element; offset?: number }) {
   return (
     <Base.Portal>
-      <Base.Positioner anchor={anchor} side={side} align="start" sideOffset={4} style={{ zIndex: 70 }}>
+      <Base.Positioner anchor={anchor} side={side} align="start" sideOffset={offset} style={{ zIndex: 70 }}>
         <Base.Popup className="tctx open" style={{ position: "static" }}>
           {items.map((item) => (
             <Entry key={item.id} item={item} />
@@ -64,11 +71,11 @@ export function MenuPopup({ items, side = "bottom", anchor }: Pick<Props, "items
 function Entry({ item }: { item: MenuEntry }) {
   if ("gap" in item)
     return item.label ? <div className="tctx-head">{item.label}</div> : <Base.Separator className="tctx-sep" />;
-  const { label, danger, disabled = false, checked, onPick } = item;
+  const { label, danger, main, disabled = false, checked, onPick } = item;
   const choice = checked !== undefined && { role: "menuitemradio", "aria-checked": checked };
   return (
     <Base.Item
-      className={[danger && "tctx-danger", checked && "on"].filter(Boolean).join(" ")}
+      className={[danger && "tctx-danger", main && "tctx-default", checked && "on"].filter(Boolean).join(" ")}
       disabled={disabled}
       render={<button type="button" {...choice} />}
       nativeButton

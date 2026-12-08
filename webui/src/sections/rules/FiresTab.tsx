@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useIntl } from "react-intl";
 import { createAction } from "../../core/api/action";
 import { retryRuleFire } from "../../core/api/gen/contract";
@@ -12,14 +12,14 @@ import { FireResult, FireTrace } from "./FireTrace";
 import { Card, FilterChips } from "./parts";
 import { useAct } from "./queries";
 import { traceUnits, useTraceText } from "./useTraceText";
+import { view, type TraceFilter } from "./view";
 import { useUnits, type RuleWords } from "./words";
 
-type Filter = "all" | "bad" | "skip" | "watch";
-const TESTS: Record<Filter, (f: RuleFire) => boolean> = {
+const TESTS: Record<TraceFilter, (f: RuleFire) => boolean> = {
   all: () => true,
-  bad: (f) => f.result === "fail" || f.result === "part",
+  fail: (f) => f.steps.some((s) => s.state === "fail"),
   skip: (f) => f.result === "skip",
-  watch: (f) => f.result === "watch",
+  watch: (f) => f.logOnly && f.by !== "test",
 };
 const PAGE = 50;
 
@@ -29,7 +29,8 @@ export function FiresTab({ rule, fires, words }: { rule: Rule; fires: RuleFire[]
   const intl = useIntl();
   const units = useUnits(traceUnits(fires));
   const text = useTraceText(words, (uid) => units.get(uid)?.name ?? words.unit(uid));
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState(() => view.getState().trace);
+  useEffect(() => () => view.setState({ trace: "all" }), []);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [shown, setShown] = useState(PAGE);
@@ -43,7 +44,7 @@ export function FiresTab({ rule, fires, words }: { rule: Rule; fires: RuleFire[]
       <FilterChips
         label={t("rules.fires.filter")}
         value={filter}
-        options={(["all", "bad", "skip", "watch"] as const).map((id) => ({
+        options={(["all", "fail", "skip", "watch"] as const).map((id) => ({
           id,
           label: t(`rules.fires.${id}`),
           n: fires.filter(TESTS[id]).length,

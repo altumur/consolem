@@ -1,9 +1,11 @@
+import { Fragment } from "react";
 import type { Rule } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
+import { useModeOff, useTill, windowOff } from "./idle";
 import { modeOf, isMuted, type RuleFilter } from "./model";
 import { Card, PageHead } from "./parts";
 import { useLists } from "./queries";
-import { lastDay, useFires } from "./useFires";
+import { realFires, useFires } from "./useFires";
 import { useNow } from "../../core/now";
 import { usePage, view } from "./view";
 
@@ -17,19 +19,23 @@ export function Overview() {
   const fires = useFires(rules.map((r) => r.id));
   const { open } = usePage();
   const stats = rules.map((rule) => {
-    const list = lastDay(fires.get(rule.id) ?? [], now);
+    const list = realFires(fires.get(rule.id));
     return {
       rule,
       runs: list.length,
-      limited: list.filter((f) => f.checks.some((c) => c.code === "rateHit")).length,
-      bad: list.filter((f) => f.result === "fail" || f.result === "part").length,
+      limited: list.filter((f) => f.checks.some((c) => !c.ok && c.code === "rateHit")).length,
+      bad: list.filter((f) => f.steps.some((s) => s.state === "fail")).length,
     };
   });
   const often = stats
     .filter((s) => s.runs > 0)
-    .toSorted((a, b) => b.runs - a.runs)
+    .toSorted((a, b) => b.runs - a.runs || a.rule.name.localeCompare(b.rule.name))
     .slice(0, TOP);
   const failed = stats.filter((s) => s.bad > 0).toSorted((a, b) => b.bad - a.bad);
+  const showFailed = (id: string) => {
+    view.setState({ trace: "fail" });
+    open({ type: "rule", id }, "runs");
+  };
   const link = (r: Rule) => (
     <button type="button" className="lk" onClick={() => open({ type: "rule", id: r.id })}>
       {r.name}
@@ -72,11 +78,7 @@ export function Overview() {
               {failed.map(({ rule, bad }) => (
                 <li key={rule.id}>
                   {link(rule)} <span className="sub">{`· ${t("rules.over.badRuns", { n: bad })}`}</span>{" "}
-                  <button
-                    type="button"
-                    className="lk lk-act"
-                    onClick={() => open({ type: "rule", id: rule.id }, "runs")}
-                  >
+                  <button type="button" className="lk lk-act" onClick={() => showFailed(rule.id)}>
                     {t("rules.over.show")}
                   </button>
                 </li>
@@ -97,60 +99,87 @@ interface IdleProps {
   now: number;
   link: (r: Rule) => React.ReactNode;
 }
+const SHOWN = 3;
 function Idle({ rules, now, link }: IdleProps) {
   const t = useT();
-  const { modes } = useLists();
-  const groups: { id: string; label: string; filter?: RuleFilter; list: Rule[] }[] = [
-    { id: "muted", label: t("rules.filter.muted"), filter: "muted", list: rules.filter((r) => isMuted(r, now)) },
-    ...modes.map((m) => ({
-      id: m.id,
-      label: t("rules.over.byMode", { name: m.name }),
-      list: rules.filter((r) => r.status?.state === "off" && r.status.modeId === m.id),
-    })),
-    { id: "watch", label: t("rules.filter.watch"), filter: "watch", list: rules.filter((r) => modeOf(r) === "watch") },
-    { id: "off", label: t("rules.filter.off"), filter: "off", list: rules.filter((r) => modeOf(r) === "off") },
+  const till = useTill();
+  const modeOff = useModeOff();
+  const { open } = usePage();
+  const groups: { label: string; filter?: RuleFilter; list: Rule[]; why: (r: Rule) => string }[] = [
+    {
+      label: t("rules.filter.muted"),
+      filter: "muted",
+      list: rules.filter((r) => isMuted(r, now)),
+      why: (r) => t("rules.over.mutedUntil", { at: till(r.mute?.until ?? "") }),
+    },
+    {
+      label: t("rules.over.byMode"),
+      list: rules.filter((r) => modeOff(r)),
+      why: (r) => t("rules.over.mode", { name: modeOff(r)?.name ?? "" }),
+    },
+    {
+      label: t("rules.over.byWindow"),
+      list: rules.filter((r) => windowOff(r) !== undefined),
+      why: (r) => windowOff(r) ?? "",
+    },
+    {
+      label: t("rules.filter.watch"),
+      filter: "watch",
+      list: rules.filter((r) => modeOf(r) === "watch"),
+      why: () => t("rules.over.watch"),
+    },
+    {
+      label: t("rules.filter.off"),
+      filter: "off",
+      list: rules.filter((r) => modeOf(r) === "off"),
+      why: () => t("rules.over.off"),
+    },
   ];
-  const shown = groups.filter((g) => g.list.length);
   return (
     <Card title={t("rules.over.idle")}>
-      {shown.length ? (
-        <table>
-          <tbody>
-            <tr>
-              <th>{t("rules.over.reason")}</th>
-              <th>{t("rules.over.rules")}</th>
-              <th>{t("rules.over.which")}</th>
+      <table>
+        <tbody>
+          <tr>
+            <th>{t("rules.over.reason")}</th>
+            <th>{t("rules.over.rules")}</th>
+            <th>{t("rules.over.which")}</th>
+          </tr>
+          {groups.map(({ label, filter, list, why }) => (
+            <tr key={label}>
+              <td>{label}</td>
+              <td className="bk-num">
+                {filter && list.length ? (
+                  <button
+                    type="button"
+                    className="lk"
+                    aria-label={t("rules.over.inList", { label, n: list.length })}
+                    onClick={() => view.setState({ filter })}
+                  >
+                    {list.length}
+                  </button>
+                ) : (
+                  list.length
+                )}
+              </td>
+              <td>
+                {list.slice(0, SHOWN).map((r, i) => (
+                  <Fragment key={r.id}>
+                    {i > 0 && ", "}
+                    {link(r)} <span className="sub">{`(${why(r)})`}</span>
+                  </Fragment>
+                ))}
+                {list.length > SHOWN && ` ${t("rules.over.more", { n: list.length - SHOWN })}`}
+              </td>
             </tr>
-            {shown.map(({ id, label, filter, list }) => (
-              <tr key={id}>
-                <td>{label}</td>
-                <td className="bk-num">
-                  {filter ? (
-                    <button type="button" className="lk" onClick={() => view.setState({ filter, q: "" })}>
-                      {list.length}
-                    </button>
-                  ) : (
-                    list.length
-                  )}
-                </td>
-                <td>
-                  {list.map((r, i) => (
-                    <span key={r.id}>
-                      {i > 0 && ", "}
-                      {link(r)}
-                      {id === "muted" && r.mute && (
-                        <span className="sub">{` (${t("rules.over.mutedUntil", { at: new Date(r.mute.until) })})`}</span>
-                      )}
-                    </span>
-                  ))}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : (
-        <p className="sub">{t("rules.over.allWork")}</p>
-      )}
+          ))}
+        </tbody>
+      </table>
+      <p className="sub">
+        {t("rules.over.idleHint")}{" "}
+        <button type="button" className="lk" onClick={() => open({ type: "modes" })}>
+          {t("rules.modes")}
+        </button>
+      </p>
     </Card>
   );
 }

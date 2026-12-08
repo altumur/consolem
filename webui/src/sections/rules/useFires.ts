@@ -19,9 +19,10 @@ export function useFires(ids: readonly string[]): ReadonlyMap<string, RuleFire[]
   });
 }
 
-/** За сутки до now */
-export const lastDay = (list: readonly RuleFire[], now: number) =>
-  list.filter((f) => now - Date.parse(f.at) < 86_400_000);
+/** Правило запускалось по-настоящему */
+export const realFires = (list: readonly RuleFire[] = []) => list.filter((f) => f.by !== "test");
+export const fired = (fires: ReadonlyMap<string, RuleFire[]>, id: string) => realFires(fires.get(id)).length > 0;
+
 /** Сколько действий запуска получилось: «частично 1 из 2» */
 export function doneOf({ steps }: RuleFire): { ok: number; all: number } {
   const acts = steps.filter((s) => !s.control && !s.skip);
