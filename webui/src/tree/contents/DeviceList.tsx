@@ -2,12 +2,22 @@ import type { ListUnitsParams } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { kindsOfView } from "../../core/units/lists";
+import { openAddWizard, type Place } from "../../form/add/store";
 import { ObjectTable } from "./ObjectTable";
 import { SelectedBar } from "./SelectedBar";
 import { useContents } from "./useContents";
 
 /** Устройства домена или сервера одной таблицей. */
-export function DeviceList({ name, where }: { name: string; where: Pick<ListUnitsParams, "domainId" | "serverId"> }) {
+export function DeviceList({
+  name,
+  where,
+  place = null,
+}: {
+  name: string;
+  where: Pick<ListUnitsParams, "domainId" | "serverId">;
+  /** Куда добавить устройства, если их нет */
+  place?: Place | null;
+}) {
   const t = useT();
   const system = useSystem();
   const read = useContents({ type: "units", params: { ...where, kind: kindsOfView(system, "cam") } });
@@ -30,7 +40,14 @@ export function DeviceList({ name, where }: { name: string; where: Pick<ListUnit
             bar={(selected) => <SelectedBar selected={selected} of="units" />}
           />
         ) : (
-          <p className="sub">{t("contents.noDevices")}</p>
+          <p className="sub lan-nocam">
+            {t("contents.noDevices")}{" "}
+            {place && (
+              <button type="button" className="lk lk-act" onClick={() => openAddWizard(place)}>
+                {t("addto.findCameras")}
+              </button>
+            )}
+          </p>
         )}
       </div>
     </section>

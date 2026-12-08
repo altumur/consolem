@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { getUnit, listRules, listUnits } from "../../../core/api/gen/contract";
+import { getUnit, listUnits } from "../../../core/api/gen/contract";
 import type { Rule, Unit, UnitKind } from "../../../core/api/gen/contract.schemas";
 import { useDomainChoice } from "../../../core/domain/domain";
 import { useT } from "../../../core/i18n/I18n";
 import { useText } from "../../../core/i18n/useText";
 import type { System } from "../../../core/kinds/system";
 import { useSystem } from "../../../core/kinds/SystemProvider";
+import { rulesQuery } from "../../../core/rules";
 import { allPages } from "../../../core/units/queries";
 import { asFields, type FieldSchema } from "../../schema";
 import { asEvents, eventsOf, type DetectorEvent } from "../events";
@@ -79,9 +80,8 @@ export function usePlan(draft: WizardDraft, kind: UnitKind): WizardPlan {
     },
   });
   const rules = useQuery({
-    queryKey: ["rules", "detectorWizard"],
+    ...rulesQuery,
     enabled: system.can("listRules"),
-    queryFn: async () => (await listRules()).items,
   });
 
   const schema = asFields(kind.schema);

@@ -10,6 +10,7 @@ import { FoldersSection } from "../../tree/FoldersSection";
 import { Connection, useConnectionFields } from "./Connection";
 import { MainSwitches, SWITCH_PATHS } from "./MainSwitches";
 import { Placement } from "./Placement";
+import { RulesCard } from "./rules/RulesCard";
 
 /** Вкладка «Подключение». */
 export function GenTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
@@ -60,5 +61,11 @@ export function GenTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
       edits: pathsOf(geo),
       body: (editing) => <FieldsBody unit={unit} schema={schema} fields={geo} editing={editing} />,
     });
-  return <EditSections unit={unit} page="camera.gen" items={[...items, ...driver]} />;
+  return (
+    <>
+      <EditSections unit={unit} page="camera.gen" items={[...items, ...driver]} />
+      {/* Правила — на первой вкладке: «Просмотра» в системе нет */}
+      {!system.can("startUnitLive") && <RulesCard unit={unit} />}
+    </>
+  );
 }

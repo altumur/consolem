@@ -12,7 +12,9 @@ import { Icon } from "../../../ui/Icon";
 import { toast } from "../../../ui/toasts";
 import { FrameStage } from "../../../form/frame/FrameStage";
 import type { Point } from "../../../form/frame/geometry";
+import type { Player } from "../../../core/video/player";
 import { MASK_COLOR, MaskShapes } from "./MaskShapes";
+import { useFrameVideo } from "./useFrameVideo";
 import {
   clearAreas,
   closeArea,
@@ -43,8 +45,9 @@ export function maskAreas(value: unknown): Point[][] {
 }
 
 /** Маска приватности: области на кадре. Правка — в черновик по «Добавить в план». */
-export function MaskEditor({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
+export function MaskEditor({ unit, schema, player }: { unit: Unit; schema: FieldSchema; player: Player }) {
   const t = useT();
+  const { video, tools, caption } = useFrameVideo(player);
   const { can } = useSystem();
   const draft = useDrafts((s) => s.drafts[unit.uid]);
   const saved = maskAreas(shown(unit, draft, PATH));
@@ -93,6 +96,7 @@ export function MaskEditor({ unit, schema }: { unit: Unit; schema: FieldSchema }
             </>
           )}
           <span className="dw-lay">
+            {tools}
             <Button
               small
               className={view ? "on" : ""}
@@ -110,6 +114,7 @@ export function MaskEditor({ unit, schema }: { unit: Unit; schema: FieldSchema }
         </div>
         <FrameStage
           ref={stage}
+          behind={video}
           label={t("cam.mask.frame")}
           className={mask.tool ? "pm-stage draw" : "pm-stage"}
           {...(canEdit &&
@@ -129,6 +134,7 @@ export function MaskEditor({ unit, schema }: { unit: Unit; schema: FieldSchema }
           <MaskShapes mask={mask} view={view} maxPoints={limits.points} />
         </FrameStage>
         <div className="pm-under">
+          {caption}
           <p className="sub dw-hint">{t(hintOf(mask, view))}</p>
         </div>
       </div>

@@ -33,12 +33,15 @@ export const canAddUnder = (system: System, kind: string) =>
 export function AddDialog({
   parent,
   only,
+  kinds,
   onClose,
   onCreated,
 }: {
   parent: Unit;
   /** Создать только объект этого профиля */
   only?: string;
+  /** Создать только эти виды; среди них бывают корневые: их сервер или домен — сам объект */
+  kinds?: readonly string[];
   onClose: () => void;
   onCreated: (unit: Unit) => void;
 }) {
@@ -53,7 +56,11 @@ export function AddDialog({
         ? (await getCreatable(parent.uid)).items
         : kindsUnder(system, parent.kind).map((kind) => ({ kind, allowed: true, reason: undefined })),
   });
-  const items = (offer.data ?? []).filter((x) => !only || isOf(system, x.kind, only));
+  const under = kindsUnder(system, parent.kind);
+  const items = [
+    ...(offer.data ?? []).filter((x) => (!only || isOf(system, x.kind, only)) && (!kinds || kinds.includes(x.kind))),
+    ...(kinds ?? []).filter((k) => !under.includes(k)).map((kind) => ({ kind, allowed: true, reason: undefined })),
+  ];
   const allowed = items.filter((x) => x.allowed).map((x) => x.kind);
   if (allowed.length) return <AddForm parent={parent} kinds={allowed} onClose={onClose} onCreated={onCreated} />;
   const reason = offer.error ?? (items[0]?.reason && { code: items[0].reason });
@@ -97,17 +104,18 @@ function AddForm({
   const [errors, setErrors] = useState<readonly ProblemError[]>([]);
   const [busy, setBusy] = useState(false);
   const [create] = useState(() => createAction<UnitsCreateRequest, UnitsCreateResult>((body) => createUnits(body)));
+  const domainId = parent.domainId ?? (isOf(system, parent.kind, "core.domain/1") ? parent.uid : null);
+  const isRoot = (k: string) => system.kinds.get(k)?.createParents?.includes(parent.kind) === false;
   const submit = async () => {
     setBusy(true);
     try {
-      const domainId =
-        parent.domainId ?? (system.kinds.get(parent.kind)?.implements?.includes("core.domain/1") ? parent.uid : null);
       const { done, failed } = await create({
         items: [
           {
             kind,
-            parentId: parent.uid,
-            properties: values,
+            parentId: isRoot(kind) ? null : parent.uid,
+            properties:
+              isRoot(kind) && isOf(system, parent.kind, "vms.server/1") ? { ...values, serverId: parent.uid } : values,
             ...(domainId !== null && { domainId }),
             ...(name.trim() && { name: name.trim() }),
           },
@@ -186,7 +194,7 @@ function AddForm({
           schema={schemaOf(kind)}
           values={values}
           errors={errors}
-          domainId={parent.domainId ?? null}
+          domainId={domainId}
           onChange={(v) => {
             setValues(v);
             setErrors([]);

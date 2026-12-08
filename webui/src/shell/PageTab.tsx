@@ -31,7 +31,7 @@ export function PageTab({ unit, hidden, onFail, onAll }: Props) {
   );
 }
 
-/** «Все параметры» объекта со своей страницей: форма по схеме на том же черновике. */
+/** «Все параметры» объекта со своей страницей или карточкой: форма по схеме на том же черновике. */
 export function useAllParams(exists: boolean) {
   const t = useT();
   const place = useNav((s) => s.place);

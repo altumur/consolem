@@ -11,7 +11,8 @@ import { useSystem } from "../../../core/kinds/SystemProvider";
 import { closedPrompts, type ClosedPrompt } from "../../../core/units/closedPrompts";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
-import { rulesQuery, useRoles } from "../queries";
+import { rulesQuery } from "../../../core/rules";
+import { useRoles } from "../queries";
 import { useNow } from "../useNow";
 import { beep, sound } from "./sound";
 

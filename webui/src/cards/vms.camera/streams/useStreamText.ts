@@ -27,7 +27,7 @@ export function useStreamText() {
   };
   const codec = (get: Get) => {
     const parts = [plain(get("codec"))];
-    if (get("codec") !== "MJPEG") parts.push(plain(get("codecProfile")));
+    if (get("codec") !== "MJPEG") parts.push(plain(get("codecProfile")).replace(/^./, (c) => c.toUpperCase()));
     if (get("smartCodec") === true) parts.push(t("cam.stream.smartText"));
     return parts.filter(Boolean).join(" · ");
   };
@@ -37,6 +37,8 @@ export function useStreamText() {
     kbps,
     bitrate,
     codec,
+    /** «1920×1080 · 25 к/с · H.264 · 4,1 Мбит/с» */
+    short: (get: Get) => [res(get), fps(get), plain(get("codec")), rate(get)].filter(Boolean).join(" · "),
     /** «H.264, 1920×1080, 25 к/с, переменный, до 4,1 Мбит/с» */
     full: (get: Get) => [plain(get("codec")), res(get), fps(get), bitrate(get)].filter(Boolean).join(", "),
   };

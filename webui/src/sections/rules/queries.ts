@@ -5,20 +5,16 @@ import {
   getModes,
   listDayGroups,
   listRuleFires,
-  listRules,
   listRuleVersions,
 } from "../../core/api/gen/contract";
 import type { RoleRow } from "../../core/api/gen/contract.schemas";
 import { useProblemText } from "../../core/i18n/useProblemText";
+import { rulesQuery } from "../../core/rules";
 import { schedulesQuery } from "../../core/schedules";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { toast } from "../../ui/toasts";
 
 // Первое слово ключа — как в core/units/liveUpdates.ts: поток событий перечитывает по нему
-export const rulesQuery = queryOptions({
-  queryKey: ["rules"],
-  queryFn: async () => (await listRules()).items.toSorted((a, b) => a.order - b.order),
-});
 export const firesQuery = (id: string) =>
   queryOptions({
     queryKey: ["ruleFires", id],

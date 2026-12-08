@@ -9,12 +9,14 @@ import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { ListCard } from "../../ui/ListCard";
 import { useAccept } from "./AcceptDialog";
+import { canAddServers, openAddServers, probeKind } from "./openAddServers";
 import { isAllocated } from "./useServerMove";
 
 /** Серверы, которые нашли в сети, но не приняли в домен. */
 export function Unallocated({ domainId }: { domainId: string }) {
   const t = useT();
-  const { can } = useSystem();
+  const system = useSystem();
+  const { can } = system;
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
   const read = useQuery(unitsQuery({ implements: "vms.server/1", domainId }));
@@ -67,10 +69,17 @@ export function Unallocated({ domainId }: { domainId: string }) {
         placeholder={t("server.find")}
         empty={t("server.noneFound")}
         actions={
-          <Button small busy={read.isFetching} onClick={() => void read.refetch()}>
-            <Icon name="refresh-cw" />
-            {t("server.refresh")}
-          </Button>
+          <>
+            {probeKind(system) && canAddServers(system) && (
+              <Button small onClick={() => openAddServers(domainId)}>
+                {t("addsrv.byAddressFind")}
+              </Button>
+            )}
+            <Button small busy={read.isFetching} onClick={() => void read.refetch()}>
+              <Icon name="refresh-cw" />
+              {t("server.refresh")}
+            </Button>
+          </>
         }
         {...(allowed && { bar })}
         row={(s) => (

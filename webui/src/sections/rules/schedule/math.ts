@@ -1,4 +1,7 @@
 import type { DayGroup, Schedule, ScheduleWrite } from "../../../core/api/gen/contract.schemas";
+import { iso } from "../../../core/schedules";
+
+export { iso };
 
 // Время суток — минуты от полуночи; интервал, который переходит за полночь, кончается после 1440
 export type Span = readonly [from: number, to: number];
@@ -15,7 +18,6 @@ export function hm(min: number): string {
   const m = ((Math.round(min) % DAY_MIN) + DAY_MIN) % DAY_MIN;
   return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 }
-export const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export function dateOf(text: string): Date {
   const [y = 0, m = 1, d = 1] = text.split("-").map(Number);
   return new Date(y, m - 1, d);
@@ -170,17 +172,6 @@ function astro(a: Plan["astro"], d: Date): Span[] {
 
 // ── Правка ──
 const days = (n: number): Interval[][] => Array.from({ length: n }, () => []);
-export const blankSchedule = (name: string, today: Date): ScheduleWrite => ({
-  name,
-  kind: "week",
-  week: Array.from({ length: 7 }, (_, i) => (i < 5 ? [["08:00", "20:00"]] : [])),
-  overrides: [],
-  valid: { from: "", to: "" },
-  cycle: { length: 4, start: iso(today), days: days(4) },
-  dates: [],
-  astro: { window: "night", offsetStartMin: 0, offsetEndMin: 0, lat: 55.75, lon: 37.62, utcOffsetHours: 3 },
-  owner: null,
-});
 export function writeOf(s: Schedule): ScheduleWrite {
   const { name, kind, week, overrides, valid, cycle, dates, astro: sunny, owner } = s;
   return { name, kind, week, overrides, valid, cycle, dates, astro: sunny, owner };

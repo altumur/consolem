@@ -5,7 +5,7 @@ import { Switch } from "../../form/Field";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
 import { Icon, type IconName } from "../../ui/Icon";
-import { pageOption } from "./page";
+import { pageOption } from "../../core/nav/rulesPage";
 import { usePage } from "./view";
 
 interface HeadProps {

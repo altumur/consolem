@@ -12,9 +12,10 @@ import { Icon } from "../../../ui/Icon";
 import { toast } from "../../../ui/toasts";
 import type { CameraLine } from "../archiveCameras";
 import { rowsOf } from "../recording";
+import { rulesQuery } from "../../../core/rules";
 import { rulePlace } from "../rulePlace";
 import { UnitLink } from "../UnitLink";
-import { rulesKey, type RecordingRule } from "../useRulesOf";
+import type { RecordingRule } from "../useRulesOf";
 import type { CameraTable } from "./useCameraTable";
 
 interface Props {
@@ -149,7 +150,7 @@ function Motion({ line: { unit, archiveId }, rules }: { line: CameraLine; rules:
     try {
       await patchUnit(unit.uid, { name: unit.name }, { autoRules: true }, ifMatch(unit.version));
       void client.invalidateQueries({ queryKey: unitKey(unit.uid) });
-      void client.invalidateQueries({ queryKey: rulesKey });
+      void client.invalidateQueries({ queryKey: rulesQuery.queryKey });
     } catch (e) {
       toast(problemText(e));
     }

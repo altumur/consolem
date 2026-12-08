@@ -4,6 +4,7 @@ import { useT } from "../core/i18n/I18n";
 import { isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
+import { pagePlace } from "../core/nav/rulesPage";
 import { useQueue } from "../core/ops/queue";
 import { unitNode } from "../core/units/queries";
 import { nodeStatus, type Fault } from "../tree/nodeStatus";
@@ -64,7 +65,11 @@ export function StatusNotes({ unit, tab }: { unit: Unit; tab: string }) {
         <div className="nt" role="status">
           {t("note.byRule")}{" "}
           {hasApp("rules") && (
-            <button type="button" className="lk lk-act" onClick={() => go({ app: "rules", node: disabledByRuleId })}>
+            <button
+              type="button"
+              className="lk lk-act"
+              onClick={() => go(pagePlace({ type: "rule", id: disabledByRuleId }))}
+            >
               {t("note.toRule")}
             </button>
           )}

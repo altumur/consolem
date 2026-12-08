@@ -31,6 +31,8 @@ export interface PlayerState {
   gateway: string;
   /** Тестовая картинка стенда */
   stub: boolean;
+  /** Живой поток: его показывают и другие кадры вкладки */
+  stream: MediaStream | null;
   /** Когда началось живое */
   liveSince: number | null;
 }
@@ -46,6 +48,7 @@ const START: PlayerState = {
   rate: 1,
   gateway: "",
   stub: false,
+  stream: null,
   liveSince: null,
 };
 export const isPlaying = ({ state }: PlayerState) => state !== "idle" && state !== "refused";
@@ -114,6 +117,7 @@ export class Player {
         onStream: (stream) => {
           if (video.srcObject === stream) return;
           video.srcObject = stream;
+          this.#set({ stream });
           video.playbackRate = 1;
           this.#play();
         },
@@ -209,7 +213,7 @@ export class Player {
       video.removeAttribute("src");
       video.load();
     }
-    this.#set({ piece: null, refusal: null, gateway: "", stub: false, liveSince: null });
+    this.#set({ piece: null, refusal: null, gateway: "", stub: false, stream: null, liveSince: null });
   }
   #play() {
     const video = this.#video;

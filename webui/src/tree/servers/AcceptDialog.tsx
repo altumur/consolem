@@ -7,12 +7,13 @@ import { toast } from "../../ui/toasts";
 import { fingerprintOf, useServerMove } from "./useServerMove";
 
 /** Принять серверы в домен. У коробок с отпечатком сначала спрашивает о нём: иначе примут чужую. */
-export function useAccept(domainId: string) {
+export function useAccept(domainId: string, onStart?: () => void) {
   const t = useT();
   const move = useServerMove();
   const domain = useNames([domainId]).get(domainId) ?? "";
   const [asked, setAsked] = useState<readonly Unit[] | null>(null);
   const run = async (servers: readonly Unit[]) => {
+    onStart?.();
     const { ok, reason } = await move(servers, domainId);
     const failed = servers.length - ok;
     if (servers.length === 1 && reason) toast(reason);

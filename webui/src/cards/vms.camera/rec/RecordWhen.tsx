@@ -1,6 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { createUnits, patchUnit } from "../../../core/api/gen/contract";
+import { createSchedule, createUnits, patchUnit } from "../../../core/api/gen/contract";
+import { pagePlace } from "../../../core/nav/rulesPage";
+import { rulesQuery } from "../../../core/rules";
+import { blankSchedule, schedulesQuery } from "../../../core/schedules";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { ifMatch } from "../../../core/api/request";
 import { useT } from "../../../core/i18n/I18n";
@@ -15,9 +18,9 @@ import { rulePlace } from "../../../form/storage/rulePlace";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { toast } from "../../../ui/toasts";
-import type { RecordMode } from "./recording";
+import { rowsOf, type RecordMode } from "./recording";
 import type { Recording } from "./useRecording";
-import { rulesKey, type RecordingRule } from "./useRecordingRules";
+import type { RecordingRule } from "./useRecordingRules";
 
 interface Props {
   recording: Recording;
@@ -49,8 +52,23 @@ function Gap({ children }: { children: ReactNode }) {
   );
 }
 
-function Schedule({ recording: { props, schedules, setProp }, editing }: { recording: Recording; editing: boolean }) {
+const NEW = "+new";
+function Schedule({ recording, editing }: { recording: Recording; editing: boolean }) {
+  const { unit, props, schedules, setProp } = recording;
   const t = useT();
+  const { can } = useSystem();
+  const go = useNav((s) => s.go);
+  const client = useQueryClient();
+  const problemText = useProblemText();
+  const create = async () => {
+    try {
+      const made = await createSchedule(blankSchedule(t("rec.schedule.newName", { name: unit.name }), new Date()));
+      await client.invalidateQueries({ queryKey: schedulesQuery.queryKey });
+      setProp("recordScheduleId", made.id);
+    } catch (e) {
+      toast(problemText(e));
+    }
+  };
   const id = props["recordScheduleId"];
   const picked = schedules.find((s) => s.id === id);
   return (
@@ -59,7 +77,13 @@ function Schedule({ recording: { props, schedules, setProp }, editing }: { recor
         <label>
           {t("rec.schedule")}{" "}
           {editing ? (
-            <select value={picked?.id ?? ""} onChange={(e) => setProp("recordScheduleId", e.target.value)}>
+            <select
+              value={picked?.id ?? ""}
+              onChange={(e) => {
+                if (e.target.value === NEW) void create();
+                else setProp("recordScheduleId", e.target.value);
+              }}
+            >
               {!picked && (
                 <option value="" disabled>
                   {t("rec.schedule.pick")}
@@ -70,11 +94,21 @@ function Schedule({ recording: { props, schedules, setProp }, editing }: { recor
                   {s.name}
                 </option>
               ))}
+              {can("createSchedule") && <option value={NEW}>{t("rules.sch.addShared")}</option>}
             </select>
           ) : (
             (picked?.name ?? "—")
           )}
         </label>
+        {picked && (
+          <button
+            type="button"
+            className="lk"
+            onClick={() => go(pagePlace({ type: "schedule", id: picked.id }), { link: true })}
+          >
+            {t("rec.schedule.open")}
+          </button>
+        )}
       </div>
       {!picked && <Gap>{t(id ? "rec.schedule.gone" : "rec.schedule.none")}</Gap>}
     </>
@@ -95,26 +129,30 @@ function Motion({ recording: { unit, props, detectors }, rules }: { recording: R
   const rule = rules.find((r) => r.motion)?.rule;
   const automatic = system.feature("autoRules");
   // Правило сервер заводит, когда применяют режим; режим уже применён, а правила нет — просят отдельно
-  const applied = JSON.stringify(unit.properties).includes('"recordMode":"motion"');
+  const applied = rowsOf(unit.properties, unit).some((r) => r.recordMode === "motion");
   const run = async (work: () => Promise<unknown>) => {
     setBusy(true);
     try {
       await work();
       void client.invalidateQueries({ queryKey: unitKey(unit.uid) });
-      void client.invalidateQueries({ queryKey: rulesKey });
+      void client.invalidateQueries({ queryKey: rulesQuery.queryKey });
     } catch (e) {
       toast(problemText(e));
     } finally {
       setBusy(false);
     }
   };
-  const detector = t("rec.motion.detector");
+  const addDetector = async () => {
+    // Отказ строки — не исключение запроса
+    const failed = await createDetector(system, unit, t("rec.motion.detector"));
+    if (failed) toast(problemText(failed));
+  };
   if (!used.length)
     return (
       <>
         <Gap>{t("rec.motion.noDetector")}</Gap>
         {system.can("createUnits") && (
-          <Button small primary busy={busy} onClick={() => void run(() => createDetector(system, unit, detector))}>
+          <Button small primary busy={busy} onClick={() => void run(addDetector)}>
             <Icon name="plus" /> {t("rec.motion.createDetector")}
           </Button>
         )}
@@ -195,6 +233,5 @@ async function createDetector(system: System, unit: Unit, name: string) {
       },
     ],
   });
-  // Отказ строки — не исключение запроса
-  if (failed[0]) toast(failed[0].code);
+  return failed[0];
 }

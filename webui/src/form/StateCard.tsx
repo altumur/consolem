@@ -16,7 +16,16 @@ export function StateCard({ unit, schema }: { unit: Unit; schema: FieldSchema })
     const field = schema.properties?.[key] ?? {};
     rows.push([key, text(field["x-label"]) || key, valueText(field, value)]);
   }
-  for (const { type, status, message } of conditions ?? []) rows.push([`c:${type}`, type, message ?? status]);
+  for (const { type, status, message } of conditions ?? []) {
+    // Всё применено — говорить не о чем
+    if (type === "Applied" && status === "true") continue;
+    const label = type === "Applied" ? t("card.applied") : type;
+    rows.push([
+      `c:${type}`,
+      label,
+      message ?? (status === "unknown" ? "—" : t(status === "true" ? "common.yes" : "common.no")),
+    ]);
+  }
   if (!rows.length) return null;
   return (
     <section className="card">

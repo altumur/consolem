@@ -10,7 +10,7 @@ import { useLists } from "./queries";
 import { isActive } from "./schedule/math";
 import { usesOf } from "./schedule/uses";
 import { useNow } from "./useNow";
-import { pageOption, type Page } from "./page";
+import { pageOption, type Page } from "../../core/nav/rulesPage";
 import { usePage } from "./view";
 
 interface RowProps {

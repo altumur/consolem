@@ -1,7 +1,8 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { getTreePaths, listRules } from "../../core/api/gen/contract";
+import { useQuery } from "@tanstack/react-query";
+import { getTreePaths } from "../../core/api/gen/contract";
 import type { Rule, Unit } from "../../core/api/gen/contract.schemas";
 import { useSystem } from "../../core/kinds/SystemProvider";
+import { rulesQuery } from "../../core/rules";
 import { recordAction, recordsMotion, type Places } from "./rules";
 
 export interface RecordingRule {
@@ -10,24 +11,17 @@ export interface RecordingRule {
   /** Пишет по движению: этого ждёт режим «По движению» */
   motion: boolean;
 }
-export const rulesKey = ["rules"];
 
 /** Все правила автоматизации. */
-export function useRules(version = ""): Rule[] {
+export function useRules(): Rule[] {
   const { can } = useSystem();
-  const rules = useQuery({
-    queryKey: [...rulesKey, version],
-    placeholderData: keepPreviousData,
-    enabled: can("listRules"),
-    staleTime: 30_000,
-    queryFn: () => listRules(),
-  });
-  return rules.data?.items ?? [];
+  const rules = useQuery({ ...rulesQuery, enabled: can("listRules"), staleTime: 30_000 });
+  return rules.data ?? [];
 }
 
-/** Правила, которые пишут камеру или забирают её записи. version — новую версию камеры сервер мог дополнить правилом. */
-export function useRulesOf(cameras: readonly Unit[], version = ""): (uid: string) => RecordingRule[] {
-  const rules = useRules(version);
+/** Правила, которые пишут камеру или забирают её записи. */
+export function useRulesOf(cameras: readonly Unit[]): (uid: string) => RecordingRule[] {
+  const rules = useRules();
   const above = useAbove(rules.length ? cameras.map((c) => c.uid) : []);
   const byUid = new Map(cameras.map((c) => [c.uid, c]));
   return (uid) => {
@@ -39,6 +33,11 @@ export function useRulesOf(cameras: readonly Unit[], version = ""): (uid: string
       return action ? [{ rule, action, motion: recordsMotion(rule, uid, places) }] : [];
     });
   };
+}
+
+/** Где объект: до правила доходит и папка, и всё над ней. */
+export function usePlaces(unit: Unit): Places {
+  return placesOf(unit, useAbove([unit.uid]).get(unit.uid) ?? []);
 }
 
 function placesOf(unit: Unit, above: readonly string[]): Places {

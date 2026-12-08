@@ -36,3 +36,7 @@ export function firesOn({ event, match, target }: RuleTrigger, own: DetectorEven
     target?.include.some((x) => "uid" in x && x.uid === camera) === true
   );
 }
+
+/** Событие камеры, которое бывает от детектора. */
+export const isDetectorEvent = (event: string, byKind: Events) =>
+  OWN.has(event) || event === "other" || Object.values(byKind).some((list) => list.includes(event));

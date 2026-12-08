@@ -28,7 +28,8 @@ export function useCameraAccess(unit: Unit) {
   const system = useSystem();
   const reference = useQuery(referenceQuery).data?.access;
   const read = useQuery({
-    queryKey: ["unit", unit.uid, "access", unit.folders?.join()],
+    // Первое слово — «access»: событие прав перечитает и эту вкладку
+    queryKey: ["access", "camera", unit.uid, unit.folders?.join()],
     staleTime: 0,
     queryFn: async () => {
       const [access, users, groups, paths] = await Promise.all([

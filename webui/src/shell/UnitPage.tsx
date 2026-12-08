@@ -10,16 +10,16 @@ import { useText } from "../core/i18n/useText";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
 import { unitQuery } from "../core/units/queries";
-import { AddDialog, canAddUnder } from "../form/AddDialog";
 import { SchemaCard, schemaTabs } from "../form/SchemaCard";
+import { asFields, entries } from "../form/schema";
 import { useChildList } from "../form/useChildren";
 import { useUnitSchema } from "../form/useUnitSchema";
 import { usePageInvalid } from "../subsystem/openPage";
 import { PageFailed } from "../subsystem/PageFailed";
 import { usePage } from "../subsystem/usePage";
+import { AddButton } from "../tree/AddButton";
 import { StarButton, UnitMenu } from "../tree/UnitMenu";
 import { Button } from "../ui/Button";
-import { Icon } from "../ui/Icon";
 import { Menu } from "../ui/Menu";
 import { CardError } from "./CardError";
 import { cardFor } from "./cardFor";
@@ -56,11 +56,13 @@ function UnitView({ unit }: { unit: Unit }) {
   const system = useSystem();
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
-  const [adding, setAdding] = useState(false);
   const schema = useUnitSchema(unit);
   const page = usePage(unit);
-  const all = useAllParams(page.open);
-  const card = all.on ? null : cardFor(system, unit, place.slice === "arch" ? STORAGE_CARDS : CARDS);
+  const ownCard = cardFor(system, unit, place.slice === "arch" ? STORAGE_CARDS : CARDS);
+  const all = useAllParams(
+    page.open || (ownCard !== null && entries(asFields(system.kinds.get(unit.kind)?.schema)).length > 0),
+  );
+  const card = all.on ? null : ownCard;
   const children = useChildList(card?.tabsByChildren ? unit.uid : null);
   const ownTabs = card
     ? card.tabs(unit, system, children).map(({ id, label }) => ({ id, label: t(label) }))
@@ -80,17 +82,7 @@ function UnitView({ unit }: { unit: Unit }) {
       <div className="hd">
         <div className="hd-act">
           <Crumbs unit={unit} />
-          {!card?.ownAdd && canAddUnder(system, unit.kind) && (
-            <Button
-              small
-              onClick={() => {
-                setAdding(true);
-              }}
-            >
-              <Icon name="plus" />
-              {t("card.add")}
-            </Button>
-          )}
+          {!card?.ownAdd && <AddButton unit={unit} />}
           {HeadActions && <HeadActions unit={unit} />}
           <UnitMenu unit={unit} extra={all.menu} />
           <StarButton unit={unit} />
@@ -133,17 +125,6 @@ function UnitView({ unit }: { unit: Unit }) {
         )}
       </div>
       <CardFoot uid={unit.uid} />
-      {adding && (
-        <AddDialog
-          parent={unit}
-          onClose={() => {
-            setAdding(false);
-          }}
-          onCreated={({ uid }) => {
-            go({ ...place, app: "hw", node: uid, tab: "gen" }, { link: true });
-          }}
-        />
-      )}
     </>
   );
 }

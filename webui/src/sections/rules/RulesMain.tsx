@@ -9,7 +9,7 @@ import { useLists } from "./queries";
 import { RulePage } from "./RulePage";
 import { DaysPage } from "./schedule/DaysPage";
 import { SchedulePage } from "./schedule/SchedulePage";
-import { pageOption, type Page } from "./page";
+import { pageOption, type Page } from "../../core/nav/rulesPage";
 import { usePage } from "./view";
 
 /** Содержимое раздела «Автоматизация». */
@@ -49,7 +49,9 @@ function PageBody({ page }: { page: Page }) {
     }
     case "new": {
       const source = rules.find((r) => r.id === page.from);
-      return <NewRulePage start={page.start} template={page.from} copy={source && contentOf(source)} />;
+      return (
+        <NewRulePage start={page.start} template={page.from} copy={source && contentOf(source)} unit={page.unit} />
+      );
     }
     case "schedule": {
       const schedule = schedules.find((s) => s.id === page.id);

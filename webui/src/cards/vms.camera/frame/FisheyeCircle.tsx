@@ -7,6 +7,8 @@ import { useSystem } from "../../../core/kinds/SystemProvider";
 import type { FieldSchema } from "../../../form/schema";
 import { Button } from "../../../ui/Button";
 import { toast } from "../../../ui/toasts";
+import type { Player } from "../../../core/video/player";
+import { useFrameVideo } from "./useFrameVideo";
 import { FrameStage } from "../../../form/frame/FrameStage";
 import { arrowStep, clamp, distance, HEIGHT, WIDTH, type Point } from "../../../form/frame/geometry";
 
@@ -23,7 +25,13 @@ const INSCRIBED = { x: 0.5, y: 0.5, r: clamp(HEIGHT / WIDTH / 2) };
 const isCircle = (v: unknown): v is Circle => typeof v === "object" && v !== null && "streamId" in v;
 
 /** Круг объектива «рыбий глаз»: виден, когда панорама включена, а «Вписать в кадр» — нет. */
-export function FisheyeCircle({ unit, schema, streams }: { unit: Unit; schema: FieldSchema; streams: Unit[] }) {
+interface Props {
+  unit: Unit;
+  schema: FieldSchema;
+  streams: Unit[];
+  player: Player;
+}
+export function FisheyeCircle({ unit, schema, streams, player }: Props) {
   const t = useT();
   const draft = useDrafts((s) => s.drafts[unit.uid]);
   const on = (name: string) =>
@@ -33,14 +41,15 @@ export function FisheyeCircle({ unit, schema, streams }: { unit: Unit; schema: F
   return (
     <div className="fc">
       <div className="fc-h">{t("cam.circle")}</div>
-      <CircleEditor unit={unit} streams={streams} max={maxItems(schema.properties["fisheyeCircles"])} />
+      <CircleEditor unit={unit} streams={streams} player={player} max={maxItems(schema.properties["fisheyeCircles"])} />
     </div>
   );
 }
 const maxItems = (p: FieldSchema & { maxItems?: number }) => p.maxItems ?? 8;
 
-function CircleEditor({ unit, streams, max }: { unit: Unit; streams: Unit[]; max: number }) {
+function CircleEditor({ unit, streams, player, max }: Omit<Props, "schema"> & { max: number }) {
   const t = useT();
+  const { video, tools, caption } = useFrameVideo(player);
   const { can } = useSystem();
   const value = useDrafts((s) => shown(unit, s.drafts[unit.uid], PATH));
   const [picked, setPicked] = useState<string | null>(null);
@@ -91,6 +100,7 @@ function CircleEditor({ unit, streams, max }: { unit: Unit; streams: Unit[]; max
           </label>
         )}
         <span className="dw-lay">
+          {tools}
           <Button
             small
             disabled={!own || !canEdit}
@@ -101,6 +111,7 @@ function CircleEditor({ unit, streams, max }: { unit: Unit; streams: Unit[]; max
         </span>
       </div>
       <FrameStage
+        behind={video}
         label={t("cam.circle.frame")}
         className="fc-stage"
         {...(canEdit && {
@@ -114,6 +125,7 @@ function CircleEditor({ unit, streams, max }: { unit: Unit; streams: Unit[]; max
         <path className="fc-x" d={`M${cx - 1.5} ${cy}h3M${cx} ${cy - 1.5}v3`} />
         <circle className="fc-hd" data-hit="edge" cx={cx + r} cy={cy} r="1.7" />
       </FrameStage>
+      {caption}
       <div className="fc-nums">
         {(["x", "y", "r"] as const).map((name) => (
           <label key={name}>
