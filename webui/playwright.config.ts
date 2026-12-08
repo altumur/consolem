@@ -11,7 +11,8 @@ export default defineConfig<Options>({
   workers: 3,
   timeout: 30_000,
   forbidOnly: !!process.env["CI"],
-  reporter: "list",
+  // На GitHub упавшее видно аннотациями: журнал без входа не открыть
+  reporter: process.env["CI"] ? [["list"], ["github"]] : "list",
   use: { trace: "retain-on-failure", actionTimeout: 5_000 },
   projects: [
     // Старый интерфейс проверяем только в Chromium
