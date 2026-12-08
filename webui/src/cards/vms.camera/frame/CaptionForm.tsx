@@ -119,8 +119,8 @@ export function CaptionForm({ unit, of, fields, locked, onChange }: Props) {
               ))}
           </div>
           <div className="sf-wide">
-            <span className="sub">{t("cam.text.color")}</span>
-            <div className="ot-cs" role="radiogroup" aria-label={t("cam.text.color")}>
+            <label id={`${id}color`}>{t("cam.text.color")}</label>
+            <div className="ot-cs" role="radiogroup" aria-labelledby={`${id}color`}>
               {COLORS.map(([color, name]) => (
                 <button
                   key={color}
@@ -134,8 +134,16 @@ export function CaptionForm({ unit, of, fields, locked, onChange }: Props) {
                   onClick={() => onChange({ color })}
                 />
               ))}
-              <label className={COLORS.some(([c]) => c === of.color) ? "ot-more" : "ot-more on"}>
-                <input type="color" value={of.color} onChange={(e) => onChange({ color: e.target.value })} />
+              <label
+                className={COLORS.some(([c]) => c === of.color) ? "ot-more" : "ot-more on"}
+                title={t("cam.text.otherHint")}
+              >
+                <input
+                  type="color"
+                  aria-label={t("cam.text.otherColor")}
+                  value={of.color}
+                  onChange={(e) => onChange({ color: e.target.value })}
+                />
                 {t("cam.text.other")}
               </label>
             </div>
@@ -157,7 +165,9 @@ export function CaptionForm({ unit, of, fields, locked, onChange }: Props) {
                   onChange={(e) => onChange({ outlineW: Number(e.target.value) })}
                 >
                   {[1, 2, 3, 4].map((w) => (
-                    <option key={w}>{w}</option>
+                    <option key={w} value={w}>
+                      {t("cam.text.pt", { n: w })}
+                    </option>
                   ))}
                 </select>
               </>

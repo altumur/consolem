@@ -16,8 +16,9 @@ import { CopyPlan } from "./CopyPlan";
 import { CopyDetectors, CopyWhat } from "./CopyWhat";
 import { Recipients } from "./Recipients";
 
-/** Кнопка в шапке камеры. */
-export function CopyButton({ unit }: { unit: Unit }) {
+const NONE: readonly Group[] = [];
+/** Кнопка в шапке камеры. groups — что отмечено сразу. */
+export function CopyButton({ unit, groups = NONE }: { unit: Unit; groups?: readonly Group[] }) {
   const t = useT();
   const { can } = useSystem();
   const [open, setOpen] = useState(false);
@@ -27,17 +28,22 @@ export function CopyButton({ unit }: { unit: Unit }) {
       <Button small title={t("copy.hint")} onClick={() => setOpen(true)}>
         {t("copy.open")}…
       </Button>
-      {open && <CopyDialog source={unit} onClose={() => setOpen(false)} />}
+      {open && <CopyDialog source={unit} first={groups} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
+interface DialogProps {
+  source: Unit;
+  first: readonly Group[];
+  onClose: () => void;
+}
 /** «Применить к другим»: настроил одну камеру — повторил на остальных. */
-function CopyDialog({ source, onClose }: { source: Unit; onClose: () => void }) {
+function CopyDialog({ source, first, onClose }: DialogProps) {
   const t = useT();
   const system = useSystem();
   const problemText = useProblemText();
-  const [groups, setGroups] = useState<ReadonlySet<Group>>(new Set());
+  const [groups, setGroups] = useState<ReadonlySet<Group>>(new Set(first));
   const [detectors, setDetectors] = useState<Unit[]>([]);
   const [picked, setPicked] = useState<ReadonlyMap<string, Unit>>(new Map());
   const [busy, setBusy] = useState(false);

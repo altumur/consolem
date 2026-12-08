@@ -25,6 +25,8 @@ export interface FieldProps {
   resets?: string | undefined;
   /** Подпись вместо подписи схемы */
   label?: string | undefined;
+  /** С описанием из схемы */
+  described?: boolean | undefined;
   self?: { uid: string; domainId: string | null } | null;
 }
 

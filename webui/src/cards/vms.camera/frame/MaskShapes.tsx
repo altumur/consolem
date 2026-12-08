@@ -13,10 +13,17 @@ const MOSAIC = [
 ] as const;
 
 /** Области маски на кадре. */
-export function MaskShapes({ mask, view, maxPoints }: { mask: Areas; view: boolean; maxPoints: number }) {
+interface Props {
+  mask: Areas;
+  view: boolean;
+  /** Чёрная заливка вместо мозаики */
+  black: boolean;
+  maxPoints: number;
+}
+export function MaskShapes({ mask, view, black, maxPoints }: Props) {
   const t = useT();
   const mosaic = useId();
-  const fill = `url(#${mosaic})`;
+  const fill = black ? "#000" : `url(#${mosaic})`;
   const { areas, area: chosen, point, tool, started, cursor } = mask;
   const path = cursor ? [...started, cursor] : started;
   const [from] = started;
@@ -56,7 +63,9 @@ export function MaskShapes({ mask, view, maxPoints }: { mask: Areas; view: boole
                   cy={p[1] * HEIGHT}
                   r="1.7"
                   style={{ ["--c" as string]: MASK_COLOR }}
-                />
+                >
+                  <title>{t("cam.mask.pointHint", { n: j + 1 })}</title>
+                </circle>
               ))}
           </g>
         );
@@ -91,12 +100,14 @@ export function MaskShapes({ mask, view, maxPoints }: { mask: Areas; view: boole
 
 /** «+» на сторонах выбранной области. */
 function SidePoints({ area, index }: { area: readonly Point[]; index: number }) {
+  const t = useT();
   return area.map((p, i) => {
     const next = area[(i + 1) % area.length] ?? p;
     const x = ((p[0] + next[0]) / 2) * WIDTH;
     const y = ((p[1] + next[1]) / 2) * HEIGHT;
     return (
       <g key={i} className="dw-mid" style={{ ["--c" as string]: MASK_COLOR }}>
+        <title>{t("cam.mask.addPoint")}</title>
         <circle data-hit={`${index}+${i}`} cx={x} cy={y} r="1.3" />
         <path d={`M${x - 0.75} ${y}h1.5M${x} ${y - 0.75}v1.5`} pointerEvents="none" />
       </g>

@@ -30,8 +30,10 @@ export function UnitField({
   schema,
   locked,
   label,
+  described,
 }: {
   label?: string | undefined;
+  described?: boolean | undefined;
   unit: Unit;
   parent: FieldSchema;
   path: Path;
@@ -65,6 +67,7 @@ export function UnitField({
     <Field
       name={name}
       label={label}
+      described={described}
       schema={schema}
       value={value === undefined && byDefault ? schema.default : value}
       readOnly={locked || isReadOnly(schema) || (unit.writable !== undefined && !unit.writable.includes(top))}

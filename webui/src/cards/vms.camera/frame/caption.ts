@@ -45,7 +45,10 @@ export function look(caption: Caption, fields: Record<string, FieldSchema> = {})
     style: text("style", "normal"),
     underline: get("underline") === true,
     strikeout: get("strikeout") === true,
-    height: typeof size === "number" && caption["height"] === undefined ? size / POINTS : number("height", 0.1),
+    height:
+      typeof size === "number" && caption["height"] === undefined
+        ? Math.round((size / POINTS) * 1000) / 1000
+        : number("height", 0.1),
     color: text("color", "#ffffff"),
     outline: get("outline") === true,
     outlineColor: text("outlineColor", "#000000"),
@@ -57,11 +60,18 @@ export function look(caption: Caption, fields: Record<string, FieldSchema> = {})
 }
 
 /** Окно надписи в единицах кадра: ширина — оценка по средней ширине буквы. */
-export function box({ text, pos, style, height }: Look) {
+const LETTER: Readonly<Record<string, number>> = {
+  Arial: 0.55,
+  "Segoe UI": 0.54,
+  Verdana: 0.63,
+  "Courier New": 0.6,
+  Consolas: 0.55,
+};
+export function box({ text, pos, font, style, height }: Look) {
   const size = (height * HEIGHT) / 1.3;
   const pad = size * 0.25;
   const bold = style.startsWith("bold") ? 1.07 : 1;
-  const w = Math.max(1, text.length) * size * 0.55 * bold + pad * 2;
+  const w = Math.max(1, text.length) * size * (LETTER[font] ?? 0.56) * bold + pad * 2;
   return { x: pos[0] * WIDTH, y: pos[1] * HEIGHT, w, h: size * 1.3, size, pad };
 }
 export function fits(of: Look): boolean {

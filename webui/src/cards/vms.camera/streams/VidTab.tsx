@@ -1,9 +1,11 @@
+import { useState } from "react";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { shown } from "../../../core/draft/draft";
 import { useDrafts } from "../../../core/draft/drafts";
 import { useT } from "../../../core/i18n/I18n";
 import { useNav } from "../../../core/nav/nav";
 import { EditSections, type EditSection } from "../../../form/EditSections";
+import type { Areas } from "../../../form/frame/areas";
 import type { FieldSchema } from "../../../form/schema";
 import { useSchemaSections } from "../../../form/schemaSections";
 import { UnitBadge } from "../../../form/UnitBadge";
@@ -13,6 +15,7 @@ import { CaptionEditor, captionsOf } from "../frame/CaptionEditor";
 import { FisheyeCircle } from "../frame/FisheyeCircle";
 import { LiveFrame, useTabPlayer } from "../frame/LiveFrame";
 import { MaskEditor, maskAreas } from "../frame/MaskEditor";
+import { useMaskLook } from "../frame/useMaskLook";
 import { ModeLine } from "../ModeLine";
 import { useCameraParts } from "../useChildren";
 import { withAfter } from "../withAfter";
@@ -24,6 +27,15 @@ interface Props {
   schema: FieldSchema;
 }
 const NONE: Unit[] = [];
+/** Коротко о разделе — и в заголовке, и в оглавлении. */
+const summed = (sum: string) => ({
+  sum,
+  mark: (
+    <span className="sub" style={{ fontWeight: 400 }}>
+      {sum}
+    </span>
+  ),
+});
 
 /** Вкладка «Видео»: потоки, изображение, маска и надписи. */
 export function VidTab({ unit, schema }: Props) {
@@ -34,6 +46,8 @@ export function VidTab({ unit, schema }: Props) {
   const parts = useCameraParts(unit.uid);
   const streams = parts?.streams ?? NONE;
   const streamsSection = useStreamsSection(unit, streams);
+  const [mask, setMask] = useState<Areas | null>(null);
+  const look = useMaskLook(unit).look;
   const player = useTabPlayer(unit.uid);
   const driver = useSchemaSections(unit, schema, "tab.camera.vid").map((s): EditSection =>
     s.id === "group.camera.panorama"
@@ -62,6 +76,7 @@ export function VidTab({ unit, schema }: Props) {
       </div>
     ),
   };
+  const areas = (mask?.areas ?? maskAreas(shown(unit, draft, ["properties", "privacyMasks"]))).length;
   const items: EditSection[] = [];
   if (unit.properties["ptz"] === true)
     items.push({
@@ -87,14 +102,14 @@ export function VidTab({ unit, schema }: Props) {
     items.push({
       id: "mask",
       title: t("cam.mask"),
-      sum: t("cam.mask.sum", { n: maskAreas(shown(unit, draft, ["properties", "privacyMasks"])).length }),
-      body: <MaskEditor unit={unit} schema={schema} player={player} />,
+      ...summed(t("cam.mask.sum", { n: areas, look: t(`cam.mask.look.${look}`) })),
+      body: <MaskEditor unit={unit} schema={schema} player={player} edited={mask} onEdit={setMask} />,
     });
   if (schema.properties?.["overlayTexts"])
     items.push({
       id: "text",
       title: t("cam.text"),
-      sum: t("cam.text.sum", { n: captionsOf(shown(unit, draft, ["properties", "overlayTexts"])).length }),
+      ...summed(t("cam.text.sum", { n: captionsOf(shown(unit, draft, ["properties", "overlayTexts"])).length })),
       body: <CaptionEditor unit={unit} schema={schema} player={player} />,
     });
   return (

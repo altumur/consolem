@@ -92,6 +92,7 @@ export function FieldsBody({
   locked = false,
   labels,
   plain = false,
+  described = false,
   top,
 }: {
   unit: Unit;
@@ -103,6 +104,8 @@ export function FieldsBody({
   labels?: Readonly<Record<string, string>> | undefined;
   /** Обычная сетка полей, без строк-переключателей */
   plain?: boolean;
+  /** С описаниями из схемы */
+  described?: boolean;
   /** Отступ полей сверху */
   top?: number;
 }) {
@@ -134,6 +137,7 @@ export function FieldsBody({
         schema={p}
         locked={locked}
         label={labels?.[name]}
+        described={described}
       />
     );
   // Переключатели подряд — столбиком: стоят на одной вертикали

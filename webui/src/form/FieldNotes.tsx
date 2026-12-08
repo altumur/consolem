@@ -1,7 +1,7 @@
 import { useT } from "../core/i18n/I18n";
 import { type FieldProps } from "./Field";
 
-export function Notes({ schema, error, inherited, resets }: FieldProps) {
+export function Notes({ schema, error, inherited, resets, described }: FieldProps) {
   const t = useT();
   const notes = [
     error !== undefined && (
@@ -13,6 +13,10 @@ export function Notes({ schema, error, inherited, resets }: FieldProps) {
     resets !== undefined && <span key="resets">{t("field.resets", { name: resets })}</span>,
     schema["x-ui-advanced"] && <span key="advanced">{t("field.advanced")}</span>,
   ].filter(Boolean);
-  if (!notes.length) return null;
-  return <small className="sub">{notes.flatMap((n, i) => (i ? [" · ", n] : [n]))}</small>;
+  return (
+    <>
+      {notes.length > 0 && <small className="sub">{notes.flatMap((n, i) => (i ? [" · ", n] : [n]))}</small>}
+      {described && schema.description && <small className="sub cs-hint">{schema.description}</small>}
+    </>
+  );
 }

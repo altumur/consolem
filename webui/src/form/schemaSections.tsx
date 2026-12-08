@@ -54,6 +54,7 @@ export function useSchemaSections(unit: Unit, schema: FieldSchema, tabKey: strin
               schema={schema}
               fields={editing ? fields : fields.filter((f) => f !== main)}
               editing={editing}
+              described
             />
           )}
         </>

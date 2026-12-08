@@ -23,6 +23,7 @@ export function streamDefaults(camera: Unit, main: boolean, own: Get): Readonly<
     quality: 5,
     gopFrames: 2 * (Number(fps) || (main ? 25 : 12)),
     enabled: true,
+    ...(main && { resOptions: camera.properties["resOptions"] }),
     liveUse: true,
   };
 }

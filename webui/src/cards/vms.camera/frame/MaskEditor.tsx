@@ -15,6 +15,7 @@ import { FrameStage } from "../../../form/frame/FrameStage";
 import type { Point } from "../../../form/frame/geometry";
 import type { Player } from "../../../core/video/player";
 import { MASK_COLOR, MaskShapes } from "./MaskShapes";
+import { useMaskLook } from "./useMaskLook";
 import { useFrameVideo } from "./useFrameVideo";
 import {
   clearAreas,
@@ -45,13 +46,21 @@ export function maskAreas(value: unknown): Point[][] {
 }
 
 /** Маска приватности: области на кадре. Правка — в черновик по «Добавить в план». */
-export function MaskEditor({ unit, schema, player }: { unit: Unit; schema: FieldSchema; player: Player }) {
+interface Props {
+  unit: Unit;
+  schema: FieldSchema;
+  player: Player;
+  /** Правка, которой ещё нет в плане */
+  edited: Areas | null;
+  onEdit: (next: Areas | null) => void;
+}
+export function MaskEditor({ unit, schema, player, edited, onEdit }: Props) {
   const t = useT();
-  const { video, tools, caption } = useFrameVideo(player);
+  const { video, modes, caption, take, offline } = useFrameVideo(player, unit);
+  const { look } = useMaskLook(unit);
   const { can } = useSystem();
   const draft = useDrafts((s) => s.drafts[unit.uid]);
   const saved = maskAreas(shown(unit, draft, PATH));
-  const [edited, setEdited] = useState<Areas | null>(null);
   const [view, setView] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
   const field = schema.properties?.["privacyMasks"] as (FieldSchema & Sized) | undefined;
@@ -62,7 +71,7 @@ export function MaskEditor({ unit, schema, player }: { unit: Unit; schema: Field
   const set = (next: Areas) => {
     if (next === mask) return;
     if (next.refusal) toast(t(REFUSAL[next.refusal], limits));
-    setEdited({ ...next, refusal: null });
+    onEdit({ ...next, refusal: null });
   };
   const pick = (next: Areas) => {
     setView(false);
@@ -71,7 +80,7 @@ export function MaskEditor({ unit, schema, player }: { unit: Unit; schema: Field
   };
   const add = () => {
     editUnit(unit, PATH, mask.areas.length ? mask.areas.map((points) => ({ points })) : saved.length ? [] : undefined);
-    setEdited(null);
+    onEdit(null);
     toast(t("cam.mask.added", { n: mask.areas.length }));
   };
   return (
@@ -95,8 +104,8 @@ export function MaskEditor({ unit, schema, player }: { unit: Unit; schema: Field
               ))}
             </>
           )}
+          {modes}
           <span className="dw-lay">
-            {tools}
             <Button
               small
               className={view ? "on" : ""}
@@ -104,10 +113,10 @@ export function MaskEditor({ unit, schema, player }: { unit: Unit; schema: Field
               title={t("cam.mask.viewHint")}
               onClick={() => {
                 setView(!view);
-                setEdited((m) => m && openAreas(m.areas));
+                onEdit(edited && openAreas(edited.areas));
               }}
             >
-              <Icon name="eye" />
+              <Icon name={view ? "eye-off" : "eye"} />
               {t("cam.frame.asOperator")}
             </Button>
           </span>
@@ -115,6 +124,7 @@ export function MaskEditor({ unit, schema, player }: { unit: Unit; schema: Field
         <FrameStage
           ref={stage}
           behind={video}
+          over={<span className="pm-frame-t">{caption}</span>}
           label={t("cam.mask.frame")}
           className={mask.tool ? "pm-stage draw" : "pm-stage"}
           {...(canEdit &&
@@ -131,11 +141,12 @@ export function MaskEditor({ unit, schema, player }: { unit: Unit; schema: Field
               },
             })}
         >
-          <MaskShapes mask={mask} view={view} maxPoints={limits.points} />
+          <MaskShapes black={look === "black"} mask={mask} view={view} maxPoints={limits.points} />
         </FrameStage>
+        {offline && <p className="sub pm-off">{t("cam.mask.offline")}</p>}
         <div className="pm-under">
-          {caption}
           <p className="sub dw-hint">{t(hintOf(mask, view))}</p>
+          {take(t("cam.frame.take"), t("cam.mask.takeHint"))}
         </div>
       </div>
       <div className="pm-right">
@@ -167,6 +178,7 @@ export function MaskEditor({ unit, schema, player }: { unit: Unit; schema: Field
                   <Button
                     small
                     className="pm-del"
+                    title={t("cam.mask.removeHint")}
                     aria-label={t("cam.mask.remove", { name })}
                     onClick={() => set(removeArea(mask, i))}
                   >
@@ -178,13 +190,13 @@ export function MaskEditor({ unit, schema, player }: { unit: Unit; schema: Field
           })}
           {!mask.areas.length && <p className="sub pm-empty">{t("cam.mask.empty")}</p>}
         </div>
-        <WhoSees />
+        <WhoSees unit={unit} />
         {canEdit && (
           <div className="pm-acts">
             <Button primary disabled={!dirty} onClick={add}>
               {t("sections.toPlan")}
             </Button>
-            <Button disabled={!dirty} onClick={() => setEdited(null)}>
+            <Button disabled={!dirty} onClick={() => onEdit(null)}>
               {t("cam.frame.undo")}
             </Button>
           </div>
@@ -206,8 +218,9 @@ function hintOf({ tool, started, point, area, areas }: Areas, view: boolean): Me
   return areas.length ? "cam.mask.hint.any" : "cam.mask.hint.none";
 }
 
-function WhoSees() {
+function WhoSees({ unit }: { unit: Unit }) {
   const t = useT();
+  const { domain, look } = useMaskLook(unit);
   const { apps } = useSystem();
   const go = useNav((s) => s.go);
   return (
@@ -217,7 +230,8 @@ function WhoSees() {
         <li>{t("cam.mask.where")}</li>
         <li>{t("cam.mask.whoSees")}</li>
         <li>
-          {t("cam.mask.look")}{" "}
+          {t("cam.mask.look", { domain: domain ? ` «${domain.name}»` : "" })} <b>{t(`cam.mask.look.${look}`)}</b>
+          {". "}
           {apps.some((a) => a.id === "sys") && (
             <button type="button" className="lk" onClick={() => go({ app: "sys", option: "sec.mask" }, { link: true })}>
               {t("cam.mask.openOption")}
