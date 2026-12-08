@@ -72,3 +72,11 @@ test("крестик в поиске оставляет найденный об�
   await expect(row).toHaveAttribute("aria-selected", "true");
   await expect(row).toBeInViewport();
 });
+
+test("поиск находит и то, что спрятал отбор по состоянию", async ({ page, openApp }) => {
+  await openApp();
+  await page.getByRole("button", { name: "Все статусы" }).click();
+  await page.getByRole("menuitemradio", { name: "Нет сигнала" }).click();
+  await page.getByRole("combobox", { name: "Поиск" }).fill("офис ангара");
+  await expect(page.getByRole("option", { name: /Офис ангара/ }).first()).toBeVisible();
+});

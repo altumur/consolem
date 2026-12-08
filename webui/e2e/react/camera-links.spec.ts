@@ -57,7 +57,7 @@ test("камера, «Просмотр»: добавить к правилу и 
 test("камера: новое правило — черновик, где камера уже стоит", async ({ page, openApp }) => {
   await openApp(`#node=${CAMERA}&tab=view`);
   await page.getByRole("button", { name: "Создать правило" }).click();
-  const dialog = page.getByRole("main");
+  const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("Как запускается");
   await dialog.getByRole("button", { name: "Далее" }).click();
   await dialog.getByRole("button", { name: "Создать правило" }).click();

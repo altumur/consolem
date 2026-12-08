@@ -126,6 +126,24 @@ test("Г-02: объект занят чужой операцией — отка�
   await expect(page.getByLabel("Заголовок")).toHaveValue("Занято");
 });
 
+test("сервер не принял операцию: отказ остаётся в плане, правка на месте", async ({ page, openApp }) => {
+  await openApp("#node=30000013-0000-4000-8000-000000000000&tab=gen");
+  await page.route(/\/operations(\?|$)/, (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: "application/problem+json",
+      body: '{"code":"INTERNAL","message":"сбой"}',
+    }),
+  );
+  await page.getByRole("button", { name: "Изменить" }).first().click();
+  await page.getByRole("main").getByLabel("Имя", { exact: true }).fill("Новое имя");
+  await page.getByRole("button", { name: /^Показать план/ }).click();
+  const plan = page.getByRole("dialog");
+  await plan.getByRole("button", { name: /^Применить/ }).click();
+  await expect(plan.getByRole("alert")).toBeVisible();
+  await expect(plan.getByText("Новое имя")).toBeVisible();
+});
+
 test("О-06: чего система не умеет, того нет на экране", async ({ page, openApp }) => {
   await openApp("", "one-domain");
   await expect(page.getByRole("treeitem").first()).toBeVisible();

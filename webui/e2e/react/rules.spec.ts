@@ -513,3 +513,19 @@ test("действие: сменить вид — устройства оста�
   await expect(page.getByText("Правило применено")).toBeVisible();
   expect((await ruleOf(stand.url, "Охрана входа ночью"))?.steps[0]?.target?.include).toEqual(was);
 });
+
+test("«Выключить» не стирает «Только журнал», «Отменить» убирает версию", async ({ page, openApp, stand }) => {
+  const name = "Проверка сирены по понедельникам";
+  await openApp();
+  await openRules(page);
+  const rule = () => ruleOf(stand.url, name);
+  const id = (await rule())?.id ?? "";
+  const versions = async () => (await read<{ items: unknown[] }>(`${stand.url}/rules/${id}/versions`)).items.length;
+  const before = await versions();
+  await row(page, name).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Выключить", exact: true }).click();
+  await expect.poll(rule).toMatchObject({ enabled: false, logOnly: true });
+  await page.getByRole("button", { name: "Отменить" }).last().click();
+  await expect.poll(rule).toMatchObject({ enabled: true, logOnly: true });
+  expect(await versions()).toBe(before);
+});

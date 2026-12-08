@@ -4,7 +4,7 @@ import { useSystem } from "../../../core/kinds/SystemProvider";
 import type { CopyGroup } from "./CopyWindow";
 import { useFolderNames } from "./useOwners";
 import { asFields } from "../../../form/schema";
-import { captionsOf } from "../frame/CaptionEditor";
+import { captionsOf, look } from "../frame/caption";
 import { isRecordMode } from "../rec/recording";
 import { GROUPS, type Group } from "./copy";
 
@@ -24,7 +24,7 @@ export function useCopyGroups(source: Unit, archive: Unit | undefined, server: s
   const known = asFields(kinds.get(source.kind)?.schema).properties ?? {};
   const { recordMode, preRecordSec, res, fps, overlayTexts, enabled, login } = source.properties;
   const folders = source.folders ?? [];
-  const texts = captionsOf(overlayTexts).map((x) => `«${x.text}»`);
+  const texts = captionsOf(overlayTexts).map((x) => `«${look(x).text}»`);
   const size = [res, fps !== undefined && t("copy.fps", { n: Number(fps) })].filter(Boolean).join(" · ");
   const about: Record<Group, Omit<CopyGroup, "id" | "label">> = {
     archive: {
