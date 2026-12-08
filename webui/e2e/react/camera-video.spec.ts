@@ -141,10 +141,8 @@ test("маска приватности: нарисованное ждёт и п
   const n = await rows.count();
   await mask.getByRole("button", { name: "Прямоугольник" }).click();
   const frame = mask.getByRole("application");
-  await frame.scrollIntoViewIfNeeded();
-  const box = await frame.boundingBox();
-  if (!box) throw new Error("кадра нет");
-  for (const k of [0.2, 0.6]) await page.mouse.click(box.x + box.width * k, box.y + box.height * k);
+  // Щелчок ждёт, пока кадр встанет на место
+  for (const at of [80, 200]) await frame.click({ position: { x: at, y: at } });
   await expect(rows).toHaveCount(n + 1);
   await page.getByRole("button", { name: "Архив", exact: true }).first().click();
   await expect(mask).toHaveCount(0);
