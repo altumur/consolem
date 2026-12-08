@@ -6,7 +6,7 @@ import { contentOf } from "../core/ruleContent";
 import type { Plan } from "./chat";
 import { useRuleParts } from "./ruleParts";
 import { ruleAfter, scheduleOf } from "./rulesPlan";
-import { ruleQuery, useEditName, useToday } from "./useRulesPlan";
+import { plannedRuleQuery, useEditName, useToday } from "./useRulesPlan";
 
 /** План правил: показывает сами записи, а не пересказ модели. */
 export function RulesEntry({ plan, rules }: { plan: Plan; rules: readonly AssistRuleEdit[] }) {
@@ -30,7 +30,7 @@ export function RulesEntry({ plan, rules }: { plan: Plan; rules: readonly Assist
         ) : edit.op === "create" ? (
           <NewRule key={i} edit={edit} schedules={schedules} />
         ) : (
-          <EditedRule key={i} edit={edit} id={edit.id} schedules={schedules} />
+          <EditedRule key={i} planId={plan.id} edit={edit} id={edit.id} schedules={schedules} />
         ),
       )}
     </div>
@@ -54,12 +54,12 @@ function NewRule({ edit, schedules }: Props) {
     </div>
   );
 }
-function EditedRule({ edit, id, schedules }: Props & { id: string }) {
+function EditedRule({ planId, edit, id, schedules }: Props & { planId: string; id: string }) {
   const t = useT();
   const problemText = useProblemText();
   const { Rule } = useRuleParts();
   const nameOf = useEditName();
-  const { data: rule, error } = useQuery(ruleQuery(id));
+  const { data: rule, error } = useQuery(plannedRuleQuery(planId, id));
   return (
     <div>
       <div className="asst-dev">{nameOf(edit, rule?.name)}</div>

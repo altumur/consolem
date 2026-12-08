@@ -104,7 +104,7 @@ export const deleteUsers =
     withoutGone({ ...s, users: s.users.filter((u) => !ids.includes(u.id)) });
 
 /** Кого удалит вместе с собой группа каталога: завела синхронизация, ролей и других групп нет, ни разу не входил. */
-export const diesWith = (s: AccessState, groupId: string, myId: string) =>
+const diesWith = (s: AccessState, groupId: string, myId: string) =>
   s.users.filter(
     (u) =>
       u.syncedGroupId === groupId &&
@@ -124,7 +124,7 @@ export const deleteGroup =
     });
   };
 
-export interface NewGroup {
+interface NewGroup {
   name: string;
   comment?: string;
   roleIds?: string[];

@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from "react";
+import { useTypeText } from "../../form/detectors/useTypeText";
+import { modelOf } from "../../core/units/modelOf";
 import { useT } from "../../core/i18n/I18n";
 import { useProblemText } from "../../core/i18n/useProblemText";
 import { isOf } from "../../core/kinds/abilities";
@@ -13,10 +15,7 @@ import { matches } from "../../ui/pages";
 import { SearchBox } from "../../ui/SearchBox";
 import { DetectorTable, type TableRow } from "./DetectorTable";
 import { stateOf, zoneOf, type DetectorRow, type DetectorState, type Scope, type ZoneWord } from "./rows";
-import { useDetectors, useTypeText } from "./useDetectors";
-
-const modelOf = ({ owner }: DetectorRow) =>
-  [owner?.properties["vendor"], owner?.properties["model"]].filter((x) => typeof x === "string" && x).join(" ");
+import { useDetectors } from "./useDetectors";
 
 /** Срез «Детекторы»: детекторы открытого домена, сервера или папки. */
 export function DetectorsPage({ scope, fullScreen }: { scope: Scope; fullScreen: ReactNode }) {
@@ -37,7 +36,7 @@ export function DetectorsPage({ scope, fullScreen }: { scope: Scope; fullScreen:
   };
   const byId = new Map(rows?.map((r) => [r.unit.uid, r]));
   const place = (r: DetectorRow | undefined) => (r?.unit.properties["builtin"] === true ? "camera" : "server");
-  const model = (r: DetectorRow | undefined) => (r ? modelOf(r) : "");
+  const model = (r: DetectorRow | undefined) => (r?.owner ? modelOf(r.owner) : "");
   const serverName = (uid: string) => servers.get(uid) ?? uid;
   const facets: Facet[] = [
     { id: "kind", label: t("det.list.kinds"), of: (u) => kindOf(byId.get(u.uid)), text: (v) => v },
@@ -52,7 +51,7 @@ export function DetectorsPage({ scope, fullScreen }: { scope: Scope; fullScreen:
     { id: "state", label: t("contents.dim.state"), of: stateOf, text: (v) => t(`tree.status.${v as DetectorState}`) },
     { id: "zone", label: t("det.list.zone"), of: zoneOf, text: (v) => t(`det.list.zone.${v as ZoneWord}`) },
   ];
-  const found = rows?.filter((r) => matches(q, r.unit.name, kindOf(r), r.owner?.name ?? "", modelOf(r))) ?? [];
+  const found = rows?.filter((r) => matches(q, r.unit.name, kindOf(r), r.owner?.name ?? "", model(r))) ?? [];
   const shown = found
     .filter((r) => fits(r.unit, facets, filter))
     .map((r): TableRow => ({

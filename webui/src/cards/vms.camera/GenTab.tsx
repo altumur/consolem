@@ -9,7 +9,7 @@ import { useSchemaSections } from "../../form/schemaSections";
 import { FoldersSection } from "../../tree/FoldersSection";
 import { Connection, useConnectionFields } from "./Connection";
 import { MainSwitches, SWITCH_PATHS } from "./MainSwitches";
-import { Placement } from "./Placement";
+import { Placement } from "../../form/Placement";
 import { RulesCard } from "./rules/RulesCard";
 
 /** Вкладка «Подключение». */

@@ -5,14 +5,14 @@ import { useNav } from "../../core/nav/nav";
 import { useNames } from "../../form/RefField";
 import { Button } from "../../ui/Button";
 import { Pager } from "../../ui/Pager";
-import { saveFile } from "../../ui/saveFile";
+import { csv, saveCsv } from "../../ui/csv";
 import { SearchBox } from "../../ui/SearchBox";
 import { usePages } from "../../ui/usePages";
 import { useMark, useSelection } from "../selection";
 import { cellOf, findDevices, GROUPINGS, sortDevices, type DeviceColumn, type GroupBy } from "./columns";
 import { Facets } from "./Facets";
 import { HeadCell } from "./HeadCell";
-import { csv, filterItems, type Filter, type Item, type State } from "./items";
+import { filterItems, type Filter, type Item, type State } from "./items";
 import { SelectedBar } from "./SelectedBar";
 
 const CLASS: Partial<Record<DeviceColumn, string>> = { short: "id", kindName: "type", codec: "stream" };
@@ -75,7 +75,7 @@ export function DeviceTable({ items, columns, name, more, busy }: Props) {
   const saved = columns.filter((c) => c !== "place");
   const save = () => {
     const rows = [saved.map((c) => t(`contents.col.${c}`)), ...sorted.map((i) => saved.map((c) => cell(i, c)))];
-    saveFile(`${name.replace(/[^\p{L}\p{N}.-]+/gu, "_").slice(0, 48)}_devices.csv`, csv(rows), "text/csv");
+    saveCsv(`${name.replace(/[^\p{L}\p{N}.-]+/gu, "_").slice(0, 48)}_devices.csv`, csv(rows));
   };
   const groupText = (item: Item) => (group && cell(item, group)) || t("contents.noValue");
   return (

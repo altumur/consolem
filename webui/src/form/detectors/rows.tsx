@@ -200,7 +200,7 @@ export function sizeOf(value: unknown): Size {
   return { min: isPair(min) ? min : [0, 0], max: isPair(max) ? max : [1, 1] };
 }
 /** Меньшее не выше большего: вторая граница идёт за первой. */
-export function withSize(size: Size, part: "min" | "max", next: readonly [number, number]): Size {
+function withSize(size: Size, part: "min" | "max", next: readonly [number, number]): Size {
   return part === "min"
     ? { min: next, max: [Math.max(size.max[0], next[0]), Math.max(size.max[1], next[1])] }
     : { max: next, min: [Math.min(size.min[0], next[0]), Math.min(size.min[1], next[1])] };

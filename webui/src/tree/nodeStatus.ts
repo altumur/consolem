@@ -1,7 +1,7 @@
 import type { TreeNode } from "../core/api/gen/contract.schemas";
 
 export type Fault = "auth" | "conn" | "drv";
-export interface NodeStatus {
+interface NodeStatus {
   off: boolean;
   /** Значок в колонке статуса */
   mark: Fault | "license" | null;

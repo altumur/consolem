@@ -5,7 +5,7 @@ export interface Range {
 }
 export const DIMENSIONS = ["temperature", "humidity"] as const;
 export type Dimension = (typeof DIMENSIONS)[number];
-export type ChannelRange = { channel: number } & { [D in Dimension]?: Range };
+type ChannelRange = { channel: number } & { [D in Dimension]?: Range };
 
 export const asRanges = (v: unknown): ChannelRange[] => (Array.isArray(v) ? (v as ChannelRange[]) : []);
 

@@ -25,6 +25,19 @@ const find = async (url: string, path: string, name: string) => {
 /** Поля, которые принимает запись. */
 const without = (item: object, ...fields: string[]) =>
   Object.fromEntries(Object.entries(item).filter(([key]) => !fields.includes(key)));
+async function turnOff(url: string, { id, version }: { id: string; version: string }) {
+  const { done } = (await (
+    await fetch(`${url}/rules/update`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        idempotencyKey: crypto.randomUUID(),
+        items: [{ ruleId: id, version, set: { enabled: false } }],
+      }),
+    })
+  ).json()) as { done: unknown[] };
+  expect(done).toHaveLength(1);
+}
 async function openRule(page: Page, name: string) {
   await page.getByRole("navigation", { name: "Разделы", exact: true }).getByText("Автоматизация").click();
   await page.getByRole("treeitem", { name }).click();
@@ -73,22 +86,32 @@ test("правило: чужая правка другого поля не ме�
   await page.getByLabel("Запусков в минуту").fill("9");
   const rule = await find(stand.url, "/rules", "Сирена по двери");
   const reread = page.waitForResponse((r) => r.url() === `${stand.url}/rules`);
-  const { done } = (await (
-    await fetch(`${stand.url}/rules/update`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        idempotencyKey: crypto.randomUUID(),
-        items: [{ ruleId: rule.id, version: rule.version, set: { enabled: false } }],
-      }),
-    })
-  ).json()) as { done: unknown[] };
-  expect(done).toHaveLength(1);
+  await turnOff(stand.url, rule);
   await reread;
   await page.getByRole("button", { name: /^Показать план/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Применить: 1" }).click();
   await expect(page.getByText("Изменения применены")).toBeVisible();
   expect(await find(stand.url, "/rules", "Сирена по двери")).toMatchObject({ ratePerMinute: 9, enabled: false });
+});
+
+test("план ассистента: правило изменили, пока план ждал, — отказ", async ({ page, openApp, stand }) => {
+  const name = "Охрана входа ночью";
+  await openApp();
+  await page.getByRole("button", { name: "Ассистент" }).click();
+  const dock = page.getByRole("complementary", { name: "Ассистент" });
+  await dock.getByRole("textbox").fill(`в правиле ${name} убери шаг`);
+  await dock.getByRole("textbox").press("Enter");
+  await expect(dock.getByText(/выпадает/).first()).toBeVisible();
+  // Нажатие вне панели закрывает её
+  await openRule(page, name);
+  await turnOff(stand.url, await find(stand.url, "/rules", name));
+  const changed = await find(stand.url, "/rules", name);
+  await expect(page.locator("main").getByRole("radio", { name: "Выключено" })).toBeChecked();
+  await page.getByRole("button", { name: /Ассистент|Ждёт ответа/ }).click();
+  await dock.getByRole("button", { name: "Применить" }).click();
+  await expect(dock.getByText(/объект изменился/)).toBeVisible();
+  await expect(dock.getByRole("button", { name: "Спросить заново" })).toBeVisible();
+  expect(await find(stand.url, "/rules", name)).toEqual(changed);
 });
 
 test("расписание: чужая правка другого поля не мешает сохранить свою", async ({ page, openApp, stand }) => {

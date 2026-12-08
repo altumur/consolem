@@ -13,7 +13,7 @@ export type Raw = (
   headers?: Record<string, string>,
 ) => Promise<RawResponse>;
 
-export interface RequestHooks {
+interface RequestHooks {
   lang(): string;
   starting(sec: number | null): void;
   /** Прочитаны объекты или дерево: кто из источников не ответил, null — ответили все */

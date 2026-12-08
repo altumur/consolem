@@ -1,12 +1,12 @@
+import { isRecord } from "../../core/draft/draft";
 import type { AccessPolicy, AccessPolicyPatch, Unit, UnitPatch } from "../../core/api/gen/contract.schemas";
 import type { FieldSchema } from "../../form/schema";
 import type { Setting } from "./settings";
 
 export const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const dig = (from: unknown, path: readonly string[]): unknown =>
-  path.reduce<unknown>((v, key) => (isObject(v) ? v[key] : undefined), from);
+  path.reduce<unknown>((v, key) => (isRecord(v) ? v[key] : undefined), from);
 
 /** Поле схемы вида «домен». Нет — этой опции в системе нет. */
 export function schemaOf(setting: Setting, domain: FieldSchema): FieldSchema | undefined {

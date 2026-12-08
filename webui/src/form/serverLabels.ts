@@ -1,6 +1,6 @@
-import { useText } from "../../core/i18n/useText";
-import type { System } from "../../core/kinds/system";
-import { asFields } from "../../form/schema";
+import { useText } from "../core/i18n/useText";
+import type { System } from "../core/kinds/system";
+import { asFields } from "./schema";
 
 interface Option {
   id: string;

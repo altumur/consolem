@@ -10,9 +10,14 @@ import { dayIn, refsIn, ruleAfter, scheduleOf, withIds } from "./rulesPlan";
 import { editChat, keepChats } from "./store";
 import { addEntries } from "./useTurn";
 
-// Правит правило — событие потока перечитывает и показанное в плане: ключ «rules»
-export const ruleQuery = (id: string) =>
-  queryOptions({ queryKey: ["rules", id, "assist"], queryFn: () => getRule(id) });
+/** Правило, с которым план сравнили. Не перечитываем: изменили его потом — сервер откажет по версии. */
+export const plannedRuleQuery = (planId: string, id: string) =>
+  queryOptions({
+    queryKey: ["assist", "rule", planId, id],
+    queryFn: () => getRule(id),
+    staleTime: "static",
+    gcTime: Infinity,
+  });
 const todayQuery = queryOptions({
   queryKey: ["assist", "today"],
   staleTime: 60_000,
@@ -40,9 +45,9 @@ export function useApplyRules() {
   const problemText = useProblemText();
   const nameOf = useEditName();
 
-  const write = async (edit: AssistRuleEdit, ids: Map<string, string>): Promise<string> => {
+  const write = async (planId: string, edit: AssistRuleEdit, ids: Map<string, string>): Promise<string> => {
     if (edit.op === "update") {
-      const before = client.getQueryData(ruleQuery(edit.id).queryKey) ?? (await getRule(edit.id));
+      const before = await client.query(plannedRuleQuery(planId, edit.id));
       await putRule(edit.id, withIds(ruleAfter(edit, before, ""), ids), ifMatch(before.version));
       return t("asst.rules.applied");
     }
@@ -61,12 +66,13 @@ export function useApplyRules() {
     return [problemText(e), code].filter(Boolean).join(": ");
   };
 
-  return async (chatId: string, edits: readonly AssistRuleEdit[]) => {
+  return async (chatId: string, planId: string, edits: readonly AssistRuleEdit[]) => {
     editChat(chatId, { saving: true });
     const ids = new Map<string, string>();
     const rows: ResultRow[] = [];
     for (const edit of edits) {
-      const was = edit.op === "update" ? client.getQueryData(ruleQuery(edit.id).queryKey)?.name : undefined;
+      const was =
+        edit.op === "update" ? client.getQueryData(plannedRuleQuery(planId, edit.id).queryKey)?.name : undefined;
       const name = nameOf(edit, was);
       const missing = refsIn(edit.body).find((ref) => !ids.has(ref));
       if (missing !== undefined) {
@@ -74,7 +80,7 @@ export function useApplyRules() {
         continue;
       }
       try {
-        rows.push({ name, ok: true, text: await write(edit, ids) });
+        rows.push({ name, ok: true, text: await write(planId, edit, ids) });
       } catch (e) {
         rows.push({ name, ok: false, text: failure(e) });
       }

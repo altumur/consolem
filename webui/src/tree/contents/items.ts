@@ -75,6 +75,3 @@ export function sortItems(items: readonly Item[], by: Column, back: boolean): It
       value(a).localeCompare(value(b), undefined, { numeric: true }) * (back ? -1 : 1),
   );
 }
-
-export const csv = (rows: readonly (readonly string[])[]) =>
-  "﻿" + rows.map((r) => r.map((v) => (/[",\n\r]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v)).join(",")).join("\n");

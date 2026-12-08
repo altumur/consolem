@@ -3,6 +3,7 @@ import type { RuleStep } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { Button } from "../../../ui/Button";
 import { Confirm } from "../../../ui/Confirm";
+import { firstStep } from "../catalog";
 import { DEPTH_MAX, hasBranches, moved, nestedCount } from "../model";
 import { IconButton } from "../parts";
 import type { StepContext } from "./context";
@@ -20,6 +21,10 @@ interface Props extends StepContext {
 export function StepList({ steps, prefix = "", depth = 0, onChange, ...ctx }: Props) {
   const t = useT();
   const options = useStepOptions(ctx.content, depth);
+  const addStep = () => {
+    const step = firstStep(options)?.make();
+    if (step) onChange([...steps, step]);
+  };
   // Шаг с ветками убирают или меняют с вопросом: вместе с ним пропадёт вложенное
   const [asking, setAsking] = useState<{ n: number; run: () => void } | null>(null);
   const withQuestion = (step: RuleStep, run: () => void) => {
@@ -85,13 +90,7 @@ export function StepList({ steps, prefix = "", depth = 0, onChange, ...ctx }: Pr
       })}
       <div className="rl-foot">
         {options[0] && (
-          <Button
-            small
-            onClick={() => {
-              const first = options[0]?.make();
-              if (first) onChange([...steps, first]);
-            }}
-          >
+          <Button small onClick={addStep}>
             {t(depth ? "rules.addStepIn" : "rules.addStep")}
           </Button>
         )}

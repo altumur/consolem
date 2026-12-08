@@ -7,7 +7,8 @@ import { useNav } from "../core/nav/nav";
 import { Card } from "../ui/Card";
 import { Icon } from "../ui/Icon";
 import { kindIcon } from "../ui/kindIcon";
-import { ListSearch, matches } from "../ui/ListSearch";
+import { matches } from "../ui/pages";
+import { SearchBox } from "../ui/SearchBox";
 import { UnitBadge } from "./UnitBadge";
 
 const STEP = 25;
@@ -31,7 +32,7 @@ export function ChildList({ title, list, empty }: { title: string; list: readonl
         <p className="sub">{empty}</p>
       ) : (
         <>
-          <ListSearch label={t("kids.find")} value={query} onChange={setQuery} />
+          <SearchBox placeholder={t("kids.find")} value={query} onChange={setQuery} />
           {found.slice(0, limit).map((u) => {
             const icon = kindIcon(kinds.get(u.kind)?.icon ?? u.kind);
             return (

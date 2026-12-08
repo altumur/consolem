@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import { useStore } from "zustand";
+import { useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { useT } from "../../core/i18n/I18n";
-import { Player } from "../../core/video/player";
+import { LiveVideo } from "../../form/frame/LiveVideo";
 import { CORNERS, dragArea, overflows, type Area, type Grip } from "./area";
 import { asStrings, fullColor, highlight, visibleLines, type Word } from "./receipt";
 import type { Pos } from "./usePos";
@@ -51,7 +50,7 @@ export function AreaFrame({ pos, cameraId, area, lines, onChange }: Props) {
   };
   return (
     <div className="vid live-frame pos-vid">
-      <Live cameraId={cameraId} />
+      <LiveVideo key={cameraId} camera={{ uid: cameraId }} />
       {/* Кадр справа налево не переворачивается */}
       <div className="pos-layer" dir="ltr" ref={layer}>
         <div
@@ -98,22 +97,6 @@ export function AreaFrame({ pos, cameraId, area, lines, onChange }: Props) {
         )}
       </div>
     </div>
-  );
-}
-
-function Live({ cameraId }: { cameraId: string }) {
-  const t = useT();
-  const [player] = useState(() => new Player(cameraId));
-  const { attach } = player;
-  const failed = useStore(player.store, (s) => s.state === "refused" || s.state === "lost");
-  useEffect(() => {
-    player.watch();
-  }, [player]);
-  return (
-    <>
-      <video className="live-video" ref={attach} muted playsInline />
-      {failed && <span className="live-note">{t("pos.noFrame")}</span>}
-    </>
   );
 }
 

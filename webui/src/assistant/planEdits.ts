@@ -1,10 +1,8 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { AssistPlanItem, Unit, UnitPatch } from "../core/api/gen/contract.schemas";
-import { plan, same, valueAt, type Draft, type Edit, type Path } from "../core/draft/draft";
+import { plan, same, valueAt, type Draft, type Edit, type Path, isRecord, samePath } from "../core/draft/draft";
 import { drafts, editUnit, useDrafts } from "../core/draft/drafts";
 import { unitQuery } from "../core/units/queries";
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** Правки плана: patch — JSON Merge Patch, вложенный объект меняет только названные ключи. */
 export function editsOf(patch: UnitPatch): Edit[] {
@@ -15,7 +13,6 @@ export function editsOf(patch: UnitPatch): Edit[] {
   return walk(patch, []);
 }
 
-const samePath = (a: Path, b: Path) => a.join("\n") === b.join("\n");
 const holds = (draft: Draft | undefined, edit: Edit) =>
   draft?.edits.some((e) => samePath(e.path, edit.path) && same(e.value, edit.value)) === true;
 

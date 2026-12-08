@@ -70,6 +70,7 @@ export function CatalogWizard({ onClose }: { onClose: () => void }) {
       at={step}
       onStep={(to) => form.put({ step: to })}
       action={t("access.toDraft")}
+      dirty={form.dirty}
       onDone={done}
       onCancel={close}
       onClose={onClose}

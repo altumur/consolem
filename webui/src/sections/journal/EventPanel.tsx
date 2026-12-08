@@ -1,12 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { getRule } from "../../core/api/gen/contract";
+import { getRule, listAccessUsers } from "../../core/api/gen/contract";
 import type { JournalEvent } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
+import { useProblemText } from "../../core/i18n/useProblemText";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { pagePlace } from "../../core/nav/rulesPage";
 import { useNav } from "../../core/nav/nav";
+import { allPages } from "../../core/units/queries";
 import { Button } from "../../ui/Button";
+import { toast } from "../../ui/toasts";
 import { START, withValue, type Field } from "./conditions";
 import { Near } from "./Near";
 import { useObjects } from "./queries";
@@ -18,13 +21,23 @@ import { levelOf, useNamesOf } from "./words";
 export function EventPanel({ event }: { event: JournalEvent }) {
   const t = useT();
   const time = useTime();
-  const { can, feature } = useSystem();
+  const { can, feature, limits } = useSystem();
   const go = useNav((s) => s.go);
   const { deviceId, actor, kind, fields = {} } = event;
   const camera = event.cameraId ?? deviceId;
   const names = useNamesOf(useObjects([...new Set([deviceId, camera].flatMap((id) => id ?? []))]));
   const server = camera && names.isCamera(camera) ? names.unit(camera)?.properties["serverId"] : undefined;
   const serverNames = useNamesOf(useObjects(typeof server === "string" ? [server] : []));
+  const problem = useProblemText();
+  const openUser = async (login: string) => {
+    try {
+      const user = can("listAccessUsers") && (await userOf(login, limits.pageMax));
+      if (user) go({ app: "acc", node: `user:${user.id}` }, { link: true });
+      else toast(t("log.noUser", { login }));
+    } catch (e) {
+      toast(problem(e));
+    }
+  };
   const at = eventTime(event);
   const level = levelOf(event);
   const search = feature("journalSearch");
@@ -67,13 +80,7 @@ export function EventPanel({ event }: { event: JournalEvent }) {
         {names.isSystem(actor) ? (
           names.actor(actor)
         ) : (
-          <button
-            type="button"
-            className="lk"
-            onClick={() => {
-              go({ app: "acc" }, { link: true });
-            }}
-          >
+          <button type="button" className="lk" onClick={() => void openUser(actor)}>
             {actor}
           </button>
         )}
@@ -148,6 +155,11 @@ export function EventPanel({ event }: { event: JournalEvent }) {
       {search && <Near event={event} />}
     </div>
   );
+}
+
+async function userOf(login: string, limit: number) {
+  const found = await allPages((page) => listAccessUsers({ q: login, limit, ...page }));
+  return found.find((u) => u.login === login);
 }
 
 function Pair({ label, value }: { label: string; value: ReactNode }) {

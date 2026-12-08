@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useDeferredValue, useState } from "react";
+import { useWord } from "../../../core/i18n/useWord";
 import type { RuleTarget } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useText } from "../../../core/i18n/useText";
@@ -11,7 +12,7 @@ import { Icon } from "../../../ui/Icon";
 import { isEmptyTarget, NO_TARGET } from "../model";
 import { Segment } from "../parts";
 import { useUnitsOf } from "../useUnitsOf";
-import { useWord, type RuleWords } from "../words";
+import { type RuleWords } from "../words";
 
 // Область → профиль её объектов
 const AREA_PROFILE: Record<string, string> = {
@@ -41,7 +42,7 @@ export function TargetDialog({ target, kinds, words, fromEvent, onChange, onClos
   const [q, setQ] = useState("");
   const query = useDeferredValue(q.trim());
   const profile = AREA_PROFILE[from];
-  const found = useUnitsOf({ ...(profile ? { implements: [profile] } : { kinds }), q: query });
+  const { units: found, more } = useUnitsOf({ ...(profile ? { implements: [profile] } : { kinds }), q: query });
   const hasArea = value.include.some((i) => i.area);
   const name = (uid: string) => names.get(uid) ?? words.unit(uid);
 
@@ -157,6 +158,7 @@ export function TargetDialog({ target, kinds, words, fromEvent, onChange, onClos
           </label>
         ))}
         {!found.length && <p className="sub">{t("common.nothing")}</p>}
+        {more && <p className="sub">{t("list.notAll")}</p>}
       </div>
     </Dialog>
   );

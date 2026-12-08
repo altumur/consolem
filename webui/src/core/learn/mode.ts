@@ -52,7 +52,7 @@ export function startShow(topic: string, chapter: string | null) {
 }
 
 /** Рабочий адрес, с которого начали показ. Чужой адрес не годится. */
-export function backUrl(saved: string | null, page = location.href): URL {
+function backUrl(saved: string | null, page = location.href): URL {
   const here = new URL(page);
   const back = saved !== null && URL.canParse(saved) ? new URL(saved) : null;
   if (back?.origin === here.origin && back.pathname === here.pathname) return back;

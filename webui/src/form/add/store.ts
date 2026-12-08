@@ -17,7 +17,7 @@ export interface PlanRow {
   /** Отказ сервера */
   failed?: { code: string; field?: string };
 }
-export interface Added {
+interface Added {
   uid: string;
   name: string;
 }

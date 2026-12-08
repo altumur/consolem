@@ -9,6 +9,7 @@ import { withMatch } from "../model";
 import { EntryField } from "./EntryField";
 import { eventOf, newTrigger } from "../catalog";
 import { useNamed, type RuleWords } from "../words";
+import { toast } from "../../../ui/toasts";
 import { GroupedSelect } from "./GroupedSelect";
 import { TargetButton } from "./TargetButton";
 
@@ -92,7 +93,7 @@ function MatchSelect({ name, schema, trigger, onChange }: MatchProps) {
   // Под объектом события ищем детекторы; список лиц или номеров лежит в другом месте
   const parent =
     schema["x-ref"]?.implements && trigger.target?.include.length === 1 ? trigger.target.include[0]?.uid : undefined;
-  const units = useUnitsOf(schema["x-ref"] ? { ...schema["x-ref"], parent } : null);
+  const { units } = useUnitsOf(schema["x-ref"] ? { ...schema["x-ref"], parent } : null);
   const label = text(named["x-label"]);
   const values: { id: string; value: unknown; label: string }[] = schema["x-ref"]
     ? units.map((u) => ({ id: u.uid, value: u.uid, label: u.name }))
@@ -156,6 +157,11 @@ function MatchJson({ label, match, hidden, onChange }: JsonProps) {
           } catch {
             setTyped(e.target.value);
           }
+        }}
+        onBlur={() => {
+          if (typed === null) return;
+          toast(t("rules.matchJson.bad", { example: `{"pass": 3}` }));
+          setTyped(null);
         }}
       />
     </details>

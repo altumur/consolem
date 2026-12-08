@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { modelOf } from "../../../core/units/modelOf";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
@@ -6,7 +7,7 @@ import { useNames } from "../../../form/RefField";
 import { asFields } from "../../../form/schema";
 import { useDetectorKinds } from "../rec/JobFields";
 import { isRecordMode } from "../rec/recording";
-import { GROUPS, modelOf, type Group } from "./copy";
+import { GROUPS, type Group } from "./copy";
 
 interface WhatProps {
   source: Unit;

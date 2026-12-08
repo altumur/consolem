@@ -27,7 +27,7 @@ export function KeysPage() {
       <Filters value={at} onChange={setFilter} items={[item("all"), item("soon"), item("off"), item("never")]} />
       <Card
         title={t("access.keys")}
-        head={<span className="sub">{t("access.shownOf", { n: sets[at].length, total: keys.length })}</span>}
+        head={<span className="sub">{t("ui.shownOf", { n: sets[at].length, total: keys.length })}</span>}
       >
         <KeyTable keys={sets[at]} owner empty={t("access.noKeys")} />
       </Card>

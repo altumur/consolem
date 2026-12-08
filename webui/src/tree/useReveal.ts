@@ -63,7 +63,7 @@ function viewsFrom({ slices, layouts, kinds }: System, slice: SliceId, group: Gr
 }
 
 /** Путь сервер даёт и там, где раскладка объект не показывает: хранилище и сервер — не в папках, общее хранилище — не под сервером. */
-export function isLaidOut(system: System, chain: readonly Pick<TreePathStep, "kind">[], layout: string): boolean {
+function isLaidOut(system: System, chain: readonly Pick<TreePathStep, "kind">[], layout: string): boolean {
   const top = chain.find(({ kind }) => !isOf(system, kind, "core.domain/1") && !isOf(system, kind, "core.folder/1"));
   if (!top) return true;
   if (layout === "folders") return hasAbility(system, top.kind, "folders");

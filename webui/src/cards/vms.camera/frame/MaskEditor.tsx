@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { isPoint } from "../../../form/frame/geometry";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { same, shown } from "../../../core/draft/draft";
 import { editUnit, useDrafts } from "../../../core/draft/drafts";
@@ -37,7 +38,6 @@ const REFUSAL = {
   manyAreas: "cam.mask.manyAreas",
 } as const;
 
-const isPoint = (v: unknown): v is Point => Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === "number");
 /** Области из свойства privacyMasks: [{points: [[x, y], …]}, …]. */
 export function maskAreas(value: unknown): Point[][] {
   if (!Array.isArray(value)) return [];

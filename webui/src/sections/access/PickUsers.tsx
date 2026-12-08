@@ -6,7 +6,8 @@ import { useAccess } from "./AccessProvider";
 import { Filters, Foot, TextField } from "./Controls";
 import { roleOf, type User } from "./model";
 import { allRoleIds, isPast } from "./people";
-import { LdapChip, type Ids } from "./UserParts";
+import { LdapChip } from "./UserParts";
+import { type Ids } from "./Picks";
 
 const MAX = 300;
 interface ListProps {

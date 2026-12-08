@@ -24,10 +24,10 @@ export interface MoreRow extends RowBase {
   /** asks — читать дальше только по щелчку */
   state: "ready" | "asks" | "busy" | "failed";
 }
-export interface SkeletonRow extends RowBase {
+interface SkeletonRow extends RowBase {
   type: "skeleton";
 }
-export interface NoteRow extends RowBase {
+interface NoteRow extends RowBase {
   type: "note";
   note: "domainOffline";
 }

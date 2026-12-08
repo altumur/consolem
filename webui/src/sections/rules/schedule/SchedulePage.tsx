@@ -13,7 +13,7 @@ import { Menu, type MenuEntry } from "../../../ui/Menu";
 import { toast } from "../../../ui/toasts";
 import { Card, LeaveGuard, PageHead } from "../parts";
 import { SCHEDULE_KEYS, useAct, useLists } from "../queries";
-import { useNow } from "../useNow";
+import { useNow } from "../../../core/now";
 import { pagePlace } from "../../../core/nav/rulesPage";
 import { usePage } from "../view";
 import { CalendarCard } from "./CalendarCard";
@@ -41,7 +41,7 @@ export function SchedulePage({ schedule, copy }: Props) {
   const { groups, rules } = useLists();
   const { open } = usePage();
   const act = useAct();
-  const now = new Date(useNow());
+  const now = new Date(useNow(30_000));
   const pending = usePending(schedule?.id ?? "");
   const [first] = useState(() => {
     if (schedule) return writeOf(schedule);

@@ -9,7 +9,7 @@ import { addRole, addUser, assign, patchGroups, toggle, together } from "./edits
 import { groupOf, type AccessRole } from "./model";
 import { isPast, letsIn } from "./people";
 import { baseRights, wizardFolders } from "./roleBase";
-import { Supervision } from "./RoleFunctions";
+import { Supervision } from "./Supervision";
 import { RoleWizardRights } from "./RoleWizardRights";
 import { NO_ONE, RoleWizardWho, type Who } from "./RoleWizardWho";
 import { useGo } from "./useGo";
@@ -55,11 +55,12 @@ export function RoleWizard({ onClose }: { onClose: () => void }) {
       onStep={(to) => form.put({ step: to })}
       sum={role.name && t("access.roleTitle", { name: role.name.trim() })}
       action={t("access.toDraft")}
+      dirty={form.dirty}
       onDone={done}
       onCancel={close}
       onClose={() => {
         // Пароль закрытое окно не хранит
-        form.put({ who: { ...who, user: { ...who.user, password: "" } } });
+        if (form.dirty) form.put({ who: { ...who, user: { ...who.user, password: "" } } });
         onClose();
       }}
       steps={[

@@ -24,7 +24,7 @@ const STEPS: [step: number, minor: number][] = [
 const LAST = STEPS[STEPS.length - 1] ?? [DAY, 4];
 const MAX_LABELS = 8;
 
-export interface Tick {
+interface Tick {
   at: number;
   /** Подпись: время, время с секундами, дата; null — мелкое деление */
   label: "time" | "seconds" | "day" | null;

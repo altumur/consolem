@@ -7,7 +7,8 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import { entries, type FieldSchema } from "../../form/schema";
 import { UnitFields } from "../../form/UnitCard";
 import { Card } from "../../ui/Card";
-import { ListSearch, matches } from "../../ui/ListSearch";
+import { matches } from "../../ui/pages";
+import { SearchBox } from "../../ui/SearchBox";
 import { channelNo, type TabProps } from "./parts";
 import { asRanges, DIMENSIONS, rangeError, withRange, type Dimension, type Range, type Typed } from "./ranges";
 
@@ -35,7 +36,7 @@ export function BoardTab({ unit, schema, parts }: TabProps) {
       {ranges && (
         <Card title={t("ips.ranges")} mark={<span className="sub">{parts.channels.length}</span>}>
           <div className="ips-bar">
-            <ListSearch label={t("ips.findChannel")} value={query} onChange={setQuery} />
+            <SearchBox placeholder={t("ips.findChannel")} value={query} onChange={setQuery} />
           </div>
           <div className="ips-ch-wrap">
             <table className="lan-tbl ips-ch ips-rgt">

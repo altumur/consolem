@@ -14,7 +14,8 @@ import { writeOf } from "../../../form/detectors/wizard/rules";
 import { asFields } from "../../../form/schema";
 import { Button } from "../../../ui/Button";
 import { Dialog } from "../../../ui/Dialog";
-import { ListSearch, matches } from "../../../ui/ListSearch";
+import { matches } from "../../../ui/pages";
+import { SearchBox } from "../../../ui/SearchBox";
 import { toast } from "../../../ui/toasts";
 import { reaches, type Places } from "../rec/rules";
 
@@ -72,7 +73,7 @@ export function AddToRule({ unit, rules, places, onCreate, onClose }: Props) {
       <p className="sub" style={{ margin: "0 0 8px" }}>
         {t("cam.rules.addText", { name: unit.name })}
       </p>
-      <ListSearch label={t("cam.rules.search")} value={query} onChange={setQuery} />
+      <SearchBox placeholder={t("cam.rules.search")} value={query} onChange={setQuery} />
       <div className="ra-list">
         {list.map(({ rule, label, has }) => (
           <label

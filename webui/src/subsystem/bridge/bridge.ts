@@ -11,7 +11,7 @@ import { createSubscriptions, SUBSCRIPTIONS, watchLimit } from "./subscriptions"
 
 const CALLS = 8;
 
-export interface BridgeOutside {
+interface BridgeOutside {
   post: Post;
   /** Наблюдать за объектами подписок */
   watch: (ids: string[]) => void;
@@ -101,7 +101,7 @@ async function target(
   return { uid, tab };
 }
 
-export function readQuestion(m: PageMessage, confirm: string): Question {
+function readQuestion(m: PageMessage, confirm: string): Question {
   const { title, text, lose, keep, count, okLabel } = m;
   if (!isId(title)) throw invalid("/title");
   if (typeof text !== "string") throw invalid("/text");

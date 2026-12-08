@@ -1,5 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
-import { listUnits } from "../../core/api/gen/contract";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { Icon } from "../../ui/Icon";
@@ -184,28 +182,17 @@ export function HighlightTab({ ordering }: Props) {
 
 function Detectors({ ordering }: Props) {
   const t = useT();
-  const { order, set, units } = ordering;
-  const uids = order.cameras.map((c) => c.uid);
-  const { data } = useQuery({
-    queryKey: ["export", "detectors", ...uids],
-    queryFn: () =>
-      Promise.all(
-        uids.map(async (parentId) => ({
-          parentId,
-          items: (await listUnits({ parentId, implements: "vms.detector/1", limit: 100 })).items,
-        })),
-      ),
-  });
-  const cameras = data?.filter((c) => c.items.length);
+  const { order, set, units, detectors } = ordering;
+  const cameras = detectors?.filter((c) => c.items.length);
   return (
     <div className="exp-pop-list">
-      {cameras?.map(({ parentId, items }) => (
-        <div key={parentId}>
+      {cameras?.map(({ camera, items }) => (
+        <div key={camera}>
           <div className="exp-tg">
             <span className="ici">
               <Icon name="cctv" />
             </span>
-            {units.find((u) => u.uid === parentId)?.name ?? parentId}
+            {units.find((u) => u.uid === camera)?.name ?? camera}
           </div>
           {items.map(({ uid, name }) => (
             <label key={uid} className="exp-ti">

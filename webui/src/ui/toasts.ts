@@ -1,6 +1,6 @@
 import { createStore } from "zustand/vanilla";
 
-export interface Toast {
+interface Toast {
   id: string;
   text: string;
   action?: { label: string; run: () => void };

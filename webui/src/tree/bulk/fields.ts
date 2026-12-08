@@ -12,7 +12,7 @@ const OWN = new Set(
 );
 const SIMPLE = new Set(["text", "switch", "select", "number", "password"]);
 
-export const VIDEO = ["res", "fps"];
+const VIDEO = ["res", "fps"];
 export const RECORD = ["archiveId", "recordMode", "recordScheduleId", "preRecordSec"];
 const RECORD_ONE = ["minDepthDays", "retentionDays", "replicaOnDemand", "decimation"];
 

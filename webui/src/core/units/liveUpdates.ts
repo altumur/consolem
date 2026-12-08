@@ -156,7 +156,7 @@ function shownIn(branches: Branch[]): Set<string> {
 }
 
 /** Ветка с новыми данными объектов; ничего не изменилось — та же ссылка, строки не перерисуются. */
-export function withUnits(branch: Branch, units: ReadonlyMap<string, Unit>): Branch {
+function withUnits(branch: Branch, units: ReadonlyMap<string, Unit>): Branch {
   const has = (page: GetTreeChildren200) => page.items.some((n) => units.has(n.id));
   if (!branch.pages.some(has)) return branch;
   const pages = branch.pages.map((page) =>

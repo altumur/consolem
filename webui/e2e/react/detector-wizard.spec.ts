@@ -129,7 +129,7 @@ test("мастер на большой системе: камеры читает
   await page.getByRole("button", { name: "Добавить детекторы" }).first().click();
   await page.getByRole("radio", { name: "Движение", exact: true }).check();
   await next(page);
-  await expect(page.getByText("Консоль показывает не все камеры")).toBeVisible();
+  await expect(page.getByText("Консоль показывает не все")).toBeVisible();
   // В мастере первые 500
   const { items } = await read<{ items: Unit[] }>(`${stand.url}/units?implements=vms.camera/1&limit=1000`);
   const far = items.at(-1)?.name ?? "";

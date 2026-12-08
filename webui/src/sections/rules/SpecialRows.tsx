@@ -9,7 +9,7 @@ import { Marked } from "../../ui/Marked";
 import { useLists } from "./queries";
 import { isActive } from "./schedule/math";
 import { usesOf } from "./schedule/uses";
-import { useNow } from "./useNow";
+import { useNow } from "../../core/now";
 import { pageOption, type Page } from "../../core/nav/rulesPage";
 import { usePage } from "./view";
 
@@ -124,7 +124,7 @@ export function SpecialRows({ q }: { q: string }) {
 function ScheduleRow({ schedule: s, q }: { schedule: Schedule; q: string }) {
   const t = useT();
   const { groups, rules, modes } = useLists();
-  const now = useNow();
+  const now = useNow(30_000);
   const pending = usePending(s.id);
   const active = isActive(s, groups, new Date(now));
   const label = t(active ? "rules.sch.active" : "rules.sch.inactive");

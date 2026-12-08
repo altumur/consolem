@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
+import { localInput } from "../../core/now";
 import { fetchUnitArchive } from "../../core/api/gen/contract";
 import { useT } from "../../core/i18n/I18n";
 import { unitKey } from "../../core/units/queries";
@@ -12,7 +13,6 @@ import { useFramesText } from "./useReplication";
 
 const HOUR = 3600_000;
 /** Значение поля datetime-local. */
-const localInput = (ms: number) => new Date(ms - new Date(ms).getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 const lastHour = () => {
   const to = Math.floor(Date.now() / HOUR) * HOUR;
   return { from: localInput(to - HOUR), to: localInput(to) };

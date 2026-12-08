@@ -84,7 +84,7 @@ export function height(rules: Rules, cls: string, level: string): number {
   const top = levelsOf(rules, cls).length - 1;
   return top > 0 ? Math.max(0, rank(rules, cls, level)) / top : 0;
 }
-export interface LevelCount {
+interface LevelCount {
   cls: string;
   level: string;
   n: number;

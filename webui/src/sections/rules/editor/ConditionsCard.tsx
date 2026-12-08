@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useWord } from "../../../core/i18n/useWord";
 import type { ObjectMode, Rule, RuleCondition, RuleContent } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { referenceQuery } from "../../../core/kinds/queries";
@@ -10,7 +11,7 @@ import { Card, IconButton } from "../parts";
 import { useLists } from "../queries";
 import { ScheduleSelect } from "../schedule/ScheduleSelect";
 import { usePage } from "../view";
-import { useWord, type RuleWords } from "../words";
+import { type RuleWords } from "../words";
 import { TargetButton } from "./TargetButton";
 
 interface Props {

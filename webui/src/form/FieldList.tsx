@@ -3,11 +3,11 @@ import type { Unit } from "../core/api/gen/contract.schemas";
 import { same, shown, valueAt, type Path } from "../core/draft/draft";
 import { useDrafts } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
-import { useText } from "../core/i18n/useText";
 import { useNames } from "./RefField";
-import { refOf, typeOf, type Entry, type FieldSchema } from "./schema";
+import { entries, refOf, typeOf, widgetOf, type Entry, type FieldSchema } from "./schema";
 import { UnitField } from "./SchemaFields";
 import { NameField } from "./SchemaCard";
+import { useFieldText } from "./useFieldText";
 import { useValueText } from "./useValueText";
 
 export interface Row {
@@ -40,9 +40,9 @@ export function FieldList({ rows }: { rows: Row[] }) {
 }
 
 /** Строка значения поля объекта: черновик поверх сервера. */
-export function useFieldRow(unit: Unit): (path: Path, schema: FieldSchema, label?: string) => Row {
+function useFieldRow(unit: Unit): (path: Path, schema: FieldSchema, label?: string) => Row {
   const t = useT();
-  const text = useText();
+  const fieldText = useFieldText();
   const valueText = useValueText();
   const draft = useDrafts((s) => s.drafts[unit.uid]);
   return (path, schema, label) => {
@@ -62,7 +62,7 @@ export function useFieldRow(unit: Unit): (path: Path, schema: FieldSchema, label
       : null;
     return {
       id: path.join("/"),
-      label: label ?? (text(schema["x-label"]) || name),
+      label: label ?? fieldText.label(name, schema),
       value: refs ? (
         <Names uids={refs} />
       ) : typeOf(schema) === "boolean" ? (
@@ -102,11 +102,17 @@ export function FieldsBody({
 }) {
   const t = useT();
   const row = useFieldRow(unit);
+  const fieldText = useFieldText();
+  // Вложенный объект — строка на каждое поле
+  const rowsOf = (path: Path, p: FieldSchema, label = fieldText.label(path.at(-1) ?? "", p)): Row[] =>
+    widgetOf(p) === "group"
+      ? entries(p).flatMap(([key, x]) => rowsOf([...path, key], x, `${label} · ${fieldText.label(key, x)}`))
+      : [row(path, p, label)];
   if (!editing)
     return (
       <FieldList
-        rows={fields.map(([name, p]) =>
-          name === NAME ? row([NAME], p, t("card.name")) : row(["properties", name], p, labels?.[name]),
+        rows={fields.flatMap(([name, p]) =>
+          name === NAME ? row([NAME], p, t("card.name")) : rowsOf(["properties", name], p, labels?.[name]),
         )}
       />
     );

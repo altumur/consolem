@@ -1,17 +1,21 @@
-import { getExportJournalUrl } from "../../core/api/gen/contract";
-import type { ExportJournalParams, ListJournalParams } from "../../core/api/gen/contract.schemas";
+import { getExportJournalUrl, listJournal } from "../../core/api/gen/contract";
+import type { ExportJournalParams, JournalEvent, ListJournalParams } from "../../core/api/gen/contract.schemas";
 import { request } from "../../core/api/send";
 
-export interface CsvFile {
+const MAX = 50_000;
+
+/** Excel делит столбцы так, как принято в его языке. */
+export const separatorFor = (locale: string) => (locale.startsWith("ru") ? ";" : ",");
+
+interface CsvFile {
   name: string;
   text: string;
   rows: number;
 }
 /** Все события отбора: файл собирает сервер. */
 export async function readCsv(p: ListJournalParams, tz: string, locale: string): Promise<CsvFile> {
-  const ru = locale.startsWith("ru");
-  // Excel делит столбцы так, как принято в его языке
-  const query = { ...p, tz, lang: ru ? "ru" : "en", delimiter: ru ? ";" : "," } as ExportJournalParams;
+  const lang = locale.startsWith("ru") ? "ru" : "en";
+  const query = { ...p, tz, lang, delimiter: separatorFor(locale) } as ExportJournalParams;
   const res = await request("GET", getExportJournalUrl(query));
   const text = typeof res.body === "string" ? res.body : "";
   return {
@@ -19,4 +23,16 @@ export async function readCsv(p: ListJournalParams, tz: string, locale: string):
     name: /filename="([^"]+)"/.exec(res.headers["content-disposition"] ?? "")?.[1] ?? "journal.csv",
     rows: Math.max(0, text.split("\r\n").length - 2),
   };
+}
+
+/** Сервер файл не собирает: события отбора страницами; more — взяли не все. */
+export async function readEvents(p: ListJournalParams, limit: number) {
+  const events: JournalEvent[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await listJournal({ ...p, limit, ...(cursor && { cursor }) });
+    events.push(...page.items);
+    cursor = page.nextCursor;
+  } while (cursor && events.length < MAX);
+  return { events: events.slice(0, MAX), more: cursor !== undefined || events.length > MAX };
 }

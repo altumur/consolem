@@ -1,10 +1,10 @@
 import { useId } from "react";
+import { useWord } from "../../core/i18n/useWord";
 import type { Scenario } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { RefField } from "../../form/RefField";
 import { Button } from "../../ui/Button";
 import { Card, NumberInput } from "./parts";
-import { useWord } from "./words";
 
 const CAMERA = { "x-ref": { implements: ["vms.camera/1"] } };
 const VALID = 30;

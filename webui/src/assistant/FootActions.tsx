@@ -81,7 +81,7 @@ export function FootActions({ chat, onSend, onPlan }: Props) {
         <>
           <Decline id={id} />
           {refine(false)}
-          <ApplyRules chat={chat} rules={plan.rules} />
+          <ApplyRules chat={chat} planId={plan.id} rules={plan.rules} />
         </>
       ) : (
         <Button small primary onClick={onSend}>
@@ -105,7 +105,12 @@ function Decline({ id }: { id: string }) {
   );
 }
 
-function ApplyRules({ chat, rules }: { chat: Chat; rules: readonly AssistRuleEdit[] }) {
+interface RulesProps {
+  chat: Chat;
+  planId: string;
+  rules: readonly AssistRuleEdit[];
+}
+function ApplyRules({ chat, planId, rules }: RulesProps) {
   const t = useT();
   const { can } = useSystem();
   const apply = useApplyRules();
@@ -114,7 +119,7 @@ function ApplyRules({ chat, rules }: { chat: Chat; rules: readonly AssistRuleEdi
   );
   if (!allowed) return null;
   return (
-    <Button small primary busy={chat.saving} onClick={() => void apply(chat.id, rules)}>
+    <Button small primary busy={chat.saving} onClick={() => void apply(chat.id, planId, rules)}>
       {t("asst.apply")}
     </Button>
   );

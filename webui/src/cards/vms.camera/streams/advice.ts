@@ -1,5 +1,5 @@
 /** Совет по параметрам потока: ключ словаря и что в него подставить. */
-export type Advice =
+type Advice =
   | { key: "cam.stream.lowBitrate"; res: string; kbps: number }
   | { key: "cam.stream.rareKeyframe" | "cam.stream.lowFps" | "cam.stream.badRes" };
 

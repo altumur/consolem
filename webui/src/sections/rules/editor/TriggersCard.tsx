@@ -7,7 +7,7 @@ import { useSystem } from "../../../core/kinds/SystemProvider";
 import { Button } from "../../../ui/Button";
 import { toast } from "../../../ui/toasts";
 import { sharing } from "../audit";
-import { newTrigger } from "../catalog";
+import { firstEvent, newTrigger, type EventOption } from "../catalog";
 import { modeOf, moved, withTriggers, withWindow } from "../model";
 import { Card, IconButton, NumberInput } from "../parts";
 import { useAct, useLists } from "../queries";
@@ -27,7 +27,12 @@ export function TriggersCard({ content: c, rule, words, error, onChange }: Props
   const t = useT();
   const features = useQuery(referenceQuery).data?.ruleFeatures ?? [];
   const any = c.whenLogic === "any";
-  const first = words.events[0];
+  const first = firstEvent(words.events);
+  const add = (o: EventOption) => {
+    // Второе событие обычно значит «или»
+    const both = c.triggers.length === 1 && !c.windowSec && features.includes("whenAny");
+    onChange(withTriggers({ ...c, ...(both && { whenLogic: "any" }) }, [...c.triggers, newTrigger(o)]));
+  };
   return (
     <Card title={t("rules.when")} error={error}>
       {c.triggers.map((x, i) => (
@@ -48,7 +53,7 @@ export function TriggersCard({ content: c, rule, words, error, onChange }: Props
       ))}
       <div className="rl-foot">
         {first && (
-          <Button small onClick={() => onChange(withTriggers(c, [...c.triggers, newTrigger(first)]))}>
+          <Button small onClick={() => add(first)}>
             {t("rules.addEvent")}
           </Button>
         )}

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { localInput } from "../../../core/now";
 import { createUnitHold } from "../../../core/api/gen/contract";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
@@ -6,7 +7,6 @@ import { useProblemText } from "../../../core/i18n/useProblemText";
 import { Button } from "../../../ui/Button";
 import { Dialog } from "../../../ui/Dialog";
 import { toast } from "../../../ui/toasts";
-import { localInput } from "./time";
 import type { Timeline } from "./useTimeline";
 
 interface Props {

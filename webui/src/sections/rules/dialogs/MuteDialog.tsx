@@ -3,7 +3,7 @@ import { useT } from "../../../core/i18n/I18n";
 import { Button } from "../../../ui/Button";
 import { Dialog } from "../../../ui/Dialog";
 import { useLists } from "../queries";
-import { useNow } from "../useNow";
+import { useNow } from "../../../core/now";
 import { useRuleActions } from "../useRuleActions";
 import { clearMarks } from "../view";
 import { NameList } from "./NameList";
@@ -16,7 +16,7 @@ type When = (typeof WHEN)[number];
 export function MuteDialog({ ids, onClose }: { ids: readonly string[]; onClose: () => void }) {
   const t = useT();
   const id = useId();
-  const now = useNow();
+  const now = useNow(30_000);
   const { rules } = useLists();
   const { mute } = useRuleActions();
   const [when, setWhen] = useState<When>("hour");

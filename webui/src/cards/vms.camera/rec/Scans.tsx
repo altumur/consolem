@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { localInput } from "../../../core/now";
 import { createArchiveScan, deleteArchiveScan, listArchiveScans } from "../../../core/api/gen/contract";
 import type { ArchiveScanResult } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
@@ -7,7 +8,7 @@ import { useSystem } from "../../../core/kinds/SystemProvider";
 import { Button } from "../../../ui/Button";
 import { Dialog } from "../../../ui/Dialog";
 import { Icon } from "../../../ui/Icon";
-import { localInput, useTime } from "../view/time";
+import { useTime } from "../view/time";
 import { ArchiveField, jobBody, JobFields, KindField, NEW_JOB, useDetectorKinds, type Job } from "./JobFields";
 import { scansKey, useJobRequest } from "./useJobs";
 import type { Recording } from "./useRecording";

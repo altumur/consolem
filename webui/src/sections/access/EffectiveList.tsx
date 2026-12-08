@@ -44,7 +44,7 @@ export function EffectiveList({ rows, many }: { rows: readonly EffRow[]; many: b
     </Card>
   );
 }
-export function EffHead() {
+function EffHead() {
   const t = useT();
   return (
     <tr>

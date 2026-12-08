@@ -1,7 +1,7 @@
 import { Menu as Base } from "@base-ui/react/menu";
 import type { ReactElement, ReactNode } from "react";
 
-export interface MenuItem {
+interface MenuItem {
   id: string;
   label: ReactNode;
   danger?: boolean;
@@ -11,7 +11,7 @@ export interface MenuItem {
   onPick: () => void;
 }
 /** Подзаголовок или черта между пунктами */
-export interface MenuGap {
+interface MenuGap {
   id: string;
   gap: true;
   label?: ReactNode;

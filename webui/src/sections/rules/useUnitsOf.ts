@@ -17,16 +17,14 @@ export function useUnitsOf(wanted: Wanted | null) {
     enabled: wanted !== null,
     staleTime: 10_000,
     placeholderData: keepPreviousData,
-    queryFn: async () =>
-      (
-        await listUnits({
-          limit: FOUND,
-          ...(wanted?.implements && { implements: wanted.implements.join(",") }),
-          ...(wanted?.kinds && { kind: wanted.kinds.join(",") }),
-          ...(wanted?.parent && { parentId: wanted.parent }),
-          ...(wanted?.q && { q: wanted.q }),
-        })
-      ).items,
+    queryFn: () =>
+      listUnits({
+        limit: FOUND,
+        ...(wanted?.implements && { implements: wanted.implements.join(",") }),
+        ...(wanted?.kinds && { kind: wanted.kinds.join(",") }),
+        ...(wanted?.parent && { parentId: wanted.parent }),
+        ...(wanted?.q && { q: wanted.q }),
+      }),
   });
-  return data ?? [];
+  return { units: data?.items ?? [], more: data?.nextCursor !== undefined };
 }

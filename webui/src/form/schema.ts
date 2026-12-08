@@ -3,6 +3,7 @@ import type { JsonSchema, Text } from "../core/api/gen/contract.schemas";
 /** Поле схемы вида: что из JSON Schema и расширений x-* понимает форма. Незнакомое пропускает. */
 export interface FieldSchema {
   type?: string | string[];
+  title?: string;
   enum?: (string | number)[];
   items?: FieldSchema;
   properties?: Record<string, FieldSchema>;
@@ -56,7 +57,7 @@ export const typeOf = (p: FieldSchema) =>
 export const isNullable = (p: FieldSchema) => Array.isArray(p.type) && p.type.includes("null");
 export const refOf = (p: FieldSchema) => p["x-ref"] ?? p.items?.["x-ref"] ?? null;
 
-export type Widget =
+type Widget =
   "text" | "textarea" | "switch" | "select" | "multiselect" | "number" | "password" | "ref" | "refs" | "json" | "group";
 
 /** Чем показать поле; null — нечем: поле только для чтения. */

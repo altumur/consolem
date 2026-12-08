@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useWord } from "../../../core/i18n/useWord";
 import type { RuleEscalate, RuleStep } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { referenceQuery } from "../../../core/kinds/queries";
@@ -8,7 +9,7 @@ import { Button } from "../../../ui/Button";
 import { kindsWith } from "../catalog";
 import type { ControlStep } from "../model";
 import { IconButton, NumberInput } from "../parts";
-import { useWord } from "../words";
+
 import { RoleSelect } from "./RoleSelect";
 import { ParamGrid } from "./ParamGrid";
 import type { StepContext } from "./context";

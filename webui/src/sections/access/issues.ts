@@ -28,12 +28,12 @@ export interface Issue {
   tab?: string;
   fix?: { do: "deleteRole" | "deleteGroup" | "disable" | "unassign"; id: string; roleId?: string };
 }
-export interface Terms {
+interface Terms {
   staleDays: number;
   soonDays: number;
   myId: string;
 }
-export const KEY_SOON_DAYS = 14;
+const KEY_SOON_DAYS = 14;
 
 /** Что не используется, истекло или противоречит другим настройкам: сначала важное. */
 export function issuesOf(

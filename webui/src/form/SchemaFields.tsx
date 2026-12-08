@@ -2,9 +2,9 @@ import type { ProblemError, Unit } from "../core/api/gen/contract.schemas";
 import { shown, type Path } from "../core/draft/draft";
 import { covers, editUnit, useDrafts } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
-import { useText } from "../core/i18n/useText";
 import { useFieldError } from "./errorText";
 import { Field } from "./Field";
+import { useFieldText } from "./useFieldText";
 import { entries, isReadOnly, widgetOf, type Entry, type FieldSchema } from "./schema";
 
 const NO_ERRORS: readonly ProblemError[] = [];
@@ -39,24 +39,22 @@ export function UnitField({
   locked: boolean;
 }) {
   const t = useT();
-  const text = useText();
+  const fieldText = useFieldText();
   const errorText = useFieldError();
   const draft = useDrafts((s) => s.drafts[unit.uid]);
   const errors = useDrafts((s) => s.errors[unit.uid]) ?? NO_ERRORS;
   const name = path.at(-1) ?? "";
   const top = path[0] === "name" ? "name" : (path[1] ?? "");
-  // Объект без виджета: его поля — в общей сетке
+  // Вложенный объект — своя группа: без заголовка «min» и «max» ничего не значат
   if (widgetOf(schema) === "group")
-    return entries(schema).map(([key, p]) => (
-      <UnitField
-        key={key}
-        unit={unit}
-        parent={schema}
-        path={[...path, key]}
-        schema={p}
-        locked={locked || schema.readOnly === true}
-      />
-    ));
+    return (
+      <fieldset className="sf-wide" style={{ border: 0, padding: 0, margin: "0 0 12px", minWidth: 0 }}>
+        <legend className="sub">{fieldText.label(name, schema)}</legend>
+        <div className="g">
+          <GroupFields unit={unit} path={path} schema={schema} locked={locked} />
+        </div>
+      </fieldset>
+    );
   const error = errors.find((e) => covers(e, path));
   const origin = unit.inherited?.[top];
   const bound = schema["x-bound-to"];
@@ -74,11 +72,38 @@ export function UnitField({
       error={error && errorText(error)}
       secretSet={unit.secrets?.[name] === true}
       inherited={origin && t(`field.inherited.${origin.from}`)}
-      resets={bound === undefined ? undefined : text(parent.properties?.[bound]?.["x-label"]) || bound}
+      resets={bound === undefined ? undefined : fieldText.label(bound, parent.properties?.[bound])}
       self={{ uid: unit.uid, domainId: unit.domainId ?? null }}
       onChange={(next) => {
         editUnit(unit, path, next);
       }}
     />
   );
+}
+
+/** Поля вложенного объекта. */
+export function GroupFields({
+  unit,
+  path,
+  schema,
+  locked,
+}: {
+  unit: Unit;
+  path: Path;
+  schema: FieldSchema;
+  locked: boolean;
+}) {
+  // Порядок — как в схеме: «от» стоит раньше «до»
+  const order = Object.keys(schema.properties ?? {});
+  const fields = entries(schema).sort(([a], [b]) => order.indexOf(a) - order.indexOf(b));
+  return fields.map(([key, p]) => (
+    <UnitField
+      key={key}
+      unit={unit}
+      parent={schema}
+      path={[...path, key]}
+      schema={p}
+      locked={locked || schema.readOnly === true}
+    />
+  ));
 }

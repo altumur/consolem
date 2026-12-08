@@ -1,7 +1,7 @@
 import type { LicenseKey } from "../api/gen/contract.schemas";
 
 export type Feature = LicenseKey["features"][number];
-export interface DomainShare {
+interface DomainShare {
   used: number;
   limit: number | null;
 }
@@ -9,7 +9,7 @@ export const shareOf = (f: Feature, domainId: string): DomainShare =>
   f.domains.find((d) => d.domainId === domainId) ?? { used: 0, limit: null };
 export const usedOf = (f: Feature) => f.domains.reduce((sum, d) => sum + d.used, 0);
 
-export type Rest =
+type Rest =
   | { type: "free"; n: number | null }
   /** Занял больше своего лимита */
   | { type: "overLimit"; n: number }

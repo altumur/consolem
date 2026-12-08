@@ -24,7 +24,7 @@ export const NEW_USER = {
   mobile: "0",
   password: "",
 };
-export type NewUserForm = typeof NEW_USER;
+type NewUserForm = typeof NEW_USER;
 export const userOfForm = (f: NewUserForm, today: string, rest: Partial<User> = {}) =>
   newUser(f.login.trim(), {
     name: f.name.trim(),
@@ -156,11 +156,12 @@ export function UserWizard({ onClose }: { onClose: () => void }) {
       onStep={(to) => form.put({ step: to })}
       sum={[fields.login, t("access.rolesCount", { n: roleIds.length })].filter(Boolean).join(" · ")}
       action={t("access.toDraft")}
+      dirty={form.dirty}
       onDone={done}
       onCancel={close}
       onClose={() => {
         // Пароль закрытое окно не хранит
-        form.put({ password: "" });
+        if (form.dirty) form.put({ password: "" });
         onClose();
       }}
       steps={[

@@ -5,7 +5,8 @@ import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { toast } from "../../ui/toasts";
 import { useAccess } from "./AccessProvider";
-import { fileName, saveCsv, usersCsv } from "./csv";
+import { saveCsv } from "../../ui/csv";
+import { fileName, usersCsv } from "./csv";
 import { addMembers, removeMembers } from "./edits";
 import { List } from "./List";
 import { catalogOf, groupOf, roleOf, userOf, type User, type UserGroup } from "./model";
@@ -13,7 +14,8 @@ import { Card } from "./Page";
 import { allRoleIds } from "./people";
 import { PickUsersDialog } from "./PickUsers";
 import { SyncButton, useSyncAgo } from "./SyncState";
-import { LdapChip, NodeLink, PickAll, PickBar, PickOne, rowClass, UserState, useSelection } from "./UserParts";
+import { LdapChip, NodeLink, rowClass, UserState } from "./UserParts";
+import { PickAll, PickBar, PickOne, useSelection } from "./Picks";
 import { useWords } from "./useWords";
 import { until } from "./words";
 
@@ -55,7 +57,7 @@ export function GroupMembers({ group }: { group: UserGroup }) {
             write && others(people).length
               ? (found) => (
                   <PickBar found={others(found)} selection={selection}>
-                    <Button small onClick={() => saveCsv(usersCsv(state, people), fileName("group", group.name))}>
+                    <Button small onClick={() => saveCsv(fileName("group", group.name), usersCsv(state, people))}>
                       {t("access.exportCsv")}
                     </Button>
                     <Button

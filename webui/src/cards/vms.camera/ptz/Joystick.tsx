@@ -26,7 +26,7 @@ interface Props {
 }
 
 /** Кнопка движения: держат — камера едет. */
-export const holdProps = ({ run, stop }: Mover, move: Move) => ({
+const holdProps = ({ run, stop }: Mover, move: Move) => ({
   onPointerDown: (e: PointerEvent) => {
     e.stopPropagation();
     if (e.button === 0) run(move);

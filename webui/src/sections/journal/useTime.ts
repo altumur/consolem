@@ -33,6 +33,11 @@ export function useTime() {
       dayOf(from) === dayOf(to - 1)
         ? `${day(from)} ${minutes(from)}–${minutes(to)}`
         : `${day(from)} ${minutes(from)} – ${day(to)} ${minutes(to)}`,
+    /** Со смещением пояса системы */
+    iso: (at: number) =>
+      new Intl.DateTimeFormat("sv-SE", { timeZone, dateStyle: "short", timeStyle: "medium" })
+        .format(at)
+        .replace(" ", "T") + offset(at).slice(3),
     timeZone,
     offset: offset(now),
     // С переходом на летнее время смещение у записей разное: вместо него имя пояса

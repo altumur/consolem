@@ -301,12 +301,19 @@ test("мастер закрыли: введённое ждёт, кроме па�
   await wizard.getByRole("button", { name: "Далее" }).click();
   await wizard.getByRole("button", { name: "Далее" }).click();
   await page.keyboard.press("Escape");
+  await wizard.getByRole("button", { name: "Закрыть: введённое сохранится" }).click();
   await expect(wizard).toHaveCount(0);
   await start();
   await expect(wizard.getByRole("button", { name: "В черновик" })).toBeDisabled();
   await wizard.getByRole("button", { name: "Учётная запись" }).click();
   await expect(wizard.getByLabel("Логин")).toHaveValue("tester");
   await expect(wizard.getByLabel("Пароль", { exact: true })).toHaveValue("");
+  await wizard.getByRole("button", { name: "Отмена" }).click();
+  await expect(page.getByText("Отменить создание?")).toBeVisible();
+  await page.getByRole("button", { name: "Не создавать" }).click();
+  await expect(wizard).toHaveCount(0);
+  await start();
+  await expect(wizard.getByLabel("Логин")).toHaveValue("");
 });
 
 test("исключения роли: кого и чего лишает понижение, «Убрать» возвращает", async ({ page, openApp }) => {

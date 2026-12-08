@@ -5,7 +5,7 @@ import { useChildList, useChildren } from "../../form/useChildren";
 
 export { useChildList, useChildren };
 
-export interface CameraParts {
+interface CameraParts {
   streams: Unit[];
   detectors: Unit[];
   periphery: Unit[];

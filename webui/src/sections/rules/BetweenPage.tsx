@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { useWord } from "../../core/i18n/useWord";
 import { getScenarios, getScenariosStatus, putScenarios } from "../../core/api/gen/contract";
 import type { Scenario, ScenarioDoc, ScenarioStatus } from "../../core/api/gen/contract.schemas";
 import { ApiError } from "../../core/api/problem";
@@ -14,7 +15,7 @@ import { Confirm } from "../../ui/Confirm";
 import { toast } from "../../ui/toasts";
 import { Card, PageHead } from "./parts";
 import { ScenarioForm } from "./ScenarioForm";
-import { useUnits, useWord } from "./words";
+import { useUnits } from "./words";
 
 /** «Между камерами»: сценарии домена. Документ пишется целиком. */
 export function BetweenPage() {

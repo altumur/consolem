@@ -5,12 +5,12 @@ import { useNav } from "../../core/nav/nav";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { Pager } from "../../ui/Pager";
-import { saveFile } from "../../ui/saveFile";
+import { csv, saveCsv } from "../../ui/csv";
 import { SearchBox } from "../../ui/SearchBox";
 import { usePages } from "../../ui/usePages";
 import { useMark, useSelection } from "../selection";
 import { Facets } from "./Facets";
-import { csv, filterItems, modelOf, search, sortItems, type Column, type Filter, type Item, type State } from "./items";
+import { filterItems, modelOf, search, sortItems, type Column, type Filter, type Item, type State } from "./items";
 import { ObjectRow } from "./ObjectRow";
 
 const COLUMNS: readonly Column[] = ["name", "kindName", "ip", "server", "model", "state"];
@@ -64,7 +64,7 @@ export function ObjectTable({ items, name, more, busy, tools, bar, first }: Prop
       modelOf(i),
       t(`tree.status.${i.state as State}`),
     ]);
-    saveFile(`${name.replace(/[^\p{L}\p{N}.-]+/gu, "_").slice(0, 48)}_devices.csv`, csv([head, ...cells]), "text/csv");
+    saveCsv(`${name.replace(/[^\p{L}\p{N}.-]+/gu, "_").slice(0, 48)}_devices.csv`, csv([head, ...cells]));
   };
   return (
     <>

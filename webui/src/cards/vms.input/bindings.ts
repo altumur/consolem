@@ -17,7 +17,7 @@ export interface Clash {
   other: string;
 }
 /** Кнопки модели: что говорит схема объекта. */
-export interface Pad {
+interface Pad {
   buttons: string[];
   byDefault: Bindings;
   /** Назначения задал производитель */

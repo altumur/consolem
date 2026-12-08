@@ -19,7 +19,7 @@ export { contentOf, emptyRule } from "../../core/ruleContent";
 export type UnitStep = Extract<RuleAction, { type: "unitAction" }>;
 export type SystemStep = Extract<RuleAction, { source: string }>;
 export type ControlStep = RuleWait | RuleWaitEvent | RuleAsk | RuleEscalate | RuleCheck | RuleAfter | RuleAbort;
-export type BranchStep = RuleWaitEvent | RuleAsk | RuleCheck;
+type BranchStep = RuleWaitEvent | RuleAsk | RuleCheck;
 
 export const isControl = (s: RuleStep): s is ControlStep => "control" in s;
 export const isUnitStep = (s: RuleStep): s is UnitStep => "type" in s && s.type === "unitAction";

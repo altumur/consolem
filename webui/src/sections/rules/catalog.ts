@@ -21,7 +21,7 @@ export interface EventOption {
   group: Text;
 }
 /** Команда объекта. У правила записан только её код: виды с одним кодом — один пункт, подписи рядом. */
-export interface ActionOption {
+interface ActionOption {
   id: string;
   labels: Text[];
   kinds: string[];
@@ -85,8 +85,13 @@ export function actionFields(
   return { fields: [...fields.values()], required: [...required] };
 }
 
-export type SystemAction = Reference["ruleActions"][number];
+type SystemAction = Reference["ruleActions"][number];
 export const systemKey = (a: { source: string; action: string }) => `${a.source}.${a.action}`;
+
+/** С чего начинают новое событие и новый шаг, пока не выбрали другое */
+const FIRST = { event: "motion", action: "record" };
+export const firstEvent = (options: readonly EventOption[]) =>
+  options.find((o) => o.event.id === FIRST.event) ?? options[0];
 
 export const newTrigger = (o: EventOption): RuleTrigger => ({
   source: "unit",
@@ -96,10 +101,20 @@ export const newTrigger = (o: EventOption): RuleTrigger => ({
   match: {},
 });
 /** Команда нового шага: у правила по событию — над устройством события, если команда ему подходит. */
-export function newUnitStep(o: ActionOption, triggers: readonly RuleTrigger[]): UnitStep {
+export function newUnitStep(o: ActionOption, triggers: readonly RuleTrigger[], kinds: Kinds): UnitStep {
   const fits = triggers.some((t) => t.kinds?.some((k) => o.kinds.includes(k)));
-  return { type: "unitAction", action: o.id, target: fits ? FROM_EVENT : null, params: {} };
+  const params = o.id === FIRST.action ? recordParams(triggers, kinds) : {};
+  return { type: "unitAction", action: o.id, target: fits ? FROM_EVENT : null, params };
 }
+/** Пока идёт событие; событие без конца — десять минут. */
+function recordParams(triggers: readonly RuleTrigger[], kinds: Kinds): Record<string, unknown> {
+  const events = eventOptions(kinds);
+  return triggers.some((t) => eventOf(events, t)?.event.ends)
+    ? { duration: "event", afterSec: 0 }
+    : { duration: "min", minutes: 10 };
+}
+export const firstStep = <T extends { id: string }>(options: readonly T[]) =>
+  options.find((o) => o.id === `u:${FIRST.action}`) ?? options[0];
 export function newSystemStep(a: SystemAction): RuleAction {
   return { source: a.source as "client" | "ntf" | "net" | "rule", action: a.action };
 }

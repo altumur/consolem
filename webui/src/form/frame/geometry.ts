@@ -4,6 +4,9 @@ export type Point = readonly [x: number, y: number];
 export const WIDTH = 160;
 export const HEIGHT = 90;
 
+export const isPoint = (v: unknown): v is Point =>
+  Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === "number");
+
 const round = (v: number) => Number(v.toFixed(4));
 export const clamp = (v: number, min = 0, max = 1) => round(Math.min(max, Math.max(min, v)));
 

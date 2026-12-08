@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
+import { useTypeText } from "../../form/detectors/useTypeText";
 import { useT } from "../../core/i18n/I18n";
 import { useNav } from "../../core/nav/nav";
 import { childrenQuery } from "../../core/units/queries";
@@ -9,7 +10,6 @@ import { Pager } from "../../ui/Pager";
 import { usePages } from "../../ui/usePages";
 import { useMark, useSelection } from "../selection";
 import { stateOf, zoneOf, type DetectorRow } from "./rows";
-import { useTypeText } from "./useDetectors";
 
 /** Строка с тем, что написано в ячейках. */
 export interface TableRow extends DetectorRow {

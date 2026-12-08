@@ -2,7 +2,7 @@ import type { ReferenceAccess, Text, UnitKind } from "../../core/api/gen/contrac
 import { activeRoles } from "./people";
 import type { AccessRole, AccessState, User } from "./model";
 
-export interface AccessClass {
+interface AccessClass {
   id: string;
   /** Подпись вида; у классов из словаря интерфейса подпись своя */
   label?: Text | undefined;
@@ -71,8 +71,8 @@ export function rulesOf(access: ReferenceAccess, kinds: ReadonlyMap<string, Unit
 export const levelsOf = (rules: Rules, cls: string) => rules.classes.get(cls)?.levels ?? [];
 export const rank = (rules: Rules, cls: string, level: string | undefined) =>
   level ? levelsOf(rules, cls).indexOf(level) : -1;
-export const lowest = (rules: Rules, cls: string) => levelsOf(rules, cls)[0] ?? "";
-export const highest = (rules: Rules, cls: string) => levelsOf(rules, cls).at(-1) ?? "";
+const lowest = (rules: Rules, cls: string) => levelsOf(rules, cls)[0] ?? "";
+const highest = (rules: Rules, cls: string) => levelsOf(rules, cls).at(-1) ?? "";
 export const isVisible = (rules: Rules, cls: string, level: string) =>
   rank(rules, cls, level) >= rank(rules, cls, rules.visibleFrom[cls]);
 

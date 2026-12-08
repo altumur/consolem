@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useIntl } from "react-intl";
+import { useWord } from "../../core/i18n/useWord";
 import type { RuleVersion } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { Button } from "../../ui/Button";
@@ -8,7 +9,7 @@ import type { Change } from "./changes";
 import { contentOf } from "./model";
 import { Card } from "./parts";
 import { useChanges } from "./useChanges";
-import { useRuleWords, useWord } from "./words";
+import { useRuleWords } from "./words";
 
 interface Props {
   versions: RuleVersion[];

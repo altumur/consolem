@@ -17,7 +17,7 @@ import { rebase } from "./merge";
 import { userOf, type AccessState, type User } from "./model";
 import { allRoleIds, isAdmin, managesUsers } from "./people";
 
-export interface AccessContext extends Snapshot {
+interface AccessContext extends Snapshot {
   /** Что на сервере */
   server: AccessState;
   /** Что на экране: черновик поверх сервера */

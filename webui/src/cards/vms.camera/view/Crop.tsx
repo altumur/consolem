@@ -1,10 +1,10 @@
 import { useState, type PointerEvent } from "react";
+import { clamp } from "../../../form/frame/geometry";
 import { useT } from "../../../core/i18n/I18n";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { areaOf, isArea, type Area } from "./exportStart";
 
-const clamp = (v: number) => Math.max(0, Math.min(1, v));
 function pointOf(e: PointerEvent<HTMLElement>) {
   const box = e.currentTarget.getBoundingClientRect();
   return [clamp((e.clientX - box.left) / box.width), clamp((e.clientY - box.top) / box.height)] as const;

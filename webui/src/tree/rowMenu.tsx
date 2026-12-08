@@ -35,7 +35,7 @@ import { useTreeView } from "./useTree";
 const cut = createStore<{ ids: readonly string[] }>(() => ({ ids: [] }));
 export const useCut = () => useStore(cut, (s) => s.ids);
 
-export interface RowActions {
+interface RowActions {
   open: (row: NodeRow) => void;
   rename: (row: NodeRow) => void;
   collapse: (row: NodeRow) => void;

@@ -4,7 +4,7 @@ import { modeOf, isMuted, type RuleFilter } from "./model";
 import { Card, PageHead } from "./parts";
 import { useLists } from "./queries";
 import { lastDay, useFires } from "./useFires";
-import { useNow } from "./useNow";
+import { useNow } from "../../core/now";
 import { usePage, view } from "./view";
 
 const TOP = 5;
@@ -13,7 +13,7 @@ const TOP = 5;
 export function Overview() {
   const t = useT();
   const { rules } = useLists();
-  const now = useNow();
+  const now = useNow(30_000);
   const fires = useFires(rules.map((r) => r.id));
   const { open } = usePage();
   const stats = rules.map((rule) => {

@@ -58,7 +58,7 @@ function rolePlan(from: AccessState, to: AccessState, w: Words): PlanLine[] {
   ];
 }
 /** «Имя» — комментарий; вход: расписание; кто подтверждает. */
-export function cardText(r: AccessRole, state: AccessState, w: Words): string {
+function cardText(r: AccessRole, state: AccessState, w: Words): string {
   const boss = r.supervision.roleId ? roleOf(state, r.supervision.roleId)?.name : undefined;
   return [
     r.comment ? `${quoted(r.name)} — ${r.comment}` : quoted(r.name),

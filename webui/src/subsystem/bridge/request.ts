@@ -2,7 +2,7 @@ import type { BridgeOp } from "../../core/api/gen/bridgeOps";
 import { isRecord, type Json } from "../messages";
 import { invalid } from "./refusal";
 
-export interface BridgeRequest {
+interface BridgeRequest {
   method: string;
   path: string;
   body: unknown;

@@ -189,20 +189,15 @@
         "do": "click"
       },
       {
-        "ru": "Консоль перечитала правило: план сравнивает просьбу с тем, что есть сейчас. Проверяем его ещё раз.",
-        "en": "The console read the rule again: the plan compares the request with the current rule. Check it again.",
-        "at": "css:#asstDock > text выпадает"
-      },
-      {
-        "ru": "Нажимаем «Применить».",
-        "en": "Click “Apply”.",
+        "ru": "План сравнивали с прежним правилом. Нажимаем «Применить».",
+        "en": "The plan was compared with the old rule. Click “Apply”.",
         "at": "css:#asstDock > button Применить",
         "do": "click"
       },
       {
-        "ru": "План применён, а правка другого администратора осталась: правило работает в режиме «Только журнал».",
-        "en": "The plan is applied, and the change of the other administrator stays: the rule is in the “Log only” state.",
-        "at": "css:#main > radio Только журнал"
+        "ru": "Консоль не записала план: правило изменилось после него. Чужая правка осталась на месте. Кнопка «Спросить заново» строит новый план.",
+        "en": "The console did not write the plan: the rule changed after it. The other administrator's change stays in place. The “Ask again” button builds a new plan.",
+        "at": "css:#asstDock > button Спросить заново"
       }
     ]
   },

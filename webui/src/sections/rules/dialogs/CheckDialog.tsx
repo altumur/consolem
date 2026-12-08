@@ -6,7 +6,7 @@ import { Dialog } from "../../../ui/Dialog";
 import { FINDINGS, findings, type Finding } from "../audit";
 import { useLists } from "../queries";
 import { useFires } from "../useFires";
-import { useNow } from "../useNow";
+import { useNow } from "../../../core/now";
 import { usePage } from "../view";
 import { useIssueText } from "../words";
 
@@ -17,7 +17,7 @@ export function CheckDialog({ onClose }: { onClose: () => void }) {
   const issueText = useIssueText();
   const { rules } = useLists();
   const fires = useFires(rules.map((r) => r.id));
-  const now = useNow();
+  const now = useNow(30_000);
   const { open } = usePage();
   const found = findings(rules, (id) => fires.has(id), now);
   const what = ({ code, rules: [first, ...rest] }: Finding) => {

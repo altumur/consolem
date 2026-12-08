@@ -21,7 +21,7 @@ export interface Plan {
   /** Шаги своих страниц подсистем */
   steps: DraftStep[];
 }
-export interface StepOutcome extends Pick<DraftStep, "owner" | "step"> {
+interface StepOutcome extends Pick<DraftStep, "owner" | "step"> {
   state: "ok" | "fail" | "cancel";
   code?: string;
   createdId?: string;

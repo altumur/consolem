@@ -100,7 +100,7 @@ function base(s: Plan, d: Date): Span[] {
       return [];
   }
 }
-export type DaySource = { type: "base" } | { type: "out" } | { type: "special"; n: number };
+type DaySource = { type: "base" } | { type: "out" } | { type: "special"; n: number };
 /** День без хвоста вчерашнего интервала. Из подходящих особых дней действует первый. */
 export function ownDay(s: Plan, groups: readonly DayGroup[], d: Date): { spans: Span[]; source: DaySource } {
   const x = iso(d);
@@ -182,7 +182,7 @@ export const resizeCycle = (c: Plan["cycle"], length: number): Plan["cycle"] => 
   days: [...c.days, ...days(Math.max(0, length - c.days.length))].slice(0, length),
 });
 
-export type ScheduleError = "name" | "nameLong" | "interval" | "cycleStart" | "date" | "valid";
+type ScheduleError = "name" | "nameLong" | "interval" | "cycleStart" | "date" | "valid";
 export const NAME_MAX = 100;
 /** Почему расписание сохранить нельзя. */
 export function scheduleError(s: ScheduleWrite): ScheduleError | null {

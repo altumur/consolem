@@ -17,7 +17,7 @@ export function usePage() {
 }
 
 // ── Список слева ──
-export type RuleDialog =
+type RuleDialog =
   | { type: "new" | "check" }
   | { type: "mute" | "delete"; ids: readonly string[] }
   | { type: "state"; ids: readonly string[]; mode: "off" | "watch" | "work" };

@@ -10,9 +10,8 @@ import { canDelete, canExclude, isOf } from "../../core/kinds/abilities";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { unitsQuery } from "../../core/units/lists";
 import type { MenuEntry } from "../../ui/Menu";
-import { saveFile } from "../../ui/saveFile";
+import { csv, saveCsv } from "../../ui/csv";
 import { toast } from "../../ui/toasts";
-import { csv } from "../contents/items";
 import { RemoveDialog } from "../RemoveDialog";
 import { useAccept } from "../servers/AcceptDialog";
 import { ExcludeDialog } from "../servers/ExcludeDialog";
@@ -161,6 +160,6 @@ function useCsv({ units, items }: Selected) {
         t(p["enabled"] === false ? "common.no" : "common.yes"),
       ];
     });
-    saveFile(`${t("bulk.csv.file")}-${units.length}.csv`, csv([head, ...rows]), "text/csv");
+    saveCsv(`${t("bulk.csv.file")}-${units.length}.csv`, csv([head, ...rows]));
   };
 }

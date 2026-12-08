@@ -8,6 +8,7 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import { unitsByIds } from "../../core/units/lists";
 import { asFields } from "../../form/schema";
 import { useNames } from "../../form/RefField";
+import { useFieldText } from "../../form/useFieldText";
 import { useValueText } from "../../form/useValueText";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
@@ -132,6 +133,7 @@ const namesOf = (list: readonly Skip[]) =>
 function useStepText(units: readonly Unit[], change: Change) {
   const t = useT();
   const text = useText();
+  const fieldText = useFieldText();
   const valueText = useValueText();
   const { kinds } = useSystem();
   const { archiveId, recordScheduleId } = change.values;
@@ -152,7 +154,7 @@ function useStepText(units: readonly Unit[], change: Change) {
     }
     const schema = fields[part] ?? {};
     const value = change.values[part];
-    const label = text(schema["x-label"]) || part;
+    const label = fieldText.label(part, schema);
     // Режим записи план ставит сам вслед за архивом
     if (value === undefined) return label;
     const said = typeof value === "string" ? (names.get(value) ?? value) : value;

@@ -105,3 +105,24 @@ test("готовый экспорт виден из другого раздел�
   await page.locator("#tst").getByRole("button", { name: "Показать" }).click();
   await expect(page.getByRole("heading", { name: /видео MKV/ })).toBeVisible();
 });
+
+test("убрали камеру — её детекторов в заказе нет", async ({ page, openApp }) => {
+  await openApp();
+  await page.getByRole("tab", { name: "Экспорт" }).click();
+  await page.getByRole("button", { name: "Добавить камеры" }).click();
+  await page.getByPlaceholder("Поиск камеры").fill("Главный вход");
+  await page.getByRole("checkbox", { name: "Главный вход", exact: true }).check();
+  await page.keyboard.press("Escape");
+  await page.getByRole("tab", { name: "Выделение" }).click();
+  await page.getByRole("button", { name: "Выбрать детекторы" }).click();
+  await page.locator(".exp-ti input").first().check();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Выбрано: 1" })).toBeVisible();
+  await page.getByRole("tab", { name: "Основное" }).click();
+  await page
+    .locator(".exp-cam", { hasText: "Главный вход" })
+    .getByRole("button", { name: /^Убрать/ })
+    .click();
+  await page.getByRole("tab", { name: "Выделение" }).click();
+  await expect(page.getByRole("button", { name: "Выбрать детекторы" })).toBeVisible();
+});

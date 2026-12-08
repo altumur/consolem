@@ -1,20 +1,20 @@
 import type { Unit } from "../core/api/gen/contract.schemas";
 import { useT } from "../core/i18n/I18n";
-import { useText } from "../core/i18n/useText";
 import type { FieldSchema } from "./schema";
+import { useFieldText } from "./useFieldText";
 import { useValueText } from "./useValueText";
 
 /** Наблюдаемое состояние: только просмотр. */
 export function StateCard({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
   const t = useT();
-  const text = useText();
+  const fieldText = useFieldText();
   const valueText = useValueText();
   const { link, observed, conditions } = unit.status ?? {};
   const rows: [key: string, label: string, value: string][] = [];
   if (link) rows.push(["link", t("card.link"), t(`card.link.${link}`)]);
   for (const [key, value] of Object.entries(observed ?? {})) {
     const field = schema.properties?.[key] ?? {};
-    rows.push([key, text(field["x-label"]) || key, valueText(field, value)]);
+    rows.push([key, fieldText.label(key, field), valueText(field, value)]);
   }
   for (const { type, status, message } of conditions ?? []) {
     // Всё применено — говорить не о чем

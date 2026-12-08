@@ -9,7 +9,8 @@ import type { FieldSchema } from "../../form/schema";
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { Icon } from "../../ui/Icon";
-import { ListSearch, matches } from "../../ui/ListSearch";
+import { matches } from "../../ui/pages";
+import { SearchBox } from "../../ui/SearchBox";
 import { asFiles, fileLimits, fileName, moved, type AudioFile } from "./files";
 
 const PATH = ["properties", "audioFiles"];
@@ -50,7 +51,7 @@ export function AudioFiles({ unit, schema }: { unit: Unit; schema: FieldSchema }
           onAdd={(path) => set([...files, { path }])}
         />
       )}
-      {files.length > 0 && <ListSearch label={t("spk.find")} value={query} onChange={setQuery} />}
+      {files.length > 0 && <SearchBox placeholder={t("spk.find")} value={query} onChange={setQuery} />}
       {!files.length && <p className="sub">{t("spk.empty")}</p>}
       {files.map(
         (file, i) =>

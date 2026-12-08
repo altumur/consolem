@@ -41,6 +41,7 @@ export function ImportWizard({ onClose }: { onClose: () => void }) {
       onStep={(to) => form.put({ step: to })}
       sum={t("access.import.sum", { made: n("new"), changed: n("upd"), skipped: n("skip"), bad: n("err") })}
       action={t("access.toDraftN", { n: ready })}
+      dirty={form.dirty}
       onDone={done}
       onCancel={close}
       onClose={onClose}

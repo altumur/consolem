@@ -1,3 +1,4 @@
+import { same } from "./rebase";
 import type { RuleContent } from "../../core/api/gen/contract.schemas";
 import type { MessageKey } from "../../core/i18n/languages";
 
@@ -15,8 +16,6 @@ export interface Show {
   condition: (x: RuleContent["conditions"][number]) => string;
   step: (x: RuleContent["steps"][number]) => string;
 }
-
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 const FIELDS: readonly [field: keyof RuleContent, label: MessageKey][] = [
   ["name", "rules.f.name"],

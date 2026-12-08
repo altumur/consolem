@@ -8,7 +8,7 @@ import { toast } from "../../../ui/toasts";
 import { hasBranches, isMuted } from "../model";
 import { useAct } from "../queries";
 import { doneOf } from "../useFires";
-import { useNow } from "../useNow";
+import { useNow } from "../../../core/now";
 import { usePage } from "../view";
 import type { RuleWords } from "../words";
 
@@ -30,7 +30,7 @@ export function RunDialog({ rule, words, onClose }: { rule: Rule; words: RuleWor
   const t = useT();
   const act = useAct();
   const { openTab } = usePage();
-  const now = useNow();
+  const now = useNow(30_000);
   const [run] = useState(() => createAction<RuleRunRequest, RuleFire>((body) => runRule(rule.id, body)));
   const start = async () => {
     const res = await act(["ruleFires", "rulePrompts"], () => run({}));

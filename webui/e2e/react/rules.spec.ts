@@ -171,3 +171,57 @@ test("событие списка номеров: список и запись �
   };
   expect(triggers[0]?.match).toMatchObject({ entryId: "p-0102" });
 });
+
+test("новое правило с нуля: движение и запись, событие ищут в списке", async ({ page, openApp, stand }) => {
+  await openApp();
+  await openRules(page);
+  await page.getByRole("button", { name: "Правило", exact: true }).click();
+  await page.getByRole("radio", { name: /По событию/ }).click();
+  await page.getByRole("button", { name: "Далее" }).click();
+  await page.getByRole("button", { name: "Создать правило" }).click();
+  await page.getByRole("button", { name: "Добавить событие" }).click();
+  await page.getByRole("button", { name: "Действие", exact: true }).click();
+  const event = page.getByLabel("Событие 1");
+  await expect(event.locator("option:checked")).toHaveText("Движение");
+  await expect(page.getByLabel("Действие 1: что сделать").locator("option:checked")).toHaveText("Записывать");
+
+  await event.click();
+  await page.keyboard.type("пересечение линии");
+  await expect(page.getByText(/^Показано \d+ из \d+$/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(event).toBeFocused();
+  await expect(event.locator("option:checked")).toHaveText("Движение");
+
+  await page.getByText("Поля события").click();
+  const json = page.getByRole("textbox", { name: "Поля события" });
+  await json.fill("{pass");
+  await json.blur();
+  await expect(page.getByText(/^Нужен объект JSON/)).toBeVisible();
+  await expect(json).toHaveValue("");
+
+  await page.getByRole("button", { name: /^Показать план/ }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^Применить/ })
+    .click();
+  await expect(page.getByText("Правило создано")).toBeVisible();
+  expect(await ruleOf(stand.url, "Новое правило")).toMatchObject({
+    triggers: [{ event: "motion" }],
+    steps: [{ action: "record", target: { fromEvent: true }, params: { duration: "event" } }],
+  });
+});
+
+test("возврат версии поверх неприменённой правки: с вопросом", async ({ page, openApp }) => {
+  await openApp();
+  await openRules(page);
+  await row(page, "Сирена по двери").click();
+  await page.getByLabel("Запусков в минуту").fill("9");
+  await page.getByRole("tab", { name: /История/ }).click();
+  const back = page.getByRole("button", { name: "Вернуть эту версию" }).first();
+  await back.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Отмена" }).click();
+  await expect(page.getByText(/не применен/)).toBeVisible();
+  await back.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Сбросить и вернуть версию" }).click();
+  await expect(page.getByRole("dialog", { name: "План изменений" })).toBeVisible();
+});

@@ -1,9 +1,9 @@
 import { useId, type ReactNode } from "react";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
-import { useText } from "../../core/i18n/useText";
 import type { FieldSchema } from "../../form/schema";
 import { widgetOf } from "../../form/schema";
+import { useFieldText } from "../../form/useFieldText";
 import { useValueText } from "../../form/useValueText";
 import { setValue, useBulk } from "./draft";
 import { spread } from "./fields";
@@ -13,10 +13,10 @@ const SHOWN = 3;
 /** Поле по схеме, одно на всех. */
 export function BulkField({ units, name, schema }: { units: readonly Unit[]; name: string; schema: FieldSchema }) {
   const t = useT();
-  const text = useText();
+  const fieldText = useFieldText();
   const valueText = useValueText();
   const widget = widgetOf(schema);
-  const label = text(schema["x-label"]) || name;
+  const label = fieldText.label(name, schema);
   const said = (v: unknown) =>
     name === "enabled" ? t(v === false ? "common.no" : "common.yes") : valueText({ ...schema, writeOnly: false }, v);
   const options =

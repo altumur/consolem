@@ -8,7 +8,7 @@ export interface Act {
   text?: string | undefined;
 }
 
-export class NotOnScreen extends Error {}
+class NotOnScreen extends Error {}
 
 const WAIT = 8000;
 export const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));

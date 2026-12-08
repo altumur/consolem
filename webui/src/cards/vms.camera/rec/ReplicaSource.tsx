@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { localInput } from "../../../core/now";
 import { runUnitAction } from "../../../core/api/gen/contract";
 import { useT } from "../../../core/i18n/I18n";
 import { useProblemText } from "../../../core/i18n/useProblemText";
@@ -7,7 +8,6 @@ import { Button } from "../../../ui/Button";
 import { Dialog } from "../../../ui/Dialog";
 import { Icon } from "../../../ui/Icon";
 import { toast } from "../../../ui/toasts";
-import { localInput } from "../view/time";
 import { EDGE, rowsOf, sourcesOf, type changeRow, type Row } from "./recording";
 import type { Recording } from "./useRecording";
 

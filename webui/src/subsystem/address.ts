@@ -7,7 +7,7 @@ export interface Address {
   from: string;
   to: string;
 }
-export type AddressProblem = "none" | "bad" | "same";
+type AddressProblem = "none" | "bad" | "same";
 
 /**
  * Адрес своей страницы (api/SETUP-UI.md, «Адрес и рамка»). Настоящая страница — с другого происхождения, чем консоль:
