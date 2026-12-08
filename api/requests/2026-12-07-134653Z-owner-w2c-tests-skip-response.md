@@ -3,7 +3,7 @@
 - Ответ mockup (Maxim Kabenin)
 - Ответ от 2026-12-08, UTC
 - Запрос: [2026-12-07-134653Z-owner-w2c-tests-skip-request.md](2026-12-07-134653Z-owner-w2c-tests-skip-request.md)
-- Итог: пп. 1–4, 6, 8 и 10 сделаны. П. 5 — в прототипе 142. П. 7 ждёт решения о механизме. П. 9 — описание, право ждёт ответа ngp. Уведомление о профилях — [2026-12-08-110746Z-mockup-contract-0-70-done-request.md](2026-12-08-110746Z-mockup-contract-0-70-done-request.md).
+- Итог: пп. 1–4, 6, 8 и 10 сделаны. П. 5 — в прототипе 142. П. 7 сделан 2026-12-08 (контракт 0.72.0). П. 9 — описание, право ждёт ответа ngp. Уведомление о профилях — [2026-12-08-110746Z-mockup-contract-0-70-done-request.md](2026-12-08-110746Z-mockup-contract-0-70-done-request.md).
 
 ## Тесты
 
@@ -25,7 +25,7 @@
 ## Описания профилей
 
 6. `findVolumes`, запись пути — профиль vms.volume/1 1.9, описание `path` в наборе `demo` и `api/BACKEND.md`: на Windows буква диска, регистр не важен; на Linux путь начинается с `/`, регистр важен. Коммит `2ca53bc1`.
-7. `findVolumes`, `longRunning` — **не сделано**. У `POST /kinds/{kind}/actions/{action}` (`runKindAction`) в контракте нет ответа `202` с операцией: `execution: longRunning` для команды вида сейчас нельзя объявить. Нужна правка механизма: ответ `202 Operation` у `runKindAction` и ожидание операции в консоли (`js/storage.js`). Скажите, делать ли её: мы готовы.
+7. `findVolumes`, `longRunning` — контракт 0.72.0, коммит `d74f6d9f`. У `runKindAction` есть ответ `202 Operation`: команда вида с `execution: longRunning` отвечает операцией из одного шага. `targetId` и новое поле `OperationItem.kind` — код вида, итог — новое поле `OperationItem.result`. Консоль ждёт операцию в прототипе 142 (`kindAction`, коммит `7f9d5e8b`). В `demo` `findVolumes` остаётся `instant`: объявляйте `longRunning`, когда консоль 142 будет в основном макете. Тест — «Долгая команда вида (0.72.0)…» в `tests/api-units.js`. Уведомление — [2026-12-08-133546Z-mockup-kind-long-running-done-request.md](2026-12-08-133546Z-mockup-kind-long-running-done-request.md).
 8. `listFolders`, отказы — профиль vms.volume/1 1.9, описание команды в `demo` и `api/BACKEND.md`: `503 UPSTREAM_UNAVAILABLE`; `422 VALIDATION_FAILED` с `field: /params/login` или `/params/password`; `401` не годится. Встроенный сервер сеть не судит, его поведение не менялось. Коммит `2ca53bc1`.
 9. `ptz.test`, право — в описании команды и в профиле vms.camera/1 1.16: нужно право управления поворотом (класс `tel`, уровень не ниже `LOWEST`). Поле `right` — новый отказ, поэтому мы спросили ngp: [2026-12-08-110044Z-mockup-ptz-test-right-request.md](2026-12-08-110044Z-mockup-ptz-test-right-request.md). Коммит `2ca53bc1`.
 10. `Commax` — в `vendor.examples` вида `eventsrc` в `demo` и в профиле vms.pos/1 1.8. Коммит `2ca53bc1`.
@@ -33,7 +33,7 @@
 ## Чего пока нет
 
 - П. 5 в основном макете — при переносе прототипа 142.
-- П. 7 — ждёт вашего решения о `202` у `runKindAction`.
+- П. 7 в основном макете — при переносе прототипа 142.
 - П. 9 — поле `right` после ответа ngp.
 
 Статус остаётся «в работе».
