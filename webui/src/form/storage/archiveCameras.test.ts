@@ -11,7 +11,7 @@ const cam = (name: string, properties: Record<string, unknown>): Unit => ({
   version: "1",
   properties,
 });
-const line = (name: string, p: Record<string, unknown>) => lineOf(cam(name, p), p, "A");
+const line = (name: string, p: Record<string, unknown>) => lineOf(cam(name, p), p, ["A"]);
 
 test("куда пишет камера", () => {
   expect(line("1", { archiveId: "A", recordMode: "always" }).binding).toBe("here");
@@ -23,7 +23,10 @@ test("куда пишет камера", () => {
 
 test("правка не уводит строку из отбора", () => {
   const unit = cam("1", { archiveId: "A", recordMode: "always" });
-  expect(lineOf(unit, { archiveId: undefined, recordMode: "none" }, "A")).toMatchObject({ binding: "here", row: null });
+  expect(lineOf(unit, { archiveId: undefined, recordMode: "none" }, ["A"])).toMatchObject({
+    binding: "here",
+    row: null,
+  });
 });
 
 test("срок без ограничения — самый большой, без записи сюда — в конце", () => {
@@ -33,7 +36,7 @@ test("срок без ограничения — самый большой, бе
     line("свой", { archiveId: "A", recordMode: "always", retentionDays: 90 }),
     line("общий", { archiveId: "A", recordMode: "always" }),
   ];
-  const names = (desc: boolean) => sortLines(lines, "ret", desc, 30).map((l) => l.unit.name);
+  const names = (desc: boolean) => sortLines(lines, "ret", desc, () => 30).map((l) => l.unit.name);
   expect(names(false)).toEqual(["общий", "свой", "всегда", "без"]);
   expect(names(true)).toEqual(["всегда", "свой", "общий", "без"]);
 });

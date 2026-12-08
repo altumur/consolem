@@ -34,3 +34,14 @@ export const recordsMotion = (rule: Rule, uid: string, places: Places) =>
   rule.start === "event" &&
   rule.triggers.some((t) => t.event === "motion" && reaches(t.target, uid, places)) &&
   steps(rule, "record", uid, places);
+
+/** Куда и на какую глубину правило копирует удержанные записи этого хранилища; null — не копирует. */
+export function heldCopy(rule: Rule, archiveId: string): { to: string | null; depthSec: number | null } | null {
+  for (const s of flatSteps(rule.steps)) {
+    if (!("params" in s) || !("action" in s) || s.action !== "replicateFrom") continue;
+    const { heldOnly, sourceId, depthSec } = s.params as Record<string, unknown>;
+    if (heldOnly === true && sourceId === archiveId)
+      return { to: s.target?.include[0]?.uid ?? null, depthSec: typeof depthSec === "number" ? depthSec : null };
+  }
+  return null;
+}

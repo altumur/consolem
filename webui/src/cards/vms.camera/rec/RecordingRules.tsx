@@ -1,6 +1,7 @@
 import type { Rule } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useNav } from "../../../core/nav/nav";
+import { rulePlace } from "../../../form/storage/rulePlace";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import type { RecordingRule } from "./useRecordingRules";
@@ -51,7 +52,7 @@ export function RecordingRules({ rules }: { rules: RecordingRule[] }) {
                   </span>
                 </td>
                 <td>
-                  <Button small onClick={() => go({ app: "rules", node: rule.id }, { link: true })}>
+                  <Button small onClick={() => go(rulePlace(rule.id), { link: true })}>
                     {t("rec.rules.open")}
                   </Button>
                 </td>

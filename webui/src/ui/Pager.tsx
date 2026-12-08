@@ -18,7 +18,7 @@ export function Pager({
   return (
     <div className="tfoot">
       <span className="sub">
-        {t("pager.shown", { from: (at - 1) * size + 1, to: Math.min(total, at * size), n: total })}
+        {t("pager.shown", { from: (at - 1) * size + 1, to: Math.min(total, at * size), total })}
       </span>
       {children}
       <span className="tfoot-gap" />

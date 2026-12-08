@@ -75,6 +75,8 @@ export function createLiveUpdates({ client, readUnits, idsMax, delay = 100 }: Op
           branches.has(`${String(layout)}|${String(id).replace(/^[a-z][\w.-]*:/i, "")}`),
       });
 
+    refreshLists(batch, changed);
+
     for (const [uid, m] of changed) {
       const open = client.getQueryData<Unit>(unitKey(uid));
       // Своя правка уже пришла ответом; событие состояния версию не меняет
@@ -82,6 +84,23 @@ export function createLiveUpdates({ client, readUnits, idsMax, delay = 100 }: Op
         void client.invalidateQueries({ queryKey: unitKey(uid) });
     }
     await refreshRows([...changed.keys()]);
+  }
+
+  // Списки: объект списка изменился или удалён, а в хранилищах мог и появиться
+  function refreshLists(batch: StreamMessage[], changed: ReadonlyMap<string, StreamMessage>) {
+    const deleted = new Set(batch.flatMap((m) => (m.type === "entity.deleted" ? (m.entityId ?? []) : [])));
+    const moved = batch.some((m) => m.type === "tree.changed");
+    if (!changed.size && !deleted.size && !moved) return;
+    void client.invalidateQueries({
+      queryKey: ["units"],
+      predicate: ({ queryKey: [, what], state: { data } }) =>
+        (moved && what === "storages") ||
+        (Array.isArray(data) &&
+          (data as Partial<Unit>[]).some(({ uid = "", version }) => {
+            const now = changed.get(uid)?.version;
+            return deleted.has(uid) || (now !== undefined && now !== version);
+          })),
+    });
   }
 
   // Строки дерева: одно чтение и одна запись в кэш на пачку событий

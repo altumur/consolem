@@ -43,17 +43,23 @@ export function useEdgeDevices(edges: readonly Unit[]): { list: EdgeDevice[]; re
   return { list, ready: !ids.length || (!owners.isPending && inside.every((q) => !q.isPending)) };
 }
 
-/** Все встроенные хранилища домена или одного сервера. */
-export function useEdges(domainId: string | null, serverId: string | null = null) {
+export function useEdgeUnits(domainId: string | null) {
   const { can, limits } = useSystem();
-  const edges = useQuery({
+  return useQuery({
     queryKey: ["units", "edges", domainId],
     enabled: can("listUnits") && domainId !== null,
+    // Состояние репликации меняется без новой версии объекта
+    refetchInterval: 30_000,
     queryFn: () =>
       allPages((page) =>
         listUnits({ implements: "vms.edge/1", domainId: domainId ?? "", limit: limits.pageMax, ...page }),
       ),
   });
+}
+
+/** Все встроенные хранилища домена или одного сервера. */
+export function useEdges(domainId: string | null, serverId: string | null = null) {
+  const edges = useEdgeUnits(domainId);
   const { list, ready } = useEdgeDevices(edges.data ?? []);
   return {
     list: list.filter((d) => serverId === null || d.owner.properties["serverId"] === serverId),

@@ -76,7 +76,7 @@ function UnitView({ unit }: { unit: Unit }) {
       <div className="hd">
         <div className="hd-act">
           <Crumbs unit={unit} />
-          {canAddUnder(system, unit.kind) && (
+          {!card?.ownAdd && canAddUnder(system, unit.kind) && (
             <Button
               small
               onClick={() => {

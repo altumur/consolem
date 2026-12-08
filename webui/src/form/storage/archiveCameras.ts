@@ -4,33 +4,37 @@ import { rowsOf, type Props, type Row } from "./recording";
 export type Binding = "here" | "free" | "other";
 
 /** Пишет ли камера сюда, в другое хранилище или никуда. */
-export function bindingOf(rows: readonly Row[], archiveId: string): Binding {
+function bindingOf(rows: readonly Row[], targets: readonly string[]): Binding {
   const on = rows.filter((r) => r.recordMode !== "none");
-  if (on.some((r) => r.archiveId === archiveId)) return "here";
+  if (on.some((r) => targets.includes(r.archiveId))) return "here";
   return on.length ? "other" : "free";
 }
 
 export const SORTS = ["name", "bind", "stream", "pre", "ret", "dec", "days"] as const;
 export type Sort = (typeof SORTS)[number];
-/** Камера в таблице хранилища. */
+/** Камера в таблице хранилища или сервера. */
 export interface CameraLine {
   unit: Unit;
   /** Свойства с черновиком */
   props: Props;
   rows: Row[];
+  /** Хранилище строки: куда камера пишет, а если не пишет — куда будет */
+  archiveId: string;
   /** Настройка записи сюда; нет — не пишет */
   row: Row | null;
   /** Отбор — по применённому: правка не уводит строку с экрана */
   binding: Binding;
 }
-export function lineOf(unit: Unit, props: Props, archiveId: string): CameraLine {
+export function lineOf(unit: Unit, props: Props, targets: readonly string[]): CameraLine {
   const rows = rowsOf(props, unit);
+  const row = rows.find((r) => !r.readOnly && r.recordMode !== "none" && targets.includes(r.archiveId)) ?? null;
   return {
     unit,
     props,
     rows,
-    row: rows.find((r) => r.archiveId === archiveId && r.recordMode !== "none") ?? null,
-    binding: bindingOf(rowsOf(unit.properties, unit), archiveId),
+    row,
+    archiveId: row?.archiveId ?? targets[0] ?? "",
+    binding: bindingOf(rowsOf(unit.properties, unit), targets),
   };
 }
 
@@ -41,21 +45,26 @@ export function preOf({ rows, row }: CameraLine): number | null {
   return row.preRecordSec ?? (row.main ? undefined : rows.find((r) => r.main)?.preRecordSec) ?? DEFAULT_PRE;
 }
 
-const DECIMATIONS = ["", "keyframes", "20s", "30s", "60s", "120s", "240s"];
-function sortValue(line: CameraLine, by: Sort, days: number): string | number | null {
+export const DECIMATIONS = ["", "keyframes", "20s", "30s", "60s", "120s", "240s"] as const;
+function sortValue(line: CameraLine, by: Sort, days: (archiveId: string) => number): string | number | null {
   const { unit, row, binding } = line;
   if (by === "name") return unit.name;
   if (by === "bind") return ["here", "other", "free"].indexOf(binding);
   if (!row) return null;
   // Срок 0 — без ограничения: больше любого
-  if (by === "ret") return (row.retentionDays ?? days) || Infinity;
-  if (by === "dec") return DECIMATIONS.indexOf(typeof row.decimation === "string" ? row.decimation : "");
+  if (by === "ret") return (row.retentionDays ?? days(line.archiveId)) || Infinity;
+  if (by === "dec") return DECIMATIONS.findIndex((d) => d === (row.decimation ?? ""));
   if (by === "days") return row.now.depthDays ?? null;
   return by === "pre" ? preOf(line) : (row.stream ?? "");
 }
 
 /** По столбцу; пустое — всегда в конце. */
-export function sortLines(lines: readonly CameraLine[], by: Sort, desc: boolean, days: number): CameraLine[] {
+export function sortLines(
+  lines: readonly CameraLine[],
+  by: Sort,
+  desc: boolean,
+  days: (archiveId: string) => number,
+): CameraLine[] {
   const sign = desc ? -1 : 1;
   return lines
     .map((line) => ({ line, v: sortValue(line, by, days) }))
