@@ -75,6 +75,10 @@ UiCheck(async ({ ok, until, sleep }) => {
   // Отметка линии числом (тупик прохода за человека: порог в единицах шкалы не был виден)
   const lv = () => main().querySelector('[data-dw-wl-lv="top"] input');
   ok(await until(() => lv()), "у шкалы — поле «Отметка верхней линии»");
+  const lv0 = +lv().value, mx = dwC(find(WL).n).wl.maxTop, inp = main().querySelector('[data-dw-wl="maxTop"] input');
+  inp.focus(); inp.value = String(mx * 2); inp.dispatchEvent(new Event("input", { bubbles: true }));
+  ok(await until(() => Math.abs(+lv().value - (lv0 * 2 - dwC(find(WL).n).wl.minBot)) < 0.05), "новое наибольшее значение шкалы: отметка линии пересчитана сразу, пока фокус в поле шкалы");
+  inp.value = String(mx); inp.dispatchEvent(new Event("input", { bubbles: true })); inp.blur();
   lv().value = "20"; lv().dispatchEvent(new Event("input", { bubbles: true }));
   ok(await until(() => [...stage().querySelectorAll(".dw-tx")].some((t) => /событие · 20$/.test(t.textContent))), "ввод отметки 20: линия на кадре подписана «… · 20»");
   ok(/Отметка верхней линии/.test(planText(WL)), "план: строка «Отметка верхней линии»");

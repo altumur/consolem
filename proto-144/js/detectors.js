@@ -1627,7 +1627,9 @@ function dwWlLv(id,n,v){
   const t=(w.scale[0][1]+w.scale[1][1])/2,b=(w.scale[2][1]+w.scale[3][1])/2,y=+Math.min(1,Math.max(0,b-(x-w.minBot)/(w.maxTop-w.minBot)*(b-t))).toFixed(4);
   w[n]=w[n].map(p=>[p[0],y]);dwSoon();
 }
-function dwWlN(id,k,v){const x=DW_WL_F.find(y=>y[0]===k),n=+v,d=detNodeOf(id);if(!d||!x||v===""||!Number.isFinite(n)||n<x[2]||n>x[3])return;dwC(d).wl[k]=n;dwSoon()}
+function dwWlN(id,k,v){const x=DW_WL_F.find(y=>y[0]===k),n=+v,d=detNodeOf(id);if(!d||!x||v===""||!Number.isFinite(n)||n<x[2]||n>x[3])return;const w=dwC(d).wl;w[k]=n;dwSoon();
+  // Линии стоят на кадре, их отметки зависят от шкалы: поля отметок — сразу, не дожидаясь ухода из поля шкалы
+  document.getElementById("main")?.querySelectorAll("[data-dw-wl-lv] input").forEach(inp=>{if(inp===document.activeElement)return;const v=dwWlLevel(w,w[inp.closest("[data-dw-wl-lv]").dataset.dwWlLv]);inp.value=v??"";inp.min=Math.min(w.minBot,w.maxTop);inp.max=Math.max(w.minBot,w.maxTop)})}
 // Строки плана фигур: рейки и расчёт по рейкам, сектора счётчика людей, шкала уровня воды
 function dwShapeRows(d,c,s,row){
   const ne=(a,b)=>JSON.stringify(a)!==JSON.stringify(b),k=dwKindOf(d);
