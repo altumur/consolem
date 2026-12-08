@@ -518,12 +518,13 @@ function dwZoneDecoSvg(a,col){
   }
   if(a.cross){
     const inside=(x,y)=>{let r=false;for(let i=0,j=n-1;i<n;j=i++){const[xi,yi]=P[i],[xj,yj]=P[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)r=!r}return r};
-    const s=4,head=(p,q)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1])||1,ux=(q[0]-p[0])/L,uy=(q[1]-p[1])/L;return`<path d="M${(q[0]-ux*1.6-uy*1.1).toFixed(2)} ${(q[1]-uy*1.6+ux*1.1).toFixed(2)}L${q[0].toFixed(2)} ${q[1].toFixed(2)}L${(q[0]-ux*1.6+uy*1.1).toFixed(2)} ${(q[1]-uy*1.6-ux*1.1).toFixed(2)}" fill="none" stroke="${col}" stroke-width=".8"/>`};
+    // Стрелки — как у линии (dwLineSvg): пунктир поперёк стороны длиной до 14 единиц кадра, наконечник 3 × 2
+    const head=(p,q)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1])||1,ux=(q[0]-p[0])/L,uy=(q[1]-p[1])/L;return`<path d="M${(q[0]-ux*3-uy*2).toFixed(2)} ${(q[1]-uy*3+ux*2).toFixed(2)}L${q[0].toFixed(2)} ${q[1].toFixed(2)}L${(q[0]-ux*3+uy*2).toFixed(2)} ${(q[1]-uy*3-ux*2).toFixed(2)}" fill="none" stroke="${col}" stroke-width=".9"/>`};
     for(let i=0;i<n;i++){
-      const p=at(i),q=at(i+1),L=Math.hypot(q[0]-p[0],q[1]-p[1]);if(L<6)continue;
+      const p=at(i),q=at(i+1),L=Math.hypot(q[0]-p[0],q[1]-p[1]);if(L<8)continue;
       let nx=-(q[1]-p[1])/L,ny=(q[0]-p[0])/L;const m=mid(p,q);if(!inside(m[0]+nx*.5,m[1]+ny*.5)){nx=-nx;ny=-ny}
-      const o=[m[0]-nx*s/2,m[1]-ny*s/2],ii=[m[0]+nx*s/2,m[1]+ny*s/2];
-      h+=`<g pointer-events="none"><line x1="${o[0].toFixed(2)}" y1="${o[1].toFixed(2)}" x2="${ii[0].toFixed(2)}" y2="${ii[1].toFixed(2)}" stroke="${col}" stroke-width=".8"/>${a.cross==="out"?head(ii,o):a.cross==="both"?head(o,ii)+head(ii,o):head(o,ii)}</g>`;
+      const s=Math.min(7,L*.4),o=[m[0]-nx*s,m[1]-ny*s],ii=[m[0]+nx*s,m[1]+ny*s];
+      h+=`<g pointer-events="none"><line x1="${o[0].toFixed(2)}" y1="${o[1].toFixed(2)}" x2="${ii[0].toFixed(2)}" y2="${ii[1].toFixed(2)}" stroke="${col}" stroke-width=".9" stroke-dasharray="1.5 1"/>${a.cross==="out"?head(ii,o):a.cross==="both"?head(o,ii)+head(ii,o):head(o,ii)}</g>`;
     }
   }
   return h;
