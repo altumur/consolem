@@ -1,13 +1,16 @@
 import { useEffect, useId, useRef } from "react";
+import type { Unit } from "../../core/api/gen/contract.schemas";
 import { same } from "../../core/draft/draft";
 import { useT } from "../../core/i18n/I18n";
 import { closeArea, context, down, key, move, up } from "../frame/areas";
 import { FrameStage } from "../frame/FrameStage";
+import { LiveVideo } from "../frame/LiveVideo";
 import { Figure, SizeBox, Started } from "./figures";
 import type { Size } from "./rows";
 import { limitsOf, type Frame, type Shape } from "./useFrame";
 
 interface Props {
+  camera: Unit | null;
   frame: Frame;
   /** Чужие зоны: бледно, мышь их не берёт */
   pale?: readonly Shape[];
@@ -19,7 +22,7 @@ interface Props {
   onTap?: ((key: string) => void) | undefined;
 }
 /** Кадр камеры с зонами и линиями детектора. */
-export function ZoneFrame({ frame, pale = [], size = null, hidden = false, locked, onTap }: Props) {
+export function ZoneFrame({ camera, frame, pale = [], size = null, hidden = false, locked, onTap }: Props) {
   const t = useT();
   const hatch = useId();
   const stage = useRef<HTMLDivElement>(null);
@@ -41,6 +44,7 @@ export function ZoneFrame({ frame, pale = [], size = null, hidden = false, locke
   return (
     <FrameStage
       ref={stage}
+      behind={camera && <LiveVideo key={camera.uid} camera={camera} />}
       overlay="dw-ov"
       label={t("det.frame")}
       className={draw ? "draw" : ""}

@@ -83,3 +83,28 @@ test("выборка: имена по шаблону, CSV, удаление с �
   await dialog.getByRole("textbox").fill("11");
   await expect(dialog.getByRole("button", { name: "Удалить" })).toBeEnabled();
 });
+
+test("над объектом идёт операция: плана его карточки нет", async ({ page }) => {
+  // Операция не кончается
+  await page.route("**/operations/*", async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, json: { ...((await answer.json()) as object), state: "running" } });
+  });
+  const conn = page.getByRole("region", { name: "Подключение" });
+  await conn.getByRole("button", { name: "Изменить" }).click();
+  await conn.getByLabel("IP", { exact: true }).fill("10.9.9.9");
+  await conn.getByRole("button", { name: "Добавить в план" }).click();
+  await check(page, FOLDER).click({ force: true });
+  await page.getByLabel("Имя пользователя").fill("guard");
+  await page.getByRole("button", { name: "Показать план (1)" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Применить (6)" }).click();
+  await expect(page.locator("#tree").getByText("выполняется операция").first()).toBeVisible();
+  await page.locator("#tree").press("Escape");
+  await page
+    .getByRole("treeitem", { name: /1\. Главный вход/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: /^Показать план/ }).click();
+  await expect(page.getByText("Консоль выполняет групповую операцию над объектом").last()).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});

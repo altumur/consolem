@@ -5,7 +5,8 @@ import { toast } from "../../ui/toasts";
 import { useAccess } from "./AccessProvider";
 import { BulkTerm } from "./BulkDialogs";
 import { EndDate } from "./Controls";
-import { fileName, saveCsv, usersCsv } from "./csv";
+import { saveCsv } from "../../ui/csv";
+import { fileName, usersCsv } from "./csv";
 import { assign, setRoleEnd, unassign } from "./edits";
 import { List } from "./List";
 import { equal, roleOf, userOf, type AccessRole, type User } from "./model";
@@ -85,7 +86,7 @@ export function Members({ role, locked }: Props) {
                     <Button small disabled={!picked.length} onClick={() => setOpen("term")}>
                       {t("access.roleTerm")}
                     </Button>
-                    <Button small onClick={() => saveCsv(usersCsv(state, people), fileName("role", role.name))}>
+                    <Button small onClick={() => saveCsv(fileName("role", role.name), usersCsv(state, people))}>
                       {t("access.exportCsv")}
                     </Button>
                   </PickBar>

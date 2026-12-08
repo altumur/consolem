@@ -13,7 +13,8 @@ import { asFields } from "../../form/schema";
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { Icon } from "../../ui/Icon";
-import { ListSearch, matches } from "../../ui/ListSearch";
+import { matches } from "../../ui/pages";
+import { SearchBox } from "../../ui/SearchBox";
 import { LinkCell } from "./LinkCell";
 import { channelNo } from "./parts";
 
@@ -63,7 +64,7 @@ export function Inputs({ unit, sensors }: { unit: Unit; sensors: readonly Unit[]
   return (
     <Card title={t("ips.inputs")} mark={<span className="sub">{total}</span>}>
       <div className="ips-bar">
-        <ListSearch label={t("ips.findInput")} value={query} onChange={setQuery} />
+        <SearchBox placeholder={t("ips.findInput")} value={query} onChange={setQuery} />
         {can("createOperation") && (
           <Button small title={t("ips.addInputHint")} onClick={add}>
             <Icon name="plus" size={14} /> {t("ips.addInput")}

@@ -156,11 +156,12 @@ export function UserWizard({ onClose }: { onClose: () => void }) {
       onStep={(to) => form.put({ step: to })}
       sum={[fields.login, t("access.rolesCount", { n: roleIds.length })].filter(Boolean).join(" · ")}
       action={t("access.toDraft")}
+      dirty={form.dirty}
       onDone={done}
       onCancel={close}
       onClose={() => {
         // Пароль закрытое окно не хранит
-        form.put({ password: "" });
+        if (form.dirty) form.put({ password: "" });
         onClose();
       }}
       steps={[

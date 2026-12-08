@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "../stand.ts";
 
 test.use({ ui: "new" });
@@ -84,4 +85,21 @@ test("операции: отменить и повторить правку", as
     .getByRole("button", { name: "Повторить" })
     .click();
   await expect(page.getByText("Повторено: 1")).toBeVisible();
+});
+
+test("система не собирает CSV: файл собирает консоль", async ({ page, openApp }) => {
+  await page.route("**/reference", async (route) => {
+    const answer = await route.fetch();
+    const reference = (await answer.json()) as { capabilities: { operations: string[] } };
+    reference.capabilities.operations = reference.capabilities.operations.filter((o) => o !== "exportJournal");
+    await route.fulfill({ response: answer, json: reference });
+  });
+  await openApp("#log");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Экспорт CSV" }).click();
+  const text = await readFile(await (await download).path(), "utf8");
+  expect(text.split("\r\n")[0]).toBe(
+    "\ufeffID;Случилось;Записано;Группа;Код события;Событие;Объект;ID объекта;Кто;IP-адрес;Было → стало;Описание",
+  );
+  expect(text.split("\r\n")[1]).toMatch(/^[^;]+;\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d;/);
 });

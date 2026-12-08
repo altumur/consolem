@@ -100,6 +100,7 @@ export function DetectorWindow({ unit, schema, camera, sub: opened, onAll }: Pro
             )}
           </div>
           <ZoneFrame
+            camera={camera}
             frame={frame}
             pale={rest.flatMap((d) => d.shapes)}
             size={sizes && hasSize(settings) ? sizeOf(settings.values["objectSize"]) : null}

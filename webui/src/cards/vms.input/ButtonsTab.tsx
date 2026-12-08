@@ -5,7 +5,8 @@ import { useText } from "../../core/i18n/useText";
 import type { FieldSchema } from "../../form/schema";
 import { Card } from "../../ui/Card";
 import { Icon } from "../../ui/Icon";
-import { ListSearch, matches } from "../../ui/ListSearch";
+import { matches } from "../../ui/pages";
+import { SearchBox } from "../../ui/SearchBox";
 import { ActionRow } from "./ActionRow";
 import { PadPicture } from "./PadPicture";
 import { usePad } from "./usePad";
@@ -47,7 +48,7 @@ export function ButtonsTab({ unit, schema }: { unit: Unit; schema: FieldSchema }
             </button>
           ))}
         </div>
-        <ListSearch label={t("kbd.find")} value={query} onChange={setQuery} />
+        <SearchBox placeholder={t("kbd.find")} value={query} onChange={setQuery} />
       </div>
       <div className="kb-cq">
         <div className="kb-wrap kb-wrap-pic">

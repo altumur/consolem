@@ -1,3 +1,4 @@
+import { csv } from "../../ui/csv";
 import { HUB, type Device, type RecordMode } from "./device";
 
 const COLUMNS = [
@@ -166,4 +167,4 @@ const isAuto = (text: string) => /^(авто|auto)$/i.test(text.trim());
 
 /** Файл с заголовком и одной строкой: образец. */
 export const csvSample = (headers: Record<Column, string>, row: CsvRow) =>
-  `﻿${COLUMNS.map((c) => headers[c]).join(",")}\r\n${COLUMNS.map((c) => row[c] ?? "").join(",")}\r\n`;
+  csv([COLUMNS.map((c) => headers[c]), COLUMNS.map((c) => row[c] ?? "")]);

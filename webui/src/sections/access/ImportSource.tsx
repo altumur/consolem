@@ -4,7 +4,8 @@ import { Button } from "../../ui/Button";
 import { toast } from "../../ui/toasts";
 import { useAccess } from "./AccessProvider";
 import { Labeled } from "./Controls";
-import { COLUMNS, decode, saveCsv, separatorOf } from "./csv";
+import { saveCsv } from "../../ui/csv";
+import { COLUMNS, decode, separatorOf } from "./csv";
 import type { EMPTY_IMPORT } from "./ImportWizard";
 import { dateIn } from "./people";
 
@@ -60,7 +61,7 @@ export function ImportSource({ value, error, onChange }: Props) {
         />
         <span className="sub">{value.file || t("access.import.noFile")}</span>
         <span className="tfoot-gap" />
-        <button type="button" className="lk lk-act" onClick={() => saveCsv(template, "users-template.csv")}>
+        <button type="button" className="lk lk-act" onClick={() => saveCsv("users-template.csv", template)}>
           {t("access.import.template")}
         </button>
       </div>

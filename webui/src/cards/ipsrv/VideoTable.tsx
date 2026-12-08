@@ -12,7 +12,8 @@ import { clearSelection, showSelection, useMark, useSelection } from "../../tree
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { Icon } from "../../ui/Icon";
-import { ListSearch, matches } from "../../ui/ListSearch";
+import { matches } from "../../ui/pages";
+import { SearchBox } from "../../ui/SearchBox";
 import { LinkCell, Signal } from "./LinkCell";
 import { channelNo } from "./parts";
 import { recordOf, useModeText } from "./record";
@@ -79,7 +80,7 @@ export function VideoTable({ cameras }: { cameras: readonly Unit[] }) {
   return (
     <Card title={t("ips.video")} mark={<span className="sub">{cameras.length}</span>}>
       <div className="ips-bar">
-        <ListSearch label={t("ips.findChannel")} value={query} onChange={setQuery} />
+        <SearchBox placeholder={t("ips.findChannel")} value={query} onChange={setQuery} />
       </div>
       <Facets list={found} facets={facets} filter={filter} onChange={setFilter} />
       {picked.length > 0 && (

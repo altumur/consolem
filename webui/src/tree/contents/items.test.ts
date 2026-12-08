@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { TreeNode } from "../../core/api/gen/contract.schemas";
-import { csv, facets, filterItems, itemOf, search, sortItems } from "./items";
+import { facets, filterItems, itemOf, search, sortItems } from "./items";
 
 const names = { kind: (n: TreeNode) => n.kind, server: (uid: string) => uid };
 function device(name: string, brief: Record<string, unknown> = {}, link: "online" | "offline" = "online") {
@@ -38,8 +38,4 @@ test("отбор: значения считаются без своей стро
 test("поиск по адресу и модели", () => {
   expect(search(cams, "10.0.0").map((i) => i.node.name)).toEqual(["Вход"]);
   expect(search(cams, "axis m2").map((i) => i.node.name)).toEqual(["Камера 2"]);
-});
-
-test("CSV: кавычки там, где они нужны", () => {
-  expect(csv([["а", 'б "в", г']])).toBe('﻿а,"б ""в"", г"');
 });

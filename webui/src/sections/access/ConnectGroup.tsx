@@ -65,6 +65,7 @@ export function ConnectGroup({
       onStep={(to) => form.put({ step: to })}
       sum={t("access.connectSum", { n: entry.logins.length, roles: roleIds.length })}
       action={t("access.toDraft")}
+      dirty={form.dirty}
       onDone={done}
       onCancel={close}
       onClose={onClose}

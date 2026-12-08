@@ -1,13 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { revertOperation } from "../core/api/gen/contract";
-import { checkPlan, createApply, makePlan, type UnitPlan } from "../core/draft/apply";
+import { checkPlan, createApply, makePlan, type Plan, type UnitPlan } from "../core/draft/apply";
 import type { PlanRow } from "../core/draft/draft";
 import { drafts, type DraftStep } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
 import { useProblemText } from "../core/i18n/useProblemText";
 import { useSystem } from "../core/kinds/SystemProvider";
-import { track } from "../core/ops/queue";
+import { busyOf, queue, track } from "../core/ops/queue";
 import { asFields, type FieldSchema } from "../form/schema";
 import { useNames } from "../form/RefField";
 import { refOf } from "../form/schema";
@@ -34,18 +34,19 @@ export function PlanDialog({ onClose }: { onClose: () => void }) {
     gcTime: 0,
     queryFn: async () => {
       if (!(await flushPage())) toast(t("page.noFlush"));
+      if (isBusy()) return { plan: NO_PLAN, refused: "note.busy" as const };
       const plan = await makePlan(client, Object.values(drafts.getState().drafts));
-      return { plan, valid: await checkPlan(system.can, plan.units) };
+      return { plan, refused: (await checkPlan(system.can, plan.units)) ? null : ("plan.invalid" as const) };
     },
   });
-  const plan = prepared.data?.valid === true && !prepared.isFetching ? prepared.data.plan : null;
+  const plan = prepared.data?.refused === null && !prepared.isFetching ? prepared.data.plan : null;
   const settled = useEffectEvent(() => {
     for (const { base } of prepared.data?.plan.gone ?? []) toast(t("plan.gone", { name: base.name }));
     if (prepared.error) toast(problemText(prepared.error));
-    else if (prepared.data?.valid !== false) return;
+    else if (!prepared.data?.refused) return;
     else {
-      tellPageErrors();
-      toast(t("plan.invalid"));
+      if (prepared.data.refused === "plan.invalid") tellPageErrors();
+      toast(t(prepared.data.refused));
     }
     onClose();
   });
@@ -64,6 +65,10 @@ export function PlanDialog({ onClose }: { onClose: () => void }) {
     }
   };
   const submit = async () => {
+    if (isBusy()) {
+      toast(t("note.busy"));
+      return;
+    }
     setBusy(true);
     try {
       const {
@@ -137,6 +142,13 @@ export function PlanDialog({ onClose }: { onClose: () => void }) {
     </Dialog>
   );
 }
+
+const NO_PLAN: Plan = { units: [], gone: [], steps: [] };
+/** Над объектом черновика идёт групповая операция. */
+const isBusy = () => {
+  const busy = busyOf(queue.getState().job);
+  return Object.keys(drafts.getState().drafts).some((uid) => busy.has(uid));
+};
 
 function PlanTable({ units, steps }: { units: UnitPlan[]; steps: DraftStep[] }) {
   const t = useT();

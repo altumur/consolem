@@ -5,6 +5,7 @@ import { useText } from "../../core/i18n/useText";
 import { isOf } from "../../core/kinds/abilities";
 import type { System } from "../../core/kinds/system";
 import { useSystem } from "../../core/kinds/SystemProvider";
+import { allUnits } from "../../core/units/lists";
 import { branchQuery, unitNode } from "../../core/units/queries";
 import { useNames } from "../../form/RefField";
 import { itemOf, type Item } from "./items";
@@ -109,11 +110,7 @@ async function readNested(system: System, { branches, domainId }: Todo) {
   if (left.length) return { found, next: { branches: left, domainId } };
   if (domainId === undefined) return { found, next: null };
   // У домена — ещё объекты без папки
-  let cursor: string | undefined;
-  do {
-    const page = await listUnits({ domainId, noFolder: true, limit: 1000, ...(cursor && { cursor }) });
-    found.push(...page.items.map((u) => ({ node: unitNode(u), at: null })));
-    cursor = page.nextCursor;
-  } while (cursor);
+  const loose = await allUnits({ domainId, noFolder: true });
+  found.push(...loose.map((u) => ({ node: unitNode(u), at: null })));
   return { found, next: null };
 }

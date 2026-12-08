@@ -6,7 +6,8 @@ import { Menu, type MenuEntry } from "../../ui/Menu";
 import { toast } from "../../ui/toasts";
 import { useAccess } from "./AccessProvider";
 import { BulkAssign, BulkExpires, BulkTerm } from "./BulkDialogs";
-import { saveCsv, usersCsv } from "./csv";
+import { saveCsv } from "../../ui/csv";
+import { usersCsv } from "./csv";
 import { DeleteUsers } from "./Delete";
 import { GroupDialog } from "./GroupDialog";
 import { addMembers, patchUsers, removeMembers, unassign } from "./edits";
@@ -89,7 +90,7 @@ export function UsersBar({ found, selection }: { found: readonly User[]; selecti
         <Button
           small
           disabled={none && !found.length}
-          onClick={() => saveCsv(usersCsv(state, none ? found : users), "users.csv")}
+          onClick={() => saveCsv("users.csv", usersCsv(state, none ? found : users))}
         >
           {t("access.exportCsv")}
         </Button>

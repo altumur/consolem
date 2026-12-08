@@ -5,7 +5,7 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import { unitsQuery } from "../../core/units/lists";
 import { Button } from "../../ui/Button";
 import { matches } from "../../ui/pages";
-import { saveFile } from "../../ui/saveFile";
+import { saveCsv } from "../../ui/csv";
 import { SearchBox } from "../../ui/SearchBox";
 import { toast } from "../../ui/toasts";
 import { csvDevices, csvSample, decodeCsv, parseCsv } from "./csv";
@@ -86,7 +86,7 @@ function Drop({ onFiles }: { onFiles: OnFiles }) {
       rtsp: t("add.csv.rtsp"),
     };
     const row = { ip: "192.168.1.100", port: "80", vendor: "Hikvision", model: "DS-2CD2143G2", login: "admin" };
-    saveFile("devices-example.csv", "text/csv", csvSample(headers, { ...row, record: t("add.record.motion") }));
+    saveCsv("devices-example.csv", csvSample(headers, { ...row, record: t("add.record.motion") }));
   };
   return (
     <div className={over ? "csv-drop over" : "csv-drop"} {...handlers}>

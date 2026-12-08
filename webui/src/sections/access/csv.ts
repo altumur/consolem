@@ -1,3 +1,4 @@
+import { csv } from "../../ui/csv";
 import { groupsOf, catalogOf, roleOf, type AccessState, type User } from "./model";
 
 export const COLUMNS = [
@@ -14,13 +15,6 @@ export const COLUMNS = [
   "source",
   "last_login",
 ] as const;
-
-// Значение, похожее на формулу, таблица выполнила бы: апостроф это снимает
-const cell = (value: string | number) => {
-  const text = String(value).replace(/^(?=[=+\-@])/, "'");
-  return /[;"\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
-};
-export const unquoteFormula = (text: string) => text.replace(/^'(?=[=+\-@])/, "");
 
 export function usersCsv(state: AccessState, users: readonly User[]): string {
   const name = (id: string) => roleOf(state, id)?.name ?? id;
@@ -40,7 +34,7 @@ export function usersCsv(state: AccessState, users: readonly User[]): string {
     u.catalogId ? (catalogOf(state, u.catalogId)?.name ?? u.catalogId) : "local",
     u.lastLoginDate ?? "",
   ]);
-  return [COLUMNS.join(";"), ...rows.map((r) => r.map(cell).join(";"))].join("\r\n");
+  return csv([COLUMNS, ...rows], ";");
 }
 export function fileName(prefix: string, name: string): string {
   const safe = name
@@ -48,16 +42,6 @@ export function fileName(prefix: string, name: string): string {
     .replace(/[\\/:*?"<>|\s]+/g, "_")
     .replace(/^_+|_+$/g, "");
   return `${[prefix, safe].filter(Boolean).join("-")}.csv`;
-}
-export function saveCsv(text: string, file: string) {
-  const url = URL.createObjectURL(new Blob(["﻿", text], { type: "text/csv;charset=utf-8" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = file;
-  link.click();
-  setTimeout(() => {
-    URL.revokeObjectURL(url);
-  }, 1000);
 }
 
 const SEPARATORS = [";", ",", "\t"] as const;

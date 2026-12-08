@@ -151,7 +151,7 @@ function CameraZones({ camera, choice, draft, settings, all, onPick, onNext }: Z
       <div className="dc-z-head">
         <b>{camera.name}</b> · {choice.name}
       </div>
-      <ZoneFrame frame={frame} locked={false} />
+      <ZoneFrame camera={camera} frame={frame} locked={false} />
       {!none && (
         <p className="sub">
           {t(frame.draw ? (frame.draw.tool === "line" ? "det.hint.line" : "det.hint.in") : "det.hint.any")}
