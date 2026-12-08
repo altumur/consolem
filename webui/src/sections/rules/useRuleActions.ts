@@ -15,6 +15,7 @@ import { useProblemText } from "../../core/i18n/useProblemText";
 import { nav } from "../../core/nav/nav";
 import { rulesQuery } from "../../core/rules";
 import { toast } from "../../ui/toasts";
+import { useTill } from "./idle";
 import { modeOf, modeSet, type RuleMode } from "./model";
 import { useAct } from "./queries";
 import { pageOption, pagePlace } from "../../core/nav/rulesPage";
@@ -31,6 +32,7 @@ export function useRuleActions() {
   const client = useQueryClient();
   const act = useAct();
   const problemText = useProblemText();
+  const till = useTill();
 
   // Версии — из кэша: они свежие и сразу после прошлой записи
   const known = () => client.getQueryData<Rule[]>(rulesQuery.queryKey) ?? [];
@@ -58,37 +60,53 @@ export function useRuleActions() {
     const changed = before.filter((b) => done.done.some((r) => r.id === b.id));
     toast(t("rules.stateDone", { n: changed.length, mode: t(`rules.mode.${mode}`) }), {
       label: t("common.undo"),
-      run: () => void write(changed, true),
+      run: () => void back(changed, true),
     });
   };
 
-  const mute = async (ids: readonly string[], until: string, reason: string) => {
-    const done = await write(ids.map((id) => ({ id, set: { mute: { until, reason } } })));
-    if (done?.done.length) toast(t("rules.muted", { n: done.done.length }));
+  /** Приглушить до времени или снять приглушение; можно отменить */
+  const setMute = async (ids: readonly string[], to: { until: string; reason: string } | null) => {
+    const before: Sets = known()
+      .filter((r) => ids.includes(r.id))
+      .map((r) => ({ id: r.id, set: { mute: r.mute && { until: r.mute.until, reason: r.mute.reason } } }));
+    const done = (await write(ids.map((id) => ({ id, set: { mute: to } }))))?.done ?? [];
+    const [first] = done;
+    if (!first) return;
+    const what = { n: done.length, name: first.name };
+    toast(to ? t("rules.muted", { ...what, till: till(to.until) }) : t("rules.unmuted", what), {
+      label: t("common.undo"),
+      run: () => void back(before.filter((b) => done.some((r) => r.id === b.id))),
+    });
   };
-  const unmute = async (ids: readonly string[]) => {
-    const done = await write(ids.map((id) => ({ id, set: { mute: null } })));
-    if (done?.done.length) toast(t("rules.unmuted", { n: done.done.length }));
+  const back = async (sets: Sets, undo = false) => {
+    if ((await write(sets, undo))?.done.length) toast(t("rules.undone"));
+  };
+  const mute = (ids: readonly string[], until: string, reason: string) => setMute(ids, { until, reason });
+  const unmute = (ids: readonly string[]) => setMute(ids, null);
+  /** Отменить создание: правила ещё никто не видел */
+  const undoCreate = async (id: string) => {
+    if (await commitDelete([id])) toast(t("rules.undone"));
   };
 
-  const commitDelete = async (ids: readonly string[], label: string) => {
+  const commitDelete = async (ids: readonly string[], label?: string): Promise<boolean> => {
     const items = known()
       .filter((r) => ids.includes(r.id))
       .map(({ id, version }) => ({ id, version }));
     const res = await act(["rules", "schedules", "modes"], () => remove({ items }));
-    if (!res) return;
+    if (!res) return false;
     const { failed } = res.value;
     if (failed[0]) toast(t("delete.failed", { n: failed.length, reason: problemText({ code: failed[0].code }) }));
-    else toast(t("delete.done", { label }));
+    else if (label !== undefined) toast(t("delete.done", { label }));
     const { place, go } = nav.getState();
     const gone = ids.filter((id) => !failed.some((f) => f.id === id));
     if (gone.some((id) => place.app === "rules" && place.option === pageOption({ type: "rule", id })))
       go(pagePlace({ type: "overview" }));
+    return gone.length > 0;
   };
   const deleteLater = (ids: readonly string[], label: string) => {
     clearMarks();
     scheduleDelete(ids, label, () => void commitDelete(ids, label));
   };
 
-  return { setMode, mute, unmute, deleteLater };
+  return { setMode, mute, unmute, undoCreate, deleteLater };
 }

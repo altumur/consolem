@@ -1,116 +1,174 @@
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
-import type { RuleContent } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { referenceQuery } from "../../../core/kinds/queries";
 import { Button } from "../../../ui/Button";
-import { Dialog } from "../../../ui/Dialog";
+import { Confirm } from "../../../ui/Confirm";
+import { Icon } from "../../../ui/Icon";
+import { WizardWindow } from "../../../ui/WizardWindow";
 import { useTemplates } from "../templates";
-import { usePage } from "../view";
+import { editNewRule, openDialog, usePage, useView, view, type NewRule } from "../view";
 import { Option } from "./Options";
 
-type Start = RuleContent["start"];
 const FIND_FROM = 8;
+const STEPS = ["start", "template"] as const;
 
-/** «Новое правило»: как запускается, потом — с нуля или по шаблону. */
-export function NewDialog({ onClose }: { onClose: () => void }) {
+function useNewRule() {
+  const { data: reference } = useQuery(referenceQuery);
+  const draft = useView((s) => s.newRule);
+  const starts = (["event", "schedule", "manual"] as const).filter((s) => reference?.ruleStarts.includes(s));
+  const first = starts[0] ?? "event";
+  const now: NewRule = { step: "start", start: first, template: "", q: "", ...draft };
+  return { starts, now, started: now.step !== "start" || now.template !== "" || now.start !== first };
+}
+
+/** «Новое правило»: как запускается, потом — с нуля или по шаблону. Закрытое окно помнит выбранное. */
+export function NewDialog() {
   const t = useT();
   const { open } = usePage();
-  const { data: reference } = useQuery(referenceQuery);
-  const starts = (["event", "schedule", "manual"] as const).filter((s) => reference?.ruleStarts.includes(s));
-  const [picked, setPicked] = useState<Start | null>(null);
-  const start = picked ?? starts[0] ?? "event";
-  const [step, setStep] = useState<"start" | "template">("start");
-  const [template, setTemplate] = useState("");
-  const [q, setQ] = useState("");
+  const { starts, now, started } = useNewRule();
+  const { step, start, template, q } = now;
+  const [dropping, setDropping] = useState(false);
   const all = useTemplates().filter((x) => x.start === start);
   const has = (x: { name: string; sub: string }) => `${x.name} ${x.sub}`.toLowerCase().includes(q.trim().toLowerCase());
   const shown = all.filter(has);
+  const stop = () => {
+    view.setState({ newRule: {} });
+    openDialog(null);
+  };
   const create = () => {
-    onClose();
+    stop();
     open({ type: "new", start, from: template });
   };
+  const templateName = all.find((x) => x.id === template)?.name ?? t("rules.new.blank");
+  const isLast = step === "template";
   return (
-    <Dialog
-      wide
-      title={t("rules.new")}
-      onClose={onClose}
-      foot={
-        <>
-          <Button onClick={onClose}>{t("common.cancel")}</Button>
-          {step === "start" ? (
-            <Button primary onClick={() => setStep("template")}>
-              {t("rules.new.next")}
+    <>
+      <WizardWindow
+        title={t("rules.new")}
+        steps={STEPS.map((id) => ({ id, label: t(`rules.new.${id}`), reach: true }))}
+        current={step}
+        onStep={(id) => editNewRule({ step: id === "start" ? "start" : "template" })}
+        note=""
+        className="wz-m"
+        closeLabel={t("rules.new.close")}
+        onClose={() => openDialog(null)}
+        foot={
+          <>
+            <Button onClick={started ? () => setDropping(true) : stop}>{t("common.cancel")}</Button>
+            <span className="tfoot-gap" />
+            <span className="dc-sum">
+              {[t(`rules.start.${start}`), isLast && templateName].filter(Boolean).join(" · ")}
+            </span>
+            {isLast && <Button onClick={() => editNewRule({ step: "start" })}>{t("common.back")}</Button>}
+            <Button primary onClick={isLast ? create : () => editNewRule({ step: "template" })}>
+              {t(isLast ? "rules.new.create" : "rules.new.next")}
             </Button>
-          ) : (
-            <>
-              <Button onClick={() => setStep("start")}>{t("common.back")}</Button>
-              <Button primary onClick={create}>
-                {t("rules.new.create")}
-              </Button>
-            </>
-          )}
-        </>
-      }
-    >
-      <p className="sub">{t(`rules.new.${step}`)}</p>
-      {step === "start" ? (
-        <div className="rl-opts" role="radiogroup" aria-label={t("rules.new.start")}>
-          {starts.map((s) => (
-            <Option
-              key={s}
-              name="start"
-              on={s === start}
-              title={t(`rules.start.${s}`)}
-              sub={t(`rules.start.${s}.sub`)}
-              onPick={() => {
-                setPicked(s);
-                setTemplate("");
-                setQ("");
-              }}
-            />
-          ))}
-        </div>
-      ) : (
-        <>
-          {all.length >= FIND_FROM && (
-            <input
-              type="text"
-              className="rl-tpl-q"
-              placeholder={t("rules.new.find")}
-              aria-label={t("rules.new.find")}
-              autoComplete="off"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-          )}
-          <div className="rl-opts rl-opts-2" role="radiogroup" aria-label={t("rules.new.template")}>
-            <Option
-              name="template"
-              on={template === ""}
-              title={t("rules.new.blank")}
-              sub={t("rules.new.blank.sub")}
-              onPick={() => setTemplate("")}
-            />
-            {shown.map((x, i) => (
-              <Fragment key={x.id}>
-                {x.group && x.group !== shown[i - 1]?.group && (
-                  <div className="rl-tpl-g">{t(`rules.tplGroup.${x.group}`)}</div>
+          </>
+        }
+      >
+        <section className="cp-col">
+          <div className="cp-scroll wz-scroll">
+            {isLast ? (
+              <>
+                {all.length >= FIND_FROM && (
+                  <input
+                    type="text"
+                    className="rl-tpl-q"
+                    placeholder={t("rules.new.find")}
+                    aria-label={t("rules.new.find")}
+                    autoComplete="off"
+                    value={q}
+                    onChange={(e) => editNewRule({ q: e.target.value })}
+                  />
                 )}
-                <Option
-                  name="template"
-                  on={template === x.id}
-                  title={x.name}
-                  sub={x.sub}
-                  onPick={() => setTemplate(x.id)}
-                />
-              </Fragment>
-            ))}
-            {!shown.length && q.trim() && <p className="sub rl-tpl-none">{t("common.nothing")}</p>}
+                <div className="rl-opts rl-opts-2" role="radiogroup" aria-label={t("rules.new.template")}>
+                  <Option
+                    name="template"
+                    on={template === ""}
+                    title={t("rules.new.blank")}
+                    sub={t("rules.new.blank.sub")}
+                    onPick={() => editNewRule({ template: "" })}
+                  />
+                  {shown.map((x, i) => (
+                    <Fragment key={x.id}>
+                      {x.group && x.group !== shown[i - 1]?.group && (
+                        <div className="rl-tpl-g">{t(`rules.tplGroup.${x.group}`)}</div>
+                      )}
+                      <Option
+                        name="template"
+                        on={template === x.id}
+                        title={x.name}
+                        sub={x.sub}
+                        onPick={() => editNewRule({ template: x.id })}
+                      />
+                    </Fragment>
+                  ))}
+                  {!shown.length && q.trim() && <p className="sub rl-tpl-none">{t("common.nothing")}</p>}
+                </div>
+                <p className="sub">{t("rules.new.hint")}</p>
+              </>
+            ) : (
+              <div className="rl-opts" role="radiogroup" aria-label={t("rules.new.start")}>
+                {starts.map((s) => (
+                  <Option
+                    key={s}
+                    name="start"
+                    on={s === start}
+                    title={t(`rules.start.${s}`)}
+                    sub={t(`rules.start.${s}.sub`)}
+                    onPick={() => editNewRule({ start: s, template: "", q: "" })}
+                  />
+                ))}
+              </div>
+            )}
           </div>
-          <p className="sub">{t("rules.new.hint")}</p>
-        </>
+        </section>
+      </WizardWindow>
+      {dropping && (
+        <Confirm
+          title={t("wizard.drop")}
+          action={t("wizard.dropAction")}
+          onConfirm={stop}
+          onClose={() => setDropping(false)}
+        >
+          {t("rules.new.lost")}
+        </Confirm>
       )}
-    </Dialog>
+    </>
+  );
+}
+
+/** Незаконченное новое правило: продолжить или бросить. */
+export function NewDock() {
+  const t = useT();
+  const { now, started } = useNewRule();
+  if (!started) return null;
+  return (
+    <div className="wz-docks">
+      <div className="dc-dock" role="status">
+        <span className="dc-dock-t">
+          <b>{t("rules.new")}</b>
+          <small>
+            {`${t("det.wz.dockStep", {
+              n: STEPS.indexOf(now.step) + 1,
+              total: STEPS.length,
+              step: t(`rules.new.${now.step}`),
+            })} · ${t(`rules.start.${now.start}`)}`}
+          </small>
+        </span>
+        <Button small primary onClick={() => openDialog({ type: "new" })}>
+          {t("det.wz.continue")}
+        </Button>
+        <Button
+          small
+          className="btn-icon"
+          aria-label={t("wizard.dropAction")}
+          onClick={() => view.setState({ newRule: {} })}
+        >
+          <Icon name="x" />
+        </Button>
+      </div>
+    </div>
   );
 }

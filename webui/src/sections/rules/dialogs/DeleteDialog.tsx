@@ -3,15 +3,19 @@ import { Confirm } from "../../../ui/Confirm";
 import { allSteps, isSystemStep } from "../model";
 import { useLists } from "../queries";
 import { useRuleActions } from "../useRuleActions";
-import { NameList } from "./NameList";
+import { useView } from "../view";
+import { nameItems } from "./NameList";
 
+const CALLERS = 5;
 /** Удалить правила: что пропадёт, потом отсчёт. */
 export function DeleteDialog({ ids, onClose }: { ids: readonly string[]; onClose: () => void }) {
   const t = useT();
   const { rules } = useLists();
   const { deleteLater } = useRuleActions();
+  const draft = useView((s) => s.draft);
   const list = rules.filter((r) => ids.includes(r.id));
   const buttons = list.filter((r) => r.operatorMenu).length;
+  const drafted = list.find((r) => r.id === draft?.id);
   const callers = rules.filter(
     (r) =>
       !ids.includes(r.id) &&
@@ -22,9 +26,8 @@ export function DeleteDialog({ ids, onClose }: { ids: readonly string[]; onClose
   if (!n) return null;
   return (
     <Confirm
-      danger
       title={t("rules.deleteTitle", { n })}
-      action={t("rules.deleteDo", { n })}
+      action={t("rules.deleteDo")}
       count={n}
       onConfirm={() =>
         deleteLater(
@@ -35,15 +38,23 @@ export function DeleteDialog({ ids, onClose }: { ids: readonly string[]; onClose
       onClose={onClose}
     >
       <p>{t("rules.deleteLoss")}</p>
-      <NameList rules={list} />
       <ul className="bk-del">
-        <li>{t("rules.deleteHistory")}</li>
+        {nameItems(list, t)}
+        <li>{t("rules.deleteHistory", { n })}</li>
         {buttons > 0 && <li>{t("rules.deleteButtons", { n: buttons })}</li>}
+        {drafted && <li>{t("rules.deleteDraft", { name: drafted.name })}</li>}
       </ul>
       {callers.length > 0 && (
-        <p>{t("rules.deleteCallers", { names: callers.map((r) => `«${r.name}»`).join(", "), n })}</p>
+        <>
+          <p>{t("rules.deleteCallers")}</p>
+          <ul className="bk-del">
+            {callers.slice(0, CALLERS).map((r) => (
+              <li key={r.id}>{t("rules.deleteCaller", { name: r.name, n })}</li>
+            ))}
+          </ul>
+        </>
       )}
-      <p className="sub">{t("rules.deleteStays")}</p>
+      <p>{t("rules.deleteStays")}</p>
     </Confirm>
   );
 }

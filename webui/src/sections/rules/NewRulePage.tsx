@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createRule } from "../../core/api/gen/contract";
 import type { RuleContent } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
@@ -12,12 +12,14 @@ import { ConfigTab } from "./editor/ConfigTab";
 import { RuleFoot } from "./editor/RuleFoot";
 import { useSave } from "./editor/useSave";
 import { emptyRule } from "./model";
-import { LeaveGuard, PageHead } from "./parts";
+import { PageHead } from "./parts";
 import { PassportTab } from "./PassportTab";
 import { rulesQuery } from "../../core/rules";
 import { Summary } from "./RulePage";
 import { forUnit, startWith, useTemplates } from "./templates";
 import { pagePlace } from "../../core/nav/rulesPage";
+import { useRuleActions } from "./useRuleActions";
+import { view } from "./view";
 import { useRuleWords } from "./words";
 
 interface Props {
@@ -45,6 +47,7 @@ export function NewRulePage({ start, template, copy, unit }: Props) {
   const [plan, setPlan] = useState(false);
   const [testing, setTesting] = useState(false);
   const { save, error, clearError } = useSave();
+  const { undoCreate } = useRuleActions();
   const words = useRuleWords([content]);
   const edit = (next: RuleContent) => {
     clearError();
@@ -55,10 +58,17 @@ export function NewRulePage({ start, template, copy, unit }: Props) {
     setPlan(false);
     if (!saved) return;
     client.setQueryData(rulesQuery.queryKey, (list) => list && [...list.filter((r) => r.id !== saved.id), saved]);
-    toast(t("rules.created"));
     nav.setState({ guard: null });
     nav.getState().go(pagePlace({ type: "rule", id: saved.id }));
+    toast(t("rules.created", { name: saved.name }), {
+      label: t("common.undo"),
+      run: () => void undoCreate(saved.id),
+    });
   };
+  useEffect(() => {
+    view.setState({ draft: { id: null, name: content.name, start: content.start } });
+    return () => view.setState({ draft: null });
+  }, [content.name, content.start]);
   return (
     <>
       <PageHead
@@ -112,8 +122,7 @@ export function NewRulePage({ start, template, copy, unit }: Props) {
         onApply={submit}
         creating
       />
-      <LeaveGuard dirty />
-      {testing && <TestDialog ruleId={null} content={content} fires={[]} onClose={() => setTesting(false)} />}
+      {testing && <TestDialog ruleId={null} content={content} drafted fires={[]} onClose={() => setTesting(false)} />}
     </>
   );
 }

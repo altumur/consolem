@@ -11,15 +11,19 @@ export function Pager({
   last,
   size,
   setPage,
+  shown,
   children,
-}: Omit<Pages<unknown>, "rows"> & { children?: ReactNode }) {
+}: Omit<Pages<unknown>, "rows"> & {
+  /** Своя подпись «Показано: 1–10 из 16 запусков» */
+  shown?: (values: { from: number; to: number; total: number }) => string;
+  children?: ReactNode;
+}) {
   const t = useT();
   if (!total) return children ? <div className="tfoot">{children}</div> : null;
+  const range = { from: (at - 1) * size + 1, to: Math.min(total, at * size), total };
   return (
     <div className="tfoot">
-      <span className="sub">
-        {t("pager.shown", { from: (at - 1) * size + 1, to: Math.min(total, at * size), total })}
-      </span>
+      <span className="sub">{shown?.(range) ?? t("pager.shown", range)}</span>
       {children}
       <span className="tfoot-gap" />
       {total > PAGE_SIZES[0] && (

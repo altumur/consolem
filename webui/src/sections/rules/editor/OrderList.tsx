@@ -8,7 +8,9 @@ import { sharing } from "../audit";
 import { modeOf, moved } from "../model";
 import { IconButton } from "../parts";
 import { useAct, useLists } from "../queries";
+import { triggerDevices } from "../useAudit";
 import { usePage } from "../view";
+import { useRuleWords } from "../words";
 
 /** Кто ещё слышит это событие и в каком порядке правила выполняются. */
 export function OrderList({ rule, content }: { rule: Rule; content: RuleContent }) {
@@ -18,7 +20,8 @@ export function OrderList({ rule, content }: { rule: Rule; content: RuleContent 
   const { open } = usePage();
   const act = useAct();
   const pending = usePending(rule.id);
-  const list = sharing(rule.id, content, rules);
+  const words = useRuleWords([...rules, content]);
+  const list = sharing(rule.id, content, rules, (x) => triggerDevices(words, x));
   if (!list.length) return null;
   const at = list.findIndex((r) => r.id === rule.id);
   const orders = list.map((r) => r.order);

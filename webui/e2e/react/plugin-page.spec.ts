@@ -96,7 +96,7 @@ test("мост: добавить и удалить датчик — шагами
   const ask = page.getByRole("dialog");
   await expect(ask).toContainText("Спрашивает страница вида «Клавиатура».");
   await expect(ask).toContainText("«Датчик окна» — ");
-  await expect(ask.getByRole("button", { name: "Отмена" })).toBeFocused();
+  await expect(ask.getByRole("button", { name: "Отменить" })).toBeFocused();
   await ask.getByRole("textbox").fill("1");
   await ask.getByRole("button", { name: "Удалить" }).click();
   expect(await sensors(stand.url)).toEqual(was);

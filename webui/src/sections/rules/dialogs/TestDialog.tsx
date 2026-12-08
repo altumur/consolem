@@ -1,19 +1,20 @@
 import { useState } from "react";
-import { useIntl } from "react-intl";
 import { testRule } from "../../../core/api/gen/contract";
-import type { RuleContent, RuleFire, RuleTestRequest, RuleTrigger } from "../../../core/api/gen/contract.schemas";
+import type { RuleContent, RuleFire, RuleTestRequest } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { Button } from "../../../ui/Button";
 import { Dialog } from "../../../ui/Dialog";
 import { toast } from "../../../ui/toasts";
-import { TriggerFields } from "../editor/TriggerFields";
+import { useFill } from "../editor/useExample";
 import { FireTrace } from "../FireTrace";
 import { useAct } from "../queries";
 import { dateOf, iso } from "../schedule/math";
-import { usePage } from "../view";
+import { useStamps } from "../stamps";
 import { traceUnits, useTraceText } from "../useTraceText";
+import { showFire, usePage } from "../view";
 import { useRuleWords, useUnits } from "../words";
 import { Branches } from "./Branches";
+import { HandRows, type HandEvent } from "./HandRows";
 import { Option } from "./Options";
 
 const CANDIDATES = 6;
@@ -21,47 +22,62 @@ interface Props {
   /** null — правила на сервере ещё нет */
   ruleId: string | null;
   content: RuleContent;
+  /** Есть неприменённая правка */
+  drafted: boolean;
   fires: RuleFire[];
   onClose: () => void;
 }
-/** «Проверить»: пробный запуск на сервере, ничего не выполняет. */
-export function TestDialog({ ruleId, content, fires, onClose }: Props) {
+const minute = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+
+/** «Пробный запуск»: считает сервер, ничего не выполняет. */
+export function TestDialog({ ruleId, content, drafted, fires, onClose }: Props) {
   const t = useT();
-  const intl = useIntl();
   const act = useAct();
+  const { clock } = useStamps();
   const { openTab } = usePage();
   const past = fires.filter((f) => f.events.length).slice(0, CANDIDATES);
   const [byHand, setByHand] = useState(!past.length);
   const [picked, setPicked] = useState(0);
-  const [rows, setRows] = useState<RuleTrigger[]>(content.triggers);
-  const [time, setTime] = useState("");
+  const [rows, setRows] = useState<HandEvent[]>(() => content.triggers.map((x) => ({ ...x, device: undefined })));
+  const [now] = useState(() => minute(new Date()));
+  const [time, setTime] = useState(now);
   const [branches, setBranches] = useState<Record<string, string>>({});
   const [result, setResult] = useState<RuleFire | null>(null);
-  const words = useRuleWords([{ ...content, triggers: [...content.triggers, ...rows] }]);
-  const all = result ? [...past, result] : past;
-  const units = useUnits(traceUnits(all));
+  const words = useRuleWords([content]);
+  const units = useUnits(traceUnits(result ? [...past, result] : past));
   const text = useTraceText(words, (uid) => units.get(uid)?.name ?? words.unit(uid));
+  const fill = useFill(
+    fires.find((f) => f.by !== "test"),
+    content.name,
+    words,
+  );
+  const isEvent = content.start === "event";
+  const deviceOf = (row: HandEvent) =>
+    row.device ?? (row.target ? words.devices(row.target, words.eventKinds(row))[0]?.uid : undefined) ?? "";
 
   const events = (): RuleTestRequest["events"] => {
-    if (content.start !== "event") return [];
-    if (!byHand)
-      return (past[picked]?.events ?? []).map(({ source, event, match, deviceId }) => ({
-        source,
-        event,
-        match,
-        deviceId,
+    if (!isEvent) return [];
+    if (byHand)
+      return rows.map((row) => ({
+        source: row.source,
+        event: row.event,
+        match: row.match,
+        deviceId: deviceOf(row) || null,
       }));
-    return rows.map(({ source, event, match, target }) => {
-      const first = target?.include[0];
-      return { source, event, match, deviceId: first && !first.area ? first.uid : null };
-    });
+    return (past[picked]?.events ?? []).map(({ source, event, match, deviceId }) => ({
+      source,
+      event,
+      match,
+      deviceId,
+    }));
   };
   const send = (log: boolean) => {
     const at = dateOf(iso(new Date()));
     const [h = 0, m = 0] = time.split(":").map(Number);
     at.setHours(h, m);
+    const when = !time || time === now ? null : at.toISOString();
     return act(log ? ["ruleFires"] : [], () =>
-      testRule({ ruleId, rule: content, events: events(), at: time ? at.toISOString() : null, branches, log }),
+      testRule({ ruleId, rule: content, events: events(), at: when, branches, log }),
     );
   };
   const run = async () => {
@@ -69,8 +85,10 @@ export function TestDialog({ ruleId, content, fires, onClose }: Props) {
     if (res) setResult(res.value);
   };
   const record = async () => {
-    if (!ruleId || !(await send(true))) return;
+    const res = ruleId ? await send(true) : undefined;
+    if (!ruleId || !res) return;
     onClose();
+    showFire(res.value.id);
     openTab({ type: "rule", id: ruleId }, "runs");
     toast(t("rules.testLogged"));
   };
@@ -84,9 +102,7 @@ export function TestDialog({ ruleId, content, fires, onClose }: Props) {
           <Button onClick={onClose}>{t("common.close")}</Button>
           {result ? (
             <>
-              <Button primary={!ruleId} onClick={() => setResult(null)}>
-                {t("rules.testEdit")}
-              </Button>
+              <Button onClick={() => setResult(null)}>{t("rules.testEdit")}</Button>
               {ruleId && (
                 <Button primary onClick={() => void record()}>
                   {t("rules.testLog")}
@@ -101,17 +117,18 @@ export function TestDialog({ ruleId, content, fires, onClose }: Props) {
         </>
       }
     >
+      {drafted && <div className="nt">{t("rules.testDraft")}</div>}
       {result ? (
         <>
-          <p className="sub">{t("rules.testWhen", { time: intl.formatTime(result.at) })}</p>
-          <FireTrace fire={result} text={text} />
+          <p className="sub">{t("rules.testWhen", { time })}</p>
+          <FireTrace fire={result} text={text} words={words} ruleName={content.name} onLeave={onClose} />
           <div className="nt">
             <b>{t("rules.testOnly")}</b>
           </div>
         </>
       ) : (
         <>
-          {content.start === "event" && (
+          {isEvent && (
             <>
               <div className="rl-h">{t("rules.testSource")}</div>
               <div className="rl-opts" role="radiogroup" aria-label={t("rules.testSource")}>
@@ -122,45 +139,46 @@ export function TestDialog({ ruleId, content, fires, onClose }: Props) {
                   title={t("rules.testPast")}
                   sub={t(past.length ? "rules.testPastSub" : "rules.testNoPast")}
                   onPick={() => setByHand(false)}
-                />
+                >
+                  <div className="rl-cands">
+                    {past.map((f, i) => (
+                      <label key={f.id} className="rl-pk rl-cand">
+                        <input type="radio" name="past" checked={i === picked} onChange={() => setPicked(i)} />
+                        <span>{`${clock(f.at)} · ${text.started(f)}`}</span>
+                        <small>{t("rules.testFrom")}</small>
+                      </label>
+                    ))}
+                  </div>
+                </Option>
                 <Option
                   name="source"
                   on={byHand}
                   title={t("rules.testHand")}
                   sub={t("rules.testHandSub")}
                   onPick={() => setByHand(true)}
-                />
+                >
+                  <HandRows
+                    rows={rows}
+                    any={content.whenLogic === "any"}
+                    words={words}
+                    deviceOf={deviceOf}
+                    onChange={setRows}
+                  />
+                </Option>
               </div>
-              {byHand ? (
-                rows.map((row, i) => (
-                  <div key={i} className="rl-row">
-                    <TriggerFields
-                      label={t("rules.f.triggerN", { n: i + 1 })}
-                      trigger={row}
-                      words={words}
-                      onChange={(next) => setRows(rows.with(i, next))}
-                    />
-                  </div>
-                ))
-              ) : (
-                <div className="rl-cands">
-                  {past.map((f, i) => (
-                    <label key={f.id} className="rl-pk rl-cand">
-                      <input type="radio" name="past" checked={i === picked} onChange={() => setPicked(i)} />
-                      <span>
-                        {`${intl.formatDate(f.at, { dateStyle: "short", timeStyle: "medium" })} · ${text.started(f)}`}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              )}
             </>
           )}
-          <Branches steps={content.steps} words={words} value={branches} onChange={setBranches} />
+          <Branches steps={content.steps} words={words} fill={fill} value={branches} onChange={setBranches} />
           <div className="g">
             <div>
-              <label htmlFor="rules-test-time">{t("rules.testTime")}</label>
-              <input id="rules-test-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+              <label htmlFor="rules-test-time">{t(isEvent ? "rules.testTime" : "rules.testTimeRun")}</label>
+              <input
+                id="rules-test-time"
+                type="time"
+                value={time}
+                onChange={(e) => setTime(e.target.value)}
+                onBlur={() => setTime(time || now)}
+              />
             </div>
           </div>
           <p className="sub">{t("rules.testHint")}</p>

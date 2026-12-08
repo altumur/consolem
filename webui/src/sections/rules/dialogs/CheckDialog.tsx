@@ -3,33 +3,30 @@ import { useIntl } from "react-intl";
 import { useT } from "../../../core/i18n/I18n";
 import { Button } from "../../../ui/Button";
 import { Dialog } from "../../../ui/Dialog";
-import { FINDINGS, findings, type Finding } from "../audit";
-import { useLists } from "../queries";
-import { useFires } from "../useFires";
-import { useNow } from "../../../core/now";
+import { GROUPS, type Finding } from "../audit";
+import { useTill } from "../idle";
+import { useRuleIssue } from "../ruleIssue";
+import { useAudit } from "../useAudit";
 import { usePage } from "../view";
-import { useIssueText } from "../words";
 
 /** «Проверка правил»: замечания по всему разделу. */
 export function CheckDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
   const intl = useIntl();
-  const issueText = useIssueText();
-  const { rules } = useLists();
-  const fires = useFires(rules.map((r) => r.id));
-  const now = useNow(30_000);
+  const till = useTill();
+  const issueOf = useRuleIssue();
+  const { total, found } = useAudit();
   const { open } = usePage();
-  const found = findings(rules, (id) => fires.has(id), now);
-  const what = ({ code, rules: [first, ...rest] }: Finding) => {
-    if (!first) return "";
-    const day = (at: string | null | undefined) => (at ? intl.formatDate(at) : "");
-    return t(`rules.find.${code}.what`, {
-      reason: issueText(first.status?.reason ?? ""),
-      names: [first, ...rest].map((r) => `«${r.name}»`).join(", "),
-      since: day(code === "longMute" ? first.mute?.since : first.logOnlySince),
-      by: first.mute?.by ?? "",
+  const what = ({ code, rule, values }: Finding) =>
+    t(`rules.find.${code}.what`, {
+      reason: issueOf(rule),
+      since: rule.mute?.since
+        ? till(rule.mute.since)
+        : intl.formatDate(rule.logOnlySince ?? undefined, { day: "2-digit", month: "2-digit" }),
+      till: rule.mute ? till(rule.mute.until) : "",
+      by: [rule.mute?.by, rule.mute?.reason].filter(Boolean).join(": "),
+      ...values,
     });
-  };
   const link = (id: string, label: string) => (
     <button
       type="button"
@@ -50,7 +47,7 @@ export function CheckDialog({ onClose }: { onClose: () => void }) {
       foot={<Button onClick={onClose}>{t("common.close")}</Button>}
     >
       <p>
-        <b>{t("rules.check.sum", { n: rules.length, found: found.length })}</b>
+        <b>{t("rules.check.sum", { n: total, found: found.length })}</b>
       </p>
       {found.length > 0 && (
         <table className="bk-table rl-audit">
@@ -62,31 +59,26 @@ export function CheckDialog({ onClose }: { onClose: () => void }) {
             </tr>
           </thead>
           <tbody>
-            {FINDINGS.map((code) => {
-              const list = found.filter((f) => f.code === code);
+            {GROUPS.map((group) => {
+              const list = found.filter((f) => f.group === group);
               if (!list.length) return null;
               return (
-                <Fragment key={code}>
+                <Fragment key={group}>
                   <tr className="rl-ag">
-                    <td colSpan={3}>{t(`rules.find.${code}`, { n: list.length })}</td>
+                    <td colSpan={3}>{t(`rules.find.${group}`, { n: list.length })}</td>
                   </tr>
-                  {list.map((f) => {
-                    const [first, ...rest] = f.rules;
-                    return (
-                      first && (
-                        <tr key={first.id}>
-                          <td>{link(first.id, first.name)}</td>
-                          <td>{what(f)}</td>
-                          <td>
-                            {t(`rules.find.${code}.todo`, { name: first.name })}
-                            {rest.map((r) => (
-                              <Fragment key={r.id}> {link(r.id, t("rules.check.open", { name: r.name }))}</Fragment>
-                            ))}
-                          </td>
-                        </tr>
-                      )
-                    );
-                  })}
+                  {list.map((f, i) => (
+                    <tr key={i}>
+                      <td>{link(f.rule.id, f.rule.name)}</td>
+                      <td>{what(f)}</td>
+                      <td>
+                        {t(`rules.find.${f.code}.todo`, f.values)}
+                        {f.others.map((r) => (
+                          <Fragment key={r.id}> {link(r.id, t("rules.check.open", { name: r.name }))}</Fragment>
+                        ))}
+                      </td>
+                    </tr>
+                  ))}
                 </Fragment>
               );
             })}

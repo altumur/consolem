@@ -40,12 +40,12 @@ test("правило: изменить, уйти без сохранения, п
   await page.getByRole("dialog").getByRole("button", { name: "Остаться" }).click();
   await expect(page.getByRole("heading", { name: "Сирена по двери" })).toBeVisible();
   await page.getByRole("button", { name: "Показать план (1)" }).click();
-  await expect(page.getByRole("dialog").getByText("Запусков в минуту")).toBeVisible();
-  await page.getByRole("dialog").getByRole("button", { name: "Применить: 1" }).click();
-  await expect(page.getByText("Изменения применены")).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("Не больше запусков в минуту")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Применить (1)" }).click();
+  await expect(page.getByText("Правило применено")).toBeVisible();
   expect((await ruleOf(stand.url, "Сирена по двери"))?.ratePerMinute).toBe(9);
   await page.getByRole("tab", { name: /История/ }).click();
-  await expect(page.getByText("Запусков в минуту: 6 → 9")).toBeVisible();
+  await expect(page.getByText("Не больше запусков в минуту: 6 → 9")).toBeVisible();
 });
 
 test("правило из шаблона: ошибка у своей карточки, исправить, создать", async ({ page, openApp, stand }) => {
@@ -78,7 +78,7 @@ test("правило из шаблона: ошибка у своей карто�
     .click();
   await page.getByRole("dialog").getByRole("button", { name: "Готово" }).click();
   await apply();
-  await expect(page.getByText("Правило создано")).toBeVisible();
+  await expect(page.getByText("Правило создано:")).toBeVisible();
   const rule = await ruleOf(stand.url, "Въезд");
   expect(rule?.enabled).toBe(true);
   expect(rule?.steps[0]?.target?.include).toHaveLength(1);
@@ -169,7 +169,7 @@ test("событие списка номеров: список и запись �
     .getByRole("dialog")
     .getByRole("button", { name: /^Применить/ })
     .click();
-  await expect(page.getByText("Изменения применены")).toBeVisible();
+  await expect(page.getByText("Правило применено")).toBeVisible();
   const { triggers } = (await ruleOf(stand.url, "Вход на видеостене по движению")) as unknown as {
     triggers: { match: object }[];
   };
@@ -208,7 +208,7 @@ test("новое правило с нуля: движение и запись, �
     .getByRole("dialog")
     .getByRole("button", { name: /^Применить/ })
     .click();
-  await expect(page.getByText("Правило создано")).toBeVisible();
+  await expect(page.getByText("Правило создано:")).toBeVisible();
   expect(await ruleOf(stand.url, "Новое правило")).toMatchObject({
     triggers: [{ event: "motion" }],
     steps: [{ action: "record", target: { fromEvent: true }, params: { duration: "event" } }],
@@ -223,9 +223,9 @@ test("возврат версии поверх неприменённой пра
   await page.getByRole("tab", { name: /История/ }).click();
   const back = page.getByRole("button", { name: "Вернуть эту версию" }).first();
   await back.click();
-  await page.getByRole("dialog").getByRole("button", { name: "Отмена" }).click();
-  await expect(page.getByText(/не применен/)).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Остаться" }).click();
+  await expect(page.getByRole("button", { name: "Показать план (1)" })).toBeVisible();
   await back.click();
-  await page.getByRole("dialog").getByRole("button", { name: "Сбросить и вернуть версию" }).click();
-  await expect(page.getByRole("dialog", { name: "План изменений" })).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Сбросить и перейти" }).click();
+  await expect(page.getByRole("dialog", { name: /^План/ })).toBeVisible();
 });

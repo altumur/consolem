@@ -36,7 +36,7 @@ export function ConditionsCard({ content: c, rule, words, error, onChange }: Pro
   return (
     <Card title={t("rules.cond")} error={error}>
       {c.conditions.map((x, i) => (
-        <div className="rl-row" key={i}>
+        <div className="rl-row" key={i} {...(x.kind === "mode" && { style: { display: "none" } })}>
           <div className="rl-n">{t(i === 0 ? "rules.if" : any ? "rules.sum.or" : "rules.sum.and")}</div>
           <div className="rl-f">
             <select

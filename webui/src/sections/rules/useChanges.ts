@@ -1,29 +1,61 @@
-import { useWord } from "../../core/i18n/useWord";
-import type { RuleContent } from "../../core/api/gen/contract.schemas";
+import type { RuleContent, RuleTarget } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
+import { useWord } from "../../core/i18n/useWord";
 import { changesOf, type Show } from "./changes";
-import { hasBranches, modeOf, nestedCount } from "./model";
-import { type RuleWords } from "./words";
+import { hasBranches, isUnitStep, modeOf, plain } from "./model";
+import { same } from "./rebase";
+import type { RuleWords } from "./words";
 
 /** Разница двух содержимых правила словами. */
 export function useChanges(words: RuleWords) {
   const t = useT();
   const word = useWord();
   const yesNo = (v: boolean) => t(v ? "common.yes" : "common.no");
+  // Область живая: сегодняшний её состав — не навсегда
+  const noted = (text: string, target: RuleTarget | null | undefined, kinds: readonly string[]) => {
+    const notes = (target?.include ?? []).flatMap((i) =>
+      i.area === undefined || !words.units.has(i.uid)
+        ? []
+        : [
+            t("rules.target.areaNote", {
+              area: words.area(i.area, i.uid),
+              what: words.count(words.inside(i.area, i.uid, kinds)?.length ?? 0, kinds),
+            }),
+          ],
+    );
+    return notes.length ? `${text} — ${notes.join("; ")}` : text;
+  };
   const show: Show = {
-    trigger: words.trigger,
-    condition: words.condition,
-    step: (s) => (hasBranches(s) ? t("rules.sum.nested", { step: words.step(s), n: nestedCount(s) }) : words.step(s)),
+    label: (key, n = 0) => t(key, { n }),
+    trigger: (x) => noted(words.trigger(x), x.target, words.eventKinds(x)),
+    condition: (x) => noted(words.condition(x), x.target, words.conditionKinds(x.kind)),
+    step: (s, content) => {
+      const said = words.step(s, { content });
+      const text = isUnitStep(s) ? noted(said, s.target, words.actionKinds(s.action)) : said;
+      const n = hasBranches(s) ? s.yes.length + s.no.length : 0;
+      return n ? t("rules.c.nested", { step: text, n }) : text;
+    },
+    branch: (s, b) => (hasBranches(s) ? t(`rules.branch.${s.control}.${b}`) : ""),
+    moved: (from, to) => t("rules.c.moved", { from, to }),
+    hint: (x, other) => {
+      const was = new Map(Object.entries(other));
+      return Object.entries(x)
+        .filter(([k, v]) => !["yes", "no"].includes(k) && !same(v, was.get(k)))
+        .map(([k, v]: [string, unknown]) => `${word(`rules.hint.${k}`, k)} ${plain(v) || JSON.stringify(v)}`)
+        .join(", ");
+    },
     content(field, c) {
       switch (field) {
+        case "start":
+          return t(`rules.start.${c.start}`);
         case "enabled":
           return t(`rules.mode.${modeOf(c)}`);
         case "repeat":
           return t(`rules.repeat.${c.repeat}`);
         case "runMode":
-          return yesNo(c.runMode === "manual");
+          return yesNo(c.runMode !== "manual");
         case "runAt":
-          return words.runAt(c);
+          return c.runAt ? words.runAt(c) : "—";
         case "runAsRoleId":
           return c.runAsRoleId ? words.role(c.runAsRoleId) : t("rules.roleSystem");
         case "serverId":
@@ -32,13 +64,14 @@ export function useChanges(words: RuleWords) {
           return c.labels?.join(", ") || "—";
         case "validForSec":
           return String(c.validForSec ?? 30);
+        case "windowSec":
+          return c.windowSec ? String(c.windowSec) : "—";
         case "whenLogic":
         case "condLogic":
           return word(`rules.logic.${c[field] ?? "all"}`, "");
         default: {
           const v = c[field];
-          if (typeof v === "boolean") return yesNo(v);
-          return typeof v === "string" || typeof v === "number" ? String(v) || "—" : "—";
+          return typeof v === "boolean" ? yesNo(v) : plain(v) || "—";
         }
       }
     },

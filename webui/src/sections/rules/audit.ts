@@ -1,27 +1,126 @@
-import type { Rule, RuleContent } from "../../core/api/gen/contract.schemas";
-import { allSteps, isBroken, isMuted, isSystemStep } from "./model";
+import type { Rule, RuleContent, RuleTrigger } from "../../core/api/gen/contract.schemas";
+import { allSteps, isBroken, isMuted, isSystemStep, isUnitStep, type UnitStep } from "./model";
 
-export const FINDINGS = ["err", "loop", "offline", "never", "longWatch", "longMute", "same"] as const;
+export const GROUPS = ["err", "loop", "down", "idle", "watch", "mute", "same"] as const;
+export type Group = (typeof GROUPS)[number];
 export interface Finding {
-  code: (typeof FINDINGS)[number];
-  rules: Rule[];
+  group: Group;
+  /** Слова: rules.find.<code>.what и .todo */
+  code:
+    | "err"
+    | "unchecked"
+    | "relayLoop"
+    | "offLoop"
+    | "chainLoop"
+    | "downOne"
+    | "downAll"
+    | "downSome"
+    | "idle"
+    | "watch"
+    | "mute"
+    | "same";
+  rule: Rule;
+  /** Другие правила находки */
+  others: Rule[];
+  values: Record<string, string | number>;
 }
-const DAY = 86_400_000;
+export type Down = "offline" | "ruleOff" | "off";
+/** Что проверка знает об устройствах. */
+export interface Plant {
+  /** Устройства действия; области раскрыты */
+  ofStep: (s: UnitStep) => readonly string[];
+  ofTrigger: (t: RuleTrigger) => readonly string[];
+  name: (uid: string) => string;
+  /** Устройство, на котором стоит вход или реле */
+  host: (uid: string) => string;
+  /** Почему действие не выполнится; у выключения «выключено» — не помеха */
+  down: (uid: string, off: boolean) => { why: Down; text: string } | null;
+  step: (s: UnitStep) => string;
+}
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+const CHAIN = 5;
 
-/** Что проверить в правилах: каждая находка — правило или группа правил. */
-export function findings(rules: readonly Rule[], fired: (id: string) => boolean, now: number): Finding[] {
-  const one = (code: Finding["code"], test: (r: Rule) => boolean) =>
-    rules.filter(test).map((r): Finding => ({ code, rules: [r] }));
-  const age = (at: string | null | undefined) => (at ? now - Date.parse(at) : 0);
+/** Замечания по всем правилам. */
+export function findings(rules: readonly Rule[], fired: (id: string) => boolean, now: number, plant: Plant): Finding[] {
+  const add = (
+    group: Group,
+    code: Finding["code"],
+    rule: Rule,
+    values: Finding["values"] = {},
+    others: Rule[] = [],
+  ): Finding => ({ group, code, rule, values, others });
+  const days = (r: Rule) => (r.logOnlySince ? Math.floor((now - Date.parse(r.logOnlySince)) / DAY) : 0);
+  const muted = (r: Rule) => isMuted(r, now) && !!r.mute?.since && now - Date.parse(r.mute.since) >= DAY;
   return [
-    ...one("err", isBroken),
-    ...loops(rules).map((list): Finding => ({ code: "loop", rules: list })),
-    ...one("offline", (r) => r.status?.state === "unchecked"),
-    ...one("never", (r) => r.enabled && r.start !== "manual" && !fired(r.id)),
-    ...one("longWatch", (r) => r.enabled && r.logOnly && age(r.logOnlySince) > 7 * DAY),
-    ...one("longMute", (r) => isMuted(r, now) && age(r.mute?.since) > DAY),
-    ...sameEvents(rules).map((list): Finding => ({ code: "same", rules: list })),
+    ...rules.filter(isBroken).map((r) => add("err", "err", r)),
+    ...rules.flatMap((r) => deviceLoops(r, rules, plant).map(([code, v, o]) => add("loop", code, r, v, o))),
+    ...loops(rules).flatMap(([first, ...rest]) =>
+      first
+        ? [
+            add(
+              "loop",
+              "chainLoop",
+              first,
+              { names: [first, ...rest, first].map((r) => `«${r.name}»`).join(" → "), n: CHAIN },
+              rest,
+            ),
+          ]
+        : [],
+    ),
+    ...rules.filter((r) => r.status?.state === "unchecked").map((r) => add("down", "unchecked", r)),
+    ...rules.filter((r) => r.enabled).flatMap((r) => unreachable(r, plant).map(([code, v]) => add("down", code, r, v))),
+    ...rules.filter((r) => r.enabled && !fired(r.id)).map((r) => add("idle", "idle", r)),
+    ...rules.filter((r) => r.enabled && r.logOnly && days(r) > 7).map((r) => add("watch", "watch", r, { n: days(r) })),
+    ...rules.filter(muted).map((r) => add("mute", "mute", r)),
+    ...sameEvents(rules, plant).map(([a, b, v]) => add("same", "same", a, v, [b])),
   ];
+}
+const unitSteps = (r: Rule) => allSteps(r.steps).filter(isUnitStep);
+
+/** Щёлкнули реле — сработал вход того же устройства; выключили камеру — обрыв её потока. */
+function deviceLoops(a: Rule, rules: readonly Rule[], plant: Plant) {
+  return unitSteps(a).flatMap((s): [Finding["code"], Finding["values"], Rule[]][] => {
+    const relay = s.action === "output";
+    if (s.target?.fromEvent || !(relay || s.action === "disable")) return [];
+    const mine = plant.ofStep(s);
+    const hosts = new Map(mine.map((uid) => [plant.host(uid), uid]));
+    const hits = rules.flatMap((b) => {
+      const ev = b.triggers
+        .filter((x) => x.event === (relay ? "io.input" : "silent"))
+        .flatMap(plant.ofTrigger)
+        .find((uid) => (relay ? hosts.has(plant.host(uid)) : mine.includes(uid)));
+      return ev === undefined ? [] : [{ b, ev }];
+    });
+    const [first] = hits;
+    if (!first) return [];
+    const host = plant.host(first.ev);
+    const values = {
+      names: hits.map((h) => `«${h.b.name}»`).join(", "),
+      device: plant.name(relay ? (hosts.get(host) ?? "") : first.ev),
+      host: plant.name(host),
+    };
+    return [[relay ? "relayLoop" : "offLoop", values, hits.map((h) => h.b).filter((b) => b.id !== a.id)]];
+  });
+}
+
+/** Действия включённого правила, которые сейчас не выполнятся. */
+function unreachable(r: Rule, plant: Plant) {
+  return unitSteps(r).flatMap((s): [Finding["code"], Finding["values"]][] => {
+    if (s.target?.fromEvent) return [];
+    const all = plant.ofStep(s);
+    const bad = all.flatMap((uid) => plant.down(uid, s.action === "disable") ?? []);
+    const [first] = bad;
+    if (!first) return [];
+    const values = {
+      step: plant.step(s),
+      why: first.text,
+      n: bad.length,
+      all: all.length,
+      offline: bad.every((x) => x.why === "offline") ? "yes" : "no",
+    };
+    return [[all.length === 1 ? "downOne" : bad.length === all.length ? "downAll" : "downSome", values]];
+  });
 }
 
 /** Правила, которые по кругу запускают друг друга. */
@@ -52,23 +151,46 @@ export function loops(rules: readonly Rule[]): Rule[][] {
   });
 }
 
-/** Что слушает правило: «событие|объект». Области не раскрываем: их состав знает сервер. */
-function listens(c: Pick<RuleContent, "start" | "triggers">): string[] {
+type OfTrigger = Plant["ofTrigger"];
+/** Что слушает правило: «событие|устройство». */
+function listens(c: Pick<RuleContent, "start" | "triggers">, devices: OfTrigger): string[] {
   if (c.start !== "event") return [];
-  return c.triggers.flatMap((t) => (t.target?.include ?? []).map((i) => `${t.event}|${i.uid}`));
+  return c.triggers.flatMap((t) => devices(t).map((uid) => `${t.source}|${t.event}|${uid}`));
 }
-/** Правила, которых запускает то же событие того же объекта; порядок — как выполняет сервер. */
-export function sharing(id: string, content: RuleContent, rules: readonly Rule[]): Rule[] {
-  const mine = new Set(listens(content));
-  const all = rules.filter((r) => r.id === id || listens(r).some((x) => mine.has(x)));
+/** Правила, которых запускает то же событие того же устройства; порядок — как выполняет сервер. */
+export function sharing(id: string, content: RuleContent, rules: readonly Rule[], devices: OfTrigger): Rule[] {
+  const mine = new Set(listens(content, devices));
+  const all = rules.filter((r) => r.id === id || listens(r, devices).some((x) => mine.has(x)));
   return all.length > 1 ? all.toSorted((a, b) => a.order - b.order) : [];
 }
-function sameEvents(rules: readonly Rule[]): Rule[][] {
-  const taken = new Set<string>();
-  return rules.flatMap((r) => {
-    if (taken.has(r.id) || !r.enabled) return [];
-    const list = sharing(r.id, r, rules).filter((x) => x.enabled);
-    for (const x of list) taken.add(x.id);
-    return list.length > 1 ? [list] : [];
-  });
+/** Пары правил на одно событие, которые управляют одним устройством. */
+function sameEvents(rules: readonly Rule[], plant: Plant) {
+  const live = rules
+    .filter((r) => r.enabled && r.start === "event")
+    .map((rule) => ({
+      rule,
+      hears: new Set(listens(rule, plant.ofTrigger)),
+      drives: new Set(
+        unitSteps(rule)
+          .filter((s) => !s.target?.fromEvent)
+          .flatMap(plant.ofStep),
+      ),
+    }));
+  return live.flatMap((a, i) =>
+    live.slice(i + 1).flatMap((b): [Rule, Rule, Finding["values"]][] => {
+      if (![...a.hears].some((x) => b.hears.has(x))) return [];
+      const both = [...b.drives].filter((x) => a.drives.has(x));
+      if (!both.length) return [];
+      const names = both.slice(0, 2).map((uid) => `«${plant.name(uid)}»`);
+      const [first] = sharing(a.rule.id, a.rule, rules, plant.ofTrigger);
+      const values = {
+        a: a.rule.name,
+        b: b.rule.name,
+        devices: names.join(", "),
+        more: Math.max(0, both.length - 2),
+        first: first?.name ?? a.rule.name,
+      };
+      return [[a.rule, b.rule, values]];
+    }),
+  );
 }

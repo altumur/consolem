@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Rule } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useDeletions } from "../../../core/deletion/deletion";
@@ -7,7 +8,10 @@ import { Icon } from "../../../ui/Icon";
 import { isBroken, modeOf, type RuleMode } from "../model";
 import { useLists } from "../queries";
 import { useRuleActions } from "../useRuleActions";
-import { clearMarks } from "../view";
+import { clearMarks, useView } from "../view";
+import { wideSteps } from "../wide";
+import { useRuleWords } from "../words";
+import { WideNote } from "./WideNote";
 
 interface Props {
   ids: readonly string[];
@@ -21,12 +25,17 @@ export function StateDialog({ ids, mode, onClose }: Props) {
   const { setMode } = useRuleActions();
   const pending = useDeletions();
   const list = rules.filter((r) => ids.includes(r.id));
+  const words = useRuleWords(list);
+  const [sure, setSure] = useState(false);
+  const draft = useView((s) => s.draft);
   const skip = (r: Rule) => {
+    if (r.id === draft?.id) return t("rules.skip.draft");
     if (pending.some((p) => p.ids.includes(r.id))) return t("rules.skip.pending");
     if (modeOf(r) === mode) return t(`rules.skip.${mode}`);
     return mode !== "off" && isBroken(r) ? t("rules.skip.broken") : null;
   };
   const go = list.filter((r) => skip(r) === null).map((r) => r.id);
+  const wide = mode === "work" ? list.filter((r) => skip(r) === null && wideSteps(r, words).length) : [];
   const apply = () => {
     onClose();
     clearMarks();
@@ -40,7 +49,7 @@ export function StateDialog({ ids, mode, onClose }: Props) {
       foot={
         <>
           <Button onClick={onClose}>{t("common.back")}</Button>
-          <Button primary disabled={!go.length} onClick={apply}>
+          <Button primary disabled={!go.length || (wide.length > 0 && !sure)} onClick={apply}>
             {t("rules.stateDo", { n: go.length })}
           </Button>
         </>
@@ -73,6 +82,7 @@ export function StateDialog({ ids, mode, onClose }: Props) {
           <Icon name="triangle-alert" /> {t("rules.skip")}
         </div>
       )}
+      {wide.length > 0 && <WideNote rules={wide} words={words} sure={sure} onSure={setSure} />}
     </Dialog>
   );
 }

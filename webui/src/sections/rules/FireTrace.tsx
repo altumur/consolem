@@ -1,82 +1,176 @@
-import { useIntl } from "react-intl";
-import type { RuleFire } from "../../core/api/gen/contract.schemas";
+import type { ReactNode } from "react";
+import type { RuleFire, RuleFireStepsItem } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
+import { useSystem } from "../../core/kinds/SystemProvider";
+import { useNav } from "../../core/nav/nav";
 import { Icon, type IconName } from "../../ui/Icon";
+import { toast } from "../../ui/toasts";
+import { useFill } from "./editor/useExample";
+import { useStamps } from "./stamps";
 import { doneOf } from "./useFires";
-import type { TraceText } from "./useTraceText";
+import { isModeCheck, traceUnits, type TraceText } from "./useTraceText";
+import { useUnits, type RuleWords } from "./words";
 
-type Mark = "ok" | "fail" | "skip" | "would";
-const ICON: Record<Mark, IconName> = { ok: "check", fail: "x", skip: "minus", would: "eye" };
-
+const ICON: Record<RuleFireStepsItem["state"], IconName> = {
+  waiting: "clock",
+  ok: "check",
+  fail: "x",
+  skip: "minus",
+  would: "eye",
+};
 const RESULT_ICON: Record<RuleFire["result"], IconName> = {
   ok: "check",
-  part: "triangle-alert",
+  part: "contrast",
   fail: "x",
   skip: "minus",
   watch: "eye",
   waiting: "clock",
 };
-/** Итог запуска. */
-export function FireResult({ fire }: { fire: RuleFire }) {
+/** Итог запуска словами. */
+export function useResultText() {
   const t = useT();
-  const { ok, all } = doneOf(fire);
+  return (fire: RuleFire) => {
+    const { ok, all } = doneOf(fire);
+    return t(`rules.result.${fire.result}`, {
+      ok,
+      all,
+      part: ok < all ? "yes" : "no",
+      watch: fire.logOnly ? "yes" : "no",
+    });
+  };
+}
+export function FireResult({ fire }: { fire: RuleFire }) {
+  const text = useResultText();
+  const look = fire.result === "waiting" ? "watch" : fire.result;
   return (
-    <span className={`rl-res ${fire.result}`} style={{ display: "inline-flex", alignItems: "center" }}>
-      <Icon name={RESULT_ICON[fire.result]} /> {t(`rules.result.${fire.result}`, { ok, all })}
+    <span className={`rl-res ${look}`}>
+      <Icon name={RESULT_ICON[fire.result]} /> {text(fire)}
     </span>
   );
 }
 
-function Line({ mark, text, why, depth = 0 }: { mark: Mark; text: string; why?: string; depth?: number }) {
+function Line(props: { icon: IconName; look?: string; label: string; depth?: number; children: ReactNode }) {
+  const { icon, look = "", label, depth = 0, children } = props;
   return (
-    <li style={{ paddingInlineStart: depth * 16 }}>
-      <span className={`rl-sym ${mark}`}>
-        <Icon name={ICON[mark]} />
+    <li style={depth ? { marginInlineStart: depth * 18 } : undefined}>
+      <span className={`rl-sym ${look}`} role="img" aria-label={label} title={label}>
+        <Icon name={icon} />
       </span>
-      <span>
-        {text}
-        {why && <span className="rl-why">{` — ${why}`}</span>}
-      </span>
+      <span>{children}</span>
     </li>
   );
 }
-
-/** Ход запуска: события, проверки, действия. */
-export function FireTrace({ fire, text }: { fire: RuleFire; text: TraceText }) {
-  const t = useT();
-  const intl = useIntl();
-  const section = (title: string, body: React.ReactNode) => (
+const Why = ({ text }: { text: string }) =>
+  text ? (
     <>
-      <div className="rl-th">{title}</div>
-      <ul className="rl-tl">{body}</ul>
+      {" — "}
+      <span className="rl-why">{text}</span>
     </>
-  );
+  ) : null;
+
+interface Props {
+  fire: RuleFire;
+  text: TraceText;
+  words: RuleWords;
+  ruleName: string;
+  /** Ушли по ссылке: окно надо закрыть */
+  onLeave?: () => void;
+}
+/** Ход запуска: события, проверки, действия. */
+export function FireTrace({ fire, text, words, ruleName, onLeave }: Props) {
+  const t = useT();
+  const { clock } = useStamps();
+  const fill = useFill(fire, ruleName, words);
+  const checks = fire.checks.filter((c) => !(c.ok && isModeCheck(c)));
+  const device = (uid: string, at: string) => <Device uid={uid} at={clock(at)} fire={fire} onLeave={onLeave} />;
   return (
     <div className="rl-tr">
-      {section(
-        t("rules.trace.event"),
-        <Line mark="ok" text={`${intl.formatTime(fire.at, { timeStyle: "medium" })} · ${text.started(fire)}`} />,
+      {fire.logOnly && fire.by !== "test" && <p className="sub">{t("rules.trace.watched")}</p>}
+      {fire.events.length > 0 && (
+        <>
+          <div className="rl-th">{t("rules.trace.event")}</div>
+          <ul className="rl-tl">
+            {fire.events.map((e, i) => (
+              <Line key={i} icon="zap" label={t("rules.trace.event")}>
+                {words.event(e)} · {e.deviceId ? device(e.deviceId, e.at) : "—"} ·{" "}
+                <span className="sub">{clock(e.at)}</span>
+              </Line>
+            ))}
+          </ul>
+        </>
       )}
-      {fire.checks.length > 0 &&
-        section(
-          t("rules.trace.checks"),
-          fire.checks.map((c, i) => (
-            <Line key={i} mark={c.ok ? "ok" : "fail"} text={text.check(c)} why={text.message(c.reason)} />
-          )),
-        )}
-      {fire.steps.length > 0 &&
-        section(
-          t("rules.trace.steps"),
-          fire.steps.map((s, i) => (
-            <Line
-              key={i}
-              mark={s.state === "waiting" ? "would" : s.state}
-              text={text.step(s)}
-              why={[text.message(s.reason), text.message(s.note)].filter(Boolean).join(", ")}
-              depth={s.depth}
-            />
-          )),
-        )}
+      {checks.length > 0 && (
+        <>
+          <div className="rl-th">{t("rules.trace.checks")}</div>
+          <ul className="rl-tl">
+            {checks.map((c, i) => {
+              const why = text.message(c.reason);
+              return (
+                <Line
+                  key={i}
+                  icon={c.ok ? "check" : "x"}
+                  look={c.ok ? "ok" : "fail"}
+                  label={t(c.ok ? "rules.trace.passed" : "rules.trace.notPassed")}
+                >
+                  {text.check(c) + (why && ` — ${why}`)}
+                </Line>
+              );
+            })}
+          </ul>
+        </>
+      )}
+      <div className="rl-th">{t("rules.trace.steps")}</div>
+      {fire.steps.length ? (
+        <ul className="rl-tl">
+          {fire.steps.map((s, i) => (
+            <Line key={i} icon={ICON[s.state]} look={s.state} label={t(`rules.trace.st.${s.state}`)} depth={s.depth}>
+              {s.skip ? <span className="rl-why">{text.bare(s, fill)}</span> : text.bare(s, fill)}
+              {s.deviceId && <> · {device(s.deviceId, fire.at)}</>}
+              <Why text={text.message(s.reason)} />
+              <Why text={text.message(s.note)} />
+            </Line>
+          ))}
+        </ul>
+      ) : (
+        <p className="sub">{t("rules.trace.noSteps")}</p>
+      )}
     </div>
+  );
+}
+
+/** Устройство — ссылкой; у камеры ещё и архив на время запуска. */
+function Device(props: { uid: string; at: string; fire: RuleFire; onLeave: (() => void) | undefined }) {
+  const { uid, at, fire, onLeave } = props;
+  const t = useT();
+  const go = useNav((s) => s.go);
+  const { kinds } = useSystem();
+  const unit = useUnits(traceUnits([fire])).get(uid);
+  if (!unit) return <span className="rl-bad">{uid}</span>;
+  const isCamera = kinds.get(unit.kind)?.implements?.includes("vms.camera/1");
+  const open = (tab?: string) => {
+    onLeave?.();
+    go({ app: "hw", node: uid, ...(tab && { tab }) }, { link: true });
+  };
+  return (
+    <>
+      <button type="button" className="lk" onClick={() => open()}>
+        {unit.name}
+      </button>
+      {isCamera && (
+        <>
+          {" "}
+          <button
+            type="button"
+            className="lk"
+            onClick={() => {
+              open("rec");
+              toast(t("rules.trace.archiveAt", { name: unit.name, time: at }));
+            }}
+          >
+            {t("rules.trace.archive", { time: at })}
+          </button>
+        </>
+      )}
+    </>
   );
 }

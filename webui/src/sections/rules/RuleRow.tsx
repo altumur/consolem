@@ -7,6 +7,7 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import { ContextMenu } from "../../ui/ContextMenu";
 import { Icon, type IconName } from "../../ui/Icon";
 import { Menu, type MenuEntry } from "../../ui/Menu";
+import { toast } from "../../ui/toasts";
 import { isBroken, isMuted, modeOf, type RuleMode } from "./model";
 import { useManyMenu } from "./useManyMenu";
 import { useIdleNote, useTill } from "./idle";
@@ -35,11 +36,17 @@ export function useRuleMenu(rule: Rule, now: number): { state: MenuEntry[]; more
   const { can } = useSystem();
   const { setMode, unmute } = useRuleActions();
   const { open } = usePage();
+  const drafted = useView((s) => s.draft?.id === rule.id);
   const mode = modeOf(rule);
   const to = (m: RuleMode, label: string): MenuEntry => ({
     id: m,
     label,
-    onPick: () => void setMode([rule.id], m),
+    onPick: () => {
+      if (drafted) toast(t("rules.draftFirst"));
+      else if (m !== "off" && isBroken(rule)) toast(t("rules.brokenOn"));
+      else if (m === "work") openDialog({ type: "turnOn", id: rule.id });
+      else void setMode([rule.id], m);
+    },
   });
   const state: MenuEntry[] = can("updateRules")
     ? [
@@ -91,6 +98,42 @@ function MenuLabel({ children }: { children: ReactNode }) {
   );
 }
 
+/** Пункты, выровненные как в меню дерева. */
+export const asTree = (items: readonly MenuEntry[]): MenuEntry[] =>
+  items.map((item) => ("gap" in item ? item : { ...item, label: <MenuLabel>{item.label}</MenuLabel> }));
+
+function DraftChip({ label }: { label: string }) {
+  const t = useT();
+  return (
+    <span className="draft-chip rl-chip" title={t("rules.chip.tip")}>
+      {label}
+    </span>
+  );
+}
+/** Новое правило: на сервере его ещё нет. */
+export function NewRuleRow({ name }: { name: string }) {
+  const t = useT();
+  return (
+    <div className="n on" role="treeitem" aria-selected="true">
+      <span className="tw" />
+      <span className="n-chk rl-chk" />
+      <span className="ici">
+        <span className="rl-ic">
+          <Icon name={MODE_ICON.off} size={18} />
+        </span>
+      </span>
+      <span className="nm">{name}</span>
+      <DraftChip label={t("rules.chip.new")} />
+      <span className="n-meta">
+        <span className="n-cnt">0</span>
+        <span className="n-tail" />
+        <span className="n-fav" />
+        <span className="n-menu" />
+      </span>
+    </div>
+  );
+}
+
 interface Props {
   rule: Rule;
   fires: RuleFire[] | undefined;
@@ -104,6 +147,7 @@ export function RuleRow({ rule, fires, now, title }: Props) {
   const { page, open } = usePage();
   const marked = useView((s) => s.marked.has(rule.id));
   const pending = usePending(rule.id);
+  const drafted = useView((s) => s.draft?.id === rule.id);
   const menu = useRuleMenu(rule, now);
   const issueOf = useRuleIssue();
   const muted = isMuted(rule, now);
@@ -131,7 +175,7 @@ export function RuleRow({ rule, fires, now, title }: Props) {
     ...menu.state,
     ...menu.more,
   ];
-  const rows = items.map((item) => ("gap" in item ? item : { ...item, label: <MenuLabel>{item.label}</MenuLabel> }));
+  const rows = asTree(items);
   const cls = ["n", current && "on", idle && "rl-idle", pending && "pending", marked && "mark"];
   return (
     <ContextMenu
@@ -181,6 +225,7 @@ export function RuleRow({ rule, fires, now, title }: Props) {
             </span>
           )}
           {pending && <span className="pending-chip">{t("delete.row", { n: Math.ceil(pending.leftMs / 1000) })}</span>}
+          {drafted && <DraftChip label={t("rules.chip.draft")} />}
           <span className="n-meta">
             {last && (
               <span className="rl-last" title={t("rules.lastFire")}>

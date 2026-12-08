@@ -25,6 +25,6 @@ export const fired = (fires: ReadonlyMap<string, RuleFire[]>, id: string) => rea
 
 /** Сколько действий запуска получилось: «частично 1 из 2» */
 export function doneOf({ steps }: RuleFire): { ok: number; all: number } {
-  const acts = steps.filter((s) => !s.control && !s.skip);
-  return { ok: acts.filter((s) => s.state === "ok").length, all: acts.length };
+  const acts = steps.filter((s) => !s.control);
+  return { ok: acts.filter((s) => s.state === "ok" || s.state === "would").length, all: acts.length };
 }

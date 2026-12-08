@@ -8,6 +8,8 @@ export function Option(props: {
   sub?: ReactNode;
   disabled?: boolean;
   onPick: () => void;
+  /** Что показать внутри выбранного */
+  children?: ReactNode;
 }) {
   const id = useId();
   return (
@@ -23,6 +25,7 @@ export function Option(props: {
       <span>
         <b>{props.title}</b>
         {props.sub !== undefined && <small>{props.sub}</small>}
+        {props.on && props.children}
       </span>
     </label>
   );

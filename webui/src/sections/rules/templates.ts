@@ -23,26 +23,23 @@ const IDS = [
   "srv",
   "rgap",
   "revt",
-  "rheld",
-  "rarch",
   "norec",
   "rsch",
   "test",
   "gate",
+  "rheld",
+  "rarch",
 ] as const;
 type Id = (typeof IDS)[number];
-const GROUPS = { guard: 7, state: 5, replica: 2, copies: 2 } as const;
-type Group = keyof typeof GROUPS;
-
-/** Группа шаблона: группы идут подряд, остаток — без группы. */
-function groupOf(i: number): Group | null {
-  let end = 0;
-  for (const [name, n] of Object.entries(GROUPS)) {
-    end += n;
-    if (i < end) return name as Group;
-  }
-  return null;
-}
+const GROUPS: Record<Group, readonly Id[]> = {
+  guard: ["mrec", "door", "night", "line", "plate", "aclose", "aconf"],
+  state: ["lost", "off", "tamp", "vol", "srv"],
+  replica: ["rgap", "revt"],
+  copies: ["rheld", "rarch"],
+};
+type Group = "guard" | "state" | "replica" | "copies";
+const groupOf = (id: Id): Group | null =>
+  (["guard", "state", "replica", "copies"] as const).find((g) => GROUPS[g].includes(id)) ?? null;
 
 export interface Template {
   id: Id;
@@ -172,12 +169,12 @@ export function useTemplates(): Template[] {
     });
     const dark = schedules.find((s) => !s.builtin && !s.owner && s.name === t("rules.tpl.nightSchedule"));
     const night = [{ kind: "time", scheduleId: dark?.id ?? "" }];
-    return IDS.map((id, i): Template => {
+    return IDS.map((id): Template => {
       const content = MAKE[id]({ on, mail, night });
       const start = content.start ?? (content.runAt ? "schedule" : "event");
       return {
         id,
-        group: groupOf(i),
+        group: groupOf(id),
         name: t(`rules.tpl.${id}`),
         sub: t(`rules.tpl.${id}.sub`),
         start,

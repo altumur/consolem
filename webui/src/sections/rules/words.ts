@@ -189,6 +189,9 @@ export function useRuleWords(
       : "";
     return joined([steps.head(s), where, ...steps.rest(s, o.content, o.fill)]);
   };
+  /** Действие без устройства */
+  const stepBare = (s: RuleStep, fill?: (text: string) => string, content?: RuleContent): string =>
+    isControl(s) ? control(s, fill ? { fill } : {}) : joined([steps.head(s), ...steps.rest(s, content, fill)]);
   const control = (s: ControlStep, o: Said): string => {
     switch (s.control) {
       case "wait":
@@ -277,6 +280,7 @@ export function useRuleWords(
     trigger,
     condition,
     step,
+    stepBare,
     actionHead: steps.head,
     valueOf: steps.valueOf,
     absent,

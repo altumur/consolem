@@ -1,5 +1,6 @@
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
+import type { RuleContent } from "../../core/api/gen/contract.schemas";
 import { useNav } from "../../core/nav/nav";
 import type { RuleFilter } from "./model";
 import { pagePlace, parsePage, type Page } from "../../core/nav/rulesPage";
@@ -20,6 +21,7 @@ export function usePage() {
 type RuleDialog =
   | { type: "new" | "check" }
   | { type: "mute" | "delete"; ids: readonly string[] }
+  | { type: "turnOn"; id: string }
   | { type: "state"; ids: readonly string[]; mode: "off" | "watch" | "work" };
 interface View {
   filter: RuleFilter;
@@ -27,9 +29,30 @@ interface View {
   dialog: RuleDialog | null;
   /** Отбор запусков правила */
   trace: TraceFilter;
+  /** Раскрытые запуски */
+  openFires: ReadonlySet<string>;
+  /** Правило с неприменённой правкой; у нового есть имя и вид запуска */
+  draft: { id: string | null; name?: string; start?: string } | null;
+  /** Выбранное в окне «Новое правило» */
+  newRule: Partial<NewRule>;
+}
+export interface NewRule {
+  step: "start" | "template";
+  start: RuleContent["start"];
+  template: string;
+  q: string;
 }
 export type TraceFilter = "all" | "fail" | "skip" | "watch";
-export const view = createStore<View>(() => ({ filter: "all", marked: new Set(), dialog: null, trace: "all" }));
+export const view = createStore<View>(() => ({
+  filter: "all",
+  marked: new Set(),
+  dialog: null,
+  trace: "all",
+  openFires: new Set(),
+  draft: null,
+  newRule: {},
+}));
+export const editNewRule = (set: Partial<NewRule>) => view.setState((s) => ({ newRule: { ...s.newRule, ...set } }));
 export const useView = <T>(pick: (s: View) => T) => useStore(view, pick);
 export const openDialog = (dialog: RuleDialog | null) => view.setState({ dialog });
 export function toggleMark(id: string) {
@@ -39,4 +62,14 @@ export function toggleMark(id: string) {
     return { marked };
   });
 }
+export function toggleFire(id: string) {
+  view.setState((s) => {
+    const openFires = new Set(s.openFires);
+    if (!openFires.delete(id)) openFires.add(id);
+    return { openFires };
+  });
+}
+/** Новый запуск — сразу раскрытым. */
+export const showFire = (id: string) =>
+  view.setState((s) => ({ trace: "all", openFires: new Set(s.openFires).add(id) }));
 export const clearMarks = () => view.setState({ marked: new Set() });

@@ -1,9 +1,19 @@
 import { describe, expect, test } from "vitest";
 import type { Rule, RuleContent, UnitKind } from "../../core/api/gen/contract.schemas";
-import { findings, loops, sharing } from "./audit";
+import { findings, loops, sharing, type Plant } from "./audit";
 import { actionOptions, eventOf, eventOptions } from "./catalog";
-import { changesOf } from "./changes";
-import { allSteps, emptyRule, errorPlace, moved, NO_TARGET, nestedCount, unitIds, withTriggers } from "./model";
+import { changesOf, listOps, type Show } from "./changes";
+import {
+  allSteps,
+  emptyRule,
+  errorPlace,
+  moved,
+  NO_TARGET,
+  nestedCount,
+  unitIds,
+  withTriggers,
+  type UnitStep,
+} from "./model";
 import { pageOption, parsePage, type Page } from "../../core/nav/rulesPage";
 
 const on = (uid: string) => ({ ...NO_TARGET, include: [{ uid }] });
@@ -87,18 +97,37 @@ describe("модель правила", () => {
 test("план: что изменилось", () => {
   const was = { ...emptyRule("event", "Было"), triggers: [motion("a")] };
   const now: RuleContent = { ...was, name: "Стало", triggers: [motion("a"), motion("b")], whenLogic: "all" };
-  const show = {
+  const show: Show = {
+    label: (key, n) => `${key} ${n ?? ""}`.trim(),
     content: (f: keyof RuleContent, c: RuleContent) => (f === "name" ? c.name : ""),
     trigger: (x: { target: unknown }) => JSON.stringify(x.target).slice(0, 5),
     condition: () => "",
     step: () => "",
+    branch: () => "",
+    moved: (from, to) => `${from}→${to}`,
+    hint: () => "",
   };
-  expect(changesOf(was, now, show).map((c) => [c.label, c.n, c.before])).toEqual([
-    ["rules.f.name", undefined, "Было"],
-    ["rules.f.triggerN", 2, "—"],
+  expect(changesOf(was, now, show).map((c) => [c.label, c.before])).toEqual([
+    ["rules.f.name", "Было"],
+    ["rules.f.triggerN 2", "—"],
   ]);
 });
+test("план: удалили первый из трёх — одна строка, переставили — перемещение", () => {
+  const ops = (a: string, b: string) => listOps(a.split("|"), b.split("|"), (x) => x).filter((o) => o.kind !== "same");
+  expect(ops("a|b|c", "b|c")).toEqual([{ kind: "edit", from: 0 }]);
+  expect(ops("a|b|c", "a|c|b")).toMatchObject([{ kind: "move" }]);
+  expect(ops("a|b", "a|x")).toEqual([{ kind: "edit", from: 1, to: 1 }]);
+});
 
+const uids = (x: { target?: RuleContent["triggers"][number]["target"] }) => (x.target?.include ?? []).map((i) => i.uid);
+const plant: Plant = {
+  ofStep: uids,
+  ofTrigger: uids,
+  name: (uid) => uid,
+  host: (uid) => uid,
+  down: () => null,
+  step: () => "",
+};
 describe("проверка правил", () => {
   test("правила по кругу", () => {
     const list = [
@@ -111,7 +140,18 @@ describe("проверка правил", () => {
   test("одно событие у нескольких правил", () => {
     const list = [rule("2", { triggers: [motion("a")] }), rule("1", { triggers: [motion("a")] }), rule("3")];
     const first = list[0];
-    expect(first && sharing("2", first, list).map((r) => r.id)).toEqual(["1", "2"]);
+    expect(first && sharing("2", first, list, plant.ofTrigger).map((r) => r.id)).toEqual(["1", "2"]);
+  });
+  test("реле и вход одного устройства, недоступное реле", () => {
+    const relay: UnitStep = { type: "unitAction", action: "output", target: on("relay"), params: {} };
+    const input = { ...motion("input"), event: "io.input" };
+    const list = [rule("1", { steps: [relay] }), rule("2", { triggers: [input] })];
+    expect(
+      findings(list, () => true, 0, { ...plant, host: () => "box", down: () => ({ why: "off", text: "" }) }),
+    ).toMatchObject([
+      { code: "relayLoop", rule: { id: "1" }, others: [{ id: "2" }], values: { names: "«2»" } },
+      { code: "downOne", rule: { id: "1" } },
+    ]);
   });
   test("находки", () => {
     const now = Date.parse("2026-12-08T00:00:00Z");
@@ -119,7 +159,7 @@ describe("проверка правил", () => {
       rule("1", { status: { state: "refused", reason: "rule.targetGone" } }),
       rule("2", { logOnly: true, logOnlySince: "2026-11-01T00:00:00Z" }),
     ];
-    expect(findings(list, () => true, now).map((f) => f.code)).toEqual(["err", "longWatch"]);
+    expect(findings(list, () => true, now, plant).map((f) => f.code)).toEqual(["err", "watch"]);
   });
 });
 

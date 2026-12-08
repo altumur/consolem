@@ -212,8 +212,14 @@ export function NumberInput({ label, value, min, max, onChange }: NumberProps) {
   );
 }
 
+interface LeaveProps {
+  dirty: boolean;
+  title?: string;
+  /** Что пропадёт */
+  children?: ReactNode;
+}
 /** Правка не сохранена: уход со страницы — с вопросом. */
-export function LeaveGuard({ dirty }: { dirty: boolean }) {
+export function LeaveGuard({ dirty, title, children }: LeaveProps) {
   const t = useT();
   const { page } = usePage();
   const option = pageOption(page);
@@ -234,18 +240,24 @@ export function LeaveGuard({ dirty }: { dirty: boolean }) {
   const stay = () => nav.setState({ held: null });
   return (
     <Dialog
-      title={t("rules.leave.title")}
+      title={title ?? t("rules.leave.title")}
       onClose={stay}
       foot={
         <>
           <Button onClick={stay}>{t("rules.leave.stay")}</Button>
-          <Button danger onClick={held}>
+          <Button
+            primary
+            onClick={() => {
+              stay();
+              held();
+            }}
+          >
             {t("rules.leave.go")}
           </Button>
         </>
       }
     >
-      <p>{t("rules.leave.text")}</p>
+      {children ?? <p>{t("rules.leave.text")}</p>}
     </Dialog>
   );
 }

@@ -3,11 +3,11 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import type { Rule, RuleFire } from "../../core/api/gen/contract.schemas";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
-import { findings } from "./audit";
 import { FILTERS, passes } from "./model";
 import { useLists } from "./queries";
-import { RuleRow } from "./RuleRow";
+import { NewRuleRow, RuleRow } from "./RuleRow";
 import { SpecialRows } from "./SpecialRows";
+import { useAudit } from "./useAudit";
 import { fired, useFires } from "./useFires";
 import { useNow } from "../../core/now";
 import { clearMarks, openDialog, usePage, useView, view } from "./view";
@@ -20,6 +20,7 @@ export function RulesAside() {
   const t = useT();
   const { rules } = useLists();
   const filter = useView((s) => s.filter);
+  const draft = useView((s) => s.draft);
   const fires = useFires(rules.map((r) => r.id));
   const now = useNow(30_000);
   const words = useRuleWords(rules);
@@ -34,14 +35,15 @@ export function RulesAside() {
         <SpecialRows />
         {STARTS.map((start) => {
           const list = shown.filter((r) => r.start === start);
-          if (!list.length) return null;
+          const added = draft?.id === null && draft.start === start ? draft.name : undefined;
+          if (!list.length && added === undefined) return null;
           return (
             <div key={start} role="group" aria-label={t(`rules.group.${start}`)}>
               <div className="n rl-grp">
                 <span className="tw" />
                 <span className="nm">{t(`rules.group.${start}`)}</span>
                 <span className="n-meta">
-                  <span className="n-cnt">{list.length}</span>
+                  <span className="n-cnt">{list.length + (added === undefined ? 0 : 1)}</span>
                   <span className="n-tail" />
                   <span className="n-fav" />
                   <span className="n-menu" />
@@ -50,6 +52,7 @@ export function RulesAside() {
               {list.map((r) => (
                 <RuleRow key={r.id} rule={r} fires={fires.get(r.id)} now={now} title={words.summary(r)} />
               ))}
+              {added !== undefined && <NewRuleRow name={added} />}
             </div>
           );
         })}
@@ -63,7 +66,7 @@ function Head({ rules, now, fires }: { rules: Rule[]; now: number; fires: Readon
   const t = useT();
   const { can } = useSystem();
   const filter = useView((s) => s.filter);
-  const found = findings(rules, (id) => fired(fires, id), now).length;
+  const found = useAudit().found.length;
   return (
     <div className="box">
       {can("createRule") && (
