@@ -2,6 +2,7 @@ import type { RuleCreate } from "../../../core/api/gen/contract.schemas";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import type { Values } from "../family";
+import type { Picked } from "./facets";
 
 export const STEPS = ["what", "cams", "setup", "rule", "end"] as const;
 export type StepId = (typeof STEPS)[number];
@@ -39,6 +40,8 @@ export interface WizardDraft {
   /** Что создать: ключ вида */
   choice: string | null;
   cameras: string[];
+  /** Отбор камер */
+  facets?: Picked;
   /** Настройки вида, общие для всех камер */
   values: Values;
   zones: Readonly<Record<string, Drawn>>;

@@ -1,6 +1,7 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useDeferredValue, useState } from "react";
+import type { Unit } from "../core/api/gen/contract.schemas";
 import { useT } from "../core/i18n/I18n";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { findUnits, unitsByIds } from "../core/units/lists";
@@ -26,6 +27,8 @@ interface Props {
   label?: string;
   /** Пустым поле не бывает */
   required?: boolean;
+  /** Канал назвать вместе с его устройством: «Канал 1 · Dahua NVR» */
+  owners?: boolean;
   self: { uid: string; domainId: string | null } | null;
   onChange: (value: string[]) => void;
 }
@@ -42,6 +45,7 @@ export function RefField({
   bad,
   empty = "—",
   required = false,
+  owners = false,
   className = "",
   label,
   self,
@@ -71,13 +75,16 @@ export function RefField({
   });
   const names = useNames(value);
   const chosen: Choice[] = value.map((uid) => ({ uid, name: names.get(uid) ?? uid }));
+  const channels = owners ? (found.data ?? []).filter((u) => u.kind === "channel") : [];
+  const ownerNames = useNames([...new Set(channels.flatMap((u) => u.parentId ?? []))]);
+  const ownerOf = (u: Unit) => (channels.includes(u) ? ownerNames.get(u.parentId ?? "") : undefined);
   const isOwn = (u: { domainId?: string | null }) => !!self && u.domainId === self.domainId;
   // Нераспределённый сервер ещё не в домене
   const list = (found.data?.slice(0, SHORT) ?? [])
     .filter((u) => u.uid !== self?.uid && !(ref?.scope === "domain" && u.properties["allocated"] === false))
     // Свой домен — первым
     .toSorted((a, b) => Number(isOwn(b)) - Number(isOwn(a)))
-    .map(({ uid, name }) => ({ uid, name }));
+    .map((u) => ({ uid: u.uid, name: [u.name, ownerOf(u)].filter(Boolean).join(" · ") }));
   const common = {
     items: list,
     filter: null,

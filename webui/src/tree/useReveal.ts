@@ -7,6 +7,7 @@ import { isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { groupsOf, layoutOf, type Grouping, type SliceId, type System } from "../core/kinds/system";
 import { useNav } from "../core/nav/nav";
+import { groupPlace } from "../core/units/group";
 import { unitQuery } from "../core/units/queries";
 import { refKey } from "./branchReader";
 import { groupId, treeShape } from "./shape";
@@ -15,7 +16,7 @@ import { useTreeView } from "./useTree";
 
 const NO_NAMES = { nofolder: "", unalloc: "", svcs: "", norec: "", asnet: "", asbare: "", unlinked: "" };
 
-/** «Показать в дереве»: раскрыть путь к объекту. Нет его в этом срезе — открыть срез, где он есть: по ссылке (stay) к хранилищу среза не меняют. */
+/** «Показать в дереве»: раскрыть путь к объекту. Нет его в этом срезе — открыть срез, где он есть: по ссылке (stay) к хранилищу среза не меняют, а сразу после выбора среза («slice») не меняют ни среза, ни папок. */
 export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
   const client = useQueryClient();
   const system = useSystem();
@@ -25,8 +26,14 @@ export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
   const wish = useStore(treeState, (s) => s.wish);
 
   const show = useCallback(
-    async (id: string, stay = false) => {
+    async (node: string, stay: boolean | "slice" = false) => {
+      // Видеокарта стоит под своим сервером
+      const own = groupPlace(node);
+      const server = own?.group === "gpu" ? own.ownerId : null;
+      const id = server ?? node;
       for (const at of viewsFrom(system, slice, group)) {
+        if (server !== null && at.group !== "server") continue;
+        if (stay === "slice" && (at.slice !== slice || at.group !== group)) return;
         if (stay && at.slice !== slice && STORAGE_SLICES.has(slice) && (await isStorage(client, system, id))) return;
         const layout = layoutOf(at.slice, at.group);
         const path = await client
@@ -49,7 +56,7 @@ export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
         );
         if (!chains.length) continue;
         const { open, pins } = waysTo(system, chains, layout);
-        setOpen(`${at.slice}|${at.group}`, open, true);
+        setOpen(`${at.slice}|${at.group}`, [...open, ...(server !== null ? [server] : [])], true);
         if (at.slice !== slice || at.group !== group) go({ ...place, slice: at.slice, group: at.group });
         treeState.setState((s) => ({ pinned: pins, wish: s.wish + 1 }));
         return;
@@ -87,9 +94,9 @@ export function useShowAll() {
 function viewsFrom({ slices, layouts, kinds }: System, slice: SliceId, group: Grouping) {
   const all = slices.flatMap((s) => groupsOf(s, layouts, kinds).map((g) => ({ slice: s, group: g })));
   const rest = all.filter((v) => v.slice !== slice || v.group !== group);
-  // Из «Хранилищ» — к серверам: там объект на том же месте
-  const near =
-    slice === "arch" ? rest.toSorted((a, b) => Number(a.group === "folder") - Number(b.group === "folder")) : rest;
+  // Из «Хранилищ» — к серверам: там объект на том же месте. Иначе сначала другие группировки этого среза
+  const isFar = (v: (typeof all)[number]) => (slice === "arch" ? v.group === "folder" : v.slice !== slice);
+  const near = rest.toSorted((a, b) => Number(isFar(a)) - Number(isFar(b)));
   return [{ slice, group }, ...near];
 }
 

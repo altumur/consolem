@@ -12,6 +12,8 @@ type UnitTask =
   | { do: "add"; parent: Unit; kinds: readonly string[] | null }
   /** К другой камере */
   | { do: "camera"; unit: Unit }
+  /** Принять в домен все нераспределённые серверы */
+  | { do: "accept"; domainId: string; at: number }
   | { do: "clear"; folder: { uid: string; name: string } };
 /** Имя, которое правят в строке дерева. */
 interface Renaming {

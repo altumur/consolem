@@ -70,6 +70,7 @@ export function DetectorWizard() {
         <Confirm
           title={t("det.wz.drop")}
           action={t("det.wz.dropAction")}
+          cancel={t("add.stay")}
           danger
           onConfirm={dropWizard}
           onClose={() => setDropping(false)}

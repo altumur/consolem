@@ -73,6 +73,8 @@ export interface ProfileCard {
   ) => Promise<{ steps: DraftStep[]; note?: MessageKey }>;
   /** Пометка строки объекта под этим в его плане */
   planInner?: (unit: Unit, path: Path) => MessageKey | null;
+  /** Как консоль применит план объекта, если не обычными словами */
+  planFoot?: MessageKey;
   /** Под таблицей плана: чем грозят правки объекта */
   PlanNote?: ComponentType<{ unit: Unit; rows: readonly PlanRow[] }>;
   /** Слова плана о месте правки и его значениях, если схема их не даёт */

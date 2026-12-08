@@ -193,7 +193,7 @@ export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void
                 ? "plan.noUndo"
                 : uid === undefined
                   ? "plan.noteAll"
-                  : "plan.note",
+                  : ((unit && cardFor(system, unit, CARDS)?.planFoot) ?? "plan.note"),
             )}
           </p>
           {[...(prepared.data?.notes ?? [])].map((note) => (

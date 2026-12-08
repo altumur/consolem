@@ -11,8 +11,11 @@ export const detectorCard: ProfileCard = {
   planOnOff: true,
   planWords,
   planLines,
+  planFoot: "det.plan.foot",
   planText: ([, name, field], _, t) => {
-    if (name !== "neuralFilter") return {};
+    if (name !== "neuralFilter" && name !== "neuralNet") return {};
+    if (field === "processor") return { label: { text: t("det.plan.processor") } };
+    if (name === "neuralNet") return {};
     if (field === "enabled") return { label: { text: t("det.neuralFilter") } };
     return field === "file" ? { label: { text: t("det.nn.filterFile") } } : {};
   },

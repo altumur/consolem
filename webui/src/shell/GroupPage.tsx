@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useT } from "../core/i18n/I18n";
-import type { GroupPlace } from "../core/units/group";
+import { unallocId, type GroupPlace } from "../core/units/group";
 import { unitQuery } from "../core/units/queries";
 import { AddDevices } from "../tree/AddButton";
 import { FolderContents } from "../tree/contents/FolderContents";
 import { Unallocated } from "../tree/servers/Unallocated";
+import { GroupMenu } from "../tree/UnitMenu";
 import { gpuOf } from "../tree/gpu";
 import { CrumbLine, UpTo } from "./Crumbs";
 import { FullScreenButton } from "./fullScreen";
@@ -27,6 +28,7 @@ export function GroupPage({ group: { group, ownerId } }: { group: GroupPlace }) 
           {group === "nofolder" && owner && <UpTo to={{ id: ownerId, name: owner.name, tab: "flds" }} />}
           <CrumbLine steps={steps.map((s) => ({ id: s.uid, name: s.name }))} name={name} title={name} />
           {group === "gpu" && owner && <AddDevices unit={owner} />}
+          {group === "unalloc" && <GroupMenu id={unallocId(ownerId)} />}
           <FullScreenButton />
         </div>
       </div>

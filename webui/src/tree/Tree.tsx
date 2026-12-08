@@ -12,6 +12,7 @@ import {
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { editUnit } from "../core/draft/drafts";
+import { keep } from "../core/kept";
 import { groupPlace } from "../core/units/group";
 import { unitQuery } from "../core/units/queries";
 import { ContextMenu } from "../ui/ContextMenu";
@@ -44,6 +45,8 @@ import { useTreeMarks } from "./useTreeMarks";
 import { useTreeRows, useTreeView } from "./useTree";
 
 const ROW = 32;
+/** Строка «Сетевые хранилища» домена */
+const NETWORK_GROUP = /^asnet:(.+)$/;
 
 /** Дерево объектов: рисует только видимые строки. */
 export function Tree({ note }: { note?: ReactNode }) {
@@ -70,7 +73,9 @@ export function Tree({ note }: { note?: ReactNode }) {
   // Объект бывает в дереве не раз: подсвечена строка, по которой щёлкнули
   const current = useMemo(() => {
     const nodes = rows.filter((r) => r.type === "node");
-    const own = nodes.filter((r) => r.node.id === selected);
+    const own = nodes.filter(
+      (r) => r.node.id === selected || (r.key === picked && NETWORK_GROUP.exec(r.node.id)?.[1] === selected),
+    );
     const ofKind = `/${kindRowId(kindChoice)}`;
     return own.find((r) => r.key === picked) ?? own[0] ?? nodes.find((r) => r.key === ofKind) ?? null;
   }, [rows, selected, picked, kindChoice]);
@@ -114,6 +119,15 @@ export function Tree({ note }: { note?: ReactNode }) {
   useEffect(() => {
     if (node) showHidden(node);
   }, [node]);
+  // Выбрали другой срез: открытый объект виден и в нём
+  const wasSlice = useRef(tree.slice);
+  const showInSlice = useEffectEvent((id: string) => {
+    if (!found) void reveal.show(id, "slice");
+  });
+  useEffect(() => {
+    if (wasSlice.current !== tree.slice && node) showInSlice(node);
+    wasSlice.current = tree.slice;
+  }, [tree.slice, node]);
   // Отбор сняли: открытый объект снова на виду, где бы он ни стоял
   const narrowed = found !== null;
   const keepInView = useEffectEvent((id: string) => {
@@ -143,6 +157,13 @@ export function Tree({ note }: { note?: ReactNode }) {
         go(domains?.[0] ? nodePlace(place, domains[0].uid) : { ...place, app: "hw" });
         return;
       }
+      const net = NETWORK_GROUP.exec(row.node.id)?.[1];
+      // Отбор таблицы хранилищ: строка «Сетевые хранилища» — только их, другая — все
+      keep("astor.filter", net ? "network" : "all");
+      if (net) {
+        go(nodePlace(place, net));
+        return;
+      }
       if (!selection.getState().checking) clearSelection();
       go(nodePlace(place.app === "hw" ? place : { app: "hw" }, row.node.id));
     },
@@ -167,7 +188,13 @@ export function Tree({ note }: { note?: ReactNode }) {
       else if (e.ctrlKey || e.metaKey) toggle(row);
       else if (checking) void check(row);
       else if (row.key === current?.key && row.expandable) flip(row);
-      else if (!row.node.group || groupPlace(row.node.id) || kindOfRow(row.node.id) !== undefined) pick(row);
+      else if (
+        !row.node.group ||
+        groupPlace(row.node.id) ||
+        kindOfRow(row.node.id) !== undefined ||
+        NETWORK_GROUP.test(row.node.id)
+      )
+        pick(row);
       else flip(row);
     },
     [flip, pick, check, toggle, range, checking, current, tree.slice, star],
@@ -205,6 +232,8 @@ export function Tree({ note }: { note?: ReactNode }) {
     if (renaming) showHidden(renaming.id);
   }, [renaming]);
   const onRename = (uid: string, field: "name" | "short") => (value: string | null) => {
+    // Фокус ушёл из поля вслед за Esc или Enter: ответ уже дан
+    if (!tasks.getState().renaming) return;
     renameInTree(null);
     scroll.current?.focus();
     if (value === null) return;

@@ -20,7 +20,8 @@ const toggle = (uids: readonly string[], on: boolean) =>
 export function CamerasStep({ draft, plan }: { draft: WizardDraft; plan: WizardPlan }) {
   const t = useT();
   const domains = useDomains().data ?? [];
-  const [picked, setPicked] = useState<Picked>({});
+  const picked = draft.facets ?? {};
+  const setPicked = (facets: Picked) => editWizard(() => ({ facets }));
   const { cameras, choice, names, why, query } = plan;
   const serverOf = (c: Unit) => names.servers.get(c.properties["serverId"]) ?? "";
   const chosen = new Set(draft.cameras);
