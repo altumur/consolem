@@ -93,7 +93,9 @@ export function ViewTab({ unit }: { unit: Unit }) {
         </div>
         <ViewPanel unit={unit} player={player} timeline={timeline} relays={relays} tab={tab} onTab={setTab} />
       </div>
-      <RulesCard unit={unit} />
+      <div style={{ marginBlockStart: 12 }}>
+        <RulesCard unit={unit} />
+      </div>
       {exporting.dialog}
     </div>
   );
