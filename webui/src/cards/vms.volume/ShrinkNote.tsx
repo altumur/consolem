@@ -7,6 +7,7 @@ import { editUnit, useDrafts } from "../../core/draft/drafts";
 import { shown } from "../../core/draft/draft";
 import { useT } from "../../core/i18n/I18n";
 import { useProblemText } from "../../core/i18n/useProblemText";
+import { useSystem } from "../../core/kinds/SystemProvider";
 import { unitKey } from "../../core/units/queries";
 import { useSizeText } from "../../form/storage/size";
 import { Confirm } from "../../ui/Confirm";
@@ -19,6 +20,7 @@ export function ShrinkNote({ unit }: { unit: Unit }) {
   const t = useT();
   const sizeText = useSizeText();
   const problemText = useProblemText();
+  const { can } = useSystem();
   const client = useQueryClient();
   const draft = useDrafts((s) => s.drafts[unit.uid]);
   const [asking, setAsking] = useState(false);
@@ -45,9 +47,11 @@ export function ShrinkNote({ unit }: { unit: Unit }) {
   return (
     <div className="nt err">
       {t("vol.shrink", { size: sizeText(to) })}{" "}
-      <button type="button" className="lk lk-act" onClick={() => setAsking(true)}>
-        {t("vol.shrink.ask")}
-      </button>
+      {can("patchUnit") && (
+        <button type="button" className="lk lk-act" onClick={() => setAsking(true)}>
+          {t("vol.shrink.ask")}
+        </button>
+      )}
       {asking && (
         <Confirm
           title={t("vol.shrink.title")}

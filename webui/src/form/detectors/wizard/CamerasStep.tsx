@@ -16,9 +16,8 @@ const toggle = (uids: readonly string[], on: boolean) =>
 /** Шаг «На каких камерах». */
 export function CamerasStep({ draft, plan }: { draft: WizardDraft; plan: WizardPlan }) {
   const t = useT();
-  const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Picked>({});
-  const { cameras, choice, names, why } = plan;
+  const { cameras, choice, names, why, query } = plan;
   const serverOf = (c: Unit) => names.servers.get(c.properties["serverId"]) ?? "";
   const chosen = new Set(draft.cameras);
   const refusals = new Map(choice ? cameras.map((c) => [c.uid, why(choice, c)]) : []);
@@ -72,7 +71,7 @@ export function CamerasStep({ draft, plan }: { draft: WizardDraft; plan: WizardP
           value={query}
           placeholder={t("det.wz.search")}
           aria-label={t("det.wz.search")}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => plan.search(e.target.value)}
         />
       </div>
       <div className="cp-tools">
@@ -82,6 +81,7 @@ export function CamerasStep({ draft, plan }: { draft: WizardDraft; plan: WizardP
         </label>
         <span className="dc-cnt">{t("det.wz.chosen", { n: chosen.size })}</span>
       </div>
+      {plan.more && <p className="sub">{t("list.first")}</p>}
       <div className="cp-list">
         {found.map((c) => {
           const note = refusals.get(c.uid) ?? "";

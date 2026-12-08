@@ -1,4 +1,4 @@
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
@@ -26,6 +26,8 @@ import { COLUMNS, FILTERS, fits, sortArchives, type ArchiveLine, type Column, ty
 const WIDTHS = [30, "auto", 150, 176, 84, 66, 118];
 const NUMBERS: readonly Column[] = ["days", "cams"];
 
+const camerasOf = (archive: Unit) => unitsQuery({ implements: "vms.camera/1", archiveId: archive.uid });
+
 /** Хранилища домена или сервера одной таблицей. Отмечают те же объекты, что в дереве. */
 export function ArchivesTable({ place }: { place: Unit }) {
   const t = useT();
@@ -41,7 +43,8 @@ export function ArchivesTable({ place }: { place: Unit }) {
   const list = archives.filter((a) => of === "domain" || a.parentId === place.uid || a.parentId === null);
   const names = useNames(list.flatMap((a) => a.parentId ?? a.domainId ?? []));
   const cameras = useQueries({
-    queries: list.map((a) => unitsQuery({ implements: "vms.camera/1", archiveId: a.uid })),
+    // Хранилищ бывает сотни: камеры всех нужны, только чтобы расставить строки
+    queries: list.map((a) => ({ ...camerasOf(a), enabled: sort.by === "cams" })),
   });
   const lines = list.map((archive, i): ArchiveLine => ({
     archive,
@@ -160,7 +163,8 @@ function Row({ line, place, marked }: { line: ArchiveLine; place: Unit; marked: 
   const sizeText = useSizeText();
   const slice = useNav((s) => s.place.slice);
   const go = useNav((s) => s.go);
-  const { archive, facts, owner, cameras } = line;
+  const { archive, facts, owner } = line;
+  const cameras = useQuery(camerasOf(archive)).data?.length;
   const ownerId = archive.parentId ?? archive.domainId ?? "";
   const { used } = facts;
   const days = archive.properties["retentionDays"];

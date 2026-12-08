@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { listUnits } from "../../../core/api/gen/contract";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useProblemText } from "../../../core/i18n/useProblemText";
 import { isOf } from "../../../core/kinds/abilities";
 import { useSystem } from "../../../core/kinds/SystemProvider";
+import { allUnits } from "../../../core/units/lists";
 import { unitQuery } from "../../../core/units/queries";
 import { Button } from "../../../ui/Button";
 import { Dialog } from "../../../ui/Dialog";
@@ -52,7 +52,7 @@ function CopyDialog({ source, onClose }: { source: Unit; onClose: () => void }) 
   const prepare = async () => {
     setBusy(true);
     try {
-      const has = detectors.length ? await allDetectors(system.limits.pageMax) : [];
+      const has = detectors.length ? await detectorsOf([...picked.values()]) : [];
       const changes = [...picked.values()].map((to) =>
         changeOf(
           choice,
@@ -99,17 +99,10 @@ function CopyDialog({ source, onClose }: { source: Unit; onClose: () => void }) 
   );
 }
 
-async function allDetectors(limit: number): Promise<Unit[]> {
-  const out: Unit[] = [];
-  let cursor: string | undefined;
-  do {
-    const page = await listUnits({
-      implements: "vms.detector/1",
-      limit,
-      ...(cursor !== undefined && { cursor }),
-    });
-    out.push(...page.items);
-    cursor = page.nextCursor;
-  } while (cursor !== undefined);
-  return out;
+/** Детекторы камер. Все детекторы системы ради них не читаем. */
+async function detectorsOf(cameras: readonly Unit[]): Promise<Unit[]> {
+  const lists = cameras
+    .filter((c) => c.hasChildren !== false)
+    .map((c) => allUnits({ parentId: c.uid, implements: "vms.detector/1" }));
+  return (await Promise.all(lists)).flat();
 }

@@ -5,6 +5,7 @@ import { editUnit, useDrafts } from "../../core/draft/drafts";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
+import { schedulesQuery } from "../../core/schedules";
 import { ChildList } from "../../form/ChildList";
 import { Card } from "../../ui/Card";
 import { LinkCell } from "./LinkCell";
@@ -40,7 +41,11 @@ export function RecTab({ unit, parts: { cameras, storage } }: TabProps) {
       return !server || a.parentId === server || a.parentId === null;
     });
   });
-  const archiveName = (uid: string) => archives.find((a) => a.uid === uid)?.name ?? uid;
+  const archiveName = (uid: string) => archives.find((a) => a.uid === uid)?.name ?? "…";
+  const schedules =
+    useQuery({ ...schedulesQuery, enabled: can("listSchedules"), staleTime: 60_000 }).data?.filter((s) => !s.owner) ??
+    [];
+  const schedule = common(all.map((x) => x.rec.scheduleId));
   const archive = common(all.map((x) => x.rec.archiveId));
   const mode = common(all.map((x) => x.rec.mode));
   const set = (edits: (rec: Recording) => object) => {
@@ -83,7 +88,7 @@ export function RecTab({ unit, parts: { cameras, storage } }: TabProps) {
               id={`${id}m`}
               disabled={locked}
               value={mode ?? MIXED}
-              onChange={(e) => set((rec) => modeEdits(rec, e.target.value, choices[0]?.uid))}
+              onChange={(e) => set((rec) => modeEdits(rec, e.target.value, choices[0]?.uid, schedules[0]?.id))}
             >
               {mode === null && (
                 <option value={MIXED} disabled>
@@ -91,12 +96,38 @@ export function RecTab({ unit, parts: { cameras, storage } }: TabProps) {
                 </option>
               )}
               {MODES.map((m) => (
-                <option key={m} value={m} disabled={m === "replica" && !storage && mode !== m}>
+                <option
+                  key={m}
+                  value={m}
+                  disabled={mode !== m && ((m === "replica" && !storage) || (m === "sched" && !schedules.length))}
+                >
                   {t(`rec.mode.${m}`)}
                 </option>
               ))}
             </select>
           </div>
+          {mode === "sched" && (
+            <div>
+              <label htmlFor={`${id}s`}>{t("rec.schedule")}</label>
+              <select
+                id={`${id}s`}
+                disabled={locked}
+                value={schedules.some((s) => s.id === schedule) ? (schedule ?? "") : ""}
+                onChange={(e) => set(() => ({ recordScheduleId: e.target.value }))}
+              >
+                {!schedules.some((s) => s.id === schedule) && (
+                  <option value="" disabled>
+                    {t(schedule === null ? "ips.rec.mixed" : "rec.schedule.pick")}
+                  </option>
+                )}
+                {schedules.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
         <p className="sub">{t("ips.rec.note")}</p>
       </Card>

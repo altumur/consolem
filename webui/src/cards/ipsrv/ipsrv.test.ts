@@ -27,9 +27,12 @@ test("запись всех камер", () => {
   expect(archiveEdits({ archiveId: "", mode: "none" }, "x")).toEqual({ archiveId: "x", recordMode: "always" });
   expect(archiveEdits({ archiveId: "y", mode: "motion" }, "x")).toEqual({ archiveId: "x" });
   expect(archiveEdits({ archiveId: "y", mode: "motion" }, "").recordMode).toBe("none");
-  expect(modeEdits({ archiveId: "", mode: "none" }, "always", "x")).toMatchObject({
+  expect(modeEdits({ archiveId: "", mode: "none", scheduleId: "" }, "always", "x", "s")).toMatchObject({
     archiveId: "x",
     recordMode: "always",
   });
-  expect(modeEdits({ archiveId: "y", mode: "always" }, "replica", "x")).toEqual({ recordMode: "replica" });
+  const always = { archiveId: "y", mode: "always", scheduleId: "" };
+  expect(modeEdits(always, "replica", "x", "s")).toEqual({ recordMode: "replica" });
+  expect(modeEdits(always, "sched", "x", "s").recordScheduleId).toBe("s");
+  expect(modeEdits({ ...always, scheduleId: "own" }, "sched", "x", "s")).not.toHaveProperty("recordScheduleId");
 });

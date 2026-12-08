@@ -40,7 +40,12 @@ export function useServerMove() {
       const created = op.items.find((i) => i.targetId === place.node)?.createdId;
       if (created) go({ ...place, node: created, tab: "gen" });
       const failed = op.items.find((i) => i.state === "fail");
-      return { ok: op.ok, reason: failed ? problemText({ code: failed.code ?? "" }) : null };
+      return {
+        ok: op.ok,
+        reason: failed
+          ? problemText({ code: failed.code ?? "", ...(failed.params && { params: failed.params }) })
+          : null,
+      };
     } catch (e) {
       return { ok: 0, reason: problemText(e) };
     } finally {

@@ -117,3 +117,19 @@ test("удаление хранилища: по умолчанию файлы з
   await expect(page.getByText("Консоль удалила файлы записей.")).toBeVisible();
   expect((await fetch(`${stand.url}/units/${NETWORK}`)).status).toBe(404);
 });
+
+test("том на NAS: сервер ищет записи, когда пароль введён до конца", async ({ page, openApp }) => {
+  const asked: unknown[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/actions/findVolumes")) asked.push((r.postDataJSON() as { params: unknown }).params);
+  });
+  await openApp(`#node=${NETWORK}&tab=arch`);
+  await page.getByRole("button", { name: "Том", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("radio", { name: /с записями/ }).click();
+  await dialog.getByLabel("Пользователь").fill("nas01\\vms");
+  await dialog.getByLabel("Пароль").fill("секрет");
+  await dialog.getByLabel("Путь к папке").pressSequentially("\\\\nas01\\vms");
+  await dialog.getByLabel("Путь к папке").press("Enter");
+  await expect.poll(() => asked).toEqual([expect.objectContaining({ password: "секрет", disk: "\\\\nas01\\vms" })]);
+});

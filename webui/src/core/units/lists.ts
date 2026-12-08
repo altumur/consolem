@@ -25,3 +25,28 @@ export const kindsOfView = ({ kinds }: Pick<System, "kinds">, view: string) =>
     .filter((k) => k["x-ui-category"]?.some((c) => (c.view as string | undefined) === view))
     .map((k) => k.kind)
     .join(",") || NO_KINDS;
+
+/** Объекты по uid; за раз сервер отдаёт не больше max (limits.idsMax). */
+export async function unitsByIds(ids: readonly string[], max: number): Promise<Unit[]> {
+  const parts: string[] = [];
+  for (let i = 0; i < ids.length; i += max) parts.push(ids.slice(i, i + max).join(","));
+  return (await Promise.all(parts.map((part) => listUnits({ ids: part, limit: max })))).flatMap((page) => page.items);
+}
+
+/** Начало отбора: не больше max объектов. Пришёл ещё один — это не все, дальше ищет сервер. */
+export const firstUnitsQuery = (params: ListUnitsParams, max: number) =>
+  queryOptions({
+    queryKey: ["units", "first", params, max],
+    staleTime: 0,
+    queryFn: async ({ signal }) => {
+      const out: Unit[] = [];
+      let cursor: string | undefined;
+      do {
+        const limit = Math.min(max + 1 - out.length, 1000);
+        const page = await listUnits({ ...params, limit, ...(cursor && { cursor }) }, { signal });
+        out.push(...page.items);
+        cursor = page.nextCursor;
+      } while (cursor && out.length <= max);
+      return out;
+    },
+  });

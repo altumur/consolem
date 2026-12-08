@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { listUnits } from "../../core/api/gen/contract";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
+import { useSystem } from "../../core/kinds/SystemProvider";
+import { unitsByIds } from "../../core/units/lists";
 import { useNav } from "../../core/nav/nav";
 import { allPages } from "../../core/units/queries";
 import { rivals } from "../../form/detectors/family";
@@ -23,6 +25,7 @@ export function useClash(unit: Unit, schema: FieldSchema, camera: Unit | null): 
   const codes = rivals(field?.["x-conflicts"], unit.properties["analyticsKind"]);
   const server = unit.properties["serverId"] ?? camera?.properties["serverId"];
   const { domainId } = unit;
+  const { limits } = useSystem();
   const read = useQuery({
     queryKey: ["detectors", "rivals", codes, server, domainId],
     enabled: codes.length > 0 && typeof server === "string",
@@ -32,7 +35,7 @@ export function useClash(unit: Unit, schema: FieldSchema, camera: Unit | null): 
       );
       const found = all.filter((u) => codes.includes(String(u.properties["analyticsKind"])));
       const ids = [...new Set(found.flatMap((u) => u.parentId ?? []))];
-      const cameras = ids.length ? (await listUnits({ ids: ids.join(",") })).items : [];
+      const cameras = await unitsByIds(ids, limits.idsMax);
       const at = new Map(cameras.map((c) => [c.uid, c.properties["serverId"]]));
       return found.filter((u) => (u.properties["serverId"] ?? at.get(u.parentId ?? "")) === server);
     },

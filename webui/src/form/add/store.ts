@@ -94,7 +94,8 @@ export const openPlan = () => wizard.setState({ open: true, step: "plan" });
 export const closeAdd = () => wizard.setState({ open: false, added: [] });
 export const editAdd = (change: Partial<State>) => wizard.setState(change);
 /** Закрыть и забыть план. */
-export const dropAdd = () => wizard.setState({ open: false, rows: [], links: [], added: [] });
+export const dropAdd = () =>
+  wizard.setState({ open: false, rows: [], links: [], added: [], hand: {}, file: null, edits: {}, marked: new Set() });
 
 /** Строки — в план. Тот же адрес дважды не берём; ответ — сколько взяли. */
 export function addRows(rows: readonly Omit<PlanRow, "id">[]): number {

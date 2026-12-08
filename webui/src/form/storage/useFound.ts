@@ -31,7 +31,7 @@ export function useCanFind(place: VolumePlace) {
   };
 }
 
-/** Тома с записями: на дисках сервера или в папке NAS. */
+/** Тома с записями: на дисках сервера или в папке NAS. on — адрес и пароль NAS введены до конца. */
 export function useFound(place: VolumePlace, path: string, nas: VolumeProps, on: boolean) {
   const { can, byPath } = useCanFind(place);
   const onNas = place.address === "nas";
@@ -43,10 +43,10 @@ export function useFound(place: VolumePlace, path: string, nas: VolumeProps, on:
       : { ...server, ...(byPath && { path: path.trim() }) },
   );
   const key = JSON.stringify(asked);
-  const ready = onNas ? nasProblem(nas) === null : serverId !== null && (!byPath || path.trim() !== "");
+  const ready = onNas ? on && nasProblem(nas) === null : serverId !== null && (!byPath || path.trim() !== "");
   const found = useQuery({
     queryKey: ["findVolumes", place.kind, key],
-    enabled: on && can && ready,
+    enabled: can && ready,
     gcTime: 0,
     retry: false,
     queryFn: async () =>

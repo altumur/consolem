@@ -5,6 +5,7 @@ import { isOf } from "../../../core/kinds/abilities";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { schedulesQuery } from "../../../core/schedules";
 import { unitsQuery } from "../../../core/units/lists";
+import { useFirstUnits } from "../../useFirstUnits";
 import { draftValues } from "../../useUnitSchema";
 import { archiveSpec } from "../archive";
 import { lineOf, type CameraLine } from "../archiveCameras";
@@ -26,18 +27,19 @@ const MAIN_STREAM = "main";
 const NONE: Unit[] = [];
 
 /** Камеры хранилища или сервера и запись каждой. Правки ложатся в план камеры. */
-export function useCameraTable(place: Unit, targets: readonly string[]) {
+export function useCameraTable(place: Unit, targets: readonly string[], q: string) {
   const system = useSystem();
   const { can, limits } = system;
   const onServer = isOf(system, place.kind, "vms.server/1");
   const serverId = onServer ? place.uid : place.parentId;
   const domainId = place.domainId ?? null;
-  const cameras = { implements: "vms.camera/1", limit: limits.pageMax };
   // Хранилище сервера доступно камерам сервера, сетевое — всему домену
-  const near = useQuery(
-    unitsQuery({ ...cameras, ...(serverId !== null ? { serverId } : domainId !== null && { domainId }) }),
+  const near = useFirstUnits(
+    { implements: "vms.camera/1", ...(serverId !== null ? { serverId } : domainId !== null && { domainId }) },
+    limits.pageMax,
+    q,
   );
-  const bound = useQuery({ ...unitsQuery({ ...cameras, archiveId: place.uid }), enabled: !onServer });
+  const bound = useQuery({ ...unitsQuery({ implements: "vms.camera/1", archiveId: place.uid }), enabled: !onServer });
   const { archives } = useStorages(domainId);
   const edges = useEdgeUnits(domainId).data ?? NONE;
   const schedules = useQuery({ ...schedulesQuery, enabled: can("listSchedules"), staleTime: 60_000 });
@@ -46,7 +48,7 @@ export function useCameraTable(place: Unit, targets: readonly string[]) {
   const byId = new Map(archives.map((a) => [a.uid, a]));
   const specOf = (id: string) => archiveSpec(system, byId.get(id)?.kind ?? "");
   const withEdge = new Set(edges.map((e) => e.parentId));
-  const units = new Map([...(near.data ?? NONE), ...(bound.data ?? NONE)].map((u) => [u.uid, u]));
+  const units = new Map([...(near.list ?? NONE), ...(bound.data ?? NONE)].map((u) => [u.uid, u]));
   const own = schedules.data?.filter((s) => !s.owner) ?? [];
   const contextOf = ({ unit }: CameraLine): Context => ({
     hasEdge: withEdge.has(unit.uid) || withEdge.has(unit.parentId),
@@ -62,8 +64,10 @@ export function useCameraTable(place: Unit, targets: readonly string[]) {
   };
   return {
     lines: [...units.values()].map((unit) => lineOf(unit, draftValues(unit, drafts[unit.uid]), targets)),
-    ready: near.data !== undefined && (onServer || bound.data !== undefined),
+    ready: near.base !== undefined && (onServer || bound.data !== undefined),
     error: near.error ?? bound.error,
+    /** Камер больше, чем прочитано */
+    more: near.more,
     archive: (id: string) => byId.get(id),
     schedules: own,
     planned: (line: CameraLine) => drafts[line.unit.uid] !== undefined,
