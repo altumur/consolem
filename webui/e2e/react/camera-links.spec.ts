@@ -58,7 +58,7 @@ test("камера: новое правило — черновик, где ка�
   await openApp(`#node=${CAMERA}&tab=view`);
   await page.getByRole("button", { name: "Создать правило" }).click();
   // Имя складывается само, из события
-  await expect(page.getByRole("heading", { name: /^Главный вход: / })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Главный вход: движение/ })).toBeVisible();
   await expect(page.locator("main")).toContainText("изменения — Создание");
 });
 

@@ -31,8 +31,11 @@ export function ConditionsCard({ content: c, rule, words, error, onChange }: Pro
   const many = c.conditions.length > 1;
   const any = many && c.condLogic === "any";
   const set = (conditions: RuleCondition[]) => onChange({ ...c, conditions });
+  const first = useLists().schedules.find((x) => !x.builtin)?.id;
   const fresh = (kind: string): RuleCondition =>
-    catalog.find((x) => x.kind === kind)?.target ? { kind, target: null, value: true } : { kind };
+    catalog.find((x) => x.kind === kind)?.target
+      ? { kind, target: null, value: true }
+      : { kind, ...(kind === "time" && first !== undefined && { scheduleId: first }) };
   return (
     <Card title={t("rules.cond")} error={error}>
       {c.conditions.map((x, i) => (

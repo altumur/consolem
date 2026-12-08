@@ -35,6 +35,7 @@ export function NewActions({ broken, onTest, onDelete }: Props) {
         </Button>
       )}
       <Menu
+        align="end"
         items={[
           item("mute", t("rules.mute")),
           item("copy", t("rules.duplicate")),

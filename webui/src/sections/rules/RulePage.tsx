@@ -156,6 +156,7 @@ export function RulePage({ rule }: { rule: Rule }) {
             )}
             {menu.more.length > 0 && (
               <Menu
+                align="end"
                 items={asTree(menu.more.map((m) => ("gap" in m ? m : { ...m, danger: false })))}
                 button={
                   <button type="button" className="btn s" disabled={!!pending}>
