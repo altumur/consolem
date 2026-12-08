@@ -1,0 +1,173 @@
+/* Сценарии интерфейса: поля условия события по схеме (пробелы D4, D6, D7, D8) — число и диапазон «от — до», да/нет,
+   пол числом, текст с подсказками, выбор расписания, поле диска только у метрики «диск», нагрузка с «выходом из диапазона»,
+   порог обрыва. Нагрузку и порог описывает сам сценарий: числовые percent и thresholdSec — в данных вида после перехода.
+   Запуск — tools/check_ui.py. */
+with (appScope) {
+UiCheck(async ({ ok, until }) => {
+  const CAM = "30000013-0000-4000-8000-000000000000";
+  goApp("rules");
+  const fire = (el, v) => { el.value = v; el.dispatchEvent(new Event("change", { bubbles: true })); };
+  const main = () => document.getElementById("main");
+  const byLabel = (t) => main().querySelector(`input[aria-label="${t}"]`);
+  const selWith = (t) => [...main().querySelectorAll("select")].find((s) => [...s.options].some((o) => o.textContent === t));
+  const open = (kind, match = {}) => {
+    ruleNewOpen(); rnw.tpl = ""; ruleNewCreate();
+    const k = TRIGGER_KINDS.find((x) => x.kind === kind);
+    ruleEdit((x) => { delete x._auto; x.name = "Поля события"; x.start = "event"; x.when = [{ sub: k.sub, kind: k.kind, ref: CAM, match }]; x.then = [ruleNewAct(ACT_ADD, null, x)]; });
+    paint();
+    return k;
+  };
+  const mt = () => curRule().when[0].match;
+  const phrase = () => triggerLabel(curRule().when[0]);
+  const err = () => main().querySelector(".rl-err")?.textContent || "";
+  const close = () => { ruleRestore(); paint(); };
+
+  // D4: лицо — пол пишется числом, возраст и температура — диапазоном, живость — да/нет
+  open("face.list");
+  const gender = selWith("мужской");
+  ok(!!gender, "пол: выбор из значений с подписями");
+  fire(gender, "2");
+  ok(mt().gender === 2, "пол «мужской» пишется числом 2, не строкой: " + JSON.stringify(mt().gender));
+  paint();
+  ok(selWith("мужской").value === "2", "после перерисовки пол виден");
+  const from = byLabel("Возраст, лет: от"), to = byLabel("Возраст, лет: до");
+  ok(from && to, "возраст: два поля «от» и «до»");
+  fire(from, "18"); paint();
+  ok(JSON.stringify(mt().age) === '{"min":18}', "пустая граница — нет ключа: " + JSON.stringify(mt().age));
+  fire(byLabel("Возраст, лет: до"), "30"); paint();
+  ok(JSON.stringify(mt().age) === '{"min":18,"max":30}', "возраст — {min, max}: " + JSON.stringify(mt().age));
+  ok(byLabel("Возраст, лет: от").value === "18" && byLabel("Возраст, лет: до").value === "30", "значения видны после перерисовки");
+  ok(/возраст от 18 до 30 лет/.test(phrase()), "итог правила: " + phrase());
+  ok(main().querySelector(".rl-mx input")?.value === "", "известное поле не попадает в «Поля события»");
+  fire(byLabel("Возраст, лет: от"), "40"); paint();
+  ok(/«от» больше значения «до»/.test(err()), "от больше до: " + err());
+  fire(byLabel("Возраст, лет: от"), "-5"); paint();
+  ok(err() === "Введите число от 0 до 150.", "вне пределов схемы: " + err());
+  ok(ruleProblem(curRule()).includes("Введите число от 0 до 150."), "правило с ошибкой поля не включить");
+  fire(byLabel("Возраст, лет: от"), ""); fire(byLabel("Возраст, лет: до"), ""); paint();
+  ok(!("age" in mt()), "обе границы пусты — поля нет");
+  fire(byLabel("Температура, °C: от"), "37.5"); paint();
+  ok(JSON.stringify(mt().temperature) === '{"min":37.5}', "дробная граница: " + JSON.stringify(mt().temperature));
+  const live = selWith("да");
+  ok(live && [...live.options].map((o) => o.textContent).join("|") === "Лицо живое: любое|да|нет", "живость: любое, да, нет");
+  fire(live, "false"); paint();
+  ok(mt().liveness === false, "«нет» пишет false (булево, не строка)");
+  ok(/нет/.test(phrase()), "итог: false виден в подписи: " + phrase());
+  fire(selWith("да"), "true");
+  ok(mt().liveness === true, "«да» пишет true");
+  fire(selWith("да"), ""); paint();
+  ok(!("liveness" in mt()), "«любое» снимает поле");
+  close();
+
+  // D4: номер — марка и цвет текстом с подсказками из examples
+  open("plate.list");
+  const make = byLabel("Марка автомобиля");
+  const dl = make && document.getElementById(make.getAttribute("list"));
+  ok(make && dl && [...dl.options].some((o) => o.value === "Toyota"), "марка: текстовое поле с подсказками");
+  fire(make, "Toyota"); paint();
+  ok(mt().vehicleMake === "Toyota" && byLabel("Марка автомобиля").value === "Toyota", "марка записана и видна");
+  ok(/марка автомобиля Toyota/.test(phrase()), "итог: " + phrase());
+  ok(!!byLabel("Цвет автомобиля"), "цвет — тоже текстовое поле");
+  close();
+
+  // D8: расписание начала и конца — выбор из библиотеки с «любое» первым
+  open("sched.edge");
+  const sch = SCHEDS.find((s) => !s._gone && !s.own);
+  const ssel = selWith("Расписание: любое");
+  ok(ssel && ssel.options[0].value === "" && sch && [...ssel.options].some((o) => o.value === sch.id), "расписание: «любое» первым, дальше библиотека");
+  fire(ssel, sch.id); paint();
+  ok(mt().scheduleId === sch.id, "в match — uid расписания");
+  ok([...main().querySelectorAll("button")].some((b) => b.textContent.trim() === "Посмотреть…"), "рядом «Посмотреть…»");
+  ok(main().textContent.includes(schText(sch)), "под строкой — текст расписания");
+  ok(phrase().includes(`расписание «${sch.name}»`), "итог: " + phrase());
+  ruleEdit((x) => { x.when[0].match.scheduleId = "00000000-0000-4000-8000-00000000dead"; }); paint();
+  ok(main().textContent.includes("Расписание удалено. Выберите другое расписание."), "расписания нет в библиотеке — об этом сказано");
+  close();
+
+  // D6: диск — только у метрики «диск»; прежний percent (строки в enum) остаётся выбором
+  open("load.high");
+  ok(!byLabel("Диск"), "метрика не выбрана — поля диска нет");
+  fire(selWith("диск"), "disk"); paint();
+  ok(!!byLabel("Диск"), "метрика «диск» — поле диска есть");
+  fire(byLabel("Диск"), "D:\\"); paint();
+  ok(mt().disk === "D:\\", "диск записан: " + JSON.stringify(mt().disk));
+  fire(selWith("процессор"), "cpu"); paint();
+  ok(!byLabel("Диск") && !("disk" in mt()), "метрика сменилась — поле диска и его значение сняты");
+  const pc = selWith("80%");
+  ok(!!pc, "процент в данных строкой — выбор, как раньше");
+  fire(pc, "80");
+  ok(mt().percent === "80", "значение — строка того же типа, что в enum");
+  close();
+
+  // D6 и D7: числовые поля. Описание событий меняет сам сценарий: percent и thresholdSec — integer, как после перехода данных
+  const srv = KINDS.get("server"), cam = KINDS.get("camera"), srvWas = srv.events, camWas = cam.events;
+  const lab = (id, t) => ({ key: "t." + id, text: t, lang: "ru" });
+  const patch = (list, id, name, p) => list.map((e) => (e.id !== id ? e : { ...e, params: { ...e.params, properties: { ...e.params.properties, [name]: p } } }));
+  srv.events = patch(srvWas, "load.high", "percent", { type: "integer", minimum: 0, maximum: 100, "x-label": lab("percent", "Порог") });
+  cam.events = patch(camWas, "device.lost", "thresholdSec", { type: "integer", minimum: 0, maximum: 3600, "x-ui-widget": "number", "x-ui-unit": "с", "x-label": lab("thr", "Порог обрыва") });
+  ruleCatFromKinds();
+  try {
+    open("load.high", { metric: "cpu", trend: "leave" });
+    ok(byLabel("Мин, %") && byLabel("Макс, %") && !byLabel("Значение, %"), "выход из диапазона: Мин и Макс");
+    fire(byLabel("Мин, %"), "20"); paint(); fire(byLabel("Макс, %"), "80"); paint();
+    ok(JSON.stringify(mt().percent) === '{"min":20,"max":80,"outside":true}', "Мин и Макс пишут {min, max, outside: true}: " + JSON.stringify(mt().percent));
+    ok(/нагрузка вне диапазона от 20 до 80 %/.test(phrase()), "итог: " + phrase());
+    fire(byLabel("Мин, %"), "90"); paint();
+    ok(/Мин больше Макс/.test(err()), "Мин больше Макс: " + err());
+    fire(byLabel("Мин, %"), "20"); paint();
+    fire(selWith("растёт"), "up"); paint();
+    ok(byLabel("Значение, %") && !byLabel("Мин, %") && JSON.stringify(mt().percent) === '{"min":20}', "рост: одно значение, пишет {min} без outside: " + JSON.stringify(mt().percent));
+    ok(/нагрузка выше 20 %/.test(phrase()), "итог при росте: " + phrase());
+    fire(selWith("падает"), "down"); paint();
+    ok(JSON.stringify(mt().percent) === '{"max":20}' && /нагрузка ниже 20 %/.test(phrase()), "спад: {max}, «ниже»: " + JSON.stringify(mt().percent) + " " + phrase());
+    fire(byLabel("Значение, %"), "150"); paint();
+    ok(err() === "Введите число от 0 до 100.", "предел из схемы: " + err());
+    close();
+
+    // D7: порог обрыва — одно число (x-ui-widget number); без виджета — диапазон
+    open("device.lost");
+    const thr = byLabel("Порог обрыва, с");
+    ok(thr && thr.type === "number" && thr.max === "3600", "порог: одно поле числа, пределы из схемы");
+    fire(thr, "45"); paint();
+    ok(mt().thresholdSec === 45 && /порог обрыва 45 с/.test(phrase()), "порог — число: " + JSON.stringify(mt().thresholdSec) + ", " + phrase());
+    fire(byLabel("Порог обрыва, с"), "4000"); paint();
+    ok(err() === "Введите число от 0 до 3600.", "предел: " + err());
+    fire(byLabel("Порог обрыва, с"), ""); paint();
+    ok(!("thresholdSec" in mt()), "пусто — любой порог");
+    close();
+    cam.events = patch(camWas, "device.lost", "thresholdSec", { type: "integer", minimum: 0, maximum: 3600, "x-label": lab("thr", "Порог обрыва") });
+    ruleCatFromKinds();
+    open("device.lost");
+    ok(byLabel("Порог обрыва: от") && byLabel("Порог обрыва: до") && !byLabel("Порог обрыва"), "целое без виджета: «от» и «до»");
+    close();
+
+    // «Ждать событие» рисует те же поля и пишет в ev.match
+    open("device.lost");
+    const wk = TRIGGER_KINDS.find((x) => x.kind === "face.list");
+    ruleEdit((x) => { x.then = [{ ctl: "waitev", ev: { sub: wk.sub, kind: wk.kind, ref: CAM, match: {} }, sec: 30, yes: [], no: [] }, ...x.then]; }); paint();
+    fire(selWith("мужской"), "2"); paint();
+    const wa = byLabel("Возраст, лет: от");
+    ok(!!wa, "«Ждать событие»: те же поля");
+    fire(wa, "18"); paint(); fire(byLabel("Возраст, лет: до"), "30"); paint();
+    const ev = curRule().then[0].ev.match;
+    ok(ev.gender === 2 && JSON.stringify(ev.age) === '{"min":18,"max":30}', "ждём событие: пол — число, возраст — диапазон: " + JSON.stringify(ev));
+    ok(/возраст от 18 до 30 лет/.test(ctlKind(curRule().then[0]).text(curRule().then[0])), "итог шага: " + ctlKind(curRule().then[0]).text(curRule().then[0]));
+    fire(byLabel("Возраст, лет: от"), "99"); paint();
+    ok(/«от» больше значения «до»/.test(ruleProblem(curRule())), "ошибка поля ждущего события не даёт включить правило: " + ruleProblem(curRule()));
+    close();
+
+    // Булево поле без enum и подписей: любое, да, нет
+    cam.events = patch(camWas, "face.list", "liveness", { type: "boolean", "x-label": lab("lv", "Живое лицо") });
+    ruleCatFromKinds();
+    open("face.list");
+    const yn = selWith("да");
+    ok(yn && [...yn.options].map((o) => o.textContent).join("|") === "Живое лицо: любое|да|нет", "булево без enum: любое, да, нет");
+    fire(yn, "true"); paint();
+    ok(mt().liveness === true, "«да» пишет true");
+    close();
+  } finally {
+    srv.events = srvWas; cam.events = camWas;
+    ruleCatFromKinds();
+  }
+});
+}

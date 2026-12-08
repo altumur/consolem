@@ -6,11 +6,21 @@
 <meta name="consolem-assist-public" content="https://cammeta-checks.taile99433.ts.net">
 <title>Конфигуратор</title>
 <link rel="stylesheet" href="css/app.css">
+<style>
+/* Поля события по схеме (прототип 143): число и диапазон «от — до» с подписью, текст с подсказками. Поле в одну строку:
+   ширина по тексту (field-sizing), строка правила переносит поле целиком (flex-wrap у .rl-row) */
+.rl-fn{flex:0 1 auto;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
+.rl-fn>.rl-lb{color:var(--mu);font-size:12px;white-space:nowrap}
+.rl-fn input[type=number]{width:auto;field-sizing:content;min-width:56px;max-width:96px}
+.rl-fn>.rl-err{flex:1 1 100%;margin:0;color:var(--one-danger-text);font-size:12px}
+.rl-f.rl-ft{flex:1 1 160px;max-width:320px}
+</style>
 <!-- ONE PSIM: мост по ONE.PSIM.PrototypeKit, подключён после стилей прототипа -->
 <link rel="stylesheet" href="assets/one-psim/bridge.css">
 <!-- Модули не выполнились — сообщение вместо пустой страницы -->
 <script src="assets/load-guard.js"></script>
 <script src="assets/i18n-en.js"></script>
+<script src="assets/i18n-en-143.js"></script>
 <!-- API: контракт, эталонный набор, встроенный сервер и клиент (api/README.md) -->
 <script src="api/openapi.js"></script>
 <script src="api/fixture.js"></script>
