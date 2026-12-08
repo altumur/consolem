@@ -175,7 +175,7 @@ function Files({ unit, offline, canClear }: { unit: Unit; offline: boolean; canC
           title={t("server.log.ask")}
           action={t("common.clear")}
           count={count}
-          countText={t("server.log.count", { n: count })}
+          countText={t("server.log.count")}
           onConfirm={() => scheduleDelete([token], t("server.log.pending", { name }), () => void clear())}
           onClose={() => setAsking(false)}
         >

@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { useT } from "../core/i18n/I18n";
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
@@ -14,25 +14,19 @@ interface Props {
   count?: number;
   /** Подпись поля, если число не объектов */
   countText?: string;
+  /** Красным под текстом: чем это грозит */
+  warn?: string | undefined;
   onConfirm: () => void;
   onClose: () => void;
   children: ReactNode;
 }
 /** Вопрос перед действием. */
-export function Confirm({
-  asker,
-  title,
-  action,
-  danger = false,
-  count,
-  countText,
-  onConfirm,
-  onClose,
-  children,
-}: Props) {
+export function Confirm({ asker, title, action, count, countText, warn, onConfirm, onClose, children }: Props) {
   const t = useT();
   const [typed, setTyped] = useState("");
   const cancel = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const id = useId();
   const ready = count === undefined || typed.trim() === String(count);
   const go = () => {
     if (!ready) return;
@@ -47,24 +41,30 @@ export function Confirm({
           {title}
         </>
       }
-      {...(asker !== undefined && { focus: cancel })}
+      {...(asker !== undefined ? { focus: cancel } : count !== undefined && { focus: input })}
       onClose={onClose}
       foot={
         <>
           <Button ref={cancel} onClick={onClose}>
-            {t("common.cancel")}
+            {t("common.undo")}
           </Button>
-          <Button primary={!danger} danger={danger} disabled={!ready} onClick={go}>
+          <Button primary disabled={!ready} onClick={go}>
             {action}
           </Button>
         </>
       }
     >
-      {children}
+      <div id="confirmMsg">{children}</div>
+      <div className="cwarn">{warn}</div>
       {count !== undefined && (
-        <label style={{ display: "block", marginBlockStart: 12 }}>
-          {countText ?? t("ui.typeCount", { n: count })}
+        <div className={ready ? "confirm-count ok" : "confirm-count"}>
+          <label htmlFor={id}>
+            {`${countText ?? t("ui.typeCount")}: `}
+            <b>{count}</b>
+          </label>
           <input
+            ref={input}
+            id={id}
             type="text"
             inputMode="numeric"
             autoComplete="off"
@@ -76,7 +76,7 @@ export function Confirm({
               if (e.key === "Enter") go();
             }}
           />
-        </label>
+        </div>
       )}
     </Dialog>
   );

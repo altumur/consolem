@@ -44,7 +44,7 @@ export function ExcludeDialog({ servers, onClose }: { servers: readonly Unit[]; 
       action={t("server.exclude.action")}
       danger
       count={n}
-      countText={t("server.exclude.count", { n })}
+      countText={t("server.exclude.count")}
       onConfirm={() => void run()}
       onClose={onClose}
     >

@@ -28,10 +28,11 @@ export function useNewVolume(place: VolumePlace, siblings: readonly VolumeProps[
   const disks = useDisks(place);
   const start = defaultVolume(place, disks, siblings);
   const value: VolumeProps | null = start && { ...start, ...draft.edits };
-  const owner = useNasOwner(place, draft.source === "new" ? str(value?.["disk"]) : "");
+  const ownerOf = useNasOwner(place);
   const nas = place.address === "nas" ? { login: "", disk: "", ...draft.edits } : null;
   const { byPath } = useCanFind(place);
   if (draft.source === "new") {
+    const owner = ownerOf(str(value?.["disk"]));
     const problem: MessageKey | null = volumeProblem(place, value, disks) ?? (owner ? "stor.block.nasTaken" : null);
     return { value, properties: value, problem };
   }
@@ -105,7 +106,7 @@ function Found({ place, draft, onChange }: Omit<Props, "value">) {
           }}
         >
           <NasFields place={place} value={draft.edits} onChange={setNas} />
-          <NasPath place={place} value={draft.edits} taken={false} hint="stor.nas.foundHint" onChange={setNas} />
+          <NasPath place={place} value={draft.edits} taken={() => false} hint="stor.nas.foundHint" onChange={setNas} />
         </div>
       )}
       {byPath && (
