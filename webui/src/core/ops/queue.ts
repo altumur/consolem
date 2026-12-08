@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import { getOperation } from "../api/gen/contract";
@@ -10,8 +11,32 @@ export interface Job {
   /** Имена объектов шагов по uid */
   names: ReadonlyMap<string, string>;
 }
-export const queue = createStore<{ job: Job | null }>(() => ({ job: null }));
-export const useQueue = <T>(pick: (s: { job: Job | null }) => T): T => useStore(queue, pick);
+/** Объект, который в операцию не вошёл. */
+export interface LeftOut {
+  name: string;
+  reason: string;
+}
+interface Queue {
+  job: Job | null;
+  /** По номеру операции */
+  leftOut: ReadonlyMap<string, readonly LeftOut[]>;
+}
+export const queue = createStore<Queue>(() => ({ job: null, leftOut: new Map() }));
+export const useQueue = <T>(pick: (s: Queue) => T): T => useStore(queue, pick);
+
+/** Отчёт операции назовёт и тех, кто в неё не вошёл. */
+export function noteLeftOut(operationId: string, list: readonly LeftOut[]) {
+  if (list.length) queue.setState(({ leftOut }) => ({ leftOut: new Map(leftOut).set(operationId, list) }));
+}
+
+const NOBODY: ReadonlySet<string> = new Set();
+/** Объекты, которые сейчас меняет операция. */
+export const busyOf = (job: Job | null): ReadonlySet<string> =>
+  job && job.operation.state !== "done" ? new Set(job.operation.items.map((i) => i.targetId)) : NOBODY;
+export function useBusy(): ReadonlySet<string> {
+  const job = useQueue((s) => s.job);
+  return useMemo(() => busyOf(job), [job]);
+}
 
 /** Следить за операцией до конца. Мгновенная на экране не появляется. */
 export async function track(
@@ -41,5 +66,5 @@ export async function track(
 }
 /** Убрать законченную операцию с экрана. */
 export function dismiss() {
-  queue.setState({ job: null });
+  queue.setState({ job: null, leftOut: new Map() });
 }

@@ -15,6 +15,8 @@ export interface NodeRow extends RowBase {
   open: boolean;
   /** Сколько внутри, если известно */
   count: number | undefined;
+  /** Чем узел наполнен; у найденного — неизвестно */
+  sections?: readonly Section[];
 }
 export interface MoreRow extends RowBase {
   type: "more";
@@ -43,6 +45,10 @@ export interface TreeShape {
   /** Видна ли строка в срезе; parent null — верхний уровень */
   shows: (node: TreeNode, parent: TreeNode | null) => boolean;
   canOpen: (node: TreeNode) => boolean;
+  /** Галочка узла берёт его содержимое, а не его самого */
+  holds: (node: TreeNode) => boolean;
+  /** Галочка родителя берёт и этот объект */
+  takes: (node: TreeNode, parent: TreeNode) => boolean;
   noteOf: (node: TreeNode) => NoteRow["note"] | null;
   sortRoots: (nodes: TreeNode[]) => TreeNode[];
 }
@@ -81,7 +87,7 @@ export function buildRows(shape: TreeShape, branches: Branches, isOpen: (id: str
     const expandable = sections.length > 1 || (sections.length === 1 && node.hasChildren);
     const open = expandable && isOpen(node.id);
     const count = branches.get(refKey(sections[0]?.ref ?? { layout, id: node.id }))?.count;
-    rows.push({ type: "node", key, level, node, parentKey, expandable, open, count });
+    rows.push({ type: "node", key, level, node, parentKey, expandable, open, count, sections });
     if (!open) return;
     const note = shape.noteOf(node);
     if (note) rows.push({ type: "note", key: `${key}~note`, level: level + 1, note });

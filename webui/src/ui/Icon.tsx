@@ -2,6 +2,12 @@ import type { ReactNode } from "react";
 
 // Рисунки те же, что в нынешней консоли (набор Lucide)
 const SHAPES = {
+  "square-check": (
+    <>
+      <rect width="18" height="18" x="3" y="3" rx="2" />
+      <path d="m9 12 2 2 4-4" />
+    </>
+  ),
   trash: (
     <>
       <path d="M10 11v6" />

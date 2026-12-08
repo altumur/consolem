@@ -8,7 +8,7 @@ import { canSwitch, ENABLED, isOn } from "../../form/enabled";
 import { Facets, fits, type Facet, type Filter } from "../../form/Facets";
 import { Switch } from "../../form/Field";
 import { useNames } from "../../form/RefField";
-import { clearSelection, selection, useSelection } from "../../tree/selection";
+import { clearSelection, showSelection, useMark, useSelection } from "../../tree/selection";
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { Icon } from "../../ui/Icon";
@@ -25,6 +25,7 @@ export function VideoTable({ cameras }: { cameras: readonly Unit[] }) {
   const system = useSystem();
   const modeText = useModeText();
   const drafts = useDrafts((s) => s.drafts);
+  const mark = useMark();
   const ids = useSelection((s) => s.ids);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>({});
@@ -61,11 +62,18 @@ export function VideoTable({ cameras }: { cameras: readonly Unit[] }) {
   const rows = found.filter((c) => fits(c, facets, filter));
   const picked = cameras.filter((c) => ids.has(c.uid));
   const pick = (list: readonly Unit[], on: boolean) => {
-    const next = new Set(ids);
-    for (const { uid } of list)
-      if (on) next.add(uid);
-      else next.delete(uid);
-    selection.setState({ ids: next, anchor: null });
+    mark(
+      list.map((c) => c.uid),
+      on,
+    );
+  };
+  const setUp = () => {
+    mark(
+      picked.map((c) => c.uid),
+      true,
+      { fresh: true },
+    );
+    showSelection();
   };
   const enable = (on: boolean) => picked.filter((c) => canSwitch(system, c)).forEach((c) => editUnit(c, ENABLED, on));
   return (
@@ -83,6 +91,11 @@ export function VideoTable({ cameras }: { cameras: readonly Unit[] }) {
           <Button small onClick={() => enable(false)}>
             {t("cam.io.disable")}
           </Button>
+          {picked.length > 1 && (
+            <Button small onClick={setUp}>
+              {t("ips.setUp")}
+            </Button>
+          )}
           <button type="button" className="lk lk-act" onClick={clearSelection}>
             {t("cam.io.unpick")}
           </button>

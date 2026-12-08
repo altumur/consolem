@@ -15,6 +15,7 @@ import {
 import { useSystem } from "../core/kinds/SystemProvider";
 import { nodeLink } from "../core/nav/link";
 import { useNav } from "../core/nav/nav";
+import { useBusy } from "../core/ops/queue";
 import { unitQuery } from "../core/units/queries";
 import { canAddUnder } from "../form/AddDialog";
 import { openDetectorWizard } from "../form/detectors/wizard/draft";
@@ -23,7 +24,7 @@ import type { MenuEntry } from "../ui/Menu";
 import { toast } from "../ui/toasts";
 import { useFolderMove, type FolderTask } from "./FolderDialog";
 import type { NodeRow } from "./rows";
-import { clearSelection, useSelection } from "./selection";
+import { clearSelection, showSelection, useSelection } from "./selection";
 import { useTreeView } from "./useTree";
 
 /** Вырезанное в дереве: ждёт «Вставить». */
@@ -106,6 +107,7 @@ export function useRowMenu({ slice, group }: ReturnType<typeof useTreeView>, act
   const favorites = useFavorites();
   const place = useNav((s) => s.place);
   const clip = useCutPaste();
+  const busy = useBusy();
   const links = useLinks({ slice, group });
   const removeLabel = useRemoveLabel();
 
@@ -116,6 +118,7 @@ export function useRowMenu({ slice, group }: ReturnType<typeof useTreeView>, act
       const ids = [...marked];
       return groups(
         [
+          item("setUp", t("tree.menu.setUp", { n: ids.length }), showSelection),
           item("move", t("tree.menu.moveMany", { n: ids.length }), () => act.folder({ ids, how: "move" })),
           item("add", t("tree.menu.addMany", { n: ids.length }), () => act.folder({ ids, how: "add" })),
           item("clear", t("tree.menu.clear"), clearSelection),
@@ -144,7 +147,7 @@ export function useRowMenu({ slice, group }: ReturnType<typeof useTreeView>, act
           ? [item("move", t("tree.menu.move"), () => act.folder({ ids: [id], how: "move" }))]
           : []),
         ...(foldered ? [item("addFolder", t("tree.menu.addTo"), () => act.folder({ ids: [id], how: "add" }))] : []),
-        ...(canRename(system, client.getQueryData(unitQuery(id).queryKey) ?? { kind })
+        ...(!busy.has(id) && canRename(system, client.getQueryData(unitQuery(id).queryKey) ?? { kind })
           ? [item("rename", t("tree.menu.rename"), () => act.rename(row), "F2")]
           : []),
         item("favorite", t(starred ? "tree.menu.unstar" : "tree.menu.star"), () => toggleFavorite({ id, name, slice })),

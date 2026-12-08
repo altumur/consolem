@@ -70,10 +70,17 @@ export function treeShape(
     return { group: node, ref: { layout, id: node.id, units: { domainId: domain.id, ...units } } };
   }
 
+  const isCamera = (kind: string) => kinds.get(kind)?.implements?.includes("vms.camera/1") === true;
+  // Регистратор: камеры — внутри него
+  const recorders = new Set([...kinds.values()].filter((k) => isCamera(k.kind)).flatMap((k) => k.parents));
+  const isRecorder = (node: TreeNode) => !isPlace(node) && recorders.has(node.kind);
+
   return {
     root: { layout, id: null },
     shows,
     canOpen: (node) => !(is(node, "vms.server/1") && node.unit?.status?.link === "offline"),
+    holds: (node) => isPlace(node) || isRecorder(node),
+    takes: (node, parent) => !isRecorder(parent) || isCamera(node.kind),
     noteOf: (node) => (is(node, "core.domain/1") && node.unit?.status?.link === "offline" ? "domainOffline" : null),
     sortRoots: (nodes) => nodes.toSorted((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })),
     sectionsOf(node, from) {
