@@ -140,7 +140,7 @@ function Bar({ card, feature, words }: { card: KeyCard; feature: LicenseKeyFeatu
               key={domain.uid}
               className={`lic-seg${String(i % 4)}${!shown.includes(domain) ? " lic-dim" : all ? "" : " lic-hl"}`}
               style={{ width: `${String((own / base) * 100)}%` }}
-              title={`${domain.name}: ${limit === null ? String(own) : t("lic.ofLimit", { used: own, limit })}`}
+              title={`${domain.name}: ${limit === null ? String(own) : t("lic.ofLimit", { n: own, limit })}`}
             />
           ),
       )}

@@ -135,7 +135,7 @@ test("удаление хранилища: по умолчанию файлы з
   await expect(ask.getByLabel(/^Оставить файлы записей/)).not.toBeChecked();
   await ask.getByRole("textbox").fill("1");
   await ask.getByRole("button", { name: "Удалить", exact: true }).click();
-  await page.clock.runFor(15_000);
+  await page.clock.runFor(9_000); // ещё секунда идёт сама: уведомление видно 2 с
   await expect(page.getByText("Консоль удалила файлы записей.")).toBeVisible();
   expect((await fetch(`${stand.url}/units/${NETWORK}`)).status).toBe(404);
 });

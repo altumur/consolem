@@ -32,13 +32,14 @@ export function useObjectTargets(q: string, open: boolean): { recent: Target[]; 
   const favorites = useFavorites();
   const narrowed = useTreeFilter((s) => s.status !== null || s.picked !== null);
 
+  const hardware = useNav((s) => s.place.app === "hw");
   // По папкам серверов и хранилищ в дереве нет
-  const inTree = searchKinds(kinds, slice).filter(
+  const inTree = (hardware ? searchKinds(kinds, slice) : []).filter(
     (k) => group !== "folder" || !NOT_IN_FOLDERS.some((p) => isOf(system, k, p)),
   );
   const elsewhere = searchKinds(kinds, "all").filter((k) => !inTree.includes(k));
   const found = useQuery({
-    queryKey: ["units", "elsewhere", slice, group, q],
+    queryKey: ["units", "elsewhere", hardware && slice, group, q],
     enabled: open && q.length > 1 && elsewhere.length > 0,
     staleTime: 0,
     queryFn: async () => (await listUnits({ q, kind: elsewhere.join(","), limit: FOUND })).items,

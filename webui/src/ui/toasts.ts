@@ -5,7 +5,7 @@ export interface Toast {
   text: string;
   /** Сколько раз подряд сказали то же */
   count: number;
-  action?: { label: string; run: () => void };
+  action?: { label: string; run: () => void; secs?: number };
 }
 export const toasts = createStore<{ list: Toast[] }>(() => ({ list: [] }));
 const SHOW_MS = 2000;

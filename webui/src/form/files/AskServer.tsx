@@ -48,7 +48,7 @@ function AskServer({ start, onClose, ...props }: Props & { onClose: () => void }
           <select id={id} value={server} onChange={(e) => setChosen(e.target.value)}>
             {servers.map((s) => (
               <option key={s.uid} value={s.uid}>
-                {offline(s) ? t("files.offline", { name: s.name }) : s.name}
+                {offline(s) ? t("files.serverOffline", { name: s.name }) : s.name}
               </option>
             ))}
           </select>

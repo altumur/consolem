@@ -38,7 +38,7 @@ export const toastPlace = (place: number) => (place ? { bottom: 64 + place * 56 
 /** Уведомление с кнопкой: под мышью отсчёт стоит. */
 function ActionToast({ toast: { id, text, action }, place }: { toast: Toast; place: number }) {
   const t = useT();
-  const [left, setLeft] = useState(ACTION_SECS);
+  const [left, setLeft] = useState(action?.secs ?? ACTION_SECS);
   const [paused, setPaused] = useState(false);
   useEffect(() => {
     if (paused) return;
